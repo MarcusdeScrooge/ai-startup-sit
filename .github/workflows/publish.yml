@@ -1,0 +1,29 @@
+name: Publish Apex Impact to Roblox
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ApexImpact.rbxlx'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-impact-3589564206
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish and confirm Roblox version
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_START_PLACE_ID: ${{ vars.ROBLOX_START_PLACE_ID }}
+        run: python3 .github/publish.py
