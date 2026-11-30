@@ -5,11 +5,10 @@ import re
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 UNIVERSE = 3589564206
-PLACE_FILE = Path("ApexImpact.rbxlx")
+PLACE_FILE = Path("ApexImpact.rbxl")
 ASSETS = "https://apis.roblox.com/assets/v1"
 
 
@@ -21,7 +20,7 @@ def request(url, *, key=None, form=None):
         args.extend(["--retry", "3", "--retry-max-time", "35"])
     else:
         args.extend(["--request", "PATCH", "--form", "request=" + json.dumps(form),
-                     "--form", f"fileContent=@{PLACE_FILE};type=application/xml"])
+                     "--form", f"fileContent=@{PLACE_FILE};type=application/octet-stream"])
     if key:
         args.extend(["--header", "@-"])
     args.append(url)
@@ -67,9 +66,9 @@ def start_place():
 
 
 def publish(key):
-    root = ET.parse(PLACE_FILE).getroot()
-    if root.tag != "roblox" or root.find("Item[@class='Workspace']") is None:
-        raise ValueError("ApexImpact.rbxlx is not a Roblox place.")
+    with PLACE_FILE.open("rb") as handle:
+        if handle.read(8) != b"<roblox!":
+            raise ValueError("Expected a binary Roblox place.")
     place = start_place()
     print(f"Publishing {PLACE_FILE} to universe {UNIVERSE}, place {place}.", flush=True)
     op = request(f"{ASSETS}/assets/{place}", key=key,
@@ -104,5 +103,5 @@ if __name__ == "__main__":
         sys.exit("Add ROBLOX_API_KEY under Settings > Secrets and variables > Actions > Secrets.")
     try:
         publish(key)
-    except (OSError, ValueError, ET.ParseError, RuntimeError) as error:
+    except (OSError, ValueError, RuntimeError) as error:
         sys.exit(str(error))

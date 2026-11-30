@@ -1,0 +1,16 @@
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+
+local xml = fs.readFile("ApexImpact.rbxlx")
+local place = roblox.deserializePlace(xml:sub(assert(xml:find("<roblox ", 1, true))))
+local function verify(data)
+    assert(data.Workspace.ApexWorld and #data.Workspace.ApexWorld:GetChildren() == 3)
+    assert(#data.ReplicatedStorage.Apex.Templates:GetChildren() == 3)
+    assert(#data.ServerScriptService.Apex.Server.Source > 1000)
+    assert(#data.StarterPlayer.StarterPlayerScripts.Client.Source > 1000)
+end
+verify(place)
+local packed = roblox.serializePlace(place)
+verify(roblox.deserializePlace(packed))
+fs.writeFile("ApexImpact.rbxl", packed)
+print("Verified binary place", #packed, "bytes")
