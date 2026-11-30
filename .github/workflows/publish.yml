@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'ApexImpact.rbxlx'
+      - '.github/publish.py'
 
 permissions:
   contents: read

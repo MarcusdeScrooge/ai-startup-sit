@@ -39,8 +39,6 @@ def start_place():
     try:
         data = request(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}")
     except RuntimeError:
-        if not supplied:
-            raise
         data = {}
     matches = [g for g in data.get("data", []) if str(g.get("id")) == str(UNIVERSE)]
     if len(matches) == 1:
@@ -49,6 +47,14 @@ def start_place():
             if supplied and supplied != root:
                 raise ValueError("Configured Place ID differs from the Roblox start place.")
             return root
+    if not supplied:
+        # For an experience containing exactly one place, that place is its start place.
+        listing = request(f"https://develop.roblox.com/v1/universes/{UNIVERSE}/places?limit=100")
+        places = listing.get("data", [])
+        if not listing.get("nextPageCursor") and len(places) == 1:
+            candidate = str(places[0].get("id", ""))
+            if re.fullmatch(r"[1-9][0-9]*", candidate):
+                supplied = candidate
     if not supplied:
         raise ValueError("Roblox did not return a public start place. In Creator Dashboard "
                          "copy Start Place ID and set the repository variable ROBLOX_START_PLACE_ID.")
