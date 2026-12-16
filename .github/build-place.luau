@@ -25,11 +25,11 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 14, "Incomplete game scripts")
+    assert(count == 19, "Incomplete game scripts")
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)
-print("Compiled 14 Luau scripts")
+print("Compiled 19 Luau scripts")
 
 -- Exercise deterministic gameplay without services, network or filesystem access.
 local safe = {math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}
@@ -75,6 +75,12 @@ print("Passed 16 routes without traffic, impact and reverse tests for 4 vehicles
 local G,body,Shell = readModule("Geometry"),readModule("Coachwork"),readModule("Shell")
 local C,V,M = roblox.CFrame.new,roblox.Vector3.new,roblox.Enum.Material
 -- Guard a complete crossing between slow client frames and off-centre contacts.
+local cache={}
+for _,name in ipairs({"Cage00","Cage01","Cage10","Cage11"}) do cache[name]=readModule(name) end
+safe.script={Parent={Cage00="Cage00",Cage01="Cage01",Cage10="Cage10",Cage11="Cage11"}}
+safe.require=function(key) return assert(cache[key]) end
+safe.tonumber=tonumber
+local CoachMesh=readModule("CoachMesh")
 local function probe()
     local v = D.start(R.routes[1].start)
     v.speed = 316
@@ -93,11 +99,13 @@ local function probe()
         D.barrier(crash)
     end
     assert(crash.crashComplete and crash.limp>=1 and crash.speed==0)
-    local rig=body.build(G,cars[1],0xFA521D,Shell)
-    local panel=rig.skin.fields[1]
-    local first=panel.points[1]
+    local rig=body.build(G,cars[1],0xEF590E,Shell,CoachMesh)
+    local panel=rig.skin.fields.Enamel_Paint
+    assert(#panel.g.faces>1000)
+    local testPart=panel.group:GetChildren()[1]
+    local first=testPart.CFrame.Position
     rig:crush(crash,D)
-    assert((first-panel.points[1]).Magnitude>1)
+    assert((first-testPart.CFrame.Position).Magnitude>.01)
     assert(rig.skin.broken[1] and rig.amount>=4 and rig.moved>150 and rig.gone[3])
     print("C10 impact verified",math.floor(crash.hit.power),"km/h",rig.moved,"nodes",rig.amount,"detached")
 end
@@ -105,7 +113,7 @@ probe()
 local exhibit = G.group(place.Workspace,"Exhibit")
 for id,spec in ipairs(cars) do
     local before = G.count
-    local rig = body.build(G,spec,({0xFA521D,0x1265E0,0x097565,0xE2B777})[id],Shell)
+    local rig = body.build(G,spec,({0xEF590E,0x1265E0,0x097565,0xE2B777})[id],Shell,CoachMesh)
     assert(#rig.wheels==4 and #rig.lamps==2 and #rig.brakes>=4)
     for _,wheel in ipairs(rig.wheels) do
         local offset=V(spec.track*wheel.side,spec.rad,wheel.z)
