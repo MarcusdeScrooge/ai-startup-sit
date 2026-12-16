@@ -1,17 +1,107 @@
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+local luau = require("@lune/luau")
 
 local xml = fs.readFile("ApexImpact.rbxlx")
 local start = assert(xml:find("<roblox ", 1, true))
 local place = roblox.deserializePlace(xml:sub(start))
-local function verify(data)
-    assert(data.Workspace.ApexWorld and #data.Workspace.ApexWorld:GetChildren() == 3)
-    assert(#data.ReplicatedStorage.Apex.Templates:GetChildren() == 3)
+local sources = {}
+local function verify(data, binary)
+    local world = data.Workspace.ApexWorld
+    assert(world.Aurora and world.Vega and world.Frost and #world:GetChildren() == 3)
+    assert(data.ReplicatedStorage.Apex.Drivers.ClassName == "RemoteEvent")
     assert(#data.ServerScriptService.Apex.Server.Source > 1000)
     assert(#data.StarterPlayer.StarterPlayerScripts.Client.Source > 1000)
+    local count = 0
+    for _,obj in ipairs(data:GetDescendants()) do
+        if obj:IsA("LuaSourceContainer") then
+            local code = obj.Source
+            if binary then
+                assert(code == sources[obj.Name], "Script changed in RBXL: " .. obj.Name)
+            else
+                luau.compile(code)
+                sources[obj.Name] = code
+            end
+            count += 1
+        end
+    end
+    assert(count == 11, "Incomplete game scripts")
+    if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
-verify(place)
+verify(place, false)
+print("Compiled 11 Luau scripts")
+
+-- Exercise deterministic gameplay without services, network or filesystem access.
+local safe = {math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}
+for _,k in ipairs({"Vector2","Vector3","CFrame","Color3","UDim2","Enum","Instance"}) do
+    safe[k] = roblox[k]
+end
+local function readModule(name)
+    return luau.load(sources[name], {environment=safe, injectGlobals=false, debugName=name})()
+end
+local R,D,cars = readModule("Region"),readModule("Dynamics"),readModule("Motors")
+assert(#cars == 4 and #R.routes == 3)
+for _,car in ipairs(cars) do
+    for k,course in ipairs(R.routes) do
+        local v, n = D.start(course.start), 1
+        for tick=1,30000 do
+            local goal = course.gates[n]
+            local dx,dz = goal.x-v.x,goal.z-v.z
+            local dist = math.sqrt(dx*dx+dz*dz)
+            local e,_,along = R.near(v.x,v.z)
+            if e and e.k == (k==3 and 2 or 1) then
+                local x,_,z = R.sample(R.roads[e.k],e.s+along+math.max(27,v.speed*.47),8)
+                dx,dz = x-v.x,z-v.z
+            end
+            local turn = D.turn(math.atan2(dx,-dz)-v.yaw)
+            local target = k==3 and math.min(120,math.sqrt(dist*92)) or 160-math.min(99,math.abs(turn)*325)
+            local gas = math.clamp((target-v.speed)/8,-.97,1)
+            assert(D.step(R,car,v,gas,math.clamp(turn*4.4,-1,1),false,1/120), "Left map")
+            if dist<37 then n+=1 end
+            if n>#course.gates then break end
+        end
+        assert(n>#course.gates, car.name.." missed gate "..n.." on course "..k)
+    end
+    local v=D.start(R.routes[1].start)
+    for _=1,530 do assert(D.step(R,car,v,1,0,false,1/120)) end
+    assert(v.speed>95 and D.contact(v,{x=v.x+1,z=v.z-10,yaw=math.pi,y=v.y,velocity=65}))
+    assert(v.front>0 and v.impact>.5)
+    for _=1,750 do assert(D.step(R,car,v,-1,0,false,1/120)) end
+    assert(v.speed < -20)
+end
+print("Passed 12 routes without traffic, impact and reverse tests for 4 vehicles")
+
+-- Bake a Studio preview with the same geometry the driver gets in Play mode.
+local G,body = readModule("Geometry"),readModule("Coachwork")
+local C,V,M = roblox.CFrame.new,roblox.Vector3.new,roblox.Enum.Material
+local exhibit = G.group(place.Workspace,"Exhibit")
+for id,spec in ipairs(cars) do
+    local before = G.count
+    local rig = body.build(G,spec,({0xFA521D,0x1265E0,0x097565,0xE2B777})[id])
+    assert(#rig.wheels==4 and #rig.lamps==2 and #rig.brakes>=4)
+    for _,wheel in ipairs(rig.wheels) do
+        local offset=V(spec.track*wheel.side,spec.rad,wheel.z)
+        for _,p in ipairs(wheel.model:GetChildren()) do
+            if p:IsA("BasePart") then p.CFrame = C(offset)*p.CFrame end
+        end
+    end
+    for _,p in ipairs(rig.steer:GetChildren()) do
+        if p:IsA("BasePart") then p.CFrame = rig.steerCF*p.CFrame end
+    end
+    assert(G.count-before>1300)
+    print("Checked",spec.name,G.count-before,"parts")
+    if id==1 then rig:place(exhibit) end
+end
+G.part(exhibit,C(0,-.55,0),V(130,1.1,130),0x273440,M.SmoothPlastic,nil,nil,.22)
+G.part(exhibit,C(0,12,23),V(104,24,1),0x0C1B2A,M.Metal)
+G.part(exhibit,C(-22,12,0),V(1,24,81),0x0E1E2B,M.Metal)
+for _,y in ipairs({1,13}) do
+    G.part(exhibit,C(-21.42,y,0),V(.23,.18,60),0x68F5DB,M.Neon)
+    G.part(exhibit,C(0,y,22.42),V(43,.18,.23),0x68F5DB,M.Neon)
+end
+local board=G.part(exhibit,C(-7,7,22.39),V(24,4,.37),0x0C1B2A)
+G.sign(board,"V E G A    /    D R I V E",0xDEFAFF,nil,1000)
 local packed = roblox.serializePlace(place)
-verify(roblox.deserializePlace(packed))
+verify(roblox.deserializePlace(packed),true)
 fs.writeFile("ApexImpact.rbxl", packed)
 print("Verified binary place", #packed, "bytes")
