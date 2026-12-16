@@ -6,7 +6,7 @@
     <Properties>
       <string name="Name">Workspace</string>
       <Ref name="CurrentCamera">RBX2</Ref>
-      <bool name="StreamingEnabled">false</bool>
+      <bool name="StreamingEnabled">true</bool>
       <float name="FallenPartsDestroyHeight">-490</float>
     </Properties>
     <Item class="Camera" referent="RBX2">
@@ -168,6 +168,7 @@ local function addRoute(control,kind,step)
     local function knot(i)
         local p=control[i]
         if p then return p end
+        if kind==3 then return i<1 and control[#control-1] or control[2] end
         local u,v
         if i<1 then u,v=control[1],control[2] else u,v=control[#control],control[#control-1] end
         return {u[1]*2-v[1],u[2]*2-v[2],u[3]*2-v[3]}
@@ -274,7 +275,40 @@ urban(-960,37,0)
 for s=200,park.len-80,310 do table.insert(city.gates,pin(R.sample(park,s,0))) end
 urban(0,1770,0)
 R.routes[3]=city
+-- Local Manhattan grid, east = X, south = Z. Isolated from the legacy bay.
+R.origin=-9400
+local ny={
+ {-1180,445},{-350,445},{680,445},{1620,445},{2210,445},{2520,510},{2710,760},
+ {2730,1350},{2770,2090},{2780,2870},{2600,3220},{2200,3370},{1300,3370},{0,3370},
+ {-1350,3370},{-2320,3370},{-2630,3190},{-2770,2810},{-2770,2120},{-2770,1350},
+ {-2770,710},{-2650,290},{-2360,64},{-1960,0},{-1300,0},{-500,0},{390,0},{980,0},
+ {1260,-105},{1310,-440},{1310,-1000},{1190,-1270},{900,-1390},{400,-1350},
+ {-130,-1200},{-640,-1290},{-1170,-1290},{-1450,-1120},{-1510,-780},{-1510,-340},
+ {-1510,0},{-1450,300},{-1180,445}}
+for _,p in ipairs(ny) do p[1]=p[1]+R.origin p[3]=0 end
+local loop=addRoute(ny,3,96)
+local function newYork()
+    local c={start=pin(R.sample(loop,78,10)),gates={},target=155}
+    for st=320,loop.len-200,275 do table.insert(c.gates,pin(R.sample(loop,st,0))) end
+    table.insert(c.gates,pin(R.sample(loop,loop.len-45,0)))
+    R.routes[4]=c R.names[4]="МИДТАУН   /   57-Я"
+    for _,e in ipairs(loop.segs) do
+        local k=e.a.post
+        e.w=(k>=6 and k<=22) and 38 or (k>=31 and k<=37) and 23 or 32
+        e.tunnel=k==18 or k==19
+        e.zone=k<=5 and "BILLIONAIRES’ ROW" or k<=11 and "FDR DRIVE" or k<=16 and "MIDTOWN  •  42 ST"
+            or e.tunnel and "WEST TUNNEL" or k<=23 and "WEST SIDE HWY" or k<=28 and "CENTRAL PARK S"
+            or k<=30 and "FIFTH AVENUE" or k<=37 and "CENTRAL PARK" or "CENTRAL PARK W"
+    end
+end
+newYork()
+-- Protected corridors in the two city blocks. No false branch in the race line.
+for _,x in ipairs({-640,170,810}) do
+    local e=segment({x=x+R.origin,y=0,z=0},{x=x+R.origin,y=0,z=445},4,24,0)
+    e.zone="MIDTOWN" e.cross=true
+end
 function R.zone(e,t)
+    if e.zone then return e.zone end
     if e.k==0 then return "ПОРТ АВРОРА" end
     if e.k==2 then return "МЫС КИПАРИСОВ" end
     if e.s+t<2220 then return "МОСТ ВЕГА" end
@@ -299,29 +333,117 @@ D.turn=turn
 function D.start(point)
     return {x=point.x,y=point.y,z=point.z,yaw=point.yaw,travel=point.yaw,speed=0,grade=0,
         pitch=0,roll=0,bob=0,rack=0,spin=0,rpm=.115,gear=1,shift=0,rev=0,brake=false,
-        slide=0,impact=0,cool=0,front=0,rear=0,distance=0,throttle=0,steer=0}
+        slide=0,impact=0,cool=0,front=0,rear=0,distance=0,throttle=0,steer=0,
+        suspension={0,0,0,0},damping={0,0,0,0},damage={0,0,0,0,0,0},corners={0,0,0,0},serial=0,worst=0,heat=0,
+        toe=0,drag=0,shake=0,twist=0,limp=0,rollRate=0}
 end
-function D.impact(v,power,front)
-    if v.cool>0 or power<9 then return end
-    v.impact=clamp(power/125,.09,1)
-    v.cool=.31
-    local dent=clamp((power-23)/140,0,.73)
-    if front then v.front=min(1,v.front+dent) else v.rear=min(1,v.rear+dent) end
-    v.bob=.125*v.impact
+-- Local contact patch. +x is right, +f is the nose. Six irreversible
+-- deformation fields, plus the four unsprung masses in LF, LR, RF, RR order.
+function D.impact(v,power,x,f,object)
+    if power<5 or (v.cool>0 and power<(v.hit and v.hit.power or 0)*1.3) then return false end
+    x,f=clamp(x,-1,1),clamp(f,-1,1)
+    local d=v.damage
+    local energy=clamp((power-4)/104,.045,1.12)
+    local lateral=abs(f)<.59
+    local lr=x<0 and 1 or 2
+    local function crush(i,n)
+        d[i]=clamp(d[i]+energy*n*(1-.37*d[i]),0,1)
+    end
+    if lateral then
+        crush(2+lr,1)
+        crush(lr,.20+max(f,0)*1.1)
+        crush(4+lr,.20+max(-f,0)*1.1)
+    else
+        local row=f>0 and 0 or 4
+        crush(row+lr,1)
+        crush(row+3-lr,max(.046,1-abs(x)*1.16))
+        crush(2+lr,.115+.34*abs(x))
+        crush(5-lr,.078*(1-abs(x)))
+    end
+    v.front=max(d[1],d[2])
+    v.rear=max(d[5],d[6])
+    v.worst=max(v.front,v.rear,d[3],d[4])
+    v.heat=max(v.front*.98,v.rear*.71)
+    v.engine=math.max(v.front*.79,v.rear*.67,math.min(1,(v.engine or 0)+energy*energy*(lateral and .14 or .55)))
+    v.serial=v.serial+1
+    v.impact=clamp(power/105,.09,1)
+    v.cool=.215
+    v.hit={id=v.serial,power=power,x=x,f=f,side=lateral,kind=object,force=v.impact,
+        zone=lateral and 2+lr or (f>0 and 0 or 4)+lr}
+    local c=v.corners
+    local sideBias=(x<0 and -1 or 1)
+    for i=1,4 do
+        local side=i<=2 and 1 or 2
+        local front=i%2==1
+        local localDamage=d[side+(front and 0 or 4)]
+        local field=.78*localDamage+.35*d[2+side]
+        if side==lr and (lateral or (f>0)==front) then
+            field=field+energy*(abs(x)*.27+(power>=120 and .24 or 0))
+        end
+        c[i]=max(c[i],clamp(field,0,1))
+    end
+    v.limp=0
+    for i=1,4 do if c[i]>=.92 then v.limp=v.limp+1 end end
+    v.failed=v.engine>=.995 or v.limp>=2
+    v.toe=(c[3]-c[1])*.125+(c[4]-c[2])*.044
+    v.drag=(c[1]^2+c[2]^2+c[3]^2+c[4]^2)*2.12+v.limp*4.8
+    v.bob=.197*v.impact
+    v.rollRate=-sideBias*v.impact*(lateral and 2.71 or 1.22)
+    v.twist=(x*(f>0 and 1 or -1)+(lateral and .61 or 0))*v.impact*1.17
+    return true
+end
+-- Transform the actual skin vertices, not just a bumper's pivot. The folding
+-- wave moves from the ends toward the strut towers, protecting the cockpit.
+function D.shape(v,x,y,z)
+    local d=v.damage
+    local blend=clamp(.5+x*.154,0,1)
+    local forward=z<0
+    local i=forward and 1 or 5
+    local force=d[i]*(1-blend)+d[i+1]*blend
+    local side=x<0 and -1 or 1
+    local sign=forward and 1 or -1
+    local t=clamp((abs(z)-2.34)/5.96,0,1.15)
+    local middle=d[side<0 and 3 or 4]*clamp(1-(z/5.86)^2,0,1)*clamp((abs(x)-.54)/2.37,0,1)
+    local dent=force*t
+    local ripple=sin(abs(z)*4.28+1.93*x+.8*y)
+    local crease=sin(t*math.pi)*clamp((y-1.11)/1.4,0,1)
+    local dz=sign*force*(t*t*2.35+t*.83+.26*ripple*sin(t*3.1))
+    local dy=force*(crease*(.82+.59*force)+.29*t*(ripple-.35))+.18*middle*sin(z*3+y*2)
+    local dx=(d[i]-d[i+1])*t*.55+side*dent*(ripple*.184+.15)
+    dx=dx-side*middle*(1.17+.28*cos(z*2)+.18*sin(y*5))
+    return x+dx,max(.105,y+dy*.82),z+dz
+end
+D.wallZ=-493
+function D.barrier(v)
+    if v.crashComplete or v.z>D.wallZ+8.54 then return false end
+    local speed=max(0,v.speed*cos(v.travel))
+    if speed<5 then v.z=D.wallZ+8.55 v.speed=0 return false end
+    local side=clamp((10-v.x)/13-sin(v.yaw)*.4,-1,1)
+    v.cool=0
+    D.impact(v,speed,side,1,"barrier")
+    v.crashComplete=true
+    v.z=D.wallZ+8.55
+    v.speed=-min(12,speed*.081)
+    v.pitch=-.11*v.impact
+    return true
 end
 function D.step(R,s,v,gas,steering,lock,h)
+    if v.crashComplete or v.failed then
+        gas=0 steering=0 lock=true
+    end
     local speed=abs(v.speed)
     local sign=v.speed<0 and -1 or 1
     v.cool=max(0,v.cool-h)
     v.impact=max(0,v.impact-h*2.65)
     v.rack=mix(v.rack,steering,h*(steering==0 and 11.6 or 7.7))
     local slipping=lock and speed>19
-    local rack=v.rack
-    local grip=s.grip
+    local rack=clamp(v.rack+v.toe*min(1,speed/28),-1,1)
+    local grip=s.grip*max(.52,1-.085*v.limp-.15*v.worst)
     local maxTurn=min(speed*.067,2.01,122*grip/max(1,speed))
     local rate=rack*maxTurn*sign*(slipping and 1.53*s.slide or 1)
     v.steer=rack*min(.595,math.atan2(s.axle*2*maxTurn,max(1,speed))+.068)
-    v.yaw=turn(v.yaw+rate*h)
+    v.yaw=turn(v.yaw+(rate+v.twist)*h)
+    v.twist=v.twist*math.exp(-h*4.28)
     local diff=turn(v.yaw-v.travel)
     local flex=slipping and .91 or .56
     v.travel=turn(v.yaw-clamp(diff,-flex,flex)*math.exp(-h*(slipping and 2.26 or 10.7*grip)))
@@ -337,12 +459,15 @@ function D.step(R,s,v,gas,steering,lock,h)
         elseif g>1 and speed<s.gears[g-1]*.735 then v.gear=g-1 end
         if v.gear~=g then v.shift=.145 end
     elseif v.speed<=0 then v.gear=1 end
-    local torque=(1-.57*clamp(speed/s.top,0,1))*(1-.18*v.front)
+    local torque=(1-.57*clamp(speed/s.top,0,1))*(1-.59*v.front)*(1-.095*v.limp)
     local push=s.accel*torque*(v.shift>0 and .24 or 1)
-    if gas<0 then push=27 end
+    if gas<0 then push=31 end
+    v.abs=braking and speed>18 and math.abs(gas)>.91 and not lock
+    v.tc=not braking and gas>.91 and speed<29 and s.accel>=44 and not lock
+    if v.tc then push=push*(s.name=="ORBIT" and .97 or .85) end
     local force=gas*push
-    if braking then force=gas*91*grip end
-    local drag=2.65+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
+    if braking then force=gas*(v.abs and 88 or 91)*grip end
+    local drag=2.65+v.drag*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
     local pull=force-clamp(v.grade,-.21,.21)*34
     if abs(gas)<.025 and speed<.6 then pull=0 end
     v.speed=v.speed+pull*h
@@ -365,7 +490,13 @@ function D.step(R,s,v,gas,steering,lock,h)
         local dotN=dx*nx+dz*nz
         local amount=dotN*v.speed
         if amount>0 then
-            D.impact(v,amount,sign>0)
+            local side=nx*cos(v.yaw)+nz*sin(v.yaw)
+            local bearing=nx*sin(v.yaw)-nz*cos(v.yaw)
+            if abs(bearing)<.59 then
+                D.impact(v,amount+.066*speed,side,bearing*.83,"rail")
+            else
+                D.impact(v,amount,side,bearing,"rail")
+            end
             if abs(dotN)>.89 then
                 v.speed=-v.speed*.12
             else
@@ -381,28 +512,60 @@ function D.step(R,s,v,gas,steering,lock,h)
     v.grade=mix(v.grade,slope,h*17)
     v.y=e.a.y+e.grade*t
     v.pitch=mix(v.pitch,accel*.00046,h*6.86)
-    v.roll=mix(v.roll,clamp(rate*prev*.00055,-.076,.076),h*6.3)
+    v.rollRate=v.rollRate*math.exp(-h*9.5)
+    v.roll=mix(v.roll,clamp(rate*prev*.00055,-.076,.076),h*6.3)+v.rollRate*h
     v.distance=v.distance+speed*h
     v.bob=mix(v.bob,.017*math.sin(v.distance*.198)*min(1,speed/90),h*10.2)
+    for i=1,4 do
+        local rear=i%2==0
+        local phase=v.distance+(rear and -s.axle or s.axle)
+        local bump=sin(phase*.15+i%3)*.016+sin(phase*.49)*.012
+        local ride=bump*min(1,speed/90)+v.roll*(i<3 and 1 or -1)*.92+v.pitch*(rear and 1 or -1)*1.12
+        local a=(ride-v.suspension[i])*184-v.damping[i]*21
+        v.damping[i]=v.damping[i]+a*h
+        v.suspension[i]=clamp(v.suspension[i]+v.damping[i]*h,-.13,.13)
+    end
     v.spin=(v.spin+v.speed*h/s.rad)%(math.pi*2)
     v.edge,v.at=e,t
     return true
 end
--- Oriented footprint vs. traffic, with a cooldown per car after contact.
-function D.contact(v,a)
+-- Swept overlap test in car space prevents tunnelling on slower devices.
+-- Inputs are the traffic car at the end of the frame and relative displacement.
+function D.contact(v,a,dx,dz)
     local ox,oz=a.x-v.x,a.z-v.z
-    if abs(ox)>22 or abs(oz)>22 or abs(a.y-v.y)>5 then return end
+    if abs(a.y-v.y)>5 then return false end
     local u,w=sin(v.yaw),cos(v.yaw)
     local x,z=ox*w+oz*u,ox*u-oz*w
+    local sx,sz=(dx or 0)*w+(dz or 0)*u,(dx or 0)*u-(dz or 0)*w
     local sa=abs(sin(v.yaw-a.yaw))
-    if abs(x)>6.48+sa*3.15 or abs(z)>14.9-sa*3 then return end
-    local delta=v.speed-a.velocity*cos(v.yaw-a.yaw)
-    if z*delta>0 then
-        D.impact(v,abs(delta)*.79,z>0)
-        v.speed=clamp(v.speed-.53*delta,-34,max(36,abs(v.speed)))
-        v.travel=turn(v.yaw+(x<0 and .22 or -.22))
+    local width,length=6.83+sa*3.8,15.44-sa*3.95
+    local first,last,side=0,1,false
+    local function slab(p,d,k,edge)
+        if abs(d)<.00001 then return abs(p)<=k end
+        local a0,b0=(p-k)/d,(p+k)/d
+        local entry=min(a0,b0)
+        first=max(first,entry)
+        if max(a0,b0)<last then last=max(a0,b0) side=edge end
+        return first<=last
     end
-    return true
+    if not slab(x,sx,width,true) or not slab(z,sz,length,false) then return false end
+    x,z=x-sx*last,z-sz*last
+    local dv=v.speed*cos(v.travel-v.yaw)-a.velocity*cos(v.yaw-a.yaw)
+    local lat=v.speed*sin(v.travel-v.yaw)-a.velocity*sin(a.yaw-v.yaw)
+    if last==1 then side=abs(x)/width>abs(z)/length and abs(lat)>abs(dv)*.42 end
+    local closing=side and lat*x>0 or not side and dv*z>0
+    if not closing then return false end
+    local power=side and abs(lat)*.9+abs(dv)*.16 or abs(dv)*.81+abs(lat)*.18
+    local mass=a.mass or 1550
+    power=power*2*mass/(mass+(v.mass or 1550))
+    local hit=D.impact(v,power,side and (x<0 and -1 or 1) or x/width,
+        side and clamp(z/length,-.56,.56) or (z>0 and 1 or -1),"traffic")
+    if hit then
+        v.speed=clamp(v.speed-dv*(side and .23 or .59),-38,max(41,abs(v.speed)))
+        v.travel=turn(v.yaw+(x<0 and .28 or -.28)*v.impact)
+        return true
+    end
+    return false
 end
 return D
 ]]></ProtectedString>
@@ -460,21 +623,40 @@ function G.line(parent,a,b,w,colr,mat,h,alpha)
     local up=math.abs(dir.Unit.Y)>.999 and V(0,0,1) or V(0,1,0)
     return G.part(parent,CFrame.lookAt(mid,b,up),V(w,h or w,dir.Magnitude+.012),colr,mat,nil,alpha)
 end
-function G.tri(parent,a,b,c,color,mat,alpha,refl,thick)
+-- Reuse the two right triangles when a panel is re-formed.
+function G.tri(parent,a,b,c,color,mat,alpha,refl,thick,pair,frame)
     local ab,ac,bc=b-a,c-a,c-b
     local u,v,w=ab:Dot(ab),ac:Dot(ac),bc:Dot(bc)
     if u>v and u>w then a,c=c,a elseif v>w and v>u then a,b=b,a end
     ab,ac,bc=b-a,c-a,c-b
     local n=ac:Cross(ab)
-    if n.Magnitude<.00001 or bc.Magnitude<.00001 then return end
+    if n.Magnitude<.000001 or bc.Magnitude<.00001 then
+        if pair then for j=1,2 do if pair[j] then pair[j].Transparency=1 end end end
+        return
+    end
     local right=n.Unit
     local up=bc:Cross(right).Unit
     local back=bc.Unit
     local height=math.abs(ab:Dot(up))
-    local d1,d2=math.abs(ab:Dot(back)),math.abs(ac:Dot(back))
-    if height<.002 then return end
-    if d1>.002 then G.part(parent,CFrame.fromMatrix((a+b)/2,right,up,back),V(thick or .025,height,d1),color,mat,"W",alpha,refl) end
-    if d2>.002 then G.part(parent,CFrame.fromMatrix((a+c)/2,-right,up,-back),V(thick or .025,height,d2),color,mat,"W",alpha,refl) end
+    local function half(index,cf,len)
+        local old=pair and pair[index]
+        if len<=.002 or height<.002 then
+            if old then old.Transparency=1 end
+            return
+        end
+        local size=V(thick or .025,height,len)
+        if frame then cf=frame*cf end
+        if old then
+            old.Size=size
+            old.CFrame=cf
+            old.Transparency=alpha or 0
+        else
+            local p=G.part(parent,cf,size,color,mat,"W",alpha,refl)
+            if pair then pair[index]=p end
+        end
+    end
+    half(1,CFrame.fromMatrix((a+b)/2,right,up,back),math.abs(ab:Dot(back)))
+    half(2,CFrame.fromMatrix((a+c)/2,-right,up,-back),math.abs(ac:Dot(back)))
 end
 function G.quad(parent,a,b,c,d,...)
     G.tri(parent,a,b,c,...)
@@ -514,19 +696,6 @@ local M=Enum.Material
 local metal,glow,poly=M.Metal,M.Neon,M.SmoothPlastic
 local cyl,ball=Enum.PartType.Cylinder,Enum.PartType.Ball
 local dark,carbon,trim,steel,rubber,white,red=0x090D14,0x191E26,0x333C48,0x979FA8,0x13161D,0xDEFAFF,0xFF1734
-local function section(profile,z)
-    for i=2,#profile do
-        local a,b=profile[i-1],profile[i]
-        if z<=b[1] then
-            local t=math.clamp((z-a[1])/(b[1]-a[1]),0,1)
-            local function f(k) return a[k]+t*(b[k]-a[k]) end
-            return f(2),f(3),f(4)
-        end
-    end
-    local p=profile[#profile]
-    return p[2],p[3],p[4]
-end
-
 local function wheel(G,s,side,front)
     local m=G.root(nil,front and "Steer" or "Drive")
     local r,k=s.rad,s.rim
@@ -535,11 +704,15 @@ local function wheel(G,s,side,front)
     local function disk(x,radius,thick,c,mat,y,z)
         return G.part(m,C(side*x,y or 0,z or 0),V(thick,2*radius,2*radius),c,mat,cyl)
     end
-    disk(0,r,w-.12,rubber)
+    disk(0,r,w-.209,rubber)
+    disk(0,r-.012,w-.118,rubber)
+    disk(0,r-.031,w-.057,rubber)
     disk(0,r-.052,w,rubber)
     disk(bf-.01,r-.13,.055,0x22262A)
     disk(bf+.017,r-.15,.025,rubber)
-    disk(bf+.018,k+.014,.049,steel,metal)
+    disk(bf+.026,k+.078,.028,0x292C32)
+    disk(bf+.031,k+.063,.027,rubber)
+    disk(bf+.037,k+.014,.049,steel,metal)
     disk(bf+.049,k-.039,.026,carbon,metal)
     disk(bf+.068,k*.78,.024,0x686D73,metal)
     disk(bf+.089,k*.47,.019,trim,metal)
@@ -554,9 +727,10 @@ local function wheel(G,s,side,front)
         local hue=s.name=="LYNX" and 0xC0C7CA or 0x515966
         if s.name=="NORD" then hue=0x99805F end
         for _,q in ipairs({-1,1}) do
-            G.part(m,f*A(.135*q,0,0)*C(0,.58*k,0),V(.079,.79*k,.097),hue,metal)
+            G.part(m,f*A(.135*q,0,0)*C(0,.58*k,0),V(.079,.79*k,.079),hue,metal)
         end
         G.part(m,f*C(0,k*.29,0),V(.08,k*.30,.139),hue,metal)
+        G.part(m,f*A(.143,0,0)*C(0,.708*k,0),V(.089,.492*k,.021),0xAFBAC1,metal)
         disk(bf+.216,.04,.055,steel,metal,.194*sin(ang),.194*cos(ang))
     end
     disk(bf+.155,.277,.097,trim,metal)
@@ -571,109 +745,59 @@ local function wheel(G,s,side,front)
     end
     return m
 end
-function Cars.build(G,s,paint)
+function Cars.build(G,s,paint,Shell)
     local body=G.root(nil,s.name)
     local id=s.name
     local nord,orbit,vetra,lynx=id=="NORD",id=="ORBIT",id=="VETRA",id=="LYNX"
-    local rig={body=body,wheels={},glass={},brakes={},lamps={},damage={},smoke={}}
+    local rig={body=body,wheels={},glass={},brakes={},lamps={},details={},smoke={},parts={},shed={},gone={},amount=0}
     local color=G.color(paint)
     local shade=color:Lerp(G.color(carbon),.34)
     local hi=color:Lerp(G.color(0xFFFFFF),.14)
+    local section=Shell.section
+    local holder=body
+    local function assembly(key,origin,limit,zone)
+        if not key then holder=body return end
+        local state=rig.parts[key]
+        if not state then
+            state={model=G.root(body,key),limit=limit,zone=zone,origin=origin}
+            rig.parts[key]=state
+        end
+        holder=state.model
+    end
     local function box(cf,size,c,mat,shape,tr,ref)
-        return G.part(body,cf,size,c,mat,shape,tr,ref)
+        return G.part(holder,cf,size,c,mat,shape,tr,ref)
     end
     local function l(a,b,w,c,mat,h)
-        return G.line(body,a,b,w,c,mat,h)
+        return G.line(holder,a,b,w,c,mat,h)
     end
     local function face(a,b,c,d,co,mat,r)
-        G.quad(body,a,b,c,d,co,mat or poly,nil,r or .09)
+        G.quad(holder,a,b,c,d,co,mat or poly,nil,r or .09)
     end
     local function stop(p) rig.brakes[#rig.brakes+1]=p return p end
     local profile=s.hull
     local f,t=profile[1][1],profile[#profile][1]
     local sill=s.belly
     local function hull(z) return section(profile,z) end
-    local function skin(z,side)
-        local w,h,b=hull(z)
-        return V(0,h,z),V(side*w*.69,h*.53+b*.47+.032,z),V(side*w*.93,b,z),V(side*w,b-.17,z)
-    end
-    -- Bowed panels, crease along the fender, and cut-outs with a rolled arch lip.
+    rig.skin=Shell.build(G,rig,s,color)
     for _,q in ipairs({-1,1}) do
-        for i=2,#profile do
-            local a,b,c,d=skin(profile[i-1][1],q)
-            local aa,bb,cc,dd=skin(profile[i][1],q)
-            face(a,b,bb,aa,color)
-            face(b,c,cc,bb,color)
-            face(c,d,dd,cc,hi)
-        end
-        local stations={}
-        local clearance=s.rad+(nord and .26 or .155)
-        for _,p in ipairs(profile) do table.insert(stations,p[1]) end
         for _,z in ipairs({-s.axle,s.axle}) do
-            for j=0,12 do table.insert(stations,z+clearance*cos(j*pi/12)) end
-            for _,e in ipairs({-1,1}) do table.insert(stations,z+e*(clearance+.065)) end
-            table.insert(rig.wheels,{model=wheel(G,s,q,z<0),side=q,z=z})
-            box(C(q*(s.track-.5),s.rad,z),V(.46,2*clearance,2*clearance),dark,poly,cyl)
-        end
-        table.sort(stations)
-        local lastBottom,lastA,lastLip,lastZ
-        for _,z in ipairs(stations) do
-            if not lastZ or z-lastZ>.001 then
-                local w,h,b=hull(z)
-                local dist=abs(abs(z)-s.axle)
-                local y=sill
-                if dist<=clearance+.001 then y=s.rad+math.sqrt(math.max(0,clearance^2-dist^2)) end
-                local arch=dist<=clearance+.08
-                local a=V(q*w,b-.17,z)
-                local bottom=V(q*(w+(arch and .09 or -.16)),y,z)
-                local lip=bottom+V(q*.06,.018,0)
-                if lastZ then
-                    face(lastA,a,bottom,lastBottom,color)
-                    if arch and abs(abs(lastZ)-s.axle)<clearance+.08 then
-                        l(lastLip,lip,nord and .25 or .098,nord and carbon or shade)
-                        face(lastLip,lip,lip-V(q*.51,.02,0),lastLip-V(q*.51,.02,0),dark)
-                    else
-                        l(lastBottom,bottom,.155,carbon,poly,.205)
-                    end
-                end
-                lastA,lastBottom,lastLip,lastZ=a,bottom,lip,z
+            local r=wheel(G,s,q,z<0)
+            table.insert(rig.wheels,{model=r,side=q,z=z})
+            box(C(q*(s.track-.58),s.rad,z),V(.23,2*s.rad+.16,2*s.rad+.16),dark,poly,cyl)
+            box(C(q*(s.track-.386),s.rad,z),V(.23,1.34,1.34),trim,metal,cyl)
+            box(C(q*(s.track-.211),s.rad,z),V(.21,.59,.59),steel,metal,cyl)
+            for i=0,4 do
+                local angle=2*math.pi*i/5
+                box(C(q*(s.track-.08),s.rad+.19*cos(angle),z+.19*sin(angle)),V(.145,.08,.08),carbon,metal,cyl)
             end
         end
     end
-    box(C(0,sill,0),V(4.91,.127,t-f-.62),dark)
-    box(C(0,(sill+1.6)/2,0),V(6,1.66-sill,5.75),carbon)
+    for i=-4,4 do box(C(0,sill,i*1.65),V(3.93,.127,1.692),dark) end
+    box(C(0,(sill+1.6)/2,0),V(3.84,1.66-sill,5.75),carbon)
     for _,z in ipairs({-s.axle,s.axle}) do
         box(C(0,s.rad,z),V(5,.41,.41),trim,metal,cyl)
     end
-    -- Greenhouse, embedded glass, pillars and weatherstrips.
-    local glass=0x152637
-    local function pane(a,b,c,d)
-        local group=G.group(body,"Glazing")
-        G.quad(group,a,b,c,d,glass,poly,.18,.28,.036)
-        for _,p in ipairs(group:GetChildren()) do table.insert(rig.glass,p) end
-    end
     for _,q in ipairs({-1,1}) do
-        local top,belt,mid
-        for j,p in ipairs(s.roof) do
-            local z,y,half=p[1],p[2],p[3]
-            local w,h,b=hull(z)
-            local v=V(q*half,y,z)
-            local a=V(q*w*.901,b-.018,z)
-            local b0=V(0,y+.105,z)
-            if j>1 then
-                if j>=4 and j<=6 then
-                    face(top,v,b0,mid,nord and carbon or color)
-                else
-                    pane(top,v,b0,mid)
-                end
-                pane(belt,top,v,a)
-                l(top,v,.138,(j<5 or j>5) and color or carbon)
-                l(belt,a,.098,lynx and steel or carbon,metal)
-                if j==6 or j==3 or j==7 then l(v,a,j==6 and .27 or .118,j==7 and color or carbon) end
-                if j==4 or j==6 then l(v,b0,.133,color) end
-            end
-            top,belt,mid=v,a,b0
-        end
         -- Door shut lines, sill insert, side intakes and mirrors.
         local x=q*(nord and 3.53 or orbit and 3.32 or 3.49)
         local zh=s.seat+1.12
@@ -686,10 +810,25 @@ function Cars.build(G,s,paint)
         box(C(x+q*.13,sill+.098,0),V(.078,.06,5.81),hi)
         local zm=vetra and -2.13 or nord and -2.28 or -1.7
         local ym=nord and 4.47 or 3.25
+        assembly(q<0 and "PortMirror" or "StarboardMirror",V(x*1.16,ym,zm),.32,q<0 and 3 or 4)
         l(V(x*.89,ym-.29,zm),V(x*1.14,ym,zm),.13,carbon)
         box(C(x*1.16,ym+.05,zm)*A(0,q*.18,0),V(.85,.419,.51),color,poly,ball,nil,.145)
         box(C(x*1.16,ym+.054,zm+.167),V(.624,.302,.129),trim,metal,ball,nil,.4)
         box(C(x*1.16,ym+.041,zm-.229),V(.54,.048,.041),0xFFAD44,glow)
+        assembly()
+        -- A continuous shoulder crease and door reveal follow the shell, not a flat box.
+        local old,lower
+        for j=0,8 do
+            local z=-2.79+.688*j
+            local w,_,b=hull(z)
+            local p=V(q*(w+.014),b-.194,z)
+            local k=V(q*(w+.019),b-.223,z)
+            if old then
+                l(old,p,.028,hi)
+                l(lower,k,.017,shade)
+            end
+            old,lower=p,k
+        end
         if vetra then
             local a,b,c,d=V(q*3.53,.81,.74),V(q*3.82,1.04,2.81),V(q*3.74,2.41,2.83),V(q*3.55,2.31,1.39)
             face(a,b,c,d,dark)
@@ -721,32 +860,57 @@ function Cars.build(G,s,paint)
             box(C(q*1.23+r*.68,sy+.52,s.seat+.39)*A(-.18,0,0),V(.165,1.52,.29),shade)
         end
     end
+    for _,q in ipairs({-1,1}) do
+        local ventX=q*2.345
+        box(C(ventX,s.eye-.89,dashZ+.453),V(.622,.27,.078),trim,metal)
+        for j=1,3 do box(C(ventX,s.eye-1.026+j*.066,dashZ+.504),V(.544,.027,.049),dark) end
+        box(C(q*2.831,sy+.84,s.seat+.17),V(.183,.88,2.733),carbon)
+        box(C(q*2.716,sy+1.12,s.seat+.17),V(.026,.028,2.513),s.accent)
+        box(C(q*2.689,sy+.93,s.seat-.33),V(.118,.089,.415),steel,metal)
+    end
+    box(C(.154,s.eye-.735,dashZ+.52)*A(-.134,0,0),V(.973,.515,.12),dark)
+    G.sign(box(C(.154,s.eye-.726,dashZ+.602),V(.86,.382,.036),0x142232),"NY   /   "..s.series,0x9DEADB,Enum.NormalId.Back,396)
+    for i=-1,1 do box(C(.16+i*.33,s.eye-1.162,dashZ+.546)*A(0,pi*.5,0),V(.19,.178,.178),steel,metal,cyl) end
     local steering=G.root(nil,"Steering")
     rig.steer=steering
     rig.steerCF=C(-1.22,s.eye-.739,s.seat-1.16)*A(-.29,0,0)
-    for j=1,16 do
-        local a,b=j*pi/8,(j+1)*pi/8
-        G.line(steering,V(.62*sin(a),.62*cos(a),0),V(.62*sin(b),.62*cos(b),0),.089,j==1 and s.accent or dark)
+    for j=1,36 do
+        local a,b=j*pi/18,(j+1)*pi/18
+        G.line(steering,V(.62*sin(a),.62*cos(a),0),V(.62*sin(b),.62*cos(b),0),.105,(j==35 or j==36) and s.accent or dark)
     end
     for j=1,3 do
         G.part(steering,A(0,0,({0,pi,-pi*.5})[j])*C(.31,0,0),V(.57,.093,.069),trim,metal)
     end
     G.part(steering,C(),V(.43,.378,.21),carbon,poly,ball)
     -- Nose, lamps and grille.
-    local function fascia(z,isRear)
-        local w,h,b=hull(z)
-        -- The end caps follow the measured bonnet cross section.
-        for _,q in ipairs({-1,1}) do
-            local p1,p2,p3,p4=skin(z,q)
-            face(p1,p2,p3,p4,color)
-            face(p1,p4,V(q*(w-.16),sill,z),V(0,sill,z),isRear and carbon or shade)
+    -- Impact absorbers are visible when the bumper cover tears free.
+    for _,z in ipairs({f,t}) do
+        local w,h=hull(z)
+        local d=z<0 and -1 or 1
+        local mid=V(0,sill+.416,z)
+        for i=-4,4 do
+            box(C(i*w*.19,sill+.54,z-d*.38),V(w*.193,.68,.39),carbon,metal)
+            box(C(i*w*.18,sill+.51,z-d*.122),V(w*.183,.281,.11),steel,metal)
         end
-        local bumper=C(0,sill+.025,z+(isRear and -.075 or .075))
-        box(bumper,V(w*2+.12,.19,.59),carbon)
-        box(bumper*C(0,.107,0),V(w*2,.055,.61),color)
+        for j=-2,2 do
+            box(C(j*w*.342,sill+.503,z-d*.042),V(.156,.322,.082),trim,metal)
+        end
+        assembly(d<0 and "Splitter" or "Diffuser",mid,.355,d<0 and 7 or 8)
+        local prev
+        for i=-7,7 do
+            local u=i/7
+            local p=V(w*1.01*u,sill+.012+.063*u^4,z+d*(.263-.537*u^4))
+            if prev then
+                l(prev,p,.215,carbon,poly,.204)
+                local a,b=prev+V(0,.153,0),p+V(0,.153,0)
+                l(a,b,.178,color,poly,.104)
+                l(a+V(0,.069,0),b+V(0,.069,0),.02,hi)
+            end
+            prev=p
+        end
+        assembly()
     end
-    fascia(f,false)
-    fascia(t,true)
+    assembly("FrontApron",V(0,sill+.75,f),.48,7)
     local grilleH=nord and 1.55 or lynx and 1.08 or orbit and .77 or .591
     local grilleY=nord and 2.53 or lynx and 1.39 or orbit and 1.24 or 1.016
     local grilleW=lynx and 4.12 or nord and 3.85 or orbit and 3.17 or 2.52
@@ -760,10 +924,12 @@ function Cars.build(G,s,paint)
         box(C(0,1.22,f-.117),V(2.55,.59,.076),steel,metal)
         for j=1,6 do box(C(0,.939+j*.078,f-.167),V(2.46,.027,.035),trim) end
     end
+    assembly()
     for _,q in ipairs({-1,1}) do
         local function round(x,y,z,r,depth,co,mat)
             return box(C(q*x,y,z)*A(0,pi*.5,0),V(depth,r*2,r*2),co,mat,cyl)
         end
+        assembly(q<0 and "HeadlampL" or "HeadlampR",V(q*2.49,grilleY+.66,f+.39),.46,q<0 and 1 or 2)
         if nord then
             round(2.42,2.72,f-.14,.54,.24,carbon)
             round(2.42,2.72,f-.264,.42,.045,white,glow)
@@ -786,7 +952,11 @@ function Cars.build(G,s,paint)
             else
                 a,b,c,d=V(q*1.74,2.113,-8.93),V(q*2.666,2.16,-8.78),V(q*3.39,2.62,-7.54),V(q*2.74,2.58,-7.59)
             end
+            local lift=V(0,.122,-.056)
+            a,b,c,d=a+lift,b+lift,c+lift,d+lift
             face(a,b,c,d,dark,poly,.2)
+            l(c,d,.052,trim,metal)
+            l(b:Lerp(c,.61)+V(q*.014,0,0),c,.039,0xF79031,glow)
             l(a,b,.085,white,glow)
             l(b,c,.079,white,glow)
             for j=1,3 do
@@ -807,11 +977,12 @@ function Cars.build(G,s,paint)
         light.Color=G.color(0xD5EDFF)
         light.Parent=box(C(q*2,grilleY+.68,f-.27)*A(-.127,-.088*q,0),V(.12,.12,.12),dark,nil,nil,1)
         table.insert(rig.lamps,light)
+        assembly()
         -- Hood relief and recessed louvres.
         for j=2,4 do
             local a,b=profile[j],profile[j+1]
             local function point(p)
-                return V(q*(p[2]*.49),p[3]*.66+p[4]*.34+.048,p[1])
+                return V(q*(p[2]*.49),p[3]*.75+p[4]*.25+.048,p[1])
             end
             l(point(a),point(b),.045,shade)
         end
@@ -823,6 +994,8 @@ function Cars.build(G,s,paint)
             end
         end
         -- Rear signature, brake segments and indicator lenses.
+        -- Sculpted satin-black tail panel and lensed LED light clusters.
+        assembly(q<0 and "TailL" or "TailR",V(q*2.33,2.22,t),.49,q<0 and 5 or 6)
         if orbit then
             for j=1,2 do
                 local x=1.48+(j-1)*.988
@@ -848,6 +1021,8 @@ function Cars.build(G,s,paint)
             box(C(q*2.049,1.67,t+.073),V(1.817,.536,.139),dark)
             for j=-1,1 do box(C(q*2.049,1.67+j*.136,t+.143),V(1.725,.038,.052),trim) end
         end
+        assembly()
+        assembly("RearApron",V(0,sill+.7,t),.45,8)
         local pipes=(vetra or lynx) and 2 or 1
         for j=1,pipes do
             local x=(vetra and 1.821 or 2.05)+(j-1)*.568
@@ -856,10 +1031,13 @@ function Cars.build(G,s,paint)
             round(x,y,t+.328,.222,.037,dark)
         end
         box(C(q*2.59,sill+.132,t+.162),V(.542,.078,.093),red,glow)
+        assembly("Diffuser")
         for i=1,4 do box(C(q*i*.387,sill+.018,t-.44)*A(.17,0,0),V(.086,.435,1.457),carbon) end
     end
+    assembly()
     box(C(0,grilleY+.061,f-.18)*A(0,0,pi/4),V(.244,.244,.079),steel,metal)
     if nord then
+        assembly("Carrier",V(.36,3.414,t+.5),.64,8)
         local function spare(r,z,w,c,mat)
             box(C(.36,3.414,t+z)*A(0,pi/2,0),V(w,r*2,r*2),c,mat,cyl)
         end
@@ -878,10 +1056,20 @@ function Cars.build(G,s,paint)
         spare(.164,1.29,.129,dark)
         box(C(-1.926,3.19,t+.124),V(.765,.135,.232),steel,metal)
     end
+    assembly("RearApron")
+    if vetra then
+        box(C(0,1.58,t+.07),V(2.44,.81,.12),carbon)
+        box(C(0,1.963,t+.137),V(2.19,.041,.092),steel,metal)
+        for _,q in ipairs({1,-1}) do
+            box(C(q*.68,1.892,t+.143),V(.31,.035,.071),white,glow)
+        end
+    end
     local plate=box(C(nord and -1.279 or 0,1.56+(nord and .185 or 0),t+.138),V(1.993,.516,.166),0xE2E5E1)
-    G.sign(plate,"VA   •   "..s.series,0x121B27,Enum.NormalId.Back,532)
+    G.sign(plate,"NY   •   "..s.series,0x121B27,Enum.NormalId.Back,532)
+    assembly()
     stop(box(C(0,profile[#profile][3]-.081,t+.068),V(1.9,.063,.071),red,glow))
     if orbit or vetra then
+        assembly("Aerofoil",V(0,3.63,t-.43),.39,8)
         for _,q in ipairs({-1,1}) do
             local ht=orbit and 4.02 or 3.293
             l(V(q*2.06,2.976,6.99),V(q*2.06,ht,7.655),.156,carbon,poly,.217)
@@ -901,6 +1089,7 @@ function Cars.build(G,s,paint)
     else
         box(C(0,3.012,7.692)*A(-.18,0,0),V(6.492,.137,.461),color)
     end
+    assembly()
     if vetra then
         for j=1,6 do
             box(C(0,3.21-(j-1)*.036,5.184+(j-1)*.349)*A(.14,0,0),V(3.079,.089,.242),carbon)
@@ -912,12 +1101,16 @@ function Cars.build(G,s,paint)
     for i=1,3 do
         G.part(shadow,C(0,.042+i*.008,0),V(5.27+i*.822,.022,13.43+i*1.188),0x030713,poly,nil,.71+i*.043)
     end
-    for _,p in ipairs(body:GetDescendants()) do
-        if p:IsA("BasePart") and abs(p.CFrame.Position.Z)>6.26 then
-            local z=p.CFrame.Position.Z
-            table.insert(rig.damage,{part=p,cf=p.CFrame,n=z<0 and 1 or 2,factor=math.clamp((abs(z)-6.26)*.48,0,1)})
+    -- Snapshot local poses for mechanical components outside the curved skin.
+    local function remember(group,name)
+        for _,p in ipairs(group:GetChildren()) do
+            if p:IsA("BasePart") and p~=group.PrimaryPart then
+                table.insert(rig.details,{part=p,cf=p.CFrame,size=p.Size,key=name})
+            end
         end
     end
+    remember(body,"Fixed")
+    for name,p in pairs(rig.parts) do remember(p.model,name) end
     function rig:place(parent)
         self.body.Parent=parent
         self.shadow.Parent=parent
@@ -925,25 +1118,77 @@ function Cars.build(G,s,paint)
         for _,r in ipairs(self.wheels) do r.model.Parent=parent end
     end
     function rig:pose(cf,pitch,roll,steer,spin,bob)
+        local v=self.state
         local frame=cf*C(0,bob,0)*A(pitch,0,roll)
+        if v then
+            local c=v.corners
+            local drop=v.limp>0 and .185*math.min(2,v.limp) or 0
+            local sag=(c[2]+c[4]-c[1]-c[3])*.028
+            local lean=(c[1]+c[2]-c[3]-c[4])*.049
+            frame=frame*C(0,-drop,0)*A(sag,0,lean)
+        end
         self.body:PivotTo(frame)
         self.shadow:PivotTo(cf)
         self.steer:PivotTo(frame*self.steerCF*A(0,0,-steer*3.17))
-        for _,r in ipairs(self.wheels) do
-            r.model:PivotTo(cf*C(s.track*r.side,s.rad,r.z)*A(0,r.z<0 and -steer or 0,0)*A(-spin,0,0))
+        for i,r in ipairs(self.wheels) do
+            if not self.gone[i] then
+                local d=v and v.corners[i] or 0
+                local bent=d*d
+                local toe=r.side*bent*.464+(r.z<0 and -steer or 0)
+                local z=r.z+(r.z<0 and 1 or -1)*bent*.774
+                local shimmy=bent*.094*sin(spin)
+                r.model:PivotTo(cf*C((s.track-bent*.315)*r.side,s.rad+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)*A(-spin,0,0))
+            end
         end
         return frame
     end
-    function rig:camera(inside)
-        for _,p in ipairs(self.glass) do p.LocalTransparencyModifier=inside and 1 or 0 end
-    end
-    function rig:dent(front,rear)
+    function rig:camera(inside) self.skin:camera(inside) end
+    function rig:crush(v,D,release)
+        if self.serial==v.serial then return end
+        self.serial,self.state=v.serial,v
         local frame=self.body.PrimaryPart.CFrame
-        for _,d in ipairs(self.damage) do
-            local a=(d.n==1 and front or rear)*d.factor
-            local dir=d.n==1 and 1 or -1
-            d.part.CFrame=frame*C(0,.15*a,dir*.93*a)*d.cf*A(.118*dir*a,0,.068*a)
+        local function shaped(p) return V(D.shape(v,p.X,p.Y,p.Z)) end
+        local function throw(model,center,kind,key)
+            model.Parent=nil
+            if release then release(model,center,kind,key) end
         end
+        for name,part in pairs(self.parts) do
+            local n=part.zone
+            local crush=n==7 and v.front or n==8 and v.rear or v.damage[n]
+            if not self.shed[name] and crush>=part.limit then
+                self.shed[name]=true
+                self.amount=self.amount+1
+                throw(part.model,part.origin,"panel",name)
+            end
+        end
+        for i,w in ipairs(self.wheels) do
+            if not self.gone[i] and v.corners[i]>=.92 then
+                self.gone[i]=true
+                self.amount=self.amount+1
+                throw(w.model,V(),"wheel",i)
+            end
+        end
+        for i,lamp in ipairs(self.lamps) do
+            if v.damage[i]>.25 and lamp.Parent then lamp.Enabled=false end
+        end
+        for _,d in ipairs(self.details) do
+            if not self.shed[d.key] then
+                local p=d.cf.Position
+                local to=shaped(p)
+                local r=math.clamp((to-p).Magnitude,0,2.6)
+                if r>.0004 then
+                    local factor=math.sin(p.Z*3.19+p.X*1.63)*r
+                    local sx,sy,sz=d.size.X,d.size.Y,d.size.Z
+                    if sz>1.17 and math.abs(p.Z)>2 then
+                        local offset=d.cf.LookVector*sz*.5
+                        local length=(shaped(p+offset)-shaped(p-offset)).Magnitude
+                        d.part.Size=V(sx,sy,math.clamp(length,sz*.32,sz*1.22))
+                    end
+                    d.part.CFrame=frame*C(to-p)*d.cf*A(factor*.173,-factor*.103,factor*.158)
+                end
+            end
+        end
+        self.moved=self.skin:apply(v,D)
     end
     return rig
 end
@@ -952,6 +1197,846 @@ return Cars
         </Properties>
       </Item>
       <Item class="ModuleScript" referent="RBX17">
+        <Properties>
+          <string name="Name">Midtown</string>
+          <ProtectedString name="Source"><![CDATA[-- Midtown loop. The roadway and long-distance silhouettes are always resident.
+-- Smaller streetscape cells are built ahead, then evicted behind the driver.
+local NY={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi,sin,cos,abs=math.pi,math.sin,math.cos,math.abs
+local M=Enum.Material
+local stone,steel,glow,grass=M.Concrete,M.Metal,M.Neon,M.Grass
+local charcoal,brass,white,amber=0x202835,0xBB905C,0xF5EFE1,0xFFC17A
+function NY.build(G,R,folder,progress)
+    local X=R.origin
+    local seed=Random.new(572)
+    local cells,lights={},{}
+    local function rand(a,b)return seed:NextNumber(a,b) end
+    local function P(m,t,w,h,d,c,mat,r)
+        return G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
+    end
+    local function panel(m,t,w,h,txt,bg,fg)
+        local p=P(m,t,w,h,.26,bg or 0x132A31,steel)
+        G.sign(p,txt,fg or white,nil,math.floor(150*w/h))
+        return p
+    end
+    local function cell(cf,range,fn)
+        local pos=cf.Position
+        cells[#cells+1]={x=pos.X,z=pos.Z,range=range,build=fn}
+    end
+    local function lamp(p,r,b)
+        local l=Instance.new("PointLight")
+        l.Brightness=b l.Range=r l.Color=p.Color l.Enabled=false l.Parent=p
+        lights[#lights+1]={l,p.Position}
+    end
+    local function ground(x,z,w,d,y,c,mat)
+        return P(folder,C(X+x,y-3,z),w,6,d,c,mat)
+    end
+    for i=-2,2 do for j=-1,2 do
+        ground(i*1750,j*1660,1751,1661,-1.34,abs(i)==2 and 0x304958 or 0x464952,abs(i)==2 and M.SmoothPlastic or stone)
+    end end
+    for j=-1,2 do ground(0,j*1570,2000,1571,-.44,0x55585A,stone)
+        for _,q in ipairs({-1,1}) do ground(q*1940,j*1570,1880,1571,-.44,0x55585A,stone) end
+    end
+    ground(-95,-611,2680,1144,-.14,0x58683B,grass)
+    ground(90,-1610,2840,289,-.14,0x526039,grass)
+    local function oval(t,w,h,d,c,mat)
+        return G.part(folder,t,V(w,h,d),c,mat,Enum.PartType.Ball,nil,.08)
+    end
+    oval(C(X+772,.11,-490),748,1.1,538,0x476878,M.SmoothPlastic)
+    oval(C(X+538,.11,-627),592,1.1,573,0x476878,M.SmoothPlastic)
+    local arch=C(X+745,0,-304)*A(0,-.45,0)
+    for i=-9,9 do
+        local y=24-(i/9)^2*21
+        local f=arch*C(i*10,y,0)*A(0,0,-i*.052)
+        P(folder,f,10.6,6,24,0x807970,M.Cobblestone)
+        for _,side in ipairs({-1,1}) do P(folder,f*C(0,4,side*11),10.5,4,2,0x968B77,M.Cobblestone) end
+    end
+    local function tree(t,h,id)
+        local tint=({0x536932,0x64793D,0xAF763B,0x446343,0x738140,0x52683C})[id%6+1]
+        P(folder,t*C(0,h*.31,0),h*.063,h*.62,h*.065,0x504237,M.Wood)
+        for j=1,3 do
+            local a=j*2.08+id
+            oval(t*C(cos(a)*h*.19,h*(.50+j*.12),sin(a)*h*.17)*A(.16*j,a,-.31),h*.72,h*.54,h*.61,tint,grass)
+        end
+        cell(t,410,function(m)
+            for i=1,4 do
+                local a=i*1.6+id
+                local v=V(cos(a)*h*.28,h*(.54+i*.054),sin(a)*h*.28)
+                G.line(m,t*V(0,h*.32,0),t*v,1.14,0x49382E,M.Wood)
+                G.part(m,t*C(v),V(h*.32,h*.34,h*.38),i%2==1 and tint or 0x61723C,grass,Enum.PartType.Ball)
+            end
+        end)
+    end
+    for i=1,151 do
+        local x,z=rand(-1390,1170),rand(-1090,-82)
+        if i<=41 then x=-1390+i*62 z=-rand(75,117) end
+        if ((x-660)/467)^2+((z+545)/385)^2>1 then
+            local t=C(X+x,0,z)
+            if i%4==0 and z< -210 then oval(t,168,rand(14,32),148,0x536742,grass) end
+            tree(t,rand(31,81),i)
+        end
+    end
+    for i=-14,11 do
+        local t=C(X+i*95,0,-53)
+        if i%6~=0 then
+            P(folder,t*C(0,1.52,0),94.5,3.35,3.4,0x776F65,M.Cobblestone)
+            P(folder,t*C(0,3.24,0),95,.61,4.1,0x9B978E,stone)
+            P(folder,t*C(0,6.6,0),95,.36,.38,charcoal,steel)
+            cell(t,440,function(m,q)
+                for j=-11,11 do P(m,t*C(j*4,5,0),.24,3.57,.23,charcoal,steel) end
+                for _,d in ipairs({-44,44}) do
+                    P(m,t*C(d,4.36,0),3.7,8.94,3.66,0x928879,stone)
+                    P(m,t*C(d,8.77,0),4.4,.74,4.1,0xACA594,stone)
+                end
+            end)
+        end
+    end
+    progress(.13) task.wait()
+    local shops={"MAISON   57","C A S S I A","FIFTH & CO.","ORIEL","B E L L O","NY  COFFEE","PARK   EDITION","Nº  8","VETRA","SOUTH  •  HOTEL"}
+    local facades={0x846F62,0xACA294,0x546577,0x787777,0x9E7964,0x454954,0x9D9483}
+    local function frontage(t,w,h,id)
+        local c=facades[id%#facades+1]
+        local panes=({0x374555,0x2F4257,0x414653,0x586471})[id%4+1]
+        P(folder,t*C(0,h/2,w*.46),w,h,w*.92,c,stone)
+        P(folder,t*C(0,h*.54,-.26),w*.918,h*.83,1.2,panes,M.SmoothPlastic,.21)
+        P(folder,t*C(0,h+.84,w*.43),w+2,2.1,w*.89,0xADA399,stone)
+        if id%3~=2 then P(folder,t*C(-9,h+9,w*.51),w*.44,18,w*.53,c,stone) end
+        for j=-2,2 do P(folder,t*C(j*w*.222,h*.54,-1.03),id%2==0 and 1.73 or 4,h*.84,1.67,c,steel) end
+        local floors=math.floor((h-24)/14)
+        for k=1,floors,2 do
+            P(folder,t*C(0,22+k*14,-1.24),w,2.8,2.71,c,stone)
+            if (k+id)%3~=0 then
+                P(folder,t*C(((k*7+id)%4-1.5)*w*.222,14.4+k*14,-1),w*.18,8,.35,(k+id)%4==1 and 0xC79968 or 0x8B8072,glow)
+            end
+        end
+        cell(t,727,function(m,q)
+            P(m,t*C(0,10,-1.95),w*.972,18,1.92,0x303C49,M.SmoothPlastic,.25)
+            P(m,t*C(0,19,-4),w*.98,.82,8.4,brass,steel)
+            P(m,t*C(0,17.1,-7.67),w*.97,.31,.36,amber,glow)
+            panel(m,t*C(0,22,-2.62),w*.65,5.75,shops[id%#shops+1],charcoal,0xFFE2AD)
+            for j=-3,3 do
+                local x=w*j*.142
+                P(m,t*C(x,9,-3),.67,17,1.2,brass,steel)
+                if j~=0 then P(m,t*C(x+2,10,-3),.29,12,.31,id%2==0 and amber or white,glow) end
+            end
+            for k=1,math.min(11,floors) do
+                if k%2==0 then P(m,t*C(0,22+14*k,-1.31),w*.98,1.7,2.61,c,steel) end
+                for j=-1,1 do
+                    local x=(((id*k+7*j)%12)-5.5)*w*.071
+                    P(m,t*C(x,14.8+k*14,-1.19),w*.057,8.3,.52,(k*j+id)%3==0 and 0xF6CE9F or 0x756955,glow)
+                end
+            end
+            -- Three shopfront families. Recessed entries, lit hotel marquees, canvas awnings.
+            if id%3==0 then
+                local roof=t*C(0,15,-9)
+                P(m,roof,w*.49,1.82,14,0x263531,steel)
+                P(m,roof*C(0,-.55,-7.11),w*.49,.22,.21,amber,glow)
+                for _,d in ipairs({1,-1}) do
+                    P(m,roof*C(d*w*.21,-7.6,-5),.67,15,.71,brass,steel)
+                    P(m,roof*C(d*w*.23,-13,-4.9),4,3.8,4,0x706B63,stone)
+                    G.part(m,roof*C(d*w*.23,-9.6,-4.9),V(5,6,5),0x40583B,grass,Enum.PartType.Ball)
+                end
+            elseif id%3==1 then
+                for i=-2,2 do
+                    local x=i*w*.19
+                    local tilt=t*C(x,13,-6.14)*A(-.48,0,0)
+                    local tint=id%2==1 and 0x772F2D or 0x2F374D
+                    P(m,tilt,.175*w,.47,8,tint)
+                    P(m,tilt*C(0,-.76,-3.93),.175*w,1.5,.25,tint)
+                    P(m,tilt*C(0,-1.34,-4.08),.175*w,.16,.12,white)
+                end
+            else
+                for j=-2,2 do
+                    local x=j*w*.194
+                    P(m,t*C(x,10,-3.4),.178*w,12,.76,id%2==0 and 0x6B5546 or 0x515968,steel,.14)
+                    P(m,t*C(x,4.7,-3.9),.164*w,.32,.27,amber,glow)
+                end
+                panel(m,t*C(w*.38,24,-8)*A(0,-pi/2,0),10,23,"57",0x18263A,amber)
+            end
+            if id%4==1 and q>1 then
+                for j=1,5 do
+                    local f=t*C(w*.28,24+14*j,-4.75)
+                    P(m,f,19,.74,7.8,charcoal,steel)
+                    for k=1,3 do P(m,f*C(0,k*1.25,-3.9),19,.22,.21,charcoal,steel) end
+                    G.line(m,f*V(-8,0,-1),f*V(8,14,-1),.85,charcoal,steel)
+                    G.line(m,f*V(-8,4,-1),f*V(8,18,-1),.29,charcoal,steel)
+                end
+            end
+        end)
+    end
+    local id=0
+    for _,z in ipairs({0,445,3370}) do
+        for _,q in ipairs({1,-1}) do
+            if z~=0 or q==1 then
+                for j=-15,15 do
+                    local x=j*133+66
+                    local gap=z==3370 or (abs(x+640)>91 and abs(x-170)>91 and abs(x-810)>91 and abs(x+1510)>123 and (z==445 or x<1150))
+                    if gap and (z~=445 or x> -1240) then
+                        id=id+1
+                        frontage(C(X+x,0,z+q*(z==3370 and 69 or 59))*A(0,q==1 and 0 or pi,0),rand(119,132),rand(108,251),id)
+                    end
+                end
+            end
+        end
+    end
+    progress(.29) task.wait()
+    local function tower(x,z,w,d,h,k)
+        local cf=C(X+x,0,z)
+        local tint=({0x455973,0x647B8B,0x4C5662,0x344656,0x596172})[k%5+1]
+        P(folder,cf*C(0,h/2,0),w,h,d,tint,M.SmoothPlastic,.23)
+        P(folder,cf*C(0,h-.6,0),w+1,1.7,d+1,0xFFDCAC,glow)
+        for j=1,math.floor(h/55) do P(folder,cf*C(0,j*54,0),w+.8,3,d+.9,0x818082,steel) end
+        for _,q in ipairs({-1,1}) do
+            P(folder,cf*C(q*w*.466,h/2,0),w*.062,h+.32,d+1,0xA29B8B,steel)
+        end
+    end
+    for i=1,83 do
+        local x=rand(-2370,2300)
+        local z=rand(845,2880)
+        tower(x,z,rand(87,236),rand(99,228),rand(186,592),i)
+    end
+    for i=1,25 do tower(rand(1640,2260),rand(-1350,185),rand(119,193),185,rand(148,477),i) end
+    for i=1,20 do tower(rand(-2280,-1770),rand(-1680,-142),130,157,rand(199,498),i) end
+    -- Central Park Tower, cantilever and crown
+    tower(-985,253,133,126,1090,3)
+    tower(-1015,245,89,101,1190,1)
+    for j=-3,3 do P(folder,C(X-1015+j*11,1134,245),1.4,112,104,white,steel) end
+    -- 111 West 57th, stepped eastern profile with terra cotta ribs
+    for i=0,9 do
+        local t=C(X-338-i*2.6,i*111+55.5,243)
+        P(folder,t,91-i*5.2,111,85,0x648292,M.SmoothPlastic,.31)
+        for j=-3,3 do P(folder,t*C(j*(12-i*.68),0,0),1.69,111,86.2,0xB99E7D,steel) end
+    end
+    -- 432 Park, square limestone grid and open mechanical bands
+    local park=C(X+1420,0,663)
+    P(folder,park*C(0,523,0),98,1046,98,0x344D62,M.SmoothPlastic,.18)
+    for i=0,6 do for _,q in ipairs({-1,1}) do
+        P(folder,park*C(i*16-48,523,q*49),3.7,1046,3.8,0xC0B9A8,stone)
+        P(folder,park*C(q*49,523,i*16-48),3.8,1046,3.7,0xC0B9A8,stone)
+    end end
+    for i=1,65 do if i%11~=0 then P(folder,park*C(0,i*16,0),101,3.8,101,0xC0B9A8,stone) end end
+    progress(.47) task.wait()
+    local asphalt=0x383B43
+    local loop=R.roads[3]
+    for _,x in ipairs({-640,170,810}) do
+        local f=C(X+x,0,222.5)
+        P(folder,f*C(0,-.64,0),48,1.24,445,asphalt,M.Asphalt,.066)
+        P(folder,f*C(0,.016,0),.44,.05,378,0xF5C265)
+        for _,z in ipairs({-168,168}) do
+            for i=-4,4 do P(folder,f*C(i*5,.058,z),2.45,.052,10,white) end
+            local t=f*C(27,0,z)
+            P(folder,t*C(0,12,0),.56,24,.56,charcoal,steel)
+            P(folder,t*C(-14,23,0),28,.54,.56,charcoal,steel)
+            for _,a in ipairs({0,pi}) do
+                panel(folder,t*C(0,17,0)*A(0,a,0),16,2.85,z>0 and "W 57 St" or "Central Park S",0x14614A)
+            end
+            for _,j in ipairs({-8,-23}) do
+                P(folder,t*C(j,20,0),2.11,5.72,1.47,0xCA8329,steel)
+                for k=1,3 do G.part(folder,t*C(j,23.1-1.6*k,0)*A(0,pi/2,0),V(1.7,1.15,1.15),k==3 and 0x54F8AB or charcoal,k==3 and glow or steel,Enum.PartType.Cylinder) end
+            end
+        end
+    end
+    local function street(t,j,w)
+        cell(t,550,function(m,q)
+            local f=t*C(w+5,0,0)
+            P(m,f*C(0,13,0),.48,26,.48,0x42404A,steel)
+            G.line(m,f*V(0,23,0),f*V(-5,27,0),.48,charcoal,steel)
+            P(m,f*C(-6,27,0),4.3,.52,1.38,charcoal,steel)
+            P(m,f*C(-6,26.67,0),3.7,.26,1.23,0xFFE0AF,glow)
+            if j%3==0 then
+                local b=f*C(5,0,-13)
+                P(m,b*C(0,13,0),10,.62,22,charcoal,steel)
+                P(m,b*C(4.4,6.6,0),.35,12.9,22,0x618295,M.Glass,.15).Transparency=.45
+                P(m,b*C(1,2.3,1),2.9,.45,16,brass,steel)
+                panel(m,b*C(0,6.4,-10),8,12,"M57",0x15527A)
+                P(m,b*C(0,12.45,0),1,.19,20,white,glow)
+            else
+                local h=f*C(-1,1.7,16)
+                G.part(m,h*A(0,0,pi/2),V(3,1.5,1.5),0xAF3927,steel,Enum.PartType.Cylinder)
+                G.part(m,h*C(0,1.51,0),V(1.66,1.1,1.66),0xAC3928,steel,Enum.PartType.Ball)
+                P(m,h*C(0,.42,0),2.42,.84,.86,0x80362C,steel)
+            end
+            if q>=3 and j%2==0 then
+                local bulb=Instance.new("PointLight")
+                bulb.Color=G.color(0xFFD8AC) bulb.Range=37 bulb.Brightness=.76
+                local anchor=P(m,f*C(-6,26.42,0),.13,.14,.13,white,glow)
+                bulb.Parent=anchor
+            end
+            if q>1 then
+                G.part(m,t*C(5,.047,12)*A(0,0,pi/2),V(.064,3.8,3.8),charcoal,steel,Enum.PartType.Cylinder)
+                for i=-3,3 do P(m,t*C(w-2,.055,12+i*.48),2.63,.085,.23,charcoal,steel) end
+            end
+        end)
+    end
+    for j,e in ipairs(loop.segs) do
+        local a,b,w=e.a,e.b,e.w
+        local first,last=V(a.x,0,a.z),V(b.x,0,b.z)
+        local cf=CFrame.lookAt((first+last)/2,last)
+        local h=e.len
+        local function off(p,n,y)return V(p.x-p.fz*n,p.y+y,p.z+p.fx*n) end
+        local function stripe(n,y,size,c,ht,mat)
+            return G.line(folder,off(a,n,y),off(b,n,y),size,c,mat,ht)
+        end
+        local join=(abs(a.x-X+1510)<60 and abs(a.z)<130) or (a.post==24 and abs(a.x-X+1510)<160)
+        local crossing=false
+        if a.post<=3 or (a.post>=24 and a.post<=27) then
+            for _,x in ipairs({-640,170,810}) do if abs(cf.Position.X-X-x)<h*.5+28 then crossing=true end end
+        end
+        P(folder,cf*C(0,-1.05,0),2*w+1,2.1,h+1+1.47*w*abs(a.fx*b.fz-b.fx*a.fz),asphalt,M.Asphalt,.081)
+        if not join then
+            stripe(-.49,.053,.36,0xF1BB60,.052)
+            stripe(.49,.053,.36,0xF1BB60,.052)
+        end
+        for _,q in ipairs({1,-1}) do
+            local t=cf*A(0,q==1 and 0 or pi,0)
+            if not join then
+                stripe(q*(w-1.88),.044,.43,0xD5D4C9,.063)
+                if w>24 then for f=-1,1 do P(folder,t*C(w*.48,.055,h*f/3),.41,.054,h*.133,0xDBDBD4) end end
+                if not crossing then
+                    if w==38 then
+                        stripe(q*(w+.41),1.53,1.54,0x919497,3.15,stone)
+                        stripe(q*w,2.84,.42,white,.24)
+                    else stripe(q*(w+6),-.01,12,0x999590,.64,stone) end
+                end
+            end
+            if e.tunnel then
+                P(folder,t*C(w+1,13,0),2,26,h+1.2,0x5D6369,stone)
+                P(folder,t*C(w-1,4,0),.57,1.36,h+.2,0xB67A37,steel)
+                P(folder,t*C(w-5,23,0)*A(0,0,-.72),14,1,h+.25,0x434954,steel)
+                P(folder,t*C(22,25,0),2,.5,h*.85,white,glow)
+                for r=-1,1 do
+                    local p=P(folder,t*C(w-2,16,h*r/3),.82,.64,h*.263,0xFFD49D,glow)
+                    lamp(p,53,1.7)
+                end
+            elseif not join and not crossing then
+                if w~=38 or j%3==0 then street(t,j,w) end
+            end
+        end
+        if e.tunnel then
+            P(folder,cf*C(0,29,0),86,6,h+1,0x323845,stone)
+            for _,s in ipairs({-.34,0,.34}) do P(folder,cf*C(0,25.89,h*s),73,.54,1.3,0x242833,steel) end
+            if (not loop.segs[j-1].tunnel) or (not loop.segs[j+1].tunnel) then
+                local entry=not loop.segs[j-1].tunnel
+                local t=cf*A(0,entry and pi or 0,0)*C(0,0,-h/2)
+                P(folder,t*C(0,35,3),123,19,7,0x848786,stone)
+                panel(folder,t*C(0,34,-1),48,8,"WEST   •   57 ST",0x195344)
+                for _,q in ipairs({1,-1}) do P(folder,t*C(q*49,14,3),21,28,8,0x97918A,stone) end
+            end
+        elseif w==38 and j%10==0 then
+            local t=cf*A(0,pi,0)
+            P(folder,t*C(0,26,0),82,1,1,charcoal,steel)
+            for _,q in ipairs({1,-1}) do P(folder,t*C(39*q,13,0),1,26,1,charcoal,steel) end
+            panel(folder,t*C(-15,25,-.6),33,9,a.post<11 and "FDR    SOUTH" or "WEST   SIDE",0x175349)
+            panel(folder,t*C(15,25,-.6),23,9,"EXIT   ↗",0x175349)
+        end
+        if j%3==0 then
+            cell(cf,425,function(m,q)
+                P(m,cf*C(-7,.024,0),7,.03,14,0x30333B,M.Asphalt)
+                P(m,cf*C(0,.026,-16),w*2,.031,.18,0x252731)
+                if q>=2 then for k=1,2 do
+                    P(m,cf*C(10+k*6,.036,17)*A(0,.02,0),.74,.026,38,0x272B33,M.Asphalt).Transparency=.51
+                end end
+            end)
+        end
+        if j%34==0 then progress(.47+.43*j/#loop.segs) task.wait() end
+    end
+    progress(.94)
+    return function(x,z,initial)
+        local q=G.quality or 3
+        local budget=initial and 80 or 7
+        local range=({.68,.84,1,1.22})[q]
+        for _,b in ipairs(cells) do
+            local dist=(x-b.x)^2+(z-b.z)^2
+            local radius=b.range*range
+            if dist<radius^2 and not b.m and budget>0 then
+                local m=G.group(nil,"Street")
+                b.build(m,q) m.Parent=folder b.m=m budget=budget-1
+            elseif b.m and dist>(radius+160)^2 then b.m:Destroy() b.m=nil end
+        end
+        local active=0
+        for _,item in ipairs(lights) do
+            local p=item[2]
+            local show=active<q*3 and (p.X-x)^2+(p.Z-z)^2<102^2
+            if show then active=active+1 end
+            item[1].Enabled=show
+        end
+    end
+end
+return NY
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX18">
+        <Properties>
+          <string name="Name">Shell</string>
+          <ProtectedString name="Source"><![CDATA[-- Indexed body surfaces. Both renderers use the same material coordinates
+-- and the same permanent displacement field. No external model dependency.
+local Shell={}
+local V,C=Vector3.new,CFrame.new
+local abs,min,max,sqrt,cos,pi=math.abs,math.min,math.max,math.sqrt,math.cos,math.pi
+local smooth=Enum.Material.SmoothPlastic
+local function mix(a,b,u) return a+(b-a)*u end
+local function slope(a,b)
+    if a*b<=0 then return 0 end
+    return 2*a*b/(a+b)
+end
+-- Monotone cubic loft: no overshoot at the wheel arches.
+function Shell.section(path,z)
+    for i=2,#path do
+        local a,b=path[i-1],path[i]
+        if z<=b[1] then
+            local l,r=path[i-2],path[i+1]
+            local h=b[1]-a[1]
+            local t=math.clamp((z-a[1])/h,0,1)
+            local function f(k)
+                local m=(b[k]-a[k])/h
+                local dl=l and slope((a[k]-l[k])/(a[1]-l[1]),m) or m
+                local dr=r and slope(m,(r[k]-b[k])/(r[1]-b[1])) or m
+                local tt=t*t
+                return mix(a[k],b[k],tt*(3-2*t))+h*t*(1-t)*(dl*(1-t)-dr*t)
+            end
+            return f(2),f(3),a[4] and f(4) or nil
+        end
+    end
+    local last=path[#path]
+    return last[2],last[3],last[4]
+end
+
+local function indexed(G,owner,name,paint,reflect,alpha)
+    local f={points={},faces={},keys={},base={},normals={},paint=paint,alpha=alpha,reflect=reflect}
+    f.group=G.group(owner,name)
+    function f:id(p)
+        local key=string.format("%.4f/%.4f/%.4f",p.X+.00001,p.Y+.00001,p.Z+.00001)
+        local index=self.keys[key]
+        if not index then
+            index=#self.base+1
+            self.base[index]=p
+            self.keys[key]=index
+            self.normals[index]=V()
+        end
+        return index
+    end
+    function f:add(a,b,c,out)
+        local n=(b-a):Cross(c-a)
+        if n.Magnitude<.00002 then return end
+        if n:Dot(out)<0 then b,c=c,b n=-n end
+        local i,j,k=self:id(a),self:id(b),self:id(c)
+        local normal=n.Unit
+        self.normals[i]=self.normals[i]+normal
+        self.normals[j]=self.normals[j]+normal
+        self.normals[k]=self.normals[k]+normal
+        table.insert(self.faces,{i,j,k,pair={}})
+    end
+    function f:quad(a,b,c,d,out)
+        self:add(a,b,c,out)
+        self:add(c,d,a,out)
+    end
+    function f:update(frame,v,D)
+        local moved=0
+        if self.mesh then
+            for i,p in ipairs(self.hi) do
+                local q=v and V(D.shape(v,p.X,p.Y,p.Z)) or p
+                self.mesh:SetPosition(self.vert[i],q-self.center)
+                if (q-p).Magnitude>.01 then moved=moved+1 end
+            end
+        else
+            local dirty={}
+            for i,p in ipairs(self.base) do
+                local q=v and V(D.shape(v,p.X,p.Y,p.Z)) or p
+                if not self.points[i] or (self.points[i]-q).Magnitude>.0003 then
+                    self.points[i]=q
+                    dirty[i]=true
+                    moved=moved+1
+                end
+            end
+            for _,t in ipairs(self.faces) do
+                if dirty[t[1]] or dirty[t[2]] or dirty[t[3]] then
+                    G.tri(self.group,self.points[t[1]],self.points[t[2]],self.points[t[3]],self.paint,smooth,
+                        self.alpha,self.reflect,.013,t.pair,frame)
+                end
+            end
+        end
+        return moved
+    end
+    return f
+end
+
+-- Extra smooth path where the experience allows EditableMesh. Split each
+-- edge at a cubic midpoint using the endpoint tangent planes.
+local function smoothBody(surface,assets,owner,alive)
+    local mesh=assets:CreateEditableMesh()
+    if not mesh then return false end
+    local points,indices,normalIds,done,mid={},{},{},{},{}
+    local function add(p)
+        local i=#points+1
+        points[i]=p
+        return i
+    end
+    local lo,hi=V(99,99,99),V(-99,-99,-99)
+    for _,p in ipairs(surface.base) do
+        add(p)
+        lo=V(min(lo.X,p.X),min(lo.Y,p.Y),min(lo.Z,p.Z))
+        hi=V(max(hi.X,p.X),max(hi.Y,p.Y),max(hi.Z,p.Z))
+    end
+    local center=(lo+hi)*.5
+    local function midpoint(a,b)
+        local key=min(a,b)*100000+max(a,b)
+        if mid[key] then return mid[key] end
+        local A,B=points[a],points[b]
+        local n,m=surface.normals[a],surface.normals[b]
+        local p=(A+B)*.5
+        if n.Magnitude>.01 and m.Magnitude>.01 then
+            n,m=n.Unit,m.Unit
+            local k=B-A
+            if n:Dot(m)>.4 then p=p+(m*k:Dot(m)-n*k:Dot(n))*.108 end
+        end
+        mid[key]=add(p)
+        return mid[key]
+    end
+    for _,t in ipairs(surface.faces) do
+        local a,b,c=t[1],t[2],t[3]
+        local d,e,f=midpoint(a,b),midpoint(b,c),midpoint(c,a)
+        table.insert(done,{a,d,f}) table.insert(done,{d,b,e})
+        table.insert(done,{f,e,c}) table.insert(done,{d,e,f})
+    end
+    for i,p in ipairs(points) do
+        indices[i]=mesh:AddVertex(p-center)
+        normalIds[i]=mesh:AddNormal()
+    end
+    for _,tri in ipairs(done) do
+        local a,b,c=tri[1],tri[2],tri[3]
+        local face=mesh:AddTriangle(indices[a],indices[b],indices[c])
+        mesh:SetFaceNormals(face,{normalIds[a],normalIds[b],normalIds[c]})
+    end
+    local part=assets:CreateMeshPartAsync(Content.fromObject(mesh))
+    if not alive() then part:Destroy() mesh:Destroy() return false end
+    part.Name="Coachwork"
+    part.Anchored=true
+    part.CanCollide=false
+    part.CanTouch=false
+    part.CanQuery=false
+    part.Color=surface.paint
+    part.Reflectance=surface.reflect
+    part.Material=smooth
+    part.CFrame=owner.PrimaryPart.CFrame*C(center)
+    part.Parent=owner
+    surface.mesh,surface.vert,surface.hi,surface.center=mesh,indices,points,center
+    surface.group:Destroy()
+    surface.faces={} surface.keys={} surface.points={}
+    return true
+end
+
+function Shell.build(G,rig,s,color)
+    local owner=rig.body
+    local coat=indexed(G,owner,"Enamel",color,.125)
+    local canopy=indexed(G,owner,"Canopy",color,.14)
+    local glass={}
+    for i=1,4 do glass[i]=indexed(G,owner,"Window"..i,0x102032,.32,.21) end
+    local patches={coat,canopy,glass[1],glass[2],glass[3],glass[4]}
+    local dark,bright=0x0B131C,0x8E9BA6
+    local nord=s.name=="NORD"
+    local function line(a,b,w,c,h)
+        return G.line(owner,a,b,w,c,nil,h)
+    end
+    local function hull(z)return Shell.section(s.hull,z) end
+    local first,last=s.hull[1][1],s.hull[#s.hull][1]
+    local rad=s.rad+(nord and .238 or .141)
+    local function top(z,q)
+        local w,h,b=hull(z)
+        local shoulder=b+.067
+        local arch=math.clamp(1-abs(abs(z)-s.axle)/(rad+.43),0,1)
+        local offset=arch*.058
+        return {V(0,h+.067,z),V(q*w*.476,.79*h+.21*b+.034,z),
+            V(q*w*.759,.31*h+.69*b+.035+offset,z),V(q*w*.884,shoulder+offset,z),
+            V(q*w*.959,shoulder-.071+offset,z),V(q*w,b-.17+offset,z)}
+    end
+    local stations={}
+    local function append(z) stations[#stations+1]=z end
+    local function span(a,b,n)
+        for i=0,n-1 do append(mix(a,b,i/n)) end
+    end
+    local economy=(G.quality or 3)<=2
+    local arcs=economy and 7 or 11
+    span(first,-s.axle-rad-.079,economy and 2 or 4)
+    for _,axle in ipairs({-s.axle,s.axle}) do
+        append(axle-rad-.079)
+        for i=0,arcs do append(axle-rad*cos(pi*i/arcs)) end
+        if axle<0 then span(axle+rad+.079,s.axle-rad-.079,economy and 4 or 6)
+        else span(axle+rad+.079,last,economy and 2 or 4) end
+    end
+    append(last)
+    local function hem(z,q)
+        local w,_,b=hull(z)
+        local dist=abs(abs(z)-s.axle)
+        local y=s.belly
+        local inside=dist<=rad+.0001
+        if inside then y=s.rad+sqrt(max(0,rad*rad-dist*dist)) end
+        local arch=dist<=rad+.081
+        local flared=w+(arch and .089 or -.189)
+        local bottom=V(q*flared,y,z)
+        local mid=V(q*(arch and (w+.069) or (w-.016+.066*cos(z*.98))),mix(y,b-.17,.47),z)
+        return mid,bottom,arch
+    end
+    local function strip(a,b,n)
+        for i=2,#a do coat:quad(a[i-1],a[i],b[i],b[i-1],n) end
+    end
+    for _,q in ipairs({-1,1}) do
+        local prior,before,lip,pastArch
+        local side=V(q,0,0)
+        for _,z in ipairs(stations) do
+            local row=top(z,q)
+            local a,b,arch=hem(z,q)
+            if prior then
+                strip(prior,row,V(q*.71,1,0))
+                coat:quad(prior[6],row[6],a,before,side)
+                coat:quad(before,a,b,lip,side)
+                if arch and pastArch then
+                    line(lip+side*.027,b+side*.027,nord and .213 or .073,nord and dark or color)
+                    local inset=V(q*.412,.013,0)
+                    G.quad(owner,lip,b,b-inset,lip-inset,dark,smooth)
+                else
+                    line(lip,b,.151,dark,.124)
+                end
+            end
+            prior,before,lip,pastArch=row,a,b,arch
+        end
+        -- Wrap the nose and stern into the bumper corners rather than a flat end plate.
+        for _,z in ipairs({first,last}) do
+            local forward=z<0
+            local normal=V(0,0,forward and -1 or 1)
+            local a=top(z,q)
+            local w,h,b=hull(z)
+            local B,H={},{}
+            for i,p in ipairs(a) do
+                local r=abs(p.X)/w
+                local depth= (forward and .034 or .032)*(1-r*r)
+                local station=z+normal.Z*depth
+                B[i]=V(p.X*(1-.055*r*r),s.belly+.055,station-normal.Z*.09)
+                H[i]=V(p.X*(1-.021*r*r),mix(s.belly,p.Y,.61),station)
+            end
+            strip(a,H,normal)
+            strip(H,B,normal)
+        end
+        -- Glass wraps over a bowed windshield, with a separate dark ceramic surround.
+        local old,prev,base
+        for index=1,#s.roof-1 do
+            local left,right=s.roof[index],s.roof[index+1]
+            local n=index==4 and 3 or 2
+            for j=(index==1 and 0 or 1),n do
+                local z=mix(left[1],right[1],j/n)
+                local h,w=Shell.section(s.roof,z)
+                local x,_,b=hull(z)
+                local height=max(h,b+.025)
+                local a=V(q*w,height,z)
+                local c=V(q*x*.916,b+.018,z)
+                local bow=(index<3 and -1 or index>5 and 1 or 0)*.166
+                local mid=V(0,height+.163,z+bow)
+                local quarter=V(q*w*.665,height+.111,z+bow*.54)
+                if index==1 and j==0 or index==#s.roof-1 and j==n then
+                    local _,crown=hull(z+bow)
+                    mid=V(0,crown+.069,z+bow)
+                    quarter=V(q*w*.665,crown*.80+b*.20+.052,z+bow*.54)
+                    a=V(q*w,b+.046,z)
+                    line(mid,quarter,.061,dark)
+                    line(quarter,a,.061,dark)
+                end
+                local upper={mid,quarter,a}
+                if old then
+                    local roof=index>=3 and index<=5
+                    local mat=roof and canopy or glass[index<3 and 1 or 4]
+                    local normal=V(0,1,roof and 0 or index<3 and -1 or 1)
+                    for k=2,3 do mat:quad(old[k-1],old[k],upper[k],upper[k-1],normal) end
+                    local b0=prev:Lerp(base,.56)+V(q*.058,0,0)
+                    local b1=a:Lerp(c,.56)+V(q*.058,0,0)
+                    local target=glass[q<0 and 2 or 3]
+                    target:quad(prev,a,b1,b0,side)
+                    target:quad(b0,b1,c,base,side)
+                    line(prev,a,.108,color)
+                    line(base,c,.066,s.name=="LYNX" and bright or dark)
+                    if j==n and (index==2 or index==5 or index==6) then
+                        line(a,b1,index==5 and .231 or .115,index==6 and color or dark)
+                        line(b1,c,index==5 and .231 or .115,index==6 and color or dark)
+                    end
+                    if j==n and (index==2 or index==5) then
+                        line(a,quarter,.112,color)
+                        line(quarter,mid,.112,color)
+                    end
+                end
+                old,prev,base=upper,a,c
+            end
+        end
+    end
+    local surface={fields=patches,windows=glass,broken={},active=true,inside=false}
+    for _,patch in ipairs(patches) do
+        patch:update(C())
+        patch.keys={}
+    end
+    function surface:camera(inside)
+        if self.inside==inside then return end
+        self.inside=inside
+        for i,window in ipairs(glass) do
+            if not self.broken[i] then
+                for _,p in ipairs(window.group:GetChildren()) do p.LocalTransparencyModifier=inside and 1 or 0 end
+            end
+        end
+    end
+    function surface:apply(v,D)
+        self.struck=true
+        local frame=owner.PrimaryPart.CFrame
+        local moved=0
+        local cracks={v.front,v.damage[3],v.damage[4],v.rear}
+        for j,patch in ipairs(patches) do
+            local k=j-2
+            if cracks[k] and cracks[k]>(k==1 and .71 or .52) and not self.broken[k] then
+                self.broken[k]=true
+                patch.group:Destroy()
+            elseif not self.broken[k] then
+                moved=moved+patch:update(frame,v,D)
+            end
+        end
+        return moved
+    end
+    function surface:polish()
+        if Shell.blocked then return end
+        local function alive() return self.active and not self.struck and owner.Parent~=nil end
+        task.spawn(function()
+            local ok=pcall(function()
+                local assets=game:GetService("AssetService")
+                if not alive() then return end
+                if smoothBody(coat,assets,owner,alive) and alive() then smoothBody(canopy,assets,owner,alive) end
+            end)
+            if not ok then Shell.blocked=true end
+        end)
+    end
+    function surface:release()
+        self.active=false
+        for _,patch in ipairs(patches) do
+            if patch.mesh then patch.mesh:Destroy() end
+        end
+    end
+    return surface
+end
+return Shell
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX19">
+        <Properties>
+          <string name="Name">Wreck</string>
+          <ProtectedString name="Source"><![CDATA[local FX={}
+local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
+function FX.new(G,R,parent)
+    local f={pieces={},folder=G.group(parent,"Debris")}
+    local rng=Random.new(118)
+    local function rand(a,b)return rng:NextNumber(a,b) end
+    function f:clear()
+        self.pieces={}
+        self.folder:ClearAllChildren()
+    end
+    function f:test(D)
+        local wall=G.group(self.folder,"Barrier")
+        for j=-6,6 do
+            local t=C(j*5.5,2.4,D.wallZ-1.6)
+            G.part(wall,t,V(5.47,4.8,3.2),0xCFD2CC,Enum.Material.Concrete)
+            G.part(wall,t*C(0,0,1.63),V(5.48,2.6,.12),0xFFB32A)
+            G.part(wall,t*C(0,0,1.72)*A(0,0,-.52),V(2.36,3.08,.12),0x17202C)
+        end
+        for j=1,3 do
+            for _,q in ipairs({-1,1}) do
+                local p=G.part(self.folder,C(q*31,3,D.wallZ+j*100),V(7,4,.36),0x141E27)
+                G.sign(p,tostring(j*28).." м",0xFFDB99,Enum.NormalId.Back,240)
+            end
+        end
+    end
+    function f:strike(rig,v,D)
+        local hit=v.hit
+        local frame=rig.body.PrimaryPart.CFrame
+        if v.crashComplete then
+            local w=self.folder:FindFirstChild("Barrier")
+            if w then w:Destroy() end
+        end
+        local function fling(m,center,kind)
+            if #self.pieces>=10+G.quality*6 then m:Destroy() return end
+            m.Parent=self.folder
+            local p=m.PrimaryPart.CFrame*C(center)
+            local small=kind=="spark" or kind=="glass"
+            local r=small and 1 or .59
+            local speed=frame:VectorToWorldSpace(V(rand(-26,26),rand(7,31),rand(-34,16))*r*(hit.force+.33))
+            table.insert(self.pieces,{m=m,t=p,center=C(-center),vel=speed,spin=rand(5,13),life=small and rand(.18,.83) or 8,
+                age=0,floor=kind=="wheel" and 1.07 or small and .05 or .36})
+        end
+        rig:crush(v,D,fling)
+        local contact=V(D.shape(v,hit.x*3.48,1.36,-hit.f*7.9))
+        for j=1,math.floor((6+G.quality*4)*hit.force) do
+            local m=G.root(nil,"Flake")
+            local spark=j%3~=2
+            local scale=spark and V(.052,.049,rand(.48,1.7)) or V(.12,.21,.34)
+            local cf=frame*C(contact)*A(rand(-2,2),rand(-2,2),0)
+            m.PrimaryPart.CFrame=cf
+            G.part(m,cf,scale,spark and 0xFFB741 or 0xB4D3D7,spark and Enum.Material.Neon or Enum.Material.Metal,"W")
+            fling(m,V(),spark and "spark" or "glass")
+        end
+        if hit.side and (rig.scuffs or 0)<6 then
+            rig.scuffs=(rig.scuffs or 0)+1
+            for k=1,3 do
+                local prev
+                for j=-6,6 do
+                    local z=j*.46
+                    local p=V(D.shape(v,(hit.x<0 and -1 or 1)*3.58,1.3+.19*k+j*.024+rand(-.03,.03),z))
+                    if prev then G.line(rig.body,frame*prev,frame*p,.032,k==2 and 0xB9AA95 or 0x362F30,Enum.Material.Metal) end
+                    prev=p
+                end
+            end
+        end
+        if not rig.plume then
+            local a=Instance.new("Attachment")
+            a.Parent=rig.body.PrimaryPart
+            local e=Instance.new("ParticleEmitter")
+            e.Texture="rbxasset://textures/particles/smoke_main.dds"
+            e.Size=NumberSequence.new(1.7,6)
+            e.Transparency=NumberSequence.new(.38,1)
+            e.Lifetime=NumberRange.new(1,2.2)
+            e.Color=ColorSequence.new(G.color(0x788087))
+            e.Speed=NumberRange.new(3,8)
+            e.Rate=0 e.Parent=a rig.plume=e
+        end
+        rig.plume.Parent.Position=contact
+        rig.plume:Emit(math.ceil(8*hit.force))
+        if v.heat>.55 then
+            rig.plume.Parent.Position=V(0,2.76,v.front>v.rear and -4.6 or 5.2)
+            rig.plume.Rate=math.floor(4+G.quality*4*v.heat)
+        end
+    end
+    function f:tick(dt)
+        for i=#self.pieces,1,-1 do
+            local p=self.pieces[i]
+            p.age=p.age+dt
+            if p.age>p.life then
+                p.m:Destroy() table.remove(self.pieces,i)
+            elseif p.age<3.6 then
+                p.vel=p.vel-V(0,64*dt,0)
+                local t=p.t+p.vel*dt
+                local a=t.Position
+                local e,_,along=R.near(a.X,a.Z)
+                local floor=e and e.a.y+e.grade*along+p.floor or -60
+                if a.Y<floor then
+                    t=t+V(0,floor-a.Y,0)
+                    p.vel=V(p.vel.X*.73,math.abs(p.vel.Y)*.28,p.vel.Z*.73)
+                    p.spin=p.spin*.53
+                end
+                p.t=t*A(dt*p.spin,.44*dt*p.spin,0)
+                p.m:PivotTo(p.t*p.center)
+            end
+        end
+    end
+    return f
+end
+return FX
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX20">
         <Properties>
           <string name="Name">Scenery</string>
           <ProtectedString name="Source"><![CDATA[local World={}
@@ -1182,7 +2267,7 @@ function World.build(G,R,folders,progress)
     end
     for _,q in ipairs({-1,1}) do line(city,dock*V(q*44,-92,0),dock.Position,4.52,edge,steel) end
     -- Swept highway. Markings, terrain and barriers share the simulation's spline.
-    for key,route in ipairs(R.roads) do
+    for key,route in ipairs({R.roads[1],R.roads[2]}) do
         local detail
         for j,e in ipairs(route.segs) do
             local a,b=e.a,e.b
@@ -1313,14 +2398,14 @@ return World
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX18">
+      <Item class="ModuleScript" referent="RBX21">
         <Properties>
           <string name="Name">Traffic</string>
           <ProtectedString name="Source"><![CDATA[local Flow={}
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local M=Enum.Material
 local pi=math.pi
-local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xF5C45A,0x273A45,0xCED5DC,0x303443,0x8B7463}
+local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x303443,0x8B7463}
 local function model(G,id,paint)
     local car=G.root(nil,"Traffic")
     local van=id==4 or id==6
@@ -1331,7 +2416,24 @@ local function model(G,id,paint)
     end
     local black=0x111823
     local grey=0x384353
-    p(0,1.49,0,6.45,1.76,len*2,paint)
+    p(0,1.49,0,6.45,1.76,len*2-1.11,paint)
+    for _,q in ipairs({1,-1}) do
+        p(0,1.42,q*(len-.46),5.87,1.53,.91,paint)
+        for _,k in ipairs({1,-1}) do
+            p(k*3.02,1.43,q*(len-.57),.48,1.4,.74,paint,nil,A(0,-k*q*.43,0))
+            p(k*3.22,1.99,q*3.46,.11,.08,5.46,grey,M.Metal)
+            if not van then
+                local z=q<0 and -2.68 or 3.65
+                G.tri(car,V(k*2.88,2.52,z),V(k*2.88,4.52,z),V(k*2.88,2.52,z+q*2.28),0x233141)
+                G.line(car,V(k*2.92,4.51,z),V(k*2.92,2.49,z+q*2.28),.15,paint)
+            end
+        end
+    end
+    if paint==0xFFB520 then
+        local sign=p(0,h+2.86,.52,3.54,.87,1.15,0xF6DBA2,M.Neon)
+        G.sign(sign,"TAXI",0x181B20,Enum.NormalId.Back,500)
+        for _,q in ipairs({1,-1}) do p(3.24*q,1.58,0,.06,1.26,1.26,black,nil,nil,Enum.PartType.Cylinder) end
+    end
     p(0,.676,0,6.51,.342,len*2+.171,black)
     p(0,2.38,.42,6.251,.33,len*2-1.071,paint)
     p(0,2.27+h*.5,van and 1.37 or .53,5.75,h,van and 11.73 or 6.43,van and paint or 0x203142)
@@ -1362,13 +2464,15 @@ local function model(G,id,paint)
     return car
 end
 function Flow.new(G,R,parent,net,userId)
-    local flow={time=0,cars={},pool={},remote={},enabled=true,send=0}
+    local flow={quality=G.quality,time=0,cars={},pool={},remote={},enabled=true,send=0}
     local seed=Random.new(94)
     local function add(kind,s,sign,offset,speed,street)
         local id=#flow.cars+1
-        table.insert(flow.cars,{id=id,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
+        table.insert(flow.cars,{id=id,mass=id%4==0 and 1920 or 1470,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
     end
     for _,q in ipairs({1,-1}) do
+        local ny=R.roads[3]
+        for j=1,61 do add(6,(j-.43)*ny.len/61,q,19,53+j%4*5) end
         for _,key in ipairs({1,2}) do
             local route=R.roads[key]
             local n=math.floor(route.len/(key==1 and 412 or 526))
@@ -1387,8 +2491,8 @@ function Flow.new(G,R,parent,net,userId)
     end
     local function position(a)
         local k,q=a.kind,a.sign
-        if k<=3 then
-            local r=R.roads[k==2 and 2 or 1]
+        if k<=3 or k==6 then
+            local r=R.roads[k==6 and 3 or k==2 and 2 or 1]
             local n=k==3 and 3055 or r.len
             local x,y,z,yaw,grade=R.sample(r,a.s%n,q*a.lane)
             a.x,a.y,a.z,a.yaw,a.grade=x,y,z,yaw+(q<0 and pi or 0),q*grade
@@ -1413,7 +2517,7 @@ function Flow.new(G,R,parent,net,userId)
     local function show(a)
         if a.obj then return true end
         local obj=table.remove(flow.pool)
-        if not obj and generated<32 then
+        if not obj and generated<8+G.quality*6 then
             generated=generated+1
             obj=model(G,generated%7,colors[generated%#colors+1])
         end
@@ -1425,37 +2529,59 @@ function Flow.new(G,R,parent,net,userId)
     function flow:update(v,dt,garage,D,index,paint)
         self.time=self.time+dt
         local closePass,contact=0,false
+        local px,pz=self.px or v.x,self.pz or v.z
+        self.px,self.pz=v.x,v.z
         for _,a in ipairs(self.cars) do
-            a.s=a.s+a.velocity*dt*a.sign
+            local ax,az=a.x,a.z
+            local skid=math.clamp((a.cool-self.time)/1.48,0,1)
+            a.s=a.s+a.velocity*dt*a.sign*(1-skid)
             position(a)
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
-            if (not self.enabled) or dist>545^2 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
+            if self.test or (not self.enabled) or dist>(215+G.quality*109)^2 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
                 detach(a)
             elseif show(a) then
-                if not garage and dist<23^2 and a.cool<self.time and self.time>(self.protect or 0) then
-                    if D.contact(v,a) then
-                        a.cool=self.time+1.15
+                if not garage and dist<64^2 and a.cool<self.time and self.time>(self.protect or 0) then
+                    local dx,dz=a.x-(ax or a.x)-v.x+px,a.z-(az or a.z)-v.z+pz
+                    if dx*dx+dz*dz<64^2 and D.contact(v,a,dx,dz) then
+                        a.cool=self.time+1.48
+                        a.spin=v.hit.x<0 and -1 or 1
                         contact=true
                     elseif dist<12.5^2 and v.speed>94 and a.near<self.time and a.cool<self.time-.4 then
                         a.near=self.time+2
                         closePass=1
                     end
                 end
-                a.obj:PivotTo(C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,0))
+                local slip=(a.spin or 0)*math.sin(skid*pi)
+                a.obj:PivotTo(C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,0)*C(slip*4,0,0)*A(0,slip*1.76,slip*.07))
             end
         end
-        if not garage and self.time>self.send then
+        if not self.test and not garage and self.time>self.send then
             self.send=self.time+.115
-            net:FireServer(v.x,v.y,v.z,v.yaw,v.grade,index,paint)
+            local damage=0
+            for i=1,6 do damage=damage*4+math.floor(v.damage[i]*3+.5) end
+            net:FireServer(v.x,v.y,v.z,v.yaw,v.grade,index,paint,damage)
         end
         for uid,a in pairs(self.remote) do
-            if self.time-a.stamp>1.8 or garage or (a.x-v.x)^2+(a.z-v.z)^2>760^2 then
+            if self.time-a.stamp>1.8 or self.test or garage or (a.x-v.x)^2+(a.z-v.z)^2>760^2 then
                 if a.obj then a.obj:Destroy() end
                 self.remote[uid]=nil
             else
                 local goal=C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,0)
                 if not a.obj then
                     a.obj=model(G,a.kind,a.color)
+                    if a.damage>0 then
+                        local d=a.damage
+                        local zones={}
+                        for j=6,1,-1 do zones[j]=d%4/3 d=math.floor(d/4) end
+                        for _,p in ipairs(a.obj:GetChildren()) do
+                            if p:IsA("BasePart") and p~=a.obj.PrimaryPart then
+                                local pt=p.Position
+                                local adj=V(D.shape({damage=zones},pt.X,pt.Y,pt.Z))-pt
+                                p.CFrame=p.CFrame+adj
+                                if p.Size.Z>10 then p.Size=V(p.Size.X,p.Size.Y,p.Size.Z-2*(zones[1]+zones[6])) end
+                            end
+                        end
+                    end
                     a.obj.Parent=parent
                     a.last=goal
                 end
@@ -1465,11 +2591,12 @@ function Flow.new(G,R,parent,net,userId)
         end
         return closePass,contact
     end
-    net.OnClientEvent:Connect(function(uid,x,y,z,yaw,grade,kind,color)
+    net.OnClientEvent:Connect(function(uid,x,y,z,yaw,grade,kind,color,damage)
         if uid==userId then return end
         local a=flow.remote[uid] or {}
-        if a.obj and (kind~=a.kind or color~=a.color) then a.obj:Destroy() a.obj=nil end
+        if a.obj and (kind~=a.kind or color~=a.color or damage~=a.damage) then a.obj:Destroy() a.obj=nil end
         a.x,a.y,a.z,a.yaw,a.grade,a.stamp,a.kind,a.color=x,y,z,yaw,grade,flow.time,kind,color
+        a.damage=damage or 0
         flow.remote[uid]=a
     end)
     return flow
@@ -1478,7 +2605,7 @@ return Flow
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX19">
+      <Item class="ModuleScript" referent="RBX22">
         <Properties>
           <string name="Name">Mix</string>
           <ProtectedString name="Source"><![CDATA[-- Two engine bands plus intake, tyres, air and transients.
@@ -1531,7 +2658,7 @@ function Mixer.create(parent)
             self.inside=inside
             for _,c in ipairs(channels) do c.eq.HighGain=c.high-(inside and 11 or 0) end
         end
-        local wanted=self.muted and 0 or garage and .24 or inside and .62 or .86
+        local wanted=(self.muted or v.failed) and 0 or garage and .24 or inside and .62 or .86
         self.master=self.master+(wanted-self.master)*math.min(1,dt*7)
         local function set(c,vol,rate)
             c.src.Volume=self.master*vol
@@ -1551,7 +2678,7 @@ function Mixer.create(parent)
         set(road,.108*air+(tire.src.IsLoaded and 0 or v.slide*.21),.55+air*.95)
         set(wind,.218*air*air,.64+air*.48)
         local tunnel=v.edge and v.edge.k==1 and v.edge.s>12800 and v.edge.s<13290
-        reverb.WetLevel=tunnel and -7 or -55
+        reverb.WetLevel=(tunnel or v.edge and v.edge.tunnel) and -7 or -55
     end
     return mix
 end
@@ -1559,12 +2686,12 @@ return Mixer
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX20">
+      <Item class="ModuleScript" referent="RBX23">
         <Properties>
           <string name="Name">Display</string>
           <ProtectedString name="Source"><![CDATA[local UI={}
-local dark,navy,glass=0x07121F,0x101E2D,0x1B3041
-local fg,sub,ice,amber=0xF5FAFC,0xABBDCD,0x70F3DB,0xFFB05D
+local dark,navy,glass=0x090D13,0x181E27,0x2A313C
+local fg,sub,ice,amber=0xF5FAFC,0xABBDCD,0xFFAE54,0xFF754B
 local FONT=Enum.Font
 local bold,heavy=FONT.GothamBold,FONT.GothamBlack
 local U,xy=UDim2.fromOffset,Vector2.new
@@ -1575,7 +2702,7 @@ UI.clock=clock
 function UI.create(G,player,input,R,palette,action)
     local color=G.color
     local gui=Instance.new("ScreenGui")
-    gui.Name="VegaDrive"
+    gui.Name="NewYorkDrive"
     gui.IgnoreGuiInset=true
     gui.ResetOnSpawn=false
     gui.DisplayOrder=20
@@ -1632,7 +2759,7 @@ function UI.create(G,player,input,R,palette,action)
             local sl=frame(parent,x+6+i*10,y+6,6,19,i==2 and fg or ice)
             sl.Rotation=22
         end
-        label(parent,x+50,y,264,31,"V E G A    /    D R I V E",17,fg,nil,heavy)
+        label(parent,x+50,y,264,31,"N E W   Y O R K     D R I V E",17,fg,nil,heavy)
     end
     brand(menu,0,0)
     local number=label(menu,0,60,324,20,"",15,ice)
@@ -1663,11 +2790,15 @@ function UI.create(G,player,input,R,palette,action)
     btn(menu,349,388,48,46,"›","zoneNext",30,glass)
     local free=btn(menu,0,448,193,43,"ПРОГУЛКА","free",15)
     local race=btn(menu,203,448,194,43,"НА ВРЕМЯ","race",15)
-    btn(menu,0,511,397,60,"ВЫЕХАТЬ     →","start",21,ice,dark)
+    btn(menu,0,510,226,60,"ВЫЕХАТЬ    →","start",21,ice,dark)
+    btn(menu,236,510,161,60,"КРАШ-ТЕСТ","test",17,glass)
     local options=frame(garage,0,0,375,43,dark,1)
     local time=btn(options,0,0,116,43,"ЗАКАТ","light",15)
     local traffic=btn(options,123,0,128,43,"ТРАФИК  +","traffic",14)
     local sound=btn(options,258,0,116,43,"ЗВУК  +","audio",14)
+    local quality=btn(options,0,51,182,40,"","quality",14)
+    local sense=btn(options,191,51,182,40,"","sense",14)
+    sense.Visible=input.TouchEnabled
     local soundDot=frame(sound,9,18,7,7,amber,0,4)
     local note=label(garage,0,0,666,25,"",15,fg,right)
     note.TextStrokeTransparency=.48
@@ -1679,7 +2810,9 @@ function UI.create(G,player,input,R,palette,action)
     btn(controls,0,0,113,45,"КАМЕРА","view",15)
     btn(controls,121,0,118,45,"РЕМОНТ","reset",15)
     btn(controls,247,0,122,45,"ГАРАЖ","garage",15)
-    local map=frame(hud,0,0,200,200,dark,.161,19)
+    btn(controls,246,53,123,39,"ОСМОТР","inspect",14,glass)
+    local map=frame(hud,0,0,200,200,dark,.37,25)
+    local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center)
     local playerIcon=label(map,83,93,34,33,"▲",23,fg,center)
     playerIcon.ZIndex=4
@@ -1692,24 +2825,48 @@ function UI.create(G,player,input,R,palette,action)
         o.Visible=false
         lines[i]=o
     end
-    local counter=frame(hud,0,0,238,128,dark,.151,18)
-    local speed=label(counter,8,2,148,77,"000",68,fg,right,heavy)
-    local gear=label(counter,161,9,65,41,"N",33,ice,center,heavy)
-    label(counter,159,47,70,20,"КМ/Ч",13,sub,center)
+    local counter=frame(hud,0,0,206,206,dark,.32,106)
     local revs={}
-    for i=1,22 do
-        local bar=frame(counter,9.3*i+10,79,6,12,i>18 and 0xFF584D or ice)
-        bar.Rotation=16
-        revs[i]=bar
+    for i=0,64 do
+        local deg= -124+248*i/64
+        local a=math.rad(deg)
+        local tick=i%8==0
+        local len=tick and 16 or 9
+        local b=frame(counter,103+math.sin(a)*91,103-math.cos(a)*91,tick and 3.2 or 2,len,i>=55 and 0xFF5639 or fg,0,1)
+        b.AnchorPoint=xy(.5,.5)
+        b.Rotation=deg
+        revs[i+1]=b
+        if tick then
+            label(counter,92+math.sin(a)*72,93-math.cos(a)*72,22,20,tostring(i/8),13,i>=55 and amber or sub,center)
+        end
     end
-    local tach=label(counter,18,98,201,23,"",14,sub)
-    local damage=label(counter,76,98,143,23,"",14,fg,right)
-    local head=frame(hud,0,0,348,72,dark,.19,13)
-    local event=label(head,10,5,328,30,"",20,ice,center)
-    local goal=label(head,10,35,328,28,"",16,fg,center)
-    local banner=frame(hud,0,0,378,64,dark,.145,15)
-    local toast=label(banner,3,0,372,64,"",20,fg,center)
+    local needle=frame(counter,103,103,4,22,0xFF813A,0,2)
+    needle.AnchorPoint=xy(.5,.5)
+    local speed=label(counter,28,66,150,62,"000",52,fg,center,heavy)
+    label(counter,48,124,110,16,"К М / Ч",12,sub,center)
+    local gear=label(counter,87,145,32,31,"N",26,ice,center,heavy)
+    local tach=label(counter,29,177,148,18,"",12,sub,center)
+    local car=frame(counter,-67,50,53,102,dark,.32,21)
+    local panels,wheels={},{}
+    for i=1,6 do
+        panels[i]=frame(car,11+(i-1)%2*16,9+math.floor((i-1)/2)*29,14,26,sub,0,5)
+    end
+    for i=1,4 do wheels[i]=frame(car,i<3 and 3 or 44,i%2==1 and 18 or 64,6,19,fg,0,3) end
+    frame(car,14,32,25,11,navy,.1,3)
+    frame(car,14,60,25,9,navy,.1,3)
+    local damage=label(counter,-88,154,96,23,"",13,fg,center)
+    damage.TextStrokeTransparency=.43
+    local assist=label(counter,-82,28,85,19,"",13,ice,center)
+    assist.TextStrokeTransparency=.48
+    local head=frame(hud,0,0,324,61,dark,.46,13)
+    local event=label(head,4,2,316,28,"",18,ice,center)
+    local goal=label(head,4,29,316,25,"",15,fg,center)
+    local banner=frame(hud,0,0,378,50,dark,.33,15)
+    local toast=label(banner,3,0,372,50,"",18,fg,center)
     banner.Visible=false
+    local performance=label(hud,0,0,420,21,"",14,fg,center)
+    performance.TextStrokeTransparency=.18
+    performance.Visible=false
     local hint=label(hud,0,0,700,25,"",15,fg,center)
     hint.TextStrokeTransparency=.43
     local left=frame(hud,0,0,237,112,dark,1)
@@ -1719,20 +2876,20 @@ function UI.create(G,player,input,R,palette,action)
     pedals.Visible=touch
     local active={}
     local function hold(p,x,y,w,h,key,txt,c,ink,size)
-        local b=set(base("TextButton",p,x,y,w,h,c,.13,20),txt,size,ink,center)
+        local b=set(base("TextButton",p,x,y,w,h,c,.24,29),txt,size,ink,center)
         b.Name=key
         b.AutoButtonColor=false
         b.Selectable=false
         b.InputBegan:Connect(function(io)
             local typ=io.UserInputType
             if typ==Enum.UserInputType.Touch or typ==Enum.UserInputType.MouseButton1 then
-                active[io]={key,b}
+                active[io]={key,b,size}
                 b.BackgroundTransparency=.01
                 b.TextSize=size+2
             end
         end)
         b.InputEnded:Connect(function(io)
-            if active[io] then b.BackgroundTransparency=.13 b.TextSize=size active[io]=nil end
+            if active[io] then b.BackgroundTransparency=.24 b.TextSize=size active[io]=nil end
         end)
     end
     hold(left,0,0,108,109,"left","‹",glass,fg,55)
@@ -1743,7 +2900,8 @@ function UI.create(G,player,input,R,palette,action)
     local function clear(io)
         if active[io] then
             local b=active[io][2]
-            b.BackgroundTransparency=.13
+            b.BackgroundTransparency=.24
+            b.TextSize=active[io][3]
             active[io]=nil
         end
     end
@@ -1781,23 +2939,38 @@ function UI.create(G,player,input,R,palette,action)
         options.Position=U(W-402,math.max(61/factor,vert and 118 or 77))
         note.Position=U(W-699,H-46)
         note.Visible=not vert
-        best.Position=U(W-602,vert and 177 or H-90)
+        best.Position=U(W-602,vert and 219 or H-90)
         controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
-        head.Position=U((W-348)*.5,vert and 183 or 81)
-        banner.Position=U((W-378)/2,vert and 268 or 174)
-        map.Position=U(27,touch and (vert and H-444 or math.max(93,61/factor)) or H-227)
-        counter.Position=U(W-265,touch and H-386 or H-155)
+        head.Position=U((W-324)*.5,vert and 217 or 71)
+        banner.Position=U((W-378)/2,vert and 290 or 147)
+        map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
+        counter.Position=U(W-243,touch and H-451 or H-238)
+        performance.Position=U((W-420)*.5,vert and 193 or 44)
         hint.Position=U((W-700)*.5,H-43)
         hint.Visible=not touch and not vert
         left.Position=U(33,H-155)
         pedals.Position=U(W-302,H-254)
     end
+    local samples,elapsed,slowest=0,0,0
+    function ui:sample(dt)
+        if not performance.Visible then return end
+        samples=samples+1 elapsed=elapsed+dt slowest=math.max(dt,slowest)
+        if elapsed>=1 then
+            performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
+            samples,elapsed,slowest=0,0,0
+        end
+    end
+    function ui:meter() performance.Visible=not performance.Visible end
+    zoneName.InputBegan:Connect(function(io)
+        if io.UserInputType==Enum.UserInputType.Touch then ui:meter() end
+    end)
     function ui:audioStatus(mix)
         soundDot.BackgroundColor3=color(mix.muted and sub or mix:ready() and ice or amber)
     end
     function ui:progress(f)
+        overlay.Visible=f<1
         loadbar.Size=U(302*f,4)
-        status.Text=f<.36 and "ПОРТ АВРОРА" or f<.89 and "ПЕРЕВАЛ ИНЕЙ" or "ПРОГРЕВ ДВИГАТЕЛЯ"
+        status.Text=f<.36 and "ПОДГОТОВКА ГОРОДА" or f<.89 and "ЗАГРУЗКА МАРШРУТА" or "ПРОГРЕВ ДВИГАТЕЛЯ"
         if f>=1 then overlay.Visible=false end
     end
     function ui:key(key)
@@ -1823,6 +2996,8 @@ function UI.create(G,player,input,R,palette,action)
         race.BackgroundColor3=color(timed and fg or navy)
         free.TextColor3=color(timed and sub or dark)
         race.TextColor3=color(timed and dark or sub)
+        quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
+        sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
         time.Text=({"ЗАКАТ","ДЕНЬ","НОЧЬ"})[sky]
         traffic.Text=flow.enabled and "ТРАФИК  +" or "ТРАФИК  –"
         sound.Text=mix.muted and "ЗВУК  –" or "ЗВУК  +"
@@ -1840,14 +3015,27 @@ function UI.create(G,player,input,R,palette,action)
         speed.Text=string.format("%03d",vel)
         gear.Text=v.speed<-.6 and "R" or vel<1 and "N" or tostring(v.gear)
         tach.Text=string.format("%d RPM",math.floor(v.rpm*s.red/50)*50)
-        local health=math.floor(100-47*(v.front+v.rear))
-        damage.Text=health<100 and ("КУЗОВ  "..health.."%") or s.name
-        damage.TextColor3=color(health<100 and amber or sub)
-        for i,b in ipairs(revs) do b.BackgroundTransparency=i<=v.rpm*22 and 0 or .76 end
+        local function tint(x) return color(x>.75 and 0xFF482D or x>.32 and 0xFFA42B or x>.012 and 0xFFDA89 or 0xABD4CB) end
+        for i,b in ipairs(panels) do b.BackgroundColor3=tint(v.damage[i]) end
+        for i,b in ipairs(wheels) do
+            b.BackgroundColor3=tint(v.corners[i])
+            b.BackgroundTransparency=v.corners[i]>.919 and .8 or 0
+        end
+        damage.Text=v.failed and "ОТКАЗ" or string.format("ДВС  %d%%",math.floor(100*(1-(v.engine or 0))))
+        damage.TextColor3=tint(v.failed and 1 or v.engine or 0)
+        assist.Text=v.abs and "ABS" or v.tc and "TC" or ""
+        local rpm=math.clamp(v.rpm*s.red/8500,0,1)
+        local deg=-124+248*rpm
+        needle.Rotation=deg
+        needle.Position=U(103+math.sin(math.rad(deg))*90,103-math.cos(math.rad(deg))*90)
+        for i,b in ipairs(revs) do b.BackgroundTransparency=i<=rpm*64+1 and 0 or i>55 and .31 or .63 end
         if now>self.toastUntil then banner.Visible=false end
         local gate=trial.active and trial.gates[trial.next] or nil
         local dist=gate and math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2) or 0
-        if gate then
+        if trial.bench then
+            event.Text=v.crashComplete and "ОСМОТР ПОВРЕЖДЕНИЙ" or "КРАШ-ТЕСТ"
+            goal.Text=v.crashComplete and "РЕМОНТ   /   ПОВТОРИТЬ" or "ДЕРЖИТЕ ГАЗ  •  ПРЯМО"
+        elseif gate then
             event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates
             local bearing=math.atan2(gate.x-v.x,v.z-gate.z)-v.yaw
             local angle=math.atan2(math.sin(bearing),math.cos(bearing))
@@ -1857,7 +3045,7 @@ function UI.create(G,player,input,R,palette,action)
             event.Text=string.format("%06d   ОЧКОВ",math.floor(score))
             goal.Text=string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
         end
-        hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ГАРАЖ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     R   РЕМОНТ     G   ГАРАЖ"
+        hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ГАРАЖ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ГАРАЖ"
         if v.edge then zoneName.Text=R.zone(v.edge,v.at) end
         playerIcon.Rotation=math.deg(v.yaw)
         target.Visible=gate~=nil
@@ -1901,15 +3089,15 @@ return UI
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="RBX21">
+  <Item class="ServerScriptService" referent="RBX24">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="RBX22">
+    <Item class="Folder" referent="RBX25">
       <Properties>
         <string name="Name">Apex</string>
       </Properties>
-      <Item class="Script" referent="RBX23">
+      <Item class="Script" referent="RBX26">
         <Properties>
           <string name="Name">Server</string>
           <ProtectedString name="Source"><![CDATA[-- Avatars stay in an isolated staging space. Driving is locally responsive.
@@ -1939,16 +3127,16 @@ for _,p in ipairs(Players:GetPlayers()) do join(p) end
 local function valid(n,limit)
     return type(n)=="number" and math.abs(n)<=limit
 end
-net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint)
+net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     local now=os.clock()
     if now-(last[p] or -1)<.09 then return end
     last[p]=now
-    if not (valid(x,5600) and valid(y,600) and valid(z,4400) and valid(b,6.4) and valid(g,.35)
+    if not (valid(x,13000) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,4400) and valid(b,6.4) and valid(g,.35)
         and valid(index,4) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     local e,gap,t=R.near(x,z)
     if not e or gap>e.w or math.abs(y-e.a.y-t*e.grade)>5 then return end
     for _,peer in ipairs(Players:GetPlayers()) do
-        if p~=peer then net:FireClient(peer,p.UserId,x,y,z,b,g,index,paint) end
+        if p~=peer then net:FireClient(peer,p.UserId,x,y,z,b,g,index,paint,damage) end
     end
 end)
 ]]></ProtectedString>
@@ -1957,18 +3145,18 @@ end)
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX24">
+  <Item class="StarterPlayer" referent="RBX27">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX25">
+    <Item class="StarterPlayerScripts" referent="RBX28">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="RBX26">
+      <Item class="LocalScript" referent="RBX29">
         <Properties>
           <string name="Name">Client</string>
-          <ProtectedString name="Source"><![CDATA[-- VEGA / DRIVE  |  Aurora Bay
+          <ProtectedString name="Source"><![CDATA[-- NEW YORK DRIVE  |  57th Street
 local Players=game:GetService("Players")
 local player=Players.LocalPlayer
 local input=game:GetService("UserInputService")
@@ -1977,6 +3165,8 @@ local lighting=game:GetService("Lighting")
 local root=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local function module(name) return require(root:WaitForChild(name)) end
 local G=module("Geometry")
+local Shell=module("Shell")
+G.quality=input.TouchEnabled and 2 or 3
 local R=module("Region")
 local D=module("Dynamics")
 local Motors=module("Motors")
@@ -2017,12 +3207,12 @@ local grade=effect("ColorCorrectionEffect")
 local glow=effect("BloomEffect")
 local rays=effect("SunRaysEffect")
 local blur=effect("DepthOfFieldEffect")
-glow.Intensity=.32
+glow.Intensity=.18
 glow.Threshold=1.28
 glow.Size=27
 rays.Spread=.86
-grade.Contrast=.116
-grade.Saturation=.111
+grade.Contrast=.078
+grade.Saturation=.039
 blur.FarIntensity=.245
 blur.NearIntensity=.047
 blur.InFocusRadius=16
@@ -2032,7 +3222,7 @@ local function sky(mode)
     lighting.GlobalShadows=true
     lighting.ShadowSoftness=.26
     lighting.GeographicLatitude=27
-    lighting.ClockTime=({17.45,14.18,19.34})[mode]
+    lighting.ClockTime=({17.62,14.18,19.34})[mode]
     lighting.Brightness=({2.72,2.95,1.26})[mode]
     lighting.Ambient=c(({0x50516A,0x566272,0x414867})[mode])
     lighting.OutdoorAmbient=c(({0x89899C,0x9FAAB9,0x647597})[mode])
@@ -2045,7 +3235,7 @@ local function sky(mode)
     air.Decay=c(({0x676E91,0x8AA4C8,0x43518A})[mode])
     air.Density=({.236,.221,.275})[mode]
     air.Glare=mode==3 and 0 or .34
-    air.Haze=mode==1 and 1.64 or 1.21
+    air.Haze=mode==1 and 1.14 or 1.06
     air.Offset=.09
     rays.Intensity=({.12,.068,.018})[mode]
 end
@@ -2060,27 +3250,56 @@ pcall(function()
 end)
 local mix=module("Mix").create(game:GetService("SoundService"))
 local scene=workspace:WaitForChild("ApexWorld")
-local containers={scene:WaitForChild("Aurora"),scene:WaitForChild("Vega"),scene:WaitForChild("Frost")}
-local show=module("Scenery").build(G,R,containers,function(f)ui:progress(f)end)
+local ny=G.group(scene,"Manhattan")
+local district=module("Midtown").build(G,R,ny,function(f)ui:progress(f)end)
+local oldShow,oldMap
+local function show(x,z,initial)
+    if x<R.origin+4000 then
+        if oldMap then oldMap.Parent=nil end
+        ny.Parent=scene
+        district(x,z,initial)
+    else
+        ny.Parent=nil
+        if not oldShow then
+            ready=false
+            ui:progress(.02)
+            oldMap=G.group(nil,"AuroraBay")
+            oldShow=module("Scenery").build(G,R,{G.group(oldMap,"Aurora"),G.group(oldMap,"Vega"),G.group(oldMap,"Frost")},function(f)ui:progress(f)end)
+            ui:progress(1)
+            ready=true
+        end
+        oldMap.Parent=scene
+        oldShow(x,z)
+    end
+end
 local vehicles=G.group(workspace,"Cars")
+local effects=module("Wreck").new(G,R,vehicles)
 local flow=module("Traffic").new(G,R,vehicles,root:WaitForChild("Drivers"),player.UserId)
-local garage,index,route,timed,paint=true,1,1,false,1
+local garage,index,route,timed,paint=true,1,4,false,1
 local spec,rig,car
 local now,score,nextDetail,accum=0,0,0,0
 local trial={active=false}
 local best={}
-local v=D.start(R.routes[1].start)
+local v=D.start(R.routes[route].start)
 local cameraMode,camYaw,camPitch=1,0,0
 local orbit,orbitHold,drag,dragX=-.79,0,nil,0
 local stick,rt,lt=0,0,0
 local down={}
+local zoom,elevation,dragY=25,6.1,0
+local adaptation=0
+local function prefs()
+    glow.Enabled=G.quality>1
+    rays.Enabled=G.quality>1
+    lighting.GlobalShadows=G.quality>1
+    blur.Enabled=garage and G.quality>=3
+end
 local button=Enum.KeyCode
 local keyboard={
-    [button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="light",[button.M]="audio",
+    [button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="light",[button.M]="audio",
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
-    [button.Right]="next",[button.D]="next",[button.DPadRight]="next",
+    [button.K]="test",[button.ButtonY]="test",[button.Right]="next",[button.D]="next",[button.DPadRight]="next",
     [button.Left]="prev",[button.A]="prev",[button.DPadLeft]="prev",
     [button.E]="zoneNext",[button.Q]="zonePrev",[button.DPadUp]="zonePrev",[button.DPadDown]="zoneNext",
     [button.Return]="start",[button.ButtonA]="start",[button.Space]="start",
@@ -2115,7 +3334,7 @@ local function setMode()
     if rig then rig:camera(cameraMode==3 and not garage) end
     camYaw=v.yaw
     camPitch=math.atan(v.grade)
-    blur.Enabled=garage
+    prefs()
 end
 local function place(point)
     v=D.start(point)
@@ -2124,16 +3343,17 @@ local function place(point)
         v.edge,v.at=e,along
         v.grade=e.grade*(e.dx*sin(v.yaw)-e.dz*cos(v.yaw))
     end
-    show(v.x,v.z)
+    show(v.x,v.z,true)
     nextDetail=now+.25
     setMode()
     accum=0
 end
 local function spawn()
-    if car then car:Destroy() end
+    effects:clear()
+    if car then rig.skin:release() car:Destroy() end
     spec=Motors[index]
     car=G.group(nil,"Driver")
-    rig=Cars.build(G,spec,palette[paint])
+    rig=Cars.build(G,spec,palette[paint],Shell)
     rig:place(car)
     for _,q in ipairs({-1,1}) do
         local at=Instance.new("Attachment")
@@ -2175,11 +3395,14 @@ local function spawn()
     rig.flash.Parent=rear
     rig:pose(C(v.x,v.y,v.z)*A(0,-v.yaw,0),0,0,0,0,0)
     car.Parent=vehicles
+    rig.skin:polish()
     setMode()
     refresh()
 end
 local function toGarage()
     garage=true
+    flow.test=false
+    drag=nil
     cameraMode=1
     trial.active=false
     mark()
@@ -2189,21 +3412,26 @@ local function toGarage()
     orbitHold=now+1.7
     spawn()
 end
-local function launch()
+local function launch(bench)
     garage=false
+    flow.test=bench==true
     flow.protect=flow.time+1.4
     ui:showMenu(false)
     score=0
-    local r=R.routes[route]
+    local r=R.routes[bench and 1 or route]
     place(r.start)
-    trial={next=1,active=timed,elapsed=0,gates=r.gates,target=r.target,started=false}
+    trial={bench=bench,next=1,active=timed and not bench,elapsed=0,gates=r.gates,target=r.target,started=false}
     mark()
-    ui:message(timed and "ГАЗ   •   СТАРТ ТАЙМЕРА" or R.names[route],2.22,now)
+    if bench then effects:test(D) end
+    ui:message(bench and "КРАШ-ТЕСТ   /   ДЕРЖИТЕ ГАЗ" or timed and "ГАЗ   •   СТАРТ ТАЙМЕРА" or R.names[route],2.22,now)
     drag=nil
 end
 local function recover()
     local point
-    if trial.active then
+    if cameraMode==4 then cameraMode=1 end
+    if trial.bench then
+        point=R.routes[1].start
+    elseif trial.active then
         point=trial.gates[trial.next-1] or R.routes[route].start
         trial.elapsed=trial.elapsed+4
     else
@@ -2218,15 +3446,19 @@ local function recover()
     place(point or R.routes[route].start)
     v.distance=distance
     flow.protect=flow.time+1.4
-    rig:dent(0,0)
+    spawn()
+    if trial.bench then effects:test(D) end
     for _,trace in ipairs(rig.traces) do trace:Clear() end
     ui:message(trial.active and "РЕМОНТ   +4 С" or "МАШИНА ВОССТАНОВЛЕНА",1.56,now)
 end
 command=function(key)
-    if key=="light" then skyId=skyId%3+1 sky(skyId)
+    if key=="light" then skyId=skyId%3+1 sky(skyId) prefs()
     elseif key=="audio" then mix.muted=not mix.muted
     elseif garage then
-        if key=="start" then launch() return
+        if key=="start" then launch(false) return
+        elseif key=="test" then launch(true) return
+        elseif key=="quality" then G.quality=G.quality%4+1 flow.quality=G.quality spawn()
+        elseif key=="sense" then flow.sense=(flow.sense or 2)%3+1
         elseif key=="prev" or key=="next" then
             index=(index-1+(key=="next" and 1 or -1))%#Motors+1
             paint=Motors[index].color
@@ -2235,16 +3467,18 @@ command=function(key)
             paint=tonumber(key:sub(6)) or (paint%#palette+1)
             spawn()
         elseif key=="zoneNext" or key=="zonePrev" then
-            route=(route-1+(key=="zoneNext" and 1 or -1))%3+1
+            route=(route-1+(key=="zoneNext" and 1 or -1))%#R.routes+1
             place(R.routes[route].start)
         elseif key=="mode" then timed=not timed
         elseif key=="free" or key=="race" then timed=key=="race"
         elseif key=="traffic" then flow.enabled=not flow.enabled end
+    elseif key=="stats" then ui:meter()
     elseif key=="garage" then toGarage()
-    elseif key=="view" then
-        cameraMode=cameraMode%3+1
+    elseif key=="view" or key=="inspect" then
+        cameraMode=key=="inspect" and (cameraMode==4 and 1 or 4) or cameraMode%5+1
+        orbit,zoom,elevation=-.8,25,6.1
         setMode()
-        ui:message(({"ПОГОНЯ","ПАНОРАМА","САЛОН"})[cameraMode],1.09,now)
+        ui:message(({"ПОГОНЯ","ПАНОРАМА","САЛОН","ОСМОТР   /   ВРАЩАЙТЕ","КАПОТ"})[cameraMode],1.09,now)
     elseif key=="reset" then recover() end
     refresh()
 end
@@ -2254,16 +3488,19 @@ input.InputBegan:Connect(function(io,processed)
     down[k]=true
     local key=(garage and inMenu or keyboard)[k]
     if key then command(key) end
-    if garage and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch) then
-        drag=io dragX=io.Position.X
+    if (garage or cameraMode==4) and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch) then
+        drag=io dragX=io.Position.X dragY=io.Position.Y
     end
 end)
 input.InputChanged:Connect(function(io)
     if io.KeyCode==button.Thumbstick1 then stick=abs(io.Position.X)>.13 and io.Position.X or 0 end
     if io.KeyCode==button.ButtonR2 then rt=io.Position.Z end
     if io.KeyCode==button.ButtonL2 then lt=io.Position.Z end
-    if drag and garage and (drag==io or io.UserInputType==Enum.UserInputType.MouseMovement) then
+    if cameraMode==4 and io.UserInputType==Enum.UserInputType.MouseWheel then zoom=clamp(zoom-io.Position.Z*2,16,50) end
+    if drag and (garage or cameraMode==4) and (drag==io or io.UserInputType==Enum.UserInputType.MouseMovement) then
         orbit=orbit+(io.Position.X-dragX)*.006/ui.scale
+        elevation=clamp(elevation+(io.Position.Y-dragY)*.032/ui.scale,1.3,18)
+        dragY=io.Position.Y
         dragX=io.Position.X
         orbitHold=now+3.8
     end
@@ -2283,6 +3520,7 @@ local function inputs()
     local brake=(down[button.S] or down[button.Down] or ui:key("brake")) and 1 or lt
     local turn=stick+((down[button.D] or down[button.Right] or ui:key("right")) and 1 or 0)
         -((down[button.A] or down[button.Left] or ui:key("left")) and 1 or 0)
+    if ui:key("left") or ui:key("right") then turn=turn*({.64,.85,1})[flow.sense or 2] end
     return clamp(gas-brake,-1,1),clamp(turn,-1,1),down[button.Space] or down[button.ButtonX] or ui:key("lock")
 end
 local function progressTrial(dt,gas)
@@ -2320,6 +3558,15 @@ local function view(dt,cf,body)
             target=target-direction.RightVector*(radius*.182*ui.w/ui.h)
             fov=34.5
         end
+    elseif cameraMode==4 then
+        local r=ui.portrait and zoom*1.48 or zoom
+        pos=cf*V(sin(orbit)*r,elevation,-cos(orbit)*r)
+        target=cf*V(0,2.1,0)
+        fov=ui.portrait and 55 or 36
+    elseif cameraMode==5 then
+        pos=body*V(0,spec.eye+.14,-3.19)
+        target=body*V(0,spec.eye-2,-63)
+        fov=71+8*min(1,abs(v.speed)/245)
     elseif cameraMode==3 then
         local eye=body*C(-1.22,spec.eye,spec.seat)
         pos=eye.Position
@@ -2333,13 +3580,28 @@ local function view(dt,cf,body)
         local frame=C(v.x,v.y,v.z)*A(0,-camYaw,0)*A(camPitch,0,0)
         local velocity=math.min(1,abs(v.speed)/245)
         local far=cameraMode==2
-        local range=(far and 34.3 or 23.8)+(ui.portrait and 7 or 0)+1.4*velocity
-        local height=(far and 12.7 or 7.14)+(spec.name=="NORD" and 1.59 or 0)
-        pos=frame*V(0,height,range)
+        local range=(far and 34.3 or 22.8)+(ui.portrait and 7 or 0)+2.35*velocity+v.pitch*19
+        local height=(far and 12.7 or 6.63)+(spec.name=="NORD" and 1.59 or 0)
+        pos=frame*V(-v.roll*9,height+.3*velocity+v.pitch*6,range)
         target=frame*V(0,1.08,-31)
         fov=(far and 61 or 56)+12*velocity+(ui.portrait and 9 or 0)
-        local shake=v.impact*.44
+        local shake=v.impact*.42+velocity^3*.037
         pos=pos+V(sin(now*72)*shake,cos(now*84)*shake,0)
+    end
+    -- Clip against the same street boundaries used for the vehicle.
+    if cameraMode~=3 and cameraMode~=5 and v.edge then
+        local center=cf*V(0,3.8,0)
+        local e,d=R.near(pos.X,pos.Z)
+        if not e or d>e.w-1 then
+            local l,h=0,1
+            for _=1,6 do
+                local m=(l+h)*.5
+                local t=center:Lerp(pos,m)
+                local link,dist=R.near(t.X,t.Z)
+                if link and dist<link.w-1 then l=m else h=m end
+            end
+            pos=center:Lerp(pos,l)
+        end
     end
     camera.CFrame=CFrame.lookAt(pos,target,up or V(0,1,0))
     camera.Focus=C(target)
@@ -2347,35 +3609,51 @@ local function view(dt,cf,body)
 end
 local lastHit,hadAudio=0,false
 local function render(delta)
+    if not ready then return end
+    ui:sample(delta)
     local dt=min(.102,delta)
     now=now+dt
     if camera~=workspace.CurrentCamera or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
+    v.mass=({1460,1580,1740,2290})[index]
+    if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
+    if cameraMode==4 then gas,turn,lock=0,0,true end
     if not garage then
         accum=accum+dt
         local step=1/120
         while accum>=step do
             accum=accum-step
             if not D.step(R,spec,v,gas,turn,lock,step) then recover() break end
+            if trial.bench then D.barrier(v) end
         end
         progressTrial(dt,gas)
         score=score+v.slide*abs(v.speed)*dt*.59
-        if now>=nextDetail then show(v.x,v.z) nextDetail=now+.27 end
+        if now>=nextDetail then show(v.x,v.z) nextDetail=now+.117 end
     end
     local near,contact=flow:update(v,dt,garage,D,index,palette[paint])
     if not garage then
-        if v.cool>lastHit+.031 then
-            mix:hit(v.impact)
-            rig:dent(v.front,v.rear)
-            if v.impact>.51 then ui:message("УДАР    /    РЕМОНТ   R",1.51,now) end
+        if v.serial>0 and rig.serial~=v.serial then
+            mix:hit(v.hit.force)
+            rig:pose(C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0),v.pitch,v.roll,v.steer,v.spin,v.bob)
+            effects:strike(rig,v,D)
+            if v.crashComplete then
+                cameraMode=4 orbit=-.81 elevation=6.9 zoom=25 setMode()
+                ui:message("УДАР   "..math.floor(v.hit.power).." КМ/Ч   •   ОСМОТР",2.4,now)
+            elseif v.failed then ui:message("ОТКАЗ   /   НУЖЕН РЕМОНТ",3,now)
+            elseif v.hit.force>.36 then ui:message("УДАР   •   ОСМОТР   V",1.56,now) end
         elseif near>0 and not contact then
             score=score+85
             ui:message("ВПРИТИРКУ    +85",.72,now)
         end
         ui:update(v,spec,trial,score,now,dt)
     end
-    lastHit=v.cool
+    effects:tick(dt)
+    local interior=v.edge and v.edge.tunnel
+    adaptation=adaptation+((interior and 1 or 0)-adaptation)*(1-math.exp(-dt*5.2))
+    lighting.ExposureCompensation=({.069,.004,.163})[skyId]+.33*adaptation
+    rays.Intensity=({.09,.05,.014})[skyId]*(1-adaptation)
+    rig.ride=v.suspension
     local cf=C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade),0,0)
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
@@ -2384,28 +3662,28 @@ local function render(delta)
     end
     if rig.braking~=v.brake then
         rig.braking=v.brake
-        for _,p in ipairs(rig.brakes) do p.Color=G.color(v.brake and 0xFF2936 or 0xEB0B1E) end
+        for _,p in ipairs(rig.brakes) do if p.Parent then p.Color=G.color(v.brake and 0xFF2936 or 0xEB0B1E) end end
         rig.flash.Brightness=v.brake and 2.97 or .56
     end
     if cameraMode==3 then rig.dash.Text=string.format("%03d    %s",math.floor(abs(v.speed)),v.speed<0 and "R" or tostring(v.gear)) end
     for i,emitter in ipairs(rig.smoke) do
-        emitter.Rate=v.slide*27
-        rig.traces[i].Enabled=v.slide>.41
+        emitter.Rate=(not rig.gone[i*2] and G.quality>1) and v.slide*23 or 0
+        rig.traces[i].Enabled=not rig.gone[i*2] and (v.slide>.41 or v.abs)
     end
     view(dt,cf,body)
     mix:tick(spec,v,dt,cameraMode==3,garage)
     if garage then ui:audioStatus(mix) end
     if not hadAudio and mix:ready() then
         hadAudio=true
-        print("[Vega] Engine audio loaded")
+        print("[NYD] Engine audio loaded")
     end
 end
 toGarage()
 ready=true
 render(1/12)
-run:BindToRenderStep("VegaDrive",Enum.RenderPriority.Camera.Value+2,render)
+run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,render)
 ui:progress(1)
-print("[Vega] Ready",#R.edges,"road segments",#Motors,"cars")
+print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
         </Properties>

@@ -25,11 +25,11 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 11, "Incomplete game scripts")
+    assert(count == 14, "Incomplete game scripts")
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)
-print("Compiled 11 Luau scripts")
+print("Compiled 14 Luau scripts")
 
 -- Exercise deterministic gameplay without services, network or filesystem access.
 local safe = {math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}
@@ -40,7 +40,7 @@ local function readModule(name)
     return luau.load(sources[name], {environment=safe, injectGlobals=false, debugName=name})()
 end
 local R,D,cars = readModule("Region"),readModule("Dynamics"),readModule("Motors")
-assert(#cars == 4 and #R.routes == 3)
+assert(#cars == 4 and #R.routes == 4)
 for _,car in ipairs(cars) do
     for k,course in ipairs(R.routes) do
         local v, n = D.start(course.start), 1
@@ -49,12 +49,12 @@ for _,car in ipairs(cars) do
             local dx,dz = goal.x-v.x,goal.z-v.z
             local dist = math.sqrt(dx*dx+dz*dz)
             local e,_,along = R.near(v.x,v.z)
-            if e and e.k == (k==3 and 2 or 1) then
+            if e and e.k == (k==4 and 3 or k==3 and 2 or 1) then
                 local x,_,z = R.sample(R.roads[e.k],e.s+along+math.max(27,v.speed*.47),8)
                 dx,dz = x-v.x,z-v.z
             end
             local turn = D.turn(math.atan2(dx,-dz)-v.yaw)
-            local target = k==3 and math.min(120,math.sqrt(dist*92)) or 160-math.min(99,math.abs(turn)*325)
+            local target = k==3 and math.min(120,math.sqrt(dist*92)) or (k==4 and 158 or 160)-math.min(99,math.abs(turn)*325)
             local gas = math.clamp((target-v.speed)/8,-.97,1)
             assert(D.step(R,car,v,gas,math.clamp(turn*4.4,-1,1),false,1/120), "Left map")
             if dist<37 then n+=1 end
@@ -69,15 +69,43 @@ for _,car in ipairs(cars) do
     for _=1,750 do assert(D.step(R,car,v,-1,0,false,1/120)) end
     assert(v.speed < -20)
 end
-print("Passed 12 routes without traffic, impact and reverse tests for 4 vehicles")
+print("Passed 16 routes without traffic, impact and reverse tests for 4 vehicles")
 
 -- Bake a Studio preview with the same geometry the driver gets in Play mode.
-local G,body = readModule("Geometry"),readModule("Coachwork")
+local G,body,Shell = readModule("Geometry"),readModule("Coachwork"),readModule("Shell")
 local C,V,M = roblox.CFrame.new,roblox.Vector3.new,roblox.Enum.Material
+-- Guard a complete crossing between slow client frames and off-centre contacts.
+local function probe()
+    local v = D.start(R.routes[1].start)
+    v.speed = 316
+    assert(D.contact(v,{x=v.x,z=v.z+19,yaw=math.pi,y=0,velocity=65},0,38.1))
+    assert(v.front>.95 and v.rear==0)
+    local side = D.start(R.routes[4].start)
+    assert(D.impact(side,21,-1,.16,"rail"))
+    assert(side.damage[3]>0 and side.damage[4]==0)
+    assert(not D.impact(side,21,-1,.16,"rail"))
+    local old = side.damage[3]
+    side.cool=0
+    assert(D.impact(side,58,-1,0,"rail") and side.damage[3]>old)
+    local crash=D.start(R.routes[1].start)
+    for _=1,760 do
+        assert(D.step(R,cars[1],crash,1,0,false,1/120))
+        D.barrier(crash)
+    end
+    assert(crash.crashComplete and crash.limp>=1 and crash.speed==0)
+    local rig=body.build(G,cars[1],0xFA521D,Shell)
+    local panel=rig.skin.fields[1]
+    local first=panel.points[1]
+    rig:crush(crash,D)
+    assert((first-panel.points[1]).Magnitude>1)
+    assert(rig.skin.broken[1] and rig.amount>=4 and rig.moved>150 and rig.gone[3])
+    print("C10 impact verified",math.floor(crash.hit.power),"km/h",rig.moved,"nodes",rig.amount,"detached")
+end
+probe()
 local exhibit = G.group(place.Workspace,"Exhibit")
 for id,spec in ipairs(cars) do
     local before = G.count
-    local rig = body.build(G,spec,({0xFA521D,0x1265E0,0x097565,0xE2B777})[id])
+    local rig = body.build(G,spec,({0xFA521D,0x1265E0,0x097565,0xE2B777})[id],Shell)
     assert(#rig.wheels==4 and #rig.lamps==2 and #rig.brakes>=4)
     for _,wheel in ipairs(rig.wheels) do
         local offset=V(spec.track*wheel.side,spec.rad,wheel.z)
@@ -100,7 +128,7 @@ for _,y in ipairs({1,13}) do
     G.part(exhibit,C(0,y,22.42),V(43,.18,.23),0x68F5DB,M.Neon)
 end
 local board=G.part(exhibit,C(-7,7,22.39),V(24,4,.37),0x0C1B2A)
-G.sign(board,"V E G A    /    D R I V E",0xDEFAFF,nil,1000)
+G.sign(board,"N E W   Y O R K     D R I V E",0xDEFAFF,nil,1000)
 -- In a headless snapshot, Lune does not migrate the legacy Font enum.
 -- Use the full serialized FontFace type for the preview labels.
 for _,p in ipairs(exhibit:GetDescendants()) do
