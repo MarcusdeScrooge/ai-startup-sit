@@ -101,6 +101,14 @@ for _,y in ipairs({1,13}) do
 end
 local board=G.part(exhibit,C(-7,7,22.39),V(24,4,.37),0x0C1B2A)
 G.sign(board,"V E G A    /    D R I V E",0xDEFAFF,nil,1000)
+-- In a headless snapshot, Lune does not migrate the legacy Font enum.
+-- Use the full serialized FontFace type for the preview labels.
+for _,p in ipairs(exhibit:GetDescendants()) do
+    if p:IsA("TextLabel") then
+        p.FontFace = roblox.Font.new("rbxasset://fonts/families/Montserrat.json",
+            roblox.Enum.FontWeight.Bold, roblox.Enum.FontStyle.Normal)
+    end
+end
 local packed = roblox.serializePlace(place)
 verify(roblox.deserializePlace(packed),true)
 fs.writeFile("ApexImpact.rbxl", packed)
