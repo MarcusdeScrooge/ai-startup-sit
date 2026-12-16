@@ -81,6 +81,14 @@ safe.script={Parent={Cage02="Cage02",Cage12="Cage12",Cage00="Cage00",Cage01="Cag
 safe.require=function(key) return assert(cache[key]) end
 safe.tonumber=tonumber
 local CoachMesh=readModule("CoachMesh")
+for _,entry in ipairs(R.places) do
+    local v=D.start(entry.start)
+    local e,gap=R.near(v.x,v.z)
+    assert(e and gap<e.w-6,entry.title)
+    for _=1,240 do assert(D.step(R,cars[1],v,1,0,false,1/120)) end
+    assert(v.serial==0,entry.title)
+end
+print("Verified",#R.places,"free driving starts")
 local function probe()
     local v = D.start(R.routes[1].start)
     v.speed = 316
