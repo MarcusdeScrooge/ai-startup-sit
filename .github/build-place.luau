@@ -25,14 +25,14 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 19, "Incomplete game scripts")
+    assert(count == 21, "Incomplete game scripts")
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)
-print("Compiled 19 Luau scripts")
+print("Compiled 21 Luau scripts")
 
 -- Exercise deterministic gameplay without services, network or filesystem access.
-local safe = {math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}
+local safe = {setmetatable=setmetatable,math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}
 for _,k in ipairs({"Vector2","Vector3","CFrame","Color3","UDim2","Enum","Instance"}) do
     safe[k] = roblox[k]
 end
@@ -76,8 +76,8 @@ local G,body,Shell = readModule("Geometry"),readModule("Coachwork"),readModule("
 local C,V,M = roblox.CFrame.new,roblox.Vector3.new,roblox.Enum.Material
 -- Guard a complete crossing between slow client frames and off-centre contacts.
 local cache={}
-for _,name in ipairs({"Cage00","Cage01","Cage10","Cage11"}) do cache[name]=readModule(name) end
-safe.script={Parent={Cage00="Cage00",Cage01="Cage01",Cage10="Cage10",Cage11="Cage11"}}
+for _,name in ipairs({"Cage00","Cage01","Cage02","Cage12","Cage10","Cage11"}) do cache[name]=readModule(name) end
+safe.script={Parent={Cage02="Cage02",Cage12="Cage12",Cage00="Cage00",Cage01="Cage01",Cage10="Cage10",Cage11="Cage11"}}
 safe.require=function(key) return assert(cache[key]) end
 safe.tonumber=tonumber
 local CoachMesh=readModule("CoachMesh")
@@ -100,12 +100,14 @@ local function probe()
     end
     assert(crash.crashComplete and crash.limp>=1 and crash.speed==0)
     local rig=body.build(G,cars[1],0xEF590E,Shell,CoachMesh)
-    local panel=rig.skin.fields.Enamel_Paint
-    assert(#panel.g.faces>1000)
-    local testPart=panel.group:GetChildren()[1]
-    local first=testPart.CFrame.Position
+    local panel=rig.skin.fields.Hood_Paint
+    assert(#panel.g.faces>25)
+    local before={}
+    for _,p in ipairs(panel.group:GetChildren()) do before[p]=p.CFrame.Position end
     rig:crush(crash,D)
-    assert((first-testPart.CFrame.Position).Magnitude>.01)
+    local displacement=0
+    for p,pos in pairs(before) do displacement=math.max(displacement,(pos-p.CFrame.Position).Magnitude) end
+    assert(displacement>.4)
     assert(rig.skin.broken[1] and rig.amount>=4 and rig.moved>150 and rig.gone[3])
     print("C10 impact verified",math.floor(crash.hit.power),"km/h",rig.moved,"nodes",rig.amount,"detached")
 end
