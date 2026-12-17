@@ -104,7 +104,7 @@ for index,patch in ipairs(D.patches) do
         local v=D.start(R.routes[1].start)
         assert(D.loadTest(v,index,level) and v.hit.nominal==speed and v.frame.sleep)
         assert(not D.loadTest(v,index,level))
-        if index==7 then assert(v.notches[-1]>0) end
+        if index==7 then assert(v.notches[-1]>0 and v.limp==0 and v.damage[2]<v.damage[1]) end
     end
 end
 print("Checked all 40 interactive load presets")
