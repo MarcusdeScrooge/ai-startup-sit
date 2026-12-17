@@ -99,6 +99,15 @@ for _,car in ipairs({1,3}) do
     end
 end
 print("Validated",attempts,"structural scenarios")
+for index,patch in ipairs(D.patches) do
+    for level,speed in ipairs(D.loads) do
+        local v=D.start(R.routes[1].start)
+        assert(D.loadTest(v,index,level) and v.hit.nominal==speed and v.frame.sleep)
+        assert(not D.loadTest(v,index,level))
+        if index==7 then assert(v.notches[-1]>0) end
+    end
+end
+print("Checked all 40 interactive load presets")
 for i=1,7 do
     local canopy=readModule("Tree"..i)
     assert(#canopy==3)
@@ -176,7 +185,7 @@ for id,spec in ipairs(cars) do
     for _,p in ipairs(rig.steer:GetChildren()) do
         if p:IsA("BasePart") then p.CFrame = rig.steerCF*p.CFrame end
     end
-    assert(G.count-before>1300)
+    assert(G.count-before>1300 and G.count-before<4300)
     print("Checked",spec.name,G.count-before,"parts")
     if id==1 then rig:place(exhibit) end
 end

@@ -1,6 +1,10 @@
-# NEW YORK DRIVE 2.0 • 17 декабря 2026
+# NEW YORK DRIVE 2.0 • Стенд повреждений и мобильная геометрия
 
-Рабочая сборка для Play в Studio. Публикация отключена для этой проверки. База R9 в main на 62bbf7ad62feb30e8573d2734e0b24fec248cd34. Не переносить в публичный мир до проверки в Studio и на телефоне.
+Эта версия для проверки в Studio заменяет предыдущую только в ветке nyd/2-0-playtest. Основной мир остаётся на R9. Для запуска откройте ApexImpact.rbxl и выберите Play.
+
+В гараже нажмите «Краш-тест» или K. На неподвижной машине выберите тип контакта и номинальную скорость в верхней панели. Нажмите «Удар». Это статическое приложение нагрузки к кузову, скорость движения при этом равна нулю. После первого удара можно вращать камеру, менять зону и повторять удар. R выполняет ремонт. Для обычного заезда в стену после ремонта удерживайте газ. B включает отображение каркаса.
+
+Изменились CoachMesh, Dynamics, Client, Display и сборочные проверки. Добавлена узкая вмятина при ударе о столб. В резервной геометрии мелкая фурнитура, проекторы R-92 и выхлопные наконечники собираются из меньшего числа объектов. Исходная сетка кузовов и режим EditableMesh сохранены. Без Mesh API остаётся риск высокой нагрузки на телефонах. Новые проверки находятся в scratch. Результаты в testfinal.log и mat3.log относятся к предыдущей сборке. Для текущей смотрите ui21.log, mesh21.log, lab.log, count.log и actions21.log. Файлы Review с видами города и повреждений относятся к предыдущей сборке, новый лист сравнения резервных моделей — Fallback21.jpg.
 
 ## Ветка nyd/2-0-playtest
 
@@ -17,3 +21,31 @@
 Отдельно проверены 32 сочетания машины и краски, 80 сценариев повреждения, 104 прогона по осевым линиям при заданных 300 км/ч и сценарий интерфейса в эмуляции. Скорость в таком прогоне задаётся принудительно. Загрузка и графика на устройствах не проверены.
 
 В Play проверить разрешения Mesh & Image APIs, вывод клиента и наличие Blender_Hood_Paint в модели Driver. При недоступности EditableMesh используется тяжёлое представление из треугольников, при недоступности текстур — встроенные материалы. Оценить кадровое время и память, трафик двух клиентов, звук и освещение всех семи режимов. Roblox Studio и Player в среде разработки не запускались.
+
+## Воспроизведение
+
+Из корня архива для пересборки XML достаточно Python с lxml и numpy. Lune запускается отдельно. Перегенерация моделей необязательна и перезаписывает рабочие файлы, поэтому запускать её в копии.
+
+```bash
+python3 scratch/bake.py
+lune run build-place.luau
+texlua scratch/network.lua
+texlua scratch/stress.lua
+texlua scratch/full20.lua
+texlua scratch/matrix.lua
+blender -b --python-exit-code 1 -P scratch/check_blends.py
+blender -b --python-exit-code 1 -P scratch/check_fbx.py
+```
+
+Перегенерация из базовой сцены и процедурного исходника деревьев
+
+```bash
+for i in 0 1 2 3; do
+  blender -b output/C10/C10.blend --python-exit-code 1 -P fleet.py -- "$i"
+done
+blender -b --python-exit-code 1 -P botany.py
+```
+
+## Инженерные материалы
+
+[Узлы и связи](https://documentation.beamng.com/modding/vehicle/intro_jbeam/) и [упругие и пластические свойства связей](https://documentation.beamng.com/modding/vehicle/sections/beams/) использованы как основа собственной упрощённой модели. Для проверки API графики см. [EditableMesh](https://create.roblox.com/docs/reference/engine/classes/EditableMesh), [AssetService](https://create.roblox.com/docs/reference/engine/classes/AssetService), [SurfaceAppearance](https://create.roblox.com/docs/reference/engine/classes/SurfaceAppearance) и [потоковую загрузку](https://create.roblox.com/docs/workspace/streaming).
