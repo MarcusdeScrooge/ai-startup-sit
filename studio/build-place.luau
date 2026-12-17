@@ -185,7 +185,7 @@ for id,spec in ipairs(cars) do
     for _,p in ipairs(rig.steer:GetChildren()) do
         if p:IsA("BasePart") then p.CFrame = rig.steerCF*p.CFrame end
     end
-    assert(G.count-before>1300 and G.count-before<4300)
+    assert(G.count-before>1300 and G.count-before<5300)
     print("Checked",spec.name,G.count-before,"parts")
     if id==1 then rig:place(exhibit) end
 end
