@@ -15,7 +15,7 @@ jobs:
       - name: Build and verify binary place
         run: |
           gzip -dc studio/NYD2.rbxlx.gz > ApexImpact.rbxlx
-          echo "c76f33264fec9bfe22fc322620a1204641f84fd560a9a1e68f4263f4ce07da04  ApexImpact.rbxlx" | sha256sum --check
+          echo "68f3a69ffeccb52a50998423371e71952577047c90df001ef9eb07de33269b21  ApexImpact.rbxlx" | sha256sum --check
           curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o "$RUNNER_TEMP/lune.zip"
           echo "319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e  $RUNNER_TEMP/lune.zip" | sha256sum --check
           unzip -qo "$RUNNER_TEMP/lune.zip" -d "$RUNNER_TEMP/lune-bin"

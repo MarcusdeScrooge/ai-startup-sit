@@ -67,11 +67,45 @@ for _,car in ipairs(cars) do
     assert(v.speed>95 and D.contact(v,{x=v.x+1,z=v.z-10,yaw=math.pi,y=v.y,velocity=65}))
     assert(v.front>0 and v.impact>.5)
     for _=1,750 do assert(D.step(R,car,v,-1,0,false,1/120)) end
+    assert(v.failed and v.limp>=2 and v.speed==0,"Destroyed axle should immobilise vehicle")
+    v=D.start(R.routes[1].start)
+    assert(not v.frame and not v.failed and v.serial==0)
+    for _=1,240 do assert(D.step(R,car,v,-1,0,false,1/120)) end
     assert(v.speed < -20)
 end
 print("Passed 16 routes without traffic, impact and reverse tests for 4 vehicles")
 
--- Bake a Studio preview with the same geometry the driver gets in Play mode.
+local structure = D.cage()
+assert(#structure.nodes == 28 and #structure.links == 114)
+local attempts = 0
+for _,car in ipairs({1,3}) do
+    for _,speed in ipairs({20,50,90,150,220}) do
+        for k,pos in ipairs({{0,1},{-.71,1},{-1,0},{1,.27},{.28,1},{0,1},{-.6,1},{1,0}}) do
+            local v=D.start(R.routes[4].start)
+            v.speed=speed
+            v.mid=car==1
+            v.mass=car==1 and 1460 or 1740
+            if k==6 then
+                assert(D.contact(v,{x=v.x+math.sin(v.yaw)*9,z=v.z-math.cos(v.yaw)*9,yaw=v.yaw+math.pi,y=0,velocity=20,mass=1920}))
+            else
+                assert(D.impact(v,k==4 and speed*.16+4 or speed,pos[1],pos[2],k==5 and "pole" or "bench"))
+            end
+            if k==7 then v.cool=0 assert(D.impact(v,speed,1,.04,"bench")) end
+            assert(v.frame.sleep)
+            for _,node in ipairs(v.frame.nodes) do assert((node.p-node.rest).Magnitude<=node.cap+.001) end
+            if k==8 then v=D.start(R.routes[4].start) assert(v.serial==0 and not v.frame and v.limp==0) end
+            attempts+=1
+        end
+    end
+end
+print("Validated",attempts,"structural scenarios")
+for i=1,7 do
+    local canopy=readModule("Tree"..i)
+    assert(#canopy==3)
+    for _,layer in ipairs(canopy) do assert(#layer>0 and #layer%9==0) end
+end
+print("Checked seven canopy meshes")
+-- Preview in Studio edit mode uses the mobile fallback. Play loads editable surfaces on supported clients.
 local G,body,Shell = readModule("Geometry"),readModule("Coachwork"),readModule("Shell")
 local C,V,M = roblox.CFrame.new,roblox.Vector3.new,roblox.Enum.Material
 -- Guard a complete crossing between slow client frames and off-centre contacts.
@@ -79,7 +113,14 @@ local cache={}
 for _,name in ipairs({"Orbit00","Orbit01","Orbit02","Orbit10","Orbit11","Orbit12","Lynx00","Lynx01","Lynx02","Lynx10","Lynx11","Lynx12","Nord00","Nord01","Nord02","Nord10","Nord11","Nord12","Cage00","Cage01","Cage02","Cage12","Cage10","Cage11"}) do cache[name]=readModule(name) end
 safe.script={Parent={Cage02="Cage02",Cage12="Cage12",Cage00="Cage00",Cage01="Cage01",Cage10="Cage10",Cage11="Cage11"}}
 safe.require=function(key) return assert(cache[key]) end
-for name in pairs(cache) do safe.script.Parent[name]=name end
+for name,rows in pairs(cache) do
+    safe.script.Parent[name]=name
+    for _,row in ipairs(rows) do
+        assert(#row[3]%3==0 and #row[4]%3==0)
+        if row[5] then assert(#row[5]==#row[3]) end
+        for _,id in ipairs(row[4]) do assert(id>=1 and id*3<=#row[3]) end
+    end
+end
 safe.tonumber=tonumber
 local CoachMesh=readModule("CoachMesh")
 for _,entry in ipairs(R.places) do
@@ -118,7 +159,7 @@ local function probe()
     for p,pos in pairs(before) do displacement=math.max(displacement,(pos-p.CFrame.Position).Magnitude) end
     assert(displacement>.4)
     assert(rig.skin.broken[1] and rig.amount>=4 and rig.moved>150 and rig.gone[3])
-    print("C10 impact verified",math.floor(crash.hit.power),"km/h",rig.moved,"nodes",rig.amount,"detached")
+    print("C10 impact verified",math.floor(crash.hit.power),"km/h",rig.moved,"vertices",rig.amount,"detached")
 end
 probe()
 local exhibit = G.group(place.Workspace,"Exhibit")
