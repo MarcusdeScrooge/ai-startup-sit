@@ -1,0 +1,162 @@
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local luau = require("@lune/luau")
+
+local xml = fs.readFile("ApexImpact.rbxlx")
+local start = assert(xml:find("<roblox ", 1, true))
+local place = roblox.deserializePlace(xml:sub(start))
+local sources = {}
+local function verify(data, binary)
+    local world = data.Workspace.ApexWorld
+    assert(world.Aurora and world.Vega and world.Frost and #world:GetChildren() == 3)
+    assert(data.ReplicatedStorage.Apex.Drivers.ClassName == "RemoteEvent")
+    assert(#data.ServerScriptService.Apex.Server.Source > 1000)
+    assert(#data.StarterPlayer.StarterPlayerScripts.Client.Source > 1000)
+    local count = 0
+    for _,obj in ipairs(data:GetDescendants()) do
+        if obj:IsA("LuaSourceContainer") then
+            local code = obj.Source
+            if binary then
+                assert(code == sources[obj.Name], "Script changed in RBXL: " .. obj.Name)
+            else
+                luau.compile(code)
+                sources[obj.Name] = code
+            end
+            count += 1
+        end
+    end
+    assert(count == 46, "Incomplete game scripts")
+    if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
+end
+verify(place, false)
+print("Compiled 46 Luau scripts")
+
+-- Exercise deterministic gameplay without services, network or filesystem access.
+local safe = {setmetatable=setmetatable,math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}
+for _,k in ipairs({"Vector2","Vector3","CFrame","Color3","UDim2","Enum","Instance"}) do
+    safe[k] = roblox[k]
+end
+local function readModule(name)
+    return luau.load(sources[name], {environment=safe, injectGlobals=false, debugName=name})()
+end
+local R,D,cars = readModule("Region"),readModule("Dynamics"),readModule("Motors")
+assert(#cars == 4 and #R.routes == 4)
+for _,car in ipairs(cars) do
+    for k,course in ipairs(R.routes) do
+        local v, n = D.start(course.start), 1
+        for tick=1,30000 do
+            local goal = course.gates[n]
+            local dx,dz = goal.x-v.x,goal.z-v.z
+            local dist = math.sqrt(dx*dx+dz*dz)
+            local e,_,along = R.near(v.x,v.z)
+            if e and e.k == (k==4 and 3 or k==3 and 2 or 1) then
+                local x,_,z = R.sample(R.roads[e.k],e.s+along+math.max(27,v.speed*.47),8)
+                dx,dz = x-v.x,z-v.z
+            end
+            local turn = D.turn(math.atan2(dx,-dz)-v.yaw)
+            local target = k==3 and math.min(120,math.sqrt(dist*92)) or (k==4 and 158 or 160)-math.min(99,math.abs(turn)*325)
+            local gas = math.clamp((target-v.speed)/8,-.97,1)
+            assert(D.step(R,car,v,gas,math.clamp(turn*4.4,-1,1),false,1/120), "Left map")
+            if dist<37 then n+=1 end
+            if n>#course.gates then break end
+        end
+        assert(n>#course.gates, car.name.." missed gate "..n.." on course "..k)
+    end
+    local v=D.start(R.routes[1].start)
+    for _=1,530 do assert(D.step(R,car,v,1,0,false,1/120)) end
+    assert(v.speed>95 and D.contact(v,{x=v.x+1,z=v.z-10,yaw=math.pi,y=v.y,velocity=65}))
+    assert(v.front>0 and v.impact>.5)
+    for _=1,750 do assert(D.step(R,car,v,-1,0,false,1/120)) end
+    assert(v.speed < -20)
+end
+print("Passed 16 routes without traffic, impact and reverse tests for 4 vehicles")
+
+-- Bake a Studio preview with the same geometry the driver gets in Play mode.
+local G,body,Shell = readModule("Geometry"),readModule("Coachwork"),readModule("Shell")
+local C,V,M = roblox.CFrame.new,roblox.Vector3.new,roblox.Enum.Material
+-- Guard a complete crossing between slow client frames and off-centre contacts.
+local cache={}
+for _,name in ipairs({"Orbit00","Orbit01","Orbit02","Orbit10","Orbit11","Orbit12","Lynx00","Lynx01","Lynx02","Lynx10","Lynx11","Lynx12","Nord00","Nord01","Nord02","Nord10","Nord11","Nord12","Cage00","Cage01","Cage02","Cage12","Cage10","Cage11"}) do cache[name]=readModule(name) end
+safe.script={Parent={Cage02="Cage02",Cage12="Cage12",Cage00="Cage00",Cage01="Cage01",Cage10="Cage10",Cage11="Cage11"}}
+safe.require=function(key) return assert(cache[key]) end
+for name in pairs(cache) do safe.script.Parent[name]=name end
+safe.tonumber=tonumber
+local CoachMesh=readModule("CoachMesh")
+for _,entry in ipairs(R.places) do
+    local v=D.start(entry.start)
+    local e,gap=R.near(v.x,v.z)
+    assert(e and gap<e.w-6,entry.title)
+    for _=1,240 do assert(D.step(R,cars[1],v,1,0,false,1/120)) end
+    assert(v.serial==0,entry.title)
+end
+print("Verified",#R.places,"free driving starts")
+local function probe()
+    local v = D.start(R.routes[1].start)
+    v.speed = 316
+    assert(D.contact(v,{x=v.x,z=v.z+19,yaw=math.pi,y=0,velocity=65},0,38.1))
+    assert(v.front>.95 and v.rear==0)
+    local side = D.start(R.routes[4].start)
+    assert(D.impact(side,21,-1,.16,"rail"))
+    assert(side.damage[3]>0 and side.damage[4]==0)
+    assert(not D.impact(side,21,-1,.16,"rail"))
+    local old = side.damage[3]
+    side.cool=0
+    assert(D.impact(side,58,-1,0,"rail") and side.damage[3]>old)
+    local crash=D.start(R.routes[1].start)
+    for _=1,760 do
+        assert(D.step(R,cars[1],crash,1,0,false,1/120))
+        D.barrier(crash)
+    end
+    assert(crash.crashComplete and crash.limp>=1 and crash.speed==0)
+    local rig=body.build(G,cars[1],0xEF590E,Shell,CoachMesh)
+    local panel=rig.skin.fields.Hood_Paint
+    assert(#panel.g.faces>25)
+    local before={}
+    for _,p in ipairs(panel.group:GetChildren()) do before[p]=p.CFrame.Position end
+    rig:crush(crash,D)
+    local displacement=0
+    for p,pos in pairs(before) do displacement=math.max(displacement,(pos-p.CFrame.Position).Magnitude) end
+    assert(displacement>.4)
+    assert(rig.skin.broken[1] and rig.amount>=4 and rig.moved>150 and rig.gone[3])
+    print("C10 impact verified",math.floor(crash.hit.power),"km/h",rig.moved,"nodes",rig.amount,"detached")
+end
+probe()
+local exhibit = G.group(place.Workspace,"Exhibit")
+for id,spec in ipairs(cars) do
+    local before = G.count
+    local rig = body.build(G,spec,({0xEF590E,0x1265E0,0x097565,0xE2B777})[id],Shell,CoachMesh)
+    assert(#rig.wheels==4 and #rig.lamps==2 and #rig.brakes>=4)
+    for _,wheel in ipairs(rig.wheels) do
+        local offset=V(spec.track*wheel.side,spec.rad,wheel.z)
+        for _,p in ipairs(wheel.model:GetChildren()) do
+            if p:IsA("BasePart") then p.CFrame = C(offset)*p.CFrame end
+        end
+    end
+    for _,p in ipairs(rig.steer:GetChildren()) do
+        if p:IsA("BasePart") then p.CFrame = rig.steerCF*p.CFrame end
+    end
+    assert(G.count-before>1300)
+    print("Checked",spec.name,G.count-before,"parts")
+    if id==1 then rig:place(exhibit) end
+end
+G.part(exhibit,C(0,-.55,0),V(130,1.1,130),0x273440,M.SmoothPlastic,nil,nil,.22)
+G.part(exhibit,C(0,12,23),V(104,24,1),0x0C1B2A,M.Metal)
+G.part(exhibit,C(-22,12,0),V(1,24,81),0x0E1E2B,M.Metal)
+for _,y in ipairs({1,13}) do
+    G.part(exhibit,C(-21.42,y,0),V(.23,.18,60),0x68F5DB,M.Neon)
+    G.part(exhibit,C(0,y,22.42),V(43,.18,.23),0x68F5DB,M.Neon)
+end
+local board=G.part(exhibit,C(-7,7,22.39),V(24,4,.37),0x0C1B2A)
+G.sign(board,"N E W   Y O R K     D R I V E",0xDEFAFF,nil,1000)
+-- In a headless snapshot, Lune does not migrate the legacy Font enum.
+-- Use the full serialized FontFace type for the preview labels.
+for _,p in ipairs(exhibit:GetDescendants()) do
+    if p:IsA("TextLabel") then
+        p.FontFace = roblox.Font.new("rbxasset://fonts/families/Montserrat.json",
+            roblox.Enum.FontWeight.Bold, roblox.Enum.FontStyle.Normal)
+    end
+end
+local packed = roblox.serializePlace(place)
+verify(roblox.deserializePlace(packed),true)
+fs.writeFile("ApexImpact.rbxl", packed)
+print("Verified binary place", #packed, "bytes")
