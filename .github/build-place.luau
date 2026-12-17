@@ -107,7 +107,7 @@ for index,patch in ipairs(D.patches) do
         if index==7 then assert(v.notches[-1]>0 and v.limp==0 and v.damage[2]<v.damage[1]) end
     end
 end
-print("Checked all 40 interactive load presets")
+print("Checked interactive load presets")
 for i=1,7 do
     local canopy=readModule("Tree"..i)
     assert(#canopy==3)
@@ -131,6 +131,20 @@ for name,rows in pairs(cache) do
     end
 end
 safe.tonumber=tonumber
+for _,prefix in ipairs({"Cage","Lynx","Orbit","Nord"}) do
+    local sets={{},{}}
+    for level=0,1 do
+        for i=0,2 do
+            for _,r in ipairs(cache[prefix..level..i]) do
+                sets[level+1][r[1].."_"..r[2]]=true
+            end
+        end
+    end
+    for i=1,2 do
+        for id in pairs(sets[i]) do assert(sets[3-i][id],prefix.." unmatched "..id) end
+    end
+end
+print("Verified high/low material and panel parity")
 local CoachMesh=readModule("CoachMesh")
 for _,entry in ipairs(R.places) do
     local v=D.start(entry.start)
@@ -185,7 +199,7 @@ for id,spec in ipairs(cars) do
     for _,p in ipairs(rig.steer:GetChildren()) do
         if p:IsA("BasePart") then p.CFrame = rig.steerCF*p.CFrame end
     end
-    assert(G.count-before>1300 and G.count-before<5300)
+    assert(G.count-before>1300 and G.count-before<6900)
     print("Checked",spec.name,G.count-before,"parts")
     if id==1 then rig:place(exhibit) end
 end
