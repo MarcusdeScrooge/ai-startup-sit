@@ -24,20 +24,49 @@ def weights(v,xs,ys,zs):
     o=np.argsort(-W,1)[:,:4]; J=np.take_along_axis(J,o,1); W=np.take_along_axis(W,o,1)
     W/=W.sum(1,keepdims=True)
     return J.astype(np.uint16),W.astype(np.float32)
-def build(src,out,maxtri=9500):
-    j,b,P=gltf.prims(src)
+def panels_of(v,f,n_tri,L,H,axle,rad,zf=None,zr=None,W=None):
+    """Label paint triangles: HD hood, TK boot lid, BF/BR bumpers, DL/DR doors, '' for the shell."""
+    c=v[f].mean(1); e1=v[f[:,1]]-v[f[:,0]]; e2=v[f[:,2]]-v[f[:,0]]
+    nn=np.cross(e1,e2); nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-12
+    zf=v[:,2].min() if zf is None else zf; zr=v[:,2].max() if zr is None else zr; W=v[:,0].max() if W is None else W
+    lab=np.full(len(f),'',dtype=object)
+    up=np.abs(nn[:,1])>.55; side=np.abs(nn[:,0])>.55
+    lab[(c[:,2]<zf+1.05)&(c[:,1]<H*.55)]='BF'
+    lab[(c[:,2]>zr-1.05)&(c[:,1]<H*.55)]='BR'
+    lab[(lab=='')&up&(c[:,2]<-axle+rad*1.6)&(c[:,2]>zf+.9)&(np.abs(c[:,0])<W*.8)&(c[:,1]>H*.45)]='HD'
+    lab[(lab=='')&up&(c[:,2]>axle-rad*1.4)&(c[:,2]<zr-.9)&(np.abs(c[:,0])<W*.8)&(c[:,1]>H*.45)]='TK'
+    door=(lab=='')&side&(c[:,2]>-axle+rad*1.25)&(c[:,2]<axle-rad*1.3)&(c[:,1]>rad*.75)&(c[:,1]<H*.66)
+    lab[door&(c[:,0]<0)]='DL'; lab[door&(c[:,0]>0)]='DR'
+    return lab
+def build(src,out,maxtri=9500,merged=None,info=None):
+    if merged is not None:
+        P=[];j=b=None
+        for name,(v,f,n,col) in merged.items():
+            P.append({'names':[name],'v':v,'f':f,'nrm':n,'p':{'attributes':{}}})
+    else:
+        j,b,P=gltf.prims(src)
     body=[p for p in P if not p['names'][-1].startswith(('W','REF'))]
     wheels=[p for p in P if p['names'][-1].startswith('W')]
     allv=np.concatenate([p['v'] for p in body])
     xs,ys,zs=lattice(allv)
     # merge body by category and colour, then split into <=maxtri chunks along z for the importer limit
-    groups={}
+    groups={}; panelgroups={}
     for p in body:
         n=p['names'][-1]; cat=n[0]; hexc=n.split('_')[-1]
         if cat=='I': continue
+        nrm=p.get('nrm')
+        if nrm is None and j is not None and 'NORMAL' in p['p']['attributes']: nrm=gltf.acc(j,b,p['p']['attributes']['NORMAL'])
+        f=p['f']
+        if cat=='P' and info is not None:
+            lab=panels_of(p['v'],f,len(f),info['length'],info['height'],info['axle'],info['rad'],info['front'],info['rear'],info['width']/2-.35)
+            for code in ('HD','TK','BF','BR','DL','DR'):
+                sel=lab==code
+                if sel.sum()>30:
+                    g=panelgroups.setdefault(code,[[],[],[]]); off=sum(len(x) for x in g[0])
+                    g[0].append(p['v']); g[1].append(f[sel]+off); g[2].append(nrm)
+            f=f[lab=='']
         key=(cat,hexc); g=groups.setdefault(key,[[],[],[]])
-        off=sum(len(x) for x in g[0]); g[0].append(p['v']); g[1].append(p['f']+off)
-        nrm=gltf.acc(j,b,p['p']['attributes']['NORMAL']) if 'NORMAL' in p['p']['attributes'] else None
+        off=sum(len(x) for x in g[0]); g[0].append(p['v']); g[1].append(f+off)
         g[2].append(nrm)
     meshes=[]
     for (cat,hexc),(vs,fs,ns) in groups.items():
@@ -47,8 +76,16 @@ def build(src,out,maxtri=9500):
         for k in range(0,len(f),maxtri):
             ff=f[k:k+maxtri]; used=np.unique(ff); remap=-np.ones(len(v),np.int64); remap[used]=np.arange(len(used))
             meshes.append((f"S{cat}{len(meshes):02d}_{hexc}",v[used],remap[ff],None if n is None else n[used],hexc,True))
+    for code,(vs,fs,ns) in panelgroups.items():
+        v=np.concatenate(vs); f=np.concatenate(fs); n=np.concatenate(ns) if all(x is not None for x in ns) else None
+        used=np.unique(f); remap=-np.ones(len(v),np.int64); remap[used]=np.arange(len(used))
+        hexc=[k[1] for k in groups if k[0]=='P'][0] if any(k[0]=='P' for k in groups) else 'c0c0c0'
+        for k in range(0,len(f),maxtri):
+            ff=f[k:k+maxtri]; u2=np.unique(ff); r2=-np.ones(len(v),np.int64); r2[u2]=np.arange(len(u2))
+            meshes.append((f"D{code}{k//maxtri}_{hexc}",v[u2],r2[ff],None if n is None else n[u2],hexc,False))
     for p in wheels:
-        n=p['names'][-1]; nrm=gltf.acc(j,b,p['p']['attributes']['NORMAL']) if 'NORMAL' in p['p']['attributes'] else None
+        n=p['names'][-1]; nrm=p.get('nrm')
+        if nrm is None and j is not None and 'NORMAL' in p['p']['attributes']: nrm=gltf.acc(j,b,p['p']['attributes']['NORMAL'])
         meshes.append((n,p['v'],p['f'],nrm,n.split('_')[-1],False))
     o=.1; rv=np.array([[o,0,0],[-o,0,0],[0,o,0],[0,-o,0],[0,0,o],[0,0,-o]],float)
     rf=np.array([[0,2,4],[2,1,4],[1,3,4],[3,0,4],[2,0,5],[1,2,5],[3,1,5],[0,3,5]])

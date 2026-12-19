@@ -1,0 +1,50 @@
+{
+ "civic": {
+  "rad": 1.104,
+  "track": 2.643,
+  "axle": 4.723,
+  "length": 15.0,
+  "width": 7.01,
+  "height": 4.87,
+  "nodes": 94,
+  "tris": 238196,
+  "front": -7.83,
+  "rear": 7.17
+ },
+ "m3": {
+  "rad": 1.182,
+  "track": 2.668,
+  "axle": 4.902,
+  "length": 16.4,
+  "width": 7.13,
+  "height": 4.75,
+  "nodes": 326,
+  "tris": 206947,
+  "front": -7.77,
+  "rear": 8.63
+ },
+ "challenger": {
+  "rad": 1.322,
+  "track": 2.627,
+  "axle": 5.281,
+  "length": 17.9,
+  "width": 7.64,
+  "height": 5.08,
+  "nodes": 147,
+  "tris": 114018,
+  "front": -8.7,
+  "rear": 9.2
+ },
+ "porsche911": {
+  "rad": 1.216,
+  "track": 2.692,
+  "axle": 4.364,
+  "length": 16.1,
+  "width": 7.05,
+  "height": 4.58,
+  "nodes": 247,
+  "tris": 240329,
+  "front": -7.96,
+  "rear": 8.14
+ }
+}
