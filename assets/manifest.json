@@ -98,5 +98,13 @@
   "textures/Roughness.png": {
     "assetId": "111702830634824",
     "type": "Image"
+  },
+  "textures/AvenueBays.png": {
+    "assetId": "78487523748071",
+    "type": "Image"
+  },
+  "textures/MidtownMotion.png": {
+    "assetId": "100563827279267",
+    "type": "Image"
   }
 }
