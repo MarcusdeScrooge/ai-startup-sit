@@ -6,6 +6,8 @@ on:
     branches: ['nyd/assets']
     paths:
       - 'assets/sources.json'
+      - 'assets/sounds.json'
+      - '.github/fetch_sounds.py'
       - '.github/fetch_models.py'
       - '.github/workflows/fetch-models.yml'
 
@@ -29,11 +31,13 @@ jobs:
         env:
           SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
         run: python3 .github/fetch_models.py
+      - name: Download sound recordings
+        run: python3 .github/fetch_sounds.py
       - name: Commit downloaded models to this branch
         run: |
           git config user.name "nyd-asset-bot"
           git config user.email "nyd-asset-bot@users.noreply.github.com"
-          git add assets/source
+          git add assets/source assets/audio-src
           if git diff --cached --quiet; then echo "No new models"; exit 0; fi
-          git commit -m "Add downloaded Sketchfab models (textures reduced to 1024 px)"
+          git commit -m "Add downloaded source assets"
           git push origin HEAD:${{ github.ref_name }}
