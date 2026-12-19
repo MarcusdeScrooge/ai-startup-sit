@@ -1,4 +1,4 @@
-"""Download Sketchfab models listed in assets/sources.json as glTF binaries into assets/source/.
+"""Download the Sketchfab models listed in assets/sources.json as glTF binaries into assets/source/.
 
 Runs in GitHub Actions with SKETCHFAB_TOKEN (the account's API token, passed to curl on stdin).
 Textures are reduced to 1024 px with gltf-transform so files stay small enough for git and Roblox."""
