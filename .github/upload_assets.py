@@ -12,7 +12,11 @@ from pathlib import Path
 
 CREATOR = os.environ.get("ROBLOX_CREATOR", "Petsi_Miller")
 ASSETS = "https://apis.roblox.com/assets/v1"
-TYPES = {".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".fbx": "model/fbx", ".rbxm": "model/x-rbxm"}
+TYPES = {".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".fbx": "model/fbx", ".rbxm": "model/x-rbxm",
+         ".png": "image/png", ".jpg": "image/jpeg"}
+KINDS = {".png": "Image", ".jpg": "Image"}
+ROOT = Path("assets/upload")
+MANIFEST = Path("assets/manifest.json")
 
 
 def curl(url, *, key=None, method="GET", form=None, body=None):
@@ -58,9 +62,10 @@ def creator_id():
     return users[0]["id"]
 
 
-def upload(path, key, user):
-    request = {"assetType": "Model", "displayName": path.stem[:50],
-               "description": "NEW YORK DRIVE vehicle asset", "creationContext": {"creator": {"userId": str(user)}}}
+def upload(path, key, user, kind=None):
+    kind = kind or KINDS.get(path.suffix, "Model")
+    request = {"assetType": kind, "displayName": path.stem[:50],
+               "description": "NEW YORK DRIVE asset", "creationContext": {"creator": {"userId": str(user)}}}
     op = curl(f"{ASSETS}/assets", key=key, method="POST",
               form=[("request", json.dumps(request)), ("fileContent", f"@{path};type={TYPES[path.suffix]}")])
     name = op.get("path") or f"operations/{op.get('operationId')}"
@@ -80,22 +85,30 @@ def main():
     key = os.environ.get("ROBLOX_API_KEY", "").strip()
     if not key:
         sys.exit("ROBLOX_API_KEY is not set")
-    files = sorted(p for p in Path("assets/upload").iterdir() if p.suffix in TYPES)
+    done = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
+    files = sorted(p for p in ROOT.rglob("*") if p.suffix in TYPES and p.relative_to(ROOT).as_posix() not in done)
     if not files:
-        sys.exit("No model files in assets/upload")
+        print("Nothing new to upload; every file is already in assets/manifest.json")
+        return
     introspect(key)
     user = creator_id()
     print(f"Creator {CREATOR} = user {user}")
     results, failed = [], 0
     for path in files:
         try:
-            r = upload(path, key, user)
-            row = {"file": path.name, "assetId": r.get("assetId"), "revisionId": r.get("revisionId"),
+            try:
+                r = upload(path, key, user)
+            except RuntimeError as err:
+                if KINDS.get(path.suffix) != "Image" or "HTTP 400" not in str(err):
+                    raise
+                print("Image type refused, retrying as Decal:", str(err)[:160])
+                r = upload(path, key, user, "Decal")
+            row = {"file": path.relative_to(ROOT).as_posix(), "type": r.get("assetType"), "assetId": r.get("assetId"), "revisionId": r.get("revisionId"),
                    "moderation": (r.get("moderationResult") or {}).get("moderationState")}
             print("UPLOADED", json.dumps(row))
         except RuntimeError as err:
             failed += 1
-            row = {"file": path.name, "error": str(err)}
+            row = {"file": path.relative_to(ROOT).as_posix(), "error": str(err)}
             print("FAILED", json.dumps(row))
         results.append(row)
     Path("uploaded.json").write_text(json.dumps(results, indent=2))
