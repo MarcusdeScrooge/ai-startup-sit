@@ -38,5 +38,17 @@
   "textures/wet_asphalt_rough.png": {
     "assetId": "77744021674985",
     "type": "Image"
+  },
+  "models/goblin.glb": {
+    "assetId": "108694014779260",
+    "type": "Model"
+  },
+  "models/gourami.glb": {
+    "assetId": "102760512352268",
+    "type": "Model"
+  },
+  "models/taxi.glb": {
+    "assetId": "78637758534557",
+    "type": "Model"
   }
 }

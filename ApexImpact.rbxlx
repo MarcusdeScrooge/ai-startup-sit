@@ -102,8 +102,8 @@
           <ProtectedString name="Source"><![CDATA[-- Each cross section specifies station, half-breadth, crown and shoulder.
 -- Greenhouse stations specify station, roof altitude and half-breadth.
 return {
-    {name="VETRA",series="C10",kind="5.2 V10   /   RWD   /   7 DCT",color=1,top=316,accel=52,grip=1.03,slide=1.15,
-     red=8600,tone=1.12,gears={80,130,174,214,254,296,331},rim=1.01,rad=1.32,track=3.09,axle=4.62,
+    {name="VETRA",series="C10",kind="6.5 V12   /   RWD   /   7 DCT",color=1,asset="goblin",top=316,accel=52,grip=1.03,slide=1.15,
+     red=8600,tone=1.12,gears={80,130,174,214,254,296,331},rim=1.01,rad=1.30,track=3.12,axle=4.81,
      belly=.53,accent=0xFFBB32,
      hull={{-8.36,2.61,1.56,1.63},{-7.77,3.32,1.91,2.06},{-6.42,3.69,2.28,2.55},{-4.62,3.73,2.54,2.98},{-3.10,3.55,2.78,2.86},{-1.6,3.47,2.83,2.75},{1.45,3.49,2.9,2.78},{3.47,3.79,3.06,3.12},{4.62,3.84,3.16,3.19},{6.77,3.74,2.97,3.01},{7.78,3.48,2.88,2.89},{8.01,3.14,2.79,2.77}},
      roof={{-3.85,2.59,2.98},{-2.85,3.14,2.81},{-.74,4.14,2.39},{.04,4.28,2.32},{1.59,4.26,2.29},{2.25,4.12,2.33},{4.34,3.43,2.63},{5.11,3.09,2.65}},
@@ -114,14 +114,14 @@ return {
      hull={{-8.35,2.97,2.37,2.25},{-7.93,3.27,2.55,2.46},{-6.6,3.40,2.75,2.78},{-4.74,3.57,2.93,3.02},{-2.92,3.39,3,2.89},{-1.75,3.29,3.07,2.88},{1.68,3.29,3.11,2.93},{3.66,3.53,3.15,3.07},{4.74,3.58,3.15,3.15},{6.54,3.41,3.11,3.08},{7.96,3.31,3.01,2.96},{8.28,3.04,2.9,2.81}},
      roof={{-2.79,2.95,2.99},{-2.14,3.58,2.77},{-.47,4.74,2.44},{.18,4.9,2.41},{2.56,4.86,2.39},{3.14,4.72,2.42},{5.12,3.49,2.74},{5.65,3.11,2.79}},
      eye=3.63,seat=.29,spokes=6},
-    {name="LYNX",series="GT 8",kind="4.4 V8   /   RWD   /   8 AT",color=3,top=299,accel=44,grip=.99,slide=1.26,
-     red=7150,tone=.80,gears={64,104,144,177,214,248,282,312},rim=1.03,rad=1.37,track=3.07,axle=4.98,
+    {name="LYNX",series="S 8",kind="4.4 V8   /   RWD   /   8 AT",color=6,asset="gourami",top=299,accel=44,grip=.99,slide=1.26,
+     red=7150,tone=.80,gears={64,104,144,177,214,248,282,312},rim=1.03,rad=1.19,track=2.68,axle=5.15,
      belly=.57,accent=0xD6EA49,
      hull={{-8.88,2.41,2.09,2.02},{-8.52,3.08,2.29,2.28},{-7.23,3.54,2.72,2.69},{-4.98,3.65,3.03,3.09},{-3.12,3.50,3.18,3.04},{-1.5,3.4,3.2,2.95},{2.14,3.39,3.16,2.95},{3.66,3.69,3.19,3.22},{4.98,3.77,3.23,3.28},{6.66,3.61,3.04,3.16},{7.73,3.4,2.95,2.96},{8.08,2.97,2.87,2.79}},
      roof={{-2.54,3.10,2.94},{-1.82,3.69,2.81},{-.06,4.67,2.39},{.80,4.83,2.35},{2.07,4.82,2.33},{2.88,4.62,2.43},{5.09,3.58,2.84},{6.26,3.04,2.84}},
      eye=4.03,seat=1.71,spokes=9},
-    {name="NORD",series="X4",kind="6.0 V12   /   AWD   /   8 AT",color=4,top=311,accel=42,grip=.95,slide=.88,
-     red=6200,tone=.72,gears={60,101,149,192,234,264,298,326},rim=1.02,rad=1.38,track=3.25,axle=4.86,
+    {name="NORD",series="CAB 80",kind="5.7 V8   /   RWD   /   4 AT",color=4,asset="taxi",top=311,accel=42,grip=.95,slide=.88,
+     red=6200,tone=.72,gears={60,101,149,192,234,264,298,326},rim=1.02,rad=1.21,track=2.78,axle=4.95,
      belly=1.01,accent=0xFF7836,
      hull={{-7.87,3.05,3.46,3.4},{-7.42,3.42,3.76,3.66},{-6.51,3.51,3.86,3.85},{-4.86,3.65,3.94,3.92},{-3.28,3.53,4.01,3.94},{-2.15,3.46,4,3.84},{1.94,3.46,4,3.84},{3.37,3.56,4,3.92},{4.86,3.67,4.03,3.94},{6.67,3.52,3.97,3.87},{7.76,3.41,3.9,3.77},{8.06,3.14,3.81,3.71}},
      roof={{-3.12,3.86,3.18},{-2.70,4.6,3.07},{-1.53,6.19,2.93},{-1.1,6.33,2.91},{6.77,6.34,2.92},{7.15,6.23,2.94},{7.74,4.52,3.06},{7.83,3.76,3.11}},
@@ -1292,6 +1292,112 @@ function night.update(x,z)
         end
     end
 end
+-- Imported car bodies: MeshParts from Open Cloud uploads, loaded by the server into ReplicatedStorage.NYDAssets.
+-- Part names carry a category letter (P paint, G glass, C chrome, T tyre, K black, L/R/A lamps, M rim, I interior)
+-- and the source colour; wheels are prefixed W<corner>. REF is a 0.2-stud octahedron at the car origin.
+G.kits={}
+local KITS=G.kits
+local function hex(n)
+    local h=n:match("_(%x%x%x%x%x%x)")
+    return h and tonumber(h,16) or 0x808080
+end
+function G.kit(name)
+    if KITS[name]~=nil then return KITS[name] or nil end
+    if not game then return nil end
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local m=shelf and shelf:FindFirstChild(name)
+    if not m then return nil end
+    local ref
+    for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end
+    end
+    if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
+    local k=.2/ref.Size.X
+    local inv=ref.CFrame:Inverse()
+    local kit={body={},wheels={FR={},FL={},RR={},RL={}},name=name}
+    for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("MeshPart") and p~=ref then
+            local rel=inv*p.CFrame
+            local entry={part=p,cf=CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name)}
+            local corner,cat=p.Name:match("W([FR][RL])(%u)_")
+            if corner then
+                entry.cat=cat
+                table.insert(kit.wheels[corner],entry)
+            else
+                entry.cat=p.Name:match("(%u)%d%d%d%d") or "X"
+                table.insert(kit.body,entry)
+            end
+        end
+    end
+    if #kit.body<4 or #kit.wheels.FR==0 then KITS[name]=false return nil end
+    KITS[name]=kit
+    return kit
+end
+local CAT={
+    G={0x0E131A,Enum.Material.Glass,.28,.22},
+    C={nil,Enum.Material.Metal,0,.32},
+    T={0x15171A,Enum.Material.SmoothPlastic,0,0},
+    K={nil,Enum.Material.SmoothPlastic,0,.04},
+    L={0xF2F5FF,Enum.Material.Neon,0,0},
+    R={0xB8101A,Enum.Material.Neon,0,0},
+    A={0xFF9A30,Enum.Material.SmoothPlastic,0,.1},
+    M={nil,Enum.Material.Metal,0,.18},
+    I={nil,Enum.Material.SmoothPlastic,0,0},
+    X={nil,Enum.Material.SmoothPlastic,0,.05},
+}
+local function dress(p,e,paint)
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
+    if e.cat=="P" then
+        p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.14
+    else
+        local c=CAT[e.cat] or CAT.X
+        local col=c[1] or e.color
+        if e.cat=="K" or e.cat=="I" then
+            local r,g,b=math.floor(col/65536)%256,math.floor(col/256)%256,col%256
+            if r+g+b>240 then col=0x1A1D22 end
+        end
+        p.Color=G.color(col) p.Material=c[2] p.Transparency=c[3] p.Reflectance=c[4]
+    end
+    p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
+    p.Size=e.size
+end
+function G.importSkin(rig,s,color,kit)
+    local origin=rig.body.PrimaryPart.CFrame
+    local skin={alive=true,fields={},broken={},glass={},inside=false,status="MESH",model=s.series.." / "..kit.name,
+        loaded=0,total=#kit.body,pbr=0,hi=0,lod=G.quality<=2 and 1 or 0}
+    for _,e in ipairs(kit.body) do
+        local p=e.part:Clone()
+        dress(p,e,color)
+        p.CFrame=origin*e.cf
+        p.Parent=rig.body
+        if e.cat=="G" then table.insert(skin.glass,p) end
+        if e.cat=="R" then table.insert(rig.brakes,p) end
+        skin.loaded=skin.loaded+1
+    end
+    skin.hi=skin.loaded
+    function skin:camera(inside)
+        self.inside=inside
+        for _,g in ipairs(self.glass) do if g.Parent then g.LocalTransparencyModifier=inside and 1 or 0 end end
+    end
+    function skin:apply() return 0 end
+    function skin:release() self.alive=false end
+    function skin:polish() self.lod=G.quality<=2 and 1 or 0 end
+    return skin
+end
+-- One road wheel from the kit, centred on its hub so the rig can steer and spin it.
+function G.kitWheel(kit,s,side,z)
+    local corner=(z<0 and "F" or "R")..(side>0 and "R" or "L")
+    local m=G.root(nil,z<0 and "Steer" or "Drive")
+    local hub=CFrame.new(side*s.track,s.rad,z)
+    for _,e in ipairs(kit.wheels[corner]) do
+        local p=e.part:Clone()
+        dress(p,e,Color3.new(1,1,1))
+        p.CFrame=hub:Inverse()*e.cf
+        p.Parent=m
+    end
+    return m
+end
 return G
 ]]></ProtectedString>
         </Properties>
@@ -1394,18 +1500,22 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
     local f,t=profile[1][1],profile[#profile][1]
     local sill=s.belly
     local function hull(z) return section(profile,z) end
-    local imported=CoachMesh
-    rig.skin=imported and CoachMesh(G,rig,s,color,assembly) or Shell.build(G,rig,s,color)
+    local kit=s.asset and G.kit and G.kit(s.asset)
+    local imported=CoachMesh or kit
+    rig.kit=kit
+    rig.skin=kit and G.importSkin(rig,s,color,kit) or CoachMesh and CoachMesh(G,rig,s,color,assembly) or Shell.build(G,rig,s,color)
     for _,q in ipairs({-1,1}) do
         for _,z in ipairs({-s.axle,s.axle}) do
-            local r=wheel(G,s,q,z<0)
+            local r=kit and G.kitWheel(kit,s,q,z) or wheel(G,s,q,z<0)
             table.insert(rig.wheels,{model=r,side=q,z=z})
+            if not kit then
             box(C(q*(s.track-.58),s.rad,z),V(.23,2*s.rad+.16,2*s.rad+.16),dark,poly,cyl)
             box(C(q*(s.track-.386),s.rad,z),V(.23,1.34,1.34),trim,metal,cyl)
             box(C(q*(s.track-.211),s.rad,z),V(.21,.59,.59),steel,metal,cyl)
             for i=0,4 do
                 local angle=2*math.pi*i/5
                 box(C(q*(s.track-.08),s.rad+.19*cos(angle),z+.19*sin(angle)),V(.145,.08,.08),carbon,metal,cyl)
+            end
             end
         end
     end
@@ -1784,6 +1894,31 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
             box(C(0,3.21-(j-1)*.036,5.184+(j-1)*.349)*A(.14,0,0),V(3.079,.089,.242),carbon)
         end
     end
+    end
+    if kit then
+        -- Imported bodies bring their own mirrors, grilles, plates and wings; keep only the procedural lights.
+        for _,state in pairs(rig.parts) do
+            for _,p in ipairs(state.model:GetDescendants()) do
+                if p:IsA("BasePart") and p~=state.model.PrimaryPart then
+                    if p:FindFirstChildWhichIsA("Light") then p.Transparency=1 else p:Destroy() end
+                end
+            end
+        end
+        rig.parts={}
+        local keep={}
+        for _,p in ipairs(rig.brakes) do
+            if p:IsA("MeshPart") then table.insert(keep,p) else p:Destroy() end
+        end
+        rig.brakes=keep
+        -- Chassis and cabin stand-ins: hidden where the imported body has its own interior or where they would show below the sills.
+        local cabin=false
+        for _,e in ipairs(kit.body) do if e.cat=="I" then cabin=true break end end
+        for _,p in ipairs(body:GetDescendants()) do
+            if p:IsA("BasePart") and not p:IsA("MeshPart") and p~=body.PrimaryPart and p~=rig.dash and not p:FindFirstChildWhichIsA("Light") then
+                local at=p.CFrame.Position
+                if cabin or at.Y<s.belly+.6 or math.abs(at.X)>2.6 then p.Transparency=1 p.CastShadow=false end
+            end
+        end
     end
     -- Contact shadows stay on the road even during body roll.
     local shadow=G.root(nil,"Contact")
@@ -6744,7 +6879,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R12 NEON   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R13   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -6953,6 +7088,30 @@ local function join(player)
     player.CharacterAdded:Connect(park)
     if player.Character then task.spawn(park,player.Character) end
 end
+-- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
+local CAR_ASSETS={goblin=108694014779260,taxi=78637758534557,gourami=102760512352268}
+local shelf=Instance.new("Folder")
+shelf.Name="NYDAssets"
+shelf.Parent=game:GetService("ReplicatedStorage")
+task.spawn(function()
+    local insert=game:GetService("InsertService")
+    for name,id in pairs(CAR_ASSETS) do
+        local ok,res=pcall(function() return insert:LoadAsset(id) end)
+        if ok and res then
+            local model=res
+            local inner=res:GetChildren()
+            if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
+            model.Name=name
+            for _,d in ipairs(model:GetDescendants()) do
+                if d:IsA("BasePart") then d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false end
+            end
+            model.Parent=shelf
+        else
+            warn("NYD asset",name,id,res)
+        end
+    end
+    shelf:SetAttribute("Ready",true)
+end)
 Players.PlayerAdded:Connect(join)
 Players.PlayerRemoving:Connect(function(p) flush(p) changed[p]=nil pending[p]=nil last[p]=nil end)
 for _,p in ipairs(Players:GetPlayers()) do join(p) end
@@ -7037,7 +7196,7 @@ local UI=module("Display")
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi,sin,cos,abs,min,max=math.pi,math.sin,math.cos,math.abs,math.min,math.max
 local clamp=math.clamp
-local palette={0xEF590E,0x1265E0,0x097565,0xE2B777,0xD41F42,0xDBE4E6,0x343B4B,0x9E59D9}
+local palette={0xEF590E,0x1265E0,0x097565,0xF2B30C,0xD41F42,0xDBE4E6,0x343B4B,0x9E59D9}
 local camera=workspace.CurrentCamera
 while not camera do task.wait() camera=workspace.CurrentCamera end
 local function takeCamera()
@@ -7324,6 +7483,14 @@ local function spawn()
     setMode()
     refresh()
 end
+-- Imported bodies arrive from the server a moment after join; rebuild the current car once they do.
+task.spawn(function()
+    local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    if not shelf then return end
+    if not shelf:GetAttribute("Ready") then shelf:GetAttributeChangedSignal("Ready"):Wait() end
+    task.wait()
+    if rig and spec and spec.asset and not rig.kit and G.kit(spec.asset) then spawn() end
+end)
 -- An isolated circular presentation bay keeps city geometry out of the orbit.
 local bay=G.root(nil,"NYD Atelier")
 local studioFrame=C(0,1420,0)
