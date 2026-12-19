@@ -13,8 +13,8 @@ from pathlib import Path
 CREATOR = os.environ.get("ROBLOX_CREATOR", "Petsi_Miller")
 ASSETS = "https://apis.roblox.com/assets/v1"
 TYPES = {".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".fbx": "model/fbx", ".rbxm": "model/x-rbxm",
-         ".png": "image/png", ".jpg": "image/jpeg"}
-KINDS = {".png": "Image", ".jpg": "Image"}
+         ".png": "image/png", ".jpg": "image/jpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg"}
+KINDS = {".png": "Image", ".jpg": "Image", ".wav": "Audio", ".ogg": "Audio", ".mp3": "Audio"}
 ROOT = Path("assets/upload")
 MANIFEST = Path("assets/manifest.json")
 
