@@ -25,11 +25,11 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 50, "Incomplete game scripts")
+    assert(count == 51, "Incomplete game scripts")
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)
-print("Compiled 50 Luau scripts")
+print("Compiled 51 Luau scripts")
 
 -- Exercise deterministic gameplay without services, network or filesystem access.
 local safe = {setmetatable=setmetatable,math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}
@@ -66,11 +66,21 @@ for _,entry in ipairs(R.places) do
         assert(v.Z<0 and v.Z> -80 and math.abs(v.X)<52)
     end
 end
+assert(place.ServerScriptService.Apex.Cops.ClassName=="ModuleScript")
+local cops=readModule("Cops")
+assert(cops.count(0)==0 and cops.count(1)==2 and cops.count(2)==4 and cops.count(5)==8)
+assert(cops.chance(10)>cops.chance(80))
+local a={}
+assert(not cops.contact(a,10,1,true,true,6) and not cops.contact(a,11,1,true,true,6))
+assert(not cops.contact(a,12,1,true,false,5) and not cops.contact(a,13,1,true,true,5))
+assert(cops.contact(a,15,1,true,true,6))
+assert(not cops.contact(a,16,2,true,true,5) and not cops.contact(a,19,1,false,true,5))
+print("Verified pursuit sizing, sight interruption, distance accuracy and arrest clock")
 local ledger=readModule("Teller").locks()
 assert(ledger.start(1,1,1) and not ledger.start(2,1,1) and not ledger.start(1,2,1))
-assert(not ledger.finish(1,1,9) and ledger.abort(1))
-assert(ledger.start(2,1,10) and ledger.finish(2,1,20)==320)
-assert(not ledger.finish(2,1,21) and not ledger.start(1,1,319) and ledger.start(1,1,320))
+assert(not ledger.finish(1,1,4) and ledger.abort(1))
+assert(ledger.start(2,1,10) and ledger.finish(2,1,14)==314)
+assert(not ledger.finish(2,1,21) and not ledger.start(1,1,313) and ledger.start(1,1,314))
 print("Verified Midtown bounds, entrances, till lock, cancel, expiry, duplicate award suppression")
 for _,car in ipairs(cars) do
     for k,course in ipairs(R.routes) do
