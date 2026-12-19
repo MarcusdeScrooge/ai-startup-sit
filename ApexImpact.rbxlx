@@ -944,7 +944,7 @@ function D.contact(v,a,dx,dz)
         side and clamp(z/length,-.56,.56) or (z>0 and 1 or -1),"traffic")
     if hit then
         v.speed=clamp(v.speed-dv*(side and .23 or .59)*2*mass/(mass+(v.mass or 1550)),-38,max(41,abs(v.speed)))
-        v.travel=turn(v.yaw+(x<0 and .28 or -.28)*v.impact)
+        v.travel=turn(v.yaw+(x<0 and .14 or -.14)*v.impact*(side and 1.6 or 1))
         D.separate(v,a)
         return true
     end
@@ -8693,7 +8693,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R30   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R31   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -11401,15 +11401,26 @@ local function spawnCop(tx,tz)
     local box,size=m:GetBoundingBox()
     local base=m:GetPivot()
     local rel=base:ToObjectSpace(box)
+    -- Full-width light bar: black housing, four lenses (red, red, blue, blue) and a white takedown light.
     local lights={}
-    for i,col in ipairs({Color3.fromRGB(255,40,40),Color3.fromRGB(40,90,255)}) do
+    local roof=base*rel*CFrame.new(0,size.Y/2+.05,.6)
+    local housing=Instance.new("Part")
+    housing.Anchored=true housing.CanCollide=false housing.CanQuery=false housing.Material=Enum.Material.Metal
+    housing.Color=Color3.fromRGB(18,18,20) housing.Size=Vector3.new(math.min(5.4,size.X*.72),.32,1.1) housing.CFrame=roof
+    housing.Parent=m
+    local w=housing.Size.X
+    for i=1,4 do
+        local col=i<=2 and Color3.fromRGB(255,36,36) or Color3.fromRGB(40,90,255)
         local p=Instance.new("Part")
         p.Anchored=true p.CanCollide=false p.CanQuery=false p.CastShadow=false p.Material=Enum.Material.Neon
-        p.Size=Vector3.new(1.3,.42,.9) p.Color=col p.Name="Bar"..i
-        p.CFrame=base*rel*CFrame.new(i==1 and -.8 or .8,size.Y/2+.12,.4)
-        local l=Instance.new("PointLight") l.Color=col l.Range=26 l.Brightness=0 l.Parent=p
-        p.Parent=m lights[i]={part=p,light=l}
+        p.Size=Vector3.new(w/4-.12,.36,1) p.Color=col p.Name="Lens"..i
+        p.CFrame=roof*CFrame.new((i-2.5)*w/4,.06,0)
+        local l=Instance.new("PointLight") l.Color=col l.Range=24 l.Brightness=0 l.Parent=p
+        p.Parent=m lights[i]={part=p,light=l,red=i<=2}
     end
+    local take=Instance.new("Part")
+    take.Anchored=true take.CanCollide=false take.CanQuery=false take.Material=Enum.Material.Neon take.Color=Color3.fromRGB(255,255,240)
+    take.Size=Vector3.new(.5,.2,.08) take.CFrame=roof*CFrame.new(0,.02,-.56) take.Parent=m
     m.Name="PoliceCar" m.Parent=scene
     local siren=sound(1,8,.9,m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart"),true)
     table.insert(street.cops,{v=cv,model=m,lights=lights,siren=siren,stuck=0,back=0,serial=0,offset=m:GetPivot():Inverse()})
@@ -11482,9 +11493,14 @@ local function copsTick(dt,tx,tz,footOn)
             local fwd=Vector3.new(math.sin(cv.yaw),0,-math.cos(cv.yaw))
             pcall(G.wreckTraffic,cop.model,d,fwd*cv.speed*.4,math.clamp((cv.hit and cv.hit.force or .5),.2,1),Vector3.new(cv.x,cv.y+2,cv.z)+fwd*(cv.hit and cv.hit.f or 1)*7)
         end
-        local flash=math.floor(now*6)%2
-        cop.lights[1].part.Transparency=flash==0 and 0 or .7 cop.lights[1].light.Brightness=flash==0 and 3 or 0
-        cop.lights[2].part.Transparency=flash==1 and 0 or .7 cop.lights[2].light.Brightness=flash==1 and 3 or 0
+        -- Strobe pattern: double flash red, double flash blue.
+        local beat=math.floor(now*10)%8
+        local redOn=beat==0 or beat==2
+        local blueOn=beat==4 or beat==6
+        for _,l in ipairs(cop.lights) do
+            local on=(l.red and redOn) or (not l.red and blueOn)
+            l.part.Transparency=on and 0 or .72 l.light.Brightness=on and 3.4 or 0
+        end
         cop.model:PivotTo(C(cv.x,cv.y+.055,cv.z)*A(0,-cv.yaw,0)*A(math.atan(cv.grade),0,0))
         if dist<240 then near=true end
         if not footOn and dist<16 and math.abs(v.speed)<4 then street.bustTimer+=dt/#street.cops end
