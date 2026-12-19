@@ -7953,7 +7953,7 @@ return Flow
 -- Engine: five steady loops (idle and four rpm bands) cross-faded by rpm and pitched between bands.
 -- Impacts: layered metal/glass crashes in three weights, scrape and tyre loops, and exhaust pops.
 local Mixer={}
-local ENGINE=115280935025532
+local ENGINE=85936139521844 -- engine_bank_v2: loops 0-5.8 s, wind 6-10 s (old 5.8 s bank never loaded in game)
 local FX=93932483925239
 local BANDS={ -- start, length, fundamental (Hz) of each loop inside the engine bank
     {name="idle",at=0,len=2.12,f=48},
@@ -7998,7 +7998,7 @@ function Mixer.create(parent)
     for i,b in ipairs(BANDS) do engine[i]=source("Engine "..b.name,ENGINE,true,{b.at,b.len},i==1 and 3 or 1,0,0) end
     local tire=source("Tyres",FX,true,CLIPS.tires_loop,-4,0,-2)
     local scrape=source("Scrape",FX,true,CLIPS.scrape_loop,0,2,-1)
-    local wind=source("Velocity",135795563441583,true,nil,-8,-2,-4)
+    local wind=source("Velocity",ENGINE,true,{6,4},-8,-2,-4)
     local road=source("Asphalt","rbxasset://sounds/action_falling.ogg",true,nil,2,-6,-12)
     local pool={}
     local function shot(clip,count,low,mid,high)
@@ -8423,7 +8423,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R22   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R23   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end

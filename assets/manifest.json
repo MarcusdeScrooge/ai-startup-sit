@@ -122,5 +122,13 @@
   "models/porsche911_skin.glb": {
     "assetId": "96914509256802",
     "type": "Model"
+  },
+  "audio/engine_bank_v2.wav": {
+    "assetId": "85936139521844",
+    "type": "Audio"
+  },
+  "audio/street_bank.wav": {
+    "assetId": "126947639420129",
+    "type": "Audio"
   }
 }
