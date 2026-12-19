@@ -86,5 +86,17 @@
   "models/gourami_lod_skin.glb": {
     "assetId": "80383716595521",
     "type": "Model"
+  },
+  "models/MidtownKit.glb": {
+    "assetId": "74015482508865",
+    "type": "Model"
+  },
+  "textures/Avenue.png": {
+    "assetId": "131627701447453",
+    "type": "Image"
+  },
+  "textures/Roughness.png": {
+    "assetId": "111702830634824",
+    "type": "Image"
   }
 }
