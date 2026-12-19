@@ -32,6 +32,23 @@ def curl(url, *, key=None, method="GET", form=None, body=None):
     return json.loads(text) if text.strip() else {}
 
 
+def introspect(key):
+    """Print the key's name, owner and scopes (never the key itself) so permission problems are visible."""
+    args = ["curl", "--silent", "--show-error", "--proto", "=https", "--max-time", "30", "--request", "POST",
+            "--header", "Content-Type: application/json", "--data-binary", "@-",
+            "https://apis.roblox.com/api-keys/v1/introspect"]
+    result = subprocess.run(args, input=json.dumps({"apiKey": key}), capture_output=True, text=True)
+    try:
+        info = json.loads(result.stdout)
+    except ValueError:
+        print("Key introspection failed:", result.stdout[:200], result.stderr[:200])
+        return
+    print("Key name:", info.get("name"), "| owner user:", info.get("authorizedUserId"),
+          "| enabled:", info.get("enabled"), "| expired:", info.get("expired"))
+    for scope in info.get("scopes", []):
+        print("  scope", scope.get("name"), scope.get("operations"), scope.get("targetParts"))
+
+
 def creator_id():
     data = curl("https://users.roblox.com/v1/usernames/users", method="POST",
                 body={"usernames": [CREATOR], "excludeBannedUsers": True})
@@ -66,6 +83,7 @@ def main():
     files = sorted(p for p in Path("assets/upload").iterdir() if p.suffix in TYPES)
     if not files:
         sys.exit("No model files in assets/upload")
+    introspect(key)
     user = creator_id()
     print(f"Creator {CREATOR} = user {user}")
     results, failed = [], 0
