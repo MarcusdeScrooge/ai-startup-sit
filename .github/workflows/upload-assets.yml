@@ -8,6 +8,8 @@ on:
       - 'assets/upload/**'
       - '.github/upload_assets.py'
       - '.github/workflows/upload-assets.yml'
+      - '.github/inspect_assets.py'
+      - '.github/inspect_asset.luau'
 
 permissions:
   contents: read
@@ -28,6 +30,23 @@ jobs:
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_ASSET_KEY || secrets.ROBLOX_API_KEY }}
         run: python3 .github/upload_assets.py
+      - name: Inspect manifest models on request
+        if: contains(github.event.head_commit.message, '[inspect]')
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_ASSET_KEY || secrets.ROBLOX_API_KEY }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o "$RUNNER_TEMP/lune.zip"
+          unzip -qo "$RUNNER_TEMP/lune.zip" -d "$RUNNER_TEMP/lune-bin" && chmod +x "$RUNNER_TEMP/lune-bin/lune"
+          LUNE="$RUNNER_TEMP/lune-bin/lune" python3 .github/inspect_assets.py
+      - name: Inspect uploaded models
+        if: always()
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_ASSET_KEY || secrets.ROBLOX_API_KEY }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o "$RUNNER_TEMP/lune.zip"
+          echo "319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e  $RUNNER_TEMP/lune.zip" | sha256sum --check
+          unzip -qo "$RUNNER_TEMP/lune.zip" -d "$RUNNER_TEMP/lune-bin" && chmod +x "$RUNNER_TEMP/lune-bin/lune"
+          LUNE="$RUNNER_TEMP/lune-bin/lune" python3 .github/inspect_assets.py $(python3 -c "import json;print(' '.join(r['assetId'] for r in json.load(open('uploaded.json')) if r.get('assetId') and r.get('type')=='Model'))" 2>/dev/null || true)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
