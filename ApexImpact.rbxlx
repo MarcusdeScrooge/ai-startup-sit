@@ -1521,6 +1521,24 @@ function G.importSkin(rig,s,color,kit)
     function skin:polish() self.lod=G.quality<=2 and 1 or 0 end
     return skin
 end
+-- Traffic body from a light kit: one static model, scaled to the traffic car footprint.
+function G.trafficModel(name,paint,scale)
+    local kit=G.kit(name)
+    if not kit then return nil end
+    local m=G.root(nil,"Traffic")
+    local color=G.color(paint)
+    local function place(e)
+        local p=e.part:Clone()
+        dress(p,e,color)
+        p.Size=e.size*scale
+        p.CFrame=CFrame.new(e.cf.Position*scale)*e.cf.Rotation
+        p.CastShadow=e.cat=="P" or e.cat=="K"
+        p.Parent=m
+    end
+    for _,e in ipairs(kit.body) do place(e) end
+    for _,list in pairs(kit.wheels) do for _,e in ipairs(list) do place(e) end end
+    return m
+end
 -- One road wheel from the kit, centred on its hub so the rig can steer and spin it.
 function G.kitWheel(kit,s,side,z)
     local corner=(z<0 and "F" or "R")..(side>0 and "R" or "L")
@@ -6214,8 +6232,12 @@ local M=Enum.Material
 local pi=math.pi
 local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x303443,0x8B7463}
 local function model(G,id,paint)
-    local car=G.root(nil,"Traffic")
     local taxi=paint==0xFFB520
+    if G.trafficModel and id~=4 and id~=6 and id~=8 and id~=9 then
+        local kitModel=G.trafficModel(taxi and "taxi_lod" or "gourami_lod",taxi and 0xF2B30C or paint,.84)
+        if kitModel then return kitModel end
+    end
+    local car=G.root(nil,"Traffic")
     local van=not taxi and (id==4 or id==6)
     local sport=not taxi and not van and id%2==1
     local len=van and 8.04 or sport and 7.07 or 7.56
@@ -7338,7 +7360,7 @@ local function join(player)
     if player.Character then task.spawn(park,player.Character) end
 end
 -- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
-local CAR_ASSETS={goblin=108694014779260,taxi=78637758534557,gourami=102760512352268}
+local CAR_ASSETS={goblin=108694014779260,taxi=78637758534557,gourami=102760512352268,taxi_lod=100653356966329,gourami_lod=118850934722749}
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
 shelf.Parent=game:GetService("ReplicatedStorage")

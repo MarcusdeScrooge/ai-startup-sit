@@ -58,5 +58,13 @@
   "audio/fx_bank.wav": {
     "assetId": "93932483925239",
     "type": "Audio"
+  },
+  "models/taxi_lod.glb": {
+    "assetId": "100653356966329",
+    "type": "Model"
+  },
+  "models/gourami_lod.glb": {
+    "assetId": "118850934722749",
+    "type": "Model"
   }
 }
