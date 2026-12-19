@@ -1471,11 +1471,57 @@ function G.wreckTraffic(obj,d,velocity,power,at)
         if ch.front>.9 then local f=emitter(a,"Fire") f.Rate=18 end
     end
 end
+-- Gunfire on cars: glass shatters, sparks fly, and after enough hits the car goes up in flames.
+function G.explodeCar(obj)
+    if not obj or not obj.Parent or not workspace then return end
+    local frame=obj:GetPivot()
+    local boom=Instance.new("Explosion")
+    boom.BlastPressure=0 boom.BlastRadius=8 boom.DestroyJointRadiusPercent=0 boom.ExplosionType=Enum.ExplosionType.NoCraters
+    boom.Position=frame.Position+Vector3.new(0,2.5,0)
+    boom.Parent=workspace
+    G.wreckTraffic(obj,{1,1,1,1,1,1},Vector3.new(0,22,0),1.2,frame.Position+Vector3.new(0,1.5,0))
+    for _,p in ipairs(obj:GetDescendants()) do
+        if p:IsA("BasePart") and p.Transparency<1 then
+            if p:GetAttribute("Glass") then
+                if p:GetAttribute("Alpha0")==nil then p:SetAttribute("Alpha0",p.Transparency) end
+                p.Transparency=1
+            else
+                if p:GetAttribute("Paint0")==nil then p:SetAttribute("Paint0",p.Color) end
+                p.Color=p.Color:Lerp(Color3.fromRGB(18,16,14),.78)
+            end
+        end
+    end
+    local root=obj.PrimaryPart
+    if root then
+        local a=root:FindFirstChild("WreckSmoke") or Instance.new("Attachment")
+        a.Name="WreckSmoke" a.Parent=root
+        if not a:FindFirstChild("Fire") then local f=emitter(a,"Fire") f.Name="Fire" f.Rate=34 end
+        local light=Instance.new("PointLight") light.Name="Burn" light.Color=Color3.fromRGB(255,140,60) light.Range=26 light.Brightness=3 light.Parent=a
+    end
+end
+function G.carShot(obj,part,pos,state)
+    if not obj or state.burnt then return false end
+    state.hp=(state.hp or 16)-1
+    if part:GetAttribute("Glass") and part.Transparency<1 then
+        part:SetAttribute("Alpha0",part.Transparency)
+        part.Transparency=1
+        local frame=obj:GetPivot()
+        G.shards(frame,frame:PointToObjectSpace(pos),Vector3.yAxis,Vector3.zero,Color3.fromRGB(190,220,235),.35,true)
+    end
+    if state.hp<=0 then state.burnt=true G.explodeCar(obj) return true end
+    return false
+end
 -- Pooled traffic bodies come back whole.
 function G.mendTraffic(obj)
-    for _,p in ipairs(obj:GetChildren()) do
-        if p:IsA("BasePart") and p:GetAttribute("Torn") then p:SetAttribute("Torn",nil) p.Transparency=0 end
+    for _,p in ipairs(obj:GetDescendants()) do
+        if p:IsA("BasePart") then
+            if p:GetAttribute("Torn") then p:SetAttribute("Torn",nil) p.Transparency=0 end
+            local a0=p:GetAttribute("Alpha0") if a0~=nil then p.Transparency=a0 p:SetAttribute("Alpha0",nil) end
+            local c0=p:GetAttribute("Paint0") if c0~=nil then p.Color=c0 p:SetAttribute("Paint0",nil) end
+        end
     end
+    local burn=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
+    if burn then burn:Destroy() end
     local smoke=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
     if smoke then smoke:Destroy() end
 end
@@ -1775,6 +1821,7 @@ function G.trafficModel(name,paint,scale)
         stripBones(p)
         if e.panel then p:SetAttribute("Panel",e.panel) end
         if e.cat=="G" then p:SetAttribute("Glass",true) end
+        p.CanQuery=true -- bullets can hit traffic bodies
         p.Parent=m
     end
     for _,e in ipairs(kit.body) do place(e) end
@@ -2070,7 +2117,7 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
             box(C(q*4.04,3.29,-1.96),V(.64,.281,.12),trim,metal,ball,nil,.41)
             assembly(q<0 and "HeadlampL" or "HeadlampR")
             local l=Instance.new("SpotLight")
-            l.Angle=71 l.Range=59 l.Brightness=2.6 l.Face=Enum.NormalId.Front
+            l.Angle=71 l.Range=78 l.Brightness=2.8 l.Face=Enum.NormalId.Front l.Shadows=(G.quality or 2)>=3
             l.Parent=box(C(q*2.2,1.96,-8.53)*A(-.13,-.08*q,0),V(.1,.1,.1),dark,nil,nil,1)
             table.insert(rig.lamps,l)
         end
@@ -2167,8 +2214,9 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
         end
         local light=Instance.new("SpotLight")
         light.Angle=76
-        light.Range=59
-        light.Brightness=2.65
+        light.Range=78
+        light.Brightness=2.8
+        light.Shadows=(G.quality or 2)>=3
         light.Face=Enum.NormalId.Front
         light.Color=G.color(0xD5EDFF)
         light.Parent=box(C(q*2,grilleY+.68,f-.27)*A(-.127,-.088*q,0),V(.12,.12,.12),dark,nil,nil,1)
@@ -7898,7 +7946,7 @@ function Flow.new(G,R,parent,net,userId)
         G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
     end
     local function detach(a)
-        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil
+        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil
         if a.obj and dents[a.obj] and dents[a.obj].dented then
             local rec=dents[a.obj]
             local skin=G.trafficBones and G.trafficBones[a.obj]
@@ -7964,7 +8012,8 @@ function Flow.new(G,R,parent,net,userId)
                     local along=x*dx+z*dz
                     local lateral=z*dx-x*dz
                     if math.abs(along)<48 and math.abs(lateral-(other-a.lane))<8 then free=false end
-                    if along>0 and along<129 and math.abs(lateral)<7 and math.cos(a.yaw-b.yaw)>.86 then
+                    if b.wreck and along>0 and along<70 and math.abs(lateral)<7 then a.blocked=flow.time end
+                    if along>0 and along<129 and math.abs(lateral)<7 and (math.cos(a.yaw-b.yaw)>.86 or b.wreck) then
                         local room=along-19-a.extra-b.extra
                         if room<follow then
                             follow=room
@@ -7980,11 +8029,25 @@ function Flow.new(G,R,parent,net,userId)
                     target=math.min(target,math.max(0,v.speed+.6*(gap-27-a.extra)))
                 end
             end
-            if follow<54 and free and a.kind==6 and a.extra==0 and flow.time>a.nextShift and a.z>690 and a.z<3100 then
+            local aroundWreck=a.blocked and flow.time-a.blocked<.5
+            if follow<54 and free and flow.time>a.nextShift and (aroundWreck or a.kind==6 and a.extra==0 and a.z>690 and a.z<3100) then
                 a.desired=other a.nextShift=flow.time+7 a.blink=flow.time+2.2
             end
             a.goal=target
         end
+    end
+    -- Bullets from the client: find the struck traffic car.
+    function flow:shot(part,pos)
+        for _,a in ipairs(self.cars) do
+            if a.obj and part:IsDescendantOf(a.obj) then
+                a.cool=math.max(a.cool,self.time+1.2)
+                a.guns=a.guns or {}
+                local boom=G.carShot(a.obj,part,pos,a.guns)
+                if boom then a.wreck=true a.wreckUntil=self.time+40 end
+                return true,boom
+            end
+        end
+        return false
     end
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
@@ -8600,7 +8663,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R28   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R29   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -11099,6 +11162,21 @@ local function fire()
         if pellets>1 then d=(d+Vector3.new(math.random()-.5,math.random()-.5,math.random()-.5)*2*spread).Unit end
         local own=workspace:Raycast(origin,d*420,params)
         tracer(origin,own and own.Position or origin+d*420,own~=nil,own and own.Normal,own and own.Instance)
+        -- Cars take bullets too: glass breaks and enough hits set them on fire.
+        if own and own.Instance then
+            local handled,boom=flow:shot(own.Instance,own.Position)
+            if not handled then
+                for _,cop in ipairs(street.cops) do
+                    if cop.model and own.Instance:IsDescendantOf(cop.model) then
+                        cop.guns=cop.guns or {hp=20}
+                        boom=G.carShot(cop.model,own.Instance,own.Position,cop.guns)
+                        if boom then cop.dead=true cop.parked=true if cop.siren then cop.siren:Stop() end end
+                        break
+                    end
+                end
+            end
+            if boom then pcall(mix.hit,mix,1.6) end
+        end
         local model=own and own.Instance:FindFirstAncestorOfClass("Model")
         if model and model:FindFirstChildOfClass("Humanoid") and not Players:GetPlayerFromCharacter(model) and model:IsDescendantOf(ny) then
             pcall(Peds.hit,model,d*38+Vector3.new(0,9,0))
@@ -11276,13 +11354,17 @@ local function copsTick(dt,tx,tz,footOn)
         local cop=street.cops[i]
         local d2=(cop.v.x-tx)^2+(cop.v.z-tz)^2
         if not cop.parked then chasing+=1 end
-        if (not cop.parked and chasing>want) or n==0 or d2>(cop.parked and 520 or 900)^2 or cop.lost then
+        if (not cop.parked and chasing>want) or (n==0 and not cop.dead) or d2>(cop.parked and 520 or 900)^2 or cop.lost then
             cop.model:Destroy() table.remove(street.cops,i)
         end
     end
     if chasing<want and now>street.spawnAt then street.spawnAt=now+4 spawnCop(tx,tz) end
     local near=false
     for _,cop in ipairs(street.cops) do
+        if cop.dead then
+            for _,l in ipairs(cop.lights) do l.part.Transparency=.8 l.light.Brightness=0 end
+            continue
+        end
         local cv=cop.v
         local dx,dz=tx-cv.x,tz-cv.z
         local dist=math.sqrt(dx*dx+dz*dz)
