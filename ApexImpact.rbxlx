@@ -4232,7 +4232,29 @@ function Peds.prepare()
         task.wait(.36)
     end
 end
-local anims={walk=507777826,idle=507766666,sit=2506281703,run=507767714}
+local anims={walk=507777826,idle=507766666,sit=2506281703,run=507767714,phone=507777826,paper=507766666,stroll=507777826}
+-- Playback rates matched to the real ground speed (default R15 clips are authored for ~16 studs/s).
+local rates={walk=.36,phone=.3,stroll=.3,run=.78,idle=1,paper=.6,sit=1}
+local function prop(model,kind)
+    local hand=model:FindFirstChild("RightHand")
+    if not hand then return end
+    local p=Instance.new("Part")
+    p.Name="Prop" p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Massless=true p.CastShadow=false
+    if kind=="phone" then
+        p.Size=Vector3.new(.32,.62,.06) p.Color=Color3.fromRGB(20,22,26) p.Material=Enum.Material.Glass
+        p.CFrame=hand.CFrame*C(0,-.25,-.12)*A(-.4,0,0)
+        local screen=Instance.new("Part") screen.Size=Vector3.new(.26,.5,.02) screen.Material=Enum.Material.Neon
+        screen.Color=Color3.fromRGB(150,200,255) screen.CanCollide=false screen.CanQuery=false screen.Massless=true
+        screen.CFrame=p.CFrame*C(0,0,-.035) screen.Parent=p
+        local w=Instance.new("WeldConstraint") w.Part0=p w.Part1=screen w.Parent=screen
+    else
+        p.Size=Vector3.new(1.7,1.15,.04) p.Color=Color3.fromRGB(226,222,210) p.Material=Enum.Material.SmoothPlastic
+        p.CFrame=hand.CFrame*C(-.75,-.1,-.45)*A(-.25,0,0)
+    end
+    local w=Instance.new("WeldConstraint") w.Part0=hand w.Part1=p w.Parent=p
+    p.Parent=model
+    return p
+end
 function Peds.pose(model,action)
     local a=actors[model]
     if not a or a.down or action==a.current then return end
@@ -4240,8 +4262,12 @@ function Peds.pose(model,action)
     a.current=action
     for _,joint in ipairs(a.arms) do
         joint[1].C0=joint[2]*(action=="hands" and A(math.rad(150),0,joint[3]*.28) or
-            action=="cash" and A(1.42,0,joint[3]*.19) or C())
+            action=="cash" and A(1.42,0,joint[3]*.19) or
+            action=="phone" and joint[3]==1 and A(1.75,.15,.55) or
+            action=="paper" and A(1.25,0,joint[3]*-.32) or C())
     end
+    if (action=="phone" or action=="paper") and not a.prop then a.prop=prop(model,action) end
+    if a.prop and action~="phone" and action~="paper" then a.prop:Destroy() a.prop=nil end
     if not anims[action] then return end
     if not a.tracks[action] then
         local clip=Instance.new("Animation")
@@ -4251,7 +4277,7 @@ function Peds.pose(model,action)
         if not ok then return end
         track.Looped=true a.tracks[action]=track
     end
-    a.tracks[action]:Play(.18,1,action=="walk" and .85 or 1)
+    a.tracks[action]:Play(.18,1,rates[action] or 1)
 end
 function Peds.actor(parent,id,cf,action)
     local shelf=bank()
@@ -4382,8 +4408,15 @@ function Peds.crowd(G,R,parent)
         end
         local new=0
         for t in pairs(live) do
-            local u=(clock*(4.4+t.id%4*.48)/math.max(1,t.len)+t.id*.618)%2
-            local action=t.seat and "sit" or "walk"
+            -- Each pedestrian keeps one habit: jogger, phone, newspaper reader, standing chat, slow stroll or ordinary walk.
+            if not t.habit then
+                local k=(t.id*37)%11
+                t.habit=t.seat and "sit" or k==0 and "run" or (k==1 or k==2) and "phone" or k==3 and "paper" or k==4 and "idle" or k==5 and "stroll" or "walk"
+                t.pace=({run=2.7,phone=.8,paper=0,idle=0,stroll=.75,walk=.95+(t.id%5)*.05,sit=1})[t.habit]
+                if t.phase and t.pace==0 then t.habit="walk" t.pace=1 end
+            end
+            local u=(clock*(4.4+t.id%4*.48)*t.pace/math.max(1,t.len)+t.id*.618)%2
+            local action=t.seat and "sit" or t.habit
             if t.phase then
                 local stage=(os.clock()+t.phase)%24
                 u=math.clamp((stage-12)/9,0,1)
@@ -8390,7 +8423,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R21   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R22   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -8641,6 +8674,7 @@ function Cops.start(store)
     local function cleanup(p)
         for _,a in ipairs(squads[p] or {}) do if a.h.Health&gt;0 then a.m:Destroy() end end
         squads[p]=nil camera[p]=nil
+        if p.Parent then p:SetAttribute("PatrolAt",nil) end
     end
     players.PlayerRemoving:Connect(cleanup)
     local prototype
@@ -8710,8 +8744,8 @@ function Cops.start(store)
         beam.Anchored=true beam.Material=Enum.Material.Neon
         debris:AddItem(beam,.085)
         local s=Instance.new("Sound",a.r)
-        s.SoundId="rbxassetid://93932483925239" s.Volume=.26 s.PlaybackSpeed=2.2 s.RollOffMaxDistance=85
-        s.TimePosition=13.08 s:Play() debris:AddItem(s,.15)
+        s.SoundId="rbxassetid://126947639420129" s.Volume=.9 s.RollOffMaxDistance=260 s.RollOffMinDistance=12
+        s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(0,.7) s:Play() debris:AddItem(s,.9)
     end
     local function tick(p,t)
         local stars=p:GetAttribute("Wanted") or 0
@@ -8745,7 +8779,19 @@ function Cops.start(store)
                 if Cops.contact(a,t,stars,foot,visible,dist) then
                     cleanup(p) signal("bust",p) return
                 end
-                if visible and stars&gt;=2 and foot and dist&lt;94 then
+                if visible and stars&gt;=2 and not foot and dist&lt;80 and t&gt;=a.fire then
+                    a.fire=t+1.1+math.random()*.8
+                    a.h:MoveTo(dist&gt;30 and target or a.r.Position)
+                    local muzzle=a.m.RightHand.Position
+                    local hitCar=math.random()&lt;Cops.chance(dist)
+                    local aim=hitCar and target or target+V(math.random(3,6)*(math.random()&lt;.5 and -1 or 1),2,0)
+                    shot(a,muzzle,aim)
+                    if hitCar then
+                        local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-5)
+                        p:SetAttribute("CarHealth",health)
+                        if health&lt;=0 then cleanup(p) pcall(wanted.Invoke,wanted,"bust",p,"wasted") return end
+                    end
+                elseif visible and stars&gt;=2 and foot and dist&lt;94 then
                     if a.r.CFrame.LookVector:Dot(delta.Unit)&lt;.8 or dist&gt;36 then a.h:MoveTo(target)
                     else a.h:MoveTo(a.r.Position) end
                     local arm=a.m:FindFirstChild("RightShoulder",true)
@@ -8771,9 +8817,20 @@ function Cops.start(store)
             end
         end
         if saw and t&gt;=s.seen then s.seen=t+.8 signal("seen",p) end
+        -- Officers arrive by patrol car (Client police cars report where they stopped). With no car on scene
+        -- after 25 s the patrol still turns up on foot from outside the camera view.
+        s.since=s.since or t
         if #s&lt;count and t&gt;=s.spawn then
-            s.spawn=t+.53
-            local at=spawnAt(p,target,root)
+            local arrived=p:GetAttribute("PatrolAt")
+            local stamp=p:GetAttribute("PatrolTime") or 0
+            local at
+            if typeof(arrived)=="Vector3" and workspace:GetServerTimeNow()-stamp&lt;25 and (arrived-target).Magnitude&lt;170 then
+                s.spawn=t+.6
+                at=arrived+V(math.random(-6,6),3.3,math.random(-6,6))
+            elseif t-s.since&gt;25 then
+                s.spawn=t+.53
+                at=spawnAt(p,target,root)
+            end
             if at then deploy(p,s,at,t) end
         end
     end
@@ -9258,22 +9315,47 @@ local function bust(p,kind)
     if fine>0 then Economy.spend(p,fine,kind) end
     setStars(p,0)
     p:SetAttribute("OnFoot",false)
+    p:SetAttribute("CarHealth",100)
     footRemote:FireClient(p,"busted",kind,fine)
     task.delay(.2,function() if p.Parent then pcall(function() p:LoadCharacter() end) end end)
 end
 local function pistol()
+    -- Compact service pistol: polymer frame and grip, steel slide, barrel, trigger guard and three-dot sights.
     local tool=Instance.new("Tool")
-    tool.Name="NYDPistol" tool.CanBeDropped=false tool.ToolTip="Пистолет"
-    tool.Grip=CFrame.new(0,-.15,.35)*CFrame.Angles(0,0,0)
+    tool.Name="NYDPistol" tool.CanBeDropped=false tool.ToolTip="Пистолет" tool.RequiresHandle=true
+    tool.Grip=CFrame.new(0,-.05,.18)*CFrame.Angles(math.rad(-8),0,0)
     local handle=Instance.new("Part")
-    handle.Name="Handle" handle.Size=Vector3.new(.28,.85,.45) handle.Color=Color3.fromRGB(28,30,34)
-    handle.Material=Enum.Material.Metal handle.CanCollide=false handle.Massless=true handle.Parent=tool
-    local slide=Instance.new("Part")
-    slide.Name="Slide" slide.Size=Vector3.new(.3,.34,1.35) slide.Color=Color3.fromRGB(42,45,50)
-    slide.Material=Enum.Material.Metal slide.CanCollide=false slide.Massless=true
-    slide.CFrame=handle.CFrame*CFrame.new(0,.42,-.42) slide.Parent=tool
-    local weld=Instance.new("WeldConstraint") weld.Part0=handle weld.Part1=slide weld.Parent=handle
-    local muzzle=Instance.new("Attachment") muzzle.Name="Muzzle" muzzle.Position=Vector3.new(0,.08,-1.1) muzzle.Parent=slide
+    handle.Name="Handle" handle.Size=Vector3.new(.24,.82,.42) handle.Color=Color3.fromRGB(24,25,28)
+    handle.Material=Enum.Material.Plastic handle.CanCollide=false handle.Massless=true handle.CastShadow=false
+    handle.CFrame=CFrame.new()*CFrame.Angles(math.rad(-14),0,0) handle.Parent=tool
+    local base=CFrame.new()
+    local function piece(name,size,cf,color,material,shape)
+        local p=Instance.new("Part")
+        p.Name=name p.Size=size p.CFrame=base*cf p.Color=color p.Material=material or Enum.Material.Metal
+        p.CanCollide=false p.Massless=true p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+        if shape then p.Shape=shape end
+        local w=Instance.new("WeldConstraint") w.Part0=handle w.Part1=p w.Parent=p
+        p.Parent=tool
+        return p
+    end
+    local steel,polymer,dark=Color3.fromRGB(46,48,53),Color3.fromRGB(30,31,34),Color3.fromRGB(15,15,17)
+    piece("Frame",Vector3.new(.25,.2,1.2),CFrame.new(0,.42,-.38),polymer,Enum.Material.Plastic)
+    local slide=piece("Slide",Vector3.new(.27,.26,1.32),CFrame.new(0,.62,-.4),steel,Enum.Material.Metal)
+    for i=0,5 do piece("Serration",Vector3.new(.28,.2,.025),CFrame.new(0,.63,.1+i*.05),dark) end
+    piece("Port",Vector3.new(.02,.1,.32),CFrame.new(.13,.66,-.45),Color3.fromRGB(120,122,126),Enum.Material.Metal)
+    local barrel=piece("Barrel",Vector3.new(.12,.12,.12),CFrame.new(0,.6,-1.07)*CFrame.Angles(0,math.rad(90),0),Color3.fromRGB(150,152,158),Enum.Material.Metal,Enum.PartType.Cylinder)
+    piece("Bore",Vector3.new(.13,.07,.07),CFrame.new(0,.6,-1.07)*CFrame.Angles(0,math.rad(90),0),dark,Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
+    piece("Guard",Vector3.new(.2,.05,.42),CFrame.new(0,.18,-.42),polymer,Enum.Material.Plastic)
+    piece("GuardFront",Vector3.new(.2,.24,.05),CFrame.new(0,.29,-.62),polymer,Enum.Material.Plastic)
+    piece("Trigger",Vector3.new(.05,.18,.05),CFrame.new(0,.3,-.36)*CFrame.Angles(math.rad(15),0,0),steel)
+    piece("Magazine",Vector3.new(.2,.07,.38),CFrame.new(0,-.41,.02)*CFrame.Angles(math.rad(-14),0,0),dark)
+    for _,side in ipairs({-1,1}) do piece("GripPanel",Vector3.new(.02,.66,.34),CFrame.new(side*.125,-.02,.05)*CFrame.Angles(math.rad(-14),0,0),Color3.fromRGB(38,36,34),Enum.Material.Slate) end
+    piece("FrontSight",Vector3.new(.04,.06,.05),CFrame.new(0,.78,-.98),dark)
+    piece("RearSight",Vector3.new(.2,.06,.06),CFrame.new(0,.78,.2),dark)
+    piece("Dot",Vector3.new(.03,.03,.01),CFrame.new(0,.8,-1.005),Color3.fromRGB(120,255,140),Enum.Material.Neon)
+    local muzzle=Instance.new("Attachment") muzzle.Name="Muzzle" muzzle.Position=Vector3.new(.07,0,0) muzzle.Parent=barrel
+    local flash=Instance.new("PointLight") flash.Name="Flash" flash.Color=Color3.fromRGB(255,190,110) flash.Range=14 flash.Brightness=0 flash.Parent=barrel
+    slide.Name="Slide"
     return tool
 end
 local function arm(p,character)
@@ -9288,6 +9370,7 @@ end
 local function hooked(p)
     p:SetAttribute("Wanted",p:GetAttribute("Wanted") or 0)
     p:SetAttribute("OnFoot",false)
+    p:SetAttribute("CarHealth",100)
     p.CharacterAdded:Connect(function(c) p:SetAttribute("OnFoot",false) arm(p,c) end)
     if p.Character then task.spawn(arm,p,p.Character) end
     p:GetAttributeChangedSignal("Wanted"):Connect(function() seenAt[p]=os.clock() end)
@@ -9316,7 +9399,8 @@ task.spawn(function()
         end
     end
 end)
-footRemote.OnServerEvent:Connect(function(p,op)
+local Cops={}
+footRemote.OnServerEvent:Connect(function(p,op,arg)
     local root,h=rootOf(p)
     if op=="exit" then
         local car=carAt[p]
@@ -9332,6 +9416,8 @@ footRemote.OnServerEvent:Connect(function(p,op)
         if (root.Position-car).Magnitude>22 then return end
         toCar(p)
     elseif op=="seen" then Wanted.seen(p)
+    elseif op=="deploy" and typeof(arg)=="Vector3" then Cops.deploy(p,arg)
+    elseif op=="runover" and typeof(arg)=="Instance" then Cops.runover(p,arg)
     elseif op=="bust" then
         if stars(p)>0 then bust(p,"busted") end
     end
@@ -9353,19 +9439,41 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction)
     local result=workspace:Raycast(origin,direction.Unit*360,params)
     local hitPos=result and result.Position or origin+direction.Unit*360
     local part=result and result.Instance
+    local struck=false
     if part then
         local model=part:FindFirstAncestorOfClass("Model")
         local victim=model and model:FindFirstChildOfClass("Humanoid")
         if victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) then
             local head=part.Name=="Head"
             victim:TakeDamage(head and 100 or 34)
+            struck=true
             if victim.Health<=0 and model:GetAttribute("Police") then Wanted.add(p,1,"cop") end
         end
     end
     if stars(p)==0 then Wanted.add(p,1,"shots") end
     shotEvent:Fire(p,origin,part,hitPos)
-    armsRemote:FireAllClients("shot",p.UserId,origin,hitPos,part~=nil)
+    armsRemote:FireAllClients("shot",p.UserId,origin,hitPos,part~=nil,struck)
 end)
+
+-- ===== Patrol cars hand over to Astra's foot patrol (Cops module): officers step out where the car stopped =====
+function Cops.deploy(p,at)
+    if stars(p)<1 then return end
+    local target=p:GetAttribute("OnFoot") and (rootOf(p)) and rootOf(p).Position or carAt[p]
+    if not target or (at-target).Magnitude>170 then return end
+    p:SetAttribute("PatrolAt",at)
+    p:SetAttribute("PatrolTime",workspace:GetServerTimeNow())
+end
+function Cops.runover(p,model)
+    local car=carAt[p]
+    local patrol=workspace:FindFirstChild("MidtownPatrol")
+    if not car or not patrol or not model:IsDescendantOf(patrol) or p:GetAttribute("OnFoot") then return end
+    local h=model:FindFirstChildOfClass("Humanoid")
+    local root=model:FindFirstChild("HumanoidRootPart")
+    if h and root and h.Health>0 and (root.Position-car).Magnitude<18 then
+        h:TakeDamage(100)
+        Wanted.add(p,1,"runover")
+    end
+end
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
         </Properties>
@@ -10095,7 +10203,7 @@ local footRemote=root:WaitForChild("Foot",30)
 local armsRemote=root:WaitForChild("Arms",30)
 local StreetBank="rbxassetid://126947639420129"
 local Peds=module("Peds")
-local street={on=false,cops={},stars=0,seenAt=0,bustTimer=0,shotAt=0,spawnAt=0}
+local street={on=false,cops={},stars=0,seenAt=0,bustTimer=0,shotAt=0,spawnAt=0,ammo=12,reloadUntil=0,aiming=false,hitFlash=0}
 local controlsRef
 task.spawn(function()
     local pm=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",15)
@@ -10116,6 +10224,30 @@ local exitButton=chip("ВЫЙТИ   H",-18,-250,150,48,Color3.fromRGB(28,36,48))
 local gunButton=chip("ПИСТОЛЕТ   Q",-18,-306,150,48,Color3.fromRGB(28,36,48))
 local fireButton=chip("ОГОНЬ",-24,-150,110,110,Color3.fromRGB(176,48,40))
 fireButton.TextSize=22
+local aimButton=chip("ПРИЦЕЛ",-150,-170,96,96,Color3.fromRGB(40,52,70))
+local reloadButton=chip("↻",-150,-276,64,64,Color3.fromRGB(40,52,70))
+reloadButton.TextSize=28
+local cross=Instance.new("Frame")
+cross.AnchorPoint=Vector2.new(.5,.5) cross.Position=UDim2.fromScale(.5,.5) cross.Size=UDim2.fromOffset(34,34)
+cross.BackgroundTransparency=1 cross.Visible=false cross.Parent=hud
+for i,g in ipairs({{0,-12,2,9},{0,12,2,9},{-12,0,9,2},{12,0,9,2},{0,0,3,3}}) do
+    local f=Instance.new("Frame") f.AnchorPoint=Vector2.new(.5,.5) f.Position=UDim2.new(.5,g[1],.5,g[2]) f.Size=UDim2.fromOffset(g[3],g[4])
+    f.BackgroundColor3=Color3.new(1,1,1) f.BorderSizePixel=0 f.Name="Tick"..i
+    local s=Instance.new("UIStroke") s.Thickness=1 s.Transparency=.4 s.Parent=f
+    f.Parent=cross
+end
+local ammoLabel=Instance.new("TextLabel")
+ammoLabel.AnchorPoint=Vector2.new(1,1) ammoLabel.Position=UDim2.new(1,-150,1,-80) ammoLabel.Size=UDim2.fromOffset(140,34)
+ammoLabel.BackgroundTransparency=1 ammoLabel.Font=Enum.Font.GothamBlack ammoLabel.TextSize=24 ammoLabel.TextColor3=Color3.new(1,1,1)
+ammoLabel.TextStrokeTransparency=.4 ammoLabel.TextXAlignment=Enum.TextXAlignment.Right ammoLabel.Visible=false ammoLabel.Parent=hud
+local carLabel=Instance.new("TextLabel")
+carLabel.AnchorPoint=Vector2.new(1,0) carLabel.Position=UDim2.new(1,-16,0,40) carLabel.Size=UDim2.fromOffset(190,22)
+carLabel.BackgroundTransparency=1 carLabel.Font=Enum.Font.GothamBold carLabel.TextSize=16 carLabel.TextColor3=Color3.fromRGB(255,140,110)
+carLabel.TextStrokeTransparency=.4 carLabel.TextXAlignment=Enum.TextXAlignment.Right carLabel.Text="" carLabel.Parent=hud
+local soundLabel=Instance.new("TextLabel")
+soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,20) soundLabel.BackgroundTransparency=1
+soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
+soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -10183,32 +10315,46 @@ local function tracer(origin,hitPos,hit)
     end
 end
 if armsRemote then
-    armsRemote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit)
-        if op=="shot" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then tracer(origin,hitPos,hit) end
+    armsRemote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck)
+        if op=="shot" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then
+            tracer(origin,hitPos,hit)
+            if struck and uid==player.UserId then street.hitFlash=os.clock()+.15 end
+            if uid~=player.UserId then pcall(Peds.panic,"shot"..tostring(uid),origin,workspace:GetServerTimeNow()+8) end
+        end
     end)
 end
-local mouse=player:GetMouse()
+local function reload()
+    if street.ammo<12 and os.clock()>street.reloadUntil then street.reloadUntil=os.clock()+1.3 task.delay(1.3,function() street.ammo=12 end) end
+end
 local function fire()
-    if not street.on or os.clock()-street.shotAt<.26 then return end
+    if not street.on or os.clock()-street.shotAt<.2 or os.clock()<street.reloadUntil then return end
     local held=pistolTool()
     local c,hrp=character()
     if not held or not hrp then return end
+    if street.ammo<=0 then reload() return end
     street.shotAt=os.clock()
+    street.ammo-=1
     local muzzle=held:FindFirstChild("Muzzle",true)
     local origin=muzzle and muzzle.WorldPosition or hrp.Position+Vector3.new(0,1.5,0)
-    local ray=mouse.UnitRay
+    -- Shooter aiming: the shot goes where the crosshair (screen centre) points.
+    local view=camera.CFrame
     local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={c}
-    local aim=workspace:Raycast(ray.Origin,ray.Direction*400,params)
-    local target=aim and aim.Position or ray.Origin+ray.Direction*400
+    local aim=workspace:Raycast(view.Position,view.LookVector*420,params)
+    local target=aim and aim.Position or view.Position+view.LookVector*420
     local dir=(target-origin)
     if dir.Magnitude<.5 then return end
     armsRemote:FireServer("fire",origin,dir.Unit)
-    -- Pedestrians are local actors: knock the one we hit (no blood).
-    local check=workspace:Raycast(origin,dir.Unit*400,params)
+    street.kick=(street.kick or 0)+.022
+    local flash=held:FindFirstChild("Flash",true)
+    if flash then flash.Brightness=6 task.delay(.05,function() flash.Brightness=0 end) end
+    pcall(Peds.panic,"me",origin,workspace:GetServerTimeNow()+8)
+    local check=workspace:Raycast(origin,dir.Unit*420,params)
     local model=check and check.Instance:FindFirstAncestorOfClass("Model")
     if model and model:FindFirstChildOfClass("Humanoid") and not Players:GetPlayerFromCharacter(model) and model:IsDescendantOf(ny) then
         pcall(Peds.hit,model,dir.Unit*38+Vector3.new(0,9,0))
+        street.hitFlash=os.clock()+.15
     end
+    if street.ammo<=0 then reload() end
 end
 local function setFoot(on)
     if street.on==on then return end
@@ -10220,11 +10366,14 @@ local function setFoot(on)
         player.CameraMode=Enum.CameraMode.Classic
         player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6
         if controlsRef then controlsRef:Enable() end
+        street.ammo=12
         table.clear(down) drag=nil
         ui:visit(true)
         ui:message("H — В МАШИНУ   •   Q — ПИСТОЛЕТ",2.4,now)
     else
-        if h then pcall(function() h:UnequipTools() end) end
+        if h then pcall(function() h:UnequipTools() end) h.AutoRotate=true h.CameraOffset=Vector3.zero end
+        input.MouseBehavior=Enum.MouseBehavior.Default
+        camera.FieldOfView=70
         if controlsRef then controlsRef:Disable() end
         camera.CameraType=Enum.CameraType.Scriptable
         ui:visit(false)
@@ -10238,11 +10387,18 @@ end
 exitButton.Activated:Connect(footAction)
 gunButton.Activated:Connect(toggleGun)
 fireButton.Activated:Connect(fire)
+aimButton.Activated:Connect(function() street.aiming=not street.aiming end)
+reloadButton.Activated:Connect(reload)
 input.InputBegan:Connect(function(io,processed)
     if processed or not ready then return end
     if io.KeyCode==Enum.KeyCode.H or io.KeyCode==Enum.KeyCode.DPadDown then footAction()
     elseif io.KeyCode==Enum.KeyCode.Q or io.KeyCode==Enum.KeyCode.ButtonX then toggleGun()
-    elseif street.on and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonR2) then fire() end
+    elseif io.KeyCode==Enum.KeyCode.R and street.on then reload()
+    elseif street.on and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonR2) then fire()
+    elseif street.on and (io.UserInputType==Enum.UserInputType.MouseButton2 or io.KeyCode==Enum.KeyCode.ButtonL2) then street.aiming=true end
+end)
+input.InputEnded:Connect(function(io)
+    if io.UserInputType==Enum.UserInputType.MouseButton2 or io.KeyCode==Enum.KeyCode.ButtonL2 then street.aiming=false end
 end)
 if footRemote then
     footRemote.OnClientEvent:Connect(function(op,kind,fine)
@@ -10318,18 +10474,21 @@ end
 local function copsTick(dt,tx,tz,footOn)
     local n=math.clamp(player:GetAttribute("Wanted") or 0,0,5)
     if n~=street.stars then
+        if street.stars==0 and n>0 then street.spawnAt=now+7 end
         street.stars=n
         starLabel.Text=n>0 and (string.rep("★",n)..string.rep("☆",5-n)) or ""
     end
     local want=n==0 and 0 or math.min(n,G.quality<=2 and 2 or 4)
+    local chasing=0
     for i=#street.cops,1,-1 do
         local cop=street.cops[i]
         local d2=(cop.v.x-tx)^2+(cop.v.z-tz)^2
-        if i>want or d2>900^2 or cop.lost then
+        if not cop.parked then chasing+=1 end
+        if (not cop.parked and chasing>want) or n==0 or d2>(cop.parked and 520 or 900)^2 or cop.lost then
             cop.model:Destroy() table.remove(street.cops,i)
         end
     end
-    if #street.cops<want and now>street.spawnAt then street.spawnAt=now+3 spawnCop(tx,tz) end
+    if chasing<want and now>street.spawnAt then street.spawnAt=now+4 spawnCop(tx,tz) end
     local near=false
     for _,cop in ipairs(street.cops) do
         local cv=cop.v
@@ -10338,8 +10497,17 @@ local function copsTick(dt,tx,tz,footOn)
         local gx,gz=tx,tz
         if dist>150 then gx,gz=waypoint(cv.x,cv.z,tx,tz) end
         local turn=D.turn(math.atan2(gx-cv.x,-(gz-cv.z))-cv.yaw)
-        local target=(footOn and dist<30) and 0 or math.max(40,170-math.min(120,math.abs(turn)*300))
+        local target=math.max(40,170-math.min(120,math.abs(turn)*300))
         if dist<70 and not footOn then target=math.max(target,math.abs(v.speed)+25) end
+        -- Close to a walking or stopped suspect the patrol pulls up and the officers get out.
+        local slow=footOn or math.abs(v.speed)<25
+        if cop.parked or (dist<45 and slow) then
+            target=0
+            if not cop.parked and math.abs(cv.speed)<5 then
+                cop.parked=true
+                footRemote:FireServer("deploy",Vector3.new(cv.x,cv.y,cv.z))
+            end
+        end
         local gas=math.clamp((target-cv.speed)/8,-1,1)
         local steer=math.clamp(turn*4.2,-1,1)
         if cop.back>0 then cop.back-=dt gas=-1 steer=-steer
@@ -10359,7 +10527,7 @@ local function copsTick(dt,tx,tz,footOn)
         cop.lights[2].part.Transparency=flash==1 and 0 or .7 cop.lights[2].light.Brightness=flash==1 and 3 or 0
         cop.model:PivotTo(C(cv.x,cv.y+.055,cv.z)*A(0,-cv.yaw,0)*A(math.atan(cv.grade),0,0))
         if dist<240 then near=true end
-        if dist<(footOn and 22 or 16) and math.abs(footOn and 0 or v.speed)<4 then street.bustTimer+=dt/#street.cops end
+        if not footOn and dist<16 and math.abs(v.speed)<4 then street.bustTimer+=dt/#street.cops end
     end
     if not near then street.bustTimer=math.max(0,street.bustTimer-dt) end
     if near and now-street.seenAt>2 then street.seenAt=now footRemote:FireServer("seen") end
@@ -10374,6 +10542,55 @@ local function streetTick(dt)
     gunButton.Visible=onFoot
     gunButton.Text=held and (touch and "УБРАТЬ" or "УБРАТЬ   Q") or (touch and "ПИСТОЛЕТ" or "ПИСТОЛЕТ   Q")
     fireButton.Visible=onFoot and held~=nil and touch
+    aimButton.Visible=onFoot and held~=nil and touch
+    reloadButton.Visible=onFoot and held~=nil and touch
+    cross.Visible=onFoot and held~=nil
+    ammoLabel.Visible=onFoot and held~=nil
+    ammoLabel.Text=os.clock()<street.reloadUntil and "ПЕРЕЗАРЯДКА" or (street.ammo.."  /  ∞")
+    for _,t in ipairs(cross:GetChildren()) do t.BackgroundColor3=os.clock()<street.hitFlash and Color3.fromRGB(255,80,70) or Color3.new(1,1,1) end
+    local _,hrpNow,hum=character()
+    if onFoot and hum then
+        if held then
+            -- Over-the-shoulder shooter camera: body turns with the camera, crosshair in the centre.
+            hum.AutoRotate=false
+            hum.CameraOffset=hum.CameraOffset:Lerp(Vector3.new(2.1,.55,0),math.min(1,dt*10))
+            if not touch then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
+            if hrpNow then
+                local look=camera.CFrame.LookVector
+                local flat=Vector3.new(look.X,0,look.Z)
+                if flat.Magnitude>.01 then hrpNow.CFrame=CFrame.lookAt(hrpNow.Position,hrpNow.Position+flat) end
+            end
+            camera.FieldOfView=camera.FieldOfView+((street.aiming and 46 or 68)-camera.FieldOfView)*math.min(1,dt*12)
+            if (street.kick or 0)>0 then camera.CFrame=camera.CFrame*CFrame.Angles(street.kick,0,0) street.kick=street.kick*.55 if street.kick<.001 then street.kick=0 end end
+        else
+            hum.AutoRotate=true
+            hum.CameraOffset=hum.CameraOffset:Lerp(Vector3.zero,math.min(1,dt*10))
+            if not touch then input.MouseBehavior=Enum.MouseBehavior.Default end
+            camera.FieldOfView=camera.FieldOfView+(70-camera.FieldOfView)*math.min(1,dt*8)
+            street.aiming=false
+        end
+    end
+    local health=player:GetAttribute("CarHealth") or 100
+    carLabel.Text=(health<100 and not onFoot) and ("МАШИНА  "..math.floor(health).."%") or ""
+    -- Running over officers with the car.
+    if not onFoot and math.abs(v.speed)>20 then
+        local folder=workspace:FindFirstChild("MidtownPatrol")
+        if folder and now>(street.runAt or 0) then
+            for _,m in ipairs(folder:GetChildren()) do
+                local r=m:FindFirstChild("HumanoidRootPart")
+                if r and (r.Position-Vector3.new(v.x,r.Position.Y,v.z)).Magnitude<7 then street.runAt=now+.3 footRemote:FireServer("runover",m) end
+            end
+        end
+    end
+    if now>(street.audioCheck or 12) and not street.audioDone then
+        street.audioCheck=now+5
+        local missing={}
+        for _,sv in ipairs(game:GetService("SoundService"):GetChildren()) do
+            if sv:IsA("Sound") and string.find(sv.SoundId,"rbxassetid") and not sv.IsLoaded then missing[#missing+1]=sv.Name end
+        end
+        soundLabel.Text=#missing>0 and ("ЗВУК НЕ ЗАГРУЗИЛСЯ: "..table.concat(missing,", "):sub(1,80)) or ""
+        if #missing==0 then street.audioDone=true end
+    end
     local tx,tz=v.x,v.z
     if onFoot then local _,hrp=character() if hrp then tx,tz=hrp.Position.X,hrp.Position.Z end end
     if not garage then copsTick(dt,tx,tz,onFoot) end
@@ -10391,6 +10608,7 @@ local function render(delta)
     streetTick(math.min(delta,.06))
     if street.on then
         local _,hrp=character()
+        now=now+math.min(.102,delta)
         v.speed=0
         flow.protect=flow.time+.2
         flow:update(v,math.min(delta,.06),false,D,index,palette[paint])
