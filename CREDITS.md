@@ -10,3 +10,7 @@ Models were optimised (textures reduced, meshes split for Roblox); no endorsemen
 - "Brownstone Building Set - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/b15e6344acd844eabc823e1cc8332574
 
 In game: VETRA C10 uses the V12 Goblin body, LYNX S 8 the Gourami saloon, NORD CAB 80 the Taxi NYC 1980.
+
+Sound recordings: BigSoundBank.com (CC0 1.0) — AC Cobra engine, Aston Martin acceleration, car engine revs, damaged muffler,
+screeching tires, sheet steel, filing cabinet, iron bar, grinding gate, glass burst, broken glass, mirror, chain, car doors.
+Engine loops and crash layers were cut and mixed from these recordings (assets/engine_bank.json, assets/fx_bank.json).

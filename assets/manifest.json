@@ -50,5 +50,13 @@
   "models/taxi.glb": {
     "assetId": "78637758534557",
     "type": "Model"
+  },
+  "audio/engine_bank.wav": {
+    "assetId": "115280935025532",
+    "type": "Audio"
+  },
+  "audio/fx_bank.wav": {
+    "assetId": "93932483925239",
+    "type": "Audio"
   }
 }
