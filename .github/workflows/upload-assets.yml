@@ -1,0 +1,36 @@
+name: Upload NYD assets to Roblox
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['nyd/assets']
+    paths:
+      - 'assets/upload/**'
+      - '.github/upload_assets.py'
+      - '.github/workflows/upload-assets.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyd-asset-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Upload models through Open Cloud
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 .github/upload_assets.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uploaded-assets
+          path: uploaded.json
+          if-no-files-found: ignore
