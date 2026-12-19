@@ -1,0 +1,38 @@
+{
+ "goblin": {
+  "rad": 1.304,
+  "track": 3.117,
+  "axle": 4.807,
+  "length": 16.8,
+  "width": 8.04,
+  "height": 4.28,
+  "nodes": 105,
+  "tris": 65711,
+  "front": -8.8,
+  "rear": 8.0
+ },
+ "taxi": {
+  "rad": 1.209,
+  "track": 2.775,
+  "axle": 4.945,
+  "length": 18.6,
+  "width": 7.15,
+  "height": 6.14,
+  "nodes": 188,
+  "tris": 71964,
+  "front": -8.49,
+  "rear": 10.11
+ },
+ "gourami": {
+  "rad": 1.194,
+  "track": 2.682,
+  "axle": 5.148,
+  "length": 18.0,
+  "width": 6.84,
+  "height": 4.8,
+  "nodes": 158,
+  "tris": 107032,
+  "front": -8.36,
+  "rear": 9.64
+ }
+}
