@@ -1,7 +1,8 @@
 """Upload 3D models from assets/upload to Roblox through Open Cloud and report their asset IDs.
 
 Runs only from GitHub Actions. The API key arrives in ROBLOX_API_KEY and is passed to curl on stdin,
-so it never appears in command arguments or logs. Needs the key permissions asset:read and asset:write."""
+so it never appears in command arguments or logs. Needs the key permissions asset:read and asset:write
+for the creator, in addition to universe:publish used by publish.py."""
 import json
 import os
 import subprocess
