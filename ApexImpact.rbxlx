@@ -1320,6 +1320,15 @@ end
 -- and the source colour; wheels are prefixed W<corner>. REF is a 0.2-stud octahedron at the car origin.
 G.kits={}
 local KITS=G.kits
+-- Joint lattices of the skinned bodies (assets/skin_info.json): joint J<ix><iy><iz> sits at (x[ix],y[iy],z[iz]).
+G.GRIDS={
+    goblin_skin={x={-4.032,-2.016,-0,2.016,4.032},y={0,2.164,4.329},z={-8.846,-7.438,-6.029,-4.621,-3.213,-1.804,-0.396,1.012,2.421,3.829,5.237,6.646,8.054}},
+    taxi_skin={x={-3.623,-1.812,0,1.812,3.623},y={0,3.093,6.185},z={-8.536,-6.977,-5.419,-3.861,-2.302,-0.744,0.814,2.373,3.931,5.489,7.048,8.606,10.164}},
+    gourami_skin={x={-3.469,-1.735,0,1.735,3.469},y={0,2.427,4.853},z={-8.414,-6.905,-5.397,-3.889,-2.38,-0.872,0.636,2.145,3.653,5.161,6.67,8.178,9.686}},
+    taxi_lod_skin={x={-3.551,0,3.551},y={0,4.949},z={-8.535,-5.418,-2.302,0.815,3.931,7.048,10.164}},
+    gourami_lod_skin={x={-3.429,0,3.429},y={0,4.853},z={-8.406,-5.395,-2.384,0.627,3.638,6.649,9.66}},
+}
+
 local function hex(n)
     local h=n:match("_(%x%x%x%x%x%x)")
     return h and tonumber(h,16) or 0x808080
@@ -1345,7 +1354,11 @@ function G.kit(name)
             local rel=inv*p.CFrame
             local entry={part=p,cf=turn*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name)}
             local corner,cat=p.Name:match("W([FR][RL])(%u)_")
-            if corner then
+            local scat=p.Name:match("^S(%u)%d%d_")
+            if scat then
+                entry.cat=scat entry.skinned=true
+                table.insert(kit.body,entry)
+            elseif corner then
                 entry.cat=cat
                 table.insert(kit.wheels[corner],entry)
             else
@@ -1355,6 +1368,13 @@ function G.kit(name)
         end
     end
     if #kit.body<4 or #kit.wheels.FR==0 then KITS[name]=false return nil end
+    kit.grid=G.GRIDS[name]
+    if kit.grid then
+        local skinned=false
+        for _,e in ipairs(kit.body) do if e.skinned then skinned=true break end end
+        if not skinned then kit.grid=nil end
+    end
+    print("[NYD] kit",name,"scale",string.format("%.3f",k),"parts",#kit.body,kit.grid and "skinned" or "rigid")
     KITS[name]=kit
     return kit
 end
@@ -1388,6 +1408,29 @@ local function dress(p,e,paint)
     p.Size=e.size
 end
 
+-- One flat skeleton per car: Bones named like the mesh joints, at their rest positions in car space.
+-- Skinned MeshParts in the same Model bind to them by name; moving a Bone bends the shell around it.
+local function skeleton(model,grid,scale)
+    local root=Instance.new("Part")
+    root.Name="Skeleton" root.Size=Vector3.new(.1,.1,.1) root.Transparency=1
+    root.Anchored=true root.CanCollide=false root.CanTouch=false root.CanQuery=false root.CastShadow=false
+    root.CFrame=model.PrimaryPart.CFrame
+    local bones={}
+    for ix,x in ipairs(grid.x) do for iy,y in ipairs(grid.y) do for iz,z in ipairs(grid.z) do
+        local b=Instance.new("Bone")
+        b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
+        local rest=Vector3.new(x,y,z)*scale
+        b.CFrame=CFrame.new(rest)
+        b.Parent=root
+        bones[#bones+1]={bone=b,rest=rest}
+    end end end
+    root.Parent=model
+    return bones,root
+end
+local function stripBones(p)
+    for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end
+end
+G.skeleton=skeleton
 -- Continuous crush field for imported bodies (same shape as Dynamics.shape, but the left/right switch is smoothed
 -- so adjacent body chunks bend together instead of tearing at the centre line).
 function G.dent(v,x,y,z)
@@ -1429,6 +1472,7 @@ function G.importSkin(rig,s,color,kit)
     rig.kitParts={}
     for _,e in ipairs(kit.body) do
         local p=e.part:Clone()
+        stripBones(p)
         dress(p,e,color)
         p.CFrame=origin*e.cf
         p.Parent=rig.body
@@ -1439,6 +1483,12 @@ function G.importSkin(rig,s,color,kit)
         skin.loaded=skin.loaded+1
     end
     skin.hi=skin.loaded
+    if kit.grid then
+        local root
+        skin.bones,root=skeleton(rig.body,kit.grid,1)
+        rig.kitParts[root]=true
+        skin.status="SKIN "..#skin.bones
+    end
     function skin:camera(inside)
         self.inside=inside
         for _,g in ipairs(self.glass) do if g.Parent then g.LocalTransparencyModifier=inside and 1 or 0 end end
@@ -1447,6 +1497,27 @@ function G.importSkin(rig,s,color,kit)
     -- otherwise slide whole chunks (no rotation, so neighbours stay closer together).
     function skin:apply(v,D)
         self.struck=true
+        if self.bones then
+            -- Bend the lattice: every joint follows the continuous crush field, the skin follows the joints.
+            local moved=0
+            for _,b in ipairs(self.bones) do
+                local r=b.rest
+                local x,y,z=G.dent(v,r.X,r.Y,r.Z)
+                local d=Vector3.new(x,y,z)-r
+                if d.Magnitude>2.2 then d=d.Unit*2.2 end
+                b.bone.Transform=CFrame.new(d)
+                if d.Magnitude>.02 then moved=moved+1 end
+            end
+            local cracks={v.front,v.damage[3],v.damage[4],v.rear}
+            for _,k in ipairs(self.parts) do
+                if k.e.cat=="G" and k.part.Parent then
+                    local c=k.cf.Position
+                    local zone=c.Z<-2 and 1 or c.Z>3 and 4 or (c.X<0 and 2 or 3)
+                    if cracks[zone]>(zone==1 and .7 or .5) then k.part.Transparency=1 end
+                end
+            end
+            return moved
+        end
         local frame=rig.body.PrimaryPart.CFrame
         local cracks={v.front,v.damage[3],v.damage[4],v.rear}
         local moved=0
@@ -1523,7 +1594,7 @@ function G.importSkin(rig,s,color,kit)
 end
 -- Traffic body from a light kit: one static model, scaled to the traffic car footprint.
 function G.trafficModel(name,paint,scale)
-    local kit=G.kit(name)
+    local kit=G.kit(name.."_skin") or G.kit(name)
     if not kit then return nil end
     local m=G.root(nil,"Traffic")
     local color=G.color(paint)
@@ -1533,10 +1604,12 @@ function G.trafficModel(name,paint,scale)
         p.Size=e.size*scale
         p.CFrame=CFrame.new(e.cf.Position*scale)*e.cf.Rotation
         p.CastShadow=e.cat=="P" or e.cat=="K"
+        stripBones(p)
         p.Parent=m
     end
     for _,e in ipairs(kit.body) do place(e) end
     for _,list in pairs(kit.wheels) do for _,e in ipairs(list) do place(e) end end
+    if kit.grid then G.trafficBones=G.trafficBones or setmetatable({},{__mode="k"}) G.trafficBones[m]={bones=(skeleton(m,kit.grid,scale)),scale=scale} end
     return m
 end
 -- One road wheel from the kit, centred on its hub so the rig can steer and spin it.
@@ -1654,7 +1727,7 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
     local f,t=profile[1][1],profile[#profile][1]
     local sill=s.belly
     local function hull(z) return section(profile,z) end
-    local kit=s.asset and G.kit and G.kit(s.asset)
+    local kit=s.asset and G.kit and (G.kit(s.asset.."_skin") or G.kit(s.asset))
     local imported=CoachMesh or kit
     rig.kit=kit
     rig.skin=kit and G.importSkin(rig,s,color,kit) or CoachMesh and CoachMesh(G,rig,s,color,assembly) or Shell.build(G,rig,s,color)
@@ -6482,6 +6555,18 @@ function Flow.new(G,R,parent,net,userId)
             local bias=math.clamp(.5+x/6,0,1)
             add(i,1-bias*.6) add(i+1,.4+bias*.6)
         else add(x<0 and 3 or 4,1) end
+        local skin=G.trafficBones and G.trafficBones[obj]
+        if skin then
+            for _,b in ipairs(skin.bones) do
+                local r=b.rest/skin.scale
+                local to=Vector3.new(D.shape({damage=d},r.X,r.Y,r.Z))
+                local s=(to-r)*skin.scale
+                if s.Magnitude>2 then s=s.Unit*2 end
+                b.bone.Transform=CFrame.new(s)
+            end
+            rec.dented=true
+            return
+        end
         for p,cf in pairs(rec.rest) do
             if p.Parent then
                 local c=cf.Position
@@ -6496,6 +6581,8 @@ function Flow.new(G,R,parent,net,userId)
     local function detach(a)
         if a.obj and dents[a.obj] and dents[a.obj].dented then
             local rec=dents[a.obj]
+            local skin=G.trafficBones and G.trafficBones[a.obj]
+            if skin then for _,b in ipairs(skin.bones) do b.bone.Transform=CFrame.new() end end
             local pivot=a.obj:GetPivot()
             for p,cf in pairs(rec.rest) do if p.Parent then p.CFrame=pivot*cf end end
             dents[a.obj]=nil
@@ -7157,7 +7244,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R17   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R18   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -7367,7 +7454,8 @@ local function join(player)
     if player.Character then task.spawn(park,player.Character) end
 end
 -- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
-local CAR_ASSETS={goblin=108694014779260,taxi=78637758534557,gourami=102760512352268,taxi_lod=100653356966329,gourami_lod=118850934722749}
+local CAR_ASSETS={goblin=108694014779260,taxi=78637758534557,gourami=102760512352268,taxi_lod=100653356966329,gourami_lod=118850934722749,
+    goblin_skin=131155585324505,taxi_skin=88937572175304,gourami_skin=78450266414961,taxi_lod_skin=125605579898138,gourami_lod_skin=80383716595521}
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
 shelf.Parent=game:GetService("ReplicatedStorage")

@@ -66,5 +66,25 @@
   "models/gourami_lod.glb": {
     "assetId": "118850934722749",
     "type": "Model"
+  },
+  "models/goblin_skin.glb": {
+    "assetId": "131155585324505",
+    "type": "Model"
+  },
+  "models/taxi_skin.glb": {
+    "assetId": "88937572175304",
+    "type": "Model"
+  },
+  "models/gourami_skin.glb": {
+    "assetId": "78450266414961",
+    "type": "Model"
+  },
+  "models/taxi_lod_skin.glb": {
+    "assetId": "125605579898138",
+    "type": "Model"
+  },
+  "models/gourami_lod_skin.glb": {
+    "assetId": "80383716595521",
+    "type": "Model"
   }
 }
