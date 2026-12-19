@@ -25,11 +25,11 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 46, "Incomplete game scripts")
+    assert(count == 50, "Incomplete game scripts")
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)
-print("Compiled 46 Luau scripts")
+print("Compiled 50 Luau scripts")
 
 -- Exercise deterministic gameplay without services, network or filesystem access.
 local safe = {setmetatable=setmetatable,math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}
@@ -40,7 +40,38 @@ local function readModule(name)
     return luau.load(sources[name], {environment=safe, injectGlobals=false, debugName=name})()
 end
 local R,D,cars = readModule("Region"),readModule("Dynamics"),readModule("Motors")
-assert(#cars == 4 and #R.routes == 4)
+assert(#cars == 4 and #R.routes == 5)
+assert(place.ServerScriptService.Apex.MidtownService.ClassName=="Script")
+assert(place.ServerScriptService.Apex.Teller.ClassName=="ModuleScript")
+assert(place.ReplicatedStorage.Apex.Peds and place.ReplicatedStorage.Apex.Venues)
+assert(#R.stores==8 and #R.places==18)
+local function inCity(p)
+    local x=p.x-R.origin
+    return x>R.bounds.west and x<R.bounds.east and p.z>R.bounds.north and p.z<R.bounds.south
+end
+for _,e in ipairs(R.edges) do
+    assert(inCity(e.a) and inCity(e.b) and not e.bridge and not e.tunnel and (e.k==3 or e.k==4))
+end
+for _,route in ipairs(R.routes) do
+    assert(inCity(route.start) and #route.gates>8)
+    for _,g in ipairs(route.gates) do
+        local e,d=R.near(g.x,g.z)
+        assert(inCity(g) and e and d<e.w)
+    end
+end
+for _,entry in ipairs(R.places) do
+    if entry.store then
+        local p=entry.start
+        local v=R.stores[entry.store].frame:PointToObjectSpace(roblox.Vector3.new(p.x,0,p.z))
+        assert(v.Z<0 and v.Z> -80 and math.abs(v.X)<52)
+    end
+end
+local ledger=readModule("Teller").locks()
+assert(ledger.start(1,1,1) and not ledger.start(2,1,1) and not ledger.start(1,2,1))
+assert(not ledger.finish(1,1,9) and ledger.abort(1))
+assert(ledger.start(2,1,10) and ledger.finish(2,1,20)==320)
+assert(not ledger.finish(2,1,21) and not ledger.start(1,1,319) and ledger.start(1,1,320))
+print("Verified Midtown bounds, entrances, till lock, cancel, expiry, duplicate award suppression")
 for _,car in ipairs(cars) do
     for k,course in ipairs(R.routes) do
         local v, n = D.start(course.start), 1
@@ -49,12 +80,12 @@ for _,car in ipairs(cars) do
             local dx,dz = goal.x-v.x,goal.z-v.z
             local dist = math.sqrt(dx*dx+dz*dz)
             local e,_,along = R.near(v.x,v.z)
-            if e and e.k == (k==4 and 3 or k==3 and 2 or 1) then
+            if e and course.loop and e.k==3 then
                 local x,_,z = R.sample(R.roads[e.k],e.s+along+math.max(27,v.speed*.47),8)
                 dx,dz = x-v.x,z-v.z
             end
             local turn = D.turn(math.atan2(dx,-dz)-v.yaw)
-            local target = k==3 and math.min(120,math.sqrt(dist*92)) or (k==4 and 158 or 160)-math.min(99,math.abs(turn)*325)
+            local target = (course.loop and 158 or 160)-math.min(99,math.abs(turn)*325)
             local gas = math.clamp((target-v.speed)/8,-.97,1)
             assert(D.step(R,car,v,gas,math.clamp(turn*4.4,-1,1),false,1/120), "Left map")
             if dist<37 then n+=1 end
@@ -73,7 +104,7 @@ for _,car in ipairs(cars) do
     for _=1,240 do assert(D.step(R,car,v,-1,0,false,1/120)) end
     assert(v.speed < -20)
 end
-print("Passed 16 routes without traffic, impact and reverse tests for 4 vehicles")
+print("Passed 20 Midtown routes without traffic, impact and reverse tests for 4 vehicles")
 
 local structure = D.cage()
 assert(#structure.nodes == 28 and #structure.links == 114)
@@ -166,10 +197,10 @@ local function probe()
     local old = side.damage[3]
     side.cool=0
     assert(D.impact(side,58,-1,0,"rail") and side.damage[3]>old)
-    local crash=D.start(R.routes[1].start)
+    local crash=D.start(R.bench)
     for _=1,760 do
         assert(D.step(R,cars[1],crash,1,0,false,1/120))
-        D.barrier(crash)
+        R.testWall(crash,D)
     end
     assert(crash.crashComplete and crash.limp>=1 and crash.speed==0)
     local rig=body.build(G,cars[1],0xEF590E,Shell,CoachMesh)
