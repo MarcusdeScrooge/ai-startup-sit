@@ -1314,11 +1314,13 @@ function G.kit(name)
     if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
     local k=.2/ref.Size.X
     local inv=ref.CFrame:Inverse()
+    -- The importer turns glTF content to face Roblox's -Z; our files are already in game axes, so undo that half turn.
+    local turn=CFrame.Angles(0,math.pi,0)
     local kit={body={},wheels={FR={},FL={},RR={},RL={}},name=name}
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("MeshPart") and p~=ref then
             local rel=inv*p.CFrame
-            local entry={part=p,cf=CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name)}
+            local entry={part=p,cf=turn*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name)}
             local corner,cat=p.Name:match("W([FR][RL])(%u)_")
             if corner then
                 entry.cat=cat
