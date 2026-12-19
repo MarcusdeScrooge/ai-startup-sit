@@ -6714,17 +6714,23 @@ function Mixer.create(parent)
         src.Looped=looped
         src.Volume=0
         if region then
-            pcall(function()
-                src.PlaybackRegionsEnabled=true
-                src.PlaybackRegion=NumberRange.new(region[1],region[1]+region[2])
-                if looped then src.LoopRegion=NumberRange.new(region[1],region[1]+region[2]) end
-            end)
+            -- Regions are clamped to the sound length, so they can only be set once the bank has loaded.
+            local function cut()
+                pcall(function()
+                    src.PlaybackRegionsEnabled=true
+                    src.PlaybackRegion=NumberRange.new(region[1],region[1]+region[2])
+                    if looped then src.LoopRegion=NumberRange.new(region[1],region[1]+region[2]) end
+                    src.TimePosition=region[1]
+                end)
+                if looped then src:Play() end
+            end
+            if src.IsLoaded then task.defer(cut) else src.Loaded:Once(cut) end
         end
         local eq=Instance.new("EqualizerSoundEffect")
         eq.LowGain,eq.MidGain,eq.HighGain=low or 0,mid or 0,high or 0
         eq.Parent=src
         src.Parent=parent
-        if looped then src:Play() end
+        if looped and not region then src:Play() end
         local c={src=src,eq=eq,high=high or 0}
         channels[#channels+1]=c
         return c
@@ -6753,6 +6759,7 @@ function Mixer.create(parent)
         for _,c in ipairs(list) do if not c.src.IsPlaying then pick=c break end end
         pick.src.Volume=volume
         pick.src.PlaybackSpeed=speed
+        if not pick.src.IsLoaded then return end
         pick.src.TimePosition=CLIPS[clip][1]
         pick.src:Play()
     end
@@ -7150,7 +7157,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R15   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R17   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -8211,7 +8218,8 @@ local function render(delta)
     view(dt,cf,body)
     rainfall()
     v.scrape=math.max((v.scrape or 0)-dt*1.6,contact and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
-    mix:tick(spec,v,dt,cameraMode==3,garage)
+    local mixed,why=pcall(mix.tick,mix,spec,v,dt,cameraMode==3,garage)
+    if not mixed and not G.mixWarned then G.mixWarned=true warn("[NYD] audio tick failed:",why) end
     if rig and rig.flames then
         if mix.pops~=rig.seenPops then
             rig.seenPops=mix.pops
