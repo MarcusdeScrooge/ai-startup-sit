@@ -4358,7 +4358,7 @@ function Peds.prepare()
         task.wait(.36)
     end
 end
-local anims={walk=507777826,idle=507766666,sit=2506281703,run=507767714,phone=507777826,paper=507766666,stroll=507777826}
+local anims={talk=507766666,duck=507766666,walk=507777826,idle=507766666,sit=2506281703,run=507767714,phone=507777826,paper=507766666,stroll=507777826}
 -- Playback rates matched to the real ground speed (default R15 clips are authored for ~16 studs/s).
 local rates={walk=.36,phone=.3,stroll=.3,run=.78,idle=1,paper=.6,sit=1}
 local function prop(model,kind)
@@ -4387,7 +4387,9 @@ function Peds.pose(model,action)
     if a.current and a.tracks[a.current] then a.tracks[a.current]:Stop(.16) end
     a.current=action
     for _,joint in ipairs(a.arms) do
-        joint[1].C0=joint[2]*(action=="hands" and A(math.rad(150),0,joint[3]*.28) or
+        joint[1].C0=joint[2]*(action=="talk" and joint[3]==1 and A(.9,-.26,.42) or
+            action=="duck" and A(2.58,0,-joint[3]*.27) or
+            action=="hands" and A(math.rad(150),0,joint[3]*.28) or
             action=="cash" and A(1.42,0,joint[3]*.19) or
             action=="phone" and joint[3]==1 and A(1.75,.15,.55) or
             action=="paper" and A(1.25,0,joint[3]*-.32) or C())
@@ -4422,6 +4424,8 @@ function Peds.actor(parent,id,cf,action)
             table.insert(a.arms,{part,part.C0,part.Name=="LeftShoulder" and -1 or 1})
         end
     end
+    local neck=model:FindFirstChild("Neck",true)
+    if neck and neck:IsA("Motor6D") then a.neck=neck a.neutral=neck.C0 end
     actors[model]=a
     model:SetAttribute("Pedestrian",true)
     model:PivotTo(cf*C(0,model:GetAttribute("Lift"),0))
@@ -4473,11 +4477,52 @@ local panic={}
 function Peds.panic(id,center,expires)
     panic[id]={point=center,untilTime=expires}
 end
+local doors={}
+function Peds.door(id,t)
+    return (doors[id] or 0)&gt;t
+end
+-- Explicit paths keep gait independent of frame rate. A valid crossing
+-- starts only in the pedestrian phase and clears the lane before red.
+function Peds.route(track,time,signalClock)
+    local i=track.id
+    local yaw=math.pi
+    if track.seat then
+        local phase=(time+i*4)%30
+        local u=math.clamp(math.min(phase,30-phase)/3,0,1)
+        if u==1 then return track.cf*C(0,-.64,0),"sit" end
+        return track.cf*C((1-u)*13,0,-5*(1-u))*A(0,phase&lt;15 and 1.94 or -1.2,0),"walk"
+    elseif track.chat then
+        local wave=math.sin(time*.91+i*.3)
+        return track.cf*A(0,.09*wave,0),wave*track.chat&gt;.26 and "talk" or "idle"
+    elseif track.shop then
+        local phase=(time+i*2.7)%32
+        local u=math.min(phase,32-phase)
+        local side=track.flank
+        if u&gt;12 then return track.cf,"idle",true end
+        local x=side*math.max(0,40-u*5)
+        local z=-14+math.max(0,u-8)*5
+        local angle=u&lt;8 and side*yaw/2 or yaw
+        if phase&gt;16 then angle+=yaw end
+        return track.cf*C(x,0,z)*A(0,angle,0),"walk",false,u&gt;9
+    elseif track.phase then
+        local phase=signalClock+track.phase
+        local u=math.clamp((phase%24-12)/11,0,1)
+        local way=math.floor(phase/24)%2==0 and 1 or -1
+        return track.cf*C(0,0,(.5-u)*way*66)*A(0,way==1 and 0 or yaw,0),u&gt;0 and u&lt;1 and "walk" or "idle"
+    end
+    local k=i%23
+    local action=k==0 and "run" or k%8==1 and "phone" or k==3 and "paper" or k==4 and "idle" or k%6==5 and "stroll" or "walk"
+    local speed=action=="run" and 10 or (action=="idle" or action=="paper") and 0 or 4+(i%9)*.25
+    local u=(time*speed/track.len+i*.618)%2
+    return track.cf*C(0,0,(math.abs(1-u)-.5)*track.len)*A(0,u&gt;1 and yaw or 0,0),action
+end
 function Peds.crowd(G,R,parent)
     local X=R.origin
     local tracks={}
     local function path(t,length,phase,seat)
-        tracks[#tracks+1]={cf=t,len=length,phase=phase,seat=seat}
+        local track={cf=t,len=length,phase=phase,seat=seat,id=#tracks+1}
+        table.insert(tracks,track)
+        return track
     end
     for _,z in ipairs({0,445,1100,1850,2600,3370,4250}) do
         for j=-11,11 do
@@ -4505,19 +4550,43 @@ function Peds.crowd(G,R,parent)
         path(C(X-1380+i*40,.08,-158-46*math.sin(i*.27))*A(0,.28*math.cos(i*.27),0)*C(0,0,13),0,nil,true)
     end
     for _,signal in ipairs(G.crossings) do path(C(signal.x+37,.12,signal.z),82,signal.phase) end
+    for _,shop in ipairs(R.stores) do
+        for _,sign in ipairs({1,-1}) do
+            local track=path(shop.frame*C(0,.33,0),60)
+            track.shop=shop.id track.flank=sign
+        end
+    end
+    for _,corner in ipairs({{-1037,1147},{-430,1146},{-1418,2150},{-1342,1960},{210,721},{-681,1292},{121,133},{270,40},{-470,-51},{-690,2820},{-591,1468},{1880,1950}}) do
+        local t=C(X+corner[1],.32,corner[2])
+        for _,sign in ipairs({-1,1}) do
+            local track=path(t*C(0,0,sign*2.6)*A(0,sign==1 and 0 or math.pi,0),0)
+            track.chat=sign track.center=t.Position
+        end
+    end
     local live,clock,refresh={},0,0
+    local sirens={}
+    local scene=workspace:FindFirstChild("ApexWorld")
     return function(v,dt,driving)
         clock+=dt
         local q=G.quality or 2
         local budget=math.floor(({5,11,21,32})[q]*math.clamp(tonumber(G.pedestrians) or 1,0,1)+.5)
         if clock&gt;=refresh then
             refresh=clock+.38
+            table.clear(sirens)
+            if scene then
+                for _,obj in ipairs(scene:GetChildren()) do
+                    if obj.Name=="PoliceCar" and obj:IsA("Model") then
+                        local sound=obj:FindFirstChildWhichIsA("Sound",true)
+                        if sound and sound.Playing and sound.Looped then table.insert(sirens,obj:GetPivot().Position) end
+                    end
+                end
+            end
             local near={}
             for i,t in ipairs(tracks) do
-                local p=t.cf.Position
+                local p=t.center or t.cf.Position
                 local d=(p.X-v.x)^2+(p.Z-v.z)^2
                 if d&lt;(150+q*63)^2 and (t.ready or 0)&lt;clock then
-                    t.weight=d*(t.model and .78 or 1)*(t.seat and .53 or 1)
+                    t.weight=d*(t.model and .78 or 1)*(t.seat and .53 or t.shop and .42 or t.chat and .75 or 1)
                     t.id=i near[#near+1]=t
                 end
             end
@@ -4529,32 +4598,35 @@ function Peds.crowd(G,R,parent)
             end
             live=nextLive
         end
+        local signalClock=os.clock()
         for key,event in pairs(panic) do
             if workspace:GetServerTimeNow()&gt;event.untilTime then panic[key]=nil end
         end
         local new=0
         for t in pairs(live) do
-            -- Each pedestrian keeps one habit: jogger, phone, newspaper reader, standing chat, slow stroll or ordinary walk.
-            if not t.habit then
-                local k=(t.id*37)%11
-                t.habit=t.seat and "sit" or k==0 and "run" or (k==1 or k==2) and "phone" or k==3 and "paper" or k==4 and "idle" or k==5 and "stroll" or "walk"
-                t.pace=({run=2.7,phone=.8,paper=0,idle=0,stroll=.75,walk=.95+(t.id%5)*.05,sit=1})[t.habit]
-                if t.phase and t.pace==0 then t.habit="walk" t.pace=1 end
+            local cf,action,hidden,entering=Peds.route(t,clock,signalClock)
+            if entering and not t.flee then doors[t.shop]=signalClock+.6 end
+            if hidden and not t.flee then
+                if t.model then t.model:Destroy() t.model=nil end
+                continue
             end
-            local u=(clock*(4.4+t.id%4*.48)*t.pace/math.max(1,t.len)+t.id*.618)%2
-            local action=t.seat and "sit" or t.habit
-            if t.phase then
-                local stage=(os.clock()+t.phase)%24
-                u=math.clamp((stage-12)/9,0,1)
-                if math.floor((os.clock()+t.phase)/24)%2==1 then u=2-u end
-                if u%1==0 then action="idle" end
-            end
-            local cf=t.cf*C(0,t.seat and -.64 or 0,(math.abs(1-u)-.5)*t.len)*A(0,u&gt;1 and math.pi or 0,0)
             if t.flee then
                 local d=clock-t.flee
-                if d&gt;=3 then t.flee=nil t.ready=clock+2
+                if d&gt;=3 then
+                    t.flee=nil t.ready=clock+5
                     if t.model then t.model:Destroy() t.model=nil end
-                else cf=t.escape*C(0,0,-math.min(d,2.7)*15) action="run" end
+                    continue
+                elseif t.jump then
+                    local u=math.min(d/.58,1)
+                    cf=t.escape*C(0,2.1*math.sin(math.pi*u),-u*6-math.max(0,d-.58)*7)
+                    action="run"
+                elseif d&lt;.44 then
+                    cf=t.escape*C(0,-.9,0)*A(-.57,0,0)
+                    action="duck"
+                else
+                    cf=t.escape*C(0,0,-(d-.44)*14)
+                    action="run"
+                end
             end
             if not t.model and (t.ready or 0)&lt;clock and new&lt;2 then
                 new+=1 t.model=Peds.actor(parent,t.id,cf,action)
@@ -4568,8 +4640,10 @@ function Peds.crowd(G,R,parent)
                         for _,event in pairs(panic) do
                             local delta=p-event.point
                             if delta.Magnitude&lt;108 then
-                                local dir=t.cf.LookVector
-                                t.escape=CFrame.lookAt(p,p+dir*(delta:Dot(dir)&gt;0 and 1 or -1))
+                                local away=V(delta.X,0,delta.Z)
+                                local dir=away.Magnitude&gt;.15 and away.Unit or t.cf.LookVector
+                                t.escape=CFrame.lookAt(p,p+dir)
+                                t.jump=false
                                 t.flee=clock
                                 break
                             end
@@ -4583,11 +4657,23 @@ function Peds.crowd(G,R,parent)
                         if math.abs(along)&lt;8.6 and side.Magnitude&lt;4.2 then
                             Peds.hit(t.model,dir*math.min(39,math.abs(v.speed)*.43)+V(0,10,0))
                             t.model=nil t.ready=clock+10 t.flee=nil
-                        elseif along&gt;0 and side.Magnitude&lt;13 and not t.flee and not t.seat then
+                        elseif along&gt;0 and along&lt;math.clamp(math.abs(v.speed)*.72,13,48) and side.Magnitude&lt;8.5 and not t.flee and not t.seat then
+                            t.jump=true
                             t.flee=clock t.escape=CFrame.lookAt(p,p+(side.Magnitude&gt;.2 and side or V(-dir.Z,0,dir.X)))
                         end
                     end
                     if t.model then
+                        if actor.neck then
+                            local yaw=0
+                            if not t.flee then
+                                for _,source in ipairs(sirens) do
+                                    local rel=cf:PointToObjectSpace(source)
+                                    if rel.Magnitude&lt;88 then yaw=math.clamp(math.atan2(-rel.X,-rel.Z),-.92,.92) break end
+                                end
+                            end
+                            actor.look=(actor.look or 0)+(yaw-(actor.look or 0))*math.min(1,dt*6)
+                            if yaw~=0 or math.abs(actor.look)&gt;.002 then actor.neck.C0=actor.neutral*A(0,actor.look,0) end
+                        end
                         Peds.pose(t.model,action)
                         t.model:PivotTo(cf*C(0,t.model:GetAttribute("Lift"),0))
                     end
@@ -4823,7 +4909,7 @@ local function interior(G,Peds,folder,s)
         for i,p in ipairs(notes) do p.Transparency=elapsed&gt;1.3+i*.55 and 0 or 1 end
         local msg=waitTime&gt;0 and string.format("%d:%02d",math.floor(waitTime/60),waitTime%60) or elapsed&gt;=0 and "ALARM" or "OPEN"
         if screen.Text~=msg then screen.Text=msg end
-        local open=panic or math.abs(point.Z)&lt;11 and math.abs(point.X)&lt;8
+        local open=panic or (Peds.door and Peds.door(s.id,os.clock())) or math.abs(point.Z)&lt;11 and math.abs(point.X)&lt;8
         slide=math.clamp(slide+(open and 1 or -1)*dt*3,0,1)
         for _,a in ipairs(doors) do
             a[1].CFrame=s.frame*C(a[3]*(2+slide*4),5.6,-.08)
