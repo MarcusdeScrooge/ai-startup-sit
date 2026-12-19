@@ -1483,6 +1483,7 @@ local function skeleton(model,grid,scale)
         b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
         local rest=Vector3.new(x,y,z)*scale
         b.CFrame=CFrame.new(rest)
+        b.Visible=false
         b.Parent=root
         bones[#bones+1]={bone=b,rest=rest}
     end end end
@@ -1492,7 +1493,7 @@ end
 local function stripBones(p)
     for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end
 end
-G.skeleton=skeleton
+G.buildSkeleton=skeleton
 -- Continuous crush field for imported bodies (same shape as Dynamics.shape, but the left/right switch is smoothed
 -- so adjacent body chunks bend together instead of tearing at the centre line).
 function G.dent(v,x,y,z)
@@ -8399,7 +8400,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • MIDTOWN II   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R21   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -8806,6 +8807,7 @@ local R=require(store:WaitForChild("Region"))
 local exhibit=workspace:FindFirstChild("Exhibit")
 if exhibit then exhibit:Destroy() end
 local last={}
+local carAt,carStamp={},{}
 local db,changed,pending
 changed,pending={},{}
 pcall(function()db=game:GetService("DataStoreService"):GetDataStore("NYDVideo_1")end)
@@ -8964,9 +8966,145 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
         and valid(index,4) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
+    carAt[p]=Vector3.new(x,y,z)
+    if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
     for _,peer in ipairs(Players:GetPlayers()) do
         if p~=peer then net:FireClient(peer,p.UserId,x,y,z,b,g,index,paint,damage) end
     end
+end)
+
+-- ===== On foot, pistol, wanted level and busted (Claude R21) =====
+-- Wanted lives in the player attribute "Wanted" (0-5) so Teller/Cops/anything can raise it directly.
+local SS=game:GetService("ServerStorage")
+local Debris=game:GetService("Debris")
+local seenAt,shotAt,bustAt={},{},{}
+local function stars(p) return math.clamp(p:GetAttribute("Wanted") or 0,0,5) end
+local function setStars(p,n) p:SetAttribute("Wanted",math.clamp(math.floor(n),0,5)) seenAt[p]=os.clock() end
+local function rootOf(p) local c=p.Character return c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid") end
+local footRemote=Instance.new("RemoteEvent") footRemote.Name="Foot" footRemote.Parent=store
+local armsRemote=Instance.new("RemoteEvent") armsRemote.Name="Arms" armsRemote.Parent=store
+local shotEvent=Instance.new("BindableEvent") shotEvent.Name="NYD_Shot" shotEvent.Parent=SS
+local function toCar(p)
+    p:SetAttribute("OnFoot",false)
+    local root,h=rootOf(p)
+    if h then pcall(function() h:UnequipTools() end) end
+    if root then root.Anchored=true root.CFrame=CFrame.new(0,-121,0) end
+end
+local function bust(p,kind)
+    if os.clock()-(bustAt[p] or 0)<6 then return end
+    bustAt[p]=os.clock()
+    local cash=Economy.get(p)
+    local fine=math.floor(cash*.1)
+    if fine>0 then Economy.spend(p,fine,kind) end
+    setStars(p,0)
+    p:SetAttribute("OnFoot",false)
+    footRemote:FireClient(p,"busted",kind,fine)
+    task.delay(.2,function() if p.Parent then pcall(function() p:LoadCharacter() end) end end)
+end
+local function pistol()
+    local tool=Instance.new("Tool")
+    tool.Name="NYDPistol" tool.CanBeDropped=false tool.ToolTip="Пистолет"
+    tool.Grip=CFrame.new(0,-.15,.35)*CFrame.Angles(0,0,0)
+    local handle=Instance.new("Part")
+    handle.Name="Handle" handle.Size=Vector3.new(.28,.85,.45) handle.Color=Color3.fromRGB(28,30,34)
+    handle.Material=Enum.Material.Metal handle.CanCollide=false handle.Massless=true handle.Parent=tool
+    local slide=Instance.new("Part")
+    slide.Name="Slide" slide.Size=Vector3.new(.3,.34,1.35) slide.Color=Color3.fromRGB(42,45,50)
+    slide.Material=Enum.Material.Metal slide.CanCollide=false slide.Massless=true
+    slide.CFrame=handle.CFrame*CFrame.new(0,.42,-.42) slide.Parent=tool
+    local weld=Instance.new("WeldConstraint") weld.Part0=handle weld.Part1=slide weld.Parent=handle
+    local muzzle=Instance.new("Attachment") muzzle.Name="Muzzle" muzzle.Position=Vector3.new(0,.08,-1.1) muzzle.Parent=slide
+    return tool
+end
+local function arm(p,character)
+    local backpack=p:WaitForChild("Backpack",10)
+    if backpack and not backpack:FindFirstChild("NYDPistol") and not character:FindFirstChild("NYDPistol") then pistol().Parent=backpack end
+    local h=character:WaitForChild("Humanoid",10)
+    if h then
+        h.BreakJointsOnDeath=false
+        h.Died:Connect(function() if p:GetAttribute("OnFoot") then bust(p,"wasted") end end)
+    end
+end
+local function hooked(p)
+    p:SetAttribute("Wanted",p:GetAttribute("Wanted") or 0)
+    p:SetAttribute("OnFoot",false)
+    p.CharacterAdded:Connect(function(c) p:SetAttribute("OnFoot",false) arm(p,c) end)
+    if p.Character then task.spawn(arm,p,p.Character) end
+    p:GetAttributeChangedSignal("Wanted"):Connect(function() seenAt[p]=os.clock() end)
+end
+Players.PlayerAdded:Connect(hooked)
+for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
+Players.PlayerRemoving:Connect(function(p) carAt[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil end)
+local Wanted={}
+function Wanted.add(p,n,reason) if typeof(p)=="Instance" and p:IsA("Player") then setStars(p,stars(p)+(tonumber(n) or 1)) return stars(p) end end
+function Wanted.get(p) return stars(p) end
+function Wanted.clear(p) setStars(p,0) return 0 end
+function Wanted.seen(p) if stars(p)>0 then seenAt[p]=os.clock() end return stars(p) end
+function Wanted.bust(p,kind) bust(p,kind or "busted") return true end
+_G.NYDWanted=Wanted
+local wantedHook=Instance.new("BindableFunction")
+wantedHook.Name="NYD_Wanted"
+wantedHook.OnInvoke=function(op,p,a,b) local f=Wanted[op] if f then return f(p,a,b) end end
+wantedHook.Parent=SS
+-- Stars fade one by one once the police lose sight of the player.
+task.spawn(function()
+    while true do
+        task.wait(1)
+        for _,p in ipairs(Players:GetPlayers()) do
+            local n=stars(p)
+            if n>0 and os.clock()-(seenAt[p] or 0)>10+n*4 then setStars(p,n-1) end
+        end
+    end
+end)
+footRemote.OnServerEvent:Connect(function(p,op)
+    local root,h=rootOf(p)
+    if op=="exit" then
+        local car=carAt[p]
+        if p:GetAttribute("OnFoot") or not car or not root or not h or h.Health<=0 or (p:GetAttribute("ShopVisit") or 0)~=0 then return end
+        root.Anchored=false
+        root.CFrame=CFrame.new(car+Vector3.new(0,4,0))*CFrame.new(-7,0,0)
+        root.AssemblyLinearVelocity=Vector3.zero
+        h.WalkSpeed=16
+        p:SetAttribute("OnFoot",true)
+    elseif op=="enter" then
+        local car=carAt[p]
+        if not p:GetAttribute("OnFoot") or not root or not car then return end
+        if (root.Position-car).Magnitude>22 then return end
+        toCar(p)
+    elseif op=="seen" then Wanted.seen(p)
+    elseif op=="bust" then
+        if stars(p)>0 then bust(p,"busted") end
+    end
+end)
+-- Shots are validated and traced on the server. No blood: grey sparks and dust only.
+armsRemote.OnServerEvent:Connect(function(p,op,origin,direction)
+    if op~="fire" or typeof(origin)~="Vector3" or typeof(direction)~="Vector3" then return end
+    local c=p.Character
+    local root,h=rootOf(p)
+    local tool=c and c:FindFirstChild("NYDPistol")
+    if not (root and h and tool and h.Health>0 and p:GetAttribute("OnFoot")) then return end
+    local now=os.clock()
+    if now-(shotAt[p] or 0)<.24 then return end
+    shotAt[p]=now
+    if (origin-root.Position).Magnitude>12 or direction.Magnitude<.5 then return end
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances={c}
+    local result=workspace:Raycast(origin,direction.Unit*360,params)
+    local hitPos=result and result.Position or origin+direction.Unit*360
+    local part=result and result.Instance
+    if part then
+        local model=part:FindFirstAncestorOfClass("Model")
+        local victim=model and model:FindFirstChildOfClass("Humanoid")
+        if victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) then
+            local head=part.Name=="Head"
+            victim:TakeDamage(head and 100 or 34)
+            if victim.Health<=0 and model:GetAttribute("Police") then Wanted.add(p,1,"cop") end
+        end
+    end
+    if stars(p)==0 then Wanted.add(p,1,"shots") end
+    shotEvent:Fire(p,origin,part,hitPos)
+    armsRemote:FireAllClients("shot",p.UserId,origin,hitPos,part~=nil)
 end)
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
@@ -9495,7 +9633,7 @@ command=function(key)
         trial.patchName,trial.loadSpeed=D.patches[trial.patch][1],D.loads[trial.power]
         return
     end
-    if key=="skeleton" then G.skeleton=not G.skeleton
+    if key=="skeleton" then G.wireView=not G.wireView
     elseif key=="light" then skyId=skyId%8+1 sky(skyId) prefs()
     elseif key=="audio" then mix.muted=not mix.muted
     elseif garage then
@@ -9692,11 +9830,317 @@ local function rainfall()
         p.CFrame=camera.CFrame*C(24*sin(i*7.7+now*.15),((i*19.314-now*63)%32)-14,-5-(i*7.41)%33)*A(.16,0,.13)
     end
 end
+-- ===== On foot, pistol, wanted stars and police cars (Claude R21) =====
+local footRemote=root:WaitForChild("Foot",30)
+local armsRemote=root:WaitForChild("Arms",30)
+local StreetBank="rbxassetid://126947639420129"
+local Peds=module("Peds")
+local street={on=false,cops={},stars=0,seenAt=0,bustTimer=0,shotAt=0,spawnAt=0}
+local controlsRef
+task.spawn(function()
+    local pm=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",15)
+    if pm then pcall(function() controlsRef=require(pm):GetControls() end) end
+end)
+local hud=Instance.new("ScreenGui")
+hud.Name="NYDStreet" hud.ResetOnSpawn=false hud.IgnoreGuiInset=false hud.DisplayOrder=5
+local function chip(text,x,y,w,h,color,parent)
+    local b=Instance.new("TextButton")
+    b.AnchorPoint=Vector2.new(1,1) b.Position=UDim2.new(1,x,1,y) b.Size=UDim2.fromOffset(w,h)
+    b.BackgroundColor3=color b.BackgroundTransparency=.12 b.TextColor3=Color3.new(1,1,1)
+    b.Font=Enum.Font.GothamBlack b.TextSize=17 b.Text=text b.AutoButtonColor=true b.Visible=false
+    local c=Instance.new("UICorner") c.CornerRadius=UDim.new(0,14) c.Parent=b
+    b.Parent=parent or hud
+    return b
+end
+local exitButton=chip("ВЫЙТИ   H",-18,-250,150,48,Color3.fromRGB(28,36,48))
+local gunButton=chip("ПИСТОЛЕТ   Q",-18,-306,150,48,Color3.fromRGB(28,36,48))
+local fireButton=chip("ОГОНЬ",-24,-150,110,110,Color3.fromRGB(176,48,40))
+fireButton.TextSize=22
+local starLabel=Instance.new("TextLabel")
+starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
+starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
+starLabel.TextXAlignment=Enum.TextXAlignment.Right starLabel.TextColor3=Color3.fromRGB(255,206,70)
+starLabel.TextStrokeTransparency=.3 starLabel.Text="" starLabel.Parent=hud
+hud.Parent=player:WaitForChild("PlayerGui")
+local function sound(start,length,volume,parent,looped)
+    local s=Instance.new("Sound")
+    s.SoundId=StreetBank s.Volume=volume s.Looped=looped==true
+    s.RollOffMaxDistance=900 s.RollOffMinDistance=25
+    s.Parent=parent or workspace
+    local function region()
+        if looped then s.LoopRegion=NumberRange.new(start,start+length) s.PlaybackRegion=NumberRange.new(start,start+length)
+        else s.PlaybackRegion=NumberRange.new(start,start+length) end
+        s.PlaybackRegionsEnabled=true
+    end
+    if s.IsLoaded then region() s:Play() else s.Loaded:Once(function() region() s:Play() end) end
+    return s
+end
+local function character()
+    local c=player.Character
+    return c,c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid")
+end
+local function pistolTool()
+    local c=player.Character
+    local bp=player:FindFirstChild("Backpack")
+    return c and c:FindFirstChild("NYDPistol"),bp and bp:FindFirstChild("NYDPistol")
+end
+local function toggleGun()
+    if not street.on then return end
+    local held,stored=pistolTool()
+    local _,_,h=character()
+    if not h then return end
+    if held then h:UnequipTools() elseif stored then h:EquipTool(stored) end
+end
+-- Tracers and impacts for every shot in the server (no blood: sparks and dust).
+local function tracer(origin,hitPos,hit)
+    local d=hitPos-origin
+    local p=Instance.new("Part")
+    p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+    p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,214,150) p.Transparency=.25
+    p.Size=Vector3.new(.06,.06,d.Magnitude) p.CFrame=CFrame.lookAt(origin+d/2,hitPos)
+    p.Parent=workspace
+    game:GetService("Debris"):AddItem(p,.06)
+    local holder=Instance.new("Part")
+    holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2)
+    holder.CFrame=CFrame.new(origin) holder.Parent=workspace
+    sound(0,.7,1.4,holder)
+    game:GetService("Debris"):AddItem(holder,1.2)
+    if hit then
+        local a=Instance.new("Part")
+        a.Anchored=true a.CanCollide=false a.CanQuery=false a.Transparency=1 a.Size=Vector3.new(.2,.2,.2)
+        a.CFrame=CFrame.new(hitPos) a.Parent=workspace
+        local e=Instance.new("ParticleEmitter")
+        e.Texture="rbxasset://textures/particles/sparkles_main.dds"
+        e.Color=ColorSequence.new(Color3.fromRGB(255,220,160),Color3.fromRGB(150,150,150))
+        e.Size=NumberSequence.new(.35,0) e.Lifetime=NumberRange.new(.15,.4) e.Speed=NumberRange.new(10,26)
+        e.SpreadAngle=Vector2.new(70,70) e.LightEmission=.8 e.Rate=0 e.Parent=a
+        e:Emit(14)
+        local dust=e:Clone() dust.Texture="rbxasset://textures/particles/smoke_main.dds" dust.LightEmission=0
+        dust.Color=ColorSequence.new(Color3.fromRGB(170,165,155)) dust.Size=NumberSequence.new(.6,2.2)
+        dust.Lifetime=NumberRange.new(.6,1.1) dust.Speed=NumberRange.new(2,5) dust.Transparency=NumberSequence.new(.4,1) dust.Parent=a
+        dust:Emit(6)
+        game:GetService("Debris"):AddItem(a,1.4)
+    end
+end
+if armsRemote then
+    armsRemote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit)
+        if op=="shot" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then tracer(origin,hitPos,hit) end
+    end)
+end
+local mouse=player:GetMouse()
+local function fire()
+    if not street.on or os.clock()-street.shotAt<.26 then return end
+    local held=pistolTool()
+    local c,hrp=character()
+    if not held or not hrp then return end
+    street.shotAt=os.clock()
+    local muzzle=held:FindFirstChild("Muzzle",true)
+    local origin=muzzle and muzzle.WorldPosition or hrp.Position+Vector3.new(0,1.5,0)
+    local ray=mouse.UnitRay
+    local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={c}
+    local aim=workspace:Raycast(ray.Origin,ray.Direction*400,params)
+    local target=aim and aim.Position or ray.Origin+ray.Direction*400
+    local dir=(target-origin)
+    if dir.Magnitude<.5 then return end
+    armsRemote:FireServer("fire",origin,dir.Unit)
+    -- Pedestrians are local actors: knock the one we hit (no blood).
+    local check=workspace:Raycast(origin,dir.Unit*400,params)
+    local model=check and check.Instance:FindFirstAncestorOfClass("Model")
+    if model and model:FindFirstChildOfClass("Humanoid") and not Players:GetPlayerFromCharacter(model) and model:IsDescendantOf(ny) then
+        pcall(Peds.hit,model,dir.Unit*38+Vector3.new(0,9,0))
+    end
+end
+local function setFoot(on)
+    if street.on==on then return end
+    street.on=on
+    local _,_,h=character()
+    if on then
+        if h then camera.CameraSubject=h end
+        camera.CameraType=Enum.CameraType.Custom
+        player.CameraMode=Enum.CameraMode.Classic
+        player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6
+        if controlsRef then controlsRef:Enable() end
+        table.clear(down) drag=nil
+        ui:visit(true)
+        ui:message("H — В МАШИНУ   •   Q — ПИСТОЛЕТ",2.4,now)
+    else
+        if h then pcall(function() h:UnequipTools() end) end
+        if controlsRef then controlsRef:Disable() end
+        camera.CameraType=Enum.CameraType.Scriptable
+        ui:visit(false)
+        table.clear(down) flow.protect=flow.time+1.2 setMode()
+    end
+end
+local function footAction()
+    if street.on then footRemote:FireServer("enter")
+    elseif not garage and not visiting and not trial.active and not trial.bench and math.abs(v.speed)<4 then footRemote:FireServer("exit") end
+end
+exitButton.Activated:Connect(footAction)
+gunButton.Activated:Connect(toggleGun)
+fireButton.Activated:Connect(fire)
+input.InputBegan:Connect(function(io,processed)
+    if processed or not ready then return end
+    if io.KeyCode==Enum.KeyCode.H or io.KeyCode==Enum.KeyCode.DPadDown then footAction()
+    elseif io.KeyCode==Enum.KeyCode.Q or io.KeyCode==Enum.KeyCode.ButtonX then toggleGun()
+    elseif street.on and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonR2) then fire() end
+end)
+if footRemote then
+    footRemote.OnClientEvent:Connect(function(op,kind,fine)
+        if op=="busted" then
+            setFoot(false)
+            for _,cop in ipairs(street.cops) do if cop.model then cop.model:Destroy() end if cop.siren then cop.siren:Destroy() end end
+            table.clear(street.cops)
+            launch(false)
+            ui:message((kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0),4,now)
+        end
+    end)
+end
+player:GetAttributeChangedSignal("OnFoot"):Connect(function() setFoot(player:GetAttribute("OnFoot")==true) end)
+-- Police cars: driven by the same physics as the player, steered over the Midtown grid.
+local grid={xs={},zs={}}
+for _,e in ipairs(R.links) do
+    if math.abs(e.dx)<.01 then grid.xs[#grid.xs+1]={x=e.a.x,z0=math.min(e.a.z,e.b.z),z1=math.max(e.a.z,e.b.z)}
+    elseif math.abs(e.dz)<.01 then grid.zs[#grid.zs+1]={z=e.a.z,x0=math.min(e.a.x,e.b.x),x1=math.max(e.a.x,e.b.x)} end
+end
+local function waypoint(px,pz,tx,tz)
+    -- Manhattan steering: stay on the avenue/street we are on, turn at the crossing nearest the target.
+    local e=R.near(px,pz)
+    if not e then return tx,tz end
+    if math.abs(e.dx)<.2 then -- on an avenue (north-south)
+        local best,bz=nil,1e9
+        for _,s in ipairs(grid.zs) do
+            if e.a.x>=s.x0-5 and e.a.x<=s.x1+5 and math.abs(s.z-tz)<bz then best,bz=s,math.abs(s.z-tz) end
+        end
+        if best and math.abs(pz-best.z)>30 then return e.a.x,best.z end
+        return tx,best and best.z or tz
+    else
+        local best,bx=nil,1e9
+        for _,s in ipairs(grid.xs) do
+            if e.a.z>=s.z0-5 and e.a.z<=s.z1+5 and math.abs(s.x-tx)<bx then best,bx=s,math.abs(s.x-tx) end
+        end
+        if best and math.abs(px-best.x)>30 then return best.x,e.a.z end
+        return best and best.x or tx,tz
+    end
+end
+local copSpec=setmetatable({top=300,accel=50,grip=1.08},{__index=Motors[3]})
+local function spawnCop(tx,tz)
+    local best,bd=nil,0
+    for _=1,12 do
+        local s=grid.xs[math.random(#grid.xs)]
+        local z=math.clamp(tz+(math.random()<.5 and -1 or 1)*math.random(240,420),s.z0+20,s.z1-20)
+        local d=(s.x-tx)^2+(z-tz)^2
+        if d>180^2 and d<600^2 and (not best or math.abs(d-330^2)<bd) then best,bd={x=s.x,z=z},math.abs(d-330^2) end
+    end
+    if not best then return end
+    local yaw=math.atan2(tx-best.x,-(tz-best.z))
+    local cv=D.start({x=best.x,y=0,z=best.z,yaw=yaw})
+    local m=G.trafficModel and G.trafficModel("gourami_lod",0x15181F,.92)
+    if not m then return end
+    local box,size=m:GetBoundingBox()
+    local base=m:GetPivot()
+    local rel=base:ToObjectSpace(box)
+    local lights={}
+    for i,col in ipairs({Color3.fromRGB(255,40,40),Color3.fromRGB(40,90,255)}) do
+        local p=Instance.new("Part")
+        p.Anchored=true p.CanCollide=false p.CanQuery=false p.CastShadow=false p.Material=Enum.Material.Neon
+        p.Size=Vector3.new(1.3,.42,.9) p.Color=col p.Name="Bar"..i
+        p.CFrame=base*rel*CFrame.new(i==1 and -.8 or .8,size.Y/2+.12,.4)
+        local l=Instance.new("PointLight") l.Color=col l.Range=26 l.Brightness=0 l.Parent=p
+        p.Parent=m lights[i]={part=p,light=l}
+    end
+    local doors=Instance.new("Part")
+    doors.Anchored=true doors.CanCollide=false doors.CanQuery=false doors.Color=Color3.fromRGB(235,238,240)
+    doors.Size=Vector3.new(size.X+.06,1.5,4.6) doors.CFrame=base*rel*CFrame.new(0,-size.Y*.08,0) doors.Parent=m
+    m.Name="PoliceCar" m.Parent=scene
+    local siren=sound(1,8,.9,m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart"),true)
+    table.insert(street.cops,{v=cv,model=m,lights=lights,siren=siren,stuck=0,back=0,offset=m:GetPivot():Inverse()})
+end
+local function copsTick(dt,tx,tz,footOn)
+    local n=math.clamp(player:GetAttribute("Wanted") or 0,0,5)
+    if n~=street.stars then
+        street.stars=n
+        starLabel.Text=n>0 and (string.rep("★",n)..string.rep("☆",5-n)) or ""
+    end
+    local want=n==0 and 0 or math.min(n,G.quality<=2 and 2 or 4)
+    for i=#street.cops,1,-1 do
+        local cop=street.cops[i]
+        local d2=(cop.v.x-tx)^2+(cop.v.z-tz)^2
+        if i>want or d2>900^2 or cop.lost then
+            cop.model:Destroy() table.remove(street.cops,i)
+        end
+    end
+    if #street.cops<want and now>street.spawnAt then street.spawnAt=now+3 spawnCop(tx,tz) end
+    local near=false
+    for _,cop in ipairs(street.cops) do
+        local cv=cop.v
+        local dx,dz=tx-cv.x,tz-cv.z
+        local dist=math.sqrt(dx*dx+dz*dz)
+        local gx,gz=tx,tz
+        if dist>150 then gx,gz=waypoint(cv.x,cv.z,tx,tz) end
+        local turn=D.turn(math.atan2(gx-cv.x,-(gz-cv.z))-cv.yaw)
+        local target=(footOn and dist<30) and 0 or math.max(40,170-math.min(120,math.abs(turn)*300))
+        if dist<70 and not footOn then target=math.max(target,math.abs(v.speed)+25) end
+        local gas=math.clamp((target-cv.speed)/8,-1,1)
+        local steer=math.clamp(turn*4.2,-1,1)
+        if cop.back>0 then cop.back-=dt gas=-1 steer=-steer
+        elseif math.abs(cv.speed)<3 and gas>.3 then cop.stuck+=dt if cop.stuck>1.4 then cop.back=1.1 cop.stuck=0 end
+        else cop.stuck=0 end
+        local steps=math.max(1,math.floor(dt*90+.5))
+        for _=1,steps do
+            if not D.step(R,copSpec,cv,gas,steer,false,dt/steps) then cop.lost=true break end
+        end
+        -- Rams: the player car takes the hit through the normal crash model.
+        if not footOn and v.cool<=0 and dist<26 then
+            local a={x=cv.x,y=cv.y,z=cv.z,yaw=cv.yaw,velocity=cv.speed,cool=0}
+            if D.contact(v,a,0,0) then cv.speed=cv.speed*.35 end
+        end
+        local flash=math.floor(now*6)%2
+        cop.lights[1].part.Transparency=flash==0 and 0 or .7 cop.lights[1].light.Brightness=flash==0 and 3 or 0
+        cop.lights[2].part.Transparency=flash==1 and 0 or .7 cop.lights[2].light.Brightness=flash==1 and 3 or 0
+        cop.model:PivotTo(C(cv.x,cv.y+.055,cv.z)*A(0,-cv.yaw,0)*A(math.atan(cv.grade),0,0))
+        if dist<240 then near=true end
+        if dist<(footOn and 22 or 16) and math.abs(footOn and 0 or v.speed)<4 then street.bustTimer+=dt/#street.cops end
+    end
+    if not near then street.bustTimer=math.max(0,street.bustTimer-dt) end
+    if near and now-street.seenAt>2 then street.seenAt=now footRemote:FireServer("seen") end
+    if street.bustTimer>3 then street.bustTimer=0 footRemote:FireServer("bust") end
+end
+local function streetTick(dt)
+    local onFoot=street.on
+    local held=pistolTool()
+    local touch=input.TouchEnabled
+    exitButton.Visible=ready and not garage and not visiting and (onFoot or math.abs(v.speed)<4) and not trial.active and not trial.bench
+    exitButton.Text=onFoot and (touch and "В МАШИНУ" or "В МАШИНУ   H") or (touch and "ВЫЙТИ" or "ВЫЙТИ   H")
+    gunButton.Visible=onFoot
+    gunButton.Text=held and (touch and "УБРАТЬ" or "УБРАТЬ   Q") or (touch and "ПИСТОЛЕТ" or "ПИСТОЛЕТ   Q")
+    fireButton.Visible=onFoot and held~=nil and touch
+    local tx,tz=v.x,v.z
+    if onFoot then local _,hrp=character() if hrp then tx,tz=hrp.Position.X,hrp.Position.Z end end
+    if not garage then copsTick(dt,tx,tz,onFoot) end
+end
 local function render(delta)
     if not ready then return end
     local wasVisiting=visiting
     visiting=shops(v,math.min(delta,.12),not garage and not trial.active and not trial.bench)
-    if not (garage and G.studio) then crowds(v,math.min(delta,.12),not (garage or visiting or trial.bench)) end
+    local walker=v
+    if street.on then
+        local _,hrp=character()
+        if hrp then walker=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end
+    end
+    if not (garage and G.studio) then crowds(walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
+    streetTick(math.min(delta,.06))
+    if street.on then
+        local _,hrp=character()
+        v.speed=0
+        flow.protect=flow.time+.2
+        flow:update(v,math.min(delta,.06),false,D,index,palette[paint])
+        if hrp and os.clock()>=(G.shopTick or 0) then
+            G.shopTick=os.clock()+.18
+            show(hrp.Position.X,hrp.Position.Z,false)
+        end
+        pcall(mix.tick,mix,spec,v,delta,cameraMode==3,true)
+        return
+    end
     if visiting then
         v.speed=0
         if not wasVisiting then table.clear(down) drag=nil end
@@ -9802,10 +10246,10 @@ local function render(delta)
         emitter.Rate=(G.effects and not rig.gone[i*2] and G.quality>1) and v.slide*23 or 0
         rig.traces[i].Enabled=not rig.gone[i*2] and (v.slide>.41 or v.abs)
     end
-    if G.debugModel and (G.frameId~=v.frame or G.serial~=v.serial or not G.skeleton) then
+    if G.debugModel and (G.frameId~=v.frame or G.serial~=v.serial or not G.wireView) then
         G.debugModel:Destroy() G.debugModel=nil
     end
-    if G.skeleton then
+    if G.wireView then
         if not G.debugModel then
             local m=G.root(workspace,"Structure")
             G.debugModel=m G.frameId=v.frame G.serial=v.serial
