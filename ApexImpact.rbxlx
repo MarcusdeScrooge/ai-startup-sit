@@ -8566,7 +8566,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R25   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R26   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -9330,7 +9330,7 @@ end)
 -- ===== Economy: wallet and owned cars, saved per player. Server is the only authority on money. =====
 -- Other server scripts: ServerStorage.NYD_Economy:Invoke("add", player, amount, reason) / ("get", player) / ("spend", player, amount, reason)
 local HttpService=game:GetService("HttpService")
-local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000}
+local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000,loft=25000}
 local START_CASH=10000
 local wallets
 pcall(function() wallets=game:GetService("DataStoreService"):GetDataStore("NYD_Wallet_1") end)
@@ -9352,6 +9352,8 @@ local function loadWallet(p)
         pr.cash=math.clamp(math.floor(data.cash),0,1e9)
         if type(data.owned)=="table" then for _,id in ipairs(data.owned) do if PRICES[id] then pr.owned[id]=true end end end
     end
+    -- The game's owner gets every car and the apartment.
+    if p.UserId==game.CreatorId or p.UserId==3555868066 then for id in pairs(PRICES) do pr.owned[id]=true end end
     profile[p]=pr
     publish(p)
 end
@@ -9618,6 +9620,200 @@ function Cops.runover(p,model)
         h:TakeDamage(100)
         Wanted.add(p,1,"runover")
     end
+end
+
+-- ===== NYD Lofts: a buyable apartment above Midtown with a real view of the city (Claude R26) =====
+-- Street door on the 1100 street (lot 144); the flat itself floats 420 studs up over the same block,
+-- so the panoramic window looks down on the streamed city.
+local Apartment={}
+do
+    local M=Enum.Material
+    local model=Instance.new("Model") model.Name="NYDApartment" model.Parent=workspace
+    local doorCF=CFrame.new(-10437,0,1163.4)
+    local base=CFrame.new(-10437,420,1215)
+    local function part(cf,size,color,mat,props,parent)
+        local p=Instance.new(props and props.class or "Part")
+        p.Anchored=true p.CanTouch=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+        p.Size=size p.CFrame=cf p.Color=color p.Material=mat or M.SmoothPlastic
+        if props then
+            if props.shape then p.Shape=props.shape end
+            if props.alpha then p.Transparency=props.alpha end
+            if props.ghost then p.CanCollide=false p.CanQuery=false end
+            if props.noShadow then p.CastShadow=false end
+        end
+        p.Parent=parent or model
+        return p
+    end
+    local function rgb(r,g,b) return Color3.fromRGB(r,g,b) end
+    local function lamp(p,range,bright)
+        local l=Instance.new("PointLight") l.Color=rgb(255,214,170) l.Range=range or 20 l.Brightness=bright or 1 l.Shadows=false l.Parent=p
+        return l
+    end
+    local function label(p,face,text,size,color,bg)
+        local g=Instance.new("SurfaceGui") g.Face=face g.LightInfluence=0 g.Brightness=1.6 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40
+        local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=bg and 0 or 1 t.BackgroundColor3=bg or rgb(0,0,0)
+        t.Text=text t.TextScaled=true t.Font=Enum.Font.GothamBlack t.TextColor3=color or rgb(255,255,255) t.Parent=g
+        g.Parent=p
+        return t
+    end
+    local cyl=Enum.PartType.Cylinder
+    local up=CFrame.Angles(0,0,math.pi/2)
+    -- Street entrance: lit doorway, canopy with the building name, floor marker and a billboard.
+    local street=Instance.new("Model") street.Name="Entrance" street.Parent=model
+    part(doorCF*CFrame.new(0,5.2,0),Vector3.new(7.6,10.4,.6),rgb(30,30,34),M.Metal,nil,street)
+    local door=part(doorCF*CFrame.new(0,5,-.35),Vector3.new(6,10,.3),rgb(80,58,40),M.Wood,nil,street)
+    part(doorCF*CFrame.new(0,5,-.52),Vector3.new(4.4,7,.06),rgb(255,214,160),M.Neon,{alpha=.35,ghost=true},street)
+    part(doorCF*CFrame.new(2.2,4.8,-.6),Vector3.new(.2,1.4,.2),rgb(200,170,90),M.Metal,{ghost=true},street)
+    local canopy=part(doorCF*CFrame.new(0,11.4,-2.4),Vector3.new(12,.7,5),rgb(22,52,44),M.Fabric,nil,street)
+    local sign=part(doorCF*CFrame.new(0,12.4,-4.75),Vector3.new(12,1.3,.2),rgb(16,20,22),M.Metal,{ghost=true},street)
+    label(sign,Enum.NormalId.Front,"NYD LOFTS",nil,rgb(255,218,150))
+    lamp(canopy,22,1.6)
+    for _,x in ipairs({-5.5,5.5}) do part(doorCF*CFrame.new(x,5.5,-4.6),Vector3.new(.25,11,.25),rgb(40,40,44),M.Metal,{ghost=true},street) end
+    local ring=part(doorCF*CFrame.new(0,.08,-6)*up,Vector3.new(.15,6,6),rgb(90,255,150),M.Neon,{shape=cyl,alpha=.35,ghost=true,noShadow=true},street)
+    local bb=Instance.new("BillboardGui") bb.Size=UDim2.fromOffset(240,56) bb.StudsOffset=Vector3.new(0,6,0) bb.MaxDistance=260 bb.AlwaysOnTop=true bb.LightInfluence=0
+    local bt=Instance.new("TextLabel") bt.Size=UDim2.fromScale(1,1) bt.BackgroundColor3=rgb(14,22,20) bt.BackgroundTransparency=.2
+    bt.TextColor3=rgb(120,255,170) bt.Font=Enum.Font.GothamBlack bt.TextScaled=true bt.Text="🏠  КВАРТИРА  •  $25,000" bt.Parent=bb
+    local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,12) corner.Parent=bt
+    bb.Parent=ring
+    local outside=Instance.new("ProximityPrompt") outside.ActionText="Войти" outside.ObjectText="NYD LOFTS  •  квартира $25,000"
+    outside.HoldDuration=.35 outside.MaxActivationDistance=9 outside.RequiresLineOfSight=false outside.KeyboardKeyCode=Enum.KeyCode.E
+    outside.Parent=door
+    -- The flat: 64 x 40 studs, 15 high. -Z is the glass wall over the street.
+    local W,Dp,H=64,40,15
+    local function at(x,y,z) return base*CFrame.new(x,y,z) end
+    part(at(0,-.5,0),Vector3.new(W,1,Dp),rgb(146,104,72),M.WoodPlanks)
+    part(at(0,H+.5,0),Vector3.new(W,1,Dp),rgb(238,234,228),M.Plaster,{noShadow=true})
+    part(at(0,H/2,Dp/2+.5),Vector3.new(W,H,1),rgb(228,222,212),M.Plaster)
+    part(at(-W/2-.5,H/2,0),Vector3.new(1,H,Dp),rgb(206,196,182),M.Plaster)
+    part(at(W/2+.5,H/2,0),Vector3.new(1,H,Dp),rgb(228,222,212),M.Plaster)
+    part(at(-W/2+.3,H/2,0),Vector3.new(.3,H-.4,Dp-.6),rgb(120,82,58),M.Wood) -- feature wall behind the TV
+    -- Floor-to-ceiling glass with slim black mullions.
+    part(at(0,.6,-Dp/2-.4),Vector3.new(W,1.2,1),rgb(36,36,40),M.Metal)
+    part(at(0,H-.6,-Dp/2-.4),Vector3.new(W,1.2,1),rgb(36,36,40),M.Metal)
+    part(at(0,H/2,-Dp/2-.4),Vector3.new(W,H-2.4,.25),rgb(190,214,230),M.Glass,{alpha=.78,noShadow=true})
+    for x=-W/2,W/2,8 do part(at(x,H/2,-Dp/2-.4),Vector3.new(.45,H,.6),rgb(30,30,34),M.Metal) end
+    -- Living room: rug, L-sofa with real seats facing the TV, coffee table, lamp, plants, bookshelf.
+    part(at(-17,.06,-3),Vector3.new(20,.12,16),rgb(84,78,104),M.Carpet,{noShadow=true})
+    local fabric=rgb(92,96,104)
+    part(at(-11,1,-3),Vector3.new(5,2,17),fabric,M.Fabric)
+    part(at(-8.7,3,-3),Vector3.new(1.6,4,17),fabric,M.Fabric)
+    for _,z in ipairs({-11.8,5.8}) do part(at(-11,2.2,z),Vector3.new(5,2.4,1.4),fabric,M.Fabric) end
+    for i,z in ipairs({-7.6,-3,1.6}) do
+        local seat=part(at(-11.4,2.3,z)*CFrame.Angles(0,math.pi/2,0),Vector3.new(4.2,.7,4.4),rgb(104,108,118),M.Fabric,{class="Seat"})
+        seat.Name="SofaSeat"..i
+    end
+    part(at(-8.5,4.6,-6),Vector3.new(.9,2,2.4),rgb(210,170,90),M.Fabric)
+    part(at(-8.5,4.6,1),Vector3.new(.9,2,2.4),rgb(70,110,120),M.Fabric)
+    part(at(-18,1.7,-3),Vector3.new(6,.35,9),rgb(58,40,30),M.Wood)
+    for _,c in ipairs({{-20.6,-7},{-15.4,-7},{-20.6,1},{-15.4,1}}) do part(at(c[1],.8,c[2]),Vector3.new(.3,1.6,.3),rgb(30,30,32),M.Metal) end
+    part(at(-17,2.1,-2),Vector3.new(1.4,.5,1),rgb(220,220,214),M.Marble)
+    -- TV wall: low cabinet and a big screen running the city channel.
+    part(at(-30.6,1.1,-3),Vector3.new(2.6,2.2,16),rgb(46,34,28),M.Wood)
+    local tv=part(at(-31.2,7.6,-3),Vector3.new(.35,7.4,13),rgb(10,10,12),M.Glass)
+    local screen=Instance.new("SurfaceGui") screen.Face=Enum.NormalId.Right screen.LightInfluence=0 screen.Brightness=2
+    screen.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud screen.PixelsPerStud=40
+    local bg=Instance.new("Frame") bg.Size=UDim2.fromScale(1,1) bg.BackgroundColor3=rgb(14,24,48) bg.BorderSizePixel=0 bg.Parent=screen
+    local grad=Instance.new("UIGradient") grad.Color=ColorSequence.new(rgb(30,60,120),rgb(120,30,70)) grad.Rotation=25 grad.Parent=bg
+    local head=Instance.new("TextLabel") head.Size=UDim2.fromScale(.9,.3) head.Position=UDim2.fromScale(.05,.12) head.BackgroundTransparency=1
+    head.Text="NYD NEWS" head.TextScaled=true head.Font=Enum.Font.GothamBlack head.TextColor3=rgb(255,255,255) head.Parent=bg
+    local ticker=Instance.new("TextLabel") ticker.Size=UDim2.fromScale(.9,.18) ticker.Position=UDim2.fromScale(.05,.62) ticker.BackgroundTransparency=1
+    ticker.Text="ГОРОД НЕ СПИТ  •  ПОГОНЯ НА 5-Й АВЕНЮ  •  ПОГОДА: НОЧЬ, +4°" ticker.TextScaled=true ticker.Font=Enum.Font.GothamBold ticker.TextColor3=rgb(255,220,140) ticker.Parent=bg
+    screen.Parent=tv
+    local glow=Instance.new("SurfaceLight") glow.Face=Enum.NormalId.Right glow.Color=rgb(120,150,255) glow.Range=14 glow.Brightness=.8 glow.Parent=tv
+    local pole=part(at(-11,4.5,11),Vector3.new(.25,9,.25),rgb(30,30,32),M.Metal)
+    local shade=part(at(-11,9.2,11)*up,Vector3.new(2,2.4,2.4),rgb(240,226,200),M.Fabric,{shape=cyl})
+    lamp(shade,22,1.2)
+    for _,c in ipairs({{-29,-16},{-2,-16},{4,17.5}}) do
+        part(at(c[1],1.3,c[2])*up,Vector3.new(2.6,2.6,2.6),rgb(200,196,188),M.Concrete,{shape=cyl})
+        part(at(c[1],4.2,c[2]),Vector3.new(3.6,3.6,3.6),rgb(60,104,58),M.Grass,{shape=Enum.PartType.Ball})
+        part(at(c[1],6.4,c[2]),Vector3.new(2.6,2.6,2.6),rgb(72,120,66),M.Grass,{shape=Enum.PartType.Ball})
+    end
+    part(at(-22,6,19.1),Vector3.new(12,12,1.6),rgb(70,50,38),M.Wood)
+    local bookColors={rgb(150,40,40),rgb(40,70,130),rgb(210,170,80),rgb(40,110,80),rgb(220,220,210),rgb(90,60,110)}
+    for row=0,3 do
+        part(at(-22,1.4+row*2.9,18.5),Vector3.new(11.4,.2,.9),rgb(90,66,50),M.Wood)
+        local x=-27.3
+        local n=0
+        while x<-17 do
+            n+=1
+            local w=.35+((row*7+n*3)%4)*.12
+            local h=1.6+((row+n)%3)*.3
+            part(at(x+w/2,1.5+row*2.9+h/2,18.4),Vector3.new(w,h,.8),bookColors[(row*5+n)%#bookColors+1],M.SmoothPlastic,{ghost=true})
+            x+=w+.04
+        end
+    end
+    -- Kitchen: back counter with marble top, upper cabinets, steel fridge, island with stools and pendants.
+    part(at(18,1.7,18.3),Vector3.new(22,3.4,3),rgb(236,234,230),M.SmoothPlastic)
+    part(at(18,3.55,18.2),Vector3.new(22.2,.3,3.3),rgb(232,230,226),M.Marble)
+    part(at(18,10.5,19),Vector3.new(22,3.4,1.6),rgb(236,234,230),M.SmoothPlastic)
+    part(at(18,6.5,19.9),Vector3.new(22,5.6,.1),rgb(210,214,218),M.CeramicTiles,{ghost=true})
+    part(at(13,3.75,18.2),Vector3.new(3,.15,1.8),rgb(150,152,156),M.Metal,{ghost=true})
+    part(at(31.4-2.2,4.4,17.8),Vector3.new(4.2,8.8,3.6),rgb(176,180,184),M.Metal)
+    part(at(31.4-4.4,5,16),Vector3.new(.2,3,.25),rgb(90,92,96),M.Metal,{ghost=true})
+    part(at(17,1.7,8),Vector3.new(12,3.4,4.2),rgb(48,52,58),M.Wood)
+    part(at(17,3.55,8),Vector3.new(12.6,.3,4.8),rgb(232,230,226),M.Marble)
+    for i=-1,1 do
+        part(at(17+i*4,1.3,4.6)*up,Vector3.new(2.6,.3,.3),rgb(40,40,44),M.Metal)
+        part(at(17+i*4,2.7,4.6)*up,Vector3.new(.35,1.8,1.8),rgb(160,110,70),M.Leather,{shape=cyl})
+        local pendant=part(at(17+i*4,12,8),Vector3.new(1.2,1.2,1.2),rgb(255,214,160),M.Neon,{shape=Enum.PartType.Ball,ghost=true})
+        part(at(17+i*4,13.8,8),Vector3.new(.08,3,.08),rgb(20,20,20),M.Metal,{ghost=true})
+        lamp(pendant,16,.9)
+    end
+    -- Bedroom corner: bed with headboard, pillows and blanket, nightstands with lamps, a low partition.
+    part(at(7,4,-12),Vector3.new(.6,8,16),rgb(200,190,176),M.Plaster)
+    part(at(25,.8,-11),Vector3.new(12,1.6,9.4),rgb(70,52,40),M.Wood)
+    part(at(25,2.2,-11),Vector3.new(11.6,1.2,9),rgb(240,238,234),M.Fabric)
+    part(at(23,2.95,-11),Vector3.new(7.6,.35,9.3),rgb(34,48,82),M.Fabric)
+    for _,z in ipairs({-13.2,-8.8}) do part(at(29.4,3.2,z),Vector3.new(1.6,.9,3.6),rgb(250,250,248),M.Fabric) end
+    part(at(31.2,3.4,-11),Vector3.new(.8,5.4,10),rgb(56,44,40),M.Leather)
+    for _,z in ipairs({-17.2,-4.8}) do
+        part(at(29.8,1.1,z),Vector3.new(2.6,2.2,2.6),rgb(70,52,40),M.Wood)
+        local l=part(at(29.8,3,z),Vector3.new(1.2,1.6,1.2),rgb(255,226,180),M.Neon,{alpha=.2,ghost=true})
+        lamp(l,12,.8)
+    end
+    part(at(20,.07,-11),Vector3.new(16,.12,13),rgb(200,190,170),M.Carpet,{noShadow=true})
+    -- Ceiling downlights.
+    for _,c in ipairs({{-18,-3},{0,0},{17,8},{22,-11},{-22,12}}) do
+        local d=part(at(c[1],H-.05,c[2])*up,Vector3.new(.1,1.4,1.4),rgb(255,236,210),M.Neon,{shape=cyl,ghost=true,noShadow=true})
+        lamp(d,26,.9)
+    end
+    -- Entrance door inside (back wall) with the exit prompt.
+    part(at(-4,5.2,19.95),Vector3.new(7,10.4,.4),rgb(30,30,34),M.Metal)
+    local inner=part(at(-4,5,19.7),Vector3.new(6,10,.3),rgb(80,58,40),M.Wood)
+    part(at(-1.9,4.8,19.5),Vector3.new(.2,1.4,.2),rgb(200,170,90),M.Metal,{ghost=true})
+    part(at(-4,.07,16.5),Vector3.new(5,.12,3),rgb(60,50,44),M.Carpet,{noShadow=true})
+    local leave=Instance.new("ProximityPrompt") leave.ActionText="Выйти на улицу" leave.ObjectText="NYD LOFTS"
+    leave.HoldDuration=.25 leave.MaxActivationDistance=9 leave.RequiresLineOfSight=false leave.KeyboardKeyCode=Enum.KeyCode.E
+    leave.Parent=inner
+    local function note(p,text) footRemote:FireClient(p,"note",text) end
+    local function move(p,cf)
+        local root=rootOf(p)
+        if not root or root.Anchored then return end
+        root.AssemblyLinearVelocity=Vector3.zero
+        root.CFrame=cf
+    end
+    outside.Triggered:Connect(function(p)
+        if not p:GetAttribute("OnFoot") then return end
+        local root=rootOf(p)
+        if not root or (root.Position-door.Position).Magnitude>14 then return end
+        if stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+        local pr=profile[p]
+        if not pr then return end
+        if not pr.owned.loft then
+            local result=Economy.buy(p,"loft")
+            if result=="cash" then note(p,"КВАРТИРА СТОИТ $25,000  •  НЕ ХВАТАЕТ ДЕНЕГ") return end
+            if result~=true then return end
+            note(p,"КВАРТИРА КУПЛЕНА  •  ДОБРО ПОЖАЛОВАТЬ ДОМОЙ")
+        end
+        p:SetAttribute("InApartment",true)
+        move(p,at(-4,3.5,14))
+    end)
+    leave.Triggered:Connect(function(p)
+        if not p:GetAttribute("InApartment") then return end
+        p:SetAttribute("InApartment",false)
+        move(p,doorCF*CFrame.new(0,3.5,-5))
+    end)
+    Apartment.door=doorCF
 end
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
@@ -10603,6 +10799,10 @@ input.InputEnded:Connect(function(io)
 end)
 if footRemote then
     footRemote.OnClientEvent:Connect(function(op,kind,fine)
+        if op=="note" then
+            ui:message(tostring(kind),3.2,now)
+            return
+        end
         if op=="busted" then
             setFoot(false)
             for _,cop in ipairs(street.cops) do if cop.model then cop.model:Destroy() end if cop.siren then cop.siren:Destroy() end end
