@@ -68,7 +68,7 @@ for _,entry in ipairs(R.places) do
 end
 assert(place.ServerScriptService.Apex.Cops.ClassName=="ModuleScript")
 local cops=readModule("Cops")
-assert(cops.count(0)==0 and cops.count(1)==2 and cops.count(2)==4 and cops.count(5)==8)
+assert(cops.count(0)==0 and cops.count(1)==2 and cops.count(2)==4 and cops.count(5)==6)
 assert(cops.chance(10)>cops.chance(80))
 local a={}
 assert(not cops.contact(a,10,1,true,true,6) and not cops.contact(a,11,1,true,true,6))

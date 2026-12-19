@@ -1388,6 +1388,33 @@ local function fling(p,frame,velocity,push,life)
     end)
     if Debris then Debris:AddItem(p,life) end
 end
+-- Torn panels: the skinned shell piece cannot leave its skeleton (it would hang in the air), so it is hidden
+-- and replaced by real painted sheet-metal pieces with the panel's size, colour and finish.
+local function panelChunks(p,frame,velocity,push,life)
+    if not workspace then return end
+    p.Transparency=1
+    p.CanCollide=false
+    local s=p.Size
+    local dims={s.X,s.Y,s.Z}
+    table.sort(dims)
+    local thin=math.clamp(dims[1]*.18,.08,.22)
+    local pieces=dims[3]>5 and 3 or 2
+    for i=1,pieces do
+        local c=Instance.new("Part")
+        c.Name="PanelPiece"
+        c.Size=Vector3.new(math.max(.4,dims[3]/pieces*(1+math.random()*.25)),thin,math.max(.4,dims[2]*(.75+math.random()*.3)))
+        c.Color=p.Color c.Material=Enum.Material.SmoothPlastic c.Reflectance=.12
+        c.TopSurface=Enum.SurfaceType.Smooth c.BottomSurface=Enum.SurfaceType.Smooth
+        local off=CFrame.new((i-(pieces+1)/2)*dims[3]/pieces*.8,0,0)
+        c.CFrame=p.CFrame*off*CFrame.Angles((math.random()-.5)*.6,(math.random()-.5)*.6,(math.random()-.5)*.6)
+        local edge=Instance.new("Part") -- dark underside so the pieces read as stamped steel
+        edge.Size=Vector3.new(c.Size.X*.96,.03,c.Size.Z*.96) edge.Color=Color3.fromRGB(40,40,42) edge.Material=Enum.Material.Metal
+        edge.CFrame=c.CFrame*CFrame.new(0,-thin/2-.016,0) edge.CanCollide=false edge.Massless=true edge.CanQuery=false
+        local w=Instance.new("WeldConstraint") w.Part0=c w.Part1=edge w.Parent=edge
+        edge.Parent=c
+        fling(c,frame,velocity,push*(.8+math.random()*.45),life)
+    end
+end
 -- Small shards thrown from the impact point: paint, trim and glass in proportion to the hit.
 function G.shards(frame,at,normal,velocity,paint,power,glassy)
     if not workspace or G.effects==false then return end
@@ -1449,13 +1476,10 @@ function G.wreckTraffic(obj,d,velocity,power,at)
                 local rule=TEAR[panel]
                 if rule and ch[rule[1]] >= rule[2]*.8 and not p:GetAttribute("Torn") then
                     p:SetAttribute("Torn",true)
-                    local piece=p:Clone()
-                    piece:SetAttribute("Panel",nil)
-                    p.Transparency=1
                     local out=p.CFrame.Position-frame.Position
                     out=Vector3.new(out.X,0,out.Z)
                     local push=(out.Magnitude>.1 and out.Unit or frame.LookVector)*(10+power*24)+Vector3.new(0,panel=="HD" and 17 or 7,0)
-                    fling(piece,frame,velocity,push,10)
+                    panelChunks(p,frame,velocity,push,12)
                 end
             elseif p:GetAttribute("Glass") then glassy=true end
         end
@@ -1707,9 +1731,8 @@ function G.importSkin(rig,s,color,kit)
                             k.gone=true
                             local out=(frame:VectorToWorldSpace(Vector3.new(c.X,0,c.Z))).Unit
                             local lift=k.e.panel=="HD" and Vector3.new(0,18,0) or Vector3.new(0,7,0)
-                            local detached=p
-                            detached.CFrame=frame*CFrame.new(d)*k.cf
-                            fling(detached,frame,velocity*.6,out*(10+power*22)+lift,25)
+                            p.CFrame=frame*CFrame.new(d)*k.cf
+                            panelChunks(p,frame,velocity*.6,out*(10+power*22)+lift,20)
                             G.shards(frame,c,Vector3.new(c.X>0 and 1 or c.X<0 and -1 or 0,.3,c.Z<0 and -1 or 1),velocity,self.paint,power,false)
                             table.insert(self.torn,k.e.panel)
                         else
@@ -7682,10 +7705,17 @@ local function model(G,id,paint)
     local taxi=paint==0xFFB520
     if G.trafficModel and id~=4 and id~=6 and id~=8 and id~=9 then
         -- High and Ultra: full detail cars with detachable panels; Low and Medium: light rigid bodies.
-        if not taxi and (G.quality or 2)>=3 then
-            local names={"civic_skin","m3_skin","challenger_skin","porsche911_skin","m3_skin","civic_skin","challenger_skin"}
-            local kitModel=G.trafficModel(names[id%#names+1],paint,1)
-            if kitModel then return kitModel end
+        if (G.quality or 2)>=3 then
+            -- Seven different bodies on High/Ultra; the yellow cab is the classic NYC taxi.
+            if taxi then
+                local cab=G.trafficModel("taxi",0xF2B30C,.96)
+                if cab then return cab end
+            else
+                local names={"civic_skin","gourami","m3_skin","challenger_skin","goblin","porsche911_skin","gourami","civic_skin","m3_skin"}
+                local name=names[id%#names+1]
+                local kitModel=G.trafficModel(name,paint,(name=="gourami" or name=="goblin") and .96 or 1)
+                if kitModel then return kitModel end
+            end
         end
         local kitModel=G.trafficModel(taxi and "taxi_lod" or "gourami_lod",taxi and 0xF2B30C or paint,.84)
         if kitModel then return kitModel end
@@ -8186,7 +8216,7 @@ return Flow
 -- Engine: five steady loops (idle and four rpm bands) cross-faded by rpm and pitched between bands.
 -- Impacts: layered metal/glass crashes in three weights, scrape and tyre loops, and exhaust pops.
 local Mixer={}
-local ENGINE=85936139521844 -- engine_bank_v2: loops 0-5.8 s, wind 6-10 s (old 5.8 s bank never loaded in game)
+local ENGINE=80754729768320 -- engine_bank_v2: loops 0-5.8 s, wind 6-10 s (old 5.8 s bank never loaded in game)
 local FX=93932483925239
 local BANDS={ -- start, length, fundamental (Hz) of each loop inside the engine bank
     {name="idle",at=0,len=2.12,f=48},
@@ -8663,7 +8693,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R29   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R30   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -8848,7 +8878,7 @@ return UI
       <Item class="ModuleScript" referent="NYDCops"><Properties><string name="Name">Cops</string><ProtectedString name="Source">-- Server-side foot patrol. Camera samples affect spawn placement only.
 local Cops={}
 local V,C=Vector3.new,CFrame.new
-function Cops.count(stars) return math.clamp(stars*2,0,8) end
+function Cops.count(stars) return math.clamp(stars*2,0,6) end
 function Cops.chance(distance) return math.clamp(.78-distance*.009,.12,.7) end
 function Cops.contact(a,t,stars,onFoot,visible,distance)
     if stars~=1 or not onFoot or not visible or distance&gt;6 then a.since=nil return false end
@@ -8878,7 +8908,7 @@ local function officer(players)
     d:Destroy()
     m.Name="Midtown Patrol" m:SetAttribute("Police",true)
     local h=m.Humanoid h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
-    h.WalkSpeed=21 h.BreakJointsOnDeath=false
+    h.WalkSpeed=15 h.BreakJointsOnDeath=false
     m.PrimaryPart=m.HumanoidRootPart
     mount(m,m.Head,C(0,.54,0),V(1.31,.37,1.24),navy)
     mount(m,m.Head,C(0,.4,-.64),V(1.24,.08,.56),dark)
@@ -9093,10 +9123,14 @@ function Cops.start(store)
             local arrived=p:GetAttribute("PatrolAt")
             local stamp=p:GetAttribute("PatrolTime") or 0
             local at
-            if typeof(arrived)=="Vector3" and workspace:GetServerTimeNow()-stamp&lt;25 and (arrived-target).Magnitude&lt;170 then
-                s.spawn=t+.6
-                at=arrived+V(math.random(-6,6),3.3,math.random(-6,6))
-            elseif t-s.since&gt;25 then
+            -- Exactly two officers step out of each patrol car that arrives.
+            if stamp~=s.carStamp then s.carStamp=stamp s.carBudget=2 end
+            if typeof(arrived)=="Vector3" and (s.carBudget or 0)&gt;0 and workspace:GetServerTimeNow()-stamp&lt;25 and (arrived-target).Magnitude&lt;170 then
+                s.spawn=t+.9
+                s.carBudget-=1
+                local side=s.carBudget==1 and -1 or 1
+                at=arrived+V(side*4.5,3.3,math.random(-2,2))
+            elseif t-s.since&gt;45 and #s&lt;math.min(count,stars) then
                 s.spawn=t+.53
                 at=spawnAt(p,target,root)
             end
@@ -9429,7 +9463,8 @@ end
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     {"civic_skin",83560679895517},{"m3_skin",125645714031705},{"challenger_skin",106666031554808},{"porsche911_skin",96914509256802},
-    {"taxi_lod",100653356966329},{"gourami_lod",118850934722749}}
+    {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
+    {"taxi",78637758534557},{"gourami",102760512352268},{"goblin",108694014779260}}
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
 shelf.Parent=game:GetService("ReplicatedStorage")
@@ -9456,7 +9491,7 @@ end)
 -- ===== Economy: wallet and owned cars, saved per player. Server is the only authority on money. =====
 -- Other server scripts: ServerStorage.NYD_Economy:Invoke("add", player, amount, reason) / ("get", player) / ("spend", player, amount, reason)
 local HttpService=game:GetService("HttpService")
-local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000,loft=25000,smg=3500,shotgun=5000,rifle=9000}
+local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000,loft=25000,studio=0,penthouse=150000,smg=3500,shotgun=5000,rifle=9000}
 local START_CASH=10000
 local wallets
 pcall(function() wallets=game:GetService("DataStoreService"):GetDataStore("NYD_Wallet_1") end)
@@ -9473,7 +9508,7 @@ end
 local function loadWallet(p)
     local data
     if wallets then pcall(function() data=wallets:GetAsync("u"..p.UserId) end) end
-    local pr={cash=START_CASH,owned={kanzo=true}}
+    local pr={cash=START_CASH,owned={kanzo=true,studio=true}}
     if type(data)=="table" and type(data.cash)=="number" then
         pr.cash=math.clamp(math.floor(data.cash),0,1e9)
         if type(data.owned)=="table" then for _,id in ipairs(data.owned) do if PRICES[id] then pr.owned[id]=true end end end
@@ -9861,11 +9896,12 @@ end
 -- Street door on the 1100 street (lot 144); the flat itself floats 420 studs up over the same block,
 -- so the panoramic window looks down on the streamed city.
 local Apartment={}
-do
+local function buildFlat(cfg)
     local M=Enum.Material
-    local model=Instance.new("Model") model.Name="NYDApartment" model.Parent=workspace
-    local doorCF=CFrame.new(-10437,0,1163.4)
-    local base=CFrame.new(-10437,420,1215)
+    local model=Instance.new("Model") model.Name="NYDApartment_"..cfg.id model.Parent=workspace
+    local doorCF=CFrame.new(cfg.x,0,1163.4)
+    local base=CFrame.new(cfg.x,cfg.y,1215)
+    local priceText=cfg.price>0 and ("$"..tostring(cfg.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or "БЕСПЛАТНО"
     local function part(cf,size,color,mat,props,parent)
         local p=Instance.new(props and props.class or "Part")
         p.Anchored=true p.CanTouch=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
@@ -9901,26 +9937,59 @@ do
     part(doorCF*CFrame.new(2.2,4.8,-.6),Vector3.new(.2,1.4,.2),rgb(200,170,90),M.Metal,{ghost=true},street)
     local canopy=part(doorCF*CFrame.new(0,11.4,-2.4),Vector3.new(12,.7,5),rgb(22,52,44),M.Fabric,nil,street)
     local sign=part(doorCF*CFrame.new(0,12.4,-4.75),Vector3.new(12,1.3,.2),rgb(16,20,22),M.Metal,{ghost=true},street)
-    label(sign,Enum.NormalId.Front,"NYD LOFTS",nil,rgb(255,218,150))
+    label(sign,Enum.NormalId.Front,cfg.title,nil,rgb(255,218,150))
     lamp(canopy,22,1.6)
     for _,x in ipairs({-5.5,5.5}) do part(doorCF*CFrame.new(x,5.5,-4.6),Vector3.new(.25,11,.25),rgb(40,40,44),M.Metal,{ghost=true},street) end
     local ring=part(doorCF*CFrame.new(0,.08,-6)*up,Vector3.new(.15,6,6),rgb(90,255,150),M.Neon,{shape=cyl,alpha=.35,ghost=true,noShadow=true},street)
     local bb=Instance.new("BillboardGui") bb.Size=UDim2.fromOffset(240,56) bb.StudsOffset=Vector3.new(0,6,0) bb.MaxDistance=260 bb.AlwaysOnTop=true bb.LightInfluence=0
     local bt=Instance.new("TextLabel") bt.Size=UDim2.fromScale(1,1) bt.BackgroundColor3=rgb(14,22,20) bt.BackgroundTransparency=.2
-    bt.TextColor3=rgb(120,255,170) bt.Font=Enum.Font.GothamBlack bt.TextScaled=true bt.Text="🏠  КВАРТИРА  •  $25,000" bt.Parent=bb
+    bt.TextColor3=rgb(120,255,170) bt.Font=Enum.Font.GothamBlack bt.TextScaled=true bt.Text="🏠  "..cfg.title.."  •  "..priceText bt.Parent=bb
     local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,12) corner.Parent=bt
     bb.Parent=ring
-    local outside=Instance.new("ProximityPrompt") outside.ActionText="Войти" outside.ObjectText="NYD LOFTS  •  квартира $25,000"
+    local outside=Instance.new("ProximityPrompt") outside.ActionText="Войти" outside.ObjectText=cfg.title.."  •  "..priceText
     outside.HoldDuration=.35 outside.MaxActivationDistance=9 outside.RequiresLineOfSight=false outside.KeyboardKeyCode=Enum.KeyCode.E
     outside.Parent=door
     -- The flat: 64 x 40 studs, 15 high. -Z is the glass wall over the street.
     local W,Dp,H=64,40,15
     local function at(x,y,z) return base*CFrame.new(x,y,z) end
-    part(at(0,-.5,0),Vector3.new(W,1,Dp),rgb(146,104,72),M.WoodPlanks)
+    part(at(0,-.5,0),Vector3.new(W,1,Dp),cfg.floor or rgb(146,104,72),cfg.floorMat or M.WoodPlanks)
     part(at(0,H+.5,0),Vector3.new(W,1,Dp),rgb(238,234,228),M.Plaster,{noShadow=true})
     part(at(0,H/2,Dp/2+.5),Vector3.new(W,H,1),rgb(228,222,212),M.Plaster)
     part(at(-W/2-.5,H/2,0),Vector3.new(1,H,Dp),rgb(206,196,182),M.Plaster)
-    part(at(W/2+.5,H/2,0),Vector3.new(1,H,Dp),rgb(228,222,212),M.Plaster)
+    if cfg.wing then
+        -- Penthouse: the east wall opens onto a second wing with a pool, a bar and a glass terrace edge.
+        part(at(W/2+.5,H/2,-Dp/2+6),Vector3.new(1,H,12),rgb(228,222,212),M.Plaster)
+        part(at(W/2+.5,H/2,Dp/2-10),Vector3.new(1,H,20),rgb(228,222,212),M.Plaster)
+        local X=W/2+24
+        part(at(X,-.5,0),Vector3.new(48,1,Dp),rgb(220,218,214),M.Marble)
+        part(at(X,H+.5,0),Vector3.new(48,1,Dp),rgb(238,234,228),M.Plaster,{noShadow=true})
+        part(at(X,H/2,Dp/2+.5),Vector3.new(48,H,1),rgb(40,44,50),M.Slate)
+        part(at(X+24.5,H/2,0),Vector3.new(1,H,Dp),rgb(190,214,230),M.Glass,{alpha=.75})
+        part(at(X,H/2,-Dp/2-.4),Vector3.new(48,H-2.4,.25),rgb(190,214,230),M.Glass,{alpha=.78,noShadow=true})
+        part(at(X,.6,-Dp/2-.4),Vector3.new(48,1.2,1),rgb(36,36,40),M.Metal)
+        -- Pool: tiled basin with glowing water.
+        part(at(X+4,.05,-4),Vector3.new(26,.1,16),rgb(210,220,226),M.CeramicTiles)
+        local water=part(at(X+4,.12,-4),Vector3.new(24,.14,14),rgb(40,170,220),M.Glass,{alpha=.25,ghost=true,noShadow=true})
+        local glow=Instance.new("SurfaceLight") glow.Face=Enum.NormalId.Top glow.Color=rgb(80,200,255) glow.Range=16 glow.Brightness=1.4 glow.Parent=water
+        for _,z in ipairs({-11.5,3.5}) do part(at(X+4,.4,z),Vector3.new(26,.8,1),rgb(235,235,232),M.Marble) end
+        for i=-1,1 do part(at(X-14,.9,-4+i*5),Vector3.new(5,.6,2.2),rgb(245,245,240),M.Fabric) end
+        -- Bar with stools and a lit shelf of bottles.
+        part(at(X+10,1.9,14),Vector3.new(16,3.8,3),rgb(30,30,34),M.Wood)
+        part(at(X+10,3.9,14),Vector3.new(16.4,.3,3.4),rgb(20,20,22),M.Marble)
+        local shelf=part(at(X+10,7,19.2),Vector3.new(14,4,1),rgb(40,30,24),M.Wood)
+        local l=Instance.new("SurfaceLight") l.Face=Enum.NormalId.Front l.Color=rgb(255,170,90) l.Range=10 l.Brightness=1.2 l.Parent=shelf
+        for i=0,10 do part(at(X+3.8+i*1.25,7.9,18.6),Vector3.new(.5,1.4,.5),({rgb(120,40,30),rgb(40,90,50),rgb(190,150,60),rgb(220,220,230)})[i%4+1],M.Glass,{ghost=true,shape=Enum.PartType.Cylinder}) end
+        for i=-2,2 do
+            part(at(X+10+i*3,1.4,11.5)*up,Vector3.new(2.8,.3,.3),rgb(40,40,44),M.Metal)
+            part(at(X+10+i*3,2.9,11.5)*up,Vector3.new(.35,1.8,1.8),rgb(20,20,22),M.Leather,{shape=cyl})
+        end
+        for _,c in ipairs({{X-8,10},{X+20,-14}}) do
+            local d=part(at(c[1],H-.05,c[2])*up,Vector3.new(.1,1.4,1.4),rgb(255,236,210),M.Neon,{shape=cyl,ghost=true,noShadow=true})
+            lamp(d,26,.9)
+        end
+    else
+        part(at(W/2+.5,H/2,0),Vector3.new(1,H,Dp),rgb(228,222,212),M.Plaster)
+    end
     part(at(-W/2+.3,H/2,0),Vector3.new(.3,H-.4,Dp-.6),rgb(120,82,58),M.Wood) -- feature wall behind the TV
     -- Floor-to-ceiling glass with slim black mullions.
     part(at(0,.6,-Dp/2-.4),Vector3.new(W,1.2,1),rgb(36,36,40),M.Metal)
@@ -10017,7 +10086,7 @@ do
     local inner=part(at(-4,5,19.7),Vector3.new(6,10,.3),rgb(80,58,40),M.Wood)
     part(at(-1.9,4.8,19.5),Vector3.new(.2,1.4,.2),rgb(200,170,90),M.Metal,{ghost=true})
     part(at(-4,.07,16.5),Vector3.new(5,.12,3),rgb(60,50,44),M.Carpet,{noShadow=true})
-    local leave=Instance.new("ProximityPrompt") leave.ActionText="Выйти на улицу" leave.ObjectText="NYD LOFTS"
+    local leave=Instance.new("ProximityPrompt") leave.ActionText="Выйти на улицу" leave.ObjectText=cfg.title
     leave.HoldDuration=.25 leave.MaxActivationDistance=9 leave.RequiresLineOfSight=false leave.KeyboardKeyCode=Enum.KeyCode.E
     leave.Parent=inner
     local function note(p,text) footRemote:FireClient(p,"note",text) end
@@ -10034,22 +10103,26 @@ do
         if stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         local pr=profile[p]
         if not pr then return end
-        if not pr.owned.loft then
-            local result=Economy.buy(p,"loft")
-            if result=="cash" then note(p,"КВАРТИРА СТОИТ $25,000  •  НЕ ХВАТАЕТ ДЕНЕГ") return end
+        if not pr.owned[cfg.id] then
+            local result=Economy.buy(p,cfg.id)
+            if result=="cash" then note(p,cfg.title.." СТОИТ "..priceText.."  •  НЕ ХВАТАЕТ ДЕНЕГ") return end
             if result~=true then return end
-            note(p,"КВАРТИРА КУПЛЕНА  •  ДОБРО ПОЖАЛОВАТЬ ДОМОЙ")
+            note(p,cfg.title.."  •  КУПЛЕНО  •  ДОБРО ПОЖАЛОВАТЬ ДОМОЙ")
         end
-        p:SetAttribute("InApartment",true)
+        p:SetAttribute("InApartment",cfg.id)
         move(p,at(-4,3.5,14))
     end)
     leave.Triggered:Connect(function(p)
-        if not p:GetAttribute("InApartment") then return end
+        if p:GetAttribute("InApartment")~=cfg.id then return end
         p:SetAttribute("InApartment",false)
         move(p,doorCF*CFrame.new(0,3.5,-5))
     end)
-    Apartment.door=doorCF
+    Apartment[cfg.id]=doorCF
 end
+-- Starter studio (everyone owns it), the loft, and a skyscraper penthouse with pool and bar.
+buildFlat({id="studio",title="NYD STUDIO",price=0,x=-9827,y=420,floor=Color3.fromRGB(150,146,140),floorMat=Enum.Material.Concrete})
+buildFlat({id="loft",title="NYD LOFTS",price=25000,x=-10437,y=420})
+buildFlat({id="penthouse",title="SKYLINE PENTHOUSE",price=150000,x=-9522,y=640,wing=true,floor=Color3.fromRGB(70,48,36),floorMat=Enum.Material.Wood})
 
 -- ===== Daily bonus and paycheck (Claude R27) =====
 local function daily(p)
