@@ -9,6 +9,7 @@ on:
       - '.github/upload_assets.py'
       - '.github/workflows/upload-assets.yml'
       - '.github/inspect_assets.py'
+      - '.github/asset_status.py'
       - '.github/inspect_asset.luau'
 
 permissions:
@@ -30,6 +31,11 @@ jobs:
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_ASSET_KEY || secrets.ROBLOX_API_KEY }}
         run: python3 .github/upload_assets.py
+      - name: Asset moderation status
+        if: always()
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_ASSET_KEY || secrets.ROBLOX_API_KEY }}
+        run: python3 .github/asset_status.py
       - name: Inspect manifest models on request
         if: contains(github.event.head_commit.message, '[inspect]')
         env:
