@@ -134,7 +134,7 @@ return {
         <Properties>
           <string name="Name">Region</string>
           <ProtectedString name="Source"><![CDATA[-- Heights and distances use studs. Bearings run clockwise from north (-Z).
-local R = {roads={},cells={},edges={},routes={},town={}, names={"МОСТ ВЕГА","ПЕРЕВАЛ ИНЕЙ","ПОРТ АВРОРА"}}
+local R = {roads={},cells={},edges={},routes={},town={}, names={"ПАРК-АВЕНЮ","КРОССТАУН","БРОДВЕЙ","КОЛЬЦО МИДТАУНА","ПЯТАЯ АВЕНЮ"}}
 local sin,cos,sqrt,clamp=math.sin,math.cos,math.sqrt,math.clamp
 local function cell(x,z) return math.floor(x/160)*1000+math.floor(z/160) end
 local function segment(a,b,kind,width,s)
@@ -203,34 +203,6 @@ local function addRoute(control,kind,step)
     R.roads[kind]=route
     return route
 end
-local pass=addRoute({
-    {0,0,0},{0,-1120,0},{0,-2110,0},{0,-2480,10},{325,-2700,35},
-    {935,-2760,47},{1480,-2600,65},{1910,-2700,82},{2180,-3060,121},
-    {2630,-3110,153},{2990,-2860,207},{3480,-2820,244},{3850,-2530,289},
-    {3850,-2150,310},{3610,-1960,326},{2950,-2070,352},{2690,-1870,379},
-    {2730,-1630,402},{3260,-1430,427},{3970,-1510,465},{4380,-1210,478},
-    {4430,-580,460},{4270,-115,421},{3820,180,379},{3310,140,347},
-    {2910,-220,310},{2410,-335,281},{2110,-100,258},{2110,240,233},
-    {2560,535,203},{3260,620,165},{3640,970,138},{3480,1360,112},
-    {3050,1480,84},{2530,1350,60},{2050,1040,24},{1630,960,4},{1240,960,0},{960,960,0}
-},1,49)
-local park=addRoute({
-    {-960,0,0},{-1350,0,0},{-1810,165,14},{-2110,600,42},{-2070,1070,48},
-    {-2240,1600,25},{-2120,2090,11},{-1650,2300,4},{-1050,2290,0},
-    {-600,2510,0},{-180,2490,0},{0,2240,0},{0,1920,0}
-},2,55)
-local function grid(x1,z1,x2,z2)
-    local a,b={x=x1,y=0,z=z1},{x=x2,y=0,z=z2}
-    local e=segment(a,b,0,36,0)
-    R.town[#R.town+1]=e
-end
-for n=0,4 do
-    for k=0,3 do
-        local u,v,w=n*480,k*480,k*480-960
-        grid(u-960,v,u-960,v+480)
-        grid(w,u,w+480,u)
-    end
-end
 function R.sample(route,s,offset)
     s=clamp(s,0,route.len)
     local low,hi=1,#route.segs
@@ -245,37 +217,6 @@ function R.sample(route,s,offset)
     return e.a.x+e.dx*(s-e.s)-dz*offset,e.a.y+(s-e.s)*e.grade,e.a.z+e.dz*(s-e.s)+dx*offset,math.atan2(dx,-dz),e.grade,e
 end
 local function pin(x,y,z,yaw) return {x=x,y=y,z=z,yaw=yaw} end
-local function course(num,start,finish,target)
-    local x,y,z,yaw=R.sample(pass,start,10)
-    local c={start=pin(x,y,z,yaw),gates={},target=target}
-    for s=start+340,finish-175,340 do
-        local px,py,pz,b=R.sample(pass,s,0)
-        table.insert(c.gates,pin(px,py,pz,b))
-    end
-    table.insert(c.gates,pin(R.sample(pass,finish,0)))
-    R.routes[num]=c
-end
-course(1,125,3730,30)
-course(2,3830,pass.len-130,151)
-local city={start=pin(-470,0,1680,0),gates={},target=157}
-local function urban(x,z,yaw) table.insert(city.gates,pin(x,0,z,math.rad(yaw))) end
-urban(-480,1050,0)
-urban(-480,509,0)
-urban(-180,480,90)
-urban(451,480,90)
-urban(480,36,0)
-urban(932,0,90)
-urban(960,835,180)
-urban(960,1412,180)
-urban(340,1440,-90)
-urban(-350,1440,-90)
-urban(-925,1440,-90)
-urban(-960,629,0)
-urban(-960,37,0)
-for s=200,park.len-80,310 do table.insert(city.gates,pin(R.sample(park,s,0))) end
-urban(0,1770,0)
-R.routes[3]=city
--- Local Manhattan grid, east = X, south = Z. Isolated from the legacy bay.
 R.origin=-9400
 local ny={
  {-1180,445},{-350,445},{680,445},{1620,445},{2210,445},{2520,510},{2710,760},
@@ -291,13 +232,12 @@ local function newYork()
     local c={start=pin(R.sample(loop,78,10)),gates={},target=155}
     for st=320,loop.len-200,275 do table.insert(c.gates,pin(R.sample(loop,st,0))) end
     table.insert(c.gates,pin(R.sample(loop,loop.len-45,0)))
-    R.routes[4]=c R.names[4]="МИДТАУН"
+    R.routes[4]=c c.loop=true
     for _,e in ipairs(loop.segs) do
         local k=e.a.post
         e.w=(k>=6 and k<=22) and 38 or (k>=31 and k<=37) and 23 or 32
-        e.tunnel=k==18 or k==19
         e.zone=k<=5 and "BILLIONAIRES’ ROW" or k<=11 and "FDR DRIVE" or k<=16 and "MIDTOWN  •  42 ST"
-            or e.tunnel and "WEST TUNNEL" or k<=23 and "WEST SIDE HWY" or k<=28 and "CENTRAL PARK S"
+            or k<=23 and "WEST SIDE HWY" or k<=28 and "CENTRAL PARK S"
             or k<=30 and "FIFTH AVENUE" or k<=37 and "CENTRAL PARK" or "CENTRAL PARK W"
     end
 end
@@ -313,45 +253,37 @@ local function road(x,z,u,w,name,width,bridge)
     e.zone=name e.bridge=bridge
     R.links[#R.links+1]=e
 end
-for _,a in ipairs({{-2010,"WEST SIDE",8650},{-640,"SIXTH AVENUE",5050},{170,"FIFTH AVENUE",5050},{810,"MADISON AVENUE",4250},{1200,"PARK AVENUE",5050},{1840,"THIRD AVENUE",7270}}) do
-    road(a[1],445,a[1],a[3],a[2])
+for _,a in ipairs({{-2010,"WEST SIDE"},{-640,"SIXTH AVENUE"},{170,"FIFTH AVENUE"},{810,"MADISON AVENUE"},{1200,"PARK AVENUE"},{1840,"THIRD AVENUE"}}) do
+    road(a[1],a[1]==-2010 and 0 or 445,a[1],4250,a[2])
 end
-for _,a in ipairs({{1100,"ROCKEFELLER PLAZA"},{1850,"TIMES SQUARE"},{2600,"MIDTOWN"},{4250,"EMPIRE STATE"},{5050,"UNION SQUARE"},{6040,"SOHO"},{6830,"CHINATOWN"},{7270,"CITY HALL"},{7950,"WALL STREET"},{8650,"BATTERY PARK"}}) do
-    local z=a[1]
-    road(-2010,z,z<3000 and 2750 or 2370,z,a[2],28)
+for _,a in ipairs({{1100,"ROCKEFELLER PLAZA"},{1850,"TIMES SQUARE"},{2600,"MIDTOWN"},{4250,"34 ST   •   EMPIRE STATE"}}) do
+    road(a[1]==4250 and -2010 or -2760,a[1],a[1]==4250 and 1840 or 2750,a[1],a[2],28)
 end
-road(-1380,1100,-1380,3370,"BROADWAY",31)
-road(-1380,3370,-640,5050,"BROADWAY",26)
-road(170,5050,170,8650,"BROADWAY",25)
-road(1200,5050,1200,6040,"FOURTH AVENUE",24)
-road(2370,3370,2370,8650,"FDR DRIVE",34)
-road(-640,5050,-640,8650,"WEST BROADWAY")
-road(4350,1100,4350,7950,"EAST RIVER WATERFRONT",32)
-road(5270,1100,5270,7950,"QUEENS • BROOKLYN",30)
-for j,r in ipairs({{1100,"QUEENSBORO BRIDGE"},{5050,"WILLIAMSBURG BRIDGE"},{6830,"MANHATTAN BRIDGE"},{7270,"BROOKLYN BRIDGE"}}) do
-    road(j==1 and 2750 or 2370,r[1],4350,r[1],r[2],33,j)
-    road(4350,r[1],5270,r[1],j==1 and "LONG ISLAND CITY" or j==2 and "WILLIAMSBURG" or "DUMBO")
+road(-1380,1100,-1380,4250,"BROADWAY",31)
+-- Four time trials on the same road network as the main loop.
+local function sprint(id,x,z,dx,dz,length,target)
+    local yaw=math.atan2(dx,-dz)
+    local c={start=pin(R.origin+x,0,z,yaw),gates={},target=target}
+    for i=1,math.ceil(length/295) do
+        local d=math.min(i*295,length)
+        table.insert(c.gates,pin(R.origin+x+d*dx,0,z+d*dz,yaw))
+    end
+    R.routes[id]=c
 end
-road(4350,7950,5270,7950,"BROOKLYN HEIGHTS")
-road(4350,2600,5270,2600,"LONG ISLAND CITY")
-road(4350,6040,5270,6040,"BROOKLYN WATERFRONT")
-road(-1510,-780,-1510,-4500,"RIVERSIDE DRIVE")
-road(1310,-990,1310,-4490,"HARLEM RIVER DRIVE")
-road(-1510,-2350,1310,-2350,"HARLEM")
-road(-1510,-3520,1310,-3520,"WASHINGTON HEIGHTS")
-road(-1510,-4500,1310,-4500,"HIGHBRIDGE")
-road(-1510,-3520,-3910,-3520,"GEORGE WASHINGTON BRIDGE",34,5)
-road(1310,-3520,3050,-3520,"MACOMBS DAM BRIDGE",29,6)
-road(3050,-3520,3050,-5440,"GRAND CONCOURSE")
-road(3050,-5440,4830,-5440,"THE BRONX")
-road(4830,-5440,4830,-3520,"MELROSE")
-road(4830,-3520,3050,-3520,"YANKEE STADIUM")
-road(4350,7950,4350,10300,"BROOKLYN WATERFRONT")
-road(4350,10300,1750,12300,"VERRAZZANO",34,7)
-road(1750,12300,-1330,12300,"ST GEORGE")
-road(-1330,12300,-1330,13800,"RICHMOND TERRACE")
-road(-1330,13800,1750,13800,"STATEN ISLAND")
-road(1750,13800,1750,12300,"NARROWS ROAD")
+sprint(1,1210,4100,0,-1,3530,30)
+sprint(2,-2550,1860,1,0,5150,42)
+sprint(3,-1370,4050,0,-1,2840,26)
+sprint(5,160,90,0,1,4020,34)
+-- The barrier rig still works in its original test coordinates.
+R.bench=pin(R.origin+1210,0,3160,0)
+R.testOffset=Vector3.new(R.origin+1200,0,3285)
+function R.testWall(v,D)
+    local o=R.testOffset
+    v.x-=o.X v.z-=o.Z
+    D.barrier(v)
+    v.x+=o.X v.z+=o.Z
+end
+R.bounds={west=-2940,east=2940,north=-1570,south=4520}
 R.places={}
 local function pinNY(title,borough,desc,x,z,b)
     local p=x and pin(R.origin+x,0,z,math.rad(b)) or R.routes[4].start
@@ -363,20 +295,31 @@ pinNY("Rockefeller Center","MANHATTAN","Ступенчатые башни у п�
 pinNY("Times Square","MANHATTAN","Световые экраны на Бродвее",-1370,2250,0)
 pinNY("Grand Central","MANHATTAN","Вокзал и аркады Парк-авеню",1210,2970,0)
 pinNY("Empire State","MANHATTAN","Шпиль над Пятой авеню",-360,4260,90)
-pinNY("SoHo","MANHATTAN","Лофты и галереи",-1300,6050,90)
-pinNY("Battery Park","MANHATTAN","Вид на гавань и остров Свободы",-650,8390,180)
-pinNY("Brooklyn Bridge","BROOKLYN","Каменные пилоны над Ист-Ривер",4210,7260,-90)
-pinNY("Long Island City","QUEENS","Стеклянный берег напротив Манхэттена",4360,1820,0)
-pinNY("Grand Concourse","BRONX","Жилые кварталы вдоль реки",3060,-3820,0)
-pinNY("St George","STATEN ISLAND","Южный берег и дорога к мосту",945,12290,-90)
+pinNY("Fifth Avenue","MIDTOWN","Бутики и кафе на Пятой",160,684,180)
+pinNY("Hudson Esplanade","MIDTOWN","Западная набережная",-2760,1510,0)
+pinNY("East River","MIDTOWN","Восточная набережная",2760,2010,180)
+pinNY("Bryant District","MIDTOWN","Шестая авеню",-650,2790,180)
+R.stores={}
+R.byLot={}
+local function store(lot,x,z,side,street,name,label,tint,kind)
+    local t=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,side*math.pi/2,0)
+    local id=#R.stores+1
+    local site={id=id,lot=lot,frame=t,name=name,label=label,tint=tint,kind=kind}
+    R.stores[id]=site R.byLot[lot]=site
+    pinNY(name,"МИДТАУН   /   ЗАВЕДЕНИЯ",label.."   •   вход с улицы",street+side*18,z+side*25,side==1 and 0 or 180)
+    R.places[#R.places].store=id
+end
+store(26,-704,1505,-1,-640,"NIGHT OWL","Маркет 24/7",0x238076,"market")
+store(46,229,678,1,170,"MORROW","Кофейня",0x995033,"coffee")
+store(50,111,1371,-1,170,"AURELLE","Ювелирный",0x314866,"gems")
+store(3,-1951,1357,1,-2010,"QUAY FUEL","Заправка",0xB34D29,"fuel")
+store(80,756,1963,-1,810,"SAGE RX","Аптека",0x17796B,"pharmacy")
+store(15,-1444,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger")
+store(105,1264,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
+store(131,1776,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
 function R.zone(e,t)
     if e.zone then return e.zone end
-    if e.k==0 then return "ПОРТ АВРОРА" end
-    if e.k==2 then return "МЫС КИПАРИСОВ" end
-    if e.s+t<2220 then return "МОСТ ВЕГА" end
-    if e.s+t<3720 then return "СЕВЕРНАЯ БУХТА" end
-    if e.a.y>382 then return "ПИК ОБЛАКОВ" end
-    return "ПЕРЕВАЛ ИНЕЙ"
+    return "MIDTOWN"
 end
 -- Collision and height index, derived from the same anchored geometry that is drawn.
 -- Car wheels query support independently. Road splines never correct a position.
@@ -4212,6 +4155,625 @@ end
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYDPeds"><Properties><string name="Name">Peds</string><ProtectedString name="Source">-- Shared R15 wardrobe. Clients own the walking actors and short-lived ragdolls.
+local Peds={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local actors=setmetatable({},{__mode="k"})
+local function bank()
+    return game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople")
+end
+function Peds.prepare()
+    if bank() then return end
+    local templates=Instance.new("Folder")
+    templates.Name="MidtownPeople"
+    templates.Parent=game:GetService("ReplicatedStorage")
+    local rng=Random.new()
+    local skin={0xEAB98D,0xC58D68,0x89543E,0xEACAA8,0xA3684A,0x754533}
+    local shirts={0x314251,0x775D4D,0x375850,0x8B4143,0xBDC5BC,0x515C78,0xC69B68}
+    local accessories={}
+    for _,kind in ipairs({"Hat","HairAccessory","Shirt","Pants","FaceAccessory"}) do
+        task.spawn(function()
+            pcall(function()
+                local p=CatalogSearchParams.new()
+                p.CreatorName="Roblox" p.MaxPrice=0 p.IncludeOffSale=false
+                p.AssetTypes={Enum.AvatarAssetType[kind]}
+                local list=game:GetService("AvatarEditorService"):SearchCatalogAsync(p):GetCurrentPage()
+                local ids={}
+                for _,item in ipairs(list) do
+                    if item.Price==0 and item.CreatorName=="Roblox" and item.Id then table.insert(ids,item.Id) end
+                end
+                if #ids&gt;0 then accessories[kind]=ids end
+            end)
+        end)
+    end
+    local function pick(key,default)
+        local a=accessories[key] or default
+        if a then return a[rng:NextInteger(1,#a)] end
+    end
+    local function rgb(c) return Color3.fromRGB(math.floor(c/65536),math.floor(c/256)%256,c%256) end
+    local players=game:GetService("Players")
+    for i=1,10 do
+        local d=Instance.new("HumanoidDescription")
+        local face=rgb(pick("",skin))
+        d.HeadColor=face d.LeftArmColor=face d.RightArmColor=face
+        d.TorsoColor=rgb(shirts[1+i%#shirts])
+        d.LeftLegColor=rgb(i%2==0 and 0x304353 or 0x322F36) d.RightLegColor=d.LeftLegColor
+        d.HeightScale=rng:NextNumber(.96,1.05) d.WidthScale=rng:NextNumber(.88,1)
+        if i%4==0 and accessories.Hat then d.HatAccessory=tostring(pick("Hat"))
+        else d.HairAccessory=tostring(pick("HairAccessory",{63690008,48474294,376526888,62241601})) end
+        if i%3==0 and accessories.FaceAccessory then d.FaceAccessory=tostring(pick("FaceAccessory")) end
+        d.Shirt=pick("Shirt",{382538503,398633812,144076358})
+        d.Pants=pick("Pants",{398633584,382537569})
+        local function create()
+            return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)
+        end
+        local ok,model=pcall(create)
+        if not ok then
+            d.HatAccessory="" d.HairAccessory="" d.FaceAccessory="" d.Shirt=0 d.Pants=0
+            ok,model=pcall(create)
+        end
+        d:Destroy()
+        if ok and model and model:FindFirstChild("HumanoidRootPart") then
+            local root=model.HumanoidRootPart
+            model.PrimaryPart=root
+            local h=model:FindFirstChildOfClass("Humanoid")
+            h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+            h.BreakJointsOnDeath=false h.RequiresNeck=false h.EvaluateStateMachine=false h.AutoRotate=false
+            for _,p in ipairs(model:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    p.Anchored=p==root p.CanCollide=false p.CanTouch=false p.CanQuery=true
+                    p.Massless=p~=root p.CastShadow=i%2==0
+                elseif p:IsA("LuaSourceContainer") then p:Destroy() end
+            end
+            model:SetAttribute("Lift",math.max(2.65,h.HipHeight+root.Size.Y*.5))
+            model.Name="Walker"..i model.Parent=templates
+        else warn("Midtown: R15 template unavailable",i) end
+        task.wait(.36)
+    end
+end
+local anims={walk=507777826,idle=507766666,sit=2506281703,run=507767714}
+function Peds.pose(model,action)
+    local a=actors[model]
+    if not a or a.down or action==a.current then return end
+    if a.current and a.tracks[a.current] then a.tracks[a.current]:Stop(.16) end
+    a.current=action
+    for _,joint in ipairs(a.arms) do
+        joint[1].C0=joint[2]*(action=="hands" and A(math.rad(150),0,joint[3]*.28) or
+            action=="cash" and A(1.42,0,joint[3]*.19) or C())
+    end
+    if not anims[action] then return end
+    if not a.tracks[action] then
+        local clip=Instance.new("Animation")
+        clip.AnimationId="rbxassetid://"..anims[action]
+        local ok,track=pcall(function() return a.animator:LoadAnimation(clip) end)
+        clip:Destroy()
+        if not ok then return end
+        track.Looped=true a.tracks[action]=track
+    end
+    a.tracks[action]:Play(.18,1,action=="walk" and .85 or 1)
+end
+function Peds.actor(parent,id,cf,action)
+    local shelf=bank()
+    if not shelf then return end
+    local options=shelf:GetChildren()
+    if #options==0 then return end
+    local model=options[1+(id-1)%#options]:Clone()
+    local h=model:FindFirstChildOfClass("Humanoid")
+    local root=model:FindFirstChild("HumanoidRootPart")
+    if not h or not root or not model:GetAttribute("Lift") then model:Destroy() return end
+    model.PrimaryPart=root
+    local anim=h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)
+    local a={animator=anim,arms={},tracks={}}
+    for _,part in ipairs(model:GetDescendants()) do
+        if part:IsA("Motor6D") and (part.Name=="LeftShoulder" or part.Name=="RightShoulder") then
+            table.insert(a.arms,{part,part.C0,part.Name=="LeftShoulder" and -1 or 1})
+        end
+    end
+    actors[model]=a
+    model:SetAttribute("Pedestrian",true)
+    model:PivotTo(cf*C(0,model:GetAttribute("Lift"),0))
+    model.Parent=parent
+    Peds.pose(model,action)
+    return model
+end
+local fallen=0
+function Peds.hit(model,impulse)
+    local a=actors[model]
+    if not a or a.down or not model.Parent then return false end
+    a.down=true
+    if fallen&gt;=5 then model:Destroy() return true end
+    fallen+=1
+    local root=model.PrimaryPart
+    local floor=Instance.new("Part")
+    floor.Name="RagdollFloor" floor.Anchored=true floor.Transparency=1
+    floor.CanQuery=false floor.CanTouch=false floor.Size=V(124,.35,124)
+    floor.CFrame=C(root.Position-V(0,model:GetAttribute("Lift")+.2,0))
+    floor.Parent=model
+    task.delay(4,function()
+        fallen-=1 actors[model]=nil model:Destroy()
+    end)
+    for _,track in pairs(a.tracks) do track:Stop(0) end
+    for _,j in ipairs(model:GetDescendants()) do
+        if j:IsA("Motor6D") and j.Part0 and j.Part1 and j.Part0~=root and j.Part1~=root then
+            local u,v=Instance.new("Attachment"),Instance.new("Attachment")
+            u.CFrame=j.C0 v.CFrame=j.C1 u.Parent=j.Part0 v.Parent=j.Part1
+            local joint=Instance.new("BallSocketConstraint")
+            joint.Attachment0=u joint.Attachment1=v joint.LimitsEnabled=true joint.UpperAngle=49
+            joint.TwistLimitsEnabled=true joint.TwistLowerAngle=-27 joint.TwistUpperAngle=27
+            joint.Parent=j.Part0
+            local no=Instance.new("NoCollisionConstraint")
+            no.Part0=j.Part0 no.Part1=j.Part1 no.Parent=j.Part0
+            j.Enabled=false
+        end
+    end
+    local velocity=typeof(impulse)=="Vector3" and impulse or V(0,5,0)
+    if velocity.Magnitude&gt;50 then velocity=velocity.Unit*50 end
+    for _,p in ipairs(model:GetChildren()) do
+        if p:IsA("BasePart") and p~=floor then
+            p.Anchored=false p.Massless=false p.CanCollide=p~=root
+            p.AssemblyLinearVelocity=velocity
+        end
+    end
+    return true
+end
+function Peds.crowd(G,R,parent)
+    local X=R.origin
+    local tracks={}
+    local function path(t,length,phase,seat)
+        tracks[#tracks+1]={cf=t,len=length,phase=phase,seat=seat}
+    end
+    for _,z in ipairs({0,445,1100,1850,2600,3370,4250}) do
+        for j=-11,11 do
+            local x=j*176
+            if (z&gt;0 or math.abs(x)&lt;1190) and (z~=445 or x&gt; -1150) then
+                for _,side in ipairs({-1,1}) do
+                    local center=z+side*(z==3370 and 48 or 42)
+                    local free=true
+                    for _,axis in ipairs({-2010,-1380,-640,170,810,1200,1840}) do
+                        if math.abs(x-axis)&lt;113 then free=false end
+                    end
+                    if free then path(C(X+x,.32,center)*A(0,math.pi/2,0),124) end
+                end
+            end
+        end
+    end
+    for _,x in ipairs({-2010,-1380,-640,170,810,1200,1840}) do
+        for _,z in ipairs({768,1260,1490,1680,2020,2250,2440,2770,3005,3200,3550,3760,4050}) do
+            if x~=-1380 or z&gt;1100 then
+                for _,side in ipairs({-1,1}) do path(C(X+x+side*(x==-1380 and 42 or 38),.36,z),157) end
+            end
+        end
+    end
+    for i=0,64,4 do
+        path(C(X-1380+i*40,.08,-158-46*math.sin(i*.27))*A(0,.28*math.cos(i*.27),0)*C(0,0,13),0,nil,true)
+    end
+    for _,signal in ipairs(G.crossings) do path(C(signal.x+37,.12,signal.z),82,signal.phase) end
+    local live,clock,refresh={},0,0
+    return function(v,dt,driving)
+        clock+=dt
+        local q=G.quality or 2
+        local budget=math.floor(({5,11,21,32})[q]*math.clamp(tonumber(G.pedestrians) or 1,0,1)+.5)
+        if clock&gt;=refresh then
+            refresh=clock+.38
+            local near={}
+            for i,t in ipairs(tracks) do
+                local p=t.cf.Position
+                local d=(p.X-v.x)^2+(p.Z-v.z)^2
+                if d&lt;(150+q*63)^2 and (t.ready or 0)&lt;clock then
+                    t.weight=d*(t.model and .78 or 1)*(t.seat and .53 or 1)
+                    t.id=i near[#near+1]=t
+                end
+            end
+            table.sort(near,function(a,b)return a.weight&lt;b.weight end)
+            local nextLive={}
+            for i=1,math.min(#near,budget) do nextLive[near[i]]=true end
+            for t in pairs(live) do
+                if not nextLive[t] and t.model then t.model:Destroy() t.model=nil t.flee=nil end
+            end
+            live=nextLive
+        end
+        local new=0
+        for t in pairs(live) do
+            local u=(clock*(4.4+t.id%4*.48)/math.max(1,t.len)+t.id*.618)%2
+            local action=t.seat and "sit" or "walk"
+            if t.phase then
+                local stage=(os.clock()+t.phase)%24
+                u=math.clamp((stage-12)/9,0,1)
+                if math.floor((os.clock()+t.phase)/24)%2==1 then u=2-u end
+                if u%1==0 then action="idle" end
+            end
+            local cf=t.cf*C(0,t.seat and -.64 or 0,(math.abs(1-u)-.5)*t.len)*A(0,u&gt;1 and math.pi or 0,0)
+            if t.flee then
+                local d=clock-t.flee
+                if d&gt;=3 then t.flee=nil t.ready=clock+2
+                    if t.model then t.model:Destroy() t.model=nil end
+                else cf=t.escape*C(0,0,-math.min(d,1.4)*10) action=d&lt;1.4 and "run" or "idle" end
+            end
+            if not t.model and (t.ready or 0)&lt;clock and new&lt;2 then
+                new+=1 t.model=Peds.actor(parent,t.id,cf,action)
+            end
+            if t.model then
+                local actor=actors[t.model]
+                if not actor or actor.down then t.model=nil t.ready=clock+10 t.flee=nil
+                else
+                    local p=cf.Position
+                    local rel=V(p.X-v.x,0,p.Z-v.z)
+                    if driving and math.abs(v.speed)&gt;7 and rel.Magnitude&lt;54 then
+                        local dir=V(math.sin(v.yaw),0,-math.cos(v.yaw))*math.sign(v.speed)
+                        local along=dir:Dot(rel)
+                        local side=rel-dir*along
+                        if math.abs(along)&lt;8.6 and side.Magnitude&lt;4.2 then
+                            Peds.hit(t.model,dir*math.min(39,math.abs(v.speed)*.43)+V(0,10,0))
+                            t.model=nil t.ready=clock+10 t.flee=nil
+                        elseif along&gt;0 and side.Magnitude&lt;13 and not t.flee and not t.seat then
+                            t.flee=clock t.escape=CFrame.lookAt(p,p+(side.Magnitude&gt;.2 and side or V(-dir.Z,0,dir.X)))
+                        end
+                    end
+                    if t.model then
+                        Peds.pose(t.model,action)
+                        t.model:PivotTo(cf*C(0,t.model:GetAttribute("Lift"),0))
+                    end
+                end
+            end
+        end
+    end
+end
+return Peds
+</ProtectedString></Properties></Item>
+      <Item class="ModuleScript" referent="NYDVenues"><Properties><string name="Name">Venues</string><ProtectedString name="Source">local Venues={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local M=Enum.Material
+local chalk,ink,gold=0xE9E0CE,0x1D2831,0xD4A66B
+local function lettering(G,p,name,color)
+    local text=G.sign(p,name,color or chalk,nil,math.floor(142*p.Size.X/p.Size.Y))
+    text.Parent.LightInfluence=.26 text.Parent.MaxDistance=280
+    return text
+end
+function Venues.front(G,parent,s,w,d,color)
+    local function b(x,y,z,a,h,l,c,mat,alpha)
+        return G.part(parent,s.frame*C(x,y,z),V(a,h,l),c,mat or M.Concrete,nil,alpha)
+    end
+    b(0,7.5,(d+35)/2,w,15,d-35,color)
+    for _,side in ipairs({-1,1}) do
+        b(side*(w+48)/4,7.5,17.5,(w-48)/2,15,35,color)
+        b(side*23.6,7.5,17.5,.8,15,35,ink,M.Metal)
+        b(side*14,5.6,0,20,10.8,.4,0x6B8890,M.Glass,.62)
+        b(side*14,1.1,-.28,20,2,.75,s.tint,M.Metal)
+        for k=0,3 do b(side*(4+k*6.5),6,-.36,.34,12,.54,ink,M.Metal) end
+        b(side*3.93,6,-.37,.11,11,.16,0xFFE2A6,M.Neon)
+        b(side*(w+48)/4,7,-.11,(w-54)/2,10,.37,0x385263,M.Glass,.13)
+    end
+    b(0,12.8,-1.7,51,3.8,4.7,s.tint,M.Metal)
+    b(0,10.85,-3.87,49,.16,.41,0xFFD8A4,M.Neon)
+    lettering(G,b(0,12.8,-4.13,39,3.4,.18,s.tint,M.Metal),s.label.."    /    OPEN")
+    for _,side in ipairs({-1,1}) do
+        local center=side*(w+48)/4
+        local width=(w-48)*.5
+        b(center,2,-.33,width,3,.8,color,M.Marble)
+        b(center,12.6,-.65,width,1.5,1.7,ink,M.Metal)
+        for k=0,4 do
+            b(side*(24+k*width/4),7.4,-.54,k%2==0 and 1.15 or .39,14,1.03,k%2==0 and color or gold,M.Metal)
+        end
+        b(side*24,7,-.9,2,14,2,color,M.Marble)
+        b(side*24,2.4,-1.34,2.5,4.7,2.4,ink,M.Metal)
+        b(side*24,11.67,-1.85,2.4,.28,2.3,gold,M.Metal)
+        b(side*18,1.5,-2.16,8,2.8,3.8,ink,M.Concrete)
+        b(side*18,3.38,-2.13,7.35,1.2,3.2,0x526847,M.Grass)
+        b(side*9.5,7.24,-.41,7.1,3.83,.23,ink,M.Metal)
+        lettering(G,b(side*9.5,7.24,-.6,6.6,3.39,.17,s.tint,M.Metal),side==-1 and s.name or "OPEN")
+    end
+    b(0,14.73,-3.96,51.25,.25,.58,gold,M.Metal)
+    for _,side in ipairs({-1,1}) do
+        for i=0,3 do b(side*(20.2+i*1.14),12.78,-4.13,.37,2.4,.28,gold,M.Metal) end
+        b(side*4.25,5.51,-.69,.55,10.8,.74,ink,M.Metal)
+        b(side*4.25,5.58,-1.13,.18,9.78,.13,0xFFDC97,M.Neon)
+        b(side*22.87,8.5,-1.4,.73,3.8,.87,0xFFE2A4,M.Neon)
+        b(side*22.87,10.43,-1.4,1.04,.26,1.14,ink,M.Metal)
+        b(side*22.87,6.53,-1.4,1.04,.26,1.14,ink,M.Metal)
+    end
+    local blade=b(25.7,12,-4.58,1.05,6.9,7.2,s.tint,M.Metal)
+    for _,face in ipairs({Enum.NormalId.Left,Enum.NormalId.Right}) do
+        G.sign(blade,s.name:sub(1,1),chalk,face,150)
+    end
+    if s.kind=="fuel" then
+        b(0,14.4,-12,48,.75,18,s.tint,M.Metal)
+        for side=-1,1,2 do
+            b(side*16,7,-13,1.6,14,1.6,ink,M.Metal)
+            b(side*16,3,-15,4,6,2,s.tint,M.Metal)
+            lettering(G,b(side*16,4,-16.1,3,1.3,.24,ink,M.Metal),"95   98")
+            b(side*16,13.8,-15,9,.23,1,0xFFF1C8,M.Neon)
+        end
+    end
+end
+local function interior(G,Peds,folder,s)
+    local m=G.group(folder,"Open_"..s.name)
+    local function b(x,y,z,w,h,d,c,mat,alpha)
+        return G.part(m,s.frame*C(x,y,z),V(w,h,d),c,mat or M.SmoothPlastic,nil,alpha)
+    end
+    local gem=s.kind=="gems"
+    local food=s.kind=="burger" or s.kind=="coffee" or s.kind=="bakery"
+    local cool=s.kind=="pharmacy"
+    local trim=gem and gold or food and 0x996543 or s.tint
+    local floor=gem and 0x736D68 or cool and 0xCBD9DA or 0xB9AA98
+    b(0,.15,17.5,47,.39,35,floor,food and M.WoodPlanks or M.Marble)
+    b(0,14.7,17,47,.5,35,gem and ink or chalk)
+    b(0,7.5,34.4,47,14,.62,s.tint,M.Concrete)
+    for i=-6,6 do b(i*3.45,7.5,33.95,.36,13,.44,trim,M.Wood) end
+    lettering(G,b(0,10,33.25,28,4,.86,ink),s.name,gold)
+    local goods=gem and {gold,0xBBD8F4,0xD9C6D9} or cool and {chalk,0x83BAB1,0x629FB5} or
+        food and {0xCA884C,0xF2CB8D,0x966040} or {0xCF5443,0xDDB747,0x91AC6C,0x5886A3}
+    for _,side in ipairs({-1,1}) do
+        local px=side*31
+        if G.quality&gt;=2 then
+            b(px,.51,-8.4,6.4,1.48,5.7,ink,M.Concrete)
+            G.tree(m,s.frame*C(px,1.2,-8.4),20+s.id%4,40+s.id+side,G.quality)
+            b(px,10.5,-1.55,11.8,.61,3.18,trim,M.Metal)
+            b(px,10.08,-2.16,10.72,.16,1.12,0xFFEDC4,M.Neon)
+            b(px,4.14,-1.21,11.57,1.4,2.31,ink,M.Marble)
+            for i=-2,2 do
+                local h=1.84+.47*((i+s.id)%3)
+                b(px+1.91*i,4.76+h/2,-1.12,1.64,h,1.46,goods[(s.id+i)%#goods+1],gem and M.Metal or M.SmoothPlastic)
+            end
+            b(px,7.44,-2.64,11.8,5.73,.19,0x7994A5,M.Glass,.82)
+        end
+        if food then
+            for i=1,5 do
+                G.part(m,s.frame*C(side*(5+i*3.23),10.02,-1.5)*A(-.28,0,0),V(3.2,.34,4.3),i%2==1 and chalk or s.tint,M.Fabric)
+            end
+        elseif cool then
+            b(side*17,7.31,-.61,4,1.26,.62,0xBEFFDE,M.Neon)
+            b(side*17,7.31,-.61,1.26,4,.65,0xBEFFDE,M.Neon)
+        end
+        local x=side*20
+        b(x,4.5,16,5.8,8.5,24,ink,M.Metal)
+        for tier=1,3 do
+            local y=.6+tier*2.15
+            b(x-side*2.8,y-1.42,16,2.4,.22,23,trim,M.Wood)
+            b(x-side*3.9,y-.94,16,.07,.07,21,0xFFE3B9,M.Neon)
+            local n=G.quality&gt;=3 and 10 or 5
+            for j=1,n do
+                local z=5+(j-.5)*22/n
+                local tint=goods[(j+tier+s.id)%#goods+1]
+                b(x-side*3.33,y-.66,z,1.1,1.29,17/n,tint,gem and M.Metal or M.SmoothPlastic)
+                if G.quality&gt;=3 then b(x-side*3.91,y-.64,z,.08,.28,14/n,chalk) end
+            end
+        end
+        if not food then
+            for j=1,3 do
+                b(x-side*4.04,4.44,8*j, .12,7.8,7.5,0x77B7CA,M.Glass,.77)
+                b(x-side*4.17,4.5,8*j-3.15,.22,2.43,.22,gold,M.Metal)
+            end
+        else
+            for j=1,2 do
+                local px,pz=side*12,6+9*j
+                b(px,1.68,pz,.62,3,.62,ink,M.Metal)
+                b(px,3.14,pz,5,.31,4,trim,M.Wood)
+                b(px,3.9,pz,.79,1.19,.79,chalk)
+                b(px,1.18,pz-3,3,1.82,2,s.tint,M.Fabric)
+            end
+            local menu=b(13*side,6,33,12,4,.25,ink)
+            lettering(G,menu,side==1 and "HOUSE SPECIAL   8" or "TODAY   /   06–22")
+        end
+        local light=b(side*10,14.19,16,1,.17,26,0xFFF2D4,M.Neon)
+        if G.quality&gt;=2 or side==1 then
+            local l=Instance.new("PointLight") l.Range=31 l.Brightness=1.45
+            l.Color=G.color(cool and 0xEAF5FF or 0xFFE2BB) l.Parent=light
+        end
+    end
+    b(0,2.03,24,21,3.6,4,s.tint,gem and M.Glass or M.Wood)
+    b(0,3.96,24,21.5,.33,4.5,trim,M.Marble)
+    b(0,3.49,21.94,20.8,.13,.2,0xFFDEAB,M.Neon)
+    if gem then
+        for _,side in ipairs({-1,1}) do
+            b(6*side,4.89,24,6,1.54,3,0xB2CCDC,M.Glass,.74)
+            for i=-1,1 do
+                G.part(m,s.frame*C(6*side+i*1.65,4.65,24)*A(.14,.66,.68),V(.7,.82,.71),goods[i+2],M.Metal)
+            end
+        end
+    end
+    b(0,.89,21.94,21,1,.29,ink,M.Metal)
+    b(0,3.93,24,21.55,.14,4.64,gold,M.Metal)
+    b(0,1.91,21.75,5.7,1.82,.22,ink)
+    lettering(G,b(0,1.92,21.57,5.3,1.59,.18,ink),s.name,gold)
+    for _,side in ipairs({-1,1}) do
+        local x=side*9.25
+        b(x,4.2,31.7,6.2,6.83,1.67,ink,M.Metal)
+        for k=1,3 do
+            b(x,1.7*k,30.73,6.1,.21,1.8,gold,M.Metal)
+            for n=-1,1 do
+                b(x+n*1.63,1.7*k+.66,30.63,1.32,1.18,1.13,goods[(s.id+n+k)%#goods+1])
+            end
+        end
+        if G.quality&gt;=3 then
+            for k=1,9 do b(side*(2.5+.84*k),2.39,21.91,.24,1.91,.25,trim,M.Wood) end
+        end
+        local lightX=side*6.82
+        b(lightX,12.7,21,.11,4,.11,ink,M.Metal)
+        b(lightX,10.75,21,2.31,.86,1.72,gold,M.Metal)
+        b(lightX,10.26,21,2,.16,1.37,0xFFEAC1,M.Neon)
+        if not gem then
+            local x0=side*7.1
+            b(x0,4.47,23.5,4,.61,2.51,ink,M.Metal)
+            for j=1,4 do
+                local x1=x0-2.36+j*.94
+                b(x1,5.25,23.5,.75,.98,1.1,goods[(j+s.id)%#goods+1])
+                b(x1,5.79,23.5,.79,.16,1.14,chalk)
+            end
+        end
+    end
+    b(-2.95,4.46,23.5,3.3,.63,2.3,ink,M.Metal)
+    b(-2.95,5.27,23.2,2.73,1.14,.36,ink)
+    local screen=lettering(G,b(-2.95,5.27,22.98,2.38,.83,.11,ink),"OPEN",0x95DEB4)
+    local notes={}
+    for i=1,4 do
+        local p=b(2.94,4.15+i*.14,23.5,1.35,.15,.86,0x7EA37C)
+        p.Transparency=1 notes[i]=p
+    end
+    local doors={}
+    for _,side in ipairs({-1,1}) do
+        local pane=b(2*side,5.6,-.08,4,10.6,.24,0x51707C,M.Glass,.58)
+        local trimPart=b(side*.18,5.5,-.32,.19,10.76,.25,gold,M.Metal)
+        doors[#doors+1]={pane,trimPart,side}
+    end
+    local alarm=Instance.new("Sound")
+    alarm.SoundId="rbxasset://sounds/electronicpingshort.wav" alarm.Volume=.55
+    alarm.RollOffMaxDistance=68 alarm.PlaybackSpeed=1.34 alarm.Looped=true alarm.Parent=screen.Parent.Parent
+    local cf=s.frame*C(0,.37,27)
+    local actor,stage,slide=nil,nil,0
+    local shop={model=m,quality=G.quality}
+    function shop.draw(point,dt,elapsed,waitTime)
+        local state=elapsed&lt;0 and "idle" or elapsed&lt;4 and "hands" or "cash"
+        if not actor or not actor.Parent then actor=Peds.actor(m,s.id+2,cf,state) end
+        if stage~=state then
+            stage=state
+            if actor then Peds.pose(actor,state) end
+            if state~="idle" and not alarm.IsPlaying then alarm:Play() elseif state=="idle" then alarm:Stop() end
+        end
+        for i,p in ipairs(notes) do p.Transparency=elapsed&gt;3+i*1.28 and 0 or 1 end
+        local msg=waitTime&gt;0 and string.format("%d:%02d",math.floor(waitTime/60),waitTime%60) or elapsed&gt;=0 and "ALARM" or "OPEN"
+        if screen.Text~=msg then screen.Text=msg end
+        local open=math.abs(point.Z)&lt;11 and math.abs(point.X)&lt;8
+        slide=math.clamp(slide+(open and 1 or -1)*dt*3,0,1)
+        for _,a in ipairs(doors) do
+            a[1].CFrame=s.frame*C(a[3]*(2+slide*4),5.6,-.08)
+            a[2].CFrame=s.frame*C(a[3]*(.18+slide*4),5.5,-.32)
+        end
+    end
+    return shop
+end
+function Venues.connect(G,R,player,folder,store,ui)
+    local Peds=require(store:WaitForChild("Peds"))
+    local user=game:GetService("UserInputService")
+    local remote,controls
+    local gui=Instance.new("ScreenGui")
+    gui.Name="MidtownShops" gui.ResetOnSpawn=false gui.DisplayOrder=26 gui.Parent=player:WaitForChild("PlayerGui")
+    local function caption(class,y,w,h)
+        local b=Instance.new(class)
+        b.AnchorPoint=Vector2.new(.5,0) b.Size=UDim2.fromOffset(w,h) b.Position=UDim2.new(.5,0,0,y)
+        b.BackgroundColor3=G.color(0x162331) b.BackgroundTransparency=.11 b.BorderSizePixel=0
+        b.TextColor3=G.color(0xFFF4E4) b.Font=Enum.Font.GothamBold b.TextSize=14 b.Text=""
+        b.Visible=false b.Parent=gui
+        Instance.new("UICorner",b).CornerRadius=UDim.new(0,9)
+        return b
+    end
+    local visit=caption("TextButton",39,242,40)
+    local info=caption("TextLabel",83,272,32)
+    local gauge=Instance.new("Frame")
+    gauge.AnchorPoint=Vector2.new(0,1) gauge.Position=UDim2.fromScale(0,1)
+    gauge.BorderSizePixel=0 gauge.BackgroundColor3=G.color(0xFFB05D) gauge.Parent=info
+    local current,loaded,registers=nil,{},nil
+    local busy=false
+    local notice,expiry="",0
+    local previousCamera,previousZoom
+    local function show(text,seconds) notice=text expiry=os.clock()+seconds end
+    local pending=0
+    local function interact()
+        if not remote then return end
+        if busy then remote:FireServer("return")
+        elseif current and visit.Visible then
+            pending=current.id
+            remote:FireServer("visit",pending)
+            task.delay(.72,function()
+                if pending~=0 and not busy and current and current.id==pending and visit.Visible then
+                    remote:FireServer("visit",pending)
+                end
+                pending=0
+            end)
+        end
+    end
+    visit.Activated:Connect(interact)
+    user.InputBegan:Connect(function(io,processed)
+        if not processed and visit.Visible and (io.KeyCode==Enum.KeyCode.F or io.KeyCode==Enum.KeyCode.DPadUp) then interact() end
+    end)
+    task.spawn(function()
+        local pm=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",15)
+        if pm then pcall(function() controls=require(pm):GetControls() end) end
+        remote=store:WaitForChild("ShopVisit")
+        remote.OnClientEvent:Connect(function(event,amount)
+            if event=="paid" then show("+ $"..amount.."    •    В РОЗЫСКЕ",4) end
+        end)
+        registers=workspace:WaitForChild("MidtownRegisters")
+        for _,s in ipairs(R.stores) do
+            local counter=registers:WaitForChild("Till"..s.id)
+            counter:WaitForChild("Robbery").Enabled=false
+        end
+    end)
+    local function walking(on,site)
+        if busy==on then return end
+        pending=0 busy=on ui:visit(on)
+        local camera=workspace.CurrentCamera
+        if on then
+            local c=player.Character
+            previousCamera=player.CameraMode previousZoom=player.CameraMaxZoomDistance
+            if c then camera.CameraSubject=c:FindFirstChildOfClass("Humanoid") end
+            camera.CameraType=Enum.CameraType.Custom
+            local t=site.frame
+            camera.CFrame=CFrame.lookAt(t*V(0,5,-12),t*V(0,5,21))
+            player.CameraMode=Enum.CameraMode.LockFirstPerson
+            if controls then controls:Enable() end
+            show("Пройди через дверь к кассе",3.3)
+        else
+            if controls then controls:Disable() end
+            player.CameraMode=previousCamera or Enum.CameraMode.Classic
+            if previousZoom then player.CameraMaxZoomDistance=previousZoom end
+            camera.CameraType=Enum.CameraType.Scriptable
+        end
+    end
+    local elapsed=0
+    return function(v,dt,driving)
+        local id=player:GetAttribute("ShopVisit") or 0
+        local site=R.stores[id]
+        local external=player:GetAttribute("OnFoot")==true
+        walking(site~=nil,site)
+        elapsed+=dt
+        if elapsed&lt;.045 then return busy end
+        dt=elapsed elapsed=0
+        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        local eye=(busy or external) and root and root.Position or V(v.x,v.y,v.z)
+        local t=workspace:GetServerTimeNow()
+        current=nil
+        local status,amount=nil,0
+        for i,s in ipairs(R.stores) do
+            local rel=s.frame:PointToObjectSpace(eye)
+            local shop=loaded[i]
+            local till=registers and registers:FindFirstChild("Till"..i)
+            local prompt=till and till:FindFirstChild("Robbery")
+            local open=rel.Magnitude&lt;=120 and (driving or busy or external)
+            if shop and (not open or (not busy and shop.quality~=G.quality)) then shop.model:Destroy() loaded[i]=nil shop=nil end
+            if open and not shop then shop=interior(G,Peds,folder,s) loaded[i]=shop end
+            local started=till and till:GetAttribute("Started") or 0
+            local actor=till and till:GetAttribute("Robber") or 0
+            local delayTime=math.max(0,math.ceil((till and till:GetAttribute("NextOpen") or 0)-t))
+            local allowed=open and (site==s or external) and delayTime==0 and (actor==0 or actor==player.UserId)
+            if prompt and prompt.Enabled~=allowed then prompt.Enabled=allowed end
+            if open then
+                local timer=started&gt;0 and t-started or -1
+                shop.draw(rel,dt,timer,delayTime)
+                if math.abs(rel.X)&lt;52 and rel.Z&lt;=0 and rel.Z&gt; -80 and not busy and not external then current=s end
+                if site==s or (external and rel.Magnitude&lt;40) then
+                    if delayTime&gt;0 then status=string.format("Касса закрыта   •   %d:%02d",math.floor(delayTime/60),delayTime%60)
+                    elseif actor~=0 and timer&gt;=0 then
+                        amount=math.clamp(timer/10,0,1)
+                        status=actor==player.UserId and "Ограбление    "..math.floor(amount*100).."%" or "Касса занята"
+                    end
+                end
+            end
+        end
+        visit.Visible=busy or (driving and current~=nil and math.abs(v.speed)&lt;1.5 and remote~=nil)
+        if visit.Visible then
+            visit.Text=(user.TouchEnabled and "" or user.GamepadEnabled and "↑   " or "F   ")..(busy and "Вернуться к машине" or "Войти  •  "..current.name)
+        end
+        local wanted=math.clamp(player:GetAttribute("Wanted") or 0,0,5)
+        if os.clock()&lt;expiry and amount==0 then status=notice end
+        if not status and wanted&gt;0 then status=string.rep("★",wanted).."    В РОЗЫСКЕ" end
+        info.Visible=(driving or busy or external) and status~=nil
+        info.Text=status or ""
+        gauge.Size=UDim2.new(amount,0,0,3)
+        return busy
+    end
+end
+return Venues
+</ProtectedString></Properties></Item>
       <Item class="ModuleScript" referent="RBX49">
         <Properties>
           <string name="Name">Midtown</string>
@@ -4555,14 +5117,71 @@ function NY.build(G,R,folder,progress)
     local function ground(x,z,w,d,y,c,mat)
         return P(folder,C(X+x,y-3,z),w,6,d,c,mat)
     end
-    for i=-2,2 do for j=-1,2 do
-        ground(i*1750,j*1660,1751,1661,-1.34,abs(i)==2 and 0x304958 or 0x464952,abs(i)==2 and M.SmoothPlastic or stone)
-    end end
-    for j=-1,2 do ground(0,j*1570,2000,1571,-.44,0x55585A,stone)
-        for _,q in ipairs({-1,1}) do ground(q*1940,j*1570,1880,1571,-.44,0x55585A,stone) end
+    local edge=R.bounds
+    -- Solid island, continuous sea walls and decorative riverbank outside the rails.
+    for i=-1,1 do
+        for j=0,3 do
+            local z=edge.north+761.25+j*1522.5
+            ground(i*1960,z,1960,1522.5,-.4,0x64666A,stone)
+            if i~=0 then
+                ground(i*3800,z,1720,1522.5,-6,0x355766,M.SmoothPlastic)
+                ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
+                local rail=C(X+i*2936,0,z)
+                P(folder,rail*C(0,1.3,0),5,3.8,1523,0x656665,stone)
+                P(folder,rail*C(0,4.35,0),1.35,.47,1523,charcoal,steel)
+                for k=-7,7 do
+                    local f=rail*C(-i*9,0,100*k)
+                    P(folder,f*C(0,8,0),.55,16,.55,charcoal,steel)
+                    P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow)
+                    P(folder,f*C(i*9,2,0),3,5.1,3,0x918D84,stone)
+                end
+            end
+        end
+        for _,z in ipairs({edge.north+4,edge.south-4}) do
+            local f=C(X+i*1960,0,z)
+            P(folder,f*C(0,1.7,0),1960,4.4,6,0x787571,M.Cobblestone)
+            P(folder,f*C(0,4.35,0),1960,.48,1.4,charcoal,steel)
+            for k=-8,8 do P(folder,f*C(k*121,2,0),5,5,7,0xB6ACA1,stone) end
+        end
+    end
+    for _,side in ipairs({-1,1}) do
+        for i=0,29 do
+            local f=C(X+side*(4360+130*sin(i*8)),0,-1460+202*i)
+            local h=90+(i*137+side*41)%327
+            local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
+            windows(skyline,{side==1 and N.Left or N.Right,N.Front,N.Back})
+            if i%3==0 then P(folder,f*C(0,h,0),100,70,102,0x758790,steel) end
+        end
+        for n=1,13 do
+            local f=C(X+side*(3030+n*116),-5.86,1500+1550*sin(n*14))
+            P(folder,f,1.5,.15,390+11*n,0x658692,M.SmoothPlastic,.3)
+        end
+    end
+    ground(0,-1447,1970,235,-.14,0x51673E,grass)
+    -- Timber lookouts and planted seating pockets on both river walks.
+    for _,side in ipairs({-1,1}) do
+        for i=0,21 do
+            local z=-1290+i*260
+            local f=C(X+side*2896,0,z)*A(0,-side*pi/2,0)
+            P(folder,f*C(0,.15,9),72,.57,19,0x94816B,M.WoodPlanks)
+            P(folder,f*C(0,1.15,10),49,2.3,9,0xBEB7A4,stone)
+            P(folder,f*C(0,2.35,10),46,.4,7,0x586F42,grass)
+            cell(f,570,function(m,q)
+                G.tree(m,f*C(10,2.42,10),27+i%8,i+201,q)
+                if q>1 then G.tree(m,f*C(-14,2.42,10),21+i%10,i+265,q) end
+                for _,j in ipairs({-1,1}) do
+                    local t=f*C(j*29,0,0)
+                    P(m,t*C(0,1,1),10,1.93,2.6,0x62584C,M.WoodPlanks)
+                    P(m,t*C(0,2.8,2),10,2,.4,0x78604A,M.Wood)
+                    if q>=3 then
+                        for k=0,5 do P(m,t*C(0,1.5,-37+2.6*k),.13,2.1,.13,charcoal,steel) end
+                    end
+                end
+            end)
+        end
     end
     ground(-95,-611,2680,1144,-.14,0x58683B,grass)
-    ground(90,-1610,2840,289,-.14,0x526039,grass)
+
     local function oval(t,w,h,d,c,mat)
         return G.part(folder,t,V(w,h,d),c,mat,Enum.PartType.Ball,nil,.08)
     end
@@ -4639,6 +5258,7 @@ function NY.build(G,R,folder,progress)
     -- Facades are associated with the closest existing road/architecture
     -- streaming cell. No new cell or collision is created for ornament.
 
+    local Venues=require(replicated.Apex.Venues)
     local function avenues()
         local hosts={}
         for _,b in ipairs(cells) do
@@ -4652,18 +5272,25 @@ function NY.build(G,R,folder,progress)
             local t=C(X+x,0,z)*A(0,angle*pi/2,0)
             local shell=({0x955E4E,0xC0B19D,0x607786})[style]
             local color=id%4==0 and facades[id%#facades+1] or shell
-            local core=P(folder,t*C(0,h/2,d/2),w,h,d,color,style==1 and M.Brick or style==2 and stone or M.SmoothPlastic,style==3 and .19 or .02)
+            local site=R.byLot[id]
+            local start=site and 15 or 0
+            local core=P(folder,t*C(0,(h+start)/2,d/2),w,h-start,d,color,style==1 and M.Brick or style==2 and stone or M.SmoothPlastic,style==3 and .19 or .02)
             core.Name="Avenue_"..id
             windows(core,{N.Front,N.Back,N.Left,N.Right})
+            if site then
+                assert((site.frame.Position-t.Position).Magnitude<.1,"Shop parcel moved")
+                Venues.front(G,folder,site,w,d,color)
+            else
             local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x705349 or 0x384B58,M.SmoothPlastic,.19)
             local panes=Instance.new("Texture")
             panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
             panes.StudsPerTileU=w*1.14 panes.StudsPerTileV=128
             panes.Parent=arcade
+            end
             P(folder,t*C(0,h,d*.5),w+1.54,2,d+1.7,style==3 and 0x363E48 or 0xAE9F8E,steel)
             -- Cap the podium; a genuine overhang and a sill still read on mobile.
             local fascia=P(folder,t*C(0,16.9,-1.7),w,4.7,4,({0x442A26,0x283532,0x172636})[style],steel)
-            local label=G.sign(fascia,shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
+            local label=G.sign(fascia,site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
             label.Font=style==2 and Enum.Font.Garamond or Enum.Font.GothamBold
             label.Size=UDim2.fromScale(.58,.78) label.Position=UDim2.fromScale(.21,.11)
             label.Parent.CanvasSize=Vector2.new(900,48)
@@ -4690,7 +5317,7 @@ function NY.build(G,R,folder,progress)
                 P(folder,paving*C(0,-.17,0),w,.64,20,0x93908A,stone)
                 P(folder,paving*C(0,.08,-9.6),w,.52,.9,0xB7ABA0,stone)
             end
-            if best then
+            if best and not site then
                 best.lots=best.lots or {}
                 table.insert(best.lots,lot)
             end
@@ -5020,15 +5647,6 @@ function NY.build(G,R,folder,progress)
             P(folder,cf*C(q*w*.466,h/2,0),w*.062,h+.32,d+1,0xA29B8B,steel)
         end
     end
-    for i=-1,1 do for j=0,3 do
-        ground(i*1740,4870+j*1540,1741,1541,-.54,0x737575,stone)
-    end end
-    for j=0,5 do
-        ground(3480,100+j*1790,1740,1791,-12,0x426577,M.SmoothPlastic)
-        ground(4920,100+j*1790,1650,1791,-.49,0x696964,stone)
-    end
-    for i=-2,1 do for j=0,1 do ground(i*1870+800,9860+j*1800,1871,1801,-14,0x456473,M.SmoothPlastic) end end
-    ground(3480,940,208,1660,0,0x6B7E53,grass)
     local function deco(x,z,w,h,steps)
         local cf=C(X+x,0,z)
         for k=1,steps do
@@ -5052,48 +5670,6 @@ function NY.build(G,R,folder,progress)
         end
         return cf
     end
-    for k=0,2 do
-        for i=-1,1 do ground(i*1350,-2390-k*1380,1350,1380,-.55,0x707372,stone) end
-        ground(2390,-2390-k*1380,729,1380,-9,0x426577,M.SmoothPlastic)
-        ground(-2920,-2390-k*1380,1790,1380,-9,0x426577,M.SmoothPlastic)
-        ground(3610,-2890-k*1360,1710,1360,-.61,0x767471,stone)
-        ground(4990,-2890-k*1360,1050,1360,-.61,0x767471,stone)
-    end
-    for i=-1,1 do
-        ground(240+i*1490,12220,1490,1599,-.51,0x697956,grass)
-        ground(240+i*1490,13780,1490,1599,-.51,0x697956,grass)
-    end
-    ground(4750,9860,1350,1670,-.6,0x74777A,stone)
-    for i=0,2 do ground(2310+i*1240,11050,1240,1560,-14,0x426577,M.SmoothPlastic) end
-    local function terrace(x,z,rot,id,ht)
-        local cf=C(X+x,0,z)*A(0,rot,0)
-        local tint=facades[id%#facades+1]
-        P(folder,cf*C(0,ht*.5,49),136,ht,98,tint,id%2==1 and M.Brick or stone)
-        P(folder,cf*C(0,ht,49),140,2.6,101,0xAAA294,stone)
-        P(folder,cf*C(0,ht*.55,-.15),119,ht*.78,.5,0x4C6472,M.SmoothPlastic,.16)
-        elevation(cf,136,ht,id)
-        if id%5==1 then
-            local water=cf*C(0,ht+14,43)
-            G.part(folder,water*A(0,0,pi/2),V(23,21,21),0x6D5037,M.Wood,Enum.PartType.Cylinder)
-            for j=-1,1 do G.part(folder,water*C(0,j*7,0)*A(0,0,pi/2),V(.7,22,22),charcoal,steel,Enum.PartType.Cylinder) end
-        end
-    end
-    for i=-8,7 do
-        local x=i*157
-        for _,z in ipairs({-2350,-3520,-4500,12300,13800}) do
-            local south=z>10000
-            if not south or i> -8 then terrace(x,z-68,pi,i+z,south and 53+i%4*11 or 92+i%5*24) end
-            if i%2==0 then tree(C(X+x,0,z+49),south and 49 or 34,i+z) end
-        end
-    end
-    for i=1,10 do
-        terrace(3220+i*142,-3600,pi,i+5,84+i%4*13)
-        terrace(3220+i*142,-5365,0,i+18,125+i%5*17)
-        terrace(2980,-5260+i*150,-pi/2,i+33,81+i%3*21)
-        terrace(4420,8030+i*151,pi/2,i+45,71+i%3*18)
-        terrace(-1405,12270+i*140,-pi/2,i+92,57+i%2*14)
-    end
-    -- Chrysler's stepped stainless crown and paired chevrons
     local chrys=C(X+1640,0,3005)
     deco(1640,3005,195,790,5)
     for k=1,8 do
@@ -5474,26 +6050,6 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    local function iron(t)
-        for _,d in ipairs({-1,1}) do
-            local a=t*V(8*d,0,-102)
-            local b=t*V(79*d,0,87)
-            local edge=CFrame.lookAt((a+b)*.5,b)*A(0,d*pi/2,0)
-            if edge.LookVector.X*d<0 then edge=edge*A(0,pi,0) end
-            P(folder,edge*C(0,122,3),202,244,6,0x988575,stone)
-            elevation(edge,202,244,d+7)
-            for _,y in ipairs({23,48,193,227,243}) do P(folder,edge*C(0,y,-2),205,4,8,0xD5C7AF,stone) end
-        end
-        for j=0,18 do
-            local w=15+j*7.65
-            P(folder,t*C(0,121,-97+10*j),w,242,10.5,0xB4A28D,stone)
-        end
-        elevation(t*C(0,0,89)*A(0,pi,0),156,241,39)
-        for j=0,17 do
-            P(folder,t*C(0,8+13.5*j,-103),14,11,1.5,0x526372,steel,.24)
-            P(folder,t*C(0,14+13.5*j,-103),21,2.4,6,0xD2C7B5,stone)
-        end
-    end
     local function hotel(t)
         local zinc=0x50746B
         for i=-1,1 do
@@ -5512,42 +6068,32 @@ function NY.build(G,R,folder,progress)
         P(folder,t*C(0,19,-54),59,2,30,0x364939,steel)
     end
     cathedral(C(X+372,0,1302)*A(0,pi/2,0))
-    iron(C(X-228,0,4660))
-    hotel(C(X+48,0,132))
-    local core=C(X-1350,0,7710)
-    for j=1,15 do
-        local w=236-j*7
-        local cf=core*C(0,77*j-38,0)*A(0,.048*j,0)
-        P(folder,cf,w,79,w,0x61839C,M.SmoothPlastic,.36)
-        P(folder,cf*C(0,38,0),w+1,1,w+1,0xBED4D6,steel)
-    end
-    P(folder,core*C(0,1260,0),6,212,6,0xD3D7D5,steel)
-    for row,z in ipairs({1390,2260,2980,3760,4660,5500,6470,7560,8300}) do
-        for col,x in ipairs({-2360,-1710,-1000,-228,489,1008,1550,2110,4650,5010,5540}) do
-            if not ((z==4660 and x==-228) or (z==1390 and x==489) or (z==2980 and x==1550) or (z==3760 and x==-1000) or (z==4660 and x==-1000)
-                or (z>=5500 and x==1008) or (z==2260 and (x==-1710 or x==-1000))) then
+
+    hotel(C(X+3,0,132))
+    for row,z in ipairs({1390,2260,2980,3760}) do
+        for col,x in ipairs({-2360,-1710,-1000,-228,489,1008,1550,2110}) do
+            if not ((z==1390 and x==489) or (z==2980 and x==1550) or (z==3760 and x==-1000)
+                or (z==2260 and (x==-1710 or x==-1000))) then
                 local h=rand(161,530)
-                if z>5100 and z<7200 or x>4200 and z>3200 then h=rand(59,134) end
-                if x< -1900 and z>7000 then h=84 end
                 if col%3==0 and z<4900 then deco(x,z,173,h,3) else tower(x,z,170,154,h,col+row) end
             end
         end
     end
-    for _,z in ipairs({1100,1850,2600,4250,5050,6040,6830,7270,7950}) do
-        for i=-14,37 do
+    for _,z in ipairs({1100,1850,2600,4250}) do
+        for i=-14,(z==4250 and 13 or 17) do
             local x=i*131
-            local clear=(x<2240 or x>4450) and (z~=1100 or x< -682 or x>240)
-            for _,axis in ipairs({-2010,-1380,-640,170,810,1200,1840,2370,4350,5270}) do
+            local clear=(z~=1100 or x< -1080 or x>240)
+            for _,axis in ipairs({-2010,-1380,-640,170,810,1200,1840}) do
                 if abs(axis-x)<116 then clear=false end
             end
-            if z==4250 and abs(x+990)<184 or z==5050 and abs(x+700)<170 then clear=false end
-            if clear and not (z==1100 and x> -1080 and x< -640) and (x<2300 or z==1100 or z==5050 or z>=6830) then
+            if z==4250 and (abs(x+990)<184 or abs(x+71)<204) then clear=false end
+            if clear then
                 local t=C(X+x,0,z-66)*A(0,pi,0)
-                local h=z>5050 and rand(59,119) or rand(112,234)
+                local h=rand(112,234)
                 local n=i+z+127
                 cell(t,980,function(m,q)
                     local wall=facades[n%#facades+1]
-                    local shell=P(m,t*C(0,h/2,49),127,h,98,wall,z>5050 and M.Brick or stone)
+                    local shell=P(m,t*C(0,h/2,49),127,h,98,wall,n%3==1 and M.Brick or stone)
                     if z<=2600 and abs(x)<2100 then
                         windows(shell,returns)
                         dress(m,t,127,h,n,q,4.35)
@@ -5558,8 +6104,7 @@ function NY.build(G,R,folder,progress)
                     end
                     for j=-3,3 do P(m,t*C(j*17,h*.49,-2),3,h*.98,4,wall,stone) end
                     local name=shops[n%#shops+1]
-                    if z==6830 then name=({"茶室","金龍","花園","新華","雲南菜","香茶","東方"})[i%7+1] end
-                    panel(m,t*C(0,21,-4),99,7,name,z==6830 and 0x87352C or charcoal,amber)
+                    panel(m,t*C(0,21,-4),99,7,name,charcoal,amber)
                     if q>=2 then
                         P(m,t*C(0,17,-7)*A(-.23,0,0),119,.78,11,n%2==0 and 0x202B35 or 0x733632)
                         for j=-3,3 do
@@ -5577,28 +6122,8 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    ground(-1270,8890,1740,408,-.14,0x637B4C,grass)
-    for i=-11,12 do
-        if abs(i-6)>1 then tree(C(X-1250+i*65,0,8850+sin(i)*33),39+i%6*4,i+134) end
-    end
-    oval(C(X-1280,-6,9700),528,20,291,0x63784D,grass)
-    oval(C(X-1910,-5,10440),492,20,352,0x5C784B,grass)
-    local lib=C(X-1910,4,10440)
-    for i=1,6 do P(folder,lib*C(0,i*16,0),111-i*9,17,111-i*9,0xADA086,stone) end
-    local patina=0x6BA992
-    for i=0,12 do
-        local w=33-1.42*i
-        oval(lib*C(i*.4,109+i*9,0),w*2,24,w*1.53,patina,steel)
-    end
-    oval(lib*C(4,233,0),26,32,25,patina,steel)
-    for j=-3,3 do G.line(folder,lib*V(4,244,0),lib*V(4+32*sin(j*.44),245+23*cos(j*.44),0),3,patina,steel) end
-    G.line(folder,lib*V(-8,208,0),lib*V(-37,276,-6),15,patina,steel)
-    G.line(folder,lib*V(18,210,0),lib*V(37,161,-16),16,patina,steel)
-    P(folder,lib*C(32,182,-16)*A(.21,0,.24),25,42,12,patina,steel)
-    P(folder,lib*C(-37,278,-6),21,13,22,patina,steel)
-    oval(lib*C(-37,296,-6),12,26,12,amber,glow)
-    for i=1,25 do tower(rand(1640,2260),rand(-1350,185),rand(119,193),185,rand(148,477),i) end
-    for i=1,20 do tower(rand(-2280,-1770),rand(-1680,-142),130,157,rand(199,498),i) end
+    for i=1,18 do tower(rand(1640,2260),rand(-1260,-130),rand(119,163),159,rand(148,477),i) end
+    for i=1,16 do tower(rand(-2280,-1770),rand(-1280,-142),130,157,rand(199,498),i) end
     -- Central Park Tower, cantilever and crown
     tower(-985,253,133,126,1090,3)
     tower(-1015,245,89,101,1190,1)
@@ -5620,7 +6145,7 @@ function NY.build(G,R,folder,progress)
     progress(.47) task.wait()
     for i=-9,16 do
         local x=128*i+35
-        if abs(x+640)>48 and abs(x-170)>48 and abs(x-810)>48 then
+        if abs(x+640)>48 and abs(x-170)>48 and abs(x-810)>48 and abs(x-1840)>48 and abs(x-1200)>48 then
             for _,side in ipairs({-1,1}) do tree(C(X+x,0,445+side*44),28+6*cos(i),i*side+111) end
         end
     end
@@ -5661,9 +6186,10 @@ function NY.build(G,R,folder,progress)
     end
     for i,x in ipairs({-1380,-640,170,810}) do
         for j,z in ipairs({1100,1850,2600}) do
+            G.crossings[#G.crossings+1]={x=X+x,z=z,phase=((i+j)*3)%24}
             for k=0,3 do
                 local t=C(X+x,0,z)*A(0,k*pi/2,0)*C(35,0,36)
-                if k%2==0 then
+                do
                     for stripe=-5,5 do
                         P(folder,t*C(-35+stripe*4.44,.064,-1),2.22,.04,8,0xD9D4C9)
                     end
@@ -5672,7 +6198,7 @@ function NY.build(G,R,folder,progress)
                 P(folder,t*C(-9,20,0),18,.44,.47,0x535A5C,steel)
                 local f=t*C(-17,16.9,0)
                 P(folder,f,2.52,6.42,1.34,0xB17938,steel)
-                local row={phase=((i+j)*3+12*(k%2))%24}
+                local row={phase=((i+j)*3+12*((k+1)%2))%24}
                 for n=1,3 do row[n]=P(folder,f*C(0,(2-n)*1.96,-.76),1.37,1.41,.4,charcoal,steel) end
                 signals[#signals+1]=row
             end
@@ -5784,35 +6310,9 @@ function NY.build(G,R,folder,progress)
                     else stripe(q*(w+6),-.01,12,0x999590,.64,stone) end
                 end
             end
-            if e.tunnel then
-                P(folder,t*C(w+1,13,0),2,26,h+1.2,0x5D6369,stone)
-                P(folder,t*C(w-1,4,0),.57,1.36,h+.2,0xB67A37,steel)
-                P(folder,t*C(w-5,23,0)*A(0,0,-.72),14,1,h+.25,0x434954,steel)
-                P(folder,t*C(22,25,0),2,.5,h*.85,white,glow)
-                for r=-1,1 do
-                    local p=P(folder,t*C(w-2,16,h*r/3),.82,.64,h*.263,0xFFD49D,glow)
-                    lamp(p,53,1.7)
-                end
-            elseif not join and not crossing then
+            if not join and not crossing then
                 if w~=38 or j%3==0 then street(t,j,w) end
             end
-        end
-        if e.tunnel then
-            P(folder,cf*C(0,29,0),86,6,h+1,0x323845,stone)
-            for _,s in ipairs({-.34,0,.34}) do P(folder,cf*C(0,25.89,h*s),73,.54,1.3,0x242833,steel) end
-            if (not loop.segs[j-1].tunnel) or (not loop.segs[j+1].tunnel) then
-                local entry=not loop.segs[j-1].tunnel
-                local t=cf*A(0,entry and pi or 0,0)*C(0,0,-h/2)
-                P(folder,t*C(0,35,3),123,19,7,0x848786,stone)
-                panel(folder,t*C(0,34,-1),48,8,"WEST SIDE",0x195344)
-                for _,q in ipairs({1,-1}) do P(folder,t*C(q*49,14,3),21,28,8,0x97918A,stone) end
-            end
-        elseif w==38 and j%10==0 then
-            local t=cf*A(0,pi,0)
-            P(folder,t*C(0,26,0),82,1,1,charcoal,steel)
-            for _,q in ipairs({1,-1}) do P(folder,t*C(39*q,13,0),1,26,1,charcoal,steel) end
-            panel(folder,t*C(-15,25,-.6),33,9,a.post<11 and "FDR    SOUTH" or "WEST   SIDE",0x175349)
-            panel(folder,t*C(15,25,-.6),23,9,"EXIT   ↗",0x175349)
         end
         if j%3==0 then
             cell(cf,425,function(m,q)
@@ -5851,6 +6351,13 @@ function NY.build(G,R,folder,progress)
                             for _,axis in ipairs({-2010,-1380,-640,170,810,1200,1840,2370,4350,5270}) do
                                 if abs(cx-axis)<130 then fit=false end
                             end
+                            for _,lot in ipairs(parcels) do
+                                local x,z,r,w,d=table.unpack(lot)
+                                local angle=r*pi/2
+                                local px,pz=x+math.sin(angle)*d/2,z+math.cos(angle)*d/2
+                                if r%2~=0 then w,d=d,w end
+                                if abs(cx-px)<w/2+86 and abs(pole.Position.Z+74-pz)<d/2+51 then fit=false break end
+                            end
                             if fit and e.a.z~=4250 and not (e.a.z==1100 and cx> -1080 and cx< -640) then
                                 local f=pole*A(0,pi/2,0)*C(0,0,31)
                                 local mat=e.a.z>4500 and M.Brick or stone
@@ -5874,36 +6381,107 @@ function NY.build(G,R,folder,progress)
                 end
             end)
         end
-        if e.bridge then
-            local mat=e.bridge==4 and M.Cobblestone or steel
-            local tint=({0xB4A281,0x975747,0x678094,0xAF9475,0x98A6AB,0x8B6E55,0x72919C})[e.bridge]
-            for _,side in ipairs({-1,1}) do
-                local t=cf*C(side*(w+1),0,0)
-                for k=-1,1 do P(folder,t*C(0,2,k*(e.len-88)/3),2,4,(e.len-88)/3,tint,mat) end
-                for _,d in ipairs({-1,1}) do
-                    local f=t*C(0,0,d*e.len*.26)
-                    P(folder,f*C(side*7,88,0),16,210,29,tint,mat)
-                    P(folder,f*C(-side*20,165,0),47,19,29,tint,mat)
-                    G.line(folder,f*V(0,85,0),f*V(-side*34,151,0),9,tint,mat)
-                    if e.bridge==4 then
-                        P(folder,f*C(-side*34,104,0),7,105,26,tint,mat)
-                        G.line(folder,f*V(-side*34,95,0),f*V(-side*11,151,0),8,tint,mat)
-                    end
-                end
-                local past
-                for j=-24,24 do
-                    local r=abs(j)/12
-                    local y=23+159*(r<1 and r*r or (2-r)^1.55)
-                    local v=t*V(0,y,j*e.len/48)
-                    if past then G.line(folder,past,v,2.3,tint,steel) end
-                    if j%2==0 then G.line(folder,v,v-V(0,y-3,0),.85,tint,steel) end
-                    past=v
-                end
-            end
-        end
         if i%7==0 then task.wait() end
     end
     avenues()
+    local infillLots={
+        {-2210,1580,150,145,228},
+        {2580,1510,150,145,102},
+        {-2220,870,120,110,116},
+        {-1050,3660,150,110,172},
+        {2380,2930,210,175,256},
+        {500,780,150,110,130},
+        {-2200,680,120,145,74},
+        {2480,4020,120,110,214},
+        {-1280,170,120,175,116},
+        {2320,3140,120,110,130},
+        {-930,3910,120,145,144},
+        {-2280,2040,150,145,270},
+        {2520,880,150,175,270},
+        {-2480,2440,180,110,228},
+        {-1160,3880,150,145,116},
+        {-1760,3960,120,145,158},
+        {-1730,2240,150,175,186},
+        {-1500,770,210,145,88},
+        {-2580,710,120,110,144},
+        {2500,2390,180,145,270},
+        {2410,2740,180,110,256},
+        {2460,2210,180,145,214},
+        {2360,3580,210,145,228},
+        {-270,1580,120,110,102},
+        {320,3970,120,110,242},
+        {-1280,830,120,110,88},
+        {2590,3760,210,145,102},
+        {2130,2760,150,110,242},
+        {2080,3980,120,145,88},
+        {2420,2030,210,145,256},
+        {-2440,1660,180,110,144},
+        {2340,1460,150,110,284},
+        {-2280,2780,180,110,144},
+        {1680,3950,120,145,200},
+        {2200,780,210,175,186},
+        {-1390,580,150,110,130},
+        {-2600,930,210,110,284},
+        {1010,3980,120,110,88},
+        {-2350,3540,180,175,144},
+        {-810,3670,120,110,214},
+        {1490,1580,180,110,186},
+        {-990,1560,120,110,158},
+        {-2270,2420,120,110,214},
+        {1370,3950,150,110,200},
+        {-450,3840,210,110,200},
+        {-2540,3650,120,110,74},
+        {2540,1680,180,110,158},
+        {-2170,3990,150,110,116},
+        {-1800,280,120,110,88},
+        {-1220,3670,120,110,158},
+        {-2550,3850,120,175,186},
+        {2300,3850,150,175,144},
+        {-1740,840,120,110,228},
+        {-2570,2120,150,175,144},
+        {-470,3690,180,110,284},
+        {-2160,1260,120,110,186},
+        {-2370,640,120,175,130},
+        {-1720,590,180,110,74},
+        {10,3750,120,110,144},
+        {-360,3980,210,110,116},
+        {1370,160,120,145,158},
+        {-2550,1370,120,175,228},
+        {2130,1570,210,110,144},
+        {2300,4020,150,110,256},
+        {-2350,3150,210,110,228},
+        {2360,1290,180,110,228},
+        {2180,2040,150,175,130},
+        {610,3920,210,110,186},
+    }
+    local palette={0x8B6153,0x89979A,0x837C71,0x9E9386,0x617A85}
+    for i,lot in ipairs(infillLots) do
+        local x,z,w,d,h=table.unpack(lot)
+        local cf=C(X+x,0,z)
+        local tint=palette[1+i%#palette]
+        local function story(y,height,width,depth)
+            local p=P(folder,cf*C(0,y+height/2,0),width,height,depth,tint,i%5==0 and M.Brick or stone)
+            windows(p,{N.Front,N.Back,N.Left,N.Right})
+            P(folder,cf*C(0,y+height-.4,0),width+1.6,1.58,depth+1.6,charcoal,steel)
+        end
+        local base=h>144 and math.floor(h*.55) or h
+        story(0,base,w,d)
+        if base<h then story(base,h-base,w-22,d-26) end
+        P(folder,cf*C(0,h+4,0),w*.28,8,d*.4,0x767878,steel)
+        local side=x>2100 and 1 or x< -2100 and -1 or (i%2)*2
+        local span=abs(side)==1 and d or w
+        local front=cf*A(0,side*pi/2,0)*C(0,0,-(abs(side)==1 and w or d)/2)
+        P(folder,front*C(0,7,-.35),span-4,14,.91,0x384E58,M.SmoothPlastic,.19)
+        P(folder,front*C(0,15,-.5),span+1,1.3,3.8,0xBBB19D,stone)
+        cell(front,480,function(m,q)
+            if q>=3 then
+                fit(m,i%3==0 and "Bistro" or "Galerie",front*C(0,7.36,-2.85),span*.72,14.4,6)
+                if i%3==0 then fit(m,"Cistern",cf*C(19,h+12,0),14,24,14) end
+            end
+            for j=-4,4 do P(m,front*C(j*span*.11,7,-.84),1.2,14,1.2,tint,stone) end
+        end)
+    end
+
     -- Open courtyard and side parking on the west side of the avenue
     local lot=C(X-863,0,874)
     P(folder,lot*C(0,-.37,0),267,.84,398,0x656A6B,M.Asphalt,.06)
@@ -5955,137 +6533,11 @@ function NY.build(G,R,folder,progress)
     end)
 
     -- Discrete street anchors keep the sidewalk activity local to populated blocks.
-    local promenade={}
-    local function walk(x,z,b,length,number,signal)
-        promenade[#promenade+1]={cf=C(X+x,0,z)*A(0,b,0),len=length,n=number,signal=signal}
-    end
-    for i=-4,4 do
-        walk(i*183,43,pi/2,148,3)
-        walk(i*183,402,pi/2,148,3)
-    end
-    walk(-205,1063,pi/2,327,8)
-    walk(-205,1038,pi/2,128,4)
-    for _,side in ipairs({-1,1}) do
-        walk(170+side*39,635,0,250,4)
-        for j=-2,2 do walk(-1380+side*42,1850+j*166,0,133,6) end
-        walk(-1500+540*side,8760,pi/2,305,3)
-        walk(4350+side*45,7490,0,265,3)
-    end
-    for _,signal in ipairs(G.crossings) do
-        walk(signal.x-X+35,signal.z,0,80,2,signal)
-    end
-    local suits={0x614034,0x536071,0xBC7548,0x33453F,0x24202D,0xA28D7B,0x626B4B}
-    local walkers={}
-    local function pedestrian(id)
-        local m=G.root(nil,"Walker")
-        local suit=suits[id%#suits+1]
-        local skin=({0x88513B,0xBD896A,0xD5A886,0x794932})[1+id%4]
-        local hair=({0x30201D,0x513425,0x241A19})[1+id%3]
-        local function bead(cf,w,h,d,tint)
-            return G.part(m,cf,V(w,h,d),tint,M.SmoothPlastic,Enum.PartType.Ball)
-        end
-        bead(C(0,3.47,0),1.35,2.13,.81,suit)
-        bead(C(0,4.06,0),1.58,.87,.84,suit)
-        bead(C(0,4.58,0),.52,.68,.48,skin)
-        bead(C(0,5.05,-.06),.86,1.08,.88,skin)
-        bead(C(0,5.37,.04),.95,.62,.99,hair)
-        bead(C(0,5.16,.23),.92,.83,.63,hair)
-        if id%3==1 then bead(C(0,4.74,.34),1.07,1.56,.54,hair) end
-        if id%3==2 then bead(C(0,3.53,.4),1.17,1.39,.62,0x312B2B) end
-        local legs={}
-        for _,side in ipairs({-1,1}) do
-            local leg=G.root(nil,"Stride")
-            local arm=G.root(nil,"Swing")
-            local function shape(parent,y,z,w,h,d,tint)
-                G.part(parent,C(0,y,z),V(w,h,d),tint,M.SmoothPlastic,Enum.PartType.Ball)
-            end
-            shape(leg,-.65,0,.61,1.69,.68,0x232631)
-            shape(leg,-1.84,.05,.47,1.61,.46,0x252832)
-            shape(leg,-2.58,-.14,.51,.39,.89,hair)
-            shape(arm,-.41,0,.48,1.31,.57,suit)
-            shape(arm,-1.2,-.14,.36,1.08,.41,suit)
-            shape(arm,-1.82,-.21,.33,.52,.38,skin)
-            legs[#legs+1]={leg,arm,side}
-        end
-        return {torso=m,limbs=legs}
-    end
-    local function parade(x,z)
-        local count=0
-        local t=os.clock()
-        local budget=({3,10,19,31})[G.quality or 2]
-        for n,track in ipairs(promenade) do
-            local dist=(track.cf.Position.X-x)^2+(track.cf.Position.Z-z)^2
-            if count<budget and dist<(170+54*(G.quality or 2))^2 then
-                for j=1,track.n do
-                    if count>=budget then break end
-                    count=count+1
-                    local walker=walkers[count] or pedestrian(n*3+j)
-                    walkers[count]=walker
-                    local u=(t*(3.8+j%3*.74)/track.len+j*.69+n*.73)%2
-                    local active=true
-                    if track.signal then
-                        local phase=(t+track.signal.phase)%24
-                        u=math.clamp((phase-12-j*.41)/9,0,1)
-                        active=u>0 and u<1
-                        if j%2==0 then u=2-u end
-                    end
-                    local cycle=active and t*(4.4+j%3*.67)+n+j or 0
-                    local cf=track.cf*C((j%3-1)*1.74,.31,(math.abs(1-u)-.5)*track.len)*A(0,u>1 and pi or 0,0)
-                    walker.torso.Parent=folder
-                    walker.torso:PivotTo(cf*C(0,.067*math.abs(sin(cycle)),0))
-                    for _,limb in ipairs(walker.limbs) do
-                        local dir=limb[3]
-                        local theta=dir*sin(cycle)
-                        limb[1].Parent=folder limb[2].Parent=folder
-                        limb[1]:PivotTo(cf*C(dir*.32,2.69,0)*A(.4*theta,0,0))
-                        limb[2]:PivotTo(cf*C(dir*.76,4.11,0)*A(-.31*theta,0,dir*.057))
-                    end
-                end
-            end
-        end
-        for j=count+1,#walkers do
-            local w=walkers[j]
-            w.torso.Parent=nil
-            for _,pair in ipairs(w.limbs) do pair[1].Parent=nil pair[2].Parent=nil end
-        end
-    end
-    -- Harbor terminal and moving passenger ferry.
-    local pier=C(X-793,0,9070)
-    P(folder,pier*C(0,-6,70),126,12,174,0x8C8172,stone)
-    for k=-4,4 do
-        P(folder,pier*C(0,.06,72+k*17),124,.21,16.74,0x946D4E,M.Wood)
-        for _,side in ipairs({-1,1}) do
-            P(folder,pier*C(side*64,-3,72+k*17),4,23,4,0x473835,M.Wood)
-            P(folder,pier*C(side*64,8,72+k*17),4.6,2,4.6,brass,steel)
-        end
-    end
-    panel(folder,pier*C(0,13,130),96,8,"HARBOR   /   FERRY   02",charcoal,white)
-    local boat=G.root(nil,"Harbor Line")
     G.capture=nil
-    P(boat,C(),115,12,36,0x273A47,steel)
-    for _,side in ipairs({-1,1}) do
-        P(boat,C(0,5,side*18),119,3,1.6,0xD67434,steel)
-        P(boat,C(side*61,0,0)*A(0,0,side*.38),13,12,35,0x253A47,steel)
-    end
-    for j=1,3 do
-        local y,w=1+j*9,113-j*15
-        P(boat,C(0,y,0),w,9,29,0xD46B2D,steel)
-        P(boat,C(0,y+4.6,0),w+5,1.3,34,0xF8E6CC,steel)
-        for i=-6,6 do P(boat,C(i*w/13,y,0),w/16,4.86,29.5,0x233441,steel,.22) end
-    end
-    P(boat,C(-15,40,0),12,18,12,charcoal,steel)
-    P(boat,C(13,41,0),1,26,1,white,steel)
-    P(boat,C(13,52,0),12,1,1,white,steel)
-    boat.Parent=folder
-    local function harbor()
-        local t=os.clock()
-        boat:PivotTo(C(X-861+sin(t*.028)*691,-9+.45*sin(t*1.45),9460+cos(t*.028)*177)*A(0,.21*cos(t*.028),.013*sin(t*1.42)))
-    end
-
     progress(.94)
     return function(x,z,initial)
         local q=G.quality or 3
-        parade(x,z) harbor()
+
         local shelf=q>=3 and not kit and replicated:FindFirstChild("MidtownKit")
         if shelf and not kit and #shelf:GetChildren()>=math.max(1,shelf:GetAttribute("Modules") or #kitNames) then kit=shelf end
         if q>=3 and not G.requested and G.prepareLeaves then
@@ -7192,21 +7644,6 @@ function Flow.new(G,R,parent,net,userId)
     for _,q in ipairs({1,-1}) do
         local ny=R.roads[3]
         for j=1,61 do add(6,(j-.43)*ny.len/61,q,19,53+j%4*5) end
-        for _,key in ipairs({1,2}) do
-            local route=R.roads[key]
-            local n=math.floor(route.len/(key==1 and 412 or 526))
-            for j=1,n do
-                add(key,(j-.54)*route.len/n,q,10.7,64+q*3+key*2)
-            end
-        end
-        for j=1,7 do add(3,(j-.49)*443,q,25,48) end
-        for axis=4,5 do
-            for street=0,4 do
-                if street%2==0 or axis==4 then
-                    for j=1,3 do add(axis,seed:NextNumber(2,542)+632*(j-1),q,22,32+street*1.8,street) end
-                end
-            end
-        end
     end
     for i,e in ipairs(R.links) do
         if e.len>950 then
@@ -7767,7 +8204,8 @@ function UI.create(G,player,input,R,palette,action)
     end
     local atlas=frame(options,0,142,373,117,dark,.14,11)
     local map=frame(atlas,9,8,91,100,0x243543,.05,6)
-    local function coords(x,z)return 3+(x-R.origin+4050)*.009,4+(z+5600)*.0048 end
+    frame(map,27,9,38,18,0x3D6356,.1,3)
+    local function coords(x,z)return 3+(x-R.origin+2940)*.0145,5+(z+1570)*.0147 end
     local function mark(e)
         local x,y=coords(e.a.x,e.a.z)
         local u,v=coords(e.b.x,e.b.z)
@@ -7775,7 +8213,12 @@ function UI.create(G,player,input,R,palette,action)
         local l=frame(map,(u+x-w)/2,(y+v)/2,w+.4,1,e.bridge and amber or 0x7B93A6,.12)
         l.Rotation=math.deg(math.atan2(v-y,u-x))
     end
-    for _,e in ipairs(R.links) do mark(e) end
+    for _,e in ipairs(R.edges) do if e.k==4 then mark(e) end end
+    for _,shop in ipairs(R.stores) do
+        local p=shop.frame.Position
+        local x,y=coords(p.X,p.Z)
+        frame(map,x-1.6,y-1.6,3.2,3.2,amber,0,2)
+    end
     for i=1,#R.roads[3].segs,6 do
         local t=R.roads[3].segs
         mark({a=t[i].a,b=t[math.min(#t,i+5)].b})
@@ -7956,7 +8399,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R20   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • MIDTOWN II   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -7978,6 +8421,7 @@ function UI.create(G,player,input,R,palette,action)
         for _,info in pairs(active) do if info[1]==key then return true end end
         return false
     end
+    function ui:visit(activeVisit) gui.Enabled=not activeVisit table.clear(active) end
     function ui:showMenu(show)
         garage.Visible,hud.Visible=show,not show
         banner.Visible=false
@@ -7998,13 +8442,13 @@ function UI.create(G,player,input,R,palette,action)
         for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
         for i,o in ipairs(paints) do o.BackgroundTransparency=i==paint and 0 or 1 end
         local entry=R.places[flow.dest or 1]
-        atlas.Visible=not G.tune and route==4 and not timed
+        atlas.Visible=not G.tune and not timed
         local mx,my=coords(entry.start.x,entry.start.z)
         dot.Position=U(mx-4,my-4)
         borough.Text=entry.borough.."     "..(flow.dest or 1).." / "..#R.places
         caption.Text=entry.title
         desc.Text=entry.desc
-        zone.Text=(route==4 and not timed) and "НЬЮ-ЙОРК" or R.names[route]
+        zone.Text=(not timed) and "МИДТАУН" or R.names[route]
         free.BackgroundColor3=color(timed and navy or fg)
         race.BackgroundColor3=color(timed and fg or navy)
         free.TextColor3=color(timed and sub or dark)
@@ -8030,6 +8474,12 @@ function UI.create(G,player,input,R,palette,action)
         toast.Text=text
         banner.Visible=true
         self.toastUntil=now+seconds
+    end
+    local cashPins={}
+    for i=1,#R.stores do
+        local point=frame(playerIcon.Parent,0,0,12,12,amber,0,6)
+        point.Visible=false
+        cashPins[i]=point
     end
     function ui:update(v,s,trial,score,now,dt)
         local vel=math.floor(math.abs(v.speed)+.5)
@@ -8075,6 +8525,12 @@ function UI.create(G,player,input,R,palette,action)
         end
         hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ГАРАЖ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ГАРАЖ"
         if v.edge then zoneName.Text=R.zone(v.edge,v.at) else zoneName.Text=v.surface=="grass" and "ГАЗОН" or v.surface=="dirt" and "ГРУНТ" or "СВОБОДНАЯ ЕЗДА" end
+        for i,shop in ipairs(R.stores) do
+            local p=shop.frame.Position
+            local dx,dz=p.X-v.x,p.Z-v.z
+            cashPins[i].Visible=math.abs(dx)<404 and math.abs(dz)<404
+            cashPins[i].Position=U(94+dx*.176,104+dz*.176)
+        end
         playerIcon.Rotation=math.deg(v.yaw)
         target.Visible=gate~=nil
         if gate then
@@ -8125,6 +8581,219 @@ return UI
       <Properties>
         <string name="Name">Apex</string>
       </Properties>
+      <Item class="ModuleScript" referent="NYDTeller"><Properties><string name="Name">Teller</string><ProtectedString name="Source">-- Runs in ServerScriptService only. One lock per player and per physical till.
+local Teller={}
+local C,V=CFrame.new,Vector3.new
+local duration,cooldown=10,300
+function Teller.locks()
+    local byStore,byPlayer,untilTime={},{},{}
+    local locks={}
+    function locks.start(player,id,now)
+        if byPlayer[player] or byStore[id] or (untilTime[id] or 0)&gt;now then return end
+        local state={player=player,id=id,start=now}
+        byStore[id]=state byPlayer[player]=state
+        return state
+    end
+    function locks.current(p) return byPlayer[p] end
+    function locks.abort(p)
+        local job=byPlayer[p]
+        if job then byPlayer[p]=nil byStore[job.id]=nil end
+        return job
+    end
+    function locks.finish(p,id,now)
+        local job=byPlayer[p]
+        if not job or job.id~=id or now-job.start&lt;duration or now-job.start&gt;duration+3 then return end
+        locks.abort(p)
+        untilTime[id]=now+cooldown
+        return untilTime[id]
+    end
+    return locks
+end
+function Teller.start(store)
+    local players=game:GetService("Players")
+    local R=require(store:WaitForChild("Region"))
+    local wallet=game:GetService("ServerStorage"):WaitForChild("NYD_Economy")
+    local Economy={add=function(player,amount,reason)
+        return wallet:Invoke("add",player,amount,reason)
+    end}
+    local locks=Teller.locks()
+    local remote=Instance.new("RemoteEvent")
+    remote.Name="ShopVisit"
+    local counters,visits,cars,requests={},{},{},{}
+    local function now()return workspace:GetServerTimeNow() end
+    local function abort(p)
+        local job=locks.abort(p)
+        if job then
+            local counter=counters[job.id]
+            counter:SetAttribute("Started",0)
+            counter:SetAttribute("Robber",0)
+        end
+    end
+    local function leave(p)
+        abort(p)
+        local visit=visits[p]
+        if not visit then return end
+        visits[p]=nil cars[p]=nil
+        local root=visit.root
+        if root.Parent and not p:GetAttribute("OnFoot") then
+            root.Anchored=true
+            root.CFrame=C(0,-121,0)
+            root.AssemblyLinearVelocity=V()
+        end
+        if p.Parent then p:SetAttribute("ShopVisit",0) end
+    end
+    local function activeRoot(p)
+        local c=p.Character
+        local h=c and c:FindFirstChildOfClass("Humanoid")
+        local root=c and c:FindFirstChild("HumanoidRootPart")
+        if root and h and h.Health&gt;0 and not h.SeatPart and not root.Anchored then return root end
+    end
+    local function eligible(p,id)
+        local root=activeRoot(p)
+        local visit=visits[p]
+        if type(p:GetAttribute("Cash"))~="number" or not root or not ((visit and visit.root==root and visit.id==id and visit.inside) or p:GetAttribute("OnFoot")==true) then return false end
+        local point=R.stores[id].frame:PointToObjectSpace(root.Position)
+        return point.Z&gt;10 and point.Z&lt;22.5 and point.Y&gt;0 and point.Y&lt;8 and
+            (root.Position-counters[id].Position).Magnitude&lt;=7.8
+    end
+    local function finish(p,id,job)
+        if not job or locks.current(p)~=job or job.id~=id then return end
+        if not eligible(p,id) then abort(p) return end
+        local expires=locks.finish(p,id,now())
+        if not expires then abort(p) return end
+        local counter=counters[id]
+        counter:SetAttribute("Started",0) counter:SetAttribute("Robber",0)
+        counter:SetAttribute("NextOpen",expires)
+        local amount=math.random(165,285)+(R.stores[id].kind=="gems" and 140 or 0)
+        local ok,paid=pcall(Economy.add,p,amount,"robbery")
+        if not ok or type(paid)~="number" then warn("Cash register credit failed",id) return end
+        if p.Parent then
+            p:SetAttribute("Wanted",math.min(5,(p:GetAttribute("Wanted") or 0)+1))
+            remote:FireClient(p,"paid",amount)
+        end
+    end
+    local group=Instance.new("Model")
+    group.Name="MidtownRegisters"
+    group.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
+    for id,site in ipairs(R.stores) do
+        -- Only collision guides and the prompt replicate. Shop furniture is streamed locally.
+        local function guide(x,y,z,w,h,d)
+            local p=Instance.new("Part")
+            p.Name="ShopBoundary" p.Anchored=true p.Transparency=1 p.CastShadow=false
+            p.CanTouch=false p.Size=V(w,h,d) p.CFrame=site.frame*C(x,y,z)
+            p.Parent=group return p
+        end
+        guide(0,-.17,7,48,1,58)
+        guide(0,6,35,48,12,1)
+        for _,sign in ipairs({-1,1}) do
+            guide(sign*23.5,6,7,1,12,58)
+            guide(sign*14,6,0,20,12,.8)
+            guide(sign*19,3,16,6,6,25)
+            if site.kind=="coffee" or site.kind=="burger" or site.kind=="bakery" then
+                for _,z in ipairs({15,24}) do guide(sign*12,1.7,z-.7,5.2,3.15,5.4) end
+            elseif site.kind=="fuel" then guide(sign*16,3,-15,4,6,3) end
+        end
+        guide(0,2,24,21,3.7,4)
+        local counter=guide(0,4.4,22,1,1,1)
+        counter.Name="Till"..id counter.CanCollide=false counter.CanQuery=false
+        counter:SetAttribute("Started",0) counter:SetAttribute("Robber",0) counter:SetAttribute("NextOpen",0)
+        counters[id]=counter
+        local prompt=Instance.new("ProximityPrompt")
+        prompt.Name="Robbery" prompt.ObjectText=site.name prompt.ActionText="Ограбить"
+        prompt.MaxActivationDistance=7 prompt.HoldDuration=duration prompt.RequiresLineOfSight=false
+        prompt.KeyboardKeyCode=Enum.KeyCode.E prompt.GamepadKeyCode=Enum.KeyCode.ButtonX
+        prompt.Enabled=true prompt.Parent=counter
+        -- Enable locally for walkers. Treat every prompt event as untrusted.
+        prompt.PromptButtonHoldBegan:Connect(function(p)
+            if eligible(p,id) then
+                local job=locks.start(p,id,now())
+                if job then
+                    counter:SetAttribute("Robber",p.UserId)
+                    counter:SetAttribute("Started",job.start)
+                end
+            end
+        end)
+        prompt.Triggered:Connect(function(p)
+            local job=locks.current(p)
+            if not job or job.id~=id or now()-job.start&lt;duration-.45 then return end
+            job.confirmed=true
+            task.delay(math.max(.01,job.start+duration-now()+.02),function() finish(p,id,job) end)
+        end)
+        prompt.PromptButtonHoldEnded:Connect(function(p)
+            local job=locks.current(p)
+            if not job or job.id~=id then return end
+            if now()-job.start&lt;duration-.45 then abort(p) return end
+            task.delay(.5,function()
+                if locks.current(p)==job and not job.confirmed then abort(p) end
+            end)
+        end)
+    end
+    group.Parent=workspace
+    remote.Parent=store
+    -- Drivers is only a parking hint. The server moves the actual avatar to the
+    -- sidewalk and validates the walk, door crossing, distance and hold again.
+    store:WaitForChild("Drivers").OnServerEvent:Connect(function(p,x,y,z)
+        if visits[p] or type(x)~="number" or type(y)~="number" or type(z)~="number" then return end
+        if not (math.abs(x-R.origin)&lt;2940 and math.abs(y)&lt;4 and z&gt;0 and z&lt;4520) then return end
+        local t=now()
+        local prev=cars[p]
+        if prev and t-prev.t&lt;.08 then return end
+        local pos=V(x,0,z)
+        local still=prev and t-prev.t&lt;.6 and (pos-prev.pos).Magnitude&lt;.55
+        cars[p]={pos=pos,t=t,since=still and prev.since or t}
+    end)
+    remote.OnServerEvent:Connect(function(p,op,id)
+        if op=="return" then leave(p) return end
+        local t=now()
+        if op~="visit" or t-(requests[p] or 0)&lt;.6 then return end
+        requests[p]=t
+        local site=type(id)=="number" and R.stores[id]
+        local car=cars[p]
+        if not site or visits[p] or p:GetAttribute("OnFoot") or not car or t-car.t&gt;.7 or t-car.since&lt;.35 then return end
+        local offset=site.frame:PointToObjectSpace(car.pos)
+        if math.abs(offset.X)&gt;54 or offset.Z&gt;0 or offset.Z&lt; -82 then return end
+        local c=p.Character
+        local root=c and c:FindFirstChild("HumanoidRootPart")
+        local h=c and c:FindFirstChildOfClass("Humanoid")
+        if not root or not root.Anchored or not h or h.Health&lt;=0 then return end
+        root.CFrame=site.frame*C(0,4,-12)*CFrame.Angles(0,math.pi,0)
+        root.AssemblyLinearVelocity=V()
+        visits[p]={id=id,root=root,entered=t,prev=V(0,4,-12),tick=t}
+        p:SetAttribute("ShopVisit",id)
+        root.Anchored=false
+    end)
+    players.PlayerRemoving:Connect(function(p) leave(p) cars[p]=nil requests[p]=nil end)
+    task.spawn(function()
+        while remote.Parent do
+            task.wait(.1)
+            local t=now()
+            for p,v in pairs(visits) do
+                local root=activeRoot(p)
+                if root~=v.root then leave(p) else
+                    local a=R.stores[v.id].frame:PointToObjectSpace(root.Position)
+                    if math.abs(a.X)&gt;24 or a.Z&gt;36 or a.Z&lt; -21 or a.Y&lt; -1 or a.Y&gt;12 or
+                        (a-v.prev).Magnitude&gt;math.max(10,32*(t-v.tick)) then leave(p)
+                    else
+                        if math.abs(a.X)&lt;4.5 and math.abs(a.Z)&lt;4 and t-v.entered&gt;.25 then v.door=true end
+                        if v.door and a.Z&gt;4 and t-v.entered&gt;.8 then v.inside=true end
+                        v.prev=a v.tick=t
+                    end
+                end
+            end
+            for _,p in ipairs(players:GetPlayers()) do
+                local job=locks.current(p)
+                if job and (t-job.start&gt;duration+3 or not eligible(p,job.id)) then abort(p) end
+            end
+        end
+    end)
+end
+return Teller
+</ProtectedString></Properties></Item>
+      <Item class="Script" referent="NYDMidtownService"><Properties><string name="Name">MidtownService</string><ProtectedString name="Source">-- Isolated server entrypoint. Economy, drivers and car loading are owned by Server.
+local store=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
+task.spawn(function() require(store:WaitForChild("Peds")).prepare() end)
+require(script.Parent:WaitForChild("Teller")).start(store)
+</ProtectedString></Properties></Item>
       <Item class="Script" referent="RBX58">
         <Properties>
           <string name="Name">Server</string>
@@ -8370,7 +9039,7 @@ ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
 ui:progress(.02)
 task.spawn(function()
     local mod=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",12)
-    if mod then pcall(function()require(mod):GetControls():Disable() end) end
+    if mod and (player:GetAttribute("ShopVisit") or 0)==0 then pcall(function()require(mod):GetControls():Disable() end) end
 end)
 pcall(function()
     game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
@@ -8490,29 +9159,15 @@ sky(skyId)
 local mix=module("Mix").create(game:GetService("SoundService"))
 local scene=workspace:WaitForChild("ApexWorld")
 local ny=G.group(scene,"Manhattan")
+local venueModule=module("Venues")
 local district=module("Midtown").build(G,R,ny,function(f)ui:progress(f)end)
-local oldShow,oldMap
 local function show(x,z,initial)
-    if x<R.origin+5900 then
-        if oldMap then oldMap.Parent=nil end
-        ny.Parent=scene
-        district(x,z,initial)
-    else
-        ny.Parent=nil
-        if not oldShow then
-            ready=false
-            ui:progress(.02)
-            oldMap=G.group(nil,"AuroraBay")
-            G.capture=R.space
-            oldShow=module("Scenery").build(G,R,{G.group(oldMap,"Aurora"),G.group(oldMap,"Vega"),G.group(oldMap,"Frost")},function(f)ui:progress(f)end)
-            G.capture=nil
-            ui:progress(1)
-            ready=true
-        end
-        oldMap.Parent=scene
-        oldShow(x,z)
-    end
+    ny.Parent=scene
+    district(x,z,initial)
 end
+local crowds=module("Peds").crowd(G,R,ny)
+local shops=venueModule.connect(G,R,player,ny,root,ui)
+local visiting=false
 local vehicles=G.group(workspace,"Cars")
 local effects=module("Wreck").new(G,R,vehicles)
 local flow=module("Traffic").new(G,R,vehicles,root:WaitForChild("Drivers"),player.UserId)
@@ -8756,7 +9411,7 @@ local function atelier(visible)
 end
 flow.dest=1
 local function startPoint()
-    if not timed and route==4 then return R.places[flow.dest].start end
+    if not timed then return R.places[flow.dest].start end
     return R.routes[route].start
 end
 local function toGarage()
@@ -8773,6 +9428,16 @@ local function toGarage()
     orbitHold=now+1.7
     spawn()
 end
+local function testRig()
+    local first=#effects.folder:GetChildren()
+    effects:test(D)
+    for i,p in ipairs(effects.folder:GetChildren()) do
+        if i>first then
+            if p:IsA("Model") then p:PivotTo(C(R.testOffset)*p:GetPivot())
+            elseif p:IsA("BasePart") then p.CFrame=C(R.testOffset)*p.CFrame end
+        end
+    end
+end
 local function launch(bench)
     atelier(false)
     garage=false
@@ -8780,23 +9445,23 @@ local function launch(bench)
     flow.protect=flow.time+1.4
     ui:showMenu(false)
     score=0
-    local r=R.routes[bench and 1 or route]
-    place(bench and r.start or startPoint())
+    local r=R.routes[route]
+    place(bench and R.bench or startPoint())
     trial={bench=bench,next=1,active=timed and not bench,elapsed=0,gates=r.gates,target=r.target,started=false}
     mark()
     if bench then
         trial.patch,trial.power=1,3
         trial.patchName,trial.loadSpeed=D.patches[1][1],D.loads[3]
-        effects:test(D)
+        testRig()
     end
-    ui:message(bench and "ГАЗ — СТЕНА   •   УДАР — СТЕНД" or timed and "ГАЗ   •   СТАРТ ТАЙМЕРА" or R.names[route],2.22,now)
+    ui:message(bench and "ГАЗ — СТЕНА   •   УДАР — СТЕНД" or timed and "ГАЗ   •   СТАРТ ТАЙМЕРА" or R.places[flow.dest].title,2.22,now)
     drag=nil
 end
 local function recover()
     local point
     if cameraMode==4 then cameraMode=1 end
     if trial.bench then
-        point=R.routes[1].start
+        point=R.bench
     elseif trial.active then
         point=trial.gates[trial.next-1] or R.routes[route].start
         trial.elapsed=trial.elapsed+4
@@ -8814,11 +9479,12 @@ local function recover()
     v.distance=distance
     flow.protect=flow.time+1.4
     spawn()
-    if trial.bench then effects:test(D) end
+    if trial.bench then testRig() end
     for _,trace in ipairs(rig.traces) do trace:Clear() end
     ui:message(trial.active and "РЕМОНТ   +4 С" or "МАШИНА ВОССТАНОВЛЕНА",1.56,now)
 end
 command=function(key)
+    if visiting then return end
     if not garage and trial.bench and (key=="load" or key=="patch" or key=="power") then
         if key=="patch" then trial.patch=trial.patch%#D.patches+1
         elseif key=="power" then trial.power=trial.power%#D.loads+1
@@ -8877,6 +9543,7 @@ command=function(key)
             place(startPoint())
             orbit=pi+.52 orbitHold=now+4
         elseif key=="zoneNext" or key=="zonePrev" then
+            if not timed then command(key=="zoneNext" and "cityNext" or "cityPrev") return end
             atelier(false)
             route=(route-1+(key=="zoneNext" and 1 or -1))%#R.routes+1
             place(startPoint())
@@ -9027,6 +9694,23 @@ local function rainfall()
 end
 local function render(delta)
     if not ready then return end
+    local wasVisiting=visiting
+    visiting=shops(v,math.min(delta,.12),not garage and not trial.active and not trial.bench)
+    if not (garage and G.studio) then crowds(v,math.min(delta,.12),not (garage or visiting or trial.bench)) end
+    if visiting then
+        v.speed=0
+        if not wasVisiting then table.clear(down) drag=nil end
+        flow.protect=flow.time+.2
+        flow:update(v,math.min(delta,.06),false,D,index,palette[paint])
+        if os.clock()>=(G.shopTick or 0) then
+            G.shopTick=os.clock()+.18
+            show(v.x,v.z,false)
+        end
+        pcall(mix.tick,mix,spec,v,delta,cameraMode==3,true)
+        return
+    elseif wasVisiting then
+        table.clear(down) flow.protect=flow.time+1.6 setMode()
+    end
     ui:sample(delta,rig.skin)
     if G.automatic and not garage then
         G.elapsed=(G.elapsed or 0)+delta
@@ -9062,7 +9746,7 @@ local function render(delta)
         while accum>=step do
             accum=accum-step
             if not D.step(R,spec,v,gas,turn,lock,step) then recover() break end
-            if trial.bench then D.barrier(v) end
+            if trial.bench then R.testWall(v,D) end
         end
         progressTrial(dt,gas)
         score=score+v.slide*abs(v.speed)*dt*.59
