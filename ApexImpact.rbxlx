@@ -102,30 +102,30 @@
           <ProtectedString name="Source"><![CDATA[-- Each cross section specifies station, half-breadth, crown and shoulder.
 -- Greenhouse stations specify station, roof altitude and half-breadth.
 return {
-    {name="VETRA",series="C10",kind="6.5 V12   /   RWD   /   7 DCT",color=1,asset="goblin",top=316,accel=52,grip=1.03,slide=1.15,
-     red=8600,tone=1.12,gears={80,130,174,214,254,296,331},rim=1.01,rad=1.30,track=3.12,axle=4.81,
-     belly=.53,accent=0xFFBB32,
+    {name="VETRA",title="KANZO",series="TYPE-R",kind="1.6 I4 VTEC   /   FWD   /   5 MT",color=5,asset="civic",id="kanzo",price=0,top=218,accel=35,grip=.97,slide=1.08,
+     red=8400,tone=1.25,gears={58,92,128,166,212},rim=1.01,rad=1.10,track=2.64,axle=4.72,
+     belly=.50,accent=0xFFBB32,
      hull={{-8.36,2.61,1.56,1.63},{-7.77,3.32,1.91,2.06},{-6.42,3.69,2.28,2.55},{-4.62,3.73,2.54,2.98},{-3.10,3.55,2.78,2.86},{-1.6,3.47,2.83,2.75},{1.45,3.49,2.9,2.78},{3.47,3.79,3.06,3.12},{4.62,3.84,3.16,3.19},{6.77,3.74,2.97,3.01},{7.78,3.48,2.88,2.89},{8.01,3.14,2.79,2.77}},
      roof={{-3.85,2.59,2.98},{-2.85,3.14,2.81},{-.74,4.14,2.39},{.04,4.28,2.32},{1.59,4.26,2.29},{2.25,4.12,2.33},{4.34,3.43,2.63},{5.11,3.09,2.65}},
-     eye=3.64,seat=.91,spokes=5},
-    {name="ORBIT",series="R-92",kind="3.8 V8   /   AWD   /   6 MT-A",color=2,top=351,accel=64,grip=1.17,slide=.93,
-     red=7800,tone=.93,gears={82,141,197,252,304,361},rim=.95,rad=1.30,track=2.94,axle=4.74,
-     belly=.60,accent=0xEB3843,
+     eye=3.55,seat=.91,spokes=5},
+    {name="ORBIT",title="BRAUNHOF",series="E9 M",kind="4.0 V8   /   RWD   /   6 MT",color=2,asset="m3",id="braunhof",price=45000,top=288,accel=47,grip=1.05,slide=1.02,
+     red=8300,tone=1.02,gears={72,118,165,210,252,288},rim=.95,rad=1.18,track=2.67,axle=4.90,
+     belly=.48,accent=0xEB3843,
      hull={{-8.35,2.97,2.37,2.25},{-7.93,3.27,2.55,2.46},{-6.6,3.40,2.75,2.78},{-4.74,3.57,2.93,3.02},{-2.92,3.39,3,2.89},{-1.75,3.29,3.07,2.88},{1.68,3.29,3.11,2.93},{3.66,3.53,3.15,3.07},{4.74,3.58,3.15,3.15},{6.54,3.41,3.11,3.08},{7.96,3.31,3.01,2.96},{8.28,3.04,2.9,2.81}},
      roof={{-2.79,2.95,2.99},{-2.14,3.58,2.77},{-.47,4.74,2.44},{.18,4.9,2.41},{2.56,4.86,2.39},{3.14,4.72,2.42},{5.12,3.49,2.74},{5.65,3.11,2.79}},
      eye=3.63,seat=.29,spokes=6},
-    {name="LYNX",series="S 8",kind="4.4 V8   /   RWD   /   8 AT",color=6,asset="gourami",top=299,accel=44,grip=.99,slide=1.26,
-     red=7150,tone=.80,gears={64,104,144,177,214,248,282,312},rim=1.03,rad=1.19,track=2.68,axle=5.15,
-     belly=.57,accent=0xD6EA49,
+    {name="LYNX",title="RAMPART",series="SRV 6.2",kind="6.2 V8 SC   /   RWD   /   8 AT",color=4,asset="challenger",id="rampart",price=65000,top=305,accel=53,grip=.96,slide=1.3,
+     red=6300,tone=.70,gears={66,108,150,186,224,258,286,305},rim=1.03,rad=1.32,track=2.63,axle=5.28,
+     belly=.58,accent=0xD6EA49,
      hull={{-8.88,2.41,2.09,2.02},{-8.52,3.08,2.29,2.28},{-7.23,3.54,2.72,2.69},{-4.98,3.65,3.03,3.09},{-3.12,3.50,3.18,3.04},{-1.5,3.4,3.2,2.95},{2.14,3.39,3.16,2.95},{3.66,3.69,3.19,3.22},{4.98,3.77,3.23,3.28},{6.66,3.61,3.04,3.16},{7.73,3.4,2.95,2.96},{8.08,2.97,2.87,2.79}},
      roof={{-2.54,3.10,2.94},{-1.82,3.69,2.81},{-.06,4.67,2.39},{.80,4.83,2.35},{2.07,4.82,2.33},{2.88,4.62,2.43},{5.09,3.58,2.84},{6.26,3.04,2.84}},
      eye=4.03,seat=1.71,spokes=9},
-    {name="NORD",series="CAB 80",kind="5.7 V8   /   RWD   /   4 AT",color=4,asset="taxi",top=311,accel=42,grip=.95,slide=.88,
-     red=6200,tone=.72,gears={60,101,149,192,234,264,298,326},rim=1.02,rad=1.21,track=2.78,axle=4.95,
-     belly=1.01,accent=0xFF7836,
+    {name="NORD",title="ZUFFEN",series="9S",kind="3.0 F6 BITURBO   /   RWD   /   7 PDK",color=6,asset="porsche911",id="zuffen",price=140000,top=322,accel=60,grip=1.12,slide=.96,
+     red=7500,tone=1.08,gears={78,128,176,218,262,296,322},rim=1.02,rad=1.22,track=2.69,axle=4.36,
+     belly=.45,accent=0xFF7836,
      hull={{-7.87,3.05,3.46,3.4},{-7.42,3.42,3.76,3.66},{-6.51,3.51,3.86,3.85},{-4.86,3.65,3.94,3.92},{-3.28,3.53,4.01,3.94},{-2.15,3.46,4,3.84},{1.94,3.46,4,3.84},{3.37,3.56,4,3.92},{4.86,3.67,4.03,3.94},{6.67,3.52,3.97,3.87},{7.76,3.41,3.9,3.77},{8.06,3.14,3.81,3.71}},
      roof={{-3.12,3.86,3.18},{-2.70,4.6,3.07},{-1.53,6.19,2.93},{-1.1,6.33,2.91},{6.77,6.34,2.92},{7.15,6.23,2.94},{7.74,4.52,3.06},{7.83,3.76,3.11}},
-     eye=4.13,seat=1.36,spokes=10}
+     eye=3.45,seat=1.36,spokes=10}
 }
 ]]></ProtectedString>
         </Properties>
@@ -1322,6 +1322,10 @@ G.kits={}
 local KITS=G.kits
 -- Joint lattices of the skinned bodies (assets/skin_info.json): joint J<ix><iy><iz> sits at (x[ix],y[iy],z[iz]).
 G.GRIDS={
+    civic_skin={x={-3.515,-1.738,0.04,1.817,3.595},y={0,2.461,4.922},z={-7.88,-6.622,-5.364,-4.105,-2.847,-1.589,-0.331,0.927,2.185,3.443,4.701,5.96,7.218}},
+    m3_skin={x={-3.618,-1.81,-0.003,1.805,3.613},y={0,2.401,4.802},z={-7.822,-6.447,-5.072,-3.697,-2.322,-0.947,0.428,1.803,3.178,4.553,5.928,7.303,8.678}},
+    challenger_skin={x={-3.871,-1.935,0,1.935,3.871},y={0,2.564,5.129},z={-8.752,-7.252,-5.752,-4.252,-2.752,-1.252,0.248,1.748,3.248,4.748,6.248,7.748,9.248}},
+    porsche911_skin={x={-3.573,-1.787,-0,1.787,3.573},y={0,2.313,4.626},z={-8.01,-6.661,-5.312,-3.963,-2.614,-1.264,0.085,1.434,2.783,4.133,5.482,6.831,8.18}},
     goblin_skin={x={-4.032,-2.016,-0,2.016,4.032},y={0,2.164,4.329},z={-8.846,-7.438,-6.029,-4.621,-3.213,-1.804,-0.396,1.012,2.421,3.829,5.237,6.646,8.054}},
     taxi_skin={x={-3.623,-1.812,0,1.812,3.623},y={0,3.093,6.185},z={-8.536,-6.977,-5.419,-3.861,-2.302,-0.744,0.814,2.373,3.931,5.489,7.048,8.606,10.164}},
     gourami_skin={x={-3.469,-1.735,0,1.735,3.469},y={0,2.427,4.853},z={-8.414,-6.905,-5.397,-3.889,-2.38,-0.872,0.636,2.145,3.653,5.161,6.67,8.178,9.686}},
@@ -1355,7 +1359,11 @@ function G.kit(name)
             local entry={part=p,cf=turn*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name)}
             local corner,cat=p.Name:match("W([FR][RL])(%u)_")
             local scat=p.Name:match("^S(%u)%d%d_")
-            if scat then
+            local panel=p.Name:match("^D(%u%u)%d_")
+            if panel then
+                entry.cat="P" entry.panel=panel
+                table.insert(kit.body,entry)
+            elseif scat then
                 entry.cat=scat entry.skinned=true
                 table.insert(kit.body,entry)
             elseif corner then
@@ -1408,6 +1416,117 @@ local function dress(p,e,paint)
     p.Size=e.size
 end
 
+-- ===== Destruction for imported bodies: torn panels, flying debris, glass, smoke, fire and leaks =====
+local Debris=game and game:GetService("Debris")
+local function debrisFolder()
+    local f=workspace:FindFirstChild("NYDDebris")
+    if not f then f=Instance.new("Folder") f.Name="NYDDebris" f.Parent=workspace end
+    return f
+end
+local liveDebris=0
+-- Which damage channel tears which panel off, and the threshold it takes.
+local TEAR={BF={"front",.5},HD={"front",.72},TK={"rear",.7},BR={"rear",.5},DL={"left",.68},DR={"right",.68}}
+local function channel(v,name)
+    if name=="front" then return v.front or 0 elseif name=="rear" then return v.rear or 0
+    elseif name=="left" then return v.damage[3] or 0 else return v.damage[4] or 0 end
+end
+local function fling(p,frame,velocity,push,life)
+    p.Anchored=false p.CanCollide=true p.CanTouch=false p.CanQuery=false
+    p.Parent=debrisFolder()
+    pcall(function()
+        p.AssemblyLinearVelocity=velocity+push
+        p.AssemblyAngularVelocity=Vector3.new(math.random()-.5,math.random()-.5,math.random()-.5)*14
+    end)
+    if Debris then Debris:AddItem(p,life) end
+end
+-- Small shards thrown from the impact point: paint, trim and glass in proportion to the hit.
+function G.shards(frame,at,normal,velocity,paint,power,glassy)
+    if not workspace or G.effects==false then return end
+    local q=G.quality or 3
+    local count=math.floor(math.clamp((4+power*26)*({.25,.5,1,1.4})[q],2,40))
+    if liveDebris>140 then count=math.min(count,4) end
+    for i=1,count do
+        local glass=glassy and i%3==0
+        local p=Instance.new(i%4==0 and "WedgePart" or "Part")
+        p.Size=Vector3.new(.15+math.random()*.5,.05+math.random()*.12,.15+math.random()*.55)
+        p.Color=glass and Color3.fromRGB(170,205,220) or (i%3==1 and Color3.fromRGB(28,30,34) or paint)
+        p.Material=glass and Enum.Material.Glass or Enum.Material.SmoothPlastic
+        p.Transparency=glass and .35 or 0
+        p.CastShadow=false
+        local spread=Vector3.new(math.random()-.5,math.random()*.8,math.random()-.5)*2.2
+        p.CFrame=frame*CFrame.new(at+spread*.4)*CFrame.Angles(math.random()*6,math.random()*6,math.random()*6)
+        local dir=(frame:VectorToWorldSpace(normal)+frame:VectorToWorldSpace(spread)*.6).Unit
+        liveDebris=liveDebris+1
+        task.delay(7,function() liveDebris=liveDebris-1 end)
+        fling(p,frame,velocity*.55,dir*(12+math.random()*28)*(.5+power),6+math.random()*3)
+    end
+end
+local function emitter(parent,kind)
+    local e=Instance.new("ParticleEmitter")
+    e.Name=kind
+    if kind=="Smoke" then
+        e.Texture="rbxasset://textures/particles/smoke_main.dds"
+        e.Color=ColorSequence.new(Color3.fromRGB(200,200,200),Color3.fromRGB(70,70,72))
+        e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,5)})
+        e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(1,1)})
+        e.Lifetime=NumberRange.new(1.6,3) e.Speed=NumberRange.new(3,6) e.SpreadAngle=Vector2.new(25,25)
+        e.Acceleration=Vector3.new(0,4,0) e.RotSpeed=NumberRange.new(-40,40)
+    else
+        e.Texture="rbxasset://textures/particles/fire_main.dds"
+        e.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,220,140)),ColorSequenceKeypoint.new(.4,Color3.fromRGB(255,120,30)),ColorSequenceKeypoint.new(1,Color3.fromRGB(120,30,10))})
+        e.LightEmission=1
+        e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.6),NumberSequenceKeypoint.new(1,.2)})
+        e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.1),NumberSequenceKeypoint.new(1,1)})
+        e.Lifetime=NumberRange.new(.4,.9) e.Speed=NumberRange.new(4,8) e.SpreadAngle=Vector2.new(20,20)
+        e.Acceleration=Vector3.new(0,6,0)
+    end
+    e.EmissionDirection=Enum.NormalId.Top
+    e.Rate=0
+    e.Parent=parent
+    return e
+end
+-- Engine bay effects: smoke grows with front damage, fire takes over near wreck level.
+function G.engineBay(rig,front)
+    local at=Instance.new("Attachment")
+    at.Name="EngineBay"
+    at.Position=Vector3.new(0,2.6,front+3.2)
+    at.Parent=rig.body.PrimaryPart
+    local bay={smoke=emitter(at,"Smoke"),fire=emitter(at,"Fire"),light=Instance.new("PointLight")}
+    bay.light.Color=Color3.fromRGB(255,130,40) bay.light.Range=14 bay.light.Brightness=0 bay.light.Parent=at
+    return bay
+end
+function G.bayUpdate(bay,v)
+    if not bay then return end
+    local f=math.max(v.front or 0,(v.rear or 0)*.4)
+    local q=G.quality or 3
+    bay.smoke.Rate=f>.32 and (f-.32)*40*(q>=2 and 1 or .4) or 0
+    bay.smoke.Color=f>.6 and ColorSequence.new(Color3.fromRGB(90,90,92),Color3.fromRGB(25,25,27)) or ColorSequence.new(Color3.fromRGB(205,205,205),Color3.fromRGB(80,80,82))
+    local burning=f>.82
+    bay.fire.Rate=burning and 26 or 0
+    bay.light.Brightness=burning and (2+math.random()*1.5) or 0
+end
+-- A spreading puddle under a broken engine once the car stops.
+function G.leak(frame,front,kind)
+    if not workspace or G.effects==false then return end
+    local p=Instance.new("Part")
+    p.Name="Leak" p.Shape=Enum.PartType.Cylinder p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+    p.Material=Enum.Material.Glass p.Reflectance=.25 p.Transparency=.25
+    p.Color=kind=="coolant" and Color3.fromRGB(60,200,120) or Color3.fromRGB(14,12,10)
+    local at=frame*CFrame.new(math.random()-.5,0,front+3.4)
+    local ground=at.Position.Y-(frame.Position.Y-frame.Position.Y)
+    p.CFrame=CFrame.new(at.X,frame.Position.Y+.04,at.Z)*CFrame.Angles(0,0,math.pi/2)
+    p.Size=Vector3.new(.02,.4,.4)
+    p.Parent=debrisFolder()
+    task.spawn(function()
+        for i=1,40 do
+            if not p.Parent then return end
+            local r=.4+i*.12
+            p.Size=Vector3.new(.02,r,r*1.15)
+            task.wait(.08)
+        end
+    end)
+    if Debris then Debris:AddItem(p,45) end
+end
 -- One flat skeleton per car: Bones named like the mesh joints, at their rest positions in car space.
 -- Skinned MeshParts in the same Model bind to them by name; moving a Bone bends the shell around it.
 local function skeleton(model,grid,scale)
@@ -1483,6 +1602,18 @@ function G.importSkin(rig,s,color,kit)
         skin.loaded=skin.loaded+1
     end
     skin.hi=skin.loaded
+    skin.paint=color
+    skin.torn={}
+    skin.front=-8
+    for _,e in ipairs(kit.body) do
+        local z=e.cf.Position.Z-e.size.Z*.5
+        if z<skin.front then skin.front=z end
+    end
+    if kit.grid then
+        local hasPanels=false
+        for _,k in ipairs(skin.parts) do if k.e.panel then hasPanels=true end end
+        if hasPanels and workspace then skin.bay=G.engineBay(rig,skin.front) end
+    end
     if kit.grid then
         local root
         skin.bones,root=skeleton(rig.body,kit.grid,1)
@@ -1509,11 +1640,52 @@ function G.importSkin(rig,s,color,kit)
                 if d.Magnitude>.02 then moved=moved+1 end
             end
             local cracks={v.front,v.damage[3],v.damage[4],v.rear}
+            local frame=rig.body.PrimaryPart.CFrame
+            local heading=frame.LookVector
+            local velocity=heading*(v.speed or 0)
+            local power=math.clamp((v.hit and v.hit.force or .4),0,1.5)
+            local shattered=false
             for _,k in ipairs(self.parts) do
-                if k.e.cat=="G" and k.part.Parent then
+                local p=k.part
+                if p.Parent and not k.gone then
                     local c=k.cf.Position
-                    local zone=c.Z<-2 and 1 or c.Z>3 and 4 or (c.X<0 and 2 or 3)
-                    if cracks[zone]>(zone==1 and .7 or .5) then k.part.Transparency=1 end
+                    if k.e.cat=="G" then
+                        local zone=c.Z<-2 and 1 or c.Z>3 and 4 or (c.X<0 and 2 or 3)
+                        if cracks[zone]>(zone==1 and .7 or .5) and p.Transparency<1 then
+                            p.Transparency=1 shattered=true
+                            G.shards(frame,c,Vector3.new(0,.4,c.Z<0 and -1 or 1),velocity,self.paint,.6,true)
+                        end
+                    elseif k.e.panel then
+                        -- Panels ride the lattice (dent at their centre, a little twist), then tear off past their limit.
+                        local x,y,z=G.dent(v,c.X,c.Y,c.Z)
+                        local d=Vector3.new(x,y,z)-c
+                        if d.Magnitude>1.8 then d=d.Unit*1.8 end
+                        local rule=TEAR[k.e.panel]
+                        local level=rule and channel(v,rule[1]) or 0
+                        if rule and level>rule[2] then
+                            k.gone=true
+                            local out=(frame:VectorToWorldSpace(Vector3.new(c.X,0,c.Z))).Unit
+                            local lift=k.e.panel=="HD" and Vector3.new(0,18,0) or Vector3.new(0,7,0)
+                            local detached=p
+                            detached.CFrame=frame*CFrame.new(d)*k.cf
+                            fling(detached,frame,velocity*.6,out*(10+power*22)+lift,25)
+                            G.shards(frame,c,Vector3.new(c.X>0 and 1 or c.X<0 and -1 or 0,.3,c.Z<0 and -1 or 1),velocity,self.paint,power,false)
+                            table.insert(self.torn,k.e.panel)
+                        else
+                            local twist=CFrame.Angles(d.Y*.06,d.X*.05,d.Z*.04)
+                            p.CFrame=frame*CFrame.new(d)*k.cf*twist
+                        end
+                    end
+                end
+            end
+            -- Debris burst at the point of contact.
+            if v.hit and self.burst~=v.serial then
+                self.burst=v.serial
+                local h=v.hit
+                do
+                    local at=h.side and Vector3.new((h.x or 0)<0 and -3.2 or 3.2,2,0) or Vector3.new((h.x or 0)*2.5,1.8,(h.f or 1)>0 and self.front+.5 or -self.front-.5)
+                    local normal=h.side and Vector3.new(at.X>0 and 1 or -1,.35,0) or Vector3.new(0,.35,at.Z<0 and -1 or 1)
+                    G.shards(frame,at,normal,velocity,self.paint,power,shattered)
                 end
             end
             return moved
@@ -1594,7 +1766,8 @@ function G.importSkin(rig,s,color,kit)
 end
 -- Traffic body from a light kit: one static model, scaled to the traffic car footprint.
 function G.trafficModel(name,paint,scale)
-    local kit=G.kit(name.."_skin") or G.kit(name)
+    -- Traffic stays on the rigid light kits: skinned traffic bodies could vanish when their bones were culled.
+    local kit=G.kit(name)
     if not kit then return nil end
     local m=G.root(nil,"Traffic")
     local color=G.color(paint)
@@ -5950,8 +6123,8 @@ function NY.build(G,R,folder,progress)
             end
         end
         if G.night then G.night.update(x,z) end
-        local level=math.clamp(q+(G.density or 2)-2,1,q<3 and 2 or 4)
-        local range=({.55,.72,.95,1.19})[q]*(.5+.25*(G.range or 2))
+        local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
+        local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))
         local candidates={}
         local refresh=initial and 80 or 3
         for _,b in ipairs(cells) do
@@ -7231,7 +7404,8 @@ function Flow.new(G,R,parent,net,userId)
                 a.refresh=self.time+.28
             end
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
-            if self.test or (not self.enabled) or dist>(215+G.quality*109)^2 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
+            local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))
+            if self.test or (not self.enabled) or dist>seen*seen or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
                 detach(a)
             elseif show(a,dist<82^2) then
                 if not garage and dist<64^2 and self.time>(self.protect or 0) then
@@ -7522,6 +7696,7 @@ function UI.create(G,player,input,R,palette,action)
     local function label(p,x,y,w,h,txt,size,c,align,font)
         return set(base("TextLabel",p,x,y,w,h,dark,1),txt,size,c,align,font)
     end
+    local startButton
     local function btn(p,x,y,w,h,text,key,sz,bg,fg0)
         local o=set(base("TextButton",p,x,y,w,h,bg or navy,.065,11),text,sz or 17,fg0 or fg,center)
         o.Name=key
@@ -7574,7 +7749,7 @@ function UI.create(G,player,input,R,palette,action)
     btn(menu,349,388,48,46,"›","zoneNext",30,glass)
     local free=btn(menu,0,448,193,43,"ПРОГУЛКА","free",15)
     local race=btn(menu,203,448,194,43,"НА ВРЕМЯ","race",15)
-    btn(menu,0,510,226,60,"ВЫЕХАТЬ    →","start",21,ice,dark)
+    startButton=btn(menu,0,510,226,60,"ВЫЕХАТЬ    →","start",21,ice,dark)
     btn(menu,236,510,161,60,"КРАШ-ТЕСТ","test",17,glass)
     local options=frame(garage,0,0,375,43,dark,1)
     local time=btn(options,0,0,116,43,"НЕОН","light",15)
@@ -7781,7 +7956,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R18   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R20   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -7813,9 +7988,10 @@ function UI.create(G,player,input,R,palette,action)
         wheels.Text=({"ЗАВОДСКИЕ","БРОНЗА","СЕРЕБРО"})[G.rims or 1]
         compare.Text=G.compare and "СБРОСИТЬ" or "СРАВНИТЬ"
         against.Text=G.compare and string.format("К %s     %+d км/ч     %+.1f с до 100     %+d%% сцепл.",G.compare.series,s.top-G.compare.top,106/(s.accel-6)-106/(G.compare.accel-6),math.floor((s.grip-G.compare.grip)*80)) or ""
-        title.Text=s.name.." "..s.series
+        title.Text=(s.title or s.name).." "..s.series
         title.TextSize=#title.Text>9 and 37 or 43
-        engine.Text=s.kind
+        engine.Text=s.owned==false and string.format("%s     •     $%s",s.kind,tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or s.kind
+        if startButton then startButton.Text=s.owned==false and string.format("КУПИТЬ  $%s",tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or "ВЫЕХАТЬ    →" end
         number.Text=string.format("ГАРАЖ     /     %02d    —    04",id)
         local vals={s.top/330,s.accel/55,s.grip/1.2}
         local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
@@ -7841,8 +8017,8 @@ function UI.create(G,player,input,R,palette,action)
         switches.effects.Text=G.effects and "ЭФФЕКТЫ  +" or "ЭФФЕКТЫ  –"
         switches.shake.Text=G.shake and "ТРЯСКА  +" or "ТРЯСКА  –"
         switches.distance.Text=({"КАМЕРА   СПОРТ","КАМЕРА   СТАНДАРТ","КАМЕРА   ОБЗОР"})[G.distance]
-        switches.density.Text="ДЕКОР    "..G.density.." / 3"
-        switches.range.Text="ДАЛЬНОСТЬ    "..G.range.." / 3"
+        switches.density.Text="ДЕТАЛИЗАЦИЯ    "..G.density.." / 5"
+        switches.range.Text="ПРОРИСОВКА    "..G.range.." / 5"
         switches.stats.Text="ДИАГНОСТИКА / FPS"
         traffic.Text=flow.enabled and "ТРАФИК  +" or "ТРАФИК  –"
         sound.Text=mix.muted and "ЗВУК  –" or "ЗВУК  +"
@@ -7965,7 +8141,7 @@ local db,changed,pending
 changed,pending={},{}
 pcall(function()db=game:GetService("DataStoreService"):GetDataStore("NYDVideo_1")end)
 local function validPrefs(n)
-    return type(n)=="number" and n%1==0 and n>=0 and n<500000 and string.match(string.format("%06d",n),"^[0-4][01][01][1-3][1-3][1-3]$")~=nil
+    return type(n)=="number" and n%1==0 and n>=0 and n<500000 and string.match(string.format("%06d",n),"^[0-4][01][01][1-3][1-5][1-5]$")~=nil
 end
 local function flush(p)
     local n=changed[p]
@@ -7992,14 +8168,16 @@ local function join(player)
 end
 -- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
-local CAR_ASSETS={goblin=108694014779260,taxi=78637758534557,gourami=102760512352268,taxi_lod=100653356966329,gourami_lod=118850934722749,
-    goblin_skin=131155585324505,taxi_skin=88937572175304,gourami_skin=78450266414961,taxi_lod_skin=125605579898138,gourami_lod_skin=80383716595521}
+local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
+    {"civic_skin",83560679895517},{"m3_skin",125645714031705},{"challenger_skin",106666031554808},{"porsche911_skin",96914509256802},
+    {"taxi_lod",100653356966329},{"gourami_lod",118850934722749}}
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
 shelf.Parent=game:GetService("ReplicatedStorage")
 task.spawn(function()
     local insert=game:GetService("InsertService")
-    for name,id in pairs(CAR_ASSETS) do
+    for _,entry in ipairs(CAR_ASSETS) do
+        local name,id=entry[1],entry[2]
         local ok,res=pcall(function() return insert:LoadAsset(id) end)
         if ok and res then
             local model=res
@@ -8016,6 +8194,83 @@ task.spawn(function()
     end
     shelf:SetAttribute("Ready",true)
 end)
+-- ===== Economy: wallet and owned cars, saved per player. Server is the only authority on money. =====
+-- Other server scripts: ServerStorage.NYD_Economy:Invoke("add", player, amount, reason) / ("get", player) / ("spend", player, amount, reason)
+local HttpService=game:GetService("HttpService")
+local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000}
+local START_CASH=10000
+local wallets
+pcall(function() wallets=game:GetService("DataStoreService"):GetDataStore("NYD_Wallet_1") end)
+local profile,dirty={}, {}
+local function publish(p)
+    local pr=profile[p]
+    if not pr then return end
+    local owned={}
+    for id in pairs(pr.owned) do owned[#owned+1]=id end
+    table.sort(owned)
+    p:SetAttribute("Cash",pr.cash)
+    p:SetAttribute("Owned",HttpService:JSONEncode(owned))
+end
+local function loadWallet(p)
+    local data
+    if wallets then pcall(function() data=wallets:GetAsync("u"..p.UserId) end) end
+    local pr={cash=START_CASH,owned={kanzo=true}}
+    if type(data)=="table" and type(data.cash)=="number" then
+        pr.cash=math.clamp(math.floor(data.cash),0,1e9)
+        if type(data.owned)=="table" then for _,id in ipairs(data.owned) do if PRICES[id] then pr.owned[id]=true end end end
+    end
+    profile[p]=pr
+    publish(p)
+end
+local function saveWallet(p)
+    local pr=profile[p]
+    if not (wallets and pr and dirty[p]) then return end
+    local owned={}
+    for id in pairs(pr.owned) do owned[#owned+1]=id end
+    local ok=pcall(function() wallets:SetAsync("u"..p.UserId,{cash=pr.cash,owned=owned}) end)
+    if ok then dirty[p]=nil end
+end
+local Economy={}
+function Economy.get(p) return profile[p] and profile[p].cash or 0 end
+function Economy.add(p,amount,reason)
+    local pr=profile[p]
+    if not pr or type(amount)~="number" or amount~=amount then return false end
+    pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
+    dirty[p]=true publish(p)
+    return pr.cash
+end
+function Economy.spend(p,amount,reason)
+    local pr=profile[p]
+    if not pr or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
+    return Economy.add(p,-amount,reason)
+end
+function Economy.buy(p,id)
+    local pr=profile[p]
+    local price=PRICES[id]
+    if not pr or not price then return "unknown" end
+    if pr.owned[id] then return true end
+    if pr.cash<price then return "cash" end
+    pr.cash=pr.cash-price pr.owned[id]=true dirty[p]=true publish(p)
+    saveWallet(p)
+    return true
+end
+_G.NYDEconomy=Economy
+local economyHook=Instance.new("BindableFunction")
+economyHook.Name="NYD_Economy"
+economyHook.OnInvoke=function(op,p,a,b) local f=Economy[op] if f then return f(p,a,b) end end
+economyHook.Parent=game:GetService("ServerStorage")
+local shop=Instance.new("RemoteFunction")
+shop.Name="Shop"
+shop.OnServerInvoke=function(p,op,id)
+    if op=="buy" and type(id)=="string" then return Economy.buy(p,id) end
+    return false
+end
+shop.Parent=store
+Players.PlayerAdded:Connect(loadWallet)
+for _,p in ipairs(Players:GetPlayers()) do task.spawn(loadWallet,p) end
+Players.PlayerRemoving:Connect(function(p) saveWallet(p) profile[p]=nil dirty[p]=nil end)
+task.spawn(function() while true do task.wait(60) for p in pairs(profile) do saveWallet(p) end end end)
+game:BindToClose(function() for p in pairs(profile) do saveWallet(p) end end)
 Players.PlayerAdded:Connect(join)
 Players.PlayerRemoving:Connect(function(p) flush(p) changed[p]=nil pending[p]=nil last[p]=nil end)
 for _,p in ipairs(Players:GetPlayers()) do join(p) end
@@ -8073,7 +8328,7 @@ local G=module("Geometry")
 local Shell=module("Shell")
 G.auto=input.TouchEnabled and 2 or 3
 G.quality=G.auto
-G.effects,G.shake,G.distance,G.density,G.range=true,true,2,2,2
+G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.automatic=true
 local channel=root:WaitForChild("Drivers")
 local function save()
@@ -8186,7 +8441,7 @@ local function neon()
     grade.Brightness=.02
     air.Color=c(0x6B5BA6)
     air.Decay=c(0x2A2352)
-    air.Density=.34
+    air.Density=.34*(1.21-.07*(G.range or 3))
     air.Glare=0
     air.Haze=1.7
     air.Offset=.04
@@ -8419,6 +8674,30 @@ local function spawn()
     setMode()
     refresh()
 end
+-- Wallet and garage come from the server (player attributes Cash and Owned, see Server economy).
+local http=game:GetService("HttpService")
+local wallet=Instance.new("ScreenGui")
+wallet.Name="NYDWallet" wallet.ResetOnSpawn=false wallet.IgnoreGuiInset=false
+local cashLabel=Instance.new("TextLabel")
+cashLabel.AnchorPoint=Vector2.new(.5,0) cashLabel.Position=UDim2.new(.5,0,0,4) cashLabel.Size=UDim2.fromOffset(220,30)
+cashLabel.BackgroundColor3=Color3.fromRGB(18,24,32) cashLabel.BackgroundTransparency=.25
+cashLabel.TextColor3=Color3.fromRGB(120,235,140) cashLabel.Font=Enum.Font.GothamBold cashLabel.TextSize=20 cashLabel.Text="$0"
+local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,10) corner.Parent=cashLabel
+cashLabel.Parent=wallet
+wallet.Parent=player:WaitForChild("PlayerGui")
+local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+function G.refreshOwned()
+    local owned={}
+    pcall(function() owned=http:JSONDecode(player:GetAttribute("Owned") or "[]") end)
+    local set={}
+    for _,id in ipairs(owned) do set[id]=true end
+    for _,s in ipairs(Motors) do s.owned=(s.price or 0)==0 or set[s.id]==true end
+    cashLabel.Text=money(player:GetAttribute("Cash") or 0)
+    if garage and spec then ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route]) end
+end
+player:GetAttributeChangedSignal("Cash"):Connect(G.refreshOwned)
+player:GetAttributeChangedSignal("Owned"):Connect(G.refreshOwned)
+task.defer(G.refreshOwned)
 -- Imported bodies arrive from the server a moment after join; rebuild the current car once they do.
 task.spawn(function()
     local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
@@ -8560,14 +8839,27 @@ command=function(key)
             if G.pinned then G.compare=nil end
             G.pinned=not G.pinned
         elseif key=="zoom" then G.preview=G.preview==.8 and 1 or .8
-        elseif key=="start" then launch(false) return
+        elseif key=="start" then
+            if spec.owned==false then
+                local shop=root:FindFirstChild("Shop")
+                local ok,result=pcall(function() return shop and shop:InvokeServer("buy",spec.id) end)
+                if ok and result==true then
+                    ui:message("КУПЛЕНО: "..(spec.title or spec.name).." "..spec.series,3,os.clock())
+                    G.refreshOwned()
+                else
+                    ui:message(ok and result=="cash" and "НЕДОСТАТОЧНО ДЕНЕГ" or "ПОКУПКА НЕ УДАЛАСЬ",3,os.clock())
+                end
+                return
+            end
+            launch(false) return
         elseif key=="test" then launch(true) return
         elseif key=="quality" or key=="auto" then
             G.automatic=key=="auto"
             G.quality=G.automatic and G.auto or G.quality%4+1
             flow.quality=G.quality save() spawn() prefs() atelier(G.studio)
         elseif key=="effects" or key=="shake" then G[key]=not G[key] save() prefs()
-        elseif key=="range" or key=="density" or key=="distance" then G[key]=G[key]%3+1 save()
+        elseif key=="range" or key=="density" then G[key]=G[key]%5+1 save()
+        elseif key=="distance" then G[key]=G[key]%3+1 save()
         elseif key=="tune" then G.tune=not G.tune
         elseif key=="stats" then ui:meter()
         elseif key=="sense" then flow.sense=(flow.sense or 2)%3+1
@@ -8844,6 +9136,13 @@ local function render(delta)
     view(dt,cf,body)
     rainfall()
     v.scrape=math.max((v.scrape or 0)-dt*1.6,contact and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
+    if rig and rig.skin and rig.skin.bay then
+        G.bayUpdate(rig.skin.bay,v)
+        if not rig.leaked and not garage and math.abs(v.speed)<2 and (v.front or 0)>.45 then
+            rig.leaked=true
+            G.leak(rig.body.PrimaryPart.CFrame,rig.skin.front,(v.front or 0)>.7 and "oil" or "coolant")
+        end
+    end
     local mixed,why=pcall(mix.tick,mix,spec,v,dt,cameraMode==3,garage)
     if not mixed and not G.mixWarned then G.mixWarned=true warn("[NYD] audio tick failed:",why) end
     if rig and rig.flames then

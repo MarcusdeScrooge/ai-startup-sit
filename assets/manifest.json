@@ -106,5 +106,21 @@
   "textures/MidtownMotion.png": {
     "assetId": "100563827279267",
     "type": "Image"
+  },
+  "models/civic_skin.glb": {
+    "assetId": "83560679895517",
+    "type": "Model"
+  },
+  "models/m3_skin.glb": {
+    "assetId": "125645714031705",
+    "type": "Model"
+  },
+  "models/challenger_skin.glb": {
+    "assetId": "106666031554808",
+    "type": "Model"
+  },
+  "models/porsche911_skin.glb": {
+    "assetId": "96914509256802",
+    "type": "Model"
   }
 }

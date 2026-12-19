@@ -8,8 +8,13 @@ Models were optimised (textures reduced, meshes split for Roblox); no endorsemen
 - "Gourami - Luxury Saloon" by Fishboe — https://sketchfab.com/3d-models/bf29aca039c447ab913608e3f6818875
 - "Downtown Buildings Set - Low Poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/7378e7fb9c914c39880d9913a6f4e1d6
 - "Brownstone Building Set - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/b15e6344acd844eabc823e1cc8332574
+- "Honda Civic Type R -98 (Free Asset)" by tiedtke — https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a
+- "BMW M3 e92 [stance]" by BlackSnow02 — https://sketchfab.com/3d-models/c35a14d811b042d792a6da69381f7f80
+- "( FREE ) Dodge Challenger SRT" by SDC PERFORMANCE — https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa
+- "2015 - Porsche 911 Carrera S | Mid-Poly" by chiwei2333 — https://sketchfab.com/3d-models/4cef7c1e22ab40fd937507eae9a62cd8
 
-In game: VETRA C10 uses the V12 Goblin body, LYNX S 8 the Gourami saloon, NORD CAB 80 the Taxi NYC 1980.
+In game the player cars carry fictional names: KANZO TYPE-R (Civic model), BRAUNHOF E9 M (M3 model), RAMPART SRV 6.2 (Challenger model),
+ZUFFEN 9S (911 model). Traffic uses the Taxi NYC 1980 and Gourami bodies. Brand names belong to their owners; no endorsement is implied.
 
 Sound recordings: BigSoundBank.com (CC0 1.0) — AC Cobra engine, Aston Martin acceleration, car engine revs, damaged muffler,
 screeching tires, sheet steel, filing cabinet, iron bar, grinding gate, glass burst, broken glass, mirror, chain, car doors.
