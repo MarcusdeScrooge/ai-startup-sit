@@ -1,0 +1,8 @@
+[
+  {"name": "goblin", "uid": "0a20e49ad5774d778567cb5c3f345786", "title": "Fictional supercar - V12 Goblin", "author": "ollitei", "license": "CC BY 4.0", "role": "supercar"},
+  {"name": "muscle", "uid": "aa5dbdc7d492478ababfd4d385b8339f", "title": "Muscle Car Concept", "author": "ViktorKom", "license": "CC BY 4.0", "role": "muscle"},
+  {"name": "taxi", "uid": "ebb975dca8c64417b9f7be517297f9ad", "title": "Taxi NYC 1980", "author": "zhe_kan", "license": "CC BY 4.0", "role": "taxi"},
+  {"name": "gourami", "uid": "bf29aca039c447ab913608e3f6818875", "title": "Gourami - Luxury Saloon", "author": "Fishboe (ministephen)", "license": "CC BY 4.0", "role": "saloon"},
+  {"name": "downtown", "uid": "7378e7fb9c914c39880d9913a6f4e1d6", "title": "Downtown Buildings Set - Low Poly model", "author": "DanielZhabotinsky", "license": "CC BY 4.0", "role": "buildings"},
+  {"name": "brownstone", "uid": "b15e6344acd844eabc823e1cc8332574", "title": "Brownstone Building Set - Low poly model", "author": "DanielZhabotinsky", "license": "CC BY 4.0", "role": "buildings"}
+]
