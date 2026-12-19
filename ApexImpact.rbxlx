@@ -284,6 +284,25 @@ function R.testWall(v,D)
     v.x+=o.X v.z+=o.Z
 end
 R.bounds={west=-2940,east=2940,north=-1570,south=4520}
+-- East River. A single layout feeds both the car index and server Humanoids.
+R.piers={{-674,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
+function R.quay(emit)
+    local last=R.bounds.north
+    local function shoreline(z)
+        emit("SeaWall",R.origin+2936,(last+z)*.5,2.3,z-last)
+    end
+    for _,row in ipairs(R.piers) do
+        local z,length,w=table.unpack(row)
+        shoreline(z-w*.5)
+        last=z+w*.5
+        emit("Deck",R.origin+2936+length*.5,z,length,w)
+        emit("Rail",R.origin+2936+length,z,1.3,w)
+        for _,sign in ipairs({-1,1}) do
+            emit("Rail",R.origin+2936+length*.5,z+sign*w*.5,length,1.3)
+        end
+    end
+    shoreline(R.bounds.south)
+end
 R.places={}
 local function pinNY(title,borough,desc,x,z,b)
     local p=x and pin(R.origin+x,0,z,math.rad(b)) or R.routes[4].start
@@ -297,7 +316,7 @@ pinNY("Grand Central","MANHATTAN","Вокзал и аркады Парк-аве�
 pinNY("Empire State","MANHATTAN","Шпиль над Пятой авеню",-360,4260,90)
 pinNY("Fifth Avenue","MIDTOWN","Бутики и кафе на Пятой",160,684,180)
 pinNY("Hudson Esplanade","MIDTOWN","Западная набережная",-2760,1510,0)
-pinNY("East River","MIDTOWN","Восточная набережная",2760,2010,180)
+pinNY("East River","MIDTOWN","Променад и катера у пирса 11",2760,2010,180)
 pinNY("Bryant District","MIDTOWN","Шестая авеню",-650,2790,180)
 R.bank={lot=24,frame=CFrame.new(R.origin-704,0,1213)*CFrame.Angles(0,-math.pi/2,0)}
 R.stores={}
@@ -319,6 +338,17 @@ store(15,-1444,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger
 store(105,1264,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
 store(131,1776,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
 R.places[11].desc="Маркет 24/7   •   TIDE BANK в 82 м к северу"
+-- Keep marker positions at street entrances, never at interior teleports.
+R.points={}
+local function poi(lot,position,glyph,tint,name)
+    table.insert(R.points,{lot=lot,p=position,icon=glyph,color=tint,name=name})
+end
+for _,row in ipairs({{144,-1037,"LOFTS"},{146,-427,"STUDIO"},{147,-122,"SKYLINE"}}) do
+    poi(row[1],Vector3.new(R.origin+row[2],0,1163.4),"Д",0x71DAEF,row[3])
+end
+poi(145,Vector3.new(R.origin-887,0,1163.4),"О",0xFF956F,"LIBERTY ARMS")
+poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
+for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end
 function R.zone(e,t)
     if e.zone then return e.zone end
     return "MIDTOWN"
@@ -4549,6 +4579,13 @@ function Peds.crowd(G,R,parent)
     for i=0,64,4 do
         path(C(X-1380+i*40,.08,-158-46*math.sin(i*.27))*A(0,.28*math.cos(i*.27),0)*C(0,0,13),0,nil,true)
     end
+    for z=-1410,4390,145 do
+        path(C(X+2908,.02,z),138)
+        if z%2==0 then path(C(X+2842,.02,z),127) end
+    end
+    for _,pier in ipairs(R.piers) do
+        path(C(X+2937+pier[2]*.42,.02,pier[1])*A(0,-math.pi/2,0),pier[2]*.96)
+    end
     for _,signal in ipairs(G.crossings) do path(C(signal.x+37,.12,signal.z),82,signal.phase) end
     for _,shop in ipairs(R.stores) do
         for _,sign in ipairs({1,-1}) do
@@ -5297,7 +5334,7 @@ function NY.build(G,R,folder,progress)
         p.Parent=m
         return p
     end
-    -- Variety: every building mass gets its own paint drift, window rhythm, tint, blank party walls and roof.
+    -- Variety: every building mass gets its own paint drift, window rhythm, tint and roof.
     -- Values come from a position hash, so the city is identical for all players and between visits.
     local function noise(x,z,k) local n=sin(x*12.9898+z*78.233+k*37.719)*43758.5453 return n-math.floor(n) end
     local tints={Color3.fromRGB(255,255,255),Color3.fromRGB(255,238,214),Color3.fromRGB(214,228,255),
@@ -5363,7 +5400,7 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    local function windows(p,faces)
+    local function windows(p,faces,plain)
         local pos=p.CFrame.Position
         local r1,r2,r3,r4=noise(pos.X,pos.Z,1),noise(pos.X,pos.Z,2),noise(pos.X,pos.Z,3),noise(pos.X,pos.Z,4)
         pcall(function()
@@ -5374,8 +5411,7 @@ function NY.build(G,R,folder,progress)
         local vv=({98,112,126})[1+math.floor(r2*3)]
         local tint=tints[1+math.floor(r3*#tints)]
         for _,face in ipairs(faces) do
-            local blank=(face==Enum.NormalId.Left or face==Enum.NormalId.Right) and r4<.24
-            if not blank then
+            do
                 local tile=Instance.new("Texture")
                 tile.Texture="rbxassetid://78487523748071"
                 tile.Face=face
@@ -5386,7 +5422,7 @@ function NY.build(G,R,folder,progress)
                 tile.Parent=p
             end
         end
-        pcall(rooftop,p,r1,r2,r3)
+        if not plain then pcall(rooftop,p,r1,r2,r3) end
     end
     local N=Enum.NormalId
     local returns={N.Right,N.Left,N.Back}
@@ -5456,8 +5492,9 @@ function NY.build(G,R,folder,progress)
             local z=edge.north+761.25+j*1522.5
             ground(i*1960,z,1960,1522.5,-.4,0x64666A,stone)
             if i~=0 then
-                ground(i*3800,z,1720,1522.5,-6,0x355766,M.SmoothPlastic)
+                ground(i*3800,z,1720,1522.5,-6,0x355766,M.SmoothPlastic).Reflectance=.24
                 ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
+                if i==1 then continue end
                 local rail=C(X+i*2936,0,z)
                 P(folder,rail*C(0,1.3,0),5,3.8,1523,0x656665,stone)
                 P(folder,rail*C(0,4.35,0),1.35,.47,1523,charcoal,steel)
@@ -5490,10 +5527,179 @@ function NY.build(G,R,folder,progress)
         end
     end
     ground(0,-1447,1970,235,-.14,0x51673E,grass)
+    -- East River Greenway. Only nearby quays receive fittings and boats.
+    local launches={}
+    local function harbor()
+        local iron,wood,teal=0x30414B,0x9E7150,0x195761
+        local function beacon(m,f)
+            P(m,f*C(0,7.5,0),.48,15,.48,iron,steel)
+            P(m,f*C(0,1.3,0),1.06,2.6,1.06,iron,steel)
+            P(m,f*C(0,15,0),2.6,.4,2.6,iron,steel)
+            local bulb=P(m,f*C(0,13.89,0),1.56,1.91,1.56,0xFFDEAA,glow)
+            lamp(bulb,30,1.26)
+        end
+        local function seat(m,f,q)
+            for _,i in ipairs({1,-1}) do
+                P(m,f*C(4*i,1,0),.43,2,2.43,iron,steel)
+                P(m,f*C(4*i,2.66,1.05)*A(.14,0,0),.32,2.8,.33,iron,steel)
+            end
+            for j=0,(q>=3 and 2 or 0) do
+                local s=q>=3 and .76 or 2.45
+                P(m,f*C(0,1.89,(j-1)*.84*(q>=3 and 1 or 0)),10.7,.32,s,wood,M.WoodPlanks)
+                P(m,f*C(0,(q>=3 and 2.38+j*.72 or 3.1),.85+.08*j)*A(.14,0,0),10.7,s*.82,.23,wood,M.WoodPlanks)
+            end
+        end
+        R.quay(function(kind,x,z,w,d)
+            local t=C(x,0,z)
+            if kind=="Deck" then
+                P(folder,t*C(0,-.55,0),w,1.12,d,0xAF8F72,M.WoodPlanks).Name="RiverPier"
+                return
+            end
+            local sea=kind=="SeaWall"
+            if d>w then t=t*A(0,pi/2,0) w,d=d,w end
+            P(folder,t*C(0,sea and -1.96 or -.65,0),w,sea and 5.84 or 2.5,d,sea and 0x8B8B81 or iron,sea and stone or steel)
+            -- Top rail and cables use one car contact volume matching the server.
+            space.add(t*C(0,1.94,0),V(w,4,d),steel)
+            for _,y in ipairs({1.59,2.55,3.8}) do
+                local width=y>3 and .47 or .14
+                P(folder,t*C(0,y,0),w,width,width,y>3 and iron or 0x7B8787,steel,.14)
+            end
+            local count=math.ceil(w/17)
+            for j=0,count do P(folder,t*C((j/count-.5)*w,1.9,0),.46,4,.46,iron,steel) end
+        end)
+        -- Paving bands and lane inlays run north-south across the whole esplanade.
+        for j=0,3 do
+            local t=C(X+2858,0,edge.north+761.25+j*1522.5)
+            P(folder,t*C(0,-.21,0),24,.39,1522.5,0x657876,M.Asphalt)
+            for _,side in ipairs({-1,1}) do
+                P(folder,t*C(side*11.7,.001,0),.46,.035,1522.5,0xD4D4BE)
+                P(folder,t*C(51+side*7,-.02,0),1,.1,1522.5,0xC4BCA8,M.Cobblestone)
+            end
+        end
+        for j=0,45 do
+            local z=-1490+j*130
+            local t=C(X+2927,0,z)
+            local open=true
+            for _,row in ipairs(R.piers) do if abs(z-row[1])<36 then open=false end end
+            if open then beacon(folder,t) end
+            cell(t,445,function(m,q)
+                for k=-2,2 do P(m,t*C(-69,.02,k*26),.34,.04,9,0xCCC494) end
+                if open and j%2==0 then
+                    seat(m,t*C(-11,0,9)*A(0,-pi/2,0),q)
+                    if q>1 then G.tree(m,t*C(-7,0,-12),21+j%11,162+j,q) end
+                end
+                if q>=3 then
+                    for k=-3,3 do
+                        P(m,t*C(-22,-.042,k*18.57),67,.024,.135,0x666B69,stone)
+                        local f=t*C(9,0,k*18.57)
+                        for s=-2,2 do
+                            local clear=true
+                            for _,row in ipairs(R.piers) do
+                                if abs(f.Position.Z+s*3.1-row[1])<row[3]*.5 then clear=false break end
+                            end
+                            if clear then P(m,f*C(0,2.31,s*3.1),.16,2.81,.16,iron,steel) end
+                        end
+                    end
+                end
+            end)
+        end
+        local function launch(m,cf,id,q,moored)
+            -- A chine, tumblehome and a tapering bow. Watercraft cannot enter the street index.
+            local old=G.capture G.capture=nil
+            local hull=G.group(m,"East River Launch")
+            local paint=({0x813D2F,0x1B485C,0xE2DFD1,0x286967,0x303C55})[id%5+1]
+            local function panel4(a,b,c,d,shade,mat)
+                G.quad(hull,cf*a,cf*b,cf*c,cf*d,shade,mat,nil,.09,.08)
+            end
+            local prev
+            for _,v in ipairs({{15,4.7,2.9},{-4,5.6,3},{-11,4.1,3.6},{-18,.12,4.4}}) do
+                local z,w,y=table.unpack(v)
+                local cur={V(-w,y,z),V(-w*.74,-.56,z),V(w*.74,-.56,z),V(w,y,z)}
+                if prev then
+                    for _,s in ipairs({1,3}) do
+                        panel4(prev[s],cur[s],cur[s+1],prev[s+1],paint,steel)
+                        local k=s==1 and 1 or 4
+                        G.line(hull,cf*prev[k],cf*cur[k],.37,white,steel)
+                    end
+                    panel4(prev[1],cur[1],cur[4],prev[4],0xD2BEA2,M.WoodPlanks)
+                else panel4(cur[1],cur[2],cur[3],cur[4],paint,steel) end
+                prev=cur
+            end
+            P(hull,cf*C(0,4,.6),8.6,2.35,12.6,white,steel)
+            P(hull,cf*C(0,6,0)*A(-.22,0,0),7.88,2.37,8.9,0x233F52,M.SmoothPlastic,.3)
+            P(hull,cf*C(0,7.32,.82),9,.35,10.36,white,steel)
+            if q>=2 then
+                P(hull,cf*C(0,9,2),.2,4.47,.2,iron,steel)
+                P(hull,cf*C(0,9.3,2),3.7,.51,.77,white,steel)
+                for _,s in ipairs({-1,1}) do
+                    P(hull,cf*C(s*3.95,6,.71),.21,2.55,.47,white,steel)
+                    P(hull,cf*C(s*4.38,7.5,1),.3,.28,.48,s==1 and 0x89E8A6 or 0xFF6350,glow)
+                    P(hull,cf*C(2.23*s,1.41,15.6),2.34,3.2,2.59,iron,steel)
+                    if not moored then
+                        G.line(hull,cf*V(s*3,.16,14),cf*V(s*11,.12,42),1.8,0xBDDFEB,M.SmoothPlastic,.08,.53)
+                    end
+                end
+            end
+            G.capture=old
+            local parts={}
+            for _,p in ipairs(hull:GetChildren()) do table.insert(parts,{p,cf:ToObjectSpace(p.CFrame)}) end
+            launches[hull]={base=cf,parts=parts,moored=moored,id=id}
+        end
+        for i,row in ipairs(R.piers) do
+            local z,length,w,name=table.unpack(row)
+            local start=C(X+2936,0,z)
+            for _,s in ipairs({-1,1}) do
+                beacon(folder,start*C(4,0,s*(w/2-2)))
+                for k=1,5 do P(folder,start*C(k*length/5,-3,s*w*.5),2.6,8.2,2.6,0x594636,M.Wood) end
+            end
+            local board=start*C(3.55,9,-w/2+2)*A(0,pi/2,0)
+            panel(folder,board,19,3.38,"PIER  "..(i+8).."   /   "..name,teal)
+            cell(start*C(length*.5,0,0),862,function(m,q)
+                for _,s in ipairs({-1,1}) do
+                    seat(m,start*C(length-11,0,s*w*.23)*A(0,-pi/2,0),q)
+                    if q>=2 then
+                        beacon(m,start*C(length-4,0,s*(w*.5-2)))
+                        for k=1,4 do P(m,start*C(length*.2*k,.045,s*(w*.5-3)),length*.16,.04,.74,brass,steel) end
+                    end
+                end
+                if q>1 then
+                    local canopy=start*C(length*.41,0,0)
+                    for _,s in ipairs({-1,1}) do
+                        for _,k in ipairs({-1,1}) do P(m,canopy*C(s*15,6,k*13),.71,12,.71,iron,steel) end
+                        P(m,canopy*C(0,12,s*13),35,.9,1,iron,steel)
+                    end
+                    for k=-8,8 do P(m,canopy*C(2*k,12.8,0)*A(0,0,.26),1.06,.53,30,wood,M.Wood) end
+                end
+                launch(m,start*C(length*.6,-6,w/2+8),i,q,true)
+                if q>=2 then launch(m,start*C(length+104,-6,0)*A(0,i%2*pi,0),i+2,q,false) end
+            end)
+        end
+    end
+    harbor()
+    local nextWave=0
+    local function waves(x,z,q)
+        local now=os.clock()
+        if now<nextWave then return end
+        nextWave=now+(q>2 and .13 or .33)
+        for hull,b in pairs(launches) do
+            local pos=b.base.Position
+            if not hull.Parent then launches[hull]=nil
+            elseif (pos.X-x)^2+(pos.Z-z)^2<590^2 then
+                local phase=now*1.4+b.id
+                local a=now*.028+b.id*1.2
+                local xoff=b.moored and 0 or 57*math.cos(a)
+                local shift=b.moored and 0 or 424*math.sin(a)
+                local turn=b.moored and 0 or math.atan2(57*math.sin(a),424*math.cos(a))
+                local cf=b.base*C(xoff,.15*sin(phase),-shift)*A(.012*cos(phase),turn,.017*sin(phase))
+                for _,p in ipairs(b.parts) do p[1].CFrame=cf*p[2] end
+            end
+        end
+    end
     -- Timber lookouts and planted seating pockets on both river walks.
     for _,side in ipairs({-1,1}) do
         for i=0,21 do
             local z=-1290+i*260
+            if side==1 and (i==17 or i==20) then z+=79 end
             local f=C(X+side*2896,0,z)*A(0,-side*pi/2,0)
             P(folder,f*C(0,.15,9),72,.57,19,0x94816B,M.WoodPlanks)
             P(folder,f*C(0,1.15,10),49,2.3,9,0xBEB7A4,stone)
@@ -5591,6 +5797,123 @@ function NY.build(G,R,folder,progress)
     -- streaming cell. No new cell or collision is created for ornament.
 
     local Venues=require(replicated.Apex.Venues)
+    local function terrace(t,id,w,h,d,style,color)
+        local k=math.floor(noise(id,h,68)*7)
+        if k==0 or h<98 or id>=144 and id<=147 then return h,0 end
+        local floors=math.floor(h/14)
+        local podium=h-14*math.min(floors-5,k==1 and 2 or k==2 and 3 or math.floor(floors*.48))
+        local flip=id%2==0 and 1 or -1
+        local function tower(x,z,bottom,top,width,depth,clad)
+            local cf=t*C(x,bottom,z)
+            local skin=clad==1 and M.Brick or clad==3 and M.SmoothPlastic or stone
+            local paint=clad==style and color or clad==3 and 0x516878 or 0xAB9D89
+            local body=P(folder,cf*C(0,(top-bottom)*.5,0),width,top-bottom,depth,paint,skin,clad==3 and .19 or .02)
+            body.Name="Setback"
+            windows(body,{N.Front,N.Back,N.Left,N.Right},true)
+            P(folder,cf*C(0,top-bottom,0),width+1.86,clad==2 and 2.92 or 1.24,depth+1.86,clad==3 and charcoal or 0xBEAF99,steel)
+            if G.glaze and top-bottom>=28 then G.glaze(folder,cf*C(0,(top-bottom)*.5,-depth/2-.15),width,top-bottom,14,id,1220) end
+        end
+        if k==1 then
+            tower(0,d*.54,podium,h,w*.85,d*.76,style)
+        elseif k==2 then
+            tower(w*.14*flip,d*.52,podium,h,w*.64,d*.88,style)
+            tower(-w*.32*flip,d*.58,podium,h-19,w*.24,d*.69,style)
+        elseif k==3 then
+            tower(0,d*.54,podium,h-9,w*.81,d*.74,style)
+            tower(0,d*.56,h-9,h+25,w*.58,d*.52,2)
+            P(folder,t*C(0,h+27,d*.56),w*.48,5,d*.45,brass,steel)
+        elseif k==4 then
+            tower(0,d*.57,podium,h,w*.9,d*.67,style)
+            tower(w*.19*flip,d*.52,h,h+42,w*.39,d*.5,3)
+        elseif k==5 then
+            tower(w*.16*flip,d*.52,podium,h+14,w*.57,d*.83,style)
+        else
+            tower(0,d*.5,podium,h+28,w*.65,d*.74,3)
+            for _,side in ipairs({-1,1}) do
+                P(folder,t*C(side*w*.309,(podium+h+34)*.5,d*.13),1.9,h+34-podium,3.8,0xCCD4D3,steel)
+            end
+        end
+        return podium,k
+    end
+    -- Street-level relief independent of remote kit availability. No new car blockers.
+    local function sidewalk(t,w,h,id,style,brand)
+        local accent=({0x5C2D3D,0x1C4E4C,0x272D36,0x903B27,0x344256,0x5B4339})[1+(id*3+style)%6]
+        local mode=(id*7+style)%5
+        cell(t,396,function(m,q)
+            if q==1 then return end
+            local old=G.capture G.capture=nil
+            local side=id%2==1 and -1 or 1
+            local pillar=style==3 and 0x52636D or style==1 and 0x633830 or 0xC6B191
+            if mode==0 then
+                -- Theater marquee, fascia with a double brass reveal.
+                local f=t*C(0,13.07,-8.7)
+                P(m,f,w*.52,2.52,10,accent,steel)
+                for _,j in ipairs({-1,1}) do P(m,f*C(0,1.34*j,0),w*.53,.23,10.4,brass,steel) end
+                panel(m,f*C(0,0,-5.13),w*.5,2.48,brand,accent,white)
+                if q>2 then for k=-4,4 do P(m,f*C(k*w*.051,-1.62,-4.51),.64,.32,.64,0xFFE2B1,glow) end end
+            elseif mode==1 or mode==4 then
+                for _,j in ipairs({-1,1}) do
+                    local f=t*C(j*w*.281,13,-8.61)
+                    P(m,f*A(-.36,0,0),w*.32,.4,8,accent,M.Fabric)
+                    P(m,f*C(0,-1.85,-3.65),w*.32,1.1,.37,accent,M.Fabric)
+                    if mode==1 and q>=3 then
+                        for k=-3,3 do P(m,f*A(-.36,0,0)*C(k*w*.044,.21,0),w*.016,.08,8,0xF5E7C4,M.Fabric) end
+                    end
+                end
+            elseif mode==2 then
+                local f=t*C(0,13.6,-8.35)
+                P(m,f,w*.34,.57,9.2,0x709299,M.Glass,.28)
+                for _,s in ipairs({-1,1}) do
+                    G.line(m,f*V(s*w*.14,0,-4),f*V(s*w*.14,6,6),.26,brass,steel)
+                    P(m,f*C(s*w*.165,-6.8,-3),.65,13.6,.65,brass,steel)
+                end
+            end
+            local bay=t*C(side*w*.374,0,-6.45)
+            if q>=3 then
+                -- Display island behind a thin pane: book stacks, brass plinths or a lit fan.
+                P(m,bay*C(0,1.06,0),w*.156,2,.97,accent,steel)
+                for j=-1,1 do
+                    local y=2.2+math.abs(sin(id+j))*2.7
+                    P(m,bay*C(j*w*.048,2+y*.5,0),w*.03,y,1,mode<2 and 0xC9AB84 or pillar,steel)
+                    P(m,bay*C(j*w*.048,2+y+.53,0)*A(0,.35*j,.16*j),1.56,1.05,1.17,j==0 and brass or white,steel,.14)
+                end
+                G.part(m,bay*C(0,6,-.87),V(w*.16,11.58,.15),0x6E98A5,M.Glass,nil,.77,.13)
+                P(m,bay*C(0,11.4,0),w*.148,.2,.3,0xFFDEA7,glow)
+            end
+            if mode==3 or mode==4 then
+                local blade=t*C(-side*w*.394,23.5,-8.9)
+                local text=string.match(brand,"^%S+") or brand
+                if #text<3 then text=brand end
+                P(m,blade*C(0,2.82,3.5),.44,.47,10,brass,steel)
+                local sign=panel(m,blade*A(0,pi/2,0),10.53,5.43,text,accent,white)
+                G.sign(sign,text,white,N.Back,384)
+            end
+            if style==1 and h>57 then
+                local align=t*C(w*.24,0,-6.4)
+                if not fit(m,"Escape",align*C(0,43,0),25,45,6) then
+                    for j=0,2 do
+                        local f=align*C(0,22+j*14,0)
+                        P(m,f,23,.4,5.2,charcoal,steel)
+                        P(m,f*C(0,3,-2.5),23,.22,.21,charcoal,steel)
+                        for k=-2,2 do P(m,f*C(k*5.64,1.5,-2.5),.2,3,.2,charcoal,steel) end
+                        if j<2 then
+                            local s=j==0 and 1 or -1
+                            for _,a in ipairs({.4,2.32}) do G.line(m,f*V(-s*8,0,a),f*V(s*8,14,a),.45,charcoal,steel) end
+                            for k=-4,4 do P(m,f*C(k*1.6*s,7+k*1.4,1.38),1.09,.24,2.2,charcoal,steel) end
+                        end
+                    end
+                end
+            elseif style==2 then
+                for _,s in ipairs({-1,1}) do
+                    P(m,t*C(s*w*.453,h*.5+9,-2.58),3.7,h-14,4,pillar,stone)
+                    P(m,t*C(s*w*.453,20,-2.58),5,1.57,5,0xD6C8AE,stone)
+                end
+            elseif q>2 then
+                for j=-2,2 do P(m,t*C(j*w*.19,h*.5+12,-3.27),.7,h-18,2,0x93ADB2,steel,.19) end
+            end
+            G.capture=old
+        end)
+    end
     local function avenues()
         local hosts={}
         for _,b in ipairs(cells) do
@@ -5609,12 +5932,14 @@ function NY.build(G,R,folder,progress)
             NY.lastPick=pick
             local shell=pal[pick]
             local color=noise(x,z,10)<.22 and facades[1+math.floor(noise(x,z,11)*#facades)] or shell
+            local shape
+            h,shape=terrace(t,id,w,h,d,style,color)
             local site=R.byLot[id]
             local bank=id==R.bank.lot
             local start=bank and 18 or site and 15 or 0
             local core=P(folder,t*C(0,(h+start)/2,d/2),w,h-start,d,color,style==1 and M.Brick or style==2 and stone or M.SmoothPlastic,style==3 and .19 or .02)
             core.Name="Avenue_"..id
-            windows(core,{N.Front,N.Back,N.Left,N.Right})
+            windows(core,{N.Front,N.Back,N.Left,N.Right},shape~=0)
             if bank then
                 assert((t.Position-R.bank.frame.Position).Magnitude<.1,"TIDE BANK lot moved")
                 space.add(t*C(0,4,.5),V(w,8,1),stone)
@@ -5632,12 +5957,26 @@ function NY.build(G,R,folder,progress)
             -- Cap the podium; a genuine overhang and a sill still read on mobile.
             local fasciaColors={0x442A26,0x283532,0x172636,0x2E2A3A,0x3A2F22,0x1E3A34,0x4A1F24,0x222428}
             local fascia=P(folder,t*C(0,16.9,-1.7),w,4.7,4,fasciaColors[1+math.floor(noise(x,z,14)*#fasciaColors)],steel)
-            local label=G.sign(fascia,bank and "T I D E   /   M I D T O W N" or site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
+            local doorName=({[144]="NYD LOFTS",[145]="LIBERTY ARMS",[146]="NYD STUDIO",[147]="SKYLINE PENTHOUSE"})[id]
+            local label=G.sign(fascia,doorName or bank and "T I D E   /   M I D T O W N" or site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
             label.Font=style==2 and Enum.Font.Garamond or Enum.Font.GothamBold
             label.Size=UDim2.fromScale(.58,.78) label.Position=UDim2.fromScale(.21,.11)
             label.Parent.CanvasSize=Vector2.new(900,48)
             label.Parent.MaxDistance=420
-            if id%3==0 then P(folder,t*C(w*.09,h+6,d*.48),w*.69,13,d*.61,color,steel) end
+            if doorName then
+                cell(t,445,function(m,q)
+                    if q<2 then return end
+                    fit(m,skins[style],t*C(0,10+h*.5,-1.7),w,h-20,3.3)
+                    for _,side in ipairs({-1,1}) do
+                        local bay=t*C(side*w*.311,0,-1.73)
+                        if not fit(m,"Galerie",bay*C(0,7.36,0),w*.318,14.4,4) then
+                            P(m,bay*C(0,7,0),w*.313,13.4,1,0x354858,M.SmoothPlastic,.27)
+                            for b=-1,1 do P(m,bay*C(b*w*.133,7,-.66),.41,13.5,.51,brass,steel) end
+                        end
+                    end
+                end)
+            elseif not bank and not site then sidewalk(t,w,h,id,style,label.Text) end
+            if shape==0 and id%3==0 then P(folder,t*C(w*.09,h+6,d*.48),w*.69,13,d*.61,color,steel) end
             if G.glaze then
                 G.glaze(folder,t*C(0,10+h*.5,-.08),w-.5,h-20,15,id+11,2200)
                 for _,side in ipairs({-1,1}) do
@@ -5653,13 +5992,13 @@ function NY.build(G,R,folder,progress)
                 local score=(b.x-X-x)^2+(b.z-z)^2+11000*(b.lots and #b.lots or 0)^2
                 if not dist or score<dist then best=b dist=score end
             end
-            local lot={t=t,w=w,h=h,d=d,id=id,style=style}
+            local lot={t=t,w=w,h=h,d=d,id=id,style=style,shape=shape}
             if math.abs(angle)==1 and (math.abs(x+1380)>100 or z>2450) then
                 local paving=t*C(0,.01,-10)
                 P(folder,paving*C(0,-.17,0),w,.64,20,0x93908A,stone)
                 P(folder,paving*C(0,.08,-9.6),w,.52,.9,0xB7ABA0,stone)
             end
-            if best and not site and not bank then
+            if best and not site and not bank and (id<144 or id>147) then
                 best.lots=best.lots or {}
                 table.insert(best.lots,lot)
             end
@@ -5720,11 +6059,11 @@ function NY.build(G,R,folder,progress)
                     local side=stage==4 and -1 or 1
                     place("Galerie",t*C(side*w*.404,7.45,-3.3),w*.178,14.17,4.63)
                 elseif stage==6 then
-                    if k==1 then place("Escape",t*C(w*.24,46,-6.56),29,49,7)
+                    if k==1 then place("Crown",t*C(0,h-2,-1),w+2,4,5)
                     else place("Corner",t*C(-w*.472,10,-1),6,20,5) end
                 elseif stage==7 then
-                    if id%3==1 then place("Cistern",t*C(w*.18,h+16,d*.46),21,32,21)
-                    else place("Crown",t*C(0,h-2,-1),w+2,4,5) end
+                    if l.shape==0 and id%3==1 then place("Cistern",t*C(w*.18,h+16,d*.46),21,32,21)
+                    elseif k~=1 then place("Crown",t*C(0,h-2,-1),w+2,4,5) end
                 elseif stage==8 or stage==9 then
                     local side=stage==8 and -1 or 1
                     place(skins[k],t*C(side*(w*.5+.9),10+h*.5,d*.5)*A(0,-side*pi/2,0),d,h-20,1.7)
@@ -6880,6 +7219,7 @@ function NY.build(G,R,folder,progress)
     return function(x,z,initial)
         local q=G.quality or 3
 
+        waves(x,z,q)
         local shelf=q>=3 and not kit and replicated:FindFirstChild("MidtownKit")
         if shelf and not kit and #shelf:GetChildren()>=math.max(1,shelf:GetAttribute("Modules") or #kitNames) then kit=shelf end
         if q>=3 and not G.requested and G.prepareLeaves then
@@ -8615,14 +8955,14 @@ function UI.create(G,player,input,R,palette,action)
         l.Rotation=math.deg(math.atan2(v-y,u-x))
     end
     for _,e in ipairs(R.edges) do if e.k==4 then mark(e) end end
-    for _,shop in ipairs(R.stores) do
-        local p=shop.frame.Position
-        local x,y=coords(p.X,p.Z)
-        frame(map,x-1.6,y-1.6,3.2,3.2,amber,0,2)
-    end
     for i=1,#R.roads[3].segs,6 do
         local t=R.roads[3].segs
         mark({a=t[i].a,b=t[math.min(#t,i+5)].b})
+    end
+    for _,poi in ipairs(R.points) do
+        local x,y=coords(poi.p.X,poi.p.Z)
+        local d=poi.icon=="$" and 3 or 2.15
+        frame(map,x-d*.5,y-d*.5,d,d,poi.color,0,1)
     end
     local dot=frame(map,0,0,8,8,ice,0,4)
     local borough=label(atlas,112,4,250,18,"",12,ice)
@@ -8877,10 +9217,93 @@ function UI.create(G,player,input,R,palette,action)
         self.toastUntil=now+seconds
     end
     local cashPins={}
-    for i=1,#R.stores do
-        local point=frame(playerIcon.Parent,0,0,12,12,amber,0,6)
+    for i,poi in ipairs(R.points) do
+        local point=frame(playerIcon.Parent,0,0,18,18,poi.color,0,poi.icon=="$" and 9 or 5)
         point.Visible=false
+        point.ZIndex=2
+        label(point,0,0,18,18,poi.icon,14,dark,center,heavy)
         cashPins[i]=point
+    end
+    local here=label(playerIcon.Parent,4,178,192,17,"",12,fg,center)
+    here.ZIndex=5
+    here.TextStrokeTransparency=.3
+    local function radar(v)
+        local closest,near=42^2,nil
+        for i,poi in ipairs(R.points) do
+            local dx,dz=poi.p.X-v.x,poi.p.Z-v.z
+            local d=dx*dx+dz*dz
+            local pin=cashPins[i]
+            pin.Visible=math.abs(dx)<425 and math.abs(dz)<330
+            if pin.Visible then
+                pin.Position=U(91+dx*.176,101+dz*.176)
+                if d<closest then closest=d near=poi end
+            end
+        end
+        here.Text=near and near.name or "Д дом   О оружие   Б банк   $ касса"
+        here.TextColor3=color(near and near.color or fg)
+        here.TextSize=near and 13 or 10
+        local n=0
+        for _,e in ipairs(R.edges) do
+            local dx,dz=e.b.x-e.a.x,e.b.z-e.a.z
+            local ox,oz=e.a.x-v.x,e.a.z-v.z
+            if math.abs(ox)<420+e.len and math.abs(oz)<420+e.len then
+                local lower,upper=0,1
+                local function cut(p,q)
+                    if math.abs(q)<.00001 then if math.abs(p)>415 then upper=-1 end return end
+                    local a,b=(-415-p)/q,(415-p)/q
+                    lower,upper=math.max(lower,math.min(a,b)),math.min(upper,math.max(a,b))
+                end
+                cut(ox,dx) cut(oz,dz)
+                if upper>lower and n<#lines then
+                    n=n+1
+                    local line=lines[n]
+                    local mid=(lower+upper)*.5
+                    line.Visible=true
+                    line.Position=U(100+(ox+dx*mid)*.176,110+(oz+dz*mid)*.176)
+                    line.Size=U((upper-lower)*e.len*.176+2,5)
+                    line.Rotation=math.deg(math.atan2(dz,dx))
+                end
+            end
+        end
+        for i=n+1,#lines do lines[i].Visible=false end
+    end
+    -- The driving HUD is disabled on foot. Move just the existing radar to a
+    -- safe corner, keeping exactly one set of markers and pooled road strips.
+    local pedestrian=Instance.new("ScreenGui")
+    pedestrian.Name="NYDWalkingMap"
+    pedestrian.DisplayOrder=3 pedestrian.ResetOnSpawn=false pedestrian.Enabled=false
+    pedestrian.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    pedestrian.Parent=gui.Parent
+    local oldVisit=ui.visit
+    local session=0
+    local saved
+    function ui:visit(hidden)
+        oldVisit(self,hidden)
+        session+=1
+        local token=session
+        if saved then
+            map.Parent=hud map.Position=saved mapScale.Scale=.86
+            pedestrian.Enabled=false saved=nil self.nextMap=nil
+        end
+        if not hidden or not player:GetAttribute("OnFoot") then return end
+        saved=map.Position
+        map.Parent=pedestrian map.Position=U(12,9)
+        mapScale.Scale=touch and .63 or .89
+        target.Visible=false
+        task.spawn(function()
+            while token==session and pedestrian.Parent and player:GetAttribute("OnFoot") do
+                local ch=player.Character
+                local p=ch and ch:FindFirstChild("HumanoidRootPart")
+                pedestrian.Enabled=p~=nil and p.Position.Y<100
+                if pedestrian.Enabled then
+                    local look=p.CFrame.LookVector
+                    playerIcon.Rotation=math.deg(math.atan2(look.X,-look.Z))
+                    zoneName.Text="МИДТАУН"
+                    radar({x=p.Position.X,z=p.Position.Z})
+                end
+                task.wait(.095)
+            end
+        end)
     end
     function ui:update(v,s,trial,score,now,dt)
         local vel=math.floor(math.abs(v.speed)+.5)
@@ -8926,12 +9349,6 @@ function UI.create(G,player,input,R,palette,action)
         end
         hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ГАРАЖ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ГАРАЖ"
         if v.edge then zoneName.Text=R.zone(v.edge,v.at) else zoneName.Text=v.surface=="grass" and "ГАЗОН" or v.surface=="dirt" and "ГРУНТ" or "СВОБОДНАЯ ЕЗДА" end
-        for i,shop in ipairs(R.stores) do
-            local p=shop.frame.Position
-            local dx,dz=p.X-v.x,p.Z-v.z
-            cashPins[i].Visible=math.abs(dx)<404 and math.abs(dz)<404
-            cashPins[i].Position=U(94+dx*.176,104+dz*.176)
-        end
         playerIcon.Rotation=math.deg(v.yaw)
         target.Visible=gate~=nil
         if gate then
@@ -8941,30 +9358,7 @@ function UI.create(G,player,input,R,palette,action)
         -- Clip the road network to the square radar. Reuse frames at 12 Hz.
         if self.nextMap and now<self.nextMap then return end
         self.nextMap=now+.08
-        local n=0
-        for _,e in ipairs(R.edges) do
-            local dx,dz=e.b.x-e.a.x,e.b.z-e.a.z
-            local ox,oz=e.a.x-v.x,e.a.z-v.z
-            if math.abs(ox)<420+e.len and math.abs(oz)<420+e.len then
-                local lower,upper=0,1
-                local function cut(p,q)
-                    if math.abs(q)<.00001 then if math.abs(p)>415 then upper=-1 end return end
-                    local a,b=(-415-p)/q,(415-p)/q
-                    lower,upper=math.max(lower,math.min(a,b)),math.min(upper,math.max(a,b))
-                end
-                cut(ox,dx) cut(oz,dz)
-                if upper>lower and n<#lines then
-                    n=n+1
-                    local line=lines[n]
-                    local mid=(lower+upper)*.5
-                    line.Visible=true
-                    line.Position=U(100+(ox+dx*mid)*.176,110+(oz+dz*mid)*.176)
-                    line.Size=U((upper-lower)*e.len*.176+2,5)
-                    line.Rotation=math.deg(math.atan2(dz,dx))
-                end
-            end
-        end
-        for i=n+1,#lines do lines[i].Visible=false end
+        radar(v)
     end
     return ui
 end
@@ -9866,6 +10260,15 @@ for i=-1,1 do for j=0,3 do
     floor.Parent=workspace
 end end
 local R=require(store.Region)
+R.quay(function(kind,x,z,w,d)
+    local deck=kind=="Deck"
+    local hit=Instance.new("Part")
+    hit.Name=deck and "PatrolGround" or "PatrolCover"
+    hit.Transparency=1 hit.Anchored=true hit.CanTouch=false
+    hit.Size=Vector3.new(w,deck and 1 or 4,d)
+    hit.Position=Vector3.new(x,deck and -.49 or 1.94,z)
+    hit.Parent=workspace
+end)
 local NY=require(store.Midtown)
 for i,lot in ipairs(NY.patrolLots) do
     local x,z,angle,w,d,h=table.unpack(lot)
