@@ -299,6 +299,7 @@ pinNY("Fifth Avenue","MIDTOWN","Бутики и кафе на Пятой",160,68
 pinNY("Hudson Esplanade","MIDTOWN","Западная набережная",-2760,1510,0)
 pinNY("East River","MIDTOWN","Восточная набережная",2760,2010,180)
 pinNY("Bryant District","MIDTOWN","Шестая авеню",-650,2790,180)
+R.bank={lot=24,frame=CFrame.new(R.origin-704,0,1213)*CFrame.Angles(0,-math.pi/2,0)}
 R.stores={}
 R.byLot={}
 local function store(lot,x,z,side,street,name,label,tint,kind)
@@ -317,6 +318,7 @@ store(80,756,1963,-1,810,"SAGE RX","Аптека",0x17796B,"pharmacy")
 store(15,-1444,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger")
 store(105,1264,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
 store(131,1776,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
+R.places[11].desc="Маркет 24/7   •   TIDE BANK в 82 м к северу"
 function R.zone(e,t)
     if e.zone then return e.zone end
     return "MIDTOWN"
@@ -4877,7 +4879,7 @@ function Venues.connect(G,R,player,folder,store,ui)
             if view and workspace.CurrentCamera then view:FireServer(workspace.CurrentCamera.CFrame.LookVector) end
             viewAt=t+.25
         end
-        local pistol=player.Character and player.Character:FindFirstChild("NYDPistol")
+        local pistol=player.Character and player.Character:FindFirstChildWhichIsA("Tool")
         local status,amount=nil,0
         for i,s in ipairs(R.stores) do
             local rel=s.frame:PointToObjectSpace(eye)
@@ -4910,6 +4912,21 @@ function Venues.connect(G,R,player,folder,store,ui)
                         status=actor==player.UserId and "Ограбление    "..math.floor(amount*100).."%" or "Касса занята"
                     end
                 end
+            end
+        end
+        local bank=workspace:FindFirstChild("TideBank")
+        local rel=R.bank.frame:PointToObjectSpace(eye)
+        if bank and rel.Magnitude&lt;108 and (external or driving) then
+            local untilTime=bank:GetAttribute("PanicUntil") or 0
+            if untilTime&gt;t then Peds.panic(0,R.bank.frame.Position,untilTime) end
+            local left=math.ceil((bank:GetAttribute("NextOpen") or 0)-t)
+            local began=bank:GetAttribute("StartTime") or 0
+            if math.abs(rel.X)&lt;36 and rel.Z&gt;0 and rel.Z&lt;81 and external then
+                if left&gt;0 then status=string.format("TIDE   •   %02d:%02d",math.floor(left/60),left%60)
+                elseif began&gt;0 then
+                    amount=math.clamp((t-began)/12,0,1)
+                    status=bank:GetAttribute("User")==player.UserId and "Хранилище   "..math.floor(amount*100).."%" or "Идёт ограбление"
+                else status=pistol and "TIDE   •   Панель справа от сейфа" or "TIDE   •   Достань оружие" end
             end
         end
         if os.clock()&lt;expiry and amount==0 then status=notice end
@@ -5482,7 +5499,7 @@ function NY.build(G,R,folder,progress)
         end
     end
     progress(.13) task.wait()
-    local shops={"HALDEN HOTEL","C A S S I A","FIFTH & CO.","ORIEL CINEMA","B E L L O","ACORN COFFEE","PARK EDITION","Nº  8","VETRA MOTORS","SOUTH HOUSE","THE MADRIGAL","CAMBER OFFICES","WREN PHARMACY","TARTINE","IVY DENTAL","VIA NORD","BRASS & INK","KOTO SUSHI","WEST GARAGE","LINDEN BOOKS","ARCHIVE NY","VESTA  GRILL","ÉCHELLE","PAPER HILL","B R I O","ROOK OPTICS","TERRACE","ASTER HOTEL","TIDE BANK","BASILICO","ROSE & FINCH"}
+    local shops={"HALDEN HOTEL","C A S S I A","FIFTH & CO.","ORIEL CINEMA","B E L L O","ACORN COFFEE","PARK EDITION","Nº  8","VETRA MOTORS","SOUTH HOUSE","THE MADRIGAL","CAMBER OFFICES","WREN PHARMACY","TARTINE","IVY DENTAL","VIA NORD","BRASS & INK","KOTO SUSHI","WEST GARAGE","LINDEN BOOKS","ARCHIVE NY","VESTA  GRILL","ÉCHELLE","PAPER HILL","B R I O","ROOK OPTICS","TERRACE","ASTER HOTEL","RIVER REED","BASILICO","ROSE & FINCH"}
     local facades={0x846F62,0xACA294,0x546577,0x787777,0x9E7964,0x454954,0x9D9483}
     -- Facades are associated with the closest existing road/architecture
     -- streaming cell. No new cell or collision is created for ornament.
@@ -5507,11 +5524,15 @@ function NY.build(G,R,folder,progress)
             local shell=pal[pick]
             local color=noise(x,z,10)<.22 and facades[1+math.floor(noise(x,z,11)*#facades)] or shell
             local site=R.byLot[id]
-            local start=site and 15 or 0
+            local bank=id==R.bank.lot
+            local start=bank and 18 or site and 15 or 0
             local core=P(folder,t*C(0,(h+start)/2,d/2),w,h-start,d,color,style==1 and M.Brick or style==2 and stone or M.SmoothPlastic,style==3 and .19 or .02)
             core.Name="Avenue_"..id
             windows(core,{N.Front,N.Back,N.Left,N.Right})
-            if site then
+            if bank then
+                assert((t.Position-R.bank.frame.Position).Magnitude<.1,"TIDE BANK lot moved")
+                space.add(t*C(0,4,.5),V(w,8,1),stone)
+            elseif site then
                 assert((site.frame.Position-t.Position).Magnitude<.1,"Shop parcel moved")
                 Venues.front(G,folder,site,w,d,color)
             else
@@ -5525,7 +5546,7 @@ function NY.build(G,R,folder,progress)
             -- Cap the podium; a genuine overhang and a sill still read on mobile.
             local fasciaColors={0x442A26,0x283532,0x172636,0x2E2A3A,0x3A2F22,0x1E3A34,0x4A1F24,0x222428}
             local fascia=P(folder,t*C(0,16.9,-1.7),w,4.7,4,fasciaColors[1+math.floor(noise(x,z,14)*#fasciaColors)],steel)
-            local label=G.sign(fascia,site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
+            local label=G.sign(fascia,bank and "T I D E   /   M I D T O W N" or site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
             label.Font=style==2 and Enum.Font.Garamond or Enum.Font.GothamBold
             label.Size=UDim2.fromScale(.58,.78) label.Position=UDim2.fromScale(.21,.11)
             label.Parent.CanvasSize=Vector2.new(900,48)
@@ -5552,7 +5573,7 @@ function NY.build(G,R,folder,progress)
                 P(folder,paving*C(0,-.17,0),w,.64,20,0x93908A,stone)
                 P(folder,paving*C(0,.08,-9.6),w,.52,.9,0xB7ABA0,stone)
             end
-            if best and not site then
+            if best and not site and not bank then
                 best.lots=best.lots or {}
                 table.insert(best.lots,lot)
             end
@@ -9470,6 +9491,7 @@ function Teller.start(store)
     end)
     group.Parent=workspace
     remote.Parent=store
+    task.spawn(Teller.bank,store,R,wallet,wanted,shot,remote)
     players.PlayerRemoving:Connect(function(p) abort(p) alerted[p]=nil firstStar[p]=nil end)
     task.spawn(function()
         while remote.Parent do
@@ -9481,6 +9503,269 @@ function Teller.start(store)
             end
         end
     end)
+end
+-- One vault per server. Time, custody and reward are all server-side.
+function Teller.vault()
+    local state={closed=0}
+    function state.begin(p,t)
+        if state.job or t&lt;state.closed then return end
+        state.job={p=p,t=t}
+        return state.job
+    end
+    function state.cancel(job)
+        if state.job==job then state.job=nil end
+    end
+    function state.finish(job,t)
+        if not job or state.job~=job or not job.confirm or t-job.t&lt;12 or t-job.t&gt;14 then return false end
+        state.job=nil state.closed=t+900
+        return true
+    end
+    return state
+end
+function Teller.bank(store,R,wallet,wanted,shots,remote)
+    local f=R.bank.frame
+    local bank=Instance.new("Model")
+    bank.Name="TideBank"
+    bank.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+    local M=Enum.Material
+    local dark,cream,brass,cyan,white=0x142932,0xC9BDA9,0xC99857,0x159A95,0xFFEDD3
+    local function color(n)return Color3.fromRGB(math.floor(n/65536),math.floor(n/256)%256,n%256)end
+    local function b(x,y,z,w,h,d,c,mat,ghost,rot)
+        local p=Instance.new("Part")
+        p.Size=V(w,h,d) p.CFrame=f*C(x,y,z)*(rot or C())
+        p.Anchored=true p.Color=color(c) p.Material=mat or M.Metal
+        p.CanTouch=false p.CanCollide=not ghost p.CanQuery=not ghost
+        p.Parent=bank
+        return p
+    end
+    local function sign(p,name,tint)
+        local g=Instance.new("SurfaceGui",p)
+        g.LightInfluence=.1 g.MaxDistance=325
+        g.CanvasSize=Vector2.new(900,170)
+        local t=Instance.new("TextLabel",g)
+        t.BackgroundTransparency=1 t.Size=UDim2.fromScale(1,1) t.Font=Enum.Font.GothamBold
+        t.TextColor3=color(tint) t.TextScaled=true t.Text=name
+        return t
+    end
+    b(0,0,52,112,.54,104,cream,M.Marble)
+    b(0,18,52,112,1,104,dark)
+    b(0,9,92,112,18,24,cream,M.Concrete)
+    for _,side in ipairs({-1,1}) do
+        b(45*side,9,40,22,18,80,cream,M.Marble)
+        b(20*side,8,0,28,16,.6,0x496975,M.Glass).Transparency=.45
+        for j=0,3 do b((6+j*9)*side,8,-.4,.68,16,1.2,brass) end
+        for j=0,1 do
+            local x=(37+j*14)*side
+            b(x,8.5,-1.7,3,17,3,cream,M.Marble)
+            b(x,8.5,-3.3,.51,16,.29,brass)
+        end
+        b(side*20,7.5,59,28,16,2,0x515C61,M.DiamondPlate)
+        for k=1,5 do
+            b(side*9,17.33,10*k,14,.18,.65,white,M.Neon,true)
+            b(side*24,9,10*k,2.1,17,2.1,cream,M.Marble)
+        end
+        for j=0,2 do
+            local z=17+j*11
+            b(side*18,2,z,4,4,10.8,dark)
+            b(side*18,4,z,4.6,.4,10.8,brass)
+            b(side*18,7.4,z, .36,6.4,10.3,0x5D96A5,M.Glass).Transparency=.65
+            b(side*19,5,z,1.3,1.4,2.5,dark)
+            b(side*16,4,z-5.3,.4,8,.4,brass)
+        end
+        for k=1,3 do
+            local x=side*18
+            local z=17+(k-1)*11
+            sign(b(x,10.8,z,1.3,1.8,9,dark,nil,true,CFrame.Angles(0,side*math.pi/2,0)),"TELLER   0"..(k+(side==1 and 3 or 0)),cream)
+            b(side*22.6,2.4,z,6,4.7,.3,dark)
+            local t=b(side*20,16,17*k,3,.3,3,white,M.Neon,true)
+            local l=Instance.new("PointLight",t) l.Range=31 l.Brightness=1.1 l.Color=color(white)
+        end
+        for j=0,4 do b(side*11,2+j*2.9,77,18,2.65,4,0x71777A,M.DiamondPlate) end
+    end
+    b(0,.29,29,14,.08,58,0x165555,M.Fabric,true)
+    b(0,13,-2,34,4,4,dark)
+    sign(b(0,13,-4.1,26,3.8,.24,dark),"T I D E    B A N K",white)
+    b(0,10.84,-2,34,.18,4,cyan,M.Neon,true)
+    sign(b(0,14,57,28,3,.8,dark),"PRIVATE   /   VAULT",brass)
+    local door=Instance.new("Model",bank)
+    local function slab(p)p.Parent=door return p end
+    slab(b(0,6.1,59,12,12,1.6,0x364146))
+    for j=1,3 do
+        local d=12-j*1.8
+        slab(b(0,6,58-j*.42,.62,d,d,j==2 and brass or 0x859198,M.Metal,false,CFrame.Angles(0,math.pi/2,0))).Shape=Enum.PartType.Cylinder
+    end
+    for j=0,3 do slab(b(0,6,56.2,.36,5,.44,dark,M.Metal,true,CFrame.Angles(0,0,j*.7854))) end
+    local shut=door:GetPivot()
+    local panel=b(7.7,4.7,56.7,2.8,3.5,1.6,dark)
+    local lamp=b(7.7,5.55,55.8,2.3,.45,.2,cyan,M.Neon,true)
+    for i=-1,1 do for j=1,3 do b(7.7+i*.57,5-j*.45,55.8,.35,.29,.2,white,M.Metal,true) end end
+    local pad=Instance.new("ProximityPrompt",panel)
+    pad.ActionText="Взломать хранилище" pad.ObjectText="TIDE BANK" pad.HoldDuration=12
+    pad.MaxActivationDistance=8 pad.RequiresLineOfSight=false pad.GamepadKeyCode=Enum.KeyCode.ButtonY
+    local clock=sign(b(8,9,57,7,2,.61,dark),"LOCKED",white)
+    local alarm=Instance.new("Sound",panel)
+    alarm.SoundId="rbxasset://sounds/electronicpingshort.wav" alarm.Volume=.76 alarm.Looped=true alarm.RollOffMaxDistance=135
+    local bags={}
+    for i=-1,1 do
+        local bag=b(i*3.5,1.5,64,3,2.83,2.5,0x756748,M.Fabric,true)
+        bag.Shape=Enum.PartType.Ball
+        local tie=b(i*3.5,2.87,64,1,.48,1,brass,M.Fabric,true)
+        sign(bag,"$",white)
+        table.insert(bags,{bag,tie})
+    end
+    bank.Parent=workspace
+    local state=Teller.vault()
+    local function now()return workspace:GetServerTimeNow() end
+    local function root(p)
+        if not p.Parent then return end
+        local c=p.Character
+        local h=c and c:FindFirstChildOfClass("Humanoid")
+        if p:GetAttribute("OnFoot") and h and h.Health&gt;0 and not h.SeatPart then return c:FindFirstChild("HumanoidRootPart") end
+    end
+    local function valid(p)
+        local r=root(p)
+        if not r or r.Anchored or (r.Position-panel.Position).Magnitude&gt;8.6 then return false end
+        local q=f:PointToObjectSpace(r.Position)
+        local gun=p.Character:FindFirstChildWhichIsA("Tool")
+        return q.Z&lt;57 and q.Y&gt;0 and q.Y&lt;10 and gun and gun:GetAttribute("Kind")~=nil and p:GetAttribute("Cash")~=nil
+    end
+    local citizens={}
+    local guard,threat,panic,nextShot=nil,nil,0,0
+    local function alert(p)
+        threat=p panic=now()+14
+        bank:SetAttribute("PanicUntil",panic)
+        if not alarm.IsPlaying then alarm:Play() end
+    end
+    shots.Event:Connect(function(p)
+        local r=root(p)
+        if not r then return end
+        local q=f:PointToObjectSpace(r.Position)
+        if math.abs(q.X)&lt;34 and q.Y&gt;0 and q.Y&lt;17 and q.Z&gt;0 and q.Z&lt;80 then alert(p) end
+    end)
+    pad.PromptButtonHoldBegan:Connect(function(p)
+        local t=now()
+        if valid(p) and state.begin(p,t) then
+            bank:SetAttribute("StartTime",t) bank:SetAttribute("User",p.UserId)
+            alert(p)
+        end
+    end)
+    local function reset()
+        bank:SetAttribute("StartTime",0) bank:SetAttribute("User",0)
+    end
+    pad.PromptButtonHoldEnded:Connect(function(p)
+        local job=state.job
+        if not job or job.p~=p then return end
+        if now()-job.t&lt;11.65 then state.cancel(job) reset() end
+    end)
+    pad.Triggered:Connect(function(p)
+        local job=state.job
+        if job and job.p==p and valid(p) and now()-job.t&gt;=11.65 then job.confirm=true end
+    end)
+    task.spawn(function()
+        local pool=game:GetService("ReplicatedStorage"):WaitForChild("MidtownPeople")
+        repeat task.wait(.5) until #pool:GetChildren()&gt;0
+        local function actor(x,z,angle,id)
+            local models=pool:GetChildren()
+            local m=models[1+id%#models]:Clone()
+            local cf=f*C(x,m:GetAttribute("Lift")+.28,z)*CFrame.Angles(0,angle,0)
+            m:PivotTo(cf) m.Parent=workspace
+            return m,cf
+        end
+        for i=1,4 do
+            local m,cf=actor(i%2==0 and 11 or -11,10+i*7,i%2==0 and -1.57 or 1.57,i)
+            table.insert(citizens,{m,cf})
+        end
+        for _,side in ipairs({-1,1}) do actor(side*21,28,side*1.57,0) end
+        while bank.Parent do
+            guard=actor(-12,48,0,4)
+            guard.Name="Tide Security"
+            local badge=Instance.new("BillboardGui",guard.Head)
+            badge.Size=UDim2.fromOffset(85,18) badge.StudsOffset=V(0,1.6,0) badge.MaxDistance=47
+            local tag=Instance.new("TextLabel",badge) tag.Size=UDim2.fromScale(1,1)
+            tag.Text="ОХРАНА" tag.TextColor3=color(cream) tag.BackgroundColor3=color(dark)
+            local shoulder=guard:FindFirstChild("RightShoulder",true)
+            if shoulder then shoulder.C0*=CFrame.Angles(1.48,0,0) end
+            local gun=Instance.new("Part")
+            gun.Size=V(.25,.33,1.26) gun.Color=color(dark) gun.CanCollide=false gun.CanQuery=false gun.Massless=true
+            gun.CFrame=guard.RightHand.CFrame*C(0,-.12,-.41) gun.Parent=guard
+            local weld=Instance.new("WeldConstraint",gun) weld.Part0=guard.RightHand weld.Part1=gun
+            repeat task.wait(.4) until guard.Humanoid.Health&lt;=0
+            guard:PivotTo(guard:GetPivot()*C(0,-2.1,0)*CFrame.Angles(1.56,0,0))
+            task.wait(9) guard:Destroy() guard=nil
+            task.wait(90)
+        end
+    end)
+    local down,step=false,0
+    while bank.Parent do
+        task.wait(.12)
+        local t=now()
+        local job=state.job
+        if job then
+            if not valid(job.p) or t-job.t&gt;14 then state.cancel(job) reset()
+            elseif state.finish(job,t) then
+                reset()
+                local amount=math.random(15000,30000)
+                local ok,balance=pcall(wallet.Invoke,wallet,"add",job.p,amount,"tide_vault")
+                if ok and type(balance)=="number" then
+                    pad.Enabled=false bank:SetAttribute("NextOpen",state.closed)
+                    pcall(wanted.Invoke,wanted,"add",job.p,4,"tide_vault")
+                    if job.p.Parent then remote:FireClient(job.p,"paid",amount) end
+                else state.closed=0 warn("Vault credit unavailable") end
+            end
+        end
+        local hot=t&lt;panic
+        if down~=hot then
+            down=hot
+            if not hot then alarm:Stop() end
+            for _,a in ipairs(citizens) do
+                a[1]:PivotTo(hot and a[2]*C(0,-2.1,0)*CFrame.Angles(-1.56,0,0) or a[2])
+            end
+        end
+        if hot and threat and t&gt;=nextShot and guard and guard.Humanoid.Health&gt;0 then
+            nextShot=t+1.35
+            local r=root(threat)
+            if r and (r.Position-guard.Head.Position).Magnitude&lt;68 then
+                local delta=r.Position-guard.Head.Position
+                local flat=V(delta.X,0,delta.Z)
+                local at=guard:GetPivot().Position
+                if flat.Magnitude&gt;.1 then guard:PivotTo(CFrame.lookAt(at,at+flat)) end
+                local filter=RaycastParams.new() filter.FilterDescendantsInstances={guard}
+                local hit=workspace:Raycast(guard.Head.Position,delta+delta.Unit*2,filter)
+                if hit and hit.Instance:IsDescendantOf(threat.Character) then
+                    local snd=Instance.new("Sound",guard.RightHand)
+                    snd.SoundId="rbxassetid://126947639420129" snd.PlaybackRegionsEnabled=true
+                    snd.PlaybackRegion=NumberRange.new(0,.7) snd.RollOffMaxDistance=90 snd:Play()
+                    game:GetService("Debris"):AddItem(snd,1)
+                    if math.random()&lt;.78 then threat.Character.Humanoid:TakeDamage(math.random(8,12)) end
+                end
+            end
+        end
+        local left=math.ceil(state.closed-t)
+        local occupied=false
+        if step&gt;0 then
+            for _,p in ipairs(game:GetService("Players"):GetPlayers()) do
+                local r=root(p)
+                if r then
+                    local q=f:PointToObjectSpace(r.Position)
+                    if q.Z&gt;=55 and q.Z&lt;81 and math.abs(q.X)&lt;34 and q.Y&gt;0 and q.Y&lt;18 then occupied=true break end
+                end
+            end
+        end
+        local nextStep=math.clamp(step+((left&gt;880 or occupied) and .1 or -.1),0,1)
+        if nextStep~=step then
+            step=nextStep
+            door:PivotTo(shut+f.RightVector*(-12.5*step))
+        end
+        for i,pair in ipairs(bags) do
+            local elapsed=t-(state.closed-900)
+            local alpha=elapsed&gt;4+i and left&gt;0 and 1 or 0
+            pair[1].Transparency=alpha pair[2].Transparency=alpha
+            pair[1].SurfaceGui.Enabled=alpha==0
+        end
+        pad.Enabled=left&lt;=0
+        clock.Text=left&gt;0 and string.format("%02d:%02d",math.floor(left/60),left%60) or state.job and "ALARM" or "LOCKED"
+        lamp.Color=color(hot and math.floor(t*4)%2==0 and 0xEF4E34 or cyan)
+    end
 end
 return Teller
 </ProtectedString></Properties></Item>
@@ -9508,7 +9793,8 @@ for i,lot in ipairs(NY.patrolLots) do
         p.CFrame=f*CFrame.new(offset,height/2,start+depth/2)
         p.Parent=workspace
     end
-    if R.byLot[i] then
+    if i==R.bank.lot then continue -- Tide Bank has its own walk-in shell
+    elseif R.byLot[i] then
         wall(35,w,d-35,0,h)
         for _,side in ipairs({1,-1}) do wall(0,(w-48)/2,35,side*(w+48)/4) end
     else wall(0,w,d,0,h) end
