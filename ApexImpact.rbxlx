@@ -1428,6 +1428,51 @@ local function emitter(parent,kind)
     e.Parent=parent
     return e
 end
+-- Traffic and police wrecks: tear panels off past the same thresholds as the player car, throw shards and glass,
+-- and start the engine bay smoking. d = six crush channels (1-2 front, 3 left, 4 right, 5-6 rear).
+function G.wreckTraffic(obj,d,velocity,power,at)
+    if not obj or not obj.Parent or not workspace then return end
+    local frame=obj:GetPivot()
+    local ch={front=math.max(d[1],d[2]),rear=math.max(d[5],d[6]),left=d[3],right=d[4]}
+    local paint,glassy=nil,false
+    for _,p in ipairs(obj:GetChildren()) do
+        if p:IsA("BasePart") then
+            local panel=p:GetAttribute("Panel")
+            if panel then
+                paint=paint or p.Color
+                local rule=TEAR[panel]
+                if rule and ch[rule[1]] >= rule[2]*.8 and not p:GetAttribute("Torn") then
+                    p:SetAttribute("Torn",true)
+                    local piece=p:Clone()
+                    piece:SetAttribute("Panel",nil)
+                    p.Transparency=1
+                    local out=p.CFrame.Position-frame.Position
+                    out=Vector3.new(out.X,0,out.Z)
+                    local push=(out.Magnitude>.1 and out.Unit or frame.LookVector)*(10+power*24)+Vector3.new(0,panel=="HD" and 17 or 7,0)
+                    fling(piece,frame,velocity,push,10)
+                end
+            elseif p:GetAttribute("Glass") then glassy=true end
+        end
+    end
+    local rel=frame:PointToObjectSpace(at)
+    local normal=Vector3.new(rel.X,.3,rel.Z)
+    G.shards(frame,rel,normal.Magnitude>.1 and normal.Unit or Vector3.yAxis,velocity,paint or Color3.fromRGB(120,120,120),math.clamp(power,0,1),glassy)
+    if ch.front>.55 and obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("WreckSmoke") then
+        local a=Instance.new("Attachment") a.Name="WreckSmoke"
+        a.Position=obj.PrimaryPart.CFrame:PointToObjectSpace(frame*Vector3.new(0,3,-6))
+        a.Parent=obj.PrimaryPart
+        local e=emitter(a,"Smoke") e.Rate=ch.front>.8 and 22 or 10
+        if ch.front>.9 then local f=emitter(a,"Fire") f.Rate=18 end
+    end
+end
+-- Pooled traffic bodies come back whole.
+function G.mendTraffic(obj)
+    for _,p in ipairs(obj:GetChildren()) do
+        if p:IsA("BasePart") and p:GetAttribute("Torn") then p:SetAttribute("Torn",nil) p.Transparency=0 end
+    end
+    local smoke=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
+    if smoke then smoke:Destroy() end
+end
 -- Engine bay effects: smoke grows with front damage, fire takes over near wreck level.
 function G.engineBay(rig,front)
     local at=Instance.new("Attachment")
@@ -1722,6 +1767,8 @@ function G.trafficModel(name,paint,scale)
         p.CFrame=CFrame.new(e.cf.Position*scale)*e.cf.Rotation
         p.CastShadow=e.cat=="P" or e.cat=="K"
         stripBones(p)
+        if e.panel then p:SetAttribute("Panel",e.panel) end
+        if e.cat=="G" then p:SetAttribute("Glass",true) end
         p.Parent=m
     end
     for _,e in ipairs(kit.body) do place(e) end
@@ -7493,6 +7540,12 @@ local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x3
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
     if G.trafficModel and id~=4 and id~=6 and id~=8 and id~=9 then
+        -- High and Ultra: full detail cars with detachable panels; Low and Medium: light rigid bodies.
+        if not taxi and (G.quality or 2)>=3 then
+            local names={"civic_skin","m3_skin","challenger_skin","porsche911_skin","m3_skin","civic_skin","challenger_skin"}
+            local kitModel=G.trafficModel(names[id%#names+1],paint,1)
+            if kitModel then return kitModel end
+        end
         local kitModel=G.trafficModel(taxi and "taxi_lod" or "gourami_lod",taxi and 0xF2B30C or paint,.84)
         if kitModel then return kitModel end
     end
@@ -7736,6 +7789,7 @@ function Flow.new(G,R,parent,net,userId)
                 b.bone.Transform=CFrame.new(s)
             end
             rec.dented=true
+            G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
             return
         end
         for p,cf in pairs(rec.rest) do
@@ -7748,6 +7802,7 @@ function Flow.new(G,R,parent,net,userId)
             end
         end
         rec.dented=true
+        G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
     end
     local function detach(a)
         if a.obj and dents[a.obj] and dents[a.obj].dented then
@@ -7757,6 +7812,7 @@ function Flow.new(G,R,parent,net,userId)
             local pivot=a.obj:GetPivot()
             for p,cf in pairs(rec.rest) do if p.Parent then p.CFrame=pivot*cf end end
             dents[a.obj]=nil
+            G.mendTraffic(a.obj)
         end
         if a.obj then
             a.obj.Parent=nil
@@ -8423,7 +8479,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R23   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R24   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -10203,6 +10259,7 @@ local footRemote=root:WaitForChild("Foot",30)
 local armsRemote=root:WaitForChild("Arms",30)
 local StreetBank="rbxassetid://126947639420129"
 local Peds=module("Peds")
+local aimTouches={}
 local street={on=false,cops={},stars=0,seenAt=0,bustTimer=0,shotAt=0,spawnAt=0,ammo=12,reloadUntil=0,aiming=false,hitFlash=0}
 local controlsRef
 task.spawn(function()
@@ -10284,40 +10341,61 @@ local function toggleGun()
     if held then h:UnequipTools() elseif stored then h:EquipTool(stored) end
 end
 -- Tracers and impacts for every shot in the server (no blood: sparks and dust).
-local function tracer(origin,hitPos,hit)
+local tweens=game:GetService("TweenService")
+local function impact(hitPos,normal,hitPart)
+    local a=Instance.new("Part")
+    a.Anchored=true a.CanCollide=false a.CanQuery=false a.Transparency=1 a.Size=Vector3.new(.2,.2,.2)
+    a.CFrame=CFrame.new(hitPos) a.Parent=workspace
+    local e=Instance.new("ParticleEmitter")
+    e.Texture="rbxasset://textures/particles/sparkles_main.dds"
+    e.Color=ColorSequence.new(Color3.fromRGB(255,220,160),Color3.fromRGB(150,150,150))
+    e.Size=NumberSequence.new(.35,0) e.Lifetime=NumberRange.new(.15,.4) e.Speed=NumberRange.new(10,26)
+    e.SpreadAngle=Vector2.new(70,70) e.LightEmission=.8 e.Rate=0 e.Parent=a
+    e:Emit(14)
+    local dust=e:Clone() dust.Texture="rbxasset://textures/particles/smoke_main.dds" dust.LightEmission=0
+    dust.Color=ColorSequence.new(Color3.fromRGB(170,165,155)) dust.Size=NumberSequence.new(.6,2.2)
+    dust.Lifetime=NumberRange.new(.6,1.1) dust.Speed=NumberRange.new(2,5) dust.Transparency=NumberSequence.new(.4,1) dust.Parent=a
+    dust:Emit(6)
+    game:GetService("Debris"):AddItem(a,1.4)
+    if normal and hitPart and hitPart.Anchored and not hitPart:FindFirstAncestorOfClass("Model") then
+        local hole=Instance.new("Part")
+        hole.Shape=Enum.PartType.Cylinder hole.Size=Vector3.new(.04,.22,.22) hole.Color=Color3.fromRGB(22,22,24)
+        hole.Material=Enum.Material.SmoothPlastic hole.Anchored=true hole.CanCollide=false hole.CanQuery=false hole.CastShadow=false
+        hole.CFrame=CFrame.lookAt(hitPos+normal*.015,hitPos+normal*2)*CFrame.Angles(0,math.pi/2,0)
+        hole.Parent=workspace
+        game:GetService("Debris"):AddItem(hole,14)
+    end
+end
+-- A bright streak that actually travels from the muzzle to the target (~1100 studs/s).
+local function tracer(origin,hitPos,hit,normal,hitPart)
     local d=hitPos-origin
-    local p=Instance.new("Part")
-    p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
-    p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,214,150) p.Transparency=.25
-    p.Size=Vector3.new(.06,.06,d.Magnitude) p.CFrame=CFrame.lookAt(origin+d/2,hitPos)
-    p.Parent=workspace
-    game:GetService("Debris"):AddItem(p,.06)
+    local dist=d.Magnitude
+    if dist<.2 then return end
     local holder=Instance.new("Part")
     holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2)
     holder.CFrame=CFrame.new(origin) holder.Parent=workspace
     sound(0,.7,1.4,holder)
     game:GetService("Debris"):AddItem(holder,1.2)
-    if hit then
-        local a=Instance.new("Part")
-        a.Anchored=true a.CanCollide=false a.CanQuery=false a.Transparency=1 a.Size=Vector3.new(.2,.2,.2)
-        a.CFrame=CFrame.new(hitPos) a.Parent=workspace
-        local e=Instance.new("ParticleEmitter")
-        e.Texture="rbxasset://textures/particles/sparkles_main.dds"
-        e.Color=ColorSequence.new(Color3.fromRGB(255,220,160),Color3.fromRGB(150,150,150))
-        e.Size=NumberSequence.new(.35,0) e.Lifetime=NumberRange.new(.15,.4) e.Speed=NumberRange.new(10,26)
-        e.SpreadAngle=Vector2.new(70,70) e.LightEmission=.8 e.Rate=0 e.Parent=a
-        e:Emit(14)
-        local dust=e:Clone() dust.Texture="rbxasset://textures/particles/smoke_main.dds" dust.LightEmission=0
-        dust.Color=ColorSequence.new(Color3.fromRGB(170,165,155)) dust.Size=NumberSequence.new(.6,2.2)
-        dust.Lifetime=NumberRange.new(.6,1.1) dust.Speed=NumberRange.new(2,5) dust.Transparency=NumberSequence.new(.4,1) dust.Parent=a
-        dust:Emit(6)
-        game:GetService("Debris"):AddItem(a,1.4)
-    end
+    local len=math.min(5,dist)
+    local p=Instance.new("Part")
+    p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+    p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,214,150) p.Transparency=.15
+    p.Size=Vector3.new(.07,.07,len)
+    local dir=d.Unit
+    p.CFrame=CFrame.lookAt(origin+dir*len/2,hitPos)
+    p.Parent=workspace
+    local time=math.max(.03,dist/1100)
+    local tw=tweens:Create(p,TweenInfo.new(time,Enum.EasingStyle.Linear),{CFrame=CFrame.lookAt(hitPos-dir*len/2,hitPos+dir)})
+    tw:Play()
+    task.delay(time,function()
+        p:Destroy()
+        if hit then impact(hitPos,normal,hitPart) end
+    end)
 end
 if armsRemote then
     armsRemote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck)
         if op=="shot" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then
-            tracer(origin,hitPos,hit)
+            if uid~=player.UserId then tracer(origin,hitPos,hit) end
             if struck and uid==player.UserId then street.hitFlash=os.clock()+.15 end
             if uid~=player.UserId then pcall(Peds.panic,"shot"..tostring(uid),origin,workspace:GetServerTimeNow()+8) end
         end
@@ -10344,7 +10422,10 @@ local function fire()
     local dir=(target-origin)
     if dir.Magnitude<.5 then return end
     armsRemote:FireServer("fire",origin,dir.Unit)
-    street.kick=(street.kick or 0)+.022
+    local own=workspace:Raycast(origin,dir.Unit*420,params)
+    tracer(origin,own and own.Position or origin+dir.Unit*420,own~=nil,own and own.Normal,own and own.Instance)
+    street.pitch=math.clamp((street.pitch or 0)+.018,-1.25,1.2)
+    street.yaw=(street.yaw or 0)+(math.random()-.5)*.006
     local flash=held:FindFirstChild("Flash",true)
     if flash then flash.Brightness=6 task.delay(.05,function() flash.Brightness=0 end) end
     pcall(Peds.panic,"me",origin,workspace:GetServerTimeNow()+8)
@@ -10374,6 +10455,7 @@ local function setFoot(on)
         if h then pcall(function() h:UnequipTools() end) h.AutoRotate=true h.CameraOffset=Vector3.zero end
         input.MouseBehavior=Enum.MouseBehavior.Default
         camera.FieldOfView=70
+        street.scripted=false street.firing=false street.mouseFire=false table.clear(aimTouches)
         if controlsRef then controlsRef:Disable() end
         camera.CameraType=Enum.CameraType.Scriptable
         ui:visit(false)
@@ -10386,7 +10468,36 @@ local function footAction()
 end
 exitButton.Activated:Connect(footAction)
 gunButton.Activated:Connect(toggleGun)
-fireButton.Activated:Connect(fire)
+local function over(button,pos)
+    local a,s=button.AbsolutePosition,button.AbsoluteSize
+    return button.Visible and pos.X>=a.X and pos.X<=a.X+s.X and pos.Y>=a.Y and pos.Y<=a.Y+s.Y
+end
+local function firingTouches() for _,t in pairs(aimTouches) do if t.fire then return true end end return false end
+input.TouchStarted:Connect(function(touch)
+    if not street.on or not pistolTool() then return end
+    local pos=Vector2.new(touch.Position.X,touch.Position.Y)
+    if pos.X<camera.ViewportSize.X*.38 then return end -- left side belongs to the move stick
+    if over(gunButton,pos) or over(exitButton,pos) or over(aimButton,pos) or over(reloadButton,pos) then return end
+    aimTouches[touch]={last=pos,fire=over(fireButton,pos)}
+    street.firing=firingTouches()
+end)
+input.TouchMoved:Connect(function(touch)
+    local t=aimTouches[touch]
+    if not t then return end
+    local pos=Vector2.new(touch.Position.X,touch.Position.Y)
+    local delta=pos-t.last t.last=pos
+    local k=(street.aiming and .0032 or .0062)
+    street.yaw=(street.yaw or 0)-delta.X*k
+    street.pitch=math.clamp((street.pitch or 0)-delta.Y*k,-1.25,1.2)
+end)
+input.TouchEnded:Connect(function(touch) aimTouches[touch]=nil street.firing=firingTouches() end)
+input.InputChanged:Connect(function(io)
+    if street.on and street.scripted and io.UserInputType==Enum.UserInputType.MouseMovement then
+        local k=street.aiming and .0022 or .0042
+        street.yaw=(street.yaw or 0)-io.Delta.X*k
+        street.pitch=math.clamp((street.pitch or 0)-io.Delta.Y*k,-1.25,1.2)
+    end
+end)
 aimButton.Activated:Connect(function() street.aiming=not street.aiming end)
 reloadButton.Activated:Connect(reload)
 input.InputBegan:Connect(function(io,processed)
@@ -10394,11 +10505,12 @@ input.InputBegan:Connect(function(io,processed)
     if io.KeyCode==Enum.KeyCode.H or io.KeyCode==Enum.KeyCode.DPadDown then footAction()
     elseif io.KeyCode==Enum.KeyCode.Q or io.KeyCode==Enum.KeyCode.ButtonX then toggleGun()
     elseif io.KeyCode==Enum.KeyCode.R and street.on then reload()
-    elseif street.on and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonR2) then fire()
+    elseif street.on and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonR2) then street.mouseFire=true fire()
     elseif street.on and (io.UserInputType==Enum.UserInputType.MouseButton2 or io.KeyCode==Enum.KeyCode.ButtonL2) then street.aiming=true end
 end)
 input.InputEnded:Connect(function(io)
     if io.UserInputType==Enum.UserInputType.MouseButton2 or io.KeyCode==Enum.KeyCode.ButtonL2 then street.aiming=false end
+    if io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonR2 then street.mouseFire=false end
 end)
 if footRemote then
     footRemote.OnClientEvent:Connect(function(op,kind,fine)
@@ -10450,8 +10562,12 @@ local function spawnCop(tx,tz)
     if not best then return end
     local yaw=math.atan2(tx-best.x,-(tz-best.z))
     local cv=D.start({x=best.x,y=0,z=best.z,yaw=yaw})
-    local m=G.trafficModel and G.trafficModel("gourami_lod",0x15181F,.92)
+    local m=G.trafficModel and (G.trafficModel("challenger_skin",0x0E1014,1) or G.trafficModel("gourami_lod",0x15181F,.92))
     if not m then return end
+    for _,p in ipairs(m:GetChildren()) do
+        local panel=p:IsA("BasePart") and p:GetAttribute("Panel")
+        if panel=="DL" or panel=="DR" then p.Color=Color3.fromRGB(236,238,240) end
+    end
     local box,size=m:GetBoundingBox()
     local base=m:GetPivot()
     local rel=base:ToObjectSpace(box)
@@ -10464,12 +10580,9 @@ local function spawnCop(tx,tz)
         local l=Instance.new("PointLight") l.Color=col l.Range=26 l.Brightness=0 l.Parent=p
         p.Parent=m lights[i]={part=p,light=l}
     end
-    local doors=Instance.new("Part")
-    doors.Anchored=true doors.CanCollide=false doors.CanQuery=false doors.Color=Color3.fromRGB(235,238,240)
-    doors.Size=Vector3.new(size.X+.06,1.5,4.6) doors.CFrame=base*rel*CFrame.new(0,-size.Y*.08,0) doors.Parent=m
     m.Name="PoliceCar" m.Parent=scene
     local siren=sound(1,8,.9,m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart"),true)
-    table.insert(street.cops,{v=cv,model=m,lights=lights,siren=siren,stuck=0,back=0,offset=m:GetPivot():Inverse()})
+    table.insert(street.cops,{v=cv,model=m,lights=lights,siren=siren,stuck=0,back=0,serial=0,offset=m:GetPivot():Inverse()})
 end
 local function copsTick(dt,tx,tz,footOn)
     local n=math.clamp(player:GetAttribute("Wanted") or 0,0,5)
@@ -10517,10 +10630,23 @@ local function copsTick(dt,tx,tz,footOn)
         for _=1,steps do
             if not D.step(R,copSpec,cv,gas,steer,false,dt/steps) then cop.lost=true break end
         end
-        -- Rams: the player car takes the hit through the normal crash model.
+        -- Rams: both cars take the hit through the normal crash model.
         if not footOn and v.cool<=0 and dist<26 then
             local a={x=cv.x,y=cv.y,z=cv.z,yaw=cv.yaw,velocity=cv.speed,cool=0}
-            if D.contact(v,a,0,0) then cv.speed=cv.speed*.35 end
+            local closing=math.abs(cv.speed-v.speed*math.cos(v.yaw-cv.yaw))
+            if D.contact(v,a,0,0) then
+                local u,w=math.sin(cv.yaw),math.cos(cv.yaw)
+                local ox,oz=v.x-cv.x,v.z-cv.z
+                local lx,lf=ox*w+oz*u,-(ox*u-oz*w)
+                D.impact(cv,math.max(20,closing),math.clamp(lx/4,-1,1),math.clamp(lf/8,-1,1),"car")
+                cv.speed=cv.speed*.35
+            end
+        end
+        if cv.serial~=cop.serial then
+            cop.serial=cv.serial
+            local d={cv.front or 0,cv.front or 0,cv.damage[3] or 0,cv.damage[4] or 0,cv.rear or 0,cv.rear or 0}
+            local fwd=Vector3.new(math.sin(cv.yaw),0,-math.cos(cv.yaw))
+            pcall(G.wreckTraffic,cop.model,d,fwd*cv.speed*.4,math.clamp((cv.hit and cv.hit.force or .5),.2,1),Vector3.new(cv.x,cv.y+2,cv.z)+fwd*(cv.hit and cv.hit.f or 1)*7)
         end
         local flash=math.floor(now*6)%2
         cop.lights[1].part.Transparency=flash==0 and 0 or .7 cop.lights[1].light.Brightness=flash==0 and 3 or 0
@@ -10549,25 +10675,39 @@ local function streetTick(dt)
     ammoLabel.Text=os.clock()<street.reloadUntil and "ПЕРЕЗАРЯДКА" or (street.ammo.."  /  ∞")
     for _,t in ipairs(cross:GetChildren()) do t.BackgroundColor3=os.clock()<street.hitFlash and Color3.fromRGB(255,80,70) or Color3.new(1,1,1) end
     local _,hrpNow,hum=character()
-    if onFoot and hum then
+    if onFoot and hum and hrpNow then
         if held then
-            -- Over-the-shoulder shooter camera: body turns with the camera, crosshair in the centre.
-            hum.AutoRotate=false
-            hum.CameraOffset=hum.CameraOffset:Lerp(Vector3.new(2.1,.55,0),math.min(1,dt*10))
-            if not touch then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
-            if hrpNow then
-                local look=camera.CFrame.LookVector
-                local flat=Vector3.new(look.X,0,look.Z)
-                if flat.Magnitude>.01 then hrpNow.CFrame=CFrame.lookAt(hrpNow.Position,hrpNow.Position+flat) end
+            -- Over-the-shoulder shooter camera driven by our own yaw/pitch (right thumb or mouse).
+            if not street.scripted then
+                street.scripted=true
+                local rx,ry=camera.CFrame:ToOrientation()
+                street.pitch,street.yaw=math.clamp(rx,-.6,.6),ry
+                camera.CameraType=Enum.CameraType.Scriptable
             end
-            camera.FieldOfView=camera.FieldOfView+((street.aiming and 46 or 68)-camera.FieldOfView)*math.min(1,dt*12)
-            if (street.kick or 0)>0 then camera.CFrame=camera.CFrame*CFrame.Angles(street.kick,0,0) street.kick=street.kick*.55 if street.kick<.001 then street.kick=0 end end
+            hum.AutoRotate=false
+            if not touch then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
+            local rot=CFrame.fromOrientation(street.pitch,street.yaw,0)
+            local headPos=hrpNow.Position+Vector3.new(0,2.1,0)
+            street.zoom=(street.zoom or 9)+((street.aiming and 4.6 or 9)-(street.zoom or 9))*math.min(1,dt*12)
+            local offset=rot*Vector3.new(2.1,.55,street.zoom)
+            local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances={player.Character,scene:FindFirstChild("PoliceCar") or player.Character}
+            local wall=workspace:Raycast(headPos,offset,params)
+            local eye=wall and (wall.Position-offset.Unit*.6) or headPos+offset
+            camera.CFrame=CFrame.new(eye)*rot
+            camera.FieldOfView=camera.FieldOfView+((street.aiming and 50 or 70)-camera.FieldOfView)*math.min(1,dt*12)
+            hrpNow.CFrame=CFrame.new(hrpNow.Position)*CFrame.Angles(0,street.yaw,0)
+            if street.firing or street.mouseFire then fire() end
         else
+            if street.scripted then
+                street.scripted=false
+                camera.CameraType=Enum.CameraType.Custom
+                camera.CameraSubject=hum
+            end
             hum.AutoRotate=true
-            hum.CameraOffset=hum.CameraOffset:Lerp(Vector3.zero,math.min(1,dt*10))
             if not touch then input.MouseBehavior=Enum.MouseBehavior.Default end
             camera.FieldOfView=camera.FieldOfView+(70-camera.FieldOfView)*math.min(1,dt*8)
-            street.aiming=false
+            street.aiming=false street.firing=false
         end
     end
     local health=player:GetAttribute("CarHealth") or 100
