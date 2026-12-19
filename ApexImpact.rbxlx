@@ -1188,6 +1188,110 @@ function G.tree(m,t,h,id,q)
         end
     end
 end
+-- Night city: emissive window grids, wet-road light pools and the neon look toggle.
+-- Images are Open Cloud uploads listed in assets/manifest.json.
+local night={on=false,brightness=1.7,windows={},roads={},lit={},budget=0}
+G.night=night
+local WINDOWS={132878661592685,74758429085623,97362279243463,98361488792462}
+local ROAD_GLOW,NEON_SMEAR=136118336452136,76242093333322
+local function holder(parent,cf,size)
+    local p=Instance.new("Part")
+    p.Name="NightGlass"
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
+    p.Transparency=1 p.Size=size p.CFrame=cf
+    p.Parent=parent
+    return p
+end
+local function surface(p,face,ppu,reach)
+    local gui=Instance.new("SurfaceGui")
+    gui.Face=face
+    gui.LightInfluence=0
+    gui.Brightness=night.brightness
+    gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud
+    gui.PixelsPerStud=ppu
+    gui.ClipsDescendants=true
+    pcall(function() gui.MaxDistance=reach or 1500 end)
+    gui.Enabled=night.on
+    gui.Parent=p
+    return gui
+end
+local function image(gui,id,tile,color,alpha)
+    local img=Instance.new("ImageLabel")
+    img.BackgroundTransparency=1
+    img.Size=UDim2.fromScale(1,1)
+    img.Image="rbxassetid://"..id
+    img.ScaleType=Enum.ScaleType.Tile
+    img.TileSize=tile
+    img.ImageColor3=color or Color3.new(1,1,1)
+    img.ImageTransparency=alpha or 0
+    img.Parent=gui
+    return img
+end
+-- A lit window grid in front of a facade: cf is the facade centre (front = -Z, toward the street),
+-- spacing is the window bay width, floors are 14 studs tall, matching Midtown elevations.
+function G.glaze(parent,cf,w,h,spacing,id,reach)
+    if (G.quality or 3)<2 or w<8 or h<8 then return end
+    local p=holder(parent,cf,V(w,h,.05))
+    local ppu=reach and 1 or (G.quality or 3)>=4 and 3 or 2
+    local gui=surface(p,Enum.NormalId.Front,ppu,reach)
+    image(gui,WINDOWS[id%#WINDOWS+1],UDim2.fromOffset(spacing*8*ppu,14*8*ppu))
+    night.windows[#night.windows+1]=gui
+    return p
+end
+-- Roads register here; light pools are attached only near the driver (see night.update).
+function G.wetRoad(part)
+    night.roads[#night.roads+1]=part
+end
+function night.set(on)
+    night.on=on
+    for i=#night.windows,1,-1 do
+        local gui=night.windows[i]
+        if gui.Parent then gui.Enabled=on else table.remove(night.windows,i) end
+    end
+    if not on then
+        for road,p in pairs(night.lit) do p:Destroy() night.lit[road]=nil end
+    end
+end
+local function pool(road)
+    local s=road.Size
+    local p=holder(road.Parent,road.CFrame*CFrame.new(0,s.Y*.5+.075,0),V(s.X-1,.02,s.Z))
+    p.Name="WetLight"
+    local gui=surface(p,Enum.NormalId.Top,1)
+    gui.Brightness=1.2
+    gui.Enabled=true
+    image(gui,ROAD_GLOW,UDim2.fromOffset(math.max(20,s.X-1),120),Color3.fromRGB(255,186,116),.3)
+    if (G.quality or 3)>=3 then image(gui,NEON_SMEAR,UDim2.fromOffset(170,210),Color3.new(1,1,1),.45) end
+    return p
+end
+-- Keep light pools on the roads around the driver; cheap enough to call every streaming tick.
+function night.update(x,z)
+    if not night.on or (G.quality or 3)<2 or G.effects==false then
+        if next(night.lit) then night.set(night.on) end
+        return
+    end
+    local q=G.quality or 3
+    local radius=({0,330,520,720})[q]
+    local cap=({0,24,48,80})[q]
+    local count=0
+    for road,p in pairs(night.lit) do
+        if not road.Parent then p:Destroy() night.lit[road]=nil
+        else
+            local pos=road.CFrame.Position
+            if (pos.X-x)^2+(pos.Z-z)^2>(radius+200)^2 then p:Destroy() night.lit[road]=nil else count=count+1 end
+        end
+    end
+    local added=0
+    for _,road in ipairs(night.roads) do
+        if count>=cap or added>=6 then break end
+        if road.Parent and not night.lit[road] then
+            local pos=road.CFrame.Position
+            local reach=radius+road.Size.Z*.5
+            if (pos.X-x)^2+(pos.Z-z)^2<reach*reach then
+                night.lit[road]=pool(road) count=count+1 added=added+1
+            end
+        end
+    end
+end
 return G
 ]]></ProtectedString>
         </Properties>
@@ -3700,6 +3804,7 @@ function NY.build(G,R,folder,progress)
         local panes=({0x374555,0x2F4257,0x414653,0x586471})[id%4+1]
         P(folder,t*C(0,h/2,w*.46),w,h,w*.92,c,id%4==1 and M.Brick or stone)
         P(folder,t*C(0,h*.54,-.26),w*.918,h*.83,1.2,panes,M.SmoothPlastic,.21)
+        if G.glaze then G.glaze(folder,t*C(0,h*.54,-.9),w*.918,math.floor(h*.83/14)*14,w*.111,id) end
         P(folder,t*C(0,h+.84,w*.43),w+2,2.1,w*.89,0xADA399,stone)
         if id%3~=2 then P(folder,t*C(-9,h+9,w*.51),w*.44,18,w*.53,c,stone) end
         for j=-2,2 do P(folder,t*C(j*w*.222,h*.54,-1.03),id%2==0 and 1.73 or 4,h*.84,1.67,c,steel) end
@@ -3866,8 +3971,10 @@ function NY.build(G,R,folder,progress)
             end
             local rows=math.min(math.floor((h-24)/14),q*4)
             local top=28+rows*14
+            if G.glaze and rows>0 then G.glaze(m,t*C(0,21+7*rows,-1.21),w*.94,14*rows,spacing,id) end
             if h>top+6 then
                 trim(0,(top+h)*.5,-.7,w*.91,h-top,1.5,0x425563,M.SmoothPlastic)
+                if G.glaze then G.glaze(m,t*C(0,(top+h)*.5,-1.48),w*.9,math.floor((h-top)/14)*14,spacing,id+7) end
                 for j=1,unit-1 do trim(j*spacing-w*.5,(top+h)*.5,-1.48,2,h-top,1,stoneTint,steel) end
                 for j=top+10,h-2,28 do trim(0,j,-1.62,w,2.1,1.2,stoneTint,stone) end
             end
@@ -3921,6 +4028,15 @@ function NY.build(G,R,folder,progress)
             elevation(cf*A(0,side*pi/2,0)*C(0,0,-depth/2),span,h,math.floor(x+z)+side)
         end
         P(folder,cf*C(0,h/2,0),w,h,d,tint,M.SmoothPlastic,.23)
+        if G.glaze then
+            -- Skyline windows stay resident so distant towers are lit before their facades stream in.
+            for side=0,3 do
+                local span=side%2==0 and w or d
+                local depth=side%2==0 and d or w
+                local rows=math.floor((h-30)/14)
+                G.glaze(folder,cf*A(0,side*pi/2,0)*C(0,28+rows*7,-depth/2-.04),span*.96,rows*14,span/math.max(3,math.floor(span/17)),k*4+side,6000)
+            end
+        end
         P(folder,cf*C(0,h-.6,0),w+1,1.7,d+1,0xBCBAB6,steel)
         for j=1,math.floor(h/55) do P(folder,cf*C(0,j*54,0),w+.8,3,d+.9,0x818082,steel) end
         for _,q in ipairs({-1,1}) do
@@ -3943,6 +4059,14 @@ function NY.build(G,R,folder,progress)
             local ht=h*(1-(k-1)*.54/steps)/steps
             local f=cf*C(0,ht*.5,0)
             P(folder,f,span,ht,span*.81,0xB4A58C,stone)
+            if G.glaze and ht>40 then
+                for side=0,3 do
+                    local face=side%2==0 and span or span*.81
+                    local depth=side%2==0 and span*.81 or span
+                    local rows=math.floor((ht-10)/14)
+                    G.glaze(folder,f*A(0,side*pi/2,0)*C(0,0,-depth/2-.04),face*.9,rows*14,face*.106,k*5+side+math.floor(x),6000)
+                end
+            end
             for i=-4,4 do
                 P(folder,f*C(span*i*.106,0,0),span*.062,ht-6,span*.819,0x495663,steel,.17)
             end
@@ -4023,6 +4147,7 @@ function NY.build(G,R,folder,progress)
             local high=h-base-5
             if high>3 then
                 P(folder,f*C(0,base+high/2,-.77),span-3,high,1.74,0x293D4C,steel,.24)
+                if G.glaze then G.glaze(folder,f*C(0,base+high/2,-1.68),span-3,math.floor(high/14)*14,step,k+q) end
                 for j=0,n do
                     local x=(j-n*.5)*step
                     P(folder,f*C(x,base+high/2,-1.91),step*.33,high+6,3.9,0xCCBDA3,stone)
@@ -4580,6 +4705,7 @@ function NY.build(G,R,folder,progress)
             for _,x in ipairs({-640,170,810}) do if abs(cf.Position.X-X-x)<h*.5+28 then crossing=true end end
         end
         roads[#roads+1]=P(folder,cf*C(0,-1.05,0),2*w+1,2.1,h+1+1.47*w*abs(a.fx*b.fz-b.fx*a.fz),asphalt,M.Asphalt,.129)
+        if G.wetRoad then G.wetRoad(roads[#roads]) end
         if w==38 and a.x>X+2500 and (abs(a.z-1100)<155 or abs(a.z-1850)<155 or abs(a.z-2600)<155) then crossing=true end
         if not join then
             stripe(-.49,.053,.36,0xF1BB60,.052)
@@ -4648,6 +4774,7 @@ function NY.build(G,R,folder,progress)
         for k=1,spans do
             local t=cf*C(0,0,(k-.5-spans*.5)*h)
             roads[#roads+1]=P(folder,t*C(0,-1.05-i*.001,0),2*w+.8,2.1,h+.25,asphalt,M.Asphalt,.05)
+            if G.wetRoad then G.wetRoad(roads[#roads]) end
             P(folder,t*C(0,.034,0),.55,.041,h-.04,0xCCAC63)
             for _,side in ipairs({-1,1}) do
                 P(folder,t*C(side*(w-1),.023,0),.41,.03,h-.09,0xCBC7B8)
@@ -4918,15 +5045,20 @@ function NY.build(G,R,folder,progress)
                 end
             end
         end
-        local wet=G.mode==6 and q>=2
-        if roads.wet~=wet then
-            roads.wet=wet
+        local neon=G.mode==8
+        local wet=(G.mode==6 or neon) and q>=2
+        local state=wet and (neon and "neon" or "rain") or "dry"
+        if roads.wet~=state then
+            roads.wet=state
+            local variant=neon and G.wetVariant or ""
             for _,part in ipairs(roads) do
-                part.Material=wet and M.SmoothPlastic or M.Asphalt
-                part.Reflectance=wet and .25 or .054
-                part.Color=G.color(wet and 0x484F56 or asphalt)
+                part.Material=(wet and variant=="") and M.SmoothPlastic or M.Asphalt
+                part.MaterialVariant=wet and variant or ""
+                part.Reflectance=wet and (variant~="" and .06 or .25) or .054
+                part.Color=G.color(wet and (neon and 0x3A3F47 or 0x484F56) or asphalt)
             end
         end
+        if G.night then G.night.update(x,z) end
         local level=math.clamp(q+(G.density or 2)-2,1,4)
         local range=({.55,.72,.95,1.19})[q]*(.5+.25*(G.range or 2))
         local candidates={}
@@ -4961,7 +5093,7 @@ function NY.build(G,R,folder,progress)
             local item=lights[i]
             if not item[1].Parent then table.remove(lights,i) else
             local p=item[2]
-            local show=G.effects~=false and active<(q-1)*4 and (p.X-x)^2+(p.Z-z)^2<102^2
+            local show=G.effects~=false and active<(q-1)*(G.mode==8 and 9 or 4) and (p.X-x)^2+(p.Z-z)^2<(G.mode==8 and 170 or 102)^2
             if show then active=active+1 end
             item[1].Enabled=show
             end
@@ -6408,7 +6540,7 @@ function UI.create(G,player,input,R,palette,action)
     btn(menu,0,510,226,60,"ВЫЕХАТЬ    →","start",21,ice,dark)
     btn(menu,236,510,161,60,"КРАШ-ТЕСТ","test",17,glass)
     local options=frame(garage,0,0,375,43,dark,1)
-    local time=btn(options,0,0,116,43,"ЗАКАТ","light",15)
+    local time=btn(options,0,0,116,43,"НЕОН","light",15)
     local traffic=btn(options,123,0,128,43,"ТРАФИК  +","traffic",14)
     local sound=btn(options,258,0,116,43,"ЗВУК  +","audio",14)
     local quality=btn(options,0,51,182,40,"","quality",14)
@@ -6612,7 +6744,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R11a   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R12 NEON   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -6666,7 +6798,7 @@ function UI.create(G,player,input,R,palette,action)
         race.TextColor3=color(timed and dark or sub)
         quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
-        time.Text=({"ЗАКАТ","ДЕНЬ","НОЧЬ","УТРО","ОБЛАЧНО","ДОЖДЬ","СУМЕРКИ"})[sky]
+        time.Text=({"ЗАКАТ","ДЕНЬ","НОЧЬ","УТРО","ОБЛАЧНО","ДОЖДЬ","СУМЕРКИ","НЕОН"})[sky]
         auto.Text=G.automatic and "АВТО   ✓" or "АВТО"
         extra.Visible=G.tune or false
         switches.effects.Text=G.effects and "ЭФФЕКТЫ  +" or "ЭФФЕКТЫ  –"
@@ -6956,9 +7088,60 @@ end)
 local exposures={.092,.043,.19,.102,.069,.17}
 local shafts={.062,.026,.008,.057,0,0}
 exposures[7]=.12 shafts[7]=.018
+exposures[8]=.32 shafts[8]=0
+-- Wet asphalt for the neon night: low roughness puddles catch the street lights (Future lighting).
+pcall(function()
+    local service=game:GetService("MaterialService")
+    local wet=service:FindFirstChild("NYDWetAsphalt") or Instance.new("MaterialVariant")
+    wet.Name="NYDWetAsphalt"
+    wet.BaseMaterial=Enum.Material.Asphalt
+    wet.ColorMap="rbxassetid://100415570896626"
+    wet.NormalMap="rbxassetid://115040780840020"
+    wet.RoughnessMap="rbxassetid://77744021674985"
+    wet.StudsPerTile=26
+    wet.Parent=service
+    G.wetVariant="NYDWetAsphalt"
+end)
+local daylight={glow=.084,threshold=1.28,size=27,contrast=.039,saturation=.039}
+local function neon()
+    local c=G.color
+    lighting.GlobalShadows=true
+    lighting.ShadowSoftness=.2
+    lighting.GeographicLatitude=35
+    lighting.ClockTime=20.85
+    lighting.Brightness=.75
+    lighting.Ambient=c(0x2B2542)
+    lighting.OutdoorAmbient=c(0x3D4170)
+    lighting.ExposureCompensation=exposures[8]
+    lighting.EnvironmentDiffuseScale=.55
+    lighting.EnvironmentSpecularScale=1
+    lighting.ColorShift_Top=c(0x5B6FB8)
+    lighting.ColorShift_Bottom=c(0x3A1F4A)
+    grade.TintColor=c(0xE9E0FF)
+    grade.Contrast=.16
+    grade.Saturation=.22
+    grade.Brightness=.02
+    air.Color=c(0x6B5BA6)
+    air.Decay=c(0x2A2352)
+    air.Density=.34
+    air.Glare=0
+    air.Haze=1.7
+    air.Offset=.04
+    rays.Intensity=0
+    glow.Intensity=.55
+    glow.Threshold=.9
+    glow.Size=30
+    if clouds then clouds.Cover=.5 clouds.Density=.55 clouds.Color=c(0x4A4470) end
+end
 local function sky(mode)
     local c=G.color
     G.mode=mode
+    if G.night then G.night.set(mode==8) end
+    if mode==8 then neon() return end
+    glow.Intensity=daylight.glow glow.Threshold=daylight.threshold glow.Size=daylight.size
+    grade.Contrast=daylight.contrast grade.Saturation=daylight.saturation grade.Brightness=0
+    lighting.ColorShift_Bottom=c(0x000000)
+    if clouds then clouds.Color=c(0xF5F1EC) end
     local dusk=mode==7
     if dusk then mode=1 end
     lighting.GlobalShadows=true
@@ -6984,7 +7167,7 @@ local function sky(mode)
     rays.Intensity=shafts[mode]
     if clouds then clouds.Cover=({.28,.19,.32,.38,.9,.95})[mode] clouds.Density=mode>4 and .89 or .44 end
 end
-local skyId=2
+local skyId=8
 sky(skyId)
 local mix=module("Mix").create(game:GetService("SoundService"))
 local scene=workspace:WaitForChild("ApexWorld")
@@ -7265,7 +7448,7 @@ command=function(key)
         return
     end
     if key=="skeleton" then G.skeleton=not G.skeleton
-    elseif key=="light" then skyId=skyId%7+1 sky(skyId) prefs()
+    elseif key=="light" then skyId=skyId%8+1 sky(skyId) prefs()
     elseif key=="audio" then mix.muted=not mix.muted
     elseif garage then
         if key=="bay" then atelier(not G.studio)

@@ -1,3 +1,42 @@
 {
-  "models/C10_body_test.glb": {"assetId": "93834708938417", "type": "Model"}
+  "models/C10_body_test.glb": {
+    "assetId": "93834708938417",
+    "type": "Model"
+  },
+  "textures/neon_smear.png": {
+    "assetId": "76242093333322",
+    "type": "Image"
+  },
+  "textures/night_windows_0.png": {
+    "assetId": "132878661592685",
+    "type": "Image"
+  },
+  "textures/night_windows_1.png": {
+    "assetId": "74758429085623",
+    "type": "Image"
+  },
+  "textures/night_windows_2.png": {
+    "assetId": "97362279243463",
+    "type": "Image"
+  },
+  "textures/night_windows_3.png": {
+    "assetId": "98361488792462",
+    "type": "Image"
+  },
+  "textures/road_glow.png": {
+    "assetId": "136118336452136",
+    "type": "Image"
+  },
+  "textures/wet_asphalt_color.png": {
+    "assetId": "100415570896626",
+    "type": "Image"
+  },
+  "textures/wet_asphalt_normal.png": {
+    "assetId": "115040780840020",
+    "type": "Image"
+  },
+  "textures/wet_asphalt_rough.png": {
+    "assetId": "77744021674985",
+    "type": "Image"
+  }
 }
