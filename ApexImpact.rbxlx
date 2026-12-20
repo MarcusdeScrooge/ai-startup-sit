@@ -1411,13 +1411,56 @@ local function channel(v,name)
     if name=="front" then return v.front or 0 elseif name=="rear" then return v.rear or 0
     elseif name=="left" then return v.damage[3] or 0 else return v.damage[4] or 0 end
 end
+-- Debris flies on its own little ballistic solver instead of the physics engine: client-made unanchored parts
+-- were freezing in mid-air under streaming. Pieces arc, tumble, bounce, settle flat on the road and fade.
+local flying={}
+local flyConn
+local function flyStep(dt)
+    dt=math.min(dt,.05)
+    local params
+    for p,s in pairs(flying) do
+        if not p.Parent or os.clock()>s.die then flying[p]=nil
+        else
+            s.v=s.v+Vector3.new(0,-150*dt,0)
+            local cf=p.CFrame
+            local pos=cf.Position+s.v*dt
+            local rot=cf.Rotation*CFrame.Angles(s.w.X*dt,s.w.Y*dt,s.w.Z*dt)
+            if pos.Y-s.half<=s.ground then
+                pos=Vector3.new(pos.X,s.ground+s.half,pos.Z)
+                if s.v.Y<-14 then
+                    s.v=Vector3.new(s.v.X*.55,-s.v.Y*.3,s.v.Z*.55) s.w=s.w*.55
+                else
+                    local k=math.max(0,1-dt*5)
+                    s.v=Vector3.new(s.v.X*k,0,s.v.Z*k) s.w=s.w*k
+                    local _,yaw=rot:ToOrientation()
+                    rot=rot:Lerp(CFrame.Angles(0,yaw,0),math.min(1,dt*8))
+                    if s.v.Magnitude<.4 then p.CFrame=CFrame.new(pos)*rot flying[p]=nil continue end
+                end
+            end
+            p.CFrame=CFrame.new(pos)*rot
+        end
+    end
+    if next(flying)==nil and flyConn then flyConn:Disconnect() flyConn=nil end
+end
 local function fling(p,frame,velocity,push,life)
-    p.Anchored=false p.CanCollide=true p.CanTouch=false p.CanQuery=false
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     p.Parent=debrisFolder()
+    local pos=p.CFrame.Position
+    local ground=frame.Position.Y-1.5
     pcall(function()
-        p.AssemblyLinearVelocity=velocity+push
-        p.AssemblyAngularVelocity=Vector3.new(math.random()-.5,math.random()-.5,math.random()-.5)*14
+        local params=RaycastParams.new()
+        params.FilterType=Enum.RaycastFilterType.Include
+        local list={}
+        for _,name in ipairs({"MidtownPatrol","PatrolGround"}) do local f=workspace:FindFirstChild(name) if f then list[#list+1]=f end end
+        for _,c in ipairs(workspace:GetChildren()) do if c.Name=="PatrolGround" or c.Name=="PatrolCover" then list[#list+1]=c end end
+        params.FilterDescendantsInstances=list
+        local hit=workspace:Raycast(pos+Vector3.new(0,4,0),Vector3.new(0,-80,0),params)
+        if hit then ground=hit.Position.Y end
     end)
+    local s=p.Size
+    flying[p]={v=velocity+push,w=Vector3.new(math.random()-.5,math.random()-.5,math.random()-.5)*12,
+        ground=ground,half=math.min(s.X,s.Y,s.Z)/2,die=os.clock()+life}
+    if not flyConn and game then pcall(function() flyConn=game:GetService("RunService").Heartbeat:Connect(flyStep) end) end
     if Debris then Debris:AddItem(p,life) end
 end
 -- Torn panels: the skinned shell piece cannot leave its skeleton (it would hang in the air), so it is hidden
@@ -1866,6 +1909,7 @@ function G.trafficModel(name,paint,scale)
     local kit=G.kit(name)
     if not kit then return nil end
     local m=G.root(nil,"Traffic")
+    m:SetAttribute("Kit",name)
     local color=G.color(paint)
     local function place(e)
         local p=e.part:Clone()
@@ -1877,10 +1921,31 @@ function G.trafficModel(name,paint,scale)
         if e.panel then p:SetAttribute("Panel",e.panel) end
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         p.CanQuery=true -- bullets can hit traffic bodies
+        p.CanCollide=e.cat~="G" -- people on foot bump into traffic instead of walking through it
         p.Parent=m
     end
     for _,e in ipairs(kit.body) do place(e) end
     for _,list in pairs(kit.wheels) do for _,e in ipairs(list) do place(e) end end
+    -- A driver behind the wheel (left seat): head, torso and arms reaching for the wheel.
+    do
+        local skins={Color3.fromRGB(240,200,165),Color3.fromRGB(198,140,100),Color3.fromRGB(120,82,58),Color3.fromRGB(226,180,140)}
+        local shirts={Color3.fromRGB(40,60,110),Color3.fromRGB(150,40,40),Color3.fromRGB(230,230,226),Color3.fromRGB(40,40,44),Color3.fromRGB(70,110,70)}
+        local skin=skins[math.random(#skins)]
+        local shirt=shirts[math.random(#shirts)]
+        local function body(name,size,cf,color,shape)
+            local b=Instance.new("Part")
+            b.Name=name b.Size=size*scale b.CFrame=CFrame.new(cf.Position*scale)*cf.Rotation b.Color=color
+            b.Material=Enum.Material.SmoothPlastic b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
+            b.Anchored=true
+            if shape then b.Shape=shape end
+            b.Parent=m
+            return b
+        end
+        body("DriverTorso",Vector3.new(1.5,1.6,.9),CFrame.new(-1.3,2.15,.85),shirt)
+        body("DriverHead",Vector3.new(.95,.95,.95),CFrame.new(-1.3,3.35,.8),skin,Enum.PartType.Ball)
+        body("DriverHair",Vector3.new(1,.45,1),CFrame.new(-1.3,3.72,.86),Color3.fromRGB(30,24,20))
+        for _,x in ipairs({-1.95,-.65}) do body("DriverArm",Vector3.new(.38,.38,1.3),CFrame.new(x,2.55,.05)*CFrame.Angles(.35,0,0),shirt) end
+    end
     if kit.grid then G.trafficBones=G.trafficBones or setmetatable({},{__mode="k"}) G.trafficBones[m]={bones=(skeleton(m,kit.grid,scale)),scale=scale} end
     return m
 end
@@ -5353,7 +5418,7 @@ function NY.build(G,R,folder,progress)
         local q=G.quality or 2
         local s=p.Size
         if q<2 or s.X<22 or s.Z<22 or s.Y<34 or s.Y>420 then return end
-        local parent=p.Parent
+        local parent=p
         local top=p.CFrame*C((r2-.5)*s.X*.42,s.Y/2,(r3-.5)*s.Z*.42)
         local kind=math.floor(noise(r1*97,r2*89,7)*10)
         if kind>=6 then return end -- plain roof on four buildings in ten
@@ -5422,7 +5487,8 @@ function NY.build(G,R,folder,progress)
                 tile.Parent=p
             end
         end
-        if not plain then pcall(rooftop,p,r1,r2,r3) end
+        -- Roofs go on after the generator has finished shaping the block, so they always sit on the final top.
+        if not plain and task and task.defer then task.defer(function() if p.Parent then pcall(rooftop,p,r1,r2,r3) end end) end
     end
     local N=Enum.NormalId
     local returns={N.Right,N.Left,N.Back}
@@ -8444,7 +8510,11 @@ function Flow.new(G,R,parent,net,userId)
     local function show(a,urgent)
         if a.obj then return true end
         local obj=flow.pool[a.style] and table.remove(flow.pool[a.style])
-        if not obj and (urgent or generated<5+G.quality*4) then
+        if not obj and not (urgent or generated<8+G.quality*6) then
+            -- Never leave a car invisible: borrow any spare body rather than skipping it.
+            for _,list in pairs(flow.pool) do if #list>0 then obj=table.remove(list) break end end
+        end
+        if not obj and (urgent or generated<8+G.quality*6) then
             generated=generated+1
             obj=model(G,a.style,a.style==8 and 0xF1F1E9 or a.style==9 and 0xA6B4BE or colors[a.style==2 and 5 or a.id%#colors+1])
             for _,sign in ipairs({-1,1}) do
@@ -8455,6 +8525,18 @@ function Flow.new(G,R,parent,net,userId)
         if not obj then return false end
         a.obj=obj
         obj.Parent=parent
+        if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack") then
+            -- On foot you can pull the driver out: hold the prompt next to a slow or stopped car.
+            local pr=Instance.new("ProximityPrompt")
+            pr.Name="Hijack" pr.ActionText="Угнать" pr.ObjectText="Машина" pr.HoldDuration=.5
+            pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
+            pr.Triggered:Connect(function()
+                for _,b in ipairs(flow.cars) do
+                    if b.obj==obj and flow.onHijack then flow.onHijack(b,obj) return end
+                end
+            end)
+            pr.Parent=obj.PrimaryPart
+        end
         return true
     end
     -- Plan in lane space at 10 Hz. Rendering distance never gates the right of way.
@@ -8526,6 +8608,10 @@ function Flow.new(G,R,parent,net,userId)
         end
         return false
     end
+    function flow:take(a)
+        detach(a)
+        a.hidden=self.time+45
+    end
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
             for _,a in ipairs(self.cars) do detach(a) end
@@ -8569,7 +8655,12 @@ function Flow.new(G,R,parent,net,userId)
                 end
             end
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
+            if a.hidden and self.time<a.hidden then dist=1e12 end
             local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))
+            if a.obj and a.obj.PrimaryPart then
+                local pr=a.obj.PrimaryPart:FindFirstChild("Hijack")
+                if pr then pr.Enabled=self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck end
+            end
             if a.wreck and self.time>(a.wreckUntil or 0) and dist>220^2 then detach(a) end
             if self.test or (not self.enabled) or dist>seen*seen or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
                 detach(a)
@@ -8663,14 +8754,14 @@ return Flow
 -- Engine: five steady loops (idle and four rpm bands) cross-faded by rpm and pitched between bands.
 -- Impacts: layered metal/glass crashes in three weights, scrape and tyre loops, and exhaust pops.
 local Mixer={}
-local ENGINE=80754729768320 -- engine_bank_v2: loops 0-5.8 s, wind 6-10 s (old 5.8 s bank never loaded in game)
+local ENGINE=71830233465767 -- engine_bank_synth: fully synthetic V8 loops (banks built from recordings never loaded in game)
 local FX=93932483925239
-local BANDS={ -- start, length, fundamental (Hz) of each loop inside the engine bank
-    {name="idle",at=0,len=2.12,f=48},
-    {name="low",at=2.42,len=.56,f=95},
-    {name="mid",at=3.28,len=.5748,f=135},
-    {name="high",at=4.1548,len=.5762,f=185},
-    {name="top",at=5.031,len=.4902,f=232},
+local BANDS={ -- start, length, firing frequency (Hz) of each seamless loop inside the engine bank
+    {name="idle",at=0,len=1.5,f=48},
+    {name="low",at=1.8,len=1.2,f=95},
+    {name="mid",at=3.3,len=1.2,f=135},
+    {name="high",at=4.8,len=1.2,f=185},
+    {name="top",at=6.3,len=1.2,f=232},
 }
 local CLIPS={crash_heavy={0,2.6},crash_mid={2.9,1.9},crash_light={5.1,1},glass={6.4,1.7},
     scrape_loop={8.4,2.04},tires_loop={10.74,2.04},pop1={13.08,.28},pop2={13.66,.28},pop3={14.24,.28},pop4={14.82,.28}}
@@ -8708,7 +8799,7 @@ function Mixer.create(parent)
     for i,b in ipairs(BANDS) do engine[i]=source("Engine "..b.name,ENGINE,true,{b.at,b.len},i==1 and 3 or 1,0,0) end
     local tire=source("Tyres",FX,true,CLIPS.tires_loop,-4,0,-2)
     local scrape=source("Scrape",FX,true,CLIPS.scrape_loop,0,2,-1)
-    local wind=source("Velocity",ENGINE,true,{6,4},-8,-2,-4)
+    local wind=source("Velocity",ENGINE,true,{7.8,4},-8,-2,-4)
     local road=source("Asphalt","rbxasset://sounds/action_falling.ogg",true,nil,2,-6,-12)
     local pool={}
     local function shot(clip,count,low,mid,high)
@@ -9140,7 +9231,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R31   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R32   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -9559,6 +9650,14 @@ function Cops.start(store)
         local delta=target-origin
         local flat=V(delta.X,0,delta.Z)
         if flat.Magnitude&lt;1.6 then a.h:MoveTo(origin) return end
+        -- Unstick: an officer who has not moved for 3 s while far from the goal goes straight for it.
+        if not a.lastPos or (origin-a.lastPos).Magnitude&gt;2 then a.lastPos=origin a.stuckT=t end
+        if t-(a.stuckT or t)&gt;3 and flat.Magnitude&gt;8 then
+            a.route=nil a.goal=nil
+            a.h:MoveTo(target)
+            if t-a.stuckT&gt;6 then a.stuckT=t a.lastPos=nil end
+            return
+        end
         -- Low and wide probe catches bonnets, posts and door frames below eye level.
         local obstacle=workspace:Blockcast(C(origin),V(3,3.8,3),flat,filter)
         if obstacle and obstacle.Instance.Name=="PatrolVehicle" then
@@ -10391,7 +10490,12 @@ local function loadWallet(p)
         pr.daily=tonumber(data.daily)
     end
     -- The game's owner gets every car and the apartment.
-    if p.UserId==game.CreatorId or p.UserId==3555868066 then for id in pairs(PRICES) do pr.owned[id]=true end end
+    local owner=p.UserId==game.CreatorId or p.UserId==3555868066
+    if not owner and game.CreatorType==Enum.CreatorType.Group then
+        local ok,rank=pcall(function() return p:GetRankInGroup(game.CreatorId) end)
+        owner=ok and rank>=255
+    end
+    if owner then for id in pairs(PRICES) do pr.owned[id]=true end end
     profile[p]=pr
     publish(p)
 end
@@ -10691,6 +10795,14 @@ footRemote.OnServerEvent:Connect(function(p,op,arg)
         if (root.Position-car).Magnitude>22 then return end
         toCar(p)
     elseif op=="seen" then Wanted.seen(p)
+    elseif op=="hijack" and typeof(arg)=="Vector3" then
+        if not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>20 then return end
+        carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg)
+        toCar(p)
+    elseif op=="hitbycar" and type(arg)=="number" and arg==arg then
+        if not p:GetAttribute("OnFoot") or not h or os.clock()-(bustAt[p.UserId] or 0)<1 then return end
+        bustAt[p.UserId]=os.clock()
+        h:TakeDamage(math.clamp(arg*.5,8,70))
     elseif op=="earn" and type(arg)=="number" and arg==arg then
         -- Driving score pays out: $1 per 10 points, at most $900 a minute.
         local w=earnWindow[p]
@@ -10825,6 +10937,13 @@ local function buildFlat(cfg)
     local outside=Instance.new("ProximityPrompt") outside.ActionText="Войти" outside.ObjectText=cfg.title.."  •  "..priceText
     outside.HoldDuration=.35 outside.MaxActivationDistance=9 outside.RequiresLineOfSight=false outside.KeyboardKeyCode=Enum.KeyCode.E
     outside.Parent=door
+    local buyPrompt
+    if cfg.price>0 then
+        buyPrompt=Instance.new("ProximityPrompt") buyPrompt.ActionText="Купить" buyPrompt.ObjectText=cfg.title.."  •  "..priceText
+        buyPrompt.HoldDuration=1 buyPrompt.MaxActivationDistance=9 buyPrompt.RequiresLineOfSight=false buyPrompt.KeyboardKeyCode=Enum.KeyCode.F
+        buyPrompt.UIOffset=Vector2.new(0,70)
+        buyPrompt.Parent=door
+    end
     -- The flat: 64 x 40 studs, 15 high. -Z is the glass wall over the street.
     local W,Dp,H=64,40,15
     local function at(x,y,z) return base*CFrame.new(x,y,z) end
@@ -10979,15 +11098,22 @@ local function buildFlat(cfg)
         if stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         local pr=profile[p]
         if not pr then return end
-        if not pr.owned[cfg.id] then
-            local result=Economy.buy(p,cfg.id)
-            if result=="cash" then note(p,cfg.title.." СТОИТ "..priceText.."  •  НЕ ХВАТАЕТ ДЕНЕГ") return end
-            if result~=true then return end
-            note(p,cfg.title.."  •  КУПЛЕНО  •  ДОБРО ПОЖАЛОВАТЬ ДОМОЙ")
-        end
+        if not pr.owned[cfg.id] then note(p,"ПРОСМОТР  •  "..cfg.title.."  •  КУПИТЬ "..priceText.." — КНОПКА «КУПИТЬ» У ДВЕРИ") end
         p:SetAttribute("InApartment",cfg.id)
         move(p,at(-4,3.5,14))
     end)
+    if buyPrompt then
+        buyPrompt.Triggered:Connect(function(p)
+            local root=rootOf(p)
+            if not p:GetAttribute("OnFoot") or not root or (root.Position-door.Position).Magnitude>14 then return end
+            local pr=profile[p]
+            if not pr then return end
+            if pr.owned[cfg.id] then note(p,cfg.title.."  •  УЖЕ ВАША") return end
+            local result=Economy.buy(p,cfg.id)
+            if result=="cash" then note(p,cfg.title.." СТОИТ "..priceText.."  •  НЕ ХВАТАЕТ ДЕНЕГ") return end
+            if result==true then note(p,cfg.title.."  •  КУПЛЕНО  •  ДОБРО ПОЖАЛОВАТЬ ДОМОЙ") end
+        end)
+    end
     leave.Triggered:Connect(function(p)
         if p:GetAttribute("InApartment")~=cfg.id then return end
         p:SetAttribute("InApartment",false)
@@ -11457,6 +11583,17 @@ local function spawn()
     car=G.group(nil,"Driver")
     rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
     rig:place(car)
+    do
+        local holder=car:FindFirstChildWhichIsA("BasePart",true)
+        if holder then
+            local pr=Instance.new("ProximityPrompt")
+            pr.Name="EnterCar" pr.ActionText="Сесть" pr.ObjectText="Ваша машина" pr.HoldDuration=.25
+            pr.MaxActivationDistance=12 pr.RequiresLineOfSight=false pr.Enabled=false
+            pr.Triggered:Connect(function() if G.onEnterCar then G.onEnterCar() end end)
+            pr.Parent=holder
+            G.enterPrompt=pr
+        end
+    end
     for _,q in ipairs({-1,1}) do
         local at=Instance.new("Attachment")
         at.Position=V(q*spec.track,.26,spec.axle)
@@ -12334,7 +12471,7 @@ local function copsTick(dt,tx,tz,footOn)
         local target=math.max(40,170-math.min(120,math.abs(turn)*300))
         if dist<70 and not footOn then target=math.max(target,math.abs(v.speed)+25) end
         -- Close to a walking or stopped suspect the patrol pulls up and the officers get out.
-        local slow=footOn or math.abs(v.speed)<25
+        local slow=(footOn and n<3) or (not footOn and math.abs(v.speed)<25)
         if cop.parked or (dist<45 and slow) then
             target=0
             if not cop.parked and math.abs(cv.speed)<5 then
@@ -12446,6 +12583,37 @@ local function heliTick(dt,tx,tz,n)
     street.heliSeen=(street.heliSeen or 0)+dt
     if street.heliSeen>2 then street.heliSeen=0 footRemote:FireServer("seen") end
 end
+G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
+-- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
+local hijackMap={civic_skin=1,m3_skin=2,challenger_skin=3,porsche911_skin=4,taxi=3,gourami=2,goblin=4}
+flow.onHijack=function(a,obj)
+    if not street.on then return end
+    local _,hrp=character()
+    if not hrp or (hrp.Position-Vector3.new(a.x,hrp.Position.Y,a.z)).Magnitude>16 then return end
+    local kind=obj:GetAttribute("Kit") or ""
+    local pick=hijackMap[kind] or ((a.id or 1)%#Motors+1)
+    local at={x=a.x,y=a.y,z=a.z,yaw=a.yaw}
+    flow:take(a)
+    index=pick
+    spawn()
+    place(at)
+    flow.protect=flow.time+1.5
+    footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z))
+    ui:message("УГНАНО  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
+end
+local runAt=0
+local function runOver(hrp,x,z,yaw,speed)
+    local lx=(hrp.Position.X-x)*math.cos(yaw)+(hrp.Position.Z-z)*math.sin(yaw)
+    local lz=-(hrp.Position.X-x)*math.sin(yaw)+(hrp.Position.Z-z)*math.cos(yaw)
+    if math.abs(lx)<3.8 and math.abs(lz)<8.6 and math.abs(speed)>12 and now>runAt then
+        runAt=now+1.2
+        local fwd=Vector3.new(math.sin(yaw),0,-math.cos(yaw))*(speed>0 and 1 or -1)
+        hrp.AssemblyLinearVelocity=fwd*math.min(90,math.abs(speed)*.7)+Vector3.new(0,28,0)
+        local _,_,h=character()
+        if h then h:ChangeState(Enum.HumanoidStateType.FallingDown) end
+        footRemote:FireServer("hitbycar",math.abs(speed))
+    end
+end
 local function streetTick(dt)
     -- Driving score turns into money (server converts and caps it).
     if score<(street.lastScore or 0) then street.lastScore=score end
@@ -12459,7 +12627,19 @@ local function streetTick(dt)
     local onFoot=street.on
     local held=pistolTool()
     local touch=input.TouchEnabled
-    exitButton.Visible=ready and not garage and not visiting and (onFoot or math.abs(v.speed)<4) and not trial.active and not trial.bench
+    exitButton.Visible=ready and not garage and not visiting and not onFoot and math.abs(v.speed)<4 and not trial.active and not trial.bench
+    if G.enterPrompt then G.enterPrompt.Enabled=onFoot end
+    if onFoot then
+        local _,hrpRun=character()
+        if hrpRun then
+            for _,a in ipairs(flow.cars) do
+                if a.obj and not (a.hidden and flow.time<a.hidden) and (a.x-hrpRun.Position.X)^2+(a.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,a.x,a.z,a.yaw,a.velocity) end
+            end
+            for _,cop in ipairs(street.cops) do
+                if not cop.dead and (cop.v.x-hrpRun.Position.X)^2+(cop.v.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,cop.v.x,cop.v.z,cop.v.yaw,cop.v.speed) end
+            end
+        end
+    end
     exitButton.Text=onFoot and (touch and "В МАШИНУ" or "В МАШИНУ   H") or (touch and "ВЫЙТИ" or "ВЫЙТИ   H")
     gunButton.Visible=onFoot
     gunButton.Text=touch and "ОРУЖИЕ ↻" or "ОРУЖИЕ   Q"
