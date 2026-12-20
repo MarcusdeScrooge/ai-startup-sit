@@ -86,5 +86,109 @@
     "author": "aduong278",
     "license": "CC BY 4.0",
     "role": "traffic taxi"
+  },
+  {
+    "name": "gun_glock",
+    "uid": "aeb171380b2b490c80aa04b4ee1a9366",
+    "title": "Glock-17",
+    "author": "5Nikitos5",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_m1911",
+    "uid": "e9c4fa703b6f4b388d84068c417da642",
+    "title": "Colt 1911",
+    "author": "hungdo",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_makarov",
+    "uid": "fc8763e751234b80a4ab9168576ec658",
+    "title": "Makarov Pistol Handgun Free",
+    "author": "dsamuta",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_mp5",
+    "uid": "a73b61932a0e4eecb5db5c63c158aa24",
+    "title": "MP5 Submachine Gun",
+    "author": "Rotuma",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_thompson",
+    "uid": "2c53d826010741cd95216ce4a71a69c9",
+    "title": "Realistic Thompson M1A1",
+    "author": "kommanderkarl",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_remington",
+    "uid": "eea11de7e9d24b6683962b8388c319eb",
+    "title": "Remington 870 Police Magnum 12 Gauge Shotgun",
+    "author": "haoliu95",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_saiga",
+    "uid": "2bd3f94f5ba34188a7dfb02fe45445c1",
+    "title": "KOMRAD 12 SAIGA 12",
+    "author": "dsamuta",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_m4",
+    "uid": "8cab1cbeb82c4396a154f9fc8771417b",
+    "title": "Low-Poly M4a1",
+    "author": "TastyTony",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_ak",
+    "uid": "9084c3bae8224d338103997bc3101480",
+    "title": "AK-74M Assault Rifle",
+    "author": "FJH",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_svd",
+    "uid": "d4a9412275aa4974b146ad8ce9dc5fc2",
+    "title": "SVD (Dragunov) *Updated*",
+    "author": "WillyG99",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_taser",
+    "uid": "4f3d6c6b94ae4d959bb00da11f5ef098",
+    "title": "Taser X26 Low Poly",
+    "author": "MoxAlehin",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_baton",
+    "uid": "7bd194c5fa6a40a7849ae9bd60ec6e7c",
+    "title": "Police Baton",
+    "author": "ForevereQ",
+    "license": "CC BY 4.0",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_chainsaw",
+    "uid": "750d9599050c47b2a8ec094af66210b4",
+    "title": "Chainsaw scan Medpoly",
+    "author": "evan4129",
+    "license": "Sketchfab Free Standard",
+    "role": "weapon"
   }
 ]
