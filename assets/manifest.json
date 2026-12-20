@@ -1,134 +1,238 @@
 {
-  "models/C10_body_test.glb": {
-    "assetId": "93834708938417",
-    "type": "Model"
-  },
-  "textures/neon_smear.png": {
-    "assetId": "76242093333322",
-    "type": "Image"
-  },
-  "textures/night_windows_0.png": {
-    "assetId": "132878661592685",
-    "type": "Image"
-  },
-  "textures/night_windows_1.png": {
-    "assetId": "74758429085623",
-    "type": "Image"
-  },
-  "textures/night_windows_2.png": {
-    "assetId": "97362279243463",
-    "type": "Image"
-  },
-  "textures/night_windows_3.png": {
-    "assetId": "98361488792462",
-    "type": "Image"
-  },
-  "textures/road_glow.png": {
-    "assetId": "136118336452136",
-    "type": "Image"
-  },
-  "textures/wet_asphalt_color.png": {
-    "assetId": "100415570896626",
-    "type": "Image"
-  },
-  "textures/wet_asphalt_normal.png": {
-    "assetId": "115040780840020",
-    "type": "Image"
-  },
-  "textures/wet_asphalt_rough.png": {
-    "assetId": "77744021674985",
-    "type": "Image"
-  },
-  "models/goblin.glb": {
-    "assetId": "108694014779260",
-    "type": "Model"
-  },
-  "models/gourami.glb": {
-    "assetId": "102760512352268",
-    "type": "Model"
-  },
-  "models/taxi.glb": {
-    "assetId": "78637758534557",
-    "type": "Model"
-  },
-  "audio/engine_bank.wav": {
-    "assetId": "115280935025532",
-    "type": "Audio"
-  },
-  "audio/fx_bank.wav": {
-    "assetId": "93932483925239",
-    "type": "Audio"
-  },
-  "models/taxi_lod.glb": {
-    "assetId": "100653356966329",
-    "type": "Model"
-  },
-  "models/gourami_lod.glb": {
-    "assetId": "118850934722749",
-    "type": "Model"
-  },
-  "models/goblin_skin.glb": {
-    "assetId": "131155585324505",
-    "type": "Model"
-  },
-  "models/taxi_skin.glb": {
-    "assetId": "88937572175304",
-    "type": "Model"
-  },
-  "models/gourami_skin.glb": {
-    "assetId": "78450266414961",
-    "type": "Model"
-  },
-  "models/taxi_lod_skin.glb": {
-    "assetId": "125605579898138",
-    "type": "Model"
-  },
-  "models/gourami_lod_skin.glb": {
-    "assetId": "80383716595521",
-    "type": "Model"
-  },
-  "models/MidtownKit.glb": {
-    "assetId": "74015482508865",
-    "type": "Model"
-  },
-  "textures/Avenue.png": {
-    "assetId": "131627701447453",
-    "type": "Image"
-  },
-  "textures/Roughness.png": {
-    "assetId": "111702830634824",
-    "type": "Image"
-  },
-  "textures/AvenueBays.png": {
-    "assetId": "78487523748071",
-    "type": "Image"
-  },
-  "textures/MidtownMotion.png": {
-    "assetId": "100563827279267",
-    "type": "Image"
-  },
-  "models/civic_skin.glb": {
-    "assetId": "83560679895517",
-    "type": "Model"
-  },
-  "models/m3_skin.glb": {
-    "assetId": "125645714031705",
-    "type": "Model"
-  },
-  "models/challenger_skin.glb": {
-    "assetId": "106666031554808",
-    "type": "Model"
-  },
-  "models/porsche911_skin.glb": {
-    "assetId": "96914509256802",
-    "type": "Model"
-  },
-  "audio/engine_bank_v2.wav": {
-    "assetId": "85936139521844",
-    "type": "Audio"
-  },
-  "audio/street_bank.wav": {
-    "assetId": "126947639420129",
-    "type": "Audio"
-  }
+ "models/C10_body_test.glb": {
+  "assetId": "93834708938417",
+  "type": "Model"
+ },
+ "textures/neon_smear.png": {
+  "assetId": "76242093333322",
+  "type": "Image"
+ },
+ "textures/night_windows_0.png": {
+  "assetId": "132878661592685",
+  "type": "Image"
+ },
+ "textures/night_windows_1.png": {
+  "assetId": "74758429085623",
+  "type": "Image"
+ },
+ "textures/night_windows_2.png": {
+  "assetId": "97362279243463",
+  "type": "Image"
+ },
+ "textures/night_windows_3.png": {
+  "assetId": "98361488792462",
+  "type": "Image"
+ },
+ "textures/road_glow.png": {
+  "assetId": "136118336452136",
+  "type": "Image"
+ },
+ "textures/wet_asphalt_color.png": {
+  "assetId": "100415570896626",
+  "type": "Image"
+ },
+ "textures/wet_asphalt_normal.png": {
+  "assetId": "115040780840020",
+  "type": "Image"
+ },
+ "textures/wet_asphalt_rough.png": {
+  "assetId": "77744021674985",
+  "type": "Image"
+ },
+ "models/goblin.glb": {
+  "assetId": "108694014779260",
+  "type": "Model"
+ },
+ "models/gourami.glb": {
+  "assetId": "102760512352268",
+  "type": "Model"
+ },
+ "models/taxi.glb": {
+  "assetId": "78637758534557",
+  "type": "Model"
+ },
+ "audio/engine_bank.wav": {
+  "assetId": "115280935025532",
+  "type": "Audio"
+ },
+ "audio/fx_bank.wav": {
+  "assetId": "93932483925239",
+  "type": "Audio"
+ },
+ "models/taxi_lod.glb": {
+  "assetId": "100653356966329",
+  "type": "Model"
+ },
+ "models/gourami_lod.glb": {
+  "assetId": "118850934722749",
+  "type": "Model"
+ },
+ "models/goblin_skin.glb": {
+  "assetId": "131155585324505",
+  "type": "Model"
+ },
+ "models/taxi_skin.glb": {
+  "assetId": "88937572175304",
+  "type": "Model"
+ },
+ "models/gourami_skin.glb": {
+  "assetId": "78450266414961",
+  "type": "Model"
+ },
+ "models/taxi_lod_skin.glb": {
+  "assetId": "125605579898138",
+  "type": "Model"
+ },
+ "models/gourami_lod_skin.glb": {
+  "assetId": "80383716595521",
+  "type": "Model"
+ },
+ "models/MidtownKit.glb": {
+  "assetId": "74015482508865",
+  "type": "Model"
+ },
+ "textures/Avenue.png": {
+  "assetId": "131627701447453",
+  "type": "Image"
+ },
+ "textures/Roughness.png": {
+  "assetId": "111702830634824",
+  "type": "Image"
+ },
+ "textures/AvenueBays.png": {
+  "assetId": "78487523748071",
+  "type": "Image"
+ },
+ "textures/MidtownMotion.png": {
+  "assetId": "100563827279267",
+  "type": "Image"
+ },
+ "models/civic_skin.glb": {
+  "assetId": "83560679895517",
+  "type": "Model"
+ },
+ "models/m3_skin.glb": {
+  "assetId": "125645714031705",
+  "type": "Model"
+ },
+ "models/challenger_skin.glb": {
+  "assetId": "106666031554808",
+  "type": "Model"
+ },
+ "models/porsche911_skin.glb": {
+  "assetId": "96914509256802",
+  "type": "Model"
+ },
+ "audio/engine_bank_v2.wav": {
+  "assetId": "85936139521844",
+  "type": "Audio"
+ },
+ "audio/street_bank.wav": {
+  "assetId": "126947639420129",
+  "type": "Audio"
+ },
+ "audio/engine_bank_synth.wav": {
+  "assetId": "71830233465767",
+  "type": "Audio"
+ },
+ "models/gun_makarov.glb": {
+  "assetId": "102406363699833",
+  "type": "Model"
+ },
+ "models/gun_m4.glb": {
+  "assetId": "103393477752206",
+  "type": "Model"
+ },
+ "models/gun_glock2.glb": {
+  "assetId": "136731679760995",
+  "type": "Model"
+ },
+ "models/gun_saiga_lp.glb": {
+  "assetId": "125326034414385",
+  "type": "Model"
+ },
+ "models/gun_thompson.glb": {
+  "assetId": "133366702034486",
+  "type": "Model"
+ },
+ "models/gun_mp5.glb": {
+  "assetId": "135920900686016",
+  "type": "Model"
+ },
+ "models/gun_svd.glb": {
+  "assetId": "78064518193104",
+  "type": "Model"
+ },
+ "models/gun_chainsaw.glb": {
+  "assetId": "82978143598373",
+  "type": "Model"
+ },
+ "models/gun_taser.glb": {
+  "assetId": "132886798456066",
+  "type": "Model"
+ },
+ "models/gun_baton.glb": {
+  "assetId": "88602805043043",
+  "type": "Model"
+ },
+ "models/gun_ak.glb": {
+  "assetId": "133382221933691",
+  "type": "Model"
+ },
+ "models/gun_m1911b.glb": {
+  "assetId": "114976763389346",
+  "type": "Model"
+ },
+ "models/gun_remington.glb": {
+  "assetId": "117786045125565",
+  "type": "Model"
+ },
+ "images/pbr/pbr_white.png": {
+  "assetId": "101301020284410",
+  "type": "Image"
+ },
+ "images/pbr/pbr_metal_000.png": {
+  "assetId": "103262397903255",
+  "type": "Image"
+ },
+ "images/pbr/pbr_metal_045.png": {
+  "assetId": "83391030713006",
+  "type": "Image"
+ },
+ "images/pbr/pbr_metal_090.png": {
+  "assetId": "138400475564825",
+  "type": "Image"
+ },
+ "images/pbr/pbr_metal_100.png": {
+  "assetId": "137001597910470",
+  "type": "Image"
+ },
+ "images/pbr/pbr_rough_006.png": {
+  "assetId": "89105618177569",
+  "type": "Image"
+ },
+ "images/pbr/pbr_rough_016.png": {
+  "assetId": "139178633244117",
+  "type": "Image"
+ },
+ "images/pbr/pbr_rough_022.png": {
+  "assetId": "111640676580498",
+  "type": "Image"
+ },
+ "images/pbr/pbr_rough_050.png": {
+  "assetId": "127134730127991",
+  "type": "Image"
+ },
+ "images/pbr/pbr_rough_085.png": {
+  "assetId": "107423412335670",
+  "type": "Image"
+ },
+ "images/pbr/pbr_normal_peel.png": {
+  "assetId": "136674571088523",
+  "type": "Image"
+ },
+ "images/pbr/pbr_normal_rubber.png": {
+  "assetId": "108826833970268",
+  "type": "Image"
+ }
 }
