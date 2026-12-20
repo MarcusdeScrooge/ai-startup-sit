@@ -19,3 +19,18 @@ ZUFFEN 9S (911 model). Traffic uses the Taxi NYC 1980 and Gourami bodies. Brand 
 Sound recordings: BigSoundBank.com (CC0 1.0) — AC Cobra engine, Aston Martin acceleration, car engine revs, damaged muffler,
 screeching tires, sheet steel, filing cabinet, iron bar, grinding gate, glass burst, broken glass, mirror, chain, car doors.
 Engine loops and crash layers were cut and mixed from these recordings (assets/engine_bank.json, assets/fx_bank.json).
+
+Weapons (Sketchfab, used as in-game weapon models):
+- "Glock17" by R4fsan_ — https://sketchfab.com/3d-models/0e30e2b86d1048cd8de2aa7dbb6eacf0 (Sketchfab Free Standard)
+- "Low-Poly M1911" by TastyTony — https://sketchfab.com/3d-models/117f542d21954ae0a59afaedadcff338 (CC BY 4.0)
+- "Makarov Pistol Handgun Free" by dsamuta — https://sketchfab.com/3d-models/fc8763e751234b80a4ab9168576ec658 (CC BY 4.0)
+- "Taser X26 Low Poly" by MoxAlehin — https://sketchfab.com/3d-models/4f3d6c6b94ae4d959bb00da11f5ef098 (CC BY 4.0)
+- "MP5 Submachine Gun" by Rotuma — https://sketchfab.com/3d-models/a73b61932a0e4eecb5db5c63c158aa24 (CC BY 4.0)
+- "Realistic Thompson M1A1" by kommanderkarl — https://sketchfab.com/3d-models/2c53d826010741cd95216ce4a71a69c9 (CC BY 4.0)
+- "Remington 870 Police Magnum 12 Gauge Shotgun" by haoliu95 — https://sketchfab.com/3d-models/eea11de7e9d24b6683962b8388c319eb (CC BY 4.0)
+- "Low-Poly Saiga 12k" by TastyTony — https://sketchfab.com/3d-models/e9887136eaf14be396bdbea54f76ff3d (CC BY 4.0)
+- "Low-Poly M4a1" by TastyTony — https://sketchfab.com/3d-models/8cab1cbeb82c4396a154f9fc8771417b (CC BY 4.0)
+- "AK-74M Assault Rifle" by FJH — https://sketchfab.com/3d-models/9084c3bae8224d338103997bc3101480 (CC BY 4.0)
+- "SVD (Dragunov) *Updated*" by WillyG99 — https://sketchfab.com/3d-models/d4a9412275aa4974b146ad8ce9dc5fc2 (CC BY 4.0)
+- "Police Baton" by ForevereQ — https://sketchfab.com/3d-models/7bd194c5fa6a40a7849ae9bd60ec6e7c (CC BY 4.0)
+- "Chainsaw scan Medpoly" by evan4129 — https://sketchfab.com/3d-models/750d9599050c47b2a8ec094af66210b4 (Sketchfab Free Standard)
