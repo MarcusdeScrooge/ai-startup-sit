@@ -102,25 +102,25 @@
           <ProtectedString name="Source"><![CDATA[-- Each cross section specifies station, half-breadth, crown and shoulder.
 -- Greenhouse stations specify station, roof altitude and half-breadth.
 return {
-    {name="VETRA",title="KANZO",series="TYPE-R",kind="1.6 I4 VTEC   /   FWD   /   5 MT",color=5,asset="civic",id="kanzo",price=0,top=218,accel=35,grip=.97,slide=1.08,
+    {name="VETRA",title="VOLARYN",series="COAST 16",kind="1.6 I4 VVT   /   FWD   /   5 MT",color=5,asset="civic",id="kanzo",price=0,top=218,accel=35,grip=.97,slide=1.08,
      red=8400,tone=1.25,gears={58,92,128,166,212},rim=1.01,rad=1.10,track=2.64,axle=4.72,
      belly=.50,accent=0xFFBB32,
      hull={{-8.36,2.61,1.56,1.63},{-7.77,3.32,1.91,2.06},{-6.42,3.69,2.28,2.55},{-4.62,3.73,2.54,2.98},{-3.10,3.55,2.78,2.86},{-1.6,3.47,2.83,2.75},{1.45,3.49,2.9,2.78},{3.47,3.79,3.06,3.12},{4.62,3.84,3.16,3.19},{6.77,3.74,2.97,3.01},{7.78,3.48,2.88,2.89},{8.01,3.14,2.79,2.77}},
      roof={{-3.85,2.59,2.98},{-2.85,3.14,2.81},{-.74,4.14,2.39},{.04,4.28,2.32},{1.59,4.26,2.29},{2.25,4.12,2.33},{4.34,3.43,2.63},{5.11,3.09,2.65}},
      eye=3.55,seat=.91,spokes=5},
-    {name="ORBIT",title="BRAUNHOF",series="E9 M",kind="4.0 V8   /   RWD   /   6 MT",color=2,asset="m3",id="braunhof",price=45000,top=288,accel=47,grip=1.05,slide=1.02,
+    {name="ORBIT",title="TARVELL",series="CIRRUS 40",kind="4.0 V8   /   RWD   /   6 MT",color=2,asset="m3",id="braunhof",price=45000,top=288,accel=47,grip=1.05,slide=1.02,
      red=8300,tone=1.02,gears={72,118,165,210,252,288},rim=.95,rad=1.18,track=2.67,axle=4.90,
      belly=.48,accent=0xEB3843,
      hull={{-8.35,2.97,2.37,2.25},{-7.93,3.27,2.55,2.46},{-6.6,3.40,2.75,2.78},{-4.74,3.57,2.93,3.02},{-2.92,3.39,3,2.89},{-1.75,3.29,3.07,2.88},{1.68,3.29,3.11,2.93},{3.66,3.53,3.15,3.07},{4.74,3.58,3.15,3.15},{6.54,3.41,3.11,3.08},{7.96,3.31,3.01,2.96},{8.28,3.04,2.9,2.81}},
      roof={{-2.79,2.95,2.99},{-2.14,3.58,2.77},{-.47,4.74,2.44},{.18,4.9,2.41},{2.56,4.86,2.39},{3.14,4.72,2.42},{5.12,3.49,2.74},{5.65,3.11,2.79}},
      eye=3.63,seat=.29,spokes=6},
-    {name="LYNX",title="RAMPART",series="SRV 6.2",kind="6.2 V8 SC   /   RWD   /   8 AT",color=4,asset="challenger",id="rampart",price=65000,top=305,accel=53,grip=.96,slide=1.3,
+    {name="LYNX",title="DUSKETT",series="FURY 62",kind="6.2 V8 SC   /   RWD   /   8 AT",color=4,asset="challenger",id="rampart",price=65000,top=305,accel=53,grip=.96,slide=1.3,
      red=6300,tone=.70,gears={66,108,150,186,224,258,286,305},rim=1.03,rad=1.32,track=2.63,axle=5.28,
      belly=.58,accent=0xD6EA49,
      hull={{-8.88,2.41,2.09,2.02},{-8.52,3.08,2.29,2.28},{-7.23,3.54,2.72,2.69},{-4.98,3.65,3.03,3.09},{-3.12,3.50,3.18,3.04},{-1.5,3.4,3.2,2.95},{2.14,3.39,3.16,2.95},{3.66,3.69,3.19,3.22},{4.98,3.77,3.23,3.28},{6.66,3.61,3.04,3.16},{7.73,3.4,2.95,2.96},{8.08,2.97,2.87,2.79}},
      roof={{-2.54,3.10,2.94},{-1.82,3.69,2.81},{-.06,4.67,2.39},{.80,4.83,2.35},{2.07,4.82,2.33},{2.88,4.62,2.43},{5.09,3.58,2.84},{6.26,3.04,2.84}},
      eye=4.03,seat=1.71,spokes=9},
-    {name="NORD",title="ZUFFEN",series="9S",kind="3.0 F6 BITURBO   /   RWD   /   7 PDK",color=6,asset="porsche911",id="zuffen",price=140000,top=322,accel=60,grip=1.12,slide=.96,
+    {name="NORD",title="AUREVIK",series="VÉLOCE 30",kind="3.0 F6 BITURBO   /   RWD   /   7 DCT",color=6,asset="porsche911",id="zuffen",price=140000,top=322,accel=60,grip=1.12,slide=.96,
      red=7500,tone=1.08,gears={78,128,176,218,262,296,322},rim=1.02,rad=1.22,track=2.69,axle=4.36,
      belly=.45,accent=0xFF7836,
      hull={{-7.87,3.05,3.46,3.4},{-7.42,3.42,3.76,3.66},{-6.51,3.51,3.86,3.85},{-4.86,3.65,3.94,3.92},{-3.28,3.53,4.01,3.94},{-2.15,3.46,4,3.84},{1.94,3.46,4,3.84},{3.37,3.56,4,3.92},{4.86,3.67,4.03,3.94},{6.67,3.52,3.97,3.87},{7.76,3.41,3.9,3.77},{8.06,3.14,3.81,3.71}},
@@ -347,6 +347,7 @@ for _,row in ipairs({{144,-1037,"LOFTS"},{146,-427,"STUDIO"},{147,-122,"SKYLINE"
     poi(row[1],Vector3.new(R.origin+row[2],0,1127.4),"Д",0x71DAEF,row[3])
 end
 poi(145,Vector3.new(R.origin-887,0,1127.4),"О",0xFF956F,"LIBERTY ARMS")
+poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"ORLEN • Одежда")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
 for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end
 function R.zone(e,t)
@@ -1732,6 +1733,7 @@ function G.dent(v,x,y,z)
     return x+dx,math.max(.105,y+dy*.82),z+dz
 end
 local function editable(p)
+    if not p:IsA("MeshPart") then return nil end
     if (G.quality or 3)<3 or G.editFailed then return nil end
     local ok,result=pcall(function()
         local assets=game:GetService("AssetService")
@@ -1744,7 +1746,7 @@ local function editable(p)
 end
 function G.importSkin(rig,s,color,kit)
     local origin=rig.body.PrimaryPart.CFrame
-    local skin={alive=true,fields={},broken={},glass={},inside=false,status="MESH",model=s.series.." / "..kit.name,
+    local skin={alive=true,fields={},broken={},glass={},inside=false,status=s.utility and "KIT" or "MESH",model=s.series.." / "..kit.name,
         loaded=0,total=#kit.body,pbr=0,hi=0,lod=G.quality<=2 and 1 or 0}
     skin.parts={}
     rig.kitParts={}
@@ -2497,14 +2499,14 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
         rig.parts={}
         local keep={}
         for _,p in ipairs(rig.brakes) do
-            if p:IsA("MeshPart") then table.insert(keep,p) else p:Destroy() end
+            if p:IsA("MeshPart") or (rig.kitParts and rig.kitParts[p]) then table.insert(keep,p) else p:Destroy() end
         end
         rig.brakes=keep
         -- Chassis and cabin stand-ins: hidden where the imported body has its own interior or where they would show below the sills.
         local cabin=false
         for _,e in ipairs(kit.body) do if e.cat=="I" then cabin=true break end end
         for _,p in ipairs(body:GetDescendants()) do
-            if p:IsA("BasePart") and not p:IsA("MeshPart") and p~=body.PrimaryPart and p~=rig.dash and not p:FindFirstChildWhichIsA("Light") then
+            if p:IsA("BasePart") and not p:IsA("MeshPart") and not (rig.kitParts and rig.kitParts[p]) and p~=body.PrimaryPart and p~=rig.dash and not p:FindFirstChildWhichIsA("Light") then
                 local at=p.CFrame.Position
                 if cabin or at.Y<s.belly+.6 or math.abs(at.X)>2.6 then p.Transparency=1 p.CastShadow=false end
             end
@@ -5389,6 +5391,25 @@ local parcels={
 }
 
 NY.patrolLots=parcels
+function NY.roofs(Reg)
+        local start=Reg.places and Reg.places[1] and Reg.places[1].start or {x=-10500,z=460}
+        local list={}
+        for i,lot in ipairs(NY.patrolLots) do
+            local x,z,angle,w,d,h=table.unpack(lot)
+            if i~=Reg.bank.lot and not (Reg.byLot and Reg.byLot[i]) and i~=144 and i~=145 and i~=146 and i~=147 and h<=220 then
+                local wx=Reg.origin+x
+                list[#list+1]={i=i,dist=math.min((wx-start.x)^2+(z-start.z)^2,(x-930)^2+(z-1120)^2,(x+320)^2+(z-2760)^2,(x-940)^2+(z-2700)^2),t=CFrame.new(wx,0,z)*CFrame.Angles(0,angle*math.pi/2,0),w=w,d=d,h=h}
+            end
+        end
+        table.sort(list,function(a,b)
+            if a.dist==b.dist then return a.i<b.i end
+            return a.dist<b.dist
+        end)
+        local picked={}
+        for i=1,math.min(28,#list) do picked[list[i].i]=true end
+        return list,picked
+
+end
 function NY.build(G,R,folder,progress)
     local space=R.world()
     G.capture=space
@@ -5889,7 +5910,9 @@ function NY.build(G,R,folder,progress)
     -- streaming cell. No new cell or collision is created for ornament.
 
     local Venues=require(replicated.Apex.Venues)
+    local _,accessible=NY.roofs(R)
     local function terrace(t,id,w,h,d,style,color)
+        if accessible[id] then return h,0 end
         local k=math.floor(noise(id,h,68)*7)
         if k==0 or h<98 or id>=144 and id<=147 then return h,0 end
         local floors=math.floor(h/14)
@@ -6060,6 +6083,7 @@ function NY.build(G,R,folder,progress)
                     if q<2 then return end
                     fit(m,skins[style],t*C(0,10+h*.5,-1.7),w,h-20,3.3)
                     for _,side in ipairs({-1,1}) do
+                        if id==145 and side==1 then continue end
                         local bay=t*C(side*w*.311,0,-1.73)
                         if not fit(m,"Galerie",bay*C(0,7.36,0),w*.318,14.4,4) then
                             P(m,bay*C(0,7,0),w*.313,13.4,1,0x354858,M.SmoothPlastic,.27)
@@ -6068,7 +6092,7 @@ function NY.build(G,R,folder,progress)
                     end
                 end)
             elseif not bank and not site then sidewalk(t,w,h,id,style,label.Text) end
-            if shape==0 and id%3==0 then P(folder,t*C(w*.09,h+6,d*.48),w*.69,13,d*.61,color,steel) end
+            if not accessible[id] and shape==0 and id%3==0 then P(folder,t*C(w*.09,h+6,d*.48),w*.69,13,d*.61,color,steel) end
             if G.glaze then
                 G.glaze(folder,t*C(0,10+h*.5,-.08),w-.5,h-20,15,id+11,2200)
                 for _,side in ipairs({-1,1}) do
@@ -6154,7 +6178,7 @@ function NY.build(G,R,folder,progress)
                     if k==1 then place("Crown",t*C(0,h-2,-1),w+2,4,5)
                     else place("Corner",t*C(-w*.472,10,-1),6,20,5) end
                 elseif stage==7 then
-                    if l.shape==0 and id%3==1 then place("Cistern",t*C(w*.18,h+16,d*.46),21,32,21)
+                    if not accessible[id] and l.shape==0 and id%3==1 then place("Cistern",t*C(w*.18,h+16,d*.46),21,32,21)
                     elseif k~=1 then place("Crown",t*C(0,h-2,-1),w+2,4,5) end
                 elseif stage==8 or stage==9 then
                     local side=stage==8 and -1 or 1
@@ -8752,7 +8776,7 @@ function Flow.new(G,R,parent,net,userId)
                 local goal=C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,0)
                 if not a.obj then
                     -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
-                    local own={"civic_skin","m3_skin","challenger_skin","porsche911_skin"}
+                    local own={"civic_skin","m3_skin","challenger_skin","porsche911_skin","felsen_skin","sundra_skin","warden_skin"}
                     a.obj=(G.trafficModel and own[a.kind] and G.trafficModel(own[a.kind],a.color,1)) or model(G,a.kind,a.color)
                     if a.damage>0 then
                         local d=a.damage
@@ -9275,7 +9299,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R38   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R39   %s / v%s   %s%s\n%s • %s   %d/%d деталей   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -9312,7 +9336,7 @@ function UI.create(G,player,input,R,palette,action)
         title.TextSize=#title.Text>9 and 37 or 43
         engine.Text=s.owned==false and string.format("%s     •     $%s",s.kind,tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or s.kind
         if startButton then startButton.Text=s.owned==false and string.format("КУПИТЬ  $%s",tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or "ВЫЕХАТЬ    →" end
-        number.Text=string.format("ГАРАЖ     /     %02d    —    04",id)
+        number.Text=string.format("ГАРАЖ     /     %02d    —    07",id)
         local vals={s.top/330,s.accel/55,s.grip/1.2}
         local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
         for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
@@ -9370,11 +9394,11 @@ function UI.create(G,player,input,R,palette,action)
             local pin=cashPins[i]
             pin.Visible=math.abs(dx)<425 and math.abs(dz)<330
             if pin.Visible then
-                pin.Position=U(91+dx*.176,101+dz*.176)
+                pin.Position=U(91+dx*.176+(poi.icon=="Т" and 8 or poi.icon=="О" and -7 or 0),101+dz*.176)
                 if d<closest then closest=d near=poi end
             end
         end
-        here.Text=near and near.name or "Д дом   О оружие   Б банк   $ касса"
+        here.Text=near and near.name or "Д дом  О оружие  Т стиль  Б банк  $ касса"
         here.TextColor3=color(near and near.color or fg)
         here.TextSize=near and 13 or 10
         local n=0
@@ -10515,6 +10539,113 @@ end)
 -- Other server scripts: ServerStorage.NYD_Economy:Invoke("add", player, amount, reason) / ("get", player) / ("spend", player, amount, reason)
 local HttpService=game:GetService("HttpService")
 local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000,loft=25000,studio=0,penthouse=150000,smg=3500,shotgun=5000,rifle=9000,ak=11000}
+local WEAPONS={
+    pistol={title="NIVOR S17",asset="gun_glock2",damage=30,rate=.18,mag=17,reserve=68,reload=1.6,pellets=1,spread=.003,auto=false,range=360,kick=.016},
+    m1911={title="ELDRIN VII",asset="gun_m1911b",damage=40,rate=.24,mag=7,reserve=49,reload=1.7,pellets=1,spread=.004,auto=false,range=360,kick=.026,price=2500},
+    makarov={title="МАЛАХИТ • 8",asset="gun_makarov",damage=33,rate=.21,mag=8,reserve=56,reload=1.6,pellets=1,spread=.006,auto=false,range=330,kick=.022,price=1500},
+    taser={title="РАЗРЯД • ВОЛЬТ",asset="gun_taser",taser=true,damage=0,rate=1.6,mag=1,reserve=20,reload=1.9,pellets=1,spread=.002,auto=false,range=38,kick=.01,price=1200},
+    smg={title="RIVET M30",asset="gun_mp5",damage=19,rate=.075,mag=30,reserve=120,reload=2.1,pellets=1,spread=.012,auto=true,range=260,kick=.006,price=3500},
+    thompson={title="LARK • ДЖАЗ",asset="gun_thompson",damage=25,rate=.085,mag=30,reserve=120,reload=2.6,pellets=1,spread=.016,auto=true,range=240,kick=.011,price=6500},
+    shotgun={title="BAYMAR • ПОМПА",asset="gun_remington",damage=13,rate=.9,mag=7,reserve=35,reload=.55,shells=true,pellets=9,spread=.06,auto=false,range=120,kick=.05,price=5000},
+    saiga={title="КОРШУН • ДРОБЬ",asset="gun_saiga_lp",damage=13,rate=.3,mag=5,reserve=40,reload=2.5,pellets=8,spread=.066,auto=false,range=110,kick=.045,price=8000},
+    rifle={title="VAYLEN • R",asset="gun_m4",damage=30,rate=.09,mag=30,reserve=120,reload=2.3,pellets=1,spread=.005,auto=true,range=420,kick=.009,price=9000},
+    ak={title="КРЯЖ • 30",asset="gun_ak",damage=38,rate=.1,mag=30,reserve=120,reload=2.6,pellets=1,spread=.011,auto=true,range=400,kick=.016,price=11000},
+    tigr={title="СНЕЖНЫЙ БАРС • Д",asset="gun_svd",damage=95,rate=1.1,mag=10,reserve=40,reload=2.8,pellets=1,spread=.0012,auto=false,range=900,kick=.05,scope=true,price=15000},
+    baton={title="ПАТРУЛЬ • ЖЕЗЛ",asset="gun_baton",melee=true,damage=28,rate=.55,range=6,price=300},
+    chainsaw={title="ПИЛА • РОКОТ",asset="gun_chainsaw",melee=true,damage=20,rate=.12,auto=true,range=6.5,price=4000},
+    prism={title="VESPER Q15",damage=31,rate=.16,mag=15,reserve=45,reload=1.55,spread=.0022,range=390,kick=.014,price=3200},
+    snub={title="ELDRIN • ШЕСТЬ",damage=60,rate=.39,mag=6,reserve=24,reload=2.45,spread=.004,range=285,kick=.043,price=4200},
+    belt={title="БУРАН Л-100",damage=40,rate=.105,mag=100,reserve=200,reload=6.9,spread=.015,range=500,kick=.021,price=22000,auto=true},
+    tube={title="КРУГ • ОДИН",damage=98,rate=.9,mag=1,reserve=5,reload=2.75,spread=.01,range=245,kick=.06,price=12500,arc=124,radius=14,drop=58},
+    rocket={title="ГРОМ • КЕДР-7",damage=156,rate=1,mag=1,reserve=3,reload=4.6,spread=.007,range=470,kick=.075,price=26500,arc=218,radius=19,drop=9},
+    six={title="ORISON • КАСКАД",damage=90,rate=.56,mag=6,reserve=12,reload=5.8,spread=.012,range=215,kick=.044,price=34000,arc=115,radius=13,drop=58},
+    grenade={title="ГРАНАТА • ИСКРА",damage=110,rate=.9,mag=1,reserve=3,reload=1.05,spread=.02,range=90,kick=.006,price=650,arc=68,radius=15,drop=71},
+    polar={title="HALCYR • ДАЛЬ",damage=82,rate=.96,mag=5,reserve=25,reload=2.25,spread=.00065,range=1160,kick=.036,price=17800,scope=true},
+}
+local ORDER={"pistol","makarov","m1911","prism","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","tube","six","rocket","baton","chainsaw"}
+local Atelier={}
+do
+local A=Atelier
+A.styles={}
+for slot,items in ipairs({
+    {{"Штормовка • Арктика",650,0xc0ced9},{"Куртка • Бордо",850,0x842f43},{"Куртка • Хвойная",750,0x26554c},{"Бомбер • Ночь",1150,0x222432}},
+    {{"Карго • Песок",450,0xaf9268},{"Брюки • Графит",350,0x323640},{"Деним • Индиго",550,0x324666}},
+    {{"Кепка • Коралл",240,0xe36151},{"Кепка • Молоко",240,0xece7da},{"Кепка • Тень",300,0x191c24}},
+    {{"Очки • Дым",320,0x272b35},{"Очки • Янтарь",420,0x9b5736}}
+}) do
+    for i,r in ipairs(items) do
+        local id="look_"..slot.."_"..i
+        PRICES[id]=r[2]
+        table.insert(A.styles,{id=id,slot="style"..slot,title=r[1],price=r[2],color=r[3],group=({"Куртки","Брюки","Кепки","Очки"})[slot]})
+    end
+end
+A.mods={}
+A.map={}
+local function mod(m,slot,title,price,desc,allow)
+    table.insert(A.mods,{m=m,slot=slot,title=title,price=price,desc=desc,allow=allow})
+end
+local function normal(k,w) return not w.arc and not w.taser end
+local function long(k,w) return normal(k,w) and w.mag>=10 and k~="pistol" and k~="prism" or k=="saiga" or k=="polar" end
+A.ext={pistol=24,prism=21,m1911=10,smg=45,thompson=50,shotgun=9,saiga=10,rifle=45,ak=45,tigr=15,belt=150,polar=8}
+mod("drum","feed","Увеличенный",1200,"",function(k) return A.ext[k]~=nil end)
+mod("heavy","feed","Барабан • 20",2400,"",function(k) return k=="saiga" end)
+mod("scope","optic","Оптика",800,"Зум • разброс −18%",function(k,w) return k~="grenade" and not w.scope and not w.taser end)
+mod("suppressor","tip","Тихая серия",1500,"Звук тише • отдача −30%",function(k,w) return normal(k,w) and k~="snub" and k~="shotgun" and k~="saiga" end)
+mod("brake","tip","Стабилизатор",950,"Отдача −36% • разброс +5%",normal)
+mod("grip","rail","Упор",1250,"Отдача −18% • разброс −10%",long)
+mod("swift","chip","Профиль • Ритм",1600,"Темп +11% • нагрев +28%",function(k,w) return w.auto end)
+mod("focus","chip","Профиль • Фокус",1150,"Разброс −27% • темп −9%",normal)
+mod("cool","chip","Профиль • Выносливость",1350,"Нагрев −38% • быстрее остывает",normal)
+mod("quick","rig","Подсумок",850,"Перезарядка −10%",function(k) return k~="grenade" end)
+mod("copper","finish","Отделка • Медь",550,"Тёплый металл",normal)
+mod("ice","finish","Отделка • Лёд",550,"Светлый сплав",normal)
+A.limits={grenade=12,rocket=8,tube=18,six=24,belt=400}
+A.cost={grenade=110,rocket=430,tube=190,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3}
+for kind,w in pairs(WEAPONS) do
+    if w.price then PRICES[kind]=w.price end
+    w.pellets=w.pellets or 1
+    w.limit=A.limits[kind] or (w.reserve or 0)*3
+    w.pack=w.arc and (kind=="six" and 3 or 1) or w.mag
+    w.cost=A.cost[kind] or (w.damage>=30 and 4 or 2)
+    if not w.melee then
+        for _,m in ipairs(A.mods) do
+            local id="mod_"..kind.."_"..m.m
+            if m.allow(kind,w) then A.map[id]=m PRICES[id]=m.price
+            elseif m.m=="drum" or m.m=="scope" or m.m=="suppressor" then PRICES[id]=m.price end
+        end
+    end
+end
+for id,cost in pairs({felsen=89000,sundra=76000,warden=185000}) do PRICES[id]=cost end
+function A.active(pr,k,m)
+    local id="mod_"..k.."_"..m
+    local entry=A.map[id]
+    return entry and pr.owned[id] and pr.gear[k..entry.slot]==id or false
+end
+function A.tune(pr,k)
+    local w=table.clone(WEAPONS[k])
+    if w.melee then return w end
+    local function on(m) return A.active(pr,k,m) end
+    if on("heavy") then w.mag=20 w.reload=5.65
+    elseif on("drum") then w.mag=A.ext[k] w.reload=k=="saiga" and 3.65 or w.reload*1.36 end
+    if on("quick") then w.reload*=.90 end
+    if on("scope") then w.scope=true w.spread*=.82 end
+    if on("suppressor") then w.kick*=.7 end
+    if on("brake") then w.kick*=.64 w.spread*=1.05 end
+    if on("grip") then w.kick*=.82 w.spread*=.90 end
+    w.heat=({ak=.058,belt=.026,saiga=.1,makarov=.09,smg=.085,rifle=.078})[k] or .124
+    w.cool=.24
+    if on("swift") then w.rate*=.9 w.heat*=1.28
+    elseif on("focus") then w.rate*=1.1 w.spread*=.73
+    elseif on("cool") then w.heat*=.62 w.cool=.39 end
+    return w
+end
+function A.rounds(pr,k,w)
+    local r=pr.ammo[k]
+    if not r then r={clip=WEAPONS[k].mag,stock=w.reserve} pr.ammo[k]=r end
+    if r.clip>w.mag then r.stock+=r.clip-w.mag r.clip=w.mag end
+    return r
+end
+end
 local START_CASH=10000
 local wallets
 pcall(function() wallets=game:GetService("DataStoreService"):GetDataStore("NYD_Wallet_1") end)
@@ -10537,13 +10668,15 @@ local function loadWallet(p)
             task.wait(attempt*1.5)
         end
     end
-    local pr={cash=START_CASH,owned={kanzo=true,studio=true},rev=0}
+    local pr={cash=START_CASH,owned={kanzo=true,studio=true},gear={},ammo={},rev=0}
     -- If the save could not be read, play on a temporary wallet and never write it over the real one.
     if not loaded then pr.readOnly=true warn("[NYD] wallet load failed for "..p.UserId..", saving disabled this session") end
     if type(data)=="table" and type(data.cash)=="number" then
         pr.cash=math.clamp(math.floor(data.cash),0,1e9)
         if type(data.owned)=="table" then for _,id in ipairs(data.owned) do if PRICES[id] then pr.owned[id]=true end end end
         pr.daily=tonumber(data.daily)
+        if type(data.gear)=="table" then pr.gear=data.gear end
+        if type(data.ammo)=="table" then pr.ammo=data.ammo end
     end
     -- The game's owner gets every car and the apartment.
     local owner=p.UserId==game.CreatorId or p.UserId==3555868066
@@ -10552,16 +10685,23 @@ local function loadWallet(p)
         owner=ok and rank>=255
     end
     if owner then for id in pairs(PRICES) do pr.owned[id]=true end end
+    if not p.Parent then return end
     profile[p]=pr
     publish(p)
 end
 local function saveWallet(p)
     local pr=profile[p]
     if not (wallets and pr and dirty[p]) or pr.readOnly then return end
+    while pr.saving do task.wait(.1) end
+    if not dirty[p] then return end
+    pr.saving=true
     local owned={}
     for id in pairs(pr.owned) do owned[#owned+1]=id end
+    local ammo={}
+    for id,r in pairs(pr.ammo) do ammo[id]={clip=r.clip,stock=r.stock} end
     local rev=pr.rev or 0
-    local ok=pcall(function() wallets:SetAsync("u"..p.UserId,{cash=pr.cash,owned=owned,daily=pr.daily}) end)
+    local ok=pcall(function() wallets:SetAsync("u"..p.UserId,{cash=pr.cash,owned=owned,daily=pr.daily,gear=table.clone(pr.gear),ammo=ammo}) end)
+    pr.saving=false
     -- Money earned while the request was in flight keeps the wallet dirty for the next save.
     if ok and (pr.rev or 0)==rev then dirty[p]=nil end
 end
@@ -10598,7 +10738,7 @@ economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
 shop.OnServerInvoke=function(p,op,id)
-    if op=="buy" and type(id)=="string" and not id:find("^mod_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
+    if op=="buy" and type(id)=="string" and not id:find("^mod_") and not id:find("^look_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
     if op=="arms" and type(id)=="string" and _G.NYDArmsBuy then return _G.NYDArmsBuy(p,id) end
     if op=="catalog" and _G.NYDCatalog then return _G.NYDCatalog(p) end
     return false
@@ -10630,7 +10770,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     if now-(last[p] or -1)<.09 then return end
     last[p]=now
     if not (valid(x,14000) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
-        and valid(index,4) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
+        and valid(index,7) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z)
@@ -10708,29 +10848,6 @@ local function pistol()
     slide.Name="Slide"
     return tool
 end
--- ===== Arsenal (Claude R28): one spec table drives the server checks and the client handling =====
-local WEAPONS={ -- real-world patterns: western guns accurate, Russian guns hit harder with more recoil
-    pistol={title="GLOCK 17",asset="gun_glock2",damage=30,rate=.18,mag=17,reserve=68,reload=1.6,pellets=1,spread=.003,auto=false,range=360,kick=.016},
-    m1911={title="COLT M1911",asset="gun_m1911b",damage=40,rate=.24,mag=7,reserve=49,reload=1.7,pellets=1,spread=.004,auto=false,range=360,kick=.026,price=2500},
-    makarov={title="ПИСТОЛЕТ МАКАРОВА",asset="gun_makarov",damage=33,rate=.21,mag=8,reserve=56,reload=1.6,pellets=1,spread=.006,auto=false,range=330,kick=.022,price=1500},
-    taser={title="ЭЛЕКТРОШОКЕР X26",asset="gun_taser",taser=true,damage=0,rate=1.6,mag=1,reserve=20,reload=1.9,pellets=1,spread=.002,auto=false,range=38,kick=.01,price=1200},
-    smg={title="MP5",asset="gun_mp5",damage=19,rate=.075,mag=30,reserve=120,reload=2.1,pellets=1,spread=.012,auto=true,range=260,kick=.006,price=3500},
-    thompson={title="THOMPSON M1A1",asset="gun_thompson",damage=25,rate=.085,mag=30,reserve=120,reload=2.6,pellets=1,spread=.016,auto=true,range=240,kick=.011,price=6500},
-    shotgun={title="REMINGTON 870",asset="gun_remington",damage=13,rate=.9,mag=7,reserve=35,reload=.55,shells=true,pellets=9,spread=.06,auto=false,range=120,kick=.05,price=5000},
-    saiga={title="САЙГА-12К",asset="gun_saiga_lp",damage=13,rate=.3,mag=8,reserve=40,reload=2.5,pellets=8,spread=.066,auto=false,range=110,kick=.045,price=8000},
-    rifle={title="M4A1",asset="gun_m4",damage=30,rate=.09,mag=30,reserve=120,reload=2.3,pellets=1,spread=.005,auto=true,range=420,kick=.009,price=9000},
-    ak={title="АК-74М",asset="gun_ak",damage=38,rate=.1,mag=30,reserve=120,reload=2.6,pellets=1,spread=.011,auto=true,range=400,kick=.016,price=11000},
-    tigr={title="КАРАБИН «ТИГР»",asset="gun_svd",damage=95,rate=1.1,mag=10,reserve=40,reload=2.8,pellets=1,spread=.0012,auto=false,range=900,kick=.05,scope=true,price=15000},
-    baton={title="ПОЛИЦЕЙСКАЯ ДУБИНКА",asset="gun_baton",melee=true,damage=28,rate=.55,range=6,price=300},
-    chainsaw={title="БЕНЗОПИЛА",asset="gun_chainsaw",melee=true,damage=20,rate=.12,auto=true,range=6.5,price=4000},
-}
--- Gunsmith upgrades: bought once per weapon, saved with the wallet.
-local MODS={suppressor={title="ГЛУШИТЕЛЬ",price=1500},scope={title="ОПТИКА",price=800},drum={title="УВЕЛИЧЕННЫЙ МАГАЗИН",price=1200}}
-for kind,w in pairs(WEAPONS) do
-    if w.price then PRICES[kind]=w.price end
-    if not w.melee and not w.taser then for mod,m in pairs(MODS) do PRICES["mod_"..kind.."_"..mod]=m.price end end
-end
-local ORDER={"pistol","m1911","makarov","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","baton","chainsaw"}
 local function tag(tool,kind)
     local w=WEAPONS[kind]
     tool:SetAttribute("Kind",kind) tool:SetAttribute("Title",w.title) tool:SetAttribute("Damage",w.damage)
@@ -10779,13 +10896,210 @@ local function kitGun(kind)
     tool:SetAttribute("Real",true)
     return tag(tool,kind)
 end
+function Atelier.attach(t,b,n,dim,cf,color,shape,mat)
+    local p=Instance.new("Part")
+    p.Name=n p.Size=dim p.Color=Color3.fromHex(string.format("%06x",color)) p.Material=mat or Enum.Material.Metal
+    p.Massless=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    p.CFrame=b.CFrame*cf
+    if shape then p.Shape=shape end
+    local weld=Instance.new("WeldConstraint") weld.Part0=b weld.Part1=p weld.Parent=p
+    p.Parent=t return p
+end
+function Atelier.build(k)
+    local t=Instance.new("Tool")
+    t.Name="NYD_"..k t.CanBeDropped=false t.Grip=CFrame.new(0,-.08,.04)*CFrame.Angles(-.08,0,0)
+    local h=Instance.new("Part") h.Name="Handle" h.Size=Vector3.new(.2,.2,.2) h.Transparency=1
+    h.CanCollide=false h.CanTouch=false h.CanQuery=false h.Massless=true h.Parent=t
+    local C,V,R=CFrame.new,Vector3.new,CFrame.Angles
+    local ink,steel,tan,bright=0x20232b,0x535f68,0x884a32,0xc4cdda
+    local function box(n,x,y,z,w,a,b,col,r)
+        return Atelier.attach(t,h,n,V(w,a,b),C(x,y,z)*(r or C()),col)
+    end
+    local function rod(n,x,y,z,w,d,col,r)
+        return Atelier.attach(t,h,n,V(w,d,d),C(x,y,z)*(r or R(0,math.pi/2,0)),col,Enum.PartType.Cylinder)
+    end
+    local y,len=.46,1
+    if k=="grenade" then
+        y=.27 len=.24
+        Atelier.attach(t,h,"Shell",V(.46,.51,.46),C(0,.14,0),0x526048,Enum.PartType.Ball)
+        for i=-1,1 do rod("Ring",0,.14+i*.095,0,.03,.465,ink,R(0,0,math.pi/2)) end
+        box("Lever",0,.417,.05,.16,.09,.37,steel) box("Cap",0,.326,.22,.15,.28,.05,steel,R(.26,0,0))
+    else
+        local short=k=="snub" or k=="prism"
+        box("Grip",0,.03,0,.21,.65,.31,k=="snub" and tan or ink,R(-.22,0,0))
+        box("Guard",0,.09,-.29,.125,.043,.4,steel) box("Bow",0,.195,-.48,.125,.23,.04,steel)
+        if short then
+            local sn=k=="snub" len=sn and .88 or 1.16
+            box("Frame",0,.32,-.32,.24,.14,1.04,sn and bright or steel)
+            if sn then
+                rod("Cylinder",0,.43,-.29,.43,.42,steel)
+                for i=1,6 do local u=i*math.pi/3 rod("Flute",.2*math.cos(u),.43+.2*math.sin(u),-.30,.25,.041,bright) end
+                rod("Barrel",0,.53,-.695,.39,.2,bright) y=.53
+                box("Spur",0,.51,.18,.1,.23,.11,steel,R(.5,0,0))
+            else
+                rod("Inset",0,y,-.55,1.19,.15,bright)
+                for _,q in ipairs({-1,1}) do
+                    box("Slide",q*.09,y,-.47,.07,.19,1.35,ink)
+                    for i=0,5 do box("Rib",q*.13,y,.13-i*.045,.015,.15,.019,steel,R(.2,0,0)) end
+                end
+            end
+        elseif k=="rocket" then
+            y=.58 len=2.45
+            rod("Spine",0,y,0,3.8,.31,0x4c5844) rod("Shroud",0,y,.82,1.3,.375,tan)
+            for _,z in ipairs({-1.77,-.32,.19,1.49,1.81}) do rod("Ring",0,y,z,.1,.42,ink) end
+            Atelier.attach(t,h,"Nose",V(.53,.53,.98),C(0,y,-1.96),0x686947,Enum.PartType.Ball)
+            box("Rest",0,.21,-.78,.2,.59,.22,ink)
+        else
+            local belt=k=="belt" local drum=k=="six" local tube=k=="tube"
+            len=belt and 3.48 or tube and 1.79 or drum and 2.03 or 3.65
+            box("Stock",0,.32,.78,.28,.33,1.31,tube and tan or ink,R(.065,0,0))
+            box("Pad",0,.245,1.44,.32,.52,.11,steel)
+            box("Bridge",0,y,-.37,.32,.32,1.25,steel)
+            rod("Tube",0,y,-len*.55,len*.92,(drum or tube) and .39 or .15,ink)
+            if drum then
+                rod("Carousel",0,.318,-.8,.87,.82,ink)
+                for i=1,6 do local u=i*math.pi/3 rod("Chamber",.315*math.sin(u),.318+.315*math.cos(u),-.8,.75,.266,steel) end
+                box("Support",0,.065,-1.5,.17,.54,.2,ink)
+            elseif tube then box("Fore",0,.29,-.92,.36,.25,.85,tan)
+            else
+                box("Feed",0,-.02,-.58,belt and .77 or .28,.72,.53,belt and 0x4a5542 or ink)
+                box("Cowl",0,.42,-1.45,.32,.27,1.15,belt and tan or steel)
+                for i=1,9 do box("Vent",0,.44,-.91-i*.106,.33,.083,.061,ink) end
+                if belt then
+                    for i=0,6 do rod("Link",-.19-i*.069,.43-i*i*.014,-.51,.35,.069,0xbc9454) end
+                    for _,q in ipairs({-1,1}) do rod("Leg",q*.135,.27,-2.36,1.14,.056,ink) end
+                else rod("Optic",0,.82,-.45,1.28,.22,ink) box("Mount",0,.65,-.45,.17,.19,.59,ink) end
+            end
+        end
+        rod("Bore",0,y,-len,.05,short and .088 or .145,0x101115)
+        box("Sight",0,y+.142,-len+.12,.059,.128,.073,bright)
+    end
+    local m=Instance.new("Attachment") m.Name="Muzzle" m.Position=V(0,y,-len) m.Parent=h
+    local f=Instance.new("PointLight") f.Name="Flash" f.Range=9 f.Brightness=0 f.Parent=m
+    t:SetAttribute("Real",true)
+    return tag(t,k)
+end
+function Atelier.style(pr,c)
+    if not c then return end
+    local old=c:FindFirstChild("NYDStyle")
+    if old then old:Destroy() end
+    local bag=Instance.new("Folder") bag.Name="NYDStyle" bag.Parent=c
+    local function wear(b,x,y,z,w,h,d,col,sh)
+        if not b then return end
+        local dim=Vector3.new(w*b.Size.X,h*b.Size.Y,d*b.Size.Z)
+        Atelier.attach(bag,b,"Atelier",dim,CFrame.new(x*b.Size.X,y*b.Size.Y,z*b.Size.Z),col,sh,Enum.Material.Fabric)
+    end
+    for _,r in ipairs(Atelier.styles) do
+        if pr.owned[r.id] and pr.gear[r.slot]==r.id then
+            local col=r.color local head=c:FindFirstChild("Head")
+            if r.slot=="style1" then
+                local b=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
+                for _,n in ipairs({"UpperTorso","LowerTorso","Torso","LeftUpperArm","RightUpperArm","LeftLowerArm","RightLowerArm","Left Arm","Right Arm"}) do
+                    wear(c:FindFirstChild(n),0,0,0,1.06,1.025,1.09,col)
+                end
+                wear(b,0,0,-.556,.025,1,.028,0xc2b7a3)
+                wear(b,.25,.135,-.557,.235,.145,.035,0x171f2e)
+                wear(b,.25,.16,-.58,.18,.03,.02,0xf5c777)
+            elseif r.slot=="style2" then
+                for _,n in ipairs({"LeftUpperLeg","RightUpperLeg","LeftLowerLeg","RightLowerLeg","Left Leg","Right Leg"}) do
+                    wear(c:FindFirstChild(n),0,0,0,1.055,1.015,1.075,col)
+                end
+            elseif r.slot=="style3" then
+                wear(head,0,.41,0,1.04,.68,1.18,col,Enum.PartType.Ball)
+                wear(head,0,.32,-.48,.89,.075,.68,col)
+            else
+                for _,q in ipairs({-1,1}) do wear(head,q*.19,.035,-.493,.35,.195,.065,col) end
+                wear(head,0,.05,-.51,.13,.035,.038,0xab9a73)
+            end
+        end
+    end
+end
+function Atelier.sync(t,r)
+    t:SetAttribute("Rounds",r.clip) t:SetAttribute("Stock",r.stock)
+end
+function Atelier.changed(p,pr)
+    pr.rev+=1 dirty[p]=true
+end
+function Atelier.bind(t,p,k)
+    local pr=profile[p]
+    if not pr then return t end
+    local w=Atelier.tune(pr,k)
+    if w.melee then return t end
+    for _,a in ipairs({"Reload","Mag","Spread","Rate","Range","Kick","Scope","Heat","Cool"}) do t:SetAttribute(a,w[string.lower(a)]) end
+    t:SetAttribute("Arc",w.arc)
+    t:SetAttribute("Long",not ({makarov=1,prism=1,taser=1,pistol=1,m1911=1,snub=1,grenade=1})[k])
+    local h=t:FindFirstChild("Handle")
+    local function on(m) return Atelier.active(pr,k,m) end
+    if h then
+        local C,V=CFrame.new,Vector3.new
+        if on("heavy") or on("drum") then
+            if k=="saiga" or k=="thompson" then
+                local d=on("heavy") and .94 or .68
+                Atelier.attach(t,h,"Drum",V(.52,d,d),C(0,-.17,-.69),0x21242a,Enum.PartType.Cylinder)
+                Atelier.attach(t,h,"Hub",V(.55,d*.54,d*.54),C(0,-.17,-.69),0x494e58,Enum.PartType.Cylinder)
+            else
+                Atelier.attach(t,h,"Extension",V(.24,.32,.29),C(0,-.46,t:GetAttribute("Long") and -.53 or .05),0x202129)
+            end
+        end
+        if on("grip") then Atelier.attach(t,h,"Support",V(.16,.47,.21),C(0,.026,-1.13),0x22232b) end
+        local muzzle=t:FindFirstChild("Muzzle",true)
+        if on("brake") and muzzle then Atelier.attach(t,h,"Brake",V(.29,.19,.19),C(muzzle.Position)*CFrame.Angles(0,math.pi/2,0),0x646571,Enum.PartType.Cylinder) end
+        if on("ice") or on("copper") then
+            for _,b in ipairs(t:GetChildren()) do if b:IsA("BasePart") and b~=h and b.Size.Magnitude>.46 then
+                b.Color=on("ice") and Color3.fromRGB(182,207,225) or Color3.fromRGB(194,115,74)
+                b.Material=Enum.Material.Metal
+            end end
+        end
+    end
+    Atelier.sync(t,Atelier.rounds(pr,k,w))
+    return t
+end
+function Atelier.reload(p,t)
+    local pr=profile[p] local k=t:GetAttribute("Kind")
+    if not pr or WEAPONS[k].melee or t:GetAttribute("LoadingUntil") then return end
+    local w=Atelier.tune(pr,k) local r=Atelier.rounds(pr,k,w)
+    if r.clip>=w.mag or r.stock<=0 then return end
+    local finish=workspace:GetServerTimeNow()+w.reload
+    t:SetAttribute("LoadingUntil",finish)
+    local con
+    con=t.AncestryChanged:Connect(function()
+        if t.Parent~=p.Character then con:Disconnect() t:SetAttribute("LoadingUntil",nil) end
+    end)
+    task.delay(w.reload,function()
+        con:Disconnect()
+        if t:GetAttribute("LoadingUntil")~=finish then return end
+        t:SetAttribute("LoadingUntil",nil)
+        if not t.Parent or t.Parent~=p.Character or profile[p]~=pr or not p:GetAttribute("OnFoot") then return end
+        local n=math.min(w.mag-r.clip,r.stock,w.shells and 1 or w.mag)
+        if n>0 then
+            r.clip+=n r.stock-=n Atelier.sync(t,r) Atelier.changed(p,pr)
+            if w.shells then Atelier.reload(p,t) end
+        end
+    end)
+end
+function Atelier.use(p,t,k,w,now)
+    local pr=profile[p]
+    if not pr then return false end
+    if w.melee then return true end
+    local r=Atelier.rounds(pr,k,w)
+    if r.clip<=0 then Atelier.reload(p,t) return false end
+    if t:GetAttribute("LoadingUntil") and not w.shells then return false end
+    local hot=math.max(0,(t:GetAttribute("Temp") or 0)-(now-(t:GetAttribute("TempAt") or now))*w.cool)
+    if hot>=1 or now<(t:GetAttribute("LockUntil") or 0) then return false end
+    hot+=w.heat
+    t:SetAttribute("TempAt",now) t:SetAttribute("Temp",hot)
+    if hot>=1 then t:SetAttribute("LockUntil",now+1.5) end
+    t:SetAttribute("LoadingUntil",nil)
+    r.clip-=1 Atelier.sync(t,r) Atelier.changed(p,pr)
+    if r.clip==0 then Atelier.reload(p,t) end
+    return true
+end
 local function fitMods(tool,kind,p)
     local pr=p and profile[p]
     if not pr or not tool then return tool end
     local muzzle=tool:FindFirstChild("Muzzle",true)
     local handle=tool:FindFirstChild("Handle")
-    local function own(mod) return pr.owned["mod_"..kind.."_"..mod] end
-    if own("drum") then tool:SetAttribute("Mag",math.floor((tool:GetAttribute("Mag") or 10)*1.5)) end
+    local function own(m) return Atelier.active(pr,kind,m) end
     if own("scope") then tool:SetAttribute("Scope",true) end
     if own("suppressor") and muzzle and handle then
         tool:SetAttribute("Kick",(tool:GetAttribute("Kick") or .02)*.7) tool:SetAttribute("Suppressed",true)
@@ -10805,9 +11119,10 @@ local function fitMods(tool,kind,p)
     end
     return tool
 end
-local function gun(kind,p)
+local function baseGun(kind,p)
+    if not WEAPONS[kind].asset then return Atelier.build(kind) end
     local kitTool=kitGun(kind)
-    if kitTool then return fitMods(kitTool,kind,p) end
+    if kitTool then return kitTool end
     if kind=="pistol" then return tag(pistol(),"pistol") end
     if WEAPONS[kind] and (WEAPONS[kind].melee or WEAPONS[kind].taser or not ({smg=1,shotgun=1,rifle=1,ak=1})[kind]) then
         -- Model not loaded yet: a plain stand-in keeps the weapon usable.
@@ -10870,6 +11185,11 @@ local function gun(kind,p)
     local flash=Instance.new("PointLight") flash.Name="Flash" flash.Color=Color3.fromRGB(255,190,110) flash.Range=16 flash.Brightness=0 flash.Parent=barrel
     return tag(tool,kind)
 end
+local function gun(kind,p)
+    local t=baseGun(kind,p)
+    if not p then return t end
+    return Atelier.bind(fitMods(t,kind,p),p,kind)
+end
 local function giveWeapon(p,kind)
     local backpack=p:FindFirstChild("Backpack")
     local c=p.Character
@@ -10880,6 +11200,10 @@ local function giveWeapon(p,kind)
 end
 local function arm(p,character)
     local backpack=p:WaitForChild("Backpack",10)
+    p:SetAttribute("InStore",false)
+    while p.Parent and p.Character==character and not profile[p] do task.wait(.1) end
+    if not p.Parent or p.Character~=character then return end
+    Atelier.style(profile[p],character)
     if backpack then
         for _,kind in ipairs(ORDER) do
             local pr=profile[p]
@@ -10971,23 +11295,77 @@ footRemote.OnServerEvent:Connect(function(p,op,arg)
         if stars(p)>0 then bust(p,"busted") end
     end
 end)
--- Shots are validated and traced on the server. No blood: grey sparks and dust only.
-armsRemote.OnServerEvent:Connect(function(p,op,origin,direction)
-    if op~="fire" or typeof(origin)~="Vector3" or typeof(direction)~="Vector3" then return end
+function Atelier.launch(p,c,w,origin,dir,params)
+    local pos=origin local v=dir*w.arc
+    if w.arc==68 then v+=Vector3.new(0,20,0) end
+    local time=0 local dist=0
+    local orb=Instance.new("Part") orb.Name="NYDArc" orb.Shape=Enum.PartType.Ball
+    orb.Size=Vector3.new(.36,.36,.36) orb.Color=Color3.fromRGB(254,182,89) orb.Material=Enum.Material.Neon
+    orb.CanCollide=false orb.CanTouch=false orb.CanQuery=false orb.Anchored=true orb.Position=pos orb.Parent=workspace
+    game:GetService("Debris"):AddItem(orb,5)
+    if stars(p)==0 then Wanted.add(p,1,"shots") end
+    shotEvent:Fire(p,origin,nil,origin+dir*6)
+    task.spawn(function()
+        local struck
+        while time<3 and dist<w.range do
+            local dt=math.min(.1,task.wait(.033))
+            local d=(v-Vector3.new(0,.5*w.drop*dt,0))*dt
+            time+=dt v-=Vector3.new(0,w.drop*dt,0) dist+=d.Magnitude
+            local hit=workspace:Raycast(pos,d,params)
+            pos=hit and hit.Position or pos+d orb.Position=pos
+            if hit then struck=hit.Instance pos+=hit.Normal*.16 break end
+        end
+        orb:Destroy()
+        if not p.Parent then return end
+        local seen={}
+        for _,b in ipairs(workspace:GetPartBoundsInRadius(pos,w.radius)) do
+            local m=b:FindFirstAncestorOfClass("Model")
+            local h=m and m:FindFirstChildOfClass("Humanoid")
+            local r=h and m:FindFirstChild("HumanoidRootPart")
+            if r and h.Health>0 and not seen[m] and not Players:GetPlayerFromCharacter(m) then
+                seen[m]=true
+                local diff=r.Position-pos
+                local block=workspace:Raycast(pos,diff,params)
+                if (not block or block.Instance:IsDescendantOf(m)) and diff.Magnitude<w.radius then
+                    m:SetAttribute("LastHit",diff/math.max(diff.Magnitude,.1))
+                    h:TakeDamage(w.damage*(1-(diff.Magnitude/w.radius)^2))
+                    if h.Health<=0 and m:GetAttribute("Police") then Wanted.add(p,1,"cop") end
+                end
+            end
+        end
+        shotEvent:Fire(p,origin,struck,pos)
+        armsRemote:FireAllClients("blast",p.UserId,pos,w.radius)
+    end)
+end
+armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads)
+    if op~="fire" and op~="reload" then return end
     local c=p.Character
     local root,h=rootOf(p)
     local tool=c and c:FindFirstChildWhichIsA("Tool")
-    local spec=tool and WEAPONS[tool:GetAttribute("Kind") or ""]
-    if not (root and h and spec and h.Health>0 and p:GetAttribute("OnFoot")) then return end
-    local now=os.clock()
-    if now-(shotAt[p] or 0)<spec.rate*.75 then return end
-    shotAt[p]=now
-    if (origin-root.Position).Magnitude>14 or direction.Magnitude<.5 then return end
+    local k=tool and tool:GetAttribute("Kind")
+    if not (root and h and WEAPONS[k] and profile[p] and h.Health>0 and p:GetAttribute("OnFoot")) then return end
+    if op=="reload" then
+        local pr=profile[p]
+        if (pr.lastRequest or -9)+.2<os.clock() then pr.lastRequest=os.clock() Atelier.reload(p,tool) end
+        return
+    end
+    if p:GetAttribute("InStore") or typeof(origin)~="Vector3" or typeof(direction)~="Vector3" then return end
+    if not ((origin-root.Position).Magnitude<=14 and direction.Magnitude>=.5 and direction.Magnitude<2) then return end
+    local now=workspace:GetServerTimeNow()
+    if now<(shotAt[p] or 0)-.025 then return end
+    local spec=Atelier.tune(profile[p],k)
+    if not Atelier.use(p,tool,k,spec,now) then return end
+    shotAt[p]=math.max(now-.018,shotAt[p] or 0)+spec.rate
     if spec.melee then
         -- Baton / chainsaw: everything within reach in a frontal cone.
         local look=Vector3.new(direction.X,0,direction.Z)
         look=look.Magnitude>.01 and look.Unit or root.CFrame.LookVector
-        for _,m in ipairs(workspace:GetDescendants()) do
+        local checked={}
+        for _,piece in ipairs(workspace:GetPartBoundsInRadius(root.Position,spec.range+2)) do
+            local model=piece:FindFirstAncestorOfClass("Model")
+            local m=model and model:FindFirstChildOfClass("Humanoid")
+            if not m or checked[m] then continue end
+            checked[m]=true
             if m:IsA("Humanoid") and m.Health>0 and m.Parent~=c and not Players:GetPlayerFromCharacter(m.Parent) then
                 local r=m.Parent:FindFirstChild("HumanoidRootPart")
                 if r then
@@ -11008,10 +11386,15 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction)
     params.FilterType=Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances={c}
     local base=direction.Unit
+    local eye=root.Position+Vector3.new(0,1.45,0)
+    local occluded=workspace:Raycast(eye,origin-eye,params)
+    if occluded then origin=eye end
+    if spec.arc then Atelier.launch(p,c,spec,origin,base,params) return end
+    if ads==true then spec.spread*=.62 end
     local rng=Random.new()
     for i=1,spec.pellets do
         local dir=base
-        if spec.pellets>1 then
+        if spec.spread>0 then
             dir=(base+Vector3.new(rng:NextNumber(-1,1),rng:NextNumber(-1,1),rng:NextNumber(-1,1))*spec.spread).Unit
         end
         local result=workspace:Raycast(origin,dir*spec.range,params)
@@ -11037,7 +11420,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction)
             end
         end
         shotEvent:Fire(p,origin,part,hitPos)
-        armsRemote:FireAllClients(spec.taser and "taser" or "shot",p.UserId,origin,hitPos,part~=nil,struck,i>1)
+        armsRemote:FireAllClients(spec.taser and "taser" or "shot",p.UserId,origin,hitPos,part~=nil,struck,i>1,tool:GetAttribute("Suppressed"))
     end
     if stars(p)==0 then Wanted.add(p,1,"shots") end
 end)
@@ -11366,6 +11749,39 @@ do
     end
     local function note(p,text) footRemote:FireClient(p,"note",text) end
     local function move(p,cf) local root=rootOf(p) if root and not root.Anchored then root.AssemblyLinearVelocity=Vector3.zero root.CFrame=cf end end
+    -- Outdoor boutique, independent of streamed client facades.
+    do
+        local front=CFrame.new(-10256,0,1126)
+        local function stage(x,y,z,w,h,d,c,mat,ghost)
+            return part(front*CFrame.new(x,y,z),Vector3.new(w,h,d),c,mat,{ghost=ghost})
+        end
+        local ink=rgb(24,28,40) local gold=rgb(244,194,111)
+        stage(0,5,.65,19,10,.4,ink,M.Slate)
+        stage(0,10.6,-1.7,20,.32,5,ink,M.Metal)
+        sign(stage(0,9,.2,18,2,.4,ink,M.Metal),Enum.NormalId.Front,"O R L E N   /   О Д Е Ж Д А",gold)
+        local kiosk=stage(0,3.8,0,4.6,7.6,.6,rgb(53,61,73),M.Glass)
+        sign(stage(0,4,-.37,4,1.3,.1,ink,M.Metal),Enum.NormalId.Front,"ПРИМЕРКА",gold)
+        for _,q in ipairs({-1,1}) do
+            stage(q*5.8,1,-.38,6.1,2,2,rgb(184,173,149),M.Marble)
+            stage(q*5.8,7.7,-.6,6,.1,.25,gold,M.Neon,true)
+            for i=-1,1 do
+                local x=q*5.8+i*1.93
+                local col=Color3.fromHex(string.format("%06x",Atelier.styles[i+2+(q==1 and 1 or 0)].color))
+                stage(x,4.85,-.54,1.25,2.1,.69,col,M.Fabric,true)
+                for _,j in ipairs({-1,1}) do
+                    stage(x+j*.78,4.92,-.54,.32,1.8,.51,col,M.Fabric,true)
+                    stage(x+j*.33,3,-.54,.58,1.9,.61,ink,M.Fabric,true)
+                end
+                stage(x,6.39,-.54,.87,1,.85,gold,M.SmoothPlastic,true)
+            end
+        end
+        prompt(kiosk,"Купить или переодеться","ORLEN • Ателье").Triggered:Connect(function(p)
+            local r,h=rootOf(p)
+            if r and h and h.Health>0 and p:GetAttribute("OnFoot") and (r.Position-kiosk.Position).Magnitude<=10 then
+                h:UnequipTools() armsRemote:FireClient(p,"catalog")
+            end
+        end)
+    end
     -- Street front: steel door, red neon sign, barred window.
     part(doorCF*CFrame.new(0,5.2,0),Vector3.new(7.6,10.4,.6),rgb(28,28,30),M.Metal)
     local door=part(doorCF*CFrame.new(0,5,-.35),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
@@ -11418,7 +11834,7 @@ do
     end)
     -- Goods: wall racks show every gun; counter displays sell them.
     -- Wall racks: two rows of real models, handguns and melee on top, long guns below.
-    local rows={{"pistol","m1911","makarov","taser","baton","chainsaw"},{"smg","thompson","shotgun","saiga","rifle","ak","tigr"}}
+    local rows={{"pistol","m1911","makarov","prism","snub","taser","grenade","baton","chainsaw"},{"smg","thompson","shotgun","saiga","rifle","ak","tigr"},{"polar","belt","tube","rocket","six"}}
     local function waitShelf()
         local f=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
         local t0=os.clock()
@@ -11435,8 +11851,8 @@ do
             end
             m.PrimaryPart=m:FindFirstChild("Handle")
             m.Parent=model
-            local x=(i-(#list+1)/2)*(r==1 and 5 or 4.7)
-            if m.PrimaryPart then m:PivotTo(at(x,r==1 and 9.6 or 6.2,-D/2+.9)*CFrame.Angles(0,math.pi/2,0)) end
+            local x=(i-(#list+1)/2)*(r==1 and 3.65 or r==3 and 6.3 or 4.7)
+            if m.PrimaryPart then m:PivotTo(at(x,r==1 and 10.85 or r==3 and 5.26 or 8.25,-D/2+.9)*CFrame.Angles(0,math.pi/2,0)) end
             show:Destroy()
         end
     end
@@ -11482,25 +11898,25 @@ do
     local okR,Reg=pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Region")) end)
     if ok and okR and NY and NY.patrolLots then
         local roofs=Instance.new("Folder") roofs.Name="NYDRoofs" roofs.Parent=workspace
-        local start=Reg.places and Reg.places[1] and Reg.places[1].start or {x=-10500,z=460}
-        local list={}
-        for i,lot in ipairs(NY.patrolLots) do
-            local x,z,angle,w,d,h=table.unpack(lot)
-            if not (Reg.byLot and Reg.byLot[i]) and i~=144 and i~=145 and i~=146 and i~=147 and h<=220 then
-                local wx=Reg.origin+x
-                list[#list+1]={i=i,dist=(wx-start.x)^2+(z-start.z)^2,t=CFrame.new(wx,0,z)*CFrame.Angles(0,angle*math.pi/2,0),w=w,d=d,h=h}
-            end
-        end
-        table.sort(list,function(a,b) return a.dist<b.dist end)
+        local list=NY.roofs(Reg)
         local function make(L)
+            L.h+=1.17
             local door=Instance.new("Part")
             door.Anchored=true door.Size=Vector3.new(4.6,8,.3) door.Color=Color3.fromRGB(60,64,70) door.Material=Enum.Material.DiamondPlate
-            door.CFrame=L.t*CFrame.new(L.w/2-7,4,-.45) door.Parent=roofs
+            door.CFrame=L.t*CFrame.new(L.w/2-7,4,-6.2) door.Parent=roofs
+            local recess=Instance.new("Part")
+            recess.Size=Vector3.new(5.3,8.35,6.1) recess.Material=Enum.Material.Concrete
+            recess.Color=Color3.fromRGB(90,95,101) recess.Anchored=true
+            recess.CFrame=door.CFrame*CFrame.new(0,.14,3.2) recess.Parent=roofs
             local sign=Instance.new("SurfaceGui") sign.Face=Enum.NormalId.Front sign.LightInfluence=0
             local t=Instance.new("TextLabel") t.Size=UDim2.new(1,0,.22,0) t.BackgroundColor3=Color3.fromRGB(30,120,70) t.TextScaled=true
             t.Font=Enum.Font.GothamBold t.TextColor3=Color3.new(1,1,1) t.Text="НА КРЫШУ" t.Parent=sign sign.Parent=door
             local up=Instance.new("ProximityPrompt") up.ActionText="Подняться на крышу" up.ObjectText="Служебная лестница"
             up.HoldDuration=.4 up.MaxActivationDistance=8 up.RequiresLineOfSight=false up.Parent=door
+            local slab=Instance.new("Part")
+            slab.Name="RoofDeck" slab.Size=Vector3.new(L.w,.35,L.d)
+            slab.Material=Enum.Material.Concrete slab.Color=Color3.fromRGB(105,107,115)
+            slab.Anchored=true slab.CFrame=L.t*CFrame.new(0,L.h-.14,L.d/2) slab.Parent=roofs
             local hut=Instance.new("Part")
             hut.Anchored=true hut.Size=Vector3.new(7,8,6) hut.Color=Color3.fromRGB(150,146,138) hut.Material=Enum.Material.Concrete
             hut.CFrame=L.t*CFrame.new(L.w/2-9,L.h+4,8) hut.Parent=roofs
@@ -11510,7 +11926,7 @@ do
             local down=Instance.new("ProximityPrompt") down.ActionText="Спуститься" down.ObjectText="Служебная лестница"
             down.HoldDuration=.3 down.MaxActivationDistance=8 down.RequiresLineOfSight=false down.Parent=exit
             -- Low parapet so the roof edge reads clearly (the roof itself is the building's collision top).
-            for _,e in ipairs({{0,L.d,L.w,.6},{0,0,L.w,.6}}) do
+            for _,e in ipairs({{0,L.d,L.w,.6},{0,0,L.w,.6},{-L.w/2,L.d/2,.6,L.d},{L.w/2,L.d/2,.6,L.d}}) do
                 local wall=Instance.new("Part") wall.Anchored=true wall.Size=Vector3.new(e[3],2.2,e[4])
                 wall.Color=Color3.fromRGB(120,116,110) wall.Material=Enum.Material.Concrete
                 wall.CFrame=L.t*CFrame.new(0,L.h+1.1,e[2]) wall.Parent=roofs
@@ -11519,71 +11935,140 @@ do
                 local root=rootOf(p)
                 if not p:GetAttribute("OnFoot") or not root or (root.Position-door.Position).Magnitude>12 then return end
                 root.AssemblyLinearVelocity=Vector3.zero
-                root.CFrame=hut.CFrame*CFrame.new(0,0,-6)*CFrame.Angles(0,math.pi,0)
+                root.CFrame=hut.CFrame*CFrame.new(0,0,-6.5)*CFrame.Angles(0,math.pi,0)
             end)
             down.Triggered:Connect(function(p)
                 local root=rootOf(p)
                 if not root or (root.Position-exit.Position).Magnitude>12 then return end
                 root.AssemblyLinearVelocity=Vector3.zero
-                root.CFrame=door.CFrame*CFrame.new(0,0,-4)*CFrame.Angles(0,math.pi,0)
+                root.CFrame=door.CFrame*CFrame.new(0,0,-3.6)*CFrame.Angles(0,math.pi,0)
             end)
         end
-        for k=1,math.min(16,#list) do pcall(make,list[k]) end
+        for k=1,math.min(28,#list) do pcall(make,list[k]) end
     end
 end
 
--- ===== Gun store catalogue (Claude R38) =====
+-- Kiosk transactions. Catalogues are generated only on demand.
 _G.NYDWeapons=WEAPONS
+do
+local A=Atelier
+local aid={{id="vest",title="Лёгкая защита • 50",price=280,armor=50},{id="armor",title="Бронежилет • 100",price=500,armor=100},{id="medkit",title="Аптечка",price=150}}
+local function location(p)
+    local r,h=rootOf(p)
+    if not r or not h or h.Health<=0 or not p:GetAttribute("OnFoot") then return end
+    if p:GetAttribute("InStore") and (r.Position-Vector3.new(-10287,424,1159.8)).Magnitude<=13 then return "arms",h end
+    if (r.Position-Vector3.new(-10256,4,1126)).Magnitude<=11 then return "look",h end
+end
+local function pack(pr,k,w,full)
+    local r=A.rounds(pr,k,w)
+    local n=math.min(math.max(0,w.limit-r.stock),full and w.limit or w.pack)
+    return n,n*w.cost
+end
+local function owns(pr,k) return k=="pistol" or pr.owned[k]==true end
 function _G.NYDCatalog(p)
-    local pr=profile[p]
-    local list={}
-    for _,kind in ipairs(ORDER) do
-        local w=WEAPONS[kind]
-        local mods={}
-        if not w.melee and not w.taser then
-            for _,mod in ipairs({"suppressor","scope","drum"}) do
-                table.insert(mods,{id="mod_"..kind.."_"..mod,title=MODS[mod].title,price=MODS[mod].price,owned=pr and pr.owned["mod_"..kind.."_"..mod]==true})
+    local pr=profile[p] local mode=location(p)
+    if not mode or not pr then return end
+    local out={mode=mode,cash=pr.cash,items={},temporary=pr.readOnly}
+    if mode=="look" then
+        for _,s in ipairs(A.styles) do
+            local item=table.clone(s)
+            item.owned=pr.owned[s.id]==true item.active=pr.gear[s.slot]==s.id
+            table.insert(out.items,item)
+        end
+        return out
+    end
+    for _,a in ipairs(aid) do table.insert(out.items,{id=a.id,title=a.title,price=a.price,group="Снаряжение",supply=true}) end
+    for _,k in ipairs(ORDER) do
+        local w=A.tune(pr,k)
+        local e={id=k,title=w.title,price=w.price or 0,owned=owns(pr,k),mods={},damage=w.damage,mag=w.mag,rate=w.rate,reload=w.reload,
+            range=w.range,kick=w.kick,spread=w.spread,pellets=w.pellets,shells=w.shells,group=w.arc and "Спецсерия" or w.melee and "Ближний бой" or w.auto and "Автоматическое" or "Оружие"}
+        table.insert(out.items,e)
+        if w.melee or not e.owned then continue end
+        local r=A.rounds(pr,k,w)
+        e.clip=r.clip e.stock=r.stock e.limit=w.limit
+        for _,full in ipairs({false,true}) do
+            local n,price=pack(pr,k,w,full)
+            if n>0 and (not full or n>w.pack) then
+                table.insert(e.mods,{id=(full and "fill_" or "pack_")..k,title=(full and "До полного запаса" or "Упаковка").."  +"..n,price=price,desc="Запас "..r.stock.." / "..w.limit})
             end
         end
-        table.insert(list,{id=kind,title=w.title,price=w.price or 0,owned=kind=="pistol" or (pr and pr.owned[kind]==true),
-            damage=w.damage,rate=w.rate,mag=w.mag,melee=w.melee==true,mods=mods})
+        for _,m in ipairs(A.mods) do
+            local id="mod_"..k.."_"..m.m
+            if A.map[id] then
+                local title,desc=m.title,m.desc
+                if m.slot=="feed" then
+                    title=(k=="saiga" and "Барабан" or "Магазин").." • "..(m.m=="heavy" and 20 or A.ext[k])
+                    local preview={gear=table.clone(pr.gear),owned=table.clone(pr.owned)}
+                    preview.owned[id]=true preview.gear[k..m.slot]=id
+                    desc=string.format("Перезарядка %.2f с",A.tune(preview,k).reload)
+                end
+                table.insert(e.mods,{id=id,title=title,price=m.price,desc=desc,owned=pr.owned[id]==true,active=A.active(pr,k,m.m)})
+            end
+        end
     end
-    table.insert(list,{id="ammo",title="ПАТРОНЫ ДЛЯ ВСЕГО ОРУЖИЯ",price=250,consumable=true})
-    table.insert(list,{id="armor",title="БРОНЕЖИЛЕТ",price=500,consumable=true})
-    table.insert(list,{id="medkit",title="АПТЕЧКА",price=150,consumable=true})
-    return list
+    return out
+end
+local function buy(p,pr,id)
+    if pr.owned[id] then return true end
+    if not Economy.spend(p,PRICES[id],id) then return false end
+    pr.owned[id]=true publish(p) return true
+end
+local function toolFor(p,k)
+    for _,holder in ipairs({p.Character,p:FindFirstChild("Backpack")}) do
+        for _,t in ipairs(holder:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==k then return t end end
+    end
 end
 function _G.NYDArmsBuy(p,id)
-    if not p:GetAttribute("InStore") then return "away" end
-    local pr=profile[p]
-    local root,h=rootOf(p)
-    if not pr or not h then return "error" end
-    if id=="ammo" or id=="armor" or id=="medkit" then
-        local price=({ammo=250,armor=500,medkit=150})[id]
-        if not Economy.spend(p,price,id) then return "cash" end
-        if id=="ammo" then armsRemote:FireClient(p,"ammo")
-        elseif id=="armor" then local health=math.min(100,h.Health) h.MaxHealth=200 h.Health=health+100 p:SetAttribute("Armor",100)
-        else h.Health=math.max(h.Health,100) end
+    local mode,h=location(p) local pr=profile[p]
+    if not mode or not pr or #id>48 then return "away" end
+    if os.clock()<(pr.debounce or 0) then return "wait" end
+    pr.debounce=os.clock()+.18
+    if mode=="look" then
+        for _,s in ipairs(A.styles) do
+            if s.id==id then
+                if not buy(p,pr,id) then return "cash" end
+                if pr.gear[s.slot]==id then pr.gear[s.slot]=nil else pr.gear[s.slot]=id end
+                A.changed(p,pr) A.style(pr,p.Character) return true
+            end
+        end
+        return "error"
+    end
+    for _,a in ipairs(aid) do
+        if id==a.id then
+            local current=math.max(h.Health-100,0)
+            if (a.armor and current>=a.armor) or (not a.armor and h.Health>=100) then return "full" end
+            if not Economy.spend(p,a.price,id) then return "cash" end
+            if a.armor then h.MaxHealth=100+a.armor h.Health=100+a.armor p:SetAttribute("Armor",a.armor)
+            else h.Health=100 end
+            return true
+        end
+    end
+    local op,k=id:match("^(%a+)_(%w+)$")
+    if (op=="pack" or op=="fill") and WEAPONS[k] and not WEAPONS[k].melee and owns(pr,k) then
+        local w=A.tune(pr,k) local n,cost=pack(pr,k,w,op=="fill")
+        if n<1 then return "full" end
+        if not Economy.spend(p,cost,id) then return "cash" end
+        local r=A.rounds(pr,k,w) r.stock+=n
+        local t=toolFor(p,k) if t then A.sync(t,r) end
         return true
     end
-    local kind,mod=id:match("^mod_(%a+)_(%a+)$")
-    if kind and WEAPONS[kind] and MODS[mod] then
-        if not (kind=="pistol" or pr.owned[kind]) then return "gun" end
-        local result=pr.owned[id] and true or Economy.buy(p,id)
-        if result~=true then return result end
+    if A.map[id] then
+        local kind=id:match("^mod_(%w+)_")
+        if not owns(pr,kind) then return "gun" end
+        if not buy(p,pr,id) then return "cash" end
+        local slot=kind..A.map[id].slot
+        if pr.gear[slot]==id then pr.gear[slot]=nil else pr.gear[slot]=id end
+        A.changed(p,pr)
+        local t=toolFor(p,kind)
+        if t then t:Destroy() end
+        giveWeapon(p,kind)
+        return true
     elseif WEAPONS[id] then
-        if id~="pistol" and not pr.owned[id] then
-            local result=Economy.buy(p,id)
-            if result~=true then return result end
-        end
-        kind=id
-    else return "unknown" end
-    -- Hand out the (re)built weapon with its upgrades.
-    for _,holder in ipairs({p:FindFirstChild("Backpack"),p.Character}) do
-        if holder then for _,t in ipairs(holder:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==kind then t:Destroy() end end end
+        if not owns(pr,id) and not buy(p,pr,id) then return "cash" end
+        giveWeapon(p,id) return true
     end
-    giveWeapon(p,kind)
-    return true
+    return "error"
+end
 end
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
@@ -11636,6 +12121,148 @@ pcall(readSettings)
 local R=module("Region")
 local D=module("Dynamics")
 local Motors=module("Motors")
+-- Shared kit schema so wheels, glass, paint and hit zones use the existing driver rig.
+do
+local C,V,R=CFrame.new,Vector3.new,CFrame.Angles
+local specs={
+    {"felsen","KELDRIN","FJORD 62",89000,235,41,1.01,5.08,1.50,7,5.95,6.65,8.48,"4.4 V8 • AWD"},
+    {"sundra","ASERU","SUNDRA VX",76000,211,36,.99,5.39,1.43,6,6.04,6.37,8.94,"3.5 V6 • AWD"},
+    {"warden","MORVIK","BASTION 4",185000,172,26,.95,5.12,1.71,3,6.43,6.88,8.78,"6.7 TD • 4×4"}
+}
+local cache,library={},{}
+for i,k in ipairs(specs) do
+    local id,title,series,price,top,accel,grip,axle,rad,color,eye,roof,len,kind=table.unpack(k)
+    local s=table.clone(Motors[3])
+    s.name=string.upper(id) s.title=title s.series=series s.kind=kind s.price=price s.id=id s.asset=id s.color=color
+    s.top=top s.accel=accel s.grip=grip s.slide=.94 s.axle=axle s.rad=rad s.rim=rad*.69 s.track=i==3 and 3.19 or 3.03
+    s.eye=eye-.41 s.seat=.62 s.belly=i==3 and 1.24 or .97 s.utility=i s.tone=({.79,.93,.61})[i]
+    s.red=({6600,6200,4600})[i] s.gears={}
+    for j,f in ipairs({.19,.33,.47,.59,.72,.83,.92,1}) do s.gears[j]=math.floor(top*f) end
+    s.hull={{-len,3.15,3.44,3.64},{-axle,3.56,3.94,4},{-2.7,3.52,4.14,4.1},{2,3.54,4.06,4},{axle,3.57,4.06,4.1},{len,3.38,4,4}}
+    s.roof={{-3.1,4,3.21},{-1.6,roof,2.95},{len-1,roof,2.97},{len,4,3.1}}
+    s.high=roof s.len=len
+    table.insert(Motors,s) library[id.."_skin"]=s
+end
+local function build(s)
+    local kit={body={},wheels={FR={},FL={},RR={},RL={}},name=s.asset.."_skin"}
+    local shape=Enum.PartType.Cylinder
+    local function put(cat,x,y,z,w,h,d,r,hex,cyl,set)
+        local p=Instance.new("Part") p.Name="Panel_"..cat p.Anchored=true
+        if cyl then p.Shape=shape end
+        local size=V(w,h,d) p.Size=size
+        local e={part=p,cf=C(x,y,z)*(r or C()),cat=cat,color=hex or 0x252932,size=size}
+        table.insert(set or kit.body,e)
+    end
+    local function disc(cat,x,y,z,thick,d,col,r,set)
+        put(cat,x,y,z,thick,d,d,r,col,true,set)
+    end
+    local i,L,H=s.utility,s.len,s.high
+    local long=i==2 local guard=i==3
+    local B=guard and 4.65 or 4.04
+    local W=guard and 3.67 or 3.48
+    local f=long and -3.32 or -2.72
+    local slope=long and 1.67 or guard and 1.23 or .69
+    local post=f+slope
+    local tail=L-(long and 1.35 or .5)
+    local dark,alloy,leather=0x141721,0xb0b6bb,0x754533
+    put("K",0,s.belly+.32,0,5.43,.57,L*2-.65)
+    put("P",0,B-.51,-(L-f)/2,2*W-.28,.91,L+f-.05,R(-.039,0,0))
+    put("P",0,B-.12,-(L-f)/2,W*1.44,.245,L+f-.55,R(-.052,0,0))
+    put("K",0,2.52,-L+.04,2*W-.21,1.91,.37)
+    put("K",0,1.51,-L,2*W,.72,.68)
+    put("C",0,1.33,-L-.35,4.4,.31,.16,nil,alloy)
+    put("P",0,2.63,L-.15,2*W-.19,B-1.31,.43)
+    put("K",0,1.25,L,2*W,.54,.67)
+    put("P",0,H,(post+tail)/2,2*W-.69,.23,tail-post+.38)
+    put("I",0,2.03,(L+f)/2,2*W-.45,.22,L-f)
+    put("G",0,(B+H)/2,f+slope/2,2*W-.81,math.sqrt((H-B)^2+slope^2),.12,R(math.atan(slope/(H-B)),0,0))
+    local rake=L-tail
+    put("G",0,(H+B)/2,L-rake/2,2*W-.81,math.sqrt((H-B)^2+rake^2),.14,R(-math.atan(rake/(H-B)),0,0))
+    put("I",0,B-.26,f+.72,W*2-.7,.65,1.46)
+    put("X",0,B+.12,f+1.4,1.39,.76,.13,nil,0x374e68)
+    disc("K",-1.22,B,f+1.88,.16,1.09,dark,R(0,math.pi/2,0))
+    for j=0,guard and 9 or 5 do
+        if guard then put("C",(j-4.5)*.381,2.71,-L-.195,.13,1.55,.14,nil,0x596068)
+        else put(long and "C" or "K",0,2.03+j*.27,-L-.204,long and 4.48 or 3.92,.109,.13,nil,alloy) end
+    end
+    if i==1 then
+        disc("T",0,3.25,L+.55,.92,3.03,dark,R(0,math.pi/2,0))
+        disc("P",0,3.25,L+1.045,.22,2.76,alloy,R(0,math.pi/2,0))
+        disc("C",0,3.25,L+1.18,.06,1.04,alloy,R(0,math.pi/2,0))
+    elseif long then
+        put("P",0,H-.06,tail+.4,6.47,.19,1.18)
+        put("R",0,B-.46,L+.1,5.63,.105,.1)
+    else
+        disc("K",0,H+.21,2.44,.26,3.15,dark,R(0,0,math.pi/2))
+        put("K",0,H+.33,2.44,2.12,.09,.13)
+        for j=1,5 do put("K",0,B+.08,-4-j*.6,2.66,.17,.27) end
+    end
+    for _,q in ipairs({-1,1}) do
+        local a=s.axle local r=s.rad+.16
+        local start=a-r local outer=a+r
+        put("P",q*(W-.27),(B+2*r)/2,0,.49,B-2*r+.1,L*2-.26)
+        put("P",q*(W-.27),(s.belly+B)/2,0,.43,B-s.belly,2*start)
+        put("K",q*W,s.belly+.11,0,.54,.17,2*start)
+        put("C",q*(W+.21),s.belly+.22,0,.083,.086,2*start,nil,alloy)
+        put("P",q*(W-.39),(H+B)/2,f+slope/2,.27,math.sqrt((H-B)^2+slope^2)+.18,.31,R(math.atan(slope/(H-B)),0,0))
+        put("P",q*(W-.39),(H+B)/2,L-rake/2,.29,math.sqrt((H-B)^2+rake^2)+.19,.49,R(-math.atan(rake/(H-B)),0,0))
+        put("K",q*(W-.27),H+.19,(tail+post)/2,.16,.17,tail-post-.73)
+        local limits={post,1.49,4.77,tail}
+        for j=1,3 do
+            local z,z2=limits[j],limits[j+1]
+            put(guard and "P" or "G",q*(W-.36),(H+B)/2,(z+z2)/2,.14,H-B,z2-z)
+            if guard then put("G",q*(W-.245),B+1.16,(z+z2)/2,.12,.68,z2-z-.38) end
+            put("K",q*(W-.32),(H+B)/2,z,.17,H-B,.24)
+            if j<3 then
+                put("K",q*(W-.034),B-.45,z2-.65,.15,.13,.86)
+                put("K",q*(W-.045),B-1.05,z,.032,2.06,.044)
+                put("I",q*1.54,2.58,(z+z2)/2,1.79,.55,1.76)
+                put("X",q*1.54,3.49,z2-.29,1.69,2.08,.46,R(.12,0,0),leather)
+                put("I",q*1.54,4.73,z2-.21,1.02,.73,.47)
+            end
+        end
+        put("K",q*(W-.074),B+.04,(L+f)/2,.22,.14,L-f)
+        put("P",q*(W+.39),B+.32,post+.05,.94,.58,.41)
+        put("C",q*(W+.4),B+.32,post+.28,.69,.38,.07,nil,alloy)
+        if i==1 then
+            disc("C",q*2.59,2.87,-L-.21,.19,1.05,alloy,R(0,math.pi/2,0))
+            disc("L",q*2.59,2.87,-L-.32,.06,.82,alloy,R(0,math.pi/2,0))
+        else
+            for j=1,3 do put("L",q*(2.14+j*.33),3,-L-.214,.29,guard and .54 or .29,.14) end
+            put("L",q*3.22,2.65,-L-.215,.11,.59,.14)
+        end
+        put("A",q*2.87,2.14,-L-.212,.79,.146,.14)
+        for j=1,3 do put("R",q*(W-.63),2.21+j*.325,L+.094,.77,.247,.12) end
+        for _,n in ipairs({-1,1}) do
+            local z=n*a
+            put("P",q*(W-.26),(B+s.belly)/2,n*(L+outer)/2,.44,B-s.belly,L-outer)
+            for j=0,10 do
+                local angle=j*math.pi/10
+                put(guard and "K" or "P",q*(W-.13),s.rad+r*math.sin(angle),z+r*math.cos(angle),.64,.58,.34,R(angle,0,0))
+            end
+            local set=kit.wheels[(n<0 and "F" or "R")..(q<0 and "L" or "R")]
+            local x=q*s.track local y=s.rad
+            disc("T",x,y,z,1.01,2*y,dark,nil,set)
+            disc("M",x+q*.501,y,z,.135,s.rim*1.96,alloy,nil,set)
+            disc("K",x+q*.571,y,z,.08,s.rim*1.69,dark,nil,set)
+            local spokes=({5,8,6})[i]
+            for j=1,spokes do
+                local u=j*math.pi*2/spokes
+                put("M",x+q*.632,y+.54*math.cos(u),z+.54*math.sin(u),.14,s.rim*.74,.16,R(u,0,0),alloy,false,set)
+            end
+            disc("C",x+q*.714,y,z,.125,.51,alloy,nil,set)
+        end
+    end
+    return kit
+end
+local lookup=G.kit
+function G.kit(name)
+    if not library[name] then return lookup(name) end
+    if not cache[name] then cache[name]=build(library[name]) end
+    return cache[name]
+end
+end
+
 local Cars=module("Coachwork")
 local UI=module("Display")
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
@@ -12314,7 +12941,7 @@ local function view(dt,cf,body)
         local width=({.299,.25,.216})[G.distance]
         local range=far and 33.2 or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
         range=math.max(15.8,range+v.pitch*8)
-        local height=(far and 12.7 or 5.84)+(spec.name=="NORD" and .47 or 0)
+        local height=(far and 12.7 or 5.84)+(spec.utility and 1.65 or 0)+(spec.name=="NORD" and .47 or 0)
         pos=frame*V(-v.roll*9,height+.3*velocity+v.pitch*6,range)
         target=frame*V(0,1.08,-31)
         up=frame*V(v.roll*.28,1,0)-frame.Position
@@ -12348,7 +12975,7 @@ local armsRemote=root:WaitForChild("Arms",30)
 local StreetBank="rbxassetid://126947639420129"
 local Peds=module("Peds")
 local aimTouches={}
-local street={on=false,cops={},stars=0,seenAt=0,bustTimer=0,shotAt=0,spawnAt=0,ammo=12,reloadUntil=0,aiming=false,hitFlash=0}
+local street={on=false,cops={},stars=0,seenAt=0,bustTimer=0,shotAt=0,spawnAt=0,reloadUntil=0,aiming=false,hitFlash=0}
 local controlsRef
 task.spawn(function()
     local pm=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",15)
@@ -12421,7 +13048,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R38" versionTag.Parent=hud
+versionTag.Text="NYD R39" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -12446,7 +13073,7 @@ local function character()
     return c,c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid")
 end
 -- Any gun from the server arsenal (tools carry their spec as attributes).
-local ORDER={"pistol","m1911","makarov","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","baton","chainsaw"}
+local ORDER={"pistol","makarov","m1911","prism","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","tube","six","rocket","baton","chainsaw"}
 local function arsenal()
     local list={}
     local bp=player:FindFirstChild("Backpack")
@@ -12460,12 +13087,11 @@ local function pistolTool()
     local c=player.Character
     local held=c and c:FindFirstChildWhichIsA("Tool")
     if held and not held:GetAttribute("Kind") then held=nil end
-    local list=arsenal()
-    return held,list.pistol
+    return held
 end
 -- Q / ОРУЖИЕ: holster -> pistol -> SMG -> shotgun -> rifle -> holster (skipping guns you do not own).
 local function toggleGun()
-    if not street.on then return end
+    if not street.on or street.menu then return end
     local _,_,h=character()
     if not h then return end
     local held=pistolTool()
@@ -12505,10 +13131,11 @@ local function impact(hitPos,normal,hitPart)
     end
 end
 -- A bright streak that actually travels from the muzzle to the target (~1100 studs/s).
-local function tracer(origin,hitPos,hit,normal,hitPart)
+local function tracer(origin,hitPos,hit,normal,hitPart,extra,quiet)
     local d=hitPos-origin
     local dist=d.Magnitude
     if dist<.2 then return end
+    if not extra then
     local holder=Instance.new("Part")
     holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2)
     holder.CFrame=CFrame.new(origin) holder.Parent=workspace
@@ -12516,7 +13143,7 @@ local function tracer(origin,hitPos,hit,normal,hitPart)
     -- Gunshot: the sharp onset of the heavy-crash recording, sped up into a crack, plus a short low thump.
     local function layer(at,len,vol,speed)
         local s=Instance.new("Sound")
-        s.SoundId="rbxassetid://93932483925239" s.Volume=vol s.PlaybackSpeed=speed
+        s.SoundId="rbxassetid://93932483925239" s.Volume=vol*(quiet and .22 or 1) s.PlaybackSpeed=speed
         s.RollOffMinDistance=20 s.RollOffMaxDistance=700
         s.Parent=holder
         local function go() s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(at,at+len) s:Play() end
@@ -12525,6 +13152,8 @@ local function tracer(origin,hitPos,hit,normal,hitPart)
     layer(0,.22,2.4,1.55+math.random()*.1)
     layer(13.08,.2,.9,.55)
     game:GetService("Debris"):AddItem(holder,1.2)
+    end
+    if extra and G.quality<3 then return end
     local len=math.min(5,dist)
     local p=Instance.new("Part")
     p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
@@ -12542,8 +13171,35 @@ local function tracer(origin,hitPos,hit,normal,hitPart)
     end)
 end
 if armsRemote then
-    armsRemote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck)
-        if op=="ammo" then street.reserve={} street.mags={} return end
+    armsRemote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck,extra,quiet)
+        if op=="blast" then
+            if (camera.CFrame.Position-origin).Magnitude>380 then return end
+            local flash=Instance.new("Part")
+            flash.Shape=Enum.PartType.Ball flash.Anchored=true flash.CanCollide=false flash.CanTouch=false flash.CanQuery=false
+            flash.Position=origin flash.Material=Enum.Material.Neon flash.Color=Color3.fromRGB(255,176,77)
+            flash.Size=Vector3.one flash.Transparency=.2 flash.Parent=workspace
+            tweens:Create(flash,TweenInfo.new(.33),{Size=Vector3.one*hitPos,Transparency=1}):Play()
+            game:GetService("Debris"):AddItem(flash,.5)
+            if G.quality>1 then impact(origin) end
+            if uid==player.UserId then
+                local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude
+                params.FilterDescendantsInstances={player.Character}
+                for _,a in ipairs(flow.cars) do
+                    if not a.obj or a.wreck then continue end
+                    local delta=a.obj:GetPivot().Position+Vector3.new(0,1.8,0)-origin
+                    if delta.Magnitude>hitPos+4 then continue end
+                    local obstruction=workspace:Raycast(origin,delta,params)
+                    if obstruction and not obstruction.Instance:IsDescendantOf(a.obj) then continue end
+                    a.guns=a.guns or {}
+                    a.guns.hp=(a.guns.hp or 16)-math.floor(21*math.max(0,1-math.max(0,delta.Magnitude-4)/hitPos))
+                    local target=obstruction and obstruction.Instance or a.obj.PrimaryPart
+                    if target then flow:shot(target,origin) end
+                end
+            end
+            pcall(mix.hit,mix,1.6)
+            pcall(Peds.panic,"blast",origin,workspace:GetServerTimeNow()+9)
+            return
+        end
         if op=="catalog" then if G.openCatalog then G.openCatalog() end return end
         if op=="melee" and typeof(uid)=="number" and typeof(origin)=="Vector3" then
             local a=Instance.new("Part") a.Anchored=true a.CanCollide=false a.CanQuery=false a.Transparency=1 a.Size=Vector3.new(.2,.2,.2)
@@ -12568,63 +13224,72 @@ if armsRemote then
             return
         end
         if op=="shot" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then
-            if uid~=player.UserId then tracer(origin,hitPos,hit) end
+            if uid~=player.UserId then tracer(origin,hitPos,hit,nil,nil,extra,quiet) end
             if struck and uid==player.UserId then street.hitFlash=os.clock()+.15 end
             if uid~=player.UserId then pcall(Peds.panic,"shot"..tostring(uid),origin,workspace:GetServerTimeNow()+8) end
         end
     end)
 end
--- Realistic ammo: a loaded magazine plus a limited reserve. Box magazines swap in one go (a partly used
--- magazine keeps its rounds in the reserve); the pump shotgun loads shell by shell and firing interrupts it.
-street.mags={} street.reserve={} street.reloadToken=0
-local function magOf(tool)
-    local k=tool:GetAttribute("Kind")
-    if street.mags[k]==nil then street.mags[k]=tool:GetAttribute("Mag") or 12 end
-    if street.reserve[k]==nil then street.reserve[k]=tool:GetAttribute("Reserve") or 60 end
+function street.release()
+    if street.ik then for _,a in ipairs(street.ik) do a:Destroy() end end
+    street.ik=nil street.lastTool=nil street.ads=0
+end
+function street.pose(hum,hrp,t,dt)
+    local melee=t:GetAttribute("Melee") or t:GetAttribute("Kind")=="grenade"
+    local long=t:GetAttribute("Long")
+    if t~=street.lastTool then
+        street.release() street.lastTool=t
+        local c=hum.Parent
+        street.ik={}
+        if not melee and c:FindFirstChild("RightHand") and c:FindFirstChild("RightUpperArm") then
+            local function chain(side,parent,off)
+                local hand=c:FindFirstChild(side.."Hand") local upper=c:FindFirstChild(side.."UpperArm")
+                if not hand or not upper or not parent then return end
+                local goal=Instance.new("Attachment") goal.Name="NYDHold" goal.Position=off goal.Parent=parent
+                local ik=Instance.new("IKControl")
+                ik.Name="NYD"..side ik.Type=Enum.IKControlType.Position ik.ChainRoot=upper ik.EndEffector=hand
+                ik.Target=goal ik.SmoothTime=.055 ik.Weight=0 ik.Priority=side=="Right" and 2 or 1 ik.Parent=hum
+                table.insert(street.ik,goal) table.insert(street.ik,ik)
+            end
+            chain("Right",hrp,Vector3.new(.65,1,-1.45))
+            chain("Left",t:FindFirstChild("Handle"),long and Vector3.new(-.07,.15,-1) or Vector3.new(-.15,-.04,-.08))
+        end
+    end
+    local aim=street.aiming and not melee and not t:GetAttribute("LoadingUntil")
+    street.ads+=( (aim and 1 or 0)-street.ads)*(1-math.exp(-dt*15))
+    local a=street.ads
+    if street.ik[1] and street.ik[1].Parent then
+        local lift=CFrame.Angles(street.pitch,0,0)
+        local d=long and 1.15 or 1.78
+        street.ik[1].Position=Vector3.new(.79-.36*a,.81+.32*a,0)+lift*Vector3.new(0,0,-d)
+        street.ik[2].Weight=a*.93
+        if street.ik[4] then street.ik[4].Weight=(long and .75 or 0)+(long and .24 or .97)*a end
+    end
+    return a
+end
+street.mags={} street.reserve={}
+local function magOf(t)
+    local k=t:GetAttribute("Kind")
+    street.mags[k]=t:GetAttribute("Rounds") or 0
+    street.reserve[k]=t:GetAttribute("Stock") or 0
+    street.reloadTime=t:GetAttribute("Reload") or 1
+    street.reloadUntil=os.clock()+((t:GetAttribute("LoadingUntil") or 0)-workspace:GetServerTimeNow())
+    street.reloadStart=street.reloadUntil-street.reloadTime
     return k
 end
 local function reload()
-    local held=pistolTool()
-    if not held or os.clock()<street.reloadUntil then return end
-    local k=magOf(held)
-    local full=held:GetAttribute("Mag") or 12
-    local time=held:GetAttribute("Reload") or 1.3
-    if street.mags[k]>=full then return end
-    if street.reserve[k]<=0 then ui:message("НЕТ ПАТРОНОВ  •  КУПИТЕ В LIBERTY ARMS",2,now) return end
-    street.reloadToken+=1
-    local token=street.reloadToken
-    if held:GetAttribute("Shells") then
-        street.reloadStart=os.clock() street.reloadUntil=os.clock()+time street.reloadTime=time
-        local function shell()
-            if token~=street.reloadToken or pistolTool()~=held then street.reloadUntil=0 return end
-            street.mags[k]+=1 street.reserve[k]-=1
-            if street.mags[k]<full and street.reserve[k]>0 then
-                street.reloadStart=os.clock() street.reloadUntil=os.clock()+time
-                task.delay(time,shell)
-            else street.reloadUntil=0 end
-        end
-        task.delay(time,shell)
-    else
-        street.reloadStart=os.clock() street.reloadUntil=os.clock()+time street.reloadTime=time
-        task.delay(time,function()
-            if token~=street.reloadToken or pistolTool()~=held then street.reloadUntil=0 return end
-            local need=full-street.mags[k]
-            local take=math.min(need,street.reserve[k])
-            street.mags[k]+=take street.reserve[k]-=take
-            street.reloadUntil=0
-        end)
-    end
+    local t=pistolTool()
+    if not t or street.menu or t:GetAttribute("Melee") or t:GetAttribute("LoadingUntil") then return end
+    if (t:GetAttribute("Stock") or 0)<=0 or (t:GetAttribute("Rounds") or 0)>=(t:GetAttribute("Mag") or 0) then return end
+    if os.clock()<(street.reloadAt or 0) then return end
+    street.reloadAt=os.clock()+.33 armsRemote:FireServer("reload")
 end
 local function fire()
-    if not street.on then return end
-    if os.clock()<street.reloadUntil then
-        -- A loaded shotgun can fire straight out of a shell-by-shell reload.
-        local held=pistolTool()
-        if held and held:GetAttribute("Shells") and (street.mags[held:GetAttribute("Kind")] or 0)>0 then
-            street.reloadToken+=1 street.reloadUntil=0
-        else return end
-    end
-    local held=pistolTool()
+    if not street.on or street.menu or player:GetAttribute("InStore") then return end
+    local current=pistolTool()
+    if not current or workspace:GetServerTimeNow()<(current:GetAttribute("LockUntil") or 0) then return end
+    if current:GetAttribute("LoadingUntil") and not current:GetAttribute("Shells") then return end
+    local held=current
     local ch,hrp=character()
     if not held or not hrp then return end
     local rate=held:GetAttribute("Rate") or .2
@@ -12643,18 +13308,19 @@ local function fire()
     -- Shooter aiming: the shot goes where the crosshair (screen centre) points.
     local view=camera.CFrame
     local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={ch}
-    local aim=workspace:Raycast(view.Position,view.LookVector*420,params)
-    local target=aim and aim.Position or view.Position+view.LookVector*420
+    local aim=workspace:Raycast(view.Position,view.LookVector*(held:GetAttribute("Range") or 420),params)
+    local target=aim and aim.Position or view.Position+view.LookVector*(held:GetAttribute("Range") or 420)
     local dir=(target-origin)
     if dir.Magnitude<.5 then return end
-    armsRemote:FireServer("fire",origin,dir.Unit)
+    armsRemote:FireServer("fire",origin,dir.Unit,street.aiming)
     local pellets=held:GetAttribute("Pellets") or 1
     local spread=held:GetAttribute("Spread") or 0
-    for i=1,pellets do
+    if street.aiming then spread*=.62 end
+    for i=1,held:GetAttribute("Arc") and 0 or pellets do
         local d=dir.Unit
         if pellets>1 then d=(d+Vector3.new(math.random()-.5,math.random()-.5,math.random()-.5)*2*spread).Unit end
-        local own=workspace:Raycast(origin,d*420,params)
-        tracer(origin,own and own.Position or origin+d*420,own~=nil,own and own.Normal,own and own.Instance)
+        local own=workspace:Raycast(origin,d*(held:GetAttribute("Range") or 420),params)
+        tracer(origin,own and own.Position or origin+d*(held:GetAttribute("Range") or 420),own~=nil,own and own.Normal,own and own.Instance,i>1,held:GetAttribute("Suppressed"))
         -- Cars take bullets too: glass breaks and enough hits set them on fire.
         if own and own.Instance then
             local handled,boom=flow:shot(own.Instance,own.Position)
@@ -12682,7 +13348,7 @@ local function fire()
     local flash=held:FindFirstChild("Flash",true)
     if flash then flash.Brightness=6 task.delay(.05,function() flash.Brightness=0 end) end
     pcall(Peds.panic,"me",origin,workspace:GetServerTimeNow()+8)
-    if street.mags[k]<=0 then reload() end
+
 end
 local function setFoot(on)
     if street.on==on then return end
@@ -12696,12 +13362,12 @@ local function setFoot(on)
         if controlsRef then controlsRef:Enable() end
         table.clear(down) drag=nil
         ui:visit(true)
-        ui:message("H — В МАШИНУ   •   Q — ПИСТОЛЕТ",2.4,now)
+        ui:message("H — В МАШИНУ   •   Q — СМЕНА   •   B — АРСЕНАЛ",2.4,now)
     else
         if h then pcall(function() h:UnequipTools() end) h.AutoRotate=true h.CameraOffset=Vector3.zero end
         input.MouseBehavior=Enum.MouseBehavior.Default
         camera.FieldOfView=70
-        street.scripted=false street.firing=false street.mouseFire=false table.clear(aimTouches)
+        street.release() street.scripted=false street.firing=false street.mouseFire=false table.clear(aimTouches)
         if controlsRef then controlsRef:Disable() end
         camera.CameraType=Enum.CameraType.Scriptable
         ui:visit(false)
@@ -12713,7 +13379,56 @@ local function footAction()
     elseif not garage and not visiting and not trial.active and not trial.bench and math.abs(v.speed)<4 then footRemote:FireServer("exit") end
 end
 exitButton.Activated:Connect(footAction)
-gunButton.Activated:Connect(toggleGun)
+-- Quick select. Keep tap/Q for cycling, hold the button or press B for direct access.
+do
+    local pick,started,skip
+    local function hide()
+        if pick then pick:Destroy() pick=nil street.menu=false street.mouseFire=false street.firing=false end
+    end
+    local function open()
+        if pick then hide() return end
+        if not street.on or street.menu or player:GetAttribute("InStore") then return end
+        street.menu=true street.aiming=false street.firing=false street.mouseFire=false
+        pick=Instance.new("ScreenGui") pick.DisplayOrder=119 pick.Name="NYDLoadout" pick.ResetOnSpawn=false pick.Parent=player:WaitForChild("PlayerGui")
+        local base=Instance.new("TextButton") base.Text="" base.BackgroundTransparency=.45 base.BackgroundColor3=Color3.new() base.Size=UDim2.fromScale(1,1) base.Parent=pick
+        base.Activated:Connect(hide)
+        local list=Instance.new("ScrollingFrame") list.Size=UDim2.new(.92,0,.8,0) list.AnchorPoint=Vector2.new(.5,.5) list.Position=UDim2.fromScale(.5,.5)
+        list.BackgroundColor3=Color3.fromRGB(18,23,32) list.ScrollBarThickness=4 list.BorderSizePixel=0 list.Parent=base
+        local limit=Instance.new("UISizeConstraint") limit.MaxSize=Vector2.new(570,546) limit.Parent=list
+        local all=arsenal() local row=0
+        local function add(name,t)
+            local b=Instance.new("TextButton") b.Text="   "..name b.Font=Enum.Font.GothamBold b.TextSize=15 b.TextXAlignment=Enum.TextXAlignment.Left
+            b.BackgroundColor3=Color3.fromRGB(34,44,56) b.TextColor3=Color3.fromRGB(220,237,247)
+            b.Size=UDim2.new(1,-20,0,45) b.Position=UDim2.fromOffset(8,8+row*50) b.Parent=list b.BorderSizePixel=0
+            local rad=Instance.new("UICorner") rad.Parent=b
+            b.Activated:Connect(function()
+                local _,_,h=character()
+                if h then h:UnequipTools() if t and t.Parent then h:EquipTool(t) end end
+                hide()
+            end)
+            row+=1
+        end
+        add("УБРАТЬ ОРУЖИЕ")
+        for _,k in ipairs(ORDER) do
+            local t=all[k]
+            if t then add(t:GetAttribute("Title")..(t:GetAttribute("Melee") and "" or string.format("     %d / %d",t:GetAttribute("Rounds") or 0,t:GetAttribute("Stock") or 0)),t) end
+        end
+        list.CanvasSize=UDim2.fromOffset(0,14+50*row)
+    end
+    gunButton.InputBegan:Connect(function(io)
+        if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then
+            started=io skip=false
+            task.delay(.38,function() if started==io and io.UserInputState~=Enum.UserInputState.End then skip=true open() end end)
+        end
+    end)
+    input.InputEnded:Connect(function(io) if io==started then started=nil end end)
+    gunButton.Activated:Connect(function() if not skip then toggleGun() end end)
+    input.InputBegan:Connect(function(io,used) if not used and io.KeyCode==Enum.KeyCode.B then open() end end)
+    player:GetAttributeChangedSignal("OnFoot"):Connect(hide)
+    player:GetAttributeChangedSignal("InStore"):Connect(hide)
+    street.hidePicker=hide
+end
+
 local function over(button,pos)
     local a,s=button.AbsolutePosition,button.AbsoluteSize
     return button.Visible and pos.X>=a.X and pos.X<=a.X+s.X and pos.Y>=a.Y and pos.Y<=a.Y+s.Y
@@ -12729,7 +13444,7 @@ fireButton.InputBegan:Connect(function(io)
 end)
 input.TouchStarted:Connect(function(touch)
     if aimTouches[touch] then return end
-    if not street.on or not pistolTool() then return end
+    if street.menu or not street.on or not pistolTool() then return end
     local pos=Vector2.new(touch.Position.X,touch.Position.Y)
     if pos.X<camera.ViewportSize.X*.38 then return end -- left side belongs to the move stick
     if over(gunButton,pos) or over(exitButton,pos) or over(aimButton,pos) or over(reloadButton,pos) then return end
@@ -12756,7 +13471,7 @@ end)
 aimButton.Activated:Connect(function() street.aiming=not street.aiming end)
 reloadButton.Activated:Connect(reload)
 input.InputBegan:Connect(function(io,processed)
-    if processed or not ready then return end
+    if processed or not ready or street.menu then return end
     if io.KeyCode==Enum.KeyCode.H or io.KeyCode==Enum.KeyCode.DPadDown then footAction()
     elseif io.KeyCode==Enum.KeyCode.Q or io.KeyCode==Enum.KeyCode.ButtonX then toggleGun()
     elseif io.KeyCode==Enum.KeyCode.R and street.on then reload()
@@ -13032,69 +13747,143 @@ local function runOver(hrp,x,z,yaw,speed,y)
         footRemote:FireServer("hitbycar",math.abs(speed))
     end
 end
--- Gun store catalogue: every weapon with price and stats, plus gunsmith upgrades for owned guns.
 local shopRemote=root:WaitForChild("Shop",30)
-local catalog
-function G.openCatalog()
-    if catalog then catalog:Destroy() catalog=nil return end
-    local ok,list=pcall(function() return shopRemote:InvokeServer("catalog") end)
-    if not ok or type(list)~="table" then return end
-    catalog=Instance.new("Frame")
-    catalog.AnchorPoint=Vector2.new(.5,.5) catalog.Position=UDim2.fromScale(.5,.5) catalog.Size=UDim2.fromOffset(560,440)
-    catalog.BackgroundColor3=Color3.fromRGB(16,20,26) catalog.BackgroundTransparency=.04
-    local k=Instance.new("UICorner") k.CornerRadius=UDim.new(0,16) k.Parent=catalog
-    local stroke=Instance.new("UIStroke") stroke.Color=Color3.fromRGB(255,120,100) stroke.Transparency=.5 stroke.Thickness=2 stroke.Parent=catalog
-    local title=Instance.new("TextLabel") title.Size=UDim2.new(1,-60,0,44) title.Position=UDim2.fromOffset(18,6) title.BackgroundTransparency=1
-    title.Font=Enum.Font.GothamBlack title.TextSize=24 title.TextXAlignment=Enum.TextXAlignment.Left title.TextColor3=Color3.fromRGB(255,140,120)
-    title.Text="LIBERTY ARMS  •  КАТАЛОГ" title.Parent=catalog
-    local close=Instance.new("TextButton") close.Size=UDim2.fromOffset(40,40) close.Position=UDim2.new(1,-50,0,8) close.Text="✕"
-    close.Font=Enum.Font.GothamBlack close.TextSize=20 close.TextColor3=Color3.new(1,1,1) close.BackgroundColor3=Color3.fromRGB(60,30,30) close.Parent=catalog
-    local ck=k:Clone() ck.Parent=close
-    close.Activated:Connect(function() if catalog then catalog:Destroy() catalog=nil end end)
-    local scroll=Instance.new("ScrollingFrame") scroll.Position=UDim2.fromOffset(12,56) scroll.Size=UDim2.new(1,-24,1,-68)
-    scroll.BackgroundTransparency=1 scroll.ScrollBarThickness=6 scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y scroll.CanvasSize=UDim2.new()
-    scroll.Parent=catalog
-    local layout=Instance.new("UIListLayout") layout.Padding=UDim.new(0,6) layout.Parent=scroll
-    local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
-    local function row(text,sub,price,owned,id,indent)
-        local f=Instance.new("Frame") f.Size=UDim2.new(1,-8,0,indent and 38 or 52) f.BackgroundColor3=indent and Color3.fromRGB(26,30,38) or Color3.fromRGB(32,38,48)
-        local fk=k:Clone() fk.CornerRadius=UDim.new(0,10) fk.Parent=f
-        local l=Instance.new("TextLabel") l.BackgroundTransparency=1 l.Position=UDim2.fromOffset(indent and 34 or 14,4) l.Size=UDim2.new(1,-190,0,indent and 30 or 26)
-        l.Font=Enum.Font.GothamBold l.TextSize=indent and 15 or 18 l.TextXAlignment=Enum.TextXAlignment.Left l.TextColor3=Color3.new(1,1,1) l.Text=text l.Parent=f
-        if sub and not indent then
-            local s2=l:Clone() s2.Position=UDim2.fromOffset(14,28) s2.Size=UDim2.new(1,-190,0,18) s2.TextSize=13 s2.Font=Enum.Font.Gotham
-            s2.TextColor3=Color3.fromRGB(170,180,190) s2.Text=sub s2.Parent=f
-        end
-        local b=Instance.new("TextButton") b.AnchorPoint=Vector2.new(1,.5) b.Position=UDim2.new(1,-8,.5,0) b.Size=UDim2.fromOffset(160,indent and 28 or 36)
-        b.Font=Enum.Font.GothamBlack b.TextSize=15 b.TextColor3=Color3.new(1,1,1)
-        b.BackgroundColor3=owned and Color3.fromRGB(40,90,60) or Color3.fromRGB(170,60,45)
-        b.Text=owned and "ВЗЯТЬ" or ("КУПИТЬ  "..money(price))
-        local bk=k:Clone() bk.CornerRadius=UDim.new(0,8) bk.Parent=b
-        b.Parent=f
-        b.Activated:Connect(function()
-            local ok2,res=pcall(function() return shopRemote:InvokeServer("arms",id) end)
-            if ok2 and res==true then
-                ui:message("КУПЛЕНО  •  "..text,2,now)
-                if catalog then catalog:Destroy() catalog=nil end
-                G.openCatalog()
-            else
-                ui:message(res=="cash" and "НЕ ХВАТАЕТ ДЕНЕГ" or res=="gun" and "СНАЧАЛА КУПИТЕ ОРУЖИЕ" or "ПОКУПКА НЕ УДАЛАСЬ",2,now)
-            end
-        end)
-        f.Parent=scroll
-    end
-    for _,item in ipairs(list) do
-        local sub=item.melee and ("ближний бой   •   урон "..tostring(item.damage)) or (item.damage and ("урон "..tostring(item.damage).."   •   магазин "..tostring(item.mag).."   •   "..math.floor(60/(item.rate or 1)).." выстр/мин")) or nil
-        row(item.title,sub,item.price,item.owned and not item.consumable,item.id)
-        if item.owned and item.mods then
-            for _,m in ipairs(item.mods) do row(m.title,nil,m.price,m.owned,m.id,true) end
-        end
-    end
-    catalog.Parent=hud
+do
+local screen,draw,sel,scrollY,busy,notice,detailsY,link
+local ink=Color3.fromRGB(17,22,32)
+local panel=Color3.fromRGB(34,42,55)
+local stone=Color3.fromRGB(168,185,201)
+local paper=Color3.fromRGB(241,245,251)
+local mint=Color3.fromRGB(115,236,198)
+local gold=Color3.fromRGB(255,199,116)
+local rose=Color3.fromRGB(248,126,133)
+local function close()
+    if link then link:Disconnect() link=nil end
+    if screen then screen:Destroy() screen=nil end
+    street.menu=false street.mouseFire=false street.firing=false
 end
-player:GetAttributeChangedSignal("InStore"):Connect(function()
-    if not player:GetAttribute("InStore") and catalog then catalog:Destroy() catalog=nil end
-end)
+local function rect(parent,typeName,x,y,w,h,bg)
+    local f=Instance.new(typeName) f.Size=UDim2.fromOffset(w,h) f.Position=UDim2.fromOffset(x,y)
+    f.BackgroundColor3=bg or ink f.BackgroundTransparency=bg and 0 or 1 f.BorderSizePixel=0
+    if bg then local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,9) r.Parent=f end
+    f.Parent=parent return f
+end
+local function label(f,x,y,w,h,msg,col,size)
+    local t=rect(f,"TextLabel",x,y,w,h)
+    t.Text=msg t.TextColor3=col or paper t.Font=Enum.Font.GothamBold t.TextSize=size or 15
+    t.TextXAlignment=Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd
+    return t
+end
+local function list(f,x,y,w,h,canvas)
+    local sc=rect(f,"ScrollingFrame",x,y,w,h)
+    sc.CanvasSize=UDim2.fromOffset(0,canvas) sc.ScrollBarThickness=4 sc.ScrollBarImageColor3=stone
+    sc.ScrollingDirection=Enum.ScrollingDirection.Y sc.Active=true return sc
+end
+local function request(id)
+    if busy then return end
+    busy=true
+    local ok,res=pcall(function() return shopRemote:InvokeServer("arms",id) end)
+    notice=ok and (res==true and "Готово" or ({cash="Не хватает денег",away="Подойдите к кассе",full="Уже максимум",wait="Повторите через мгновение"})[res]) or "Нет ответа"
+    local got,new=pcall(function() return shopRemote:InvokeServer("catalog") end)
+    busy=false
+    if screen then if got and new then draw(new) else close() end end
+end
+draw=function(data)
+    local style=data.mode=="look"
+    local portrait=camera.ViewportSize.X<camera.ViewportSize.Y
+    local w,h=portrait and 412 or 754,portrait and 675 or 435
+    screen:ClearAllChildren()
+    local frame=rect(screen,"Frame",0,0,w,h,ink)
+    frame.AnchorPoint=Vector2.new(.5,.5) frame.Position=UDim2.fromScale(.5,.5) frame.Active=true
+    local scale=Instance.new("UIScale") scale.Parent=frame
+    local function resize()
+        scale.Scale=math.min(1.23,(screen.AbsoluteSize.X-14)/w,(screen.AbsoluteSize.Y-14)/h)
+    end
+    resize()
+    if link then link:Disconnect() end
+    link=screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    label(frame,18,8,w-200,32,style and "ORLEN   /   СТИЛЬ" or "LIBERTY   /   АРСЕНАЛ",mint,18)
+    label(frame,w-172,10,120,28,"$ "..data.cash,paper,17)
+    local x=rect(frame,"TextButton",w-43,6,36,35,panel) x.Text="×" x.TextColor3=paper x.TextSize=23 x.Activated:Connect(close)
+    local lw=portrait and w-32 or 305
+    local left=list(frame,14,54,lw,portrait and 202 or 351,#data.items*59)
+    local dx=portrait and 14 or 336 local dy=portrait and 271 or 54 local dw=w-dx-14
+    local item=data.items[sel] or data.items[1]
+    local function price(a)
+        if a.active then return "Снять",mint end
+        if a.owned then return "Установить",paper end
+        return "$"..a.price, a.price>data.cash and rose or gold
+    end
+    for i,a in ipairs(data.items) do
+        local row=rect(left,"TextButton",0,(i-1)*59,lw-10,54,a==item and Color3.fromRGB(42,72,76) or panel)
+        row.Text=""
+        local cost,col=price(a)
+        label(row,12,4,lw-33,24,a.title,paper,15)
+        label(row,12,27,lw-136,21,a.group,stone,13)
+        local state=label(row,lw-140,27,118,21,a.active and "Надето" or a.owned and "Куплено" or cost,col,14)
+        state.TextXAlignment=Enum.TextXAlignment.Right
+        row.Activated:Connect(function()
+            if busy then return end
+            sel=i scrollY=left.CanvasPosition.Y detailsY=0 notice=nil draw(data)
+        end)
+    end
+    left.CanvasPosition=Vector2.new(0,scrollY)
+    label(frame,dx,dy,dw,26,item.title,paper,19)
+    local stats=item.mag and string.format("%d × %d  •  %d патр.  •  %.2f с%s  •  %d м",item.damage,item.pellets,item.mag,item.reload,item.shells and "/шт" or "",math.floor(item.range*.28)) or ""
+    if item.supply then stats="Расходник  •  действует до потери здоровья" end
+    if style then stats=item.group.."   /   Сохраняется в гардеробе" end
+    label(frame,dx,dy+27,dw,24,stats,stone,14)
+    local a=item.mag and string.format("Темп %d/мин  •  Разброс %.2f  •  Отдача %.1f",60/item.rate,item.spread*1000,item.kick*1000) or ""
+    if item.clip then a=string.format("%d + %d   /   ",item.clip,item.stock)..a end
+    label(frame,dx,dy+50,dw,21,a,mint,13)
+    local entries=item.mods or {}
+    if style or not item.owned then entries={item} end
+    local right=list(frame,dx,dy+80,dw,h-dy-114,#entries*62+2)
+    if #entries==0 then label(right,0,2,dw,42,"Куплено  •  дополнительных модулей нет",stone,14) end
+    for j,b in ipairs(entries) do
+        local row=rect(right,"TextButton",0,(j-1)*62,dw-9,56,panel) row.Text=""
+        local cost,col=price(b)
+        if style and b.owned and not b.active then cost="Надеть" end
+        local title=b==item and (style and "Примерочная" or "Купить") or b.title
+        label(row,11,4,dw-150,24,title,paper,15)
+        local sub=b.desc or (b.active and "Уже надето" or b.owned and "Из гардероба" or "Сразу после оплаты")
+        label(row,11,28,dw-138,22,sub,stone,13)
+        local status=label(row,dw-141,7,118,41,cost,col,15)
+        status.TextXAlignment=Enum.TextXAlignment.Right
+        if b.color then rect(row,"Frame",dw-182,11,32,32,Color3.fromHex(string.format("%06x",b.color))) end
+        row.Activated:Connect(function()
+            scrollY=left.CanvasPosition.Y detailsY=right.CanvasPosition.Y
+            if not b.owned and b.price>data.cash then notice="Не хватает $"..(b.price-data.cash) draw(data) return end
+            request(b.id)
+        end)
+    end
+    right.CanvasPosition=Vector2.new(0,detailsY)
+    label(frame,15,h-30,w-30,26,data.temporary and "Временная сессия • сохранения отключены" or notice or (style and "Выберите вещь, затем купите или снимите её" or "Выбор слева   /   Модули одного типа заменяют друг друга"),gold,13)
+end
+function G.openCatalog()
+    street.hidePicker()
+    if screen then close() return end
+    if busy then return end
+    busy=true
+    local ok,data=pcall(function() return shopRemote:InvokeServer("catalog") end)
+    busy=false
+    if not ok or not data then return end
+    sel=data.mode=="arms" and 4 or 1 scrollY=0 detailsY=0 notice=nil
+    street.menu=true street.aiming=false street.mouseFire=false street.firing=false
+    screen=Instance.new("ScreenGui") screen.Name="NYDAtelier" screen.ResetOnSpawn=false screen.DisplayOrder=120
+    screen.Parent=player:WaitForChild("PlayerGui")
+    local token=screen
+    draw(data)
+    task.spawn(function()
+        while token==screen do
+            local _,r=character()
+            if not r or not street.on or (data.mode=="arms" and not player:GetAttribute("InStore")) or
+                (data.mode=="look" and (r.Position-Vector3.new(-10256,4,1126)).Magnitude>11) then close() break end
+            task.wait(.25)
+        end
+    end)
+end
+end
 local function streetTick(dt)
     -- Driving score turns into money (server converts and caps it).
     if score<(street.lastScore or 0) then street.lastScore=score end
@@ -13106,7 +13895,7 @@ local function streetTick(dt)
         street.bank=0
     end
     local onFoot=street.on
-    local held=pistolTool()
+    local held=not street.menu and pistolTool()
     local touch=input.TouchEnabled
     exitButton.Visible=ready and not garage and not visiting and not onFoot and math.abs(v.speed)<4 and not trial.active and not trial.bench
     if G.enterPrompt then G.enterPrompt.Enabled=onFoot end
@@ -13122,8 +13911,8 @@ local function streetTick(dt)
         end
     end
     exitButton.Text=onFoot and (touch and "В МАШИНУ" or "В МАШИНУ   H") or (touch and "ВЫЙТИ" or "ВЫЙТИ   H")
-    gunButton.Visible=onFoot
-    gunButton.Text=touch and "СМЕНИТЬ ОРУЖИЕ" or "ОРУЖИЕ   Q"
+    gunButton.Visible=onFoot and not street.menu
+    gunButton.Text=touch and "ОРУЖИЕ • УДЕРЖ." or "Q СМЕНА  •  B ВСЁ"
     fireButton.Visible=onFoot and held~=nil and touch
     aimButton.Visible=onFoot and held~=nil and touch
     reloadButton.Visible=onFoot and held~=nil and touch
@@ -13138,6 +13927,8 @@ local function streetTick(dt)
         local pct=reloading and math.clamp((os.clock()-(street.reloadStart or 0))/(street.reloadTime or 1),0,1) or 0
         ammoLabel.Text=(held:GetAttribute("Title") or "").."   "..street.mags[k].." / "..street.reserve[k]..(reloading and ("   ⟳ "..math.floor(pct*100).."%") or "")
         end
+        if (held:GetAttribute("LockUntil") or 0)>workspace:GetServerTimeNow() then ammoLabel.Text..="  •  ПЕРЕГРЕВ"
+        elseif not held:GetAttribute("Melee") and held:GetAttribute("Rounds")==0 and held:GetAttribute("Stock")==0 then ammoLabel.Text..="  •  В МАГАЗИН" end
         local spread=held:GetAttribute("Spread") or .004
         local size=30+spread*700*(street.aiming and .5 or 1)
         cross.Size=UDim2.fromOffset(size,size)
@@ -13165,16 +13956,17 @@ local function streetTick(dt)
             end
             hum.AutoRotate=false
             if not touch then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
+            local ads=street.pose(hum,hrpNow,held,dt)
             local rot=CFrame.fromOrientation(street.pitch,street.yaw,0)
-            local headPos=hrpNow.Position+Vector3.new(0,2.1,0)
+            local headPos=hrpNow.Position+Vector3.new(0,2.1-.36*ads,0)
             street.zoom=(street.zoom or 9)+((street.aiming and 4.6 or 9)-(street.zoom or 9))*math.min(1,dt*12)
-            local offset=rot*Vector3.new(2.1,.55,street.zoom)
+            local offset=rot*Vector3.new(2.1-1.42*ads,.55-.71*ads,9-7.73*ads)
             local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude
             params.FilterDescendantsInstances={player.Character,scene:FindFirstChild("PoliceCar") or player.Character}
             local wall=workspace:Raycast(headPos,offset,params)
-            local eye=wall and (wall.Position-offset.Unit*.6) or headPos+offset
+            local eye=wall and (headPos+offset.Unit*math.max(.06,wall.Distance-.48)) or headPos+offset
             camera.CFrame=CFrame.new(eye)*rot
-            local zoom=street.aiming and (held:GetAttribute("Scope") and 20 or 50) or 70
+            local zoom=70-ads*(held:GetAttribute("Scope") and 44 or 22)
             camera.FieldOfView=camera.FieldOfView+(zoom-camera.FieldOfView)*math.min(1,dt*12)
             hrpNow.CFrame=CFrame.new(hrpNow.Position)*CFrame.Angles(0,street.yaw,0)
             local animator=hum:FindFirstChildOfClass("Animator")
@@ -13188,8 +13980,9 @@ local function streetTick(dt)
                 local melee=held:GetAttribute("Melee")
                 shoulder.C0=street.shoulderRest*CFrame.Angles((melee and math.pi/3 or math.pi/2)+street.pitch-swing,0,0)
             end
-            if street.firing or street.mouseFire then fire() end
+            if (street.firing or street.mouseFire) and (held:GetAttribute("Auto") or held:GetAttribute("Shells")) then fire() end
         else
+            if street.lastTool then street.release() end
             if street.shoulder and street.shoulderRest and street.shoulder.Parent then street.shoulder.C0=street.shoulderRest end
             street.shoulder=nil street.shoulderRest=nil
             if street.scripted then
@@ -13297,7 +14090,7 @@ local function render(delta)
     if camera~=workspace.CurrentCamera or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
-    v.mass=({1460,1290,1740,1920})[index]
+    v.mass=({1460,1290,1740,1920,2490,2610,3850})[index]
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
     if not garage then
