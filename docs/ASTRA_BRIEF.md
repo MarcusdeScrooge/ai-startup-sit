@@ -172,3 +172,15 @@ NYD_Shot, атрибуты OnFoot/CarPos/CarHealth/Armor/InApartment/InStore, Fo
 - Набережная FDR Drive: променад, перила, фонари, лавочки, деревья, пирсы, вода с отражениями, катера.
 - Меньше повторов: разные формы домов (уступы, башни, разная высота карнизов), пожарные лестницы, вывески, витрины разных типов.
 - Мини-карта: метки квартиры (лот 144), оружейного (лот 145), банка, магазинов для ограбления.
+
+## Важно после R41 (Claude): кузова v3 — не ломать
+- Машины игрока: ReplicatedStorage.NYDAssets.<asset>_v3 (civic, e46, challenger, porsche911, gclass, wraith), трафик и полиция —
+  <name>_t3 (taxi, corolla, gourami, gclass, sprinter, eurovan, police). Метаданные решёток/дверей — Geometry: G.V3[...].
+- Имена деталей: S<cat>NN_hex — скин-оболочка; Q<HD|TK|BF|BR><cat>N_hex — скин-панели (слетают смятыми); O<L|R><cat>N_hex —
+  двери (свои кости, крутятся на петле); W<угол><cat>_hex — колёса; REF — метка начала координат.
+- Кости ДОЛЖНЫ быть детьми самой скин-детали (так Roblox их находит). Не удалять Bone из клонов, не менять Size скин-деталей
+  (если менять — двигать кости так же, см. partBones), не переносить кости в отдельную деталь.
+- Вмятины: G.crushField(meta,dents,roof) + bend(); новые удары — G.dentFromHit(meta,v.hit). Трафик: G.trafficCrush/
+  G.trafficReset/G.trafficLamps/G.trafficDoor. Настройка «КУЗОВ ЖЁСТКИЙ» (G.softBody=false) выключает кости.
+- Конвейер моделей: tools/carprep3.py (классы) → tools/vis.py (видимость) → tools/skin2.py (решётка/двери); превью
+  tools/carview.py. Конфиги — tools/cars3_cfg.py, сборка — tools/build_all.py name:budget[:lod].

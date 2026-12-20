@@ -2481,6 +2481,7 @@ function G.trafficModel3(name,paint,driver)
         if e.panel then p:SetAttribute("Panel",e.panel) end
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         if e.cat=="L" or e.cat=="R" or e.cat=="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
+        if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K"
         p.Parent=m
@@ -2529,6 +2530,18 @@ function G.trafficCrush(obj,d,hit)
     local F=G.crushField(rec.meta,rec.dents,0)
     bend(rec.bones,obj:GetPivot(),F)
     return true
+end
+-- Swing a street car's front doors (police getting out, a driver pulled out of the car).
+function G.trafficDoor(obj,side,angle)
+    local rec=G.trafficSkins[obj]
+    local h=rec and rec.meta.doors and rec.meta.doors[side]
+    if not h or not obj.PrimaryPart then return end
+    local hinge=CFrame.new(h.x,0,h.z)
+    local frame=obj:GetPivot()
+    local a=side=="L" and -angle or angle
+    for _,k in ipairs(rec.doors[side]) do
+        if k.part.Parent==obj then k.part.CFrame=frame*hinge*CFrame.Angles(0,a,0)*hinge:Inverse()*k.cf end
+    end
 end
 function G.trafficReset(obj)
     local rec=G.trafficSkins[obj]
@@ -5343,7 +5356,12 @@ function Peds.crowd(G,R,parent)
                     continue
                 elseif t.jump then
                     local u=math.min(d/.58,1)
-                    cf=t.escape*C(0,2.1*math.sin(math.pi*u),-u*6-math.max(0,d-.58)*7)
+                    if d&lt;=.58 or not t.escape2 then
+                        cf=t.escape*C(0,2.1*math.sin(math.pi*u),-u*4)
+                    else
+                        -- landed: run on along the pavement, away from the car, not out into the road
+                        cf=t.escape2*C(0,0,-(d-.58)*9)
+                    end
                     action="run"
                 elseif d&lt;.44 then
                     cf=t.escape*C(0,-.9,0)*A(-.57,0,0)
@@ -5366,7 +5384,11 @@ function Peds.crowd(G,R,parent)
                             local delta=p-event.point
                             if delta.Magnitude&lt;108 then
                                 local away=V(delta.X,0,delta.Z)
-                                local dir=away.Magnitude&gt;.15 and away.Unit or t.cf.LookVector
+                                -- flee along the pavement (the track axis), whichever way leads away from the danger
+                                local axis=t.shop and t.cf.RightVector or t.cf.LookVector
+                                axis=V(axis.X,0,axis.Z)
+                                axis=axis.Magnitude&gt;.1 and axis.Unit or V(1,0,0)
+                                local dir=(away:Dot(axis)&gt;=0) and axis or -axis
                                 t.escape=CFrame.lookAt(p,p+dir)
                                 t.jump=false
                                 t.flee=clock
@@ -5385,6 +5407,11 @@ function Peds.crowd(G,R,parent)
                         elseif along&gt;0 and along&lt;math.clamp(math.abs(v.speed)*.72,13,48) and side.Magnitude&lt;8.5 and not t.flee and not t.seat then
                             t.jump=true
                             t.flee=clock t.escape=CFrame.lookAt(p,p+(side.Magnitude&gt;.2 and side or V(-dir.Z,0,dir.X)))
+                            local axis=t.shop and t.cf.RightVector or t.cf.LookVector
+                            axis=V(axis.X,0,axis.Z)
+                            axis=axis.Magnitude&gt;.1 and axis.Unit or V(1,0,0)
+                            local landed=t.escape*C(0,0,-4)
+                            t.escape2=CFrame.lookAt(landed.Position,landed.Position+((dir:Dot(axis)&gt;=0) and axis or -axis))
                         end
                     end
                     if t.model then
@@ -9064,8 +9091,9 @@ function Flow.new(G,R,parent,net,userId)
         for j=1,61 do add(6,(j-.43)*ny.len/61,q,19,53+j%4*5) end
     end
     for i,e in ipairs(R.links) do
-        if e.len>950 then
-            local n=math.floor(e.len/795)
+        if e.len>300 then
+            -- denser city streets: a car every ~300 studs, alternating directions
+            local n=math.max(1,math.floor(e.len/300))
             for k=1,n do
                 local q=(k+i)%2==0 and 1 or -1
                 add(7,(k-.36)*e.len/n,q,12,39+i%6*3,e)
@@ -9177,11 +9205,11 @@ function Flow.new(G,R,parent,net,userId)
     local function show(a,urgent)
         if a.obj then return true end
         local obj=flow.pool[a.style] and table.remove(flow.pool[a.style])
-        if not obj and not (urgent or generated<8+G.quality*6) then
+        if not obj and not (urgent or generated<8+G.quality*7) then
             -- Never leave a car invisible: borrow any spare body rather than skipping it.
             for _,list in pairs(flow.pool) do if #list>0 then obj=table.remove(list) break end end
         end
-        if not obj and (urgent or generated<8+G.quality*6) then
+        if not obj and (urgent or generated<8+G.quality*7) then
             generated=generated+1
             local paint=a.style==8 and 0xF1F1E9 or a.style==9 and 0xA6B4BE or colors[a.style==2 and 5 or a.id%#colors+1]
             obj=model(G,a.style,paint)
@@ -11164,6 +11192,25 @@ task.spawn(function()
             local inner=res:GetChildren()
             if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
             model.Name=name
+            if name:match("_v3$") or name:match("_t3$") then
+                -- Keep only the joints each skinned part can use (its box plus one lattice cell); the rest would be
+                -- replicated to every client for nothing.
+                local ref
+                for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") and d.Name:find("REF",1,true) then ref=d break end end
+                local k=(ref and ref.Size.X>0) and .2/ref.Size.X or 1
+                local margin=3.7/k
+                for _,part in ipairs(model:GetDescendants()) do
+                    if part:IsA("MeshPart") and part.Name:match("^[SQO]") then
+                        local half=part.Size/2+Vector3.new(margin,margin,margin)
+                        for _,b in ipairs(part:GetDescendants()) do
+                            if b:IsA("Bone") and #b:GetChildren()==0 then
+                                local ok,rel=pcall(function() return part.CFrame:PointToObjectSpace(b.WorldPosition) end)
+                                if ok and (math.abs(rel.X)>half.X or math.abs(rel.Y)>half.Y or math.abs(rel.Z)>half.Z) then b:Destroy() end
+                            end
+                        end
+                    end
+                end
+            end
             local bones,boned,meshes=0,0,0
             for _,d in ipairs(model:GetDescendants()) do
                 if d:IsA("BasePart") then d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false end
@@ -13775,13 +13822,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R41" versionTag.Parent=hud
+versionTag.Text="NYD R41b" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R41"
+        local s="NYD R41b"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
@@ -14415,6 +14462,16 @@ local function copsTick(dt,tx,tz,footOn)
             if not cop.parked and math.abs(cv.speed)<5 then
                 cop.parked=true
                 footRemote:FireServer("deploy",Vector3.new(cv.x,cv.y,cv.z))
+                if G.trafficDoor and cop.model then
+                    -- both front doors swing open as the officers jump out
+                    task.spawn(function()
+                        for i=1,10 do
+                            if not cop.model or not cop.model.Parent then return end
+                            G.trafficDoor(cop.model,"L",i*.1) G.trafficDoor(cop.model,"R",i*.1)
+                            task.wait(.03)
+                        end
+                    end)
+                end
             end
         end
         local gas=math.clamp((target-cv.speed)/8,-1,1)
@@ -15071,6 +15128,32 @@ ready=true
 render(1/12)
 run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,render)
 ui:progress(1)
+-- Skyline at night: red aviation lights blink slowly on top of the tall towers.
+task.spawn(function()
+    local ok,NY=pcall(module,"Midtown")
+    local lots=ok and NY and NY.patrolLots or {}
+    local folder=G.group(workspace,"NYDBeacons")
+    local lamps={}
+    for _,lot in ipairs(lots) do
+        local x,z,angle,w,d,h=table.unpack(lot)
+        if h and d and h>=150 then
+            local b=Instance.new("Part") b.Name="Beacon" b.Shape=Enum.PartType.Ball b.Size=Vector3.new(1.6,1.6,1.6)
+            b.Material=Enum.Material.Neon b.Color=Color3.fromRGB(255,36,28) b.Anchored=true b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
+            b.CFrame=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,angle*math.pi/2,0)*CFrame.new(0,h+1.6,d/2)
+            b.Transparency=1 b.Parent=folder
+            lamps[#lamps+1]={p=b,phase=((x*7+z*3)%100)/100}
+        end
+    end
+    while folder.Parent do
+        local on=G.night and G.night.on
+        local t=os.clock()
+        for _,l in ipairs(lamps) do
+            local lit=on and ((t*.6+l.phase)%1)<.4
+            l.p.Transparency=lit and 0 or 1
+        end
+        task.wait(.15)
+    end
+end)
 -- Showroom turntables: the cars on display are drawn here while you are inside ALDERMONT MOTORS.
 task.spawn(function()
     local shown={}
