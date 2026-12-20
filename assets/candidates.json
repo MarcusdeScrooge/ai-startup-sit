@@ -1,0 +1,66 @@
+[
+ {
+  "name": "gclass_a",
+  "uid": "fa70ea228e5749c2b4951a895385b055"
+ },
+ {
+  "name": "gclass_b",
+  "uid": "1a2a52b16cad4e618af347461817895c"
+ },
+ {
+  "name": "rr_wraith",
+  "uid": "1307dfd4be4440869687e62ad9f6ac66"
+ },
+ {
+  "name": "rr_mansory",
+  "uid": "8fac013be1cd4291893adbe225f13779"
+ },
+ {
+  "name": "rr_ghost",
+  "uid": "1f614e803fc24946b83bdc2dd9926d62"
+ },
+ {
+  "name": "crownvic_taxi",
+  "uid": "2429a825ff1646568e8e6e1453f9c501"
+ },
+ {
+  "name": "crownvic_police",
+  "uid": "9f30d360cee343efb5a441978ddb57bd"
+ },
+ {
+  "name": "sprinter",
+  "uid": "f69de1315bb049c8946d57f6006acd73"
+ },
+ {
+  "name": "eurovan",
+  "uid": "0b2f1ad95a79419f9a092420024d329c"
+ },
+ {
+  "name": "corolla",
+  "uid": "36f95efb0585464cae43a25a3b3392e8"
+ },
+ {
+  "name": "crown_comfort",
+  "uid": "3ef4527459f5406fb4599864800ab1fa"
+ },
+ {
+  "name": "generic_pack",
+  "uid": "20f9af9b8a404d5cb022ac6fe87f21f5"
+ },
+ {
+  "name": "civil_pack",
+  "uid": "8ff2a13f30914932a70c7950cfa58465"
+ },
+ {
+  "name": "toyota_pickup",
+  "uid": "cad83751a295463bbb8b823c11a181ea"
+ },
+ {
+  "name": "bmw_e46gtr",
+  "uid": "b6a04764e3ea42cc9021327fdccd45ab"
+ },
+ {
+  "name": "lowpoly_suv",
+  "uid": "edc994ad28ed438cb365c0e0389ac177"
+ }
+]

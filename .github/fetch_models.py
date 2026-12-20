@@ -9,7 +9,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-OUT = Path("assets/source")
+OUT = Path(os.environ.get("OUT_DIR", "assets/source"))
 
 
 def run(args, **kw):
@@ -33,7 +33,7 @@ def main():
         sys.exit("SKETCHFAB_TOKEN secret is not set")
     OUT.mkdir(parents=True, exist_ok=True)
     failed = 0
-    for entry in json.loads(Path("assets/sources.json").read_text()):
+    for entry in json.loads(Path(os.environ.get("SOURCES", "assets/sources.json")).read_text()):
         target = OUT / f"{entry['name']}.glb"
         if target.exists():
             print("have", target)

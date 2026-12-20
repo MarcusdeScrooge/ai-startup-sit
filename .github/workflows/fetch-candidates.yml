@@ -1,0 +1,30 @@
+name: Fetch candidate models (artifact)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['nyd/assets']
+    paths: ['assets/candidates.json', '.github/workflows/fetch-candidates.yml']
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Download candidates
+        env:
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+          SOURCES: assets/candidates.json
+          OUT_DIR: cand
+        run: python3 .github/fetch_models.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidates
+          path: cand/*.glb
+          retention-days: 5
