@@ -5,15 +5,13 @@ on:
     branches: ['nyd/assets']
     paths: ['assets/candidates.json', '.github/workflows/fetch-candidates.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -23,8 +21,13 @@ jobs:
           SOURCES: assets/candidates.json
           OUT_DIR: cand
         run: python3 .github/fetch_models.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: candidates
-          path: cand/*.glb
-          retention-days: 5
+      - name: Publish candidates on the nyd/cand branch
+        run: |
+          mkdir -p /tmp/keep && cp cand/*.glb /tmp/keep/
+          git config user.name "nyd-asset-bot"
+          git config user.email "nyd-asset-bot@users.noreply.github.com"
+          git checkout --orphan nyd/cand
+          git rm -rq --cached . && rm -rf ./* .github
+          mkdir cand && cp /tmp/keep/*.glb cand/
+          git add cand && git commit -qm "Candidate source models"
+          git push -f origin nyd/cand
