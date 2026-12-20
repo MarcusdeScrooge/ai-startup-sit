@@ -318,7 +318,7 @@ pinNY("Fifth Avenue","MIDTOWN","Бутики и кафе на Пятой",160,68
 pinNY("Hudson Esplanade","MIDTOWN","Западная набережная",-2760,1510,0)
 pinNY("East River","MIDTOWN","Променад и катера у пирса 11",2760,2010,180)
 pinNY("Bryant District","MIDTOWN","Шестая авеню",-650,2790,180)
-R.bank={lot=24,frame=CFrame.new(R.origin-704,0,1213)*CFrame.Angles(0,-math.pi/2,0)}
+R.bank={lot=24,frame=CFrame.new(R.origin+-668,0,1213)*CFrame.Angles(0,-math.pi/2,0)}
 R.stores={}
 R.byLot={}
 local function store(lot,x,z,side,street,name,label,tint,kind)
@@ -329,14 +329,14 @@ local function store(lot,x,z,side,street,name,label,tint,kind)
     pinNY(name,"МИДТАУН   /   ЗАВЕДЕНИЯ",label.."   •   вход с улицы",street+side*18,z+side*25,side==1 and 0 or 180)
     R.places[#R.places].store=id
 end
-store(26,-704,1505,-1,-640,"NIGHT OWL","Маркет 24/7",0x238076,"market")
-store(46,229,678,1,170,"MORROW","Кофейня",0x995033,"coffee")
-store(50,111,1371,-1,170,"AURELLE","Ювелирный",0x314866,"gems")
-store(3,-1951,1357,1,-2010,"QUAY FUEL","Заправка",0xB34D29,"fuel")
-store(80,756,1963,-1,810,"SAGE RX","Аптека",0x17796B,"pharmacy")
-store(15,-1444,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger")
-store(105,1264,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
-store(131,1776,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
+store(26,-668,1505,-1,-640,"NIGHT OWL","Маркет 24/7",0x238076,"market")
+store(46,198,678,1,170,"MORROW","Кофейня",0x995033,"coffee")
+store(50,142,1371,-1,170,"AURELLE","Ювелирный",0x314866,"gems")
+store(3,-1982,1357,1,-2010,"QUAY FUEL","Заправка",0xB34D29,"fuel")
+store(80,782,1963,-1,810,"SAGE RX","Аптека",0x17796B,"pharmacy")
+store(15,-1410,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger")
+store(105,1228,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
+store(131,1812,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
 R.places[11].desc="Маркет 24/7   •   TIDE BANK в 82 м к северу"
 -- Keep marker positions at street entrances, never at interior teleports.
 R.points={}
@@ -344,9 +344,9 @@ local function poi(lot,position,glyph,tint,name)
     table.insert(R.points,{lot=lot,p=position,icon=glyph,color=tint,name=name})
 end
 for _,row in ipairs({{144,-1037,"LOFTS"},{146,-427,"STUDIO"},{147,-122,"SKYLINE"}}) do
-    poi(row[1],Vector3.new(R.origin+row[2],0,1163.4),"Д",0x71DAEF,row[3])
+    poi(row[1],Vector3.new(R.origin+row[2],0,1127.4),"Д",0x71DAEF,row[3])
 end
-poi(145,Vector3.new(R.origin-887,0,1163.4),"О",0xFF956F,"LIBERTY ARMS")
+poi(145,Vector3.new(R.origin-887,0,1127.4),"О",0xFF956F,"LIBERTY ARMS")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
 for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end
 function R.zone(e,t)
@@ -374,6 +374,17 @@ function R.world()
         elseif top<=1.15 and top>=-2 and min(a,b)>1.4 and (size.Y>.23 or min(a,b)>20) then floor="paving"
         elseif top>1.15 and base<12 and size.Y>1.1 and not ball and not shape and (max(a,b)>3 or size.Y>6) then wall=true end
         if not (floor or wall) then return end
+        -- Traffic drives its lanes without collision, so nothing standing in a carriageway may stop the
+        -- player either (props there are decoration): one rule for everybody, no invisible walls.
+        if wall and R.near then
+            local e=R.near(p.X,p.Z)
+            if e then
+                local ox,oz=p.X-e.a.x,p.Z-e.a.z
+                local side=math.abs(ox*e.dz-oz*e.dx)
+                local along=ox*e.dx+oz*e.dz
+                if along>0 and along<e.len and side<e.w/2-2 and math.max(a,b)<30 then return end
+            end
+        end
         local right,up=cf.RightVector,cf.UpVector
         if abs(up.Y)<.63 then return end
         local len=math.sqrt(right.X^2+right.Z^2)
@@ -1384,6 +1395,7 @@ local function dress(p,e,paint)
     for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.14
+        if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.05 end
     else
         local c=CAT[e.cat] or CAT.X
         local col=c[1] or e.color
@@ -1392,6 +1404,13 @@ local function dress(p,e,paint)
             if r+g+b>240 then col=0x1A1D22 end
         end
         p.Color=G.color(col) p.Material=c[2] p.Transparency=c[3] p.Reflectance=c[4]
+        if G.carVariants then
+            if e.cat=="C" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDChrome" p.Reflectance=0
+            elseif e.cat=="M" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDRim" p.Reflectance=0
+            elseif e.cat=="T" then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDRubber" p.Reflectance=0
+            elseif e.cat=="K" then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDTrim" p.Reflectance=0
+            elseif e.cat=="G" then p.Reflectance=math.max(p.Reflectance,.3) end
+        end
     end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
@@ -4630,7 +4649,7 @@ function Peds.crowd(G,R,parent)
             local x=j*176
             if (z&gt;0 or math.abs(x)&lt;1190) and (z~=445 or x&gt; -1150) then
                 for _,side in ipairs({-1,1}) do
-                    local center=z+side*(z==3370 and 48 or 42)
+                    local center=z+side*(z==3370 and 30 or 24)
                     local free=true
                     for _,axis in ipairs({-2010,-1380,-640,170,810,1200,1840}) do
                         if math.abs(x-axis)&lt;113 then free=false end
@@ -4643,7 +4662,7 @@ function Peds.crowd(G,R,parent)
     for _,x in ipairs({-2010,-1380,-640,170,810,1200,1840}) do
         for _,z in ipairs({768,1260,1490,1680,2020,2250,2440,2770,3005,3200,3550,3760,4050}) do
             if x~=-1380 or z&gt;1100 then
-                for _,side in ipairs({-1,1}) do path(C(X+x+side*(x==-1380 and 42 or 38),.36,z),157) end
+                for _,side in ipairs({-1,1}) do path(C(X+x+side*(x==-1380 and 24 or 21),.36,z),157) end
             end
         end
     end
@@ -5206,166 +5225,167 @@ function NY.loadCityKit()
 end
 
 local parcels={
-    {-1946,763,1,142,104,90,1},
-    {-1951,1213,1,112,94,104,1},
-    {-1951,1357,1,112,94,160,1},
-    {-1951,1508,1,126,104,132,1},
-    {-1951,1622,1,84,94,104,1},
-    {-1956,1973,1,132,104,118,1},
-    {-1956,2111,1,132,116,104,1},
-    {-1956,2238,1,112,104,132,1},
-    {-1956,2356,1,106,104,90,1},
-    {-1946,2723,1,132,116,104,1},
-    {-1946,2864,1,132,116,90,1},
-    {-1946,2998,1,126,116,146,1},
-    {-1946,3141,1,112,76,118,1},
-    {-1946,3263,1,84,76,146,1},
-    {-1444,2713,-1,112,116,132,1},
-    {-1444,2846,-1,142,104,160,1},
-    {-1444,2997,-1,142,94,146,1},
-    {-1444,3155,-1,126,116,146,1},
-    {-1444,3265,-1,84,104,216,3},
-    {-1316,2728,1,142,104,202,2},
-    {-1316,2874,1,132,116,90,1},
-    {-1316,3038,1,132,94,132,1},
-    {-1316,3202,1,132,94,216,3},
-    {-704,1213,-1,112,104,230,2},
-    {-704,1359,-1,132,94,202,3},
-    {-704,1505,-1,142,104,118,1},
-    {-586,1213,1,112,94,202,2},
-    {-586,1367,1,132,94,216,2},
-    {-586,1502,1,126,104,146,1},
-    {-586,1624,1,106,94,132,1},
-    {-699,1978,-1,142,94,286,3},
-    {-699,2126,-1,142,104,160,3},
-    {-699,2262,-1,112,104,188,2},
-    {-699,2384,-1,84,94,160,2},
-    {-586,1973,1,132,116,230,2},
-    {-586,2126,1,126,104,104,1},
-    {-586,2250,1,112,104,104,1},
-    {-586,2364,1,106,104,104,1},
-    {-704,2713,-1,112,94,174,2},
-    {-704,2831,-1,112,116,202,3},
-    {-704,2963,-1,142,104,160,3},
-    {-704,3111,-1,106,94,216,2},
-    {-586,2713,1,112,104,146,1},
-    {-586,2857,1,112,104,132,3},
-    {-586,3016,1,142,94,230,2},
-    {229,678,1,112,94,146,1},
-    {229,814,1,112,104,174,2},
-    {229,950,1,112,76,146,1},
-    {111,1228,-1,142,104,174,3},
-    {111,1371,-1,132,104,188,2},
-    {111,1508,-1,132,104,258,3},
-    {229,1520,1,126,104,90,1},
-    {229,1655,1,126,76,160,1},
-    {116,1970,-1,126,116,146,2},
-    {116,2136,-1,142,94,160,3},
-    {116,2282,-1,132,104,188,2},
-    {229,1970,1,126,104,160,2},
-    {229,2128,1,142,104,230,2},
-    {229,2276,1,142,94,146,3},
-    {229,2416,1,126,94,104,1},
-    {111,2713,-1,112,116,174,2},
-    {111,2840,-1,132,94,146,2},
-    {111,2982,-1,142,116,160,2},
-    {111,3114,-1,112,116,230,3},
-    {234,2728,1,142,116,146,3},
-    {234,2871,1,126,104,202,3},
-    {234,3009,1,132,104,230,2},
-    {746,568,-1,132,76,132,3},
-    {746,732,-1,132,116,90,1},
-    {746,859,-1,112,116,160,2},
-    {869,688,1,112,94,202,3},
-    {869,813,1,126,94,146,1},
-    {869,974,1,132,76,216,2},
-    {756,1213,-1,112,94,188,3},
-    {756,1372,-1,142,116,230,2},
-    {756,1530,-1,126,116,132,1},
-    {864,1223,1,132,104,146,2},
-    {864,1545,1,142,104,174,2},
-    {864,1706,1,132,116,118,1},
-    {756,1963,-1,112,116,146,2},
-    {756,2107,-1,112,104,202,2},
-    {756,2234,-1,132,94,90,1},
-    {756,2377,-1,106,116,174,3},
-    {874,1978,1,142,116,146,1},
-    {874,2111,1,106,94,230,2},
-    {874,2409,1,142,94,132,2},
-    {756,2720,-1,126,94,160,2},
-    {756,2848,-1,112,104,132,1},
-    {756,2965,-1,112,116,244,3},
-    {756,3116,-1,126,76,244,2},
-    {756,3253,-1,84,76,160,3},
-    {864,2728,1,142,94,188,2},
-    {864,3117,1,112,94,244,3},
-    {1146,558,-1,112,76,202,3},
-    {1146,689,-1,132,76,146,1},
-    {1146,816,-1,112,94,286,3},
-    {1259,698,1,132,76,118,1},
-    {1259,859,1,126,116,160,1},
-    {1259,980,1,106,94,188,2},
-    {1146,1223,-1,132,116,146,3},
-    {1146,1540,-1,132,94,272,3},
-    {1264,1220,1,126,94,118,1},
-    {1264,1386,1,142,104,216,2},
-    {1264,1529,1,126,104,132,1},
-    {1264,1682,1,132,104,202,2},
-    {1136,1963,-1,112,104,202,2},
-    {1136,2088,-1,126,104,90,1},
-    {1136,2378,-1,84,94,90,1},
-    {1264,1973,1,132,104,230,2},
-    {1264,2119,1,142,94,146,2},
-    {1264,2267,1,142,104,132,3},
-    {1264,2406,1,126,76,272,3},
-    {1146,2728,-1,142,104,188,3},
-    {1146,2846,-1,84,116,174,2},
-    {1146,3123,-1,126,76,174,3},
-    {1146,3247,-1,112,76,244,2},
-    {1264,3083,1,112,94,272,3},
-    {1781,693,-1,142,116,146,1},
-    {1781,835,-1,132,116,216,3},
-    {1904,573,1,142,76,132,3},
-    {1904,709,1,112,104,160,2},
-    {1904,855,1,132,94,118,3},
-    {1776,1213,-1,112,116,160,1},
-    {1776,1340,-1,132,94,132,1},
-    {1776,1482,-1,142,116,272,3},
-    {1776,1619,-1,84,104,160,1},
-    {1894,1228,1,142,104,216,2},
-    {1894,1402,1,142,116,146,2},
-    {1894,1571,1,132,94,174,2},
-    {1776,1973,-1,132,94,174,2},
-    {1776,2100,-1,112,116,146,1},
-    {1776,2228,-1,132,104,90,1},
-    {1776,2359,-1,112,94,146,2},
-    {1904,1970,1,126,116,216,3},
-    {1904,2128,1,142,104,118,3},
-    {1904,2286,1,126,94,188,2},
-    {1781,2713,-1,112,76,174,2},
-    {1781,2857,-1,112,76,132,2},
-    {1781,3139,-1,84,104,230,2},
-    {1904,2723,1,132,94,230,2},
-    {1904,2858,1,126,76,202,2},
-    {1904,3008,1,126,104,132,2},
-    {1904,3166,1,126,76,244,3},
-    {-1037,1165,0,126,116,146,3},
-    {-887,1165,0,126,104,132,2},
-    {-427,1165,0,106,104,188,2},
-    {-122,1165,0,132,104,272,3},
-    {593,1165,0,106,94,216,3},
-    {1412,1165,0,84,94,160,1},
-    {-867,1915,0,106,116,146,1},
-    {-418,1915,0,84,94,244,3},
-    {-128,1915,0,112,116,202,3},
-    {582,1915,0,84,104,174,3},
-    {1422,1915,0,84,94,90,1},
-    {-1608,2665,0,84,94,118,1},
-    {-1158,2665,0,84,94,216,2},
-    {-864,2665,0,106,76,174,2},
-    {-417,2665,0,106,104,160,3},
-    {-136,2665,0,112,94,244,3},
-    {593,2665,0,106,104,146,3},
+    -- Fronts moved up to the sidewalk (15 studs from the kerb): Manhattan blocks meet the pavement.
+    {-1982,763,1,142,104,90,1},
+    {-1982,1213,1,112,94,104,1},
+    {-1982,1357,1,112,94,160,1},
+    {-1982,1508,1,126,104,132,1},
+    {-1982,1622,1,84,94,104,1},
+    {-1982,1973,1,132,104,118,1},
+    {-1982,2111,1,132,116,104,1},
+    {-1982,2238,1,112,104,132,1},
+    {-1982,2356,1,106,104,90,1},
+    {-1982,2723,1,132,116,104,1},
+    {-1982,2864,1,132,116,90,1},
+    {-1982,2998,1,126,116,146,1},
+    {-1982,3141,1,112,76,118,1},
+    {-1982,3263,1,84,76,146,1},
+    {-1410,2713,-1,112,116,132,1},
+    {-1410,2846,-1,142,104,160,1},
+    {-1410,2997,-1,142,94,146,1},
+    {-1410,3155,-1,126,116,146,1},
+    {-1410,3265,-1,84,104,216,3},
+    {-1350,2728,1,142,104,202,2},
+    {-1350,2874,1,132,116,90,1},
+    {-1350,3038,1,132,94,132,1},
+    {-1350,3202,1,132,94,216,3},
+    {-668,1213,-1,112,104,230,2},
+    {-668,1359,-1,132,94,202,3},
+    {-668,1505,-1,142,104,118,1},
+    {-612,1213,1,112,94,202,2},
+    {-612,1367,1,132,94,216,2},
+    {-612,1502,1,126,104,146,1},
+    {-612,1624,1,106,94,132,1},
+    {-668,1978,-1,142,94,286,3},
+    {-668,2126,-1,142,104,160,3},
+    {-668,2262,-1,112,104,188,2},
+    {-668,2384,-1,84,94,160,2},
+    {-612,1973,1,132,116,230,2},
+    {-612,2126,1,126,104,104,1},
+    {-612,2250,1,112,104,104,1},
+    {-612,2364,1,106,104,104,1},
+    {-668,2713,-1,112,94,174,2},
+    {-668,2831,-1,112,116,202,3},
+    {-668,2963,-1,142,104,160,3},
+    {-668,3111,-1,106,94,216,2},
+    {-612,2713,1,112,104,146,1},
+    {-612,2857,1,112,104,132,3},
+    {-612,3016,1,142,94,230,2},
+    {198,678,1,112,94,146,1},
+    {198,814,1,112,104,174,2},
+    {198,950,1,112,76,146,1},
+    {142,1228,-1,142,104,174,3},
+    {142,1371,-1,132,104,188,2},
+    {142,1508,-1,132,104,258,3},
+    {198,1520,1,126,104,90,1},
+    {198,1655,1,126,76,160,1},
+    {142,1970,-1,126,116,146,2},
+    {142,2136,-1,142,94,160,3},
+    {142,2282,-1,132,104,188,2},
+    {198,1970,1,126,104,160,2},
+    {198,2128,1,142,104,230,2},
+    {198,2276,1,142,94,146,3},
+    {198,2416,1,126,94,104,1},
+    {142,2713,-1,112,116,174,2},
+    {142,2840,-1,132,94,146,2},
+    {142,2982,-1,142,116,160,2},
+    {142,3114,-1,112,116,230,3},
+    {198,2728,1,142,116,146,3},
+    {198,2871,1,126,104,202,3},
+    {198,3009,1,132,104,230,2},
+    {782,568,-1,132,76,132,3},
+    {782,732,-1,132,116,90,1},
+    {782,859,-1,112,116,160,2},
+    {838,688,1,112,94,202,3},
+    {838,813,1,126,94,146,1},
+    {838,974,1,132,76,216,2},
+    {782,1213,-1,112,94,188,3},
+    {782,1372,-1,142,116,230,2},
+    {782,1530,-1,126,116,132,1},
+    {838,1223,1,132,104,146,2},
+    {838,1545,1,142,104,174,2},
+    {838,1706,1,132,116,118,1},
+    {782,1963,-1,112,116,146,2},
+    {782,2107,-1,112,104,202,2},
+    {782,2234,-1,132,94,90,1},
+    {782,2377,-1,106,116,174,3},
+    {838,1978,1,142,116,146,1},
+    {838,2111,1,106,94,230,2},
+    {838,2409,1,142,94,132,2},
+    {782,2720,-1,126,94,160,2},
+    {782,2848,-1,112,104,132,1},
+    {782,2965,-1,112,116,244,3},
+    {782,3116,-1,126,76,244,2},
+    {782,3253,-1,84,76,160,3},
+    {838,2728,1,142,94,188,2},
+    {838,3117,1,112,94,244,3},
+    {1172,558,-1,112,76,202,3},
+    {1172,689,-1,132,76,146,1},
+    {1172,816,-1,112,94,286,3},
+    {1228,698,1,132,76,118,1},
+    {1228,859,1,126,116,160,1},
+    {1228,980,1,106,94,188,2},
+    {1172,1223,-1,132,116,146,3},
+    {1172,1540,-1,132,94,272,3},
+    {1228,1220,1,126,94,118,1},
+    {1228,1386,1,142,104,216,2},
+    {1228,1529,1,126,104,132,1},
+    {1228,1682,1,132,104,202,2},
+    {1172,1963,-1,112,104,202,2},
+    {1172,2088,-1,126,104,90,1},
+    {1172,2378,-1,84,94,90,1},
+    {1228,1973,1,132,104,230,2},
+    {1228,2119,1,142,94,146,2},
+    {1228,2267,1,142,104,132,3},
+    {1228,2406,1,126,76,272,3},
+    {1172,2728,-1,142,104,188,3},
+    {1172,2846,-1,84,116,174,2},
+    {1172,3123,-1,126,76,174,3},
+    {1172,3247,-1,112,76,244,2},
+    {1228,3083,1,112,94,272,3},
+    {1812,693,-1,142,116,146,1},
+    {1812,835,-1,132,116,216,3},
+    {1868,573,1,142,76,132,3},
+    {1868,709,1,112,104,160,2},
+    {1868,855,1,132,94,118,3},
+    {1812,1213,-1,112,116,160,1},
+    {1812,1340,-1,132,94,132,1},
+    {1812,1482,-1,142,116,272,3},
+    {1812,1619,-1,84,104,160,1},
+    {1868,1228,1,142,104,216,2},
+    {1868,1402,1,142,116,146,2},
+    {1868,1571,1,132,94,174,2},
+    {1812,1973,-1,132,94,174,2},
+    {1812,2100,-1,112,116,146,1},
+    {1812,2228,-1,132,104,90,1},
+    {1812,2359,-1,112,94,146,2},
+    {1868,1970,1,126,116,216,3},
+    {1868,2128,1,142,104,118,3},
+    {1868,2286,1,126,94,188,2},
+    {1812,2713,-1,112,76,174,2},
+    {1812,2857,-1,112,76,132,2},
+    {1812,3139,-1,84,104,230,2},
+    {1868,2723,1,132,94,230,2},
+    {1868,2858,1,126,76,202,2},
+    {1868,3008,1,126,104,132,2},
+    {1868,3166,1,126,76,244,3},
+    {-1037,1129,0,126,116,146,3},
+    {-887,1129,0,126,104,132,2},
+    {-427,1129,0,106,104,188,2},
+    {-122,1129,0,132,104,272,3},
+    {593,1129,0,106,94,216,3},
+    {1412,1129,0,84,94,160,1},
+    {-867,1879,0,106,116,146,1},
+    {-418,1879,0,84,94,244,3},
+    {-128,1879,0,112,116,202,3},
+    {582,1879,0,84,104,174,3},
+    {1422,1879,0,84,94,90,1},
+    {-1608,2629,0,84,94,118,1},
+    {-1158,2629,0,84,94,216,2},
+    {-864,2629,0,106,76,174,2},
+    {-417,2629,0,106,104,160,3},
+    {-136,2629,0,112,94,244,3},
+    {593,2629,0,106,104,146,3},
 }
 
 NY.patrolLots=parcels
@@ -8222,7 +8242,7 @@ local pi=math.pi
 local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x303443,0x8B7463}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
-    if G.trafficModel and id~=4 and id~=6 and id~=8 and id~=9 then
+    if G.trafficModel and ((G.quality or 2)>=3 and id~=8 and id~=9 or id~=4 and id~=6 and id~=8 and id~=9) then
         -- High and Ultra: full detail cars with detachable panels; Low and Medium: light rigid bodies.
         if (G.quality or 2)>=3 then
             -- Seven different bodies on High/Ultra; the yellow cab is the classic NYC taxi.
@@ -9255,7 +9275,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R35   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R37   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -10490,7 +10510,7 @@ end)
 -- ===== Economy: wallet and owned cars, saved per player. Server is the only authority on money. =====
 -- Other server scripts: ServerStorage.NYD_Economy:Invoke("add", player, amount, reason) / ("get", player) / ("spend", player, amount, reason)
 local HttpService=game:GetService("HttpService")
-local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000,loft=25000,studio=0,penthouse=150000,smg=3500,shotgun=5000,rifle=9000}
+local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000,loft=25000,studio=0,penthouse=150000,smg=3500,shotgun=5000,rifle=9000,ak=11000}
 local START_CASH=10000
 local wallets
 pcall(function() wallets=game:GetService("DataStoreService"):GetDataStore("NYD_Wallet_1") end)
@@ -10683,18 +10703,21 @@ local function pistol()
     return tool
 end
 -- ===== Arsenal (Claude R28): one spec table drives the server checks and the client handling =====
-local WEAPONS={
-    pistol={title="ПИСТОЛЕТ",damage=34,rate=.2,mag=12,reload=1.3,pellets=1,spread=.004,auto=false,range=360,kick=.018},
-    smg={title="ПИСТОЛЕТ-ПУЛЕМЁТ",damage=17,rate=.075,mag=30,reload=1.6,pellets=1,spread=.02,auto=true,range=260,kick=.007,price=3500},
-    shotgun={title="ДРОБОВИК",damage=13,rate=.85,mag=6,reload=2.2,pellets=9,spread=.06,auto=false,range=120,kick=.05,price=5000},
-    rifle={title="ВИНТОВКА",damage=36,rate=.12,mag=25,reload=1.9,pellets=1,spread=.007,auto=true,range=420,kick=.011,price=9000},
+local WEAPONS={ -- western guns: accurate; Russian guns: harder hitting, heavier recoil, pricier
+    pistol={title="GLOCK 17",damage=30,rate=.18,mag=17,reserve=68,reload=1.6,pellets=1,spread=.003,auto=false,range=360,kick=.016},
+    smg={title="MP5",damage=19,rate=.075,mag=30,reserve=120,reload=2.1,pellets=1,spread=.014,auto=true,range=260,kick=.006,price=3500},
+    shotgun={title="REMINGTON 870",damage=13,rate=.9,mag=7,reserve=35,reload=.55,shells=true,pellets=9,spread=.06,auto=false,range=120,kick=.05,price=5000},
+    rifle={title="M4A1",damage=30,rate=.09,mag=30,reserve=120,reload=2.3,pellets=1,spread=.005,auto=true,range=420,kick=.009,price=9000},
+    ak={title="АК-74М",damage=38,rate=.1,mag=30,reserve=120,reload=2.6,pellets=1,spread=.011,auto=true,range=400,kick=.016,price=11000},
 }
-local ORDER={"pistol","smg","shotgun","rifle"}
+local ORDER={"pistol","smg","shotgun","rifle","ak"}
 local function tag(tool,kind)
     local w=WEAPONS[kind]
     tool:SetAttribute("Kind",kind) tool:SetAttribute("Title",w.title) tool:SetAttribute("Damage",w.damage)
     tool:SetAttribute("Rate",w.rate) tool:SetAttribute("Mag",w.mag) tool:SetAttribute("Reload",w.reload)
     tool:SetAttribute("Pellets",w.pellets) tool:SetAttribute("Spread",w.spread) tool:SetAttribute("Auto",w.auto) tool:SetAttribute("Kick",w.kick)
+    tool:SetAttribute("Reserve",w.reserve) tool:SetAttribute("Shells",w.shells==true)
+    tool.ToolTip=w.title
     return tool
 end
 local function gun(kind)
@@ -10731,6 +10754,17 @@ local function gun(kind)
         piece(Vector3.new(.3,.42,1.05),CFrame.new(0,.6,-.12),black)
         piece(Vector3.new(.26,.52,1.5),CFrame.new(0,.36,.98)*CFrame.Angles(math.rad(-7),0,0),wood,Enum.Material.Wood)
         piece(Vector3.new(.05,.05,.05),CFrame.new(0,.76,-3),Color3.fromRGB(230,230,220))
+    elseif kind=="ak" then
+        local wood2=Color3.fromRGB(120,64,34)
+        piece(Vector3.new(.3,.42,1.6),CFrame.new(0,.58,-.45),Color3.fromRGB(44,44,46))
+        piece(Vector3.new(.32,.36,1.2),CFrame.new(0,.56,-1.85),wood2,Enum.Material.Wood)
+        piece(Vector3.new(.2,.18,1.1),CFrame.new(0,.82,-1.85),Color3.fromRGB(44,44,46))
+        barrel=piece(Vector3.new(1,.1,.1),CFrame.new(0,.64,-3)*along,steel,nil,cyl)
+        piece(Vector3.new(.16,.16,.3),CFrame.new(0,.64,-3.55)*along,black,nil,cyl)
+        for i=0,2 do piece(Vector3.new(.2,.42,.36),CFrame.new(0,-.08-i*.34,-.7-i*.12)*CFrame.Angles(math.rad(14+i*9),0,0),Color3.fromRGB(150,70,30)) end
+        piece(Vector3.new(.26,.6,1.35),CFrame.new(0,.42,1.02)*CFrame.Angles(math.rad(-6),0,0),wood2,Enum.Material.Wood)
+        piece(Vector3.new(.06,.16,.06),CFrame.new(0,.86,-2.6),black)
+        piece(Vector3.new(.14,.12,.2),CFrame.new(0,.84,-.95),black)
     else
         piece(Vector3.new(.28,.46,1.5),CFrame.new(0,.58,-.4),black)
         piece(Vector3.new(.32,.34,1.4),CFrame.new(0,.6,-1.85),Color3.fromRGB(70,64,52),Enum.Material.Plastic)
@@ -10916,8 +10950,8 @@ local Apartment={}
 local function buildFlat(cfg)
     local M=Enum.Material
     local model=Instance.new("Model") model.Name="NYDApartment_"..cfg.id model.Parent=workspace
-    local doorCF=CFrame.new(cfg.x,0,1163.4)
-    local base=CFrame.new(cfg.x,cfg.y,1215)
+    local doorCF=CFrame.new(cfg.x,0,1127.4)
+    local base=CFrame.new(cfg.x,cfg.y,1179)
     local priceText=cfg.price>0 and ("$"..tostring(cfg.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or "БЕСПЛАТНО"
     local function part(cf,size,color,mat,props,parent)
         local p=Instance.new(props and props.class or "Part")
@@ -11184,8 +11218,8 @@ end)
 do
     local M=Enum.Material
     local model=Instance.new("Model") model.Name="NYDGunStore" model.Parent=workspace
-    local doorCF=CFrame.new(-10287,0,1163.4)
-    local base=CFrame.new(-10287,420,1200)
+    local doorCF=CFrame.new(-10287,0,1127.4)
+    local base=CFrame.new(-10287,420,1164)
     local function rgb(r,g,b) return Color3.fromRGB(r,g,b) end
     local function part(cf,size,color,mat,o)
         local p=Instance.new(o and o.class or "Part")
@@ -11265,11 +11299,13 @@ do
     end)
     -- Goods: wall racks show every gun; counter displays sell them.
     local goods={
-        {id="smg",x=-12,label="ПИСТОЛЕТ-ПУЛЕМЁТ",price=3500},
-        {id="shotgun",x=-4,label="ДРОБОВИК",price=5000},
-        {id="rifle",x=4,label="ВИНТОВКА",price=9000},
-        {id="armor",x=11,label="БРОНЕЖИЛЕТ",price=500},
-        {id="medkit",x=16,label="АПТЕЧКА",price=150},
+        {id="smg",x=-15,label="MP5",price=3500},
+        {id="shotgun",x=-10,label="REMINGTON 870",price=5000},
+        {id="rifle",x=-5,label="M4A1",price=9000},
+        {id="ak",x=0,label="АК-74М",price=11000},
+        {id="ammo",x=5,label="ПАТРОНЫ (ВСЕ)",price=250},
+        {id="armor",x=10,label="БРОНЕЖИЛЕТ",price=500},
+        {id="medkit",x=15,label="АПТЕЧКА",price=150},
     }
     for i,g in ipairs(goods) do
         if WEAPONS[g.id] then
@@ -11280,11 +11316,12 @@ do
             end
             m.PrimaryPart=m:FindFirstChild("Handle")
             m.Parent=model
-            m:PivotTo(at(g.x*1.3,7.4,-D/2+.9)*CFrame.Angles(0,math.pi/2,0))
+            m:PivotTo(at(g.x*1.25,7.4,-D/2+.9)*CFrame.Angles(0,math.pi/2,0))
             show:Destroy()
         end
-        local pad=part(at(g.x,4.05,-4.2),Vector3.new(3.2,.3,2),rgb(24,24,26),M.Metal)
-        local tagPart=part(at(g.x,4.6,-3.4),Vector3.new(3.2,.9,.1),rgb(16,16,18),M.Metal,{ghost=true})
+        local pad=part(at(g.x,4.05,-4.2),Vector3.new(3.6,.3,2),rgb(24,24,26),M.Metal)
+        local tagPart=part(at(g.x,4.6,-3.4),Vector3.new(4.4,.9,.1),rgb(16,16,18),M.Metal,{ghost=true})
+        if g.id=="ammo" then for k=-1,1 do part(at(g.x+k*.9,4.5,-4.2),Vector3.new(.8,.6,1.4),rgb(70,80,50),M.Metal) end end
         sign(tagPart,Enum.NormalId.Front,g.label.."  $"..tostring(g.price),rgb(255,230,160))
         if g.id=="armor" then part(at(g.x,5.2,-4.2),Vector3.new(2,2.2,.7),rgb(40,50,40),M.Fabric)
         elseif g.id=="medkit" then
@@ -11293,6 +11330,7 @@ do
             part(at(g.x,4.6,-4.86),Vector3.new(.25,.7,.05),rgb(60,200,90),M.Neon,{ghost=true})
         end
         local buy=prompt(pad,"Купить",g.label.."  •  $"..tostring(g.price))
+        buy.MaxActivationDistance=4.5
         buy.Triggered:Connect(function(p)
             local pr=profile[p]
             local root,h=rootOf(p)
@@ -11307,7 +11345,8 @@ do
                 note(p,g.label.." В ВАШЕМ АРСЕНАЛЕ  •  Q — СМЕНИТЬ ОРУЖИЕ")
             else
                 if not Economy.spend(p,g.price,g.id) then note(p,"НЕ ХВАТАЕТ ДЕНЕГ") return end
-                if g.id=="armor" then
+                if g.id=="ammo" then armsRemote:FireClient(p,"ammo") note(p,"ПАТРОНЫ ПОПОЛНЕНЫ")
+                elseif g.id=="armor" then
                     local health=math.min(100,h.Health)
                     h.MaxHealth=200 h.Health=health+100
                     p:SetAttribute("Armor",100) note(p,"БРОНЕЖИЛЕТ НАДЕТ  •  100%")
@@ -11330,6 +11369,62 @@ do
         p:SetAttribute("InStore",false)
         move(p,doorCF*CFrame.new(0,3.5,-5))
     end)
+end
+
+-- ===== Roof access (Claude R37): service doors on street fronts lead up to walkable roofs =====
+do
+    local ok,NY=pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Midtown")) end)
+    local okR,Reg=pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Region")) end)
+    if ok and okR and NY and NY.patrolLots then
+        local roofs=Instance.new("Folder") roofs.Name="NYDRoofs" roofs.Parent=workspace
+        local start=Reg.places and Reg.places[1] and Reg.places[1].start or {x=-10500,z=460}
+        local list={}
+        for i,lot in ipairs(NY.patrolLots) do
+            local x,z,angle,w,d,h=table.unpack(lot)
+            if not (Reg.byLot and Reg.byLot[i]) and i~=144 and i~=145 and i~=146 and i~=147 and h<=220 then
+                local wx=Reg.origin+x
+                list[#list+1]={i=i,dist=(wx-start.x)^2+(z-start.z)^2,t=CFrame.new(wx,0,z)*CFrame.Angles(0,angle*math.pi/2,0),w=w,d=d,h=h}
+            end
+        end
+        table.sort(list,function(a,b) return a.dist<b.dist end)
+        local function make(L)
+            local door=Instance.new("Part")
+            door.Anchored=true door.Size=Vector3.new(4.6,8,.3) door.Color=Color3.fromRGB(60,64,70) door.Material=Enum.Material.DiamondPlate
+            door.CFrame=L.t*CFrame.new(L.w/2-7,4,-.45) door.Parent=roofs
+            local sign=Instance.new("SurfaceGui") sign.Face=Enum.NormalId.Front sign.LightInfluence=0
+            local t=Instance.new("TextLabel") t.Size=UDim2.new(1,0,.22,0) t.BackgroundColor3=Color3.fromRGB(30,120,70) t.TextScaled=true
+            t.Font=Enum.Font.GothamBold t.TextColor3=Color3.new(1,1,1) t.Text="НА КРЫШУ" t.Parent=sign sign.Parent=door
+            local up=Instance.new("ProximityPrompt") up.ActionText="Подняться на крышу" up.ObjectText="Служебная лестница"
+            up.HoldDuration=.4 up.MaxActivationDistance=8 up.RequiresLineOfSight=false up.Parent=door
+            local hut=Instance.new("Part")
+            hut.Anchored=true hut.Size=Vector3.new(7,8,6) hut.Color=Color3.fromRGB(150,146,138) hut.Material=Enum.Material.Concrete
+            hut.CFrame=L.t*CFrame.new(L.w/2-9,L.h+4,8) hut.Parent=roofs
+            local exit=Instance.new("Part")
+            exit.Anchored=true exit.Size=Vector3.new(3.4,6.4,.2) exit.Color=Color3.fromRGB(60,64,70) exit.Material=Enum.Material.DiamondPlate
+            exit.CFrame=hut.CFrame*CFrame.new(0,-.8,-3.1) exit.Parent=roofs
+            local down=Instance.new("ProximityPrompt") down.ActionText="Спуститься" down.ObjectText="Служебная лестница"
+            down.HoldDuration=.3 down.MaxActivationDistance=8 down.RequiresLineOfSight=false down.Parent=exit
+            -- Low parapet so the roof edge reads clearly (the roof itself is the building's collision top).
+            for _,e in ipairs({{0,L.d,L.w,.6},{0,0,L.w,.6}}) do
+                local wall=Instance.new("Part") wall.Anchored=true wall.Size=Vector3.new(e[3],2.2,e[4])
+                wall.Color=Color3.fromRGB(120,116,110) wall.Material=Enum.Material.Concrete
+                wall.CFrame=L.t*CFrame.new(0,L.h+1.1,e[2]) wall.Parent=roofs
+            end
+            up.Triggered:Connect(function(p)
+                local root=rootOf(p)
+                if not p:GetAttribute("OnFoot") or not root or (root.Position-door.Position).Magnitude>12 then return end
+                root.AssemblyLinearVelocity=Vector3.zero
+                root.CFrame=hut.CFrame*CFrame.new(0,0,-6)*CFrame.Angles(0,math.pi,0)
+            end)
+            down.Triggered:Connect(function(p)
+                local root=rootOf(p)
+                if not root or (root.Position-exit.Position).Magnitude>12 then return end
+                root.AssemblyLinearVelocity=Vector3.zero
+                root.CFrame=door.CFrame*CFrame.new(0,0,-4)*CFrame.Angles(0,math.pi,0)
+            end)
+        end
+        for k=1,math.min(16,#list) do pcall(make,list[k]) end
+    end
 end
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
@@ -11452,7 +11547,28 @@ pcall(function()
     wet.Parent=service
     G.wetVariant="NYDWetAsphalt"
 end)
-local daylight={glow=.084,threshold=1.28,size=27,contrast=.039,saturation=.039}
+-- Car materials (PBR): glossy metallic paint with orange-peel, mirror chrome, brushed rims, matte rubber and trim.
+-- Grey-scale colour map, so each part's Color tints it; Future lighting gives real reflections and highlights.
+pcall(function()
+    local service=game:GetService("MaterialService")
+    local function variant(name,base,metal,rough,normal,tile)
+        local m=service:FindFirstChild(name) or Instance.new("MaterialVariant")
+        m.Name=name m.BaseMaterial=base
+        m.ColorMap="rbxassetid://101301020284410"
+        m.MetalnessMap="rbxassetid://"..metal
+        m.RoughnessMap="rbxassetid://"..rough
+        if normal then m.NormalMap="rbxassetid://"..normal end
+        m.StudsPerTile=tile or 6
+        m.Parent=service
+    end
+    variant("NYDCarPaint",Enum.Material.SmoothPlastic,"83391030713006","139178633244117","136674571088523",5)
+    variant("NYDChrome",Enum.Material.Metal,"137001597910470","89105618177569",nil,4)
+    variant("NYDRim",Enum.Material.Metal,"138400475564825","111640676580498",nil,3)
+    variant("NYDRubber",Enum.Material.Plastic,"103262397903255","107423412335670","108826833970268",1.5)
+    variant("NYDTrim",Enum.Material.Plastic,"103262397903255","127134730127991",nil,3)
+    G.carVariants=true
+end)
+local daylight={glow=.14,threshold=1.15,size=28,contrast=.11,saturation=.16}
 local function neon()
     local c=G.color
     lighting.GlobalShadows=true
@@ -11708,7 +11824,7 @@ local http=game:GetService("HttpService")
 local wallet=Instance.new("ScreenGui")
 wallet.Name="NYDWallet" wallet.ResetOnSpawn=false wallet.IgnoreGuiInset=false
 local cashLabel=Instance.new("TextLabel")
-cashLabel.AnchorPoint=Vector2.new(1,0) cashLabel.Position=UDim2.new(1,-16,0,44) cashLabel.Size=UDim2.fromOffset(190,32)
+cashLabel.AnchorPoint=Vector2.new(0,0) cashLabel.Position=UDim2.new(0,24,0,244) cashLabel.Size=UDim2.fromOffset(156,32)
 cashLabel.BackgroundColor3=Color3.fromRGB(18,24,32) cashLabel.BackgroundTransparency=.25
 cashLabel.TextColor3=Color3.fromRGB(120,235,140) cashLabel.Font=Enum.Font.GothamBold cashLabel.TextSize=20 cashLabel.Text="$0"
 local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,10) corner.Parent=cashLabel
@@ -12146,7 +12262,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R35" versionTag.Parent=hud
+versionTag.Text="NYD R37" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -12171,7 +12287,7 @@ local function character()
     return c,c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid")
 end
 -- Any gun from the server arsenal (tools carry their spec as attributes).
-local ORDER={"pistol","smg","shotgun","rifle"}
+local ORDER={"pistol","smg","shotgun","rifle","ak"}
 local function arsenal()
     local list={}
     local bp=player:FindFirstChild("Backpack")
@@ -12268,6 +12384,7 @@ local function tracer(origin,hitPos,hit,normal,hitPart)
 end
 if armsRemote then
     armsRemote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck)
+        if op=="ammo" then street.reserve={} street.mags={} return end
         if op=="shot" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then
             if uid~=player.UserId then tracer(origin,hitPos,hit) end
             if struck and uid==player.UserId then street.hitFlash=os.clock()+.15 end
@@ -12275,21 +12392,56 @@ if armsRemote then
         end
     end)
 end
-street.mags={}
-local function magOf(tool) local k=tool:GetAttribute("Kind") if street.mags[k]==nil then street.mags[k]=tool:GetAttribute("Mag") or 12 end return k end
+-- Realistic ammo: a loaded magazine plus a limited reserve. Box magazines swap in one go (a partly used
+-- magazine keeps its rounds in the reserve); the pump shotgun loads shell by shell and firing interrupts it.
+street.mags={} street.reserve={} street.reloadToken=0
+local function magOf(tool)
+    local k=tool:GetAttribute("Kind")
+    if street.mags[k]==nil then street.mags[k]=tool:GetAttribute("Mag") or 12 end
+    if street.reserve[k]==nil then street.reserve[k]=tool:GetAttribute("Reserve") or 60 end
+    return k
+end
 local function reload()
     local held=pistolTool()
-    if not held then return end
+    if not held or os.clock()<street.reloadUntil then return end
     local k=magOf(held)
     local full=held:GetAttribute("Mag") or 12
     local time=held:GetAttribute("Reload") or 1.3
-    if street.mags[k]<full and os.clock()>street.reloadUntil then
-        street.reloadUntil=os.clock()+time
-        task.delay(time,function() street.mags[k]=full end)
+    if street.mags[k]>=full then return end
+    if street.reserve[k]<=0 then ui:message("НЕТ ПАТРОНОВ  •  КУПИТЕ В LIBERTY ARMS",2,now) return end
+    street.reloadToken+=1
+    local token=street.reloadToken
+    if held:GetAttribute("Shells") then
+        street.reloadStart=os.clock() street.reloadUntil=os.clock()+time street.reloadTime=time
+        local function shell()
+            if token~=street.reloadToken or pistolTool()~=held then street.reloadUntil=0 return end
+            street.mags[k]+=1 street.reserve[k]-=1
+            if street.mags[k]<full and street.reserve[k]>0 then
+                street.reloadStart=os.clock() street.reloadUntil=os.clock()+time
+                task.delay(time,shell)
+            else street.reloadUntil=0 end
+        end
+        task.delay(time,shell)
+    else
+        street.reloadStart=os.clock() street.reloadUntil=os.clock()+time street.reloadTime=time
+        task.delay(time,function()
+            if token~=street.reloadToken or pistolTool()~=held then street.reloadUntil=0 return end
+            local need=full-street.mags[k]
+            local take=math.min(need,street.reserve[k])
+            street.mags[k]+=take street.reserve[k]-=take
+            street.reloadUntil=0
+        end)
     end
 end
 local function fire()
-    if not street.on or os.clock()<street.reloadUntil then return end
+    if not street.on then return end
+    if os.clock()<street.reloadUntil then
+        -- A loaded shotgun can fire straight out of a shell-by-shell reload.
+        local held=pistolTool()
+        if held and held:GetAttribute("Shells") and (street.mags[held:GetAttribute("Kind")] or 0)>0 then
+            street.reloadToken+=1 street.reloadUntil=0
+        else return end
+    end
     local held=pistolTool()
     local ch,hrp=character()
     if not held or not hrp then return end
@@ -12380,7 +12532,16 @@ local function over(button,pos)
     return button.Visible and pos.X>=a.X and pos.X<=a.X+s.X and pos.Y>=a.Y and pos.Y<=a.Y+s.Y
 end
 local function firingTouches() for _,t in pairs(aimTouches) do if t.fire then return true end end return false end
+fireButton.InputBegan:Connect(function(io)
+    if io.UserInputType==Enum.UserInputType.Touch then
+        local t=aimTouches[io] or {last=Vector2.new(io.Position.X,io.Position.Y)}
+        t.fire=true aimTouches[io]=t
+        street.firing=true
+        fire()
+    elseif io.UserInputType==Enum.UserInputType.MouseButton1 then fire() end
+end)
 input.TouchStarted:Connect(function(touch)
+    if aimTouches[touch] then return end
     if not street.on or not pistolTool() then return end
     local pos=Vector2.new(touch.Position.X,touch.Position.Y)
     if pos.X<camera.ViewportSize.X*.38 then return end -- left side belongs to the move stick
@@ -12435,6 +12596,7 @@ if footRemote then
     end)
 end
 player:GetAttributeChangedSignal("OnFoot"):Connect(function() setFoot(player:GetAttribute("OnFoot")==true) end)
+player.CharacterAdded:Connect(function() street.reserve={} street.mags={} street.reloadUntil=0 end)
 -- Police cars: driven by the same physics as the player, steered over the Midtown grid.
 local grid={xs={},zs={}}
 for _,e in ipairs(R.links) do
@@ -12591,7 +12753,7 @@ local function copsTick(dt,tx,tz,footOn)
     if street.bustTimer>3 then street.bustTimer=0 footRemote:FireServer("bust") end
 end
 local cashPop=Instance.new("TextLabel")
-cashPop.AnchorPoint=Vector2.new(1,0) cashPop.Position=UDim2.new(1,-20,0,80) cashPop.Size=UDim2.fromOffset(190,26) cashPop.TextXAlignment=Enum.TextXAlignment.Right
+cashPop.AnchorPoint=Vector2.new(0,0) cashPop.Position=UDim2.new(0,30,0,280) cashPop.Size=UDim2.fromOffset(190,26) cashPop.TextXAlignment=Enum.TextXAlignment.Left
 cashPop.BackgroundTransparency=1 cashPop.Font=Enum.Font.GothamBlack cashPop.TextSize=20 cashPop.TextColor3=Color3.fromRGB(120,255,150)
 cashPop.TextStrokeTransparency=.4 cashPop.Text="" cashPop.TextTransparency=1 cashPop.Parent=hud
 local lastCash=player:GetAttribute("Cash")
@@ -12719,7 +12881,9 @@ local function streetTick(dt)
     ammoLabel.Visible=onFoot and held~=nil
     if held then
         local k=magOf(held)
-        ammoLabel.Text=os.clock()<street.reloadUntil and "ПЕРЕЗАРЯДКА" or ((held:GetAttribute("Title") or "").."   "..street.mags[k].."  /  ∞")
+        local reloading=os.clock()<street.reloadUntil
+        local pct=reloading and math.clamp((os.clock()-(street.reloadStart or 0))/(street.reloadTime or 1),0,1) or 0
+        ammoLabel.Text=(held:GetAttribute("Title") or "").."   "..street.mags[k].." / "..street.reserve[k]..(reloading and ("   ⟳ "..math.floor(pct*100).."%") or "")
         local spread=held:GetAttribute("Spread") or .004
         local size=30+spread*700*(street.aiming and .5 or 1)
         cross.Size=UDim2.fromOffset(size,size)
