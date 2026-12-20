@@ -1920,6 +1920,12 @@ function G.trafficModel(name,paint,scale)
         stripBones(p)
         if e.panel then p:SetAttribute("Panel",e.panel) end
         if e.cat=="G" then p:SetAttribute("Glass",true) end
+        if e.cat=="L" or e.cat=="R" or e.cat=="A" then
+            -- Working lamps: headlights glow white, tail lights dim red (brighter when braking, see Traffic).
+            p:SetAttribute("Lamp",e.cat)
+            p.Material=Enum.Material.Neon
+            p.Color=e.cat=="L" and Color3.fromRGB(255,244,224) or e.cat=="R" and Color3.fromRGB(120,8,8) or Color3.fromRGB(255,150,30)
+        end
         p.CanQuery=true -- bullets can hit traffic bodies
         p.CanCollide=e.cat~="G" -- people on foot bump into traffic instead of walking through it
         p.Parent=m
@@ -8489,7 +8495,7 @@ function Flow.new(G,R,parent,net,userId)
         G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
     end
     local function detach(a)
-        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil
+        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil a.brakeLit=nil
         if a.obj and dents[a.obj] and dents[a.obj].dented then
             local rec=dents[a.obj]
             local skin=G.trafficBones and G.trafficBones[a.obj]
@@ -8698,6 +8704,15 @@ function Flow.new(G,R,parent,net,userId)
                 local flash=self.time<a.blink and math.floor(self.time*3.8)%2==1
                 a.obj.Right.Transparency=flash and a.desired>14 and 0 or 1
                 a.obj.Left.Transparency=flash and a.desired<14 and 0 or 1
+                -- Brake lights: bright red while the car is slowing down or stopped.
+                local braking=a.velocity<(a.lastVel or a.velocity)-.05 or a.velocity<3
+                a.lastVel=a.velocity
+                if braking~=a.brakeLit then
+                    a.brakeLit=braking
+                    for _,p in ipairs(a.obj:GetChildren()) do
+                        if p:GetAttribute("Lamp")=="R" then p.Color=braking and Color3.fromRGB(255,30,26) or Color3.fromRGB(120,8,8) end
+                    end
+                end
                 local rock=(a.spin or 0)*math.sin(skid*pi)*.05
                 a.obj:PivotTo(C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,rock))
             end
@@ -8834,20 +8849,21 @@ function Mixer.create(parent)
     end
     -- power is the normalised impact force (0..1+); heavier hits stack metal, glass and debris.
     function mix:hit(power)
-        local r=.94+math.random()*.12
+        -- Heavier, lower impacts; the bright "bell" layers (light clip, glass) only on the hardest crashes and quietly.
+        local r=.84+math.random()*.1
         if power>.58 then
-            fire("crash_heavy",math.min(1,.55+power*.45),r*(1.05-.1*math.min(power,1.5)))
-            if power>.72 then fire("glass",.45+.3*math.min(power,1),r) end
-        elseif power>.26 then
-            fire("crash_mid",.4+power*.6,r)
+            fire("crash_heavy",math.min(1,.6+power*.45),r*(.98-.1*math.min(power,1.5)))
+            if power>1.1 then fire("glass",.18+.12*math.min(power,1.5),r*.9) end
+        elseif power>.2 then
+            fire("crash_mid",.35+power*.7,r*.9)
         else
-            fire("crash_light",.2+power*1.4,r*1.05)
+            fire("crash_mid",.12+power*1.1,r*.78)
         end
     end
     function mix:pop(n)
         for i=1,n do
             task.delay((i-1)*(.05+math.random()*.07),function()
-                fire("pop"..math.random(1,4),.45+math.random()*.35,.85+math.random()*.35)
+                fire("pop"..math.random(1,4),.22+math.random()*.18,.7+math.random()*.25)
             end)
         end
         self.pops=self.pops+n
@@ -8892,10 +8908,10 @@ function Mixer.create(parent)
             c.eq.LowGain=(c.low or 0)+2+load*2
         end
         local air=math.clamp(math.abs(v.speed)/245,0,1.35)
-        tire.src.Volume=self.master*math.clamp(v.slide*.55,0,.7)
+        tire.src.Volume=self.master*math.clamp((v.slide-.15)*.4,0,.45)
         tire.src.PlaybackSpeed=.85+air*.25
         local rubbing=(v.scrape or 0)
-        scrape.src.Volume=self.master*math.clamp(rubbing,0,.8)
+        scrape.src.Volume=self.master*math.clamp(rubbing*.6,0,.45)
         scrape.src.PlaybackSpeed=.8+air*.4
         road.src.Volume=self.master*(v.surface=="grass" and .22 or v.surface=="dirt" and .26 or .1)*air
         road.src.PlaybackSpeed=.55+air*.95
@@ -9237,7 +9253,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R33   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R34   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -11682,7 +11698,7 @@ local http=game:GetService("HttpService")
 local wallet=Instance.new("ScreenGui")
 wallet.Name="NYDWallet" wallet.ResetOnSpawn=false wallet.IgnoreGuiInset=false
 local cashLabel=Instance.new("TextLabel")
-cashLabel.AnchorPoint=Vector2.new(.5,0) cashLabel.Position=UDim2.new(.5,0,0,4) cashLabel.Size=UDim2.fromOffset(220,30)
+cashLabel.AnchorPoint=Vector2.new(1,0) cashLabel.Position=UDim2.new(1,-16,0,44) cashLabel.Size=UDim2.fromOffset(190,32)
 cashLabel.BackgroundColor3=Color3.fromRGB(18,24,32) cashLabel.BackgroundTransparency=.25
 cashLabel.TextColor3=Color3.fromRGB(120,235,140) cashLabel.Font=Enum.Font.GothamBold cashLabel.TextSize=20 cashLabel.Text="$0"
 local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,10) corner.Parent=cashLabel
@@ -12063,13 +12079,24 @@ local function chip(text,x,y,w,h,color,parent)
     b.Parent=parent or hud
     return b
 end
-local exitButton=chip("ВЫЙТИ   H",-18,-250,150,48,Color3.fromRGB(28,36,48))
-local gunButton=chip("ОРУЖИЕ   Q",-18,-306,150,48,Color3.fromRGB(28,36,48))
-local fireButton=chip("ОГОНЬ",-24,-150,110,110,Color3.fromRGB(176,48,40))
+local function polish(b,round,accent)
+    local s=Instance.new("UIStroke") s.Color=accent or Color3.fromRGB(255,255,255) s.Transparency=.55 s.Thickness=2
+    s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=b
+    local g=Instance.new("UIGradient") g.Rotation=90
+    g.Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(170,170,180)) g.Parent=b
+    if round then b:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(.5,0) end
+    return b
+end
+local exitButton=polish(chip("ВЫЙТИ   H",-18,0,150,46,Color3.fromRGB(24,30,40)))
+exitButton.AnchorPoint=Vector2.new(1,0) exitButton.Position=UDim2.new(1,-18,0,168)
+local gunButton=polish(chip("ОРУЖИЕ   Q",-20,-300,150,44,Color3.fromRGB(24,30,40)))
+local fireButton=polish(chip("ОГОНЬ",-150,-66,124,124,Color3.fromRGB(196,52,44)),true,Color3.fromRGB(255,200,190))
 fireButton.TextSize=22
-local aimButton=chip("ПРИЦЕЛ",-150,-170,96,96,Color3.fromRGB(40,52,70))
-local reloadButton=chip("↻",-150,-276,64,64,Color3.fromRGB(40,52,70))
-reloadButton.TextSize=28
+local aimButton=polish(chip("ПРИЦЕЛ",-36,-196,92,92,Color3.fromRGB(36,48,66)),true)
+aimButton.TextSize=15
+gunButton.TextSize=14
+local reloadButton=polish(chip("ПЕРЕЗ.",-150,-206,96,48,Color3.fromRGB(36,48,66)))
+reloadButton.TextSize=15
 local cross=Instance.new("Frame")
 cross.AnchorPoint=Vector2.new(.5,.5) cross.Position=UDim2.fromScale(.5,.5) cross.Size=UDim2.fromOffset(34,34)
 cross.BackgroundTransparency=1 cross.Visible=false cross.Parent=hud
@@ -12080,16 +12107,27 @@ for i,g in ipairs({{0,-12,2,9},{0,12,2,9},{-12,0,9,2},{12,0,9,2},{0,0,3,3}}) do
     f.Parent=cross
 end
 local healthLabel=Instance.new("TextLabel")
-healthLabel.AnchorPoint=Vector2.new(.5,1) healthLabel.Position=UDim2.new(.5,0,1,-14) healthLabel.Size=UDim2.fromOffset(260,30)
+healthLabel.AnchorPoint=Vector2.new(.5,1) healthLabel.Position=UDim2.new(.5,0,1,-14) healthLabel.Size=UDim2.fromOffset(300,34)
 healthLabel.BackgroundColor3=Color3.fromRGB(14,18,24) healthLabel.BackgroundTransparency=.35 healthLabel.Font=Enum.Font.GothamBlack
 healthLabel.TextSize=20 healthLabel.TextColor3=Color3.fromRGB(255,255,255) healthLabel.Visible=false healthLabel.Parent=hud
 do local k=Instance.new("UICorner") k.CornerRadius=UDim.new(0,10) k.Parent=healthLabel end
+healthLabel.TextXAlignment=Enum.TextXAlignment.Left healthLabel.TextSize=16
+local function bar(y,color)
+    local back=Instance.new("Frame") back.BackgroundColor3=Color3.fromRGB(40,44,52) back.BorderSizePixel=0
+    back.Position=UDim2.new(0,74,0,y) back.Size=UDim2.new(1,-86,0,8) back.Parent=healthLabel
+    local k=Instance.new("UICorner") k.CornerRadius=UDim.new(1,0) k.Parent=back
+    local fill=Instance.new("Frame") fill.BackgroundColor3=color fill.BorderSizePixel=0 fill.Size=UDim2.fromScale(1,1) fill.Parent=back
+    local k2=k:Clone() k2.Parent=fill
+    return fill,back
+end
+local healthFill=bar(8,Color3.fromRGB(110,230,120))
+local armorFill,armorBack=bar(20,Color3.fromRGB(90,160,255))
 local ammoLabel=Instance.new("TextLabel")
-ammoLabel.AnchorPoint=Vector2.new(1,1) ammoLabel.Position=UDim2.new(1,-150,1,-80) ammoLabel.Size=UDim2.fromOffset(320,34)
+ammoLabel.AnchorPoint=Vector2.new(1,1) ammoLabel.Position=UDim2.new(1,-292,1,-70) ammoLabel.Size=UDim2.fromOffset(320,34)
 ammoLabel.BackgroundTransparency=1 ammoLabel.Font=Enum.Font.GothamBlack ammoLabel.TextSize=24 ammoLabel.TextColor3=Color3.new(1,1,1)
 ammoLabel.TextStrokeTransparency=.4 ammoLabel.TextXAlignment=Enum.TextXAlignment.Right ammoLabel.Visible=false ammoLabel.Parent=hud
 local carLabel=Instance.new("TextLabel")
-carLabel.AnchorPoint=Vector2.new(1,0) carLabel.Position=UDim2.new(1,-16,0,40) carLabel.Size=UDim2.fromOffset(190,22)
+carLabel.AnchorPoint=Vector2.new(1,0) carLabel.Position=UDim2.new(1,-16,0,104) carLabel.Size=UDim2.fromOffset(190,22)
 carLabel.BackgroundTransparency=1 carLabel.Font=Enum.Font.GothamBold carLabel.TextSize=16 carLabel.TextColor3=Color3.fromRGB(255,140,110)
 carLabel.TextStrokeTransparency=.4 carLabel.TextXAlignment=Enum.TextXAlignment.Right carLabel.Text="" carLabel.Parent=hud
 local soundLabel=Instance.new("TextLabel")
@@ -12097,7 +12135,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R33" versionTag.Parent=hud
+versionTag.Text="NYD R34" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -12189,13 +12227,17 @@ local function tracer(origin,hitPos,hit,normal,hitPart)
     holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2)
     holder.CFrame=CFrame.new(origin) holder.Parent=workspace
     -- Gunshot: a real recorded backfire crack from the effects bank (that bank loads in game), pitched down.
-    local s=Instance.new("Sound")
-    s.SoundId="rbxassetid://93932483925239" s.Volume=2.2 s.PlaybackSpeed=.78+math.random()*.08
-    s.RollOffMinDistance=20 s.RollOffMaxDistance=700
-    local clip=({13.08,13.66,14.24,14.82})[math.random(4)]
-    s.Parent=holder
-    local function go() s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(clip,clip+.28) s:Play() end
-    if s.IsLoaded then go() else s.Loaded:Once(go) end
+    -- Gunshot: the sharp onset of the heavy-crash recording, sped up into a crack, plus a short low thump.
+    local function layer(at,len,vol,speed)
+        local s=Instance.new("Sound")
+        s.SoundId="rbxassetid://93932483925239" s.Volume=vol s.PlaybackSpeed=speed
+        s.RollOffMinDistance=20 s.RollOffMaxDistance=700
+        s.Parent=holder
+        local function go() s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(at,at+len) s:Play() end
+        if s.IsLoaded then go() else s.Loaded:Once(go) end
+    end
+    layer(0,.22,2.4,1.55+math.random()*.1)
+    layer(13.08,.2,.9,.55)
     game:GetService("Debris"):AddItem(holder,1.2)
     local len=math.min(5,dist)
     local p=Instance.new("Part")
@@ -12538,7 +12580,7 @@ local function copsTick(dt,tx,tz,footOn)
     if street.bustTimer>3 then street.bustTimer=0 footRemote:FireServer("bust") end
 end
 local cashPop=Instance.new("TextLabel")
-cashPop.AnchorPoint=Vector2.new(.5,0) cashPop.Position=UDim2.new(.5,0,0,36) cashPop.Size=UDim2.fromOffset(200,26)
+cashPop.AnchorPoint=Vector2.new(1,0) cashPop.Position=UDim2.new(1,-20,0,80) cashPop.Size=UDim2.fromOffset(190,26) cashPop.TextXAlignment=Enum.TextXAlignment.Right
 cashPop.BackgroundTransparency=1 cashPop.Font=Enum.Font.GothamBlack cashPop.TextSize=20 cashPop.TextColor3=Color3.fromRGB(120,255,150)
 cashPop.TextStrokeTransparency=.4 cashPop.Text="" cashPop.TextTransparency=1 cashPop.Parent=hud
 local lastCash=player:GetAttribute("Cash")
@@ -12657,7 +12699,7 @@ local function streetTick(dt)
     end
     exitButton.Text=onFoot and (touch and "В МАШИНУ" or "В МАШИНУ   H") or (touch and "ВЫЙТИ" or "ВЫЙТИ   H")
     gunButton.Visible=onFoot
-    gunButton.Text=touch and "ОРУЖИЕ ↻" or "ОРУЖИЕ   Q"
+    gunButton.Text=touch and "СМЕНИТЬ ОРУЖИЕ" or "ОРУЖИЕ   Q"
     fireButton.Visible=onFoot and held~=nil and touch
     aimButton.Visible=onFoot and held~=nil and touch
     reloadButton.Visible=onFoot and held~=nil and touch
@@ -12674,7 +12716,11 @@ local function streetTick(dt)
     healthLabel.Visible=onFoot and humNow~=nil
     if humNow then
         local armor=player:GetAttribute("Armor") or 0
-        healthLabel.Text="❤ "..math.floor(humNow.Health)..(armor>0 and ("     🛡 "..armor) or "")
+        local hp=math.clamp(humNow.Health/math.max(1,humNow.MaxHealth),0,1)
+        healthLabel.Text="   ❤ "..math.floor(humNow.Health)
+        healthFill.Size=UDim2.fromScale(hp,1)
+        healthFill.BackgroundColor3=Color3.fromRGB(230,80,70):Lerp(Color3.fromRGB(110,230,120),hp)
+        armorBack.Visible=armor>0 armorFill.Size=UDim2.fromScale(math.clamp(armor/100,0,1),1)
     end
     for _,t in ipairs(cross:GetChildren()) do t.BackgroundColor3=os.clock()<street.hitFlash and Color3.fromRGB(255,80,70) or Color3.new(1,1,1) end
     local _,hrpNow,hum=character()
@@ -12700,8 +12746,19 @@ local function streetTick(dt)
             camera.CFrame=CFrame.new(eye)*rot
             camera.FieldOfView=camera.FieldOfView+((street.aiming and 50 or 70)-camera.FieldOfView)*math.min(1,dt*12)
             hrpNow.CFrame=CFrame.new(hrpNow.Position)*CFrame.Angles(0,street.yaw,0)
+            local animator=hum:FindFirstChildOfClass("Animator")
+            if animator then for _,tr in ipairs(animator:GetPlayingAnimationTracks()) do if tr.Name=="ToolNoneAnim" then tr:Stop(0) end end end
+            local arm=hum.Parent:FindFirstChild("RightUpperArm")
+            local shoulder=arm and arm:FindFirstChild("RightShoulder")
+            if shoulder then
+                street.shoulder=shoulder
+                street.shoulderRest=street.shoulderRest or shoulder.C0
+                shoulder.C0=street.shoulderRest*CFrame.Angles(math.pi/2+street.pitch,0,0)
+            end
             if street.firing or street.mouseFire then fire() end
         else
+            if street.shoulder and street.shoulderRest and street.shoulder.Parent then street.shoulder.C0=street.shoulderRest end
+            street.shoulder=nil street.shoulderRest=nil
             if street.scripted then
                 street.scripted=false
                 camera.CameraType=Enum.CameraType.Custom
