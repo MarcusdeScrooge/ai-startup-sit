@@ -877,7 +877,7 @@ function D.step(R,s,v,gas,steering,lock,h)
     v.tc=not braking and gas>.91 and speed<29 and s.accel>=44 and not lock
     if v.tc then push=push*(s.name=="ORBIT" and .97 or .85) end
     local force=gas*push
-    if braking then force=gas*(v.abs and 88*(1-(v.brakeLoss or 0)) or 91)*grip end
+    if braking then force=gas*(v.abs and 88 or 91)*(1-(v.brakeLoss or 0))*grip end -- worn brakes hurt at any pedal depth
     local drag=2.65+(v.surface=="grass" and 12 or v.surface=="dirt" and 7 or 0)*min(1,speed/20)+v.drag*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
     local pull=force-clamp(v.grade,-.21,.21)*34
     if abs(gas)<.025 and speed<.6 then pull=0 end
@@ -8731,7 +8731,9 @@ function Flow.new(G,R,parent,net,userId)
             else
                 local goal=C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,0)
                 if not a.obj then
-                    a.obj=model(G,a.kind,a.color)
+                    -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
+                    local own={"civic_skin","m3_skin","challenger_skin","porsche911_skin"}
+                    a.obj=(G.trafficModel and own[a.kind] and G.trafficModel(own[a.kind],a.color,1)) or model(G,a.kind,a.color)
                     if a.damage>0 then
                         local d=a.damage
                         local zones={}
@@ -9253,7 +9255,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R34   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R35   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -10503,9 +10505,17 @@ local function publish(p)
     p:SetAttribute("Owned",HttpService:JSONEncode(owned))
 end
 local function loadWallet(p)
-    local data
-    if wallets then pcall(function() data=wallets:GetAsync("u"..p.UserId) end) end
-    local pr={cash=START_CASH,owned={kanzo=true,studio=true}}
+    local data,loaded=nil,wallets==nil
+    if wallets then
+        for attempt=1,4 do
+            loaded=pcall(function() data=wallets:GetAsync("u"..p.UserId) end)
+            if loaded then break end
+            task.wait(attempt*1.5)
+        end
+    end
+    local pr={cash=START_CASH,owned={kanzo=true,studio=true},rev=0}
+    -- If the save could not be read, play on a temporary wallet and never write it over the real one.
+    if not loaded then pr.readOnly=true warn("[NYD] wallet load failed for "..p.UserId..", saving disabled this session") end
     if type(data)=="table" and type(data.cash)=="number" then
         pr.cash=math.clamp(math.floor(data.cash),0,1e9)
         if type(data.owned)=="table" then for _,id in ipairs(data.owned) do if PRICES[id] then pr.owned[id]=true end end end
@@ -10523,11 +10533,13 @@ local function loadWallet(p)
 end
 local function saveWallet(p)
     local pr=profile[p]
-    if not (wallets and pr and dirty[p]) then return end
+    if not (wallets and pr and dirty[p]) or pr.readOnly then return end
     local owned={}
     for id in pairs(pr.owned) do owned[#owned+1]=id end
+    local rev=pr.rev or 0
     local ok=pcall(function() wallets:SetAsync("u"..p.UserId,{cash=pr.cash,owned=owned,daily=pr.daily}) end)
-    if ok then dirty[p]=nil end
+    -- Money earned while the request was in flight keeps the wallet dirty for the next save.
+    if ok and (pr.rev or 0)==rev then dirty[p]=nil end
 end
 local Economy={}
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
@@ -10535,6 +10547,7 @@ function Economy.add(p,amount,reason)
     local pr=profile[p]
     if not pr or type(amount)~="number" or amount~=amount then return false end
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
+    pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
     return pr.cash
 end
@@ -10549,7 +10562,7 @@ function Economy.buy(p,id)
     if not pr or not price then return "unknown" end
     if pr.owned[id] then return true end
     if pr.cash<price then return "cash" end
-    pr.cash=pr.cash-price pr.owned[id]=true dirty[p]=true publish(p)
+    pr.cash=pr.cash-price pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p)
     saveWallet(p)
     return true
 end
@@ -10752,18 +10765,11 @@ local function arm(p,character)
     if h then
         h.BreakJointsOnDeath=false
         h.Died:Connect(function() if p:GetAttribute("OnFoot") then bust(p,"wasted") end end)
-        -- Body armour soaks 70% of every hit until it is used up.
-        local last=h.Health
+        -- Body armour is extra health above 100: hits strip it first, so it also saves you from a lethal shot.
         h.HealthChanged:Connect(function(now)
-            local armor=p:GetAttribute("Armor") or 0
-            if now<last and armor>0 and h.Health>0 then
-                local soak=math.min(armor,(last-now)*.7)
-                p:SetAttribute("Armor",math.floor(armor-soak))
-                last=math.min(h.MaxHealth,now+soak)
-                h.Health=last
-                return
-            end
-            last=now
+            local armor=math.max(0,math.floor(now-100))
+            if (p:GetAttribute("Armor") or 0)~=armor then p:SetAttribute("Armor",armor) end
+            if armor==0 and h.MaxHealth>100 and now<=100 then h.MaxHealth=100 end
         end)
     end
 end
@@ -10817,6 +10823,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg)
         if (root.Position-car).Magnitude>22 then return end
         toCar(p)
     elseif op=="seen" then Wanted.seen(p)
+    elseif op=="repair" then p:SetAttribute("CarHealth",100)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
         if not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>20 then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg)
@@ -11300,8 +11307,11 @@ do
                 note(p,g.label.." В ВАШЕМ АРСЕНАЛЕ  •  Q — СМЕНИТЬ ОРУЖИЕ")
             else
                 if not Economy.spend(p,g.price,g.id) then note(p,"НЕ ХВАТАЕТ ДЕНЕГ") return end
-                if g.id=="armor" then p:SetAttribute("Armor",100) note(p,"БРОНЕЖИЛЕТ НАДЕТ  •  100%")
-                else h.Health=h.MaxHealth note(p,"ЗДОРОВЬЕ ВОССТАНОВЛЕНО") end
+                if g.id=="armor" then
+                    local health=math.min(100,h.Health)
+                    h.MaxHealth=200 h.Health=health+100
+                    p:SetAttribute("Armor",100) note(p,"БРОНЕЖИЛЕТ НАДЕТ  •  100%")
+                else h.Health=math.max(h.Health,100) note(p,"ЗДОРОВЬЕ ВОССТАНОВЛЕНО") end
             end
         end)
     end
@@ -11723,7 +11733,7 @@ task.spawn(function()
     if not shelf then return end
     if not shelf:GetAttribute("Ready") then shelf:GetAttributeChangedSignal("Ready"):Wait() end
     task.wait()
-    if rig and spec and spec.asset and not rig.kit and G.kit(spec.asset) then spawn() end
+    if rig and spec and spec.asset and not rig.kit and (G.kit(spec.asset.."_skin") or G.kit(spec.asset)) then spawn() end
 end)
 -- An isolated circular presentation bay keeps city geometry out of the orbit.
 local bay=G.root(nil,"NYD Atelier")
@@ -11822,6 +11832,7 @@ local function launch(bench)
     drag=nil
 end
 local function recover()
+    local fr=root:FindFirstChild("Foot") if fr then fr:FireServer("repair") end
     local point
     if cameraMode==4 then cameraMode=1 end
     if trial.bench then
@@ -12135,7 +12146,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R34" versionTag.Parent=hud
+versionTag.Text="NYD R35" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -12502,7 +12513,7 @@ local function copsTick(dt,tx,tz,footOn)
         street.stars=n
         starLabel.Text=n>0 and (string.rep("★",n)..string.rep("☆",5-n)) or ""
     end
-    local want=n==0 and 0 or math.min(n,G.quality<=2 and 2 or 4)
+    local want=n==0 and 0 or math.min(n,4) -- same chase on every graphics setting
     local chasing=0
     for i=#street.cops,1,-1 do
         local cop=street.cops[i]
@@ -12659,7 +12670,8 @@ flow.onHijack=function(a,obj)
     ui:message("УГНАНО  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
 end
 local runAt=0
-local function runOver(hrp,x,z,yaw,speed)
+local function runOver(hrp,x,z,yaw,speed,y)
+    if y and math.abs(hrp.Position.Y-(y+3))>7 then return end -- e.g. you are upstairs in an apartment
     local lx=(hrp.Position.X-x)*math.cos(yaw)+(hrp.Position.Z-z)*math.sin(yaw)
     local lz=-(hrp.Position.X-x)*math.sin(yaw)+(hrp.Position.Z-z)*math.cos(yaw)
     if math.abs(lx)<3.8 and math.abs(lz)<8.6 and math.abs(speed)>12 and now>runAt then
@@ -12690,10 +12702,10 @@ local function streetTick(dt)
         local _,hrpRun=character()
         if hrpRun then
             for _,a in ipairs(flow.cars) do
-                if a.obj and not (a.hidden and flow.time<a.hidden) and (a.x-hrpRun.Position.X)^2+(a.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,a.x,a.z,a.yaw,a.velocity) end
+                if a.obj and not (a.hidden and flow.time<a.hidden) and (a.x-hrpRun.Position.X)^2+(a.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,a.x,a.z,a.yaw,a.velocity,a.y) end
             end
             for _,cop in ipairs(street.cops) do
-                if not cop.dead and (cop.v.x-hrpRun.Position.X)^2+(cop.v.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,cop.v.x,cop.v.z,cop.v.yaw,cop.v.speed) end
+                if not cop.dead and (cop.v.x-hrpRun.Position.X)^2+(cop.v.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,cop.v.x,cop.v.z,cop.v.yaw,cop.v.speed,cop.v.y) end
             end
         end
     end
@@ -12716,8 +12728,8 @@ local function streetTick(dt)
     healthLabel.Visible=onFoot and humNow~=nil
     if humNow then
         local armor=player:GetAttribute("Armor") or 0
-        local hp=math.clamp(humNow.Health/math.max(1,humNow.MaxHealth),0,1)
-        healthLabel.Text="   ❤ "..math.floor(humNow.Health)
+        local hp=math.clamp(math.min(humNow.Health,100)/100,0,1)
+        healthLabel.Text="   ❤ "..math.floor(math.min(humNow.Health,100))
         healthFill.Size=UDim2.fromScale(hp,1)
         healthFill.BackgroundColor3=Color3.fromRGB(230,80,70):Lerp(Color3.fromRGB(110,230,120),hp)
         armorBack.Visible=armor>0 armorFill.Size=UDim2.fromScale(math.clamp(armor/100,0,1),1)
