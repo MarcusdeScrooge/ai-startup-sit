@@ -1,0 +1,25 @@
+"""Run a Luau script in a headless server of the live place through Open Cloud and print its logs and results."""
+import json, os, sys, time, subprocess
+key = os.environ["ROBLOX_API_KEY"].strip()
+UNI, PLACE = "3589564206", "9662723754"
+def call(method, url, body=None):
+    args = ["curl", "-sS", "--proto", "=https", "-X", method, "--header", "@-", "-H", "Content-Type: application/json", url]
+    if body is not None: args += ["--data-binary", json.dumps(body)]
+    r = subprocess.run(args, input=f"x-api-key: {key}\n", capture_output=True, text=True)
+    try: return json.loads(r.stdout)
+    except ValueError: return {"raw": r.stdout[:500], "err": r.stderr[:300]}
+for path in sys.argv[1:]:
+    src = open(path).read()
+    t = call("POST", f"https://apis.roblox.com/cloud/v2/universes/{UNI}/places/{PLACE}/luau-execution-session-tasks", {"script": src, "timeout": "280s"})
+    print("== task", path, json.dumps(t)[:400])
+    p = t.get("path")
+    if not p: continue
+    for _ in range(80):
+        time.sleep(4)
+        s = call("GET", f"https://apis.roblox.com/cloud/v2/{p}")
+        if s.get("state") in ("COMPLETE", "FAILED", "CANCELLED"): break
+    print("state", s.get("state"), json.dumps(s.get("error"))[:600])
+    print("results", json.dumps(s.get("output"))[:3000])
+    lg = call("GET", f"https://apis.roblox.com/cloud/v2/{p}/logs?maxPageSize=2000")
+    for page in lg.get("luauExecutionSessionTaskLogs", []):
+        for m in page.get("messages", []): print("LOG", m)

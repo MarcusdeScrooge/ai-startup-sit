@@ -1,0 +1,20 @@
+name: Probe the live place (Luau execution)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['nyd/assets']
+    paths: ['.github/probe/**', '.github/luau_exec.py', '.github/workflows/probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run probes
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 .github/luau_exec.py .github/probe/*.luau
