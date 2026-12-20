@@ -13,6 +13,7 @@ local env={_G={},workspace={GetServerTimeNow=function() return 100 end},task={de
 for _,k in ipairs({"Vector2","Vector3","CFrame","Color3","UDim2","Enum","Instance"}) do env[k]=r[k] end
 local function run(src,n) return luau.load(src,{environment=env,debugName=n})() end
 local svc=src.Server
+env.rules=run(src.Region,"Region")
 local test="local _G={}\n"..part(svc,"local PRICES=","local START_CASH")..[[
 local queue={} local task={delay=function(t,f) table.insert(queue,f) end}
 local pr={cash=60000,gear={},owned={},ammo={},rev=0}
@@ -54,7 +55,22 @@ cash=pr.cash
 assert(buy("pack_saiga")==true and d.stock==45 and pr.cash==cash-35)
 assert(buy("fill_saiga")==true and d.stock==120)
 cash=pr.cash assert(buy("fill_saiga")=="full" and pr.cash==cash)
-assert(buy("armor")==true and hum.Health==200 and buy("vest")=="full")
+function hum:TakeDamage(damage) self.Health=math.max(0,self.Health-damage) end
+hum.Health=63
+assert(buy("armor")==true and hum.Health==63 and p:GetAttribute("Armor")==100)
+cash=pr.cash
+assert(buy("vest")=="full" and buy("armor")=="full" and pr.cash==cash)
+rules.damagePlayer(p,hum,35)
+assert(p:GetAttribute("Armor")==65 and hum.Health==63)
+assert(buy("medkit")==true and hum.Health==100 and p:GetAttribute("Armor")==65)
+rules.damagePlayer(p,hum,74)
+assert(p:GetAttribute("Armor")==0 and hum.Health==91)
+assert(buy("vest")==true and p:GetAttribute("Armor")==50 and hum.Health==91)
+rules.damagePlayer(p,hum,145)
+assert(hum.Health==0 and p:GetAttribute("Armor")==0)
+assert(buy("medkit")=="away")
+hum.Health=100
+print("Armor, medkit, overkill, full and dead purchase cases passed")
 assert(buy("pack_belt")=="error")
 root.Position=Vector3.zero assert(buy("belt")=="away")
 root.Position=Vector3.new(-10256,4,1126)
@@ -64,6 +80,25 @@ p:SetAttribute("InStore",true) root.Position=Vector3.new(-10287,423,1159) pr.cas
 assert(buy("belt")=="cash")
 for id in pairs(PRICES) do pr.owned[id]=true end
 pr.gear.makarovfeed="mod_makarov_drum" assert(A.tune(pr,"makarov").mag==8)
+local example=Instance.new("Tool")
+for _,k in ipairs(ORDER) do
+ local w=A.tune(pr,k)
+ example:SetAttribute("Kind",k)
+ example:SetAttribute("Damage",w.damage)
+ example:SetAttribute("Melee",w.melee==true)
+ example:SetAttribute("Taser",w.taser==true)
+ example:SetAttribute("Rounds",w.mag or 0)
+ local allowed=({pistol=true,makarov=true,m1911=true,prism=true,snub=true})[k]==true
+ assert(rules.holdUp(example,false)==allowed,k)
+ assert(rules.holdUp(example,true)==(not w.melee and not w.taser and k~="grenade"),k)
+ example:SetAttribute("LoadingUntil",105)
+ assert(not rules.holdUp(example,false) and not rules.holdUp(example,true))
+ example:SetAttribute("LoadingUntil",nil)
+ example:SetAttribute("Rounds",0)
+ assert(not rules.holdUp(example,false) and not rules.holdUp(example,true))
+end
+assert(not rules.holdUp(nil,true))
+print("21 tool kinds checked for tills and bank, loaded/empty/reloading")
 local count=0
 for _,k in ipairs(ORDER) do
  local w=A.tune(pr,k)
@@ -97,7 +132,63 @@ print("Passed reload, cancellation and shell interruption with simulated timing"
 print("Passed catalogue, ownership, ammo, styles, armor and",count,"tool models")
 ]]
 run(test,"ShopTest")
+run("local Atelier={}\n"..part(svc,"function Atelier.exitPoint","footRemote.OnServerEvent")..[[
+local function free() return 0 end
+local function exit(yaw,check) return Atelier.exitPoint(Vector3.zero,yaw,check) end
+assert(math.abs(exit(0,free).Position.X+6.8)<.001)
+assert(math.abs(exit(math.pi/2,free).Position.Z+6.8)<.001)
+assert(exit(0,function(v) if v.X>0 then return 1 end end).Position.X>6)
+assert(exit(0,function(v) if v.Z>10 then return 0 end end).Position.Z>11)
+assert(not exit(0,function() return nil end))
+print("Exit sides, rotation, rear and blocked exit passed")
+]],"Exit")
+run("local _G={}\n"..part(svc,"local PRICES=","local START_CASH")..[[
+local c=Instance.new("Model")
+local p={Character=c,UserId=17,GetAttribute=function(_,n)return n=="OnFoot" end}
+local tool=Instance.new("Tool") tool:SetAttribute("Kind","saiga") tool.Parent=c
+local root={Position=Vector3.zero}
+local function rootOf() return root,{Health=100} end
+local pr={cash=0,gear={},owned={saiga=true},ammo={},rev=0}
+local profile,dirty,shotAt={[p]=pr},{},{}
+local RaycastParams={new=function()return {}end}
+local workspace={GetServerTimeNow=function() return 100 end,Raycast=function() return nil end}
+local Random={new=function()return {NextNumber=function() return .1 end} end}
+local count,reports=0,0
+local shotEvent={Fire=function() reports+=1 end}
+local function stars()return 1 end
+local receive
+local armsRemote={OnServerEvent={Connect=function(_,cb)receive=cb end},FireAllClients=function(_,op,uid,origin,batch) assert(op=="volley" and uid==17 and #batch==8) count+=1 end}
+]]..part(svc,"function Atelier.sync","local function fitMods")..part(svc,"armsRemote.OnServerEvent","-- ===== Patrol cars")..[[
+local function fire(t) receive(p,"fire",Vector3.new(0,1.45,0),Vector3.new(0,0,-1),false,t) end
+fire(Instance.new("Tool"))
+assert(count==0 and reports==0 and pr.rev==0)
+fire(tool) fire(tool)
+assert(count==1 and reports==1 and tool:GetAttribute("Rounds")==4)
+print("One volley, eight traces, one alert, stale tool and duplicate rejected")
+]],"Volley")
 local G=run(src.Geometry,"Geometry") G.quality=3
+-- Run the real recycle function, with a minimal local pool.
+env.G=G
+local pool=part(src.Traffic,"    local function detach(a)","    local generated=0")
+run([[local flow={pool={}} local dents={}
+]]..pool..[[
+local obj=Instance.new("Model")
+local panel=Instance.new("Part") panel.Parent=obj
+obj.PrimaryPart=panel obj:SetAttribute("TrafficStyle",3)
+local glass=Instance.new("Part") glass.Parent=obj
+glass:SetAttribute("Alpha0",.25) glass.Transparency=1
+local smoke=Instance.new("Attachment") smoke.Name="WreckSmoke" smoke.Parent=panel
+panel.CanCollide=false panel.CanQuery=false panel.Transparency=1
+panel:SetAttribute("Torn",true) panel:SetAttribute("PanelSolid",true)
+panel:SetAttribute("PanelQuery",true) panel:SetAttribute("PanelAlpha",0)
+local a={obj=obj,style=5,hits=2,guns={burnt=true},wreck=true}
+detach(a)
+assert(a.obj==nil and not a.hits and not a.wreck and not a.guns)
+assert(flow.pool[3][1]==obj and not flow.pool[5])
+assert(glass.Transparency==.25 and not panel:FindFirstChild("WreckSmoke"))
+assert(panel.Transparency==0 and panel.CanCollide and panel.CanQuery)
+print("Recycled shot-only vehicle restored glass, collision, smoke and pool key")
+]],"TrafficPool")
 local Motors=run(src.Motors,"Motors")
 env.G=G env.Motors=Motors
 run(part(src.Client,"-- Shared kit schema","local Cars=module"),"Fleet")
