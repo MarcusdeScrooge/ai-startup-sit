@@ -190,5 +190,21 @@
     "author": "evan4129",
     "license": "Sketchfab Free Standard",
     "role": "weapon"
+  },
+  {
+    "name": "gun_glock2",
+    "uid": "0e30e2b86d1048cd8de2aa7dbb6eacf0",
+    "title": "Glock17",
+    "author": "R4fsan_",
+    "license": "Sketchfab Free Standard",
+    "role": "weapon"
+  },
+  {
+    "name": "gun_m1911b",
+    "uid": "117f542d21954ae0a59afaedadcff338",
+    "title": "Low-Poly M1911",
+    "author": "TastyTony",
+    "license": "CC BY 4.0",
+    "role": "weapon"
   }
 ]
