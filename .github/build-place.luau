@@ -40,7 +40,7 @@ local function readModule(name)
     return luau.load(sources[name], {environment=safe, injectGlobals=false, debugName=name})()
 end
 local R,D,cars = readModule("Region"),readModule("Dynamics"),readModule("Motors")
-assert(#cars == 4 and #R.routes == 5)
+assert(#cars >= 6 and #R.routes == 5)
 assert(place.ServerScriptService.Apex.MidtownService.ClassName=="Script")
 assert(place.ServerScriptService.Apex.Teller.ClassName=="ModuleScript")
 assert(place.ReplicatedStorage.Apex.Peds and place.ReplicatedStorage.Apex.Venues)
@@ -82,7 +82,7 @@ assert(not ledger.finish(1,1,4) and ledger.abort(1))
 assert(ledger.start(2,1,10) and ledger.finish(2,1,14)==314)
 assert(not ledger.finish(2,1,21) and not ledger.start(1,1,313) and ledger.start(1,1,314))
 print("Verified Midtown bounds, entrances, till lock, cancel, expiry, duplicate award suppression")
-for _,car in ipairs(cars) do
+for _,car in ipairs(cars) do if not car.hidden then
     for k,course in ipairs(R.routes) do
         local v, n = D.start(course.start), 1
         for tick=1,30000 do
@@ -113,7 +113,7 @@ for _,car in ipairs(cars) do
     assert(not v.frame and not v.failed and v.serial==0)
     for _=1,240 do assert(D.step(R,car,v,-1,0,false,1/120)) end
     assert(v.speed < -20)
-end
+end end
 print("Passed 20 Midtown routes without traffic, impact and reverse tests for 4 vehicles")
 
 local structure = D.cage()
@@ -229,7 +229,7 @@ probe()
 local exhibit = G.group(place.Workspace,"Exhibit")
 for id,spec in ipairs(cars) do
     local before = G.count
-    local rig = body.build(G,spec,({0xEF590E,0x1265E0,0x097565,0xE2B777})[id],Shell,CoachMesh)
+    local rig = body.build(G,spec,({0xEF590E,0x1265E0,0x097565,0xE2B777})[id] or 0x808080,Shell,CoachMesh)
     assert(#rig.wheels==4 and #rig.lamps==2 and #rig.brakes>=4)
     for _,wheel in ipairs(rig.wheels) do
         local offset=V(spec.track*wheel.side,spec.rad,wheel.z)

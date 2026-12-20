@@ -31,21 +31,23 @@ CARS={
  'porsche911':dict(classify=generic(+1,{r'^wheel_(Bk|Ft)_':'T',r'Rim_|wheelbrake':'M',r'Body_[Pp]aint':'P',r'Glass_Dials_Glass':'G',r'Lights':'L'}),is_wheel=wheel,length=16.1,rot=FLIP,waist=2.6),
 }
 import numpy as np,lodprep
-def decimate(merged,budget=95000):
+def decimate(merged,budget=95000,factor=1.0):
     """Vertex-cluster the heavy hidden/dark groups first so a car stays near the triangle budget."""
     total=sum(len(m[1]) for m in merged.values())
     if total<=budget: return merged
     out={}
     for name,(v,f,n,col) in merged.items():
         cat=name[0] if not name.startswith('W') else name[3]
-        cell={'I':.09,'K':.05,'X':.06,'M':.035,'C':.035,'T':.05,'A':.03,'L':.03,'R':.03}.get(cat,.022)
+        cell={'I':.09,'K':.05,'X':.06,'M':.035,'C':.035,'T':.05,'A':.03,'L':.03,'R':.03}.get(cat,.022)*factor
         if name=='REF' or len(f)<200: out[name]=(v,f,n,col); continue
         v2,f2=lodprep.cluster(v,f,cell)
         if len(f2)<8: continue
         used=np.unique(f2); remap=-np.ones(len(v2),np.int64); remap[used]=np.arange(len(used))
         v3=v2[used]; f3=remap[f2]
         out[name]=(v3,f3,lodprep.normals(v3,f3),col)
-    print('   decimated',total,'->',sum(len(m[1]) for m in out.values()))
+    now=sum(len(m[1]) for m in out.values())
+    print('   decimated',total,'->',now)
+    if now>budget*1.08 and factor<40: return decimate(merged,budget,factor*1.6)
     return out
 if __name__=='__main__':
     res={}

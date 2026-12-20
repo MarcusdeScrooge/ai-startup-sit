@@ -34,3 +34,13 @@ Weapons (Sketchfab, used as in-game weapon models):
 - "SVD (Dragunov) *Updated*" by WillyG99 — https://sketchfab.com/3d-models/d4a9412275aa4974b146ad8ce9dc5fc2 (CC BY 4.0)
 - "Police Baton" by ForevereQ — https://sketchfab.com/3d-models/7bd194c5fa6a40a7849ae9bd60ec6e7c (CC BY 4.0)
 - "Chainsaw scan Medpoly" by evan4129 — https://sketchfab.com/3d-models/750d9599050c47b2a8ec094af66210b4 (Sketchfab Free Standard)
+
+Cars R41 (Sketchfab, CC BY 4.0; rebuilt without badges into game bodies by tools/carprep3.py + tools/skin2.py):
+- "BMW M3 Need for speed Most Wanted" by movartD — https://sketchfab.com/3d-models/b6a04764e3ea42cc9021327fdccd45ab (TARVELL CIRRUS GTR)
+- "Mercedes-Benz G-Class G63 AMG" by pranav27 — https://sketchfab.com/3d-models/fa70ea228e5749c2b4951a895385b055 (VALKERN GELÄNDE 63)
+- "Rolls Royce Wraith" by ehabjundi5 — https://sketchfab.com/3d-models/1307dfd4be4440869687e62ad9f6ac66 (ALDERMONT SILVER SHADE)
+- "2014 Toyota Corolla E180 EU (with interior)" by armoredwave — https://sketchfab.com/3d-models/36f95efb0585464cae43a25a3b3392e8 (street sedan)
+- "2001 Crown Victoria Taxi Game Prop" by haoliu95 — https://sketchfab.com/3d-models/2429a825ff1646568e8e6e1453f9c501 (yellow cab)
+- "2001 Crown Victoria Police Interceptor Game Prop" by haoliu95 — https://sketchfab.com/3d-models/9f30d360cee343efb5a441978ddb57bd (police cruiser)
+- "Mercedes Benz Sprinter 2006" by Max-7215 — https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73 (cargo van)
+- "European Delivery Van" by evan.hiltz — https://sketchfab.com/3d-models/0b2f1ad95a79419f9a092420024d329c (box van)
