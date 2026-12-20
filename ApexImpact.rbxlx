@@ -1384,6 +1384,7 @@ local function dress(p,e,paint)
     for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.14
+        if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.05 end
     else
         local c=CAT[e.cat] or CAT.X
         local col=c[1] or e.color
@@ -1392,6 +1393,13 @@ local function dress(p,e,paint)
             if r+g+b>240 then col=0x1A1D22 end
         end
         p.Color=G.color(col) p.Material=c[2] p.Transparency=c[3] p.Reflectance=c[4]
+        if G.carVariants then
+            if e.cat=="C" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDChrome" p.Reflectance=0
+            elseif e.cat=="M" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDRim" p.Reflectance=0
+            elseif e.cat=="T" then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDRubber" p.Reflectance=0
+            elseif e.cat=="K" then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDTrim" p.Reflectance=0
+            elseif e.cat=="G" then p.Reflectance=math.max(p.Reflectance,.3) end
+        end
     end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
@@ -8222,7 +8230,7 @@ local pi=math.pi
 local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x303443,0x8B7463}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
-    if G.trafficModel and id~=4 and id~=6 and id~=8 and id~=9 then
+    if G.trafficModel and ((G.quality or 2)>=3 and id~=8 and id~=9 or id~=4 and id~=6 and id~=8 and id~=9) then
         -- High and Ultra: full detail cars with detachable panels; Low and Medium: light rigid bodies.
         if (G.quality or 2)>=3 then
             -- Seven different bodies on High/Ultra; the yellow cab is the classic NYC taxi.
@@ -9255,7 +9263,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R35   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R36   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -11452,7 +11460,28 @@ pcall(function()
     wet.Parent=service
     G.wetVariant="NYDWetAsphalt"
 end)
-local daylight={glow=.084,threshold=1.28,size=27,contrast=.039,saturation=.039}
+-- Car materials (PBR): glossy metallic paint with orange-peel, mirror chrome, brushed rims, matte rubber and trim.
+-- Grey-scale colour map, so each part's Color tints it; Future lighting gives real reflections and highlights.
+pcall(function()
+    local service=game:GetService("MaterialService")
+    local function variant(name,base,metal,rough,normal,tile)
+        local m=service:FindFirstChild(name) or Instance.new("MaterialVariant")
+        m.Name=name m.BaseMaterial=base
+        m.ColorMap="rbxassetid://101301020284410"
+        m.MetalnessMap="rbxassetid://"..metal
+        m.RoughnessMap="rbxassetid://"..rough
+        if normal then m.NormalMap="rbxassetid://"..normal end
+        m.StudsPerTile=tile or 6
+        m.Parent=service
+    end
+    variant("NYDCarPaint",Enum.Material.SmoothPlastic,"83391030713006","139178633244117","136674571088523",5)
+    variant("NYDChrome",Enum.Material.Metal,"137001597910470","89105618177569",nil,4)
+    variant("NYDRim",Enum.Material.Metal,"138400475564825","111640676580498",nil,3)
+    variant("NYDRubber",Enum.Material.Plastic,"103262397903255","107423412335670","108826833970268",1.5)
+    variant("NYDTrim",Enum.Material.Plastic,"103262397903255","127134730127991",nil,3)
+    G.carVariants=true
+end)
+local daylight={glow=.14,threshold=1.15,size=28,contrast=.11,saturation=.16}
 local function neon()
     local c=G.color
     lighting.GlobalShadows=true
@@ -11708,7 +11737,7 @@ local http=game:GetService("HttpService")
 local wallet=Instance.new("ScreenGui")
 wallet.Name="NYDWallet" wallet.ResetOnSpawn=false wallet.IgnoreGuiInset=false
 local cashLabel=Instance.new("TextLabel")
-cashLabel.AnchorPoint=Vector2.new(1,0) cashLabel.Position=UDim2.new(1,-16,0,44) cashLabel.Size=UDim2.fromOffset(190,32)
+cashLabel.AnchorPoint=Vector2.new(0,0) cashLabel.Position=UDim2.new(0,24,0,244) cashLabel.Size=UDim2.fromOffset(156,32)
 cashLabel.BackgroundColor3=Color3.fromRGB(18,24,32) cashLabel.BackgroundTransparency=.25
 cashLabel.TextColor3=Color3.fromRGB(120,235,140) cashLabel.Font=Enum.Font.GothamBold cashLabel.TextSize=20 cashLabel.Text="$0"
 local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,10) corner.Parent=cashLabel
@@ -12146,7 +12175,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R35" versionTag.Parent=hud
+versionTag.Text="NYD R36" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -12591,7 +12620,7 @@ local function copsTick(dt,tx,tz,footOn)
     if street.bustTimer>3 then street.bustTimer=0 footRemote:FireServer("bust") end
 end
 local cashPop=Instance.new("TextLabel")
-cashPop.AnchorPoint=Vector2.new(1,0) cashPop.Position=UDim2.new(1,-20,0,80) cashPop.Size=UDim2.fromOffset(190,26) cashPop.TextXAlignment=Enum.TextXAlignment.Right
+cashPop.AnchorPoint=Vector2.new(0,0) cashPop.Position=UDim2.new(0,30,0,280) cashPop.Size=UDim2.fromOffset(190,26) cashPop.TextXAlignment=Enum.TextXAlignment.Left
 cashPop.BackgroundTransparency=1 cashPop.Font=Enum.Font.GothamBlack cashPop.TextSize=20 cashPop.TextColor3=Color3.fromRGB(120,255,150)
 cashPop.TextStrokeTransparency=.4 cashPop.Text="" cashPop.TextTransparency=1 cashPop.Parent=hud
 local lastCash=player:GetAttribute("Cash")
