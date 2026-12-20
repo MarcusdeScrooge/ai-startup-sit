@@ -206,5 +206,13 @@
     "author": "TastyTony",
     "license": "CC BY 4.0",
     "role": "weapon"
+  },
+  {
+    "name": "gun_saiga_lp",
+    "uid": "e9887136eaf14be396bdbea54f76ff3d",
+    "title": "Low-Poly Saiga 12k",
+    "author": "TastyTony",
+    "license": "CC BY 4.0",
+    "role": "weapon"
   }
 ]
