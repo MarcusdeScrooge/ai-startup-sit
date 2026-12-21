@@ -314,5 +314,9 @@
  "models/wraith_v3.glb": {
   "assetId": "119256114526431",
   "type": "Model"
+ },
+ "models/challenger_v3.glb": {
+  "assetId": "130524535217089",
+  "type": "Model"
  }
 }
