@@ -3,7 +3,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local root=RS:WaitForChild("Apex")
 local L=game:GetService("Lighting")
-print("lighting tech",tostring(L.Technology),"envSpec",L.EnvironmentSpecularScale,"envDiff",L.EnvironmentDiffuseScale,"sky",tostring(L:FindFirstChildOfClass("Sky")))
+print("lighting","envSpec",L.EnvironmentSpecularScale,"envDiff",L.EnvironmentDiffuseScale,"sky",tostring(L:FindFirstChildOfClass("Sky")))
 local ids={civic_v3=122206095279094,e46_v3=139901781132698,challenger_v3=89129097999421,porsche911_v3=77608245838094,gclass_v3=111874249905084,
   wraith_v3=88610266122152,taxi_t3=128539550950897,corolla_t3=108879754398330,gourami_t3=108075190902828,gclass_t3=101356827557690,
   sprinter_t3=135889937019311,eurovan_t3=124638152920077,police_t3=80595318402366}
@@ -46,10 +46,6 @@ for _,s in ipairs(Motors) do
     local mild=string.format("mild f%.2f hangBF %.2f HD %.2f glass1 %s cracks %d scrapes %d airbag %s steam %.2f moved %d/%d torn %s",
       v.front or 0,dm.hangP.BF or 0,dm.hangP.HD or 0,tostring(dm.glass[1]),count(rig.body,"Decal","Cracks"),count(rig.body,"Texture","Scrapes"),
       tostring(dm.airbag),dm.steam,moved,#skin.bones,(function() local t={} for k in pairs(skin.torn) do t[#t+1]=k end return table.concat(t,",") end)())
-    local v2=v v2.speed=90 v2.cool=0 D.impact(v2,150,-.5,1,"wall")
-    local t3=os.clock() rig:crush(v2,D) local th=os.clock()-t3
-    local heavy=helm..string.format(" heavy f%.2f glass1 %s airbags %d torn %s",v2.front or 0,tostring(dm.glass[1]),count(rig.body,"Part","Airbag"),
-      (function() local t={} for k in pairs(skin.torn) do t[#t+1]=k end table.sort(t) return table.concat(t,",") end)())
     -- R45 steering wheel: turn it and check it moved, hands shown in the cabin view
     local helm=""
     if rig.helm then
@@ -60,6 +56,10 @@ for _,s in ipairs(Motors) do
       local moved=(k.part.CFrame.RightVector-before.RightVector).Magnitude
       helm=string.format(" helm turned %.2f hands %d visible %s",moved,#rig.helm.hands,tostring(rig.helm.hands[1].hand.Transparency==0))
     end
+    local v2=v v2.speed=90 v2.cool=0 D.impact(v2,150,-.5,1,"wall")
+    local t3=os.clock() rig:crush(v2,D) local th=os.clock()-t3
+    local heavy=helm..string.format(" heavy f%.2f glass1 %s airbags %d torn %s",v2.front or 0,tostring(dm.glass[1]),count(rig.body,"Part","Airbag"),
+      (function() local t={} for k in pairs(skin.torn) do t[#t+1]=k end table.sort(t) return table.concat(t,",") end)())
     print(string.format("%-9s %-13s build %.2fs crash %.0f/%.0f ms bones %d textured %d | %s | %s",s.name,rig.kit.name,tb,tc*1000,th*1000,#skin.bones,textured,mild,heavy))
     rig.body:Destroy() if rig.steer then rig.steer:Destroy() end if rig.shadow then rig.shadow:Destroy() end
     for _,w in ipairs(rig.wheels or {}) do if w.model then w.model:Destroy() end end
