@@ -319,7 +319,7 @@ function R.greenUse(i)
     local g=R.greens[i]
     local w,d=g[3]-g[1],g[4]-g[2]
     if i%3==2 and math.max(w,d)>=70 then return "parking" end
-    if i%7==3 and math.max(w,d)<=130 then return "court" end
+    if i%6==4 and math.min(w,d)>=66 then return "court" end
     return "park"
 end
 -- Four time trials on the same road network as the main loop.
@@ -8567,10 +8567,10 @@ function NY.build(G,R,folder,progress)
             end)
         else
             -- street ball court: painted asphalt, lines, two hoops and a mesh fence with open corners
-            P(folder,mid*C(0,-.15,0),w,.6,d,0x3E6B72,M.Asphalt).CastShadow=false
             local long=w>=d
-            local L,Wd=math.min(long and w or d,94),math.min(long and d or w,56)
+            local L,Wd=math.min((long and w or d)-8,94),math.min((long and d or w)-8,56)
             local f=long and mid or mid*A(0,pi/2,0)
+            P(folder,f*C(0,-.15,0),L+6,.6,Wd+6,0x3E6B72,M.Asphalt).CastShadow=false
             cell(mid,430,function(m,q)
                 P(m,f*C(0,.165,0),L-6,.03,Wd-6,0xB3603C,M.Asphalt)
                 for _,k in ipairs({-1,1}) do
@@ -14972,13 +14972,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R49" versionTag.Parent=hud
+versionTag.Text="NYD R49b" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R49"
+        local s="NYD R49b"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
