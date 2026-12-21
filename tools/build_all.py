@@ -14,7 +14,7 @@ def build(name,budget,grid=None,door=None,doors=2,tag=''):
     merged=cars2_cfg.decimate(merged,budget)
     if grid:
         # street bodies: no cabin (the driver stand-in sits in a dark cabin) and no two-sided trim
-        merged={k:v for k,v in merged.items() if not k.startswith('I')}
+        merged={k:v for k,v in merged.items() if not k.startswith(('I','H'))}
     out,st=vis.clean(merged,keep_all=lambda n:n.startswith('W'),min_both=999 if grid else 2)
     import proc
     ex=cfg.get('exhaust_src') if name in cars3_cfg.CARS else None

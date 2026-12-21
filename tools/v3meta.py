@@ -11,7 +11,9 @@ for kit,src in KITS:
     doors='doors={'+','.join(f"{s}={{x={h['x']},z={h['z']},z1={h['z1']},y0={h['y0']},y1={h['y1']}}}" for s,h in v['doors'].items())+'}'
     ex='exhaust={'+','.join('{'+','.join(str(t) for t in tip)+'}' for tip in d.get('exhaust',[]))+'}'
     dims=f"dims={{front={d['front']},rear={d['rear']},width={d['width']},height={d['height']},axle={d['axle']},rad={d['rad']},track={d['track']}}}"
-    out.append(f" {kit}={{{grid},{doors},{ex},{dims}}},")
+    st=v.get('steer')
+    steer=(',steer={c={'+','.join(str(t) for t in st['c'])+'},n={'+','.join(str(t) for t in st['n'])+'},r='+str(st['r'])+'}') if st else ''
+    out.append(f" {kit}={{{grid},{doors},{ex},{dims}{steer}}},")
 out.append('}')
 open('/home/claude/r41/v3meta.lua','w').write('\n'.join(out)+'\n')
 print('\n'.join(o[:160] for o in out))

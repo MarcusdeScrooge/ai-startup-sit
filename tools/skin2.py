@@ -13,7 +13,7 @@ def tri_info(v,f):
     return c,n
 def cat_of(nm):
     if nm.startswith('REF'): return None
-    return {'S':1,'Q':3,'O':2,'W':3}.get(nm[0]) and nm[{'S':1,'Q':3,'O':2,'W':3}[nm[0]]]
+    return {'S':1,'Q':3,'O':2,'W':3,'H':1}.get(nm[0]) and nm[{'S':1,'Q':3,'O':2,'W':3,'H':1}[nm[0]]]
 def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=(),tex=None):
     L=info['length']; H=info['height']; axle=info['axle']; rad=info['rad']; zf=info['front']; zr=info['rear']; W=info['width']/2
     body={k:v for k,v in merged.items() if not k.startswith(('W','REF'))}
@@ -30,8 +30,12 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=(),tex=None):
     hinge={'L':[],'R':[]}
     import clip
     near=lambda c:(np.abs(c[:,0])>d['xin']-1.2)&(c[:,2]>d['z0']-1.5)&(c[:,2]<d['z1']+1.5)&(c[:,1]>d['ybot']-1)&(c[:,1]<d['ytop']+1)
+    helm=[]
     for name,(v,f,n,col) in body.items():
         cat=name[0]; hexc=name.split('_')[-1]
+        if cat=='H':
+            # steering wheel: rigid, turned by the game about its own column
+            add(('H','I'),v,f,n,hexc); helm.append(v[np.unique(f)]); continue
         if name in fixed:
             add(('S',cat),v,f,n,hexc); continue
         if cat not in ('T','M'):
@@ -83,6 +87,7 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=(),tex=None):
         for k in range(0,len(f),maxtri):
             ff=f[k:k+maxtri]; used=np.unique(ff); remap=-np.ones(len(v),np.int64); remap[used]=np.arange(len(used))
             if key[0]=='S': nm=f"S{key[1]}{len(meshes):02d}_{hexc}"; sk=True
+            elif key[0]=='H': nm=f"H{key[1]}{k//maxtri}_{hexc}"; sk=False
             elif key[0]=='Q': nm=f"Q{key[1]}{key[2]}{k//maxtri}_{hexc}"; sk=True
             else: nm=f"O{key[1]}{key[2]}{k//maxtri}_{hexc}"; sk=False
             meshes.append((nm,v[used],remap[ff],None if n is None else n[used],hexc,sk,fh[k:k+maxtri]))
@@ -106,7 +111,14 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=(),tex=None):
         hx=float(front[:,0].min() if side=='L' else front[:,0].max()) if len(front) else float(p[:,0].min() if side=='L' else p[:,0].max())
         doors[side]=dict(x=round(hx,3),z=round(float(d['z0']),3),z1=round(float(d['z1']),3),y0=round(float(d['ybot']),3),y1=round(float(d['ytop']),3))
     grid={'x':[round(float(a),3) for a in xs],'y':[round(float(a),3) for a in ys],'z':[round(float(a),3) for a in zs]}
-    return dict(meshes=len(meshes),skinned=sum(1 for m in meshes if m[5]),tris=int(sum(len(m[2]) for m in meshes)),grid=grid,doors=doors,tex=tst)
+    steer=None
+    if helm:
+        p=np.concatenate(helm); c=(p.min(0)+p.max(0))/2
+        w,vec=np.linalg.eigh(np.cov((p-c).T)); ax=vec[:,0]
+        if ax[2]<0: ax=-ax                                   # column axis points back at the driver (nose is -Z)
+        flat=(p-c)-np.outer((p-c)@ax,ax); r=float(np.percentile(np.linalg.norm(flat,axis=1),97))
+        steer=dict(c=[round(float(t),3) for t in c],n=[round(float(t),4) for t in ax],r=round(r,3))
+    return dict(steer=steer,meshes=len(meshes),skinned=sum(1 for m in meshes if m[5]),tris=int(sum(len(m[2]) for m in meshes)),grid=grid,doors=doors,tex=tst)
 def write(out,meshes,xs,ys,zs,atlas=None):
     gl={'asset':{'version':'2.0','generator':'NYD skin2'},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],
         'materials':[],'accessors':[],'bufferViews':[],'buffers':[],'skins':[]}

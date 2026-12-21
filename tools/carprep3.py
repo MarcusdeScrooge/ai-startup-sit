@@ -26,6 +26,7 @@ def prep(src,cfg):
     for p in P:
         mname=p['matname'] or ''; node=' '.join(p['names'])
         cat=cfg['classify'](mname,node,p)
+        if cat and cfg.get('steer') and re.search(cfg['steer'],(mname or '')+' '+node): cat='H'   # steering wheel: its own rigid part
         if cat is None: continue
         v=p['v']@R.T; n=carprep.normals_of(j,b,p,p['M']); n=None if n is None else n@R.T
         f=p['f'].copy()

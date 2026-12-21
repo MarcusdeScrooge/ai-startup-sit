@@ -183,7 +183,7 @@ def apply(meshes, src, S=1024, textured=lambda name: True):
     WT = {'U': .3, 'E': .35, 'I': .65, 'T': .8}
     twt = {}
     for mi, si in work:
-        nm = meshes[mi][0]; c = {'S': 1, 'Q': 3, 'O': 2, 'W': 3}.get(nm[0]); c = nm[c] if c else 'X'
+        nm = meshes[mi][0]; c = {'S': 1, 'Q': 3, 'O': 2, 'W': 3, 'H': 1}.get(nm[0]); c = nm[c] if c else 'X'
         w = WT.get(c, 1.)
         for t in np.unique(si[si >= 0]): twt[t] = max(twt.get(t, 0), w)
     isl = src.ISL[used]; tex_used = used[isl >= 0]

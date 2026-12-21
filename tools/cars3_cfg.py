@@ -12,10 +12,10 @@ def by_name(rules,default=None,dropping=('logo','emblem','badge','shadow','invis
         return default
     return cls
 CARS={
- 'gclass_c':dict(length=16.6,classify=by_name([(r'^Scene_-_Root',"T"),(r'^AMG_wheels',"M"),(r'G-class_glass',"G"),(r'nlightsf20|G-class_foglights',"L"),(r'G-class_taillight',"R"),
+ 'gclass_c':dict(steer=r'steeringwheel_AMG',length=16.6,classify=by_name([(r'^Scene_-_Root',"T"),(r'^AMG_wheels',"M"),(r'G-class_glass',"G"),(r'nlightsf20|G-class_foglights',"L"),(r'G-class_taillight',"R"),
      (r'G-class_license_light',"X"),(r'brabus_dash|leather|seat_plastic|speedo|^red_b|^carbon|door_plastic|G900_rocket',"I"),(r'^gt_34',None),(r'gavril|trucks_mechanical|vehicle_generic',"E"),
      (r'G-class_underbody',"U"),(r'AMG_silver|radiator_silver|exhausts_silver',"C"),(r'^bodypaint',"P")],'K'),waist=3.1,exhaust_src=r'^exhausts_silver',lod_drop=r'engbay|engine_v8|vehicle_generic|trucks_mechanical|gavril'),
- 'bmw_e46gtr':dict(length=15.3,classify=by_name([(r'TIRE',"T"),(r'brake_disk|caliper|brembo|frenos',"M"),(r'HEADLIGHT',"L"),(r'BRAKELIGHT',"R"),
+ 'bmw_e46gtr':dict(steer=r'volante',length=15.3,classify=by_name([(r'TIRE',"T"),(r'brake_disk|caliper|brembo|frenos',"M"),(r'HEADLIGHT',"L"),(r'BRAKELIGHT',"R"),
      (r'glass',"G"),(r'INTERIOR|volante|palanca',"I"),(r'DULLPLASTIC|SPOILER|NEGRO|REJA_COFRE|tapa_lat|^Material\.00[345] |^Material\.01[345] |BODY_A\.051',"K"),(r'CHROME|TUBOS_LAT|^Material\.011 ',"C"),(r'^Material\.012 ',"X"),(r'Material\.016',"TEX"),(r'BODY',"P"),(r'BASE',"K")],'K'),
      white_as='P',tex_lights=False,waist=2.5),
  'corolla':dict(length=16.0,classify=by_name([(r'^main_paint',"P"),(r'tyre',"T"),(r'leather|dashboard|Steering|fabric|seat|belts|carpet|Material\.020',"I"),

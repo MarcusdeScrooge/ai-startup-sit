@@ -2,7 +2,7 @@
 axle midpoint at z=0, body split into small named chunks (so crashes can move them), wheels tagged by corner.
 Node names: <cat>_<corner or cell>_<rrggbb>; cat P paint, G glass, C chrome, T tyre, K black, L headlamp,
 R rear lamp, A amber lamp, M metal/rim, I interior, X other. A small REF octahedron marks the origin."""
-import sys,json,struct,numpy as np,cv2
+import sys,re,json,struct,numpy as np,cv2
 sys.path.insert(0,'/home/claude/tools'); import gltf
 STUD=0.28
 def tex_mean(j,b,m):
@@ -39,6 +39,7 @@ def prep(src,out,cfg):
     for p in P:
         mname=p['matname']; node=' '.join(p['names'])
         cat=cfg['classify'](mname,node,p)
+        if cat and cfg.get('steer') and re.search(cfg['steer'],(mname or '')+' '+node): cat='H'   # steering wheel: its own rigid part
         if cat is None: continue
         n=normals_of(j,b,p,p['M'])
         col=tex_mean(j,b,p['mat']) if p['mat'] is not None else np.array([.5,.5,.5])

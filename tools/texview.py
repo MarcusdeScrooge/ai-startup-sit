@@ -13,9 +13,10 @@ def load(path, paint):
     for p in P:
         n = p['names'][-1]
         if n == 'REF' or len(p['f']) == 0: continue
-        cat = {'S': 1, 'Q': 3, 'O': 2, 'W': 3}.get(n[0]); cat = n[cat] if cat else 'X'
+        cat = {'S': 1, 'Q': 3, 'O': 2, 'W': 3, 'H': 1}.get(n[0]); cat = n[cat] if cat else 'X'
         import os
         if cat in os.environ.get('HIDE', ''): continue
+        if os.environ.get('ONLY') and not n.startswith(os.environ['ONLY']): continue
         hx = n.split('_')[-1]
         base = tuple(int(hx[i:i + 2], 16) / 255 for i in (0, 2, 4)) if re.fullmatch(r'[0-9a-f]{6}', hx) else (.5, .5, .5)
         col = paint if cat == 'P' else (tuple(c * .45 for c in paint) if cat == 'N' else CAT.get(cat, base))

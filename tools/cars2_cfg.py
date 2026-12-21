@@ -28,7 +28,7 @@ CARS={
  'civic':dict(classify=generic(+1,{r'^Wheel_.*Tire':'T',r'^Wheel_':'M',r'Body_Mirror':'C',r'Body_Body':'P',r'Body_Black':'K',r'Glass':'G'}),is_wheel=wheel,length=15.0,rot=FLIP,waist=2.6),
  'm3':dict(classify=generic(+1,{r'backlight':'G',r'^Object_4\.':'T',r'e92_paint':'P',r'_paint':'P'}),is_wheel=wheel,length=16.4,rot=FLIP,waist=2.7),
  'challenger':dict(classify=generic(+1,{r'^Object_42$':'T',r'^Object_4[13-7]$':'M',r'^Object_36$':'P',r'^Object_18$':'P',r'^Object_34$':'K',r'^Object_31$':'L',r'^Object_1[012]$':'R'}),is_wheel=wheel,length=17.9,rot=FLIP,waist=2.9),
- 'porsche911':dict(classify=generic(+1,{r'^wheel_(Bk|Ft)_':'T',r'Rim_|wheelbrake':'M',r'Body_[Pp]aint':'P',r'Glass_Dials_Glass':'G',r'Lights':'L'}),is_wheel=wheel,length=16.1,rot=FLIP,waist=2.6),
+ 'porsche911':dict(steer=r'fangxiangpan',classify=generic(+1,{r'^wheel_(Bk|Ft)_':'T',r'Rim_|wheelbrake':'M',r'Body_[Pp]aint':'P',r'Glass_Dials_Glass':'G',r'Lights':'L'}),is_wheel=wheel,length=16.1,rot=FLIP,waist=2.6),
 }
 import numpy as np,lodprep
 def decimate(merged,budget=95000,factor=1.0):
