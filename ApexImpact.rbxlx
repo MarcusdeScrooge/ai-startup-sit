@@ -5575,24 +5575,64 @@ function Peds.crowd(G,R,parent)
             track.chat=sign track.center=t.Position
         end
     end
-    -- Keep walkers off the carriageway: drop sidewalk tracks that touch a road and pull shop queues in to the facade.
+    -- R48: keep everybody off the carriageway. Road edges store HALF widths (the asphalt is 2*w wide), which the old
+    -- check halved again, so pavement tracks 21-24 studs from a 27-29 stud half-width road were walking on asphalt.
+    -- Now every walking track is snapped onto the pavement of its road (3.2 studs past the kerb) and trimmed to the
+    -- longest stretch that never touches any road; seats, chats and shop queues must stay clear too, and nobody
+    -- crosses the street.
     do
-        local function onRoad(p)
-            local e,d=R.near(p.X,p.Z)
-            return e~=nil and d&lt;(e.w or 0)/2+1.6
+        local function clear(pos,margin)
+            local x,z=pos.X,pos.Z
+            for _,e in ipairs(R.cells[math.floor(x/160)*1000+math.floor(z/160)] or {}) do
+                local u,v=x-e.a.x,z-e.a.z
+                local s=math.clamp(u*e.dx+v*e.dz,0,e.len)
+                local ox,oz=u-s*e.dx,v-s*e.dz
+                if ox*ox+oz*oz&lt;((e.w or 0)+margin)^2 then return false end
+            end
+            return true
         end
         local kept={}
         for _,t in ipairs(tracks) do
             local ok=true
-            if t.shop then
+            if t.phase then
+                ok=false
+            elseif t.shop then
+                -- shop fronts have their own paved forecourt (checked against the built city in R48), keep as before
                 for _,inset in ipairs({14,11,8,5}) do
-                    ok=true
-                    for x=-40,40,10 do if onRoad((t.cf*C(x,0,-inset)).Position) then ok=false break end end
-                    if ok then t.inset=inset break end
+                    local good=true
+                    for x=-40,40,10 do
+                        local q=(t.cf*C(x,0,-inset)).Position
+                        local e,d=R.near(q.X,q.Z)
+                        if e~=nil and d&lt;(e.w or 0)/2+1.6 then good=false break end
+                    end
+                    if good then t.inset=inset break end
                 end
-                ok=true
-            elseif not t.seat and not t.chat and not t.phase and (t.len or 0)&gt;0 then
-                for s=-.5,.5,.1 do if onRoad((t.cf*C(0,0,s*t.len)).Position) then ok=false break end end
+            elseif t.seat then
+                for u=0,1,.25 do if not clear((t.cf*C((1-u)*13,0,-5*(1-u))).Position,1.2) then ok=false break end end
+            elseif t.chat then
+                ok=clear(t.cf.Position,2.4)
+            elseif (t.len or 0)&gt;0 then
+                local p=t.cf.Position
+                local e,d,along,nx,nz=R.near(p.X,p.Z)
+                if e and d&gt;.5 and d&lt;(e.w or 0)+20 then
+                    local side=Vector3.new(nx,0,nz)/d
+                    local base=Vector3.new(e.a.x+e.dx*along,p.Y,e.a.z+e.dz*along)+side*((e.w or 0)+3.2)
+                    t.cf=CFrame.lookAt(base,base+Vector3.new(e.dx,0,e.dz))
+                end
+                local n=24
+                local best,bestFrom,run,from=0,0,0,0
+                for i=0,n do
+                    if clear((t.cf*C(0,0,(i/n-.5)*t.len)).Position,1.4) then
+                        if run==0 then from=i end
+                        run+=1
+                        if run&gt;best then best,bestFrom=run,from end
+                    else run=0 end
+                end
+                local span=(best-1)/n*t.len
+                if best&gt;=2 and span&gt;=26 then
+                    local mid=((bestFrom+(best-1)/2)/n-.5)*t.len
+                    t.cf=t.cf*C(0,0,mid) t.len=span
+                else ok=false end
             end
             if ok then kept[#kept+1]=t t.id=#kept end
         end
@@ -6510,6 +6550,39 @@ function NY.build(G,R,folder,progress)
             end
             if q==4 and id%2==0 then G.tree(m,t*C(13,0,-9),10,math.abs(id),3) end
         end
+    end
+    -- R48: at night each lit street lamp pours a soft cone of light to the ground and wears a glowing halo
+    -- (built once, on first use, only for the handful of lamps lit around the player).
+    local SHAFT,HALO="rbxassetid://131751732554179","rbxassetid://112338912329081"
+    local down=RaycastParams.new() down.FilterType=Enum.RaycastFilterType.Exclude
+    local function cone(item,show)
+        local c=item[3]
+        if c==nil then
+            local host=item[1].Parent
+            if not host or not host:IsA("BasePart") then item[3]=false return end
+            local top=host.Position
+            down.FilterDescendantsInstances={host}
+            local hit=workspace:Raycast(top-Vector3.new(0,.5,0),Vector3.new(0,-60,0),down)
+            local drop=hit and top.Y-hit.Position.Y or 0
+            if drop<5 then item[3]=false return end
+            local col=item[1].Color
+            local a0=Instance.new("Attachment") a0.Name="ConeTop" a0.Parent=host a0.WorldPosition=top-Vector3.new(0,.35,0)
+            local a1=Instance.new("Attachment") a1.Name="ConeFoot" a1.Parent=host a1.WorldPosition=Vector3.new(top.X,top.Y-drop+.2,top.Z)
+            local beam=Instance.new("Beam")
+            beam.Attachment0=a0 beam.Attachment1=a1 beam.Texture=SHAFT beam.TextureMode=Enum.TextureMode.Stretch
+            beam.FaceCamera=true beam.LightEmission=1 beam.LightInfluence=0 beam.Segments=1 beam.Brightness=1.6
+            beam.Width0=1.1 beam.Width1=math.clamp(drop*.62,7,17) beam.Color=ColorSequence.new(col)
+            beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.42),NumberSequenceKeypoint.new(.55,.74),NumberSequenceKeypoint.new(1,.93)})
+            beam.Enabled=false beam.Parent=host
+            local gui=Instance.new("BillboardGui")
+            gui.Size=UDim2.fromScale(7,7) gui.LightInfluence=0 gui.MaxDistance=300 gui.Adornee=host gui.Enabled=false
+            local img=Instance.new("ImageLabel")
+            img.BackgroundTransparency=1 img.Size=UDim2.fromScale(1,1) img.Image=HALO img.ImageColor3=col img.ImageTransparency=.18
+            img.Parent=gui gui.Parent=host
+            c={beam,gui} item[3]=c
+        end
+        if not c then return end
+        c[1].Enabled=show c[2].Enabled=show
     end
     local function lamp(p,r,b)
         local l=Instance.new("PointLight")
@@ -8332,13 +8405,15 @@ function NY.build(G,R,folder,progress)
             end
         end
         local active=0
+        local lit=G.lightsOn==true
         for i=#lights,1,-1 do
             local item=lights[i]
             if not item[1].Parent then table.remove(lights,i) else
             local p=item[2]
-            local show=G.effects~=false and active<(q-1)*(G.mode==8 and 9 or 4) and (p.X-x)^2+(p.Z-z)^2<(G.mode==8 and 170 or 102)^2
+            local show=lit and G.effects~=false and active<(q-1)*(G.mode==8 and 9 or 5) and (p.X-x)^2+(p.Z-z)^2<(G.mode==8 and 170 or 130)^2
             if show then active=active+1 end
             item[1].Enabled=show
+            if show or item[3] then cone(item,show) end
             end
         end
     end
@@ -9825,7 +9900,7 @@ function Mixer.create(parent)
         pool[clip]={}
         for i=1,count do pool[clip][i]=source(clip..i,FX,false,CLIPS[clip],low,mid,high) end
     end
-    shot("crash_heavy",2,3,0,0) shot("crash_mid",2,2,0,0) shot("crash_light",3,0,0,0) shot("glass",2,-6,0,2)
+    -- R48: crash clips of the synthetic bank are no longer used (recorded takes below)
     for k=1,4 do shot("pop"..k,2,4,1,-2) end
     local reverb=Instance.new("ReverbSoundEffect")
     reverb.DecayTime=1.1 reverb.Density=.75 reverb.WetLevel=-50
@@ -9845,17 +9920,48 @@ function Mixer.create(parent)
     function mix:ready()
         return engine[2].src.IsLoaded or engine[1].src.IsLoaded
     end
-    -- power is the normalised impact force (0..1+); heavier hits stack metal, glass and debris.
+    -- R48: real recorded crashes (public Roblox audio, checked to load in this experience) instead of the synthetic
+    -- bank that rang like bells: car-crash takes for heavy hits, metal crunches for the body, glass on the hardest.
+    local CRASH={7340406573,7340406427,7340406603,7340406550,7340406466,7340406517,7340406496,8125594257}
+    local CRUNCH={9116673678,9116673944,9116709512}
+    local KNOCK={7842407959,7842407284,9116709512}
+    local GLASS={118987440163311,74769245504800,91763489012023}
+    local takes={}
+    local function take(id)
+        local list=takes[id]
+        if not list then
+            list={}
+            for i=1,2 do
+                local s=Instance.new("Sound")
+                s.Name="Impact "..id s.SoundId="rbxassetid://"..string.format("%.0f",id) s.Volume=0
+                local eq=Instance.new("EqualizerSoundEffect") eq.HighGain=0 eq.Parent=s
+                s.Parent=parent list[i]={src=s,eq=eq,high=0} channels[#channels+1]=list[i]
+            end
+            takes[id]=list
+        end
+        return list
+    end
+    for _,group in ipairs({CRASH,CRUNCH,KNOCK,GLASS}) do for _,id in ipairs(group) do take(id) end end
+    local function play(group,volume,speed)
+        if mix.muted then return end
+        local list=take(group[math.random(1,#group)])
+        local pick=list[1]
+        for _,c in ipairs(list) do if not c.src.IsPlaying then pick=c break end end
+        pick.src.Volume=volume pick.src.PlaybackSpeed=speed pick.src.TimePosition=0
+        if pick.src.IsLoaded then pick.src:Play() end
+    end
+    mix.play=play
     function mix:hit(power)
-        -- Heavier, lower impacts; the bright "bell" layers (light clip, glass) only on the hardest crashes and quietly.
-        local r=.84+math.random()*.1
+        local r=.94+math.random()*.1
         if power>.58 then
-            fire("crash_heavy",math.min(1,.6+power*.45),r*(.98-.1*math.min(power,1.5)))
-            if power>1.1 then fire("glass",.18+.12*math.min(power,1.5),r*.9) end
+            play(CRASH,math.min(1.4,.85+power*.4),r)
+            play(CRUNCH,math.min(1,.45+power*.35),r*.95)
+            if power>.95 then play(GLASS,.35+.2*math.min(power,1.5),r) end
         elseif power>.2 then
-            fire("crash_mid",.35+power*.7,r*.9)
+            play(CRASH,.35+power*.8,r*1.04)
+            play(KNOCK,.4+power*.6,r)
         else
-            fire("crash_mid",.12+power*1.1,r*.78)
+            play(KNOCK,.18+power*1.6,r*1.05)
         end
     end
     function mix:pop(n)
@@ -10041,7 +10147,8 @@ function UI.create(G,player,input,R,palette,action)
     startButton=btn(menu,0,510,226,60,"ВЫЕХАТЬ    →","start",21,ice,dark)
     btn(menu,236,510,161,60,"КРАШ-ТЕСТ","test",17,glass)
     local options=frame(garage,0,0,375,43,dark,1)
-    local time=btn(options,0,0,116,43,"НЕОН","light",15)
+    local time=btn(options,0,0,116,43,"УТРО","clock",14)
+    time.AutoButtonColor=false
     local traffic=btn(options,123,0,128,43,"ТРАФИК  +","traffic",14)
     local sound=btn(options,258,0,116,43,"ЗВУК  +","audio",14)
     local quality=btn(options,0,51,182,40,"","quality",14)
@@ -10101,6 +10208,8 @@ function UI.create(G,player,input,R,palette,action)
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center)
+    local mapClock=label(map,0,172,200,22,"",14,ice,center)
+    mapClock.ZIndex=5
     local playerIcon=label(map,83,93,34,33,"▲",23,fg,center)
     playerIcon.ZIndex=4
     local target=label(map,83,93,34,33,"◆",21,amber,center)
@@ -10206,6 +10315,8 @@ function UI.create(G,player,input,R,palette,action)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720}
+    ui.clock=time
+    ui.mapClock=mapClock
     function ui:layout(w,h)
         if self.w==w and self.h==h or w<2 or h<2 then return end
         self.w,self.h=w,h
@@ -10307,7 +10418,7 @@ function UI.create(G,player,input,R,palette,action)
         race.TextColor3=color(timed and dark or sub)
         quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
-        time.Text=({"ЗАКАТ","ДЕНЬ","НОЧЬ","УТРО","ОБЛАЧНО","ДОЖДЬ","СУМЕРКИ","НЕОН"})[sky]
+        if G.dayClock then time.Text=G.dayClock() end
         auto.Text=G.automatic and "АВТО   ✓" or "АВТО"
         extra.Visible=G.tune or false
         switches.effects.Text=G.effects and "ЭФФЕКТЫ  +" or "ЭФФЕКТЫ  –"
@@ -10714,8 +10825,9 @@ function Cops.start(store)
         beam.Anchored=true beam.Material=Enum.Material.Neon
         debris:AddItem(beam,.085)
         local s=Instance.new("Sound",a.r)
-        s.SoundId="rbxassetid://93932483925239" s.Volume=1.6 s.PlaybackSpeed=.74 s.RollOffMaxDistance=500 s.RollOffMinDistance=14
-        s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(13.66,13.94) s:Play() debris:AddItem(s,.9)
+        -- police service pistol: a recorded gunshot (R48)
+        s.SoundId="rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
+        s:Play() debris:AddItem(s,4)
     end
     local function flank(a,target,t,s,filter)
         local p=a.r.Position
@@ -11435,6 +11547,8 @@ local net=store:WaitForChild("Drivers")
 local R=require(store:WaitForChild("Region"))
 local exhibit=workspace:FindFirstChild("Exhibit")
 if exhibit then exhibit:Destroy() end
+-- R48: shared clock (SA-MP pace, 1 game hour per real minute); every server opens at 06:24 in the morning.
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-6.4*60)
 local last={}
 local carAt,carStamp,carBearing={},{},{}
 local db,changed,pending
@@ -11514,6 +11628,9 @@ task.spawn(function()
             for _,d in ipairs(model:GetDescendants()) do
                 if d:IsA("BasePart") then d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false end
                 if d:IsA("MeshPart") then
+                    -- R48: player cars and guns keep their full mesh at any distance (import leaves them Automatic,
+                    -- which swaps in a coarse LOD a few car lengths away: the "soapy", cut-looking bodies)
+                    if not name:match("_t3$") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
                     meshes=meshes+1
                     local n=0
                     for _,b in ipairs(d:GetDescendants()) do if b:IsA("Bone") then n=n+1 end end
@@ -12390,6 +12507,15 @@ function Atelier.launch(p,c,w,origin,dir,params)
     orb.Size=Vector3.new(.36,.36,.36) orb.Color=Color3.fromRGB(254,182,89) orb.Material=Enum.Material.Neon
     orb.CanCollide=false orb.CanTouch=false orb.CanQuery=false orb.Anchored=true orb.Position=pos orb.Parent=workspace
     game:GetService("Debris"):AddItem(orb,5)
+    -- R48: launch report for every listener (rocket, grenade launcher, thrown grenade)
+    do
+        local holder=Instance.new("Part") holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.CanTouch=false
+        holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2) holder.Position=origin holder.Parent=workspace
+        local s=Instance.new("Sound")
+        s.SoundId="rbxassetid://"..(w.arc==218 and "2853035419" or w.arc==68 and "132176641904643" or w.arc==115 and "86519281078679" or "124807383431117")
+        s.Volume=w.arc==68 and .8 or 1.6 s.RollOffMinDistance=16 s.RollOffMaxDistance=900 s.Parent=holder s:Play()
+        game:GetService("Debris"):AddItem(holder,4)
+    end
     if stars(p)==0 then Wanted.add(p,1,"shots") end
     shotEvent:Fire(p,origin,nil,origin+dir*6)
     task.spawn(function()
@@ -12524,7 +12650,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool)
         local first=batch[1]
         armsRemote:FireAllClients("taser",p.UserId,origin,first[1],first[2],first[3])
     else
-        armsRemote:FireAllClients("volley",p.UserId,origin,batch,tool:GetAttribute("Suppressed")==true)
+        armsRemote:FireAllClients("volley",p.UserId,origin,batch,tool:GetAttribute("Suppressed")==true,tool:GetAttribute("Kind"))
     end
 end)
 
@@ -13461,7 +13587,8 @@ pcall(function()
     end
     -- R45: clear-coat paint (roughness ~.06, metalness ~.35: sharp sky reflections tinted by the paint, faint orange
     -- peel) and mirror chrome; the part Color still tints the white colour map
-    variant("NYDCarPaint",Enum.Material.SmoothPlastic,"132543563656133","108296575424769","136674571088523",9,"128020600085051")
+    -- R48: no orange-peel normal map any more: at 9 studs a tile its bumps were car-sized and made bodies look crumpled
+    variant("NYDCarPaint",Enum.Material.SmoothPlastic,"132543563656133","108296575424769",nil,9,"128020600085051")
     variant("NYDChrome",Enum.Material.Metal,"107173142512235","108399650201479",nil,4,"128020600085051")
     variant("NYDRim",Enum.Material.Metal,"138400475564825","111640676580498",nil,3)
     variant("NYDRubber",Enum.Material.Plastic,"103262397903255","107423412335670","108826833970268",1.5)
@@ -13534,8 +13661,106 @@ local function sky(mode)
     rays.Intensity=shafts[mode]
     if clouds then clouds.Cover=({.28,.19,.32,.38,.9,.95})[mode] clouds.Density=mode>4 and .89 or .44 end
 end
+-- R48: no time switch any more. One shared clock per server, as in SA-MP: one game hour per real minute (a day is
+-- 24 minutes). A server starts in the morning; every client blends the tuned looks continuously by the hour, and
+-- ClockTime follows the hour, so the sun and the shadows really move.
+local function capture(mode,hour)
+    sky(mode)
+    local t={hour=hour,mode=mode,clock=hour}
+    for _,k in ipairs({"Brightness","Ambient","OutdoorAmbient","ColorShift_Top","ColorShift_Bottom","EnvironmentDiffuseScale","ShadowSoftness"}) do t[k]=lighting[k] end
+    t.exposure=lighting.ExposureCompensation
+    t.gTint,t.gCon,t.gSat,t.gBri=grade.TintColor,grade.Contrast,grade.Saturation,grade.Brightness
+    t.aCol,t.aDec,t.aDen,t.aGla,t.aHaz,t.aOff=air.Color,air.Decay,air.Density,air.Glare,air.Haze,air.Offset
+    t.bInt,t.bThr,t.bSize=glow.Intensity,glow.Threshold,glow.Size
+    t.rays=rays.Intensity
+    if clouds then t.cCov,t.cDen,t.cCol=clouds.Cover,clouds.Density,clouds.Color end
+    return t
+end
+local KEYS={}
+do
+    local function key(mode,hour,tweak)
+        local t=capture(mode,hour)
+        if tweak then tweak(t) end
+        KEYS[#KEYS+1]=t
+    end
+    local c=G.color
+    key(8,0)
+    key(8,4.6)
+    key(3,5.55,function(t) t.ColorShift_Top=c(0x6A5C8E) t.aCol=c(0x8E86C2) t.exposure=.22 end) -- blue hour before dawn
+    key(4,6.55,function(t) t.rays=.11 t.aGla=.55 t.bInt=.24 t.bThr=1.02 t.ColorShift_Top=c(0xFFB48A) end) -- sunrise
+    key(4,8.3,function(t) t.rays=.07 t.bInt=.18 end)
+    key(2,12.6)
+    key(2,15.4,function(t) t.rays=.035 end)
+    key(1,17.35,function(t) t.rays=.12 t.aGla=.62 t.bInt=.26 t.bThr=1 end) -- golden hour
+    key(7,18.35,function(t) t.bInt=.3 t.rays=.05 end) -- dusk, the lamps come on
+    key(3,19.25,function(t) t.ColorShift_Top=c(0x4C4F8F) t.bInt=.42 t.bThr=.95 end) -- blue hour
+    key(8,20.2)
+    key(8,24)
+end
+local adaptation=0
+local day={hour=7,exposure=KEYS[1].exposure,rays=0,mode=0,lights=nil,neon=nil}
+local function epoch()
+    local e=workspace:GetAttribute("DayEpoch")
+    if type(e)~="number" then
+        e=day.localEpoch or workspace:GetServerTimeNow()-6.4*60
+        day.localEpoch=e
+    end
+    return e
+end
+local function mixv(a,b,f)
+    if typeof(a)=="Color3" then return a:Lerp(b,f) end
+    return a+(b-a)*f
+end
+local function applyDay(force)
+    local hour=((workspace:GetServerTimeNow()-epoch())/60)%24
+    day.hour=hour
+    local a,b=KEYS[1],KEYS[2]
+    for i=1,#KEYS-1 do
+        if hour>=KEYS[i].hour and hour<KEYS[i+1].hour then a,b=KEYS[i],KEYS[i+1] break end
+    end
+    local f=(hour-a.hour)/math.max(.001,b.hour-a.hour)
+    f=f*f*(3-2*f)
+    local function v(k) return mixv(a[k],b[k],f) end
+    lighting.ClockTime=hour
+    for _,k in ipairs({"Brightness","Ambient","OutdoorAmbient","ColorShift_Top","ColorShift_Bottom","EnvironmentDiffuseScale","ShadowSoftness"}) do lighting[k]=v(k) end
+    day.exposure=v("exposure") day.rays=v("rays")
+    lighting.ExposureCompensation=day.exposure+.33*adaptation
+    grade.TintColor=v("gTint") grade.Contrast=v("gCon") grade.Saturation=v("gSat") grade.Brightness=v("gBri")
+    air.Color=v("aCol") air.Decay=v("aDec") air.Density=v("aDen") air.Glare=v("aGla") air.Haze=v("aHaz") air.Offset=v("aOff")
+    glow.Intensity=v("bInt") glow.Threshold=v("bThr") glow.Size=v("bSize")
+    rays.Intensity=day.rays*(1-adaptation)
+    if clouds and a.cCov then clouds.Cover=v("cCov") clouds.Density=v("cDen") clouds.Color=v("cCol") end
+    -- Lamps, neon windows and the wet neon streets switch with the light, not with a button.
+    local lamps=hour>=18.55 or hour<6.15
+    local neon=hour>=19.55 or hour<5.35
+    local mode=neon and 8 or (hour>=18.2 and 7) or (hour<6.15 and 3) or (hour<10 and 4) or (hour<16.6 and 2) or 1
+    if force or lamps~=day.lights then day.lights=lamps G.lightsOn=lamps end
+    if force or neon~=day.neon then day.neon=neon if G.night then G.night.set(neon) end end
+    if force or mode~=day.mode then day.mode=mode G.mode=mode end
+end
+G.dayClock=function()
+    local h=day.hour
+    local name=(h>=5.35 and h<10.5) and "УТРО" or (h>=10.5 and h<16.6) and "ДЕНЬ" or (h>=16.6 and h<20.2) and "ВЕЧЕР" or "НОЧЬ"
+    return string.format("%s  %02d:%02d",name,math.floor(h),math.floor(h%1*60))
+end
+applyDay(true)
+task.spawn(function()
+    local tick=0
+    while true do
+        task.wait(.1)
+        local ok,err=pcall(applyDay)
+        if not ok then warn("day cycle: "..tostring(err)) task.wait(5) end
+        tick=tick+1
+        if tick%10==0 then
+            pcall(function()
+                local text=G.dayClock()
+                if ui.clock then ui.clock.Text=text end
+                if ui.mapClock then ui.mapClock.Text=string.format("%02d:%02d",math.floor(day.hour),math.floor(day.hour%1*60)) end
+            end)
+        end
+    end
+end)
 local skyId=8
-sky(skyId)
 local mix=module("Mix").create(game:GetService("SoundService"))
 local scene=workspace:WaitForChild("ApexWorld")
 local ny=G.group(scene,"Manhattan")
@@ -13562,7 +13787,6 @@ local orbit,orbitHold,drag,dragX=-.79,0,nil,0
 local stick,rt,lt=0,0,0
 local down={}
 local zoom,elevation,dragY=25,6.1,0
-local adaptation=0
 local function prefs()
     glow.Enabled=G.effects and G.quality>1
     rays.Enabled=G.effects and G.quality>1
@@ -13571,7 +13795,7 @@ local function prefs()
 end
 local button=Enum.KeyCode
 local keyboard={
-    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="light",[button.M]="audio",
+    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.M]="audio",
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
@@ -13580,7 +13804,7 @@ local inMenu={
     [button.Left]="prev",[button.A]="prev",[button.DPadLeft]="prev",
     [button.E]="zoneNext",[button.Q]="zonePrev",[button.DPadUp]="zonePrev",[button.DPadDown]="zoneNext",
     [button.Return]="start",[button.ButtonA]="start",[button.Space]="start",
-    [button.T]="mode",[button.ButtonX]="mode",[button.L]="light",[button.M]="audio",
+    [button.T]="mode",[button.ButtonX]="mode",[button.M]="audio",
     [button.ButtonR1]="color",[button.F]="traffic"
 }
 local gate=G.root(workspace,"Checkpoint")
@@ -13632,6 +13856,24 @@ local function spawn()
     car=G.group(nil,"Driver")
     rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
     rig:place(car)
+    -- R48: soft visible headlight beams after dark (a light shaft on the road ahead of each headlamp).
+    rig.cones={}
+    if G.quality>=2 then
+        for _,l in ipairs(rig.lamps or {}) do
+            local holder=l.Parent
+            if l:IsA("SpotLight") and l.Face==Enum.NormalId.Front and holder and holder:IsA("BasePart") then
+                local a0=Instance.new("Attachment") a0.Position=Vector3.new(0,0,-.25) a0.Parent=holder
+                local a1=Instance.new("Attachment") a1.Position=Vector3.new(0,-.6,-26) a1.Parent=holder
+                local beam=Instance.new("Beam")
+                beam.Attachment0=a0 beam.Attachment1=a1 beam.Texture="rbxassetid://131751732554179"
+                beam.TextureMode=Enum.TextureMode.Stretch beam.FaceCamera=true beam.LightEmission=1 beam.LightInfluence=0
+                beam.Segments=1 beam.Brightness=1.3 beam.Width0=.8 beam.Width1=10 beam.Color=ColorSequence.new(Color3.fromRGB(235,242,255))
+                beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(.4,.8),NumberSequenceKeypoint.new(1,1)})
+                beam.Enabled=G.lightsOn==true beam.Parent=holder
+                rig.cones[#rig.cones+1]=beam
+            end
+        end
+    end
     do
         local holder=car:FindFirstChildWhichIsA("BasePart",true)
         if holder then
@@ -14016,7 +14258,6 @@ command=function(key)
         return
     end
     if key=="skeleton" then G.wireView=not G.wireView
-    elseif key=="light" then skyId=skyId%8+1 sky(skyId) prefs()
     elseif key=="audio" then mix.muted=not mix.muted
     elseif garage then
         if key=="bay" then atelier(not G.studio)
@@ -14328,13 +14569,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R47c" versionTag.Parent=hud
+versionTag.Text="NYD R48" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R47c"
+        local s="NYD R48"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
@@ -14424,27 +14665,32 @@ local function impact(hitPos,normal,hitPart)
     end
 end
 -- A bright streak that actually travels from the muzzle to the target (~1100 studs/s).
-local function tracer(origin,hitPos,hit,normal,hitPart,extra,quiet)
+-- R48: every weapon its own recorded report (public Roblox audio, checked to load here); unknown kinds fall back
+-- to the pistol. Bullet strikes sound by surface.
+local GUNSHOT={pistol=131047803039358,m1911=3102797479,makarov=800000246,prism=83215352673769,
+    smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,saiga=113543931016554,rifle=9113180776,
+    ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,taser=9114277338,snub=120771468205926,
+    tube=124807383431117,six=86519281078679,rocket=2853035419,grenade=132176641904643}
+local EXPLODE={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
+local STRIKE={concrete={85805517776968,91269662967532,78578946566141,131554175554758},glass={93748663519982,116374735080767},
+    metal={7842407959,7842407284},flesh={133794731281686,117224450347034},
+    wood={100725736694571,131036980739699}}
+local function oneShot(id,at,volume,speed,maxDist,life)
+    local holder=Instance.new("Attachment")
+    holder.WorldPosition=at holder.Parent=workspace.Terrain
+    local s=Instance.new("Sound")
+    s.SoundId="rbxassetid://"..string.format("%.0f",id) s.Volume=volume s.PlaybackSpeed=speed
+    s.RollOffMinDistance=14 s.RollOffMaxDistance=maxDist or 700 s.Parent=holder
+    if s.IsLoaded then s:Play() else s.Loaded:Once(function() s:Play() end) end
+    game:GetService("Debris"):AddItem(holder,life or 5)
+end
+street.oneShot=oneShot
+local function tracer(origin,hitPos,hit,normal,hitPart,extra,quiet,kind)
     local d=hitPos-origin
     local dist=d.Magnitude
     if dist<.2 then return end
     if not extra then
-    local holder=Instance.new("Part")
-    holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2)
-    holder.CFrame=CFrame.new(origin) holder.Parent=workspace
-    -- Gunshot: a real recorded backfire crack from the effects bank (that bank loads in game), pitched down.
-    -- Gunshot: the sharp onset of the heavy-crash recording, sped up into a crack, plus a short low thump.
-    local function layer(at,len,vol,speed)
-        local s=Instance.new("Sound")
-        s.SoundId="rbxassetid://93932483925239" s.Volume=vol*(quiet and .22 or 1) s.PlaybackSpeed=speed
-        s.RollOffMinDistance=20 s.RollOffMaxDistance=700
-        s.Parent=holder
-        local function go() s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(at,at+len) s:Play() end
-        if s.IsLoaded then go() else s.Loaded:Once(go) end
-    end
-    layer(0,.22,2.4,1.55+math.random()*.1)
-    layer(13.08,.2,.9,.55)
-    game:GetService("Debris"):AddItem(holder,1.2)
+        oneShot(GUNSHOT[kind or "pistol"] or GUNSHOT.pistol,origin,quiet and .35 or 1.6,.96+math.random()*.08,kind=="tigr" and 1400 or 800,5)
     end
     if extra and G.quality<3 then return end
     local len=math.min(5,dist)
@@ -14460,16 +14706,26 @@ local function tracer(origin,hitPos,hit,normal,hitPart,extra,quiet)
     tw:Play()
     task.delay(time,function()
         p:Destroy()
-        if hit then impact(hitPos,normal,hitPart) end
+        if hit then
+            impact(hitPos,normal,hitPart)
+            if not extra or math.random()<.3 then
+                local m=hitPart and hitPart:IsA("BasePart") and hitPart.Material
+                local flesh=hitPart and hitPart.Parent and (hitPart.Parent:FindFirstChildOfClass("Humanoid") or (hitPart.Parent.Parent and hitPart.Parent.Parent:FindFirstChildOfClass("Humanoid")))
+                local kindOf=flesh and "flesh" or (m==Enum.Material.Glass and "glass") or ((m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or (hitPart and hitPart:IsA("MeshPart"))) and "metal")
+                    or ((m==Enum.Material.Wood or m==Enum.Material.WoodPlanks) and "wood") or "concrete"
+                local list=STRIKE[kindOf]
+                oneShot(list[math.random(1,#list)],hitPos,.75,.95+math.random()*.1,260,3)
+            end
+        end
     end)
 end
 -- Resolve only local traffic and pedestrians. Spread, walls and accepted rounds come from the server.
-function street.confirm(origin,hitPos,hit,extra,quiet,params)
+function street.confirm(origin,hitPos,hit,extra,quiet,params,kind)
         local delta=hitPos-origin
         if delta.Magnitude<.01 then return end
         local d=delta.Unit
         local own=workspace:Raycast(origin,delta+d*.025,params)
-        tracer(origin,own and own.Position or hitPos,hit or own~=nil,own and own.Normal,own and own.Instance,extra,quiet)
+        tracer(origin,own and own.Position or hitPos,hit or own~=nil,own and own.Normal,own and own.Instance,extra,quiet,kind)
         -- Cars take bullets too: glass breaks and enough hits set them on fire.
         if own and own.Instance then
             local handled,boom=flow:shot(own.Instance,own.Position)
@@ -14483,7 +14739,7 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params)
                     end
                 end
             end
-            if boom then pcall(mix.hit,mix,1.6) end
+            if boom then oneShot(138533090376585,own.Position,2.2,.9,1400,7) end
         end
         local model=own and own.Instance:FindFirstAncestorOfClass("Model")
         if model and model:FindFirstChildOfClass("Humanoid") and not Players:GetPlayerFromCharacter(model) and model:IsDescendantOf(ny) then
@@ -14518,7 +14774,7 @@ if armsRemote then
                     if target then flow:shot(target,origin) end
                 end
             end
-            pcall(mix.hit,mix,1.6)
+            oneShot(hitPos>=18 and 138533090376585 or EXPLODE[math.random(1,#EXPLODE)],origin,2.4,.94+math.random()*.1,1400,7)
             pcall(Peds.panic,"blast",origin,workspace:GetServerTimeNow()+9)
             return
         end
@@ -14530,10 +14786,12 @@ if armsRemote then
             e.Color=ColorSequence.new(Color3.fromRGB(200,196,188)) e.Size=NumberSequence.new(.6,1.8) e.Lifetime=NumberRange.new(.3,.6)
             e.Speed=NumberRange.new(3,7) e.Transparency=NumberSequence.new(.3,1) e.Parent=a e:Emit(10)
             game:GetService("Debris"):AddItem(a,1)
+            oneShot(109316755832781,origin,1,.92+math.random()*.12,160,3)
             if uid==player.UserId then street.hitFlash=os.clock()+.15 end
             return
         end
         if op=="taser" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then
+            oneShot(GUNSHOT.taser,origin,1.2,1,200,3)
             -- Two thin wires to the target, crackling blue.
             for k=-1,1,2 do
                 local d=hitPos-origin
@@ -14556,10 +14814,10 @@ if armsRemote then
             end
             for i,entry in ipairs(hitPos) do
                 if mine then
-                    street.confirm(origin,entry[1],entry[2],i>1,hit,params)
+                    street.confirm(origin,entry[1],entry[2],i>1,hit,params,struck)
                     if entry[3] then street.hitFlash=os.clock()+.15 end
                 elseif i==1 or (G.quality>=3 and dist<170) then
-                    tracer(origin,entry[1],entry[2],nil,nil,i>1,hit)
+                    tracer(origin,entry[1],entry[2],nil,nil,i>1,hit,struck)
                 end
             end
             pcall(Peds.panic,mine and "me" or "shot"..tostring(uid),origin,workspace:GetServerTimeNow()+8)
@@ -14639,6 +14897,10 @@ local function fire()
     if os.clock()-street.shotAt<rate then return end
     if held:GetAttribute("Melee") then
         street.shotAt=os.clock() street.swing=os.clock()
+        -- swing: the saw bites, the baton whooshes (R48)
+        local chain=held:GetAttribute("Kind")=="chainsaw"
+        if not chain then oneShot(132176641904643,hrp.Position,.9,.95+math.random()*.1,180,3)
+        elseif os.clock()>(street.sawAt or 0) then street.sawAt=os.clock()+.85 oneShot(133850299035625,hrp.Position,1.2,1,220,3) end
         armsRemote:FireServer("fire",hrp.Position,camera.CFrame.LookVector,false,held)
         return
     end
@@ -15553,8 +15815,8 @@ local function render(delta)
     effects:tick(dt)
     local interior=v.edge and v.edge.tunnel
     adaptation=adaptation+((interior and 1 or 0)-adaptation)*(1-math.exp(-dt*5.2))
-    lighting.ExposureCompensation=exposures[skyId]+.33*adaptation
-    rays.Intensity=shafts[skyId]*(1-adaptation)
+    lighting.ExposureCompensation=day.exposure+.33*adaptation
+    rays.Intensity=day.rays*(1-adaptation)
     rig.ride=v.suspension
     local cf=C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade),0,0)
     local roadFrame=cf
@@ -15576,6 +15838,10 @@ local function render(delta)
         local lit=G.lightsOn==true
         local state=(lit and 1 or 0)+(v.brake and 2 or 0)
         if rig.lampState~=state then rig.lampState=state rig.skin:lights(lit,v.brake) end
+    end
+    if rig.cones and rig.conesOn~=(G.lightsOn==true) then
+        rig.conesOn=G.lightsOn==true
+        for _,b in ipairs(rig.cones) do b.Enabled=rig.conesOn end
     end
     if rig.braking~=v.brake then
         rig.braking=v.brake
