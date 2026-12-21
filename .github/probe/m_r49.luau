@@ -22,10 +22,19 @@ for _,d in ipairs(folder:GetDescendants()) do if d:IsA("BasePart") and d.CanColl
 print("solid props near player",solid,"cones",cones)
 -- traffic object with parked cars
 local ok3,e3=pcall(function()
-  local flow=require(root.Traffic).new(G,R,folder,nil,1)
+  local flow=require(root.Traffic).new(G,R,folder,Instance.new("RemoteEvent"),1)
   local lanes={} for _,a in ipairs(flow.cars) do if a.street then local k=string.format("%.0f/%.1f",a.lane,a.street.curb) lanes[k]=(lanes[k] or 0)+1
     assert(math.abs(a.lane)+3.3<a.street.curb,"traffic lane on the pavement") end end
   for k,n in pairs(lanes) do print("lane/kerb",k,n) end
+  G.lightsOn=true
+  local D=require(root.Dynamics)
+  local v=D.start({x=R.origin-640,y=0,z=1500,yaw=0})
+  local seen,parkedSeen=0,0
+  for i=1,40 do flow:update(v,.05,false,D,1,0x3366AA) end
+  for _,a in ipairs(flow.cars) do if a.obj then seen+=1 end end
+  local v2=D.start({x=R.origin+(R.greens[2][1]+R.greens[2][3])/2,y=0,z=(R.greens[2][2]+R.greens[2][4])/2,yaw=0})
+  for i=1,60 do flow:update(v2,.05,false,D,1,0x3366AA) end
+  print("traffic cars drawn",seen,"objects in scene",#folder:GetChildren())
 end)
 print("traffic",ok3,e3)
 local Peds=require(root.Peds)
