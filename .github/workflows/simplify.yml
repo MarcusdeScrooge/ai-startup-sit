@@ -1,0 +1,53 @@
+name: Simplify car sources (meshoptimizer)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['nyd/assets']
+    paths: ['.github/workflows/simplify.yml', 'assets/simplify.json']
+permissions:
+  contents: write
+jobs:
+  simplify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Gather sources
+        run: |
+          mkdir -p /tmp/src /tmp/out
+          git fetch -q origin nyd/cand
+          git archive origin/nyd/cand cand | tar -x -C /tmp/src
+          for n in civic challenger porsche911 gourami; do cp assets/source/$n.glb /tmp/src/cand/; done
+          ls -la /tmp/src/cand
+          npm install -g @gltf-transform/cli@4 >/dev/null 2>&1 || npm install -g @gltf-transform/cli >/dev/null
+          gltf-transform --version
+      - name: Simplify
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, os
+          jobs = json.load(open("assets/simplify.json"))
+          for name, levels in jobs.items():
+              src = f"/tmp/src/cand/{name}.glb"
+              if not os.path.exists(src): print("missing", name); continue
+              w = f"/tmp/out/{name}_weld.glb"
+              subprocess.run(["gltf-transform", "weld", src, w], check=True)
+              for tag, ratio, err in levels:
+                  out = f"/tmp/out/{name}_{tag}.glb"
+                  r = subprocess.run(["gltf-transform", "simplify", w, out, "--ratio", str(ratio), "--error", str(err), "--lock-border"], capture_output=True, text=True)
+                  print(name, tag, r.returncode, (r.stdout + r.stderr)[-300:].replace("\n", " | "))
+              os.remove(w)
+          PY
+          ls -la /tmp/out
+      - name: Publish on nyd/cand
+        run: |
+          git config user.name "nyd-asset-bot"
+          git config user.email "nyd-asset-bot@users.noreply.github.com"
+          git fetch -q origin nyd/cand
+          git checkout -q -B nyd/cand origin/nyd/cand
+          mkdir -p simp && cp /tmp/out/*.glb simp/
+          git add simp && git commit -qm "Simplified car sources" && git push -q origin nyd/cand
