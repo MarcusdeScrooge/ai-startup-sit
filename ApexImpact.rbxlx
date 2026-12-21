@@ -101,60 +101,32 @@
           <string name="Name">Motors</string>
           <ProtectedString name="Source"><![CDATA[-- Each cross section specifies station, half-breadth, crown and shoulder.
 -- Greenhouse stations specify station, roof altitude and half-breadth.
-local M={
-    {name="VETRA",title="VOLARYN",series="COAST 16",kind="1.6 I4 VVT   /   FWD   /   5 MT",color=5,asset="civic",id="kanzo",price=0,top=218,accel=35,grip=.97,slide=1.08,
+return {
+    {name="VETRA",title="KANZO",series="TYPE-R",kind="1.6 I4 VTEC   /   FWD   /   5 MT",color=5,asset="civic",id="kanzo",price=0,top=218,accel=35,grip=.97,slide=1.08,
      red=8400,tone=1.25,gears={58,92,128,166,212},rim=1.01,rad=1.10,track=2.64,axle=4.72,
      belly=.50,accent=0xFFBB32,
      hull={{-8.36,2.61,1.56,1.63},{-7.77,3.32,1.91,2.06},{-6.42,3.69,2.28,2.55},{-4.62,3.73,2.54,2.98},{-3.10,3.55,2.78,2.86},{-1.6,3.47,2.83,2.75},{1.45,3.49,2.9,2.78},{3.47,3.79,3.06,3.12},{4.62,3.84,3.16,3.19},{6.77,3.74,2.97,3.01},{7.78,3.48,2.88,2.89},{8.01,3.14,2.79,2.77}},
      roof={{-3.85,2.59,2.98},{-2.85,3.14,2.81},{-.74,4.14,2.39},{.04,4.28,2.32},{1.59,4.26,2.29},{2.25,4.12,2.33},{4.34,3.43,2.63},{5.11,3.09,2.65}},
      eye=3.55,seat=.91,spokes=5},
-    {name="ORBIT",title="TARVELL",series="CIRRUS GTR",kind="4.0 V8   /   RWD   /   6 SEQ",color=2,asset="e46",id="braunhof",price=45000,top=288,accel=47,grip=1.05,slide=1.02,
-     red=8300,tone=1.02,gears={72,118,165,210,252,288},rim=.95,rad=1.077,track=2.648,axle=4.571,
+    {name="ORBIT",title="BRAUNHOF",series="E9 M",kind="4.0 V8   /   RWD   /   6 MT",color=2,asset="m3",id="braunhof",price=45000,top=288,accel=47,grip=1.05,slide=1.02,
+     red=8300,tone=1.02,gears={72,118,165,210,252,288},rim=.95,rad=1.18,track=2.67,axle=4.90,
      belly=.48,accent=0xEB3843,
      hull={{-8.35,2.97,2.37,2.25},{-7.93,3.27,2.55,2.46},{-6.6,3.40,2.75,2.78},{-4.74,3.57,2.93,3.02},{-2.92,3.39,3,2.89},{-1.75,3.29,3.07,2.88},{1.68,3.29,3.11,2.93},{3.66,3.53,3.15,3.07},{4.74,3.58,3.15,3.15},{6.54,3.41,3.11,3.08},{7.96,3.31,3.01,2.96},{8.28,3.04,2.9,2.81}},
      roof={{-2.79,2.95,2.99},{-2.14,3.58,2.77},{-.47,4.74,2.44},{.18,4.9,2.41},{2.56,4.86,2.39},{3.14,4.72,2.42},{5.12,3.49,2.74},{5.65,3.11,2.79}},
      eye=3.63,seat=.29,spokes=6},
-    {name="LYNX",title="DUSKETT",series="FURY 62",kind="6.2 V8 SC   /   RWD   /   8 AT",color=4,asset="challenger",id="rampart",price=65000,top=305,accel=53,grip=.96,slide=1.3,
-     red=6300,tone=.70,gears={66,108,150,186,224,258,286,305},rim=1.03,rad=1.343,track=2.962,axle=5.257,
+    {name="LYNX",title="RAMPART",series="SRV 6.2",kind="6.2 V8 SC   /   RWD   /   8 AT",color=4,asset="challenger",id="rampart",price=65000,top=305,accel=53,grip=.96,slide=1.3,
+     red=6300,tone=.70,gears={66,108,150,186,224,258,286,305},rim=1.03,rad=1.32,track=2.63,axle=5.28,
      belly=.58,accent=0xD6EA49,
      hull={{-8.88,2.41,2.09,2.02},{-8.52,3.08,2.29,2.28},{-7.23,3.54,2.72,2.69},{-4.98,3.65,3.03,3.09},{-3.12,3.50,3.18,3.04},{-1.5,3.4,3.2,2.95},{2.14,3.39,3.16,2.95},{3.66,3.69,3.19,3.22},{4.98,3.77,3.23,3.28},{6.66,3.61,3.04,3.16},{7.73,3.4,2.95,2.96},{8.08,2.97,2.87,2.79}},
      roof={{-2.54,3.10,2.94},{-1.82,3.69,2.81},{-.06,4.67,2.39},{.80,4.83,2.35},{2.07,4.82,2.33},{2.88,4.62,2.43},{5.09,3.58,2.84},{6.26,3.04,2.84}},
      eye=4.03,seat=1.71,spokes=9},
-    {name="NORD",title="AUREVIK",series="VÉLOCE 30",kind="3.0 F6 BITURBO   /   RWD   /   7 DCT",color=6,asset="porsche911",id="zuffen",price=140000,top=322,accel=60,grip=1.12,slide=.96,
+    {name="NORD",title="ZUFFEN",series="9S",kind="3.0 F6 BITURBO   /   RWD   /   7 PDK",color=6,asset="porsche911",id="zuffen",price=140000,top=322,accel=60,grip=1.12,slide=.96,
      red=7500,tone=1.08,gears={78,128,176,218,262,296,322},rim=1.02,rad=1.22,track=2.69,axle=4.36,
      belly=.45,accent=0xFF7836,
      hull={{-7.87,3.05,3.46,3.4},{-7.42,3.42,3.76,3.66},{-6.51,3.51,3.86,3.85},{-4.86,3.65,3.94,3.92},{-3.28,3.53,4.01,3.94},{-2.15,3.46,4,3.84},{1.94,3.46,4,3.84},{3.37,3.56,4,3.92},{4.86,3.67,4.03,3.94},{6.67,3.52,3.97,3.87},{7.76,3.41,3.9,3.77},{8.06,3.14,3.81,3.71}},
      roof={{-3.12,3.86,3.18},{-2.70,4.6,3.07},{-1.53,6.19,2.93},{-1.1,6.33,2.91},{6.77,6.34,2.92},{7.15,6.23,2.94},{7.74,4.52,3.06},{7.83,3.76,3.11}},
      eye=3.45,seat=1.36,spokes=10}
 }
--- New bodies reuse the closest procedural profile as their fallback shape.
-local function like(i,t)
-    local base=M[i]
-    for k,v in pairs(base) do if t[k]==nil then t[k]=v end end
-    t.like=base.name
-    return t
-end
-table.insert(M,like(3,{name="GELANDE",title="VALKERN",series="GELÄNDE 63",kind="4.0 V8 BITURBO   /   AWD   /   9 AT",color=7,asset="gclass",id="gelande",price=175000,
-    top=240,accel=44,grip=.98,slide=.95,red=6500,tone=.82,gears={44,78,110,140,168,194,214,230,240},rim=1.0,rad=1.465,track=2.723,axle=4.902,belly=.9,eye=4.6,seat=.9,spokes=5,accent=0xC8CDD2}))
-table.insert(M,like(3,{name="SOVEREIGN",title="ALDERMONT",series="SILVER SHADE",kind="6.75 V12   /   RWD   /   8 AT",color=7,asset="wraith",id="sovereign",price=320000,
-    top=292,accel=50,grip=1.02,slide=1.0,red=5600,tone=.66,gears={58,96,134,170,204,236,266,292},rim=1.0,rad=1.389,track=2.799,axle=5.501,belly=.62,eye=4.0,seat=1.0,spokes=7,accent=0xE6E9EE}))
--- Street cars you can only take by force (hidden from the garage and the showroom).
-local street={
-    {"CAB","CROWN","CAB 46",0xF2B30C,"taxi",2.791,4.979,1.164,210,30},
-    {"SEDAN","KORA","LUMEN 1.8",0x9AA3AB,"corolla",2.63,4.69,1.115,200,28},
-    {"VAN","SPRINTA","CARGO 3.5",0xDDE1E4,"sprinter",2.561,5.574,1.13,165,22},
-    {"BOX","HOLDT","DELIVERY 2.4",0xB79A64,"eurovan",2.939,5.467,1.283,150,20},
-    {"SALOON","GOURAMI","EXECUTIVE",0x2A2F38,"gourami",2.682,5.148,1.194,250,38},
-    {"PATROL","CROWN","INTERCEPTOR",0x101214,"police",2.747,4.901,1.146,240,40},
-}
-for _,c in ipairs(street) do
-    local top=c[9]
-    local gears={}
-    for j,f in ipairs({.2,.36,.52,.68,.84,1}) do gears[j]=math.floor(top*f) end
-    table.insert(M,like(2,{name=c[1],title=c[2],series=c[3],kind="STREET",color=1,paint=c[4],asset=c[5],id="street_"..c[5],price=nil,hidden=true,
-        top=top,accel=c[10],grip=.95,slide=1.05,red=6000,tone=.9,gears=gears,rad=c[8],track=c[6],axle=c[7],belly=.6,eye=4.1,seat=.9}))
-end
-return M
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -164,24 +136,6 @@ return M
           <ProtectedString name="Source"><![CDATA[-- Heights and distances use studs. Bearings run clockwise from north (-Z).
 local R = {roads={},cells={},edges={},routes={},town={}, names={"ПАРК-АВЕНЮ","КРОССТАУН","БРОДВЕЙ","КОЛЬЦО МИДТАУНА","ПЯТАЯ АВЕНЮ"}}
 local sin,cos,sqrt,clamp=math.sin,math.cos,math.sqrt,math.clamp
--- Shared rules for the prompt and server completion checks.
-local sidearms={pistol=true,makarov=true,m1911=true,prism=true,snub=true}
-function R.holdUp(tool,bank)
-    if not tool or not tool:IsA("Tool") then return false end
-    local kind=tool:GetAttribute("Kind")
-    if not sidearms[kind] and not (bank and kind and kind~="grenade" and not tool:GetAttribute("Melee") and not tool:GetAttribute("Taser") and tool:GetAttribute("Damage")) then
-        return false
-    end
-    return (tool:GetAttribute("Rounds") or 0)>0 and not tool:GetAttribute("LoadingUntil")
-end
-function R.damagePlayer(player,h,damage)
-    if not h or h.Health<=0 or not (damage>0) then return end
-    if h.Parent and h.Parent:FindFirstChildOfClass("ForceField") then return end
-    local armor=player:GetAttribute("Armor") or 0
-    local absorbed=math.min(armor,damage)
-    if absorbed>0 then player:SetAttribute("Armor",armor-absorbed) end
-    if damage>absorbed then h:TakeDamage(damage-absorbed) end
-end
 local function cell(x,z) return math.floor(x/160)*1000+math.floor(z/160) end
 local function segment(a,b,kind,width,s)
     local x,z=b.x-a.x,b.z-a.z
@@ -393,8 +347,6 @@ for _,row in ipairs({{144,-1037,"LOFTS"},{146,-427,"STUDIO"},{147,-122,"SKYLINE"
     poi(row[1],Vector3.new(R.origin+row[2],0,1127.4),"Д",0x71DAEF,row[3])
 end
 poi(145,Vector3.new(R.origin-887,0,1127.4),"О",0xFF956F,"LIBERTY ARMS")
-poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"ORLEN • Одежда")
-poi(147,Vector3.new(-9486,0,1127.4),"А",0xFFD696,"ALDERMONT MOTORS")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
 for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end
 function R.zone(e,t)
@@ -1428,7 +1380,6 @@ function G.kit(name)
 end
 local CAT={
     G={0x0E131A,Enum.Material.Glass,.28,.22},
-    J={0xE6EBF2,Enum.Material.Glass,.66,.42},   -- clear lamp lens over the textured reflector (R46)
     C={nil,Enum.Material.Metal,0,.32},
     T={0x15171A,Enum.Material.SmoothPlastic,0,0},
     K={nil,Enum.Material.SmoothPlastic,0,.04},
@@ -1439,48 +1390,12 @@ local CAT={
     I={nil,Enum.Material.SmoothPlastic,0,0},
     X={nil,Enum.Material.SmoothPlastic,0,.05},
 }
--- Damage overlays (R44): spider-web cracks for glass, scrapes for paint (transparent, the paint colour shows through)
-G.CRACK_A="rbxassetid://84775564205021"
-G.CRACK_B="rbxassetid://72890605710660"
-G.SCRATCH="rbxassetid://135974462781810"
--- MeshPart.TextureID does not let the part colour show through transparent texels, so damage goes on as Decals and
--- Textures (they composite over the part's own colour and material) on the face that looks the right way.
-local function faceToward(cf,dir)
-    local l=cf:VectorToObjectSpace(dir)
-    local ax,ay,az=math.abs(l.X),math.abs(l.Y),math.abs(l.Z)
-    if ax>=ay and ax>=az then return l.X>0 and Enum.NormalId.Right or Enum.NormalId.Left
-    elseif ay>=az then return l.Y>0 and Enum.NormalId.Top or Enum.NormalId.Bottom end
-    return l.Z>0 and Enum.NormalId.Back or Enum.NormalId.Front
-end
-function G.damageOverlay(p,cf,dir,image,tiled)
-    if not image or not p or not p.Parent then return end
-    local face=faceToward(cf,dir)
-    local name=tiled and "Scrapes" or "Cracks"
-    for _,d in ipairs(p:GetChildren()) do if d.Name==name and d.Face==face then return d end end
-    local d=Instance.new(tiled and "Texture" or "Decal")
-    d.Name=name d.Texture=image d.Face=face
-    if tiled then d.StudsPerTileU=6 d.StudsPerTileV=6 d.Transparency=.12 end
-    d.Parent=p
-    return d
-end
-G.GLASS_DIR={Vector3.new(0,.35,-1),Vector3.new(-1,0,0),Vector3.new(1,0,0),Vector3.new(0,.35,1)}
-local TEXSHEEN={C=.28,M=.14,K=.05,X=.05,T=0,I=0,E=.04,U=0}
-local function textured(p,e)
-    -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
-    if TEXSHEEN[e.cat]==nil or not p:IsA("MeshPart") then return end
-    local ok,tid=pcall(function() return p.TextureID end)
-    if not ok or tid==nil or tid=="" then return end
-    -- chrome trim and rims stay metal (Future lighting reflects the sky in them), the rest is satin plastic
-    p.Color=Color3.new(1,1,1) p.MaterialVariant=""
-    p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
-    p.Reflectance=TEXSHEEN[e.cat]
-end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
     if e.cat=="P" then
-        p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
-        if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.17 end
+        p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.14
+        if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.05 end
     else
         local c=CAT[e.cat] or CAT.X
         local col=c[1] or e.color
@@ -1490,14 +1405,13 @@ local function dress(p,e,paint)
         end
         p.Color=G.color(col) p.Material=c[2] p.Transparency=c[3] p.Reflectance=c[4]
         if G.carVariants then
-            if e.cat=="C" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDChrome" p.Reflectance=.35
+            if e.cat=="C" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDChrome" p.Reflectance=0
             elseif e.cat=="M" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDRim" p.Reflectance=0
             elseif e.cat=="T" then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDRubber" p.Reflectance=0
             elseif e.cat=="K" then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDTrim" p.Reflectance=0
-            elseif e.cat=="G" then p.Reflectance=math.max(p.Reflectance,.38) end
+            elseif e.cat=="G" then p.Reflectance=math.max(p.Reflectance,.3) end
         end
     end
-    textured(p,e)
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -1572,13 +1486,8 @@ end
 -- and replaced by real painted sheet-metal pieces with the panel's size, colour and finish.
 local function panelChunks(p,frame,velocity,push,life)
     if not workspace then return end
-    if p:GetAttribute("Torn") then
-        p:SetAttribute("PanelAlpha",p.Transparency)
-        p:SetAttribute("PanelSolid",p.CanCollide)
-        p:SetAttribute("PanelQuery",p.CanQuery)
-    end
     p.Transparency=1
-    p.CanCollide=false p.CanQuery=false
+    p.CanCollide=false
     local s=p.Size
     local dims={s.X,s.Y,s.Z}
     table.sort(dims)
@@ -1664,17 +1573,7 @@ function G.wreckTraffic(obj,d,velocity,power,at)
                     local out=p.CFrame.Position-frame.Position
                     out=Vector3.new(out.X,0,out.Z)
                     local push=(out.Magnitude>.1 and out.Unit or frame.LookVector)*(10+power*24)+Vector3.new(0,panel=="HD" and 17 or 7,0)
-                    if p:IsA("MeshPart") and obj:GetAttribute("Kit") then
-                        -- Real bodies: the bumper/hood itself flies off (a copy; the pooled car gets it back when mended).
-                        local alpha=p.Transparency
-                        p:SetAttribute("PanelAlpha",alpha) p:SetAttribute("PanelSolid",p.CanCollide) p:SetAttribute("PanelQuery",p.CanQuery)
-                        local c=p:Clone()
-                        for _,b in ipairs(c:GetDescendants()) do if b:IsA("Bone") then b:Destroy() end end
-                        p.Transparency=1 p.CanCollide=false p.CanQuery=false
-                        fling(c,frame,velocity,push,12)
-                    else
-                        panelChunks(p,frame,velocity,push,12)
-                    end
+                    panelChunks(p,frame,velocity,push,12)
                 end
             elseif p:GetAttribute("Glass") then glassy=true end
         end
@@ -1734,20 +1633,15 @@ end
 function G.mendTraffic(obj)
     for _,p in ipairs(obj:GetDescendants()) do
         if p:IsA("BasePart") then
-            if p:GetAttribute("Torn") then
-                p.Transparency=p:GetAttribute("PanelAlpha") or 0
-                local query=p:GetAttribute("PanelQuery")
-                local solid=p:GetAttribute("PanelSolid")
-                if query~=nil then p.CanQuery=query end
-                if solid~=nil then p.CanCollide=solid end
-                for _,key in ipairs({"PanelAlpha","PanelSolid","PanelQuery","Torn"}) do p:SetAttribute(key,nil) end
-            end
+            if p:GetAttribute("Torn") then p:SetAttribute("Torn",nil) p.Transparency=0 end
             local a0=p:GetAttribute("Alpha0") if a0~=nil then p.Transparency=a0 p:SetAttribute("Alpha0",nil) end
             local c0=p:GetAttribute("Paint0") if c0~=nil then p.Color=c0 p:SetAttribute("Paint0",nil) end
         end
     end
     local burn=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
     if burn then burn:Destroy() end
+    local smoke=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
+    if smoke then smoke:Destroy() end
 end
 -- Engine bay effects: smoke grows with front damage, fire takes over near wreck level.
 function G.engineBay(rig,front)
@@ -1838,7 +1732,6 @@ function G.dent(v,x,y,z)
     return x+dx,math.max(.105,y+dy*.82),z+dz
 end
 local function editable(p)
-    if not p:IsA("MeshPart") then return nil end
     if (G.quality or 3)<3 or G.editFailed then return nil end
     local ok,result=pcall(function()
         local assets=game:GetService("AssetService")
@@ -1850,9 +1743,8 @@ local function editable(p)
     return result
 end
 function G.importSkin(rig,s,color,kit)
-    if kit.v3 then return G.importSkin3(rig,s,color,kit) end
     local origin=rig.body.PrimaryPart.CFrame
-    local skin={alive=true,fields={},broken={},glass={},inside=false,status=s.utility and "KIT" or "MESH",model=s.series.." / "..kit.name,
+    local skin={alive=true,fields={},broken={},glass={},inside=false,status="MESH",model=s.series.." / "..kit.name,
         loaded=0,total=#kit.body,pbr=0,hi=0,lod=G.quality<=2 and 1 or 0}
     skin.parts={}
     rig.kitParts={}
@@ -2095,716 +1987,6 @@ function G.kitWheel(kit,s,side,z)
     end
     return m
 end
-G.V3={
- civic_v3={grid={x={-3.512,-1.736,0.040,1.816,3.592},y={0.000,1.641,3.282,4.923},z={-7.882,-6.509,-5.136,-3.764,-2.391,-1.018,0.355,1.727,3.100,4.473,5.845,7.218}},doors={L={x=-3.044,z=-3.29,z1=1.21,y0=0.607,y1=4.529},R={x=3.073,z=-3.29,z1=1.21,y0=0.607,y1=4.529}},exhaust={{-1.112,0.464,6.99},{1.112,0.464,6.99}},dims={front=-7.83,rear=7.17,width=7.0,height=4.87,axle=4.725,rad=1.104,track=2.648}},
- e46_v3={grid={x={-3.160,-1.580,0.000,1.580,3.160},y={0.000,1.472,2.945,4.417},z={-7.450,-6.050,-4.650,-3.250,-1.850,-0.450,0.950,2.350,3.750,5.150,6.550,7.950}},doors={L={x=-3.053,z=-3.171,z1=1.419,y0=0.592,y1=4.064},R={x=3.053,z=-3.171,z1=1.419,y0=0.592,y1=4.064}},exhaust={{-1.112,0.452,7.72},{1.112,0.452,7.72}},dims={front=-7.4,rear=7.9,width=6.27,height=4.37,axle=4.571,rad=1.077,track=2.648},steer={c={-1.314,2.569,-0.846},n={-0.0,0.1268,0.9919},r=0.539}},
- challenger_v3={grid={x={-3.954,-1.974,0.006,1.985,3.965},y={0.000,1.784,3.569,5.353},z={-8.712,-7.075,-5.439,-3.802,-2.166,-0.530,1.107,2.743,4.379,6.016,7.652,9.288}},doors={L={x=-3.398,z=-3.511,z1=1.859,y0=0.739,y1=4.929},R={x=3.406,z=-3.511,z1=1.859,y0=0.739,y1=4.929}},exhaust={{-1.244,0.564,9.06},{1.244,0.564,9.06}},dims={front=-8.66,rear=9.24,width=7.82,height=5.3,axle=5.257,rad=1.343,track=2.962},steer={c={-1.355,3.388,-1.076},n={0.0096,0.329,0.9443},r=0.683}},
- porsche911_v3={grid={x={-3.594,-1.797,0.000,1.798,3.595},y={0.000,1.545,3.089,4.634},z={-7.998,-6.525,-5.053,-3.580,-2.107,-0.634,0.838,2.311,3.784,5.256,6.729,8.202}},doors={L={x=-3.163,z=-2.8,z1=2.03,y0=0.672,y1=4.259},R={x=3.169,z=-2.8,z1=2.03,y0=0.672,y1=4.259}},exhaust={{-1.137,0.513,7.97},{1.137,0.513,7.97}},dims={front=-7.95,rear=8.15,width=7.09,height=4.58,axle=4.389,rad=1.222,track=2.707},steer={c={-1.197,2.76,-1.225},n={-0.0332,-0.0871,0.9956},r=0.675}},
- gclass_v3={grid={x={-3.841,-1.920,0.001,1.923,3.844},y={0.000,2.273,4.547,6.820},z={-8.061,-6.543,-5.025,-3.507,-1.989,-0.471,1.048,2.566,4.084,5.602,7.120,8.639}},doors={L={x=-3.37,z=-2.998,z1=1.07,y0=0.806,y1=6.296},R={x=3.373,z=-2.998,z1=1.07,y0=0.806,y1=6.296}},exhaust={{-3.365,1.111,2.624,-1.5708},{3.368,1.093,2.621,1.5708}},dims={front=-8.01,rear=8.59,width=7.59,height=6.77,axle=4.902,rad=1.465,track=2.723},steer={c={-1.436,4.408,-1.086},n={-0.0045,0.2855,0.9584},r=0.691}},
- wraith_v3={grid={x={-3.696,-1.854,-0.012,1.830,3.672},y={0.000,1.874,3.747,5.621},z={-8.698,-6.998,-5.298,-3.598,-1.898,-0.198,1.502,3.202,4.902,6.602,8.302,10.002}},doors={L={x=-3.422,z=-3.695,z1=1.885,y0=0.764,y1=5.18},R={x=3.398,z=-3.695,z1=1.885,y0=0.764,y1=5.18}},exhaust={{-1.176,0.583,9.77},{1.176,0.583,9.77}},dims={front=-8.65,rear=9.95,width=7.27,height=5.57,axle=5.501,rad=1.389,track=2.799}},
- taxi_t3={grid={x={-3.724,0.000,3.724},y={0.000,2.834,5.668},z={-8.750,-5.700,-2.650,0.400,3.450,6.500,9.550}},doors={L={x=-3.298,z=-3.47,z1=0.989,y0=0.641,y1=5.227},R={x=3.298,z=-3.47,z1=0.989,y0=0.641,y1=5.227}},exhaust={{-1.173,0.489,9.32},{1.173,0.489,9.32}},dims={front=-8.7,rear=9.5,width=7.35,height=5.62,axle=4.984,rad=1.165,track=2.794}},
- corolla_t3={grid={x={-3.822,-0.000,3.822},y={0.000,2.540,5.080},z={-8.169,-5.486,-2.803,-0.119,2.564,5.247,7.931}},doors={L={x=-3.55,z=-3.259,z1=0.661,y0=0.617,y1=4.678},R={x=3.55,z=-3.259,z1=0.661,y0=0.617,y1=4.678}},exhaust={{-1.111,0.471,7.7},{1.111,0.471,7.7}},dims={front=-8.12,rear=7.88,width=7.54,height=5.03,axle=4.716,rad=1.121,track=2.645}},
- sprinter_t3={grid={x={-3.678,-0.000,3.678},y={0.000,3.967,7.935},z={-8.637,-5.120,-1.604,1.913,5.430,8.946,12.463}},doors={L={x=-3.008,z=-4.108,z1=1.037,y0=0.623,y1=7.328},R={x=3.008,z=-4.108,z1=1.037,y0=0.623,y1=7.328}},exhaust={{-1.077,0.475,12.23},{1.077,0.475,12.23}},dims={front=-8.59,rear=12.41,width=7.26,height=7.88,axle=5.58,rad=1.132,track=2.564}},
- eurovan_t3={grid={x={-4.376,0.007,4.389},y={0.000,4.116,8.231},z={-8.435,-5.501,-2.568,0.365,3.299,6.232,9.165}},doors={L={x=-3.483,z=-3.799,z1=0.488,y0=0.706,y1=7.607},R={x=3.496,z=-3.799,z1=0.488,y0=0.706,y1=7.607}},exhaust={{-1.234,0.539,8.94},{1.234,0.539,8.94}},dims={front=-8.38,rear=9.12,width=8.67,height=8.18,axle=5.467,rad=1.283,track=2.939}},
- gourami_t3={grid={x={-3.473,0.000,3.473},y={0.000,2.421,4.841},z={-8.400,-5.383,-2.366,0.650,3.667,6.684,9.700}},doors={L={x=-3.158,z=-3.627,z1=0.783,y0=0.646,y1=4.455},R={x=3.16,z=-3.627,z1=0.783,y0=0.646,y1=4.455}},exhaust={{-1.127,0.493,9.47},{1.127,0.493,9.47}},dims={front=-8.35,rear=9.65,width=6.85,height=4.79,axle=5.153,rad=1.174,track=2.684}},
- gclass_t3={grid={x={-3.837,0.001,3.838},y={0.000,3.402,6.805},z={-8.052,-5.268,-2.485,0.298,3.082,5.865,8.648}},doors={L={x=-3.374,z=-3.001,z1=1.066,y0=0.806,y1=6.278},R={x=3.377,z=-3.001,z1=1.066,y0=0.806,y1=6.278}},exhaust={{-3.129,1.164,2.513,-1.5708},{2.983,1.291,1.772,1.5708}},dims={front=-8.0,rear=8.6,width=7.57,height=6.75,axle=4.907,rad=1.466,track=2.726}},
- police_t3={grid={x={-3.681,0.000,3.681},y={0.000,2.811,5.623},z={-8.895,-5.845,-2.795,0.255,3.305,6.355,9.405}},doors={L={x=-3.248,z=-3.417,z1=1.042,y0=0.631,y1=5.18},R={x=3.248,z=-3.417,z1=1.042,y0=0.631,y1=5.18}},exhaust={{-1.155,0.482,9.17},{1.155,0.482,9.17}},dims={front=-8.85,rear=9.35,width=7.26,height=5.57,axle=4.908,rad=1.147,track=2.751}},
-}
--- ===== Car bodies v3: one joint lattice per car; every skinned MeshPart carries its own Bones (children of the
--- part, the documented way skinned meshes find their joints). A crash moves the joints through a crush field, so
--- the body itself folds in like plasticine; bumpers, hood and boot lid keep their crumpled shape when they tear
--- off; doors hang on hinges, swing open when someone gets in or out, sag after a side hit and can be torn away.
-G.V3=G.V3 or {}
-local V3=G.V3
-local turnY=CFrame.Angles(0,math.pi,0)
-local function parse3(n)
-    local cat=n:match("^S(%u)%d+_")
-    if cat then return "shell",cat end
-    local code,c2=n:match("^Q(%u%u)(%u)%d+_")
-    if code then return "panel",c2,code end
-    local side,c3=n:match("^O([LR])(%u)%d+_")
-    if side then return "door",c3,side end
-    local corner,c4=n:match("^W([FR][RL])(%u)_")
-    if corner then return "wheel",c4,corner end
-    local h=n:match("^H(%u)%d+_")
-    if h then return "helm",h end
-    return nil
-end
-function G.kit3(name)
-    if KITS[name]~=nil then return KITS[name] or nil end
-    local meta=V3[name]
-    if not meta or not game then return nil end
-    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
-    local m=shelf and shelf:FindFirstChild(name)
-    if not m then return nil end
-    local ref
-    for _,p in ipairs(m:GetDescendants()) do
-        if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end
-    end
-    if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
-    local k=.2/ref.Size.X
-    local inv=ref.CFrame:Inverse()
-    local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
-    for _,p in ipairs(m:GetDescendants()) do
-        if p:IsA("MeshPart") and p~=ref then
-            local kind,cat,extra=parse3(p.Name)
-            if kind then
-                local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind}
-                if kind=="wheel" then table.insert(kit.wheels[extra],e)
-                else
-                    if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
-                    local n=0
-                    for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then n=n+1 end end
-                    kit.bones=kit.bones+n kit.skinned=kit.skinned+1
-                    if n>0 then kit.boned=kit.boned+1 end
-                    table.insert(kit.body,e)
-                end
-            end
-        end
-    end
-    if #kit.body<4 or #kit.wheels.FR==0 then KITS[name]=false return nil end
-    -- A resized skinned mesh would not line up with its bones: keep such a body rigid instead.
-    kit.rigid=false
-    kit.badScale=math.abs(k-1)>.03
-    kit.grid=meta.grid
-    print("[NYD] kit3",name,"scale",string.format("%.3f",k),"parts",#kit.body,"bones",kit.bones,"boned parts",kit.boned.."/"..kit.skinned)
-    G.skinReport=string.format("%s %d/%d",name,kit.boned,kit.skinned)
-    KITS[name]=kit
-    return kit
-end
--- Joint lattice helpers -------------------------------------------------------------------------------------------
-local function cellSize(grid)
-    local function step(a) return #a>1 and math.abs(a[2]-a[1]) or 1 end
-    return Vector3.new(step(grid.x),step(grid.y),step(grid.z))
-end
--- Bones of one placed skinned part: the imported ones (named J<ix><iy><iz>), pruned to the joints its vertices can
--- use; if the import carried none, they are made here at the lattice positions.
-local function partBones(p,e,origin,grid,cell,k)
-    local list={}
-    -- The part was resized by k from its imported size; Roblox scales the mesh but not its Bones, so move them too.
-    if k and math.abs(k-1)>.001 then
-        for _,d in ipairs(p:GetDescendants()) do
-            if d:IsA("Bone") then d.CFrame=CFrame.new(d.CFrame.Position*k)*d.CFrame.Rotation end
-        end
-    end
-    local c=e.cf.Position
-    local half=e.size/2+cell*1.02+Vector3.new(.05,.05,.05)
-    local function inside(r)
-        local d=r-c
-        return math.abs(d.X)<=half.X and math.abs(d.Y)<=half.Y and math.abs(d.Z)<=half.Z
-    end
-    local found=false
-    for _,d in ipairs(p:GetDescendants()) do
-        if d:IsA("Bone") then
-            local a,b,z=d.Name:match("^J(%d%d)(%d%d)(%d%d)")
-            if a then
-                found=true
-                local r=origin:PointToObjectSpace(d.WorldPosition)
-                if inside(r) and #d:GetChildren()==0 then
-                    list[#list+1]={bone=d,ix=tonumber(a)+1,iy=tonumber(b)+1,iz=tonumber(z)+1}
-                else
-                    if #d:GetChildren()==0 then d:Destroy() end
-                end
-            end
-        end
-    end
-    if not found then
-        for ix,x in ipairs(grid.x) do for iy,y in ipairs(grid.y) do for iz,z in ipairs(grid.z) do
-            local r=Vector3.new(x,y,z)
-            if inside(r) then
-                local b=Instance.new("Bone")
-                b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
-                b.CFrame=e.cf:Inverse()*CFrame.new(r)
-                b.Parent=p
-                list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
-            end
-        end end end
-    end
-    return list
-end
--- Crush field on the lattice: each dent pushes joints along its direction with a soft fall-off sideways and into the
--- car; creases fold the sheet; the roof can sag; the cabin keeps its shape. Returns per-joint {d=move, w=turn}.
-function G.crushField(meta,dents,roof)
-    local gx,gy,gz=meta.grid.x,meta.grid.y,meta.grid.z
-    local W,H=meta.dims.width/2,meta.dims.height
-    local exp,sin,clamp,abs,max=math.exp,math.sin,math.clamp,math.abs,math.max
-    local Dx,Dy,Dz={},{},{}
-    local nx,ny,nz=#gx,#gy,#gz
-    local function idx(i,j,k) return ((i-1)*ny+(j-1))*nz+k end
-    for i=1,nx do local x=gx[i] for j=1,ny do local y=gy[j] for k=1,nz do local z=gz[k]
-        local dx,dy,dz=0,0,0
-        for _,t in ipairs(dents) do
-            local qx,qy,qz=x-t.p.X,y-t.p.Y,z-t.p.Z
-            local along=qx*t.n.X+qy*t.n.Y+qz*t.n.Z
-            if along>-1 then
-                local lat2=qx*qx+qy*qy+qz*qz-along*along
-                local w=exp(-lat2/(t.r*t.r))*exp(-max(along,0)/(t.r*.9+t.depth*.5))
-                if w>.002 then
-                    local s=t.depth*w
-                    dx=dx+t.n.X*s dy=dy+t.n.Y*s dz=dz+t.n.Z*s
-                    dy=dy+sin(along*2.3+x*1.7)*s*.12*clamp((y-.4)/1.5,0,1)
-                end
-            end
-        end
-        if roof>0 then
-            local top=clamp((y-H*.62)/(H*.38),0,1)
-            dy=dy-roof*1.7*top*(1-.25*abs(x)/W)
-        end
-        local m=math.sqrt(dx*dx+dy*dy+dz*dz)
-        local lim=(abs(z)<2.4 and y<H*.7) and 1 or 3.4
-        if m>lim then local s=lim/m dx,dy,dz=dx*s,dy*s,dz*s end
-        if y+dy<.12 then dy=.12-y end
-        local n=idx(i,j,k) Dx[n],Dy[n],Dz[n]=dx,dy,dz
-    end end end
-    local out={}
-    local function grad(D,i,j,k,axis)
-        local a,b,h
-        if axis==1 then
-            local i0,i1=math.max(1,i-1),math.min(nx,i+1) a,b,h=D[idx(i0,j,k)],D[idx(i1,j,k)],gx[i1]-gx[i0]
-        elseif axis==2 then
-            local j0,j1=math.max(1,j-1),math.min(ny,j+1) a,b,h=D[idx(i,j0,k)],D[idx(i,j1,k)],gy[j1]-gy[j0]
-        else
-            local k0,k1=math.max(1,k-1),math.min(nz,k+1) a,b,h=D[idx(i,j,k0)],D[idx(i,j,k1)],gz[k1]-gz[k0]
-        end
-        if math.abs(h)<1e-6 then return 0 end
-        return (b-a)/h
-    end
-    for i=1,nx do out[i]={} for j=1,ny do out[i][j]={} for k=1,nz do
-        local n=idx(i,j,k)
-        local wx=.5*(grad(Dz,i,j,k,2)-grad(Dy,i,j,k,3))
-        local wy=.5*(grad(Dx,i,j,k,3)-grad(Dz,i,j,k,1))
-        local wz=.5*(grad(Dy,i,j,k,1)-grad(Dx,i,j,k,2))
-        local w=Vector3.new(wx,wy,wz)
-        if w.Magnitude>.55 then w=w.Unit*.55 end
-        out[i][j][k]={d=Vector3.new(Dx[n],Dy[n],Dz[n]),w=w}
-    end end end
-    return out
-end
--- A hit from the physics (Dynamics v.hit) as a dent: where it landed, which way it pushed, how deep and how wide.
-function G.dentFromHit(meta,h)
-    local W,H,front,rear=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
-    local power=h.power or 40
-    local pole=h.kind=="pole"
-    local depth=math.clamp((power-8)/42,0,3.2)*(pole and 1.25 or 1)
-    local r=pole and 1.5 or math.clamp(2.3+power/70,2.3,4.4)
-    local x,f=h.x or 0,h.f or 1
-    if h.side then
-        local s=x<0 and -1 or 1
-        return {p=Vector3.new(s*W,H*.42,f*(rear-front)*.5),n=Vector3.new(-s,0,0),depth=depth*.8,r=r}
-    elseif f>0 then
-        return {p=Vector3.new(x*W*.85,H*.38,front),n=Vector3.new(-x*.25,0,1).Unit,depth=depth,r=r}
-    else
-        return {p=Vector3.new(x*W*.85,H*.38,rear),n=Vector3.new(-x*.25,0,-1).Unit,depth=depth,r=r}
-    end
-end
-local function bend(list,frame,F)
-    for _,b in ipairs(list) do
-        local row=F[b.ix] and F[b.ix][b.iy] and F[b.ix][b.iy][b.iz]
-        if row and b.bone.Parent then
-            local W=b.bone.WorldCFrame
-            local dw=frame:VectorToWorldSpace(row.d)
-            local ww=frame:VectorToWorldSpace(row.w)
-            local ang=ww.Magnitude
-            local rot=ang>1e-4 and CFrame.fromAxisAngle(ww/ang,ang) or CFrame.identity
-            b.bone.Transform=W:Inverse()*(CFrame.new(W.Position+dw)*rot*W.Rotation)
-        end
-    end
-end
-local function unbend(list)
-    for _,b in ipairs(list) do if b.bone.Parent then b.bone.Transform=CFrame.identity end end
-end
-G.bendBones,G.unbendBones=bend,unbend
--- Lamps: headlights glow at night (and stay lit glass by day), tail lights dim red, bright when braking.
-function G.lamp(p,cat,on,brake)
-    p.MaterialVariant=""
-    -- R46: lamps carry their real texture (reflectors, LED strips, projectors behind a clear glass lens); unlit they
-    -- show it, lit they glow
-    local ok,tid=pcall(function() return p.TextureID end)
-    local tex=ok and tid~=nil and tid~=""
-    if cat=="L" then
-        if on then p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,248,232) p.Transparency=0 p.Reflectance=0
-        elseif tex then p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Transparency=0 p.Reflectance=.3
-        else p.Material=Enum.Material.Glass p.Color=Color3.fromRGB(236,240,246) p.Transparency=0 p.Reflectance=.5 end
-    elseif cat=="R" then
-        if brake then p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,30,36)
-        elseif on then p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(178,12,18)
-        elseif tex then p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Reflectance=.22
-        else p.Material=Enum.Material.SmoothPlastic p.Color=Color3.fromRGB(196,22,30) p.Reflectance=.3 end
-        p.Transparency=0
-    elseif cat=="A" then
-        p.Material=on and Enum.Material.Neon or Enum.Material.SmoothPlastic
-        p.Color=(tex and not on) and Color3.new(1,1,1) or Color3.fromRGB(255,150,40)
-    end
-end
-local function dress3(p,e,paint)
-    dress(p,e,paint)
-    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
-    if e.cat=="I" then p.Reflectance=0 p.CastShadow=false end
-    if e.cat=="X" then p.Color=G.color(e.color) end
-    if e.cat=="N" then
-        -- inner side of painted panels: the same colour in its own shadow
-        p.Color=(typeof(paint)=="Color3" and paint or G.color(paint)):Lerp(Color3.new(0,0,0),.45)
-        p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 p.CastShadow=false
-    elseif e.cat=="E" then
-        -- engine bay and running gear
-        p.Color=G.color(e.color) p.Material=Enum.Material.Metal p.MaterialVariant="" p.Reflectance=.06 p.CastShadow=false
-    elseif e.cat=="U" then
-        p.Color=G.color(e.color) p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 p.CastShadow=false
-    end
-    textured(p,e)
-    if e.cat=="L" or e.cat=="R" or e.cat=="A" then G.lamp(p,e.cat,G.lightsOn or (G.night and G.night.on),false) end
-end
-function G.importSkin3(rig,s,color,kit)
-    local origin=rig.body.PrimaryPart.CFrame
-    local meta=kit.meta
-    local cell=cellSize(meta.grid)
-    local skin={alive=true,fields={},broken={},glass={},inside=false,status="SKIN3",model=s.series.." / "..kit.name,
-        loaded=0,total=#kit.body,pbr=0,hi=0,lod=0,v3=true,meta=meta,dents={},roof=0,torn={},doors={L={},R={}},bones={},
-        heads={},tails={},open={L=0,R=0},hang={L=0,R=0}}
-    skin.parts={}
-    rig.kitParts={}
-    local nb=0
-    for _,e in ipairs(kit.body) do
-        local p=e.part:Clone()
-        dress3(p,e,color)
-        p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
-        local list=rigid and {} or partBones(p,e,origin,meta.grid,cell,kit.scale)
-        if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
-        nb=nb+#list
-        p.Parent=rig.body
-        local rec={part=p,e=e,cf=e.cf,size=e.size,bones=list}
-        if e.cat=="G" then table.insert(skin.glass,p) end
-        if e.cat=="R" then table.insert(rig.brakes,p) table.insert(skin.tails,p) end
-        if e.cat=="L" then table.insert(skin.heads,p) end
-        if e.kind=="door" then table.insert(skin.doors[e.side],rec) end
-        if e.kind=="helm" then skin.helm=skin.helm or {} table.insert(skin.helm,rec) end
-        table.insert(skin.parts,rec)
-        for _,b in ipairs(list) do table.insert(skin.bones,b) end
-        rig.kitParts[p]=true
-        skin.loaded=skin.loaded+1
-    end
-    skin.hi=skin.loaded skin.paint=color
-    skin.front=meta.dims.front
-    -- where the real headlamps sit (front-most lamp lens on each side)
-    skin.headPos={}
-    for _,k in ipairs(skin.parts) do
-        local c=k.cf.Position
-        if k.e.cat=="L" and c.Z<0 then
-            local side=c.X<0 and "L" or "R"
-            local cur=skin.headPos[side]
-            local at=Vector3.new(c.X,c.Y,c.Z-k.size.Z/2)
-            if not cur or at.Z<cur.Z then skin.headPos[side]=at end
-        end
-    end
-    skin.status=string.format("SKIN3 %d", nb)
-    G.skinBones=nb
-    -- R44 damage state (read by the damage list in the HUD) and panel extents for hanging/popped panels
-    skin.dmg={glass={},airbag=false,steam=0,hangP={},scratched=0}
-    skin.panelBox={}
-    for _,k in ipairs(skin.parts) do
-        local code=k.e.panel
-        if code then
-            local c,h=k.cf.Position,k.size*.5
-            local b=skin.panelBox[code]
-            if not b then b={lo=c-h,hi=c+h,list={}} skin.panelBox[code]=b end
-            b.lo=Vector3.new(math.min(b.lo.X,c.X-h.X),math.min(b.lo.Y,c.Y-h.Y),math.min(b.lo.Z,c.Z-h.Z))
-            b.hi=Vector3.new(math.max(b.hi.X,c.X+h.X),math.max(b.hi.Y,c.Y+h.Y),math.max(b.hi.Z,c.Z+h.Z))
-            table.insert(b.list,k)
-        end
-    end
-    function skin:camera(inside)
-        self.inside=inside
-        for _,g in ipairs(self.glass) do if g.Parent then g.LocalTransparencyModifier=inside and 1 or 0 end end
-    end
-    -- Doors -----------------------------------------------------------------------------------------------------
-    function skin:poseDoor(side)
-        local h=meta.doors and meta.doors[side]
-        if not h or not rig.body.PrimaryPart then return end
-        local a=math.max(self.open[side],self.hang[side])
-        local ang=side=="L" and -a or a
-        local hinge=CFrame.new(h.x,0,h.z)
-        local frame=rig.body.PrimaryPart.CFrame
-        local sag=CFrame.Angles(0,0,(side=="L" and 1 or -1)*self.hang[side]*.12)
-        for _,k in ipairs(self.doors[side]) do
-            if k.part.Parent==rig.body then
-                k.part.CFrame=frame*hinge*CFrame.Angles(0,ang,0)*sag*hinge:Inverse()*k.cf
-            end
-        end
-    end
-    -- Swing the driver's door open and shut again (getting in or out).
-    function skin:swingDoor(side)
-        side=side or "L"
-        if not meta.doors or not meta.doors[side] or self.swinging then return end
-        self.swinging=true
-        task.spawn(function()
-            local function go(from,to,t)
-                local t0=os.clock()
-                while self.alive do
-                    local u=math.clamp((os.clock()-t0)/t,0,1)
-                    u=u*u*(3-2*u)
-                    self.open[side]=from+(to-from)*u
-                    self:poseDoor(side)
-                    if u>=1 then break end
-                    task.wait()
-                end
-            end
-            go(0,1.05,.32) task.wait(.75) go(1.05,0,.38)
-            self.swinging=false
-        end)
-    end
-    -- Hanging and popped panels (R44): before a panel tears away it hangs on its mounts. The bonnet pops open on its
-    -- rear hinge, the boot lid on its front edge, a bumper drops at the struck end and pulls forward.
-    function skin:hangPanels(v,frame)
-        local hit=v.hit
-        local function pose(code,amount,rot)
-            local b=self.panelBox[code]
-            if not b or self.torn[code] then return end
-            amount=math.max(amount,self.dmg.hangP[code] or 0)
-            if amount<=.01 then return end
-            self.dmg.hangP[code]=amount
-            local pivot,turn
-            if code=="HD" then pivot=Vector3.new(0,b.hi.Y,b.hi.Z) turn=CFrame.Angles(amount*.62,0,0)
-            elseif code=="TK" then pivot=Vector3.new(0,b.hi.Y,b.lo.Z) turn=CFrame.Angles(-amount*.55,0,0)
-            else
-                self.dmg.hangSide=self.dmg.hangSide or {}
-                local left=self.dmg.hangSide[code]
-                if left==nil then left=(hit and hit.x or 0)<0 self.dmg.hangSide[code]=left end
-                local ex=left and b.hi.X or b.lo.X
-                pivot=Vector3.new(ex,(b.lo.Y+b.hi.Y)/2,code=="BF" and b.lo.Z or b.hi.Z)
-                turn=CFrame.new(0,0,(code=="BF" and -1 or 1)*amount*.22)*CFrame.Angles(0,(left and -1 or 1)*amount*.05,(left and 1 or -1)*amount*.17)
-            end
-            local P=CFrame.new(pivot)
-            for _,k in ipairs(b.list) do
-                if not k.gone and k.part.Parent then k.part.CFrame=frame*P*turn*P:Inverse()*k.cf end
-            end
-        end
-        local f,r=v.front or 0,v.rear or 0
-        pose("HD",math.clamp((f-.4)/.3,0,1))
-        pose("BF",math.clamp((f-.24)/.24,0,1))
-        pose("TK",math.clamp((r-.4)/.3,0,1))
-        pose("BR",math.clamp((r-.24)/.24,0,1))
-    end
-    -- Scratches: painted parts near the dent get a scrape overlay (the paint colour shows through it).
-    function skin:scars(v,frame)
-        local hit=v.hit
-        if not hit or not G.SCRATCH or (hit.power or 0)<22 or self.scarSerial==v.serial then return end
-        self.scarSerial=v.serial
-        local d=self.lastDent
-        if not d then return end
-        for _,k in ipairs(self.parts) do
-            -- panels and doors only: a shell piece spans the whole car and would be scuffed end to end
-            if k.e.cat=="P" and k.e.kind~="shell" and not k.scarred and k.part.Parent and not k.gone then
-                local c,h=k.cf.Position,k.size*.5
-                local q=Vector3.new(math.clamp(d.p.X,c.X-h.X,c.X+h.X),math.clamp(d.p.Y,c.Y-h.Y,c.Y+h.Y),math.clamp(d.p.Z,c.Z-h.Z,c.Z+h.Z))
-                if (q-d.p).Magnitude<d.r*.8 then
-                    k.scarred=true self.dmg.scratched=self.dmg.scratched+1
-                    G.damageOverlay(k.part,k.cf,-d.n,G.SCRATCH,true)
-                end
-            end
-        end
-    end
-    -- Radiator leak: steam from the nose, heavier as the radiator goes.
-    function skin:steam(v)
-        local leak=v.radiator or 0
-        if leak<.3 or G.effects==false then return end
-        self.dmg.steam=leak
-        if not self.steamFx then
-            local root=rig.body.PrimaryPart
-            if not root then return end
-            local a=Instance.new("Attachment")
-            a.Name="Radiator steam"
-            a.Position=Vector3.new(0,meta.dims.rad*1.7,meta.dims.front+1.25)
-            a.Parent=root
-            local e=Instance.new("ParticleEmitter")
-            e.Texture="rbxasset://textures/particles/smoke_main.dds"
-            e.Color=ColorSequence.new(Color3.fromRGB(236,240,244))
-            e.LightEmission=.15
-            e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(.4,.62),NumberSequenceKeypoint.new(1,1)})
-            e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,5.5)})
-            e.Lifetime=NumberRange.new(1.1,2.3)
-            e.Speed=NumberRange.new(3,7)
-            e.SpreadAngle=Vector2.new(28,28)
-            e.EmissionDirection=Enum.NormalId.Top
-            e.Acceleration=Vector3.new(0,2.5,0)
-            e.Drag=1.2
-            e.Parent=a
-            self.steamFx=e
-        end
-        self.steamFx.Rate=math.floor((6+18*leak)*math.clamp((G.quality or 3)/3,.4,1.3))
-    end
-    -- Airbags: a hard frontal hit fires the driver's (in the steering wheel) and the passenger's (in the dash).
-    function skin:airbags(v,frame)
-        local hit=v.hit
-        if self.dmg.airbag or not hit or hit.side or (hit.f or 1)<=0 then return end
-        if (hit.power or 0)<64 or (v.front or 0)<.3 then return end
-        self.dmg.airbag=true
-        local root=rig.body
-        local wheel=rig.steerCF or CFrame.new(-1.2,meta.dims.height*.55,(meta.doors and meta.doors.L and meta.doors.L.z or -2)+.9)
-        local st=meta.steer
-        if st then
-            -- the real wheel: the bag comes out of its hub towards the driver
-            local c,n=Vector3.new(st.c[1],st.c[2],st.c[3]),Vector3.new(st.n[1],st.n[2],st.n[3])
-            wheel=CFrame.lookAt(c,c-n)*CFrame.new(0,0,-.08)
-        end
-        local spots={wheel*CFrame.new(0,0,.55),CFrame.new(-wheel.Position.X,wheel.Position.Y+.2,wheel.Position.Z-.2)}
-        for i,cf in ipairs(spots) do
-            local bag=Instance.new("Part")
-            bag.Name="Airbag" bag.Anchored=true bag.CanCollide=false bag.CanQuery=false bag.CanTouch=false bag.CastShadow=false
-            bag.Material=Enum.Material.Fabric bag.Color=Color3.fromRGB(238,236,230)
-            local full=i==1 and Vector3.new(1.7,1.5,1.05) or Vector3.new(2.2,1.6,1.3)
-            bag.Size=full*.15
-            local mesh=Instance.new("SpecialMesh") mesh.MeshType=Enum.MeshType.Sphere mesh.Parent=bag
-            bag.CFrame=frame*cf
-            bag.Parent=root
-            pcall(function()
-                local TS=game:GetService("TweenService")
-                local t=TS:Create(bag,TweenInfo.new(.07,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=full})
-                t:Play()
-                task.delay(2.6,function()
-                    if bag.Parent then TS:Create(bag,TweenInfo.new(1.4),{Size=full*Vector3.new(.85,.6,.45)}):Play() end
-                end)
-                -- a spent bag hangs limp, then is out of the way of the cockpit camera
-                task.delay(7,function() if bag.Parent then bag:Destroy() end end)
-            end)
-        end
-    end
-    -- Crash ------------------------------------------------------------------------------------------------------
-    function skin:apply(v,D)
-        self.struck=true
-        local frame=rig.body.PrimaryPart.CFrame
-        if v.hit and self.lastHit~=v.serial then
-            self.lastHit=v.serial
-            local dent=G.dentFromHit(meta,v.hit)
-            self.lastDent=dent
-            table.insert(self.dents,dent)
-            if #self.dents>10 then
-                table.sort(self.dents,function(a,b) return a.depth>b.depth end)
-                table.remove(self.dents)
-            end
-        end
-        if v.inverted or v.tumble then self.roof=math.max(self.roof,v.inverted and .85 or .45) end
-        local F=G.crushField(meta,self.dents,self.roof)
-        if #self.bones>0 then bend(self.bones,frame,F) end
-        local moved=#self.bones
-        local cracks={v.front,v.damage[3],v.damage[4],v.rear}
-        local heading=frame.LookVector
-        local velocity=heading*(v.speed or 0)
-        local power=math.clamp((v.hit and v.hit.force or .4),0,1.5)
-        local shattered=false
-        self:hangPanels(v,frame)
-        self:scars(v,frame)
-        for _,k in ipairs(self.parts) do
-            local p=k.part
-            if p.Parent and not k.gone then
-                local c=k.cf.Position
-                if k.e.cat=="G" then
-                    local mid=math.abs(c.X)<meta.dims.width*.14
-                    local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
-                    local limit=zone==1 and .7 or .5
-                    if cracks[zone]>limit and p.Transparency<1 then
-                        p.Transparency=1 shattered=true
-                        self.dmg.glass[zone]=2
-                        G.shards(frame,c,Vector3.new(0,.4,c.Z<0 and -1 or 1),velocity,self.paint,.6,true)
-                    elseif cracks[zone]>limit*.42 and not k.cracked and p.Transparency<1 then
-                        -- cracked first (spider web over the pane), shattered only by a heavier hit
-                        k.cracked=true
-                        self.dmg.glass[zone]=math.max(self.dmg.glass[zone] or 0,1)
-                        G.damageOverlay(p,k.cf,G.GLASS_DIR[zone],(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false)
-                    end
-                elseif k.e.panel then
-                    local rule=TEAR[k.e.panel]
-                    if rule and channel(v,rule[1])>rule[2] then
-                        k.gone=true
-                        local out=frame:VectorToWorldSpace(Vector3.new(c.X,0,c.Z))
-                        out=out.Magnitude>.1 and out.Unit or heading
-                        local lift=k.e.panel=="HD" and Vector3.new(0,18,0) or Vector3.new(0,7,0)
-                        fling(p,frame,velocity*.6,out*(10+power*22)+lift,20)
-                        if not self.torn[k.e.panel] then
-                            self.torn[k.e.panel]=true
-                            G.shards(frame,c,Vector3.new(c.X>0 and 1 or c.X<0 and -1 or 0,.3,c.Z<0 and -1 or 1),velocity,self.paint,power,false)
-                        end
-                    end
-                end
-            end
-        end
-        -- Doors: a side hit springs the door on its hinge; a heavy one tears it away.
-        for idx,side in ipairs({"L","R"}) do
-            local dmg=v.damage[side=="L" and 3 or 4] or 0
-            if #self.doors[side]>0 and not self.torn["D"..side] then
-                if dmg>.88 and (v.hit and v.hit.side and (v.hit.power or 0)>95) then
-                    self.torn["D"..side]=true
-                    local h=meta.doors[side]
-                    for _,k in ipairs(self.doors[side]) do
-                        k.gone=true
-                        if k.e.cat=="P" then
-                            fling(k.part,frame,velocity*.5,frame:VectorToWorldSpace(Vector3.new(side=="L" and -1 or 1,.35,.2))*(16+power*20),20)
-                        elseif k.e.cat=="G" then
-                            G.shards(frame,k.cf.Position,Vector3.new(side=="L" and -1 or 1,.3,0),velocity,self.paint,.5,true)
-                            k.part:Destroy()
-                        else k.part:Destroy() end
-                    end
-                elseif dmg>.55 then
-                    self.hang[side]=math.max(self.hang[side],math.clamp((dmg-.55)*1.4,.12,.48))
-                    self:poseDoor(side)
-                end
-            end
-        end
-        self:steam(v)
-        self:airbags(v,frame)
-        if v.hit and self.burst~=v.serial then
-            self.burst=v.serial
-            local h=v.hit
-            local at=h.side and Vector3.new((h.x or 0)<0 and -3.2 or 3.2,2,0) or Vector3.new((h.x or 0)*2.5,1.8,(h.f or 1)>0 and self.front+.5 or -self.front-.5)
-            local normal=h.side and Vector3.new(at.X>0 and 1 or -1,.35,0) or Vector3.new(0,.35,at.Z<0 and -1 or 1)
-            G.shards(frame,at,normal,velocity,self.paint,power,shattered)
-        end
-        return moved
-    end
-    function skin:lights(on,brake)
-        for _,p in ipairs(self.heads) do if p.Parent then G.lamp(p,"L",on,false) end end
-        for _,p in ipairs(self.tails) do if p.Parent then G.lamp(p,"R",on,brake) end end
-    end
-    function skin:release() self.alive=false end
-    function skin:polish() self.lod=0 end
-    return skin
-end
--- Traffic body from a v3 kit: real size (skinned parts cannot be rescaled), a driver at the wheel, bones ready
--- for dents. G.trafficCrush bends it from the six damage channels; G.trafficReset straightens it again.
-G.trafficSkins=G.trafficSkins or setmetatable({},{__mode="k"})
-function G.trafficModel3(name,paint,driver)
-    local kit=G.kit3(name)
-    if not kit then return nil end
-    local m=G.root(nil,"Traffic")
-    m:SetAttribute("Kit",name)
-    local color=G.color(paint)
-    local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
-    local cell=cellSize(kit.meta.grid)
-    local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
-    for _,e in ipairs(kit.body) do
-        local p=e.part:Clone()
-        dress3(p,e,color)
-        p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
-        local list=rigid and {} or partBones(p,e,origin,kit.meta.grid,cell,kit.scale)
-        if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
-        for _,b in ipairs(list) do table.insert(rec.bones,b) end
-        p.CastShadow=e.cat=="P" or e.cat=="K"
-        if e.panel then p:SetAttribute("Panel",e.panel) end
-        if e.cat=="G" then p:SetAttribute("Glass",true) end
-        if e.cat=="L" or e.cat=="R" or e.cat=="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
-        if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
-        if e.cat=="G" then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
-        p.CanQuery=true
-        p.CanCollide=e.cat=="P" or e.cat=="K"
-        p.Parent=m
-    end
-    for corner,list in pairs(kit.wheels) do
-        for _,e in ipairs(list) do
-            local p=e.part:Clone()
-            dress(p,e,Color3.new(1,1,1))
-            p.CFrame=origin*e.cf
-            p.CanQuery=true p.CanCollide=false
-            p.Parent=m
-        end
-    end
-    if driver~=false then
-        local d=kit.meta.doors and kit.meta.doors.L
-        local x=d and (d.x*.45) or -1.3
-        local z=d and (d.z+(d.z1-d.z)*.62) or .85
-        local y=kit.meta.dims.rad*1.2
-        local skins={Color3.fromRGB(240,200,165),Color3.fromRGB(198,140,100),Color3.fromRGB(120,82,58),Color3.fromRGB(226,180,140)}
-        local shirts={Color3.fromRGB(40,60,110),Color3.fromRGB(150,40,40),Color3.fromRGB(230,230,226),Color3.fromRGB(40,40,44),Color3.fromRGB(70,110,70)}
-        local skinC=skins[math.random(#skins)]
-        local shirt=shirts[math.random(#shirts)]
-        local function body(nm,size,cf,col,shape)
-            local b=Instance.new("Part")
-            b.Name=nm b.Size=size b.CFrame=origin*cf b.Color=col
-            b.Material=Enum.Material.SmoothPlastic b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
-            b.Anchored=true
-            if shape then b.Shape=shape end
-            b.Parent=m
-        end
-        body("DriverTorso",Vector3.new(1.5,1.6,.9),CFrame.new(x,y+.95,z),shirt)
-        body("DriverHead",Vector3.new(.95,.95,.95),CFrame.new(x,y+2.15,z-.05),skinC,Enum.PartType.Ball)
-        body("DriverHair",Vector3.new(1,.45,1),CFrame.new(x,y+2.52,z+.01),Color3.fromRGB(30,24,20))
-        for _,ax in ipairs({x-.65,x+.65}) do body("DriverArm",Vector3.new(.38,.38,1.3),CFrame.new(ax,y+1.35,z-.8)*CFrame.Angles(.35,0,0),shirt) end
-    end
-    G.trafficSkins[m]=rec
-    return m
-end
-function G.trafficCrush(obj,d,hit)
-    local rec=G.trafficSkins[obj]
-    if not rec then return false end
-    if hit then
-        table.insert(rec.dents,G.dentFromHit(rec.meta,hit))
-        if #rec.dents>6 then table.remove(rec.dents,1) end
-    end
-    local F=G.crushField(rec.meta,rec.dents,0)
-    bend(rec.bones,obj:GetPivot(),F)
-    -- street glass: cracks first, then gone (R44)
-    if d then
-        local zones={math.max(d[1] or 0,d[2] or 0),d[3] or 0,d[4] or 0,math.max(d[5] or 0,d[6] or 0)}
-        for _,g in ipairs(rec.glass) do
-            local c=g.cf.Position
-            local mid=math.abs(c.X)<rec.meta.dims.width*.14
-            local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
-            local a=zones[zone]
-            if a>.62 and g.part.Transparency<1 then g.part.Transparency=1
-            elseif a>.28 and not g.cracked then g.cracked=true G.damageOverlay(g.part,g.cf,G.GLASS_DIR[zone],(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false) end
-        end
-    end
-    return true
-end
--- Swing a street car's front doors (police getting out, a driver pulled out of the car).
-function G.trafficDoor(obj,side,angle)
-    local rec=G.trafficSkins[obj]
-    local h=rec and rec.meta.doors and rec.meta.doors[side]
-    if not h or not obj.PrimaryPart then return end
-    local hinge=CFrame.new(h.x,0,h.z)
-    local frame=obj:GetPivot()
-    local a=side=="L" and -angle or angle
-    for _,k in ipairs(rec.doors[side]) do
-        if k.part.Parent==obj then k.part.CFrame=frame*hinge*CFrame.Angles(0,a,0)*hinge:Inverse()*k.cf end
-    end
-end
-function G.trafficReset(obj)
-    local rec=G.trafficSkins[obj]
-    if not rec then return end
-    rec.dents={}
-    unbend(rec.bones)
-    for _,g in ipairs(rec.glass or {}) do
-        g.cracked=false g.part.Transparency=g.t
-        for _,d in ipairs(g.part:GetChildren()) do if d.Name=="Cracks" then d:Destroy() end end
-    end
-end
-function G.trafficLamps(obj,on,brake)
-    local rec=G.trafficSkins[obj]
-    if not rec then return end
-    local front
-    for _,p in ipairs(rec.lamps) do
-        local cat=p:GetAttribute("Lamp")
-        if p.Parent then
-            G.lamp(p,cat,on,brake)
-            if cat=="L" and (not front or p.Size.Magnitude>front.Size.Magnitude) then front=p end
-        end
-    end
-    -- One real headlight beam per car at night on High/Ultra.
-    if front then
-        local beam=rec.beam
-        if on and (G.quality or 2)>=3 and not beam then
-            beam=Instance.new("SpotLight") beam.Face=Enum.NormalId.Back beam.Range=34 beam.Angle=70 beam.Brightness=1.3
-            beam.Color=Color3.fromRGB(255,240,214) beam.Shadows=false
-            local holder=obj.PrimaryPart or front
-            local a=Instance.new("Attachment") a.Name="Beam"
-            a.CFrame=holder.CFrame:ToObjectSpace(obj:GetPivot()*CFrame.new(0,rec.meta.dims.height*.32,rec.meta.dims.front+.4))
-            a.Parent=holder beam.Parent=a
-            rec.beam=beam
-        elseif beam then beam.Enabled=on end
-    end
-end
-
 return G
 ]]></ProtectedString>
         </Properties>
@@ -2907,7 +2089,7 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
     local f,t=profile[1][1],profile[#profile][1]
     local sill=s.belly
     local function hull(z) return section(profile,z) end
-    local kit=s.asset and G.kit and ((G.kit3 and (G.kit3(s.asset.."_v3") or G.kit3(s.asset.."_t3"))) or G.kit(s.asset.."_skin") or G.kit(s.asset))
+    local kit=s.asset and G.kit and (G.kit(s.asset.."_skin") or G.kit(s.asset))
     local imported=CoachMesh or kit
     rig.kit=kit
     rig.skin=kit and G.importSkin(rig,s,color,kit) or CoachMesh and CoachMesh(G,rig,s,color,assembly) or Shell.build(G,rig,s,color)
@@ -3313,65 +2495,18 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
             end
         end
         rig.parts={}
-        -- Beams come out of the real headlamps (and are not blocked by the body around them).
-        if kit.v3 and rig.skin and rig.skin.headPos then
-            for _,l in ipairs(rig.lamps) do
-                local holder=l.Parent
-                if holder and holder:IsA("BasePart") then
-                    local side=body.PrimaryPart.CFrame:PointToObjectSpace(holder.CFrame.Position).X<0 and "L" or "R"
-                    local at=rig.skin.headPos[side] or Vector3.new((side=="L" and -1 or 1)*kit.meta.dims.width*.33,kit.meta.dims.height*.4,kit.meta.dims.front+.4)
-                    holder.CFrame=body.PrimaryPart.CFrame*CFrame.new(at+Vector3.new(0,0,-.35))*CFrame.Angles(-.1,0,0)
-                    l.Shadows=false l.Range=90 l.Brightness=3.2 l.Angle=70
-                end
-            end
-        end
         local keep={}
         for _,p in ipairs(rig.brakes) do
-            if p:IsA("MeshPart") or (rig.kitParts and rig.kitParts[p]) then table.insert(keep,p) else p:Destroy() end
+            if p:IsA("MeshPart") then table.insert(keep,p) else p:Destroy() end
         end
         rig.brakes=keep
         -- Chassis and cabin stand-ins: hidden where the imported body has its own interior or where they would show below the sills.
-        -- every v3 body brings its own cabin (a real interior or a dark tinted shell): the boxy stand-in would show
-        -- through the glass or clash with the real seats, so it goes; its wheel stays only where the body has none
-        local cabin=kit.v3==true
+        local cabin=false
         for _,e in ipairs(kit.body) do if e.cat=="I" then cabin=true break end end
         for _,p in ipairs(body:GetDescendants()) do
-            if p:IsA("BasePart") and not p:IsA("MeshPart") and not (rig.kitParts and rig.kitParts[p]) and p~=body.PrimaryPart and p~=rig.dash and not p:FindFirstChildWhichIsA("Light") then
+            if p:IsA("BasePart") and not p:IsA("MeshPart") and p~=body.PrimaryPart and p~=rig.dash and not p:FindFirstChildWhichIsA("Light") then
                 local at=p.CFrame.Position
-                if cabin or at.Y<s.belly+.6 or math.abs(at.X)>2.6 then
-                    p.Transparency=1 p.CastShadow=false
-                    -- their signs (dash read-out, model badge) would float inside the real cabin
-                    for _,g in ipairs(p:GetChildren()) do if g:IsA("SurfaceGui") then g.Enabled=false end end
-                end
-            end
-        end
-        local ownWheel=false
-        for _,e in ipairs(kit.body) do if e.kind=="helm" then ownWheel=true break end end
-        if cabin and ownWheel and rig.steer then
-            -- the real cabin has its own wheel: the stand-in wheel is kept (it still turns the camera rig) but unseen
-            for _,p in ipairs(rig.steer:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 p.CastShadow=false end end
-        end
-        -- R45: the real steering wheel turns about its own column, gloved hands on the rim (seen from the cockpit)
-        local st=kit.meta and kit.meta.steer
-        if st and rig.skin and rig.skin.helm then
-            local c,n=V(st.c[1],st.c[2],st.c[3]),V(st.n[1],st.n[2],st.n[3]).Unit
-            local up=(V(0,1,0)-n*n.Y).Unit
-            local right=up:Cross(n).Unit
-            rig.helm={c=c,n=n,parts=rig.skin.helm,hands={}}
-            for _,q in ipairs({-1,1}) do
-                local a=q*.98
-                local grip=c+(up*math.cos(a)+right*math.sin(a))*st.r
-                local elbow=grip+n*1.35-up*.62+right*q*.42
-                local hand=Instance.new("Part")
-                hand.Name="Glove" hand.Anchored=true hand.CanCollide=false hand.CanQuery=false hand.CanTouch=false hand.CastShadow=false
-                hand.Size=V(.34,.3,.4) hand.Material=Enum.Material.Fabric hand.Color=G.color(0x26272B) hand.Transparency=1
-                local mesh=Instance.new("SpecialMesh") mesh.MeshType=Enum.MeshType.Sphere mesh.Parent=hand
-                hand.Parent=body
-                local arm=Instance.new("Part")
-                arm.Name="Sleeve" arm.Anchored=true arm.CanCollide=false arm.CanQuery=false arm.CanTouch=false arm.CastShadow=false
-                arm.Shape=Enum.PartType.Cylinder arm.Size=V((elbow-grip).Magnitude,.3,.3) arm.Material=Enum.Material.Fabric
-                arm.Color=G.color(0x1E2633) arm.Transparency=1 arm.Parent=body
-                table.insert(rig.helm.hands,{hand=hand,arm=arm,grip=grip,elbow=elbow})
+                if cabin or at.Y<s.belly+.6 or math.abs(at.X)>2.6 then p.Transparency=1 p.CastShadow=false end
             end
         end
     end
@@ -3410,20 +2545,6 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
         self.body:PivotTo(frame)
         self.shadow:PivotTo(cf)
         self.steer:PivotTo(frame*self.steerCF*A(0,0,-steer*3.17))
-        local h=self.helm
-        if h then
-            local P=C(h.c)
-            local turn=P*CFrame.fromAxisAngle(h.n,-steer*3.17)*P:Inverse()
-            for _,k in ipairs(h.parts) do if k.part.Parent then k.part.CFrame=frame*turn*k.cf end end
-            if self.cabinView then
-                for _,g in ipairs(h.hands) do
-                    local grip=frame*(turn*g.grip)
-                    local elbow=frame*g.elbow
-                    g.hand.CFrame=CFrame.lookAt(grip,elbow)
-                    g.arm.CFrame=CFrame.lookAt((grip+elbow)/2,elbow)*A(0,pi/2,0)
-                end
-            end
-        end
         for i,r in ipairs(self.wheels) do
             if not self.gone[i] then
                 local d=v and v.corners[i] or 0
@@ -3436,13 +2557,7 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
         end
         return frame
     end
-    function rig:camera(inside)
-        self.skin:camera(inside)
-        self.cabinView=inside
-        if self.helm then
-            for _,g in ipairs(self.helm.hands) do g.hand.Transparency=inside and 0 or 1 g.arm.Transparency=inside and 0 or 1 end
-        end
-    end
+    function rig:camera(inside) self.skin:camera(inside) end
     function rig:crush(v,D,release)
         if self.serial==v.serial then return end
         self.serial,self.state=v.serial,v
@@ -3618,7 +2733,7 @@ end
 local retryAt=0
 return function(G,rig,s,color,assembly)
     local body=rig.body
-    local prefix=({VETRA="Cage",ORBIT="Orbit",LYNX="Lynx",NORD="Nord"})[s.name] or ({VETRA="Cage",ORBIT="Orbit",LYNX="Lynx",NORD="Nord"})[s.like or ""]
+    local prefix=({VETRA="Cage",ORBIT="Orbit",LYNX="Lynx",NORD="Nord"})[s.name]
     local skin={alive=true,fields={},broken={},inside=false}
     local palette={Paint=color,Glass=0x111823,Lens=0x360916,Basalt=0x11141A,Diode=0xEE1126,Xenon=0xE9F6FF,Inox=0xB7BAC3}
     local function props(g)
@@ -5505,7 +4620,7 @@ function Peds.route(track,time,signalClock)
         local side=track.flank
         if u&gt;12 then return track.cf,"idle",true end
         local x=side*math.max(0,40-u*5)
-        local z=-(track.inset or 14)+math.max(0,u-8)*5
+        local z=-14+math.max(0,u-8)*5
         local angle=u&lt;8 and side*yaw/2 or yaw
         if phase&gt;16 then angle+=yaw end
         return track.cf*C(x,0,z)*A(0,angle,0),"walk",false,u&gt;9
@@ -5575,69 +4690,6 @@ function Peds.crowd(G,R,parent)
             track.chat=sign track.center=t.Position
         end
     end
-    -- R48: keep everybody off the carriageway. Road edges store HALF widths (the asphalt is 2*w wide), which the old
-    -- check halved again, so pavement tracks 21-24 studs from a 27-29 stud half-width road were walking on asphalt.
-    -- Now every walking track is snapped onto the pavement of its road (3.2 studs past the kerb) and trimmed to the
-    -- longest stretch that never touches any road; seats, chats and shop queues must stay clear too, and nobody
-    -- crosses the street.
-    do
-        local function clear(pos,margin)
-            local x,z=pos.X,pos.Z
-            for _,e in ipairs(R.cells[math.floor(x/160)*1000+math.floor(z/160)] or {}) do
-                local u,v=x-e.a.x,z-e.a.z
-                local s=math.clamp(u*e.dx+v*e.dz,0,e.len)
-                local ox,oz=u-s*e.dx,v-s*e.dz
-                if ox*ox+oz*oz&lt;((e.w or 0)+margin)^2 then return false end
-            end
-            return true
-        end
-        local kept={}
-        for _,t in ipairs(tracks) do
-            local ok=true
-            if t.phase then
-                ok=false
-            elseif t.shop then
-                -- shop fronts have their own paved forecourt (checked against the built city in R48), keep as before
-                for _,inset in ipairs({14,11,8,5}) do
-                    local good=true
-                    for x=-40,40,10 do
-                        local q=(t.cf*C(x,0,-inset)).Position
-                        local e,d=R.near(q.X,q.Z)
-                        if e~=nil and d&lt;(e.w or 0)/2+1.6 then good=false break end
-                    end
-                    if good then t.inset=inset break end
-                end
-            elseif t.seat then
-                for u=0,1,.25 do if not clear((t.cf*C((1-u)*13,0,-5*(1-u))).Position,1.2) then ok=false break end end
-            elseif t.chat then
-                ok=clear(t.cf.Position,2.4)
-            elseif (t.len or 0)&gt;0 then
-                local p=t.cf.Position
-                local e,d,along,nx,nz=R.near(p.X,p.Z)
-                if e and d&gt;.5 and d&lt;(e.w or 0)+20 then
-                    local side=Vector3.new(nx,0,nz)/d
-                    local base=Vector3.new(e.a.x+e.dx*along,p.Y,e.a.z+e.dz*along)+side*((e.w or 0)+3.2)
-                    t.cf=CFrame.lookAt(base,base+Vector3.new(e.dx,0,e.dz))
-                end
-                local n=24
-                local best,bestFrom,run,from=0,0,0,0
-                for i=0,n do
-                    if clear((t.cf*C(0,0,(i/n-.5)*t.len)).Position,1.4) then
-                        if run==0 then from=i end
-                        run+=1
-                        if run&gt;best then best,bestFrom=run,from end
-                    else run=0 end
-                end
-                local span=(best-1)/n*t.len
-                if best&gt;=2 and span&gt;=26 then
-                    local mid=((bestFrom+(best-1)/2)/n-.5)*t.len
-                    t.cf=t.cf*C(0,0,mid) t.len=span
-                else ok=false end
-            end
-            if ok then kept[#kept+1]=t t.id=#kept end
-        end
-        tracks=kept
-    end
     local live,clock,refresh={},0,0
     local sirens={}
     local scene=workspace:FindFirstChild("ApexWorld")
@@ -5693,12 +4745,7 @@ function Peds.crowd(G,R,parent)
                     continue
                 elseif t.jump then
                     local u=math.min(d/.58,1)
-                    if d&lt;=.58 or not t.escape2 then
-                        cf=t.escape*C(0,2.1*math.sin(math.pi*u),-u*4)
-                    else
-                        -- landed: run on along the pavement, away from the car, not out into the road
-                        cf=t.escape2*C(0,0,-(d-.58)*9)
-                    end
+                    cf=t.escape*C(0,2.1*math.sin(math.pi*u),-u*6-math.max(0,d-.58)*7)
                     action="run"
                 elseif d&lt;.44 then
                     cf=t.escape*C(0,-.9,0)*A(-.57,0,0)
@@ -5721,11 +4768,7 @@ function Peds.crowd(G,R,parent)
                             local delta=p-event.point
                             if delta.Magnitude&lt;108 then
                                 local away=V(delta.X,0,delta.Z)
-                                -- flee along the pavement (the track axis), whichever way leads away from the danger
-                                local axis=t.shop and t.cf.RightVector or t.cf.LookVector
-                                axis=V(axis.X,0,axis.Z)
-                                axis=axis.Magnitude&gt;.1 and axis.Unit or V(1,0,0)
-                                local dir=(away:Dot(axis)&gt;=0) and axis or -axis
+                                local dir=away.Magnitude&gt;.15 and away.Unit or t.cf.LookVector
                                 t.escape=CFrame.lookAt(p,p+dir)
                                 t.jump=false
                                 t.flee=clock
@@ -5744,11 +4787,6 @@ function Peds.crowd(G,R,parent)
                         elseif along&gt;0 and along&lt;math.clamp(math.abs(v.speed)*.72,13,48) and side.Magnitude&lt;8.5 and not t.flee and not t.seat then
                             t.jump=true
                             t.flee=clock t.escape=CFrame.lookAt(p,p+(side.Magnitude&gt;.2 and side or V(-dir.Z,0,dir.X)))
-                            local axis=t.shop and t.cf.RightVector or t.cf.LookVector
-                            axis=V(axis.X,0,axis.Z)
-                            axis=axis.Magnitude&gt;.1 and axis.Unit or V(1,0,0)
-                            local landed=t.escape*C(0,0,-4)
-                            t.escape2=CFrame.lookAt(landed.Position,landed.Position+((dir:Dot(axis)&gt;=0) and axis or -axis))
                         end
                     end
                     if t.model then
@@ -6054,8 +5092,7 @@ function Venues.connect(G,R,player,folder,store,ui)
             if view and workspace.CurrentCamera then view:FireServer(workspace.CurrentCamera.CFrame.LookVector) end
             viewAt=t+.25
         end
-        local gun=player.Character and player.Character:FindFirstChildWhichIsA("Tool")
-        local pistol=R.holdUp(gun,false)
+        local pistol=player.Character and player.Character:FindFirstChildWhichIsA("Tool")
         local status,amount=nil,0
         for i,s in ipairs(R.stores) do
             local rel=s.frame:PointToObjectSpace(eye)
@@ -6071,7 +5108,7 @@ function Venues.connect(G,R,player,folder,store,ui)
             local untilTime=till and till:GetAttribute("PanicUntil") or 0
             if untilTime&gt;t and rel.Magnitude&lt;235 then Peds.panic(i,s.frame.Position,untilTime) end
             local staffed=till and till:GetAttribute("Staff")==true
-            local allowed=pistol and staffed==true and open and (external) and delayTime==0 and (actor==0 or actor==player.UserId)
+            local allowed=pistol~=nil and staffed==true and open and (external) and delayTime==0 and (actor==0 or actor==player.UserId)
             if prompt and prompt.Enabled~=allowed then prompt.Enabled=allowed end
             if open then
                 local timer=started&gt;0 and t-started or -1
@@ -6082,7 +5119,7 @@ function Venues.connect(G,R,player,folder,store,ui)
                 if external and rel.Magnitude&lt;40 then
                     if delayTime&gt;0 then status=string.format("Касса закрыта   •   %d:%02d",math.floor(delayTime/60),delayTime%60)
                     elseif not staffed then status="Касса без обслуживания"
-                    elseif not pistol and rel.Z&gt;5 then status="Нужен заряженный пистолет"
+                    elseif not pistol and rel.Z&gt;5 then status="Возьми пистолет в руку"
                     elseif actor~=0 and timer&gt;=0 then
                         amount=math.clamp(timer/4,0,1)
                         status=actor==player.UserId and "Ограбление    "..math.floor(amount*100).."%" or "Касса занята"
@@ -6102,7 +5139,7 @@ function Venues.connect(G,R,player,folder,store,ui)
                 elseif began&gt;0 then
                     amount=math.clamp((t-began)/12,0,1)
                     status=bank:GetAttribute("User")==player.UserId and "Хранилище   "..math.floor(amount*100).."%" or "Идёт ограбление"
-                else status=R.holdUp(gun,true) and "TIDE   •   Панель справа от сейфа" or "TIDE   •   Достань заряженное оружие" end
+                else status=pistol and "TIDE   •   Панель справа от сейфа" or "TIDE   •   Достань оружие" end
             end
         end
         if os.clock()&lt;expiry and amount==0 then status=notice end
@@ -6378,6 +5415,17 @@ function NY.build(G,R,folder,progress)
     G.crossings={}
     local seed=Random.new(572)
     local cells,lights,signals,roads={},{},{},{}
+    local heads={} -- R48: every street lamp head, for the night light cones
+    local function head(p,h) heads[#heads+1]={p,p.CFrame.Position,nil,h} return p end
+    local function offRoad(pos,margin)
+        local x,z=pos.X,pos.Z
+        for _,e in ipairs(R.cells[math.floor(x/160)*1000+math.floor(z/160)] or {}) do
+            local u,v=x-e.a.x,z-e.a.z
+            local s=math.clamp(u*e.dx+v*e.dz,0,e.len)
+            if (u-s*e.dx)^2+(v-s*e.dz)^2<((e.w or 0)+margin)^2 then return false end
+        end
+        return true
+    end
     local function rand(a,b)return seed:NextNumber(a,b) end
     local function P(m,t,w,h,d,c,mat,r)
         return G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
@@ -6554,18 +5602,16 @@ function NY.build(G,R,folder,progress)
     -- R48: at night each lit street lamp pours a soft cone of light to the ground and wears a glowing halo
     -- (built once, on first use, only for the handful of lamps lit around the player).
     local SHAFT,HALO="rbxassetid://131751732554179","rbxassetid://112338912329081"
-    local down=RaycastParams.new() down.FilterType=Enum.RaycastFilterType.Exclude
     local function cone(item,show)
         local c=item[3]
         if c==nil then
-            local host=item[1].Parent
+            local host=item[1]
             if not host or not host:IsA("BasePart") then item[3]=false return end
-            local top=host.Position
-            down.FilterDescendantsInstances={host}
-            local hit=workspace:Raycast(top-Vector3.new(0,.5,0),Vector3.new(0,-60,0),down)
-            local drop=hit and top.Y-hit.Position.Y or 0
+            -- city parts are not queryable, so the lamp height is known from where it was built
+            local top=host.CFrame.Position
+            local drop=(item[4] or 20)-.15
             if drop<5 then item[3]=false return end
-            local col=item[1].Color
+            local col=Color3.fromRGB(255,214,160)
             local a0=Instance.new("Attachment") a0.Name="ConeTop" a0.Parent=host a0.WorldPosition=top-Vector3.new(0,.35,0)
             local a1=Instance.new("Attachment") a1.Name="ConeFoot" a1.Parent=host a1.WorldPosition=Vector3.new(top.X,top.Y-drop+.2,top.Z)
             local beam=Instance.new("Beam")
@@ -6608,7 +5654,7 @@ function NY.build(G,R,folder,progress)
                 for k=-7,7 do
                     local f=rail*C(-i*9,0,100*k)
                     P(folder,f*C(0,8,0),.55,16,.55,charcoal,steel)
-                    P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow)
+                    head(P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow),16)
                     P(folder,f*C(i*9,2,0),3,5.1,3,0x918D84,stone)
                 end
             end
@@ -6642,7 +5688,7 @@ function NY.build(G,R,folder,progress)
             P(m,f*C(0,7.5,0),.48,15,.48,iron,steel)
             P(m,f*C(0,1.3,0),1.06,2.6,1.06,iron,steel)
             P(m,f*C(0,15,0),2.6,.4,2.6,iron,steel)
-            local bulb=P(m,f*C(0,13.89,0),1.56,1.91,1.56,0xFFDEAA,glow)
+            local bulb=head(P(m,f*C(0,13.89,0),1.56,1.91,1.56,0xFFDEAA,glow),13.89)
             lamp(bulb,30,1.26)
         end
         local function seat(m,f,q)
@@ -7150,7 +6196,7 @@ function NY.build(G,R,folder,progress)
             if l.id%3~=0 and remaining>=2+#lots*2 then
                 local lampBase=l.t*C(l.w*.12,0,-15)
                 P(m,lampBase*C(0,11,0),.48,22,.48,0x4B5056,steel)
-                P(m,lampBase*C(0,22,-2),.63,.43,4.52,0xFFEACD,glow)
+                head(P(m,lampBase*C(0,22,-2),.63,.43,4.52,0xFFEACD,glow),22)
                 remaining-=2
             end
         end
@@ -8005,7 +7051,7 @@ function NY.build(G,R,folder,progress)
             P(m,f*C(0,13,0),.48,26,.48,0x42404A,steel)
             G.line(m,f*V(0,23,0),f*V(-5,27,0),.48,charcoal,steel)
             P(m,f*C(-6,27,0),4.3,.52,1.38,charcoal,steel)
-            P(m,f*C(-6,26.67,0),3.7,.26,1.23,0xFFE0AF,glow)
+            head(P(m,f*C(-6,26.67,0),3.7,.26,1.23,0xFFE0AF,glow),26.67)
             if j%3==0 then
                 local b=f*C(5,0,-13)
                 P(m,b*C(0,13,0),10,.62,22,charcoal,steel)
@@ -8126,6 +7172,21 @@ function NY.build(G,R,folder,progress)
             local t=cf*C(0,0,(k-.5-spans*.5)*h)
             roads[#roads+1]=P(folder,t*C(0,-1.05-i*.001,0),2*w+.8,2.1,h+.25,asphalt,M.Asphalt,.05)
             if G.wetRoad then G.wetRoad(roads[#roads]) end
+            -- R48: avenues get a street lamp every ~85 studs on both pavements (built only near the player)
+            if not e.bridge then
+                cell(t,330,function(m,q)
+                    for _,side in ipairs({1,-1}) do
+                        for along=-h/2+42,h/2-42,85 do
+                            local pole=t*C(side*(w+6),0,along)
+                            if math.abs(along+h*.23)>34 and offRoad(pole.Position,2) then
+                                P(m,pole*C(0,13,0),.55,26,.55,0x50545A,steel)
+                                P(m,pole*C(-side*4,26,0),9,.35,.51,charcoal,steel)
+                                head(P(m,pole*C(-side*7,25.7,0),3,.25,.86,0xFFE5AD,glow),25.7)
+                            end
+                        end
+                    end
+                end)
+            end
             P(folder,t*C(0,.034,0),.55,.041,h-.04,0xCCAC63)
             for _,side in ipairs({-1,1}) do
                 P(folder,t*C(side*(w-1),.023,0),.41,.03,h-.09,0xCBC7B8)
@@ -8162,7 +7223,7 @@ function NY.build(G,R,folder,progress)
                         end
                         P(m,pole*C(0,13,0),.55,26,.55,0x50545A,steel)
                         P(m,pole*C(-side*4,26,0),9,.35,.51,charcoal,steel)
-                        P(m,pole*C(-side*7,25.7,0),3,.25,.86,0xFFE5AD,glow)
+                        head(P(m,pole*C(-side*7,25.7,0),3,.25,.86,0xFFE5AD,glow),25.7)
                         if q>=2 and k%2==1 then G.tree(m,pole*C(side*5,0,26),31+i%6,k+i,q) end
                     end
                 end
@@ -8413,7 +7474,22 @@ function NY.build(G,R,folder,progress)
             local show=lit and G.effects~=false and active<(q-1)*(G.mode==8 and 9 or 5) and (p.X-x)^2+(p.Z-z)^2<(G.mode==8 and 170 or 130)^2
             if show then active=active+1 end
             item[1].Enabled=show
-            if show or item[3] then cone(item,show) end
+            end
+        end
+        -- light cones and halos on the nearest lamp heads, on every quality level (cheap: no light source)
+        local cap=lit and G.effects~=false and ({6,10,16,24})[q] or 0
+        local reach=(G.mode==8 and 190 or 140)^2
+        local shown=0
+        for i=#heads,1,-1 do
+            local item=heads[i]
+            if not item[1].Parent then
+                if item[3] then item[3][1]:Destroy() item[3][2]:Destroy() end
+                table.remove(heads,i)
+            else
+                local p=item[2]
+                local show=shown<cap and (p.X-x)^2+(p.Z-z)^2<reach
+                if show then shown+=1 end
+                if show or item[3] then cone(item,show) end
             end
         end
     end
@@ -9260,18 +8336,8 @@ local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local M=Enum.Material
 local pi=math.pi
 local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x303443,0x8B7463}
-local STREET={[0]="corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3","corolla_t3","eurovan_t3","gourami_t3"}
-local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
-    if G.trafficModel3 and id~=8 and id~=9 and (G.quality or 2)>=2 then
-        -- Real street bodies: cabs, sedans, saloons, SUVs and vans; on High/Ultra now and then a sports car.
-        local name=taxi and "taxi_t3" or STREET[id%8] or "corolla_t3"
-        if name=="taxi_t3" and not taxi then name="corolla_t3" end
-        if not taxi and (G.quality or 2)>=3 and math.random()<.12 then name=FANCY[math.random(#FANCY)] end
-        local m=G.trafficModel3(name,taxi and 0xF2B30C or paint) or G.trafficModel3(taxi and "taxi_t3" or "corolla_t3",taxi and 0xF2B30C or paint)
-        if m then return m end
-    end
     if G.trafficModel and ((G.quality or 2)>=3 and id~=8 and id~=9 or id~=4 and id~=6 and id~=8 and id~=9) then
         -- High and Ultra: full detail cars with detachable panels; Low and Medium: light rigid bodies.
         if (G.quality or 2)>=3 then
@@ -9463,9 +8529,8 @@ function Flow.new(G,R,parent,net,userId)
         for j=1,61 do add(6,(j-.43)*ny.len/61,q,19,53+j%4*5) end
     end
     for i,e in ipairs(R.links) do
-        if e.len>300 then
-            -- denser city streets: a car every ~300 studs, alternating directions
-            local n=math.max(1,math.floor(e.len/300))
+        if e.len>950 then
+            local n=math.floor(e.len/795)
             for k=1,n do
                 local q=(k+i)%2==0 and 1 or -1
                 add(7,(k-.36)*e.len/n,q,12,39+i%6*3,e)
@@ -9520,12 +8585,6 @@ function Flow.new(G,R,parent,net,userId)
             local bias=math.clamp(.5+x/6,0,1)
             add(i,1-bias*.6) add(i+1,.4+bias*.6)
         else add(x<0 and 3 or 4,1) end
-        if G.trafficCrush and G.trafficCrush(obj,d,{power=math.clamp((a.struck.power or .5),0,1.4)*120,x=math.clamp(x/3.4,-1,1),
-            f=math.abs(z)>math.abs(x)*1.7 and (z>0 and -1 or 1) or math.clamp(-z/8,-.56,.56),side=math.abs(z)<=math.abs(x)*1.7,kind="traffic"}) then
-            rec.dented=true
-            G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
-            return
-        end
         local skin=G.trafficBones and G.trafficBones[obj]
         if skin then
             for _,b in ipairs(skin.bones) do
@@ -9552,23 +8611,19 @@ function Flow.new(G,R,parent,net,userId)
         G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
     end
     local function detach(a)
-        local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
-        a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
         a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil a.brakeLit=nil
         if a.obj and dents[a.obj] and dents[a.obj].dented then
             local rec=dents[a.obj]
             local skin=G.trafficBones and G.trafficBones[a.obj]
             if skin then for _,b in ipairs(skin.bones) do b.bone.Transform=CFrame.new() end end
-            if G.trafficReset then G.trafficReset(a.obj) end
             local pivot=a.obj:GetPivot()
             for p,cf in pairs(rec.rest) do if p.Parent then p.CFrame=pivot*cf end end
             dents[a.obj]=nil
+            G.mendTraffic(a.obj)
         end
         if a.obj then
-            if damaged then G.mendTraffic(a.obj) end
             a.obj.Parent=nil
-            local key=a.obj:GetAttribute("TrafficStyle") or a.style
-            local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=a.obj
+            local bin=flow.pool[a.style] or {} flow.pool[a.style]=bin bin[#bin+1]=a.obj
             a.obj=nil
         end
     end
@@ -9583,14 +8638,9 @@ function Flow.new(G,R,parent,net,userId)
         end
         if not obj and (urgent or generated<8+G.quality*6) then
             generated=generated+1
-            local paint=a.style==8 and 0xF1F1E9 or a.style==9 and 0xA6B4BE or colors[a.style==2 and 5 or a.id%#colors+1]
-            obj=model(G,a.style,paint)
-            obj:SetAttribute("TrafficStyle",a.style)
-            obj:SetAttribute("TrafficPaint",paint)
-            local meta=G.V3 and G.V3[obj:GetAttribute("Kit") or ""]
+            obj=model(G,a.style,a.style==8 and 0xF1F1E9 or a.style==9 and 0xA6B4BE or colors[a.style==2 and 5 or a.id%#colors+1])
             for _,sign in ipairs({-1,1}) do
-                local at=meta and C(sign*meta.dims.width*.4,meta.dims.height*.36,meta.dims.rear-.25) or C(sign*2.59,1.93,7.61+a.extra)
-                local led=G.part(obj,at,V(.42,.14,.12),0xFF9F37,M.Neon,nil,1)
+                local led=G.part(obj,C(sign*2.59,1.93,7.61+a.extra),V(.42,.14,.12),0xFF9F37,M.Neon,nil,1)
                 led.Name=sign==1 and "Right" or "Left"
             end
         end
@@ -9610,7 +8660,7 @@ function Flow.new(G,R,parent,net,userId)
             pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
             pr.Triggered:Connect(function()
                 for _,b in ipairs(flow.cars) do
-                    if b.obj==obj and not b.wreck and math.abs(b.velocity)<30 and flow.onHijack then flow.onHijack(b,obj) return end
+                    if b.obj==obj and flow.onHijack then flow.onHijack(b,obj) return end
                 end
             end)
             pr.Parent=obj.PrimaryPart
@@ -9773,15 +8823,10 @@ function Flow.new(G,R,parent,net,userId)
                 -- Brake lights: bright red while the car is slowing down or stopped.
                 local braking=a.velocity<(a.lastVel or a.velocity)-.05 or a.velocity<3
                 a.lastVel=a.velocity
-                local lit=G.lightsOn or (G.night and G.night.on) or false
-                local lampState=(braking and 1 or 0)+(lit and 2 or 0)
-                if lampState~=a.brakeLit then
-                    a.brakeLit=lampState
-                    if G.trafficLamps and a.obj:GetAttribute("Kit") then G.trafficLamps(a.obj,lit,braking)
-                    else
-                        for _,p in ipairs(a.obj:GetChildren()) do
-                            if p:GetAttribute("Lamp")=="R" then p.Color=braking and Color3.fromRGB(255,30,26) or Color3.fromRGB(120,8,8) end
-                        end
+                if braking~=a.brakeLit then
+                    a.brakeLit=braking
+                    for _,p in ipairs(a.obj:GetChildren()) do
+                        if p:GetAttribute("Lamp")=="R" then p.Color=braking and Color3.fromRGB(255,30,26) or Color3.fromRGB(120,8,8) end
                     end
                 end
                 local rock=(a.spin or 0)*math.sin(skid*pi)*.05
@@ -9803,8 +8848,8 @@ function Flow.new(G,R,parent,net,userId)
                 local goal=C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,0)
                 if not a.obj then
                     -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
-                    local M3=G.motors and G.motors[a.kind]
-                    a.obj=(G.trafficModel3 and M3 and M3.asset and (G.trafficModel3(M3.asset.."_v3",a.color) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
+                    local own={"civic_skin","m3_skin","challenger_skin","porsche911_skin"}
+                    a.obj=(G.trafficModel and own[a.kind] and G.trafficModel(own[a.kind],a.color,1)) or model(G,a.kind,a.color)
                     if a.damage>0 then
                         local d=a.damage
                         local zones={}
@@ -9900,7 +8945,7 @@ function Mixer.create(parent)
         pool[clip]={}
         for i=1,count do pool[clip][i]=source(clip..i,FX,false,CLIPS[clip],low,mid,high) end
     end
-    -- R48: crash clips of the synthetic bank are no longer used (recorded takes below)
+    shot("crash_heavy",2,3,0,0) shot("crash_mid",2,2,0,0) shot("crash_light",3,0,0,0) shot("glass",2,-6,0,2)
     for k=1,4 do shot("pop"..k,2,4,1,-2) end
     local reverb=Instance.new("ReverbSoundEffect")
     reverb.DecayTime=1.1 reverb.Density=.75 reverb.WetLevel=-50
@@ -9920,48 +8965,17 @@ function Mixer.create(parent)
     function mix:ready()
         return engine[2].src.IsLoaded or engine[1].src.IsLoaded
     end
-    -- R48: real recorded crashes (public Roblox audio, checked to load in this experience) instead of the synthetic
-    -- bank that rang like bells: car-crash takes for heavy hits, metal crunches for the body, glass on the hardest.
-    local CRASH={7340406573,7340406427,7340406603,7340406550,7340406466,7340406517,7340406496,8125594257}
-    local CRUNCH={9116673678,9116673944,9116709512}
-    local KNOCK={7842407959,7842407284,9116709512}
-    local GLASS={118987440163311,74769245504800,91763489012023}
-    local takes={}
-    local function take(id)
-        local list=takes[id]
-        if not list then
-            list={}
-            for i=1,2 do
-                local s=Instance.new("Sound")
-                s.Name="Impact "..id s.SoundId="rbxassetid://"..string.format("%.0f",id) s.Volume=0
-                local eq=Instance.new("EqualizerSoundEffect") eq.HighGain=0 eq.Parent=s
-                s.Parent=parent list[i]={src=s,eq=eq,high=0} channels[#channels+1]=list[i]
-            end
-            takes[id]=list
-        end
-        return list
-    end
-    for _,group in ipairs({CRASH,CRUNCH,KNOCK,GLASS}) do for _,id in ipairs(group) do take(id) end end
-    local function play(group,volume,speed)
-        if mix.muted then return end
-        local list=take(group[math.random(1,#group)])
-        local pick=list[1]
-        for _,c in ipairs(list) do if not c.src.IsPlaying then pick=c break end end
-        pick.src.Volume=volume pick.src.PlaybackSpeed=speed pick.src.TimePosition=0
-        if pick.src.IsLoaded then pick.src:Play() end
-    end
-    mix.play=play
+    -- power is the normalised impact force (0..1+); heavier hits stack metal, glass and debris.
     function mix:hit(power)
-        local r=.94+math.random()*.1
+        -- Heavier, lower impacts; the bright "bell" layers (light clip, glass) only on the hardest crashes and quietly.
+        local r=.84+math.random()*.1
         if power>.58 then
-            play(CRASH,math.min(1.4,.85+power*.4),r)
-            play(CRUNCH,math.min(1,.45+power*.35),r*.95)
-            if power>.95 then play(GLASS,.35+.2*math.min(power,1.5),r) end
+            fire("crash_heavy",math.min(1,.6+power*.45),r*(.98-.1*math.min(power,1.5)))
+            if power>1.1 then fire("glass",.18+.12*math.min(power,1.5),r*.9) end
         elseif power>.2 then
-            play(CRASH,.35+power*.8,r*1.04)
-            play(KNOCK,.4+power*.6,r)
+            fire("crash_mid",.35+power*.7,r*.9)
         else
-            play(KNOCK,.18+power*1.6,r*1.05)
+            fire("crash_mid",.12+power*1.1,r*.78)
         end
     end
     function mix:pop(n)
@@ -10147,8 +9161,7 @@ function UI.create(G,player,input,R,palette,action)
     startButton=btn(menu,0,510,226,60,"ВЫЕХАТЬ    →","start",21,ice,dark)
     btn(menu,236,510,161,60,"КРАШ-ТЕСТ","test",17,glass)
     local options=frame(garage,0,0,375,43,dark,1)
-    local time=btn(options,0,0,116,43,"УТРО","clock",14)
-    time.AutoButtonColor=false
+    local time=btn(options,0,0,116,43,"НЕОН","light",15)
     local traffic=btn(options,123,0,128,43,"ТРАФИК  +","traffic",14)
     local sound=btn(options,258,0,116,43,"ЗВУК  +","audio",14)
     local quality=btn(options,0,51,182,40,"","quality",14)
@@ -10156,9 +9169,9 @@ function UI.create(G,player,input,R,palette,action)
     sense.Visible=input.TouchEnabled
     local tune=btn(options,0,98,182,36,"НАСТРОЙКИ","tune",13)
     local auto=btn(options,191,98,182,36,"АВТО","auto",13)
-    local extra=frame(options,0,141,374,173,dark,1)
+    local extra=frame(options,0,141,374,130,dark,1)
     local switches={}
-    for i,k in ipairs({"effects","shake","distance","density","range","stats","soft"}) do
+    for i,k in ipairs({"effects","shake","distance","density","range","stats"}) do
         switches[k]=btn(extra,(i-1)%2*191,math.floor((i-1)/2)*43,182,37,"",k,13)
     end
     local atlas=frame(options,0,142,373,117,dark,.14,11)
@@ -10208,8 +9221,6 @@ function UI.create(G,player,input,R,palette,action)
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center)
-    local mapClock=label(map,0,172,200,22,"",14,ice,center)
-    mapClock.ZIndex=5
     local playerIcon=label(map,83,93,34,33,"▲",23,fg,center)
     playerIcon.ZIndex=4
     local target=label(map,83,93,34,33,"◆",21,amber,center)
@@ -10315,8 +9326,6 @@ function UI.create(G,player,input,R,palette,action)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720}
-    ui.clock=time
-    ui.mapClock=mapClock
     function ui:layout(w,h)
         if self.w==w and self.h==h or w<2 or h<2 then return end
         self.w,self.h=w,h
@@ -10362,7 +9371,7 @@ function UI.create(G,player,input,R,palette,action)
             performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
             if skin and skin.status then
                 local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
-                performance.Text=performance.Text..string.format("\nNYD 2 • R40   %s / v%s   %s%s\n%s • %s   %d/%d деталей   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+                performance.Text=performance.Text..string.format("\nNYD 2 • R37   %s / v%s   %s%s\n%s • %s   %d/%d MeshPart   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
             end
             samples,elapsed,slowest=0,0,0
         end
@@ -10399,7 +9408,7 @@ function UI.create(G,player,input,R,palette,action)
         title.TextSize=#title.Text>9 and 37 or 43
         engine.Text=s.owned==false and string.format("%s     •     $%s",s.kind,tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or s.kind
         if startButton then startButton.Text=s.owned==false and string.format("КУПИТЬ  $%s",tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or "ВЫЕХАТЬ    →" end
-        number.Text=string.format("ГАРАЖ     /     %02d    —    07",id)
+        number.Text=string.format("ГАРАЖ     /     %02d    —    04",id)
         local vals={s.top/330,s.accel/55,s.grip/1.2}
         local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
         for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
@@ -10418,7 +9427,7 @@ function UI.create(G,player,input,R,palette,action)
         race.TextColor3=color(timed and dark or sub)
         quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
-        if G.dayClock then time.Text=G.dayClock() end
+        time.Text=({"ЗАКАТ","ДЕНЬ","НОЧЬ","УТРО","ОБЛАЧНО","ДОЖДЬ","СУМЕРКИ","НЕОН"})[sky]
         auto.Text=G.automatic and "АВТО   ✓" or "АВТО"
         extra.Visible=G.tune or false
         switches.effects.Text=G.effects and "ЭФФЕКТЫ  +" or "ЭФФЕКТЫ  –"
@@ -10427,7 +9436,6 @@ function UI.create(G,player,input,R,palette,action)
         switches.density.Text="ДЕТАЛИЗАЦИЯ    "..G.density.." / 5"
         switches.range.Text="ПРОРИСОВКА    "..G.range.." / 5"
         switches.stats.Text="ДИАГНОСТИКА / FPS"
-        switches.soft.Text=G.softBody==false and "КУЗОВ   ЖЁСТКИЙ" or "КУЗОВ   МЯГКИЙ"
         traffic.Text=flow.enabled and "ТРАФИК  +" or "ТРАФИК  –"
         sound.Text=mix.muted and "ЗВУК  –" or "ЗВУК  +"
         note.Text=touch and "ВЕДИТЕ ПАЛЬЦЕМ, ЧТОБЫ ОСМОТРЕТЬ МАШИНУ" or "← →   АВТО      Q E   МАРШРУТ      T   РЕЖИМ      ENTER   СТАРТ"
@@ -10458,11 +9466,11 @@ function UI.create(G,player,input,R,palette,action)
             local pin=cashPins[i]
             pin.Visible=math.abs(dx)<425 and math.abs(dz)<330
             if pin.Visible then
-                pin.Position=U(91+dx*.176+(poi.icon=="Т" and 8 or poi.icon=="О" and -7 or 0),101+dz*.176)
+                pin.Position=U(91+dx*.176,101+dz*.176)
                 if d<closest then closest=d near=poi end
             end
         end
-        here.Text=near and near.name or "Д дом  О оружие  Т стиль  Б банк  $ касса"
+        here.Text=near and near.name or "Д дом   О оружие   Б банк   $ касса"
         here.TextColor3=color(near and near.color or fg)
         here.TextSize=near and 13 or 10
         local n=0
@@ -10662,7 +9670,6 @@ local function officer(players)
     return m
 end
 function Cops.start(store)
-    local R=require(store:WaitForChild("Region"))
     local players=game:GetService("Players")
     local storage=game:GetService("ServerStorage")
     local pathfinding=game:GetService("PathfindingService")
@@ -10726,7 +9733,6 @@ function Cops.start(store)
         local h,r=m.Humanoid,m.PrimaryPart
         r:SetNetworkOwner(nil)
         local a={m=m,h=h,r=r,fire=t+1.2+math.random(),repath=0,slot=slot,arm=m:FindFirstChild("RightShoulder",true)}
-        if a.arm and not a.arm:IsA("Motor6D") then a.arm=nil end   -- newer rigs: no writable shoulder joint
         if a.arm then a.rest=a.arm.C0 end
         local last=h.Health
         h.HealthChanged:Connect(function(hp)
@@ -10825,9 +9831,8 @@ function Cops.start(store)
         beam.Anchored=true beam.Material=Enum.Material.Neon
         debris:AddItem(beam,.085)
         local s=Instance.new("Sound",a.r)
-        -- police service pistol: a recorded gunshot (R48)
-        s.SoundId="rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
-        s:Play() debris:AddItem(s,4)
+        s.SoundId="rbxassetid://93932483925239" s.Volume=1.6 s.PlaybackSpeed=.74 s.RollOffMaxDistance=500 s.RollOffMinDistance=14
+        s.PlaybackRegionsEnabled=true s.PlaybackRegion=NumberRange.new(13.66,13.94) s:Play() debris:AddItem(s,.9)
     end
     local function flank(a,target,t,s,filter)
         local p=a.r.Position
@@ -10871,10 +9876,7 @@ function Cops.start(store)
         end
         local s=squads[p] or {start=t,seen=0,cars={},pathAt=0}
         squads[p]=s
-        if p:GetAttribute("InApartment") or p:GetAttribute("InStore") or target.Y&gt;100 then
-            if next(s.cars) or #s&gt;0 then cleanup(p) end
-            return
-        end
+        if p:GetAttribute("InApartment") or p:GetAttribute("InStore") or target.Y&gt;100 then return end
         if typeof(car)=="Vector3" then
             if not s.park then s.park=vehicle(s,C(car+V(0,2,0))) end
             local drift=car-(s.last or car)
@@ -10896,11 +9898,6 @@ function Cops.start(store)
             end
             local filter=RaycastParams.new()
             filter.FilterDescendantsInstances={a.m}
-            if (a.m:GetAttribute("Tased") or 0)&gt;t then
-                a.since=nil a.burst=0 a.fire=t+.65
-                a.m.Sidearm.Transparency=1
-                continue
-            end
             local from=a.m.Head.Position
             local delta=target-from
             local ray=workspace:Raycast(from,delta,filter)
@@ -10911,7 +9908,7 @@ function Cops.start(store)
             local flinch=t&lt;(a.flinch or 0)
             a.h.WalkSpeed=flinch and 3 or (dist&gt;28 and 16 or 10)*(hurt and (.58+.15*math.sin(9*t)) or 1)
             a.m.Sidearm.Transparency=armed and 0 or 1
-            if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and 1.51 or 0,0,0) end) then a.arm=nil end
+            if a.arm then a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and 1.51 or 0,0,0) end
             if not armed and visible and dist&lt;42 and not a.called then
                 a.called=true
                 local bubble=Instance.new("BillboardGui",a.m.Head)
@@ -10948,7 +9945,7 @@ function Cops.start(store)
                 local result=workspace:Raycast(muzzle,direction+direction.Unit*2,filter)
                 shot(a,muzzle,result and result.Position or aim)
                 if accurate and result then
-                    if foot and result.Instance:IsDescendantOf(char) then R.damagePlayer(p,human,math.random(8,12))
+                    if foot and result.Instance:IsDescendantOf(char) then human:TakeDamage(math.random(8,12))
                     elseif not foot and result.Instance==s.park then
                         local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-4)
                         p:SetAttribute("CarHealth",health)
@@ -11055,7 +10052,7 @@ function Teller.start(store)
         local root=activeRoot(p)
         local gun=p.Character and p.Character:FindFirstChildWhichIsA("Tool")
         local employee=staff[id]
-        if not R.holdUp(gun,false) or not employee or employee.Health&lt;=0 then return false end
+        if not gun or not gun:IsA("Tool") or not employee or employee.Health&lt;=0 then return false end
         if type(p:GetAttribute("Cash"))~="number" or not root or p:GetAttribute("OnFoot")~=true then return false end
         local point=R.stores[id].frame:PointToObjectSpace(root.Position)
         return point.Z&gt;10 and point.Z&lt;22.5 and point.Y&gt;0 and point.Y&lt;8 and
@@ -11349,7 +10346,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         if not r or r.Anchored or (r.Position-panel.Position).Magnitude&gt;8.6 then return false end
         local q=f:PointToObjectSpace(r.Position)
         local gun=p.Character:FindFirstChildWhichIsA("Tool")
-        return q.Z&lt;57 and q.Y&gt;0 and q.Y&lt;10 and R.holdUp(gun,true) and p:GetAttribute("Cash")~=nil
+        return q.Z&lt;57 and q.Y&gt;0 and q.Y&lt;10 and gun and gun:GetAttribute("Kind")~=nil and p:GetAttribute("Cash")~=nil
     end
     local citizens={}
     local guard,threat,panic,nextShot=nil,nil,0,0
@@ -11406,8 +10403,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
             local tag=Instance.new("TextLabel",badge) tag.Size=UDim2.fromScale(1,1)
             tag.Text="ОХРАНА" tag.TextColor3=color(cream) tag.BackgroundColor3=color(dark)
             local shoulder=guard:FindFirstChild("RightShoulder",true)
-            -- raise the gun arm (only where the shoulder is a Motor6D; newer rigs make C0 read-only)
-            if shoulder and shoulder:IsA("Motor6D") then pcall(function() shoulder.C0*=CFrame.Angles(1.48,0,0) end) end
+            if shoulder then shoulder.C0*=CFrame.Angles(1.48,0,0) end
             local gun=Instance.new("Part")
             gun.Size=V(.25,.33,1.26) gun.Color=color(dark) gun.CanCollide=false gun.CanQuery=false gun.Massless=true
             gun.CFrame=guard.RightHand.CFrame*C(0,-.12,-.41) gun.Parent=guard
@@ -11444,7 +10440,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
                 a[1]:PivotTo(hot and a[2]*C(0,-2.1,0)*CFrame.Angles(-1.56,0,0) or a[2])
             end
         end
-        if hot and threat and t&gt;=nextShot and guard and guard.Humanoid.Health&gt;0 and (guard:GetAttribute("Tased") or 0)&lt;=os.clock() then
+        if hot and threat and t&gt;=nextShot and guard and guard.Humanoid.Health&gt;0 then
             nextShot=t+1.35
             local r=root(threat)
             if r and (r.Position-guard.Head.Position).Magnitude&lt;68 then
@@ -11459,7 +10455,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
                     snd.SoundId="rbxassetid://126947639420129" snd.PlaybackRegionsEnabled=true
                     snd.PlaybackRegion=NumberRange.new(0,.7) snd.RollOffMaxDistance=90 snd:Play()
                     game:GetService("Debris"):AddItem(snd,1)
-                    if math.random()&lt;.78 then R.damagePlayer(threat,threat.Character.Humanoid,math.random(8,12)) end
+                    if math.random()&lt;.78 then threat.Character.Humanoid:TakeDamage(math.random(8,12)) end
                 end
             end
         end
@@ -11547,10 +10543,8 @@ local net=store:WaitForChild("Drivers")
 local R=require(store:WaitForChild("Region"))
 local exhibit=workspace:FindFirstChild("Exhibit")
 if exhibit then exhibit:Destroy() end
--- R48: shared clock (SA-MP pace, 1 game hour per real minute); every server opens at 06:24 in the morning.
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-6.4*60)
 local last={}
-local carAt,carStamp,carBearing={},{},{}
+local carAt,carStamp={},{}
 local db,changed,pending
 changed,pending={},{}
 pcall(function()db=game:GetService("DataStoreService"):GetDataStore("NYDVideo_1")end)
@@ -11583,15 +10577,9 @@ end
 -- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
-    -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",111275054559178},{"e46_v3",94323425542160},{"challenger_v3",130524535217089},{"porsche911_v3",125355659007549},
-    {"gclass_v3",136804253109360},{"wraith_v3",119256114526431},
-    {"taxi_t3",129003639980528},{"corolla_t3",118991219794940},{"gourami_t3",96279811581532},{"gclass_t3",103796266598848},
-    {"sprinter_t3",139563022201854},{"eurovan_t3",125655755023950},{"police_t3",113263520012904},
-    -- real weapon meshes (tools/gunprep.py)
-    {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
-    {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
-    {"gun_m4",103393477752206},{"gun_ak",133382221933691},{"gun_svd",78064518193104},{"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
+    {"civic_skin",83560679895517},{"m3_skin",125645714031705},{"challenger_skin",106666031554808},{"porsche911_skin",96914509256802},
+    {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
+    {"taxi",78637758534557},{"gourami",102760512352268},{"goblin",108694014779260}}
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
 shelf.Parent=game:GetService("ReplicatedStorage")
@@ -11605,41 +10593,9 @@ task.spawn(function()
             local inner=res:GetChildren()
             if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
             model.Name=name
-            if name:match("_v3$") or name:match("_t3$") then
-                -- Keep only the joints each skinned part can use (its box plus one lattice cell); the rest would be
-                -- replicated to every client for nothing.
-                local ref
-                for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") and d.Name:find("REF",1,true) then ref=d break end end
-                local k=(ref and ref.Size.X>0) and .2/ref.Size.X or 1
-                local margin=3.7/k
-                for _,part in ipairs(model:GetDescendants()) do
-                    if part:IsA("MeshPart") and part.Name:match("^[SQO]") then
-                        local half=part.Size/2+Vector3.new(margin,margin,margin)
-                        for _,b in ipairs(part:GetDescendants()) do
-                            if b:IsA("Bone") and #b:GetChildren()==0 then
-                                local ok,rel=pcall(function() return part.CFrame:PointToObjectSpace(b.WorldPosition) end)
-                                if ok and (math.abs(rel.X)>half.X or math.abs(rel.Y)>half.Y or math.abs(rel.Z)>half.Z) then b:Destroy() end
-                            end
-                        end
-                    end
-                end
-            end
-            local bones,boned,meshes=0,0,0
             for _,d in ipairs(model:GetDescendants()) do
                 if d:IsA("BasePart") then d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false end
-                if d:IsA("MeshPart") then
-                    -- R48: player cars and guns keep their full mesh at any distance (import leaves them Automatic,
-                    -- which swaps in a coarse LOD a few car lengths away: the "soapy", cut-looking bodies)
-                    if not name:match("_t3$") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
-                    meshes=meshes+1
-                    local n=0
-                    for _,b in ipairs(d:GetDescendants()) do if b:IsA("Bone") then n=n+1 end end
-                    bones=bones+n
-                    if n>0 then boned=boned+1 end
-                end
             end
-            model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes)
-            if name:match("_v3$") or name:match("_t3$") then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
             model.Parent=shelf
         else
             warn("NYD asset",name,id,res)
@@ -11651,113 +10607,6 @@ end)
 -- Other server scripts: ServerStorage.NYD_Economy:Invoke("add", player, amount, reason) / ("get", player) / ("spend", player, amount, reason)
 local HttpService=game:GetService("HttpService")
 local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000,loft=25000,studio=0,penthouse=150000,smg=3500,shotgun=5000,rifle=9000,ak=11000}
-local WEAPONS={
-    pistol={title="NIVOR S17",asset="gun_glock2",damage=30,rate=.18,mag=17,reserve=68,reload=1.6,pellets=1,spread=.003,auto=false,range=360,kick=.016},
-    m1911={title="ELDRIN VII",asset="gun_m1911b",damage=40,rate=.24,mag=7,reserve=49,reload=1.7,pellets=1,spread=.004,auto=false,range=360,kick=.026,price=2500},
-    makarov={title="МАЛАХИТ • 8",asset="gun_makarov",damage=33,rate=.21,mag=8,reserve=56,reload=1.6,pellets=1,spread=.006,auto=false,range=330,kick=.022,price=1500},
-    taser={title="РАЗРЯД • ВОЛЬТ",asset="gun_taser",taser=true,damage=0,rate=1.6,mag=1,reserve=20,reload=1.9,pellets=1,spread=.002,auto=false,range=38,kick=.01,price=1200},
-    smg={title="RIVET M30",asset="gun_mp5",damage=19,rate=.075,mag=30,reserve=120,reload=2.1,pellets=1,spread=.012,auto=true,range=260,kick=.006,price=3500},
-    thompson={title="LARK • ДЖАЗ",asset="gun_thompson",damage=25,rate=.085,mag=30,reserve=120,reload=2.6,pellets=1,spread=.016,auto=true,range=240,kick=.011,price=6500},
-    shotgun={title="BAYMAR • ПОМПА",asset="gun_remington",damage=13,rate=.9,mag=7,reserve=35,reload=.55,shells=true,pellets=9,spread=.06,auto=false,range=120,kick=.05,price=5000},
-    saiga={title="КОРШУН • ДРОБЬ",asset="gun_saiga_lp",damage=13,rate=.3,mag=5,reserve=40,reload=2.5,pellets=8,spread=.066,auto=false,range=110,kick=.045,price=8000},
-    rifle={title="VAYLEN • R",asset="gun_m4",damage=30,rate=.09,mag=30,reserve=120,reload=2.3,pellets=1,spread=.005,auto=true,range=420,kick=.009,price=9000},
-    ak={title="КРЯЖ • 30",asset="gun_ak",damage=38,rate=.1,mag=30,reserve=120,reload=2.6,pellets=1,spread=.011,auto=true,range=400,kick=.016,price=11000},
-    tigr={title="СНЕЖНЫЙ БАРС • Д",asset="gun_svd",damage=95,rate=1.1,mag=10,reserve=40,reload=2.8,pellets=1,spread=.0012,auto=false,range=900,kick=.05,scope=true,price=15000},
-    baton={title="ПАТРУЛЬ • ЖЕЗЛ",asset="gun_baton",melee=true,damage=28,rate=.55,range=6,price=300},
-    chainsaw={title="ПИЛА • РОКОТ",asset="gun_chainsaw",melee=true,damage=20,rate=.12,auto=true,range=6.5,price=4000},
-    prism={title="VESPER Q15",damage=31,rate=.16,mag=15,reserve=45,reload=1.55,spread=.0022,range=390,kick=.014,price=3200},
-    snub={title="ELDRIN • ШЕСТЬ",damage=60,rate=.39,mag=6,reserve=24,reload=2.45,spread=.004,range=285,kick=.043,price=4200},
-    belt={title="БУРАН Л-100",damage=40,rate=.105,mag=100,reserve=200,reload=6.9,spread=.015,range=500,kick=.021,price=22000,auto=true},
-    tube={title="КРУГ • ОДИН",damage=98,rate=.9,mag=1,reserve=5,reload=2.75,spread=.01,range=245,kick=.06,price=12500,arc=124,radius=14,drop=58},
-    rocket={title="ГРОМ • КЕДР-7",damage=156,rate=1,mag=1,reserve=3,reload=4.6,spread=.007,range=470,kick=.075,price=26500,arc=218,radius=19,drop=9},
-    six={title="ORISON • КАСКАД",damage=90,rate=.56,mag=6,reserve=12,reload=5.8,spread=.012,range=215,kick=.044,price=34000,arc=115,radius=13,drop=58},
-    grenade={title="ГРАНАТА • ИСКРА",damage=110,rate=.9,mag=1,reserve=3,reload=1.05,spread=.02,range=90,kick=.006,price=650,arc=68,radius=15,drop=71},
-    polar={title="HALCYR • ДАЛЬ",damage=82,rate=.96,mag=5,reserve=25,reload=2.25,spread=.00065,range=1160,kick=.036,price=17800,scope=true},
-}
-local ORDER={"pistol","makarov","m1911","prism","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","tube","six","rocket","baton","chainsaw"}
-local Atelier={}
-do
-local A=Atelier
-A.styles={}
-for slot,items in ipairs({
-    {{"Штормовка • Арктика",650,0xc0ced9},{"Куртка • Бордо",850,0x842f43},{"Куртка • Хвойная",750,0x26554c},{"Бомбер • Ночь",1150,0x222432}},
-    {{"Карго • Песок",450,0xaf9268},{"Брюки • Графит",350,0x323640},{"Деним • Индиго",550,0x324666}},
-    {{"Кепка • Коралл",240,0xe36151},{"Кепка • Молоко",240,0xece7da},{"Кепка • Тень",300,0x191c24}},
-    {{"Очки • Дым",320,0x272b35},{"Очки • Янтарь",420,0x9b5736}}
-}) do
-    for i,r in ipairs(items) do
-        local id="look_"..slot.."_"..i
-        PRICES[id]=r[2]
-        table.insert(A.styles,{id=id,slot="style"..slot,title=r[1],price=r[2],color=r[3],group=({"Куртки","Брюки","Кепки","Очки"})[slot]})
-    end
-end
-A.mods={}
-A.map={}
-local function mod(m,slot,title,price,desc,allow)
-    table.insert(A.mods,{m=m,slot=slot,title=title,price=price,desc=desc,allow=allow})
-end
-local function normal(k,w) return not w.arc and not w.taser end
-local function long(k,w) return normal(k,w) and w.mag>=10 and k~="pistol" and k~="prism" or k=="saiga" or k=="polar" end
-A.ext={pistol=24,prism=21,m1911=10,smg=45,thompson=50,shotgun=9,saiga=10,rifle=45,ak=45,tigr=15,belt=150,polar=8}
-mod("drum","feed","Увеличенный",1200,"",function(k) return A.ext[k]~=nil end)
-mod("heavy","feed","Барабан • 20",2400,"",function(k) return k=="saiga" end)
-mod("scope","optic","Оптика",800,"Зум • разброс −18%",function(k,w) return k~="grenade" and not w.scope and not w.taser end)
-mod("suppressor","tip","Тихая серия",1500,"Звук тише • отдача −30%",function(k,w) return normal(k,w) and k~="snub" and k~="shotgun" and k~="saiga" end)
-mod("brake","tip","Стабилизатор",950,"Отдача −36% • разброс +5%",normal)
-mod("grip","rail","Упор",1250,"Отдача −18% • разброс −10%",long)
-mod("swift","chip","Профиль • Ритм",1600,"Темп +11% • нагрев +28%",function(k,w) return w.auto end)
-mod("focus","chip","Профиль • Фокус",1150,"Разброс −27% • темп −9%",normal)
-mod("cool","chip","Профиль • Выносливость",1350,"Нагрев −38% • быстрее остывает",normal)
-mod("quick","rig","Подсумок",850,"Перезарядка −10%",function(k) return k~="grenade" end)
-mod("copper","finish","Отделка • Медь",550,"Тёплый металл",normal)
-mod("ice","finish","Отделка • Лёд",550,"Светлый сплав",normal)
-A.limits={grenade=12,rocket=8,tube=18,six=24,belt=400}
-A.cost={grenade=110,rocket=430,tube=190,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3}
-for kind,w in pairs(WEAPONS) do
-    if w.price then PRICES[kind]=w.price end
-    w.pellets=w.pellets or 1
-    w.limit=A.limits[kind] or (w.reserve or 0)*3
-    w.pack=w.arc and (kind=="six" and 3 or 1) or w.mag
-    w.cost=A.cost[kind] or (w.damage>=30 and 4 or 2)
-    if not w.melee then
-        for _,m in ipairs(A.mods) do
-            local id="mod_"..kind.."_"..m.m
-            if m.allow(kind,w) then A.map[id]=m PRICES[id]=m.price
-            elseif m.m=="drum" or m.m=="scope" or m.m=="suppressor" then PRICES[id]=m.price end
-        end
-    end
-end
-for id,cost in pairs({felsen=89000,sundra=76000,warden=185000,gelande=175000,sovereign=320000}) do PRICES[id]=cost end
-function A.active(pr,k,m)
-    local id="mod_"..k.."_"..m
-    local entry=A.map[id]
-    return entry and pr.owned[id] and pr.gear[k..entry.slot]==id or false
-end
-function A.tune(pr,k)
-    local w=table.clone(WEAPONS[k])
-    if w.melee then return w end
-    local function on(m) return A.active(pr,k,m) end
-    if on("heavy") then w.mag=20 w.reload=5.65
-    elseif on("drum") then w.mag=A.ext[k] w.reload=k=="saiga" and 3.65 or w.reload*1.36 end
-    if on("quick") then w.reload*=.90 end
-    if on("scope") then w.scope=true w.spread*=.82 end
-    if on("suppressor") then w.kick*=.7 end
-    if on("brake") then w.kick*=.64 w.spread*=1.05 end
-    if on("grip") then w.kick*=.82 w.spread*=.90 end
-    w.heat=({ak=.058,belt=.026,saiga=.1,makarov=.09,smg=.085,rifle=.078})[k] or .124
-    w.cool=.24
-    if on("swift") then w.rate*=.9 w.heat*=1.28
-    elseif on("focus") then w.rate*=1.1 w.spread*=.73
-    elseif on("cool") then w.heat*=.62 w.cool=.39 end
-    return w
-end
-function A.rounds(pr,k,w)
-    local r=pr.ammo[k]
-    if not r then r={clip=WEAPONS[k].mag,stock=w.reserve} pr.ammo[k]=r end
-    if r.clip>w.mag then r.stock+=r.clip-w.mag r.clip=w.mag end
-    return r
-end
-end
 local START_CASH=10000
 local wallets
 pcall(function() wallets=game:GetService("DataStoreService"):GetDataStore("NYD_Wallet_1") end)
@@ -11765,8 +10614,6 @@ local profile,dirty={}, {}
 local function publish(p)
     local pr=profile[p]
     if not pr then return end
-    -- R41: the three block-built SUVs of R39 became the real VALKERN GELÄNDE 63.
-    if (pr.owned.felsen or pr.owned.sundra or pr.owned.warden) and not pr.owned.gelande then pr.owned.gelande=true end
     local owned={}
     for id in pairs(pr.owned) do owned[#owned+1]=id end
     table.sort(owned)
@@ -11774,7 +10621,7 @@ local function publish(p)
     p:SetAttribute("Owned",HttpService:JSONEncode(owned))
 end
 local function loadWallet(p)
-    local data,loaded=nil,false
+    local data,loaded=nil,wallets==nil
     if wallets then
         for attempt=1,4 do
             loaded=pcall(function() data=wallets:GetAsync("u"..p.UserId) end)
@@ -11782,23 +10629,13 @@ local function loadWallet(p)
             task.wait(attempt*1.5)
         end
     end
-    local pr={cash=START_CASH,owned={kanzo=true,studio=true},gear={},ammo={},rev=0}
+    local pr={cash=START_CASH,owned={kanzo=true,studio=true},rev=0}
     -- If the save could not be read, play on a temporary wallet and never write it over the real one.
-    if not loaded or (data~=nil and (type(data)~="table" or type(data.cash)~="number")) then pr.readOnly=true warn("[NYD] wallet load failed for "..p.UserId..", saving disabled this session") end
+    if not loaded then pr.readOnly=true warn("[NYD] wallet load failed for "..p.UserId..", saving disabled this session") end
     if type(data)=="table" and type(data.cash)=="number" then
         pr.cash=math.clamp(math.floor(data.cash),0,1e9)
         if type(data.owned)=="table" then for _,id in ipairs(data.owned) do if PRICES[id] then pr.owned[id]=true end end end
         pr.daily=tonumber(data.daily)
-        if type(data.gear)=="table" then pr.gear=data.gear end
-        if type(data.ammo)=="table" then
-            for k,v in pairs(data.ammo) do
-                local w=WEAPONS[k]
-                if w and w.mag and type(v)=="table" and type(v.clip)=="number" and type(v.stock)=="number" then
-                    pr.ammo[k]={clip=math.clamp(math.floor(v.clip),0,math.max(w.mag,Atelier.ext[k] or 0,k=="saiga" and 20 or 0)),
-                        stock=math.clamp(math.floor(v.stock),0,w.limit+math.max(w.mag,Atelier.ext[k] or 0,k=="saiga" and 20 or 0))}
-                end
-            end
-        end
     end
     -- The game's owner gets every car and the apartment.
     local owner=p.UserId==game.CreatorId or p.UserId==3555868066
@@ -11807,24 +10644,16 @@ local function loadWallet(p)
         owner=ok and rank>=255
     end
     if owner then for id in pairs(PRICES) do pr.owned[id]=true end end
-    if not p.Parent then return end
     profile[p]=pr
-    p:SetAttribute("WalletTemporary",pr.readOnly==true)
     publish(p)
 end
 local function saveWallet(p)
     local pr=profile[p]
     if not (wallets and pr and dirty[p]) or pr.readOnly then return end
-    while pr.saving do task.wait(.1) end
-    if not dirty[p] then return end
-    pr.saving=true
     local owned={}
     for id in pairs(pr.owned) do owned[#owned+1]=id end
-    local ammo={}
-    for id,r in pairs(pr.ammo) do ammo[id]={clip=r.clip,stock=r.stock} end
     local rev=pr.rev or 0
-    local ok=pcall(function() wallets:SetAsync("u"..p.UserId,{cash=pr.cash,owned=owned,daily=pr.daily,gear=table.clone(pr.gear),ammo=ammo}) end)
-    pr.saving=false
+    local ok=pcall(function() wallets:SetAsync("u"..p.UserId,{cash=pr.cash,owned=owned,daily=pr.daily}) end)
     -- Money earned while the request was in flight keeps the wallet dirty for the next save.
     if ok and (pr.rev or 0)==rev then dirty[p]=nil end
 end
@@ -11861,9 +10690,7 @@ economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
 shop.OnServerInvoke=function(p,op,id)
-    if op=="buy" and type(id)=="string" and not id:find("^mod_") and not id:find("^look_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
-    if op=="arms" and type(id)=="string" and _G.NYDArmsBuy then return _G.NYDArmsBuy(p,id) end
-    if op=="catalog" and _G.NYDCatalog then return _G.NYDCatalog(p) end
+    if op=="buy" and type(id)=="string" then return Economy.buy(p,id) end
     return false
 end
 shop.Parent=store
@@ -11878,67 +10705,7 @@ for _,p in ipairs(Players:GetPlayers()) do join(p) end
 local function valid(n,limit)
     return type(n)=="number" and math.abs(n)<=limit
 end
--- Error log (R45): client and server script errors land in a DataStore, read back by the Open Cloud probe
--- (.github/probe), so bugs seen by real players can be fixed without a screenshot. No player names are stored.
-local errStore
-pcall(function() errStore=game:GetService("DataStoreService"):GetDataStore("NYDErrors_1") end)
-local errQueue,errSeen,errBudget={},{},{}
-local function logError(side,msg)
-    msg=tostring(msg):sub(1,420)
-    local key=side..msg:sub(1,160)
-    if errSeen[key] then errSeen[key]+=1 return end
-    errSeen[key]=1
-    table.insert(errQueue,{t=os.time(),side=side,v=game.PlaceVersion,m=msg})
-end
-game:GetService("ScriptContext").Error:Connect(function(message,trace) logError("server",message.." | "..(trace or ""):sub(1,240)) end)
-task.spawn(function()
-    while true do
-        task.wait(45)
-        if errStore and #errQueue>0 then
-            local batch=errQueue errQueue={}
-            for _,e in ipairs(batch) do e.n=errSeen[e.side..e.m:sub(1,160)] or 1 end
-            pcall(function()
-                errStore:UpdateAsync("log",function(old)
-                    old=type(old)=="table" and old or {}
-                    for _,e in ipairs(batch) do table.insert(old,e) end
-                    while #old>80 do table.remove(old,1) end
-                    return old
-                end)
-            end)
-        end
-    end
-end)
-local perfQueue={}
-task.spawn(function()
-    while true do
-        task.wait(60)
-        if errStore and #perfQueue>0 then
-            local batch=perfQueue perfQueue={}
-            pcall(function()
-                errStore:UpdateAsync("perf",function(old)
-                    old=type(old)=="table" and old or {}
-                    for _,e in ipairs(batch) do table.insert(old,e) end
-                    while #old>120 do table.remove(old,1) end
-                    return old
-                end)
-            end)
-        end
-    end
-end)
 net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
-    if x=="perf" then
-        if type(y)=="table" and #perfQueue<200 then
-            local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
-            table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,n=#Players:GetPlayers()})
-        end
-        return
-    end
-    if x=="err" then
-        errBudget[p]=(errBudget[p] or 0)+1
-        if errBudget[p]<=25 and type(y)=="string" then logError("client",y) end
-        return
-    end
     if x=="prefs" then
         if db and validPrefs(y) then
             changed[p]=y
@@ -11953,10 +10720,10 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     if now-(last[p] or -1)<.09 then return end
     last[p]=now
     if not (valid(x,14000) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
-        and valid(index,7) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
+        and valid(index,4) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
-    carAt[p]=Vector3.new(x,y,z) carBearing[p]=b
+    carAt[p]=Vector3.new(x,y,z)
     if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
     for _,peer in ipairs(Players:GetPlayers()) do
         if p~=peer then net:FireClient(peer,p.UserId,x,y,z,b,g,index,paint,damage) end
@@ -11968,7 +10735,6 @@ end)
 local SS=game:GetService("ServerStorage")
 local Debris=game:GetService("Debris")
 local seenAt,shotAt,bustAt={},{},{}
-local collisionAt,earnWindow={},{}
 local function stars(p) return math.clamp(p:GetAttribute("Wanted") or 0,0,5) end
 local function setStars(p,n) p:SetAttribute("Wanted",math.clamp(math.floor(n),0,5)) seenAt[p]=os.clock() end
 local function rootOf(p) local c=p.Character return c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid") end
@@ -11982,7 +10748,7 @@ local function toCar(p)
     if root then root.Anchored=true root.CFrame=CFrame.new(0,-121,0) end
 end
 local function bust(p,kind)
-    if bustAt[p] and os.clock()-bustAt[p]<6 then return end
+    if os.clock()-(bustAt[p] or 0)<6 then return end
     bustAt[p]=os.clock()
     local cash=Economy.get(p)
     local fine=math.floor(cash*.1)
@@ -12032,286 +10798,26 @@ local function pistol()
     slide.Name="Slide"
     return tool
 end
+-- ===== Arsenal (Claude R28): one spec table drives the server checks and the client handling =====
+local WEAPONS={ -- western guns: accurate; Russian guns: harder hitting, heavier recoil, pricier
+    pistol={title="GLOCK 17",damage=30,rate=.18,mag=17,reserve=68,reload=1.6,pellets=1,spread=.003,auto=false,range=360,kick=.016},
+    smg={title="MP5",damage=19,rate=.075,mag=30,reserve=120,reload=2.1,pellets=1,spread=.014,auto=true,range=260,kick=.006,price=3500},
+    shotgun={title="REMINGTON 870",damage=13,rate=.9,mag=7,reserve=35,reload=.55,shells=true,pellets=9,spread=.06,auto=false,range=120,kick=.05,price=5000},
+    rifle={title="M4A1",damage=30,rate=.09,mag=30,reserve=120,reload=2.3,pellets=1,spread=.005,auto=true,range=420,kick=.009,price=9000},
+    ak={title="АК-74М",damage=38,rate=.1,mag=30,reserve=120,reload=2.6,pellets=1,spread=.011,auto=true,range=400,kick=.016,price=11000},
+}
+local ORDER={"pistol","smg","shotgun","rifle","ak"}
 local function tag(tool,kind)
     local w=WEAPONS[kind]
     tool:SetAttribute("Kind",kind) tool:SetAttribute("Title",w.title) tool:SetAttribute("Damage",w.damage)
     tool:SetAttribute("Rate",w.rate) tool:SetAttribute("Mag",w.mag) tool:SetAttribute("Reload",w.reload)
     tool:SetAttribute("Pellets",w.pellets) tool:SetAttribute("Spread",w.spread) tool:SetAttribute("Auto",w.auto) tool:SetAttribute("Kick",w.kick)
-    tool:SetAttribute("Reserve",w.reserve or 0) tool:SetAttribute("Shells",w.shells==true)
-    tool:SetAttribute("Melee",w.melee==true) tool:SetAttribute("Taser",w.taser==true) tool:SetAttribute("Scope",w.scope==true)
+    tool:SetAttribute("Reserve",w.reserve) tool:SetAttribute("Shells",w.shells==true)
     tool.ToolTip=w.title
     return tool
 end
--- Real weapon meshes (CC BY models, see CREDITS.md) normalised by tools/gunprep.py: grip at the REF marker,
--- muzzle to -Z, top to +Y. The importer turns glTF content half a turn, so the same turn as the car kits applies.
-local function kitGun(kind)
-    local w=WEAPONS[kind]
-    local shelfFolder=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
-    local src=w and w.asset and shelfFolder and shelfFolder:FindFirstChild(w.asset)
-    local ref=src and src:FindFirstChild("REF",true)
-    if not ref then return nil end
-    local scale=.2/math.max(.001,ref.Size.Y)
-    local turn=CFrame.Angles(0,math.pi,0)
-    local tool=Instance.new("Tool")
-    tool.Name="NYD_"..kind tool.CanBeDropped=false tool.RequiresHandle=true
-    tool.Grip=CFrame.new(0,-.1,.05)*CFrame.Angles(math.rad(-6),0,0)
-    if w.melee then tool.Grip=CFrame.new(0,0,0)*CFrame.Angles(math.rad(kind=="chainsaw" and -6 or -80),0,0) end
-    local handle=Instance.new("Part")
-    handle.Name="Handle" handle.Size=Vector3.new(.2,.2,.2) handle.Transparency=1 handle.CanCollide=false handle.CanQuery=false handle.Massless=true
-    handle.Parent=tool
-    local front,frontY=0,0
-    for _,p in ipairs(src:GetDescendants()) do
-        if p:IsA("BasePart") and p~=ref and p.Name~="REF" then
-            local c=p:Clone()
-            for _,x in ipairs(c:GetChildren()) do if x:IsA("Bone") or x:IsA("Attachment") then x:Destroy() end end
-            local rel=ref.CFrame:ToObjectSpace(p.CFrame)
-            rel=turn*CFrame.new(rel.Position*scale)*rel.Rotation
-            c.Size=p.Size*scale
-            c.CFrame=handle.CFrame*rel
-            c.Anchored=false c.CanCollide=false c.CanQuery=false c.CanTouch=false c.Massless=true c.CastShadow=true
-            local weld=Instance.new("WeldConstraint") weld.Part0=handle weld.Part1=c weld.Parent=c
-            c.Parent=tool
-            local z=rel.Position.Z-c.Size.Magnitude*.35
-            if z<front then front=z frontY=rel.Position.Y end
-        end
-    end
-    local muzzle=Instance.new("Attachment") muzzle.Name="Muzzle" muzzle.Position=Vector3.new(0,frontY,front) muzzle.Parent=handle
-    local flash=Instance.new("PointLight") flash.Name="Flash" flash.Color=Color3.fromRGB(255,190,110) flash.Range=16 flash.Brightness=0 flash.Parent=handle
-    tool:SetAttribute("Real",true)
-    return tag(tool,kind)
-end
-function Atelier.attach(t,b,n,dim,cf,color,shape,mat)
-    local p=Instance.new("Part")
-    p.Name=n p.Size=dim p.Color=Color3.fromHex(string.format("%06x",color)) p.Material=mat or Enum.Material.Metal
-    p.Massless=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
-    p.CFrame=b.CFrame*cf
-    if shape then p.Shape=shape end
-    local weld=Instance.new("WeldConstraint") weld.Part0=b weld.Part1=p weld.Parent=p
-    p.Parent=t return p
-end
-function Atelier.build(k)
-    local t=Instance.new("Tool")
-    t.Name="NYD_"..k t.CanBeDropped=false t.Grip=CFrame.new(0,-.08,.04)*CFrame.Angles(-.08,0,0)
-    local h=Instance.new("Part") h.Name="Handle" h.Size=Vector3.new(.2,.2,.2) h.Transparency=1
-    h.CanCollide=false h.CanTouch=false h.CanQuery=false h.Massless=true h.Parent=t
-    local C,V,R=CFrame.new,Vector3.new,CFrame.Angles
-    local ink,steel,tan,bright=0x20232b,0x535f68,0x884a32,0xc4cdda
-    local function box(n,x,y,z,w,a,b,col,r)
-        return Atelier.attach(t,h,n,V(w,a,b),C(x,y,z)*(r or C()),col)
-    end
-    local function rod(n,x,y,z,w,d,col,r)
-        return Atelier.attach(t,h,n,V(w,d,d),C(x,y,z)*(r or R(0,math.pi/2,0)),col,Enum.PartType.Cylinder)
-    end
-    local y,len=.46,1
-    if k=="grenade" then
-        y=.27 len=.24
-        Atelier.attach(t,h,"Shell",V(.46,.51,.46),C(0,.14,0),0x526048,Enum.PartType.Ball)
-        for i=-1,1 do rod("Ring",0,.14+i*.095,0,.03,.465,ink,R(0,0,math.pi/2)) end
-        box("Lever",0,.417,.05,.16,.09,.37,steel) box("Cap",0,.326,.22,.15,.28,.05,steel,R(.26,0,0))
-    else
-        local short=k=="snub" or k=="prism"
-        box("Grip",0,.03,0,.21,.65,.31,k=="snub" and tan or ink,R(-.22,0,0))
-        box("Guard",0,.09,-.29,.125,.043,.4,steel) box("Bow",0,.195,-.48,.125,.23,.04,steel)
-        if short then
-            local sn=k=="snub" len=sn and .88 or 1.16
-            box("Frame",0,.32,-.32,.24,.14,1.04,sn and bright or steel)
-            if sn then
-                rod("Cylinder",0,.43,-.29,.43,.42,steel)
-                for i=1,6 do local u=i*math.pi/3 rod("Flute",.2*math.cos(u),.43+.2*math.sin(u),-.30,.25,.041,bright) end
-                rod("Barrel",0,.53,-.695,.39,.2,bright) y=.53
-                box("Spur",0,.51,.18,.1,.23,.11,steel,R(.5,0,0))
-            else
-                rod("Inset",0,y,-.55,1.19,.15,bright)
-                for _,q in ipairs({-1,1}) do
-                    box("Slide",q*.09,y,-.47,.07,.19,1.35,ink)
-                    for i=0,5 do box("Rib",q*.13,y,.13-i*.045,.015,.15,.019,steel,R(.2,0,0)) end
-                end
-            end
-        elseif k=="rocket" then
-            y=.58 len=2.45
-            rod("Spine",0,y,0,3.8,.31,0x4c5844) rod("Shroud",0,y,.82,1.3,.375,tan)
-            for _,z in ipairs({-1.77,-.32,.19,1.49,1.81}) do rod("Ring",0,y,z,.1,.42,ink) end
-            Atelier.attach(t,h,"Nose",V(.53,.53,.98),C(0,y,-1.96),0x686947,Enum.PartType.Ball)
-            box("Rest",0,.21,-.78,.2,.59,.22,ink)
-        else
-            local belt=k=="belt" local drum=k=="six" local tube=k=="tube"
-            len=belt and 3.48 or tube and 1.79 or drum and 2.03 or 3.65
-            box("Stock",0,.32,.78,.28,.33,1.31,tube and tan or ink,R(.065,0,0))
-            box("Pad",0,.245,1.44,.32,.52,.11,steel)
-            box("Bridge",0,y,-.37,.32,.32,1.25,steel)
-            rod("Tube",0,y,-len*.55,len*.92,(drum or tube) and .39 or .15,ink)
-            if drum then
-                rod("Carousel",0,.318,-.8,.87,.82,ink)
-                for i=1,6 do local u=i*math.pi/3 rod("Chamber",.315*math.sin(u),.318+.315*math.cos(u),-.8,.75,.266,steel) end
-                box("Support",0,.065,-1.5,.17,.54,.2,ink)
-            elseif tube then box("Fore",0,.29,-.92,.36,.25,.85,tan)
-            else
-                box("Feed",0,-.02,-.58,belt and .77 or .28,.72,.53,belt and 0x4a5542 or ink)
-                box("Cowl",0,.42,-1.45,.32,.27,1.15,belt and tan or steel)
-                for i=1,9 do box("Vent",0,.44,-.91-i*.106,.33,.083,.061,ink) end
-                if belt then
-                    for i=0,6 do rod("Link",-.19-i*.069,.43-i*i*.014,-.51,.35,.069,0xbc9454) end
-                    for _,q in ipairs({-1,1}) do rod("Leg",q*.135,.27,-2.36,1.14,.056,ink) end
-                else rod("Optic",0,.82,-.45,1.28,.22,ink) box("Mount",0,.65,-.45,.17,.19,.59,ink) end
-            end
-        end
-        rod("Bore",0,y,-len,.05,short and .088 or .145,0x101115)
-        box("Sight",0,y+.142,-len+.12,.059,.128,.073,bright)
-    end
-    local m=Instance.new("Attachment") m.Name="Muzzle" m.Position=V(0,y,-len) m.Parent=h
-    local f=Instance.new("PointLight") f.Name="Flash" f.Range=9 f.Brightness=0 f.Parent=m
-    t:SetAttribute("Real",true)
-    return tag(t,k)
-end
-function Atelier.style(pr,c)
-    if not c then return end
-    local old=c:FindFirstChild("NYDStyle")
-    if old then old:Destroy() end
-    local bag=Instance.new("Folder") bag.Name="NYDStyle" bag.Parent=c
-    local function wear(b,x,y,z,w,h,d,col,sh)
-        if not b then return end
-        local dim=Vector3.new(w*b.Size.X,h*b.Size.Y,d*b.Size.Z)
-        Atelier.attach(bag,b,"Atelier",dim,CFrame.new(x*b.Size.X,y*b.Size.Y,z*b.Size.Z),col,sh,Enum.Material.Fabric)
-    end
-    for _,r in ipairs(Atelier.styles) do
-        if pr.owned[r.id] and pr.gear[r.slot]==r.id then
-            local col=r.color local head=c:FindFirstChild("Head")
-            if r.slot=="style1" then
-                local b=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
-                for _,n in ipairs({"UpperTorso","LowerTorso","Torso","LeftUpperArm","RightUpperArm","LeftLowerArm","RightLowerArm","Left Arm","Right Arm"}) do
-                    wear(c:FindFirstChild(n),0,0,0,1.06,1.025,1.09,col)
-                end
-                wear(b,0,0,-.556,.025,1,.028,0xc2b7a3)
-                wear(b,.25,.135,-.557,.235,.145,.035,0x171f2e)
-                wear(b,.25,.16,-.58,.18,.03,.02,0xf5c777)
-            elseif r.slot=="style2" then
-                for _,n in ipairs({"LeftUpperLeg","RightUpperLeg","LeftLowerLeg","RightLowerLeg","Left Leg","Right Leg"}) do
-                    wear(c:FindFirstChild(n),0,0,0,1.055,1.015,1.075,col)
-                end
-            elseif r.slot=="style3" then
-                wear(head,0,.41,0,1.04,.68,1.18,col,Enum.PartType.Ball)
-                wear(head,0,.32,-.48,.89,.075,.68,col)
-            else
-                for _,q in ipairs({-1,1}) do wear(head,q*.19,.035,-.493,.35,.195,.065,col) end
-                wear(head,0,.05,-.51,.13,.035,.038,0xab9a73)
-            end
-        end
-    end
-end
-function Atelier.sync(t,r)
-    t:SetAttribute("Rounds",r.clip) t:SetAttribute("Stock",r.stock)
-end
-function Atelier.changed(p,pr)
-    pr.rev+=1 dirty[p]=true
-end
-function Atelier.bind(t,p,k)
-    local pr=profile[p]
-    if not pr then return t end
-    local w=Atelier.tune(pr,k)
-    if w.melee then return t end
-    for _,a in ipairs({"Reload","Mag","Spread","Rate","Range","Kick","Scope","Heat","Cool"}) do t:SetAttribute(a,w[string.lower(a)]) end
-    t:SetAttribute("Arc",w.arc)
-    t:SetAttribute("Long",not ({makarov=1,prism=1,taser=1,pistol=1,m1911=1,snub=1,grenade=1})[k])
-    local h=t:FindFirstChild("Handle")
-    local function on(m) return Atelier.active(pr,k,m) end
-    if h then
-        local C,V=CFrame.new,Vector3.new
-        if on("heavy") or on("drum") then
-            if k=="saiga" or k=="thompson" then
-                local d=on("heavy") and .94 or .68
-                Atelier.attach(t,h,"Drum",V(.52,d,d),C(0,-.17,-.69),0x21242a,Enum.PartType.Cylinder)
-                Atelier.attach(t,h,"Hub",V(.55,d*.54,d*.54),C(0,-.17,-.69),0x494e58,Enum.PartType.Cylinder)
-            else
-                Atelier.attach(t,h,"Extension",V(.24,.32,.29),C(0,-.46,t:GetAttribute("Long") and -.53 or .05),0x202129)
-            end
-        end
-        if on("grip") then Atelier.attach(t,h,"Support",V(.16,.47,.21),C(0,.026,-1.13),0x22232b) end
-        local muzzle=t:FindFirstChild("Muzzle",true)
-        if on("brake") and muzzle then Atelier.attach(t,h,"Brake",V(.29,.19,.19),C(muzzle.Position)*CFrame.Angles(0,math.pi/2,0),0x646571,Enum.PartType.Cylinder) end
-        if on("ice") or on("copper") then
-            for _,b in ipairs(t:GetChildren()) do if b:IsA("BasePart") and b~=h and b.Size.Magnitude>.46 then
-                b.Color=on("ice") and Color3.fromRGB(182,207,225) or Color3.fromRGB(194,115,74)
-                b.Material=Enum.Material.Metal
-            end end
-        end
-    end
-    Atelier.sync(t,Atelier.rounds(pr,k,w))
-    return t
-end
-function Atelier.reload(p,t)
-    local pr=profile[p] local k=t:GetAttribute("Kind")
-    if not pr or WEAPONS[k].melee or t:GetAttribute("LoadingUntil") then return end
-    local w=Atelier.tune(pr,k) local r=Atelier.rounds(pr,k,w)
-    if r.clip>=w.mag or r.stock<=0 then return end
-    local finish=workspace:GetServerTimeNow()+w.reload
-    t:SetAttribute("LoadingUntil",finish)
-    local con
-    con=t.AncestryChanged:Connect(function()
-        if t.Parent~=p.Character then con:Disconnect() t:SetAttribute("LoadingUntil",nil) end
-    end)
-    task.delay(w.reload,function()
-        con:Disconnect()
-        if t:GetAttribute("LoadingUntil")~=finish then return end
-        t:SetAttribute("LoadingUntil",nil)
-        if not t.Parent or t.Parent~=p.Character or profile[p]~=pr or not p:GetAttribute("OnFoot") then return end
-        local n=math.min(w.mag-r.clip,r.stock,w.shells and 1 or w.mag)
-        if n>0 then
-            r.clip+=n r.stock-=n Atelier.sync(t,r) Atelier.changed(p,pr)
-            if w.shells then Atelier.reload(p,t) end
-        end
-    end)
-end
-function Atelier.use(p,t,k,w,now)
-    local pr=profile[p]
-    if not pr then return false end
-    if w.melee then return true end
-    local r=Atelier.rounds(pr,k,w)
-    if r.clip<=0 then Atelier.reload(p,t) return false end
-    if t:GetAttribute("LoadingUntil") and not w.shells then return false end
-    local hot=math.max(0,(t:GetAttribute("Temp") or 0)-(now-(t:GetAttribute("TempAt") or now))*w.cool)
-    if hot>=1 or now<(t:GetAttribute("LockUntil") or 0) then return false end
-    hot+=w.heat
-    t:SetAttribute("TempAt",now) t:SetAttribute("Temp",hot)
-    if hot>=1 then t:SetAttribute("LockUntil",now+1.5) end
-    t:SetAttribute("LoadingUntil",nil)
-    r.clip-=1 Atelier.sync(t,r) Atelier.changed(p,pr)
-    if r.clip==0 then Atelier.reload(p,t) end
-    return true
-end
-local function fitMods(tool,kind,p)
-    local pr=p and profile[p]
-    if not pr or not tool then return tool end
-    local muzzle=tool:FindFirstChild("Muzzle",true)
-    local handle=tool:FindFirstChild("Handle")
-    local function own(m) return Atelier.active(pr,kind,m) end
-    if own("scope") then tool:SetAttribute("Scope",true) end
-    if own("suppressor") and muzzle and handle then
-        tool:SetAttribute("Kick",(tool:GetAttribute("Kick") or .02)*.7) tool:SetAttribute("Suppressed",true)
-        local can=Instance.new("Part") can.Name="Suppressor" can.Shape=Enum.PartType.Cylinder
-        can.Size=Vector3.new(.75,.17,.17) can.Color=Color3.fromRGB(28,28,30) can.Material=Enum.Material.Metal
-        can.CanCollide=false can.CanQuery=false can.Massless=true
-        can.CFrame=handle.CFrame*CFrame.new(muzzle.Position+Vector3.new(0,0,-.36))*CFrame.Angles(0,math.pi/2,0)
-        local w=Instance.new("WeldConstraint") w.Part0=handle w.Part1=can w.Parent=can can.Parent=tool
-        muzzle.Position=muzzle.Position+Vector3.new(0,0,-.75)
-    end
-    if own("scope") and handle and muzzle then
-        local tube=Instance.new("Part") tube.Name="Scope" tube.Shape=Enum.PartType.Cylinder
-        tube.Size=Vector3.new(.9,.16,.16) tube.Color=Color3.fromRGB(20,20,22) tube.Material=Enum.Material.Metal
-        tube.CanCollide=false tube.CanQuery=false tube.Massless=true
-        tube.CFrame=handle.CFrame*CFrame.new(0,muzzle.Position.Y+.22,muzzle.Position.Z*.45)*CFrame.Angles(0,math.pi/2,0)
-        local w=Instance.new("WeldConstraint") w.Part0=handle w.Part1=tube w.Parent=tube tube.Parent=tool
-    end
-    return tool
-end
-local function baseGun(kind,p)
-    if not WEAPONS[kind].asset then return Atelier.build(kind) end
-    local kitTool=kitGun(kind)
-    if kitTool then return kitTool end
+local function gun(kind)
     if kind=="pistol" then return tag(pistol(),"pistol") end
-    if WEAPONS[kind] and (WEAPONS[kind].melee or WEAPONS[kind].taser or not ({smg=1,shotgun=1,rifle=1,ak=1})[kind]) then
-        -- Model not loaded yet: a plain stand-in keeps the weapon usable.
-        local t=tag(pistol(),kind) t.Name="NYD_"..kind return t
-    end
     local tool=Instance.new("Tool")
     tool.Name="NYD_"..kind tool.CanBeDropped=false tool.ToolTip=WEAPONS[kind].title tool.RequiresHandle=true
     tool.Grip=CFrame.new(0,-.05,.18)*CFrame.Angles(math.rad(-8),0,0)
@@ -12369,28 +10875,16 @@ local function baseGun(kind,p)
     local flash=Instance.new("PointLight") flash.Name="Flash" flash.Color=Color3.fromRGB(255,190,110) flash.Range=16 flash.Brightness=0 flash.Parent=barrel
     return tag(tool,kind)
 end
-local function gun(kind,p)
-    local t=baseGun(kind,p)
-    if not p then return t end
-    return Atelier.bind(fitMods(t,kind,p),p,kind)
-end
 local function giveWeapon(p,kind)
     local backpack=p:FindFirstChild("Backpack")
     local c=p.Character
     if not backpack then return end
     for _,t in ipairs(backpack:GetChildren()) do if t:GetAttribute("Kind")==kind then return end end
     if c then for _,t in ipairs(c:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==kind then return end end end
-    gun(kind,p).Parent=backpack
+    gun(kind).Parent=backpack
 end
 local function arm(p,character)
-    if p.Character~=character then return end
-    p:SetAttribute("InStore",false)
-    p:SetAttribute("InApartment",false)
-    p:SetAttribute("Armor",0)
     local backpack=p:WaitForChild("Backpack",10)
-    while p.Parent and p.Character==character and not profile[p] do task.wait(.1) end
-    if not p.Parent or p.Character~=character then return end
-    Atelier.style(profile[p],character)
     if backpack then
         for _,kind in ipairs(ORDER) do
             local pr=profile[p]
@@ -12401,7 +10895,12 @@ local function arm(p,character)
     if h then
         h.BreakJointsOnDeath=false
         h.Died:Connect(function() if p:GetAttribute("OnFoot") then bust(p,"wasted") end end)
-
+        -- Body armour is extra health above 100: hits strip it first, so it also saves you from a lethal shot.
+        h.HealthChanged:Connect(function(now)
+            local armor=math.max(0,math.floor(now-100))
+            if (p:GetAttribute("Armor") or 0)~=armor then p:SetAttribute("Armor",armor) end
+            if armor==0 and h.MaxHealth>100 and now<=100 then h.MaxHealth=100 end
+        end)
     end
 end
 local function hooked(p)
@@ -12414,7 +10913,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) carAt[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil end)
 local Wanted={}
 function Wanted.add(p,n,reason) if typeof(p)=="Instance" and p:IsA("Player") then setStars(p,stars(p)+(tonumber(n) or 1)) return stars(p) end end
 function Wanted.get(p) return stars(p) end
@@ -12437,55 +10936,32 @@ task.spawn(function()
     end
 end)
 local Cops={}
--- Test the driver door, passenger door and rear clearance in car-local space.
-function Atelier.exitPoint(car,yaw,clear)
-    local frame=CFrame.new(car)*CFrame.Angles(0,-yaw,0)
-    for _,offset in ipairs({Vector3.new(-6.8,0,0),Vector3.new(6.8,0,0),Vector3.new(0,0,11.8)}) do
-        local pos=frame*offset
-        local floor=clear(pos)
-        if floor then return CFrame.new(pos.X,floor+3.45,pos.Z)*frame.Rotation end
-    end
-end
+local earnWindow={}
 footRemote.OnServerEvent:Connect(function(p,op,arg)
     local root,h=rootOf(p)
     if op=="exit" then
-        if not profile[p] then footRemote:FireClient(p,"note","ЗАГРУЖАЕМ ПРОФИЛЬ") return end
-        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
         if p:GetAttribute("OnFoot") or not car or not root or not h or h.Health<=0 or (p:GetAttribute("ShopVisit") or 0)~=0 then return end
-        local ray=RaycastParams.new() ray.FilterDescendantsInstances={p.Character} ray.RespectCanCollide=true
-        local near=OverlapParams.new() near.FilterDescendantsInstances={p.Character} near.RespectCanCollide=true near.MaxParts=1
-        local spot=Atelier.exitPoint(car,carBearing[p] or 0,function(pos)
-            local ground=workspace:Raycast(pos+Vector3.new(0,3,0),Vector3.new(0,-8,0),ray)
-            if not ground or ground.Normal.Y<.7 or math.abs(ground.Position.Y-car.Y)>2 then return end
-            local cf=CFrame.new(ground.Position+Vector3.new(0,3.15,0))
-            if #workspace:GetPartBoundsInBox(cf,Vector3.new(3,5.6,3),near)==0 then return ground.Position.Y end
-        end)
-        if not spot then
-            footRemote:FireClient(p,"note","НЕТ МЕСТА ДЛЯ ВЫХОДА  •  ПЕРЕСТАВЬТЕ МАШИНУ")
-            return
-        end
         root.Anchored=false
-        root.CFrame=spot
+        root.CFrame=CFrame.new(car+Vector3.new(0,4,0))*CFrame.new(-7,0,0)
         root.AssemblyLinearVelocity=Vector3.zero
         h.WalkSpeed=16
         p:SetAttribute("OnFoot",true)
     elseif op=="enter" then
-        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
         if not p:GetAttribute("OnFoot") or not root or not car then return end
         if (root.Position-car).Magnitude>22 then return end
         toCar(p)
     elseif op=="seen" then Wanted.seen(p)
-    elseif op=="repair" and not p:GetAttribute("OnFoot") then p:SetAttribute("CarHealth",100)
+    elseif op=="repair" then p:SetAttribute("CarHealth",100)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
-        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>20 then return end
+        if not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>20 then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg)
         toCar(p)
     elseif op=="hitbycar" and type(arg)=="number" and arg==arg then
-        if not p:GetAttribute("OnFoot") or not h or os.clock()-(collisionAt[p] or 0)<1 then return end
-        collisionAt[p]=os.clock()
-        R.damagePlayer(p,h,math.floor(math.clamp(arg*.5,8,70)+.5))
+        if not p:GetAttribute("OnFoot") or not h or os.clock()-(bustAt[p.UserId] or 0)<1 then return end
+        bustAt[p.UserId]=os.clock()
+        h:TakeDamage(math.clamp(arg*.5,8,70))
     elseif op=="earn" and type(arg)=="number" and arg==arg then
         -- Driving score pays out: $1 per 10 points, at most $900 a minute.
         local w=earnWindow[p]
@@ -12496,121 +10972,30 @@ footRemote.OnServerEvent:Connect(function(p,op,arg)
         if dollars>0 then w.sum+=dollars Economy.add(p,dollars,"driving") end
     elseif op=="deploy" and typeof(arg)=="Vector3" then Cops.deploy(p,arg)
     elseif op=="runover" and typeof(arg)=="Instance" then Cops.runover(p,arg)
-
+    elseif op=="bust" then
+        if stars(p)>0 then bust(p,"busted") end
     end
 end)
-function Atelier.launch(p,c,w,origin,dir,params)
-    local pos=origin local v=dir*w.arc
-    if w.arc==68 then v+=Vector3.new(0,20,0) end
-    local time=0 local dist=0
-    local orb=Instance.new("Part") orb.Name="NYDArc" orb.Shape=Enum.PartType.Ball
-    orb.Size=Vector3.new(.36,.36,.36) orb.Color=Color3.fromRGB(254,182,89) orb.Material=Enum.Material.Neon
-    orb.CanCollide=false orb.CanTouch=false orb.CanQuery=false orb.Anchored=true orb.Position=pos orb.Parent=workspace
-    game:GetService("Debris"):AddItem(orb,5)
-    -- R48: launch report for every listener (rocket, grenade launcher, thrown grenade)
-    do
-        local holder=Instance.new("Part") holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.CanTouch=false
-        holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2) holder.Position=origin holder.Parent=workspace
-        local s=Instance.new("Sound")
-        s.SoundId="rbxassetid://"..(w.arc==218 and "2853035419" or w.arc==68 and "132176641904643" or w.arc==115 and "86519281078679" or "124807383431117")
-        s.Volume=w.arc==68 and .8 or 1.6 s.RollOffMinDistance=16 s.RollOffMaxDistance=900 s.Parent=holder s:Play()
-        game:GetService("Debris"):AddItem(holder,4)
-    end
-    if stars(p)==0 then Wanted.add(p,1,"shots") end
-    shotEvent:Fire(p,origin,nil,origin+dir*6)
-    task.spawn(function()
-        while time<3 and dist<w.range do
-            local dt=math.min(.1,task.wait(.033))
-            local d=(v-Vector3.new(0,.5*w.drop*dt,0))*dt
-            if d.Magnitude>w.range-dist then d=d.Unit*(w.range-dist) end
-            time+=dt v-=Vector3.new(0,w.drop*dt,0) dist+=d.Magnitude
-            local hit=workspace:Raycast(pos,d,params)
-            pos=hit and hit.Position or pos+d orb.Position=pos
-            if hit then pos+=hit.Normal*.16 break end
-            if dist>=w.range-.001 then break end
-        end
-        orb:Destroy()
-        if not p.Parent or p.Character~=c then return end
-        local seen={}
-        for _,b in ipairs(workspace:GetPartBoundsInRadius(pos,w.radius)) do
-            local m=b:FindFirstAncestorOfClass("Model")
-            local h=m and m:FindFirstChildOfClass("Humanoid")
-            local r=h and m:FindFirstChild("HumanoidRootPart")
-            if r and h.Health>0 and not seen[m] and not Players:GetPlayerFromCharacter(m) then
-                seen[m]=true
-                local diff=r.Position-pos
-                local block=workspace:Raycast(pos,diff,params)
-                if (not block or block.Instance:IsDescendantOf(m)) and diff.Magnitude<w.radius then
-                    m:SetAttribute("LastHit",diff/math.max(diff.Magnitude,.1))
-                    h:TakeDamage(w.damage*(1-(diff.Magnitude/w.radius)^2))
-                    if h.Health<=0 and m:GetAttribute("Police") then Wanted.add(p,1,"cop") end
-                end
-            end
-        end
-        armsRemote:FireAllClients("blast",p.UserId,pos,w.radius)
-    end)
-end
-armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool)
-    if op~="fire" and op~="reload" then return end
+-- Shots are validated and traced on the server. No blood: grey sparks and dust only.
+armsRemote.OnServerEvent:Connect(function(p,op,origin,direction)
+    if op~="fire" or typeof(origin)~="Vector3" or typeof(direction)~="Vector3" then return end
     local c=p.Character
     local root,h=rootOf(p)
     local tool=c and c:FindFirstChildWhichIsA("Tool")
-    local k=tool and tool:GetAttribute("Kind")
-    if not (root and h and WEAPONS[k] and profile[p] and h.Health>0 and p:GetAttribute("OnFoot")) then return end
-    if tool~=requestTool then return end
-    if op=="reload" then
-        if p:GetAttribute("InStore") then return end
-        local pr=profile[p]
-        if (pr.lastRequest or -9)+.2<os.clock() then pr.lastRequest=os.clock() Atelier.reload(p,tool) end
-        return
-    end
-    if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or typeof(origin)~="Vector3" or typeof(direction)~="Vector3" then return end
-    if not ((origin-root.Position).Magnitude<=14 and direction.Magnitude>=.5 and direction.Magnitude<2) then return end
-    local now=workspace:GetServerTimeNow()
-    if now<(shotAt[p] or 0)-.025 then return end
-    local spec=Atelier.tune(profile[p],k)
-    if not Atelier.use(p,tool,k,spec,now) then return end
-    shotAt[p]=math.max(now-.018,shotAt[p] or 0)+spec.rate
-    if spec.melee then
-        -- Baton / chainsaw: everything within reach in a frontal cone.
-        local look=Vector3.new(direction.X,0,direction.Z)
-        look=look.Magnitude>.01 and look.Unit or root.CFrame.LookVector
-        local checked={}
-        for _,piece in ipairs(workspace:GetPartBoundsInRadius(root.Position,spec.range+2)) do
-            local model=piece:FindFirstAncestorOfClass("Model")
-            local m=model and model:FindFirstChildOfClass("Humanoid")
-            if not m or checked[m] then continue end
-            checked[m]=true
-            if m:IsA("Humanoid") and m.Health>0 and m.Parent~=c and not Players:GetPlayerFromCharacter(m.Parent) then
-                local r=m.Parent:FindFirstChild("HumanoidRootPart")
-                if r then
-                    local d=r.Position-root.Position
-                    if d.Magnitude<spec.range and d.Magnitude>.1 and look:Dot(Vector3.new(d.X,0,d.Z).Unit)>.45 then
-                        m.Parent:SetAttribute("LastHit",look*.8)
-                        m:TakeDamage(spec.damage)
-                        if spec.damage>=25 then m:ChangeState(Enum.HumanoidStateType.FallingDown) end
-                        if m.Health<=0 and m.Parent:GetAttribute("Police") then Wanted.add(p,1,"cop") end
-                        armsRemote:FireAllClients("melee",p.UserId,r.Position)
-                    end
-                end
-            end
-        end
-        return
-    end
+    local spec=tool and WEAPONS[tool:GetAttribute("Kind") or ""]
+    if not (root and h and spec and h.Health>0 and p:GetAttribute("OnFoot")) then return end
+    local now=os.clock()
+    if now-(shotAt[p] or 0)<spec.rate*.75 then return end
+    shotAt[p]=now
+    if (origin-root.Position).Magnitude>14 or direction.Magnitude<.5 then return end
     local params=RaycastParams.new()
     params.FilterType=Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances={c}
     local base=direction.Unit
-    local eye=root.Position+Vector3.new(0,1.45,0)
-    local occluded=workspace:Raycast(eye,origin-eye,params)
-    if occluded then origin=eye end
-    if spec.arc then Atelier.launch(p,c,spec,origin,base,params) return end
-    if ads==true then spec.spread*=.62 end
     local rng=Random.new()
-    local batch={}
     for i=1,spec.pellets do
         local dir=base
-        if spec.spread>0 then
+        if spec.pellets>1 then
             dir=(base+Vector3.new(rng:NextNumber(-1,1),rng:NextNumber(-1,1),rng:NextNumber(-1,1))*spec.spread).Unit
         end
         local result=workspace:Raycast(origin,dir*spec.range,params)
@@ -12620,38 +11005,18 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool)
         if part then
             local model=part:FindFirstAncestorOfClass("Model")
             local victim=model and model:FindFirstChildOfClass("Humanoid")
-            if victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) and spec.taser then
-                -- Taser: no damage, the target drops and twitches for four seconds.
-                struck=true
-                victim.PlatformStand=true
-                local expires=os.clock()+4
-                model:SetAttribute("Tased",expires)
-                task.delay(4,function()
-                    if victim.Parent and model:GetAttribute("Tased")==expires then
-                        victim.PlatformStand=false model:SetAttribute("Tased",nil)
-                    end
-                end)
-                if model:GetAttribute("Police") and stars(p)<2 then Wanted.add(p,1,"taser") end
-            elseif victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) then
+            if victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) then
                 local head=part.Name=="Head"
                 model:SetAttribute("LastHit",dir*(spec.pellets>1 and .7 or 1))
                 victim:TakeDamage(spec.damage*(head and 2.6 or 1))
                 struck=true
-                if victim.Health<=0 and (model:GetAttribute("Police") or model.Parent and model.Parent.Name=="MidtownPatrol") then Wanted.add(p,1,"cop") end
+                if victim.Health<=0 and (model:GetAttribute("Police") or model:IsDescendantOf(workspace:FindFirstChild("MidtownPatrol") or game)) then Wanted.add(p,1,"cop") end
             end
         end
-        batch[i]={hitPos,part~=nil,struck}
-        if i==1 then
-            if stars(p)==0 then Wanted.add(p,1,"shots") end
-            shotEvent:Fire(p,origin,part,hitPos)
-        end
+        shotEvent:Fire(p,origin,part,hitPos)
+        armsRemote:FireAllClients("shot",p.UserId,origin,hitPos,part~=nil,struck,i>1)
     end
-    if spec.taser then
-        local first=batch[1]
-        armsRemote:FireAllClients("taser",p.UserId,origin,first[1],first[2],first[3])
-    else
-        armsRemote:FireAllClients("volley",p.UserId,origin,batch,tool:GetAttribute("Suppressed")==true,tool:GetAttribute("Kind"))
-    end
+    if stars(p)==0 then Wanted.add(p,1,"shots") end
 end)
 
 -- ===== Patrol cars hand over to Astra's foot patrol (Cops module): officers step out where the car stopped =====
@@ -12978,39 +11343,6 @@ do
     end
     local function note(p,text) footRemote:FireClient(p,"note",text) end
     local function move(p,cf) local root=rootOf(p) if root and not root.Anchored then root.AssemblyLinearVelocity=Vector3.zero root.CFrame=cf end end
-    -- Outdoor boutique, independent of streamed client facades.
-    do
-        local front=CFrame.new(-10256,0,1126)
-        local function stage(x,y,z,w,h,d,c,mat,ghost)
-            return part(front*CFrame.new(x,y,z),Vector3.new(w,h,d),c,mat,{ghost=ghost})
-        end
-        local ink=rgb(24,28,40) local gold=rgb(244,194,111)
-        stage(0,5,.65,19,10,.4,ink,M.Slate)
-        stage(0,10.6,-1.7,20,.32,5,ink,M.Metal)
-        sign(stage(0,9,.2,18,2,.4,ink,M.Metal),Enum.NormalId.Front,"O R L E N   /   О Д Е Ж Д А",gold)
-        local kiosk=stage(0,3.8,0,4.6,7.6,.6,rgb(53,61,73),M.Glass)
-        sign(stage(0,4,-.37,4,1.3,.1,ink,M.Metal),Enum.NormalId.Front,"ПРИМЕРКА",gold)
-        for _,q in ipairs({-1,1}) do
-            stage(q*5.8,1,-.38,6.1,2,2,rgb(184,173,149),M.Marble)
-            stage(q*5.8,7.7,-.6,6,.1,.25,gold,M.Neon,true)
-            for i=-1,1 do
-                local x=q*5.8+i*1.93
-                local col=Color3.fromHex(string.format("%06x",Atelier.styles[i+2+(q==1 and 1 or 0)].color))
-                stage(x,4.85,-.54,1.25,2.1,.69,col,M.Fabric,true)
-                for _,j in ipairs({-1,1}) do
-                    stage(x+j*.78,4.92,-.54,.32,1.8,.51,col,M.Fabric,true)
-                    stage(x+j*.33,3,-.54,.58,1.9,.61,ink,M.Fabric,true)
-                end
-                stage(x,6.39,-.54,.87,1,.85,gold,M.SmoothPlastic,true)
-            end
-        end
-        prompt(kiosk,"Купить или переодеться","ORLEN • Ателье").Triggered:Connect(function(p)
-            local r,h=rootOf(p)
-            if r and h and h.Health>0 and p:GetAttribute("OnFoot") and (r.Position-kiosk.Position).Magnitude<=10 then
-                h:UnequipTools() armsRemote:FireClient(p,"catalog")
-            end
-        end)
-    end
     -- Street front: steel door, red neon sign, barred window.
     part(doorCF*CFrame.new(0,5.2,0),Vector3.new(7.6,10.4,.6),rgb(28,28,30),M.Metal)
     local door=part(doorCF*CFrame.new(0,5,-.35),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
@@ -13062,57 +11394,62 @@ do
         end
     end)
     -- Goods: wall racks show every gun; counter displays sell them.
-    -- Wall racks: two rows of real models, handguns and melee on top, long guns below.
-    local rows={{"pistol","m1911","makarov","prism","snub","taser","grenade","baton","chainsaw"},{"smg","thompson","shotgun","saiga","rifle","ak","tigr"},{"polar","belt","tube","rocket","six"}}
-    local function waitShelf()
-        local f=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
-        local t0=os.clock()
-        while f and not f:GetAttribute("Ready") and os.clock()-t0<90 do task.wait(1) end
-    end
-    task.spawn(function()
-    waitShelf()
-    for r,list in ipairs(rows) do
-        for i,kind in ipairs(list) do
-            local show=gun(kind)
-            local m=Instance.new("Model") m.Name="Rack_"..kind
+    local goods={
+        {id="smg",x=-15,label="MP5",price=3500},
+        {id="shotgun",x=-10,label="REMINGTON 870",price=5000},
+        {id="rifle",x=-5,label="M4A1",price=9000},
+        {id="ak",x=0,label="АК-74М",price=11000},
+        {id="ammo",x=5,label="ПАТРОНЫ (ВСЕ)",price=250},
+        {id="armor",x=10,label="БРОНЕЖИЛЕТ",price=500},
+        {id="medkit",x=15,label="АПТЕЧКА",price=150},
+    }
+    for i,g in ipairs(goods) do
+        if WEAPONS[g.id] then
+            local show=gun(g.id)
+            local m=Instance.new("Model") m.Name="Rack_"..g.id
             for _,p in ipairs(show:GetChildren()) do
                 if p:IsA("BasePart") then p.Anchored=true p.CanCollide=false p.Parent=m end
             end
             m.PrimaryPart=m:FindFirstChild("Handle")
             m.Parent=model
-            local x=(i-(#list+1)/2)*(r==1 and 3.65 or r==3 and 6.3 or 4.7)
-            if m.PrimaryPart then m:PivotTo(at(x,r==1 and 10.85 or r==3 and 5.26 or 8.25,-D/2+.9)*CFrame.Angles(0,math.pi/2,0)) end
+            m:PivotTo(at(g.x*1.25,7.4,-D/2+.9)*CFrame.Angles(0,math.pi/2,0))
             show:Destroy()
         end
-    end
-    -- Everyone already in game swaps any stand-in weapons for the real models.
-    for _,p in ipairs(Players:GetPlayers()) do
-        for _,holder in ipairs({p:FindFirstChild("Backpack"),p.Character}) do
-            if holder then for _,t in ipairs(holder:GetChildren()) do
-                if t:IsA("Tool") and t:GetAttribute("Kind") and not t:GetAttribute("Real") then
-                    local kind=t:GetAttribute("Kind")
-                    if WEAPONS[kind] then
-                        local replacement=gun(kind,p)
-                        if replacement:GetAttribute("Real") and p:FindFirstChild("Backpack") then
-                            local human=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-                            local held=holder==p.Character
-                            t:Destroy() replacement.Parent=p.Backpack
-                            if held and human and human.Health>0 then human:EquipTool(replacement) end
-                        else replacement:Destroy() end
-                    end
-                end
-            end end
+        local pad=part(at(g.x,4.05,-4.2),Vector3.new(3.6,.3,2),rgb(24,24,26),M.Metal)
+        local tagPart=part(at(g.x,4.6,-3.4),Vector3.new(4.4,.9,.1),rgb(16,16,18),M.Metal,{ghost=true})
+        if g.id=="ammo" then for k=-1,1 do part(at(g.x+k*.9,4.5,-4.2),Vector3.new(.8,.6,1.4),rgb(70,80,50),M.Metal) end end
+        sign(tagPart,Enum.NormalId.Front,g.label.."  $"..tostring(g.price),rgb(255,230,160))
+        if g.id=="armor" then part(at(g.x,5.2,-4.2),Vector3.new(2,2.2,.7),rgb(40,50,40),M.Fabric)
+        elseif g.id=="medkit" then
+            local box=part(at(g.x,4.6,-4.2),Vector3.new(1.6,.9,1.2),rgb(235,235,230),M.SmoothPlastic)
+            part(at(g.x,4.6,-4.85),Vector3.new(.9,.25,.05),rgb(60,200,90),M.Neon,{ghost=true})
+            part(at(g.x,4.6,-4.86),Vector3.new(.25,.7,.05),rgb(60,200,90),M.Neon,{ghost=true})
         end
+        local buy=prompt(pad,"Купить",g.label.."  •  $"..tostring(g.price))
+        buy.MaxActivationDistance=4.5
+        buy.Triggered:Connect(function(p)
+            local pr=profile[p]
+            local root,h=rootOf(p)
+            if not pr or not root or not h then return end
+            if WEAPONS[g.id] then
+                if not pr.owned[g.id] then
+                    local result=Economy.buy(p,g.id)
+                    if result=="cash" then note(p,"НЕ ХВАТАЕТ ДЕНЕГ  •  "..g.label.." СТОИТ $"..tostring(g.price)) return end
+                    if result~=true then return end
+                end
+                giveWeapon(p,g.id)
+                note(p,g.label.." В ВАШЕМ АРСЕНАЛЕ  •  Q — СМЕНИТЬ ОРУЖИЕ")
+            else
+                if not Economy.spend(p,g.price,g.id) then note(p,"НЕ ХВАТАЕТ ДЕНЕГ") return end
+                if g.id=="ammo" then armsRemote:FireClient(p,"ammo") note(p,"ПАТРОНЫ ПОПОЛНЕНЫ")
+                elseif g.id=="armor" then
+                    local health=math.min(100,h.Health)
+                    h.MaxHealth=200 h.Health=health+100
+                    p:SetAttribute("Armor",100) note(p,"БРОНЕЖИЛЕТ НАДЕТ  •  100%")
+                else h.Health=math.max(h.Health,100) note(p,"ЗДОРОВЬЕ ВОССТАНОВЛЕНО") end
+            end
+        end)
     end
-    end)
-    -- One catalogue at the counter: the clerk's terminal opens the shop window on the client.
-    local terminal=part(at(0,4.6,-4.2),Vector3.new(2.4,1.4,.25),rgb(20,22,26),M.Metal)
-    local screen=Instance.new("SurfaceGui") screen.Face=Enum.NormalId.Front screen.LightInfluence=0 screen.Brightness=1.6
-    local st=Instance.new("TextLabel") st.Size=UDim2.fromScale(1,1) st.BackgroundColor3=rgb(30,60,40) st.TextScaled=true st.Font=Enum.Font.GothamBold
-    st.TextColor3=rgb(160,255,180) st.Text="КАТАЛОГ\nОРУЖИЯ" st.Parent=screen screen.Parent=terminal
-    local cat=prompt(terminal,"Открыть каталог","LIBERTY ARMS")
-    cat.MaxActivationDistance=8
-    cat.Triggered:Connect(function(p) if p:GetAttribute("InStore") then armsRemote:FireClient(p,"catalog") end end)
     local inner=part(at(0,5,D/2-.15),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
     local leave=prompt(inner,"Выйти на улицу","LIBERTY ARMS")
     enter.Triggered:Connect(function(p)
@@ -13120,8 +11457,6 @@ do
         local root=rootOf(p)
         if not root or (root.Position-door.Position).Magnitude>14 then return end
         if stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
-        local human=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-        if human then human:UnequipTools() end
         p:SetAttribute("InStore",true)
         move(p,at(0,3.5,D/2-4)*CFrame.Angles(0,0,0))
     end)
@@ -13132,157 +11467,31 @@ do
     end)
 end
 
--- ===== ALDERMONT MOTORS: car dealership (Claude R41) =====
--- Street front with a glass facade at the foot of the Skyline tower (lot 147); inside, a bright showroom with every car you
--- can buy on turntables (the cars themselves are drawn by each client). Buy on the spot; owned cars drive out of
--- the front door straight onto the street.
-do
-    local M=Enum.Material
-    local okM,Motors=pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Motors")) end)
-    local model=Instance.new("Model") model.Name="NYDShowroom" model.Parent=workspace
-    local doorCF=CFrame.new(-9486,0,1127.4)
-    local base=CFrame.new(-9486,420,1196)
-    local curb=Vector3.new(-9486,0,1104)
-    local function rgb(r,g,b) return Color3.fromRGB(r,g,b) end
-    local function part(cf,size,color,mat,o)
-        local p=Instance.new("Part")
-        p.Anchored=true p.CanTouch=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
-        p.Size=size p.CFrame=cf p.Color=color p.Material=mat or M.SmoothPlastic
-        if o then
-            if o.shape then p.Shape=o.shape end
-            if o.alpha then p.Transparency=o.alpha end
-            if o.ghost then p.CanCollide=false p.CanQuery=false end
-            if o.refl then p.Reflectance=o.refl end
-        end
-        p.Parent=model
-        return p
-    end
-    local function at(x,y,z) return base*CFrame.new(x,y,z) end
-    local function sign(p,face,text,color,font)
-        local g=Instance.new("SurfaceGui") g.Face=face g.LightInfluence=0 g.Brightness=2 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40
-        local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextScaled=true
-        t.Font=font or Enum.Font.GothamBlack t.Text=text t.TextColor3=color t.Parent=g
-        g.Parent=p
-        return t
-    end
-    local function prompt(p,action,object,dist)
-        local pr=Instance.new("ProximityPrompt") pr.ActionText=action pr.ObjectText=object pr.HoldDuration=.35
-        pr.MaxActivationDistance=dist or 8 pr.RequiresLineOfSight=false pr.Parent=p
-        return pr
-    end
-    local function note(p,text) footRemote:FireClient(p,"note",text) end
-    local function move(p,cf) local root=rootOf(p) if root and not root.Anchored then root.AssemblyLinearVelocity=Vector3.zero root.CFrame=cf end end
-    -- Street front: tall glass, brushed steel frame, white light box and a warm neon script.
-    local steel,ink,warm=rgb(176,182,190),rgb(18,20,26),rgb(255,214,150)
-    part(doorCF*CFrame.new(0,8,-.2),Vector3.new(40,16,.5),rgb(150,190,215),M.Glass,{alpha=.35,refl=.25})
-    for _,x in ipairs({-20,-10,0,10,20}) do part(doorCF*CFrame.new(x,8,-.5),Vector3.new(.6,16,.6),steel,M.Metal) end
-    part(doorCF*CFrame.new(0,16.3,-.5),Vector3.new(41,.8,.8),steel,M.Metal)
-    part(doorCF*CFrame.new(0,.15,-.5),Vector3.new(41,.3,.8),steel,M.Metal)
-    local box=part(doorCF*CFrame.new(0,19,-.6),Vector3.new(30,4,.6),ink,M.Metal)
-    sign(box,Enum.NormalId.Front,"ALDERMONT  MOTORS",rgb(255,255,255))
-    local script=part(doorCF*CFrame.new(0,13.6,-.9),Vector3.new(16,2.2,.2),ink,M.Metal,{ghost=true,alpha=1})
-    sign(script,Enum.NormalId.Front,"А В Т О С А Л О Н",warm,Enum.Font.GothamBold)
-    local glow=Instance.new("PointLight") glow.Color=warm glow.Range=26 glow.Brightness=1.6 glow.Parent=box
-    local door=part(doorCF*CFrame.new(11,5,-.7),Vector3.new(7,10,.3),rgb(120,150,170),M.Glass,{alpha=.25})
-    local ring=part(doorCF*CFrame.new(11,.08,-6)*CFrame.Angles(0,0,math.pi/2),Vector3.new(.15,6,6),warm,M.Neon,{shape=Enum.PartType.Cylinder,alpha=.35,ghost=true})
-    local bb=Instance.new("BillboardGui") bb.Size=UDim2.fromOffset(230,52) bb.StudsOffset=Vector3.new(0,6,0) bb.MaxDistance=280 bb.AlwaysOnTop=true
-    local bt=Instance.new("TextLabel") bt.Size=UDim2.fromScale(1,1) bt.BackgroundColor3=rgb(20,22,30) bt.BackgroundTransparency=.15
-    bt.TextColor3=warm bt.Font=Enum.Font.GothamBlack bt.TextScaled=true bt.Text="🚗  АВТОСАЛОН" bt.Parent=bb
-    local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,12) corner.Parent=bt
-    bb.Parent=ring
-    local enter=prompt(door,"Войти","ALDERMONT MOTORS  •  автосалон",9)
-    -- Showroom 96 x 60, 17 high: white marble floor, light walls, glass ceiling panels, six turntables.
-    local W,D,H=96,60,17
-    part(at(0,-.5,0),Vector3.new(W,1,D),rgb(232,232,228),M.Marble,{refl=.08})
-    part(at(0,H+.5,0),Vector3.new(W,1,D),rgb(245,245,245),M.SmoothPlastic)
-    part(at(0,H/2,D/2+.5),Vector3.new(W,H,1),rgb(214,216,220),M.SmoothPlastic)
-    part(at(0,H/2,-D/2-.5),Vector3.new(W,H,1),rgb(40,44,52),M.Glass,{alpha=.1,refl=.3})
-    part(at(-W/2-.5,H/2,0),Vector3.new(1,H,D),rgb(226,228,232),M.SmoothPlastic)
-    part(at(W/2+.5,H/2,0),Vector3.new(1,H,D),rgb(226,228,232),M.SmoothPlastic)
-    local wall=part(at(0,11,D/2-.1),Vector3.new(60,4,.2),ink,M.Metal,{ghost=true})
-    sign(wall,Enum.NormalId.Back,"ALDERMONT MOTORS  •  NEW YORK",rgb(30,32,38))
-    for _,x in ipairs({-34,-12,12,34}) do
-        local strip=part(at(x,H-.15,0),Vector3.new(2,.25,D-8),rgb(255,252,240),M.Neon,{ghost=true})
-        local l=Instance.new("SurfaceLight") l.Face=Enum.NormalId.Bottom l.Range=24 l.Brightness=2.2 l.Color=rgb(255,250,236) l.Parent=strip
-    end
-    local inner=part(at(0,3.5,-D/2+2),Vector3.new(8,7,.4),rgb(90,100,110),M.Glass,{alpha=.6})
-    local leave=prompt(inner,"Выйти на улицу","ALDERMONT MOTORS")
-    -- Turntables with price boards. Motors order: owned or not, every car sold here.
-    local stands={{-30,-8},{0,-8},{30,-8},{-30,16},{0,16},{30,16}}
-    local list={}
-    if okM and Motors then for i,s in ipairs(Motors) do if not s.hidden then list[#list+1]=i end end end
-    for k,i in ipairs(list) do
-        local pos=stands[k]
-        if not pos then break end
-        local s=Motors[i]
-        local plinth=part(at(pos[1],.35,pos[2])*CFrame.Angles(0,0,math.pi/2),Vector3.new(.7,22,22),rgb(242,242,244),M.Marble,{shape=Enum.PartType.Cylinder,refl=.1})
-        plinth:SetAttribute("ShowCar",i)
-        local rim=part(at(pos[1],.12,pos[2])*CFrame.Angles(0,0,math.pi/2),Vector3.new(.25,23.2,23.2),rgb(255,214,150),M.Neon,{shape=Enum.PartType.Cylinder,ghost=true})
-        local board=part(at(pos[1],2.2,pos[2]-12.6)*CFrame.Angles(-.35,0,0),Vector3.new(8,3,.3),ink,M.Metal)
-        local price=s.price and s.price>0 and ("$"..tostring(s.price):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","")) or "БЕСПЛАТНО"
-        sign(board,Enum.NormalId.Front,(s.title or s.name).." "..(s.series or "").."\n"..price,rgb(255,255,255),Enum.Font.GothamBold)
-        local pr=prompt(board,"Купить или выехать",(s.title or s.name).." "..(s.series or ""),10)
-        pr.Triggered:Connect(function(p)
-            if not p:GetAttribute("Showroom") then return end
-            local r=rootOf(p)
-            if not r or (r.Position-board.Position).Magnitude>14 then return end
-            local pr2=profile[p]
-            if not pr2 then return end
-            local owned=(PRICES[s.id] or 0)==0 or pr2.owned[s.id]
-            if not owned then
-                local res=Economy.buy(p,s.id)
-                if res==true then note(p,"КУПЛЕНО: "..(s.title or s.name).." "..(s.series or "").."  •  ещё раз — выехать")
-                elseif res=="cash" then note(p,"НЕ ХВАТАЕТ ДЕНЕГ: нужно "..price)
-                else note(p,"ПОКУПКА НЕ УДАЛАСЬ") end
-                return
-            end
-            p:SetAttribute("InStore",false) p:SetAttribute("Showroom",false)
-            move(p,CFrame.new(curb+Vector3.new(-4,3.5,6)))
-            footRemote:FireClient(p,"takecar",i,curb)
-        end)
-    end
-    enter.Triggered:Connect(function(p)
-        if not p:GetAttribute("OnFoot") then return end
-        local root=rootOf(p)
-        if not root or (root.Position-door.Position).Magnitude>14 then return end
-        if stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
-        local human=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-        if human then human:UnequipTools() end
-        p:SetAttribute("InStore",true) p:SetAttribute("Showroom",true)
-        move(p,at(0,3.5,-D/2+6)*CFrame.Angles(0,math.pi,0))
-    end)
-    leave.Triggered:Connect(function(p)
-        if not p:GetAttribute("Showroom") then return end
-        p:SetAttribute("InStore",false) p:SetAttribute("Showroom",false)
-        move(p,doorCF*CFrame.new(11,3.5,-5))
-    end)
-end
-
 -- ===== Roof access (Claude R37): service doors on street fronts lead up to walkable roofs =====
 do
     local ok,NY=pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Midtown")) end)
     local okR,Reg=pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Region")) end)
     if ok and okR and NY and NY.patrolLots then
         local roofs=Instance.new("Folder") roofs.Name="NYDRoofs" roofs.Parent=workspace
-        local list=NY.roofs(Reg)
+        local start=Reg.places and Reg.places[1] and Reg.places[1].start or {x=-10500,z=460}
+        local list={}
+        for i,lot in ipairs(NY.patrolLots) do
+            local x,z,angle,w,d,h=table.unpack(lot)
+            if not (Reg.byLot and Reg.byLot[i]) and i~=144 and i~=145 and i~=146 and i~=147 and h<=220 then
+                local wx=Reg.origin+x
+                list[#list+1]={i=i,dist=(wx-start.x)^2+(z-start.z)^2,t=CFrame.new(wx,0,z)*CFrame.Angles(0,angle*math.pi/2,0),w=w,d=d,h=h}
+            end
+        end
+        table.sort(list,function(a,b) return a.dist<b.dist end)
         local function make(L)
-            L.h+=1.17
             local door=Instance.new("Part")
             door.Anchored=true door.Size=Vector3.new(4.6,8,.3) door.Color=Color3.fromRGB(60,64,70) door.Material=Enum.Material.DiamondPlate
-            door.CFrame=L.t*CFrame.new(L.w/2-7,4,-6.2) door.Parent=roofs
-            local recess=Instance.new("Part")
-            recess.Size=Vector3.new(5.3,8.35,6.1) recess.Material=Enum.Material.Concrete
-            recess.Color=Color3.fromRGB(90,95,101) recess.Anchored=true
-            recess.CFrame=door.CFrame*CFrame.new(0,.14,3.2) recess.Parent=roofs
+            door.CFrame=L.t*CFrame.new(L.w/2-7,4,-.45) door.Parent=roofs
             local sign=Instance.new("SurfaceGui") sign.Face=Enum.NormalId.Front sign.LightInfluence=0
             local t=Instance.new("TextLabel") t.Size=UDim2.new(1,0,.22,0) t.BackgroundColor3=Color3.fromRGB(30,120,70) t.TextScaled=true
             t.Font=Enum.Font.GothamBold t.TextColor3=Color3.new(1,1,1) t.Text="НА КРЫШУ" t.Parent=sign sign.Parent=door
             local up=Instance.new("ProximityPrompt") up.ActionText="Подняться на крышу" up.ObjectText="Служебная лестница"
             up.HoldDuration=.4 up.MaxActivationDistance=8 up.RequiresLineOfSight=false up.Parent=door
-            local slab=Instance.new("Part")
-            slab.Name="RoofDeck" slab.Size=Vector3.new(L.w,.35,L.d)
-            slab.Material=Enum.Material.Concrete slab.Color=Color3.fromRGB(105,107,115)
-            slab.Anchored=true slab.CFrame=L.t*CFrame.new(0,L.h-.14,L.d/2) slab.Parent=roofs
             local hut=Instance.new("Part")
             hut.Anchored=true hut.Size=Vector3.new(7,8,6) hut.Color=Color3.fromRGB(150,146,138) hut.Material=Enum.Material.Concrete
             hut.CFrame=L.t*CFrame.new(L.w/2-9,L.h+4,8) hut.Parent=roofs
@@ -13292,7 +11501,7 @@ do
             local down=Instance.new("ProximityPrompt") down.ActionText="Спуститься" down.ObjectText="Служебная лестница"
             down.HoldDuration=.3 down.MaxActivationDistance=8 down.RequiresLineOfSight=false down.Parent=exit
             -- Low parapet so the roof edge reads clearly (the roof itself is the building's collision top).
-            for _,e in ipairs({{0,L.d,L.w,.6},{0,0,L.w,.6},{-L.w/2,L.d/2,.6,L.d},{L.w/2,L.d/2,.6,L.d}}) do
+            for _,e in ipairs({{0,L.d,L.w,.6},{0,0,L.w,.6}}) do
                 local wall=Instance.new("Part") wall.Anchored=true wall.Size=Vector3.new(e[3],2.2,e[4])
                 wall.Color=Color3.fromRGB(120,116,110) wall.Material=Enum.Material.Concrete
                 wall.CFrame=L.t*CFrame.new(0,L.h+1.1,e[2]) wall.Parent=roofs
@@ -13301,143 +11510,17 @@ do
                 local root=rootOf(p)
                 if not p:GetAttribute("OnFoot") or not root or (root.Position-door.Position).Magnitude>12 then return end
                 root.AssemblyLinearVelocity=Vector3.zero
-                root.CFrame=hut.CFrame*CFrame.new(0,0,-6.5)*CFrame.Angles(0,math.pi,0)
+                root.CFrame=hut.CFrame*CFrame.new(0,0,-6)*CFrame.Angles(0,math.pi,0)
             end)
             down.Triggered:Connect(function(p)
                 local root=rootOf(p)
                 if not root or (root.Position-exit.Position).Magnitude>12 then return end
                 root.AssemblyLinearVelocity=Vector3.zero
-                root.CFrame=door.CFrame*CFrame.new(0,0,-3.6)*CFrame.Angles(0,math.pi,0)
+                root.CFrame=door.CFrame*CFrame.new(0,0,-4)*CFrame.Angles(0,math.pi,0)
             end)
         end
-        for k=1,math.min(28,#list) do pcall(make,list[k]) end
+        for k=1,math.min(16,#list) do pcall(make,list[k]) end
     end
-end
-
--- Kiosk transactions. Catalogues are generated only on demand.
-_G.NYDWeapons=WEAPONS
-do
-local A=Atelier
-local aid={{id="vest",title="Лёгкая защита • 50",price=280,armor=50},{id="armor",title="Бронежилет • 100",price=500,armor=100},{id="medkit",title="Аптечка",price=150}}
-local function location(p)
-    local r,h=rootOf(p)
-    if not r or not h or h.Health<=0 or not p:GetAttribute("OnFoot") then return end
-    if p:GetAttribute("InStore") and (r.Position-Vector3.new(-10287,424,1159.8)).Magnitude<=13 then return "arms",h end
-    if (r.Position-Vector3.new(-10256,4,1126)).Magnitude<=11 then return "look",h end
-end
-local function pack(pr,k,w,full)
-    local r=A.rounds(pr,k,w)
-    local n=math.min(math.max(0,w.limit-r.stock),full and w.limit or w.pack)
-    return n,n*w.cost
-end
-local function owns(pr,k) return k=="pistol" or pr.owned[k]==true end
-function _G.NYDCatalog(p)
-    local pr=profile[p] local mode=location(p)
-    if not mode or not pr then return end
-    local out={mode=mode,cash=pr.cash,items={},temporary=pr.readOnly,armor=p:GetAttribute("Armor") or 0}
-    if mode=="look" then
-        for _,s in ipairs(A.styles) do
-            local item=table.clone(s)
-            item.owned=pr.owned[s.id]==true item.active=pr.gear[s.slot]==s.id
-            table.insert(out.items,item)
-        end
-        return out
-    end
-    for _,a in ipairs(aid) do
-        table.insert(out.items,{id=a.id,title=a.title,price=a.price,group="Снаряжение",supply=true,armor=a.armor})
-    end
-    for _,k in ipairs(ORDER) do
-        local w=A.tune(pr,k)
-        local e={id=k,title=w.title,price=w.price or 0,owned=owns(pr,k),mods={},damage=w.damage,mag=w.mag,rate=w.rate,reload=w.reload,
-            range=w.range,kick=w.kick,spread=w.spread,pellets=w.pellets,shells=w.shells,group=w.arc and "Спецсерия" or w.melee and "Ближний бой" or w.auto and "Автоматическое" or "Оружие"}
-        table.insert(out.items,e)
-        if w.melee or not e.owned then continue end
-        local r=A.rounds(pr,k,w)
-        e.clip=r.clip e.stock=r.stock e.limit=w.limit
-        for _,full in ipairs({false,true}) do
-            local n,price=pack(pr,k,w,full)
-            if n>0 and (not full or n>w.pack) then
-                table.insert(e.mods,{id=(full and "fill_" or "pack_")..k,title=(full and "До полного запаса" or "Упаковка").."  +"..n,price=price,desc="Запас "..r.stock.." / "..w.limit})
-            end
-        end
-        for _,m in ipairs(A.mods) do
-            local id="mod_"..k.."_"..m.m
-            if A.map[id] then
-                local title,desc=m.title,m.desc
-                if m.slot=="feed" then
-                    title=(k=="saiga" and "Барабан" or "Магазин").." • "..(m.m=="heavy" and 20 or A.ext[k])
-                    local preview={gear=table.clone(pr.gear),owned=table.clone(pr.owned)}
-                    preview.owned[id]=true preview.gear[k..m.slot]=id
-                    desc=string.format("Перезарядка %.2f с",A.tune(preview,k).reload)
-                end
-                table.insert(e.mods,{id=id,title=title,price=m.price,desc=desc,owned=pr.owned[id]==true,active=A.active(pr,k,m.m)})
-            end
-        end
-    end
-    return out
-end
-local function buy(p,pr,id)
-    if pr.owned[id] then return true end
-    if not Economy.spend(p,PRICES[id],id) then return false end
-    pr.owned[id]=true publish(p) return true
-end
-local function toolFor(p,k)
-    for _,holder in ipairs({p.Character,p:FindFirstChild("Backpack")}) do
-        for _,t in ipairs(holder:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==k then return t end end
-    end
-end
-function _G.NYDArmsBuy(p,id)
-    local mode,h=location(p) local pr=profile[p]
-    if not mode or not pr or #id>48 then return "away" end
-    if os.clock()<(pr.debounce or 0) then return "wait" end
-    pr.debounce=os.clock()+.18
-    if mode=="look" then
-        for _,s in ipairs(A.styles) do
-            if s.id==id then
-                if not buy(p,pr,id) then return "cash" end
-                if pr.gear[s.slot]==id then pr.gear[s.slot]=nil else pr.gear[s.slot]=id end
-                A.changed(p,pr) A.style(pr,p.Character) return true
-            end
-        end
-        return "error"
-    end
-    for _,a in ipairs(aid) do
-        if id==a.id then
-            local current=p:GetAttribute("Armor") or 0
-            if (a.armor and current>=a.armor) or (not a.armor and h.Health>=100) then return "full" end
-            if not Economy.spend(p,a.price,id) then return "cash" end
-            if a.armor then p:SetAttribute("Armor",a.armor)
-            else h.Health=100 end
-            return true
-        end
-    end
-    local op,k=id:match("^(%a+)_(%w+)$")
-    if (op=="pack" or op=="fill") and WEAPONS[k] and not WEAPONS[k].melee and owns(pr,k) then
-        local w=A.tune(pr,k) local n,cost=pack(pr,k,w,op=="fill")
-        if n<1 then return "full" end
-        if not Economy.spend(p,cost,id) then return "cash" end
-        local r=A.rounds(pr,k,w) r.stock+=n
-        local t=toolFor(p,k) if t then A.sync(t,r) end
-        return true
-    end
-    if A.map[id] then
-        local kind=id:match("^mod_(%w+)_")
-        if not owns(pr,kind) then return "gun" end
-        if not buy(p,pr,id) then return "cash" end
-        local slot=kind..A.map[id].slot
-        if pr.gear[slot]==id then pr.gear[slot]=nil else pr.gear[slot]=id end
-        A.changed(p,pr)
-        local t=toolFor(p,kind)
-        if t then t:Destroy() end
-        A.rounds(pr,kind,A.tune(pr,kind))
-        giveWeapon(p,kind)
-        return true
-    elseif WEAPONS[id] then
-        if not owns(pr,id) and not buy(p,pr,id) then return "cash" end
-        giveWeapon(p,id) return true
-    end
-    return "error"
-end
 end
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
@@ -14569,13 +12652,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R48" versionTag.Parent=hud
+versionTag.Text="NYD R48b" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R48"
+        local s="NYD R48b"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
