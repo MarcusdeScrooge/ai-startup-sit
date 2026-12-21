@@ -12,6 +12,10 @@ def by_name(rules,default=None,dropping=('logo','emblem','badge','shadow','invis
         return default
     return cls
 CARS={
+ 'demon':dict(steer=r'movsteer|int_steer',length=17.9,classify=by_name([(r'light_front|vehiclelights_glow',"L"),(r'light_rear|lights_tail|bump_rear_ok_SUB2',"R"),(r'light_sides|light_ok',"A"),
+     (r'^Scene_-_Root',"T"),(r'^shader_niche_gamma|^amdb11|^\.054 ',"M"),(r'^Glass\.012',"G"),
+     (r'plastic_int|grey_int_env|^clotch|^interior|^stitch|gauges|^lcd|rpm_lights|red_gauge|WarningLights|^decal|stickers|Glass_int|^\.05[235678] |INT_Plastic|1metal_gray|^black\.004|Material_32|^demon\.|EXT_bulons',"I"),
+     (r'^engine',"E"),(r'EXT_Mechanics',"U"),(r'^Chrome|^Mirror',"C"),(r'^Body_Paint',"P")],'K'),waist=2.9,lod_drop=r'^engine|engine_ok'),
  'gclass_c':dict(steer=r'steeringwheel_AMG',length=16.6,classify=by_name([(r'^Scene_-_Root',"T"),(r'^AMG_wheels',"M"),(r'G-class_glass',"G"),(r'nlightsf20|G-class_foglights',"L"),(r'G-class_taillight',"R"),
      (r'G-class_license_light',"X"),(r'brabus_dash|leather|seat_plastic|speedo|^red_b|^carbon|door_plastic|G900_rocket',"I"),(r'^gt_34',None),(r'gavril|trucks_mechanical|vehicle_generic',"E"),
      (r'G-class_underbody',"U"),(r'AMG_silver|radiator_silver|exhausts_silver',"C"),(r'^bodypaint',"P")],'K'),waist=3.1,exhaust_src=r'^exhausts_silver',lod_drop=r'engbay|engine_v8|vehicle_generic|trucks_mechanical|gavril'),

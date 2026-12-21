@@ -4,7 +4,7 @@ local RS=game:GetService("ReplicatedStorage")
 local root=RS:WaitForChild("Apex")
 local L=game:GetService("Lighting")
 print("lighting","envSpec",L.EnvironmentSpecularScale,"envDiff",L.EnvironmentDiffuseScale,"sky",tostring(L:FindFirstChildOfClass("Sky")))
-local ids={challenger_v3=87263156132839,civic_v3=111275054559178,corolla_t3=118991219794940,e46_v3=94323425542160,eurovan_t3=125655755023950,gclass_t3=103796266598848,gclass_v3=136804253109360,gourami_t3=96279811581532,police_t3=113263520012904,porsche911_v3=125355659007549,sprinter_t3=139563022201854,taxi_t3=129003639980528,wraith_v3=119256114526431}
+local ids={challenger_v3=130524535217089,civic_v3=111275054559178,corolla_t3=118991219794940,e46_v3=94323425542160,eurovan_t3=125655755023950,gclass_t3=103796266598848,gclass_v3=136804253109360,gourami_t3=96279811581532,police_t3=113263520012904,porsche911_v3=125355659007549,sprinter_t3=139563022201854,taxi_t3=129003639980528,wraith_v3=119256114526431}
 local shelf=RS:FindFirstChild("NYDAssets") or Instance.new("Folder") shelf.Name="NYDAssets" shelf.Parent=RS
 local insert=game:GetService("InsertService")
 local t0=os.clock()
@@ -35,7 +35,7 @@ for _,s in ipairs(Motors) do
     local tb=os.clock()-t1
     local skin=rig.skin
     if not (rig.kit and rig.kit.v3) then print("NO V3",s.name) return end
-    local textured=0 for _,k in ipairs(skin.parts) do if k.part:IsA("MeshPart") and k.part.TextureID~="" then textured+=1 end end
+    local textured,lens,lamps=0,0,0 for _,k in ipairs(skin.parts) do if k.part:IsA("MeshPart") and k.part.TextureID~="" then textured+=1 if k.e.cat=="L" or k.e.cat=="R" then lamps+=1 end end if k.e.cat=="J" then lens+=1 assert(k.part.Material==Enum.Material.Glass,"lens material") end end
     local v=D.start({x=0,y=0,z=0,yaw=0}) v.speed=40
     D.impact(v,52,.35,1,"wall")
     local t2=os.clock() rig:crush(v,D) local tc=os.clock()-t2
@@ -58,7 +58,7 @@ for _,s in ipairs(Motors) do
     local t3=os.clock() rig:crush(v2,D) local th=os.clock()-t3
     local heavy=helm..string.format(" heavy f%.2f glass1 %s airbags %d torn %s",v2.front or 0,tostring(dm.glass[1]),count(rig.body,"Part","Airbag"),
       (function() local t={} for k in pairs(skin.torn) do t[#t+1]=k end table.sort(t) return table.concat(t,",") end)())
-    print(string.format("%-9s %-13s build %.2fs crash %.0f/%.0f ms bones %d textured %d | %s | %s",s.name,rig.kit.name,tb,tc*1000,th*1000,#skin.bones,textured,mild,heavy))
+    print(string.format("%-9s %-13s build %.2fs crash %.0f/%.0f ms bones %d textured %d lamps %d lenses %d | %s | %s",s.name,rig.kit.name,tb,tc*1000,th*1000,#skin.bones,textured,lamps,lens,mild,heavy))
     rig.body:Destroy() if rig.steer then rig.steer:Destroy() end if rig.shadow then rig.shadow:Destroy() end
     for _,w in ipairs(rig.wheels or {}) do if w.model then w.model:Destroy() end end
   end)

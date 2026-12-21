@@ -10,7 +10,8 @@ Models were optimised (textures reduced, meshes split for Roblox); no endorsemen
 - "Brownstone Building Set - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/b15e6344acd844eabc823e1cc8332574
 - "Honda Civic Type R -98 (Free Asset)" by tiedtke — https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a
 - "BMW M3 e92 [stance]" by BlackSnow02 — https://sketchfab.com/3d-models/c35a14d811b042d792a6da69381f7f80
-- "( FREE ) Dodge Challenger SRT" by SDC PERFORMANCE — https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa
+- "Dodge Demon SRT" by BlackSnow02 — https://sketchfab.com/3d-models/e8f7f67e765c44938edf9bb37d5c4fbc, CC BY 4.0 (LYNX / DUSKETT FURY 62, с R47)
+- "( FREE ) Dodge Challenger SRT" by SDC PERFORMANCE — https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa (до R47)
 - "2015 - Porsche 911 Carrera S | Mid-Poly" by chiwei2333 — https://sketchfab.com/3d-models/4cef7c1e22ab40fd937507eae9a62cd8
 
 In game the player cars carry fictional names: KANZO TYPE-R (Civic model), BRAUNHOF E9 M (M3 model), RAMPART SRV 6.2 (Challenger model),

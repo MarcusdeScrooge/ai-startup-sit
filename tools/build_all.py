@@ -48,7 +48,7 @@ ENGINE={'porsche911':'rear'}
 S='/home/claude/simp/'
 SRCFILE={('bmw_e46gtr','full'):S+'bmw_e46gtr_hi.glb',('civic','full'):S+'civic_lo.glb',('challenger','full'):S+'challenger_hi.glb',('porsche911','full'):S+'porsche911_lo.glb',
   ('crownvic_taxi','lod'):S+'crownvic_taxi_lo.glb',('crownvic_police','lod'):S+'crownvic_police_lo.glb',('sprinter','lod'):S+'sprinter_lo.glb',('eurovan','lod'):S+'eurovan_lo.glb',
-  ('corolla','lod'):S+'corolla_xlo.glb',('gourami','lod'):S+'gourami_xlo.glb',('gclass_a','lod'):S+'gclass_a_s30.glb',('gclass_a','full'):S+'gclass_a_s30.glb',('gclass_c','full'):S+'gclass_c_n10.glb',('gclass_c','lod'):S+'gclass_c_t04.glb'}
+  ('corolla','lod'):S+'corolla_xlo.glb',('gourami','lod'):S+'gourami_xlo.glb',('gclass_a','lod'):S+'gclass_a_s30.glb',('gclass_a','full'):S+'gclass_a_s30.glb',('gclass_c','full'):S+'gclass_c_n10.glb',('gclass_c','lod'):S+'gclass_c_t04.glb',('demon','full'):S+'demon_m1.glb',('demon','lod'):S+'demon_m2.glb'}
 DOORS={'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
 if __name__=='__main__':
     for a in sys.argv[1:]:
