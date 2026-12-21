@@ -26,6 +26,7 @@ jobs:
           ls -la /tmp/src/cand
           npm install -g @gltf-transform/cli@4 >/dev/null 2>&1 || npm install -g @gltf-transform/cli >/dev/null
           gltf-transform --version
+          mkdir -p /tmp/sm && cp .github/tools/simp_mat.mjs /tmp/sm/ && cd /tmp/sm && npm init -y >/dev/null && npm install @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer >/dev/null 2>&1 && echo per-material ready
       - name: Simplify
         run: |
           python3 - <<'PY'
@@ -37,6 +38,11 @@ jobs:
               w = f"/tmp/out/{name}_weld.glb"
               subprocess.run(["gltf-transform", "weld", src, w], check=True)
               for lv in levels:
+                  if isinstance(lv[1], dict):
+                      out = f"/tmp/out/{name}_{lv[0]}.glb"
+                      r = subprocess.run(["node", "/tmp/sm/simp_mat.mjs", src, out, json.dumps(lv[1]["rules"])], capture_output=True, text=True)
+                      print(name, lv[0], r.returncode, (r.stdout + r.stderr)[-400:].replace("\n", " | "))
+                      continue
                   tag, ratio, err = lv[:3]; lock = not (len(lv) > 3 and lv[3] == "nolock")
                   out = f"/tmp/out/{name}_{tag}.glb"
                   r = subprocess.run(["gltf-transform", "simplify", w, out, "--ratio", str(ratio), "--error", str(err)] + (["--lock-border"] if lock else []), capture_output=True, text=True)

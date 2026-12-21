@@ -1,16 +1,88 @@
 {
  "demon": [
   [
-   "n10",
-   0.1,
-   0.02,
-   "nolock"
+   "m1",
+   {
+    "rules": [
+     [
+      "shader_niche_gamma|amdb11",
+      0.12,
+      0.02
+     ],
+     [
+      "Scene_-_Root",
+      0.15,
+      0.02
+     ],
+     [
+      "Demon_Badge",
+      0.02,
+      0.2
+     ],
+     [
+      "engine",
+      0.2,
+      0.03
+     ],
+     [
+      "plastic_int|grey_int_env|clotch|interior|stitch",
+      0.25,
+      0.01
+     ],
+     [
+      "Body_Paint|Glass",
+      0.7,
+      0.0015
+     ],
+     [
+      "",
+      0.35,
+      0.008
+     ]
+    ]
+   }
   ],
   [
-   "t04",
-   0.04,
-   0.08,
-   "nolock"
+   "m2",
+   {
+    "rules": [
+     [
+      "shader_niche_gamma|amdb11",
+      0.05,
+      0.05
+     ],
+     [
+      "Scene_-_Root",
+      0.06,
+      0.05
+     ],
+     [
+      "Demon_Badge",
+      0.02,
+      0.2
+     ],
+     [
+      "engine",
+      0.05,
+      0.1
+     ],
+     [
+      "plastic_int|grey_int_env|clotch|interior|stitch",
+      0.08,
+      0.05
+     ],
+     [
+      "Body_Paint|Glass",
+      0.35,
+      0.004
+     ],
+     [
+      "",
+      0.15,
+      0.02
+     ]
+    ]
+   }
   ]
  ]
 }
