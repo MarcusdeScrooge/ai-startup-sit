@@ -27,7 +27,7 @@ if __name__=='__main__':
     T,C=load(sys.argv[1],tuple(int(sys.argv[3][i:i+2],16)/255 for i in (0,2,4)) if len(sys.argv)>3 else (.85,.2,.1))
     ims=[view(T,C,y,p) for y,p in ((0.6,-0.4),(2.5,-0.4),(3.14159,-0.35),(-1.5708,-0.05))]
     cv2.imwrite(sys.argv[2],np.vstack([np.hstack(ims[:2]),np.hstack(ims[2:])])[...,::-1])
-def load_v3(path,paint,door_open=0.0,doors=None,disp=None,grid=None,rot=None):
+def load_v3(path,paint,door_open=0.0,doors=None,disp=None,grid=None,rot=None,hide=()):
     """Render-ready triangles of a skin2 glb: doors swung open by door_open radians, skinned nodes bent by
     disp (joint displacement array, same order as the lattice) with trilinear weights."""
     import skinprep
@@ -35,7 +35,7 @@ def load_v3(path,paint,door_open=0.0,doors=None,disp=None,grid=None,rot=None):
     T=[];C=[]
     for p in P:
         n=p['names'][-1]
-        if n=='REF' or len(p['f'])==0: continue
+        if n=='REF' or len(p['f'])==0 or n.startswith(tuple(hide)): continue
         v=p['v'].copy()
         if n[0] in 'SQ' and disp is not None:
             xs,ys,zs=[np.array(grid[k]) for k in 'xyz']
@@ -57,7 +57,7 @@ def load_v3(path,paint,door_open=0.0,doors=None,disp=None,grid=None,rot=None):
         else: cat='X'
         hx=n.split('_')[-1]
         base=tuple(int(hx[i:i+2],16)/255 for i in (0,2,4)) if re.fullmatch(r'[0-9a-f]{6}',hx) else (.5,.5,.5)
-        col=paint if cat=='P' else CAT.get(cat,base)
+        col=paint if cat=='P' else (tuple(c*.5 for c in paint) if cat=='N' else CAT.get(cat,base))
         t=v[p['f']]; T.append(t); C.append(np.tile(np.array(col,float),(len(t),1)))
     return np.concatenate(T),np.concatenate(C)
 def sheet(T,C,out,views=((0.6,-0.4),(2.5,-0.4),(3.14159,-0.35),(-1.5708,-0.05))):

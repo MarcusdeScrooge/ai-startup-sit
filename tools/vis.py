@@ -43,7 +43,7 @@ def analyse(T,transparent,W=1024,ndir=96):
             s=np.where(seen)[0]
             fr=nz[s]<0; front[s[fr]]+=1; back[s[~fr]]+=1
     return front,back
-def clean(merged,keep_all=lambda name: False,min_both=2):
+def clean(merged,keep_all=lambda name: False,min_both=2,inner_paint=True):
     """merged: name -> (v,f,n,col). Returns new dict and stats."""
     names=[k for k in merged if k!='REF']
     T=[];own=[];tri=[]
@@ -59,6 +59,14 @@ def clean(merged,keep_all=lambda name: False,min_both=2):
         if keep_all(name): fr=np.where((fr==0)&(bk==0),1,fr)
         keepf=fr>0; flip=(fr==0)&(bk>0); both=(fr>=min_both)&(bk>=min_both)
         drop=(fr==0)&(bk==0)
+        if name[:1]=='P' and inner_paint:
+            # every painted panel gets an inner side (separate node, darker in game): nothing looks hollow when it bends
+            both=np.zeros_like(both)
+            sel_in=keepf|flip
+            fin=np.concatenate([f[keepf],f[flip][:,::-1]])[:, ::-1]
+            if len(fin):
+                u,inv=np.unique(fin.reshape(-1),return_inverse=True)
+                out['N'+name[1:]]=(v[u],inv.reshape(-1,3),None if n is None else -n[u],col)
         st['kept']+=int((keepf&~both).sum()); st['flipped']+=int(flip.sum()); st['doubled']+=int(both.sum()); st['dropped']+=int(drop.sum())
         F=[f[keepf],f[flip][:,::-1]]; dup=f[both][:,::-1]
         V=v; Nn=n

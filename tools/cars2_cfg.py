@@ -32,6 +32,7 @@ CARS={
 }
 import numpy as np,lodprep
 def decimate(merged,budget=95000,factor=1.0):
+    if factor==1.0 and sum(len(m[1]) for m in merged.values())<=budget: return merged
     """Vertex-cluster the heavy hidden/dark groups first so a car stays near the triangle budget."""
     total=sum(len(m[1]) for m in merged.values())
     if total<=budget: return merged

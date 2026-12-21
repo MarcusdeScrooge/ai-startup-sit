@@ -11,7 +11,7 @@ def lattice(allv):
 def tri_info(v,f):
     c=v[f].mean(1); n=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-12
     return c,n
-def build(merged,info,out,door=None,maxtri=9000,inner=True):
+def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=()):
     L=info['length']; H=info['height']; axle=info['axle']; rad=info['rad']; zf=info['front']; zr=info['rear']; W=info['width']/2
     body={k:v for k,v in merged.items() if not k.startswith(('W','REF'))}
     wheels={k:v for k,v in merged.items() if k.startswith('W')}
@@ -29,16 +29,21 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True):
     near=lambda c:(np.abs(c[:,0])>d['xin']-1.2)&(c[:,2]>d['z0']-1.5)&(c[:,2]<d['z1']+1.5)&(c[:,1]>d['ybot']-1)&(c[:,1]<d['ytop']+1)
     for name,(v,f,n,col) in body.items():
         cat=name[0]; hexc=name.split('_')[-1]
+        if name in fixed:
+            add(('S',cat),v,f,n,hexc); continue
         if cat not in ('T','M'):
             for ax,val in ((2,d['z0']),(2,d['z1']),(1,d['ybot']),(1,d['ytop']),(0,d['xin']),(0,-d['xin'])):
                 v,f,n=clip.split(v,f,n,ax,val,near)
+            # straight seams around bumpers, bonnet and boot lid
+            for ax,val in ((2,zf+1.15),(2,zr-1.15),(2,-axle+rad*1.5),(2,axle-rad*1.3),(0,W*.82),(0,-W*.82),(1,H*.52)):
+                v,f,n=clip.split(v,f,n,ax,val)
         c,nn=tri_info(v,f)
         lab=np.full(len(f),'',dtype=object)
         if cat not in ('I',):
             lab[(c[:,2]<zf+1.15)&(c[:,1]<H*.52)]='BF'
             lab[(c[:,2]>zr-1.15)&(c[:,1]<H*.52)]='BR'
-            if cat in ('P','K','C','X'):
-                up=nn[:,1]>.5
+            if cat in ('P','K','C','X','N'):
+                up=nn[:,1]>.5 if cat!='N' else nn[:,1]<-.5
                 lab[(lab=='')&up&(c[:,2]<-axle+rad*1.5)&(c[:,2]>zf+.8)&(np.abs(c[:,0])<W*.82)&(c[:,1]>H*.42)]='HD'
                 lab[(lab=='')&up&(c[:,2]>axle-rad*1.3)&(c[:,2]<zr-.8)&(np.abs(c[:,0])<W*.82)&(c[:,1]>H*.42)]='TK'
         dm=(np.abs(c[:,0])>d['xin'])&(c[:,2]>d['z0'])&(c[:,2]<d['z1'])&(c[:,1]>d['ybot'])&(c[:,1]<d['ytop'])
