@@ -10615,6 +10615,7 @@ function Cops.start(store)
         local h,r=m.Humanoid,m.PrimaryPart
         r:SetNetworkOwner(nil)
         local a={m=m,h=h,r=r,fire=t+1.2+math.random(),repath=0,slot=slot,arm=m:FindFirstChild("RightShoulder",true)}
+        if a.arm and not a.arm:IsA("Motor6D") then a.arm=nil end   -- newer rigs: no writable shoulder joint
         if a.arm then a.rest=a.arm.C0 end
         local last=h.Health
         h.HealthChanged:Connect(function(hp)
@@ -10798,7 +10799,7 @@ function Cops.start(store)
             local flinch=t&lt;(a.flinch or 0)
             a.h.WalkSpeed=flinch and 3 or (dist&gt;28 and 16 or 10)*(hurt and (.58+.15*math.sin(9*t)) or 1)
             a.m.Sidearm.Transparency=armed and 0 or 1
-            if a.arm then a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and 1.51 or 0,0,0) end
+            if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and 1.51 or 0,0,0) end) then a.arm=nil end
             if not armed and visible and dist&lt;42 and not a.called then
                 a.called=true
                 local bubble=Instance.new("BillboardGui",a.m.Head)
@@ -11293,7 +11294,8 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
             local tag=Instance.new("TextLabel",badge) tag.Size=UDim2.fromScale(1,1)
             tag.Text="ОХРАНА" tag.TextColor3=color(cream) tag.BackgroundColor3=color(dark)
             local shoulder=guard:FindFirstChild("RightShoulder",true)
-            if shoulder then shoulder.C0*=CFrame.Angles(1.48,0,0) end
+            -- raise the gun arm (only where the shoulder is a Motor6D; newer rigs make C0 read-only)
+            if shoulder and shoulder:IsA("Motor6D") then pcall(function() shoulder.C0*=CFrame.Angles(1.48,0,0) end) end
             local gun=Instance.new("Part")
             gun.Size=V(.25,.33,1.26) gun.Color=color(dark) gun.CanCollide=false gun.CanQuery=false gun.Massless=true
             gun.CFrame=guard.RightHand.CFrame*C(0,-.12,-.41) gun.Parent=guard
@@ -14326,13 +14328,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R47" versionTag.Parent=hud
+versionTag.Text="NYD R47c" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R47"
+        local s="NYD R47c"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
@@ -15385,12 +15387,13 @@ local function streetTick(dt)
             if animator then for _,tr in ipairs(animator:GetPlayingAnimationTracks()) do if tr.Name=="ToolNoneAnim" then tr:Stop(0) end end end
             local arm=hum.Parent:FindFirstChild("RightUpperArm")
             local shoulder=arm and arm:FindFirstChild("RightShoulder")
+            if shoulder and not shoulder:IsA("Motor6D") then shoulder=nil end
             if shoulder then
                 street.shoulder=shoulder
                 street.shoulderRest=street.shoulderRest or shoulder.C0
                 local swing=street.swing and os.clock()-street.swing<.28 and math.sin((os.clock()-street.swing)/.28*math.pi)*1.2 or 0
                 local melee=held:GetAttribute("Melee")
-                shoulder.C0=street.shoulderRest*CFrame.Angles((melee and math.pi/3 or math.pi/2)+street.pitch-swing,0,0)
+                pcall(function() shoulder.C0=street.shoulderRest*CFrame.Angles((melee and math.pi/3 or math.pi/2)+street.pitch-swing,0,0) end)
             end
             if (street.firing or street.mouseFire) and (held:GetAttribute("Auto") or held:GetAttribute("Shells")) then fire() end
         else
