@@ -44,3 +44,4 @@ if ok4 then for _,p in ipairs({{-620,1500},{190,2100},{0,470}}) do local v={x=R.
   for i=1,4 do local ok5,e5=pcall(crowd,v,.4,false) if not ok5 then print("crowd tick",e5) break end end end end
 folder:Destroy()
 return "ok"
+-- v61
