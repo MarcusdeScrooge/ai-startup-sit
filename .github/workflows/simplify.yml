@@ -36,9 +36,10 @@ jobs:
               if not os.path.exists(src): print("missing", name); continue
               w = f"/tmp/out/{name}_weld.glb"
               subprocess.run(["gltf-transform", "weld", src, w], check=True)
-              for tag, ratio, err in levels:
+              for lv in levels:
+                  tag, ratio, err = lv[:3]; lock = not (len(lv) > 3 and lv[3] == "nolock")
                   out = f"/tmp/out/{name}_{tag}.glb"
-                  r = subprocess.run(["gltf-transform", "simplify", w, out, "--ratio", str(ratio), "--error", str(err), "--lock-border"], capture_output=True, text=True)
+                  r = subprocess.run(["gltf-transform", "simplify", w, out, "--ratio", str(ratio), "--error", str(err)] + (["--lock-border"] if lock else []), capture_output=True, text=True)
                   print(name, tag, r.returncode, (r.stdout + r.stderr)[-300:].replace("\n", " | "))
               os.remove(w)
           PY
