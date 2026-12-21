@@ -370,5 +370,13 @@
  "models/r49_wraith_v3.glb": {
   "assetId": "115714323757244",
   "type": "Model"
+ },
+ "models/r49b_eurovan_t3.glb": {
+  "assetId": "111644653290878",
+  "type": "Model"
+ },
+ "models/r49b_sprinter_t3.glb": {
+  "assetId": "110842890476022",
+  "type": "Model"
  }
 }
