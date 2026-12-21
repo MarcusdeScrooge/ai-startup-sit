@@ -4,14 +4,13 @@ local RS=game:GetService("ReplicatedStorage")
 local root=RS:WaitForChild("Apex")
 local L=game:GetService("Lighting")
 print("lighting tech",tostring(L.Technology),"envSpec",L.EnvironmentSpecularScale,"envDiff",L.EnvironmentDiffuseScale,"sky",tostring(L:FindFirstChildOfClass("Sky")))
-local ids={civic_v3=122206095279094,e46_v3=88879956897635,challenger_v3=89129097999421,porsche911_v3=89220753071693,gclass_v3=130551295305200,
-  wraith_v3=88610266122152,taxi_t3=128539550950897,corolla_t3=108879754398330,gourami_t3=108075190902828,gclass_t3=101356827557690,
-  sprinter_t3=135889937019311,eurovan_t3=124638152920077,police_t3=80595318402366}
+local ids={e46_v3=88879956897635,gclass_v3=130551295305200,taxi_t3=128539550950897,police_t3=80595318402366}
 local shelf=RS:FindFirstChild("NYDAssets") or Instance.new("Folder") shelf.Name="NYDAssets" shelf.Parent=RS
 local insert=game:GetService("InsertService")
 local t0=os.clock()
 for name,id in pairs(ids) do
   if not shelf:FindFirstChild(name) then
+    print("loading",name,os.clock()-t0)
     local ok,res=pcall(function() return insert:LoadAsset(id) end)
     if ok then
       local model=res local inner=res:GetChildren()
@@ -23,13 +22,15 @@ for name,id in pairs(ids) do
   end
 end
 print(string.format("kits loaded in %.1fs",os.clock()-t0))
-local G=require(root.Geometry) local Shell=require(root.Shell) local CoachMesh=root:FindFirstChild("CoachMesh") and require(root.CoachMesh)
+print("requiring") local G=require(root.Geometry) local Shell=require(root.Shell) local CoachMesh=root:FindFirstChild("CoachMesh") and require(root.CoachMesh)
 local Motors=require(root.Motors) local Cars=require(root.Coachwork) local D=require(root.Dynamics)
 G.quality=3 G.effects=true G.carVariants=true
 local function count(model,class,name)
   local n=0 for _,d in ipairs(model:GetDescendants()) do if d:IsA(class) and (not name or d.Name==name) then n+=1 end end return n
 end
 for _,s in ipairs(Motors) do
+  if not shelf:FindFirstChild((s.asset or "").."_v3") then continue end
+  print("car",s.name)
   local ok,err=pcall(function()
     local t1=os.clock()
     local rig=Cars.build(G,s,0x3366AA,Shell,CoachMesh)
@@ -56,7 +57,7 @@ for _,s in ipairs(Motors) do
   end)
   if not ok then print("ERROR",s.name,err) end
 end
-for _,name in ipairs({"taxi_t3","corolla_t3","gourami_t3","gclass_t3","sprinter_t3","eurovan_t3","police_t3"}) do
+for _,name in ipairs({"taxi_t3","police_t3"}) do
   local ok,err=pcall(function()
     local m=G.trafficModel3(name,0x8899AA,true)
     if not m then print("traffic none",name) return end

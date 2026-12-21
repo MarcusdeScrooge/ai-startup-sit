@@ -14,7 +14,7 @@ for path in sys.argv[1:]:
     print("== task", path, json.dumps(t)[:400])
     p = t.get("path")
     if not p: continue
-    for _ in range(80):
+    for _ in range(150):
         time.sleep(4)
         s = call("GET", f"https://apis.roblox.com/cloud/v2/{p}")
         if s.get("state") in ("COMPLETE", "FAILED", "CANCELLED"): break
