@@ -326,5 +326,49 @@
  "images/light_shaft.png": {
   "assetId": "131751732554179",
   "type": "Image"
+ },
+ "models/r49_challenger_v3.glb": {
+  "assetId": "90056738625731",
+  "type": "Model"
+ },
+ "models/r49_civic_v3.glb": {
+  "assetId": "82808789912707",
+  "type": "Model"
+ },
+ "models/r49_corolla_t3.glb": {
+  "assetId": "86835986108876",
+  "type": "Model"
+ },
+ "models/r49_e46_v3.glb": {
+  "assetId": "125032245747077",
+  "type": "Model"
+ },
+ "models/r49_gclass_t3.glb": {
+  "assetId": "131174889351227",
+  "type": "Model"
+ },
+ "models/r49_gclass_v3.glb": {
+  "assetId": "99758959516993",
+  "type": "Model"
+ },
+ "models/r49_gourami_t3.glb": {
+  "assetId": "94683126914813",
+  "type": "Model"
+ },
+ "models/r49_police_t3.glb": {
+  "assetId": "83238886752276",
+  "type": "Model"
+ },
+ "models/r49_porsche911_v3.glb": {
+  "assetId": "87601310858490",
+  "type": "Model"
+ },
+ "models/r49_taxi_t3.glb": {
+  "assetId": "81220381826467",
+  "type": "Model"
+ },
+ "models/r49_wraith_v3.glb": {
+  "assetId": "115714323757244",
+  "type": "Model"
  }
 }
