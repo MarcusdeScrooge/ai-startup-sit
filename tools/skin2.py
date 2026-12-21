@@ -67,6 +67,12 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=(),tex=None):
             elif code in ('HD','TK','BF','BR'):
                 if sel.sum()<20: add(('S',cat),v,ff,n,hexc)
                 else: add(('Q',code,cat),v,ff,n,hexc)
+            elif cat=='G':
+                # each pane its own part (windscreen, back light, side glass): it cracks and breaks on its own and the
+                # crack image maps over just that pane
+                cc=c[sel]; nz=nn[sel]
+                pane=np.where((cc[:,2]<0)&(nz[:,2]<-.3),'W',np.where((cc[:,2]>0)&(nz[:,2]>.3),'B',np.where(cc[:,0]<0,'L','R')))
+                for pn in np.unique(pane): add(('S','G',pn),v,ff[pane==pn],n,hexc)
             else: add(('S',cat),v,ff,n,hexc)
     meshes=[]
     for key,(vs,fs,ns,hexc,hs) in groups.items():

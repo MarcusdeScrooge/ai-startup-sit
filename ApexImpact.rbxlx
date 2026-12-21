@@ -1438,6 +1438,31 @@ local CAT={
     I={nil,Enum.Material.SmoothPlastic,0,0},
     X={nil,Enum.Material.SmoothPlastic,0,.05},
 }
+-- Damage overlays (R44): spider-web cracks for glass, scrapes for paint (transparent, the paint colour shows through)
+G.CRACK_A="rbxassetid://84775564205021"
+G.CRACK_B="rbxassetid://72890605710660"
+G.SCRATCH="rbxassetid://135974462781810"
+-- MeshPart.TextureID does not let the part colour show through transparent texels, so damage goes on as Decals and
+-- Textures (they composite over the part's own colour and material) on the face that looks the right way.
+local function faceToward(cf,dir)
+    local l=cf:VectorToObjectSpace(dir)
+    local ax,ay,az=math.abs(l.X),math.abs(l.Y),math.abs(l.Z)
+    if ax>=ay and ax>=az then return l.X>0 and Enum.NormalId.Right or Enum.NormalId.Left
+    elseif ay>=az then return l.Y>0 and Enum.NormalId.Top or Enum.NormalId.Bottom end
+    return l.Z>0 and Enum.NormalId.Back or Enum.NormalId.Front
+end
+function G.damageOverlay(p,cf,dir,image,tiled)
+    if not image or not p or not p.Parent then return end
+    local face=faceToward(cf,dir)
+    local name=tiled and "Scrapes" or "Cracks"
+    for _,d in ipairs(p:GetChildren()) do if d.Name==name and d.Face==face then return d end end
+    local d=Instance.new(tiled and "Texture" or "Decal")
+    d.Name=name d.Texture=image d.Face=face
+    if tiled then d.StudsPerTileU=6 d.StudsPerTileV=6 d.Transparency=.12 end
+    d.Parent=p
+    return d
+end
+G.GLASS_DIR={Vector3.new(0,.35,-1),Vector3.new(-1,0,0),Vector3.new(1,0,0),Vector3.new(0,.35,1)}
 local TEXSHEEN={C=.32,M=.12,K=.03,X=.04,T=0,I=0,E=.04,U=0}
 local function textured(p,e)
     -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
@@ -2362,6 +2387,20 @@ function G.importSkin3(rig,s,color,kit)
     end
     skin.status=string.format("SKIN3 %d", nb)
     G.skinBones=nb
+    -- R44 damage state (read by the damage list in the HUD) and panel extents for hanging/popped panels
+    skin.dmg={glass={},airbag=false,steam=0,hangP={},scratched=0}
+    skin.panelBox={}
+    for _,k in ipairs(skin.parts) do
+        local code=k.e.panel
+        if code then
+            local c,h=k.cf.Position,k.size*.5
+            local b=skin.panelBox[code]
+            if not b then b={lo=c-h,hi=c+h,list={}} skin.panelBox[code]=b end
+            b.lo=Vector3.new(math.min(b.lo.X,c.X-h.X),math.min(b.lo.Y,c.Y-h.Y),math.min(b.lo.Z,c.Z-h.Z))
+            b.hi=Vector3.new(math.max(b.hi.X,c.X+h.X),math.max(b.hi.Y,c.Y+h.Y),math.max(b.hi.Z,c.Z+h.Z))
+            table.insert(b.list,k)
+        end
+    end
     function skin:camera(inside)
         self.inside=inside
         for _,g in ipairs(self.glass) do if g.Parent then g.LocalTransparencyModifier=inside and 1 or 0 end end
@@ -2402,6 +2441,116 @@ function G.importSkin3(rig,s,color,kit)
             self.swinging=false
         end)
     end
+    -- Hanging and popped panels (R44): before a panel tears away it hangs on its mounts. The bonnet pops open on its
+    -- rear hinge, the boot lid on its front edge, a bumper drops at the struck end and pulls forward.
+    function skin:hangPanels(v,frame)
+        local hit=v.hit
+        local function pose(code,amount,rot)
+            local b=self.panelBox[code]
+            if not b or self.torn[code] then return end
+            amount=math.max(amount,self.dmg.hangP[code] or 0)
+            if amount<=.01 then return end
+            self.dmg.hangP[code]=amount
+            local pivot,turn
+            if code=="HD" then pivot=Vector3.new(0,b.hi.Y,b.hi.Z) turn=CFrame.Angles(amount*.62,0,0)
+            elseif code=="TK" then pivot=Vector3.new(0,b.hi.Y,b.lo.Z) turn=CFrame.Angles(-amount*.55,0,0)
+            else
+                self.dmg.hangSide=self.dmg.hangSide or {}
+                local left=self.dmg.hangSide[code]
+                if left==nil then left=(hit and hit.x or 0)<0 self.dmg.hangSide[code]=left end
+                local ex=left and b.hi.X or b.lo.X
+                pivot=Vector3.new(ex,(b.lo.Y+b.hi.Y)/2,code=="BF" and b.lo.Z or b.hi.Z)
+                turn=CFrame.new(0,0,(code=="BF" and -1 or 1)*amount*.22)*CFrame.Angles(0,(left and -1 or 1)*amount*.05,(left and 1 or -1)*amount*.17)
+            end
+            local P=CFrame.new(pivot)
+            for _,k in ipairs(b.list) do
+                if not k.gone and k.part.Parent then k.part.CFrame=frame*P*turn*P:Inverse()*k.cf end
+            end
+        end
+        local f,r=v.front or 0,v.rear or 0
+        pose("HD",math.clamp((f-.4)/.3,0,1))
+        pose("BF",math.clamp((f-.24)/.24,0,1))
+        pose("TK",math.clamp((r-.4)/.3,0,1))
+        pose("BR",math.clamp((r-.24)/.24,0,1))
+    end
+    -- Scratches: painted parts near the dent get a scrape overlay (the paint colour shows through it).
+    function skin:scars(v,frame)
+        local hit=v.hit
+        if not hit or not G.SCRATCH or (hit.power or 0)<22 or self.scarSerial==v.serial then return end
+        self.scarSerial=v.serial
+        local d=self.lastDent
+        if not d then return end
+        for _,k in ipairs(self.parts) do
+            -- panels and doors only: a shell piece spans the whole car and would be scuffed end to end
+            if k.e.cat=="P" and k.e.kind~="shell" and not k.scarred and k.part.Parent and not k.gone then
+                local c,h=k.cf.Position,k.size*.5
+                local q=Vector3.new(math.clamp(d.p.X,c.X-h.X,c.X+h.X),math.clamp(d.p.Y,c.Y-h.Y,c.Y+h.Y),math.clamp(d.p.Z,c.Z-h.Z,c.Z+h.Z))
+                if (q-d.p).Magnitude<d.r*.8 then
+                    k.scarred=true self.dmg.scratched=self.dmg.scratched+1
+                    G.damageOverlay(k.part,k.cf,-d.n,G.SCRATCH,true)
+                end
+            end
+        end
+    end
+    -- Radiator leak: steam from the nose, heavier as the radiator goes.
+    function skin:steam(v)
+        local leak=v.radiator or 0
+        if leak<.38 or G.effects==false then return end
+        self.dmg.steam=leak
+        if not self.steamFx then
+            local root=rig.body.PrimaryPart
+            if not root then return end
+            local a=Instance.new("Attachment")
+            a.Name="Radiator steam"
+            a.Position=Vector3.new(0,meta.dims.rad*1.7,meta.dims.front+1.25)
+            a.Parent=root
+            local e=Instance.new("ParticleEmitter")
+            e.Texture="rbxasset://textures/particles/smoke_main.dds"
+            e.Color=ColorSequence.new(Color3.fromRGB(236,240,244))
+            e.LightEmission=.15
+            e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(.4,.62),NumberSequenceKeypoint.new(1,1)})
+            e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,5.5)})
+            e.Lifetime=NumberRange.new(1.1,2.3)
+            e.Speed=NumberRange.new(3,7)
+            e.SpreadAngle=Vector2.new(28,28)
+            e.EmissionDirection=Enum.NormalId.Top
+            e.Acceleration=Vector3.new(0,2.5,0)
+            e.Drag=1.2
+            e.Parent=a
+            self.steamFx=e
+        end
+        self.steamFx.Rate=math.floor((6+18*leak)*math.clamp((G.quality or 3)/3,.4,1.3))
+    end
+    -- Airbags: a hard frontal hit fires the driver's (in the steering wheel) and the passenger's (in the dash).
+    function skin:airbags(v,frame)
+        local hit=v.hit
+        if self.dmg.airbag or not hit or hit.side or (hit.f or 1)<=0 then return end
+        if (hit.power or 0)<64 or (v.front or 0)<.3 then return end
+        self.dmg.airbag=true
+        local root=rig.body
+        local wheel=rig.steerCF or CFrame.new(-1.2,meta.dims.height*.55,(meta.doors and meta.doors.L and meta.doors.L.z or -2)+.9)
+        local spots={wheel*CFrame.new(0,0,.55),CFrame.new(-wheel.Position.X,wheel.Position.Y+.2,wheel.Position.Z-.2)}
+        for i,cf in ipairs(spots) do
+            local bag=Instance.new("Part")
+            bag.Name="Airbag" bag.Anchored=true bag.CanCollide=false bag.CanQuery=false bag.CanTouch=false bag.CastShadow=false
+            bag.Material=Enum.Material.Fabric bag.Color=Color3.fromRGB(238,236,230)
+            local full=i==1 and Vector3.new(1.7,1.5,1.05) or Vector3.new(2.2,1.6,1.3)
+            bag.Size=full*.15
+            local mesh=Instance.new("SpecialMesh") mesh.MeshType=Enum.MeshType.Sphere mesh.Parent=bag
+            bag.CFrame=frame*cf
+            bag.Parent=root
+            pcall(function()
+                local TS=game:GetService("TweenService")
+                local t=TS:Create(bag,TweenInfo.new(.07,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=full})
+                t:Play()
+                task.delay(2.6,function()
+                    if bag.Parent then TS:Create(bag,TweenInfo.new(1.4),{Size=full*Vector3.new(.85,.6,.45)}):Play() end
+                end)
+                -- a spent bag hangs limp, then is out of the way of the cockpit camera
+                task.delay(7,function() if bag.Parent then bag:Destroy() end end)
+            end)
+        end
+    end
     -- Crash ------------------------------------------------------------------------------------------------------
     function skin:apply(v,D)
         self.struck=true
@@ -2409,6 +2558,7 @@ function G.importSkin3(rig,s,color,kit)
         if v.hit and self.lastHit~=v.serial then
             self.lastHit=v.serial
             local dent=G.dentFromHit(meta,v.hit)
+            self.lastDent=dent
             table.insert(self.dents,dent)
             if #self.dents>10 then
                 table.sort(self.dents,function(a,b) return a.depth>b.depth end)
@@ -2424,15 +2574,25 @@ function G.importSkin3(rig,s,color,kit)
         local velocity=heading*(v.speed or 0)
         local power=math.clamp((v.hit and v.hit.force or .4),0,1.5)
         local shattered=false
+        self:hangPanels(v,frame)
+        self:scars(v,frame)
         for _,k in ipairs(self.parts) do
             local p=k.part
             if p.Parent and not k.gone then
                 local c=k.cf.Position
                 if k.e.cat=="G" then
-                    local zone=c.Z<-2 and 1 or c.Z>3 and 4 or (c.X<0 and 2 or 3)
-                    if cracks[zone]>(zone==1 and .7 or .5) and p.Transparency<1 then
+                    local mid=math.abs(c.X)<meta.dims.width*.14
+                    local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
+                    local limit=zone==1 and .7 or .5
+                    if cracks[zone]>limit and p.Transparency<1 then
                         p.Transparency=1 shattered=true
+                        self.dmg.glass[zone]=2
                         G.shards(frame,c,Vector3.new(0,.4,c.Z<0 and -1 or 1),velocity,self.paint,.6,true)
+                    elseif cracks[zone]>limit*.42 and not k.cracked and p.Transparency<1 then
+                        -- cracked first (spider web over the pane), shattered only by a heavier hit
+                        k.cracked=true
+                        self.dmg.glass[zone]=math.max(self.dmg.glass[zone] or 0,1)
+                        G.damageOverlay(p,k.cf,G.GLASS_DIR[zone],(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false)
                     end
                 elseif k.e.panel then
                     local rule=TEAR[k.e.panel]
@@ -2472,6 +2632,8 @@ function G.importSkin3(rig,s,color,kit)
                 end
             end
         end
+        self:steam(v)
+        self:airbags(v,frame)
         if v.hit and self.burst~=v.serial then
             self.burst=v.serial
             local h=v.hit
@@ -2500,7 +2662,7 @@ function G.trafficModel3(name,paint,driver)
     local color=G.color(paint)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
-    local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}}}
+    local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
     for _,e in ipairs(kit.body) do
         local p=e.part:Clone()
         dress3(p,e,color)
@@ -2514,6 +2676,7 @@ function G.trafficModel3(name,paint,driver)
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         if e.cat=="L" or e.cat=="R" or e.cat=="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
         if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
+        if e.cat=="G" then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K"
         p.Parent=m
@@ -2561,6 +2724,18 @@ function G.trafficCrush(obj,d,hit)
     end
     local F=G.crushField(rec.meta,rec.dents,0)
     bend(rec.bones,obj:GetPivot(),F)
+    -- street glass: cracks first, then gone (R44)
+    if d then
+        local zones={math.max(d[1] or 0,d[2] or 0),d[3] or 0,d[4] or 0,math.max(d[5] or 0,d[6] or 0)}
+        for _,g in ipairs(rec.glass) do
+            local c=g.cf.Position
+            local mid=math.abs(c.X)<rec.meta.dims.width*.14
+            local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
+            local a=zones[zone]
+            if a>.62 and g.part.Transparency<1 then g.part.Transparency=1
+            elseif a>.28 and not g.cracked then g.cracked=true G.damageOverlay(g.part,g.cf,G.GLASS_DIR[zone],(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false) end
+        end
+    end
     return true
 end
 -- Swing a street car's front doors (police getting out, a driver pulled out of the car).
@@ -2580,6 +2755,10 @@ function G.trafficReset(obj)
     if not rec then return end
     rec.dents={}
     unbend(rec.bones)
+    for _,g in ipairs(rec.glass or {}) do
+        g.cracked=false g.part.Transparency=g.t
+        for _,d in ipairs(g.part:GetChildren()) do if d.Name=="Cracks" then d:Destroy() end end
+    end
 end
 function G.trafficLamps(obj,on,brake)
     local rec=G.trafficSkins[obj]
@@ -3138,8 +3317,16 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
         for _,p in ipairs(body:GetDescendants()) do
             if p:IsA("BasePart") and not p:IsA("MeshPart") and not (rig.kitParts and rig.kitParts[p]) and p~=body.PrimaryPart and p~=rig.dash and not p:FindFirstChildWhichIsA("Light") then
                 local at=p.CFrame.Position
-                if cabin or at.Y<s.belly+.6 or math.abs(at.X)>2.6 then p.Transparency=1 p.CastShadow=false end
+                if cabin or at.Y<s.belly+.6 or math.abs(at.X)>2.6 then
+                    p.Transparency=1 p.CastShadow=false
+                    -- their signs (dash read-out, model badge) would float inside the real cabin
+                    for _,g in ipairs(p:GetChildren()) do if g:IsA("SurfaceGui") then g.Enabled=false end end
+                end
             end
+        end
+        if cabin and rig.steer then
+            -- the real cabin has its own wheel: the stand-in wheel is kept (it still turns the camera rig) but unseen
+            for _,p in ipairs(rig.steer:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 p.CastShadow=false end end
         end
     end
     -- Contact shadows stay on the road even during body roll.
@@ -11215,10 +11402,10 @@ end
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",113134598340629},{"e46_v3",89726871198253},{"challenger_v3",95730243156676},{"porsche911_v3",82893780531260},
-    {"gclass_v3",135712948179530},{"wraith_v3",131991911461856},
-    {"taxi_t3",97589646747491},{"corolla_t3",123664404689072},{"gourami_t3",128749167999609},{"gclass_t3",96245665536034},
-    {"sprinter_t3",115392658356482},{"eurovan_t3",88606949988935},{"police_t3",118727982891878},
+    {"civic_v3",122206095279094},{"e46_v3",88879956897635},{"challenger_v3",89129097999421},{"porsche911_v3",89220753071693},
+    {"gclass_v3",130551295305200},{"wraith_v3",88610266122152},
+    {"taxi_t3",128539550950897},{"corolla_t3",108879754398330},{"gourami_t3",108075190902828},{"gclass_t3",101356827557690},
+    {"sprinter_t3",135889937019311},{"eurovan_t3",124638152920077},{"police_t3",80595318402366},
     -- real weapon meshes (tools/gunprep.py)
     {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
     {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
@@ -13412,6 +13599,124 @@ cashLabel.TextColor3=Color3.fromRGB(120,235,140) cashLabel.Font=Enum.Font.Gotham
 local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,10) corner.Parent=cashLabel
 cashLabel.Parent=wallet
 wallet.Parent=player:WaitForChild("PlayerGui")
+-- Damage board (R44): a top-view outline that reddens where the car is hurt and a list of what broke and how.
+local damageUi
+do
+    local gui=Instance.new("ScreenGui")
+    gui.Name="NYDDamage" gui.ResetOnSpawn=false gui.IgnoreGuiInset=false gui.Enabled=false gui.DisplayOrder=5
+    local holder=Instance.new("Frame")
+    holder.BackgroundTransparency=1 holder.Position=UDim2.new(0,24,0,314) holder.Size=UDim2.fromOffset(304,170) holder.Parent=gui
+    local uiScale=Instance.new("UIScale") uiScale.Parent=holder
+    local car=Instance.new("Frame")
+    car.Name="Outline" car.BackgroundTransparency=1 car.Size=UDim2.fromOffset(58,112) car.Parent=holder
+    local zones={}
+    local function zone(name,x,y,w,h,round)
+        local f=Instance.new("Frame")
+        f.Name=name f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+        f.BackgroundColor3=Color3.fromRGB(70,78,88) f.BackgroundTransparency=.25 f.BorderSizePixel=0
+        local st=Instance.new("UIStroke") st.Color=Color3.fromRGB(200,210,222) st.Thickness=1 st.Transparency=.35 st.Parent=f
+        if round then local c=Instance.new("UICorner") c.CornerRadius=UDim.new(0,round) c.Parent=f end
+        f.Parent=car zones[name]=f
+        return f
+    end
+    zone("BF",8,0,42,8,3) zone("HD",10,10,38,22,2) zone("WS",12,33,34,6,2) zone("DL",6,40,10,34,2) zone("DR",42,40,10,34,2)
+    zone("ROOF",17,40,24,34,2) zone("TK",10,76,38,24,2) zone("BR",8,102,42,8,3)
+    zone("W1",0,14,6,14,2) zone("W3",52,14,6,14,2) zone("W2",0,80,6,14,2) zone("W4",52,80,6,14,2)
+    local list=Instance.new("Frame")
+    list.Name="List" list.BackgroundTransparency=1 list.Position=UDim2.fromOffset(66,0) list.Size=UDim2.fromOffset(238,170) list.Parent=holder
+    local lay=Instance.new("UIListLayout") lay.Padding=UDim.new(0,2) lay.SortOrder=Enum.SortOrder.LayoutOrder lay.Parent=list
+    local rows={}
+    for i=1,8 do
+        local r=Instance.new("Frame")
+        r.Name="Row"..i r.LayoutOrder=i r.Size=UDim2.fromOffset(236,19) r.BackgroundColor3=Color3.fromRGB(16,20,27) r.BackgroundTransparency=.18 r.BorderSizePixel=0 r.Visible=false
+        local bar=Instance.new("Frame") bar.Name="Bar" bar.Size=UDim2.fromOffset(3,19) bar.BorderSizePixel=0 bar.Parent=r
+        local a=Instance.new("TextLabel")
+        a.Name="Part" a.BackgroundTransparency=1 a.Position=UDim2.fromOffset(9,0) a.Size=UDim2.fromOffset(150,19)
+        a.Font=Enum.Font.GothamMedium a.TextSize=13 a.TextXAlignment=Enum.TextXAlignment.Left a.TextColor3=Color3.fromRGB(236,240,245) a.Parent=r
+        local b=Instance.new("TextLabel")
+        b.Name="State" b.BackgroundTransparency=1 b.Position=UDim2.fromOffset(130,0) b.Size=UDim2.fromOffset(100,19)
+        b.Font=Enum.Font.GothamBold b.TextSize=12 b.TextXAlignment=Enum.TextXAlignment.Right b.Parent=r
+        r.Parent=list rows[i]={frame=r,bar=bar,a=a,b=b}
+    end
+    gui.Parent=player:WaitForChild("PlayerGui")
+    local SEV={Color3.fromRGB(255,206,84),Color3.fromRGB(255,140,40),Color3.fromRGB(255,62,62)}
+    local OK=Color3.fromRGB(70,78,88)
+    local nextAt,maxRows,small,lastSig,shownAt=0,8,false,"",0
+    -- Fits the space between the wallet and the minimap (which scales with the 1280x720 HUD); on short phone screens
+    -- it moves to the top centre, list only, and folds away a few seconds after the last change.
+    local function layout()
+        local cam=workspace.CurrentCamera
+        local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
+        local s=math.min(vp.X/1280,vp.Y/720)
+        small=vp.Y<600
+        if small then
+            holder.AnchorPoint=Vector2.new(.5,0) holder.Position=UDim2.new(.5,0,0,54)
+            uiScale.Scale=math.clamp(vp.Y/560,.6,1) car.Visible=false list.Position=UDim2.fromOffset(33,0) maxRows=4
+        else
+            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,314)
+            uiScale.Scale=math.clamp(vp.Y/720,.7,1.25) car.Visible=true list.Position=UDim2.fromOffset(66,0)
+            maxRows=math.clamp(math.floor((524*s-314-8)/(21*uiScale.Scale)),0,8)
+        end
+    end
+    damageUi=function(v,skin,now)
+        if v==nil then gui.Enabled=false nextAt=0 return end
+        if now<nextAt then return end
+        nextAt=now+.2
+        layout()
+        local d=skin and skin.dmg
+        if not d or not v then gui.Enabled=false return end
+        local out,zoneSev={},{}
+        local function add(name,state,sev,z) table.insert(out,{name,state,sev,#out}) if z then zoneSev[z]=math.max(zoneSev[z] or 0,sev) end end
+        local torn=skin.torn or {}
+        local front,rear=v.front or 0,v.rear or 0
+        local function panel(code,name,amount,openWord)
+            if torn[code] then add(name,"оторван",3,code)
+            elseif (d.hangP[code] or 0)>.05 then add(name,openWord,2,code)
+            elseif amount>.12 then add(name,"помят",1,code) end
+        end
+        panel("BF","Передний бампер",front,"висит")
+        panel("HD","Капот",front*.85,"открыт")
+        local g=d.glass
+        if (g[1] or 0)>0 then add("Лобовое стекло",g[1]>=2 and "разбито" or "треснуло",g[1]>=2 and 3 or 2,"WS") end
+        if (v.radiator or 0)>.38 then add("Радиатор","утечка",v.radiator>.7 and 3 or 2,"HD") end
+        if (v.engine or 0)>=.995 then add("Двигатель","отказ",3,"HD") elseif (v.engine or 0)>.45 then add("Двигатель","повреждён",2,"HD") end
+        if d.airbag then add("Подушки безопасности","сработали",2,"ROOF") end
+        for i,side in ipairs({"L","R"}) do
+            local name=side=="L" and "Левая дверь" or "Правая дверь"
+            local dmg=v.damage and v.damage[side=="L" and 3 or 4] or 0
+            if torn["D"..side] then add(name,"оторвана",3,"D"..side)
+            elseif skin.hang and (skin.hang[side] or 0)>.05 then add(name,"не закрывается",2,"D"..side)
+            elseif v.jam and v.jam[i] then add(name,"заклинило",2,"D"..side)
+            elseif dmg>.15 then add(name,"помята",1,"D"..side) end
+        end
+        if math.max(g[2] or 0,g[3] or 0)>0 then local k=math.max(g[2] or 0,g[3] or 0) add("Боковое стекло",k>=2 and "разбито" or "треснуло",k>=2 and 3 or 2,"ROOF") end
+        if (g[4] or 0)>0 then add("Заднее стекло",g[4]>=2 and "разбито" or "треснуло",g[4]>=2 and 3 or 2,"TK") end
+        panel("TK","Багажник",rear*.85,"открыт")
+        panel("BR","Задний бампер",rear,"висит")
+        local wheel={"Переднее левое","Заднее левое","Переднее правое","Заднее правое"}
+        for i=1,4 do
+            local c=v.corners and v.corners[i] or 0
+            if c>=.92 then add(wheel[i].." колесо","оторвано",3,"W"..i)
+            elseif c>.6 then add(wheel[i].." колесо","пружина сломана",3,"W"..i)
+            elseif c>.35 then add(wheel[i].." колесо","подвеска",2,"W"..i) end
+        end
+        -- worst first (stable), so a lost wheel is never the row that does not fit
+        table.sort(out,function(a,b) if a[3]~=b[3] then return a[3]>b[3] end return a[4]<b[4] end)
+        local sig={} for _,e in ipairs(out) do sig[#sig+1]=e[1]..e[2] end sig=table.concat(sig,"|")
+        if sig~=lastSig then lastSig=sig shownAt=now end
+        gui.Enabled=#out>0 and maxRows>0 and (not small or now-shownAt<7)
+        for i,r in ipairs(rows) do
+            local e=i<=maxRows and out[i] or nil
+            r.frame.Visible=e~=nil
+            if e then r.a.Text=e[1] r.b.Text=e[2] r.b.TextColor3=SEV[e[3]] r.bar.BackgroundColor3=SEV[e[3]] end
+        end
+        for name,f in pairs(zones) do
+            local k=zoneSev[name]
+            f.BackgroundColor3=k and SEV[k] or OK
+            f.BackgroundTransparency=k and .1 or .45
+        end
+    end
+end
 local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
 function G.refreshOwned()
     local owned={}
@@ -13488,6 +13793,7 @@ local function startPoint()
     return R.routes[route].start
 end
 local function toGarage()
+    if damageUi then damageUi(nil) end
     garage=true
     flow.test=false
     drag=nil
@@ -13875,13 +14181,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R43" versionTag.Parent=hud
+versionTag.Text="NYD R44" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R43"
+        local s="NYD R44"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
@@ -14213,6 +14519,7 @@ local function setFoot(on)
     if street.on==on then return end
     street.on=on
     if rig and rig.skin and rig.skin.swingDoor then rig.skin:swingDoor("L") end
+    if on and damageUi then damageUi(nil) end
     exitButton.AnchorPoint=Vector2.new(on and .5 or 1,0)
     exitButton.Position=on and UDim2.new(.5,0,0,75) or UDim2.new(1,-18,0,168)
     stick,rt,lt,drag=0,0,0,nil table.clear(down)
@@ -15010,7 +15317,7 @@ local function render(delta)
     end
     if visiting then
         v.speed=0
-        if not wasVisiting then table.clear(down) drag=nil end
+        if not wasVisiting then table.clear(down) drag=nil if damageUi then damageUi(nil) end end
         flow.protect=flow.time+.2
         flow:update(v,math.min(delta,.06),false,D,index,palette[paint])
         if os.clock()>=(G.shopTick or 0) then
@@ -15081,6 +15388,7 @@ local function render(delta)
             ui:message("ВПРИТИРКУ    +85",.72,now)
         end
         ui:update(v,spec,trial,score,now,dt)
+        if damageUi then damageUi(v,rig.skin,now) end
     end
     effects:tick(dt)
     local interior=v.edge and v.edge.tunnel
