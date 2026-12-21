@@ -11,7 +11,7 @@ for _,pair in ipairs({{"e46_v3",94323425542160},{"challenger_v3",130524535217089
       local f=tostring(d.RenderFidelity) fid[f]=(fid[f] or 0)+1
       if d.DoubleSided then dbl+=1 end
       tex[d.TextureID]=(tex[d.TextureID] or 0)+1
-      if setok==nil then setok,seterr=pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
+      if setok==nil then setok,seterr=pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) seterr=tostring(seterr).." readback="..tostring(d.RenderFidelity) end
     end
   end
   local f={} for k,v in pairs(fid) do f[#f+1]=k:gsub("Enum.RenderFidelity.","").."="..v end
