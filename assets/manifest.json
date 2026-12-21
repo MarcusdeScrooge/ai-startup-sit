@@ -259,10 +259,6 @@
   "assetId": "108879754398330",
   "type": "Model"
  },
- "models/e46_v3.glb": {
-  "assetId": "88879956897635",
-  "type": "Model"
- },
  "models/eurovan_t3.glb": {
   "assetId": "124638152920077",
   "type": "Model"
@@ -271,20 +267,12 @@
   "assetId": "101356827557690",
   "type": "Model"
  },
- "models/gclass_v3.glb": {
-  "assetId": "130551295305200",
-  "type": "Model"
- },
  "models/gourami_t3.glb": {
   "assetId": "108075190902828",
   "type": "Model"
  },
  "models/police_t3.glb": {
   "assetId": "80595318402366",
-  "type": "Model"
- },
- "models/porsche911_v3.glb": {
-  "assetId": "89220753071693",
   "type": "Model"
  },
  "models/sprinter_t3.glb": {
