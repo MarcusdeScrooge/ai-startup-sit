@@ -18,7 +18,7 @@ for _,d in ipairs(folder:GetDescendants()) do
   if d:IsA("Beam") and d.Enabled then beams+=1 elseif d:IsA("BillboardGui") and d.Enabled and d:FindFirstChildOfClass("ImageLabel") then halos+=1
   elseif d:IsA("PointLight") and d.Enabled then lit+=1 end
 end
-print("night: lit lamps",lit,"cones",beams,"halos",halos)
+print("night: lit lamps",lit,"cones",beams,"halos",halos,"(v59)")
 G.lightsOn=false
 pcall(district,R.origin+810,2600,false)
 local still=0 for _,d in ipairs(folder:GetDescendants()) do if d:IsA("Beam") and d.Enabled then still+=1 end end
