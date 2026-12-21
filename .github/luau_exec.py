@@ -4,7 +4,10 @@ key = os.environ["ROBLOX_API_KEY"].strip()
 UNI, PLACE = "3589564206", "9662723754"
 def call(method, url, body=None):
     args = ["curl", "-sS", "--proto", "=https", "-X", method, "--header", "@-", "-H", "Content-Type: application/json", url]
-    if body is not None: args += ["--data-binary", json.dumps(body)]
+    if body is not None:
+        import tempfile
+        f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); f.write(json.dumps(body)); f.close()
+        args += ["--data-binary", "@" + f.name]
     r = subprocess.run(args, input=f"x-api-key: {key}\n", capture_output=True, text=True)
     try: return json.loads(r.stdout)
     except ValueError: return {"raw": r.stdout[:500], "err": r.stderr[:300]}
