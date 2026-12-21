@@ -298,5 +298,25 @@
  "models/wraith_v3.glb": {
   "assetId": "88610266122152",
   "type": "Model"
+ },
+ "images/chrome_metal.png": {
+  "assetId": "107173142512235",
+  "type": "Image"
+ },
+ "images/chrome_rough.png": {
+  "assetId": "108399650201479",
+  "type": "Image"
+ },
+ "images/paint_color.png": {
+  "assetId": "128020600085051",
+  "type": "Image"
+ },
+ "images/paint_metal.png": {
+  "assetId": "132543563656133",
+  "type": "Image"
+ },
+ "images/paint_rough.png": {
+  "assetId": "108296575424769",
+  "type": "Image"
  }
 }
