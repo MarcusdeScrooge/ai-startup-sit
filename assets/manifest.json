@@ -247,46 +247,6 @@
   "assetId": "135974462781810",
   "type": "Image"
  },
- "models/challenger_v3.glb": {
-  "assetId": "89129097999421",
-  "type": "Model"
- },
- "models/civic_v3.glb": {
-  "assetId": "122206095279094",
-  "type": "Model"
- },
- "models/corolla_t3.glb": {
-  "assetId": "108879754398330",
-  "type": "Model"
- },
- "models/eurovan_t3.glb": {
-  "assetId": "124638152920077",
-  "type": "Model"
- },
- "models/gclass_t3.glb": {
-  "assetId": "101356827557690",
-  "type": "Model"
- },
- "models/gourami_t3.glb": {
-  "assetId": "108075190902828",
-  "type": "Model"
- },
- "models/police_t3.glb": {
-  "assetId": "80595318402366",
-  "type": "Model"
- },
- "models/sprinter_t3.glb": {
-  "assetId": "135889937019311",
-  "type": "Model"
- },
- "models/taxi_t3.glb": {
-  "assetId": "128539550950897",
-  "type": "Model"
- },
- "models/wraith_v3.glb": {
-  "assetId": "88610266122152",
-  "type": "Model"
- },
  "images/chrome_metal.png": {
   "assetId": "107173142512235",
   "type": "Image"
@@ -306,17 +266,5 @@
  "images/paint_rough.png": {
   "assetId": "108296575424769",
   "type": "Image"
- },
- "models/e46_v3.glb": {
-  "assetId": "139901781132698",
-  "type": "Model"
- },
- "models/gclass_v3.glb": {
-  "assetId": "111874249905084",
-  "type": "Model"
- },
- "models/porsche911_v3.glb": {
-  "assetId": "77608245838094",
-  "type": "Model"
  }
 }
