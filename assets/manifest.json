@@ -234,5 +234,69 @@
  "images/pbr/pbr_normal_rubber.png": {
   "assetId": "108826833970268",
   "type": "Image"
+ },
+ "images/crack_a.png": {
+  "assetId": "84775564205021",
+  "type": "Image"
+ },
+ "images/crack_b.png": {
+  "assetId": "72890605710660",
+  "type": "Image"
+ },
+ "images/scratch_a.png": {
+  "assetId": "135974462781810",
+  "type": "Image"
+ },
+ "models/challenger_v3.glb": {
+  "assetId": "89129097999421",
+  "type": "Model"
+ },
+ "models/civic_v3.glb": {
+  "assetId": "122206095279094",
+  "type": "Model"
+ },
+ "models/corolla_t3.glb": {
+  "assetId": "108879754398330",
+  "type": "Model"
+ },
+ "models/e46_v3.glb": {
+  "assetId": "88879956897635",
+  "type": "Model"
+ },
+ "models/eurovan_t3.glb": {
+  "assetId": "124638152920077",
+  "type": "Model"
+ },
+ "models/gclass_t3.glb": {
+  "assetId": "101356827557690",
+  "type": "Model"
+ },
+ "models/gclass_v3.glb": {
+  "assetId": "130551295305200",
+  "type": "Model"
+ },
+ "models/gourami_t3.glb": {
+  "assetId": "108075190902828",
+  "type": "Model"
+ },
+ "models/police_t3.glb": {
+  "assetId": "80595318402366",
+  "type": "Model"
+ },
+ "models/porsche911_v3.glb": {
+  "assetId": "89220753071693",
+  "type": "Model"
+ },
+ "models/sprinter_t3.glb": {
+  "assetId": "135889937019311",
+  "type": "Model"
+ },
+ "models/taxi_t3.glb": {
+  "assetId": "128539550950897",
+  "type": "Model"
+ },
+ "models/wraith_v3.glb": {
+  "assetId": "88610266122152",
+  "type": "Model"
  }
 }
