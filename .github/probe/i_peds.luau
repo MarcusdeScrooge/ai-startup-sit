@@ -18,7 +18,8 @@ local ok,err=pcall(function()
   end
 end)
 print("build",ok,err)
-local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Include params.FilterDescendantsInstances={folder,workspace:FindFirstChild("ApexWorld")}
+local n=0 for _,d in ipairs(folder:GetDescendants()) do if d:IsA("BasePart") then d.CanQuery=true n+=1 end end print("parts",n)
+local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Include params.FilterDescendantsInstances={folder}
 for _,ver in ipairs({"old","new"}) do
   local counts={}
   local examples={}
