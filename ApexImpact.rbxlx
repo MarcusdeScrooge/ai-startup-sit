@@ -3331,7 +3331,9 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
         end
         rig.brakes=keep
         -- Chassis and cabin stand-ins: hidden where the imported body has its own interior or where they would show below the sills.
-        local cabin=false
+        -- every v3 body brings its own cabin (a real interior or a dark tinted shell): the boxy stand-in would show
+        -- through the glass or clash with the real seats, so it goes; its wheel stays only where the body has none
+        local cabin=kit.v3==true
         for _,e in ipairs(kit.body) do if e.cat=="I" then cabin=true break end end
         for _,p in ipairs(body:GetDescendants()) do
             if p:IsA("BasePart") and not p:IsA("MeshPart") and not (rig.kitParts and rig.kitParts[p]) and p~=body.PrimaryPart and p~=rig.dash and not p:FindFirstChildWhichIsA("Light") then
@@ -3343,7 +3345,9 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
                 end
             end
         end
-        if cabin and rig.steer then
+        local ownWheel=false
+        for _,e in ipairs(kit.body) do if e.kind=="helm" then ownWheel=true break end end
+        if cabin and ownWheel and rig.steer then
             -- the real cabin has its own wheel: the stand-in wheel is kept (it still turns the camera rig) but unseen
             for _,p in ipairs(rig.steer:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 p.CastShadow=false end end
         end
@@ -11785,7 +11789,32 @@ task.spawn(function()
         end
     end
 end)
+local perfQueue={}
+task.spawn(function()
+    while true do
+        task.wait(60)
+        if errStore and #perfQueue>0 then
+            local batch=perfQueue perfQueue={}
+            pcall(function()
+                errStore:UpdateAsync("perf",function(old)
+                    old=type(old)=="table" and old or {}
+                    for _,e in ipairs(batch) do table.insert(old,e) end
+                    while #old>120 do table.remove(old,1) end
+                    return old
+                end)
+            end)
+        end
+    end
+end)
 net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
+    if x=="perf" then
+        if type(y)=="table" and #perfQueue<200 then
+            local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
+            table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,n=#Players:GetPlayers()})
+        end
+        return
+    end
     if x=="err" then
         errBudget[p]=(errBudget[p] or 0)+1
         if errBudget[p]<=25 and type(y)=="string" then logError("client",y) end
@@ -14290,13 +14319,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R46" versionTag.Parent=hud
+versionTag.Text="NYD R47" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R46"
+        local s="NYD R47"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
@@ -15613,6 +15642,29 @@ toGarage()
 ready=true
 render(1/12)
 run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,render)
+-- Performance telemetry (R47): once a minute the frame rate (average and the slowest 5%), memory, quality level and
+-- device class go to the server's log, so weak phones can be tuned from real numbers. No personal data.
+task.spawn(function()
+    local frames={}
+    local conn=run.RenderStepped:Connect(function(dt) frames[#frames+1]=dt end)
+    while true do
+        task.wait(60)
+        local n=#frames
+        if n>30 then
+            local sum=0 for _,d in ipairs(frames) do sum+=d end
+            table.sort(frames)
+            local slow=frames[math.max(1,math.floor(n*.95))]
+            local mem=0 pcall(function() mem=game:GetService("Stats"):GetTotalMemoryUsageMb() end)
+            local cam=workspace.CurrentCamera
+            pcall(function()
+                channel:FireServer("perf",{fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
+                    q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
+                    foot=player:GetAttribute("OnFoot")==true})
+            end)
+        end
+        frames={}
+    end
+end)
 ui:progress(1)
 -- Skyline at night: red aviation lights blink slowly on top of the tall towers.
 task.spawn(function()
