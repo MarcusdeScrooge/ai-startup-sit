@@ -306,5 +306,17 @@
  "images/paint_rough.png": {
   "assetId": "108296575424769",
   "type": "Image"
+ },
+ "models/e46_v3.glb": {
+  "assetId": "139901781132698",
+  "type": "Model"
+ },
+ "models/gclass_v3.glb": {
+  "assetId": "111874249905084",
+  "type": "Model"
+ },
+ "models/porsche911_v3.glb": {
+  "assetId": "77608245838094",
+  "type": "Model"
  }
 }
