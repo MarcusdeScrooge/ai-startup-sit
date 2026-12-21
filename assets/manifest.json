@@ -318,5 +318,13 @@
  "models/challenger_v3.glb": {
   "assetId": "130524535217089",
   "type": "Model"
+ },
+ "images/lamp_halo.png": {
+  "assetId": "112338912329081",
+  "type": "Image"
+ },
+ "images/light_shaft.png": {
+  "assetId": "131751732554179",
+  "type": "Image"
  }
 }
