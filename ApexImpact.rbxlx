@@ -135,7 +135,7 @@ local function like(i,t)
     return t
 end
 table.insert(M,like(3,{name="GELANDE",title="VALKERN",series="GELÄNDE 63",kind="4.0 V8 BITURBO   /   AWD   /   9 AT",color=7,asset="gclass",id="gelande",price=175000,
-    top=240,accel=44,grip=.98,slide=.95,red=6500,tone=.82,gears={44,78,110,140,168,194,214,230,240},rim=1.0,rad=1.418,track=2.853,axle=5.543,belly=.9,eye=4.6,seat=.9,spokes=5,accent=0xC8CDD2}))
+    top=240,accel=44,grip=.98,slide=.95,red=6500,tone=.82,gears={44,78,110,140,168,194,214,230,240},rim=1.0,rad=1.465,track=2.723,axle=4.902,belly=.9,eye=4.6,seat=.9,spokes=5,accent=0xC8CDD2}))
 table.insert(M,like(3,{name="SOVEREIGN",title="ALDERMONT",series="SILVER SHADE",kind="6.75 V12   /   RWD   /   8 AT",color=7,asset="wraith",id="sovereign",price=320000,
     top=292,accel=50,grip=1.02,slide=1.0,red=5600,tone=.66,gears={58,96,134,170,204,236,266,292},rim=1.0,rad=1.389,track=2.799,axle=5.501,belly=.62,eye=4.0,seat=1.0,spokes=7,accent=0xE6E9EE}))
 -- Street cars you can only take by force (hidden from the garage and the showroom).
@@ -1438,6 +1438,14 @@ local CAT={
     I={nil,Enum.Material.SmoothPlastic,0,0},
     X={nil,Enum.Material.SmoothPlastic,0,.05},
 }
+local TEXSHEEN={C=.32,M=.12,K=.03,X=.04,T=0,I=0,E=.04,U=0}
+local function textured(p,e)
+    -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
+    if TEXSHEEN[e.cat]==nil or not p:IsA("MeshPart") then return end
+    local ok,tid=pcall(function() return p.TextureID end)
+    if not ok or tid==nil or tid=="" then return end
+    p.Color=Color3.new(1,1,1) p.MaterialVariant="" p.Material=Enum.Material.SmoothPlastic p.Reflectance=TEXSHEEN[e.cat]
+end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
@@ -1460,6 +1468,7 @@ local function dress(p,e,paint)
             elseif e.cat=="G" then p.Reflectance=math.max(p.Reflectance,.38) end
         end
     end
+    textured(p,e)
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -2062,14 +2071,14 @@ G.V3={
  e46_v3={grid={x={-3.160,-1.580,0.000,1.580,3.160},y={0.000,1.472,2.945,4.417},z={-7.450,-6.050,-4.650,-3.250,-1.850,-0.450,0.950,2.350,3.750,5.150,6.550,7.950}},doors={L={x=-3.053,z=-3.171,z1=1.419,y0=0.592,y1=4.064},R={x=3.053,z=-3.171,z1=1.419,y0=0.592,y1=4.064}},exhaust={{-1.112,0.452,7.72},{1.112,0.452,7.72}},dims={front=-7.4,rear=7.9,width=6.27,height=4.37,axle=4.571,rad=1.077,track=2.648}},
  challenger_v3={grid={x={-3.871,-1.935,0.000,1.935,3.871},y={0.000,1.707,3.415,5.122},z={-8.749,-7.113,-5.477,-3.840,-2.204,-0.568,1.069,2.705,4.342,5.978,7.614,9.251}},doors={L={x=-3.405,z=-3.562,z1=1.808,y0=0.727,y1=4.715},R={x=3.405,z=-3.562,z1=1.808,y0=0.727,y1=4.715}},exhaust={{-1.103,0.555,9.02},{1.103,0.555,9.02}},dims={front=-8.7,rear=9.2,width=7.64,height=5.07,axle=5.281,rad=1.322,track=2.627}},
  porsche911_v3={grid={x={-3.594,-1.797,0.000,1.798,3.595},y={0.000,1.545,3.089,4.634},z={-7.998,-6.525,-5.053,-3.580,-2.107,-0.634,0.838,2.311,3.784,5.256,6.729,8.202}},doors={L={x=-3.163,z=-2.8,z1=2.03,y0=0.672,y1=4.259},R={x=3.169,z=-2.8,z1=2.03,y0=0.672,y1=4.259}},exhaust={{-1.137,0.513,7.97},{1.137,0.513,7.97}},dims={front=-7.95,rear=8.15,width=7.09,height=4.58,axle=4.389,rad=1.222,track=2.707}},
- gclass_v3={grid={x={-3.334,-1.667,0.000,1.667,3.334},y={0.000,2.188,4.377,6.565},z={-8.322,-6.777,-5.231,-3.686,-2.141,-0.595,0.950,2.496,4.041,5.587,7.132,8.678}},doors={L={x=-3.284,z=-3.7,z1=0.441,y0=0.78,y1=6.064},R={x=3.284,z=-3.7,z1=0.441,y0=0.78,y1=6.064}},exhaust={{-1.198,0.596,8.45},{1.198,0.596,8.45}},dims={front=-8.27,rear=8.63,width=6.84,height=6.52,axle=5.543,rad=1.418,track=2.853}},
+ gclass_v3={grid={x={-3.841,-1.920,0.001,1.923,3.844},y={0.000,2.273,4.547,6.820},z={-8.061,-6.543,-5.025,-3.507,-1.989,-0.471,1.048,2.566,4.084,5.602,7.120,8.639}},doors={L={x=-3.37,z=-2.998,z1=1.07,y0=0.806,y1=6.296},R={x=3.373,z=-2.998,z1=1.07,y0=0.806,y1=6.296}},exhaust={{-3.365,1.111,2.624,-1.5708},{3.368,1.093,2.621,1.5708}},dims={front=-8.01,rear=8.59,width=7.59,height=6.77,axle=4.902,rad=1.465,track=2.723}},
  wraith_v3={grid={x={-3.696,-1.854,-0.012,1.830,3.672},y={0.000,1.874,3.747,5.621},z={-8.698,-6.998,-5.298,-3.598,-1.898,-0.198,1.502,3.202,4.902,6.602,8.302,10.002}},doors={L={x=-3.422,z=-3.695,z1=1.885,y0=0.764,y1=5.18},R={x=3.398,z=-3.695,z1=1.885,y0=0.764,y1=5.18}},exhaust={{-1.176,0.583,9.77},{1.176,0.583,9.77}},dims={front=-8.65,rear=9.95,width=7.27,height=5.57,axle=5.501,rad=1.389,track=2.799}},
  taxi_t3={grid={x={-3.724,0.000,3.724},y={0.000,2.834,5.668},z={-8.750,-5.700,-2.650,0.400,3.450,6.500,9.550}},doors={L={x=-3.298,z=-3.47,z1=0.989,y0=0.641,y1=5.227},R={x=3.298,z=-3.47,z1=0.989,y0=0.641,y1=5.227}},exhaust={{-1.173,0.489,9.32},{1.173,0.489,9.32}},dims={front=-8.7,rear=9.5,width=7.35,height=5.62,axle=4.984,rad=1.165,track=2.794}},
  corolla_t3={grid={x={-3.822,-0.000,3.822},y={0.000,2.540,5.080},z={-8.169,-5.486,-2.803,-0.119,2.564,5.247,7.931}},doors={L={x=-3.55,z=-3.259,z1=0.661,y0=0.617,y1=4.678},R={x=3.55,z=-3.259,z1=0.661,y0=0.617,y1=4.678}},exhaust={{-1.111,0.471,7.7},{1.111,0.471,7.7}},dims={front=-8.12,rear=7.88,width=7.54,height=5.03,axle=4.716,rad=1.121,track=2.645}},
  sprinter_t3={grid={x={-3.678,-0.000,3.678},y={0.000,3.967,7.935},z={-8.637,-5.120,-1.604,1.913,5.430,8.946,12.463}},doors={L={x=-3.008,z=-4.108,z1=1.037,y0=0.623,y1=7.328},R={x=3.008,z=-4.108,z1=1.037,y0=0.623,y1=7.328}},exhaust={{-1.077,0.475,12.23},{1.077,0.475,12.23}},dims={front=-8.59,rear=12.41,width=7.26,height=7.88,axle=5.58,rad=1.132,track=2.564}},
  eurovan_t3={grid={x={-4.376,0.007,4.389},y={0.000,4.116,8.231},z={-8.435,-5.501,-2.568,0.365,3.299,6.232,9.165}},doors={L={x=-3.483,z=-3.799,z1=0.488,y0=0.706,y1=7.607},R={x=3.496,z=-3.799,z1=0.488,y0=0.706,y1=7.607}},exhaust={{-1.234,0.539,8.94},{1.234,0.539,8.94}},dims={front=-8.38,rear=9.12,width=8.67,height=8.18,axle=5.467,rad=1.283,track=2.939}},
  gourami_t3={grid={x={-3.473,0.000,3.473},y={0.000,2.421,4.841},z={-8.400,-5.383,-2.366,0.650,3.667,6.684,9.700}},doors={L={x=-3.158,z=-3.627,z1=0.783,y0=0.646,y1=4.455},R={x=3.16,z=-3.627,z1=0.783,y0=0.646,y1=4.455}},exhaust={{-1.127,0.493,9.47},{1.127,0.493,9.47}},dims={front=-8.35,rear=9.65,width=6.85,height=4.79,axle=5.153,rad=1.174,track=2.684}},
- gclass_t3={grid={x={-3.334,-0.000,3.334},y={0.000,3.283,6.565},z={-8.322,-5.489,-2.656,0.178,3.011,5.844,8.678}},doors={L={x=-3.284,z=-3.7,z1=0.441,y0=0.78,y1=6.064},R={x=3.284,z=-3.7,z1=0.441,y0=0.78,y1=6.064}},exhaust={{-1.198,0.596,8.45},{1.198,0.596,8.45}},dims={front=-8.27,rear=8.63,width=6.84,height=6.52,axle=5.543,rad=1.418,track=2.853}},
+ gclass_t3={grid={x={-3.837,0.001,3.838},y={0.000,3.402,6.805},z={-8.052,-5.268,-2.485,0.298,3.082,5.865,8.648}},doors={L={x=-3.374,z=-3.001,z1=1.066,y0=0.806,y1=6.278},R={x=3.377,z=-3.001,z1=1.066,y0=0.806,y1=6.278}},exhaust={{-3.129,1.164,2.513,-1.5708},{2.983,1.291,1.772,1.5708}},dims={front=-8.0,rear=8.6,width=7.57,height=6.75,axle=4.907,rad=1.466,track=2.726}},
  police_t3={grid={x={-3.681,0.000,3.681},y={0.000,2.811,5.623},z={-8.895,-5.845,-2.795,0.255,3.305,6.355,9.405}},doors={L={x=-3.248,z=-3.417,z1=1.042,y0=0.631,y1=5.18},R={x=3.248,z=-3.417,z1=1.042,y0=0.631,y1=5.18}},exhaust={{-1.155,0.482,9.17},{1.155,0.482,9.17}},dims={front=-8.85,rear=9.35,width=7.26,height=5.57,axle=4.908,rad=1.147,track=2.751}},
 }
 -- ===== Car bodies v3: one joint lattice per car; every skinned MeshPart carries its own Bones (children of the
@@ -2306,6 +2315,7 @@ local function dress3(p,e,paint)
     elseif e.cat=="U" then
         p.Color=G.color(e.color) p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 p.CastShadow=false
     end
+    textured(p,e)
     if e.cat=="L" or e.cat=="R" or e.cat=="A" then G.lamp(p,e.cat,G.lightsOn or (G.night and G.night.on),false) end
 end
 function G.importSkin3(rig,s,color,kit)
@@ -11205,10 +11215,10 @@ end
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",111299774144601},{"e46_v3",89643038489126},{"challenger_v3",77619300258665},{"porsche911_v3",116392117020429},
-    {"gclass_v3",79612995995588},{"wraith_v3",85650577462160},
-    {"taxi_t3",114470881568794},{"corolla_t3",95915503929991},{"gourami_t3",139706598044334},{"gclass_t3",125674782559529},
-    {"sprinter_t3",109266700070873},{"eurovan_t3",131048267227684},{"police_t3",118966675558391},
+    {"civic_v3",113134598340629},{"e46_v3",89726871198253},{"challenger_v3",95730243156676},{"porsche911_v3",82893780531260},
+    {"gclass_v3",135712948179530},{"wraith_v3",131991911461856},
+    {"taxi_t3",97589646747491},{"corolla_t3",123664404689072},{"gourami_t3",128749167999609},{"gclass_t3",96245665536034},
+    {"sprinter_t3",115392658356482},{"eurovan_t3",88606949988935},{"police_t3",118727982891878},
     -- real weapon meshes (tools/gunprep.py)
     {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
     {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
@@ -13362,6 +13372,8 @@ local function spawn()
         -- out of the real tail pipes when the body has them
         local tip=tips and tips[i]
         at.Position=tip and V(tip[1],tip[2],tip[3]+.05) or V(q*1.05,spec.belly+.55,rearZ-.05)
+        -- side exits (G-class): the fourth value turns the flame out to the side
+        if tip and tip[4] then at.CFrame=CFrame.new(V(tip[1],tip[2],tip[3]))*A(0,tip[4],0) end
         at.Parent=rig.body.PrimaryPart
         local fire=Instance.new("ParticleEmitter")
         fire.Name="Exhaust flame"
@@ -13863,13 +13875,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R42" versionTag.Parent=hud
+versionTag.Text="NYD R43" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R42"
+        local s="NYD R43"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end

@@ -32,6 +32,7 @@ def normals_of(j,b,p,M):
     if a is None: return None
     n=gltf.acc(j,b,a).astype(np.float64); N=np.linalg.inv(M[:3,:3]).T
     n=n@N.T; n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-12; return n
+LAST={}
 def prep(src,out,cfg):
     j,b,P=gltf.prims(src)
     items=[]
@@ -82,6 +83,7 @@ def prep(src,out,cfg):
     zs=np.concatenate([it[1][it[2]].mean(1)[:,2] for it in items if it[0]=='T'])
     zmid=(zs.min()+zs.max())/2
     for it in items: it[1]=it[1]-np.array([cx,ground,zmid])
+    LAST.update(src=src,R=R,s=s,t=np.array([cx,ground,zmid]),cfg=cfg)
     tyre=tyre-np.array([cx,ground,zmid])
     corners={}
     for key,(sx,sz) in {'FR':(1,-1),'FL':(-1,-1),'RR':(1,1),'RL':(-1,1)}.items():

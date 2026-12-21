@@ -38,7 +38,7 @@ def _roty(a):
     c,s=np.cos(a),np.sin(a); return np.array([[c,0,s],[0,1,0],[-s,0,c]])
 def _rotz(a):
     c,s=np.cos(a),np.sin(a); return np.array([[c,-s,0],[s,c,0],[0,0,1]])
-def build(info,merged,engine='front'):
+def build(info,merged,engine='front',exhaust=True):
     L,W,H=info['length'],info['width']/2,info['height']
     front,rear,axle,rad,track=info['front'],info['rear'],info['axle'],info['rad'],info['track']
     # hood height between the front wheels, from the body's own paint
@@ -60,17 +60,24 @@ def build(info,merged,engine='front'):
             add('N','808080',_box([q*(xin+.25),(rad*1.05+top)/2,(z0+z1)/2],[.1,top-rad*1.05,span*.95]))
             # strut tower
             add('N','808080',_cyl([q*(xin-.15),rad*1.1,-axle if engine=='front' else axle],[q*(xin-.15),top-.05,-axle if engine=='front' else axle],.42,10))
-            add('E','2d3036',_cyl([q*(xin-.15),top-.12,-axle if engine=='front' else axle],[q*(xin-.15),top+.02,-axle if engine=='front' else axle],.5,10))
+            add('E','2d3036',_cyl([q*(xin-.15),top-.34,-axle if engine=='front' else axle],[q*(xin-.15),top-.2,-axle if engine=='front' else axle],.5,10))
         add('U','16181b',_box([0,ylo-.1,(z0+z1)/2],[xin*2+.4,.1,span*.98]))
         return top,ylo,span
     tips=[]
     if engine=='front':
         z0=front+.95; z1=min(-axle+rad*1.55,0.)
         top,ylo,span=bay(z0,z1)
-        # radiator with core and fan shroud
-        add('E','14161a',_box([0,(ylo+top)/2,z0+.15],[xin*1.8,(top-ylo)*.86,.3]))
-        add('E','6b6f75',_box([0,(ylo+top)/2,z0+.32],[xin*1.6,(top-ylo)*.7,.06]))
-        add('K','101215',_cyl([0,(ylo+top)/2,z0+.36],[0,(ylo+top)/2,z0+.62],min(xin*.55,(top-ylo)*.4),14))
+        # radiator with core and fan shroud; the nose slopes down, so it stays under the lowest point of the hood above it
+        s=pv[(pv[:,2]>z0-.1)&(pv[:,2]<z0+.75)&(np.abs(pv[:,0])<xin*.95)]
+        rt=top
+        if len(s)>20:
+            bins=np.clip(((s[:,0]+xin)/(2*xin)*8).astype(int),0,7)
+            tops=[s[bins==i,1].max() for i in range(8) if (bins==i).sum()>2]
+            if tops: rt=min(top,min(tops)-.3)
+        rt=max(rt,ylo+.8)
+        add('E','14161a',_box([0,(ylo+rt)/2,z0+.15],[xin*1.8,(rt-ylo),.3]))
+        add('E','6b6f75',_box([0,(ylo+rt)/2,z0+.32],[xin*1.6,(rt-ylo)*.82,.06]))
+        add('K','101215',_cyl([0,(ylo+rt)/2,z0+.36],[0,(ylo+rt)/2,z0+.62],min(xin*.55,(rt-ylo)*.45),14))
         # engine: block, two valve covers, intake plenum, belts side
         ez=(z0+z1)/2+span*.08; eh=(top-ylo)*.58
         add('E','2b2e33',_box([0,ylo+eh/2+.1,ez],[xin*1.05,eh,span*.5]))
@@ -115,7 +122,7 @@ def build(info,merged,engine='front'):
     # exhaust: two lines with mufflers and chrome tips under the rear bumper
     ex_y=rad*.42
     start=tunnel_z[0] if engine=='front' else axle
-    for q in (-1,1):
+    for q in ((-1,1) if exhaust else ()):
         x=q*min(W*.55,max(.7,track*.42))
         add('E','8b8f95',_cyl([q*.35,ex_y+.2,start],[q*.35,ex_y,axle-rad*1.7],.14,8))
         add('E','8b8f95',_cyl([q*.35,ex_y,axle-rad*1.7],[x,ex_y,axle+rad*.4],.14,8))
@@ -125,6 +132,22 @@ def build(info,merged,engine='front'):
         add('C','dcdfe4',_cyl([x,ex_y,tip_z-.55],[x,ex_y,tip_z],.24,12,cap=False))
         add('K','0a0a0a',_cyl([x,ex_y,tip_z-.5],[x,ex_y,tip_z-.45],.2,12))
         tips.append([round(float(x),3),round(float(ex_y),3),round(float(tip_z),3)])
+    # nothing procedural may poke through the skin: vertices are pulled under the body's top surface seen from above
+    import subprocess
+    BT=np.concatenate([m[0][m[1]] for k,m in merged.items() if k!='REF' and not k.startswith('W') and len(m[1])])
+    lo=BT.reshape(-1,3).min(0); hi=BT.reshape(-1,3).max(0); res=.08
+    W_=int((hi[0]-lo[0])/res)+2; H_=int((hi[2]-lo[2])/res)+2
+    rec=np.zeros(len(BT),dtype=[('v','<f4',(9,)),('id','<i4')])
+    rec['v']=np.stack([(BT[...,0]-lo[0])/res,(BT[...,2]-lo[2])/res,-BT[...,1]],-1).reshape(-1,9)
+    out=subprocess.run(['/home/claude/tools/idr',str(W_),str(H_)],input=rec.tobytes(),capture_output=True).stdout
+    zb=-np.frombuffer(out[W_*H_*4:],np.float32).reshape(H_,W_)
+    # a 3x3 minimum so a box edge under a sloping wing stays under it
+    zb=np.minimum.reduce([np.roll(np.roll(zb,dy,0),dx,1) for dy in (-1,0,1) for dx in (-1,0,1)])
+    for key,lst in parts.items():
+        for v,f in lst:
+            ix=np.clip(((v[:,0]-lo[0])/res).astype(int),0,W_-1); iz=np.clip(((v[:,2]-lo[2])/res).astype(int),0,H_-1)
+            top=zb[iz,ix]; ok=top>-1e20
+            v[ok,1]=np.minimum(v[ok,1],top[ok]-.12)
     nodes={}
     for (cat,hexc),lst in parts.items():
         vs=[];fs=[];o=0

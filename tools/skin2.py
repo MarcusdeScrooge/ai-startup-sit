@@ -11,7 +11,10 @@ def lattice(allv):
 def tri_info(v,f):
     c=v[f].mean(1); n=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-12
     return c,n
-def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=()):
+def cat_of(nm):
+    if nm.startswith('REF'): return None
+    return {'S':1,'Q':3,'O':2,'W':3}.get(nm[0]) and nm[{'S':1,'Q':3,'O':2,'W':3}[nm[0]]]
+def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=(),tex=None):
     L=info['length']; H=info['height']; axle=info['axle']; rad=info['rad']; zf=info['front']; zr=info['rear']; W=info['width']/2
     body={k:v for k,v in merged.items() if not k.startswith(('W','REF'))}
     wheels={k:v for k,v in merged.items() if k.startswith('W')}
@@ -22,8 +25,8 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=()):
     if door: d.update(door)
     groups={}   # key -> [vs,fs,ns,hex]
     def add(key,v,f,n,hexc):
-        g=groups.setdefault(key,[[],[],[],hexc]); off=sum(len(x) for x in g[0])
-        g[0].append(v); g[1].append(f+off); g[2].append(n)
+        g=groups.setdefault(key,[[],[],[],hexc,[]]); off=sum(len(x) for x in g[0])
+        g[0].append(v); g[1].append(f+off); g[2].append(n); g[4].append(np.full(len(f),hexc,dtype=object))
     hinge={'L':[],'R':[]}
     import clip
     near=lambda c:(np.abs(c[:,0])>d['xin']-1.2)&(c[:,2]>d['z0']-1.5)&(c[:,2]<d['z1']+1.5)&(c[:,1]>d['ybot']-1)&(c[:,1]<d['ytop']+1)
@@ -66,21 +69,29 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=()):
                 else: add(('Q',code,cat),v,ff,n,hexc)
             else: add(('S',cat),v,ff,n,hexc)
     meshes=[]
-    for key,(vs,fs,ns,hexc) in groups.items():
+    for key,(vs,fs,ns,hexc,hs) in groups.items():
         v=np.concatenate(vs); f=np.concatenate(fs); n=np.concatenate(ns) if all(x is not None for x in ns) else None
         if len(f)==0: continue
-        order=np.argsort(v[f].mean(1)[:,2]); f=f[order]
+        fh=np.concatenate(hs)
+        order=np.argsort(v[f].mean(1)[:,2]); f=f[order]; fh=fh[order]
         for k in range(0,len(f),maxtri):
             ff=f[k:k+maxtri]; used=np.unique(ff); remap=-np.ones(len(v),np.int64); remap[used]=np.arange(len(used))
             if key[0]=='S': nm=f"S{key[1]}{len(meshes):02d}_{hexc}"; sk=True
             elif key[0]=='Q': nm=f"Q{key[1]}{key[2]}{k//maxtri}_{hexc}"; sk=True
             else: nm=f"O{key[1]}{key[2]}{k//maxtri}_{hexc}"; sk=False
-            meshes.append((nm,v[used],remap[ff],None if n is None else n[used],hexc,sk))
-    for name,(v,f,n,col) in wheels.items(): meshes.append((name,v,f,n,name.split('_')[-1],False))
+            meshes.append((nm,v[used],remap[ff],None if n is None else n[used],hexc,sk,fh[k:k+maxtri]))
+    for name,(v,f,n,col) in wheels.items(): meshes.append((name,v,f,n,name.split('_')[-1],False,None))
     o=.1; rv=np.array([[o,0,0],[-o,0,0],[0,o,0],[0,-o,0],[0,0,o],[0,0,-o]],float)
     rf=np.array([[0,2,4],[2,1,4],[1,3,4],[3,0,4],[2,0,5],[1,2,5],[3,1,5],[0,3,5]])
-    meshes.append(('REF',rv,rf,rv/o,'ffffff',False))
-    write(out,meshes,xs,ys,zs)
+    meshes.append(('REF',rv,rf,rv/o,'ffffff',False,None))
+    atlas=None; tst=None
+    if tex is not None:
+        import texbake
+        meshes,atlas,tst=texbake.apply(meshes,tex[0],tex[1],textured=lambda nm: cat_of(nm) in texbake.TEXCATS)
+    else:
+        import texbake
+        meshes=[texbake.planar(m) for m in meshes]
+    write(out,meshes,xs,ys,zs,atlas)
     doors={}
     for side,vv in hinge.items():
         if not vv: continue
@@ -89,8 +100,8 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=()):
         hx=float(front[:,0].min() if side=='L' else front[:,0].max()) if len(front) else float(p[:,0].min() if side=='L' else p[:,0].max())
         doors[side]=dict(x=round(hx,3),z=round(float(d['z0']),3),z1=round(float(d['z1']),3),y0=round(float(d['ybot']),3),y1=round(float(d['ytop']),3))
     grid={'x':[round(float(a),3) for a in xs],'y':[round(float(a),3) for a in ys],'z':[round(float(a),3) for a in zs]}
-    return dict(meshes=len(meshes),skinned=sum(1 for m in meshes if m[5]),tris=int(sum(len(m[2]) for m in meshes)),grid=grid,doors=doors)
-def write(out,meshes,xs,ys,zs):
+    return dict(meshes=len(meshes),skinned=sum(1 for m in meshes if m[5]),tris=int(sum(len(m[2]) for m in meshes)),grid=grid,doors=doors,tex=tst)
+def write(out,meshes,xs,ys,zs,atlas=None):
     gl={'asset':{'version':'2.0','generator':'NYD skin2'},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],
         'materials':[],'accessors':[],'bufferViews':[],'buffers':[],'skins':[]}
     blob=bytearray(); matidx={}
@@ -116,12 +127,22 @@ def write(out,meshes,xs,ys,zs):
         m=np.eye(4,dtype=np.float32); m[:3,3]=[-x,-y,-z]; ibm[i]=m.T.reshape(-1)
     gl['skins'].append({'joints':jn,'inverseBindMatrices':acc(ibm,None,5126,'MAT4'),'skeleton':arm})
     gl['scenes'][0]['nodes'].append(arm)
-    for name,v,f,n,hexc,sk in meshes:
+    if atlas is not None:
+        import cv2
+        png=cv2.imencode('.png',atlas[...,::-1])[1].tobytes()
+        while len(blob)%4: blob.append(0)
+        off=len(blob); blob.extend(png); gl['bufferViews'].append({'buffer':0,'byteOffset':off,'byteLength':len(png)})
+        gl['images']=[{'name':'atlas','mimeType':'image/png','bufferView':len(gl['bufferViews'])-1}]
+        gl['samplers']=[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}]
+        gl['textures']=[{'source':0,'sampler':0}]
+        matidx['atlas']=0; gl['materials'].append({'name':'atlas','pbrMetallicRoughness':{'baseColorTexture':{'index':0},'baseColorFactor':[1,1,1,1],'metallicFactor':0,'roughnessFactor':.5}})
+    for name,v,f,n,hexc,sk,uv,isatlas in meshes:
         col=[int(hexc[i:i+2],16)/255 for i in (0,2,4)] if len(hexc)==6 else [1,1,1]
-        key=tuple(np.round(col,3))
+        key='atlas' if isatlas else tuple(np.round(col,3))
         if key not in matidx:
             matidx[key]=len(gl['materials']); gl['materials'].append({'name':'m%d'%len(gl['materials']),'pbrMetallicRoughness':{'baseColorFactor':[*col,1],'metallicFactor':0,'roughnessFactor':.5}})
         attrs={'POSITION':acc(v.astype(np.float32),34962,5126,'VEC3',True)}
+        if uv is not None: attrs['TEXCOORD_0']=acc(uv.astype(np.float32),34962,5126,'VEC2')
         if n is not None: attrs['NORMAL']=acc(n.astype(np.float32),34962,5126,'VEC3')
         if sk:
             J,Wt=skinprep.weights(v,xs,ys,zs); attrs['JOINTS_0']=acc(J,34962,5123,'VEC4'); attrs['WEIGHTS_0']=acc(Wt,34962,5126,'VEC4')

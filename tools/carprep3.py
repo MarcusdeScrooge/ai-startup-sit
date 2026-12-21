@@ -18,6 +18,7 @@ def texel_classes(img,uv,f,cfg,front):
     tc[(px[:,0]>.45)&(px[:,0]>px[:,1]*1.8)&(px[:,0]>px[:,2]*1.8)]='R'
     tc[(px[:,0]>.6)&(px[:,1]>.35)&(px[:,2]<.25)&(px[:,0]>px[:,1]*1.25)&cfg.get('amber',False)]='A'
     return tc,px
+LAST={}
 def prep(src,cfg):
     j,b,P=gltf.prims(src)
     R=np.array(cfg.get('rot',FLIP),float)
@@ -66,6 +67,12 @@ def prep(src,cfg):
     ground=tyre[:,1].min(); cx=(tyre[:,0].min()+tyre[:,0].max())/2
     zs=tyre[:,2]; zmid=(zs.min()+zs.max())/2
     for it in items: it[1]=it[1]-np.array([cx,ground,zmid])
+    LAST.update(src=src,R=R,s=s,t=np.array([cx,ground,zmid]),cfg=cfg)
+    for rx,ymin,dy in cfg.get('sink',()):
+        # parts that poke through the paint (z-fighting under a bonnet): pushed down out of sight
+        for it in items:
+            if re.search(rx,it[6]):
+                vv=it[1].copy(); vv[vv[:,1]>ymin,1]-=dy; it[1]=vv
     out=[]
     tyre=tyre-np.array([cx,ground,zmid])
     corners={}
@@ -84,6 +91,51 @@ def prep(src,cfg):
             out.append(['T',v,f[~rim],it[3],np.array([.08,.08,.09]),it[5],it[6]])
             out.append(['M',v,f[rim],it[3],np.array(cfg.get('rim_rgb',(.62,.63,.66))),it[5],it[6]])
         items=[it for it in out if len(it[2])]
+    if cfg.get('drop_under_skin',True) and any(it[0]=='P' for it in items):
+        # trim that the source hides a hair under the paint (vent bezels, duct lips) z-fights or pokes through in a
+        # game engine: non-paint triangles lying just under a parallel paint triangle are removed
+        import texbake
+        from scipy.spatial import cKDTree
+        PT=np.concatenate([it[1][it[2]] for it in items if it[0]=='P'])
+        pn=np.cross(PT[:,1]-PT[:,0],PT[:,2]-PT[:,0]); pn/=np.linalg.norm(pn,axis=1,keepdims=True)+1e-12
+        pc=PT.mean(1); tree=cKDTree(np.concatenate([pc]+[(2*pc+PT[:,k])/3 for k in range(3)])); npt=len(PT)
+        dropped=0
+        for it in items:
+            if it[0] not in 'KXCMIEU' or len(it[2])==0: continue
+            T_=it[1][it[2]]; cc=T_.mean(1); tn=np.cross(T_[:,1]-T_[:,0],T_[:,2]-T_[:,0]); tn/=np.linalg.norm(tn,axis=1,keepdims=True)+1e-12
+            _,ix=tree.query(cc,k=8); ix=ix%npt
+            d=texbake.pt_tri_dist(np.repeat(cc,8,0),PT[ix].reshape(-1,3,3)).reshape(-1,8)
+            sd=((cc[:,None,:]-PT[ix][:,:,0])*pn[ix]).sum(2); dot=(pn[ix]*tn[:,None,:]).sum(2)
+            hit=((d<.06)&(sd<.004)&(sd>-.06)&(dot>.9)).any(1)
+            if hit.any(): it[2]=it[2][~hit]; dropped+=int(hit.sum())
+        items=[it for it in items if len(it[2])]
+        LAST['under_skin']=dropped
+    if cfg.get('under_paint'):
+        # inner parts (ducts, brackets) that the source hid with back-face culling but that stick up through the
+        # bonnet: anything above the paint skin seen from above is removed
+        import subprocess
+        P_=np.concatenate([it[1][it[2]] for it in items if it[0]=='P'])
+        lo=P_.reshape(-1,3).min(0); hi=P_.reshape(-1,3).max(0); res=.08
+        W_=int((hi[0]-lo[0])/res)+2; H_=int((hi[2]-lo[2])/res)+2
+        rec=np.zeros(len(P_),dtype=[('v','<f4',(9,)),('id','<i4')])
+        rec['v']=np.stack([(P_[...,0]-lo[0])/res,(P_[...,2]-lo[2])/res,-P_[...,1]],-1).reshape(-1,9); rec['id']=0
+        out=subprocess.run(['/home/claude/tools/idr',str(W_),str(H_)],input=rec.tobytes(),capture_output=True).stdout
+        zb=-np.frombuffer(out[W_*H_*4:],np.float32).reshape(H_,W_)
+        for it in items:
+            if it[0]=='P' or not any(re.search(rx,it[6]) for rx in cfg['under_paint']): continue
+            cc=it[1][it[2]].mean(1); ix=np.clip(((cc[:,0]-lo[0])/res).astype(int),0,W_-1); iz=np.clip(((cc[:,2]-lo[2])/res).astype(int),0,H_-1)
+            top=zb[iz,ix]; it[2]=it[2][~((top>-1e20)&(cc[:,1]>top-.03))]
+        items=[it for it in items if len(it[2])]
+    if cfg.get('auto_trim',True):
+        # small black or chrome materials filed under paint are trim: only the main paint shells take the car colour
+        cnt={}
+        for it in items:
+            if it[0]=='P': cnt[it[5]]=cnt.get(it[5],0)+len(it[2])
+        big=max(cnt.values()) if cnt else 0
+        for it in items:
+            if it[0]!='P' or cnt.get(it[5],0)>=.25*big: continue
+            if re.search('chrom|silver',it[5],re.I): it[0]='C'
+            elif np.asarray(it[4]).mean()<.12: it[0]='K'
     return items,dict(rad=rad,corners=corners,length=cfg['length'])
 def finish(items,cfg):
     """Same node naming/merging as carprep.prep (cells along the car, wheels per corner), returns info, merged."""

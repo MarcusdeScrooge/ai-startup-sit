@@ -12,12 +12,15 @@ def by_name(rules,default=None,dropping=('logo','emblem','badge','shadow','invis
         return default
     return cls
 CARS={
+ 'gclass_c':dict(length=16.6,classify=by_name([(r'^Scene_-_Root',"T"),(r'^AMG_wheels',"M"),(r'G-class_glass',"G"),(r'nlightsf20|G-class_foglights',"L"),(r'G-class_taillight',"R"),
+     (r'G-class_license_light',"X"),(r'brabus_dash|leather|seat_plastic|speedo|^red_b|^carbon|door_plastic|G900_rocket',"I"),(r'^gt_34',None),(r'gavril|trucks_mechanical|vehicle_generic',"E"),
+     (r'G-class_underbody',"U"),(r'AMG_silver|radiator_silver|exhausts_silver',"C"),(r'^bodypaint',"P")],'K'),waist=3.1,exhaust_src=r'^exhausts_silver',lod_drop=r'engbay|engine_v8|vehicle_generic|trucks_mechanical|gavril'),
  'bmw_e46gtr':dict(length=15.3,classify=by_name([(r'TIRE',"T"),(r'brake_disk|caliper|brembo|frenos',"M"),(r'HEADLIGHT',"L"),(r'BRAKELIGHT',"R"),
-     (r'glass',"G"),(r'INTERIOR|volante|palanca',"I"),(r'DULLPLASTIC|SPOILER',"K"),(r'Material\.016',"TEX"),(r'BODY',"P"),(r'BASE',"K")],'K'),
+     (r'glass',"G"),(r'INTERIOR|volante|palanca',"I"),(r'DULLPLASTIC|SPOILER|NEGRO|REJA_COFRE|tapa_lat|^Material\.00[345] |^Material\.01[345] |BODY_A\.051',"K"),(r'CHROME|TUBOS_LAT|^Material\.011 ',"C"),(r'^Material\.012 ',"X"),(r'Material\.016',"TEX"),(r'BODY',"P"),(r'BASE',"K")],'K'),
      white_as='P',tex_lights=False,waist=2.5),
  'corolla':dict(length=16.0,classify=by_name([(r'^main_paint',"P"),(r'tyre',"T"),(r'leather|dashboard|Steering|fabric|seat|belts|carpet|Material\.020',"I"),
      (r'klosz',"LR"),(r'Material\.004\b',"G"),(r'Material\.005\b|Material\.019',"R"),(r'plastic|Material\.013|Material\.008|Material\.011',"K")],'K'),waist=2.6),
- 'gclass_a':dict(length=16.9,classify=by_name([(r'Elastic_Rubber',"T"),(r'silver_rim|rim_black',"M"),(r'jeep__paint',"P"),(r'^grill',None),(r'front|door_handle|handle_button|mirror|Material\.004',"K"),(r'white_emission|blue_emission',"L"),(r'red_emission|back_light|Material\.00[12]',"R")],'K'),waist=3.1),
+ 'gclass_a':dict(length=16.9,classify=by_name([(r'Elastic_Rubber',"T"),(r'silver_rim|rim_black',"M"),(r'jeep__paint',"P"),(r'^grill',None),(r'^white_emission|^blue_emission',"L"),(r'^red_emission|^back_light|^Material\.00[12] ',"R"),(r'front|door_handle|handle_button|mirror|Material\.004',"K")],'K'),waist=3.1),
  'rr_wraith':dict(length=18.6,classify=by_name([(r'^Material ',"P"),(r'Material\.007',"X"),(r'Material\.005',"T"),(r'Material\.011|Material\.002',"G"),
      (r'Material\.009|Material\.010',"R"),(r'Material\.006|Cube\.003',"C"),(r'Material\.00[348]',"K")],'K'),waist=2.8),
  'crownvic_taxi':dict(length=18.2,classify=by_name([(r'main_frame',"TEX"),(r'wheels_and_parts',"WHEELS"),(r'interior',"I"),(r'glass',"G"),(r'plate',"K"),(r'taxi_sign',"X")],'K'),

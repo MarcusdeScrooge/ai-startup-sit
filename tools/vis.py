@@ -20,7 +20,7 @@ def raster(T,ids,R,W,lo,scale):
     return ib,zb
 def analyse(T,transparent,W=1024,ndir=96):
     """T: (N,3,3) triangles. transparent: bool mask (glass). Returns front, back hit counts per triangle."""
-    N=len(T); front=np.zeros(N,np.int32); back=np.zeros(N,np.int32)
+    N=len(T); front=np.zeros(N,np.int32); back=np.zeros(N,np.int32); backup=np.zeros(N,np.int32)
     nrm=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]); cen=T.mean(1)
     rad=np.linalg.norm(T.reshape(-1,3)-T.reshape(-1,3).mean(0),axis=1).max()*1.02
     opaque=np.where(~transparent)[0]; allidx=np.arange(N)
@@ -42,6 +42,8 @@ def analyse(T,transparent,W=1024,ndir=96):
                 seen[cand[vis]]=True
             s=np.where(seen)[0]
             fr=nz[s]<0; front[s[fr]]+=1; back[s[~fr]]+=1
+            if d[1]>-.25: backup[s[~fr]]+=1
+    analyse.backup=backup
     return front,back
 def clean(merged,keep_all=lambda name: False,min_both=2,inner_paint=True):
     """merged: name -> (v,f,n,col). Returns new dict and stats."""
@@ -52,18 +54,27 @@ def clean(merged,keep_all=lambda name: False,min_both=2,inner_paint=True):
         T.append(v[f]); own.append(np.full(len(f),k)); tri.append(np.arange(len(f)))
     T=np.concatenate(T).astype(np.float64); own=np.concatenate(own); tri=np.concatenate(tri)
     glass=np.array([names[o].lstrip('SQODW').startswith('G') or names[o][:1]=='G' for o in own])
-    front,back=analyse(T,glass)
+    front,back=analyse(T,glass); backup=analyse.backup
+    allp=T.reshape(-1,3); center=(allp.min(0)+allp.max(0))/2
     out={}; st=dict(kept=0,flipped=0,doubled=0,dropped=0)
     for k,name in enumerate(names):
-        v,f,n,col=merged[name]; sel=own==k; fr=front[sel]; bk=back[sel]
+        v,f,n,col=merged[name]; sel=own==k; fr=front[sel]; bk=back[sel]; bu=backup[sel]
         if keep_all(name): fr=np.where((fr==0)&(bk==0),1,fr)
         keepf=fr>0; flip=(fr==0)&(bk>0); both=(fr>=min_both)&(bk>=min_both)
+        if name.lstrip('SQODW')[:1]=='G' or name[:1]=='G':
+            # glass seen from both sides but not doubled (traffic bodies): it must face out of the car
+            tc=v[f].mean(1); tn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]])
+            outward=((tc-center)*tn).sum(1)>0
+            twoway=(fr>0)&(bk>0)&~both
+            keepf=keepf&~(twoway&~outward); flip=flip|(twoway&~outward)
         drop=(fr==0)&(bk==0)
         if name[:1]=='P' and inner_paint:
             # every painted panel gets an inner side (separate node, darker in game): nothing looks hollow when it bends
             both=np.zeros_like(both)
             sel_in=keepf|flip
-            fin=np.concatenate([f[keepf],f[flip][:,::-1]])[:, ::-1]
+            # no inner side where the back of a panel shows from outside above the car (flanges poking through a
+            # wing): the source hid those with back-face culling, a painted inner copy would stand out as a fin
+            fin=np.concatenate([f[keepf&(bu==0)],f[flip][:,::-1]])[:, ::-1]
             if len(fin):
                 u,inv=np.unique(fin.reshape(-1),return_inverse=True)
                 out['N'+name[1:]]=(v[u],inv.reshape(-1,3),None if n is None else -n[u],col)

@@ -37,7 +37,8 @@ Weapons (Sketchfab, used as in-game weapon models):
 
 Cars R41 (Sketchfab, CC BY 4.0; rebuilt without badges into game bodies by tools/carprep3.py + tools/skin2.py):
 - "BMW M3 Need for speed Most Wanted" by movartD — https://sketchfab.com/3d-models/b6a04764e3ea42cc9021327fdccd45ab (TARVELL CIRRUS GTR)
-- "Mercedes-Benz G-Class G63 AMG" by pranav27 — https://sketchfab.com/3d-models/fa70ea228e5749c2b4951a895385b055 (VALKERN GELÄNDE 63)
+- "Mersedes-Benz G63 AMG" by BlackSnow02 — https://sketchfab.com/3d-models/e5e2a1d2238048a1a494b3df983c16bb, CC BY 4.0 (VALKERN GELÄNDE 63 и G-класс в трафике, с R43)
+- "Mercedes-Benz G-Class G63 AMG" by pranav27 — https://sketchfab.com/3d-models/fa70ea228e5749c2b4951a895385b055 (до R43)
 - "Rolls Royce Wraith" by ehabjundi5 — https://sketchfab.com/3d-models/1307dfd4be4440869687e62ad9f6ac66 (ALDERMONT SILVER SHADE)
 - "2014 Toyota Corolla E180 EU (with interior)" by armoredwave — https://sketchfab.com/3d-models/36f95efb0585464cae43a25a3b3392e8 (street sedan)
 - "2001 Crown Victoria Taxi Game Prop" by haoliu95 — https://sketchfab.com/3d-models/2429a825ff1646568e8e6e1453f9c501 (yellow cab)

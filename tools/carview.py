@@ -58,8 +58,21 @@ def load_v3(path,paint,door_open=0.0,doors=None,disp=None,grid=None,rot=None,hid
         hx=n.split('_')[-1]
         base=tuple(int(hx[i:i+2],16)/255 for i in (0,2,4)) if re.fullmatch(r'[0-9a-f]{6}',hx) else (.5,.5,.5)
         col=paint if cat=='P' else (tuple(c*.5 for c in paint) if cat=='N' else CAT.get(cat,base))
-        t=v[p['f']]; T.append(t); C.append(np.tile(np.array(col,float),(len(t),1)))
+        t=v[p['f']]
+        uva=p['p']['attributes'].get('TEXCOORD_0')
+        mi=p['p'].get('material')
+        if uva is not None and mi is not None and 'baseColorTexture' in j['materials'][mi].get('pbrMetallicRoughness',{}):
+            if 'atlas' not in _cache:
+                import texbake
+                _cache['atlas']=texbake.decode(j,b,0)[0]
+            A=_cache['atlas']; S=A.shape[0]; uv=gltf.acc(j,b,uva).astype(float)[p['f']]
+            q=np.concatenate([uv,uv.mean(1,keepdims=True)],1)
+            px=A[np.clip((q[...,1]*S).astype(int),0,S-1),np.clip((q[...,0]*S).astype(int),0,S-1)].astype(float)/255
+            C.append(px.mean(1)); T.append(t); continue
+        T.append(t); C.append(np.tile(np.array(col,float),(len(t),1)))
+    _cache.clear()
     return np.concatenate(T),np.concatenate(C)
+_cache={}
 def sheet(T,C,out,views=((0.6,-0.4),(2.5,-0.4),(3.14159,-0.35),(-1.5708,-0.05))):
     ims=[view(T,C,y,p) for y,p in views]
     cv2.imwrite(out,np.vstack([np.hstack(ims[:2]),np.hstack(ims[2:])])[...,::-1])
