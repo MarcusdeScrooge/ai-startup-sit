@@ -2501,7 +2501,7 @@ function G.importSkin3(rig,s,color,kit)
     -- Radiator leak: steam from the nose, heavier as the radiator goes.
     function skin:steam(v)
         local leak=v.radiator or 0
-        if leak<.38 or G.effects==false then return end
+        if leak<.3 or G.effects==false then return end
         self.dmg.steam=leak
         if not self.steamFx then
             local root=rig.body.PrimaryPart
@@ -11748,7 +11748,42 @@ for _,p in ipairs(Players:GetPlayers()) do join(p) end
 local function valid(n,limit)
     return type(n)=="number" and math.abs(n)<=limit
 end
+-- Error log (R45): client and server script errors land in a DataStore, read back by the Open Cloud probe
+-- (.github/probe), so bugs seen by real players can be fixed without a screenshot. No player names are stored.
+local errStore
+pcall(function() errStore=game:GetService("DataStoreService"):GetDataStore("NYDErrors_1") end)
+local errQueue,errSeen,errBudget={},{},{}
+local function logError(side,msg)
+    msg=tostring(msg):sub(1,420)
+    local key=side..msg:sub(1,160)
+    if errSeen[key] then errSeen[key]+=1 return end
+    errSeen[key]=1
+    table.insert(errQueue,{t=os.time(),side=side,v=game.PlaceVersion,m=msg})
+end
+game:GetService("ScriptContext").Error:Connect(function(message,trace) logError("server",message.." | "..(trace or ""):sub(1,240)) end)
+task.spawn(function()
+    while true do
+        task.wait(45)
+        if errStore and #errQueue>0 then
+            local batch=errQueue errQueue={}
+            for _,e in ipairs(batch) do e.n=errSeen[e.side..e.m:sub(1,160)] or 1 end
+            pcall(function()
+                errStore:UpdateAsync("log",function(old)
+                    old=type(old)=="table" and old or {}
+                    for _,e in ipairs(batch) do table.insert(old,e) end
+                    while #old>80 do table.remove(old,1) end
+                    return old
+                end)
+            end)
+        end
+    end
+end)
 net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
+    if x=="err" then
+        errBudget[p]=(errBudget[p] or 0)+1
+        if errBudget[p]<=25 and type(y)=="string" then logError("client",y) end
+        return
+    end
     if x=="prefs" then
         if db and validPrefs(y) then
             changed[p]=y
@@ -13272,6 +13307,16 @@ G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.automatic=true
 local channel=root:WaitForChild("Drivers")
+-- Report script errors to the server's error log (R45); a few per session, duplicates once.
+do
+    local sent,count={},0
+    game:GetService("ScriptContext").Error:Connect(function(message,trace)
+        local key=tostring(message):sub(1,160)
+        if sent[key] or count>=20 then return end
+        sent[key]=true count+=1
+        pcall(function() channel:FireServer("err",tostring(message):sub(1,300).." | "..tostring(trace or ""):sub(1,200)) end)
+    end)
+end
 local function save()
     local code=(G.automatic and 0 or G.quality)*100000+(G.effects and 10000 or 0)+(G.shake and 1000 or 0)+G.distance*100+G.density*10+G.range
     channel:FireServer("prefs",code)
@@ -13735,7 +13780,7 @@ do
         panel("HD","Капот",front*.85,"открыт")
         local g=d.glass
         if (g[1] or 0)>0 then add("Лобовое стекло",g[1]>=2 and "разбито" or "треснуло",g[1]>=2 and 3 or 2,"WS") end
-        if (v.radiator or 0)>.38 then add("Радиатор","утечка",v.radiator>.7 and 3 or 2,"HD") end
+        if (v.radiator or 0)>.3 then add("Радиатор","утечка",v.radiator>.7 and 3 or 2,"HD") end
         if (v.engine or 0)>=.995 then add("Двигатель","отказ",3,"HD") elseif (v.engine or 0)>.45 then add("Двигатель","повреждён",2,"HD") end
         if d.airbag then add("Подушки безопасности","сработали",2,"ROOF") end
         for i,side in ipairs({"L","R"}) do
@@ -14238,13 +14283,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R45" versionTag.Parent=hud
+versionTag.Text="NYD R45b" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R45"
+        local s="NYD R45b"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
