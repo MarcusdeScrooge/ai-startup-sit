@@ -41,6 +41,11 @@ def _rotz(a):
 def build(info,merged,engine='front',exhaust=True):
     L,W,H=info['length'],info['width']/2,info['height']
     front,rear,axle,rad,track=info['front'],info['rear'],info['axle'],info['rad'],info['track']
+    # R49: half width of the BODY, not of the car with its mirrors (the firewall used to stick out of the doors)
+    side=np.concatenate([m[0][np.unique(m[1])] for k,m in merged.items() if k[:1] in ('P','X') and len(m[1])])
+    pz=side[:,2]; front=max(front,float(np.percentile(pz,.3))-.15); rear=min(rear,float(np.percentile(pz,99.7))+.15)
+    side=side[(side[:,1]>H*.18)&(side[:,1]<H*.48)&(np.abs(side[:,2])<info['axle']*.8)]
+    if len(side)>20: W=min(W,float(np.percentile(np.abs(side[:,0]),96)))
     # hood height between the front wheels, from the body's own paint
     pv=np.concatenate([m[0] for k,m in merged.items() if k[:1] in 'PK' and len(m[0])])
     def top_at(z0,z1,xw):
@@ -119,18 +124,17 @@ def build(info,merged,engine='front',exhaust=True):
         for q in (-1,1):
             add('E','3b3e44',_box([q*(track*.55),rad*.72,z],[track*.9,.12,.35]))
         add('E','2f3237',_box([0,rad*.8,z+(.0 if z<0 else .2)],[track*1.1,.22,.3]))
-    # exhaust: two lines with mufflers and chrome tips under the rear bumper
-    ex_y=rad*.42
-    start=tunnel_z[0] if engine=='front' else axle
+    # exhaust: tucked up behind the bumper; only the last few centimetres of the tips look out under its lower edge
+    bm=np.concatenate([m[0][np.unique(m[1])] for k,m in merged.items() if k[:1] in 'PKX' and len(m[1])])
+    bm=bm[(bm[:,2]>rear-.9)&(np.abs(bm[:,0])<W*.75)&(bm[:,1]<H*.4)]
+    edge=float(np.percentile(bm[:,1],3)) if len(bm)>10 else rad*.6
+    ex_y=max(rad*.45,edge+.1)
     for q in ((-1,1) if exhaust else ()):
-        x=q*min(W*.55,max(.7,track*.42))
-        add('E','8b8f95',_cyl([q*.35,ex_y+.2,start],[q*.35,ex_y,axle-rad*1.7],.14,8))
-        add('E','8b8f95',_cyl([q*.35,ex_y,axle-rad*1.7],[x,ex_y,axle+rad*.4],.14,8))
-        add('E','55595f',_box([x,ex_y,axle+rad*1.1],[.8,.55,1.4]))
-        tip_z=rear-.18
-        add('E','8b8f95',_cyl([x,ex_y,axle+rad*1.8],[x,ex_y,tip_z-.5],.15,8))
-        add('C','dcdfe4',_cyl([x,ex_y,tip_z-.55],[x,ex_y,tip_z],.24,12,cap=False))
-        add('K','0a0a0a',_cyl([x,ex_y,tip_z-.5],[x,ex_y,tip_z-.45],.2,12))
+        x=q*min(W*.55,max(.7,track*.42)); tip_z=rear-.3
+        if exhaust!='hidden':
+            add('E','3b3e44',_cyl([x,ex_y+.05,axle+rad*1.05],[x,ex_y,tip_z-.5],.13,8))
+            add('C','dcdfe4',_cyl([x,ex_y,tip_z-.6],[x,ex_y,tip_z],.2,16,cap=False))
+            add('K','0a0a0a',_cyl([x,ex_y,tip_z-.5],[x,ex_y,tip_z-.45],.17,12))
         tips.append([round(float(x),3),round(float(ex_y),3),round(float(tip_z),3)])
     # nothing procedural may poke through the skin: vertices are pulled under the body's top surface seen from above
     import subprocess
@@ -148,6 +152,7 @@ def build(info,merged,engine='front',exhaust=True):
             ix=np.clip(((v[:,0]-lo[0])/res).astype(int),0,W_-1); iz=np.clip(((v[:,2]-lo[2])/res).astype(int),0,H_-1)
             top=zb[iz,ix]; ok=top>-1e20
             v[ok,1]=np.minimum(v[ok,1],top[ok]-.12)
+            v[:,0]=np.clip(v[:,0],-(W-.18),W-.18)
     nodes={}
     for (cat,hexc),lst in parts.items():
         vs=[];fs=[];o=0

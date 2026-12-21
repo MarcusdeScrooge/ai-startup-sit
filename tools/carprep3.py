@@ -37,6 +37,16 @@ def prep(src,cfg):
             img=carprep.tex_image(j,b,p['mat']); uv=gltf.acc(j,b,p['p']['attributes']['TEXCOORD_0']).astype(float)
             front=(v[f].mean(1)[:,2]<0)
             tc,px=texel_classes(img,uv,f,cfg,front)
+            # R49: door lettering and stripes are part of the body texture; judged by colour they tore the painted doors into
+            # black shreds. Outward facing side, bonnet, roof and boot triangles above the sill are always paint.
+            t_=v[f]; nn_=np.cross(t_[:,1]-t_[:,0],t_[:,2]-t_[:,0]); nn_/=np.linalg.norm(nn_,axis=1,keepdims=True)+1e-12
+            cc_=t_.mean(1); lo_,hi_=v.min(0),v.max(0); hh=(cc_[:,1]-lo_[1])/(hi_[1]-lo_[1]); zz=(cc_[:,2]-lo_[2])/(hi_[2]-lo_[2])
+            wide=np.abs(cc_[:,0]-(lo_[0]+hi_[0])/2)/((hi_[0]-lo_[0])/2)
+            flank=(np.abs(nn_[:,0])>.55)&(hh>.27)&(hh<cfg.get('flank',.56))&(zz>.09)&(zz<.91)&(wide>.6)
+            deck=(nn_[:,1]>.6)&(hh>.42)&(wide<.86)
+            tc=np.array(tc,dtype=object)
+            if cfg.get('livery'): tc[np.isin(tc,['P','K','X','C'])]='X' # taxi, police: the whole body keeps its own livery texture
+            else: tc[(flank|deck)&np.isin(tc,['K','X','C'])]='P'
             for c in np.unique(tc):
                 sel=tc==c; cc=px[sel].mean(0)
                 if c=='P' and cfg.get('paint_rgb') is not None: cc=np.array(cfg['paint_rgb'])

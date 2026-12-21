@@ -16,9 +16,24 @@ def build(name,budget,grid=None,door=None,doors=2,tag=''):
         # street bodies: no cabin (the driver stand-in sits in a dark cabin) and no two-sided trim
         merged={k:v for k,v in merged.items() if not k.startswith(('I','H'))}
     out,st=vis.clean(merged,keep_all=lambda n:n.startswith('W'),min_both=999 if grid else 2)
-    import proc
+    import proc,normals,pickle
+    pz=np.concatenate([m[0][np.unique(m[1])][:,2] for k,m in out.items() if k[:1] in ('P','X') and len(m[1])])
+    if info['rear']>np.percentile(pz,99.8)+.6: info['rear']=round(float(np.percentile(pz,99.8))+.15,3) # a tow step is not the tail
+    WD='/home/claude/cars3/%s%s_wheels.pkl'%(name,tag)
+    pickle.dump(({k:v for k,v in out.items() if k.startswith('W')},info['rad']),open(WD,'wb'))
+    if name in WHEELS_FROM:
+        # wheels too crude for a close look: borrow the set of another street car, scaled to this one
+        W2,r2=pickle.load(open('/home/claude/cars3/%s%s_wheels.pkl'%(WHEELS_FROM[name],tag),'rb'))
+        def centre(d,c):
+            p=np.concatenate([m[0][np.unique(m[1])] for k,m in d.items() if k[1:3]==c]); return (p.min(0)+p.max(0))/2
+        own={k:v for k,v in out.items() if k.startswith('W')}
+        cs=sorted({k[1:3] for k in own}); assert cs==sorted({k[1:3] for k in W2}),(cs,list(W2))
+        for k in own: out.pop(k)
+        for k,(v,f,n,c) in W2.items():
+            q=info['rad']/r2; out[k]=((v-centre(W2,k[1:3]))*q+centre(own,k[1:3]),f,n,c)
+    out=normals.lamps(out,info,(cfg.get('lampbox') or ()) if name in cars3_cfg.CARS else ())
     ex=cfg.get('exhaust_src') if name in cars3_cfg.CARS else None
-    pn,tips=proc.build(info,out,engine=ENGINE.get(name,'front'),exhaust=ex is None)
+    pn,tips=proc.build(info,out,engine=ENGINE.get(name,'front'),exhaust=False if ex else TIPS.get(name,True))
     if ex:
         # the source's own pipes (side exits): flames leave sideways from the outer end of each pipe
         import re as _re
@@ -35,7 +50,7 @@ def build(name,budget,grid=None,door=None,doors=2,tag=''):
     import texbake
     L=(carprep3 if name in cars3_cfg.CARS else carprep).LAST
     src=texbake.Source(L['src'],L['R'],L['s'],L['t'],L['cfg'])
-    sk=skin2.build(out,info,f'/home/claude/cars3/{name}{tag}_v3.glb',door=door,fixed=set(pn),tex=(src,512 if grid else 1024))
+    sk=skin2.build(out,info,f'/home/claude/cars3/{name}{tag}_v3.glb',door=door,fixed=set(pn),tex=(src,1024 if not grid or cfg.get('livery') else 512,normals.source_normals(src,L['src'],L['R'],L['cfg'],GEONORM.get(name))))
     skin2.GRID=(5,4,12)
     info['v3']=sk; json.dump(info,open(f'/home/claude/cars3/{name}{tag}_info.json','w'),indent=1)
     T,C=carview.load_v3(f'/home/claude/cars3/{name}{tag}_v3.glb',(.75,.12,.1),door_open=1.0,doors=sk['doors'])
@@ -45,10 +60,13 @@ CFG2=dict(cars2_cfg.CARS)
 import cars_cfg
 for k,v in getattr(cars_cfg,'CARS',{}).items(): CFG2.setdefault(k,v)
 ENGINE={'porsche911':'rear'}
+WHEELS_FROM={'eurovan':'sprinter'}
+GEONORM={'gclass_c':28}
+TIPS={k:'hidden' for k in ('porsche911','civic','challenger','demon','rr_wraith','bmw_e46gtr','gclass_c')}
 S='/home/claude/simp/'
-SRCFILE={('bmw_e46gtr','full'):S+'bmw_e46gtr_hi.glb',('civic','full'):S+'civic_lo.glb',('challenger','full'):S+'challenger_hi.glb',('porsche911','full'):S+'porsche911_lo.glb',
-  ('crownvic_taxi','lod'):S+'crownvic_taxi_lo.glb',('crownvic_police','lod'):S+'crownvic_police_lo.glb',('sprinter','lod'):S+'sprinter_lo.glb',('eurovan','lod'):S+'eurovan_lo.glb',
-  ('corolla','lod'):S+'corolla_xlo.glb',('gourami','lod'):S+'gourami_xlo.glb',('gclass_a','lod'):S+'gclass_a_s30.glb',('gclass_a','full'):S+'gclass_a_s30.glb',('gclass_c','full'):S+'gclass_c_n10.glb',('gclass_c','lod'):S+'gclass_c_t04.glb',('demon','full'):S+'demon_m1.glb',('demon','lod'):S+'demon_m2.glb'}
+SRCFILE={('bmw_e46gtr','full'):'/home/claude/cand/bmw_e46gtr.glb',('civic','full'):S+'civic_hi.glb',('challenger','full'):S+'challenger_hi.glb',('porsche911','full'):S+'porsche911_hi.glb',
+  ('crownvic_taxi','lod'):'/home/claude/cand/crownvic_taxi.glb',('crownvic_police','lod'):'/home/claude/cand/crownvic_police.glb',('sprinter','lod'):'/home/claude/cand/sprinter.glb',('eurovan','lod'):'/home/claude/cand/eurovan.glb',
+  ('corolla','lod'):S+'corolla_hi.glb',('gourami','lod'):S+'gourami_hi.glb',('gclass_a','lod'):S+'gclass_a_s30.glb',('gclass_a','full'):S+'gclass_a_s30.glb',('gclass_c','full'):S+'gclass_c_n10.glb',('gclass_c','lod'):S+'gclass_c_n10.glb',('demon','full'):S+'demon_m1.glb',('demon','lod'):S+'demon_m2.glb'}
 DOORS={'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
 if __name__=='__main__':
     for a in sys.argv[1:]:

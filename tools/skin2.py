@@ -102,6 +102,9 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=(),tex=None):
     else:
         import texbake
         meshes=[texbake.planar(m) for m in meshes]
+    if tex is not None:
+        import normals
+        meshes=normals.apply(meshes,tex[0],tex[2])
     write(out,meshes,xs,ys,zs,atlas)
     doors={}
     for side,vv in hinge.items():
