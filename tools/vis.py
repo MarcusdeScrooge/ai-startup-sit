@@ -53,7 +53,7 @@ def clean(merged,keep_all=lambda name: False,min_both=2,inner_paint=True):
         v,f,n,col=merged[name]
         T.append(v[f]); own.append(np.full(len(f),k)); tri.append(np.arange(len(f)))
     T=np.concatenate(T).astype(np.float64); own=np.concatenate(own); tri=np.concatenate(tri)
-    glass=np.array([names[o].lstrip('SQODW').startswith('G') or names[o][:1]=='G' for o in own])
+    glass=np.array([names[o].lstrip('SQODW')[:1] in ('G','J') or names[o][:1] in ('G','J') for o in own])
     front,back=analyse(T,glass); backup=analyse.backup
     allp=T.reshape(-1,3); center=(allp.min(0)+allp.max(0))/2
     out={}; st=dict(kept=0,flipped=0,doubled=0,dropped=0)

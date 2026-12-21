@@ -1428,6 +1428,7 @@ function G.kit(name)
 end
 local CAT={
     G={0x0E131A,Enum.Material.Glass,.28,.22},
+    J={0xE6EBF2,Enum.Material.Glass,.66,.42},   -- clear lamp lens over the textured reflector (R46)
     C={nil,Enum.Material.Metal,0,.32},
     T={0x15171A,Enum.Material.SmoothPlastic,0,0},
     K={nil,Enum.Material.SmoothPlastic,0,.04},
@@ -2317,17 +2318,23 @@ G.bendBones,G.unbendBones=bend,unbend
 -- Lamps: headlights glow at night (and stay lit glass by day), tail lights dim red, bright when braking.
 function G.lamp(p,cat,on,brake)
     p.MaterialVariant=""
+    -- R46: lamps carry their real texture (reflectors, LED strips, projectors behind a clear glass lens); unlit they
+    -- show it, lit they glow
+    local ok,tid=pcall(function() return p.TextureID end)
+    local tex=ok and tid~=nil and tid~=""
     if cat=="L" then
         if on then p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,248,232) p.Transparency=0 p.Reflectance=0
+        elseif tex then p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Transparency=0 p.Reflectance=.3
         else p.Material=Enum.Material.Glass p.Color=Color3.fromRGB(236,240,246) p.Transparency=0 p.Reflectance=.5 end
     elseif cat=="R" then
         if brake then p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,30,36)
         elseif on then p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(178,12,18)
+        elseif tex then p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Reflectance=.22
         else p.Material=Enum.Material.SmoothPlastic p.Color=Color3.fromRGB(196,22,30) p.Reflectance=.3 end
         p.Transparency=0
     elseif cat=="A" then
         p.Material=on and Enum.Material.Neon or Enum.Material.SmoothPlastic
-        p.Color=Color3.fromRGB(255,150,40)
+        p.Color=(tex and not on) and Color3.new(1,1,1) or Color3.fromRGB(255,150,40)
     end
 end
 local function dress3(p,e,paint)
@@ -11457,10 +11464,10 @@ end
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",122206095279094},{"e46_v3",139901781132698},{"challenger_v3",89129097999421},{"porsche911_v3",77608245838094},
-    {"gclass_v3",111874249905084},{"wraith_v3",88610266122152},
-    {"taxi_t3",128539550950897},{"corolla_t3",108879754398330},{"gourami_t3",108075190902828},{"gclass_t3",101356827557690},
-    {"sprinter_t3",135889937019311},{"eurovan_t3",124638152920077},{"police_t3",80595318402366},
+    {"civic_v3",111275054559178},{"e46_v3",94323425542160},{"challenger_v3",87263156132839},{"porsche911_v3",125355659007549},
+    {"gclass_v3",136804253109360},{"wraith_v3",119256114526431},
+    {"taxi_t3",129003639980528},{"corolla_t3",118991219794940},{"gourami_t3",96279811581532},{"gclass_t3",103796266598848},
+    {"sprinter_t3",139563022201854},{"eurovan_t3",125655755023950},{"police_t3",113263520012904},
     -- real weapon meshes (tools/gunprep.py)
     {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
     {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
@@ -14283,13 +14290,13 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R45b" versionTag.Parent=hud
+versionTag.Text="NYD R46" versionTag.Parent=hud
 task.spawn(function()
     -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
     while versionTag.Parent do
         local kit=rig and rig.kit
         local skin=rig and rig.skin
-        local s="NYD R45b"
+        local s="NYD R46"
         if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
         elseif kit then s=s.." • кузов "..tostring(kit.name)
         else s=s.." • кузов загружается" end
@@ -15525,13 +15532,16 @@ local function render(delta)
         if v.tumble or v.inverted then rig.shadow:PivotTo(roadFrame) end
         rig.stand,rig.bodyCF=v,body
     end
+    if rig.skin and rig.skin.lights then
+        -- headlamps glow from dusk to dawn; by day the detailed lamp shows (the beams still shine); brake lights glow
+        local lit=G.lightsOn==true
+        local state=(lit and 1 or 0)+(v.brake and 2 or 0)
+        if rig.lampState~=state then rig.lampState=state rig.skin:lights(lit,v.brake) end
+    end
     if rig.braking~=v.brake then
         rig.braking=v.brake
         if rig.skin and rig.skin.lights then
-            -- your own car drives with its lights on (daytime running lights)
-            local lit=true
-            local state=(lit and 1 or 0)+(v.brake and 2 or 0)
-            if rig.lampState~=state then rig.lampState=state rig.skin:lights(lit,v.brake) end
+            -- (handled above every frame)
         else
             for _,p in ipairs(rig.brakes) do if p.Parent then p.Color=G.color(v.brake and 0xFF2936 or 0xEB0B1E) end end
         end

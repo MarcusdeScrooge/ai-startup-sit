@@ -40,6 +40,8 @@ def prep(src,out,cfg):
         mname=p['matname']; node=' '.join(p['names'])
         cat=cfg['classify'](mname,node,p)
         if cat and cfg.get('steer') and re.search(cfg['steer'],(mname or '')+' '+node): cat='H'   # steering wheel: its own rigid part
+        if cat in ('L','R','A') and p['mat'] is not None and j['materials'][p['mat']].get('alphaMode')=='BLEND':
+            cat='J'   # the clear outer lens of a lamp (clear glass, not tinted like windows): the reflector behind lights up
         if cat is None: continue
         n=normals_of(j,b,p,p['M'])
         col=tex_mean(j,b,p['mat']) if p['mat'] is not None else np.array([.5,.5,.5])

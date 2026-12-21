@@ -27,6 +27,8 @@ def prep(src,cfg):
         mname=p['matname'] or ''; node=' '.join(p['names'])
         cat=cfg['classify'](mname,node,p)
         if cat and cfg.get('steer') and re.search(cfg['steer'],(mname or '')+' '+node): cat='H'   # steering wheel: its own rigid part
+        if cat in ('L','R','A') and p['mat'] is not None and j['materials'][p['mat']].get('alphaMode')=='BLEND':
+            cat='J'   # the clear outer lens of a lamp (clear glass, not tinted like windows): the reflector behind lights up
         if cat is None: continue
         v=p['v']@R.T; n=carprep.normals_of(j,b,p,p['M']); n=None if n is None else n@R.T
         f=p['f'].copy()
@@ -151,7 +153,7 @@ def finish(items,cfg):
     moved=[]
     for it in items:
         cat,v,f,n,col,mname,node=it
-        if cat in ('T','M','G','L','R','A') or len(f)==0: moved.append(it); continue
+        if cat in ('T','M','G','J','L','R','A') or len(f)==0: moved.append(it); continue
         cen=v[f].mean(1); inside=np.zeros(len(f),bool)
         for key,cc in corners.items():
             c0=cc['center']; r=np.hypot(cen[:,1]-c0[1],cen[:,2]-c0[2])

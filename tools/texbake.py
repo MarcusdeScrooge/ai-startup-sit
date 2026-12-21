@@ -12,7 +12,7 @@ from scipy.spatial import cKDTree
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-TEXCATS = set('KCIXTMEU')
+TEXCATS = set('KCIXTMEULRA')
 FLATMAT = re.compile(r'logo|badge|emblem|plate', re.I)   # brand marks and number plates: flat colour
 PAD = 2
 CELL = 8
