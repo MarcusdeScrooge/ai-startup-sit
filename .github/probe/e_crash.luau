@@ -3,7 +3,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local root=RS:WaitForChild("Apex")
 local L=game:GetService("Lighting")
-print("lighting tech",tostring(L.Technology),"envSpec",L.EnvironmentSpecularScale,"envDiff",L.EnvironmentDiffuseScale,"sky",tostring(L:FindFirstChildOfClass("Sky")))
+print("lighting","envSpec",L.EnvironmentSpecularScale,"envDiff",L.EnvironmentDiffuseScale,"sky",tostring(L:FindFirstChildOfClass("Sky")))
 local ids={e46_v3=88879956897635,gclass_v3=130551295305200,taxi_t3=128539550950897,police_t3=80595318402366}
 local shelf=RS:FindFirstChild("NYDAssets") or Instance.new("Folder") shelf.Name="NYDAssets" shelf.Parent=RS
 local insert=game:GetService("InsertService")
