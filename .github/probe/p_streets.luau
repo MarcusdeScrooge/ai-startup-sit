@@ -18696,7 +18696,7 @@ local out={}
 for _,q in ipairs({2,3,4})do
 G.quality=q flow.quality=q G.automatic=false
 for _,p in ipairs(spots)do
-place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})show(v.x,v.z,true)frames(30)for _=1,40 do G.pump()end
+place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
 local n,crown,neon,signs_=0,0,0,0
 for _,o in ipairs(city:GetDescendants())do if o:IsA("BasePart")and(o.Position.X-v.x)^2+(o.Position.Z-v.z)^2<230^2 then n+=1 if o.Material==Enum.Material.LeafyGrass then crown+=1 elseif o.Material==Enum.Material.Neon then neon+=1 end elseif o:IsA("SurfaceGui")and o.Parent:IsA("BasePart")and(o.Parent.Position-Vector3.new(v.x,10,v.z)).Magnitude<230 then signs_+=1 end end
 out[#out+1]=string.format("q%d %s: %d parts, leaves %d, burning %d, boards %d",q,p[1],n,crown,neon,signs_)
@@ -18710,7 +18710,7 @@ on=0 for _,h in ipairs(G.lampHeads)do if h[1].Parent and h[1].Material==Enum.Mat
 local o={}local function n_(x)return(string.format("%.3f",x):gsub("%.?0+$",""))end local function cf(c)local t={c:GetComponents()}for i=1,12 do t[i]=n_(t[i])end return table.concat(t," ")end
 G.quality=3 flow.quality=3
 for k,p in ipairs({spots[1],spots[2],spots[4],spots[3]})do
-place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})show(v.x,v.z,true)frames(10)for _=1,40 do G.pump()end
+place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
 o[#o+1]="M S"..k
 for _,q in ipairs(city:GetDescendants())do if q:IsA("BasePart")and q.Transparency<.97 then local d=(Vector3.new(q.Position.X-v.x,0,q.Position.Z-v.z)).Magnitude if d<150+math.max(q.Size.X,q.Size.Z)/2 and q.Position.Y-q.Size.Y/2<60 then
 local kind=q:IsA("WedgePart")and "w"or q:IsA("Part")and(q.Shape==Enum.PartType.Cylinder and "c"or q.Shape==Enum.PartType.Ball and "b")or "p"
