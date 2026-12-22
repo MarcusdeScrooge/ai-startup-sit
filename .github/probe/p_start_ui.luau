@@ -11621,10 +11621,10 @@ function Life.client(c)
         local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
         scale.Scale=f W,H=vp.X/f,vp.Y/f base.Size=UDim2.fromOffset(W,H)
         chip.Position=UDim2.fromOffset(vert and W-372 or (W-360)/2,vert and 58 or 14)
-        act.Position=UDim2.fromOffset((W-430)/2,H-(vert and 480 or 176)) act2.Position=UDim2.fromOffset((W-430)/2,H-(vert and 410 or 106))
+        act.Position=UDim2.fromOffset((W-430)/2,H-(vert and 594 or 176)) act2.Position=UDim2.fromOffset((W-430)/2,H-(vert and 524 or 106))
         count.Position=UDim2.fromOffset((W-600)/2,H*.3)
-        toast.Position=UDim2.fromOffset((W-560)/2,vert and 350 or 206)
-        hotBox.Position=UDim2.fromOffset(vert and 27 or 204,vert and 330 or 92)
+        toast.Position=UDim2.fromOffset((W-560)/2,vert and 600 or 232)
+        hotBox.Position=UDim2.fromOffset(vert and 27 or 204,vert and 452 or 92)
         L.close()
     end
     local slow,hotAt=0,0
@@ -15887,13 +15887,29 @@ local function fire()
     if flash then flash.Brightness=6 task.delay(.05,function() flash.Brightness=0 end) end
 
 end
+-- R52: on a phone the button lay on top of the speedometer. In the car it now stands right under the button block.
+function G.placeExit()
+    local on=street.on
+    local vp=camera.ViewportSize
+    if vp.X<2 then return end
+    local vert=vp.X/vp.Y<1.17
+    local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
+    local inset=0 pcall(function() inset=game:GetService("GuiService"):GetGuiInset().Y end)
+    if type(inset)~="number" then inset=0 end
+    local small=f<.82
+    exitButton.Size=small and UDim2.fromOffset(math.floor(122*math.max(f/.6,.8)),36) or UDim2.fromOffset(150,46)
+    exitButton.TextSize=small and 13 or 16
+    exitButton.AnchorPoint=Vector2.new(on and .5 or 1,0)
+    local y=(math.max(61/f,vert and 109 or 77)+97)*f-inset
+    exitButton.Position=on and UDim2.new(.5,0,0,small and 58 or 75) or UDim2.new(1,-math.floor(22*f),0,math.floor(y))
+end
+CAM():GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(G.placeExit) end)
 local function setFoot(on)
     if street.on==on then return end
     street.on=on
     if rig and rig.skin and rig.skin.swingDoor then rig.skin:swingDoor("L") end
     if on and damageUi then damageUi(nil) end
-    exitButton.AnchorPoint=Vector2.new(on and .5 or 1,0)
-    exitButton.Position=on and UDim2.new(.5,0,0,75) or UDim2.new(1,-18,0,168)
+    G.placeExit()
     stick,rt,lt,drag=0,0,0,nil table.clear(down)
     street.clearInput()
     local _,_,h=character()
@@ -16946,6 +16962,7 @@ function G.leaveStolen()
     if G.life and G.life.hot then G.lifeNet:FireServer("ditch") end
     if Motors[index].hidden then G.homeCar() end
 end
+G.placeExit()
 task.spawn(function()
     local remote=root:WaitForChild("LifeNet",40)
     if not remote then warn("[NYD] city life: no connection") return end
@@ -17274,7 +17291,7 @@ do
     index=1 spawn() place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi}) H.profile[me].cash=23503 player:SetAttribute("Cash",23503) L.taught=true
     local function shot(name) frames(4) wait_(.4) for _,g in ipairs(pg:GetChildren()) do if g:IsA("ScreenGui") and g.Enabled then walk(g,g.DisplayOrder*100) end end flush(name) end
     for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}}) do
-      VIEW=vw[2] frames(5)
+      VIEW=vw[2] frames(5) G.placeExit()
       L.go(R.extra[3],true) shot(vw[1].."_drive")
       L.open() L.pick(R.extra[1]) shot(vw[1].."_map") L.close() L.go(nil)
       v.speed=0 wait_(.5) footAction() wait_(1) near(Vector3.new(v.x+5,v.y,v.z)) wait_(.2) index=35 spawn() place({x=v.x,y=0,z=v.z,yaw=v.yaw}) footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
