@@ -1,4 +1,4 @@
-local PART={halls=true}
+local PART={dump=true}
 
 
 local REAL=game
