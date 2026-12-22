@@ -8648,9 +8648,23 @@ function Flow.new(G,R,parent,net,userId)
         if a.obj then
             if damaged then G.mendTraffic(a.obj) end
             a.obj.Parent=nil
+            if a.solid then solid(a.solid,false) a.solid=nil end
             local key=a.obj:GetAttribute("TrafficStyle") or a.style
             local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=a.obj
             a.obj=nil
+        end
+    end
+    -- R52: bodies are solid and can be hit by bullets only while the player walks near them. Forty moving meshes per car in
+    -- the collision world cost several milliseconds each time a car entered the street, for nothing while driving.
+    local function solid(obj,on)
+        if (obj:GetAttribute("Solid")==true)==on then return end
+        obj:SetAttribute("Solid",on)
+        for _,p in ipairs(obj:GetDescendants()) do
+            if p:IsA("BasePart") then
+                local body=p.Transparency<.5 and not string.find(p.Name,"Driver")
+                p.CanQuery=on and (body or p:GetAttribute("Glass")==true)
+                p.CanCollide=on and body and not p:GetAttribute("Glass")
+            end
         end
     end
     local generated=0
@@ -8661,6 +8675,7 @@ function Flow.new(G,R,parent,net,userId)
         local paint=style==8 and 0xF1F1E9 or style==9 and 0xA6B4BE or colors[style==2 and 5 or id%#colors+1]
         local obj=model(G,style,paint)
         obj:SetAttribute("TrafficStyle",style)
+        obj:SetAttribute("Solid",true) solid(obj,false)
         obj:SetAttribute("TrafficPaint",paint)
         local meta=G.V3 and G.V3[obj:GetAttribute("Kit") or ""]
         for _,sign in ipairs({-1,1}) do
@@ -8705,12 +8720,6 @@ function Flow.new(G,R,parent,net,userId)
         if not obj then return false end
         a.obj=obj
         obj.Parent=parent
-        if not obj:GetAttribute("Solid") then
-            obj:SetAttribute("Solid",true)
-            for _,p in ipairs(obj:GetDescendants()) do
-                if p:IsA("BasePart") and p.Transparency<.5 and not p:GetAttribute("Glass") and not string.find(p.Name,"Driver") then p.CanCollide=true end
-            end
-        end
         if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack") then
             -- On foot you can pull the driver out: hold the prompt next to a slow or stopped car.
             local pr=Instance.new("ProximityPrompt")
@@ -8847,6 +8856,10 @@ function Flow.new(G,R,parent,net,userId)
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
             if a.hidden and self.time<a.hidden then dist=1e12 end
             local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))
+            if a.obj then
+                local near=self.footMode==true and dist<170^2
+                if near~=(a.solid==a.obj) then a.solid=near and a.obj or nil solid(a.obj,near) end
+            end
             if a.obj and a.obj.PrimaryPart then
                 local pr=a.obj.PrimaryPart:FindFirstChild("Hijack")
                 if pr then pr.Enabled=self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck end
@@ -8949,6 +8962,7 @@ function Flow.new(G,R,parent,net,userId)
         end
         return closePass,contact
     end
+    function flow:profile(w) show=w("t.show",show) detach=w("t.detach",detach) plan=w("t.plan",plan) parking=w("t.park",parking) position=w("t.pos",position) end
     net.OnClientEvent:Connect(function(uid,x,y,z,yaw,grade,kind,color,damage)
         if uid==userId then return end
         local a=flow.remote[uid] or {}
@@ -15562,8 +15576,11 @@ do
     local function timed_(name,f) return function(...) local t=os.clock() local r=table.pack(f(...)) S[name]=(S[name] or 0)+os.clock()-t return table.unpack(r,1,r.n) end end
     flow.update=timed_("traffic",flow.update) D.step=timed_("physics",D.step) show=timed_("stream",show) if G.pump then G.pump=timed_("pump",G.pump) end ui.update=timed_("hud",ui.update)
     crowds=timed_("crowd",crowds) streetTick=timed_("street",streetTick) view=timed_("camera",view) mix.tick=timed_("audio",mix.tick)
+    flow:profile(timed_)
     G.quality=4 flow.quality=4 G.automatic=false
     local rnd=Random.new(7)
+    local w0=0 while w0<25 do task.wait(1) w0+=1 local n=0 for _,b in pairs(flow.pool) do n+=#b end if n>=30 then break end end
+    do local n=0 for _,b in pairs(flow.pool) do n+=#b end report("street cars ready",n,"after",w0,"s") end
     for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}}) do
       flow.enabled=run_[4]==1
       index=1 for i,m in ipairs(Motors) do if m.name=="COUPE" then index=i end end spawn()
@@ -15574,7 +15591,7 @@ do
       local tw,tot=0,0
       local z0=v.z
       while n<520 and z0-v.z<4200 do
-        local dt=1/60+rnd:NextNumber(-.0016,.0016)
+        local dt=1/60+rnd:NextNumber(-.0016,.0016) flow.protect=flow.time+9
         table.clear(S)
         v.speed=250 v.slide=0 v.lat=0
         local e,_,al=R.near(v.x,v.z)
