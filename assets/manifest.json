@@ -538,5 +538,33 @@
  "models/r52_trinity_t3.glb": {
   "assetId": "117885070398309",
   "type": "Model"
+ },
+ "models/r52b_ace_t3.glb": {
+  "assetId": "76101347084373",
+  "type": "Model"
+ },
+ "models/r52b_alamo_t3.glb": {
+  "assetId": "89842611246571",
+  "type": "Model"
+ },
+ "models/r52b_ambul_t3.glb": {
+  "assetId": "101591821196135",
+  "type": "Model"
+ },
+ "models/r52b_kirir_v3.glb": {
+  "assetId": "132338584819260",
+  "type": "Model"
+ },
+ "models/r52b_sialia_t3.glb": {
+  "assetId": "83074040935416",
+  "type": "Model"
+ },
+ "images/nyd_star.png": {
+  "assetId": "121925432740336",
+  "type": "Image"
+ },
+ "images/nyd_streak.png": {
+  "assetId": "72552044961639",
+  "type": "Image"
  }
 }
