@@ -1,4 +1,4 @@
-local PART={start=true,footreal=true}
+local PART={start=true,map=true,theft=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -9609,7 +9609,7 @@ function UI.create(G,player,input,R,palette,action)
             "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se",
             "",
             "ГОРОД",
             "DanielZhabotinsky — дома центра и таунхаусы",
@@ -10918,16 +10918,16 @@ function Life.spots(R)
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
     for i,w in ipairs({{-1983.2,1510,1,"VINNY’S GARAGE"},{1813.2,2225,-1,"ROCCO & SONS"},{-1351.2,2870,1,"DOUBLE L MOTORS"}}) do
         local f=wall(w[1],w[2],w[3])
-        add("shop"..i,"shop",w[4],"Мастерская: новые номера за $"..Life.PLATES.." и документы на угнанную машину. Заезжайте на машине",(f*C(0,0,-9)).Position,{front=f})
+        add("shop"..i,"shop",w[4],"Мастерская: новые номера за $"..Life.PLATES.." и документы на угнанную машину. Заезжайте на машине",(f*C(0,0,-6)).Position,{front=f})
     end
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
     local yard=wall(836.8,1545,1)
-    add("fence2","fence","АВТОРАЗБОР МЭДИСОН","Скупка угнанных машин. Без розыска и лучше с новыми номерами",(yard*C(0,0,-9)).Position,{front=yard})
+    add("fence2","fence","АВТОРАЗБОР МЭДИСОН","Скупка угнанных машин. Без розыска и лучше с новыми номерами",(yard*C(0,0,-6)).Position,{front=yard})
     for i,t in ipairs(Life.tracks) do
         local path=Life.path(R,t)
         local x,z,yaw=Life.at(path,0)
         add("race"..i,"race","ГОНКА: "..t.name,string.format("%s, трое соперников, %.1f км. Взнос $%d",t.laps>1 and t.laps.." круга" or "1 круг",t.length*t.laps*.00028,Life.ENTRY),
-            V(x+math.cos(yaw)*12,0,z+math.sin(yaw)*12),{track=i,yaw=yaw})
+            V(x+math.cos(yaw)*20.8,0,z+math.sin(yaw)*20.8),{track=i,yaw=yaw})
     end
     for i,r in ipairs({{-640,3300,"ШЕСТАЯ АВЕНЮ"},{170,900,"ПЯТАЯ АВЕНЮ"},{810,2350,"МЭДИСОН"},{1200,3700,"ПАРК-АВЕНЮ"},{1840,3500,"ТРЕТЬЯ АВЕНЮ"},{-2010,2350,"ВЕСТ-САЙД"},{-1380,3650,"БРОДВЕЙ"},{600,4250,"34-я УЛИЦА",true}}) do
         add("radar"..i,"radar","РАДАР: "..r[3],"Пролетите мимо камеры как можно быстрее: "..table.concat(Life.SPEED," / ").." км/ч",V(X+r[1],0,r[2]),{cross=r[4]})
