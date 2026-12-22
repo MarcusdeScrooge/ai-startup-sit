@@ -1,4 +1,4 @@
-local PART={start=true,economy=true,footreal=true}
+local PART={start=true,roads0=true,roads1=true,roads2=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -10606,10 +10606,10 @@ end
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",82808789912707},{"e46_v3",125032245747077},{"challenger_v3",90056738625731},{"porsche911_v3",87601310858490},
-    {"gclass_v3",99758959516993},{"wraith_v3",115714323757244},
-    {"taxi_t3",81220381826467},{"corolla_t3",86835986108876},{"gourami_t3",94683126914813},{"gclass_t3",131174889351227},
-    {"sprinter_t3",110842890476022},{"eurovan_t3",111644653290878},{"police_t3",83238886752276},
+    {"civic_v3",80890139694048},{"e46_v3",111690119844172},{"challenger_v3",136943910920854},{"porsche911_v3",85666716531930},
+    {"gclass_v3",79161937091788},{"wraith_v3",85360174379758},
+    {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",131891921514032},
+    {"sprinter_t3",98196564356448},{"eurovan_t3",91405991499158},{"police_t3",134256585218353},
     -- real weapon meshes (tools/gunprep.py)
     {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
     {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
