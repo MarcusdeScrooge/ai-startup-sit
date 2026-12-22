@@ -1,293 +1,140 @@
 {
- "bed_black": [
+ "rrs23": [
   [
-   "f",
+   "p",
    {
     "rules": [
      [
-      "Duvet",
-      0.13,
-      0.004
+      "Firenze|Windows|TailightsGlass",
+      1,
+      0.0001
      ],
      [
-      "Pillows",
-      0.45,
-      0.004
-     ],
-     [
-      "BedFrame",
-      0.5,
-      0.002
-     ]
-    ]
-   }
-  ]
- ],
- "sofa_set": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "",
-      0.1,
-      0.006
-     ]
-    ]
-   }
-  ]
- ],
- "sofa_bar": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "",
-      0.3,
-      0.004
-     ]
-    ]
-   }
-  ]
- ],
- "arm_royal": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "",
-      0.2,
-      0.004
-     ]
-    ]
-   }
-  ]
- ],
- "tree1": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "Default",
-      0.4,
-      0.01
-     ],
-     [
-      "",
-      0.45,
-      0.02
-     ]
-    ]
-   }
-  ]
- ],
- "tree2": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "Default",
-      0.25,
-      0.01
-     ],
-     [
-      "",
-      0.45,
-      0.02
-     ]
-    ]
-   }
-  ]
- ],
- "statue_gold": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "MFJ",
-      0.2,
-      0.004
-     ]
-    ]
-   }
-  ]
- ],
- "sculpt": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "",
-      0.1,
-      0.006
-     ]
-    ]
-   }
-  ]
- ],
- "sphere": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "",
-      0.25,
-      0.004
-     ]
-    ]
-   }
-  ]
- ],
- "dining": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "CHAIR",
-      0.22,
-      0.006
-     ],
-     [
-      "TABLE",
-      0.3,
-      0.004
-     ],
-     [
-      "PENDANT|LAMP|FRAME|PLATES|VASE|SIDEBOARD",
-      0.35,
-      0.004
-     ],
-     [
-      "",
+      "BlackTrims2",
       0.8,
-      0.002
-     ]
-    ]
-   }
-  ]
- ],
- "tables": [
-  [
-   "f",
-   {
-    "rules": [
+      0.0006
+     ],
      [
-      "Crystal|Gold.001|Bowl|Tray|Jair",
-      0.15,
-      0.01
+      "Tires",
+      0.3,
+      0.002
+     ],
+     [
+      "Black2",
+      0.2,
+      0.004
+     ],
+     [
+      "BlackChrome1",
+      0.3,
+      0.002
+     ],
+     [
+      "ChromeTrims1_2",
+      0.25,
+      0.002
      ],
      [
       "",
-      0.5,
+      0.25,
       0.003
      ]
     ]
    }
   ]
  ],
- "tvunit": [
+ "six6c": [
   [
-   "f",
+   "p",
    {
     "rules": [
      [
-      "Suspension|Twitter|DustCap|BackPort|Chrome|Connector|BackSticker|Matte|handle",
-      0.03,
-      0.05
-     ],
-     [
-      "Stand",
-      0.15,
-      0.01
-     ],
-     [
-      "Walnut|Fabric",
-      0.3,
+      "tyre",
+      0.07,
       0.004
-     ]
-    ]
-   }
-  ]
- ],
- "office": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "Plants",
-      0.12,
-      0.01
      ],
      [
-      "Chair",
-      0.15,
+      "leather",
+      0.12,
       0.006
-     ]
-    ]
-   }
-  ]
- ],
- "bath": [
-  [
-   "f",
-   {
-    "rules": [
-     [
-      "Tree|TopPlants",
-      0.1,
-      0.01
      ],
      [
-      "Toilet$|Toilet ",
-      0.4,
+      "plastic_black",
+      0.2,
+      0.002
+     ],
+     [
+      "metal|material|red_gloss",
+      0.16,
       0.004
+     ],
+     [
+      "paint",
+      1,
+      0.0001
+     ],
+     [
+      "chrome",
+      0.25,
+      0.002
+     ],
+     [
+      "",
+      0.7,
+      0.001
      ]
     ]
    }
   ]
  ],
- "kit_small": [
+ "urusk": [
   [
-   "f",
+   "p",
    {
     "rules": [
      [
-      "Light",
-      0.06,
-      0.01
+      "wheellight",
+      0.36,
+      0.0015
      ],
      [
-      "Plant",
-      0.12,
-      0.01
+      "",
+      1,
+      0.0001
+     ]
+    ]
+   }
+  ]
+ ],
+ "ghostk": [
+  [
+   "p",
+   {
+    "rules": [
+     [
+      "int_blocking|brake_shad|inner_chrome|int_chrome",
+      0.25,
+      0.006
      ],
      [
-      "Stools",
+      "chrome",
+      0.45,
+      0.0015
+     ],
+     [
+      "rim|rubber",
       0.5,
-      0.004
-     ]
-    ]
-   }
-  ]
- ],
- "kit_scand": [
-  [
-   "f",
-   {
-    "rules": [
+      0.002
+     ],
      [
-      "tree",
-      0.12,
-      0.01
+      "paint",
+      0.85,
+      0.0003
+     ],
+     [
+      "",
+      0.5,
+      0.002
      ]
     ]
    }
