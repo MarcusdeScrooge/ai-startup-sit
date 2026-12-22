@@ -47,7 +47,7 @@ do
     -- all homes: buy, enter, cars upstairs, car park, drive
     H.profile[me].cash=9e7 for i,m in ipairs(Motors) do if not m.street then H.profile[me].owned[m.id]=true end end
     player:SetAttribute("Owned","["..(function() local t={} for i,m in ipairs(Motors) do if not m.street then t[#t+1]='"'..m.id..'"' end end return table.concat(t,",") end)().."]")
-    for _,f in ipairs(R.flats) do if f.price>0 then
+    for _,f in ipairs(R.flats) do if f.price>0 and not f.house then
       near(f.door.Position) wait_(.3)
       local q,d=press("Купить",f.title) if q then q() wait_(.3) q() wait_(.3) end
       local e=press("Войти",f.title) if e then e() end wait_(1.6)
@@ -58,6 +58,42 @@ do
     end end
     for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}}) do player:SetAttribute("OnFoot",false) wait_(.5) place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0}) wait_(1.5) local on,off,parts=0,0,0 for _,f in ipairs(R.flats) do for _,k in ipairs({"NYDApartment_","NYDParking_"}) do local m=workspace:FindFirstChild(k..f.id) if m then on+=1 parts+=#m:GetDescendants() else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts) end
     status("end")
+  end)
+  guard("villa",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local t0=os.clock() while not (workspace:FindFirstChild("NYDApartment_beach") and G.estate and G.estate.villa.block) and os.clock()-t0<60 do wait_(.5) end
+    local m=workspace:FindFirstChild("NYDApartment_beach") report("house",m and #m:GetDescendants(),"parking",workspace:FindFirstChild("NYDParking_beach") and #workspace.NYDParking_beach:GetDescendants())
+    local f=R.flatBy.beach local Vl=module("Estate").Villa
+    local pr=H.profile[me] pr.cash=9e7
+    near(f.door.Position-Vector3.new(4,0,0)) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false) wait_(1) report("guest cars",shown_())
+    report("gate closed for a guest: solid",G.estate.villa.block.CanCollide)
+    local e=press("Войти",f.title) if e then e() end wait_(1) status("guest inside")
+    near(f.door.Position-Vector3.new(4,0,0)) wait_(.5) local q=press("Купить",f.title) if q then q() wait_(.3) q() wait_(.6) end report("bought",pr.owned.beach,"home",player:GetAttribute("Home"),"gate solid",G.estate.villa.block.CanCollide)
+    for i,mm in ipairs(Motors) do if not mm.street then pr.owned[mm.id]=true end end player:SetAttribute("Owned","["..(function() local t={} for id in pairs(pr.owned) do t[#t+1]='"'..id..'"' end return table.concat(t,",") end)().."]") wait_(1.5)
+    e=press("Войти",f.title) if e then e() end wait_(1.5) status("owner in the garden") report("cars",shown_())
+    -- rooms: stand in each and look for a floor and a free head
+    local rs=RaycastParams.new() rs.FilterDescendantsInstances={player.Character} rs.RespectCanCollide=true
+    local base=f.base*CFrame.new(0,Vl.FLOOR,0) local bad={}
+    for _,r in ipairs({{"living",-16,-15.2,0},{"passage",-10.6,-9.3,0},{"hall",-10.3,-14,0},{"kitchen",-5.4,-15,0},{"club",-18.6,-3.9,0},{"guest",-12.2,-3.8,0},{"wc",-18.2,-8.7,0},{"entry",-6.3,-4.6,0},{"corridor",-2.6,-6.4,0},{"boiler",-3,-1.2,0},{"garage",2.9,-5,0},{"terrace",5,-8.6,0},{"lounge",-7,-11.4,1},{"master",3.6,-7.5,1},{"wardrobe",2.6,-12.2,1},{"bath",5,-11.7,1},{"bath2",4.6,-14.4,1},{"bed2",1,-17.4,1},{"bed3",-9.4,-17.6,1},{"study",-9.3,-8.9,1},{"closet",-9.4,-11,1},{"bath3",-11.5,-11.5,1},{"sundeck",-15.5,-11.5,1}}) do
+      local p=(base*CFrame.new(r[2]*4,r[4]*Vl.UP+3.2,-r[3]*4)).Position
+      local dn=workspace:Raycast(p,Vector3.new(0,-6,0),rs) local up=workspace:Raycast(p,Vector3.new(0,30,0),rs)
+      local op=OverlapParams.new() op.FilterDescendantsInstances={player.Character} op.RespectCanCollide=true local box=workspace:GetPartBoundsInBox(CFrame.new(p),Vector3.new(2,4.6,2),op)
+      if not dn or math.abs(dn.Distance-3.2)>.4 or #box>0 then bad[#bad+1]=r[1].." floor "..(dn and string.format("%.1f",dn.Distance) or "none").." inside "..#box..(box[1] and " "..tostring(box[1].Size) or "") end
+      near(p-Vector3.new(0,3,0)) task.wait(.02)
+    end report("rooms with a problem",#bad,table.concat(bad," ; "))
+    -- can one walk from the wicket through the doors? flat rays along the way at chest height
+    local function ray(a,b,h) local p,q=(base*CFrame.new(a[1]*4,h,-a[2]*4)).Position,(base*CFrame.new(b[1]*4,h,-b[2]*4)).Position local x=workspace:Raycast(p,q-p,rs) return x and string.format("%.1f %.1f",(base:PointToObjectSpace(x.Position)).X/4,-(base:PointToObjectSpace(x.Position)).Z/4) end
+    local U=Vl.UP local blocked={}
+    for _,w in ipairs({{{-6.75,2},{-6.75,-7},2.4,"porch"},{{-6.75,-7},{-4,-6.8},2.4,"corridor"},{{-3,-4.6},{2,-4.6},2.4,"garage"},{{-3,-4},{-3,-1.5},2.4,"boiler"},{{-7,-7},{-7,-10.3},2.4,"core"},{{-7,-10.3},{-12.4,-10.3},2.4,"passage"},{{-10.6,-9},{-10.6,-6},2.4,"guest"},{{-15.6,-8.2},{-15.6,-6.9},2.4,"club"},{{-16.6,-8.7},{-18,-8.7},2.4,"wc"},{{-10.6,-12.6},{-10.6,-18},2.4,"sea door"},{{-3,-14.6},{1,-14.6},2.4,"terrace"},
+      {{-6.5,-9.2},{-7,-15},U+2.4,"lounge"},{{-7,-8.6},{-10,-8.6},U+2.4,"study"},{{-11,-7.4},{-14,-7.4},U+2.4,"sundeck"},{{-7,-11.4},{-9.6,-11.4},U+2.4,"closet"},{{-9.6,-11.4},{-11,-11.4},U+2.4,"bath3"},{{-7.4,-16.2},{-9.4,-16.2},U+2.4,"bed3"},{{-1.5,-15.9},{.4,-15.9},U+2.4,"bed2"},{{2.75,-15.7},{2.75,-14.6},U+2.4,"bath2"},{{-2,-5.95},{1,-5.95},U+2.4,"master"},{{1.3,-9.2},{1.3,-10.3},U+2.4,"wardrobe"},{{4.6,-9.2},{4.6,-10.4},U+2.4,"bath"}}) do local x=ray(w[1],w[2],w[3]) if x then blocked[#blocked+1]=w[4].." at "..x end end
+    report("ways blocked",#blocked,table.concat(blocked," ; "))
+    -- the stairs: every step no higher than one can climb
+    local last,worstStep=nil,0 for i=0,60 do local k=i/60 local x,y=k<.5 and -5.6+(k*2)*3.9 or -1.7-(k-.5)*2*4.1,k<.5 and -8.23 or -9.28 local p=(base*CFrame.new(x*4,U+6,-y*4)).Position local top_=k<.5 and U*.5*k*2+5 or U*.5+U*(k-.5)+5 p=(base*CFrame.new(x*4,math.min(U+3,top_),-y*4)).Position local d=workspace:Raycast(p,Vector3.new(0,-9,0),rs) local h=d and d.Position.Y-base.Position.Y if h and last then worstStep=math.max(worstStep,h-last) end last=h or last end report("stairs: highest step",string.format("%.2f",worstStep),"end height",last and string.format("%.1f",last))
+    near((base*CFrame.new(-10.6*4,0,9.3*4)).Position) wait_(1) status("in the house")
+    e=press("гараж",nil,300) if e then e() end wait_(2) status("under the house") report("cars",(shown_()))
+    G.estateNet:FireServer("drive","spectra") wait_(1.6) status("out") local s0=v.serial flow.enabled=false down[Enum.KeyCode.W]=true local x0=v.x for q=1,150 do frames(1) if v.x<R.origin+2850 then break end end down[Enum.KeyCode.W]=nil flow.enabled=true report("through the gate: crashes",v.serial-s0,"driven",math.floor(x0-v.x),"at",math.floor(v.x-R.origin),math.floor(v.z),"gate",string.format("%.2f",G.estate.villa.slide),"surface",v.surface)
+    v.speed=0 v.yaw=math.pi/2 v.travel=v.yaw place({x=R.origin+2880,y=0,z=1262,yaw=math.pi/2}) wait_(1) down[Enum.KeyCode.W]=true s0=v.serial for q=1,90 do frames(1) if v.x>R.origin+3030 then break end end down[Enum.KeyCode.W]=nil v.speed=0 wait_(.5) report("back in: crashes",v.serial-s0,"at",math.floor(v.x-R.origin)) local tx,fn=G.estate.offer(v.x,v.z) report("offer",tx,fn~=nil) if G.life.action then G.life.action() end wait_(1.5) status("parked")
+    player:SetAttribute("OnFoot",false) player:SetAttribute("InParking",false) player:SetAttribute("InApartment",false) G.limbo=false pr.owned.beach=nil player:SetAttribute("Owned",'["kanzo"]') wait_(1) place({x=R.origin+2880,y=0,z=1262,yaw=math.pi/2}) wait_(.6) s0=v.serial v.speed=60 down[Enum.KeyCode.W]=true for q=1,60 do frames(1) end down[Enum.KeyCode.W]=nil report("a stranger's car at the gate: crashes",v.serial-s0,"stopped at",math.floor(v.x-R.origin))
   end)
   guard("music",function()
     local t0=os.clock() while not G.radio and os.clock()-t0<20 do wait_(.5) end
@@ -108,12 +144,13 @@ do
     for _,f in ipairs(R.flats) do
       o[#o+1]="F "..f.id.." "..cf(f.base).." "..cf(E_.room(f)).." "..cf(f.door)
       for k=1,16 do o[#o+1]="B "..f.id.." "..cf(E_.room(f)*E_.bay(k)*CFrame.new(0,E_.PARK[E_.tier[f.id]].rise+.02,0)) end
+      if f.house then for k,q in ipairs(E_.Villa.spots) do o[#o+1]="S "..f.id.." "..cf(f.base*CFrame.new(q.x,q.y+.1,q.z)*CFrame.Angles(0,q.a,0)) end end
       for k,q in ipairs(E_.CAR_SPOTS[f.id] or {}) do o[#o+1]="S "..f.id.." "..cf(f.base*CFrame.new(q.x,.64,q.z)*CFrame.Angles(0,.6+k,0)) end
     end
     for _,d in ipairs(R.dealers) do o[#o+1]="D "..d.id.." "..cf(E_.frame(R,d)) end
     _G.DUMP=table.concat(o,"\n") report("dump",#_G.DUMP,"chars",#o,"lines")
   end) end
-  if not PART or not (PART.home or PART.halls or PART.dump or PART.music) then -- the other tests start in a car in the street
+  if not PART or not (PART.home or PART.halls or PART.dump or PART.music or PART.villa) then -- the other tests start in a car in the street
     wait_(1) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false) player:SetAttribute("NoCar",false) player:SetAttribute("OnFoot",false) G.limbo=false wait_(.3) launch(false) frames(3)
   end
   guard("garage",function()

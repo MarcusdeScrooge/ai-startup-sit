@@ -25,7 +25,7 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 56, "Incomplete game scripts")
+    assert(count == 57, "Incomplete game scripts")
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)

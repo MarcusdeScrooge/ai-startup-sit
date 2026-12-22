@@ -117,3 +117,8 @@ def hall(id, views, light=DUSK, spp=24, W=1280, H=720):
     fr = D[id]; cs = [(p[7], p[1]) for p in M['NYDHall_'+id]['P'] if p[7] != '-']; print(id, cs[:2], build(['NYDHall_'+id], cs, [quad((fr[0][0], .05, fr[0][2]), 900, 900, '4a4d52')])); shoot([(f'hall_{id}_{i}', at(fr, *a), at(fr, *b), fov, light) for i, (a, b, fov) in enumerate(views)], spp, W, H)
 def portal(id, views, light=DUSK, spp=24, W=1280, H=720):
     fr = F[id][2]; print(id, build(['NYDPortal_'+id], [], [quad((fr[0][0], .05, fr[0][2]), 600, 600, '4a4d52')])); shoot([(f'portal_{id}_{i}', at(fr, *a), at(fr, *b), fov, light) for i, (a, b, fov) in enumerate(views)], spp, W, H)
+
+def villa(views, light=DUSK, spp=10, W=640, H=360, tag='', night=False, crop=None, cars=('spectra', 'serafina')):
+    fr = F['beach'][0]; cs = list(zip(cars, S.get('beach', [])))
+    p0 = fr[0]; ex = [quad((p0[0]+900, -6, p0[2]), 900, 1600, '2a5a6e'), quad((p0[0]-560, -.05, p0[2]), 440, 1600, '7d7a74')]
+    print('villa', build(['NYDApartment_beach'], cs, ex, crop=crop)); shoot([(f'villa{tag}_{i}', at(fr, a[0]*4, a[1], -a[2]*4), at(fr, b[0]*4, b[1], -b[2]*4), fov, light) for i, (a, b, fov) in enumerate(views)], spp, W, H)

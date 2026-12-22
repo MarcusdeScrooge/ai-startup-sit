@@ -2,13 +2,13 @@ import sys
 D='/home/claude/play/'; R='/home/claude/r41/'
 import re as re0
 rd=lambda p:re0.sub(r'(?m)^[ \t]*--(?!\[).*$','',re0.sub(r'(?m)^[ \t]+','',open(p).read()))  # the engine takes scripts up to 1 MB
-MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller','Life','Hustle','Shine','Estate','Radio']
+MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio']
 def modules():
     o='local MODS={}\n'
     for m in MODS:
         import os
         if not os.path.exists(R+m+'.lua'): continue
-        o+=f'MODS.{m}=function(game,script,require) return (function()\n{bridge(rd(R+m+".lua")).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Cops","Teller","Peds","Hustle","Estate","Radio") else rd(R+m+".lua").replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Life","Shine") else rd(R+m+".lua")}\nend)() end\n'
+        o+=f'MODS.{m}=function(game,script,require) return (function()\n{bridge(rd(R+m+".lua")).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Cops","Teller","Peds","Hustle","Estate","Radio","Villa") else rd(R+m+".lua").replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Life","Shine") else rd(R+m+".lua")}\nend)() end\n'
     o+='''local function requirer(g)
   local cache={}
   local function req(m)
