@@ -8602,7 +8602,7 @@ a.obj=obj
 obj.Parent=parent
 if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack")then
 local pr=Instance.new("ProximityPrompt")
-pr.Name="Hijack"pr.ActionText="Угнать"pr.ObjectText="Машина"pr.HoldDuration=.5
+pr.Name="Hijack"pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Угнать"pr.ObjectText="Машина"pr.HoldDuration=.5
 pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
 pr.Triggered:Connect(function()
 for _,b in ipairs(flow.cars)do
@@ -10172,7 +10172,7 @@ task.wait(35)
 end
 end)
 local prompt=Instance.new("ProximityPrompt")
-prompt.Name="Robbery"prompt.ObjectText=site.name prompt.ActionText="Ограбить"
+prompt.Name="Robbery"prompt.Style=Enum.ProximityPromptStyle.Custom prompt.ObjectText=site.name prompt.ActionText="Ограбить"
 prompt.MaxActivationDistance=7 prompt.HoldDuration=duration prompt.RequiresLineOfSight=false
 prompt.KeyboardKeyCode=Enum.KeyCode.E prompt.GamepadKeyCode=Enum.KeyCode.ButtonY
 prompt.Enabled=true prompt.Parent=counter
@@ -10340,7 +10340,7 @@ local lamp=b(7.7,5.55,55.8,2.3,.45,.2,cyan,M.Neon,true)
 for i=-1,1 do for j=1,3 do b(7.7+i*.57,5-j*.45,55.8,.35,.29,.2,white,M.Metal,true)end end
 local pad=Instance.new("ProximityPrompt",panel)
 pad.ActionText="Взломать хранилище"pad.ObjectText="TIDE BANK"pad.HoldDuration=12
-pad.MaxActivationDistance=8 pad.RequiresLineOfSight=false pad.GamepadKeyCode=Enum.KeyCode.ButtonY
+pad.Style=Enum.ProximityPromptStyle.Custom pad.MaxActivationDistance=7 pad.RequiresLineOfSight=false pad.GamepadKeyCode=Enum.KeyCode.ButtonY
 local clock=sign(b(8,9,57,7,2,.61,dark),"LOCKED",white)
 local alarm=Instance.new("Sound",panel)
 alarm.SoundId="rbxasset://sounds/electronicpingshort.wav"alarm.Volume=.76 alarm.Looped=true alarm.RollOffMaxDistance=135
@@ -10904,21 +10904,10 @@ local out={}
 for n in string.gmatch(workspace:GetAttribute("NYDOrders")or "","%d+")do local i=tonumber(n)if Motors[i]then out[#out+1]=i end end
 return out
 end
-local beacon=Instance.new("Folder")beacon.Name="NYDWay"
-local function tube(size,trans,color)
-local p=Instance.new("Part")p.Shape=Enum.PartType.Cylinder p.Size=size p.Material=Enum.Material.Neon p.Color=rgb(color)
-p.Transparency=trans p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=beacon
-return p
-end
-local ring,column=tube(V(.16,22,22),.5,0xFFB03A),tube(V(150,2.4,2.4),.7,0xFFB03A)
 function L.go(s,manual)
 L.nav=s L.manual=s and manual or nil
-beacon.Parent=s and workspace or nil
-if s then
-local col=rgb(s.kind=="home"and 0x7CF0A8 or s.kind=="fence"and 0xFF7D6B or s.kind=="shop"and 0x6FD0FF or 0xFFB03A)
-ring.Color=col column.Color=col
-ring.CFrame=C(s.p+V(0,.2,0))*A(0,0,pi/2)column.CFrame=C(s.p+V(0,75,0))*A(0,0,pi/2)
-else chip.Visible=false end
+if G.prompts then G.prompts.target(s and s.p,s and rgb(s.kind=="home"and 0xBFE8CC or s.kind=="fence"and 0xFFB4A4 or s.kind=="shop"and 0xB6DFF5 or 0xFFD79A))end
+if not s then chip.Visible=false end
 end
 local function nearest(kind)
 local x,z=where()local best,bd
@@ -11096,7 +11085,7 @@ for i,x in ipairs(chute.cells)do x.p.CFrame=base0*x.cf*A(.04*math.sin(os.clock()
 if high<4.6 or h.FloorMaterial~=Enum.Material.Air then
 pack()
 r.AssemblyLinearVelocity=fwd*8
-if L.jump then local id=L.jump L.jump=nil task.delay(.4,function()net:FireServer("landed",id)end)end
+if L.jump then local id=L.jump L.jump=nil task.delay(9,function()if L.jump~=id and byId[id].aim then byId[id].aim.Parent=nil end end)task.delay(.4,function()net:FireServer("landed",id)end)end
 end
 end
 local rod
@@ -11178,19 +11167,6 @@ local t=Instance.new("TextLabel")t.Size=UDim2.fromScale(1,1)t.BackgroundTranspar
 g.Parent=p
 end
 local flat=A(0,0,pi/2)
-local function pad(p,r,color)
-part(C(p+V(0,.16,0))*flat,V(.1,r*2,r*2),color,M.Neon,Enum.PartType.Cylinder,.82)
-for i=0,11 do local g=i/12*pi*2 part(C(p+V(math.cos(g)*r,.2,math.sin(g)*r))*A(0,-g,0),V(.5,.12,r*.32),color,M.Neon,nil,.15)end
-end
-local function tag(at,s,range)
-local q=part(C(at),V(.2,.2,.2),0xFFFFFF,M.SmoothPlastic,nil,1)
-local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(212,40)bb.MaxDistance=range or 340 bb.AlwaysOnTop=true bb.LightInfluence=0
-local t=Instance.new("TextLabel")t.Size=UDim2.fromScale(1,1)t.BackgroundColor3=rgb(ink)t.BackgroundTransparency=.25 t.TextColor3=rgb(s.color)t.Font=Enum.Font.GothamBlack t.TextScaled=true
-t.Text=s.icon.." "..s.name t.Parent=bb
-local u=Instance.new("UICorner")u.CornerRadius=UDim.new(0,10)u.Parent=t
-local pd=Instance.new("UIPadding")pd.PaddingLeft=UDim.new(0,10)pd.PaddingRight=UDim.new(0,10)pd.PaddingTop=UDim.new(0,7)pd.PaddingBottom=UDim.new(0,7)pd.Parent=t
-bb.Parent=q
-end
 local function lamp(p,color,range,bright)local l=Instance.new("PointLight")l.Color=rgb(color)l.Range=range l.Brightness=bright l.Shadows=false l.Parent=p end
 local function tyres(cf,n)for i=1,n do part(cf*C(0,i*.95-.45,0)*flat,V(.92,2.9,2.9),0x16181B,M.Rubber,Enum.PartType.Cylinder)end end
 local function garageFront(s,trade)
@@ -11211,7 +11187,6 @@ lamp(sg,trade and 0xFF9A7A or 0x8FD8FF,30,1.4)
 tyres(f*C(13.4,0,-2.2),4)tyres(f*C(11.2,0,-2.6),2)
 part(f*C(-14.6,1.6,-2),V(2.2,3.2,1.6),0xB22A24,M.Metal) 
 for i=0,2 do part(f*C(-14.6,.8+i,-2.85),V(1.9,.08,.1),0xE4E8EC,M.Metal)end
-pad(s.p,9,s.color)tag(s.p+V(0,21,0),s)
 end
 local function port(s)
 local at=C(s.p)
@@ -11237,7 +11212,6 @@ for _,q in ipairs({{-30,-16},{34,16}})do
 part(at*C(q[1],11,q[2]),V(.8,22,.8),0x39424C,M.Metal)
 local l=part(at*C(q[1],22,q[2]),V(4,1.2,1.4),0xFFF1D4,M.Neon)lamp(l,0xFFEBC8,46,2)
 end
-pad(s.p,10,s.color)tag(s.p+V(0,14,0),s)
 end
 local function build()
 for _,s in ipairs(spots)do
@@ -11245,10 +11219,8 @@ if s.kind=="shop"then garageFront(s,false)
 elseif s.kind=="fence"then if s.pier then port(s)else garageFront(s,true)end
 elseif s.kind=="race"then
 local f=C(s.p)*A(0,-s.yaw,0)
-pad(s.p,8,0xFFFFFF)
 for i=0,5 do part(f*C(8.4+i%2*.9,1.6+math.floor(i/2)*.9+5,-2),V(.9,.9,.1),i%4<2 and 0x15181C or 0xF4F4F4,M.SmoothPlastic)end
 part(f*C(8,4.6,-2),V(.25,9.2,.25),0xC9CED3,M.Metal)
-tag(s.p+V(0,11,0),s)
 elseif s.kind=="radar"then
 local side=s.cross and V(0,0,20.5)or V(20.5,0,0)
 local face=s.cross and C(s.p+side)or C(s.p+side)*A(0,pi/2,0)
@@ -11257,31 +11229,23 @@ part(face*C(0,13,2),V(.5,.5,4.6),0x4A5560,M.Metal)
 for _,x in ipairs({-1.3,1.3})do part(face*C(x,12.6,4),V(1.5,1.6,2),0xF2F4F6,M.SmoothPlastic)part(face*C(x*1.62,12.6,4),V(.2,1,1),0x10151B,M.Glass)end
 for i=0,3 do part(face*C(0,1+i*1.2,0),V(.8,.6,.8),i%2==0 and 0xFFC73A or 0x15181C,M.SmoothPlastic)end
 s.flash=part(face*C(0,12.6,4),V(5,2.6,3),0xFFFFFF,M.Neon,Enum.PartType.Ball,1)
-tag(s.p+side+V(0,16,0),s,260)
 elseif s.kind=="drift"then
 for i,o in ipairs({{31,31},{-31,31},{31,-31},{-31,-31}})do
 local q=C(s.p+V(o[1],0,o[2]))*A(0,math.atan2(o[1],o[2]),0)
 part(q*C(0,4,0),V(.4,8,.4),0x4A5560,M.Metal)
 local b=part(q*C(0,8.4,0),V(6,3,.3),0x2A1840,M.Metal)board(b,Enum.NormalId.Front,"🌀 ДРИФТ",0xE4C2FF)
 end
-tag(s.p+V(0,26,0),s,300)
 elseif s.kind=="jump"then
+s.aim=Instance.new("Model") 
 for _,r in ipairs({{46,.9,0x7FE3FF},{20,.8,0xFFB03A},{9,.55,0xFF5247}})do
-part(C(s.target+V(0,.3+(46-r[1])*.004,0))*flat,V(.12,r[1]*2,r[1]*2),r[3],M.Neon,Enum.PartType.Cylinder,r[2])
+part(C(s.target+V(0,.3+(46-r[1])*.004,0))*flat,V(.12,r[1]*2,r[1]*2),r[3],M.Neon,Enum.PartType.Cylinder,r[2]).Parent=s.aim
 end
-tag(s.p+V(0,15,0),s)
 elseif s.kind=="fish"then
 local f=C(s.p)
 part(f*C(3,1.5,-7),V(5,.4,2),0x7A5A3C,M.Wood)for _,x in ipairs({1,5})do part(f*C(x,.7,-7),V(.3,1.4,1.8),0x39424C,M.Metal)end
 part(f*C(4.6,.9,6)*A(0,0,pi/2),V(1.7,1.8,1.8),0x5C86A8,M.Metal,Enum.PartType.Cylinder)
-pad(s.p,6,s.color)tag(s.p+V(0,9,0),s)
 end
 task.wait()
-end
-for _,s in ipairs(spots)do
-if s.kind=="home"then
-part(C(s.p+V(0,26,0))*flat,V(52,1.5,1.5),0x7CF0A8,M.Neon,Enum.PartType.Cylinder,.62)
-end
 end
 scene.Parent=workspace
 end
@@ -11394,7 +11358,7 @@ elseif op=="sold"then mix:chime()L.say("МАШИНА ПРОДАНА   +"..cash(a
 elseif op=="race"then raceBegin(a)
 elseif op=="raced"then if b and b>0 then mix:chime()L.say(({"ПЕРВОЕ МЕСТО!","ВТОРОЕ МЕСТО","ТРЕТЬЕ МЕСТО","ФИНИШ"})[a].."   +"..cash(b),4.5)end
 elseif op=="star"then mix:chime()L.say((a=="radar"and "📷"or "🌀").."  "..string.rep("★",d)..string.rep("☆",3-d).."   +"..cash(e),3.6)
-elseif op=="jump"then L.jump=a L.say("РАЗБЕГАЙТЕСЬ И ПРЫГАЙТЕ  •  ЦЕЛЬ — ЦВЕТНОЙ КРУГ ВНИЗУ",5)
+elseif op=="jump"then L.jump=a if byId[a]and byId[a].aim then byId[a].aim.Parent=workspace task.delay(75,function()if L.jump~=a then byId[a].aim.Parent=nil end end)end L.say("РАЗБЕГАЙТЕСЬ И ПРЫГАЙТЕ  •  ЦЕЛЬ — ЦВЕТНОЙ КРУГ ВНИЗУ",5)
 elseif op=="bite"then if rod then rod.bite=true mix:chime()end
 elseif op=="catch"then
 reel(true)
@@ -11653,7 +11617,7 @@ t.Text=msg t.TextColor3=Color3.fromHex(color)t.Parent=g g.Parent=q
 end
 local function prompt(q,action,object,hold)
 local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object pr.HoldDuration=hold or .3
-pr.MaxActivationDistance=10 pr.RequiresLineOfSight=false pr.Parent=q
+pr.Style=Enum.ProximityPromptStyle.Custom pr.MaxActivationDistance=7 pr.RequiresLineOfSight=false pr.Parent=q
 return pr
 end
 for _,s in ipairs(spots)do
@@ -11921,7 +11885,7 @@ local bottom=Water.pour(x0,x1,z0,z1,s,q.deep or 1)
 local floor=bottom+.4
 local mx,mz,w,d=(x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0
 local tile,shell=q.tile or 0x8FDDE4,q.shell or 0x6E7378
-local low=bottom-.9
+local low=q.low or bottom-4.3 
 local head=q.head or deck-1.1 
 local wl=q.wall or WALL
 part(C(mx,(low+floor)/2,mz),w+wl*2,floor-low,d+wl*2,shell,M.Concrete)
@@ -12172,6 +12136,8 @@ for i=0,3 do T.disc(at(-.3,1+i*1.15,-.05),1.1,2.9,0x17181A,M.SmoothPlastic)end
 end
 local stop=drive(part(at(2.9,5.3,.8),5.3*S,10.6,.6,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true}))stop:SetAttribute("CarOnly",true)
 model.Parent=workspace
+local T0,glow0=T,glow
+local T=T0.outside()local glow=T.glow 
 local X0,Z0=f.base.Position.X,f.base.Position.Z
 local L=f.land 
 local x0,z0,x1,z1=L[1],L[2],L[3],L[4]
@@ -12228,7 +12194,7 @@ local block=part(g(fx+.6,7,gz),1.6,14,gw,0xFFFFFF,nil,{alpha=1,soft=true})block.
 local wd=part(g(fx-.5,5,wz),.4,9.6,7,BRONZE,M.Metal)glow(g(fx-.75,5,wz),.1,9,.3,0xFFE2B4)part(g(fx-.8,4.8,wz-2.4),.3,2.6,.3,0xC9A66A,M.Metal,{ghost=true,refl=.2})
 part(g(fx,11.4,wz),1.8,3.2,9,STONE,M.Limestone)local plate=part(g(fx-1,11.4,wz)*A(0,pi/2,0),7.6,2,.2,0x14171B,M.Metal,{ghost=true})T.sign(plate,Enum.NormalId.Front,"ВХОД",0xFFE2B4)
 local inner=part(g(fx+.6,5,wz),.4,9.6,7,BRONZE,M.Metal)
-local ring=T.disc(g(fx-6,.2,wz),.12,5,0x5AFF96,M.Neon,{alpha=.4,ghost=true,soft=true})T.board(ring,"🏠  "..f.title.."  •  "..K.money(f.price),0x78FFAA,{w=230,h=50,y=6,far=300})
+local brass=part(g(fx-1.3,5.6,wz+5.9)*A(0,pi/2,0),1.9,2,.12,0xB08C52,M.Metal,{ghost=true})local bt=T.sign(brass,Enum.NormalId.Front,f.title.."\n"..K.money(f.price),0x2A2118,Enum.Font.GothamBold)bt.Parent.LightInfluence=1 bt.Parent.Brightness=1 bt.Parent.MaxDistance=60
 local leave=T.prompt(inner,"Выйти на набережную",f.title,{key=Enum.KeyCode.E,dist=9})
 for _,q in ipairs({{z0+1,1},{z1-1,-1}})do
 for i=0,12 do local x=fx+14+i*26 local low=x>yard and(x-yard)*.055 or 0 drive(part(g(x,4.2-low,q[1]),26,9,1.2,WHITE,M.Plaster))part(g(x,8.9-low,q[1]),26,.4,1.8,DARK,M.Metal,{ghost=true,soft=true})if x<yard-10 then part(g(x,3.4,q[1]+q[2]*2.6),25,6.8,3,0x3F6B38,M.LeafyGrass,{soft=true})end end
@@ -12347,6 +12313,7 @@ T.sofa(at(-17.6,u,-6,SO),11,0xE9E3D6,M.Fabric)T.sofa(at(-19.4,u,-8,E),8,0xE9E3D6
 for _,x in ipairs({-20,-14.6})do for _,y in ipairs({-9.6,-4})do part(at(x,u+5.4,y),.5,10.8,.5,WHITE,M.Metal,{ghost=true})end end for i=0,8 do part(at(-17.3,u+10.9,-9.6+i*.7),5.9*S,.6,.3,0x9A6E46,M.Wood,{ghost=true})end
 T.bush(at(-13.6,u,-14.9),1.1,0x2B2F34)T.bush(at(-13.6,u,-3.8),1.1,0x2B2F34)
 local function furnish()
+local T,glow=T0,glow0
 local function rug(x,y,w,d,h,color)part(at(x,h+.1,y),w,.1,d,color,M.Carpet,{ghost=true,soft=true})end
 local function art(x,h,y,r,k)put(T,k or "art2",at(x,h,y,r),k=="art1"and 1.5 or 1.1,{free=true})end
 local function basin(x,h,y,r,w)local c=at(x,h,y,r)part(c*C(0,1.5,0),w,2.4,2.2,OAK,M.Wood)part(c*C(0,2.9,0),w+.2,.4,2.4,0xF4F2ED,M.Marble)T.disc(c*C(0,3.4,-.1),.7,1.9,0xFFFFFF,M.SmoothPlastic,{refl=.1})part(c*C(0,3.8,.9),.2,1.2,.2,DARK,M.Metal,{ghost=true})local m=part(c*C(0,6.6,1.1),w,4.4,.12,0xDCE8EE,M.Glass,{refl=.6,ghost=true})glow(m.CFrame*C(0,2.3,0),w,.12,.14,0xFFF1DC)end
@@ -12502,7 +12469,7 @@ function T.ball(cf,d,color,mat,o)return T.part(cf,d,d,d,color,mat,with(o,"shape"
 function T.glow(cf,x,y,z,color,o)local n=o and table.clone(o)or{}n.ghost=true n.soft=true return T.part(cf,x,y,z,color,M.Neon,n)end
 function T.point(p,color,range,bright)local l=Instance.new("PointLight")l.Color=hex(color)l.Range=range l.Brightness=bright l.Shadows=false l.Parent=p return l end
 function T.face(p,face,color,range,bright,angle)local l=Instance.new("SurfaceLight")l.Face=face l.Color=hex(color)l.Range=range l.Brightness=bright l.Angle=angle or 120 l.Shadows=false l.Parent=p return l end
-function T.night(p,color)p:SetAttribute("Night",color or 0)if p:IsA("Light")then p.Enabled=false end game:GetService("CollectionService"):AddTag(p,"NYDNight")return p end
+function T.night(p,color)p:SetAttribute("Night",hex(color or 0)==hex(0)and 0 or color)if p:IsA("Light")then p.Enabled=false else p.Material=M.SmoothPlastic end game:GetService("CollectionService"):AddTag(p,"NYDNight")return p end
 function T.sign(p,face,text,color,font,bright)
 local g=Instance.new("SurfaceGui")g.Face=face g.LightInfluence=0 g.Brightness=bright or 1.7
 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=36
@@ -12513,21 +12480,18 @@ return t
 end
 function T.prompt(p,action,object,o)
 local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object or ""pr.HoldDuration=o and o.hold or .25
-pr.MaxActivationDistance=o and o.dist or 9 pr.RequiresLineOfSight=false
+pr.Style=Enum.ProximityPromptStyle.Custom pr.MaxActivationDistance=math.min(o and o.dist or 7,7)pr.RequiresLineOfSight=false
 if o and o.key then pr.KeyboardKeyCode=o.key end
 if o and o.offset then pr.UIOffset=o.offset end
 pr.Parent=p
 return pr
 end
-function T.board(p,text,color,o) 
-local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(o and o.w or 220,o and o.h or 46)bb.StudsOffset=V(0,o and o.y or 6,0)
-bb.MaxDistance=o and o.far or 240 bb.AlwaysOnTop=true bb.LightInfluence=0
-local t=Instance.new("TextLabel")t.Size=UDim2.fromScale(1,1)t.BackgroundColor3=hex(0x0E1614)t.BackgroundTransparency=.2
-t.TextColor3=hex(color)t.Font=Enum.Font.GothamBlack t.TextScaled=true t.Text=text t.Parent=bb
-local c=Instance.new("UICorner")c.CornerRadius=UDim.new(0,12)c.Parent=t
-local pad=Instance.new("UIPadding")pad.PaddingLeft=UDim.new(0,10)pad.PaddingRight=UDim.new(0,10)pad.PaddingTop=UDim.new(0,8)pad.PaddingBottom=UDim.new(0,8)pad.Parent=t
-bb.Parent=p
-return t
+function T.outside()
+local O=setmetatable({},{__index=T})
+function O.glow(cf,x,y,z,color,o)return T.night(T.glow(cf,x,y,z,color,o),color)end
+function O.point(p,color,range,bright)return T.night(T.point(p,color,range*.8,bright*.7))end
+function O.face(p,face,color,range,bright,angle)return T.night(T.face(p,face,color,range*.8,bright*.6,angle))end
+return O
 end
 local GOLD=0xD6A84A
 function T.chandelier(cf,r,rows,metal)
@@ -12777,7 +12741,7 @@ local PORTAL={
 local function buildPortal(f,tier,price)
 local S=PORTAL[tier]
 local model=Instance.new("Model")model.Name="NYDPortal_"..f.id
-local T=tools(model)
+local T=tools(model).outside()
 local part,glow=T.part,T.glow
 local cf=f.door
 local function at(x,y,z)return cf*C(x,y,z)end
@@ -12786,7 +12750,7 @@ local grand=tier>=4
 part(at(0,h/2,0),w,h,.7,S.frame[1],S.frame[2])
 local door
 part(at(0,5.6,-.42),10.2,11.2,.3,S.door[1],M.Metal)
-glow(at(0,5.2,-.56),8.6,9.8,.08,S.door[2],{alpha=.28})
+T.night(part(at(0,5.2,-.56),8.6,9.8,.08,0x6B5B46,nil,{alpha=.45,ghost=true,soft=true}),0xB98F5C) 
 for _,q in ipairs({-1,1})do
 local d=part(at(q*2.25,5.1,-.72),4.2,9.8,.22,0xBFD8E6,M.Glass,{alpha=.55,refl=.15})door=door or d
 for _,x in ipairs({-2,2})do part(at(q*2.25+x,5.1,-.76),.32,10,.34,S.trim,M.Metal,{ghost=true})end
@@ -12832,19 +12796,17 @@ for i=1,4 do for _,q in ipairs({-1,1})do
 local y=h+7-i*1.5
 part(at(q*(i*2.6),y/2+h/2+1.4,-.1),.5,y-h+6,.7,S.trim,M.Metal,{ghost=true,refl=.15})
 end end
-part(at(0,h+6,-.1),.9,9,.9,S.trim,M.Metal,{ghost=true,refl=.15})T.ball(at(0,h+11,-.1),1.7,0xFFE2A6,M.Neon,{ghost=true})
+part(at(0,h+6,-.1),.9,9,.9,S.trim,M.Metal,{ghost=true,refl=.15})T.night(T.ball(at(0,h+11,-.1),1.7,0xFFE2A6,nil,{ghost=true}),0xFFE2A6)
 local wash=glow(at(0,h+1.4,-1),w-4,.14,.14,0xFFD890)T.face(wash,Enum.NormalId.Top,0xFFCF80,20,2)
 end
-local ring=T.disc(at(0,.24,-6.2),.12,5,0x5AFF96,M.Neon,{alpha=.4,ghost=true,soft=true})
-T.board(ring,"🏠  "..f.title..(price>0 and "  •  "..money(price)or ""),0x78FFAA,{w=230,h=50,y=6})
+local brass=part(at(5.55,5.4,-.62),1.5,1.9,.1,0xB08C52,M.Metal,{ghost=true})local plate=T.sign(brass,Enum.NormalId.Front,f.title..(price>0 and "\n"..money(price)or ""),0x2A2118,Enum.Font.GothamBold)plate.Parent.LightInfluence=1 plate.Parent.Brightness=1 plate.Parent.MaxDistance=60
 local g=Estate.gate(f)
 part(g*C(0,6.4,0),18,12.8,.6,S.frame[1],S.frame[2])
 part(g*C(0,5.4,-.36),15,10.8,.2,0x14171A,M.Metal)
 for k=0,8 do part(g*C(0,.8+k*1.12,-.5),14.2,.9,.16,tier>=5 and 0x8D7440 or 0x59616A,M.Metal,{ghost=true})end
 for _,q in ipairs({-1,1})do
 for k=0,4 do part(g*C(q*7.5,1+k*2,-.55),.7,1,.24,k%2==0 and 0xFFC428 or 0x181818,M.SmoothPlastic,{ghost=true})end
-local lamp=glow(g*C(q*7.5,11.7,-.7),.7,.5,.4,0x6BFF9E)
-if q==1 then T.point(lamp,0x6BFF9E,12,.7)end
+glow(g*C(q*7.5,11.7,-.7),.7,.5,.4,0xFFE2B4)
 end
 local head=part(g*C(0,12.2,-.5),14,1.7,.3,0x0F1418,M.Metal,{ghost=true})
 T.sign(head,Enum.NormalId.Front,"P   ПАРКИНГ ЖИТЕЛЕЙ",0xFFFFFF)
@@ -13081,7 +13043,7 @@ part(at(56,.03,0),47,.06,39.6,0xDCDAD6,M.Marble,{ghost=true,soft=true})
 local bx,by,bz=base.Position.X,base.Position.Y,base.Position.Z
 local x0_,z0_=Water.up4(bx+45),Water.up4(bz-13)local x1_,z1_=x0_+24,z0_+12
 local top_=by+5.5
-Water.pool(T,{x0=x0_,x1=x1_,z0=z0_,z1=z1_,deck=top_,s=by+4.9,deep=1,head=top_-.3,shell=0x23262C,steps="x0",rim=0x15181D,rimMat=M.Slate,tile=0x7FD0E6})
+Water.pool(T,{x0=x0_,x1=x1_,z0=z0_,z1=z1_,deck=top_,s=by+4.9,deep=1,head=top_-.3,low=by-.9,shell=0x23262C,steps="x0",rim=0x15181D,rimMat=M.Slate,tile=0x7FD0E6})
 Water.around(part,x0_-4.3,x1_+4.3,z0_-4.3,z1_+4.3,x0_,x1_,z0_,z1_,top_,.4,0x2B2E34,M.Slate)
 for i=1,4 do part(C(x0_-4.3-(i-.5)*1.5,by+(5-i)*.55,(z0_+z1_)/2),1.5,(5-i)*1.1,10,0x2B2E34,M.Slate)T.glow(C(x0_-4.3-i*1.5-.04,by+(5-i)*1.1-.14,(z0_+z1_)/2),.08,.1,9.6,S.mark)end
 for _,q in ipairs({-1,1})do part(at(37.6,.9,-4+q*11),5.4,.6,2.4,0xF5F5F0,M.Fabric)part(at(35.2,1.7,-4+q*11)*A(0,0,.6),2,.5,2.4,0xF5F5F0,M.Fabric)end
@@ -13157,8 +13119,9 @@ part(at(q*(8+w/2),.6,-D1/2),w,.8,.9,S.frame[1],S.frame[2])
 end
 part(at(0,H-2,-D1/2),16,4,.35,0xB9D4E4,M.Glass,{alpha=.6})part(at(0,H-4,-D1/2),16,.5,.9,S.frame[1],S.frame[2])
 local stop=part(at(0,6,-D1/2),15,11,.6,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true})stop:SetAttribute("CarOnly",true) 
+local inner=glow local Out=T.outside()local glow=Out.glow 
 glow(at(0,H+.1,-D1/2-10.4),W1+4,.25,.25,S.mark)glow(at(0,H+2.1,-D1/2-10.6),W1+4,.25,.25,S.mark)
-local board=part(at(0,H+6,-D1/2-6),86,8,1,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal)T.sign(board,Enum.NormalId.Front,d.name,S.text,S.font,2.6)T.face(board,Enum.NormalId.Front,S.mark,26,1.4)
+local board=part(at(0,H+6,-D1/2-6),86,8,1,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal)T.sign(board,Enum.NormalId.Front,d.name,S.text,S.font,1.6)Out.face(board,Enum.NormalId.Front,S.mark,20,1)
 for _,x in ipairs({-30,30})do part(at(x,H+3,-D1/2-5),1,4,1,0x2B2E33,M.Metal)end
 for _,q in ipairs({-1,1})do for i=0,2 do local x=q*(22+i*22)if lux then T.column(at(x,.5,-D1/2-9),H-.6,2.6,0xF6F1E7,M.Marble,GOLD)else part(at(x,H/2,-D1/2-9),1.6,H,1.6,S.frame[1],S.frame[2])if black then glow(at(x,H/2,-D1/2-9.9),.25,H-2,.12,S.mark)end end end end
 local totem=at(-74,0,-98)
@@ -13166,15 +13129,15 @@ part(totem*C(0,13,0),9,26,2.4,black and 0x0E0F12 or lux and 0x17130E or 0x23262B
 for _,face in ipairs({Enum.NormalId.Front,Enum.NormalId.Back,Enum.NormalId.Left,Enum.NormalId.Right})do if face==Enum.NormalId.Front or face==Enum.NormalId.Back then T.sign(part(totem*C(0,19,face==Enum.NormalId.Front and -1.3 or 1.3),8,7,.1,0x101216,M.Metal,{ghost=true}),face,string.gsub(d.name," ","\n"),S.text,S.font,2.4)end end
 glow(totem*C(-4.6,13,0),.25,25,2.6,S.mark)glow(totem*C(4.6,13,0),.25,25,2.6,S.mark)
 local sub=part(totem*C(0,8.5,-1.3),8,4,.1,0x101216,M.Metal,{ghost=true})T.sign(sub,Enum.NormalId.Front,"АВТО\nСАЛОН",0xFFFFFF,Enum.Font.GothamBold)
-local ring=T.disc(at(0,.6,-D1/2-6),.12,8,S.mark,M.Neon,{alpha=.45,ghost=true,soft=true})T.board(ring,"🚗  "..d.name,S.text,{w=260,h=52,y=9,far=420})
-part(at(0,.12,-78),12,.12,60,lux and 0x6B1020 or black and 0x1A1C20 or 0x4C5055,M.Carpet,{ghost=true,soft=true})for _,q in ipairs({-1,1})do(lux and part or glow)(at(q*6.2,.14,-78),.3,.14,60,S.mark,lux and M.Metal or nil,{ghost=true,soft=true})end
+part(at(0,.12,-78),12,.12,60,lux and 0x6B1020 or black and 0x1A1C20 or 0x4C5055,M.Carpet,{ghost=true,soft=true})for _,q in ipairs({-1,1})do if lux then part(at(q*6.2,.14,-78),.3,.14,60,S.mark,M.Metal,{ghost=true,soft=true})else glow(at(q*6.2,.14,-78),.3,.14,60,S.mark)end end
 for i=0,3 do for _,q in ipairs({-1,1})do if not put(T,"tree2",at(q*11,.1,-56-i*14),1.25)then T.bush(at(q*11,0,-56-i*14),1.1)end end end
 local stock=Estate.stock(Motors,d.class)
 for i,x in ipairs({-42,42})do
-T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1})T.disc(at(x,.3,-80),.4,23,S.mark,M.Neon,{ghost=true,soft=true})
+T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1})T.night(T.disc(at(x,.3,-80),.4,23,S.mark,nil,{ghost=true,soft=true}),S.mark)
 local m=stock[#stock-(i-1)]if m then local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true})p:SetAttribute("Car",m)p:SetAttribute("Out",true)end
 end
-for _,q in ipairs({-1,1})do for i=0,1 do local l=at(q*(64+i*0),0,-60-i*36)part(l*C(0,8,0),.6,16,.6,S.frame[1],S.frame[2])local g=glow(l*C(0,16,0),3,.5,1.4,S.light)T.point(g,S.light,34,1.2)end end
+for _,q in ipairs({-1,1})do for i=0,1 do local l=at(q*(64+i*0),0,-60-i*36)part(l*C(0,8,0),.6,16,.6,S.frame[1],S.frame[2])local g=glow(l*C(0,16,0),3,.5,1.4,S.light)Out.point(g,S.light,34,1.2)end end
+glow=inner
 for i=-2,2 do glow(at(i*26,H-.4,0),.5,.2,D1-10,S.light)end
 if lux then for _,q in ipairs({{-36,0},{0,-2},{36,0}})do T.chandelier(at(q[1],H-4.4,q[2]),4.6,3)end
 elseif black then for i=0,5 do for j=0,2 do local c=at(-60+i*24,H-.8,-30+j*28)for k=0,5 do local a=k*pi/3 glow(c*C(math.sin(a)*5,0,math.cos(a)*5)*A(0,a,0),5.6,.16,.24,k%3==0 and S.mark or S.light)end end end
@@ -13485,13 +13448,13 @@ local h=Instance.new("Part")h.Name="NYDMyCar"h.Anchored=true h.CanCollide=false 
 local m=Motors[i]
 local name=(m.title or m.name).." "..(m.series or "")
 local function pr(action,key,off,fn)
-local q=Instance.new("ProximityPrompt")q.ActionText=action q.ObjectText=name q.HoldDuration=.2 q.MaxActivationDistance=9 q.RequiresLineOfSight=false q.KeyboardKeyCode=key q.UIOffset=off q.Exclusivity=Enum.ProximityPromptExclusivity.OneGlobally q.Parent=h
+local q=Instance.new("ProximityPrompt")q.ActionText=action q.ObjectText=name q.HoldDuration=.2 q.Style=Enum.ProximityPromptStyle.Custom q.MaxActivationDistance=7 q.RequiresLineOfSight=false q.KeyboardKeyCode=key q.UIOffset=off q.Parent=h
 TRIG(q):Connect(fn)
 end
 pr("Выехать",Enum.KeyCode.E,Vector2.new(0,-38),function()E.veil(true,name)task.delay(5,function()E.veil(false)end)net:FireServer("drive",m.id)end)
 pr("Тюнинг",Enum.KeyCode.F,Vector2.new(0,38),function()E.veil(true,"СТУДИЯ")task.delay(4,function()E.veil(false)end)net:FireServer("tune",m.id)end)
 local d=Instance.new("Part")d.Anchored=true d.CanCollide=true d.CanQuery=false d.CanTouch=false d.Transparency=1 d.Size=V(7,4.4,17)d.CFrame=cf*C(0,2.2,0)d.Parent=h
-local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(200,40)bb.StudsOffset=V(0,5.2,0)bb.MaxDistance=46 bb.LightInfluence=0 bb.Parent=h
+local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(200,40)bb.StudsOffset=V(0,5.2,0)bb.MaxDistance=20 bb.LightInfluence=0 bb.Parent=h
 local t=Instance.new("TextLabel")t.Size=UDim2.fromScale(1,1)t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextSize=17 t.TextColor3=Color3.new(1,1,1)t.TextStrokeTransparency=.5 t.Text=name.."\n"..m.top.." км/ч"t.Parent=bb
 s.holder=h
 end
@@ -13939,6 +13902,200 @@ G.radio=M
 return M
 end
 return Radio
+
+end)() end
+MODS.Prompts=function(game,script,require) return (function()
+
+local Prompts={NEAR=14,CARD=7}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local INK,PAPER,DIM,WARM=Color3.fromRGB(14,18,24),Color3.fromRGB(246,248,250),Color3.fromRGB(164,178,192),Color3.fromRGB(255,214,150)
+local FOOT={home=true,arms=true,style=true,bank=true,store=true,jump=true,fish=true,dealer=true}
+local DRIVE={shop=8,fence=8,race=7}
+function Prompts.client(c)
+local G,R,player,input,street=c.G,c.R,c.player,c.input,c.street
+local Service=game:GetService("ProximityPromptService")
+local Tags=game:GetService("CollectionService")
+local P={live={},rows={},count=0}
+local gui=Instance.new("BillboardGui")gui.Name="NYDPrompt"gui.AlwaysOnTop=true gui.LightInfluence=0 gui.ResetOnSpawn=false gui.Active=true gui.Enabled=false
+gui.StudsOffsetWorldSpace=V(0,1,0)gui.MaxDistance=60 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=player:WaitForChild("PlayerGui")
+local size=Instance.new("UIScale")size.Parent=gui
+local function round(o,r)local u=Instance.new("UICorner")u.CornerRadius=UDim.new(0,r)u.Parent=o end
+local function row(i)
+local b=Instance.new("TextButton")b.Name="Row"..i b.Text=""b.AutoButtonColor=false b.BorderSizePixel=0 b.BackgroundColor3=INK b.BackgroundTransparency=.16 b.Selectable=false b.ClipsDescendants=true
+b.Position=UDim2.fromOffset(0,(i-1)*54)b.Size=UDim2.new(1,0,0,48)b.Visible=false b.Parent=gui round(b,14)
+local edge=Instance.new("UIStroke")edge.Color=Color3.new(1,1,1)edge.Transparency=.86 edge.Thickness=1 edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border edge.Parent=b
+local fill=Instance.new("Frame")fill.BorderSizePixel=0 fill.BackgroundColor3=WARM fill.BackgroundTransparency=.72 fill.Size=UDim2.fromScale(0,1)fill.Parent=b round(fill,14)
+local key=Instance.new("TextLabel")key.BackgroundColor3=PAPER key.BackgroundTransparency=.88 key.BorderSizePixel=0 key.Position=UDim2.fromOffset(8,8)key.Size=UDim2.fromOffset(32,32)key.ZIndex=2
+key.Font=Enum.Font.GothamBold key.TextSize=16 key.TextColor3=PAPER key.Text=""key.Parent=b round(key,9)
+local dot=Instance.new("Frame")dot.AnchorPoint=Vector2.new(.5,.5)dot.Position=UDim2.fromScale(.5,.5)dot.Size=UDim2.fromOffset(12,12)dot.BackgroundColor3=PAPER dot.BorderSizePixel=0 dot.ZIndex=2 dot.Parent=key round(dot,6)
+local function text(y,h,s,color,font)local t=Instance.new("TextLabel")t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(50,y)t.Size=UDim2.new(1,-60,0,h)t.Font=font t.TextSize=s t.TextColor3=color t.TextXAlignment=Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd t.ZIndex=2 t.Parent=b return t end
+local r={b=b,fill=fill,key=key,dot=dot,action=text(7,19,15,PAPER,Enum.Font.GothamBold),object=text(26,15,11,DIM,Enum.Font.GothamMedium)}
+b.InputBegan:Connect(function(io)
+local t=io.UserInputType
+local q=r.prompt
+if q and q.ClickablePrompt and(t==Enum.UserInputType.Touch or t==Enum.UserInputType.MouseButton1)then
+q:InputHoldBegin()
+r.since=os.clock()r.down=io
+if q.HoldDuration<=.6 then r.down=nil task.delay(q.HoldDuration+.08,function()q:InputHoldEnd()if r.prompt==q then r.since=nil end end)end
+end
+end)
+b.InputEnded:Connect(function(io)if r.down==io and r.prompt then r.down=nil r.since=nil r.prompt:InputHoldEnd()end end)
+return r
+end
+for i=1,3 do P.rows[i]=row(i)end
+local NAMES={ButtonX="X",ButtonY="Y",ButtonA="A",ButtonB="B",DPadUp="↑",DPadDown="↓",DPadLeft="←",DPadRight="→",Return="⏎",LeftShift="⇧",Space="␣"}
+local function place(q)
+local p=q.Parent
+if not p then return end
+if p:IsA("Attachment")then return p.WorldPosition elseif p:IsA("BasePart")then return p.Position elseif p:IsA("Model")then return p:GetPivot().Position end
+end
+local function here()
+if street.on then local ch=player.Character local r=ch and ch:FindFirstChild("HumanoidRootPart")if r then return r.Position,r.CFrame.LookVector end end
+local v=c.car()return V(v.x,v.y or 0,v.z),V(math.sin(v.yaw),0,-math.cos(v.yaw))
+end
+local function draw()
+local pos=here()
+local best,bd
+for q in pairs(P.live)do
+local at=q.Parent and place(q)
+if not at then P.live[q]=nil else local d=(at-pos).Magnitude if not bd or d<bd then best,bd=at,d P.host=q.Parent end end
+end
+local list={}
+if best and street.on and not street.menu then for q,how in pairs(P.live)do if(place(q)-best).Magnitude<2.6 then list[#list+1]={q=q,how=how}end end end
+table.sort(list,function(a,b)if a.q.UIOffset.Y~=b.q.UIOffset.Y then return a.q.UIOffset.Y<b.q.UIOffset.Y end return a.q.ActionText<b.q.ActionText end)
+local w=150
+P.count=math.min(#list,3)
+for i,r in ipairs(P.rows)do
+local e=list[i]
+if r.prompt~=(e and e.q)then r.prompt=e and e.q r.since=nil r.down=nil r.fill.Size=UDim2.fromScale(0,1)end
+r.b.Visible=e~=nil
+if e then
+local q,how=e.q,e.how
+r.action.Text=q.ActionText r.object.Text=q.ObjectText
+r.action.Position=UDim2.fromOffset(50,q.ObjectText==""and 14 or 7)
+local touch=how==Enum.ProximityPromptInputType.Touch
+local k=how==Enum.ProximityPromptInputType.Gamepad and q.GamepadKeyCode or q.KeyboardKeyCode
+r.dot.Visible=touch r.key.Text=touch and ""or NAMES[k.Name]or#k.Name==1 and k.Name or string.sub(k.Name,1,3)
+w=math.max(w,math.min(300,74+math.max((utf8.len(q.ActionText)or 0)*9.4,(utf8.len(q.ObjectText)or 0)*6.9)))
+end
+end
+gui.Enabled=P.count>0
+if P.count>0 then gui.Adornee=P.host:IsA("Attachment")and P.host or P.host gui.Size=UDim2.fromOffset(w,P.count*54)end
+return P.count
+end
+function P.show(q,how)
+if q.Style~=Enum.ProximityPromptStyle.Custom then q.Style=Enum.ProximityPromptStyle.Custom end
+P.live[q]=how or Enum.ProximityPromptInputType.Touch
+draw()
+end
+function P.hide(q)P.live[q]=nil draw()end
+Service.PromptShown:Connect(P.show)
+Service.PromptHidden:Connect(P.hide)
+Service.PromptButtonHoldBegan:Connect(function(q)for _,r in ipairs(P.rows)do if r.prompt==q then r.since=os.clock()end end end)
+Service.PromptButtonHoldEnded:Connect(function(q)for _,r in ipairs(P.rows)do if r.prompt==q then r.since=nil end end end)
+local world=Instance.new("Folder")world.Name="NYDHints"
+local function ring(r)
+local p=Instance.new("Part")p.Name="Ring"p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Size=V(r*2,.05,r*2)
+local s=Instance.new("SurfaceGui")s.Face=Enum.NormalId.Top s.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud s.PixelsPerStud=22 s.LightInfluence=.35 s.Brightness=1 s.MaxDistance=140 s.Enabled=false s.Parent=p
+local f=Instance.new("Frame")f.AnchorPoint=Vector2.new(.5,.5)f.Position=UDim2.fromScale(.5,.5)f.Size=UDim2.new(1,-10,1,-10)f.BackgroundTransparency=1 f.Parent=s local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f
+local k=Instance.new("UIStroke")k.Thickness=2.4 k.Color=Color3.fromRGB(250,240,222)k.Transparency=1 k.Parent=f
+p.Parent=world
+local o={p=p,s=s,k=k,a=0}
+function o.set(at,alpha,color) 
+if alpha>.01 then
+if at and o.at~=at then o.at=at p.CFrame=C(at)end
+if color and o.color~=color then o.color=color k.Color=color end
+if math.abs(alpha-o.a)>.02 then o.a=alpha k.Transparency=1-alpha*.7 end
+if not s.Enabled then s.Enabled=true end
+elseif s.Enabled then s.Enabled=false o.a=0 end
+end
+return o
+end
+local door,gate,goal=ring(2.6),ring(7),ring(5)
+P.door,P.gate,P.goal=door,gate,goal
+local host=Instance.new("Part")host.Name="Goal"host.Anchored=true host.CanCollide=false host.CanQuery=false host.CanTouch=false host.Transparency=1 host.Size=V(.2,.2,.2)host.Parent=world
+local a0,a1=Instance.new("Attachment"),Instance.new("Attachment")a0.Parent=host a1.Position=V(0,78,0)a1.Parent=host
+local beam=Instance.new("Beam")beam.Attachment0=a0 beam.Attachment1=a1 beam.FaceCamera=true beam.Segments=1 beam.Width0=1.5 beam.Width1=1.1 beam.LightEmission=.45 beam.LightInfluence=0 beam.Brightness=1 beam.Enabled=false beam.Parent=host
+P.beam=beam
+local level=-1
+local function shine(k) 
+local n=math.floor(k*10+.5)
+if n==level then return end
+level=n
+beam.Enabled=n>0
+if n>0 then local t=1-n/10*.55 beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,t),NumberSequenceKeypoint.new(.45,1-(1-t)*.6),NumberSequenceKeypoint.new(1,1)})end
+end
+function P.target(at,color) 
+P.at=at
+if at then
+P.color=color
+host.CFrame=C(at+V(0,.3,0))beam.Color=ColorSequence.new(color or WARM)
+else shine(0)goal.set(nil,0)end
+end
+world.Parent=workspace
+local spots={}
+for _,s in ipairs(R.extra or{})do if FOOT[s.kind]or DRIVE[s.kind]then spots[#spots+1]={p=s.p+V(0,.22,0),foot=FOOT[s.kind],drive=DRIVE[s.kind],s=s}end end
+P.spots=spots
+local function look(pos,dir)
+local on=street.on
+local best,bd
+local quiet=player:GetAttribute("InApartment")or player:GetAttribute("InParking")or player:GetAttribute("InStore")or G.limbo
+if not quiet or quiet=="beach"and on then
+for _,s in ipairs(spots)do
+if on and s.foot or not on and s.drive then
+local dx,dz=s.p.X-pos.X,s.p.Z-pos.Z
+local d=math.sqrt(dx*dx+dz*dz)
+if d<(on and Prompts.NEAR or 34)and math.abs(s.p.Y-pos.Y)<9 and(not bd or d<bd)and(on or d<9 or(dx*dir.X+dz*dir.Z)/d>.8)then best,bd=s,d end
+end
+end
+if not on and G.estate then for _,g in ipairs(G.estate.gates)do
+local dx,dz=g.p.X-pos.X,g.p.Z-pos.Z local d=math.sqrt(dx*dx+dz*dz)
+if d<34 and(not bd or d<bd)and(d<9 or(dx*dir.X+dz*dir.Z)/d>.8)then best,bd=g,d end
+end end
+end
+local k=best and math.clamp(((on and Prompts.NEAR or 34)-bd)/(on and 6 or 14),0,1)or 0
+local at=best and(best.f and V(best.p.X,.24,best.p.Z)or best.p)
+door.set(at,on and k or 0)gate.set(at,on and 0 or k*.8)
+return best and k>0 and 1 or 0
+end
+local function lampSet(o,on)
+if o:IsA("Light")then o.Enabled=on
+elseif o:IsA("BasePart")then
+local h=o:GetAttribute("Night")or 0
+if not o:GetAttribute("Day")then o:SetAttribute("Day",o.Color)end
+o.Material=on and Enum.Material.Neon or Enum.Material.SmoothPlastic
+o.Color=on and h>0 and Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)or o:GetAttribute("Day")
+end
+end
+local lit
+Tags:GetInstanceAddedSignal("NYDNight"):Connect(function(o)if lit~=nil then lampSet(o,lit)end end)
+function P.lamps(on)lit=on for _,o in ipairs(Tags:GetTagged("NYDNight"))do lampSet(o,on)end end
+local slow=0
+function P.tick(dt)
+for _,r in ipairs(P.rows)do
+if r.prompt and r.since then r.fill.Size=UDim2.fromScale(math.clamp((os.clock()-r.since)/math.max(.05,r.prompt.HoldDuration),0,1),1)
+elseif r.prompt and r.fill.Size.X.Scale>0 then r.fill.Size=UDim2.fromScale(0,1)end
+end
+slow-=dt
+if slow>0 then return end
+slow=.1
+if(G.lightsOn==true)~=lit then P.lamps(G.lightsOn==true)end
+if next(P.live)or P.count>0 then
+draw()
+local cam=_G.NYDCAM() local vp=cam and cam.ViewportSize
+if vp and vp.Y>2 then size.Scale=math.clamp(math.min(vp.X,vp.Y)/760,.92,1.15)end
+end
+local pos,dir=here()
+P.hints=look(pos,dir)
+if P.at then
+local d=math.sqrt((P.at.X-pos.X)^2+(P.at.Z-pos.Z)^2)
+shine(math.clamp((d-22)/70,0,1))goal.set(P.at+V(0,.26,0),math.clamp((64-d)/30,0,1)*math.clamp((d-4)/8,0,1),P.color)
+end
+end
+G.prompts=P
+return P
+end
+return Prompts
 
 end)() end
 local function requirer(g)
@@ -15162,7 +15319,7 @@ hustle=function()return Atelier.hustle end,
 touch=function(p)local pr=profile[p]if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
 place=function(p,pos,yaw)carAt[p]=pos carBearing[p]=yaw carStamp[p]=os.clock()p:SetAttribute("CarPos",pos)end,
 prompt=function(part,action,object,key,hold,offset)
-local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object or ""pr.HoldDuration=hold or .3 pr.MaxActivationDistance=10
+local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object or ""pr.HoldDuration=hold or .3 pr.MaxActivationDistance=7 pr.Style=Enum.ProximityPromptStyle.Custom
 pr.RequiresLineOfSight=false pr.KeyboardKeyCode=key if offset then pr.UIOffset=offset end pr.Parent=part
 return pr
 end})
@@ -15221,7 +15378,7 @@ g.Parent=p
 end
 local function prompt(p,action,object)
 local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object pr.HoldDuration=.3
-pr.MaxActivationDistance=7 pr.RequiresLineOfSight=false pr.Parent=p
+pr.Style=Enum.ProximityPromptStyle.Custom pr.MaxActivationDistance=7 pr.RequiresLineOfSight=false pr.Parent=p
 return pr
 end
 local function note(p,text)FIRE(footRemote,p,"note",text)end
@@ -15262,17 +15419,11 @@ part(doorCF*CFrame.new(0,5.2,0),Vector3.new(7.6,10.4,.6),rgb(28,28,30),M.Metal)
 local door=part(doorCF*CFrame.new(0,5,-.35),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
 local neon=part(doorCF*CFrame.new(0,12.3,-.7),Vector3.new(14,2,.3),rgb(20,10,10),M.Metal,{ghost=true})
 sign(neon,Enum.NormalId.Front,"LIBERTY ARMS",rgb(255,70,60))
-local glow=Instance.new("PointLight")glow.Color=rgb(255,60,50)glow.Range=18 glow.Brightness=1.4 glow.Parent=neon
+local glow=Instance.new("PointLight")glow.Color=rgb(255,150,110)glow.Range=12 glow.Brightness=.8 glow.Enabled=false glow.Parent=neon game:GetService("CollectionService"):AddTag(glow,"NYDNight") 
 for _,x in ipairs({-8,8})do
 part(doorCF*CFrame.new(x,5,-.4),Vector3.new(5,6,.2),rgb(150,180,200),M.Glass,{alpha=.5,ghost=true})
 for k=-2,2 do part(doorCF*CFrame.new(x+k,5,-.6),Vector3.new(.15,6.2,.15),rgb(30,30,32),M.Metal,{ghost=true})end
 end
-local ring=part(doorCF*CFrame.new(0,.08,-6)*CFrame.Angles(0,0,math.pi/2),Vector3.new(.15,6,6),rgb(255,80,70),M.Neon,{shape=Enum.PartType.Cylinder,alpha=.35,ghost=true})
-local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(230,52)bb.StudsOffset=Vector3.new(0,6,0)bb.MaxDistance=260 bb.AlwaysOnTop=true
-local bt=Instance.new("TextLabel")bt.Size=UDim2.fromScale(1,1)bt.BackgroundColor3=rgb(26,12,12)bt.BackgroundTransparency=.2
-bt.TextColor3=rgb(255,120,100)bt.Font=Enum.Font.GothamBlack bt.TextScaled=true bt.Text="🔫  ОРУЖЕЙНЫЙ МАГАЗИН"bt.Parent=bb
-local corner=Instance.new("UICorner")corner.CornerRadius=UDim.new(0,12)corner.Parent=bt
-bb.Parent=ring
 local enter=prompt(door,"Войти","LIBERTY ARMS  •  оружие и броня")
 local W,D,H=40,26,13
 part(at(0,-.5,0),Vector3.new(W,1,D),rgb(120,118,112),M.Concrete)
@@ -15351,7 +15502,6 @@ local screen=Instance.new("SurfaceGui")screen.Face=Enum.NormalId.Front screen.Li
 local st=Instance.new("TextLabel")st.Size=UDim2.fromScale(1,1)st.BackgroundColor3=rgb(30,60,40)st.TextScaled=true st.Font=Enum.Font.GothamBold
 st.TextColor3=rgb(160,255,180)st.Text="КАТАЛОГ\nОРУЖИЯ"st.Parent=screen screen.Parent=terminal
 local cat=prompt(terminal,"Открыть каталог","LIBERTY ARMS")
-cat.MaxActivationDistance=8
 TRIG(cat):Connect(function(p)if p:GetAttribute("InStore")then FIRE(armsRemote,p,"catalog")end end)
 local inner=part(at(0,5,D/2-.15),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
 local leave=prompt(inner,"Выйти на улицу","LIBERTY ARMS")
@@ -15386,11 +15536,11 @@ local recess=Instance.new("Part")
 recess.Size=Vector3.new(5.3,8.35,6.1)recess.Material=Enum.Material.Concrete
 recess.Color=Color3.fromRGB(90,95,101)recess.Anchored=true
 recess.CFrame=door.CFrame*CFrame.new(0,.14,3.2)recess.Parent=roofs
-local sign=Instance.new("SurfaceGui")sign.Face=Enum.NormalId.Front sign.LightInfluence=0
-local t=Instance.new("TextLabel")t.Size=UDim2.new(1,0,.22,0)t.BackgroundColor3=Color3.fromRGB(30,120,70)t.TextScaled=true
-t.Font=Enum.Font.GothamBold t.TextColor3=Color3.new(1,1,1)t.Text="НА КРЫШУ"t.Parent=sign sign.Parent=door
+local sign=Instance.new("SurfaceGui")sign.Face=Enum.NormalId.Front sign.LightInfluence=1
+local t=Instance.new("TextLabel")t.Position=UDim2.fromScale(.24,.2)t.Size=UDim2.fromScale(.52,.075)t.BackgroundColor3=Color3.fromRGB(176,140,82)t.TextScaled=true
+t.Font=Enum.Font.GothamBold t.TextColor3=Color3.fromRGB(38,30,20)t.Text="НА КРЫШУ"t.Parent=sign sign.Parent=door
 local up=Instance.new("ProximityPrompt")up.ActionText="Подняться на крышу"up.ObjectText="Служебная лестница"
-up.HoldDuration=.4 up.MaxActivationDistance=8 up.RequiresLineOfSight=false up.Parent=door
+up.Style=Enum.ProximityPromptStyle.Custom up.HoldDuration=.4 up.MaxActivationDistance=6 up.RequiresLineOfSight=false up.Parent=door
 local slab=Instance.new("Part")
 slab.Name="RoofDeck"slab.Size=Vector3.new(L.w,.35,L.d)
 slab.Material=Enum.Material.Concrete slab.Color=Color3.fromRGB(105,107,115)
@@ -15402,7 +15552,7 @@ local exit=Instance.new("Part")
 exit.Anchored=true exit.Size=Vector3.new(3.4,6.4,.2)exit.Color=Color3.fromRGB(60,64,70)exit.Material=Enum.Material.DiamondPlate
 exit.CFrame=hut.CFrame*CFrame.new(0,-.8,-3.1)exit.Parent=roofs
 local down=Instance.new("ProximityPrompt")down.ActionText="Спуститься"down.ObjectText="Служебная лестница"
-down.HoldDuration=.3 down.MaxActivationDistance=8 down.RequiresLineOfSight=false down.Parent=exit
+down.Style=Enum.ProximityPromptStyle.Custom down.HoldDuration=.3 down.MaxActivationDistance=6 down.RequiresLineOfSight=false down.Parent=exit
 for _,e in ipairs({{0,L.d,L.w,.6},{0,0,L.w,.6},{-L.w/2,L.d/2,.6,L.d},{L.w/2,L.d/2,.6,L.d}})do
 local wall=Instance.new("Part")wall.Anchored=true wall.Size=Vector3.new(e[3],2.2,e[4])
 wall.Color=Color3.fromRGB(120,116,110)wall.Material=Enum.Material.Concrete
@@ -16092,7 +16242,7 @@ do
 local holder=car:FindFirstChildWhichIsA("BasePart",true)
 if holder then
 local pr=Instance.new("ProximityPrompt")
-pr.Name="EnterCar"pr.ActionText="Сесть"pr.ObjectText="Ваша машина"pr.HoldDuration=.25
+pr.Name="EnterCar"pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Сесть"pr.ObjectText="Ваша машина"pr.HoldDuration=.25
 pr.MaxActivationDistance=12 pr.RequiresLineOfSight=false pr.Enabled=false
 pr.Triggered:Connect(function()if G.onEnterCar then G.onEnterCar()end end)
 pr.Parent=holder
@@ -18026,6 +18176,7 @@ local function render(delta)
 if not ready then return end
 if G.estate then G.estate.tick(math.min(delta,.1))end
 if G.radio then G.radio.tick(math.min(delta,.1))end
+if G.prompts then G.prompts.tick(math.min(delta,.1))end
 if G.limbo and not street.on and not garage then now=now+math.min(.102,delta)return end
 if G.life then G.life.tick(math.min(delta,.1))end
 local wasVisiting=visiting
@@ -18251,6 +18402,7 @@ player:GetAttributeChangedSignal("NYD_Video"):Connect(sync)
 sync()
 end)
 pcall(function()G.shine=module("Shine").new(G,R)end)
+do local ok,err=pcall(function()module("Prompts").client({G=G,R=R,player=player,input=input,street=street,car=function()return v end})end)if not ok then warn("[NYD] prompts: "..tostring(err))end end
 function G.homeCar()
 index=G.homeIndex or 1
 if Motors[index].hidden or not Motors[index].owned then index=1 end
@@ -18469,7 +18621,7 @@ end
 for _,d in ipairs(R.dealers)do o[#o+1]="D "..d.id.." "..cf(E_.frame(R,d))end
 _G.DUMP=table.concat(o,"\n")report("dump",#_G.DUMP,"chars",#o,"lines")
 end)end
-if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water)then 
+if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
 index=1 Motors[1].owned=true spawn()
