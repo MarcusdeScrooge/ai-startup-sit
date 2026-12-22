@@ -1,4 +1,4 @@
-local PART={dump=true}
+local PART={day=true,start=true,foot=true,ui=true,phone=true}
 
 
 local REAL=game
@@ -13382,7 +13382,7 @@ end
 else
 for _,h in ipairs(halls) do
 local d=V(h.at.X-pos.X,0,h.at.Z-pos.Z).Magnitude
-if d<(G.quality<=2 and 170 or 300) then for k,s in ipairs(h.cars) do if k<=budget then want[s.key]={i=s.i,cf=s.cf,spin=d<190} end end end
+if d<(G.quality<=2 and 170 or 300) then for k,s in ipairs(h.cars) do if k<=budget then want[s.key]={i=s.i,cf=s.cf,spin=d<95 and street.on} end end end
 end
 end
 return want
@@ -13427,6 +13427,7 @@ local want=wanted()
 for key,s in pairs(shown) do if not want[key] then drop(key) end end
 local made=0
 for key,w in pairs(want) do
+if shown[key] then shown[key].spin=w.spin end
 if not shown[key] or shown[key].i~=w.i or w.mine and shown[key].paint~=(E.look(Motors[w.i].id)) then
 if made<2 then
 made+=1
@@ -15580,7 +15581,7 @@ ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
 ui:progress(.02)
 task.spawn(function()
 local mod=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",12)
-if mod and (player:GetAttribute("ShopVisit") or 0)==0 then pcall(function()require(mod):GetControls():Disable() end) end
+if mod and (player:GetAttribute("ShopVisit") or 0)==0 and not player:GetAttribute("OnFoot") then pcall(function()require(mod):GetControls():Disable() end) end
 end)
 pcall(function()
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
@@ -17140,6 +17141,8 @@ camera.CameraType=Enum.CameraType.Custom
 player.CameraMode=Enum.CameraMode.Classic
 player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6
 if controlsRef then controlsRef:Enable() end
+
+if not controlsRef then task.spawn(function() local t0=os.clock() repeat task.wait(.2) until controlsRef or os.clock()-t0>15 if controlsRef and street.on then controlsRef:Enable() end end) end
 table.clear(down) drag=nil
 task.spawn(function()
 
