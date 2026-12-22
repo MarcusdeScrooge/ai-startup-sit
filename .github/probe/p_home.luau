@@ -1,4 +1,4 @@
-local PART={dump=true}
+local PART={home=true}
 
 
 local REAL=game
@@ -477,18 +477,18 @@ local mid=CFrame.new(R.origin+x,y,z)*CFrame.Angles(0,turn*math.pi/2,0)
 local wide=o and o.wing and 113.5 or 66
 local shift=o and o.wing and -24 or 0
 local f={key=key,id=id,title=title,price=price,bw=bw,bd=bd,y=y,wide=wide,mid=mid,
-base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look}
+base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate} -- gate: the car park, where the road is near
 R.flats[#R.flats+1]=f R.flatBy[key]=f
 end
 local function at(x,z,turn) return CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,turn*math.pi/2,0) end
 flat("lot146","studio","NYD STUDIO",0,-427,1181,0,106,104,118,at(-427,1127.4,0),{look="concrete"})
 flat("lot144","loft","NYD LOFTS",25000,-1037,1187,0,126,116,96,at(-1037,1127.4,0))
 flat("lot147","penthouse","SKYLINE PENTHOUSE",150000,-122,1181,0,132,104,236,at(-122,1127.4,0),{wing=true,look="dark"})
-flat("hudson","hudson","HUDSON RIVER TOWER",280000,-2370,4064,0,146,118,640,at(-2370,4003.4,0),{wing=true,look="oak"})
+flat("hudson","hudson","HUDSON RIVER TOWER",280000,-2370,4064,0,146,118,640,at(-2370,4003.4,0),{wing=true,gate=at(-2295.4,4064,3),look="oak"})
 flat("park432","park432","PARK 432",350000,1420,663,0,98,98,914,at(1420,611.6,0),{look="white"})
-flat("chrysler","chrysler","CHROME SPIRE",420000,1640,3024,0,92.36,74.8,450,at(1640,2960,0),{look="dark"})
-flat("empire","empire","EMPIRE RESIDENCE",600000,-71,4010,0,135,109,596,at(-71,3918.8,0),{wing=true,look="oak"})
-flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,at(-985,188.2,0),{wing=true,look="white"})
+flat("chrysler","chrysler","CHROME SPIRE",420000,1640,3024,0,92.36,74.8,450,at(1640,2960,0),{gate=at(1719.6,3024,3),look="dark"})
+flat("empire","empire","EMPIRE RESIDENCE",600000,-71,4010,0,135,109,596,at(-71,3918.8,0),{wing=true,gate=at(41.6,4010,3),look="oak"})
+flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,at(-985,188.2,0),{wing=true,gate=at(-985,317.6,2),look="white"})
 
 R.hollows={{-10287-23,38,1164-15,-10287+23,55,1164+15}}
 for _,f in ipairs(R.flats) do
@@ -12241,14 +12241,18 @@ Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
 local W,D=156,76 -- car park, studs
 Estate.size={W=W,D=D}
-function Estate.gate(f) return f.door*C(-27,0,0) end
+function Estate.gate(f) return f.gate or f.door*C(-27,0,0) end
 function Estate.room(f) local p=f.mid.Position return C(p.X,-48,p.Z)*f.mid.Rotation end
 
 function Estate.curb(R,gate)
 local g=(gate*C(0,0,-12)).Position
 local e,_,t=R.near(g.X,g.Z)
-if not e then return g,0 end
-local cx,cz=e.a.x+e.dx*t,e.a.z+e.dz*t
+local cx,cz=e and e.a.x+e.dx*t or 0,e and e.a.z+e.dz*t or 0
+if not e or math.abs(cx-g.X)+math.abs(cz-g.Z)>45 then -- a tower in the middle of its block: straight out of the gate
+local look=gate.LookVector
+local p=gate.Position+look*14
+return V(p.X,0,p.Z),math.atan2(look.X,-look.Z)
+end
 local side=(g.X-cx)*-e.dz+(g.Z-cz)*e.dx
 local dir=side>=0 and 1 or -1
 local o=((e.curb or e.w)-5.4)*dir
@@ -12472,12 +12476,12 @@ local a=j*pi/3
 glow(b*C(math.sin(a)*3.1,y,math.cos(a)*3.1-1)*A(0,a,0),3.5,.16,.22,j%2==0 and S.light or 0xFFD9B0)
 end
 local core=part(b*C(0,y,-1),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true})
-if k%4<2 then T.point(core,S.light,26,1.15) end
+if k%4<2 then T.point(core,S.light,28,({1.6,1.6,1.9,1.25,1.9,1.6})[tier]) end
 else
 for _,q in ipairs({-1,1}) do glow(b*C(q*4.4,y,0),.22,.16,18,S.light) end
 for _,q in ipairs({-1,1}) do glow(b*C(0,y,q*9),9,.16,.22,S.light) end
 local core=part(b*C(0,y,0),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true})
-if k%4<2 then T.point(core,S.light,28,tier>=5 and 1.4 or 1.25) end
+if k%4<2 then T.point(core,S.light,30,({1.6,1.6,1.9,1.25,1.9,1.6})[tier]) end
 end
 end
 
@@ -12731,10 +12735,10 @@ local function seat(T,cf) local s=T.part(cf,3.4,.3,3,0xFFFFFF,nil,{class="Seat",
 
 local HOME={
 {floor={0x9C7A56,M.WoodPlanks,0},wall={0xE8E2D7,M.Plaster},accent={0x9A4F3B,M.Brick},ceil=0xF4F1EC,trim={0x2A2C30,M.Metal},cove=0xFFE2B8,cloth=0x7C8893,rug=0x46525E,mark=0xF1B04A},
-{floor={0x5E4231,M.WoodPlanks,.02},wall={0x9C5A44,M.Brick},accent={0x8C8B88,M.Concrete},ceil=0x3A3C40,trim={0x1C1E22,M.Metal},cove=0xFFC98A,cloth=0x4B3A32,rug=0x7A3428,mark=0xFF8A45},
-{floor={0x3A2C24,M.WoodPlanks,.06},wall={0x434953,M.Plaster},accent={0x5A3E2C,M.Wood},ceil=0x23262B,trim={0x58CCF6,M.Neon},cove=0x9FDCFF,cloth=0x2A2F37,rug=0x56606C,mark=0x58CCF6},
+{floor={0x7A5A42,M.WoodPlanks,.02},wall={0x9A7663,M.Brick},accent={0x8C8B88,M.Concrete},ceil=0x5A5C60,trim={0x1C1E22,M.Metal},cove=0xFFC98A,cloth=0x4B3A32,rug=0x5F5A54,mark=0xFF8A45},
+{floor={0x3A2C24,M.WoodPlanks,.06},wall={0x434953,M.Plaster},accent={0x5A3E2C,M.Wood},ceil=0x34383F,trim={0x58CCF6,M.Neon},cove=0x9FDCFF,cloth=0x2A2F37,rug=0x56606C,mark=0x58CCF6},
 {floor={0xEAE5DC,M.Marble,.1},wall={0xF2EDE4,M.Plaster},accent={0x9B7350,M.Wood},ceil=0xFBF8F3,trim={0xBF9A5E,M.Metal},cove=0xFFE8C6,cloth=0xE6DCCB,rug=0xC9BBA2,mark=0xBF9A5E},
-{floor={0x17171B,M.Marble,.16},wall={0x2A2D33,M.Marble},accent={0x123F33,M.Marble},ceil=0x1B1B1F,trim={GOLD,M.Metal},cove=0xFFD79A,cloth=0x123F33,rug=0x3A1220,mark=GOLD},
+{floor={0x17171B,M.Marble,.16},wall={0x2A2D33,M.Marble},accent={0x123F33,M.Marble},ceil=0x2B2A2C,trim={GOLD,M.Metal},cove=0xFFD79A,cloth=0x123F33,rug=0x3A1220,mark=GOLD},
 {floor={0xF5F1E9,M.Marble,.14},wall={0xF4EFE6,M.Marble},accent={0x17150F,M.Marble},ceil=0xFFFDF8,trim={GOLD,M.Metal},cove=0xFFE3B0,cloth=0xF0E7D6,rug=0xE7DCC6,mark=GOLD},
 }
 local CAR_SPOTS={} -- flat id → places for the owner's cars inside the flat, cars are drawn by his own device
@@ -12816,7 +12820,7 @@ local down=T.prompt(lift,"Спуститься в паркинг","Ваши ма
 local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
 
 local spots=tier>=5 and {} or {{-18,-3},{0,2},{17,9},{22,-11},{-22,13}}
-for _,c in ipairs(spots) do local d=T.disc(at(c[1],H-.06,c[2]),.1,1.3,0xFFF0DA,M.Neon,{ghost=true,soft=true}) T.point(d,0xFFDDB4,28,.95) end
+for _,c in ipairs(spots) do local d=T.disc(at(c[1],H-.06,c[2]),.1,1.3,0xFFF0DA,M.Neon,{ghost=true,soft=true}) T.point(d,0xFFDDB4,28,({1,1.5,1.7,.95,1.75,1})[tier]) end
 if tier>=5 then T.chandelier(at(-14,H-4.2,-2),tier==6 and 5 or 3.8,tier==6 and 3 or 2) T.chandelier(at(18,H-3.6,2),3,2) end
 model.Parent=workspace
 
@@ -12920,7 +12924,7 @@ local z0=-21.6
 local zc=z0-TD/2
 local deck=tier==3 and {0x6A4C38,M.WoodPlanks} or tier==4 and {0xD9CDB8,M.Limestone} or tier==5 and {0x232327,M.Slate} or {0xEDE7DC,M.Marble}
 part(at(mid,-.6,zc),wide,1.2,TD,deck[1],deck[2]) part(at(mid,-1.9,zc+3),wide-4,1.6,TD-8,0x4A4D52,M.Concrete)
-for x=-28,x1-4,14 do part(at(x,-4,z0-5)*A(.62,0,0),1.2,1.2,14,0x3A3D42,M.Metal,{ghost=true}) end -- brackets that carry it
+for x=-28,x1-4,14 do part(at(x,-7.6,z0-5)*A(.62,0,0),1.2,1.2,14,0x3A3D42,M.Metal,{ghost=true}) end -- brackets that carry it
 
 local function rail(cf,w)
 part(cf*C(0,1.9,0),w,3.4,.22,0xBFE0EE,M.Glass,{alpha=.72,soft=true}) part(cf*C(0,3.75,0),w,.25,.4,S.trim[1]==0x58CCF6 and 0xB8C0C8 or S.trim[1],M.Metal,{ghost=true}) glow(cf*C(0,.15,.25),w,.14,.14,S.mark)
@@ -18309,9 +18313,24 @@ local e=press("Войти",f.title) if e then e() end wait_(1.6)
 local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
 report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
 local dn=press("паркинг",nil,200) or press("Паркинг",nil,200) if dn then dn() end wait_(2)
-report("   park",player:GetAttribute("InParking"),"cars",(shown_())) G.estateNet:FireServer("drive","regent") wait_(1.2) status("   out") local s0=v.serial down[Enum.KeyCode.W]=true frames(60) down[Enum.KeyCode.W]=nil report("   crash",v.serial-s0,"speed",math.floor(v.speed)) v.speed=0 wait_(.3) footAction() wait_(1)
+report("   park",player:GetAttribute("InParking"),"cars",(shown_())) G.estateNet:FireServer("drive","regent") wait_(1.2) status("   out") local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110) down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind) v.speed=0 wait_(.3) footAction() wait_(1)
 end end
 status("end")
+end)
+guard("music",function()
+local t0=os.clock() while not G.radio and os.clock()-t0<20 do wait_(.5) end
+local M=G.radio report("radio",M~=nil) if not M then return end
+H.profile[me].owned.spectra=true G.estateNet:FireServer("home") wait_(1)
+player:SetAttribute("InParking","studio") player:SetAttribute("InApartment","studio") G.estateNet:FireServer("drive","kanzo") wait_(1.5) status("in the car")
+for _,vw in ipairs({Vector2.new(844,390),Vector2.new(390,844),Vector2.new(1280,720)}) do VIEW=vw frames(3) command("music") frames(2) for _,t in ipairs({"radio","aux","fav"}) do M.setTab(t) frames(1) end command("music") frames(2) end
+VIEW=Vector2.new(844,390) command("music") frames(2)
+for _,s in ipairs(module("Radio").stations) do M.tune(s) local t=os.clock() repeat wait_(.3) until M.sound.IsLoaded or os.clock()-t>6 local st=M.state() report(s.id,"track",st.title,"loaded",st.loaded,"length",math.floor(M.sound.TimeLength),string.format("after %.1f s",os.clock()-t)) end
+M.setTab("aux") M.find("night city drive") local t=os.clock() repeat wait_(.3) until M.state().results>0 or os.clock()-t>12 local st=M.state() report("search",st.results,st.state,M.results[1] and M.results[1][2],M.results[1] and M.results[1][3])
+if M.results[1] then M.play(M.results,1) wait_(1.5) report("aux plays",M.state().title,M.state().loaded) end
+M.find("1842801942") wait_(1) report("by number",M.state().title)
+local r=invokes.RadioNet(me,"fav",1842801942,"Rock","APM") report("favourites",#r) invokes.RadioNet(me,"fav",1842801942)
+M.pause() wait_(1.5) report("paused, volume",string.format("%.2f",M.sound.Volume)) M.pause() wait_(1.5) report("again",string.format("%.2f",M.sound.Volume))
+v.speed=0 footAction() wait_(2) report("on foot",street.on,"volume",string.format("%.2f",M.sound.Volume),"playing",M.sound.IsPlaying)
 end)
 guard("halls",function()
 local t0=os.clock() while not workspace:FindFirstChild("NYDHall_house") and os.clock()-t0<40 do wait_(.5) end wait_(1)
@@ -18352,7 +18371,7 @@ end
 for _,d in ipairs(R.dealers) do o[#o+1]="D "..d.id.." "..cf(E_.frame(R,d)) end
 _G.DUMP=table.concat(o,"\n") report("dump",#_G.DUMP,"chars",#o,"lines")
 end) end
-if not PART or not (PART.home or PART.halls or PART.dump) then -- the other tests start in a car in the street
+if not PART or not (PART.home or PART.halls or PART.dump or PART.music) then -- the other tests start in a car in the street
 wait_(1) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false) player:SetAttribute("NoCar",false) player:SetAttribute("OnFoot",false) G.limbo=false wait_(.3) launch(false) frames(3)
 end
 guard("garage",function()
