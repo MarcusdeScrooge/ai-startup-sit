@@ -399,10 +399,6 @@
   "assetId": "98196564356448",
   "type": "Model"
  },
- "models/r50_duskett_v3.glb": {
-  "assetId": "136943910920854",
-  "type": "Model"
- },
  "models/r50_gourami_t3.glb": {
   "assetId": "129117582132404",
   "type": "Model"
@@ -415,20 +411,24 @@
   "assetId": "134256585218353",
   "type": "Model"
  },
- "models/r50_tarvell_v3.glb": {
-  "assetId": "111690119844172",
-  "type": "Model"
- },
- "models/r50_valkern_t3.glb": {
-  "assetId": "131891921514032",
-  "type": "Model"
- },
- "models/r50_valkern_v3.glb": {
-  "assetId": "79161937091788",
-  "type": "Model"
- },
  "models/r50_volaryn_v3.glb": {
   "assetId": "80890139694048",
+  "type": "Model"
+ },
+ "models/r50b_duskett_v3.glb": {
+  "assetId": "126015630068447",
+  "type": "Model"
+ },
+ "models/r50b_tarvell_v3.glb": {
+  "assetId": "70943933809063",
+  "type": "Model"
+ },
+ "models/r50b_valkern_t3.glb": {
+  "assetId": "86770054036381",
+  "type": "Model"
+ },
+ "models/r50b_valkern_v3.glb": {
+  "assetId": "139616708712844",
   "type": "Model"
  }
 }

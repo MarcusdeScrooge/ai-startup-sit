@@ -1,0 +1,22 @@
+name: Search candidate models
+on:
+  push:
+    branches: ['nyd/assets']
+    paths: ['assets/search.json', '.github/search_models.py', '.github/workflows/search-models.yml']
+permissions:
+  contents: write
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/search_models.py
+      - run: |
+          mkdir -p /tmp/keep && cp found/* /tmp/keep/
+          git config user.name "nyd-asset-bot"
+          git config user.email "nyd-asset-bot@users.noreply.github.com"
+          git checkout --orphan nyd/found
+          git rm -rq --cached . && rm -rf ./* .github
+          mkdir found && cp /tmp/keep/* found/
+          git add found && git commit -qm "Search results" && git push -f origin nyd/found
