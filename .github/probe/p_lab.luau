@@ -1,19 +1,38 @@
 local T=workspace.Terrain
 local V,C=Vector3.new,CFrame.new
 local rp=RaycastParams.new() rp.IgnoreWater=false
-local function surf(x,z,from) local h=workspace:Raycast(V(x,from,z),V(0,-60,0),rp) return h and string.format("%.2f %s",h.Position.Y,h.Material.Name) or "none" end
-for i,f in ipairs({0,.5,1,1.5,2,2.5,3,3.5,4}) do local x=2000+i*60 local top=400+f T:FillBlock(C(x,(top+392)/2,2000),V(24,top-392,24),Enum.Material.Water) end
-for i,f in ipairs({.1,.2,.25,.3,.4,.5,.6,.7,.75,.8,.9,1}) do
-  local x=2000+i*60 local z=2200 local mat,occ={},{}
-  for a=1,6 do mat[a],occ[a]={},{} for y=1,3 do mat[a][y],occ[a][y]={},{} for c=1,6 do mat[a][y][c]=Enum.Material.Water occ[a][y][c]=y<3 and 1 or f end end end
-  T:WriteVoxels(Region3.new(V(x-12,392,z-12),V(x+12,404,z+12)),4,mat,occ)
+local W=Enum.Material.Water local AIR=Enum.Material.Air
+-- layers: list from bottom of {y0, occ(inside), occ(ring1), occ(ring2)}
+local function pour(cx,cz,nx,nz,layers)
+  local pad=3
+  local lo,hi=V(cx-(nx/2+pad)*4,layers[1][1],cz-(nz/2+pad)*4),V(cx+(nx/2+pad)*4,layers[#layers][1]+4,cz+(nz/2+pad)*4)
+  local mat,occ={},{}
+  for a=1,nx+2*pad do mat[a],occ[a]={},{} for y=1,#layers do mat[a][y],occ[a][y]={},{} for c=1,nz+2*pad do
+    local ox=math.max(pad+1-a,a-(nx+pad),0) local oz=math.max(pad+1-c,c-(nz+pad),0) local d=math.max(ox,oz)
+    local o=d==0 and layers[y][2] or d==1 and layers[y][3] or d==2 and layers[y][4] or 0
+    mat[a][y][c]=o>0 and W or AIR occ[a][y][c]=o end end end
+  T:WriteVoxels(Region3.new(lo,hi),4,mat,occ)
 end
-T:FillBlock(C(3000,396,2003),V(26,8,30),Enum.Material.Water)
+local cases={
+ {"A full ring both",{{392,1,1,0},{396,.9,.9,0}}},
+ {"B ring top only",{{392,1,0,0},{396,.9,.9,0}}},
+ {"C ring .5",{{392,1,.5,0},{396,.9,.9,0}}},
+ {"D ring low .3 / top .9",{{392,1,.3,0},{396,.9,.9,0}}},
+ {"E no ring",{{392,1,0,0},{396,.9,0,0}}},
+ {"F single .35 ring",{{396,.35,.35,0}}},
+ {"G single .35 no ring",{{396,.35,0,0}}},
+ {"H single 1 ring",{{396,1,1,0}}},
+ {"I two .25 ring",{{392,1,1,0},{396,.25,.25,0}}},
+ {"J two .25 ring top only",{{392,1,0,0},{396,.25,.25,0}}},
+}
+for i,c in ipairs(cases) do pour(1000+i*200,1000,4,4,c[2]) end
 task.wait(1.5)
-for i,f in ipairs({0,.5,1,1.5,2,2.5,3,3.5,4}) do print("FillBlock top +"..f,surf(2000+i*60,2000,430),"off centre",surf(2000+i*60+3,2003,430)) end
-for i,f in ipairs({.1,.2,.25,.3,.4,.5,.6,.7,.75,.8,.9,1}) do print("occ",f,surf(2000+i*60,2200,430)) end
-for i=0,9 do print("edge x+",i+7,"full",surf(2060+7+i,2000,430),"half",surf(2300+7+i,2000,430)) end
--- a wall of glass and stone standing in the water; sideways ray
-local h=workspace:Raycast(V(2060+30,396,2000),V(-40,0,0),rp) print("side",h and h.Position)
-for x=2984,3016,4 do local m,o=T:ReadVoxels(Region3.new(V(x,392,2000),V(x+4,396,2004)),4) print("off grid x",x,m[1][1][1].Name,o[1][1][1]) end
+local function n(v) return v and string.format("%.2f",v) or "-" end
+for i,c in ipairs(cases) do
+  local cx=1000+i*200 local wall=cx+8
+  local s={} for d=-6,8,1 do local h=workspace:Raycast(V(wall+d,410,1000.5),V(0,-30,0),rp) s[#s+1]=(d==0 and "|" or "")..n(h and h.Position.Y) end
+  local e={} for y=386,400,1 do local h=workspace:Raycast(V(wall+40,y+.1,1000.5),V(-60,0,0),rp) e[#e+1]=y..":"..(h and string.format("%.1f",h.Position.X-wall) or "-") end
+  local b={} for _,d in ipairs({-8,-4,-2,0,2,4,6}) do local h=workspace:Raycast(V(wall+d,360,1000.5),V(0,38,0),rp) b[#b+1]=d..":"..n(h and h.Position.Y) end
+  print(c[1]) print("  top from -6 to +8 of the wall:",table.concat(s," ")) print("  side reach by height:",table.concat(e," ")) print("  bottom:",table.concat(b," "))
+end
 return "ok"
