@@ -1,4 +1,4 @@
-local PART={streets=true}
+local PART={home=true,streets=true}
 
 local REAL=game
 local T0=os.clock()
@@ -5784,7 +5784,6 @@ local g=P(m,f*C(0,5.4,-.46),math.min(3.9,bw-4),6,.12,0xC9B48C,M.SmoothPlastic)du
 else
 local g=P(m,f*C(0,(top-1.4+1.5)/2,-.1),bw-2.4,top-2.9,.16,rooms[k][1],M.SmoothPlastic,.06)dusk(g,G.color(rooms[k][2]),G.color(rooms[k][1]):Lerp(Color3.new(.36,.42,.47),.42))
 P(m,f*C(((id+i)%3-1)*bw*.12,2.6+(id+i)%2*.6,-.3),bw*(.34+.08*((i+id)%3)),2.4+(id*i)%3*.9,.3,wares[(id*3+i)%8+1],M.SmoothPlastic)
-if q>=4 then P(m,f*C(0,7.6,-.26),bw-3.6,.22,.24,0x3A332C,M.Wood)end
 end
 end
 G.capture=old
@@ -18733,6 +18732,42 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
+guard("home",function()
+VIEW=Vector2.new(844,390)wait_(2)
+local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end
+report("city built in",string.format("%.1f",os.clock()-t0))status("arrival")
+local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
+for _,f in ipairs(R.flats)do
+local m=workspace:FindFirstChild("NYDApartment_"..f.id)
+report("flat",f.id,m and#m:GetDescendants()or "NONE")
+end
+local p=player.Character.HumanoidRootPart.Position
+local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)report("floor under the player",hit and hit.Instance.Name,hit and hit.Distance)
+local go=press("паркинг")or press("Паркинг")report("lift",go~=nil)if go then go()end wait_(2)status("car park")report("cars",shown_())
+H.profile[me].owned.gelande=true H.profile[me].owned.spectra=true player:SetAttribute("Owned",'["kanzo","gelande","spectra"]')wait_(2)report("three cars",shown_())
+G.estateNet:FireServer("tune","spectra")wait_(1.5)status("studio")command("paint12")frames(3)command("rims")frames(3)command("paint10")frames(3)
+command("park")wait_(1.5)status("back in the car park")report("paints",player:GetAttribute("Paints"))
+G.estateNet:FireServer("drive","spectra")wait_(1.5)status("drive out")report("hit",v.serial,"speed",math.floor(v.speed),"paint",paint)
+down[Enum.KeyCode.W]=true frames(120)down[Enum.KeyCode.W]=nil status("after 4 s of gas")report("crash serial",v.serial)
+command("garage")frames(5)report("nav",G.life and G.life.nav and G.life.nav.name)command("garage")wait_(1.5)status("home at once")
+G.estateNet:FireServer("drive","kanzo")wait_(1.5)local g=G.estate.homeGate()place({x=g.p.X,y=0,z=g.p.Z,yaw=g.yaw})v.speed=0 wait_(1)
+local text,fn=G.estate.offer(v.x,v.z)report("gate offer",text,fn~=nil,"action",G.life.action~=nil)if G.life.action then G.life.action()end wait_(1.5)status("driven in")
+local up=press("квартир")or press("Квартир")report("lift up",up~=nil)if up then up()end wait_(1)status("flat")
+local out=press("Выйти",nil,60)or press("улиц",nil,60)report("door",out~=nil)if out then out()end wait_(1)status("street")
+H.profile[me].cash=9e7 for i,m in ipairs(Motors)do if not m.street then H.profile[me].owned[m.id]=true end end
+player:SetAttribute("Owned","["..(function()local t={}for i,m in ipairs(Motors)do if not m.street then t[#t+1]='"'..m.id..'"'end end return table.concat(t,",")end)().."]")
+for _,f in ipairs(R.flats)do if f.price>0 and not f.house then
+near(f.door.Position)wait_(.3)
+local q,d=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.3)end
+local e=press("Войти",f.title)if e then e()end wait_(1.6)
+local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
+report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)
+report("   park",player:GetAttribute("InParking"),"cars",(shown_()))G.estateNet:FireServer("drive","regent")wait_(1.2)status("   out")local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110)down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind)v.speed=0 wait_(.3)footAction()wait_(1)
+end end
+for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}})do player:SetAttribute("OnFoot",false)wait_(.5)place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0})wait_(1.5)local on,off,parts=0,0,0 for _,f in ipairs(R.flats)do for _,k in ipairs({"NYDApartment_","NYDParking_"})do local m=workspace:FindFirstChild(k..f.id)if m then on+=1 parts+=#m:GetDescendants()else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts)end
+status("end")
+end)
 guard("streets",function()
 local city=nil for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Street"then city=m.Parent break end end
 local spots={{"cross street",393,1850},{"avenue",170,2200},{"inner lots",500,900},{"plaza and court",-1230,1235},{"park road",300,0}}
@@ -18747,9 +18782,9 @@ out[#out+1]=string.format("q%d %s: %d parts, leaves %d, burning %d, boards %d",q
 end
 end
 for _,l in ipairs(out)do report(l)end
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay(true)for _=1,12 do show(v.x,v.z,false)end frames(4)
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay(true)for _=1,40 do show(v.x,v.z,false)end frames(4)
 local on,all_=0,0 for _,h in ipairs(G.lampHeads)do if h[1].Parent then all_+=1 if h[1].Material==Enum.Material.Neon then on+=1 end end end report("lamps at 22:00 burning",on,"of",all_)
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11.5*60)applyDay(true)for _=1,12 do show(v.x,v.z,false)end frames(4)
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11.5*60)applyDay(true)for _=1,40 do show(v.x,v.z,false)end frames(4)
 on=0 for _,h in ipairs(G.lampHeads)do if h[1].Parent and h[1].Material==Enum.Material.Neon then on+=1 end end report("lamps at 11:30 burning",on)
 local o={}local function n_(x)return(string.format("%.3f",x):gsub("%.?0+$",""))end local function cf(c)local t={c:GetComponents()}for i=1,12 do t[i]=n_(t[i])end return table.concat(t," ")end
 G.quality=3 flow.quality=3
