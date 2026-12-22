@@ -11,3 +11,4 @@ if ok3 and type(perf)=="table" and #perf>0 then
   end
 else print("perf empty") end
 return "ok"
+-- 1797940340
