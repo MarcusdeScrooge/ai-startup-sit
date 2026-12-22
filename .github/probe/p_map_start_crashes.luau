@@ -1,4 +1,4 @@
-local PART={stolen=true,footreal=true}
+local PART={map=true,start=true,crashes=true}
 
 
 local REAL=game
@@ -13325,6 +13325,7 @@ local bb=Instance.new("BillboardGui") bb.Size=UDim2.fromOffset(200,40) bb.StudsO
 local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextSize=17 t.TextColor3=Color3.new(1,1,1) t.TextStrokeTransparency=.5 t.Text=name.."\n"..m.top.." км/ч" t.Parent=bb
 s.holder=h
 end
+local big={} -- models that are taken out of the picture while nobody can see them
 local halls={}
 task.spawn(function()
 for _,d in ipairs(R.dealers) do
@@ -13387,7 +13388,6 @@ end
 return want
 end
 
-local big={}
 local function sight(only)
 local _,root=c.character()
 local pos=street.on and root and root.Position or V(c.car().x,c.car().y or 0,c.car().z)
