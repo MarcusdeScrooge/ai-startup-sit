@@ -1,4 +1,4 @@
-local PART={roads0=true}
+local PART={lamps=true,roads0=true}
 
 local REAL=game
 local T0=os.clock()
@@ -40,7 +40,7 @@ local DS={GetDataStore=function(_,n)return dataStore(n)end,GetOrderedDataStore=f
 local ServerGame=proxy(REAL,{GetService=function(_,n)if n=="DataStoreService"then return DS end return REAL:GetService(n)end,BindToClose=function()end})
 local H={}
 local function HOOK(t)for k,v in pairs(t)do H[k]=v end end
-do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex")for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa","Water","Prompts","Radar"})do if not r:FindFirstChild(n)then local m=Instance.new("ModuleScript")m.Name=n m.Parent=r end end end
+do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex")for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa"})do if not r:FindFirstChild(n)then local m=Instance.new("ModuleScript")m.Name=n m.Parent=r end end end
 phase="player"
 local Players=REAL:GetService("Players")
 local bag=Instance.new("Folder")bag.Name="FakePlayer"
@@ -1230,9 +1230,7 @@ gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
 gui.CanvasSize=Vector2.new(res or 650,150)
 gui.LightInfluence=.1
 gui.MaxDistance=650
-gui.ZOffset=.05
 gui.Parent=part
-if G.boards then G.boards[#G.boards+1]={g=gui,p=part,near=gui.CanvasSize}end
 local label=Instance.new("TextLabel")
 label.Size=UDim2.fromScale(.94,.88)
 label.Position=UDim2.fromScale(.03,.06)
@@ -1244,9 +1242,7 @@ label.TextScaled=true
 label.Parent=gui
 return label
 end
-G.boards={}
 local forest={}
-G.requested=true 
 function G.prepareLeaves()
 if G.requested or G.quality<3 then return end
 G.requested=true
@@ -1308,25 +1304,34 @@ if k>1 and q==4 then G.sway[part]=part.CFrame end
 end
 return
 end
-local up=A(0,0,math.pi/2)
-if h<14 then 
-G.part(m,t*C(0,h*.2,0)*up,V(h*.4,h*.07,h*.07),bark,M.Wood,Enum.PartType.Cylinder)
-G.part(m,t*C(0,h*.56,0),V(h*.66,h*.66,h*.66),sp[3],M.LeafyGrass,Enum.PartType.Ball)
-G.part(m,t*C(.1*h*s(id),h*.84,.1*h*c(id)),V(h*.44,h*.44,h*.44),sp[4],M.LeafyGrass,Enum.PartType.Ball)
-return
+local bend=V(.053*s(id*6),.32,.041*c(id*3))
+local function limb(a,b,r)
+G.line(m,t*(a*h),t*(b*h),h*r,bark,M.Wood,r*h*.86)
 end
-local r=h*math.clamp(spread*1.12,.25,.38)
-local lean=C(.03*h*s(id*6),0,.03*h*c(id*3))
-G.part(m,t*lean*C(0,h*.25,0)*A(.03*c(id*3),0,-.03*s(id*6))*up,V(h*.54,h*.052,h*.052),bark,M.Wood,Enum.PartType.Cylinder)
-local n=({3,6,8,10})[q]
-if q>1 then for j=1,q>2 and 3 or 2 do local a=j*2.1+id G.line(m,t*lean*V(0,h*.4,0),t*lean*V(c(a)*r*.6,h*.62,s(a)*r*.6),h*.024,bark,M.Wood)end end
-local low,high=col(sp[3]),col(sp[4])
-local function ball(x,y,z,d,k)G.part(m,t*lean*C(x,y,z)*A(id*.7,id*1.3+k,0),V(d,d,d),low:Lerp(high,math.clamp(k,0,1)),M.LeafyGrass,Enum.PartType.Ball)end
-ball(0,h*.66,0,r*1.62,.2)ball(0,h*.66+r*.62,0,r*1.2,.95)
-for j=1,n-2 do
-local a=j*2.39996+id
-local e=((j*5+id)%7)/6
-ball(c(a)*r*.62,h*(.56+.2*e),s(a)*r*.62,r*(1.02-.2*e)*(1+.12*s(id+j*3)),.15+.75*e)
+limb(V(),bend,.052)
+limb(bend,V(-bend.X,.73,bend.Z),.034)
+local n=({3,5,7,10})[q]
+for j=1,n do
+local phase=j*2.39996+id
+local height=((j*7+id)%11)/10
+local r=spread*(1-.82*height)
+local endp=V(c(phase)*r,.47+height*sp[2]*.74,s(phase)*r)
+local fork=bend:Lerp(endp,.46)-V(0,.026,0)
+if q>1 then limb(bend,fork,.025)limb(fork,endp,.016)else limb(bend,endp,.02)end
+local width=spread*h*(q==1 and 1.48 or 1.08)
+local node=t*C(endp*h)*A(.21*s(phase),phase,.28*c(id+j))
+for k=1,(q==1 and 2 or 3)do
+local pivot=node*A(.16*k,k*2.094,.12*k)
+G.part(m,pivot*C(0,h*(.041*k-.09),-.11*width),V(width*(1-k*.092),h*(.106+.014*k),width*.91),
+k==3 and sp[4]or sp[3],M.LeafyGrass,"W")
+end
+if q>=3 then
+local twig=endp+V(.117*s(phase),.124,-.117*c(phase))
+limb(fork,twig,.009)
+for k=1,q do
+G.part(m,t*C(twig*h)*A(.44,k*2+phase,.37)*C(0,.008*h*k,-.071*h),V(.091*h,.054*h,.134*h),sp[4],M.LeafyGrass,"W")
+end
+end
 end
 end
 local night={on=false,brightness=1.7,windows={},roads={},lit={},budget=0}
@@ -5164,16 +5169,7 @@ local seed=Random.new(572)
 local cells,lights,signals,roads={},{},{},{}
 local heads={} 
 G.lampHeads=heads
-local burning=G.lightsOn==true
-local strips,turn={},nil
-local OFF=Color3.fromRGB(176,174,166)
-local function dusk(p,night,day) 
-local e={p,night,day}
-strips[#strips+1]=e
-p.Material=burning and glow or M.SmoothPlastic p.Color=burning and night or day
-return p
-end
-local function head(p,h)heads[#heads+1]={p,p.CFrame.Position,nil,h}local e=strips[#strips]if e and e[1]==p then e[3]=OFF p.Color=burning and e[2]or OFF else dusk(p,p.Color,OFF)end return p end
+local function head(p,h)heads[#heads+1]={p,p.CFrame.Position,nil,h}return p end
 local function offRoad(pos,margin,skip)
 local x,z=pos.X,pos.Z
 for _,e in ipairs(R.cells[math.floor(x/160)*1000+math.floor(z/160)]or{})do
@@ -5187,9 +5183,7 @@ return true
 end
 local function rand(a,b)return seed:NextNumber(a,b)end
 local function P(m,t,w,h,d,c,mat,r)
-local p=G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
-if mat==glow then local on=p.Color dusk(p,on,on:Lerp(OFF,.55))end
-return p
+return G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
 end
 local function storeys(key,cf,w,h,d,paint,mat,refl)
 local f=R.flatBy[key]
@@ -5421,8 +5415,7 @@ for j=0,3 do
 local z=edge.north+761.25+j*1522.5
 ground(i*1960,z,1960,1522.5,-.4,0x64666A,stone)
 if i~=0 then
-ground(i*3800,z,1720,1522.5,-13.4,0x16323B,M.SmoothPlastic)
-P(folder,C(X+i*2938,-9.6,z),4,9,1522.5,0x565A58,stone)
+ground(i*3800,z,1720,1522.5,-6,0x355766,M.SmoothPlastic).Reflectance=.24
 ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
 if i==1 then continue end
 local rail=C(X+i*2936,0,z)
@@ -5450,6 +5443,10 @@ local h=90+(i*137+side*41)%327
 local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
 windows(skyline,{side==1 and N.Left or N.Right,N.Front,N.Back})
 if i%3==0 then P(folder,f*C(0,h,0),100,70,102,0x758790,steel)end
+end
+for n=1,13 do
+local f=C(X+side*(3030+n*116),-5.86,1500+1550*sin(n*14))
+P(folder,f,1.5,.15,390+11*n,0x658692,M.SmoothPlastic,.3)
 end
 end
 ground(0,-1447,1970,235,-.14,0x51673E,grass)
@@ -5652,10 +5649,8 @@ ground(-95,-611,2680,1144,-.14,0x58683B,grass)
 local function oval(t,w,h,d,c,mat)
 return G.part(folder,t,V(w,h,d),c,mat,Enum.PartType.Ball,nil,.08)
 end
-for _,l in ipairs({{772,-490,374,269},{538,-627,296,286}})do 
-space.add(C(X+l[1],.11,l[2]),V(l[3]*2,1.1,l[4]*2),M.SmoothPlastic,Enum.PartType.Ball) 
-for _,q in ipairs({{0,1},{-.42,.78},{.42,.78}})do local d=l[4]*2*q[2]-16 G.part(folder,C(X+l[1]+q[1]*l[3],-.17,l[2])*A(0,0,pi/2),V(.12,d,d),0x1B3E46,M.SmoothPlastic,Enum.PartType.Cylinder)end
-end
+oval(C(X+772,.11,-490),748,1.1,538,0x476878,M.SmoothPlastic)
+oval(C(X+538,.11,-627),592,1.1,573,0x476878,M.SmoothPlastic)
 local arch=C(X+745,0,-304)*A(0,-.45,0)
 for i=-9,9 do
 local y=24-(i/9)^2*21
@@ -5765,29 +5760,6 @@ end
 end
 return podium,k
 end
-local rooms={{0xCBAA78,0xD99B55},{0xB4895F,0xC07F43},{0xD9C9A6,0xD6AE6C},{0xA3B3AB,0xA9A07C},{0xC79F92,0xC98660},{0xAEBAC6,0xB5A98A}}
-local wares={0x6D3B33,0x2F5A54,0xE8DFCB,0x39465C,0xB98B45,0x7C6A8E,0x4B6B45,0xC9745A}
-local function shopfront(m,t,n,bw,id,q,z,high,taken) 
-local old=G.capture G.capture=nil
-local top=high or 13.6
-P(m,t*C(0,.75,z-.2),n*bw-.6,1.5,.5,0x6F675C,stone)
-P(m,t*C(0,top-1.1,z-.16),n*bw-.6,.5,.4,0x2B2D31,steel)
-for i=1,n do
-local x=(i-(n+1)/2)*bw
-if taken and abs(x)+bw/2<taken/2 then continue end
-local f=t*C(x,0,z)
-local k=(id*5+i*3)%6+1
-local door=(i+id)%3==0
-if door then
-P(m,f*C(0,4.6,-.24),math.min(5.4,bw-2.6),9.2,.34,({0x5A3E2A,0x23303A,0x3A4A3E})[id%3+1],steel)
-local g=P(m,f*C(0,5.4,-.46),math.min(3.9,bw-4),6,.12,0xC9B48C,M.SmoothPlastic)dusk(g,G.color(rooms[k][2]),G.color(0x8C9AA0))
-else
-local g=P(m,f*C(0,(top-1.4+1.5)/2,-.1),bw-2.4,top-2.9,.16,rooms[k][1],M.SmoothPlastic,.06)dusk(g,G.color(rooms[k][2]),G.color(rooms[k][1]):Lerp(Color3.new(.36,.42,.47),.42))
-P(m,f*C(((id+i)%3-1)*bw*.12,2.6+(id+i)%2*.6,-.3),bw*(.34+.08*((i+id)%3)),2.4+(id*i)%3*.9,.3,wares[(id*3+i)%8+1],M.SmoothPlastic)
-end
-end
-G.capture=old
-end
 local function sidewalk(t,w,h,id,style,brand)
 local accent=({0x5C2D3D,0x1C4E4C,0x272D36,0x903B27,0x344256,0x5B4339})[1+(id*3+style)%6]
 local mode=(id*7+style)%5
@@ -5819,8 +5791,17 @@ G.line(m,f*V(s*w*.14,0,-4),f*V(s*w*.14,6,6),.26,brass,steel)
 P(m,f*C(s*w*.165,.7,0),.3,.5,9.2,brass,steel)
 end
 end
-local bays=math.max(3,math.floor(w/19))
-shopfront(m,t,bays,(w-2)/bays,id,q,-1.05)
+local bay=t*C(side*w*.374,0,-1.75)
+if q>=3 then
+P(m,bay*C(0,1.06,0),w*.156,2,.97,accent,steel)
+for j=-1,1 do
+local y=2.2+math.abs(sin(id+j))*2.7
+P(m,bay*C(j*w*.048,2+y*.5,0),w*.03,y,1,mode<2 and 0xC9AB84 or pillar,steel)
+P(m,bay*C(j*w*.048,2+y+.53,0)*A(0,.35*j,.16*j),1.56,1.05,1.17,j==0 and brass or white,steel,.14)
+end
+G.part(m,bay*C(0,6,-.87),V(w*.16,11.58,.15),0x6E98A5,M.Glass,nil,.77,.13)
+P(m,bay*C(0,11.4,0),w*.148,.2,.3,0xFFDEA7,glow)
+end
 if mode==3 or mode==4 then
 local blade=t*C(-side*w*.394,23.5,-6.4)
 local text=string.match(brand,"^%S+")or brand
@@ -5893,7 +5874,7 @@ elseif site then
 assert((site.frame.Position-t.Position).Magnitude<.1,"Shop parcel moved")
 Venues.front(G,folder,site,w,d,color)
 else
-local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x7A6155 or 0x5A6B75,M.Glass,.11)
+local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x705349 or 0x384B58,M.Glass,.11)
 local panes=Instance.new("Texture")
 panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
 panes.StudsPerTileU=w*1.14 panes.StudsPerTileV=128
@@ -5906,7 +5887,7 @@ local doorName=({[144]="NYD LOFTS",[145]="LIBERTY ARMS",[146]="NYD STUDIO",[147]
 local label=G.sign(fascia,doorName or bank and "T I D E   /   M I D T O W N"or site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
 label.Font=style==2 and Enum.Font.Garamond or Enum.Font.GothamBold
 label.Size=UDim2.fromScale(.58,.78)label.Position=UDim2.fromScale(.21,.11)
-label.Parent.CanvasSize=Vector2.new(900,48)G.boards[#G.boards].near=Vector2.new(1500,80)G.boards[#G.boards].far=Vector2.new(600,32)
+label.Parent.CanvasSize=Vector2.new(900,48)
 label.Parent.MaxDistance=420
 if doorName then
 cell(t,445,function(m,q)
@@ -6181,7 +6162,7 @@ for k=1,unit do
 local x=(k-.5)*spacing-w/2
 trim(x,10,-2,1.4,19,3,stoneTint,stone)
 if q>=2 then
-local g=trim(x+spacing*.43,5,-2,spacing*.66,7,.6,0x9A8A70,M.SmoothPlastic)dusk(g,G.color(rooms[(id+k)%6+1][2]),G.color(rooms[(id+k)%6+1][1]):Lerp(Color3.new(.36,.42,.47),.4))
+trim(x+spacing*.43,5,-2,spacing*.66,7,.6,id%3==0 and 0x855B47 or 0x536675,steel)
 trim(x+spacing*.43,13,-2,spacing*.66,.27,.68,0xE2B985,glow)
 end
 end
@@ -6612,7 +6593,7 @@ local sign=P(folder,blade,3.8,66,14,sgn==1 and 0x632534 or 0x173E45,steel)
 for _,side in ipairs({N.Left,N.Right})do
 local letters=G.sign(sign,k>0 and "R\nI\nV\nE\nT"or "O\nR\nI\nE\nL",0xFFE0A8,side,80)
 letters.Parent.LightInfluence=0 letters.Parent.Brightness=1.6
-letters.Parent.CanvasSize=Vector2.new(100,480)G.boards[#G.boards].near=Vector2.new(100,480)
+letters.Parent.CanvasSize=Vector2.new(100,480)
 end
 for _,zEdge in ipairs({-7,7})do P(folder,blade*C(0,0,zEdge),4,66,.64,amber,glow)end
 P(folder,blade*C(0,0,10),2,64,6,0x242B3B,steel)
@@ -6711,21 +6692,23 @@ local n=i+z+127
 cell(t,980,function(m,q)
 local wall=facades[n%#facades+1]
 local shell=P(m,t*C(0,h/2,49),127,h,98,wall,n%3==1 and M.Brick or stone)
-local rich
 if z<=2600 and abs(x)<2100 then
 windows(shell,returns)
-rich=dress(m,t,127,h,n,q,4.35)
+dress(m,t,127,h,n,q,4.35)
 end
-P(m,t*C(0,10,-1),116,17,2,0x5A6B70,steel,.12)
+P(m,t*C(0,10,-1),116,17,2,0x43575D,steel,.17)
 for k=1,math.floor((h-24)/14)do
 P(m,t*C(0,17+k*14,-.83),115,9,2,0x455462,M.Glass,.14)
 end
 for j=-3,3 do P(m,t*C(j*17,h*.49,-2),3,h*.98,4,wall,stone)end
 local name=shops[n%#shops+1]
-panel(m,t*C(0,21,-4.5),99,7,name,charcoal,amber)
+panel(m,t*C(0,21,-4),99,7,name,charcoal,amber)
 if q>=2 then
 P(m,t*C(0,17,-7)*A(-.23,0,0),119,.78,11,n%2==0 and 0x202B35 or 0x733632)
-shopfront(m,t,6,17,n,q,-2.02,nil,rich and 71)
+for j=-3,3 do
+P(m,t*C(j*17,9,-3),.38,15,1,brass,steel)
+if q>=3 then P(m,t*C(j*17,4,-3),12,2,3,0xC19B73,stone)end
+end
 end
 if q==4 then for k=1,3 do
 local f=t*C(8,26+14*k,-5)
@@ -7114,7 +7097,7 @@ P(folder,cf*C(0,h+4,0),w*.28,8,d*.4,0x767878,steel)
 local side=x>2100 and 1 or x< -2100 and -1 or(i%2)*2
 local span=abs(side)==1 and d or w
 local front=cf*A(0,side*pi/2,0)*C(0,0,-(abs(side)==1 and w or d)/2)
-P(folder,front*C(0,7,-.35),span-4,14,.91,0x5C6C72,M.Glass,.11)
+P(folder,front*C(0,7,-.35),span-4,14,.91,0x384E58,M.Glass,.11)
 P(folder,front*C(0,15,-.5),span+1,1.3,3.8,0xBBB19D,stone)
 cell(front,480,function(m,q)
 if q>=3 then
@@ -7122,7 +7105,6 @@ fit(m,i%3==0 and "Bistro"or "Galerie",front*C(0,7.36,-2.85),span*.72,14.4,6)
 if i%3==0 then fit(m,"Cistern",cf*C(19,h+12,0),14,24,14)end
 end
 for j=-4,4 do P(m,front*C(j*span*.11,7,-.84),1.2,14,1.2,tint,stone)end
-if q>1 then shopfront(m,front,8,span*.11,i,q,-.84)end
 end)
 end
 local function bench(m,t)
@@ -7359,30 +7341,6 @@ end
 end
 local active=0
 local lit=G.lightsOn==true
-if lit~=burning then burning=lit turn=1 end
-if turn then 
-local last=math.min(#strips,turn+(initial and 1e6 or 500))
-for i=turn,last do local e=strips[i]if e[1].Parent then e[1].Material=burning and glow or M.SmoothPlastic e[1].Color=burning and e[2]or e[3]end end
-turn=last<#strips and last+1 or nil
-elseif#strips>0 then 
-for _=1,60 do
-NY.sweep=(NY.sweep or 0)%#strips+1
-if not strips[NY.sweep][1].Parent then strips[NY.sweep]=strips[#strips]strips[#strips]=nil end
-if#strips==0 then break end
-end
-end
-local boards=G.boards
-for _=1,math.min(#boards,40)do
-NY.board=(NY.board or 0)%#boards+1
-local b=boards[NY.board]
-if not b.g.Parent then boards[NY.board]=boards[#boards]boards[#boards]=nil if#boards==0 then break end
-else
-local p=b.p.CFrame.Position
-local d=(p.X-x)^2+(p.Z-z)^2
-local far=b.isFar and d>120^2 or d>150^2
-if far~=(b.isFar or false)then b.isFar=far b.g.CanvasSize=far and(b.far or b.near*.32)or b.near end
-end
-end
 for i=#lights,1,-1 do
 local item=lights[i]
 if not item[1].Parent then table.remove(lights,i)else
@@ -8645,7 +8603,7 @@ a.obj=obj
 obj.Parent=parent
 if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack")then
 local pr=Instance.new("ProximityPrompt")
-pr.Name="Hijack"pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Угнать"pr.ObjectText="Машина"pr.HoldDuration=.5
+pr.Name="Hijack"pr.ActionText="Угнать"pr.ObjectText="Машина"pr.HoldDuration=.5
 pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
 pr.Triggered:Connect(function()
 for _,b in ipairs(flow.cars)do
@@ -9115,7 +9073,6 @@ return Mixer
 end)() end
 MODS.Display=function(game,script,require) return (function()
 local UI={}
-local Radar=require(script.Parent:WaitForChild("Radar"))
 local dark,navy,glass=0x090D13,0x181E27,0x2A313C
 local fg,sub,ice,amber=0xF5FAFC,0xABBDCD,0xFFAE54,0xFF754B
 local FONT=Enum.Font
@@ -9251,10 +9208,20 @@ local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
 btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
 local map=frame(hud,0,0,200,200,dark,.37,25)
 local mapScale=Instance.new("UIScale")mapScale.Scale=.86 mapScale.Parent=map
-local zoneName=label(map,0,7,200,23,"",13,ice,center)zoneName.ZIndex=5
-local mapClock=label(map,0,160,200,17,"",13,ice,center)
+local zoneName=label(map,0,7,200,23,"",13,ice,center)
+local mapClock=label(map,0,154,200,22,"",14,ice,center)
 mapClock.ZIndex=5
-local radarMap
+local playerIcon=label(map,83,93,34,33,"▲",23,fg,center)
+playerIcon.ZIndex=4
+local target=label(map,83,93,34,33,"◆",21,amber,center)
+target.ZIndex=3
+local lines={}
+for i=1,112 do
+local o=frame(map,0,0,1,4,0x87A0AD,.19)
+o.AnchorPoint=xy(.5,.5)
+o.Visible=false
+lines[i]=o
+end
 local counter=frame(hud,0,0,206,206,dark,.32,106)
 local revs={}
 for i=0,64 do
@@ -9499,6 +9466,7 @@ toast.Text=text
 banner.Visible=true
 self.toastUntil=now+seconds
 end
+local cashPins={}
 local pins={}
 for _,poi in ipairs(R.points)do pins[#pins+1]=poi end
 for _,s in ipairs(R.extra or{})do
@@ -9506,17 +9474,57 @@ if s.kind~="home"and s.kind~="store"and s.kind~="arms"and s.kind~="style"and s.k
 pins[#pins+1]={p=s.p,icon=s.icon,color=0x10161E,name=s.name,emoji=true}
 end
 end
-radarMap=Radar.new(G,R,map,pins)
-ui.radar=radarMap
-local tapMap=base("TextButton",map,0,30,200,170,dark,1)tapMap.Text=""tapMap.ZIndex=6 tapMap.Selectable=false
+for i,poi in ipairs(pins)do
+local point=frame(playerIcon.Parent,0,0,18,18,poi.color,0,poi.icon=="$"and 9 or 5)
+point.Visible=false
+point.ZIndex=2
+label(point,0,0,18,18,poi.icon,14,dark,center,heavy)
+cashPins[i]=point
+end
+local tapMap=base("TextButton",playerIcon.Parent,0,30,200,140,dark,1)tapMap.Text=""tapMap.ZIndex=6 tapMap.Selectable=false
 tapMap.Activated:Connect(function()if G.openMap then G.openMap()end end)
-local here=label(map,4,176,192,15,"",11,fg,center)
+local here=label(playerIcon.Parent,4,178,192,17,"",12,fg,center)
 here.ZIndex=5
-local function radar(x,z,speed,aim,dt)
-local home=G.estate and G.estate.homeGate and G.estate.homeGate()
-local near=radarMap.update(x,z,speed,not aim and G.life and G.life.nav and G.life.nav.p or nil,aim,home and home.p,dt)
-local text=near and near.name or "НАЖМИТЕ — БОЛЬШАЯ КАРТА"
-if here.Text~=text then here.Text=text here.TextColor3=color(near and(near.emoji and ice or near.color)or fg)here.TextSize=near and 12 or 10 end
+here.TextStrokeTransparency=.3
+local function radar(v)
+local closest,near=42^2,nil
+for i,poi in ipairs(pins)do
+local dx,dz=poi.p.X-v.x,poi.p.Z-v.z
+local d=dx*dx+dz*dz
+local pin=cashPins[i]
+pin.Visible=math.abs(dx)<425 and math.abs(dz)<330
+if pin.Visible then
+pin.Position=U(91+dx*.176+(poi.icon=="Т"and 8 or poi.icon=="О"and -7 or 0),101+dz*.176)
+if d<closest then closest=d near=poi end
+end
+end
+here.Text=near and near.name or "НАЖМИТЕ — БОЛЬШАЯ КАРТА"
+here.TextColor3=color(near and(near.emoji and ice or near.color)or fg)
+here.TextSize=near and 13 or 10
+local n=0
+for _,e in ipairs(R.edges)do
+local dx,dz=e.b.x-e.a.x,e.b.z-e.a.z
+local ox,oz=e.a.x-v.x,e.a.z-v.z
+if math.abs(ox)<420+e.len and math.abs(oz)<420+e.len then
+local lower,upper=0,1
+local function cut(p,q)
+if math.abs(q)<.00001 then if math.abs(p)>415 then upper=-1 end return end
+local a,b=(-415-p)/q,(415-p)/q
+lower,upper=math.max(lower,math.min(a,b)),math.min(upper,math.max(a,b))
+end
+cut(ox,dx)cut(oz,dz)
+if upper>lower and n<#lines then
+n=n+1
+local line=lines[n]
+local mid=(lower+upper)*.5
+line.Visible=true
+line.Position=U(100+(ox+dx*mid)*.176,110+(oz+dz*mid)*.176)
+line.Size=U((upper-lower)*e.len*.176+2,5)
+line.Rotation=math.deg(math.atan2(dz,dx))
+end
+end
+end
+for i=n+1,#lines do lines[i].Visible=false end
 end
 local pedestrian=Instance.new("ScreenGui")
 pedestrian.Name="NYDWalkingMap"
@@ -9538,6 +9546,7 @@ if not hidden or not player:GetAttribute("OnFoot")then return end
 saved=map.Position
 map.Parent=pedestrian map.Position=U(12,9)
 mapScale.Scale=touch and .63 or .89
+target.Visible=false
 task.spawn(function()
 while token==session and pedestrian.Parent and player:GetAttribute("OnFoot")do
 local ch=player.Character
@@ -9545,12 +9554,11 @@ local p=ch and ch:FindFirstChild("HumanoidRootPart")
 pedestrian.Enabled=p~=nil and p.Position.Y<100
 if pedestrian.Enabled then
 local look=p.CFrame.LookVector
-local eye=workspace.CurrentCamera.CFrame.LookVector
-radarMap.turn(math.atan2(look.X,-look.Z),math.atan2(eye.X,-eye.Z))
+playerIcon.Rotation=math.deg(math.atan2(look.X,-look.Z))
 zoneName.Text="МИДТАУН"
-radar(p.Position.X,p.Position.Z,nil,nil,.05)
+radar({x=p.Position.X,z=p.Position.Z})
 end
-task.wait(.05)
+task.wait(.095)
 end
 end)
 end
@@ -9598,10 +9606,18 @@ goal.Text=string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
 end
 hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ДОМОЙ"or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ДОМОЙ     J   МУЗЫКА"
 if v.edge then zoneName.Text=R.zone(v.edge,v.at)else zoneName.Text=v.surface=="grass"and "ГАЗОН"or v.surface=="dirt"and "ГРУНТ"or "СВОБОДНАЯ ЕЗДА"end
-radarMap.turn(v.yaw)
+playerIcon.Rotation=math.deg(v.yaw)
+if not gate and G.life and G.life.nav then
+gate={x=G.life.nav.p.X,z=G.life.nav.p.Z}dist=math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2)
+end
+target.Visible=gate~=nil
+if gate then
+local f=math.min(.176,66/math.max(1,dist))
+target.Position=U(83+(gate.x-v.x)*f,93+(gate.z-v.z)*f)
+end
 if self.nextMap and now<self.nextMap then return end
-self.nextMap=now+.05
-radar(v.x,v.z,v.speed,gate and Vector3.new(gate.x,0,gate.z)or nil,.05)
+self.nextMap=now+.08
+radar(v)
 end
 return ui
 end
@@ -10157,7 +10173,7 @@ task.wait(35)
 end
 end)
 local prompt=Instance.new("ProximityPrompt")
-prompt.Name="Robbery"prompt.Style=Enum.ProximityPromptStyle.Custom prompt.ObjectText=site.name prompt.ActionText="Ограбить"
+prompt.Name="Robbery"prompt.ObjectText=site.name prompt.ActionText="Ограбить"
 prompt.MaxActivationDistance=7 prompt.HoldDuration=duration prompt.RequiresLineOfSight=false
 prompt.KeyboardKeyCode=Enum.KeyCode.E prompt.GamepadKeyCode=Enum.KeyCode.ButtonY
 prompt.Enabled=true prompt.Parent=counter
@@ -10325,7 +10341,7 @@ local lamp=b(7.7,5.55,55.8,2.3,.45,.2,cyan,M.Neon,true)
 for i=-1,1 do for j=1,3 do b(7.7+i*.57,5-j*.45,55.8,.35,.29,.2,white,M.Metal,true)end end
 local pad=Instance.new("ProximityPrompt",panel)
 pad.ActionText="Взломать хранилище"pad.ObjectText="TIDE BANK"pad.HoldDuration=12
-pad.Style=Enum.ProximityPromptStyle.Custom pad.MaxActivationDistance=7 pad.RequiresLineOfSight=false pad.GamepadKeyCode=Enum.KeyCode.ButtonY
+pad.MaxActivationDistance=8 pad.RequiresLineOfSight=false pad.GamepadKeyCode=Enum.KeyCode.ButtonY
 local clock=sign(b(8,9,57,7,2,.61,dark),"LOCKED",white)
 local alarm=Instance.new("Sound",panel)
 alarm.SoundId="rbxasset://sounds/electronicpingshort.wav"alarm.Volume=.76 alarm.Looped=true alarm.RollOffMaxDistance=135
@@ -10496,7 +10512,6 @@ return Teller
 end)() end
 MODS.Life=function(game,script,require) return (function()
 
-local Radar=require(script.Parent:WaitForChild("Radar"))
 local Life={PLATES=400,ENTRY=500,SPEED={150,210,265},DRIFT={900,2400,5200}}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
@@ -10704,7 +10719,6 @@ end
 pts[#pts+1]={tx,tz}
 return pts
 end
-L.trace=trace
 local function where()
 if player:GetAttribute("OnFoot")then
 local _,r=c.character()if r then return r.Position.X,r.Position.Z,math.atan2(r.CFrame.LookVector.X,-r.CFrame.LookVector.Z),r.Position.Y end
@@ -10812,10 +10826,9 @@ b.Activated:Connect(function()if not map or map.moved then return end L.pick(s)e
 end
 do
 local b=box(sheet,0,0,34,34,ink,1)b.AnchorPoint=Vector2.new(.5,.5)b.ZIndex=6
-local see=Radar.fan(b,52,5)see.Position=UDim2.fromScale(.5,.5)
-local t=Radar.arrow(b,36,0xFFFFFF,6)t.Position=UDim2.fromScale(.5,.5)
+local t=text(b,0,0,34,34,"▲",30,0x4FD2FF,mid,Enum.Font.GothamBlack)t.TextStrokeTransparency=.2 t.ZIndex=6
 local sc=Instance.new("UIScale")sc.Parent=b
-you={b=b,t=t,scale=sc,see=see}
+you={b=b,t=t,scale=sc}
 end
 local lx,ly=vert and pad or viewW+2*pad,vert and viewH+2*pad or pad
 local side=box(m,lx,ly,listW,H-ly-pad,ink,.05,18)
@@ -10883,7 +10896,6 @@ function map.tick()
 local x,zz,yaw=where()
 local a,b=place(x,zz)
 you.b.Position=UDim2.fromOffset(a,b)you.t.Rotation=math.deg(yaw)
-local eye=street.on and _G.NYDCAM().CFrame.LookVector you.see.Visible=eye and true or false if eye then you.see.Rotation=math.deg(math.atan2(eye.X,-eye.Z))end
 end
 map.tick()apply()local x,zz=where()focus(x,zz)route()
 if L.nav then L.pick(L.nav)end
@@ -10893,10 +10905,21 @@ local out={}
 for n in string.gmatch(workspace:GetAttribute("NYDOrders")or "","%d+")do local i=tonumber(n)if Motors[i]then out[#out+1]=i end end
 return out
 end
+local beacon=Instance.new("Folder")beacon.Name="NYDWay"
+local function tube(size,trans,color)
+local p=Instance.new("Part")p.Shape=Enum.PartType.Cylinder p.Size=size p.Material=Enum.Material.Neon p.Color=rgb(color)
+p.Transparency=trans p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=beacon
+return p
+end
+local ring,column=tube(V(.16,22,22),.5,0xFFB03A),tube(V(150,2.4,2.4),.7,0xFFB03A)
 function L.go(s,manual)
 L.nav=s L.manual=s and manual or nil
-if G.prompts then G.prompts.target(s and s.p,s and rgb(s.kind=="home"and 0xBFE8CC or s.kind=="fence"and 0xFFB4A4 or s.kind=="shop"and 0xB6DFF5 or 0xFFD79A))end
-if not s then chip.Visible=false end
+beacon.Parent=s and workspace or nil
+if s then
+local col=rgb(s.kind=="home"and 0x7CF0A8 or s.kind=="fence"and 0xFF7D6B or s.kind=="shop"and 0x6FD0FF or 0xFFB03A)
+ring.Color=col column.Color=col
+ring.CFrame=C(s.p+V(0,.2,0))*A(0,0,pi/2)column.CFrame=C(s.p+V(0,75,0))*A(0,0,pi/2)
+else chip.Visible=false end
 end
 local function nearest(kind)
 local x,z=where()local best,bd
@@ -11074,7 +11097,7 @@ for i,x in ipairs(chute.cells)do x.p.CFrame=base0*x.cf*A(.04*math.sin(os.clock()
 if high<4.6 or h.FloorMaterial~=Enum.Material.Air then
 pack()
 r.AssemblyLinearVelocity=fwd*8
-if L.jump then local id=L.jump L.jump=nil task.delay(9,function()if L.jump~=id and byId[id].aim then byId[id].aim.Parent=nil end end)task.delay(.4,function()net:FireServer("landed",id)end)end
+if L.jump then local id=L.jump L.jump=nil task.delay(.4,function()net:FireServer("landed",id)end)end
 end
 end
 local rod
@@ -11092,7 +11115,7 @@ local a,b=Instance.new("Attachment"),Instance.new("Attachment")a.Position=V(0,0,
 local wire=Instance.new("Beam")wire.Attachment0=a wire.Attachment1=b wire.Width0=.05 wire.Width1=.05 wire.FaceCamera=true wire.CurveSize0=0 wire.CurveSize1=0
 wire.Color=ColorSequence.new(Color3.new(1,1,1))wire.Transparency=NumberSequence.new(.25)wire.Parent=pole
 m.Parent=workspace
-rod={model=m,pole=pole,grip=grip,bob=bob,s=s,at=r.Position,t=os.clock(),water=V(s.rail+24,-5.9,s.p.Z+math.random(-8,8))}
+rod={model=m,pole=pole,grip=grip,bob=bob,s=s,at=r.Position,t=os.clock(),water=V(s.rail+24,-3.4,s.p.Z+math.random(-8,8))}
 net:FireServer("cast",s.id)
 tell("ЖДИТЕ ПОКЛЁВКИ…",2)
 end
@@ -11156,6 +11179,19 @@ local t=Instance.new("TextLabel")t.Size=UDim2.fromScale(1,1)t.BackgroundTranspar
 g.Parent=p
 end
 local flat=A(0,0,pi/2)
+local function pad(p,r,color)
+part(C(p+V(0,.16,0))*flat,V(.1,r*2,r*2),color,M.Neon,Enum.PartType.Cylinder,.82)
+for i=0,11 do local g=i/12*pi*2 part(C(p+V(math.cos(g)*r,.2,math.sin(g)*r))*A(0,-g,0),V(.5,.12,r*.32),color,M.Neon,nil,.15)end
+end
+local function tag(at,s,range)
+local q=part(C(at),V(.2,.2,.2),0xFFFFFF,M.SmoothPlastic,nil,1)
+local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(212,40)bb.MaxDistance=range or 340 bb.AlwaysOnTop=true bb.LightInfluence=0
+local t=Instance.new("TextLabel")t.Size=UDim2.fromScale(1,1)t.BackgroundColor3=rgb(ink)t.BackgroundTransparency=.25 t.TextColor3=rgb(s.color)t.Font=Enum.Font.GothamBlack t.TextScaled=true
+t.Text=s.icon.." "..s.name t.Parent=bb
+local u=Instance.new("UICorner")u.CornerRadius=UDim.new(0,10)u.Parent=t
+local pd=Instance.new("UIPadding")pd.PaddingLeft=UDim.new(0,10)pd.PaddingRight=UDim.new(0,10)pd.PaddingTop=UDim.new(0,7)pd.PaddingBottom=UDim.new(0,7)pd.Parent=t
+bb.Parent=q
+end
 local function lamp(p,color,range,bright)local l=Instance.new("PointLight")l.Color=rgb(color)l.Range=range l.Brightness=bright l.Shadows=false l.Parent=p end
 local function tyres(cf,n)for i=1,n do part(cf*C(0,i*.95-.45,0)*flat,V(.92,2.9,2.9),0x16181B,M.Rubber,Enum.PartType.Cylinder)end end
 local function garageFront(s,trade)
@@ -11176,6 +11212,7 @@ lamp(sg,trade and 0xFF9A7A or 0x8FD8FF,30,1.4)
 tyres(f*C(13.4,0,-2.2),4)tyres(f*C(11.2,0,-2.6),2)
 part(f*C(-14.6,1.6,-2),V(2.2,3.2,1.6),0xB22A24,M.Metal) 
 for i=0,2 do part(f*C(-14.6,.8+i,-2.85),V(1.9,.08,.1),0xE4E8EC,M.Metal)end
+pad(s.p,9,s.color)tag(s.p+V(0,21,0),s)
 end
 local function port(s)
 local at=C(s.p)
@@ -11201,6 +11238,7 @@ for _,q in ipairs({{-30,-16},{34,16}})do
 part(at*C(q[1],11,q[2]),V(.8,22,.8),0x39424C,M.Metal)
 local l=part(at*C(q[1],22,q[2]),V(4,1.2,1.4),0xFFF1D4,M.Neon)lamp(l,0xFFEBC8,46,2)
 end
+pad(s.p,10,s.color)tag(s.p+V(0,14,0),s)
 end
 local function build()
 for _,s in ipairs(spots)do
@@ -11208,8 +11246,10 @@ if s.kind=="shop"then garageFront(s,false)
 elseif s.kind=="fence"then if s.pier then port(s)else garageFront(s,true)end
 elseif s.kind=="race"then
 local f=C(s.p)*A(0,-s.yaw,0)
+pad(s.p,8,0xFFFFFF)
 for i=0,5 do part(f*C(8.4+i%2*.9,1.6+math.floor(i/2)*.9+5,-2),V(.9,.9,.1),i%4<2 and 0x15181C or 0xF4F4F4,M.SmoothPlastic)end
 part(f*C(8,4.6,-2),V(.25,9.2,.25),0xC9CED3,M.Metal)
+tag(s.p+V(0,11,0),s)
 elseif s.kind=="radar"then
 local side=s.cross and V(0,0,20.5)or V(20.5,0,0)
 local face=s.cross and C(s.p+side)or C(s.p+side)*A(0,pi/2,0)
@@ -11218,23 +11258,31 @@ part(face*C(0,13,2),V(.5,.5,4.6),0x4A5560,M.Metal)
 for _,x in ipairs({-1.3,1.3})do part(face*C(x,12.6,4),V(1.5,1.6,2),0xF2F4F6,M.SmoothPlastic)part(face*C(x*1.62,12.6,4),V(.2,1,1),0x10151B,M.Glass)end
 for i=0,3 do part(face*C(0,1+i*1.2,0),V(.8,.6,.8),i%2==0 and 0xFFC73A or 0x15181C,M.SmoothPlastic)end
 s.flash=part(face*C(0,12.6,4),V(5,2.6,3),0xFFFFFF,M.Neon,Enum.PartType.Ball,1)
+tag(s.p+side+V(0,16,0),s,260)
 elseif s.kind=="drift"then
 for i,o in ipairs({{31,31},{-31,31},{31,-31},{-31,-31}})do
 local q=C(s.p+V(o[1],0,o[2]))*A(0,math.atan2(o[1],o[2]),0)
 part(q*C(0,4,0),V(.4,8,.4),0x4A5560,M.Metal)
 local b=part(q*C(0,8.4,0),V(6,3,.3),0x2A1840,M.Metal)board(b,Enum.NormalId.Front,"🌀 ДРИФТ",0xE4C2FF)
 end
+tag(s.p+V(0,26,0),s,300)
 elseif s.kind=="jump"then
-s.aim=Instance.new("Model") 
 for _,r in ipairs({{46,.9,0x7FE3FF},{20,.8,0xFFB03A},{9,.55,0xFF5247}})do
-part(C(s.target+V(0,.3+(46-r[1])*.004,0))*flat,V(.12,r[1]*2,r[1]*2),r[3],M.Neon,Enum.PartType.Cylinder,r[2]).Parent=s.aim
+part(C(s.target+V(0,.3+(46-r[1])*.004,0))*flat,V(.12,r[1]*2,r[1]*2),r[3],M.Neon,Enum.PartType.Cylinder,r[2])
 end
+tag(s.p+V(0,15,0),s)
 elseif s.kind=="fish"then
 local f=C(s.p)
 part(f*C(3,1.5,-7),V(5,.4,2),0x7A5A3C,M.Wood)for _,x in ipairs({1,5})do part(f*C(x,.7,-7),V(.3,1.4,1.8),0x39424C,M.Metal)end
 part(f*C(4.6,.9,6)*A(0,0,pi/2),V(1.7,1.8,1.8),0x5C86A8,M.Metal,Enum.PartType.Cylinder)
+pad(s.p,6,s.color)tag(s.p+V(0,9,0),s)
 end
 task.wait()
+end
+for _,s in ipairs(spots)do
+if s.kind=="home"then
+part(C(s.p+V(0,26,0))*flat,V(52,1.5,1.5),0x7CF0A8,M.Neon,Enum.PartType.Cylinder,.62)
+end
 end
 scene.Parent=workspace
 end
@@ -11273,6 +11321,7 @@ if map then map.tick()end
 if foot then chuteTick(dt)rodTick()elseif chute then pack()elseif rod then reel()end
 if not foot and not L.race and not trial.active and not trial.bench then cameras(v,x,z)L.zone=drifting(v,x,z,dt)else L.zone=nil end
 if L.nav then
+column.Transparency=.68+.1*math.sin(now*3)ring.Transparency=.45+.12*math.sin(now*3)
 end
 if now<slow then return end
 slow=now+.09
@@ -11346,7 +11395,7 @@ elseif op=="sold"then mix:chime()L.say("МАШИНА ПРОДАНА   +"..cash(a
 elseif op=="race"then raceBegin(a)
 elseif op=="raced"then if b and b>0 then mix:chime()L.say(({"ПЕРВОЕ МЕСТО!","ВТОРОЕ МЕСТО","ТРЕТЬЕ МЕСТО","ФИНИШ"})[a].."   +"..cash(b),4.5)end
 elseif op=="star"then mix:chime()L.say((a=="radar"and "📷"or "🌀").."  "..string.rep("★",d)..string.rep("☆",3-d).."   +"..cash(e),3.6)
-elseif op=="jump"then L.jump=a if byId[a]and byId[a].aim then byId[a].aim.Parent=workspace task.delay(75,function()if L.jump~=a then byId[a].aim.Parent=nil end end)end L.say("РАЗБЕГАЙТЕСЬ И ПРЫГАЙТЕ  •  ЦЕЛЬ — ЦВЕТНОЙ КРУГ ВНИЗУ",5)
+elseif op=="jump"then L.jump=a L.say("РАЗБЕГАЙТЕСЬ И ПРЫГАЙТЕ  •  ЦЕЛЬ — ЦВЕТНОЙ КРУГ ВНИЗУ",5)
 elseif op=="bite"then if rod then rod.bite=true mix:chime()end
 elseif op=="catch"then
 reel(true)
@@ -11605,7 +11654,7 @@ t.Text=msg t.TextColor3=Color3.fromHex(color)t.Parent=g g.Parent=q
 end
 local function prompt(q,action,object,hold)
 local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object pr.HoldDuration=hold or .3
-pr.Style=Enum.ProximityPromptStyle.Custom pr.MaxActivationDistance=7 pr.RequiresLineOfSight=false pr.Parent=q
+pr.MaxActivationDistance=10 pr.RequiresLineOfSight=false pr.Parent=q
 return pr
 end
 for _,s in ipairs(spots)do
@@ -11825,147 +11874,9 @@ end
 return Shine
 
 end)() end
-MODS.Water=function(game,script,require) return (function()
-
-local Water={}
-local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-local M=Enum.Material
-local WALL=4.2
-Water.WALL=WALL
-Water.RIVER=-6
-local function up4(v)return math.ceil(v/4-1e-4)*4 end
-Water.up4=up4
-function Water.level(y)
-local s=y-.4
-local base=math.floor(s/4+1e-4)*4
-if s-base<.01 then return s end
-if base+4>y+2.9 then s=base end
-return s
-end
-function Water.pour(x0,x1,z0,z1,s,deep,inside)
-local base=math.ceil(s/4-1e-4)*4-4
-local top=(s-base)/4
-local nx,nz=(x1-x0)/4+2,(z1-z0)/4+2
-local mat,occ={},{}
-for a=1,nx do
-mat[a],occ[a]={},{}
-for y=1,deep+1 do
-mat[a][y],occ[a][y]={},{}
-for c=1,nz do
-local rim=a==1 or a==nx or c==1 or c==nz
-local o=y>deep and top or rim and 0 or 1
-if o>0 and inside and not inside(x0-6+a*4,z0-6+c*4,rim)then o=0 end
-mat[a][y][c]=o>0 and M.Water or M.Air occ[a][y][c]=o
-end
-end
-end
-workspace.Terrain:WriteVoxels(Region3.new(V(x0-4,base-deep*4,z0-4),V(x1+4,base+4,z1+4)),4,mat,occ)
-return base-deep*4
-end
-function Water.around(part,X0,X1,Z0,Z1,x0,x1,z0,z1,y,t,color,mat,o,each)
-local function strip(a,b,c,d)if b-a>.05 and d-c>.05 then local p=part(C((a+b)/2,y-t/2,(c+d)/2),b-a,t,d-c,color,mat,o)if each then each(p)end end end
-strip(X0,X1,Z0,z0)strip(X0,X1,z1,Z1)strip(X0,x0,z0,z1)strip(x1,X1,z0,z1)
-end
-function Water.pool(T,q)
-local part,glow=T.part,T.glow
-local x0,x1,z0,z1,deck,s=q.x0,q.x1,q.z0,q.z1,q.deck,q.s
-local bottom=Water.pour(x0,x1,z0,z1,s,q.deep or 1)
-local floor=bottom+.4
-local mx,mz,w,d=(x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0
-local tile,shell=q.tile or 0x8FDDE4,q.shell or 0x6E7378
-local low=q.low or bottom-4.3 
-local head=q.head or deck-1.1 
-local wl=q.wall or WALL
-part(C(mx,(low+floor)/2,mz),w+wl*2,floor-low,d+wl*2,shell,M.Concrete)
-for _,k in ipairs({-1,1})do
-part(C(mx+k*(w/2+wl/2),(floor+head)/2,mz),wl,head-floor,d+wl*2,shell,M.Concrete)
-part(C(mx,(floor+head)/2,mz+k*(d/2+wl/2)),w,head-floor,wl,shell,M.Concrete)
-end
-local ground=part(C(mx,floor+.05,mz),w,.1,d,tile,M.CeramicTiles,{soft=true})
-ground.Name="PoolFloor"ground:SetAttribute("Surface",s)ground:SetAttribute("Deck",deck)ground:SetAttribute("Shell",wl)
-local th=deck-.04-floor
-for _,k in ipairs({-1,1})do
-part(C(mx+k*(w/2-.1),floor+th/2,mz),.24,th,d,tile,M.CeramicTiles,{soft=true})part(C(mx,floor+th/2,mz+k*(d/2-.1)),w,th,.24,tile,M.CeramicTiles,{soft=true})
-part(C(mx+k*(w/2-.26),s-.1,mz),.1,1,d-.4,0x1F6F8C,M.CeramicTiles,{ghost=true,soft=true})part(C(mx,s-.1,mz+k*(d/2-.26)),w-.4,1,.1,0x1F6F8C,M.CeramicTiles,{ghost=true,soft=true})
-end
-local rc,rm=q.rim or 0xF1EEE7,q.rimMat or M.Marble
-for _,k in ipairs({-1,1})do
-part(C(mx+k*(w/2+.65),deck+.08,mz),1.4,.32,d+2.7,rc,rm)part(C(mx,deck+.08,mz+k*(d/2+.65)),w,.32,1.4,rc,rm)
-end
-local n=math.max(2,math.floor((deck-floor)/1.3)-1)
-local f=q.steps=="x0"and C(x0,0,z0+3.6)*A(0,-math.pi/2,0)or q.steps=="z0"and C(x0+3.6,0,z0)*A(0,math.pi,0)or C(x0+3.6,0,z1) 
-for i=1,n do local h=deck-floor-i*(deck-floor)/(n+1)part(f*C(0,floor+h/2,-.24-(i-.5)*1.5),6,h,1.52,0xF1EEE7,M.CeramicTiles)end
-for _,k in ipairs({-1,1})do
-local r=f*C(k*2.7,deck,0)
-part(r*C(0,1.5,.8),.16,3,.16,0xDDE3E8,M.Metal,{ghost=true,refl=.3})part(r*C(0,.6,-2.6),.16,4.2,.16,0xDDE3E8,M.Metal,{ghost=true,refl=.3})
-part(r*C(0,2.88,-.9)*A(.09,0,0),.16,.16,3.5,0xDDE3E8,M.Metal,{ghost=true,refl=.3})
-end
-local long=w>=d
-local L=long and w or d
-local count=math.max(1,math.floor(L/22+.5))
-for i=1,count do
-local o=(i-.5)/count-.5
-for _,k in ipairs({-1,1})do
-local l=part(long and C(mx+o*w,s-2.3,mz+k*(d/2-.28))or C(mx+k*(w/2-.28),s-2.3,mz+o*d),long and 1.5 or .14,.9,long and .14 or 1.5,0xE9FBFF,M.SmoothPlastic,{ghost=true,soft=true})T.night(l,0xBFF6FF)
-end
-local c=part(C(long and mx+o*w or mx,s-2.4,long and mz or mz+o*d),.2,.2,.2,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true})
-T.night(T.point(c,0x8FEFFF,math.min(26,(long and d or w)+8),1.5))
-end
-return bottom
-end
-Water.lakes={{772,-490,374,269},{538,-627,296,286}}
-function Water.world(R,players,rootOf,tell)
-local T=workspace.Terrain
-T.WaterColor=Color3.fromRGB(44,132,148)T.WaterTransparency=.72 T.WaterReflectance=.62 T.WaterWaveSize=.08 T.WaterWaveSpeed=7
-local X=R.origin
-local function river(x0,x1,z0,z1) 
-for x=x0,x1-1,512 do for z=z0,z1-1,512 do
-local a,b=math.min(x+512,x1),math.min(z+512,z1)
-T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),M.Water)
-end end
-end
-river(-4664,-2932,-1572,4524)
-local b=R.beach
-if b then 
-local z0,z1,x1=up4(b[2]+4),math.floor((b[4]-4)/4)*4,up4(b[1]+272)
-river(2932,4664,-1572,z0)river(2932,4664,z1,4524)river(x1,4664,z0,z1)
-else river(2932,4664,-1572,4524)end
-task.wait()
-for _,l in ipairs(Water.lakes)do 
-for z=up4(l[2]-l[4]),l[2]+l[4]-4,4 do
-local k=1-((z+2-l[2])/l[4])^2
-if k>0 then local h=math.floor(l[3]*math.sqrt(k)/4)*4 if h>=8 then T:FillBlock(C(X+l[1],-2,z+2),V(h*2,4,4),M.Water)end end
-end
-end
-local wet={}
-task.spawn(function()
-while true do
-task.wait(.5)
-for _,p in ipairs(players())do
-local root,h=rootOf(p)
-local pos=root and root.Position
-local x=pos and pos.X-X
-local inside=pos and h and h.Health>0 and p:GetAttribute("OnFoot")and not root.Anchored and pos.Y<-2.6 and pos.Y>-30 and math.abs(x)>2938
-and not(b and x>b[1]and x<b[3]+8 and pos.Z>b[2]and pos.Z<b[4])
-wet[p]=inside and(wet[p]or 0)+.5 or nil
-if inside and wet[p]>=6 then
-wet[p]=nil
-root.AssemblyLinearVelocity=Vector3.zero
-root.CFrame=C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
-tell(p,"ВАС ВЫТАЩИЛИ НА НАБЕРЕЖНУЮ")
-end
-end
-for p in pairs(wet)do if not p.Parent then wet[p]=nil end end
-end
-end)
-end
-return Water
-
-end)() end
 MODS.Villa=function(game,script,require) return (function()
 
 local Villa={}
-local Water=require(script.Parent:WaitForChild("Water"))
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
 local M=Enum.Material
@@ -12124,18 +12035,14 @@ for i=0,3 do T.disc(at(-.3,1+i*1.15,-.05),1.1,2.9,0x17181A,M.SmoothPlastic)end
 end
 local stop=drive(part(at(2.9,5.3,.8),5.3*S,10.6,.6,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true}))stop:SetAttribute("CarOnly",true)
 model.Parent=workspace
-local T0,glow0=T,glow
-local T=T0.outside()local glow=T.glow 
 local X0,Z0=f.base.Position.X,f.base.Position.Z
 local L=f.land 
 local x0,z0,x1,z1=L[1],L[2],L[3],L[4]
 local zc,zw=(z0+z1)/2,z1-z0
 local function g(x,y,z,r)return C(x,y,z)*A(0,r or 0,0)end 
 local yard=x0+290 
-local px0=Water.up4(at(0,0,-16.15).Position.X+29)local px1=px0+28
-local pz0=Water.up4(at(6.8,0,0).Position.Z+13)local pz1=pz0+68
-Water.around(part,x0,yard,z0,z1,px0,px1,pz0,pz1,-.1,6,0x8B8B81,M.Concrete,nil,drive)
-Water.around(part,x0+.5,yard-.5,z0+1,z1-1,px0,px1,pz0,pz1,.01,.14,0x5D8A45,M.Grass,{soft=true},drive)
+drive(part(g((x0+yard)/2,-3.1,zc),yard-x0,6,zw,0x8B8B81,M.Concrete))
+drive(part(g((x0+yard)/2,-.06,zc),yard-x0-1,.14,zw-2,0x5D8A45,M.Grass,{soft=true}))
 local fx0=x0+14
 local gz=f.gate.Position.Z 
 local house=f.gate.Position.X
@@ -12182,7 +12089,7 @@ local block=part(g(fx+.6,7,gz),1.6,14,gw,0xFFFFFF,nil,{alpha=1,soft=true})block.
 local wd=part(g(fx-.5,5,wz),.4,9.6,7,BRONZE,M.Metal)glow(g(fx-.75,5,wz),.1,9,.3,0xFFE2B4)part(g(fx-.8,4.8,wz-2.4),.3,2.6,.3,0xC9A66A,M.Metal,{ghost=true,refl=.2})
 part(g(fx,11.4,wz),1.8,3.2,9,STONE,M.Limestone)local plate=part(g(fx-1,11.4,wz)*A(0,pi/2,0),7.6,2,.2,0x14171B,M.Metal,{ghost=true})T.sign(plate,Enum.NormalId.Front,"ВХОД",0xFFE2B4)
 local inner=part(g(fx+.6,5,wz),.4,9.6,7,BRONZE,M.Metal)
-local brass=part(g(fx-1.3,5.6,wz+5.9)*A(0,pi/2,0),1.9,2,.12,0xB08C52,M.Metal,{ghost=true})local bt=T.sign(brass,Enum.NormalId.Front,f.title.."\n"..K.money(f.price),0x2A2118,Enum.Font.GothamBold)bt.Parent.LightInfluence=1 bt.Parent.Brightness=1 bt.Parent.MaxDistance=60
+local ring=T.disc(g(fx-6,.2,wz),.12,5,0x5AFF96,M.Neon,{alpha=.4,ghost=true,soft=true})T.board(ring,"🏠  "..f.title.."  •  "..K.money(f.price),0x78FFAA,{w=230,h=50,y=6,far=300})
 local leave=T.prompt(inner,"Выйти на набережную",f.title,{key=Enum.KeyCode.E,dist=9})
 for _,q in ipairs({{z0+1,1},{z1-1,-1}})do
 for i=0,12 do local x=fx+14+i*26 local low=x>yard and(x-yard)*.055 or 0 drive(part(g(x,4.2-low,q[1]),26,9,1.2,WHITE,M.Plaster))part(g(x,8.9-low,q[1]),26,.4,1.8,DARK,M.Metal,{ghost=true,soft=true})if x<yard-10 then part(g(x,3.4,q[1]+q[2]*2.6),25,6.8,3,0x3F6B38,M.LeafyGrass,{soft=true})end end
@@ -12205,14 +12112,11 @@ for i=0,2 do T.ball(top*A(0,i*2.1,0)*C(0,-.4,-.9),1,0x6B4A2A,M.Wood,{ghost=true,
 end
 local pk=0
 for _,q in ipairs({{42,gz-24},{74,gz-26},{42,gz+44},{78,gz+58},{52,z1-22},{100,z1-20},{58,z0+30},{64,z0+74},{104,z0+88},{240,z0+20},{170,z1-24},{170,z1-88},{250,z0+92},{252,z1-28}})do pk+=1 palm(x0+q[1],q[2],20+pk*3%9,pk)end
-local fx1,fz1=Water.up4(x0+62),Water.up4(z1-58)
-local fo=C(fx1,0,fz1)
-Water.pour(fx1-4,fx1+4,fz1-4,fz1+4,1.2,1)
-for i=0,7 do local q=fo*A(0,i*pi/4,0)part(q*C(0,.85,-9),9.7,1.9,5.4,0xE3DDD0,M.Marble)part(q*C(0,1.9,-7),6.2,.3,1.5,0xF4F0E6,M.Marble)end
-T.disc(fo*C(0,.12,0),.2,14,0x7FCFD8,M.CeramicTiles)T.disc(fo*C(0,2.2,0),4.6,1.5,0xE3DDD0,M.Marble)T.disc(fo*C(0,4.5,0),.5,5,0xE3DDD0,M.Marble)
-local jet=T.disc(fo*C(0,4.9,0),.3,1,0xE3DDD0,M.Marble,{ghost=true})local e=Instance.new("ParticleEmitter")e.Texture="rbxasset://textures/particles/smoke_main.dds"e.Color=ColorSequence.new(Color3.fromRGB(215,240,250))e.Rate=36 e.Lifetime=NumberRange.new(.7,1)e.Speed=NumberRange.new(9,12)e.SpreadAngle=Vector2.new(16,16)e.Acceleration=V(0,-26,0)e.EmissionDirection=Enum.NormalId.Right
+local fo=g(x0+62,0,z1-58)
+T.disc(fo*C(0,.9,0),1.8,22,0xE3DDD0,M.Marble)T.disc(fo*C(0,1.7,0),.4,20,0x3FC4DC,M.Glass,{alpha=.25,ghost=true})T.disc(fo*C(0,2.4,0),1.2,8,0xE3DDD0,M.Marble)T.disc(fo*C(0,4,0),3,1.6,0xE3DDD0,M.Marble)
+local jet=T.disc(fo*C(0,5.4,0),.5,5,0xE3DDD0,M.Marble)local e=Instance.new("ParticleEmitter")e.Texture="rbxasset://textures/particles/smoke_main.dds"e.Color=ColorSequence.new(Color3.fromRGB(215,240,250))e.Rate=36 e.Lifetime=NumberRange.new(.7,1)e.Speed=NumberRange.new(9,12)e.SpreadAngle=Vector2.new(16,16)e.Acceleration=V(0,-26,0)e.EmissionDirection=Enum.NormalId.Right
 e.Size=NumberSequence.new(.5,.9)e.Transparency=NumberSequence.new(.4,1)e.Parent=jet
-T.night(T.point(part(fo*C(0,.8,3.4),.2,.2,.2,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true}),0x8FEFFF,16,1.2))
+local fl=T.disc(fo*C(0,1.95,0),.1,16,0x7FE9F5,M.Neon,{alpha=.75,ghost=true,soft=true})T.point(fl,0x8FEFFF,20,1)
 do
 local t=g(x0+176,0,z0+52)
 part(t*C(0,.1,0),104,.12,56,0x2F6F8F,M.SmoothPlastic,{soft=true})part(t*C(0,.17,0),78,.06,36,0x2B5B9C,M.SmoothPlastic,{ghost=true,soft=true})
@@ -12241,9 +12145,12 @@ end
 local dx0=at(0,0,-16.15).Position.X 
 local deckZ0,deckZ1=at(6.8,0,0).Position.Z,at(-20.39,0,0).Position.Z
 slab(-.71,-18.7,6.8,-6.38,-.02,.6,0xB98F63,M.WoodPlanks)
-Water.around(part,dx0,yard-6,deckZ0-4,deckZ1+4,px0,px1,pz0,pz1,.6,.76,0xB98F63,M.WoodPlanks)
-local pcz=(pz0+pz1)/2
-Water.pool(T,{x0=px0,x1=px1,z0=pz0,z1=pz1,deck=.6,s=0,deep=1,steps="x0",shell=0x8B8B81})
+part(g((dx0+yard-6)/2,.22,(deckZ0+deckZ1)/2),yard-6-dx0,.76,deckZ1-deckZ0+8,0xB98F63,M.WoodPlanks)
+local pcx,pcz=dx0+44,(deckZ0+deckZ1)/2-6
+local pw,pl=26,64
+for _,q in ipairs({-1,1})do part(g(pcx+q*(pw/2+.7),.95,pcz),1.4,.9,pl+2.8,q>0 and 0xBFE3EA or 0xF1EEE7,q>0 and M.Glass or M.Marble,{alpha=q>0 and .45 or 0})part(g(pcx,.95,pcz+q*(pl/2+.7)),pw+2.8,.9,1.4,0xF1EEE7,M.Marble)end
+local water=part(g(pcx,.9,pcz),pw,.7,pl,0x2FC6DE,M.Glass,{alpha=.18,ghost=true,soft=true})T.face(water,Enum.NormalId.Top,0x58E4F5,24,2)glow(g(pcx,.62,pcz),pw,.06,pl,0x1FA5C0,{alpha=.4})
+for i=0,3 do part(g(pcx-pw/2+1.4,1.05,pcz-pl/2+6+i*2.2),2.6,.12,.5,0xF1EEE7,M.Marble,{ghost=true,soft=true})end
 local function lounger(c,color)
 part(c*C(0,1,0),2.8,.5,6.2,0xF7F4EC,M.Fabric)part(c*C(0,2,2.7)*A(-.75,0,0),2.8,.45,3,0xF7F4EC,M.Fabric)part(c*C(0,.45,.3),2.9,.5,7,0x7A5638,M.Wood)part(c*C(0,1.35,1.4),2.8,.2,1.4,color,M.Fabric,{ghost=true,soft=true})
 seat(T,c*C(0,1.5,.4))
@@ -12272,6 +12179,9 @@ local sand=part(g((yard-6+x1)/2,-drop/2-2.2,zc)*A(0,0,-ang),len/math.cos(ang),5,
 local function onSand(x)return -(x-(yard-6))/len*drop+.35 end
 for i=0,5 do local z=zc-22+i*2 part(g(yard-6+i*.9,.2-i*.35,deckZ0+10),2.2,.35,10,0xB98F63,M.WoodPlanks)end
 for i=1,9 do local x=yard+8+(i*37)%70 T.part(g(x,onSand(x)-.7,z0+18+(i*83)%(zw-36),i),16+i%4*5,2.2,11+i%3*4,SAND,M.Sand,{shape=Enum.PartType.Ball,soft=true,ghost=true})end
+local shore=yard-6+len*(6/drop) 
+glow(g(shore-1,-5.7,zc),1.4,.1,zw-3,0xF6FCFF,{alpha=.35})glow(g(shore+5,-5.85,zc),.8,.08,zw-3,0xF6FCFF,{alpha=.55})
+part(g((shore+x1)/2+20,-5.95,zc),x1-shore+44,.1,zw,0x49C9D6,M.Glass,{alpha=.45,ghost=true,soft=true})
 for i=0,3 do local x=yard+34 local c=g(x,onSand(x)-.2,zc-40+i*24,-pi/2)lounger(c,({0xE8705A,0x4FA7B5,0xF0B84A,0x7C6BD0})[i+1])if i%2==0 then umbrella(g(x-1,onSand(x)-.2,zc-28+i*24),i==0 and 0xE8705A or 0xF0B84A,6.4)end end
 local vb=g(yard+30,0,z1-52)
 for _,q in ipairs({-1,1})do T.disc(vb*C(q*17,2.4,0),11,.5,0xF7F4EC,M.Metal)end part(vb*C(0,5.6,0),34,3,.1,0xF7F4EC,M.Fabric,{alpha=.45,soft=true})T.ball(vb*C(6,-1,7),1.6,0xF0B84A,M.SmoothPlastic,{ghost=true})
@@ -12286,28 +12196,17 @@ part(b*C(0,3.3,-3.6)*A(.5,0,0),6.6,2.4,.16,0x9FD4E0,M.Glass,{alpha=.45})for _,x 
 end
 local function rail(xa,ya,xb,yb)local ax=xa~=xb local c=at((xa+xb)/2,u,(ya+yb)/2,ax and 0 or pi/2)local w=(ax and math.abs(xb-xa)or math.abs(yb-ya))*S part(c*C(0,1.9,0),w,3.6,.16,0xBFE3EA,M.Glass,{alpha=.7,soft=true})part(c*C(0,3.8,0),w,.2,.35,DARK,M.Metal,{ghost=true})glow(c*C(0,.1,0),w,.12,.2,0xFFE2B4)end
 rail(-20.3,-16.05,-12.9,-16.05)rail(-20.3,-16.05,-20.3,-2.8)rail(-20.3,-2.8,-12.9,-2.8)
-do 
-local c0=at(-17.2,u,-12.2).Position
-local hx,hz=Water.up4(c0.X)-4,Water.up4(c0.Z)-4
-local roof=c0.Y local top_=roof+4
-Water.pour(hx,hx+8,hz,hz+8,17.4,0)
-Water.around(part,hx-3.4,hx+11.4,hz-3.4,hz+11.4,hx,hx+8,hz,hz+8,top_,4,0x7A5638,M.WoodPlanks)
-part(C(hx+4,roof+.3,hz+4),8,.6,8,0x8FDDE4,M.CeramicTiles)
-for _,q in ipairs({-1,1})do part(C(hx+4+q*3.9,roof+2.2,hz+4),.24,3.5,8,0x8FDDE4,M.CeramicTiles,{soft=true})part(C(hx+4,roof+2.2,hz+4+q*3.9),8,3.5,.24,0x8FDDE4,M.CeramicTiles,{soft=true})part(C(hx+4+q*3.2,roof+1.5,hz+4),1.4,2,7.4,0xE9F4F4,M.CeramicTiles)end
-for i=1,3 do part(C(hx-3.4-(i-.5)*1.5,roof+(4-i)/2,hz+4),1.5,4-i,7,0x7A5638,M.WoodPlanks)end
-T.night(T.point(part(C(hx+4,roof+2.4,hz+4),.2,.2,.2,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true}),0x8FEFFF,16,1.4))
-end
+T.disc(at(-18.4,u+1.2,-13.9),2.4,10,0x7A5638,M.Wood)T.disc(at(-18.4,u+2.45,-13.9),.12,8.6,0x4FE0E8,M.Neon,{alpha=.35,ghost=true,soft=true})T.disc(at(-18.4,u+2.4,-13.9),.3,8.8,0x2FC6DE,M.Glass,{alpha=.3,ghost=true})
 T.sofa(at(-17.6,u,-6,SO),11,0xE9E3D6,M.Fabric)T.sofa(at(-19.4,u,-8,E),8,0xE9E3D6,M.Fabric)T.disc(at(-17.4,u+.8,-7.8),.3,4.4,0xA97C50,M.Wood)seat(T,at(-17.6,u+1.75,-6.1,SO))seat(T,at(-19.3,u+1.75,-8,E))
 for _,x in ipairs({-20,-14.6})do for _,y in ipairs({-9.6,-4})do part(at(x,u+5.4,y),.5,10.8,.5,WHITE,M.Metal,{ghost=true})end end for i=0,8 do part(at(-17.3,u+10.9,-9.6+i*.7),5.9*S,.6,.3,0x9A6E46,M.Wood,{ghost=true})end
 T.bush(at(-13.6,u,-14.9),1.1,0x2B2F34)T.bush(at(-13.6,u,-3.8),1.1,0x2B2F34)
 local function furnish()
-local T,glow=T0,glow0
 local function rug(x,y,w,d,h,color)part(at(x,h+.1,y),w,.1,d,color,M.Carpet,{ghost=true,soft=true})end
 local function art(x,h,y,r,k)put(T,k or "art2",at(x,h,y,r),k=="art1"and 1.5 or 1.1,{free=true})end
 local function basin(x,h,y,r,w)local c=at(x,h,y,r)part(c*C(0,1.5,0),w,2.4,2.2,OAK,M.Wood)part(c*C(0,2.9,0),w+.2,.4,2.4,0xF4F2ED,M.Marble)T.disc(c*C(0,3.4,-.1),.7,1.9,0xFFFFFF,M.SmoothPlastic,{refl=.1})part(c*C(0,3.8,.9),.2,1.2,.2,DARK,M.Metal,{ghost=true})local m=part(c*C(0,6.6,1.1),w,4.4,.12,0xDCE8EE,M.Glass,{refl=.6,ghost=true})glow(m.CFrame*C(0,2.3,0),w,.12,.14,0xFFF1DC)end
 local function wc(x,h,y,r)local c=at(x,h,y,r)part(c*C(0,1,-.4),1.5,1.4,2.2,0xFFFFFF,M.SmoothPlastic)T.disc(c*C(0,1.75,-.5),.2,1.9,0xFFFFFF,M.SmoothPlastic)part(c*C(0,2.5,.9),1.9,3.6,.7,0xFFFFFF,M.SmoothPlastic)end
 local function shower(x,h,y,r,w,dp)local c=at(x,h,y,r)part(c*C(0,.12,0),w,.24,dp,0xD8D2C6,M.Slate)part(c*C(w/2,4.6,0),.14,9,dp,0xBFE3EA,M.Glass,{alpha=.7,soft=true})part(c*C(0,8.8,dp/2-1.6),1.8,.14,1.8,DARK,M.Metal,{ghost=true})part(c*C(0,6,dp/2-.2),.16,5.6,.16,DARK,M.Metal,{ghost=true})end
-local function tub(x,h,y,r)local c=at(x,h,y,r)part(c*C(0,1.2,0),8,2.4,4,0xFFFFFF,M.SmoothPlastic,{refl=.06})part(c*C(0,2.38,0),7.2,.1,3.2,0xBFEFF4,M.SmoothPlastic,{alpha=.35,refl=.18,ghost=true})part(c*C(3.4,3.4,0),.2,2,.2,DARK,M.Metal,{ghost=true})end
+local function tub(x,h,y,r)local c=at(x,h,y,r)part(c*C(0,1.2,0),8,2.4,4,0xFFFFFF,M.SmoothPlastic,{refl=.06})part(c*C(0,2.38,0),7.2,.1,3.2,0x6FD6E6,M.Glass,{alpha=.2,ghost=true})part(c*C(3.4,3.4,0),.2,2,.2,DARK,M.Metal,{ghost=true})end
 local function shelf(x,h,y,r,w)local c=at(x,h,y,r)part(c*C(0,4.6,.5),w,9.2,.2,0x3B2C20,M.Wood)for k=0,4 do part(c*C(0,.3+k*2.2,0),w,.2,1.2,0x6B4A32,M.Wood)if k<4 then glow(c*C(0,2.3+k*2.2,.35),w-.4,.08,.08,0xFFD9A0)for i=0,math.floor(w/1.5)-1 do part(c*C(-w/2+1+i*1.5,1.25+k*2.2,0),.9+(i*7+k)%3*.2,1.5+(i+k)%2*.3,.9,({0xE9E3D6,0x2C6E7C,0xC9A66A,0x7A3A2C,0x1E2125})[(i*3+k)%5+1],M.SmoothPlastic,{ghost=true,soft=true})end end end end
 local function bed(x,h,y,r,k)put(T,"bed",at(x,h,y,r),k or 1.05)for _,q in ipairs({-1,1})do local c=at(x,h,y,r)*C(q*5.6,0,3.8)put(T,"night",c,.95)local l=glow(c*C(0,2.6,0),.3,.3,.3,0xFFD9A8)T.point(l,0xFFCF98,11,.8)end end
 local GF=.06
@@ -12360,7 +12259,7 @@ T.disc(at(-1.6,3.2,-2.1),6.4,3,0xE3E6E8,M.Metal)part(at(-3.9,2,-2.3),6,4,2.4,0xF
 local u0=UP
 art(-1.15,u0+6.4,-16.9,W,"art2")
 rug(-4.7,-14.6,22,17,u0,0xE6DFD1)put(T,"sofaD",at(-4.4,u0,-13.1,SO),.78,{free=true})part(at(-4.6,u0+1.4,-12.2),17,2.8,4,0xFFFFFF,nil,{alpha=1,soft=true})for _,x in ipairs({-5.4,-4.4,-3.4})do seat(T,at(x,u0+1.9,-12.6,SO))end
-put(T,"coffee",at(-4.6,u0,-15.4),1.2)put(T,"piano",at(-4.7,u0,-17.3,pi*1.25),1.1)seat(T,at(-3.9,u0+1.4,-16.6,pi*1.25))put(T,"tree1",at(-7.9,u0,-18),1)
+put(T,"coffee",at(-4.6,u0,-15.4),1.2)put(T,"piano",at(-7.1,u0,-16.9,pi*1.25),1.1)seat(T,at(-6.3,u0+1.4,-16.2,pi*1.25))put(T,"tree1",at(-1.4,u0,-17.8),1.1)
 shelf(-3.05,u0,-10.1,SO,15)put(T,"sculpt",at(-7.8,u0,-5.9),.75)put(T,"lounge",at(-5.6,u0,-6.1,N),1.1)put(T,"lounge",at(-4,u0,-6.1,N),1.1)
 rug(1.6,-7.9,15,15,u0,0xD9CDB8)bed(.85,u0,-8.3,E,1.05)part(at(-.66,u0+5.2,-8.3),.4,9,11,0x9A6E46,M.Wood)art(-.55,u0+6,-8.3,E,"art1")
 put(T,"lounge",at(5.4,u0,-6.3,pi*1.8),1.15)put(T,"lounge",at(4.2,u0,-6,N),1.15)put(T,"tv",at(6.2,u0+1.2,-8.7,W),.8,{top=5})put(T,"tree2",at(6.1,u0,-5.7),1.1)
@@ -12389,8 +12288,6 @@ local pi=math.pi
 local M=Enum.Material
 local Villa=require(script.Parent:WaitForChild("Villa"))
 Estate.Villa=Villa
-local Water=require(script.Parent:WaitForChild("Water"))
-Estate.Water=Water
 local function hex(h)return typeof(h)=="Color3"and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)end
 Estate.hex=hex
 Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7}
@@ -12457,7 +12354,6 @@ function T.ball(cf,d,color,mat,o)return T.part(cf,d,d,d,color,mat,with(o,"shape"
 function T.glow(cf,x,y,z,color,o)local n=o and table.clone(o)or{}n.ghost=true n.soft=true return T.part(cf,x,y,z,color,M.Neon,n)end
 function T.point(p,color,range,bright)local l=Instance.new("PointLight")l.Color=hex(color)l.Range=range l.Brightness=bright l.Shadows=false l.Parent=p return l end
 function T.face(p,face,color,range,bright,angle)local l=Instance.new("SurfaceLight")l.Face=face l.Color=hex(color)l.Range=range l.Brightness=bright l.Angle=angle or 120 l.Shadows=false l.Parent=p return l end
-function T.night(p,color)p:SetAttribute("Night",hex(color or 0)==hex(0)and 0 or color)if p:IsA("Light")then p.Enabled=false else p.Material=M.SmoothPlastic end game:GetService("CollectionService"):AddTag(p,"NYDNight")return p end
 function T.sign(p,face,text,color,font,bright)
 local g=Instance.new("SurfaceGui")g.Face=face g.LightInfluence=0 g.Brightness=bright or 1.7
 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=36
@@ -12468,18 +12364,21 @@ return t
 end
 function T.prompt(p,action,object,o)
 local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object or ""pr.HoldDuration=o and o.hold or .25
-pr.Style=Enum.ProximityPromptStyle.Custom pr.MaxActivationDistance=math.min(o and o.dist or 7,7)pr.RequiresLineOfSight=false
+pr.MaxActivationDistance=o and o.dist or 9 pr.RequiresLineOfSight=false
 if o and o.key then pr.KeyboardKeyCode=o.key end
 if o and o.offset then pr.UIOffset=o.offset end
 pr.Parent=p
 return pr
 end
-function T.outside()
-local O=setmetatable({},{__index=T})
-function O.glow(cf,x,y,z,color,o)return T.night(T.glow(cf,x,y,z,color,o),color)end
-function O.point(p,color,range,bright)return T.night(T.point(p,color,range*.8,bright*.7))end
-function O.face(p,face,color,range,bright,angle)return T.night(T.face(p,face,color,range*.8,bright*.6,angle))end
-return O
+function T.board(p,text,color,o) 
+local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(o and o.w or 220,o and o.h or 46)bb.StudsOffset=V(0,o and o.y or 6,0)
+bb.MaxDistance=o and o.far or 240 bb.AlwaysOnTop=true bb.LightInfluence=0
+local t=Instance.new("TextLabel")t.Size=UDim2.fromScale(1,1)t.BackgroundColor3=hex(0x0E1614)t.BackgroundTransparency=.2
+t.TextColor3=hex(color)t.Font=Enum.Font.GothamBlack t.TextScaled=true t.Text=text t.Parent=bb
+local c=Instance.new("UICorner")c.CornerRadius=UDim.new(0,12)c.Parent=t
+local pad=Instance.new("UIPadding")pad.PaddingLeft=UDim.new(0,10)pad.PaddingRight=UDim.new(0,10)pad.PaddingTop=UDim.new(0,8)pad.PaddingBottom=UDim.new(0,8)pad.Parent=t
+bb.Parent=p
+return t
 end
 local GOLD=0xD6A84A
 function T.chandelier(cf,r,rows,metal)
@@ -12729,7 +12628,7 @@ local PORTAL={
 local function buildPortal(f,tier,price)
 local S=PORTAL[tier]
 local model=Instance.new("Model")model.Name="NYDPortal_"..f.id
-local T=tools(model).outside()
+local T=tools(model)
 local part,glow=T.part,T.glow
 local cf=f.door
 local function at(x,y,z)return cf*C(x,y,z)end
@@ -12738,7 +12637,7 @@ local grand=tier>=4
 part(at(0,h/2,0),w,h,.7,S.frame[1],S.frame[2])
 local door
 part(at(0,5.6,-.42),10.2,11.2,.3,S.door[1],M.Metal)
-T.night(part(at(0,5.2,-.56),8.6,9.8,.08,0x6B5B46,nil,{alpha=.45,ghost=true,soft=true}),0xB98F5C) 
+glow(at(0,5.2,-.56),8.6,9.8,.08,S.door[2],{alpha=.28})
 for _,q in ipairs({-1,1})do
 local d=part(at(q*2.25,5.1,-.72),4.2,9.8,.22,0xBFD8E6,M.Glass,{alpha=.55,refl=.15})door=door or d
 for _,x in ipairs({-2,2})do part(at(q*2.25+x,5.1,-.76),.32,10,.34,S.trim,M.Metal,{ghost=true})end
@@ -12784,17 +12683,19 @@ for i=1,4 do for _,q in ipairs({-1,1})do
 local y=h+7-i*1.5
 part(at(q*(i*2.6),y/2+h/2+1.4,-.1),.5,y-h+6,.7,S.trim,M.Metal,{ghost=true,refl=.15})
 end end
-part(at(0,h+6,-.1),.9,9,.9,S.trim,M.Metal,{ghost=true,refl=.15})T.night(T.ball(at(0,h+11,-.1),1.7,0xFFE2A6,nil,{ghost=true}),0xFFE2A6)
+part(at(0,h+6,-.1),.9,9,.9,S.trim,M.Metal,{ghost=true,refl=.15})T.ball(at(0,h+11,-.1),1.7,0xFFE2A6,M.Neon,{ghost=true})
 local wash=glow(at(0,h+1.4,-1),w-4,.14,.14,0xFFD890)T.face(wash,Enum.NormalId.Top,0xFFCF80,20,2)
 end
-local brass=part(at(5.55,5.4,-.62),1.5,1.9,.1,0xB08C52,M.Metal,{ghost=true})local plate=T.sign(brass,Enum.NormalId.Front,f.title..(price>0 and "\n"..money(price)or ""),0x2A2118,Enum.Font.GothamBold)plate.Parent.LightInfluence=1 plate.Parent.Brightness=1 plate.Parent.MaxDistance=60
+local ring=T.disc(at(0,.24,-6.2),.12,5,0x5AFF96,M.Neon,{alpha=.4,ghost=true,soft=true})
+T.board(ring,"🏠  "..f.title..(price>0 and "  •  "..money(price)or ""),0x78FFAA,{w=230,h=50,y=6})
 local g=Estate.gate(f)
 part(g*C(0,6.4,0),18,12.8,.6,S.frame[1],S.frame[2])
 part(g*C(0,5.4,-.36),15,10.8,.2,0x14171A,M.Metal)
 for k=0,8 do part(g*C(0,.8+k*1.12,-.5),14.2,.9,.16,tier>=5 and 0x8D7440 or 0x59616A,M.Metal,{ghost=true})end
 for _,q in ipairs({-1,1})do
 for k=0,4 do part(g*C(q*7.5,1+k*2,-.55),.7,1,.24,k%2==0 and 0xFFC428 or 0x181818,M.SmoothPlastic,{ghost=true})end
-glow(g*C(q*7.5,11.7,-.7),.7,.5,.4,0xFFE2B4)
+local lamp=glow(g*C(q*7.5,11.7,-.7),.7,.5,.4,0x6BFF9E)
+if q==1 then T.point(lamp,0x6BFF9E,12,.7)end
 end
 local head=part(g*C(0,12.2,-.5),14,1.7,.3,0x0F1418,M.Metal,{ghost=true})
 T.sign(head,Enum.NormalId.Front,"P   ПАРКИНГ ЖИТЕЛЕЙ",0xFFFFFF)
@@ -13028,13 +12929,9 @@ local g=part(at(s.x,H-.3,s.z),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true})T.
 end
 elseif f.wing then
 part(at(56,.03,0),47,.06,39.6,0xDCDAD6,M.Marble,{ghost=true,soft=true})
-local bx,by,bz=base.Position.X,base.Position.Y,base.Position.Z
-local x0_,z0_=Water.up4(bx+45),Water.up4(bz-13)local x1_,z1_=x0_+24,z0_+12
-local top_=by+5.5
-Water.pool(T,{x0=x0_,x1=x1_,z0=z0_,z1=z1_,deck=top_,s=by+4.9,deep=1,head=top_-.3,low=by-.9,shell=0x23262C,steps="x0",rim=0x15181D,rimMat=M.Slate,tile=0x7FD0E6})
-Water.around(part,x0_-4.3,x1_+4.3,z0_-4.3,z1_+4.3,x0_,x1_,z0_,z1_,top_,.4,0x2B2E34,M.Slate)
-for i=1,4 do part(C(x0_-4.3-(i-.5)*1.5,by+(5-i)*.55,(z0_+z1_)/2),1.5,(5-i)*1.1,10,0x2B2E34,M.Slate)T.glow(C(x0_-4.3-i*1.5-.04,by+(5-i)*1.1-.14,(z0_+z1_)/2),.08,.1,9.6,S.mark)end
-for _,q in ipairs({-1,1})do part(at(37.6,.9,-4+q*11),5.4,.6,2.4,0xF5F5F0,M.Fabric)part(at(35.2,1.7,-4+q*11)*A(0,0,.6),2,.5,2.4,0xF5F5F0,M.Fabric)end
+local water=part(at(60,.2,-4),26,.3,15,0x28AADC,M.Glass,{alpha=.25,ghost=true,soft=true})T.face(water,Enum.NormalId.Top,0x50C8FF,18,1.6)
+for _,z in ipairs({-12,4})do part(at(60,.35,z),28,.7,1,0xEBEBE8,M.Marble)end for _,x in ipairs({46.5,73.5})do part(at(x,.35,-4),1,.7,15,0xEBEBE8,M.Marble)end
+for i=-1,1 do part(at(40,.9,-4+i*5.4),5.4,.6,2.4,0xF5F5F0,M.Fabric)part(at(37.6,1.7,-4+i*5.4)*A(0,0,.6),2,.5,2.4,0xF5F5F0,M.Fabric)end
 part(at(64,2,14),18,4,3,0x17181C,M.Marble,{refl=.1})part(at(64,4.15,14),18.6,.3,3.6,0x2B2E34,M.Marble)glow(at(64,.4,12.4),17,.16,.12,S.mark)
 part(at(64,7,19.3),17,7.4,1,0x1A1614,M.Wood)for r=0,1 do glow(at(64,4.4+r*2.9,18.7),16,.12,.12,S.mark)for i=0,12 do T.disc(at(56.6+i*1.2,5.3+r*2.9,18.6),1.5,.46,({0x7A2E22,0x2F6B45,0xC79A3C,0xDDE6EE})[(i*3+r)%4+1],M.Glass,{ghost=true,soft=true})end end
 for i=-2,2 do put(T,"stool",at(64+i*3,0,10.8)*A(0,pi,0),1.1,{free=true})end
@@ -13045,23 +12942,18 @@ local TD=Estate.TERRACE
 local z0=-21.6
 local zc=z0-TD/2
 local deck=tier==3 and{0x6A4C38,M.WoodPlanks}or tier==4 and{0xD9CDB8,M.Limestone}or tier==5 and{0x232327,M.Slate}or{0xEDE7DC,M.Marble}
-local bx,by,bz=base.Position.X,base.Position.Y,base.Position.Z
-local wx0=Water.up4(bx+(f.wing and 20 or 4))local wx1=wx0+(f.wing and 44 or 20)
-local wz0=Water.up4(bz+z0-TD+4.5)local wz1=wz0+12
-local X0,X1,Z0,Z1=bx+mid-wide/2,bx+mid+wide/2,bz+z0-TD,bz+z0
-Water.around(part,X0,X1,Z0,Z1,wx0,wx1,wz0,wz1,by,1.2,deck[1],deck[2])
-part(at(gate,-.6,-20.8),12,1.18,1.7,0x24262B,M.Metal) 
-part(C((X0+X1)/2,by-1.9,(wz1+4.2+Z1-1)/2),wide-4,1.6,Z1-1-wz1-4.2,0x4A4D52,M.Concrete)part(C((X0+2+wx0-4.2)/2,by-1.9,(Z0+5+wz1+4.2)/2),wx0-4.2-X0-2,1.6,wz1+4.2-Z0-5,0x4A4D52,M.Concrete)
-Water.pool(T,{x0=wx0,x1=wx1,z0=wz0,z1=wz1,deck=by,s=Water.level(by),deep=1,steps="z1",rim=tier==3 and 0x2B2F36 or tier==5 and 0x15151A or 0xF6F2EA,rimMat=tier==3 and M.Slate or M.Marble,
-tile=({0x8FDDE4,0x8FDDE4,0x7FD0E6,0x9FE3DF,0x86D3DC,0xA9E9EA})[tier]})
+part(at(mid,-.6,zc),wide,1.2,TD,deck[1],deck[2])part(at(mid,-1.9,zc+3),wide-4,1.6,TD-8,0x4A4D52,M.Concrete)
 for x=-28,x1-4,14 do part(at(x,-7.6,z0-5)*A(.62,0,0),1.2,1.2,14,0x3A3D42,M.Metal,{ghost=true})end 
 local function rail(cf,w)
 part(cf*C(0,1.9,0),w,3.4,.22,0xBFE0EE,M.Glass,{alpha=.72,soft=true})part(cf*C(0,3.75,0),w,.25,.4,S.trim[1]==0x58CCF6 and 0xB8C0C8 or S.trim[1],M.Metal,{ghost=true})glow(cf*C(0,.15,.25),w,.14,.14,S.mark)
 part(cf*C(0,11,0),w,15,.4,0xFFFFFF,nil,{alpha=1,soft=true})
 end
 rail(at(mid,0,z0-TD+.3),wide)rail(at(-31.8,0,zc)*A(0,pi/2,0),TD)rail(at(x1-.2,0,zc)*A(0,-pi/2,0),TD)
-local pz=wz1-bz
-for i=0,f.wing and 3 or 1 do local q=at(wx0-bx+11+i*9.6,0,pz+3.6)*A(0,pi/2,0)part(q*C(0,.9,0),2.6,.6,6,0xF7F4EC,M.Fabric)part(q*C(0,1.9,2.4)*A(-.7,0,0),2.6,.5,2.6,0xF7F4EC,M.Fabric)part(q*C(0,.35,.4),2.8,.5,7,0x5B4030,M.Wood)end
+local px,pw=f.wing and 42 or 18,f.wing and 46 or 22
+local pz=z0-TD+9.4
+part(at(px,.35,pz+6.2),pw+2,.7,1,deck[1],deck[2])for _,q in ipairs({-1,1})do part(at(px+q*(pw/2+.5),.35,pz),1,.7,13.4,deck[1],deck[2])end part(at(px,.35,pz-6.2),pw+2,.7,1,0xBFE0EE,M.Glass,{alpha=.5})
+local water=part(at(px,.38,pz),pw,.5,11.6,0x2FB4E4,M.Glass,{alpha=.22,ghost=true,soft=true})T.face(water,Enum.NormalId.Top,0x4CC6FF,20,2.2)glow(at(px,.06,pz),pw,.08,11.6,0x1F8FC4,{alpha=.35})
+for i=0,f.wing and 4 or 1 do local x=px-pw/2+4+i*8.6 part(at(x,.9,pz+10),2.6,.6,6,0xF7F4EC,M.Fabric)part(at(x,1.9,pz+12.4)*A(-.7,0,0),2.6,.5,2.6,0xF7F4EC,M.Fabric)part(at(x,.35,pz+10.4),2.8,.5,7,0x5B4030,M.Wood)end
 local fx,fz=-20,z0-TD+13
 T.disc(at(fx,.7,fz),1.4,5.6,0x2A2C30,M.Slate)T.disc(at(fx,1.42,fz),.12,4.2,0xFF8A2A,M.Neon,{ghost=true,soft=true})
 local fire=part(at(fx,1.7,fz),2.4,.4,2.4,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true})
@@ -13073,7 +12965,7 @@ for i=0,math.floor(wide/7)do
 local x=-30+i*7
 if x<x1-2 then T.ball(at(x,10.4-math.abs((i%4)-2)*.5,z0-TD/2),.45,0xFFE2B0,M.Neon,{ghost=true,soft=true})if i%3==1 then local g=T.ball(at(x,10,z0-TD/2),.1,0xFFE2B0,M.Neon,{ghost=true,soft=true})T.point(g,0xFFD9A0,20,.8)end end
 end
-for _,x in ipairs({-30.5,f.wing and 14 or 1,x1-1.5})do part(at(x,5.4,z0-TD/2),.3,10.8,.3,0x33363B,M.Metal,{ghost=true})end part(at(mid,10.9,z0-TD/2),wide-2,.06,.06,0x1A1A1C,M.Metal,{ghost=true,soft=true})
+for _,x in ipairs({-30.5,mid,x1-1.5})do part(at(x,5.4,z0-TD/2),.3,10.8,.3,0x33363B,M.Metal,{ghost=true})end part(at(mid,10.9,z0-TD/2),wide-2,.06,.06,0x1A1A1C,M.Metal,{ghost=true,soft=true})
 local sign=part(at(gate,12.7,gz-.3),11,1.1,.12,0x101317,M.Metal,{ghost=true})T.sign(sign,Enum.NormalId.Back,"ТЕРРАСА",0xFFFFFF)
 end
 end
@@ -13108,9 +13000,8 @@ part(at(q*(8+w/2),.6,-D1/2),w,.8,.9,S.frame[1],S.frame[2])
 end
 part(at(0,H-2,-D1/2),16,4,.35,0xB9D4E4,M.Glass,{alpha=.6})part(at(0,H-4,-D1/2),16,.5,.9,S.frame[1],S.frame[2])
 local stop=part(at(0,6,-D1/2),15,11,.6,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true})stop:SetAttribute("CarOnly",true) 
-local inner=glow local Out=T.outside()local glow=Out.glow 
 glow(at(0,H+.1,-D1/2-10.4),W1+4,.25,.25,S.mark)glow(at(0,H+2.1,-D1/2-10.6),W1+4,.25,.25,S.mark)
-local board=part(at(0,H+6,-D1/2-6),86,8,1,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal)T.sign(board,Enum.NormalId.Front,d.name,S.text,S.font,1.6)Out.face(board,Enum.NormalId.Front,S.mark,20,1)
+local board=part(at(0,H+6,-D1/2-6),86,8,1,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal)T.sign(board,Enum.NormalId.Front,d.name,S.text,S.font,2.6)T.face(board,Enum.NormalId.Front,S.mark,26,1.4)
 for _,x in ipairs({-30,30})do part(at(x,H+3,-D1/2-5),1,4,1,0x2B2E33,M.Metal)end
 for _,q in ipairs({-1,1})do for i=0,2 do local x=q*(22+i*22)if lux then T.column(at(x,.5,-D1/2-9),H-.6,2.6,0xF6F1E7,M.Marble,GOLD)else part(at(x,H/2,-D1/2-9),1.6,H,1.6,S.frame[1],S.frame[2])if black then glow(at(x,H/2,-D1/2-9.9),.25,H-2,.12,S.mark)end end end end
 local totem=at(-74,0,-98)
@@ -13118,15 +13009,15 @@ part(totem*C(0,13,0),9,26,2.4,black and 0x0E0F12 or lux and 0x17130E or 0x23262B
 for _,face in ipairs({Enum.NormalId.Front,Enum.NormalId.Back,Enum.NormalId.Left,Enum.NormalId.Right})do if face==Enum.NormalId.Front or face==Enum.NormalId.Back then T.sign(part(totem*C(0,19,face==Enum.NormalId.Front and -1.3 or 1.3),8,7,.1,0x101216,M.Metal,{ghost=true}),face,string.gsub(d.name," ","\n"),S.text,S.font,2.4)end end
 glow(totem*C(-4.6,13,0),.25,25,2.6,S.mark)glow(totem*C(4.6,13,0),.25,25,2.6,S.mark)
 local sub=part(totem*C(0,8.5,-1.3),8,4,.1,0x101216,M.Metal,{ghost=true})T.sign(sub,Enum.NormalId.Front,"АВТО\nСАЛОН",0xFFFFFF,Enum.Font.GothamBold)
-part(at(0,.12,-78),12,.12,60,lux and 0x6B1020 or black and 0x1A1C20 or 0x4C5055,M.Carpet,{ghost=true,soft=true})for _,q in ipairs({-1,1})do if lux then part(at(q*6.2,.14,-78),.3,.14,60,S.mark,M.Metal,{ghost=true,soft=true})else glow(at(q*6.2,.14,-78),.3,.14,60,S.mark)end end
+local ring=T.disc(at(0,.6,-D1/2-6),.12,8,S.mark,M.Neon,{alpha=.45,ghost=true,soft=true})T.board(ring,"🚗  "..d.name,S.text,{w=260,h=52,y=9,far=420})
+part(at(0,.12,-78),12,.12,60,lux and 0x6B1020 or black and 0x1A1C20 or 0x4C5055,M.Carpet,{ghost=true,soft=true})for _,q in ipairs({-1,1})do(lux and part or glow)(at(q*6.2,.14,-78),.3,.14,60,S.mark,lux and M.Metal or nil,{ghost=true,soft=true})end
 for i=0,3 do for _,q in ipairs({-1,1})do if not put(T,"tree2",at(q*11,.1,-56-i*14),1.25)then T.bush(at(q*11,0,-56-i*14),1.1)end end end
 local stock=Estate.stock(Motors,d.class)
 for i,x in ipairs({-42,42})do
-T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1})T.night(T.disc(at(x,.3,-80),.4,23,S.mark,nil,{ghost=true,soft=true}),S.mark)
+T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1})T.disc(at(x,.3,-80),.4,23,S.mark,M.Neon,{ghost=true,soft=true})
 local m=stock[#stock-(i-1)]if m then local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true})p:SetAttribute("Car",m)p:SetAttribute("Out",true)end
 end
-for _,q in ipairs({-1,1})do for i=0,1 do local l=at(q*(64+i*0),0,-60-i*36)part(l*C(0,8,0),.6,16,.6,S.frame[1],S.frame[2])local g=glow(l*C(0,16,0),3,.5,1.4,S.light)Out.point(g,S.light,34,1.2)end end
-glow=inner
+for _,q in ipairs({-1,1})do for i=0,1 do local l=at(q*(64+i*0),0,-60-i*36)part(l*C(0,8,0),.6,16,.6,S.frame[1],S.frame[2])local g=glow(l*C(0,16,0),3,.5,1.4,S.light)T.point(g,S.light,34,1.2)end end
 for i=-2,2 do glow(at(i*26,H-.4,0),.5,.2,D1-10,S.light)end
 if lux then for _,q in ipairs({{-36,0},{0,-2},{36,0}})do T.chandelier(at(q[1],H-4.4,q[2]),4.6,3)end
 elseif black then for i=0,5 do for j=0,2 do local c=at(-60+i*24,H-.8,-30+j*28)for k=0,5 do local a=k*pi/3 glow(c*C(math.sin(a)*5,0,math.cos(a)*5)*A(0,a,0),5.6,.16,.24,k%3==0 and S.mark or S.light)end end end
@@ -13298,7 +13189,6 @@ end
 end
 end
 end)
-task.spawn(function()local ok,err=pcall(Water.world,R,c.players,c.rootOf,note)if not ok then warn("[NYD] water: "..tostring(err))end end)
 for _,f in ipairs(R.flats)do
 local tier=Estate.tier[f.id]or 1
 PRICES[f.id]=f.price
@@ -13437,13 +13327,13 @@ local h=Instance.new("Part")h.Name="NYDMyCar"h.Anchored=true h.CanCollide=false 
 local m=Motors[i]
 local name=(m.title or m.name).." "..(m.series or "")
 local function pr(action,key,off,fn)
-local q=Instance.new("ProximityPrompt")q.ActionText=action q.ObjectText=name q.HoldDuration=.2 q.Style=Enum.ProximityPromptStyle.Custom q.MaxActivationDistance=7 q.RequiresLineOfSight=false q.KeyboardKeyCode=key q.UIOffset=off q.Parent=h
+local q=Instance.new("ProximityPrompt")q.ActionText=action q.ObjectText=name q.HoldDuration=.2 q.MaxActivationDistance=9 q.RequiresLineOfSight=false q.KeyboardKeyCode=key q.UIOffset=off q.Exclusivity=Enum.ProximityPromptExclusivity.OneGlobally q.Parent=h
 TRIG(q):Connect(fn)
 end
 pr("Выехать",Enum.KeyCode.E,Vector2.new(0,-38),function()E.veil(true,name)task.delay(5,function()E.veil(false)end)net:FireServer("drive",m.id)end)
 pr("Тюнинг",Enum.KeyCode.F,Vector2.new(0,38),function()E.veil(true,"СТУДИЯ")task.delay(4,function()E.veil(false)end)net:FireServer("tune",m.id)end)
 local d=Instance.new("Part")d.Anchored=true d.CanCollide=true d.CanQuery=false d.CanTouch=false d.Transparency=1 d.Size=V(7,4.4,17)d.CFrame=cf*C(0,2.2,0)d.Parent=h
-local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(200,40)bb.StudsOffset=V(0,5.2,0)bb.MaxDistance=20 bb.LightInfluence=0 bb.Parent=h
+local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(200,40)bb.StudsOffset=V(0,5.2,0)bb.MaxDistance=46 bb.LightInfluence=0 bb.Parent=h
 local t=Instance.new("TextLabel")t.Size=UDim2.fromScale(1,1)t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextSize=17 t.TextColor3=Color3.new(1,1,1)t.TextStrokeTransparency=.5 t.Text=name.."\n"..m.top.." км/ч"t.Parent=bb
 s.holder=h
 end
@@ -13891,387 +13781,6 @@ G.radio=M
 return M
 end
 return Radio
-
-end)() end
-MODS.Prompts=function(game,script,require) return (function()
-
-local Prompts={NEAR=14,CARD=7}
-local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-local INK,PAPER,DIM,WARM=Color3.fromRGB(14,18,24),Color3.fromRGB(246,248,250),Color3.fromRGB(164,178,192),Color3.fromRGB(255,214,150)
-local FOOT={home=true,arms=true,style=true,jump=true,fish=true} 
-local DRIVE={shop=8,fence=8,race=7}
-function Prompts.client(c)
-local G,R,player,input,street=c.G,c.R,c.player,c.input,c.street
-local Service=game:GetService("ProximityPromptService")
-local Tags=game:GetService("CollectionService")
-local P={live={},rows={},count=0}
-local gui=Instance.new("BillboardGui")gui.Name="NYDPrompt"gui.AlwaysOnTop=true gui.LightInfluence=0 gui.ResetOnSpawn=false gui.Active=true gui.Enabled=false
-gui.StudsOffsetWorldSpace=V(0,1,0)gui.MaxDistance=60 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=player:WaitForChild("PlayerGui")
-local size=Instance.new("UIScale")size.Parent=gui
-local function round(o,r)local u=Instance.new("UICorner")u.CornerRadius=UDim.new(0,r)u.Parent=o end
-local function row(i)
-local b=Instance.new("TextButton")b.Name="Row"..i b.Text=""b.AutoButtonColor=false b.BorderSizePixel=0 b.BackgroundColor3=INK b.BackgroundTransparency=.16 b.Selectable=false b.ClipsDescendants=true
-b.Position=UDim2.fromOffset(0,(i-1)*54)b.Size=UDim2.new(1,0,0,48)b.Visible=false b.Parent=gui round(b,14)
-local edge=Instance.new("UIStroke")edge.Color=Color3.new(1,1,1)edge.Transparency=.86 edge.Thickness=1 edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border edge.Parent=b
-local fill=Instance.new("Frame")fill.BorderSizePixel=0 fill.BackgroundColor3=WARM fill.BackgroundTransparency=.72 fill.Size=UDim2.fromScale(0,1)fill.Parent=b round(fill,14)
-local key=Instance.new("TextLabel")key.BackgroundColor3=PAPER key.BackgroundTransparency=.88 key.BorderSizePixel=0 key.Position=UDim2.fromOffset(8,8)key.Size=UDim2.fromOffset(32,32)key.ZIndex=2
-key.Font=Enum.Font.GothamBold key.TextSize=16 key.TextColor3=PAPER key.Text=""key.Parent=b round(key,9)
-local dot=Instance.new("Frame")dot.AnchorPoint=Vector2.new(.5,.5)dot.Position=UDim2.fromScale(.5,.5)dot.Size=UDim2.fromOffset(12,12)dot.BackgroundColor3=PAPER dot.BorderSizePixel=0 dot.ZIndex=2 dot.Parent=key round(dot,6)
-local function text(y,h,s,color,font)local t=Instance.new("TextLabel")t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(50,y)t.Size=UDim2.new(1,-60,0,h)t.Font=font t.TextSize=s t.TextColor3=color t.TextXAlignment=Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd t.ZIndex=2 t.Parent=b return t end
-local r={b=b,fill=fill,key=key,dot=dot,action=text(7,19,15,PAPER,Enum.Font.GothamBold),object=text(26,15,11,DIM,Enum.Font.GothamMedium)}
-b.InputBegan:Connect(function(io)
-local t=io.UserInputType
-local q=r.prompt
-if q and q.ClickablePrompt and(t==Enum.UserInputType.Touch or t==Enum.UserInputType.MouseButton1)then
-q:InputHoldBegin()
-r.since=os.clock()r.down=io
-if q.HoldDuration<=.6 then r.down=nil task.delay(q.HoldDuration+.08,function()q:InputHoldEnd()if r.prompt==q then r.since=nil end end)end
-end
-end)
-b.InputEnded:Connect(function(io)if r.down==io and r.prompt then r.down=nil r.since=nil r.prompt:InputHoldEnd()end end)
-return r
-end
-for i=1,3 do P.rows[i]=row(i)end
-local NAMES={ButtonX="X",ButtonY="Y",ButtonA="A",ButtonB="B",DPadUp="↑",DPadDown="↓",DPadLeft="←",DPadRight="→",Return="⏎",LeftShift="⇧",Space="␣"}
-local function place(q)
-local p=q.Parent
-if not p then return end
-if p:IsA("Attachment")then return p.WorldPosition elseif p:IsA("BasePart")then return p.Position elseif p:IsA("Model")then return p:GetPivot().Position end
-end
-local function here()
-if street.on then local ch=player.Character local r=ch and ch:FindFirstChild("HumanoidRootPart")if r then return r.Position,r.CFrame.LookVector end end
-local v=c.car()return V(v.x,v.y or 0,v.z),V(math.sin(v.yaw),0,-math.cos(v.yaw))
-end
-local function draw()
-local pos=here()
-local best,bd
-for q in pairs(P.live)do
-local at=q.Parent and place(q)
-if not at then P.live[q]=nil else local d=(at-pos).Magnitude if not bd or d<bd then best,bd=at,d P.host=q.Parent end end
-end
-local list={}
-if best and street.on and not street.menu then for q,how in pairs(P.live)do if(place(q)-best).Magnitude<2.6 then list[#list+1]={q=q,how=how}end end end
-table.sort(list,function(a,b)if a.q.UIOffset.Y~=b.q.UIOffset.Y then return a.q.UIOffset.Y<b.q.UIOffset.Y end return a.q.ActionText<b.q.ActionText end)
-local w=150
-P.count=math.min(#list,3)
-for i,r in ipairs(P.rows)do
-local e=list[i]
-if r.prompt~=(e and e.q)then r.prompt=e and e.q r.since=nil r.down=nil r.fill.Size=UDim2.fromScale(0,1)end
-r.b.Visible=e~=nil
-if e then
-local q,how=e.q,e.how
-r.action.Text=q.ActionText r.object.Text=q.ObjectText
-r.action.Position=UDim2.fromOffset(50,q.ObjectText==""and 14 or 7)
-local touch=how==Enum.ProximityPromptInputType.Touch
-local k=how==Enum.ProximityPromptInputType.Gamepad and q.GamepadKeyCode or q.KeyboardKeyCode
-r.dot.Visible=touch r.key.Text=touch and ""or NAMES[k.Name]or#k.Name==1 and k.Name or string.sub(k.Name,1,3)
-w=math.max(w,math.min(300,74+math.max((utf8.len(q.ActionText)or 0)*9.4,(utf8.len(q.ObjectText)or 0)*6.9)))
-end
-end
-gui.Enabled=P.count>0
-if P.count>0 then gui.Adornee=P.host:IsA("Attachment")and P.host or P.host gui.Size=UDim2.fromOffset(w,P.count*54)end
-return P.count
-end
-function P.show(q,how)
-if q.Style~=Enum.ProximityPromptStyle.Custom then q.Style=Enum.ProximityPromptStyle.Custom end
-P.live[q]=how or Enum.ProximityPromptInputType.Touch
-draw()
-end
-function P.hide(q)P.live[q]=nil draw()end
-Service.PromptShown:Connect(P.show)
-Service.PromptHidden:Connect(P.hide)
-Service.PromptButtonHoldBegan:Connect(function(q)for _,r in ipairs(P.rows)do if r.prompt==q then r.since=os.clock()end end end)
-Service.PromptButtonHoldEnded:Connect(function(q)for _,r in ipairs(P.rows)do if r.prompt==q then r.since=nil end end end)
-local world=Instance.new("Folder")world.Name="NYDHints"
-local function ring(r)
-local p=Instance.new("Part")p.Name="Ring"p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Size=V(r*2,.05,r*2)
-local s=Instance.new("SurfaceGui")s.Face=Enum.NormalId.Top s.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud s.PixelsPerStud=22 s.LightInfluence=.35 s.Brightness=1 s.MaxDistance=140 s.Enabled=false s.Parent=p
-local f=Instance.new("Frame")f.AnchorPoint=Vector2.new(.5,.5)f.Position=UDim2.fromScale(.5,.5)f.Size=UDim2.new(1,-10,1,-10)f.BackgroundTransparency=1 f.Parent=s local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f
-local k=Instance.new("UIStroke")k.Thickness=2.4 k.Color=Color3.fromRGB(250,240,222)k.Transparency=1 k.Parent=f
-p.Parent=world
-local o={p=p,s=s,k=k,a=0}
-function o.set(at,alpha,color) 
-if alpha>.01 then
-if at and o.at~=at then o.at=at p.CFrame=C(at)end
-if color and o.color~=color then o.color=color k.Color=color end
-if math.abs(alpha-o.a)>.02 then o.a=alpha k.Transparency=1-alpha*.7 end
-if not s.Enabled then s.Enabled=true end
-elseif s.Enabled then s.Enabled=false o.a=0 end
-end
-return o
-end
-local door,gate,goal=ring(2.6),ring(7),ring(5)
-P.door,P.gate,P.goal=door,gate,goal
-local host=Instance.new("Part")host.Name="Goal"host.Anchored=true host.CanCollide=false host.CanQuery=false host.CanTouch=false host.Transparency=1 host.Size=V(.2,.2,.2)host.Parent=world
-local a0,a1=Instance.new("Attachment"),Instance.new("Attachment")a0.Parent=host a1.Position=V(0,78,0)a1.Parent=host
-local beam=Instance.new("Beam")beam.Attachment0=a0 beam.Attachment1=a1 beam.FaceCamera=true beam.Segments=1 beam.Width0=1.5 beam.Width1=1.1 beam.LightEmission=.45 beam.LightInfluence=0 beam.Brightness=1 beam.Enabled=false beam.Parent=host
-P.beam=beam
-local level=-1
-local function shine(k) 
-local n=math.floor(k*10+.5)
-if n==level then return end
-level=n
-beam.Enabled=n>0
-if n>0 then local t=1-n/10*.55 beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,t),NumberSequenceKeypoint.new(.45,1-(1-t)*.6),NumberSequenceKeypoint.new(1,1)})end
-end
-function P.target(at,color) 
-P.at=at
-if at then
-P.color=color
-host.CFrame=C(at+V(0,.3,0))beam.Color=ColorSequence.new(color or WARM)
-else shine(0)goal.set(nil,0)end
-end
-world.Parent=workspace
-local spots={}
-for _,s in ipairs(R.extra or{})do if FOOT[s.kind]or DRIVE[s.kind]then spots[#spots+1]={p=s.p+V(0,.22,0),foot=FOOT[s.kind],drive=DRIVE[s.kind],s=s}end end
-P.spots=spots
-local function look(pos,dir)
-local on=street.on
-local best,bd
-local quiet=player:GetAttribute("InApartment")or player:GetAttribute("InParking")or player:GetAttribute("InStore")or not on and G.limbo
-if not quiet or quiet=="beach"and on then
-for _,s in ipairs(spots)do
-if on and s.foot or not on and s.drive then
-local dx,dz=s.p.X-pos.X,s.p.Z-pos.Z
-local d=math.sqrt(dx*dx+dz*dz)
-if d<(on and Prompts.NEAR or 34)and math.abs(s.p.Y-pos.Y)<9 and(not bd or d<bd)and(on or d<9 or(dx*dir.X+dz*dir.Z)/d>.8)then best,bd=s,d end
-end
-end
-if not on and G.estate then for _,g in ipairs(G.estate.gates)do
-local dx,dz=g.p.X-pos.X,g.p.Z-pos.Z local d=math.sqrt(dx*dx+dz*dz)
-if d<34 and(not bd or d<bd)and(d<9 or(dx*dir.X+dz*dir.Z)/d>.8)then best,bd=g,d end
-end end
-end
-local k=best and math.clamp(((on and Prompts.NEAR or 34)-bd)/(on and 6 or 14),0,1)or 0
-local at=best and(best.f and V(best.p.X,.24,best.p.Z)or best.p)
-door.set(at,on and k or 0)gate.set(at,on and 0 or k*.8)
-return best and k>0 and 1 or 0
-end
-local function lampSet(o,on)
-if o:IsA("Light")then o.Enabled=on
-elseif o:IsA("BasePart")then
-local h=o:GetAttribute("Night")or 0
-if not o:GetAttribute("Day")then o:SetAttribute("Day",o.Color)end
-o.Material=on and Enum.Material.Neon or Enum.Material.SmoothPlastic
-o.Color=on and h>0 and Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)or o:GetAttribute("Day")
-end
-end
-local lit
-Tags:GetInstanceAddedSignal("NYDNight"):Connect(function(o)if lit~=nil then lampSet(o,lit)end end)
-function P.lamps(on)lit=on for _,o in ipairs(Tags:GetTagged("NYDNight"))do lampSet(o,on)end end
-local slow=0
-function P.tick(dt)
-for _,r in ipairs(P.rows)do
-if r.prompt and r.since then r.fill.Size=UDim2.fromScale(math.clamp((os.clock()-r.since)/math.max(.05,r.prompt.HoldDuration),0,1),1)
-elseif r.prompt and r.fill.Size.X.Scale>0 then r.fill.Size=UDim2.fromScale(0,1)end
-end
-slow-=dt
-if slow>0 then return end
-slow=.1
-if(G.lightsOn==true)~=lit then P.lamps(G.lightsOn==true)end
-if next(P.live)or P.count>0 then
-draw()
-local cam=_G.NYDCAM() local vp=cam and cam.ViewportSize
-if vp and vp.Y>2 then size.Scale=math.clamp(math.min(vp.X,vp.Y)/760,.92,1.15)end
-end
-local pos,dir=here()
-P.hints=look(pos,dir)
-if P.at then
-local d=math.sqrt((P.at.X-pos.X)^2+(P.at.Z-pos.Z)^2)
-shine(math.clamp((d-22)/70,0,1))goal.set(P.at+V(0,.26,0),math.clamp((64-d)/30,0,1)*math.clamp((d-4)/8,0,1),P.color)
-end
-end
-G.prompts=P
-return P
-end
-return Prompts
-
-end)() end
-MODS.Radar=function(game,script,require) return (function()
-
-local Radar={}
-local V2,U=Vector2.new,UDim2.fromOffset
-local function rgb(h)return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)end
-local function frame(parent,x,y,w,h,color,alpha,z)
-local f=Instance.new("Frame")f.BorderSizePixel=0 f.Position=U(x,y)f.Size=U(w,h)f.BackgroundColor3=rgb(color)f.BackgroundTransparency=alpha or 0 f.ZIndex=z or 1 f.Parent=parent
-return f
-end
-local function poly(parent,pts,color,z,step)
-step=step or 1
-local lo,hi=1e9,-1e9
-for _,p in ipairs(pts)do lo=math.min(lo,p[2])hi=math.max(hi,p[2])end
-local n=0
-for y=lo,hi-step*.5,step do
-local m=math.min(y+step/2,hi-.01)
-local xs={}
-for i,p in ipairs(pts)do local q=pts[i%#pts+1]if(p[2]<=m)~=(q[2]<=m)then xs[#xs+1]=p[1]+(q[1]-p[1])*(m-p[2])/(q[2]-p[2])end end
-table.sort(xs)
-for i=1,#xs-1,2 do if xs[i+1]-xs[i]>.05 then n+=1 frame(parent,xs[i],y,xs[i+1]-xs[i],step+.9,color,0,z)end end
-end
-return n
-end
-Radar.poly=poly
-function Radar.arrow(parent,s,color,z)
-local f=Instance.new("Frame")f.Name="Arrow"f.BackgroundTransparency=1 f.AnchorPoint=V2(.5,.5)f.Size=U(s*1.3,s*1.3)f.ZIndex=z or 6 f.Parent=parent
-local c=s*.65
-local e=math.max(1.6,s*.085)
-local function shape(o)return{{c,c-s*.54-o*1.9},{c+s*.36+o*1.25,c+s*.42+o},{c+o*.1,c+s*.2+o*1.1},{c-s*.36-o*1.25,c+s*.42+o}}end
-local step=s>30 and 1.25 or 1
-poly(f,shape(e),0x0A0E14,1,step)poly(f,shape(0),color or 0xFFFFFF,2,step)
-return f
-end
-function Radar.fan(parent,len,z)
-local f=Instance.new("Frame")f.Name="View"f.BackgroundTransparency=1 f.AnchorPoint=V2(.5,.5)f.Size=U(len*2,len*2)f.ZIndex=z or 5 f.Parent=parent
-local n,wide=9,.46
-for i=1,n do
-local a=((i-.5)/n*2-1)*wide
-local r=frame(f,len+math.sin(a)*len/2,len-math.cos(a)*len/2,2*wide/n*len*1.15,len,0xCFEBFF,0,1)r.AnchorPoint=V2(.5,.5)r.Rotation=math.deg(a)
-local g=Instance.new("UIGradient")g.Rotation=90 g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.6,.78),NumberSequenceKeypoint.new(1,.5)})g.Parent=r
-end
-return f
-end
-local X0,Z0,X1,Z1=-3400,-1900,3700,4900
-local K=.2
-local TILE=800
-function Radar.new(G,R,map,pins)
-local M={}
-local view=frame(map,7,7,186,186,0x17455C,.12)view.Name="View"view.ClipsDescendants=true
-local sheet=frame(view,0,0,(X1-X0)*K,(Z1-Z0)*K,0x17455C,1)sheet.Name="Sheet"
-local zoomer=Instance.new("UIScale")zoomer.Parent=sheet
-local origin=R.origin
-local function px(x,z)return(x-origin-X0)*K,(z-Z0)*K end
-local function rect(parent,x0,z0,x1,z1,color,z)return frame(parent,(x0-X0)*K,(z0-Z0)*K,(x1-x0)*K,(z1-z0)*K,color,0,z)end
-rect(sheet,-2940,-1570,2936,4520,0x28323D,1)
-rect(sheet,-1500,-1360,1290,-34,0x2E6347,2)
-for _,l in ipairs({{772,-490,330,230},{538,-627,250,240}})do local f=rect(sheet,l[1]-l[3],l[2]-l[4],l[1]+l[3],l[2]+l[4],0x1C526C,3)local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f end
-for i,g in ipairs(R.greens)do local use=R.greenUse(i)if use~="parking"then rect(sheet,g[1],g[2],g[3],g[4],use=="dealer"and 0x6B5630 or use=="court"and 0x3C5A66 or 0x2E6347,3)end end
-for _,p in ipairs(R.piers)do rect(sheet,2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x4A5562,3)end
-if R.beach then local b=R.beach rect(sheet,b[1],b[2],b[1]+290,b[4],0x35704F,3)rect(sheet,b[1]+284,b[2],b[3],b[4],0xC9B27C,3)end
-local tiles={}
-local function tile(x,z,layer)
-local i,j=math.floor((x-X0)/TILE),math.floor((z-Z0)/TILE)
-local key=i*100+j
-local t=tiles[key]
-if not t then t={x=X0+(i+.5)*TILE,z=Z0+(j+.5)*TILE,on=false}for k=1,2 do local f=Instance.new("Frame")f.BackgroundTransparency=1 f.Size=UDim2.fromScale(1,1)f.ZIndex=k+3 f.Visible=false f.Parent=sheet t[k]=f end tiles[key]=t end
-return t[layer]
-end
-local count=0
-for _,b in ipairs(R.walls)do
-if b[5]<4 and b[3]>26 and b[4]>26 then rect(tile(b[1],b[2],1),b[1]-b[3]/2,b[2]-b[4]/2,b[1]+b[3]/2,b[2]+b[4]/2,b[6]>300 and 0x51606F or b[6]>130 and 0x445261 or 0x3A4653)count+=1 end
-end
-for _,e in ipairs(R.edges)do
-local w=e.curb*2*K
-local n=math.max(1,math.ceil(e.len/TILE))
-for i=1,n do
-local s=(i-.5)/n*e.len
-local x,z=e.a.x+e.dx*s,e.a.z+e.dz*s
-local a,b=px(x,z)
-local f=frame(tile(x-origin,z,2),a,b,e.len/n*K+(n>1 and .5 or w*.5),w,e.k==3 and 0xA9B4BE or 0x93A0AD)f.AnchorPoint=V2(.5,.5)f.Rotation=math.deg(math.atan2(e.dz,e.dx))count+=1
-end
-end
-M.count=count
-local way={}
-for i=1,10 do local f=frame(sheet,0,0,1,1,0xFFB03A,0,7)f.AnchorPoint=V2(.5,.5)f.Visible=false local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f way[i]=f end
-local top=frame(view,0,0,186,186,0,1,9)
-local CX,CY=93,88
-local L,Rr,T,B=12,174,32,143 
-local icons={}
-for i=1,12 do
-local f=frame(top,0,0,18,18,0x10161E,.05,2)f.AnchorPoint=V2(.5,.5)f.Visible=false local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f
-local t=Instance.new("TextLabel")t.BackgroundTransparency=1 t.Size=UDim2.fromScale(1,1)t.Font=Enum.Font.GothamBlack t.TextSize=12 t.ZIndex=2 t.Parent=f
-icons[i]={f=f,t=t}
-end
-local function badge(color,ink,draw)
-local f=frame(top,0,0,20,20,color,0,4)f.AnchorPoint=V2(.5,.5)f.Visible=false local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f
-local k=Instance.new("UIStroke")k.Thickness=1.6 k.Color=rgb(0x0A0E14)k.Parent=f
-draw(f,ink)return f
-end
-local home=badge(0x7CF0A8,0x0F2A1B,function(f,ink)poly(f,{{10,3.4},{16.6,10},{14.6,10},{14.6,15.6},{5.4,15.6},{5.4,10},{3.4,10}},ink,2,1)end)
-local goal=badge(0xFFB03A,0x2A1A05,function(f,ink)poly(f,{{6.4,4},{8,4},{8,4.6},{15,7.6},{8,10.6},{8,16},{6.4,16}},ink,2,1)end)
-local fan=Radar.fan(top,46,5)fan.Position=U(CX,CY)fan.Visible=false
-local arrow=Radar.arrow(top,27,0xFFFFFF,6)arrow.Position=U(CX,CY)
-local north=Instance.new("TextLabel")north.BackgroundColor3=rgb(0x0A0E14)north.BackgroundTransparency=.35 north.BorderSizePixel=0 north.Position=U(163,27)north.Size=U(17,17)north.Font=Enum.Font.GothamBlack north.Text="С"north.TextSize=12 north.TextColor3=rgb(0xFF8A5C)north.ZIndex=7 north.Parent=top
-do local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=north end
-frame(view,0,0,186,23,0x090D13,.32,10)frame(view,0,152,186,34,0x090D13,.32,10)
-M.arrow,M.fan,M.sheet,M.zoom,M.view=arrow,fan,sheet,.27,view
-function M.turn(yaw,lookYaw)arrow.Rotation=math.deg(yaw)fan.Visible=lookYaw~=nil if lookYaw then fan.Rotation=math.deg(lookYaw)end end
-local shownScale,lastX,lastZ
-local routeAt,routeTo=0,nil
-local function route(x,z,nav,scale)
-local pts=nav and G.life and G.life.trace and G.life.trace(x,z,nav.X,nav.Z)or{}
-for i,f in ipairs(way)do
-local p,q=pts[i],pts[i+1]
-f.Visible=q~=nil
-if q then
-local a,b=px(p[1],p[2])local c,d=px(q[1],q[2])
-local len=math.sqrt((c-a)^2+(d-b)^2)local w=4.6/scale
-f.Position=U((a+c)/2,(b+d)/2)f.Size=U(len+w,w)f.Rotation=math.deg(math.atan2(d-b,c-a))
-end
-end
-M.way=#pts
-end
-function M.update(x,z,speed,nav,aim,homeAt,dt)
-local want=speed and .27-.14*math.clamp((math.abs(speed)-25)/200,0,1)or .34 
-M.zoom+=(want-M.zoom)*math.min(1,(dt or .05)*1.6)
-local zoom=M.zoom
-local scale=zoom/K
-local rescaled=not shownScale or math.abs(scale-shownScale)>.006
-if rescaled then shownScale=scale zoomer.Scale=scale end
-scale=shownScale zoom=scale*K
-local a,b=px(x,z)
-sheet.Position=U(CX-a*scale,CY-b*scale)
-if rescaled or not lastX or(x-lastX)^2+(z-lastZ)^2>60^2 then
-lastX,lastZ=x,z
-local reach=TILE+100/zoom 
-for _,t in pairs(tiles)do
-local on=math.abs(t.x-(x-origin))<reach and math.abs(t.z-z)<reach
-if on~=t.on then t.on=on t[1].Visible=on t[2].Visible=on end
-end
-end
-local now=os.clock()
-if routeTo~=nav or now>routeAt then routeTo=nav routeAt=now+.6 route(x,z,nav,scale)end
-local list={}
-local rx,rz=100/zoom,72/zoom
-local close,near=42^2,nil
-for _,p in ipairs(pins)do
-local dx,dz=p.p.X-x,p.p.Z-z
-if math.abs(dx)<rx and math.abs(dz)<rz then
-local d=dx*dx+dz*dz
-list[#list+1]={d,p,dx,dz}if d<close then close,near=d,p end
-end
-end
-table.sort(list,function(q,w)return q[1]<w[1]end)
-for i,o in ipairs(icons)do
-local e=list[i]
-local on=e~=nil
-if on then
-local ix,iy=CX+e[3]*zoom,CY+e[4]*zoom
-on=ix>8 and ix<178 and iy>26 and iy<149 and(e[1]>(17/zoom)^2)
-if on then
-o.f.Position=U(ix,iy)
-if o.p~=e[2]then o.p=e[2]o.t.Text=e[2].icon o.t.TextColor3=rgb(e[2].emoji and 0xFFFFFF or 0x10161E)o.f.BackgroundColor3=rgb(e[2].emoji and 0x10161E or e[2].color)end
-end
-end
-if o.f.Visible~=on then o.f.Visible=on end
-end
-local function rim(f,at,hideNear)
-local on=at~=nil
-if on then
-local dx,dz=(at.X-x)*zoom,(at.Z-z)*zoom
-local k=1
-if CX+dx<L then k=math.min(k,(L-CX)/dx)elseif CX+dx>Rr then k=math.min(k,(Rr-CX)/dx)end
-if CY+dz<T then k=math.min(k,(T-CY)/dz)elseif CY+dz>B then k=math.min(k,(B-CY)/dz)end
-on=not(hideNear and dx*dx+dz*dz<15^2)
-f.Position=U(CX+dx*k,CY+dz*k)
-end
-if f.Visible~=on then f.Visible=on end
-end
-rim(home,homeAt,true)rim(goal,aim or nav)
-return near
-end
-return M
-end
-return Radar
 
 end)() end
 local function requirer(g)
@@ -15495,7 +15004,7 @@ hustle=function()return Atelier.hustle end,
 touch=function(p)local pr=profile[p]if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
 place=function(p,pos,yaw)carAt[p]=pos carBearing[p]=yaw carStamp[p]=os.clock()p:SetAttribute("CarPos",pos)end,
 prompt=function(part,action,object,key,hold,offset)
-local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object or ""pr.HoldDuration=hold or .3 pr.MaxActivationDistance=7 pr.Style=Enum.ProximityPromptStyle.Custom
+local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object or ""pr.HoldDuration=hold or .3 pr.MaxActivationDistance=10
 pr.RequiresLineOfSight=false pr.KeyboardKeyCode=key if offset then pr.UIOffset=offset end pr.Parent=part
 return pr
 end})
@@ -15554,7 +15063,7 @@ g.Parent=p
 end
 local function prompt(p,action,object)
 local pr=Instance.new("ProximityPrompt")pr.ActionText=action pr.ObjectText=object pr.HoldDuration=.3
-pr.Style=Enum.ProximityPromptStyle.Custom pr.MaxActivationDistance=7 pr.RequiresLineOfSight=false pr.Parent=p
+pr.MaxActivationDistance=7 pr.RequiresLineOfSight=false pr.Parent=p
 return pr
 end
 local function note(p,text)FIRE(footRemote,p,"note",text)end
@@ -15572,7 +15081,7 @@ local kiosk=stage(0,3.8,0,4.6,7.6,.6,rgb(53,61,73),M.Glass)
 sign(stage(0,4,-.37,4,1.3,.1,ink,M.Metal),Enum.NormalId.Front,"ПРИМЕРКА",gold)
 for _,q in ipairs({-1,1})do
 stage(q*5.8,1,-.38,6.1,2,2,rgb(184,173,149),M.Marble)
-stage(q*5.8,7.7,-.6,6,.1,.25,gold,M.Metal,true)
+stage(q*5.8,7.7,-.6,6,.1,.25,gold,M.Neon,true)
 for i=-1,1 do
 local x=q*5.8+i*1.93
 local col=Color3.fromHex(string.format("%06x",Atelier.styles[i+2+(q==1 and 1 or 0)].color))
@@ -15595,11 +15104,17 @@ part(doorCF*CFrame.new(0,5.2,0),Vector3.new(7.6,10.4,.6),rgb(28,28,30),M.Metal)
 local door=part(doorCF*CFrame.new(0,5,-.35),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
 local neon=part(doorCF*CFrame.new(0,12.3,-.7),Vector3.new(14,2,.3),rgb(20,10,10),M.Metal,{ghost=true})
 sign(neon,Enum.NormalId.Front,"LIBERTY ARMS",rgb(255,70,60))
-local glow=Instance.new("PointLight")glow.Color=rgb(255,150,110)glow.Range=12 glow.Brightness=.8 glow.Enabled=false glow.Parent=neon game:GetService("CollectionService"):AddTag(glow,"NYDNight") 
+local glow=Instance.new("PointLight")glow.Color=rgb(255,60,50)glow.Range=18 glow.Brightness=1.4 glow.Parent=neon
 for _,x in ipairs({-8,8})do
 part(doorCF*CFrame.new(x,5,-.4),Vector3.new(5,6,.2),rgb(150,180,200),M.Glass,{alpha=.5,ghost=true})
 for k=-2,2 do part(doorCF*CFrame.new(x+k,5,-.6),Vector3.new(.15,6.2,.15),rgb(30,30,32),M.Metal,{ghost=true})end
 end
+local ring=part(doorCF*CFrame.new(0,.08,-6)*CFrame.Angles(0,0,math.pi/2),Vector3.new(.15,6,6),rgb(255,80,70),M.Neon,{shape=Enum.PartType.Cylinder,alpha=.35,ghost=true})
+local bb=Instance.new("BillboardGui")bb.Size=UDim2.fromOffset(230,52)bb.StudsOffset=Vector3.new(0,6,0)bb.MaxDistance=260 bb.AlwaysOnTop=true
+local bt=Instance.new("TextLabel")bt.Size=UDim2.fromScale(1,1)bt.BackgroundColor3=rgb(26,12,12)bt.BackgroundTransparency=.2
+bt.TextColor3=rgb(255,120,100)bt.Font=Enum.Font.GothamBlack bt.TextScaled=true bt.Text="🔫  ОРУЖЕЙНЫЙ МАГАЗИН"bt.Parent=bb
+local corner=Instance.new("UICorner")corner.CornerRadius=UDim.new(0,12)corner.Parent=bt
+bb.Parent=ring
 local enter=prompt(door,"Войти","LIBERTY ARMS  •  оружие и броня")
 local W,D,H=40,26,13
 part(at(0,-.5,0),Vector3.new(W,1,D),rgb(120,118,112),M.Concrete)
@@ -15678,6 +15193,7 @@ local screen=Instance.new("SurfaceGui")screen.Face=Enum.NormalId.Front screen.Li
 local st=Instance.new("TextLabel")st.Size=UDim2.fromScale(1,1)st.BackgroundColor3=rgb(30,60,40)st.TextScaled=true st.Font=Enum.Font.GothamBold
 st.TextColor3=rgb(160,255,180)st.Text="КАТАЛОГ\nОРУЖИЯ"st.Parent=screen screen.Parent=terminal
 local cat=prompt(terminal,"Открыть каталог","LIBERTY ARMS")
+cat.MaxActivationDistance=8
 TRIG(cat):Connect(function(p)if p:GetAttribute("InStore")then FIRE(armsRemote,p,"catalog")end end)
 local inner=part(at(0,5,D/2-.15),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
 local leave=prompt(inner,"Выйти на улицу","LIBERTY ARMS")
@@ -15712,11 +15228,11 @@ local recess=Instance.new("Part")
 recess.Size=Vector3.new(5.3,8.35,6.1)recess.Material=Enum.Material.Concrete
 recess.Color=Color3.fromRGB(90,95,101)recess.Anchored=true
 recess.CFrame=door.CFrame*CFrame.new(0,.14,3.2)recess.Parent=roofs
-local sign=Instance.new("SurfaceGui")sign.Face=Enum.NormalId.Front sign.LightInfluence=1
-local t=Instance.new("TextLabel")t.Position=UDim2.fromScale(.24,.2)t.Size=UDim2.fromScale(.52,.075)t.BackgroundColor3=Color3.fromRGB(176,140,82)t.TextScaled=true
-t.Font=Enum.Font.GothamBold t.TextColor3=Color3.fromRGB(38,30,20)t.Text="НА КРЫШУ"t.Parent=sign sign.Parent=door
+local sign=Instance.new("SurfaceGui")sign.Face=Enum.NormalId.Front sign.LightInfluence=0
+local t=Instance.new("TextLabel")t.Size=UDim2.new(1,0,.22,0)t.BackgroundColor3=Color3.fromRGB(30,120,70)t.TextScaled=true
+t.Font=Enum.Font.GothamBold t.TextColor3=Color3.new(1,1,1)t.Text="НА КРЫШУ"t.Parent=sign sign.Parent=door
 local up=Instance.new("ProximityPrompt")up.ActionText="Подняться на крышу"up.ObjectText="Служебная лестница"
-up.Style=Enum.ProximityPromptStyle.Custom up.HoldDuration=.4 up.MaxActivationDistance=6 up.RequiresLineOfSight=false up.Parent=door
+up.HoldDuration=.4 up.MaxActivationDistance=8 up.RequiresLineOfSight=false up.Parent=door
 local slab=Instance.new("Part")
 slab.Name="RoofDeck"slab.Size=Vector3.new(L.w,.35,L.d)
 slab.Material=Enum.Material.Concrete slab.Color=Color3.fromRGB(105,107,115)
@@ -15728,7 +15244,7 @@ local exit=Instance.new("Part")
 exit.Anchored=true exit.Size=Vector3.new(3.4,6.4,.2)exit.Color=Color3.fromRGB(60,64,70)exit.Material=Enum.Material.DiamondPlate
 exit.CFrame=hut.CFrame*CFrame.new(0,-.8,-3.1)exit.Parent=roofs
 local down=Instance.new("ProximityPrompt")down.ActionText="Спуститься"down.ObjectText="Служебная лестница"
-down.Style=Enum.ProximityPromptStyle.Custom down.HoldDuration=.3 down.MaxActivationDistance=6 down.RequiresLineOfSight=false down.Parent=exit
+down.HoldDuration=.3 down.MaxActivationDistance=8 down.RequiresLineOfSight=false down.Parent=exit
 for _,e in ipairs({{0,L.d,L.w,.6},{0,0,L.w,.6},{-L.w/2,L.d/2,.6,L.d},{L.w/2,L.d/2,.6,L.d}})do
 local wall=Instance.new("Part")wall.Anchored=true wall.Size=Vector3.new(e[3],2.2,e[4])
 wall.Color=Color3.fromRGB(120,116,110)wall.Material=Enum.Material.Concrete
@@ -16418,7 +15934,7 @@ do
 local holder=car:FindFirstChildWhichIsA("BasePart",true)
 if holder then
 local pr=Instance.new("ProximityPrompt")
-pr.Name="EnterCar"pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Сесть"pr.ObjectText="Ваша машина"pr.HoldDuration=.25
+pr.Name="EnterCar"pr.ActionText="Сесть"pr.ObjectText="Ваша машина"pr.HoldDuration=.25
 pr.MaxActivationDistance=12 pr.RequiresLineOfSight=false pr.Enabled=false
 pr.Triggered:Connect(function()if G.onEnterCar then G.onEnterCar()end end)
 pr.Parent=holder
@@ -18352,7 +17868,6 @@ local function render(delta)
 if not ready then return end
 if G.estate then G.estate.tick(math.min(delta,.1))end
 if G.radio then G.radio.tick(math.min(delta,.1))end
-if G.prompts then G.prompts.tick(math.min(delta,.1))end
 if G.limbo and not street.on and not garage then now=now+math.min(.102,delta)return end
 if G.life then G.life.tick(math.min(delta,.1))end
 local wasVisiting=visiting
@@ -18578,7 +18093,6 @@ player:GetAttributeChangedSignal("NYD_Video"):Connect(sync)
 sync()
 end)
 pcall(function()G.shine=module("Shine").new(G,R)end)
-do local ok,err=pcall(function()module("Prompts").client({G=G,R=R,player=player,input=input,street=street,car=function()return v end})end)if not ok then warn("[NYD] prompts: "..tostring(err))end end
 function G.homeCar()
 index=G.homeIndex or 1
 if Motors[index].hidden or not Motors[index].owned then index=1 end
@@ -18745,7 +18259,6 @@ o[#o+1]="M "..nm
 for _,p in ipairs(m:GetDescendants())do
 if p:IsA("BasePart")then
 local kind=p:IsA("MeshPart")and "m:"..p.Parent.Name..":"..p.Name or p:IsA("WedgePart")and "w"or p:IsA("Part")and(p.Shape==Enum.PartType.Cylinder and "c"or p.Shape==Enum.PartType.Ball and "b")or "p"
-if p.Name=="PoolFloor"then o[#o+1]=table.concat({"P","p",cf(CFrame.new(p.Position.X,(p.Position.Y+p:GetAttribute("Surface"))/2,p.Position.Z)),n(p.Size.X),n(p:GetAttribute("Surface")-p.Position.Y),n(p.Size.Z),"3fb4c6","Water","0.6","0.3","-"}," ")end
 o[#o+1]=table.concat({"P",(kind:gsub(" ","_")),cf(p.CFrame),n(p.Size.X),n(p.Size.Y),n(p.Size.Z),p.Color:ToHex(),p.Material.Name,n(p.Transparency),n(p.Reflectance),p:GetAttribute("Car")and Motors[p:GetAttribute("Car")].id or "-"}," ")
 elseif p:IsA("Light")then local q=p.Parent local at=q:IsA("Attachment")and q.WorldPosition or q.Position
 o[#o+1]=table.concat({"L",n(at.X),n(at.Y),n(at.Z),p.Color:ToHex(),n(p.Range),n(p.Brightness)}," ")end
@@ -18759,13 +18272,15 @@ end
 for _,d in ipairs(R.dealers)do o[#o+1]="D "..d.id.." "..cf(E_.frame(R,d))end
 _G.DUMP=table.concat(o,"\n")report("dump",#_G.DUMP,"chars",#o,"lines")
 end)end
-if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk)then 
+if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
 index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
+guard("lamps",function()
+command("lamps")frames(3)local a=headlamps()command("lamps")frames(3)report("lamp button",a,headlamps())G.lampChoice=nil end)
 for third=0,2 do guard("roads"..third,function()
 flow.enabled=false
 local bad,km,done,n={},0,0,0
