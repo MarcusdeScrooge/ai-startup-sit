@@ -39,6 +39,8 @@ end
 local DS={GetDataStore=function(_,n)return dataStore(n)end,GetOrderedDataStore=function(_,n)return dataStore(n)end,GetGlobalDataStore=function()return dataStore("g")end}
 local ServerGame=proxy(REAL,{GetService=function(_,n)if n=="DataStoreService"then return DS end return REAL:GetService(n)end,BindToClose=function()end})
 local H={}
+local BIND,BRIDGED={},{}
+local function BRIDGE(name)local b=BRIDGED[name]if not b then b={Event=signal(),Invoke=function(_,...)local t0=os.clock()while not BIND[name]and os.clock()-t0<20 do task.wait(.05)end return BIND[name](...)end}BRIDGED[name]=b end return b end
 local function HOOK(t)for k,v in pairs(t)do H[k]=v end end
 do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex")for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa","Arms"})do if not r:FindFirstChild(n)then local m=Instance.new("ModuleScript")m.Name=n m.Parent=r end end end
 phase="player"
@@ -9723,7 +9725,7 @@ camera[p]={at=os.clock(),look=look}
 end
 end)
 view.Parent=store
-local wanted=storage:WaitForChild("NYD_Wanted")
+local wanted=BRIDGE("NYD_Wanted")
 local function signal(op,p)
 local ok,err=pcall(wanted.Invoke,wanted,op,p)
 if not ok then warn("Patrol",err)end
@@ -10046,13 +10048,13 @@ end
 function Teller.start(store)
 local players=game:GetService("Players")
 local R=require(store:WaitForChild("Region"))
-local wallet=game:GetService("ServerStorage"):WaitForChild("NYD_Economy")
+local wallet=BRIDGE("NYD_Economy")
 local Economy={add=function(player,amount,reason)
 return wallet:Invoke("add",player,amount,reason)
 end}
 local storage=game:GetService("ServerStorage")
-local wanted=storage:WaitForChild("NYD_Wanted")
-local shot=storage:WaitForChild("NYD_Shot")
+local wanted=BRIDGE("NYD_Wanted")
+local shot=BRIDGE("NYD_Shot")
 local limits={market={300,620},coffee={200,390},burger={285,480},gems={1100,1500},
 pharmacy={575,870},fuel={650,980},bakery={215,430}}
 local staff,alerted={},{}
@@ -15433,7 +15435,7 @@ pcall(function()for _,m in ipairs(require(store:WaitForChild("Motors")))do if no
 _G.NYDEconomy=Economy
 local economyHook=Instance.new("BindableFunction")
 economyHook.Name="NYD_Economy"
-economyHook.OnInvoke=function(op,p,a,b)local f=Economy[op]if f then return f(p,a,b)end end
+BIND[economyHook.Name]=function(op,p,a,b)local f=Economy[op]if f then return f(p,a,b)end end
 economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
@@ -15994,7 +15996,7 @@ function Wanted.bust(p,kind)bust(p,kind or "busted")return true end
 _G.NYDWanted=Wanted
 local wantedHook=Instance.new("BindableFunction")
 wantedHook.Name="NYD_Wanted"
-wantedHook.OnInvoke=function(op,p,a,b)local f=Wanted[op]if f then return f(p,a,b)end end
+BIND[wantedHook.Name]=function(op,p,a,b)local f=Wanted[op]if f then return f(p,a,b)end end
 wantedHook.Parent=SS
 task.spawn(function()
 while true do
@@ -16115,7 +16117,7 @@ s.Volume=w.arc==68 and .8 or 1.6 s.RollOffMinDistance=16 s.RollOffMaxDistance=90
 game:GetService("Debris"):AddItem(holder,4)
 end
 if stars(p)==0 then Wanted.add(p,1,"shots")end
-shotEvent:Fire(p,origin,nil,origin+dir*6)
+BRIDGE("NYD_Shot").Event:Fire(p,origin,nil,origin+dir*6)
 task.spawn(function()
 while time<3 and dist<w.range do
 local dt=math.min(.1,task.wait(.033))
@@ -16264,7 +16266,7 @@ end
 batch[i]={hitPos,part~=nil,struck}
 if i==1 then
 if stars(p)==0 then Wanted.add(p,1,"shots")end
-shotEvent:Fire(p,origin,part,hitPos)
+BRIDGE("NYD_Shot").Event:Fire(p,origin,part,hitPos)
 end
 end
 if spec.taser then
@@ -19042,7 +19044,7 @@ if tool then tool.Parent=ch end frames(2)AR.state.raise=0 return tool end
 local function look(at)local e=player.Character.HumanoidRootPart.Position+Vector3.new(0,1.95,0)for _=1,14 do local c=camera.CFrame local d=(at-c.Position).Unit street.yaw=math.atan2(-d.X,-d.Z)street.pitch=math.asin(d.Y)AR.state.pr=0 AR.state.yr=0 frames(1)end end
 local function dummy(at,police)local m=player.Character:Clone()for _,t in ipairs(m:GetDescendants())do if t:IsA("Tool")or t:IsA("IKControl")then t:Destroy()end end m.Name="TestTarget"m:SetAttribute("Police",police)m.HumanoidRootPart.Anchored=true m:PivotTo(CFrame.new(at))m.Parent=workspace:FindFirstChild("MidtownPatrol")or workspace return m end
 local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)task.wait()end end
-local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin}Input.TouchStarted:Fire(o,processed==true)return o end
+local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
 guard("rob",function()

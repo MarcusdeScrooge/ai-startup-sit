@@ -1,4 +1,4 @@
-local PART={foot=true}
+local PART={gunsui=true}
 
 local REAL=game
 local T0=os.clock()
@@ -39,6 +39,8 @@ end
 local DS={GetDataStore=function(_,n)return dataStore(n)end,GetOrderedDataStore=function(_,n)return dataStore(n)end,GetGlobalDataStore=function()return dataStore("g")end}
 local ServerGame=proxy(REAL,{GetService=function(_,n)if n=="DataStoreService"then return DS end return REAL:GetService(n)end,BindToClose=function()end})
 local H={}
+local BIND,BRIDGED={},{}
+local function BRIDGE(name)local b=BRIDGED[name]if not b then b={Event=signal(),Invoke=function(_,...)local t0=os.clock()while not BIND[name]and os.clock()-t0<20 do task.wait(.05)end return BIND[name](...)end}BRIDGED[name]=b end return b end
 local function HOOK(t)for k,v in pairs(t)do H[k]=v end end
 do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex")for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa","Arms"})do if not r:FindFirstChild(n)then local m=Instance.new("ModuleScript")m.Name=n m.Parent=r end end end
 phase="player"
@@ -9723,7 +9725,7 @@ camera[p]={at=os.clock(),look=look}
 end
 end)
 view.Parent=store
-local wanted=storage:WaitForChild("NYD_Wanted")
+local wanted=BRIDGE("NYD_Wanted")
 local function signal(op,p)
 local ok,err=pcall(wanted.Invoke,wanted,op,p)
 if not ok then warn("Patrol",err)end
@@ -10046,13 +10048,13 @@ end
 function Teller.start(store)
 local players=game:GetService("Players")
 local R=require(store:WaitForChild("Region"))
-local wallet=game:GetService("ServerStorage"):WaitForChild("NYD_Economy")
+local wallet=BRIDGE("NYD_Economy")
 local Economy={add=function(player,amount,reason)
 return wallet:Invoke("add",player,amount,reason)
 end}
 local storage=game:GetService("ServerStorage")
-local wanted=storage:WaitForChild("NYD_Wanted")
-local shot=storage:WaitForChild("NYD_Shot")
+local wanted=BRIDGE("NYD_Wanted")
+local shot=BRIDGE("NYD_Shot")
 local limits={market={300,620},coffee={200,390},burger={285,480},gems={1100,1500},
 pharmacy={575,870},fuel={650,980},bakery={215,430}}
 local staff,alerted={},{}
@@ -15433,7 +15435,7 @@ pcall(function()for _,m in ipairs(require(store:WaitForChild("Motors")))do if no
 _G.NYDEconomy=Economy
 local economyHook=Instance.new("BindableFunction")
 economyHook.Name="NYD_Economy"
-economyHook.OnInvoke=function(op,p,a,b)local f=Economy[op]if f then return f(p,a,b)end end
+BIND[economyHook.Name]=function(op,p,a,b)local f=Economy[op]if f then return f(p,a,b)end end
 economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
@@ -15994,7 +15996,7 @@ function Wanted.bust(p,kind)bust(p,kind or "busted")return true end
 _G.NYDWanted=Wanted
 local wantedHook=Instance.new("BindableFunction")
 wantedHook.Name="NYD_Wanted"
-wantedHook.OnInvoke=function(op,p,a,b)local f=Wanted[op]if f then return f(p,a,b)end end
+BIND[wantedHook.Name]=function(op,p,a,b)local f=Wanted[op]if f then return f(p,a,b)end end
 wantedHook.Parent=SS
 task.spawn(function()
 while true do
@@ -16115,7 +16117,7 @@ s.Volume=w.arc==68 and .8 or 1.6 s.RollOffMinDistance=16 s.RollOffMaxDistance=90
 game:GetService("Debris"):AddItem(holder,4)
 end
 if stars(p)==0 then Wanted.add(p,1,"shots")end
-shotEvent:Fire(p,origin,nil,origin+dir*6)
+BRIDGE("NYD_Shot").Event:Fire(p,origin,nil,origin+dir*6)
 task.spawn(function()
 while time<3 and dist<w.range do
 local dt=math.min(.1,task.wait(.033))
@@ -16264,7 +16266,7 @@ end
 batch[i]={hitPos,part~=nil,struck}
 if i==1 then
 if stars(p)==0 then Wanted.add(p,1,"shots")end
-shotEvent:Fire(p,origin,part,hitPos)
+BRIDGE("NYD_Shot").Event:Fire(p,origin,part,hitPos)
 end
 end
 if spec.taser then
@@ -19029,32 +19031,6 @@ guard("start",function()launch(false)frames(30)report("in the city at",math.floo
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("foot",function()
-local ORDER=module("Arms").ORDER
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
-local ch=player.Character
-if not ch then report("no character: foot skipped")return end
-ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
-report("on foot",street.on)
-local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
-local shots={}
-for _,k in ipairs(ORDER)do
-H.profile[me].owned[k]=true
-local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
-local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
-if tool then
-for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
-tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
-armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
-street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
-else note("no tool "..k)end
-end
-report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
-for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
-player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
-player:SetAttribute("OnFoot",false)frames(10)
-report("back in the car",street.on)
-end)
 local AR=G.arms
 local function onFoot(at)
 index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})player:SetAttribute("Wanted",0)player:SetAttribute("InApartment",false)player:SetAttribute("NoCar",false)
@@ -19068,9 +19044,35 @@ if tool then tool.Parent=ch end frames(2)AR.state.raise=0 return tool end
 local function look(at)local e=player.Character.HumanoidRootPart.Position+Vector3.new(0,1.95,0)for _=1,14 do local c=camera.CFrame local d=(at-c.Position).Unit street.yaw=math.atan2(-d.X,-d.Z)street.pitch=math.asin(d.Y)AR.state.pr=0 AR.state.yr=0 frames(1)end end
 local function dummy(at,police)local m=player.Character:Clone()for _,t in ipairs(m:GetDescendants())do if t:IsA("Tool")or t:IsA("IKControl")then t:Destroy()end end m.Name="TestTarget"m:SetAttribute("Police",police)m.HumanoidRootPart.Anchored=true m:PivotTo(CFrame.new(at))m.Parent=workspace:FindFirstChild("MidtownPatrol")or workspace return m end
 local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)task.wait()end end
-local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin}Input.TouchStarted:Fire(o,processed==true)return o end
+local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("gunsui",function()
+local HS=REAL:GetService("HttpService")local S=AR.state
+local tg=Instance.new("ScreenGui")tg.Name="TouchGui"local tf=Instance.new("Frame")tf.Name="TouchControlFrame"tf.BackgroundTransparency=1 tf.Size=UDim2.fromScale(1,1)tf.Parent=tg local jb=Instance.new("ImageButton")jb.Name="JumpButton"jb.BackgroundTransparency=1 jb.Size=UDim2.fromOffset(70,70)jb.Parent=tf tg.Parent=pg
+local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end return{g.Rotation,k}end
+local function node(c)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
+n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
+if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
+if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
+if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
+local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q)end end if#ch_>0 then n.h=ch_ end return n end
+local function shot(name)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l})for i=1,#js,3000 do print("GUI|"..name.."|"..g.Name.."|"..js:sub(i,i+2999))task.wait(.03)end end end end task.wait(.3)end
+for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do
+VIEW=vw[2]player:SetAttribute("OnFoot",false)frames(3)local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))AR.setMode("touch")AR.jumpDone=nil G.placeExit()G.placeCash()if G.life then G.life.go(nil)end player:SetAttribute("Armor",60)ch.Humanoid.Health=100
+hold_("pistol")live_(.5)shot(vw[1].."_1pistol")
+local d=dummy(Vector3.new(R.origin-640+22,3.2,1500),true)hold_("rifle")look(d.HumanoidRootPart.Position)street.aiming=true live_(.6)S.bloom=.5 AR.hitMark(2)frames(2)shot(vw[1].."_2aim")street.aiming=false
+local t=AR.held()local r=H.profile[me].ammo.rifle r.clip=6 r.stock=90 t:SetAttribute("Rounds",6)t:SetAttribute("Stock",90)street.reloadAt=0 AR.reload()live_(1.5)shot(vw[1].."_3reload")t:SetAttribute("LoadingUntil",nil)
+ch.Humanoid.Health=24 player:SetAttribute("Armor",0)R.damagePlayer(player,ch.Humanoid,2,ch.HumanoidRootPart.Position+Vector3.new(-30,0,8))live_(.12)shot(vw[1].."_4hurt")ch.Humanoid.Health=100 live_(1.6)
+hold_("shotgun")player:SetAttribute("Wanted",3)live_(.3)shot(vw[1].."_5stars")player:SetAttribute("Wanted",0)d:Destroy()
+AR.openStrip()live_(.2)shot(vw[1].."_7strip")AR.closeStrip()
+hold_("polar")look(ch.HumanoidRootPart.Position+Vector3.new(0,2,90))street.aiming=true live_(.8)shot(vw[1].."_8scope")street.aiming=false live_(.3)
+G.estate.settings()frames(2)shot(vw[1].."_9settings")G.estate.settings()
+local id=({phone=3,land=4,port=8})[vw[1]]local s=R.stores[id]local till=workspace.MidtownRegisters["Till"..id]ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")player:SetAttribute("Wanted",0)look((s.frame*CFrame.new(0,4,27)).Position)local t0=os.clock()while os.clock()-t0<9 and(till:GetAttribute("Bag")or 0)<=0 do live_(.2)end live_(1.2)shot(vw[1].."_6robbery")live_(4)shot(vw[1].."_6way")player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)
+end
+tg:Destroy()VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(3)
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
