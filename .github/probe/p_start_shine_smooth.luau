@@ -1,4 +1,4 @@
-local PART={start=true,theft=true}
+local PART={start=true,shine=true,smooth=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -12115,6 +12115,7 @@ function Shine.new(G,R)
             local sun=lighting:GetSunDirection()
             self.sun=sun
             self.day=clamp((sun.Y-.015)*9,0,1)
+            self.gain=1.25-.6*clamp((sun.Y-.35)*1.6,0,1) -- strongest when the sun is low
             self.color=Color3.new(1,.66,.36):Lerp(Color3.new(1,.96,.88),clamp(sun.Y*2.2,0,1))
             self.free=on and cf and self.day>0 and free(cf.Position+V(0,6,0),sun) or false
             -- the four nearest burning lamps
@@ -12147,7 +12148,7 @@ function Shine.new(G,R)
             local best,power,color,half=0,0,self.color,nil
             if day>0 and lit>.02 then
                 local h=(sun+view).Unit
-                power=max(0,n:Dot(h))^s[5]*lit*day
+                power=max(0,n:Dot(h))^(s[5]*.58)*lit*day*self.gain
                 best,half=power,h
             end
             for _,l in ipairs(near) do
