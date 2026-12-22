@@ -1,4 +1,4 @@
-local PART={ui=true,land=true}
+local PART={smooth=true,traffic=true,shine=true}
 
 
 local REAL=game
@@ -9623,7 +9623,10 @@ local body=label(list,0,0,w-60,20,table.concat({
 "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
 "",
 "МАШИНЫ",
-"tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se",
+"tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  arifxten3d  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000",
+"",
+"МЕБЕЛЬ И ИНТЕРЬЕРЫ",
+"dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4",
 "",
 "ГОРОД",
 "DanielZhabotinsky — дома центра и таунхаусы",
@@ -13066,7 +13069,12 @@ root.Anchored=true root.CFrame=cf root.AssemblyLinearVelocity=Vector3.zero h.Wal
 task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
 return true
 end
-local function walk(p,cf) local root=c.rootOf(p) if root and not root.Anchored then root.AssemblyLinearVelocity=Vector3.zero root.CFrame=cf end end
+local function walk(p,cf) -- the feet are held for a moment: the player's device has to bring in the room first
+local root=c.rootOf(p)
+if not root then return end
+root.AssemblyLinearVelocity=Vector3.zero root.Anchored=true root.CFrame=cf
+task.delay(.35,function() if root.Parent and p:GetAttribute("OnFoot") then root.Anchored=false end end)
+end
 local function bayside(id) return flats[id].park.base*C(-W/2+7,3.4,0)*A(0,-pi/2,0) end -- before the lift, looking along the rows
 local function enter(p,id,where)
 local f=flats[id]
@@ -13339,6 +13347,7 @@ end
 end
 end
 halls[#halls+1]=hall
+big[#big+1]={m=model,kind="hall",id=d.id,at=hall.at,on=true}
 end
 end
 end)
@@ -13377,8 +13386,33 @@ end
 end
 return want
 end
+
+local big={}
+local function sight(only)
+local _,root=c.character()
+local pos=street.on and root and root.Position or V(c.car().x,c.car().y or 0,c.car().z)
+local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
+local far=G.quality<=2 and 620 or 1000
+for _,b in ipairs(big) do
+local must=b.kind=="park" and park==b.id or b.kind=="room" and room==b.id
+local want=E.keep or must or b.kind~="park" and (b.at-pos).Magnitude<far+(b.on and 60 or 0)
+if want~=b.on and (must or not only) then b.on=want b.m.Parent=want and workspace or nil end
+end
+end
+E.sight=sight
+task.spawn(function()
+for _,f in ipairs(R.flats) do
+local room=workspace:WaitForChild("NYDApartment_"..f.id,60)
+local t0=os.clock()
+while room and not room:GetAttribute("Furnished") and os.clock()-t0<40 do task.wait(.5) end
+task.wait(1)
+if room then big[#big+1]={m=room,kind="room",id=f.id,at=f.base.Position,on=true} end
+local park=workspace:WaitForChild("NYDParking_"..f.id,20)
+if park then big[#big+1]={m=park,kind="park",id=f.id,at=Estate.room(f).Position,on=true} end
+end
+end)
 local nextLook,refresh=0,true
-for _,name in ipairs({"InParking","InApartment","Owned","Paints"}) do player:GetAttributeChangedSignal(name):Connect(function() refresh=true end) end
+for _,name in ipairs({"InParking","InApartment","Owned","Paints"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
 function E.tick(dt)
 if veilNow~=veilTo then
 veilNow=veilTo>veilNow and 1 or math.max(0,veilNow-dt*2.6)
@@ -13388,6 +13422,7 @@ local now=os.clock()
 if refresh or now>nextLook then
 refresh=false nextLook=now+.5
 if G.placeCash then G.placeCash() end
+sight()
 local want=wanted()
 for key,s in pairs(shown) do if not want[key] then drop(key) end end
 local made=0
@@ -17078,13 +17113,13 @@ local small=f<.82
 local w,h=small and 118 or 156,small and 26 or 32
 local H=vp.Y/f
 local x,y=27*f,0
-if street.on then x,y=12*f,(9+200*(touch and .63 or .89)+8)*f
-elseif touch then y=((vert and H-437 or math.max(93,61/f))+178)*f
-else y=(H-200-8)*f-h end
-G.chipY=(touch and y+h+5 or y-5)/f
 local inset=0
 if not wallet.IgnoreGuiInset then pcall(function() inset=game:GetService("GuiService"):GetGuiInset().Y end) end
 if type(inset)~="number" then inset=0 end
+if street.on then x,y=12,9+200*(touch and .63 or .89)+8+inset -- on foot the map is not scaled
+elseif touch then y=((vert and H-437 or math.max(93,61/f))+178)*f
+else y=(H-200-8)*f-h end
+G.chipY=(touch and y+h+5 or y-5)/f
 cashLabel.Size=UDim2.fromOffset(w,h) cashLabel.TextSize=small and 16 or 20
 cashLabel.Position=UDim2.fromOffset(math.floor(x),math.floor(y-inset))
 end
@@ -18341,6 +18376,7 @@ report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"
 local dn=press("паркинг",nil,200) or press("Паркинг",nil,200) if dn then dn() end wait_(2)
 report("   park",player:GetAttribute("InParking"),"cars",(shown_())) G.estateNet:FireServer("drive","regent") wait_(1.2) status("   out") local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110) down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind) v.speed=0 wait_(.3) footAction() wait_(1)
 end end
+for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}}) do player:SetAttribute("OnFoot",false) wait_(.5) place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0}) wait_(1.5) local on,off,parts=0,0,0 for _,f in ipairs(R.flats) do for _,k in ipairs({"NYDApartment_","NYDParking_"}) do local m=workspace:FindFirstChild(k..f.id) if m then on+=1 parts+=#m:GetDescendants() else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts) end
 status("end")
 end)
 guard("music",function()
@@ -18378,7 +18414,7 @@ local t0=os.clock() while not workspace:FindFirstChild("NYDHall_house") and os.c
 local o={} local E_=module("Estate")
 local function n(x) return (string.format("%.3f",x):gsub("%.?0+$","")) end
 local function cf(c) local t={c:GetComponents()} for i=1,12 do t[i]=n(t[i]) end return table.concat(t," ") end
-local list_={} for _,f in ipairs(R.flats) do for _,k in ipairs({"NYDApartment_","NYDParking_","NYDPortal_"}) do list_[#list_+1]=k..f.id end end
+while not G.estate do wait_(.2) end G.estate.keep=true wait_(11) G.estate.sight() wait_(.5) local list_={} for _,f in ipairs(R.flats) do for _,k in ipairs({"NYDApartment_","NYDParking_","NYDPortal_"}) do list_[#list_+1]=k..f.id end end
 for _,d in ipairs(R.dealers) do list_[#list_+1]="NYDHall_"..d.id end
 for _,nm in ipairs(list_) do local m=workspace:FindFirstChild(nm) if m then
 o[#o+1]="M "..nm
