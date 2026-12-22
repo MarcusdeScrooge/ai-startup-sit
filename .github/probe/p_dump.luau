@@ -12353,6 +12353,7 @@ local st={-4.94,-9.78,-1.01,-7.73} -- opening of the stairs
 for _,q in ipairs({{-12.89,-18.7,6.8,st[2]},{-12.89,st[4],6.8,-5},{-12.89,st[2],st[1],st[4]},{st[3],st[2],6.8,st[4]}}) do
 slab(q[1],q[2],q[3],q[4],UP,.6,OAK,M.WoodPlanks) slab(q[1],q[2],q[3],q[4],UP-.6,.6,WHITE,M.Plaster,{soft=true})
 end
+slab(-20.1,-15.86,-12.89,-2.99,12.04,.1,WHITE,M.Plaster,{ghost=true,soft=true}) slab(-12.89,-5,-5.2,-2.99,12.04,.1,WHITE,M.Plaster,{ghost=true,soft=true}) slab(-4.95,-5,6.5,.56,12.04,.1,WHITE,M.Plaster,{ghost=true,soft=true})
 
 for _,q in ipairs({{-12.89,-18.7,6.8,-16.15},{-.71,-16.15,6.8,-6.38}}) do slab(q[1],q[2],q[3],q[4],UP-1.2,.2,0x9A6E46,M.WoodPlanks,{ghost=true}) end
 
@@ -12630,6 +12631,24 @@ local function shelf(x,h,y,r,w) local c=at(x,h,y,r) part(c*C(0,4.6,.5),w,9.2,.2,
 local function bed(x,h,y,r,k) put(T,"bed",at(x,h,y,r),k or 1.05) for _,q in ipairs({-1,1}) do local c=at(x,h,y,r)*C(q*5.6,0,3.8) put(T,"night",c,.95) local l=glow(c*C(0,2.6,0),.3,.3,.3,0xFFD9A8) T.point(l,0xFFCF98,11,.8) end end
 local GF=.06
 
+local function cove(x0_,y0_,x1_,y1_,top)
+local cx,cy,w,d_=(x0_+x1_)/2,(y0_+y1_)/2,(x1_-x0_)*S,(y1_-y0_)*S
+for _,q in ipairs({-1,1}) do
+part(at(cx,top-.35,cy+q*(d_/2-1.1)/S),w,.7,2.2,WHITE,M.Plaster,{ghost=true,soft=true}) part(at(cx+q*(w/2-1.1)/S,top-.35,cy),2.2,.7,d_-4.4,WHITE,M.Plaster,{ghost=true,soft=true})
+glow(at(cx,top-.14,cy+q*(d_/2-2.4)/S),w-4.4,.16,.3,0xFFE2B4) glow(at(cx+q*(w/2-2.4)/S,top-.14,cy),.3,.16,d_-4.4,0xFFE2B4)
+end
+end
+local function slats(x,h,y,r,w,hh,color) local c=at(x,h,y,r) part(c*C(0,hh/2,.12),w,hh,.12,0x2B2420,M.Wood,{ghost=true,soft=true}) for i=0,math.floor(w/.9) do part(c*C(-w/2+i*.9,hh/2,-.05),.45,hh,.3,color or 0xA97C50,M.Wood,{ghost=true,soft=true}) end glow(c*C(0,hh+.1,.1),w,.14,.2,0xFFE2B4) glow(c*C(0,.12,0),w,.14,.2,0xFFE2B4) end
+local function curtain(x,h,y,r,color) local c=at(x,h,y,r) for i=0,4 do T.disc(c*C(i*.55,5.6,(i%2)*.26),11.2,.62,color,M.Fabric,{ghost=true}) end end
+local function halo(x,h,y,r) local c=at(x,h,y) for i=0,11 do local a=i*pi/6 glow(c*C(math.sin(a)*r,0,math.cos(a)*r)*A(0,a,0),r*.54,.2,.24,0xFFF0D8) end for i=0,2 do part(c*A(0,i*2.09,0)*C(0,1.4,-r),.05,2.8,.05,DARK,M.Metal,{ghost=true,soft=true}) end local k=part(c,.4,.2,.4,0xFFF0D8,M.Neon,{ghost=true,soft=true}) T.point(k,0xFFDDB0,30,1.1) end
+cove(-20.05,-15.8,-12.75,-10,12) cove(-12.5,-15.8,-8.6,-10.9,12) cove(-8.3,-15.8,-1.05,-10,12) cove(-20.05,-7.45,-13.15,-3.05,12) cove(-12.85,-7.45,-8.6,-3.05,12)
+cove(-8.3,-18.35,-1,-10,UP+12) cove(-.7,-9.7,6.45,-5.35,UP+12) cove(-.7,-18.35,6.45,-15.15,UP+12) cove(-12.55,-18.35,-8.6,-13.2,UP+12) cove(-12.55,-9.7,-8.6,-5.35,UP+12)
+slats(-12.76,GF,-13.3,W,20,10.8,0x7A5638) slats(-1.02,UP,-13.9,W,14,11,0xA97C50) slats(-8.6,0,-13.6,W,11,10.8,0xA97C50) slats(-13.13,0,-5.2,W,16,10.8,0x2F4A50)
+halo(-4.7,UP+8.6,-14.4,4.4) halo(-16.6,8.7,-13,3.6)
+for _,q in ipairs({{-19.95,-15.7,SO,0},{-13.1,-15.7,SO,0},{-8.1,-15.7,SO,0},{-1.9,-15.7,SO,0}}) do curtain(q[1]+(q[1]<-19 and .3 or 0),q[4],q[2],0,0xE6DFD1) end
+for _,q in ipairs({{-8.1,-18.2},{-1.55,-18.2},{-.6,-18.2},{2.7,-18.2},{-12.45,-18.2},{-9.15,-18.2}}) do curtain(q[1],UP,q[2],0,0xD8D2C6) end
+for _,q in ipairs({{-.55,-5.55},{3.4,-5.55}}) do curtain(q[1],UP,q[2],0,0xBFD3D6) end
+
 rug(-16.4,-13.2,17,17,GF,0xE6DFD1)
 put(T,"tv",at(-13.05,1.2,-13.2,W),1.05,{top=6}) part(at(-12.95,.6,-13.2),2.2,1.2,15,0x2A2320,M.Wood)
 put(T,"sofaL",at(-17.2,GF,-13,E),1.2,{free=true}) part(at(-17.9,1.2,-13),4,2.4,12,0xFFFFFF,nil,{alpha=1,soft=true}) for _,y in ipairs({-12.4,-13.4}) do seat(T,at(-17.7,1.8,y,E)) end
@@ -12666,6 +12685,7 @@ for i=0,4 do T.part(at(-4.5+i*.72,4.8,.35)*A(.06,0,0),2.2,8.6,.34,({0xE8705A,0x3
 T.disc(at(-1.6,3.2,-2.1),6.4,3,0xE3E6E8,M.Metal) part(at(-3.9,2,-2.3),6,4,2.4,0xF4F2ED,M.SmoothPlastic)
 
 local u0=UP
+art(-1.15,u0+6.4,-16.9,W,"art2")
 rug(-4.7,-14.6,22,17,u0,0xE6DFD1) put(T,"sofaD",at(-4.4,u0,-13.1,SO),.78,{free=true}) part(at(-4.6,u0+1.4,-12.2),17,2.8,4,0xFFFFFF,nil,{alpha=1,soft=true}) for _,x in ipairs({-5.4,-4.4,-3.4}) do seat(T,at(x,u0+1.9,-12.6,SO)) end
 put(T,"coffee",at(-4.6,u0,-15.4),1.2) put(T,"piano",at(-7.1,u0,-16.9,pi*1.25),1.1) seat(T,at(-6.3,u0+1.4,-16.2,pi*1.25)) put(T,"tree1",at(-1.4,u0,-17.8),1.1)
 shelf(-3.05,u0,-10.1,SO,15) put(T,"sculpt",at(-7.8,u0,-5.9),.75) put(T,"lounge",at(-5.6,u0,-6.1,N),1.1) put(T,"lounge",at(-4,u0,-6.1,N),1.1)
