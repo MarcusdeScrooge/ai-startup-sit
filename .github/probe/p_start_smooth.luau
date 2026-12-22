@@ -4486,12 +4486,24 @@ function Peds.crowd(G,R,parent)
         tracks=kept
     end
     local live,clock,refresh={},0,0
+    -- R52: people who drop out of range are used again for the next pavement instead of being destroyed and cloned anew
+    -- (at speed that was up to 8 ms in one frame).
+    local spare={}
+    local function rest(t)
+        local m=t.model t.model=nil
+        if not m then return end
+        local a=actors[m]
+        if a and not a.down and m.Parent and #spare<10 then
+            m:PivotTo(C(X,-420,0)) spare[#spare+1]=m
+        else actors[m]=nil m:Destroy() end
+    end
     local sirens={}
     local scene=workspace:FindFirstChild("ApexWorld")
     return function(v,dt,driving)
         clock+=dt
         local q=G.quality or 2
-        local budget=math.floor(({5,11,21,32})[q]*math.clamp(tonumber(G.pedestrians) or 1,0,1)+.5)
+        local fast=driving and math.clamp((math.abs(v.speed)-110)/120,0,1) or 0
+        local budget=math.floor(({5,11,21,32})[q]*math.clamp(tonumber(G.pedestrians) or 1,0,1)*(1-.45*fast)+.5)
         if clock>=refresh then
             refresh=clock+.38
             table.clear(sirens)
@@ -4516,7 +4528,7 @@ function Peds.crowd(G,R,parent)
             local nextLive={}
             for i=1,math.min(#near,budget) do nextLive[near[i]]=true end
             for t in pairs(live) do
-                if not nextLive[t] and t.model then t.model:Destroy() t.model=nil t.flee=nil end
+                if not nextLive[t] and t.model then rest(t) t.flee=nil end
             end
             live=nextLive
         end
@@ -4529,14 +4541,14 @@ function Peds.crowd(G,R,parent)
             local cf,action,hidden,entering=Peds.route(t,clock,signalClock)
             if entering and not t.flee then doors[t.shop]=signalClock+.6 end
             if hidden and not t.flee then
-                if t.model then t.model:Destroy() t.model=nil end
+                rest(t)
                 continue
             end
             if t.flee then
                 local d=clock-t.flee
                 if d>=3 then
                     t.flee=nil t.ready=clock+5
-                    if t.model then t.model:Destroy() t.model=nil end
+                    rest(t)
                     continue
                 elseif t.jump then
                     local u=math.min(d/.58,1)
@@ -4555,8 +4567,10 @@ function Peds.crowd(G,R,parent)
                     action="run"
                 end
             end
-            if not t.model and (t.ready or 0)<clock and new<2 then
-                new+=1 t.model=Peds.actor(parent,t.id,cf,action)
+            if not t.model and (t.ready or 0)<clock and new<(fast>0 and 1 or 2) then
+                local m=table.remove(spare)
+                if m and m.Parent and actors[m] then t.model=m
+                else new+=1 t.model=Peds.actor(parent,t.id,cf,action) end
             end
             if t.model then
                 local actor=actors[t.model]
@@ -8489,16 +8503,29 @@ function Flow.new(G,R,parent,net,userId)
     local flow={quality=G.quality,time=0,cars={},pool={},remote={},enabled=true,send=0}
     local parked={}
     local function parking(v)
+        -- parked cars use the same pool of finished bodies as the street
         local range=(150+G.quality*50)^2
         local made=0
         for i,p in ipairs(parked) do
             local dist=(v.x-p.x)^2+(v.z-p.z)^2
             if dist<range and not p.car and made<1 then
-                made+=1
-                p.car=model(G,STYLES[i%#STYLES+1],colors[(i*5)%9+1])
-                p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
-                p.car.Parent=parent
-            elseif dist>range*1.3 and p.car then p.car:Destroy() p.car=nil end
+                local n,most=0,nil
+                for style,bin in pairs(flow.pool) do
+                    n+=#bin
+                    if #bin>0 and style~=8 and style~=9 and style~=2 and (not most or #bin>#flow.pool[most]) then most=style end
+                end
+                if most and n>4 then
+                    made+=1
+                    p.car=table.remove(flow.pool[most])
+                    p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
+                    p.car.Parent=parent
+                end
+            elseif p.car and dist>range*1.3 then
+                p.car.Parent=nil
+                local key=p.car:GetAttribute("TrafficStyle") or 0
+                local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=p.car
+                p.car=nil
+            end
         end
     end
     if R.space then
@@ -8694,7 +8721,7 @@ function Flow.new(G,R,parent,net,userId)
         local serial=0
         while true do
             task.wait(.1) t=os.clock()
-            if G.kit3 and G.trafficReady and G.trafficReady() and generated<8+G.quality*6 and quality==G.quality then
+            if G.kit3 and G.trafficReady and G.trafficReady() and generated<12+G.quality*6 and quality==G.quality then
                 serial+=1
                 local style=table.remove(want,1) or STYLES[serial%#STYLES+1]
                 local q=quality
@@ -8812,6 +8839,7 @@ function Flow.new(G,R,parent,net,userId)
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
             for _,a in ipairs(self.cars) do detach(a) end
+            for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end end
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
             self.pool={} generated=0 quality=G.quality
         end
