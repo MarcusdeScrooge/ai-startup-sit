@@ -1,4 +1,4 @@
-local PART={dump=true}
+local PART={radar=true}
 
 local REAL=game
 local T0=os.clock()
@@ -9072,6 +9072,7 @@ return Mixer
 end)() end
 MODS.Display=function(game,script,require) return (function()
 local UI={}
+local Radar=require(script.Parent:WaitForChild("Radar"))
 local dark,navy,glass=0x090D13,0x181E27,0x2A313C
 local fg,sub,ice,amber=0xF5FAFC,0xABBDCD,0xFFAE54,0xFF754B
 local FONT=Enum.Font
@@ -9207,20 +9208,10 @@ local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
 btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
 local map=frame(hud,0,0,200,200,dark,.37,25)
 local mapScale=Instance.new("UIScale")mapScale.Scale=.86 mapScale.Parent=map
-local zoneName=label(map,0,7,200,23,"",13,ice,center)
-local mapClock=label(map,0,154,200,22,"",14,ice,center)
+local zoneName=label(map,0,7,200,23,"",13,ice,center)zoneName.ZIndex=5
+local mapClock=label(map,0,160,200,17,"",13,ice,center)
 mapClock.ZIndex=5
-local playerIcon=label(map,83,93,34,33,"▲",23,fg,center)
-playerIcon.ZIndex=4
-local target=label(map,83,93,34,33,"◆",21,amber,center)
-target.ZIndex=3
-local lines={}
-for i=1,112 do
-local o=frame(map,0,0,1,4,0x87A0AD,.19)
-o.AnchorPoint=xy(.5,.5)
-o.Visible=false
-lines[i]=o
-end
+local radarMap
 local counter=frame(hud,0,0,206,206,dark,.32,106)
 local revs={}
 for i=0,64 do
@@ -9465,7 +9456,6 @@ toast.Text=text
 banner.Visible=true
 self.toastUntil=now+seconds
 end
-local cashPins={}
 local pins={}
 for _,poi in ipairs(R.points)do pins[#pins+1]=poi end
 for _,s in ipairs(R.extra or{})do
@@ -9473,57 +9463,17 @@ if s.kind~="home"and s.kind~="store"and s.kind~="arms"and s.kind~="style"and s.k
 pins[#pins+1]={p=s.p,icon=s.icon,color=0x10161E,name=s.name,emoji=true}
 end
 end
-for i,poi in ipairs(pins)do
-local point=frame(playerIcon.Parent,0,0,18,18,poi.color,0,poi.icon=="$"and 9 or 5)
-point.Visible=false
-point.ZIndex=2
-label(point,0,0,18,18,poi.icon,14,dark,center,heavy)
-cashPins[i]=point
-end
-local tapMap=base("TextButton",playerIcon.Parent,0,30,200,140,dark,1)tapMap.Text=""tapMap.ZIndex=6 tapMap.Selectable=false
+radarMap=Radar.new(G,R,map,pins)
+ui.radar=radarMap
+local tapMap=base("TextButton",map,0,30,200,170,dark,1)tapMap.Text=""tapMap.ZIndex=6 tapMap.Selectable=false
 tapMap.Activated:Connect(function()if G.openMap then G.openMap()end end)
-local here=label(playerIcon.Parent,4,178,192,17,"",12,fg,center)
+local here=label(map,4,176,192,15,"",11,fg,center)
 here.ZIndex=5
-here.TextStrokeTransparency=.3
-local function radar(v)
-local closest,near=42^2,nil
-for i,poi in ipairs(pins)do
-local dx,dz=poi.p.X-v.x,poi.p.Z-v.z
-local d=dx*dx+dz*dz
-local pin=cashPins[i]
-pin.Visible=math.abs(dx)<425 and math.abs(dz)<330
-if pin.Visible then
-pin.Position=U(91+dx*.176+(poi.icon=="Т"and 8 or poi.icon=="О"and -7 or 0),101+dz*.176)
-if d<closest then closest=d near=poi end
-end
-end
-here.Text=near and near.name or "НАЖМИТЕ — БОЛЬШАЯ КАРТА"
-here.TextColor3=color(near and(near.emoji and ice or near.color)or fg)
-here.TextSize=near and 13 or 10
-local n=0
-for _,e in ipairs(R.edges)do
-local dx,dz=e.b.x-e.a.x,e.b.z-e.a.z
-local ox,oz=e.a.x-v.x,e.a.z-v.z
-if math.abs(ox)<420+e.len and math.abs(oz)<420+e.len then
-local lower,upper=0,1
-local function cut(p,q)
-if math.abs(q)<.00001 then if math.abs(p)>415 then upper=-1 end return end
-local a,b=(-415-p)/q,(415-p)/q
-lower,upper=math.max(lower,math.min(a,b)),math.min(upper,math.max(a,b))
-end
-cut(ox,dx)cut(oz,dz)
-if upper>lower and n<#lines then
-n=n+1
-local line=lines[n]
-local mid=(lower+upper)*.5
-line.Visible=true
-line.Position=U(100+(ox+dx*mid)*.176,110+(oz+dz*mid)*.176)
-line.Size=U((upper-lower)*e.len*.176+2,5)
-line.Rotation=math.deg(math.atan2(dz,dx))
-end
-end
-end
-for i=n+1,#lines do lines[i].Visible=false end
+local function radar(x,z,speed,aim,dt)
+local home=G.estate and G.estate.homeGate and G.estate.homeGate()
+local near=radarMap.update(x,z,speed,not aim and G.life and G.life.nav and G.life.nav.p or nil,aim,home and home.p,dt)
+local text=near and near.name or "НАЖМИТЕ — БОЛЬШАЯ КАРТА"
+if here.Text~=text then here.Text=text here.TextColor3=color(near and(near.emoji and ice or near.color)or fg)here.TextSize=near and 12 or 10 end
 end
 local pedestrian=Instance.new("ScreenGui")
 pedestrian.Name="NYDWalkingMap"
@@ -9545,7 +9495,6 @@ if not hidden or not player:GetAttribute("OnFoot")then return end
 saved=map.Position
 map.Parent=pedestrian map.Position=U(12,9)
 mapScale.Scale=touch and .63 or .89
-target.Visible=false
 task.spawn(function()
 while token==session and pedestrian.Parent and player:GetAttribute("OnFoot")do
 local ch=player.Character
@@ -9553,11 +9502,12 @@ local p=ch and ch:FindFirstChild("HumanoidRootPart")
 pedestrian.Enabled=p~=nil and p.Position.Y<100
 if pedestrian.Enabled then
 local look=p.CFrame.LookVector
-playerIcon.Rotation=math.deg(math.atan2(look.X,-look.Z))
+local eye=workspace.CurrentCamera.CFrame.LookVector
+radarMap.turn(math.atan2(look.X,-look.Z),math.atan2(eye.X,-eye.Z))
 zoneName.Text="МИДТАУН"
-radar({x=p.Position.X,z=p.Position.Z})
+radar(p.Position.X,p.Position.Z,nil,nil,.05)
 end
-task.wait(.095)
+task.wait(.05)
 end
 end)
 end
@@ -9605,18 +9555,10 @@ goal.Text=string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
 end
 hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ДОМОЙ"or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ДОМОЙ     J   МУЗЫКА"
 if v.edge then zoneName.Text=R.zone(v.edge,v.at)else zoneName.Text=v.surface=="grass"and "ГАЗОН"or v.surface=="dirt"and "ГРУНТ"or "СВОБОДНАЯ ЕЗДА"end
-playerIcon.Rotation=math.deg(v.yaw)
-if not gate and G.life and G.life.nav then
-gate={x=G.life.nav.p.X,z=G.life.nav.p.Z}dist=math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2)
-end
-target.Visible=gate~=nil
-if gate then
-local f=math.min(.176,66/math.max(1,dist))
-target.Position=U(83+(gate.x-v.x)*f,93+(gate.z-v.z)*f)
-end
+radarMap.turn(v.yaw)
 if self.nextMap and now<self.nextMap then return end
-self.nextMap=now+.08
-radar(v)
+self.nextMap=now+.05
+radar(v.x,v.z,v.speed,gate and Vector3.new(gate.x,0,gate.z)or nil,.05)
 end
 return ui
 end
@@ -10511,6 +10453,7 @@ return Teller
 end)() end
 MODS.Life=function(game,script,require) return (function()
 
+local Radar=require(script.Parent:WaitForChild("Radar"))
 local Life={PLATES=400,ENTRY=500,SPEED={150,210,265},DRIFT={900,2400,5200}}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
@@ -10718,6 +10661,7 @@ end
 pts[#pts+1]={tx,tz}
 return pts
 end
+L.trace=trace
 local function where()
 if player:GetAttribute("OnFoot")then
 local _,r=c.character()if r then return r.Position.X,r.Position.Z,math.atan2(r.CFrame.LookVector.X,-r.CFrame.LookVector.Z),r.Position.Y end
@@ -10825,9 +10769,10 @@ b.Activated:Connect(function()if not map or map.moved then return end L.pick(s)e
 end
 do
 local b=box(sheet,0,0,34,34,ink,1)b.AnchorPoint=Vector2.new(.5,.5)b.ZIndex=6
-local t=text(b,0,0,34,34,"▲",30,0x4FD2FF,mid,Enum.Font.GothamBlack)t.TextStrokeTransparency=.2 t.ZIndex=6
+local see=Radar.fan(b,52,5)see.Position=UDim2.fromScale(.5,.5)
+local t=Radar.arrow(b,36,0xFFFFFF,6)t.Position=UDim2.fromScale(.5,.5)
 local sc=Instance.new("UIScale")sc.Parent=b
-you={b=b,t=t,scale=sc}
+you={b=b,t=t,scale=sc,see=see}
 end
 local lx,ly=vert and pad or viewW+2*pad,vert and viewH+2*pad or pad
 local side=box(m,lx,ly,listW,H-ly-pad,ink,.05,18)
@@ -10895,6 +10840,7 @@ function map.tick()
 local x,zz,yaw=where()
 local a,b=place(x,zz)
 you.b.Position=UDim2.fromOffset(a,b)you.t.Rotation=math.deg(yaw)
+local eye=street.on and _G.NYDCAM().CFrame.LookVector you.see.Visible=eye and true or false if eye then you.see.Rotation=math.deg(math.atan2(eye.X,-eye.Z))end
 end
 map.tick()apply()local x,zz=where()focus(x,zz)route()
 if L.nav then L.pick(L.nav)end
@@ -14096,6 +14042,188 @@ G.prompts=P
 return P
 end
 return Prompts
+
+end)() end
+MODS.Radar=function(game,script,require) return (function()
+
+local Radar={}
+local V2,U=Vector2.new,UDim2.fromOffset
+local function rgb(h)return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)end
+local function frame(parent,x,y,w,h,color,alpha,z)
+local f=Instance.new("Frame")f.BorderSizePixel=0 f.Position=U(x,y)f.Size=U(w,h)f.BackgroundColor3=rgb(color)f.BackgroundTransparency=alpha or 0 f.ZIndex=z or 1 f.Parent=parent
+return f
+end
+local function poly(parent,pts,color,z,step,fade)
+step=step or 1
+local lo,hi=1e9,-1e9
+for _,p in ipairs(pts)do lo=math.min(lo,p[2])hi=math.max(hi,p[2])end
+local n=0
+for y=lo,hi-step*.5,step do
+local m=math.min(y+step/2,hi-.01)
+local xs={}
+for i,p in ipairs(pts)do local q=pts[i%#pts+1]if(p[2]<=m)~=(q[2]<=m)then xs[#xs+1]=p[1]+(q[1]-p[1])*(m-p[2])/(q[2]-p[2])end end
+table.sort(xs)
+for i=1,#xs-1,2 do if xs[i+1]-xs[i]>.05 then n+=1 frame(parent,xs[i],y,xs[i+1]-xs[i],step+(fade and 0 or .4),color,fade and fade((hi-y)/(hi-lo))or 0,z)end end
+end
+return n
+end
+Radar.poly=poly
+function Radar.arrow(parent,s,color,z)
+local f=Instance.new("Frame")f.Name="Arrow"f.BackgroundTransparency=1 f.AnchorPoint=V2(.5,.5)f.Size=U(s*1.3,s*1.3)f.ZIndex=z or 6 f.Parent=parent
+local c=s*.65
+local e=math.max(1.6,s*.085)
+local function shape(o)return{{c,c-s*.54-o*1.9},{c+s*.36+o*1.25,c+s*.42+o},{c+o*.1,c+s*.2+o*1.1},{c-s*.36-o*1.25,c+s*.42+o}}end
+local step=s>30 and 1.25 or 1
+poly(f,shape(e),0x0A0E14,1,step)poly(f,shape(0),color or 0xFFFFFF,2,step)
+return f
+end
+function Radar.fan(parent,len,z)
+local f=Instance.new("Frame")f.Name="View"f.BackgroundTransparency=1 f.AnchorPoint=V2(.5,.5)f.Size=U(len*2,len*2)f.ZIndex=z or 5 f.Parent=parent
+poly(f,{{len,len},{len+len*.52,0},{len-len*.52,0}},0xBFE6FF,1,2,function(k)return .5+.5*k end)
+return f
+end
+local X0,Z0,X1,Z1=-3400,-1900,3700,4900
+local K=.2
+local TILE=800
+function Radar.new(G,R,map,pins)
+local M={}
+local view=frame(map,7,7,186,186,0x17455C,.12)view.Name="View"view.ClipsDescendants=true
+local sheet=frame(view,0,0,(X1-X0)*K,(Z1-Z0)*K,0x17455C,1)sheet.Name="Sheet"
+local zoomer=Instance.new("UIScale")zoomer.Parent=sheet
+local origin=R.origin
+local function px(x,z)return(x-origin-X0)*K,(z-Z0)*K end
+local function rect(parent,x0,z0,x1,z1,color,z)return frame(parent,(x0-X0)*K,(z0-Z0)*K,(x1-x0)*K,(z1-z0)*K,color,0,z)end
+rect(sheet,-2940,-1570,2936,4520,0x28323D,1)
+rect(sheet,-1500,-1360,1290,-34,0x2E6347,2)
+for _,l in ipairs({{772,-490,330,230},{538,-627,250,240}})do local f=rect(sheet,l[1]-l[3],l[2]-l[4],l[1]+l[3],l[2]+l[4],0x1C526C,3)local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f end
+for i,g in ipairs(R.greens)do local use=R.greenUse(i)if use~="parking"then rect(sheet,g[1],g[2],g[3],g[4],use=="dealer"and 0x6B5630 or use=="court"and 0x3C5A66 or 0x2E6347,3)end end
+for _,p in ipairs(R.piers)do rect(sheet,2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x4A5562,3)end
+if R.beach then local b=R.beach rect(sheet,b[1],b[2],b[1]+290,b[4],0x35704F,3)rect(sheet,b[1]+284,b[2],b[3],b[4],0xC9B27C,3)end
+local tiles={}
+local function tile(x,z,layer)
+local i,j=math.floor((x-X0)/TILE),math.floor((z-Z0)/TILE)
+local key=i*100+j
+local t=tiles[key]
+if not t then t={x=X0+(i+.5)*TILE,z=Z0+(j+.5)*TILE,on=false}for k=1,2 do local f=Instance.new("Frame")f.BackgroundTransparency=1 f.Size=UDim2.fromScale(1,1)f.ZIndex=k+3 f.Visible=false f.Parent=sheet t[k]=f end tiles[key]=t end
+return t[layer]
+end
+local count=0
+for _,b in ipairs(R.walls)do
+if b[5]<4 and b[3]>26 and b[4]>26 then rect(tile(b[1],b[2],1),b[1]-b[3]/2,b[2]-b[4]/2,b[1]+b[3]/2,b[2]+b[4]/2,b[6]>300 and 0x51606F or b[6]>130 and 0x445261 or 0x3A4653)count+=1 end
+end
+for _,e in ipairs(R.edges)do
+local w=e.curb*2*K
+local n=math.max(1,math.ceil(e.len/TILE))
+for i=1,n do
+local s=(i-.5)/n*e.len
+local x,z=e.a.x+e.dx*s,e.a.z+e.dz*s
+local a,b=px(x,z)
+local f=frame(tile(x-origin,z,2),a,b,e.len/n*K+(n>1 and .5 or w*.5),w,e.k==3 and 0xA9B4BE or 0x93A0AD)f.AnchorPoint=V2(.5,.5)f.Rotation=math.deg(math.atan2(e.dz,e.dx))count+=1
+end
+end
+M.count=count
+local way={}
+for i=1,10 do local f=frame(sheet,0,0,1,1,0xFFB03A,0,7)f.AnchorPoint=V2(.5,.5)f.Visible=false local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f way[i]=f end
+local top=frame(view,0,0,186,186,0,1,9)
+local CX,CY=93,88
+local L,Rr,T,B=12,174,32,143 
+local icons={}
+for i=1,12 do
+local f=frame(top,0,0,18,18,0x10161E,.05,2)f.AnchorPoint=V2(.5,.5)f.Visible=false local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f
+local t=Instance.new("TextLabel")t.BackgroundTransparency=1 t.Size=UDim2.fromScale(1,1)t.Font=Enum.Font.GothamBlack t.TextSize=12 t.ZIndex=2 t.Parent=f
+icons[i]={f=f,t=t}
+end
+local function badge(color,ink,draw)
+local f=frame(top,0,0,20,20,color,0,4)f.AnchorPoint=V2(.5,.5)f.Visible=false local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=f
+local k=Instance.new("UIStroke")k.Thickness=1.6 k.Color=rgb(0x0A0E14)k.Parent=f
+draw(f,ink)return f
+end
+local home=badge(0x7CF0A8,0x0F2A1B,function(f,ink)poly(f,{{10,3.4},{16.6,10},{14.6,10},{14.6,15.6},{5.4,15.6},{5.4,10},{3.4,10}},ink,2,1)end)
+local goal=badge(0xFFB03A,0x2A1A05,function(f,ink)poly(f,{{6.4,4},{8,4},{8,4.6},{15,7.6},{8,10.6},{8,16},{6.4,16}},ink,2,1)end)
+local fan=Radar.fan(top,46,5)fan.Position=U(CX,CY)fan.Visible=false
+local arrow=Radar.arrow(top,27,0xFFFFFF,6)arrow.Position=U(CX,CY)
+local north=Instance.new("TextLabel")north.BackgroundColor3=rgb(0x0A0E14)north.BackgroundTransparency=.35 north.BorderSizePixel=0 north.Position=U(163,27)north.Size=U(17,17)north.Font=Enum.Font.GothamBlack north.Text="С"north.TextSize=12 north.TextColor3=rgb(0xFF8A5C)north.ZIndex=7 north.Parent=top
+do local u=Instance.new("UICorner")u.CornerRadius=UDim.new(.5,0)u.Parent=north end
+frame(view,0,0,186,23,0x090D13,.32,10)frame(view,0,152,186,34,0x090D13,.32,10)
+M.arrow,M.fan,M.sheet,M.zoom,M.view=arrow,fan,sheet,.27,view
+function M.turn(yaw,lookYaw)arrow.Rotation=math.deg(yaw)fan.Visible=lookYaw~=nil if lookYaw then fan.Rotation=math.deg(lookYaw)end end
+local shownScale,lastX,lastZ
+local routeAt,routeTo=0,nil
+local function route(x,z,nav,scale)
+local pts=nav and G.life and G.life.trace and G.life.trace(x,z,nav.X,nav.Z)or{}
+for i,f in ipairs(way)do
+local p,q=pts[i],pts[i+1]
+f.Visible=q~=nil
+if q then
+local a,b=px(p[1],p[2])local c,d=px(q[1],q[2])
+local len=math.sqrt((c-a)^2+(d-b)^2)local w=4.6/scale
+f.Position=U((a+c)/2,(b+d)/2)f.Size=U(len+w,w)f.Rotation=math.deg(math.atan2(d-b,c-a))
+end
+end
+M.way=#pts
+end
+function M.update(x,z,speed,nav,aim,homeAt,dt)
+local want=speed and .27-.14*math.clamp((math.abs(speed)-25)/200,0,1)or .34 
+M.zoom+=(want-M.zoom)*math.min(1,(dt or .05)*1.6)
+local zoom=M.zoom
+local scale=zoom/K
+local rescaled=not shownScale or math.abs(scale-shownScale)>.006
+if rescaled then shownScale=scale zoomer.Scale=scale end
+scale=shownScale zoom=scale*K
+local a,b=px(x,z)
+sheet.Position=U(CX-a*scale,CY-b*scale)
+if rescaled or not lastX or(x-lastX)^2+(z-lastZ)^2>60^2 then
+lastX,lastZ=x,z
+local reach=TILE/2+100/zoom+70
+for _,t in pairs(tiles)do
+local on=math.abs(t.x-(x-origin))<reach and math.abs(t.z-z)<reach
+if on~=t.on then t.on=on t[1].Visible=on t[2].Visible=on end
+end
+end
+local now=os.clock()
+if routeTo~=nav or now>routeAt then routeTo=nav routeAt=now+.6 route(x,z,nav,scale)end
+local list={}
+local rx,rz=100/zoom,72/zoom
+local close,near=42^2,nil
+for _,p in ipairs(pins)do
+local dx,dz=p.p.X-x,p.p.Z-z
+if math.abs(dx)<rx and math.abs(dz)<rz then
+local d=dx*dx+dz*dz
+list[#list+1]={d,p,dx,dz}if d<close then close,near=d,p end
+end
+end
+table.sort(list,function(q,w)return q[1]<w[1]end)
+for i,o in ipairs(icons)do
+local e=list[i]
+local on=e~=nil
+if on then
+local ix,iy=CX+e[3]*zoom,CY+e[4]*zoom
+on=ix>8 and ix<178 and iy>26 and iy<149 and(e[1]>(17/zoom)^2)
+if on then
+o.f.Position=U(ix,iy)
+if o.p~=e[2]then o.p=e[2]o.t.Text=e[2].icon o.t.TextColor3=rgb(e[2].emoji and 0xFFFFFF or 0x10161E)o.f.BackgroundColor3=rgb(e[2].emoji and 0x10161E or e[2].color)end
+end
+end
+if o.f.Visible~=on then o.f.Visible=on end
+end
+local function rim(f,at,hideNear)
+local on=at~=nil
+if on then
+local dx,dz=(at.X-x)*zoom,(at.Z-z)*zoom
+local k=1
+if CX+dx<L then k=math.min(k,(L-CX)/dx)elseif CX+dx>Rr then k=math.min(k,(Rr-CX)/dx)end
+if CY+dz<T then k=math.min(k,(T-CY)/dz)elseif CY+dz>B then k=math.min(k,(B-CY)/dz)end
+on=not(hideNear and dx*dx+dz*dz<15^2)
+f.Position=U(CX+dx*k,CY+dz*k)
+end
+if f.Visible~=on then f.Visible=on end
+end
+rim(home,homeAt,true)rim(goal,aim or nav)
+return near
+end
+return M
+end
+return Radar
 
 end)() end
 local function requirer(g)
@@ -18557,6 +18685,41 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
+guard("radar",function()
+local L,M=G.life,ui.radar
+local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local buf={}
+local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.12)end end buf={}end
+local function walk(o,d)
+for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
+local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
+local isT=c:IsA("TextLabel")or c:IsA("TextButton")
+local p,q=c.Position,c.Size
+buf[#buf+1]=table.concat({d,string.format("%.3f,%.2f,%.3f,%.2f,%.3f,%.2f,%.3f,%.2f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,q.X.Scale,q.X.Offset,q.Y.Scale,q.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.1f",c.Rotation),
+hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
+c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
+walk(c,d+1)end end
+end
+local function shot(name,only)frames(4)wait_(.3)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only or g.Name==only)then walk(g,g.DisplayOrder*100)end end flush(name)end
+local t0=os.clock()while not(G.estate and G.life)and os.clock()-t0<30 do wait_(.5)end
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=2.2})L.taught=true player:SetAttribute("Cash",23503)
+report("frames on the sheet",M.count)
+local s for _,q in ipairs(R.extra)do if q.id=="race2"then s=q end end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do
+VIEW=vw[2]frames(5)G.placeExit()
+place({x=R.origin-640+13,y=0,z=1700,yaw=2.2})L.go(s,true)v.speed=0 for _=1,60 do M.update(v.x,v.z,0,s.p,nil,G.estate.homeGate().p,.05)end M.turn(2.2)shot(vw[1].."_drive")
+L.open()L.pick(s)shot(vw[1].."_map","NYDLife")L.close()
+v.speed=0 wait_(.3)footAction()wait_(1)near(Vector3.new(R.origin+2905,0,1300))camera.CFrame=CFrame.lookAt(Vector3.new(R.origin+2905,8,1300),Vector3.new(R.origin+2960,4,1290))wait_(.8)M.turn(1.9,1.75)shot(vw[1].."_foot","NYDWalkingMap")near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)footAction()wait_(.6)
+end
+VIEW=Vector2.new(1180,820)
+for _,p in ipairs({{170,1850,0,.5},{170,1850,260,.5},{2800,1300,120,.3},{700,-60,80,1}})do
+for _=1,120 do M.update(R.origin+p[1],p[2],p[3],s.p,nil,G.estate.homeGate().p,.05)end
+local n,t=0,0 for _,f in ipairs(M.sheet:GetChildren())do if f:IsA("Frame")and f.BackgroundTransparency==1 and f.Visible then t+=1 n+=#f:GetChildren()end end
+local c0=os.clock()for q=1,200 do M.update(R.origin+p[1]+q*2,p[2],p[3],s.p,nil,G.estate.homeGate().p,.05)end
+report(string.format("at %d,%d with %d km/h: %.3f pixels a stud, tiles %d frames %d, route points %d, one update %.3f ms",p[1],p[2],p[3],M.zoom,t,n,M.way or 0,(os.clock()-c0)/200*1000))
+end
+L.go(nil)
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
