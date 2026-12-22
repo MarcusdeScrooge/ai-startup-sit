@@ -1,4 +1,4 @@
-local PART={start=true,economy=true,footreal=true}
+local PART={garage=true,start=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -9205,6 +9205,8 @@ function UI.create(G,player,input,R,palette,action)
     for i,k in ipairs({"effects","shake","distance","density","range","stats","soft"}) do
         switches[k]=btn(extra,(i-1)%2*191,math.floor((i-1)/2)*43,182,37,"",k,13)
     end
+    -- R50: authors of the licensed models (CC BY 4.0 asks for the credit to be shown)
+    btn(extra,191,129,182,37,"АВТОРЫ","credits",13)
     local atlas=frame(options,0,142,373,117,dark,.14,11)
     local map=frame(atlas,9,8,91,100,0x243543,.05,6)
     frame(map,27,9,38,18,0x3D6356,.1,3)
@@ -9363,6 +9365,36 @@ function UI.create(G,player,input,R,palette,action)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
     ui.clock=time
     ui.mapClock=mapClock
+    local creditPanel
+    function ui:credits()
+        if creditPanel then creditPanel:Destroy() creditPanel=nil return end
+        local w,h=math.min(660,self.width-40),math.min(560,self.height-60)
+        creditPanel=frame(root,(self.width-w)/2,(self.height-h)/2,w,h,dark,.04,18)
+        creditPanel.ZIndex=60 creditPanel.Active=true
+        label(creditPanel,24,14,w-160,34,"АВТОРЫ МОДЕЛЕЙ И ЗВУКОВ",20,ice,nil,heavy).ZIndex=61
+        btn(creditPanel,w-134,14,112,36,"ЗАКРЫТЬ","credits",14).ZIndex=61
+        local list=base("ScrollingFrame",creditPanel,24,62,w-48,h-80,dark,1)
+        list.ZIndex=61 list.ScrollBarThickness=5 list.AutomaticCanvasSize=Enum.AutomaticSize.Y list.CanvasSize=UDim2.new()
+        local body=label(list,0,0,w-60,20,table.concat({
+            "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
+            "",
+            "МАШИНЫ",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe",
+            "",
+            "ГОРОД",
+            "DanielZhabotinsky — дома центра и таунхаусы",
+            "",
+            "СНАРЯЖЕНИЕ",
+            "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129",
+            "",
+            "ЗВУКИ",
+            "BigSoundBank (CC0), библиотека звуков Roblox",
+            "",
+            "Все марки, модели и номера машин в игре вымышлены.",
+        },"\n"),15,fg)
+        body.ZIndex=61 body.TextWrapped=true body.AutomaticSize=Enum.AutomaticSize.Y body.TextYAlignment=Enum.TextYAlignment.Top
+        body.Font=Enum.Font.Gotham
+    end
     function ui:job(on)
         jobBtn.Text=on and "ОТМЕНА" or "РАБОТА"
         jobBtn.TextColor3=on and color(0xFFB86B) or color(0xF1F5FB)
@@ -9442,6 +9474,7 @@ function UI.create(G,player,input,R,palette,action)
     end
     function ui:visit(activeVisit) gui.Enabled=not activeVisit table.clear(active) end
     function ui:showMenu(show)
+        if creditPanel then creditPanel:Destroy() creditPanel=nil end
         garage.Visible,hud.Visible=show,not show
         banner.Visible=false
         table.clear(active)
@@ -13530,6 +13563,7 @@ command=function(key)
         elseif key=="distance" then G[key]=G[key]%3+1 save()
         elseif key=="tune" then G.tune=not G.tune
         elseif key=="stats" then ui:meter()
+        elseif key=="credits" then ui:credits() return
         elseif key=="sense" then flow.sense=(flow.sense or 2)%3+1
         elseif key=="prev" or key=="next" then
             local step=key=="next" and 1 or -1
@@ -15320,7 +15354,7 @@ do
     local names={}
     for i=1,#Motors do if not Motors[i].hidden then index=i paint=Motors[i].color spawn() frames(6) names[#names+1]=Motors[i].name..(rig.kit and rig.kit.v3 and "" or "(NO KIT)") end end
     report("garage cars",table.concat(names,", "))
-    for _,k in ipairs({"paint3","rims","soft","soft","effects","effects","stats","stats","zoom","traffic","traffic","cityNext","cityPrev","mode","mode","bay","bay"}) do command(k) frames(2) end
+    for _,k in ipairs({"paint3","rims","soft","soft","effects","effects","stats","stats","zoom","traffic","traffic","cityNext","cityPrev","mode","mode","bay","bay","tune","credits","credits","tune"}) do command(k) frames(2) end
     for i=1,#R.places do command("cityNext") frames(2) end
   end)
   index=1 Motors[1].owned=true spawn()
