@@ -6,7 +6,7 @@ local pg=Instance.new("Folder") pg.Name="PlayerGui" pg.Parent=bag
 local ps=Instance.new("Folder") ps.Name="PlayerScripts" ps.Parent=bag
 local bp=Instance.new("Folder") bp.Name="Backpack" bp.Parent=bag
 bag.Parent=workspace
-local over={UserId=3555868066,Name="Autoplay",DisplayName="Autoplay",CharacterAdded=signal(),CharacterRemoving=signal(),
+local over={UserId=1234567,Name="Autoplay",DisplayName="Autoplay",CharacterAdded=signal(),CharacterRemoving=signal(),
   CameraMode=Enum.CameraMode.Classic,CameraMaxZoomDistance=26,CameraMinZoomDistance=6,Character=false,Parent=Players}
 over.WaitForChild=function(_,n,t) return bag:FindFirstChild(n) or (t and bag:WaitForChild(n,math.min(t,.2))) end
 over.IsA=function(_,c) return c=="Player" or c=="Instance" end

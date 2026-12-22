@@ -67,7 +67,7 @@ SPEC = {
                        2: fill((416, 446, 494, 474, (0, 0, 0, 0))), 21: fill((0, 70, 92, 195, (0, 0, 0, 0))), 25: fill((0, 84, 392, 236, (70, 74, 78)))},
                boxes=[(-1.65, -.94, 2.38, 2.53, -8.0, -7.82, 'island', 'grey_env|CarbonSpoiler'), (-.62, .62, 3.05, 3.17, 8.7, 8.82, 'island', 'grey_env'), (1.85, 2.45, 3.68, 3.84, 8.62, 8.82, 'island', 'grey_env')],
                text=[(1, 'DUSKETT', 0, 3.05, .11, dict(gap=3.4)), (-1, 'FURY', -1.25, 2.42, .1, dict(slant=.2, flat=True))], plate=[(1, (0, 1.76, 2.13, .75))], num='FURY 62'),
- 'gclass_c': dict(drop=[r'amg_texture5', r'AMG_wheels\.?\d* .*AMG_silver', r'AMG_logo', r'gt_35', r'doorpanel_rocket', r'G-class_fender_[RL] ', r'setlogo01x', r'AMG_seat_logo', r'symbols_emboss'],
+ 'gclass_c': dict(recolor={'^bodypaint': (.09, .09, .1)}, drop=[r'amg_texture5', r'AMG_wheels\.?\d* .*AMG_silver', r'AMG_logo', r'gt_35', r'doorpanel_rocket', r'G-class_fender_[RL] ', r'setlogo01x', r'AMG_seat_logo', r'symbols_emboss'],
                boxes=[(-.32, .32, 2.9, 3.48, -7.7, -7.5, 'island', 'AMG_grill_AMG_silver'), (-.2, .24, 3.55, 3.97, -6.86, -6.68, 'island', 'AMG_hood_G-class_black'), (-1.4, -1.05, 2.98, 3.02, -7.6, -7.45), (-.9, -.45, 3.75, 4.2, 8.5, 8.62, 'island', 'AMG_silver'),
                       (-1.6, -1.3, 4.25, 4.52, -1.0, -.88, 'island', 'black2'), (2.9, 3.6, 3.0, 3.75, -3.7, -2.5, 'islandm', 'G-class_body_AMG_AMG_silver'),
                       (3.1, 3.17, .8, 2.0, -6.5, 6.8, 'islandm', '_wheel_.*G-class_black')],

@@ -147,6 +147,7 @@ do
     index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 wait_(.8)
     local ch=player.Character
     footAction() wait_(1) report("left the car:",street.on,player:GetAttribute("OnFoot"),"at",math.floor((ch:GetPivot().Position-Vector3.new(v.x,v.y,v.z)).Magnitude),"studs")
+    local pr=H.profile[me] pr.cash=700000 local had={} for id in pairs(pr.owned) do had[id]=true end
     local names={}
     for prompt in pairs(prompts) do names[#names+1]=(prompt.ActionText or "").."/"..(prompt.ObjectText or "") end table.sort(names)
     report("prompts",#names,table.concat(names," ; "):sub(1,1500))
@@ -156,10 +157,13 @@ do
       if at then
         near(at+Vector3.new(2,0,2)) tried+=1
         local ok,e=pcall(function() task.spawn(f,me) end) if not ok then note("PROMPT "..prompt.ActionText.." "..tostring(e)) end
-        wait_(.3)
+        wait_(.25)
+        if string.find(prompt.ObjectText or "","%$") or string.find(prompt.ActionText or "","Купить") then pcall(function() task.spawn(f,me) end) wait_(.2) end
       end
       if os.clock()-T0>170 then report("prompt time limit") break end
     end
+    local got={} for id in pairs(pr.owned) do if not had[id] then got[#got+1]=id end end table.sort(got)
+    report("bought",#got,table.concat(got," "))
     report("prompts used",tried,"apartment",player:GetAttribute("InApartment"),"store",player:GetAttribute("InStore"),"cash",player:GetAttribute("Cash"))
     player:SetAttribute("InApartment",false) player:SetAttribute("InStore",false)
     near(Vector3.new(v.x+6,v.y,v.z)) wait_(.4) footAction() wait_(.6) report("back:",street.on)

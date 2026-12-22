@@ -12058,8 +12058,8 @@ task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
     {"civic_v3",80890139694048},{"e46_v3",70943933809063},{"challenger_v3",126015630068447},{"porsche911_v3",85666716531930},
-    {"gclass_v3",139616708712844},{"wraith_v3",85360174379758},
-    {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",86770054036381},
+    {"gclass_v3",86763185897516},{"wraith_v3",85360174379758},
+    {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",85314647680122},
     {"sprinter_t3",98196564356448},{"eurovan_t3",91405991499158},{"police_t3",134256585218353},
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",71121063440369},{"iron_v3",133479834848840},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
@@ -12320,6 +12320,17 @@ function Economy.spend(p,amount,reason)
     local pr=profile[p]
     if not pr or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
     return Economy.add(p,-amount,reason)
+end
+-- R51: a big purchase from a door or a price board takes two presses (one stray tap used to spend everything). True when
+-- there is nothing to ask: already owned, free, not enough money, or the second press within nine seconds.
+local asked=setmetatable({},{__mode="k"})
+function Economy.sure(p,id)
+    local pr,price=profile[p],PRICES[id] or 0
+    if not pr or pr.owned[id] or price<=0 or pr.cash<price then return true end
+    local a=asked[p]
+    if a and a.id==id and os.clock()-a.t<9 then asked[p]=nil return true end
+    asked[p]={id=id,t=os.clock()}
+    return false
 end
 function Economy.buy(p,id)
     local pr=profile[p]
@@ -13477,6 +13488,7 @@ local function buildFlat(cfg)
             local pr=profile[p]
             if not pr then return end
             if pr.owned[cfg.id] then note(p,cfg.title.."  •  УЖЕ ВАША") return end
+            if not Economy.sure(p,cfg.id) then note(p,cfg.title.."  •  "..priceText.."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
             local result=Economy.buy(p,cfg.id)
             if result=="cash" then note(p,cfg.title.." СТОИТ "..priceText.."  •  НЕ ХВАТАЕТ ДЕНЕГ") return end
             if result==true then note(p,cfg.title.."  •  КУПЛЕНО  •  ДОБРО ПОЖАЛОВАТЬ ДОМОЙ") end
@@ -13813,6 +13825,7 @@ do
             if not pr2 then return end
             local owned=(PRICES[s.id] or 0)==0 or pr2.owned[s.id]
             if not owned then
+                if not Economy.sure(p,s.id) then note(p,(s.title or s.name).."  •  "..price.."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
                 local res=Economy.buy(p,s.id)
                 if res==true then note(p,"КУПЛЕНО: "..(s.title or s.name).." "..(s.series or "").."  •  ещё раз — выехать")
                 elseif res=="cash" then note(p,"НЕ ХВАТАЕТ ДЕНЕГ: нужно "..price)
