@@ -566,5 +566,37 @@
  "images/nyd_streak.png": {
   "assetId": "72552044961639",
   "type": "Image"
+ },
+ "models/r53_vantor_v3.glb": {
+  "assetId": "112299497963077",
+  "type": "Model"
+ },
+ "models/r53_kaveria_v3.glb": {
+  "assetId": "111033411400092",
+  "type": "Model"
+ },
+ "models/r53_regent_v3.glb": {
+  "assetId": "79585310998325",
+  "type": "Model"
+ },
+ "models/r53_spectra_v3.glb": {
+  "assetId": "71013942736375",
+  "type": "Model"
+ },
+ "models/r53_aervelto_v3.glb": {
+  "assetId": "76019121641852",
+  "type": "Model"
+ },
+ "models/r53_serafina_v3.glb": {
+  "assetId": "119898667225639",
+  "type": "Model"
+ },
+ "models/r53_valor_v3.glb": {
+  "assetId": "98170900665037",
+  "type": "Model"
+ },
+ "models/r53_torvane_v3.glb": {
+  "assetId": "77359251574589",
+  "type": "Model"
  }
 }
