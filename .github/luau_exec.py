@@ -27,6 +27,12 @@ def one(path):
         if s.get("state") in ("COMPLETE", "FAILED", "CANCELLED"): break
     print("state", s.get("state"), json.dumps(s.get("error"))[:600])
     print("results", json.dumps(s.get("output"))[:3000])
+    for r in ((s.get("output") or {}).get("results") or []):
+        if isinstance(r, str) and len(r) > 3000:
+            import base64, zlib
+            z = base64.b64encode(zlib.compress(r.encode(), 9)).decode()
+            for i in range(0, len(z), 6000):
+                print("DUMPZ", z[i:i + 6000])
     lg = call("GET", f"https://apis.roblox.com/cloud/v2/{p}/logs?maxPageSize=2000")
     for page in lg.get("luauExecutionSessionTaskLogs", []):
         for m in page.get("messages", []): print("LOG", m)
