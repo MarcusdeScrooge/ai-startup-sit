@@ -1,43 +1,53 @@
 {
- "rrs23": [
+ "aervelto": [
   [
-   "p",
+   "q",
    {
     "rules": [
      [
-      "Firenze|Windows|TailightsGlass",
-      1,
-      0.0001
+      "Liquid_titanium",
+      0.1,
+      0.0012
      ],
      [
-      "BlackTrims2",
-      0.8,
-      0.0006
+      "obsidian",
+      0.09,
+      0.003
      ],
      [
-      "Tires",
-      0.3,
-      0.002
+      "gasket|Stator|cyan|sheath|Heat_sink|Turned|stitching|wool|Alcantara",
+      0.02,
+      0.05
      ],
      [
-      "Black2",
-      0.2,
-      0.004
+      "Sidewall_detail",
+      0.012,
+      0.05
      ],
      [
-      "BlackChrome1",
-      0.3,
-      0.002
+      "Soft_compound",
+      0.05,
+      0.01
      ],
      [
-      "ChromeTrims1_2",
-      0.25,
+      "suede|Carbon_ceramic|Garnet|Ruby_fil",
+      0.06,
+      0.02
+     ],
+     [
+      "Turbine|platinum|Forged",
+      0.07,
+      0.008
+     ],
+     [
+      "Smoked_glass|Electro",
+      0.18,
       0.002
      ],
      [
       "",
-      0.25,
-      0.003
+      0.2,
+      0.004
      ]
     ]
    }
@@ -45,62 +55,156 @@
  ],
  "six6c": [
   [
-   "p",
+   "q",
    {
     "rules": [
      [
       "tyre",
-      0.07,
-      0.004
+      0.035,
+      0.01
      ],
      [
       "leather",
-      0.12,
-      0.006
+      0.05,
+      0.012
      ],
      [
       "plastic_black",
-      0.2,
-      0.002
+      0.075,
+      0.006
      ],
      [
-      "metal|material|red_gloss",
-      0.16,
-      0.004
+      "metal|red_gloss",
+      0.06,
+      0.01
+     ],
+     [
+      "material",
+      0.1,
+      0.006
      ],
      [
       "paint",
-      1,
-      0.0001
+      0.42,
+      0.0009
      ],
      [
       "chrome",
-      0.25,
+      0.1,
+      0.006
+     ],
+     [
+      "glass",
+      0.3,
       0.002
      ],
      [
       "",
-      0.7,
-      0.001
+      0.3,
+      0.003
      ]
     ]
    }
   ]
  ],
- "urusk": [
+ "spectra": [
   [
-   "p",
+   "q",
    {
     "rules": [
      [
-      "wheellight",
-      0.36,
-      0.0015
+      "Panel_Inner|Starlight|Speaker",
+      0.03,
+      0.05
+     ],
+     [
+      "Tire",
+      0.08,
+      0.01
+     ],
+     [
+      "Leather|Carpet|Headliner|Plastic",
+      0.06,
+      0.015
+     ],
+     [
+      "Brake|Caliper|Engine|Wood",
+      0.12,
+      0.015
+     ],
+     [
+      "Paint",
+      0.2,
+      0.001
+     ],
+     [
+      "Chrome",
+      0.12,
+      0.004
+     ],
+     [
+      "Alloy",
+      0.25,
+      0.003
+     ],
+     [
+      "Glass|LED|Lamp",
+      0.15,
+      0.004
      ],
      [
       "",
-      1,
-      0.0001
+      0.2,
+      0.005
+     ]
+    ]
+   }
+  ]
+ ],
+ "rrs23": [
+  [
+   "q",
+   {
+    "rules": [
+     [
+      "Firenze",
+      0.62,
+      0.0006
+     ],
+     [
+      "Windows|TailightsGlass",
+      0.7,
+      0.0006
+     ],
+     [
+      "BlackTrims2",
+      0.45,
+      0.0015
+     ],
+     [
+      "Tires",
+      0.25,
+      0.004
+     ],
+     [
+      "Black2",
+      0.08,
+      0.01
+     ],
+     [
+      "BlackChrome1",
+      0.12,
+      0.005
+     ],
+     [
+      "ChromeTrims1_2",
+      0.06,
+      0.01
+     ],
+     [
+      "",
+      0.12,
+      0.008
      ]
     ]
    }
@@ -108,32 +212,154 @@
  ],
  "ghostk": [
   [
-   "p",
+   "q",
    {
     "rules": [
      [
       "int_blocking|brake_shad|inner_chrome|int_chrome",
-      0.25,
-      0.006
+      0.12,
+      0.012
      ],
      [
       "chrome",
-      0.45,
-      0.0015
+      0.24,
+      0.003
      ],
      [
-      "rim|rubber",
+      "rim",
+      0.4,
+      0.003
+     ],
+     [
+      "rubber",
+      0.4,
+      0.004
+     ],
+     [
+      "paint",
+      0.42,
+      0.0006
+     ],
+     [
+      "",
+      0.3,
+      0.003
+     ]
+    ]
+   }
+  ]
+ ],
+ "kaveria": [
+  [
+   "q",
+   {
+    "rules": [
+     [
+      "ChassisMain|Airfilter|Radiator",
+      0.04,
+      0.03
+     ],
+     [
+      "RimSecondary|BrakeDisk|BrakePad|Label",
+      0.12,
+      0.012
+     ],
+     [
+      "RimMain|Tire",
+      0.35,
+      0.003
+     ],
+     [
+      "Interior|Speedo",
+      0.2,
+      0.01
+     ],
+     [
+      "CarPaint",
+      1,
+      0.0001
+     ],
+     [
+      "",
+      0.55,
+      0.002
+     ]
+    ]
+   }
+  ]
+ ],
+ "valore": [
+  [
+   "q",
+   {
+    "rules": [
+     [
+      "box00_",
+      0.24,
+      0.001
+     ],
+     [
+      "box28_|box204_|box192_|box19_|box04_",
+      0.5,
+      0.001
+     ],
+     [
+      "box62_|box89_|box99_",
+      0.13,
+      0.005
+     ],
+     [
+      "1315",
+      0.3,
+      0.003
+     ],
+     [
+      "1350",
+      0.05,
+      0.02
+     ],
+     [
+      "",
+      0.1,
+      0.006
+     ]
+    ]
+   }
+  ]
+ ],
+ "urusk": [
+  [
+   "q",
+   {
+    "rules": [
+     [
+      "lights",
       0.5,
       0.002
      ],
      [
-      "paint",
-      0.85,
-      0.0003
+      "wheellight",
+      0.09,
+      0.005
+     ],
+     [
+      "yellow",
+      0.62,
+      0.0006
+     ],
+     [
+      "glass",
+      0.6,
+      0.001
+     ],
+     [
+      "silver",
+      0.12,
+      0.004
      ],
      [
       "",
-      0.5,
+      0.35,
       0.002
      ]
     ]
