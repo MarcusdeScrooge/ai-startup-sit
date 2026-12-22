@@ -1,4 +1,4 @@
-local PART={water=true}
+local PART={dump=true}
 
 local REAL=game
 local T0=os.clock()
@@ -13909,7 +13909,7 @@ MODS.Prompts=function(game,script,require) return (function()
 local Prompts={NEAR=14,CARD=7}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local INK,PAPER,DIM,WARM=Color3.fromRGB(14,18,24),Color3.fromRGB(246,248,250),Color3.fromRGB(164,178,192),Color3.fromRGB(255,214,150)
-local FOOT={home=true,arms=true,style=true,bank=true,store=true,jump=true,fish=true,dealer=true}
+local FOOT={home=true,arms=true,style=true,jump=true,fish=true} 
 local DRIVE={shop=8,fence=8,race=7}
 function Prompts.client(c)
 local G,R,player,input,street=c.G,c.R,c.player,c.input,c.street
@@ -14039,7 +14039,7 @@ P.spots=spots
 local function look(pos,dir)
 local on=street.on
 local best,bd
-local quiet=player:GetAttribute("InApartment")or player:GetAttribute("InParking")or player:GetAttribute("InStore")or G.limbo
+local quiet=player:GetAttribute("InApartment")or player:GetAttribute("InParking")or player:GetAttribute("InStore")or not on and G.limbo
 if not quiet or quiet=="beach"and on then
 for _,s in ipairs(spots)do
 if on and s.foot or not on and s.drive then
@@ -15396,7 +15396,7 @@ local kiosk=stage(0,3.8,0,4.6,7.6,.6,rgb(53,61,73),M.Glass)
 sign(stage(0,4,-.37,4,1.3,.1,ink,M.Metal),Enum.NormalId.Front,"ПРИМЕРКА",gold)
 for _,q in ipairs({-1,1})do
 stage(q*5.8,1,-.38,6.1,2,2,rgb(184,173,149),M.Marble)
-stage(q*5.8,7.7,-.6,6,.1,.25,gold,M.Neon,true)
+stage(q*5.8,7.7,-.6,6,.1,.25,gold,M.Metal,true)
 for i=-1,1 do
 local x=q*5.8+i*1.93
 local col=Color3.fromHex(string.format("%06x",Atelier.styles[i+2+(q==1 and 1 or 0)].color))
@@ -18557,45 +18557,6 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
-guard("water",function()
-local t0=os.clock()local function done()for _,f in ipairs(R.flats)do local m=workspace:FindFirstChild("NYDApartment_"..f.id)if not m or not m:GetAttribute("Furnished")then return false end end return true end
-while not done()and os.clock()-t0<60 do wait_(.5)end wait_(1)
-local T=workspace.Terrain
-report("look",T.WaterColor:ToHex(),"clear",T.WaterTransparency,"shine",T.WaterReflectance,"wave",T.WaterWaveSize,"cells",T:CountCells())
-local dry=RaycastParams.new()dry.FilterDescendantsInstances={player.Character}local wet=RaycastParams.new()wet.IgnoreWater=false wet.FilterDescendantsInstances={player.Character}
-local function hit(a,d)return workspace:Raycast(a,d,wet)end
-local function water(p)local a=Vector3.new(math.floor(p.X/4)*4,math.floor(p.Y/4)*4,math.floor(p.Z/4)*4)local m,o=T:ReadVoxels(Region3.new(a,a+Vector3.new(4,4,4)),4)return m[1][1][1]==Enum.Material.Water and p.Y<=a.Y+4*o[1][1][1]end
-G.estate.keep=true G.estate.sight()wait_(.5)
-for _,f in ipairs(R.flats)do
-local m=workspace:FindFirstChild("NYDApartment_"..f.id)
-for _,p in ipairs(m:GetDescendants())do if p.Name=="PoolFloor"then
-local c,sz=p.Position,p.Size local s,deck=p:GetAttribute("Surface"),p:GetAttribute("Deck")
-local lo,hi=1e9,-1e9 local n=0
-for i=-4,4 do for j=-4,4 do local h=hit(Vector3.new(c.X+i/4*(sz.X/2-.6),deck+3,c.Z+j/4*(sz.Z/2-.6)),Vector3.new(0,-14,0))if h and h.Material==Enum.Material.Water then n+=1 lo=math.min(lo,h.Position.Y)hi=math.max(hi,h.Position.Y)end end end
-local leak={}
-local function look(a,d,what)local h=hit(a,d)if h and h.Material==Enum.Material.Water then leak[#leak+1]=what..string.format("@%.0f,%.0f,%.0f",h.Position.X-c.X,h.Position.Y-deck,h.Position.Z-c.Z)end end
-for y=-10,1 do for k=-2,2 do look(Vector3.new(c.X-sz.X/2-9,deck+y+.3,c.Z+k*sz.Z/5),Vector3.new(9+sz.X/2,0,0),"w")look(Vector3.new(c.X+sz.X/2+9,deck+y+.3,c.Z+k*sz.Z/5),Vector3.new(-9-sz.X/2,0,0),"e")look(Vector3.new(c.X+k*sz.X/5,deck+y+.3,c.Z-sz.Z/2-9),Vector3.new(0,0,9+sz.Z/2),"n")look(Vector3.new(c.X+k*sz.X/5,deck+y+.3,c.Z+sz.Z/2+9),Vector3.new(0,0,-9-sz.Z/2),"s")end end
-for i=-7,7 do for j=-7,7 do local x,z=i/7*(sz.X/2+8),j/7*(sz.Z/2+8)look(Vector3.new(c.X+x,deck-16,c.Z+z),Vector3.new(0,12,0),"below")if math.abs(x)>sz.X/2 or math.abs(z)>sz.Z/2 then look(Vector3.new(c.X+x,deck+3,c.Z+z),Vector3.new(0,-3.4,0),"deck")end end end
-local chest=water(Vector3.new(c.X,c.Y+3.2,c.Z))local last,worst=nil,0
-local best_ for _,q in ipairs(m:GetDescendants())do end
-report("pool",f.id,string.format("%dx%d floor %.1f under the deck, water %.2f under the rim, measured %.2f..%.2f in %d of 81 rays",sz.X,sz.Z,deck-c.Y,deck+.24-s,lo-deck,hi-deck,n),"chest under water",chest,"leaks",#leak,table.concat(leak," ",1,math.min(4,#leak)))
-end end
-local bad={}local pool={}for _,p in ipairs(m:GetDescendants())do if p.Name=="PoolFloor"then pool[#pool+1]=p end end
-local function inPool(p)for _,q in ipairs(pool)do if math.abs(p.X-q.Position.X)<q.Size.X/2+4.3 and math.abs(p.Z-q.Position.Z)<q.Size.Z/2+4.3 then return true end end return false end
-for _,p in ipairs(m:GetDescendants())do if p:IsA("BasePart")and not inPool(p.Position)and p.Size.Magnitude<30 and water(p.Position)then local rel=f.base:PointToObjectSpace(p.Position)if not(f.house and(p.Position.Y<-3 or(p.Position-Vector3.new(f.land[1]+62,0,f.land[4]-58)).Magnitude<12 or rel.Y>13.8 and rel.Y<18.5))then bad[#bad+1]=string.format("%s %.0f,%.0f,%.0f",p.ClassName,rel.X,rel.Y,rel.Z)end end end
-local seats=0 for _,p in ipairs(m:GetDescendants())do if p:IsA("Seat")and water(p.Position+Vector3.new(0,1.5,0))then seats+=1 end end
-local cells=0 if not f.house then local x1=f.wing and 80 or 32 for x=-30,x1-2,4 do for z=-18,18,4 do for y=1,13,3 do local q=(f.base*CFrame.new(x,y,z)).Position if water(q)and not inPool(q)then cells+=1 end end end end
-else for x=-19,6 do for y=1,18 do for _,h in ipairs({2,6,10,15,20})do local q=(f.base*CFrame.new(x*4,h,y*4))if module("Estate").Villa.inside(f,q.Position)and water(q.Position)then cells+=1 end end end end end
-report("dry",f.id,"things in water",#bad,table.concat(bad," ; ",1,math.min(5,#bad)),"wet seats",seats,"wet room points",cells)
-end
-local function level(name,x,z)local h=hit(Vector3.new(R.origin+x,3,z),Vector3.new(0,-30,0))report(name,h and h.Material.Name,h and string.format("%.2f",h.Position.Y))end
-level("river east",3600,2400)level("river west",-3500,900)level("at the quay wall",2942,2300)level("off the beach",3330,1300)level("lawn of the villa",3000,1200)level("pond",772,-490)level("pond 2",538,-627)
-local f=R.flatBy.beach local fo=Vector3.new(math.ceil((f.land[1]+62)/4)*4,0,math.ceil((f.land[4]-58)/4)*4)for _,q in ipairs({{0,0},{4,0},{4.4,4.4},{6,0},{8.5,0},{8.5,8.5},{13,0}})do local h=hit(fo+Vector3.new(q[1]+.3,3,q[2]+3.4*(q[1]==0 and 1 or 0)),Vector3.new(0,-6,0))report("fountain",q[1],q[2],h and h.Material.Name,h and string.format("%.2f",h.Position.Y))end
-local V_=module("Estate").Villa local b=f.base*CFrame.new(0,V_.FLOOR,0)local c0=(b*CFrame.new(-17.2*4,V_.UP,12.2*4)).Position local sx,sz=math.ceil(c0.X/4)*4,math.ceil(c0.Z/4)*4
-for _,q in ipairs({{0,0},{3,3},{-3.4,2}})do local h=hit(Vector3.new(sx+q[1]*.6,22,sz+q[2]),Vector3.new(0,-8,0))local up=hit(Vector3.new(sx+q[1],4,sz+q[2]),Vector3.new(0,20,0))report("spa",q[1],q[2],h and h.Material.Name,h and string.format("%.2f",h.Position.Y),"from the room below one sees",up and up.Material.Name,up and string.format("%.2f",up.Position.Y))end
-local side=0 for k=-3,3 do for y=14,18 do for _,d in ipairs({Vector3.new(1,0,0),Vector3.new(-1,0,0),Vector3.new(0,0,1),Vector3.new(0,0,-1)})do local h=hit(Vector3.new(sx+k*(d.Z~=0 and 1 or 0),y+.1,sz+k*(d.X~=0 and 1 or 0))-d*11,d*11)if h and h.Material==Enum.Material.Water then side+=1 end end end end report("spa leaks at the sides",side)
-G.estate.keep=nil
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -18608,6 +18569,7 @@ o[#o+1]="M "..nm
 for _,p in ipairs(m:GetDescendants())do
 if p:IsA("BasePart")then
 local kind=p:IsA("MeshPart")and "m:"..p.Parent.Name..":"..p.Name or p:IsA("WedgePart")and "w"or p:IsA("Part")and(p.Shape==Enum.PartType.Cylinder and "c"or p.Shape==Enum.PartType.Ball and "b")or "p"
+if p.Name=="PoolFloor"then o[#o+1]=table.concat({"P","p",cf(CFrame.new(p.Position.X,(p.Position.Y+p:GetAttribute("Surface"))/2,p.Position.Z)),n(p.Size.X),n(p:GetAttribute("Surface")-p.Position.Y),n(p.Size.Z),"3fb4c6","Water","0.6","0.3","-"}," ")end
 o[#o+1]=table.concat({"P",(kind:gsub(" ","_")),cf(p.CFrame),n(p.Size.X),n(p.Size.Y),n(p.Size.Z),p.Color:ToHex(),p.Material.Name,n(p.Transparency),n(p.Reflectance),p:GetAttribute("Car")and Motors[p:GetAttribute("Car")].id or "-"}," ")
 elseif p:IsA("Light")then local q=p.Parent local at=q:IsA("Attachment")and q.WorldPosition or q.Position
 o[#o+1]=table.concat({"L",n(at.X),n(at.Y),n(at.Z),p.Color:ToHex(),n(p.Range),n(p.Brightness)}," ")end
