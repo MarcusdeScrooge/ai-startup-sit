@@ -19856,7 +19856,8 @@ P_.shoot()local t0=os.clock()repeat wait_(.3)until not P_.busy or os.clock()-t0>
 frames(4)P_.close()frames(3)report(name,"| visible in photo mode:",table.concat(on," "),"| states",n,"in walls",bad,first or "","too far",far,"behind walls",low,"| screens after:",diff(before,snap()),"filter",light.filter,"blur",light.blur.Enabled,"camera",tostring(camera.CameraType),"prompts",game:GetService("ProximityPromptService").Enabled,"menu",street.menu)
 end
 VIEW=Vector2.new(1180,820)wait_(1)
-try("home")
+G.estateNet:FireServer("home")wait_(2)local pr0=press("квартир")or press("Квартир")if pr0 then pr0()end wait_(1.5)status("home")try("flat")
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)status("park")try("car park")
 player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(1.5)v.speed=0 frames(5)
 for _,q in ipairs({{-640+4.6,2400},{170+4.6,1850},{-1380+8,2100}})do place({x=R.origin+q[1],y=0,z=q[2],yaw=0})v.speed=0 wait_(.6)try("car at "..q[1])end
 v.speed=120 local ok=P_.open()frames(5)local x0,z0=v.x,v.z frames(20)report("while driving: open",ok,"stands",v.x==x0 and v.z==z0)P_.close()report("goes on with",math.floor(v.speed))v.speed=0
@@ -19868,8 +19869,8 @@ report("button on foot",pg.NYDPhotoButton.Photo.Visible,tostring(pg.NYDPhotoButt
 end)
 guard("sounds",function()
 local AS=game:GetService("AssetService")
-for _,q in ipairs({"ship horn distant","rain city loop","whoosh fast by","city ambience new york"})do
-local ok,e=pcall(function()local ask=Instance.new("AudioSearchParams")ask.SearchKeyword=q ask.AudioSubType=Enum.AudioSubType.SoundEffect local o={}for i,t in ipairs(AS:SearchAudioAsync(ask):GetCurrentPage())do if i<=7 then local s=Instance.new("Sound")s.SoundId="rbxassetid://"..t.Id s.Parent=workspace pcall(function()game:GetService("ContentProvider"):PreloadAsync({s})end)o[#o+1]=t.Id.." "..tostring(t.Title):sub(1,40).." "..tostring(t.Duration).." "..tostring(s.IsLoaded)s:Destroy()end end return table.concat(o," | ")end)report(q,ok,e)
+for _,q in ipairs({"tugboat horn","ship horn harbor","heavy rain street","rain steady loop SFX","whoosh by fast airy"})do
+local ok,e=pcall(function()local ask=Instance.new("AudioSearchParams")ask.SearchKeyword=q ask.AudioSubType=Enum.AudioSubType.SoundEffect local o={}for i,t in ipairs(AS:SearchAudioAsync(ask):GetCurrentPage())do if i<=7 then local s=Instance.new("Sound")s.SoundId="rbxassetid://"..t.Id s.Parent=workspace s.Volume=0 s:Play()local t0=os.clock()repeat task.wait(.1)until s.IsLoaded or os.clock()-t0>3 o[#o+1]=t.Id.." "..tostring(t.Title):sub(1,40).." "..tostring(t.Duration).." "..tostring(s.IsLoaded)s:Destroy()end end return table.concat(o," | ")end)report(q,ok,e)
 end
 end)
 local AR=G.arms

@@ -1,4 +1,4 @@
-local PART={day=true,motion=true,shine=true}
+local PART={smooth=true,crashes=true,cameras=true}
 
 local REAL=game
 local T0=os.clock()
@@ -19832,53 +19832,60 @@ guard("start",function()launch(false)frames(30)report("in the city at",math.floo
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("day",function()
-local L=game:GetService("Lighting")
-for h=0,23 do workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60-20)applyDay()frames(2)
-for _=1,30 do applyDay()end local n,lit=#G.night.windows,0 for _,g in ipairs(G.night.windows)do if g.Enabled then lit+=1 end end
-local d=L:GetSunDirection()report(string.format("hour %02d: sun up %.2f south %.2f, lat %.0f, light %.2f, exposure %.2f, contrast %.2f, colour %+.2f, air %.2f, windows %d%% of %d, lamps %s, mist %.2f",h,d.Y,d.Z,L.GeographicLatitude,L.Brightness,L.ExposureCompensation,light.grade.Contrast,light.grade.Saturation,light.air.Density,n>0 and lit/n*100 or 0,n,tostring(G.lightsOn),light.mist))end
-report("day cycle",G.dayClock(),"lights",tostring(G.lightsOn))
-local W=module("Skies").weather local o={}for d=0,40 do local a,b,m for q=0,239 do local mist,_,rain,wet=W(d,q/10)if wet>0 and not a then a=q/10 end if wet>0 then b=q/10 end if mist>.3 then m=true end end if a or m then o[#o+1]=d..(m and " mist"or "")..(a and string.format(" rain %.1f-%.1f",a,b)or "")end end report("weather of 41 days",table.concat(o,"; "))
-for d=1,40 do local at for q=0,239 do local _,_,rain=W(d,q/10)if rain>.9 then at=q/10 break end end if at then light.weatherDay=d workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-at*60)applyDay(true)show(v.x,v.z,true)frames(30)
-local rain=workspace:FindFirstChild("NYDRain")report("rain at",at,"wet",G.wet,"drops a second",rain and rain:FindFirstChildOfClass("ParticleEmitter").Rate)break end end light.weatherDay=nil
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay()frames(20)
+guard("smooth",function()
+local P={}local S={}
+local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
+flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
+crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
+flow:profile(timed_)
+G.quality=4 flow.quality=4 G.automatic=false
+local rnd=Random.new(7)
+local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
+do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
+for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
+flow.enabled=run_[4]==1
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
+v.speed=250
+local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
+local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
+local tw,tot=0,0
+local z0=v.z
+while n<520 and z0-v.z<4200 do
+local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
+table.clear(S)
+v.speed=250 v.slide=0 v.lat=0
+local e,_,al=R.near(v.x,v.z)
+if e and al>10 and al<e.len-10 then
+local dir=e.dz<0 and 1 or -1
+v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
+local lane=e.curb>30 and 8 or 4.6
+v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
+px,pz=px+0,pz
+end
+local t=os.clock()render(dt)local d=os.clock()-t
+n+=1 tot+=d if d>tw then tw=d end
+if d>.008 then late+=1 end
+lines[#lines+1]={d,table.clone(S),n}
+local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
+local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
+if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
+px,pz,py=v.x,v.z,v.y
+if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
+if n%4==0 then task.wait()end
+end
+table.sort(lines,function(a,b)return a[1]>b[1]end)
+report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
+for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
+end
 end)
-guard("motion",function()
-VIEW=Vector2.new(1180,820)frames(4)
-index=1 spawn()place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})
-local keep=G.motion
-for q=0,2 do
-G.motion=q G.shake=q>0
-local f={x=0,y=0,z=0,yaw=0,travel=0,speed=0,grade=0,serial=0,pitch=0,roll=0,surface="road",hit={force=.8,x=.3,f=1}}
-motion.reset(f)
-local t,dt=0,1/60 local last,lp local hi,n,rate,lo_,hi_,tilt,swing=0,0,0,1e9,0,0,0 local buf={}local size={}local before
-while t<26 do
-t+=dt
-f.speed=t<8 and 250*t/8 or t<14 and 250 or t<17 and 250*(17-t)/3 or t<21 and 90 or t<22 and 90 or 0
-if t>17 and t<19 then f.yaw+=.55*dt f.travel=f.yaw end
-if t>=22 and f.serial==0 then f.serial=1 before=lp end
-f.x+=math.sin(f.travel)*f.speed*dt f.z-=math.cos(f.travel)*f.speed*dt
-local p,to,fov=motion.chase(dt,f,spec,false)
-local cf=CFrame.lookAt(p,to)local rel=p-Vector3.new(f.x,0,f.z)
-lo_=math.min(lo_,fov)hi_=math.max(hi_,fov)if last then rate=math.max(rate,math.abs(fov-last)/dt)end last=fov
-tilt=math.max(tilt,math.abs(cf.RightVector.Y))
-if t>22 and t<24 then swing=math.max(swing,(rel-before).Magnitude)end if t<22 then lp=rel end
-if t>10 and t<14 then buf[#buf+1]=rel end
-if math.abs(t-.1)<dt/2 or math.abs(t-13.9)<dt/2 then size[#size+1]=string.format("%.3f",6.2/(2*(cf:PointToObjectSpace(Vector3.new(f.x,1,f.z)).Z*-1)*math.tan(math.rad(fov/2))))size[#size+1]=string.format("height %.2f",p.Y)end
-end
-local w=10 for i=1+w,#buf-w do local m=Vector3.zero for k=-w,w do m+=buf[i+k]end m/=2*w+1 hi+=(buf[i]-m).Magnitude^2 n+=1 end
-report(string.format("level %s: view %.1f..%.1f deg, fastest change %.1f deg/s, tilt of the horizon %.4f, trembling above 3 Hz %.4f studs, crash swing %.2f studs, car on screen %s",motion.names[q],lo_,hi_,rate,tilt,math.sqrt(hi/n),swing,table.concat(size," / ")))
-end
-G.motion=keep
-place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})motion.sweep()frames(20)report("first look runs",motion.sweepAt~=nil)for _=1,8 do frames(30)end report("ended by itself",motion.sweepAt==nil)
-local t0,n=os.clock(),0 local tick0=motion.tick local spent=0 motion.tick=function(...)local t=os.clock()tick0(...)spent+=os.clock()-t n+=1 end
-for q=1,240 do flow.protect=flow.time+3 v.speed=230 v.yaw=0 v.travel=0 v.x=R.origin-640+4.6 frames(1,1/60,30)end motion.tick=tick0
-local lines_,edges_=0,0 for _,o in ipairs(pg.NYDSpeed:GetChildren())do if o.Name=="Air"then lines_+=1 end end
-report("at 230: edges on",pg.NYDSpeed.Enabled,"streaks",lines_,"shade",string.format("%.2f",motion.shade or 0),string.format("cost %.3f ms a frame",spent/n*1000))motion.near()frames(30)
-v.speed=0 for _=1,10 do frames(30)end report("standing: edges on",pg.NYDSpeed.Enabled)
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11*60)applyDay(true)
-place({x=R.origin-640+4.6,y=0,z=2900,yaw=0})task.wait(12.5)frames(4)report("pigeons",G.moments.state)if G.moments.at then local a=G.moments.at for q=1,200 do v.speed=60 v.yaw=0 v.travel=0 flow.protect=flow.time+3 frames(1,1/60,20)if G.moments.state=="fly"then break end end report("pigeons",G.moments.state,"flights",G.moments.flights)for _=1,8 do frames(30)end report("after",G.moments.state)end
-report("steam emitters",G.steams and#G.steams)
+guard("crashes",function()
+for i=1,#Motors do if not Motors[i].hidden then
+index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
+keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
+report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
+frames(30)command("reset")frames(6)
+end end
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -19897,23 +19904,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("shine",function()
-index=1 for i,m in ipairs(Motors)do if m.name=="SABA"then index=i end end spawn()
-report("kit",rig.kit and rig.kit.name)
-for _,h in ipairs({8,12.6,16,17.35,22})do
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60)applyDay(true)
-local seen,most,far_=0,0,0
-local cost=0
-place({x=R.origin-640+4.6,y=0,z=900,yaw=math.pi})G.quality=4 flow.quality=4 frames(20)
-for q=1,240 do
-v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+4.6 flow.protect=flow.time+3 frames(1,1/60,30)
-local n,f=0,0 for i,b in ipairs(workspace.NYDShine:GetChildren())do if b:IsA("Beam")and b.Enabled then n+=1 end end
-if n>0 then seen+=1 end most=math.max(most,n)
-local t=os.clock()G.shine.tick(1/60,rig.bodyCF,rig.skin.meta.dims,flow.cars,true)cost+=os.clock()-t
-end
-report(string.format("hour %.1f sun %.2f free %s: glints in %d of 240 frames, most at once %d, %.2f ms a frame, brightness %.2f",h,G.shine.sun.Y,tostring(G.shine.free),seen,most,cost/240*1000,lighting.Brightness))
-end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
