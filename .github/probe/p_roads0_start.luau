@@ -15150,7 +15150,7 @@ do
           local s=dir>0 and 24 or e.len-24
           local function put() return e.a.x+e.dx*s-e.dz*lane, e.a.z+e.dz*s+e.dx*lane end
           local x,z=put()
-          if third==2 then print('at',n,lane,math.floor(x-R.origin),math.floor(z),e.k,math.floor(e.len)) task.wait() end
+          print('at',n,lane,math.floor(x-R.origin),math.floor(z),e.k,math.floor(e.len)) task.wait()
           v=D.start({x=x,y=e.a.y+s*(e.grade or 0),z=z,yaw=math.atan2(e.dx*dir,-e.dz*dir)}) show(x,z,true) setMode() accum=0 v.speed=70
           local serial=v.serial
           while s>20 and s<e.len-20 do
@@ -15167,8 +15167,9 @@ do
       end
       if wall()>150 then report("roads: time limit") break end
     end
+    print('streets finished') task.wait(.3)
     if third==0 then -- control: the same drive 34 studs off the centre must hit the buildings, or the check is worthless
-      local hits=0 for _,z in ipairs({700,1300,1900,2100}) do v=D.start({x=R.origin-640+13,y=0,z=z,yaw=math.pi/2}) show(v.x,v.z,true) setMode() accum=0 v.speed=60 for q=1,60 do v.speed=math.max(v.speed,40) frames(1,1/30,10) if v.serial>0 then hits+=1 break end end end report('control: drives into walls noticed',hits,'of 4') end
+      local hits=0 for _,z in ipairs({700,1300,1900,2100}) do v=D.start({x=R.origin-640+13,y=0,z=z,yaw=math.pi/2}) print('control',z) task.wait() show(v.x,v.z,true) setMode() accum=0 v.speed=60 for q=1,60 do v.speed=math.max(v.speed,40) frames(1,1/30,10) if v.serial>0 then hits+=1 break end end end report('control: drives into walls noticed',hits,'of 4') end
     report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, obstacles in lanes: %d",third,done,math.floor(#list/3),km,wall(),#bad))
     for i=1,math.min(#bad,25) do report("  ",bad[i]) end
     flow.enabled=true
