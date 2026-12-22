@@ -15607,7 +15607,7 @@ do
     flow:profile(timed_)
     G.quality=4 flow.quality=4 G.automatic=false
     local rnd=Random.new(7)
-    local w0=0 while w0<25 do task.wait(1) w0+=1 local n=0 for _,b in pairs(flow.pool) do n+=#b end if n>=30 then break end end
+    local w0=0 while w0<25 do task.wait(1) w0+=1 frames(2) local n=0 for _,b in pairs(flow.pool) do n+=#b end if n>=30 then break end end
     do local n=0 for _,b in pairs(flow.pool) do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady()) end
     for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}}) do
       flow.enabled=run_[4]==1
