@@ -1,4 +1,4 @@
-local PART={roads0=true,start=true}
+local PART={start=true,cops=true,foot=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -41,8 +41,6 @@ local DS={GetDataStore=function(_,n) return dataStore(n) end,GetOrderedDataStore
 local ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS end return REAL:GetService(n) end,BindToClose=function() end})
 local H={}
 local function HOOK(t) for k,v in pairs(t) do H[k]=v end end
--- ===================================================================== server
-phase="server"
 local MODS={}
 MODS.Motors=function(game,script,require) return (function()
 -- Each cross section specifies station, half-breadth, crown and shoulder.
@@ -8538,7 +8536,7 @@ function Flow.new(G,R,parent,net,userId)
     local function detach(a)
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
-        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil a.brakeLit=nil
+        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil a.brakeLit=nil a.placed=nil
         if a.obj and dents[a.obj] and dents[a.obj].dented then
             local rec=dents[a.obj]
             local skin=G.trafficBones and G.trafficBones[a.obj]
@@ -8692,6 +8690,7 @@ function Flow.new(G,R,parent,net,userId)
         local closePass,contact=0,false
         local px,pz=self.px or v.x,self.pz or v.z
         self.px,self.pz=v.x,v.z
+        self.turn=0 self.beat=((self.beat or 0)+1)%2
         for _,a in ipairs(self.cars) do
             local ax,az=a.x,a.z
             local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>990^2 and not a.obj
@@ -8771,7 +8770,17 @@ function Flow.new(G,R,parent,net,userId)
                     end
                 end
                 local rock=(a.spin or 0)*math.sin(skid*pi)*.05
-                a.obj:PivotTo(C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,rock))
+                -- R50: a waiting car is not moved again, and a car more than 170 studs away moves every other frame (half the
+                -- cost of the street on phones, not visible at that distance).
+                self.turn=((self.turn or 0)+1)%1048576
+                local fresh=a.placed~=a.obj
+                if fresh or dist<170^2 or (self.turn+(self.beat or 0))%2==0 then
+                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+rock
+                    if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
+                        a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
+                        a.obj:PivotTo(C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,rock))
+                    end
+                end
             end
         end
         if not self.test and not garage and self.time>self.send then
@@ -8946,6 +8955,14 @@ function Mixer.create(parent)
         else
             play(KNOCK,.18+power*1.6,r*1.05)
         end
+    end
+    -- A short two-note chime: a job accepted or paid.
+    function mix:chime()
+        if self.muted then return end
+        for i=0,1 do task.delay(i*.13,function()
+            local c=Instance.new("Sound") c.SoundId="rbxasset://sounds/electronicpingshort.wav" c.Volume=.5 c.PlaybackSpeed=1+.33*i
+            c.Parent=game:GetService("SoundService") c:Play() game:GetService("Debris"):AddItem(c,3)
+        end) end
     end
     function mix:pop(n)
         for i=1,n do
@@ -9186,6 +9203,7 @@ function UI.create(G,player,input,R,palette,action)
     btn(controls,247,0,122,45,"ГАРАЖ","garage",15)
     btn(controls,246,53,123,39,"ОСМОТР","inspect",14,glass)
     local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
+    local jobBtn=btn(controls,0,53,113,39,"РАБОТА","job",14,glass)
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center)
@@ -9298,6 +9316,10 @@ function UI.create(G,player,input,R,palette,action)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
     ui.clock=time
     ui.mapClock=mapClock
+    function ui:job(on)
+        jobBtn.Text=on and "ОТМЕНА" or "РАБОТА"
+        jobBtn.TextColor3=on and color(0xFFB86B) or color(0xF1F5FB)
+    end
     function ui:lamps(on)
         lampBtn.Text=on and "ФАРЫ  ●" or "ФАРЫ  ○"
         lampBtn.TextColor3=on and color(0xFFE9B0) or color(0xF1F5FB)
@@ -9386,7 +9408,7 @@ function UI.create(G,player,input,R,palette,action)
         title.TextSize=#title.Text>9 and 37 or 43
         engine.Text=s.owned==false and string.format("%s     •     $%s",s.kind,tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or s.kind
         if startButton then startButton.Text=s.owned==false and string.format("КУПИТЬ  $%s",tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or "ВЫЕХАТЬ    →" end
-        number.Text=string.format("ГАРАЖ     /     %02d    —    07",id)
+        number.Text=string.format("ГАРАЖ     /     %02d    —    %02d",id,G.garageCount or 6)
         local vals={s.top/330,s.accel/55,s.grip/1.2}
         local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
         for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
@@ -9535,7 +9557,8 @@ function UI.create(G,player,input,R,palette,action)
         needle.Position=U(103+math.sin(math.rad(deg))*90,103-math.cos(math.rad(deg))*90)
         for i,b in ipairs(revs) do b.BackgroundTransparency=i<=rpm*64+1 and 0 or i>55 and .31 or .63 end
         if now>self.toastUntil then banner.Visible=false end
-        local gate=trial.active and trial.gates[trial.next] or nil
+        local job=trial.job
+        local gate=trial.active and trial.gates[trial.next] or job or nil
         local dist=gate and math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2) or 0
         bench.Visible=trial.bench==true and math.abs(v.speed)<=.5
         event.Visible=not bench.Visible
@@ -9548,13 +9571,18 @@ function UI.create(G,player,input,R,palette,action)
             event.Text=v.crashComplete and "ОСМОТР ПОВРЕЖДЕНИЙ" or "КРАШ-ТЕСТ"
             goal.Text=v.crashComplete and "РЕМОНТ   /   ПОВТОРИТЬ" or "ДЕРЖИТЕ ГАЗ  •  ПРЯМО"
         elseif gate then
-            event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates
-            local bearing=math.atan2(gate.x-v.x,v.z-gate.z)-v.yaw
+            if job then
+                local left=job.ends and math.max(0,job.ends-os.clock())
+                event.Text=job.title..(left and string.format("     %d:%02d",math.floor(left/60),math.floor(left%60)) or "")
+                event.TextColor3=color(left and left<12 and 0xFF6A4D or 0x9FE0FF)
+            else event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates event.TextColor3=ice end
+            local bearing=math.atan2((gate.tx or gate.x)-v.x,v.z-(gate.tz or gate.z))-v.yaw
             local angle=math.atan2(math.sin(bearing),math.cos(bearing))
             local arrow=math.abs(angle)>2.24 and "РАЗВОРОТ" or angle<-.38 and "←  ВЛЕВО" or angle>.38 and "ВПРАВО  →" or "↑  ПРЯМО"
-            goal.Text=arrow.."     "..math.floor(dist*.28).." М"
+            if job and dist<30 then arrow="ОСТАНОВИТЕСЬ" end
+            goal.Text=arrow.."     "..math.floor(dist*.28).." М"..(job and "     $"..job.pay or "")
         else
-            event.Text=string.format("%06d   ОЧКОВ",math.floor(score))
+            event.Text=string.format("%06d   ОЧКОВ",math.floor(score)) event.TextColor3=ice
             goal.Text=string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
         end
         hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ГАРАЖ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ГАРАЖ"
@@ -9656,7 +9684,7 @@ function Cops.start(store)
         return box
     end
     local view=Instance.new("RemoteEvent") view.Name="PatrolView"
-    view.OnServerEvent:Connect(function(p,look)
+    SRV(view):Connect(function(p,look)
         if typeof(look)=="Vector3" and look.Magnitude<1.01 and look.Magnitude>.98 then
             camera[p]={at=os.clock(),look=look}
         end
@@ -10054,7 +10082,7 @@ function Teller.start(store)
         if not ok or type(paid)~="number" then warn("Cash register credit failed",id) return end
         if p.Parent then
             wanted:Invoke("add",p,2,"robbery")
-            remote:FireClient(p,"paid",amount)
+            FIRE(remote,p,"paid",amount)
         end
     end
     local group=Instance.new("Model")
@@ -10145,7 +10173,7 @@ function Teller.start(store)
                 end
             end
         end)
-        prompt.Triggered:Connect(function(p)
+        TRIG(prompt):Connect(function(p)
             local job=locks.current(p)
             if not job or job.id~=id or now()-job.start<duration-.45 then return end
             job.confirmed=true
@@ -10358,7 +10386,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         if not job or job.p~=p then return end
         if now()-job.t<11.65 then state.cancel(job) reset() end
     end)
-    pad.Triggered:Connect(function(p)
+    TRIG(pad):Connect(function(p)
         local job=state.job
         if job and job.p==p and valid(p) and now()-job.t>=11.65 then job.confirm=true end
     end)
@@ -10411,7 +10439,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
                 if ok and type(balance)=="number" then
                     pad.Enabled=false bank:SetAttribute("NextOpen",state.closed)
                     pcall(wanted.Invoke,wanted,"add",job.p,4,"tide_vault")
-                    if job.p.Parent then remote:FireClient(job.p,"paid",amount) end
+                    if job.p.Parent then FIRE(remote,job.p,"paid",amount) end
                 else state.closed=0 warn("Vault credit unavailable") end
             end
         end
@@ -10482,6 +10510,54 @@ local function requirer(g)
   end
   return req
 end
+-- ===================================================================== stand-in player
+phase="player"
+local Players=REAL:GetService("Players")
+local bag=Instance.new("Folder") bag.Name="FakePlayer"
+local pg=Instance.new("Folder") pg.Name="PlayerGui" pg.Parent=bag
+local ps=Instance.new("Folder") ps.Name="PlayerScripts" ps.Parent=bag
+local bp=Instance.new("Folder") bp.Name="Backpack" bp.Parent=bag
+bag.Parent=workspace
+local over={UserId=3555868066,Name="Autoplay",DisplayName="Autoplay",CharacterAdded=signal(),CharacterRemoving=signal(),
+  CameraMode=Enum.CameraMode.Classic,CameraMaxZoomDistance=26,CameraMinZoomDistance=6,Character=false,Parent=Players}
+over.WaitForChild=function(_,n,t) return bag:FindFirstChild(n) or (t and bag:WaitForChild(n,math.min(t,.2))) end
+over.IsA=function(_,c) return c=="Player" or c=="Instance" end
+over.LoadCharacter=function() end over.Kick=function() end over.GetRankInGroup=function() return 0 end
+local me=proxy(bag,over)
+do
+  local ok,m=pcall(function() return Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) end)
+  if ok and m then m.Name="Autoplay" m.Parent=workspace over.Character=m m:PivotTo(CFrame.new(-10040,6,1140))
+  else print("no character",m) over.Character=nil end
+end
+local FORWARD,INVOKE
+local remotes={}
+local function remote(name)
+  if not remotes[name] then
+    remotes[name]={Name=name,OnClientEvent=signal(),sent={},FireServer=function(self,op,...) FORWARD(name,op,...) self.sent[tostring(op)]=(self.sent[tostring(op)] or 0)+1 if op=="err" then note("CLIENT ERR "..tostring((...))) end end,
+      InvokeServer=function(self,op,...) self.sent[tostring(op)]=(self.sent[tostring(op)] or 0)+1 return INVOKE(name,op,...) end,IsA=function(_,c) return c=="RemoteEvent" or c=="RemoteFunction" or c=="Instance" end}
+  end
+  return remotes[name]
+end
+
+-- bridge: what the server sends reaches the client's stand-in and the other way round
+local handlers,invokes,prompts={},{},{}
+local function SRV(r) return {Connect=function(_,f) handlers[r.Name]=handlers[r.Name] or {} table.insert(handlers[r.Name],f) return {Disconnect=function() end} end} end
+local function FIRE(r,p,...) if p==me then local a=table.pack(...) local m=remote(r.Name) m.got=m.got or {} m.got[tostring(a[1])]=(m.got[tostring(a[1])] or 0)+1 m.last=a task.defer(function() m.OnClientEvent:Fire(table.unpack(a,1,a.n)) end) end end
+local function FIREALL(r,...) FIRE(r,me,...) end
+local function TRIG(prompt) return {Connect=function(_,f) prompts[prompt]=f return {Disconnect=function() end} end} end
+local function call(name,...)
+  local a=table.pack(...)
+  for _,f in ipairs(handlers[name] or {}) do task.spawn(function() local ok,e=xpcall(f,function(e) return debug.traceback(tostring(e),2) end,me,table.unpack(a,1,a.n)) if not ok then note("SERVER "..name.." "..e) end end) end
+end
+FORWARD=function(name,...) call(name,...) end
+INVOKE=function(name,...) local f=invokes[name] if f then return f(me,...) end end
+local typeof_=typeof
+local function typeof(x) if x==me then return "Instance" end return typeof_(x) end
+over.GetPropertyChangedSignal=function() return signal() end
+local PlayersServer=proxy(Players,{GetPlayers=function() return {me} end,GetPlayerFromCharacter=function(_,c) return c~=nil and c==over.Character and me or nil end,
+  PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayerByUserId=function() return me end})
+ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS elseif n=="Players" then return PlayersServer end return REAL:GetService(n) end,BindToClose=function() end})
+phase="server"
 local serverOK,serverErr
 do local game,script,require=ServerGame,REAL:GetService("ServerScriptService").Apex.Server,requirer(ServerGame)
 serverOK,serverErr=xpcall(function()
@@ -10808,7 +10884,7 @@ economyHook.OnInvoke=function(op,p,a,b) local f=Economy[op] if f then return f(p
 economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
-shop.OnServerInvoke=function(p,op,id)
+invokes[shop.Name]=function(p,op,id)
     if op=="buy" and type(id)=="string" and not id:find("^mod_") and not id:find("^look_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
     if op=="arms" and type(id)=="string" and _G.NYDArmsBuy then return _G.NYDArmsBuy(p,id) end
     if op=="catalog" and _G.NYDCatalog then return _G.NYDCatalog(p) end
@@ -10873,7 +10949,7 @@ task.spawn(function()
         end
     end
 end)
-net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
+SRV(net):Connect(function(p,x,y,z,b,g,index,paint,damage)
     if x=="perf" then
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
@@ -10907,7 +10983,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b
     if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
     for _,peer in ipairs(Players:GetPlayers()) do
-        if p~=peer then net:FireClient(peer,p.UserId,x,y,z,b,g,index,paint,damage) end
+        if p~=peer then FIRE(net,peer,p.UserId,x,y,z,b,g,index,paint,damage) end
     end
 end)
 
@@ -10938,7 +11014,7 @@ local function bust(p,kind)
     setStars(p,0)
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("CarHealth",100)
-    footRemote:FireClient(p,"busted",kind,fine)
+    FIRE(footRemote,p,"busted",kind,fine)
     task.delay(.2,function() if p.Parent then pcall(function() p:LoadCharacter() end) end end)
 end
 local function pistol()
@@ -11394,10 +11470,10 @@ function Atelier.exitPoint(car,yaw,clear)
         if floor then return CFrame.new(pos.X,floor+3.45,pos.Z)*frame.Rotation end
     end
 end
-footRemote.OnServerEvent:Connect(function(p,op,arg)
+SRV(footRemote):Connect(function(p,op,arg)
     local root,h=rootOf(p)
     if op=="exit" then
-        if not profile[p] then footRemote:FireClient(p,"note","ЗАГРУЖАЕМ ПРОФИЛЬ") return end
+        if not profile[p] then FIRE(footRemote,p,"note","ЗАГРУЖАЕМ ПРОФИЛЬ") return end
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
         if p:GetAttribute("OnFoot") or not car or not root or not h or h.Health<=0 or (p:GetAttribute("ShopVisit") or 0)~=0 then return end
@@ -11410,7 +11486,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg)
             if #workspace:GetPartBoundsInBox(cf,Vector3.new(3,5.6,3),near)==0 then return ground.Position.Y end
         end)
         if not spot then
-            footRemote:FireClient(p,"note","НЕТ МЕСТА ДЛЯ ВЫХОДА  •  ПЕРЕСТАВЬТЕ МАШИНУ")
+            FIRE(footRemote,p,"note","НЕТ МЕСТА ДЛЯ ВЫХОДА  •  ПЕРЕСТАВЬТЕ МАШИНУ")
             return
         end
         root.Anchored=false
@@ -11447,6 +11523,102 @@ footRemote.OnServerEvent:Connect(function(p,op,arg)
 
     end
 end)
+-- R50: courier and taxi work. The server picks the addresses, follows the car's reported position and pays; the client
+-- only shows the marker, so a job cannot be finished without actually getting there (and not faster than a car can drive).
+do
+    local jobsRemote=Instance.new("RemoteEvent") jobsRemote.Name="Jobs" jobsRemote.Parent=store
+    local stops,active,streak,askedAt={},{},{},{}
+    for _,e in ipairs(R.links) do
+        if not e.bridge then
+            local n=math.max(0,math.floor((e.len-200)/170))
+            for i=0,n do
+                local s=100+(e.len-200)*(n>0 and i/n or .5)
+                local off=((e.curb or e.w)-5)*(i%2==0 and 1 or -1)
+                local x,z=e.a.x+e.dx*s-e.dz*off,e.a.z+e.dz*s+e.dx*off
+                local clear=true
+                for _,o in ipairs(R.edges) do
+                    if o~=e then
+                        local t=math.clamp((x-o.a.x)*o.dx+(z-o.a.z)*o.dz,0,o.len)
+                        if (o.a.x+o.dx*t-x)^2+(o.a.z+o.dz*t-z)^2<((o.curb or o.w)+22)^2 then clear=false break end
+                    end
+                end
+                if clear then stops[#stops+1]={x=x,y=e.a.y+s*(e.grade or 0),z=z,name=e.zone or "MIDTOWN"} end
+            end
+        end
+    end
+    local KIND={
+        {"taxi","ПАССАЖИР ЖДЁТ","ВЕЗЁМ ПАССАЖИРА"},{"food","ЗАБРАТЬ ПИЦЦУ","ДОСТАВИТЬ ПИЦЦУ"},{"parcel","ЗАБРАТЬ ПОСЫЛКУ","ДОСТАВИТЬ ПОСЫЛКУ"},
+        {"flowers","ЗАБРАТЬ БУКЕТ","ДОСТАВИТЬ БУКЕТ"},{"taxi","ПАССАЖИР СПЕШИТ","ВЕЗЁМ ПАССАЖИРА"},
+    }
+    local function pick(x,z,near,far)
+        for _=1,60 do
+            local q=stops[math.random(#stops)]
+            local d=math.abs(q.x-x)+math.abs(q.z-z)
+            if d>=near and d<=far then return q,d end
+        end
+        local best,bd=nil,1e9
+        for _,q in ipairs(stops) do
+            local d=math.abs(q.x-x)+math.abs(q.z-z)
+            if d>=near and d<bd then best,bd=q,d end
+        end
+        return best,bd
+    end
+    local function show(p,j)
+        local at=j.stage==1 and j.from or j.to
+        FIRE(jobsRemote,p,"stage",{stage=j.stage,x=at.x,y=at.y,z=at.z,street=at.name,title=KIND[j.kind][j.stage==1 and 2 or 3],pay=j.pay,left=j.stage==2 and j.limit or nil})
+    end
+    local function stop(p,why)
+        if active[p] then active[p]=nil FIRE(jobsRemote,p,"end",why) end
+    end
+    SRV(jobsRemote):Connect(function(p,op)
+        local now=os.clock()
+        if op=="stop" then streak[p]=nil stop(p,"cancel") return end
+        if op~="start" or active[p] or now-(askedAt[p] or -9)<1.5 then return end
+        askedAt[p]=now
+        local car=carAt[p]
+        if not car or p:GetAttribute("OnFoot") or #stops<2 then return end
+        local from=pick(car.X,car.Z,220,900)
+        local to,d=nil,0
+        if from then to,d=pick(from.x,from.z,800,2900) end
+        if not to then return end
+        -- $ by distance; delivering quickly and doing several jobs in a row pays more
+        local j={kind=math.random(#KIND),stage=1,from=from,to=to,dist=d,pay=math.floor((500+d*.55)*(1+.1*math.min(5,streak[p] or 0))/10)*10,limit=math.floor(28+d/38),t0=now}
+        active[p]=j show(p,j)
+    end)
+    local lastAt={}
+    Players.PlayerRemoving:Connect(function(p) active[p]=nil streak[p]=nil askedAt[p]=nil lastAt[p]=nil end)
+    task.spawn(function()
+        while true do
+            task.wait(.4)
+            for p,j in pairs(active) do
+                local car=carAt[p]
+                local now=os.clock()
+                if not p.Parent then active[p]=nil
+                elseif j.stage==1 and now-j.t0>420 then stop(p,"late")
+                elseif j.stage==2 and now-j.t0>j.limit then streak[p]=nil stop(p,"late")
+                elseif car then
+                    local at=j.stage==1 and j.from or j.to
+                    local before=lastAt[p]
+                    lastAt[p]=car
+                    local halted=before and (before-car).Magnitude<4
+                    if halted and (car.X-at.x)^2+(car.Z-at.z)^2<26^2 then
+                        if j.stage==1 then
+                            j.stage=2 j.t0=now show(p,j)
+                        elseif now-j.t0<j.dist/260 then stop(p,"cancel") -- faster than any car: not a delivery
+                        else
+                            local quick=math.clamp(1-(now-j.t0)/j.limit,0,1)
+                            local pay=math.floor(j.pay*(1+.6*quick)/10+.5)*10
+                            streak[p]=(streak[p] or 0)+1
+                            active[p]=nil
+                            Economy.add(p,pay,"job")
+                            FIRE(jobsRemote,p,"paid",{pay=pay,streak=streak[p]})
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
 function Atelier.launch(p,c,w,origin,dir,params)
     local pos=origin local v=dir*w.arc
     if w.arc==68 then v+=Vector3.new(0,20,0) end
@@ -11495,10 +11667,10 @@ function Atelier.launch(p,c,w,origin,dir,params)
                 end
             end
         end
-        armsRemote:FireAllClients("blast",p.UserId,pos,w.radius)
+        FIREALL(armsRemote,"blast",p.UserId,pos,w.radius)
     end)
 end
-armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool)
+SRV(armsRemote):Connect(function(p,op,origin,direction,ads,requestTool)
     if op~="fire" and op~="reload" then return end
     local c=p.Character
     local root,h=rootOf(p)
@@ -11538,7 +11710,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool)
                         m:TakeDamage(spec.damage)
                         if spec.damage>=25 then m:ChangeState(Enum.HumanoidStateType.FallingDown) end
                         if m.Health<=0 and m.Parent:GetAttribute("Police") then Wanted.add(p,1,"cop") end
-                        armsRemote:FireAllClients("melee",p.UserId,r.Position)
+                        FIREALL(armsRemote,"melee",p.UserId,r.Position)
                     end
                 end
             end
@@ -11596,9 +11768,9 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool)
     end
     if spec.taser then
         local first=batch[1]
-        armsRemote:FireAllClients("taser",p.UserId,origin,first[1],first[2],first[3])
+        FIREALL(armsRemote,"taser",p.UserId,origin,first[1],first[2],first[3])
     else
-        armsRemote:FireAllClients("volley",p.UserId,origin,batch,tool:GetAttribute("Suppressed")==true,tool:GetAttribute("Kind"))
+        FIREALL(armsRemote,"volley",p.UserId,origin,batch,tool:GetAttribute("Suppressed")==true,tool:GetAttribute("Kind"))
     end
 end)
 
@@ -11826,14 +11998,14 @@ local function buildFlat(cfg)
     local leave=Instance.new("ProximityPrompt") leave.ActionText="Выйти на улицу" leave.ObjectText=cfg.title
     leave.HoldDuration=.25 leave.MaxActivationDistance=9 leave.RequiresLineOfSight=false leave.KeyboardKeyCode=Enum.KeyCode.E
     leave.Parent=inner
-    local function note(p,text) footRemote:FireClient(p,"note",text) end
+    local function note(p,text) FIRE(footRemote,p,"note",text) end
     local function move(p,cf)
         local root=rootOf(p)
         if not root or root.Anchored then return end
         root.AssemblyLinearVelocity=Vector3.zero
         root.CFrame=cf
     end
-    outside.Triggered:Connect(function(p)
+    TRIG(outside):Connect(function(p)
         if not p:GetAttribute("OnFoot") then return end
         local root=rootOf(p)
         if not root or (root.Position-door.Position).Magnitude>14 then return end
@@ -11845,7 +12017,7 @@ local function buildFlat(cfg)
         move(p,at(-4,3.5,14))
     end)
     if buyPrompt then
-        buyPrompt.Triggered:Connect(function(p)
+        TRIG(buyPrompt):Connect(function(p)
             local root=rootOf(p)
             if not p:GetAttribute("OnFoot") or not root or (root.Position-door.Position).Magnitude>14 then return end
             local pr=profile[p]
@@ -11856,7 +12028,7 @@ local function buildFlat(cfg)
             if result==true then note(p,cfg.title.."  •  КУПЛЕНО  •  ДОБРО ПОЖАЛОВАТЬ ДОМОЙ") end
         end)
     end
-    leave.Triggered:Connect(function(p)
+    TRIG(leave):Connect(function(p)
         if p:GetAttribute("InApartment")~=cfg.id then return end
         p:SetAttribute("InApartment",false)
         move(p,doorCF*CFrame.new(0,3.5,-5))
@@ -11885,7 +12057,7 @@ local function daily(p)
     if pr.daily~=today then
         pr.daily=today
         Economy.add(p,2500,"daily")
-        task.delay(4,function() if p.Parent then footRemote:FireClient(p,"note","ЕЖЕДНЕВНЫЙ БОНУС  +$2,500") end end)
+        task.delay(4,function() if p.Parent then FIRE(footRemote,p,"note","ЕЖЕДНЕВНЫЙ БОНУС  +$2,500") end end)
     end
 end
 Players.PlayerAdded:Connect(function(p) task.delay(3,daily,p) end)
@@ -11896,7 +12068,7 @@ task.spawn(function()
         for _,p in ipairs(Players:GetPlayers()) do
             if profile[p] then
                 Economy.add(p,500,"paycheck")
-                footRemote:FireClient(p,"note","ЗАРПЛАТА ЗА 5 МИНУТ В ГОРОДЕ  +$500")
+                FIRE(footRemote,p,"note","ЗАРПЛАТА ЗА 5 МИНУТ В ГОРОДЕ  +$500")
             end
         end
     end
@@ -11933,7 +12105,7 @@ do
         pr.MaxActivationDistance=7 pr.RequiresLineOfSight=false pr.Parent=p
         return pr
     end
-    local function note(p,text) footRemote:FireClient(p,"note",text) end
+    local function note(p,text) FIRE(footRemote,p,"note",text) end
     local function move(p,cf) local root=rootOf(p) if root and not root.Anchored then root.AssemblyLinearVelocity=Vector3.zero root.CFrame=cf end end
     -- Outdoor boutique, independent of streamed client facades.
     do
@@ -11964,7 +12136,7 @@ do
         prompt(kiosk,"Купить или переодеться","ORLEN • Ателье").Triggered:Connect(function(p)
             local r,h=rootOf(p)
             if r and h and h.Health>0 and p:GetAttribute("OnFoot") and (r.Position-kiosk.Position).Magnitude<=10 then
-                h:UnequipTools() armsRemote:FireClient(p,"catalog")
+                h:UnequipTools() FIRE(armsRemote,p,"catalog")
             end
         end)
     end
@@ -12069,10 +12241,10 @@ do
     st.TextColor3=rgb(160,255,180) st.Text="КАТАЛОГ\nОРУЖИЯ" st.Parent=screen screen.Parent=terminal
     local cat=prompt(terminal,"Открыть каталог","LIBERTY ARMS")
     cat.MaxActivationDistance=8
-    cat.Triggered:Connect(function(p) if p:GetAttribute("InStore") then armsRemote:FireClient(p,"catalog") end end)
+    TRIG(cat):Connect(function(p) if p:GetAttribute("InStore") then FIRE(armsRemote,p,"catalog") end end)
     local inner=part(at(0,5,D/2-.15),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
     local leave=prompt(inner,"Выйти на улицу","LIBERTY ARMS")
-    enter.Triggered:Connect(function(p)
+    TRIG(enter):Connect(function(p)
         if not p:GetAttribute("OnFoot") then return end
         local root=rootOf(p)
         if not root or (root.Position-door.Position).Magnitude>14 then return end
@@ -12082,7 +12254,7 @@ do
         p:SetAttribute("InStore",true)
         move(p,at(0,3.5,D/2-4)*CFrame.Angles(0,0,0))
     end)
-    leave.Triggered:Connect(function(p)
+    TRIG(leave):Connect(function(p)
         if not p:GetAttribute("InStore") then return end
         p:SetAttribute("InStore",false)
         move(p,doorCF*CFrame.new(0,3.5,-5))
@@ -12127,7 +12299,7 @@ do
         pr.MaxActivationDistance=dist or 8 pr.RequiresLineOfSight=false pr.Parent=p
         return pr
     end
-    local function note(p,text) footRemote:FireClient(p,"note",text) end
+    local function note(p,text) FIRE(footRemote,p,"note",text) end
     local function move(p,cf) local root=rootOf(p) if root and not root.Anchored then root.AssemblyLinearVelocity=Vector3.zero root.CFrame=cf end end
     -- Street front: tall glass, brushed steel frame, white light box and a warm neon script.
     local steel,ink,warm=rgb(176,182,190),rgb(18,20,26),rgb(255,214,150)
@@ -12179,7 +12351,7 @@ do
         local price=s.price and s.price>0 and ("$"..tostring(s.price):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","")) or "БЕСПЛАТНО"
         sign(board,Enum.NormalId.Front,(s.title or s.name).." "..(s.series or "").."\n"..price,rgb(255,255,255),Enum.Font.GothamBold)
         local pr=prompt(board,"Купить или выехать",(s.title or s.name).." "..(s.series or ""),10)
-        pr.Triggered:Connect(function(p)
+        TRIG(pr):Connect(function(p)
             if not p:GetAttribute("Showroom") then return end
             local r=rootOf(p)
             if not r or (r.Position-board.Position).Magnitude>14 then return end
@@ -12195,10 +12367,10 @@ do
             end
             p:SetAttribute("InStore",false) p:SetAttribute("Showroom",false)
             move(p,CFrame.new(curb+Vector3.new(-4,3.5,6)))
-            footRemote:FireClient(p,"takecar",i,curb)
+            FIRE(footRemote,p,"takecar",i,curb)
         end)
     end
-    enter.Triggered:Connect(function(p)
+    TRIG(enter):Connect(function(p)
         if not p:GetAttribute("OnFoot") then return end
         local root=rootOf(p)
         if not root or (root.Position-door.Position).Magnitude>14 then return end
@@ -12208,7 +12380,7 @@ do
         p:SetAttribute("InStore",true) p:SetAttribute("Showroom",true)
         move(p,at(0,3.5,-D/2+6)*CFrame.Angles(0,math.pi,0))
     end)
-    leave.Triggered:Connect(function(p)
+    TRIG(leave):Connect(function(p)
         if not p:GetAttribute("Showroom") then return end
         p:SetAttribute("InStore",false) p:SetAttribute("Showroom",false)
         move(p,doorCF*CFrame.new(11,3.5,-5))
@@ -12254,13 +12426,13 @@ do
                 wall.Color=Color3.fromRGB(120,116,110) wall.Material=Enum.Material.Concrete
                 wall.CFrame=L.t*CFrame.new(0,L.h+1.1,e[2]) wall.Parent=roofs
             end
-            up.Triggered:Connect(function(p)
+            TRIG(up):Connect(function(p)
                 local root=rootOf(p)
                 if not p:GetAttribute("OnFoot") or not root or (root.Position-door.Position).Magnitude>12 then return end
                 root.AssemblyLinearVelocity=Vector3.zero
                 root.CFrame=hut.CFrame*CFrame.new(0,0,-6.5)*CFrame.Angles(0,math.pi,0)
             end)
-            down.Triggered:Connect(function(p)
+            TRIG(down):Connect(function(p)
                 local root=rootOf(p)
                 if not root or (root.Position-exit.Position).Magnitude>12 then return end
                 root.AssemblyLinearVelocity=Vector3.zero
@@ -12475,33 +12647,6 @@ end,function(e) return debug.traceback(tostring(e),2) end) end
 print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))
 local waited=0 repeat task.wait(.5) waited+=.5 local s=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") until (s and #s:GetChildren()>=14) or waited>40
 print("assets after",waited)
--- ===================================================================== stand-in player
-phase="player"
-local Players=REAL:GetService("Players")
-local bag=Instance.new("Folder") bag.Name="FakePlayer"
-local pg=Instance.new("Folder") pg.Name="PlayerGui" pg.Parent=bag
-local ps=Instance.new("Folder") ps.Name="PlayerScripts" ps.Parent=bag
-local bp=Instance.new("Folder") bp.Name="Backpack" bp.Parent=bag
-bag.Parent=workspace
-local over={UserId=3555868066,Name="Autoplay",DisplayName="Autoplay",CharacterAdded=signal(),CharacterRemoving=signal(),
-  CameraMode=Enum.CameraMode.Classic,CameraMaxZoomDistance=26,CameraMinZoomDistance=6,Character=false,Parent=Players}
-over.WaitForChild=function(_,n,t) return bag:FindFirstChild(n) or (t and bag:WaitForChild(n,math.min(t,.2))) end
-over.IsA=function(_,c) return c=="Player" or c=="Instance" end
-over.LoadCharacter=function() end over.Kick=function() end over.GetRankInGroup=function() return 0 end
-local me=proxy(bag,over)
-do
-  local ok,m=pcall(function() return Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) end)
-  if ok and m then m.Name="Autoplay" m.Parent=workspace over.Character=m m:PivotTo(CFrame.new(-10040,6,1140))
-  else print("no character",m) over.Character=nil end
-end
-local remotes={}
-local function remote(name)
-  if not remotes[name] then
-    remotes[name]={Name=name,OnClientEvent=signal(),sent={},FireServer=function(self,op,...) self.sent[tostring(op)]=(self.sent[tostring(op)] or 0)+1 if op=="err" then note("CLIENT ERR "..tostring((...))) end end,
-      InvokeServer=function(self,op) self.sent[tostring(op)]=(self.sent[tostring(op)] or 0)+1 return nil end,IsA=function(_,c) return c=="RemoteEvent" or c=="RemoteFunction" or c=="Instance" end}
-  end
-  return remotes[name]
-end
 local realRoot=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local function pick(_,n) local r=realRoot:FindFirstChild(n) if not r or r:IsA("RemoteEvent") or r:IsA("RemoteFunction") or r:IsA("UnreliableRemoteEvent") then return remote(n) end return r end
 local rootMock=proxy(realRoot,{WaitForChild=pick,FindFirstChild=pick})
@@ -12580,6 +12725,7 @@ local R=module("Region")
 local D=module("Dynamics")
 local Motors=module("Motors")
 G.motors=Motors
+G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden then G.garageCount+=1 end end
 local Cars=module("Coachwork")
 local UI=module("Display")
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
@@ -12875,7 +13021,7 @@ local function prefs()
 end
 local button=Enum.KeyCode
 local keyboard={
-    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.M]="audio",
+    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.J]="job",[button.M]="audio",
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
@@ -13256,6 +13402,7 @@ local function startPoint()
 end
 local function toGarage()
     if damageUi then damageUi(nil) end
+    if G.job and G.work then G.work() end
     garage=true
     flow.test=false
     drag=nil
@@ -13397,6 +13544,7 @@ command=function(key)
         elseif key=="traffic" then flow.enabled=not flow.enabled end
     elseif key=="stats" then ui:meter()
     elseif key=="garage" then toGarage()
+    elseif key=="job" then if G.work then G.work() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
         ui:message(G.lampChoice and "ФАРЫ ВКЛЮЧЕНЫ" or "ФАРЫ ВЫКЛЮЧЕНЫ",1.1,now)
@@ -13652,20 +13800,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R49b" versionTag.Parent=hud
-task.spawn(function()
-    -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
-    while versionTag.Parent do
-        local kit=rig and rig.kit
-        local skin=rig and rig.skin
-        local s="NYD R49b"
-        if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
-        elseif kit then s=s.." • кузов "..tostring(kit.name)
-        else s=s.." • кузов загружается" end
-        versionTag.Text=s
-        task.wait(2)
-    end
-end)
+versionTag.Text="NYD R50" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -14204,6 +14339,47 @@ local function waypoint(px,pz,tx,tz)
         return best and best.x or tx,tz
     end
 end
+street.waypoint=waypoint
+-- R50: courier / taxi work: button РАБОТА (or J). The server gives the address and pays.
+task.spawn(function()
+    local jobs=root:WaitForChild("Jobs",30)
+    if not jobs then return end
+    local marker=Instance.new("Folder") marker.Name="NYDJob"
+    local function tube(size,trans)
+        local p=Instance.new("Part") p.Shape=Enum.PartType.Cylinder p.Size=size p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,190,70)
+        p.Transparency=trans p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=marker
+        return p
+    end
+    local ring,core,column=tube(Vector3.new(.16,24,24),.45),tube(Vector3.new(.2,20,20),.8),tube(Vector3.new(90,2.6,2.6),.72)
+    local function clear() G.job=nil trial.job=nil marker.Parent=nil ui:job(false) end
+    function G.work()
+        if G.job then jobs:FireServer("stop") clear() ui:message("РАБОТА ОТМЕНЕНА",1.4,now)
+        elseif not trial.active and not trial.bench and not garage then jobs:FireServer("start") end
+    end
+    jobs.OnClientEvent:Connect(function(op,d)
+        if op=="stage" and type(d)=="table" then
+            local j={x=d.x,y=d.y,z=d.z,tx=d.x,tz=d.z,title=d.title,street=d.street,pay=d.pay,stage=d.stage,ends=d.left and os.clock()+d.left or nil}
+            G.job=j
+            local flat=CFrame.new(d.x,d.y+.12,d.z)*CFrame.Angles(0,0,math.pi/2)
+            ring.CFrame=flat core.CFrame=flat*CFrame.new(.05,0,0) column.CFrame=CFrame.new(d.x,d.y+45,d.z)*CFrame.Angles(0,0,math.pi/2)
+            local col=d.stage==1 and Color3.fromRGB(90,205,255) or Color3.fromRGB(255,190,70)
+            ring.Color=col core.Color=col column.Color=col
+            j.pulse=function(t) column.Transparency=.72+.12*math.sin(t*3) ring.Transparency=.42+.14*math.sin(t*3) end
+            marker.Parent=workspace
+            ui:job(true)
+            ui:message(d.title.."   •   "..d.street,2.6,now)
+            if d.stage==2 then mix:chime() end
+        elseif op=="paid" and type(d)=="table" then
+            clear() mix:chime()
+            ui:message("ОПЛАТА  +"..money(d.pay)..(d.streak and d.streak>1 and "   •   СЕРИЯ ×"..d.streak or ""),3.2,now)
+            -- the next order comes by itself while you keep working
+            task.delay(4,function() if not G.job and not garage and not trial.active and street.on~=true then jobs:FireServer("start") end end)
+        elseif op=="end" then
+            clear()
+            if d=="late" then ui:message("ВРЕМЯ ВЫШЛО   •   ЗАКАЗ ОТМЕНЁН",2.4,now) end
+        end
+    end)
+end)
 local copSpec=setmetatable({top=300,accel=50,grip=1.08},{__index=Motors[3]})
 local function spawnCop(tx,tz)
     local best,bd=nil,0
@@ -14917,6 +15093,12 @@ local function render(delta)
             score=score+85
             ui:message("ВПРИТИРКУ    +85",.72,now)
         end
+        trial.job=not trial.active and not trial.bench and G.job or nil
+        if trial.job then
+            local j=trial.job
+            j.tx,j.tz=street.waypoint(v.x,v.z,j.x,j.z)
+            if j.pulse then j.pulse(os.clock()) end
+        end
         ui:update(v,spec,trial,score,now,dt)
         if damageUi then damageUi(v,rig.skin,now) end
     end
@@ -15235,6 +15417,49 @@ do
     player:SetAttribute("Wanted",3) frames(90) player:SetAttribute("Wanted",0) frames(10)
     player:SetAttribute("OnFoot",false) frames(10)
     report("back in the car",street.on)
+  end)
+  local function wait_(s) for _=1,math.ceil(s*10) do frames(2) task.wait(.1) end end
+  local function near(p) local c=player.Character c:PivotTo(CFrame.new(p+Vector3.new(0,3,0))) end
+  guard("economy",function()
+    report("wallet",player:GetAttribute("Cash"),"owned",#(player:GetAttribute("Owned") or ""),"wanted",player:GetAttribute("Wanted"))
+    index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) wait_(.6)
+    local before=player:GetAttribute("Cash")
+    for run_=1,3 do
+      G.work() wait_(.8)
+      if not G.job then report("job not given") break end
+      for leg=1,2 do
+        local j=G.job if not j then break end
+        report("job",run_,"stage",j.stage,j.title,j.street,math.floor(j.x-R.origin),math.floor(j.z),"pay",j.pay,"time",j.ends and math.floor(j.ends-os.clock()) or "-")
+        if leg==2 then for q=1,30 do frames(4) task.wait(.1) end end
+        place({x=j.x,y=j.y,z=j.z,yaw=0}) v.speed=0 wait_(1.6)
+      end
+      wait_(.5) report("cash",player:GetAttribute("Cash"),"job now",G.job and G.job.title or "none")
+      if G.job then G.work() wait_(1.6) end
+    end
+  end)
+  guard("footreal",function()
+    index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 wait_(.8)
+    local ch=player.Character
+    footAction() wait_(1) report("left the car:",street.on,player:GetAttribute("OnFoot"),"at",math.floor((ch:GetPivot().Position-Vector3.new(v.x,v.y,v.z)).Magnitude),"studs")
+    local names={}
+    for prompt in pairs(prompts) do names[#names+1]=(prompt.ActionText or "").."/"..(prompt.ObjectText or "") end table.sort(names)
+    report("prompts",#names,table.concat(names," ; "):sub(1,1500))
+    local tried=0
+    for prompt,f in pairs(prompts) do
+      local at=prompt.Parent and (prompt.Parent:IsA("Attachment") and prompt.Parent.WorldPosition or prompt.Parent:IsA("BasePart") and prompt.Parent.Position)
+      if at then
+        near(at+Vector3.new(2,0,2)) tried+=1
+        local ok,e=pcall(function() task.spawn(f,me) end) if not ok then note("PROMPT "..prompt.ActionText.." "..tostring(e)) end
+        wait_(.3)
+      end
+      if os.clock()-T0>170 then report("prompt time limit") break end
+    end
+    report("prompts used",tried,"apartment",player:GetAttribute("InApartment"),"store",player:GetAttribute("InStore"),"cash",player:GetAttribute("Cash"))
+    player:SetAttribute("InApartment",false) player:SetAttribute("InStore",false)
+    near(Vector3.new(v.x+6,v.y,v.z)) wait_(.4) footAction() wait_(.6) report("back:",street.on)
+  end)
+  guard("cops",function()
+    player:SetAttribute("Wanted",4) wait_(6) report("cop cars",#street.cops) player:SetAttribute("Wanted",0) wait_(1)
   end)
   guard("timed",function() command("garage") frames(4) command("race") frames(2) command("start") frames(60) command("garage") frames(5) command("free") command("test") frames(20) command("load") frames(20) command("garage") frames(5) end)
   report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
