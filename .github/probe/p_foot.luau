@@ -40,7 +40,7 @@ local DS={GetDataStore=function(_,n)return dataStore(n)end,GetOrderedDataStore=f
 local ServerGame=proxy(REAL,{GetService=function(_,n)if n=="DataStoreService"then return DS end return REAL:GetService(n)end,BindToClose=function()end})
 local H={}
 local function HOOK(t)for k,v in pairs(t)do H[k]=v end end
-do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex")for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa"})do if not r:FindFirstChild(n)then local m=Instance.new("ModuleScript")m.Name=n m.Parent=r end end end
+do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex")for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa","Arms"})do if not r:FindFirstChild(n)then local m=Instance.new("ModuleScript")m.Name=n m.Parent=r end end end
 phase="player"
 local Players=REAL:GetService("Players")
 local bag=Instance.new("Folder")bag.Name="FakePlayer"
@@ -14111,6 +14111,7 @@ local goalBar=frame(goal,0,39,268,3,P.amber,0,2)
 local banner=frame(base,0,0,330,58,P.dark,.22,13)banner.AnchorPoint=V2(.5,0)banner.Visible=false
 local bannerTitle=text(banner,14,7,302,22,"",17,P.fg,MID,true)local bannerSub=text(banner,14,30,302,20,"",15,P.amber,MID,true)
 bannerTitle.TextTruncate=Enum.TextTruncate.AtEnd
+A.goal={frame=goal,title=goalText,sub=goalSub,far=goalFar,banner=bannerTitle,bannerSub=bannerSub}
 function A.say(title,sub,sec,color)
 bannerTitle.Text=title or ""bannerSub.Text=sub or ""bannerSub.TextColor3=rgb(color or P.amber)banner.Visible=true
 banner.Size=UDim2.fromOffset(330,sub and 58 or 38)A.sayEnd=os.clock()+(sec or 3)
@@ -19029,6 +19030,7 @@ report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 guard("foot",function()
+local ORDER=module("Arms").ORDER
 index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
 local ch=player.Character
 if not ch then report("no character: foot skipped")return end
@@ -19037,11 +19039,12 @@ report("on foot",street.on)
 local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
 local shots={}
 for _,k in ipairs(ORDER)do
+H.profile[me].owned[k]=true
 local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
 local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
 if tool then
 for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
-tool.Parent=ch frames(3)street.shotAt=0 fire()frames(2)
+tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
 armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
 street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
 else note("no tool "..k)end
@@ -19052,6 +19055,22 @@ player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(1
 player:SetAttribute("OnFoot",false)frames(10)
 report("back in the car",street.on)
 end)
+local AR=G.arms
+local function onFoot(at)
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})player:SetAttribute("Wanted",0)player:SetAttribute("InApartment",false)player:SetAttribute("NoCar",false)
+local ch=player.Character ch.HumanoidRootPart.Anchored=false ch:PivotTo(CFrame.new(at))player:SetAttribute("OnFoot",true)street.menu=false frames(6)return ch
+end
+local function hold_(k)local ch=player.Character H.profile[me].owned[k]=true
+for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
+local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
+if not tool then H.giveWeapon(me,k)for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end end
+if tool then tool.Parent=ch end frames(2)AR.state.raise=0 return tool end
+local function look(at)local e=player.Character.HumanoidRootPart.Position+Vector3.new(0,1.95,0)for _=1,14 do local c=camera.CFrame local d=(at-c.Position).Unit street.yaw=math.atan2(-d.X,-d.Z)street.pitch=math.asin(d.Y)AR.state.pr=0 AR.state.yr=0 frames(1)end end
+local function dummy(at,police)local m=player.Character:Clone()for _,t in ipairs(m:GetDescendants())do if t:IsA("Tool")or t:IsA("IKControl")then t:Destroy()end end m.Name="TestTarget"m:SetAttribute("Police",police)m.HumanoidRootPart.Anchored=true m:PivotTo(CFrame.new(at))m.Parent=workspace:FindFirstChild("MidtownPatrol")or workspace return m end
+local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)task.wait()end end
+local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin}Input.TouchStarted:Fire(o,processed==true)return o end
+local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
+local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
