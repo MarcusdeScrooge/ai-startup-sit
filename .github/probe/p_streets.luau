@@ -1,4 +1,4 @@
-local PART={radar=true}
+local PART={streets=true}
 
 local REAL=game
 local T0=os.clock()
@@ -14052,7 +14052,7 @@ local function frame(parent,x,y,w,h,color,alpha,z)
 local f=Instance.new("Frame")f.BorderSizePixel=0 f.Position=U(x,y)f.Size=U(w,h)f.BackgroundColor3=rgb(color)f.BackgroundTransparency=alpha or 0 f.ZIndex=z or 1 f.Parent=parent
 return f
 end
-local function poly(parent,pts,color,z,step,fade)
+local function poly(parent,pts,color,z,step)
 step=step or 1
 local lo,hi=1e9,-1e9
 for _,p in ipairs(pts)do lo=math.min(lo,p[2])hi=math.max(hi,p[2])end
@@ -14062,7 +14062,7 @@ local m=math.min(y+step/2,hi-.01)
 local xs={}
 for i,p in ipairs(pts)do local q=pts[i%#pts+1]if(p[2]<=m)~=(q[2]<=m)then xs[#xs+1]=p[1]+(q[1]-p[1])*(m-p[2])/(q[2]-p[2])end end
 table.sort(xs)
-for i=1,#xs-1,2 do if xs[i+1]-xs[i]>.05 then n+=1 frame(parent,xs[i],y,xs[i+1]-xs[i],step+(fade and 0 or .4),color,fade and fade((hi-y)/(hi-lo))or 0,z)end end
+for i=1,#xs-1,2 do if xs[i+1]-xs[i]>.05 then n+=1 frame(parent,xs[i],y,xs[i+1]-xs[i],step+.9,color,0,z)end end
 end
 return n
 end
@@ -14078,7 +14078,12 @@ return f
 end
 function Radar.fan(parent,len,z)
 local f=Instance.new("Frame")f.Name="View"f.BackgroundTransparency=1 f.AnchorPoint=V2(.5,.5)f.Size=U(len*2,len*2)f.ZIndex=z or 5 f.Parent=parent
-poly(f,{{len,len},{len+len*.52,0},{len-len*.52,0}},0xBFE6FF,1,2,function(k)return .5+.5*k end)
+local n,wide=9,.46
+for i=1,n do
+local a=((i-.5)/n*2-1)*wide
+local r=frame(f,len+math.sin(a)*len/2,len-math.cos(a)*len/2,2*wide/n*len*1.15,len,0xCFEBFF,0,1)r.AnchorPoint=V2(.5,.5)r.Rotation=math.deg(a)
+local g=Instance.new("UIGradient")g.Rotation=90 g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.6,.78),NumberSequenceKeypoint.new(1,.5)})g.Parent=r
+end
 return f
 end
 local X0,Z0,X1,Z1=-3400,-1900,3700,4900
@@ -14173,7 +14178,7 @@ local a,b=px(x,z)
 sheet.Position=U(CX-a*scale,CY-b*scale)
 if rescaled or not lastX or(x-lastX)^2+(z-lastZ)^2>60^2 then
 lastX,lastZ=x,z
-local reach=TILE/2+100/zoom+70
+local reach=TILE+100/zoom 
 for _,t in pairs(tiles)do
 local on=math.abs(t.x-(x-origin))<reach and math.abs(t.z-z)<reach
 if on~=t.on then t.on=on t[1].Visible=on t[2].Visible=on end
@@ -18684,40 +18689,34 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
-guard("radar",function()
-local L,M=G.life,ui.radar
-local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local buf={}
-local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.12)end end buf={}end
-local function walk(o,d)
-for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
-local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
-local isT=c:IsA("TextLabel")or c:IsA("TextButton")
-local p,q=c.Position,c.Size
-buf[#buf+1]=table.concat({d,string.format("%.3f,%.2f,%.3f,%.2f,%.3f,%.2f,%.3f,%.2f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,q.X.Scale,q.X.Offset,q.Y.Scale,q.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.1f",c.Rotation),
-hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
-c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
-walk(c,d+1)end end
+guard("streets",function()
+local city=nil for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Street"then city=m.Parent break end end
+local spots={{"cross street",393,1850},{"avenue",170,2200},{"inner lots",500,900},{"plaza and court",-1230,1235},{"park road",300,0}}
+local out={}
+for _,q in ipairs({2,3,4})do
+G.quality=q flow.quality=q G.automatic=false
+for _,p in ipairs(spots)do
+place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})show(v.x,v.z,true)frames(30)for _=1,40 do G.pump()end
+local n,crown,neon,signs_=0,0,0,0
+for _,o in ipairs(city:GetDescendants())do if o:IsA("BasePart")and(o.Position.X-v.x)^2+(o.Position.Z-v.z)^2<230^2 then n+=1 if o.Material==Enum.Material.LeafyGrass then crown+=1 elseif o.Material==Enum.Material.Neon then neon+=1 end elseif o:IsA("SurfaceGui")and o.Parent:IsA("BasePart")and(o.Parent.Position-Vector3.new(v.x,10,v.z)).Magnitude<230 then signs_+=1 end end
+out[#out+1]=string.format("q%d %s: %d parts, leaves %d, burning %d, boards %d",q,p[1],n,crown,neon,signs_)
 end
-local function shot(name,only)frames(4)wait_(.3)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only or g.Name==only)then walk(g,g.DisplayOrder*100)end end flush(name)end
-local t0=os.clock()while not(G.estate and G.life)and os.clock()-t0<30 do wait_(.5)end
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=2.2})L.taught=true player:SetAttribute("Cash",23503)
-report("frames on the sheet",M.count)
-local s for _,q in ipairs(R.extra)do if q.id=="race2"then s=q end end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do
-VIEW=vw[2]frames(5)G.placeExit()
-place({x=R.origin-640+13,y=0,z=1700,yaw=2.2})L.go(s,true)v.speed=0 for _=1,60 do M.update(v.x,v.z,0,s.p,nil,G.estate.homeGate().p,.05)end M.turn(2.2)shot(vw[1].."_drive")
-L.open()L.pick(s)shot(vw[1].."_map","NYDLife")L.close()
-v.speed=0 wait_(.3)footAction()wait_(1)near(Vector3.new(R.origin+2905,0,1300))camera.CFrame=CFrame.lookAt(Vector3.new(R.origin+2905,8,1300),Vector3.new(R.origin+2960,4,1290))wait_(.8)M.turn(1.9,1.75)shot(vw[1].."_foot","NYDWalkingMap")near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)footAction()wait_(.6)
 end
-VIEW=Vector2.new(1180,820)
-for _,p in ipairs({{170,1850,0,.5},{170,1850,260,.5},{2800,1300,120,.3},{700,-60,80,1}})do
-for _=1,120 do M.update(R.origin+p[1],p[2],p[3],s.p,nil,G.estate.homeGate().p,.05)end
-local n,t=0,0 for _,f in ipairs(M.sheet:GetChildren())do if f:IsA("Frame")and f.BackgroundTransparency==1 and f.Visible then t+=1 n+=#f:GetChildren()end end
-local c0=os.clock()for q=1,200 do M.update(R.origin+p[1]+q*2,p[2],p[3],s.p,nil,G.estate.homeGate().p,.05)end
-report(string.format("at %d,%d with %d km/h: %.3f pixels a stud, tiles %d frames %d, route points %d, one update %.3f ms",p[1],p[2],p[3],M.zoom,t,n,M.way or 0,(os.clock()-c0)/200*1000))
+for _,l in ipairs(out)do report(l)end
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay(true)for _=1,60 do frames(4)end
+local on,all_=0,0 for _,h in ipairs(G.lampHeads)do if h[1].Parent then all_+=1 if h[1].Material==Enum.Material.Neon then on+=1 end end end report("lamps at 22:00 burning",on,"of",all_)
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11.5*60)applyDay(true)for _=1,60 do frames(4)end
+on=0 for _,h in ipairs(G.lampHeads)do if h[1].Parent and h[1].Material==Enum.Material.Neon then on+=1 end end report("lamps at 11:30 burning",on)
+local o={}local function n_(x)return(string.format("%.3f",x):gsub("%.?0+$",""))end local function cf(c)local t={c:GetComponents()}for i=1,12 do t[i]=n_(t[i])end return table.concat(t," ")end
+G.quality=3 flow.quality=3
+for k,p in ipairs({spots[1],spots[2],spots[4],spots[3]})do
+place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})show(v.x,v.z,true)frames(10)for _=1,40 do G.pump()end
+o[#o+1]="M S"..k
+for _,q in ipairs(city:GetDescendants())do if q:IsA("BasePart")and q.Transparency<.97 then local d=(Vector3.new(q.Position.X-v.x,0,q.Position.Z-v.z)).Magnitude if d<150+math.max(q.Size.X,q.Size.Z)/2 and q.Position.Y-q.Size.Y/2<60 then
+local kind=q:IsA("WedgePart")and "w"or q:IsA("Part")and(q.Shape==Enum.PartType.Cylinder and "c"or q.Shape==Enum.PartType.Ball and "b")or "p"
+o[#o+1]=table.concat({"P",kind,cf(q.CFrame),n_(q.Size.X),n_(q.Size.Y),n_(q.Size.Z),q.Color:ToHex(),q.Material.Name,n_(q.Transparency),n_(q.Reflectance),"-"}," ")end end end
 end
-L.go(nil)
+_G.DUMP=table.concat(o,"\n")report("picture",#o,"lines")
 end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
