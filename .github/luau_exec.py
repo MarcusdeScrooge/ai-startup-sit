@@ -11,12 +11,16 @@ def call(method, url, body=None):
     r = subprocess.run(args, input=f"x-api-key: {key}\n", capture_output=True, text=True)
     try: return json.loads(r.stdout)
     except ValueError: return {"raw": r.stdout[:500], "err": r.stderr[:300]}
-for path in sys.argv[1:]:
+import io, contextlib
+from concurrent.futures import ThreadPoolExecutor
+def one(path):
+    out=[]
+    def print(*a): out.append(" ".join(str(x) for x in a))
     src = open(path).read()
     t = call("POST", f"https://apis.roblox.com/cloud/v2/universes/{UNI}/places/{PLACE}/luau-execution-session-tasks", {"script": src, "timeout": "280s"})
     print("== task", path, json.dumps(t)[:400])
     p = t.get("path")
-    if not p: continue
+    if not p: return out
     for _ in range(150):
         time.sleep(4)
         s = call("GET", f"https://apis.roblox.com/cloud/v2/{p}")
@@ -26,3 +30,7 @@ for path in sys.argv[1:]:
     lg = call("GET", f"https://apis.roblox.com/cloud/v2/{p}/logs?maxPageSize=2000")
     for page in lg.get("luauExecutionSessionTaskLogs", []):
         for m in page.get("messages", []): print("LOG", m)
+    return out
+with ThreadPoolExecutor(4) as ex:
+    for lines in ex.map(one, sys.argv[1:]):
+        for l in lines: print(l, flush=True)

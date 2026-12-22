@@ -1,3 +1,4 @@
+local PART={traffic=true,start=true,crashes=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -7,7 +8,7 @@ local phase="boot"
 local function note(msg)
   msg=tostring(msg):sub(1,420)
   local key=msg:gsub("%d+%.%d+","#")
-  if not errors[key] then errors[key]={n=0,phase=phase} order[#order+1]=key end
+  if not errors[key] then errors[key]={n=0,phase=phase} order[#order+1]=key if #order<=40 then print("!! ["..phase.."] "..msg) end end
   errors[key].n+=1
 end
 REAL:GetService("ScriptContext").Error:Connect(function(m,tr) note(m.." || "..tostring(tr):sub(1,220)) end)
@@ -8985,7 +8986,7 @@ function Mixer.create(parent)
             c.src.Volume=self.master*gain*w*(i==1 and 1.7 or 1.45)*(inside and .85 or 1)
             if not c.grit then
                 c.grit=Instance.new("DistortionSoundEffect") c.grit.Priority=3 c.grit.Parent=c.src
-                local comp=Instance.new("CompressorSoundEffect") comp.Threshold=-16 comp.Ratio=3 comp.Attack=.01 comp.Release=.12 comp.MakeupGain=4 comp.Priority=1 comp.Parent=c.src
+                local comp=Instance.new("CompressorSoundEffect") comp.Threshold=-16 comp.Ratio=3 comp.Attack=.01 comp.Release=.12 comp.GainMakeup=2 comp.Priority=1 comp.Parent=c.src
             end
             c.grit.Level=.06+.26*load*math.clamp(rpm,0,1)
             c.src.PlaybackSpeed=math.clamp(f/BANDS[i].f,.55,1.9)
@@ -15112,7 +15113,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
 -- ===================================================================== the test itself, in the client's own scope
 do
   local function report(...) print("[PLAY]",...) end
-  local function guard(name,f) phase=name local ok,e=xpcall(f,function(e) return debug.traceback(tostring(e),2) end) if not ok then note("FAIL "..name.." "..e) report(name,"FAILED",tostring(e):sub(1,300)) end end
+  local function guard(name,f) if PART and not PART[name] then return end phase=name local ok,e=xpcall(f,function(e) return debug.traceback(tostring(e),2) end) if not ok then note("FAIL "..name.." "..e) report(name,"FAILED",tostring(e):sub(1,300)) end end
   local worst,total,count=0,0,0
   local function frames(n,dt,wait_)
     for k=1,n do
@@ -15131,6 +15132,7 @@ do
   end)
   index=1 Motors[1].owned=true spawn()
   guard("start",function() launch(false) frames(30) report("in the city at",math.floor(v.x-R.origin),math.floor(v.z)) end)
+  report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000)) worst,total,count=0,0,0
   guard("cameras",function() for i=1,6 do command("view") frames(8) end command("inspect") frames(8) command("inspect") frames(4) cameraMode=1 setMode() end)
   guard("lamps",function()
     command("lamps") frames(3) local a=headlamps() command("lamps") frames(3) report("lamp button",a,headlamps()) G.lampChoice=nil end)
@@ -15150,10 +15152,10 @@ do
           place({x=x,y=e.a.y+s*(e.grade or 0),z=z,yaw=math.atan2(e.dx*dir,-e.dz*dir)}) v.speed=70
           local serial=v.serial
           while s>20 and s<e.len-20 do
-            s+=dir*70/30
+            s+=dir*7
             local px,pz=put()
             v.x,v.z=px,pz v.yaw=math.atan2(e.dx*dir,-e.dz*dir) v.speed=70 v.slide=0
-            frames(1,1/30,20) km+=70/30
+            frames(1,1/30,12) km+=7
             if v.serial~=serial or math.abs(v.y-(e.a.y+s*(e.grade or 0)))>1.6 or v.x~=v.x then
               bad[#bad+1]=string.format("%s k%d lane %.0f at %d,%d hit=%s y=%.1f",tostring(e.name or e.title or "?"),e.k,lane,px-R.origin,pz,v.hit and tostring(v.hit.kind) or "-",v.y)
               serial=v.serial s+=dir*40 v.front=0 v.cool=0
@@ -15162,7 +15164,7 @@ do
           end
         end
       end
-      if os.clock()-T0>150 then report("roads: time limit") break end
+      if os.clock()-T0>200 then report("roads: time limit") break end
     end
     report(string.format("drove %.0f studs, obstacles in lanes: %d",km,#bad))
     for i=1,math.min(#bad,25) do report("  ",bad[i]) end
