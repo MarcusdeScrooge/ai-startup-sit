@@ -130,14 +130,15 @@ do
     report("wallet",player:GetAttribute("Cash"),"owned",#(player:GetAttribute("Owned") or ""),"wanted",player:GetAttribute("Wanted"))
     index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) wait_(.6)
     local before=player:GetAttribute("Cash")
-    for run_=1,3 do
+    for run_=1,5 do
       G.work() wait_(.8)
       if not G.job then report("job not given") break end
       for leg=1,2 do
         local j=G.job if not j then break end
         report("job",run_,"stage",j.stage,j.title,j.street,math.floor(j.x-R.origin),math.floor(j.z),"pay",j.pay,"time",j.ends and math.floor(j.ends-os.clock()) or "-")
-        if leg==2 then for q=1,30 do frames(4) task.wait(.1) end end
+        
         place({x=j.x,y=j.y,z=j.z,yaw=0}) v.speed=0 wait_(1.6)
+        if leg==2 then local w0=os.clock() while G.job==j and os.clock()-w0<14 do wait_(.4) end report('paid after',string.format('%.1f',os.clock()-w0+1.6),'s at the marker') end
       end
       wait_(.5) report("cash",player:GetAttribute("Cash"),"job now",G.job and G.job.title or "none")
       if G.job then G.work() wait_(1.6) end

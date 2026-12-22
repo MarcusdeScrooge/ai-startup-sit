@@ -13069,8 +13069,7 @@ do
                     if halted and (car.X-at.x)^2+(car.Z-at.z)^2<26^2 then
                         if j.stage==1 then
                             j.stage=2 j.t0=now show(p,j)
-                        elseif now-j.t0<j.dist/260 then stop(p,"cancel") -- faster than any car: not a delivery
-                        else
+                        elseif now-j.t0>=j.dist/260 then -- sooner than that the pay waits at the marker: an honest fast run is never cancelled
                             local quick=math.clamp(1-(now-j.t0)/j.limit,0,1)
                             local pay=math.floor(j.pay*(1+.6*quick)/10+.5)*10
                             streak[p]=(streak[p] or 0)+1
