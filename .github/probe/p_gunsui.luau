@@ -14134,7 +14134,7 @@ if scope then put(scope,"Visible",on)end
 end
 function A.layout()
 local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
-if w<2 then local v=camera().ViewportSize w,h=v.X,v.Y end
+if w<2 or A.view then local v=A.view and A.view()or camera().ViewportSize w,h=v.X,v.Y end 
 if w<2 or h<2 then return end
 local touch=A.mode=="touch"
 local key=w.."x"..h..tostring(touch)..tostring(set.left)
@@ -19032,6 +19032,7 @@ report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
+AR.view=function()return VIEW end
 local function onFoot(at)
 index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})player:SetAttribute("Wanted",0)player:SetAttribute("InApartment",false)player:SetAttribute("NoCar",false)
 local ch=player.Character ch.HumanoidRootPart.Anchored=false ch:PivotTo(CFrame.new(at))player:SetAttribute("OnFoot",true)street.menu=false frames(6)return ch
