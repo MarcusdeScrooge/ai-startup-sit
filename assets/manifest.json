@@ -378,5 +378,57 @@
  "models/r49b_sprinter_t3.glb": {
   "assetId": "110842890476022",
   "type": "Model"
+ },
+ "models/r50_aldermont_v3.glb": {
+  "assetId": "85360174379758",
+  "type": "Model"
+ },
+ "models/r50_aurevik_v3.glb": {
+  "assetId": "85666716531930",
+  "type": "Model"
+ },
+ "models/r50_boxvan_t3.glb": {
+  "assetId": "91405991499158",
+  "type": "Model"
+ },
+ "models/r50_cab_t3.glb": {
+  "assetId": "88045070792990",
+  "type": "Model"
+ },
+ "models/r50_cargo_t3.glb": {
+  "assetId": "98196564356448",
+  "type": "Model"
+ },
+ "models/r50_duskett_v3.glb": {
+  "assetId": "136943910920854",
+  "type": "Model"
+ },
+ "models/r50_gourami_t3.glb": {
+  "assetId": "129117582132404",
+  "type": "Model"
+ },
+ "models/r50_meridian_t3.glb": {
+  "assetId": "109941600903093",
+  "type": "Model"
+ },
+ "models/r50_police_t3.glb": {
+  "assetId": "134256585218353",
+  "type": "Model"
+ },
+ "models/r50_tarvell_v3.glb": {
+  "assetId": "111690119844172",
+  "type": "Model"
+ },
+ "models/r50_valkern_t3.glb": {
+  "assetId": "131891921514032",
+  "type": "Model"
+ },
+ "models/r50_valkern_v3.glb": {
+  "assetId": "79161937091788",
+  "type": "Model"
+ },
+ "models/r50_volaryn_v3.glb": {
+  "assetId": "80890139694048",
+  "type": "Model"
  }
 }
