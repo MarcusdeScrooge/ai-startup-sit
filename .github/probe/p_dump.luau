@@ -12512,13 +12512,43 @@ end
 for i=0,2 do T.ball(top*A(0,i*2.1,0)*C(0,-.4,-.9),1,0x6B4A2A,M.Wood,{ghost=true,soft=true}) end
 end
 local pk=0
-for _,q in ipairs({{42,gz-24},{74,gz-26},{42,gz+44},{78,gz+58},{52,z1-22},{100,z1-20},{52,z0+22},{110,z0+24},{150,z0+20},{196,z0+26},{170,z1-24},{214,z1-26},{250,z0+30},{252,z1-34}}) do pk+=1 palm(x0+q[1],q[2],20+pk*3%9,pk) end
+for _,q in ipairs({{42,gz-24},{74,gz-26},{42,gz+44},{78,gz+58},{52,z1-22},{100,z1-20},{58,z0+30},{64,z0+74},{104,z0+88},{240,z0+20},{170,z1-24},{170,z1-88},{250,z0+92},{252,z1-28}}) do pk+=1 palm(x0+q[1],q[2],20+pk*3%9,pk) end
 
 local fo=g(x0+62,0,z1-58)
 T.disc(fo*C(0,.9,0),1.8,22,0xE3DDD0,M.Marble) T.disc(fo*C(0,1.7,0),.4,20,0x3FC4DC,M.Glass,{alpha=.25,ghost=true}) T.disc(fo*C(0,2.4,0),1.2,8,0xE3DDD0,M.Marble) T.disc(fo*C(0,4,0),3,1.6,0xE3DDD0,M.Marble)
 local jet=T.disc(fo*C(0,5.4,0),.5,5,0xE3DDD0,M.Marble) local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/smoke_main.dds" e.Color=ColorSequence.new(Color3.fromRGB(215,240,250)) e.Rate=36 e.Lifetime=NumberRange.new(.7,1) e.Speed=NumberRange.new(9,12) e.SpreadAngle=Vector2.new(16,16) e.Acceleration=V(0,-26,0) e.EmissionDirection=Enum.NormalId.Right
 e.Size=NumberSequence.new(.5,.9) e.Transparency=NumberSequence.new(.4,1) e.Parent=jet
 local fl=T.disc(fo*C(0,1.95,0),.1,16,0x7FE9F5,M.Neon,{alpha=.75,ghost=true,soft=true}) T.point(fl,0x8FEFFF,20,1)
+
+
+do
+local t=g(x0+176,0,z0+52)
+part(t*C(0,.1,0),104,.12,56,0x2F6F8F,M.SmoothPlastic,{soft=true}) part(t*C(0,.17,0),78,.06,36,0x2B5B9C,M.SmoothPlastic,{ghost=true,soft=true})
+for _,q in ipairs({{0,18,78,.5},{0,-18,78,.5},{39,0,.5,36},{-39,0,.5,36},{0,13.5,78,.4},{0,-13.5,78,.4},{21,0,.4,27},{-21,0,.4,27},{0,0,42,.4}}) do part(t*C(q[1],.22,q[2]),q[3],.05,q[4],0xF7F7F4,M.SmoothPlastic,{ghost=true,soft=true}) end
+part(t*C(0,1.9,0),.12,3.4,40,0x20262B,M.Fabric,{alpha=.45,soft=true}) part(t*C(0,3.6,0),.16,.3,40,0xF7F7F4,M.Fabric,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do T.disc(t*C(0,2,q*20),4,.4,DARK,M.Metal) end
+for _,q in ipairs({-1,1}) do part(t*C(q*52,5.5,0),.12,11,56,0x9AA4A8,M.DiamondPlate,{alpha=.8,soft=true}) for i=-1,1 do part(t*C(q*52,6,i*28),.4,12,.4,DARK,M.Metal) end end
+for _,q in ipairs({{-1,-1},{1,1}}) do local l=t*C(q[1]*30,0,q[2]*27) part(l*C(0,9,0),.5,18,.5,DARK,M.Metal) local b=glow(l*C(0,18,-q[2]*1.4),2.6,.4,1.8,0xF4FBFF) T.point(b,0xEAF6FF,46,1.3) end
+local h=g(x0+214,0,z1-56)
+T.disc(h*C(0,.16,0),.24,50,0x3A4046,M.Concrete) T.disc(h*C(0,.26,0),.1,44,0xF0B84A,M.SmoothPlastic,{ghost=true,soft=true}) T.disc(h*C(0,.3,0),.1,41.6,0x3A4046,M.Concrete,{ghost=true,soft=true})
+for _,q in ipairs({{-5.5,0,2.4,16},{5.5,0,2.4,16},{0,0,11,2.4}}) do part(h*C(q[1],.38,q[2]),q[3],.06,q[4],0xF7F7F4,M.SmoothPlastic,{ghost=true,soft=true}) end
+for i=0,7 do glow(h*A(0,i*pi/4,0)*C(0,.5,24),.7,.4,.7,0x6BFF9E) end
+
+local b=h*C(0,3.4,0)*A(0,2.5,0)
+T.part(b,7.4,7,13,0x14181D,M.SmoothPlastic,{shape=Enum.PartType.Ball,refl=.12}) T.part(b*C(0,.5,-3.2),6.6,5.6,8,0x7FB8C8,M.Glass,{shape=Enum.PartType.Ball,alpha=.35,refl=.15}) part(b*C(0,.9,9.4)*A(.05,0,0),1.5,1.6,13,0x14181D,M.SmoothPlastic) part(b*C(0,3.1,15.4)*A(-.4,0,0),.4,5,2.2,0xC9A66A,M.Metal) part(b*C(0,.9,14.4),5.4,.25,1.6,0x14181D,M.Metal)
+part(b*C(0,4,.4),1,1.8,1.6,DARK,M.Metal,{ghost=true}) for i=0,3 do part(b*C(0,4.9,.4)*A(0,.4+i*pi/2,0)*C(0,0,-9.4),.9,.1,18.4,0x23272C,M.Metal,{ghost=true}) end part(b*C(.7,3.2,15.6)*A(.5,0,0),.12,4.8,.4,0x23272C,M.Metal,{ghost=true})
+for _,q in ipairs({-1,1}) do part(b*C(q*2.9,-3,0),.4,.4,12,0xC9D0D6,M.Metal) for _,z in ipairs({-3,3}) do part(b*C(q*2.7,-2,z)*A(0,0,q*.25),.3,2.4,.3,0xC9D0D6,M.Metal,{ghost=true}) end end
+local k=g(x0+128,0,z1-40)
+T.disc(k*C(0,.3,0),.6,18,0xD8D2C6,M.Marble) for i=0,5 do T.disc(k*A(0,i*pi/3,0)*C(0,5,-8),9.4,.8,WHITE,M.SmoothPlastic) end T.disc(k*C(0,9.9,0),.8,19,WHITE,M.SmoothPlastic) for i=0,5 do local r=k*C(0,11.2,0)*A(0,i*pi/3,0) part(r*C(0,.4,-4.6)*A(-.35,0,0),8,.3,10,0x8A6244,M.Wood,{ghost=true}) end
+T.sofa(k*C(0,.6,5),9,0xE9E3D6,M.Fabric) seat(T,k*C(-1.6,2.3,4.9)) seat(T,k*C(1.6,2.3,4.9)) T.disc(k*C(0,1.5,0),.3,4,0xA97C50,M.Wood) local kl=glow(k*C(0,9.3,0),1.4,.3,1.4,0xFFE2B4) T.point(kl,0xFFD9A0,24,1.2)
+
+local function bed_(x,z,w,d_,c1,c2) part(g(x,.18,z),w,.3,d_,0x5A4534,M.Ground,{soft=true}) local n=math.floor(math.max(w,d_)/2.4) for i=0,n-1 do local o=(i+.5)/n-.5 T.ball(g(x+(w>d_ and o*w or 0),.8,z+(w>d_ and 0 or o*d_)),1.7+(i%3)*.35,i%2==0 and c1 or c2,M.LeafyGrass,{ghost=true,soft=true}) end end
+bed_(x0+66,gz-16.6,76,2.4,0x8E72C4,0x5F8A4A) bed_(x0+56,gz+16.6,56,2.4,0x8E72C4,0x5F8A4A) bed_(house-3,at(-12,0,0).Position.Z,2.6,at(-18,0,0).Position.Z-at(-9.6,0,0).Position.Z,0xE8DCC0,0x6F9A52) bed_(house+30,at(8,0,0).Position.Z,56,2.6,0xF2F0EA,0x6F9A52)
+
+for i,q in ipairs({{26,z0+22},{150,z1-22},{24,z1-24},{92,z0+92},{112,z1-84}}) do
+local c=g(x0+q[1],0,q[2],i) T.disc(c*C(0,5,0),10,1.7,0x5E4A38,M.Wood) for j=0,4 do local a=j*1.26 T.ball(c*C(math.sin(a)*4.4,12+j%2*2.4,math.cos(a)*4.4),9.5,j%2==0 and 0x4C7A3C or 0x5D8C48,M.LeafyGrass,{ghost=true}) end T.ball(c*C(0,16,0),10,0x66964F,M.LeafyGrass,{ghost=true})
+end
+for _,q in ipairs({{house-26,porch.Position.Z+9},{house-26,porch.Position.Z-9},{fx0+26,f.door.Position.Z+7},{fx0+52,f.door.Position.Z+7}}) do local l=g(q[1],0,q[2]) part(l*C(0,2,0),.4,4,.4,DARK,M.Metal,{ghost=true}) local b_=glow(l*C(0,4.1,0),.8,.6,.8,0xFFE2B4) T.point(b_,0xFFD9A0,20,1.1) end
+end
 
 
 local dx0=at(0,0,-16.15).Position.X -- south face of the house
