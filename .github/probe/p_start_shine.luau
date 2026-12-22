@@ -1,4 +1,4 @@
-local PART={start=true,spots=true}
+local PART={start=true,shine=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -41,7 +41,7 @@ local DS={GetDataStore=function(_,n) return dataStore(n) end,GetOrderedDataStore
 local ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS end return REAL:GetService(n) end,BindToClose=function() end})
 local H={}
 local function HOOK(t) for k,v in pairs(t) do H[k]=v end end
-do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
+do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle","Shine"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
 -- ===================================================================== stand-in player
 phase="player"
 local Players=REAL:GetService("Players")
@@ -150,7 +150,7 @@ table.insert(M,like(3,{name="ROD",title="NORWELL",series="HOT ROD 33",kind="5.7 
 table.insert(M,like(3,{name="CANYON",title="CANYON",series="CUSTOM 75",kind="7.4 V8   /   RWD   /   3 AT",color=3,asset="canyon",id="canyon",price=29000,mass=1980,
     top=214,accel=38,grip=0.86,slide=1.35,red=5400,tone=0.68,gears={43,73,107,141,178,214},rim=1.0,rad=1.214,track=2.526,axle=5.117,belly=.5,eye=4.1,seat=0.8,spokes=5,accent=0x8FD4C4}))
 table.insert(M,like(1,{name="ZHIGA",title="ЖИГАРЬ",series="2107 GT",kind="1.7 I4   /   RWD   /   5 MT",color=7,asset="zhiga",id="zhiga",price=7000,mass=1060,
-    top=196,accel=31,grip=0.9,slide=1.4,red=6800,tone=1.22,gears={39,67,98,129,163,196},rim=1.0,rad=1.067,track=2.704,axle=4.693,belly=.5,eye=4.0,seat=0.7,spokes=5,accent=0xB8322A}))
+    top=196,accel=34,grip=0.9,slide=1.4,red=6800,tone=1.22,gears={39,67,98,129,163,196},rim=1.0,rad=1.067,track=2.704,axle=4.693,belly=.5,eye=4.0,seat=0.7,spokes=5,accent=0xB8322A}))
 for k,m in pairs({VETRA=1160,ORBIT=1290,LYNX=1940,NORD=1520,GELANDE=2490,SOVEREIGN=2440,COUPE=1560,IRON=1680}) do for _,s in ipairs(M) do if s.name==k then s.mass=m end end end
 -- Street cars you can only take by force (hidden from the garage and the showroom).
 local street={
@@ -1569,7 +1569,7 @@ local function dress(p,e,paint)
     for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
-        if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.17 end
+        if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.21 end
     else
         local c=CAT[e.cat] or CAT.X
         local col=c[1] or e.color
@@ -2205,6 +2205,29 @@ G.V3={
  urban_t3={grid={x={-3.336,-0.000,3.335},y={0.000,2.678,5.356},z={-7.479,-4.962,-2.445,0.071,2.588,5.105,7.621}},doors={L={x=-2.958,z=-3.186,z1=0.489,y0=0.626,y1=4.938},R={x=2.957,z=-3.186,z1=0.489,y0=0.626,y1=4.938}},exhaust={{-1.051,1.204,7.27},{1.051,1.204,7.27}},dims={front=-7.43,rear=7.57,width=6.57,height=5.31,axle=4.667,rad=1.139,track=2.503},lamps={h={1.83,2.73,-7.08},t={2.13,3.37,7.08}}},
  lb85_t3={grid={x={-3.737,0.008,3.753},y={0.000,3.338,6.677},z={-8.081,-5.231,-2.381,0.469,3.319,6.169,9.019}},doors={L={x=-3.276,z=-3.441,z1=1.659,y0=0.662,y1=6.166},R={x=3.279,z=-3.441,z1=1.659,y0=0.662,y1=6.166}},exhaust={{-1.131,2.182,8.429},{1.131,2.182,8.429}},dims={front=-8.03,rear=8.97,width=7.39,height=6.63,axle=5.005,rad=1.203,track=2.692},lamps={h={2.03,2.97,-7.31},t={2.61,3.24,8.52}}},
  cq89_t3={grid={x={-3.601,0.024,3.649},y={0.000,3.177,6.354},z={-8.357,-5.340,-2.324,0.693,3.710,6.726,9.743}},doors={L={x=-2.88,z=-3.581,z1=1.818,y0=0.657,y1=5.859},R={x=2.913,z=-3.581,z1=1.818,y0=0.657,y1=5.859}},exhaust={{-1.009,1.871,9.187},{1.009,1.871,9.187}},dims={front=-8.31,rear=9.69,width=7.15,height=6.3,axle=5.135,rad=1.195,track=2.403},lamps={h={2.10,2.87,-7.69},t={2.58,2.84,9.30}}},
+ saba_v3={grid={x={-3.938,-1.969,-0.000,1.968,3.937},y={0.000,1.591,3.183,4.774},z={-8.517,-7.045,-5.572,-4.099,-2.626,-1.154,0.319,1.792,3.265,4.737,6.210,7.683}},doors={L={x=-3.749,z=-3.295,z1=1.535,y0=0.68,y1=4.39},R={x=3.748,z=-3.295,z1=1.535,y0=0.68,y1=4.39}},exhaust={{-1.178,1.454,7.33},{1.178,1.454,7.33}},dims={front=-8.47,rear=7.63,width=7.77,height=4.72,axle=4.902,rad=1.236,track=2.805},lamps={h={2.34,2.66,-7.51},t={2.50,3.44,6.91}},steer={c={-1.335,2.792,-2.764},n={-0.002,0.344,0.939},r=0.637}},
+ phoenix_v3={grid={x={-3.674,-1.835,0.004,1.843,3.683},y={0.000,1.557,3.113,4.670},z={-7.946,-6.392,-4.837,-3.283,-1.728,-0.173,1.381,2.936,4.490,6.045,7.599,9.154}},doors={L={x=-3.345,z=-3.308,z1=1.792,y0=0.616,y1=4.297},R={x=3.347,z=-3.308,z1=1.792,y0=0.616,y1=4.297}},exhaust={{-1.25,1.335,8.797},{1.25,1.335,8.797}},dims={front=-7.9,rear=9.1,width=7.26,height=4.62,axle=4.764,rad=1.12,track=2.976},lamps={h={2.50,1.86,-7.53},t={2.04,2.37,8.57}},steer={c={-1.286,2.74,0.247},n={0.0046,0.5199,0.8542},r=0.565}},
+ asti_v3={grid={x={-3.450,-1.717,0.016,1.748,3.481},y={0.000,1.733,3.466,5.198},z={-7.388,-6.061,-4.733,-3.406,-2.079,-0.752,0.576,1.903,3.230,4.558,5.885,7.212}},doors={L={x=-2.969,z=-3.24,z1=0.312,y0=0.61,y1=4.79},R={x=2.982,z=-3.24,z1=0.312,y0=0.61,y1=4.79}},exhaust={{-1.136,1.042,6.86},{1.136,1.042,6.86}},dims={front=-7.34,rear=7.16,width=6.83,height=5.15,axle=4.682,rad=1.109,track=2.704},lamps={h={2.02,2.34,-7.04},t={2.51,2.53,6.89}},steer={c={-1.303,2.859,-1.329},n={0.0017,0.3582,0.9336},r=0.534}},
+ tozzo_v3={grid={x={-3.391,-1.695,0.001,1.696,3.392},y={0.000,1.637,3.274,4.910},z={-7.554,-6.108,-4.663,-3.217,-1.772,-0.326,1.119,2.565,4.010,5.456,6.901,8.346}},doors={L={x=-3.039,z=-3.224,z1=0.647,y0=0.597,y1=4.52},R={x=3.041,z=-3.224,z1=0.647,y0=0.597,y1=4.52}},exhaust={{-1.072,0.968,8.0},{1.072,0.968,8.0}},dims={front=-7.5,rear=8.3,width=6.68,height=4.86,axle=4.634,rad=1.085,track=2.553},lamps={h={2.20,2.09,-7.03},t={2.32,2.62,7.82}}},
+ kirir_v3={grid={x={-3.395,-1.697,0.002,1.700,3.398},y={0.000,1.641,3.282,4.923},z={-8.118,-6.636,-5.154,-3.672,-2.190,-0.709,0.773,2.255,3.737,5.219,6.701,8.182}},doors={L={x=-3.275,z=-3.144,z1=0.825,y0=0.611,y1=4.529},R={x=3.278,z=-3.144,z1=0.825,y0=0.611,y1=4.529}},exhaust={{-1.173,0.999,7.83},{1.173,0.999,7.83}},dims={front=-8.07,rear=8.13,width=6.69,height=4.87,axle=4.588,rad=1.111,track=2.793},lamps={h={1.94,2.10,-7.44},t={2.01,2.31,7.70}},steer={c={-1.165,2.774,-1.077},n={0.0005,0.3626,0.9319},r=0.636}},
+ rod_v3={grid={x={-3.298,-1.650,-0.001,1.647,3.296},y={0.000,1.882,3.763,5.645},z={-7.415,-5.997,-4.579,-3.161,-1.743,-0.324,1.094,2.512,3.930,5.348,6.767,8.185}},doors={L={x=-3.248,z=-3.804,z1=0.846,y0=0.623,y1=5.199},R={x=3.24,z=-3.804,z1=0.846,y0=0.623,y1=5.199}},exhaust={{-1.137,1.64,7.83},{1.137,1.64,7.83}},dims={front=-7.37,rear=8.13,width=6.49,height=5.59,axle=5.276,rad=1.132,track=2.708},lamps={h={1.34,2.53,-6.24},t={1.46,2.37,7.66}},steer={c={-0.86,3.398,-0.345},n={-0.0063,0.5154,0.8569},r=0.589}},
+ canyon_v3={grid={x={-3.461,-1.729,0.003,1.735,3.467},y={0.000,1.756,3.511,5.267},z={-8.051,-6.496,-4.942,-3.387,-1.833,-0.278,1.276,2.831,4.385,5.940,7.494,9.049}},doors={L={x=-3.032,z=-3.539,z1=1.561,y0=0.668,y1=4.855},R={x=3.037,z=-3.539,z1=1.561,y0=0.668,y1=4.855}},exhaust={{-1.061,1.013,8.405},{1.061,1.013,8.405}},dims={front=-8.0,rear=9.0,width=6.83,height=5.22,axle=5.117,rad=1.214,track=2.526},lamps={h={2.32,2.90,-7.70},t={2.66,2.44,8.62}},steer={c={-1.119,3.112,-1.579},n={-0.0071,0.4847,0.8746},r=0.542}},
+ zhiga_v3={grid={x={-3.502,-1.743,0.017,1.776,3.536},y={0.000,1.800,3.600,5.400},z={-7.114,-5.659,-4.205,-2.750,-1.296,0.159,1.614,3.068,4.523,5.977,7.432,8.886}},doors={L={x=-3.131,z=-3.306,z1=0.59,y0=0.587,y1=4.976},R={x=3.155,z=-3.306,z1=0.59,y0=0.587,y1=4.976}},exhaust={{-1.136,1.046,8.524},{1.136,1.046,8.524}},dims={front=-7.06,rear=8.84,width=6.94,height=5.35,axle=4.693,rad=1.067,track=2.704},lamps={h={1.88,2.41,-6.74},t={2.06,2.49,8.76}}},
+ alamo_t3={grid={x={-3.327,-0.000,3.327},y={0.000,2.398,4.796},z={-8.339,-5.389,-2.439,0.511,3.461,6.411,9.361}},doors={L={x=-3.021,z=-3.596,z1=1.684,y0=0.603,y1=4.418},R={x=3.021,z=-3.596,z1=1.684,y0=0.603,y1=4.418}},exhaust={{-1.112,1.304,8.931},{1.112,1.304,8.931}},dims={front=-8.29,rear=9.31,width=6.55,height=4.75,axle=5.021,rad=1.096,track=2.648},lamps={h={2.20,2.36,-7.51},t={1.63,1.39,9.09}}},
+ carter_t3={grid={x={-3.650,0.000,3.650},y={0.000,2.474,4.948},z={-8.730,-5.830,-2.930,-0.030,2.870,5.770,8.670}},doors={L={x=-3.226,z=-3.339,z1=0.9,y0=0.632,y1=4.557},R={x=3.226,z=-3.339,z1=0.9,y0=0.632,y1=4.557}},exhaust={{-1.124,1.279,8.32},{1.124,1.279,8.32}},dims={front=-8.68,rear=8.62,width=7.2,height=4.9,axle=4.834,rad=1.15,track=2.676},lamps={h={2.34,2.21,-7.96},t={2.05,2.66,8.22}}},
+ illinois_t3={grid={x={-3.637,0.000,3.638},y={0.000,2.469,4.937},z={-8.589,-5.622,-2.655,0.311,3.278,6.245,9.211}},doors={L={x=-3.158,z=-3.458,z1=0.878,y0=0.607,y1=4.548},R={x=3.158,z=-3.458,z1=0.878,y0=0.607,y1=4.548}},exhaust={{-1.114,1.294,8.86},{1.114,1.294,8.86}},dims={front=-8.54,rear=9.16,width=7.17,height=4.89,axle=4.892,rad=1.103,track=2.653},lamps={h={2.19,2.26,-7.86},t={2.40,2.33,8.75}}},
+ murphy_t3={grid={x={-3.562,-0.000,3.562},y={0.000,2.401,4.802},z={-8.404,-5.537,-2.670,0.196,3.063,5.930,8.796}},doors={L={x=-3.043,z=-3.384,z1=0.805,y0=0.586,y1=4.418},R={x=3.042,z=-3.384,z1=0.805,y0=0.586,y1=4.418}},exhaust={{-1.089,1.155,8.45},{1.089,1.155,8.45}},dims={front=-8.35,rear=8.75,width=7.02,height=4.75,axle=4.77,rad=1.066,track=2.592},lamps={h={1.96,2.19,-7.64},t={2.18,2.45,8.21}}},
+ kiri_t3={grid={x={-3.235,-0.001,3.233},y={0.000,2.527,5.054},z={-7.970,-5.270,-2.570,0.130,2.830,5.530,8.230}},doors={L={x=-2.98,z=-3.216,z1=0.729,y0=0.578,y1=4.65},R={x=2.98,z=-3.216,z1=0.729,y0=0.578,y1=4.65}},exhaust={{-1.072,1.042,7.88},{1.072,1.042,7.88}},dims={front=-7.92,rear=8.18,width=6.37,height=5.0,axle=4.582,rad=1.051,track=2.553},lamps={h={1.92,2.22,-7.42},t={2.01,2.44,7.68}}},
+ sialia_t3={grid={x={-2.856,0.001,2.858},y={0.000,2.536,5.071},z={-7.083,-4.550,-2.017,0.517,3.050,5.583,8.117}},doors={L={x=-2.627,z=-3.096,z1=0.603,y0=0.549,y1=4.669},R={x=2.628,z=-3.096,z1=0.603,y0=0.549,y1=4.669}},exhaust={{-0.934,1.215,7.77},{0.934,1.215,7.77}},dims={front=-7.03,rear=8.07,width=5.61,height=5.02,axle=4.395,rad=0.999,track=2.224},lamps={h={1.58,2.28,-6.63},t={2.25,2.39,7.90}}},
+ trinity_t3={grid={x={-3.446,0.006,3.458},y={0.000,2.383,4.766},z={-7.626,-4.960,-2.293,0.374,3.040,5.707,8.374}},doors={L={x=-2.914,z=-3.327,z1=0.569,y0=0.598,y1=4.39},R={x=2.926,z=-3.327,z1=0.569,y0=0.598,y1=4.39}},exhaust={{-1.068,1.021,8.02},{1.068,1.021,8.02}},dims={front=-7.58,rear=8.32,width=6.8,height=4.72,axle=4.74,rad=1.087,track=2.543},lamps={h={2.29,2.04,-6.92},t={2.05,2.98,7.69}}},
+ negot_t3={grid={x={-3.404,0.005,3.414},y={0.000,2.521,5.043},z={-8.563,-5.596,-2.629,0.337,3.304,6.271,9.237}},doors={L={x=-3.168,z=-3.307,z1=1.03,y0=0.609,y1=4.641},R={x=3.171,z=-3.307,z1=1.03,y0=0.609,y1=4.641}},exhaust={{-1.128,1.816,8.573},{1.128,1.816,8.573}},dims={front=-8.51,rear=9.19,width=6.72,height=4.99,axle=4.747,rad=1.108,track=2.686},lamps={h={2.00,2.32,-7.63},t={2.00,2.23,8.43}}},
+ chapman_t3={grid={x={-3.327,-0.001,3.325},y={0.000,2.225,4.451},z={-9.021,-5.971,-2.921,0.129,3.179,6.229,9.279}},doors={L={x=-3.047,z=-3.493,z1=0.966,y0=0.579,y1=4.092},R={x=3.046,z=-3.493,z1=0.966,y0=0.579,y1=4.092}},exhaust={{-1.06,1.733,8.692},{1.06,1.733,8.692}},dims={front=-8.97,rear=9.23,width=6.55,height=4.4,axle=4.861,rad=1.052,track=2.525},lamps={h={2.11,2.09,-7.36},t={1.77,1.86,8.84}}},
+ ace_t3={grid={x={-3.565,0.001,3.566},y={0.000,2.808,5.615},z={-7.836,-5.353,-2.869,-0.386,2.097,4.581,7.064}},doors={L={x=-3.323,z=-3.14,z1=0.486,y0=0.63,y1=5.18},R={x=3.325,z=-3.14,z1=0.486,y0=0.63,y1=5.18}},exhaust={{-1.139,1.127,6.71},{1.139,1.127,6.71}},dims={front=-7.79,rear=7.01,width=7.03,height=5.57,axle=4.63,rad=1.146,track=2.711},lamps={h={2.04,2.65,-7.38},t={2.20,3.14,6.45}}},
+ taxi90_t3={grid={x={-3.625,-0.000,3.625},y={0.000,2.635,5.270},z={-8.720,-5.737,-2.753,0.230,3.213,6.197,9.180}},doors={L={x=-3.147,z=-3.458,z1=0.903,y0=0.6,y1=4.855},R={x=3.147,z=-3.458,z1=0.903,y0=0.6,y1=4.855}},exhaust={{-1.107,1.297,8.83},{1.107,1.297,8.83}},dims={front=-8.67,rear=9.13,width=7.15,height=5.22,axle=4.875,rad=1.09,track=2.635},lamps={h={2.19,2.24,-7.84},t={2.39,2.31,8.72}}},
+ police97_t3={grid={x={-3.595,-0.000,3.595},y={0.000,2.705,5.410},z={-8.521,-5.621,-2.721,0.179,3.079,5.979,8.879}},doors={L={x=-3.072,z=-3.431,z1=0.807,y0=0.586,y1=4.985},R={x=3.072,z=-3.431,z1=0.807,y0=0.586,y1=4.985}},exhaust={{-1.103,1.153,8.53},{1.103,1.153,8.53}},dims={front=-8.47,rear=8.83,width=7.09,height=5.36,axle=4.816,rad=1.065,track=2.626},lamps={h={1.89,2.50,-7.74},t={2.21,2.46,8.27}}},
+ ambul_t3={grid={x={-4.403,-0.002,4.399},y={0.000,4.215,8.430},z={-8.359,-5.242,-2.125,0.991,4.108,7.225,10.341}},doors={L={x=-4.348,z=-4.122,z1=1.458,y0=0.713,y1=7.793},R={x=4.344,z=-4.122,z1=1.458,y0=0.713,y1=7.793}},exhaust={{-1.288,1.828,9.579},{1.288,1.828,9.579}},dims={front=-8.31,rear=10.29,width=8.7,height=8.38,axle=5.808,rad=1.297,track=3.067},lamps={h={2.45,3.32,-8.12},t={2.87,4.26,9.70}}},
+ travel_t3={grid={x={-4.177,-0.004,4.169},y={0.000,3.724,7.447},z={-8.320,-5.270,-2.220,0.830,3.880,6.930,9.980}},doors={L={x=-4.122,z=-3.906,z1=1.554,y0=0.676,y1=6.882},R={x=4.114,z=-3.906,z1=1.554,y0=0.676,y1=6.882}},exhaust={{-1.26,2.354,9.63},{1.26,2.354,9.63}},dims={front=-8.27,rear=9.93,width=8.25,height=7.4,axle=5.504,rad=1.229,track=3.0},lamps={h={2.32,3.15,-7.70},t={2.65,3.08,9.21}}},
+ lct_t3={grid={x={-4.464,0.030,4.524},y={0.000,4.876,9.752},z={-9.912,-6.478,-3.045,0.388,3.822,7.255,10.688}},doors={L={x=-3.685,z=-4.106,z1=2.043,y0=0.668,y1=9.021},R={x=3.71,z=-4.106,z1=2.043,y0=0.668,y1=9.021}},exhaust={{-1.292,1.886,10.292},{1.292,1.886,10.292}},dims={front=-9.86,rear=10.64,width=8.89,height=9.7,axle=5.686,rad=1.215,track=3.075},lamps={h={2.68,2.96,-9.11},t={2.59,2.04,10.19}}},
 }
 -- ===== Car bodies v3: one joint lattice per car; every skinned MeshPart carries its own Bones (children of the
 -- part, the documented way skinned meshes find their joints). A crash moves the joints through a crush field, so
@@ -5278,6 +5301,7 @@ function NY.build(G,R,folder,progress)
     local seed=Random.new(572)
     local cells,lights,signals,roads={},{},{},{}
     local heads={} -- R48: every street lamp head, for the night light cones
+    G.lampHeads=heads
     local function head(p,h) heads[#heads+1]={p,p.CFrame.Position,nil,h} return p end
     local function offRoad(pos,margin,skip)
         local x,z=pos.X,pos.Z
@@ -12029,6 +12053,190 @@ end
 return Hustle
 
 end)() end
+MODS.Shine=function(game,script,require) return (function()
+-- R52 (Claude): light that plays on the cars. For every shiny spot of a body (bonnet, roof, glass, shoulder line) the
+-- mirror direction of the sun, or at night of the nearest street lamps, is worked out each frame: when it meets the
+-- camera a star flashes there, slides along the panel as the car turns and dies away. Cheap: no light sources at all.
+local Shine={STAR="rbxassetid://121925432740336",STREAK="rbxassetid://72552044961639"}
+local V,C=Vector3.new,CFrame.new
+local clamp,max,min=math.clamp,math.max,math.min
+-- place on the body (shares of half width, height, front or rear length), normal, sharpness, size
+local SPOTS={
+    {.24,.60,-.66,V(.16,.96,-.22),34,2.3},{-.24,.60,-.66,V(-.16,.96,-.22),34,2.3},{0,.80,-.27,V(0,.66,-.75),70,2.7},
+    {.26,.985,.08,V(.2,.98,0),38,2.2},{-.26,.985,.08,V(-.2,.98,0),38,2.2},{0,.82,.5,V(0,.6,.8),70,2.3},
+    {.26,.66,.82,V(.12,.97,.2),34,1.9},{-.26,.66,.82,V(-.12,.97,.2),34,1.9},
+    {.94,.56,-.55,V(.84,.52,-.12),26,1.7},{-.94,.56,-.55,V(-.84,.52,-.12),26,1.7},{.94,.57,.5,V(.84,.52,.12),26,1.7},{-.94,.57,.5,V(-.84,.52,.12),26,1.7},
+}
+local FAR={{0,.80,-.27,V(0,.66,-.75),44,2.6},{0,.82,.5,V(0,.6,.8),44,2.4},{0,.985,.08,V(0,1,0),40,2.2}}
+function Shine.new(G,R)
+    local lighting=game:GetService("Lighting")
+    local host=Instance.new("Part")
+    host.Name="NYDShine" host.Anchored=true host.CanCollide=false host.CanQuery=false host.CanTouch=false host.Transparency=1 host.Size=V(1,1,1)
+    host.CFrame=C(R.origin,-60,1500) host.Parent=workspace
+    local function beam(texture)
+        local a,b=Instance.new("Attachment"),Instance.new("Attachment") a.Parent=host b.Parent=host
+        local q=Instance.new("Beam")
+        q.Attachment0=a q.Attachment1=b q.Texture=texture q.TextureMode=Enum.TextureMode.Stretch q.TextureLength=1 q.TextureSpeed=0
+        q.LightEmission=1 q.LightInfluence=0 q.FaceCamera=true q.Segments=1 q.CurveSize0=0 q.CurveSize1=0 q.ZOffset=.7 q.Enabled=false q.Parent=host
+        return {q=q,a=a,b=b,k=0}
+    end
+    local stars,streaks,far={},{},{}
+    for i=1,#SPOTS do stars[i]=beam(Shine.STAR) end
+    for i=1,2 do streaks[i]=beam(Shine.STREAK) end
+    for i=1,20 do far[i]=beam(Shine.STAR) end
+    local lit,checkAt,sunAt,lampsAt,near=0,0,0,0,{}
+    local shade=setmetatable({},{__mode="k"})
+    local walls=RaycastParams.new() walls.FilterType=Enum.RaycastFilterType.Include walls.FilterDescendantsInstances={}
+    local function free(pos,dir) return workspace:Raycast(pos,dir*1100,walls)==nil end
+    local function draw(s,power,pos,right,size,color,dt)
+        s.k+=(power-s.k)*min(1,dt*(power>s.k and 22 or 9)) -- flashes at once, fades a little slower
+        if s.k<.03 then if s.on then s.on=false s.q.Enabled=false end return end
+        local r=size*(.55+.75*min(1.4,s.k))
+        s.a.WorldPosition=pos-right*r s.b.WorldPosition=pos+right*r
+        s.q.Width0=r*2 s.q.Width1=r*2
+        s.q.Brightness=1+3.2*s.k
+        s.q.Transparency=NumberSequence.new(clamp(1-s.k*1.1,0,1))
+        if s.color~=color then s.color=color s.q.Color=ColorSequence.new(color) end
+        if not s.on then s.on=true s.q.Enabled=true end
+    end
+    local self={}
+    -- cf: the body, dims: its measures; cars: street cars; on: whether to show anything
+    function self.tick(dt,cf,dims,cars,on)
+        local cam=_G.NYDCAM()
+        local eye,right=cam.CFrame.Position,cam.CFrame.RightVector
+        local now=os.clock()
+        if now>checkAt then
+            checkAt=now+.16
+            if not self.ready or now>self.ready then
+                self.ready=now+20
+                local list={} for _,p in ipairs(workspace:GetChildren()) do if p.Name=="PatrolCover" then list[#list+1]=p end end
+                walls.FilterDescendantsInstances=list
+            end
+            local sun=lighting:GetSunDirection()
+            self.sun=sun
+            self.day=clamp((sun.Y-.015)*9,0,1)
+            self.color=Color3.new(1,.66,.36):Lerp(Color3.new(1,.96,.88),clamp(sun.Y*2.2,0,1))
+            self.free=on and cf and self.day>0 and free(cf.Position+V(0,6,0),sun) or false
+            -- the four nearest burning lamps
+            table.clear(near)
+            if self.day<.35 and cf and G.lampHeads and G.lightsOn then
+                local p=cf.Position
+                for _,h in ipairs(G.lampHeads) do
+                    local q=h[2]
+                    local d=(q.X-p.X)^2+(q.Z-p.Z)^2
+                    if d<110^2 then
+                        if #near<4 then near[#near+1]={q,d} else
+                            local w=1 for i=2,4 do if near[i][2]>near[w][2] then w=i end end
+                            if d<near[w][2] then near[w]={q,d} end
+                        end
+                    end
+                end
+            end
+        end
+        lit+=((self.free and 1 or 0)-lit)*min(1,dt*5)
+        local sun,day=self.sun,self.day
+        local show=on and cf~=nil and dims~=nil and (G.quality or 2)>=2 and G.effects~=false
+        for i,s in ipairs(SPOTS) do
+            local b=stars[i]
+            if not show then draw(b,0,V(),right,1,self.color,dt) continue end
+            local z=s[3]<0 and -dims.front*s[3] or dims.rear*s[3]
+            local at=V(s[1]*dims.width*.5,s[2]*dims.height,z)
+            local n=cf:VectorToWorldSpace(s[4])
+            local pos=cf*at
+            local view=(eye-pos).Unit
+            local best,power,color,half=0,0,self.color,nil
+            if day>0 and lit>.02 then
+                local h=(sun+view).Unit
+                power=max(0,n:Dot(h))^s[5]*lit*day
+                best,half=power,h
+            end
+            for _,l in ipairs(near) do
+                local to=l[1]-pos
+                local d=to.Magnitude
+                local h=(to/d+view).Unit
+                local p=max(0,n:Dot(h))^(s[5]*.7)*900/(900+d*d)*.95
+                if p>best then best,power,color,half=p,p,Color3.new(1,.84,.6),h end
+            end
+            if n:Dot(view)<.04 then best=0 end
+            if half and best>.02 then
+                -- the reflection wanders over the panel
+                local l=cf:VectorToObjectSpace(half)-s[4]
+                pos=cf*(at+V(clamp(l.X*1.6,-.9,.9),0,clamp(l.Z*3.4,-2.2,2.2)))
+            end
+            draw(b,best,pos,right,s[6],color,dt)
+        end
+        -- a gleam running along the shoulder line of the side that faces the camera
+        for i,q in ipairs({-1,1}) do
+            local s=streaks[i]
+            local k=0
+            if show then
+                local n=cf:VectorToWorldSpace(V(q*.93,.36,0))
+                local mid=cf*V(q*dims.width*.47,dims.height*.55,(dims.front+dims.rear)*.5)
+                local view=(eye-mid).Unit
+                if n:Dot(view)>.1 then
+                    if day>0 then k=max(0,n:Dot((sun+view).Unit))^9*lit*day*.75 end
+                    for _,l in ipairs(near) do
+                        local to=l[1]-mid local d=to.Magnitude
+                        k=max(k,max(0,n:Dot((to/d+view).Unit))^7*700/(700+d*d)*.7)
+                    end
+                    s.a.WorldPosition=cf*V(q*dims.width*.476,dims.height*.555,dims.front*.74)
+                    s.b.WorldPosition=cf*V(q*dims.width*.476,dims.height*.565,dims.rear*.8)
+                end
+            end
+            s.k+=(k-s.k)*min(1,dt*10)
+            local vis=s.k>.03
+            if vis~=s.on then s.on=vis s.q.Enabled=vis end
+            if vis then
+                s.q.Width0=.34 s.q.Width1=.34 s.q.Brightness=1+1.6*s.k s.q.Transparency=NumberSequence.new(clamp(1-s.k*.95,.15,1))
+                s.q.Color=ColorSequence.new(day>.2 and self.color or Color3.new(1,.86,.64))
+            end
+        end
+        -- street cars: glass and roofs flash in the sun
+        local used=0
+        if on and day>.1 and (G.quality or 2)>=3 and G.effects~=false then
+            local budget=2
+            for _,a in ipairs(cars) do
+                if used>=18 then break end
+                if a.obj and a.obj.PrimaryPart and a.x then
+                    local dx,dz=a.x-eye.X,a.z-eye.Z
+                    local d2=dx*dx+dz*dz
+                    if d2<300^2 and d2>20^2 then
+                        local key=shade[a]
+                        if (not key or now>key.t) and budget>0 then
+                            budget-=1 key={t=now+.5+math.random()*.4,free=free(V(a.x,a.y+6,a.z),sun)} shade[a]=key
+                        end
+                        if key and key.free then
+                            local meta=G.V3 and G.V3[a.kit or ""]
+                            if a.kitOf~=a.obj then a.kitOf=a.obj a.kit=a.obj:GetAttribute("Kit") or "" end
+                            meta=G.V3 and G.V3[a.kit]
+                            if meta then
+                                local dm=meta.dims
+                                local f=a.obj.PrimaryPart.CFrame
+                                for _,s in ipairs(FAR) do
+                                    local z=s[3]<0 and -dm.front*s[3] or dm.rear*s[3]
+                                    local pos=f*V(s[1],s[2]*dm.height,z)
+                                    local n=f:VectorToWorldSpace(s[4])
+                                    local view=(eye-pos).Unit
+                                    local p=n:Dot(view)>0 and max(0,n:Dot((sun+view).Unit))^s[5]*day or 0
+                                    if p>.04 and used<18 then
+                                        used+=1
+                                        local b=far[used] b.k=p
+                                        draw(b,p,pos,right,s[6]*(1+math.sqrt(d2)*.006),self.color,dt)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        for i=used+1,#far do local b=far[i] if b.on then b.on=false b.k=0 b.q.Enabled=false end end
+    end
+    return self
+end
+return Shine
+
+end)() end
 local function requirer(g)
   local cache={}
   local function req(m)
@@ -12095,6 +12303,29 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",71121063440369},{"iron_v3",133479834848840},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",80695704527553},{"cq89_t3",133945940258285},
+    {"asti_v3",124347298193386},
+    {"canyon_v3",104535479637269},
+    {"phoenix_v3",90107403745878},
+    {"rod_v3",123424548561338},
+    {"saba_v3",108127531711031},
+    {"tozzo_v3",85410445063697},
+    {"zhiga_v3",97847343962539},
+    {"carter_t3",126321212374081},
+    {"chapman_t3",113199589103277},
+    {"illinois_t3",81176956403446},
+    {"kiri_t3",72500818533672},
+    {"lct_t3",127003095461749},
+    {"murphy_t3",98150288204941},
+    {"negot_t3",123089142446369},
+    {"police97_t3",130911246146645},
+    {"taxi90_t3",97506667955912},
+    {"travel_t3",129247854113408},
+    {"trinity_t3",117885070398309},
+    {"ace_t3",76101347084373},
+    {"alamo_t3",89842611246571},
+    {"ambul_t3",101591821196135},
+    {"kirir_v3",132338584819260},
+    {"sialia_t3",83074040935416},
     -- real weapon meshes (tools/gunprep.py)
     {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
     {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
@@ -12104,9 +12335,25 @@ shelf.Name="NYDAssets"
 shelf.Parent=game:GetService("ReplicatedStorage")
 task.spawn(function()
     local insert=game:GetService("InsertService")
-    for _,entry in ipairs(CAR_ASSETS) do
+    -- R52: more than fifty models: six are fetched at a time, the starting car first
+    local fetched,nextUp={},0
+    for _=1,6 do task.spawn(function()
+        while nextUp<#CAR_ASSETS do
+            nextUp+=1 local k=nextUp
+            local ok,res
+            for try=1,3 do
+                ok,res=pcall(function() return insert:LoadAsset(CAR_ASSETS[k][2]) end)
+                if ok then break end
+                task.wait(try*1.5)
+            end
+            fetched[k]={ok,res}
+        end
+    end) end
+    for k,entry in ipairs(CAR_ASSETS) do
         local name,id=entry[1],entry[2]
-        local ok,res=pcall(function() return insert:LoadAsset(id) end)
+        while not fetched[k] do task.wait() end
+        local ok,res=fetched[k][1],fetched[k][2]
+        fetched[k]={}
         if ok and res then
             local model=res
             local inner=res:GetChildren()
@@ -13776,22 +14023,40 @@ do
     -- Turntables with price boards. Motors order: owned or not, every car sold here.
     local stands={{-36,-8},{-12,-8},{12,-8},{36,-8},{-36,16},{-12,16},{12,16},{36,16}}
     local list={}
-    if okM and Motors then for i,s in ipairs(Motors) do if not s.hidden then list[#list+1]=i end end end
-    for k,i in ipairs(list) do
-        local pos=stands[k]
-        if not pos then break end
+    if okM and Motors then for i,s in ipairs(Motors) do if not s.street then list[#list+1]=i end end end
+    -- R52: the hall has eight stands and shows the cars by eight; every visitor turns the pages for himself
+    local pages=math.ceil(#list/#stands)
+    local function chosen(p,k) local i=list[(p:GetAttribute("ShowPage") or 0)*#stands+k] return i,i and Motors[i] end
+    local function money(n) return n and n>0 and ("$"..tostring(n):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","")) or "БЕСПЛАТНО" end
+    do
+        local desk=part(at(0,2,-20),Vector3.new(9,4,2.4),ink,M.Metal)
+        local face=part(at(0,5,-20.4)*CFrame.Angles(-.2,0,0),Vector3.new(9,3,.3),rgb(20,60,92),M.Glass)
+        sign(face,Enum.NormalId.Front,"ДРУГИЕ МАШИНЫ  ›",rgb(190,232,255))
+        sign(face,Enum.NormalId.Back,"ДРУГИЕ МАШИНЫ  ›",rgb(190,232,255))
+        local turn=prompt(face,"Показать другие машины","Всего машин: "..#list,14)
+        TRIG(turn):Connect(function(p)
+            if p:GetAttribute("Showroom") then p:SetAttribute("ShowPage",((p:GetAttribute("ShowPage") or 0)+1)%pages) end
+        end)
+    end
+    for k,pos in ipairs(stands) do
+        local i=list[k]
+        if not i then break end
         local s=Motors[i]
         local plinth=part(at(pos[1],.35,pos[2])*CFrame.Angles(0,0,math.pi/2),Vector3.new(.7,22,22),rgb(242,242,244),M.Marble,{shape=Enum.PartType.Cylinder,refl=.1})
-        plinth:SetAttribute("ShowCar",i)
+        plinth:SetAttribute("Slot",k)
         local rim=part(at(pos[1],.12,pos[2])*CFrame.Angles(0,0,math.pi/2),Vector3.new(.25,23.2,23.2),rgb(255,214,150),M.Neon,{shape=Enum.PartType.Cylinder,ghost=true})
         local board=part(at(pos[1],2.2,pos[2]-12.6)*CFrame.Angles(-.35,0,0),Vector3.new(8,3,.3),ink,M.Metal)
-        local price=s.price and s.price>0 and ("$"..tostring(s.price):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","")) or "БЕСПЛАТНО"
+        board.Name="Board"..k
+        local price=money(s.price)
         sign(board,Enum.NormalId.Front,(s.title or s.name).." "..(s.series or "").."\n"..price,rgb(255,255,255),Enum.Font.GothamBold)
         local pr=prompt(board,"Купить или выехать",(s.title or s.name).." "..(s.series or ""),10)
         TRIG(pr):Connect(function(p)
             if not p:GetAttribute("Showroom") then return end
             local r=rootOf(p)
             if not r or (r.Position-board.Position).Magnitude>14 then return end
+            local i,s=chosen(p,k)
+            if not s then return end
+            local price=money(s.price)
             local pr2=profile[p]
             if not pr2 then return end
             local owned=(PRICES[s.id] or 0)==0 or pr2.owned[s.id]
@@ -14083,7 +14348,7 @@ require(script.Parent:WaitForChild("Teller")).start(store)
 
 end,function(e) return debug.traceback(tostring(e),2) end) end
 print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))
-local waited=0 repeat task.wait(.5) waited+=.5 local s=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") until (s and #s:GetChildren()>=32) or waited>40
+local waited=0 repeat task.wait(.5) waited+=.5 local s=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") until (s and s:GetAttribute("Ready")) or waited>60
 print("assets after",waited)
 local realRoot=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local function pick(_,n) local r=realRoot:FindFirstChild(n) if not r or r:IsA("RemoteEvent") or r:IsA("RemoteFunction") or r:IsA("UnreliableRemoteEvent") then return remote(n) end return r end
@@ -14361,6 +14626,25 @@ do
     key(3,19.25,function(t) t.ColorShift_Top=c(0x4C4F8F) t.bInt=.42 t.bThr=.95 end) -- blue hour
     key(8,20.2)
     key(8,24)
+    -- R52: more depth and colour. Shadows get darker and cooler, the sun stronger and warmer, highlights bloom.
+    local black=Color3.new()
+    for _,t in ipairs(KEYS) do
+        local h=t.hour
+        local sun=h>=6.3 and h<=17.6
+        if sun then
+            t.OutdoorAmbient=t.OutdoorAmbient:Lerp(c(0x4E5F86),.34)
+            t.Ambient=t.Ambient:Lerp(c(0x2B3348),.36)
+            t.Brightness*=1.2 t.exposure+=.03
+            t.gCon+=.055 t.gSat+=.09 t.bInt=t.bInt*1.4+.06 t.bThr=math.min(t.bThr,1.06) t.bSize=34
+        elseif h>17.6 and h<20 or h>5 and h<6.3 then
+            t.Ambient=t.Ambient:Lerp(c(0x2A2446),.3) t.gSat+=.11 t.gCon+=.06 t.bInt=t.bInt*1.3+.05
+        else t.gSat+=.06 t.gCon+=.03 t.bInt*=1.15 end
+        if h==17.35 then
+            t.ColorShift_Top=c(0xFF9A4E) t.gTint=c(0xFFE8D2) t.aCol=c(0xFFB98C) t.aDec=c(0x7A5C86) t.aHaz=1.25 t.rays=.19 t.aGla=.9 t.OutdoorAmbient=c(0x7D7597)
+        elseif h==18.35 then t.ColorShift_Top=c(0xD07A72) t.gTint=c(0xF1DCF2) t.aCol=c(0xE39C9C) t.aDec=c(0x5A4A86) t.aHaz=1.35 t.rays=.08
+        elseif h==6.55 then t.ColorShift_Top=c(0xFFA873) t.gTint=c(0xFFEDDD) t.aCol=c(0xFFCBA6) t.aHaz=1.3 t.rays=.17 t.aGla=.8
+        elseif h==12.6 or h==15.4 then t.ColorShift_Top=c(0xFFE9C6) t.gTint=c(0xFFFCF6) t.rays=math.max(t.rays,.045) end
+    end
 end
 local adaptation=0
 local day={hour=7,exposure=KEYS[1].exposure,rays=0,mode=0,lights=nil,neon=nil}
@@ -15124,7 +15408,7 @@ local function view(dt,cf,body)
         local velocity=math.min(1,abs(v.speed)/245)
         local far=cameraMode==2
         local aspect=clamp(ui.w/ui.h,.42,2.8)
-        fov=far and 62 or clamp(53+4*velocity+max(0,1.14-aspect)*45,52,84)
+        fov=far and 62+6*velocity^2 or clamp(53+13*velocity^2+max(0,1.14-aspect)*45,52,88)
         local width=({.299,.25,.216})[G.distance]
         local range=far and 33.2 or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
         range=math.max(15.8,range+v.pitch*8)
@@ -15824,10 +16108,10 @@ local function spawnCop(tx,tz)
     if not best then return end
     local yaw=math.atan2(tx-best.x,-(tz-best.z))
     local cv=D.start({x=best.x,y=0,z=best.z,yaw=yaw})
-    local m=(G.trafficModel3 and G.trafficModel3("police_t3",0x0F1113)) or (G.trafficModel and (G.trafficModel("challenger_skin",0x0E1014,1) or G.trafficModel("gourami_lod",0x15181F,.92)))
+    local m=(G.trafficModel3 and (G.trafficModel3("police97_t3",0xFFFFFF) or G.trafficModel3("police_t3",0x0F1113))) or (G.trafficModel and (G.trafficModel("challenger_skin",0x0E1014,1) or G.trafficModel("gourami_lod",0x15181F,.92)))
     if not m then return end
     -- The imported cruiser's own roof bar gives way to the working light bar below.
-    local meta=G.V3 and G.V3.police_t3
+    local meta=G.V3 and G.V3[m:GetAttribute("Kit") or ""]
     if meta then
         for _,p in ipairs(m:GetChildren()) do
             if p:IsA("BasePart") and p.Name:match("^SX") and (m:GetPivot():PointToObjectSpace(p.Position).Y>meta.dims.height*.84) then p:Destroy() end
@@ -15835,7 +16119,7 @@ local function spawnCop(tx,tz)
     end
     for _,p in ipairs(m:GetChildren()) do
         local panel=p:IsA("BasePart") and p:GetAttribute("Panel")
-        if panel=="DL" or panel=="DR" then p.Color=Color3.fromRGB(236,238,240) end
+        if (panel=="DL" or panel=="DR") and m:GetAttribute("Kit")=="police_t3" then p.Color=Color3.fromRGB(236,238,240) end
     end
     local box,size=m:GetBoundingBox()
     local base=m:GetPivot()
@@ -16443,6 +16727,7 @@ local function render(delta)
         flow:update(walker,math.min(delta,.06),false,D,index,palette[paint])
         flow.footMode=false flow.realCar=nil
         if G.pump then G.pump() end
+        if G.shine and rig and rig.skin then G.shine.tick(math.min(delta,.06),rig.bodyCF,rig.skin.meta and rig.skin.meta.dims,flow.cars,true) end
         if hrp and os.clock()>=(G.shopTick or 0) then
             G.shopTick=os.clock()+.18
             show(hrp.Position.X,hrp.Position.Z,false)
@@ -16452,6 +16737,7 @@ local function render(delta)
     end
     if visiting then
         v.speed=0
+        if G.shine then G.shine.tick(math.min(delta,.06),nil,nil,flow.cars,false) end
         if not wasVisiting then table.clear(down) drag=nil if damageUi then damageUi(nil) end end
         flow.protect=flow.time+.2
         flow:update(v,math.min(delta,.06),false,D,index,palette[paint])
@@ -16606,6 +16892,7 @@ local function render(delta)
         G.debugModel:PivotTo(cf*C(0,6,0))
     end
     view(dt,cf,body)
+    if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
     rainfall()
     v.scrape=math.max((v.scrape or 0)-dt*1.6,contact and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
     if rig and rig.skin and rig.skin.bay then
@@ -16647,6 +16934,7 @@ pcall(function()
     player:GetAttributeChangedSignal("NYD_Video"):Connect(sync)
     sync()
 end)
+pcall(function() G.shine=module("Shine").new(G,R) end)
 -- R52: city life (module Life): the map, stolen cars, races, speed cameras, parachute, fishing.
 function G.homeCar()
     index=G.homeIndex or 1
@@ -16734,14 +17022,25 @@ task.spawn(function()
     while true do
         local room=workspace:FindFirstChild("NYDShowroom")
         if player:GetAttribute("Showroom") and room and G.trafficModel3 then
+            local page=player:GetAttribute("ShowPage") or 0
+            if page~=G.showPage then for p,rec in pairs(shown) do rec.m:Destroy() shown[p]=nil end end
+            local list={} for _,m in ipairs(Motors) do if not m.street then list[#list+1]=m end end
             for _,p in ipairs(room:GetChildren()) do
-                local i=p:IsA("BasePart") and p:GetAttribute("ShowCar")
-                local s=i and Motors[i]
+                local slot=p:IsA("BasePart") and p:GetAttribute("Slot")
+                local s=slot and list[page*8+slot]
+                local plate=slot and page~=G.showPage and room:FindFirstChild("Board"..slot)
+                if plate then
+                    local label=plate:FindFirstChildWhichIsA("TextLabel",true)
+                    if label then label.Text=s and (s.title or s.name).." "..(s.series or "").."\n"..((s.price or 0)>0 and money(s.price) or "БЕСПЛАТНО") or "" end
+                    local pr=plate:FindFirstChildWhichIsA("ProximityPrompt")
+                    if pr then pr.Enabled=s~=nil pr.ObjectText=s and (s.title or s.name).." "..(s.series or "") or "" end
+                end
                 if s and not shown[p] then
                     local m=G.trafficModel3(s.asset.."_v3",palette[s.color] or 0xDDDDDD,false)
                     if m then shown[p]={m=m,a=math.random()*6.28} m.Parent=workspace end
                 end
             end
+            G.showPage=page
             for p,rec in pairs(shown) do
                 rec.a=rec.a+.01
                 rec.m:PivotTo(CFrame.new(p.Position+Vector3.new(0,p.Size.X/2,0))*CFrame.Angles(0,rec.a,0))
@@ -16749,6 +17048,7 @@ task.spawn(function()
             task.wait(1/30)
         else
             for p,rec in pairs(shown) do rec.m:Destroy() shown[p]=nil end
+            G.showPage=nil
             task.wait(.5)
         end
     end
@@ -16952,8 +17252,39 @@ do
     -- drive from the East River road onto the pier
     local s for _,q in ipairs(R.extra) do if q.id=="fence1" then s=q end end
     place({x=R.origin+2775,y=0,z=1990,yaw=math.pi/2}) flow.protect=flow.time+9 local serial=v.serial
-    for q=1,70 do flow.protect=flow.time+9 if v.speed<60 then v.speed=60 end frames(1,1/30,10) if v.x>s.p.X then break end end
+    for q=1,140 do flow.protect=flow.time+9 if v.speed<60 then v.speed=60 end frames(1,1/30,10) if v.x>s.p.X then break end end
     report("onto the pier: reached x",math.floor(v.x-R.origin),"target",math.floor(s.p.X-R.origin),"crashes",v.serial-serial,"y",string.format("%.1f",v.y))
+  end)
+  guard("shine",function()
+    index=1 for i,m in ipairs(Motors) do if m.name=="SABA" then index=i end end spawn()
+    report("kit",rig.kit and rig.kit.name)
+    for _,h in ipairs({8,12.6,16,17.35,22}) do
+      workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60) applyDay(true)
+      local seen,most,far_=0,0,0
+      local cost=0
+      place({x=R.origin-640+4.6,y=0,z=900,yaw=math.pi}) G.quality=4 flow.quality=4 frames(20)
+      for q=1,240 do
+        v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+4.6 flow.protect=flow.time+3 frames(1,1/60,30)
+        local n,f=0,0 for i,b in ipairs(workspace.NYDShine:GetChildren()) do if b:IsA("Beam") and b.Enabled then n+=1 end end
+        if n>0 then seen+=1 end most=math.max(most,n)
+        local t=os.clock() G.shine.tick(1/60,rig.bodyCF,rig.skin.meta.dims,flow.cars,true) cost+=os.clock()-t
+      end
+      report(string.format("hour %.1f sun %.2f free %s: glints in %d of 240 frames, most at once %d, %.2f ms a frame, brightness %.2f",h,G.shine.sun.Y,tostring(G.shine.free),seen,most,cost/240*1000,lighting.Brightness))
+    end
+  end)
+  guard("allcars",function()
+    local miss={} local slow,name=0,""
+    for i,m in ipairs(Motors) do index=i local t=os.clock() spawn() local d=os.clock()-t if d>slow then slow,name=d,m.name end place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) flow.protect=flow.time+3 frames(3)
+      if not (rig.kit and rig.kit.v3) then miss[#miss+1]=m.name end
+      v.speed=140 for q=1,40 do frames(1) end
+      if v.x~=v.x then report("NaN",m.name) end
+      if i%6==0 then task.wait() end
+    end
+    report("all cars",#Motors,"without a body",#miss,table.concat(miss," "),string.format("slowest build %.0f ms %s",slow*1000,name))
+    for page=0,1 do player:SetAttribute("ShowPage",page) player:SetAttribute("Showroom",true) task.wait(2)
+      local txt={} for k=1,8 do local b=workspace.NYDShowroom:FindFirstChild("Board"..k) local l=b and b:FindFirstChildWhichIsA("TextLabel",true) txt[#txt+1]=l and l.Text:gsub("\n"," ") or "-" end
+      report("showroom page",page,table.concat(txt," | ")) end
+    player:SetAttribute("Showroom",false)
   end)
   guard("theft",function()
     local L=G.life if not L then report("no city life") return end
@@ -16967,6 +17298,7 @@ do
       local a for _,c in ipairs(flow.cars) do if c.obj and not c.wreck and (not a or (c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2) then a=c end end
       if not a then report("no street car near") return end
       a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z)) wait_(.2)
+      for _,c in ipairs(flow.cars) do if c.obj and not c.wreck and (not a.obj or (c.x-a.x)^2+(c.z-a.z)^2<1) then a=c end end
       near(Vector3.new(a.x+4,a.y,a.z)) flow.onHijack(a,a.obj) wait_(1.2)
       report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
       player:SetAttribute("Wanted",0) wait_(1)
