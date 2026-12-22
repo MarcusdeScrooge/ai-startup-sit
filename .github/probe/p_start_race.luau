@@ -8656,6 +8656,19 @@ function Flow.new(G,R,parent,net,userId)
             a.y,a.grade=0,0
         end
     end
+    -- R52: bodies are solid and can be hit by bullets only while the player walks near them. Forty moving meshes per car in
+    -- the collision world cost several milliseconds each time a car entered the street, for nothing while driving.
+    local function solid(obj,on)
+        if (obj:GetAttribute("Solid")==true)==on then return end
+        obj:SetAttribute("Solid",on)
+        for _,p in ipairs(obj:GetDescendants()) do
+            if p:IsA("BasePart") then
+                local body=p.Transparency<.5 and not string.find(p.Name,"Driver")
+                p.CanQuery=on and (body or p:GetAttribute("Glass")==true)
+                p.CanCollide=on and body and not p:GetAttribute("Glass")
+            end
+        end
+    end
     -- Struck traffic cars keep their dents while visible; pooled models are straightened before reuse.
     local dents={}
     local function crumple(a,v,D)
@@ -8733,19 +8746,6 @@ function Flow.new(G,R,parent,net,userId)
             local key=a.obj:GetAttribute("TrafficStyle") or a.style
             local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=a.obj
             a.obj=nil
-        end
-    end
-    -- R52: bodies are solid and can be hit by bullets only while the player walks near them. Forty moving meshes per car in
-    -- the collision world cost several milliseconds each time a car entered the street, for nothing while driving.
-    local function solid(obj,on)
-        if (obj:GetAttribute("Solid")==true)==on then return end
-        obj:SetAttribute("Solid",on)
-        for _,p in ipairs(obj:GetDescendants()) do
-            if p:IsA("BasePart") then
-                local body=p.Transparency<.5 and not string.find(p.Name,"Driver")
-                p.CanQuery=on and (body or p:GetAttribute("Glass")==true)
-                p.CanCollide=on and body and not p:GetAttribute("Glass")
-            end
         end
     end
     local generated=0
@@ -11912,7 +11912,7 @@ function Hustle.start(c)
     function ops.landed(p,id)
         local j,s=jump[p],byId[id]
         local r=c.rootOf(p)
-        if not j or j.id~=id or not s or not r or os.clock()-j.t<8 then return end
+        if not j or j.id~=id or not s or not r or os.clock()-j.t<6 then return end
         jump[p]=nil
         local d=((r.Position.X-s.target.X)^2+(r.Position.Z-s.target.Z)^2)^.5
         local n=d<9 and 3 or d<20 and 2 or d<46 and 1 or 0
@@ -14091,7 +14091,7 @@ local rootMock=proxy(realRoot,{WaitForChild=pick,FindFirstChild=pick})
 local RSMock=proxy(REAL:GetService("ReplicatedStorage"),{WaitForChild=function(_,n,t) if n=="Apex" then return rootMock end return REAL:GetService("ReplicatedStorage"):WaitForChild(n,t or 30) end,
   FindFirstChild=function(_,n) if n=="Apex" then return rootMock end return REAL:GetService("ReplicatedStorage"):FindFirstChild(n) end})
 local keys={}
-local Input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),WindowFocused=signal(),TouchStarted=signal(),TouchMoved=signal(),TouchEnded=signal(),
+local Input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),WindowFocused=signal(),TouchStarted=signal(),TouchMoved=signal(),TouchEnded=signal(),TouchPinch=signal(),
   TouchEnabled=true,KeyboardEnabled=true,GamepadEnabled=false,MouseEnabled=true,MouseBehavior=Enum.MouseBehavior.Default,MouseIconEnabled=true,LastInputTypeChanged=signal(),
   IsKeyDown=function(_,k) return keys[k]==true end,GetMouseLocation=function() return Vector2.new(400,300) end,GetFocusedTextBox=function() return nil end,GetLastInputType=function() return Enum.UserInputType.Touch end}
 local bound
@@ -17005,6 +17005,7 @@ do
         v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 render(1/30) if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 cameraMode=1 end
         top=math.max(top,r.rivals[1].velocity)
         if n%30==0 then task.wait() end
+        if n==600 and id<=2 then for q=1,40 do task.wait(.5) end end
         if n%600==0 then report("  place",r.place,"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total)) end
       end
       report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"rivals left in traffic",(function() local k=0 for _,a in ipairs(flow.cars) do if a.kind==9 then k+=1 end end return k end)())
@@ -17047,7 +17048,7 @@ do
       for prompt,f in pairs(prompts) do if prompt.ActionText=="Подняться наверх" and prompt.ObjectText==j.name then f(me) end end wait_(.5)
       local c=player.Character local hrp=c.HumanoidRootPart
       report(j.name,"on the platform y",math.floor(hrp.Position.Y),"jump",L.jump)
-      hrp.CFrame=j.platform*CFrame.new(0,-20,-40) hrp.AssemblyLinearVelocity=Vector3.new(0,-90,0) wait_(.2)
+      wait_(6.5) hrp.CFrame=j.platform*CFrame.new(0,-20,-40) hrp.AssemblyLinearVelocity=Vector3.new(0,-90,0) wait_(.2)
       report("can open",L.canOpen) if L.action then L.action() end
       frames(10) report("chute",workspace:FindFirstChild("NYDChute")~=nil,"fall speed",math.floor(hrp.AssemblyLinearVelocity.Y))
       hrp.CFrame=CFrame.new(j.target+Vector3.new(5,3,3)) hrp.AssemblyLinearVelocity=Vector3.zero wait_(1)
