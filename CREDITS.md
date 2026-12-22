@@ -90,3 +90,35 @@ Provenance note (R50): part names inside three source files point to other games
 - LCT 3000 '95 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/663a0953c038434a918cb85725c88ffa
 
 Текстуры бликов `nyd_star`, `nyd_streak` — собственные.
+
+## R53 — 8 машин и мебель
+Все по лицензии CC BY 4.0, Sketchfab. Изменения: убраны значки, надписи и номера, свои номера и имена, упрощение, разрезка на детали.
+
+- 2023 Land Rover Range Rover Sport — kaleemullah550 — https://sketchfab.com/3d-models/c1105996547b4c4c8a4cfc3523a4c726 (VANTOR SPORT)
+- VAW Kaveria Gran Coupe M-2K Sport trim — fiendishfarlander76 — https://sketchfab.com/3d-models/73b4c8631b184185b16508e687620533 (KAVERIA)
+- Rolls Royce Ghost — kurojishi — https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62 (ALDERMONT REGENT)
+- ARIF SPECTRA GT Luxury Grand Tourer — arifxten3d — https://sketchfab.com/3d-models/e6ef305fac2d44f899e7cdfdb1933b43 (ARIVELLE SPECTRA GT)
+- Aervelto GT8 | Animated Electric Grand Tourer — SeedOfLilith — https://sketchfab.com/3d-models/92ddba1806334c80bb988fdcded7f095 (AERVELTO GT8)
+- Alfa 6C Concept by MAX HORDIN — maxhordin — https://sketchfab.com/3d-models/4884caad75044dff9d8824b49d82ac18 (SERAFINA)
+- Airtsel Valor Proiettile — yudhamfr — https://sketchfab.com/3d-models/25896d049f024196a9f75bed9955b565 (VALOR)
+- Lamborghini Urus 2018 — kirikom9000 — https://sketchfab.com/3d-models/32964087f5d24c3e90482724ddfc2fef (TORVANE)
+
+- White Modern Living Room — dylanheyes — https://sketchfab.com/3d-models/afb8cb0cbee1488caf61471ef14041e9 (диван, столик, картина)
+- Modern Bedroom — dylanheyes — https://sketchfab.com/3d-models/ab1e4522dcae4af1bbd39299ab382f37 (кровать, тумбы, кресло, картина)
+- Modern Kitchen — dylanheyes — https://sketchfab.com/3d-models/9843a830b96142a9a53f45f25304d93c (кухня, табуреты)
+- Sofa Set 01 — 5th-Dimension — https://sketchfab.com/3d-models/6784c09b84a342ee8f0509f5181e5c63 (угловой диван)
+- Sofa Patricia — undereality — https://sketchfab.com/3d-models/a5ed5a1f630b4d689b2d65e5ae8b56fa (классический диван)
+- A luxurious royal armchair (Blue) — klava88 — https://sketchfab.com/3d-models/bc0d9ad9f9c64de699d942a233ed5f80 (кресло)
+- Tree S1 — snowvy — https://sketchfab.com/3d-models/440803f8ebdb48b3aaca244567093daa (растение)
+- Tree S2 — snowvy — https://sketchfab.com/3d-models/8f4ee7cc1b5d449caef67c7a095d8556 (растение)
+- Grand Piano — farhad.Guli — https://sketchfab.com/3d-models/371090c279ff4e77a59acdebc25b5892 (рояль)
+- Stone sculpture I. — 3dhdscan — https://sketchfab.com/3d-models/fb6e253b75db40c3b38e3977ee60bc5c (скульптура)
+- Sci-fi sphere (modern art) — Nathanson — https://sketchfab.com/3d-models/fac32aa262da4e3baebf294e26d073a2 (скульптура)
+- [Free] Dining Set Scandinavian Style — AllQuad — https://sketchfab.com/3d-models/61275205fe084208887d74876919aac6 (обеденная группа, светильник)
+- Modern Reception Desk | Marble, Wood & Metal Tri — CGlads — https://sketchfab.com/3d-models/e249711a3f8747baaaa37d606bc36d82 (стойка)
+- Black Floating Tv Stand -To Scale — sundowndesign — https://sketchfab.com/3d-models/e26a9d6542d44bbdb2b8c742da581934 (тумба под телевизор)
+- Living room tables — boglarka4 — https://sketchfab.com/3d-models/b5bc4c66df054dd884f4d361b1c287be (столик, комод)
+
+Перед загрузкой каждая текстура просмотрена глазами (tools/texcheck.py): без водяных знаков, ссылок, марок и лиц. Картина art1, экран телевизора — собственные.
+Формы VANTOR, REGENT и TORVANE повторяют реальные автомобили (без марок и надписей): перед широким запуском это риск, который решает владелец.
+Музыка: библиотека Roblox, разрешённая для всех игр (номера треков — r41/Radio.lua).

@@ -1,11 +1,14 @@
 import sys
 D='/home/claude/play/'; R='/home/claude/r41/'
-rd=lambda p:open(p).read()
-MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller','Life','Hustle','Shine']
+import re as re0
+rd=lambda p:re0.sub(r'(?m)^[ \t]*--(?!\[).*$','',re0.sub(r'(?m)^[ \t]+','',open(p).read()))  # the engine takes scripts up to 1 MB
+MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller','Life','Hustle','Shine','Estate','Radio']
 def modules():
     o='local MODS={}\n'
     for m in MODS:
-        o+=f'MODS.{m}=function(game,script,require) return (function()\n{bridge(rd(R+m+".lua")) if m in ("Cops","Teller","Peds","Hustle") else rd(R+m+".lua").replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Life","Shine") else rd(R+m+".lua")}\nend)() end\n'
+        import os
+        if not os.path.exists(R+m+'.lua'): continue
+        o+=f'MODS.{m}=function(game,script,require) return (function()\n{bridge(rd(R+m+".lua")).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Cops","Teller","Peds","Hustle","Estate","Radio") else rd(R+m+".lua").replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Life","Shine") else rd(R+m+".lua")}\nend)() end\n'
     o+='''local function requirer(g)
   local cache={}
   local function req(m)
@@ -44,6 +47,6 @@ out+='''print("== distinct errors",#order)
 for i,k in ipairs(order) do if i<=45 then print(string.format("ERR x%d [%s] %s",errors[k].n,errors[k].phase,k)) end end
 local parts=0 for _,d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") then parts+=1 end end
 print("workspace parts",parts,string.format("total %.0fs",os.clock()-T0))
-return "ok"
+return _G.DUMP or "ok"
 '''
 open(sys.argv[1],'w').write(out); print(len(out))

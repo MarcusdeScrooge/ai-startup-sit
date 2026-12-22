@@ -11,6 +11,7 @@ def build(name,budget,grid=None,door=None,doors=2,tag=''):
         info,merged=carprep3.finish(items,cfg)
     else:
         info,merged=carprep.prep(srcfile or f'{SRC[name]}/{name}.glb',f'/home/claude/cars3/{name}_raw.glb',CFG2[name])
+    cars2_cfg.KEEP=('P','X','G','J') if name in R53 and not grid else ()
     merged=cars2_cfg.decimate(merged,budget)
     if grid:
         # street bodies: no cabin (the driver stand-in sits in a dark cabin) and no two-sided trim
@@ -57,6 +58,7 @@ def build(name,budget,grid=None,door=None,doors=2,tag=''):
     T,C=carview.load_v3(f'/home/claude/cars3/{name}{tag}_v3.glb',(.75,.12,.1),door_open=1.0,doors=sk['doors'])
     carview.sheet(T,C,f'/home/claude/cars3/{name}{tag}.png')
     print(name,'L',info['length'],'W',info['width'],'H',info['height'],'axle',info['axle'],'rad',info['rad'],'tris',sk['tris'],'meshes',sk['meshes'],st,flush=True)
+R53=('rrs23','kaveria','ghostk','spectra','aervelto','six6c','valore','urusk')
 CFG2=dict(cars2_cfg.CARS)
 import cars_cfg
 for k,v in getattr(cars_cfg,'CARS',{}).items(): CFG2.setdefault(k,v)
@@ -75,10 +77,11 @@ for _n in ('alamo78','carter98','illinois90','murphy92','kiri94','sialia68','tri
 for _n in ('saba95','phoenix71','asti89','tozzo98','kiri94r','rod33','canyon75','goblin12','zhiga07','niva4','mohawk'): SRCFILE[(_n,'full')]=f'/home/claude/cand/{_n}.glb'
 SRCFILE[('ironvale69','full')]='/home/claude/simp/ironvale69_m2.glb'
 SRCFILE[('sportcoupe','full')]='/home/claude/cand/sportcoupe.glb'
+for _n in ('rrs23','kaveria','ghostk','spectra','aervelto','six6c','valore','urusk'): SRCFILE[(_n,'full')]=f'/home/claude/cand4/s1/{_n}_q.glb'   # R53
 ORIG=dict(SRCFILE)   # R50: the build reads the versions without makers' marks (tools/debadge.py)
 import os as _os
 SRCFILE={k:(f'/home/claude/nb/{k[0]}_{k[1]}.glb' if _os.path.exists(f'/home/claude/nb/{k[0]}_{k[1]}.glb') else v) for k,v in SRCFILE.items()}
-DOORS={**{n:4 for n in ('carter98','illinois90','illtaxi90','murphy92','murphy97','kiri94','kiri94r','sialia68','trinity03','negot80','chapman73','ace11','asti89','tozzo98','zhiga07')},'ironvale69':2,'fairheaven80':4,'wagon80':4,'urban10':4,'lightbody85':2,'conquer89':2,'sportcoupe':2,'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
+DOORS={**{n:4 for n in ('rrs23','kaveria','ghostk','urusk')},**{n:4 for n in ('carter98','illinois90','illtaxi90','murphy92','murphy97','kiri94','kiri94r','sialia68','trinity03','negot80','chapman73','ace11','asti89','tozzo98','zhiga07')},'ironvale69':2,'fairheaven80':4,'wagon80':4,'urban10':4,'lightbody85':2,'conquer89':2,'sportcoupe':2,'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
 if __name__=='__main__':
     for a in sys.argv[1:]:
         parts=a.split(':'); name=parts[0]; budget=int(parts[1]) if len(parts)>1 else 80000

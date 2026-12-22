@@ -201,6 +201,8 @@ def run(name, src, spec, out, verbose=True):
     for m in g.j['materials']:
         for rx, rgb in spec.get('recolor', {}).items():
             if re.search(rx, m.get('name', '')): m.setdefault('pbrMetallicRoughness', {})['baseColorFactor'] = [float(c) ** 2.2 for c in rgb] + [1]
+        for rx, rgb in spec.get('untex', {}).items():      # R53: a palette texture that only gives a flat colour
+            if re.search(rx, m.get('name', '')): q = m.setdefault('pbrMetallicRoughness', {}); q.pop('baseColorTexture', None); q['baseColorFactor'] = [float(c) for c in rgb]
         for rx, nn in spec.get('rename', {}).items():
             if re.search(rx, m.get('name', '')): m['name'] = nn
     chrome = None

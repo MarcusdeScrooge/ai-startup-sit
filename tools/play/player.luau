@@ -1,4 +1,4 @@
-do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle","Shine"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
+do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
 -- ===================================================================== stand-in player
 phase="player"
 local Players=REAL:GetService("Players")

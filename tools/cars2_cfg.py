@@ -32,6 +32,7 @@ CARS={
  'porsche911':dict(steer=r'fangxiangpan',classify=generic(+1,{r'^wheel_(Bk|Ft)_':'T',r'Rim_|wheelbrake':'M',r'Body_[Pp]aint':'P',r'Glass_Dials_Glass':'G',r'Lights':'L'}),is_wheel=wheel,length=16.1,rot=FLIP,waist=2.6),
 }
 import numpy as np,lodprep
+KEEP=()   # R53: classes that arrive already simplified by meshoptimizer and must not be clustered (it leaves cracks)
 def decimate(merged,budget=95000,factor=1.0):
     if factor==1.0 and sum(len(m[1]) for m in merged.values())<=budget: return merged
     """Vertex-cluster the heavy hidden/dark groups first so a car stays near the triangle budget."""
@@ -41,6 +42,7 @@ def decimate(merged,budget=95000,factor=1.0):
     for name,(v,f,n,col) in merged.items():
         cat=name[0] if not name.startswith('W') else name[3]
         cell={'I':.09,'K':.05,'X':.06,'M':.035,'C':.035,'T':.05,'A':.03,'L':.03,'R':.03}.get(cat,.022)*factor
+        if cat in KEEP and not name.startswith('W'): out[name]=(v,f,n,col); continue
         if name=='REF' or len(f)<200 or name.endswith(('c7c9cf','c6c9ce')): out[name]=(v,f,n,col); continue
         v2,f2=lodprep.cluster(v,f,cell)
         if len(f2)<8: continue

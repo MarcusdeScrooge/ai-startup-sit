@@ -27,14 +27,29 @@ def prep(src,cfg):
     items=[]
     for p in P:
         mname=p['matname'] or ''; node=' '.join(p['names'])
-        cat=cfg['classify'](mname,node,p)
+        cat=mname[4] if mname.startswith('NYD_') else cfg['classify'](mname,node,p)
         if cat and cfg.get('steer') and re.search(cfg['steer'],(mname or '')+' '+node): cat='H'   # steering wheel: its own rigid part
         if cat in ('L','R','A') and p['mat'] is not None and j['materials'][p['mat']].get('alphaMode')=='BLEND':
             cat='J'   # the clear outer lens of a lamp (clear glass, not tinted like windows): the reflector behind lights up
         if cat is None: continue
-        v=p['v']@R.T; n=carprep.normals_of(j,b,p,p['M']); n=None if n is None else n@R.T
+        v0=p['v']; v=p['v']@R.T; n=carprep.normals_of(j,b,p,p['M']); n=None if n is None else n@R.T
         f=p['f'].copy()
         col=carprep.tex_mean(j,b,p['mat']) if p['mat'] is not None else np.array([.5,.5,.5])
+        if cat=='FACE':
+            # R53: one source part that mixes several things (windows and lamp lenses): decided triangle by triangle
+            tc=np.array(cfg['faces'](mname,node,v0[f].mean(1)),dtype=object)
+            for c in sorted({x for x in tc if x}): items.append([c,v,f[tc==c],n,col,mname,node])
+            continue
+        if cat=='PAL':
+            # R53: a texture that is only a palette of flat colours: every colour patch is its own part
+            img=carprep.tex_image(j,b,p['mat']); uv=gltf.acc(j,b,p['p']['attributes']['TEXCOORD_0']).astype(float)
+            H_,W_=img.shape[:2]; c_=uv[f].mean(1)
+            px=img[np.clip((np.mod(c_[:,1],1)*H_).astype(int),0,H_-1),np.clip((np.mod(c_[:,0],1)*W_).astype(int),0,W_-1)][:,:3]
+            px=px/255. if px.max()>1.01 else px.astype(float)
+            tc=np.array(cfg['palette'](mname,node,px,v0[f].mean(1)),dtype=object)
+            for c in sorted({x for x in tc if x}):
+                sel=tc==c; items.append([c,v,f[sel],n,np.clip(px[sel].mean(0),0,1),mname,node])
+            continue
         if cat=='TEX' and 'TEXCOORD_0' in p['p']['attributes'] and carprep.tex_image(j,b,p['mat']) is not None:
             img=carprep.tex_image(j,b,p['mat']); uv=gltf.acc(j,b,p['p']['attributes']['TEXCOORD_0']).astype(float)
             front=(v[f].mean(1)[:,2]<0)
@@ -78,6 +93,12 @@ def prep(src,cfg):
         res.append(['T' if cfg.get('wheel_dark_tyre',True) else 'M',v,f[wheel],it[3],np.array([.08,.08,.09]),it[5],it[6]])
         res.append([cfg.get('parts_cat','K'),v,f[~wheel],it[3],it[4],it[5],it[6]])
     items=[it for it in res if len(it[2])]
+    if cfg.get('lift'):
+        # R53: one wheel of the source stands lower than the others
+        sx,sz,dy=cfg['lift']; al=np.concatenate([it[1][it[2].reshape(-1)] for it in items if it[0]=='T']); m0=(al.min(0)+al.max(0))/2
+        for it in items:
+            if it[0] in ('T','M'):
+                vv=it[1].copy(); w=(np.sign(vv[:,0]-m0[0])==sx)&(np.sign(vv[:,2]-m0[2])==sz); vv[w,1]+=dy; it[1]=vv
     # split wheel islands into tyre (outer ring) and rim (inner) by radius from the hub
     tyre=np.concatenate([it[1][it[2].reshape(-1)] for it in items if it[0] in ('T',)])
     ground=tyre[:,1].min(); cx=(tyre[:,0].min()+tyre[:,0].max())/2

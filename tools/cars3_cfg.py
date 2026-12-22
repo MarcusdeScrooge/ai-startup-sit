@@ -61,3 +61,87 @@ def dzl(length,**k): return dict(dz(length,**k),classify=by_name(_LIV,'X',('logo
 CARS.update(illtaxi90=dzl(_L(5.21),paint_rule='sat',livery=True),murphy97=dzl(_L(5.01),paint_lum=.45,white_as='X',livery=True),shvanamb=dzl(18.6,waist=3.6,white_as='P',livery=True,tex_lights=False),
  lct95=dzl(20.5,waist=3.8,white_as='P',livery=True,tex_lights=False),
  zhiga07=dict(length=15.9,rot=[[1,0,0],[0,1,0],[0,0,1]],classify=by_name([(r'BaseColorCuzov',"P"),(r'^Wheel',"WHEELS"),(r'hrom|zerkalo',"C"),(r'stopari',"R"),(r'povorotniki',"A"),(r'^Fari|^svet',"L"),(r'steclo',"G"),(r'obshivka|indicator|^material',"I"),(r'rezina|plastik',"K")],'K'),waist=2.6,drop_under_skin=False))
+
+# R53: premium cars for the player (all CC BY 4.0, simplified in the simplify workflow)
+import numpy as _np
+BACKX=[[0,0,-1],[0,1,0],[1,0,0]]   # nose at -X in the source
+IDENT=[[1,0,0],[0,1,0],[0,0,1]]    # nose at -Z
+def _box(p):
+    q=p['v'][p['f']].reshape(-1,3); return q.min(0),q.max(0)
+def c_harrow(m,node,p):
+    lo,hi=_box(p); c=(lo+hi)/2; m=m.lower()
+    if 'badges' in m: return None
+    if 'tires' in m: return 'T' if hi[1]<.65 else 'K'
+    if 'firenze' in m: return 'P'
+    if 'windows' in m: return 'FACE'
+    if re.search('taillights|darkred|redmain|reflectors',m): return 'R'
+    if 'drls' in m: return 'L'
+    if m.endswith('chrometrims1_2'): return 'C'
+    if m.endswith('chrometrims1'): return 'C'
+    if re.search('rotor|calliper|object_29',m): return 'M'
+    return 'K'
+def c_kaveria(m,node,p):
+    if re.search('label|plate',m+node,re.I) and not m.startswith('Glass'): return None
+    if m=='Glass': return 'J' if re.search('light',node,re.I) else 'G'
+    for rx,c in ((r'^Tire','T'),(r'^Rim|^Brake','M'),(r'^CarPaint','P'),(r'^Headlights','L'),(r'^TailLight|^Reflector','R'),(r'^Blinker','A'),(r'^ReverseLight','X'),
+        (r'^Interior|^Speedo','I'),(r'^ChassisMain','U'),(r'^Airfilter|^Radiator','E'),(r'^ExhaustTip|^Mirror|^Aluminum','C')):
+        if re.search(rx,m): return c
+    return 'K'
+def c_serafina(m,node,p):
+    lo,hi=_box(p); c=(lo+hi)/2
+    if lo[0]>1.1: return None              # the seat and the wheel shown beside the car
+    if 'Circle.007_5' in node or 'Circle.001_1' in node: return None   # round badges
+    if m=='tyre': return 'T'
+    if m=='paint.001': return 'P'
+    if m=='glass': return 'J' if re.search('Plane.009|Plane.037',node) else 'G'
+    if m=='emission_white': return 'L'
+    if m in ('emission_red','red_reflector'): return 'R'
+    if m=='leather': return 'I'
+    if m in ('material','red_gloss','brake_d'): return 'M'
+    if re.search('Plane.110|Plane.126|Cylinder.00[25]_|Circle.030|Plane.129',node): return 'I'
+    if m=='metal' and lo[2]>.95 and hi[0]<.25 and lo[0]>-.3: return 'K'
+    if m in ('chrome','metal'): return 'C'
+    return 'K'
+def f_harrow(m,node,c): return _np.where((c[:,1]<.84)|(c[:,2]>-.55),'J','G')
+def c_aervelto(m,node,p):
+    if re.search('Soft_compound|Sidewall',m):
+        lo,hi=_box(p); return 'T' if hi[1]-lo[1]>.5 else 'U'
+    if 'obsidian' in m or 'gasket' in m or 'Cold_silk' in m or 'Turbine' in m:
+        lo,hi=_box(p)
+        if hi[0]<-1.3 and lo[1]>.40 and hi[1]<.8 and (hi[1]-lo[1])<.32: return None      # dark housing right behind the lamp glass
+    for rx,c in ((r'Liquid_titanium','P'),(r'Soft_compound|Sidewall','T'),(r'Carbon_ceramic|Sintered','M'),(r'Smoked_glass|Electrochromic','G'),(r'Closeout_glass','J'),
+        (r'Ruby|Garnet','R'),(r'Signal','A'),(r'Photon|Reflector|Ice_blade|Sapphire|Smoked_projector|Cold_silk','L'),(r'Backup','X'),
+        (r'suede|Alcantara|wool|stitching|Ceramic_display','I'),(r'Stator|cyan|sheath|Heat_sink|Turned_steel','U'),(r'platinum','C')):
+        if re.search(rx,m): return c
+    return 'K'
+def pal_valore(m,node,px,c):
+    r,g,b=px.T; lum=px.mean(1); out=_np.full(len(px),'K',dtype=object)
+    if '1315' in m:
+        out[:]='G'; out[c[:,0]>1.15]='J'; out[(r>.8)&(g>.5)&(b<.4)]='A'; out[(r>.8)&(g<.35)]='R'; out[(r>.8)&(b>.8)]='J'; out[(r>.2)&(r<.5)&(g<.15)]='R'
+        return out
+    out[lum<.12]='K'; out[(r>.3)&(g<.12)&(b<.05)]='P'; out[(lum>.25)&(abs(r-b)<.08)]='C'; out[lum>.85]='C'
+    out[(r>.4)&(g>.25)&(g<.45)&(b<.3)]='I'; out[(r>.4)&(r<.6)&(g<.25)&(b>.1)]='I'; out[(r>.22)&(r<.3)&(g>.33)]='I'; out[(r>.8)&(g>.55)&(b<.4)]='C'
+    out[(lum>.17)&(lum<.24)]='K'
+    if '1350' in m: out[out=='P']='I' if 'box156' in node else 'C'
+    for ax,cy,rr in ((.92,.27,.28),(-1.01,.29,.29)):
+        d=_np.hypot(c[:,0]-ax,c[:,1]-cy); w=(abs(c[:,2])>.42)&(d<rr*1.04)&(out!='P'); out[w]='M'; out[w&(d>rr*.69)&(lum<.3)]='T'
+    return out
+def pal_torvane(m,node,px,c):
+    r,g,b=px.T; lum=px.mean(1); out=_np.full(len(px),'K',dtype=object)
+    if 'lights' in node:
+        out[:]='L'; out[(r>.8)&(g<.35)]='R'; out[(r>.8)&(g>.35)&(b<.35)]='A'; out[lum<.2]='K'
+        return out
+    out[(r>.8)&(g>.6)&(b<.35)]='P'; out[(lum>.4)&(lum<.8)&(abs(r-b)<.1)]='C'; out[(r>.4)&(g<.15)]='R'; out[lum>.85]='J'
+    return out
+CARS.update(
+ rrs23=dict(length=17.2,classify=c_harrow,faces=f_harrow,waist=3.2,drop_under_skin=False),
+ kaveria=dict(length=17.2,classify=c_kaveria,steer=r'SteeringWheel|Steering',waist=2.6),
+ ghostk=dict(length=18.7,classify=by_name([(r'primary_paint',"P"),(r'secondary_paint',"X"),(r'rubber',"T"),(r'rim|^brake_shad',"M"),(r'^int_block',"I"),(r'windshield',"G"),(r'hdlight_inner_chrome|small_light|headlight_beam',"L"),
+   (r'tailight|brake_light|tailinght|^ext_light',"R"),(r'extra_light_glass|^light_glass|hdlight_inner_glass',"J"),(r'chrome|mirror',"C")],'K'),waist=2.9,auto_trim=False,lift=(-1,-1,.18)),
+ spectra=dict(rot=ROTX,length=18.6,steer=r'Steering',classify=by_name([(r'Paint_Burgundy',"P"),(r'Paint_Silver',"X"),(r'Tire',"T"),(r'Alloy|Caliper|Brake_Disc',"M"),(r'Glass_Automotive',"G"),(r'Taillight|LED_Red',"R"),
+   (r'Headlight|LED_White|LightGuide|Lamp_Housing',"L"),(r'Leather|Headliner|Carpet|Wood|Starlight|Speaker|Display|Ambient',"I"),(r'Engine',"E"),(r'Chrome|Aluminium|Mirror|Coachline',"C"),(r'Panel_Inner',"U")],'K'),waist=2.6,auto_trim=False),
+ aervelto=dict(rot=BACKX,length=16.9,classify=c_aervelto,waist=2.5,auto_trim=False),
+ six6c=dict(length=16.0,classify=c_serafina,waist=2.4,steer=r'Circle\.030_6',under_paint=[r'Plane\.(049|111|003|044)']),
+ valore=dict(rot=ROTX,length=15.9,classify=lambda m,n,p:'PAL',palette=pal_valore,waist=2.4),
+ urusk=dict(rot=IDENT,length=17.4,classify=lambda m,n,p:'WHEELS' if re.search(r'wheel(00\d)?_wheel/light',n) else 'PAL' if not m.startswith('glass') else 'FACE',faces=lambda m,n,c:_np.where(((c[:,1]<68)&(c[:,2]<-85))|((c[:,1]<78.5)&(c[:,2]>140)),'J','G'),palette=pal_torvane,waist=3.0),
+)

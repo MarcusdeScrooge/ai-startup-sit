@@ -99,3 +99,22 @@ for _n,_num in dict(alamo78='ALM 078',carter98='CRT 098',illinois90='ILN 090',mu
     SPEC[_n]=dict(drop=[NP,r'Carbadges'],plate_from=NP,num=_num)
 SPEC['zhiga07']=dict(num='ZHG 07 RU')
 SPEC['negot80']['rear_plate_only']=True
+
+# R53: premium cars
+YEL = (30, 212, 255)
+SPEC.update(
+    rrs23=dict(boxes=[(-1.6, 1.6, 3.6, 3.8, -7.85, -7.45, 'island', 'BlackChrome1'), (-1.6, 1.6, 3.88, 4.08, 8.68, 8.92, 'island', 'BlackChrome1'), (-1.42, -1.0, 3.18, 3.4, -7.98, -7.6, 'island', 'BlackChrome1|Badges'),
+                      (1.9, 2.42, 3.58, 3.84, 8.3, 8.75, 'island', 'ChromeTrims1_2|Black|Badges')], drop=[r'Sport_Badges'],
+               text=[(-1, 'VANTOR', 0, 3.66, .1, dict(gap=7, dark=True)), (1, 'VANTOR', 0, 3.93, .11, dict(gap=7))], plate=[(1, (0, 2.28, 2.7, .84))], num='VTR 5000'),
+    kaveria=dict(drop=[r'LicensePlate', r'KaveriaLabel'], text=[(1, 'KAVERIA', 0, 2.2, .12, dict(gap=4))], plate=[(1, (0, 1.6, 2.0, .78))], num='KAV 0440'),
+    ghostk=dict(boxes=[(-.22, .22, 2.98, 3.2, -8.5, -8.0, 'island', 'chrome'), (3.2, 3.42, 1.78, 2.46, -3.45, -3.0, 'islandm', 'chrome'), (-.22, .22, 2.92, 3.42, 9.4, 9.8, 'island', 'chrome')],
+                recolor={'ext_chrome': (.8, .82, .84)}, untex={'^rim_shad': (.45, .46, .48, 1), '^wheel_rubber': (.012, .012, .013, 1), '^brake_shad': (.2, .2, .21, 1), '^ext_gloss': (.01, .01, .011, 1)}, text=[(1, 'ALDERMONT', 0, 3.46, .11, dict(gap=3.4))], plate=[(-1, (0, 1.27, 1.71, .7)), (1, (0, 2.42, 2.86, .86))], num='REGENT 1'),
+    spectra=dict(boxes=[(-.17, .17, 2.6, 2.96, -8.95, -8.55, 'island', 'Chrome|Black_Gloss'), (-.4, .4, 2.78, 3.12, 9.28, 9.55, 'island', 'Chrome')],
+                 text=[(1, 'ARIVELLE', 0, 2.88, .12, dict(gap=4))], plate=[(1, (0, 1.76, 2.18, .84))], num='ARV 0012'),
+    aervelto=dict(text=[(1, 'AERVELTO', 0, 2.6, .1, dict(gap=6, dark=True))], plate=[(1, (0, 1.72, 2.12, .8))], num='AER 0008'),
+    six6c=dict(boxes=[(-.78, .78, .42, 1.95, -8.35, -7.2, 'cut', '^metal ')], text=[(1, 'SERAFINA', 0, 2.62, .09, dict(gap=3))], plate=[(1, (0, 1.9, 2.42, .58))], num='SRF 6C'),
+    valore=dict(plate=[(1, (0, 1.86, 2.33, .5))], num='VLR 451'),
+    urusk=dict(untex={'^glass$': (.7, .76, .8, .4)}, boxes=[(-.13, .13, 2.74, 3.02, -8.75, -8.38, 'island'), (-.46, .46, 3.66, 3.92, 8.0, 8.3, 'island', 'silver')],
+               images={0: fill((440, 560, 635, 790, YEL), (540, 790, 645, 1024, (112, 112, 112))), 4: fill((790, 690, 1010, 945, (16, 16, 16)))},
+               text=[(1, 'TORVANE', 0, 3.71, .11, dict(gap=5))], plate=[(1, (0, 2.62, 3.04, .82))], num='TRV 0650'),
+)
