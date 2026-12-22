@@ -1,4 +1,4 @@
-local PART={start=true,roads0=true,foot=true,cops=true}
+local PART={start=true,cops=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -17423,7 +17423,11 @@ do
     end
   end)
   guard("cops",function()
-    player:SetAttribute("Wanted",4) wait_(6) report("cop cars",#street.cops) player:SetAttribute("Wanted",0) wait_(1)
+    index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) player:SetAttribute("Wanted",4)
+    local most,kit=0,"" local shown=0
+    for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)
+      most=math.max(most,#street.cops) if street.cops[1] then kit=street.cops[1].model:GetAttribute("Kit") or "?" shown=0 for _,l in ipairs(street.cops[1].lights) do if l.part.Transparency<.5 then shown+=1 end end end end
+    report("police cars chasing: most",most,"body",kit,"lights on",shown) player:SetAttribute("Wanted",0) frames(60) report("after the chase",#street.cops)
   end)
   guard("timed",function() command("garage") frames(4) command("race") frames(2) command("start") frames(60) command("garage") frames(5) command("free") command("test") frames(20) command("load") frames(20) command("garage") frames(5) end)
   report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
