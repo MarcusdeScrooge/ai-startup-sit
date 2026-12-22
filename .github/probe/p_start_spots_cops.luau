@@ -1,4 +1,4 @@
-local PART={start=true,ui=true}
+local PART={start=true,spots=true,cops=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -11265,6 +11265,8 @@ function Life.client(c)
         local v,spec,index,garage=c.state()
         hotBox.Visible=h~=nil and not garage and not L.race and not open()
         if not h then return end
+        -- on foot the round map is not scaled: keep clear of it on small screens
+        if W>H then hotBox.Position=UDim2.fromOffset(street.on and math.max(204,146/scale.Scale) or 204,92) end
         local m=Motors[h.i]
         local star=player:GetAttribute("Wanted") or 0
         hotName.Text=(m.title or m.name).." "..(m.series or "").."   •   "..h.plate
@@ -15900,8 +15902,8 @@ function G.placeExit()
     exitButton.Size=small and UDim2.fromOffset(math.floor(122*math.max(f/.6,.8)),36) or UDim2.fromOffset(150,46)
     exitButton.TextSize=small and 13 or 16
     exitButton.AnchorPoint=Vector2.new(on and .5 or 1,0)
-    local y=(math.max(61/f,vert and 109 or 77)+97)*f-inset
-    exitButton.Position=on and UDim2.new(.5,0,0,small and 58 or 75) or UDim2.new(1,-math.floor(22*f),0,math.floor(y))
+    local y=(vert and 288 or math.max(61/f,77)+97)*f-inset
+    exitButton.Position=on and UDim2.new(.5,0,0,small and (vert and 74 or 58) or 75) or UDim2.new(1,-math.floor(22*f),0,math.floor(y))
 end
 CAM():GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(G.placeExit) end)
 local function setFoot(on)
