@@ -8,7 +8,7 @@ for q in Q["queries"]:
     for m in get(u).get("results", []):
         if m["uid"] in seen: continue
         th = sorted(m["thumbnails"]["images"], key=lambda t: abs(t["width"] - 448))[0]["url"]
-        seen[m["uid"]] = dict(q=q, name=m["name"], user=m["user"]["username"], faces=m.get("faceCount"), likes=m.get("likeCount"), lic=(m.get("license") or {}).get("label"), thumb=th, tags=[t["name"] for t in m.get("tags", [])][:12])
+        seen[m["uid"]] = dict(q=q, name=m["name"], user=m["user"]["username"], faces=m.get("faceCount"), likes=m.get("likeCount"), lic=(m.get("license") or {}).get("label"), thumb=th, tags=[t["name"] for t in m.get("tags", [])][:12], desc=(m.get("description") or "")[:400], vcount=m.get("vertexCount"), date=(m.get("publishedAt") or "")[:10])
 for uid, d in seen.items():
     open(f"{out}/{uid}.jpg", "wb").write(get(d["thumb"], True))
 json.dump(seen, open(f"{out}/list.json", "w"), indent=1, ensure_ascii=False); print(len(seen))
