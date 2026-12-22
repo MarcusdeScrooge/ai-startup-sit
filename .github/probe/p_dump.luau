@@ -1,4 +1,4 @@
-local PART={villa=true}
+local PART={dump=true}
 
 
 local REAL=game
