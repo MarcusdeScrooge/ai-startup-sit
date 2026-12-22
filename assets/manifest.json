@@ -430,5 +430,33 @@
  "models/r50b_valkern_v3.glb": {
   "assetId": "139616708712844",
   "type": "Model"
+ },
+ "models/r51_miravo_v3.glb": {
+  "assetId": "71121063440369",
+  "type": "Model"
+ },
+ "models/r51_ironvale_v3.glb": {
+  "assetId": "133479834848840",
+  "type": "Model"
+ },
+ "models/r51_lt80_t3.glb": {
+  "assetId": "123862313826403",
+  "type": "Model"
+ },
+ "models/r51_sw80_t3.glb": {
+  "assetId": "128949970122245",
+  "type": "Model"
+ },
+ "models/r51_urban_t3.glb": {
+  "assetId": "91546253850578",
+  "type": "Model"
+ },
+ "models/r51_lb85_t3.glb": {
+  "assetId": "80695704527553",
+  "type": "Model"
+ },
+ "models/r51_cq89_t3.glb": {
+  "assetId": "133945940258285",
+  "type": "Model"
  }
 }
