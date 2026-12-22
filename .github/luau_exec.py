@@ -20,7 +20,13 @@ def one(path):
     t = call("POST", f"https://apis.roblox.com/cloud/v2/universes/{UNI}/places/{PLACE}/luau-execution-session-tasks", {"script": src, "timeout": "280s"})
     print("== task", path, json.dumps(t)[:400])
     p = t.get("path")
-    if not p: return out
+    for k in range(40):   # several test runs at once: wait for a free slot instead of failing
+        if p or not any(w in json.dumps(t) for w in ("RESOURCE_EXHAUSTED", "429", "Too Many", "quota", "rate")): break
+        time.sleep(12 + k % 5)
+        t = call("POST", f"https://apis.roblox.com/cloud/v2/universes/{UNI}/places/{PLACE}/luau-execution-session-tasks", {"script": src, "timeout": "280s"})
+        p = t.get("path")
+        if p: print("== task (after waiting)", path)
+    if not p: print("== task not started", json.dumps(t)[:300]); return out
     for _ in range(150):
         time.sleep(4)
         s = call("GET", f"https://apis.roblox.com/cloud/v2/{p}")
