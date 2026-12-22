@@ -1,4 +1,4 @@
-local PART={garage=true,start=true,cameras=true,lamps=true,roads=true}
+local PART={roads0=true,start=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -15136,39 +15136,57 @@ do
   guard("cameras",function() for i=1,6 do command("view") frames(8) end command("inspect") frames(8) command("inspect") frames(4) cameraMode=1 setMode() end)
   guard("lamps",function()
     command("lamps") frames(3) local a=headlamps() command("lamps") frames(3) report("lamp button",a,headlamps()) G.lampChoice=nil end)
-  guard("roads",function()
+  for third=0,2 do guard("roads"..third,function()
     flow.enabled=false
-    local bad,km={},0
-    local seen={}
-    for _,e in ipairs(R.edges) do
-      if (e.k==4 or e.k==3) and e.len>60 and not seen[e] then
-        seen[e]=true
-        local lanes=e.k==3 and {-19,8} or e.curb>30 and {8,-22} or {4.6,-13}
-        for _,lane in ipairs(lanes) do
+    local bad,km,done,n={},0,0,0
+    local t1=DateTime.now().UnixTimestampMillis
+    local function wall() return (DateTime.now().UnixTimestampMillis-t1)/1000 end
+    local list={} for _,e in ipairs(R.edges) do if (e.k==4 or e.k==3) and e.len>60 then list[#list+1]=e end end
+    for n,e in ipairs(list) do
+      if n%3==third then
+        done+=1
+        for _,lane in ipairs(e.k==3 and {-19,8} or e.curb>30 and {8,-22} or {4.6,-13}) do
           local dir=lane>0 and 1 or -1
           local s=dir>0 and 24 or e.len-24
-          local function put() return e.a.x+e.dx*s-e.dz*lane*1, e.a.z+e.dz*s+e.dx*lane*1 end
+          local function put() return e.a.x+e.dx*s-e.dz*lane, e.a.z+e.dz*s+e.dx*lane end
           local x,z=put()
-          place({x=x,y=e.a.y+s*(e.grade or 0),z=z,yaw=math.atan2(e.dx*dir,-e.dz*dir)}) v.speed=70
+          v=D.start({x=x,y=e.a.y+s*(e.grade or 0),z=z,yaw=math.atan2(e.dx*dir,-e.dz*dir)}) show(x,z,true) setMode() accum=0 v.speed=70
           local serial=v.serial
           while s>20 and s<e.len-20 do
-            s+=dir*7
+            s+=dir*9
             local px,pz=put()
-            v.x,v.z=px,pz v.yaw=math.atan2(e.dx*dir,-e.dz*dir) v.speed=70 v.slide=0
-            frames(1,1/30,12) km+=7
+            v.x,v.z=px,pz v.yaw=math.atan2(e.dx*dir,-e.dz*dir) v.speed=70 v.slide=0 v.lat=0
+            frames(1,1/30,10) km+=9
             if v.serial~=serial or math.abs(v.y-(e.a.y+s*(e.grade or 0)))>1.6 or v.x~=v.x then
               bad[#bad+1]=string.format("%s k%d lane %.0f at %d,%d hit=%s y=%.1f",tostring(e.name or e.title or "?"),e.k,lane,px-R.origin,pz,v.hit and tostring(v.hit.kind) or "-",v.y)
               serial=v.serial s+=dir*40 v.front=0 v.cool=0
-              if #bad>40 then break end
             end
           end
         end
       end
-      if os.clock()-T0>200 then report("roads: time limit") break end
+      if wall()>150 then report("roads: time limit") break end
     end
-    report(string.format("drove %.0f studs, obstacles in lanes: %d",km,#bad))
+    report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, obstacles in lanes: %d",third,done,math.floor(#list/3),km,wall(),#bad))
     for i=1,math.min(#bad,25) do report("  ",bad[i]) end
     flow.enabled=true
+  end) end
+  guard("profile",function()
+    local P={}
+    local function timed_(name,f) return function(...) local t=os.clock() local r=table.pack(f(...)) P[name]=(P[name] or 0)+os.clock()-t return table.unpack(r,1,r.n) end end
+    flow.update=timed_("traffic",flow.update) D.step=timed_("physics",D.step) show=timed_("stream",show) ui.update=timed_("hud",ui.update) ui.sample=timed_("sample",ui.sample)
+    mix.tick=timed_("audio",mix.tick) effects.tick=timed_("wreck",effects.tick) view=timed_("camera",view) streetTick=timed_("street",streetTick) applyDay=timed_("day",applyDay) rainfall=timed_("rain",rainfall)
+    rig.pose=timed_("carpose",rig.pose)
+    for k,f in pairs(crowds) do if type(f)=="function" then crowds[k]=timed_("crowd."..k,f) end end
+    for _,q in ipairs({4,2,1}) do
+      G.quality=q flow.quality=q G.automatic=false
+      for _,spot in ipairs({{-640+4.6,1300,"avenue"},{0+8,1900,"broadway"}}) do
+        place({x=R.origin+spot[1],y=0,z=spot[2],yaw=math.pi}) frames(60) P={} worst,total,count=0,0,0
+        down[Enum.KeyCode.W]=true frames(150,1/30,1) down[Enum.KeyCode.W]=nil
+        local keys_={} for k in pairs(P) do keys_[#keys_+1]=k end table.sort(keys_,function(a,b) return P[a]>P[b] end)
+        local line={} for i=1,math.min(#keys_,12) do line[i]=string.format("%s %.2f",keys_[i],P[keys_[i]]/count*1000) end
+        report(string.format("quality %d %s: avg %.1f ms worst %.0f |",q,spot[3],total/count*1000,worst*1000),table.concat(line,", "))
+      end
+    end
   end)
   report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count)) worst,total,count=0,0,0
   guard("traffic",function()
