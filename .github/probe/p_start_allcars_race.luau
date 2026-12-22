@@ -1,4 +1,4 @@
-local PART={start=true,footreal=true,stolen=true,allcars=true,timed=true}
+local PART={start=true,allcars=true,race=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -17361,7 +17361,7 @@ do
         report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
       else
         place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0}) v.speed=0 player:SetAttribute("Wanted",0) wait_(12)
-        report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted")) if L.action then L.action() end wait_(1.5)
+        report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text) if L.action then L.action() end wait_(1.5)
         report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
       end
     end
