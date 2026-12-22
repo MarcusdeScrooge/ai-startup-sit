@@ -12360,7 +12360,7 @@ T.disc(at(-1.6,3.2,-2.1),6.4,3,0xE3E6E8,M.Metal)part(at(-3.9,2,-2.3),6,4,2.4,0xF
 local u0=UP
 art(-1.15,u0+6.4,-16.9,W,"art2")
 rug(-4.7,-14.6,22,17,u0,0xE6DFD1)put(T,"sofaD",at(-4.4,u0,-13.1,SO),.78,{free=true})part(at(-4.6,u0+1.4,-12.2),17,2.8,4,0xFFFFFF,nil,{alpha=1,soft=true})for _,x in ipairs({-5.4,-4.4,-3.4})do seat(T,at(x,u0+1.9,-12.6,SO))end
-put(T,"coffee",at(-4.6,u0,-15.4),1.2)put(T,"piano",at(-7.1,u0,-16.9,pi*1.25),1.1)seat(T,at(-6.3,u0+1.4,-16.2,pi*1.25))put(T,"tree1",at(-1.4,u0,-17.8),1.1)
+put(T,"coffee",at(-4.6,u0,-15.4),1.2)put(T,"piano",at(-4.7,u0,-17.3,pi*1.25),1.1)seat(T,at(-3.9,u0+1.4,-16.6,pi*1.25))put(T,"tree1",at(-7.9,u0,-18),1)
 shelf(-3.05,u0,-10.1,SO,15)put(T,"sculpt",at(-7.8,u0,-5.9),.75)put(T,"lounge",at(-5.6,u0,-6.1,N),1.1)put(T,"lounge",at(-4,u0,-6.1,N),1.1)
 rug(1.6,-7.9,15,15,u0,0xD9CDB8)bed(.85,u0,-8.3,E,1.05)part(at(-.66,u0+5.2,-8.3),.4,9,11,0x9A6E46,M.Wood)art(-.55,u0+6,-8.3,E,"art1")
 put(T,"lounge",at(5.4,u0,-6.3,pi*1.8),1.15)put(T,"lounge",at(4.2,u0,-6,N),1.15)put(T,"tv",at(6.2,u0+1.2,-8.7,W),.8,{top=5})put(T,"tree2",at(6.1,u0,-5.7),1.1)
@@ -18769,7 +18769,9 @@ end
 local function reach(order_,at,p,r,flat)local best=1e9 for _,a in ipairs(order_)do local w=at(a)+Vector3.new(0,3.2,0)local d=(flat and Vector3.new(w.X-p.X,math.abs(w.Y-p.Y)>5 and 99 or 0,w.Z-p.Z)or w-p).Magnitude if d<best then best=d end end return best<=r,best end
 local function traps(order_,ok,at,base) 
 local t={}for _,a in ipairs(order_)do if not ok[a]then t[#t+1]=a end end
-local text={}for k=1,#t,math.max(1,math.floor(#t/4))do local p=base:PointToObjectSpace(at(t[k]))text[#text+1]=string.format("%.0f,%.0f,%.0f",p.X,p.Y,p.Z)end return#t,table.concat(text," ; ",1,math.min(5,#text))end
+local bad={}for _,a in ipairs(t)do bad[a.i..","..a.j]=a end local text={}
+for _,a in ipairs(t)do if bad[a.i..","..a.j]and#text<9 then local st={a}bad[a.i..","..a.j]=nil local n=0 local lo,hi=base:PointToObjectSpace(at(a)),base:PointToObjectSpace(at(a))while#st>0 do local b=table.remove(st)n+=1 local p=base:PointToObjectSpace(at(b))lo=lo:Min(p)hi=hi:Max(p)for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local k=(b.i+d[1])..","..(b.j+d[2])if bad[k]then st[#st+1]=bad[k]bad[k]=nil end end end text[#text+1]=string.format("%d cells %.0f..%.0f,%.0f..%.0f,%.0f..%.0f",n,lo.X,hi.X,lo.Y,hi.Y,lo.Z,hi.Z)end end if#t>0 then return#t,table.concat(text," ; ")end
+for k=1,#t,math.max(1,math.floor(#t/4))do local p=base:PointToObjectSpace(at(t[k]))text[#text+1]=string.format("%.0f,%.0f,%.0f",p.X,p.Y,p.Z)end return#t,table.concat(text," ; ",1,math.min(5,#text))end
 for _,f in ipairs(R.flats)do
 local m=workspace:FindFirstChild("NYDApartment_"..f.id)
 if not f.house then
