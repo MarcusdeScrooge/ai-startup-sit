@@ -1,69 +1,21 @@
 {
- "rrs23": [
+ "bed_black": [
   [
-   "p",
+   "f",
    {
     "rules": [
      [
-      "",
-      0.27,
-      0.0025
-     ]
-    ]
-   }
-  ]
- ],
- "urusk": [
-  [
-   "p",
-   {
-    "rules": [
-     [
-      "wheellight",
-      0.33,
-      0.002
+      "Duvet",
+      0.13,
+      0.004
      ],
      [
-      "body",
-      0.75,
-      0.0008
+      "Pillows",
+      0.45,
+      0.004
      ],
      [
-      "",
-      0.9,
-      0.001
-     ]
-    ]
-   }
-  ]
- ],
- "ghostk": [
-  [
-   "p",
-   {
-    "rules": [
-     [
-      "int_blocking|brake_shad|inner_chrome|int_chrome",
-      0.25,
-      0.006
-     ],
-     [
-      "chrome",
-      0.4,
-      0.002
-     ],
-     [
-      "rim|rubber",
-      0.5,
-      0.002
-     ],
-     [
-      "paint",
-      0.6,
-      0.0006
-     ],
-     [
-      "",
+      "BedFrame",
       0.5,
       0.002
      ]
@@ -71,191 +23,271 @@
    }
   ]
  ],
- "spectra": [
+ "sofa_set": [
   [
-   "p",
+   "f",
    {
     "rules": [
-     [
-      "Panel_Inner|Starlight|Speaker",
-      0.08,
-      0.02
-     ],
-     [
-      "Tire|Leather|Carpet|Headliner|Plastic",
-      0.14,
-      0.008
-     ],
-     [
-      "Brake|Caliper|Engine|Wood",
-      0.25,
-      0.008
-     ],
-     [
-      "Paint",
-      0.36,
-      0.0006
-     ],
-     [
-      "Chrome|Alloy",
-      0.3,
-      0.002
-     ],
-     [
-      "Glass|LED|Lamp",
-      0.3,
-      0.002
-     ],
      [
       "",
-      0.35,
-      0.003
-     ]
-    ]
-   }
-  ]
- ],
- "kaveria": [
-  [
-   "p",
-   {
-    "rules": [
-     [
-      "ChassisMain|Airfilter|Radiator",
       0.1,
-      0.015
-     ],
-     [
-      "RimSecondary|BrakeDisk|BrakePad|KaveriaLabel",
-      0.25,
       0.006
-     ],
-     [
-      "RimMain|Tire",
-      0.4,
-      0.002
-     ],
-     [
-      "Interior|Speedo",
-      0.4,
-      0.005
-     ],
-     [
-      "CarPaint",
-      0.95,
-      0.0004
-     ],
-     [
-      "",
-      0.6,
-      0.0015
      ]
     ]
    }
   ]
  ],
- "aervelto": [
+ "sofa_bar": [
   [
-   "p",
+   "f",
    {
     "rules": [
      [
-      "gasket|Stator|Electric_cyan|sheath|Heat_sink|Turned|stitching|Technical_wool|Alcantara|Sidewall_detail",
-      0.05,
+      "",
+      0.3,
+      0.004
+     ]
+    ]
+   }
+  ]
+ ],
+ "arm_royal": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "",
+      0.2,
+      0.004
+     ]
+    ]
+   }
+  ]
+ ],
+ "tree1": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "Default",
+      0.4,
+      0.01
+     ],
+     [
+      "",
+      0.45,
       0.02
-     ],
+     ]
+    ]
+   }
+  ]
+ ],
+ "tree2": [
+  [
+   "f",
+   {
+    "rules": [
      [
-      "Soft_compound|suede|Carbon_ceramic|Turbine",
-      0.12,
-      0.006
-     ],
-     [
-      "platinum|Forged",
-      0.2,
-      0.003
-     ],
-     [
-      "Liquid_titanium",
-      0.22,
-      0.0006
-     ],
-     [
-      "obsidian",
-      0.2,
-      0.0015
+      "Default",
+      0.25,
+      0.01
      ],
      [
       "",
+      0.45,
+      0.02
+     ]
+    ]
+   }
+  ]
+ ],
+ "statue_gold": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "MFJ",
+      0.2,
+      0.004
+     ]
+    ]
+   }
+  ]
+ ],
+ "sculpt": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "",
+      0.1,
+      0.006
+     ]
+    ]
+   }
+  ]
+ ],
+ "sphere": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "",
+      0.25,
+      0.004
+     ]
+    ]
+   }
+  ]
+ ],
+ "dining": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "CHAIR",
+      0.22,
+      0.006
+     ],
+     [
+      "TABLE",
+      0.3,
+      0.004
+     ],
+     [
+      "PENDANT|LAMP|FRAME|PLATES|VASE|SIDEBOARD",
       0.35,
+      0.004
+     ],
+     [
+      "",
+      0.8,
       0.002
      ]
     ]
    }
   ]
  ],
- "six6c": [
+ "tables": [
   [
-   "p",
+   "f",
    {
     "rules": [
      [
-      "tyre",
-      0.07,
-      0.004
-     ],
-     [
-      "leather",
-      0.12,
-      0.006
-     ],
-     [
-      "plastic_black",
-      0.14,
-      0.004
-     ],
-     [
-      "metal|material|red_gloss",
-      0.16,
-      0.004
-     ],
-     [
-      "paint",
-      0.7,
-      0.0005
-     ],
-     [
-      "chrome",
-      0.25,
-      0.002
+      "Crystal|Gold.001|Bowl|Tray|Jair",
+      0.15,
+      0.01
      ],
      [
       "",
       0.5,
-      0.002
+      0.003
      ]
     ]
    }
   ]
  ],
- "valore": [
+ "tvunit": [
   [
-   "p",
+   "f",
    {
     "rules": [
      [
-      "1313",
-      0.2,
-      0.0012
+      "Suspension|Twitter|DustCap|BackPort|Chrome|Connector|BackSticker|Matte|handle",
+      0.03,
+      0.05
      ],
      [
-      "1350",
+      "Stand",
+      0.15,
+      0.01
+     ],
+     [
+      "Walnut|Fabric",
       0.3,
-      0.002
+      0.004
+     ]
+    ]
+   }
+  ]
+ ],
+ "office": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "Plants",
+      0.12,
+      0.01
      ],
      [
-      "",
-      0.6,
-      0.001
+      "Chair",
+      0.15,
+      0.006
+     ]
+    ]
+   }
+  ]
+ ],
+ "bath": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "Tree|TopPlants",
+      0.1,
+      0.01
+     ],
+     [
+      "Toilet$|Toilet ",
+      0.4,
+      0.004
+     ]
+    ]
+   }
+  ]
+ ],
+ "kit_small": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "Light",
+      0.06,
+      0.01
+     ],
+     [
+      "Plant",
+      0.12,
+      0.01
+     ],
+     [
+      "Stools",
+      0.5,
+      0.004
+     ]
+    ]
+   }
+  ]
+ ],
+ "kit_scand": [
+  [
+   "f",
+   {
+    "rules": [
+     [
+      "tree",
+      0.12,
+      0.01
      ]
     ]
    }
