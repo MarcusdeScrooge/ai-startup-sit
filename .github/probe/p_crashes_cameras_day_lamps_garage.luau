@@ -1,4 +1,4 @@
-local PART={theft=true,race=true}
+local PART={crashes=true,cameras=true,day=true,lamps=true,garage=true}
 
 local REAL=game
 local T0=os.clock()
@@ -18762,65 +18762,70 @@ end)end
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
+guard("garage",function()
+frames(3)VIEW=Vector2.new(844,390)toGarage()frames(20)
+local names={}
+for i=1,#Motors do if not Motors[i].hidden then index=i paint=Motors[i].color spawn()frames(6)names[#names+1]=Motors[i].name..(rig.kit and rig.kit.v3 and ""or "(NO KIT)")end end
+report("garage cars",table.concat(names,", "))
+for _,k in ipairs({"paint3","rims","soft","soft","effects","effects","stats","stats","zoom","traffic","traffic","bay","bay","tune","credits","credits","tune"})do command(k)frames(2)end
+end)
 index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
+guard("lamps",function()
+command("lamps")frames(3)local a=headlamps()command("lamps")frames(3)report("lamp button",a,headlamps())G.lampChoice=nil end)
+for third=0,2 do guard("roads"..third,function()
+flow.enabled=false
+local bad,km,done,n={},0,0,0
+local t1=DateTime.now().UnixTimestampMillis
+local function wall()return(DateTime.now().UnixTimestampMillis-t1)/1000 end
+local list={}for _,e in ipairs(R.edges)do if(e.k==4 or e.k==3)and e.len>60 then list[#list+1]=e end end
+for n,e in ipairs(list)do
+if n%3==third then
+done+=1
+for _,lane in ipairs(e.k==3 and{-19,8}or e.curb>30 and{8,-22}or{4.6,-13})do
+local dir=lane>0 and 1 or -1
+local s=dir>0 and 24 or e.len-24
+local function put()return e.a.x+e.dx*s-e.dz*lane,e.a.z+e.dz*s+e.dx*lane end
+local x,z=put()
+print('at',n,lane,math.floor(x-R.origin),math.floor(z),e.k,math.floor(e.len))task.wait()
+v=D.start({x=x,y=e.a.y+s*(e.grade or 0),z=z,yaw=math.atan2(e.dx*dir,-e.dz*dir)})show(x,z,true)setMode()accum=0 v.speed=70
+local serial=v.serial
+while s>20 and s<e.len-20 do
+s+=dir*9
+local px,pz=put()
+v.x,v.z=px,pz v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.speed=70 v.slide=0 v.lat=0
+frames(1,1/30,10)km+=9
+if v.serial~=serial or math.abs(v.y-(e.a.y+s*(e.grade or 0)))>1.6 or v.x~=v.x then
+bad[#bad+1]=string.format("%s k%d lane %.0f at %d,%d hit=%s y=%.1f",tostring(e.name or e.title or "?"),e.k,lane,px-R.origin,pz,v.hit and tostring(v.hit.kind)or "-",v.y)
+serial=v.serial s+=dir*40 v.front=0 v.cool=0
+end
+end
+end
+end
+if wall()>150 then report("roads: time limit")break end
+end
+print('streets finished')task.wait(.3)
+if third==0 then 
+local hits=0 for _,z in ipairs({700,1300,1900,2100})do v=D.start({x=R.origin-640+13,y=0,z=z,yaw=math.pi/2})print('control',z)task.wait()show(v.x,v.z,true)setMode()accum=0 v.speed=60 for q=1,60 do v.speed=math.max(v.speed,40)frames(1,1/30,10)if v.serial>0 then hits+=1 break end end end report('control: drives into walls noticed',hits,'of 4')end
+report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, obstacles in lanes: %d",third,done,math.floor(#list/3),km,wall(),#bad))
+for i=1,math.min(#bad,25)do report("  ",bad[i])end
+flow.enabled=true
+end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("theft",function()
-local L=G.life if not L then report("no city life")return end
-index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
-local before=player:GetAttribute("Cash")
-local stolen=0
-for round_=1,3 do
-exitAction=footAction v.speed=0 footAction()wait_(1)
-report("on foot",street.on)
-local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
-if not a then report("no street car near")return end
-a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
-for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
-near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
-report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
-player:SetAttribute("Wanted",0)wait_(1)
-report("route to",L.nav and L.nav.name or "none")
-for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
-local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
-place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
-report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
-report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
-if round_==3 and L.action2 then
-H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
-report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
-else
-place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
-report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
-report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
-end
-end
+guard("crashes",function()
+for i=1,#Motors do if not Motors[i].hidden then
+index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
+keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
+report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
+frames(30)command("reset")frames(6)
+end end
 end)
-guard("race",function()
-local L=G.life if not L then report("no city life")return end
-H.profile[me].cash=20000
-for id=1,4 do
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
-local s for _,q in ipairs(R.extra)do if q.id=="race"..id then s=q end end
-place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.6)
-report("at",s.name,"action",L.action~=nil)if L.action then L.action()end wait_(1)
-local r=L.race if not r then report("race not started")break end
-wait_(1)local t0=os.clock()while not r.go and os.clock()-t0<9 do wait_(.2)end
-report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
-local T0_=os.clock()local pos=0 local n=0 local sp=40 local top=0
-while L.race==r and n<4200 do
-n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos)sp=math.min(sp+1.2,lim*(id==1 and 1.04 or .8))pos+=sp/30
-v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 render(1/30)if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 cameraMode=1 end
-top=math.max(top,r.rivals[1].velocity)
-if n%30==0 then task.wait()end
-if n==600 and id<=2 then for q=1,40 do task.wait(.5)end end
-if n%600==0 then report("  place",r.place,"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total))end
-end
-report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"rivals left in traffic",(function()local k=0 for _,a in ipairs(flow.cars)do if a.kind==9 then k+=1 end end return k end)())
-wait_(1)report("cash",player:GetAttribute("Cash"))
-end
+guard("day",function()
+for h=0,23 do workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60-20)applyDay()frames(2)end
+report("day cycle",G.dayClock(),"lights",tostring(G.lightsOn))
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay()frames(20)
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))

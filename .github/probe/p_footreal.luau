@@ -1,4 +1,4 @@
-local PART={radar=true}
+local PART={footreal=true}
 
 local REAL=game
 local T0=os.clock()
@@ -18733,46 +18733,6 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
-guard("radar",function()
-local L,M=G.life,ui.radar
-local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local buf={}
-local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.12)end end buf={}end
-local function walk(o,d)
-for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
-local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
-local isT=c:IsA("TextLabel")or c:IsA("TextButton")
-local p,q=c.Position,c.Size
-buf[#buf+1]=table.concat({d,string.format("%.3f,%.2f,%.3f,%.2f,%.3f,%.2f,%.3f,%.2f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,q.X.Scale,q.X.Offset,q.Y.Scale,q.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.1f",c.Rotation),
-hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
-c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
-walk(c,d+1)end end
-end
-local function shot(name,only)frames(4)wait_(.3)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only or g.Name==only)then walk(g,g.DisplayOrder*100)end end flush(name)end
-local t0=os.clock()while not(G.estate and G.life)and os.clock()-t0<30 do wait_(.5)end
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=2.2})L.taught=true player:SetAttribute("Cash",23503)
-report("frames on the sheet",M.count)
-local s for _,q in ipairs(R.extra)do if q.id=="race2"then s=q end end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do
-VIEW=vw[2]frames(5)G.placeExit()
-place({x=R.origin-640+13,y=0,z=1700,yaw=2.2})L.go(s,true)v.speed=0 for _=1,60 do M.update(v.x,v.z,0,s.p,nil,G.estate.homeGate().p,.05)end report(vw[1],"in the car",not street.on,"arrow",string.format("%.0f",M.arrow.Rotation),"car",string.format("%.0f",math.deg(v.yaw)),"fan",M.fan.Visible)shot(vw[1].."_drive")
-L.open()L.pick(s)shot(vw[1].."_map","NYDLife")L.close()
-v.speed=0 wait_(.3)footAction()wait_(1)near(Vector3.new(R.origin+2905,0,1300))camera.CFrame=CFrame.lookAt(Vector3.new(R.origin+2905,8,1300),Vector3.new(R.origin+2960,4,1290))wait_(.8)M.turn(1.9,1.75)shot(vw[1].."_foot","NYDWalkingMap")near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)footAction()wait_(1.6)
-end
-do 
-local P=G.prompts VIEW=Vector2.new(844,390)v.speed=0 footAction()wait_(1)local f=R.flatBy.lot144 near((f.door*CFrame.new(0,0,-5)).Position)
-local r=player.Character.HumanoidRootPart.Position for q in pairs(prompts)do if q.Parent and q.Parent:IsA("BasePart")and(q.Parent.Position-r).Magnitude<7 then P.show(q,Enum.ProximityPromptInputType.Touch)end end
-local b=pg.NYDPrompt local sg=Instance.new("ScreenGui")sg.Name="CardShot"sg.DisplayOrder=1 sg.Parent=pg local h=Instance.new("Frame")h.BackgroundTransparency=1 h.Position=UDim2.fromOffset(300,130)h.Size=b.Size h.Parent=sg
-report("cards",P.count)P.rows[2].fill.Size=UDim2.fromScale(.4,1)for _,x in ipairs(P.rows)do x.b.Parent=h end shot("phone_card","CardShot")for _,x in ipairs(P.rows)do x.b.Parent=b end sg:Destroy()for q in pairs(P.live)do P.hide(q)end near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)footAction()wait_(1)end
-VIEW=Vector2.new(1180,820)
-for _,p in ipairs({{170,1850,0,.5},{170,1850,260,.5},{2800,1300,120,.3},{700,-60,80,1}})do
-for _=1,120 do M.update(R.origin+p[1],p[2],p[3],s.p,nil,G.estate.homeGate().p,.05)end
-local n,t=0,0 for _,f in ipairs(M.sheet:GetChildren())do if f:IsA("Frame")and f.BackgroundTransparency==1 and f.Visible then t+=1 n+=#f:GetChildren()end end
-local c0=os.clock()for q=1,200 do M.update(R.origin+p[1]+q*2,p[2],p[3],s.p,nil,G.estate.homeGate().p,.05)end
-report(string.format("at %d,%d with %d km/h: %.3f pixels a stud, tiles %d frames %d, route points %d, one update %.3f ms",p[1],p[2],p[3],M.zoom,t,n,M.way or 0,(os.clock()-c0)/200*1000))
-end
-L.go(nil)
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -18807,6 +18767,31 @@ guard("start",function()launch(false)frames(30)report("in the city at",math.floo
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("footreal",function()
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 wait_(.8)
+local ch=player.Character
+footAction()wait_(1)report("left the car:",street.on,player:GetAttribute("OnFoot"),"at",math.floor((ch:GetPivot().Position-Vector3.new(v.x,v.y,v.z)).Magnitude),"studs")
+local pr=H.profile[me]pr.cash=700000 local had={}for id in pairs(pr.owned)do had[id]=true end
+local names={}
+for prompt in pairs(prompts)do names[#names+1]=(prompt.ActionText or "").."/"..(prompt.ObjectText or "")end table.sort(names)
+report("prompts",#names,table.concat(names," ; "):sub(1,1500))
+local tried=0
+for prompt,f in pairs(prompts)do
+local at=prompt.Parent and(prompt.Parent:IsA("Attachment")and prompt.Parent.WorldPosition or prompt.Parent:IsA("BasePart")and prompt.Parent.Position)
+if at then
+near(at+Vector3.new(2,0,2))tried+=1
+local ok,e=pcall(function()task.spawn(f,me)end)if not ok then note("PROMPT "..prompt.ActionText.." "..tostring(e))end
+wait_(.25)
+if string.find(prompt.ObjectText or "","%$")or string.find(prompt.ActionText or "","Купить")then pcall(function()task.spawn(f,me)end)wait_(.2)end
+end
+if os.clock()-T0>170 then report("prompt time limit")break end
+end
+local got={}for id in pairs(pr.owned)do if not had[id]then got[#got+1]=id end end table.sort(got)
+report("bought",#got,table.concat(got," "))
+report("prompts used",tried,"apartment",player:GetAttribute("InApartment"),"store",player:GetAttribute("InStore"),"cash",player:GetAttribute("Cash"))
+player:SetAttribute("InApartment",false)player:SetAttribute("InStore",false)
+near(Vector3.new(v.x+6,v.y,v.z))wait_(.4)footAction()wait_(.6)report("back:",street.on)
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
