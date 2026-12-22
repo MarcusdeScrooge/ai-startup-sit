@@ -96,7 +96,7 @@ def lamps(out,info,boxes=()):
             v,f,n,c=out[name]; t=v[f]; cen=t.mean(1); nn=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]); nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-12
             ax=np.abs(cen[:,0]); s=(ax>x0)&(ax<x1)&(cen[:,1]>y0)&(cen[:,1]<y1)
             s&=(cen[:,2]<zf+L*.12)&(nn[:,2]<-.35) if end=='f' else (cen[:,2]>zr-L*.17)&((nn[:,2]>.2)|(np.abs(nn[:,0])>.6))
-            if s.any(): put(cat,name.split('_')[-1],v,f[s],n,c); out[name]=(v,f[~s],n,c); stat['box '+cat]=stat.get('box '+cat,0)+int(s.sum())
+            if s.any(): put(cat,'8c1512' if cat=='R' else name.split('_')[-1],v,f[s],n,c); out[name]=(v,f[~s],n,c); stat['box '+cat]=stat.get('box '+cat,0)+int(s.sum())
             if not len(out[name][1]): out.pop(name)
     i=0
     for (cat,hexc),lst in new.items():

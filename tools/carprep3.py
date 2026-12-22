@@ -17,6 +17,8 @@ def texel_classes(img,uv,f,cfg,front):
     if cfg.get('tex_lights',True): tc[white&(lum>.8)&front]='L'
     tc[(px[:,0]>.45)&(px[:,0]>px[:,1]*1.8)&(px[:,0]>px[:,2]*1.8)]='R'
     tc[(px[:,0]>.6)&(px[:,1]>.35)&(px[:,2]<.25)&(px[:,0]>px[:,1]*1.25)&cfg.get('amber',False)]='A'
+    for u0,v0,u1,v1,c in cfg.get('uvcat',()):       # parts of the body picture with a known meaning (lamps)
+        U=tuv%1; tc[(U[:,0]>u0)&(U[:,0]<u1)&(U[:,1]>v0)&(U[:,1]<v1)]=c
     return tc,px
 LAST={}
 def prep(src,cfg):

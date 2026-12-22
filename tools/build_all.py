@@ -47,10 +47,11 @@ def build(name,budget,grid=None,door=None,doors=2,tag=''):
     out.update(pn); info['exhaust']=tips
     info['doors']=doors
     if grid: skin2.GRID=grid
+    skin2.PLAIN_WHEELS=name in WHEELS_FROM
     import texbake
     L=(carprep3 if name in cars3_cfg.CARS else carprep).LAST
     src=texbake.Source(L['src'],L['R'],L['s'],L['t'],L['cfg'])
-    sk=skin2.build(out,info,f'/home/claude/cars3/{name}{tag}_v3.glb',door=door,fixed=set(pn),tex=(src,1024 if not grid or cfg.get('livery') else 512,normals.source_normals(src,L['src'],L['R'],L['cfg'],GEONORM.get(name))))
+    sk=skin2.build(out,info,f'/home/claude/cars3/{name}{tag}_v3.glb',door=door,fixed=set(pn),tex=(src,1024,normals.source_normals(src,L['src'],L['R'],L['cfg'],GEONORM.get(name))))
     skin2.GRID=(5,4,12)
     info['v3']=sk; json.dump(info,open(f'/home/claude/cars3/{name}{tag}_info.json','w'),indent=1)
     T,C=carview.load_v3(f'/home/claude/cars3/{name}{tag}_v3.glb',(.75,.12,.1),door_open=1.0,doors=sk['doors'])
@@ -60,13 +61,17 @@ CFG2=dict(cars2_cfg.CARS)
 import cars_cfg
 for k,v in getattr(cars_cfg,'CARS',{}).items(): CFG2.setdefault(k,v)
 ENGINE={'porsche911':'rear'}
-WHEELS_FROM={'eurovan':'sprinter'}
+WHEELS_FROM={'eurovan':'corolla'}
 GEONORM={'gclass_c':28}
 TIPS={k:'hidden' for k in ('porsche911','civic','challenger','demon','rr_wraith','bmw_e46gtr','gclass_c')}
 S='/home/claude/simp/'
 SRCFILE={('bmw_e46gtr','full'):'/home/claude/cand/bmw_e46gtr.glb',('civic','full'):S+'civic_hi.glb',('challenger','full'):S+'challenger_hi.glb',('porsche911','full'):S+'porsche911_hi.glb',
   ('crownvic_taxi','lod'):'/home/claude/cand/crownvic_taxi.glb',('crownvic_police','lod'):'/home/claude/cand/crownvic_police.glb',('sprinter','lod'):'/home/claude/cand/sprinter.glb',('eurovan','lod'):'/home/claude/cand/eurovan.glb',
   ('corolla','lod'):S+'corolla_hi.glb',('gourami','lod'):S+'gourami_hi.glb',('gclass_a','lod'):S+'gclass_a_s30.glb',('gclass_a','full'):S+'gclass_a_s30.glb',('gclass_c','full'):S+'gclass_c_n10.glb',('gclass_c','lod'):S+'gclass_c_n10.glb',('demon','full'):S+'demon_m1.glb',('demon','lod'):S+'demon_m2.glb'}
+SRCFILE[('rr_wraith','full')]='/home/claude/cand/rr_wraith.glb'
+ORIG=dict(SRCFILE)   # R50: the build reads the versions without makers' marks (tools/debadge.py)
+import os as _os
+SRCFILE={k:(f'/home/claude/nb/{k[0]}_{k[1]}.glb' if _os.path.exists(f'/home/claude/nb/{k[0]}_{k[1]}.glb') else v) for k,v in SRCFILE.items()}
 DOORS={'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
 if __name__=='__main__':
     for a in sys.argv[1:]:

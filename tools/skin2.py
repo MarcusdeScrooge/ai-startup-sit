@@ -5,6 +5,7 @@ with hinges, rigid wheels, interior kept. Node names:
 import numpy as np, json, struct, sys
 sys.path.insert(0,'/home/claude/tools'); import skinprep
 GRID=(5,4,12)
+PLAIN_WHEELS=False   # wheels borrowed from another car keep their own flat colours
 def lattice(allv):
     lo=allv.min(0)-np.array([.05,0,.05]); hi=allv.max(0)+np.array([.05,.05,.05]); lo[1]=0
     return [np.linspace(lo[i],hi[i],GRID[i]) for i in range(3)]
@@ -98,7 +99,7 @@ def build(merged,info,out,door=None,maxtri=9000,inner=True,fixed=(),tex=None):
     atlas=None; tst=None
     if tex is not None:
         import texbake
-        meshes,atlas,tst=texbake.apply(meshes,tex[0],tex[1],textured=lambda nm: cat_of(nm) in texbake.TEXCATS)
+        meshes,atlas,tst=texbake.apply(meshes,tex[0],tex[1],textured=lambda nm: cat_of(nm) in texbake.TEXCATS and not (PLAIN_WHEELS and nm[0]=='W'))
     else:
         import texbake
         meshes=[texbake.planar(m) for m in meshes]

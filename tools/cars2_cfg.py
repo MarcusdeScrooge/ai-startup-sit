@@ -4,6 +4,7 @@ DROP=('shadow','logo','emblem','badge','symbol','text_','background','floor','pl
 INTERIOR=('interior','seat','leather','carpet','dash','fabric','stich','stitch','belt','zuoyi','yibiao','dial','sunvisor','steer','fangxiangpan','speaker','spekaer','display','anniu','kaobei','zhuo','guanjie','jiao_','sheng')
 def generic(front_sign,overrides={}):
     def cls(m,node,p):
+        if (m or '').startswith('NYD_'): return m[4]
         last=p['names'][-1]
         for k,v in overrides.items():
             if re.search(k,last): return v
@@ -40,7 +41,7 @@ def decimate(merged,budget=95000,factor=1.0):
     for name,(v,f,n,col) in merged.items():
         cat=name[0] if not name.startswith('W') else name[3]
         cell={'I':.09,'K':.05,'X':.06,'M':.035,'C':.035,'T':.05,'A':.03,'L':.03,'R':.03}.get(cat,.022)*factor
-        if name=='REF' or len(f)<200: out[name]=(v,f,n,col); continue
+        if name=='REF' or len(f)<200 or name.endswith(('c7c9cf','c6c9ce')): out[name]=(v,f,n,col); continue
         v2,f2=lodprep.cluster(v,f,cell)
         if len(f2)<8: continue
         used=np.unique(f2); remap=-np.ones(len(v2),np.int64); remap[used]=np.arange(len(used))

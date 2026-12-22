@@ -2155,19 +2155,19 @@ function G.kitWheel(kit,s,side,z)
     return m
 end
 G.V3={
- civic_v3={grid={x={-3.515,-1.737,0.040,1.818,3.595},y={0.000,1.640,3.281,4.921},z={-7.882,-6.510,-5.137,-3.764,-2.391,-1.019,0.354,1.727,3.099,4.472,5.845,7.218}},doors={L={x=-3.042,z=-3.288,z1=1.212,y0=0.607,y1=4.529},R={x=3.072,z=-3.288,z1=1.212,y0=0.607,y1=4.529}},exhaust={{-1.11,1.031,6.87},{1.11,1.031,6.87}},dims={front=-7.83,rear=7.17,width=7.01,height=4.87,axle=4.723,rad=1.104,track=2.643},lamps={h={2.26,2.14,-7.24},t={2.51,2.87,6.69}}},
- e46_v3={grid={x={-3.160,-1.580,0.000,1.580,3.160},y={0.000,1.472,2.945,4.417},z={-7.450,-6.050,-4.650,-3.250,-1.850,-0.450,0.950,2.350,3.750,5.150,6.550,7.950}},doors={L={x=-3.053,z=-3.171,z1=1.419,y0=0.592,y1=4.064},R={x=3.053,z=-3.171,z1=1.419,y0=0.592,y1=4.064}},exhaust={{-1.112,0.761,7.6},{1.112,0.761,7.6}},dims={front=-7.4,rear=7.9,width=6.27,height=4.37,axle=4.571,rad=1.077,track=2.648},lamps={h={1.72,1.82,-6.75},t={1.94,2.41,7.54}},steer={c={-1.314,2.569,-0.846},n={0.0002,0.124,0.9923},r=0.539}},
- challenger_v3={grid={x={-3.954,-1.974,0.006,1.985,3.965},y={0.000,1.784,3.569,5.353},z={-8.712,-7.075,-5.439,-3.802,-2.166,-0.530,1.107,2.743,4.379,6.016,7.652,9.288}},doors={L={x=-3.398,z=-3.511,z1=1.859,y0=0.739,y1=4.929},R={x=3.406,z=-3.511,z1=1.859,y0=0.739,y1=4.929}},exhaust={{-1.244,0.926,8.94},{1.244,0.926,8.94}},dims={front=-8.66,rear=9.24,width=7.82,height=5.3,axle=5.257,rad=1.343,track=2.962},lamps={h={2.29,2.57,-7.80},t={1.98,2.95,8.92}},steer={c={-1.355,3.388,-1.076},n={0.0096,0.329,0.9443},r=0.683}},
- porsche911_v3={grid={x={-3.575,-1.787,-0.000,1.787,3.575},y={0.000,1.542,3.084,4.626},z={-8.015,-6.542,-5.069,-3.597,-2.124,-0.651,0.822,2.294,3.767,5.240,6.712,8.185}},doors={L={x=-3.134,z=-2.783,z1=2.047,y0=0.669,y1=4.259},R={x=3.134,z=-2.783,z1=2.047,y0=0.669,y1=4.259}},exhaust={{-1.131,0.876,7.84},{1.131,0.876,7.84}},dims={front=-7.96,rear=8.14,width=7.05,height=4.58,axle=4.364,rad=1.216,track=2.692},lamps={h={2.43,2.32,-7.48},t={2.25,2.47,7.51}},steer={c={-1.189,2.734,-1.217},n={-0.0371,0.1441,0.9889},r=0.673}},
- gclass_v3={grid={x={-3.841,-1.920,0.001,1.923,3.844},y={0.000,2.273,4.547,6.820},z={-8.061,-6.543,-5.025,-3.507,-1.989,-0.471,1.048,2.566,4.084,5.602,7.120,8.639}},doors={L={x=-3.37,z=-2.998,z1=1.07,y0=0.806,y1=6.296},R={x=3.373,z=-2.998,z1=1.07,y0=0.806,y1=6.296}},exhaust={{-3.365,1.111,2.624,-1.5708},{3.368,1.093,2.621,1.5708}},dims={front=-8.01,rear=8.59,width=7.59,height=6.77,axle=4.902,rad=1.465,track=2.723},lamps={h={2.42,3.61,-7.08},t={2.46,2.63,7.52}},steer={c={-1.436,4.408,-1.086},n={-0.0045,0.2855,0.9584},r=0.691}},
- wraith_v3={grid={x={-3.696,-1.854,-0.012,1.830,3.672},y={0.000,1.874,3.747,5.621},z={-8.698,-6.998,-5.298,-3.598,-1.898,-0.198,1.502,3.202,4.902,6.602,8.302,10.002}},doors={L={x=-3.422,z=-3.695,z1=1.885,y0=0.764,y1=5.18},R={x=3.398,z=-3.695,z1=1.885,y0=0.764,y1=5.18}},exhaust={{-1.176,1.085,9.65},{1.176,1.085,9.65}},dims={front=-8.65,rear=9.95,width=7.27,height=5.57,axle=5.501,rad=1.389,track=2.799},lamps={h={2.14,2.71,-8.10},t={2.47,3.03,9.27}}},
- taxi_t3={grid={x={-3.737,0.000,3.737},y={0.000,2.831,5.662},z={-8.742,-5.692,-2.642,0.408,3.458,6.508,9.558}},doors={L={x=-3.297,z=-3.466,z1=0.993,y0=0.64,y1=5.217},R={x=3.297,z=-3.466,z1=0.993,y0=0.64,y1=5.217}},exhaust={{-1.172,1.262,9.067},{1.172,1.262,9.067}},dims={front=-8.69,rear=9.51,width=7.37,height=5.61,axle=4.979,rad=1.164,track=2.791},lamps={h={2.46,2.40,-7.86},t={2.15,2.80,8.97}}},
- corolla_t3={grid={x={-3.801,-0.000,3.801},y={0.000,2.556,5.112},z={-8.125,-5.441,-2.758,-0.075,2.609,5.292,7.975}},doors={L={x=-3.53,z=-3.241,z1=0.679,y0=0.613,y1=4.706},R={x=3.53,z=-3.241,z1=0.679,y0=0.613,y1=4.706}},exhaust={{-1.105,1.138,7.63},{1.105,1.138,7.63}},dims={front=-8.07,rear=7.93,width=7.5,height=5.06,axle=4.69,rad=1.115,track=2.63},lamps={h={2.29,2.54,-7.40},t={2.29,2.99,7.42}}},
- sprinter_t3={grid={x={-3.674,-0.000,3.674},y={0.000,3.963,7.925},z={-8.651,-5.135,-1.618,1.899,5.415,8.932,12.449}},doors={L={x=-3.017,z=-4.105,z1=1.04,y0=0.621,y1=7.328},R={x=3.017,z=-4.105,z1=1.04,y0=0.621,y1=7.328}},exhaust={{-1.076,0.829,9.14},{1.076,0.829,9.14}},dims={front=-8.6,rear=9.444,width=7.25,height=7.88,axle=5.574,rad=1.13,track=2.561},lamps={h={2.35,2.93,-8.00},t={2.81,2.53,9.08}}},
- eurovan_t3={grid={x={-4.376,0.007,4.389},y={0.000,4.120,8.241},z={-8.435,-5.501,-2.568,0.365,3.299,6.232,9.165}},doors={L={x=-3.484,z=-3.799,z1=0.488,y0=0.706,y1=7.617},R={x=3.497,z=-3.799,z1=0.488,y0=0.706,y1=7.617}},exhaust={{-1.234,1.49,8.811},{1.234,1.49,8.811}},dims={front=-8.38,rear=9.12,width=8.67,height=8.19,axle=5.467,rad=1.283,track=2.939},lamps={h={2.53,3.28,-7.75},t={2.93,3.30,8.97}}},
- gourami_t3={grid={x={-3.469,0.000,3.469},y={0.000,2.427,4.853},z={-8.414,-5.397,-2.380,0.636,3.653,6.670,9.686}},doors={L={x=-3.167,z=-3.597,z1=0.813,y0=0.656,y1=4.464},R={x=3.168,z=-3.597,z1=0.813,y0=0.656,y1=4.464}},exhaust={{-1.126,1.137,9.34},{1.126,1.137,9.34}},dims={front=-8.36,rear=9.64,width=6.84,height=4.8,axle=5.148,rad=1.193,track=2.682},lamps={h={2.08,2.39,-8.18},t={2.37,2.75,9.02}}},
- gclass_t3={grid={x={-3.841,0.001,3.844},y={0.000,3.410,6.820},z={-8.061,-5.278,-2.495,0.289,3.072,5.855,8.639}},doors={L={x=-3.37,z=-2.998,z1=1.07,y0=0.806,y1=6.296},R={x=3.373,z=-2.998,z1=1.07,y0=0.806,y1=6.296}},exhaust={{-3.365,1.111,2.624,-1.5708},{3.368,1.093,2.621,1.5708}},dims={front=-8.01,rear=8.59,width=7.59,height=6.77,axle=4.902,rad=1.465,track=2.723},lamps={h={2.38,3.56,-7.14},t={2.45,2.64,7.52}}},
- police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-2.790,0.260,3.310,6.360,9.410}},doors={L={x=-3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189},R={x=3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189}},exhaust={{-1.154,1.244,8.945},{1.154,1.244,8.945}},dims={front=-8.84,rear=9.36,width=7.26,height=5.58,axle=4.901,rad=1.146,track=2.747},lamps={h={2.42,2.36,-7.75},t={2.11,2.76,8.83}}},
+ civic_v3={grid={x={-3.513,-1.737,0.040,1.817,3.594},y={0.000,1.640,3.279,4.919},z={-7.885,-6.513,-5.140,-3.767,-2.394,-1.022,0.351,1.724,3.097,4.469,5.842,7.215}},doors={L={x=-3.041,z=-3.287,z1=1.213,y0=0.607,y1=4.529},R={x=3.07,z=-3.287,z1=1.213,y0=0.607,y1=4.529}},exhaust={{-1.11,1.031,6.86},{1.11,1.031,6.86}},dims={front=-7.84,rear=7.16,width=7.01,height=4.87,axle=4.721,rad=1.103,track=2.642},lamps={h={2.26,2.14,-7.24},t={2.51,2.87,6.68}}},
+ e46_v3={grid={x={-3.160,-1.580,0.000,1.580,3.160},y={0.000,1.472,2.945,4.417},z={-7.450,-6.050,-4.650,-3.250,-1.850,-0.450,0.950,2.350,3.750,5.150,6.550,7.950}},doors={L={x=-3.053,z=-3.171,z1=1.419,y0=0.592,y1=4.064},R={x=3.053,z=-3.171,z1=1.419,y0=0.592,y1=4.064}},exhaust={{-1.112,0.76,7.6},{1.112,0.76,7.6}},dims={front=-7.4,rear=7.9,width=6.27,height=4.37,axle=4.571,rad=1.077,track=2.648},lamps={h={1.73,1.83,-6.75},t={1.94,2.41,7.54}},steer={c={-1.314,2.569,-0.846},n={-0.0012,0.125,0.9922},r=0.539}},
+ challenger_v3={grid={x={-3.954,-1.974,0.006,1.985,3.965},y={0.000,1.784,3.569,5.353},z={-8.712,-7.075,-5.439,-3.802,-2.166,-0.530,1.107,2.743,4.379,6.016,7.652,9.288}},doors={L={x=-3.398,z=-3.511,z1=1.859,y0=0.739,y1=4.929},R={x=3.406,z=-3.511,z1=1.859,y0=0.739,y1=4.929}},exhaust={{-1.244,0.926,8.94},{1.244,0.926,8.94}},dims={front=-8.66,rear=9.24,width=7.82,height=5.3,axle=5.257,rad=1.343,track=2.962},lamps={h={2.29,2.57,-7.80},t={1.96,2.96,8.92}},steer={c={-1.355,3.388,-1.076},n={0.0102,0.3324,0.9431},r=0.683}},
+ porsche911_v3={grid={x={-3.575,-1.787,-0.000,1.787,3.575},y={0.000,1.542,3.084,4.626},z={-8.015,-6.542,-5.069,-3.597,-2.124,-0.651,0.822,2.294,3.767,5.240,6.712,8.185}},doors={L={x=-3.134,z=-2.783,z1=2.047,y0=0.669,y1=4.259},R={x=3.134,z=-2.783,z1=2.047,y0=0.669,y1=4.259}},exhaust={{-1.131,0.872,7.84},{1.131,0.872,7.84}},dims={front=-7.96,rear=8.14,width=7.05,height=4.58,axle=4.364,rad=1.216,track=2.692},lamps={h={2.43,2.32,-7.48},t={2.25,2.47,7.51}},steer={c={-1.189,2.734,-1.217},n={-0.0341,0.1566,0.9871},r=0.674}},
+ gclass_v3={grid={x={-3.833,-1.916,0.001,1.919,3.836},y={0.000,2.269,4.537,6.806},z={-8.106,-6.588,-5.069,-3.551,-2.033,-0.515,1.003,2.521,4.040,5.558,7.076,8.594}},doors={L={x=-3.363,z=-2.99,z1=1.077,y0=0.804,y1=6.287},R={x=3.365,z=-2.99,z1=1.077,y0=0.804,y1=6.287}},exhaust={{-3.358,1.108,2.619,-1.5708},{3.361,1.09,2.616,1.5708}},dims={front=-8.06,rear=8.54,width=7.57,height=6.76,axle=4.891,rad=1.462,track=2.717},lamps={h={2.41,3.60,-7.08},t={2.46,2.63,7.51}},steer={c={-1.433,4.398,-1.084},n={-0.0053,0.2844,0.9587},r=0.695}},
+ wraith_v3={grid={x={-3.696,-1.854,-0.012,1.830,3.672},y={0.000,1.874,3.747,5.621},z={-8.698,-6.998,-5.298,-3.598,-1.898,-0.198,1.502,3.202,4.902,6.602,8.302,10.002}},doors={L={x=-3.422,z=-3.695,z1=1.885,y0=0.764,y1=5.18},R={x=3.398,z=-3.695,z1=1.885,y0=0.764,y1=5.18}},exhaust={{-1.176,1.086,9.65},{1.176,1.086,9.65}},dims={front=-8.65,rear=9.95,width=7.27,height=5.57,axle=5.501,rad=1.389,track=2.799},lamps={h={2.14,2.71,-8.10},t={2.46,3.04,9.27}}},
+ taxi_t3={grid={x={-3.735,0.000,3.735},y={0.000,2.830,5.659},z={-8.747,-5.697,-2.647,0.403,3.453,6.503,9.553}},doors={L={x=-3.295,z=-3.464,z1=0.995,y0=0.64,y1=5.217},R={x=3.295,z=-3.464,z1=0.995,y0=0.64,y1=5.217}},exhaust={{-1.171,1.261,9.062},{1.171,1.261,9.062}},dims={front=-8.7,rear=9.5,width=7.37,height=5.61,axle=4.976,rad=1.163,track=2.789},lamps={h={2.47,2.40,-7.85},t={2.15,2.80,8.97}}},
+ corolla_t3={grid={x={-3.795,-0.000,3.795},y={0.000,2.564,5.127},z={-8.139,-5.455,-2.772,-0.089,2.595,5.278,7.961}},doors={L={x=-3.555,z=-3.202,z1=0.718,y0=0.626,y1=4.724},R={x=3.555,z=-3.202,z1=0.718,y0=0.626,y1=4.724}},exhaust={{-1.103,1.161,7.61},{1.103,1.161,7.61}},dims={front=-8.09,rear=7.91,width=7.49,height=5.08,axle=4.681,rad=1.138,track=2.626},lamps={h={2.28,2.57,-7.27},t={2.28,3.01,7.40}}},
+ sprinter_t3={grid={x={-3.672,-0.000,3.672},y={0.000,3.961,7.921},z={-8.658,-5.142,-1.625,1.892,5.408,8.925,12.442}},doors={L={x=-3.014,z=-4.101,z1=1.044,y0=0.621,y1=7.319},R={x=3.014,z=-4.101,z1=1.044,y0=0.621,y1=7.319}},exhaust={{-1.075,0.829,9.135},{1.075,0.829,9.135}},dims={front=-8.61,rear=9.439,width=7.24,height=7.87,axle=5.57,rad=1.13,track=2.56},lamps={h={2.35,2.93,-8.00},t={2.81,2.53,9.07}}},
+ eurovan_t3={grid={x={-4.376,0.007,4.389},y={0.000,4.120,8.241},z={-8.435,-5.501,-2.568,0.365,3.299,6.232,9.165}},doors={L={x=-3.484,z=-3.799,z1=0.488,y0=0.706,y1=7.617},R={x=3.497,z=-3.799,z1=0.488,y0=0.706,y1=7.617}},exhaust={{-1.234,1.49,8.774},{1.234,1.49,8.774}},dims={front=-8.38,rear=9.12,width=8.67,height=8.19,axle=5.467,rad=1.283,track=2.939},lamps={h={2.47,3.26,-7.75},t={2.21,2.74,8.97}}},
+ gourami_t3={grid={x={-3.462,0.000,3.462},y={0.000,2.422,4.843},z={-8.433,-5.416,-2.400,0.617,3.634,6.650,9.667}},doors={L={x=-3.16,z=-3.589,z1=0.821,y0=0.655,y1=4.455},R={x=3.161,z=-3.589,z1=0.821,y0=0.655,y1=4.455}},exhaust={{-1.124,1.135,9.32},{1.124,1.135,9.32}},dims={front=-8.38,rear=9.62,width=6.82,height=4.79,axle=5.137,rad=1.191,track=2.676},lamps={h={2.08,2.39,-8.16},t={2.36,2.74,9.00}}},
+ gclass_t3={grid={x={-3.833,0.001,3.836},y={0.000,3.403,6.806},z={-8.106,-5.322,-2.539,0.244,3.028,5.811,8.594}},doors={L={x=-3.363,z=-2.99,z1=1.077,y0=0.804,y1=6.287},R={x=3.365,z=-2.99,z1=1.077,y0=0.804,y1=6.287}},exhaust={{-3.358,1.108,2.619,-1.5708},{3.361,1.09,2.616,1.5708}},dims={front=-8.06,rear=8.54,width=7.57,height=6.76,axle=4.891,rad=1.462,track=2.717},lamps={h={2.38,3.55,-7.13},t={2.44,2.63,7.51}}},
+ police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-2.790,0.260,3.310,6.360,9.410}},doors={L={x=-3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189},R={x=3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189}},exhaust={{-1.154,1.244,8.943},{1.154,1.244,8.943}},dims={front=-8.84,rear=9.36,width=7.26,height=5.58,axle=4.901,rad=1.146,track=2.747},lamps={h={2.43,2.36,-7.75},t={2.11,2.76,8.83}}},
 }
 -- ===== Car bodies v3: one joint lattice per car; every skinned MeshPart carries its own Bones (children of the
 -- part, the documented way skinned meshes find their joints). A crash moves the joints through a crush field, so
@@ -9912,7 +9912,7 @@ function Flow.new(G,R,parent,net,userId)
     local function detach(a)
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
-        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil a.brakeLit=nil
+        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil a.brakeLit=nil a.placed=nil
         if a.obj and dents[a.obj] and dents[a.obj].dented then
             local rec=dents[a.obj]
             local skin=G.trafficBones and G.trafficBones[a.obj]
@@ -10066,6 +10066,7 @@ function Flow.new(G,R,parent,net,userId)
         local closePass,contact=0,false
         local px,pz=self.px or v.x,self.pz or v.z
         self.px,self.pz=v.x,v.z
+        self.turn=0 self.beat=((self.beat or 0)+1)%2
         for _,a in ipairs(self.cars) do
             local ax,az=a.x,a.z
             local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>990^2 and not a.obj
@@ -10145,7 +10146,17 @@ function Flow.new(G,R,parent,net,userId)
                     end
                 end
                 local rock=(a.spin or 0)*math.sin(skid*pi)*.05
-                a.obj:PivotTo(C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,rock))
+                -- R50: a waiting car is not moved again, and a car more than 170 studs away moves every other frame (half the
+                -- cost of the street on phones, not visible at that distance).
+                self.turn=((self.turn or 0)+1)%1048576
+                local fresh=a.placed~=a.obj
+                if fresh or dist<170^2 or (self.turn+(self.beat or 0))%2==0 then
+                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+rock
+                    if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
+                        a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
+                        a.obj:PivotTo(C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,rock))
+                    end
+                end
             end
         end
         if not self.test and not garage and self.time>self.send then
@@ -10324,6 +10335,14 @@ function Mixer.create(parent)
             play(KNOCK,.18+power*1.6,r*1.05)
         end
     end
+    -- A short two-note chime: a job accepted or paid.
+    function mix:chime()
+        if self.muted then return end
+        for i=0,1 do task.delay(i*.13,function()
+            local c=Instance.new("Sound") c.SoundId="rbxasset://sounds/electronicpingshort.wav" c.Volume=.5 c.PlaybackSpeed=1+.33*i
+            c.Parent=game:GetService("SoundService") c:Play() game:GetService("Debris"):AddItem(c,3)
+        end) end
+    end
     function mix:pop(n)
         for i=1,n do
             task.delay((i-1)*(.05+math.random()*.07),function()
@@ -10363,7 +10382,7 @@ function Mixer.create(parent)
             c.src.Volume=self.master*gain*w*(i==1 and 1.7 or 1.45)*(inside and .85 or 1)
             if not c.grit then
                 c.grit=Instance.new("DistortionSoundEffect") c.grit.Priority=3 c.grit.Parent=c.src
-                local comp=Instance.new("CompressorSoundEffect") comp.Threshold=-16 comp.Ratio=3 comp.Attack=.01 comp.Release=.12 comp.MakeupGain=4 comp.Priority=1 comp.Parent=c.src
+                local comp=Instance.new("CompressorSoundEffect") comp.Threshold=-16 comp.Ratio=3 comp.Attack=.01 comp.Release=.12 comp.GainMakeup=2 comp.Priority=1 comp.Parent=c.src
             end
             c.grit.Level=.06+.26*load*math.clamp(rpm,0,1)
             c.src.PlaybackSpeed=math.clamp(f/BANDS[i].f,.55,1.9)
@@ -10521,6 +10540,8 @@ function UI.create(G,player,input,R,palette,action)
     for i,k in ipairs({"effects","shake","distance","density","range","stats","soft"}) do
         switches[k]=btn(extra,(i-1)%2*191,math.floor((i-1)/2)*43,182,37,"",k,13)
     end
+    -- R50: authors of the licensed models (CC BY 4.0 asks for the credit to be shown)
+    btn(extra,191,129,182,37,"АВТОРЫ","credits",13)
     local atlas=frame(options,0,142,373,117,dark,.14,11)
     local map=frame(atlas,9,8,91,100,0x243543,.05,6)
     frame(map,27,9,38,18,0x3D6356,.1,3)
@@ -10566,6 +10587,7 @@ function UI.create(G,player,input,R,palette,action)
     btn(controls,247,0,122,45,"ГАРАЖ","garage",15)
     btn(controls,246,53,123,39,"ОСМОТР","inspect",14,glass)
     local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
+    local jobBtn=btn(controls,0,53,113,39,"РАБОТА","job",14,glass)
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center)
@@ -10675,16 +10697,52 @@ function UI.create(G,player,input,R,palette,action)
     frame(logo,0,63,302,4,glass)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
-    local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720}
+    local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
     ui.clock=time
     ui.mapClock=mapClock
+    local creditPanel
+    function ui:credits()
+        if creditPanel then creditPanel:Destroy() creditPanel=nil return end
+        local w,h=math.min(660,self.width-40),math.min(560,self.height-60)
+        creditPanel=frame(root,(self.width-w)/2,(self.height-h)/2,w,h,dark,.04,18)
+        creditPanel.ZIndex=60 creditPanel.Active=true
+        label(creditPanel,24,14,w-160,34,"АВТОРЫ МОДЕЛЕЙ И ЗВУКОВ",20,ice,nil,heavy).ZIndex=61
+        btn(creditPanel,w-134,14,112,36,"ЗАКРЫТЬ","credits",14).ZIndex=61
+        local list=base("ScrollingFrame",creditPanel,24,62,w-48,h-80,dark,1)
+        list.ZIndex=61 list.ScrollBarThickness=5 list.AutomaticCanvasSize=Enum.AutomaticSize.Y list.CanvasSize=UDim2.new()
+        local body=label(list,0,0,w-60,20,table.concat({
+            "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
+            "",
+            "МАШИНЫ",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe",
+            "",
+            "ГОРОД",
+            "DanielZhabotinsky — дома центра и таунхаусы",
+            "",
+            "СНАРЯЖЕНИЕ",
+            "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129",
+            "",
+            "ЗВУКИ",
+            "BigSoundBank (CC0), библиотека звуков Roblox",
+            "",
+            "Все марки, модели и номера машин в игре вымышлены.",
+        },"\n"),15,fg)
+        body.ZIndex=61 body.TextWrapped=true body.AutomaticSize=Enum.AutomaticSize.Y body.TextYAlignment=Enum.TextYAlignment.Top
+        body.Font=Enum.Font.Gotham
+    end
+    function ui:job(on)
+        jobBtn.Text=on and "ОТМЕНА" or "РАБОТА"
+        jobBtn.TextColor3=on and color(0xFFB86B) or color(0xF1F5FB)
+    end
     function ui:lamps(on)
         lampBtn.Text=on and "ФАРЫ  ●" or "ФАРЫ  ○"
         lampBtn.TextColor3=on and color(0xFFE9B0) or color(0xF1F5FB)
     end
     function ui:layout(w,h)
-        if self.w==w and self.h==h or w<2 or h<2 then return end
-        self.w,self.h=w,h
+        -- R50: the screen can report 1x1 for the first moments on a phone; until it is known the 1280x720 defaults above
+        -- are used (without them the first picture failed and the whole game stayed on the loading screen).
+        if self.laid and self.w==w and self.h==h or w<2 or h<2 then return end
+        self.w,self.h,self.laid=w,h,true
         local vert=w/h<1.17
         local factor=math.min(w/(vert and 680 or 1240),h/(vert and 1160 or 736))
         local W,H=w/factor,h/factor
@@ -10751,6 +10809,7 @@ function UI.create(G,player,input,R,palette,action)
     end
     function ui:visit(activeVisit) gui.Enabled=not activeVisit table.clear(active) end
     function ui:showMenu(show)
+        if creditPanel then creditPanel:Destroy() creditPanel=nil end
         garage.Visible,hud.Visible=show,not show
         banner.Visible=false
         table.clear(active)
@@ -10764,7 +10823,7 @@ function UI.create(G,player,input,R,palette,action)
         title.TextSize=#title.Text>9 and 37 or 43
         engine.Text=s.owned==false and string.format("%s     •     $%s",s.kind,tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or s.kind
         if startButton then startButton.Text=s.owned==false and string.format("КУПИТЬ  $%s",tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or "ВЫЕХАТЬ    →" end
-        number.Text=string.format("ГАРАЖ     /     %02d    —    07",id)
+        number.Text=string.format("ГАРАЖ     /     %02d    —    %02d",id,G.garageCount or 6)
         local vals={s.top/330,s.accel/55,s.grip/1.2}
         local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
         for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
@@ -10913,7 +10972,8 @@ function UI.create(G,player,input,R,palette,action)
         needle.Position=U(103+math.sin(math.rad(deg))*90,103-math.cos(math.rad(deg))*90)
         for i,b in ipairs(revs) do b.BackgroundTransparency=i<=rpm*64+1 and 0 or i>55 and .31 or .63 end
         if now>self.toastUntil then banner.Visible=false end
-        local gate=trial.active and trial.gates[trial.next] or nil
+        local job=trial.job
+        local gate=trial.active and trial.gates[trial.next] or job or nil
         local dist=gate and math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2) or 0
         bench.Visible=trial.bench==true and math.abs(v.speed)<=.5
         event.Visible=not bench.Visible
@@ -10926,13 +10986,18 @@ function UI.create(G,player,input,R,palette,action)
             event.Text=v.crashComplete and "ОСМОТР ПОВРЕЖДЕНИЙ" or "КРАШ-ТЕСТ"
             goal.Text=v.crashComplete and "РЕМОНТ   /   ПОВТОРИТЬ" or "ДЕРЖИТЕ ГАЗ  •  ПРЯМО"
         elseif gate then
-            event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates
-            local bearing=math.atan2(gate.x-v.x,v.z-gate.z)-v.yaw
+            if job then
+                local left=job.ends and math.max(0,job.ends-os.clock())
+                event.Text=job.title..(left and string.format("     %d:%02d",math.floor(left/60),math.floor(left%60)) or "")
+                event.TextColor3=color(left and left<12 and 0xFF6A4D or 0x9FE0FF)
+            else event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates event.TextColor3=color(ice) end
+            local bearing=math.atan2((gate.tx or gate.x)-v.x,v.z-(gate.tz or gate.z))-v.yaw
             local angle=math.atan2(math.sin(bearing),math.cos(bearing))
             local arrow=math.abs(angle)>2.24 and "РАЗВОРОТ" or angle<-.38 and "←  ВЛЕВО" or angle>.38 and "ВПРАВО  →" or "↑  ПРЯМО"
-            goal.Text=arrow.."     "..math.floor(dist*.28).." М"
+            if job and dist<30 then arrow="ОСТАНОВИТЕСЬ" end
+            goal.Text=arrow.."     "..math.floor(dist*.28).." М"..(job and "     $"..job.pay or "")
         else
-            event.Text=string.format("%06d   ОЧКОВ",math.floor(score))
+            event.Text=string.format("%06d   ОЧКОВ",math.floor(score)) event.TextColor3=color(ice)
             goal.Text=string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
         end
         hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ГАРАЖ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ГАРАЖ"
@@ -11972,10 +12037,10 @@ end
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",82808789912707},{"e46_v3",125032245747077},{"challenger_v3",90056738625731},{"porsche911_v3",87601310858490},
-    {"gclass_v3",99758959516993},{"wraith_v3",115714323757244},
-    {"taxi_t3",81220381826467},{"corolla_t3",86835986108876},{"gourami_t3",94683126914813},{"gclass_t3",131174889351227},
-    {"sprinter_t3",110842890476022},{"eurovan_t3",111644653290878},{"police_t3",83238886752276},
+    {"civic_v3",80890139694048},{"e46_v3",70943933809063},{"challenger_v3",126015630068447},{"porsche911_v3",85666716531930},
+    {"gclass_v3",139616708712844},{"wraith_v3",85360174379758},
+    {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",86770054036381},
+    {"sprinter_t3",98196564356448},{"eurovan_t3",91405991499158},{"police_t3",134256585218353},
     -- real weapon meshes (tools/gunprep.py)
     {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
     {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
@@ -12889,6 +12954,102 @@ footRemote.OnServerEvent:Connect(function(p,op,arg)
 
     end
 end)
+-- R50: courier and taxi work. The server picks the addresses, follows the car's reported position and pays; the client
+-- only shows the marker, so a job cannot be finished without actually getting there (and not faster than a car can drive).
+do
+    local jobsRemote=Instance.new("RemoteEvent") jobsRemote.Name="Jobs" jobsRemote.Parent=store
+    local stops,active,streak,askedAt={},{},{},{}
+    for _,e in ipairs(R.links) do
+        if not e.bridge then
+            local n=math.max(0,math.floor((e.len-200)/170))
+            for i=0,n do
+                local s=100+(e.len-200)*(n>0 and i/n or .5)
+                local off=((e.curb or e.w)-5)*(i%2==0 and 1 or -1)
+                local x,z=e.a.x+e.dx*s-e.dz*off,e.a.z+e.dz*s+e.dx*off
+                local clear=true
+                for _,o in ipairs(R.edges) do
+                    if o~=e then
+                        local t=math.clamp((x-o.a.x)*o.dx+(z-o.a.z)*o.dz,0,o.len)
+                        if (o.a.x+o.dx*t-x)^2+(o.a.z+o.dz*t-z)^2<((o.curb or o.w)+22)^2 then clear=false break end
+                    end
+                end
+                if clear then stops[#stops+1]={x=x,y=e.a.y+s*(e.grade or 0),z=z,name=e.zone or "MIDTOWN"} end
+            end
+        end
+    end
+    local KIND={
+        {"taxi","ПАССАЖИР ЖДЁТ","ВЕЗЁМ ПАССАЖИРА"},{"food","ЗАБРАТЬ ПИЦЦУ","ДОСТАВИТЬ ПИЦЦУ"},{"parcel","ЗАБРАТЬ ПОСЫЛКУ","ДОСТАВИТЬ ПОСЫЛКУ"},
+        {"flowers","ЗАБРАТЬ БУКЕТ","ДОСТАВИТЬ БУКЕТ"},{"taxi","ПАССАЖИР СПЕШИТ","ВЕЗЁМ ПАССАЖИРА"},
+    }
+    local function pick(x,z,near,far)
+        for _=1,60 do
+            local q=stops[math.random(#stops)]
+            local d=math.abs(q.x-x)+math.abs(q.z-z)
+            if d>=near and d<=far then return q,d end
+        end
+        local best,bd=nil,1e9
+        for _,q in ipairs(stops) do
+            local d=math.abs(q.x-x)+math.abs(q.z-z)
+            if d>=near and d<bd then best,bd=q,d end
+        end
+        return best,bd
+    end
+    local function show(p,j)
+        local at=j.stage==1 and j.from or j.to
+        jobsRemote:FireClient(p,"stage",{stage=j.stage,x=at.x,y=at.y,z=at.z,street=at.name,title=KIND[j.kind][j.stage==1 and 2 or 3],pay=j.pay,left=j.stage==2 and j.limit or nil})
+    end
+    local function stop(p,why)
+        if active[p] then active[p]=nil jobsRemote:FireClient(p,"end",why) end
+    end
+    jobsRemote.OnServerEvent:Connect(function(p,op)
+        local now=os.clock()
+        if op=="stop" then streak[p]=nil stop(p,"cancel") return end
+        if op~="start" or active[p] or now-(askedAt[p] or -9)<1.5 then return end
+        askedAt[p]=now
+        local car=carAt[p]
+        if not car or p:GetAttribute("OnFoot") or #stops<2 then return end
+        local from=pick(car.X,car.Z,220,900)
+        local to,d=nil,0
+        if from then to,d=pick(from.x,from.z,800,2900) end
+        if not to then return end
+        -- $ by distance; delivering quickly and doing several jobs in a row pays more
+        local j={kind=math.random(#KIND),stage=1,from=from,to=to,dist=d,pay=math.floor((500+d*.55)*(1+.1*math.min(5,streak[p] or 0))/10)*10,limit=math.floor(28+d/38),t0=now}
+        active[p]=j show(p,j)
+    end)
+    local lastAt={}
+    Players.PlayerRemoving:Connect(function(p) active[p]=nil streak[p]=nil askedAt[p]=nil lastAt[p]=nil end)
+    task.spawn(function()
+        while true do
+            task.wait(.4)
+            for p,j in pairs(active) do
+                local car=carAt[p]
+                local now=os.clock()
+                if not p.Parent then active[p]=nil
+                elseif j.stage==1 and now-j.t0>420 then stop(p,"late")
+                elseif j.stage==2 and now-j.t0>j.limit then streak[p]=nil stop(p,"late")
+                elseif car then
+                    local at=j.stage==1 and j.from or j.to
+                    local before=lastAt[p]
+                    lastAt[p]=car
+                    local halted=before and (before-car).Magnitude<4
+                    if halted and (car.X-at.x)^2+(car.Z-at.z)^2<26^2 then
+                        if j.stage==1 then
+                            j.stage=2 j.t0=now show(p,j)
+                        elseif now-j.t0<j.dist/260 then stop(p,"cancel") -- faster than any car: not a delivery
+                        else
+                            local quick=math.clamp(1-(now-j.t0)/j.limit,0,1)
+                            local pay=math.floor(j.pay*(1+.6*quick)/10+.5)*10
+                            streak[p]=(streak[p] or 0)+1
+                            active[p]=nil
+                            Economy.add(p,pay,"job")
+                            jobsRemote:FireClient(p,"paid",{pay=pay,streak=streak[p]})
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
 function Atelier.launch(p,c,w,origin,dir,params)
     local pos=origin local v=dir*w.arc
     if w.arc==68 then v+=Vector3.new(0,20,0) end
@@ -13900,6 +14061,7 @@ local R=module("Region")
 local D=module("Dynamics")
 local Motors=module("Motors")
 G.motors=Motors
+G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden then G.garageCount+=1 end end
 local Cars=module("Coachwork")
 local UI=module("Display")
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
@@ -14195,7 +14357,7 @@ local function prefs()
 end
 local button=Enum.KeyCode
 local keyboard={
-    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.M]="audio",
+    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.J]="job",[button.M]="audio",
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
@@ -14576,6 +14738,7 @@ local function startPoint()
 end
 local function toGarage()
     if damageUi then damageUi(nil) end
+    if G.job and G.work then G.work() end
     garage=true
     flow.test=false
     drag=nil
@@ -14616,6 +14779,17 @@ local function launch(bench)
         testRig()
     end
     ui:message(bench and "ГАЗ — СТЕНА   •   УДАР — СТЕНД" or timed and "ГАЗ   •   СТАРТ ТАЙМЕРА" or R.places[flow.dest].title,2.22,now)
+    -- R50: three short hints on the first trip of the session.
+    if not bench and not timed and not G.tipped then
+        G.tipped=true
+        task.spawn(function()
+            for _,tip in ipairs({{5,"ДЕНЬГИ   •   КНОПКА «РАБОТА»"},{24,"СТОП И «ВЫЙТИ»   •   ГОРОД ПЕШКОМ"},{26,"РАЗБИЛИ?   •   КНОПКА «РЕМОНТ»"}}) do
+                task.wait(tip[1])
+                if garage or trial.active or trial.bench then return end
+                ui:message(tip[2],4,now)
+            end
+        end)
+    end
     drag=nil
 end
 local function recover()
@@ -14692,6 +14866,7 @@ command=function(key)
         elseif key=="distance" then G[key]=G[key]%3+1 save()
         elseif key=="tune" then G.tune=not G.tune
         elseif key=="stats" then ui:meter()
+        elseif key=="credits" then ui:credits() return
         elseif key=="sense" then flow.sense=(flow.sense or 2)%3+1
         elseif key=="prev" or key=="next" then
             local step=key=="next" and 1 or -1
@@ -14717,6 +14892,7 @@ command=function(key)
         elseif key=="traffic" then flow.enabled=not flow.enabled end
     elseif key=="stats" then ui:meter()
     elseif key=="garage" then toGarage()
+    elseif key=="job" then if G.work then G.work() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
         ui:message(G.lampChoice and "ФАРЫ ВКЛЮЧЕНЫ" or "ФАРЫ ВЫКЛЮЧЕНЫ",1.1,now)
@@ -14972,20 +15148,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R49b" versionTag.Parent=hud
-task.spawn(function()
-    -- Body diagnostics in the corner: which car kit loaded and how many of its skinned parts carry bones.
-    while versionTag.Parent do
-        local kit=rig and rig.kit
-        local skin=rig and rig.skin
-        local s="NYD R49b"
-        if kit and kit.v3 then s=s..string.format(" • кузов %s %d/%d • кости %d",kit.name,kit.boned,kit.skinned,skin and #(skin.bones or {}) or 0)
-        elseif kit then s=s.." • кузов "..tostring(kit.name)
-        else s=s.." • кузов загружается" end
-        versionTag.Text=s
-        task.wait(2)
-    end
-end)
+versionTag.Text="NYD R50" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -15524,6 +15687,47 @@ local function waypoint(px,pz,tx,tz)
         return best and best.x or tx,tz
     end
 end
+street.waypoint=waypoint
+-- R50: courier / taxi work: button РАБОТА (or J). The server gives the address and pays.
+task.spawn(function()
+    local jobs=root:WaitForChild("Jobs",30)
+    if not jobs then return end
+    local marker=Instance.new("Folder") marker.Name="NYDJob"
+    local function tube(size,trans)
+        local p=Instance.new("Part") p.Shape=Enum.PartType.Cylinder p.Size=size p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,190,70)
+        p.Transparency=trans p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=marker
+        return p
+    end
+    local ring,core,column=tube(Vector3.new(.16,24,24),.45),tube(Vector3.new(.2,20,20),.8),tube(Vector3.new(90,2.6,2.6),.72)
+    local function clear() G.job=nil trial.job=nil marker.Parent=nil ui:job(false) end
+    function G.work()
+        if G.job then jobs:FireServer("stop") clear() ui:message("РАБОТА ОТМЕНЕНА",1.4,now)
+        elseif not trial.active and not trial.bench and not garage then jobs:FireServer("start") end
+    end
+    jobs.OnClientEvent:Connect(function(op,d)
+        if op=="stage" and type(d)=="table" then
+            local j={x=d.x,y=d.y,z=d.z,tx=d.x,tz=d.z,title=d.title,street=d.street,pay=d.pay,stage=d.stage,ends=d.left and os.clock()+d.left or nil}
+            G.job=j
+            local flat=CFrame.new(d.x,d.y+.12,d.z)*CFrame.Angles(0,0,math.pi/2)
+            ring.CFrame=flat core.CFrame=flat*CFrame.new(.05,0,0) column.CFrame=CFrame.new(d.x,d.y+45,d.z)*CFrame.Angles(0,0,math.pi/2)
+            local col=d.stage==1 and Color3.fromRGB(90,205,255) or Color3.fromRGB(255,190,70)
+            ring.Color=col core.Color=col column.Color=col
+            j.pulse=function(t) column.Transparency=.72+.12*math.sin(t*3) ring.Transparency=.42+.14*math.sin(t*3) end
+            marker.Parent=workspace
+            ui:job(true)
+            ui:message(d.title.."   •   "..d.street,2.6,now)
+            if d.stage==2 then mix:chime() end
+        elseif op=="paid" and type(d)=="table" then
+            clear() mix:chime()
+            ui:message("ОПЛАТА  +"..money(d.pay)..(d.streak and d.streak>1 and "   •   СЕРИЯ ×"..d.streak or ""),3.2,now)
+            -- the next order comes by itself while you keep working
+            task.delay(4,function() if not G.job and not garage and not trial.active and street.on~=true then jobs:FireServer("start") end end)
+        elseif op=="end" then
+            clear()
+            if d=="late" then ui:message("ВРЕМЯ ВЫШЛО   •   ЗАКАЗ ОТМЕНЁН",2.4,now) end
+        end
+    end)
+end)
 local copSpec=setmetatable({top=300,accel=50,grip=1.08},{__index=Motors[3]})
 local function spawnCop(tx,tz)
     local best,bd=nil,0
@@ -16236,6 +16440,12 @@ local function render(delta)
         elseif near>0 and not contact then
             score=score+85
             ui:message("ВПРИТИРКУ    +85",.72,now)
+        end
+        trial.job=not trial.active and not trial.bench and G.job or nil
+        if trial.job then
+            local j=trial.job
+            j.tx,j.tz=street.waypoint(v.x,v.z,j.x,j.z)
+            if j.pulse then j.pulse(os.clock()) end
         end
         ui:update(v,spec,trial,score,now,dt)
         if damageUi then damageUi(v,rig.skin,now) end

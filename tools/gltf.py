@@ -43,6 +43,8 @@ def prims(path):
             v=acc(j,b,p['attributes']['POSITION']).astype(np.float64)
             v=(np.c_[v,np.ones(len(v))]@M.T)[:,:3]
             f=acc(j,b,p['indices']).reshape(-1,3).astype(np.int64) if 'indices' in p else np.arange(len(v)).reshape(-1,3)
+            f=f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])]
+            if len(f)==0: continue      # a part emptied by tools/debadge.py
             m=p.get('material'); mname=j['materials'][m].get('name','') if m is not None else ''
             out.append({'node':n,'names':names,'mesh':mesh.get('name',''),'prim':pi,'v':v,'f':f,'mat':m,'matname':mname,'M':M,'p':p})
     return j,b,out

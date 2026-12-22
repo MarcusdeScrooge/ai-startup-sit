@@ -14,8 +14,10 @@ Models were optimised (textures reduced, meshes split for Roblox); no endorsemen
 - "( FREE ) Dodge Challenger SRT" by SDC PERFORMANCE — https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa (до R47)
 - "2015 - Porsche 911 Carrera S | Mid-Poly" by chiwei2333 — https://sketchfab.com/3d-models/4cef7c1e22ab40fd937507eae9a62cd8
 
-In game the player cars carry fictional names: KANZO TYPE-R (Civic model), BRAUNHOF E9 M (M3 model), RAMPART SRV 6.2 (Challenger model),
-ZUFFEN 9S (911 model). Traffic uses the Taxi NYC 1980 and Gourami bodies. Brand names belong to their owners; no endorsement is implied.
+In game the player cars carry fictional names: VOLARYN COAST 16 (Civic model), TARVELL CIRRUS GTR (M3 GTR model), DUSKETT FURY 62 (Demon model),
+AUREVIK VÉLOCE 30 (911 model), VALKERN GELÄNDE 63 (G63 model), ALDERMONT SILVER SHADE (Wraith model). Since R50 all makers' badges, lettering and
+plates are removed from the geometry and textures (tools/debadge.py) and replaced by the game's own names and plates. The authors are also credited in the
+game: garage > НАСТРОЙКИ > АВТОРЫ. Traffic uses the Taxi NYC 1980 and Gourami bodies. Brand names belong to their owners; no endorsement is implied.
 
 Sound recordings: BigSoundBank.com (CC0 1.0) — AC Cobra engine, Aston Martin acceleration, car engine revs, damaged muffler,
 screeching tires, sheet steel, filing cabinet, iron bar, grinding gate, glass burst, broken glass, mirror, chain, car doors.
@@ -46,3 +48,7 @@ Cars R41 (Sketchfab, CC BY 4.0; rebuilt without badges into game bodies by tools
 - "2001 Crown Victoria Police Interceptor Game Prop" by haoliu95 — https://sketchfab.com/3d-models/9f30d360cee343efb5a441978ddb57bd (police cruiser)
 - "Mercedes Benz Sprinter 2006" by Max-7215 — https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73 (cargo van)
 - "European Delivery Van" by evan.hiltz — https://sketchfab.com/3d-models/0b2f1ad95a79419f9a092420024d329c (box van)
+
+Provenance note (R50): part names inside three source files point to other games' or mod files, so the uploader's right to license them is doubtful:
+"BMW M3 Need for speed Most Wanted" (KIT00_BODY_A… — names used by the Need for Speed series), "Dodge Demon SRT" and "Mersedes-Benz G63 AMG" by BlackSnow02
+(bonnet_ok, bump_rear_ok, movsteer, wheel_rf — GTA mod naming; gavril_v8 — BeamNG). Replace them before a wide public launch or accept the risk knowingly.

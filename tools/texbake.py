@@ -232,6 +232,8 @@ def apply(meshes, src, S=1024, textured=lambda name: True):
         img = src.mats[d['mat']]['img']; H, W = img.shape[:2]
         d['bw'] = (d['hi'][0] - d['lo'][0]) * W; d['bh'] = (d['hi'][1] - d['lo'][1]) * H
         d['dens'] = np.sqrt(max(d['auv'] * W * H, 1e-9) / max(d['a3'], 1e-9))
+    for d in islands.values():
+        if src.mats[d['mat']]['name'].startswith('NYD_X'): d['wt'] = 3.   # number plates stay readable
     keys = list(islands)
 
     def sizes(D):
