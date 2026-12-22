@@ -9486,7 +9486,7 @@ function UI.create(G,player,input,R,palette,action)
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center)
-    local mapClock=label(map,0,172,200,22,"",14,ice,center)
+    local mapClock=label(map,0,154,200,22,"",14,ice,center)
     mapClock.ZIndex=5
     local playerIcon=label(map,83,93,34,33,"▲",23,fg,center)
     playerIcon.ZIndex=4
@@ -11005,13 +11005,13 @@ function Life.client(c)
     act.Visible=false act2.Visible=false
     local count=text(base,0,0,600,120,"",92,paper,mid,Enum.Font.GothamBlack) count.TextStrokeTransparency=.4 count.Visible=false
     -- stolen car
-    local hotBox=box(base,0,0,262,128,0x1A1013,.1,14)
+    local hotBox=box(base,0,0,248,128,0x1A1013,.1,14)
     local edge=box(hotBox,0,10,5,108,0xFF5247,0,3)
     text(hotBox,16,7,190,20,"МАШИНА В УГОНЕ",14,0xFF7D6B,nil,Enum.Font.GothamBlack)
-    button(hotBox,226,7,28,24,"?",14,line,paper,function() L.rules() end)
-    local hotName=text(hotBox,16,28,232,20,"",15,paper)
-    local hotSteps={} for i=1,3 do hotSteps[i]=text(hotBox,16,29+i*19,240,18,"",13,dim) end
-    local hotPay=text(hotBox,16,106,240,18,"",13,0xFFD98A,nil,Enum.Font.GothamBlack)
+    button(hotBox,212,7,28,24,"?",14,line,paper,function() L.rules() end)
+    local hotName=text(hotBox,16,28,226,20,"",14,paper)
+    local hotSteps={} for i=1,3 do hotSteps[i]=text(hotBox,16,29+i*19,226,18,"",13,dim) end
+    local hotPay=text(hotBox,16,106,226,18,"",13,0xFFD98A,nil,Enum.Font.GothamBlack)
     hotBox.Visible=false
     local toast=box(base,0,0,560,58,ink,.12,16) toast.Visible=false
     local toastText=text(toast,10,0,540,58,"",19,paper,mid,Enum.Font.GothamBlack) toastText.TextWrapped=true
@@ -11620,11 +11620,11 @@ function Life.client(c)
         local vert=vp.X/vp.Y<1.17
         local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
         scale.Scale=f W,H=vp.X/f,vp.Y/f base.Size=UDim2.fromOffset(W,H)
-        chip.Position=UDim2.fromOffset((W-360)/2,vert and 74 or 14)
+        chip.Position=UDim2.fromOffset(vert and W-372 or (W-360)/2,vert and 58 or 14)
         act.Position=UDim2.fromOffset((W-430)/2,H-(vert and 480 or 176)) act2.Position=UDim2.fromOffset((W-430)/2,H-(vert and 410 or 106))
         count.Position=UDim2.fromOffset((W-600)/2,H*.3)
         toast.Position=UDim2.fromOffset((W-560)/2,vert and 350 or 206)
-        hotBox.Position=UDim2.fromOffset(vert and 20 or 212,vert and 128 or 92)
+        hotBox.Position=UDim2.fromOffset(vert and 27 or 204,vert and 330 or 92)
         L.close()
     end
     local slow,hotAt=0,0
@@ -17277,9 +17277,9 @@ do
       VIEW=vw[2] frames(5)
       L.go(R.extra[3],true) shot(vw[1].."_drive")
       L.open() L.pick(R.extra[1]) shot(vw[1].."_map") L.close() L.go(nil)
-      call("Foot","hijack",Vector3.new(v.x,v.y,v.z),35) player:SetAttribute("OnFoot",true) wait_(.2) call("Foot","hijack",Vector3.new(v.x,v.y,v.z),35)
-      wait_(1) shot(vw[1].."_hot") L.rules() shot(vw[1].."_rules") L.rules() player:SetAttribute("Wanted",0)
-      local s for _,q in ipairs(R.extra) do if q.id=="shop1" then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0}) v.speed=0 wait_(1) shot(vw[1].."_shop")
+      v.speed=0 wait_(.5) footAction() wait_(1) near(Vector3.new(v.x+5,v.y,v.z)) wait_(.2) index=35 spawn() place({x=v.x,y=0,z=v.z,yaw=v.yaw}) footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
+      wait_(1.5) report("hot",L.hot~=nil,"on foot",street.on) shot(vw[1].."_hot") L.rules() shot(vw[1].."_rules") L.rules() player:SetAttribute("Wanted",0)
+      local s for _,q in ipairs(R.extra) do if q.id=="shop1" then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0}) v.speed=0 wait_(1.4) if L.action then L.action() end wait_(3) shot(vw[1].."_shop")
       footAction() wait_(1) shot(vw[1].."_foot") footAction() wait_(1)
     end
   end)
