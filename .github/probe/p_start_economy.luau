@@ -1,4 +1,4 @@
-local PART={garage=true,start=true,crashes=true}
+local PART={start=true,economy=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -10923,6 +10923,17 @@ function Economy.spend(p,amount,reason)
     if not pr or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
     return Economy.add(p,-amount,reason)
 end
+-- R51: a big purchase from a door or a price board takes two presses (one stray tap used to spend everything). True when
+-- there is nothing to ask: already owned, free, not enough money, or the second press within nine seconds.
+local asked=setmetatable({},{__mode="k"})
+function Economy.sure(p,id)
+    local pr,price=profile[p],PRICES[id] or 0
+    if not pr or pr.owned[id] or price<=0 or pr.cash<price then return true end
+    local a=asked[p]
+    if a and a.id==id and os.clock()-a.t<9 then asked[p]=nil return true end
+    asked[p]={id=id,t=os.clock()}
+    return false
+end
 function Economy.buy(p,id)
     local pr=profile[p]
     local price=PRICES[id]
@@ -12079,6 +12090,7 @@ local function buildFlat(cfg)
             local pr=profile[p]
             if not pr then return end
             if pr.owned[cfg.id] then note(p,cfg.title.."  •  УЖЕ ВАША") return end
+            if not Economy.sure(p,cfg.id) then note(p,cfg.title.."  •  "..priceText.."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
             local result=Economy.buy(p,cfg.id)
             if result=="cash" then note(p,cfg.title.." СТОИТ "..priceText.."  •  НЕ ХВАТАЕТ ДЕНЕГ") return end
             if result==true then note(p,cfg.title.."  •  КУПЛЕНО  •  ДОБРО ПОЖАЛОВАТЬ ДОМОЙ") end
@@ -12415,6 +12427,7 @@ do
             if not pr2 then return end
             local owned=(PRICES[s.id] or 0)==0 or pr2.owned[s.id]
             if not owned then
+                if not Economy.sure(p,s.id) then note(p,(s.title or s.name).."  •  "..price.."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
                 local res=Economy.buy(p,s.id)
                 if res==true then note(p,"КУПЛЕНО: "..(s.title or s.name).." "..(s.series or "").."  •  ещё раз — выехать")
                 elseif res=="cash" then note(p,"НЕ ХВАТАЕТ ДЕНЕГ: нужно "..price)
@@ -15519,7 +15532,8 @@ do
       if at then
         near(at+Vector3.new(2,0,2)) tried+=1
         local ok,e=pcall(function() task.spawn(f,me) end) if not ok then note("PROMPT "..prompt.ActionText.." "..tostring(e)) end
-        wait_(.3)
+        wait_(.25)
+        if string.find(prompt.ObjectText or "","%$") or string.find(prompt.ActionText or "","Купить") then pcall(function() task.spawn(f,me) end) wait_(.2) end
       end
       if os.clock()-T0>170 then report("prompt time limit") break end
     end
