@@ -1,4 +1,4 @@
-local PART={race=true,cops=true}
+local PART={ui=true,phone=true}
 
 
 local REAL=game
@@ -18576,7 +18576,7 @@ walk(c,d+1) end end
 end
 index=1 spawn() place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi}) H.profile[me].cash=23503 player:SetAttribute("Cash",23503) L.taught=true
 local function shot(name) frames(4) wait_(.4) for _,g in ipairs(pg:GetChildren()) do if g:IsA("ScreenGui") and g.Enabled then walk(g,g.DisplayOrder*100) end end flush(name) end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}}) do
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}}) do if not PART or not (PART.land or PART.phone or PART.port) or PART[vw[1]] then
 VIEW=vw[2] frames(5) G.placeExit()
 if G.radio then G.radio.tune(module("Radio").stations[2]) wait_(.8) end
 L.go(R.extra[3],true) shot(vw[1].."_drive")
@@ -18589,7 +18589,7 @@ v.speed=0 wait_(.5) footAction() wait_(1) near(Vector3.new(v.x+5,v.y,v.z)) wait_
 wait_(1.5) report("hot",L.hot~=nil,"on foot",street.on) shot(vw[1].."_hot") L.rules() shot(vw[1].."_rules") L.rules() player:SetAttribute("Wanted",0)
 local s for _,q in ipairs(R.extra) do if q.id=="shop1" then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0}) v.speed=0 wait_(1.4) if L.action then L.action() end wait_(3) shot(vw[1].."_shop")
 footAction() wait_(1) shot(vw[1].."_foot") footAction() wait_(1)
-end
+end end
 end)
 guard("shine",function()
 index=1 for i,m in ipairs(Motors) do if m.name=="SABA" then index=i end end spawn()
