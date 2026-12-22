@@ -1,11 +1,11 @@
 import sys
 D='/home/claude/play/'; R='/home/claude/r41/'
 rd=lambda p:open(p).read()
-MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller']
+MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller','Life','Hustle','Shine']
 def modules():
     o='local MODS={}\n'
     for m in MODS:
-        o+=f'MODS.{m}=function(game,script,require) return (function()\n{bridge(rd(R+m+".lua")) if m in ("Cops","Teller","Peds") else rd(R+m+".lua")}\nend)() end\n'
+        o+=f'MODS.{m}=function(game,script,require) return (function()\n{bridge(rd(R+m+".lua")) if m in ("Cops","Teller","Peds","Hustle") else rd(R+m+".lua").replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Life","Shine") else rd(R+m+".lua")}\nend)() end\n'
     o+='''local function requirer(g)
   local cache={}
   local function req(m)
@@ -36,7 +36,7 @@ out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv
 out+='print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
 out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.MidtownService',mid,'mOK','mErr')
 out+='print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))\n'
-out+='local waited=0 repeat task.wait(.5) waited+=.5 local s=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") until (s and #s:GetChildren()>=32) or waited>40\nprint("assets after",waited)\n'
+out+='local waited=0 repeat task.wait(.5) waited+=.5 local s=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") until (s and s:GetAttribute("Ready")) or waited>60\nprint("assets after",waited)\n'
 out+=rd(D+'mid.luau')
 out+=scope('ClientGame','REAL:GetService("StarterPlayer").StarterPlayerScripts.Client',cli+'\n'+test,'clientOK','clientErr')
 out+='print("CLIENT",clientOK,clientErr and tostring(clientErr):sub(1,900))\n'

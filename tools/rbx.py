@@ -24,6 +24,14 @@ def put(x,name,src):
             a=m.start(2)+s.start(2); b=m.start(2)+s.end(2)
             return x[:a]+new+x[b:]
     raise KeyError(name)
+def add(x,name,src,sibling='Motors'):
+    """a new ModuleScript next to an existing one"""
+    assert ']]>' not in src
+    for m,n,s in items(x):
+        if n==sibling:
+            item='<Item class="ModuleScript" referent="NYD_%s">\n        <Properties>\n          <string name="Name">%s</string>\n          <ProtectedString name="Source"><![CDATA[%s]]></ProtectedString>\n        </Properties>\n      </Item>\n      '%(name,name,src)
+            return x[:m.start()]+item+x[m.start():]
+    raise KeyError(sibling)
 if __name__=='__main__':
     cmd,f=sys.argv[1],sys.argv[2]
     x=open(f,encoding='utf-8').read()

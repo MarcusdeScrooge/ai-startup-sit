@@ -92,3 +92,10 @@ SPEC.update(
     conquer89=dict(drop=[NP, r'Carbadges'], plate_from=NP, num='CNQ 089'),
     sportcoupe=dict(text=[(1, 'MIRAVO', 0, 2.6, .13)], plate=[(1, (0, 1.74, 2.06, .68))], num='MR 3800'),
     ironvale69=dict(text=[(1, 'IRONVALE', 0, 2.68, .1, dict(gap=2.6))], plate=[(1, (0, 2.04, 2.54, .55))], num='IV 1969'))
+
+# R52
+for _n,_num in dict(alamo78='ALM 078',carter98='CRT 098',illinois90='ILN 090',murphy92='MRP 092',kiri94='KIR 094',sialia68='SIA 068',trinity03='TRN 003',saba95='SBA V12',phoenix71='PHX 455',asti89='AST 089',
+   tozzo98='TZ 0098',kiri94r='KR 0094',rod33='ROD 033',canyon75='CNY 075',negot80='NGT 080',chapman73='CHP 073',ace11='ACE 011',shvantrav='SHV 092',illtaxi90='7T90 NY',murphy97='PD 0197',shvanamb='EMS 092',lct95='LCT 3000').items():
+    SPEC[_n]=dict(drop=[NP,r'Carbadges'],plate_from=NP,num=_num)
+SPEC['zhiga07']=dict(num='ZHG 07 RU')
+SPEC['negot80']['rear_plate_only']=True

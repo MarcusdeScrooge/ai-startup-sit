@@ -4,7 +4,7 @@ local rootMock=proxy(realRoot,{WaitForChild=pick,FindFirstChild=pick})
 local RSMock=proxy(REAL:GetService("ReplicatedStorage"),{WaitForChild=function(_,n,t) if n=="Apex" then return rootMock end return REAL:GetService("ReplicatedStorage"):WaitForChild(n,t or 30) end,
   FindFirstChild=function(_,n) if n=="Apex" then return rootMock end return REAL:GetService("ReplicatedStorage"):FindFirstChild(n) end})
 local keys={}
-local Input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),WindowFocused=signal(),TouchStarted=signal(),TouchMoved=signal(),TouchEnded=signal(),
+local Input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),WindowFocused=signal(),TouchStarted=signal(),TouchMoved=signal(),TouchEnded=signal(),TouchPinch=signal(),
   TouchEnabled=true,KeyboardEnabled=true,GamepadEnabled=false,MouseEnabled=true,MouseBehavior=Enum.MouseBehavior.Default,MouseIconEnabled=true,LastInputTypeChanged=signal(),
   IsKeyDown=function(_,k) return keys[k]==true end,GetMouseLocation=function() return Vector2.new(400,300) end,GetFocusedTextBox=function() return nil end,GetLastInputType=function() return Enum.UserInputType.Touch end}
 local bound
@@ -28,3 +28,4 @@ local function CAM()
 end
 print(string.format("player ready %.1fs camera %s viewport %s",os.clock()-T0,tostring(workspace.CurrentCamera),workspace.CurrentCamera and tostring(workspace.CurrentCamera.ViewportSize) or "-"))
 phase="client"
+_G.NYDCAM=CAM

@@ -47,7 +47,7 @@ def build(info,merged,engine='front',exhaust=True):
     side=side[(side[:,1]>H*.18)&(side[:,1]<H*.48)&(np.abs(side[:,2])<info['axle']*.8)]
     if len(side)>20: W=min(W,float(np.percentile(np.abs(side[:,0]),96)))
     # hood height between the front wheels, from the body's own paint
-    pv=np.concatenate([m[0] for k,m in merged.items() if k[:1] in 'PK' and len(m[0])])
+    pv=np.concatenate([m[0] for k,m in merged.items() if k[:1] in 'PK' and len(m[0])] or [m[0] for k,m in merged.items() if k[:1]=='X' and len(m[0])])
     def top_at(z0,z1,xw):
         s=pv[(pv[:,2]>z0)&(pv[:,2]<z1)&(np.abs(pv[:,0])<xw)]
         return float(np.percentile(s[:,1],92)) if len(s)>20 else H*.55

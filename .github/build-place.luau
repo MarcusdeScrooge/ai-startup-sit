@@ -25,11 +25,11 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 51, "Incomplete game scripts")
+    assert(count == 54, "Incomplete game scripts")
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)
-print("Compiled 51 Luau scripts")
+print("Compiled 54 Luau scripts")
 
 -- Exercise deterministic gameplay without services, network or filesystem access.
 local safe = {setmetatable=setmetatable,math=math, table=table, string=string, ipairs=ipairs, pairs=pairs, type=type, tostring=tostring}

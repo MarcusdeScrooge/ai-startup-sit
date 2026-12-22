@@ -38,7 +38,7 @@ CARS={
 }
 # R51: original fictional cars by DanielZhabotinsky and mmcworks (CC BY 4.0). Nose at +X in the source files.
 ROTX=[[0,0,1],[0,1,0],[-1,0,0]]
-DZ=[(r'Bodymat',"P"),(r'Tire',"T"),(r'Headlights?_Glass',"L"),(r'Taillights?_Glass',"R"),(r'(Glass|Windshield|glass).*Transperent',"G"),(r'Transperent.*(Glass|Windshield|glass)',"G"),
+DZ=[(r'Bodymat',"P"),(r'^\S+_[Bb]ody ',"P"),(r'Tire',"T"),(r'Headlights?_Glass',"L"),(r'Taillights?_Glass',"R"),(r'(Glass|Windshield|glass).*Transperent',"G"),(r'Transperent.*(Glass|Windshield|glass)',"G"),
     (r'Headlights?',"L"),(r'Brakelights?',"R"),(r'Blinkers|blinkers',"A"),(r'Reverse',"X"),(r'Interior|Steering',"I"),(r'_Bottom_|Suspension',"U"),(r'UCB_BOTTOM',"X")]
 def dz(length,**k): return dict(dict(steer=r'Steering_Wheel',rot=ROTX,length=length,classify=by_name(DZ,'X',('logo','badge','numberplate','shadow')),waist=2.7,rim_frac=.72,drop_under_skin=False),**k)
 CARS.update(fairheaven80=dz(17.2),wagon80=dz(17.2),urban10=dz(15.0,waist=2.9),lightbody85=dz(17.0,waist=3.2),conquer89=dz(18.0,waist=3.1),
@@ -50,3 +50,14 @@ CARS.update(fairheaven80=dz(17.2),wagon80=dz(17.2),urban10=dz(15.0,waist=2.9),li
    (r'bumper|Reveal|reveal|moulding|Mirror|Handle|Lamp_ring|Tail_frame|Rocker_strip|Twin_bezel',"C"),(r'IV_Trim',"X"),(r'Floor_rib|Sill return',"U"),(r'IV_Body',"P")],'K',('logo','emblem','badge','shadow')),
    split_rims=False,drop_under_skin=False,auto_trim=False,waist=2.6),
 )
+
+# R52: 22 more fictional cars by DanielZhabotinsky (CC BY 4.0), same material names
+def _L(m): return round(17.5*(m/5.1)**.7,1)
+CARS.update(alamo78=dz(_L(5.13)),carter98=dz(_L(5.02)),illinois90=dz(_L(5.17)),murphy92=dz(_L(4.95)),kiri94=dz(_L(4.54)),sialia68=dz(_L(4.13)),trinity03=dz(_L(4.43),waist=2.8),
+ saba95=dz(_L(4.51),waist=2.3),phoenix71=dz(_L(4.89),waist=2.6),asti89=dz(_L(3.9),waist=2.7),tozzo98=dz(_L(4.41),waist=2.7),kiri94r=dz(_L(4.58),waist=2.6),rod33=dz(_L(4.28),waist=3.1),
+ canyon75=dz(_L(4.9),waist=2.8),negot80=dz(_L(5.2)),chapman73=dz(_L(5.4)),ace11=dz(_L(4.0),waist=2.9),shvantrav=dz(18.2,waist=3.5))
+_LIV=[(r'Bodymat',"TEX")]+DZ[1:]
+def dzl(length,**k): return dict(dz(length,**k),classify=by_name(_LIV,'X',('logo','badge','numberplate','shadow')))
+CARS.update(illtaxi90=dzl(_L(5.21),paint_rule='sat',livery=True),murphy97=dzl(_L(5.01),paint_lum=.45,white_as='X',livery=True),shvanamb=dzl(18.6,waist=3.6,white_as='P',livery=True,tex_lights=False),
+ lct95=dzl(20.5,waist=3.8,white_as='P',livery=True,tex_lights=False),
+ zhiga07=dict(length=15.9,rot=[[1,0,0],[0,1,0],[0,0,1]],classify=by_name([(r'BaseColorCuzov',"P"),(r'^Wheel',"WHEELS"),(r'hrom|zerkalo',"C"),(r'stopari',"R"),(r'povorotniki',"A"),(r'^Fari|^svet',"L"),(r'steclo',"G"),(r'obshivka|indicator|^material',"I"),(r'rezina|plastik',"K")],'K'),waist=2.6,drop_under_skin=False))

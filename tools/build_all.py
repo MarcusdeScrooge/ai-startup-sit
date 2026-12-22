@@ -70,12 +70,15 @@ SRCFILE={('bmw_e46gtr','full'):'/home/claude/cand/bmw_e46gtr.glb',('civic','full
   ('corolla','lod'):S+'corolla_hi.glb',('gourami','lod'):S+'gourami_hi.glb',('gclass_a','lod'):S+'gclass_a_s30.glb',('gclass_a','full'):S+'gclass_a_s30.glb',('gclass_c','full'):S+'gclass_c_n10.glb',('gclass_c','lod'):S+'gclass_c_n10.glb',('demon','full'):S+'demon_m1.glb',('demon','lod'):S+'demon_m2.glb'}
 SRCFILE[('rr_wraith','full')]='/home/claude/cand/rr_wraith.glb'
 for _n in ('fairheaven80','wagon80','urban10','lightbody85','conquer89'): SRCFILE[(_n,'lod')]=f'/home/claude/cand/{_n}.glb'
+# R52
+for _n in ('alamo78','carter98','illinois90','murphy92','kiri94','sialia68','trinity03','negot80','chapman73','ace11','shvantrav','illtaxi90','murphy97','shvanamb','lct95'): SRCFILE[(_n,'lod')]=f'/home/claude/cand/{_n}.glb'
+for _n in ('saba95','phoenix71','asti89','tozzo98','kiri94r','rod33','canyon75','goblin12','zhiga07','niva4','mohawk'): SRCFILE[(_n,'full')]=f'/home/claude/cand/{_n}.glb'
 SRCFILE[('ironvale69','full')]='/home/claude/simp/ironvale69_m2.glb'
 SRCFILE[('sportcoupe','full')]='/home/claude/cand/sportcoupe.glb'
 ORIG=dict(SRCFILE)   # R50: the build reads the versions without makers' marks (tools/debadge.py)
 import os as _os
 SRCFILE={k:(f'/home/claude/nb/{k[0]}_{k[1]}.glb' if _os.path.exists(f'/home/claude/nb/{k[0]}_{k[1]}.glb') else v) for k,v in SRCFILE.items()}
-DOORS={'ironvale69':2,'fairheaven80':4,'wagon80':4,'urban10':4,'lightbody85':2,'conquer89':2,'sportcoupe':2,'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
+DOORS={**{n:4 for n in ('carter98','illinois90','illtaxi90','murphy92','murphy97','kiri94','kiri94r','sialia68','trinity03','negot80','chapman73','ace11','asti89','tozzo98','zhiga07')},'ironvale69':2,'fairheaven80':4,'wagon80':4,'urban10':4,'lightbody85':2,'conquer89':2,'sportcoupe':2,'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
 if __name__=='__main__':
     for a in sys.argv[1:]:
         parts=a.split(':'); name=parts[0]; budget=int(parts[1]) if len(parts)>1 else 80000

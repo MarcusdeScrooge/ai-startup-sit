@@ -61,3 +61,32 @@ Cars R51 (Sketchfab, CC BY 4.0; original fictional designs, rebuilt into game bo
 Provenance note (R50): part names inside three source files point to other games' or mod files, so the uploader's right to license them is doubtful:
 "BMW M3 Need for speed Most Wanted" (KIT00_BODY_A… — names used by the Need for Speed series), "Dodge Demon SRT" and "Mersedes-Benz G63 AMG" by BlackSnow02
 (bonnet_ok, bump_rear_ok, movsteer, wheel_rf — GTA mod naming; gavril_v8 — BeamNG). Replace them before a wide public launch or accept the risk knowingly.
+
+## R52 — 23 машины
+Все по лицензии CC BY 4.0, Sketchfab. Изменения: убраны значки и номера автора, свои номера, упрощение, разрезка на детали, скелет для деформации.
+
+- Saba V12 '95 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/3ab977050c334c13b6abb5de078b4957
+- Phoenix 455 '71 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/955edc733c6d44fabc0ad7c246a15896
+- Asti Stradale '89 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/97b15b067111443ebe05840137b49c65
+- Tozzo '98 Tuned - Low Poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/766fd3dd48a949a4817a918bed05604d
+- Kiri '94 Racemod - Low Poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/64d5d6f074a84717ac6d764f35c95285
+- Coupe '33 Hot Rod #3 - Low Poly Model — DanielZhabotinsky — https://sketchfab.com/3d-models/cb5b519024c7472895ef10a8663fb533
+- Canyon '75 Custom - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/bd4c9883b9194ba1ac1c7f22300976b9
+- LADA 2107 — tiunov.se — https://sketchfab.com/3d-models/31201f80892b404a8e49c272490a664c
+- El Alamo '78 - Low Poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/41b3a5c0bc534817b3311c3736c403e6
+- Carter '98 - Low Poly Model — DanielZhabotinsky — https://sketchfab.com/3d-models/3af773617c7f481da2ba5d307412ce35
+- Illinois '90 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/d604871eee5b4181bb298163b0b675b7
+- Illinois '90 Taxi #1 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/72d91f4bce814818b3cd1f2de60f8ef2
+- Murphy '97 Cruiser - Low Poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/31f0ac0f03ad42e3bbf236b3ecb2049e
+- Murphy '92 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/bae7fbb58bc04de1ab2d62cd056a4652
+- Kiri '94 - Low Poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/b92072c8cd9d4ee6b3c0be45de48223c
+- Sialia SW '68 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/eea2291a90f04a4b860c9e74be14f2d6
+- Trinity '03 - Low Poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/32ac065960334899afc8ff6fbb2d79ee
+- Negotiator '80 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/892b2684fb37442299bfad9222cf331c
+- Chapman '73 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/f30b644b59b54e809355009dce463d47
+- Ace '11 - Low Poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd
+- Shvan '92 Ambulance - Low Poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/2856dd3c61f940909dced9a5c0379484
+- Shvan 92 Traveller - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/c5134fcf8d2944b4b8800ec46fa02e17
+- LCT 3000 '95 - Low poly model — DanielZhabotinsky — https://sketchfab.com/3d-models/663a0953c038434a918cb85725c88ffa
+
+Текстуры бликов `nyd_star`, `nyd_streak` — собственные.
