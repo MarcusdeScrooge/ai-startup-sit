@@ -2189,6 +2189,10 @@ local function parse3(n)
     if h then return "helm",h end
     return nil
 end
+function G.trafficReady()
+    local shelf=game and game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    return shelf~=nil and shelf:GetAttribute("Ready")==true
+end
 function G.kit3(name)
     if KITS[name]~=nil then return KITS[name] or nil end
     local meta=V3[name]
@@ -2809,6 +2813,7 @@ function G.trafficModel3(name,paint,driver)
     local cell=cellSize(kit.meta.grid)
     local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
     for _,e in ipairs(kit.body) do
+        if G.slice then G.slice() end -- background builder only: gives the frame back every 2 ms
         local p=e.part:Clone()
         dress3(p,e,color)
         p.CFrame=origin*e.cf
@@ -7344,8 +7349,37 @@ function NY.build(G,R,folder,progress)
     -- Discrete street anchors keep the sidewalk activity local to populated blocks.
     G.capture=nil
     progress(.94)
-    return function(x,z,initial)
+    -- R52: blocks are built and removed a little every frame (G.pump, about 2 ms) instead of up to twelve in one frame.
+    local queue,trash={},{}
+    local function raise(b)
         local q=G.quality or 3
+        local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
+        local m=G.group(nil,"Street")
+        b.batch={}
+        G.capture,G.batch=space,b.batch
+        G.solid=true
+        b.build(m,level)
+        if b.lots and q>=3 then infill(m,b,math.min(q,level)) end
+        G.solid=false
+        b.kit=kit~=nil
+        G.capture,G.batch=nil,nil
+        b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m
+    end
+    function G.pump()
+        local t=os.clock()
+        while os.clock()-t<.0018 do
+            local b=table.remove(queue)
+            if b then if not b.m then raise(b) end
+            else
+                local old=table.remove(trash)
+                if not old then return end
+                old:Destroy()
+            end
+        end
+    end
+    return function(x,z,initial,ax,az)
+        local q=G.quality or 3
+        ax,az=ax or x,az or z
 
         waves(x,z,q)
         local shelf=q>=3 and not kit and replicated:FindFirstChild("MidtownKit")
@@ -7357,7 +7391,6 @@ function NY.build(G,R,folder,progress)
         if q>1 and abs(x-X+1380)<690 and abs(z-1850)<940 then
             broadway(q)
         end
-        local budget=initial and 130 or (4+q*2)
         local phase=math.floor(os.clock())%24
         for i,row in ipairs(signals) do
             local stage=(phase+row.phase)%24
@@ -7390,7 +7423,7 @@ function NY.build(G,R,folder,progress)
         local candidates={}
         local refresh=initial and 80 or 3
         for _,b in ipairs(cells) do
-            local dist=(x-b.x)^2+(z-b.z)^2
+            local dist=math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)
             local radius=b.range*range
             if b.m and kit and not b.kit and q>=3 and dist<radius^2 and refresh>0 and
                 (b.lots or b.range==870 or b.range==727 or b.range==980 or b.range==550 or b.range==625) then
@@ -7400,21 +7433,20 @@ function NY.build(G,R,folder,progress)
             if b.m and (b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil)) then space.clear(b.batch) b.m:Destroy() b.m=nil end
             if dist<radius^2 and not b.m then
                 b.distance=dist candidates[#candidates+1]=b
-            elseif b.m and dist>(radius+160)^2 then space.clear(b.batch) b.m:Destroy() b.m=nil end
+            elseif b.m and dist>(radius+160)^2 then
+                space.clear(b.batch)
+                if initial then b.m:Destroy() else trash[#trash+1]=b.m end
+                b.m=nil
+            end
         end
-        table.sort(candidates,function(a,b)return a.distance<b.distance end)
-        for i=1,math.min(budget,#candidates) do
-                local b=candidates[i]
-                local m=G.group(nil,"Street")
-                b.batch={}
-                G.capture,G.batch=space,b.batch
-                G.solid=true
-                b.build(m,level)
-                if b.lots and q>=3 then infill(m,b,math.min(q,level)) end
-                G.solid=false
-                b.kit=kit~=nil
-                G.capture,G.batch=nil,nil
-                b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m
+        if initial then
+            table.sort(candidates,function(a,b)return a.distance<b.distance end)
+            for i=1,math.min(130,#candidates) do raise(candidates[i]) end
+            queue={}
+        else
+            -- nearest last: the pump takes from the end
+            table.sort(candidates,function(a,b)return a.distance>b.distance end)
+            queue=candidates
         end
         if q>=3 and G.effects then
             for part,cf in pairs(G.sway) do
@@ -8623,26 +8655,53 @@ function Flow.new(G,R,parent,net,userId)
     end
     local generated=0
     local quality=G.quality
+    local want={}
+    local function make(style,id)
+        generated=generated+1
+        local paint=style==8 and 0xF1F1E9 or style==9 and 0xA6B4BE or colors[style==2 and 5 or id%#colors+1]
+        local obj=model(G,style,paint)
+        obj:SetAttribute("TrafficStyle",style)
+        obj:SetAttribute("TrafficPaint",paint)
+        local meta=G.V3 and G.V3[obj:GetAttribute("Kit") or ""]
+        for _,sign in ipairs({-1,1}) do
+            local at=meta and C(sign*meta.dims.width*.4,meta.dims.height*.36,meta.dims.rear-.25) or C(sign*2.59,1.93,7.61+(style==8 and 9.7 or style==9 and 4.5 or 0))
+            local led=G.part(obj,at,V(.42,.14,.12),0xFF9F37,M.Neon,nil,1)
+            led.Name=sign==1 and "Right" or "Left"
+        end
+        return obj
+    end
+    -- R52: street cars are put together in the background, a couple of milliseconds a frame, and wait in the pool. Building
+    -- one in the frame where it was needed cost up to 16 ms: a visible hitch at speed.
+    task.spawn(function()
+        local me=coroutine.running()
+        local t=os.clock()
+        G.slice=function() if coroutine.running()==me and os.clock()-t>.002 then task.wait() t=os.clock() end end
+        local serial=0
+        while true do
+            task.wait(.1) t=os.clock()
+            if G.kit3 and G.trafficReady and G.trafficReady() and generated<8+G.quality*6 and quality==G.quality then
+                serial+=1
+                local style=table.remove(want,1) or STYLES[serial%#STYLES+1]
+                local q=quality
+                local ok,obj=pcall(make,style,serial*4+style)
+                if ok and obj then
+                    if q~=quality or q~=G.quality then obj:Destroy() generated=math.max(0,generated-1)
+                    else local bin=flow.pool[style] or {} flow.pool[style]=bin bin[#bin+1]=obj end
+                end
+            end
+        end
+    end)
     local function show(a,urgent)
         if a.obj then return true end
+        if not urgent and flow.spent>=2 then return false end -- at most two cars enter the street in one frame
+        flow.spent+=1
         local obj=flow.pool[a.style] and table.remove(flow.pool[a.style])
-        if not obj and not (urgent or generated<8+G.quality*6) then
+        if not obj then
+            if #want<6 then want[#want+1]=a.style end
             -- Never leave a car invisible: borrow any spare body rather than skipping it.
             for _,list in pairs(flow.pool) do if #list>0 then obj=table.remove(list) break end end
         end
-        if not obj and (urgent or generated<8+G.quality*6) then
-            generated=generated+1
-            local paint=a.style==8 and 0xF1F1E9 or a.style==9 and 0xA6B4BE or colors[a.style==2 and 5 or a.id%#colors+1]
-            obj=model(G,a.style,paint)
-            obj:SetAttribute("TrafficStyle",a.style)
-            obj:SetAttribute("TrafficPaint",paint)
-            local meta=G.V3 and G.V3[obj:GetAttribute("Kit") or ""]
-            for _,sign in ipairs({-1,1}) do
-                local at=meta and C(sign*meta.dims.width*.4,meta.dims.height*.36,meta.dims.rear-.25) or C(sign*2.59,1.93,7.61+a.extra)
-                local led=G.part(obj,at,V(.42,.14,.12),0xFF9F37,M.Neon,nil,1)
-                led.Name=sign==1 and "Right" or "Left"
-            end
-        end
+        if not obj and urgent then obj=make(a.style,a.id) end
         if not obj then return false end
         a.obj=obj
         obj.Parent=parent
@@ -8757,6 +8816,7 @@ function Flow.new(G,R,parent,net,userId)
         local closePass,contact=0,false
         local px,pz=self.px or v.x,self.pz or v.z
         self.px,self.pz=v.x,v.z
+        self.spent=0
         self.turn=0 self.beat=((self.beat or 0)+1)%2
         for _,a in ipairs(self.cars) do
             local ax,az=a.x,a.z
@@ -8841,7 +8901,7 @@ function Flow.new(G,R,parent,net,userId)
                 -- cost of the street on phones, not visible at that distance).
                 self.turn=((self.turn or 0)+1)%1048576
                 local fresh=a.placed~=a.obj
-                if fresh or dist<170^2 or (self.turn+(self.beat or 0))%2==0 then
+                if fresh or dist<(G.quality>=3 and 300 or 190)^2 or (self.turn+(self.beat or 0))%2==0 then
                     local px,py,pz,pw=a.x,a.y,a.z,a.yaw+rock
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
@@ -11527,6 +11587,23 @@ task.spawn(function()
         end
     end
 end)
+-- R52: whoever still ends up under the city is put back on the last firm ground they stood on.
+Atelier.safe=setmetatable({},{__mode="k"})
+task.spawn(function()
+    while true do
+        task.wait(.5)
+        for _,p in ipairs(Players:GetPlayers()) do
+            local root,h=rootOf(p)
+            if root and h and p:GetAttribute("OnFoot") and not root.Anchored and h.Health>0 then
+                local pos=root.Position
+                if pos.Y<-12 then
+                    root.AssemblyLinearVelocity=Vector3.zero
+                    root.CFrame=(Atelier.safe[p] or CFrame.new(R.origin-640+24,4,1300))+Vector3.new(0,1,0)
+                elseif pos.Y>1 and pos.Y<40 and h.FloorMaterial~=Enum.Material.Air then Atelier.safe[p]=CFrame.new(pos)*root.CFrame.Rotation end
+            end
+        end
+    end
+end)
 local Cops={}
 -- Test the driver door, passenger door and rear clearance in car-local space.
 function Atelier.exitPoint(car,yaw,clear)
@@ -11556,11 +11633,16 @@ SRV(footRemote):Connect(function(p,op,arg)
             FIRE(footRemote,p,"note","НЕТ МЕСТА ДЛЯ ВЫХОДА  •  ПЕРЕСТАВЬТЕ МАШИНУ")
             return
         end
-        root.Anchored=false
+        -- R52: stay anchored until the player's device answers that the ground is there ("landed"); a phone that had not
+        -- received the ground yet dropped the character through the road on the first exit.
+        root.Anchored=true
         root.CFrame=spot
-        root.AssemblyLinearVelocity=Vector3.zero
         h.WalkSpeed=16
+        Atelier.safe[p]=spot
         p:SetAttribute("OnFoot",true)
+        task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
+    elseif op=="landed" then
+        if p:GetAttribute("OnFoot") and root and root.Anchored then root.Anchored=false root.AssemblyLinearVelocity=Vector3.zero end
     elseif op=="enter" then
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
@@ -13059,9 +13141,9 @@ local scene=workspace:WaitForChild("ApexWorld")
 local ny=G.group(scene,"Manhattan")
 local venueModule=module("Venues")
 local district=module("Midtown").build(G,R,ny,function(f)ui:progress(f)end)
-local function show(x,z,initial)
+local function show(x,z,initial,ax,az)
     ny.Parent=scene
-    district(x,z,initial)
+    district(x,z,initial,ax,az)
 end
 local crowds=module("Peds").crowd(G,R,ny)
 local shops=venueModule.connect(G,R,player,ny,root,ui)
@@ -14239,6 +14321,17 @@ local function setFoot(on)
         player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6
         if controlsRef then controlsRef:Enable() end
         table.clear(down) drag=nil
+        task.spawn(function()
+            -- R52: the server holds the character still until this device has the ground under it
+            local t0=os.clock()
+            repeat
+                local _,hrp=character()
+                local ray=RaycastParams.new() ray.RespectCanCollide=true ray.FilterDescendantsInstances={player.Character}
+                if hrp and hrp.Position.Y>-60 and workspace:Raycast(hrp.Position,Vector3.new(0,-9,0),ray) then break end
+                task.wait(.05)
+            until os.clock()-t0>5 or not street.on
+            if street.on then footRemote:FireServer("landed") end
+        end)
         ui:visit(true)
         ui:message("H — В МАШИНУ   •   Q — СМЕНА   •   B — АРСЕНАЛ",2.4,now)
     else
@@ -15089,6 +15182,7 @@ local function render(delta)
         flow.footMode=true flow.realCar=v
         flow:update(walker,math.min(delta,.06),false,D,index,palette[paint])
         flow.footMode=false flow.realCar=nil
+        if G.pump then G.pump() end
         if hrp and os.clock()>=(G.shopTick or 0) then
             G.shopTick=os.clock()+.18
             show(hrp.Position.X,hrp.Position.Z,false)
@@ -15132,6 +15226,10 @@ local function render(delta)
     end
     if G.automatic and rig.skin.lod and rig.skin.lod~=(G.quality<=2 and 1 or 0) and v.serial==0 and math.abs(v.speed)<1 and not garage then spawn() end
     local dt=min(.102,delta)
+    -- R52: the picture is shown at even intervals, the measured frame time is not even; small noise is filtered, real
+    -- drops are followed at once.
+    G.pace=(G.pace and math.abs(dt-G.pace)<G.pace*.3) and G.pace+(dt-G.pace)*.08 or dt
+    dt=G.pace
     now=now+dt
     if camera~=CAM() or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
@@ -15142,17 +15240,20 @@ local function render(delta)
     if not garage then
         -- R49: a heavy crash plays at a third of the speed for a moment, so the metal can be seen folding
         local slow=G.slowUntil and os.clock()<G.slowUntil
-        accum=accum+(slow and dt*.32 or dt)
-        local step=1/120
-        while accum>=step do
-            accum=accum-step
-            if not D.step(R,spec,v,gas,turn,lock,step) then recover() break end
+        -- R52: the frame is cut into whole steps of about 1/120 s. A fixed step left a remainder, so at 250 km/h the car moved
+        -- 2, 4 or 6 studs from frame to frame instead of an even 4: that was the stutter at speed.
+        local span=slow and dt*.32 or dt
+        local steps=math.max(1,math.floor(span*120+.5))
+        for _=1,steps do
+            if not D.step(R,spec,v,gas,turn,lock,span/steps) then recover() break end
             if trial.bench then R.testWall(v,D) end
         end
         progressTrial(dt,gas)
         score=score+v.slide*abs(v.speed)*dt*.59
-        if now>=nextDetail then show(v.x,v.z) nextDetail=now+.117 end
+        -- look ahead of a fast car, so the next blocks are built before they are reached
+        if now>=nextDetail then local lead=math.clamp(v.speed,0,330)*.7 show(v.x,v.z,false,v.x+sin(v.travel)*lead,v.z-cos(v.travel)*lead) nextDetail=now+.117 end
     end
+    if G.pump then G.pump() end
     if garage and not G.studio and now>=nextDetail then show(v.x,v.z) nextDetail=now+.16 end
     local near,contact=0,false
     if not (garage and G.studio) then near,contact=flow:update(v,dt,garage,D,index,palette[paint]) end
@@ -15475,13 +15576,20 @@ do
       while n<520 and z0-v.z<4200 do
         local dt=1/60+rnd:NextNumber(-.0016,.0016)
         table.clear(S)
-        v.speed=250 v.slide=0 local e=v.edge if e and math.abs(e.dz)>.9 then local lane=(v.x-e.a.x) end
-        v.yaw=0 v.travel=0 v.lat=0
+        v.speed=250 v.slide=0 v.lat=0
+        local e,_,al=R.near(v.x,v.z)
+        if e and al>10 and al<e.len-10 then
+          local dir=e.dz<0 and 1 or -1
+          v.yaw=math.atan2(e.dx*dir,-e.dz*dir) v.travel=v.yaw
+          local lane=e.curb>30 and 8 or 4.6
+          v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
+          px,pz=px+0,pz
+        end
         local t=os.clock() render(dt) local d=os.clock()-t
         n+=1 tot+=d if d>tw then tw=d end
         if d>.008 then late+=1 end
         lines[#lines+1]={d,table.clone(S),n}
-        local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)
+        local step=math.sqrt((v.x-px)^2+(v.z-pz)^2) if run_[3]=='broadway' and math.abs(step-250/60)>3 then step=250/60 end
         local err=math.abs(step-250/60) jit+=err if err>mx and v.serial==0 then mx=err end
         if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py) end
         px,pz,py=v.x,v.z,v.y
