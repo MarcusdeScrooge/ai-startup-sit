@@ -41,6 +41,53 @@ local DS={GetDataStore=function(_,n) return dataStore(n) end,GetOrderedDataStore
 local ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS end return REAL:GetService(n) end,BindToClose=function() end})
 local H={}
 local function HOOK(t) for k,v in pairs(t) do H[k]=v end end
+-- ===================================================================== stand-in player
+phase="player"
+local Players=REAL:GetService("Players")
+local bag=Instance.new("Folder") bag.Name="FakePlayer"
+local pg=Instance.new("Folder") pg.Name="PlayerGui" pg.Parent=bag
+local ps=Instance.new("Folder") ps.Name="PlayerScripts" ps.Parent=bag
+local bp=Instance.new("Folder") bp.Name="Backpack" bp.Parent=bag
+bag.Parent=workspace
+local over={UserId=3555868066,Name="Autoplay",DisplayName="Autoplay",CharacterAdded=signal(),CharacterRemoving=signal(),
+  CameraMode=Enum.CameraMode.Classic,CameraMaxZoomDistance=26,CameraMinZoomDistance=6,Character=false,Parent=Players}
+over.WaitForChild=function(_,n,t) return bag:FindFirstChild(n) or (t and bag:WaitForChild(n,math.min(t,.2))) end
+over.IsA=function(_,c) return c=="Player" or c=="Instance" end
+over.LoadCharacter=function() end over.Kick=function() end over.GetRankInGroup=function() return 0 end
+local me=proxy(bag,over)
+do
+  local ok,m=pcall(function() return Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) end)
+  if ok and m then m.Name="Autoplay" m.Parent=workspace over.Character=m m:PivotTo(CFrame.new(-10040,6,1140))
+  else print("no character",m) over.Character=nil end
+end
+local FORWARD,INVOKE
+local remotes={}
+local function remote(name)
+  if not remotes[name] then
+    remotes[name]={Name=name,OnClientEvent=signal(),sent={},FireServer=function(self,op,...) FORWARD(name,op,...) self.sent[tostring(op)]=(self.sent[tostring(op)] or 0)+1 if op=="err" then note("CLIENT ERR "..tostring((...))) end end,
+      InvokeServer=function(self,op,...) self.sent[tostring(op)]=(self.sent[tostring(op)] or 0)+1 return INVOKE(name,op,...) end,IsA=function(_,c) return c=="RemoteEvent" or c=="RemoteFunction" or c=="Instance" end}
+  end
+  return remotes[name]
+end
+
+-- bridge: what the server sends reaches the client's stand-in and the other way round
+local handlers,invokes,prompts={},{},{}
+local function SRV(r) return {Connect=function(_,f) handlers[r.Name]=handlers[r.Name] or {} table.insert(handlers[r.Name],f) return {Disconnect=function() end} end} end
+local function FIRE(r,p,...) if p==me then local a=table.pack(...) local m=remote(r.Name) m.got=m.got or {} m.got[tostring(a[1])]=(m.got[tostring(a[1])] or 0)+1 m.last=a task.defer(function() m.OnClientEvent:Fire(table.unpack(a,1,a.n)) end) end end
+local function FIREALL(r,...) FIRE(r,me,...) end
+local function TRIG(prompt) return {Connect=function(_,f) prompts[prompt]=f return {Disconnect=function() end} end} end
+local function call(name,...)
+  local a=table.pack(...)
+  for _,f in ipairs(handlers[name] or {}) do task.spawn(function() local ok,e=xpcall(f,function(e) return debug.traceback(tostring(e),2) end,me,table.unpack(a,1,a.n)) if not ok then note("SERVER "..name.." "..e) end end) end
+end
+FORWARD=function(name,...) call(name,...) end
+INVOKE=function(name,...) local f=invokes[name] if f then return f(me,...) end end
+local typeof_=typeof
+local function typeof(x) if x==me then return "Instance" end return typeof_(x) end
+over.GetPropertyChangedSignal=function() return signal() end
+local PlayersServer=proxy(Players,{GetPlayers=function() return {me} end,GetPlayerFromCharacter=function(_,c) return c~=nil and c==over.Character and me or nil end,
+  PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayerByUserId=function() return me end})
+ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS elseif n=="Players" then return PlayersServer end return REAL:GetService(n) end,BindToClose=function() end})
 local MODS={}
 MODS.Motors=function(game,script,require) return (function()
 -- Each cross section specifies station, half-breadth, crown and shoulder.
@@ -9575,14 +9622,14 @@ function UI.create(G,player,input,R,palette,action)
                 local left=job.ends and math.max(0,job.ends-os.clock())
                 event.Text=job.title..(left and string.format("     %d:%02d",math.floor(left/60),math.floor(left%60)) or "")
                 event.TextColor3=color(left and left<12 and 0xFF6A4D or 0x9FE0FF)
-            else event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates event.TextColor3=ice end
+            else event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates event.TextColor3=color(ice) end
             local bearing=math.atan2((gate.tx or gate.x)-v.x,v.z-(gate.tz or gate.z))-v.yaw
             local angle=math.atan2(math.sin(bearing),math.cos(bearing))
             local arrow=math.abs(angle)>2.24 and "РАЗВОРОТ" or angle<-.38 and "←  ВЛЕВО" or angle>.38 and "ВПРАВО  →" or "↑  ПРЯМО"
             if job and dist<30 then arrow="ОСТАНОВИТЕСЬ" end
             goal.Text=arrow.."     "..math.floor(dist*.28).." М"..(job and "     $"..job.pay or "")
         else
-            event.Text=string.format("%06d   ОЧКОВ",math.floor(score)) event.TextColor3=ice
+            event.Text=string.format("%06d   ОЧКОВ",math.floor(score)) event.TextColor3=color(ice)
             goal.Text=string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
         end
         hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ГАРАЖ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ГАРАЖ"
@@ -10510,53 +10557,6 @@ local function requirer(g)
   end
   return req
 end
--- ===================================================================== stand-in player
-phase="player"
-local Players=REAL:GetService("Players")
-local bag=Instance.new("Folder") bag.Name="FakePlayer"
-local pg=Instance.new("Folder") pg.Name="PlayerGui" pg.Parent=bag
-local ps=Instance.new("Folder") ps.Name="PlayerScripts" ps.Parent=bag
-local bp=Instance.new("Folder") bp.Name="Backpack" bp.Parent=bag
-bag.Parent=workspace
-local over={UserId=3555868066,Name="Autoplay",DisplayName="Autoplay",CharacterAdded=signal(),CharacterRemoving=signal(),
-  CameraMode=Enum.CameraMode.Classic,CameraMaxZoomDistance=26,CameraMinZoomDistance=6,Character=false,Parent=Players}
-over.WaitForChild=function(_,n,t) return bag:FindFirstChild(n) or (t and bag:WaitForChild(n,math.min(t,.2))) end
-over.IsA=function(_,c) return c=="Player" or c=="Instance" end
-over.LoadCharacter=function() end over.Kick=function() end over.GetRankInGroup=function() return 0 end
-local me=proxy(bag,over)
-do
-  local ok,m=pcall(function() return Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) end)
-  if ok and m then m.Name="Autoplay" m.Parent=workspace over.Character=m m:PivotTo(CFrame.new(-10040,6,1140))
-  else print("no character",m) over.Character=nil end
-end
-local FORWARD,INVOKE
-local remotes={}
-local function remote(name)
-  if not remotes[name] then
-    remotes[name]={Name=name,OnClientEvent=signal(),sent={},FireServer=function(self,op,...) FORWARD(name,op,...) self.sent[tostring(op)]=(self.sent[tostring(op)] or 0)+1 if op=="err" then note("CLIENT ERR "..tostring((...))) end end,
-      InvokeServer=function(self,op,...) self.sent[tostring(op)]=(self.sent[tostring(op)] or 0)+1 return INVOKE(name,op,...) end,IsA=function(_,c) return c=="RemoteEvent" or c=="RemoteFunction" or c=="Instance" end}
-  end
-  return remotes[name]
-end
-
--- bridge: what the server sends reaches the client's stand-in and the other way round
-local handlers,invokes,prompts={},{},{}
-local function SRV(r) return {Connect=function(_,f) handlers[r.Name]=handlers[r.Name] or {} table.insert(handlers[r.Name],f) return {Disconnect=function() end} end} end
-local function FIRE(r,p,...) if p==me then local a=table.pack(...) local m=remote(r.Name) m.got=m.got or {} m.got[tostring(a[1])]=(m.got[tostring(a[1])] or 0)+1 m.last=a task.defer(function() m.OnClientEvent:Fire(table.unpack(a,1,a.n)) end) end end
-local function FIREALL(r,...) FIRE(r,me,...) end
-local function TRIG(prompt) return {Connect=function(_,f) prompts[prompt]=f return {Disconnect=function() end} end} end
-local function call(name,...)
-  local a=table.pack(...)
-  for _,f in ipairs(handlers[name] or {}) do task.spawn(function() local ok,e=xpcall(f,function(e) return debug.traceback(tostring(e),2) end,me,table.unpack(a,1,a.n)) if not ok then note("SERVER "..name.." "..e) end end) end
-end
-FORWARD=function(name,...) call(name,...) end
-INVOKE=function(name,...) local f=invokes[name] if f then return f(me,...) end end
-local typeof_=typeof
-local function typeof(x) if x==me then return "Instance" end return typeof_(x) end
-over.GetPropertyChangedSignal=function() return signal() end
-local PlayersServer=proxy(Players,{GetPlayers=function() return {me} end,GetPlayerFromCharacter=function(_,c) return c~=nil and c==over.Character and me or nil end,
-  PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayerByUserId=function() return me end})
-ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS elseif n=="Players" then return PlayersServer end return REAL:GetService(n) end,BindToClose=function() end})
 phase="server"
 local serverOK,serverErr
 do local game,script,require=ServerGame,REAL:GetService("ServerScriptService").Apex.Server,requirer(ServerGame)
