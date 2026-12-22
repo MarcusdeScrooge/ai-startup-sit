@@ -458,5 +458,13 @@
  "models/r51_cq89_t3.glb": {
   "assetId": "133945940258285",
   "type": "Model"
+ },
+ "models/r51b_valkern_v3.glb": {
+  "assetId": "86763185897516",
+  "type": "Model"
+ },
+ "models/r51b_valkern_t3.glb": {
+  "assetId": "85314647680122",
+  "type": "Model"
  }
 }
