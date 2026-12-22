@@ -15544,7 +15544,7 @@ local function stars(p)return math.clamp(p:GetAttribute("Wanted")or 0,0,5)end
 local function setStars(p,n)p:SetAttribute("Wanted",math.clamp(math.floor(n),0,5))seenAt[p]=os.clock()end
 local function rootOf(p)local c=p.Character return c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid")end
 local footRemote=Instance.new("RemoteEvent")footRemote.Name="Foot"footRemote.Parent=store
-local armsRemote=Instance.new("RemoteEvent")armsRemote.Name="Arms"armsRemote.Parent=store
+local armsRemote=Instance.new("RemoteEvent")armsRemote.Name="ArmsNet"armsRemote.Parent=store
 local shotEvent=Instance.new("BindableEvent")shotEvent.Name="NYD_Shot"shotEvent.Parent=SS
 local function toCar(p)
 p:SetAttribute("OnFoot",false)
@@ -16769,7 +16769,7 @@ local Input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),Windo
 TouchEnabled=true,KeyboardEnabled=true,GamepadEnabled=false,MouseEnabled=true,MouseBehavior=Enum.MouseBehavior.Default,MouseIconEnabled=true,LastInputTypeChanged=signal(),
 IsKeyDown=function(_,k)return keys[k]==true end,GetMouseLocation=function()return Vector2.new(400,300)end,GetFocusedTextBox=function()return nil end,GetLastInputType=function()return Enum.UserInputType.Touch end}
 local bound
-local Run=proxy(REAL:GetService("RunService"),{BindToRenderStep=function(_,_,_,f)bound=f end,UnbindFromRenderStep=function()end,RenderStepped=signal(),PreRender=signal(),IsClient=function()return true end,IsServer=function()return false end,IsStudio=function()return false end})
+local Run=proxy(REAL:GetService("RunService"),{BindToRenderStep=function(_,_,_,f)bound=f end,UnbindFromRenderStep=function()end,RenderStepped=signal(),PreRender=signal(),PreSimulation=signal(),IsClient=function()return true end,IsServer=function()return false end,IsStudio=function()return false end})
 local quiet=setmetatable({},{__index=function()return function()end end})
 local PlayersMock=proxy(Players,{LocalPlayer=me,GetPlayers=function()return{}end})
 local ClientGame=proxy(REAL,{GetService=function(_,n)
@@ -17889,7 +17889,7 @@ end
 end
 end
 local footRemote=root:WaitForChild("Foot",30)
-local armsRemote=root:WaitForChild("Arms",30)
+local armsRemote=root:WaitForChild("ArmsNet",30)
 local StreetBank="rbxassetid://126947639420129"
 local Peds=module("Peds")
 local street={on=false,cops={},stars=0,seenAt=0,shotAt=0,spawnAt=0,reloadUntil=0,aiming=false,hitFlash=0}
