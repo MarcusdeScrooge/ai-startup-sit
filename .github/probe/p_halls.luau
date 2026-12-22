@@ -1,4 +1,4 @@
-local PART={home=true}
+local PART={halls=true}
 
 
 local REAL=game
