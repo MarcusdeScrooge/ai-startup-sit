@@ -138,20 +138,31 @@ table.insert(M,like(3,{name="GELANDE",title="VALKERN",series="GELÄNDE 63",kind=
     top=240,accel=44,grip=.98,slide=.95,red=6500,tone=.82,gears={44,78,110,140,168,194,214,230,240},rim=1.0,rad=1.465,track=2.723,axle=4.902,belly=.9,eye=4.6,seat=.9,spokes=5,accent=0xC8CDD2}))
 table.insert(M,like(3,{name="SOVEREIGN",title="ALDERMONT",series="SILVER SHADE",kind="6.75 V12   /   RWD   /   8 AT",color=7,asset="wraith",id="sovereign",price=320000,
     top=292,accel=50,grip=1.02,slide=1.0,red=5600,tone=.66,gears={58,96,134,170,204,236,266,292},rim=1.0,rad=1.389,track=2.799,axle=5.501,belly=.62,eye=4.0,seat=1.0,spokes=7,accent=0xE6E9EE}))
+table.insert(M,like(2,{name="COUPE",title="MIRAVO",series="GT 38",kind="3.8 V6 BITURBO   /   RWD   /   8 DCT",color=5,asset="coupe",id="miravo",price=95000,
+    top=306,accel=55,grip=1.09,slide=1.0,red=7600,tone=.98,gears={62,98,136,174,210,246,280,306},rim=1.0,rad=1.296,track=2.869,axle=5.042,belly=.45,eye=3.7,seat=.4,spokes=5,accent=0xE8542C}))
+table.insert(M,like(3,{name="IRON",title="IRONVALE",series="GT 1969",kind="7.0 V8   /   RWD   /   4 MT",color=3,asset="iron",id="ironvale",price=38000,
+    top=238,accel=46,grip=.9,slide=1.34,red=6200,tone=.76,gears={74,128,184,238},rim=1.0,rad=1.166,track=2.7,axle=4.884,belly=.55,eye=3.55,seat=.6,spokes=5,accent=0xC87A3C}))
+for k,m in pairs({VETRA=1160,ORBIT=1290,LYNX=1940,NORD=1520,GELANDE=2490,SOVEREIGN=2440,COUPE=1560,IRON=1680}) do for _,s in ipairs(M) do if s.name==k then s.mass=m end end end
 -- Street cars you can only take by force (hidden from the garage and the showroom).
 local street={
     {"CAB","CROWN","CAB 46",0xF2B30C,"taxi",2.791,4.979,1.164,210,30},
-    {"SEDAN","KORA","LUMEN 1.8",0x9AA3AB,"corolla",2.63,4.69,1.115,200,28},
-    {"VAN","SPRINTA","CARGO 3.5",0xDDE1E4,"sprinter",2.561,5.574,1.13,165,22},
+    {"SEDAN","MERIDIAN","LUMEN 1.8",0x9AA3AB,"corolla",2.63,4.681,1.138,200,28},
+    {"VAN","CORVANT","CARGO 3.5",0xDDE1E4,"sprinter",2.561,5.574,1.13,165,22},
     {"BOX","HOLDT","DELIVERY 2.4",0xB79A64,"eurovan",2.939,5.467,1.283,150,20},
     {"SALOON","GOURAMI","EXECUTIVE",0x2A2F38,"gourami",2.682,5.148,1.194,250,38},
     {"PATROL","CROWN","INTERCEPTOR",0x101214,"police",2.747,4.901,1.146,240,40},
+    -- R51: original designs by DanielZhabotinsky
+    {"LT80","FAIRHEAVEN","LT 80",0x5E1A22,"lt80",2.513,4.56,1.043,185,26},
+    {"SW80","FAIRHEAVEN","WAGON 84",0x2F4A45,"sw80",2.513,4.56,1.042,178,24},
+    {"URBAN","URBAN","TEN 2.0",0xC8641C,"urban",2.503,4.667,1.139,195,29},
+    {"LB85","LIGHTBODY","4X4 85",0x22303C,"lb85",2.692,5.005,1.203,170,27},
+    {"CQ89","CONQUER","PICKUP 89",0xC9C4B4,"cq89",2.403,5.135,1.195,176,26},
 }
 for _,c in ipairs(street) do
     local top=c[9]
     local gears={}
     for j,f in ipairs({.2,.36,.52,.68,.84,1}) do gears[j]=math.floor(top*f) end
-    table.insert(M,like(2,{name=c[1],title=c[2],series=c[3],kind="STREET",color=1,paint=c[4],asset=c[5],id="street_"..c[5],price=nil,hidden=true,
+    table.insert(M,like(2,{name=c[1],title=c[2],series=c[3],mass=({VAN=2600,BOX=2300,LB85=1900,CQ89=1850,SW80=1650})[c[1]] or 1600,kind="STREET",color=1,paint=c[4],asset=c[5],id="street_"..c[5],price=nil,hidden=true,
         top=top,accel=c[10],grip=.95,slide=1.05,red=6000,tone=.9,gears=gears,rad=c[8],track=c[6],axle=c[7],belly=.6,eye=4.1,seat=.9}))
 end
 return M
@@ -438,7 +449,7 @@ local function poi(lot,position,glyph,tint,name)
 end
 for _,f in ipairs(R.flats) do poi(0,f.door.Position,"Д",0x71DAEF,f.title) end
 poi(145,Vector3.new(R.origin-887,0,1127.4),"О",0xFF956F,"LIBERTY ARMS")
-poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"ORLEN • Одежда")
+poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"ORVELLE • Одежда")
 poi(147,Vector3.new(-9486,0,1127.4),"А",0xFFD696,"ALDERMONT MOTORS")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
 for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end
@@ -2168,6 +2179,13 @@ G.V3={
  gourami_t3={grid={x={-3.462,0.000,3.462},y={0.000,2.422,4.843},z={-8.433,-5.416,-2.400,0.617,3.634,6.650,9.667}},doors={L={x=-3.16,z=-3.589,z1=0.821,y0=0.655,y1=4.455},R={x=3.161,z=-3.589,z1=0.821,y0=0.655,y1=4.455}},exhaust={{-1.124,1.135,9.32},{1.124,1.135,9.32}},dims={front=-8.38,rear=9.62,width=6.82,height=4.79,axle=5.137,rad=1.191,track=2.676},lamps={h={2.08,2.39,-8.16},t={2.36,2.74,9.00}}},
  gclass_t3={grid={x={-3.833,0.001,3.836},y={0.000,3.403,6.806},z={-8.106,-5.322,-2.539,0.244,3.028,5.811,8.594}},doors={L={x=-3.363,z=-2.99,z1=1.077,y0=0.804,y1=6.287},R={x=3.365,z=-2.99,z1=1.077,y0=0.804,y1=6.287}},exhaust={{-3.358,1.108,2.619,-1.5708},{3.361,1.09,2.616,1.5708}},dims={front=-8.06,rear=8.54,width=7.57,height=6.76,axle=4.891,rad=1.462,track=2.717},lamps={h={2.38,3.55,-7.13},t={2.44,2.63,7.51}}},
  police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-2.790,0.260,3.310,6.360,9.410}},doors={L={x=-3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189},R={x=3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189}},exhaust={{-1.154,1.244,8.943},{1.154,1.244,8.943}},dims={front=-8.84,rear=9.36,width=7.26,height=5.58,axle=4.901,rad=1.146,track=2.747},lamps={h={2.43,2.36,-7.75},t={2.11,2.76,8.83}}},
+ coupe_v3={grid={x={-3.957,-1.983,-0.008,1.966,3.941},y={0.000,1.562,3.124,4.687},z={-8.280,-6.798,-5.316,-3.834,-2.353,-0.871,0.611,2.093,3.575,5.057,6.538,8.020}},doors={L={x=-3.422,z=-3.357,z1=1.503,y0=0.713,y1=4.315},R={x=3.405,z=-3.357,z1=1.503,y0=0.713,y1=4.315}},exhaust={{-1.205,0.952,7.67},{1.205,0.952,7.67}},dims={front=-8.23,rear=7.97,width=7.8,height=4.64,axle=5.042,rad=1.296,track=2.869},lamps={h={2.52,2.36,-7.34},t={1.74,3.20,7.80}},steer={c={-1.511,2.839,-0.127},n={0.0002,0.3881,0.9216},r=0.818}},
+ iron_v3={grid={x={-3.852,-1.926,0.000,1.926,3.852},y={0.000,1.540,3.080,4.620},z={-8.382,-6.864,-5.346,-3.827,-2.309,-0.791,0.727,2.245,3.764,5.282,6.800,8.318}},doors={L={x=-3.132,z=-3.368,z1=1.612,y0=0.641,y1=4.25},R={x=3.132,z=-3.368,z1=1.612,y0=0.641,y1=4.25}},exhaust={{-1.158,0.861,7.97},{1.158,0.861,7.97}},dims={front=-8.33,rear=8.27,width=7.6,height=4.57,axle=4.884,rad=1.166,track=2.757},lamps={h={2.22,2.08,-8.16},t={1.86,2.28,8.13}},steer={c={-1.392,2.713,-0.426},n={0.0001,0.393,0.9195},r=0.655}},
+ lt80_t3={grid={x={-3.204,-0.003,3.198},y={0.000,2.345,4.691},z={-8.279,-5.396,-2.513,0.371,3.254,6.137,9.021}},doors={L={x=-2.994,z=-3.204,z1=1.01,y0=0.574,y1=4.315},R={x=2.985,z=-3.204,z1=1.01,y0=0.574,y1=4.315}},exhaust={{-1.056,1.246,8.442},{1.056,1.246,8.442}},dims={front=-8.23,rear=8.97,width=6.3,height=4.64,axle=4.56,rad=1.043,track=2.514},lamps={h={2.01,2.28,-7.53},t={2.26,2.30,8.52}}},
+ sw80_t3={grid={x={-3.206,-0.005,3.196},y={0.000,2.428,4.855},z={-8.279,-5.396,-2.513,0.371,3.254,6.137,9.021}},doors={L={x=-3.018,z=-3.205,z1=1.009,y0=0.573,y1=4.473},R={x=3.008,z=-3.205,z1=1.009,y0=0.573,y1=4.473}},exhaust={{-1.056,1.244,8.441},{1.056,1.244,8.441}},dims={front=-8.23,rear=8.97,width=6.3,height=4.81,axle=4.56,rad=1.042,track=2.514},lamps={h={2.01,2.28,-7.54},t={2.26,2.30,8.52}}},
+ urban_t3={grid={x={-3.336,-0.000,3.335},y={0.000,2.678,5.356},z={-7.479,-4.962,-2.445,0.071,2.588,5.105,7.621}},doors={L={x=-2.958,z=-3.186,z1=0.489,y0=0.626,y1=4.938},R={x=2.957,z=-3.186,z1=0.489,y0=0.626,y1=4.938}},exhaust={{-1.051,1.204,7.27},{1.051,1.204,7.27}},dims={front=-7.43,rear=7.57,width=6.57,height=5.31,axle=4.667,rad=1.139,track=2.503},lamps={h={1.83,2.73,-7.08},t={2.13,3.37,7.08}}},
+ lb85_t3={grid={x={-3.737,0.008,3.753},y={0.000,3.338,6.677},z={-8.081,-5.231,-2.381,0.469,3.319,6.169,9.019}},doors={L={x=-3.276,z=-3.441,z1=1.659,y0=0.662,y1=6.166},R={x=3.279,z=-3.441,z1=1.659,y0=0.662,y1=6.166}},exhaust={{-1.131,2.182,8.429},{1.131,2.182,8.429}},dims={front=-8.03,rear=8.97,width=7.39,height=6.63,axle=5.005,rad=1.203,track=2.692},lamps={h={2.03,2.97,-7.31},t={2.61,3.24,8.52}}},
+ cq89_t3={grid={x={-3.601,0.024,3.649},y={0.000,3.177,6.354},z={-8.357,-5.340,-2.324,0.693,3.710,6.726,9.743}},doors={L={x=-2.88,z=-3.581,z1=1.818,y0=0.657,y1=5.859},R={x=2.913,z=-3.581,z1=1.818,y0=0.657,y1=5.859}},exhaust={{-1.009,1.871,9.187},{1.009,1.871,9.187}},dims={front=-8.31,rear=9.69,width=7.15,height=6.3,axle=5.135,rad=1.195,track=2.403},lamps={h={2.10,2.87,-7.69},t={2.58,2.84,9.30}}},
 }
 -- ===== Car bodies v3: one joint lattice per car; every skinned MeshPart carries its own Bones (children of the
 -- part, the documented way skinned meshes find their joints). A crash moves the joints through a crush field, so
@@ -9594,13 +9612,15 @@ local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local M=Enum.Material
 local pi=math.pi
 local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x303443,0x8B7463}
-local STREET={[0]="corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3","corolla_t3","eurovan_t3","gourami_t3"}
-local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3"}
+-- style -> body; 8 is the bus and 9 the box lorry (built from parts), 10-14 the original cars added in R51
+local STREET={[0]="corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3","corolla_t3","eurovan_t3","gourami_t3",[10]="lt80_t3",[11]="sw80_t3",[12]="urban_t3",[13]="lb85_t3",[14]="cq89_t3"}
+local STYLES={0,10,2,12,1,4,11,3,14,5,6,13}
+local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
     if G.trafficModel3 and id~=8 and id~=9 and (G.quality or 2)>=2 then
         -- Real street bodies: cabs, sedans, saloons, SUVs and vans; on High/Ultra now and then a sports car.
-        local name=taxi and "taxi_t3" or STREET[id%8] or "corolla_t3"
+        local name=taxi and "taxi_t3" or STREET[id] or "corolla_t3"
         if name=="taxi_t3" and not taxi then name="corolla_t3" end
         if not taxi and (G.quality or 2)>=3 and math.random()<.12 then name=FANCY[math.random(#FANCY)] end
         local m=G.trafficModel3(name,taxi and 0xF2B30C or paint) or G.trafficModel3(taxi and "taxi_t3" or "corolla_t3",taxi and 0xF2B30C or paint)
@@ -9772,7 +9792,7 @@ function Flow.new(G,R,parent,net,userId)
             local dist=(v.x-p.x)^2+(v.z-p.z)^2
             if dist<range and not p.car and made<1 then
                 made+=1
-                p.car=model(G,i%7,colors[(i*5)%9+1])
+                p.car=model(G,STYLES[i%#STYLES+1],colors[(i*5)%9+1])
                 p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
                 p.car.Parent=parent
             elseif dist>range*1.3 and p.car then p.car:Destroy() p.car=nil end
@@ -9808,7 +9828,7 @@ function Flow.new(G,R,parent,net,userId)
     local seed=Random.new(94)
     local function add(kind,s,sign,offset,speed,street)
         local id=#flow.cars+1
-        local style=(kind==6 or kind==7) and (id%11==1 and 8 or id%13==3 and 9) or id%7
+        local style=(kind==6 or kind==7) and (id%11==1 and 8 or id%13==3 and 9) or STYLES[id%#STYLES+1]
         local extra=style==8 and 9.7 or style==9 and 4.5 or 0
         speed=speed*(extra>0 and .73 or 1)
         table.insert(flow.cars,{id=id,style=style,cruise=speed,extra=extra,desired=offset,nextShift=0,blink=0,mass=style==8 and 9800 or style==9 and 4100 or id%4==0 and 1920 or 1470,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
@@ -10714,7 +10734,7 @@ function UI.create(G,player,input,R,palette,action)
             "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky",
             "",
             "ГОРОД",
             "DanielZhabotinsky — дома центра и таунхаусы",
@@ -12041,6 +12061,9 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"gclass_v3",139616708712844},{"wraith_v3",85360174379758},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",86770054036381},
     {"sprinter_t3",98196564356448},{"eurovan_t3",91405991499158},{"police_t3",134256585218353},
+    -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
+    {"coupe_v3",71121063440369},{"iron_v3",133479834848840},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
+    {"urban_t3",91546253850578},{"lb85_t3",80695704527553},{"cq89_t3",133945940258285},
     -- real weapon meshes (tools/gunprep.py)
     {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
     {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
@@ -12182,7 +12205,7 @@ for kind,w in pairs(WEAPONS) do
         end
     end
 end
-for id,cost in pairs({felsen=89000,sundra=76000,warden=185000,gelande=175000,sovereign=320000}) do PRICES[id]=cost end
+for id,cost in pairs({felsen=89000,sundra=76000,warden=185000,gelande=175000,sovereign=320000,miravo=95000,ironvale=38000}) do PRICES[id]=cost end
 function A.active(pr,k,m)
     local id="mod_"..k.."_"..m
     local entry=A.map[id]
@@ -12408,7 +12431,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     if now-(last[p] or -1)<.09 then return end
     last[p]=now
     if not (valid(x,14000) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
-        and valid(index,7) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
+        and valid(index,40) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b
@@ -13564,7 +13587,7 @@ do
                 stage(x,6.39,-.54,.87,1,.85,gold,M.SmoothPlastic,true)
             end
         end
-        prompt(kiosk,"Купить или переодеться","ORLEN • Ателье").Triggered:Connect(function(p)
+        prompt(kiosk,"Купить или переодеться","ORVELLE • Ателье").Triggered:Connect(function(p)
             local r,h=rootOf(p)
             if r and h and h.Health>0 and p:GetAttribute("OnFoot") and (r.Position-kiosk.Position).Magnitude<=10 then
                 h:UnequipTools() armsRemote:FireClient(p,"catalog")
@@ -13751,7 +13774,7 @@ do
     local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,12) corner.Parent=bt
     bb.Parent=ring
     local enter=prompt(door,"Войти","ALDERMONT MOTORS  •  автосалон",9)
-    -- Showroom 96 x 60, 17 high: white marble floor, light walls, glass ceiling panels, six turntables.
+    -- Showroom 96 x 60, 17 high: white marble floor, light walls, glass ceiling panels, eight turntables.
     local W,D,H=96,60,17
     part(at(0,-.5,0),Vector3.new(W,1,D),rgb(232,232,228),M.Marble,{refl=.08})
     part(at(0,H+.5,0),Vector3.new(W,1,D),rgb(245,245,245),M.SmoothPlastic)
@@ -13768,7 +13791,7 @@ do
     local inner=part(at(0,3.5,-D/2+2),Vector3.new(8,7,.4),rgb(90,100,110),M.Glass,{alpha=.6})
     local leave=prompt(inner,"Выйти на улицу","ALDERMONT MOTORS")
     -- Turntables with price boards. Motors order: owned or not, every car sold here.
-    local stands={{-30,-8},{0,-8},{30,-8},{-30,16},{0,16},{30,16}}
+    local stands={{-36,-8},{-12,-8},{12,-8},{36,-8},{-36,16},{-12,16},{12,16},{36,16}}
     local list={}
     if okM and Motors then for i,s in ipairs(Motors) do if not s.hidden then list[#list+1]=i end end end
     for k,i in ipairs(list) do
@@ -15148,7 +15171,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R50" versionTag.Parent=hud
+versionTag.Text="NYD R51" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -16061,7 +16084,7 @@ draw=function(data)
         if not screen or not frame.Parent then return end
         if (camera.ViewportSize.X<camera.ViewportSize.Y)~=portrait then draw(data) else resize() end
     end)
-    label(frame,18,8,w-200,32,style and "ORLEN   /   СТИЛЬ" or "LIBERTY   /   АРСЕНАЛ",mint,18)
+    label(frame,18,8,w-200,32,style and "ORVELLE   /   СТИЛЬ" or "LIBERTY   /   АРСЕНАЛ",mint,18)
     label(frame,w-172,10,120,28,"$ "..data.cash,paper,17)
     local x=rect(frame,"TextButton",w-43,6,36,35,panel) x.Text="×" x.TextColor3=paper x.TextSize=23 x.Activated:Connect(close)
     local lw=portrait and w-32 or 305
@@ -16404,7 +16427,7 @@ local function render(delta)
     if camera~=workspace.CurrentCamera or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
-    v.mass=({1460,1290,1740,1920,2490,2610,3850})[index]
+    v.mass=spec.mass or 1550
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
     if not garage then

@@ -63,16 +63,19 @@ for k,v in getattr(cars_cfg,'CARS',{}).items(): CFG2.setdefault(k,v)
 ENGINE={'porsche911':'rear'}
 WHEELS_FROM={'eurovan':'corolla'}
 GEONORM={'gclass_c':28}
-TIPS={k:'hidden' for k in ('porsche911','civic','challenger','demon','rr_wraith','bmw_e46gtr','gclass_c')}
+TIPS={k:'hidden' for k in ('ironvale69','sportcoupe','porsche911','civic','challenger','demon','rr_wraith','bmw_e46gtr','gclass_c')}
 S='/home/claude/simp/'
 SRCFILE={('bmw_e46gtr','full'):'/home/claude/cand/bmw_e46gtr.glb',('civic','full'):S+'civic_hi.glb',('challenger','full'):S+'challenger_hi.glb',('porsche911','full'):S+'porsche911_hi.glb',
   ('crownvic_taxi','lod'):'/home/claude/cand/crownvic_taxi.glb',('crownvic_police','lod'):'/home/claude/cand/crownvic_police.glb',('sprinter','lod'):'/home/claude/cand/sprinter.glb',('eurovan','lod'):'/home/claude/cand/eurovan.glb',
   ('corolla','lod'):S+'corolla_hi.glb',('gourami','lod'):S+'gourami_hi.glb',('gclass_a','lod'):S+'gclass_a_s30.glb',('gclass_a','full'):S+'gclass_a_s30.glb',('gclass_c','full'):S+'gclass_c_n10.glb',('gclass_c','lod'):S+'gclass_c_n10.glb',('demon','full'):S+'demon_m1.glb',('demon','lod'):S+'demon_m2.glb'}
 SRCFILE[('rr_wraith','full')]='/home/claude/cand/rr_wraith.glb'
+for _n in ('fairheaven80','wagon80','urban10','lightbody85','conquer89'): SRCFILE[(_n,'lod')]=f'/home/claude/cand/{_n}.glb'
+SRCFILE[('ironvale69','full')]='/home/claude/simp/ironvale69_m2.glb'
+SRCFILE[('sportcoupe','full')]='/home/claude/cand/sportcoupe.glb'
 ORIG=dict(SRCFILE)   # R50: the build reads the versions without makers' marks (tools/debadge.py)
 import os as _os
 SRCFILE={k:(f'/home/claude/nb/{k[0]}_{k[1]}.glb' if _os.path.exists(f'/home/claude/nb/{k[0]}_{k[1]}.glb') else v) for k,v in SRCFILE.items()}
-DOORS={'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
+DOORS={'ironvale69':2,'fairheaven80':4,'wagon80':4,'urban10':4,'lightbody85':2,'conquer89':2,'sportcoupe':2,'gclass_c':4,'corolla':4,'gclass_a':4,'crownvic_taxi':4,'crownvic_police':4,'sprinter':4,'eurovan':4,'gourami':4,'rr_wraith':2}
 if __name__=='__main__':
     for a in sys.argv[1:]:
         parts=a.split(':'); name=parts[0]; budget=int(parts[1]) if len(parts)>1 else 80000

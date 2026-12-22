@@ -69,9 +69,9 @@ class Source:
         pts.append(c); own.append(np.arange(len(c)))
         for k in range(3): pts.append((2 * c + self.T[:, k]) / 3); own.append(np.arange(len(c)))
         edge = np.max(np.linalg.norm(self.T - np.roll(self.T, 1, 1), axis=2), 1)
-        big = np.where(edge > .6)[0]
+        big = np.where(edge > .3)[0]
         for i in big:
-            nsub = int(min(14, np.ceil(edge[i] / .45)))
+            nsub = int(min(40, np.ceil(edge[i] / .2)))
             ii, jj = np.mgrid[0:nsub + 1, 0:nsub + 1]; sel = ii + jj <= nsub
             a = ii[sel] / nsub; bb = jj[sel] / nsub
             q = self.T[i, 0] * (1 - a - bb)[:, None] + self.T[i, 1] * a[:, None] + self.T[i, 2] * bb[:, None]
@@ -108,7 +108,7 @@ class Source:
         """F: (M,3,3) final triangles. Returns source triangle index per triangle (-1 if none close)."""
         cen = F.mean(1); fn = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0])
         fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
-        k = 24
+        k = 40
         _, ix = self.tree.query(cen, k=k)
         cand = self.own[ix]                                       # (M,k)
         A = self.T[cand]                                           # (M,k,3,3)

@@ -85,3 +85,10 @@ SPEC = {
  'eurovan': dict(images={3: neutral, 0: vanplate}, num='EV 3307'),
  'gourami': dict(drop=[r'NumberPlate'], plate=[(-1, (0, .93, 1.33, .84)), (1, (0, 1.5, 1.88, .82))], num='GRM 012'),
 }
+NP = r'Numberplate|NP_Stock'
+SPEC.update(
+    fairheaven80=dict(rear_plate_only=True, drop=[NP, r'Carbadges'], plate_from=NP, num='FH 1980'), wagon80=dict(rear_plate_only=True, drop=[NP, r'Carbadges'], plate_from=NP, num='WDY 84'),
+    urban10=dict(drop=[NP, r'Carbadges'], plate_from=NP, num='URB 010'), lightbody85=dict(drop=[NP, r'Carbadges'], plate_from=NP, num='LB 85 4X4'),
+    conquer89=dict(drop=[NP, r'Carbadges'], plate_from=NP, num='CNQ 089'),
+    sportcoupe=dict(text=[(1, 'MIRAVO', 0, 2.6, .13)], plate=[(1, (0, 1.74, 2.06, .68))], num='MR 3800'),
+    ironvale69=dict(text=[(1, 'IRONVALE', 0, 2.68, .1, dict(gap=2.6))], plate=[(1, (0, 2.04, 2.54, .55))], num='IV 1969'))

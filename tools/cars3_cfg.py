@@ -36,3 +36,17 @@ CARS={
      white_as='P',tex_lights=False,waist=3.4,flank=.40,lampbox=[('R',2.35,3.8,1.75,3.3,'r')]),
  'eurovan':dict(length=17.5,classify=by_name([(r'_bo',"TEX"),(r'_wh',"WHEELS"),(r'_tr|_un',"K"),(r'_gl',"G")],'K'),white_as='P',tex_lights=False,waist=3.2,flank=.40,uvcat=[(.247,.912,.4,1.,'R'),(0,.892,.1345,1.,'A'),(.1345,.905,.25,1.,'L'),(.62,.2,.8,.275,'P'),(.957,.683,.985,.703,'P')]),
 }
+# R51: original fictional cars by DanielZhabotinsky and mmcworks (CC BY 4.0). Nose at +X in the source files.
+ROTX=[[0,0,1],[0,1,0],[-1,0,0]]
+DZ=[(r'Bodymat',"P"),(r'Tire',"T"),(r'Headlights?_Glass',"L"),(r'Taillights?_Glass',"R"),(r'(Glass|Windshield|glass).*Transperent',"G"),(r'Transperent.*(Glass|Windshield|glass)',"G"),
+    (r'Headlights?',"L"),(r'Brakelights?',"R"),(r'Blinkers|blinkers',"A"),(r'Reverse',"X"),(r'Interior|Steering',"I"),(r'_Bottom_|Suspension',"U"),(r'UCB_BOTTOM',"X")]
+def dz(length,**k): return dict(dict(steer=r'Steering_Wheel',rot=ROTX,length=length,classify=by_name(DZ,'X',('logo','badge','numberplate','shadow')),waist=2.7,rim_frac=.72,drop_under_skin=False),**k)
+CARS.update(fairheaven80=dz(17.2),wagon80=dz(17.2),urban10=dz(15.0,waist=2.9),lightbody85=dz(17.0,waist=3.2),conquer89=dz(18.0,waist=3.1),
+ sportcoupe=dict(steer=r'steering-wheel-(rim|frame|center)',length=16.2,classify=by_name([(r'^wheel-brake-disc',"M"),(r'^tire',"T"),(r'^(interior|media) ',"I"),(r'mechanics.*(engine|filters|radiator|damper)',"E"),(r'^mechanics',"U"),
+   (r'^Glass_-_Red',"R"),(r'taillight',"R"),(r'headlight-indicator',"A"),(r'headlight',"L"),(r'^Glass_ext',"G"),(r'^mirror ',"C"),(r'^car-body',"TEX")],'K'),
+   paint_rule='sat',sat_lum=.12,tex_red=False,white_as='X',tex_lights=False,noflank=True,waist=2.6),
+ ironvale69=dict(steer=r'Steering_(rim|inlay)|Wheel_arm|Horn',rot=ROTX,length=16.6,classify=by_name([(r'Spare|Dial\d_text',None),(r'IV_Glass',"G"),(r'IV_Headlens',"L"),(r'IV_Signal',"R"),(r'IV_Roll.*(Tire|Sidewall)',"T"),(r'IV_Roll',"M"),
+   (r'IV_Cabin',"I"),(r'IV_Drive.*(Leaf|Drag|Diff|Subframe|rail|Floor|Silencer|Tailpipe|Yoke|Well|Return|Apron|Gearbox|cradle|Tie|Ball|Pumpkin|Brake)',"U"),(r'IV_Drive',"E"),
+   (r'bumper|Reveal|reveal|moulding|Mirror|Handle|Lamp_ring|Tail_frame|Rocker_strip|Twin_bezel',"C"),(r'IV_Trim',"X"),(r'Floor_rib|Sill return',"U"),(r'IV_Body',"P")],'K',('logo','emblem','badge','shadow')),
+   split_rims=False,drop_under_skin=False,auto_trim=False,waist=2.6),
+)

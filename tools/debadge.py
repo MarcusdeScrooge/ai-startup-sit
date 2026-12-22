@@ -165,10 +165,13 @@ def run(name, src, spec, out, verbose=True):
     j, b, P = gltf.prims(src); g = Glb(src)
     kit = lambda v: (v @ R.T) * s - t
     back = lambda v: ((v + t) / s) @ np.linalg.inv(R.T)
-    gone = 0; keepT = []
+    gone = 0; keepT = []; plates = list(spec.get('plate', ()))
     for p in P:
         if len(p['f']) == 0: continue
         nm = (p['matname'] or '') + ' | ' + ' '.join(p['names']); v = kit(p['v']); f = p['f']; keep = np.ones(len(f), bool)
+        if spec.get('plate_from') and re.search(spec['plate_from'], nm):      # a plate of the source model: same place, own design
+            lo, hi = v[np.unique(f)].min(0), v[np.unique(f)].max(0)
+            if not (spec.get('rear_plate_only') and lo[2] < 0): plates.append((1 if lo[2] > 0 else -1, ((lo[0] + hi[0]) / 2, lo[1], hi[1], (hi[0] - lo[0]) / 2)))
         if any(re.search(rx, nm) for rx in spec.get('drop', ())): keep[:] = False
         elif any(True for _ in spec.get('boxes', ())):
             lab = None; c = v[f].mean(1)
@@ -214,7 +217,7 @@ def run(name, src, spec, out, verbose=True):
             g.mesh('NYD_K_' + word, back(v), f if np.linalg.det(R) > 0 else f[:, ::-1], g.material('NYD_K', (.06, .06, .07), metal=.2)); continue
         if chrome is None: chrome = g.material('NYD_C', spec.get('chrome', (.78, .79, .81)))
         g.mesh('NYD_C_' + word, back(v), f if np.linalg.det(R) > 0 else f[:, ::-1], chrome)
-    for i, (sign, rect, *opt) in enumerate(spec.get('plate', ())):
+    for i, (sign, rect, *opt) in enumerate(plates):
         v, f, uv = plate(rect, surf, sign, *(opt or ()))
         m = g.material('NYD_X_tag', png=plate_image(spec['num'], 2 * rect[3] / (rect[2] - rect[1])))
         g.mesh('NYD_X_tag%d' % i, back(v), f if np.linalg.det(R) > 0 else f[:, ::-1], m, uv)

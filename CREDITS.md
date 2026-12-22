@@ -49,6 +49,15 @@ Cars R41 (Sketchfab, CC BY 4.0; rebuilt without badges into game bodies by tools
 - "Mercedes Benz Sprinter 2006" by Max-7215 — https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73 (cargo van)
 - "European Delivery Van" by evan.hiltz — https://sketchfab.com/3d-models/0b2f1ad95a79419f9a092420024d329c (box van)
 
+Cars R51 (Sketchfab, CC BY 4.0; original fictional designs, rebuilt into game bodies):
+- "Generic Sport Coupé Car" by mmcworks — https://sketchfab.com/3d-models/820a13c4831c41959ce75e6c2014e882 (MIRAVO GT 38)
+- "Ironvale GT 1969 - Muscle Coupe (Game-Ready)" by TimBorozdin — https://sketchfab.com/3d-models/0972a5201ec442488b154b883cf88aa8 (IRONVALE GT 1969)
+- "Fairheaven LT '80 - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/e2678da920cc4be68dbc193727919ffb
+- "Fairheaven SW '80 - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/ff4cf29564094dc7bd18a8c18e988dc4
+- "Urban '10 - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d
+- "Lightbody Lifted '85 - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/67beae18c3d24be68f9c8f0ec382d8e3
+- "Conquer '89 Pickup - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/6c48c94be8974dc7a5932f697c0ba68f
+
 Provenance note (R50): part names inside three source files point to other games' or mod files, so the uploader's right to license them is doubtful:
 "BMW M3 Need for speed Most Wanted" (KIT00_BODY_A… — names used by the Need for Speed series), "Dodge Demon SRT" and "Mersedes-Benz G63 AMG" by BlackSnow02
 (bonnet_ok, bump_rear_ok, movsteer, wheel_rf — GTA mod naming; gavril_v8 — BeamNG). Replace them before a wide public launch or accept the risk knowingly.

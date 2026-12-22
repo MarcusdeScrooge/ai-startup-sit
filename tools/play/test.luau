@@ -164,6 +164,14 @@ do
     player:SetAttribute("InApartment",false) player:SetAttribute("InStore",false)
     near(Vector3.new(v.x+6,v.y,v.z)) wait_(.4) footAction() wait_(.6) report("back:",street.on)
   end)
+  guard("stolen",function()
+    for i,m in ipairs(Motors) do
+      index=i spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 wait_(.5)
+      footAction() wait_(.5) local out=street.on player:GetAttribute("OnFoot")
+      if out then near(Vector3.new(v.x+6,v.y,v.z)) wait_(.2) footAction() wait_(.4) end
+      report("car",i,m.name,m.title,"kit",rig.kit and rig.kit.name or "NONE","got out",out,"back",not street.on)
+    end
+  end)
   guard("cops",function()
     player:SetAttribute("Wanted",4) wait_(6) report("cop cars",#street.cops) player:SetAttribute("Wanted",0) wait_(1)
   end)

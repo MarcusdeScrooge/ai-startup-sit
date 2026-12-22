@@ -36,7 +36,7 @@ out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv
 out+='print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
 out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.MidtownService',mid,'mOK','mErr')
 out+='print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))\n'
-out+='local waited=0 repeat task.wait(.5) waited+=.5 local s=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") until (s and #s:GetChildren()>=14) or waited>40\nprint("assets after",waited)\n'
+out+='local waited=0 repeat task.wait(.5) waited+=.5 local s=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") until (s and #s:GetChildren()>=32) or waited>40\nprint("assets after",waited)\n'
 out+=rd(D+'mid.luau')
 out+=scope('ClientGame','REAL:GetService("StarterPlayer").StarterPlayerScripts.Client',cli+'\n'+test,'clientOK','clientErr')
 out+='print("CLIENT",clientOK,clientErr and tostring(clientErr):sub(1,900))\n'

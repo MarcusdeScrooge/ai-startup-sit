@@ -9,13 +9,13 @@ def texel_classes(img,uv,f,cfg,front):
     lum=px.mean(1); sat=px.max(1)-px.min(1)
     tc=np.full(len(px),'K',dtype=object)
     pl=cfg.get('paint_lum'); 
-    if cfg.get('paint_rule')=='sat': tc[(sat>.25)&(lum>.25)]='P'
+    if cfg.get('paint_rule')=='sat': tc[(sat>.25)&(lum>cfg.get('sat_lum',.25))]='P'
     elif pl is not None: tc[lum<pl]='P'
     else: tc[lum>=cfg.get('dark',.13)]='P'
     white=(lum>.72)&(sat<.18)
     tc[white]=cfg.get('white_as','C')
     if cfg.get('tex_lights',True): tc[white&(lum>.8)&front]='L'
-    tc[(px[:,0]>.45)&(px[:,0]>px[:,1]*1.8)&(px[:,0]>px[:,2]*1.8)]='R'
+    if cfg.get('tex_red',True): tc[(px[:,0]>.45)&(px[:,0]>px[:,1]*1.8)&(px[:,0]>px[:,2]*1.8)]='R'
     tc[(px[:,0]>.6)&(px[:,1]>.35)&(px[:,2]<.25)&(px[:,0]>px[:,1]*1.25)&cfg.get('amber',False)]='A'
     for u0,v0,u1,v1,c in cfg.get('uvcat',()):       # parts of the body picture with a known meaning (lamps)
         U=tuv%1; tc[(U[:,0]>u0)&(U[:,0]<u1)&(U[:,1]>v0)&(U[:,1]<v1)]=c
@@ -47,7 +47,8 @@ def prep(src,cfg):
             flank=(np.abs(nn_[:,0])>.55)&(hh>.27)&(hh<cfg.get('flank',.56))&(zz>.09)&(zz<.91)&(wide>.6)
             deck=(nn_[:,1]>.6)&(hh>.42)&(wide<.86)
             tc=np.array(tc,dtype=object)
-            if cfg.get('livery'): tc[np.isin(tc,['P','K','X','C'])]='X' # taxi, police: the whole body keeps its own livery texture
+            if cfg.get('noflank'): pass
+            elif cfg.get('livery'): tc[np.isin(tc,['P','K','X','C'])]='X' # taxi, police: the whole body keeps its own livery texture
             else: tc[(flank|deck)&np.isin(tc,['K','X','C'])]='P'
             for c in np.unique(tc):
                 sel=tc==c; cc=px[sel].mean(0)
