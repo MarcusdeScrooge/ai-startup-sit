@@ -8729,7 +8729,7 @@ function Flow.new(G,R,parent,net,userId)
                 if ok and obj then
                     if q~=quality or q~=G.quality then obj:Destroy() generated=math.max(0,generated-1)
                     else local bin=flow.pool[style] or {} flow.pool[style]=bin bin[#bin+1]=obj end
-                end
+                elseif not flow.warned then flow.warned=true warn("[NYD] street car builder:",obj) end
             end
         end
     end)
@@ -15608,7 +15608,7 @@ do
     G.quality=4 flow.quality=4 G.automatic=false
     local rnd=Random.new(7)
     local w0=0 while w0<25 do task.wait(1) w0+=1 local n=0 for _,b in pairs(flow.pool) do n+=#b end if n>=30 then break end end
-    do local n=0 for _,b in pairs(flow.pool) do n+=#b end report("street cars ready",n,"after",w0,"s") end
+    do local n=0 for _,b in pairs(flow.pool) do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady()) end
     for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}}) do
       flow.enabled=run_[4]==1
       index=1 for i,m in ipairs(Motors) do if m.name=="COUPE" then index=i end end spawn()
