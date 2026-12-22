@@ -13387,6 +13387,7 @@ end
 local now=os.clock()
 if refresh or now>nextLook then
 refresh=false nextLook=now+.5
+if G.placeCash then G.placeCash() end
 local want=wanted()
 for key,s in pairs(shown) do if not want[key] then drop(key) end end
 local made=0
@@ -13419,7 +13420,7 @@ local box=Instance.new("Frame") box.AnchorPoint=Vector2.new(.5,.5) box.Position=
 local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,18) u.Parent=box local sc=Instance.new("UIScale") sc.Scale=f sc.Parent=box
 local function text(x,y,w,h,msg,size,color) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h) t.Font=Enum.Font.GothamBlack t.TextSize=size t.TextColor3=color or Color3.new(1,1,1) t.TextXAlignment=Enum.TextXAlignment.Left t.Text=msg t.Parent=box return t end
 text(22,14,300,34,"НАСТРОЙКИ",21)
-local function btn(x,y,w,h,msg,fn) local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(x,y) b.Size=UDim2.fromOffset(w,h) b.BackgroundColor3=Color3.fromRGB(34,44,57) b.BorderSizePixel=0 b.Font=Enum.Font.GothamBold b.TextSize=14 b.TextColor3=Color3.fromRGB(232,240,248) b.Text=msg b.Parent=box local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,11) r.Parent=b b.Activated:Connect(function() fn(b) end) return b end
+local function btn(x,y,w,h,msg,fn) local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(x,y) b.Size=UDim2.fromOffset(w,h) b.BackgroundColor3=Color3.fromRGB(34,44,57) b.BorderSizePixel=0 b.Font=Enum.Font.GothamBold b.TextSize=13 b.TextColor3=Color3.fromRGB(232,240,248) b.Text=msg b.Parent=box local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,11) r.Parent=b b.Activated:Connect(function() fn(b) end) return b end
 btn(376,14,38,34,"✕",E.settings)
 local rows=c.options()
 for k,o in ipairs(rows) do
@@ -13552,8 +13553,10 @@ function M.next(d) if #list==0 then M.tune(Radio.stations[1]) else step(d) end e
 sound.Ended:Connect(function() if M.on then step(1) end end)
 
 local gui=Instance.new("ScreenGui") gui.Name="NYDRadio" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=32 gui.Parent=player:WaitForChild("PlayerGui")
+local low=gui:Clone() low.Name="NYDRadioLine" low.DisplayOrder=4 low.Parent=gui.Parent -- the line lies under every menu
 local root=Instance.new("Frame") root.BackgroundTransparency=1 root.Size=UDim2.fromScale(1,1) root.Parent=gui
 local scale=Instance.new("UIScale") scale.Parent=root
+local base=root:Clone() base.Parent=low
 local ink,line,paper,dim=0x0E1319,0x26303C,0xF1F5FB,0x93A4B5
 local function box(p,x,y,w,h,color,alpha,r,class)
 local f=Instance.new(class or "Frame") f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h) f.BackgroundColor3=rgb(color) f.BackgroundTransparency=alpha or 0 f.BorderSizePixel=0
@@ -13568,11 +13571,11 @@ local function button(p,x,y,w,h,msg,size,color,tint,fn)
 local b=box(p,x,y,w,h,color,0,11,"TextButton") b.Font=Enum.Font.GothamBold b.TextSize=size b.TextColor3=rgb(tint or paper) b.Text=msg b.TextTruncate=Enum.TextTruncate.AtEnd b.Selectable=false b.Activated:Connect(fn) return b
 end
 
-local chip=box(root,0,0,214,42,ink,.22,12,"TextButton") chip.Text="" chip.AutoButtonColor=false chip.Visible=false
+local chip=box(base,0,0,214,42,ink,.22,12,"TextButton") chip.Text="" chip.AutoButtonColor=false chip.Visible=false
 local chipBar=box(chip,0,8,3,26,0xE0304A,0,2)
 local chipName=text(chip,12,4,196,18,"",13) local chipSub=text(chip,12,21,196,16,"",11,dim)
 local panel,tab,body=nil,"radio",nil
-local W,H=470,452
+local W,H=470,436
 local nowName,nowSub,playBtn,volBars
 local function current()
 if not now_ then return "Музыка выключена","выберите станцию или свой трек" end
@@ -13656,15 +13659,16 @@ if not M.loaded then M.loaded=true task.spawn(function() local ok,m=pcall(functi
 end
 function M.layout()
 local w,h,f=ui.width,ui.height,ui.scale
-scale.Scale=f root.Size=UDim2.fromOffset(w,h)
+scale.Scale=f root.Size=UDim2.fromOffset(w,h) base.UIScale.Scale=f base.Size=root.Size
 local vert=ui.portrait
 local touch=input.TouchEnabled
-if touch then chip.Position=UDim2.fromOffset(27,(vert and h-437 or math.max(93,61/f))+178) else chip.Position=UDim2.fromOffset(27,h-250) end
+chip.AnchorPoint=Vector2.new(0,touch and 0 or 1)
+chip.Position=UDim2.fromOffset(27,G.chipY or (touch and (vert and h-437 or math.max(93,61/f))+220 or h-250))
 if panel then panel.Position=UDim2.fromOffset((w-W)/2,math.max(20,(h-H)*(vert and .3 or .45))) end
 end
 local lw,lh
 function M.tick(dt)
-if ui.width~=lw or ui.height~=lh then lw,lh=ui.width,ui.height M.layout() end
+if ui.width~=lw or ui.height~=lh or G.chipY~=M.y then lw,lh,M.y=ui.width,ui.height,G.chipY M.layout() end
 local garage,visiting=c.state()
 local inCar=not garage and not visiting and not G.limbo and not player:GetAttribute("OnFoot")
 if panel and not inCar then M.close() end
@@ -16703,7 +16707,7 @@ local soundLabel=Instance.new("TextLabel")
 soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,20) soundLabel.BackgroundTransparency=1
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
-local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
+local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
 versionTag.Text="NYD R53" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
@@ -17062,14 +17066,36 @@ exitButton.AnchorPoint=Vector2.new(on and .5 or 1,0)
 local y=(vert and 288 or math.max(61/f,77)+97)*f-inset
 exitButton.Position=on and UDim2.new(.5,0,0,small and (vert and 74 or 58) or 75) or UDim2.new(1,-math.floor(22*f),0,math.floor(y))
 end
-CAM():GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(G.placeExit) end)
+
+function G.placeCash()
+local vp=camera.ViewportSize
+if vp.X<2 then return end
+wallet.Enabled=not garage
+local vert=vp.X/vp.Y<1.17
+local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
+local touch=input.TouchEnabled
+local small=f<.82
+local w,h=small and 118 or 156,small and 26 or 32
+local H=vp.Y/f
+local x,y=27*f,0
+if street.on then x,y=12*f,(9+200*(touch and .63 or .89)+8)*f
+elseif touch then y=((vert and H-437 or math.max(93,61/f))+178)*f
+else y=(H-200-8)*f-h end
+G.chipY=(touch and y+h+5 or y-5)/f
+local inset=0
+if not wallet.IgnoreGuiInset then pcall(function() inset=game:GetService("GuiService"):GetGuiInset().Y end) end
+if type(inset)~="number" then inset=0 end
+cashLabel.Size=UDim2.fromOffset(w,h) cashLabel.TextSize=small and 16 or 20
+cashLabel.Position=UDim2.fromOffset(math.floor(x),math.floor(y-inset))
+end
+CAM():GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(G.placeExit) pcall(G.placeCash) end)
 local function setFoot(on)
 if street.on==on then return end
 street.on=on
 if on and player:GetAttribute("NoCar") and G.stow then if G.leaveStudio then G.leaveStudio() end G.stow() end
 if rig and rig.skin and rig.skin.swingDoor then rig.skin:swingDoor("L") end
 if on and damageUi then damageUi(nil) end
-G.placeExit()
+G.placeExit() G.placeCash()
 stick,rt,lt,drag=0,0,0,nil table.clear(down)
 street.clearInput()
 local _,_,h=character()
@@ -18175,7 +18201,7 @@ local list={
 {text=function() return "ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]..(G.automatic and "  (АВТО)" or "") end,act=function() G.automatic=false G.quality=G.quality%4+1 flow.quality=G.quality save() spawn() if G.limbo then G.stow() end prefs() end},
 flip("АВТОГРАФИКА","ВКЛ","ВЫКЛ",function() return G.automatic end,function() G.automatic=not G.automatic save() end),
 flip("ЭФФЕКТЫ","ВКЛ","ВЫКЛ",function() return G.effects end,function() G.effects=not G.effects save() prefs() end),
-flip("ДВИЖЕНИЕ КАМЕРЫ","ВКЛ","ВЫКЛ",function() return G.shake end,function() G.shake=not G.shake save() end),
+flip("ЖИВАЯ КАМЕРА","ВКЛ","ВЫКЛ",function() return G.shake end,function() G.shake=not G.shake save() end),
 flip("ЗВУК","ВКЛ","ВЫКЛ",function() return not mix.muted end,function() mix.muted=not mix.muted end),
 flip("ТРАФИК","ВКЛ","ВЫКЛ",function() return flow.enabled end,function() flow.enabled=not flow.enabled end),
 {text=function() return ({"КАМЕРА   СПОРТ","КАМЕРА   СТАНДАРТ","КАМЕРА   ОБЗОР"})[G.distance] end,act=function() G.distance=G.distance%3+1 save() end},
