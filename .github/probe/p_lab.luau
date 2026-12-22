@@ -1,7 +1,7 @@
 local T=workspace.Terrain
 local V,C=Vector3.new,CFrame.new
 local RS=game:GetService("RunService")
-print("running",RS:IsRunning(),RS:IsServer(),RS:IsClient(),RS:IsStudio(),"signal",workspace.SignalBehavior)
+print("running",RS:IsRunning(),RS:IsServer(),RS:IsClient(),RS:IsStudio())
 T:FillBlock(C(1000,392,1000),V(48,16,48),Enum.Material.Water) T:FillBlock(C(1100,392,1000),V(48,16,48),Enum.Material.Grass)
 local rp=RaycastParams.new() rp.IgnoreWater=false
 local function ray(x) local h=workspace:Raycast(V(x,430,1000),V(0,-60,0),rp) print("ray",x,h and h.Position,h and h.Material) end
