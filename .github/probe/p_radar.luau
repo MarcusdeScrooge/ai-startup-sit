@@ -11230,7 +11230,6 @@ if map then map.tick()end
 if foot then chuteTick(dt)rodTick()elseif chute then pack()elseif rod then reel()end
 if not foot and not L.race and not trial.active and not trial.bench then cameras(v,x,z)L.zone=drifting(v,x,z,dt)else L.zone=nil end
 if L.nav then
-column.Transparency=.68+.1*math.sin(now*3)ring.Transparency=.45+.12*math.sin(now*3)
 end
 if now<slow then return end
 slow=now+.09
