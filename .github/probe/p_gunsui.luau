@@ -4833,7 +4833,6 @@ local function show(text,seconds)notice=text expiry=os.clock()+seconds end
 task.spawn(function()
 remote=store:WaitForChild("ShopVisit")
 remote.OnClientEvent:Connect(function(event,amount)
-if event=="paid"then show("+ $"..amount.."    •    В РОЗЫСКЕ",4)end
 end)
 registers=workspace:WaitForChild("MidtownRegisters")
 for _,s in ipairs(R.stores)do
@@ -4903,6 +4902,7 @@ end
 if os.clock()<expiry and amount==0 then status=notice end
 info.Visible=(driving or external)and status~=nil
 info.Text=status or ""
+local screen_=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize info.Position=UDim2.new(.5,0,0,screen_ and screen_.Y>screen_.X*1.15 and 178 or 83) 
 gauge.Size=UDim2.new(amount,0,0,3)
 return false
 end
@@ -10153,7 +10153,20 @@ if not p:GetAttribute("Getaway")then away[p]=nil FIRE(remote,p,"over")
 elseif now()-run.t>300 then away[p]=nil p:SetAttribute("Getaway",nil)FIRE(remote,p,"over","СЛЕД ОСТЫЛ")
 else
 local calm=(p:GetAttribute("Wanted")or 0)==0
-if not calm and p:GetAttribute("Lost")and typeof(at)=="Vector3"and V(at.X-run.spot.X,0,at.Z-run.spot.Z).Magnitude<18 then wanted:Invoke("clear",p)calm=true end
+if not calm then
+local here=typeof(at)=="Vector3"and V(at.X-run.spot.X,0,at.Z-run.spot.Z).Magnitude<14
+local near=false
+if here and not p:GetAttribute("Lost")then
+local patrol=workspace:FindFirstChild("MidtownPatrol")
+for _,m in ipairs(patrol and patrol:GetChildren()or{})do
+local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")
+if h and r and h.Health>0 and(r.Position-at).Magnitude<45 then near=true break end
+end
+end
+run.hid=here and(near and 0 or(run.hid or 0)+dt)or 0
+p:SetAttribute("Getaway",here and near and .5 or 1+math.min(.99,math.floor(run.hid/2.5*20)/20))
+if run.hid>=2.5 then wanted:Invoke("clear",p)calm=true end
+end
 if calm and now()-run.t>1 then
 away[p]=nil p:SetAttribute("Getaway",nil)
 local bonus=math.floor(run.sum*Teller.BONUS)
@@ -10477,7 +10490,7 @@ pcall(wanted.Invoke,wanted,"add",job.p,2,"tide_vault")
 end
 else
 for i=1,3 do
-if not job.taken[i]and t-(state.closed-900)>1.2 and V(q.X-(i-2)*3.5,0,q.Z-64).Magnitude<4.6 then
+if not job.taken[i]and t-(state.closed-900)>1.2 and V(q.X-(i-2)*3.5,0,q.Z-64).Magnitude<2.9 then
 job.taken[i]=true job.left-=1
 local sum=i==3 and job.sum-2*math.floor(job.sum/3)or math.floor(job.sum/3)
 local ok,balance=pcall(wallet.Invoke,wallet,"add",job.p,sum,"tide_vault")
@@ -11373,7 +11386,7 @@ chipText.Text=string.format("🏁  МЕСТО  %d / 4      КРУГ  %d / %d    
 elseif slide.pts>30 then
 chip.Visible=true chipOff.Visible=false
 chipText.Text=string.format("🌀  ЗАНОС   %d",slide.pts)
-elseif L.nav then
+elseif L.nav and L.nav.kind~="hide"then 
 local s=L.nav
 local d=math.sqrt((s.p.X-x)^2+(s.p.Z-z)^2)
 chip.Visible=true chipOff.Visible=true
@@ -14104,19 +14117,22 @@ g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenc
 local starRow=frame(base,0,0,142,30,P.dark,1)starRow.AnchorPoint=V2(1,0)starRow.Visible=false
 local stars={}for i=1,5 do local t=text(starRow,(i-1)*28,0,30,28,"★",27,P.amber,MID,true)local s=Instance.new("UIStroke")s.Color=rgb(0x1A0F06)s.Thickness=2 s.Transparency=.35 s.Parent=t stars[i]=t end
 local fadeBar=frame(starRow,4,31,134,3,P.glass,.3,2)local fadeFill=frame(fadeBar,0,0,0,0,P.amber,0,2)fadeFill.Size=UDim2.fromScale(1,1)fadeBar.Visible=false
-local goal=frame(base,0,0,268,42,P.dark,.32,11)goal.AnchorPoint=V2(.5,0)goal.Visible=false edge(goal,P.amber,1.5,.7)
+local goal=frame(base,0,0,300,42,P.dark,.32,11)goal.AnchorPoint=V2(.5,0)goal.Visible=false edge(goal,P.amber,1.5,.7)
 local goalArrow=mid(text(goal,21,21,26,26,"▲",17,P.amber,MID,true))
-local goalText=text(goal,40,4,170,20,"",15,P.fg,LEFT,true)goalText.TextTruncate=Enum.TextTruncate.AtEnd
-local goalSub=text(goal,40,22,170,15,"",11,P.sub,LEFT)goalSub.TextTruncate=Enum.TextTruncate.AtEnd
-local goalFar=text(goal,206,0,52,42,"",16,P.amber,RIGHT,true)
-local goalBar=frame(goal,0,39,268,3,P.amber,0,2)
+local goalText=text(goal,40,4,190,20,"",14,P.fg,LEFT,true)goalText.TextTruncate=Enum.TextTruncate.AtEnd
+local goalSub=text(goal,40,22,190,15,"",11,P.sub,LEFT)goalSub.TextTruncate=Enum.TextTruncate.AtEnd
+local goalFar=text(goal,228,0,62,42,"",15,P.amber,RIGHT,true)
+local goalBar=frame(goal,0,39,300,3,P.amber,0,2)
 local banner=frame(base,0,0,330,58,P.dark,.22,13)banner.AnchorPoint=V2(.5,0)banner.Visible=false
 local bannerTitle=text(banner,14,7,302,22,"",17,P.fg,MID,true)local bannerSub=text(banner,14,30,302,20,"",15,P.amber,MID,true)
 bannerTitle.TextTruncate=Enum.TextTruncate.AtEnd
 A.goal={frame=goal,title=goalText,sub=goalSub,far=goalFar,banner=bannerTitle,bannerSub=bannerSub}
 function A.say(title,sub,sec,color)
 bannerTitle.Text=title or ""bannerSub.Text=sub or ""bannerSub.TextColor3=rgb(color or P.amber)banner.Visible=true
-banner.Size=UDim2.fromOffset(330,sub and 58 or 38)A.sayEnd=os.clock()+(sec or 3)
+local n=max(utf8.len(title or "")or 0,(utf8.len(sub or "")or 0)*.9)local room=min((A.w or 800)-24,620)local size=clamp(floor((room-28)/max(1,n)/.68),11,17)
+local w=clamp(n*size*.68+36,190,room)bannerTitle.TextSize=size bannerSub.TextSize=min(15,size)
+bannerTitle.Size=UDim2.fromOffset(w-20,22)bannerSub.Size=UDim2.fromOffset(w-20,20)bannerTitle.Position=UDim2.fromOffset(10,sub and 6 or 7)bannerSub.Position=UDim2.fromOffset(10,28)
+banner.Size=UDim2.fromOffset(w,sub and 54 or 36)A.sayEnd=os.clock()+(sec or 3)
 end
 local scope
 local function scopeOn(on)
@@ -14157,7 +14173,7 @@ A.jump={x=w-44*s,y=h-(60*s+lift),d=62*s}A.jumpDone=nil
 local inset=0 pcall(function()inset=game:GetService("GuiService"):GetGuiInset().Y end)if type(inset)~="number"then inset=0 end
 A.inset=inset
 do local p=pads.left local d=p.d*s local x,y
-if h>600 then x,y=74*s,h-370*s else x,y=184,inset+100 end
+if h>600 then x,y=74*s,h-335*s else x,y=184,inset+100 end
 p.b.Position=UDim2.fromOffset(x,y)p.b.Size=UDim2.fromOffset(d,d)p.wanted=set.left==1 and not tall
 for _,k in ipairs(p.b:GetChildren())do if k:IsA("GuiObject")then local q=k:GetAttribute("At")or V2(k.Position.X.Offset,k.Position.Y.Offset)k:SetAttribute("At",q)k.Position=UDim2.new(.5,q.X*s,.5,q.Y*s)end end
 A.rect.left={x=x,y=y,r=d/2+4}end
@@ -14169,8 +14185,8 @@ elseif tall then cx,cy=w-10,h-(196*s)vital.Position=UDim2.fromOffset(12+88*s,cy-
 else cx,cy=w-232*s,h-6-lift*.4 vital.Position=UDim2.fromOffset(cx-190*s-12*s-88*s,h-6-lift*.4-10*s)end
 card.Position=UDim2.fromOffset(floor(cx),floor(cy))A.rect.card={x=cx-95*s,y=cy-27*s,w=190*s,h=54*s}
 starRow.Position=UDim2.fromOffset(w-12,touch and h<600 and 8 or 12)
-local top=(tall and 100 or h<600 and 38 or 62)
-goal.Position=UDim2.fromOffset(w/2,top)banner.Position=UDim2.fromOffset(w/2,(tall and 200 or h<600 and 104 or 176))
+local top=(tall and inset+182 or h<600 and 38 or 60)
+goal.Position=UDim2.fromOffset(w/2,top)banner.Position=UDim2.fromOffset(w/2,top+46)
 cross.Position=UDim2.fromScale(.5,.5)
 if scope then
 local d=min(w,h)*.9
@@ -14750,7 +14766,8 @@ local function line(title,sub,far,at,part,color)
 if not title then put(goal,"Visible",false)return end
 put(goal,"Visible",true)put(goalText,"Text",title)put(goalSub,"Text",sub or "")put(goalFar,"Text",far or "")put(goalArrow,"Visible",at~=nil)
 put(goalText,"TextColor3",rgb(color or P.fg))if at then goalArrow.Rotation=pointAt(at)end
-put(goalBar,"Visible",part~=nil)if part then goalBar.Size=UDim2.fromOffset(268*clamp(part,0,1),3)end
+put(goalBar,"Visible",part~=nil)if part then goalBar.Size=UDim2.fromOffset(300*clamp(part,0,1),3)end
+local x=at and 40 or 14 local wide_=(far and 226 or 288)-x if goalText.Position.X.Offset~=x or goalText.Size.X.Offset~=wide_ then for _,t in ipairs({goalText,goalSub})do t.Position=UDim2.fromOffset(x,t.Position.Y.Offset)t.Size=UDim2.fromOffset(wide_,t.Size.Y.Offset)end end
 end
 local function metres(d)return tostring(floor(d*.28+.5)).." м"end
 local tills,shopNet
@@ -14823,15 +14840,16 @@ elseif stage==2 then mine=true line("ЗАБЕРИТЕ ДЕНЬГИ","ПОДОЙ�
 end
 end
 if mine==nil and job.sum and job.spot then
-if(player:GetAttribute("Getaway")or 0)==0 and now-job.t>1.5 then job.sum=nil job.spot=nil
+if player:GetAttribute("Getaway")==nil and now-job.t>1.5 then job.sum=nil job.spot=nil
 else
 local at=street.on and pos or c.car()local inside=street.on and here~=nil
 if not inside then local q=street.on and pos and R.bank.frame:PointToObjectSpace(pos)if q and abs(q.X)<40 and q.Z>0 and q.Z<90 then inside=true end end
 if at then
 if inside and job.door then line("К ВЫХОДУ","ПОЛИЦИЯ УЖЕ ЕДЕТ",metres((job.door-at).Magnitude),job.door)
 else
-local d=(V3(job.spot.X,at.Y,job.spot.Z)-at).Magnitude local lost=player:GetAttribute("Lost")
-line("В УКРЫТИЕ",d<20 and not lost and "СКРОЙТЕСЬ С ГЛАЗ ПОЛИЦИИ"or lost and "ВАС ПОТЕРЯЛИ ИЗ ВИДУ"or "ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",metres(d),job.spot,nil)
+local d=(V3(job.spot.X,at.Y,job.spot.Z)-at).Magnitude local hid=player:GetAttribute("Getaway")or 1 
+if d<14 then line(hid>=1 and "ПРЯЧЕТЕСЬ"or "ПОЛИЦИЯ РЯДОМ",hid>=1 and "НЕ ВЫХОДИТЕ ИЗ УКРЫТИЯ"or "СНАЧАЛА ОТОРВИТЕСЬ ОТ НЕЁ",nil,nil,max(0,hid-1),hid<1 and P.red or P.fg)
+else line("В УКРЫТИЕ",player:GetAttribute("Lost")and "ВАС ПОТЕРЯЛИ ИЗ ВИДУ"or "ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",metres(d),job.spot)end
 end
 mine=true
 end
@@ -16776,7 +16794,8 @@ local quiet=setmetatable({},{__index=function()return function()end end})
 local PlayersMock=proxy(Players,{LocalPlayer=me,GetPlayers=function()return{}end})
 local ClientGame=proxy(REAL,{GetService=function(_,n)
 if n=="Players"then return PlayersMock elseif n=="UserInputService"then return Input elseif n=="RunService"then return Run elseif n=="ReplicatedStorage"then return RSMock
-elseif n=="StarterGui"or n=="ContextActionService"or n=="GuiService"or n=="ContentProvider"or n=="HapticService"then return quiet
+elseif n=="GuiService"then return setmetatable({GetGuiInset=function()return Vector2.new(0,_G.NYDINSET or 0),Vector2.zero end,MenuOpened=signal()},{__index=function()return function()end end})
+elseif n=="StarterGui"or n=="ContextActionService"or n=="ContentProvider"or n=="HapticService"then return quiet
 elseif n=="ScriptContext"then return{Error=signal()}end
 return REAL:GetService(n)end})
 if not workspace.CurrentCamera then local c=Instance.new("Camera")c.Parent=workspace pcall(function()workspace.CurrentCamera=c end)end
@@ -17967,9 +17986,10 @@ if type(inset)~="number"then inset=0 end
 local small=f<.82
 exitButton.Size=small and UDim2.fromOffset(math.floor(122*math.max(f/.6,.8)),36)or UDim2.fromOffset(150,46)
 exitButton.TextSize=small and 13 or 16
-exitButton.AnchorPoint=Vector2.new(on and .5 or 1,0)
+exitButton.AnchorPoint=Vector2.new(1,0)
 local y=(vert and 288 or math.max(61/f,77)+97)*f-inset
-exitButton.Position=on and UDim2.new(.5,0,0,small and(vert and 74 or 58)or 75)or UDim2.new(1,-math.floor(22*f),0,math.floor(y))
+exitButton.Position=on and UDim2.new(1,-12,0,52-inset)or 
+UDim2.new(1,-math.floor(22*f),0,math.floor(y))
 end
 function G.placeCash()
 local vp=camera.ViewportSize
@@ -18022,7 +18042,7 @@ until os.clock()-t0>5 or not street.on
 if street.on then footRemote:FireServer("landed")end
 end)
 ui:visit(true)
-if not player:GetAttribute("InApartment")then ui:message(arms.mode=="touch"and "КАРТОЧКА ОРУЖИЯ ВНИЗУ: ДЕРЖИТЕ — ВЕСЬ АРСЕНАЛ"or "H — В МАШИНУ   •   Q — СМЕНА   •   B — АРСЕНАЛ",2.8,now)end
+if not player:GetAttribute("InApartment")then ui:message(arms.mode=="touch"and "ДЕРЖИТЕ КАРТОЧКУ ОРУЖИЯ — ВЕСЬ АРСЕНАЛ"or "H — В МАШИНУ   •   Q — СМЕНА   •   B — АРСЕНАЛ",2.8,now)end
 else
 if h then pcall(function()h:UnequipTools()end)h.AutoRotate=true h.CameraOffset=Vector3.zero end
 input.MouseBehavior=Enum.MouseBehavior.Default
@@ -19049,29 +19069,30 @@ local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInp
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
 guard("gunsui",function()
-local HS=REAL:GetService("HttpService")local S=AR.state
+local HS=REAL:GetService("HttpService")local S=AR.state _G.NYDINSET=58
 local tg=Instance.new("ScreenGui")tg.Name="TouchGui"local tf=Instance.new("Frame")tf.Name="TouchControlFrame"tf.BackgroundTransparency=1 tf.Size=UDim2.fromScale(1,1)tf.Parent=tg local jb=Instance.new("ImageButton")jb.Name="JumpButton"jb.BackgroundTransparency=1 jb.Size=UDim2.fromOffset(70,70)jb.Parent=tf tg.Parent=pg
 local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
 local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end return{g.Rotation,k}end
 local function node(c)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
 n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
-if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
+if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
 if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
 if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q)end end if#ch_>0 then n.h=ch_ end return n end
-local function shot(name)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l})for i=1,#js,3000 do print("GUI|"..name.."|"..g.Name.."|"..js:sub(i,i+2999))task.wait(.03)end end end end task.wait(.3)end
+local function shot(name)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})for i=1,#js,3000 do print("GUI|"..name.."|"..g.Name.."|"..js:sub(i,i+2999))task.wait(.03)end end end end task.wait(.3)end
 for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do
-VIEW=vw[2]player:SetAttribute("OnFoot",false)frames(3)local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))AR.setMode("touch")AR.jumpDone=nil G.placeExit()G.placeCash()if G.life then G.life.go(nil)end player:SetAttribute("Armor",60)ch.Humanoid.Health=100
+ui.toastUntil=0 VIEW=vw[2]player:SetAttribute("OnFoot",false)frames(3)local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))AR.setMode("touch")AR.jumpDone=nil G.placeExit()G.placeCash()if G.life then G.life.go(nil)end player:SetAttribute("Armor",60)ch.Humanoid.Health=100
 hold_("pistol")live_(.5)shot(vw[1].."_1pistol")
 local d=dummy(Vector3.new(R.origin-640+22,3.2,1500),true)hold_("rifle")look(d.HumanoidRootPart.Position)street.aiming=true live_(.6)S.bloom=.5 AR.hitMark(2)frames(2)shot(vw[1].."_2aim")street.aiming=false
 local t=AR.held()local r=H.profile[me].ammo.rifle r.clip=6 r.stock=90 t:SetAttribute("Rounds",6)t:SetAttribute("Stock",90)street.reloadAt=0 AR.reload()live_(1.5)shot(vw[1].."_3reload")t:SetAttribute("LoadingUntil",nil)
 ch.Humanoid.Health=24 player:SetAttribute("Armor",0)R.damagePlayer(player,ch.Humanoid,2,ch.HumanoidRootPart.Position+Vector3.new(-30,0,8))live_(.12)shot(vw[1].."_4hurt")ch.Humanoid.Health=100 live_(1.6)
 hold_("shotgun")player:SetAttribute("Wanted",3)live_(.3)shot(vw[1].."_5stars")player:SetAttribute("Wanted",0)d:Destroy()
-AR.openStrip()live_(.2)shot(vw[1].."_7strip")AR.closeStrip()
+for _,k in ipairs(module("Arms").ORDER)do H.profile[me].owned[k]=true H.giveWeapon(me,k)end AR.openStrip()live_(.2)shot(vw[1].."_7strip")AR.closeStrip()
 hold_("polar")look(ch.HumanoidRootPart.Position+Vector3.new(0,2,90))street.aiming=true live_(.8)shot(vw[1].."_8scope")street.aiming=false live_(.3)
 G.estate.settings()frames(2)shot(vw[1].."_9settings")G.estate.settings()
 local id=({phone=3,land=4,port=8})[vw[1]]local s=R.stores[id]local till=workspace.MidtownRegisters["Till"..id]ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")player:SetAttribute("Wanted",0)look((s.frame*CFrame.new(0,4,27)).Position)local t0=os.clock()while os.clock()-t0<9 and(till:GetAttribute("Bag")or 0)<=0 do live_(.2)end live_(1.2)shot(vw[1].."_6robbery")live_(4)shot(vw[1].."_6way")player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)
 end
+VIEW=Vector2.new(1280,720)_G.NYDINSET=58 onFoot(Vector3.new(R.origin-640+22,3.2,1460))G.placeExit()G.placeCash()hold_("ak")AR.setMode("mouse")player:SetAttribute("Armor",60)player:SetAttribute("Wanted",2)street.aiming=true live_(.6)shot("pc_1")street.aiming=false player:SetAttribute("Wanted",0)AR.setMode("touch")_G.NYDINSET=0
 tg:Destroy()VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(3)
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
