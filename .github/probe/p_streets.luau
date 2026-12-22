@@ -1230,7 +1230,9 @@ gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
 gui.CanvasSize=Vector2.new(res or 650,150)
 gui.LightInfluence=.1
 gui.MaxDistance=650
+gui.ZOffset=.05
 gui.Parent=part
+if G.boards then G.boards[#G.boards+1]={g=gui,p=part,near=gui.CanvasSize}end
 local label=Instance.new("TextLabel")
 label.Size=UDim2.fromScale(.94,.88)
 label.Position=UDim2.fromScale(.03,.06)
@@ -1242,7 +1244,9 @@ label.TextScaled=true
 label.Parent=gui
 return label
 end
+G.boards={}
 local forest={}
+G.requested=true 
 function G.prepareLeaves()
 if G.requested or G.quality<3 then return end
 G.requested=true
@@ -1304,34 +1308,25 @@ if k>1 and q==4 then G.sway[part]=part.CFrame end
 end
 return
 end
-local bend=V(.053*s(id*6),.32,.041*c(id*3))
-local function limb(a,b,r)
-G.line(m,t*(a*h),t*(b*h),h*r,bark,M.Wood,r*h*.86)
+local up=A(0,0,math.pi/2)
+if h<14 then 
+G.part(m,t*C(0,h*.2,0)*up,V(h*.4,h*.07,h*.07),bark,M.Wood,Enum.PartType.Cylinder)
+G.part(m,t*C(0,h*.56,0),V(h*.66,h*.66,h*.66),sp[3],M.LeafyGrass,Enum.PartType.Ball)
+G.part(m,t*C(.1*h*s(id),h*.84,.1*h*c(id)),V(h*.44,h*.44,h*.44),sp[4],M.LeafyGrass,Enum.PartType.Ball)
+return
 end
-limb(V(),bend,.052)
-limb(bend,V(-bend.X,.73,bend.Z),.034)
-local n=({3,5,7,10})[q]
-for j=1,n do
-local phase=j*2.39996+id
-local height=((j*7+id)%11)/10
-local r=spread*(1-.82*height)
-local endp=V(c(phase)*r,.47+height*sp[2]*.74,s(phase)*r)
-local fork=bend:Lerp(endp,.46)-V(0,.026,0)
-if q>1 then limb(bend,fork,.025)limb(fork,endp,.016)else limb(bend,endp,.02)end
-local width=spread*h*(q==1 and 1.48 or 1.08)
-local node=t*C(endp*h)*A(.21*s(phase),phase,.28*c(id+j))
-for k=1,(q==1 and 2 or 3)do
-local pivot=node*A(.16*k,k*2.094,.12*k)
-G.part(m,pivot*C(0,h*(.041*k-.09),-.11*width),V(width*(1-k*.092),h*(.106+.014*k),width*.91),
-k==3 and sp[4]or sp[3],M.LeafyGrass,"W")
-end
-if q>=3 then
-local twig=endp+V(.117*s(phase),.124,-.117*c(phase))
-limb(fork,twig,.009)
-for k=1,q do
-G.part(m,t*C(twig*h)*A(.44,k*2+phase,.37)*C(0,.008*h*k,-.071*h),V(.091*h,.054*h,.134*h),sp[4],M.LeafyGrass,"W")
-end
-end
+local r=h*math.clamp(spread*1.12,.25,.38)
+local lean=C(.03*h*s(id*6),0,.03*h*c(id*3))
+G.part(m,t*lean*C(0,h*.25,0)*A(.03*c(id*3),0,-.03*s(id*6))*up,V(h*.54,h*.052,h*.052),bark,M.Wood,Enum.PartType.Cylinder)
+local n=({3,6,8,10})[q]
+if q>1 then for j=1,q>2 and 3 or 2 do local a=j*2.1+id G.line(m,t*lean*V(0,h*.4,0),t*lean*V(c(a)*r*.6,h*.62,s(a)*r*.6),h*.024,bark,M.Wood)end end
+local low,high=col(sp[3]),col(sp[4])
+local function ball(x,y,z,d,k)G.part(m,t*lean*C(x,y,z)*A(id*.7,id*1.3+k,0),V(d,d,d),low:Lerp(high,math.clamp(k,0,1)),M.LeafyGrass,Enum.PartType.Ball)end
+ball(0,h*.66,0,r*1.62,.2)ball(0,h*.66+r*.62,0,r*1.2,.95)
+for j=1,n-2 do
+local a=j*2.39996+id
+local e=((j*5+id)%7)/6
+ball(c(a)*r*.62,h*(.56+.2*e),s(a)*r*.62,r*(1.02-.2*e)*(1+.12*s(id+j*3)),.15+.75*e)
 end
 end
 local night={on=false,brightness=1.7,windows={},roads={},lit={},budget=0}
@@ -5169,7 +5164,16 @@ local seed=Random.new(572)
 local cells,lights,signals,roads={},{},{},{}
 local heads={} 
 G.lampHeads=heads
-local function head(p,h)heads[#heads+1]={p,p.CFrame.Position,nil,h}return p end
+local burning=G.lightsOn==true
+local strips,turn={},nil
+local OFF=Color3.fromRGB(176,174,166)
+local function dusk(p,night,day) 
+local e={p,night,day}
+strips[#strips+1]=e
+p.Material=burning and glow or M.SmoothPlastic p.Color=burning and night or day
+return p
+end
+local function head(p,h)heads[#heads+1]={p,p.CFrame.Position,nil,h}local e=strips[#strips]if e and e[1]==p then e[3]=OFF p.Color=burning and e[2]or OFF else dusk(p,p.Color,OFF)end return p end
 local function offRoad(pos,margin,skip)
 local x,z=pos.X,pos.Z
 for _,e in ipairs(R.cells[math.floor(x/160)*1000+math.floor(z/160)]or{})do
@@ -5183,7 +5187,9 @@ return true
 end
 local function rand(a,b)return seed:NextNumber(a,b)end
 local function P(m,t,w,h,d,c,mat,r)
-return G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
+local p=G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
+if mat==glow then local on=p.Color dusk(p,on,on:Lerp(OFF,.55))end
+return p
 end
 local function storeys(key,cf,w,h,d,paint,mat,refl)
 local f=R.flatBy[key]
@@ -5759,6 +5765,29 @@ end
 end
 return podium,k
 end
+local rooms={{0xCBAA78,0xD99B55},{0xB4895F,0xC07F43},{0xD9C9A6,0xD6AE6C},{0xA3B3AB,0xA9A07C},{0xC79F92,0xC98660},{0xAEBAC6,0xB5A98A}}
+local wares={0x6D3B33,0x2F5A54,0xE8DFCB,0x39465C,0xB98B45,0x7C6A8E,0x4B6B45,0xC9745A}
+local function shopfront(m,t,n,bw,id,q,z,high)
+if kit and q>=3 then return end 
+local old=G.capture G.capture=nil
+local top=high or 13.6
+P(m,t*C(0,.75,z-.2),n*bw-.6,1.5,.5,0x6F675C,stone)
+P(m,t*C(0,top-1.1,z-.16),n*bw-.6,.5,.4,0x2B2D31,steel)
+for i=1,n do
+local f=t*C((i-(n+1)/2)*bw,0,z)
+local k=(id*5+i*3)%6+1
+local door=(i+id)%3==0
+if door then
+P(m,f*C(0,4.6,-.24),math.min(5.4,bw-2.6),9.2,.34,({0x5A3E2A,0x23303A,0x3A4A3E})[id%3+1],steel)
+local g=P(m,f*C(0,5.4,-.46),math.min(3.9,bw-4),6,.12,0xC9B48C,M.SmoothPlastic)dusk(g,G.color(rooms[k][2]),G.color(0x8C9AA0))
+else
+local g=P(m,f*C(0,(top-1.4+1.5)/2,-.1),bw-2.4,top-2.9,.16,rooms[k][1],M.SmoothPlastic,.06)dusk(g,G.color(rooms[k][2]),G.color(rooms[k][1]):Lerp(Color3.new(.36,.42,.47),.42))
+P(m,f*C(((id+i)%3-1)*bw*.12,2.6+(id+i)%2*.6,-.3),bw*(.34+.08*((i+id)%3)),2.4+(id*i)%3*.9,.3,wares[(id*3+i)%8+1],M.SmoothPlastic)
+if q>=3 then P(m,f*C(0,7.6,-.26),bw-3.6,.22,.24,0x3A332C,M.Wood)end
+end
+end
+G.capture=old
+end
 local function sidewalk(t,w,h,id,style,brand)
 local accent=({0x5C2D3D,0x1C4E4C,0x272D36,0x903B27,0x344256,0x5B4339})[1+(id*3+style)%6]
 local mode=(id*7+style)%5
@@ -5790,17 +5819,8 @@ G.line(m,f*V(s*w*.14,0,-4),f*V(s*w*.14,6,6),.26,brass,steel)
 P(m,f*C(s*w*.165,.7,0),.3,.5,9.2,brass,steel)
 end
 end
-local bay=t*C(side*w*.374,0,-1.75)
-if q>=3 then
-P(m,bay*C(0,1.06,0),w*.156,2,.97,accent,steel)
-for j=-1,1 do
-local y=2.2+math.abs(sin(id+j))*2.7
-P(m,bay*C(j*w*.048,2+y*.5,0),w*.03,y,1,mode<2 and 0xC9AB84 or pillar,steel)
-P(m,bay*C(j*w*.048,2+y+.53,0)*A(0,.35*j,.16*j),1.56,1.05,1.17,j==0 and brass or white,steel,.14)
-end
-G.part(m,bay*C(0,6,-.87),V(w*.16,11.58,.15),0x6E98A5,M.Glass,nil,.77,.13)
-P(m,bay*C(0,11.4,0),w*.148,.2,.3,0xFFDEA7,glow)
-end
+local bays=math.max(3,math.floor(w/15))
+shopfront(m,t,bays,(w-2)/bays,id,q,-1.05)
 if mode==3 or mode==4 then
 local blade=t*C(-side*w*.394,23.5,-6.4)
 local text=string.match(brand,"^%S+")or brand
@@ -5873,7 +5893,7 @@ elseif site then
 assert((site.frame.Position-t.Position).Magnitude<.1,"Shop parcel moved")
 Venues.front(G,folder,site,w,d,color)
 else
-local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x705349 or 0x384B58,M.Glass,.11)
+local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x7A6155 or 0x5A6B75,M.Glass,.11)
 local panes=Instance.new("Texture")
 panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
 panes.StudsPerTileU=w*1.14 panes.StudsPerTileV=128
@@ -5886,7 +5906,7 @@ local doorName=({[144]="NYD LOFTS",[145]="LIBERTY ARMS",[146]="NYD STUDIO",[147]
 local label=G.sign(fascia,doorName or bank and "T I D E   /   M I D T O W N"or site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
 label.Font=style==2 and Enum.Font.Garamond or Enum.Font.GothamBold
 label.Size=UDim2.fromScale(.58,.78)label.Position=UDim2.fromScale(.21,.11)
-label.Parent.CanvasSize=Vector2.new(900,48)
+label.Parent.CanvasSize=Vector2.new(900,48)G.boards[#G.boards].near=Vector2.new(1500,80)G.boards[#G.boards].far=Vector2.new(600,32)
 label.Parent.MaxDistance=420
 if doorName then
 cell(t,445,function(m,q)
@@ -6161,7 +6181,7 @@ for k=1,unit do
 local x=(k-.5)*spacing-w/2
 trim(x,10,-2,1.4,19,3,stoneTint,stone)
 if q>=2 then
-trim(x+spacing*.43,5,-2,spacing*.66,7,.6,id%3==0 and 0x855B47 or 0x536675,steel)
+local g=trim(x+spacing*.43,5,-2,spacing*.66,7,.6,0x9A8A70,M.SmoothPlastic)dusk(g,G.color(rooms[(id+k)%6+1][2]),G.color(rooms[(id+k)%6+1][1]):Lerp(Color3.new(.36,.42,.47),.4))
 trim(x+spacing*.43,13,-2,spacing*.66,.27,.68,0xE2B985,glow)
 end
 end
@@ -6592,7 +6612,7 @@ local sign=P(folder,blade,3.8,66,14,sgn==1 and 0x632534 or 0x173E45,steel)
 for _,side in ipairs({N.Left,N.Right})do
 local letters=G.sign(sign,k>0 and "R\nI\nV\nE\nT"or "O\nR\nI\nE\nL",0xFFE0A8,side,80)
 letters.Parent.LightInfluence=0 letters.Parent.Brightness=1.6
-letters.Parent.CanvasSize=Vector2.new(100,480)
+letters.Parent.CanvasSize=Vector2.new(100,480)G.boards[#G.boards].near=Vector2.new(100,480)
 end
 for _,zEdge in ipairs({-7,7})do P(folder,blade*C(0,0,zEdge),4,66,.64,amber,glow)end
 P(folder,blade*C(0,0,10),2,64,6,0x242B3B,steel)
@@ -6695,19 +6715,19 @@ if z<=2600 and abs(x)<2100 then
 windows(shell,returns)
 dress(m,t,127,h,n,q,4.35)
 end
-P(m,t*C(0,10,-1),116,17,2,0x43575D,steel,.17)
+P(m,t*C(0,10,-1),116,17,2,0x5A6B70,steel,.12)
 for k=1,math.floor((h-24)/14)do
 P(m,t*C(0,17+k*14,-.83),115,9,2,0x455462,M.Glass,.14)
 end
 for j=-3,3 do P(m,t*C(j*17,h*.49,-2),3,h*.98,4,wall,stone)end
 local name=shops[n%#shops+1]
-panel(m,t*C(0,21,-4),99,7,name,charcoal,amber)
+panel(m,t*C(0,21,-4.5),99,7,name,charcoal,amber)
 if q>=2 then
 P(m,t*C(0,17,-7)*A(-.23,0,0),119,.78,11,n%2==0 and 0x202B35 or 0x733632)
 for j=-3,3 do
-P(m,t*C(j*17,9,-3),.38,15,1,brass,steel)
-if q>=3 then P(m,t*C(j*17,4,-3),12,2,3,0xC19B73,stone)end
+P(m,t*C(j*17,16.6,-3),.38,1.2,8,brass,steel)
 end
+shopfront(m,t,6,17,n,q,-2.02)
 end
 if q==4 then for k=1,3 do
 local f=t*C(8,26+14*k,-5)
@@ -7096,7 +7116,7 @@ P(folder,cf*C(0,h+4,0),w*.28,8,d*.4,0x767878,steel)
 local side=x>2100 and 1 or x< -2100 and -1 or(i%2)*2
 local span=abs(side)==1 and d or w
 local front=cf*A(0,side*pi/2,0)*C(0,0,-(abs(side)==1 and w or d)/2)
-P(folder,front*C(0,7,-.35),span-4,14,.91,0x384E58,M.Glass,.11)
+P(folder,front*C(0,7,-.35),span-4,14,.91,0x5C6C72,M.Glass,.11)
 P(folder,front*C(0,15,-.5),span+1,1.3,3.8,0xBBB19D,stone)
 cell(front,480,function(m,q)
 if q>=3 then
@@ -7104,6 +7124,7 @@ fit(m,i%3==0 and "Bistro"or "Galerie",front*C(0,7.36,-2.85),span*.72,14.4,6)
 if i%3==0 then fit(m,"Cistern",cf*C(19,h+12,0),14,24,14)end
 end
 for j=-4,4 do P(m,front*C(j*span*.11,7,-.84),1.2,14,1.2,tint,stone)end
+if q>1 then shopfront(m,front,8,span*.11,i,q,-.84)end
 end)
 end
 local function bench(m,t)
@@ -7340,6 +7361,30 @@ end
 end
 local active=0
 local lit=G.lightsOn==true
+if lit~=burning then burning=lit turn=1 end
+if turn then 
+local last=math.min(#strips,turn+(initial and 1e6 or 350))
+for i=turn,last do local e=strips[i]if e[1].Parent then e[1].Material=burning and glow or M.SmoothPlastic e[1].Color=burning and e[2]or e[3]end end
+turn=last<#strips and last+1 or nil
+elseif#strips>0 then 
+for _=1,60 do
+NY.sweep=(NY.sweep or 0)%#strips+1
+if not strips[NY.sweep][1].Parent then strips[NY.sweep]=strips[#strips]strips[#strips]=nil end
+if#strips==0 then break end
+end
+end
+local boards=G.boards
+for _=1,math.min(#boards,40)do
+NY.board=(NY.board or 0)%#boards+1
+local b=boards[NY.board]
+if not b.g.Parent then boards[NY.board]=boards[#boards]boards[#boards]=nil if#boards==0 then break end
+else
+local p=b.p.CFrame.Position
+local d=(p.X-x)^2+(p.Z-z)^2
+local far=b.isFar and d>120^2 or d>150^2
+if far~=(b.isFar or false)then b.isFar=far b.g.CanvasSize=far and(b.far or b.near*.32)or b.near end
+end
+end
 for i=#lights,1,-1 do
 local item=lights[i]
 if not item[1].Parent then table.remove(lights,i)else
