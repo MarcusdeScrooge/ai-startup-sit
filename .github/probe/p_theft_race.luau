@@ -1,4 +1,4 @@
-local PART={walk=true}
+local PART={theft=true,race=true}
 
 local REAL=game
 local T0=os.clock()
@@ -18733,76 +18733,6 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
-guard("walk",function()
-local t0=os.clock()local function done()for _,f in ipairs(R.flats)do local m=workspace:FindFirstChild("NYDApartment_"..f.id)if not m or not m:GetAttribute("Furnished")then return false end end return true end
-while not done()and os.clock()-t0<60 do wait_(.5)end while not G.estate do wait_(.2)end wait_(1)G.estate.keep=true G.estate.sight()wait_(1)
-local E_=module("Estate")local me_=player.Character
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={me_}rs.RespectCanCollide=true rs.IgnoreWater=true
-local op=OverlapParams.new()op.FilterDescendantsInstances={me_}op.RespectCanCollide=true op.MaxParts=1
-local STEP=1.5 local BODY=Vector3.new(1.9,3.3,1.9)
-local function flood(start,limit,most)
-local nodes,order_={},{}
-local function key(i,j,y)return i..","..j..","..math.floor(y/1.4+.5)end
-local function floor(x,z,y)local h=workspace:Raycast(Vector3.new(x,y+4.9,z),Vector3.new(0,-45,0),rs)return h and h.Position.Y end
-local function free(x,z,y)return#workspace:GetPartBoundsInBox(CFrame.new(x,y+1.8+BODY.Y/2,z),BODY,op)==0 end
-local y0=floor(start.X,start.Z,start.Y-3)if not y0 then return nil end
-local first={i=0,j=0,y=y0,back={}}nodes[key(0,0,y0)]=first order_[1]=first
-local q=1
-while q<=#order_ and q<(most or 16000)do
-local a=order_[q]q+=1
-for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
-local i,j=a.i+d[1],a.j+d[2]local x,z=start.X+i*STEP,start.Z+j*STEP
-if limit(x,z)then
-local y=floor(x,z,a.y)
-if y and y-a.y<5 and free(x,z,y)then
-local k=key(i,j,y)local b=nodes[k]
-if not b then b={i=i,j=j,y=y,back={}}nodes[k]=b order_[#order_+1]=b end
-b.back[#b.back+1]=a
-end
-end
-end
-if q%1500==0 then task.wait()end
-end
-local ok={[first]=true}local list={first}local n=1 while n<=#list do for _,b in ipairs(list[n].back)do if not ok[b]then ok[b]=true list[#list+1]=b end end n+=1 end
-return order_,ok,function(a)return Vector3.new(start.X+a.i*STEP,a.y,start.Z+a.j*STEP)end
-end
-local function reach(order_,at,p,r,flat)local best=1e9 for _,a in ipairs(order_)do local w=at(a)+Vector3.new(0,3.2,0)local d=(flat and Vector3.new(w.X-p.X,math.abs(w.Y-p.Y)>5 and 99 or 0,w.Z-p.Z)or w-p).Magnitude if d<best then best=d end end return best<=r,best end
-local function traps(order_,ok,at,base) 
-local t={}for _,a in ipairs(order_)do if not ok[a]then t[#t+1]=a end end
-local bad={}for _,a in ipairs(t)do bad[a.i..","..a.j]=a end local text={}
-for _,a in ipairs(t)do if bad[a.i..","..a.j]and#text<9 then local st={a}bad[a.i..","..a.j]=nil local n=0 local lo,hi=base:PointToObjectSpace(at(a)),base:PointToObjectSpace(at(a))while#st>0 do local b=table.remove(st)n+=1 local p=base:PointToObjectSpace(at(b))lo=lo:Min(p)hi=hi:Max(p)for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local k=(b.i+d[1])..","..(b.j+d[2])if bad[k]then st[#st+1]=bad[k]bad[k]=nil end end end text[#text+1]=string.format("%d cells %.0f..%.0f,%.0f..%.0f,%.0f..%.0f",n,lo.X,hi.X,lo.Y,hi.Y,lo.Z,hi.Z)end end if#t>0 then return#t,table.concat(text," ; ")end
-for k=1,#t,math.max(1,math.floor(#t/4))do local p=base:PointToObjectSpace(at(t[k]))text[#text+1]=string.format("%.0f,%.0f,%.0f",p.X,p.Y,p.Z)end return#t,table.concat(text," ; ",1,math.min(5,#text))end
-for _,f in ipairs(R.flats)do
-local m=workspace:FindFirstChild("NYDApartment_"..f.id)
-if not f.house then
-local base=f.base local x1=f.wing and 80 or 32
-local start=(base*CFrame.new(-1,3.2,12)).Position
-local order_,ok,at=flood(start,function(x,z)local q=base:PointToObjectSpace(Vector3.new(x,base.Position.Y,z))return q.X>-33 and q.X<x1+1 and q.Z<20.5 and q.Z>-56 end)
-if not order_ then report("walk",f.id,"NO FLOOR")else
-local miss={}for q in pairs(prompts)do if q:IsDescendantOf(m)then local p=q.Parent.Position local r,d=reach(order_,at,p,6.9)if not r then miss[#miss+1]=q.ActionText..string.format(" %.1f",d)end end end
-local terr,wing,low=0,0,0 for _,a in ipairs(order_)do local q=base:PointToObjectSpace(at(a))if q.Z<-23 then terr+=1 if q.Y<-3 then low+=1 end end if q.X>34 and q.Z>-19 then wing+=1 end end
-local n,where=traps(order_,ok,at,base)
-report("walk",f.id,"cells",#order_,"terrace",terr,"of them on the pool floor",low,"wing",wing,"out of reach:",table.concat(miss," "),"| traps",n,where)
-end
-local pk=E_.room(f)local cf=pk*CFrame.new(-71,3.4,0)local o2,ok2,at2=flood(cf.Position,function(x,z)local q=pk:PointToObjectSpace(Vector3.new(x,pk.Position.Y,z))return math.abs(q.X)<79 and math.abs(q.Z)<39 end)
-if o2 then local pm=workspace:FindFirstChild("NYDParking_"..f.id)local miss={}for q in pairs(prompts)do if pm and q:IsDescendantOf(pm)then local r,d=reach(o2,at2,q.Parent.Position,6.9)if not r then miss[#miss+1]=q.ActionText end end end
-local far=0 for k=1,16 do local r=reach(o2,at2,(pk*E_.bay(k)*CFrame.new(0,3,-10.4)).Position,6.9)if not r then far+=1 end end local n,where=traps(o2,ok2,at2,pk)report("  park",f.id,"cells",#o2,"places out of reach",far,"prompts out of reach",table.concat(miss," "),"| traps",n,where)else report("  park",f.id,"NO FLOOR")end
-else
-local Vl=E_.Villa local base=f.base*CFrame.new(0,Vl.FLOOR,0)local L_=f.land
-local start=(f.base*CFrame.new(-10.6*4,3.8,9.4*4)).Position
-local order_,ok,at=flood(start,function(x,z)return x>L_[1]+15 and x<L_[3]-9 and z>L_[2]+2 and z<L_[4]-2 end,42000)
-if not order_ then report("walk beach NO FLOOR")else
-local miss={}for _,r in ipairs({{"living",-16,-15.2,0},{"hall",-10.3,-14,0},{"kitchen",-5.4,-15,0},{"club",-18.6,-3.9,0},{"guest",-12.2,-3.8,0},{"wc",-18.2,-8.7,0},{"entry",-6.3,-4.6,0},{"corridor",-2.6,-6.4,0},{"boiler",-3,-1.2,0},{"garage",2.9,-5,0},{"terrace",5,-8.6,0},{"lounge",-7,-11.4,1},{"master",3.6,-7.5,1},{"wardrobe",2.6,-12.2,1},{"bath",5,-11.7,1},{"bath2",4.6,-14.4,1},{"bed2",1,-17.4,1},{"bed3",-9.4,-17.6,1},{"study",-9.3,-8.9,1},{"closet",-9.4,-11,1},{"bath3",-11.5,-11.5,1},{"sundeck",-15.5,-9.5,1},{"spa",-17.2,-12.2,1.31},{"pool deck",-3,-21.5,0},{"beach",-3,-52,-.2},{"gate",0,8,0}})do
-local p=(base*CFrame.new(r[2]*4,r[4]*Vl.UP+3.2,-r[3]*4)).Position local r_,d=reach(order_,at,p,4.6,true)if not r_ then miss[#miss+1]=r[1]..string.format(" %.1f",d)end end
-for q in pairs(prompts)do if q:IsDescendantOf(m)and q.Parent.Name~="Door"then local r,d=reach(order_,at,q.Parent.Position,6.9)if not r then miss[#miss+1]=q.ActionText..string.format(" %.1f",d)end end end
-local pool_=0 for _,a in ipairs(order_)do if a.y<-4 and at(a).X<L_[1]+280 then pool_+=1 end end
-local n,where=traps(order_,ok,at,base)report("walk beach cells",#order_,"pool floor",pool_,"out of reach:",table.concat(miss," ; "),"| traps",n,where)
-end
-end
-task.wait()
-end
-G.estate.keep=nil
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -18837,6 +18767,61 @@ guard("start",function()launch(false)frames(30)report("in the city at",math.floo
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("theft",function()
+local L=G.life if not L then report("no city life")return end
+index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
+local before=player:GetAttribute("Cash")
+local stolen=0
+for round_=1,3 do
+exitAction=footAction v.speed=0 footAction()wait_(1)
+report("on foot",street.on)
+local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
+if not a then report("no street car near")return end
+a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
+for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
+near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
+report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
+player:SetAttribute("Wanted",0)wait_(1)
+report("route to",L.nav and L.nav.name or "none")
+for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
+local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
+place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
+report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
+report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
+if round_==3 and L.action2 then
+H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
+report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
+else
+place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
+report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
+report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
+end
+end
+end)
+guard("race",function()
+local L=G.life if not L then report("no city life")return end
+H.profile[me].cash=20000
+for id=1,4 do
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+local s for _,q in ipairs(R.extra)do if q.id=="race"..id then s=q end end
+place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.6)
+report("at",s.name,"action",L.action~=nil)if L.action then L.action()end wait_(1)
+local r=L.race if not r then report("race not started")break end
+wait_(1)local t0=os.clock()while not r.go and os.clock()-t0<9 do wait_(.2)end
+report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
+local T0_=os.clock()local pos=0 local n=0 local sp=40 local top=0
+while L.race==r and n<4200 do
+n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos)sp=math.min(sp+1.2,lim*(id==1 and 1.04 or .8))pos+=sp/30
+v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 render(1/30)if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 cameraMode=1 end
+top=math.max(top,r.rivals[1].velocity)
+if n%30==0 then task.wait()end
+if n==600 and id<=2 then for q=1,40 do task.wait(.5)end end
+if n%600==0 then report("  place",r.place,"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total))end
+end
+report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"rivals left in traffic",(function()local k=0 for _,a in ipairs(flow.cars)do if a.kind==9 then k+=1 end end return k end)())
+wait_(1)report("cash",player:GetAttribute("Cash"))
+end
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
