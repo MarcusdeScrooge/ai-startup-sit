@@ -598,5 +598,13 @@
  "models/r53_torvane_v3.glb": {
   "assetId": "77359251574589",
   "type": "Model"
+ },
+ "models/r53c_torvane_v3.glb": {
+  "assetId": "74875841493125",
+  "type": "Model"
+ },
+ "models/r53c_regent_v3.glb": {
+  "assetId": "94508529434485",
+  "type": "Model"
  }
 }
