@@ -5,6 +5,7 @@ Textures are reduced to 1024 px with gltf-transform so files stay small enough f
 import json
 import os
 import subprocess
+import time
 import sys
 import zipfile
 from pathlib import Path
@@ -39,7 +40,14 @@ def main():
             print("have", target)
             continue
         try:
-            info = download_info(entry["uid"], token)
+            for attempt in range(6):  # Sketchfab limits how many downloads may be asked for in a short time
+                try:
+                    info = download_info(entry["uid"], token)
+                    break
+                except RuntimeError:
+                    if attempt == 5:
+                        raise
+                    time.sleep(40)
             tmp = Path("/tmp") / entry["name"]
             tmp.mkdir(exist_ok=True)
             if "glb" in info:
