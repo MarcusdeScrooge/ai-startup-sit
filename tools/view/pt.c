@@ -21,7 +21,7 @@ static void build(int id,int s,int n){Node*q=&N[id];bound(q,s,n);if(n<=6){q->l=s
 static int hit(const float*o,const float*d,float*tm,float*nn){float inv[3]={1/d[0],1/d[1],1/d[2]};int st[256],sp=0;for(int k=0;k<3;k++)if(fabsf(d[k])<1e-9f)inv[k]=1e9f;st[sp++]=0;int best=-1;
  while(sp){Node*q=&N[st[--sp]];float t0=1e-3,t1=*tm;for(int k=0;k<3;k++){float a=(q->lo[k]-o[k])*inv[k],b=(q->hi[k]-o[k])*inv[k];if(a>b){float x=a;a=b;b=x;}if(a>t0)t0=a;if(b<t1)t1=b;}if(t0>t1)continue;
   if(q->n){for(int i=q->l;i<q->l+q->n;i++){Tri*t=&T[ix[i]];float e1[3],e2[3],p[3],s[3],r[3];for(int k=0;k<3;k++){e1[k]=t->b[k]-t->a[k];e2[k]=t->c[k]-t->a[k];}
-    p[0]=d[1]*e2[2]-d[2]*e2[1];p[1]=d[2]*e2[0]-d[0]*e2[2];p[2]=d[0]*e2[1]-d[1]*e2[0];float det=e1[0]*p[0]+e1[1]*p[1]+e1[2]*p[2];if(fabsf(det)<1e-12)continue;float iv=1/det;
+    p[0]=d[1]*e2[2]-d[2]*e2[1];p[1]=d[2]*e2[0]-d[0]*e2[2];p[2]=d[0]*e2[1]-d[1]*e2[0];float det=e1[0]*p[0]+e1[1]*p[1]+e1[2]*p[2];if(fabsf(det)<1e-12)continue;if(t->em<0&&det<0)continue;float iv=1/det;
     for(int k=0;k<3;k++)s[k]=o[k]-t->a[k];float u=(s[0]*p[0]+s[1]*p[1]+s[2]*p[2])*iv;if(u<0||u>1)continue;
     r[0]=s[1]*e1[2]-s[2]*e1[1];r[1]=s[2]*e1[0]-s[0]*e1[2];r[2]=s[0]*e1[1]-s[1]*e1[0];float v=(d[0]*r[0]+d[1]*r[1]+d[2]*r[2])*iv;if(v<0||u+v>1)continue;
     float tt=(e2[0]*r[0]+e2[1]*r[1]+e2[2]*r[2])*iv;if(tt>1e-3&&tt<*tm){*tm=tt;best=ix[i];nn[0]=e1[1]*e2[2]-e1[2]*e2[1];nn[1]=e1[2]*e2[0]-e1[0]*e2[2];nn[2]=e1[0]*e2[1]-e1[1]*e2[0];}}

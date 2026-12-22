@@ -75,7 +75,7 @@ def build(models, cars, extra=(), night=True, crop=None):
             v, f = SH[k]; add((((v*s) @ rot.T) + p)[f], c, {'Neon': 1.7}.get(mat, 0), max(re, REFL.get(mat, .0)), tr if mat != 'Neon' else (tr if tr > .3 else 0))
         for p, hx, rg, br in M[m]['L']: L.append(tuple(p) + tuple(lin(rgb(hx))) + (rg, br))
     for n, (p, rot) in cars:
-        T, col, ref = car(n, CARC.get(n, 'B0B0B0')); add((T.reshape(-1, 3) @ rot.T + p).reshape(-1, 3, 3), col, 0, ref, 0)
+        T, col, ref = car(n, CARC.get(n, 'B0B0B0')); add((T.reshape(-1, 3) @ rot.T + p).reshape(-1, 3, 3), col, -1, ref, 0)
     for t in extra: add(*t)
     r = np.concatenate(R); l = np.array(L, '<f4').reshape(-1, 8)
     with open(HERE+'s.bin', 'wb') as f: f.write(np.int32(len(r)).tobytes()); f.write(r.tobytes()); f.write(np.int32(len(l)).tobytes()); f.write(l.tobytes())
