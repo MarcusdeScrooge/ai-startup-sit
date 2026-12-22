@@ -1,4 +1,4 @@
-local PART={start=true,smooth=true}
+local PART={start=true,spots=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -41,6 +41,7 @@ local DS={GetDataStore=function(_,n) return dataStore(n) end,GetOrderedDataStore
 local ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS end return REAL:GetService(n) end,BindToClose=function() end})
 local H={}
 local function HOOK(t) for k,v in pairs(t) do H[k]=v end end
+do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
 -- ===================================================================== stand-in player
 phase="player"
 local Players=REAL:GetService("Players")
@@ -133,6 +134,23 @@ table.insert(M,like(2,{name="COUPE",title="MIRAVO",series="GT 38",kind="3.8 V6 B
     top=306,accel=55,grip=1.09,slide=1.0,red=7600,tone=.98,gears={62,98,136,174,210,246,280,306},rim=1.0,rad=1.296,track=2.869,axle=5.042,belly=.45,eye=3.7,seat=.4,spokes=5,accent=0xE8542C}))
 table.insert(M,like(3,{name="IRON",title="IRONVALE",series="GT 1969",kind="7.0 V8   /   RWD   /   4 MT",color=3,asset="iron",id="ironvale",price=38000,
     top=238,accel=46,grip=.9,slide=1.34,red=6200,tone=.76,gears={74,128,184,238},rim=1.0,rad=1.166,track=2.7,axle=4.884,belly=.55,eye=3.55,seat=.6,spokes=5,accent=0xC87A3C}))
+-- R52: eight more, seven by DanielZhabotinsky and the ZHIGAR by tiunov.se
+table.insert(M,like(4,{name="SABA",title="SABA",series="V12 ’95",kind="6.0 V12   /   AWD   /   6 MT",color=4,asset="saba",id="saba",price=260000,mass=1580,
+    top=328,accel=59,grip=1.13,slide=0.97,red=8200,tone=1.12,gears={66,112,164,216,272,328},rim=1.0,rad=1.236,track=2.805,axle=4.902,belly=.5,eye=3.0,seat=0.2,spokes=5,accent=0xE8B21A}))
+table.insert(M,like(3,{name="PHOENIX",title="PHOENIX",series="455 HO",kind="7.5 V8   /   RWD   /   4 MT",color=5,asset="phoenix",id="phoenix",price=56000,mass=1720,
+    top=262,accel=49,grip=0.93,slide=1.36,red=5800,tone=0.72,gears={52,89,131,173,217,262},rim=1.0,rad=1.12,track=2.976,axle=4.764,belly=.5,eye=3.5,seat=1.0,spokes=5,accent=0xD41F42}))
+table.insert(M,like(2,{name="ASTI",title="ASTI",series="STRADALE HF",kind="2.0 I4 TURBO   /   AWD   /   5 MT",color=5,asset="asti",id="asti",price=42000,mass=1300,
+    top=236,accel=47,grip=1.07,slide=1.06,red=7200,tone=1.2,gears={47,80,118,156,196,236},rim=1.0,rad=1.109,track=2.704,axle=4.682,belly=.5,eye=3.9,seat=0.5,spokes=8,accent=0xE8D9C6}))
+table.insert(M,like(2,{name="TOZZO",title="TOZZO",series="ALTEA 98",kind="3.0 I6   /   RWD   /   6 MT",color=6,asset="tozzo",id="tozzo",price=34000,mass=1420,
+    top=248,accel=43,grip=1.02,slide=1.22,red=7800,tone=1.06,gears={50,84,124,164,206,248},rim=1.0,rad=1.085,track=2.553,axle=4.634,belly=.5,eye=3.7,seat=0.6,spokes=6,accent=0xD9E2D0}))
+table.insert(M,like(2,{name="KIRI",title="KIRI",series="RACEMOD",kind="2.2 I4 TURBO   /   FWD   /   6 SEQ",color=2,asset="kirir",id="kiri",price=52000,mass=1240,
+    top=272,accel=50,grip=1.1,slide=1.02,red=8600,tone=1.28,gears={54,92,136,180,226,272},rim=1.0,rad=1.111,track=2.793,axle=4.588,belly=.5,eye=3.6,seat=0.6,spokes=8,accent=0x2358C4}))
+table.insert(M,like(3,{name="ROD",title="NORWELL",series="HOT ROD 33",kind="5.7 V8   /   RWD   /   3 AT",color=4,asset="rod",id="rod",price=72000,mass=1250,
+    top=228,accel=56,grip=0.88,slide=1.42,red=6000,tone=0.74,gears={46,78,114,150,189,228},rim=1.0,rad=1.132,track=2.708,axle=5.276,belly=.5,eye=4.1,seat=1.3,spokes=5,accent=0xE09A12}))
+table.insert(M,like(3,{name="CANYON",title="CANYON",series="CUSTOM 75",kind="7.4 V8   /   RWD   /   3 AT",color=3,asset="canyon",id="canyon",price=29000,mass=1980,
+    top=214,accel=38,grip=0.86,slide=1.35,red=5400,tone=0.68,gears={43,73,107,141,178,214},rim=1.0,rad=1.214,track=2.526,axle=5.117,belly=.5,eye=4.1,seat=0.8,spokes=5,accent=0x8FD4C4}))
+table.insert(M,like(1,{name="ZHIGA",title="ЖИГАРЬ",series="2107 GT",kind="1.7 I4   /   RWD   /   5 MT",color=7,asset="zhiga",id="zhiga",price=7000,mass=1060,
+    top=196,accel=31,grip=0.9,slide=1.4,red=6800,tone=1.22,gears={39,67,98,129,163,196},rim=1.0,rad=1.067,track=2.704,axle=4.693,belly=.5,eye=4.0,seat=0.7,spokes=5,accent=0xB8322A}))
 for k,m in pairs({VETRA=1160,ORBIT=1290,LYNX=1940,NORD=1520,GELANDE=2490,SOVEREIGN=2440,COUPE=1560,IRON=1680}) do for _,s in ipairs(M) do if s.name==k then s.mass=m end end end
 -- Street cars you can only take by force (hidden from the garage and the showroom).
 local street={
@@ -148,14 +166,33 @@ local street={
     {"URBAN","URBAN","TEN 2.0",0xC8641C,"urban",2.503,4.667,1.139,195,29},
     {"LB85","LIGHTBODY","4X4 85",0x22303C,"lb85",2.692,5.005,1.203,170,27},
     {"CQ89","CONQUER","PICKUP 89",0xC9C4B4,"cq89",2.403,5.135,1.195,176,26},
+    -- R52: track, axle, wheel radius, top speed, acceleration, what the fence pays, mass
+    {"CAB90","CROWN","CAB 90",0xF2B30C,"taxi90",2.635,4.875,1.09,205,29,2400,1750},
+    {"ALAMO","EL ALAMO","PICKUP 78",0x20242C,"alamo",2.648,5.021,1.096,206,33,4600,1700},
+    {"CARTER","CARTER","STS 98",0x3A3F48,"carter",2.676,4.834,1.15,232,35,5200,1780},
+    {"ILLINOIS","ILLINOIS","LX 90",0x6E7A84,"illinois",2.653,4.892,1.103,208,30,2800,1720},
+    {"MURPHY","MURPHY","SEDAN 92",0x53616E,"murphy",2.592,4.77,1.066,204,30,2700,1500},
+    {"KIRIS","KIRI","SEDAN 94",0x1F5F6E,"kiri",2.553,4.582,1.051,206,31,2900,1250},
+    {"SIALIA","SIALIA","WAGON 68",0xB5302C,"sialia",2.224,4.395,0.999,172,26,6400,1080},
+    {"TRINITY","TRINITY","V-SPORT 03",0xAEB9C2,"trinity",2.543,4.74,1.087,252,40,7200,1650},
+    {"NEGOT","NEGOTIATOR","ROYAL 80",0x1E5A3C,"negot",2.686,4.747,1.108,188,27,3400,1700},
+    {"CHAPMAN","CHAPMAN","EIGHT 73",0x7A3A2C,"chapman",2.525,4.861,1.052,196,30,4200,1900},
+    {"ACE","ACE","CITY 11",0xE8B62A,"ace",2.711,4.63,1.146,186,28,3100,1120},
+    {"AMBUL","SHVAN","AMBULANCE",0xF4F4F0,"ambul",3.067,5.808,1.297,188,28,8800,2600},
+    {"TRAVEL","SHVAN","TRAVELLER 92",0xA82C30,"travel",3.0,5.504,1.229,182,26,3900,2300},
+    {"LCT","LCT 3000","BOX TRUCK",0xECECE8,"lct",3.075,5.686,1.215,150,20,5600,3900},
+    {"POLICE","MURPHY","INTERCEPTOR",0x101214,"police97",2.626,4.816,1.065,262,45,9500,1750},
 }
 for _,c in ipairs(street) do
     local top=c[9]
     local gears={}
     for j,f in ipairs({.2,.36,.52,.68,.84,1}) do gears[j]=math.floor(top*f) end
-    table.insert(M,like(2,{name=c[1],title=c[2],series=c[3],mass=({VAN=2600,BOX=2300,LB85=1900,CQ89=1850,SW80=1650})[c[1]] or 1600,kind="STREET",color=1,paint=c[4],asset=c[5],id="street_"..c[5],price=nil,hidden=true,
+    table.insert(M,like(2,{name=c[1],title=c[2],series=c[3],mass=c[12] or ({VAN=2600,BOX=2300,LB85=1900,CQ89=1850,SW80=1650})[c[1]] or 1600,kind="ИЗ УГОНА   /   С ДОКУМЕНТАМИ",
+        street=true,steal=true,fence=c[11] or ({CAB=2300,SEDAN=2600,VAN=3800,BOX=3600,SALOON=6200,PATROL=8800,LT80=3300,SW80=3900,URBAN=3500,LB85=4900,CQ89=4100})[c[1]],color=1,paint=c[4],asset=c[5],id="street_"..c[5],price=9000,hidden=true,
         top=top,accel=c[10],grip=.95,slide=1.05,red=6000,tone=.9,gears=gears,rad=c[8],track=c[6],axle=c[7],belly=.6,eye=4.1,seat=.9}))
 end
+for _,m in ipairs(M) do if m.street then m.price=math.floor(m.fence*2.4/100+.5)*100 end end -- papers for a stolen car
+for _,m in ipairs(M) do if not m.street and (m.price or 0)>=20000 and (m.price or 0)<110000 then m.steal=true end end -- what the fence may order from the street
 return M
 
 end)() end
@@ -8328,17 +8365,26 @@ local Flow={}
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local M=Enum.Material
 local pi=math.pi
-local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x303443,0x8B7463}
+local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x303443,0x8B7463,0x7A1F2B,0x1F4B3A,0x9FB7C9,0x15171B,0xF2F3F1,0x5B6B4E}
 -- style -> body; 8 is the bus and 9 the box lorry (built from parts), 10-14 the original cars added in R51
-local STREET={[0]="corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3","corolla_t3","eurovan_t3","gourami_t3",[10]="lt80_t3",[11]="sw80_t3",[12]="urban_t3",[13]="lb85_t3",[14]="cq89_t3"}
-local STYLES={0,10,2,12,1,4,11,3,14,5,6,13}
-local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3"}
+local STREET={[0]="corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3","corolla_t3","eurovan_t3","gourami_t3",[10]="lt80_t3",[11]="sw80_t3",[12]="urban_t3",[13]="lb85_t3",[14]="cq89_t3",
+    -- R52: fifteen more bodies
+    [15]="taxi90_t3",[16]="alamo_t3",[17]="carter_t3",[18]="illinois_t3",[19]="murphy_t3",[20]="kiri_t3",[21]="sialia_t3",[22]="trinity_t3",[23]="negot_t3",[24]="chapman_t3",[25]="ace_t3",
+    [26]="ambul_t3",[27]="travel_t3",[28]="lct_t3"}
+-- order in which the street is filled: cabs often (it is New York), then as many different bodies as possible
+local STYLES={0,17,2,20,12,28,23,15,4,22,10,16,19,2,25,11,27,3,18,14,15,21,1,13,24,26,5,2,6,17}
+local LIGHT={0,2,12,17,15,22,20,10,25} -- weak phones: fewer different bodies, less memory
+local LIVERY={[26]=0xF4F4F0,[28]=0xEDEDE8}
+local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
+local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
     if G.trafficModel3 and id~=8 and id~=9 and (G.quality or 2)>=2 then
         -- Real street bodies: cabs, sedans, saloons, SUVs and vans; on High/Ultra now and then a sports car.
-        local name=taxi and "taxi_t3" or STREET[id] or "corolla_t3"
-        if name=="taxi_t3" and not taxi then name="corolla_t3" end
+        local name=STREET[id] or "corolla_t3"
+        if (G.quality or 2)<=2 and not table.find(LIGHT,id) then name=STREET[LIGHT[id%#LIGHT+1]] end
+        if LIVERY[id] then paint=LIVERY[id] end
+        if taxi and name~="taxi90_t3" then name="taxi_t3" elseif not taxi and (name=="taxi_t3" or name=="taxi90_t3") then name="corolla_t3" end
         if not taxi and (G.quality or 2)>=3 and math.random()<.12 then name=FANCY[math.random(#FANCY)] end
         local m=G.trafficModel3(name,taxi and 0xF2B30C or paint) or G.trafficModel3(taxi and "taxi_t3" or "corolla_t3",taxi and 0xF2B30C or paint)
         if m then return m end
@@ -8501,6 +8547,7 @@ local function model(G,id,paint)
 end
 function Flow.new(G,R,parent,net,userId)
     local flow={quality=G.quality,time=0,cars={},pool={},remote={},enabled=true,send=0}
+    flow.lineAt=G.lineAt
     local parked={}
     local function parking(v)
         -- parked cars use the same pool of finished bodies as the street
@@ -8558,8 +8605,8 @@ function Flow.new(G,R,parent,net,userId)
     local seed=Random.new(94)
     local function add(kind,s,sign,offset,speed,street)
         local id=#flow.cars+1
-        local style=(kind==6 or kind==7) and (id%11==1 and 8 or id%13==3 and 9) or STYLES[id%#STYLES+1]
-        local extra=style==8 and 9.7 or style==9 and 4.5 or 0
+        local style=(kind==6 or kind==7) and (id%17==1 and 8 or id%23==3 and 9) or STYLES[id%#STYLES+1]
+        local extra=style==8 and 9.7 or style==9 and 4.5 or LONG[style] or 0
         speed=speed*(extra>0 and .73 or 1)
         table.insert(flow.cars,{id=id,style=style,cruise=speed,extra=extra,desired=offset,nextShift=0,blink=0,mass=style==8 and 9800 or style==9 and 4100 or id%4==0 and 1920 or 1470,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
     end
@@ -8582,6 +8629,12 @@ function Flow.new(G,R,parent,net,userId)
     end
     local function position(a)
         local k,q=a.kind,a.sign
+        if k==9 then
+            local x,z,yaw=flow.lineAt(a.path,a.s)
+            a.x,a.z,a.yaw=x+math.cos(yaw)*a.lane,z+math.sin(yaw)*a.lane,yaw
+            a.y,a.grade=0,0
+            return
+        end
         if k==7 then
             local e=a.street
             local t=a.s%e.len
@@ -8660,6 +8713,7 @@ function Flow.new(G,R,parent,net,userId)
         G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
     end
     local function detach(a)
+        if a.kind==9 then return end
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
         a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil a.brakeLit=nil a.placed=nil
@@ -8699,7 +8753,7 @@ function Flow.new(G,R,parent,net,userId)
     local want={}
     local function make(style,id)
         generated=generated+1
-        local paint=style==8 and 0xF1F1E9 or style==9 and 0xA6B4BE or colors[style==2 and 5 or id%#colors+1]
+        local paint=style==8 and 0xF1F1E9 or style==9 and 0xA6B4BE or LIVERY[style] or colors[(style==2 or style==15) and 5 or id%4==0 and #colors-id%7 or id%#colors+1]
         local obj=model(G,style,paint)
         obj:SetAttribute("TrafficStyle",style)
         obj:SetAttribute("Solid",true) solid(obj,false)
@@ -8767,9 +8821,10 @@ function Flow.new(G,R,parent,net,userId)
         for _,a in ipairs(flow.cars) do
             if a.x and (v.x-a.x)^2+(v.z-a.z)^2<800^2 then
                 near[#near+1]=a
-            else a.goal=a.cruise end
+            else a.goal=a.think and a.think(a) or a.cruise end
         end
         for _,a in ipairs(near) do
+            if a.kind==9 then a.goal=a.think(a) continue end
             local dx,dz=math.sin(a.yaw),-math.cos(a.yaw)
             local target=a.cruise
             local follow=150
@@ -8832,6 +8887,33 @@ function Flow.new(G,R,parent,net,userId)
         end
         return false
     end
+    -- R52: a rival in a street race. It drives the line of the track; hits, dents, lamps and sound are those of the street cars.
+    function flow:grid(path,kit,slot,color,think)
+        self.closed=true
+        local a={id=#self.cars+1,style=0,cruise=0,extra=0,desired=slot[2],nextShift=1e9,blink=0,mass=1500,kind=9,s=slot[1],sign=1,lane=slot[2],
+            velocity=0,cool=0,near=0,path=path,think=think,push=48,racer=true}
+        local obj=(G.trafficModel3 and G.trafficModel3(kit,color)) or model(G,1,color)
+        obj:SetAttribute("TrafficStyle",0) obj:SetAttribute("TrafficPaint",color) obj:SetAttribute("Solid",true)
+        solid(obj,false)
+        for _,sign in ipairs({-1,1}) do
+            local led=G.part(obj,C(sign*2.5,1.9,7.6),V(.42,.14,.12),0xFF9F37,M.Neon,nil,1)
+            led.Name=sign==1 and "Right" or "Left"
+        end
+        obj.Parent=parent
+        a.obj=obj a.body=obj
+        position(a)
+        table.insert(self.cars,a)
+        return a
+    end
+    function flow:ungrid()
+        self.closed=false
+        for i=#self.cars,1,-1 do
+            local a=self.cars[i]
+            if a.kind==9 then
+                a.obj=nil dents[a.body]=nil a.body:Destroy() table.remove(self.cars,i)
+            end
+        end
+    end
     function flow:take(a)
         detach(a)
         a.hidden=self.time+45
@@ -8860,7 +8942,8 @@ function Flow.new(G,R,parent,net,userId)
             local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>990^2 and not a.obj
             local skid=math.clamp((a.cool-self.time)/1.48,0,1)
             local target=(skid>.01 or a.wreck) and 0 or a.goal or a.cruise
-            a.velocity=a.velocity+math.clamp(target-a.velocity,-42*dt,12*dt)
+            if a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
+            else a.velocity=a.velocity+math.clamp(target-a.velocity,-42*dt,12*dt) end
             if self.time>a.blink-1.64 then a.lane=a.lane+math.clamp(a.desired-a.lane,-8*dt,8*dt) end
             a.s=a.s+a.velocity*dt*a.sign*(1-skid*.35)
             if not wasFar or self.time>=(a.refresh or 0) then
@@ -8882,7 +8965,7 @@ function Flow.new(G,R,parent,net,userId)
                 end
             end
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
-            if a.hidden and self.time<a.hidden then dist=1e12 end
+            if a.hidden and self.time<a.hidden or self.closed and a.kind~=9 then dist=1e12 end -- streets are closed for a race
             local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))
             if a.obj then
                 local near=self.footMode==true and dist<170^2
@@ -8892,6 +8975,7 @@ function Flow.new(G,R,parent,net,userId)
                 local pr=a.obj.PrimaryPart:FindFirstChild("Hijack")
                 if pr then pr.Enabled=self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck end
             end
+            if a.kind==9 then dist=math.min(dist,(seen-1)^2) if a.wreck and self.time>(a.wreckUntil or 0)-19 then a.wreck=nil end end
             if a.wreck and self.time>(a.wreckUntil or 0) and dist>220^2 then detach(a) end
             if self.test or (not self.enabled) or dist>seen*seen or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
                 detach(a)
@@ -9374,7 +9458,7 @@ function UI.create(G,player,input,R,palette,action)
     btn(controls,247,0,122,45,"ГАРАЖ","garage",15)
     btn(controls,246,53,123,39,"ОСМОТР","inspect",14,glass)
     local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
-    local jobBtn=btn(controls,0,53,113,39,"РАБОТА","job",14,glass)
+    btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center)
@@ -9517,10 +9601,6 @@ function UI.create(G,player,input,R,palette,action)
         body.ZIndex=61 body.TextWrapped=true body.AutomaticSize=Enum.AutomaticSize.Y body.TextYAlignment=Enum.TextYAlignment.Top
         body.Font=Enum.Font.Gotham
     end
-    function ui:job(on)
-        jobBtn.Text=on and "ОТМЕНА" or "РАБОТА"
-        jobBtn.TextColor3=on and color(0xFFB86B) or color(0xF1F5FB)
-    end
     function ui:lamps(on)
         lampBtn.Text=on and "ФАРЫ  ●" or "ФАРЫ  ○"
         lampBtn.TextColor3=on and color(0xFFE9B0) or color(0xF1F5FB)
@@ -9651,19 +9731,28 @@ function UI.create(G,player,input,R,palette,action)
         self.toastUntil=now+seconds
     end
     local cashPins={}
-    for i,poi in ipairs(R.points) do
+    local pins={}
+    for _,poi in ipairs(R.points) do pins[#pins+1]=poi end
+    for _,s in ipairs(R.extra or {}) do
+        if s.kind~="home" and s.kind~="store" and s.kind~="arms" and s.kind~="style" and s.kind~="dealer" and s.kind~="bank" then
+            pins[#pins+1]={p=s.p,icon=s.icon,color=0x10161E,name=s.name,emoji=true}
+        end
+    end
+    for i,poi in ipairs(pins) do
         local point=frame(playerIcon.Parent,0,0,18,18,poi.color,0,poi.icon=="$" and 9 or 5)
         point.Visible=false
         point.ZIndex=2
         label(point,0,0,18,18,poi.icon,14,dark,center,heavy)
         cashPins[i]=point
     end
+    local tapMap=base("TextButton",playerIcon.Parent,0,30,200,140,dark,1) tapMap.Text="" tapMap.ZIndex=6 tapMap.Selectable=false
+    tapMap.Activated:Connect(function() if G.openMap then G.openMap() end end)
     local here=label(playerIcon.Parent,4,178,192,17,"",12,fg,center)
     here.ZIndex=5
     here.TextStrokeTransparency=.3
     local function radar(v)
         local closest,near=42^2,nil
-        for i,poi in ipairs(R.points) do
+        for i,poi in ipairs(pins) do
             local dx,dz=poi.p.X-v.x,poi.p.Z-v.z
             local d=dx*dx+dz*dz
             local pin=cashPins[i]
@@ -9673,8 +9762,8 @@ function UI.create(G,player,input,R,palette,action)
                 if d<closest then closest=d near=poi end
             end
         end
-        here.Text=near and near.name or "Д дом  О оружие  Т стиль  Б банк  $ касса"
-        here.TextColor3=color(near and near.color or fg)
+        here.Text=near and near.name or "НАЖМИТЕ — БОЛЬШАЯ КАРТА"
+        here.TextColor3=color(near and (near.emoji and ice or near.color) or fg)
         here.TextSize=near and 13 or 10
         local n=0
         for _,e in ipairs(R.edges) do
@@ -9759,8 +9848,7 @@ function UI.create(G,player,input,R,palette,action)
         needle.Position=U(103+math.sin(math.rad(deg))*90,103-math.cos(math.rad(deg))*90)
         for i,b in ipairs(revs) do b.BackgroundTransparency=i<=rpm*64+1 and 0 or i>55 and .31 or .63 end
         if now>self.toastUntil then banner.Visible=false end
-        local job=trial.job
-        local gate=trial.active and trial.gates[trial.next] or job or nil
+        local gate=trial.active and trial.gates[trial.next] or nil
         local dist=gate and math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2) or 0
         bench.Visible=trial.bench==true and math.abs(v.speed)<=.5
         event.Visible=not bench.Visible
@@ -9773,16 +9861,11 @@ function UI.create(G,player,input,R,palette,action)
             event.Text=v.crashComplete and "ОСМОТР ПОВРЕЖДЕНИЙ" or "КРАШ-ТЕСТ"
             goal.Text=v.crashComplete and "РЕМОНТ   /   ПОВТОРИТЬ" or "ДЕРЖИТЕ ГАЗ  •  ПРЯМО"
         elseif gate then
-            if job then
-                local left=job.ends and math.max(0,job.ends-os.clock())
-                event.Text=job.title..(left and string.format("     %d:%02d",math.floor(left/60),math.floor(left%60)) or "")
-                event.TextColor3=color(left and left<12 and 0xFF6A4D or 0x9FE0FF)
-            else event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates event.TextColor3=color(ice) end
+            event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates event.TextColor3=color(ice)
             local bearing=math.atan2((gate.tx or gate.x)-v.x,v.z-(gate.tz or gate.z))-v.yaw
             local angle=math.atan2(math.sin(bearing),math.cos(bearing))
             local arrow=math.abs(angle)>2.24 and "РАЗВОРОТ" or angle<-.38 and "←  ВЛЕВО" or angle>.38 and "ВПРАВО  →" or "↑  ПРЯМО"
-            if job and dist<30 then arrow="ОСТАНОВИТЕСЬ" end
-            goal.Text=arrow.."     "..math.floor(dist*.28).." М"..(job and "     $"..job.pay or "")
+            goal.Text=arrow.."     "..math.floor(dist*.28).." М"
         else
             event.Text=string.format("%06d   ОЧКОВ",math.floor(score)) event.TextColor3=color(ice)
             goal.Text=string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
@@ -9790,6 +9873,9 @@ function UI.create(G,player,input,R,palette,action)
         hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ГАРАЖ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ГАРАЖ"
         if v.edge then zoneName.Text=R.zone(v.edge,v.at) else zoneName.Text=v.surface=="grass" and "ГАЗОН" or v.surface=="dirt" and "ГРУНТ" or "СВОБОДНАЯ ЕЗДА" end
         playerIcon.Rotation=math.deg(v.yaw)
+        if not gate and G.life and G.life.nav then
+            gate={x=G.life.nav.p.X,z=G.life.nav.p.Z} dist=math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2)
+        end
         target.Visible=gate~=nil
         if gate then
             local f=math.min(.176,66/math.max(1,dist))
@@ -10702,6 +10788,1247 @@ end
 return Teller
 
 end)() end
+MODS.Life=function(game,script,require) return (function()
+-- R52 (Claude): city life. Shared data (places on the map, race tracks, prices) and the client part: the big map with a
+-- route, the stolen car panel, races against three rivals, speed cameras, drift zones, parachute and fishing.
+-- Money is decided by the server (module Hustle).
+local Life={PLATES=400,ENTRY=500,SPEED={150,210,265},DRIFT={900,2400,5200}}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi=math.pi
+Life.tracks={
+    {name="ТАЙМС-СКВЕР",laps=2,nodes={{-640,1850},{-640,2600},{170,2600},{170,1850}},cars={"asti_v3","tozzo_v3","zhiga_v3"},skill=.9},
+    {name="ИСТ-САЙД",laps=2,nodes={{1840,1100},{1840,1850},{810,1850},{810,1100}},cars={"kirir_v3","phoenix_v3","tozzo_v3"},skill=.95},
+    {name="БОЛЬШОЙ КРУГ",laps=1,nodes={{-2010,4250},{-2010,1100},{1840,1100},{1840,4250}},cars={"saba_v3","coupe_v3","porsche911_v3"},skill=1.04},
+    {name="БРОДВЕЙ",laps=1,nodes={{-1380,1100},{-1380,4250},{-640,4250},{-640,1100}},cars={"kirir_v3","iron_v3","coupe_v3"},skill=.99},
+}
+for _,t in ipairs(Life.tracks) do
+    local n,sum=#t.nodes,0
+    for i,a in ipairs(t.nodes) do local b=t.nodes[i%n+1] sum+=math.abs(a[1]-b[1])+math.abs(a[2]-b[2]) end
+    t.length=sum-n*(2-pi/2)*42
+end
+-- The driven line of a track: from the middle of its first side, corners rounded, a point every 12 studs with the speed
+-- a good driver can carry there (corners first, then braking distances worked backwards).
+function Life.path(R,t)
+    if t.path then return t.path end
+    local n,r=#t.nodes,42
+    local pts={}
+    local function put(x,z) local l=pts[#pts] if not l or (l.x-x)^2+(l.z-z)^2>1 then pts[#pts+1]={x=R.origin+x,z=z} end end
+    local a,b=t.nodes[1],t.nodes[2]
+    put((a[1]+b[1])/2,(a[2]+b[2])/2)
+    for k=1,n do
+        local p,q,w=t.nodes[k],t.nodes[k%n+1],t.nodes[(k+1)%n+1]
+        local ux,uz=q[1]-p[1],q[2]-p[2] local ul=math.sqrt(ux*ux+uz*uz) ux,uz=ux/ul,uz/ul
+        local vx,vz=w[1]-q[1],w[2]-q[2] local vl=math.sqrt(vx*vx+vz*vz) vx,vz=vx/vl,vz/vl
+        for i=0,10 do
+            local g=i/10*pi/2
+            put(q[1]-ux*r*(1-math.sin(g))+vx*r*(1-math.cos(g)),q[2]-uz*r*(1-math.sin(g))+vz*r*(1-math.cos(g)))
+        end
+    end
+    pts[#pts+1]={x=pts[1].x,z=pts[1].z}
+    -- even spacing
+    local out,len={},0
+    local seg={}
+    for i=1,#pts-1 do local d=math.sqrt((pts[i+1].x-pts[i].x)^2+(pts[i+1].z-pts[i].z)^2) seg[i]={s=len,d=d} len+=d end
+    local count=math.floor(len/12) local step=len/count
+    local j=1
+    for i=0,count-1 do
+        local s=i*step
+        while j<#seg and seg[j].s+seg[j].d<=s do j+=1 end
+        local f=(s-seg[j].s)/seg[j].d
+        out[i+1]={x=pts[j].x+(pts[j+1].x-pts[j].x)*f,z=pts[j].z+(pts[j+1].z-pts[j].z)*f}
+    end
+    for i,p in ipairs(out) do
+        local q=out[i%count+1]
+        p.yaw=math.atan2(q.x-p.x,-(q.z-p.z))
+    end
+    for i,p in ipairs(out) do
+        local q=out[(i+1)%count+1]
+        local bend=math.abs((q.yaw-p.yaw+pi)%(2*pi)-pi)/(step*2)
+        p.top=bend>.002 and math.min(300,math.sqrt(118/bend)) or 300
+    end
+    for _=1,2 do for i=count,1,-1 do local q=out[i%count+1] out[i].top=math.min(out[i].top,math.sqrt(q.top^2+2*62*step)) end end
+    t.path={pts=out,len=len,step=step,count=count}
+    return t.path
+end
+function Life.at(path,s)
+    s=s%path.len
+    local k=s/path.step
+    local i=math.floor(k)%path.count
+    local p,q=path.pts[i+1],path.pts[(i+1)%path.count+1]
+    local f=k-math.floor(k)
+    local turn=(q.yaw-p.yaw+pi)%(2*pi)-pi
+    return p.x+(q.x-p.x)*f,p.z+(q.z-p.z)*f,p.yaw+turn*f,p.top+(q.top-p.top)*f
+end
+-- What the fence pays for a car in one piece with new plates.
+function Life.value(m)
+    if m.fence then return m.fence end
+    if (m.price or 0)<=0 then return 2600 end
+    return math.clamp(math.floor(m.price*.11/100+.5)*100,3000,26000)
+end
+local KIND={ -- icon, colour, group
+    home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
+    shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
+    jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},
+}
+Life.KIND=KIND
+function Life.spots(R)
+    if Life.list then return Life.list end
+    local list={}
+    local X=R.origin
+    local function add(id,kind,name,desc,p,more)
+        local s=more or {}
+        s.id,s.kind,s.name,s.desc,s.p=id,kind,name,desc,p
+        s.icon,s.color,s.group=KIND[kind][1],KIND[kind][2],KIND[kind][3]
+        list[#list+1]=s
+    end
+    for _,f in ipairs(R.flats) do
+        add("home_"..f.id,"home",f.title,"Квартира с видом. Вход пешком: зелёная дверь с навесом",f.door*V(0,0,-6),{flat=f,price=f.price})
+    end
+    for _,poi in ipairs(R.points) do
+        if poi.icon=="О" then add("arms","arms","LIBERTY ARMS","Оружие и броня. Вход пешком",poi.p+V(0,0,-6))
+        elseif poi.icon=="Т" then add("style","style","ORVELLE","Одежда. Вход пешком",poi.p+V(0,0,-6))
+        elseif poi.icon=="А" then add("dealer","dealer","ALDERMONT MOTORS","Автосалон: все машины, которые можно купить",poi.p+V(0,0,-6))
+        elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Банк. Хранилище можно ограбить",poi.p) end
+    end
+    for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,site.label..". Касса, перекус",site.frame*V(0,0,-6)) end
+    local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
+    for i,w in ipairs({{-1983.2,1510,1,"VINNY’S GARAGE"},{1813.2,2225,-1,"ROCCO & SONS"},{-1351.2,2870,1,"DOUBLE L MOTORS"}}) do
+        local f=wall(w[1],w[2],w[3])
+        add("shop"..i,"shop",w[4],"Мастерская: новые номера за $"..Life.PLATES.." и документы на угнанную машину. Заезжайте на машине",(f*C(0,0,-9)).Position,{front=f})
+    end
+    add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
+    local yard=wall(836.8,1545,1)
+    add("fence2","fence","АВТОРАЗБОР МЭДИСОН","Скупка угнанных машин. Без розыска и лучше с новыми номерами",(yard*C(0,0,-9)).Position,{front=yard})
+    for i,t in ipairs(Life.tracks) do
+        local path=Life.path(R,t)
+        local x,z,yaw=Life.at(path,0)
+        add("race"..i,"race","ГОНКА: "..t.name,string.format("%s, трое соперников, %.1f км. Взнос $%d",t.laps>1 and t.laps.." круга" or "1 круг",t.length*t.laps*.00028,Life.ENTRY),
+            V(x+math.cos(yaw)*12,0,z+math.sin(yaw)*12),{track=i,yaw=yaw})
+    end
+    for i,r in ipairs({{-640,3300,"ШЕСТАЯ АВЕНЮ"},{170,900,"ПЯТАЯ АВЕНЮ"},{810,2350,"МЭДИСОН"},{1200,3700,"ПАРК-АВЕНЮ"},{1840,3500,"ТРЕТЬЯ АВЕНЮ"},{-2010,2350,"ВЕСТ-САЙД"},{-1380,3650,"БРОДВЕЙ"},{600,4250,"34-я УЛИЦА",true}}) do
+        add("radar"..i,"radar","РАДАР: "..r[3],"Пролетите мимо камеры как можно быстрее: "..table.concat(Life.SPEED," / ").." км/ч",V(X+r[1],0,r[2]),{cross=r[4]})
+    end
+    for i,r in ipairs({{170,1850,"ПЯТАЯ И 42-я"},{-1380,2600,"БРОДВЕЙ"},{1200,1100,"ПАРК-АВЕНЮ"},{-2010,2600,"ВЕСТ-САЙД"}}) do
+        add("drift"..i,"drift","ДРИФТ: "..r[3],"Ручник и занос на перекрёстке: "..table.concat(Life.DRIFT," / ").." очков за один занос",V(X+r[1],0,r[2]),{radius=125})
+    end
+    for i,j in ipairs({
+        {"CENTRAL PARK TOWER",C(X-952,0,188.2),C(X-985,860,166),V(X-985,0,-560),"Высота 240 м. Цель — круг в Центральном парке"},
+        {"EMPIRE STATE",C(X-38,0,3918.8),C(X-71,520,3896),V(X+19,0,4380),"Высота 145 м. Цель — двор за 34-й улицей"},
+    }) do
+        add("jump"..i,"jump","ПРЫЖОК: "..j[1],j[5],j[2]*V(0,0,-6),{door=j[2],platform=j[3],target=j[4]})
+    end
+    for i,r in ipairs(R.piers) do
+        if i==2 or i==5 then
+            local x=X+2936+r[2]-7
+            add("fish"..i,"fish","РЫБАЛКА: ПИРС "..r[4],"Забросьте удочку и ждите поклёвки. Улов продаётся сразу",V(x,0,r[1]),{rail=X+2936+r[2]})
+        end
+    end
+    Life.list=list
+    return list
+end
+-- ===================================================================== client
+function Life.client(c)
+    local G,R,ui,player,input,street,Motors,flow,mix=c.G,c.R,c.ui,c.player,c.input,c.street,c.Motors,c.flow,c.mix
+    local net=c.net
+    local spots=Life.spots(R)
+    local byId={} for _,s in ipairs(spots) do byId[s.id]=s end
+    local L={nav=nil,hot=nil,saved={radar={},drift={},race={},jump={}}}
+    local function rgb(h) return G.color(h) end
+    local function cash(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+    local function owned(id)
+        local s=player:GetAttribute("Owned") or ""
+        return string.find(s,'"'..id..'"',1,true)~=nil
+    end
+    local function tell(text,sec) L.say(text,sec or 3) end
+    -- ---------- interface ----------
+    local gui=Instance.new("ScreenGui")
+    gui.Name="NYDLife" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=40 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    gui.Parent=player:WaitForChild("PlayerGui")
+    local base=Instance.new("Frame") base.BackgroundTransparency=1 base.Size=UDim2.fromScale(1,1) base.Parent=gui
+    local scale=Instance.new("UIScale") scale.Parent=base
+    local W,H=1280,720
+    local ink,panel,line,paper,dim=0x0C1118,0x18202B,0x2B3645,0xF4F8FC,0x9DB0C2
+    local function box(parent,x,y,w,h,color,alpha,round,class)
+        local f=Instance.new(class or "Frame")
+        f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+        f.BackgroundColor3=rgb(color or ink) f.BackgroundTransparency=alpha or 0
+        if round then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,round) u.Parent=f end
+        f.Parent=parent
+        return f
+    end
+    local function text(parent,x,y,w,h,msg,size,color,align,font,class)
+        local t=box(parent,x,y,w,h,ink,1,nil,class or "TextLabel")
+        t.Font=font or Enum.Font.GothamBold t.Text=msg t.TextSize=size or 15 t.TextColor3=rgb(color or paper)
+        t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd
+        return t
+    end
+    local mid=Enum.TextXAlignment.Center
+    local function button(parent,x,y,w,h,msg,size,bg,fg,act)
+        local b=text(parent,x,y,w,h,msg,size,fg or paper,mid,Enum.Font.GothamBlack,"TextButton")
+        b.BackgroundColor3=rgb(bg or panel) b.BackgroundTransparency=.04 b.AutoButtonColor=true b.Selectable=false
+        local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,12) u.Parent=b
+        b.Activated:Connect(function() act(b) end)
+        return b
+    end
+    -- line that tells where to go
+    local chip=box(base,0,12,360,44,ink,.2,14)
+    local chipText=text(chip,14,0,300,44,"",16,paper)
+    local chipOff=button(chip,322,6,32,32,"✕",14,line,dim,function() L.go(nil) end)
+    chip.Visible=false
+    -- one big action button for places one drives or walks up to
+    local act=button(base,0,0,430,62,"",19,0xFFB03A,0x14181F,function() if L.action then L.action() end end)
+    local act2=button(base,0,0,430,44,"",15,panel,paper,function() if L.action2 then L.action2() end end)
+    act.Visible=false act2.Visible=false
+    local count=text(base,0,0,600,120,"",92,paper,mid,Enum.Font.GothamBlack) count.TextStrokeTransparency=.4 count.Visible=false
+    -- stolen car
+    local hotBox=box(base,0,0,262,128,0x1A1013,.1,14)
+    local edge=box(hotBox,0,10,5,108,0xFF5247,0,3)
+    text(hotBox,16,7,190,20,"МАШИНА В УГОНЕ",14,0xFF7D6B,nil,Enum.Font.GothamBlack)
+    button(hotBox,226,7,28,24,"?",14,line,paper,function() L.rules() end)
+    local hotName=text(hotBox,16,28,232,20,"",15,paper)
+    local hotSteps={} for i=1,3 do hotSteps[i]=text(hotBox,16,29+i*19,240,18,"",13,dim) end
+    local hotPay=text(hotBox,16,106,240,18,"",13,0xFFD98A,nil,Enum.Font.GothamBlack)
+    hotBox.Visible=false
+    local toast=box(base,0,0,560,58,ink,.12,16) toast.Visible=false
+    local toastText=text(toast,10,0,540,58,"",19,paper,mid,Enum.Font.GothamBlack) toastText.TextWrapped=true
+    local toastEnd=0
+    function L.say(msg,sec) toastText.Text=msg toast.Visible=true toastEnd=os.clock()+(sec or 3) end
+    -- ---------- big map ----------
+    local K=.2
+    local map
+    local function place(x,z) return (x-R.origin+3100)*K,(z+1650)*K end
+    local function open() return map~=nil end
+    local function trace(x,z,tx,tz) -- the way along the streets, for the line on the map
+        local pts={{x,z}}
+        for _=1,8 do
+            if (tx-x)^2+(tz-z)^2<130^2 then break end
+            local nx,nz=street.waypoint(x,z,tx,tz)
+            if (nx-x)^2+(nz-z)^2<20^2 then break end
+            x,z=nx,nz pts[#pts+1]={x,z}
+        end
+        pts[#pts+1]={tx,tz}
+        return pts
+    end
+    local function where()
+        if player:GetAttribute("OnFoot") then
+            local _,r=c.character() if r then return r.Position.X,r.Position.Z,math.atan2(r.CFrame.LookVector.X,-r.CFrame.LookVector.Z),r.Position.Y end
+        end
+        local v=c.state()
+        return v.x,v.z,v.yaw,v.y
+    end
+    local function starsOf(s)
+        local t=L.saved[s.kind]
+        if not t then return "" end
+        local n=t[s.id] or 0
+        return string.rep("★",n)..string.rep("☆",3-n)
+    end
+    function L.close() if map then for _,x in ipairs(map.links) do x:Disconnect() end map.root:Destroy() map=nil street.menu=false end end
+    function L.open()
+        if map then L.close() return end
+        local _,_,_,garage,visiting=c.state()
+        if garage or visiting or player:GetAttribute("InStore") then return end
+        local vert=W<H
+        map={links={},icons={}}
+        if street.on then street.menu=true street.clearInput() end
+        local m=box(base,0,0,W,H,0x05080C,.18) m.Active=true map.root=m m.ZIndex=5
+        local pad=14
+        local listW=vert and W-2*pad or 318
+        local viewW=vert and W-2*pad or W-listW-3*pad
+        local viewH=vert and math.floor(H*.52) or H-2*pad
+        local view=box(m,pad,pad,viewW,viewH,0x14324A,0,18) view.ClipsDescendants=true view.Active=true
+        local sheet=box(view,0,0,6400*K,6300*K,0x14324A,0)
+        local z=Instance.new("UIScale") z.Parent=sheet
+        local function rect(x0,z0,x1,z1,color,alpha,parent)
+            local a,b=place(R.origin+x0,z0)
+            return box(parent or sheet,a,b,(x1-x0)*K,(z1-z0)*K,color,alpha)
+        end
+        rect(-2940,-1570,2936,4520,0x202935)
+        rect(-1500,-1360,1290,-34,0x27513F)
+        for _,p in ipairs(R.piers) do rect(2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x3A4552) end
+        local function road(e,w,color)
+            local x,y=place(e.a.x,e.a.z) local u,v=place(e.b.x,e.b.z)
+            local len=math.sqrt((u-x)^2+(v-y)^2)
+            local f=box(sheet,(x+u)/2,(y+v)/2,len+w*.6,w,color) f.AnchorPoint=Vector2.new(.5,.5)
+            f.Rotation=math.deg(math.atan2(v-y,u-x))
+        end
+        if G.quality>=2 then
+            for _,b in ipairs(R.walls) do if b[5]<4 and b[3]>30 and b[4]>30 then rect(b[1]-b[3]/2,b[2]-b[4]/2,b[1]+b[3]/2,b[2]+b[4]/2,b[6]>300 and 0x4A5C70 or b[6]>130 and 0x3C4B5C or 0x323F4E) end end
+        end
+        for i,g in ipairs(R.greens) do if R.greenUse(i)~="parking" then rect(g[1],g[2],g[3],g[4],0x2C5C45) end end
+        for _,e in ipairs(R.edges) do road(e,e.k==4 and 7.5 or 8.5,0x8394A5) end
+        local wayLines={}
+        local function route()
+            for _,f in ipairs(wayLines) do f:Destroy() end table.clear(wayLines)
+            if not L.nav then return end
+            local x,zz=where()
+            local pts=trace(x,zz,L.nav.p.X,L.nav.p.Z)
+            for i=1,#pts-1 do
+                local x0,y0=place(pts[i][1],pts[i][2]) local x1,y1=place(pts[i+1][1],pts[i+1][2])
+                local len=math.sqrt((x1-x0)^2+(y1-y0)^2)
+                local f=box(sheet,(x0+x1)/2,(y0+y1)/2,len+5,5,0xFFB03A,0,3) f.AnchorPoint=Vector2.new(.5,.5) f.ZIndex=3
+                f.Rotation=math.deg(math.atan2(y1-y0,x1-x0)) wayLines[#wayLines+1]=f
+            end
+        end
+        local fit=math.min(viewW/(6400*K),viewH/(6300*K))
+        local zoom,ox,oy=math.max(fit,vert and .75 or .95),0,0
+        local you
+        local function apply()
+            zoom=math.clamp(zoom,fit,2.6)
+            local w,h=6400*K*zoom,6300*K*zoom
+            ox=w<=viewW and (viewW-w)/2 or math.clamp(ox,viewW-w,0)
+            oy=h<=viewH and (viewH-h)/2 or math.clamp(oy,viewH-h,0)
+            z.Scale=zoom sheet.Position=UDim2.fromOffset(ox,oy)
+            for _,i in ipairs(map.icons) do i.scale.Scale=1/zoom end
+            if you then you.scale.Scale=1/zoom end
+        end
+        local function focus(x,zz) local a,b=place(x,zz) ox,oy=viewW/2-a*zoom,viewH/2-b*zoom apply() end
+        -- details of the chosen place
+        local card=box(view,pad,viewH-112,math.min(viewW-2*pad,470),98,ink,.06,16) card.ZIndex=9 card.Visible=false card.Active=true
+        local cardName=text(card,16,8,330,24,"",17,paper,nil,Enum.Font.GothamBlack)
+        local cardInfo=text(card,16,32,card.Size.X.Offset-150,56,"",13,dim) cardInfo.TextWrapped=true cardInfo.TextYAlignment=Enum.TextYAlignment.Top cardInfo.TextTruncate=Enum.TextTruncate.None
+        local chosen
+        local cardGo=button(card,card.Size.X.Offset-128,26,114,46,"МАРШРУТ",14,0xFFB03A,0x14181F,function()
+            if L.nav==chosen then L.go(nil) else L.go(chosen,true) end
+            L.pick(chosen)
+        end)
+        function L.pick(s)
+            chosen=s
+            card.Visible=s~=nil
+            if not s then return end
+            local x,zz=where()
+            local d=math.sqrt((s.p.X-x)^2+(s.p.Z-zz)^2)*.28
+            cardName.Text=s.icon.."  "..s.name
+            local extra=""
+            if s.kind=="home" then extra=owned(s.flat.id) and "ВАША. " or s.price>0 and "Цена "..cash(s.price)..". " or "Бесплатно. "
+            elseif L.saved[s.kind] then extra=starsOf(s).."  " end
+            cardInfo.Text=string.format("%s%s  •  %d м",extra,s.desc,d)
+            cardGo.Text=L.nav==s and "УБРАТЬ" or "МАРШРУТ"
+            route()
+        end
+        for _,s in ipairs(spots) do
+            local x,y=place(s.p.X,s.p.Z)
+            local b=box(sheet,x,y,30,30,0x0E141C,.05,15,"TextButton") b.AnchorPoint=Vector2.new(.5,.5) b.ZIndex=4
+            b.Text=s.icon b.TextSize=16 b.Font=Enum.Font.GothamBold b.TextColor3=rgb(paper) b.Selectable=false
+            local st=Instance.new("UIStroke") st.Color=rgb(s.kind=="home" and owned(s.flat.id) and 0xFFD24A or s.color) st.Thickness=2 st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border st.Parent=b
+            local sc=Instance.new("UIScale") sc.Parent=b
+            map.icons[#map.icons+1]={b=b,scale=sc,s=s}
+            b.Activated:Connect(function() if not map or map.moved then return end L.pick(s) end)
+        end
+        do
+            local b=box(sheet,0,0,34,34,ink,1) b.AnchorPoint=Vector2.new(.5,.5) b.ZIndex=6
+            local t=text(b,0,0,34,34,"▲",30,0x4FD2FF,mid,Enum.Font.GothamBlack) t.TextStrokeTransparency=.2 t.ZIndex=6
+            local sc=Instance.new("UIScale") sc.Parent=b
+            you={b=b,t=t,scale=sc}
+        end
+        -- list
+        local lx,ly=vert and pad or viewW+2*pad,vert and viewH+2*pad or pad
+        local side=box(m,lx,ly,listW,H-ly-pad,ink,.05,18)
+        text(side,18,12,180,28,"КАРТА ГОРОДА",19,paper,nil,Enum.Font.GothamBlack)
+        button(side,listW-104,10,92,36,"ЗАКРЫТЬ",13,line,paper,function() L.close() end)
+        local top=54
+        local wanted=L.orders()
+        if #wanted>0 then
+            local o=box(side,12,top,listW-24,58,0x2A1B12,0,12)
+            text(o,12,5,listW-50,20,"СКУПЩИК ИЩЕТ  •  +60% К ЦЕНЕ",12,0xFFB66B,nil,Enum.Font.GothamBlack)
+            local names={} for _,i in ipairs(wanted) do names[#names+1]=(Motors[i].title or "").." "..(Motors[i].series or "") end
+            local t=text(o,12,24,listW-48,32,table.concat(names,"  •  "),12,paper) t.TextWrapped=true t.TextYAlignment=Enum.TextYAlignment.Top t.TextTruncate=Enum.TextTruncate.None
+            top+=66
+        end
+        local list=box(side,8,top,listW-16,H-ly-pad-top-10,ink,1,nil,"ScrollingFrame")
+        list.ScrollBarThickness=4 list.ScrollingDirection=Enum.ScrollingDirection.Y
+        local x0,z0=where()
+        local y=0
+        for _,group in ipairs({"ДОМА","УГОН","АКТИВНОСТИ","ГОРОД","МАГАЗИНЫ"}) do
+            text(list,12,y,200,26,group,12,0xFFB03A,nil,Enum.Font.GothamBlack) y+=26
+            local rows={} for _,s in ipairs(spots) do if s.group==group then rows[#rows+1]=s end end
+            for _,s in ipairs(rows) do
+                local r=button(list,4,y,listW-34,40,"",14,panel,paper,function() focus(s.p.X,s.p.Z) L.pick(s) end)
+                text(r,10,0,26,40,s.icon,16,s.color,mid)
+                text(r,42,3,listW-118,20,s.name,13,paper)
+                local note=s.kind=="home" and (owned(s.flat.id) and "ваша" or s.price>0 and cash(s.price) or "бесплатно") or L.saved[s.kind] and starsOf(s) or s.group=="УГОН" and (s.kind=="shop" and "номера, документы" or "скупка") or ""
+                text(r,42,20,listW-118,16,note,12,s.kind=="home" and owned(s.flat.id) and 0xFFD24A or dim)
+                text(r,listW-92,0,50,40,math.floor(math.sqrt((s.p.X-x0)^2+(s.p.Z-z0)^2)*.28).." м",12,dim,Enum.TextXAlignment.Right)
+                y+=44
+            end
+            y+=6
+        end
+        list.CanvasSize=UDim2.fromOffset(0,y+8)
+        local function zoomBy(k)
+            local cx,cy=(viewW/2-ox)/zoom,(viewH/2-oy)/zoom
+            zoom=math.clamp(zoom*k,fit,2.6) ox,oy=viewW/2-cx*zoom,viewH/2-cy*zoom apply()
+        end
+        for i,b in ipairs({{"+",function() zoomBy(1.35) end},{"–",function() zoomBy(1/1.35) end},{"◎",function() local x,zz=where() focus(x,zz) end}}) do
+            local q=button(view,viewW-58,14+(i-1)*52,44,44,b[1],22,ink,paper,b[2]) q.ZIndex=9
+        end
+        local drag,from,start
+        map.links[#map.links+1]=view.InputBegan:Connect(function(io)
+            if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then
+                if drag and io.UserInputType==Enum.UserInputType.Touch then return end
+                drag=io from=Vector2.new(io.Position.X,io.Position.Y) start=Vector2.new(ox,oy) map.moved=false
+            end
+        end)
+        map.links[#map.links+1]=input.InputChanged:Connect(function(io)
+            if not drag then return end
+            if io==drag or drag.UserInputType==Enum.UserInputType.MouseButton1 and io.UserInputType==Enum.UserInputType.MouseMovement then
+                local d=(Vector2.new(io.Position.X,io.Position.Y)-from)/scale.Scale
+                if d.Magnitude>9 then map.moved=true end
+                ox,oy=start.X+d.X,start.Y+d.Y apply()
+            end
+        end)
+        map.links[#map.links+1]=input.InputEnded:Connect(function(io) if io==drag then drag=nil local mm=map task.delay(.08,function() mm.moved=false end) end end)
+        map.links[#map.links+1]=view.InputChanged:Connect(function(io) if io.UserInputType==Enum.UserInputType.MouseWheel then zoomBy(io.Position.Z>0 and 1.18 or 1/1.18) end end)
+        local pinch
+        map.links[#map.links+1]=input.TouchPinch:Connect(function(_,k,_,state)
+            if state==Enum.UserInputState.Begin then pinch=zoom elseif pinch then drag=nil zoomBy(pinch*k/zoom) end
+            if state==Enum.UserInputState.End then pinch=nil end
+        end)
+        function map.tick()
+            local x,zz,yaw=where()
+            local a,b=place(x,zz)
+            you.b.Position=UDim2.fromOffset(a,b) you.t.Rotation=math.deg(yaw)
+        end
+        map.tick() apply() local x,zz=where() focus(x,zz) route()
+        if L.nav then L.pick(L.nav) end
+    end
+    function L.orders()
+        local out={}
+        for n in string.gmatch(workspace:GetAttribute("NYDOrders") or "","%d+") do local i=tonumber(n) if Motors[i] then out[#out+1]=i end end
+        return out
+    end
+    -- ---------- the way to a chosen place ----------
+    local beacon=Instance.new("Folder") beacon.Name="NYDWay"
+    local function tube(size,trans,color)
+        local p=Instance.new("Part") p.Shape=Enum.PartType.Cylinder p.Size=size p.Material=Enum.Material.Neon p.Color=rgb(color)
+        p.Transparency=trans p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=beacon
+        return p
+    end
+    local ring,column=tube(V(.16,22,22),.5,0xFFB03A),tube(V(150,2.4,2.4),.7,0xFFB03A)
+    function L.go(s,manual)
+        L.nav=s L.manual=s and manual or nil
+        beacon.Parent=s and workspace or nil
+        if s then
+            local col=rgb(s.kind=="home" and 0x7CF0A8 or s.kind=="fence" and 0xFF7D6B or s.kind=="shop" and 0x6FD0FF or 0xFFB03A)
+            ring.Color=col column.Color=col
+            ring.CFrame=C(s.p+V(0,.2,0))*A(0,0,pi/2) column.CFrame=C(s.p+V(0,75,0))*A(0,0,pi/2)
+        else chip.Visible=false end
+    end
+    local function nearest(kind)
+        local x,z=where() local best,bd
+        for _,s in ipairs(spots) do if s.kind==kind then local d=(s.p.X-x)^2+(s.p.Z-z)^2 if not bd or d<bd then best,bd=s,d end end end
+        return best
+    end
+    -- ---------- stolen car ----------
+    function L.rules()
+        if L.sheet then L.sheet:Destroy() L.sheet=nil return end
+        local w,h=math.min(560,W-30),386
+        local f=box(base,(W-w)/2,(H-h)/2,w,h,ink,.03,20) f.Active=true f.ZIndex=8 L.sheet=f
+        text(f,26,18,w-60,30,"ЭТА МАШИНА В УГОНЕ",23,0xFF7D6B,nil,Enum.Font.GothamBlack)
+        local lines={
+            "1.  Хозяин уже звонит в полицию: сначала оторвитесь от погони.",
+            "2.  Пока номера старые, патрули могут узнать машину.",
+            "3.  В мастерской 🔧 поставят новые номера за $"..Life.PLATES..".",
+            "4.  Сдайте машину скупщику ⚓. С розыском он не примет, со старыми номерами даст половину.",
+            "5.  Мятая машина стоит дешевле. Одинаковые машины подряд — тоже.",
+            "6.  Заказ скупщика (он на карте) дороже на 60%.",
+            "7.  Понравилась? В мастерской можно купить документы и оставить её в гараже.",
+        }
+        local t=text(f,26,58,w-52,250,table.concat(lines,"\n"),15,paper,nil,Enum.Font.GothamMedium)
+        t.TextWrapped=true t.TextYAlignment=Enum.TextYAlignment.Top t.LineHeight=1.22 t.TextTruncate=Enum.TextTruncate.None
+        button(f,26,h-66,w-52,48,"ПОНЯТНО",17,0xFFB03A,0x14181F,function() L.rules() end)
+    end
+    local function hotPanel()
+        local h=L.hot
+        local v,spec,index,garage=c.state()
+        hotBox.Visible=h~=nil and not garage and not L.race and not open()
+        if not h then return end
+        local m=Motors[h.i]
+        local star=player:GetAttribute("Wanted") or 0
+        hotName.Text=(m.title or m.name).." "..(m.series or "").."   •   "..h.plate
+        local step=star>0 and 1 or not h.clean and 2 or 3
+        for i,s in ipairs({star>0 and "ОТОРВИТЕСЬ ОТ ПОЛИЦИИ" or "ПОГОНИ НЕТ",h.clean and "НОМЕРА НОВЫЕ" or "СМЕНИТЕ НОМЕРА  🔧","СДАЙТЕ СКУПЩИКУ  ⚓"}) do
+            local done=i==1 and star==0 or i==2 and h.clean
+            hotSteps[i].Text=(done and "✓  " or i==step and "►  " or "     ")..s
+            hotSteps[i].TextColor3=rgb(done and 0x7CF0A8 or i==step and paper or dim)
+        end
+        hotPay.Text="ДАДУТ СЕЙЧАС  "..cash(h.price)..(h.order and "   ЗАКАЗ!" or "")
+        if not L.manual and not L.race then
+            local want=star==0 and (h.clean and nearest("fence") or nearest("shop")) or nil
+            if want~=L.nav then L.go(want) end
+        end
+    end
+    -- ---------- races ----------
+    local function raceEnd(quiet)
+        local r=L.race
+        if not r then return end
+        L.race=nil G.hold=nil count.Visible=false
+        flow:ungrid()
+        if not quiet then flow.protect=flow.time+1.2 end
+    end
+    local function raceBegin(id)
+        local s=byId[id]
+        local t=Life.tracks[s.track]
+        local path=Life.path(R,t)
+        local gates={}
+        local total=path.len*t.laps+30
+        local n=math.max(6,math.floor(total/235))
+        for i=1,n do local x,z,yaw=Life.at(path,total*i/n) gates[i]={x=x,y=0,z=z,yaw=yaw} end
+        local x,z,yaw=Life.at(path,0)
+        local start={x=x-math.cos(yaw)*12,y=0,z=z-math.sin(yaw)*12,yaw=yaw}
+        c.begin(start,gates)
+        L.go(nil)
+        local rivals={}
+        local r={id=id,t=t,path=path,total=total,rivals=rivals,s=0,last=0,go=false,finished=0,at=os.clock()}
+        L.race=r
+        for i,kit in ipairs(t.cars) do
+            local skill=t.skill*({1.02,.97,.93})[i]
+            rivals[i]=flow:grid(path,kit,({{27,-5},{15,5},{27,13}})[i],({0xD41F42,0xDBE4E6,0x1265E0})[i],function(a)
+                if not r.go or a.done then return 0 end
+                local _,_,_,top=Life.at(path,a.s+a.velocity*.12)
+                -- nobody disappears over the horizon: a little slower when far ahead, a little faster when far behind
+                local gap=math.clamp((r.s-a.s)/1500,-.13,.12)
+                return math.min(top*(.9+.1*skill),300*skill)*(1+gap)*(a.s>r.total and 0 or 1)
+            end)
+            rivals[i].push=46+8*skill
+        end
+        G.hold=true
+        task.spawn(function()
+            task.wait(1.1)
+            for k=3,1,-1 do
+                if L.race~=r then return end
+                count.Text=tostring(k) count.Visible=true mix:chime() task.wait(.85)
+            end
+            if L.race~=r then return end
+            count.Text="ПОЕХАЛИ!" r.go=true r.at=os.clock() G.hold=nil task.wait(.8) count.Visible=false
+        end)
+    end
+    local function raceTick()
+        local r=L.race
+        if not r then return end
+        local v,_,_,garage,_,trial=c.state()
+        if garage or not trial.race then raceEnd(true) return end
+        -- progress of the player along the line of the track
+        local path=r.path
+        local best,bd=r.last,1e18
+        for k=-6,22 do
+            local i=(r.last+k)%path.count
+            local p=path.pts[i+1]
+            local d=(p.x-v.x)^2+(p.z-v.z)^2
+            if d<bd then best,bd=r.last+k,d end
+        end
+        r.last=best r.s=math.max(r.s,best*path.step)
+        local place=1
+        for _,a in ipairs(r.rivals) do
+            if a.s>=r.total and not a.done then a.done=true r.finished+=1 end
+            if a.done or a.s>r.s then place+=1 end
+        end
+        r.place=place
+        if trial.done then
+            local at=r.finished+1
+            net:FireServer("finish",r.id,at,os.clock()-r.at)
+            L.say(({"ПЕРВОЕ МЕСТО!","ВТОРОЕ МЕСТО","ТРЕТЬЕ МЕСТО","ЧЕТВЁРТОЕ МЕСТО"})[at],4)
+            raceEnd() c.over()
+        end
+    end
+    -- ---------- parachute ----------
+    local chute
+    local function pack()
+        if not chute then return end
+        chute.model:Destroy() chute=nil
+        local _,r,h=c.character()
+        if h then h.AutoRotate=true end
+    end
+    local function unfold()
+        local _,r,h=c.character()
+        if not r or not h or chute then return end
+        local m=Instance.new("Model") m.Name="NYDChute"
+        local cells={}
+        for i=-4,4 do
+            local p=Instance.new("Part")
+            p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Size=V(2.9,.3,9) p.Material=Enum.Material.Fabric
+            p.Color=rgb(i%2==0 and 0xFF7A2E or 0xF6F2E8) p.Parent=m
+            cells[#cells+1]={p=p,cf=A(0,0,-i*.2)*C(0,13.5,0)}
+        end
+        local root0=Instance.new("Attachment") root0.Position=V(0,1.2,.3) root0.Parent=r
+        for _,k in ipairs({1,3,5,7,9}) do for _,z in ipairs({-4,4}) do
+            local a=Instance.new("Attachment") a.Position=V(0,-.15,z) a.Parent=cells[k].p
+            local b=Instance.new("Beam") b.Attachment0=root0 b.Attachment1=a b.Width0=.05 b.Width1=.05 b.FaceCamera=true b.Segments=1
+            b.Color=ColorSequence.new(Color3.fromRGB(230,230,225)) b.LightInfluence=1 b.Transparency=NumberSequence.new(.2) b.Parent=cells[k].p
+        end end
+        m.Parent=workspace
+        local look=r.CFrame.LookVector
+        chute={model=m,cells=cells,yaw=math.atan2(look.X,-look.Z),bank=0,root0=root0,speed=r.AssemblyLinearVelocity.Y,t=0}
+        h.AutoRotate=false
+        tell("ДЖОЙСТИК ВЛЕВО-ВПРАВО — ПОВОРОТ,  НАЗАД — ТОРМОЗ",4)
+    end
+    local function chuteTick(dt)
+        local _,r,h=c.character()
+        if not street.on or not r or not h then pack() return end
+        local ray=RaycastParams.new() ray.RespectCanCollide=true ray.FilterDescendantsInstances={player.Character,chute and chute.model}
+        local hit=workspace:Raycast(r.Position,V(0,-900,0),ray)
+        local high=hit and hit.Distance or 900
+        local fall=-r.AssemblyLinearVelocity.Y
+        if not chute then
+            L.canOpen=fall>42 and high>55
+            if fall>60 and high<78 and high>30 then unfold() end
+            return
+        end
+        L.canOpen=false
+        chute.t+=dt
+        local cam=_G.NYDCAM().CFrame.LookVector
+        local flat=V(cam.X,0,cam.Z) flat=flat.Magnitude>.05 and flat.Unit or V(0,0,-1)
+        local mv=h.MoveDirection
+        local fwd=V(math.sin(chute.yaw),0,-math.cos(chute.yaw))
+        local side=mv.Magnitude>.1 and (fwd.X*mv.Z-fwd.Z*mv.X) or 0
+        local pull=mv.Magnitude>.1 and fwd:Dot(mv) or 0
+        chute.bank+=(math.clamp(side,-1,1)-chute.bank)*math.min(1,dt*3)
+        chute.yaw+=chute.bank*dt*1.25
+        fwd=V(math.sin(chute.yaw),0,-math.cos(chute.yaw))
+        local go,down=36+math.max(0,pull)*10+math.min(0,pull)*20,21+math.max(0,pull)*9+math.min(0,pull)*6
+        chute.speed+=(-down-chute.speed)*math.min(1,dt*2.4)
+        r.AssemblyLinearVelocity=fwd*go*math.min(1,chute.t*1.2)+V(0,chute.speed,0)
+        r.CFrame=C(r.Position)*A(0,-chute.yaw,0)*A(-.12,0,-chute.bank*.25)
+        local base0=C(r.Position+V(0,1,0))*A(0,-chute.yaw,0)*A(-.1,0,-chute.bank*.42)
+        for i,x in ipairs(chute.cells) do x.p.CFrame=base0*x.cf*A(.04*math.sin(os.clock()*5+i),0,0) end
+        if high<4.6 or h.FloorMaterial~=Enum.Material.Air then
+            pack()
+            r.AssemblyLinearVelocity=fwd*8
+            if L.jump then local id=L.jump L.jump=nil task.delay(.4,function() net:FireServer("landed",id) end) end
+        end
+    end
+    -- ---------- fishing ----------
+    local rod
+    local function reel(quiet) if rod then rod.model:Destroy() rod=nil if not quiet then net:FireServer("reel") end end end
+    local function cast(s)
+        local _,r=c.character()
+        if not r or rod then return end
+        local m=Instance.new("Model") m.Name="NYDRod"
+        local function p(size,color,shape)
+            local q=Instance.new("Part") q.Anchored=true q.CanCollide=false q.CanQuery=false q.CanTouch=false q.Size=size q.Color=rgb(color) q.CastShadow=false
+            if shape then q.Shape=shape end q.Material=Enum.Material.SmoothPlastic q.Parent=m return q
+        end
+        local pole,grip,bob=p(V(.1,.1,8),0x2C2018),p(V(.22,.22,1.6),0x8A5A34),p(V(.8,.8,.8),0xFF4436,Enum.PartType.Ball)
+        local a,b=Instance.new("Attachment"),Instance.new("Attachment") a.Position=V(0,0,-4) a.Parent=pole b.Parent=bob
+        local wire=Instance.new("Beam") wire.Attachment0=a wire.Attachment1=b wire.Width0=.05 wire.Width1=.05 wire.FaceCamera=true wire.CurveSize0=0 wire.CurveSize1=0
+        wire.Color=ColorSequence.new(Color3.new(1,1,1)) wire.Transparency=NumberSequence.new(.25) wire.Parent=pole
+        m.Parent=workspace
+        rod={model=m,pole=pole,grip=grip,bob=bob,s=s,at=r.Position,t=os.clock(),water=V(s.rail+24,-3.4,s.p.Z+math.random(-8,8))}
+        net:FireServer("cast",s.id)
+        tell("ЖДИТЕ ПОКЛЁВКИ…",2)
+    end
+    local function rodTick()
+        if not rod then return end
+        local _,r=c.character()
+        if not street.on or not r or (r.Position-rod.at).Magnitude>9 then reel() return end
+        local t=os.clock()-rod.t
+        local swing=t<.5 and math.sin(t/.5*pi)*1.1 or 0
+        local hand=C(r.Position)*CFrame.lookAt(V(),V(1,0,0)).Rotation*C(.9,.3,-1.2)
+        rod.grip.CFrame=hand*A(.5+swing,0,0) rod.pole.CFrame=hand*A(.5+swing,0,0)*C(0,0,-3.6)
+        local tip=rod.pole.CFrame*V(0,0,-4)
+        local k=math.clamp((t-.3)/.7,0,1)
+        local dip=rod.bite and -1.1+.5*math.sin(os.clock()*22) or .18*math.sin(os.clock()*2.2)
+        rod.bob.CFrame=C(tip:Lerp(rod.water,k)+V(0,k<1 and math.sin(k*pi)*9 or dip,0))
+    end
+    -- ---------- speed cameras and drift ----------
+    local radarLast={}
+    local slide={pts=0,idle=0}
+    local function cameras(v,x,z)
+        for _,s in ipairs(spots) do
+            if s.kind=="radar" then
+                local a,b=x-s.p.X,z-s.p.Z
+                local along,off=s.cross and a or b,s.cross and b or a
+                local old=radarLast[s.id]
+                radarLast[s.id]=math.abs(off)<26 and math.abs(along)<200 and along or nil
+                if old and radarLast[s.id] and old*along<0 and math.abs(v.speed)>70 then
+                    local speed=math.abs(v.speed)
+                    if s.flash then s.flash.Transparency=0 task.delay(.12,function() s.flash.Transparency=1 end) end
+                    local n=0 for i=1,3 do if speed>=Life.SPEED[i] then n=i end end
+                    L.say(string.format("📷  %d КМ/Ч    %s",speed,string.rep("★",n)..string.rep("☆",3-n)),2.4)
+                    if n>(L.saved.radar[s.id] or 0) then net:FireServer("radar",s.id,speed) end
+                end
+            end
+        end
+    end
+    local function drifting(v,x,z,dt)
+        local zone
+        for _,s in ipairs(spots) do if s.kind=="drift" and (s.p.X-x)^2+(s.p.Z-z)^2<s.radius^2 then zone=s break end end
+        if zone and v.slide>.3 and math.abs(v.speed)>36 then
+            slide.zone=zone slide.pts+=v.slide*math.abs(v.speed)*dt*6.5 slide.idle=0
+        elseif slide.pts>0 then
+            slide.idle+=dt
+            if slide.idle>1.1 or not zone then
+                local pts,s=math.floor(slide.pts),slide.zone
+                slide.pts=0 slide.idle=0
+                if pts>=250 then
+                    local n=0 for i=1,3 do if pts>=Life.DRIFT[i] then n=i end end
+                    L.say(string.format("🌀  %d ОЧКОВ    %s",pts,string.rep("★",n)..string.rep("☆",3-n)),2.6)
+                    if n>(L.saved.drift[s.id] or 0) then net:FireServer("drift",s.id,pts) end
+                end
+            end
+        end
+        return zone
+    end
+    -- ---------- things to see at the places ----------
+    local scene=Instance.new("Model") scene.Name="NYDPlaces"
+    local M=Enum.Material
+    local function part(cf,size,color,mat,shape,alpha) local p=G.part(scene,cf,size,color,mat or M.Metal,shape,alpha) return p end
+    local function board(p,face,msg,color,bright)
+        local g=Instance.new("SurfaceGui") g.Face=face or Enum.NormalId.Front g.LightInfluence=0 g.Brightness=bright or 2 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=32
+        local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextScaled=true t.Font=Enum.Font.GothamBlack t.Text=msg t.TextColor3=rgb(color) t.Parent=g
+        g.Parent=p
+    end
+    local flat=A(0,0,pi/2)
+    local function pad(p,r,color)
+        part(C(p+V(0,.16,0))*flat,V(.1,r*2,r*2),color,M.Neon,Enum.PartType.Cylinder,.82)
+        for i=0,11 do local g=i/12*pi*2 part(C(p+V(math.cos(g)*r,.2,math.sin(g)*r))*A(0,-g,0),V(.5,.12,r*.32),color,M.Neon,nil,.15) end
+    end
+    local function tag(at,s,range)
+        local q=part(C(at),V(.2,.2,.2),0xFFFFFF,M.SmoothPlastic,nil,1)
+        local bb=Instance.new("BillboardGui") bb.Size=UDim2.fromOffset(212,40) bb.MaxDistance=range or 340 bb.AlwaysOnTop=true bb.LightInfluence=0
+        local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundColor3=rgb(ink) t.BackgroundTransparency=.25 t.TextColor3=rgb(s.color) t.Font=Enum.Font.GothamBlack t.TextScaled=true
+        t.Text=s.icon.." "..s.name t.Parent=bb
+        local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,10) u.Parent=t
+        local pd=Instance.new("UIPadding") pd.PaddingLeft=UDim.new(0,10) pd.PaddingRight=UDim.new(0,10) pd.PaddingTop=UDim.new(0,7) pd.PaddingBottom=UDim.new(0,7) pd.Parent=t
+        bb.Parent=q
+    end
+    local function lamp(p,color,range,bright) local l=Instance.new("PointLight") l.Color=rgb(color) l.Range=range l.Brightness=bright l.Shadows=false l.Parent=p end
+    local function tyres(cf,n) for i=1,n do part(cf*C(0,i*.95-.45,0)*flat,V(.92,2.9,2.9),0x16181B,M.Rubber,Enum.PartType.Cylinder) end end
+    local function garageFront(s,trade)
+        local f=s.front
+        part(f*C(0,7,.4),V(30,14,.8),trade and 0x4A3B34 or 0x39424C,M.Brick)
+        part(f*C(0,14.4,-.5),V(31,.9,2.2),0x20262D,M.Metal)
+        part(f*C(-4,5.4,-.15),V(17,10.8,.5),0x0B0D10,M.SmoothPlastic)
+        for i=0,4 do part(f*C(-4,10.4-i*1.05,-.5),V(17,.98,.3),i%2==0 and 0x8D98A3 or 0x7C8791,M.Metal) end -- roller door, half open
+        for _,x in ipairs({-12.9,4.9}) do part(f*C(x,5.6,-.6),V(.8,11.2,.9),0xFFB238,M.Metal) end
+        local inside=part(f*C(-4,4.9,-.42),V(15,.3,.2),0xFFE9C4,M.Neon)
+        lamp(inside,0xFFDFAE,24,1.6)
+        part(f*C(9.8,4.4,-.4),V(5,8.8,.4),0x2B343D,M.Metal)
+        local sg=part(f*C(0,17,-.7),V(28,4,.6),0x10151B,M.Metal)
+        board(sg,nil,s.name,trade and 0xFFB59E or 0x9FE2FF)
+        local sub=part(f*C(0,13,-.8),V(24,1.7,.3),0x10151B,M.Metal)
+        board(sub,nil,trade and "ПОКУПАЕМ МАШИНЫ  •  БЕЗ ВОПРОСОВ" or "НОМЕРА  •  ДОКУМЕНТЫ  •  КРУГЛОСУТОЧНО",0xFFD98A)
+        lamp(sg,trade and 0xFF9A7A or 0x8FD8FF,30,1.4)
+        tyres(f*C(13.4,0,-2.2),4) tyres(f*C(11.2,0,-2.6),2)
+        part(f*C(-14.6,1.6,-2),V(2.2,3.2,1.6),0xB22A24,M.Metal) -- tool cabinet
+        for i=0,2 do part(f*C(-14.6,.8+i,-2.85),V(1.9,.08,.1),0xE4E8EC,M.Metal) end
+        pad(s.p,9,s.color) tag(s.p+V(0,21,0),s)
+    end
+    local function port(s)
+        local at=C(s.p)
+        local cols={0xB5482F,0x2F6E8F,0x4C7A4A,0xC79A3A,0x7A3E5C}
+        local function container(cf,color)
+            part(cf*C(0,4.3,0),V(20,8.4,8),color,M.CorrodedMetal)
+            for i=-4,4 do for _,z in ipairs({-4.05,4.05}) do part(cf*C(i*2.2,4.3,z),V(.5,8,.12),color,M.Metal) end end
+            part(cf*C(-10.05,4.3,0),V(.12,8,7.6),0xC9CED3,M.Metal)
+        end
+        for i=-2,1 do
+            container(at*C(i*22+6,0,-20.5),cols[(i+3)%5+1])
+            container(at*C(i*22+2,0,20.5),cols[(i+5)%5+1])
+            if i%2==0 then container(at*C(i*22+5,8.5,-20.5),cols[(i+4)%5+1]) end
+            for _,z in ipairs({-20.5,20.5}) do if R.space then R.space.add(at*C(i*22+4,4.3,z),V(20,8.4,8),M.Metal) end end
+        end
+        -- a small freighter at the end of the pier
+        local ship=C(R.origin+2936+152+26,-4,1990)
+        part(ship*C(0,5,0),V(40,14,150),0x23303D,M.Metal) part(ship*C(0,12.4,0),V(41,.9,151),0x8C2F28,M.Metal)
+        part(ship*C(0,20,56),V(30,16,20),0xE9ECEE,M.SmoothPlastic) part(ship*C(0,24,45.8),V(27,3,.4),0x1B2A38,M.Glass) part(ship*C(0,33,58),V(9,12,9),0xB5482F,M.Metal)
+        for i=0,3 do container(ship*C(-8,12.6,-52+i*22)*A(0,pi/2,0),cols[i%5+1]) container(ship*C(9,12.6,-52+i*22)*A(0,pi/2,0),cols[(i+2)%5+1]) end
+        local head=part(at*C(-62,16,0),V(2,3.4,30),0x10151B,M.Metal) board(head,Enum.NormalId.Left,"PIER 36  •  ПОРТ",0xFFB59E)
+        for _,z in ipairs({-15,15}) do part(at*C(-62,8,z),V(1.4,16,1.4),0x39424C,M.Metal) end
+        for _,q in ipairs({{-30,-16},{34,16}}) do
+            part(at*C(q[1],11,q[2]),V(.8,22,.8),0x39424C,M.Metal)
+            local l=part(at*C(q[1],22,q[2]),V(4,1.2,1.4),0xFFF1D4,M.Neon) lamp(l,0xFFEBC8,46,2)
+        end
+        pad(s.p,10,s.color) tag(s.p+V(0,14,0),s)
+    end
+    local function build()
+        for _,s in ipairs(spots) do
+            if s.kind=="shop" then garageFront(s,false)
+            elseif s.kind=="fence" then if s.pier then port(s) else garageFront(s,true) end
+            elseif s.kind=="race" then
+                local f=C(s.p)*A(0,-s.yaw,0)
+                pad(s.p,8,0xFFFFFF)
+                for i=0,5 do part(f*C(8.4+i%2*.9,1.6+math.floor(i/2)*.9+5,-2),V(.9,.9,.1),i%4<2 and 0x15181C or 0xF4F4F4,M.SmoothPlastic) end
+                part(f*C(8,4.6,-2),V(.25,9.2,.25),0xC9CED3,M.Metal)
+                tag(s.p+V(0,11,0),s)
+            elseif s.kind=="radar" then
+                local side=s.cross and V(0,0,20.5) or V(20.5,0,0)
+                local face=s.cross and C(s.p+side) or C(s.p+side)*A(0,pi/2,0)
+                part(face*C(0,6.5,0),V(.7,13,.7),0x4A5560,M.Metal)
+                part(face*C(0,13,2),V(.5,.5,4.6),0x4A5560,M.Metal)
+                for _,x in ipairs({-1.3,1.3}) do part(face*C(x,12.6,4),V(1.5,1.6,2),0xF2F4F6,M.SmoothPlastic) part(face*C(x*1.62,12.6,4),V(.2,1,1),0x10151B,M.Glass) end
+                for i=0,3 do part(face*C(0,1+i*1.2,0),V(.8,.6,.8),i%2==0 and 0xFFC73A or 0x15181C,M.SmoothPlastic) end
+                s.flash=part(face*C(0,12.6,4),V(5,2.6,3),0xFFFFFF,M.Neon,Enum.PartType.Ball,1)
+                tag(s.p+side+V(0,16,0),s,260)
+            elseif s.kind=="drift" then
+                for i,o in ipairs({{31,31},{-31,31},{31,-31},{-31,-31}}) do
+                    local q=C(s.p+V(o[1],0,o[2]))*A(0,math.atan2(o[1],o[2]),0)
+                    part(q*C(0,4,0),V(.4,8,.4),0x4A5560,M.Metal)
+                    local b=part(q*C(0,8.4,0),V(6,3,.3),0x2A1840,M.Metal) board(b,Enum.NormalId.Front,"🌀 ДРИФТ",0xE4C2FF)
+                end
+                tag(s.p+V(0,26,0),s,300)
+            elseif s.kind=="jump" then
+                for _,r in ipairs({{46,.9,0x7FE3FF},{20,.8,0xFFB03A},{9,.55,0xFF5247}}) do
+                    part(C(s.target+V(0,.3+(46-r[1])*.004,0))*flat,V(.12,r[1]*2,r[1]*2),r[3],M.Neon,Enum.PartType.Cylinder,r[2])
+                end
+                tag(s.p+V(0,15,0),s)
+            elseif s.kind=="fish" then
+                local f=C(s.p)
+                part(f*C(3,1.5,-7),V(5,.4,2),0x7A5A3C,M.Wood) for _,x in ipairs({1,5}) do part(f*C(x,.7,-7),V(.3,1.4,1.8),0x39424C,M.Metal) end
+                part(f*C(4.6,.9,6)*A(0,0,pi/2),V(1.7,1.8,1.8),0x5C86A8,M.Metal,Enum.PartType.Cylinder)
+                pad(s.p,6,s.color) tag(s.p+V(0,9,0),s)
+            end
+            task.wait()
+        end
+        -- a soft light column over every street door of a flat, seen from the car
+        for _,s in ipairs(spots) do
+            if s.kind=="home" then
+                part(C(s.p+V(0,26,0))*flat,V(52,1.5,1.5),0x7CF0A8,M.Neon,Enum.PartType.Cylinder,.62)
+            end
+        end
+        scene.Parent=workspace
+    end
+    task.spawn(build)
+    -- ---------- layout and the tick ----------
+    local laidW,laidH
+    local function layout()
+        local cam=_G.NYDCAM() local vp=cam and cam.ViewportSize
+        if not vp or vp.X<2 or laidW==vp.X and laidH==vp.Y then return end
+        laidW,laidH=vp.X,vp.Y
+        local vert=vp.X/vp.Y<1.17
+        local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
+        scale.Scale=f W,H=vp.X/f,vp.Y/f base.Size=UDim2.fromOffset(W,H)
+        chip.Position=UDim2.fromOffset((W-360)/2,vert and 74 or 14)
+        act.Position=UDim2.fromOffset((W-430)/2,H-(vert and 480 or 176)) act2.Position=UDim2.fromOffset((W-430)/2,H-(vert and 410 or 106))
+        count.Position=UDim2.fromOffset((W-600)/2,H*.3)
+        toast.Position=UDim2.fromOffset((W-560)/2,vert and 350 or 206)
+        hotBox.Position=UDim2.fromOffset(vert and 20 or 212,vert and 128 or 92)
+        L.close()
+    end
+    local slow,hotAt=0,0
+    local function arrow(bearing)
+        local g=math.atan2(math.sin(bearing),math.cos(bearing))
+        return math.abs(g)>2.3 and "↓" or g<-1.1 and "←" or g<-.35 and "↖" or g>1.1 and "→" or g>.35 and "↗" or "↑"
+    end
+    function L.tick(dt)
+        layout()
+        local now=os.clock()
+        if toast.Visible and now>toastEnd then toast.Visible=false end
+        local v,spec,index,garage,visiting,trial=c.state()
+        gui.Enabled=not garage
+        if garage then if L.race then raceEnd(true) end if map then L.close() end return end
+        local x,z,yaw,y=where()
+        local foot=street.on
+        raceTick()
+        if map then map.tick() end
+        if foot then chuteTick(dt) rodTick() elseif chute then pack() elseif rod then reel() end
+        if not foot and not L.race and not trial.active and not trial.bench then cameras(v,x,z) L.zone=drifting(v,x,z,dt) else L.zone=nil end
+        if L.nav then
+            column.Transparency=.68+.1*math.sin(now*3) ring.Transparency=.45+.12*math.sin(now*3)
+        end
+        if now<slow then return end
+        slow=now+.09
+        if now>hotAt then hotAt=now+.3 hotPanel() end
+        -- the line at the top
+        local r=L.race
+        if r then
+            chip.Visible=true chipOff.Visible=false
+            local lap=math.clamp(math.floor(r.s/r.path.len)+1,1,r.t.laps)
+            chipText.Text=string.format("🏁  МЕСТО  %d / 4      КРУГ  %d / %d      %d%%",r.place or 4,lap,r.t.laps,math.clamp(r.s/r.total*100,0,100))
+        elseif slide.pts>30 then
+            chip.Visible=true chipOff.Visible=false
+            chipText.Text=string.format("🌀  ЗАНОС   %d",slide.pts)
+        elseif L.nav then
+            local s=L.nav
+            local d=math.sqrt((s.p.X-x)^2+(s.p.Z-z)^2)
+            chip.Visible=true chipOff.Visible=true
+            local tx,tz=s.p.X,s.p.Z
+            if d>150 then tx,tz=street.waypoint(x,z,s.p.X,s.p.Z) end
+            local head=yaw
+            if foot then local lk=_G.NYDCAM().CFrame.LookVector head=math.atan2(lk.X,-lk.Z) end
+            chipText.Text=string.format("%s  %d м    %s %s",d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-head),d*.28,s.icon,s.name)
+            if d<(foot and 9 or 15) and L.manual then L.go(nil) end
+        else chip.Visible=false end
+        -- the action at this place
+        L.action,L.action2=nil,nil
+        local label,label2
+        if L.canOpen then label="🪂  РАСКРЫТЬ ПАРАШЮТ" L.action=unfold
+        elseif rod then
+            label=rod.bite and "ТЯНИ!!!" or "🎣  ЖДЁМ ПОКЛЁВКУ…" L.action=function() if rod and rod.bite then net:FireServer("hook") else tell("РАНО",1) end end
+        elseif not open() and not r and not visiting and not chute then
+            local s
+            for _,q in ipairs(spots) do
+                local dx,dz=q.p.X-x,q.p.Z-z
+                if (q.kind=="shop" or q.kind=="fence" or q.kind=="race" or q.kind=="fish") and dx*dx+dz*dz<(q.kind=="fish" and 12 or 17)^2 and math.abs(y or 0)<14 then s=q break end
+            end
+            if s and s.kind=="fish" then
+                if foot then label="🎣  ЗАБРОСИТЬ УДОЧКУ" L.action=function() cast(s) end else label="ВЫЙДИТЕ ИЗ МАШИНЫ, ЧТОБЫ РЫБАЧИТЬ" end
+            elseif s and not foot and math.abs(v.speed)<9 then
+                local h=L.hot
+                if s.kind=="race" then
+                    label="🏁  УЧАСТВОВАТЬ  •  "..cash(Life.ENTRY) L.action=function() net:FireServer("race",s.id) end
+                elseif s.kind=="shop" then
+                    if not h then label="СЮДА ПРИВОЗЯТ УГНАННЫЕ МАШИНЫ"
+                    elseif not h.clean then label="🔧  НОВЫЕ НОМЕРА  •  "..cash(Life.PLATES) L.action=function() net:FireServer("plates",s.id) end
+                    else
+                        label="НОМЕРА УЖЕ ЧИСТЫЕ  •  ВЕЗИТЕ СКУПЩИКУ"
+                        if h.legal then label2="ОФОРМИТЬ НА СЕБЯ  •  "..cash(h.legal) L.action2=function()
+                            if L.sure and now-L.sure<8 then L.sure=nil net:FireServer("legal",s.id) else L.sure=os.clock() tell("ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ ДОКУМЕНТЫ ЗА "..cash(h.legal),3) end
+                        end end
+                    end
+                else
+                    if not h then label="СКУПЩИК: ПРИВОЗИ МАШИНУ — ПОГОВОРИМ"
+                    else label="⚓  СДАТЬ МАШИНУ  •  "..cash(h.price) L.action=function() net:FireServer("sell",s.id) end end
+                end
+            end
+        end
+        act.Visible=label~=nil act2.Visible=label2~=nil
+        if label then act.Text=label act.BackgroundColor3=rgb(rod and rod.bite and 0xFF4436 or L.action and 0xFFB03A or 0x2B3645) act.TextColor3=rgb(L.action and 0x14181F or paper) end
+        if label2 then act2.Text=label2 end
+    end
+    net.OnClientEvent:Connect(function(op,a,b,d,e)
+        if op=="say" then L.say(a..(b and "   +"..cash(b) or ""),3.4) if b then mix:chime() end
+        elseif op=="saved" then if type(a)=="table" then for k,t in pairs(a) do if type(t)=="table" then L.saved[k]=t end end end
+        elseif op=="hot" then
+            local first=a and not L.hot
+            L.hot=a hotPanel()
+            if first and not L.taught then L.taught=true task.delay(1.2,function() if L.hot and not L.sheet then L.rules() end end) end
+            if not a and L.nav and not L.manual then L.go(nil) end
+        elseif op=="plates" then
+            G.hold=true L.say("МЕНЯЕМ НОМЕРА…",2.2)
+            task.delay(2.2,function() G.hold=nil mix:chime() L.say("НОВЫЙ НОМЕР  "..tostring(a).."  •  ПАТРУЛИ БОЛЬШЕ НЕ УЗНАЮТ",3.6) end)
+        elseif op=="sold" then mix:chime() L.say("МАШИНА ПРОДАНА   +"..cash(a),4) c.home(false)
+        elseif op=="legal" then mix:chime() L.say("ТЕПЕРЬ ЭТО ВАША МАШИНА  •  ОНА В ГАРАЖЕ",4)
+        elseif op=="race" then raceBegin(a)
+        elseif op=="raced" then if b and b>0 then mix:chime() L.say(({"ПЕРВОЕ МЕСТО!","ВТОРОЕ МЕСТО","ТРЕТЬЕ МЕСТО","ФИНИШ"})[a].."   +"..cash(b),4.5) end
+        elseif op=="star" then mix:chime() L.say((a=="radar" and "📷" or "🌀").."  "..string.rep("★",d)..string.rep("☆",3-d).."   +"..cash(e),3.6)
+        elseif op=="jump" then L.jump=a L.say("РАЗБЕГАЙТЕСЬ И ПРЫГАЙТЕ  •  ЦЕЛЬ — ЦВЕТНОЙ КРУГ ВНИЗУ",5)
+        elseif op=="bite" then if rod then rod.bite=true mix:chime() end
+        elseif op=="catch" then
+            reel(true)
+            if a then mix:chime() L.say("🎣  "..a..(b and "  "..b or "").."   +"..cash(d),3.4) else L.say(b,2.4) end
+        end
+    end)
+    -- the map is also opened by touching the round radar
+    G.openMap=L.open
+    function L.biting() return rod~=nil and rod.bite==true end
+    net:FireServer("hello")
+    G.life=L
+    return L
+end
+return Life
+
+end)() end
+MODS.Hustle=function(game,script,require) return (function()
+-- R52 (Claude): city life, server side. Stolen cars (new plates, fence, papers), street races, speed cameras, drift zones,
+-- parachute jumps and fishing. The server decides about money; the client reports and shows (module Life).
+local Hustle={}
+local RACE_PRIZE={{4000,1500,600},{5500,2000,800},{9000,3500,1500},{7000,2500,1000}}
+local FISH={ -- name, weight of the chance, $ from, $ to, kg from, kg to
+    {"СТАРЫЙ БОТИНОК",9,5,15,0,0},{"БЫЧОК",20,60,140,1,4},{"КАМБАЛА",18,120,260,4,14},{"СКУМБРИЯ",16,150,300,3,9},
+    {"ПОЛОСАТЫЙ ОКУНЬ",14,260,560,20,120},{"ЛУФАРЬ",10,300,650,20,70},{"УГОРЬ",6,420,800,10,40},{"НОМЕР ОТ УГНАННОЙ МАШИНЫ",4,500,900,0,0},
+    {"АТЛАНТИЧЕСКИЙ ОСЁТР",2.2,1800,3600,300,900},{"ЧЕМОДАН С ДЕНЬГАМИ",.8,5000,9000,0,0},
+}
+function Hustle.start(c)
+    local Players=game:GetService("Players")
+    local R,Life,Motors,Economy=c.R,c.Life,c.Motors,c.Economy
+    local spots=Life.spots(R)
+    local byId={} for _,s in ipairs(spots) do byId[s.id]=s end
+    local net=Instance.new("RemoteEvent") net.Name="LifeNet" net.Parent=c.store
+    local hot,racing,fishing,jump,busy={},{},{},{},{}
+    local sold={} -- recent sales per model: the fence pays less for the tenth identical car
+    local rnd=Random.new()
+    local function say(p,text,cash) FIRE(net,p,"say",text,cash) end
+    local function where(p)
+        if p:GetAttribute("OnFoot") then local r=c.rootOf(p) return r and r.Position end
+        return c.carAt[p]
+    end
+    local function near(p,s,reach)
+        local at=where(p)
+        return at~=nil and s~=nil and (at.X-s.p.X)^2+(at.Z-s.p.Z)^2<(reach or 40)^2
+    end
+    local function saved(p)
+        local pr=c.profile[p]
+        if not pr then return end
+        pr.life=type(pr.life)=="table" and pr.life or {}
+        for _,k in ipairs({"radar","drift","race","jump"}) do pr.life[k]=type(pr.life[k])=="table" and pr.life[k] or {} end
+        return pr.life
+    end
+    local function keep(p) c.touch(p) FIRE(net,p,"saved",saved(p)) end
+    -- ===== stolen cars =====
+    local orders={}
+    local function deal()
+        local list={} for i,m in ipairs(Motors) do if m.steal then list[#list+1]=i end end
+        orders={}
+        for _=1,3 do if #list>0 then orders[#orders+1]=table.remove(list,rnd:NextInteger(1,#list)) end end
+        workspace:SetAttribute("NYDOrders",table.concat(orders,","))
+    end
+    deal()
+    local function condition(p)
+        local d,sum=c.damageAt[p] or 0,0
+        for _=1,6 do sum+=(d%4)/3 d=math.floor(d/4) end
+        return 1-.55*math.clamp(sum/6*1.7,0,1)
+    end
+    local function price(p)
+        local h=hot[p]
+        if not h then return 0 end
+        local k=Life.value(Motors[h.i])*condition(p)*(h.clean and 1 or .5)*.82^(sold[h.i] or 0)
+        if table.find(orders,h.i) then k*=1.6 end
+        return math.floor(k/50+.5)*50
+    end
+    local function legal(i)
+        local m=Motors[i]
+        return m.hidden and math.floor(Life.value(m)*2.4/100+.5)*100 or math.floor((m.price or 0)*.45/100+.5)*100
+    end
+    local function push(p)
+        local h=hot[p]
+        if not h then FIRE(net,p,"hot",nil) return end
+        local pr=c.profile[p]
+        FIRE(net,p,"hot",{i=h.i,plate=h.plate,clean=h.clean,price=price(p),order=table.find(orders,h.i)~=nil,
+            legal=pr and not pr.owned[Motors[h.i].id] and legal(h.i) or nil})
+    end
+    function Hustle.stolen(p,i)
+        local m=type(i)=="number" and Motors[i]
+        if not m then return end
+        hot[p]={i=i,t=os.clock(),at=c.carAt[p],from=c.carAt[p],far=0,quiet=os.clock(),plate=string.format("%s%s%s %04d",
+            string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),rnd:NextInteger(0,9999))}
+        -- the owner calls the police: a dear car brings two stars
+        c.setStars(p,math.max(c.stars(p),Life.value(m)>7000 and 2 or 1))
+        push(p)
+    end
+    function Hustle.drop(p) if hot[p] then hot[p]=nil push(p) end end
+    local ops={}
+    function ops.ditch(p) Hustle.drop(p) end
+    function ops.plates(p,id)
+        local h,s=hot[p],byId[id]
+        if not h or h.clean or not s or s.kind~="shop" or not near(p,s) then return end
+        if c.stars(p)>0 then say(p,"МАСТЕР НЕ ОТКРОЕТ, ПОКА ВАС ИЩЕТ ПОЛИЦИЯ") return end
+        if not Economy.spend(p,Life.PLATES,"plates") then say(p,"НУЖНО $"..Life.PLATES) return end
+        h.clean=true
+        h.plate=string.format("%s%s%s %04d",string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),rnd:NextInteger(0,9999))
+        FIRE(net,p,"plates",h.plate) push(p)
+    end
+    function ops.sell(p,id)
+        local h,s=hot[p],byId[id]
+        if not h or not s or s.kind~="fence" or not near(p,s) or busy[p] then return end
+        if c.stars(p)>0 then say(p,"С ХВОСТОМ НЕ ПРИНИМАЮТ  •  СНАЧАЛА ОТОРВИТЕСЬ") return end
+        if os.clock()-h.t<20 or h.far<500 then say(p,"СКУПЩИК: СЛИШКОМ БЛИЗКО К МЕСТУ УГОНА, ПОКАТАЙТЕСЬ") return end
+        local sum=price(p)
+        busy[p]=true
+        sold[h.i]=(sold[h.i] or 0)+1
+        task.delay(600,function() sold[h.i]=math.max(0,(sold[h.i] or 1)-1) end)
+        Economy.add(p,sum,"fence")
+        hot[p]=nil
+        FIRE(net,p,"sold",sum,h.i) push(p)
+        task.delay(2,function() busy[p]=nil end)
+        local index=table.find(orders,h.i)
+        if index then task.delay(1,deal) end
+    end
+    function ops.legal(p,id)
+        local h,s=hot[p],byId[id]
+        local pr=c.profile[p]
+        if not h or not h.clean or not s or s.kind~="shop" or not near(p,s) or not pr then return end
+        local m,cost=Motors[h.i],legal(h.i)
+        if pr.owned[m.id] then return end
+        if not Economy.spend(p,cost,"papers") then say(p,"ДОКУМЕНТЫ СТОЯТ $"..cost) return end
+        pr.owned[m.id]=true c.touch(p) c.publish(p)
+        hot[p]=nil
+        FIRE(net,p,"legal",h.i) push(p)
+    end
+    task.spawn(function()
+        while true do
+            task.wait(1)
+            for p,h in pairs(hot) do
+                if not p.Parent then hot[p]=nil
+                else
+                    local at=c.carAt[p]
+                    if at and h.at then
+                        local step=(at-h.at).Magnitude
+                        if step<420 then h.far+=step end
+                    end
+                    h.at=at or h.at
+                    if c.stars(p)>0 then h.quiet=os.clock() end
+                    -- old plates: sooner or later a patrol recognises the car
+                    if not h.clean and not p:GetAttribute("OnFoot") and c.stars(p)==0 and os.clock()-h.quiet>38 and rnd:NextNumber()<.05 then
+                        c.setStars(p,1) say(p,"ПАТРУЛЬ УЗНАЛ НОМЕРА УГНАННОЙ МАШИНЫ")
+                    end
+                    if os.clock()-(h.pushed or 0)>4 then h.pushed=os.clock() push(p) end
+                end
+            end
+        end
+    end)
+    task.spawn(function() while true do task.wait(540) deal() end end)
+    -- ===== races =====
+    function ops.race(p,id)
+        local s=byId[id]
+        if not s or s.kind~="race" or not near(p,s,60) or p:GetAttribute("OnFoot") then return end
+        if c.stars(p)>0 then say(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+        if racing[p] and os.clock()-racing[p].t<8 then return end
+        if not Economy.spend(p,Life.ENTRY,"race") then say(p,"ВЗНОС $"..Life.ENTRY) return end
+        racing[p]={id=id,t=os.clock()}
+        FIRE(net,p,"race",id)
+    end
+    function ops.finish(p,id,place,time)
+        local run,s=racing[p],byId[id]
+        if not run or run.id~=id or not s or type(place)~="number" or place~=place or type(time)~="number" then return end
+        racing[p]=nil
+        place=math.clamp(math.floor(place),1,4)
+        local track=Life.tracks[s.track]
+        if os.clock()-run.t<track.length*track.laps/330 then return end
+        local pay=(RACE_PRIZE[s.track] or RACE_PRIZE[1])[place] or 0
+        if pay>0 then Economy.add(p,pay,"race") end
+        local life=saved(p)
+        if life then
+            local old=life.race[id]
+            local stars=place<=3 and 4-place or 0
+            if stars>(old or 0) then life.race[id]=stars end
+            keep(p)
+        end
+        FIRE(net,p,"raced",place,pay)
+    end
+    -- ===== speed cameras and drift zones: paid when the result earns a new star =====
+    local function stars3(p,kind,id,value,steps,pays)
+        local life=saved(p)
+        if not life then return end
+        local n=0 for i=1,3 do if value>=steps[i] then n=i end end
+        local old=life[kind][id] or 0
+        if n>old then
+            local sum=0 for i=old+1,n do sum+=pays[i] end
+            life[kind][id]=n
+            Economy.add(p,sum,kind) keep(p)
+            FIRE(net,p,"star",kind,id,n,sum)
+        end
+    end
+    function ops.radar(p,id,speed)
+        local s=byId[id]
+        if not s or s.kind~="radar" or type(speed)~="number" or speed~=speed or speed>345 or not near(p,s,170) or p:GetAttribute("OnFoot") then return end
+        stars3(p,"radar",id,speed,Life.SPEED,{500,1200,2500})
+    end
+    function ops.drift(p,id,points)
+        local s=byId[id]
+        if not s or s.kind~="drift" or type(points)~="number" or points~=points or points>20000 or not near(p,s,320) or p:GetAttribute("OnFoot") then return end
+        stars3(p,"drift",id,points,Life.DRIFT,{600,1400,3000})
+    end
+    -- ===== parachute =====
+    function Hustle.jumped(p,id) jump[p]={id=id,t=os.clock()} end
+    function ops.landed(p,id)
+        local j,s=jump[p],byId[id]
+        local r=c.rootOf(p)
+        if not j or j.id~=id or not s or not r or os.clock()-j.t<8 then return end
+        jump[p]=nil
+        local d=((r.Position.X-s.target.X)^2+(r.Position.Z-s.target.Z)^2)^.5
+        local n=d<9 and 3 or d<20 and 2 or d<46 and 1 or 0
+        if n==0 then say(p,"МИМО ЦЕЛИ  •  "..math.floor(d*.28).." М") return end
+        local pay=({700,1600,3000})[n]
+        local life=saved(p)
+        if life and life.jumpAt and os.time()-life.jumpAt<90 then pay=math.floor(pay*.3) end
+        if life then life.jumpAt=os.time() life.jump[id]=math.max(life.jump[id] or 0,n) end
+        Economy.add(p,pay,"jump") keep(p)
+        say(p,({"В КРУГЕ!","ПОЧТИ В ЦЕНТР!","ТОЧНО В ЦЕНТР!"})[n],pay)
+    end
+    -- ===== fishing: the server chooses the moment of the bite and the catch =====
+    function ops.cast(p,id)
+        local s=byId[id]
+        if not s or s.kind~="fish" or not near(p,s,46) or not p:GetAttribute("OnFoot") then return end
+        local f=fishing[p]
+        if f and os.clock()<f.free then return end
+        local now=os.clock()
+        f={id=id,bite=now+rnd:NextNumber(3,8),free=now+2}
+        fishing[p]=f
+        task.delay(f.bite-now,function() if fishing[p]==f and p.Parent then f.on=os.clock() FIRE(net,p,"bite") end end)
+    end
+    function ops.hook(p)
+        local f=fishing[p]
+        fishing[p]=nil
+        if not f then return end
+        if not f.on then FIRE(net,p,"catch",nil,"РАНО! НАДО ЖДАТЬ ПОКЛЁВКИ") return end
+        if os.clock()-f.on>1.9 then FIRE(net,p,"catch",nil,"СОРВАЛАСЬ!") return end
+        local total=0 for _,x in ipairs(FISH) do total+=x[2] end
+        local roll=rnd:NextNumber()*total
+        for _,x in ipairs(FISH) do
+            roll-=x[2]
+            if roll<=0 then
+                local k=rnd:NextNumber()
+                local pay=math.floor(x[3]+(x[4]-x[3])*k)
+                Economy.add(p,pay,"fishing")
+                FIRE(net,p,"catch",x[1],x[6]>0 and string.format("%.1f КГ",(x[5]+(x[6]-x[5])*k)/10) or nil,pay)
+                return
+            end
+        end
+    end
+    function ops.reel(p) fishing[p]=nil end
+    function ops.hello(p) FIRE(net,p,"saved",saved(p) or {}) push(p) end
+    local calls={}
+    SRV(net):Connect(function(p,op,a,b,d)
+        local w=calls[p]
+        local t=os.clock()
+        if not w or t-w.t>1 then w={t=t,n=0} calls[p]=w end
+        w.n+=1
+        if w.n>12 or type(op)~="string" or not c.profile[p] then return end
+        if ops[op] then ops[op](p,a,b,d) end
+    end)
+    local function gone(p) for _,t in ipairs({hot,racing,fishing,jump,busy,calls}) do t[p]=nil end end
+    Players.PlayerRemoving:Connect(gone)
+    -- ===== solid things in the world: lifts to the jump platforms =====
+    local model=Instance.new("Model") model.Name="NYDLifeSolid" model.Parent=workspace
+    local M=Enum.Material
+    local function part(cf,size,color,mat,ghost)
+        local q=Instance.new("Part")
+        q.Anchored=true q.CanTouch=false q.TopSurface=Enum.SurfaceType.Smooth q.BottomSurface=Enum.SurfaceType.Smooth
+        q.Size=size q.CFrame=cf q.Color=Color3.fromHex(color) q.Material=mat or M.Metal
+        if ghost then q.CanCollide=false q.CanQuery=false end
+        q.Parent=model
+        return q
+    end
+    local function text(q,face,msg,color)
+        local g=Instance.new("SurfaceGui") g.Face=face g.LightInfluence=0 g.Brightness=2 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40
+        local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextScaled=true t.Font=Enum.Font.GothamBlack
+        t.Text=msg t.TextColor3=Color3.fromHex(color) t.Parent=g g.Parent=q
+    end
+    local function prompt(q,action,object,hold)
+        local pr=Instance.new("ProximityPrompt") pr.ActionText=action pr.ObjectText=object pr.HoldDuration=hold or .3
+        pr.MaxActivationDistance=10 pr.RequiresLineOfSight=false pr.Parent=q
+        return pr
+    end
+    for _,s in ipairs(spots) do
+        if s.kind=="jump" then
+            local d=s.door
+            part(d*CFrame.new(0,5.2,.1),Vector3.new(8.6,10.6,.5),"1c222b")
+            local door=part(d*CFrame.new(0,4.8,-.25),Vector3.new(6.4,9.4,.3),"9fb4c4",M.DiamondPlate)
+            text(part(d*CFrame.new(0,11.4,-.4),Vector3.new(13,2,.4),"12161d",M.Metal,true),Enum.NormalId.Front,"ПРЫЖОК С ПАРАШЮТОМ","7fe3ff")
+            local top=s.platform
+            part(top*CFrame.new(0,-.5,0),Vector3.new(26,1,22),"6b737d",M.DiamondPlate)
+            for _,x in ipairs({-13,13}) do part(top*CFrame.new(x,2,0),Vector3.new(.4,4,22),"ffb238") end
+            part(top*CFrame.new(0,2,11),Vector3.new(26,4,.4),"ffb238")
+            -- a short board out over the street: this is where one jumps
+            part(top*CFrame.new(0,-.4,-15),Vector3.new(7,.8,9),"ff7a2e",M.DiamondPlate)
+            for _,x in ipairs({-12,12}) do
+                local lamp=part(top*CFrame.new(x,4.6,-9),Vector3.new(1.2,1.2,1.2),"fff2d0",M.Neon,true)
+                local l=Instance.new("PointLight") l.Range=26 l.Brightness=1.6 l.Color=Color3.fromRGB(255,236,200) l.Parent=lamp
+            end
+            local back=part(top*CFrame.new(-9,4,10.4),Vector3.new(6,8,.4),"9fb4c4",M.DiamondPlate)
+            text(part(top*CFrame.new(3,6,10.5),Vector3.new(16,3,.3),"12161d",M.Metal,true),Enum.NormalId.Front,"ПРЫГАЙТЕ С ОРАНЖЕВОЙ ДОСКИ","ffd08a")
+            local up=prompt(door,"Подняться наверх",s.name)
+            TRIG(up):Connect(function(p)
+                local r=c.rootOf(p)
+                if not p:GetAttribute("OnFoot") or not r or (r.Position-door.Position).Magnitude>16 then return end
+                if c.stars(p)>0 then say(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                r.AssemblyLinearVelocity=Vector3.zero
+                r.CFrame=top*CFrame.new(0,3.5,6)
+                Hustle.jumped(p,s.id)
+                FIRE(net,p,"jump",s.id)
+            end)
+            local down=prompt(back,"Спуститься",s.name)
+            TRIG(down):Connect(function(p)
+                local r=c.rootOf(p)
+                if not r or (r.Position-back.Position).Magnitude>16 then return end
+                r.AssemblyLinearVelocity=Vector3.zero r.CFrame=d*CFrame.new(0,3.5,-5)
+            end)
+        end
+    end
+    return Hustle
+end
+return Hustle
+
+end)() end
 local function requirer(g)
   local cache={}
   local function req(m)
@@ -10727,7 +12054,7 @@ if exhibit then exhibit:Destroy() end
 -- R48: shared clock (SA-MP pace, 1 game hour per real minute); every server opens at 06:24 in the morning.
 workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-6.4*60)
 local last={}
-local carAt,carStamp,carBearing={},{},{}
+local carAt,carStamp,carBearing,damageAt={},{},{},{}
 local db,changed,pending
 changed,pending={},{}
 pcall(function()db=game:GetService("DataStoreService"):GetDataStore("NYDVideo_1")end)
@@ -10972,6 +12299,7 @@ local function loadWallet(p)
         if type(data.owned)=="table" then for _,id in ipairs(data.owned) do if PRICES[id] then pr.owned[id]=true end end end
         pr.daily=tonumber(data.daily)
         if type(data.gear)=="table" then pr.gear=data.gear end
+        if type(data.life)=="table" then pr.life=data.life end
         if type(data.ammo)=="table" then
             for k,v in pairs(data.ammo) do
                 local w=WEAPONS[k]
@@ -11005,7 +12333,7 @@ local function saveWallet(p)
     local ammo={}
     for id,r in pairs(pr.ammo) do ammo[id]={clip=r.clip,stock=r.stock} end
     local rev=pr.rev or 0
-    local ok=pcall(function() wallets:SetAsync("u"..p.UserId,{cash=pr.cash,owned=owned,daily=pr.daily,gear=table.clone(pr.gear),ammo=ammo}) end)
+    local ok=pcall(function() wallets:SetAsync("u"..p.UserId,{cash=pr.cash,owned=owned,daily=pr.daily,gear=table.clone(pr.gear),ammo=ammo,life=pr.life}) end)
     pr.saving=false
     -- Money earned while the request was in flight keeps the wallet dirty for the next save.
     if ok and (pr.rev or 0)==rev then dirty[p]=nil end
@@ -11046,6 +12374,8 @@ function Economy.buy(p,id)
     saveWallet(p)
     return true
 end
+-- R52: every car of the list has its price here (street cars: the papers after a theft).
+pcall(function() for _,m in ipairs(require(store:WaitForChild("Motors"))) do if PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end end end)
 _G.NYDEconomy=Economy
 local economyHook=Instance.new("BindableFunction")
 economyHook.Name="NYD_Economy"
@@ -11054,7 +12384,7 @@ economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
 invokes[shop.Name]=function(p,op,id)
-    if op=="buy" and type(id)=="string" and not id:find("^mod_") and not id:find("^look_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
+    if op=="buy" and type(id)=="string" and not id:find("^street_") and not id:find("^mod_") and not id:find("^look_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
     if op=="arms" and type(id)=="string" and _G.NYDArmsBuy then return _G.NYDArmsBuy(p,id) end
     if op=="catalog" and _G.NYDCatalog then return _G.NYDCatalog(p) end
     return false
@@ -11146,10 +12476,10 @@ SRV(net):Connect(function(p,x,y,z,b,g,index,paint,damage)
     if now-(last[p] or -1)<.09 then return end
     last[p]=now
     if not (valid(x,14000) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
-        and valid(index,40) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
+        and valid(index,80) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
-    carAt[p]=Vector3.new(x,y,z) carBearing[p]=b
+    carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
     for _,peer in ipairs(Players:GetPlayers()) do
         if p~=peer then FIRE(net,peer,p.UserId,x,y,z,b,g,index,paint,damage) end
@@ -11181,6 +12511,7 @@ local function bust(p,kind)
     local fine=math.floor(cash*.1)
     if fine>0 then Economy.spend(p,fine,kind) end
     setStars(p,0)
+    if Atelier.hustle then Atelier.hustle.drop(p) end
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("CarHealth",100)
     FIRE(footRemote,p,"busted",kind,fine)
@@ -11646,6 +12977,15 @@ task.spawn(function()
         end
     end
 end)
+-- R52: city life: stolen cars, races, cameras, parachute, fishing.
+task.spawn(function()
+    local ok,err=pcall(function()
+        Atelier.hustle=require(store:WaitForChild("Hustle")).start({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),
+            Economy=Economy,stars=stars,setStars=setStars,profile=profile,carAt=carAt,damageAt=damageAt,rootOf=rootOf,store=store,publish=publish,
+            touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
+    end)
+    if not ok then warn("[NYD] city life: "..tostring(err)) end
+end)
 local Cops={}
 -- Test the driver door, passenger door and rear clearance in car-local space.
 function Atelier.exitPoint(car,yaw,clear)
@@ -11656,7 +12996,7 @@ function Atelier.exitPoint(car,yaw,clear)
         if floor then return CFrame.new(pos.X,floor+3.45,pos.Z)*frame.Rotation end
     end
 end
-SRV(footRemote):Connect(function(p,op,arg)
+SRV(footRemote):Connect(function(p,op,arg,car0)
     local root,h=rootOf(p)
     if op=="exit" then
         if not profile[p] then FIRE(footRemote,p,"note","ЗАГРУЖАЕМ ПРОФИЛЬ") return end
@@ -11697,6 +13037,7 @@ SRV(footRemote):Connect(function(p,op,arg)
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>20 then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg)
         toCar(p)
+        if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0) else Atelier.hustle.drop(p) end end
     elseif op=="hitbycar" and type(arg)=="number" and arg==arg then
         if not p:GetAttribute("OnFoot") or not h or os.clock()-(collisionAt[p] or 0)<1 then return end
         collisionAt[p]=os.clock()
@@ -11714,101 +13055,6 @@ SRV(footRemote):Connect(function(p,op,arg)
 
     end
 end)
--- R50: courier and taxi work. The server picks the addresses, follows the car's reported position and pays; the client
--- only shows the marker, so a job cannot be finished without actually getting there (and not faster than a car can drive).
-do
-    local jobsRemote=Instance.new("RemoteEvent") jobsRemote.Name="Jobs" jobsRemote.Parent=store
-    local stops,active,streak,askedAt={},{},{},{}
-    for _,e in ipairs(R.links) do
-        if not e.bridge then
-            local n=math.max(0,math.floor((e.len-200)/170))
-            for i=0,n do
-                local s=100+(e.len-200)*(n>0 and i/n or .5)
-                local off=((e.curb or e.w)-5)*(i%2==0 and 1 or -1)
-                local x,z=e.a.x+e.dx*s-e.dz*off,e.a.z+e.dz*s+e.dx*off
-                local clear=true
-                for _,o in ipairs(R.edges) do
-                    if o~=e then
-                        local t=math.clamp((x-o.a.x)*o.dx+(z-o.a.z)*o.dz,0,o.len)
-                        if (o.a.x+o.dx*t-x)^2+(o.a.z+o.dz*t-z)^2<((o.curb or o.w)+22)^2 then clear=false break end
-                    end
-                end
-                if clear then stops[#stops+1]={x=x,y=e.a.y+s*(e.grade or 0),z=z,name=e.zone or "MIDTOWN"} end
-            end
-        end
-    end
-    local KIND={
-        {"taxi","ПАССАЖИР ЖДЁТ","ВЕЗЁМ ПАССАЖИРА"},{"food","ЗАБРАТЬ ПИЦЦУ","ДОСТАВИТЬ ПИЦЦУ"},{"parcel","ЗАБРАТЬ ПОСЫЛКУ","ДОСТАВИТЬ ПОСЫЛКУ"},
-        {"flowers","ЗАБРАТЬ БУКЕТ","ДОСТАВИТЬ БУКЕТ"},{"taxi","ПАССАЖИР СПЕШИТ","ВЕЗЁМ ПАССАЖИРА"},
-    }
-    local function pick(x,z,near,far)
-        for _=1,60 do
-            local q=stops[math.random(#stops)]
-            local d=math.abs(q.x-x)+math.abs(q.z-z)
-            if d>=near and d<=far then return q,d end
-        end
-        local best,bd=nil,1e9
-        for _,q in ipairs(stops) do
-            local d=math.abs(q.x-x)+math.abs(q.z-z)
-            if d>=near and d<bd then best,bd=q,d end
-        end
-        return best,bd
-    end
-    local function show(p,j)
-        local at=j.stage==1 and j.from or j.to
-        FIRE(jobsRemote,p,"stage",{stage=j.stage,x=at.x,y=at.y,z=at.z,street=at.name,title=KIND[j.kind][j.stage==1 and 2 or 3],pay=j.pay,left=j.stage==2 and j.limit or nil})
-    end
-    local function stop(p,why)
-        if active[p] then active[p]=nil FIRE(jobsRemote,p,"end",why) end
-    end
-    SRV(jobsRemote):Connect(function(p,op)
-        local now=os.clock()
-        if op=="stop" then streak[p]=nil stop(p,"cancel") return end
-        if op~="start" or active[p] or now-(askedAt[p] or -9)<1.5 then return end
-        askedAt[p]=now
-        local car=carAt[p]
-        if not car or p:GetAttribute("OnFoot") or #stops<2 then return end
-        local from=pick(car.X,car.Z,220,900)
-        local to,d=nil,0
-        if from then to,d=pick(from.x,from.z,800,2900) end
-        if not to then return end
-        -- $ by distance; delivering quickly and doing several jobs in a row pays more
-        local j={kind=math.random(#KIND),stage=1,from=from,to=to,dist=d,pay=math.floor((500+d*.55)*(1+.1*math.min(5,streak[p] or 0))/10)*10,limit=math.floor(28+d/38),t0=now}
-        active[p]=j show(p,j)
-    end)
-    local lastAt={}
-    Players.PlayerRemoving:Connect(function(p) active[p]=nil streak[p]=nil askedAt[p]=nil lastAt[p]=nil end)
-    task.spawn(function()
-        while true do
-            task.wait(.4)
-            for p,j in pairs(active) do
-                local car=carAt[p]
-                local now=os.clock()
-                if not p.Parent then active[p]=nil
-                elseif j.stage==1 and now-j.t0>420 then stop(p,"late")
-                elseif j.stage==2 and now-j.t0>j.limit then streak[p]=nil stop(p,"late")
-                elseif car then
-                    local at=j.stage==1 and j.from or j.to
-                    local before=lastAt[p]
-                    lastAt[p]=car
-                    local halted=before and (before-car).Magnitude<4
-                    if halted and (car.X-at.x)^2+(car.Z-at.z)^2<26^2 then
-                        if j.stage==1 then
-                            j.stage=2 j.t0=now show(p,j)
-                        elseif now-j.t0>=j.dist/260 then -- sooner than that the pay waits at the marker: an honest fast run is never cancelled
-                            local quick=math.clamp(1-(now-j.t0)/j.limit,0,1)
-                            local pay=math.floor(j.pay*(1+.6*quick)/10+.5)*10
-                            streak[p]=(streak[p] or 0)+1
-                            active[p]=nil
-                            Economy.add(p,pay,"job")
-                            FIRE(jobsRemote,p,"paid",{pay=pay,streak=streak[p]})
-                        end
-                    end
-                end
-            end
-        end
-    end)
-end
 function Atelier.launch(p,c,w,origin,dir,params)
     local pos=origin local v=dir*w.arc
     if w.arc==68 then v+=Vector3.new(0,20,0) end
@@ -12307,7 +13553,7 @@ do
         local ink=rgb(24,28,40) local gold=rgb(244,194,111)
         stage(0,5,.65,19,10,.4,ink,M.Slate)
         stage(0,10.6,-1.7,20,.32,5,ink,M.Metal)
-        sign(stage(0,9,.2,18,2,.4,ink,M.Metal),Enum.NormalId.Front,"O R L E N   /   О Д Е Ж Д А",gold)
+        sign(stage(0,9,.2,18,2,.4,ink,M.Metal),Enum.NormalId.Front,"O R V E L L E   /   О Д Е Ж Д А",gold)
         local kiosk=stage(0,3.8,0,4.6,7.6,.6,rgb(53,61,73),M.Glass)
         sign(stage(0,4,-.37,4,1.3,.1,ink,M.Metal),Enum.NormalId.Front,"ПРИМЕРКА",gold)
         for _,q in ipairs({-1,1}) do
@@ -12869,6 +14115,7 @@ local function CAM()
 end
 print(string.format("player ready %.1fs camera %s viewport %s",os.clock()-T0,tostring(workspace.CurrentCamera),workspace.CurrentCamera and tostring(workspace.CurrentCamera.ViewportSize) or "-"))
 phase="client"
+_G.NYDCAM=CAM
 local clientOK,clientErr
 do local game,script,require=ClientGame,REAL:GetService("StarterPlayer").StarterPlayerScripts.Client,requirer(ClientGame)
 clientOK,clientErr=xpcall(function()
@@ -12920,6 +14167,7 @@ G.motors=Motors
 G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden then G.garageCount+=1 end end
 local Cars=module("Coachwork")
 local UI=module("Display")
+R.extra=module("Life").spots(R) G.lineAt=module("Life").at
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi,sin,cos,abs,min,max=math.pi,math.sin,math.cos,math.abs,math.min,math.max
 local clamp=math.clamp
@@ -13213,7 +14461,7 @@ local function prefs()
 end
 local button=Enum.KeyCode
 local keyboard={
-    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.J]="job",[button.M]="audio",
+    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.N]="audio",[button.M]="map",
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
@@ -13523,7 +14771,12 @@ function G.refreshOwned()
     pcall(function() owned=http:JSONDecode(player:GetAttribute("Owned") or "[]") end)
     local set={}
     for _,id in ipairs(owned) do set[id]=true end
-    for _,s in ipairs(Motors) do s.owned=not s.hidden and ((s.price or 0)==0 or set[s.id]==true) end
+    G.garageCount=0
+    for _,s in ipairs(Motors) do
+        if s.street then s.owned=set[s.id]==true s.hidden=not s.owned -- a street car joins the garage once it has papers
+        else s.owned=not s.hidden and ((s.price or 0)==0 or set[s.id]==true) end
+        if not s.hidden then G.garageCount+=1 end
+    end
     cashLabel.Text=money(player:GetAttribute("Cash") or 0)..(player:GetAttribute("WalletTemporary") and " • ВРЕМ." or "")
     if garage and spec then ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route]) end
 end
@@ -13594,7 +14847,7 @@ local function startPoint()
 end
 local function toGarage()
     if damageUi then damageUi(nil) end
-    if G.job and G.work then G.work() end
+    if G.leaveStolen then G.leaveStolen() end
     garage=true
     flow.test=false
     drag=nil
@@ -13639,7 +14892,7 @@ local function launch(bench)
     if not bench and not timed and not G.tipped then
         G.tipped=true
         task.spawn(function()
-            for _,tip in ipairs({{5,"ДЕНЬГИ   •   КНОПКА «РАБОТА»"},{24,"СТОП И «ВЫЙТИ»   •   ГОРОД ПЕШКОМ"},{26,"РАЗБИЛИ?   •   КНОПКА «РЕМОНТ»"}}) do
+            for _,tip in ipairs({{5,"КНОПКА «КАРТА»   •   ВСЁ, ЧТО ЕСТЬ В ГОРОДЕ"},{24,"СТОП И «ВЫЙТИ»   •   ГОРОД ПЕШКОМ"},{26,"РАЗБИЛИ?   •   КНОПКА «РЕМОНТ»"}}) do
                 task.wait(tip[1])
                 if garage or trial.active or trial.bench then return end
                 ui:message(tip[2],4,now)
@@ -13655,7 +14908,7 @@ local function recover()
     if trial.bench then
         point=R.bench
     elseif trial.active then
-        point=trial.gates[trial.next-1] or R.routes[route].start
+        point=trial.gates[trial.next-1] or trial.start or R.routes[route].start
         trial.elapsed=trial.elapsed+4
     else
         local e,_,t=R.near(v.x,v.z)
@@ -13710,6 +14963,7 @@ command=function(key)
                 end
                 return
             end
+            G.homeIndex=index
             launch(false) return
         elseif key=="test" then launch(true) return
         elseif key=="quality" or key=="auto" then
@@ -13748,7 +15002,7 @@ command=function(key)
         elseif key=="traffic" then flow.enabled=not flow.enabled end
     elseif key=="stats" then ui:meter()
     elseif key=="garage" then toGarage()
-    elseif key=="job" then if G.work then G.work() end
+    elseif key=="map" then if G.openMap then G.openMap() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
         ui:message(G.lampChoice and "ФАРЫ ВКЛЮЧЕНЫ" or "ФАРЫ ВЫКЛЮЧЕНЫ",1.1,now)
@@ -13808,11 +15062,13 @@ local function progressTrial(dt,gas)
     if math.abs(gas)>.04 or abs(v.speed)>1 then trial.started=true end
     if trial.started then trial.elapsed=trial.elapsed+dt end
     local p=trial.gates[trial.next]
+    if not p then return end
     if (p.x-v.x)^2+(p.z-v.z)^2<41^2 and abs(p.y-v.y)<15 then
         trial.next=trial.next+1
         score=score+150
         if trial.next>#trial.gates then
             trial.active=false
+            if trial.race then trial.done=true mark() return end
             local record=not best[route] or trial.elapsed<best[route]
             if record then best[route]=trial.elapsed end
             local rank=trial.elapsed<=trial.target and "ЗОЛОТО" or trial.elapsed<=1.24*trial.target and "СЕРЕБРО" or "ФИНИШ"
@@ -14004,7 +15260,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,12,1,-48) versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R51" versionTag.Parent=hud
+versionTag.Text="NYD R52" versionTag.Parent=hud
 local starLabel=Instance.new("TextLabel")
 starLabel.AnchorPoint=Vector2.new(1,0) starLabel.Position=UDim2.new(1,-16,0,6) starLabel.Size=UDim2.fromOffset(190,34)
 starLabel.BackgroundTransparency=1 starLabel.Font=Enum.Font.GothamBlack starLabel.TextSize=30
@@ -14505,7 +15761,7 @@ if footRemote then
             -- Bought or owned at ALDERMONT MOTORS: the car waits at the curb and you get straight in.
             local i,at=tonumber(kind),fine
             if i and Motors[i] and typeof(at)=="Vector3" then
-                index=i paint=Motors[i].color or 1
+                index=i paint=Motors[i].color or 1 G.homeIndex=i
                 spawn()
                 place({x=at.X,y=0,z=at.Z,yaw=math.pi/2})
                 task.delay(.4,function() footRemote:FireServer("hijack",at) end)
@@ -14517,6 +15773,7 @@ if footRemote then
             setFoot(false)
             for _,cop in ipairs(street.cops) do if cop.model then cop.model:Destroy() end if cop.siren then cop.siren:Destroy() end end
             table.clear(street.cops)
+            G.homeCar()
             spawn()
             launch(false)
             ui:message((kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0),4,now)
@@ -14555,46 +15812,6 @@ local function waypoint(px,pz,tx,tz)
     end
 end
 street.waypoint=waypoint
--- R50: courier / taxi work: button РАБОТА (or J). The server gives the address and pays.
-task.spawn(function()
-    local jobs=root:WaitForChild("Jobs",30)
-    if not jobs then return end
-    local marker=Instance.new("Folder") marker.Name="NYDJob"
-    local function tube(size,trans)
-        local p=Instance.new("Part") p.Shape=Enum.PartType.Cylinder p.Size=size p.Material=Enum.Material.Neon p.Color=Color3.fromRGB(255,190,70)
-        p.Transparency=trans p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=marker
-        return p
-    end
-    local ring,core,column=tube(Vector3.new(.16,24,24),.45),tube(Vector3.new(.2,20,20),.8),tube(Vector3.new(90,2.6,2.6),.72)
-    local function clear() G.job=nil trial.job=nil marker.Parent=nil ui:job(false) end
-    function G.work()
-        if G.job then jobs:FireServer("stop") clear() ui:message("РАБОТА ОТМЕНЕНА",1.4,now)
-        elseif not trial.active and not trial.bench and not garage then jobs:FireServer("start") end
-    end
-    jobs.OnClientEvent:Connect(function(op,d)
-        if op=="stage" and type(d)=="table" then
-            local j={x=d.x,y=d.y,z=d.z,tx=d.x,tz=d.z,title=d.title,street=d.street,pay=d.pay,stage=d.stage,ends=d.left and os.clock()+d.left or nil}
-            G.job=j
-            local flat=CFrame.new(d.x,d.y+.12,d.z)*CFrame.Angles(0,0,math.pi/2)
-            ring.CFrame=flat core.CFrame=flat*CFrame.new(.05,0,0) column.CFrame=CFrame.new(d.x,d.y+45,d.z)*CFrame.Angles(0,0,math.pi/2)
-            local col=d.stage==1 and Color3.fromRGB(90,205,255) or Color3.fromRGB(255,190,70)
-            ring.Color=col core.Color=col column.Color=col
-            j.pulse=function(t) column.Transparency=.72+.12*math.sin(t*3) ring.Transparency=.42+.14*math.sin(t*3) end
-            marker.Parent=workspace
-            ui:job(true)
-            ui:message(d.title.."   •   "..d.street,2.6,now)
-            if d.stage==2 then mix:chime() end
-        elseif op=="paid" and type(d)=="table" then
-            clear() mix:chime()
-            ui:message("ОПЛАТА  +"..money(d.pay)..(d.streak and d.streak>1 and "   •   СЕРИЯ ×"..d.streak or ""),3.2,now)
-            -- the next order comes by itself while you keep working
-            task.delay(4,function() if not G.job and not garage and not trial.active and street.on~=true then jobs:FireServer("start") end end)
-        elseif op=="end" then
-            clear()
-            if d=="late" then ui:message("ВРЕМЯ ВЫШЛО   •   ЗАКАЗ ОТМЕНЁН",2.4,now) end
-        end
-    end)
-end)
 local copSpec=setmetatable({top=300,accel=50,grip=1.08},{__index=Motors[3]})
 local function spawnCop(tx,tz)
     local best,bd=nil,0
@@ -14848,7 +16065,7 @@ flow.onHijack=function(a,obj)
     spawn()
     place(at)
     flow.protect=flow.time+1.5
-    footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z))
+    footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z),pick)
     ui:message("УГНАНО  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
 end
 local runAt=0
@@ -15204,6 +16421,7 @@ local function hullTick(on)
 end
 local function render(delta)
     if not ready then return end
+    if G.life then G.life.tick(math.min(delta,.1)) end
     local wasVisiting=visiting
     visiting=shops(v,math.min(delta,.12),not garage and not trial.active and not trial.bench)
     local walker=v
@@ -15276,6 +16494,7 @@ local function render(delta)
     if camera~=CAM() or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
+    if G.hold then gas,turn,lock=0,0,true end
     v.mass=spec.mass or 1550
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
@@ -15315,12 +16534,6 @@ local function render(delta)
         elseif near>0 and not contact then
             score=score+85
             ui:message("ВПРИТИРКУ    +85",.72,now)
-        end
-        trial.job=not trial.active and not trial.bench and G.job or nil
-        if trial.job then
-            local j=trial.job
-            j.tx,j.tz=street.waypoint(v.x,v.z,j.x,j.z)
-            if j.pulse then j.pulse(os.clock()) end
         end
         ui:update(v,spec,trial,score,now,dt)
         if damageUi then damageUi(v,rig.skin,now) end
@@ -15433,6 +16646,33 @@ pcall(function()
     end
     player:GetAttributeChangedSignal("NYD_Video"):Connect(sync)
     sync()
+end)
+-- R52: city life (module Life): the map, stolen cars, races, speed cameras, parachute, fishing.
+function G.homeCar()
+    index=G.homeIndex or 1
+    if Motors[index].hidden or not Motors[index].owned then index=1 end
+    paint=Motors[index].color or 1
+end
+function G.leaveStolen()
+    if G.life and G.life.hot then G.lifeNet:FireServer("ditch") end
+    if Motors[index].hidden then G.homeCar() end
+end
+task.spawn(function()
+    local remote=root:WaitForChild("LifeNet",40)
+    if not remote then warn("[NYD] city life: no connection") return end
+    G.lifeNet=remote
+    module("Life").client({G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,flow=flow,mix=mix,net=remote,character=character,
+        state=function() return v,spec,index,garage,visiting,trial end,
+        begin=function(start,gates)
+            place(start)
+            trial={active=true,race=true,next=1,elapsed=0,gates=gates,start=start,target=1e9,started=false}
+            mark()
+        end,
+        over=function() trial={active=false,gates={},next=1,elapsed=0} mark() end,
+        home=function()
+            local at={x=v.x,y=v.y,z=v.z,yaw=v.yaw}
+            G.homeCar() spawn() place(at) flow.protect=flow.time+2
+        end})
 end)
 toGarage()
 ready=true
@@ -15691,22 +16931,128 @@ do
   end)
   local function wait_(s) for _=1,math.ceil(s*10) do frames(2) task.wait(.1) end end
   local function near(p) local c=player.Character c:PivotTo(CFrame.new(p+Vector3.new(0,3,0))) end
-  guard("economy",function()
-    report("wallet",player:GetAttribute("Cash"),"owned",#(player:GetAttribute("Owned") or ""),"wanted",player:GetAttribute("Wanted"))
-    index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) wait_(.6)
+  guard("map",function()
+    index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) wait_(1)
+    local L=G.life if not L then report("no city life") return end
+    local n=0 for _,s in ipairs(R.extra) do n+=1 end
+    local function frameCount() local g=pg:FindFirstChild("NYDLife") return g and #g:GetDescendants() or -1 end
+    for _,view_ in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}) do
+      VIEW=view_ frames(3) local t=os.clock() L.open() local d=os.clock()-t frames(3)
+      local worst_=0
+      for _,s in ipairs(R.extra) do local a=os.clock() L.pick(s) worst_=math.max(worst_,os.clock()-a) end
+      L.go(R.extra[1],true) L.pick(R.extra[1]) frames(4) L.go(R.extra[12],true) frames(4)
+      report("map",view_,"opened in",string.format("%.0f ms, %d objects, pick %.1f ms",d*1000,frameCount(),worst_*1000)) L.close() frames(2) L.go(nil)
+    end
+    VIEW=Vector2.new(844,390) frames(3)
+    report("places",n,"orders",#L.orders())
+    -- every place must be reachable by car: stand on it and look for a crash or a wall
+    local bad={} for _,s in ipairs(R.extra) do if s.kind=="shop" or s.kind=="fence" or s.kind=="race" then
+      place({x=s.p.X,y=0,z=s.p.Z,yaw=0}) flow.protect=flow.time+5 frames(8) local d=math.sqrt((v.x-s.p.X)^2+(v.z-s.p.Z)^2) if d>4 or math.abs(v.y)>1.5 then bad[#bad+1]=string.format("%s moved %.1f y %.1f",s.id,d,v.y) end end end
+    report("drive-in places blocked",#bad,table.concat(bad," ; "))
+    -- drive from the East River road onto the pier
+    local s for _,q in ipairs(R.extra) do if q.id=="fence1" then s=q end end
+    place({x=R.origin+2775,y=0,z=1990,yaw=math.pi/2}) flow.protect=flow.time+9 local serial=v.serial
+    for q=1,70 do flow.protect=flow.time+9 if v.speed<60 then v.speed=60 end frames(1,1/30,10) if v.x>s.p.X then break end end
+    report("onto the pier: reached x",math.floor(v.x-R.origin),"target",math.floor(s.p.X-R.origin),"crashes",v.serial-serial,"y",string.format("%.1f",v.y))
+  end)
+  guard("theft",function()
+    local L=G.life if not L then report("no city life") return end
+    index=1 G.homeIndex=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) wait_(3) L.taught=true
     local before=player:GetAttribute("Cash")
-    for run_=1,5 do
-      G.work() wait_(.8)
-      if not G.job then report("job not given") break end
-      for leg=1,2 do
-        local j=G.job if not j then break end
-        report("job",run_,"stage",j.stage,j.title,j.street,math.floor(j.x-R.origin),math.floor(j.z),"pay",j.pay,"time",j.ends and math.floor(j.ends-os.clock()) or "-")
-        
-        place({x=j.x,y=j.y,z=j.z,yaw=0}) v.speed=0 wait_(1.6)
-        if leg==2 then local w0=os.clock() while G.job==j and os.clock()-w0<14 do wait_(.4) end report('paid after',string.format('%.1f',os.clock()-w0+1.6),'s at the marker') end
+    local stolen=0
+    for round_=1,3 do
+      -- on foot next to a street car
+      exitAction=footAction v.speed=0 footAction() wait_(1)
+      report("on foot",street.on)
+      local a for _,c in ipairs(flow.cars) do if c.obj and not c.wreck and (not a or (c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2) then a=c end end
+      if not a then report("no street car near") return end
+      a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z)) wait_(.2)
+      near(Vector3.new(a.x+4,a.y,a.z)) flow.onHijack(a,a.obj) wait_(1.2)
+      report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
+      player:SetAttribute("Wanted",0) wait_(1)
+      report("route to",L.nav and L.nav.name or "none")
+      -- drive around so that the server sees the distance
+      for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi}) flow.protect=flow.time+3 wait_(.9) end
+      local shop,fence for _,s in ipairs(R.extra) do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2" or "fence1") then fence=s end end
+      place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0}) v.speed=0 player:SetAttribute("Wanted",0) wait_(1.2)
+      report("at",shop.name,"action",L.action~=nil) if L.action then L.action() end wait_(3)
+      report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
+      if round_==3 and L.action2 then
+        H.profile[me].cash=90000 L.action2() wait_(.3) L.action2() wait_(1)
+        report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
+      else
+        place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0}) v.speed=0 player:SetAttribute("Wanted",0) wait_(12)
+        report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted")) if L.action then L.action() end wait_(1.5)
+        report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
       end
-      wait_(.5) report("cash",player:GetAttribute("Cash"),"job now",G.job and G.job.title or "none")
-      if G.job then G.work() wait_(1.6) end
+    end
+  end)
+  guard("race",function()
+    local L=G.life if not L then report("no city life") return end
+    H.profile[me].cash=20000
+    for id=1,4 do
+      index=1 for i,m in ipairs(Motors) do if m.name=="COUPE" then index=i end end spawn()
+      local s for _,q in ipairs(R.extra) do if q.id=="race"..id then s=q end end
+      place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw}) v.speed=0 player:SetAttribute("Wanted",0) wait_(1.6)
+      report("at",s.name,"action",L.action~=nil) if L.action then L.action() end wait_(1)
+      local r=L.race if not r then report("race not started") break end
+      wait_(1) local t0=os.clock() while not r.go and os.clock()-t0<9 do wait_(.2) end
+      report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
+      -- a good driver on the line of the track
+      local T0_=os.clock() local pos=0 local n=0 local sp=40 local top=0
+      while L.race==r and n<4200 do
+        n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos) sp=math.min(sp+1.2,lim*(id==1 and 1.04 or .8)) pos+=sp/30
+        v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 render(1/30) if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 cameraMode=1 end
+        top=math.max(top,r.rivals[1].velocity)
+        if n%30==0 then task.wait() end
+        if n%600==0 then report("  place",r.place,"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total)) end
+      end
+      report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"rivals left in traffic",(function() local k=0 for _,a in ipairs(flow.cars) do if a.kind==9 then k+=1 end end return k end)())
+      wait_(1) report("cash",player:GetAttribute("Cash"))
+    end
+  end)
+  guard("spots",function()
+    local L=G.life if not L then report("no city life") return end
+    index=1 spawn() player:SetAttribute("Wanted",0)
+    local cash0=player:GetAttribute("Cash")
+    for _,s in ipairs(R.extra) do
+      if s.kind=="radar" then
+        local a,b=s.cross and 1 or 0,s.cross and 0 or 1
+        place({x=s.p.X-a*90,y=0,z=s.p.Z-b*90,yaw=s.cross and math.pi/2 or math.pi}) flow.protect=flow.time+9 wait_(.4) flow.protect=flow.time+9
+        for q=1,24 do v.speed=250 v.yaw=s.cross and math.pi/2 or math.pi v.travel=v.yaw v.x=s.p.X+a*(-90+q*8) v.z=s.p.Z+b*(-90+q*8) flow.protect=flow.time+9 frames(1) end wait_(.6)
+      elseif s.kind=="drift" then
+        place({x=s.p.X,y=0,z=s.p.Z,yaw=0}) flow.protect=flow.time+30 wait_(.4)
+        for q=1,150 do v.x,v.z=s.p.X,s.p.Z v.speed=90 v.slide=.9 flow.protect=flow.time+9 G.life.tick(1/30) if q%20==0 then task.wait() end end
+        v.slide=0 v.speed=0 wait_(2)
+      end
+    end
+    wait_(1)
+    local n1,n2=0,0 for _,k in pairs(L.saved.radar) do n1+=k end for _,k in pairs(L.saved.drift) do n2+=k end
+    report("radar stars",n1,"drift stars",n2,"cash",cash0,"->",player:GetAttribute("Cash"))
+    -- fishing
+    local s for _,q in ipairs(R.extra) do if q.kind=="fish" then s=q break end end
+    place({x=s.p.X-30,y=0,z=s.p.Z,yaw=0}) v.speed=0 wait_(1) footAction() wait_(1) near(s.p+Vector3.new(0,1,0)) wait_(.6)
+    report("at the pier on foot",street.on,"action",L.action~=nil)
+    for k=1,3 do
+      if L.action then L.action() end
+      local got=me and H and nil
+      local t=os.clock() while os.clock()-t<11 do wait_(.2) if string.find(pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton",true).Text or "","x") then end if L.biting and L.biting() then break end end
+      local before=player:GetAttribute("Cash") if L.action then L.action() end wait_(.8) report("fish",k,"cash",before,"->",player:GetAttribute("Cash"))
+      wait_(1.6)
+    end
+    -- parachute
+    for id=1,2 do
+      local j for _,q in ipairs(R.extra) do if q.id=="jump"..id then j=q end end
+      near(j.door.Position+Vector3.new(0,1,0)) wait_(.3)
+      for prompt,f in pairs(prompts) do if prompt.ActionText=="Подняться наверх" and prompt.ObjectText==j.name then f(me) end end wait_(.5)
+      local c=player.Character local hrp=c.HumanoidRootPart
+      report(j.name,"on the platform y",math.floor(hrp.Position.Y),"jump",L.jump)
+      hrp.CFrame=j.platform*CFrame.new(0,-20,-40) hrp.AssemblyLinearVelocity=Vector3.new(0,-90,0) wait_(.2)
+      report("can open",L.canOpen) if L.action then L.action() end
+      frames(10) report("chute",workspace:FindFirstChild("NYDChute")~=nil,"fall speed",math.floor(hrp.AssemblyLinearVelocity.Y))
+      hrp.CFrame=CFrame.new(j.target+Vector3.new(5,3,3)) hrp.AssemblyLinearVelocity=Vector3.zero wait_(1)
+      local cash1=player:GetAttribute("Cash") report("landed: chute gone",workspace:FindFirstChild("NYDChute")==nil,"cash",cash1)
+      wait_(8.5)
     end
   end)
   guard("footreal",function()
