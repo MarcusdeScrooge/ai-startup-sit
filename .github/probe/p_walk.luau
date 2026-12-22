@@ -13050,6 +13050,7 @@ local wx0=Water.up4(bx+(f.wing and 20 or 4))local wx1=wx0+(f.wing and 44 or 20)
 local wz0=Water.up4(bz+z0-TD+4.5)local wz1=wz0+12
 local X0,X1,Z0,Z1=bx+mid-wide/2,bx+mid+wide/2,bz+z0-TD,bz+z0
 Water.around(part,X0,X1,Z0,Z1,wx0,wx1,wz0,wz1,by,1.2,deck[1],deck[2])
+part(at(gate,-.6,-20.8),12,1.18,1.7,0x24262B,M.Metal) 
 part(C((X0+X1)/2,by-1.9,(wz1+4.2+Z1-1)/2),wide-4,1.6,Z1-1-wz1-4.2,0x4A4D52,M.Concrete)part(C((X0+2+wx0-4.2)/2,by-1.9,(Z0+5+wz1+4.2)/2),wx0-4.2-X0-2,1.6,wz1+4.2-Z0-5,0x4A4D52,M.Concrete)
 Water.pool(T,{x0=wx0,x1=wx1,z0=wz0,z1=wz1,deck=by,s=Water.level(by),deep=1,steps="z1",rim=tier==3 and 0x2B2F36 or tier==5 and 0x15151A or 0xF6F2EA,rimMat=tier==3 and M.Slate or M.Marble,
 tile=({0x8FDDE4,0x8FDDE4,0x7FD0E6,0x9FE3DF,0x86D3DC,0xA9E9EA})[tier]})
@@ -18738,12 +18739,12 @@ while not done()and os.clock()-t0<60 do wait_(.5)end while not G.estate do wait_
 local E_=module("Estate")local me_=player.Character
 local rs=RaycastParams.new()rs.FilterDescendantsInstances={me_}rs.RespectCanCollide=true rs.IgnoreWater=true
 local op=OverlapParams.new()op.FilterDescendantsInstances={me_}op.RespectCanCollide=true op.MaxParts=1
-local STEP=1.5 local BODY=Vector3.new(1.9,4,1.9)
+local STEP=1.5 local BODY=Vector3.new(1.9,3.3,1.9)
 local function flood(start,limit,most)
 local nodes,order_={},{}
 local function key(i,j,y)return i..","..j..","..math.floor(y/1.4+.5)end
 local function floor(x,z,y)local h=workspace:Raycast(Vector3.new(x,y+4.9,z),Vector3.new(0,-45,0),rs)return h and h.Position.Y end
-local function free(x,z,y)return#workspace:GetPartBoundsInBox(CFrame.new(x,y+.6+BODY.Y/2,z),BODY,op)==0 end
+local function free(x,z,y)return#workspace:GetPartBoundsInBox(CFrame.new(x,y+1.8+BODY.Y/2,z),BODY,op)==0 end
 local y0=floor(start.X,start.Z,start.Y-3)if not y0 then return nil end
 local first={i=0,j=0,y=y0,back={}}nodes[key(0,0,y0)]=first order_[1]=first
 local q=1
