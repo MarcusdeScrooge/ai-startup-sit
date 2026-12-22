@@ -99,10 +99,14 @@ def main():
             try:
                 r = upload(path, key, user)
             except RuntimeError as err:
-                if KINDS.get(path.suffix) != "Image" or "HTTP 400" not in str(err):
+                if "Unknown Error" in str(err):  # a hiccup on Roblox's side: once more
+                    time.sleep(20)
+                    r = upload(path, key, user)
+                elif KINDS.get(path.suffix) != "Image" or "HTTP 400" not in str(err):
                     raise
-                print("Image type refused, retrying as Decal:", str(err)[:160])
-                r = upload(path, key, user, "Decal")
+                else:
+                    print("Image type refused, retrying as Decal:", str(err)[:160])
+                    r = upload(path, key, user, "Decal")
             row = {"file": path.relative_to(ROOT).as_posix(), "type": r.get("assetType"), "assetId": r.get("assetId"), "revisionId": r.get("revisionId"),
                    "moderation": (r.get("moderationResult") or {}).get("moderationState")}
             print("UPLOADED", json.dumps(row))

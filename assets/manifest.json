@@ -466,5 +466,77 @@
  "models/r51b_valkern_t3.glb": {
   "assetId": "85314647680122",
   "type": "Model"
+ },
+ "models/r52_asti_v3.glb": {
+  "assetId": "124347298193386",
+  "type": "Model"
+ },
+ "models/r52_canyon_v3.glb": {
+  "assetId": "104535479637269",
+  "type": "Model"
+ },
+ "models/r52_phoenix_v3.glb": {
+  "assetId": "90107403745878",
+  "type": "Model"
+ },
+ "models/r52_rod_v3.glb": {
+  "assetId": "123424548561338",
+  "type": "Model"
+ },
+ "models/r52_saba_v3.glb": {
+  "assetId": "108127531711031",
+  "type": "Model"
+ },
+ "models/r52_tozzo_v3.glb": {
+  "assetId": "85410445063697",
+  "type": "Model"
+ },
+ "models/r52_zhiga_v3.glb": {
+  "assetId": "97847343962539",
+  "type": "Model"
+ },
+ "models/r52_carter_t3.glb": {
+  "assetId": "126321212374081",
+  "type": "Model"
+ },
+ "models/r52_chapman_t3.glb": {
+  "assetId": "113199589103277",
+  "type": "Model"
+ },
+ "models/r52_illinois_t3.glb": {
+  "assetId": "81176956403446",
+  "type": "Model"
+ },
+ "models/r52_kiri_t3.glb": {
+  "assetId": "72500818533672",
+  "type": "Model"
+ },
+ "models/r52_lct_t3.glb": {
+  "assetId": "127003095461749",
+  "type": "Model"
+ },
+ "models/r52_murphy_t3.glb": {
+  "assetId": "98150288204941",
+  "type": "Model"
+ },
+ "models/r52_negot_t3.glb": {
+  "assetId": "123089142446369",
+  "type": "Model"
+ },
+ "models/r52_police97_t3.glb": {
+  "assetId": "130911246146645",
+  "type": "Model"
+ },
+ "models/r52_taxi90_t3.glb": {
+  "assetId": "97506667955912",
+  "type": "Model"
+ },
+ "models/r52_travel_t3.glb": {
+  "assetId": "129247854113408",
+  "type": "Model"
+ },
+ "models/r52_trinity_t3.glb": {
+  "assetId": "117885070398309",
+  "type": "Model"
  }
 }
