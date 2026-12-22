@@ -5767,14 +5767,15 @@ return podium,k
 end
 local rooms={{0xCBAA78,0xD99B55},{0xB4895F,0xC07F43},{0xD9C9A6,0xD6AE6C},{0xA3B3AB,0xA9A07C},{0xC79F92,0xC98660},{0xAEBAC6,0xB5A98A}}
 local wares={0x6D3B33,0x2F5A54,0xE8DFCB,0x39465C,0xB98B45,0x7C6A8E,0x4B6B45,0xC9745A}
-local function shopfront(m,t,n,bw,id,q,z,high)
-if kit and q>=3 then return end 
+local function shopfront(m,t,n,bw,id,q,z,high,taken) 
 local old=G.capture G.capture=nil
 local top=high or 13.6
 P(m,t*C(0,.75,z-.2),n*bw-.6,1.5,.5,0x6F675C,stone)
 P(m,t*C(0,top-1.1,z-.16),n*bw-.6,.5,.4,0x2B2D31,steel)
 for i=1,n do
-local f=t*C((i-(n+1)/2)*bw,0,z)
+local x=(i-(n+1)/2)*bw
+if taken and abs(x)+bw/2<taken/2 then continue end
+local f=t*C(x,0,z)
 local k=(id*5+i*3)%6+1
 local door=(i+id)%3==0
 if door then
@@ -5783,7 +5784,7 @@ local g=P(m,f*C(0,5.4,-.46),math.min(3.9,bw-4),6,.12,0xC9B48C,M.SmoothPlastic)du
 else
 local g=P(m,f*C(0,(top-1.4+1.5)/2,-.1),bw-2.4,top-2.9,.16,rooms[k][1],M.SmoothPlastic,.06)dusk(g,G.color(rooms[k][2]),G.color(rooms[k][1]):Lerp(Color3.new(.36,.42,.47),.42))
 P(m,f*C(((id+i)%3-1)*bw*.12,2.6+(id+i)%2*.6,-.3),bw*(.34+.08*((i+id)%3)),2.4+(id*i)%3*.9,.3,wares[(id*3+i)%8+1],M.SmoothPlastic)
-if q>=3 then P(m,f*C(0,7.6,-.26),bw-3.6,.22,.24,0x3A332C,M.Wood)end
+if q>=4 then P(m,f*C(0,7.6,-.26),bw-3.6,.22,.24,0x3A332C,M.Wood)end
 end
 end
 G.capture=old
@@ -5819,7 +5820,7 @@ G.line(m,f*V(s*w*.14,0,-4),f*V(s*w*.14,6,6),.26,brass,steel)
 P(m,f*C(s*w*.165,.7,0),.3,.5,9.2,brass,steel)
 end
 end
-local bays=math.max(3,math.floor(w/15))
+local bays=math.max(3,math.floor(w/19))
 shopfront(m,t,bays,(w-2)/bays,id,q,-1.05)
 if mode==3 or mode==4 then
 local blade=t*C(-side*w*.394,23.5,-6.4)
@@ -6711,9 +6712,10 @@ local n=i+z+127
 cell(t,980,function(m,q)
 local wall=facades[n%#facades+1]
 local shell=P(m,t*C(0,h/2,49),127,h,98,wall,n%3==1 and M.Brick or stone)
+local rich
 if z<=2600 and abs(x)<2100 then
 windows(shell,returns)
-dress(m,t,127,h,n,q,4.35)
+rich=dress(m,t,127,h,n,q,4.35)
 end
 P(m,t*C(0,10,-1),116,17,2,0x5A6B70,steel,.12)
 for k=1,math.floor((h-24)/14)do
@@ -6724,10 +6726,7 @@ local name=shops[n%#shops+1]
 panel(m,t*C(0,21,-4.5),99,7,name,charcoal,amber)
 if q>=2 then
 P(m,t*C(0,17,-7)*A(-.23,0,0),119,.78,11,n%2==0 and 0x202B35 or 0x733632)
-for j=-3,3 do
-P(m,t*C(j*17,16.6,-3),.38,1.2,8,brass,steel)
-end
-shopfront(m,t,6,17,n,q,-2.02)
+shopfront(m,t,6,17,n,q,-2.02,nil,rich and 71)
 end
 if q==4 then for k=1,3 do
 local f=t*C(8,26+14*k,-5)
@@ -7363,7 +7362,7 @@ local active=0
 local lit=G.lightsOn==true
 if lit~=burning then burning=lit turn=1 end
 if turn then 
-local last=math.min(#strips,turn+(initial and 1e6 or 350))
+local last=math.min(#strips,turn+(initial and 1e6 or 500))
 for i=turn,last do local e=strips[i]if e[1].Parent then e[1].Material=burning and glow or M.SmoothPlastic e[1].Color=burning and e[2]or e[3]end end
 turn=last<#strips and last+1 or nil
 elseif#strips>0 then 
@@ -18748,16 +18747,16 @@ out[#out+1]=string.format("q%d %s: %d parts, leaves %d, burning %d, boards %d",q
 end
 end
 for _,l in ipairs(out)do report(l)end
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay(true)for _=1,60 do frames(4)end
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay(true)for _=1,12 do show(v.x,v.z,false)end frames(4)
 local on,all_=0,0 for _,h in ipairs(G.lampHeads)do if h[1].Parent then all_+=1 if h[1].Material==Enum.Material.Neon then on+=1 end end end report("lamps at 22:00 burning",on,"of",all_)
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11.5*60)applyDay(true)for _=1,60 do frames(4)end
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11.5*60)applyDay(true)for _=1,12 do show(v.x,v.z,false)end frames(4)
 on=0 for _,h in ipairs(G.lampHeads)do if h[1].Parent and h[1].Material==Enum.Material.Neon then on+=1 end end report("lamps at 11:30 burning",on)
 local o={}local function n_(x)return(string.format("%.3f",x):gsub("%.?0+$",""))end local function cf(c)local t={c:GetComponents()}for i=1,12 do t[i]=n_(t[i])end return table.concat(t," ")end
 G.quality=3 flow.quality=3
-for k,p in ipairs({spots[1],spots[2],spots[4],spots[3]})do
+for k,p in ipairs({{"",459,4250},spots[2],{"",300,0},spots[1]})do
 place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
 o[#o+1]="M S"..k
-for _,q in ipairs(city:GetDescendants())do if q:IsA("BasePart")and q.Transparency<.97 then local d=(Vector3.new(q.Position.X-v.x,0,q.Position.Z-v.z)).Magnitude if d<150+math.max(q.Size.X,q.Size.Z)/2 and q.Position.Y-q.Size.Y/2<60 then
+for _,q in ipairs(city:GetDescendants())do if q:IsA("BasePart")and q.Transparency<.97 and not q:IsA("MeshPart")then local d=(Vector3.new(q.Position.X-v.x,0,q.Position.Z-v.z)).Magnitude if d<150+math.max(q.Size.X,q.Size.Z)/2 and q.Position.Y-q.Size.Y/2<60 then
 local kind=q:IsA("WedgePart")and "w"or q:IsA("Part")and(q.Shape==Enum.PartType.Cylinder and "c"or q.Shape==Enum.PartType.Ball and "b")or "p"
 o[#o+1]=table.concat({"P",kind,cf(q.CFrame),n_(q.Size.X),n_(q.Size.Y),n_(q.Size.Z),q.Color:ToHex(),q.Material.Name,n_(q.Transparency),n_(q.Reflectance),"-"}," ")end end end
 end
