@@ -1,4 +1,4 @@
-local PART={start=true,map=true}
+local PART={start=true,ui=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -17255,6 +17255,33 @@ do
     place({x=R.origin+2775,y=0,z=1990,yaw=math.pi/2}) flow.protect=flow.time+9 local serial=v.serial
     for q=1,140 do flow.protect=flow.time+9 if v.speed<60 then v.speed=60 end frames(1,1/30,10) if v.x>s.p.X then break end end
     report("onto the pier: reached x",math.floor(v.x-R.origin),"target",math.floor(s.p.X-R.origin),"crashes",v.serial-serial,"y",string.format("%.1f",v.y))
+  end)
+  guard("ui",function()
+    local L=G.life
+    local function hex(c) return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5)) end
+    local buf={}
+    local function flush(name) for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23))) if i%240==1 then task.wait(.15) end end buf={} end
+    local function walk(o,d)
+      for _,c in ipairs(o:GetChildren()) do if c:IsA("GuiObject") and c.Visible then
+        local sc=c:FindFirstChildOfClass("UIScale") local cr=c:FindFirstChildOfClass("UICorner") local st=c:FindFirstChildOfClass("UIStroke")
+        local isT=c:IsA("TextLabel") or c:IsA("TextButton")
+        local p,s=c.Position,c.Size
+        buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
+          hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale) or "1",cr and (cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000) or 0,st and hex(st.Color) or "-",
+          c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3) or "-",isT and (c.TextScaled and 0 or c.TextSize) or "-",isT and c.TextXAlignment.Name or "-",isT and (c.TextYAlignment.Name) or "-",isT and string.format("%.2f",c.TextTransparency) or "-",isT and (c.Text:gsub("\n","\29")) or "-"},"\31")
+        walk(c,d+1) end end
+    end
+    index=1 spawn() place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi}) H.profile[me].cash=23503 player:SetAttribute("Cash",23503) L.taught=true
+    local function shot(name) frames(4) wait_(.4) for _,g in ipairs(pg:GetChildren()) do if g:IsA("ScreenGui") and g.Enabled then walk(g,g.DisplayOrder*100) end end flush(name) end
+    for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}}) do
+      VIEW=vw[2] frames(5)
+      L.go(R.extra[3],true) shot(vw[1].."_drive")
+      L.open() L.pick(R.extra[1]) shot(vw[1].."_map") L.close() L.go(nil)
+      call("Foot","hijack",Vector3.new(v.x,v.y,v.z),35) player:SetAttribute("OnFoot",true) wait_(.2) call("Foot","hijack",Vector3.new(v.x,v.y,v.z),35)
+      wait_(1) shot(vw[1].."_hot") L.rules() shot(vw[1].."_rules") L.rules() player:SetAttribute("Wanted",0)
+      local s for _,q in ipairs(R.extra) do if q.id=="shop1" then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0}) v.speed=0 wait_(1) shot(vw[1].."_shop")
+      footAction() wait_(1) shot(vw[1].."_foot") footAction() wait_(1)
+    end
   end)
   guard("shine",function()
     index=1 for i,m in ipairs(Motors) do if m.name=="SABA" then index=i end end spawn()
