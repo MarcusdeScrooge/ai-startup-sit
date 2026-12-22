@@ -1,4 +1,4 @@
-local PART={ui=true,theft=true}
+local PART={footreal=true,foot=true}
 
 local REAL=game
 local T0=os.clock()
@@ -19054,6 +19054,32 @@ guard("start",function()launch(false)frames(30)report("in the city at",math.floo
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("foot",function()
+local ORDER=module("Arms").ORDER
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
+local ch=player.Character
+if not ch then report("no character: foot skipped")return end
+ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
+report("on foot",street.on)
+local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
+local shots={}
+for _,k in ipairs(ORDER)do
+H.profile[me].owned[k]=true
+local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
+local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
+if tool then
+for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
+tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
+armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
+street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
+else note("no tool "..k)end
+end
+report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
+for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
+player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
+player:SetAttribute("OnFoot",false)frames(10)
+report("back in the car",street.on)
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -19071,68 +19097,30 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("ui",function()
-local L=G.life
-local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local buf={}
-local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
-local function walk(o,d)
-for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
-local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
-local isT=c:IsA("TextLabel")or c:IsA("TextButton")
-local p,s=c.Position,c.Size
-buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
-hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
-c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
-walk(c,d+1)end end
+guard("footreal",function()
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 wait_(.8)
+local ch=player.Character
+footAction()wait_(1)report("left the car:",street.on,player:GetAttribute("OnFoot"),"at",math.floor((ch:GetPivot().Position-Vector3.new(v.x,v.y,v.z)).Magnitude),"studs")
+local pr=H.profile[me]pr.cash=700000 local had={}for id in pairs(pr.owned)do had[id]=true end
+local names={}
+for prompt in pairs(prompts)do names[#names+1]=(prompt.ActionText or "").."/"..(prompt.ObjectText or "")end table.sort(names)
+report("prompts",#names,table.concat(names," ; "):sub(1,1500))
+local tried=0
+for prompt,f in pairs(prompts)do
+local at=prompt.Parent and(prompt.Parent:IsA("Attachment")and prompt.Parent.WorldPosition or prompt.Parent:IsA("BasePart")and prompt.Parent.Position)
+if at then
+near(at+Vector3.new(2,0,2))tried+=1
+local ok,e=pcall(function()task.spawn(f,me)end)if not ok then note("PROMPT "..prompt.ActionText.." "..tostring(e))end
+wait_(.25)
+if string.find(prompt.ObjectText or "","%$")or string.find(prompt.ActionText or "","Купить")then pcall(function()task.spawn(f,me)end)wait_(.2)end
 end
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
-local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
-VIEW=vw[2]frames(5)G.placeExit()
-if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
-L.go(R.extra[3],true)shot(vw[1].."_drive")
-if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
-G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
-H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
-index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
-L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
-v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
-wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
-local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
-footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
-end end
-end)
-guard("theft",function()
-local L=G.life if not L then report("no city life")return end
-index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
-local before=player:GetAttribute("Cash")
-local stolen=0
-for round_=1,3 do
-exitAction=footAction v.speed=0 footAction()wait_(1)
-report("on foot",street.on)
-local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
-if not a then report("no street car near")return end
-a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
-for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
-near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
-report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
-player:SetAttribute("Wanted",0)wait_(1)
-report("route to",L.nav and L.nav.name or "none")
-for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
-local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
-place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
-report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
-report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
-if round_==3 and L.action2 then
-H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
-report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
-else
-place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
-report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
-report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
+if os.clock()-T0>170 then report("prompt time limit")break end
 end
-end
+local got={}for id in pairs(pr.owned)do if not had[id]then got[#got+1]=id end end table.sort(got)
+report("bought",#got,table.concat(got," "))
+report("prompts used",tried,"apartment",player:GetAttribute("InApartment"),"store",player:GetAttribute("InStore"),"cash",player:GetAttribute("Cash"))
+player:SetAttribute("InApartment",false)player:SetAttribute("InStore",false)
+near(Vector3.new(v.x+6,v.y,v.z))wait_(.4)footAction()wait_(.6)report("back:",street.on)
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
