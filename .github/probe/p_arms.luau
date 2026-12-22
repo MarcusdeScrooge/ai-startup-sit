@@ -4900,9 +4900,9 @@ else status=R.holdUp(gun,true)and "TIDE   •   Панель справа от �
 end
 end
 if os.clock()<expiry and amount==0 then status=notice end
-info.Visible=(driving or external)and status~=nil
+info.Visible=(driving or external)and status~=nil and not(external and G.arms and G.arms.goal.frame.Visible) 
 info.Text=status or ""
-local screen_=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize info.Position=UDim2.new(.5,0,0,screen_ and screen_.Y>screen_.X*1.15 and 178 or 83) 
+local screen_=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize info.Position=UDim2.new(.5,0,0,screen_ and(screen_.Y>screen_.X*1.15 and 178 or screen_.Y>600 and 112)or 83) 
 gauge.Size=UDim2.new(amount,0,0,3)
 return false
 end
@@ -14357,6 +14357,7 @@ local muzzle=t:FindFirstChild("Muzzle",true)
 local origin=muzzle and muzzle.WorldPosition or hrp.Position+V3(0,1.5,0)
 local range=t:GetAttribute("Range")or 420
 local target,hit=aimRay(range)
+local eye=hrp.Position+V3(0,1.45,0)if workspace:Raycast(eye,origin-eye,A.aimParams)then origin=eye end
 local dir=target-origin
 if dir.Magnitude<2.5 or dir.Unit:Dot(camera().CFrame.LookVector)<.2 then dir=camera().CFrame.LookVector end
 dir=dir.Unit
@@ -14985,7 +14986,7 @@ street.pitch,street.yaw=clamp(rx,-.6,.6),ry S.pr,S.yr=0,0
 cam.CameraType=Enum.CameraType.Scriptable
 end
 hum.AutoRotate=false
-if A.mode~="touch"then local b=A.strip and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter if input.MouseBehavior~=b then input.MouseBehavior=b end end
+if A.mode~="touch"then local b=A.strip and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter if input.MouseBehavior~=b then input.MouseBehavior=b end if input.MouseIconEnabled~=(A.strip~=nil)then input.MouseIconEnabled=A.strip~=nil end end
 if A.mode=="pad"then
 local x,y=S.padX or 0,S.padY or 0 local m=min(1,V2(x,y).Magnitude)
 if m>.14 then local k=((m-.14)/.86)^1.9/m*(A.slow or 1)*gain()*dt turn(-x*k*3.6,y*k*2.3)end
@@ -15030,6 +15031,7 @@ cam.CameraType=Enum.CameraType.Custom cam.CameraSubject=hum
 end
 hum.AutoRotate=true S.target=nil A.slow=1 S.want=0
 if A.mode~="touch"and input.MouseBehavior~=Enum.MouseBehavior.Default then input.MouseBehavior=Enum.MouseBehavior.Default end
+if not input.MouseIconEnabled then input.MouseIconEnabled=true end
 cam.FieldOfView=cam.FieldOfView+(70+(S.sprint and 5 or 0)-cam.FieldOfView)*min(1,dt*8)
 street.aiming=false for io,t in pairs(A.touches)do if t.kind~="move"and t.kind~="card"and t.kind~="done"then A.touches[io]=nil end end street.firing=false
 end
@@ -15039,9 +15041,9 @@ A.closeStrip()street.clearInput()street.release()street.scripted=false S.crouch=
 if S.hipFor and S.hipFor.Parent then S.hipFor.HipHeight=S.hip end S.hip=nil
 local ch=player.Character if ch then for _,p in ipairs(ch:GetDescendants())do if p:IsA("BasePart")then p.LocalTransparencyModifier=0 end end end
 if remote then remote:FireServer("stance",false)end
-vig.Visible=false S.hurt=0
+vig.Visible=false S.hurt=0 input.MouseIconEnabled=true
 end
-function A.reset()street.clearInput()street.release()S.crouch=false S.hip=nil S.shown=nil S.scoped=false S.hid=false scopeOn(false)A.jumpDone=nil A.cardFor=nil S.hurt=0 end
+function A.reset()street.clearInput()street.release()S.crouch=false S.hip=nil S.shown=nil S.scoped=false S.hid=false scopeOn(false)A.jumpDone=nil A.cardFor=nil S.hurt=0 if remote then remote:FireServer("stance",false)end end
 local function saveSet()
 if A.saving then return end A.saving=true
 task.delay(1.2,function()A.saving=nil if remote then remote:FireServer("prefs",set.look*1000+set.aim*100+set.assist*10+set.left)end end)
@@ -18011,6 +18013,7 @@ else y=(H-200-8)*f-h end
 G.chipY=(touch and y+h+5 or y-5)/f
 cashLabel.Size=UDim2.fromOffset(w,h)cashLabel.TextSize=small and 16 or 20
 cashLabel.Position=UDim2.fromOffset(math.floor(x),math.floor(y-inset))
+if G.cashPop then G.cashPop.Position=UDim2.fromOffset(math.floor(x)+w+10,math.floor(y-inset)+(h-26)//2)end
 end
 CAM():GetPropertyChangedSignal("ViewportSize"):Connect(function()pcall(G.placeExit)pcall(G.placeCash)end)
 local function setFoot(on)
@@ -18284,7 +18287,7 @@ end
 local cashPop=Instance.new("TextLabel")
 cashPop.AnchorPoint=Vector2.new(0,0)cashPop.Position=UDim2.new(0,30,0,280)cashPop.Size=UDim2.fromOffset(190,26)cashPop.TextXAlignment=Enum.TextXAlignment.Left
 cashPop.BackgroundTransparency=1 cashPop.Font=Enum.Font.GothamBlack cashPop.TextSize=20 cashPop.TextColor3=Color3.fromRGB(120,255,150)
-cashPop.TextStrokeTransparency=.4 cashPop.Text=""cashPop.TextTransparency=1 cashPop.Parent=hud
+cashPop.TextStrokeTransparency=.4 cashPop.Text=""cashPop.TextTransparency=1 cashPop.Parent=hud G.cashPop=cashPop G.placeCash()
 local lastCash=player:GetAttribute("Cash")
 player:GetAttributeChangedSignal("Cash"):Connect(function()
 local cash=player:GetAttribute("Cash")or 0
@@ -19126,6 +19129,14 @@ full()armsRemote:FireServer("fire",org,Vector3.new(0/0,0,1),true,t)armsRemote:Fi
 H.profile[me].owned.rifle=nil full()armsRemote:FireServer("fire",org,dir,true,t)task.wait(.05)report("weapon not owned: damage",lost())H.profile[me].owned.rifle=true
 full()armsRemote:FireServer("fire",org,(d.HumanoidRootPart.Position+Vector3.new(1.0,0,0)-org).Unit,true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("honest shot: damage",lost())
 d:Destroy()player:SetAttribute("Wanted",0)
+AR.crouch(true)local cop=dummy(base+Vector3.new(4,0,20),true)cop:SetAttribute("Aim",true)AR.lookUp()for _=1,40 do AR.gestures(1/60)end
+local function deg(m,p,j)local q=m:FindFirstChild(p)q=q and q:FindFirstChild(j)return q and string.format("%.0f°",math.deg((q.Transform:ToEulerAnglesXYZ())))or "none"end
+report("crouch: hip",deg(ch,"LeftUpperLeg","LeftHip"),"knee",deg(ch,"LeftLowerLeg","LeftKnee"),"officer aims, arm",deg(cop,"RightUpperArm","RightShoulder"))AR.crouch(false)for _=1,60 do AR.gestures(1/60)end report("stands again: hip",deg(ch,"LeftUpperLeg","LeftHip"))cop:Destroy()
+hold_("ak")local q=H.profile[me].ammo.ak q.clip=30 AR.held():SetAttribute("LoadingUntil",nil)local function cost(n)local t=os.clock()for k=1,n do AR.tick(1/60,true)AR.gestures(1/60)if k%20==0 then task.wait()t+=0 end end return(os.clock()-t)/n*1000 end
+local t0,sum,n_=0,0,0 for k=1,300 do if k%6==0 then task.wait()end t0=os.clock()AR.tick(1/60,true)AR.gestures(1/60)sum+=os.clock()-t0 n_+=1 end local calm=sum/n_*1000 street.mouseFire=true sum,n_=0,0 for k=1,300 do if k%3==0 then task.wait()end t0=os.clock()AR.tick(1/60,true)sum+=os.clock()-t0 n_+=1 end street.mouseFire=false
+report(string.format("module Arms per frame: %.2f ms, while firing %.2f ms",calm,sum/n_*1000))player:SetAttribute("Wanted",0)
+do local ped for _,m in ipairs(ny:GetDescendants())do if m:IsA("Humanoid")and m.Parent:FindFirstChild("HumanoidRootPart")then ped=m.Parent break end end
+if ped then local at=ped.HumanoidRootPart.Position local from=at+Vector3.new(0,0,-9)S.marks=0 armsRemote.OnClientEvent:Fire("volley",me.UserId,from,{{at+Vector3.new(0,0,9),false,false}},false,"pistol")frames(2)report("a shot at a pedestrian: kill mark",S.marks>0 and S.markKind)end end
 local n=0 for _,m in ipairs(ny:GetDescendants())do if m:IsA("Humanoid")then n+=1 end end report("pedestrians in the scene",n)
 if player:GetAttribute("OnFoot")then player:SetAttribute("OnFoot",false)frames(4)end
 end)

@@ -1,4 +1,4 @@
-local PART={rob=true}
+local PART={ui=true,theft=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4900,9 +4900,9 @@ else status=R.holdUp(gun,true)and "TIDE   •   Панель справа от �
 end
 end
 if os.clock()<expiry and amount==0 then status=notice end
-info.Visible=(driving or external)and status~=nil
+info.Visible=(driving or external)and status~=nil and not(external and G.arms and G.arms.goal.frame.Visible) 
 info.Text=status or ""
-local screen_=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize info.Position=UDim2.new(.5,0,0,screen_ and screen_.Y>screen_.X*1.15 and 178 or 83) 
+local screen_=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize info.Position=UDim2.new(.5,0,0,screen_ and(screen_.Y>screen_.X*1.15 and 178 or screen_.Y>600 and 112)or 83) 
 gauge.Size=UDim2.new(amount,0,0,3)
 return false
 end
@@ -14357,6 +14357,7 @@ local muzzle=t:FindFirstChild("Muzzle",true)
 local origin=muzzle and muzzle.WorldPosition or hrp.Position+V3(0,1.5,0)
 local range=t:GetAttribute("Range")or 420
 local target,hit=aimRay(range)
+local eye=hrp.Position+V3(0,1.45,0)if workspace:Raycast(eye,origin-eye,A.aimParams)then origin=eye end
 local dir=target-origin
 if dir.Magnitude<2.5 or dir.Unit:Dot(camera().CFrame.LookVector)<.2 then dir=camera().CFrame.LookVector end
 dir=dir.Unit
@@ -14985,7 +14986,7 @@ street.pitch,street.yaw=clamp(rx,-.6,.6),ry S.pr,S.yr=0,0
 cam.CameraType=Enum.CameraType.Scriptable
 end
 hum.AutoRotate=false
-if A.mode~="touch"then local b=A.strip and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter if input.MouseBehavior~=b then input.MouseBehavior=b end end
+if A.mode~="touch"then local b=A.strip and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter if input.MouseBehavior~=b then input.MouseBehavior=b end if input.MouseIconEnabled~=(A.strip~=nil)then input.MouseIconEnabled=A.strip~=nil end end
 if A.mode=="pad"then
 local x,y=S.padX or 0,S.padY or 0 local m=min(1,V2(x,y).Magnitude)
 if m>.14 then local k=((m-.14)/.86)^1.9/m*(A.slow or 1)*gain()*dt turn(-x*k*3.6,y*k*2.3)end
@@ -15030,6 +15031,7 @@ cam.CameraType=Enum.CameraType.Custom cam.CameraSubject=hum
 end
 hum.AutoRotate=true S.target=nil A.slow=1 S.want=0
 if A.mode~="touch"and input.MouseBehavior~=Enum.MouseBehavior.Default then input.MouseBehavior=Enum.MouseBehavior.Default end
+if not input.MouseIconEnabled then input.MouseIconEnabled=true end
 cam.FieldOfView=cam.FieldOfView+(70+(S.sprint and 5 or 0)-cam.FieldOfView)*min(1,dt*8)
 street.aiming=false for io,t in pairs(A.touches)do if t.kind~="move"and t.kind~="card"and t.kind~="done"then A.touches[io]=nil end end street.firing=false
 end
@@ -15039,9 +15041,9 @@ A.closeStrip()street.clearInput()street.release()street.scripted=false S.crouch=
 if S.hipFor and S.hipFor.Parent then S.hipFor.HipHeight=S.hip end S.hip=nil
 local ch=player.Character if ch then for _,p in ipairs(ch:GetDescendants())do if p:IsA("BasePart")then p.LocalTransparencyModifier=0 end end end
 if remote then remote:FireServer("stance",false)end
-vig.Visible=false S.hurt=0
+vig.Visible=false S.hurt=0 input.MouseIconEnabled=true
 end
-function A.reset()street.clearInput()street.release()S.crouch=false S.hip=nil S.shown=nil S.scoped=false S.hid=false scopeOn(false)A.jumpDone=nil A.cardFor=nil S.hurt=0 end
+function A.reset()street.clearInput()street.release()S.crouch=false S.hip=nil S.shown=nil S.scoped=false S.hid=false scopeOn(false)A.jumpDone=nil A.cardFor=nil S.hurt=0 if remote then remote:FireServer("stance",false)end end
 local function saveSet()
 if A.saving then return end A.saving=true
 task.delay(1.2,function()A.saving=nil if remote then remote:FireServer("prefs",set.look*1000+set.aim*100+set.assist*10+set.left)end end)
@@ -18011,6 +18013,7 @@ else y=(H-200-8)*f-h end
 G.chipY=(touch and y+h+5 or y-5)/f
 cashLabel.Size=UDim2.fromOffset(w,h)cashLabel.TextSize=small and 16 or 20
 cashLabel.Position=UDim2.fromOffset(math.floor(x),math.floor(y-inset))
+if G.cashPop then G.cashPop.Position=UDim2.fromOffset(math.floor(x)+w+10,math.floor(y-inset)+(h-26)//2)end
 end
 CAM():GetPropertyChangedSignal("ViewportSize"):Connect(function()pcall(G.placeExit)pcall(G.placeCash)end)
 local function setFoot(on)
@@ -18284,7 +18287,7 @@ end
 local cashPop=Instance.new("TextLabel")
 cashPop.AnchorPoint=Vector2.new(0,0)cashPop.Position=UDim2.new(0,30,0,280)cashPop.Size=UDim2.fromOffset(190,26)cashPop.TextXAlignment=Enum.TextXAlignment.Left
 cashPop.BackgroundTransparency=1 cashPop.Font=Enum.Font.GothamBlack cashPop.TextSize=20 cashPop.TextColor3=Color3.fromRGB(120,255,150)
-cashPop.TextStrokeTransparency=.4 cashPop.Text=""cashPop.TextTransparency=1 cashPop.Parent=hud
+cashPop.TextStrokeTransparency=.4 cashPop.Text=""cashPop.TextTransparency=1 cashPop.Parent=hud G.cashPop=cashPop G.placeCash()
 local lastCash=player:GetAttribute("Cash")
 player:GetAttributeChangedSignal("Cash"):Connect(function()
 local cash=player:GetAttribute("Cash")or 0
@@ -19068,27 +19071,68 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("rob",function()
-VIEW=Vector2.new(844,390)local S=AR.state player:SetAttribute("Wanted",0)
-local s=R.stores[1]local till=workspace:WaitForChild("MidtownRegisters"):WaitForChild("Till1")local t0=os.clock()while not till:GetAttribute("Staff")and os.clock()-t0<30 do task.wait(.5)end
-local function stand()local ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")local r=H.profile[me].ammo.pistol if r then r.clip=17 AR.held():SetAttribute("Rounds",17)end AR.held():SetAttribute("LoadingUntil",nil)street.shotAt=os.clock()return ch end
-local function face(on)look((s.frame*CFrame.new(on and 0 or 0,4,on and 27 or -20)).Position)end
-local function state()return string.format("stage %d fear %.2f bag %d of %d pause %s | goal line «%s» «%s» %s | stars %d",till:GetAttribute("Stage"),till:GetAttribute("Fear"),till:GetAttribute("Bag"),till:GetAttribute("Total"),tostring(till:GetAttribute("Pause")),AR.goal.title.Text,AR.goal.sub.Text,AR.goal.far.Text,player:GetAttribute("Wanted")or 0)end
-local ch=stand()report("cashier",till:GetAttribute("Staff"),"in the shop with a pistol: started by itself?",till:GetAttribute("Stage"))
-local cash0=player:GetAttribute("Cash")face(true)local t1=os.clock()local first,alarm,done
-while os.clock()-t1<14 do frames(1,1/60)task.wait()if till:GetAttribute("Stage")>0 and not first then first=os.clock()-t1 end if till:GetAttribute("Stage")==2 and not alarm then alarm=os.clock()-t1 report("alarm:",state())end if first and till:GetAttribute("Stage")==0 then done=os.clock()-t1 break end end
-live_(.3)report(string.format("aim → fear %.1f s, alarm %.1f s, finished %.1f s",first or -1,alarm or -1,done or -1),"cash +",player:GetAttribute("Cash")-cash0,"clerk hands",workspace.Clerk_1:GetAttribute("Hands"),"way out:",state())
-ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("outside:",state(),"nav",G.life and G.life.nav and G.life.nav.name)
-local spot=AR.job.spot if spot then ch:PivotTo(CFrame.new(spot+Vector3.new(3,3.2,3)))live_(.4)report("at the hiding place, seen:",state())local t2=os.clock()while player:GetAttribute("Getaway")and os.clock()-t2<16 do live_(.2)end report(string.format("clean after %.1f s",os.clock()-t2),"cash +",player:GetAttribute("Cash")-cash0,"stars",player:GetAttribute("Wanted"),"goal line",AR.goal.frame.Visible,"banner",AR.goal.banner.Text,AR.goal.bannerSub.Text)end
-report("second time at once",(function()ch=stand()face(true)live_(1)return till:GetAttribute("Stage")end)())
-s=R.stores[2]till=workspace.MidtownRegisters.Till2 ch=stand()face(true)live_(1.2)local f1=till:GetAttribute("Fear")face(false)live_(1.5)report("turned away in fear:",f1,"→",till:GetAttribute("Fear"),state())live_(3.4)report("given up",till:GetAttribute("Stage"),"cash",player:GetAttribute("Cash"))
-s=R.stores[5]till=workspace.MidtownRegisters.Till5 player:SetAttribute("Wanted",0)ch=stand()cash0=player:GetAttribute("Cash")face(true)live_(5)local b=till:GetAttribute("Bag")ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("walked out with a part of the money: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
-s=R.stores[7]till=workspace.MidtownRegisters.Till7 player:SetAttribute("Wanted",0)player:SetAttribute("Getaway",nil)live_(.3)ch=stand()cash0=player:GetAttribute("Cash")for q,fn in pairs(prompts)do if q.Name=="Robbery"and q.Parent==till then task.spawn(fn,me)end end face(true)live_(4)b=till:GetAttribute("Bag")player:SetAttribute("OnFoot",false)live_(.4)report("started by the button; gone in the middle: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
-player:SetAttribute("Wanted",0)player:SetAttribute("Getaway",nil)local bank=workspace:WaitForChild("TideBank")local fr=R.bank.frame ch=onFoot((fr*CFrame.new(7.7,3.6,51)).Position)hold_("rifle")live_(.3)cash0=player:GetAttribute("Cash")ch.Humanoid.Health=100
-for q,fn in pairs(prompts)do if q.ActionText=="Взломать хранилище"then task.spawn(fn,me)end end live_(3)report("vault: stage",bank:GetAttribute("Stage"),"part",bank:GetAttribute("Part"),"line",AR.goal.title.Text,AR.goal.far.Text,"stars",player:GetAttribute("Wanted"),"health",math.floor(ch.Humanoid.Health))
-ch:PivotTo(fr*CFrame.new(0,3.6,20))live_(1.2)report("walked off: pause",bank:GetAttribute("Pause"),AR.goal.title.Text)ch:PivotTo(fr*CFrame.new(6,3.6,50))local t3=os.clock()while bank:GetAttribute("Stage")==1 and os.clock()-t3<16 do ch.Humanoid.Health=100 live_(.2)end report("open after",string.format("%.1f",os.clock()-t3),"stage",bank:GetAttribute("Stage"))live_(1.4)
-for i=-1,1 do ch.Humanoid.Health=100 ch:PivotTo(fr*CFrame.new(i*3.5,3.6,62))live_(.5)report("bag",i+2,"cash +",player:GetAttribute("Cash")-cash0,"left",bank:GetAttribute("Left"))end live_(.4)report("bank finished: stage",bank:GetAttribute("Stage"),"line",AR.goal.title.Text,AR.goal.far.Text,"stars",player:GetAttribute("Wanted"))
-player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)frames(4)
+guard("ui",function()
+local L=G.life
+local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local buf={}
+local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
+local function walk(o,d)
+for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
+local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
+local isT=c:IsA("TextLabel")or c:IsA("TextButton")
+local p,s=c.Position,c.Size
+buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
+hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
+c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
+walk(c,d+1)end end
+end
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
+local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
+VIEW=vw[2]frames(5)G.placeExit()
+if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
+L.go(R.extra[3],true)shot(vw[1].."_drive")
+if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
+G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
+H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
+index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
+L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
+v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
+wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
+local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
+footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
+end end
+end)
+guard("theft",function()
+local L=G.life if not L then report("no city life")return end
+index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
+local before=player:GetAttribute("Cash")
+local stolen=0
+for round_=1,3 do
+exitAction=footAction v.speed=0 footAction()wait_(1)
+report("on foot",street.on)
+local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
+if not a then report("no street car near")return end
+a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
+for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
+near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
+report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
+player:SetAttribute("Wanted",0)wait_(1)
+report("route to",L.nav and L.nav.name or "none")
+for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
+local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
+place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
+report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
+report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
+if round_==3 and L.action2 then
+H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
+report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
+else
+place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
+report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
+report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
+end
+end
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
