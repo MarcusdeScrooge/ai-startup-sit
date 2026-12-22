@@ -1,4 +1,4 @@
-local PART={start=true,map=true,theft=true}
+local PART={start=true,map=true,race=true}
 -- NYD autoplay (R50): runs the REAL Server and Client scripts of the game inside a headless Roblox server with a stand-in
 -- player, then drives, crashes, walks and shoots. DataStores are replaced by in-memory stubs: live saves are never touched.
 local REAL=game
@@ -10916,16 +10916,16 @@ function Life.spots(R)
     end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,site.label..". Касса, перекус",site.frame*V(0,0,-6)) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
-    for i,w in ipairs({{-1983.2,1510,1,"VINNY’S GARAGE"},{1813.2,2225,-1,"ROCCO & SONS"},{-1351.2,2870,1,"DOUBLE L MOTORS"}}) do
+    for i,w in ipairs({{-1983.2,1510,1,"VINNY’S GARAGE"},{1813.2,2250,-1,"ROCCO & SONS"},{-1351.2,2870,1,"DOUBLE L MOTORS"}}) do
         local f=wall(w[1],w[2],w[3])
         add("shop"..i,"shop",w[4],"Мастерская: новые номера за $"..Life.PLATES.." и документы на угнанную машину. Заезжайте на машине",(f*C(0,0,-6)).Position,{front=f})
     end
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
-    local yard=wall(836.8,1545,1)
+    local yard=wall(836.8,1572,1)
     add("fence2","fence","АВТОРАЗБОР МЭДИСОН","Скупка угнанных машин. Без розыска и лучше с новыми номерами",(yard*C(0,0,-6)).Position,{front=yard})
     for i,t in ipairs(Life.tracks) do
         local path=Life.path(R,t)
-        local x,z,yaw=Life.at(path,0)
+        local x,z,yaw=Life.at(path,18)
         add("race"..i,"race","ГОНКА: "..t.name,string.format("%s, трое соперников, %.1f км. Взнос $%d",t.laps>1 and t.laps.." круга" or "1 круг",t.length*t.laps*.00028,Life.ENTRY),
             V(x+math.cos(yaw)*20.8,0,z+math.sin(yaw)*20.8),{track=i,yaw=yaw})
     end
