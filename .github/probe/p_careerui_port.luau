@@ -1,4 +1,4 @@
-local PART={careerui=true,phone=true}
+local PART={careerui=true,port=true}
 
 local REAL=game
 local T0=os.clock()
@@ -15851,7 +15851,7 @@ b.Activated:Connect(function()fn(b)end)
 return b
 end
 local function high(msg,size,w,font) 
-local ok,s=pcall(function()return Text:GetTextSize(msg,size,font or medium,Vector2.new(w,2000)).Y end)
+local ok,s=pcall(function()return Text:GetTextSize(msg,size,font or medium,Vector2.new(w*.95,2000)).Y end)
 local guess=math.ceil(utf8.len(msg)*size*.6/w)*size*1.2
 return math.ceil(ok and s>1 and s or guess)
 end
@@ -15943,8 +15943,8 @@ end
 K.tell=tell
 local glory,gloryNext=nil,{}
 local function showLevel(n)
-local s=math.min(1.25,(W-24)/420,H/330)
-local f=box(low,(W-420*s)/2,H*(tall and .3 or .27),420,96,ink,1)f.Name="Level"
+local s=math.min(1.25,(W-24)/420,H/370)
+local f=box(low,(W-420*s)/2,H*(tall and .33 or .3),420,96,ink,1)f.Name="Level"
 local z=Instance.new("UIScale")z.Scale=s z.Parent=f
 local back=box(f,0,8,420,80,ink,.18,16)
 local fade=Instance.new("UIGradient")fade.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.25,0),NumberSequenceKeypoint.new(.75,0),NumberSequenceKeypoint.new(1,1)})fade.Parent=back
@@ -16070,7 +16070,7 @@ local y=46
 local m,k,step=current()
 if step then
 local r=box(p,0,y,w,74,0x2A2114,0,14)
-face(r,10,14,46,m.who)
+face(r,10,14,46,step.say and step.say[#step.say][1]or m.who)
 text(r,68,8,w-250,16,m.title..(#m.steps>1 and "   "..k.." / "..#m.steps or ""),11,amber,left,heavy)
 local g=para(r,68,25,w-(tall and 150 or 262),42,goalText(step)..(st.run and(step.need or 1)>1 and "  ("..(st.run.n or 0).." из "..step.need..")"or ""),13,paper,bold)g.TextYAlignment=Enum.TextYAlignment.Center
 local to=Career.at(R,Life,step)and step.kind~="home"
@@ -16425,7 +16425,7 @@ local k=note.t<.3 and note.t/.3 or note.t>note.life and math.max(0,1-(note.t-not
 k=1-(1-k)^3
 note.f.Position=UDim2.fromOffset(-note.w-20+(note.x+note.w+20)*k,note.y)
 if note.t>note.life+.25 then clearNote()end
-elseif#queue>0 and not busy and not garage and now>(K.calm or 0)then
+elseif#queue>0 and not glory and not busy and not garage then
 local map=L and L.busy and L.busy()
 if not map then showNote(table.remove(queue,1))end
 end
@@ -16436,7 +16436,7 @@ for _,b in ipairs({glory.a,glory.b})do b.Size=UDim2.fromOffset(300*k*(1-out),2)b
 for _,t in ipairs(glory.list)do t.TextTransparency=math.max(1-k,out)end
 glory.back.BackgroundTransparency=.18+.82*math.max(1-k,out)
 if out>=1 then glory.f:Destroy()glory=nil end
-elseif#gloryNext>0 and not busy then
+elseif#gloryNext>0 and not note and not busy and not garage then
 local _,_,toast=nil,nil,nil if L and L.busy then _,_,toast=L.busy()end
 if not toast then
 local n=table.remove(gloryNext,1)
