@@ -1,4 +1,4 @@
-local PART={careerui=true,port=true}
+local PART={day=true,foot=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3827,33 +3827,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("careerui",function()
-wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()local L=G.life L.taught=true
-local HS=REAL:GetService("HttpService")_G.NYDINSET=58 local pics={}
-local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end return{g.Rotation,k}end
-local function node(c,dy)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
-n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset-(dy or 0)}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
-if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
-if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
-if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
-local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
-local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
-s.xp=2210 s.days=3 s.stats={km=148,races=9,wins=4,chain=8640,radar=231}s.goal=nil H.profile[me].cash=93503 player:SetAttribute("Cash",93503)player:SetAttribute("Owned",'["kanzo","miravo","studio","loft"]')player:SetAttribute("Home","loft")
-for i,w in ipairs(Car.places)do if i%3==1 then s.finds[w[1]]=1 end end for i=1,7 do s.cards["c"..i]=1 end s.prog={7,1,2}s.paid={0,0,0}s.day=Car.day()
-s.log={"first:4:1","first:5:1","first:5:ok","first:6:1","first:6:late","first:7:1","first:8:1:dusk","first:8:2","r:cards5","r:jump"}Q.S.poke(me,true)wait_(1.2)
-local T=K.test local function calm()for i=#T.queue,1,-1 do T.queue[i]=nil end for q=1,400 do if not T.note()and not T.glory()then break end K.tick(.1,v)end end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do if not(PART and(PART.land or PART.phone or PART.port))or PART[vw[1]]then
-VIEW=vw[2]G.arms.view=function()return VIEW end s.step=11 s.run=nil s.skip=nil s.side={medal=1,cake=1}Q.S.poke(me,true)
-Q.car(Vector3.new(R.origin-640+4.6,0,1700))frames(5)G.placeExit()G.placeCash()wait_(.8)calm()
-K.tell({kind="find",title="ОТКРЫТО: "..Car.places[1][2],text=Car.places[1][6],cash=250,mark="◆",color=0xFFAE54})remote("CareerNet").OnClientEvent:Fire("xp",60,s.xp+60)for q=1,4 do K.near()end K.near()for q=1,4 do K.tick(.1,v)end ui:update(v,spec,trial,score,now,1/30)G.life.tick(.1)K.tick(.1,v)shot(vw[1].."_chain")
-calm()K.tell({kind="msg",who="rita",title="РИТА  •  NIGHT OWL",text=(select(2,Car.line("first:7:1"))),color=Car.who.rita.color})for q=1,6 do K.tick(.1,v)end shot(vw[1].."_letter")calm()remote("CareerNet").OnClientEvent:Fire("level",8,2500,7)wait_(.1)remote("CareerNet").OnClientEvent:Fire("xp",250,2600)for q=1,9 do K.tick(.1,v)end shot(vw[1].."_level")calm()
-K.unread=0 for _,pn in ipairs({{"today"},{"wish"},{"stories","letters"},{"stories","city"},{"album","places"},{"album","cards"},{"people"},{"levels","homes"},{"levels","titles"}})do if not T.view()then K.open(pn[1])end T.page(pn[1],pn[2])frames(1)shot(vw[1].."_"..pn[1]..(pn[2]and "_"..pn[2]or ""),true)end K.close()
-s.step=5 Q.S.poke(me,true)wait_(.8)K.open("stories")frames(1)shot(vw[1].."_story",true)K.close()calm()
-Q.foot(Vector3.new(R.origin-640+24,0,1700))wait_(.8)calm()s.step=9 K.unread=2 Q.S.poke(me,true)wait_(.8)G.placeCash()K.tell({kind="msg",who="theo",title="ТЕО  •  гонщик",text=(select(2,Car.line("first:9:1"))),color=Car.who.theo.color})for q=1,6 do K.tick(.1,v)end wait_(.3)shot(vw[1].."_foot")calm()
-end end
-_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -3900,6 +3873,43 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("day",function()
+local L=game:GetService("Lighting")
+for h=0,23 do workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60-20)applyDay()frames(2)
+for _=1,30 do applyDay()end local n,lit=#G.night.windows,0 for _,g in ipairs(G.night.windows)do if g.Enabled then lit+=1 end end
+local d=L:GetSunDirection()report(string.format("hour %02d: sun up %.2f south %.2f, lat %.0f, light %.2f, exposure %.2f, contrast %.2f, colour %+.2f, air %.2f, windows %d%% of %d, lamps %s, mist %.2f",h,d.Y,d.Z,L.GeographicLatitude,L.Brightness,L.ExposureCompensation,light.grade.Contrast,light.grade.Saturation,light.air.Density,n>0 and lit/n*100 or 0,n,tostring(G.lightsOn),light.mist))end
+report("day cycle",G.dayClock(),"lights",tostring(G.lightsOn))
+local W=module("Skies").weather local o={}for d=0,40 do local a,b,m for q=0,239 do local mist,_,rain,wet=W(d,q/10)if wet>0 and not a then a=q/10 end if wet>0 then b=q/10 end if mist>.3 then m=true end end if a or m then o[#o+1]=d..(m and " mist"or "")..(a and string.format(" rain %.1f-%.1f",a,b)or "")end end report("weather of 41 days",table.concat(o,"; "))
+for d=1,40 do local at for q=0,239 do local _,_,rain=W(d,q/10)if rain>.9 then at=q/10 break end end if at then light.weatherDay=d workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-at*60)applyDay(true)show(v.x,v.z,true)frames(30)
+local rain=workspace:FindFirstChild("NYDRain")report("rain at",at,"wet",G.wet,"drops a second",rain and rain:FindFirstChildOfClass("ParticleEmitter").Rate)break end end light.weatherDay=nil
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay()frames(20)
+end)
+guard("foot",function()
+local ORDER=module("Arms").ORDER
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
+local ch=player.Character
+if not ch then report("no character: foot skipped")return end
+ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
+report("on foot",street.on)
+local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
+local shots={}
+for _,k in ipairs(ORDER)do
+H.profile[me].owned[k]=true
+local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
+local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
+if tool then
+for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
+tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
+armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
+street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
+else note("no tool "..k)end
+end
+report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
+for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
+player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
+player:SetAttribute("OnFoot",false)frames(10)
+report("back in the car",street.on)
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
