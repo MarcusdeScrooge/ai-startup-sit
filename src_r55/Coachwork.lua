@@ -603,7 +603,9 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
     end
     function rig:pose(cf,pitch,roll,steer,spin,bob)
         local v=self.state
-        local frame=cf*C(0,bob,0)*A(pitch,0,roll)
+        local air=self.air -- R57: active suspension: height, pitch, roll of the body, the wheels off the ground
+        local frame=cf*C(0,bob+(self.low or 0)+(air and air[1] or 0),0)*A(pitch+(air and air[2] or 0),0,roll+(air and air[3] or 0))
+        local up=air and air[4] or 0
         if v then
             local c=v.corners
             local drop=v.limp>0 and .185*math.min(2,v.limp) or 0
@@ -637,7 +639,7 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
                 local toe=r.side*bent*.464+(r.z<0 and -steer or 0)
                 local z=r.z+(r.z<0 and 1 or -1)*bent*.774
                 local shimmy=bent*.094*sin(spin)
-                r.model:PivotTo(cf*C((s.track-bent*.315)*r.side,s.rad+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)*A(-spin,0,0))
+                r.model:PivotTo(cf*C((s.track-bent*.315)*r.side,s.rad+up+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)*A(-spin,0,0))
             end
         end
         return frame

@@ -122,3 +122,12 @@ Provenance note (R50): part names inside three source files point to other games
 Перед загрузкой каждая текстура просмотрена глазами (tools/texcheck.py): без водяных знаков, ссылок, марок и лиц. Картина art1, экран телевизора — собственные.
 Формы машин GRANGE ROVEN, DORRIS-DOYCE и LAMBERTI повторяют реальные автомобили (без марок и надписей): перед широким запуском это риск, который решает владелец.
 Музыка: библиотека Roblox, разрешённая для всех игр (номера треков — r41/Radio.lua).
+
+## R57: executive cars and the workshop (all CC BY 4.0 on Sketchfab; makers' marks, lettering, plates and generic chassis parts removed, own emblems and names added)
+
+- "Mersedes- Benz Maybach GLS 600" by BlackSnow02 — https://sketchfab.com/3d-models/34c4687ba8204efaa7551afea9f5689f (MERZEN MAYWALD GL 600)
+- "Mercedes- Benz AMG GT 4- Door Coupe (X290)" by ZapupaNekra — https://sketchfab.com/3d-models/fe00234b5af84539ade55c31ca6639e3 (MERZEN HAI GT 63)
+- "Mersedes-Benz s65 w222" by BlackSnow02 — https://sketchfab.com/3d-models/f42d9d13b0404b5b9a2302a4c590a94d (MERZEN SONDER 65)
+- "Mersedes-Benz S-class W140" by BlackSnow02 — https://sketchfab.com/3d-models/ad9650076f4c491eb90d65ccb1378b9a (MERZEN KABAN 600)
+- "Toyota Supra MK5 A90" by lbrtwlk — https://sketchfab.com/3d-models/30528ef37af844919074498f979b9515 (TOYAMA SUPREMA 3.0)
+- Carbon textures, the sound of the air suspension and the five cabins are our own work (tools: works/carbon.py, tools_cabin).

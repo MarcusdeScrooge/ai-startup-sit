@@ -1,0 +1,398 @@
+-- R57 (Claude): the workshop in the car park and the air suspension.
+-- One list of upgrades for server and device: finish, carbon on bonnet, boot lid and lower trim, black chrome, rims, calipers,
+-- tinted glass, ride height, active suspension. Every step was chosen so that no combination spoils a car: no neon, no wings,
+-- no stickers. Bought steps stay bought: they can be put on and taken off for free. Saved in pr.life.mods, shown to everybody
+-- through the player's attribute "Mods"; the hopping of the suspension through "Hop".
+local Works={}
+local sin,cos,pi,abs,max,min=math.sin,math.cos,math.pi,math.abs,math.max,math.min
+Works.FORGED="rbxassetid://78788706059130" Works.TWILL="rbxassetid://86080358433627" Works.AIR="rbxassetid://106987916868964"
+Works.SLOTS={
+    {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000}}},
+    {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
+    {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
+    {id="trim",name="СПЛИТТЕР И ДИФФУЗОР",note="Чёрный пластик бамперов меняется на карбон",view=-.55,carbon=true,opts={{"ЗАВОДСКОЙ",0},{"КАРБОН",9000},{"КОВАНЫЙ КАРБОН",16000}}},
+    {id="chrome",name="ХРОМ",note="Решётка, эмблемы, рамки окон",view=-.6,opts={{"ЗАВОДСКОЙ",0},{"ЧЁРНЫЙ ГЛЯНЕЦ",5000},{"ТЁМНЫЙ ХРОМ",6500}}},
+    {id="rims",name="ДИСКИ",note="Форма остаётся заводской, меняется цвет",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"ЧЁРНЫЕ",4000},{"ГРАФИТ",4000},{"БРОНЗА",5500},{"СЕРЕБРО",4000}}},
+    {id="cal",name="СУППОРТЫ",note="Видны за спицами",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"КРАСНЫЕ",2500},{"ЖЁЛТЫЕ",2500},{"СИНИЕ",2500},{"ЧЁРНЫЕ",2500}}},
+    {id="glass",name="СТЁКЛА",note="Из салона видно как раньше",view=-1.1,opts={{"ЗАВОДСКИЕ",0},{"ЛЁГКАЯ ТОНИРОВКА",1500},{"СРЕДНЯЯ",2500},{"ТЁМНАЯ",4000}}},
+    {id="low",name="ПОСАДКА",note="Только внешний вид, управление не меняется",view=-1.57,opts={{"ЗАВОДСКАЯ",0},{"НИЖЕ НА 2 СМ",3000},{"НИЖЕ НА 4 СМ",5500}}},
+    {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
+}
+local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s end
+Works.slot=bySlot
+-- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
+local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
+    boot={maywald=true,hai=true,sonder=true,suprema=true,vantor=true,torvane=true,miravo=true}}
+local PLAIN={ironvale=true,valor=true,kaban=true} -- classics keep their metal
+-- which meshes of a wheel are the rim and which the brake caliper (measured on the models; names carry the colour)
+Works.WHEELS={
+ civic={rim={["cccccc"]=true}},
+ e46={rim={["a19e82"]=true,["727272"]=true},cal={["0f0f0f"]=true}},
+ challenger={rim={["5d5d5d"]=true},cal={["550000"]=true}},
+ porsche911={rim={["6d6d6d"]=true}},
+ gclass={rim={["cccccc"]=true,["040404"]=true},cal={["ff0000"]=true,["060606"]=true}},
+ wraith={rim={["0c0c0c"]=true}},
+ coupe={rim={["9ba5ad"]=true}},
+ iron={rim={["6f7174"]=true}},
+ vantor={rim={["0f0f0f"]=true,["151515"]=true},cal={["111111"]=true}},
+ kaveria={rim={["4d5156"]=true,["8d9196"]=true},cal={["1d3f8f"]=true}},
+ regent={rim={["45474b"]=true}},
+ spectra={rim={["2d2524"]=true}},
+ aervelto={rim={["737f8d"]=true,["040506"]=true,["0d1117"]=true}},
+ serafina={rim={["3b3b3b"]=true,["000000"]=true},cal={["6c0000"]=true}},
+ valor={rim={["dadbd6"]=true},cal={["333334"]=true}},
+ torvane={rim={["141417"]=true,["a1846c"]=true}},
+ saba={rim={["545353"]=true,["9ea0a8"]=true}},
+ phoenix={rim={["9ea0a8"]=true}},
+ asti={rim={["545252"]=true,["9ea0a8"]=true}},
+ tozzo={rim={["9ea0a8"]=true}},
+ kirir={rim={["9ea0a8"]=true}},
+ rod={rim={["484545"]=true}},
+ canyon={rim={["9ea0a8"]=true}},
+ zhiga={rim={["c9ccd0"]=true}},
+ maywald={rim={["c9ccd0"]=true},cal={["1b1c1f"]=true}},
+ hai={rim={["2a2c30"]=true}},
+ sonder={rim={["a9adb3"]=true},cal={["8e1512"]=true}},
+ kaban={rim={["b9bdc3"]=true}},
+ suprema={rim={["4d5156"]=true,["2a2d32"]=true},cal={["a01412"]=true}},
+}
+function Works.fits(m,slot)
+    if not m or m.hidden or m.street then return false end
+    local s=bySlot[slot]
+    if not s then return false end
+    if CARBON[slot] then return CARBON[slot][m.id]==true end
+    if s.carbon then return not PLAIN[m.id] end
+    if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
+    if slot=="air" then return m.air~=true and m.class==3 end
+    return true
+end
+function Works.price(m,slot,opt)
+    local s=bySlot[slot]
+    local o=s and s.opts[opt]
+    if not o then return nil end
+    if o[2]==0 then return 0 end
+    local k=slot=="air" and 1 or math.clamp((m.price or 0)/120000,.35,2.5)
+    return math.max(500,math.floor(o[2]*k/100+.5)*100)
+end
+function Works.has(m,mods) return m~=nil and (m.air==true or mods~=nil and mods.air==2) end
+-- ===================================================================== suspension: height of the body, pitch, roll; wheels leave the ground a little
+Works.MODES={"ПРЫГАЕТ","ТАНЦУЕТ"}
+local STEPS={{0,1,0},{0,-1,0},{0,1,0},{0,-1,0},{1,0,0},{1,0,0},{0,0,1},{0,0,-1},{0,0,1},{0,0,-1},{.5,1,0},{1.15,0,0}}
+function Works.pose(mode,t,power)
+    power=power or 1
+    if mode==1 then
+        local T=.74
+        local p=(t/T)%1
+        local y=p<.64 and .66*sin(pi*p/.64)^.85 or -.11*sin(pi*(p-.64)/.36)
+        return y*power,.018*sin(2*pi*p)*power,0,max(0,y-.46)*power,math.floor(t/T)
+    end
+    local T=.44
+    local n=math.floor(t/T)
+    local p=(t/T)%1
+    local s=STEPS[n%#STEPS+1]
+    local w=sin(pi*p)^.75
+    local y=(.62*s[1]+.27*abs(s[2])+.20*abs(s[3]))*w-.07*sin(pi*p*2)*(1-w)
+    return y*power,s[2]*.062*w*power,s[3]*.075*w*power,s[1]>1 and max(0,y-.46)*power or 0,n
+end
+-- ===================================================================== how a part looks
+local function strip(p) pcall(function() if p.TextureID~="" then p.TextureID="" end end) end
+local function carbon(G,p,opt)
+    strip(p)
+    local M=Enum.Material
+    p.Material=M.SmoothPlastic p.Transparency=0
+    if G.carbonVariants then p.Color=Color3.new(1,1,1) p.MaterialVariant=opt==3 and "NYDForged" or "NYDTwill" p.Reflectance=.1
+    else p.Color=opt==3 and Color3.fromRGB(38,40,44) or Color3.fromRGB(27,29,32) p.MaterialVariant="" p.Reflectance=.16 end
+end
+local RIM={nil,{18,19,22},{74,78,84},{150,108,62},{206,210,216}}
+local CAL={nil,{176,18,20},{224,170,18},{24,74,170},{20,21,24}}
+local TINT={nil,{.18,14,18,24},{.09,9,12,16},{.03,5,6,8}}
+local function rgb(t,i) return Color3.fromRGB(t[i or 1],t[(i or 1)+1],t[(i or 1)+2]) end
+function Works.dress(G,p,e,m,asset)
+    if not m then return end
+    local cat,M=e.cat,Enum.Material
+    if e.kind=="wheel" then
+        if cat~="M" then return end
+        local roles=Works.WHEELS[asset]
+        local hex=p.Name:match("_(%x%x%x%x%x%x)")
+        if not roles or not hex then return end
+        local c=roles.rim[hex] and RIM[m.rims or 1] or roles.cal and roles.cal[hex] and CAL[m.cal or 1]
+        if not c then return end
+        strip(p) p.Color=rgb(c)
+        if roles.rim[hex] then p.Material=M.Metal if G.carVariants then p.MaterialVariant="NYDRim" end p.Reflectance=m.rims==2 and .06 or .04
+        else p.Material=M.SmoothPlastic p.MaterialVariant="" p.Reflectance=.1 end
+    elseif cat=="P" then
+        if e.panel=="HD" and (m.hood or 1)>1 then carbon(G,p,m.hood) return end
+        if e.panel=="TK" and (m.boot or 1)>1 then carbon(G,p,m.boot) return end
+        local f=m.finish or 1
+        if f==2 then p.Reflectance=.3
+        elseif f==3 then p.MaterialVariant="" p.Material=M.SmoothPlastic p.Reflectance=.02 p.Color=p.Color:Lerp(Color3.new(0,0,0),.08)
+        elseif f==4 then p.Color=p.Color:Lerp(Color3.fromRGB(226,232,255),.13) p.Reflectance=.36 end
+    elseif cat=="K" then
+        if (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then carbon(G,p,m.trim) end
+    elseif cat=="C" and (m.chrome or 1)>1 then
+        strip(p) p.Material=M.Metal
+        p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or Color3.fromRGB(92,97,104)
+        if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant=G.carVariants and "NYDCarPaint" or "" p.Reflectance=.12 else p.Reflectance=.3 end
+    elseif cat=="G" and (m.glass or 1)>1 then
+        local t=TINT[m.glass]
+        strip(p) p.Transparency=t[1] p.Color=rgb(t,2)
+    end
+end
+function Works.lower(m) return m and -.1*((m.low or 1)-1) or 0 end
+-- ===================================================================== server: c = {life,byId,owns,Economy,touch,share,note,net,money}
+function Works.server(c)
+    local W={}
+    local function shelf(p,id,make)
+        local l=c.life(p)
+        if not l then return end
+        if type(l.mods)~="table" then if not make then return end l.mods={} end
+        if type(l.mods[id])~="table" then if not make then return end l.mods[id]={} end
+        local q=l.mods[id]
+        q.on=type(q.on)=="table" and q.on or {} q.own=type(q.own)=="table" and q.own or {}
+        return q
+    end
+    -- what the devices are told: only steps that differ from the factory and that the car can carry
+    function W.list(p)
+        local l,out=c.life(p),{}
+        if l and type(l.mods)=="table" then
+            for id,q in pairs(l.mods) do
+                local _,m=c.byId(id)
+                if m and type(q)=="table" and type(q.on)=="table" then
+                    local t
+                    for slot,opt in pairs(q.on) do
+                        if type(opt)=="number" and opt>1 and Works.fits(m,slot) and bySlot[slot].opts[opt] then t=t or {} t[slot]=opt end
+                    end
+                    out[id]=t
+                end
+            end
+        end
+        return out
+    end
+    function W.fit(p,id,slot,opt)
+        local _,m=c.byId(id)
+        if not m or type(slot)~="string" or type(opt)~="number" or opt%1~=0 or not c.owns(p,id) then return end
+        if type(p:GetAttribute("Studio"))~="string" or not Works.fits(m,slot) then return end
+        local price=Works.price(m,slot,opt)
+        if not price then return end
+        local q=shelf(p,id,true)
+        if not q then return end
+        local key=slot..":"..opt
+        if price>0 and not q.own[key] then
+            if not c.Economy.spend(p,price,"workshop") then c.net:FireClient(p,"works","cash",slot,opt) return end
+            q.own[key]=true
+        end
+        q.on[slot]=opt>1 and opt or nil
+        c.touch(p) c.share(p)
+        c.net:FireClient(p,"works","done",slot,opt)
+    end
+    function W.owned(p,id) -- for the panel: which steps are paid
+        local q=shelf(p,id)
+        local out={}
+        for k,v in pairs(q and q.own or {}) do if v==true and type(k)=="string" then out[#out+1]=k end end
+        c.net:FireClient(p,"works","owned",id,out)
+    end
+    function W.hop(p,mode)
+        local l=c.life(p)
+        local id=l and l.car or "kanzo"
+        local _,m=c.byId(id)
+        local all=W.list(p)
+        if mode~=1 and mode~=2 or not c.owns(p,id) or not Works.has(m,all[id]) or p:GetAttribute("OnFoot") then mode=0 end
+        if (p:GetAttribute("Hop") or 0)~=mode then p:SetAttribute("HopAt",workspace:GetServerTimeNow()) p:SetAttribute("Hop",mode) end
+    end
+    return W
+end
+-- ===================================================================== device: c = {G,ui,player,net,Motors,now,money}
+function Works.client(c)
+    local G,ui,player,net,Motors=c.G,c.ui,c.player,c.net,c.Motors
+    local Http=game:GetService("HttpService")
+    local K={open=false}
+    local memo,made={},{}
+    -- look of any player's car, decoded once per change
+    function K.of(who,id)
+        local raw=who and who:GetAttribute("Mods")
+        if type(raw)~="string" or raw=="" then return nil end
+        if memo[who]~=raw then
+            memo[who]=raw
+            local ok,t=pcall(function() return Http:JSONDecode(raw) end)
+            made[who]=ok and type(t)=="table" and t or {}
+        end
+        local t=made[who][id]
+        return type(t)=="table" and t or nil
+    end
+    game:GetService("Players").PlayerRemoving:Connect(function(p) memo[p]=nil made[p]=nil end)
+    function K.mine(id) return K.of(player,id) end
+    -- ---------- hopping of the own car
+    local hop={mode=0,t0=0,power=0,beat=-1}
+    K.hop=hop
+    local air
+    local function sound(vol)
+        if not air then
+            air=Instance.new("Sound") air.Name="Air suspension" air.SoundId=Works.AIR air.Parent=game:GetService("SoundService")
+        end
+        if c.muted() then return end
+        air.Volume=vol air.PlaybackSpeed=.92+math.random()*.2 air.TimePosition=0 air:Play()
+    end
+    function K.can(m) return Works.has(m,K.mine(m.id)) end
+    function K.cycle(m,speed)
+        if not K.can(m) then return end
+        if hop.mode==0 and abs(speed or 0)>36 then ui:message("ПОДВЕСКА ПРЫГАЕТ НА МЕСТЕ И ДО 35 КМ/Ч",2.2,c.now()) return end
+        K.set((hop.mode+1)%3)
+        ui:message(hop.mode==0 and "ПОДВЕСКА   •   КАК ОБЫЧНО" or "ПОДВЕСКА   •   "..Works.MODES[hop.mode],1.6,c.now())
+    end
+    function K.set(mode,quiet)
+        if hop.mode==mode then return end
+        if mode>0 then hop.t0=os.clock() hop.beat=-1 end
+        hop.last=mode>0 and mode or hop.last
+        hop.mode=mode
+        if not quiet then net:FireServer("hop",mode) end
+    end
+    -- every frame: offsets for rig:pose, or nil when the car stands still on its springs
+    function K.frame(m,speed,dt,showroom)
+        if hop.mode>0 and not showroom and (not K.can(m) or abs(speed)>46) then K.set(0) end
+        hop.power+=((hop.mode>0 and 1 or 0)-hop.power)*min(1,dt*(hop.mode>0 and 6 or 5))
+        if hop.power<.012 then hop.power=0 hop.air=nil return nil end
+        local y,pitch,roll,up,beat=Works.pose(hop.mode>0 and hop.mode or hop.last or 1,os.clock()-hop.t0,hop.power)
+        if beat~=hop.beat and hop.mode>0 then hop.beat=beat sound(showroom and .22 or .34) end
+        local a=hop.air or {}
+        a[1],a[2],a[3],a[4]=y,pitch,roll,up
+        hop.air=a
+        return a
+    end
+    -- the same for the cars of other players
+    local Players=game:GetService("Players")
+    function K.other(uid)
+        local p=Players:GetPlayerByUserId(uid)
+        local mode=p and p:GetAttribute("Hop") or 0
+        if mode~=1 and mode~=2 then return nil end
+        local y,pitch,roll,up=Works.pose(mode,max(0,workspace:GetServerTimeNow()-(p:GetAttribute("HopAt") or 0)),1)
+        return y,pitch,roll,up
+    end
+    -- ---------- the panel in the studio, in place of the menu
+    local menu=ui.menuFrame
+    if not menu then return K end
+    local bold,heavy=Enum.Font.GothamBold,Enum.Font.GothamBlack
+    local ink,line,paper,dim,ice=Color3.fromRGB(9,13,19),Color3.fromRGB(42,49,60),Color3.fromRGB(245,250,252),Color3.fromRGB(171,189,205),Color3.fromRGB(255,174,84)
+    local panel=Instance.new("Frame") panel.Name="Workshop" panel.BackgroundTransparency=1 panel.Size=UDim2.fromOffset(402,567) panel.Visible=false panel.Parent=menu
+    local function box(class,parent,x,y,w,h,color,alpha,round)
+        local f=Instance.new(class) f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h) f.BackgroundColor3=color or ink f.BackgroundTransparency=alpha or 0 f.Parent=parent
+        if round then local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,round) r.Parent=f end
+        return f
+    end
+    local function text(class,parent,x,y,w,h,msg,size,color,align,font,bg,alpha,round)
+        local t=box(class,parent,x,y,w,h,bg or ink,alpha or 1,round)
+        t.Font=font or bold t.Text=msg t.TextSize=size t.TextColor3=color or paper t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd
+        if class=="TextButton" then t.Selectable=false t.AutoButtonColor=true end
+        return t
+    end
+    local mid=Enum.TextXAlignment.Center
+    text("TextLabel",panel,0,44,402,22,"МАСТЕРСКАЯ",14,ice)
+    local carName=text("TextLabel",panel,0,62,402,34,"",25,paper,nil,heavy)
+    local prev=text("TextButton",panel,0,106,60,58,"‹",34,paper,mid,heavy,line,.06,12)
+    local nextB=text("TextButton",panel,337,106,60,58,"›",34,paper,mid,heavy,line,.06,12)
+    local head=text("TextLabel",panel,66,108,265,30,"",18,paper,mid,heavy)
+    local count=text("TextLabel",panel,66,138,265,20,"",12,dim,mid)
+    local note=text("TextLabel",panel,0,170,397,20,"",12,dim)
+    local rows={}
+    for i=1,5 do
+        local b=text("TextButton",panel,0,196+(i-1)*54,397,48,"",15,paper,nil,bold,line,.12,12)
+        local sw=box("ImageLabel",b,10,9,30,30,line,0,8)
+        local name=text("TextLabel",b,52,0,200,48,"",15,paper)
+        local tag=text("TextLabel",b,252,0,133,48,"",14,dim,Enum.TextXAlignment.Right)
+        local edge=Instance.new("UIStroke") edge.Thickness=2 edge.Color=ice edge.Enabled=false edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border edge.Parent=b
+        rows[i]={b=b,sw=sw,name=name,tag=tag,edge=edge}
+    end
+    local buy=text("TextButton",panel,130,478,267,58,"",18,ink,mid,heavy,ice,0,12)
+    local back=text("TextButton",panel,0,478,122,58,"НАЗАД",15,paper,mid,bold,line,.06,12)
+    local cash=text("TextLabel",panel,0,541,397,22,"",13,dim)
+    local m,slots,at,pick,paid,hidden,waiting
+    local function on(slot) local t=K.mine(m.id) return t and t[slot] or 1 end
+    local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+    local SW={
+        finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210}},chrome={{214,218,224},{18,19,22},{92,97,104}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216}},
+        cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
+    local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
+    local function preview() -- the car shows the step under the finger before it is paid
+        local s=slots[at]
+        local t={} for k,v in pairs(K.mine(m.id) or {}) do t[k]=v end
+        t[s.id]=pick>1 and pick or nil
+        G.mods=t
+        c.respawn()
+        if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
+    end
+    local function draw()
+        local s=slots[at]
+        carName.Text=(m.title or m.name).." "..m.series
+        head.Text=s.name count.Text=at.." / "..#slots note.Text=s.note
+        local cur=on(s.id)
+        for i,r in ipairs(rows) do
+            local o=s.opts[i]
+            r.b.Visible=o~=nil
+            if o then
+                r.name.Text=o[1]
+                r.tag.Text=i==cur and "УСТАНОВЛЕНО" or owns(s.id,i) and (o[2]==0 and "" or "ВАШЕ") or money(Works.price(m,s.id,i))
+                r.tag.TextColor3=i==cur and ice or dim
+                r.edge.Enabled=i==pick
+                local q=SW[s.id] and SW[s.id][i]
+                r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
+                r.sw.Visible=q~=nil or s.carbon==true
+                r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
+                r.name.Position=UDim2.fromOffset(r.sw.Visible and 52 or 16,0)
+            end
+        end
+        local price=Works.price(m,s.id,pick)
+        local have=player:GetAttribute("Cash")
+        local short=not owns(s.id,pick) and type(have)=="number" and have<price
+        buy.Text=waiting and "..." or pick==cur and "УСТАНОВЛЕНО" or owns(s.id,pick) and "ПОСТАВИТЬ" or short and "НЕ ХВАТАЕТ  "..money(price-have) or "КУПИТЬ  "..money(price)
+        buy.BackgroundColor3=(pick==cur or short) and line or ice buy.TextColor3=(pick==cur or short) and dim or ink
+        cash.Text=type(have)=="number" and "У ВАС  "..money(have).."   •   купленное меняйте бесплатно" or "Купленное меняйте бесплатно"
+    end
+    local function go(i)
+        at=(i-1)%#slots+1 pick=on(slots[at].id) waiting=nil
+        preview() draw() c.look(slots[at].view,slots[at].high)
+    end
+    for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i waiting=nil preview() draw() end) end
+    prev.Activated:Connect(function() if K.open then go(at-1) end end)
+    nextB.Activated:Connect(function() if K.open then go(at+1) end end)
+    buy.Activated:Connect(function()
+        if not K.open or waiting then return end
+        local s=slots[at]
+        if pick==on(s.id) then return end
+        local token={} waiting=token
+        net:FireServer("mod",m.id,s.id,pick)
+        task.delay(4,function() if waiting==token then waiting=nil if K.open then draw() end end end)
+        draw()
+    end)
+    function K.show(motor)
+        if K.open or not motor then return end
+        local list={}
+        for _,s in ipairs(Works.SLOTS) do if Works.fits(motor,s.id) then list[#list+1]=s end end
+        if #list==0 then return end
+        K.open=true m=motor slots=list paid={} hidden={}
+        for _,f in ipairs(menu:GetChildren()) do if f:IsA("GuiObject") and f~=panel and f.Visible and f.Position.Y.Offset>30 then hidden[f]=true f.Visible=false end end
+        panel.Visible=true
+        net:FireServer("modlist",m.id)
+        go(1)
+    end
+    function K.close(silent)
+        if not K.open then return end
+        K.open=false waiting=nil panel.Visible=false
+        for f in pairs(hidden) do f.Visible=true end
+        K.set(0,true)
+        G.mods=K.mine(m.id)
+        if not silent then c.respawn() c.look(nil) end
+    end
+    back.Activated:Connect(function() K.close() end)
+    K.test={slots=function() return slots end,go=go,slot=function(id) for i,s in ipairs(slots) do if s.id==id then go(i) end end end,pick=function(i) pick=i preview() draw() end,
+        buy=function() local s=slots[at] net:FireServer("mod",m.id,s.id,pick) end}
+    net.OnClientEvent:Connect(function(op,what,a,b)
+        if op~="works" then return end
+        if what=="owned" then
+            if K.open and a==m.id and type(b)=="table" then for _,k in ipairs(b) do paid[k]=true end draw() end
+        elseif what=="done" then
+            if K.open then paid[a..":"..b]=true waiting=nil c.chime() task.defer(function() if K.open then draw() end end) end
+        elseif what=="cash" then waiting=nil ui:message("НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) if K.open then draw() end end
+    end)
+    for _,n in ipairs({"Mods","Cash"}) do player:GetAttributeChangedSignal(n):Connect(function() if K.open then draw() end end) end
+    return K
+end
+return Works

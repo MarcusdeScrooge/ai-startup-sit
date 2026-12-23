@@ -13,7 +13,7 @@ local STYLES={0,17,2,20,12,28,23,15,4,22,10,16,19,2,25,11,27,3,18,14,15,21,1,13,
 local LIGHT={0,2,12,17,15,22,20,10,25} -- weak phones: fewer different bodies, less memory
 local LIVERY={[26]=0xF4F4F0,[28]=0xEDEDE8}
 local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
-local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3"}
+local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
     if G.trafficModel3 and id~=8 and id~=9 and (G.quality or 2)>=2 then
@@ -792,10 +792,14 @@ function Flow.new(G,R,parent,net,userId)
                 -- R55: nine positions a second are not enough at 250 km/h: between two messages the car goes on at its own speed
                 local ahead=math.clamp(self.time-a.stamp,0,.3)
                 local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*A(math.atan(a.grade),0,0)
+                local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
+                local worn=owner and owner:GetAttribute("Mods")
+                if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
                 if not a.obj then
+                    a.worn=worn
                     -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
                     local M3=G.motors and G.motors[a.kind]
-                    a.obj=(G.trafficModel3 and M3 and M3.asset and (G.trafficModel3(M3.asset.."_v3",a.color) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
+                    a.obj=(G.trafficModel3 and M3 and M3.asset and (G.trafficModel3(M3.asset.."_v3",a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
                     if a.damage>0 then
                         local d=a.damage
                         local zones={}
@@ -813,7 +817,13 @@ function Flow.new(G,R,parent,net,userId)
                     a.last=goal
                 end
                 a.last=a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
-                a.obj:PivotTo(a.last)
+                local y,pitch,roll,up if owner then y,pitch,roll,up=G.works.other(uid) end
+                if y then
+                    G.wheelGround(a.obj,a.last*C(0,up,0)) a.obj:PivotTo(a.last*C(0,y,0)*A(pitch,0,roll)) a.hops=true
+                else
+                    if a.hops then a.hops=nil G.wheelGround(a.obj,nil) end
+                    a.obj:PivotTo(a.last)
+                end
             end
         end
         if G.rollWheels and not garage then G.rollWheels(v.x,v.z,dt) end

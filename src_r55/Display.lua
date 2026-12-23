@@ -96,13 +96,13 @@ function UI.create(G,player,input,R,palette,action)
         chip.TextSize=12 chips[i]=chip
     end
     label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
-    label(menu,1,408,250,20,"ДИСКИ И ВИД",13,sub)
-    local rimBtn=btn(menu,0,434,127,43,"","rims",14,glass)
-    local stage=btn(menu,135,434,127,43,"","bay",14,glass)
+    label(menu,1,408,397,20,"КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА",13,sub)
+    local rimBtn=btn(menu,0,434,262,43,"МАСТЕРСКАЯ   ›","works",15,ice,dark)
+    local stage=btn(menu,236,558,161,46,"","bay",14,glass)
     btn(menu,270,434,127,43,"МАСШТАБ","zoom",14,glass)
     startButton=btn(menu,0,494,397,56,"ВЫЕХАТЬ    →","start",21,ice,dark)
-    btn(menu,0,558,226,46,"В ПАРКИНГ","park",16,glass)
-    btn(menu,236,558,161,46,"КРАШ-ТЕСТ","test",15,glass)
+    btn(menu,0,558,110,46,"В ПАРКИНГ","park",13,glass)
+    btn(menu,118,558,110,46,"КРАШ-ТЕСТ","test",13,glass)
     local options=frame(garage,0,0,375,43,dark,1)
     local time=btn(options,0,0,116,43,"УТРО","clock",14)
     time.AutoButtonColor=false
@@ -136,6 +136,7 @@ function UI.create(G,player,input,R,palette,action)
     btn(controls,246,53,123,39,"♪  МУЗЫКА","music",14,ice,dark)
     local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
     btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
+    local hopBtn=btn(controls,0,99,239,39,"ПОДВЕСКА","hop",14,glass) hopBtn.Visible=false -- R57: only in a car that can do it
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center) zoneName.ZIndex=5
@@ -237,6 +238,8 @@ function UI.create(G,player,input,R,palette,action)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
+    function ui:hopButton(on,mode) if hopBtn.Visible~=on then hopBtn.Visible=on end local t=mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    ui.menuFrame=menu
     ui.clock=time
     ui.mapClock=mapClock
     local creditPanel
@@ -253,7 +256,7 @@ function UI.create(G,player,input,R,palette,action)
             "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk",
             "",
             "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
             "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4",
@@ -305,6 +308,7 @@ function UI.create(G,player,input,R,palette,action)
         note.Visible=not vert
         best.Position=U(W-602,vert and 219 or H-90)
         controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
+        hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
         head.Position=U((W-324)*.5,vert and 217 or 71)
         banner.Position=U((W-378)/2,vert and 290 or 147)
         map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
@@ -355,7 +359,7 @@ function UI.create(G,player,input,R,palette,action)
     end
     function ui:select(s,id,paint,route,timed,sky,flow,mix,record)
         stage.Text=G.studio and "НА УЛИЦУ" or "В СТУДИЮ"
-        rimBtn.Text=({"ЗАВОДСКИЕ","БРОНЗА","СЕРЕБРО"})[G.rims or 1]
+        rimBtn.Text=s.asset and "МАСТЕРСКАЯ   ›" or ""
         compare.Text=G.compare and "СБРОСИТЬ" or "СРАВНИТЬ"
         against.Text=G.compare and string.format("К %s     %+d км/ч     %+.1f с до 100     %+d%% сцепл.",G.compare.series,s.top-G.compare.top,106/(s.accel-6)-106/(G.compare.accel-6),math.floor((s.grip-G.compare.grip)*80)) or ""
         title.Text=(s.title or s.name).." "..s.series

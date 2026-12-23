@@ -22,6 +22,18 @@ do
   local function status(name) local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
     report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z)) end
   local function shown_() local n,l=0,{} if G.estate then for k,s in pairs(G.estate.shown) do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l) return n,table.concat(l," ") end
+  local function shooter()
+    local HS=REAL:GetService("HttpService") _G.NYDINSET=58 local pics={}
+    local function hx(c) return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5)) end
+    local function grad(g) if not g then return nil end local k={} for _,p in ipairs(g.Transparency.Keypoints) do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value} end return {g.Rotation,k} end
+    local function node(c,dy) local n={} local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
+      n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset-(dy or 0)} n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset} n.a={c.AnchorPoint.X,c.AnchorPoint.Y} n.r=c.Rotation n.b=hx(c.BackgroundColor3) n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
+      if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset} end if st then if not (st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and (c:IsA("TextLabel") or c:IsA("TextButton"))) then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))} end end n.g=grad(c:FindFirstChildOfClass("UIGradient")) if c.ClipsDescendants then n.q=1 end
+      if c:IsA("ViewportFrame") then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren()) do if q:IsA("BasePart") then z=math.max(z,q.Size.Magnitude) end end end
+      if (c:IsA("TextLabel") or c:IsA("TextButton")) and c.Text~="" then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name} end
+      local ch_={} for _,q in ipairs(c:GetChildren()) do if q:IsA("GuiObject") and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame") and c.CanvasPosition.Y or 0) end end if #ch_>0 then n.h=ch_ end return n end
+    local function shot(name,only_) for _,g in ipairs(pg:GetChildren()) do if g:IsA("ScreenGui") and g.Enabled and (not only_ or g.Name=="NYDPhone") then local l={} for _,q in ipairs(g:GetChildren()) do if q:IsA("GuiObject") and q.Visible then l[#l+1]=node(q) end end if #l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58}) pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name) task.wait(.1) end
+    return shot,pics end
   guard("home",function()
     VIEW=Vector2.new(844,390) wait_(2)
     local t0=os.clock() while not workspace:FindFirstChild("NYDHall_house") and os.clock()-t0<40 do wait_(.5) end
@@ -526,18 +538,52 @@ do
     -- cost of one frame of the phone and of the server's pulse
     Q.car(Vector3.new(R.origin-640,0,2225)) wait_(1) local t=os.clock() for i=1,600 do K.tick(1/60,v) end report(string.format("phone tick %.4f ms",(os.clock()-t)/600*1000)) t=os.clock() for i=1,200 do Q.S.pulse(me) end report(string.format("server pulse %.4f ms per player",(os.clock()-t)/200*1000))
   end)
+  guard("works",function()
+    report("material variants",G.carVariants,G.carbonVariants) do local MS=REAL:GetService("MaterialService") local l={} for _,q in ipairs(MS:GetChildren()) do l[#l+1]=q.Name end report("in the service",table.concat(l," ")) for _,k in ipairs({"ColorMap","MetalnessMap","RoughnessMap","StudsPerTile","BaseMaterial"}) do local ok,e=pcall(function() local q=Instance.new("MaterialVariant") if k=="BaseMaterial" then q[k]=Enum.Material.Metal elseif k=="StudsPerTile" then q[k]=3 else q[k]="rbxassetid://78788706059130" end q.Parent=MS end) report("  ",k,ok,e) end end
+    -- R57: the workshop of the car park: money, saving, look of the parts, free swapping, wrong orders; then the hopping car in the street
+    VIEW=Vector2.new(844,390) wait_(2) local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.5) end
+    local Works=module("Works") local W=G.works local pr=H.profile[me] pr.cash=400000 for _,id in ipairs({"maywald","hai","sonder","kaban","suprema"}) do pr.owned[id]=true end player:SetAttribute("Cash",400000) player:SetAttribute("Owned",'["kanzo","maywald","hai","sonder","kaban","suprema"]')
+    G.estateNet:FireServer("modlist","maywald") G.estateNet:FireServer("mod","maywald","hood",3) wait_(1) report("outside the studio nothing is sold",pr.cash==400000,player:GetAttribute("Mods"))
+    local function variants() local n={} for _,k in ipairs(rig.skin.parts) do local q=k.part.MaterialVariant if q=="NYDForged" or q=="NYDTwill" then local z=q..":"..tostring(k.e.panel) n[z]=(n[z] or 0)+1 end end local l={} for k,x in pairs(n) do l[#l+1]=k.."="..x end table.sort(l) return table.concat(l," ") end
+    local go=press("паркинг") or press("Паркинг") if go then go() end wait_(2)
+    for _,id in ipairs({"hai","maywald","kaban","sonder","suprema"}) do
+      G.estateNet:FireServer("tune",id) wait_(1.6) report(id,"studio",garage,"kit",rig.kit and rig.kit.name,"slots") command("works") frames(3)
+      local T=W.test local names={} for _,x in ipairs(T.slots()) do names[#names+1]=x.id..":"..table.concat((function() local q={} for i=1,#x.opts do q[i]=Works.price(spec,x.id,i) end return q end)(),"/") end report("  ",W.open,table.concat(names,"  "))
+      for i,x in ipairs(T.slots()) do T.go(i) for o=1,#x.opts do T.pick(o) frames(2) end end
+      if id=="hai" or id=="maywald" then
+        local c0=pr.cash T.slot("hood") T.pick(3) frames(2) report("   preview hood",variants()) T.buy() wait_(.8) report("   bought hood",c0-pr.cash,player:GetAttribute("Mods"))
+        T.slot("trim") T.pick(2) T.buy() wait_(.8) report("   trim",variants()) T.slot("chrome") T.pick(2) T.buy() wait_(.8) T.slot("rims") T.pick(4) T.buy() wait_(.8) T.slot("low") T.pick(3) T.buy() wait_(.8)
+        local c1=pr.cash T.slot("hood") T.pick(1) T.buy() wait_(.8) report("   taken off for free",c1==pr.cash,variants()) T.pick(3) T.buy() wait_(.8) report("   put back for free",c1==pr.cash,variants(),"low",rig.low)
+        pr.cash=10 player:SetAttribute("Cash",10) T.slot("finish") T.pick(4) T.buy() wait_(.8) report("   no money: nothing",pr.cash==10,(player:GetAttribute("Mods"):find("finish"))==nil) pr.cash=300000 player:SetAttribute("Cash",300000)
+      end
+      if id=="sonder" then T.slot("air") T.pick(2) frames(20) report("   active suspension shown in the studio",rig.air~=nil,W.hop.mode) T.buy() wait_(.8) end
+      W.close() frames(4) report("   closed",W.open,"menu back",ui.menuFrame:FindFirstChild("works").Visible,"hop",W.hop.mode)
+      command("park") wait_(1.6)
+    end
+    local before=player:GetAttribute("Mods") G.estateNet:FireServer("tune","kaban") wait_(1.5)
+    for _,x in ipairs({{"kaban","hood",3},{"kaban","air",2},{"kaban","rims",99},{"kaban","rims",1.5},{"kaban","rims","2"},{"spectra","rims",2},{"kaban","nothing",2},{5,5,5},{"kaban",{},2}}) do G.estateNet:FireServer("mod",x[1],x[2],x[3]) wait_(.6) end report("wrong orders change nothing",before==player:GetAttribute("Mods"),"cash",pr.cash)
+    command("park") wait_(1.5) report("cars in the park",shown_()) local with=0 for _,s in pairs(G.estate.shown) do for _,q in ipairs(s.m:GetChildren()) do if q:IsA("BasePart") and q.MaterialVariant=="NYDForged" then with+=1 end end end report("forged parts on the parked cars",with)
+    H.dirty[me]=true H.saveWallet(me) local d=dataStore("NYD_Wallet_1") report("saved",REAL:GetService("HttpService"):JSONEncode(d:GetAsync("u"..me.UserId).life.mods or {}))
+    G.estateNet:FireServer("drive","maywald") wait_(1.8) report("in the street",spec.id,variants(),"button",W.can(spec)) flow.enabled=false
+    for mode=1,2 do command("hop") local lo,hi,wl,wh,pi_,ro=1e9,-1e9,1e9,-1e9,0,0 for i=1,240 do frames(1) local b,w=rig.body.PrimaryPart.CFrame,rig.wheels[1].model:GetPivot().Y lo=math.min(lo,b.Y) hi=math.max(hi,b.Y) wl=math.min(wl,w) wh=math.max(wh,w) local x,_,z=b:ToOrientation() pi_=math.max(pi_,math.abs(x)) ro=math.max(ro,math.abs(z)) end wait_(.4)
+      report("mode",mode,"Hop",player:GetAttribute("Hop"),string.format("body %.2f wheels %.2f pitch %.1f roll %.1f",hi-lo,wh-wl,math.deg(pi_),math.deg(ro)),"crash",v.serial) end
+    v.speed=80 frames(20) wait_(.4) report("fast: calm again",W.hop.mode,rig.air==nil,player:GetAttribute("Hop")) v.speed=0 command("hop") frames(5) command("hop") frames(5) command("hop") frames(30) report("switched off",W.hop.mode,rig.air==nil)
+    G.estate.home() G.estate.home() wait_(1.8) status("home") G.estateNet:FireServer("drive","kanzo") wait_(1.6) report("plain car has no button",W.can(spec)==false) G.estateNet:FireServer("hop",1) wait_(.4) report("server says no",player:GetAttribute("Hop")) flow.enabled=true
+    -- a stranger's car with the same look, hopping
+    local m=G.trafficModel3("maywald_v3",0x101010,nil,W.mine("maywald")) m.Parent=workspace local at=CFrame.new(v.x+12,.055,v.z) local n=0 for _,q in ipairs(m:GetChildren()) do if q:IsA("BasePart") and q.MaterialVariant=="NYDForged" then n+=1 end end
+    local tyre for _,q in ipairs(m:GetChildren()) do if q.Name:find("WFLT") then tyre=q end end local a,b=1e9,-1e9 for i=1,60 do local y,p1,r1,up=Works.pose(1,i/30,1) G.wheelGround(m,at*CFrame.new(0,up,0)) m:PivotTo(at*CFrame.new(0,y,0)*CFrame.Angles(p1,0,r1)) G.rollWheels(v.x,v.z,1/30) a=math.min(a,tyre.Position.Y) b=math.max(b,tyre.Position.Y) if i%20==0 then task.wait() end end
+    report("other player's car: forged",n,string.format("tyre moves %.2f",b-a)) m:Destroy()
+  end)
+  guard("worksui",function()
+    wait_(2) local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.5) end local shot,pics=shooter() local pr=H.profile[me] pr.cash=93000 pr.owned.hai=true pr.owned.maywald=true player:SetAttribute("Cash",93000) player:SetAttribute("Owned",'["kanzo","hai","maywald"]')
+    local go=press("паркинг") or press("Паркинг") if go then go() end wait_(2) G.estateNet:FireServer("tune","hai") wait_(1.6)
+    for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}}) do VIEW=vw[2] frames(4) shot(vw[1].."_menu") command("works") frames(3) local T=G.works.test T.slot("hood") T.pick(3) frames(2) shot(vw[1].."_hood") T.slot("rims") T.pick(4) frames(2) shot(vw[1].."_rims") G.works.close() frames(2) end
+    G.estateNet:FireServer("drive","maywald") wait_(1.8) for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}}) do VIEW=vw[2] command("hop") frames(6) shot(vw[1].."_drive") end
+    _G.DUMP=table.concat(pics,"\n") report("pictures",#pics,#_G.DUMP)
+  end)
   guard("careerui",function()
     wait_(2) local Q=soulKit() local K,Car=Q.K,Q.Car local s=Q.book() local L=G.life L.taught=true
-    local HS=REAL:GetService("HttpService") _G.NYDINSET=58 local pics={}
-    local function hx(c) return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5)) end
-    local function grad(g) if not g then return nil end local k={} for _,p in ipairs(g.Transparency.Keypoints) do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value} end return {g.Rotation,k} end
-    local function node(c,dy) local n={} local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
-      n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset-(dy or 0)} n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset} n.a={c.AnchorPoint.X,c.AnchorPoint.Y} n.r=c.Rotation n.b=hx(c.BackgroundColor3) n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
-      if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset} end if st then if not (st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and (c:IsA("TextLabel") or c:IsA("TextButton"))) then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))} end end n.g=grad(c:FindFirstChildOfClass("UIGradient")) if c.ClipsDescendants then n.q=1 end
-      if c:IsA("ViewportFrame") then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren()) do if q:IsA("BasePart") then z=math.max(z,q.Size.Magnitude) end end end
-      if (c:IsA("TextLabel") or c:IsA("TextButton")) and c.Text~="" then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name} end
-      local ch_={} for _,q in ipairs(c:GetChildren()) do if q:IsA("GuiObject") and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame") and c.CanvasPosition.Y or 0) end end if #ch_>0 then n.h=ch_ end return n end
-    local function shot(name,only_) for _,g in ipairs(pg:GetChildren()) do if g:IsA("ScreenGui") and g.Enabled and (not only_ or g.Name=="NYDPhone") then local l={} for _,q in ipairs(g:GetChildren()) do if q:IsA("GuiObject") and q.Visible then l[#l+1]=node(q) end end if #l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58}) pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name) task.wait(.1) end
+    local shot,pics=shooter()
     s.xp=2210 s.days=3 s.stats={km=148,races=9,wins=4,chain=8640,radar=231} s.goal=nil H.profile[me].cash=93503 player:SetAttribute("Cash",93503) player:SetAttribute("Owned",'["kanzo","miravo","studio","loft"]') player:SetAttribute("Home","loft")
     for i,w in ipairs(Car.places) do if i%3==1 then s.finds[w[1]]=1 end end for i=1,7 do s.cards["c"..i]=1 end s.prog={7,1,2} s.paid={0,0,0} s.day=Car.day()
     s.log={"first:4:1","first:5:1","first:5:ok","first:6:1","first:6:late","first:7:1","first:8:1:dusk","first:8:2","r:cards5","r:jump"} Q.S.poke(me,true) wait_(1.2)
@@ -553,7 +599,7 @@ do
     end end
     _G.DUMP=table.concat(pics,"\n") report("pictures",#pics,#_G.DUMP)
   end)
-  if not PART or not (PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui) then -- the other tests start in a car in the street
+  if not PART or not (PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui) then -- the other tests start in a car in the street
     wait_(1) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false) player:SetAttribute("NoCar",false) player:SetAttribute("OnFoot",false) G.limbo=false wait_(.3) launch(false) frames(3)
   end
   guard("garage",function()

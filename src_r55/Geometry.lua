@@ -1016,18 +1016,19 @@ function G.wheelsOf(m,parts)
     end
     if #list>0 then rolling[m]={list=list,rad=math.max(parts[1].rad,.6),base=math.max(math.abs(rear-front),4),spin=0,steer=0} end
 end
+function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w.ground=cf end end
 function G.rollWheels(x,z,dt)
     local reach=((G.quality or 2)>=3 and 260 or 150)^2
     local parts,cfs,n={},{},0
     for m,w in pairs(rolling) do
         if m.Parent and m.PrimaryPart then
-            local cf=m:GetPivot()
+            local cf=w.ground or m:GetPivot() -- R57: a hopping car: its body dances over the wheels
             local last=w.last
             w.last=cf
             if last then
                 local d=cf.Position-last.Position
                 local step=d:Dot(cf.LookVector)
-                if d.Magnitude<14 and math.abs(step)>.002 then
+                if d.Magnitude<14 and (math.abs(step)>.002 or w.ground) then
                     w.spin=(w.spin+step/w.rad)%(2*math.pi)
                     local r=last.LookVector:Cross(cf.LookVector).Y -- turned to the left: positive
                     local want=math.abs(step)>.03 and math.clamp(math.atan(r*w.base/step),-.55,.55) or w.steer
@@ -1109,12 +1110,18 @@ function G.kitWheel(kit,s,side,z)
     for _,e in ipairs(kit.wheels[corner]) do
         local p=e.part:Clone()
         dress(p,e,Color3.new(1,1,1))
+        if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=hub:Inverse()*e.cf
         p.Parent=m
     end
     return m
 end
 G.V3={
+ maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
+ hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
+ sonder_v3={grid={x={-3.780,-1.885,0.009,1.904,3.798},y={0.000,1.783,3.566,5.350},z={-8.894,-7.194,-5.494,-3.795,-2.095,-0.395,1.304,3.004,4.704,6.403,8.103,9.803}},doors={L={x=-3.234,z=-3.805,z1=0.752,y0=0.703,y1=4.929},R={x=3.252,z=-3.805,z1=0.752,y0=0.703,y1=4.929}},exhaust={{-1.154,1.103,9.45},{1.154,1.103,9.45}},dims={front=-8.85,rear=9.75,width=7.47,height=5.3,axle=5.468,rad=1.279,track=2.748},lamps={h={2.57,2.54,-7.92},t={2.54,2.92,9.26}},steer={c={-1.347,3.12,-1.366},n={0.0022,0.2398,0.9708},r=0.636}},
+ kaban_v3={grid={x={-3.778,-1.888,0.002,1.892,3.782},y={0.000,1.771,3.543,5.314},z={-8.627,-6.963,-5.300,-3.636,-1.973,-0.309,1.355,3.018,4.682,6.346,8.009,9.673}},doors={L={x=-3.198,z=-3.887,z1=0.572,y0=0.685,y1=4.892},R={x=3.202,z=-3.887,z1=0.572,y0=0.685,y1=4.892}},exhaust={{-1.145,1.418,9.32},{1.145,1.418,9.32}},dims={front=-8.58,rear=9.62,width=7.46,height=5.26,axle=5.507,rad=1.246,track=2.726},lamps={h={2.21,2.50,-7.73},t={2.36,2.75,9.43}},steer={c={-1.38,3.289,-1.481},n={-0.0014,0.4576,0.8892},r=0.721}},
+ suprema_v3={grid={x={-3.484,-1.742,0.001,1.743,3.486},y={0.000,1.503,3.005,4.508},z={-8.024,-6.579,-5.134,-3.689,-2.244,-0.799,0.647,2.092,3.537,4.982,6.427,7.872}},doors={L={x=-3.194,z=-2.978,z1=1.762,y0=0.624,y1=4.139},R={x=3.185,z=-2.978,z1=1.762,y0=0.624,y1=4.139}},exhaust={{-1.107,0.912,7.452},{1.107,0.912,7.452}},dims={front=-7.98,rear=7.82,width=6.87,height=4.45,axle=4.454,rad=1.135,track=2.636},lamps={h={2.18,2.07,-7.15},t={1.97,2.09,7.31}}},
  civic_v3={grid={x={-3.513,-1.736,0.040,1.816,3.593},y={0.000,1.640,3.280,4.920},z={-7.889,-6.516,-5.142,-3.769,-2.396,-1.022,0.351,1.724,3.098,4.471,5.844,7.218}},doors={L={x=-3.043,z=-3.288,z1=1.215,y0=0.607,y1=4.529},R={x=3.072,z=-3.288,z1=1.215,y0=0.607,y1=4.529}},exhaust={{-1.11,1.031,6.87},{1.11,1.031,6.87}},dims={front=-7.84,rear=7.17,width=7.01,height=4.87,axle=4.723,rad=1.104,track=2.643},lamps={h={2.24,2.13,-7.26},t={2.51,2.84,6.69}},steer={c={-1.171,2.959,-1.271},n={0.0047,0.508,0.8613},r=0.641}},
  e46_v3={grid={x={-3.160,-1.580,0.000,1.580,3.160},y={0.000,1.472,2.945,4.417},z={-7.450,-6.050,-4.650,-3.250,-1.850,-0.450,0.950,2.350,3.750,5.150,6.550,7.950}},doors={L={x=-3.053,z=-3.16,z1=1.429,y0=0.597,y1=4.064},R={x=3.053,z=-3.16,z1=1.429,y0=0.597,y1=4.064}},exhaust={{-1.112,0.76,7.6},{1.112,0.76,7.6}},dims={front=-7.4,rear=7.9,width=6.22,height=4.37,axle=4.571,rad=1.085,track=2.648},lamps={h={1.78,1.83,-6.74},t={1.95,2.42,7.53}},steer={c={-1.314,2.569,-0.846},n={-0.0003,0.1301,0.9915},r=0.539}},
  challenger_v3={grid={x={-3.957,-1.977,0.004,1.984,3.964},y={0.000,1.784,3.568,5.352},z={-8.712,-7.076,-5.439,-3.803,-2.166,-0.530,1.106,2.743,4.379,6.016,7.652,9.288}},doors={L={x=-3.399,z=-3.501,z1=1.869,y0=0.744,y1=4.929},R={x=3.407,z=-3.501,z1=1.869,y0=0.744,y1=4.929}},exhaust={{-1.244,0.938,8.94},{1.244,0.938,8.94}},dims={front=-8.66,rear=9.24,width=7.82,height=5.3,axle=5.259,rad=1.352,track=2.962},lamps={h={2.24,2.56,-7.77},t={1.97,2.99,8.89}},steer={c={-1.356,3.387,-1.076},n={0.0141,0.4071,0.9133},r=0.725}},
@@ -1492,6 +1499,7 @@ function G.importSkin3(rig,s,color,kit)
     for _,e in ipairs(kit.body) do
         local p=e.part:Clone()
         dress3(p,e,color)
+        if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
         local list=rigid and {} or partBones(p,e,origin,meta.grid,cell,kit.scale)
@@ -1801,10 +1809,11 @@ end
 -- Traffic body from a v3 kit: real size (skinned parts cannot be rescaled), a driver at the wheel, bones ready
 -- for dents. G.trafficCrush bends it from the six damage channels; G.trafficReset straightens it again.
 G.trafficSkins=G.trafficSkins or setmetatable({},{__mode="k"})
-function G.trafficModel3(name,paint,driver)
+function G.trafficModel3(name,paint,driver,mods)
     local kit=G.kit3(name)
     if not kit then return nil end
     local m=G.root(nil,"Traffic")
+    local asset=name:sub(1,-4)
     m:SetAttribute("Kit",name)
     local color=G.color(paint)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
@@ -1814,6 +1823,7 @@ function G.trafficModel3(name,paint,driver)
         if G.slice then G.slice() end -- background builder only: gives the frame back every 2 ms
         local p=e.part:Clone()
         dress3(p,e,color)
+        if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
         local list=rigid and {} or partBones(p,e,origin,kit.meta.grid,cell,kit.scale)
@@ -1834,6 +1844,7 @@ function G.trafficModel3(name,paint,driver)
         for _,e in ipairs(list) do
             local p=e.part:Clone()
             dress(p,e,Color3.new(1,1,1))
+            if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
             p.CFrame=origin*e.cf
             p.CanQuery=true p.CanCollide=false
             p.Parent=m

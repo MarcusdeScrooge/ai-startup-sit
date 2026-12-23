@@ -79,43 +79,16 @@ task.wait()
 local light=module("Skies").new(G,player)
 local glow,rays,blur=light.glow,light.rays,light.blur
 G.light=light
--- Wet asphalt for the neon night: low roughness puddles catch the street lights (Future lighting).
+-- Car materials (PBR): glossy clear coat, mirror chrome, brushed rims, matte rubber and trim, carbon for the workshop. The white
+-- colour map is tinted by each part's Color. R57: a running game may not write the maps of a MaterialVariant (the engine refuses:
+-- "lacking capability Plugin"), so until now every car fell back to plain plastic. The variants now live in the place file
+-- (build.py writes them into MaterialService); here it is only checked that they are there.
 pcall(function()
     local service=game:GetService("MaterialService")
-    local wet=service:FindFirstChild("NYDWetAsphalt") or Instance.new("MaterialVariant")
-    wet.Name="NYDWetAsphalt"
-    wet.BaseMaterial=Enum.Material.Asphalt
-    wet.ColorMap="rbxassetid://100415570896626"
-    wet.NormalMap="rbxassetid://115040780840020"
-    wet.RoughnessMap="rbxassetid://77744021674985"
-    wet.StudsPerTile=26
-    wet.Parent=service
-    G.wetVariant="NYDWetAsphalt"
+    G.carVariants=service:FindFirstChild("NYDCarPaint")~=nil
+    G.carbonVariants=service:FindFirstChild("NYDForged")~=nil and service:FindFirstChild("NYDTwill")~=nil
 end)
--- Car materials (PBR): glossy metallic paint with orange-peel, mirror chrome, brushed rims, matte rubber and trim.
--- Grey-scale colour map, so each part's Color tints it; Future lighting gives real reflections and highlights.
-pcall(function()
-    local service=game:GetService("MaterialService")
-    local function variant(name,base,metal,rough,normal,tile,color)
-        local m=service:FindFirstChild(name) or Instance.new("MaterialVariant")
-        m.Name=name m.BaseMaterial=base
-        m.ColorMap="rbxassetid://"..(color or "101301020284410")
-        m.MetalnessMap="rbxassetid://"..metal
-        m.RoughnessMap="rbxassetid://"..rough
-        if normal then m.NormalMap="rbxassetid://"..normal end
-        m.StudsPerTile=tile or 6
-        m.Parent=service
-    end
-    -- R45: clear-coat paint (roughness ~.06, metalness ~.35: sharp sky reflections tinted by the paint, faint orange
-    -- peel) and mirror chrome; the part Color still tints the white colour map
-    -- R48: no orange-peel normal map any more: at 9 studs a tile its bumps were car-sized and made bodies look crumpled
-    variant("NYDCarPaint",Enum.Material.SmoothPlastic,"132543563656133","108296575424769",nil,9,"128020600085051")
-    variant("NYDChrome",Enum.Material.Metal,"107173142512235","108399650201479",nil,4,"128020600085051")
-    variant("NYDRim",Enum.Material.Metal,"138400475564825","111640676580498",nil,3)
-    variant("NYDRubber",Enum.Material.Plastic,"103262397903255","107423412335670","108826833970268",1.5)
-    variant("NYDTrim",Enum.Material.Plastic,"103262397903255","127134730127991",nil,3)
-    G.carVariants=true
-end)
+do local Works=module("Works") G.lowerBy=Works.lower function G.dressMods(p,e,m,asset) Works.dress(G,p,e,m,asset) end end
 local adaptation=0
 local day=light.day
 local function applyDay(force) light.apply(force) end
@@ -175,7 +148,7 @@ local function prefs()
 end
 local button=Enum.KeyCode
 local keyboard={
-    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.N]="audio",[button.M]="map",[button.J]="music",[button.ButtonL1]="music",
+    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.N]="audio",[button.M]="map",[button.J]="music",[button.H]="hop",[button.ButtonL1]="music",
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
@@ -232,7 +205,9 @@ local function spawn()
     if car then rig.skin:release() car:Destroy() end
     spec=Motors[index]
     car=G.group(nil,"Driver")
+    if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
+    rig.low=G.lowerBy(G.mods)
     rig:place(car)
     -- R48: soft visible headlight beams after dark (a light shaft on the road ahead of each headlamp).
     rig.cones={}
@@ -583,6 +558,7 @@ local function toGarage()
     cameraMode=1
     trial.active=false
     mark()
+    if G.works then G.works.close(true) end
     ui:showMenu(true)
     place(startPoint())
     atelier(true)
@@ -601,6 +577,7 @@ local function testRig()
     end
 end
 local function launch(bench)
+    if G.works then G.works.close(true) end
     atelier(false)
     garage=false
     flow.test=bench==true
@@ -673,7 +650,8 @@ command=function(key)
     elseif key=="audio" then mix.muted=not mix.muted
     elseif garage then
         if key=="bay" then atelier(not G.studio)
-        elseif key=="rims" then G.rims=G.rims%3+1 spawn()
+        elseif key=="works" then if G.works then G.works.show(spec) end return
+        elseif G.works and G.works.open and (key=="start" or key=="park" or key=="test" or key=="color" or key:sub(1,5)=="paint") then return
         elseif key=="compare" then G.compare=G.compare and nil or spec
             if G.pinned then G.compare=nil end
             G.pinned=not G.pinned
@@ -728,6 +706,7 @@ command=function(key)
     elseif key=="garage" then if trial.bench or not G.estate then toGarage() else G.estate.home() end
     elseif key=="music" then if G.radio then G.radio.toggle() end
     elseif key=="settings" then if G.estate then G.estate.settings() end
+    elseif key=="hop" then if G.works then G.works.cycle(spec,v.speed) end
     elseif key=="map" then if G.openMap then G.openMap() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
@@ -896,7 +875,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R56" versionTag.Parent=hud
+versionTag.Text="NYD R57" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1584,6 +1563,7 @@ local function render(delta)
         end
         if G.career then score=score+G.career.chain(v,dt,contact,trial.active or trial.bench) end -- R55: the chain of good driving
         ui:update(v,spec,trial,score,now,dt)
+        ui:hopButton(G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0)
         if damageUi then damageUi(v,rig.skin,now) end
     end
     effects:tick(dt)
@@ -1600,6 +1580,11 @@ local function render(delta)
         cf=cf*C(0,lift,0)*A(0,0,angle)*C(0,-height,0)
     end
     if garage and G.studio then cf=studioFrame end
+    if G.works then
+        local was=rig.air
+        rig.air=G.works.frame(spec,v.speed,dt,garage)
+        if garage and (rig.air or was) then rig.stand=nil end
+    end
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
         body=rig:pose(cf,v.pitch,v.roll,v.steer,v.spin,v.bob)
@@ -1822,6 +1807,10 @@ task.spawn(function()
                 return list
             end})
         G.estateNet=remote
+        G.works=module("Works").client({G=G,ui=ui,player=player,net=remote,Motors=Motors,now=function() return now end,muted=function() return mix.muted end,chime=function() mix:chime() end,
+            respawn=function() spawn() rig.stand=nil end,paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
+            look=function(o,high) if o then orbit=o elevation=high and 8.5 or 4.6 orbitHold=now+9 else orbitHold=now end end})
+        player:GetAttributeChangedSignal("OnFoot"):Connect(function() if player:GetAttribute("OnFoot") then G.works.set(0) end end)
         remote:FireServer("ready")
     end)
     task.spawn(function()

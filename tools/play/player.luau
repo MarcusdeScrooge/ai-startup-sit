@@ -1,4 +1,5 @@
-do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa","Arms","Skies","Motion","Photo","Opening","Moments","Water","Prompts","Radar","Cabin","CabinData","Chase","Rivals","Career","Phone","Rise"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
+do local MS=REAL:GetService("MaterialService") for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do if not MS:FindFirstChild(n) then local q=Instance.new("MaterialVariant") q.Name=n q.Parent=MS end end end
+do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa","Arms","Skies","Motion","Photo","Opening","Moments","Water","Prompts","Radar","Cabin","CabinData","Chase","Rivals","Career","Phone","Rise","Works"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
 -- ===================================================================== stand-in player
 phase="player"
 local Players=REAL:GetService("Players")

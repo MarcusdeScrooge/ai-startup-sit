@@ -25,7 +25,12 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 73, "Incomplete game scripts")
+    assert(count == 74, "Incomplete game scripts")
+    -- R57: the car materials must travel in the file: a running game may not write their maps
+    local shelf=place:GetService("MaterialService")
+    for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
+        local m=shelf:FindFirstChild(n) assert(m and m.ClassName=="MaterialVariant" and tostring(m.ColorMap):find("%d") and m.StudsPerTile>0,"Material "..n)
+    end
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)

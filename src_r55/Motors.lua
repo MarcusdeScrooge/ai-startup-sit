@@ -75,6 +75,17 @@ table.insert(M,like(4,{name="SERAFINA",title="SERAFINA",series="6C",kind="6.0 V1
     top=338,accel=71,grip=1.24,slide=.98,red=8900,tone=1.16,gears={82,134,186,232,274,308,338},rad=1.322,track=3.269,axle=5.07,belly=.36,eye=3.2,seat=.2,spokes=5,accent=0x1F9A5A}))
 table.insert(M,like(3,{name="SPECTRA",title="ARIVELLE",series="SPECTRA V12",kind="7.0 V12 ГИБРИД   /   AWD   /   9 AT",color=10,asset="spectra",id="spectra",price=520000,mass=1560,class=3,
     top=320,accel=64,grip=1.12,slide=.98,red=8600,tone=1.1,gears={50,84,120,158,196,232,266,296,320},rad=1.316,track=3.192,axle=4.922,belly=.4,eye=3.2,seat=-1.3,spokes=9,accent=0xC9A25A}))
+-- R57: executive cars. air = active suspension from the factory (module Works)
+table.insert(M,like(3,{name="MAYWALD",title="MERZEN",series="MAYWALD GL 600",kind="4.0 V8 BITURBO   /   AWD   /   9 AT   /   ПРЫГАЕТ",color=7,asset="maywald",id="maywald",price=345000,mass=2785,class=3,air=true,
+    top=250,accel=47,grip=1.0,slide=.94,red=6300,tone=.72,gears={44,76,108,140,172,200,226,242,250},rad=1.474,track=2.888,axle=5.494,belly=.85,eye=4.75,seat=-.5,spokes=9,accent=0xE9D3A8}))
+table.insert(M,like(3,{name="SONDER",title="MERZEN",series="SONDER 65",kind="6.0 V12 БИТУРБО   /   RWD   /   7 AT",color=6,asset="sonder",id="sonder",price=245000,mass=2250,class=3,
+    top=300,accel=57,grip=1.05,slide=1.0,red=6000,tone=.7,gears={56,96,140,186,230,268,300},rad=1.279,track=2.748,axle=5.468,belly=.6,eye=4.0,seat=-.4,spokes=7,accent=0xD9A878}))
+table.insert(M,like(4,{name="HAI",title="MERZEN",series="HAI GT 63",kind="4.0 V8 BITURBO   /   AWD   /   9 AT",color=10,asset="hai",id="hai",price=235000,mass=2120,class=2,
+    top=315,accel=63,grip=1.13,slide=1.02,red=7000,tone=.86,gears={52,86,122,160,200,238,272,298,315},rad=1.214,track=2.941,axle=5.199,belly=.45,eye=3.8,seat=.6,spokes=5,accent=0xE2604E}))
+table.insert(M,like(3,{name="KABAN",title="MERZEN",series="KABAN 600",kind="6.0 V12   /   RWD   /   5 AT",color=7,asset="kaban",id="kaban",price=78000,mass=2190,class=1,
+    top=262,accel=46,grip=.95,slide=1.18,red=6000,tone=.68,gears={62,108,158,212,262},rad=1.246,track=2.726,axle=5.507,belly=.55,eye=3.95,seat=.1,spokes=5,accent=0xB9BDC3}))
+table.insert(M,like(2,{name="SUPREMA",title="TOYAMA",series="SUPREMA 3.0",kind="3.0 I6 TURBO   /   RWD   /   8 AT",color=4,asset="suprema",id="suprema",price=86000,mass=1540,class=1,
+    top=282,accel=54,grip=1.08,slide=1.12,red=7000,tone=1.02,gears={54,88,126,166,206,242,266,282},rad=1.135,track=2.636,axle=4.454,belly=.42,eye=3.4,seat=1.0,spokes=10,accent=0xE8C21E}))
 local class={ironvale=1,braunhof=1,rampart=1,miravo=1,zuffen=2,gelande=3,sovereign=3}
 for _,m in ipairs(M) do m.class=m.class or class[m.id] end
 -- R53: these eight are ordinary street traffic now: they can be stolen and sold, not bought.

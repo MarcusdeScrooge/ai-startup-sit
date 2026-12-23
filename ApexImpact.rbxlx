@@ -2404,10 +2404,14 @@ function Estate.server(c)
     local function share(p) -- colours and wheels of the own cars, the home, the last car: the player's device draws with them
         local l=life(p)
         if l then
+            p:SetAttribute("Mods",Http:JSONEncode(E.works and E.works.list(p) or {}))
             p:SetAttribute("Paints",Http:JSONEncode(type(l.paint)=="table" and l.paint or {}))
             p:SetAttribute("Home",l.home and owns(p,l.home) and flats[l.home] and l.home or "studio") p:SetAttribute("LastCar",l.car or "kanzo")
         end
     end
+    -- R57: upgrades of the own cars and the hopping suspension
+    pcall(function() E.works=require(c.store:WaitForChild("Works")).server({life=life,byId=byId,owns=owns,Economy=Economy,touch=c.touch,share=share,note=note,net=net}) end)
+    if not E.works then warn("[NYD] workshop is closed") end
     local function hold(p,cf) -- stay put until the device answers that there is a floor ("landed")
         local root,h=c.rootOf(p)
         if not root or not h or h.Health<=0 then return false end
@@ -2502,6 +2506,9 @@ function Estate.server(c)
         if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
         enter(p,id,"park")
     end
+    function ops.mod(p,id,slot,opt) E.works.fit(p,id,slot,opt) end -- R57: the workshop (module Works)
+    function ops.modlist(p,id) if type(id)=="string" then E.works.owned(p,id) end end
+    function ops.hop(p,mode) E.works.hop(p,mode) end
     function ops.park(p,id)
         local f=flats[id]
         local at=c.carAt[p]
@@ -2511,7 +2518,7 @@ function Estate.server(c)
     net.OnServerEvent:Connect(function(p,op,a,b,d)
         local fn=type(op)=="string" and ops[op]
         if not fn then return end
-        if op=="look" then pcall(fn,p,a,b,d) return end
+        if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
         if busy[p] then return end
         busy[p]=true
         local ok,err=pcall(fn,p,a,b,d)
@@ -2660,12 +2667,12 @@ function Estate.client(c)
     local shown={} -- key → {m,cf,spin,a,holder}
     local function drop(key) local s=shown[key] if s then if s.m then s.m:Destroy() end if s.holder then s.holder:Destroy() end shown[key]=nil end end
     E.shown=shown
-    local function show(key,i,cf,spin,paint)
+    local function show(key,i,cf,spin,paint,mods)
         local s=shown[key]
-        if s and s.i==i and s.paint==paint then return s end
+        if s and s.i==i and s.paint==paint and s.worn==player:GetAttribute("Mods") then return s end
         drop(key)
         if not G.trafficModel3 then return end
-        local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false)
+        local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false,mods)
         if not m then return end
         s={m=m,i=i,cf=cf,spin=spin,a=0,paint=paint} shown[key]=s
         m:PivotTo(cf) m.Parent=workspace
@@ -2828,11 +2835,12 @@ function Estate.client(c)
             local made=0
             for key,w in pairs(want) do
                 if shown[key] then shown[key].spin=w.spin end
-                if not shown[key] or shown[key].i~=w.i or w.mine and shown[key].paint~=(E.look(Motors[w.i].id)) then
+                if not shown[key] or shown[key].i~=w.i or w.mine and shown[key].paint~=(E.look(Motors[w.i].id)) or w.mine and shown[key].worn~=player:GetAttribute("Mods") then
                     if made<2 then
                         made+=1
                         local paint=w.mine and (E.look(Motors[w.i].id)) or Motors[w.i].color or 1
-                        local s=show(key,w.i,w.cf,w.spin,paint)
+                        local s=show(key,w.i,w.cf,w.spin,paint,w.mine and G.works and G.works.mine(Motors[w.i].id))
+                        if s then s.worn=player:GetAttribute("Mods") end
                         if s and (string.sub(key,1,3)=="bay" or string.sub(key,1,5)=="villa") then prompts(s,w.cf,w.i) end
                     else refresh=true end
                 end
@@ -5583,8 +5591,13 @@ return {
  braunhof={eye={-1.24,3.685,0.375},hide={},hub={-1.24,2.5248,-1.375},axis={0,0.2419,0.9703},arms={{side="L",wrist={-2.0318,2.7037,-1.0074},elbow={-2.06,2.0648,0.095}},{side="R",wrist={-0.4482,2.7037,-1.0074},elbow={-0.42,2.0648,0.095}}},faces={panel={p={-1.24,2.6861,-1.8112},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.05,h=0.44},mirror={p={-0.0106,3.7268,-0.8613},x={0.9123,-0,0.4095},y={-0.0016,1,0.0036},z={-0.4095,-0.004,0.9123},w=0.906,h=0.24},mirrorL={p={-2.8104,2.9962,-1.1315},x={0.9861,0,-0.1664},y={-0.0093,0.9984,-0.0553},z={0.1662,0.0561,0.9845},w=0.372,h=0.226},mirrorR={p={2.8063,2.9953,-1.1323},x={0.9678,-0,0.2518},y={0.0093,0.9993,-0.0356},z={-0.2516,0.0368,0.9671},w=0.372,h=0.226}},ws={p={0,3.4218,-1.7773},x={1,0,0},y={0,0.4537,0.8912},z={0,-0.8912,0.4537},w=3.961,h=2.576},dial="race",tubes={},screen="none",kit="cab_braunhof"},
  aervelto={eye={-1.3,4.034,0.3},hide={},hub={-1.3,2.794,-1.45},axis={0,0.342,0.9397},arms={{side="L",wrist={-2.1625,3.0192,-1.1063},elbow={-2.12,2.414,0.02}},{side="R",wrist={-0.4375,3.0192,-1.1063},elbow={-0.48,2.414,0.02}}},faces={panel={p={-1.3,3.2852,-1.9662},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.1,h=0.34},screen={p={0.1791,3.3269,-1.8541},x={0.9874,-0,0.158},y={0.0201,0.9919,-0.1257},z={-0.1567,0.1273,0.9794},w=1.5,h=0.46},mirror={p={-0.0109,4.2032,-0.9364},x={0.9073,-0,0.4205},y={-0.019,0.999,0.0409},z={-0.42,-0.0451,0.9064},w=0.906,h=0.24},mirrorL={p={-3.3669,3.058,-2.5126},x={0.9688,0,-0.248},y={-0.0193,0.997,-0.0754},z={0.2473,0.0778,0.9658},w=0.48,h=0.244},mirrorR={p={3.365,3.0575,-2.5132},x={0.9351,-0,0.3543},y={0.0175,0.9988,-0.0462},z={-0.3539,0.0494,0.934},w=0.48,h=0.244}},ws={p={0,3.8012,-2.1506},x={1,0,0},y={0,0.4191,0.9079},z={0,-0.9079,0.4191},w=4.495,h=3.178},dial="ev",tubes={},amb=5822719,screen="wide",kit="cab_aervelto"},
  serafina={eye={-1.1,3.75,-0.404},hide={"QHDK"},hub={-1.1,2.51,-2.154},axis={0,0.2924,0.9563},arms={{side="L",wrist={-1.8918,2.7078,-1.7962},elbow={-1.92,2.13,-0.684}},{side="R",wrist={-0.3082,2.7078,-1.7962},elbow={-0.28,2.13,-0.684}}},faces={panel={p={-1.1,2.7312,-2.5902},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.44,h=0.56},screen={p={-0.0007,2.4499,-2.4683},x={0.9929,-0,0.1191},y={0.034,0.9584,-0.2834},z={-0.1142,0.2855,0.9516},w=0.74,h=0.7},mirror={p={-0.0096,3.7366,-1.6899},x={0.9291,-0,0.3698},y={0.0053,0.9999,-0.0134},z={-0.3698,0.0144,0.929},w=0.906,h=0.24},mirrorL={p={-3.4715,3.1872,-1.0634},x={0.9213,0,-0.3888},y={-0.0238,0.9981,-0.0565},z={0.3881,0.0613,0.9196},w=0.48,h=0.263},mirrorR={p={3.4712,3.1867,-1.0635},x={0.9147,-0,0.4042},y={0.0134,0.9994,-0.0303},z={-0.404,0.0332,0.9142},w=0.48,h=0.263}},ws={p={0,3.4131,-2.6309},x={1,0,0},y={0,0.4288,0.9034},z={0,-0.9034,0.4288},w=4.993,h=2.59},dial="hyper",tubes={{-0.5,-0.02,0.2},{0,0.03,0.27},{0.5,-0.02,0.2}},amb=6283424,screen="portrait",kit="cab_serafina"},
+ maywald={eye={-1.42,5.217,-0.48},hide={},hub={-1.42,3.9767,-2.23},axis={0,0.454,0.891},arms={{side="L",wrist={-2.2901,4.2485,-1.9196},elbow={-2.24,3.5967,-0.76}},{side="R",wrist={-0.5499,4.2485,-1.9196},elbow={-0.6,3.5967,-0.76}}},faces={panel={p={-1.42,4.218,-2.6662},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.42},screen={p={0.1191,4.4388,-2.6341},x={0.9874,-0,0.158},y={0.0201,0.9919,-0.1257},z={-0.1567,0.1273,0.9794},w=1.45,h=0.42},mirror={p={-0.011,5.4749,-1.8165},x={0.9063,-0,0.4226},y={-0.0284,0.9977,0.0609},z={-0.4216,-0.0672,0.9043},w=0.906,h=0.24},mirrorL={p={-3.3394,4.4549,-2.1775},x={0.9844,0,-0.1758},y={-0.0095,0.9985,-0.0532},z={0.1756,0.054,0.983},w=0.495,h=0.338},mirrorR={p={3.2312,4.1545,-2.1925},x={0.9697,-0,0.2442},y={0.0111,0.999,-0.0439},z={-0.2439,0.0453,0.9687},w=0.669,h=0.677}},ws={p={0,5.0092,-2.8214},x={1,0,0},y={0,0.5292,0.8485},z={0,-0.8485,0.5292},w=4.606,h=2.933},dial="lux",tubes={},amb=16764816,screen="wide",kit="cab_maywald"},
+ hai={eye={-1.34,4.507,0.585},hide={},hub={-1.34,3.2666,-1.1649},axis={0,0.3584,0.9336},arms={{side="L",wrist={-2.1807,3.4987,-0.8256},elbow={-2.16,2.8866,0.3051}},{side="R",wrist={-0.4993,3.4987,-0.8256},elbow={-0.52,2.8866,0.3051}}},faces={panel={p={-1.34,3.5079,-1.6012},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.14,h=0.42},screen={p={0.0191,3.8265,-1.5691},x={0.9874,-0,0.158},y={0.0201,0.9919,-0.1257},z={-0.1567,0.1273,0.9794},w=1.3,h=0.4},mirror={p={-0.0109,4.5647,-0.7013},x={0.908,-0,0.4191},y={-0.0035,1,0.0075},z={-0.419,-0.0083,0.9079},w=0.906,h=0.24},mirrorL={p={-3.2891,3.8262,-1.0455},x={0.9838,0,-0.1793},y={-0.0088,0.9988,-0.0485},z={0.1791,0.0493,0.9826},w=0.421,h=0.384},mirrorR={p={3.2771,3.8254,-1.0481},x={0.9672,-0,0.2541},y={0.0084,0.9994,-0.0322},z={-0.254,0.0333,0.9666},w=0.435,h=0.384}},ws={p={0,4.2343,-1.6407},x={1,0,0},y={0,0.4545,0.8907},z={0,-0.8907,0.4545},w=4.606,h=2.63},dial="sport",tubes={},amb=16730684,screen="wide",kit="cab_hai"},
+ sonder={eye={-1.4,4.297,-0.461},hide={},hub={-1.4,3.0565,-2.2113},axis={0,0.4226,0.9063},arms={{side="L",wrist={-2.2701,3.3174,-1.8915},elbow={-2.22,2.6765,-0.7413}},{side="R",wrist={-0.5299,3.3174,-1.8915},elbow={-0.58,2.6765,-0.7413}}},faces={panel={p={-1.4,3.2978,-2.6475},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.14,h=0.42},screen={p={0.1191,3.6973,-2.6154},x={0.9874,-0,0.158},y={0.0201,0.9919,-0.1257},z={-0.1567,0.1273,0.9794},w=1.4,h=0.38},clock={p={0,3.2834,-2.6493},x={1,0,0},y={0,0.9893,-0.1457},z={-0,0.1457,0.9893},w=0.25,h=0.25},mirror={p={-0.0109,4.2338,-1.7977},x={0.9072,-0,0.4206},y={0.0122,0.9996,-0.0263},z={-0.4205,0.029,0.9069},w=0.906,h=0.24},mirrorL={p={-3.3551,3.7853,-1.5537},x={0.9759,0,-0.2184},y={-0.01,0.9989,-0.0448},z={0.2182,0.0459,0.9748},w=0.486,h=0.338},mirrorR={p={3.3607,3.7695,-1.5594},x={0.9611,-0,0.2763},y={0.008,0.9996,-0.0279},z={-0.2762,0.029,0.9607},w=0.49,h=0.316}},ws={p={0,4.0327,-2.3902},x={1,0,0},y={0,0.5118,0.8591},z={0,-0.8591,0.5118},w=4.551,h=1.932},dial="ev2",tubes={},amb=16760952,screen="wide",kit="cab_sonder"},
+ kaban={eye={-1.42,4.427,0.101},hide={},hub={-1.42,3.1875,-1.6492},axis={0,0.4067,0.9135},arms={{side="L",wrist={-2.3096,3.4465,-1.3267},elbow={-2.24,2.8075,-0.1792}},{side="R",wrist={-0.5304,3.4465,-1.3267},elbow={-0.6,2.8075,-0.1792}}},faces={panel={p={-1.42,3.4288,-2.0854},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.5,h=0.48},screen={p={0.2999,3.3558,-2.094},x={1,0,0.0018},y={0.0003,0.9893,-0.1457},z={-0.0018,0.1457,0.9893},w=0.62,h=0.17},mirror={p={-0.0108,4.5337,-1.2855},x={0.9098,-0,0.415},y={-0.0088,0.9998,0.0193},z={-0.4149,-0.0213,0.9096},w=0.906,h=0.24},mirrorL={p={-3.3228,3.6665,-1.4866},x={0.9829,0,-0.184},y={-0.0104,0.9984,-0.0556},z={0.1837,0.0566,0.9813},w=0.52,h=0.293},mirrorR={p={3.3191,3.6655,-1.4885},x={0.9656,-0,0.26},y={0.0094,0.9993,-0.035},z={-0.2598,0.0362,0.965},w=0.52,h=0.293}},ws={p={0,4.2172,-2.0729},x={1,0,0},y={0,0.5246,0.8513},z={0,-0.8513,0.5246},w=4.882,h=2.411},dial="classic",tubes={{-0.52,0,0.19},{0,0,0.26},{0.52,0,0.19}},screen="radio",kit="cab_kaban"},
+ suprema={eye={-1.24,3.842,1.077},hide={},hub={-1.24,2.6024,-0.6732},axis={0,0.3746,0.9272},arms={{side="L",wrist={-2.071,2.8384,-0.3372},elbow={-2.06,2.2224,0.7968}},{side="R",wrist={-0.409,2.8384,-0.3372},elbow={-0.42,2.2224,0.7968}}},faces={panel={p={-1.24,2.8437,-1.1094},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={-0.0007,3.2231,-1.0823},x={0.9929,-0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=1.02,h=0.36},mirror={p={-0.0106,3.8401,-0.1595},x={0.9123,-0,0.4095},y={0.0044,0.9999,-0.0098},z={-0.4095,0.0108,0.9122},w=0.906,h=0.24},mirrorL={p={-3.0723,3.2938,-0.0624},x={0.9805,0,-0.1967},y={-0.0092,0.9989,-0.046},z={0.1965,0.0469,0.9794},w=0.457,h=0.281},mirrorR={p={3.0776,3.2847,-0.0851},x={0.9648,-0,0.2629},y={0.0082,0.9995,-0.0299},z={-0.2628,0.031,0.9644},w=0.421,h=0.293}},ws={p={0,3.6009,-0.9605},x={1,0,0},y={0,0.4382,0.8989},z={0,-0.8989,0.4382},w=4.293,h=2.294},dial="sport",tubes={},amb=16765500,screen="panel",kit="cab_suprema"},
  -- cars from the street, by body: whose cabin, scale and offset (tools_cabin/donors.py)
- street={ace={use="kanzo",s=0.937,o={0,0.897,-1.11}},alamo={use="ironvale",s=0.976,o={0,0.2,-0.527}},ambul={use="vantor",s=1.107,o={0,0.764,-1.977}},asti={use="kanzo",s=1.013,o={0,0.255,0.439}},canyon={use="ironvale",s=0.996,o={0,0.587,-0.772}},carter={use="kaveria",s=1.256,o={0,-0.938,-0.484}},chapman={use="ironvale",s=0.984,o={0,0.052,-0.416}},corolla={use="kanzo",s=1.05,o={0,0.239,-0.823}},cq89={use="vantor",s=0.886,o={0,0.439,0.013}},eurovan={use="vantor",s=1.085,o={0,1.282,-2.057}},gourami={use="kaveria",s=1.161,o={0,-0.483,-0.289}},illinois={use="rampart",s=1.023,o={0,-0.53,0.51}},kiri={use="kanzo",s=0.929,o={0,0.535,-0.176}},kirir={use="braunhof",s=1.037,o={0,0.4,0.001}},lb85={use="vantor",s=0.82,o={0,0.909,-0.309}},lct={use="vantor",s=1.15,o={0,0.35,-0.15},hide={"OP","SP","QBFP","QHDP"}},lt80={use="ironvale",s=0.947,o={0,0.263,-0.272}},murphy={use="kanzo",s=1.004,o={0,0.136,0.09}},negot={use="ironvale",s=1.069,o={0,-0.03,-0.085}},phoenix={use="ironvale",s=1.069,o={0,-0.176,0.698}},police={use="rampart",s=0.988,o={0,-0.189,0.72}},police97={use="rampart",s=0.941,o={0,-0.121,0.112}},rod={use="ironvale",s=0.95,o={-0,0.895,0.838},hide={"OP","SP"}},saba={use="zuffen",s=1.026,o={0,0.005,-1.546}},sialia={use="ironvale",s=0.849,o={0,0.641,-0.569}},sprinter={use="vantor",s=0.919,o={0,0.511,-2.431}},sw80={use="ironvale",s=0.951,o={0,0.246,-0.264}},taxi={use="rampart",s=1.004,o={0,-0.19,0.738}},taxi90={use="rampart",s=1.016,o={0,-0.513,0.503}},tozzo={use="kanzo",s=0.912,o={0,0.416,-0.005}},travel={use="vantor",s=1.044,o={0,0.428,-2.174}},trinity={use="kaveria",s=1.085,o={0,-0.514,-0.385}},urban={use="kanzo",s=0.887,o={0,1.023,-0.799}},zhiga={use="kanzo",s=1.101,o={0,0.13,0.467}}},
+ street={ace={use="kanzo",s=0.937,o={0,0.897,-1.11}},alamo={use="ironvale",s=0.976,o={0,0.2,-0.527}},ambul={use="vantor",s=1.107,o={0,0.764,-1.977}},asti={use="kanzo",s=1.013,o={0,0.255,0.439}},canyon={use="ironvale",s=0.996,o={0,0.587,-0.772}},carter={use="kaveria",s=1.256,o={0,-0.938,-0.484}},chapman={use="ironvale",s=0.984,o={0,0.052,-0.416}},corolla={use="kanzo",s=1.05,o={0,0.239,-0.823}},cq89={use="vantor",s=0.886,o={0,0.439,0.013}},eurovan={use="vantor",s=1.085,o={0,1.282,-2.057}},gourami={use="kaveria",s=1.161,o={0,-0.483,-0.289}},illinois={use="rampart",s=1.023,o={0,-0.53,0.51}},kiri={use="kanzo",s=0.929,o={0,0.535,-0.176}},kirir={use="braunhof",s=1.037,o={0,0.4,0.001}},lb85={use="vantor",s=0.82,o={0,0.909,-0.309}},lct={use="vantor",s=1.15,o={0,0.35,-0.15},hide={"OP","SP","QBFP","QHDP"}},lt80={use="ironvale",s=0.947,o={0,0.263,-0.272}},murphy={use="kanzo",s=1.004,o={0,0.136,0.09}},negot={use="ironvale",s=1.069,o={0,-0.03,-0.085}},phoenix={use="ironvale",s=1.069,o={0,-0.176,0.698}},police={use="rampart",s=0.988,o={0,-0.189,0.72}},police97={use="rampart",s=0.941,o={0,-0.121,0.112}},rod={use="ironvale",s=0.95,o={-0,0.895,0.838},hide={"OP","SP"}},saba={use="zuffen",s=1.026,o={0,0.005,-1.546}},sialia={use="ironvale",s=0.849,o={0,0.641,-0.569}},sprinter={use="vantor",s=0.919,o={0,0.511,-2.431}},sw80={use="ironvale",s=0.951,o={0,0.246,-0.264}},taxi={use="rampart",s=1.004,o={0,-0.19,0.738}},taxi90={use="rampart",s=1.016,o={0,-0.513,0.503}},tozzo={use="kanzo",s=0.912,o={0,0.416,-0.005}},travel={use="vantor",s=1.044,o={0,0.428,-2.174}},trinity={use="kaveria",s=1.085,o={0,-0.514,-0.385}},urban={use="kanzo",s=0.887,o={0,1.023,-0.799}},zhiga={use="kanzo",s=1.101,o={0,0.127,0.465}}},
 }
 ]]></ProtectedString>
         </Properties>
@@ -10207,6 +10220,410 @@ return Rise
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Works">
+        <Properties>
+          <string name="Name">Works</string>
+          <ProtectedString name="Source"><![CDATA[-- R57 (Claude): the workshop in the car park and the air suspension.
+-- One list of upgrades for server and device: finish, carbon on bonnet, boot lid and lower trim, black chrome, rims, calipers,
+-- tinted glass, ride height, active suspension. Every step was chosen so that no combination spoils a car: no neon, no wings,
+-- no stickers. Bought steps stay bought: they can be put on and taken off for free. Saved in pr.life.mods, shown to everybody
+-- through the player's attribute "Mods"; the hopping of the suspension through "Hop".
+local Works={}
+local sin,cos,pi,abs,max,min=math.sin,math.cos,math.pi,math.abs,math.max,math.min
+Works.FORGED="rbxassetid://78788706059130" Works.TWILL="rbxassetid://86080358433627" Works.AIR="rbxassetid://106987916868964"
+Works.SLOTS={
+    {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000}}},
+    {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
+    {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
+    {id="trim",name="СПЛИТТЕР И ДИФФУЗОР",note="Чёрный пластик бамперов меняется на карбон",view=-.55,carbon=true,opts={{"ЗАВОДСКОЙ",0},{"КАРБОН",9000},{"КОВАНЫЙ КАРБОН",16000}}},
+    {id="chrome",name="ХРОМ",note="Решётка, эмблемы, рамки окон",view=-.6,opts={{"ЗАВОДСКОЙ",0},{"ЧЁРНЫЙ ГЛЯНЕЦ",5000},{"ТЁМНЫЙ ХРОМ",6500}}},
+    {id="rims",name="ДИСКИ",note="Форма остаётся заводской, меняется цвет",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"ЧЁРНЫЕ",4000},{"ГРАФИТ",4000},{"БРОНЗА",5500},{"СЕРЕБРО",4000}}},
+    {id="cal",name="СУППОРТЫ",note="Видны за спицами",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"КРАСНЫЕ",2500},{"ЖЁЛТЫЕ",2500},{"СИНИЕ",2500},{"ЧЁРНЫЕ",2500}}},
+    {id="glass",name="СТЁКЛА",note="Из салона видно как раньше",view=-1.1,opts={{"ЗАВОДСКИЕ",0},{"ЛЁГКАЯ ТОНИРОВКА",1500},{"СРЕДНЯЯ",2500},{"ТЁМНАЯ",4000}}},
+    {id="low",name="ПОСАДКА",note="Только внешний вид, управление не меняется",view=-1.57,opts={{"ЗАВОДСКАЯ",0},{"НИЖЕ НА 2 СМ",3000},{"НИЖЕ НА 4 СМ",5500}}},
+    {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
+}
+local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s end
+Works.slot=bySlot
+-- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
+local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
+    boot={maywald=true,hai=true,sonder=true,suprema=true,vantor=true,torvane=true,miravo=true}}
+local PLAIN={ironvale=true,valor=true,kaban=true} -- classics keep their metal
+-- which meshes of a wheel are the rim and which the brake caliper (measured on the models; names carry the colour)
+Works.WHEELS={
+ civic={rim={["cccccc"]=true}},
+ e46={rim={["a19e82"]=true,["727272"]=true},cal={["0f0f0f"]=true}},
+ challenger={rim={["5d5d5d"]=true},cal={["550000"]=true}},
+ porsche911={rim={["6d6d6d"]=true}},
+ gclass={rim={["cccccc"]=true,["040404"]=true},cal={["ff0000"]=true,["060606"]=true}},
+ wraith={rim={["0c0c0c"]=true}},
+ coupe={rim={["9ba5ad"]=true}},
+ iron={rim={["6f7174"]=true}},
+ vantor={rim={["0f0f0f"]=true,["151515"]=true},cal={["111111"]=true}},
+ kaveria={rim={["4d5156"]=true,["8d9196"]=true},cal={["1d3f8f"]=true}},
+ regent={rim={["45474b"]=true}},
+ spectra={rim={["2d2524"]=true}},
+ aervelto={rim={["737f8d"]=true,["040506"]=true,["0d1117"]=true}},
+ serafina={rim={["3b3b3b"]=true,["000000"]=true},cal={["6c0000"]=true}},
+ valor={rim={["dadbd6"]=true},cal={["333334"]=true}},
+ torvane={rim={["141417"]=true,["a1846c"]=true}},
+ saba={rim={["545353"]=true,["9ea0a8"]=true}},
+ phoenix={rim={["9ea0a8"]=true}},
+ asti={rim={["545252"]=true,["9ea0a8"]=true}},
+ tozzo={rim={["9ea0a8"]=true}},
+ kirir={rim={["9ea0a8"]=true}},
+ rod={rim={["484545"]=true}},
+ canyon={rim={["9ea0a8"]=true}},
+ zhiga={rim={["c9ccd0"]=true}},
+ maywald={rim={["c9ccd0"]=true},cal={["1b1c1f"]=true}},
+ hai={rim={["2a2c30"]=true}},
+ sonder={rim={["a9adb3"]=true},cal={["8e1512"]=true}},
+ kaban={rim={["b9bdc3"]=true}},
+ suprema={rim={["4d5156"]=true,["2a2d32"]=true},cal={["a01412"]=true}},
+}
+function Works.fits(m,slot)
+    if not m or m.hidden or m.street then return false end
+    local s=bySlot[slot]
+    if not s then return false end
+    if CARBON[slot] then return CARBON[slot][m.id]==true end
+    if s.carbon then return not PLAIN[m.id] end
+    if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
+    if slot=="air" then return m.air~=true and m.class==3 end
+    return true
+end
+function Works.price(m,slot,opt)
+    local s=bySlot[slot]
+    local o=s and s.opts[opt]
+    if not o then return nil end
+    if o[2]==0 then return 0 end
+    local k=slot=="air" and 1 or math.clamp((m.price or 0)/120000,.35,2.5)
+    return math.max(500,math.floor(o[2]*k/100+.5)*100)
+end
+function Works.has(m,mods) return m~=nil and (m.air==true or mods~=nil and mods.air==2) end
+-- ===================================================================== suspension: height of the body, pitch, roll; wheels leave the ground a little
+Works.MODES={"ПРЫГАЕТ","ТАНЦУЕТ"}
+local STEPS={{0,1,0},{0,-1,0},{0,1,0},{0,-1,0},{1,0,0},{1,0,0},{0,0,1},{0,0,-1},{0,0,1},{0,0,-1},{.5,1,0},{1.15,0,0}}
+function Works.pose(mode,t,power)
+    power=power or 1
+    if mode==1 then
+        local T=.74
+        local p=(t/T)%1
+        local y=p<.64 and .66*sin(pi*p/.64)^.85 or -.11*sin(pi*(p-.64)/.36)
+        return y*power,.018*sin(2*pi*p)*power,0,max(0,y-.46)*power,math.floor(t/T)
+    end
+    local T=.44
+    local n=math.floor(t/T)
+    local p=(t/T)%1
+    local s=STEPS[n%#STEPS+1]
+    local w=sin(pi*p)^.75
+    local y=(.62*s[1]+.27*abs(s[2])+.20*abs(s[3]))*w-.07*sin(pi*p*2)*(1-w)
+    return y*power,s[2]*.062*w*power,s[3]*.075*w*power,s[1]>1 and max(0,y-.46)*power or 0,n
+end
+-- ===================================================================== how a part looks
+local function strip(p) pcall(function() if p.TextureID~="" then p.TextureID="" end end) end
+local function carbon(G,p,opt)
+    strip(p)
+    local M=Enum.Material
+    p.Material=M.SmoothPlastic p.Transparency=0
+    if G.carbonVariants then p.Color=Color3.new(1,1,1) p.MaterialVariant=opt==3 and "NYDForged" or "NYDTwill" p.Reflectance=.1
+    else p.Color=opt==3 and Color3.fromRGB(38,40,44) or Color3.fromRGB(27,29,32) p.MaterialVariant="" p.Reflectance=.16 end
+end
+local RIM={nil,{18,19,22},{74,78,84},{150,108,62},{206,210,216}}
+local CAL={nil,{176,18,20},{224,170,18},{24,74,170},{20,21,24}}
+local TINT={nil,{.18,14,18,24},{.09,9,12,16},{.03,5,6,8}}
+local function rgb(t,i) return Color3.fromRGB(t[i or 1],t[(i or 1)+1],t[(i or 1)+2]) end
+function Works.dress(G,p,e,m,asset)
+    if not m then return end
+    local cat,M=e.cat,Enum.Material
+    if e.kind=="wheel" then
+        if cat~="M" then return end
+        local roles=Works.WHEELS[asset]
+        local hex=p.Name:match("_(%x%x%x%x%x%x)")
+        if not roles or not hex then return end
+        local c=roles.rim[hex] and RIM[m.rims or 1] or roles.cal and roles.cal[hex] and CAL[m.cal or 1]
+        if not c then return end
+        strip(p) p.Color=rgb(c)
+        if roles.rim[hex] then p.Material=M.Metal if G.carVariants then p.MaterialVariant="NYDRim" end p.Reflectance=m.rims==2 and .06 or .04
+        else p.Material=M.SmoothPlastic p.MaterialVariant="" p.Reflectance=.1 end
+    elseif cat=="P" then
+        if e.panel=="HD" and (m.hood or 1)>1 then carbon(G,p,m.hood) return end
+        if e.panel=="TK" and (m.boot or 1)>1 then carbon(G,p,m.boot) return end
+        local f=m.finish or 1
+        if f==2 then p.Reflectance=.3
+        elseif f==3 then p.MaterialVariant="" p.Material=M.SmoothPlastic p.Reflectance=.02 p.Color=p.Color:Lerp(Color3.new(0,0,0),.08)
+        elseif f==4 then p.Color=p.Color:Lerp(Color3.fromRGB(226,232,255),.13) p.Reflectance=.36 end
+    elseif cat=="K" then
+        if (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then carbon(G,p,m.trim) end
+    elseif cat=="C" and (m.chrome or 1)>1 then
+        strip(p) p.Material=M.Metal
+        p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or Color3.fromRGB(92,97,104)
+        if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant=G.carVariants and "NYDCarPaint" or "" p.Reflectance=.12 else p.Reflectance=.3 end
+    elseif cat=="G" and (m.glass or 1)>1 then
+        local t=TINT[m.glass]
+        strip(p) p.Transparency=t[1] p.Color=rgb(t,2)
+    end
+end
+function Works.lower(m) return m and -.1*((m.low or 1)-1) or 0 end
+-- ===================================================================== server: c = {life,byId,owns,Economy,touch,share,note,net,money}
+function Works.server(c)
+    local W={}
+    local function shelf(p,id,make)
+        local l=c.life(p)
+        if not l then return end
+        if type(l.mods)~="table" then if not make then return end l.mods={} end
+        if type(l.mods[id])~="table" then if not make then return end l.mods[id]={} end
+        local q=l.mods[id]
+        q.on=type(q.on)=="table" and q.on or {} q.own=type(q.own)=="table" and q.own or {}
+        return q
+    end
+    -- what the devices are told: only steps that differ from the factory and that the car can carry
+    function W.list(p)
+        local l,out=c.life(p),{}
+        if l and type(l.mods)=="table" then
+            for id,q in pairs(l.mods) do
+                local _,m=c.byId(id)
+                if m and type(q)=="table" and type(q.on)=="table" then
+                    local t
+                    for slot,opt in pairs(q.on) do
+                        if type(opt)=="number" and opt>1 and Works.fits(m,slot) and bySlot[slot].opts[opt] then t=t or {} t[slot]=opt end
+                    end
+                    out[id]=t
+                end
+            end
+        end
+        return out
+    end
+    function W.fit(p,id,slot,opt)
+        local _,m=c.byId(id)
+        if not m or type(slot)~="string" or type(opt)~="number" or opt%1~=0 or not c.owns(p,id) then return end
+        if type(p:GetAttribute("Studio"))~="string" or not Works.fits(m,slot) then return end
+        local price=Works.price(m,slot,opt)
+        if not price then return end
+        local q=shelf(p,id,true)
+        if not q then return end
+        local key=slot..":"..opt
+        if price>0 and not q.own[key] then
+            if not c.Economy.spend(p,price,"workshop") then c.net:FireClient(p,"works","cash",slot,opt) return end
+            q.own[key]=true
+        end
+        q.on[slot]=opt>1 and opt or nil
+        c.touch(p) c.share(p)
+        c.net:FireClient(p,"works","done",slot,opt)
+    end
+    function W.owned(p,id) -- for the panel: which steps are paid
+        local q=shelf(p,id)
+        local out={}
+        for k,v in pairs(q and q.own or {}) do if v==true and type(k)=="string" then out[#out+1]=k end end
+        c.net:FireClient(p,"works","owned",id,out)
+    end
+    function W.hop(p,mode)
+        local l=c.life(p)
+        local id=l and l.car or "kanzo"
+        local _,m=c.byId(id)
+        local all=W.list(p)
+        if mode~=1 and mode~=2 or not c.owns(p,id) or not Works.has(m,all[id]) or p:GetAttribute("OnFoot") then mode=0 end
+        if (p:GetAttribute("Hop") or 0)~=mode then p:SetAttribute("HopAt",workspace:GetServerTimeNow()) p:SetAttribute("Hop",mode) end
+    end
+    return W
+end
+-- ===================================================================== device: c = {G,ui,player,net,Motors,now,money}
+function Works.client(c)
+    local G,ui,player,net,Motors=c.G,c.ui,c.player,c.net,c.Motors
+    local Http=game:GetService("HttpService")
+    local K={open=false}
+    local memo,made={},{}
+    -- look of any player's car, decoded once per change
+    function K.of(who,id)
+        local raw=who and who:GetAttribute("Mods")
+        if type(raw)~="string" or raw=="" then return nil end
+        if memo[who]~=raw then
+            memo[who]=raw
+            local ok,t=pcall(function() return Http:JSONDecode(raw) end)
+            made[who]=ok and type(t)=="table" and t or {}
+        end
+        local t=made[who][id]
+        return type(t)=="table" and t or nil
+    end
+    game:GetService("Players").PlayerRemoving:Connect(function(p) memo[p]=nil made[p]=nil end)
+    function K.mine(id) return K.of(player,id) end
+    -- ---------- hopping of the own car
+    local hop={mode=0,t0=0,power=0,beat=-1}
+    K.hop=hop
+    local air
+    local function sound(vol)
+        if not air then
+            air=Instance.new("Sound") air.Name="Air suspension" air.SoundId=Works.AIR air.Parent=game:GetService("SoundService")
+        end
+        if c.muted() then return end
+        air.Volume=vol air.PlaybackSpeed=.92+math.random()*.2 air.TimePosition=0 air:Play()
+    end
+    function K.can(m) return Works.has(m,K.mine(m.id)) end
+    function K.cycle(m,speed)
+        if not K.can(m) then return end
+        if hop.mode==0 and abs(speed or 0)>36 then ui:message("ПОДВЕСКА ПРЫГАЕТ НА МЕСТЕ И ДО 35 КМ/Ч",2.2,c.now()) return end
+        K.set((hop.mode+1)%3)
+        ui:message(hop.mode==0 and "ПОДВЕСКА   •   КАК ОБЫЧНО" or "ПОДВЕСКА   •   "..Works.MODES[hop.mode],1.6,c.now())
+    end
+    function K.set(mode,quiet)
+        if hop.mode==mode then return end
+        if mode>0 then hop.t0=os.clock() hop.beat=-1 end
+        hop.last=mode>0 and mode or hop.last
+        hop.mode=mode
+        if not quiet then net:FireServer("hop",mode) end
+    end
+    -- every frame: offsets for rig:pose, or nil when the car stands still on its springs
+    function K.frame(m,speed,dt,showroom)
+        if hop.mode>0 and not showroom and (not K.can(m) or abs(speed)>46) then K.set(0) end
+        hop.power+=((hop.mode>0 and 1 or 0)-hop.power)*min(1,dt*(hop.mode>0 and 6 or 5))
+        if hop.power<.012 then hop.power=0 hop.air=nil return nil end
+        local y,pitch,roll,up,beat=Works.pose(hop.mode>0 and hop.mode or hop.last or 1,os.clock()-hop.t0,hop.power)
+        if beat~=hop.beat and hop.mode>0 then hop.beat=beat sound(showroom and .22 or .34) end
+        local a=hop.air or {}
+        a[1],a[2],a[3],a[4]=y,pitch,roll,up
+        hop.air=a
+        return a
+    end
+    -- the same for the cars of other players
+    local Players=game:GetService("Players")
+    function K.other(uid)
+        local p=Players:GetPlayerByUserId(uid)
+        local mode=p and p:GetAttribute("Hop") or 0
+        if mode~=1 and mode~=2 then return nil end
+        local y,pitch,roll,up=Works.pose(mode,max(0,workspace:GetServerTimeNow()-(p:GetAttribute("HopAt") or 0)),1)
+        return y,pitch,roll,up
+    end
+    -- ---------- the panel in the studio, in place of the menu
+    local menu=ui.menuFrame
+    if not menu then return K end
+    local bold,heavy=Enum.Font.GothamBold,Enum.Font.GothamBlack
+    local ink,line,paper,dim,ice=Color3.fromRGB(9,13,19),Color3.fromRGB(42,49,60),Color3.fromRGB(245,250,252),Color3.fromRGB(171,189,205),Color3.fromRGB(255,174,84)
+    local panel=Instance.new("Frame") panel.Name="Workshop" panel.BackgroundTransparency=1 panel.Size=UDim2.fromOffset(402,567) panel.Visible=false panel.Parent=menu
+    local function box(class,parent,x,y,w,h,color,alpha,round)
+        local f=Instance.new(class) f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h) f.BackgroundColor3=color or ink f.BackgroundTransparency=alpha or 0 f.Parent=parent
+        if round then local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,round) r.Parent=f end
+        return f
+    end
+    local function text(class,parent,x,y,w,h,msg,size,color,align,font,bg,alpha,round)
+        local t=box(class,parent,x,y,w,h,bg or ink,alpha or 1,round)
+        t.Font=font or bold t.Text=msg t.TextSize=size t.TextColor3=color or paper t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd
+        if class=="TextButton" then t.Selectable=false t.AutoButtonColor=true end
+        return t
+    end
+    local mid=Enum.TextXAlignment.Center
+    text("TextLabel",panel,0,44,402,22,"МАСТЕРСКАЯ",14,ice)
+    local carName=text("TextLabel",panel,0,62,402,34,"",25,paper,nil,heavy)
+    local prev=text("TextButton",panel,0,106,60,58,"‹",34,paper,mid,heavy,line,.06,12)
+    local nextB=text("TextButton",panel,337,106,60,58,"›",34,paper,mid,heavy,line,.06,12)
+    local head=text("TextLabel",panel,66,108,265,30,"",18,paper,mid,heavy)
+    local count=text("TextLabel",panel,66,138,265,20,"",12,dim,mid)
+    local note=text("TextLabel",panel,0,170,397,20,"",12,dim)
+    local rows={}
+    for i=1,5 do
+        local b=text("TextButton",panel,0,196+(i-1)*54,397,48,"",15,paper,nil,bold,line,.12,12)
+        local sw=box("ImageLabel",b,10,9,30,30,line,0,8)
+        local name=text("TextLabel",b,52,0,200,48,"",15,paper)
+        local tag=text("TextLabel",b,252,0,133,48,"",14,dim,Enum.TextXAlignment.Right)
+        local edge=Instance.new("UIStroke") edge.Thickness=2 edge.Color=ice edge.Enabled=false edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border edge.Parent=b
+        rows[i]={b=b,sw=sw,name=name,tag=tag,edge=edge}
+    end
+    local buy=text("TextButton",panel,130,478,267,58,"",18,ink,mid,heavy,ice,0,12)
+    local back=text("TextButton",panel,0,478,122,58,"НАЗАД",15,paper,mid,bold,line,.06,12)
+    local cash=text("TextLabel",panel,0,541,397,22,"",13,dim)
+    local m,slots,at,pick,paid,hidden,waiting
+    local function on(slot) local t=K.mine(m.id) return t and t[slot] or 1 end
+    local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+    local SW={
+        finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210}},chrome={{214,218,224},{18,19,22},{92,97,104}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216}},
+        cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
+    local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
+    local function preview() -- the car shows the step under the finger before it is paid
+        local s=slots[at]
+        local t={} for k,v in pairs(K.mine(m.id) or {}) do t[k]=v end
+        t[s.id]=pick>1 and pick or nil
+        G.mods=t
+        c.respawn()
+        if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
+    end
+    local function draw()
+        local s=slots[at]
+        carName.Text=(m.title or m.name).." "..m.series
+        head.Text=s.name count.Text=at.." / "..#slots note.Text=s.note
+        local cur=on(s.id)
+        for i,r in ipairs(rows) do
+            local o=s.opts[i]
+            r.b.Visible=o~=nil
+            if o then
+                r.name.Text=o[1]
+                r.tag.Text=i==cur and "УСТАНОВЛЕНО" or owns(s.id,i) and (o[2]==0 and "" or "ВАШЕ") or money(Works.price(m,s.id,i))
+                r.tag.TextColor3=i==cur and ice or dim
+                r.edge.Enabled=i==pick
+                local q=SW[s.id] and SW[s.id][i]
+                r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
+                r.sw.Visible=q~=nil or s.carbon==true
+                r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
+                r.name.Position=UDim2.fromOffset(r.sw.Visible and 52 or 16,0)
+            end
+        end
+        local price=Works.price(m,s.id,pick)
+        local have=player:GetAttribute("Cash")
+        local short=not owns(s.id,pick) and type(have)=="number" and have<price
+        buy.Text=waiting and "..." or pick==cur and "УСТАНОВЛЕНО" or owns(s.id,pick) and "ПОСТАВИТЬ" or short and "НЕ ХВАТАЕТ  "..money(price-have) or "КУПИТЬ  "..money(price)
+        buy.BackgroundColor3=(pick==cur or short) and line or ice buy.TextColor3=(pick==cur or short) and dim or ink
+        cash.Text=type(have)=="number" and "У ВАС  "..money(have).."   •   купленное меняйте бесплатно" or "Купленное меняйте бесплатно"
+    end
+    local function go(i)
+        at=(i-1)%#slots+1 pick=on(slots[at].id) waiting=nil
+        preview() draw() c.look(slots[at].view,slots[at].high)
+    end
+    for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i waiting=nil preview() draw() end) end
+    prev.Activated:Connect(function() if K.open then go(at-1) end end)
+    nextB.Activated:Connect(function() if K.open then go(at+1) end end)
+    buy.Activated:Connect(function()
+        if not K.open or waiting then return end
+        local s=slots[at]
+        if pick==on(s.id) then return end
+        local token={} waiting=token
+        net:FireServer("mod",m.id,s.id,pick)
+        task.delay(4,function() if waiting==token then waiting=nil if K.open then draw() end end end)
+        draw()
+    end)
+    function K.show(motor)
+        if K.open or not motor then return end
+        local list={}
+        for _,s in ipairs(Works.SLOTS) do if Works.fits(motor,s.id) then list[#list+1]=s end end
+        if #list==0 then return end
+        K.open=true m=motor slots=list paid={} hidden={}
+        for _,f in ipairs(menu:GetChildren()) do if f:IsA("GuiObject") and f~=panel and f.Visible and f.Position.Y.Offset>30 then hidden[f]=true f.Visible=false end end
+        panel.Visible=true
+        net:FireServer("modlist",m.id)
+        go(1)
+    end
+    function K.close(silent)
+        if not K.open then return end
+        K.open=false waiting=nil panel.Visible=false
+        for f in pairs(hidden) do f.Visible=true end
+        K.set(0,true)
+        G.mods=K.mine(m.id)
+        if not silent then c.respawn() c.look(nil) end
+    end
+    back.Activated:Connect(function() K.close() end)
+    K.test={slots=function() return slots end,go=go,slot=function(id) for i,s in ipairs(slots) do if s.id==id then go(i) end end end,pick=function(i) pick=i preview() draw() end,
+        buy=function() local s=slots[at] net:FireServer("mod",m.id,s.id,pick) end}
+    net.OnClientEvent:Connect(function(op,what,a,b)
+        if op~="works" then return end
+        if what=="owned" then
+            if K.open and a==m.id and type(b)=="table" then for _,k in ipairs(b) do paid[k]=true end draw() end
+        elseif what=="done" then
+            if K.open then paid[a..":"..b]=true waiting=nil c.chime() task.defer(function() if K.open then draw() end end) end
+        elseif what=="cash" then waiting=nil ui:message("НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) if K.open then draw() end end
+    end)
+    for _,n in ipairs({"Mods","Cash"}) do player:GetAttributeChangedSignal(n):Connect(function() if K.open then draw() end end) end
+    return K
+end
+return Works
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -10287,6 +10704,17 @@ table.insert(M,like(4,{name="SERAFINA",title="SERAFINA",series="6C",kind="6.0 V1
     top=338,accel=71,grip=1.24,slide=.98,red=8900,tone=1.16,gears={82,134,186,232,274,308,338},rad=1.322,track=3.269,axle=5.07,belly=.36,eye=3.2,seat=.2,spokes=5,accent=0x1F9A5A}))
 table.insert(M,like(3,{name="SPECTRA",title="ARIVELLE",series="SPECTRA V12",kind="7.0 V12 ГИБРИД   /   AWD   /   9 AT",color=10,asset="spectra",id="spectra",price=520000,mass=1560,class=3,
     top=320,accel=64,grip=1.12,slide=.98,red=8600,tone=1.1,gears={50,84,120,158,196,232,266,296,320},rad=1.316,track=3.192,axle=4.922,belly=.4,eye=3.2,seat=-1.3,spokes=9,accent=0xC9A25A}))
+-- R57: executive cars. air = active suspension from the factory (module Works)
+table.insert(M,like(3,{name="MAYWALD",title="MERZEN",series="MAYWALD GL 600",kind="4.0 V8 BITURBO   /   AWD   /   9 AT   /   ПРЫГАЕТ",color=7,asset="maywald",id="maywald",price=345000,mass=2785,class=3,air=true,
+    top=250,accel=47,grip=1.0,slide=.94,red=6300,tone=.72,gears={44,76,108,140,172,200,226,242,250},rad=1.474,track=2.888,axle=5.494,belly=.85,eye=4.75,seat=-.5,spokes=9,accent=0xE9D3A8}))
+table.insert(M,like(3,{name="SONDER",title="MERZEN",series="SONDER 65",kind="6.0 V12 БИТУРБО   /   RWD   /   7 AT",color=6,asset="sonder",id="sonder",price=245000,mass=2250,class=3,
+    top=300,accel=57,grip=1.05,slide=1.0,red=6000,tone=.7,gears={56,96,140,186,230,268,300},rad=1.279,track=2.748,axle=5.468,belly=.6,eye=4.0,seat=-.4,spokes=7,accent=0xD9A878}))
+table.insert(M,like(4,{name="HAI",title="MERZEN",series="HAI GT 63",kind="4.0 V8 BITURBO   /   AWD   /   9 AT",color=10,asset="hai",id="hai",price=235000,mass=2120,class=2,
+    top=315,accel=63,grip=1.13,slide=1.02,red=7000,tone=.86,gears={52,86,122,160,200,238,272,298,315},rad=1.214,track=2.941,axle=5.199,belly=.45,eye=3.8,seat=.6,spokes=5,accent=0xE2604E}))
+table.insert(M,like(3,{name="KABAN",title="MERZEN",series="KABAN 600",kind="6.0 V12   /   RWD   /   5 AT",color=7,asset="kaban",id="kaban",price=78000,mass=2190,class=1,
+    top=262,accel=46,grip=.95,slide=1.18,red=6000,tone=.68,gears={62,108,158,212,262},rad=1.246,track=2.726,axle=5.507,belly=.55,eye=3.95,seat=.1,spokes=5,accent=0xB9BDC3}))
+table.insert(M,like(2,{name="SUPREMA",title="TOYAMA",series="SUPREMA 3.0",kind="3.0 I6 TURBO   /   RWD   /   8 AT",color=4,asset="suprema",id="suprema",price=86000,mass=1540,class=1,
+    top=282,accel=54,grip=1.08,slide=1.12,red=7000,tone=1.02,gears={54,88,126,166,206,242,266,282},rad=1.135,track=2.636,axle=4.454,belly=.42,eye=3.4,seat=1.0,spokes=10,accent=0xE8C21E}))
 local class={ironvale=1,braunhof=1,rampart=1,miravo=1,zuffen=2,gelande=3,sovereign=3}
 for _,m in ipairs(M) do m.class=m.class or class[m.id] end
 -- R53: these eight are ordinary street traffic now: they can be stolen and sold, not bought.
@@ -12328,18 +12756,19 @@ function G.wheelsOf(m,parts)
     end
     if #list>0 then rolling[m]={list=list,rad=math.max(parts[1].rad,.6),base=math.max(math.abs(rear-front),4),spin=0,steer=0} end
 end
+function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w.ground=cf end end
 function G.rollWheels(x,z,dt)
     local reach=((G.quality or 2)>=3 and 260 or 150)^2
     local parts,cfs,n={},{},0
     for m,w in pairs(rolling) do
         if m.Parent and m.PrimaryPart then
-            local cf=m:GetPivot()
+            local cf=w.ground or m:GetPivot() -- R57: a hopping car: its body dances over the wheels
             local last=w.last
             w.last=cf
             if last then
                 local d=cf.Position-last.Position
                 local step=d:Dot(cf.LookVector)
-                if d.Magnitude<14 and math.abs(step)>.002 then
+                if d.Magnitude<14 and (math.abs(step)>.002 or w.ground) then
                     w.spin=(w.spin+step/w.rad)%(2*math.pi)
                     local r=last.LookVector:Cross(cf.LookVector).Y -- turned to the left: positive
                     local want=math.abs(step)>.03 and math.clamp(math.atan(r*w.base/step),-.55,.55) or w.steer
@@ -12421,12 +12850,18 @@ function G.kitWheel(kit,s,side,z)
     for _,e in ipairs(kit.wheels[corner]) do
         local p=e.part:Clone()
         dress(p,e,Color3.new(1,1,1))
+        if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=hub:Inverse()*e.cf
         p.Parent=m
     end
     return m
 end
 G.V3={
+ maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
+ hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
+ sonder_v3={grid={x={-3.780,-1.885,0.009,1.904,3.798},y={0.000,1.783,3.566,5.350},z={-8.894,-7.194,-5.494,-3.795,-2.095,-0.395,1.304,3.004,4.704,6.403,8.103,9.803}},doors={L={x=-3.234,z=-3.805,z1=0.752,y0=0.703,y1=4.929},R={x=3.252,z=-3.805,z1=0.752,y0=0.703,y1=4.929}},exhaust={{-1.154,1.103,9.45},{1.154,1.103,9.45}},dims={front=-8.85,rear=9.75,width=7.47,height=5.3,axle=5.468,rad=1.279,track=2.748},lamps={h={2.57,2.54,-7.92},t={2.54,2.92,9.26}},steer={c={-1.347,3.12,-1.366},n={0.0022,0.2398,0.9708},r=0.636}},
+ kaban_v3={grid={x={-3.778,-1.888,0.002,1.892,3.782},y={0.000,1.771,3.543,5.314},z={-8.627,-6.963,-5.300,-3.636,-1.973,-0.309,1.355,3.018,4.682,6.346,8.009,9.673}},doors={L={x=-3.198,z=-3.887,z1=0.572,y0=0.685,y1=4.892},R={x=3.202,z=-3.887,z1=0.572,y0=0.685,y1=4.892}},exhaust={{-1.145,1.418,9.32},{1.145,1.418,9.32}},dims={front=-8.58,rear=9.62,width=7.46,height=5.26,axle=5.507,rad=1.246,track=2.726},lamps={h={2.21,2.50,-7.73},t={2.36,2.75,9.43}},steer={c={-1.38,3.289,-1.481},n={-0.0014,0.4576,0.8892},r=0.721}},
+ suprema_v3={grid={x={-3.484,-1.742,0.001,1.743,3.486},y={0.000,1.503,3.005,4.508},z={-8.024,-6.579,-5.134,-3.689,-2.244,-0.799,0.647,2.092,3.537,4.982,6.427,7.872}},doors={L={x=-3.194,z=-2.978,z1=1.762,y0=0.624,y1=4.139},R={x=3.185,z=-2.978,z1=1.762,y0=0.624,y1=4.139}},exhaust={{-1.107,0.912,7.452},{1.107,0.912,7.452}},dims={front=-7.98,rear=7.82,width=6.87,height=4.45,axle=4.454,rad=1.135,track=2.636},lamps={h={2.18,2.07,-7.15},t={1.97,2.09,7.31}}},
  civic_v3={grid={x={-3.513,-1.736,0.040,1.816,3.593},y={0.000,1.640,3.280,4.920},z={-7.889,-6.516,-5.142,-3.769,-2.396,-1.022,0.351,1.724,3.098,4.471,5.844,7.218}},doors={L={x=-3.043,z=-3.288,z1=1.215,y0=0.607,y1=4.529},R={x=3.072,z=-3.288,z1=1.215,y0=0.607,y1=4.529}},exhaust={{-1.11,1.031,6.87},{1.11,1.031,6.87}},dims={front=-7.84,rear=7.17,width=7.01,height=4.87,axle=4.723,rad=1.104,track=2.643},lamps={h={2.24,2.13,-7.26},t={2.51,2.84,6.69}},steer={c={-1.171,2.959,-1.271},n={0.0047,0.508,0.8613},r=0.641}},
  e46_v3={grid={x={-3.160,-1.580,0.000,1.580,3.160},y={0.000,1.472,2.945,4.417},z={-7.450,-6.050,-4.650,-3.250,-1.850,-0.450,0.950,2.350,3.750,5.150,6.550,7.950}},doors={L={x=-3.053,z=-3.16,z1=1.429,y0=0.597,y1=4.064},R={x=3.053,z=-3.16,z1=1.429,y0=0.597,y1=4.064}},exhaust={{-1.112,0.76,7.6},{1.112,0.76,7.6}},dims={front=-7.4,rear=7.9,width=6.22,height=4.37,axle=4.571,rad=1.085,track=2.648},lamps={h={1.78,1.83,-6.74},t={1.95,2.42,7.53}},steer={c={-1.314,2.569,-0.846},n={-0.0003,0.1301,0.9915},r=0.539}},
  challenger_v3={grid={x={-3.957,-1.977,0.004,1.984,3.964},y={0.000,1.784,3.568,5.352},z={-8.712,-7.076,-5.439,-3.803,-2.166,-0.530,1.106,2.743,4.379,6.016,7.652,9.288}},doors={L={x=-3.399,z=-3.501,z1=1.869,y0=0.744,y1=4.929},R={x=3.407,z=-3.501,z1=1.869,y0=0.744,y1=4.929}},exhaust={{-1.244,0.938,8.94},{1.244,0.938,8.94}},dims={front=-8.66,rear=9.24,width=7.82,height=5.3,axle=5.259,rad=1.352,track=2.962},lamps={h={2.24,2.56,-7.77},t={1.97,2.99,8.89}},steer={c={-1.356,3.387,-1.076},n={0.0141,0.4071,0.9133},r=0.725}},
@@ -12804,6 +13239,7 @@ function G.importSkin3(rig,s,color,kit)
     for _,e in ipairs(kit.body) do
         local p=e.part:Clone()
         dress3(p,e,color)
+        if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
         local list=rigid and {} or partBones(p,e,origin,meta.grid,cell,kit.scale)
@@ -13113,10 +13549,11 @@ end
 -- Traffic body from a v3 kit: real size (skinned parts cannot be rescaled), a driver at the wheel, bones ready
 -- for dents. G.trafficCrush bends it from the six damage channels; G.trafficReset straightens it again.
 G.trafficSkins=G.trafficSkins or setmetatable({},{__mode="k"})
-function G.trafficModel3(name,paint,driver)
+function G.trafficModel3(name,paint,driver,mods)
     local kit=G.kit3(name)
     if not kit then return nil end
     local m=G.root(nil,"Traffic")
+    local asset=name:sub(1,-4)
     m:SetAttribute("Kit",name)
     local color=G.color(paint)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
@@ -13126,6 +13563,7 @@ function G.trafficModel3(name,paint,driver)
         if G.slice then G.slice() end -- background builder only: gives the frame back every 2 ms
         local p=e.part:Clone()
         dress3(p,e,color)
+        if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
         local list=rigid and {} or partBones(p,e,origin,kit.meta.grid,cell,kit.scale)
@@ -13146,6 +13584,7 @@ function G.trafficModel3(name,paint,driver)
         for _,e in ipairs(list) do
             local p=e.part:Clone()
             dress(p,e,Color3.new(1,1,1))
+            if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
             p.CFrame=origin*e.cf
             p.CanQuery=true p.CanCollide=false
             p.Parent=m
@@ -13863,7 +14302,9 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
     end
     function rig:pose(cf,pitch,roll,steer,spin,bob)
         local v=self.state
-        local frame=cf*C(0,bob,0)*A(pitch,0,roll)
+        local air=self.air -- R57: active suspension: height, pitch, roll of the body, the wheels off the ground
+        local frame=cf*C(0,bob+(self.low or 0)+(air and air[1] or 0),0)*A(pitch+(air and air[2] or 0),0,roll+(air and air[3] or 0))
+        local up=air and air[4] or 0
         if v then
             local c=v.corners
             local drop=v.limp>0 and .185*math.min(2,v.limp) or 0
@@ -13897,7 +14338,7 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
                 local toe=r.side*bent*.464+(r.z<0 and -steer or 0)
                 local z=r.z+(r.z<0 and 1 or -1)*bent*.774
                 local shimmy=bent*.094*sin(spin)
-                r.model:PivotTo(cf*C((s.track-bent*.315)*r.side,s.rad+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)*A(-spin,0,0))
+                r.model:PivotTo(cf*C((s.track-bent*.315)*r.side,s.rad+up+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)*A(-spin,0,0))
             end
         end
         return frame
@@ -20098,7 +20539,7 @@ local STYLES={0,17,2,20,12,28,23,15,4,22,10,16,19,2,25,11,27,3,18,14,15,21,1,13,
 local LIGHT={0,2,12,17,15,22,20,10,25} -- weak phones: fewer different bodies, less memory
 local LIVERY={[26]=0xF4F4F0,[28]=0xEDEDE8}
 local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
-local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3"}
+local FANCY={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3"}
 local function model(G,id,paint)
     local taxi=paint==0xFFB520
     if G.trafficModel3 and id~=8 and id~=9 and (G.quality or 2)>=2 then
@@ -20877,10 +21318,14 @@ function Flow.new(G,R,parent,net,userId)
                 -- R55: nine positions a second are not enough at 250 km/h: between two messages the car goes on at its own speed
                 local ahead=math.clamp(self.time-a.stamp,0,.3)
                 local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*A(math.atan(a.grade),0,0)
+                local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
+                local worn=owner and owner:GetAttribute("Mods")
+                if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
                 if not a.obj then
+                    a.worn=worn
                     -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
                     local M3=G.motors and G.motors[a.kind]
-                    a.obj=(G.trafficModel3 and M3 and M3.asset and (G.trafficModel3(M3.asset.."_v3",a.color) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
+                    a.obj=(G.trafficModel3 and M3 and M3.asset and (G.trafficModel3(M3.asset.."_v3",a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
                     if a.damage>0 then
                         local d=a.damage
                         local zones={}
@@ -20898,7 +21343,13 @@ function Flow.new(G,R,parent,net,userId)
                     a.last=goal
                 end
                 a.last=a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
-                a.obj:PivotTo(a.last)
+                local y,pitch,roll,up if owner then y,pitch,roll,up=G.works.other(uid) end
+                if y then
+                    G.wheelGround(a.obj,a.last*C(0,up,0)) a.obj:PivotTo(a.last*C(0,y,0)*A(pitch,0,roll)) a.hops=true
+                else
+                    if a.hops then a.hops=nil G.wheelGround(a.obj,nil) end
+                    a.obj:PivotTo(a.last)
+                end
             end
         end
         if G.rollWheels and not garage then G.rollWheels(v.x,v.z,dt) end
@@ -21230,13 +21681,13 @@ function UI.create(G,player,input,R,palette,action)
         chip.TextSize=12 chips[i]=chip
     end
     label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
-    label(menu,1,408,250,20,"ДИСКИ И ВИД",13,sub)
-    local rimBtn=btn(menu,0,434,127,43,"","rims",14,glass)
-    local stage=btn(menu,135,434,127,43,"","bay",14,glass)
+    label(menu,1,408,397,20,"КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА",13,sub)
+    local rimBtn=btn(menu,0,434,262,43,"МАСТЕРСКАЯ   ›","works",15,ice,dark)
+    local stage=btn(menu,236,558,161,46,"","bay",14,glass)
     btn(menu,270,434,127,43,"МАСШТАБ","zoom",14,glass)
     startButton=btn(menu,0,494,397,56,"ВЫЕХАТЬ    →","start",21,ice,dark)
-    btn(menu,0,558,226,46,"В ПАРКИНГ","park",16,glass)
-    btn(menu,236,558,161,46,"КРАШ-ТЕСТ","test",15,glass)
+    btn(menu,0,558,110,46,"В ПАРКИНГ","park",13,glass)
+    btn(menu,118,558,110,46,"КРАШ-ТЕСТ","test",13,glass)
     local options=frame(garage,0,0,375,43,dark,1)
     local time=btn(options,0,0,116,43,"УТРО","clock",14)
     time.AutoButtonColor=false
@@ -21270,6 +21721,7 @@ function UI.create(G,player,input,R,palette,action)
     btn(controls,246,53,123,39,"♪  МУЗЫКА","music",14,ice,dark)
     local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
     btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
+    local hopBtn=btn(controls,0,99,239,39,"ПОДВЕСКА","hop",14,glass) hopBtn.Visible=false -- R57: only in a car that can do it
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
     local zoneName=label(map,0,7,200,23,"",13,ice,center) zoneName.ZIndex=5
@@ -21371,6 +21823,8 @@ function UI.create(G,player,input,R,palette,action)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
+    function ui:hopButton(on,mode) if hopBtn.Visible~=on then hopBtn.Visible=on end local t=mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    ui.menuFrame=menu
     ui.clock=time
     ui.mapClock=mapClock
     local creditPanel
@@ -21387,7 +21841,7 @@ function UI.create(G,player,input,R,palette,action)
             "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk",
             "",
             "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
             "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4",
@@ -21439,6 +21893,7 @@ function UI.create(G,player,input,R,palette,action)
         note.Visible=not vert
         best.Position=U(W-602,vert and 219 or H-90)
         controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
+        hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
         head.Position=U((W-324)*.5,vert and 217 or 71)
         banner.Position=U((W-378)/2,vert and 290 or 147)
         map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
@@ -21489,7 +21944,7 @@ function UI.create(G,player,input,R,palette,action)
     end
     function ui:select(s,id,paint,route,timed,sky,flow,mix,record)
         stage.Text=G.studio and "НА УЛИЦУ" or "В СТУДИЮ"
-        rimBtn.Text=({"ЗАВОДСКИЕ","БРОНЗА","СЕРЕБРО"})[G.rims or 1]
+        rimBtn.Text=s.asset and "МАСТЕРСКАЯ   ›" or ""
         compare.Text=G.compare and "СБРОСИТЬ" or "СРАВНИТЬ"
         against.Text=G.compare and string.format("К %s     %+d км/ч     %+.1f с до 100     %+d%% сцепл.",G.compare.series,s.top-G.compare.top,106/(s.accel-6)-106/(G.compare.accel-6),math.floor((s.grip-G.compare.grip)*80)) or ""
         title.Text=(s.title or s.name).." "..s.series
@@ -22760,12 +23215,12 @@ end
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",73018402900975},{"e46_v3",102816907554672},{"challenger_v3",93279418033653},{"porsche911_v3",116867508052993},
-    {"gclass_v3",140720691844412},{"wraith_v3",82511259282977},
+    {"civic_v3",108067302126224},{"e46_v3",102816907554672},{"challenger_v3",93279418033653},{"porsche911_v3",116867508052993},
+    {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
     {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
-    {"coupe_v3",123231555106158},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
+    {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
     {"asti_v3",124347298193386},
     {"canyon_v3",104535479637269},
@@ -22790,20 +23245,21 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"ambul_t3",101591821196135},
     {"kirir_v3",132338584819260},
     {"sialia_t3",83074040935416},
-    {"vantor_v3",115835635342373},
-    {"kaveria_v3",105709714762322},
+    {"vantor_v3",74693644860948},
+    {"kaveria_v3",84464963170458},
     {"regent_v3",91009415324376},
+    {"maywald_v3",71556480647717},{"hai_v3",101401201534196},{"sonder_v3",132362021557102},{"kaban_v3",121476607013857},{"suprema_v3",97164704707932}, -- R57
     {"spectra_v3",105046760736781},
     {"aervelto_v3",119210341558906},
     {"serafina_v3",103954240133269},
     {"valor_v3",114719694815900},
-    {"torvane_v3",132692178200681},
+    {"torvane_v3",118600823452527},
     -- real weapon meshes (tools/gunprep.py)
     {"gun_glock2",136731679760995},{"gun_m1911b",114976763389346},{"gun_makarov",102406363699833},{"gun_taser",132886798456066},
     {"gun_mp5",135920900686016},{"gun_thompson",133366702034486},{"gun_remington",117786045125565},{"gun_saiga_lp",125326034414385},
     {"gun_m4",103393477752206},{"gun_ak",133382221933691},{"gun_svd",78064518193104},{"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
-local CABIN_ASSETS={{"cab_kanzo",126414957301243},{"cab_braunhof",109207117560273},{"cab_rampart",75954849859210},{"cab_zuffen",74678218095487},{"cab_gelande",107230289063512},{"cab_sovereign",124167672017831},{"cab_miravo",105159388943537},{"cab_ironvale",101362072645443},
+local CABIN_ASSETS={{"cab_maywald",82120367264157},{"cab_hai",115382362859169},{"cab_sonder",137380596249283},{"cab_kaban",133023391663966},{"cab_suprema",104390345244118},{"cab_kanzo",126414957301243},{"cab_braunhof",109207117560273},{"cab_rampart",75954849859210},{"cab_zuffen",74678218095487},{"cab_gelande",107230289063512},{"cab_sovereign",124167672017831},{"cab_miravo",105159388943537},{"cab_ironvale",101362072645443},
     {"cab_kaveria",131657346432307},{"cab_vantor",108960579490829},{"cab_aervelto",134436681639729},{"cab_torvane",119886923106657},{"cab_valor",102502315488133},{"cab_serafina",136221828730305},{"cab_spectra",100228483083452},{"cab_regent",106591444572413}}
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
@@ -24607,43 +25063,16 @@ task.wait()
 local light=module("Skies").new(G,player)
 local glow,rays,blur=light.glow,light.rays,light.blur
 G.light=light
--- Wet asphalt for the neon night: low roughness puddles catch the street lights (Future lighting).
+-- Car materials (PBR): glossy clear coat, mirror chrome, brushed rims, matte rubber and trim, carbon for the workshop. The white
+-- colour map is tinted by each part's Color. R57: a running game may not write the maps of a MaterialVariant (the engine refuses:
+-- "lacking capability Plugin"), so until now every car fell back to plain plastic. The variants now live in the place file
+-- (build.py writes them into MaterialService); here it is only checked that they are there.
 pcall(function()
     local service=game:GetService("MaterialService")
-    local wet=service:FindFirstChild("NYDWetAsphalt") or Instance.new("MaterialVariant")
-    wet.Name="NYDWetAsphalt"
-    wet.BaseMaterial=Enum.Material.Asphalt
-    wet.ColorMap="rbxassetid://100415570896626"
-    wet.NormalMap="rbxassetid://115040780840020"
-    wet.RoughnessMap="rbxassetid://77744021674985"
-    wet.StudsPerTile=26
-    wet.Parent=service
-    G.wetVariant="NYDWetAsphalt"
+    G.carVariants=service:FindFirstChild("NYDCarPaint")~=nil
+    G.carbonVariants=service:FindFirstChild("NYDForged")~=nil and service:FindFirstChild("NYDTwill")~=nil
 end)
--- Car materials (PBR): glossy metallic paint with orange-peel, mirror chrome, brushed rims, matte rubber and trim.
--- Grey-scale colour map, so each part's Color tints it; Future lighting gives real reflections and highlights.
-pcall(function()
-    local service=game:GetService("MaterialService")
-    local function variant(name,base,metal,rough,normal,tile,color)
-        local m=service:FindFirstChild(name) or Instance.new("MaterialVariant")
-        m.Name=name m.BaseMaterial=base
-        m.ColorMap="rbxassetid://"..(color or "101301020284410")
-        m.MetalnessMap="rbxassetid://"..metal
-        m.RoughnessMap="rbxassetid://"..rough
-        if normal then m.NormalMap="rbxassetid://"..normal end
-        m.StudsPerTile=tile or 6
-        m.Parent=service
-    end
-    -- R45: clear-coat paint (roughness ~.06, metalness ~.35: sharp sky reflections tinted by the paint, faint orange
-    -- peel) and mirror chrome; the part Color still tints the white colour map
-    -- R48: no orange-peel normal map any more: at 9 studs a tile its bumps were car-sized and made bodies look crumpled
-    variant("NYDCarPaint",Enum.Material.SmoothPlastic,"132543563656133","108296575424769",nil,9,"128020600085051")
-    variant("NYDChrome",Enum.Material.Metal,"107173142512235","108399650201479",nil,4,"128020600085051")
-    variant("NYDRim",Enum.Material.Metal,"138400475564825","111640676580498",nil,3)
-    variant("NYDRubber",Enum.Material.Plastic,"103262397903255","107423412335670","108826833970268",1.5)
-    variant("NYDTrim",Enum.Material.Plastic,"103262397903255","127134730127991",nil,3)
-    G.carVariants=true
-end)
+do local Works=module("Works") G.lowerBy=Works.lower function G.dressMods(p,e,m,asset) Works.dress(G,p,e,m,asset) end end
 local adaptation=0
 local day=light.day
 local function applyDay(force) light.apply(force) end
@@ -24703,7 +25132,7 @@ local function prefs()
 end
 local button=Enum.KeyCode
 local keyboard={
-    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.N]="audio",[button.M]="map",[button.J]="music",[button.ButtonL1]="music",
+    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.N]="audio",[button.M]="map",[button.J]="music",[button.H]="hop",[button.ButtonL1]="music",
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
@@ -24760,7 +25189,9 @@ local function spawn()
     if car then rig.skin:release() car:Destroy() end
     spec=Motors[index]
     car=G.group(nil,"Driver")
+    if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
+    rig.low=G.lowerBy(G.mods)
     rig:place(car)
     -- R48: soft visible headlight beams after dark (a light shaft on the road ahead of each headlamp).
     rig.cones={}
@@ -25111,6 +25542,7 @@ local function toGarage()
     cameraMode=1
     trial.active=false
     mark()
+    if G.works then G.works.close(true) end
     ui:showMenu(true)
     place(startPoint())
     atelier(true)
@@ -25129,6 +25561,7 @@ local function testRig()
     end
 end
 local function launch(bench)
+    if G.works then G.works.close(true) end
     atelier(false)
     garage=false
     flow.test=bench==true
@@ -25201,7 +25634,8 @@ command=function(key)
     elseif key=="audio" then mix.muted=not mix.muted
     elseif garage then
         if key=="bay" then atelier(not G.studio)
-        elseif key=="rims" then G.rims=G.rims%3+1 spawn()
+        elseif key=="works" then if G.works then G.works.show(spec) end return
+        elseif G.works and G.works.open and (key=="start" or key=="park" or key=="test" or key=="color" or key:sub(1,5)=="paint") then return
         elseif key=="compare" then G.compare=G.compare and nil or spec
             if G.pinned then G.compare=nil end
             G.pinned=not G.pinned
@@ -25256,6 +25690,7 @@ command=function(key)
     elseif key=="garage" then if trial.bench or not G.estate then toGarage() else G.estate.home() end
     elseif key=="music" then if G.radio then G.radio.toggle() end
     elseif key=="settings" then if G.estate then G.estate.settings() end
+    elseif key=="hop" then if G.works then G.works.cycle(spec,v.speed) end
     elseif key=="map" then if G.openMap then G.openMap() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
@@ -25424,7 +25859,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R56" versionTag.Parent=hud
+versionTag.Text="NYD R57" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -26112,6 +26547,7 @@ local function render(delta)
         end
         if G.career then score=score+G.career.chain(v,dt,contact,trial.active or trial.bench) end -- R55: the chain of good driving
         ui:update(v,spec,trial,score,now,dt)
+        ui:hopButton(G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0)
         if damageUi then damageUi(v,rig.skin,now) end
     end
     effects:tick(dt)
@@ -26128,6 +26564,11 @@ local function render(delta)
         cf=cf*C(0,lift,0)*A(0,0,angle)*C(0,-height,0)
     end
     if garage and G.studio then cf=studioFrame end
+    if G.works then
+        local was=rig.air
+        rig.air=G.works.frame(spec,v.speed,dt,garage)
+        if garage and (rig.air or was) then rig.stand=nil end
+    end
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
         body=rig:pose(cf,v.pitch,v.roll,v.steer,v.spin,v.bob)
@@ -26350,6 +26791,10 @@ task.spawn(function()
                 return list
             end})
         G.estateNet=remote
+        G.works=module("Works").client({G=G,ui=ui,player=player,net=remote,Motors=Motors,now=function() return now end,muted=function() return mix.muted end,chime=function() mix:chime() end,
+            respawn=function() spawn() rig.stand=nil end,paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
+            look=function(o,high) if o then orbit=o elevation=high and 8.5 or 4.6 orbitHold=now+9 else orbitHold=now end end})
+        player:GetAttributeChangedSignal("OnFoot"):Connect(function() if player:GetAttribute("OnFoot") then G.works.set(0) end end)
         remote:FireServer("ready")
     end)
     task.spawn(function()
@@ -26424,4 +26869,6 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+<Item class="MaterialService" referent="NYDMATSERVICE"><Properties><string name="Name">MaterialService</string></Properties><Item class="MaterialVariant" referent="NYDMATNYDCarPaint"><Properties><string name="Name">NYDCarPaint</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">9</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDChrome"><Properties><string name="Name">NYDChrome</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://128020600085051</url></Content><Content name="MetalnessMap"><url>rbxassetid://107173142512235</url></Content><Content name="RoughnessMap"><url>rbxassetid://108399650201479</url></Content><float name="StudsPerTile">4</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRim"><Properties><string name="Name">NYDRim</string><token name="BaseMaterial">1088</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://138400475564825</url></Content><Content name="RoughnessMap"><url>rbxassetid://111640676580498</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDRubber"><Properties><string name="Name">NYDRubber</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="NormalMap"><url>rbxassetid://108826833970268</url></Content><Content name="RoughnessMap"><url>rbxassetid://107423412335670</url></Content><float name="StudsPerTile">1.5</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTrim"><Properties><string name="Name">NYDTrim</string><token name="BaseMaterial">256</token><Content name="ColorMap"><url>rbxassetid://101301020284410</url></Content><Content name="MetalnessMap"><url>rbxassetid://103262397903255</url></Content><Content name="RoughnessMap"><url>rbxassetid://127134730127991</url></Content><float name="StudsPerTile">3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDForged"><Properties><string name="Name">NYDForged</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://78788706059130</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">2.3</float></Properties></Item><Item class="MaterialVariant" referent="NYDMATNYDTwill"><Properties><string name="Name">NYDTwill</string><token name="BaseMaterial">272</token><Content name="ColorMap"><url>rbxassetid://86080358433627</url></Content><Content name="MetalnessMap"><url>rbxassetid://132543563656133</url></Content><Content name="RoughnessMap"><url>rbxassetid://108296575424769</url></Content><float name="StudsPerTile">1.15</float></Properties></Item><!--nyd-materials--></Item>
 </roblox>

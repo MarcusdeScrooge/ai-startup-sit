@@ -857,10 +857,14 @@ function Estate.server(c)
     local function share(p) -- colours and wheels of the own cars, the home, the last car: the player's device draws with them
         local l=life(p)
         if l then
+            p:SetAttribute("Mods",Http:JSONEncode(E.works and E.works.list(p) or {}))
             p:SetAttribute("Paints",Http:JSONEncode(type(l.paint)=="table" and l.paint or {}))
             p:SetAttribute("Home",l.home and owns(p,l.home) and flats[l.home] and l.home or "studio") p:SetAttribute("LastCar",l.car or "kanzo")
         end
     end
+    -- R57: upgrades of the own cars and the hopping suspension
+    pcall(function() E.works=require(c.store:WaitForChild("Works")).server({life=life,byId=byId,owns=owns,Economy=Economy,touch=c.touch,share=share,note=note,net=net}) end)
+    if not E.works then warn("[NYD] workshop is closed") end
     local function hold(p,cf) -- stay put until the device answers that there is a floor ("landed")
         local root,h=c.rootOf(p)
         if not root or not h or h.Health<=0 then return false end
@@ -955,6 +959,9 @@ function Estate.server(c)
         if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
         enter(p,id,"park")
     end
+    function ops.mod(p,id,slot,opt) E.works.fit(p,id,slot,opt) end -- R57: the workshop (module Works)
+    function ops.modlist(p,id) if type(id)=="string" then E.works.owned(p,id) end end
+    function ops.hop(p,mode) E.works.hop(p,mode) end
     function ops.park(p,id)
         local f=flats[id]
         local at=c.carAt[p]
@@ -964,7 +971,7 @@ function Estate.server(c)
     net.OnServerEvent:Connect(function(p,op,a,b,d)
         local fn=type(op)=="string" and ops[op]
         if not fn then return end
-        if op=="look" then pcall(fn,p,a,b,d) return end
+        if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
         if busy[p] then return end
         busy[p]=true
         local ok,err=pcall(fn,p,a,b,d)
@@ -1113,12 +1120,12 @@ function Estate.client(c)
     local shown={} -- key → {m,cf,spin,a,holder}
     local function drop(key) local s=shown[key] if s then if s.m then s.m:Destroy() end if s.holder then s.holder:Destroy() end shown[key]=nil end end
     E.shown=shown
-    local function show(key,i,cf,spin,paint)
+    local function show(key,i,cf,spin,paint,mods)
         local s=shown[key]
-        if s and s.i==i and s.paint==paint then return s end
+        if s and s.i==i and s.paint==paint and s.worn==player:GetAttribute("Mods") then return s end
         drop(key)
         if not G.trafficModel3 then return end
-        local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false)
+        local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false,mods)
         if not m then return end
         s={m=m,i=i,cf=cf,spin=spin,a=0,paint=paint} shown[key]=s
         m:PivotTo(cf) m.Parent=workspace
@@ -1281,11 +1288,12 @@ function Estate.client(c)
             local made=0
             for key,w in pairs(want) do
                 if shown[key] then shown[key].spin=w.spin end
-                if not shown[key] or shown[key].i~=w.i or w.mine and shown[key].paint~=(E.look(Motors[w.i].id)) then
+                if not shown[key] or shown[key].i~=w.i or w.mine and shown[key].paint~=(E.look(Motors[w.i].id)) or w.mine and shown[key].worn~=player:GetAttribute("Mods") then
                     if made<2 then
                         made+=1
                         local paint=w.mine and (E.look(Motors[w.i].id)) or Motors[w.i].color or 1
-                        local s=show(key,w.i,w.cf,w.spin,paint)
+                        local s=show(key,w.i,w.cf,w.spin,paint,w.mine and G.works and G.works.mine(Motors[w.i].id))
+                        if s then s.worn=player:GetAttribute("Mods") end
                         if s and (string.sub(key,1,3)=="bay" or string.sub(key,1,5)=="villa") then prompts(s,w.cf,w.i) end
                     else refresh=true end
                 end
