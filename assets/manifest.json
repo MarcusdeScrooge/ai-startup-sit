@@ -758,5 +758,85 @@
  "models/r55_cab_spectra.glb": {
   "assetId": "100228483083452",
   "type": "Model"
+ },
+ "audio/nyd_air.ogg": {
+  "assetId": "106987916868964",
+  "type": "Audio"
+ },
+ "models/r55b_eurovan_t3.glb": {
+  "assetId": "139908712942683",
+  "type": "Model"
+ },
+ "models/r55b_gclass_t3.glb": {
+  "assetId": "116481413368233",
+  "type": "Model"
+ },
+ "models/r55b_lb85_t3.glb": {
+  "assetId": "128115979807824",
+  "type": "Model"
+ },
+ "models/r55b_lct_t3.glb": {
+  "assetId": "115628634677609",
+  "type": "Model"
+ },
+ "models/r55b_rod_v3.glb": {
+  "assetId": "91500248940076",
+  "type": "Model"
+ },
+ "models/r55b_sprinter_t3.glb": {
+  "assetId": "91169039563238",
+  "type": "Model"
+ },
+ "models/r55b_zhiga_v3.glb": {
+  "assetId": "134857214946587",
+  "type": "Model"
+ },
+ "models/r57_cab_hai.glb": {
+  "assetId": "115382362859169",
+  "type": "Model"
+ },
+ "models/r57_cab_kaban.glb": {
+  "assetId": "133023391663966",
+  "type": "Model"
+ },
+ "models/r57_cab_maywald.glb": {
+  "assetId": "82120367264157",
+  "type": "Model"
+ },
+ "models/r57_cab_sonder.glb": {
+  "assetId": "137380596249283",
+  "type": "Model"
+ },
+ "models/r57_cab_suprema.glb": {
+  "assetId": "104390345244118",
+  "type": "Model"
+ },
+ "models/r57_hai_v3.glb": {
+  "assetId": "124286744592083",
+  "type": "Model"
+ },
+ "models/r57_kaban_v3.glb": {
+  "assetId": "121476607013857",
+  "type": "Model"
+ },
+ "models/r57_maywald_v3.glb": {
+  "assetId": "121007363772810",
+  "type": "Model"
+ },
+ "models/r57_sonder_v3.glb": {
+  "assetId": "91907301112444",
+  "type": "Model"
+ },
+ "models/r57_suprema_v3.glb": {
+  "assetId": "74670813166952",
+  "type": "Model"
+ },
+ "textures/carbon_forged.png": {
+  "assetId": "78788706059130",
+  "type": "Image"
+ },
+ "textures/carbon_twill.png": {
+  "assetId": "86080358433627",
+  "type": "Image"
  }
 }
