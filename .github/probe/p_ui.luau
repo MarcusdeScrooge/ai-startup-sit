@@ -1,4 +1,4 @@
-local PART={traffic=true}
+local PART={ui=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3853,11 +3853,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("traffic",function()
-place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
-local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
-report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -3875,6 +3870,40 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("ui",function()
+local L=G.life
+local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local buf={}
+local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
+local function walk(o,d)
+for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
+local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
+local isT=c:IsA("TextLabel")or c:IsA("TextButton")
+local p,s=c.Position,c.Size
+buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
+hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
+c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
+walk(c,d+1)end end
+end
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
+local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
+VIEW=vw[2]frames(5)G.placeExit()
+do local O=module("Opening").new(G,player)O.progress(.62)frames(2)walk(O.gui,300)flush(vw[1].."_opening")O.gui:Destroy()G.opening=nil end
+if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
+L.go(R.extra[3],true)shot(vw[1].."_drive")
+if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
+G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
+H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
+index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
+L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
+v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
+wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
+local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
+footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
+v.speed=0 wait_(.4)shot(vw[1].."_stand")G.photo.open()frames(30)shot(vw[1].."_photo")G.photo.state.frame=1 G.photo.layout()G.photo.bare(true)shot(vw[1].."_photobare")G.photo.close()frames(3)
+end end
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
