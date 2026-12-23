@@ -1,4 +1,4 @@
-local PART={start=true,traffic=true,crashes=true,motion=true}
+local PART={start=true,traffic=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3890,54 +3890,10 @@ flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 guard("traffic",function()
+report("STATE limbo",G.limbo,"foot",street.on,"garage",garage,"ready",ready,"photo",G.photo and G.photo.active,"rise",G.rise and G.rise.playing,"visiting",visiting,"mode",cameraMode,"attrs",player:GetAttribute("OnFoot"),player:GetAttribute("InApartment"),player:GetAttribute("InParking"))do local a=v.x v.speed=60 frames(10)report("moved",v.x-a,v.z,now)end
 place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
 local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
 report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
-end)
-guard("crashes",function()
-for i=1,#Motors do if not Motors[i].hidden then
-index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
-keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
-report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
-frames(30)command("reset")frames(6)
-end end
-end)
-guard("motion",function()
-VIEW=Vector2.new(1180,820)frames(4)
-index=1 spawn()place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})
-local keep=G.motion
-for q=0,2 do
-G.motion=q G.shake=q>0
-local f={x=0,y=0,z=0,yaw=0,travel=0,speed=0,grade=0,serial=0,pitch=0,roll=0,surface="road",hit={force=.8,x=.3,f=1}}
-motion.reset(f)
-local t,dt=0,1/60 local last,lp local hi,n,rate,lo_,hi_,tilt,swing=0,0,0,1e9,0,0,0 local buf={}local size={}local before
-while t<26 do
-t+=dt
-f.speed=t<8 and 250*t/8 or t<14 and 250 or t<17 and 250*(17-t)/3 or t<21 and 90 or t<22 and 90 or 0
-if t>17 and t<19 then f.yaw+=.55*dt f.travel=f.yaw end
-if t>=22 and f.serial==0 then f.serial=1 before=lp end
-f.x+=math.sin(f.travel)*f.speed*dt f.z-=math.cos(f.travel)*f.speed*dt
-local p,to,fov=motion.chase(dt,f,spec,false)
-local cf=CFrame.lookAt(p,to)local rel=p-Vector3.new(f.x,0,f.z)
-lo_=math.min(lo_,fov)hi_=math.max(hi_,fov)if last then rate=math.max(rate,math.abs(fov-last)/dt)end last=fov
-tilt=math.max(tilt,math.abs(cf.RightVector.Y))
-if t>22 and t<24 then swing=math.max(swing,(rel-before).Magnitude)end if t<22 then lp=rel end
-if t>10 and t<14 then buf[#buf+1]=rel end
-if math.abs(t-.1)<dt/2 or math.abs(t-13.9)<dt/2 then size[#size+1]=string.format("%.3f",6.2/(2*(cf:PointToObjectSpace(Vector3.new(f.x,1,f.z)).Z*-1)*math.tan(math.rad(fov/2))))size[#size+1]=string.format("height %.2f",p.Y)end
-end
-local w=10 for i=1+w,#buf-w do local m=Vector3.zero for k=-w,w do m+=buf[i+k]end m/=2*w+1 hi+=(buf[i]-m).Magnitude^2 n+=1 end
-report(string.format("level %s: view %.1f..%.1f deg, fastest change %.1f deg/s, tilt of the horizon %.4f, trembling above 3 Hz %.4f studs, crash swing %.2f studs, car on screen %s",motion.names[q],lo_,hi_,rate,tilt,math.sqrt(hi/n),swing,table.concat(size," / ")))
-end
-G.motion=keep
-place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})motion.sweep()frames(20)report("first look runs",motion.sweepAt~=nil)for _=1,8 do frames(30)end report("ended by itself",motion.sweepAt==nil)
-local t0,n=os.clock(),0 local tick0=motion.tick local spent=0 motion.tick=function(...)local t=os.clock()tick0(...)spent+=os.clock()-t n+=1 end
-for q=1,240 do flow.protect=flow.time+3 v.speed=230 v.yaw=0 v.travel=0 v.x=R.origin-640+4.6 frames(1,1/60,30)end motion.tick=tick0
-local lines_,edges_=0,0 for _,o in ipairs(pg.NYDSpeed:GetChildren())do if o.Name=="Air"then lines_+=1 end end
-report("at 230: edges on",pg.NYDSpeed.Enabled,"streaks",lines_,"shade",string.format("%.2f",motion.shade or 0),string.format("cost %.3f ms a frame",spent/n*1000))motion.near()frames(30)
-v.speed=0 for _=1,10 do frames(30)end report("standing: edges on",pg.NYDSpeed.Enabled)
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11*60)applyDay(true)
-place({x=R.origin-640+4.6,y=0,z=2900,yaw=0})task.wait(12.5)frames(4)report("pigeons",G.moments.state)if G.moments.at then local a=G.moments.at for q=1,200 do v.speed=60 v.yaw=0 v.travel=0 flow.protect=flow.time+3 frames(1,1/60,20)if G.moments.state=="fly"then break end end report("pigeons",G.moments.state,"flights",G.moments.flights)for _=1,8 do frames(30)end report("after",G.moments.state)end
-report("steam emitters",G.steams and#G.steams)
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
