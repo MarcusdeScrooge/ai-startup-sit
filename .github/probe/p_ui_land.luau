@@ -1,4 +1,4 @@
-local PART={smooth=true,crashes=true,cameras=true}
+local PART={ui=true,land=true}
 
 local REAL=game
 local T0=os.clock()
@@ -15233,6 +15233,14 @@ if force or mode~=day.mode then day.mode=mode G.mode=mode end
 end
 local host,drops
 function S.rainTick(camera,covered)
+local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3)or 0
+if loud>0 and not S.sound then
+S.sound=Instance.new("Sound")S.sound.Name="Rain"S.sound.SoundId="rbxassetid://9112853286"S.sound.Looped=true S.sound.Volume=0 S.sound.Parent=game:GetService("SoundService") 
+end
+if S.sound then
+S.sound.Volume+=(loud-S.sound.Volume)*.04
+if loud>0 and not S.sound.IsPlaying then S.sound:Play()elseif loud<=0 and S.sound.IsPlaying and S.sound.Volume<.004 then S.sound:Stop()end
+end
 local n=(S.rain>.02 and not covered and G.effects)and({0,90,170,260})[G.quality or 2]*S.rain or 0
 if n<=0 and not host then return end
 if not host then
@@ -15461,9 +15469,9 @@ function M.near()
 if m then m.pulseTo=1.25 end
 if c.mix.muted then return end
 if not whoosh then
-whoosh=Instance.new("Sound")whoosh.Name="Near miss"whoosh.SoundId="rbxasset://sounds/action_falling.ogg"whoosh.Volume=0 whoosh.Looped=true whoosh.PlaybackSpeed=1.5 whoosh.Parent=game:GetService("SoundService")
+whoosh=Instance.new("Sound")whoosh.Name="Near miss"whoosh.SoundId="rbxassetid://9114373678"whoosh.Volume=.34 whoosh.Parent=game:GetService("SoundService") 
 end
-M.breath=.55 whoosh:Play()
+whoosh.PlaybackSpeed=.92+math.random()*.2 whoosh.TimePosition=0 whoosh:Play()
 end
 function M.tick(dt,on,v,rig,cf)
 local vel=min(1,abs(v.speed)/245)
@@ -15474,11 +15482,6 @@ local shine=fx and G.lightsOn and vel>.28 and(G.quality or 2)>=2 and dims~=nil a
 if shine or trails then light(shine,cf,dims)end
 leaves(dt,fx and vel>.24 and v.serial==0 and cf~=nil or false,v,cf,dims)
 wheels(rig,fx,v,vel)
-if M.breath then
-M.breath-=dt
-whoosh.Volume=.42*sin(clamp(M.breath/.55,0,1)*pi)
-if M.breath<=0 then M.breath=nil whoosh.Volume=0 whoosh:Stop()end
-end
 end
 return M
 end
@@ -15670,6 +15673,7 @@ end
 for _,p in ipairs(c.marks())do p.LocalTransparencyModifier=off and 1 or 0 end
 end
 local params=RaycastParams.new()params.FilterType=Enum.RaycastFilterType.Exclude params.RespectCanCollide=true
+local near=OverlapParams.new()near.FilterType=Enum.RaycastFilterType.Exclude near.RespectCanCollide=true near.MaxParts=1
 local function indoors()local a=player:GetAttribute("InApartment")return c.street.on and(a and a~="beach"or player:GetAttribute("InParking")and true)or false end
 local function subject()
 if c.street.on then local _,r=c.character()return r and r.Position+V(0,1.3,0)end
@@ -15698,6 +15702,8 @@ local down=workspace:Raycast(p+V(0,.4,0),V(0,-3,0),params)
 local floor=down and down.Position.Y+.55 or -1e9
 if not indoors()and c.R.space and p.Y<at.Y+3 and at.Y>-20 then local y=c.R.space.sample(p.X,p.Z)if y then floor=max(floor,y+.55)end end
 if p.Y<floor then p=V(p.X,floor,p.Z)end
+near.FilterDescendantsInstances=params.FilterDescendantsInstances
+for _=1,8 do if#workspace:GetPartBoundsInRadius(p,.3,near)==0 then break end p=p:Lerp(at,.14)end 
 return p,focus,at
 end
 local touches,mouse={},nil
@@ -15972,7 +15978,8 @@ for i=n+1,#birds do birds[i].body.CFrame=C(0,-95,0)end
 M.at,M.y,M.count,M.state=V(px,y,pz),y,n,"sit"
 return true
 end
-local siren
+local siren,horn
+local hornAt=os.clock()+40
 local sirenAt=os.clock()+70
 function M.tick(dt,x,z,yaw,speed,outside,driving)
 local now=os.clock()
@@ -16010,6 +16017,18 @@ for i=#list,1,-1 do local s=list[i]if not s.e.Parent then table.remove(list,i)el
 end
 if on and driving and not M.told and hour>16.5 and hour<17.7 and c.light.rain<.05 and sin(yaw)<-.96 and abs(speed)<160 and c.calm()then
 M.told=true ui:message("СОЛНЦЕ МЕЖДУ НЕБОСКРЁБАМИ   •   ВРЕМЯ ДЛЯ ФОТО",4.6,c.now())
+end
+if on and now>hornAt and c.calm()then
+hornAt=now+80+math.random()*110
+local edge=min(abs(x-R.origin+2700),abs(x-R.origin-2700))
+if edge<1500 and not c.mix.muted then
+if not horn then
+horn=Instance.new("Sound")horn.Name="River horn"horn.SoundId="rbxassetid://9120287709"horn.Parent=game:GetService("SoundService") 
+local eq=Instance.new("EqualizerSoundEffect")eq.HighGain=-24 eq.MidGain=-6 eq.LowGain=2 eq.Priority=2 eq.Parent=horn
+local rv=Instance.new("ReverbSoundEffect")rv.DecayTime=5 rv.WetLevel=0 rv.DryLevel=-7 rv.Priority=1 rv.Parent=horn
+end
+horn.Volume=.24*(1-edge/1500)horn.PlaybackSpeed=.8+math.random()*.12 horn:Play()
+end
 end
 if on and now>sirenAt and c.calm()and not c.mix.muted then
 sirenAt=now+100+math.random()*140
@@ -19568,6 +19587,7 @@ end
 view(dt,cf,body)
 if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not(garage and G.studio)and cameraMode~=3)end
 motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf)
+G.muted=mix.muted
 light.rainTick(camera,garage and G.studio or adaptation>.36)
 v.scrape=math.max((v.scrape or 0)-dt*1.6,contact and math.clamp(math.abs(v.speed)/110,0,.8)or 0)
 if rig and rig.skin and rig.skin.bay then
@@ -19832,61 +19852,6 @@ guard("start",function()launch(false)frames(30)report("in the city at",math.floo
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("smooth",function()
-local P={}local S={}
-local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
-flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
-crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
-flow:profile(timed_)
-G.quality=4 flow.quality=4 G.automatic=false
-local rnd=Random.new(7)
-local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
-do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
-for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
-flow.enabled=run_[4]==1
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
-place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
-v.speed=250
-local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
-local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
-local tw,tot=0,0
-local z0=v.z
-while n<520 and z0-v.z<4200 do
-local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
-table.clear(S)
-v.speed=250 v.slide=0 v.lat=0
-local e,_,al=R.near(v.x,v.z)
-if e and al>10 and al<e.len-10 then
-local dir=e.dz<0 and 1 or -1
-v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
-local lane=e.curb>30 and 8 or 4.6
-v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
-px,pz=px+0,pz
-end
-local t=os.clock()render(dt)local d=os.clock()-t
-n+=1 tot+=d if d>tw then tw=d end
-if d>.008 then late+=1 end
-lines[#lines+1]={d,table.clone(S),n}
-local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
-local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
-if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
-px,pz,py=v.x,v.z,v.y
-if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
-if n%4==0 then task.wait()end
-end
-table.sort(lines,function(a,b)return a[1]>b[1]end)
-report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
-for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
-end
-end)
-guard("crashes",function()
-for i=1,#Motors do if not Motors[i].hidden then
-index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
-keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
-report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
-frames(30)command("reset")frames(6)
-end end
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -19904,6 +19869,40 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("ui",function()
+local L=G.life
+local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local buf={}
+local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
+local function walk(o,d)
+for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
+local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
+local isT=c:IsA("TextLabel")or c:IsA("TextButton")
+local p,s=c.Position,c.Size
+buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
+hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
+c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
+walk(c,d+1)end end
+end
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
+local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
+VIEW=vw[2]frames(5)G.placeExit()
+do local O=module("Opening").new(G,player)O.progress(.62)frames(2)walk(O.gui,300)flush(vw[1].."_opening")O.gui:Destroy()G.opening=nil end
+if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
+L.go(R.extra[3],true)shot(vw[1].."_drive")
+if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
+G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
+H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
+index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
+L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
+v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
+wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
+local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
+footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
+v.speed=0 wait_(.4)shot(vw[1].."_stand")G.photo.open()frames(30)shot(vw[1].."_photo")G.photo.state.frame=1 G.photo.layout()G.photo.bare(true)shot(vw[1].."_photobare")G.photo.close()frames(3)
+end end
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
