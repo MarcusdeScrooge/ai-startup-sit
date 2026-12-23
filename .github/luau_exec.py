@@ -21,7 +21,7 @@ def one(path):
     print("== task", path, json.dumps(t)[:400])
     p = t.get("path")
     for k in range(40):   # several test runs at once: wait for a free slot instead of failing
-        if p or not any(w in json.dumps(t) for w in ("RESOURCE_EXHAUSTED", "429", "Too Many", "quota", "rate")): break
+        if p or k >= 25 or "INVALID_ARGUMENT" in json.dumps(t): break
         time.sleep(12 + k % 5)
         t = call("POST", f"https://apis.roblox.com/cloud/v2/universes/{UNI}/places/{PLACE}/luau-execution-session-tasks", {"script": src, "timeout": "280s"})
         p = t.get("path")

@@ -622,5 +622,65 @@
  "models/r53c_home.glb": {
   "assetId": "116522533881906",
   "type": "Model"
+ },
+ "models/r55_cab_aervelto.glb": {
+  "assetId": "134436681639729",
+  "type": "Model"
+ },
+ "models/r55_cab_braunhof.glb": {
+  "assetId": "109207117560273",
+  "type": "Model"
+ },
+ "models/r55_cab_gelande.glb": {
+  "assetId": "107230289063512",
+  "type": "Model"
+ },
+ "models/r55_cab_ironvale.glb": {
+  "assetId": "101362072645443",
+  "type": "Model"
+ },
+ "models/r55_cab_kanzo.glb": {
+  "assetId": "126414957301243",
+  "type": "Model"
+ },
+ "models/r55_cab_kaveria.glb": {
+  "assetId": "131657346432307",
+  "type": "Model"
+ },
+ "models/r55_cab_miravo.glb": {
+  "assetId": "105159388943537",
+  "type": "Model"
+ },
+ "models/r55_cab_rampart.glb": {
+  "assetId": "75954849859210",
+  "type": "Model"
+ },
+ "models/r55_cab_regent.glb": {
+  "assetId": "106591444572413",
+  "type": "Model"
+ },
+ "models/r55_cab_serafina.glb": {
+  "assetId": "136221828730305",
+  "type": "Model"
+ },
+ "models/r55_cab_sovereign.glb": {
+  "assetId": "124167672017831",
+  "type": "Model"
+ },
+ "models/r55_cab_torvane.glb": {
+  "assetId": "119886923106657",
+  "type": "Model"
+ },
+ "models/r55_cab_valor.glb": {
+  "assetId": "102502315488133",
+  "type": "Model"
+ },
+ "models/r55_cab_vantor.glb": {
+  "assetId": "108960579490829",
+  "type": "Model"
+ },
+ "models/r55_cab_zuffen.glb": {
+  "assetId": "74678218095487",
+  "type": "Model"
  }
 }
