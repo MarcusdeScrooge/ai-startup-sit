@@ -1,4 +1,4 @@
-local PART={careerC=true}
+local PART={careerA=true}
 
 local REAL=game
 local T0=os.clock()
@@ -20534,32 +20534,26 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("careerC",function()
-VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()s.skip=true
-local d0=Car.day()for d=0,8 do Car.day=function()return d0+d+(d>=5 and 3 or 0)end wait_(.7)
-local list=Car.tasks(Car.day())local before,x0=Q.cash(),s.xp
-for i,t in ipairs(list)do
-for n=1,t.need+3 do if s.paid[i]==0 then
-if t.kind=="visit"then for _,id in ipairs(t.places)do local w=Car.places[Car.placeBy[id]]Q.car(Vector3.new(R.origin+w[3],0,w[4]))wait_(.9)end
-elseif t.kind=="walk"then break elseif t.kind=="km"or t.kind=="near"or t.kind=="chain"then break
-else Q.S.event(me,t.kind,"race"..(n%4+1),1,200)end end end
-end
-report("day",d,list[1].kind,list[2].kind,list[3].kind,"| progress",table.concat(s.prog,"/"),"paid",table.concat(s.paid,"/"),"series",s.days,"cash",Q.cash()-before,"xp",s.xp-x0)
-end
-local list=Car.tasks(Car.day())for i=1,3 do s.prog[i]=0 s.paid[i]=0 end s.been={}local days=s.days local c0=Q.cash()
-for i,t in ipairs(list)do s.prog[i]=t.need-1 end s.been={}Q.S.poke(me)wait_(.5)report("all three: series",days,"->",s.days,"cash",Q.cash()-c0)c0=Q.cash()Q.S.poke(me)wait_(.5)report("again",Q.cash()-c0)
-local missing={}for i,w in ipairs(Car.places)do local e,_,al=R.near(R.origin+w[3],w[4])local px,pz=R.origin+w[3],w[4]local how="far from a road"if e then local cx,cz=e.a.x+e.dx*al,e.a.z+e.dz*al if(cx-px)^2+(cz-pz)^2<w[5]^2 then px,pz=cx,cz how=nil end end Q.car(Vector3.new(px,0,pz))wait_(1.1)if not s.finds[w[1]]or how then missing[#missing+1]=w[1].." "..tostring(how).." found "..tostring(s.finds[w[1]])end end report("places",#Car.places,"problems",#missing,table.concat(missing," ; "))
-local bad={}local op=OverlapParams.new()op.FilterDescendantsInstances={player.Character}op.RespectCanCollide=true local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}rs.RespectCanCollide=true
-for i,w in ipairs(Car.cards)do local p=Vector3.new(R.origin+w[2],w[3],w[4])Q.foot(p)wait_(.7)local fl=workspace:Raycast(p+Vector3.new(0,5,0),Vector3.new(0,-11,0),rs)local parts=workspace:GetPartBoundsInBox(CFrame.new(p+Vector3.new(0,3.6,0)),Vector3.new(2.4,4.4,2.4),op)
-local wall=""for _,q in ipairs(R.walls)do if math.abs(w[2]-q[1])<q[3]/2+1 and math.abs(w[4]-q[2])<q[4]/2+1 and w[3]<q[6]and w[3]>=q[5]-1 then wall="in a wall"end end
-local free=0 for a_=0,7 do local g=a_/8*math.pi*2 if not workspace:Raycast(p+Vector3.new(0,3,0),Vector3.new(math.cos(g)*14,0,math.sin(g)*14),rs)then free+=1 end end
-if not s.cards["c"..i]or not fl or#parts>0 or wall~=""or free<2 then bad[#bad+1]=string.format("%d %s got %s floor %s inside %d %s %s free %d",i,w[1],tostring(s.cards["c"..i]),fl and string.format("%.1f",fl.Position.Y)or "none",#parts,parts[1]and parts[1].Name or "",wall,free)end end report("postcards",#Car.cards,"problems",#bad,table.concat(bad," ; "))
-wait_(1)report("titles",s.titles.guide,s.titles.post,"last letters",Q.log(),"level",player:GetAttribute("Level"),"cash",Q.cash())
-for _,q in ipairs(Car.side)do local at=Car.stand(R,module("Life"),q.at).Position local parts=workspace:GetPartBoundsInBox(CFrame.new(at+Vector3.new(0,3.4,0)),Vector3.new(2,4.4,2),op)if#parts>0 and not parts[1]:FindFirstAncestor("NYDPeople")then report("person inside something",q.id,parts[1].Name)end end
-s.xp=0 local x=0 for n=1,49 do x+=Car.need(n)end report("reputation for level 50",x,"level at one less",(Car.level(x-1)),"at it",(Car.level(x)),"far beyond",(Car.level(x*3)))
-local c1=Q.cash()local sum=0 for n=2,50 do sum+=Car.gift(n)end Q.S.give(me,x)wait_(.6)report("level now",player:GetAttribute("Level"),player:GetAttribute("Title"),"paid",Q.cash()-c1,"expected",sum,"locked colour 18",K.locked(18))c1=Q.cash()Q.S.give(me,5000)wait_(.5)report("beyond the top paid",Q.cash()-c1)
-G.estateNet:FireServer("look","kanzo",18,1)wait_(.5)report("reward colour kept",player:GetAttribute("Paints"))s.xp=0 G.estateNet:FireServer("look","kanzo",18,1)wait_(.5)report("reward colour refused at level 1",player:GetAttribute("Paints"))
-Q.car(Vector3.new(R.origin-640,0,2225))wait_(1)local t=os.clock()for i=1,600 do K.tick(1/60,v)end report(string.format("phone tick %.4f ms",(os.clock()-t)/600*1000))t=os.clock()for i=1,200 do Q.S.pulse(me)end report(string.format("server pulse %.4f ms per player",(os.clock()-t)/200*1000))
+guard("careerA",function()
+VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car
+local function now_(what)local s=Q.book()report(what,"| step",s.step,"xp",s.xp,"level",player:GetAttribute("Level"),player:GetAttribute("Title"),"cash",Q.cash(),"letters",#s.log,"last",Q.log(),"unread",K.unread,"goal line",K.test.aim.Visible,"nav",G.life.nav and G.life.nav.name)end
+now_("arrival")local start=Q.cash()
+local want={}local function reached(k,what)local ok=Q.till(function()return Q.book().step>=k end,8)now_((ok and "ok "or "NOT ")..what)if not ok then note("STORY stuck at "..what)end end
+wait_(1)call("CareerNet","phone")K.open()frames(2)report("phone open",K.test.view()~=nil)reached(2,"phone")K.close()
+local go=press("паркинг")or press("Паркинг")if go then go()end reached(3,"lift")
+G.estateNet:FireServer("drive","kanzo")reached(4,"drive out")wait_(1)
+local p=Car.at(R,module("Life"),Car.first.steps[4])Q.car(p+Vector3.new(24,0,0))reached(5,"NIGHT OWL")
+local s=Q.book()local x0,c0,st0=s.xp,Q.cash(),s.step
+PlayersServer.PlayerRemoving:Fire(me)wait_(1)report("left: profile gone",H.profile[me]==nil)
+PlayersServer.PlayerAdded:Fire(me)Q.till(function()return H.profile[me]~=nil end,10)wait_(.5)remote("CareerNet"):FireServer("hello")G.estateNet:FireServer("ready")wait_(3)
+s=Q.book()report("came back: step",st0,"->",s.step,"xp",x0,"->",s.xp,"cash",c0,"->",Q.cash(),"room",player:GetAttribute("InApartment"),"letters",#s.log)if s.step~=st0 or s.xp<x0 or Q.cash()<c0 then note("REJOIN lost progress")end
+p=Car.at(R,module("Life"),Car.first.steps[5])Q.car(p)reached(6,"rolls for Theo")report("answer without the clock",table.find(Q.book().log,"first:5:late")~=nil)
+Q.car(p)wait_(.6)Q.race("race1",1,module("Life").tracks[1].length*2)reached(7,"race")report("won line",table.find(Q.book().log,"first:6:ok")~=nil)
+local w=Car.cards[1]Q.foot(Vector3.new(R.origin+w[2],w[3],w[4]))reached(8,"postcard")report("album",Q.book().cards.c1,"place found",Q.book().finds.river,"weather line",Q.log(),Q.book().log[#Q.book().log-1])
+p=Car.at(R,module("Life"),Car.first.steps[8])Q.foot(p)reached(9,"dealer")
+K.open()frames(2)K.test.page("wish")frames(2)remote("CareerNet"):FireServer("goal","nonsense")wait_(.6)report("nonsense goal",Q.book().goal)remote("CareerNet"):FireServer("goal","ironvale")reached(10,"goal")K.close()
+near(R.flats[1].door.Position)wait_(.3)local e=press("Войти",R.flats[1].title)if e then e()end reached(11,"home")wait_(1)now_("story over")report("money of the story with places, tasks and levels",Q.cash()-start,"titles",Q.book().titles.story,"side open",K.guiding()==false)
+for _,id in ipairs(Q.book().log)do local a,b=Car.line(id)if not a or not b or not Car.who[a]then note("LETTER without text "..id)end end
 end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.save)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
