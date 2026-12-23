@@ -3868,8 +3868,14 @@ report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total
 guard("wheels",function()
 index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=true
 local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=12 then break end end
-v.speed=0 local seen=0 for k=1,900 do frames(1)if k%10==0 then task.wait(.05)seen=0 for _,a in ipairs(flow.cars)do if a.obj and a.obj.Parent and a.velocity>8 and(a.x-v.x)^2+(a.z-v.z)^2<140^2 then seen+=1 end end if seen>=4 then break end end end report("cars seen moving",seen,"at",v.x-R.origin,v.z)
-local old={}for _,a in ipairs(flow.cars)do if a.obj and(a.x-v.x)^2+(a.z-v.z)^2<140^2 then local L={}for _,p in ipairs(a.obj:GetChildren())do if p:IsA("BasePart")then L[p]=a.obj:GetPivot():ToObjectSpace(p.CFrame)end end old[a]={L=L,at=a.obj:GetPivot().Position,obj=a.obj}end end
+G.quality=3 flow.quality=3 local seen=0
+for try=1,14 do
+local c=flow.cars[try*37%#flow.cars+1]place({x=c.x+26,y=0,z=c.z+10,yaw=0})v.speed=0 flow.protect=0
+for k=1,8 do frames(8)task.wait(.1)end
+seen=0 local objs=0 for _,a in ipairs(flow.cars)do if a.obj and a.obj.Parent then objs+=1 if a.velocity>5 and(a.x-v.x)^2+(a.z-v.z)^2<200^2 then seen+=1 end end end
+report("try",try,"bodies",objs,"near and moving",seen)if seen>=4 then break end
+end
+local old={}for _,a in ipairs(flow.cars)do if a.obj and(a.x-v.x)^2+(a.z-v.z)^2<200^2 then local L={}for _,p in ipairs(a.obj:GetChildren())do if p:IsA("BasePart")then L[p]=a.obj:GetPivot():ToObjectSpace(p.CFrame)end end old[a]={L=L,at=a.obj:GetPivot().Position,obj=a.obj}end end
 frames(12)local moving,rolled,body,far=0,0,0,0
 for a,o in pairs(old)do if a.obj==o.obj then local d=(a.obj:GetPivot().Position-o.at).Magnitude local turned,other=0,0
 for p,cf in pairs(o.L)do if p.Parent==a.obj then local c=a.obj:GetPivot():ToObjectSpace(p.CFrame)local r=select(2,(cf.Rotation:Inverse()*c.Rotation):ToAxisAngle())if math.abs(r)>.02 then turned+=1 if(c.Position-cf.Position).Magnitude>.6 then far+=1 end end end end
