@@ -1,4 +1,4 @@
-local PART={villa=true}
+local PART={gunsui=true}
 
 local REAL=game
 local T0=os.clock()
@@ -19546,39 +19546,6 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
-guard("villa",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not(workspace:FindFirstChild("NYDApartment_beach")and G.estate and G.estate.villa.block)and os.clock()-t0<60 do wait_(.5)end
-local m=workspace:FindFirstChild("NYDApartment_beach")report("house",m and#m:GetDescendants(),"parking",workspace:FindFirstChild("NYDParking_beach")and#workspace.NYDParking_beach:GetDescendants())
-local f=R.flatBy.beach local Vl=module("Estate").Villa
-local pr=H.profile[me]pr.cash=9e7
-near(f.door.Position-Vector3.new(4,0,0))player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)wait_(1)report("guest cars",shown_())
-report("gate closed for a guest: solid",G.estate.villa.block.CanCollide)
-local e=press("Войти",f.title)if e then e()end wait_(1)status("guest inside")
-near(f.door.Position-Vector3.new(4,0,0))wait_(.5)local q=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.6)end report("bought",pr.owned.beach,"home",player:GetAttribute("Home"),"gate solid",G.estate.villa.block.CanCollide)
-for i,mm in ipairs(Motors)do if not mm.street then pr.owned[mm.id]=true end end player:SetAttribute("Owned","["..(function()local t={}for id in pairs(pr.owned)do t[#t+1]='"'..id..'"'end return table.concat(t,",")end)().."]")wait_(1.5)
-e=press("Войти",f.title)if e then e()end wait_(1.5)status("owner in the garden")report("cars",shown_())
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}rs.RespectCanCollide=true
-local base=f.base*CFrame.new(0,Vl.FLOOR,0)local bad={}
-for _,r in ipairs({{"living",-16,-15.2,0},{"passage",-10.6,-9.3,0},{"hall",-10.3,-14,0},{"kitchen",-5.4,-15,0},{"club",-18.6,-3.9,0},{"guest",-12.2,-3.8,0},{"wc",-18.2,-8.7,0},{"entry",-6.3,-4.6,0},{"corridor",-2.6,-6.4,0},{"boiler",-3,-1.2,0},{"garage",2.9,-5,0},{"terrace",5,-8.6,0},{"lounge",-7,-11.4,1},{"master",3.6,-7.5,1},{"wardrobe",2.6,-12.2,1},{"bath",5,-11.7,1},{"bath2",4.6,-14.4,1},{"bed2",1,-17.4,1},{"bed3",-9.4,-17.6,1},{"study",-9.3,-8.9,1},{"closet",-9.4,-11,1},{"bath3",-11.5,-11.5,1},{"sundeck",-15.5,-11.5,1}})do
-local p=(base*CFrame.new(r[2]*4,r[4]*Vl.UP+3.2,-r[3]*4)).Position
-local dn=workspace:Raycast(p,Vector3.new(0,-6,0),rs)local up=workspace:Raycast(p,Vector3.new(0,30,0),rs)
-local op=OverlapParams.new()op.FilterDescendantsInstances={player.Character}op.RespectCanCollide=true local box=workspace:GetPartBoundsInBox(CFrame.new(p),Vector3.new(2,4.6,2),op)
-if not dn or math.abs(dn.Distance-3.2)>.4 or#box>0 then bad[#bad+1]=r[1].." floor "..(dn and string.format("%.1f",dn.Distance)or "none").." inside "..#box..(box[1]and " "..tostring(box[1].Size)or "")end
-near(p-Vector3.new(0,3,0))task.wait(.02)
-end report("rooms with a problem",#bad,table.concat(bad," ; "))
-local function ray(a,b,h)local p,q=(base*CFrame.new(a[1]*4,h,-a[2]*4)).Position,(base*CFrame.new(b[1]*4,h,-b[2]*4)).Position local x=workspace:Raycast(p,q-p,rs)return x and string.format("%.1f %.1f",(base:PointToObjectSpace(x.Position)).X/4,-(base:PointToObjectSpace(x.Position)).Z/4)end
-local U=Vl.UP local blocked={}
-for _,w in ipairs({{{-6.75,2},{-6.75,-7},2.4,"porch"},{{-6.75,-7},{-4,-6.8},2.4,"corridor"},{{-3,-4.6},{2,-4.6},2.4,"garage"},{{-3,-4},{-3,-1.5},2.4,"boiler"},{{-7,-7},{-7,-10.3},2.4,"core"},{{-7,-10.3},{-12.4,-10.3},2.4,"passage"},{{-10.6,-9},{-10.6,-6},2.4,"guest"},{{-15.6,-8.2},{-15.6,-6.9},2.4,"club"},{{-16.6,-8.7},{-18,-8.7},2.4,"wc"},{{-10.6,-12.6},{-10.6,-18},2.4,"sea door"},{{-3,-14.6},{1,-14.6},2.4,"terrace"},
-{{-6.5,-9.2},{-7,-15},U+2.4,"lounge"},{{-7,-8.6},{-10,-8.6},U+2.4,"study"},{{-11,-7.4},{-14,-7.4},U+2.4,"sundeck"},{{-7,-11.4},{-9.6,-11.4},U+2.4,"closet"},{{-9.6,-11.4},{-11,-11.4},U+2.4,"bath3"},{{-7.4,-16.2},{-9.4,-16.2},U+2.4,"bed3"},{{-1.5,-15.9},{.4,-15.9},U+2.4,"bed2"},{{2.75,-15.7},{2.75,-14.6},U+2.4,"bath2"},{{-2,-5.95},{1,-5.95},U+2.4,"master"},{{1.3,-9.2},{1.3,-10.3},U+2.4,"wardrobe"},{{4.6,-9.2},{4.6,-10.4},U+2.4,"bath"}})do local x=ray(w[1],w[2],w[3])if x then blocked[#blocked+1]=w[4].." at "..x end end
-report("ways blocked",#blocked,table.concat(blocked," ; "))
-local last,worstStep=nil,0 for i=0,60 do local k=i/60 local x,y=k<.5 and -5.6+(k*2)*3.9 or -1.7-(k-.5)*2*4.1,k<.5 and -8.23 or -9.28 local p=(base*CFrame.new(x*4,U+6,-y*4)).Position local top_=k<.5 and U*.5*k*2+5 or U*.5+U*(k-.5)+5 p=(base*CFrame.new(x*4,math.min(U+3,top_),-y*4)).Position local d=workspace:Raycast(p,Vector3.new(0,-9,0),rs)local h=d and d.Position.Y-base.Position.Y if h and last then worstStep=math.max(worstStep,h-last)end last=h or last end report("stairs: highest step",string.format("%.2f",worstStep),"end height",last and string.format("%.1f",last))
-near((base*CFrame.new(-10.6*4,0,9.3*4)).Position)wait_(1)status("in the house")
-e=press("гараж",nil,300)if e then e()end wait_(2)status("under the house")report("cars",(shown_()))
-G.estateNet:FireServer("drive","spectra")wait_(1.6)status("out")local s0=v.serial flow.enabled=false down[Enum.KeyCode.W]=true local x0=v.x for q=1,150 do frames(1)if v.x<R.origin+2850 then break end end down[Enum.KeyCode.W]=nil flow.enabled=true report("through the gate: crashes",v.serial-s0,"driven",math.floor(x0-v.x),"at",math.floor(v.x-R.origin),math.floor(v.z),"gate",string.format("%.2f",G.estate.villa.slide),"surface",v.surface)
-v.speed=0 v.yaw=math.pi/2 v.travel=v.yaw place({x=R.origin+2880,y=0,z=1262,yaw=math.pi/2})wait_(1)down[Enum.KeyCode.W]=true s0=v.serial for q=1,90 do frames(1)if v.x>R.origin+3030 then break end end down[Enum.KeyCode.W]=nil v.speed=0 wait_(.5)report("back in: crashes",v.serial-s0,"at",math.floor(v.x-R.origin))local tx,fn=G.estate.offer(v.x,v.z)report("offer",tx,fn~=nil)if G.life.action then G.life.action()end wait_(1.5)status("parked")
-player:SetAttribute("OnFoot",false)player:SetAttribute("InParking",false)player:SetAttribute("InApartment",false)G.limbo=false pr.owned.beach=nil player:SetAttribute("Owned",'["kanzo"]')wait_(1)place({x=R.origin+2880,y=0,z=1262,yaw=math.pi/2})wait_(.6)s0=v.serial v.speed=60 down[Enum.KeyCode.W]=true for q=1,60 do frames(1)end down[Enum.KeyCode.W]=nil report("a stranger's car at the gate: crashes",v.serial-s0,"stopped at",math.floor(v.x-R.origin))
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -19668,6 +19635,33 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("gunsui",function()
+local HS=REAL:GetService("HttpService")local S=AR.state _G.NYDINSET=58
+local tg=Instance.new("ScreenGui")tg.IgnoreGuiInset=true tg.Name="TouchGui"local tf=Instance.new("Frame")tf.Name="TouchControlFrame"tf.BackgroundTransparency=1 tf.Size=UDim2.fromScale(1,1)tf.Parent=tg local jb=Instance.new("ImageButton")jb.Name="JumpButton"jb.BackgroundTransparency=1 jb.Size=UDim2.fromOffset(70,70)jb.Parent=tf tg.Parent=pg
+local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end return{g.Rotation,k}end
+local function node(c)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
+n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
+if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
+if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
+if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
+local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q)end end if#ch_>0 then n.h=ch_ end return n end
+local function shot(name)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})for i=1,#js,3000 do print("GUI|"..name.."|"..g.Name.."|"..js:sub(i,i+2999))task.wait(.03)end end end end task.wait(.3)end
+for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do
+ui.toastUntil=0 VIEW=vw[2]player:SetAttribute("OnFoot",false)frames(3)local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))AR.setMode("touch")AR.jumpDone=nil G.placeExit()G.placeCash()if G.life then G.life.go(nil)end player:SetAttribute("Armor",60)ch.Humanoid.Health=100
+hold_("pistol")live_(.5)shot(vw[1].."_1pistol")
+local d=dummy(Vector3.new(R.origin-640+22,3.2,1500),true)hold_("rifle")look(d.HumanoidRootPart.Position)street.aiming=true live_(.6)S.bloom=.5 AR.hitMark(2)frames(2)shot(vw[1].."_2aim")street.aiming=false
+local t=AR.held()local r=H.profile[me].ammo.rifle r.clip=6 r.stock=90 t:SetAttribute("Rounds",6)t:SetAttribute("Stock",90)street.reloadAt=0 AR.reload()live_(1.5)shot(vw[1].."_3reload")t:SetAttribute("LoadingUntil",nil)
+ch.Humanoid.Health=24 player:SetAttribute("Armor",0)R.damagePlayer(player,ch.Humanoid,2,ch.HumanoidRootPart.Position+Vector3.new(-30,0,8))live_(.12)shot(vw[1].."_4hurt")ch.Humanoid.Health=100 live_(1.6)
+hold_("shotgun")player:SetAttribute("Wanted",3)live_(.3)shot(vw[1].."_5stars")player:SetAttribute("Wanted",0)d:Destroy()
+for _,k in ipairs(module("Arms").ORDER)do H.profile[me].owned[k]=true H.giveWeapon(me,k)end AR.openStrip()live_(.2)shot(vw[1].."_7strip")AR.closeStrip()
+hold_("polar")look(ch.HumanoidRootPart.Position+Vector3.new(0,2,90))street.aiming=true live_(.8)shot(vw[1].."_8scope")street.aiming=false live_(.3)
+G.estate.settings()frames(2)shot(vw[1].."_9settings")G.estate.settings()
+local id=({phone=3,land=4,port=8})[vw[1]]local s=R.stores[id]local till=workspace.MidtownRegisters["Till"..id]ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")player:SetAttribute("Wanted",0)look((s.frame*CFrame.new(0,4,27)).Position)local t0=os.clock()while os.clock()-t0<9 and(till:GetAttribute("Bag")or 0)<=0 do live_(.2)end live_(1.2)shot(vw[1].."_6robbery")live_(4)shot(vw[1].."_6way")player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)
+end
+VIEW=Vector2.new(1280,720)_G.NYDINSET=58 onFoot(Vector3.new(R.origin-640+22,3.2,1460))G.placeExit()G.placeCash()hold_("ak")AR.setMode("mouse")player:SetAttribute("Armor",60)player:SetAttribute("Wanted",2)street.aiming=true live_(.6)shot("pc_1")street.aiming=false player:SetAttribute("Wanted",0)AR.setMode("touch")_G.NYDINSET=0
+tg:Destroy()VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(3)
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
