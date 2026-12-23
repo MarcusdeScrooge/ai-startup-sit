@@ -1,4 +1,4 @@
-local PART={works=true}
+local PART={save=true,start=true}
 
 local REAL=game
 local T0=os.clock()
@@ -456,6 +456,7 @@ local ok,rank=pcall(function()return p:GetRankInGroup(game.CreatorId)end)
 owner=ok and rank>=255
 end
 if owner then for id in pairs(PRICES)do pr.owned[id]=true end end
+if owner and(pr.cash or 0)<1e7 then pr.cash=1e7 end 
 if not p.Parent then profile[p]=pr saveWallet(p,true)profile[p]=nil return end 
 profile[p]=pr
 p:SetAttribute("WalletTemporary",pr.readOnly==true)
@@ -3794,6 +3795,21 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("save",function()
+local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
+wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
+local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
+report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
+local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
+H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
+local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
+task.wait(2)report("waits while the other server holds it",not done)
+d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
+report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
+H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
+d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
+d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -3832,40 +3848,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("works",function()
-report("material variants",G.carVariants,G.carbonVariants)do local MS=REAL:GetService("MaterialService")local l={}for _,q in ipairs(MS:GetChildren())do local ok,c=pcall(function()return tostring(q.StudsPerTile).."/"..q.BaseMaterial.Name end)l[#l+1]=q.Name..":"..tostring(c)end report("in the service",table.concat(l," "))for _,k in ipairs({"ColorMap","MetalnessMap","RoughnessMap","StudsPerTile","BaseMaterial"})do local ok,e=pcall(function()local q=Instance.new("MaterialVariant")if k=="BaseMaterial"then q[k]=Enum.Material.Metal elseif k=="StudsPerTile"then q[k]=3 else q[k]="rbxassetid://78788706059130"end q.Parent=MS end)report("  ",k,ok,e)end end
-VIEW=Vector2.new(844,390)wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end
-local Works=module("Works")local W=G.works local pr=H.profile[me]pr.cash=400000 for _,id in ipairs({"maywald","hai","sonder","kaban","suprema"})do pr.owned[id]=true end player:SetAttribute("Cash",400000)player:SetAttribute("Owned",'["kanzo","maywald","hai","sonder","kaban","suprema"]')
-G.estateNet:FireServer("modlist","maywald")G.estateNet:FireServer("mod","maywald","hood",3)wait_(1)report("outside the studio nothing is sold",pr.cash==400000,player:GetAttribute("Mods"))
-local function variants()local n={}for _,k in ipairs(rig.skin.parts)do local q=k.part.MaterialVariant if q=="NYDForged"or q=="NYDTwill"then local z=q..":"..tostring(k.e.panel)n[z]=(n[z]or 0)+1 end end local l={}for k,x in pairs(n)do l[#l+1]=k.."="..x end table.sort(l)return table.concat(l," ")end
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
-for _,id in ipairs({"hai","maywald","kaban","sonder","suprema"})do
-G.estateNet:FireServer("tune",id)wait_(1.6)report(id,"studio",garage,"kit",rig.kit and rig.kit.name,"slots")command("works")frames(3)
-local T=W.test local names={}for _,x in ipairs(T.slots())do names[#names+1]=x.id..":"..table.concat((function()local q={}for i=1,#x.opts do q[i]=Works.price(spec,x.id,i)end return q end)(),"/")end report("  ",W.open,table.concat(names,"  "))
-for i,x in ipairs(T.slots())do T.go(i)for o=1,#x.opts do T.pick(o)frames(2)end end
-if id=="hai"or id=="maywald"then
-local c0=pr.cash T.slot("hood")T.pick(3)frames(2)report("   preview hood",variants())T.buy()wait_(.8)report("   bought hood",c0-pr.cash,player:GetAttribute("Mods"))
-T.slot("trim")T.pick(2)T.buy()wait_(.8)report("   trim",variants())T.slot("chrome")T.pick(2)T.buy()wait_(.8)T.slot("rims")T.pick(4)T.buy()wait_(.8)T.slot("low")T.pick(3)T.buy()wait_(.8)
-local c1=pr.cash T.slot("hood")T.pick(1)T.buy()wait_(.8)report("   taken off for free",c1==pr.cash,variants())T.pick(3)T.buy()wait_(.8)report("   put back for free",c1==pr.cash,variants(),"low",rig.low)
-pr.cash=10 player:SetAttribute("Cash",10)T.slot("finish")T.pick(4)T.buy()wait_(.8)report("   no money: nothing",pr.cash==10,(player:GetAttribute("Mods"):find("finish"))==nil)pr.cash=300000 player:SetAttribute("Cash",300000)
-end
-if id=="sonder"then T.slot("air")T.pick(2)frames(20)report("   active suspension shown in the studio",rig.air~=nil,W.hop.mode)T.buy()wait_(.8)end
-W.close()frames(4)report("   closed",W.open,"menu back",ui.menuFrame:FindFirstChild("works").Visible,"hop",W.hop.mode)
-command("park")wait_(1.6)
-end
-local before=player:GetAttribute("Mods")G.estateNet:FireServer("tune","kaban")wait_(1.5)
-for _,x in ipairs({{"kaban","hood",3},{"kaban","air",2},{"kaban","rims",99},{"kaban","rims",1.5},{"kaban","rims","2"},{"spectra","rims",2},{"kaban","nothing",2},{5,5,5},{"kaban",{},2}})do G.estateNet:FireServer("mod",x[1],x[2],x[3])wait_(.6)end report("wrong orders change nothing",before==player:GetAttribute("Mods"),"cash",pr.cash)
-command("park")wait_(1.5)report("cars in the park",shown_())local with=0 for _,s in pairs(G.estate.shown)do for _,q in ipairs(s.m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then with+=1 end end end report("forged parts on the parked cars",with)
-H.dirty[me]=true H.saveWallet(me)local d=dataStore("NYD_Wallet_1")report("saved",REAL:GetService("HttpService"):JSONEncode(d:GetAsync("u"..me.UserId).life.mods or{}))
-G.estateNet:FireServer("drive","maywald")wait_(1.8)report("in the street",spec.id,variants(),"button",W.can(spec))flow.enabled=false
-for mode=1,2 do command("hop")local lo,hi,wl,wh,pi_,ro=1e9,-1e9,1e9,-1e9,0,0 for i=1,240 do frames(1)local b,w=rig.body.PrimaryPart.CFrame,rig.wheels[1].model:GetPivot().Y lo=math.min(lo,b.Y)hi=math.max(hi,b.Y)wl=math.min(wl,w)wh=math.max(wh,w)local x,_,z=b:ToOrientation()pi_=math.max(pi_,math.abs(x))ro=math.max(ro,math.abs(z))end wait_(.4)
-report("mode",mode,"Hop",player:GetAttribute("Hop"),string.format("body %.2f wheels %.2f pitch %.1f roll %.1f",hi-lo,wh-wl,math.deg(pi_),math.deg(ro)),"crash",v.serial)end
-v.speed=80 frames(20)wait_(.4)report("fast: calm again",W.hop.mode,rig.air==nil,player:GetAttribute("Hop"))v.speed=0 command("hop")frames(5)command("hop")frames(5)command("hop")frames(30)report("switched off",W.hop.mode,rig.air==nil)
-G.estate.home()G.estate.home()wait_(1.8)status("home")G.estateNet:FireServer("drive","kanzo")wait_(1.6)report("plain car has no button",W.can(spec)==false)G.estateNet:FireServer("hop",1)wait_(.4)report("server says no",player:GetAttribute("Hop"))flow.enabled=true
-local m=G.trafficModel3("maywald_v3",0x101010,nil,W.mine("maywald"))m.Parent=workspace local at=CFrame.new(v.x+12,.055,v.z)local n=0 for _,q in ipairs(m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then n+=1 end end
-local tyre for _,q in ipairs(m:GetChildren())do if q.Name:find("WFLT")then tyre=q end end local a,b=1e9,-1e9 for i=1,60 do local y,p1,r1,up=Works.pose(1,i/30,1)G.wheelGround(m,at*CFrame.new(0,up,0))m:PivotTo(at*CFrame.new(0,y,0)*CFrame.Angles(p1,0,r1))G.rollWheels(v.x,v.z,1/30)a=math.min(a,tyre.Position.Y)b=math.max(b,tyre.Position.Y)if i%20==0 then task.wait()end end
-report("other player's car: forged",n,string.format("tyre moves %.2f",b-a))m:Destroy()
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
