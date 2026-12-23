@@ -627,6 +627,32 @@ do
     end
   end)
   report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count)) worst,total,count=0,0,0
+  guard("entrances",function()
+    -- what of the city stands inside or in front of a door of a home (portal, 14 wide, 12 high, from the leaf to 9 studs out)
+    local t0=os.clock() while not (workspace:FindFirstChild("NYDHall_house") and G.estate) and os.clock()-t0<60 do wait_(.5) end wait_(1)
+    player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false) player:SetAttribute("OnFoot",true) G.limbo=false
+    local function hits(cf,size,own)
+      local L={} local reach=size.Magnitude/2
+      for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.95 and not p:IsDescendantOf(own or player.Character) and not p:IsDescendantOf(player.Character) and not p:IsA("Terrain") and p.CastShadow~=nil then
+        local r=cf:ToObjectSpace(p.CFrame) if r.Position.Magnitude<reach+p.Size.Magnitude/2 then
+          local h=p.Size/2 local x=math.abs(r.RightVector.X)*h.X+math.abs(r.UpVector.X)*h.Y+math.abs(r.LookVector.X)*h.Z local y=math.abs(r.RightVector.Y)*h.X+math.abs(r.UpVector.Y)*h.Y+math.abs(r.LookVector.Y)*h.Z local z=math.abs(r.RightVector.Z)*h.X+math.abs(r.UpVector.Z)*h.Y+math.abs(r.LookVector.Z)*h.Z
+          if math.abs(r.X)<size.X/2+x and math.abs(r.Y)<size.Y/2+y and math.abs(r.Z)<size.Z/2+z then
+            local pr=p.Parent L[#L+1]={string.format("%s/%s %s %.1fx%.1fx%.1f front %.1f x %.0f..%.0f y %.0f..%.0f %s",pr and pr.Name or "?",p.Name,p.Material.Name,p.Size.X,p.Size.Y,p.Size.Z,-(r.Z-z-size.Z/2),r.X-x,r.X+x,r.Y-y+size.Y/2,r.Y+y+size.Y/2,p.CanCollide and "SOLID" or ""),r.Z-z}
+      end end end end
+      table.sort(L,function(a,b) return a[2]<b[2] end) return L
+    end
+    for _,f in ipairs(R.flats) do
+      near((f.door*CFrame.new(0,0,-14)).Position) for _=1,30 do frames(3) task.wait(.08) end
+      local own=workspace:FindFirstChild("NYDPortal_"..f.id)
+      for _,w in ipairs({{"door",f.door,14},{"gate",module("Estate").gate(f),15}}) do
+        local L=hits(w[2]*CFrame.new(0,6.5,-5.4),Vector3.new(w[3],11.5,9),own)
+        report("ENTRANCE",f.id,w[1],"foreign parts",#L) for i=1,math.min(#L,9) do report("   ",L[i][1]) end
+      end
+    end
+    for _,f in ipairs(R.flats) do local p=(f.door*CFrame.new(0,0,-14)).Position local e,d=R.near(p.X,p.Z) report("kerb",f.id,"14 studs out: distance to the road axis",d and math.floor(d),"half width",e and math.floor(e.w or 0),"kerb",e and e.curb)
+      -- walk from the pavement to the leaf at three heights
+      local rp=RaycastParams.new() rp.FilterDescendantsInstances={player.Character} for _,y in ipairs({1.5,3,5}) do local h=workspace:Raycast((f.door*CFrame.new(1.5,y,-14)).Position,f.door.LookVector*-14,rp) report("   to the leaf at",y,h and string.format("%.1f",h.Distance),h and h.Instance:GetFullName()) end end
+  end)
   guard("wheels",function()
     index=1 spawn() place({x=R.origin-640+4.6,y=0,z=3900,yaw=0}) flow.enabled=true
     local w0=0 while w0<25 do task.wait(1) w0+=1 frames(2) local n=0 for _,b in pairs(flow.pool) do n+=#b end if n>=12 then break end end

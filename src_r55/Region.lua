@@ -269,7 +269,7 @@ flat("hudson","hudson","HUDSON RIVER TOWER",280000,-2370,4064,0,146,118,640,at(-
 flat("park432","park432","PARK 432",350000,1420,663,0,98,98,914,at(1420,611.6,0),{look="white"})
 flat("chrysler","chrysler","CHROME SPIRE",420000,1640,3024,0,92.36,74.8,450,at(1640,2960,0),{gate=at(1719.6,3024,3),look="dark"})
 flat("empire","empire","EMPIRE RESIDENCE",600000,-71,4010,0,135,109,596,at(-71,3918.8,0),{wing=true,gate=at(41.6,4010,3),look="oak"})
-flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,at(-985,188.2,0),{wing=true,gate=at(-985,317.6,2),look="white"})
+flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,at(-985,178.8,0),{wing=true,gate=at(-985,320,2),look="white"})
 -- Rooms that live inside other buildings: x0,y0,z0,x1,y1,z1. Walls (server) and towers (client) leave them open.
 R.hollows={{-10287-23,38,1164-15,-10287+23,55,1164+15}}
 for _,f in ipairs(R.flats) do
