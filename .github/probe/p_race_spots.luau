@@ -1,4 +1,4 @@
-local PART={careerC=true}
+local PART={race=true,spots=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3807,33 +3807,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("careerC",function()
-VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()s.skip=true
-local d0=Car.day()for d=0,8 do Car.day=function()return d0+d+(d>=5 and 3 or 0)end wait_(.7)
-local list=Car.tasks(Car.day())local before,x0=Q.cash(),s.xp
-for i,t in ipairs(list)do
-for n=1,t.need+3 do if s.paid[i]==0 then
-if t.kind=="visit"then for _,id in ipairs(t.places)do local w=Car.places[Car.placeBy[id]]Q.car(Vector3.new(R.origin+w[3],0,w[4]))wait_(.9)end
-elseif t.kind=="walk"then break elseif t.kind=="km"or t.kind=="near"or t.kind=="chain"then break
-else Q.S.event(me,t.kind,"race"..(n%4+1),1,200)end end end
-end
-report("day",d,list[1].kind,list[2].kind,list[3].kind,"| progress",table.concat(s.prog,"/"),"paid",table.concat(s.paid,"/"),"series",s.days,"cash",Q.cash()-before,"xp",s.xp-x0)
-end
-local list=Car.tasks(Car.day())for i=1,3 do s.prog[i]=0 s.paid[i]=0 end s.been={}local days=s.days local c0=Q.cash()
-for i,t in ipairs(list)do s.prog[i]=t.need-1 end s.been={}Q.S.poke(me)wait_(.5)report("all three: series",days,"->",s.days,"cash",Q.cash()-c0)c0=Q.cash()Q.S.poke(me)wait_(.5)report("again",Q.cash()-c0)
-local missing={}for i,w in ipairs(Car.places)do local e,_,al=R.near(R.origin+w[3],w[4])local px,pz=R.origin+w[3],w[4]local how="far from a road"if e then local cx,cz=e.a.x+e.dx*al,e.a.z+e.dz*al if(cx-px)^2+(cz-pz)^2<w[5]^2 then px,pz=cx,cz how=nil end end Q.car(Vector3.new(px,0,pz))wait_(1.1)if not s.finds[w[1]]or how then missing[#missing+1]=w[1].." "..tostring(how).." found "..tostring(s.finds[w[1]])end end report("places",#Car.places,"problems",#missing,table.concat(missing," ; "))
-local bad={}local op=OverlapParams.new()op.FilterDescendantsInstances={player.Character}op.RespectCanCollide=true local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}rs.RespectCanCollide=true
-for i,w in ipairs(Car.cards)do local p=Vector3.new(R.origin+w[2],w[3],w[4])Q.foot(p)wait_(.7)local fl=workspace:Raycast(p+Vector3.new(0,5,0),Vector3.new(0,-11,0),rs)local parts=workspace:GetPartBoundsInBox(CFrame.new(p+Vector3.new(0,3.6,0)),Vector3.new(2.4,4.4,2.4),op)
-local wall=""for _,q in ipairs(R.walls)do if math.abs(w[2]-q[1])<q[3]/2+1 and math.abs(w[4]-q[2])<q[4]/2+1 and w[3]<q[6]and w[3]>=q[5]-1 then wall="in a wall"end end
-local free=0 for a_=0,7 do local g=a_/8*math.pi*2 if not workspace:Raycast(p+Vector3.new(0,3,0),Vector3.new(math.cos(g)*14,0,math.sin(g)*14),rs)then free+=1 end end
-if not s.cards["c"..i]or not fl or#parts>0 or wall~=""or free<2 then bad[#bad+1]=string.format("%d %s got %s floor %s inside %d %s %s free %d",i,w[1],tostring(s.cards["c"..i]),fl and string.format("%.1f",fl.Position.Y)or "none",#parts,parts[1]and parts[1].Name or "",wall,free)end end report("postcards",#Car.cards,"problems",#bad,table.concat(bad," ; "))
-wait_(1)report("titles",s.titles.guide,s.titles.post,"last letters",Q.log(),"level",player:GetAttribute("Level"),"cash",Q.cash())
-for _,q in ipairs(Car.side)do local at=Car.stand(R,module("Life"),q.at).Position local parts=workspace:GetPartBoundsInBox(CFrame.new(at+Vector3.new(0,3.4,0)),Vector3.new(2,4.4,2),op)if#parts>0 and not parts[1]:FindFirstAncestor("NYDPeople")then report("person inside something",q.id,parts[1].Name)end end
-s.xp=0 local x=0 for n=1,49 do x+=Car.need(n)end report("reputation for level 50",x,"level at one less",(Car.level(x-1)),"at it",(Car.level(x)),"far beyond",(Car.level(x*3)))
-local c1=Q.cash()local sum=0 for n=2,50 do sum+=Car.gift(n)end Q.S.give(me,x)wait_(.6)report("level now",player:GetAttribute("Level"),player:GetAttribute("Title"),"paid",Q.cash()-c1,"expected",sum,"locked colour 18",K.locked(18))c1=Q.cash()Q.S.give(me,5000)wait_(.5)report("beyond the top paid",Q.cash()-c1)
-G.estateNet:FireServer("look","kanzo",18,1)wait_(.5)report("reward colour kept",player:GetAttribute("Paints"))s.xp=0 G.estateNet:FireServer("look","kanzo",18,1)wait_(.5)report("reward colour refused at level 1",player:GetAttribute("Paints"))
-Q.car(Vector3.new(R.origin-640,0,2225))wait_(1)local t=os.clock()for i=1,600 do K.tick(1/60,v)end report(string.format("phone tick %.4f ms",(os.clock()-t)/600*1000))t=os.clock()for i=1,200 do Q.S.pulse(me)end report(string.format("server pulse %.4f ms per player",(os.clock()-t)/200*1000))
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -3897,6 +3870,72 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("race",function()
+local L=G.life if not L then report("no city life")return end
+H.profile[me].cash=20000
+for id=1,2 do
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+local s for _,q in ipairs(R.extra)do if q.id=="race"..id then s=q end end
+place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.6)
+report("at",s.name,"action",L.action~=nil)if L.action then L.action()end wait_(1)
+local r=L.race if not r then report("race not started")break end
+wait_(1)local t0=os.clock()while not r.go and os.clock()-t0<9 do wait_(.2)end
+report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
+report("rivals",r.field.cars[1].name,r.field.cars[2].name,r.field.cars[3].name,"level",r.t.level)
+local n=0 local sp=0 local pos=0 local top=0 local t1=os.clock()local contact0=v.serial local jump=0 local lastS=r.rivals[1].s
+while L.race==r and n<4200 do
+n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos)local want_=math.min(lim*.9,spec.top)sp+=math.clamp(want_-sp,-60/30,math.max(1,module("Rivals").pull(spec,sp))*.97/30)pos+=sp/30
+v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 frames(1,1/30,9e9)if v.serial>contact0 then contact0=v.serial jump+=1 v.front=0 v.crashComplete=false v.failed=false rig.serial=v.serial cameraMode=1 end
+top=math.max(top,r.rivals[1].velocity)
+local ahead=n/30-(os.clock()-t1)if ahead>0 then task.wait(math.min(.1,ahead))elseif n%15==0 then task.wait()end
+if n%450==0 then report("  place",r.place,"gap",r.gap and string.format("%.1f s",r.gap),"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total),"lanes",math.floor(r.rivals[1].lane),math.floor(r.rivals[2].lane),math.floor(r.rivals[3].lane))end
+end
+report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"touched",jump,"form",H.profile[me].life and H.profile[me].life.form and H.profile[me].life.form.n,"rivals left in traffic",(function()local k=0 for _,a in ipairs(flow.cars)do if a.kind==9 then k+=1 end end return k end)())
+wait_(1)report("cash",player:GetAttribute("Cash"))
+end
+end)
+guard("spots",function()
+local L=G.life if not L then report("no city life")return end
+index=1 spawn()player:SetAttribute("Wanted",0)
+local cash0=player:GetAttribute("Cash")
+for _,s in ipairs(R.extra)do
+if s.kind=="radar"then
+local a,b=s.cross and 1 or 0,s.cross and 0 or 1
+place({x=s.p.X-a*90,y=0,z=s.p.Z-b*90,yaw=s.cross and math.pi/2 or math.pi})flow.protect=flow.time+9 wait_(.4)flow.protect=flow.time+9
+for q=1,24 do v.speed=250 v.yaw=s.cross and math.pi/2 or math.pi v.travel=v.yaw v.x=s.p.X+a*(-90+q*8)v.z=s.p.Z+b*(-90+q*8)flow.protect=flow.time+9 frames(1)end wait_(.6)
+elseif s.kind=="drift"then
+place({x=s.p.X,y=0,z=s.p.Z,yaw=0})flow.protect=flow.time+30 wait_(.4)
+for q=1,150 do v.x,v.z=s.p.X,s.p.Z v.speed=90 v.slide=.9 flow.protect=flow.time+9 G.life.tick(1/30)if q%20==0 then task.wait()end end
+v.slide=0 v.speed=0 wait_(2)
+end
+end
+wait_(1)
+local n1,n2=0,0 for _,k in pairs(L.saved.radar)do n1+=k end for _,k in pairs(L.saved.drift)do n2+=k end
+report("radar stars",n1,"drift stars",n2,"cash",cash0,"->",player:GetAttribute("Cash"))
+local s for _,q in ipairs(R.extra)do if q.kind=="fish"then s=q break end end
+place({x=s.p.X-30,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1)footAction()wait_(1)near(s.p+Vector3.new(0,1,0))wait_(.6)
+report("at the pier on foot",street.on,"action",L.action~=nil)
+for k=1,3 do
+if L.action then L.action()end
+local got=me and H and nil
+local t=os.clock()while os.clock()-t<11 do wait_(.2)if string.find(pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton",true).Text or "","x")then end if L.biting and L.biting()then break end end
+local before=player:GetAttribute("Cash")if L.action then L.action()end wait_(.8)report("fish",k,"cash",before,"->",player:GetAttribute("Cash"))
+wait_(1.6)
+end
+for id=1,2 do
+local j for _,q in ipairs(R.extra)do if q.id=="jump"..id then j=q end end
+near(j.door.Position+Vector3.new(0,1,0))wait_(.3)
+for prompt,f in pairs(prompts)do if prompt.ActionText=="Подняться наверх"and prompt.ObjectText==j.name then f(me)end end wait_(.5)
+local c=player.Character local hrp=c.HumanoidRootPart
+report(j.name,"on the platform y",math.floor(hrp.Position.Y),"jump",L.jump)
+wait_(6.5)hrp.CFrame=j.platform*CFrame.new(0,-20,-40)hrp.AssemblyLinearVelocity=Vector3.new(0,-90,0)wait_(.2)
+report("can open",L.canOpen)if L.action then L.action()end
+frames(10)report("chute",workspace:FindFirstChild("NYDChute")~=nil,"fall speed",math.floor(hrp.AssemblyLinearVelocity.Y))
+hrp.CFrame=CFrame.new(j.target+Vector3.new(5,3,3))hrp.AssemblyLinearVelocity=Vector3.zero wait_(1)
+local cash1=player:GetAttribute("Cash")report("landed: chute gone",workspace:FindFirstChild("NYDChute")==nil,"cash",cash1)
+wait_(8.5)
+end
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
