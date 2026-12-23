@@ -267,6 +267,12 @@ function NY.build(G,R,folder,progress)
     local strips,turn={},nil
     local OFF=Color3.fromRGB(176,174,166)
     local function dusk(p,night,day) -- night: colour of the light, day: colour of the thing itself
+        -- R58: a warm evening instead of coloured neon: every lit strip, sign and window leans towards lamp light
+        do
+            local h,s,v=night:ToHSV()
+            local warm=h>.04 and h<.17 and 1 or 0
+            if s>.18 and warm==0 then night=night:Lerp(Color3.fromRGB(255,214,165),.72) elseif s>.62 then night=Color3.fromHSV(h,.55,v) end
+        end
         local e={p,night,day}
         strips[#strips+1]=e
         p.Material=burning and glow or M.SmoothPlastic p.Color=burning and night or day
@@ -474,7 +480,7 @@ function NY.build(G,R,folder,progress)
     local function puddle(m,t)
         local p=G.part(m,t*A(0,.14,0),V(3.9,.04,13.2),0x52667A,M.SmoothPlastic,Enum.PartType.Ball,.35,.37)
         pools[p]=true
-        p.Transparency=(G.mode==6 or G.mode==8) and .35 or 1
+        p.Transparency=(G.mode==6 or G.wet) and .35 or 1
     end
     local function updatePools(wet)
         for p in pairs(pools) do
@@ -2431,11 +2437,27 @@ function NY.build(G,R,folder,progress)
         G.capture,G.batch=nil,nil
         b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m
     end
+    -- R58: a block is built in pieces: one house front took 3 ms on a fast machine and 15 on a phone, in one frame, at full
+    -- speed. The builder now stops between two parts when its time in this frame is over (G.breath, called by G.part).
+    local job
+    local function work(till)
+        G.capture,G.batch,G.solid=job.capture,job.batch,job.solid
+        G.breathFor,G.breathTill=job.co,till
+        local ok,why=coroutine.resume(job.co)
+        G.breathFor=nil
+        job.capture,job.batch,job.solid=G.capture,G.batch,G.solid
+        G.capture,G.batch,G.solid=nil,nil,false
+        if not ok then warn("[NYD] block:",why) end
+        if not ok or coroutine.status(job.co)=="dead" then job=nil end
+    end
+    local function finish() while job do work(math.huge) end end
     function G.pump()
         local t=os.clock()
-        while os.clock()-t<.0018 do
+        local time=#queue>10 and .0026 or .0018
+        while os.clock()-t<time do
+            if job then work(t+time) continue end
             local b=table.remove(queue)
-            if b then if not b.m then raise(b) end
+            if b then if not b.m then job={co=coroutine.create(function() raise(b) end),solid=false} end
             else
                 local old=table.remove(trash)
                 if not old then return end
@@ -2469,9 +2491,8 @@ function NY.build(G,R,folder,progress)
                 end
             end
         end
-        local neon=G.mode==8
-        local wet=(G.wet or neon) and q>=2
-        local state=wet and (neon and "neon" or "rain") or "dry"
+        local wet=G.wet and q>=2
+        local state=wet and "rain" or "dry"
         if roads.wet~=state then
             updatePools(wet)
             roads.wet=state
@@ -2480,7 +2501,7 @@ function NY.build(G,R,folder,progress)
                 part.Material=(wet and variant=="") and M.SmoothPlastic or M.Asphalt
                 part.MaterialVariant=wet and variant or ""
                 part.Reflectance=wet and (variant~="" and .06 or .25) or .054
-                part.Color=G.color(wet and (neon and 0x3A3F47 or 0x484F56) or asphalt)
+                part.Color=G.color(wet and 0x484F56 or asphalt)
             end
         end
         if G.night then G.night.update(x,z) end
@@ -2507,7 +2528,8 @@ function NY.build(G,R,folder,progress)
         end
         if initial then
             table.sort(candidates,function(a,b)return a.distance<b.distance end)
-            for i=1,math.min(130,#candidates) do raise(candidates[i]) end
+            finish()
+            for i=1,math.min(130,#candidates) do if not candidates[i].m then raise(candidates[i]) end end
             queue={}
         else
             -- nearest last: the pump takes from the end

@@ -1,7 +1,7 @@
 -- Fixed-step planar vehicle with grade, steering rack, longitudinal drag,
 -- lateral grip relaxation and a separate body roll / heave response.
 local D={}
-local clamp,sin,cos,abs,min,max=math.clamp,math.sin,math.cos,math.abs,math.min,math.max
+local clamp,sin,cos,abs,min,max,sqrt=math.clamp,math.sin,math.cos,math.abs,math.min,math.max,math.sqrt
 local function mix(a,b,h) return a+(b-a)*clamp(h,0,1) end
 local function turn(a) return math.atan2(sin(a),cos(a)) end
 D.turn=turn
@@ -163,8 +163,8 @@ function D.impact(v,power,x,f,object)
     v.serial=v.serial+1
     v.impact=clamp(power/105,.09,1)
     v.cool=.215
-    if lateral and power>119 and object~="bench" and not v.tumble and not v.inverted then
-        v.tumble={angle=0,omega=clamp((power-91)*.136,3.8,13),dir=x<0 and 1 or -1}
+    if lateral and power>150 and object~="bench" and not v.tumble and not v.inverted then
+        v.tumble={angle=0,omega=clamp((power-122)*.136,3.8,13),dir=x<0 and 1 or -1}
     end
     v.hit={incident=v.speed,heading=v.travel,id=v.serial,power=power,x=x,f=f,side=lateral,kind=object,force=v.impact,
         zone=lateral and 2+lr or (f>0 and 0 or 4)+lr}
@@ -301,13 +301,15 @@ function D.step(R,s,v,gas,steering,lock,h)
         rack=rack*clamp(1+.108*(front-rear),.72,1.14)
     end
     local maxTurn=min(speed*.067,2.01,122*grip/max(1,speed))
-    local rate=rack*maxTurn*sign*(slipping and 1.53*s.slide or 1)
+    local rate=v.airborne and 0 or rack*maxTurn*sign*(slipping and 1.53*s.slide or 1)
     v.steer=rack*min(.595,math.atan2(s.axle*2*maxTurn,max(1,speed))+.068)
     v.yaw=turn(v.yaw+(rate+v.twist)*h)
     v.twist=v.twist*math.exp(-h*4.28)
     local diff=turn(v.yaw-v.travel)
-    local flex=slipping and .91 or .56
-    v.travel=turn(v.yaw-clamp(diff,-flex,flex)*math.exp(-h*(slipping and 2.26 or 10.7*grip)))
+    -- R58: a car that has been spun round goes on in its old direction, it does not follow its nose; in the air nothing steers
+    local loose=v.airborne and 1 or clamp((abs(v.twist)-.45)*.9,0,.92)
+    local flex=max(slipping and .91 or .56,loose*1.5)
+    v.travel=turn(v.yaw-clamp(diff,-flex,flex)*math.exp(-h*(slipping and 2.26 or 10.7*grip)*(1-loose)))
     local slip=abs(turn(v.yaw-v.travel))
     v.slide=clamp((slip-.124)*3.95+((lock and .62) or 0),0,1)*clamp(speed/36,0,1)
     local prev=v.speed
@@ -318,7 +320,7 @@ function D.step(R,s,v,gas,steering,lock,h)
         local g=v.gear
         if g<#s.gears and speed>s.gears[g]*.965 then v.gear=g+1
         elseif g>1 and speed<s.gears[g-1]*.735 then v.gear=g-1 end
-        if v.gear~=g then v.shift=.145 end
+        if v.gear~=g then v.shift=s.shift or .145 end
     elseif v.speed<=0 then v.gear=1 end
     local torque=(1-.57*clamp(speed/s.top,0,1))*(1-.52*(v.engine or 0)-.26*v.temp)*(1-.095*v.limp)
     local push=s.accel*torque*(v.shift>0 and .24 or 1)
@@ -327,10 +329,11 @@ function D.step(R,s,v,gas,steering,lock,h)
     v.tc=not braking and gas>.91 and speed<29 and s.accel>=44 and not lock
     if v.tc then push=push*(s.name=="ORBIT" and .97 or .85) end
     local force=gas*push
-    if braking then force=gas*(v.abs and 88 or 91)*(1-(v.brakeLoss or 0))*grip end -- worn brakes hurt at any pedal depth
+    if braking then force=gas*(v.abs and 88 or 91)*(s.brake or 1)*(1-(v.brakeLoss or 0))*grip end -- worn brakes hurt at any pedal depth
     local drag=2.65+(v.surface=="grass" and 12 or v.surface=="dirt" and 7 or 0)*min(1,speed/20)+v.drag*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
     local pull=force-clamp(v.grade,-.21,.21)*34
     if abs(gas)<.025 and speed<.6 then pull=0 end
+    if v.airborne then pull=0 drag=1+speed*.01 end -- no wheel touches the road
     v.speed=v.speed+pull*h
     if abs(v.speed)<=h*drag or (braking and prev*v.speed<0) then v.speed=0
     else v.speed=v.speed-(v.speed<0 and -1 or 1)*h*drag end
@@ -341,6 +344,16 @@ function D.step(R,s,v,gas,steering,lock,h)
     local dx,dz=sin(v.travel),-cos(v.travel)
     local x0,z0=v.x,v.z
     v.x,v.z=v.x+dx*v.speed*h,v.z+dz*v.speed*h
+    if v.kx then
+        local k=sqrt(v.kx*v.kx+v.kz*v.kz)
+        local less=k-h*(v.airborne and 1 or 46*min(1.1,grip))
+        if less<=.2 or v.obstacle then v.kx,v.kz=nil,nil
+        else
+            v.kx,v.kz=v.kx*less/k,v.kz*less/k
+            v.x,v.z=v.x+v.kx*h,v.z+v.kz*h
+            v.slide=max(v.slide,clamp(k/40,0,1))
+        end
+    end
     local slope=0
     if R.space then slope=R.space.resolve(v,D,h,x0,z0,s) end
     local e,gap,t=R.near(v.x,v.z)
@@ -397,43 +410,138 @@ function D.separate(v,a)
     end
     return true
 end
-function D.contact(v,a,dx,dz)
+-- R58: crashes between cars are two rigid bodies in the plane. Scale of the game: 3.6 studs are one metre and the speed in
+-- km/h is the speed in studs per second, so weight, grip and stopping distances can be taken from real life.
+D.GRAVITY=35.3
+local HW,HL=3.4,7.7
+local K2=((HW*2)^2+(HL*2)^2)/12 -- squared radius of gyration: a car turns about its middle like a box of its size
+function D.velocity(v)
+    return sin(v.travel)*v.speed+(v.kx or 0),-cos(v.travel)*v.speed+(v.kz or 0)
+end
+-- along the body the car rolls, across it it is shoved sideways until the tyres have eaten that part up
+function D.setVelocity(v,x,z)
+    local s,c=sin(v.yaw),cos(v.yaw)
+    local f=x*s-z*c
+    v.speed=clamp(f,-70,400) v.travel=v.yaw
+    v.kx,v.kz=x-s*f,z+c*f
+end
+-- swept test of two oriented boxes: normal from v to a, depth, point of contact
+function D.meet(v,a,dx,dz)
+    if abs(a.y-v.y)>5 then return nil end
     local ox,oz=a.x-v.x,a.z-v.z
-    if abs(a.y-v.y)>5 then return false end
-    local u,w=sin(v.yaw),cos(v.yaw)
-    local x,z=ox*w+oz*u,ox*u-oz*w
-    local sx,sz=(dx or 0)*w+(dz or 0)*u,(dx or 0)*u-(dz or 0)*w
-    local sa=abs(sin(v.yaw-a.yaw))
-    local width,length=6.83+sa*(3.8+(a.extra or 0)),15.44-sa*3.95+(1-sa)*(a.extra or 0)
-    local first,last,side=0,1,false
-    local function slab(p,d,k,edge)
-        if abs(d)<.00001 then return abs(p)<=k end
-        local a0,b0=(p-k)/d,(p+k)/d
-        local entry=min(a0,b0)
-        first=max(first,entry)
-        if max(a0,b0)<last then last=max(a0,b0) side=edge end
-        return first<=last
+    local long=HL+(a.extra or 0)
+    dx,dz=dx or 0,dz or 0
+    if ox*ox+oz*oz>(HL+long+6+abs(dx)+abs(dz))^2 then return nil end
+    local vs,vc,as,ac=sin(v.yaw),cos(v.yaw),sin(a.yaw),cos(a.yaw)
+    local wide=HW+((a.extra or 0)>0 and .5 or 0)
+    local best,nx,nz,pen=-1e9,0,0,0
+    local shallow,mx,mz
+    local leave,apart=1e9,false
+    for i=1,4 do
+        local ux,uz
+        if i==1 then ux,uz=vc,vs elseif i==2 then ux,uz=vs,-vc elseif i==3 then ux,uz=ac,as else ux,uz=as,-ac end
+        local reach=HW*abs(ux*vc+uz*vs)+HL*abs(ux*vs-uz*vc)+wide*abs(ux*ac+uz*as)+long*abs(ux*as-uz*ac)
+        local d1=ox*ux+oz*uz
+        local step=dx*ux+dz*uz
+        local d0=d1-step
+        if abs(step)<.0001 then if abs(d1)>=reach then return nil end
+        else leave=min(leave,(reach*(step>0 and 1 or -1)-d0)/step) end
+        if abs(d1)>=reach then apart=true end
+        local sign=d0<0 and -1 or 1
+        local depth=reach-d1*sign
+        if abs(d0)>=reach and abs(step)>.0001 then
+            if d0*step>0 then return nil end
+            local t=(abs(d0)-reach)/abs(step)
+            if t>1 then return nil end
+            if t>best then best,nx,nz,pen=t,ux*sign,uz*sign,depth end
+        end
+        if not shallow or depth<shallow then shallow,mx,mz=depth,ux*sign,uz*sign end
     end
-    if not slab(x,sx,width,true) or not slab(z,sz,length,false) then return false end
-    x,z=x-sx*last,z-sz*last
-    local dv=v.speed*cos(v.travel-v.yaw)-(v.twist or 0)*x-a.velocity*cos(v.yaw-a.yaw)
-    local lat=v.speed*sin(v.travel-v.yaw)+(v.twist or 0)*z-a.velocity*sin(a.yaw-v.yaw)
-    if last==1 then side=abs(x)/width>abs(z)/length and abs(lat)>abs(dv)*.42 end
-    local closing=side and lat*x>0 or not side and dv*z>0
-    if not closing then return false end
-    local power=side and abs(lat)*.9+abs(dv)*.16 or abs(dv)*.81+abs(lat)*.18
-    local mass=a.mass or 1550
-    power=power*2*mass/(mass+(v.mass or 1550))
-    local lever=side and z/length or x/width
-    power=power/(1+.24*lever*lever)
-    local hit=D.impact(v,power,side and (x<0 and -1 or 1) or x/width,
-        side and clamp(z/length,-.56,.56) or (z>0 and 1 or -1),"traffic")
-    if hit then
-        v.speed=clamp(v.speed-dv*(side and .23 or .59)*2*mass/(mass+(v.mass or 1550)),-38,max(41,abs(v.speed)))
-        v.travel=turn(v.yaw+(x<0 and .14 or -.14)*v.impact*(side and 1.6 or 1))
-        D.separate(v,a)
-        return true
+    if best>leave or best<0 and apart then return nil end -- in one slow frame a car may pass right through: that counts as well
+    if best<0 then nx,nz,pen=mx,mz,shallow end
+    local cx,cz,n=0,0,0
+    for i=0,3 do
+        local p,q=i%2==0 and 1 or -1,i<2 and 1 or -1
+        local x,z=v.x+vc*HW*p+vs*HL*q,v.z+vs*HW*p-vc*HL*q
+        local rx,rz=x-a.x,z-a.z
+        if abs(rx*ac+rz*as)<wide+.45 and abs(rx*as-rz*ac)<long+.45 then cx,cz,n=cx+x,cz+z,n+1 end
+        x,z=a.x+ac*wide*p+as*long*q,a.z+as*wide*p-ac*long*q
+        rx,rz=x-v.x,z-v.z
+        if abs(rx*vc+rz*vs)<HW+.45 and abs(rx*vs-rz*vc)<HL+.45 then cx,cz,n=cx+x,cz+z,n+1 end
     end
-    return false
+    if n>0 then cx,cz=cx/n,cz/n else local t=HL/(HL+long) cx,cz=v.x+ox*t,v.z+oz*t end
+    return nx,nz,pen,cx,cz
+end
+-- one blow between two bodies {x,z,vx,vz,w,m,i}: momentum is kept, little of the closing speed comes back
+function D.blow(A,B,nx,nz,cx,cz)
+    local ax,az,bx,bz=cx-A.x,cz-A.z,cx-B.x,cz-B.z
+    local rx=B.vx-B.w*bz-A.vx+A.w*az
+    local rz=B.vz+B.w*bx-A.vz-A.w*ax
+    local closing=-(rx*nx+rz*nz)
+    if closing<=0 then return 0,0 end
+    local bounce=closing<6 and 0 or .07+.2*math.exp(-closing/22)
+    local ta,tb=ax*nz-az*nx,bx*nz-bz*nx
+    local j=(1+bounce)*closing/(1/A.m+1/B.m+ta*ta/A.i+tb*tb/B.i)
+    local ux,uz=-nz,nx
+    local rub=rx*ux+rz*uz
+    local sa,sb=ax*uz-az*ux,bx*uz-bz*ux
+    local f=clamp(-rub/(1/A.m+1/B.m+sa*sa/A.i+sb*sb/B.i),-.42*j,.42*j)
+    local fx,fz=nx*j+ux*f,nz*j+uz*f
+    A.vx,A.vz,A.w=A.vx-fx/A.m,A.vz-fz/A.m,A.w-(ax*fz-az*fx)/A.i
+    B.vx,B.vz,B.w=B.vx+fx/B.m,B.vz+fz/B.m,B.w+(bx*fz-bz*fx)/B.i
+    return closing,rub
+end
+local function inertia(m,extra) return m*(K2+(extra or 0)*(extra or 0)*.34+(extra or 0)*5) end
+function D.body(a)
+    local m=a.mass or 1550
+    local f=a.free
+    if f then return {x=a.x,z=a.z,vx=f.vx,vz=f.vz,w=f.w,m=m,i=inertia(m,a.extra)} end
+    return {x=a.x,z=a.z,vx=sin(a.yaw)*(a.velocity or 0),vz=-cos(a.yaw)*(a.velocity or 0),w=0,m=m,i=inertia(m,a.extra)}
+end
+-- the driven car v meets a: both get the motion that follows from their weights; a.out carries that of the other car.
+-- ram: weight of a car that must not be dented (a patrol car pushing through traffic)
+function D.contact(v,a,dx,dz,ram)
+    local nx,nz,pen,cx,cz=D.meet(v,a,dx,dz)
+    if not nx then return false,0 end
+    if pen>4 then -- far inside or already behind it: back to the moment of the touch
+        v.x,v.z=v.x-nx*(pen-.5),v.z-nz*(pen-.5)
+        nx,nz,pen,cx,cz=D.meet(v,a)
+        if not nx then return false,0 end
+    end
+    local m=ram or v.mass or 1550
+    local A={x=v.x,z=v.z,w=v.twist or 0,m=m,i=inertia(m)}
+    A.vx,A.vz=D.velocity(v)
+    local B=D.body(a)
+    local share=a.free and B.m/(A.m+B.m) or 1
+    local bvx,bvz=B.vx,B.vz
+    local closing,rub=D.blow(A,B,nx,nz,cx,cz)
+    if closing>0 then
+        local s,c=sin(v.yaw),cos(v.yaw)
+        local ox,oz=cx-v.x,cz-v.z
+        local px,pz=clamp((ox*c+oz*s)/HW,-1,1),clamp((ox*s-oz*c)/HL,-1,1)
+        local side=abs(nx*c+nz*s)>abs(nx*s-nz*c)
+        local lever=side and pz or px
+        local power=(.81*closing+.06*abs(rub))*2*B.m/(B.m+(v.mass or 1550))/(1+.24*lever*lever)
+        local hit=not ram and closing>7 and D.impact(v,power,side and (px<0 and -1 or 1) or px,side and clamp(pz,-.56,.56) or (pz>0 and 1 or -1),"traffic")
+        if closing>4 or a.free then
+            D.setVelocity(v,A.vx,A.vz)
+            v.twist=clamp(A.w,-3.4,3.4)
+            -- a car that is run down at a crazy speed is shoved, not shot: above 70 the gain is cut to four tenths
+            local gx,gz=B.vx-bvx,B.vz-bvz
+            local gain=sqrt(gx*gx+gz*gz)
+            local k=gain>70 and (70+(gain-70)*.4)/gain or 1
+            a.out={vx=bvx+gx*k,vz=bvz+gz*k,w=clamp(B.w,-4.2,4.2),x=nx*(pen+.03)*(1-share),z=nz*(pen+.03)*(1-share),nx=nx,nz=nz,cx=cx,cz=cz}
+        else
+            -- a touch at walking pace: the driven car simply does not get further
+            local vx,vz=D.velocity(v)
+            local into=(vx-bvx)*nx+(vz-bvz)*nz
+            if into>0 then D.setVelocity(v,vx-into*nx,vz-into*nz) end
+            closing=0 share=1
+        end
+        v.x,v.z=v.x-nx*(pen+.03)*share,v.z-nz*(pen+.03)*share
+        return hit and true or false,closing
+    end
+    v.x,v.z=v.x-nx*(pen+.03)*share,v.z-nz*(pen+.03)*share
+    return false,0
 end
 return D

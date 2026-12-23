@@ -790,18 +790,9 @@ function Chase.new(c)
         local cv=cop.v
         for _,a in ipairs(near) do
             local ox,oz=a.x-cv.x,a.z-cv.z
-            if ox*ox+oz*oz<24^2 and not (cop.past==a and now<cop.pastAt) then
-                local before=cv.speed
-                if D.separate(cv,a) then
-                    local hard=abs(before-a.velocity*cos(cv.yaw-a.yaw))
-                    if hard>16 then
-                        -- shoved out of the way; the patrol car loses speed but does not stop
-                        cop.past=a cop.pastAt=now+.7
-                        cv.speed=before*(hard>60 and .55 or .75)
-                        flow:bump(a,cv,hard,D)
-                        M.stats.traffic=(M.stats.traffic or 0)+1
-                    end
-                end
+            if ox*ox+oz*oz<(22+(a.extra or 0))^2 then
+                -- R58: shoved out of the way by its weight; the patrol car loses speed but does not stop
+                if flow:shove(cv,a,D)>16 then M.stats.traffic=(M.stats.traffic or 0)+1 end
             end
         end
         for _,k in ipairs(cops) do if k~=cop then
@@ -822,7 +813,8 @@ function Chase.new(c)
                 if D.contact(v,b,0,0) then
                     local u,w=sin(cv.yaw),cos(cv.yaw)
                     D.impact(cv,max(8,closing*.7),clamp((ox*w+oz*u)/4,-1,1),clamp((ox*u-oz*w)/8,-1,1),"car")
-                    cv.speed=v.speed*cos(v.yaw-cv.yaw)*.6+cv.speed*.3
+                    local o=b.out b.out=nil
+                    if o then D.setVelocity(cv,o.vx,o.vz) cv.twist=clamp(o.w,-2.6,2.6) end
                     cop.hitAt=now
                     M.stats.hits=(M.stats.hits or 0)+1
                     M.stats.first=M.stats.first or now
@@ -886,7 +878,7 @@ function Chase.new(c)
     function M.unblock()
         local b=M.block
         if not b then return end
-        for _,k in ipairs(b.cars) do k.cop.v=k.cop.v or {serial=0} release(k.cop) end
+        for _,k in ipairs(b.cars) do k.gone=true k.cop.v=k.cop.v or {serial=0} release(k.cop) end
         if c.spikes then c.spikes(nil) end
         M.block=nil
     end
@@ -918,7 +910,8 @@ function Chase.new(c)
             local d2=dx*dx+dz*dz
             for _,k in ipairs(b.cars) do
                 if (v.x-k.x)^2+(v.z-k.z)^2<26^2 then
-                    if v.cool<=0 and abs(v.speed)>13 and D.contact(v,k,0,0) then M.stats.block=(M.stats.block or 0)+1 else D.separate(v,k) end
+                    if D.contact(v,k,0,0) then M.stats.block=(M.stats.block or 0)+1 end
+                    flow:loosen(k)
                 end
             end
             local over=stars<4 or street.searching or now-b.at>45 or along>110 or d2>820^2
@@ -1236,7 +1229,7 @@ function Chase.client(c)
             end
             if block then for _,b in ipairs(block.cars) do
                 lamps(b.cop,phase)
-                if not b.set then b.set=true b.cop.model:PivotTo(C(b.x,.055,b.z)*A(0,-b.yaw,0)) end
+                if not b.set or b.free and b.free.rest<.5 then b.set=true b.cop.model:PivotTo(C(b.x,.055,b.z)*A(0,-b.yaw,0)) end
             end end
         end})
     local tick=M.tick

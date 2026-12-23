@@ -14,6 +14,7 @@ function G.group(parent,name)
     return obj
 end
 function G.part(parent,cf,size,color,material,shape,trans,reflect)
+    if G.breathFor and os.clock()>G.breathTill and coroutine.running()==G.breathFor then coroutine.yield() end
     local solid=G.capture and G.capture.add(cf,size,material,shape,G.batch)
     local p=Instance.new(shape=="W" and "WedgePart" or "Part")
     p.Anchored=true
@@ -203,7 +204,7 @@ function G.tree(m,t,h,id,q)
 end
 -- Night city: emissive window grids, wet-road light pools and the neon look toggle.
 -- Images are Open Cloud uploads listed in assets/manifest.json.
-local night={on=false,brightness=1.7,windows={},roads={},lit={},budget=0}
+local night={on=false,brightness=1.25,windows={},roads={},lit={},budget=0}
 G.night=night
 local WINDOWS={132878661592685,74758429085623,97362279243463,98361488792462}
 local ROAD_GLOW,NEON_SMEAR=136118336452136,76242093333322
@@ -263,7 +264,7 @@ function G.glaze(parent,cf,w,h,spacing,id,reach)
     local p=holder(parent,cf,V(w,h,.05))
     local ppu=reach and 1 or (G.quality or 3)>=4 and 3 or 2
     local gui=surface(p,Enum.NormalId.Front,ppu,reach)
-    image(gui,WINDOWS[id%#WINDOWS+1],UDim2.fromOffset(spacing*8*ppu,14*8*ppu))
+    image(gui,WINDOWS[id%#WINDOWS+1],UDim2.fromOffset(spacing*8*ppu,14*8*ppu),Color3.fromRGB(255,222,178))
     moments[gui]=.04+.9*math.random() gui.Enabled=moments[gui]<(night.share or 0)
     night.windows[#night.windows+1]=gui
     return p
@@ -1016,12 +1017,53 @@ function G.wheelsOf(m,parts)
     end
     if #list>0 then rolling[m]={list=list,rad=math.max(parts[1].rad,.6),base=math.max(math.abs(rear-front),4),spin=0,steer=0} end
 end
+-- a spare street car waits far under the city instead of leaving the world: bringing a whole model back in costs a phone a frame
+local DEEP=CFrame.new(0,-380,0)
+function G.shelve(m,parent)
+    local w=rolling[m] if w then w.deep=true w.last=nil end
+    local pr=m.PrimaryPart and m.PrimaryPart:FindFirstChild("Hijack") if pr then pr.Enabled=false end
+    m:PivotTo(DEEP)
+    if m.Parent~=parent then m.Parent=parent end
+end
+function G.fetch(m,parent) local w=rolling[m] if w then w.deep=nil w.last=nil end if m.Parent~=parent then m.Parent=parent end end
 function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w.ground=cf end end
+-- R58: Model:PivotTo touches every part one by one and tells everybody about it; a street of twenty cars cost more than
+-- anything else in a frame. A whole car is now moved with one BulkMoveTo from a list of parts and their places in the car. The
+-- list is only used while nothing in the car moves by itself (no dents, no open doors): see the callers.
+local lists=setmetatable({},{__mode="k"})
+local moveParts,moveTo,moveN={},{},0
+function G.glideForget(m) lists[m]=nil end
+function G.glide(m,cf,now)
+    local l=lists[m]
+    if not l then
+        l={parts={},rel={}}
+        local inv=m:GetPivot():Inverse()
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then l.parts[#l.parts+1]=p l.rel[#l.parts]=inv*p.CFrame end end
+        lists[m]=l
+    end
+    local rel=l.rel
+    if now then
+        local cfs=l.cfs or {} l.cfs=cfs
+        for i=1,#rel do cfs[i]=cf*rel[i] end
+        workspace:BulkMoveTo(l.parts,cfs,Enum.BulkMoveMode.FireCFrameChanged)
+        return
+    end
+    local n=moveN
+    for i,p in ipairs(l.parts) do n+=1 moveParts[n]=p moveTo[n]=cf*rel[i] end
+    moveN=n
+end
+function G.glideAll()
+    if moveN==0 then return end
+    for i=#moveParts,moveN+1,-1 do moveParts[i]=nil moveTo[i]=nil end
+    workspace:BulkMoveTo(moveParts,moveTo,Enum.BulkMoveMode.FireCFrameChanged)
+    moveN=0
+end
 function G.rollWheels(x,z,dt)
     local reach=((G.quality or 2)>=3 and 260 or 150)^2
     local parts,cfs,n={},{},0
     for m,w in pairs(rolling) do
-        if m.Parent and m.PrimaryPart then
+        if w.deep then
+        elseif m.Parent and m.PrimaryPart then
             local cf=w.ground or m:GetPivot() -- R57: a hopping car: its body dances over the wheels
             local last=w.last
             w.last=cf

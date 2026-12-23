@@ -394,6 +394,26 @@ function R.world()
         end
         return b
     end
+    -- R58: a street car that slides after a crash is stopped by walls, posts and parked cars: depth and normal of the contact
+    function W.push(x,z,y,yaw,long)
+        local sn,cs=sin(yaw),cos(yaw)
+        local push,wx,wz,at=0,0,0,0
+        for o in pairs(bins[bin(x,z)] or empty) do
+            if not o.kind and o.top>y+.94 and o.base<y+3.65 then
+                local lx,lz=localXY(o,x,z)
+                if abs(lx)<o.a+long+3 and abs(lz)<o.b+long+3 then
+                    for j=-1,1 do
+                        local t=j*(long-3.4)
+                        local a,b=lx+(sn*o.u-cs*o.v)*t,lz-(cs*o.u+sn*o.v)*t
+                        local dx,dz=a-clamp(a,-o.a,o.a),b-clamp(b,-o.b,o.b)
+                        local l=sqrt(dx*dx+dz*dz)
+                        if l>.00001 and 3.45-l>push then push,wx,wz,at=3.45-l,(dx*o.u-dz*o.v)/l,(dx*o.v+dz*o.u)/l,t end
+                    end
+                end
+            end
+        end
+        return push,wx,wz,x+sn*at,z-cs*at
+    end
     function W.resolve(v,D,h,x0,z0,s)
         local sn,cs=sin(v.yaw),cos(v.yaw)
         local push,wx,wz,at,hit=0,0,0,0,nil
@@ -492,17 +512,19 @@ function R.world()
             if v.corners[i]>=.92 then heights[i]=heights[i]-.91 target=target-.192 end
         end
         if v.y-target>2.6 or v.airborne then
+            -- R58: the springs may not throw the car up, only the road it left; after that it falls like a stone
+            if not v.airborne then v.dy=math.min(v.dy or 0,abs(v.speed)*max(0,v.grade or 0)*.6,26) end
             v.airborne=true
-            v.dy=(v.dy or 0)-h*126
+            v.dy=(v.dy or 0)-h*150
             v.y=v.y+v.dy*h
             if v.y<=target then
                 v.airborne=false
                 if v.dy< -34 then
                     D.impact(v,-v.dy*.84,v.roll>0 and .72 or -.72,v.pitch>.04 and -1 or 1,"landing")
                 end
-                v.dy=0 v.y=target
+                v.dy=0 v.y=target v.bob=(v.bob or 0)-.12
             end
-            return 0
+            return clamp(v.dy/max(60,abs(v.speed)),-.42,.3) -- the nose follows the flight
         end
         v.dy=clamp((v.dy or 0)+((target-v.y)*345-(v.dy or 0)*32)*h,-70,70)
         v.y=max(target-.25,v.y+v.dy*h)

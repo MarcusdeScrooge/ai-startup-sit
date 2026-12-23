@@ -208,7 +208,7 @@ function Radio.client(c)
         if panel then M.close() return end
         panel=box(root,0,0,W,H,ink,.04,20) panel.Active=true
         text(panel,18,12,200,28,"МУЗЫКА",20,paper,nil,Enum.Font.GothamBlack)
-        button(panel,W-54,10,40,34,"✕",16,line,paper,M.close)
+        button(panel,W-54,10,40,34,"×",24,line,paper,M.close)
         M.tabs={}
         for i,t in ipairs({{"radio","РАДИО"},{"aux","AUX / BLUETOOTH"},{"fav","★ МОИ"}}) do M.tabs[t[1]]=button(panel,16+({0,112,284})[i],54,({104,164,154})[i],40,t[2],14,line,paper,function() tab=t[1] draw() end) end
         local y=H-78

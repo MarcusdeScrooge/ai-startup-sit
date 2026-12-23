@@ -183,7 +183,7 @@ function Life.client(c)
     -- line that tells where to go
     local chip=box(base,0,12,360,44,ink,.2,14)
     local chipText=text(chip,14,0,300,44,"",16,paper)
-    local chipOff=button(chip,322,6,32,32,"✕",14,line,dim,function() L.go(nil) end)
+    local chipOff=button(chip,322,6,32,32,"×",22,line,dim,function() L.go(nil) end)
     chip.Visible=false
     -- one big action button for places one drives or walks up to
     local act=button(base,0,0,430,62,"",19,0xFFB03A,0x14181F,function() if L.action then L.action() end end)
@@ -313,7 +313,7 @@ function Life.client(c)
             local extra=""
             if s.kind=="home" then extra=owned(s.flat.id) and "ВАША. " or s.price>0 and "Цена "..cash(s.price)..". " or "Бесплатно. "
             elseif L.saved[s.kind] then extra=starsOf(s).."  " end
-            cardInfo.Text=string.format("%s%s  •  %d м",extra,s.desc,d)
+            cardInfo.Text=string.format("%s%s  •  %d м",extra,s.desc or "",d)
             cardGo.Text=L.nav==s and "УБРАТЬ" or "МАРШРУТ"
             route()
         end

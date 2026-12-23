@@ -12,7 +12,7 @@ Photo.LOOKS={
     {"КИНО",{con=.10,sat=-.05,exp=-.06,tint=rgb(255,246,232)}},
     {"ЗАКАТ",{hour=17.05,con=.02,sat=.03}},
     {"РАССВЕТ",{hour=6.7,con=.02}},
-    {"НЕОН",{hour=21.4,con=.05,sat=.08}},
+    {"НОЧЬ",{hour=21.4,con=.05}},
     {"ДОЖДЬ",{hour=15.2,rain=.8,con=.03,sat=-.05}},
     {"ПЛЁНКА",{con=-.05,sat=-.17,bri=.025,tint=rgb(255,241,222)}},
     {"НУАР",{con=.24,sat=-1,exp=.05}},
@@ -69,7 +69,8 @@ function Photo.new(c)
         else
             local h=max(44,e.Size.Y.Offset)
             open.AnchorPoint=Vector2.new(1,0) open.Size=UDim2.fromOffset(small and 84 or 110,h)
-            open.Position=UDim2.fromOffset(ex-e.Size.X.Offset-8,ey)
+            local f=min(ui.w/1240,ui.h/736)
+            open.Position=UDim2.fromOffset(ui.hopOn and not ui.portrait and ui.w-402*f or ex-e.Size.X.Offset-8,ey) -- left of the whole row when the suspension has its button there
         end
         open.TextSize=small and 14 or 16
     end

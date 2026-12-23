@@ -444,7 +444,7 @@ function Phone.client(c)
         box(b,PW/2-30,13,60,7,0x232C38,0,4)
         for i=0,3 do box(b,PW-112+i*6,22-(5+i*2.5),4,5+i*2.5,paper,0,1) end
         box(b,PW-82,12,20,10,paper,.55,3) box(b,PW-81,13,14,8,mint,0,2)
-        button(b,PW-52,4,44,30,"✕",14,line,paper,function() K.close() end)
+        button(b,PW-52,4,44,30,"×",22,line,paper,function() K.close() end)
         local rail=tall and 0 or 138
         local inner=box(b,(tall and 14 or rail+18),40,PW-(tall and 28 or rail+34),PH-(tall and 112 or 52),ink,1)
         for i,t in ipairs(TABS) do

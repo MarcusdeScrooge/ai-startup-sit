@@ -583,7 +583,7 @@ do
   guard("worksui",function()
     wait_(2) local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.5) end local shot,pics=shooter() local pr=H.profile[me] pr.cash=93000 pr.owned.hai=true pr.owned.maywald=true player:SetAttribute("Cash",93000) player:SetAttribute("Owned",'["kanzo","hai","maywald"]')
     local go=press("паркинг") or press("Паркинг") if go then go() end wait_(2) G.estateNet:FireServer("tune","hai") wait_(1.6)
-    for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}}) do VIEW=vw[2] frames(4) shot(vw[1].."_menu") command("works") frames(3) local T=G.works.test T.slot("hood") T.pick(3) frames(2) shot(vw[1].."_hood") T.slot("rims") T.pick(4) frames(2) shot(vw[1].."_rims") G.works.close() frames(2) end
+    for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}}) do VIEW=vw[2] frames(4) shot(vw[1].."_menu") command("works") frames(3) local T=G.works.test T.slot("engine") T.pick(5) frames(2) shot(vw[1].."_engine") T.slot("finish") T.pick(5) frames(2) shot(vw[1].."_hood") T.slot("rims") T.pick(4) frames(2) shot(vw[1].."_rims") G.works.close() frames(2) end
     G.estateNet:FireServer("drive","maywald") wait_(1.8) for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}}) do VIEW=vw[2] command("hop") frames(6) shot(vw[1].."_drive") end
     _G.DUMP=table.concat(pics,"\n") report("pictures",#pics,#_G.DUMP)
   end)
@@ -773,6 +773,7 @@ do
     flow.update=timed_("traffic",flow.update) D.step=timed_("physics",D.step) show=timed_("stream",show) if G.pump then G.pump=timed_("pump",G.pump) end ui.update=timed_("hud",ui.update)
     crowds=timed_("crowd",crowds) streetTick=timed_("street",streetTick) view=timed_("camera",view) mix.tick=timed_("audio",mix.tick)
     flow:profile(timed_)
+    if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels) end if G.shine then G.shine.tick=timed_('shine',G.shine.tick) end G.glideAll=timed_('t.move',G.glideAll) rig.pose=timed_('carpose',rig.pose)
     G.quality=4 flow.quality=4 G.automatic=false
     local rnd=Random.new(7)
     local w0=0 while w0<25 do task.wait(1) w0+=1 frames(2) local n=0 for _,b in pairs(flow.pool) do n+=#b end if n>=30 then break end end
@@ -809,6 +810,7 @@ do
         if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1] cameraMode=1 px,pz=v.x,v.z end
         if n%4==0 then task.wait() end
       end
+      do local sum={} for _,l in ipairs(lines) do for k,x in pairs(l[2]) do sum[k]=(sum[k] or 0)+x end end local o={} for k,x in pairs(sum) do o[#o+1]={k,x/#lines*1000} end table.sort(o,function(a,b) return a[2]>b[2] end) for i,q in ipairs(o) do o[i]=string.format('%s %.2f',q[1],q[2]) end local vis,pp=0,0 for _,a in ipairs(flow.cars) do if a.obj then vis+=1 for _,q in ipairs(a.obj:GetDescendants()) do if q:IsA('BasePart') then pp+=1 end end end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis) or 0) end
       table.sort(lines,function(a,b) return a[1]>b[1] end)
       report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
       for i=1,7 do local l=lines[i] local o={} for k,x in pairs(l[2]) do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000) end end table.sort(o) report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", ")) end
@@ -818,6 +820,108 @@ do
     place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi}) frames(120)
     local near=0 for _,a in ipairs(flow.cars) do if a.obj then near+=1 end end
     report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
+  end)
+  guard("jump",function()
+    -- every bump of Central Park: how long the car is in the air, how high, how it comes down
+    index=1 for i,m in ipairs(Motors) do if m.name=="COUPE" then index=i end end spawn() flow.enabled=false
+    local all={}
+    local function run_(x,z,yaw,speed)
+      place({x=R.origin+x,y=0,z=z,yaw=yaw}) v.cool=0 v.dy=0 v.airborne=false show(v.x,v.z,false)
+      do local y=R.space.sample(v.x,v.z) if not y then return end v.y=y end
+      local t0,y0,peak,far,dy0,n=nil,0,0,0,0,0
+      local ph,pd=v.y,0
+      v.speed=speed
+      for i=1,300 do
+        if i%60==0 then show(v.x,v.z,false) task.wait() end
+        local was=v.airborne
+        local dyb=v.dy or 0
+        if not D.step(R,spec,v,1,0,false,1/120) then break end
+        if v.speed>speed then v.speed=speed end
+        if v.airborne and not was then t0=i y0=v.y peak=0 far=0 dy0=v.dy n+=1 pd=dyb ph=v.x end
+        if v.airborne then peak=math.max(peak,v.y-y0) far+=math.abs(v.speed)/120 end
+        if was and not v.airborne and t0 then all[#all+1]={(i-t0)/120,peak,far,dy0,y0-v.y,x,math.floor(v.x-R.origin),math.floor(v.z),speed,v.serial} t0=nil end
+        if v.failed or v.crashComplete then break end
+        if math.abs(v.speed)<8 and i>200 then break end
+      end
+    end
+    local g={1e9,1e9,-1e9,-1e9}
+    for _,e in ipairs(R.edges) do if e.name=="CENTRAL PARK" or e.name=="CENTRAL PARK W" or e.name=="CENTRAL PARK S" then
+      for _,p in ipairs({e.a,e.b}) do g[1]=math.min(g[1],p.x-R.origin) g[2]=math.min(g[2],p.z) g[3]=math.max(g[3],p.x-R.origin) g[4]=math.max(g[4],p.z) end end end
+    if g[1]>1e8 then g={-1400,-2300,300,-60} end
+    report("park",g[1],g[2],g[3],g[4])
+    local n=0
+    for x=g[1],g[3],140 do for z=g[2],g[4],150 do
+      show(R.origin+x,z,false) if n%8==0 then task.wait() end
+      if R.space.sample(R.origin+x,z) then for k=0,3 do n+=1 run_(x,z,k*math.pi/2+.4,k%2==0 and 210 or 130) end end
+    end end
+    table.sort(all,function(a,b) return a[1]>b[1] end)
+    report("jumps",#all,"in runs",n)
+    for i=1,math.min(14,#all) do local a=all[i] report(string.format("air %.2f s, up %.1f, flew %.0f, start dy %.0f, drop %.1f at %d,%d speed %d hits %d",a[1],a[2],a[3],a[4],a[5],a[7],a[8],a[9],a[10])) end
+    flow.enabled=true
+  end)
+  guard("physics",function()
+    -- R58: blows as in life. For every case: speeds after the blow, how far the struck car slid, how long, how far it turned
+    index=1 for i,m in ipairs(Motors) do if m.name=="COUPE" then index=i end end
+    local function case(name,speed,off,turn_,mass,brake,dt_)
+      spawn() flow.enabled=true
+      place({x=R.origin-640+4.6,y=0,z=2000,yaw=0}) flow.protect=flow.time+99 frames(30)
+      local a for _,c in ipairs(flow.cars) do if c.obj and c.extra==0 and not c.wreck and not c.free and (not a or (c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2) then a=c end end
+      if not a then report("no street car") return end
+      -- set the car across the empty road in front of the player as a free body at rest
+      for _,c in ipairs(flow.cars) do if c~=a and c.obj and math.abs(c.x-v.x)<16 and math.abs(c.z-v.z)<620 then c.hidden=flow.time+60 end end
+      a.mass=mass or 1550 a.wreck=nil a.hits=nil
+      a.free={x=v.x+off,z=v.z-46,yaw=turn_,vx=0,vz=0,w=0,rest=0,t=0} a.x,a.z,a.yaw=v.x+off,v.z-46,turn_
+      flow.protect=0 v.cool=0 v.speed=speed v.twist=0 v.kx=nil v.kz=nil
+      keys={} if not brake then down[Enum.KeyCode.W]=true else down[Enum.KeyCode.W]=nil end
+      local x0,z0,y0=a.x,a.z,turn_
+      local s0,after,av,t,top,rest=v.serial,nil,nil,0,0,nil
+      local px,pz,jump,spun,gap=nil,nil,0,0,1e9
+      for i=1,60*7 do
+        render(dt_ or 1/60) if i%20==0 then task.wait() end
+        if v.serial>s0 and not after then after=v.speed down[Enum.KeyCode.W]=nil if a.free then av=math.sqrt(a.free.vx^2+a.free.vz^2) end down[Enum.KeyCode.S]=nil end
+        if after then t+=1/60 end
+        if a.free then top=math.max(top,math.sqrt(a.free.vx^2+a.free.vz^2)) spun=math.max(spun,math.abs(a.free.yaw-y0)) if after and not rest and top>0 and a.free.rest>0 then rest=t end end
+        if px then jump=math.max(jump,math.sqrt((a.x-px)^2+(a.z-pz)^2)) end px,pz=a.x,a.z
+        if D.meet(v,a) then local _,_,pen=D.meet(v,a) gap=math.min(gap,-pen) end
+      end
+      report(string.format("%-26s at %3d: player %s, struck car %s, slid %.0f studs = %.1f m in %.1f s, turned %.0f deg, biggest step %.1f, sunk in %.1f, dent %s",name,speed,after and string.format("%.0f",after) or "-",av and string.format("%.0f",av) or "-",math.sqrt((a.x-x0)^2+(a.z-z0)^2),math.sqrt((a.x-x0)^2+(a.z-z0)^2)/3.6,rest or -1,math.deg(spun),jump,gap<1e8 and -gap or 0,tostring(a.wreck)))
+      a.free=nil a.wreck=nil a.spinYaw=nil a.slideOff=nil a.hidden=flow.time+9 a.mass=1470
+      command("reset") frames(4)
+    end
+    case("tail, full",50,0,0) case("tail, full",110,0,0) case("tail, full",250,0,0)
+    case("tail, half offset",110,3.4,0) case("tail, corner",110,5.6,0)
+    case("side, middle",110,0,math.pi/2) case("side, rear axle",110,-5,math.pi/2) case("side, bumper",150,-7.4,math.pi/2)
+    case("head on, standing",110,0,math.pi) case("heavy lorry",110,0,0,4100) case("touch",16,0,0)
+    case("tail, ten frames a second",250,0,0,nil,nil,1/10) case("side, ten frames a second",300,2,math.pi/2,nil,nil,1/10)
+  end)
+  guard("engines",function()
+    -- R58: every car has its voice: are the loops there, do they cross over without a hole, do shots come with flames; and the engine steps on the road
+    local Mix=G.testMix
+    local kinds={}
+    for i,m in ipairs(Motors) do if not m.hidden and not m.street then
+      index=i spawn() place({x=R.origin-640+4.6,y=0,z=3000,yaw=0}) flow.protect=flow.time+99 frames(6)
+      kinds[Mix.voice(spec)[1]]=true
+    end end
+    local list={} for k in pairs(kinds) do list[#list+1]=k end table.sort(list) report("voices in use:",table.concat(list," "))
+    task.wait(8)
+    for k in pairs(kinds) do local t=mix.setOf(k) if t then local n,l=0,"" for _,c in ipairs(t) do if c.src.IsLoaded then n+=1 end l=string.format("%.2f",c.src.TimeLength) end report("voice",k,"loops loaded",n,"of 5, bank",l,"s") end end
+    local worst=9 for i,m in ipairs(Motors) do if m.id=="serafina" or m.id=="rampart" or m.id=="kiri" then
+      index=i spawn() frames(3)
+      local t=mix.setOf(Mix.voice(spec)[1]) local low,at=9,0
+      for q=0,100 do v.rpm=.11+.89*q/100 v.throttle=1 mix:tick(spec,v,1/60,false,false) mix.turn=nil mix.master=.9 mix:tick(spec,v,1/60,false,false)
+        local sum=0 for _,c in ipairs(t) do sum+=c.src.Volume^2 end sum=math.sqrt(sum) if sum<low then low=sum at=v.rpm end end
+      report(m.id,string.format("quietest point of the range %.2f at %.2f",low,at))
+      local p0=mix.pops v.rpm=.95 v.throttle=1 mix:tick(spec,v,1/60,false,false) v.throttle=0 for _=1,30 do mix:tick(spec,v,1/60,false,false) end task.wait(.7) report("  shots after lifting the foot",mix.pops-p0)
+    end end
+    local Works=G.testWorks
+    for _,id in ipairs({"kanzo","rampart","serafina"}) do for _,step in ipairs({1,2,3,4,5}) do
+      for i,m in ipairs(Motors) do if m.id==id then index=i end end
+      spawn() spec=G.tune(Motors[index],{engine=step,gear=step>3 and 3 or 1,exhaust=step>2 and 3 or 1,brake=step>2 and 3 or 1,tyre=step>2 and 3 or 1})
+      local q=D.start({x=0,y=0,z=0,yaw=0}) local flat={near=function() return nil end}
+      local t,h100,h200=0,nil,nil while t<60 do D.step(flat,spec,q,1,0,false,1/120) t+=1/120 if q.speed>=100 and not h100 then h100=t end if q.speed>=200 and not h200 then h200=t end end
+      local top=q.speed local z0=q.z q.speed=200 local b0=0 while q.speed>1 and b0<20 do D.step(flat,spec,q,-1,0,false,1/120) b0+=1/120 end
+      report(string.format("%s step %d: 0-100 %.1f s, 0-200 %s, top %.0f, 200-0 in %.1f s, price %d",id,step,h100 or -1,h200 and string.format("%.1f s",h200) or "-",top,b0,Works.price(Motors[index],"engine",step)))
+    end end
   end)
   guard("crashes",function()
     for i=1,#Motors do if not Motors[i].hidden then
@@ -1121,7 +1225,7 @@ do
     for _,view_ in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}) do
       VIEW=view_ frames(3) local t=os.clock() L.open() local d=os.clock()-t frames(3)
       local worst_=0
-      for _,s in ipairs(R.extra) do local a=os.clock() L.pick(s) worst_=math.max(worst_,os.clock()-a) end
+      for _,s in ipairs(R.extra) do if not s.desc then report('NO DESC',s.kind,s.name) end local a=os.clock() L.pick(s) worst_=math.max(worst_,os.clock()-a) end
       L.go(R.extra[1],true) L.pick(R.extra[1]) frames(4) L.go(R.extra[12],true) frames(4)
       report("map",view_,"opened in",string.format("%.0f ms, %d objects, pick %.1f ms",d*1000,frameCount(),worst_*1000)) L.close() frames(2) L.go(nil)
     end

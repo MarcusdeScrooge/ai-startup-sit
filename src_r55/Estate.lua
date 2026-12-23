@@ -1336,7 +1336,7 @@ function Estate.client(c)
         local function text(x,y,w,h,msg,size,color) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h) t.Font=Enum.Font.GothamBlack t.TextSize=size t.TextColor3=color or Color3.new(1,1,1) t.TextXAlignment=Enum.TextXAlignment.Left t.Text=msg t.Parent=box return t end
         text(22,14,300,34,"НАСТРОЙКИ",21)
         local function btn(x,y,w,h,msg,fn) local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(x,y) b.Size=UDim2.fromOffset(w,h) b.BackgroundColor3=Color3.fromRGB(34,44,57) b.BorderSizePixel=0 b.Font=Enum.Font.GothamBold b.TextSize=13 b.TextColor3=Color3.fromRGB(232,240,248) b.Text=msg b.Parent=box local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,11) r.Parent=b b.Activated:Connect(function() fn(b) end) return b end
-        btn(376,14,38,34,"✕",E.settings)
+        btn(376,14,38,34,"×",E.settings)
         for k,o in ipairs(rows) do
             local b=btn(22+(k-1)%2*197,62+math.floor((k-1)/2)*54,189,46,o.text(),function(b) o.act() b.Text=o.text() end)
         end

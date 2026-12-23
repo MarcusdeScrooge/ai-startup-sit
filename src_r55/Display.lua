@@ -238,7 +238,7 @@ function UI.create(G,player,input,R,palette,action)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
-    function ui:hopButton(on,mode) if hopBtn.Visible~=on then hopBtn.Visible=on end local t=mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    function ui:hopButton(on,mode) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on if ui.onHop then ui.onHop() end end local t=mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
     ui.menuFrame=menu
     ui.clock=time
     ui.mapClock=mapClock

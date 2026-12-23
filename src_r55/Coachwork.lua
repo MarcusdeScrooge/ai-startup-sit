@@ -613,7 +613,8 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
             local lean=(c[1]+c[2]-c[3]-c[4])*.049
             frame=frame*C(0,-drop,0)*A(sag,0,lean)
         end
-        self.body:PivotTo(frame)
+        -- whole and rolling: moved in one go; dented, or standing with a door open: part by part
+        if self.fast and G.glide then G.glide(self.body,frame,true) else if G.glideForget then G.glideForget(self.body) end self.body:PivotTo(frame) end
         self.shadow:PivotTo(cf)
         shade()
         if self.steer then self.steer:PivotTo(frame*self.steerCF*A(0,0,-steer*3.17)) end

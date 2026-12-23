@@ -20,7 +20,7 @@ Rivals.pull=pull
 function Rivals.field(o)
     local rnd=o.random or math.random
     local L=Rivals.level[o.level or 2]
-    local me=o.spec
+    local me=o.spec.base or o.spec -- they race the car, not its tuning
     local F={cars={},s=0,speed=0,lane=0,lost=0}
     local function blend(k,ratio) return (me[k] or L[k])*L.follow+L[k]*(1-L.follow) end
     local base={accel=blend("accel"),top=blend("top"),grip=blend("grip")}

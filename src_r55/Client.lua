@@ -88,7 +88,7 @@ pcall(function()
     G.carVariants=service:FindFirstChild("NYDCarPaint")~=nil
     G.carbonVariants=service:FindFirstChild("NYDForged")~=nil and service:FindFirstChild("NYDTwill")~=nil
 end)
-do local Works=module("Works") G.lowerBy=Works.lower function G.dressMods(p,e,m,asset) Works.dress(G,p,e,m,asset) end end
+do local Works=module("Works") G.lowerBy=Works.lower G.testWorks=Works G.tune=Works.tune G.beamColor=Works.beam function G.dressMods(p,e,m,asset) Works.dress(G,p,e,m,asset) end end
 local adaptation=0
 local day=light.day
 local function applyDay(force) light.apply(force) end
@@ -111,7 +111,8 @@ task.spawn(function()
     end
 end)
 local skyId=8
-local mix=module("Mix").create(game:GetService("SoundService"))
+G.testMix=module("Mix")
+local mix=G.testMix.create(game:GetService("SoundService"))
 local scene=workspace:WaitForChild("ApexWorld")
 local ny=G.group(scene,"Manhattan")
 local venueModule=module("Venues")
@@ -134,17 +135,21 @@ local trial={active=false}
 local best={}
 local v=D.start(R.routes[route].start)
 local cameraMode=1
-local motion=module("Motion").new({G=G,R=R,D=D,player=player,ui=ui,mix=mix,spec=function() return spec end,busy=function() return ui:key("gas") or ui:key("brake") end})
+local motion=module("Motion").new({G=G,R=R,D=D,player=player,ui=ui,mix=mix,spec=function() return spec end,busy=function() return ui:key("gas") or ui:key("brake") end,
+    lens=light.blur,photo=function() return G.photo and G.photo.active end,lensBack=function()
+        local b=light.blur b.FarIntensity=.245 b.NearIntensity=.047 b.InFocusRadius=16 b.FocusDistance=28 b.Enabled=G.lensGarage~=nil and G.lensGarage()
+    end})
 G.move=motion
 local orbit,orbitHold,drag,dragX=-.79,0,nil,0
 local stick,rt,lt=0,0,0
 local down={}
 local zoom,elevation,dragY=25,6.1,0
+function G.lensGarage() return G.effects and garage and G.quality>=3 or false end
 local function prefs()
     glow.Enabled=G.effects and G.quality>1
     rays.Enabled=G.effects and G.quality>1
     lighting.GlobalShadows=G.quality>1
-    blur.Enabled=G.effects and garage and G.quality>=3
+    blur.Enabled=G.lensGarage()
 end
 local button=Enum.KeyCode
 local keyboard={
@@ -206,6 +211,7 @@ local function spawn()
     spec=Motors[index]
     car=G.group(nil,"Driver")
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
+    spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
     rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
@@ -213,6 +219,7 @@ local function spawn()
     rig.cones={}
     if G.quality>=2 then
         for _,l in ipairs(rig.lamps or {}) do
+            if G.beamColor(G.mods) and l:IsA("Light") then l.Color=G.beamColor(G.mods) end
             local holder=l.Parent
             if l:IsA("SpotLight") and l.Face==Enum.NormalId.Front and holder and holder:IsA("BasePart") then
                 local a0=Instance.new("Attachment") a0.Position=Vector3.new(0,0,-.25) a0.Parent=holder
@@ -220,7 +227,7 @@ local function spawn()
                 local beam=Instance.new("Beam")
                 beam.Attachment0=a0 beam.Attachment1=a1 beam.Texture="rbxassetid://131751732554179"
                 beam.TextureMode=Enum.TextureMode.Stretch beam.FaceCamera=true beam.LightEmission=1 beam.LightInfluence=0
-                beam.Segments=1 beam.Brightness=1.3 beam.Width0=.8 beam.Width1=10 beam.Color=ColorSequence.new(Color3.fromRGB(235,242,255))
+                beam.Segments=1 beam.Brightness=1.3 beam.Width0=.8 beam.Width1=10 beam.Color=ColorSequence.new(G.beamColor(G.mods) or Color3.fromRGB(235,242,255))
                 beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(.4,.8),NumberSequenceKeypoint.new(1,1)})
                 beam.Enabled=false beam.Parent=holder
                 rig.cones[#rig.cones+1]=beam
@@ -875,7 +882,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R57" versionTag.Parent=hud
+versionTag.Text="NYD R58" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -916,9 +923,13 @@ function G.placeExit()
     exitButton.TextSize=small and 13 or 16
     exitButton.AnchorPoint=Vector2.new(1,0)
     local y=(vert and 288 or math.max(61/f,77)+97)*f-inset
+    if ui.hopOn and not vert then -- R58: right of the button of the suspension, in the same row
+        exitButton.Size=UDim2.fromOffset(math.floor(math.min(150,124*f)),math.floor(math.max(30,39*f))) y+=2*f
+    end
     exitButton.Position=on and UDim2.new(1,-12,0,52-inset) or -- on foot: under the stars, the right side is free there
          UDim2.new(1,-math.floor(22*f),0,math.floor(y))
 end
+function ui.onHop() G.placeExit() end
 -- R53: the money stands right under the round map (above it where the map is in the lower corner), on every screen
 function G.placeCash()
     local vp=camera.ViewportSize
@@ -1509,11 +1520,18 @@ local function render(delta)
     end
     -- R55: only bodies with two levels of detail: a v3 body has one (lod 0), so on MEDIUM and LOW it was built anew every frame while it stood
     if G.automatic and rig.skin.lod and not rig.skin.v3 and rig.skin.lod~=(G.quality<=2 and 1 or 0) and v.serial==0 and math.abs(v.speed)<1 and not garage then spawn() end
+    -- R58: a phone does not deliver even frames: 16, 34, 16, 90 ms. Moving the car by the length of the LAST frame made it leap
+    -- exactly when a slow frame came. Now the car moves by the usual length of a frame; what is missing is made good over
+    -- the next frames, and a real hitch (over 80 ms behind) is dropped: the car waits for a moment instead of jumping ahead.
     local dt=min(.102,delta)
-    -- R52: the picture is shown at even intervals, the measured frame time is not even; small noise is filtered, real
-    -- drops are followed at once.
-    G.pace=(G.pace and math.abs(dt-G.pace)<G.pace*.3) and G.pace+(dt-G.pace)*.08 or dt
-    dt=G.pace
+    if not G.pace or G.pace<=0 then G.pace=dt end
+    G.pace+=(math.clamp(dt,G.pace*.55,G.pace*1.8)-G.pace)*.09
+    G.owed=math.clamp((G.owed or 0)+dt-G.pace,-.03,.08)
+    do
+        local more=math.clamp(G.owed*.12,-G.pace*.12,G.pace*.12)
+        G.owed-=more
+        dt=min(.102,G.pace+more)
+    end
     now=now+dt
     if camera~=workspace.CurrentCamera or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
@@ -1523,11 +1541,9 @@ local function render(delta)
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
     if not garage then
-        -- R49: a heavy crash plays at a third of the speed for a moment, so the metal can be seen folding
-        local slow=G.slowUntil and os.clock()<G.slowUntil
         -- R52: the frame is cut into whole steps of about 1/120 s. A fixed step left a remainder, so at 250 km/h the car moved
         -- 2, 4 or 6 studs from frame to frame instead of an even 4: that was the stutter at speed.
-        local span=slow and dt*.32 or dt
+        local span=dt
         local steps=math.max(1,math.floor(span*120+.5))
         for _=1,steps do
             if not D.step(R,spec,v,gas,turn,lock,span/steps) then recover() break end
@@ -1545,9 +1561,6 @@ local function render(delta)
     if not garage then
         if v.serial>0 and rig.serial~=v.serial then
             mix:hit(v.hit.force)
-            if v.hit.force>.62 and not trial.active and G.motion==2 and os.clock()>(G.slowNext or 0) then
-                G.slowUntil=os.clock()+.35+.35*math.min(v.hit.force,1) G.slowNext=os.clock()+6
-            end
             rig:pose(C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0),v.pitch,v.roll,v.steer,v.spin,v.bob)
             effects:strike(rig,v,D)
             if v.crashComplete then
@@ -1571,6 +1584,7 @@ local function render(delta)
     adaptation=adaptation+((interior and 1 or 0)-adaptation)*(1-math.exp(-dt*5.2))
     light.adapt(adaptation)
     rig.ride=v.suspension
+    rig.fast=v.serial==0 and abs(v.speed)>14 and not garage and not v.tumble and not v.inverted
     local cf=C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade),0,0)
     local roadFrame=cf
     if v.tumble or v.inverted then
@@ -1808,7 +1822,7 @@ task.spawn(function()
             end})
         G.estateNet=remote
         G.works=module("Works").client({G=G,ui=ui,player=player,net=remote,Motors=Motors,now=function() return now end,muted=function() return mix.muted end,chime=function() mix:chime() end,
-            respawn=function() spawn() rig.stand=nil end,paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
+            shot=function(k) mix:pop(2,mix.kind and mix:kind(spec) or "hard",k==3 and 1 or .6,k==3) end,respawn=function() spawn() rig.stand=nil end,paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
             look=function(o,high) if o then orbit=o elevation=high and 8.5 or 4.6 orbitHold=now+9 else orbitHold=now end end})
         player:GetAttributeChangedSignal("OnFoot"):Connect(function() if player:GetAttribute("OnFoot") then G.works.set(0) end end)
         remote:FireServer("ready")
@@ -1869,7 +1883,7 @@ task.spawn(function()
         end
     end
     while folder.Parent do
-        local on=G.night and G.night.on
+        local on=G.lightsOn
         local t=os.clock()
         for _,l in ipairs(lamps) do
             local lit=on and ((t*.6+l.phase)%1)<.4

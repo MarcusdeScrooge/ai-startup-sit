@@ -7,17 +7,51 @@ local Works={}
 local sin,cos,pi,abs,max,min=math.sin,math.cos,math.pi,math.abs,math.max,math.min
 Works.FORGED="rbxassetid://78788706059130" Works.TWILL="rbxassetid://86080358433627" Works.AIR="rbxassetid://106987916868964"
 Works.SLOTS={
-    {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000}}},
+    -- R58: what cannot be seen but is felt. The last engine step costs as much as a car and drives like another one.
+    {id="engine",name="ДВИГАТЕЛЬ",note="Разгон и максимальная скорость",view=-.42,power=true,opts={{"ЗАВОДСКОЙ",0},{"STAGE 1  •  ПРОШИВКА",8000},{"STAGE 2  •  ТУРБИНЫ",26000},{"STAGE 3  •  КОВАНЫЙ МОТОР",80000},{"МОНСТР  •  ГОНОЧНЫЙ МОТОР",420000}}},
+    {id="gear",name="КОРОБКА ПЕРЕДАЧ",note="Быстрее переключается, тяга почти не прерывается",view=-1.2,power=true,opts={{"ЗАВОДСКАЯ",0},{"СПОРТИВНАЯ",7000},{"ГОНОЧНАЯ",24000}}},
+    {id="exhaust",name="ВЫХЛОП",note="Громче голос, отстрелы с пламенем при сбросе газа",view=2.75,power=true,opts={{"ЗАВОДСКОЙ",0},{"СПОРТИВНЫЙ",6000},{"ПРЯМОТОК С ОТСТРЕЛАМИ",15000}}},
+    {id="brake",name="ТОРМОЗА",note="Короче тормозной путь",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",5500},{"КАРБОН-КЕРАМИКА",18000}}},
+    {id="tyre",name="ШИНЫ",note="Лучше держат в поворотах",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",4500},{"ПОЛУСЛИКИ",13000}}},
+    {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000},{"МАТОВЫЙ",12000},{"КЭНДИ",16000}}},
     {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
     {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
     {id="trim",name="СПЛИТТЕР И ДИФФУЗОР",note="Чёрный пластик бамперов меняется на карбон",view=-.55,carbon=true,opts={{"ЗАВОДСКОЙ",0},{"КАРБОН",9000},{"КОВАНЫЙ КАРБОН",16000}}},
-    {id="chrome",name="ХРОМ",note="Решётка, эмблемы, рамки окон",view=-.6,opts={{"ЗАВОДСКОЙ",0},{"ЧЁРНЫЙ ГЛЯНЕЦ",5000},{"ТЁМНЫЙ ХРОМ",6500}}},
-    {id="rims",name="ДИСКИ",note="Форма остаётся заводской, меняется цвет",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"ЧЁРНЫЕ",4000},{"ГРАФИТ",4000},{"БРОНЗА",5500},{"СЕРЕБРО",4000}}},
-    {id="cal",name="СУППОРТЫ",note="Видны за спицами",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"КРАСНЫЕ",2500},{"ЖЁЛТЫЕ",2500},{"СИНИЕ",2500},{"ЧЁРНЫЕ",2500}}},
+    {id="chrome",name="ХРОМ",note="Решётка, эмблемы, рамки окон",view=-.6,opts={{"ЗАВОДСКОЙ",0},{"ЧЁРНЫЙ ГЛЯНЕЦ",5000},{"ТЁМНЫЙ ХРОМ",6500},{"ШАМПАНЬ",9000}}},
+    {id="rims",name="ДИСКИ",note="Форма остаётся заводской, меняется цвет",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"ЧЁРНЫЕ",4000},{"ГРАФИТ",4000},{"БРОНЗА",5500},{"СЕРЕБРО",4000},{"ШАМПАНЬ",7000}}},
+    {id="cal",name="СУППОРТЫ",note="Видны за спицами",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"КРАСНЫЕ",2500},{"ЖЁЛТЫЕ",2500},{"СИНИЕ",2500},{"ЧЁРНЫЕ",2500},{"ЗОЛОТЫЕ",4500}}},
     {id="glass",name="СТЁКЛА",note="Из салона видно как раньше",view=-1.1,opts={{"ЗАВОДСКИЕ",0},{"ЛЁГКАЯ ТОНИРОВКА",1500},{"СРЕДНЯЯ",2500},{"ТЁМНАЯ",4000}}},
+    {id="light",name="СВЕТ ФАР",note="Видно вечером и ночью",view=-.3,opts={{"ЗАВОДСКОЙ",0},{"ХОЛОДНЫЙ БЕЛЫЙ",2500},{"ТЁПЛЫЙ РЕТРО",2500}}},
     {id="low",name="ПОСАДКА",note="Только внешний вид, управление не меняется",view=-1.57,opts={{"ЗАВОДСКАЯ",0},{"НИЖЕ НА 2 СМ",3000},{"НИЖЕ НА 4 СМ",5500}}},
     {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
 }
+-- factors on the figures of the car; the gears grow with the top speed
+Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear={.145,.095,.05},exhaust={{1,1,0},{1.18,1.2,.2},{1.42,1.35,.55}},brake={1,1.13,1.28},tyre={1,1.045,1.09}}
+function Works.tune(m,mods)
+    if not m or not mods then return m end
+    local P=Works.POWER
+    local e,g,x,b,t=mods.engine or 1,mods.gear or 1,mods.exhaust or 1,mods.brake or 1,mods.tyre or 1
+    if e==1 and g==1 and x==1 and b==1 and t==1 then return m end
+    local s=setmetatable({base=m},{__index=m})
+    local k=P.engine[e] or P.engine[1]
+    s.accel=math.min(m.accel*k[1],math.max(m.accel,126))
+    s.top=math.floor(math.min(m.top*k[2],math.max(m.top,412))+.5)
+    local q=s.top/m.top
+    s.gears={} for i,v in ipairs(m.gears) do s.gears[i]=v*q end
+    s.shift=P.gear[g] s.brake=P.brake[b] or 1 s.grip=m.grip*(P.tyre[t] or 1)
+    local l=P.exhaust[x] or P.exhaust[1]
+    s.loud=l[1]*(1+.05*(e-1)) s.popsK=l[2]*(1+.06*(e-1)) s.popsAdd=l[3]+(e==5 and .15 or 0)
+    return s
+end
+function Works.beam(mods) return mods and (mods.light==2 and Color3.fromRGB(214,230,255) or mods.light==3 and Color3.fromRGB(255,208,142)) or nil end
+-- what a step gives, for the panel
+function Works.gain(m,slot,opt)
+    local a=Works.tune(m,{[slot]=opt})
+    if slot=="engine" then return opt>1 and string.format("+%d%% тяги   •   %d км/ч",math.floor((a.accel/m.accel-1)*100+.5),a.top) or m.top.." км/ч"
+    elseif slot=="gear" then return string.format("%.2f с на передачу",Works.POWER.gear[opt])
+    elseif slot=="brake" then return opt>1 and string.format("+%d%% к торможению",math.floor((Works.POWER.brake[opt]-1)*100+.5)) or ""
+    elseif slot=="tyre" then return opt>1 and string.format("+%.0f%% к сцеплению",(Works.POWER.tyre[opt]-1)*100) or "" end
+end
 local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s end
 Works.slot=bySlot
 -- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
@@ -62,6 +96,7 @@ function Works.fits(m,slot)
     if not s then return false end
     if CARBON[slot] then return CARBON[slot][m.id]==true end
     if s.carbon then return not PLAIN[m.id] end
+    if slot=="exhaust" then return m.id~="aervelto" end
     if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
     if slot=="air" then return m.air~=true and m.class==3 end
     return true
@@ -103,8 +138,8 @@ local function carbon(G,p,opt)
     if G.carbonVariants then p.Color=Color3.new(1,1,1) p.MaterialVariant=opt==3 and "NYDForged" or "NYDTwill" p.Reflectance=.1
     else p.Color=opt==3 and Color3.fromRGB(38,40,44) or Color3.fromRGB(27,29,32) p.MaterialVariant="" p.Reflectance=.16 end
 end
-local RIM={nil,{18,19,22},{74,78,84},{150,108,62},{206,210,216}}
-local CAL={nil,{176,18,20},{224,170,18},{24,74,170},{20,21,24}}
+local RIM={nil,{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}}
+local CAL={nil,{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}}
 local TINT={nil,{.18,14,18,24},{.09,9,12,16},{.03,5,6,8}}
 local function rgb(t,i) return Color3.fromRGB(t[i or 1],t[(i or 1)+1],t[(i or 1)+2]) end
 function Works.dress(G,p,e,m,asset)
@@ -126,12 +161,14 @@ function Works.dress(G,p,e,m,asset)
         local f=m.finish or 1
         if f==2 then p.Reflectance=.3
         elseif f==3 then p.MaterialVariant="" p.Material=M.SmoothPlastic p.Reflectance=.02 p.Color=p.Color:Lerp(Color3.new(0,0,0),.08)
-        elseif f==4 then p.Color=p.Color:Lerp(Color3.fromRGB(226,232,255),.13) p.Reflectance=.36 end
+        elseif f==4 then p.Color=p.Color:Lerp(Color3.fromRGB(226,232,255),.13) p.Reflectance=.36
+        elseif f==5 then p.MaterialVariant="" p.Material=M.Plastic p.Reflectance=0 p.Color=p.Color:Lerp(Color3.new(.09,.09,.1),.16)
+        elseif f==6 then local h,s,v=p.Color:ToHSV() p.Color=Color3.fromHSV(h,math.min(1,s*1.28),v*.8) p.Reflectance=.24 end
     elseif cat=="K" then
         if (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then carbon(G,p,m.trim) end
     elseif cat=="C" and (m.chrome or 1)>1 then
         strip(p) p.Material=M.Metal
-        p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or Color3.fromRGB(92,97,104)
+        p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or m.chrome==4 and Color3.fromRGB(205,186,152) or Color3.fromRGB(92,97,104)
         if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant=G.carVariants and "NYDCarPaint" or "" p.Reflectance=.12 else p.Reflectance=.3 end
     elseif cat=="G" and (m.glass or 1)>1 then
         local t=TINT[m.glass]
@@ -293,11 +330,11 @@ function Works.client(c)
     local count=text("TextLabel",panel,66,138,265,20,"",12,dim,mid)
     local note=text("TextLabel",panel,0,170,397,20,"",12,dim)
     local rows={}
-    for i=1,5 do
-        local b=text("TextButton",panel,0,196+(i-1)*54,397,48,"",15,paper,nil,bold,line,.12,12)
-        local sw=box("ImageLabel",b,10,9,30,30,line,0,8)
-        local name=text("TextLabel",b,52,0,200,48,"",15,paper)
-        local tag=text("TextLabel",b,252,0,133,48,"",14,dim,Enum.TextXAlignment.Right)
+    for i=1,6 do
+        local b=text("TextButton",panel,0,196+(i-1)*46,397,42,"",15,paper,nil,bold,line,.12,12)
+        local sw=box("ImageLabel",b,9,7,28,28,line,0,8)
+        local name=text("TextLabel",b,48,0,226,42,"",14,paper)
+        local tag=text("TextLabel",b,268,0,117,42,"",14,dim,Enum.TextXAlignment.Right)
         local edge=Instance.new("UIStroke") edge.Thickness=2 edge.Color=ice edge.Enabled=false edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border edge.Parent=b
         rows[i]={b=b,sw=sw,name=name,tag=tag,edge=edge}
     end
@@ -308,8 +345,8 @@ function Works.client(c)
     local function on(slot) local t=K.mine(m.id) return t and t[slot] or 1 end
     local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
     local SW={
-        finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210}},chrome={{214,218,224},{18,19,22},{92,97,104}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216}},
-        cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
+        light={{235,238,240},{214,230,255},{255,208,142}},finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210},{44,52,62},{24,66,132}},chrome={{214,218,224},{18,19,22},{92,97,104},{205,186,152}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}},
+        cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
     local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
     local function preview() -- the car shows the step under the finger before it is paid
         local s=slots[at]
@@ -317,12 +354,13 @@ function Works.client(c)
         t[s.id]=pick>1 and pick or nil
         G.mods=t
         c.respawn()
+        if s.id=="exhaust" and pick>1 and c.shot then c.shot(pick) end
         if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
     end
     local function draw()
         local s=slots[at]
         carName.Text=(m.title or m.name).." "..m.series
-        head.Text=s.name count.Text=at.." / "..#slots note.Text=s.note
+        head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
         local cur=on(s.id)
         for i,r in ipairs(rows) do
             local o=s.opts[i]
@@ -336,7 +374,7 @@ function Works.client(c)
                 r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true
                 r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
-                r.name.Position=UDim2.fromOffset(r.sw.Visible and 52 or 16,0)
+                r.name.Position=UDim2.fromOffset(r.sw.Visible and 48 or 14,0) r.name.Size=UDim2.fromOffset(r.sw.Visible and 216 or 250,42)
             end
         end
         local price=Works.price(m,s.id,pick)

@@ -56,58 +56,6 @@ local function model(G,id,paint)
     local function band(a,b,c,d,co,ref)
         G.quad(car,a,b,c,d,co,M.SmoothPlastic,nil,ref or .084,.028)
     end
-    if id==8 or id==9 then
-        local bus=id==8
-        local endZ=bus and 17.4 or 12.2
-        local roof=bus and 10.1 or 9.2
-        local tint=bus and 0xECEDEA or paint
-        local function sidepaint(x,y,z,w,v,d,c,mat) return p(x,y,z,w,v,d,c,mat) end
-        local section={{-endZ,3.54,roof-1.11},{-endZ+.88,3.99,roof-.41},{-endZ+2.01,4.14,roof},{endZ-1.14,4.14,roof},{endZ,3.71,roof-.39}}
-        local prev
-        for j,k in ipairs(section) do
-            local row={}
-            for _,side in ipairs({1,-1}) do
-                local z,w,y=k[1],k[2]*side,k[3]
-                local pts={V(w*.91,.94,z),V(w,2.1,z),V(w,3.84,z),V(w*.985,y-1.36,z),V(w*.89,y,z)}
-                for i=1,5 do row[side==1 and i or 11-i]=pts[i] end
-            end
-            if prev then
-                for i=1,9 do
-                    local col=(i==3 or i==7) and (bus or j<=3) and glass or tint
-                    band(prev[i],prev[i+1],row[i+1],row[i],col)
-                end
-            end
-            if j==1 or j==5 then
-                for i=1,4 do band(row[i],row[11-i],row[10-i],row[i+1],i==3 and glass or tint) end
-            end
-            prev=row
-        end
-        for _,q in ipairs({-1,1}) do
-            p(q*4.12,3,0,.15,.91,endZ*2-2.7,bus and 0x14568A or 0x2F454D)
-            for _,z in ipairs({-endZ+4.4,endZ-5.3}) do
-                for j,rad in ipairs({1.59,1.14,.59}) do
-                    p(q*(3.74+j*.11),1.59,z,1.06-j*.17,rad*2,rad*2,j==1 and black or j==2 and 0xA7A9A3 or grey,M.Metal,nil,Enum.PartType.Cylinder)
-                end
-            end
-            if bus then
-                for i=-3,3 do p(4.09*q,6.2,4.24*i,.17,4.82,.31,tint) end
-                for _,z in ipairs({-12,5}) do
-                    p(q*4.14,3.96,z,.17,6.71,3.9,glass)
-                    p(q*4.25,4,z,.15,6.7,.11,grey)
-                end
-            else
-                p(q*4.18,6.12,1,.25,4.68,19,tint)
-                for k=-3,3 do p(q*4.31,6.11,1+k*2.35,.14,4.41,.11,grey) end
-            end
-            p(q*2.64,2.45,-endZ-.04,1.24,.62,.32,0xFDF7DE,M.Neon)
-            p(q*2.88,2.55,endZ+.04,.52,1.14,.29,0xC73426,M.Neon)
-        end
-        p(0,roof+.24,3,5.81,.67,8.2,grey,M.Metal)
-        p(0,1.08,-endZ,7.63,.69,.49,grey)
-        local board=p(0,roof-1.65,-endZ-.07,6.71,1,.22,black)
-        G.sign(board,bus and "CROSSTOWN" or "NORTHLINE",0xFFCA65)
-        return car
-    end
     local stations={{-len,2.77,belt-.63},{-len+.91,3.21,belt-.22},{-4.1,3.32,belt-.06},{.64,3.24,belt},{4.66,3.34,belt+.12},{len-.72,3.21,belt+.04},{len,2.91,belt-.19}}
     local old
     for j,k in ipairs(stations) do
@@ -206,16 +154,16 @@ function Flow.new(G,R,parent,net,userId)
                 local n,most=0,nil
                 for style,bin in pairs(flow.pool) do
                     n+=#bin
-                    if #bin>0 and style~=8 and style~=9 and style~=2 and (not most or #bin>#flow.pool[most]) then most=style end
+                    if #bin>0 and style~=2 and (not most or #bin>#flow.pool[most]) then most=style end
                 end
                 if most and n>4 then
                     made+=1
                     p.car=table.remove(flow.pool[most])
                     p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
-                    p.car.Parent=parent
+                    G.fetch(p.car,parent)
                 end
             elseif p.car and dist>range*1.3 then
-                p.car.Parent=nil
+                G.shelve(p.car,parent)
                 local key=p.car:GetAttribute("TrafficStyle") or 0
                 local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=p.car
                 p.car=nil
@@ -252,10 +200,10 @@ function Flow.new(G,R,parent,net,userId)
     local seed=Random.new(94)
     local function add(kind,s,sign,offset,speed,street)
         local id=#flow.cars+1
-        local style=(kind==6 or kind==7) and (id%17==1 and 8 or id%23==3 and 9) or STYLES[id%#STYLES+1]
-        local extra=style==8 and 9.7 or style==9 and 4.5 or LONG[style] or 0
+        local style=STYLES[id%#STYLES+1] -- R58: no more hand-made buses and lorries
+        local extra=LONG[style] or 0
         speed=speed*(extra>0 and .73 or 1)
-        table.insert(flow.cars,{id=id,style=style,cruise=speed,extra=extra,desired=offset,nextShift=0,blink=0,mass=style==8 and 9800 or style==9 and 4100 or id%4==0 and 1920 or 1470,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
+        table.insert(flow.cars,{id=id,style=style,cruise=speed,extra=extra,desired=offset,nextShift=0,blink=0,mass=extra>0 and 2900 or id%4==0 and 1920 or 1470,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
     end
     for _,q in ipairs({1,-1}) do
         local ny=R.roads[3]
@@ -274,6 +222,7 @@ function Flow.new(G,R,parent,net,userId)
             end
         end
     end
+    local roam
     local function position(a)
         local k,q=a.kind,a.sign
         if k==9 then
@@ -376,7 +325,7 @@ function Flow.new(G,R,parent,net,userId)
         if a.kind==9 then return end
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
-        a.wreck=nil a.spinYaw=nil a.spinRate=nil a.slideOff=nil a.slideVel=nil a.guns=nil a.brakeLit=nil a.placed=nil
+        a.wreck=nil a.spinYaw=nil a.free=nil a.slideOff=nil a.lean=nil a.guns=nil a.brakeLit=nil a.placed=nil
         if a.obj and dents[a.obj] and dents[a.obj].dented then
             local rec=dents[a.obj]
             local skin=G.trafficBones and G.trafficBones[a.obj]
@@ -388,7 +337,8 @@ function Flow.new(G,R,parent,net,userId)
         end
         if a.obj then
             if damaged then G.mendTraffic(a.obj) end
-            a.obj.Parent=nil
+            G.glideForget(a.obj)
+            G.shelve(a.obj,parent)
             if a.solid then solid(a.solid,false) a.solid=nil end
             local key=a.obj:GetAttribute("TrafficStyle") or a.style
             local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=a.obj
@@ -447,7 +397,7 @@ function Flow.new(G,R,parent,net,userId)
         if not obj and urgent then obj=make(a.style,a.id) end
         if not obj then return false end
         a.obj=obj
-        obj.Parent=parent
+        G.fetch(obj,parent)
         if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack") then
             -- On foot you can pull the driver out: hold the prompt next to a slow or stopped car.
             local pr=Instance.new("ProximityPrompt")
@@ -640,17 +590,152 @@ function Flow.new(G,R,parent,net,userId)
             end
         end
     end
+    -- ===== R58: after a blow a street car is a free body: it slides and turns with the motion it was given, the tyres and the
+    -- road brake it like in life (0.9 g along, 1.2 g across), walls and other cars stop it, others are pushed in their turn. =====
+    local function loosen(self,a,out)
+        local f=a.free
+        if not f then f={rest=0,t=0} a.free=f f.x,f.z,f.yaw=a.x,a.z,a.yaw end
+        local kick=math.sqrt((out.vx-(f.vx or math.sin(a.yaw)*a.velocity))^2+(out.vz-(f.vz or -math.cos(a.yaw)*a.velocity))^2)
+        f.vx,f.vz,f.w=out.vx,out.vz,out.w
+        f.x,f.z=f.x+(out.x or 0),f.z+(out.z or 0)
+        a.x,a.z=f.x,f.z
+        if kick>.2 then f.rest=0 f.pushed=self.time+.15 end
+        -- the body rocks on its springs away from the blow
+        local l=a.lean or {p=0,r=0,y=0,vp=0,vr=0,vy=0} a.lean=l
+        if out.nx then
+            local s,c=math.sin(a.yaw),math.cos(a.yaw)
+            local k=math.min(kick,110)
+            l.vr=math.clamp(l.vr+(out.nx*c+out.nz*s)*k*.011,-1.3,1.3)
+            l.vp=math.clamp(l.vp-(out.nx*s-out.nz*c)*k*.006,-.8,.8)
+            l.vy=math.min(7,l.vy+k*.05)
+        end
+    end
+    local function back(self,a)
+        local f=a.free
+        a.free=nil
+        a.velocity=math.max(0,a.velocity)
+        a.cool=math.min(a.cool,self.time+.2)
+    end
+    -- police cars across the road: not part of the traffic, but as movable
+    function flow:loosen(k) if k.out then loosen(self,k,k.out) k.out=nil self.loose=self.loose or {} if not k.listed then k.listed=true table.insert(self.loose,k) end end end
+    local function drift(self,dt,D,cars,lanes)
+        for _,a in ipairs(cars) do
+            local l=a.lean
+            if l then
+                l.vp+=(-l.p*70-l.vp*9)*dt l.p=math.clamp(l.p+l.vp*dt,-.12,.12)
+                l.vr+=(-l.r*70-l.vr*8)*dt l.r=math.clamp(l.r+l.vr*dt,-.16,.16)
+                l.vy-=150*dt l.y+=l.vy*dt if l.y<=0 then l.y=0 l.vy=0 end
+                if not a.free and math.abs(l.p)+math.abs(l.r)+l.y<.002 and math.abs(l.vp)+math.abs(l.vr)<.01 then a.lean=nil end
+            end
+            local f=a.free
+            if f and not (f.rest>.6 and a.wreck) then
+                f.t+=dt f.mx=0 f.mz=0
+                local steps=math.max(1,math.ceil(dt*60-.2))
+                local h=dt/steps
+                local long=7.7+(a.extra or 0)
+                for _=1,steps do
+                    local sp=math.sqrt(f.vx*f.vx+f.vz*f.vz)
+                    local s,c=math.sin(f.yaw),math.cos(f.yaw)
+                    if sp>.01 then
+                        local across=math.abs(f.vx*c+f.vz*s)/sp
+                        local less=math.max(0,sp-h*(sp<16 and (f.pushed or 0)>self.time and 10+20*across or 32+12*across))
+                        f.vx,f.vz=f.vx*less/sp,f.vz*less/sp
+                    end
+                    f.w-=math.clamp(f.w,-5.6*h,5.6*h)
+                    f.x+=f.vx*h f.z+=f.vz*h f.yaw+=f.w*h
+                    f.mx+=f.vx*h f.mz+=f.vz*h
+                    if sp>2 and R.space and R.space.push then
+                        local push,nx,nz,cx,cz=R.space.push(f.x,f.z,a.y,f.yaw,long)
+                        if push>0 then
+                            f.x+=nx*push f.z+=nz*push
+                            local m=a.mass or 1550
+                            local A={x=f.x,z=f.z,vx=f.vx,vz=f.vz,w=f.w,m=m,i=m*24}
+                            local wall={x=cx,z=cz,vx=0,vz=0,w=0,m=1e9,i=1e12}
+                            local closing=D.blow(A,wall,-nx,-nz,cx-nx*3.4,cz-nz*3.4)
+                            f.vx,f.vz,f.w=A.vx,A.vz,math.clamp(A.w,-4.2,4.2)
+                            if closing>24 and a.obj and self.time>(f.dent or 0) then
+                                f.dent=self.time+.4
+                                a.struck={x=0,f=1,power=math.clamp(closing/130,.15,1)}
+                                crumple(a,{x=f.x-nx*8,z=f.z-nz*8},D)
+                                a.wreck=true a.wreckUntil=self.time+20
+                            end
+                        end
+                    end
+                end
+                a.x,a.z,a.yaw=f.x,f.z,f.yaw
+                local sp=math.sqrt(f.vx*f.vx+f.vz*f.vz)
+                -- it runs into others: they get their share
+                if sp>5 and a.obj then
+                    for _,b in ipairs(self.cars) do
+                        if b~=a and b.obj and b.kind~=9 and (b.x-f.x)^2+(b.z-f.z)^2<(19+(a.extra or 0)+(b.extra or 0))^2 then
+                            local nx,nz,pen,cx,cz=D.meet(a,b,-f.vx*dt,-f.vz*dt)
+                            if nx then
+                                local A,B=D.body(a),D.body(b)
+                                local closing=D.blow(A,B,nx,nz,cx,cz)
+                                f.x-=nx*pen*.5 f.z-=nz*pen*.5
+                                if closing>4 then
+                                    f.vx,f.vz,f.w=A.vx,A.vz,math.clamp(A.w,-4.2,4.2)
+                                    loosen(self,b,{vx=B.vx,vz=B.vz,w=math.clamp(B.w,-4.2,4.2),x=nx*pen*.5,z=nz*pen*.5,nx=nx,nz=nz})
+                                    if closing>14 and self.time>(b.cool or 0) then
+                                        b.cool=self.time+1.48
+                                        b.struck={x=0,f=1,power=math.clamp(closing/130,.12,1)}
+                                        crumple(b,a,D)
+                                        if closing>38 then b.wreck=true b.wreckUntil=self.time+20 end
+                                    end
+                                end
+                                a.x,a.z=f.x,f.z
+                            end
+                        end
+                    end
+                end
+                if not lanes then
+                    if sp<1 and math.abs(f.w)<.12 then f.vx,f.vz,f.w=0,0,0 f.rest+=dt a.wreck=true else f.rest=0 end
+                    continue
+                end
+                -- the place in the lane follows, so that the car can go on from where it came to rest
+                local x,z,yaw=f.x,f.z,f.yaw
+                position(a)
+                a.s+=((x-a.x)*math.sin(a.yaw)-(z-a.z)*math.cos(a.yaw))*a.sign
+                position(a)
+                a.slideOff=(x-a.x)*math.cos(a.yaw)+(z-a.z)*math.sin(a.yaw)
+                a.spinYaw=D.turn(yaw-a.yaw)
+                a.velocity=math.max(0,f.vx*math.sin(a.yaw)-f.vz*math.cos(a.yaw))
+                a.x,a.z,a.yaw=x,z,yaw
+                if a.kind==9 then
+                    -- a rival catches his car and races on
+                    if not a.wreck and f.t>.35 and math.abs(f.w)<.7 and math.abs(a.spinYaw)<.9 or f.t>2.4 then back(self,a) end
+                elseif sp<1 and math.abs(f.w)<.12 then
+                    f.vx,f.vz,f.w=0,0,0
+                    f.rest+=dt
+                    if not a.wreck and (math.abs(a.spinYaw)>.62 or math.abs(a.slideOff)>7) then a.wreck=true a.wreckUntil=self.time+20 end
+                    if not a.wreck and f.rest>1.1 then back(self,a) end
+                else f.rest=0 end
+            end
+        end
+    end
+    function roam(self,dt,D)
+        drift(self,dt,D,self.cars,true)
+        if self.loose then
+            drift(self,dt,D,self.loose,false)
+            for i=#self.loose,1,-1 do if self.loose[i].gone then table.remove(self.loose,i) end end
+        end
+    end
     -- R55: a police car has run into a street car: it is shoved aside, dented, and stands for a while if the blow was hard
     function flow:bump(a,cv,push,D)
-        if a.kind==9 or a.cool>self.time+.6 then return end
-        local side=(cv.x-a.x)*math.cos(a.yaw)+(cv.z-a.z)*math.sin(a.yaw)>0 and -1 or 1
+        if a.kind==9 or push<14 then return end
         a.cool=self.time+1.48
-        a.velocity=math.max(a.velocity,push*.35)
-        a.slideVel=(a.slideVel or 0)+side*(5+math.min(push,140)*.13)
-        a.spinRate=(a.spinRate or 0)+side*(.3+push*.008)
         a.struck={x=0,f=1,power=math.clamp(push/150,.15,1)}
         if a.obj then crumple(a,cv,D) end
         if push>70 then a.wreck=true a.wreckUntil=self.time+14 end
+    end
+    -- a patrol car (heavier than it looks) pushes a street car aside; how hard the blow was
+    function flow:shove(cv,a,D)
+        if a.kind==9 then return 0 end
+        a.out=nil
+        local _,closing=D.contact(cv,a,0,0,3600)
+        if a.out then loosen(self,a,a.out) end
+        if closing>14 and a.cool<self.time+.6 then self:bump(a,cv,closing,D) end
+        return closing
     end
     function flow:take(a)
         detach(a)
@@ -671,38 +756,38 @@ function Flow.new(G,R,parent,net,userId)
             plan(self,v)
         end
         local closePass,contact=0,false
+        if not garage and not self.test then roam(self,dt,D) end
         local px,pz=self.px or v.x,self.pz or v.z
         self.px,self.pz=v.x,v.z
         self.spent=0
         self.turn=0 self.beat=((self.beat or 0)+1)%2
         for _,a in ipairs(self.cars) do
             local ax,az=a.x,a.z
+            if a.free and ax then ax,az=ax-(a.free.mx or 0),az-(a.free.mz or 0) end
             local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>990^2 and not a.obj
             local skid=math.clamp((a.cool-self.time)/1.48,0,1)
             local target=(skid>.01 or a.wreck) and 0 or a.goal or a.cruise
             -- R55: a rival that was touched loses some speed; only a real crash stops him
             if a.kind==9 and skid>.01 and not a.wreck then target=(a.goal or 0)*(1-.4*skid) end
+            if a.free then target=a.velocity end
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
             else a.velocity=a.velocity+math.clamp(target-a.velocity,-42*dt,12*dt) end
             if self.time>a.blink-1.64 then local r=(a.kind==9 and math.min(13,a.velocity*.12) or 8)*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
-            a.s=a.s+a.velocity*dt*a.sign*(1-skid*.35)
-            if not wasFar or self.time>=(a.refresh or 0) then
+            if not a.free then a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1) end
+            if a.free then
+            elseif not wasFar or self.time>=(a.refresh or 0) then
                 position(a)
                 a.refresh=self.time+.28
-                -- Struck cars keep the spin and slide they were given (no spring back to the lane).
-                if a.spinRate or a.slideVel then
-                    a.spinYaw=(a.spinYaw or 0)+(a.spinRate or 0)*dt
-                    a.spinRate=(a.spinRate or 0)*math.max(0,1-dt*2.4)
-                    a.slideOff=(a.slideOff or 0)+(a.slideVel or 0)*dt
-                    a.slideVel=(a.slideVel or 0)*math.max(0,1-dt*2.8)
-                    if not a.wreck then
-                        a.spinYaw=a.spinYaw*math.max(0,1-dt*.6)
-                        a.slideOff=a.slideOff*math.max(0,1-dt*.45)
-                    end
+                -- a car that was pushed out of its lane steers back into it while it drives, never while it stands
+                if a.spinYaw then
+                    local roll=math.min(1,a.velocity/22)*(a.kind==9 and 2.4 or 1)
+                    a.spinYaw=a.spinYaw*math.max(0,1-dt*1.5*roll)
+                    a.slideOff=a.slideOff*math.max(0,1-dt*.8*roll)
                     a.x=a.x+math.cos(a.yaw)*a.slideOff
                     a.z=a.z+math.sin(a.yaw)*a.slideOff
                     a.yaw=a.yaw+a.spinYaw
+                    if math.abs(a.spinYaw)<.004 and math.abs(a.slideOff)<.03 then a.spinYaw=nil a.slideOff=nil end
                 end
             end
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
@@ -724,23 +809,23 @@ function Flow.new(G,R,parent,net,userId)
                 if not garage and not self.footMode and dist<64^2 and self.time>(self.protect or 0) then
                     local dx,dz=a.x-(ax or a.x)-v.x+px,a.z-(az or a.z)-v.z+pz
                     local before=v.speed
-                    if a.cool<self.time and dx*dx+dz*dz<64^2 and D.contact(v,a,dx,dz) then
+                    local reach=22+(a.extra or 0)+math.abs(dx)+math.abs(dz)
+                    local hit,closing=false,0
+                    if dist<reach*reach and dx*dx+dz*dz<64^2 then
+                        a.out=nil
+                        hit,closing=D.contact(v,a,dx,dz)
+                        if a.out then loosen(self,a,a.out) end
+                    end
+                    if closing>0 then contact=true end
+                    if hit then
                         a.cool=self.time+1.48
                         a.spin=v.hit.x<0 and -1 or 1
-                        -- Momentum goes into the struck car: it is shoved along its lane instead of being driven through.
-                        local push=before*math.cos(v.yaw-a.yaw)
-                        if not v.hit.side and push>0 then a.velocity=math.max(a.velocity,push*.55) end
                         a.hits=(a.hits or 0)+1
                         a.struck={x=v.hit.x,f=v.hit.f or 1,power=v.hit.force or .5,side=v.hit.side}
                         crumple(a,v,D)
                         local power=math.clamp(v.hit.force or .5,0,1.4)
-                        a.spinRate=(a.spinRate or 0)+a.spin*(v.hit.side and .5 or 1)*(.5+power*2.6)
-                        a.slideVel=(a.slideVel or 0)+(v.hit.side and -a.spin or a.spin*.35)*(3+power*15)
                         if a.kind==9 then if a.onHit then a.onHit() end if power>.85 then a.wreck=true a.wreckUntil=self.time+20 end
                         elseif power>.3 or a.hits>=2 then a.wreck=true a.wreckUntil=self.time+20 end
-                        contact=true
-                    elseif a.cool>=self.time and dist<40^2 and D.separate(v,a) then
-                        contact=true
                     elseif dist<12.5^2 and v.speed>94 and a.near<self.time and a.cool<self.time-.4 then
                         a.near=self.time+2
                         closePass=1
@@ -763,16 +848,17 @@ function Flow.new(G,R,parent,net,userId)
                         end
                     end
                 end
-                local rock=(a.spin or 0)*math.sin(skid*pi)*.05
+                local lean=a.lean
                 -- R50: a waiting car is not moved again, and a car more than 170 studs away moves every other frame (half the
                 -- cost of the street on phones, not visible at that distance).
                 self.turn=((self.turn or 0)+1)%1048576
                 local fresh=a.placed~=a.obj
-                if fresh or dist<(G.quality>=3 and 300 or 190)^2 or (self.turn+(self.beat or 0))%2==0 then
-                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+rock
+                if fresh or dist<(G.quality>=3 and 300 or 115)^2 or (self.turn+(self.beat or 0))%2==0 then
+                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(lean and (lean.r+lean.p)*.5 or 0)
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
-                        a.obj:PivotTo(C(a.x,a.y+.055,a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade),0,rock))
+                        local at=C(a.x,a.y+.055+(lean and lean.y or 0),a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade)+(lean and lean.p or 0),0,lean and lean.r or 0)
+                        if dents[a.obj] or a.guns or a.hits or a.kind==9 and a.wreck then G.glideForget(a.obj) a.obj:PivotTo(at) else G.glide(a.obj,at) end
                     end
                 end
             end
@@ -826,6 +912,7 @@ function Flow.new(G,R,parent,net,userId)
                 end
             end
         end
+        G.glideAll()
         if G.rollWheels and not garage then G.rollWheels(v.x,v.z,dt) end
         return closePass,contact
     end
