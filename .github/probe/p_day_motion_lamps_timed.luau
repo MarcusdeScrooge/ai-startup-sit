@@ -1,4 +1,4 @@
-local PART={home=true,villa=true,water=true}
+local PART={day=true,motion=true,lamps=true,timed=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3769,114 +3769,6 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
-guard("home",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end
-report("city built in",string.format("%.1f",os.clock()-t0))status("arrival")
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
-for _,f in ipairs(R.flats)do
-local m=workspace:FindFirstChild("NYDApartment_"..f.id)
-report("flat",f.id,m and#m:GetDescendants()or "NONE")
-end
-local p=player.Character.HumanoidRootPart.Position
-local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)report("floor under the player",hit and hit.Instance.Name,hit and hit.Distance)
-local go=press("паркинг")or press("Паркинг")report("lift",go~=nil)if go then go()end wait_(2)status("car park")report("cars",shown_())
-H.profile[me].owned.gelande=true H.profile[me].owned.spectra=true player:SetAttribute("Owned",'["kanzo","gelande","spectra"]')wait_(2)report("three cars",shown_())
-G.estateNet:FireServer("tune","spectra")wait_(1.5)status("studio")command("paint12")frames(3)command("rims")frames(3)command("paint10")frames(3)
-command("park")wait_(1.5)status("back in the car park")report("paints",player:GetAttribute("Paints"))
-G.estateNet:FireServer("drive","spectra")wait_(1.5)status("drive out")report("hit",v.serial,"speed",math.floor(v.speed),"paint",paint)
-down[Enum.KeyCode.W]=true frames(120)down[Enum.KeyCode.W]=nil status("after 4 s of gas")report("crash serial",v.serial)
-command("garage")frames(5)report("nav",G.life and G.life.nav and G.life.nav.name)command("garage")wait_(1.5)status("home at once")
-G.estateNet:FireServer("drive","kanzo")wait_(1.5)local g=G.estate.homeGate()place({x=g.p.X,y=0,z=g.p.Z,yaw=g.yaw})v.speed=0 wait_(1)
-local text,fn=G.estate.offer(v.x,v.z)report("gate offer",text,fn~=nil,"action",G.life.action~=nil)if G.life.action then G.life.action()end wait_(1.5)status("driven in")
-local up=press("квартир")or press("Квартир")report("lift up",up~=nil)if up then up()end wait_(1)status("flat")
-local out=press("Выйти",nil,60)or press("улиц",nil,60)report("door",out~=nil)if out then out()end wait_(1)status("street")
-H.profile[me].cash=9e7 for i,m in ipairs(Motors)do if not m.street then H.profile[me].owned[m.id]=true end end
-player:SetAttribute("Owned","["..(function()local t={}for i,m in ipairs(Motors)do if not m.street then t[#t+1]='"'..m.id..'"'end end return table.concat(t,",")end)().."]")
-for _,f in ipairs(R.flats)do if f.price>0 and not f.house then
-near(f.door.Position)wait_(.3)
-local q,d=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.3)end
-local e=press("Войти",f.title)if e then e()end wait_(1.6)
-local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
-report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
-local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)
-report("   park",player:GetAttribute("InParking"),"cars",(shown_()))G.estateNet:FireServer("drive","regent")wait_(1.2)status("   out")local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110)down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind)v.speed=0 wait_(.3)footAction()wait_(1)
-end end
-for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}})do player:SetAttribute("OnFoot",false)wait_(.5)place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0})wait_(1.5)local on,off,parts=0,0,0 for _,f in ipairs(R.flats)do for _,k in ipairs({"NYDApartment_","NYDParking_"})do local m=workspace:FindFirstChild(k..f.id)if m then on+=1 parts+=#m:GetDescendants()else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts)end
-status("end")
-end)
-guard("villa",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not(workspace:FindFirstChild("NYDApartment_beach")and G.estate and G.estate.villa.block)and os.clock()-t0<60 do wait_(.5)end
-local m=workspace:FindFirstChild("NYDApartment_beach")report("house",m and#m:GetDescendants(),"parking",workspace:FindFirstChild("NYDParking_beach")and#workspace.NYDParking_beach:GetDescendants())
-local f=R.flatBy.beach local Vl=module("Estate").Villa
-local pr=H.profile[me]pr.cash=9e7
-near(f.door.Position-Vector3.new(4,0,0))player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)wait_(1)report("guest cars",shown_())
-report("gate closed for a guest: solid",G.estate.villa.block.CanCollide)
-local e=press("Войти",f.title)if e then e()end wait_(1)status("guest inside")
-near(f.door.Position-Vector3.new(4,0,0))wait_(.5)local q=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.6)end report("bought",pr.owned.beach,"home",player:GetAttribute("Home"),"gate solid",G.estate.villa.block.CanCollide)
-for i,mm in ipairs(Motors)do if not mm.street then pr.owned[mm.id]=true end end player:SetAttribute("Owned","["..(function()local t={}for id in pairs(pr.owned)do t[#t+1]='"'..id..'"'end return table.concat(t,",")end)().."]")wait_(1.5)
-e=press("Войти",f.title)if e then e()end wait_(1.5)status("owner in the garden")report("cars",shown_())
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}rs.RespectCanCollide=true
-local base=f.base*CFrame.new(0,Vl.FLOOR,0)local bad={}
-for _,r in ipairs({{"living",-16,-15.2,0},{"passage",-10.6,-9.3,0},{"hall",-10.3,-14,0},{"kitchen",-5.4,-15,0},{"club",-18.6,-3.9,0},{"guest",-12.2,-3.8,0},{"wc",-18.2,-8.7,0},{"entry",-6.3,-4.6,0},{"corridor",-2.6,-6.4,0},{"boiler",-3,-1.2,0},{"garage",2.9,-5,0},{"terrace",5,-8.6,0},{"lounge",-7,-11.4,1},{"master",3.6,-7.5,1},{"wardrobe",2.6,-12.2,1},{"bath",5,-11.7,1},{"bath2",4.6,-14.4,1},{"bed2",1,-17.4,1},{"bed3",-9.4,-17.6,1},{"study",-9.3,-8.9,1},{"closet",-9.4,-11,1},{"bath3",-11.5,-11.5,1},{"sundeck",-15.5,-11.5,1}})do
-local p=(base*CFrame.new(r[2]*4,r[4]*Vl.UP+3.2,-r[3]*4)).Position
-local dn=workspace:Raycast(p,Vector3.new(0,-6,0),rs)local up=workspace:Raycast(p,Vector3.new(0,30,0),rs)
-local op=OverlapParams.new()op.FilterDescendantsInstances={player.Character}op.RespectCanCollide=true local box=workspace:GetPartBoundsInBox(CFrame.new(p),Vector3.new(2,4.6,2),op)
-if not dn or math.abs(dn.Distance-3.2)>.4 or#box>0 then bad[#bad+1]=r[1].." floor "..(dn and string.format("%.1f",dn.Distance)or "none").." inside "..#box..(box[1]and " "..tostring(box[1].Size)or "")end
-near(p-Vector3.new(0,3,0))task.wait(.02)
-end report("rooms with a problem",#bad,table.concat(bad," ; "))
-local function ray(a,b,h)local p,q=(base*CFrame.new(a[1]*4,h,-a[2]*4)).Position,(base*CFrame.new(b[1]*4,h,-b[2]*4)).Position local x=workspace:Raycast(p,q-p,rs)return x and string.format("%.1f %.1f",(base:PointToObjectSpace(x.Position)).X/4,-(base:PointToObjectSpace(x.Position)).Z/4)end
-local U=Vl.UP local blocked={}
-for _,w in ipairs({{{-6.75,2},{-6.75,-7},2.4,"porch"},{{-6.75,-7},{-4,-6.8},2.4,"corridor"},{{-3,-4.6},{2,-4.6},2.4,"garage"},{{-3,-4},{-3,-1.5},2.4,"boiler"},{{-7,-7},{-7,-10.3},2.4,"core"},{{-7,-10.3},{-12.4,-10.3},2.4,"passage"},{{-10.6,-9},{-10.6,-6},2.4,"guest"},{{-15.6,-8.2},{-15.6,-6.9},2.4,"club"},{{-16.6,-8.7},{-18,-8.7},2.4,"wc"},{{-10.6,-12.6},{-10.6,-18},2.4,"sea door"},{{-3,-14.6},{1,-14.6},2.4,"terrace"},
-{{-6.5,-9.2},{-7,-15},U+2.4,"lounge"},{{-7,-8.6},{-10,-8.6},U+2.4,"study"},{{-11,-7.4},{-14,-7.4},U+2.4,"sundeck"},{{-7,-11.4},{-9.6,-11.4},U+2.4,"closet"},{{-9.6,-11.4},{-11,-11.4},U+2.4,"bath3"},{{-7.4,-16.2},{-9.4,-16.2},U+2.4,"bed3"},{{-1.5,-15.9},{.4,-15.9},U+2.4,"bed2"},{{2.75,-15.7},{2.75,-14.6},U+2.4,"bath2"},{{-2,-5.95},{1,-5.95},U+2.4,"master"},{{1.3,-9.2},{1.3,-10.3},U+2.4,"wardrobe"},{{4.6,-9.2},{4.6,-10.4},U+2.4,"bath"}})do local x=ray(w[1],w[2],w[3])if x then blocked[#blocked+1]=w[4].." at "..x end end
-report("ways blocked",#blocked,table.concat(blocked," ; "))
-local last,worstStep=nil,0 for i=0,60 do local k=i/60 local x,y=k<.5 and -5.6+(k*2)*3.9 or -1.7-(k-.5)*2*4.1,k<.5 and -8.23 or -9.28 local p=(base*CFrame.new(x*4,U+6,-y*4)).Position local top_=k<.5 and U*.5*k*2+5 or U*.5+U*(k-.5)+5 p=(base*CFrame.new(x*4,math.min(U+3,top_),-y*4)).Position local d=workspace:Raycast(p,Vector3.new(0,-9,0),rs)local h=d and d.Position.Y-base.Position.Y if h and last then worstStep=math.max(worstStep,h-last)end last=h or last end report("stairs: highest step",string.format("%.2f",worstStep),"end height",last and string.format("%.1f",last))
-near((base*CFrame.new(-10.6*4,0,9.3*4)).Position)wait_(1)status("in the house")
-e=press("гараж",nil,300)if e then e()end wait_(2)status("under the house")report("cars",(shown_()))
-G.estateNet:FireServer("drive","spectra")wait_(1.6)status("out")local s0=v.serial flow.enabled=false down[Enum.KeyCode.W]=true local x0=v.x for q=1,150 do frames(1)if v.x<R.origin+2850 then break end end down[Enum.KeyCode.W]=nil flow.enabled=true report("through the gate: crashes",v.serial-s0,"driven",math.floor(x0-v.x),"at",math.floor(v.x-R.origin),math.floor(v.z),"gate",string.format("%.2f",G.estate.villa.slide),"surface",v.surface)
-v.speed=0 v.yaw=math.pi/2 v.travel=v.yaw place({x=R.origin+2880,y=0,z=1262,yaw=math.pi/2})wait_(1)down[Enum.KeyCode.W]=true s0=v.serial for q=1,90 do frames(1)if v.x>R.origin+3030 then break end end down[Enum.KeyCode.W]=nil v.speed=0 wait_(.5)report("back in: crashes",v.serial-s0,"at",math.floor(v.x-R.origin))local tx,fn=G.estate.offer(v.x,v.z)report("offer",tx,fn~=nil)if G.life.action then G.life.action()end wait_(1.5)status("parked")
-player:SetAttribute("OnFoot",false)player:SetAttribute("InParking",false)player:SetAttribute("InApartment",false)G.limbo=false pr.owned.beach=nil player:SetAttribute("Owned",'["kanzo"]')wait_(1)place({x=R.origin+2880,y=0,z=1262,yaw=math.pi/2})wait_(.6)s0=v.serial v.speed=60 down[Enum.KeyCode.W]=true for q=1,60 do frames(1)end down[Enum.KeyCode.W]=nil report("a stranger's car at the gate: crashes",v.serial-s0,"stopped at",math.floor(v.x-R.origin))
-end)
-guard("water",function()
-local t0=os.clock()local function done()for _,f in ipairs(R.flats)do local m=workspace:FindFirstChild("NYDApartment_"..f.id)if not m or not m:GetAttribute("Furnished")then return false end end return true end
-while not done()and os.clock()-t0<60 do wait_(.5)end wait_(1)
-local T=workspace.Terrain
-report("look",T.WaterColor:ToHex(),"clear",T.WaterTransparency,"shine",T.WaterReflectance,"wave",T.WaterWaveSize,"cells",T:CountCells())
-local dry=RaycastParams.new()dry.FilterDescendantsInstances={player.Character}local wet=RaycastParams.new()wet.IgnoreWater=false wet.FilterDescendantsInstances={player.Character}
-local function hit(a,d)return workspace:Raycast(a,d,wet)end
-local function water(p)local a=Vector3.new(math.floor(p.X/4)*4,math.floor(p.Y/4)*4,math.floor(p.Z/4)*4)local m,o=T:ReadVoxels(Region3.new(a,a+Vector3.new(4,4,4)),4)return m[1][1][1]==Enum.Material.Water and p.Y<=a.Y+4*o[1][1][1]end
-G.estate.keep=true G.estate.sight()wait_(.5)
-for _,f in ipairs(R.flats)do
-local m=workspace:FindFirstChild("NYDApartment_"..f.id)
-for _,p in ipairs(m:GetDescendants())do if p.Name=="PoolFloor"then
-local c,sz=p.Position,p.Size local s,deck=p:GetAttribute("Surface"),p:GetAttribute("Deck")
-local lo,hi=1e9,-1e9 local n=0
-for i=-4,4 do for j=-4,4 do local h=hit(Vector3.new(c.X+i/4*(sz.X/2-.6),deck+3,c.Z+j/4*(sz.Z/2-.6)),Vector3.new(0,-14,0))if h and h.Material==Enum.Material.Water then n+=1 lo=math.min(lo,h.Position.Y)hi=math.max(hi,h.Position.Y)end end end
-local leak={}
-local function look(a,d,what)local h=hit(a,d)if h and h.Material==Enum.Material.Water then leak[#leak+1]=what..string.format("@%.0f,%.0f,%.0f",h.Position.X-c.X,h.Position.Y-deck,h.Position.Z-c.Z)end end
-for y=-10,1 do for k=-2,2 do look(Vector3.new(c.X-sz.X/2-9,deck+y+.3,c.Z+k*sz.Z/5),Vector3.new(9+sz.X/2,0,0),"w")look(Vector3.new(c.X+sz.X/2+9,deck+y+.3,c.Z+k*sz.Z/5),Vector3.new(-9-sz.X/2,0,0),"e")look(Vector3.new(c.X+k*sz.X/5,deck+y+.3,c.Z-sz.Z/2-9),Vector3.new(0,0,9+sz.Z/2),"n")look(Vector3.new(c.X+k*sz.X/5,deck+y+.3,c.Z+sz.Z/2+9),Vector3.new(0,0,-9-sz.Z/2),"s")end end
-for i=-7,7 do for j=-7,7 do local x,z=i/7*(sz.X/2+8),j/7*(sz.Z/2+8)look(Vector3.new(c.X+x,deck-16,c.Z+z),Vector3.new(0,12,0),"below")if math.abs(x)>sz.X/2 or math.abs(z)>sz.Z/2 then look(Vector3.new(c.X+x,deck+3,c.Z+z),Vector3.new(0,-3.4,0),"deck")end end end
-local chest=water(Vector3.new(c.X,c.Y+3.2,c.Z))local last,worst=nil,0
-local best_ for _,q in ipairs(m:GetDescendants())do end
-report("pool",f.id,string.format("%dx%d floor %.1f under the deck, water %.2f under the rim, measured %.2f..%.2f in %d of 81 rays",sz.X,sz.Z,deck-c.Y,deck+.24-s,lo-deck,hi-deck,n),"chest under water",chest,"leaks",#leak,table.concat(leak," ",1,math.min(4,#leak)))
-end end
-local bad={}local pool={}for _,p in ipairs(m:GetDescendants())do if p.Name=="PoolFloor"then pool[#pool+1]=p end end
-local function inPool(p)for _,q in ipairs(pool)do if math.abs(p.X-q.Position.X)<q.Size.X/2+4.3 and math.abs(p.Z-q.Position.Z)<q.Size.Z/2+4.3 then return true end end return false end
-for _,p in ipairs(m:GetDescendants())do if p:IsA("BasePart")and not inPool(p.Position)and p.Size.Magnitude<30 and water(p.Position)then local rel=f.base:PointToObjectSpace(p.Position)if not(f.house and(p.Position.Y<-3 or(p.Position-Vector3.new(f.land[1]+62,0,f.land[4]-58)).Magnitude<12 or rel.Y>13.8 and rel.Y<18.5))then bad[#bad+1]=string.format("%s %.0f,%.0f,%.0f",p.ClassName,rel.X,rel.Y,rel.Z)end end end
-local seats=0 for _,p in ipairs(m:GetDescendants())do if p:IsA("Seat")and water(p.Position+Vector3.new(0,1.5,0))then seats+=1 end end
-local cells=0 if not f.house then local x1=f.wing and 80 or 32 for x=-30,x1-2,4 do for z=-18,18,4 do for y=1,13,3 do local q=(f.base*CFrame.new(x,y,z)).Position if water(q)and not inPool(q)then cells+=1 end end end end
-else for x=-19,6 do for y=1,18 do for _,h in ipairs({2,6,10,15,20})do local q=(f.base*CFrame.new(x*4,h,y*4))if module("Estate").Villa.inside(f,q.Position)and water(q.Position)then cells+=1 end end end end end
-report("dry",f.id,"things in water",#bad,table.concat(bad," ; ",1,math.min(5,#bad)),"wet seats",seats,"wet room points",cells)
-end
-local function level(name,x,z)local h=hit(Vector3.new(R.origin+x,3,z),Vector3.new(0,-30,0))report(name,h and h.Material.Name,h and string.format("%.2f",h.Position.Y))end
-level("river east",3600,2400)level("river west",-3500,900)level("at the quay wall",2942,2300)level("off the beach",3330,1300)level("lawn of the villa",3000,1200)level("pond",772,-490)level("pond 2",538,-627)
-local f=R.flatBy.beach local fo=Vector3.new(math.ceil((f.land[1]+62)/4)*4,0,math.ceil((f.land[4]-58)/4)*4)for _,q in ipairs({{0,0},{4,0},{4.4,4.4},{6,0},{8.5,0},{8.5,8.5},{13,0}})do local h=hit(fo+Vector3.new(q[1]+.3,3,q[2]+3.4*(q[1]==0 and 1 or 0)),Vector3.new(0,-6,0))report("fountain",q[1],q[2],h and h.Material.Name,h and string.format("%.2f",h.Position.Y))end
-local V_=module("Estate").Villa local b=f.base*CFrame.new(0,V_.FLOOR,0)local c0=(b*CFrame.new(-17.2*4,V_.UP,12.2*4)).Position local sx,sz=math.ceil(c0.X/4)*4,math.ceil(c0.Z/4)*4
-for _,q in ipairs({{0,0},{3,3},{-3.4,2}})do local h=hit(Vector3.new(sx+q[1]*.6,22,sz+q[2]),Vector3.new(0,-8,0))local up=hit(Vector3.new(sx+q[1],4,sz+q[2]),Vector3.new(0,20,0))report("spa",q[1],q[2],h and h.Material.Name,h and string.format("%.2f",h.Position.Y),"from the room below one sees",up and up.Material.Name,up and string.format("%.2f",up.Position.Y))end
-local side=0 for k=-3,3 do for y=14,18 do for _,d in ipairs({Vector3.new(1,0,0),Vector3.new(-1,0,0),Vector3.new(0,0,1),Vector3.new(0,0,-1)})do local h=hit(Vector3.new(sx+k*(d.Z~=0 and 1 or 0),y+.1,sz+k*(d.X~=0 and 1 or 0))-d*11,d*11)if h and h.Material==Enum.Material.Water then side+=1 end end end end report("spa leaks at the sides",side)
-G.estate.keep=nil
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -3922,6 +3814,9 @@ index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
+guard("lamps",function()
+command("lamps")frames(3)local a=headlamps()command("lamps")frames(3)report("lamp button",a,headlamps())G.lampChoice=nil
+end)
 for third=0,2 do guard("roads"..third,function()
 flow.enabled=false
 local bad,km,done,n={},0,0,0
@@ -3961,6 +3856,54 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("day",function()
+local L=game:GetService("Lighting")
+for h=0,23 do workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60-20)applyDay()frames(2)
+for _=1,30 do applyDay()end local n,lit=#G.night.windows,0 for _,g in ipairs(G.night.windows)do if g.Enabled then lit+=1 end end
+local d=L:GetSunDirection()report(string.format("hour %02d: sun up %.2f south %.2f, lat %.0f, light %.2f, exposure %.2f, contrast %.2f, colour %+.2f, air %.2f, windows %d%% of %d, lamps %s, mist %.2f",h,d.Y,d.Z,L.GeographicLatitude,L.Brightness,L.ExposureCompensation,light.grade.Contrast,light.grade.Saturation,light.air.Density,n>0 and lit/n*100 or 0,n,tostring(G.lightsOn),light.mist))end
+report("day cycle",G.dayClock(),"lights",tostring(G.lightsOn))
+local W=module("Skies").weather local o={}for d=0,40 do local a,b,m for q=0,239 do local mist,_,rain,wet=W(d,q/10)if wet>0 and not a then a=q/10 end if wet>0 then b=q/10 end if mist>.3 then m=true end end if a or m then o[#o+1]=d..(m and " mist"or "")..(a and string.format(" rain %.1f-%.1f",a,b)or "")end end report("weather of 41 days",table.concat(o,"; "))
+for d=1,40 do local at for q=0,239 do local _,_,rain=W(d,q/10)if rain>.9 then at=q/10 break end end if at then light.weatherDay=d workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-at*60)applyDay(true)show(v.x,v.z,true)frames(30)
+local rain=workspace:FindFirstChild("NYDRain")report("rain at",at,"wet",G.wet,"drops a second",rain and rain:FindFirstChildOfClass("ParticleEmitter").Rate)break end end light.weatherDay=nil
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay()frames(20)
+end)
+guard("motion",function()
+VIEW=Vector2.new(1180,820)frames(4)
+index=1 spawn()place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})
+local keep=G.motion
+for q=0,2 do
+G.motion=q G.shake=q>0
+local f={x=0,y=0,z=0,yaw=0,travel=0,speed=0,grade=0,serial=0,pitch=0,roll=0,surface="road",hit={force=.8,x=.3,f=1}}
+motion.reset(f)
+local t,dt=0,1/60 local last,lp local hi,n,rate,lo_,hi_,tilt,swing=0,0,0,1e9,0,0,0 local buf={}local size={}local before
+while t<26 do
+t+=dt
+f.speed=t<8 and 250*t/8 or t<14 and 250 or t<17 and 250*(17-t)/3 or t<21 and 90 or t<22 and 90 or 0
+if t>17 and t<19 then f.yaw+=.55*dt f.travel=f.yaw end
+if t>=22 and f.serial==0 then f.serial=1 before=lp end
+f.x+=math.sin(f.travel)*f.speed*dt f.z-=math.cos(f.travel)*f.speed*dt
+local p,to,fov=motion.chase(dt,f,spec,false)
+local cf=CFrame.lookAt(p,to)local rel=p-Vector3.new(f.x,0,f.z)
+lo_=math.min(lo_,fov)hi_=math.max(hi_,fov)if last then rate=math.max(rate,math.abs(fov-last)/dt)end last=fov
+tilt=math.max(tilt,math.abs(cf.RightVector.Y))
+if t>22 and t<24 then swing=math.max(swing,(rel-before).Magnitude)end if t<22 then lp=rel end
+if t>10 and t<14 then buf[#buf+1]=rel end
+if math.abs(t-.1)<dt/2 or math.abs(t-13.9)<dt/2 then size[#size+1]=string.format("%.3f",6.2/(2*(cf:PointToObjectSpace(Vector3.new(f.x,1,f.z)).Z*-1)*math.tan(math.rad(fov/2))))size[#size+1]=string.format("height %.2f",p.Y)end
+end
+local w=10 for i=1+w,#buf-w do local m=Vector3.zero for k=-w,w do m+=buf[i+k]end m/=2*w+1 hi+=(buf[i]-m).Magnitude^2 n+=1 end
+report(string.format("level %s: view %.1f..%.1f deg, fastest change %.1f deg/s, tilt of the horizon %.4f, trembling above 3 Hz %.4f studs, crash swing %.2f studs, car on screen %s",motion.names[q],lo_,hi_,rate,tilt,math.sqrt(hi/n),swing,table.concat(size," / ")))
+end
+G.motion=keep
+place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})motion.sweep()frames(20)report("first look runs",motion.sweepAt~=nil)for _=1,8 do frames(30)end report("ended by itself",motion.sweepAt==nil)
+local t0,n=os.clock(),0 local tick0=motion.tick local spent=0 motion.tick=function(...)local t=os.clock()tick0(...)spent+=os.clock()-t n+=1 end
+for q=1,240 do flow.protect=flow.time+3 v.speed=230 v.yaw=0 v.travel=0 v.x=R.origin-640+4.6 frames(1,1/60,30)end motion.tick=tick0
+local lines_,edges_=0,0 for _,o in ipairs(pg.NYDSpeed:GetChildren())do if o.Name=="Air"then lines_+=1 end end
+report("at 230: edges on",pg.NYDSpeed.Enabled,"streaks",lines_,"shade",string.format("%.2f",motion.shade or 0),string.format("cost %.3f ms a frame",spent/n*1000))motion.near()frames(30)
+v.speed=0 for _=1,10 do frames(30)end report("standing: edges on",pg.NYDSpeed.Enabled)
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11*60)applyDay(true)
+place({x=R.origin-640+4.6,y=0,z=2900,yaw=0})task.wait(12.5)frames(4)report("pigeons",G.moments.state)if G.moments.at then local a=G.moments.at for q=1,200 do v.speed=60 v.yaw=0 v.travel=0 flow.protect=flow.time+3 frames(1,1/60,20)if G.moments.state=="fly"then break end end report("pigeons",G.moments.state,"flights",G.moments.flights)for _=1,8 do frames(30)end report("after",G.moments.state)end
+report("steam emitters",G.steams and#G.steams)
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
