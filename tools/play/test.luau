@@ -627,6 +627,24 @@ do
     end
   end)
   report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count)) worst,total,count=0,0,0
+  guard("wheels",function()
+    index=1 spawn() place({x=R.origin-640+4.6,y=0,z=3900,yaw=0}) flow.enabled=true
+    local w0=0 while w0<25 do task.wait(1) w0+=1 frames(2) local n=0 for _,b in pairs(flow.pool) do n+=#b end if n>=12 then break end end
+    G.quality=3 flow.quality=3 local seen=0
+    for try=1,14 do
+      local c=flow.cars[try*37%#flow.cars+1] place({x=c.x+26,y=0,z=c.z+10,yaw=0}) v.speed=0 flow.protect=0
+      for k=1,8 do frames(8) task.wait(.1) end
+      seen=0 local objs=0 for _,a in ipairs(flow.cars) do if a.obj and a.obj.Parent then objs+=1 if a.velocity>5 and (a.x-v.x)^2+(a.z-v.z)^2<200^2 then seen+=1 end end end
+      report("try",try,"bodies",objs,"near and moving",seen) if seen>=4 then break end
+    end
+    local old={} for _,a in ipairs(flow.cars) do if a.obj and (a.x-v.x)^2+(a.z-v.z)^2<200^2 then local L={} for _,p in ipairs(a.obj:GetChildren()) do if p:IsA("BasePart") then L[p]=a.obj:GetPivot():ToObjectSpace(p.CFrame) end end old[a]={L=L,at=a.obj:GetPivot().Position,obj=a.obj} end end
+    frames(12) local moving,rolled,body,far=0,0,0,0
+    for a,o in pairs(old) do if a.obj==o.obj then local d=(a.obj:GetPivot().Position-o.at).Magnitude local turned,other=0,0
+      for p,cf in pairs(o.L) do if p.Parent==a.obj then local c=a.obj:GetPivot():ToObjectSpace(p.CFrame) local r=select(2,(cf.Rotation:Inverse()*c.Rotation):ToAxisAngle()) if math.abs(r)>.02 then turned+=1 if (c.Position-cf.Position).Magnitude>.6 then far+=1 end end end end
+      if d>.5 then moving+=1 if turned>=4 then rolled+=1 else report("does not roll",a.obj:GetAttribute("Kit"),turned) end elseif turned>0 then body+=1 end end end
+    local t=os.clock() local n=0 for i=1,200 do n=G.rollWheels(v.x,v.z,1/60) end
+    report("street cars moving",moving,"wheels roll on",rolled,"standing but rolling",body,"parts away from their hub",far,"cost ms",string.format("%.3f",(os.clock()-t)*5))
+  end)
   guard("smooth",function()
     -- fast driving as a player sees it: noisy frame times, per-frame movement against speed*dt, and what the slowest frames spent
     local P={} local S={}

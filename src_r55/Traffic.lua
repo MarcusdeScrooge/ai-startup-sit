@@ -816,6 +816,7 @@ function Flow.new(G,R,parent,net,userId)
                 a.obj:PivotTo(a.last)
             end
         end
+        if G.rollWheels and not garage then G.rollWheels(v.x,v.z,dt) end
         return closePass,contact
     end
     function flow:profile(w) show=w("t.show",show) detach=w("t.detach",detach) plan=w("t.plan",plan) parking=w("t.park",parking) position=w("t.pos",position) end

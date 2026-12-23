@@ -12058,6 +12058,53 @@ function G.importSkin(rig,s,color,kit)
     function skin:polish() self.lod=G.quality<=2 and 1 or 0 end
     return skin
 end
+-- R55b: the wheels of every car in the street (traffic, police, rivals, other players) roll by the way the car really moved,
+-- and the front ones turn into the bend. Nothing has to tell it the speed: it compares the body's place with the frame before.
+local rolling=setmetatable({},{__mode="k"})
+function G.wheelsOf(m,parts)
+    local hubs={}
+    for _,q in ipairs(parts) do local h=hubs[q.corner] if not h or q.size.Magnitude>h.size.Magnitude then hubs[q.corner]=q end end
+    local list={}
+    local front,rear=0,0
+    for _,q in ipairs(parts) do
+        local h=hubs[q.corner]
+        local at=CFrame.new(h.cf.Position)
+        list[#list+1]={part=q.part,hub=at,rel=at:Inverse()*q.cf,front=q.corner:sub(1,1)=="F"}
+        if q==h then if q.corner:sub(1,1)=="F" then front=at.Position.Z else rear=at.Position.Z end end
+        q.rad=(h.size.X+h.size.Y+h.size.Z-math.max(h.size.X,h.size.Y,h.size.Z)-math.min(h.size.X,h.size.Y,h.size.Z))/2 -- the middle measure: a tyre is as high as it is long
+    end
+    if #list>0 then rolling[m]={list=list,rad=math.max(parts[1].rad,.6),base=math.max(math.abs(rear-front),4),spin=0,steer=0} end
+end
+function G.rollWheels(x,z,dt)
+    local reach=((G.quality or 2)>=3 and 260 or 150)^2
+    local parts,cfs,n={},{},0
+    for m,w in pairs(rolling) do
+        if m.Parent and m.PrimaryPart then
+            local cf=m:GetPivot()
+            local last=w.last
+            w.last=cf
+            if last then
+                local d=cf.Position-last.Position
+                local step=d:Dot(cf.LookVector)
+                if d.Magnitude<14 and math.abs(step)>.002 then
+                    w.spin=(w.spin+step/w.rad)%(2*math.pi)
+                    local r=last.LookVector:Cross(cf.LookVector).Y -- turned to the left: positive
+                    local want=math.abs(step)>.03 and math.clamp(math.atan(r*w.base/step),-.55,.55) or w.steer
+                    w.steer+=(want-w.steer)*math.min(1,dt*9)
+                    if (cf.X-x)^2+(cf.Z-z)^2<reach then
+                        local roll=CFrame.Angles(-w.spin,0,0)
+                        local turn=CFrame.Angles(0,w.steer,0)*roll
+                        for _,q in ipairs(w.list) do
+                            if q.part.Parent==m then n+=1 parts[n]=q.part cfs[n]=cf*q.hub*(q.front and turn or roll)*q.rel end
+                        end
+                    end
+                end
+            end
+        else w.last=nil end
+    end
+    if n>0 then workspace:BulkMoveTo(parts,cfs,Enum.BulkMoveMode.FireCFrameChanged) end
+    return n
+end
 -- Traffic body from a light kit: one static model, scaled to the traffic car footprint.
 function G.trafficModel(name,paint,scale)
     -- Traffic stays on the rigid light kits: skinned traffic bodies could vanish when their bones were culled.
@@ -12084,9 +12131,12 @@ function G.trafficModel(name,paint,scale)
         p.CanQuery=true -- bullets can hit traffic bodies
         p.CanCollide=e.cat~="G" -- people on foot bump into traffic instead of walking through it
         p.Parent=m
+        return p
     end
     for _,e in ipairs(kit.body) do place(e) end
-    for _,list in pairs(kit.wheels) do for _,e in ipairs(list) do place(e) end end
+    local made={}
+    for corner,list in pairs(kit.wheels) do for _,e in ipairs(list) do made[#made+1]={part=place(e),cf=CFrame.new(e.cf.Position*scale)*e.cf.Rotation,size=e.size*scale,corner=corner} end end
+    G.wheelsOf(m,made)
     -- A driver behind the wheel (left seat): head, torso and arms reaching for the wheel.
     do
         local skins={Color3.fromRGB(240,200,165),Color3.fromRGB(198,140,100),Color3.fromRGB(120,82,58),Color3.fromRGB(226,180,140)}
@@ -12838,6 +12888,7 @@ function G.trafficModel3(name,paint,driver)
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
         p.Parent=m
     end
+    local made={}
     for corner,list in pairs(kit.wheels) do
         for _,e in ipairs(list) do
             local p=e.part:Clone()
@@ -12845,8 +12896,10 @@ function G.trafficModel3(name,paint,driver)
             p.CFrame=origin*e.cf
             p.CanQuery=true p.CanCollide=false
             p.Parent=m
+            made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
         end
     end
+    G.wheelsOf(m,made)
     if driver~=false then
         local d=kit.meta.doors and kit.meta.doors.L
         local x=d and (d.x*.45) or -1.3
@@ -20594,6 +20647,7 @@ function Flow.new(G,R,parent,net,userId)
                 a.obj:PivotTo(a.last)
             end
         end
+        if G.rollWheels and not garage then G.rollWheels(v.x,v.z,dt) end
         return closePass,contact
     end
     function flow:profile(w) show=w("t.show",show) detach=w("t.detach",detach) plan=w("t.plan",plan) parking=w("t.park",parking) position=w("t.pos",position) end
@@ -25116,7 +25170,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R55" versionTag.Parent=hud
+versionTag.Text="NYD R55b" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
