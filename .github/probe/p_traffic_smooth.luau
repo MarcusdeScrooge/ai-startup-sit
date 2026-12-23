@@ -1,4 +1,4 @@
-local PART={smooth=true,engines=true}
+local PART={traffic=true,smooth=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3936,33 +3936,10 @@ report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, err
 for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
 end
 end)
-guard("engines",function()
-local Mix=G.testMix
-local kinds={}
-for i,m in ipairs(Motors)do if not m.hidden and not m.street then
-index=i spawn()place({x=R.origin-640+4.6,y=0,z=3000,yaw=0})flow.protect=flow.time+99 frames(6)
-kinds[Mix.voice(spec)[1]]=true
-end end
-local list={}for k in pairs(kinds)do list[#list+1]=k end table.sort(list)report("voices in use:",table.concat(list," "))
-task.wait(8)
-for k in pairs(kinds)do local t=mix.setOf(k)if t then local n,l=0,""for _,c in ipairs(t)do if c.src.IsLoaded then n+=1 end l=string.format("%.2f",c.src.TimeLength)end report("voice",k,"loops loaded",n,"of 5, bank",l,"s")end end
-local worst=9 for i,m in ipairs(Motors)do if m.id=="serafina"or m.id=="rampart"or m.id=="kiri"then
-index=i spawn()frames(3)
-local t=mix.setOf(Mix.voice(spec)[1])local low,at=9,0
-for q=0,100 do v.rpm=.11+.89*q/100 v.throttle=1 mix:tick(spec,v,1/60,false,false)mix.turn=nil mix.master=.9 mix:tick(spec,v,1/60,false,false)
-local sum=0 for _,c in ipairs(t)do sum+=c.src.Volume^2 end sum=math.sqrt(sum)if sum<low then low=sum at=v.rpm end end
-report(m.id,string.format("quietest point of the range %.2f at %.2f",low,at))
-local p0=mix.pops v.rpm=.95 v.throttle=1 mix:tick(spec,v,1/60,false,false)v.throttle=0 for _=1,30 do mix:tick(spec,v,1/60,false,false)end task.wait(.7)report("  shots after lifting the foot",mix.pops-p0)
-end end
-local Works=G.testWorks
-for _,id in ipairs({"kanzo","rampart","serafina"})do for _,step in ipairs({1,2,3,4,5})do
-for i,m in ipairs(Motors)do if m.id==id then index=i end end
-spawn()spec=G.tune(Motors[index],{engine=step,gear=step>3 and 3 or 1,exhaust=step>2 and 3 or 1,brake=step>2 and 3 or 1,tyre=step>2 and 3 or 1})
-local q=D.start({x=0,y=0,z=0,yaw=0})local flat={near=function()return nil end}
-local t,h100,h200=0,nil,nil while t<60 do D.step(flat,spec,q,1,0,false,1/120)t+=1/120 if q.speed>=100 and not h100 then h100=t end if q.speed>=200 and not h200 then h200=t end end
-local top=q.speed local z0=q.z q.speed=200 local b0=0 while q.speed>1 and b0<20 do D.step(flat,spec,q,-1,0,false,1/120)b0+=1/120 end
-report(string.format("%s step %d: 0-100 %.1f s, 0-200 %s, top %.0f, 200-0 in %.1f s, price %d",id,step,h100 or -1,h200 and string.format("%.1f s",h200)or "-",top,b0,Works.price(Motors[index],"engine",step)))
-end end
+guard("traffic",function()
+place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
+local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
+report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
 end)
 local AR=G.arms
 AR.view=function()return VIEW end

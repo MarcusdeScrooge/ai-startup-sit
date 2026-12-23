@@ -1,4 +1,4 @@
-local PART={sides=true,traffic=true,streets=true,crashes=true,theft=true}
+local PART={theft=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3805,35 +3805,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("streets",function()
-local city=nil for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Street"then city=m.Parent break end end
-local spots={{"cross street",393,1850},{"avenue",170,2200},{"inner lots",500,900},{"plaza and court",-1230,1235},{"park road",300,0}}
-local out={}
-for _,q in ipairs({2,3,4})do
-G.quality=q flow.quality=q G.automatic=false
-for _,p in ipairs(spots)do
-place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
-local n,crown,neon,signs_=0,0,0,0
-for _,o in ipairs(city:GetDescendants())do if o:IsA("BasePart")and(o.Position.X-v.x)^2+(o.Position.Z-v.z)^2<230^2 then n+=1 if o.Material==Enum.Material.LeafyGrass then crown+=1 elseif o.Material==Enum.Material.Neon then neon+=1 end elseif o:IsA("SurfaceGui")and o.Parent:IsA("BasePart")and(o.Parent.Position-Vector3.new(v.x,10,v.z)).Magnitude<230 then signs_+=1 end end
-out[#out+1]=string.format("q%d %s: %d parts, leaves %d, burning %d, boards %d",q,p[1],n,crown,neon,signs_)
-end
-end
-for _,l in ipairs(out)do report(l)end
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay(true)for _=1,40 do show(v.x,v.z,false)end frames(4)
-local on,all_=0,0 for _,h in ipairs(G.lampHeads)do if h[1].Parent then all_+=1 if h[1].Material==Enum.Material.Neon then on+=1 end end end report("lamps at 22:00 burning",on,"of",all_)
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11.5*60)applyDay(true)for _=1,40 do show(v.x,v.z,false)end frames(4)
-on=0 for _,h in ipairs(G.lampHeads)do if h[1].Parent and h[1].Material==Enum.Material.Neon then on+=1 end end report("lamps at 11:30 burning",on)
-local o={}local function n_(x)return(string.format("%.3f",x):gsub("%.?0+$",""))end local function cf(c)local t={c:GetComponents()}for i=1,12 do t[i]=n_(t[i])end return table.concat(t," ")end
-G.quality=3 flow.quality=3
-for k,p in ipairs({{"",459,4250},spots[2],{"",300,0},spots[1]})do
-place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
-o[#o+1]="M S"..k
-for _,q in ipairs(city:GetDescendants())do if q:IsA("BasePart")and q.Transparency<.97 and not q:IsA("MeshPart")then local d=(Vector3.new(q.Position.X-v.x,0,q.Position.Z-v.z)).Magnitude if d<150+math.max(q.Size.X,q.Size.Z)/2 and q.Position.Y-q.Size.Y/2<60 then
-local kind=q:IsA("WedgePart")and "w"or q:IsA("Part")and(q.Shape==Enum.PartType.Cylinder and "c"or q.Shape==Enum.PartType.Ball and "b")or "p"
-o[#o+1]=table.concat({"P",kind,cf(q.CFrame),n_(q.Size.X),n_(q.Size.Y),n_(q.Size.Z),q.Color:ToHex(),q.Material.Name,n_(q.Transparency),n_(q.Reflectance),"-"}," ")end end end
-end
-_G.DUMP=table.concat(o,"\n")report("picture",#o,"lines")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -3918,33 +3889,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("sides",function()
-player:SetAttribute("InApartment",false)player:SetAttribute("OnFoot",true)G.limbo=false
-local f=R.flatBy.parktower local m=f.mid.Position
-for _,d in ipairs({{"south",2,63},{"north",0,63},{"west",1,66.5},{"east",3,66.5}})do
-local face=CFrame.new(m.X,0,m.Z)*CFrame.Angles(0,d[2]*math.pi/2,0)
-near((face*CFrame.new(0,0,-d[3]-20)).Position)for _=1,30 do frames(3)task.wait(.08)end
-for _,x in ipairs({-40,-20,0,20,40})do
-local cf=face*CFrame.new(x,7,-d[3])local L={}
-for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(player.Character)and not p:FindFirstAncestorWhichIsA("Model"):FindFirstChildOfClass("Humanoid")and(p.Position-cf.Position).Magnitude<60+p.Size.Magnitude/2 then
-for _,z in ipairs({2,5,9,14,22,34,50})do local o=p.CFrame:PointToObjectSpace((cf*CFrame.new(0,0,-z)).Position)if math.abs(o.X)<p.Size.X/2+6 and math.abs(o.Y)<p.Size.Y/2+3 and math.abs(o.Z)<p.Size.Z/2 and p.Size.Y>1 or math.abs(o.X)<p.Size.X/2 and math.abs(o.Y)<p.Size.Y/2 and math.abs(o.Z)<p.Size.Z/2 then L[#L+1]=z..":"..p.Parent.Name.." "..p.Material.Name..string.format(" %.0fx%.0fx%.0f",p.Size.X,p.Size.Y,p.Size.Z)break end end end end
-local q=(face*CFrame.new(x,0,-d[3]-20)).Position local e,dist=R.near(q.X,q.Z)table.sort(L)report("SIDE",d[1],x,"road",dist and math.floor(dist),#L,table.concat(L," ; ",1,math.min(5,#L)))
-end
-end
-end)
-guard("traffic",function()
-place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
-local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
-report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
-end)
-guard("crashes",function()
-for i=1,#Motors do if not Motors[i].hidden then
-index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
-keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
-report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
-frames(30)command("reset")frames(6)
-end end
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
