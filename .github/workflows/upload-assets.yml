@@ -22,7 +22,7 @@ concurrency:
 jobs:
   upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +30,7 @@ jobs:
       - name: Upload models through Open Cloud
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_ASSET_KEY || secrets.ROBLOX_API_KEY }}
-        run: python3 .github/upload_assets.py
+        run: python3 -u .github/upload_assets.py
       - name: Asset moderation status
         if: always()
         env:
