@@ -606,5 +606,21 @@
  "models/r53c_regent_v3.glb": {
   "assetId": "94508529434485",
   "type": "Model"
+ },
+ "images/nyd_sky_down.png": {
+  "assetId": "128773665493636",
+  "type": "Image"
+ },
+ "images/nyd_sky_side.png": {
+  "assetId": "111556363990302",
+  "type": "Image"
+ },
+ "images/nyd_sky_up.png": {
+  "assetId": "118833473062060",
+  "type": "Image"
+ },
+ "models/r53c_home.glb": {
+  "assetId": "116522533881906",
+  "type": "Model"
  }
 }
