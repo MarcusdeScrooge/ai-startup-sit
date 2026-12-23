@@ -15292,11 +15292,11 @@ Career.places={
 Career.cards={
 {"ПИРС SUTTON",3048,0,628,"Э., здесь ветер унёс вашу перчатку, а вы засмеялись. С тех пор ищу повод написать. О."},
 {"ПИРС YORKVILLE",3026,0,-674,"Э., на этом пирсе пекарь кормит чаек вчерашним хлебом. Чайки жалуются, но не улетают. О."},
-{"ПИРС MURRAY",3034,0,3096,"Э., мимо прошёл буксир с названием вашей улицы. Я снял шляпу. О."},
-{"ПИРС BELLEVUE",3055,0,3956,"Э., здесь тише всего. Слышно, как город думает, чем бы пошуметь. О."},
+{"ПИРС MURRAY",3026,0,3110,"Э., мимо прошёл буксир с названием вашей улицы. Я снял шляпу. О."},
+{"ПИРС BELLEVUE",3047,0,3946,"Э., здесь тише всего. Слышно, как город думает, чем бы пошуметь. О."},
 {"СЕВЕР ПАРКА",-300,0,-1130,"Э., белка украла мой бутерброд и посмотрела так, будто виноват я. О."},
 {"ПОЛЯНА В ПАРКЕ",420,0,-420,"Э., дети запускали змея. Он зацепился за облако, честное слово. О."},
-{"РОКФЕЛЛЕР-ПЛАЗА",-120,.6,1035,"Э., я упал на катке три раза. Один раз красиво. О."},
+{"РОКФЕЛЛЕР-ПЛАЗА",-60,.6,1036,"Э., я упал на катке три раза. Один раз красиво. О."},
 {"СТУПЕНИ СОБОРА",202,0,1322,"Э., колокола начали ровно в ту минуту, когда я решился вам позвонить. Принял это за совет. У вас было занято. О."},
 {"ВОКЗАЛ ГРАНД-СЕНТРАЛ",1232,0,2850,"Э., стою под часами уже час. Никого не жду, просто здесь все кого-то встречают. О."},
 {"У ВХОДА В МЕТРО",-1328,0,2032,"Э., ехал не в ту сторону сорок минут. Впервые в жизни не расстроился. О."},
@@ -20535,9 +20535,9 @@ local bad={0/0,1/0,-5,"x",{},true,1e99,false}for i=1,100 do for _,op in ipairs({
 for i=1,100 do net_:FireServer("chain",1e9,1e9)footRemote:FireServer("earn",4000)if i%10==0 then wait_(.3)end end wait_(1)
 report("nonsense: xp gained",s.xp-x0,"cash gained",Q.cash()-c0,"title",s.title,"goal",s.goal,"skip",s.skip)if s.xp-x0>60 or Q.cash()-c0>400 then note("CHEAT pays")end s.skip=true
 index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=false x0=s.xp local r0=score
-for n=1,420 do v.speed=110 v.yaw=0 v.travel=0 v.slide=n<200 and .6 or 0 v.x=R.origin-640+4.6 flow.protect=flow.time+3 if n%50==0 and n<260 then K.near()end render(1/30)if n%10==0 then task.wait(.05)end if n==150 then local a,b,_,f=K.line()report("chain shows",a,b,f and string.format("%.2f",f))end if n==345 then report("chain banked",K.line())end end
+for n=1,460 do v.speed=110 v.yaw=0 v.travel=0 v.slide=n<200 and .6 or 0 v.x=R.origin-640+4.6 flow.protect=flow.time+3 if n%50==0 and n<260 then K.near()end render(1/30)if n%10==0 then task.wait(.32)end if n==150 then local a,b,_,f=K.line()report("chain shows",a,b,f and string.format("%.2f",f))end if n==385 then report("chain banked",K.line())end end
 flow.enabled=true wait_(1)report("chain: xp",s.xp-x0,"best",s.stats.chain,"points",math.floor(score-r0),"near today",s.prog[1])
-for n=1,60 do v.speed=110 v.slide=0 if n==5 or n==20 or n==40 then K.near()end if n==50 then v.serial+=1 end render(1/30)end report("after a crash",K.line())v.serial=0 rig.serial=0
+for n=1,60 do v.speed=110 v.slide=0 if n==5 or n==20 or n==40 then K.near()end if n==50 then v.serial+=1 v.hit={force=.5,kind="test",power=40}end render(1/30)end report("after a crash",K.line())v.serial=0 rig.serial=0
 s.finds.stage=1 player:SetAttribute("Wanted",0)
 for _,m in ipairs(Car.side)do
 local at=Car.stand(R,Lf,m.at).Position local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}local fl=workspace:Raycast(at+Vector3.new(0,5,0),Vector3.new(0,-12,0),rs)
