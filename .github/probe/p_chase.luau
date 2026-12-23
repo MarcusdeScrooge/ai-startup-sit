@@ -1,4 +1,4 @@
-local PART={home=true}
+local PART={chase=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3769,42 +3769,6 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
-guard("home",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end
-report("city built in",string.format("%.1f",os.clock()-t0))status("arrival")
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
-for _,f in ipairs(R.flats)do
-local m=workspace:FindFirstChild("NYDApartment_"..f.id)
-report("flat",f.id,m and#m:GetDescendants()or "NONE")
-end
-local p=player.Character.HumanoidRootPart.Position
-local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)report("floor under the player",hit and hit.Instance.Name,hit and hit.Distance)
-local go=press("паркинг")or press("Паркинг")report("lift",go~=nil)if go then go()end wait_(2)status("car park")report("cars",shown_())
-H.profile[me].owned.gelande=true H.profile[me].owned.spectra=true player:SetAttribute("Owned",'["kanzo","gelande","spectra"]')wait_(2)report("three cars",shown_())
-G.estateNet:FireServer("tune","spectra")wait_(1.5)status("studio")command("paint12")frames(3)command("rims")frames(3)command("paint10")frames(3)
-command("park")wait_(1.5)status("back in the car park")report("paints",player:GetAttribute("Paints"))
-G.estateNet:FireServer("drive","spectra")wait_(1.5)status("drive out")report("hit",v.serial,"speed",math.floor(v.speed),"paint",paint)
-down[Enum.KeyCode.W]=true frames(120)down[Enum.KeyCode.W]=nil status("after 4 s of gas")report("crash serial",v.serial)
-command("garage")frames(5)report("nav",G.life and G.life.nav and G.life.nav.name)command("garage")wait_(1.5)status("home at once")
-G.estateNet:FireServer("drive","kanzo")wait_(1.5)local g=G.estate.homeGate()place({x=g.p.X,y=0,z=g.p.Z,yaw=g.yaw})v.speed=0 wait_(1)
-local text,fn=G.estate.offer(v.x,v.z)report("gate offer",text,fn~=nil,"action",G.life.action~=nil)if G.life.action then G.life.action()end wait_(1.5)status("driven in")
-local up=press("квартир")or press("Квартир")report("lift up",up~=nil)if up then up()end wait_(1)status("flat")
-local out=press("Выйти",nil,60)or press("улиц",nil,60)report("door",out~=nil)if out then out()end wait_(1)status("street")
-H.profile[me].cash=9e7 for i,m in ipairs(Motors)do if not m.street then H.profile[me].owned[m.id]=true end end
-player:SetAttribute("Owned","["..(function()local t={}for i,m in ipairs(Motors)do if not m.street then t[#t+1]='"'..m.id..'"'end end return table.concat(t,",")end)().."]")
-for _,f in ipairs(R.flats)do if f.price>0 and not f.house then
-near(f.door.Position)wait_(.3)
-local q,d=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.3)end
-local e=press("Войти",f.title)if e then e()end wait_(1.6)
-local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
-report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
-local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)
-report("   park",player:GetAttribute("InParking"),"cars",(shown_()))G.estateNet:FireServer("drive","regent")wait_(1.2)status("   out")local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110)down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind)v.speed=0 wait_(.3)footAction()wait_(1)
-end end
-for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}})do player:SetAttribute("OnFoot",false)wait_(.5)place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0})wait_(1.5)local on,off,parts=0,0,0 for _,f in ipairs(R.flats)do for _,k in ipairs({"NYDApartment_","NYDParking_"})do local m=workspace:FindFirstChild(k..f.id)if m then on+=1 parts+=#m:GetDescendants()else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts)end
-status("end")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -3906,6 +3870,64 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("chase",function()
+local Ch=module("Chase")local net=chase.net
+local okh,eh=pcall(function()local q=Instance.new("AudioSearchParams")q.SearchKeyword="car horn"q.AudioSubType=Enum.AudioSubType.SoundEffect local page=game:GetService("AssetService"):SearchAudioAsync(q):GetCurrentPage()for i=1,math.min(#page,7)do report("horn",page[i].Id,page[i].Title,page[i].Duration,page[i].Artist)end end)if not okh then report("horn search",tostring(eh):sub(1,120))end
+local tickCost,tickWorst,tickN=0,0,0 local real=chase.tick
+chase.tick=function(...)local t=os.clock()real(...)local d=os.clock()-t tickCost+=d tickN+=1 if d>tickWorst then tickWorst=d end end
+local function driveTo(route,pace,seconds,o)
+o=o or{}local wp,line,ls,lat,replan=1,nil,0,0,0 local T=0 local st={road=0,all=0,stuck=0,near=0,walls=0,first=nil,min=1e9,search=0}local t0=os.clock()local obs={}local lane,slow=3,999 local ft=0
+while T<seconds and not(o.til and o.til(T,st))do
+local dt=1/30 T+=dt
+local stop=o.stopAt and T>o.stopAt
+local g=route[wp]if(R.origin+g[1]-v.x)^2+(g[2]-v.z)^2<75^2 then wp=wp%#route+1 replan=0 end
+if T>=replan then replan=T+.4 g=route[wp]local e,t,dx,dz=net.locate(v.x,v.z)local gg,gt=net.locate(R.origin+g[1],g[2])
+local legs=Ch.route(net,e,t,(math.sin(v.yaw)*dx-math.cos(v.yaw)*dz)>=0 and 1 or -1,gg,gt,{back=60,beyond=60,uturn=9e5,reach=900})line=Ch.lay(net,legs,300)or line ls=Ch.project(line,v.x,v.z)
+local n=0 local d ls,d=Ch.project(line,v.x,v.z,ls,8)for _,a in ipairs(chase.near())do if(a.x-v.x)^2+(a.z-v.z)^2<160^2 then local s_,d_=Ch.project(line,a.x,a.z,ls,20)if s_>ls-24 and math.abs(d_)<30 then n+=1 obs[n]={s=s_,d=d_,v=a.velocity*math.cos(a.yaw-v.yaw),w=0,long=a.extra or 0}end end end
+lane,slow=Ch.lane(obs,n,ls,d,v.speed,3,pace,-12.5,12.5,false)end
+ls=Ch.project(line,v.x,v.z,ls,8)lat+=math.clamp(lane-lat,-.5,.5)
+local look_=math.clamp(8+v.speed*.26,12,60)local px,pz=Ch.point(line,ls+look_,lat)local a=D.turn(math.atan2(px-v.x,-(pz-v.z))-v.yaw)
+local target=stop and 0 or math.min(pace,slow,line.top[math.clamp(math.floor((ls+v.speed*.12)/9)+1,1,line.n)])
+local gas=math.clamp((target-v.speed)/6,-1,1)local most=math.min(math.abs(v.speed)*.067,2.01,122*spec.grip/math.max(1,math.abs(v.speed)))
+local steer=math.clamp(2*math.abs(v.speed)*math.sin(a)/math.max(8,look_)/math.max(.05,most),-1,1)
+if stop and math.abs(v.speed)<2 then gas=0 end
+if not stop then if ft<0 then ft+=dt gas=-1 steer=-steer elseif math.abs(v.speed)<3 then ft+=dt if ft>1 then ft=-1.3 end else ft=0 end end
+stick=steer rt=math.max(0,gas)lt=math.max(0,-gas)
+if v.failed or v.crashComplete or v.tumble then v.failed=false v.crashComplete=false v.tumble=nil v.inverted=false v.engine=0 v.temp=0 end
+frames(1,dt,9e9)if math.floor(T*30)%3==0 then local ahead=T-(os.clock()-t0)if ahead>0 then task.wait(math.min(ahead,.2))elseif math.floor(T*30)%15==0 then task.wait()end end
+if street.searching then st.search+=dt end
+if o.trace and T>=(st.tr or 0)then st.tr=T+3 local cp=player:GetAttribute("CarPos")local s_=""for _,k in ipairs(street.cops)do s_..=string.format(" %s d%d v%d w%d%s%s",k.role,k.far or 0,k.v.speed,k.want,k.out and " OUT"or "",k.leave and " LEAVE"or "")end
+local o_=""for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:FindFirstChild("HumanoidRootPart")then o_..=string.format(" %d/%d",(m.HumanoidRootPart.Position-Vector3.new(v.x,v.y,v.z)).Magnitude,m.Humanoid.Health)end end
+report(string.format("  T%d v%d stars %s from %s carpos off %s pinned %s |%s | officers%s",T,v.speed,tostring(player:GetAttribute("Wanted")),tostring(player:GetAttribute("SearchFrom")~=nil),cp and string.format("%d",(cp-Vector3.new(v.x,v.y,v.z)).Magnitude)or "-",tostring(chase.pinned),s_,o_))end
+for _,k in ipairs(street.cops)do if not k.out and not k.dead and k.line then local e,dd=R.near(k.v.x,k.v.z)st.all+=dt if e and dd<=e.curb then st.road+=dt end
+if k.back>0 or math.abs(k.v.speed)<3 and k.want>9 and not k.stop then st.stuck+=dt end
+if k.v.serial>(k.sr or 0)and k.v.hit.kind~="car"then st.walls+=1 end k.sr=k.v.serial
+local dq=math.sqrt((k.v.x-v.x)^2+(k.v.z-v.z)^2)st.min=math.min(st.min,dq)if dq<28 and not st.first then st.first=T end end end
+local m=1e9 for _,k in ipairs(street.cops)do m=math.min(m,(k.v.x-v.x)^2+(k.v.z-v.z)^2)end if m<60^2 then st.near+=dt end
+end
+stick,rt,lt=0,0,0 return st,T
+end
+local loop={{-640,1850},{810,1850},{810,3370},{-1380,3370},{-1380,1100},{-640,1100}}local zig={{-640,1850},{170,1850},{170,2600},{810,2600},{810,1850},{1200,1850},{1200,1100},{810,1100},{170,1100},{-640,1100}}
+local function begin(stars,car)chase.clear()table.clear(chase.stats)player:SetAttribute("Wanted",0)wait_(.7)index=1 for i,m in ipairs(Motors)do if m.id==(car or "kanzo")then index=i end end spawn()place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})v.speed=50 flow.protect=flow.time+2 wait_(.3)H.profile[me].cash=50000 player:SetAttribute("Wanted",stars)tickCost,tickWorst,tickN=0,0,0 end
+local function line_(name,st,T)local s=chase.stats report(string.format("%-14s first %s near %2.0f%% road %5.1f%% stuck %4.1f%% walls %d traffic %d hits %d moved %d search %.0f s | tick %.2f ms worst %.0f | routes %d blocks %d spikes %d",name,st.first and string.format("%.1f",st.first)or "-",st.near/T*100,st.road/math.max(st.all,.01)*100,st.stuck/math.max(st.all,.01)*100,st.walls,s.traffic or 0,s.hits or 0,s.moved or 0,st.search,tickCost/math.max(1,tickN)*1000,tickWorst*1000,s.routes or 0,s.blocks or 0,s.spikes or 0))end
+local sets={slow={60,2},normal={110,2},fast={160,3},zigzag={130,3},five={150,5}}
+for _,n in ipairs({"slow","normal","fast","zigzag","five"})do if not(PART.quick)or PART[n]then local q=sets[n]begin(q[2])local st,T=driveTo(n=="zigzag"and zig or loop,q[1],n=="slow"and 28 or 34)line_(n.." "..q[2].."*",st,T)end end
+begin(2)local busted0=remote("Foot").got and remote("Foot").got.busted or 0
+local st,T=driveTo(loop,100,40,{trace=true,stopAt=13,til=function()return(remote("Foot").got and remote("Foot").got.busted or 0)>busted0 end})line_("stop 2*",st,T)
+do 
+local p=Instance.new("Part")p.Position=Vector3.new(v.x,200,v.z)p.Parent=workspace local y=p.Position.Y task.wait(1)report("physics runs",math.abs(p.Position.Y-y)>1)p:Destroy()
+for q=1,70 do for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:FindFirstChild("HumanoidRootPart")and m.Humanoid.Health>0 then m:PivotTo(CFrame.new(v.x+math.cos(v.yaw)*7,3.3,v.z+math.sin(v.yaw)*7))break end end frames(2)task.wait(.1)if(remote("Foot").got and remote("Foot").got.busted or 0)>busted0 then T=q*.1+13 break end end
+end
+report("arrested",(remote("Foot").got and remote("Foot").got.busted or 0)>busted0,"after",string.format("%.0f s",T-13),"deployed",chase.stats.deployed)wait_(1.5)
+player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false garage=false wait_(.5)
+begin(3)st,T=driveTo(loop,100,30,{trace=true,stopAt=12,til=function()return(chase.stats.deployed or 0)>0 and workspace:FindFirstChild("MidtownPatrol")and#workspace.MidtownPatrol:GetChildren()>2 end})
+local function officers()local n=0 for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")then n+=1 end end return n end local function out()local n=0 for _,k in ipairs(street.cops)do if k.out then n+=1 end end return n end
+report("crew outside",officers(),"cars standing",out())st,T=driveTo(loop,120,13,{trace=true})report("13 s after driving off: officers left",officers(),"cars standing",out(),"cars",#street.cops)
+begin(2)driveTo(loop,100,14)local range_=chase.range chase.range=function()return 0 end street.blind=true v.speed=0 local t0=os.clock()local from,cleared for q=1,460 do frames(3)task.wait(.1)if q%60==0 then local s_=""for _,k in ipairs(street.cops)do s_..=string.format(" %s d%d v%d w%d%s",k.role,k.far or 0,k.v.speed,k.want,k.out and " OUT"or "")end report("  ",q/10,"seconds",player:GetAttribute("Wanted"),street.searching,s_)end if not from and street.searching then from=os.clock()-t0 end if(player:GetAttribute("Wanted")or 0)==0 then cleared=os.clock()-t0 break end end
+report("lost: search begins after",from and string.format("%.0f s",from),"over after",cleared and string.format("%.0f s",cleared),"progress",string.format("%.2f",street.search),"cars left",#street.cops)player:SetAttribute("Wanted",0)wait_(1)
+chase.range=range_ street.blind=nil
+chase.tick=real
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
