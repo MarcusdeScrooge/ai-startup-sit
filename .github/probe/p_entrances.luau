@@ -1,4 +1,4 @@
-local PART={wheels=true}
+local PART={entrances=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3865,23 +3865,28 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("wheels",function()
-index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=true
-local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=12 then break end end
-G.quality=3 flow.quality=3 local seen=0
-for try=1,14 do
-local c=flow.cars[try*37%#flow.cars+1]place({x=c.x+26,y=0,z=c.z+10,yaw=0})v.speed=0 flow.protect=0
-for k=1,8 do frames(8)task.wait(.1)end
-seen=0 local objs=0 for _,a in ipairs(flow.cars)do if a.obj and a.obj.Parent then objs+=1 if a.velocity>5 and(a.x-v.x)^2+(a.z-v.z)^2<200^2 then seen+=1 end end end
-report("try",try,"bodies",objs,"near and moving",seen)if seen>=4 then break end
+guard("entrances",function()
+local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and G.estate)and os.clock()-t0<60 do wait_(.5)end wait_(1)
+player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("OnFoot",true)G.limbo=false
+local function hits(cf,size,own)
+local L={}local reach=size.Magnitude/2
+for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(own or player.Character)and not p:IsDescendantOf(player.Character)and not p:IsA("Terrain")and p.CastShadow~=nil then
+local r=cf:ToObjectSpace(p.CFrame)if r.Position.Magnitude<reach+p.Size.Magnitude/2 then
+local h=p.Size/2 local x=math.abs(r.RightVector.X)*h.X+math.abs(r.UpVector.X)*h.Y+math.abs(r.LookVector.X)*h.Z local y=math.abs(r.RightVector.Y)*h.X+math.abs(r.UpVector.Y)*h.Y+math.abs(r.LookVector.Y)*h.Z local z=math.abs(r.RightVector.Z)*h.X+math.abs(r.UpVector.Z)*h.Y+math.abs(r.LookVector.Z)*h.Z
+if math.abs(r.X)<size.X/2+x and math.abs(r.Y)<size.Y/2+y and math.abs(r.Z)<size.Z/2+z then
+local pr=p.Parent L[#L+1]={string.format("%s/%s %s %.1fx%.1fx%.1f front %.1f x %.0f..%.0f y %.0f..%.0f %s",pr and pr.Name or "?",p.Name,p.Material.Name,p.Size.X,p.Size.Y,p.Size.Z,-(r.Z-z-size.Z/2),r.X-x,r.X+x,r.Y-y+size.Y/2,r.Y+y+size.Y/2,p.CanCollide and "SOLID"or ""),r.Z-z}
+end end end end
+table.sort(L,function(a,b)return a[2]<b[2]end)return L
 end
-local old={}for _,a in ipairs(flow.cars)do if a.obj and(a.x-v.x)^2+(a.z-v.z)^2<200^2 then local L={}for _,p in ipairs(a.obj:GetChildren())do if p:IsA("BasePart")then L[p]=a.obj:GetPivot():ToObjectSpace(p.CFrame)end end old[a]={L=L,at=a.obj:GetPivot().Position,obj=a.obj}end end
-frames(12)local moving,rolled,body,far=0,0,0,0
-for a,o in pairs(old)do if a.obj==o.obj then local d=(a.obj:GetPivot().Position-o.at).Magnitude local turned,other=0,0
-for p,cf in pairs(o.L)do if p.Parent==a.obj then local c=a.obj:GetPivot():ToObjectSpace(p.CFrame)local r=select(2,(cf.Rotation:Inverse()*c.Rotation):ToAxisAngle())if math.abs(r)>.02 then turned+=1 if(c.Position-cf.Position).Magnitude>.6 then far+=1 end end end end
-if d>.5 then moving+=1 if turned>=4 then rolled+=1 else report("does not roll",a.obj:GetAttribute("Kit"),turned)end elseif turned>0 then body+=1 end end end
-local t=os.clock()local n=0 for i=1,200 do n=G.rollWheels(v.x,v.z,1/60)end
-report("street cars moving",moving,"wheels roll on",rolled,"standing but rolling",body,"parts away from their hub",far,"cost ms",string.format("%.3f",(os.clock()-t)*5))
+for _,f in ipairs(R.flats)do
+near((f.door*CFrame.new(0,0,-14)).Position)for _=1,30 do frames(3)task.wait(.08)end
+local own=workspace:FindFirstChild("NYDPortal_"..f.id)
+for _,w in ipairs({{"door",f.door,14},{"gate",module("Estate").gate(f),15}})do
+local L=hits(w[2]*CFrame.new(0,6.5,-5.4),Vector3.new(w[3],11.5,9),own)
+report("ENTRANCE",f.id,w[1],"foreign parts",#L)for i=1,math.min(#L,9)do report("   ",L[i][1])end
+end
+end
+for _,d in ipairs(R.dealers)do report("dealer",d.id)end
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
