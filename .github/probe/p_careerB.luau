@@ -1,4 +1,4 @@
-local PART={careerA=true}
+local PART={careerB=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3807,26 +3807,43 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("careerA",function()
-VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car
-local function now_(what)local s=Q.book()report(what,"| step",s.step,"xp",s.xp,"level",player:GetAttribute("Level"),player:GetAttribute("Title"),"cash",Q.cash(),"letters",#s.log,"last",Q.log(),"unread",K.unread,"goal line",K.test.aim.Visible,"nav",G.life.nav and G.life.nav.name)end
-now_("arrival")local start=Q.cash()
-local want={}local function reached(k,what)local ok=Q.till(function()return Q.book().step>=k end,8)now_((ok and "ok "or "NOT ")..what)if not ok then note("STORY stuck at "..what)end end
-wait_(1)call("CareerNet","phone")K.open()frames(2)report("phone open",K.test.view()~=nil)reached(2,"phone")K.close()
-local go=press("паркинг")or press("Паркинг")if go then go()end reached(3,"lift")
-G.estateNet:FireServer("drive","kanzo")reached(4,"drive out")wait_(1)
-local p=Car.at(R,module("Life"),Car.first.steps[4])Q.car(p+Vector3.new(24,0,0))reached(5,"NIGHT OWL")
-local s=Q.book()local x0,c0,st0=s.xp,Q.cash(),s.step
-PlayersServer.PlayerRemoving:Fire(me)wait_(1)report("left: profile gone",H.profile[me]==nil)
-PlayersServer.PlayerAdded:Fire(me)Q.till(function()return H.profile[me]~=nil end,10)wait_(.5)remote("CareerNet"):FireServer("hello")G.estateNet:FireServer("ready")wait_(3)
-s=Q.book()report("came back: step",st0,"->",s.step,"xp",x0,"->",s.xp,"cash",c0,"->",Q.cash(),"room",player:GetAttribute("InApartment"),"letters",#s.log)if s.step~=st0 or s.xp<x0 or Q.cash()<c0 then note("REJOIN lost progress")end
-p=Car.at(R,module("Life"),Car.first.steps[5])Q.car(p)reached(6,"rolls for Theo")report("answer without the clock",table.find(Q.book().log,"first:5:late")~=nil)
-Q.car(p)wait_(.6)Q.race("race1",1,module("Life").tracks[1].length*2)reached(7,"race")report("won line",table.find(Q.book().log,"first:6:ok")~=nil)
-local w=Car.cards[1]Q.foot(Vector3.new(R.origin+w[2],w[3],w[4]))reached(8,"postcard")report("album",Q.book().cards.c1,"place found",Q.book().finds.river,"weather line",Q.log(),Q.book().log[#Q.book().log-1])
-p=Car.at(R,module("Life"),Car.first.steps[8])Q.foot(p)reached(9,"dealer")
-K.open()frames(2)K.test.page("wish")frames(2)remote("CareerNet"):FireServer("goal","nonsense")wait_(.6)report("nonsense goal",Q.book().goal)remote("CareerNet"):FireServer("goal","ironvale")reached(10,"goal")K.close()
-near(R.flats[1].door.Position)wait_(.3)local e=press("Войти",R.flats[1].title)if e then e()end reached(11,"home")wait_(1)now_("story over")report("money of the story with places, tasks and levels",Q.cash()-start,"titles",Q.book().titles.story,"side open",K.guiding()==false)
-for _,id in ipairs(Q.book().log)do local a,b=Car.line(id)if not a or not b or not Car.who[a]then note("LETTER without text "..id)end end
+guard("careerB",function()
+VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local net_=remote("CareerNet")local Lf=module("Life")
+local pr=H.profile[me]pr.life={radar={},home="studio"}local s=Q.book()report("old save: step",s.step,"xp",s.xp,"level",(Car.level(s.xp)))
+pr.life.career={xp=0/0,step=-4,log=7,run={id="nope",step="x"},prog="?",paid={1},goal={},title=5,finds=false}s=Q.book()report("damaged save: step",s.step,"xp",s.xp,"run",s.run,"goal",s.goal,"prog",#s.prog,"paid",#s.paid)if s.xp~=0 or s.step~=1 or s.run then note("DAMAGED save not mended")end
+s.step=5 net_:FireServer("take","medal")wait_(.7)report("story taken too early",s.run~=nil)net_:FireServer("skip",true)wait_(.7)report("skipped",s.skip)wait_(.5)
+Q.car(Vector3.new(R.origin-640,0,3000))wait_(1.5)s.day=Car.day()local x0,c0=s.xp,Q.cash()
+local bad={0/0,1/0,-5,"x",{},true,1e99,false}for i=1,100 do for _,op in ipairs({"chain","goal","title","take","drop","skip","hello","phone","give",5,{}})do net_:FireServer(op,bad[i%#bad+1],bad[(i+3)%#bad+1])end if i%10==0 then wait_(.2)end end
+for i=1,100 do net_:FireServer("chain",1e9,1e9)footRemote:FireServer("earn",4000)if i%10==0 then wait_(.3)end end wait_(1)
+report("nonsense: xp gained",s.xp-x0,"cash gained",Q.cash()-c0,"title",s.title,"goal",s.goal,"skip",s.skip)if s.xp-x0>60 or Q.cash()-c0>400 then note("CHEAT pays")end s.skip=true
+local dn for k=0,4 do if Car.tasks(k)[1].kind=="near"then dn=k+20000-20000%5 end end if Car.tasks(dn)[1].kind~="near"then for k=dn,dn+5 do if Car.tasks(k)[1].kind=="near"then dn=k end end end Car.day=function()return dn end
+index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=false wait_(.6)x0=s.xp local r0=score
+for n=1,460 do v.speed=110 v.yaw=0 v.travel=0 v.slide=n<200 and .6 or 0 v.x=R.origin-640+4.6 flow.protect=flow.time+3 if n%50==0 and n<260 then K.near()end render(1/30)if n%10==0 then task.wait(.32)end if n==150 then local a,b,_,f=K.line()report("chain shows",a,b,f and string.format("%.2f",f))end if n==385 then report("chain banked",K.line())end end
+flow.enabled=true wait_(1)report("chain: xp",s.xp-x0,"best",s.stats.chain,"points",math.floor(score-r0),"near today",s.prog[1])
+place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0 for n=1,60 do if n==2 or n==4 or n==6 then K.near()end if n<3 then v.speed=105 end render(1/30)end report("after a real crash, serial",v.serial,K.line())command("reset")frames(4)
+s.finds.stage=1 player:SetAttribute("Wanted",0)
+for _,m in ipairs(Car.side)do
+local at=Car.stand(R,Lf,m.at).Position local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}local fl=workspace:Raycast(at+Vector3.new(0,5,0),Vector3.new(0,-12,0),rs)
+Q.foot(at+Vector3.new(3,0,0))wait_(.8)local text=K.offer(at.X+3,at.Z,3,v)local actor=false for _,q in ipairs(K.test.cast)do if q.story and q.story.id==m.id then actor=q.model~=nil end end
+net_:FireServer("take",m.id)Q.till(function()return s.run~=nil end,3)
+if not s.run then note("STORY not taken "..m.id)else
+local c1,x1=Q.cash(),s.xp
+for k,step in ipairs(m.steps)do
+local to=Car.at(R,Lf,step)
+if step.kind=="go"then
+if step.hours then workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)Q.foot(to)wait_(1.5)report("   at noon",s.run and s.run.step)workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-6*60)end
+if step.car then Q.car(to)wait_(1.5)report("   wrong car: still on",s.run and s.run.step)pr.life.car=step.car end
+if step.foot then Q.foot(to)else Q.car(to)end
+elseif step.event=="race"then Q.car(to)wait_(.6)Q.race(step.id,2,Lf.tracks[3].length)report("   second place: still on",s.run and s.run.step)wait_(6)Q.car(to)wait_(.4)Q.race(step.id,1,Lf.tracks[3].length)
+elseif step.event=="radar"then Q.car(to)wait_(.8)G.lifeNet:FireServer("radar",step.id,180)wait_(.6)report("   too slow: still on",s.run and s.run.step)G.lifeNet:FireServer("radar",step.id,214)
+elseif step.event=="fish"then Q.foot(to)wait_(.8)for q=1,step.need do local bite=false local cn=G.lifeNet.OnClientEvent:Connect(function(op)if op=="bite"then bite=true end end)G.lifeNet:FireServer("cast",step.spot)Q.till(function()return bite end,10)cn:Disconnect()G.lifeNet:FireServer("hook")wait_(2.2)end end
+Q.till(function()return not s.run or s.run.step>k end,5)
+end
+report("story",m.id,s.side[m.id]and "done"or "NOT DONE","offer",text,"person",actor,"floor",fl and string.format("%.1f %s",fl.Position.Y,fl.Instance.Name),"cash",Q.cash()-c1,"xp",s.xp-x1,"last",Q.log())
+if not s.side[m.id]then note("STORY not finished "..m.id)s.run=nil end
+end
+end
+report("title of the city",s.titles.city,"theo",s.titles.theo,"level",player:GetAttribute("Level"))
 end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
