@@ -842,5 +842,45 @@
  "models/r57b_hai_v3.glb": {
   "assetId": "115578796746613",
   "type": "Model"
+ },
+ "models/r57c_civic_v3.glb": {
+  "assetId": "108067302126224",
+  "type": "Model"
+ },
+ "models/r57c_coupe_v3.glb": {
+  "assetId": "100123308534243",
+  "type": "Model"
+ },
+ "models/r57c_gclass_v3.glb": {
+  "assetId": "87275602483415",
+  "type": "Model"
+ },
+ "models/r57c_hai_v3.glb": {
+  "assetId": "101401201534196",
+  "type": "Model"
+ },
+ "models/r57c_kaveria_v3.glb": {
+  "assetId": "84464963170458",
+  "type": "Model"
+ },
+ "models/r57c_maywald_v3.glb": {
+  "assetId": "71556480647717",
+  "type": "Model"
+ },
+ "models/r57c_sonder_v3.glb": {
+  "assetId": "132362021557102",
+  "type": "Model"
+ },
+ "models/r57c_suprema_v3.glb": {
+  "assetId": "97164704707932",
+  "type": "Model"
+ },
+ "models/r57c_torvane_v3.glb": {
+  "assetId": "118600823452527",
+  "type": "Model"
+ },
+ "models/r57c_vantor_v3.glb": {
+  "assetId": "74693644860948",
+  "type": "Model"
  }
 }
