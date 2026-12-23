@@ -896,7 +896,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R55c" versionTag.Parent=hud
+versionTag.Text="NYD R56" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -967,6 +967,7 @@ end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(G.placeExit) pcall(G.placeCash) end)
 local function setFoot(on)
     if street.on==on then return end
+    if G.rise and G.rise.playing then G.rise.stop() end
     if G.photo and G.photo.active then G.photo.close() end -- while street.on still says how the picture began, else street.menu stays on
     street.on=on
     if on and rig then rig:camera(false) end -- from the cockpit view: the parked car gets its glass and seats back
@@ -1448,6 +1449,10 @@ local function render(delta)
         if G.photo.active then G.photoFrame(math.min(delta,.06)) return end
         G.photo.door()
     end
+    if G.rise then
+        if G.rise.playing then G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
+        G.rise.tick()
+    end
     if G.life then G.life.tick(math.min(delta,.1)) end
     if G.moments and not garage then
         local x,z,yaw=v.x,v.z,v.yaw
@@ -1696,25 +1701,27 @@ pcall(function()
 end)
 pcall(function() G.shine=module("Shine").new(G,R) end)
 -- R55: photo mode (module Photo) and the small moments of the city (module Moments)
+function G.freeze(on) -- the player looks on: no steering, no walking (photo mode, the flight to a new home)
+    stick,rt,lt,drag=0,0,0,nil table.clear(down)
+    if street.on then
+        if on then street.clearInput() end
+        street.menu=on
+        if controlsRef then if on then controlsRef:Disable() else controlsRef:Enable() end end
+        local _,_,h=character()
+        if not on and not street.scripted then camera.CameraType=Enum.CameraType.Custom if h then camera.CameraSubject=h end end
+    elseif on then if rig then rig:camera(false) end -- the whole car, also from the cockpit view
+    else flow.protect=flow.time+1.6 setMode() end
+end
 G.photo=module("Photo").new({G=G,R=R,ui=ui,player=player,input=input,street=street,light=light,vehicles=vehicles,character=character,cash=cashLabel,exit=exitButton,prefs=prefs,
     now=function() return now end,state=function() return v,garage,visiting,trial end,frame=function() return rig and rig.bodyCF end,
     inset=function(o) local g=o:FindFirstAncestorOfClass("ScreenGui") if not g or g.IgnoreGuiInset then return 0 end local y=0 pcall(function() y=game:GetService("GuiService"):GetGuiInset().Y end) return type(y)=="number" and y or 0 end,
     marks=function() local f=workspace:FindFirstChild("NYDWay",true) local out={} for _,p in ipairs(f and f:GetChildren() or {}) do if p:IsA("BasePart") then out[#out+1]=p end end return out end,
-    freeze=function(on)
-        stick,rt,lt,drag=0,0,0,nil table.clear(down)
-        if street.on then
-            if on then street.clearInput() end
-            street.menu=on
-            if controlsRef then if on then controlsRef:Disable() else controlsRef:Enable() end end
-            local _,_,h=character()
-            if not on and not street.scripted then camera.CameraType=Enum.CameraType.Custom if h then camera.CameraSubject=h end end
-        elseif on then if rig then rig:camera(false) end -- the whole car, also from the cockpit view
-        else flow.protect=flow.time+1.6 setMode() end
-    end})
+    freeze=G.freeze})
 function G.photoFrame(dt) -- the city goes on around the player who takes pictures
     now=now+dt
     local here=v
     if street.on then local _,hrp=character() if hrp then here=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end end
+    if G.rise and G.rise.at then here=setmetatable({x=G.rise.at.X,z=G.rise.at.Z,speed=0},{__index=v}) end
     crowds(here,dt,true)
     flow.footMode=true flow.realCar=v
     flow:update(here,dt,false,D,index,palette[paint])
@@ -1729,6 +1736,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     pcall(mix.tick,mix,spec,v,dt,false,true)
     mix.away=nil
 end
+do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
 G.moments=module("Moments").new({G=G,R=R,player=player,ui=ui,light=light,mix=mix,bank="rbxassetid://126947639420129",now=function() return now end,
     calm=function() return (player:GetAttribute("Wanted") or 0)==0 and not trial.active and not (G.life and G.life.race) end})
 -- R55: quiet entrances (module Prompts): the prompt card, the thin ring at a door, the light over the goal, lamps at night.
@@ -1771,7 +1779,7 @@ task.spawn(function()
     local remote=root:WaitForChild("CareerNet",40)
     if not remote then warn("[NYD] career: no connection") return end
     local ok,err=pcall(function()
-        module("Phone").client({G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,Peds=Peds,flow=flow,mix=mix,net=remote,character=character,palette=palette,
+        module("Phone").client({G=G,Rise=module("Rise"),R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,Peds=Peds,flow=flow,mix=mix,net=remote,character=character,palette=palette,
             now=function() return now end,state=function() return garage,visiting end})
     end)
     if not ok then warn("[NYD] phone: "..tostring(err)) end

@@ -203,7 +203,7 @@ function Phone.client(c)
         K.close()
     end
     -- ===================================================================== the phone itself
-    local view,page,sub=nil,"today",{stories="letters",album="places"}
+    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes"}
     local draw
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list)
@@ -225,6 +225,7 @@ function Phone.client(c)
         local y=88
         local g=box(p,0,y,w,62,panel,0,16)
         local name,price,kind if st.goal then name,price,kind=wish(st.goal) end
+        if not name and c.Rise then local up=c.Rise.next(R,player) if up then name,price,kind=up.title,up.price,"СЛЕДУЮЩИЙ ДОМ" end end
         if name and price>0 then
             local k=math.clamp((player:GetAttribute("Cash") or 0)/price,0,1)
             text(g,14,8,w-150,16,k>=1 and "МОЖНО ПОКУПАТЬ" or "КОПИМ НА  •  "..kind,11,k>=1 and mint or amber,left,heavy)
@@ -368,7 +369,41 @@ function Phone.client(c)
             end
         end
     end
+    -- R56: the ladder of homes, the top of the city first
+    local Rise=c.Rise
+    local function ladder(p,w,h)
+        local L=Rise.ladder(R)
+        local mine=Rise.rung(R,player)
+        local up=L[mine+1]
+        local have=player:GetAttribute("Cash") or 0
+        local top=box(p,0,44,w,58,panel,0,16)
+        text(top,14,7,w-28,18,"ОТ СТУДИИ ДО ПЕНТХАУСА",11,amber,left,heavy) text(top,14,7,w-28,18,"ступень "..mine.." из "..#L,12,dim,right)
+        if up then
+            text(top,14,24,w-28,18,(have>=up.price and "Можно переезжать: " or "До следующего дома: ")..(have>=up.price and up.title or cash(up.price-have)),14,have>=up.price and mint or paper)
+            bar(top,14,46,w-28,6,math.clamp(have/up.price,0,1),have>=up.price and mint or amber)
+        else text(top,14,27,w-28,20,"Вы на самом верху. Весь город внизу.",14,mint) end
+        local live={} for _,q in ipairs(Players:GetPlayers()) do if q~=player then local id=q:GetAttribute("Home") if id then live[id]=live[id] or {} table.insert(live[id],q.DisplayName) end end end
+        local home=player:GetAttribute("Home") or "studio"
+        local s=scroll(p,0,110,w,h-110,#L*62)
+        for i=#L,1,-1 do
+            local f=L[i] local ok=Rise.has(player,f.id) local here=home==f.id
+            local r=box(s,0,(#L-i)*62,w-12,56,here and 0x3A2C18 or ok and 0x1B2A2B or i==mine+1 and 0x232C38 or panel,0,14)
+            local dotc=box(r,12,12,32,32,ok and mint or i==mine+1 and amber or line,0,99) text(dotc,0,0,32,32,tostring(i),14,(ok or i==mine+1) and ink or dim,mid,heavy)
+            local wide=w-(tall and 160 or 190)
+            text(r,56,8,wide-56,20,f.title,tall and 13 or 15,(ok or i==mine+1) and paper or dim,left,heavy)
+            local names=live[f.id]
+            text(r,56,30,wide-56,17,(here and "Вы живёте здесь" or ok and "Ваш дом" or cash(f.price))..(names and "   •   сосед: "..names[1]..(#names>1 and " и ещё "..#names-1 or "") or ""),12,here and amber or ok and mint or dim)
+            button(r,w-(tall and 114 or 124),8,tall and 92 or 102,40,ok and f.price>0 and "ВИД" or "ПУТЬ",12,i==mine+1 and amber or line,i==mine+1 and ink or paper,function()
+                if ok and f.price>0 and street.on and not inside() then K.close() if G.rise then G.rise.play(f) end return end
+                K.route(f.door.Position,f.title)
+            end)
+        end
+        s.CanvasPosition=Vector2.new(0,math.max(0,(#L-mine-2)*62))
+    end
     function pages.levels(p,w,h)
+        tabs(p,w,"levels",{{"homes","МОИ ДОМА"},{"titles","УРОВЕНЬ И ТИТУЛЫ"}})
+        if sub.levels=="homes" and Rise then ladder(p,w,h) return end
+        p=box(p,0,46,w,h-46,ink,1) h-=46
         local n=Career.level(st.xp)
         header(p,w,"ВАШ ПУТЬ","уровень "..n.." из "..Career.MAX)
         local s_=st.stats

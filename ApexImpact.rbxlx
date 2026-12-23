@@ -8230,7 +8230,7 @@ function Phone.client(c)
         K.close()
     end
     -- ===================================================================== the phone itself
-    local view,page,sub=nil,"today",{stories="letters",album="places"}
+    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes"}
     local draw
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list)
@@ -8252,6 +8252,7 @@ function Phone.client(c)
         local y=88
         local g=box(p,0,y,w,62,panel,0,16)
         local name,price,kind if st.goal then name,price,kind=wish(st.goal) end
+        if not name and c.Rise then local up=c.Rise.next(R,player) if up then name,price,kind=up.title,up.price,"СЛЕДУЮЩИЙ ДОМ" end end
         if name and price>0 then
             local k=math.clamp((player:GetAttribute("Cash") or 0)/price,0,1)
             text(g,14,8,w-150,16,k>=1 and "МОЖНО ПОКУПАТЬ" or "КОПИМ НА  •  "..kind,11,k>=1 and mint or amber,left,heavy)
@@ -8395,7 +8396,41 @@ function Phone.client(c)
             end
         end
     end
+    -- R56: the ladder of homes, the top of the city first
+    local Rise=c.Rise
+    local function ladder(p,w,h)
+        local L=Rise.ladder(R)
+        local mine=Rise.rung(R,player)
+        local up=L[mine+1]
+        local have=player:GetAttribute("Cash") or 0
+        local top=box(p,0,44,w,58,panel,0,16)
+        text(top,14,7,w-28,18,"ОТ СТУДИИ ДО ПЕНТХАУСА",11,amber,left,heavy) text(top,14,7,w-28,18,"ступень "..mine.." из "..#L,12,dim,right)
+        if up then
+            text(top,14,24,w-28,18,(have>=up.price and "Можно переезжать: " or "До следующего дома: ")..(have>=up.price and up.title or cash(up.price-have)),14,have>=up.price and mint or paper)
+            bar(top,14,46,w-28,6,math.clamp(have/up.price,0,1),have>=up.price and mint or amber)
+        else text(top,14,27,w-28,20,"Вы на самом верху. Весь город внизу.",14,mint) end
+        local live={} for _,q in ipairs(Players:GetPlayers()) do if q~=player then local id=q:GetAttribute("Home") if id then live[id]=live[id] or {} table.insert(live[id],q.DisplayName) end end end
+        local home=player:GetAttribute("Home") or "studio"
+        local s=scroll(p,0,110,w,h-110,#L*62)
+        for i=#L,1,-1 do
+            local f=L[i] local ok=Rise.has(player,f.id) local here=home==f.id
+            local r=box(s,0,(#L-i)*62,w-12,56,here and 0x3A2C18 or ok and 0x1B2A2B or i==mine+1 and 0x232C38 or panel,0,14)
+            local dotc=box(r,12,12,32,32,ok and mint or i==mine+1 and amber or line,0,99) text(dotc,0,0,32,32,tostring(i),14,(ok or i==mine+1) and ink or dim,mid,heavy)
+            local wide=w-(tall and 160 or 190)
+            text(r,56,8,wide-56,20,f.title,tall and 13 or 15,(ok or i==mine+1) and paper or dim,left,heavy)
+            local names=live[f.id]
+            text(r,56,30,wide-56,17,(here and "Вы живёте здесь" or ok and "Ваш дом" or cash(f.price))..(names and "   •   сосед: "..names[1]..(#names>1 and " и ещё "..#names-1 or "") or ""),12,here and amber or ok and mint or dim)
+            button(r,w-(tall and 114 or 124),8,tall and 92 or 102,40,ok and f.price>0 and "ВИД" or "ПУТЬ",12,i==mine+1 and amber or line,i==mine+1 and ink or paper,function()
+                if ok and f.price>0 and street.on and not inside() then K.close() if G.rise then G.rise.play(f) end return end
+                K.route(f.door.Position,f.title)
+            end)
+        end
+        s.CanvasPosition=Vector2.new(0,math.max(0,(#L-mine-2)*62))
+    end
     function pages.levels(p,w,h)
+        tabs(p,w,"levels",{{"homes","МОИ ДОМА"},{"titles","УРОВЕНЬ И ТИТУЛЫ"}})
+        if sub.levels=="homes" and Rise then ladder(p,w,h) return end
+        p=box(p,0,46,w,h-46,ink,1) h-=46
         local n=Career.level(st.xp)
         header(p,w,"ВАШ ПУТЬ","уровень "..n.." из "..Career.MAX)
         local s_=st.stats
@@ -9954,6 +9989,224 @@ return Water
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Rise">
+        <Properties>
+          <string name="Name">Rise</string>
+          <ProtectedString name="Source"><![CDATA[-- R56: "from the studio to the penthouse". The homes of the city are rungs of one ladder. This client module shows the climb:
+-- the flight up the facade when somebody moves into a new home, fireworks over that house for the whole city, and the wall of
+-- fame on Times Square with those who live highest. What a player owns is decided and saved by the server as before; everything
+-- here is read from the attributes the server puts on the players (Owned, Home, LastCar, Level, Title).
+local Rise={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local clamp,sin,cos,pi=math.clamp,math.sin,math.cos,math.pi
+local function money(n) return "$"..(tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) end
+Rise.money=money
+function Rise.ladder(R) -- the homes from the cheapest to the dearest
+    if Rise.list then return Rise.list end
+    local t={} for _,f in ipairs(R.flats) do t[#t+1]=f end
+    table.sort(t,function(a,b) return a.price<b.price end)
+    for i,f in ipairs(t) do t[f.id]=i end
+    Rise.list=t
+    return t
+end
+function Rise.has(p,id) return id=="studio" or string.find(p:GetAttribute("Owned") or "",'"'..id..'"',1,true)~=nil end
+function Rise.rung(R,p) -- the highest home he owns: number on the ladder
+    local L=Rise.ladder(R)
+    for i=#L,1,-1 do if Rise.has(p,L[i].id) then return i end end
+    return 1
+end
+function Rise.next(R,p) -- the next home above the highest one
+    return Rise.ladder(R)[Rise.rung(R,p)+1]
+end
+Rise.special={hudson={gap=18,pan=-pi/2}} -- a twin tower stands opposite: closer to the wall, and the view goes to the river
+-- Camera of the flight: k runs 0..1. Up along the facade, then a turn to the view that now belongs to him.
+function Rise.path(f,k)
+    if f.house then
+        local d=f.door
+        local s=k*k*(3-2*k)
+        local at=(d*C(18*sin(s*pi),9+66*s,-42+34*s)).Position
+        local to=(d*C(0,6+14*s,40+230*s)).Position
+        return CFrame.lookAt(at,to)
+    end
+    local m=f.mid
+    local base=C(m.Position.X,0,m.Position.Z)*f.door.Rotation -- the side of the street
+    local own=Rise.special[f.id] or {}
+    local out=-math.max(f.bd/2,math.abs(base:PointToObjectSpace(f.door.Position).Z))-(own.gap or 34) -- in front of the widest part, the base
+    local top=f.y+9
+    if k<.62 then
+        local q=k/.62 q=q*q*(3-2*q)
+        local y=7+(top-7)*q
+        local at=(base*C(13*(1-q),y,out)).Position
+        return CFrame.lookAt(at,(base*C(0,math.min(top+4,y+18*(1-q)+4),-f.bd/2)).Position)
+    end
+    local q=(k-.62)/.38 local s=q*q*(3-2*q)
+    local at=(base*C(0,top+2*s,out-3*s)).Position
+    local from=CFrame.lookAt(at,(base*C(0,top+4,-f.bd/2)).Position)
+    return C(at)*from.Rotation*A(0,(own.pan or pi)*s,0)*A(-.06*s,0,0)
+end
+function Rise.client(c)
+    local G,R,player,street,mix=c.G,c.R,c.player,c.street,c.mix
+    local Players=game:GetService("Players")
+    local camera=workspace.CurrentCamera
+    local L=Rise.ladder(R)
+    local K={playing=false}
+    local amber,paper,mint=Color3.fromRGB(254,172,69),Color3.fromRGB(245,250,252),Color3.fromRGB(116,226,152)
+    -- ================================================================= the flight
+    local gui=Instance.new("ScreenGui") gui.Name="NYDRise" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=60 gui.Enabled=false gui.Parent=player:WaitForChild("PlayerGui")
+    local function label(y,h,font,color)
+        local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.AnchorPoint=Vector2.new(.5,.5) t.Position=UDim2.fromScale(.5,y) t.Size=UDim2.fromScale(.9,h) t.Font=font t.TextScaled=true
+        t.TextColor3=color t.TextStrokeTransparency=.75 t.TextTransparency=1 t.Text="" t.Parent=gui
+        local m=Instance.new("UITextSizeConstraint") m.MaxTextSize=62 m.Parent=t
+        return t
+    end
+    local function band(top)
+        local b=Instance.new("Frame") b.BorderSizePixel=0 b.BackgroundColor3=Color3.new(0,0,0) b.AnchorPoint=Vector2.new(0,top and 0 or 1) b.Position=UDim2.fromScale(0,top and 0 or 1) b.Size=UDim2.fromScale(1,0) b.Parent=gui
+        return b
+    end
+    local b1,b2=band(true),band(false)
+    local small,big,next_=label(.70,.038,Enum.Font.GothamBold,amber),label(.765,.085,Enum.Font.Bodoni,paper),label(.835,.034,Enum.Font.GothamMedium,paper)
+    local black=Instance.new("Frame") black.BorderSizePixel=0 black.BackgroundColor3=Color3.new(0,0,0) black.Size=UDim2.fromScale(1,1) black.BackgroundTransparency=1 black.ZIndex=5 black.Parent=gui
+    local tap=Instance.new("TextButton") tap.BackgroundTransparency=1 tap.Text="" tap.Size=UDim2.fromScale(1,1) tap.ZIndex=6 tap.Parent=gui
+    local hidden,run={},nil
+    local LEN=10.5
+    local function stop()
+        if not run then return end
+        run=nil K.playing=false K.at=nil gui.Enabled=false
+        for _,g in ipairs(hidden) do if g.Parent then g.Enabled=true end end table.clear(hidden)
+        camera.FieldOfView=70
+        c.freeze(false) street.menu=false
+    end
+    K.stop=stop
+    function K.play(f,mine) -- mine: he has just bought it
+        if run or not street.on or street.menu or G.photo and G.photo.active or player:GetAttribute("InApartment") or player:GetAttribute("InParking") or player:GetAttribute("InStore") then return false end
+        if (player:GetAttribute("Wanted") or 0)>0 or G.life and G.life.race then return false end
+        local i=L[f.id]
+        run={f=f,t=0,mine=mine} K.playing=true K.at=f.door.Position
+        c.freeze(true) street.menu=true
+        for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end
+        small.Text="СТУПЕНЬ "..i.." ИЗ "..#L..(mine and "   •   ВЫ ПЕРЕЕХАЛИ" or "") big.Text=f.title
+        local up=L[i+1]
+        next_.Text=up and "Выше только "..up.title..(i+1==#L and "" or " и вершина").."   •   "..money(up.price) or "Выше некуда. Город под вами."
+        black.BackgroundTransparency=0 gui.Enabled=true
+        camera.CameraType=Enum.CameraType.Scriptable
+        return true
+    end
+    tap.Activated:Connect(function() if run and run.t>1.2 then stop() end end)
+    function K.frame(dt)
+        local s=run
+        if not s then return end
+        s.t+=dt
+        if not street.on or s.t>LEN then stop() return end
+        local k=clamp((s.t-.7)/(LEN-1.9),0,1)
+        camera.CameraType=Enum.CameraType.Scriptable
+        camera.CFrame=Rise.path(s.f,k) camera.Focus=camera.CFrame*C(0,0,-30) camera.FieldOfView=66
+        black.BackgroundTransparency=s.t<1 and clamp((s.t-.35)/.65,0,1) or s.t>LEN-.5 and 1-(s.t-LEN+.5)/.5 or 1
+        local h=.09*clamp(s.t/.8,0,1) b1.Size=UDim2.fromScale(1,h) b2.Size=UDim2.fromScale(1,h)
+        for n,t in ipairs({small,big,next_}) do t.TextTransparency=1-clamp((s.t-LEN*.5-n*.35)/.5,0,1) end
+        if s.mine and not s.rang and s.t>LEN*.5 then s.rang=true mix:chime() end
+    end
+    -- ================================================================= fireworks over the house, seen by the whole city
+    local tints={0xFFD27A,0xFF7A6B,0x8FE0C0,0x9FC8FF,0xFFFFFF}
+    function K.salute(f)
+        if G.effects==false then return end
+        local p=Instance.new("Part") p.Name="NYDSalute" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=V(1,1,1) p.CFrame=C(f.mid.Position.X,f.y+(f.house and 60 or 120),f.mid.Position.Z) p.Parent=workspace
+        task.spawn(function()
+            for i=1,12 do
+                local a=Instance.new("Attachment") a.Position=V(sin(i*2.4)*46,((i*37)%50)-10,cos(i*2.4)*46) a.Parent=p
+                local e=Instance.new("ParticleEmitter") e.Enabled=false e.Texture="rbxasset://textures/particles/sparkles_main.dds" e.LightEmission=1 e.LightInfluence=0
+                local h=tints[i%#tints+1] e.Color=ColorSequence.new(Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256))
+                e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,3.4),NumberSequenceKeypoint.new(1,0)}) e.Lifetime=NumberRange.new(1.3,2.1) e.Speed=NumberRange.new(38,56) e.SpreadAngle=Vector2.new(180,180) e.Drag=1.6 e.Acceleration=V(0,-14,0) e.Parent=a
+                e:Emit((G.quality or 2)>=3 and 90 or 45)
+                task.wait(.55+(i%3)*.2)
+            end
+            task.wait(2.5) p:Destroy()
+        end)
+    end
+    -- who moved: the first look at each player only remembers what he has
+    local known={}
+    local function look(p)
+        local now={} for _,f in ipairs(L) do if f.price>0 and Rise.has(p,f.id) then now[f.id]=true end end
+        local before=known[p] known[p]=now
+        if not before or p:GetAttribute("Owned")==nil then return end
+        for _,f in ipairs(L) do if now[f.id] and not before[f.id] then
+            if p==player then K.want={f=f,at=os.clock()+1.6} end
+            K.salute(f) K.dirty=true
+            break
+        end end
+    end
+    local function everybody() local t={player} for _,p in ipairs(Players:GetPlayers()) do if p~=player then t[#t+1]=p end end return t end
+    local state={}
+    local function watch() -- once a second: who came, who left, who changed something
+        local here={}
+        for _,p in ipairs(everybody()) do
+            here[p]=true
+            local o=p:GetAttribute("Owned")
+            local key=tostring(o)..tostring(p:GetAttribute("Home"))..tostring(p:GetAttribute("LastCar"))..tostring(p:GetAttribute("Level"))
+            if state[p]~=key then state[p]=key K.dirty=true if o~=nil then look(p) end end
+        end
+        for p in pairs(state) do if not here[p] then state[p]=nil known[p]=nil K.dirty=true end end
+    end
+    -- ================================================================= the wall of fame on Times Square
+    function K.best() -- the highest first; equal homes by level
+        local t={} for _,p in ipairs(everybody()) do if p:GetAttribute("Owned")~=nil then t[#t+1]={p=p,i=Rise.rung(R,p),n=p:GetAttribute("Level") or 1} end end
+        table.sort(t,function(a,b) if a.i~=b.i then return a.i>b.i end if a.n~=b.n then return a.n>b.n end return a.p.UserId<b.p.UserId end)
+        return t
+    end
+    local function carName(id) for _,m in ipairs(c.Motors) do if m.id==id then return (m.title or m.name).." "..(m.series or "") end end return "" end
+    local walls={}
+    local function wall(gui_)
+        local f=Instance.new("Frame") f.Name="NYDFame" f.BorderSizePixel=0 f.Size=UDim2.fromScale(1,1) f.ZIndex=10 f.BackgroundColor3=Color3.fromRGB(12,14,20) f.Parent=gui_
+        local g=Instance.new("UIGradient") g.Rotation=25 g.Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,120,90)) g.Parent=f
+        local face=Instance.new("ImageLabel") face.BorderSizePixel=0 face.ZIndex=11 face.BackgroundColor3=Color3.fromRGB(34,30,26) face.Position=UDim2.fromScale(.03,.08) face.Size=UDim2.fromScale(.36,.84) face.ScaleType=Enum.ScaleType.Crop face.Parent=f
+        local function t(y,h,font,color)
+            local q=Instance.new("TextLabel") q.BackgroundTransparency=1 q.ZIndex=11 q.Position=UDim2.fromScale(.42,y) q.Size=UDim2.fromScale(.55,h) q.Font=font q.TextColor3=color q.TextScaled=true q.TextXAlignment=Enum.TextXAlignment.Left q.Text="" q.Parent=f
+            return q
+        end
+        local bar=Instance.new("Frame") bar.BorderSizePixel=0 bar.ZIndex=12 bar.BackgroundColor3=amber bar.Size=UDim2.fromScale(1,.02) bar.Parent=f
+        return {f=f,face=face,a=t(.09,.13,Enum.Font.GothamBold,amber),name=t(.24,.26,Enum.Font.GothamBlack,paper),home=t(.53,.17,Enum.Font.Bodoni,Color3.fromRGB(255,214,140)),car=t(.75,.13,Enum.Font.GothamMedium,paper)}
+    end
+    function K.walls() -- Midtown hands over its boards (G.fame); three of them belong to the residents
+        for i,b in ipairs(G.fame or {}) do if not walls[i] then walls[i]=wall(b) K.dirty=true end end
+        return walls
+    end
+    local shown,turn,checked=0,0,0
+    local function draw()
+        K.walls()
+        local t=K.best()
+        for i,w in ipairs(walls) do
+            local q=t[(i-1+turn)%math.max(1,math.min(3,#t))+1]
+            w.f.Visible=q~=nil
+            if q then
+                local place=table.find(t,q)
+                w.a.Text=place==1 and "ВЫШЕ ВСЕХ В ГОРОДЕ" or "НА "..place.."-М МЕСТЕ"
+                w.name.Text=q.p.DisplayName w.home.Text=L[q.i].title
+                w.car.Text=carName(q.p:GetAttribute("LastCar") or "kanzo")
+                local pic="rbxthumb://type=AvatarBust&id="..math.max(1,q.p.UserId).."&w=420&h=420"
+                if w.pic~=pic then w.pic=pic w.face.Image=pic end
+            end
+        end
+    end
+    function K.tick()
+        local now=os.clock()
+        if K.want and not run and now>K.want.at then
+            local f=K.want.f
+            if K.play(f,true) or now>K.want.at+25 then K.want=nil end
+        end
+        if now<checked then return end
+        checked=now+1
+        watch()
+        if K.dirty or now-shown>9 then
+            if not K.dirty then turn+=1 end
+            K.dirty=false shown=now draw()
+        end
+    end
+    K.test={run=function() return run end,walls=walls,hidden=hidden,look=look,known=known}
+    return K
+end
+return Rise
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -10361,7 +10614,7 @@ flat("hudson","hudson","HUDSON RIVER TOWER",280000,-2370,4064,0,146,118,640,at(-
 flat("park432","park432","PARK 432",350000,1420,663,0,98,98,914,at(1420,611.6,0),{look="white"})
 flat("chrysler","chrysler","CHROME SPIRE",420000,1640,3024,0,92.36,74.8,450,at(1640,2960,0),{gate=at(1719.6,3024,3),look="dark"})
 flat("empire","empire","EMPIRE RESIDENCE",600000,-71,4010,0,135,109,596,at(-71,3918.8,0),{wing=true,gate=at(41.6,4010,3),look="oak"})
-flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,at(-985,178.8,0),{wing=true,gate=at(-985,320,2),look="white"})
+flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,at(-1016,320,2),{wing=true,gate=at(-950,320,2),look="white"})
 -- Rooms that live inside other buildings: x0,y0,z0,x1,y1,z1. Walls (server) and towers (client) leave them open.
 R.hollows={{-10287-23,38,1164-15,-10287+23,55,1164+15}}
 for _,f in ipairs(R.flats) do
@@ -18153,6 +18406,7 @@ function NY.build(G,R,folder,progress)
                     local span=full and width-1 or width-34
                     local board=G.sign(P(folder,ad*C(full and 0 or 16,0,-.72),span,height-1,.38,bg,steel),"",white,nil,math.floor(150*span/height))
                     billboard(board,key)
+                    if abs(k)==1 and full and j<3 then G.fame=G.fame or {} G.fame[#G.fame+1]=board.Parent end -- R56: the residents' wall of fame (module Rise)
                     if not full then
                         local pivot=ad*C(16-width/2,0,-1.03)
                         if mode==1 then
@@ -25170,7 +25424,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R55c" versionTag.Parent=hud
+versionTag.Text="NYD R56" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -25241,6 +25495,7 @@ end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(G.placeExit) pcall(G.placeCash) end)
 local function setFoot(on)
     if street.on==on then return end
+    if G.rise and G.rise.playing then G.rise.stop() end
     if G.photo and G.photo.active then G.photo.close() end -- while street.on still says how the picture began, else street.menu stays on
     street.on=on
     if on and rig then rig:camera(false) end -- from the cockpit view: the parked car gets its glass and seats back
@@ -25722,6 +25977,10 @@ local function render(delta)
         if G.photo.active then G.photoFrame(math.min(delta,.06)) return end
         G.photo.door()
     end
+    if G.rise then
+        if G.rise.playing then G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
+        G.rise.tick()
+    end
     if G.life then G.life.tick(math.min(delta,.1)) end
     if G.moments and not garage then
         local x,z,yaw=v.x,v.z,v.yaw
@@ -25970,25 +26229,27 @@ pcall(function()
 end)
 pcall(function() G.shine=module("Shine").new(G,R) end)
 -- R55: photo mode (module Photo) and the small moments of the city (module Moments)
+function G.freeze(on) -- the player looks on: no steering, no walking (photo mode, the flight to a new home)
+    stick,rt,lt,drag=0,0,0,nil table.clear(down)
+    if street.on then
+        if on then street.clearInput() end
+        street.menu=on
+        if controlsRef then if on then controlsRef:Disable() else controlsRef:Enable() end end
+        local _,_,h=character()
+        if not on and not street.scripted then camera.CameraType=Enum.CameraType.Custom if h then camera.CameraSubject=h end end
+    elseif on then if rig then rig:camera(false) end -- the whole car, also from the cockpit view
+    else flow.protect=flow.time+1.6 setMode() end
+end
 G.photo=module("Photo").new({G=G,R=R,ui=ui,player=player,input=input,street=street,light=light,vehicles=vehicles,character=character,cash=cashLabel,exit=exitButton,prefs=prefs,
     now=function() return now end,state=function() return v,garage,visiting,trial end,frame=function() return rig and rig.bodyCF end,
     inset=function(o) local g=o:FindFirstAncestorOfClass("ScreenGui") if not g or g.IgnoreGuiInset then return 0 end local y=0 pcall(function() y=game:GetService("GuiService"):GetGuiInset().Y end) return type(y)=="number" and y or 0 end,
     marks=function() local f=workspace:FindFirstChild("NYDWay",true) local out={} for _,p in ipairs(f and f:GetChildren() or {}) do if p:IsA("BasePart") then out[#out+1]=p end end return out end,
-    freeze=function(on)
-        stick,rt,lt,drag=0,0,0,nil table.clear(down)
-        if street.on then
-            if on then street.clearInput() end
-            street.menu=on
-            if controlsRef then if on then controlsRef:Disable() else controlsRef:Enable() end end
-            local _,_,h=character()
-            if not on and not street.scripted then camera.CameraType=Enum.CameraType.Custom if h then camera.CameraSubject=h end end
-        elseif on then if rig then rig:camera(false) end -- the whole car, also from the cockpit view
-        else flow.protect=flow.time+1.6 setMode() end
-    end})
+    freeze=G.freeze})
 function G.photoFrame(dt) -- the city goes on around the player who takes pictures
     now=now+dt
     local here=v
     if street.on then local _,hrp=character() if hrp then here=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end end
+    if G.rise and G.rise.at then here=setmetatable({x=G.rise.at.X,z=G.rise.at.Z,speed=0},{__index=v}) end
     crowds(here,dt,true)
     flow.footMode=true flow.realCar=v
     flow:update(here,dt,false,D,index,palette[paint])
@@ -26003,6 +26264,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     pcall(mix.tick,mix,spec,v,dt,false,true)
     mix.away=nil
 end
+do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
 G.moments=module("Moments").new({G=G,R=R,player=player,ui=ui,light=light,mix=mix,bank="rbxassetid://126947639420129",now=function() return now end,
     calm=function() return (player:GetAttribute("Wanted") or 0)==0 and not trial.active and not (G.life and G.life.race) end})
 -- R55: quiet entrances (module Prompts): the prompt card, the thin ring at a door, the light over the goal, lamps at night.
@@ -26045,7 +26307,7 @@ task.spawn(function()
     local remote=root:WaitForChild("CareerNet",40)
     if not remote then warn("[NYD] career: no connection") return end
     local ok,err=pcall(function()
-        module("Phone").client({G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,Peds=Peds,flow=flow,mix=mix,net=remote,character=character,palette=palette,
+        module("Phone").client({G=G,Rise=module("Rise"),R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,Peds=Peds,flow=flow,mix=mix,net=remote,character=character,palette=palette,
             now=function() return now end,state=function() return garage,visiting end})
     end)
     if not ok then warn("[NYD] phone: "..tostring(err)) end

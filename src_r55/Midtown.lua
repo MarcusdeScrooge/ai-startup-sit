@@ -1735,6 +1735,7 @@ function NY.build(G,R,folder,progress)
                     local span=full and width-1 or width-34
                     local board=G.sign(P(folder,ad*C(full and 0 or 16,0,-.72),span,height-1,.38,bg,steel),"",white,nil,math.floor(150*span/height))
                     billboard(board,key)
+                    if abs(k)==1 and full and j<3 then G.fame=G.fame or {} G.fame[#G.fame+1]=board.Parent end -- R56: the residents' wall of fame (module Rise)
                     if not full then
                         local pivot=ad*C(16-width/2,0,-1.03)
                         if mode==1 then
