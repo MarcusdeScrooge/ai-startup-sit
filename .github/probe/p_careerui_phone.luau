@@ -15269,7 +15269,7 @@ Career.places={
 {"rink","РОКФЕЛЛЕР-ПЛАЗА",-205,1100,75,"Каток на площади открыли в 1936 году как временный. Временный он до сих пор."},
 {"fifth","ПЯТАЯ АВЕНЮ",170,720,85,"Отсюда считают дома: к западу от Пятой авеню улицы «западные», к востоку «восточные»."},
 {"rowhouse","РЯД МИЛЛИАРДЕРОВ",490,445,80,"Здесь стоят самые стройные небоскрёбы мира: один из них в 24 раза выше собственной ширины."},
-{"south","ЮЖНЫЙ ВХОД В ПАРК",-490,0,80,"В парке видели больше двухсот видов птиц: для перелётных стай он единственный зелёный остров в округе."},
+{"south","ЮЖНЫЙ ВХОД В ПАРК",-490,0,80,"В парке видели больше двухсот видов птиц: для перелётных стай он зелёный остров посреди камня."},
 {"tower","CENTRAL PARK TOWER",-985,0,85,"Прообраз этой башни — самый высокий жилой дом на Земле: 472 метра."},
 {"park","ЦЕНТРАЛЬНЫЙ ПАРК",-130,-1210,130,"Парк полностью рукотворный: пруды вырыли, холмы насыпали, а деревья привезли."},
 {"madison","МЭДИСОН-АВЕНЮ",810,2250,85,"Имя этой авеню стало означать рекламу: в середине XX века здесь работали главные агентства страны."},
@@ -15285,7 +15285,7 @@ Career.places={
 {"hudson","НАБЕРЕЖНАЯ ГУДЗОНА",-2768,1600,95,"Местные племена звали Гудзон рекой, которая течёт в обе стороны: прилив поднимается вверх на 240 километров."},
 {"yorkville","ПИРС YORKVILLE",2990,-674,80,"Йорквилл долго говорил по-немецки и по-венгерски: здесь селились пивовары и пекари."},
 {"river","ПИРС SUTTON",2990,628,80,"Ист-Ривер на самом деле не река, а пролив: течение меняет направление несколько раз в день."},
-{"port","ПОРТ, ПИРС 36",2990,1990,85,"Город вырос из порта: в середине XX века эта гавань была самой загруженной в мире."},
+{"port","ПОРТ НА ПИРСЕ 36",2990,1990,85,"Город вырос из порта: в середине XX века эта гавань была самой загруженной в мире."},
 {"murray","ПИРС MURRAY",2990,3108,80,"По легенде, в 1776 году хозяйка усадьбы на этом холме так долго угощала офицеров чаем, что армия противника успела уйти."},
 {"bellevue","ПИРС BELLEVUE",2990,3945,80,"Часть берега насыпана из обломков английского Бристоля: в войну их привозили кораблями вместо балласта."},
 }
@@ -15366,7 +15366,7 @@ if day%4==3 then c={kind="walk",need=600,text="Пройти пешком 600 м�
 else
 local t=TOUR[day%#TOUR+1]
 local names={}for i,id in ipairs(t)do names[i]=Career.places[placeBy[id]][2]end
-c={kind="visit",need=3,places=t,text="Побывать: "..table.concat(names,", "),xp=170,cash=1700}
+c={kind="visit",need=3,places=t,text="Заехать: "..table.concat(names,"  •  "),xp=170,cash=1700}
 end
 shelf[day]={a,b,c}
 return shelf[day]
@@ -16076,7 +16076,7 @@ local g=para(r,68,25,w-(tall and 150 or 262),42,goalText(step)..(st.run and(step
 local to=Career.at(R,Life,step)and step.kind~="home"
 if to and not inside()then button(r,w-(tall and 82 or 186),tall and 6 or 16,tall and 74 or 92,tall and 32 or 42,"ПУТЬ",12,amber,ink,function()K.close()guide(true)end)end
 local sure=K.sure==m.id
-button(r,w-(tall and 82 or 88),tall and 40 or 16,tall and 74 or 80,tall and 30 or 42,sure and "ТОЧНО?"or st.run and "ПОЗЖЕ"or "БЕЗ НЕЁ",11,sure and 0x8C3A2C or line,paper,function()
+button(r,w-(tall and 82 or 88),tall and 40 or 16,tall and 74 or 80,tall and 30 or 42,sure and "ТОЧНО?"or "ПОЗЖЕ",11,sure and 0x8C3A2C or line,paper,function()
 if K.sure~=m.id then K.sure=m.id draw()return end
 K.sure=nil
 if st.run then net:FireServer("drop")st.run=nil else net:FireServer("skip",true)st.skip=true end
@@ -16132,7 +16132,7 @@ local dh=tall and 128 or 104
 local d=box(p,0,46,w,dh,have and(isPlace and panel or 0xEFE6D2)or panel,0,16)
 if isPlace then
 text(d,16,10,w-150,20,item[2],15,have and amber or paper,left,heavy)
-para(d,16,34,w-(tall and 32 or 160),dh-40,have and item[6]or "Здесь вы ещё не были. Доезжайте, и место запишется в альбом.",13,have and paper or dim)
+para(d,16,34,w-(tall and 32 or 160),dh-40,have and item[6]or "Здесь вы ещё не были. Приезжайте, и место появится в альбоме.",13,have and paper or dim)
 button(d,w-(tall and 104 or 128),tall and 8 or 30,tall and 92 or 114,tall and 32 or 44,"МАРШРУТ",12,amber,ink,function()K.route(V(R.origin+item[3],0,item[4]),item[2])end)
 else
 text(d,16,10,w-32,20,"№ "..pick.."   •   "..item[1],13,have and 0x8A5A34 or paper,left,heavy)
