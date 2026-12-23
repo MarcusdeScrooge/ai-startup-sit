@@ -1,4 +1,4 @@
-local PART={rise=true,garage=true}
+local PART={careerui=true,phone=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3827,16 +3827,36 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
+guard("careerui",function()
+wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()local L=G.life L.taught=true
+local HS=REAL:GetService("HttpService")_G.NYDINSET=58 local pics={}
+local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end return{g.Rotation,k}end
+local function node(c,dy)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
+n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset-(dy or 0)}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
+if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
+if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
+if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
+local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
+local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
+s.xp=2210 s.days=3 s.stats={km=148,races=9,wins=4,chain=8640,radar=231}s.goal=nil H.profile[me].cash=93503 player:SetAttribute("Cash",93503)player:SetAttribute("Owned",'["kanzo","miravo","studio","loft"]')player:SetAttribute("Home","loft")
+for i,w in ipairs(Car.places)do if i%3==1 then s.finds[w[1]]=1 end end for i=1,7 do s.cards["c"..i]=1 end s.prog={7,1,2}s.paid={0,0,0}s.day=Car.day()
+s.log={"first:4:1","first:5:1","first:5:ok","first:6:1","first:6:late","first:7:1","first:8:1:dusk","first:8:2","r:cards5","r:jump"}Q.S.poke(me,true)wait_(1.2)
+local T=K.test local function calm()for i=#T.queue,1,-1 do T.queue[i]=nil end for q=1,400 do if not T.note()and not T.glory()then break end K.tick(.1,v)end end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do if not(PART and(PART.land or PART.phone or PART.port))or PART[vw[1]]then
+VIEW=vw[2]G.arms.view=function()return VIEW end s.step=11 s.run=nil s.skip=nil s.side={medal=1,cake=1}Q.S.poke(me,true)
+Q.car(Vector3.new(R.origin-640+4.6,0,1700))frames(5)G.placeExit()G.placeCash()wait_(.8)calm()
+K.tell({kind="find",title="ОТКРЫТО: "..Car.places[1][2],text=Car.places[1][6],cash=250,mark="◆",color=0xFFAE54})remote("CareerNet").OnClientEvent:Fire("xp",60,s.xp+60)for q=1,4 do K.near()end K.near()for q=1,4 do K.tick(.1,v)end ui:update(v,spec,trial,score,now,1/30)G.life.tick(.1)K.tick(.1,v)shot(vw[1].."_chain")
+calm()K.tell({kind="msg",who="rita",title="РИТА  •  NIGHT OWL",text=(select(2,Car.line("first:7:1"))),color=Car.who.rita.color})for q=1,6 do K.tick(.1,v)end shot(vw[1].."_letter")calm()remote("CareerNet").OnClientEvent:Fire("level",8,2500,7)wait_(.1)remote("CareerNet").OnClientEvent:Fire("xp",250,2600)for q=1,9 do K.tick(.1,v)end shot(vw[1].."_level")calm()
+K.unread=0 for _,pn in ipairs({{"today"},{"wish"},{"stories","letters"},{"stories","city"},{"album","places"},{"album","cards"},{"people"},{"levels","homes"},{"levels","titles"}})do if not T.view()then K.open(pn[1])end T.page(pn[1],pn[2])frames(1)shot(vw[1].."_"..pn[1]..(pn[2]and "_"..pn[2]or ""),true)end K.close()
+s.step=5 Q.S.poke(me,true)wait_(.8)K.open("stories")frames(1)shot(vw[1].."_story",true)K.close()calm()
+Q.foot(Vector3.new(R.origin-640+24,0,1700))wait_(.8)calm()s.step=9 K.unread=2 Q.S.poke(me,true)wait_(.8)G.placeCash()K.tell({kind="msg",who="theo",title="ТЕО  •  гонщик",text=(select(2,Car.line("first:9:1"))),color=Car.who.theo.color})for q=1,6 do K.tick(.1,v)end wait_(.3)shot(vw[1].."_foot")calm()
+end end
+_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
+end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
-guard("garage",function()
-frames(3)VIEW=Vector2.new(844,390)toGarage()frames(20)
-local names={}
-for i=1,#Motors do if not Motors[i].hidden then index=i paint=Motors[i].color spawn()frames(6)names[#names+1]=Motors[i].name..(rig.kit and rig.kit.v3 and ""or "(NO KIT)")end end
-report("garage cars",table.concat(names,", "))
-for _,k in ipairs({"paint3","rims","soft","soft","effects","effects","stats","stats","zoom","traffic","traffic","bay","bay","tune","credits","credits","tune"})do command(k)frames(2)end
-end)
 index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
@@ -3880,31 +3900,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("rise",function()
-local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and G.estate and G.rise and G.career and G.career.state)and os.clock()-t0<60 do wait_(.5)end wait_(1)
-local Rise=module("Rise")local L=Rise.ladder(R)report("rungs",#L,"mine",Rise.rung(R,player),"next",Rise.next(R,player)and Rise.next(R,player).title,"walls",#(G.fame or{}),"Owned",player:GetAttribute("Owned"))
-player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("OnFoot",true)player:SetAttribute("NoCar",false)G.limbo=false wait_(.3)
-for _,f in ipairs(L)do
-near((f.door*CFrame.new(0,0,-12)).Position)for _=1,16 do frames(3)task.wait(.06)end
-local pts={}for k=0,40 do pts[#pts+1]=Rise.path(f,k/40).Position end
-local lo,hi=pts[1],pts[1]for _,q in ipairs(pts)do lo=lo:Min(q)hi=hi:Max(q)end
-local bad={}for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(player.Character)and not(p.Parent and p.Parent.Name:find("Walker"))then local r=p.Size.Magnitude/2+1 local c=p.Position if c.X+r>lo.X and c.X-r<hi.X and c.Y+r>lo.Y and c.Y-r<hi.Y and c.Z+r>lo.Z and c.Z-r<hi.Z then
-for n,q in ipairs(pts)do local o=p.CFrame:PointToObjectSpace(q)if math.abs(o.X)<p.Size.X/2+.6 and math.abs(o.Y)<p.Size.Y/2+.6 and math.abs(o.Z)<p.Size.Z/2+.6 then bad[#bad+1]=string.format("k%.2f in %s %s %.0fx%.0fx%.0f",(n-1)/40,p.Parent and p.Parent.Name or "?",p.Name,p.Size.X,p.Size.Y,p.Size.Z)break end end end end end
-report("flight",f.id,"inside something",#bad,table.concat(bad," ; ",1,math.min(3,#bad)))
-end
-local pr=H.profile[me]pr.cash=2000000 local f=R.flatBy.lot144 near((f.door*CFrame.new(0,0,-5)).Position)wait_(.3)
-local buy=press("Купить",f.title)wait_(1.5)if buy then buy()wait_(.3)buy()end wait_(1.3)
-report("bought",pr.owned.loft,"flight planned",G.rise.want~=nil or G.rise.playing,"salute",workspace:FindFirstChild("NYDSalute")~=nil)
-local n0=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n0+=1 end end
-local t=os.clock()while not G.rise.playing and os.clock()-t<6 do wait_(.1)end
-local n1=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n1+=1 end end
-report("flight runs",G.rise.playing,"screens before",n0,"during",n1,"menu",street.menu)local ys={}t=0 while G.rise.playing and t<14 do frames(6)t+=.2 if math.floor(t*10)%20==0 then ys[#ys+1]=math.floor(_G.NYDCAM().CFrame.Position.Y)end end
-local n2=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n2+=1 end end
-report("flight over after",string.format("%.1f",t),"heights",table.concat(ys," "),"screens after",n2,"menu",street.menu,"rung",Rise.rung(R,player),"wants more",G.rise.want~=nil)
-report("again",G.rise.play(f))frames(20)player:SetAttribute("OnFoot",false)wait_(.5)report("in the car: playing",G.rise.playing,"menu",street.menu)player:SetAttribute("OnFoot",true)wait_(.4)
-frames(60)local W=G.rise.test.walls for i,w in ipairs(W)do report("wall",i,w.f.Visible,w.a.Text,"|",w.name.Text,"|",w.home.Text,"|",w.car.Text)end
-for _,vw in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do VIEW=vw wait_(.5)G.career.open("levels")frames(3)local box_=G.career.test.view()report("page",vw.X,box_~=nil,"error none")G.career.close()frames(2)end
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
