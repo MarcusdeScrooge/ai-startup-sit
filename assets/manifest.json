@@ -882,5 +882,41 @@
  "models/r57c_vantor_v3.glb": {
   "assetId": "74693644860948",
   "type": "Model"
+ },
+ "audio/nyd_eng_de8.ogg": {
+  "assetId": "138042907194021",
+  "type": "Audio"
+ },
+ "audio/nyd_eng_i4.ogg": {
+  "assetId": "117289576670604",
+  "type": "Audio"
+ },
+ "audio/nyd_eng_i6.ogg": {
+  "assetId": "117064124560474",
+  "type": "Audio"
+ },
+ "audio/nyd_eng_lux12.ogg": {
+  "assetId": "82331557033501",
+  "type": "Audio"
+ },
+ "audio/nyd_eng_race8.ogg": {
+  "assetId": "137067409525943",
+  "type": "Audio"
+ },
+ "audio/nyd_eng_six.ogg": {
+  "assetId": "97637021380727",
+  "type": "Audio"
+ },
+ "audio/nyd_eng_us8.ogg": {
+  "assetId": "82756313378754",
+  "type": "Audio"
+ },
+ "audio/nyd_eng_v12.ogg": {
+  "assetId": "78601633196685",
+  "type": "Audio"
+ },
+ "audio/nyd_pops.ogg": {
+  "assetId": "106300204668653",
+  "type": "Audio"
  }
 }
