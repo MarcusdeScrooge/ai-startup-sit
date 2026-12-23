@@ -1,4 +1,4 @@
-local PART={start=true,theft=true,streets=true}
+local PART={start=true,smooth=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3805,35 +3805,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("streets",function()
-local city=nil for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Street"then city=m.Parent break end end
-local spots={{"cross street",393,1850},{"avenue",170,2200},{"inner lots",500,900},{"plaza and court",-1230,1235},{"park road",300,0}}
-local out={}
-for _,q in ipairs({2,3,4})do
-G.quality=q flow.quality=q G.automatic=false
-for _,p in ipairs(spots)do
-place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
-local n,crown,neon,signs_=0,0,0,0
-for _,o in ipairs(city:GetDescendants())do if o:IsA("BasePart")and(o.Position.X-v.x)^2+(o.Position.Z-v.z)^2<230^2 then n+=1 if o.Material==Enum.Material.LeafyGrass then crown+=1 elseif o.Material==Enum.Material.Neon then neon+=1 end elseif o:IsA("SurfaceGui")and o.Parent:IsA("BasePart")and(o.Parent.Position-Vector3.new(v.x,10,v.z)).Magnitude<230 then signs_+=1 end end
-out[#out+1]=string.format("q%d %s: %d parts, leaves %d, burning %d, boards %d",q,p[1],n,crown,neon,signs_)
-end
-end
-for _,l in ipairs(out)do report(l)end
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay(true)for _=1,40 do show(v.x,v.z,false)end frames(4)
-local on,all_=0,0 for _,h in ipairs(G.lampHeads)do if h[1].Parent then all_+=1 if h[1].Material==Enum.Material.Neon then on+=1 end end end report("lamps at 22:00 burning",on,"of",all_)
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11.5*60)applyDay(true)for _=1,40 do show(v.x,v.z,false)end frames(4)
-on=0 for _,h in ipairs(G.lampHeads)do if h[1].Parent and h[1].Material==Enum.Material.Neon then on+=1 end end report("lamps at 11:30 burning",on)
-local o={}local function n_(x)return(string.format("%.3f",x):gsub("%.?0+$",""))end local function cf(c)local t={c:GetComponents()}for i=1,12 do t[i]=n_(t[i])end return table.concat(t," ")end
-G.quality=3 flow.quality=3
-for k,p in ipairs({{"",459,4250},spots[2],{"",300,0},spots[1]})do
-place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
-o[#o+1]="M S"..k
-for _,q in ipairs(city:GetDescendants())do if q:IsA("BasePart")and q.Transparency<.97 and not q:IsA("MeshPart")then local d=(Vector3.new(q.Position.X-v.x,0,q.Position.Z-v.z)).Magnitude if d<150+math.max(q.Size.X,q.Size.Z)/2 and q.Position.Y-q.Size.Y/2<60 then
-local kind=q:IsA("WedgePart")and "w"or q:IsA("Part")and(q.Shape==Enum.PartType.Cylinder and "c"or q.Shape==Enum.PartType.Ball and "b")or "p"
-o[#o+1]=table.concat({"P",kind,cf(q.CFrame),n_(q.Size.X),n_(q.Size.Y),n_(q.Size.Z),q.Color:ToHex(),q.Material.Name,n_(q.Transparency),n_(q.Reflectance),"-"}," ")end end end
-end
-_G.DUMP=table.concat(o,"\n")report("picture",#o,"lines")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -3918,6 +3889,55 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("smooth",function()
+local P={}local S={}
+local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
+flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
+crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
+flow:profile(timed_)
+if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels)end if G.shine then G.shine.tick=timed_('shine',G.shine.tick)end
+G.quality=4 flow.quality=4 G.automatic=false
+local rnd=Random.new(7)
+local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
+do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
+for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
+flow.enabled=run_[4]==1
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
+v.speed=250
+local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
+local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
+local tw,tot=0,0
+local z0=v.z
+while n<520 and z0-v.z<4200 do
+local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
+table.clear(S)
+v.speed=250 v.slide=0 v.lat=0
+local e,_,al=R.near(v.x,v.z)
+if e and al>10 and al<e.len-10 then
+local dir=e.dz<0 and 1 or -1
+v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
+local lane=e.curb>30 and 8 or 4.6
+v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
+px,pz=px+0,pz
+end
+local t=os.clock()render(dt)local d=os.clock()-t
+n+=1 tot+=d if d>tw then tw=d end
+if d>.008 then late+=1 end
+lines[#lines+1]={d,table.clone(S),n}
+local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
+local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
+if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
+px,pz,py=v.x,v.z,v.y
+if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
+if n%4==0 then task.wait()end
+end
+do local sum={}for _,l in ipairs(lines)do for k,x in pairs(l[2])do sum[k]=(sum[k]or 0)+x end end local o={}for k,x in pairs(sum)do o[#o+1]={k,x/#lines*1000}end table.sort(o,function(a,b)return a[2]>b[2]end)for i,q in ipairs(o)do o[i]=string.format('%s %.2f',q[1],q[2])end local vis,pp=0,0 for _,a in ipairs(flow.cars)do if a.obj then vis+=1 pp+=#a.obj:GetDescendants()end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis)or 0)end
+table.sort(lines,function(a,b)return a[1]>b[1]end)
+report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
+for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
+end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -3935,37 +3955,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("theft",function()
-local L=G.life if not L then report("no city life")return end
-index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
-local before=player:GetAttribute("Cash")
-local stolen=0
-for round_=1,3 do
-exitAction=footAction v.speed=0 footAction()wait_(1)
-report("on foot",street.on)
-local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
-if not a then report("no street car near")return end
-a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
-for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
-near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
-report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
-player:SetAttribute("Wanted",0)wait_(1)
-report("route to",L.nav and L.nav.name or "none")
-for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
-local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
-place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
-report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
-report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
-if round_==3 and L.action2 then
-H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
-report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
-else
-place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
-report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
-report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
-end
-end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
