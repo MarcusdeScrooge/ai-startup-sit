@@ -1,4 +1,4 @@
-local PART={save=true,start=true}
+local PART={jump=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3795,21 +3795,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("save",function()
-local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
-wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
-local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
-report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
-local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
-H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
-local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
-task.wait(2)report("waits while the other server holds it",not done)
-d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
-report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
-H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
-d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
-d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -3894,6 +3879,38 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("jump",function()
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()flow.enabled=false
+local all={}
+local function run_(x,z,yaw,speed)
+place({x=R.origin+x,y=0,z=z,yaw=yaw})v.cool=0 frames(6)for w=1,3 do show(v.x,v.z,false)task.wait()end
+local t0,y0,peak,far,dy0,n=nil,0,0,0,0,0
+local ph,pd=v.y,0
+v.speed=speed
+for i=1,900 do
+if i%60==0 then show(v.x,v.z,false)task.wait()end
+local was=v.airborne
+local dyb=v.dy or 0
+if not D.step(R,spec,v,1,0,false,1/120)then break end
+if v.speed>speed then v.speed=speed end
+if v.airborne and not was then t0=i y0=v.y peak=0 far=0 dy0=v.dy n+=1 pd=dyb ph=v.x end
+if v.airborne then peak=math.max(peak,v.y-y0)far+=math.abs(v.speed)/120 end
+if was and not v.airborne and t0 then all[#all+1]={(i-t0)/120,peak,far,dy0,y0-v.y,x,math.floor(v.x-R.origin),math.floor(v.z),speed,v.serial}t0=nil end
+if v.failed or v.crashComplete then break end
+if math.abs(v.speed)<8 and i>200 then break end
+end
+end
+local g=R.greens[1]for _,q in ipairs(R.greens)do if(q[3]-q[1])*(q[4]-q[2])>(g[3]-g[1])*(g[4]-g[2])then g=q end end
+report("park",g[1],g[2],g[3],g[4])
+local n=0
+for _,speed in ipairs({90,170,250})do for k=1,9 do
+run_(g[1]+4,g[2]+(g[4]-g[2])*k/10,math.pi/2,speed)run_(g[1]+(g[3]-g[1])*k/10,g[4]-4,0,speed)n+=2
+end end
+table.sort(all,function(a,b)return a[1]>b[1]end)
+report("jumps",#all,"in runs",n)
+for i=1,math.min(14,#all)do local a=all[i]report(string.format("air %.2f s, up %.1f, flew %.0f, start dy %.0f, drop %.1f at %d,%d speed %d hits %d",a[1],a[2],a[3],a[4],a[5],a[7],a[8],a[9],a[10]))end
+flow.enabled=true
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
