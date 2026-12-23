@@ -15687,8 +15687,9 @@ local s=book(p)
 if not s then return end
 q.ui=false q.pushed=os.clock()
 badge(p)
-FIRE(net,p,"state",{xp=s.xp,step=s.step,skip=s.skip,run=s.run,log=s.log,finds=s.finds,cards=s.cards,side=s.side,titles=s.titles,title=s.title,goal=s.goal,
-day=s.day,prog=s.prog,paid=s.paid,days=s.days,been=s.been,stats=s.stats,since=q.since and os.clock()-q.since or nil})
+local t=table.clone(s)for k,x in pairs(t)do if type(x)=="table"then t[k]=table.clone(x)end end
+t.fade=nil t.seen=nil t.since=q.since and os.clock()-q.since or nil
+FIRE(net,p,"state",t)
 end
 task.spawn(function()
 while true do
@@ -20537,7 +20538,7 @@ report("nonsense: xp gained",s.xp-x0,"cash gained",Q.cash()-c0,"title",s.title,"
 index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=false x0=s.xp local r0=score
 for n=1,460 do v.speed=110 v.yaw=0 v.travel=0 v.slide=n<200 and .6 or 0 v.x=R.origin-640+4.6 flow.protect=flow.time+3 if n%50==0 and n<260 then K.near()end render(1/30)if n%10==0 then task.wait(.32)end if n==150 then local a,b,_,f=K.line()report("chain shows",a,b,f and string.format("%.2f",f))end if n==385 then report("chain banked",K.line())end end
 flow.enabled=true wait_(1)report("chain: xp",s.xp-x0,"best",s.stats.chain,"points",math.floor(score-r0),"near today",s.prog[1])
-for n=1,60 do v.speed=110 v.slide=0 if n==5 or n==20 or n==40 then K.near()end if n==50 then v.serial+=1 v.hit={force=.5,kind="test",power=40}end render(1/30)end report("after a crash",K.line())v.serial=0 rig.serial=0
+place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0 for n=1,60 do if n==2 or n==4 or n==6 then K.near()end if n<3 then v.speed=105 end render(1/30)end report("after a real crash, serial",v.serial,K.line())command("reset")frames(4)
 s.finds.stage=1 player:SetAttribute("Wanted",0)
 for _,m in ipairs(Car.side)do
 local at=Car.stand(R,Lf,m.at).Position local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}local fl=workspace:Raycast(at+Vector3.new(0,5,0),Vector3.new(0,-12,0),rs)
