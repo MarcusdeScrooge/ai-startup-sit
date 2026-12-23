@@ -1,4 +1,4 @@
-local PART={careerB=true}
+local PART={careerC=true}
 
 local REAL=game
 local T0=os.clock()
@@ -16034,12 +16034,12 @@ y+=72
 text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
 text(p,w*.4,y,w*.6,20,st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ")or "",12,amber,right,heavy)
 y+=24
-local each=math.min(62,(h-y-22)/3)
+local each=math.min(tall and 80 or 62,(h-y-22)/3)
 for i,t in ipairs(Career.tasks(st.day))do
 local done=st.paid[i]==1
 local r=box(p,0,y,w,each-6,done and 0x15291F or panel,0,13)
 local long=(utf8.len(t.text)or 0)*7.4>w-140
-local label=para(r,14,long and 5 or 7,w-120,long and 30 or 18,t.text,long and 12 or 13,done and mint or paper,bold)label.TextYAlignment=Enum.TextYAlignment.Center
+local label=para(r,14,long and 5 or 7,w-120,long and each-32 or 18,t.text,long and 12 or 13,done and mint or paper,bold)label.TextYAlignment=Enum.TextYAlignment.Center
 text(r,w-104,6,92,18,done and "ГОТОВО"or cash(t.cash),13,done and mint or 0xFFD98A,right,heavy)
 local now_=math.min(st.prog[i],t.need)
 if not done then bar(r,14,each-18,w-120,5,now_/t.need)text(r,w-104,each-26,92,18,spaced(now_).." / "..spaced(t.need),11,dim,right)end
@@ -16047,7 +16047,7 @@ y+=each
 end
 local left_=86400-os.time()%86400
 local all=st.paid[1]+st.paid[2]+st.paid[3]==3
-text(p,0,y-2,w,20,(all and "На сегодня всё. "or "Все три: ещё "..cash(Career.ALL.cash+Career.ALL.step*math.min(st.days+1,8))..". ").."Новые через "..math.floor(left_/3600).." ч "..math.floor(left_%3600/60).." мин. Серия вас подождёт.",11,dim)
+para(p,0,y-2,w,tall and 36 or 20,(all and "На сегодня всё. "or "Все три: ещё "..cash(Career.ALL.cash+Career.ALL.step*math.min(st.days+1,8))..". ").."Новые через "..math.floor(left_/3600).." ч "..math.floor(left_%3600/60).." мин. Серия вас подождёт.",11,dim)
 end
 function pages.wish(p,w,h)
 header(p,w-110,"НА ЧТО КОПИМ")button(p,w-100,-4,100,34,"НАЗАД",12,line,paper,function()page="today"draw()end)
@@ -16106,14 +16106,15 @@ end
 if at==0 then para(s,4,8,w-20,40,"Писем пока нет.",14,dim)end
 s.CanvasSize=UDim2.fromOffset(0,at)s.CanvasPosition=Vector2.new(0,math.max(0,at-(h-y)))
 else
-local s=scroll(p,0,y,w,h-y,#Career.side*68)
+local rh=tall and 80 or 68
+local s=scroll(p,0,y,w,h-y,#Career.side*rh)
 for i,q in ipairs(Career.side)do
 local done,here=st.side[q.id],st.run and st.run.id==q.id
 local free=open()
-local r=box(s,0,(i-1)*68,w-12,62,done and 0x15291F or panel,0,14)
+local r=box(s,0,(i-1)*rh,w-12,rh-6,done and 0x15291F or panel,0,14)
 if free then face(r,10,10,42,q.who)else box(r,10,10,42,42,line,0,99)text(r,10,10,42,42,"?",18,dim,mid,heavy)end
 text(r,64,8,w-190,18,free and q.title or "ИСТОРИЯ "..i,14,done and mint or paper,left,heavy)
-para(r,64,27,w-190,32,free and Career.who[q.who].name.."  •  "..q.hook or "Откроется после истории «Первые сутки»",11,dim)
+para(r,64,27,w-190,rh-34,free and Career.who[q.who].name.."  •  "..q.hook or "Откроется после истории «Первые сутки»",11,dim)
 if done then text(r,w-122,0,100,62,"ГОТОВО",12,mint,right,heavy)
 elseif here then text(r,w-122,0,100,62,"ИДЁТ",12,amber,right,heavy)
 elseif free and not st.run then button(r,w-116,10,94,42,"ПОЕХАТЬ",11,amber,ink,function()K.route(Career.stand(R,Life,q.at).Position,Career.who[q.who].name)end)end
@@ -16132,7 +16133,7 @@ local dh=tall and 128 or 104
 local d=box(p,0,46,w,dh,have and(isPlace and panel or 0xEFE6D2)or panel,0,16)
 if isPlace then
 text(d,16,10,w-150,20,item[2],15,have and amber or paper,left,heavy)
-para(d,16,34,w-(tall and 32 or 160),dh-40,have and item[6]or "Здесь вы ещё не были. Приезжайте, и место появится в альбоме.",13,have and paper or dim)
+para(d,16,tall and 46 or 34,w-(tall and 32 or 160),dh-(tall and 50 or 40),have and item[6]or "Здесь вы ещё не были. Приезжайте, и место появится в альбоме.",13,have and paper or dim)
 button(d,w-(tall and 104 or 128),tall and 8 or 30,tall and 92 or 114,tall and 32 or 44,"МАРШРУТ",12,amber,ink,function()K.route(V(R.origin+item[3],0,item[4]),item[2])end)
 else
 text(d,16,10,w-32,20,"№ "..pick.."   •   "..item[1],13,have and 0x8A5A34 or paper,left,heavy)
@@ -16186,9 +16187,10 @@ if not r.ok or not r.title then return end
 net:FireServer("title",not r.on and r.id or false)st.title=not r.on and tostring(r.id)or nil draw()
 end)
 text(b,12,0,60,40,r.at and "УР. "..r.at or "★",12,r.ok and amber or dim,left,heavy)
-text(b,70,0,w-(r.how and 330 or 260),40,r.title or "",13,r.ok and paper or dim,left,heavy)
+text(b,70,r.how and 4 or 0,w-(r.paint and 260 or r.on and 190 or 90),r.how and 18 or 40,r.title or "",13,r.ok and paper or dim,left,heavy)
 if r.paint then box(b,w-186,11,18,18,r.paint[2],r.ok and 0 or .5,9)text(b,w-160,0,132,40,r.paint[3],11,r.ok and paper or dim)end
-if r.how then text(b,tall and 210 or w-290,0,tall and w-236 or 262,40,r.on and "НОСИТЕ"or r.how,11,dim,right)elseif r.on and not r.paint then text(b,w-130,0,102,40,"НОСИТЕ",11,amber,right,heavy)end
+if r.how then text(b,70,21,w-(r.on and 190 or 90),16,r.how,11,dim)end
+if r.on and not r.paint then text(b,w-130,0,102,40,"НОСИТЕ",11,amber,right,heavy)end
 end
 end
 local TABS={{"today","СЕГОДНЯ"},{"stories","ИСТОРИИ"},{"album","АЛЬБОМ"},{"people","ЛЮДИ"},{"levels","ПУТЬ"}}
@@ -16390,20 +16392,22 @@ elseif op=="title"then tell({kind="task",title="НОВЫЙ ТИТУЛ",text=(Car
 elseif op=="step"then if d and d>0 then mix:chime()end if st and a~="first"and e then st.side[a]=1 end
 elseif op=="feed"then tell({kind="feed",title=tostring(a),text=tostring(b),color=blue})end
 end)
-local laid,slow,slower,purse
+local laid,slow,slower,purse,onFoot
 local function layout()
 local cam=_G.NYDCAM() local vp=cam and cam.ViewportSize
 if not vp or vp.X<2 then return end
-if laid==vp and purse==G.purse then return end
+if laid==vp and purse==G.purse and onFoot==street.on then return end
+onFoot=street.on
 if laid~=vp then K.close()clearNote()if glory then glory.f:Destroy()glory=nil end end
 laid,purse=vp,G.purse
 W,H,tall=vp.X,vp.Y,vp.X/vp.Y<1.17
 U=math.clamp(math.min(W/(tall and 390 or 844),H/(tall and 780 or 400)),1,1.3)
 local p=purse or{x=14,y=150,w=118,h=26}
 call.Position=UDim2.fromOffset(p.x+p.w+6,math.floor(p.y+p.h/2-22))
-rep.Position=UDim2.fromOffset(p.x+p.w+58,math.floor(p.y+p.h/2+3))
-local aw=math.min(tall and W-150 or 330*U,W-40)local ah=math.floor(28*U)
-aim.Size=UDim2.fromOffset(aw,ah)aimText.Size=UDim2.fromOffset(aw-20,ah)aimText.TextSize=math.floor(12.5*U)
+if tall and not street.on then rep.Position=UDim2.fromOffset(p.x,math.floor(p.y-178*math.min(W/680,H/1160)-25)) 
+else rep.Position=UDim2.fromOffset(p.x+p.w+58,math.floor(p.y+p.h/2+3))end
+local aw=math.min(tall and W-150 or 380*U,W-40)local ah=math.floor((tall and 40 or 28)*U)
+aim.Size=UDim2.fromOffset(aw,ah)aimText.Size=UDim2.fromOffset(aw-20,ah)aimText.TextWrapped=tall
 aim.Position=UDim2.fromOffset(tall and W-aw-12 or(W-aw)/2,tall and 32 or(H<600 and 6 or 14))
 end
 function K.locked(i)local need=Career.paintLevel(i)local n=player:GetAttribute("Level")or 1 return n<need and need or nil end
@@ -16427,7 +16431,8 @@ note.f.Position=UDim2.fromOffset(-note.w-20+(note.x+note.w+20)*k,note.y)
 if note.t>note.life+.25 then clearNote()end
 elseif#queue>0 and not glory and not busy and not garage then
 local map=L and L.busy and L.busy()
-if not map then showNote(table.remove(queue,1))end
+local o=tall and street.on and G.arms and G.arms.goal 
+if not map and not(o and(o.frame.Visible or o.banner.Parent.Visible))then showNote(table.remove(queue,1))end
 end
 if glory then
 glory.t+=dt
@@ -16454,7 +16459,10 @@ guide()
 if L and L.busy then map,chip=L.busy()end
 local arms=G.arms and G.arms.goal and G.arms.goal.frame.Visible
 aim.Visible=step~=nil and not busy and not map and not chip and not arms and not(L and L.race)and not(navSpot and L and L.nav==navSpot)
-if aim.Visible then aimText.Text=goalText(step)..(st.run and(step.need or 1)>1 and "   "..(st.run.n or 0).." / "..step.need or "")end
+if aim.Visible then
+local msg=goalText(step)..(st.run and(step.need or 1)>1 and "   "..(st.run.n or 0).." / "..step.need or "")
+aimText.Text=msg aimText.TextSize=tall and 12 or math.clamp(math.floor((aim.Size.X.Offset-24)/math.max(1,utf8.len(msg)or 1)/.6),10,math.floor(13*U))
+end
 if view and view.clock then view.clock.Text=string.format("%02d:%02d",math.floor(Career.hour()),math.floor(Career.hour()%1*60))end
 if now<(slower or 0)then return end
 slower=now+.5
@@ -20526,43 +20534,32 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("careerB",function()
-VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local net_=remote("CareerNet")local Lf=module("Life")
-local pr=H.profile[me]pr.life={radar={},home="studio"}local s=Q.book()report("old save: step",s.step,"xp",s.xp,"level",(Car.level(s.xp)))
-pr.life.career={xp=0/0,step=-4,log=7,run={id="nope",step="x"},prog="?",paid={1},goal={},title=5,finds=false}s=Q.book()report("damaged save: step",s.step,"xp",s.xp,"run",s.run,"goal",s.goal,"prog",#s.prog,"paid",#s.paid)if s.xp~=0 or s.step~=1 or s.run then note("DAMAGED save not mended")end
-s.step=5 net_:FireServer("take","medal")wait_(.7)report("story taken too early",s.run~=nil)net_:FireServer("skip",true)wait_(.7)report("skipped",s.skip)wait_(.5)
-Q.car(Vector3.new(R.origin-640,0,3000))wait_(1.5)s.day=Car.day()local x0,c0=s.xp,Q.cash()
-local bad={0/0,1/0,-5,"x",{},true,1e99,false}for i=1,100 do for _,op in ipairs({"chain","goal","title","take","drop","skip","hello","phone","give",5,{}})do net_:FireServer(op,bad[i%#bad+1],bad[(i+3)%#bad+1])end if i%10==0 then wait_(.2)end end
-for i=1,100 do net_:FireServer("chain",1e9,1e9)footRemote:FireServer("earn",4000)if i%10==0 then wait_(.3)end end wait_(1)
-report("nonsense: xp gained",s.xp-x0,"cash gained",Q.cash()-c0,"title",s.title,"goal",s.goal,"skip",s.skip)if s.xp-x0>60 or Q.cash()-c0>400 then note("CHEAT pays")end s.skip=true
-local dn for k=0,4 do if Car.tasks(k)[1].kind=="near"then dn=k+20000-20000%5 end end if Car.tasks(dn)[1].kind~="near"then for k=dn,dn+5 do if Car.tasks(k)[1].kind=="near"then dn=k end end end Car.day=function()return dn end
-index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=false wait_(.6)x0=s.xp local r0=score
-for n=1,460 do v.speed=110 v.yaw=0 v.travel=0 v.slide=n<200 and .6 or 0 v.x=R.origin-640+4.6 flow.protect=flow.time+3 if n%50==0 and n<260 then K.near()end render(1/30)if n%10==0 then task.wait(.32)end if n==150 then local a,b,_,f=K.line()report("chain shows",a,b,f and string.format("%.2f",f))end if n==385 then report("chain banked",K.line())end end
-flow.enabled=true wait_(1)report("chain: xp",s.xp-x0,"best",s.stats.chain,"points",math.floor(score-r0),"near today",s.prog[1])
-place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0 for n=1,60 do if n==2 or n==4 or n==6 then K.near()end if n<3 then v.speed=105 end render(1/30)end report("after a real crash, serial",v.serial,K.line())command("reset")frames(4)
-s.finds.stage=1 player:SetAttribute("Wanted",0)
-for _,m in ipairs(Car.side)do
-local at=Car.stand(R,Lf,m.at).Position local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}local fl=workspace:Raycast(at+Vector3.new(0,5,0),Vector3.new(0,-12,0),rs)
-Q.foot(at+Vector3.new(3,0,0))wait_(.8)local text=K.offer(at.X+3,at.Z,3,v)local actor=false for _,q in ipairs(K.test.cast)do if q.story and q.story.id==m.id then actor=q.model~=nil end end
-net_:FireServer("take",m.id)Q.till(function()return s.run~=nil end,3)
-if not s.run then note("STORY not taken "..m.id)else
-local c1,x1=Q.cash(),s.xp
-for k,step in ipairs(m.steps)do
-local to=Car.at(R,Lf,step)
-if step.kind=="go"then
-if step.hours then workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)Q.foot(to)wait_(1.5)report("   at noon",s.run and s.run.step)workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-6*60)end
-if step.car then Q.car(to)wait_(1.5)report("   wrong car: still on",s.run and s.run.step)pr.life.car=step.car end
-if step.foot then Q.foot(to)else Q.car(to)end
-elseif step.event=="race"then Q.car(to)wait_(.6)Q.race(step.id,2,Lf.tracks[3].length)report("   second place: still on",s.run and s.run.step)wait_(6)Q.car(to)wait_(.4)Q.race(step.id,1,Lf.tracks[3].length)
-elseif step.event=="radar"then Q.car(to)wait_(.8)G.lifeNet:FireServer("radar",step.id,180)wait_(.6)report("   too slow: still on",s.run and s.run.step)G.lifeNet:FireServer("radar",step.id,214)
-elseif step.event=="fish"then Q.foot(to)wait_(.8)for q=1,step.need do local bite=false local cn=G.lifeNet.OnClientEvent:Connect(function(op)if op=="bite"then bite=true end end)G.lifeNet:FireServer("cast",step.spot)Q.till(function()return bite end,10)cn:Disconnect()G.lifeNet:FireServer("hook")wait_(2.2)end end
-Q.till(function()return not s.run or s.run.step>k end,5)
+guard("careerC",function()
+VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()s.skip=true
+local d0=Car.day()for d=0,8 do Car.day=function()return d0+d+(d>=5 and 3 or 0)end wait_(.7)
+local list=Car.tasks(Car.day())local before,x0=Q.cash(),s.xp
+for i,t in ipairs(list)do
+for n=1,t.need+3 do if s.paid[i]==0 then
+if t.kind=="visit"then for _,id in ipairs(t.places)do local w=Car.places[Car.placeBy[id]]Q.car(Vector3.new(R.origin+w[3],0,w[4]))wait_(.9)end
+elseif t.kind=="walk"then break elseif t.kind=="km"or t.kind=="near"or t.kind=="chain"then break
+else Q.S.event(me,t.kind,"race"..(n%4+1),1,200)end end end
 end
-report("story",m.id,s.side[m.id]and "done"or "NOT DONE","offer",text,"person",actor,"floor",fl and string.format("%.1f %s",fl.Position.Y,fl.Instance.Name),"cash",Q.cash()-c1,"xp",s.xp-x1,"last",Q.log())
-if not s.side[m.id]then note("STORY not finished "..m.id)s.run=nil end
+report("day",d,list[1].kind,list[2].kind,list[3].kind,"| progress",table.concat(s.prog,"/"),"paid",table.concat(s.paid,"/"),"series",s.days,"cash",Q.cash()-before,"xp",s.xp-x0)
 end
-end
-report("title of the city",s.titles.city,"theo",s.titles.theo,"level",player:GetAttribute("Level"))
+local list=Car.tasks(Car.day())for i=1,3 do s.prog[i]=0 s.paid[i]=0 end s.been={}local days=s.days local c0=Q.cash()
+for i,t in ipairs(list)do s.prog[i]=t.need-1 end s.been={}Q.S.poke(me)wait_(.5)report("all three: series",days,"->",s.days,"cash",Q.cash()-c0)c0=Q.cash()Q.S.poke(me)wait_(.5)report("again",Q.cash()-c0)
+local missing={}for i,w in ipairs(Car.places)do local e,_,al=R.near(R.origin+w[3],w[4])local px,pz=R.origin+w[3],w[4]local how="far from a road"if e then local cx,cz=e.a.x+e.dx*al,e.a.z+e.dz*al if(cx-px)^2+(cz-pz)^2<w[5]^2 then px,pz=cx,cz how=nil end end Q.car(Vector3.new(px,0,pz))wait_(1.1)if not s.finds[w[1]]or how then missing[#missing+1]=w[1].." "..tostring(how).." found "..tostring(s.finds[w[1]])end end report("places",#Car.places,"problems",#missing,table.concat(missing," ; "))
+local bad={}local op=OverlapParams.new()op.FilterDescendantsInstances={player.Character}op.RespectCanCollide=true local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}rs.RespectCanCollide=true
+for i,w in ipairs(Car.cards)do local p=Vector3.new(R.origin+w[2],w[3],w[4])Q.foot(p)wait_(.7)local fl=workspace:Raycast(p+Vector3.new(0,5,0),Vector3.new(0,-11,0),rs)local parts=workspace:GetPartBoundsInBox(CFrame.new(p+Vector3.new(0,3.6,0)),Vector3.new(2.4,4.4,2.4),op)
+local wall=""for _,q in ipairs(R.walls)do if math.abs(w[2]-q[1])<q[3]/2+1 and math.abs(w[4]-q[2])<q[4]/2+1 and w[3]<q[6]and w[3]>=q[5]-1 then wall="in a wall"end end
+local free=0 for a_=0,7 do local g=a_/8*math.pi*2 if not workspace:Raycast(p+Vector3.new(0,3,0),Vector3.new(math.cos(g)*14,0,math.sin(g)*14),rs)then free+=1 end end
+if not s.cards["c"..i]or not fl or#parts>0 or wall~=""or free<2 then bad[#bad+1]=string.format("%d %s got %s floor %s inside %d %s %s free %d",i,w[1],tostring(s.cards["c"..i]),fl and string.format("%.1f",fl.Position.Y)or "none",#parts,parts[1]and parts[1].Name or "",wall,free)end end report("postcards",#Car.cards,"problems",#bad,table.concat(bad," ; "))
+wait_(1)report("titles",s.titles.guide,s.titles.post,"last letters",Q.log(),"level",player:GetAttribute("Level"),"cash",Q.cash())
+for _,q in ipairs(Car.side)do local at=Car.stand(R,module("Life"),q.at).Position local parts=workspace:GetPartBoundsInBox(CFrame.new(at+Vector3.new(0,3.4,0)),Vector3.new(2,4.4,2),op)if#parts>0 and not parts[1]:FindFirstAncestor("NYDPeople")then report("person inside something",q.id,parts[1].Name)end end
+s.xp=0 local x=0 for n=1,49 do x+=Car.need(n)end report("reputation for level 50",x,"level at one less",(Car.level(x-1)),"at it",(Car.level(x)),"far beyond",(Car.level(x*3)))
+local c1=Q.cash()local sum=0 for n=2,50 do sum+=Car.gift(n)end Q.S.give(me,x)wait_(.6)report("level now",player:GetAttribute("Level"),player:GetAttribute("Title"),"paid",Q.cash()-c1,"expected",sum,"locked colour 18",K.locked(18))c1=Q.cash()Q.S.give(me,5000)wait_(.5)report("beyond the top paid",Q.cash()-c1)
+G.estateNet:FireServer("look","kanzo",18,1)wait_(.5)report("reward colour kept",player:GetAttribute("Paints"))s.xp=0 G.estateNet:FireServer("look","kanzo",18,1)wait_(.5)report("reward colour refused at level 1",player:GetAttribute("Paints"))
+Q.car(Vector3.new(R.origin-640,0,2225))wait_(1)local t=os.clock()for i=1,600 do K.tick(1/60,v)end report(string.format("phone tick %.4f ms",(os.clock()-t)/600*1000))t=os.clock()for i=1,200 do Q.S.pulse(me)end report(string.format("server pulse %.4f ms per player",(os.clock()-t)/200*1000))
 end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.save)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
