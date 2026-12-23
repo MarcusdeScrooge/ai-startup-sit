@@ -3900,7 +3900,10 @@ if v.failed or v.crashComplete then break end
 if math.abs(v.speed)<8 and i>200 then break end
 end
 end
-local g=R.greens[1]for _,q in ipairs(R.greens)do if(q[3]-q[1])*(q[4]-q[2])>(g[3]-g[1])*(g[4]-g[2])then g=q end end
+local g={1e9,1e9,-1e9,-1e9}
+for _,e in ipairs(R.edges)do if e.name=="CENTRAL PARK"or e.name=="CENTRAL PARK W"or e.name=="CENTRAL PARK S"then
+for _,p in ipairs({e.a,e.b})do g[1]=math.min(g[1],p.x-R.origin)g[2]=math.min(g[2],p.z)g[3]=math.max(g[3],p.x-R.origin)g[4]=math.max(g[4],p.z)end end end
+if g[1]>1e8 then g={-1400,-2300,300,-60}end
 report("park",g[1],g[2],g[3],g[4])
 local n=0
 for _,speed in ipairs({90,170,250})do for k=1,9 do
