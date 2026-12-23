@@ -838,5 +838,9 @@
  "textures/carbon_twill.png": {
   "assetId": "86080358433627",
   "type": "Image"
+ },
+ "models/r57b_hai_v3.glb": {
+  "assetId": "115578796746613",
+  "type": "Model"
  }
 }
