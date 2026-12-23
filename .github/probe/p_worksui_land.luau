@@ -1,4 +1,4 @@
-local PART={garage=true,allcars=true}
+local PART={worksui=true,land=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3860,16 +3860,16 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
+guard("worksui",function()
+wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end local shot,pics=shooter()local pr=H.profile[me]pr.cash=93000 pr.owned.hai=true pr.owned.maywald=true player:SetAttribute("Cash",93000)player:SetAttribute("Owned",'["kanzo","hai","maywald"]')
+local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)G.estateNet:FireServer("tune","hai")wait_(1.6)
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]frames(4)shot(vw[1].."_menu")command("works")frames(3)local T=G.works.test T.slot("hood")T.pick(3)frames(2)shot(vw[1].."_hood")T.slot("rims")T.pick(4)frames(2)shot(vw[1].."_rims")G.works.close()frames(2)end
+G.estateNet:FireServer("drive","maywald")wait_(1.8)for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]command("hop")frames(6)shot(vw[1].."_drive")end
+_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
+end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
-guard("garage",function()
-frames(3)VIEW=Vector2.new(844,390)toGarage()frames(20)
-local names={}
-for i=1,#Motors do if not Motors[i].hidden then index=i paint=Motors[i].color spawn()frames(6)names[#names+1]=Motors[i].name..(rig.kit and rig.kit.v3 and ""or "(NO KIT)")end end
-report("garage cars",table.concat(names,", "))
-for _,k in ipairs({"paint3","rims","soft","soft","effects","effects","stats","stats","zoom","traffic","traffic","bay","bay","tune","credits","credits","tune"})do command(k)frames(2)end
-end)
 index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
@@ -3930,16 +3930,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("allcars",function()
-local miss={}local slow,name=0,""
-for i,m in ipairs(Motors)do index=i local t=os.clock()spawn()local d=os.clock()-t if d>slow then slow,name=d,m.name end place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})flow.protect=flow.time+3 frames(3)
-if not(rig.kit and rig.kit.v3)then miss[#miss+1]=m.name end
-v.speed=140 for q=1,40 do frames(1)end
-if v.x~=v.x then report("NaN",m.name)end
-if i%6==0 then task.wait()end
-end
-report("all cars",#Motors,"without a body",#miss,table.concat(miss," "),string.format("slowest build %.0f ms %s",slow*1000,name))
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end

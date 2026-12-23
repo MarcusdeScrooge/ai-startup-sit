@@ -3861,6 +3861,7 @@ function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
 guard("works",function()
+report("material variants",G.carVariants,G.carbonVariants)do local MS=REAL:GetService("MaterialService")local l={}for _,q in ipairs(MS:GetChildren())do l[#l+1]=q.Name end report("in the service",table.concat(l," "))for _,k in ipairs({"ColorMap","MetalnessMap","RoughnessMap","StudsPerTile","BaseMaterial"})do local ok,e=pcall(function()local q=Instance.new("MaterialVariant")if k=="BaseMaterial"then q[k]=Enum.Material.Metal elseif k=="StudsPerTile"then q[k]=3 else q[k]="rbxassetid://78788706059130"end q.Parent=MS end)report("  ",k,ok,e)end end
 VIEW=Vector2.new(844,390)wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end
 local Works=module("Works")local W=G.works local pr=H.profile[me]pr.cash=400000 for _,id in ipairs({"maywald","hai","sonder","kaban","suprema"})do pr.owned[id]=true end player:SetAttribute("Cash",400000)player:SetAttribute("Owned",'["kanzo","maywald","hai","sonder","kaban","suprema"]')
 G.estateNet:FireServer("modlist","maywald")G.estateNet:FireServer("mod","maywald","hood",3)wait_(1)report("outside the studio nothing is sold",pr.cash==400000,player:GetAttribute("Mods"))
@@ -3888,7 +3889,7 @@ G.estateNet:FireServer("drive","maywald")wait_(1.8)report("in the street",spec.i
 for mode=1,2 do command("hop")local lo,hi,wl,wh,pi_,ro=1e9,-1e9,1e9,-1e9,0,0 for i=1,240 do frames(1)local b,w=rig.body.PrimaryPart.CFrame,rig.wheels[1].model:GetPivot().Y lo=math.min(lo,b.Y)hi=math.max(hi,b.Y)wl=math.min(wl,w)wh=math.max(wh,w)local x,_,z=b:ToOrientation()pi_=math.max(pi_,math.abs(x))ro=math.max(ro,math.abs(z))end wait_(.4)
 report("mode",mode,"Hop",player:GetAttribute("Hop"),string.format("body %.2f wheels %.2f pitch %.1f roll %.1f",hi-lo,wh-wl,math.deg(pi_),math.deg(ro)),"crash",v.serial)end
 v.speed=80 frames(20)wait_(.4)report("fast: calm again",W.hop.mode,rig.air==nil,player:GetAttribute("Hop"))v.speed=0 command("hop")frames(5)command("hop")frames(5)command("hop")frames(30)report("switched off",W.hop.mode,rig.air==nil)
-G.estateNet:FireServer("drive","kanzo")wait_(1.6)report("plain car has no button",W.can(spec)==false)G.estateNet:FireServer("hop",1)wait_(.4)report("server says no",player:GetAttribute("Hop"))flow.enabled=true
+G.estate.home()G.estate.home()wait_(1.8)status("home")G.estateNet:FireServer("drive","kanzo")wait_(1.6)report("plain car has no button",W.can(spec)==false)G.estateNet:FireServer("hop",1)wait_(.4)report("server says no",player:GetAttribute("Hop"))flow.enabled=true
 local m=G.trafficModel3("maywald_v3",0x101010,nil,W.mine("maywald"))m.Parent=workspace local at=CFrame.new(v.x+12,.055,v.z)local n=0 for _,q in ipairs(m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then n+=1 end end
 local tyre for _,q in ipairs(m:GetChildren())do if q.Name:find("WFLT")then tyre=q end end local a,b=1e9,-1e9 for i=1,60 do local y,p1,r1,up=Works.pose(1,i/30,1)G.wheelGround(m,at*CFrame.new(0,up,0))m:PivotTo(at*CFrame.new(0,y,0)*CFrame.Angles(p1,0,r1))G.rollWheels(v.x,v.z,1/30)a=math.min(a,tyre.Position.Y)b=math.max(b,tyre.Position.Y)if i%20==0 then task.wait()end end
 report("other player's car: forged",n,string.format("tyre moves %.2f",b-a))m:Destroy()
