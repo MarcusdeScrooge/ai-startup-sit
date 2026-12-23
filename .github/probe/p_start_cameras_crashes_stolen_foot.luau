@@ -1,4 +1,4 @@
-local PART={profile=true,stolen=true}
+local PART={start=true,cameras=true,crashes=true,stolen=true,foot=true}
 
 local REAL=game
 local T0=os.clock()
@@ -2933,7 +2933,7 @@ kanzo={eye={-1.28,3.981,0.072},hide={},hub={-1.28,2.7405,-1.6782},axis={0,0.4067
 braunhof={eye={-1.24,3.685,0.375},hide={},hub={-1.24,2.5248,-1.375},axis={0,0.2419,0.9703},arms={{side="L",wrist={-2.0318,2.7037,-1.0074},elbow={-2.06,2.0648,0.095}},{side="R",wrist={-0.4482,2.7037,-1.0074},elbow={-0.42,2.0648,0.095}}},faces={panel={p={-1.24,2.6861,-1.8112},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.05,h=0.44},mirror={p={-0.0106,3.7268,-0.8613},x={0.9123,-0,0.4095},y={-0.0016,1,0.0036},z={-0.4095,-0.004,0.9123},w=0.906,h=0.24},mirrorL={p={-2.8104,2.9962,-1.1315},x={0.9861,0,-0.1664},y={-0.0093,0.9984,-0.0553},z={0.1662,0.0561,0.9845},w=0.372,h=0.226},mirrorR={p={2.8063,2.9953,-1.1323},x={0.9678,-0,0.2518},y={0.0093,0.9993,-0.0356},z={-0.2516,0.0368,0.9671},w=0.372,h=0.226}},ws={p={0,3.4218,-1.7773},x={1,0,0},y={0,0.4537,0.8912},z={0,-0.8912,0.4537},w=3.961,h=2.576},dial="race",tubes={},screen="none",kit="cab_braunhof"},
 aervelto={eye={-1.3,4.034,0.3},hide={},hub={-1.3,2.794,-1.45},axis={0,0.342,0.9397},arms={{side="L",wrist={-2.1625,3.0192,-1.1063},elbow={-2.12,2.414,0.02}},{side="R",wrist={-0.4375,3.0192,-1.1063},elbow={-0.48,2.414,0.02}}},faces={panel={p={-1.3,3.2852,-1.9662},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.1,h=0.34},screen={p={0.1791,3.3269,-1.8541},x={0.9874,-0,0.158},y={0.0201,0.9919,-0.1257},z={-0.1567,0.1273,0.9794},w=1.5,h=0.46},mirror={p={-0.0109,4.2032,-0.9364},x={0.9073,-0,0.4205},y={-0.019,0.999,0.0409},z={-0.42,-0.0451,0.9064},w=0.906,h=0.24},mirrorL={p={-3.3669,3.058,-2.5126},x={0.9688,0,-0.248},y={-0.0193,0.997,-0.0754},z={0.2473,0.0778,0.9658},w=0.48,h=0.244},mirrorR={p={3.365,3.0575,-2.5132},x={0.9351,-0,0.3543},y={0.0175,0.9988,-0.0462},z={-0.3539,0.0494,0.934},w=0.48,h=0.244}},ws={p={0,3.8012,-2.1506},x={1,0,0},y={0,0.4191,0.9079},z={0,-0.9079,0.4191},w=4.495,h=3.178},dial="ev",tubes={},amb=5822719,screen="wide",kit="cab_aervelto"},
 serafina={eye={-1.1,3.75,-0.404},hide={"QHDK"},hub={-1.1,2.51,-2.154},axis={0,0.2924,0.9563},arms={{side="L",wrist={-1.8918,2.7078,-1.7962},elbow={-1.92,2.13,-0.684}},{side="R",wrist={-0.3082,2.7078,-1.7962},elbow={-0.28,2.13,-0.684}}},faces={panel={p={-1.1,2.7312,-2.5902},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.44,h=0.56},screen={p={-0.0007,2.4499,-2.4683},x={0.9929,-0,0.1191},y={0.034,0.9584,-0.2834},z={-0.1142,0.2855,0.9516},w=0.74,h=0.7},mirror={p={-0.0096,3.7366,-1.6899},x={0.9291,-0,0.3698},y={0.0053,0.9999,-0.0134},z={-0.3698,0.0144,0.929},w=0.906,h=0.24},mirrorL={p={-3.4715,3.1872,-1.0634},x={0.9213,0,-0.3888},y={-0.0238,0.9981,-0.0565},z={0.3881,0.0613,0.9196},w=0.48,h=0.263},mirrorR={p={3.4712,3.1867,-1.0635},x={0.9147,-0,0.4042},y={0.0134,0.9994,-0.0303},z={-0.404,0.0332,0.9142},w=0.48,h=0.263}},ws={p={0,3.4131,-2.6309},x={1,0,0},y={0,0.4288,0.9034},z={0,-0.9034,0.4288},w=4.993,h=2.59},dial="hyper",tubes={{-0.5,-0.02,0.2},{0,0.03,0.27},{0.5,-0.02,0.2}},amb=6283424,screen="portrait",kit="cab_serafina"},
-street={ace={use="kanzo",s=0.937,o={0,0.898,-1.111}},alamo={use="ironvale",s=0.976,o={0,0.196,-0.532}},ambul={use="vantor",s=1.111,o={0,0.746,-1.962}},asti={use="kanzo",s=1.013,o={0,0.257,0.438}},canyon={use="ironvale",s=0.996,o={0,0.583,-0.777}},carter={use="kaveria",s=1.256,o={0,-0.937,-0.481}},chapman={use="ironvale",s=0.984,o={0,0.048,-0.421}},corolla={use="kanzo",s=1.05,o={0,0.24,-0.824}},cq89={use="vantor",s=0.889,o={0,0.425,0.024}},eurovan={use="vantor",s=1.089,o={0,1.265,-2.043}},gourami={use="kaveria",s=1.161,o={0,-0.482,-0.287}},illinois={use="rampart",s=1.023,o={0,-0.53,0.51}},kiri={use="kanzo",s=0.929,o={0,0.536,-0.176}},kirir={use="braunhof",s=1.037,o={0,0.4,0.001}},lb85={use="vantor",s=0.823,o={0,0.897,-0.299}},lct={use="vantor",s=1.15,o={0,0.35,-0.15}},lt80={use="ironvale",s=0.947,o={0,0.258,-0.277}},murphy={use="kanzo",s=1.004,o={0,0.137,0.089}},negot={use="ironvale",s=1.069,o={0,-0.035,-0.091}},phoenix={use="ironvale",s=1.069,o={0,-0.181,0.692}},police={use="rampart",s=0.988,o={0,-0.189,0.72}},police97={use="rampart",s=0.941,o={0,-0.121,0.112}},rod={use="ironvale",s=0.95,o={-0,0.895,0.838}},saba={use="zuffen",s=1.026,o={0,0.006,-1.547}},sialia={use="ironvale",s=0.849,o={0,0.637,-0.574}},sprinter={use="vantor",s=0.923,o={0,0.496,-2.419}},sw80={use="ironvale",s=0.951,o={0,0.242,-0.269}},taxi={use="rampart",s=1.004,o={0,-0.19,0.738}},taxi90={use="rampart",s=1.016,o={0,-0.514,0.503}},tozzo={use="kanzo",s=0.912,o={0,0.417,-0.006}},travel={use="vantor",s=1.048,o={0,0.411,-2.161}},trinity={use="kaveria",s=1.085,o={0,-0.513,-0.382}},urban={use="kanzo",s=0.887,o={0,1.025,-0.799}},zhiga={use="kanzo",s=1.101,o={0,0.131,0.467}}},
+street={ace={use="kanzo",s=0.937,o={0,0.898,-1.111}},alamo={use="ironvale",s=0.976,o={0,0.196,-0.532}},ambul={use="vantor",s=1.111,o={0,0.746,-1.962}},asti={use="kanzo",s=1.013,o={0,0.257,0.438}},canyon={use="ironvale",s=0.996,o={0,0.583,-0.777}},carter={use="kaveria",s=1.256,o={0,-0.937,-0.481}},chapman={use="ironvale",s=0.984,o={0,0.048,-0.421}},corolla={use="kanzo",s=1.05,o={0,0.24,-0.824}},cq89={use="vantor",s=0.889,o={0,0.425,0.024}},eurovan={use="vantor",s=1.089,o={0,1.265,-2.043}},gourami={use="kaveria",s=1.161,o={0,-0.482,-0.287}},illinois={use="rampart",s=1.023,o={0,-0.53,0.51}},kiri={use="kanzo",s=0.929,o={0,0.536,-0.176}},kirir={use="braunhof",s=1.037,o={0,0.4,0.001}},lb85={use="vantor",s=0.823,o={0,0.897,-0.299}},lct={use="vantor",s=1.15,o={0,0.35,-0.15},hide={"OP","SP","QBFP","QHDP"}},lt80={use="ironvale",s=0.947,o={0,0.258,-0.277}},murphy={use="kanzo",s=1.004,o={0,0.137,0.089}},negot={use="ironvale",s=1.069,o={0,-0.035,-0.091}},phoenix={use="ironvale",s=1.069,o={0,-0.181,0.692}},police={use="rampart",s=0.988,o={0,-0.189,0.72}},police97={use="rampart",s=0.941,o={0,-0.121,0.112}},rod={use="ironvale",s=0.95,o={-0,0.895,0.838},hide={"OP","SP"}},saba={use="zuffen",s=1.026,o={0,0.006,-1.547}},sialia={use="ironvale",s=0.849,o={0,0.637,-0.574}},sprinter={use="vantor",s=0.923,o={0,0.496,-2.419}},sw80={use="ironvale",s=0.951,o={0,0.242,-0.269}},taxi={use="rampart",s=1.004,o={0,-0.19,0.738}},taxi90={use="rampart",s=1.016,o={0,-0.514,0.503}},tozzo={use="kanzo",s=0.912,o={0,0.417,-0.006}},travel={use="vantor",s=1.048,o={0,0.411,-2.161}},trinity={use="kaveria",s=1.085,o={0,-0.513,-0.382}},urban={use="kanzo",s=0.887,o={0,1.025,-0.799}},zhiga={use="kanzo",s=1.101,o={0,0.131,0.467}}},
 }
 
 end)() end
@@ -3299,7 +3299,7 @@ local k,o=b.s,b.o
 local function at(t)return{t[1]*k+o[1],t[2]*k+o[2],t[3]*k+o[3]}end
 local function face(f)return{p=at(f.p),x=f.x,y=f.y,z=f.z,w=f.w*k,h=f.h*k,cw=f.w,ch=f.h}end
 local d=table.clone(own)
-d.eye,d.hub=at(own.eye),at(own.hub)d.k=k d.o=V(o[1],o[2],o[3])d.hide={"OP"}d.guest=true
+d.eye,d.hub=at(own.eye),at(own.hub)d.k=k d.o=V(o[1],o[2],o[3])d.hide=b.hide or{"OP"}d.guest=true
 d.arms={}for i,a in ipairs(own.arms)do d.arms[i]={side=a.side,wrist=at(a.wrist),elbow=at(a.elbow)}end
 d.faces={}for n,f in pairs(own.faces)do d.faces[n]=face(f)end
 d.ws=own.ws and face(own.ws)
@@ -3466,7 +3466,7 @@ if self.sets.panel then self.sets.panel(s)end
 self.slow+=.05
 if self.slow>=.45 then
 self.slow=0
-s.clock=G.dayClock and tostring(G.dayClock())or ""
+s.clock=G.dayClock and string.match(tostring(G.dayClock()),"%d+:%d+")or ""
 local r=G.radio and G.radio.state and G.radio.state()
 local go=G.life and G.life.nav and G.life.nav.name
 s.playing=r~=nil and r.on==true and r.playing==true
@@ -18921,6 +18921,38 @@ guard("start",function()launch(false)frames(30)report("in the city at",math.floo
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("crashes",function()
+for i=1,#Motors do if not Motors[i].hidden then
+index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
+keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
+report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
+frames(30)command("reset")frames(6)
+end end
+end)
+guard("foot",function()
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
+local ch=player.Character
+if not ch then report("no character: foot skipped")return end
+ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
+report("on foot",street.on)
+local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
+local shots={}
+for _,k in ipairs(ORDER)do
+local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
+local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
+if tool then
+for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
+tool.Parent=ch frames(3)street.shotAt=0 fire()frames(2)
+armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
+street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
+else note("no tool "..k)end
+end
+report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
+for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
+player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
+player:SetAttribute("OnFoot",false)frames(10)
+report("back in the car",street.on)
+end)
 guard("stolen",function()
 for i,m in ipairs(Motors)do
 index=i spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 wait_(.5)
