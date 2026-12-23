@@ -682,5 +682,81 @@
  "models/r55_cab_zuffen.glb": {
   "assetId": "74678218095487",
   "type": "Model"
+ },
+ "images/nyd_contact.png": {
+  "assetId": "103693958590291",
+  "type": "Image"
+ },
+ "models/r55_aervelto_v3.glb": {
+  "assetId": "119210341558906",
+  "type": "Model"
+ },
+ "models/r55_challenger_v3.glb": {
+  "assetId": "93279418033653",
+  "type": "Model"
+ },
+ "models/r55_civic_v3.glb": {
+  "assetId": "73018402900975",
+  "type": "Model"
+ },
+ "models/r55_coupe_v3.glb": {
+  "assetId": "123231555106158",
+  "type": "Model"
+ },
+ "models/r55_e46_v3.glb": {
+  "assetId": "102816907554672",
+  "type": "Model"
+ },
+ "models/r55_gclass_v3.glb": {
+  "assetId": "140720691844412",
+  "type": "Model"
+ },
+ "models/r55_iron_v3.glb": {
+  "assetId": "139216291305706",
+  "type": "Model"
+ },
+ "models/r55_kaveria_v3.glb": {
+  "assetId": "105709714762322",
+  "type": "Model"
+ },
+ "models/r55_porsche911_v3.glb": {
+  "assetId": "116867508052993",
+  "type": "Model"
+ },
+ "models/r55_regent_v3.glb": {
+  "assetId": "91009415324376",
+  "type": "Model"
+ },
+ "models/r55_serafina_v3.glb": {
+  "assetId": "103954240133269",
+  "type": "Model"
+ },
+ "models/r55_spectra_v3.glb": {
+  "assetId": "105046760736781",
+  "type": "Model"
+ },
+ "models/r55_torvane_v3.glb": {
+  "assetId": "132692178200681",
+  "type": "Model"
+ },
+ "models/r55_valor_v3.glb": {
+  "assetId": "114719694815900",
+  "type": "Model"
+ },
+ "models/r55_vantor_v3.glb": {
+  "assetId": "115835635342373",
+  "type": "Model"
+ },
+ "models/r55_wraith_v3.glb": {
+  "assetId": "82511259282977",
+  "type": "Model"
+ },
+ "audio/nyd_horn.ogg": {
+  "assetId": "108639267891162",
+  "type": "Audio"
+ },
+ "models/r55_cab_spectra.glb": {
+  "assetId": "100228483083452",
+  "type": "Model"
  }
 }
