@@ -4528,7 +4528,7 @@ else t.watch=nil end
 elseif scenePoint and clock-sceneAt<1 and t.model and not t.flee and not t.phase and not t.seat and not t.shop and not t.chat then
 local at=cf.Position
 local far=(V(at.X,0,at.Z)-scenePoint).Magnitude
-if far>9 and far<72 then
+if far>9 and far<115 then
 t.watch=clock+5+(t.id*7%5)t.stand=CFrame.lookAt(at,V(scenePoint.X,at.Y,scenePoint.Z))t.film=t.id%3==0
 speak(t.model,"crash")
 end
@@ -20438,6 +20438,7 @@ for _,a in ipairs(flow.cars)do if a.obj and a.velocity>6 and(a.x-p.X)^2+(a.z-p.Z
 for _,a in ipairs(flow.cars)do if a.obj then cars+=1 if a.velocity<2 then wait+=1 end end end end
 for q=1,300 do frames(2,1/20)task.wait(.1)scan()end
 report("on the zebras: most at once",most,"samples",walked,"while cars had green",wrong,"next to a moving car",hit,"| street cars waiting",string.format("%.0f%%",wait/math.max(1,cars)*100))
+local mid,md for _,m in ipairs(ny:GetDescendants())do if m:IsA("Model")and m:GetAttribute("Pedestrian")then local d=(m:GetPivot().Position-Vector3.new(v.x,0,v.z)).Magnitude if not md or d<md then mid,md=m,d end end end report("nearest pedestrian",md and math.floor(md))
 v.serial+=1 v.hit={force=.8,power=80,x=0,f=1,kind="object"}rig.serial=v.serial frames(3)
 local function word()local g=ny:FindFirstChild("NYDWord",true)return g and g.Enabled and g:FindFirstChild("Text")and g["Text"].Text or nil end
 local w for q=1,12 do frames(2,1/20)task.wait(.1)w=w or word()end report("after a crash somebody says",w)

@@ -4528,7 +4528,7 @@ else t.watch=nil end
 elseif scenePoint and clock-sceneAt<1 and t.model and not t.flee and not t.phase and not t.seat and not t.shop and not t.chat then
 local at=cf.Position
 local far=(V(at.X,0,at.Z)-scenePoint).Magnitude
-if far>9 and far<72 then
+if far>9 and far<115 then
 t.watch=clock+5+(t.id*7%5)t.stand=CFrame.lookAt(at,V(scenePoint.X,at.Y,scenePoint.Z))t.film=t.id%3==0
 speak(t.model,"crash")
 end
