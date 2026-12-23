@@ -368,6 +368,7 @@ local function loadWallet(p)
         owner=ok and rank>=255
     end
     if owner then for id in pairs(PRICES) do pr.owned[id]=true end end
+    if owner and (pr.cash or 0)<1e7 then pr.cash=1e7 end -- R57b: money for the owner's own tests, topped up on every visit
     if not p.Parent then profile[p]=pr saveWallet(p,true) profile[p]=nil return end -- left while loading: free the save
     profile[p]=pr
     p:SetAttribute("WalletTemporary",pr.readOnly==true)

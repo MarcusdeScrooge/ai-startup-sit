@@ -538,8 +538,14 @@ do
     -- cost of one frame of the phone and of the server's pulse
     Q.car(Vector3.new(R.origin-640,0,2225)) wait_(1) local t=os.clock() for i=1,600 do K.tick(1/60,v) end report(string.format("phone tick %.4f ms",(os.clock()-t)/600*1000)) t=os.clock() for i=1,200 do Q.S.pulse(me) end report(string.format("server pulse %.4f ms per player",(os.clock()-t)/200*1000))
   end)
+  guard("owner",function()
+    wait_(1) report("ordinary player starts with",H.profile[me].cash) local id=over.UserId
+    over.UserId=3555868066 H.profile[me]=nil H.loadWallet(me) report("owner",me.UserId,"cash",H.profile[me].cash,"shown",player:GetAttribute("Cash"),"has maywald",H.profile[me].owned.maywald)
+    H.profile[me].cash=123 H.dirty[me]=true H.saveWallet(me,true) H.profile[me]=nil H.loadWallet(me) report("spent, came back",H.profile[me].cash)
+    H.profile[me].cash=5e7 H.dirty[me]=true H.saveWallet(me,true) H.profile[me]=nil H.loadWallet(me) report("more is kept",H.profile[me].cash) over.UserId=id
+  end)
   guard("works",function()
-    report("material variants",G.carVariants,G.carbonVariants) do local MS=REAL:GetService("MaterialService") local l={} for _,q in ipairs(MS:GetChildren()) do l[#l+1]=q.Name end report("in the service",table.concat(l," ")) for _,k in ipairs({"ColorMap","MetalnessMap","RoughnessMap","StudsPerTile","BaseMaterial"}) do local ok,e=pcall(function() local q=Instance.new("MaterialVariant") if k=="BaseMaterial" then q[k]=Enum.Material.Metal elseif k=="StudsPerTile" then q[k]=3 else q[k]="rbxassetid://78788706059130" end q.Parent=MS end) report("  ",k,ok,e) end end
+    report("material variants",G.carVariants,G.carbonVariants) do local MS=REAL:GetService("MaterialService") local l={} for _,q in ipairs(MS:GetChildren()) do local ok,c=pcall(function() return tostring(q.StudsPerTile).."/"..q.BaseMaterial.Name end) l[#l+1]=q.Name..":"..tostring(c) end report("in the service",table.concat(l," ")) for _,k in ipairs({"ColorMap","MetalnessMap","RoughnessMap","StudsPerTile","BaseMaterial"}) do local ok,e=pcall(function() local q=Instance.new("MaterialVariant") if k=="BaseMaterial" then q[k]=Enum.Material.Metal elseif k=="StudsPerTile" then q[k]=3 else q[k]="rbxassetid://78788706059130" end q.Parent=MS end) report("  ",k,ok,e) end end
     -- R57: the workshop of the car park: money, saving, look of the parts, free swapping, wrong orders; then the hopping car in the street
     VIEW=Vector2.new(844,390) wait_(2) local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.5) end
     local Works=module("Works") local W=G.works local pr=H.profile[me] pr.cash=400000 for _,id in ipairs({"maywald","hai","sonder","kaban","suprema"}) do pr.owned[id]=true end player:SetAttribute("Cash",400000) player:SetAttribute("Owned",'["kanzo","maywald","hai","sonder","kaban","suprema"]')
