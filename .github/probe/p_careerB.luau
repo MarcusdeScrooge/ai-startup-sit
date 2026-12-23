@@ -1,4 +1,4 @@
-local PART={careerui=true,land=true}
+local PART={careerB=true}
 
 local REAL=game
 local T0=os.clock()
@@ -20526,32 +20526,43 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("careerui",function()
-wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()local L=G.life L.taught=true
-local HS=REAL:GetService("HttpService")_G.NYDINSET=58 local pics={}
-local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end return{g.Rotation,k}end
-local function node(c,dy)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
-n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset-(dy or 0)}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
-if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
-if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
-if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
-local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
-local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
-s.xp=2210 s.days=3 s.stats={km=148,races=9,wins=4,chain=8640,radar=231}s.goal="miravo"H.profile[me].cash=23503 player:SetAttribute("Cash",23503)
-for i,w in ipairs(Car.places)do if i%3==1 then s.finds[w[1]]=1 end end for i=1,7 do s.cards["c"..i]=1 end s.prog={7,1,2}s.paid={0,0,0}s.day=Car.day()
-s.log={"first:4:1","first:5:1","first:5:ok","first:6:1","first:6:late","first:7:1","first:8:1:dusk","first:8:2","r:cards5","r:jump"}Q.S.poke(me,true)wait_(1.2)
-local T=K.test local function calm()for i=#T.queue,1,-1 do T.queue[i]=nil end for q=1,400 do if not T.note()and not T.glory()then break end K.tick(.1,v)end end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do if not(PART and(PART.land or PART.phone or PART.port))or PART[vw[1]]then
-VIEW=vw[2]G.arms.view=function()return VIEW end s.step=11 s.run=nil s.skip=nil s.side={medal=1,cake=1}Q.S.poke(me,true)
-Q.car(Vector3.new(R.origin-640+4.6,0,1700))frames(5)G.placeExit()G.placeCash()wait_(.8)calm()
-K.tell({kind="find",title="ОТКРЫТО: "..Car.places[1][2],text=Car.places[1][6],cash=250,mark="◆",color=0xFFAE54})remote("CareerNet").OnClientEvent:Fire("xp",60,s.xp+60)for q=1,4 do K.near()end K.near()for q=1,4 do K.tick(.1,v)end ui:update(v,spec,trial,score,now,1/30)G.life.tick(.1)K.tick(.1,v)shot(vw[1].."_chain")
-calm()K.tell({kind="msg",who="rita",title="РИТА  •  NIGHT OWL",text=(select(2,Car.line("first:7:1"))),color=Car.who.rita.color})remote("CareerNet").OnClientEvent:Fire("level",8,2500,7)wait_(.1)remote("CareerNet").OnClientEvent:Fire("xp",250,2600)for q=1,9 do K.tick(.1,v)end shot(vw[1].."_level")calm()
-K.unread=0 for _,pn in ipairs({{"today"},{"wish"},{"stories","letters"},{"stories","city"},{"album","places"},{"album","cards"},{"people"},{"levels"}})do if not T.view()then K.open(pn[1])end T.page(pn[1],pn[2])frames(1)shot(vw[1].."_"..pn[1]..(pn[2]and "_"..pn[2]or ""),true)end K.close()
-s.step=5 Q.S.poke(me,true)wait_(.8)K.open("stories")frames(1)shot(vw[1].."_story",true)K.close()calm()
-Q.foot(Vector3.new(R.origin-640+24,0,1700))wait_(.8)calm()s.step=9 K.unread=2 Q.S.poke(me,true)wait_(.8)G.placeCash()K.tell({kind="msg",who="theo",title="ТЕО  •  гонщик",text=(select(2,Car.line("first:9:1"))),color=Car.who.theo.color})for q=1,6 do K.tick(.1,v)end wait_(.3)shot(vw[1].."_foot")calm()
-end end
-_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
+guard("careerB",function()
+VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local net_=remote("CareerNet")local Lf=module("Life")
+local pr=H.profile[me]pr.life={radar={},home="studio"}local s=Q.book()report("old save: step",s.step,"xp",s.xp,"level",(Car.level(s.xp)))
+pr.life.career={xp=0/0,step=-4,log=7,run={id="nope",step="x"},prog="?",paid={1},goal={},title=5,finds=false}s=Q.book()report("damaged save: step",s.step,"xp",s.xp,"run",s.run,"goal",s.goal,"prog",#s.prog,"paid",#s.paid)if s.xp~=0 or s.step~=1 or s.run then note("DAMAGED save not mended")end
+s.step=5 net_:FireServer("take","medal")wait_(.7)report("story taken too early",s.run~=nil)net_:FireServer("skip",true)wait_(.7)report("skipped",s.skip)wait_(.5)
+Q.car(Vector3.new(R.origin-640,0,3000))wait_(1.5)s.day=Car.day()local x0,c0=s.xp,Q.cash()
+local bad={0/0,1/0,-5,"x",{},true,1e99,false}for i=1,100 do for _,op in ipairs({"chain","goal","title","take","drop","skip","hello","phone","give",5,{}})do net_:FireServer(op,bad[i%#bad+1],bad[(i+3)%#bad+1])end if i%10==0 then wait_(.2)end end
+for i=1,100 do net_:FireServer("chain",1e9,1e9)footRemote:FireServer("earn",4000)if i%10==0 then wait_(.3)end end wait_(1)
+report("nonsense: xp gained",s.xp-x0,"cash gained",Q.cash()-c0,"title",s.title,"goal",s.goal,"skip",s.skip)if s.xp-x0>60 or Q.cash()-c0>400 then note("CHEAT pays")end s.skip=true
+local dn for k=0,4 do if Car.tasks(k)[1].kind=="near"then dn=k+20000-20000%5 end end if Car.tasks(dn)[1].kind~="near"then for k=dn,dn+5 do if Car.tasks(k)[1].kind=="near"then dn=k end end end Car.day=function()return dn end
+index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=false wait_(.6)x0=s.xp local r0=score
+for n=1,460 do v.speed=110 v.yaw=0 v.travel=0 v.slide=n<200 and .6 or 0 v.x=R.origin-640+4.6 flow.protect=flow.time+3 if n%50==0 and n<260 then K.near()end render(1/30)if n%10==0 then task.wait(.32)end if n==150 then local a,b,_,f=K.line()report("chain shows",a,b,f and string.format("%.2f",f))end if n==385 then report("chain banked",K.line())end end
+flow.enabled=true wait_(1)report("chain: xp",s.xp-x0,"best",s.stats.chain,"points",math.floor(score-r0),"near today",s.prog[1])
+place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0 for n=1,60 do if n==2 or n==4 or n==6 then K.near()end if n<3 then v.speed=105 end render(1/30)end report("after a real crash, serial",v.serial,K.line())command("reset")frames(4)
+s.finds.stage=1 player:SetAttribute("Wanted",0)
+for _,m in ipairs(Car.side)do
+local at=Car.stand(R,Lf,m.at).Position local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}local fl=workspace:Raycast(at+Vector3.new(0,5,0),Vector3.new(0,-12,0),rs)
+Q.foot(at+Vector3.new(3,0,0))wait_(.8)local text=K.offer(at.X+3,at.Z,3,v)local actor=false for _,q in ipairs(K.test.cast)do if q.story and q.story.id==m.id then actor=q.model~=nil end end
+net_:FireServer("take",m.id)Q.till(function()return s.run~=nil end,3)
+if not s.run then note("STORY not taken "..m.id)else
+local c1,x1=Q.cash(),s.xp
+for k,step in ipairs(m.steps)do
+local to=Car.at(R,Lf,step)
+if step.kind=="go"then
+if step.hours then workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)Q.foot(to)wait_(1.5)report("   at noon",s.run and s.run.step)workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-6*60)end
+if step.car then Q.car(to)wait_(1.5)report("   wrong car: still on",s.run and s.run.step)pr.life.car=step.car end
+if step.foot then Q.foot(to)else Q.car(to)end
+elseif step.event=="race"then Q.car(to)wait_(.6)Q.race(step.id,2,Lf.tracks[3].length)report("   second place: still on",s.run and s.run.step)wait_(6)Q.car(to)wait_(.4)Q.race(step.id,1,Lf.tracks[3].length)
+elseif step.event=="radar"then Q.car(to)wait_(.8)G.lifeNet:FireServer("radar",step.id,180)wait_(.6)report("   too slow: still on",s.run and s.run.step)G.lifeNet:FireServer("radar",step.id,214)
+elseif step.event=="fish"then Q.foot(to)wait_(.8)for q=1,step.need do local bite=false local cn=G.lifeNet.OnClientEvent:Connect(function(op)if op=="bite"then bite=true end end)G.lifeNet:FireServer("cast",step.spot)Q.till(function()return bite end,10)cn:Disconnect()G.lifeNet:FireServer("hook")wait_(2.2)end end
+Q.till(function()return not s.run or s.run.step>k end,5)
+end
+report("story",m.id,s.side[m.id]and "done"or "NOT DONE","offer",text,"person",actor,"floor",fl and string.format("%.1f %s",fl.Position.Y,fl.Instance.Name),"cash",Q.cash()-c1,"xp",s.xp-x1,"last",Q.log())
+if not s.side[m.id]then note("STORY not finished "..m.id)s.run=nil end
+end
+end
+report("title of the city",s.titles.city,"theo",s.titles.theo,"level",player:GetAttribute("Level"))
 end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.save)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
