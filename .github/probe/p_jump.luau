@@ -3883,11 +3883,12 @@ guard("jump",function()
 index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()flow.enabled=false
 local all={}
 local function run_(x,z,yaw,speed)
-place({x=R.origin+x,y=0,z=z,yaw=yaw})v.cool=0 frames(6)for w=1,3 do show(v.x,v.z,false)task.wait()end
+place({x=R.origin+x,y=0,z=z,yaw=yaw})v.cool=0 v.dy=0 v.airborne=false show(v.x,v.z,false)
+do local y=R.space.sample(v.x,v.z)if not y then return end v.y=y end
 local t0,y0,peak,far,dy0,n=nil,0,0,0,0,0
 local ph,pd=v.y,0
 v.speed=speed
-for i=1,900 do
+for i=1,300 do
 if i%60==0 then show(v.x,v.z,false)task.wait()end
 local was=v.airborne
 local dyb=v.dy or 0
@@ -3906,8 +3907,9 @@ for _,p in ipairs({e.a,e.b})do g[1]=math.min(g[1],p.x-R.origin)g[2]=math.min(g[2
 if g[1]>1e8 then g={-1400,-2300,300,-60}end
 report("park",g[1],g[2],g[3],g[4])
 local n=0
-for _,speed in ipairs({90,170,250})do for k=1,9 do
-run_(g[1]+4,g[2]+(g[4]-g[2])*k/10,math.pi/2,speed)run_(g[1]+(g[3]-g[1])*k/10,g[4]-4,0,speed)n+=2
+for x=g[1],g[3],140 do for z=g[2],g[4],150 do
+show(R.origin+x,z,false)if n%8==0 then task.wait()end
+if R.space.sample(R.origin+x,z)then for k=0,3 do n+=1 run_(x,z,k*math.pi/2+.4,k%2==0 and 210 or 130)end end
 end end
 table.sort(all,function(a,b)return a[1]>b[1]end)
 report("jumps",#all,"in runs",n)
