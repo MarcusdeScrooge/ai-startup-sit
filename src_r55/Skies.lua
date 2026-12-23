@@ -1,0 +1,178 @@
+-- R55 (Claude, look): light, air, clouds and weather of the city. One shared clock per server: a game hour is a real minute.
+-- Shade is neutral to slightly cool and keeps its detail, the sun is warm, white paint stays under the shoulder of the
+-- film curve, bloom starts only above lamps and glints, distance is painted by the air. The colours were tuned against the
+-- owner's screenshots (sun: Brightness*white + ColorShift_Top; shade: OutdoorAmbient + EnvironmentDiffuseScale*sky).
+local Skies={}
+-- h: hour, lat: the sun's track (23.5 = straight along the cross streets, 70 = low in the south), bri/sun: sunlight,
+-- amb/out/eds: shade, exp/tint/con/sat: film, air/dec/den/glare/haze/off: atmosphere, cov/cden/ccol: clouds
+Skies.LOOKS={
+{h=0,    lat=52, bri=.85, amb=0x23283A,out=0x3E4868,eds=.45,sun=0x7F97CC,soft=.3, exp=.40, tint=0xF3F1FF,con=.11,sat=.13, air=0x46507A,dec=0x1C2140,den=.300,glare=0,  haze=1.25,off=.10, bloom=.52,thr=1.02,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A5072},
+{h=4.4,  lat=48, bri=.85, amb=0x23283A,out=0x3E4868,eds=.45,sun=0x7F97CC,soft=.3, exp=.40, tint=0xF3F1FF,con=.11,sat=.13, air=0x46507A,dec=0x1C2140,den=.300,glare=0,  haze=1.25,off=.10, bloom=.52,thr=1.02,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A5072},
+{h=5.45, lat=34, bri=1.0, amb=0x3E4258,out=0x6A7492,eds=.40,sun=0x8E8AB0,soft=.45,exp=.34, tint=0xF8F3FA,con=.07,sat=.11, air=0xA99CBC,dec=0x5C6690,den=.330,glare=0,  haze=1.70,off=.12, bloom=.44,thr=1.10,size=28,rays=.02, cov=.45,cden=.40,ccol=0xD8A8AE},
+{h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x787E94,eds=.30,sun=0xFFBE7C,soft=.30,exp=.72, tint=0xFFF5E6,con=.09,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.345,glare=.55,haze=2.00,off=.10, bloom=.40,thr=1.45,size=30,rays=.11, cov=.46,cden=.36,ccol=0xFFD9BA},
+{h=8.3,  lat=48, bri=1.9,amb=0x5E5D5F,out=0x929AA8,eds=.27,sun=0xFFD99C,soft=.24,exp=.50, tint=0xFFFAF0,con=.09,sat=.14, air=0xE2DACE,dec=0x98A2B2,den=.310,glare=.25,haze=1.45,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.50,cden=.34,ccol=0xFFF4E6},
+{h=12.4, lat=70, bri=2.45,amb=0x626160,out=0x969DA9,eds=.27,sun=0xFFE2B0,soft=.20,exp=.42, tint=0xFFFBF3,con=.10,sat=.16, air=0xCBD8E4,dec=0x86A0C0,den=.290,glare=.10,haze=1.15,off=.16, bloom=.28,thr=1.95,size=26,rays=.03, cov=.54,cden=.34,ccol=0xFFFCF5},
+{h=15.0, lat=60, bri=2.1,amb=0x605E5D,out=0x929AA6,eds=.27,sun=0xFFD892,soft=.22,exp=.47, tint=0xFFF9EC,con=.10,sat=.17, air=0xDCD6CA,dec=0x8F9AB0,den=.305,glare=.20,haze=1.35,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.52,cden=.35,ccol=0xFFF3E0},
+{h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x747A90,eds=.28,sun=0xFFC070,soft=.28,exp=.80, tint=0xFFF1D0,con=.11,sat=.17, air=0xF4C594,dec=0x9088A4,den=.340,glare=.70,haze=1.95,off=.10, bloom=.42,thr=1.40,size=32,rays=.13, cov=.46,cden=.36,ccol=0xFFDCB0},
+{h=17.75,lat=23.5,bri=1.05,amb=0x4E4A58,out=0x6E708C,eds=.30,sun=0xFFA050,soft=.36,exp=.80,tint=0xFFEFD0,con=.10,sat=.16, air=0xF0A886,dec=0x77709C,den=.350,glare=.95,haze=2.20,off=.08, bloom=.48,thr=1.25,size=34,rays=.16, cov=.50,cden=.36,ccol=0xFFBE90},
+{h=18.4, lat=26, bri=.95, amb=0x454462,out=0x787A9C,eds=.36,sun=0xC98A90,soft=.45,exp=.48, tint=0xFBF0F4,con=.09,sat=.15, air=0xC898AA,dec=0x5F6292,den=.335,glare=.2, haze=1.85,off=.10, bloom=.50,thr=1.12,size=32,rays=.04, cov=.50,cden=.38,ccol=0xE0949C},
+{h=19.2, lat=34, bri=.90, amb=0x363C58,out=0x64729C,eds=.42,sun=0x7482B8,soft=.45,exp=.44, tint=0xF6F1FC,con=.10,sat=.14, air=0x7C84B8,dec=0x343C70,den=.315,glare=0,  haze=1.50,off=.11, bloom=.54,thr=1.05,size=30,rays=0,   cov=.44,cden=.40,ccol=0x8B86AE},
+{h=20.3, lat=46, bri=.85, amb=0x23283A,out=0x3E4868,eds=.45,sun=0x7F97CC,soft=.3, exp=.40, tint=0xF3F1FF,con=.11,sat=.13, air=0x46507A,dec=0x1C2140,den=.300,glare=0,  haze=1.25,off=.10, bloom=.52,thr=1.02,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A5072},
+{h=24,   lat=52, bri=.85, amb=0x23283A,out=0x3E4868,eds=.45,sun=0x7F97CC,soft=.3, exp=.40, tint=0xF3F1FF,con=.11,sat=.13, air=0x46507A,dec=0x1C2140,den=.300,glare=0,  haze=1.25,off=.10, bloom=.52,thr=1.02,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A5072},
+}
+-- Sky pictures (uploads; the four sides are one picture, so the box has no seams). Without them only the floor of the
+-- default box is replaced: its deep blue shone back from the lower half of every dark car.
+Skies.FACES={side=111556363990302,up=118833473062060,down=128773665493636}
+local NUM={"bri","eds","soft","exp","con","sat","den","glare","haze","off","bloom","thr","size","rays","cov","cden","lat"}
+local COL={"amb","out","sun","tint","air","dec","ccol"}
+local clamp,max,min=math.clamp,math.max,math.min
+local function smooth(a,b,x) local t=clamp((x-a)/(b-a),0,1) return t*t*(3-2*t) end
+local function chance(day,k) local n=math.sin(day*12.9898+k*78.233)*43758.5453 return n-math.floor(n) end
+-- the weather of a day: morning mist on some days, one short rain on about every third
+function Skies.weather(day,h)
+    local mist,over,rain,wet=0,0,0,0
+    if day==0 or chance(day,1)<.4 then mist=smooth(4.9,5.9,h)*(1-smooth(7.4,9.2,h))*(day==0 and .75 or .6+.4*chance(day,4)) end
+    if day>0 and chance(day,2)<.34 then
+        local a=11+9*chance(day,3) local b=a+1.7+.8*chance(day,5)
+        over=smooth(a-.9,a-.1,h)*(1-smooth(b-.1,b+1,h))
+        rain=smooth(a,a+.35,h)*(1-smooth(b-.4,b,h))
+        wet=(h>a+.15 and h<b+1.1) and 1 or 0
+    end
+    return mist,over,rain,wet
+end
+function Skies.at(h)
+    local L=Skies.LOOKS
+    local a,b=L[1],L[2]
+    for i=1,#L-1 do if h>=L[i].h and h<L[i+1].h then a,b=L[i],L[i+1] break end end
+    local f=(h-a.h)/max(.001,b.h-a.h)
+    f=f*f*(3-2*f)
+    local t={}
+    for _,k in ipairs(NUM) do t[k]=a[k]+(b[k]-a[k])*f end
+    for _,k in ipairs(COL) do t[k]=a[k]:Lerp(b[k],f) end
+    return t
+end
+local function grey(c,k,cool) -- the same light without its colour
+    local l=(c.R*.2126+c.G*.7152+c.B*.0722)*k
+    return Color3.new(clamp(l*(1-cool),0,1),clamp(l,0,1),clamp(l*(1+cool),0,1))
+end
+function Skies.new(G,player)
+    local lighting=game:GetService("Lighting")
+    for _,t in ipairs(Skies.LOOKS) do for _,k in ipairs(COL) do if type(t[k])=="number" then t[k]=G.color(t[k]) end end end
+    local function effect(class) local f=Instance.new(class) f.Parent=lighting return f end
+    local air,grade,glow,rays,blur=effect("Atmosphere"),effect("ColorCorrectionEffect"),effect("BloomEffect"),effect("SunRaysEffect"),effect("DepthOfFieldEffect")
+    rays.Spread=.78
+    blur.FarIntensity=.245 blur.NearIntensity=.047 blur.InFocusRadius=16 blur.FocusDistance=28
+    local clouds
+    pcall(function() clouds=Instance.new("Clouds") clouds.Parent=workspace.Terrain end)
+    pcall(function()
+        local box=lighting:FindFirstChildOfClass("Sky")
+        if not box then return end
+        local F=Skies.FACES
+        local function id(n) return "rbxassetid://"..string.format("%.0f",n) end
+        if F.side then for _,k in ipairs({"SkyboxFt","SkyboxBk","SkyboxLf","SkyboxRt"}) do box[k]=id(F.side) end end
+        if F.up then box.SkyboxUp=id(F.up) end
+        if F.down then box.SkyboxDn=id(F.down) end
+        box.SunAngularSize=12 box.MoonAngularSize=13 box.StarCount=4500
+    end)
+    lighting.GlobalShadows=true
+    lighting.EnvironmentSpecularScale=Skies.FACES.side and 1 or .72 -- less of the default sky's deep blue in the paint
+    lighting.ColorShift_Bottom=Color3.new()
+    local S={air=air,grade=grade,glow=glow,rays=rays,blur=blur,clouds=clouds,filter=nil,rain=0,over=0,mist=0}
+    local day={hour=7,exposure=0,rays=0,mode=0,lights=nil,neon=nil,number=0}
+    S.day=day
+    local adapted=0
+    local function epoch()
+        local e=workspace:GetAttribute("DayEpoch")
+        if type(e)~="number" then
+            e=day.localEpoch or workspace:GetServerTimeNow()-6.4*60
+            day.localEpoch=e
+        end
+        return e
+    end
+    function S.adapt(k) -- the eye in a tunnel
+        adapted=k
+        lighting.ExposureCompensation=day.exposure+.33*k
+        rays.Intensity=day.rays*(1-k)
+    end
+    function S.apply(force)
+        local hours=(workspace:GetServerTimeNow()-epoch())/60
+        local hour=hours%24
+        day.number=math.floor(hours/24)
+        day.hour=hour -- the clock of the game; the photo mode may show another hour on this screen
+        local F=S.filter
+        local h=F and F.hour or hour
+        local mist,over,rain,wet=Skies.weather(S.weatherDay or day.number,h)
+        if F and F.rain then mist,over,rain,wet=0,1,F.rain,1 elseif F and F.hour then mist,over,rain,wet=0,0,0,0 end
+        S.mist,S.over,S.rain=mist,over,rain
+        G.wet=wet>0 or nil
+        local t=Skies.at(h)
+        if over>0 then
+            t.bri*=1-.62*over t.sun=t.sun:Lerp(grey(t.sun,.45,.03),over) t.soft+=(.75-t.soft)*over
+            t.out=t.out:Lerp(grey(t.out,1.04,.035),over) t.exp+=.14*over t.sat-=.03*over t.con+=.02*over
+            t.air=t.air:Lerp(grey(t.air,.80,.03),over) t.dec=t.dec:Lerp(grey(t.dec,.80,.05),over)
+            t.den+=.05*over t.haze+=.7*over t.glare*=1-over t.rays*=1-over
+            t.cov+=(.88-t.cov)*over t.cden+=(.72-t.cden)*over t.ccol=t.ccol:Lerp(grey(t.ccol,.66,.03),over)
+        end
+        if mist>0 then t.den+=.075*mist t.haze+=.9*mist t.off-=.05*mist t.bri*=1-.12*mist t.air=t.air:Lerp(Color3.new(.97,.9,.82),.3*mist) t.rays+=.03*mist end
+        if F then
+            t.exp+=F.exp or 0 t.con+=F.con or 0 t.sat+=F.sat or 0
+            if F.tint then t.tint=Color3.new(t.tint.R*F.tint.R,t.tint.G*F.tint.G,t.tint.B*F.tint.B) end
+        end
+        lighting.ClockTime=h
+        lighting.GeographicLatitude=t.lat
+        lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
+        lighting.EnvironmentDiffuseScale=t.eds lighting.ShadowSoftness=t.soft
+        day.exposure=t.exp day.rays=t.rays
+        S.adapt(adapted)
+        grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=F and F.bri or 0
+        air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
+        glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
+        if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
+        -- Lamps, neon windows and the wet neon streets switch with the light, not with a button.
+        local lamps=h>=18.55 or h<6.15
+        local neon=h>=19.55 or h<5.35
+        local mode=neon and 8 or (h>=18.2 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1
+        if force or lamps~=day.lights then day.lights=lamps G.lightsOn=lamps end
+        if G.night then
+            if force or neon~=day.neon then day.neon=neon G.night.set(neon) end
+            -- windows come on one by one through the evening and go out one by one before the morning
+            if G.night.evening then G.night.evening(h>12 and smooth(17.6,20.2,h) or 1-smooth(4.4,6.6,h)) end
+        end
+        if force or mode~=day.mode then day.mode=mode G.mode=mode end
+    end
+    -- rain: one emitter over the camera, drops fall through the world and pass by while the car moves
+    local host,drops
+    function S.rainTick(camera,covered)
+        -- its sound: outside full, under a roof far away
+        local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3) or 0
+        if loud>0 and not S.sound then
+            S.sound=Instance.new("Sound") S.sound.Name="Rain" S.sound.SoundId="rbxassetid://9112853286" S.sound.Looped=true S.sound.Volume=0 S.sound.Parent=game:GetService("SoundService") -- Pro Sound Effects
+        end
+        if S.sound then
+            S.sound.Volume+=(loud-S.sound.Volume)*.04
+            if loud>0 and not S.sound.IsPlaying then S.sound:Play() elseif loud<=0 and S.sound.IsPlaying and S.sound.Volume<.004 then S.sound:Stop() end
+        end
+        local n=(S.rain>.02 and not covered and G.effects) and ({0,90,170,260})[G.quality or 2]*S.rain or 0
+        if n<=0 and not host then return end
+        if not host then
+            host=Instance.new("Part") host.Name="NYDRain" host.Anchored=true host.CanCollide=false host.CanQuery=false host.CanTouch=false host.CastShadow=false
+            host.Transparency=1 host.Size=Vector3.new(64,1,64) host.Parent=workspace
+            drops=Instance.new("ParticleEmitter")
+            drops.Texture="rbxasset://textures/particles/smoke_main.dds" drops.Orientation=Enum.ParticleOrientation.VelocityParallel
+            drops.EmissionDirection=Enum.NormalId.Bottom drops.Speed=NumberRange.new(66,78) drops.Lifetime=NumberRange.new(.5,.6) drops.SpreadAngle=Vector2.new(3,3)
+            drops.Size=NumberSequence.new(.55) drops.Squash=NumberSequence.new(2.4) drops.Transparency=NumberSequence.new(.55)
+            drops.Color=ColorSequence.new(Color3.fromRGB(214,226,238)) drops.LightInfluence=1 drops.LightEmission=.1 drops.Rate=0 drops.Parent=host
+        end
+        local cf=camera.CFrame
+        local ahead=Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)
+        host.CFrame=CFrame.new(cf.Position+ahead*24+Vector3.new(0,22,0))
+        drops.Rate=n
+    end
+    function S.clock()
+        local h=day.hour
+        local name=(h>=5.35 and h<10.5) and "УТРО" or (h>=10.5 and h<16.6) and "ДЕНЬ" or (h>=16.6 and h<20.2) and "ВЕЧЕР" or "НОЧЬ"
+        return string.format("%s  %02d:%02d",name,math.floor(h),math.floor(h%1*60))
+    end
+    return S
+end
+return Skies

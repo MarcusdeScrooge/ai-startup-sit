@@ -1,0 +1,113 @@
+local FX={}
+local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
+function FX.new(G,R,parent)
+    local f={pieces={},folder=G.group(parent,"Debris")}
+    local rng=Random.new(118)
+    local function rand(a,b)return rng:NextNumber(a,b) end
+    function f:clear()
+        self.pieces={}
+        self.folder:ClearAllChildren()
+    end
+    function f:test(D)
+        local wall=G.group(self.folder,"Barrier")
+        for j=-6,6 do
+            local t=C(j*5.5,2.4,D.wallZ-1.6)
+            G.part(wall,t,V(5.47,4.8,3.2),0xCFD2CC,Enum.Material.Concrete)
+            G.part(wall,t*C(0,0,1.63),V(5.48,2.6,.12),0xFFB32A)
+            G.part(wall,t*C(0,0,1.72)*A(0,0,-.52),V(2.36,3.08,.12),0x17202C)
+        end
+        for j=1,3 do
+            for _,q in ipairs({-1,1}) do
+                local p=G.part(self.folder,C(q*31,3,D.wallZ+j*100),V(7,4,.36),0x141E27)
+                G.sign(p,tostring(j*28).." м",0xFFDB99,Enum.NormalId.Back,240)
+            end
+        end
+    end
+    function f:strike(rig,v,D)
+        local hit=v.hit
+        local frame=rig.body.PrimaryPart.CFrame
+        if v.crashComplete then
+            local w=self.folder:FindFirstChild("Barrier")
+            if w then w:Destroy() end
+        end
+        local function fling(m,center,kind)
+            if #self.pieces>=10+G.quality*6 then m:Destroy() return end
+            m.Parent=self.folder
+            local p=m.PrimaryPart.CFrame*C(center)
+            local small=kind=="spark" or kind=="glass"
+            local r=small and 1 or .59
+            local speed=frame:VectorToWorldSpace(V(rand(-26,26),rand(7,31),rand(-34,16))*r*(hit.force+.33))
+            local heading=hit.heading or v.yaw
+            local carry=math.clamp(hit.incident or 0,-44,168)*(kind=="wheel" and .68 or small and .08 or .31)
+            speed=speed+V(math.sin(heading)*carry,0,-math.cos(heading)*carry)
+            table.insert(self.pieces,{rolling=kind=="wheel",m=m,t=p,center=C(-center),vel=speed,spin=rand(5,13),life=small and rand(.18,.83) or 8,
+                age=0,floor=kind=="wheel" and 1.07 or small and .05 or .36})
+        end
+        rig:crush(v,D,fling)
+        local contact=V(D.shape(v,hit.x*3.48,1.36,-hit.f*7.9))
+        for j=1,math.floor((G.effects==false and 0 or 6+G.quality*4)*hit.force) do
+            local m=G.root(nil,"Flake")
+            local spark=j%3~=2
+            local scale=spark and V(.052,.049,rand(.48,1.7)) or V(.12,.21,.34)
+            local cf=frame*C(contact)*A(rand(-2,2),rand(-2,2),0)
+            m.PrimaryPart.CFrame=cf
+            G.part(m,cf,scale,spark and 0xFFB741 or 0xB4D3D7,spark and Enum.Material.Neon or Enum.Material.Metal,"W")
+            fling(m,V(),spark and "spark" or "glass")
+        end
+        if not rig.skin.fields.Hood_Paint and hit.side and (rig.scuffs or 0)<6 then
+            rig.scuffs=(rig.scuffs or 0)+1
+            for k=1,3 do
+                local prev
+                for j=-6,6 do
+                    local z=j*.46
+                    local p=V(D.shape(v,(hit.x<0 and -1 or 1)*3.58,1.3+.19*k+j*.024+rand(-.03,.03),z))
+                    if prev then G.line(rig.body,frame*prev,frame*p,.032,k==2 and 0xB9AA95 or 0x362F30,Enum.Material.Metal) end
+                    prev=p
+                end
+            end
+        end
+        if not rig.plume then
+            local a=Instance.new("Attachment")
+            a.Parent=rig.body.PrimaryPart
+            local e=Instance.new("ParticleEmitter")
+            e.Texture="rbxasset://textures/particles/smoke_main.dds"
+            e.Size=NumberSequence.new(1.13,3.12)
+            e.Transparency=NumberSequence.new(.61,1)
+            e.Lifetime=NumberRange.new(1,2.2)
+            e.Color=ColorSequence.new(G.color(0x788087))
+            e.Speed=NumberRange.new(3,8)
+            e.Rate=0 e.Parent=a rig.plume=e
+        end
+        rig.plume.Parent.Position=contact
+        rig.plume:Emit(math.ceil(8*hit.force))
+        if v.heat>.55 then
+            rig.plume.Parent.Position=V(0,1.97,v.front>v.rear and -6.79 or 5.2)
+            rig.plume.Rate=G.effects==false and 0 or math.floor(2+G.quality*2*v.heat)
+        end
+    end
+    function f:tick(dt)
+        for i=#self.pieces,1,-1 do
+            local p=self.pieces[i]
+            p.age=p.age+dt
+            if p.age>p.life then
+                p.m:Destroy() table.remove(self.pieces,i)
+            elseif p.age<(p.rolling and 7 or 3.6) then
+                p.vel=p.vel-V(0,64*dt,0)
+                local t=p.t+p.vel*dt
+                local a=t.Position
+                local e,_,along=R.near(a.X,a.Z)
+                local floor=R.space and R.space.sample(a.X,a.Z)+p.floor or e and e.a.y+e.grade*along+p.floor or -60
+                if a.Y<floor then
+                    t=t+V(0,floor-a.Y,0)
+                    local slide=math.exp(-dt*(p.rolling and .65 or 11))
+                    p.vel=V(p.vel.X*slide,math.abs(p.vel.Y)*(p.rolling and .42 or .25),p.vel.Z*slide)
+                    p.spin=p.rolling and -p.vel.Magnitude/1.26 or p.spin*.53
+                end
+                p.t=t*A(dt*p.spin,(p.rolling and .008 or .44)*dt*p.spin,0)
+                p.m:PivotTo(p.t*p.center)
+            end
+        end
+    end
+    return f
+end
+return FX

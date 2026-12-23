@@ -10,12 +10,12 @@ Models were optimised (textures reduced, meshes split for Roblox); no endorsemen
 - "Brownstone Building Set - Low poly model" by DanielZhabotinsky — https://sketchfab.com/3d-models/b15e6344acd844eabc823e1cc8332574
 - "Honda Civic Type R -98 (Free Asset)" by tiedtke — https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a
 - "BMW M3 e92 [stance]" by BlackSnow02 — https://sketchfab.com/3d-models/c35a14d811b042d792a6da69381f7f80
-- "Dodge Demon SRT" by BlackSnow02 — https://sketchfab.com/3d-models/e8f7f67e765c44938edf9bb37d5c4fbc, CC BY 4.0 (LYNX / DUSKETT FURY 62, с R47)
+- "Dodge Demon SRT" by BlackSnow02 — https://sketchfab.com/3d-models/e8f7f67e765c44938edf9bb37d5c4fbc, CC BY 4.0 (DODRIDGE FURY 62, с R47)
 - "( FREE ) Dodge Challenger SRT" by SDC PERFORMANCE — https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa (до R47)
 - "2015 - Porsche 911 Carrera S | Mid-Poly" by chiwei2333 — https://sketchfab.com/3d-models/4cef7c1e22ab40fd937507eae9a62cd8
 
-In game the player cars carry fictional names: VOLARYN COAST 16 (Civic model), TARVELL CIRRUS GTR (M3 GTR model), DUSKETT FURY 62 (Demon model),
-AUREVIK VÉLOCE 30 (911 model), VALKERN GELÄNDE 63 (G63 model), ALDERMONT SILVER SHADE (Wraith model). Since R50 all makers' badges, lettering and
+In game the player cars carry fictional names: HONZA CIVETTA 16 (Civic model), BAVARO M-46 GTR (M3 GTR model), DODRIDGE FURY 62 (Demon model),
+PORSTNER CARRO 30 (911 model), MERZEN GELÄNDE 63 (G63 model), DORRIS-DOYCE SILVER SHADE (Wraith model). Since R50 all makers' badges, lettering and
 plates are removed from the geometry and textures (tools/debadge.py) and replaced by the game's own names and plates. The authors are also credited in the
 game: garage > НАСТРОЙКИ > АВТОРЫ. Traffic uses the Taxi NYC 1980 and Gourami bodies. Brand names belong to their owners; no endorsement is implied.
 
@@ -39,10 +39,10 @@ Weapons (Sketchfab, used as in-game weapon models):
 - "Chainsaw scan Medpoly" by evan4129 — https://sketchfab.com/3d-models/750d9599050c47b2a8ec094af66210b4 (Sketchfab Free Standard)
 
 Cars R41 (Sketchfab, CC BY 4.0; rebuilt without badges into game bodies by tools/carprep3.py + tools/skin2.py):
-- "BMW M3 Need for speed Most Wanted" by movartD — https://sketchfab.com/3d-models/b6a04764e3ea42cc9021327fdccd45ab (TARVELL CIRRUS GTR)
-- "Mersedes-Benz G63 AMG" by BlackSnow02 — https://sketchfab.com/3d-models/e5e2a1d2238048a1a494b3df983c16bb, CC BY 4.0 (VALKERN GELÄNDE 63 и G-класс в трафике, с R43)
+- "BMW M3 Need for speed Most Wanted" by movartD — https://sketchfab.com/3d-models/b6a04764e3ea42cc9021327fdccd45ab (BAVARO M-46 GTR)
+- "Mersedes-Benz G63 AMG" by BlackSnow02 — https://sketchfab.com/3d-models/e5e2a1d2238048a1a494b3df983c16bb, CC BY 4.0 (MERZEN GELÄNDE 63 и G-класс в трафике, с R43)
 - "Mercedes-Benz G-Class G63 AMG" by pranav27 — https://sketchfab.com/3d-models/fa70ea228e5749c2b4951a895385b055 (до R43)
-- "Rolls Royce Wraith" by ehabjundi5 — https://sketchfab.com/3d-models/1307dfd4be4440869687e62ad9f6ac66 (ALDERMONT SILVER SHADE)
+- "Rolls Royce Wraith" by ehabjundi5 — https://sketchfab.com/3d-models/1307dfd4be4440869687e62ad9f6ac66 (DORRIS-DOYCE SILVER SHADE)
 - "2014 Toyota Corolla E180 EU (with interior)" by armoredwave — https://sketchfab.com/3d-models/36f95efb0585464cae43a25a3b3392e8 (street sedan)
 - "2001 Crown Victoria Taxi Game Prop" by haoliu95 — https://sketchfab.com/3d-models/2429a825ff1646568e8e6e1453f9c501 (yellow cab)
 - "2001 Crown Victoria Police Interceptor Game Prop" by haoliu95 — https://sketchfab.com/3d-models/9f30d360cee343efb5a441978ddb57bd (police cruiser)
@@ -94,14 +94,14 @@ Provenance note (R50): part names inside three source files point to other games
 ## R53 — 8 машин и мебель
 Все по лицензии CC BY 4.0, Sketchfab. Изменения: убраны значки, надписи и номера, свои номера и имена, упрощение, разрезка на детали.
 
-- 2023 Land Rover Range Rover Sport — kaleemullah550 — https://sketchfab.com/3d-models/c1105996547b4c4c8a4cfc3523a4c726 (VANTOR SPORT)
+- 2023 Land Rover Range Rover Sport — kaleemullah550 — https://sketchfab.com/3d-models/c1105996547b4c4c8a4cfc3523a4c726 (GRANGE ROVEN SPORT V8)
 - VAW Kaveria Gran Coupe M-2K Sport trim — fiendishfarlander76 — https://sketchfab.com/3d-models/73b4c8631b184185b16508e687620533 (KAVERIA)
-- Rolls Royce Ghost — kurojishi — https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62 (ALDERMONT REGENT)
-- ARIF SPECTRA GT Luxury Grand Tourer — arifxten3d — https://sketchfab.com/3d-models/e6ef305fac2d44f899e7cdfdb1933b43 (ARIVELLE SPECTRA GT)
+- Rolls Royce Ghost — kurojishi — https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62 (DORRIS-DOYCE REGENT)
+- Fictional supercar - V12 Goblin — ollitei — https://sketchfab.com/3d-models/0a20e49ad5774d778567cb5c3f345786, CC BY 4.0 (ARIVELLE SPECTRA V12)
 - Aervelto GT8 | Animated Electric Grand Tourer — SeedOfLilith — https://sketchfab.com/3d-models/92ddba1806334c80bb988fdcded7f095 (AERVELTO GT8)
 - Alfa 6C Concept by MAX HORDIN — maxhordin — https://sketchfab.com/3d-models/4884caad75044dff9d8824b49d82ac18 (SERAFINA)
-- Airtsel Valor Proiettile — yudhamfr — https://sketchfab.com/3d-models/25896d049f024196a9f75bed9955b565 (VALOR)
-- Lamborghini Urus 2018 — kirikom9000 — https://sketchfab.com/3d-models/32964087f5d24c3e90482724ddfc2fef (TORVANE)
+- Airtsel Valor Proiettile — yudhamfr — https://sketchfab.com/3d-models/25896d049f024196a9f75bed9955b565 (LAMBERTI MIRADA)
+- Lamborghini Urus 2018 — kirikom9000 — https://sketchfab.com/3d-models/32964087f5d24c3e90482724ddfc2fef (LAMBERTI ORUS S)
 
 - White Modern Living Room — dylanheyes — https://sketchfab.com/3d-models/afb8cb0cbee1488caf61471ef14041e9 (диван, столик, картина)
 - Modern Bedroom — dylanheyes — https://sketchfab.com/3d-models/ab1e4522dcae4af1bbd39299ab382f37 (кровать, тумбы, кресло, картина)
@@ -120,5 +120,5 @@ Provenance note (R50): part names inside three source files point to other games
 - Living room tables — boglarka4 — https://sketchfab.com/3d-models/b5bc4c66df054dd884f4d361b1c287be (столик, комод)
 
 Перед загрузкой каждая текстура просмотрена глазами (tools/texcheck.py): без водяных знаков, ссылок, марок и лиц. Картина art1, экран телевизора — собственные.
-Формы VANTOR, REGENT и TORVANE повторяют реальные автомобили (без марок и надписей): перед широким запуском это риск, который решает владелец.
+Формы машин GRANGE ROVEN, DORRIS-DOYCE и LAMBERTI повторяют реальные автомобили (без марок и надписей): перед широким запуском это риск, который решает владелец.
 Музыка: библиотека Roblox, разрешённая для всех игр (номера треков — r41/Radio.lua).

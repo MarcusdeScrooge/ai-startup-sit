@@ -1,0 +1,1884 @@
+-- NEW YORK DRIVE  |  Manhattan
+local Players=game:GetService("Players")
+local player=Players.LocalPlayer
+local input=game:GetService("UserInputService")
+local run=game:GetService("RunService")
+local lighting=game:GetService("Lighting")
+local root=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
+local function module(name) return require(root:WaitForChild(name)) end
+local G=module("Geometry")
+local Shell=module("Shell")
+G.auto=input.TouchEnabled and 2 or 3
+G.quality=G.auto
+G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
+G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
+G.automatic=true
+local channel=root:WaitForChild("Drivers")
+-- Report script errors to the server's error log (R45); a few per session, duplicates once.
+do
+    local sent,count={},0
+    game:GetService("ScriptContext").Error:Connect(function(message,trace)
+        local key=tostring(message):sub(1,160)
+        if sent[key] or count>=20 then return end
+        sent[key]=true count+=1
+        pcall(function() channel:FireServer("err",tostring(message):sub(1,300).." | "..tostring(trace or ""):sub(1,200)) end)
+    end)
+end
+local function save()
+    local code=(G.automatic and 0 or G.quality)*100000+(G.effects and 10000 or 0)+(G.motion or 1)*1000+G.distance*100+G.density*10+G.range
+    channel:FireServer("prefs",code)
+    G.changed=true
+end
+local function readSettings()
+    if G.changed then return end
+    local n=player:GetAttribute("NYD_Video")
+    if type(n)~="number" then return end
+    local function digit(power)return math.floor(n/power)%10 end
+    G.effects,G.motion=digit(10000)==1,digit(1000) G.shake=G.motion>0
+    G.distance,G.density,G.range=digit(100),digit(10),digit(1)
+    G.automatic=digit(100000)==0
+    G.quality=G.automatic and G.auto or digit(100000)
+end
+pcall(readSettings)
+local R=module("Region")
+local D=module("Dynamics")
+local Motors=module("Motors")
+G.motors=Motors
+G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden then G.garageCount+=1 end end
+local Cars=module("Coachwork")
+local UI=module("Display")
+R.extra=module("Life").spots(R) G.lineAt=module("Life").at
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi,sin,cos,abs,min,max=math.pi,math.sin,math.cos,math.abs,math.min,math.max
+local clamp=math.clamp
+local palette={0xEF590E,0x1265E0,0x097565,0xF2B30C,0xD41F42,0xDBE4E6,0x343B4B,0x9E59D9,0x0E1014,0x5E1226,0x123A2A,0xC39A45} -- R53: black, burgundy, racing green, gold
+for _,q in ipairs(module("Career").paints) do palette[#palette+1]=q[2] end -- R55: colours that come with levels
+local camera=workspace.CurrentCamera
+while not camera do task.wait() camera=workspace.CurrentCamera end
+local function takeCamera()
+    camera=workspace.CurrentCamera or camera
+    camera.CameraType=Enum.CameraType.Scriptable
+end
+takeCamera()
+local ready=false
+local command
+local ui=UI.create(G,player,input,R,palette,function(k) if ready then command(k) end end)
+ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
+G.opening=module("Opening").new(G,player)
+ui:progress(.02)
+task.spawn(function()
+    local mod=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",12)
+    if mod and (player:GetAttribute("ShopVisit") or 0)==0 and not player:GetAttribute("OnFoot") then pcall(function()require(mod):GetControls():Disable() end) end
+end)
+pcall(function()
+    game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
+    game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)
+end)
+task.wait()
+-- R55: light, air, clouds and weather live in the module Skies (looks by the hour, all tuned together)
+local light=module("Skies").new(G,player)
+local glow,rays,blur=light.glow,light.rays,light.blur
+G.light=light
+-- Wet asphalt for the neon night: low roughness puddles catch the street lights (Future lighting).
+pcall(function()
+    local service=game:GetService("MaterialService")
+    local wet=service:FindFirstChild("NYDWetAsphalt") or Instance.new("MaterialVariant")
+    wet.Name="NYDWetAsphalt"
+    wet.BaseMaterial=Enum.Material.Asphalt
+    wet.ColorMap="rbxassetid://100415570896626"
+    wet.NormalMap="rbxassetid://115040780840020"
+    wet.RoughnessMap="rbxassetid://77744021674985"
+    wet.StudsPerTile=26
+    wet.Parent=service
+    G.wetVariant="NYDWetAsphalt"
+end)
+-- Car materials (PBR): glossy metallic paint with orange-peel, mirror chrome, brushed rims, matte rubber and trim.
+-- Grey-scale colour map, so each part's Color tints it; Future lighting gives real reflections and highlights.
+pcall(function()
+    local service=game:GetService("MaterialService")
+    local function variant(name,base,metal,rough,normal,tile,color)
+        local m=service:FindFirstChild(name) or Instance.new("MaterialVariant")
+        m.Name=name m.BaseMaterial=base
+        m.ColorMap="rbxassetid://"..(color or "101301020284410")
+        m.MetalnessMap="rbxassetid://"..metal
+        m.RoughnessMap="rbxassetid://"..rough
+        if normal then m.NormalMap="rbxassetid://"..normal end
+        m.StudsPerTile=tile or 6
+        m.Parent=service
+    end
+    -- R45: clear-coat paint (roughness ~.06, metalness ~.35: sharp sky reflections tinted by the paint, faint orange
+    -- peel) and mirror chrome; the part Color still tints the white colour map
+    -- R48: no orange-peel normal map any more: at 9 studs a tile its bumps were car-sized and made bodies look crumpled
+    variant("NYDCarPaint",Enum.Material.SmoothPlastic,"132543563656133","108296575424769",nil,9,"128020600085051")
+    variant("NYDChrome",Enum.Material.Metal,"107173142512235","108399650201479",nil,4,"128020600085051")
+    variant("NYDRim",Enum.Material.Metal,"138400475564825","111640676580498",nil,3)
+    variant("NYDRubber",Enum.Material.Plastic,"103262397903255","107423412335670","108826833970268",1.5)
+    variant("NYDTrim",Enum.Material.Plastic,"103262397903255","127134730127991",nil,3)
+    G.carVariants=true
+end)
+local adaptation=0
+local day=light.day
+local function applyDay(force) light.apply(force) end
+G.dayClock=light.clock
+applyDay(true)
+task.spawn(function()
+    local tick=0
+    while true do
+        task.wait(.1)
+        local ok,err=pcall(applyDay)
+        if not ok then warn("day cycle: "..tostring(err)) task.wait(5) end
+        tick=tick+1
+        if tick%10==0 then
+            pcall(function()
+                local text=G.dayClock()
+                if ui.clock then ui.clock.Text=text end
+                if ui.mapClock then ui.mapClock.Text=string.format("%02d:%02d",math.floor(day.hour),math.floor(day.hour%1*60)) end
+            end)
+        end
+    end
+end)
+local skyId=8
+local mix=module("Mix").create(game:GetService("SoundService"))
+local scene=workspace:WaitForChild("ApexWorld")
+local ny=G.group(scene,"Manhattan")
+local venueModule=module("Venues")
+local district=module("Midtown").build(G,R,ny,function(f)ui:progress(f)end)
+local function show(x,z,initial,ax,az)
+    ny.Parent=scene
+    district(x,z,initial,ax,az)
+end
+local crowds=module("Peds").crowd(G,R,ny)
+local shops=venueModule.connect(G,R,player,ny,root,ui)
+local visiting=false
+local vehicles=G.group(workspace,"Cars")
+local effects=module("Wreck").new(G,R,vehicles)
+local flow=module("Traffic").new(G,R,vehicles,root:WaitForChild("Drivers"),player.UserId)
+local headlamps
+local garage,index,route,timed,paint=true,1,4,false,1
+local spec,rig,car
+local now,score,nextDetail,accum=0,0,0,0
+local trial={active=false}
+local best={}
+local v=D.start(R.routes[route].start)
+local cameraMode=1
+local motion=module("Motion").new({G=G,R=R,D=D,player=player,ui=ui,mix=mix,spec=function() return spec end,busy=function() return ui:key("gas") or ui:key("brake") end})
+G.move=motion
+local orbit,orbitHold,drag,dragX=-.79,0,nil,0
+local stick,rt,lt=0,0,0
+local down={}
+local zoom,elevation,dragY=25,6.1,0
+local function prefs()
+    glow.Enabled=G.effects and G.quality>1
+    rays.Enabled=G.effects and G.quality>1
+    lighting.GlobalShadows=G.quality>1
+    blur.Enabled=G.effects and garage and G.quality>=3
+end
+local button=Enum.KeyCode
+local keyboard={
+    [button.B]="skeleton",[button.P]="stats",[button.V]="inspect",[button.C]="view",[button.G]="garage",[button.R]="reset",[button.L]="lamps",[button.N]="audio",[button.M]="map",[button.J]="music",[button.ButtonL1]="music",
+    [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
+}
+local inMenu={
+    [button.B]="skeleton",
+    [button.K]="test",[button.ButtonY]="test",[button.Right]="next",[button.D]="next",[button.DPadRight]="next",
+    [button.Left]="prev",[button.A]="prev",[button.DPadLeft]="prev",
+    [button.Return]="start",[button.ButtonA]="start",[button.Space]="start",
+    [button.M]="audio",[button.ButtonB]="park",
+    [button.ButtonR1]="color",[button.F]="traffic"
+}
+local gate=G.root(workspace,"Checkpoint")
+local finishBars={}
+for _,q in ipairs({-1,1}) do
+    for j=0,3 do
+        local strip=G.part(gate,C(q*20.8,1.22+j*2.85,0),V(.701,2.73,.735),j%2==0 and 0xFEAC45 or 0xFCEDC8,Enum.Material.Neon)
+        table.insert(finishBars,strip)
+    end
+    G.part(gate,C(q*20.8,11.3,0),V(1.3,1,1.3),0xFFF7E7,Enum.Material.Neon,Enum.PartType.Ball)
+    G.part(gate,C(q*2.1,14,0)*A(0,0,.54*q),V(5.2,.68,.728),0xFFBB65,Enum.Material.Neon)
+end
+G.part(gate,C(0,.108,0),V(42,.056,1.032),0xF4B569,Enum.Material.Neon,nil,.33)
+local function mark()
+    local p=trial.active and trial.gates[trial.next] or nil
+    if not p then gate.Parent=nil return end
+    gate.Parent=workspace
+    local e=R.near(p.x,p.z)
+    gate:PivotTo(C(p.x,p.y,p.z)*A(0,-p.yaw,0)*A(math.atan(e and e.grade or 0),0,0))
+    for j,bar in ipairs(finishBars) do
+        bar.Color=G.color(trial.next==#trial.gates and (j%2==1 and 0x1B2631 or 0xFFFFFF) or (j%2==1 and 0xFF9A2E or 0xFFE2A4))
+    end
+end
+local function refresh()
+    ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route])
+end
+local function setMode()
+    if rig then rig:camera(cameraMode==3 and not garage and not player:GetAttribute("OnFoot")) end
+    motion.reset(v)
+    prefs()
+end
+local function place(point)
+    v=D.start(point)
+    local e,_,along=R.near(v.x,v.z)
+    if e then
+        v.edge,v.at=e,along
+        v.grade=e.grade*(e.dx*sin(v.yaw)-e.dz*cos(v.yaw))
+    end
+    show(v.x,v.z,true)
+    nextDetail=now+.25
+    setMode()
+    accum=0
+end
+local function spawn()
+    effects:clear()
+    if car then rig.skin:release() car:Destroy() end
+    spec=Motors[index]
+    car=G.group(nil,"Driver")
+    rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
+    rig:place(car)
+    -- R48: soft visible headlight beams after dark (a light shaft on the road ahead of each headlamp).
+    rig.cones={}
+    if G.quality>=2 then
+        for _,l in ipairs(rig.lamps or {}) do
+            local holder=l.Parent
+            if l:IsA("SpotLight") and l.Face==Enum.NormalId.Front and holder and holder:IsA("BasePart") then
+                local a0=Instance.new("Attachment") a0.Position=Vector3.new(0,0,-.25) a0.Parent=holder
+                local a1=Instance.new("Attachment") a1.Position=Vector3.new(0,-.6,-26) a1.Parent=holder
+                local beam=Instance.new("Beam")
+                beam.Attachment0=a0 beam.Attachment1=a1 beam.Texture="rbxassetid://131751732554179"
+                beam.TextureMode=Enum.TextureMode.Stretch beam.FaceCamera=true beam.LightEmission=1 beam.LightInfluence=0
+                beam.Segments=1 beam.Brightness=1.3 beam.Width0=.8 beam.Width1=10 beam.Color=ColorSequence.new(Color3.fromRGB(235,242,255))
+                beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(.4,.8),NumberSequenceKeypoint.new(1,1)})
+                beam.Enabled=false beam.Parent=holder
+                rig.cones[#rig.cones+1]=beam
+            end
+        end
+    end
+    do
+        local holder=car:FindFirstChildWhichIsA("BasePart",true)
+        if holder then
+            local pr=Instance.new("ProximityPrompt")
+            pr.Name="EnterCar" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Сесть" pr.ObjectText="Ваша машина" pr.HoldDuration=.25
+            pr.MaxActivationDistance=12 pr.RequiresLineOfSight=false pr.Enabled=false
+            pr.Triggered:Connect(function() if G.onEnterCar then G.onEnterCar() end end)
+            pr.Parent=holder
+            G.enterPrompt=pr
+        end
+    end
+    for _,q in ipairs({-1,1}) do
+        local at=Instance.new("Attachment")
+        at.Position=V(q*spec.track,.26,spec.axle)
+        at.Parent=rig.body.PrimaryPart
+        local smoke=Instance.new("ParticleEmitter")
+        smoke.Name="Tyre haze"
+        smoke.Texture="rbxasset://textures/particles/smoke_main.dds"
+        smoke.Color=ColorSequence.new(G.color(0xB6C2CB))
+        smoke.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.6),NumberSequenceKeypoint.new(1,1)})
+        smoke.Lifetime=NumberRange.new(.45,.88)
+        smoke.Size=NumberSequence.new(1.05,4.35)
+        smoke.Rate=0
+        smoke.Speed=NumberRange.new(2,5)
+        smoke.SpreadAngle=Vector2.new(45,45)
+        smoke.Parent=at
+        table.insert(rig.smoke,smoke)
+        local a,b=Instance.new("Attachment"),Instance.new("Attachment")
+        a.Position,b.Position=V(q*spec.track-.38,.106,spec.axle),V(q*spec.track+.38,.106,spec.axle)
+        a.Parent,b.Parent=rig.body.PrimaryPart,rig.body.PrimaryPart
+        local trace=Instance.new("Trail")
+        trace.Attachment0,trace.Attachment1=a,b
+        trace.Lifetime=2.8
+        trace.MinLength=.63
+        trace.Color=ColorSequence.new(G.color(0x0C1118))
+        trace.Transparency=NumberSequence.new(.35,1)
+        trace.Enabled=false
+        trace.Parent=at
+        rig.traces=rig.traces or {}
+        table.insert(rig.traces,trace)
+    end
+    rig.flash=Instance.new("SpotLight")
+    rig.flash.Angle=88 rig.flash.Face=Enum.NormalId.Back
+    rig.flash.Color=G.color(0xFF2C1E)
+    rig.flash.Brightness=0
+    rig.flash.Range=8
+    local rear=Instance.new("Attachment")
+    rear.Position=V(0,2,7.92)
+    rear.Parent=rig.body.PrimaryPart
+    rig.flash.Parent=rear
+    -- Exhaust flames for overrun pops and upshifts, placed at the tail of the body.
+    rig.flames={}
+    local rearZ=7.9
+    local tips=rig.kit and rig.kit.meta and rig.kit.meta.exhaust
+    if tips and #tips>0 then rearZ=nil end
+    if rig.kit and rearZ then
+        rearZ=-1e9
+        for _,e in ipairs(rig.kit.body) do
+            local p=e.cf.Position
+            if p.Y<2.4 then rearZ=math.max(rearZ,p.Z+e.size.Z*.5) end
+        end
+    end
+    for i,q in ipairs({-1,1}) do
+        local at=Instance.new("Attachment")
+        -- out of the real tail pipes when the body has them
+        local tip=tips and tips[i]
+        at.Position=tip and V(tip[1],tip[2],tip[3]+.05) or V(q*1.05,spec.belly+.55,rearZ-.05)
+        -- side exits (G-class): the fourth value turns the flame out to the side
+        if tip and tip[4] then at.CFrame=CFrame.new(V(tip[1],tip[2],tip[3]))*A(0,tip[4],0) end
+        at.Parent=rig.body.PrimaryPart
+        local fire=Instance.new("ParticleEmitter")
+        fire.Name="Exhaust flame"
+        fire.Texture="rbxasset://textures/particles/fire_main.dds"
+        fire.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,G.color(0x9FC8FF)),ColorSequenceKeypoint.new(.25,G.color(0xFFB347)),ColorSequenceKeypoint.new(1,G.color(0xFF4A12))})
+        fire.LightEmission=1
+        fire.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.5),NumberSequenceKeypoint.new(.25,1.05),NumberSequenceKeypoint.new(1,.15)})
+        fire.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.6,.3),NumberSequenceKeypoint.new(1,1)})
+        fire.Lifetime=NumberRange.new(.1,.2)
+        fire.Speed=NumberRange.new(10,17)
+        fire.Brightness=3
+        fire.ZOffset=.5
+        fire.SpreadAngle=Vector2.new(9,9)
+        fire.EmissionDirection=Enum.NormalId.Back
+        fire.Rate=0
+        fire.Parent=at
+        local glow=Instance.new("PointLight")
+        glow.Color=G.color(0xFF8A2A) glow.Range=10 glow.Brightness=0 glow.Parent=at
+        table.insert(rig.flames,{fire=fire,glow=glow})
+    end
+    rig.seenPops=mix.pops
+    rig:pose(C(v.x,v.y,v.z)*A(0,-v.yaw,0),0,0,0,0,0)
+    car.Parent=vehicles
+    rig.skin:polish()
+    setMode()
+    refresh()
+end
+-- Wallet and garage come from the server (player attributes Cash and Owned, see Server economy).
+local http=game:GetService("HttpService")
+local wallet=Instance.new("ScreenGui")
+wallet.Name="NYDWallet" wallet.ResetOnSpawn=false wallet.IgnoreGuiInset=false
+local cashLabel=Instance.new("TextLabel")
+cashLabel.AnchorPoint=Vector2.new(0,0) cashLabel.Position=UDim2.new(0,24,0,244) cashLabel.Size=UDim2.fromOffset(156,32)
+cashLabel.BackgroundColor3=Color3.fromRGB(18,24,32) cashLabel.BackgroundTransparency=.25
+cashLabel.TextColor3=Color3.fromRGB(120,235,140) cashLabel.Font=Enum.Font.GothamBold cashLabel.TextSize=20 cashLabel.Text="$0"
+local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,10) corner.Parent=cashLabel
+cashLabel.Parent=wallet
+wallet.Parent=player:WaitForChild("PlayerGui")
+-- Damage board (R44): a top-view outline that reddens where the car is hurt and a list of what broke and how.
+local damageUi
+do
+    local gui=Instance.new("ScreenGui")
+    gui.Name="NYDDamage" gui.ResetOnSpawn=false gui.IgnoreGuiInset=false gui.Enabled=false gui.DisplayOrder=5
+    local holder=Instance.new("Frame")
+    holder.BackgroundTransparency=1 holder.Position=UDim2.new(0,24,0,314) holder.Size=UDim2.fromOffset(304,170) holder.Parent=gui
+    local uiScale=Instance.new("UIScale") uiScale.Parent=holder
+    local car=Instance.new("Frame")
+    car.Name="Outline" car.BackgroundTransparency=1 car.Size=UDim2.fromOffset(58,112) car.Parent=holder
+    local zones={}
+    local function zone(name,x,y,w,h,round)
+        local f=Instance.new("Frame")
+        f.Name=name f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+        f.BackgroundColor3=Color3.fromRGB(70,78,88) f.BackgroundTransparency=.25 f.BorderSizePixel=0
+        local st=Instance.new("UIStroke") st.Color=Color3.fromRGB(200,210,222) st.Thickness=1 st.Transparency=.35 st.Parent=f
+        if round then local c=Instance.new("UICorner") c.CornerRadius=UDim.new(0,round) c.Parent=f end
+        f.Parent=car zones[name]=f
+        return f
+    end
+    zone("BF",8,0,42,8,3) zone("HD",10,10,38,22,2) zone("WS",12,33,34,6,2) zone("DL",6,40,10,34,2) zone("DR",42,40,10,34,2)
+    zone("ROOF",17,40,24,34,2) zone("TK",10,76,38,24,2) zone("BR",8,102,42,8,3)
+    zone("W1",0,14,6,14,2) zone("W3",52,14,6,14,2) zone("W2",0,80,6,14,2) zone("W4",52,80,6,14,2)
+    local list=Instance.new("Frame")
+    list.Name="List" list.BackgroundTransparency=1 list.Position=UDim2.fromOffset(66,0) list.Size=UDim2.fromOffset(238,170) list.Parent=holder
+    local lay=Instance.new("UIListLayout") lay.Padding=UDim.new(0,2) lay.SortOrder=Enum.SortOrder.LayoutOrder lay.Parent=list
+    local rows={}
+    for i=1,8 do
+        local r=Instance.new("Frame")
+        r.Name="Row"..i r.LayoutOrder=i r.Size=UDim2.fromOffset(236,19) r.BackgroundColor3=Color3.fromRGB(16,20,27) r.BackgroundTransparency=.18 r.BorderSizePixel=0 r.Visible=false
+        local bar=Instance.new("Frame") bar.Name="Bar" bar.Size=UDim2.fromOffset(3,19) bar.BorderSizePixel=0 bar.Parent=r
+        local a=Instance.new("TextLabel")
+        a.Name="Part" a.BackgroundTransparency=1 a.Position=UDim2.fromOffset(9,0) a.Size=UDim2.fromOffset(150,19)
+        a.Font=Enum.Font.GothamMedium a.TextSize=13 a.TextXAlignment=Enum.TextXAlignment.Left a.TextColor3=Color3.fromRGB(236,240,245) a.Parent=r
+        local b=Instance.new("TextLabel")
+        b.Name="State" b.BackgroundTransparency=1 b.Position=UDim2.fromOffset(130,0) b.Size=UDim2.fromOffset(100,19)
+        b.Font=Enum.Font.GothamBold b.TextSize=12 b.TextXAlignment=Enum.TextXAlignment.Right b.Parent=r
+        r.Parent=list rows[i]={frame=r,bar=bar,a=a,b=b}
+    end
+    gui.Parent=player:WaitForChild("PlayerGui")
+    local SEV={Color3.fromRGB(255,206,84),Color3.fromRGB(255,140,40),Color3.fromRGB(255,62,62)}
+    local OK=Color3.fromRGB(70,78,88)
+    local nextAt,maxRows,small,lastSig,shownAt=0,8,false,"",0
+    -- Fits the space between the wallet and the minimap (which scales with the 1280x720 HUD); on short phone screens
+    -- it moves to the top centre, list only, and folds away a few seconds after the last change.
+    local function layout()
+        local cam=workspace.CurrentCamera
+        local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
+        local s=math.min(vp.X/1280,vp.Y/720)
+        small=vp.Y<600
+        if small then
+            holder.AnchorPoint=Vector2.new(.5,0) holder.Position=UDim2.new(.5,0,0,54)
+            uiScale.Scale=math.clamp(vp.Y/560,.6,1) car.Visible=false list.Position=UDim2.fromOffset(33,0) maxRows=4
+        else
+            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,314)
+            uiScale.Scale=math.clamp(vp.Y/720,.7,1.25) car.Visible=true list.Position=UDim2.fromOffset(66,0)
+            maxRows=math.clamp(math.floor((524*s-314-8)/(21*uiScale.Scale)),0,8)
+        end
+    end
+    damageUi=function(v,skin,now)
+        if v==nil then gui.Enabled=false nextAt=0 return end
+        if now<nextAt then return end
+        nextAt=now+.2
+        layout()
+        local d=skin and skin.dmg
+        if not d or not v then gui.Enabled=false return end
+        local out,zoneSev={},{}
+        local function add(name,state,sev,z) table.insert(out,{name,state,sev,#out}) if z then zoneSev[z]=math.max(zoneSev[z] or 0,sev) end end
+        local torn=skin.torn or {}
+        local front,rear=v.front or 0,v.rear or 0
+        local function panel(code,name,amount,openWord)
+            if torn[code] then add(name,"оторван",3,code)
+            elseif (d.hangP[code] or 0)>.05 then add(name,openWord,2,code)
+            elseif amount>.12 then add(name,"помят",1,code) end
+        end
+        panel("BF","Передний бампер",front,"висит")
+        panel("HD","Капот",front*.85,"открыт")
+        local g=d.glass
+        if (g[1] or 0)>0 then add("Лобовое стекло",g[1]>=2 and "разбито" or "треснуло",g[1]>=2 and 3 or 2,"WS") end
+        if (v.radiator or 0)>.3 then add("Радиатор","утечка",v.radiator>.7 and 3 or 2,"HD") end
+        if (v.engine or 0)>=.995 then add("Двигатель","отказ",3,"HD") elseif (v.engine or 0)>.45 then add("Двигатель","повреждён",2,"HD") end
+        if d.airbag then add("Подушки безопасности","сработали",2,"ROOF") end
+        for i,side in ipairs({"L","R"}) do
+            local name=side=="L" and "Левая дверь" or "Правая дверь"
+            local dmg=v.damage and v.damage[side=="L" and 3 or 4] or 0
+            if torn["D"..side] then add(name,"оторвана",3,"D"..side)
+            elseif skin.hang and (skin.hang[side] or 0)>.05 then add(name,"не закрывается",2,"D"..side)
+            elseif v.jam and v.jam[i] then add(name,"заклинило",2,"D"..side)
+            elseif dmg>.15 then add(name,"помята",1,"D"..side) end
+        end
+        if math.max(g[2] or 0,g[3] or 0)>0 then local k=math.max(g[2] or 0,g[3] or 0) add("Боковое стекло",k>=2 and "разбито" or "треснуло",k>=2 and 3 or 2,"ROOF") end
+        if (g[4] or 0)>0 then add("Заднее стекло",g[4]>=2 and "разбито" or "треснуло",g[4]>=2 and 3 or 2,"TK") end
+        panel("TK","Багажник",rear*.85,"открыт")
+        panel("BR","Задний бампер",rear,"висит")
+        local wheel={"Переднее левое","Заднее левое","Переднее правое","Заднее правое"}
+        for i=1,4 do
+            local c=v.corners and v.corners[i] or 0
+            if c>=.92 then add(wheel[i].." колесо","оторвано",3,"W"..i)
+            elseif c>.6 then add(wheel[i].." колесо","пружина сломана",3,"W"..i)
+            elseif c>.35 then add(wheel[i].." колесо","подвеска",2,"W"..i) end
+        end
+        -- worst first (stable), so a lost wheel is never the row that does not fit
+        table.sort(out,function(a,b) if a[3]~=b[3] then return a[3]>b[3] end return a[4]<b[4] end)
+        local sig={} for _,e in ipairs(out) do sig[#sig+1]=e[1]..e[2] end sig=table.concat(sig,"|")
+        if sig~=lastSig then lastSig=sig shownAt=now end
+        gui.Enabled=#out>0 and maxRows>0 and (not small or now-shownAt<7)
+        for i,r in ipairs(rows) do
+            local e=i<=maxRows and out[i] or nil
+            r.frame.Visible=e~=nil
+            if e then r.a.Text=e[1] r.b.Text=e[2] r.b.TextColor3=SEV[e[3]] r.bar.BackgroundColor3=SEV[e[3]] end
+        end
+        for name,f in pairs(zones) do
+            local k=zoneSev[name]
+            f.BackgroundColor3=k and SEV[k] or OK
+            f.BackgroundTransparency=k and .1 or .45
+        end
+    end
+end
+local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+function G.refreshOwned()
+    local owned={}
+    pcall(function() owned=http:JSONDecode(player:GetAttribute("Owned") or "[]") end)
+    local set={}
+    for _,id in ipairs(owned) do set[id]=true end
+    G.garageCount=0
+    for _,s in ipairs(Motors) do
+        if s.street then s.owned=false s.hidden=true -- R53: street cars are only for the street
+        else s.owned=not s.hidden and ((s.price or 0)==0 or set[s.id]==true) end
+        if not s.hidden then G.garageCount+=1 end
+    end
+    cashLabel.Text=money(player:GetAttribute("Cash") or 0)..(player:GetAttribute("WalletTemporary") and " • ВРЕМ." or "")
+    if garage and spec then ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route]) end
+end
+player:GetAttributeChangedSignal("WalletTemporary"):Connect(G.refreshOwned)
+player:GetAttributeChangedSignal("Cash"):Connect(G.refreshOwned)
+player:GetAttributeChangedSignal("Owned"):Connect(G.refreshOwned)
+task.defer(G.refreshOwned)
+-- Imported bodies arrive from the server a moment after join; rebuild the current car once they do.
+task.spawn(function()
+    local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    if not shelf then return end
+    if not shelf:GetAttribute("Ready") then shelf:GetAttributeChangedSignal("Ready"):Wait() end
+    task.wait()
+    if rig and spec and spec.asset and not rig.kit and ((G.kit3 and (G.kit3(spec.asset.."_v3") or G.kit3(spec.asset.."_t3"))) or G.kit(spec.asset.."_skin") or G.kit(spec.asset)) then spawn() end
+end)
+-- An isolated circular presentation bay keeps city geometry out of the orbit.
+local bay=G.root(nil,"NYD Atelier")
+local studioFrame=C(0,1420,0)
+local function studioPart(cf,size,col,material,shape,reflect)
+    return G.part(bay,cf,size,col,material,shape,nil,reflect)
+end
+local steel,neon=Enum.Material.Metal,Enum.Material.Neon
+local function disc(r,h,y,c,mat,refl)
+    return studioPart(C(0,y,0)*A(0,0,pi/2),V(h,2*r,2*r),c,mat,Enum.PartType.Cylinder,refl)
+end
+disc(76,.55,-.77,0x353B44,Enum.Material.Concrete)
+disc(14.8,.17,-.41,0xB4C3D0,steel,.22)
+disc(14.6,.18,-.265,0xF5C78C,neon)
+disc(14.51,.19,-.102,0x424B58,Enum.Material.SmoothPlastic,.23)
+disc(73,.48,32,0x161B25,steel)
+for j=0,47 do
+    local f=A(0,2*pi*j/48,0)
+    studioPart(f*C(0,15,-67),V(8.96,34,1),j%3==0 and 0x333C4A or 0x272F3C,steel,nil,.11)
+    studioPart(f*C(0,.15,-66),V(8.79,.16,.3),0xE5C295,neon)
+    studioPart(f*C(0,26,-66),V(8.79,.27,.25),0xA3C6E4,neon)
+    studioPart(f*C(0,19,-15),V(2.07,.2,1.63),0xEBECED,neon)
+    if j%6==0 then
+        local sign=studioPart(f*C(0,10,-65)*A(0,pi,0),V(25,4,.34),0x222C38,steel)
+        G.sign(sign,"N Y D   /   0 2",0xE6EBF0)
+    elseif j%3==1 then
+        studioPart(f*C(0,12,-65),V(.68,22,.95),0xC4D5E3,neon)
+    end
+end
+local lamps={}
+for _,side in ipairs({1,-1}) do
+    for _,endZ in ipairs({1,-1}) do
+        local f=C(side*9,13,endZ*8)*A(0,side*.37,side*.49)
+        local tile=studioPart(f,V(4,.25,12),side==1 and 0xE0EEFF or 0xFFE7CB,neon)
+        local lamp=Instance.new("SurfaceLight")
+        lamp.Face=Enum.NormalId.Bottom lamp.Range=33 lamp.Angle=97 lamp.Color=tile.Color
+        lamp.Brightness=1.38 lamp.Parent=tile
+        lamps[#lamps+1]=lamp
+    end
+end
+bay:PivotTo(studioFrame)
+G.studio=true
+G.rims=1
+local function atelier(visible)
+    G.studio=visible
+    bay.Parent=visible and workspace or nil
+    if rig then rig.stand=nil end
+    for k,l in ipairs(lamps) do l.Enabled=G.quality>=3 or k%2==1 end
+end
+flow.dest=1
+local function startPoint()
+    if not timed then return R.places[flow.dest].start end
+    return R.routes[route].start
+end
+-- R53: no car in the street (it stands in the car park): the object waits far outside the city.
+function G.stow()
+    G.limbo=true
+    trial={active=false,gates={},next=1,elapsed=0} mark()
+    v=D.start({x=-13800,y=0,z=14000,yaw=0})
+    if rig then
+        local cf=C(v.x,v.y,v.z)
+        rig.bodyCF=rig:pose(cf,0,0,0,0,0) rig.stand=v
+        if rig.shadow then rig.shadow:PivotTo(cf) end
+        for _,l in ipairs(rig.lamps or {}) do l.Enabled=false end rig.lampState=nil
+    end
+end
+function G.leaveStudio()
+    if not garage then return end
+    garage=false atelier(false) flow.test=false ui:showMenu(false) drag=nil
+end
+local function toGarage()
+    G.limbo=false
+    if damageUi then damageUi(nil) end
+    if G.leaveStolen then G.leaveStolen() end
+    garage=true
+    flow.test=false
+    drag=nil
+    cameraMode=1
+    trial.active=false
+    mark()
+    ui:showMenu(true)
+    place(startPoint())
+    atelier(true)
+    orbit=-.79
+    orbitHold=now+1.7
+    spawn()
+end
+local function testRig()
+    local first=#effects.folder:GetChildren()
+    effects:test(D)
+    for i,p in ipairs(effects.folder:GetChildren()) do
+        if i>first then
+            if p:IsA("Model") then p:PivotTo(C(R.testOffset)*p:GetPivot())
+            elseif p:IsA("BasePart") then p.CFrame=C(R.testOffset)*p.CFrame end
+        end
+    end
+end
+local function launch(bench)
+    atelier(false)
+    garage=false
+    flow.test=bench==true
+    flow.protect=flow.time+1.4
+    ui:showMenu(false)
+    score=0
+    local r=R.routes[route]
+    place(bench and R.bench or startPoint())
+    trial={bench=bench,next=1,active=timed and not bench,elapsed=0,gates=r.gates,target=r.target,started=false}
+    mark()
+    if bench then
+        trial.patch,trial.power=1,3
+        trial.patchName,trial.loadSpeed=D.patches[1][1],D.loads[3]
+        testRig()
+    end
+    ui:message(bench and "ГАЗ — СТЕНА   •   УДАР — СТЕНД" or timed and "ГАЗ   •   СТАРТ ТАЙМЕРА" or R.places[flow.dest].title,2.22,now)
+    -- R50: three short hints on the first trip of the session.
+    if not bench and not timed and not G.tipped then
+        G.tipped=true
+        task.spawn(function()
+            for _,tip in ipairs({{5,"КНОПКА «КАРТА»   •   ВСЁ, ЧТО ЕСТЬ В ГОРОДЕ"},{24,"СТОП И «ВЫЙТИ»   •   ГОРОД ПЕШКОМ"},{26,"РАЗБИЛИ?   •   КНОПКА «РЕМОНТ»"}}) do
+                task.wait(tip[1])
+                if garage or trial.active or trial.bench then return end
+                ui:message(tip[2],4,now)
+            end
+        end)
+    end
+    drag=nil
+end
+local function recover()
+    local fr=root:FindFirstChild("Foot") if fr then fr:FireServer("repair") end
+    local point
+    if cameraMode==4 then cameraMode=1 end
+    if trial.bench then
+        point=R.bench
+    elseif trial.active then
+        point=trial.gates[trial.next-1] or trial.start or R.routes[route].start
+        trial.elapsed=trial.elapsed+4
+    else
+        local e,_,t=R.near(v.x,v.z)
+        if not v.edge then point={x=v.x,y=v.y,z=v.z,yaw=v.yaw}
+        elseif e then
+            local yaw=math.atan2(e.dx,-e.dz)
+            if cos(yaw-v.yaw)<0 then yaw=D.turn(yaw+pi) end
+            point={x=e.a.x+t*e.dx+cos(yaw)*8,y=e.a.y+t*e.grade,z=e.a.z+t*e.dz+sin(yaw)*8,yaw=yaw}
+        end
+    end
+    local distance=v.distance
+    place(point or startPoint())
+    v.distance=distance
+    flow.protect=flow.time+1.4
+    spawn()
+    if trial.bench then testRig() end
+    for _,trace in ipairs(rig.traces) do trace:Clear() end
+    ui:message(trial.active and "РЕМОНТ   +4 С" or "МАШИНА ВОССТАНОВЛЕНА",1.56,now)
+end
+command=function(key)
+    if visiting or player:GetAttribute("OnFoot") or G.purchase or G.photoOn then return end
+    if not garage and trial.bench and (key=="load" or key=="patch" or key=="power") then
+        if key=="patch" then trial.patch=trial.patch%#D.patches+1
+        elseif key=="power" then trial.power=trial.power%#D.loads+1
+        elseif v.cool<=0 then
+            v.design=spec v.mid=spec.name=="VETRA" or spec.name=="ORBIT"
+            D.loadTest(v,trial.patch,trial.power)
+        end
+        trial.patchName,trial.loadSpeed=D.patches[trial.patch][1],D.loads[trial.power]
+        return
+    end
+    if key=="skeleton" then G.wireView=not G.wireView
+    elseif key=="audio" then mix.muted=not mix.muted
+    elseif garage then
+        if key=="bay" then atelier(not G.studio)
+        elseif key=="rims" then G.rims=G.rims%3+1 spawn()
+        elseif key=="compare" then G.compare=G.compare and nil or spec
+            if G.pinned then G.compare=nil end
+            G.pinned=not G.pinned
+        elseif key=="zoom" then G.preview=G.preview==.8 and 1 or .8
+        elseif key=="start" then
+            if spec.owned==false then
+                G.purchase=true
+                local shop=root:FindFirstChild("Shop")
+                local ok,result=pcall(function() return shop and shop:InvokeServer("buy",spec.id) end)
+                G.purchase=false
+                if ok and result==true then
+                    ui:message("КУПЛЕНО: "..(spec.title or spec.name).." "..spec.series,3,now)
+                    G.refreshOwned()
+                else
+                    ui:message(ok and result=="cash" and "НЕДОСТАТОЧНО ДЕНЕГ" or "ПОКУПКА НЕ УДАЛАСЬ",3,now)
+                end
+                return
+            end
+            G.homeIndex=index
+            if G.estateNet then G.saveLook() G.estate.veil(true,(spec.title or spec.name).." "..spec.series) G.estateNet:FireServer("out",spec.id) else launch(false) end
+            return
+        elseif key=="park" then
+            if G.estateNet then G.saveLook() G.estate.veil(true,"ПАРКИНГ") G.estateNet:FireServer("back") end
+            return
+        elseif key=="test" then launch(true) return
+        elseif key=="quality" or key=="auto" then
+            G.automatic=key=="auto"
+            G.quality=G.automatic and G.auto or G.quality%4+1
+            flow.quality=G.quality save() spawn() prefs() atelier(G.studio)
+        elseif key=="effects" then G.effects=not G.effects save() prefs()
+        elseif key=="shake" then G.motion=(G.motion+1)%3 G.shake=G.motion>0 save()
+        elseif key=="soft" then G.softBody=G.softBody==false and true or false spawn() prefs()
+        elseif key=="range" or key=="density" then G[key]=G[key]%5+1 save()
+        elseif key=="distance" then G[key]=G[key]%3+1 save()
+        elseif key=="tune" then G.tune=not G.tune
+        elseif key=="stats" then ui:meter()
+        elseif key=="credits" then ui:credits() return
+        elseif key=="sense" then flow.sense=(flow.sense or 2)%3+1
+        elseif (key=="prev" or key=="next") and G.estateNet then return -- R53: the car is chosen in the car park, not in a menu
+        elseif key=="prev" or key=="next" then
+            local step=key=="next" and 1 or -1
+            repeat index=(index-1+step)%#Motors+1 until not Motors[index].hidden
+            paint=Motors[index].color
+            spawn()
+        elseif key:sub(1,5)=="paint" or key=="color" then
+            local want=tonumber(key:sub(6)) or (paint%12+1)
+            if G.career and G.career.locked(want) then ui:message("ЭТОТ ЦВЕТ ОТКРОЕТСЯ НА УРОВНЕ "..G.career.locked(want),2.4,now) return end
+            paint=want
+            spawn()
+        elseif key=="traffic" then flow.enabled=not flow.enabled end
+    elseif key=="stats" then ui:meter()
+    elseif key=="garage" then if trial.bench or not G.estate then toGarage() else G.estate.home() end
+    elseif key=="music" then if G.radio then G.radio.toggle() end
+    elseif key=="settings" then if G.estate then G.estate.settings() end
+    elseif key=="map" then if G.openMap then G.openMap() end
+    elseif key=="lamps" then
+        G.lampChoice=not headlamps()
+        ui:message(G.lampChoice and "ФАРЫ ВКЛЮЧЕНЫ" or "ФАРЫ ВЫКЛЮЧЕНЫ",1.1,now)
+    elseif key=="view" or key=="inspect" then
+        cameraMode=key=="inspect" and (cameraMode==4 and 1 or 4) or cameraMode%5+1
+        orbit,zoom,elevation=-.8,25,6.1
+        setMode()
+        ui:message(({"ПОГОНЯ","ПАНОРАМА","САЛОН","ОСМОТР   /   ВРАЩАЙТЕ","КАПОТ"})[cameraMode],1.09,now)
+    elseif key=="reset" then recover() end
+    refresh()
+end
+input.InputBegan:Connect(function(io,processed)
+    if processed or not ready or player:GetAttribute("OnFoot") or G.photoOn then return end
+    local k=io.KeyCode
+    down[k]=true
+    local key=(garage and inMenu or keyboard)[k]
+    if key then command(key) end
+    if (garage or cameraMode==4) and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch) then
+        drag=io dragX=io.Position.X dragY=io.Position.Y
+    end
+end)
+input.InputChanged:Connect(function(io)
+    if player:GetAttribute("OnFoot") then return end
+    if io.KeyCode==button.Thumbstick1 then stick=abs(io.Position.X)>.13 and io.Position.X or 0 end
+    if io.KeyCode==button.ButtonR2 then rt=io.Position.Z end
+    if io.KeyCode==button.ButtonL2 then lt=io.Position.Z end
+    if garage and io.UserInputType==Enum.UserInputType.MouseWheel then G.preview=clamp((G.preview or 1)-io.Position.Z*.045,.77,1.4) end
+    if cameraMode==4 and io.UserInputType==Enum.UserInputType.MouseWheel then zoom=clamp(zoom-io.Position.Z*2,16,50) end
+    if drag and (garage or cameraMode==4) and (drag==io or io.UserInputType==Enum.UserInputType.MouseMovement) then
+        orbit=orbit+(io.Position.X-dragX)*.006/ui.scale
+        elevation=clamp(elevation+(io.Position.Y-dragY)*.032/ui.scale,1.3,18)
+        dragY=io.Position.Y
+        dragX=io.Position.X
+        orbitHold=now+3.8
+    end
+end)
+input.InputEnded:Connect(function(io)
+    down[io.KeyCode]=nil
+    if io.KeyCode==button.ButtonR2 then rt=0 end
+    if io.KeyCode==button.ButtonL2 then lt=0 end
+    if io==drag then drag=nil end
+end)
+input.WindowFocusReleased:Connect(function()
+    table.clear(down)
+    stick,rt,lt,drag=0,0,0,nil
+end)
+local function inputs()
+    local gas=(down[button.W] or down[button.Up] or ui:key("gas")) and 1 or rt
+    local brake=(down[button.S] or down[button.Down] or ui:key("brake")) and 1 or lt
+    local turn=stick+((down[button.D] or down[button.Right] or ui:key("right")) and 1 or 0)
+        -((down[button.A] or down[button.Left] or ui:key("left")) and 1 or 0)
+    if ui:key("left") or ui:key("right") then turn=turn*({.64,.85,1})[flow.sense or 2] end
+    return clamp(gas-brake,-1,1),clamp(turn,-1,1),down[button.Space] or down[button.ButtonX] or ui:key("lock")
+end
+local function progressTrial(dt,gas)
+    if not trial.active then return end
+    if math.abs(gas)>.04 or abs(v.speed)>1 then trial.started=true end
+    if trial.started then trial.elapsed=trial.elapsed+dt end
+    local p=trial.gates[trial.next]
+    if not p then return end
+    if (p.x-v.x)^2+(p.z-v.z)^2<41^2 and abs(p.y-v.y)<15 then
+        trial.next=trial.next+1
+        score=score+150
+        if trial.next>#trial.gates then
+            trial.active=false
+            if trial.race then trial.done=true mark() return end
+            local record=not best[route] or trial.elapsed<best[route]
+            if record then best[route]=trial.elapsed end
+            local rank=trial.elapsed<=trial.target and "ЗОЛОТО" or trial.elapsed<=1.24*trial.target and "СЕРЕБРО" or "ФИНИШ"
+            ui:message(rank.."    "..UI.clock(trial.elapsed)..(record and "   ★" or ""),6.4,now)
+            score=score+1000
+        end
+        mark()
+    end
+end
+local function view(dt,cf,body)
+    local pos,target,fov,up
+    if garage then
+        if not G.tune and not drag and now>orbitHold then orbit=orbit+dt*.115 end
+        local radius=(ui.portrait and 40 or 28.5)*(G.preview or 1)
+        local dx,dz=sin(orbit)*radius,-cos(orbit)*radius
+        pos=cf*V(dx,clamp(spec.eye+elevation-3,1.52,13),dz)
+        target=cf*V(0,2.21,0)
+        local direction=CFrame.lookAt(pos,target)
+        if ui.portrait then
+            target=target-V(0,6.65,0)
+            fov=56
+        else
+            target=target-direction.RightVector*(radius*.182*ui.w/ui.h)
+            fov=34.5
+        end
+    elseif cameraMode==4 then
+        local r=ui.portrait and zoom*1.48 or zoom
+        pos=cf*V(sin(orbit)*r,elevation,-cos(orbit)*r)
+        target=cf*V(0,2.1,0)
+        fov=ui.portrait and 55 or 36
+    elseif cameraMode==5 then
+        pos=body*V(0,spec.eye+.14,-3.19)
+        target=body*V(0,spec.eye-2,-63)
+        fov=71+8*min(1,abs(v.speed)/245)
+    elseif cameraMode==3 and rig.cabin and rig.cabin.inside then
+        pos,target,up,fov=rig.cabin:camera(dt,body,v,ui.portrait)
+    elseif cameraMode==3 then
+        local eye=body*C(-1.22,spec.eye,spec.seat)
+        local st=rig and rig.kit and rig.kit.meta and rig.kit.meta.steer
+        if st then
+            -- the driver's eyes sit behind the real steering wheel: up the column and above the rim (R47)
+            local n=V(st.n[1],st.n[2],st.n[3]).Unit
+            local upw=(V(0,1,0)-n*n.Y).Unit
+            eye=body*C(V(st.c[1],st.c[2],st.c[3])+n*1.7+upw*(st.r+.45))
+        end
+        pos=eye.Position
+        target=eye*V(0,-.96,-47)
+        up=eye.UpVector
+        fov=ui.portrait and 88 or 76
+    else
+        pos,target,fov=motion.chase(dt,v,spec,cameraMode==2) -- R55: module Motion
+    end
+    if not (garage and G.studio) and cameraMode~=3 and cameraMode~=5 and R.space then
+        pos=R.space.clip(cf*V(0,3.8,0),pos)
+    end
+    camera.CFrame=CFrame.lookAt(pos,target,up or V(0,1,0))
+    camera.Focus=C(target)
+    camera.FieldOfView=camera.FieldOfView+(fov-camera.FieldOfView)*min(1,dt*13)
+end
+local lastHit,hadAudio=0,false
+-- ===== On foot, pistol, wanted stars and police cars (Claude R21) =====
+local footRemote=root:WaitForChild("Foot",30)
+local armsRemote=root:WaitForChild("ArmsNet",30)
+local StreetBank="rbxassetid://126947639420129"
+local Peds=module("Peds")
+local street={on=false,cops={},stars=0,seenAt=0,shotAt=0,spawnAt=0,reloadUntil=0,aiming=false,hitFlash=0}
+local controlsRef
+task.spawn(function()
+    local pm=player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule",15)
+    if pm then pcall(function() controlsRef=require(pm):GetControls() end) end
+end)
+local hud=Instance.new("ScreenGui")
+hud.Name="NYDStreet" hud.ResetOnSpawn=false hud.IgnoreGuiInset=false hud.DisplayOrder=5
+local function chip(text,x,y,w,h,color,parent)
+    local b=Instance.new("TextButton")
+    b.AnchorPoint=Vector2.new(1,1) b.Position=UDim2.new(1,x,1,y) b.Size=UDim2.fromOffset(w,h)
+    b.BackgroundColor3=color b.BackgroundTransparency=.12 b.TextColor3=Color3.new(1,1,1)
+    b.Font=Enum.Font.GothamBlack b.TextSize=17 b.Text=text b.AutoButtonColor=true b.Visible=false
+    local c=Instance.new("UICorner") c.CornerRadius=UDim.new(0,14) c.Parent=b
+    b.Parent=parent or hud
+    return b
+end
+local function polish(b,round,accent)
+    local s=Instance.new("UIStroke") s.Color=accent or Color3.fromRGB(255,255,255) s.Transparency=.55 s.Thickness=2
+    s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=b
+    local g=Instance.new("UIGradient") g.Rotation=90
+    g.Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(170,170,180)) g.Parent=b
+    if round then b:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(.5,0) end
+    return b
+end
+local exitButton=polish(chip("ВЫЙТИ   H",-18,0,150,46,Color3.fromRGB(24,30,40)))
+exitButton.AnchorPoint=Vector2.new(1,0) exitButton.Position=UDim2.new(1,-18,0,168)
+local carLabel=Instance.new("TextLabel")
+carLabel.AnchorPoint=Vector2.new(1,0) carLabel.Position=UDim2.new(1,-16,0,104) carLabel.Size=UDim2.fromOffset(190,22)
+carLabel.BackgroundTransparency=1 carLabel.Font=Enum.Font.GothamBold carLabel.TextSize=16 carLabel.TextColor3=Color3.fromRGB(255,140,110)
+carLabel.TextStrokeTransparency=.4 carLabel.TextXAlignment=Enum.TextXAlignment.Right carLabel.Text="" carLabel.Parent=hud
+local soundLabel=Instance.new("TextLabel")
+soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,20) soundLabel.BackgroundTransparency=1
+soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
+soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
+local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
+versionTag.Text="NYD R55" versionTag.Parent=hud
+hud.Parent=player:WaitForChild("PlayerGui")
+local function sound(start,length,volume,parent,looped)
+    local s=Instance.new("Sound")
+    s.SoundId=StreetBank s.Volume=volume s.Looped=looped==true
+    s.RollOffMaxDistance=900 s.RollOffMinDistance=25
+    s.Parent=parent or workspace
+    local function region()
+        if looped then s.LoopRegion=NumberRange.new(start,start+length) s.PlaybackRegion=NumberRange.new(start,start+length)
+        else s.PlaybackRegion=NumberRange.new(start,start+length) end
+        s.PlaybackRegionsEnabled=true
+    end
+    if s.IsLoaded then region() s:Play() else s.Loaded:Once(function() region() s:Play() end) end
+    return s
+end
+local function character()
+    local c=player.Character
+    return c,c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid")
+end
+-- R55: everything about weapons on foot (controls, aim, recoil, camera, pose, effects, HUD, robbery line) is module Arms.
+local arms=module("Arms").client({G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
+    character=character,camera=function() return camera end,car=function() return Vector3.new(v.x,v.y,v.z) end})
+G.arms=arms
+do -- on foot the car's screen is hidden: its messages go to the banner of module Arms
+    local say=ui.message
+    function ui:message(text,seconds,t) if street.on then arms.say(text,nil,seconds) else say(self,text,seconds,t) end end
+end
+-- R52: on a phone the button lay on top of the speedometer. In the car it now stands right under the button block.
+function G.placeExit()
+    local on=street.on
+    local vp=camera.ViewportSize
+    if vp.X<2 then return end
+    local vert=vp.X/vp.Y<1.17
+    local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
+    local inset=0 pcall(function() inset=game:GetService("GuiService"):GetGuiInset().Y end)
+    if type(inset)~="number" then inset=0 end
+    local small=f<.82
+    exitButton.Size=small and UDim2.fromOffset(math.floor(122*math.max(f/.6,.8)),36) or UDim2.fromOffset(150,46)
+    exitButton.TextSize=small and 13 or 16
+    exitButton.AnchorPoint=Vector2.new(1,0)
+    local y=(vert and 288 or math.max(61/f,77)+97)*f-inset
+    exitButton.Position=on and UDim2.new(1,-12,0,52-inset) or -- on foot: under the stars, the right side is free there
+         UDim2.new(1,-math.floor(22*f),0,math.floor(y))
+end
+-- R53: the money stands right under the round map (above it where the map is in the lower corner), on every screen
+function G.placeCash()
+    local vp=camera.ViewportSize
+    if vp.X<2 then return end
+    wallet.Enabled=not garage
+    local vert=vp.X/vp.Y<1.17
+    local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
+    local touch=input.TouchEnabled
+    local small=f<.82
+    local w,h=small and 118 or 156,small and 26 or 32
+    local H=vp.Y/f
+    local x,y=27*f,0
+    local inset=0
+    if not wallet.IgnoreGuiInset then pcall(function() inset=game:GetService("GuiService"):GetGuiInset().Y end) end
+    if type(inset)~="number" then inset=0 end
+    if street.on then x,y=12,9+200*(touch and .63 or .89)+8+inset -- on foot the map is not scaled
+    elseif touch then y=((vert and H-437 or math.max(93,61/f))+178)*f
+    else y=(H-200-8)*f-h end
+    G.chipY=(touch and y+h+5 or y-5)/f
+    cashLabel.Size=UDim2.fromOffset(w,h) cashLabel.TextSize=small and 16 or 20
+    cashLabel.Position=UDim2.fromOffset(math.floor(x),math.floor(y-inset))
+    G.purse={x=math.floor(x),y=math.floor(y),w=w,h=h,H=H*f} -- R55: the phone stands next to it (module Phone), the gain above the reputation line
+    if G.cashPop then G.cashPop.Position=UDim2.fromOffset(math.floor(x)+w+60,math.floor(y-inset)+h/2-26) end
+end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(G.placeExit) pcall(G.placeCash) end)
+local function setFoot(on)
+    if street.on==on then return end
+    if G.photo and G.photo.active then G.photo.close() end -- while street.on still says how the picture began, else street.menu stays on
+    street.on=on
+    if on and rig then rig:camera(false) end -- from the cockpit view: the parked car gets its glass and seats back
+    if on and player:GetAttribute("NoCar") and G.stow then if G.leaveStudio then G.leaveStudio() end G.stow() end
+    if rig and rig.skin and rig.skin.swingDoor then rig.skin:swingDoor("L") end
+    if on and damageUi then damageUi(nil) end
+    G.placeExit() G.placeCash()
+    stick,rt,lt,drag=0,0,0,nil table.clear(down)
+    street.clearInput()
+    local _,_,h=character()
+    if on then
+        if h then camera.CameraSubject=h end
+        camera.CameraType=Enum.CameraType.Custom
+        player.CameraMode=Enum.CameraMode.Classic
+        player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6
+        if controlsRef then controlsRef:Enable() end
+        -- R53: the game starts on foot, maybe before the control script has loaded
+        if not controlsRef then task.spawn(function() local t0=os.clock() repeat task.wait(.2) until controlsRef or os.clock()-t0>15 if controlsRef and street.on then controlsRef:Enable() end end) end
+        table.clear(down) drag=nil
+        task.spawn(function()
+            -- R52: the server holds the character still until this device has the ground under it
+            local t0=os.clock()
+            repeat
+                local _,hrp=character()
+                local ray=RaycastParams.new() ray.RespectCanCollide=true ray.FilterDescendantsInstances={player.Character}
+                if hrp and hrp.Position.Y>-60 and workspace:Raycast(hrp.Position,Vector3.new(0,-9,0),ray) then break end
+                task.wait(.05)
+            until os.clock()-t0>5 or not street.on
+            if street.on then footRemote:FireServer("landed") end
+        end)
+        ui:visit(true)
+        if not player:GetAttribute("InApartment") then ui:message(arms.mode=="touch" and "ДЕРЖИТЕ КАРТОЧКУ ОРУЖИЯ — ВЕСЬ АРСЕНАЛ" or "H — В МАШИНУ   •   Q — СМЕНА   •   B — АРСЕНАЛ",2.8,now) end
+    else
+        if h then pcall(function() h:UnequipTools() end) h.AutoRotate=true h.CameraOffset=Vector3.zero end
+        input.MouseBehavior=Enum.MouseBehavior.Default
+        camera.FieldOfView=70
+        arms.leave()
+        if controlsRef then controlsRef:Disable() end
+        camera.CameraType=Enum.CameraType.Scriptable
+        ui:visit(false)
+        table.clear(down) flow.protect=flow.time+1.2 setMode()
+    end
+end
+local function footAction()
+    if street.on then footRemote:FireServer("enter")
+    elseif not garage and not visiting and not trial.active and not trial.bench and math.abs(v.speed)<4 then footRemote:FireServer("exit") end
+end
+exitButton.Activated:Connect(footAction)
+input.InputBegan:Connect(function(io,processed)
+    if processed or not ready or street.menu or player:GetAttribute("InStore") or player:GetAttribute("InApartment") then return end
+    if io.KeyCode==Enum.KeyCode.H or io.KeyCode==Enum.KeyCode.DPadDown then footAction() end
+end)
+if footRemote then
+    footRemote.OnClientEvent:Connect(function(op,kind,fine,turn)
+        if op=="note" then
+            ui:message(tostring(kind),3.2,now)
+            return
+        end
+        if op=="takecar" then
+            -- An own car leaves the car park or the dealership: it waits at the kerb and you are in it.
+            local i,at=tonumber(kind),fine
+            if i and Motors[i] and typeof(at)=="Vector3" then
+                index=i paint=Motors[i].color or 1 G.homeIndex=i
+                if G.estate then paint,G.rims=G.estate.look(Motors[i].id) end
+                if G.leaveStudio then G.leaveStudio() end
+                G.limbo=false
+                spawn()
+                place({x=at.X,y=0,z=at.Z,yaw=type(turn)=="number" and turn or math.pi/2})
+                trial={active=false,gates={},next=1,elapsed=0}
+                flow.protect=flow.time+3
+                if type(turn)~="number" then task.delay(.4,function() footRemote:FireServer("hijack",at) end) end
+                motion.sweep()
+                if G.estate then G.estate.veil(false) end
+                ui:message("ВАША "..(Motors[i].title or Motors[i].name).." "..(Motors[i].series or "").."  •  ХОРОШЕЙ ДОРОГИ",3.2,now)
+            end
+            return
+        end
+        if op=="busted" then
+            setFoot(false)
+            street.clearCops()
+            if G.estate then G.estate.veil(true,(kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0)) task.delay(9,function() G.estate.veil(false) end)
+            else G.homeCar() spawn() launch(false) end
+            ui:message((kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0),4,now)
+        end
+    end)
+end
+player:GetAttributeChangedSignal("OnFoot"):Connect(function() setFoot(player:GetAttribute("OnFoot")==true) end)
+player.CharacterAdded:Connect(function()
+    arms.reset()
+end)
+-- Keep police reports out of the render hot path. The cover test runs at most twice a second.
+function street.visibleFrom(from,observer)
+    local target=Vector3.new(v.x,v.y+2.6,v.z)
+    if street.on then
+        local _,r=character()
+        if not r then return false end
+        target=r.Position+Vector3.new(0,1.3,0)
+    end
+    local omit={vehicles,observer,ny}
+    if player.Character then table.insert(omit,player.Character) end
+    local patrol=workspace:FindFirstChild("MidtownPatrol")
+    if patrol then table.insert(omit,patrol) end
+    local params=RaycastParams.new() params.FilterDescendantsInstances=omit
+    return workspace:Raycast(from,target-from,params)==nil
+end
+-- R55: the police behind the wheel live in module Chase (roads, roles, search, road blocks)
+local chase=module("Chase").client({G=G,R=R,D=D,Motors=Motors,flow=flow,street=street,player=player,ui=ui,scene=scene,ny=ny,vehicles=vehicles,sound=sound,foot=footRemote,
+    look=function() return index*100+(tonumber(paint) or 0) end})
+local cashPop=Instance.new("TextLabel")
+cashPop.AnchorPoint=Vector2.new(0,0) cashPop.Position=UDim2.new(0,30,0,280) cashPop.Size=UDim2.fromOffset(190,26) cashPop.TextXAlignment=Enum.TextXAlignment.Left
+cashPop.BackgroundTransparency=1 cashPop.Font=Enum.Font.GothamBlack cashPop.TextSize=20 cashPop.TextColor3=Color3.fromRGB(120,255,150)
+cashPop.TextStrokeTransparency=.4 cashPop.Text="" cashPop.TextTransparency=1 cashPop.Parent=hud G.cashPop=cashPop G.placeCash()
+local lastCash=player:GetAttribute("Cash")
+player:GetAttributeChangedSignal("Cash"):Connect(function()
+    local cash=player:GetAttribute("Cash") or 0
+    if lastCash and cash>lastCash then
+        cashPop.Text="+$"..tostring(math.floor(cash-lastCash))
+        cashPop.TextTransparency=0
+        game:GetService("TweenService"):Create(cashPop,TweenInfo.new(1.6,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{TextTransparency=1}):Play()
+    end
+    lastCash=cash
+end)
+-- Police helicopter from four stars: circles overhead with a searchlight and keeps the police on you.
+local heli
+local function heliTick(dt,tx,tz,n)
+    if n<4 or garage then
+        if heli then heli.model:Destroy() heli=nil end
+        return
+    end
+    if not heli then
+        local m=Instance.new("Model") m.Name="PoliceHeli"
+        local function hp(size,cf,color,mat,shape)
+            local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false
+            p.Size=size p.CFrame=cf p.Color=color p.Material=mat or Enum.Material.SmoothPlastic
+            if shape then p.Shape=shape end p.Parent=m return p
+        end
+        local body=hp(Vector3.new(6,5,12),CFrame.new(),Color3.fromRGB(20,24,40),Enum.Material.Metal)
+        hp(Vector3.new(5.6,3,4),CFrame.new(0,.6,-5.4),Color3.fromRGB(60,90,120),Enum.Material.Glass)
+        hp(Vector3.new(6.05,1,9),CFrame.new(0,-.4,.5),Color3.fromRGB(235,238,240))
+        hp(Vector3.new(1.2,1.2,12),CFrame.new(0,1,11),Color3.fromRGB(20,24,40),Enum.Material.Metal)
+        hp(Vector3.new(.3,4,2.4),CFrame.new(.7,2,16.4),Color3.fromRGB(20,24,40),Enum.Material.Metal)
+        for _,x in ipairs({-2.6,2.6}) do hp(Vector3.new(.3,.3,10),CFrame.new(x,-3.4,0),Color3.fromRGB(40,40,44),Enum.Material.Metal) end
+        local rotor=hp(Vector3.new(30,.2,1.2),CFrame.new(0,3.2,0),Color3.fromRGB(30,30,32),Enum.Material.Metal)
+        local rotor2=hp(Vector3.new(1.2,.2,30),CFrame.new(0,3.2,0),Color3.fromRGB(30,30,32),Enum.Material.Metal)
+        local tail=hp(Vector3.new(.2,5,.6),CFrame.new(1,2,16.6),Color3.fromRGB(30,30,32),Enum.Material.Metal)
+        local lampPart=hp(Vector3.new(1,1,1),CFrame.new(0,-2.8,-4),Color3.fromRGB(255,255,230),Enum.Material.Neon,Enum.PartType.Ball)
+        local spot=Instance.new("SpotLight") spot.Face=Enum.NormalId.Front spot.Angle=28 spot.Range=180 spot.Brightness=6 spot.Color=Color3.fromRGB(255,250,225) spot.Parent=lampPart
+        local beacon=hp(Vector3.new(.6,.6,.6),CFrame.new(0,-2.4,6),Color3.fromRGB(255,40,40),Enum.Material.Neon,Enum.PartType.Ball)
+        m.PrimaryPart=body
+        m.Parent=scene
+        local rel={}
+        for _,p in ipairs(m:GetChildren()) do rel[p]=p.CFrame end
+        heli={model=m,rel=rel,rotor=rotor,rotor2=rotor2,tail=tail,lamp=lampPart,beacon=beacon,angle=math.random()*6.28,spin=0,x=tx+120,z=tz}
+    end
+    heli.angle+=dt*.35
+    heli.spin+=dt*28
+    local height=v.y
+    if street.on then local _,r=character() if r then height=r.Position.Y end end
+    local gx,gz=tx+math.cos(heli.angle)*75,tz+math.sin(heli.angle)*75
+    heli.x+=(gx-heli.x)*math.min(1,dt*.8) heli.z+=(gz-heli.z)*math.min(1,dt*.8)
+    local frame=CFrame.lookAt(Vector3.new(heli.x,height+115,heli.z),Vector3.new(tx,height+115,tz))*CFrame.Angles(-.12,0,0)
+    for p,r in pairs(heli.rel) do
+        if p==heli.rotor or p==heli.rotor2 then p.CFrame=frame*r*CFrame.Angles(0,heli.spin,0)
+        elseif p==heli.tail then p.CFrame=frame*r*CFrame.Angles(heli.spin*1.6,0,0)
+        elseif p==heli.lamp then p.CFrame=CFrame.lookAt((frame*r).Position,Vector3.new(tx,height,tz))
+        else p.CFrame=frame*r end
+    end
+    heli.beacon.Transparency=math.floor(now*2)%2==0 and 0 or .8
+    street.heliSeen=(street.heliSeen or 0)+dt
+    if street.heliSeen>2 then
+        street.heliSeen=0
+        if chase.range(v,street.on)>100 and street.visibleFrom(frame.Position,heli.model) then chase.spot() end
+    end
+end
+G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
+-- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
+local hijackMap={}
+for i,s in ipairs(Motors) do if s.asset then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
+flow.onHijack=function(a,obj)
+    if not street.on then return end
+    local _,hrp=character()
+    if street.menu or not hrp or (hrp.Position-Vector3.new(a.x,a.y,a.z)).Magnitude>16 then return end
+    local kind=obj:GetAttribute("Kit") or ""
+    local pick=hijackMap[kind] or hijackMap[kind:gsub("_lod$","")] or ((a.id or 1)%4+1)
+    local at={x=a.x,y=a.y,z=a.z,yaw=a.yaw}
+    index=pick
+    local nearest=math.huge
+    local actual=G.color(obj:GetAttribute("TrafficPaint") or palette[Motors[pick].color])
+    for i,hex in ipairs(palette) do
+        if i>12 then break end
+        local col=G.color(hex)
+        local d=(col.R-actual.R)^2+(col.G-actual.G)^2+(col.B-actual.B)^2
+        if d<nearest then nearest=d paint=i end
+    end
+    flow:take(a)
+    G.limbo=false
+    spawn()
+    place(at)
+    flow.protect=flow.time+1.5
+    footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z),pick)
+    ui:message("УГНАНО  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
+end
+local runAt=0
+local function runOver(hrp,x,z,yaw,speed,y)
+    if y and math.abs(hrp.Position.Y-(y+3))>7 then return end -- e.g. you are upstairs in an apartment
+    local lx=(hrp.Position.X-x)*math.cos(yaw)+(hrp.Position.Z-z)*math.sin(yaw)
+    local lz=-(hrp.Position.X-x)*math.sin(yaw)+(hrp.Position.Z-z)*math.cos(yaw)
+    if math.abs(lx)<3.8 and math.abs(lz)<8.6 and math.abs(speed)>12 and now>runAt then
+        runAt=now+1.2
+        local fwd=Vector3.new(math.sin(yaw),0,-math.cos(yaw))*(speed>0 and 1 or -1)
+        hrp.AssemblyLinearVelocity=fwd*math.min(90,math.abs(speed)*.7)+Vector3.new(0,28,0)
+        local _,_,h=character()
+        if h then h:ChangeState(Enum.HumanoidStateType.FallingDown) end
+        footRemote:FireServer("hitbycar",math.abs(speed))
+    end
+end
+local shopRemote=root:WaitForChild("Shop",30)
+do
+local screen,draw,sel,scrollY,busy,notice,detailsY,link,currentData
+local ink=Color3.fromRGB(17,22,32)
+local panel=Color3.fromRGB(34,42,55)
+local stone=Color3.fromRGB(168,185,201)
+local paper=Color3.fromRGB(241,245,251)
+local mint=Color3.fromRGB(115,236,198)
+local gold=Color3.fromRGB(255,199,116)
+local rose=Color3.fromRGB(248,126,133)
+local function close()
+    currentData=nil
+    if link then link:Disconnect() link=nil end
+    if screen then screen:Destroy() screen=nil end
+    street.menu=false street.mouseFire=false street.firing=false
+end
+local function rect(parent,typeName,x,y,w,h,bg)
+    local f=Instance.new(typeName) f.Size=UDim2.fromOffset(w,h) f.Position=UDim2.fromOffset(x,y)
+    f.BackgroundColor3=bg or ink f.BackgroundTransparency=bg and 0 or 1 f.BorderSizePixel=0
+    if bg then local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,9) r.Parent=f end
+    f.Parent=parent return f
+end
+local function label(f,x,y,w,h,msg,col,size)
+    local t=rect(f,"TextLabel",x,y,w,h)
+    t.Text=msg t.TextColor3=col or paper t.Font=Enum.Font.GothamBold t.TextSize=size or 15
+    t.TextXAlignment=Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd
+    return t
+end
+local function list(f,x,y,w,h,canvas)
+    local sc=rect(f,"ScrollingFrame",x,y,w,h)
+    sc.CanvasSize=UDim2.fromOffset(0,canvas) sc.ScrollBarThickness=4 sc.ScrollBarImageColor3=stone
+    sc.ScrollingDirection=Enum.ScrollingDirection.Y sc.Active=true return sc
+end
+local function request(id)
+    if busy or not screen then return end
+    busy=true
+    local ok,res=pcall(function() return shopRemote:InvokeServer("arms",id) end)
+    notice=ok and (res==true and "Готово" or ({cash="Не хватает денег",away="Подойдите к кассе",full="Уже максимум",wait="Повторите через мгновение"})[res]) or "Нет ответа"
+    local got,new=pcall(function() return shopRemote:InvokeServer("catalog") end)
+    busy=false
+    if screen then
+        if got and new and currentData and currentData.mode==new.mode then draw(new) else close() end
+    end
+end
+draw=function(data)
+    currentData=data
+    local style=data.mode=="look"
+    local portrait=camera.ViewportSize.X<camera.ViewportSize.Y
+    local w,h=portrait and 412 or 754,portrait and 675 or 435
+    screen:ClearAllChildren()
+    local frame=rect(screen,"Frame",0,0,w,h,ink)
+    frame.AnchorPoint=Vector2.new(.5,.5) frame.Position=UDim2.fromScale(.5,.5) frame.Active=true
+    local scale=Instance.new("UIScale") scale.Parent=frame
+    local function resize()
+        if not screen or not scale.Parent then return end
+        scale.Scale=math.max(.1,math.min(1.23,(screen.AbsoluteSize.X-14)/w,(screen.AbsoluteSize.Y-14)/h))
+    end
+    resize()
+    if link then link:Disconnect() end
+    link=screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if not screen or not frame.Parent then return end
+        if (camera.ViewportSize.X<camera.ViewportSize.Y)~=portrait then draw(data) else resize() end
+    end)
+    label(frame,18,8,w-200,32,style and "ORVELLE   /   СТИЛЬ" or "LIBERTY   /   АРСЕНАЛ",mint,18)
+    label(frame,w-172,10,120,28,"$ "..data.cash,paper,17)
+    local x=rect(frame,"TextButton",w-43,6,36,35,panel) x.Text="×" x.TextColor3=paper x.TextSize=23 x.Activated:Connect(close)
+    local lw=portrait and w-32 or 305
+    local left=list(frame,14,54,lw,portrait and 202 or 351,#data.items*59)
+    local dx=portrait and 14 or 336 local dy=portrait and 271 or 54 local dw=w-dx-14
+    local item=data.items[sel] or data.items[1]
+    local function price(a)
+        if a.active then return "Снять",mint end
+        if a.owned then return "Установить",paper end
+        return "$"..a.price, a.price>data.cash and rose or gold
+    end
+    for i,a in ipairs(data.items) do
+        local row=rect(left,"TextButton",0,(i-1)*59,lw-10,54,a==item and Color3.fromRGB(42,72,76) or panel)
+        row.Text=""
+        local cost,col=price(a)
+        label(row,12,4,lw-33,24,a.title,paper,15)
+        label(row,12,27,lw-136,21,a.group,stone,13)
+        local state=label(row,lw-140,27,118,21,a.active and "Надето" or a.owned and "Куплено" or cost,col,14)
+        state.TextXAlignment=Enum.TextXAlignment.Right
+        row.Activated:Connect(function()
+            if busy then return end
+            sel=i scrollY=left.CanvasPosition.Y detailsY=0 notice=nil draw(data)
+        end)
+    end
+    left.CanvasPosition=Vector2.new(0,scrollY)
+    label(frame,dx,dy,dw,26,item.title,paper,19)
+    local stats=item.mag and string.format("%d × %d  •  %d патр.  •  %.2f с%s  •  %d м",item.damage,item.pellets,item.mag,item.reload,item.shells and "/шт" or "",math.floor(item.range*.28)) or ""
+    if item.supply then
+        stats=item.armor and ("Защита "..math.floor(data.armor).." → "..item.armor.."   •   без лечения") or "Здоровье до 100   •   броня сохраняется"
+        if item.armor and data.armor>=item.armor then stats="Уже надета такая же или более прочная броня" end
+    end
+    if style then stats=item.group.."   /   Сохраняется в гардеробе" end
+    label(frame,dx,dy+27,dw,24,stats,stone,14)
+    local a=item.mag and string.format("Темп %d/мин  •  Разброс %.2f  •  Отдача %.1f",60/item.rate,item.spread*1000,item.kick*1000) or ""
+    if item.clip then
+        a=string.format("%d + %d   •   %d/мин   •   разброс %.2f   •   отдача %.1f",item.clip,item.stock,60/item.rate,item.spread*1000,item.kick*1000)
+    end
+    label(frame,dx,dy+50,dw,21,a,mint,13)
+    local entries=item.mods or {}
+    if style or not item.owned then entries={item} end
+    local right=list(frame,dx,dy+80,dw,h-dy-114,#entries*62+2)
+    if #entries==0 then label(right,0,2,dw,42,"Куплено  •  дополнительных модулей нет",stone,14) end
+    for j,b in ipairs(entries) do
+        local row=rect(right,"TextButton",0,(j-1)*62,dw-9,56,panel) row.Text=""
+        local cost,col=price(b)
+        if style and b.owned and not b.active then cost="Надеть" end
+        local title=b==item and (style and "Примерочная" or "Купить") or b.title
+        label(row,11,4,dw-150,24,title,paper,15)
+        local sub=b.desc or (b.active and "Уже надето" or b.owned and "Из гардероба" or "Сразу после оплаты")
+        label(row,11,28,dw-138,22,sub,stone,13)
+        local status=label(row,dw-141,7,118,41,cost,col,15)
+        status.TextXAlignment=Enum.TextXAlignment.Right
+        if b.color then rect(row,"Frame",dw-182,11,32,32,Color3.fromHex(string.format("%06x",b.color))) end
+        row.Activated:Connect(function()
+            scrollY=left.CanvasPosition.Y detailsY=right.CanvasPosition.Y
+            if not b.owned and b.price>(player:GetAttribute("Cash") or data.cash) then
+                data.cash=player:GetAttribute("Cash") or data.cash
+                notice="Не хватает $"..(b.price-data.cash) draw(data) return
+            end
+            request(b.id)
+        end)
+    end
+    right.CanvasPosition=Vector2.new(0,detailsY)
+    label(frame,15,h-30,w-30,26,data.temporary and "Временная сессия • сохранения отключены" or notice or (style and "Выберите вещь, затем купите или снимите её" or "Выбор слева   /   Модули одного типа заменяют друг друга"),gold,13)
+end
+function G.openCatalog()
+    street.hidePicker()
+    if screen then close() return end
+    if busy then return end
+    busy=true
+    local ok,data=pcall(function() return shopRemote:InvokeServer("catalog") end)
+    busy=false
+    if not ok or not data or not street.on then return end
+    if data.mode=="look" and player:GetAttribute("InStore") then return end
+    sel=data.mode=="arms" and 4 or 1 scrollY=0 detailsY=0 notice=nil
+    street.menu=true street.clearInput()
+    screen=Instance.new("ScreenGui") screen.Name="NYDAtelier" screen.ResetOnSpawn=false screen.DisplayOrder=120
+    screen.Parent=player:WaitForChild("PlayerGui")
+    local token=screen
+    draw(data)
+    task.spawn(function()
+        while token==screen do
+            local data=currentData
+            local _,r=character()
+            if not r or not street.on or (data.mode=="arms" and not player:GetAttribute("InStore")) or
+                (data.mode=="look" and (r.Position-Vector3.new(-10256,4,1126)).Magnitude>11) then close() break end
+            local cash=player:GetAttribute("Cash")
+            if not busy and cash and data.cash~=cash then
+                data.cash=cash
+                local current=screen:FindFirstChildOfClass("Frame")
+                if current then
+                    local scrolls={}
+                    for _,child in ipairs(current:GetChildren()) do if child:IsA("ScrollingFrame") then table.insert(scrolls,child.CanvasPosition.Y) end end
+                    scrollY=scrolls[1] or 0 detailsY=scrolls[2] or 0
+                end
+                draw(data)
+            end
+            task.wait(.25)
+        end
+    end)
+end
+end
+local function streetTick(dt)
+    -- Driving score turns into money (server converts and caps it).
+    if score<(street.lastScore or 0) then street.lastScore=score end
+    street.bank=(street.bank or 0)+(score-(street.lastScore or 0))
+    street.lastScore=score
+    if now>(street.payAt or 0) and street.bank>=60 and footRemote then
+        street.payAt=now+2.5
+        local points=math.min(4000,math.floor(street.bank/10)*10)
+        footRemote:FireServer("earn",points)
+        street.bank-=points
+    end
+    local onFoot=street.on
+    local outside=onFoot and not street.menu and not player:GetAttribute("InStore") and not player:GetAttribute("InApartment")
+    local touch=input.TouchEnabled
+    exitButton.Visible=ready and not garage and not G.limbo and not visiting and not onFoot and math.abs(v.speed)<4 and not trial.active and not trial.bench
+    if G.enterPrompt then G.enterPrompt.Enabled=outside and not G.limbo end
+    if onFoot then
+        local _,hrpRun=character()
+        if hrpRun then
+            exitButton.Visible=outside and (hrpRun.Position-Vector3.new(v.x,v.y,v.z)).Magnitude<=16
+            for _,a in ipairs(flow.cars) do
+                if a.obj and not (a.hidden and flow.time<a.hidden) and (a.x-hrpRun.Position.X)^2+(a.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,a.x,a.z,a.yaw,a.velocity,a.y) end
+            end
+            for _,cop in ipairs(street.cops) do
+                if not cop.dead and (cop.v.x-hrpRun.Position.X)^2+(cop.v.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,cop.v.x,cop.v.z,cop.v.yaw,cop.v.speed,cop.v.y) end
+            end
+        end
+    end
+    exitButton.Text=onFoot and (touch and "В МАШИНУ" or "В МАШИНУ   H") or (touch and "ВЫЙТИ" or "ВЫЙТИ   H")
+    arms.tick(dt,outside)
+    local health=player:GetAttribute("CarHealth") or 100
+    carLabel.Text=(health<100 and not onFoot) and ("МАШИНА  "..math.floor(health).."%") or ""
+    -- Running over officers with the car.
+    if not onFoot and math.abs(v.speed)>20 then
+        local folder=workspace:FindFirstChild("MidtownPatrol")
+        if folder and now>(street.runAt or 0) then
+            for _,m in ipairs(folder:GetChildren()) do
+                local r=m:FindFirstChild("HumanoidRootPart")
+                if r and (r.Position-Vector3.new(v.x,r.Position.Y,v.z)).Magnitude<7 then street.runAt=now+.3 footRemote:FireServer("runover",m) end
+            end
+        end
+    end
+    if now>(street.audioCheck or 12) and not street.audioDone then
+        street.audioCheck=now+5
+        if not street.audioPreload then
+            -- a Sound that has never been played is not fetched yet: preload them first, then judge
+            street.audioPreload=true
+            task.spawn(function()
+                local list={}
+                for _,sv in ipairs(game:GetService("SoundService"):GetChildren()) do if sv:IsA("Sound") then list[#list+1]=sv end end
+                pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
+                street.audioReady=true
+            end)
+        end
+        if street.audioReady then
+            local missing={}
+            for _,sv in ipairs(game:GetService("SoundService"):GetChildren()) do
+                if sv:IsA("Sound") and string.find(sv.SoundId,"rbxassetid") and not sv.IsLoaded then missing[#missing+1]=sv.Name end
+            end
+            if #missing>0 and not street.audioTold then street.audioTold=true warn("[NYD] sounds not loaded: "..table.concat(missing,", "):sub(1,160)) end -- R55: not on the screen
+            if #missing==0 then street.audioDone=true end
+        end
+    end
+    local tx,tz=v.x,v.z
+    if onFoot then local _,hrp=character() if hrp then tx,tz=hrp.Position.X,hrp.Position.Z end end
+    street.top=spec and spec.top
+    if not garage then chase.tick(dt,v,tx,tz,onFoot,clamp(player:GetAttribute("Wanted") or 0,0,5),now) elseif #street.cops>0 then chase.clear() end
+    heliTick(dt,tx,tz,street.stars or 0)
+end
+-- Headlights: automatic (dusk to dawn) until the driver presses the button; then on or off as chosen (R49).
+G.lampChoice=nil
+function headlamps()
+    if G.lampChoice~=nil then return G.lampChoice end
+    return G.lightsOn==true
+end
+-- The parked car is solid for people on foot.
+local carHull
+local function hullTick(on)
+    if on and rig and rig.skin and rig.skin.meta and rig.body and rig.body.PrimaryPart then
+        if not carHull or carHull.rig~=rig or carHull.parts[1].Parent==nil then
+            if carHull then for _,p in ipairs(carHull.parts) do p:Destroy() end end
+            carHull={rig=rig,parts=G.hull(rig.body.PrimaryPart.CFrame,rig.skin.meta,workspace)}
+        end
+    elseif carHull then
+        for _,p in ipairs(carHull.parts) do p:Destroy() end
+        carHull=nil
+    end
+end
+local function render(delta)
+    if not ready then return end
+    if G.estate then G.estate.tick(math.min(delta,.1)) end
+    if G.radio then G.radio.tick(math.min(delta,.1)) end
+    if G.prompts then G.prompts.tick(math.min(delta,.1)) end
+    if G.career then G.career.tick(math.min(delta,.1),v) end
+    if G.limbo and not street.on and not garage then now=now+math.min(.102,delta) return end
+    if G.photo then
+        if G.photo.active then G.photoFrame(math.min(delta,.06)) return end
+        G.photo.door()
+    end
+    if G.life then G.life.tick(math.min(delta,.1)) end
+    if G.moments and not garage then
+        local x,z,yaw=v.x,v.z,v.yaw
+        if street.on then local _,hrp=character() if hrp then x,z=hrp.Position.X,hrp.Position.Z local l=hrp.CFrame.LookVector yaw=math.atan2(l.X,-l.Z) end end
+        G.moments.tick(math.min(delta,.06),x,z,yaw,street.on and 0 or v.speed,not G.limbo and not visiting and not trial.bench or street.on and not player:GetAttribute("InApartment") and not player:GetAttribute("InParking"),not street.on)
+    end
+    local wasVisiting=visiting
+    visiting=shops(v,math.min(delta,.12),not garage and not trial.active and not trial.bench)
+    local walker=v
+    if street.on then
+        local _,hrp=character()
+        if hrp then walker=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end
+    end
+    if not (garage and G.studio) then crowds(walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
+    streetTick(math.min(delta,.06))
+    hullTick(street.on and not garage and not G.limbo)
+    if street.on then
+        local _,hrp=character()
+        now=now+math.min(.102,delta)
+        v.speed=0
+        -- Traffic follows the walker; the parked car keeps reporting its own position.
+        local walker=v
+        if hrp then walker=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end
+        flow.footMode=true flow.realCar=v
+        flow:update(walker,math.min(delta,.06),false,D,index,palette[paint])
+        flow.footMode=false flow.realCar=nil
+        if G.pump then G.pump() end
+        if G.shine and rig and rig.skin then G.shine.tick(math.min(delta,.06),rig.bodyCF,rig.skin.meta and rig.skin.meta.dims,flow.cars,true) end
+        if hrp and os.clock()>=(G.shopTick or 0) then
+            G.shopTick=os.clock()+.18
+            show(hrp.Position.X,hrp.Position.Z,false)
+        end
+        -- R53: the engine of the parked car is heard only next to it, and not at all from the flat or the car park
+        mix.away=(G.limbo or not hrp) and 0 or math.clamp(1-(hrp.Position-V(v.x,v.y,v.z)).Magnitude/70,0,1)
+        pcall(mix.tick,mix,spec,v,delta,cameraMode==3,true)
+        mix.away=nil
+        motion.tick(math.min(delta,.06),false,v,rig,nil)
+        light.rainTick(camera,G.limbo and player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach")
+        return
+    end
+    if visiting then
+        v.speed=0
+        if G.shine then G.shine.tick(math.min(delta,.06),nil,nil,flow.cars,false) end
+        if not wasVisiting then table.clear(down) drag=nil if damageUi then damageUi(nil) end end
+        flow.protect=flow.time+.2
+        flow:update(v,math.min(delta,.06),false,D,index,palette[paint])
+        if os.clock()>=(G.shopTick or 0) then
+            G.shopTick=os.clock()+.18
+            show(v.x,v.z,false)
+        end
+        pcall(mix.tick,mix,spec,v,delta,cameraMode==3,true)
+        return
+    elseif wasVisiting then
+        table.clear(down) flow.protect=flow.time+1.6 setMode()
+    end
+    ui:sample(delta,rig.skin)
+    if G.automatic and not garage then
+        G.elapsed=(G.elapsed or 0)+delta
+        G.frames=(G.frames or 0)+1
+        if G.elapsed>6 then
+            local fps=G.frames/G.elapsed
+            local direction=fps<26 and -1 or fps>55 and 1 or 0
+            G.streak=direction==G.trend and (G.streak or 0)+1 or 1
+            G.trend=direction
+            if direction~=0 and G.streak>=(direction<0 and 2 or 4) and now>(G.switchAfter or 0) then
+                local q=math.clamp(G.quality+direction,1,4)
+                if q~=G.quality then
+                    G.quality=q flow.quality=q G.switchAfter=now+30
+                end
+                G.streak=0
+            end
+            G.elapsed,G.frames=0,0
+            prefs()
+        end
+    end
+    -- R55: only bodies with two levels of detail: a v3 body has one (lod 0), so on MEDIUM and LOW it was built anew every frame while it stood
+    if G.automatic and rig.skin.lod and not rig.skin.v3 and rig.skin.lod~=(G.quality<=2 and 1 or 0) and v.serial==0 and math.abs(v.speed)<1 and not garage then spawn() end
+    local dt=min(.102,delta)
+    -- R52: the picture is shown at even intervals, the measured frame time is not even; small noise is filtered, real
+    -- drops are followed at once.
+    G.pace=(G.pace and math.abs(dt-G.pace)<G.pace*.3) and G.pace+(dt-G.pace)*.08 or dt
+    dt=G.pace
+    now=now+dt
+    if camera~=workspace.CurrentCamera or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
+    ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
+    local gas,turn,lock=inputs()
+    if G.hold then gas,turn,lock=0,0,true end
+    v.mass=spec.mass or 1550
+    if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
+    if cameraMode==4 then gas,turn,lock=0,0,true end
+    if not garage then
+        -- R49: a heavy crash plays at a third of the speed for a moment, so the metal can be seen folding
+        local slow=G.slowUntil and os.clock()<G.slowUntil
+        -- R52: the frame is cut into whole steps of about 1/120 s. A fixed step left a remainder, so at 250 km/h the car moved
+        -- 2, 4 or 6 studs from frame to frame instead of an even 4: that was the stutter at speed.
+        local span=slow and dt*.32 or dt
+        local steps=math.max(1,math.floor(span*120+.5))
+        for _=1,steps do
+            if not D.step(R,spec,v,gas,turn,lock,span/steps) then recover() break end
+            if trial.bench then R.testWall(v,D) end
+        end
+        progressTrial(dt,gas)
+        score=score+v.slide*abs(v.speed)*dt*.59
+        -- look ahead of a fast car, so the next blocks are built before they are reached
+        if now>=nextDetail then local lead=math.clamp(v.speed,0,330)*.7 show(v.x,v.z,false,v.x+sin(v.travel)*lead,v.z-cos(v.travel)*lead) nextDetail=now+.117 end
+    end
+    if G.pump then G.pump() end
+    if garage and not G.studio and now>=nextDetail then show(v.x,v.z) nextDetail=now+.16 end
+    local near,contact=0,false
+    if not (garage and G.studio) then near,contact=flow:update(v,dt,garage,D,index,palette[paint]) end
+    if not garage then
+        if v.serial>0 and rig.serial~=v.serial then
+            mix:hit(v.hit.force)
+            if v.hit.force>.62 and not trial.active and G.motion==2 and os.clock()>(G.slowNext or 0) then
+                G.slowUntil=os.clock()+.35+.35*math.min(v.hit.force,1) G.slowNext=os.clock()+6
+            end
+            rig:pose(C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0),v.pitch,v.roll,v.steer,v.spin,v.bob)
+            effects:strike(rig,v,D)
+            if v.crashComplete then
+                cameraMode=4 orbit=v.hit.view or -.81 elevation=6.9 zoom=25 setMode()
+                ui:message("УДАР   "..math.floor(v.hit.nominal or v.hit.power).." КМ/Ч   •   ОСМОТР",2.4,now)
+            elseif v.failed then ui:message("ОТКАЗ   /   НУЖЕН РЕМОНТ",3,now)
+            elseif v.hit.force>.36 then ui:message("УДАР   •   ОСМОТР   V",1.56,now) end
+        elseif near>0 and not contact then
+            if G.career and not trial.active then G.career.near() else
+            score=score+85
+            ui:message("ВПРИТИРКУ    +85",.72,now) end
+            motion.near()
+        end
+        if G.career then score=score+G.career.chain(v,dt,contact,trial.active or trial.bench) end -- R55: the chain of good driving
+        ui:update(v,spec,trial,score,now,dt)
+        if damageUi then damageUi(v,rig.skin,now) end
+    end
+    effects:tick(dt)
+    local interior=v.edge and v.edge.tunnel
+    adaptation=adaptation+((interior and 1 or 0)-adaptation)*(1-math.exp(-dt*5.2))
+    light.adapt(adaptation)
+    rig.ride=v.suspension
+    local cf=C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade),0,0)
+    local roadFrame=cf
+    if v.tumble or v.inverted then
+        local angle=v.inverted and pi or v.tumble.angle*v.tumble.dir
+        local height=spec.eye*.57
+        local lift=math.abs(sin(angle))*spec.track+math.abs(cos(angle))*height
+        cf=cf*C(0,lift,0)*A(0,0,angle)*C(0,-height,0)
+    end
+    if garage and G.studio then cf=studioFrame end
+    local body=rig.bodyCF
+    if not garage or not body or rig.stand~=v then
+        body=rig:pose(cf,v.pitch,v.roll,v.steer,v.spin,v.bob)
+        if v.tumble or v.inverted then rig.shadow:PivotTo(roadFrame) end
+        rig.stand,rig.bodyCF=v,body
+    end
+    if rig.skin and rig.skin.lights then
+        -- headlamps glow from dusk to dawn; by day the detailed lamp shows (the beams still shine); brake lights glow
+        local lit=headlamps()
+        local bl,br=(v.damage and v.damage[1] or 0)>.62,(v.damage and v.damage[2] or 0)>.62
+        local stop=v.brake and (abs(v.speed)>.6 or gas<-.05) or false -- R55: a parked car does not hold its brake lamps on
+        local state=(lit and 1 or 0)+(stop and 2 or 0)+(bl and 4 or 0)+(br and 8 or 0)
+        if rig.lampState~=state then
+            rig.lampState=state rig.skin:lights(lit,stop)
+            if rig.glow==nil and G.quality>=2 then rig.glow=G.lampGlow(rig.body.PrimaryPart,rig.skin.meta) or false end
+            if rig.glow then G.setGlow(rig.glow,lit,stop,bl,br) end
+            for i,l in ipairs(rig.lamps or {}) do
+                local broken=(i==1 and bl) or (i==2 and br)
+                l.Enabled=lit and not broken
+                if rig.cones and rig.cones[i] then rig.cones[i].Enabled=lit and not broken end
+            end
+            ui:lamps(lit)
+        end
+    end
+    if rig.braking~=v.brake then
+        rig.braking=v.brake
+        if rig.skin and rig.skin.lights then
+            -- (handled above every frame)
+        else
+            for _,p in ipairs(rig.brakes) do if p.Parent then p.Color=G.color(v.brake and 0xFF2936 or 0xEB0B1E) end end
+        end
+        rig.flash.Brightness=v.brake and abs(v.speed)>.6 and (G.lightsOn and 1.12 or .22) or 0
+    end
+    if cameraMode==3 and rig.dash then rig.dash.Text=string.format("%03d    %s",math.floor(abs(v.speed)),v.speed<0 and "R" or tostring(v.gear)) end
+    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,cameraMode==3 and not garage,headlamps(),lock) end
+    for i,emitter in ipairs(rig.smoke) do
+        emitter.Rate=(G.effects and not rig.gone[i*2] and G.quality>1) and v.slide*23 or 0
+        rig.traces[i].Enabled=not rig.gone[i*2] and (v.slide>.41 or v.abs)
+    end
+    if G.debugModel and (G.frameId~=v.frame or G.serial~=v.serial or not G.wireView) then
+        G.debugModel:Destroy() G.debugModel=nil
+    end
+    if G.wireView then
+        if not G.debugModel then
+            local m=G.root(workspace,"Structure")
+            G.debugModel=m G.frameId=v.frame G.serial=v.serial
+            local cage=v.frame or D.cage(spec)
+            for _,beam in ipairs(cage.links) do
+                G.line(m,beam.a.p,beam.b.p,.067,beam.broken and 0xFA3932 or 0x48CFE3,Enum.Material.Neon)
+            end
+            for _,node in ipairs(cage.nodes) do G.part(m,C(node.p),V(.23,.23,.23),node.damage>.3 and 0xFA3528 or 0xFFC458,Enum.Material.Neon,Enum.PartType.Ball) end
+        end
+        G.debugModel:PivotTo(cf*C(0,6,0))
+    end
+    view(dt,cf,body)
+    if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
+    motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf)
+    G.muted=mix.muted
+    light.rainTick(camera,garage and G.studio or adaptation>.36)
+    v.scrape=math.max((v.scrape or 0)-dt*1.6,contact and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
+    if rig and rig.skin and rig.skin.bay then
+        G.bayUpdate(rig.skin.bay,v)
+        if not rig.leaked and not garage and math.abs(v.speed)<2 and (v.front or 0)>.45 then
+            rig.leaked=true
+            G.leak(rig.body.PrimaryPart.CFrame,rig.skin.front,(v.front or 0)>.7 and "oil" or "coolant")
+        end
+    end
+    local mixed,why=pcall(mix.tick,mix,spec,v,dt,cameraMode==3,garage)
+    if not mixed and not G.mixWarned then G.mixWarned=true warn("[NYD] audio tick failed:",why) end
+    if rig and rig.flames then
+        if mix.pops~=rig.seenPops then
+            rig.seenPops=mix.pops
+            if G.effects~=false then
+                for _,f in ipairs(rig.flames) do f.fire:Emit(9) f.glow.Brightness=8 end
+                rig.flameUntil=now+.08
+            end
+        elseif rig.flameUntil and now>rig.flameUntil then
+            for _,f in ipairs(rig.flames) do f.glow.Brightness=0 end
+            rig.flameUntil=nil
+        end
+    end
+    if garage then ui:audioStatus(mix) end
+    if not hadAudio and mix:ready() then
+        hadAudio=true
+        print("[NYD] Engine audio loaded")
+    end
+end
+pcall(function()
+    local function sync()
+        if not garage or G.changed then return end
+        local q=G.quality
+        readSettings()
+        flow.quality=G.quality
+        if ready and q~=G.quality then spawn() end
+        if ready then refresh() prefs() end
+    end
+    player:GetAttributeChangedSignal("NYD_Video"):Connect(sync)
+    sync()
+end)
+pcall(function() G.shine=module("Shine").new(G,R) end)
+-- R55: photo mode (module Photo) and the small moments of the city (module Moments)
+G.photo=module("Photo").new({G=G,R=R,ui=ui,player=player,input=input,street=street,light=light,vehicles=vehicles,character=character,cash=cashLabel,exit=exitButton,prefs=prefs,
+    now=function() return now end,state=function() return v,garage,visiting,trial end,frame=function() return rig and rig.bodyCF end,
+    inset=function(o) local g=o:FindFirstAncestorOfClass("ScreenGui") if not g or g.IgnoreGuiInset then return 0 end local y=0 pcall(function() y=game:GetService("GuiService"):GetGuiInset().Y end) return type(y)=="number" and y or 0 end,
+    marks=function() local f=workspace:FindFirstChild("NYDWay",true) local out={} for _,p in ipairs(f and f:GetChildren() or {}) do if p:IsA("BasePart") then out[#out+1]=p end end return out end,
+    freeze=function(on)
+        stick,rt,lt,drag=0,0,0,nil table.clear(down)
+        if street.on then
+            if on then street.clearInput() end
+            street.menu=on
+            if controlsRef then if on then controlsRef:Disable() else controlsRef:Enable() end end
+            local _,_,h=character()
+            if not on and not street.scripted then camera.CameraType=Enum.CameraType.Custom if h then camera.CameraSubject=h end end
+        elseif on then if rig then rig:camera(false) end -- the whole car, also from the cockpit view
+        else flow.protect=flow.time+1.6 setMode() end
+    end})
+function G.photoFrame(dt) -- the city goes on around the player who takes pictures
+    now=now+dt
+    local here=v
+    if street.on then local _,hrp=character() if hrp then here=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end end
+    crowds(here,dt,true)
+    flow.footMode=true flow.realCar=v
+    flow:update(here,dt,false,D,index,palette[paint])
+    flow.footMode=false flow.realCar=nil
+    if G.pump then G.pump() end
+    if os.clock()>=(G.shopTick or 0) then G.shopTick=os.clock()+.18 show(here.x,here.z,false) end
+    G.photo.tick(dt)
+    if G.shine and rig and rig.skin then G.shine.tick(dt,rig.bodyCF,rig.skin.meta and rig.skin.meta.dims,flow.cars,not G.limbo) end
+    motion.tick(dt,false,v,rig,nil)
+    light.rainTick(camera,street.on and (player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach"))
+    mix.away=G.limbo and 0 or nil
+    pcall(mix.tick,mix,spec,v,dt,false,true)
+    mix.away=nil
+end
+G.moments=module("Moments").new({G=G,R=R,player=player,ui=ui,light=light,mix=mix,bank="rbxassetid://126947639420129",now=function() return now end,
+    calm=function() return (player:GetAttribute("Wanted") or 0)==0 and not trial.active and not (G.life and G.life.race) end})
+-- R55: quiet entrances (module Prompts): the prompt card, the thin ring at a door, the light over the goal, lamps at night.
+do local ok,err=pcall(function() module("Prompts").client({G=G,R=R,player=player,input=input,street=street,car=function() return v end}) end) if not ok then warn("[NYD] prompts: "..tostring(err)) end end
+-- R52: city life (module Life): the map, stolen cars, races, speed cameras, parachute, fishing.
+function G.homeCar()
+    index=G.homeIndex or 1
+    if Motors[index].hidden or not Motors[index].owned then index=1 end
+    paint=Motors[index].color or 1
+    if G.estate then paint,G.rims=G.estate.look(Motors[index].id) end
+end
+function G.leaveStolen()
+    if G.life and G.life.hot then G.lifeNet:FireServer("ditch") end
+    if Motors[index].hidden then G.homeCar() end
+end
+G.placeExit()
+task.spawn(function()
+    local remote=root:WaitForChild("LifeNet",40)
+    if not remote then warn("[NYD] city life: no connection") return end
+    G.lifeNet=remote
+    module("Life").client({rivals=module("Rivals"),lane=module("Chase").lane,G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,flow=flow,mix=mix,net=remote,character=character,
+        state=function() return v,spec,index,garage,visiting,trial end,
+        begin=function(start,gates)
+            place(start)
+            trial={active=true,race=true,next=1,elapsed=0,gates=gates,start=start,target=1e9,started=false}
+            mark()
+        end,
+        repaint=function()
+            local at={x=v.x,y=v.y,z=v.z,yaw=v.yaw}
+            paint=(tonumber(paint) or 1)%12+1 spawn() place(at) flow.protect=flow.time+1 G.saveLook()
+        end,
+        over=function() trial={active=false,gates={},next=1,elapsed=0} mark() end,
+        home=function()
+            local at={x=v.x,y=v.y,z=v.z,yaw=v.yaw}
+            G.homeCar() spawn() place(at) flow.protect=flow.time+2
+        end})
+end)
+-- R55: reputation, stories, tasks, album: the phone (module Phone).
+task.spawn(function()
+    local remote=root:WaitForChild("CareerNet",40)
+    if not remote then warn("[NYD] career: no connection") return end
+    local ok,err=pcall(function()
+        module("Phone").client({G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,Peds=Peds,flow=flow,mix=mix,net=remote,character=character,palette=palette,
+            now=function() return now end,state=function() return garage,visiting end})
+    end)
+    if not ok then warn("[NYD] phone: "..tostring(err)) end
+end)
+-- R53: the game starts at home, on foot. The first picture is built around the house; the car waits in the car park.
+garage=false
+ui:showMenu(false)
+do local d=R.flats[1].door.Position place({x=d.X,y=0,z=d.Z-24,yaw=math.pi/2}) end
+spawn()
+ready=true
+G.stow()
+render(1/12)
+run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,render)
+function G.saveLook() if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
+player:GetAttributeChangedSignal("NoCar"):Connect(function() if player:GetAttribute("NoCar") and not garage then G.stow() end end)
+task.spawn(function()
+    local remote=root:WaitForChild("EstateNet",40)
+    local ok,err=pcall(function()
+        if not remote then error("no connection") end
+        module("Estate").client({G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,flow=flow,net=remote,palette=palette,character=character,
+            car=function() return v end,now=function() return now end,
+            studio=function(i) index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh() end,
+            options=function()
+                local function flip(name,on,off,get,act) return {text=function() return name.."   "..(get() and on or off) end,act=act} end
+                local list={
+                    {text=function() return "ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]..(G.automatic and "  (АВТО)" or "") end,act=function() G.automatic=false G.quality=G.quality%4+1 flow.quality=G.quality save() spawn() if G.limbo then G.stow() end prefs() end},
+                    flip("АВТОГРАФИКА","ВКЛ","ВЫКЛ",function() return G.automatic end,function() G.automatic=not G.automatic save() end),
+                    flip("ЭФФЕКТЫ","ВКЛ","ВЫКЛ",function() return G.effects end,function() G.effects=not G.effects save() prefs() end),
+{text=function() return "ДВИЖЕНИЕ КАМЕРЫ   "..motion.names[G.motion] end,act=function() G.motion=(G.motion+1)%3 G.shake=G.motion>0 save() end},
+                    flip("ЗВУК","ВКЛ","ВЫКЛ",function() return not mix.muted end,function() mix.muted=not mix.muted end),
+                    flip("ТРАФИК","ВКЛ","ВЫКЛ",function() return flow.enabled end,function() flow.enabled=not flow.enabled end),
+                    {text=function() return ({"КАМЕРА   СПОРТ","КАМЕРА   СТАНДАРТ","КАМЕРА   ОБЗОР"})[G.distance] end,act=function() G.distance=G.distance%3+1 save() end},
+                    {text=function() return "РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2] end,act=function() flow.sense=(flow.sense or 2)%3+1 end},
+                    {text=function() return "ПРОРИСОВКА   "..G.range.." / 5" end,act=function() G.range=G.range%5+1 save() end},
+                    {text=function() return "ДЕТАЛИЗАЦИЯ   "..G.density.." / 5" end,act=function() G.density=G.density%5+1 save() end},
+                    flip("КУЗОВ","МЯГКИЙ","ЖЁСТКИЙ",function() return G.softBody~=false end,function() G.softBody=G.softBody==false save() spawn() if G.limbo then G.stow() end end),
+                    {text=function() return "FPS НА ЭКРАНЕ" end,act=function() ui:meter() end},
+                }
+                for _,o in ipairs(arms.options()) do list[#list+1]=o end
+                return list
+            end})
+        G.estateNet=remote
+        remote:FireServer("ready")
+    end)
+    task.spawn(function()
+        local rn=root:WaitForChild("RadioNet",40)
+        if rn then module("Radio").client({G=G,ui=ui,player=player,net=rn,now=function() return now end,state=function() return garage,visiting end}) end
+    end)
+    if not ok then warn("[NYD] homes: "..tostring(err)) end
+    local t0=os.clock()
+    repeat task.wait(.1) until street.on or os.clock()-t0>(ok and 22 or 1)
+    if not street.on and G.limbo then toGarage() end -- the server did not answer: the old start from the studio
+    ui:progress(1)
+    if street.on and not (G.career and G.career.guiding()) then
+        for _,tip in ipairs({{1,"ДОБРО ПОЖАЛОВАТЬ ДОМОЙ"},{5,"ЛИФТ ВНИЗ   •   ТАМ ВАШ ПАРКИНГ С МАШИНАМИ"},{40,"КАРТА ГОРОДА — НАЖМИТЕ НА КРУГЛЫЙ РАДАР"}}) do
+            task.wait(tip[1])
+            if street.on then ui:message(tip[2],4.5,now) end
+        end
+    end
+end)
+-- Performance telemetry (R47): once a minute the frame rate (average and the slowest 5%), memory, quality level and
+-- device class go to the server's log, so weak phones can be tuned from real numbers. No personal data.
+task.spawn(function()
+    local frames={}
+    local conn=run.RenderStepped:Connect(function(dt) frames[#frames+1]=dt end)
+    while true do
+        task.wait(60)
+        local n=#frames
+        if n>30 then
+            local sum=0 for _,d in ipairs(frames) do sum+=d end
+            table.sort(frames)
+            local slow=frames[math.max(1,math.floor(n*.95))]
+            local mem=0 pcall(function() mem=game:GetService("Stats"):GetTotalMemoryUsageMb() end)
+            local cam=workspace.CurrentCamera
+            pcall(function()
+                channel:FireServer("perf",{fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
+                    q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
+                    foot=player:GetAttribute("OnFoot")==true})
+            end)
+        end
+        frames={}
+    end
+end)
+-- Skyline at night: red aviation lights blink slowly on top of the tall towers.
+task.spawn(function()
+    local ok,NY=pcall(module,"Midtown")
+    local lots=ok and NY and NY.patrolLots or {}
+    local folder=G.group(workspace,"NYDBeacons")
+    local lamps={}
+    for _,lot in ipairs(lots) do
+        local x,z,angle,w,d,h=table.unpack(lot)
+        if h and d and h>=150 then
+            local b=Instance.new("Part") b.Name="Beacon" b.Shape=Enum.PartType.Ball b.Size=Vector3.new(1.6,1.6,1.6)
+            b.Material=Enum.Material.Neon b.Color=Color3.fromRGB(255,36,28) b.Anchored=true b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
+            b.CFrame=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,angle*math.pi/2,0)*CFrame.new(0,h+1.6,d/2)
+            b.Transparency=1 b.Parent=folder
+            lamps[#lamps+1]={p=b,phase=((x*7+z*3)%100)/100}
+        end
+    end
+    while folder.Parent do
+        local on=G.night and G.night.on
+        local t=os.clock()
+        for _,l in ipairs(lamps) do
+            local lit=on and ((t*.6+l.phase)%1)<.4
+            l.p.Transparency=lit and 0 or 1
+        end
+        task.wait(.15)
+    end
+end)
+print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")

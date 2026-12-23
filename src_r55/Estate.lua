@@ -1,0 +1,1340 @@
+-- R53 (Claude): homes and dealers. A player starts in his flat, takes the lift down to an underground car park where his own
+-- cars stand on their places, picks one and drives out. Cars are bought in three separate dealerships in the city.
+-- Shared data, the server part (rooms, portals, halls, who may go where) and the client part (the cars on show, the way
+-- in and out, settings).
+local Estate={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi=math.pi
+local M=Enum.Material
+local Villa=require(script.Parent:WaitForChild("Villa"))
+Estate.Villa=Villa
+local Water=require(script.Parent:WaitForChild("Water"))
+Estate.Water=Water
+local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
+Estate.hex=hex
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7}
+Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
+local W,D=156,76 -- car park, studs
+Estate.size={W=W,D=D}
+function Estate.gate(f) return f.gate or f.door*C(-27,0,0) end
+function Estate.room(f) local p=f.mid.Position return C(p.X,-48,p.Z)*f.mid.Rotation end
+-- The place in the street in front of the car park gate, in the lane next to the house, facing the way the traffic goes.
+function Estate.curb(R,gate)
+    local g=(gate*C(0,0,-12)).Position
+    local e,_,t=R.near(g.X,g.Z)
+    local cx,cz=e and e.a.x+e.dx*t or 0,e and e.a.z+e.dz*t or 0
+    if not e or math.abs(cx-g.X)+math.abs(cz-g.Z)>45 then -- a tower in the middle of its block: straight out of the gate
+        local look=gate.LookVector
+        local p=gate.Position+look*14
+        return V(p.X,0,p.Z),math.atan2(look.X,-look.Z)
+    end
+    local side=(g.X-cx)*-e.dz+(g.Z-cz)*e.dx
+    local dir=side>=0 and 1 or -1
+    local o=((e.curb or e.w)-5.4)*dir
+    return V(cx-e.dz*o,0,cz+e.dx*o),math.atan2(e.dx*dir,-e.dz*dir)
+end
+-- Sixteen places in two rows, the first ones next to the lift. Cars look at the aisle.
+function Estate.bay(k)
+    local col=math.floor((k-1)/2)
+    local far=k%2==0
+    return C(-41+col*14.4,0,far and -25 or 25)*A(0,far and pi or 0,0)
+end
+Estate.HALL={W=142,D=92,H=20}
+function Estate.frame(R,d)
+    local g=R.greens[d.lot]
+    return C(R.origin+(g[1]+g[3])/2,.16,(g[2]+g[4])/2)*A(0,pi/2,0)*C(0,0,18) -- the front looks at the avenue in the west
+end
+function Estate.dealerCurb(R,d) return Estate.curb(R,Estate.frame(R,d)*C(0,0,-112)) end
+Estate.stands={{-19,-20},{19,-20},{-52,-20},{52,-20},{-19,17},{19,17},{-52,17},{52,17}}
+function Estate.stock(Motors,class)
+    local list={}
+    for i,s in ipairs(Motors) do if not s.hidden and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
+    table.sort(list,function(a,b) return Motors[a].price<Motors[b].price end)
+    return list
+end
+function Estate.money(n) return n and n>0 and "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") or "БЕСПЛАТНО" end
+local money=Estate.money
+
+-- ===================================================================== building kit (server)
+local up=A(0,0,pi/2)
+local function tools(model)
+    local T={model=model}
+    function T.part(cf,x,y,z,color,mat,o)
+        local p=Instance.new(o and o.class or "Part")
+        p.Anchored=true p.CanTouch=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+        p.Size=V(x,y,z) p.CFrame=cf p.Color=hex(color) p.Material=mat or M.SmoothPlastic
+        if o then
+            if o.shape then p.Shape=o.shape end
+            if o.alpha then p.Transparency=o.alpha end
+            if o.ghost then p.CanCollide=false p.CanQuery=false end
+            if o.refl then p.Reflectance=o.refl end
+            if o.soft then p.CastShadow=false end
+            if o.name then p.Name=o.name end
+        end
+        p.Parent=o and o.parent or model
+        return p
+    end
+    local function with(o,k,v) local n=o and table.clone(o) or {} n[k]=v return n end
+    function T.disc(cf,h,d,color,mat,o) return T.part(cf*up,h,d,d,color,mat,with(o,"shape",Enum.PartType.Cylinder)) end
+    function T.ball(cf,d,color,mat,o) return T.part(cf,d,d,d,color,mat,with(o,"shape",Enum.PartType.Ball)) end
+    -- glowing strip: thin, throws no shadow, nobody bumps into it
+    function T.glow(cf,x,y,z,color,o) local n=o and table.clone(o) or {} n.ghost=true n.soft=true return T.part(cf,x,y,z,color,M.Neon,n) end
+    function T.point(p,color,range,bright) local l=Instance.new("PointLight") l.Color=hex(color) l.Range=range l.Brightness=bright l.Shadows=false l.Parent=p return l end
+    function T.face(p,face,color,range,bright,angle) local l=Instance.new("SurfaceLight") l.Face=face l.Color=hex(color) l.Range=range l.Brightness=bright l.Angle=angle or 120 l.Shadows=false l.Parent=p return l end
+    -- burns only from dusk to dawn: the player's device switches everything with this tag (module Prompts)
+    function T.night(p,color) p:SetAttribute("Night",hex(color or 0)==hex(0) and 0 or color) if p:IsA("Light") then p.Enabled=false else p.Material=M.SmoothPlastic end game:GetService("CollectionService"):AddTag(p,"NYDNight") return p end
+    function T.sign(p,face,text,color,font,bright)
+        local g=Instance.new("SurfaceGui") g.Face=face g.LightInfluence=0 g.Brightness=bright or 1.7
+        g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=36
+        local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextScaled=true
+        t.Font=font or Enum.Font.GothamBlack t.Text=text t.TextColor3=hex(color) t.Parent=g
+        g.Parent=p
+        return t
+    end
+    function T.prompt(p,action,object,o)
+        local pr=Instance.new("ProximityPrompt") pr.ActionText=action pr.ObjectText=object or "" pr.HoldDuration=o and o.hold or .25
+        pr.Style=Enum.ProximityPromptStyle.Custom pr.MaxActivationDistance=math.min(o and o.dist or 7,7) pr.RequiresLineOfSight=false
+        if o and o.key then pr.KeyboardKeyCode=o.key end
+        if o and o.offset then pr.UIOffset=o.offset end
+        pr.Parent=p
+        return pr
+    end
+    -- everything that shines outside of a house, only after dark (see T.night): the same tools with other lamps
+    function T.outside()
+        local O=setmetatable({},{__index=T})
+        function O.glow(cf,x,y,z,color,o) return T.night(T.glow(cf,x,y,z,color,o),color) end
+        function O.point(p,color,range,bright) return T.night(T.point(p,color,range*.8,bright*.7)) end
+        function O.face(p,face,color,range,bright,angle) return T.night(T.face(p,face,color,range*.8,bright*.6,angle)) end
+        return O
+    end
+    -- ---------- pieces used in several places
+    local GOLD=0xD6A84A
+    function T.chandelier(cf,r,rows,metal)
+        metal=metal or GOLD
+        T.part(cf*C(0,1.6,0),.12,3.2,.12,metal,M.Metal,{ghost=true})
+        T.disc(cf*C(0,3.1,0),.25,1.6,metal,M.Metal,{ghost=true})
+        T.ball(cf,.9,metal,M.Metal,{ghost=true})
+        for k=1,rows or 2 do
+            local rr,y=r*(1-(k-1)*.36),(k-1)*1.1-.5
+            local n=k==1 and 12 or 8
+            for i=1,n do
+                local a=i/n*2*pi
+                local q=cf*A(0,a,0)
+                T.part(q*C(0,y,-rr/2)*A(.12,0,0),.08,.08,rr,metal,M.Metal,{ghost=true,soft=true})
+                T.part(q*C(0,y+.35,-rr),.16,.5,.16,0xFFF6E4,M.SmoothPlastic,{ghost=true,soft=true})
+                T.ball(q*C(0,y+.75,-rr),.36,0xFFE2B0,M.Neon,{ghost=true,soft=true})
+                T.ball(q*C(0,y-.45,-rr),.3,0xE8F4FF,M.Glass,{ghost=true,soft=true,alpha=.25,refl=.3})
+                T.ball(q*C(0,y-.5,-rr*.62),.24,0xE8F4FF,M.Glass,{ghost=true,soft=true,alpha=.25,refl=.3})
+            end
+        end
+        local core=T.ball(cf*C(0,-.9,0),.7,0xFFE9C4,M.Neon,{ghost=true,soft=true})
+        T.point(core,0xFFDDAA,r*6+14,1.5)
+        return core
+    end
+    function T.column(cf,h,d,shaft,mat,metal)
+        T.part(cf*C(0,.4,0),d*1.5,.8,d*1.5,metal or shaft,metal and M.Metal or mat)
+        T.disc(cf*C(0,h/2,0),h-1.6,d,shaft,mat,{refl=.04})
+        T.disc(cf*C(0,1,0),.4,d*1.22,metal or shaft,metal and M.Metal or mat,{ghost=true})
+        T.disc(cf*C(0,h-1,0),.5,d*1.25,metal or shaft,metal and M.Metal or mat,{ghost=true})
+        T.part(cf*C(0,h-.4,0),d*1.5,.8,d*1.5,metal or shaft,metal and M.Metal or mat,{ghost=true})
+    end
+    function T.bush(cf,s,pot) -- topiary ball in a planter
+        T.part(cf*C(0,1.1*s,0),2.3*s,2.2*s,2.3*s,pot or 0x22262C,M.Concrete)
+        T.disc(cf*C(0,2.7*s,0),1.4*s,.35*s,0x5B4030,M.Wood,{ghost=true})
+        T.ball(cf*C(0,4.3*s,0),3*s,0x3F6B38,M.LeafyGrass,{ghost=true})
+        T.ball(cf*C(0,6.3*s,0),2*s,0x4B7A41,M.LeafyGrass,{ghost=true})
+    end
+    function T.sofa(cf,w,color,mat)
+        T.part(cf*C(0,.9,0),w,1.5,3.6,color,mat or M.Fabric)
+        T.part(cf*C(0,2.4,1.5),w,2.6,1,color,mat or M.Fabric)
+        for _,x in ipairs({-1,1}) do T.part(cf*C(x*(w/2-.4),1.8,0),.9,1.6,3.6,color,mat or M.Fabric) end
+        T.part(cf*C(0,.15,0),w-1,.3,2.8,0x1A1A1C,M.Metal)
+    end
+    return T
+end
+Estate.tools=tools
+
+-- ===================================================================== the car parks
+local PARK={
+    {floor={0x5E6064,M.Concrete,0},wall={0x9A9994,M.Concrete},ceil={0x7C7D7E,M.Concrete},accent=0xFFC428,light=0xE6EEFF,rise=0,H=14,name="ПАРКИНГ"},
+    {floor={0x3F454C,M.SmoothPlastic,.12},wall={0x8A4634,M.Brick},ceil={0x2C2E32,M.Metal},accent=0xFF7A32,light=0xFFF0DC,rise=.15,H=14,name="LOFT GARAGE"},
+    {floor={0x22262D,M.SmoothPlastic,.18},wall={0x2D323A,M.Slate},ceil={0x1A1C21,M.SmoothPlastic},accent=0x38C8FF,light=0xE4F2FF,rise=.45,H=15,name="SKYLINE GARAGE"},
+    {floor={0xE4DFD6,M.Marble,.1},wall={0xC9B79A,M.Limestone},ceil={0xF2EEE8,M.SmoothPlastic},accent=0xFFD9A0,light=0xFFF3DF,rise=.5,H=16,name="PRIVATE COLLECTION"},
+    {floor={0x15151A,M.Marble,.16},wall={0x1E1C20,M.Marble},ceil={0x141316,M.SmoothPlastic},accent=0xE2B04A,light=0xFFE6BE,rise=.6,H=18,name="GRAND GARAGE"},
+    {floor={0xF1EDE4,M.Marble,.14},wall={0x121216,M.Marble},ceil={0x17151A,M.SmoothPlastic},accent=0xFFC95A,light=0xFFEBC8,rise=.7,H=20,name="THE GOLD COLLECTION"},
+    {floor={0xDDE1E4,M.SmoothPlastic,.16},wall={0xEEF1F2,M.Concrete},ceil={0x20262C,M.SmoothPlastic},accent=0x4FE0E8,light=0xF2FAFF,rise=.45,H=17,name="OCEAN GARAGE"},
+}
+Estate.PARK=PARK
+local GOLD=0xD9A93F
+local function buildParking(f,tier)
+    local S=PARK[tier]
+    local H=S.H
+    local ocean=tier==7
+    if ocean then tier=3 end -- the same bones as the Skyline garage, other colours, and the sea behind glass
+    local model=Instance.new("Model") model.Name="NYDParking_"..f.id
+    local T=tools(model)
+    local part,glow=T.part,T.glow
+    local base=Estate.room(f)
+    local function at(x,y,z) return base*C(x,y,z) end
+    local L=W/2
+    -- shell
+    part(at(0,-.5,0),W,1,D,S.floor[1],S.floor[2],{refl=S.floor[3],name="Floor"})
+    part(at(0,H+.5,0),W+2,1,D+2,S.ceil[1],S.ceil[2])
+    for _,q in ipairs({-1,1}) do
+        part(at(0,H/2,q*(D/2+.5)),W+2,H,1,S.wall[1],S.wall[2])
+        part(at(q*(L+.5),H/2,0),1,H,D,S.wall[1],S.wall[2])
+    end
+    local gold=tier>=5 and GOLD or nil
+    -- the way out: a wide shutter with an arrow, at the far end
+    local gate=at(L-.4,0,0)*A(0,pi/2,0)
+    part(gate*C(0,5.6,0),19,11.2,.5,tier>=4 and 0x201D1A or 0x33373D,M.Metal)
+    for k=0,8 do part(gate*C(0,.9+k*1.12,-.35),16.4,.9,.2,tier>=5 and 0x8D7440 or 0x5B626B,M.Metal,{ghost=true}) end
+    local out=part(gate*C(0,12.1,-.4),14,1.5,.3,0x0E1210,M.Metal,{ghost=true})
+    T.sign(out,Enum.NormalId.Front,"ВЫЕЗД  В  ГОРОД",0x6BFF9E)
+    glow(gate*C(0,11.15,-.45),16.6,.16,.16,0x44FF88)
+    for k=0,3 do
+        local arrow=part(at(L-14-k*9,.02,0),3.2,.05,.7,tier>=4 and (gold or 0xC9A66A) or 0xF2F2EE,M.SmoothPlastic,{ghost=true,soft=true})
+        for _,q in ipairs({-1,1}) do part(arrow.CFrame*C(1.2,0,q*.7)*A(0,q*pi/4,0),2.2,.05,.6,arrow.Color,M.SmoothPlastic,{ghost=true,soft=true}) end
+    end
+    -- the lift, in the west wall
+    local lift=at(-L+.4,0,0)*A(0,-pi/2,0)
+    part(lift*C(0,5.6,0),11,11.2,.6,tier>=5 and 0x2A2420 or tier>=3 and 0x23272E or 0x6E737A,tier>=5 and M.Marble or M.Metal)
+    local doors
+    for _,q in ipairs({-1,1}) do
+        local d=part(lift*C(q*1.9,4.5,-.4),3.7,9,.25,tier>=5 and 0xE0B455 or 0xC3C9CF,M.Metal,{refl=.2})
+        doors=doors or d
+    end
+    part(lift*C(0,4.5,-.55),.1,9,.1,0x30343A,M.Metal,{ghost=true})
+    glow(lift*C(0,9.4,-.45),8,.18,.2,S.accent)
+    local tag=part(lift*C(0,10.3,-.4),7,1.1,.2,0x101317,M.Metal,{ghost=true})
+    T.sign(tag,Enum.NormalId.Front,"ЛИФТ",0xFFFFFF)
+    local call=part(lift*C(4.6,4,-.4),.7,1.4,.2,0x15181C,M.Metal,{ghost=true}) glow(call.CFrame*C(0,.2,-.12),.35,.35,.06,S.accent)
+    local toFlat=T.prompt(doors,ocean and "Подняться в дом" or "Подняться в квартиру",f.title,{key=Enum.KeyCode.E,dist=10})
+    local toStreet=T.prompt(call,"Выйти пешком на улицу","Лифт  •  1 этаж",{key=Enum.KeyCode.F,dist=10,offset=Vector2.new(0,76)})
+    -- name of the place over the lift
+    local name=part(at(-L+.2,H-2.1,0)*A(0,-pi/2,0),34,2.2,.2,S.wall[1],S.wall[2],{ghost=true,alpha=1})
+    T.sign(name,Enum.NormalId.Front,S.name,S.accent,tier>=4 and Enum.Font.Bodoni or Enum.Font.GothamBlack,2)
+    -- places
+    for k=1,16 do
+        local b=base*Estate.bay(k)
+        local n=string.format("%02d",k)
+        if tier==1 then
+            for _,q in ipairs({-1,1}) do part(b*C(q*6.6,.02,0),.35,.05,21,0xF2F2EE,M.SmoothPlastic,{ghost=true,soft=true}) end
+            part(b*C(0,.02,10.4),13,.05,.35,0xF2F2EE,M.SmoothPlastic,{ghost=true,soft=true})
+            part(b*C(0,.35,8.8),7.4,.6,.7,0xE8B820,M.Concrete)
+        elseif tier==2 then
+            part(b*C(0,.07,0),12.6,.15,21,0x2B2F35,M.SmoothPlastic,{refl=.1,soft=true})
+            for _,q in ipairs({-1,1}) do glow(b*C(q*6.35,.1,0),.14,.12,21,S.accent) end
+        elseif tier==3 then
+            part(b*C(0,.24,0),12,.45,20,0x15181D,M.SmoothPlastic,{refl=.2})
+            glow(b*C(0,.08,0),12.4,.12,20.4,S.accent)
+        elseif tier==4 then
+            part(b*C(0,.27,0),12,.5,20,0xFAF8F4,M.Marble,{refl=.12})
+            glow(b*C(0,.08,0),12.5,.12,20.5,0xFFE2B4)
+        else
+            part(b*C(0,.32,0),12,S.rise-.02,20,tier==5 and 0x0D0D10 or 0x18161A,M.Marble,{refl=.2})
+            for _,q in ipairs({-1,1}) do
+                part(b*C(q*6.05,.32,0),.18,S.rise+.04,20.3,GOLD,M.Metal,{refl=.25,ghost=true})
+                part(b*C(0,.32,q*10.05),12.3,S.rise+.04,.18,GOLD,M.Metal,{refl=.25,ghost=true})
+            end
+            glow(b*C(0,.05,0),12.9,.08,20.9,S.accent)
+        end
+        -- number on the wall behind the car
+        local plate=part(b*C(0,tier>=3 and 8.6 or 6.6,12.75),tier>=3 and 3 or 2.6,2,.2,tier==1 and 0xE8B820 or 0x14171B,M.Metal,{ghost=true})
+        T.sign(plate,Enum.NormalId.Front,n,tier==1 and 0x202020 or S.accent)
+        -- a lamp over every place, a light source over every second one
+        local y=H-(tier>=4 and 1.2 or .4)
+        if tier==1 then
+            part(b*C(0,y,0),1.4,.5,9,0xB9BDC2,M.Metal,{ghost=true})
+            local tube=glow(b*C(0,y-.3,0),.9,.16,8.6,S.light)
+            if k%4<2 then T.face(tube,Enum.NormalId.Bottom,S.light,24,1.7) end
+        elseif tier==2 then
+            for j=0,5 do -- hexagons of light
+                local a=j*pi/3
+                glow(b*C(math.sin(a)*3.1,y,math.cos(a)*3.1-1)*A(0,a,0),3.5,.16,.22,j%2==0 and S.light or 0xFFD9B0)
+            end
+            local core=part(b*C(0,y,-1),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true})
+            if k%4<2 then T.point(core,S.light,28,({1.6,1.6,1.9,1.25,1.9,1.6})[tier]) end
+        else
+            for _,q in ipairs({-1,1}) do glow(b*C(q*4.4,y,0),.22,.16,18,S.light) end
+            for _,q in ipairs({-1,1}) do glow(b*C(0,y,q*9),9,.16,.22,S.light) end
+            local core=part(b*C(0,y,0),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true})
+            if k%4<2 then T.point(core,S.light,30,({1.6,1.6,1.9,1.25,1.9,1.6})[tier]) end
+        end
+    end
+    -- columns between the places
+    for c=0,8,2 do
+        for _,q in ipairs({-1,1}) do
+            local x=-48.2+c*14.4
+            if x<L-6 then
+                local cf=at(x,0,q*13.4)
+                if tier<=2 then
+                    part(cf*C(0,H/2,0),2,H,2,tier==1 and 0xA9A8A2 or 0x33363B,tier==1 and M.Concrete or M.Metal)
+                    for j=0,3 do part(cf*C(0,.6+j*1.1,0),2.08,.56,2.08,j%2==0 and 0x1C1C1C or (tier==1 and 0xE8B820 or S.accent),M.SmoothPlastic,{ghost=true}) end
+                elseif tier==3 then
+                    part(cf*C(0,H/2,0),1.6,H,1.6,0x15181D,M.Metal) glow(cf*C(0,H/2,-q*.86),.18,H-2,.1,S.accent)
+                elseif tier==4 then T.column(cf,H,1.9,0xF4F0EA,M.Marble,0xBFA173)
+                else T.column(cf,H,2.2,tier==5 and 0x101014 or 0xF4F1EA,M.Marble,GOLD) end
+            end
+        end
+    end
+    -- what makes each of them its own place
+    if tier==1 then
+        for _,q in ipairs({-1,1}) do
+            part(at(0,H-1.1,q*16),W-4,.7,.7,0xB23A2C,M.Metal,{ghost=true}) part(at(0,H-1.5,q*18),W-4,.45,.45,0x8A9098,M.Metal,{ghost=true})
+        end
+        for x=-60,60,20 do part(at(x,H-.6,0),1.6,1.2,D,0x86878A,M.Concrete,{ghost=true}) end
+        local rack=at(-L+4,0,28)*A(0,-pi/2,0)
+        part(rack*C(0,3.4,-.2),9,.3,2,0x3A6EA5,M.Metal) part(rack*C(0,6,-.2),9,.3,2,0x3A6EA5,M.Metal) part(rack*C(0,.9,-.2),9,.3,2,0x3A6EA5,M.Metal)
+        for i=-1,1 do for y=0,1 do T.disc(rack*C(i*2.9,4.5+y*2.6,-.2)*A(pi/2,0,0),1,2.4,0x17181A,M.Rubber or M.SmoothPlastic,{ghost=true}) end end
+        for i=0,2 do T.disc(at(-L+4,.5+i,-30),.96,2.9,0x17181A,M.SmoothPlastic) end
+        part(at(-L+3.4,1.8,-22),3,3.6,5,0xC23A2E,M.Metal) for i=0,3 do part(at(-L+4.95,.7+i*.8,-22),.1,.6,4.4,0x8E2A22,M.Metal,{ghost=true}) end
+        T.disc(at(-L+3,1.6,20),3.2,2.2,0x2E6B8C,M.Metal)
+    elseif tier==2 then
+        for x=-60,60,20 do part(at(x,H-.7,0),1,1.4,D,0x1E2024,M.Metal,{ghost=true}) end
+        local neon=part(at(-L+.35,6.5,-24)*A(0,-pi/2,0),16,4,.2,0x15171B,M.Metal,{ghost=true})
+        T.sign(neon,Enum.NormalId.Front,"ALL NIGHT",0xFF5E3A,Enum.Font.PermanentMarker,2.4) T.face(neon,Enum.NormalId.Front,0xFF5E3A,14,1.2)
+        T.sofa(at(-L+9,0,24)*A(0,pi,0),9,0x5A3A28,M.Leather)
+        part(at(-L+9,.9,19.2),5,.25,2.6,0x6B4A32,M.WoodPlanks) part(at(-L+9,.4,19.2),4,.7,.3,0x202226,M.Metal)
+        part(at(-L+3,1.8,-22),3,3.6,9,0x23262B,M.Metal) part(at(-L+3,3.7,-22),3.3,.25,9.4,0x8A6242,M.WoodPlanks)
+        T.disc(at(-L+4,1.6,31),3.2,2.2,0xC4562E,M.Metal) T.disc(at(-L+6.6,1.6,33),3.2,2.2,0x2F3A44,M.Metal)
+    else
+        -- slats or panels on the long walls, a cove of light under the ceiling
+        for _,q in ipairs({-1,1}) do
+            glow(at(0,H-.9,q*(D/2-.35)),W-3,.22,.22,S.accent)
+            glow(at(0,.35,q*(D/2-.25)),W-3,.16,.16,S.accent)
+            for x=-L+6,L-6,tier==4 and 3 or 14 do
+                if tier==4 then part(at(x,H/2-.5,q*(D/2-.2)),.7,H-2.4,.35,0x8B6242,M.Wood,{ghost=true})
+                elseif tier==3 then part(at(x,H/2,q*(D/2-.2)),.3,H-2,.3,0x3E4650,M.Metal,{ghost=true})
+                else
+                    part(at(x,H/2,q*(D/2-.15)),.35,H-1.6,.3,GOLD,M.Metal,{ghost=true,refl=.2})
+                    if tier==6 then for j=-1,1 do part(at(x+7,H/2+j*4.4,q*(D/2-.12)),9,.18,.2,GOLD,M.Metal,{ghost=true,refl=.2}) end end
+                end
+            end
+        end
+        -- a corner to sit in, by the lift
+        local rug=part(at(-L+12,.05,26),16,.1,14,tier==3 and 0x3B4450 or tier==4 and 0xCDBfA6 or 0x4A1220,M.Carpet,{soft=true,ghost=true})
+        local seat=tier==3 and 0x55606C or tier==4 and 0xEDE6DA or tier==5 and 0x0F4A3C or 0xF4EFE6
+        T.sofa(at(-L+12,0,31)*A(0,0,0),11,seat,tier>=5 and M.Fabric or M.Leather)
+        T.sofa(at(-L+5.4,0,25)*A(0,-pi/2,0),7,seat,tier>=5 and M.Fabric or M.Leather)
+        T.disc(at(-L+12.5,.9,25),.25,4.6,tier>=4 and 0xF4F1EA or 0x1A1D22,M.Marble,{refl=.1}) T.disc(at(-L+12.5,.4,25),.8,1.2,gold or 0x7C838B,M.Metal)
+        T.bush(at(-L+20,0,33.5),1,tier>=5 and 0x1A181C or 0x3A3F46) T.bush(at(-L+3.4,0,34),1,tier>=5 and 0x1A181C or 0x3A3F46)
+        -- bar on the other side
+        part(at(-L+4.5,2,-26),3,4,15,tier==4 and 0x8B6242 or 0x17181C,tier==4 and M.Wood or M.Marble) part(at(-L+4.5,4.1,-26),3.6,.3,15.6,tier>=5 and 0xF1EDE4 or 0x26292E,M.Marble,{refl=.12})
+        glow(at(-L+6.1,.5,-26),.1,.16,15,S.accent)
+        part(at(-L+.9,6.4,-26),1.2,7,14,0x201A16,M.Wood)
+        for r=0,2 do
+            glow(at(-L+1.55,3.6+r*2.2,-26),.1,.1,13.4,S.accent)
+            for i=0,9 do T.part(at(-L+1.7,4.45+r*2.2,-31.8+i*1.3)*up,1.3,.44,.44,({0x7A2E22,0x2F6B45,0xC79A3C,0xDDE6EE,0x3A2A5A})[(i*3+r)%5+1],M.Glass,{ghost=true,soft=true,shape=Enum.PartType.Cylinder}) end
+        end
+        for i=-1,1 do T.disc(at(-L+8.6,1.3,-26+i*4.4),2.6,.3,0x7C838B,M.Metal,{ghost=true}) T.disc(at(-L+8.6,2.75,-26+i*4.4),.4,1.9,seat,M.Leather) end
+        if tier>=5 then
+            for _,x in ipairs({-46,-9,28,60}) do T.chandelier(at(x,H-4.4,0),tier==6 and 4.4 or 3.4,tier==6 and 3 or 2) end
+            part(at(0,.03,0),W-4,.06,9,tier==5 and 0x3E0E16 or 0x6B1020,M.Carpet,{ghost=true,soft=true})
+            for _,q in ipairs({-1,1}) do part(at(0,.05,q*4.7),W-4,.08,.35,GOLD,M.Metal,{ghost=true,soft=true,refl=.2}) end
+        end
+        if tier==6 then
+            -- gold coffers in the ceiling and two golden walls at the ends
+            for x=-L+9,L-9,12 do part(at(x,H-.3,0),.5,.6,D,GOLD,M.Metal,{ghost=true,refl=.2}) end
+            for _,z in ipairs({-24,-12,12,24}) do part(at(0,H-.3,z),W,.6,.5,GOLD,M.Metal,{ghost=true,refl=.2}) end
+            for _,q in ipairs({-1,1}) do
+                part(at(-L+.3,H/2,q*13),.4,H-1,10,GOLD,M.Foil,{ghost=true,refl=.15}) part(at(L-.3,H/2,q*17),.4,H-1,12,GOLD,M.Foil,{ghost=true,refl=.15})
+                T.column(at(-L+3,0,q*8),H,2.4,0xF4F1EA,M.Marble,GOLD)
+            end
+        end
+    end
+    if ocean then
+        -- the pool lies over the aisle: a ceiling of water, and two tanks with fish at the far end
+        local w=part(at(4,H-.35,0),118,.5,12,0x39C9DE,M.Glass,{alpha=.35,ghost=true,soft=true}) glow(at(4,H-.1,0),118,.1,12,0x2BB7D0,{alpha=.25})
+        for x=-50,54,13 do part(at(x,H-.7,0),.4,.5,12.6,0x15181C,M.Metal,{ghost=true}) local s=part(at(x+6.5,H-.7,0),.4,.2,.4,0x7FF0FA,M.Neon,{ghost=true,soft=true}) if x%2==0 then T.point(s,0x7FEFFA,24,1.2) end end
+        for _,q in ipairs({-1,1}) do
+            local c=at(L-.2,0,q*24)*A(0,pi/2,0)
+            part(c*C(0,1,-1.6),26,2,3.6,0x15181C,M.Metal) part(c*C(0,H-1.6,-1.6),26,3,3.6,0x15181C,M.Metal)
+            part(c*C(0,H/2,-.1),26,H-4,.2,0x0E6F8C,M.SmoothPlastic,{ghost=true}) local g=part(c*C(0,H/2,-1.7),25.6,H-4.2,3,0x3FCBE0,M.Glass,{alpha=.55,soft=true}) T.face(g,Enum.NormalId.Front,0x5FE6F5,22,1.8)
+            part(c*C(0,2.3,-1.6),25,.7,2.6,0xE8D3A2,M.Sand,{ghost=true})
+            for i=0,7 do T.ball(c*C(-11+i*3.2,2.9+(i%3)*.4,-1.4),1.4+(i*7%5)*.3,({0xE8705A,0xF0B84A,0xB85FC0,0xFF8FA8})[i%4+1],M.Pebble,{ghost=true,soft=true}) end
+            for i=0,10 do local f_=c*C(-11+(i*5.3)%22,4+(i*3.7)%(H-8),-1.2-(i%3)*.5) T.part(f_,1.5,.9,.3,({0xFFA531,0x3E7BFF,0xFFE04A,0xFF5E7A,0xF4F4F4})[i%5+1],M.SmoothPlastic,{shape=Enum.PartType.Ball,ghost=true,soft=true}) part(f_*C(i%2==0 and .85 or -.85,0,0)*A(0,0,pi/4),.5,.5,.12,({0xFFA531,0x3E7BFF,0xFFE04A,0xFF5E7A,0xF4F4F4})[i%5+1],M.SmoothPlastic,{ghost=true,soft=true}) end
+            for i=0,1 do local b=part(c*C(-6+i*12,2.7,-1.4),.6,.2,.6,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true}) local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/sparkles_main.dds" e.Rate=7 e.Lifetime=NumberRange.new(1.8,2.3) e.Speed=NumberRange.new(3.5,4.5) e.SpreadAngle=Vector2.new(3,3) e.Size=NumberSequence.new(.22,.4) e.Transparency=NumberSequence.new(.3) e.Color=ColorSequence.new(Color3.fromRGB(215,250,255)) e.Parent=b end
+        end
+    end
+    model:SetAttribute("Flat",f.id)
+    model.Parent=workspace
+    return {model=model,toFlat=toFlat,toStreet=toStreet,lift=lift,base=base}
+end
+
+-- ===================================================================== street doors
+-- Every house gets its own entrance: from a plain lit canopy to a marble portal with gold, and a gate of the car park beside it.
+local PORTAL={
+    {w=13,h=12.5,frame={0x3B3F45,M.Metal},trim=0x9AA2AA,door={0x2A2E33,0xFFE2B8},cloth=0x1F4A40,text=0xFFE2AE},
+    {w=15,h=13,frame={0x7A3F2F,M.Brick},trim=0x1C1E22,door={0x1C1E22,0xFFD6A0},cloth=0x23262C,text=0xFFA35A},
+    {w=18,h=14.5,frame={0x24282F,M.Slate},trim=0x58CCF6,door={0x15181D,0xCFEFFF},cloth=0x15181D,text=0xD8F3FF},
+    {w=22,h=16,frame={0xD8C6A6,M.Limestone},trim=0xBF9A5E,door={0x5A3F28,0xFFE6BE},cloth=0x4A3626,text=0xFFE9C0},
+    {w=24,h=18,frame={0x16161A,M.Marble},trim=GOLD,door={0x1A1712,0xFFDFA6},cloth=0x111114,text=0xFFCF6E},
+    {w=26,h=21,frame={0xF1ECE2,M.Marble},trim=GOLD,door={0x17130E,0xFFE8B8},cloth=0x0F0E11,text=0xFFD470},
+}
+local function buildPortal(f,tier,price)
+    local S=PORTAL[tier]
+    local model=Instance.new("Model") model.Name="NYDPortal_"..f.id
+    local T=tools(model).outside()
+    local part,glow=T.part,T.glow
+    local cf=f.door
+    local function at(x,y,z) return cf*C(x,y,z) end
+    local w,h=S.w,S.h
+    local grand=tier>=4
+    part(at(0,h/2,0),w,h,.7,S.frame[1],S.frame[2])
+    -- doors in the middle: two leaves of glass in metal, warm light behind them
+    local door
+    part(at(0,5.6,-.42),10.2,11.2,.3,S.door[1],M.Metal)
+    T.night(part(at(0,5.2,-.56),8.6,9.8,.08,0x6B5B46,nil,{alpha=.45,ghost=true,soft=true}),0xB98F5C) -- a warm hall behind the glass, no lamp
+    for _,q in ipairs({-1,1}) do
+        local d=part(at(q*2.25,5.1,-.72),4.2,9.8,.22,0xBFD8E6,M.Glass,{alpha=.55,refl=.15}) door=door or d
+        for _,x in ipairs({-2,2}) do part(at(q*2.25+x,5.1,-.76),.32,10,.34,S.trim,M.Metal,{ghost=true}) end
+        for _,y in ipairs({.35,9.9}) do part(at(q*2.25,y,-.76),4.3,.36,.34,S.trim,M.Metal,{ghost=true}) end
+        part(at(q*.62,5,-1.05),.16,3.4,.16,S.trim,M.Metal,{ghost=true,refl=.2})
+    end
+    -- canopy with the name of the house and lamps under it
+    local cw,cd=math.min(w,grand and 18 or 13),grand and 7.4 or 6
+    local cy=grand and 13 or 11.8
+    local roof=part(at(0,cy,-cd/2-.3),cw,.8,cd,S.cloth,grand and M.Metal or M.Fabric)
+    for _,q in ipairs({-1,1}) do part(at(q*(cw/2+.05),cy,-cd/2-.3),.16,1,cd+.2,S.trim,M.Metal,{ghost=true}) end
+    part(at(0,cy-.45,-cd-.32),cw+.2,.16,.2,S.trim,M.Metal,{ghost=true}) glow(at(0,cy-.52,-cd/2-.3),cw-1.4,.1,cd-1.4,S.door[2],{alpha=.15})
+    local front=part(at(0,cy+.95,-cd-.35),cw,1.5,.25,S.cloth,M.Metal,{ghost=true})
+    T.sign(front,Enum.NormalId.Front,f.title,S.text,grand and Enum.Font.Bodoni or Enum.Font.GothamBlack,2)
+    T.face(roof,Enum.NormalId.Bottom,0xFFE2B8,20,grand and 2.4 or 1.7)
+    -- wall lanterns
+    for _,q in ipairs({-1,1}) do
+        local x=q*(w/2-1.3)
+        part(at(x,8,-.7),.8,2.4,.7,S.trim,M.Metal,{ghost=true}) local l=glow(at(x,8,-1.05),.5,1.9,.3,0xFFDFA8)
+        T.point(l,0xFFD9A0,13,1)
+        if tier>=2 then T.bush(at(q*(w/2-1.6),0,-3.4),tier>=4 and .95 or .8,grand and 0x1A1A1E or 0x3A3F46) end
+    end
+    if tier>=3 then
+        local red=tier==3 and 0x1D2A38 or tier==4 and 0x3A2A1E or 0x7A1020
+        part(at(0,.12,-4.6),6.2,.1,8.6,red,M.Carpet,{ghost=true,soft=true})
+        for _,q in ipairs({-1,1}) do part(at(q*3.2,.13,-4.6),.22,.12,8.6,S.trim,M.Metal,{ghost=true,soft=true}) end
+    end
+    if grand then
+        -- posts with ropes, columns, a stepped crown with light washing the stone
+        for _,q in ipairs({-1,1}) do
+            for i=0,2 do
+                local p=at(q*4.3,0,-2.6-i*2.7)
+                T.disc(p*C(0,.12,0),.2,1.2,S.trim,M.Metal,{ghost=true}) T.disc(p*C(0,1.7,0),3.2,.2,S.trim,M.Metal,{ghost=true}) T.ball(p*C(0,3.4,0),.46,S.trim,M.Metal,{ghost=true})
+                if i<2 then part(p*C(0,2.8,-1.35),.18,.18,2.5,0x8A1525,M.Fabric,{ghost=true}) end
+            end
+            T.column(at(q*7.2,0,-1.5),h-1,1.7,tier==5 and 0x101014 or 0xF6F2EA,M.Marble,S.trim)
+        end
+        part(at(0,h+.5,-.5),w+1.6,1.2,2,S.trim,M.Metal,{ghost=true,refl=.12})
+        part(at(0,h+1.6,-.2),w-3,1.2,1.4,S.frame[1],S.frame[2],{ghost=true})
+        glow(at(0,h-.4,-1.2),w-1,.18,.2,0xFFDC9E)
+        local crest=part(at(0,h-2.1,-.55),9,2.4,.25,tier==6 and 0x17130E or S.frame[1],M.Marble,{ghost=true,alpha=tier==4 and 1 or 0})
+        T.sign(crest,Enum.NormalId.Front,"N Y D",S.text,Enum.Font.Bodoni,2)
+    end
+    if tier>=5 then -- deco fins, lit from below
+        for i=1,4 do for _,q in ipairs({-1,1}) do
+            local y=h+7-i*1.5
+            part(at(q*(i*2.6),y/2+h/2+1.4,-.1),.5,y-h+6,.7,S.trim,M.Metal,{ghost=true,refl=.15})
+        end end
+        part(at(0,h+6,-.1),.9,9,.9,S.trim,M.Metal,{ghost=true,refl=.15}) T.night(T.ball(at(0,h+11,-.1),1.7,0xFFE2A6,nil,{ghost=true}),0xFFE2A6)
+        local wash=glow(at(0,h+1.4,-1),w-4,.14,.14,0xFFD890) T.face(wash,Enum.NormalId.Top,0xFFCF80,20,2)
+    end
+    -- a small brass plate at eye level: name and, if it is for sale, the price
+    local brass=part(at(5.55,5.4,-.62),1.5,1.9,.1,0xB08C52,M.Metal,{ghost=true}) local plate=T.sign(brass,Enum.NormalId.Front,f.title..(price>0 and "\n"..money(price) or ""),0x2A2118,Enum.Font.GothamBold) plate.Parent.LightInfluence=1 plate.Parent.Brightness=1 plate.Parent.MaxDistance=60
+    -- gate of the car park
+    local g=Estate.gate(f)
+    part(g*C(0,6.4,0),18,12.8,.6,S.frame[1],S.frame[2])
+    part(g*C(0,5.4,-.36),15,10.8,.2,0x14171A,M.Metal)
+    for k=0,8 do part(g*C(0,.8+k*1.12,-.5),14.2,.9,.16,tier>=5 and 0x8D7440 or 0x59616A,M.Metal,{ghost=true}) end
+    for _,q in ipairs({-1,1}) do
+        for k=0,4 do part(g*C(q*7.5,1+k*2,-.55),.7,1,.24,k%2==0 and 0xFFC428 or 0x181818,M.SmoothPlastic,{ghost=true}) end
+        glow(g*C(q*7.5,11.7,-.7),.7,.5,.4,0xFFE2B4)
+    end
+    local head=part(g*C(0,12.2,-.5),14,1.7,.3,0x0F1418,M.Metal,{ghost=true})
+    T.sign(head,Enum.NormalId.Front,"P   ПАРКИНГ ЖИТЕЛЕЙ",0xFFFFFF)
+    part(g*C(0,.2,-5.4),14,.1,9.6,0x2C2F33,M.Asphalt,{ghost=true,soft=true})
+    for k=-2,2 do part(g*C(k*3,.27,-5.4)*A(0,.5,0),.7,.06,8,0xFFC428,M.SmoothPlastic,{ghost=true,soft=true}) end
+    model.Parent=workspace
+    return {door=door,gate=g}
+end
+
+-- ===================================================================== furniture (one uploaded kit, tools/furnkit.py)
+local KIT_ASSET=136420176257518
+local PIECES={"sofaL","tableW","art1","bed","night","lounge","art2","stool","kitchen","dining","pendant","board","coffee","tv","sofaD","sofaC","armR","tree1","tree2","piano","sculpt","sphere","desk"}
+local kit
+local function loadKit()
+    if kit~=nil then return kit end
+    local model
+    for try=1,4 do
+        local ok,res=pcall(function() return game:GetService("InsertService"):LoadAsset(KIT_ASSET) end)
+        if ok and res then model=res break end
+        task.wait(try*1.5)
+    end
+    kit=false
+    if not model then warn("[NYD] furniture kit did not load") return kit end
+    local ref
+    for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") and d.Name=="REF" then ref=d break end end
+    if not ref then warn("[NYD] furniture kit: no reference") return kit end
+    local k=1/ref.Size.X
+    local out={}
+    for i,name in ipairs(PIECES) do out[name]={at=40*i,parts={}} end
+    for _,d in ipairs(model:GetDescendants()) do
+        local name,_,color=string.match(d.Name,"^F_(%w+)_(%d+)_?(%x*)")
+        if name and d:IsA("MeshPart") and out[name] then
+            local rel=ref.CFrame:ToObjectSpace(d.CFrame)
+            local e={p=d,size=d.Size*k,cf=C(-out[name].at,0,0)*A(0,pi,0)*C(rel.Position*k)*rel.Rotation} -- the import turns the whole kit half round
+            d.Anchored=true d.CanCollide=false d.CanQuery=false d.CanTouch=false
+            if color and #color==6 then d.Color=hex(tonumber(color,16)) end
+            local parts=out[name].parts parts[#parts+1]=e
+        end
+    end
+    for name,piece in pairs(out) do
+        local lo,hi=V(1e6,1e6,1e6),V(-1e6,-1e6,-1e6)
+        for _,e in ipairs(piece.parts) do
+            local r=e.cf.Rotation
+            local h=V(math.abs(r.RightVector.X)*e.size.X+math.abs(r.UpVector.X)*e.size.Y+math.abs(r.LookVector.X)*e.size.Z,
+                math.abs(r.RightVector.Y)*e.size.X+math.abs(r.UpVector.Y)*e.size.Y+math.abs(r.LookVector.Y)*e.size.Z,
+                math.abs(r.RightVector.Z)*e.size.X+math.abs(r.UpVector.Z)*e.size.Y+math.abs(r.LookVector.Z)*e.size.Z)/2
+            local p=e.cf.Position
+            lo=V(math.min(lo.X,p.X-h.X),math.min(lo.Y,p.Y-h.Y),math.min(lo.Z,p.Z-h.Z))
+            hi=V(math.max(hi.X,p.X+h.X),math.max(hi.Y,p.Y+h.Y),math.max(hi.Z,p.Z+h.Z))
+        end
+        piece.lo,piece.hi=lo,hi
+    end
+    kit=out
+    return kit
+end
+-- put(T,name,cf,scale,o): one piece, floor at cf; an invisible box makes it solid. o.free: nothing to bump into
+local function put(T,name,cf,scale,o)
+    local piece=kit and kit[name]
+    if not piece or #piece.parts==0 then return false end
+    scale=scale or 1
+    for _,e in ipairs(piece.parts) do
+        local p=e.p:Clone()
+        p.Size=e.size*scale p.CFrame=cf*C(e.cf.Position*scale)*e.cf.Rotation
+        p.CastShadow=not (o and o.soft)
+        p.Parent=T.model
+    end
+    if not (o and o.free) then
+        local lo,hi=piece.lo*scale,piece.hi*scale
+        local s=hi-lo
+        local q=T.part(cf*C((lo+hi)/2*V(1,0,1)+V(0,math.min(s.Y,o and o.top or 9)/2,0)),s.X*.94,math.min(s.Y,o and o.top or 9),s.Z*.94,0xFFFFFF,nil,{alpha=1,soft=true})
+        q.CanQuery=false
+    end
+    return true
+end
+local function seat(T,cf) local s=T.part(cf,3.4,.3,3,0xFFFFFF,nil,{class="Seat",alpha=1,soft=true}) s.CanCollide=false return s end
+
+-- ===================================================================== flats
+local HOME={
+    {floor={0x9C7A56,M.WoodPlanks,0},wall={0xE8E2D7,M.Plaster},accent={0x9A4F3B,M.Brick},ceil=0xF4F1EC,trim={0x2A2C30,M.Metal},cove=0xFFE2B8,cloth=0x7C8893,rug=0x46525E,mark=0xF1B04A},
+    {floor={0x7A5A42,M.WoodPlanks,.02},wall={0x9A7663,M.Brick},accent={0x8C8B88,M.Concrete},ceil=0x5A5C60,trim={0x1C1E22,M.Metal},cove=0xFFC98A,cloth=0x4B3A32,rug=0x5F5A54,mark=0xFF8A45},
+    {floor={0x4E3B30,M.WoodPlanks,.06},wall={0x626A77,M.Plaster},accent={0x5A3E2C,M.Wood},ceil=0x34383F,trim={0x58CCF6,M.Neon},cove=0x9FDCFF,cloth=0x2A2F37,rug=0x56606C,mark=0x58CCF6},
+    {floor={0xEAE5DC,M.Marble,.1},wall={0xF2EDE4,M.Plaster},accent={0x9B7350,M.Wood},ceil=0xFBF8F3,trim={0xBF9A5E,M.Metal},cove=0xFFE8C6,cloth=0xE6DCCB,rug=0xC9BBA2,mark=0xBF9A5E},
+    {floor={0x232328,M.Marble,.14},wall={0x41444C,M.Marble},accent={0x1A5545,M.Marble},ceil=0x454142,trim={GOLD,M.Metal},cove=0xFFD79A,cloth=0x123F33,rug=0x3A1220,mark=GOLD},
+    {floor={0xF5F1E9,M.Marble,.14},wall={0xF4EFE6,M.Marble},accent={0x17150F,M.Marble},ceil=0xFFFDF8,trim={GOLD,M.Metal},cove=0xFFE3B0,cloth=0xF0E7D6,rug=0xE7DCC6,mark=GOLD},
+}
+local CAR_SPOTS={} -- flat id → places for the owner's cars inside the flat, cars are drawn by his own device
+CAR_SPOTS.hudson={{x=46,z=-4},{x=67,z=-4}}
+CAR_SPOTS.empire={{x=45,z=-7},{x=67,z=-7},{x=56,z=10.2,d=17}}
+CAR_SPOTS.parktower={{x=45,z=-7},{x=58,z=9.4,d=18},{x=66,z=-9.4,d=18}}
+CAR_SPOTS.park432={{x=21,z=-4}}
+CAR_SPOTS.chrysler={{x=21,z=-4}}
+Estate.TERRACE=30
+-- The shell stands from the first second (players start inside); furniture follows when the kit has arrived.
+local function buildFlat(f,tier)
+    local S=HOME[tier]
+    local rich=tier>=4
+    local model=Instance.new("Model") model.Name="NYDApartment_"..f.id
+    local T=tools(model)
+    local part,glow=T.part,T.glow
+    local base=f.base
+    local W0,Dp,H=64,40,15
+    local function at(x,y,z) return base*C(x,y,z) end
+    local x1=f.wing and 80 or 32
+    local mid,wide=(x1-32)/2,x1+32
+    -- floor, ceiling, walls
+    part(at(mid,-.5,0),wide,1,Dp,S.floor[1],S.floor[2],{refl=S.floor[3]})
+    part(at(mid,H+.5,0),wide,1,Dp,S.ceil,M.Plaster,{soft=true})
+    part(at(mid,H/2,Dp/2+.5),wide,H,1,S.wall[1],S.wall[2])
+    part(at(-32.5,H/2,0),1,H,Dp,S.accent[1],S.accent[2])
+    part(at(x1+.5,H/2,0),1,H,Dp,S.wall[1],S.wall[2])
+    -- lowered border of the ceiling with light washing out of it
+    local function cove(xa,xb)
+        local m,w=(xa+xb)/2,xb-xa
+        for _,q in ipairs({-1,1}) do
+            part(at(m,H-.55,q*(Dp/2-1.7)),w,1.1,3.4,S.ceil,M.Plaster,{ghost=true,soft=true}) glow(at(m,H-.25,q*(Dp/2-3.7)),w-7,.18,.5,S.cove)
+        end
+        for _,x in ipairs({xa+1.7,xb-1.7}) do part(at(x,H-.55,0),3.4,1.1,Dp-6.8,S.ceil,M.Plaster,{ghost=true,soft=true}) end
+        glow(at(xa+3.7,H-.25,0),.5,.18,Dp-7,S.cove) glow(at(xb-3.7,H-.25,0),.5,.18,Dp-7,S.cove)
+    end
+    cove(-32,32) if f.wing then cove(32,80) end
+    for _,q in ipairs({{mid,.35,Dp/2-.1,wide,.7,.2},{-31.9,.35,0,.2,.7,Dp},{x1-.1,.35,0,.2,.7,Dp}}) do part(at(q[1],q[2],q[3]),q[4],q[5],q[6],tier==3 and 0x15171B or S.trim[1],M.Metal,{ghost=true,soft=true}) end
+    -- accent wall behind the television
+    if tier==1 then for i=0,1 do part(at(-31.7,12.6,-11+i*16),.5,.3,9,0x2A2C30,M.Metal,{ghost=true}) end
+    elseif tier<=4 then for z=-18.5,18.5,tier==2 and 6 or 1.5 do part(at(-31.8,H/2,z),.35,H-1.4,tier==2 and .4 or .7,tier==2 and 0x1C1E22 or S.accent[1],tier==2 and M.Metal or M.Wood,{ghost=true}) end
+    else
+        for z=-18,18,6 do part(at(-31.85,H/2,z),.25,H-1.2,.3,GOLD,M.Metal,{ghost=true,refl=.2}) end
+        for _,y in ipairs({1.2,H-1.6}) do part(at(-31.85,y,0),.25,.3,37,GOLD,M.Metal,{ghost=true,refl=.2}) end
+    end
+    if tier==2 then for z=-14,14,7 do part(at(0,H-1,z),W0,1.1,.9,0x26282C,M.Metal,{ghost=true,soft=true}) end end
+    -- back wall panels
+    if tier>=3 then
+        for x=-30,x1-2,tier>=5 and 8 or 4 do part(at(x,H/2,Dp/2-.12),tier>=5 and .3 or .16,H-1.6,.2,S.trim[1],tier==3 and M.Metal or S.trim[2],{ghost=true,soft=true}) end
+    end
+    -- glass towards the city; with a terrace it has an open doorway of twelve studs
+    local gz=-Dp/2-.4
+    local gate=tier>=3 and -3 or nil
+    local function pane(xa,xb) if xb-xa>.5 then part(at((xa+xb)/2,H/2,gz),xb-xa,H-2.4,.25,0xBED6E6,M.Glass,{alpha=.8,soft=true}) end end
+    if gate then pane(-32,gate-6) pane(gate+6,x1) part(at(gate,H-2,gz),12,1.8,.25,0xBED6E6,M.Glass,{alpha=.8,soft=true}) else pane(-32,x1) end
+    for _,y in ipairs({.3,H-.6}) do
+        if y<1 and gate then
+            part(at((gate-6-32)/2,y,gz),gate-6+32,.6,1,0x24262B,M.Metal) part(at((gate+6+x1)/2,y,gz),x1-gate-6,.6,1,0x24262B,M.Metal)
+        else part(at(mid,y,gz),wide,y<1 and .6 or 1.2,1,0x24262B,M.Metal) end
+    end
+    for x=-32,x1,8 do if not gate or math.abs(x-gate)>6.2 then part(at(x,H/2,gz),.4,H,.6,rich and S.trim[1] or 0x1E2024,M.Metal) end end
+    if gate then for _,q in ipairs({-6,6}) do part(at(gate+q,H/2,gz),.6,H,.8,rich and S.trim[1] or 0x1E2024,M.Metal) end end
+    -- curtains
+    for _,x in ipairs(f.wing and {-31,31.4,79} or {-31,31}) do
+        for i=0,4 do T.disc(at(x+(x<0 and 1 or -1)*i*.62,H/2-.4,gz+1.3+(i%2)*.3),H-1.4,.8,S.cloth,M.Fabric,{ghost=true}) end
+    end
+    -- door to the stairwell and the lift to the car park
+    part(at(-4,5.3,19.95),7.6,10.6,.4,rich and S.trim[1] or 0x24262B,M.Metal)
+    local door=part(at(-4,5,19.7),6.4,10,.3,tier>=5 and 0x17130E or 0x5A3E2A,M.Wood)
+    part(at(-1.6,4.8,19.45),.2,1.5,.2,GOLD,M.Metal,{ghost=true})
+    if rich then for _,x in ipairs({-5.6,-2.4}) do part(at(x,5,19.5),2.2,7.6,.1,S.trim[1],M.Metal,{ghost=true,alpha=.55}) end end
+    local lx=4.6
+    part(at(lx,5.4,19.95),7.4,10.8,.5,tier>=5 and 0x17150F or 0x6E747C,tier>=5 and M.Marble or M.Metal)
+    local lift
+    for _,q in ipairs({-1,1}) do local d=part(at(lx+q*1.45,4.6,19.62),2.8,9.2,.2,tier>=5 and 0xE0B455 or 0xC6CCD2,M.Metal,{refl=.2}) lift=lift or d end
+    glow(at(lx,9.6,19.6),6,.16,.16,S.mark)
+    local tag=part(at(lx,10.2,19.55),6.4,.9,.12,0x101317,M.Metal,{ghost=true}) T.sign(tag,Enum.NormalId.Front,"ЛИФТ  •  ПАРКИНГ",0xFFFFFF)
+    local down=T.prompt(lift,"Спуститься в паркинг","Ваши машины",{key=Enum.KeyCode.E,dist=9})
+    local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
+    -- general light
+    local spots=tier>=5 and {} or {{-18,-3},{0,2},{17,9},{22,-11},{-22,13}}
+    for _,c in ipairs(spots) do local d=T.disc(at(c[1],H-.06,c[2]),.1,1.3,0xFFF0DA,M.Neon,{ghost=true,soft=true}) T.point(d,0xFFDDB4,28,({1,1.6,2.1,.95,2.4,.9})[tier]) end
+    if tier>=5 then T.chandelier(at(-14,H-4.2,-2),tier==6 and 5 or 3.8,tier==6 and 3 or 2) T.chandelier(at(18,H-3.6,2),3,2) end
+    model.Parent=workspace
+    -- ---------- everything that is not needed to stand on
+    local function furnish()
+        local function rug(x,z,w,d) part(at(x,.05,z),w,.1,d,S.rug,M.Carpet,{ghost=true,soft=true}) if tier>=4 then for _,q in ipairs({-1,1}) do part(at(x,.07,z+q*(d/2-.5)),w-1,.09,.25,S.trim[1],M.Metal,{ghost=true,soft=true}) part(at(x+q*(w/2-.5),.07,z),.25,.09,d-1,S.trim[1],M.Metal,{ghost=true,soft=true}) end end end
+        local toTV,toRoom=A(0,pi/2,0),A(0,-pi/2,0) -- facing the television wall, facing the room
+        put(T,"tv",at(-30.4,1.4,-3)*toRoom,1,{top=6}) part(at(-30.6,.7,-3),2.6,1.4,14,tier>=5 and 0x17150F or 0x2A2320,tier>=5 and M.Marble or M.Wood)
+        rug(-18,-3,17,19)
+        if tier==1 or tier==4 then
+            put(T,"sofaL",at(-12.5,0,-1.5)*toTV,1.12,{free=true})
+            part(at(-9,1.2,-1.5),4,2.4,12,0xFFFFFF,nil,{alpha=1,soft=true}) part(at(-15,1.2,4.6),8,2.4,3.4,0xFFFFFF,nil,{alpha=1,soft=true})
+            for _,z in ipairs({-5,-1.5}) do seat(T,at(-9.6,1.7,z)*toTV) end
+            if not put(T,"tableW",at(-19.4,0,-4),1.3) then T.disc(at(-19.4,.9,-4),.3,4.6,0x2A2320,M.Wood) end
+            if tier==4 then put(T,"lounge",at(-22,0,8)*A(0,-.5,0),1.15) put(T,"lounge",at(-17,0,9)*A(0,.3,0),1.15) end
+        elseif tier==2 or tier==3 then
+            put(T,"sofaD",at(-9.4,0,-1.5)*toTV,.86,{free=true})
+            part(at(-7,1.4,-2),4,2.8,18,0xFFFFFF,nil,{alpha=1,soft=true})
+            for _,z in ipairs({-5,-1,3}) do seat(T,at(-8.4,1.8,z)*toTV) end
+            put(T,"coffee",at(-19,0,-3)*toTV,1.1)
+        else
+            put(T,"sofaC",at(-9.6,0,-3)*toTV,1.25) put(T,"sofaC",at(-18,0,7.4),1.2)
+            put(T,"armR",at(-22.6,0,-11.4)*A(0,pi-.4,0),1.25) put(T,"armR",at(-15,0,-12.4)*A(0,pi+.3,0),1.25)
+            for _,z in ipairs({-5,-1}) do seat(T,at(-10.2,2.4,z)*toTV) end
+            T.disc(at(-18,1.1,-3),.3,5,tier==6 and 0xF7F3EC or 0x101013,M.Marble,{refl=.15}) T.disc(at(-18,.55,-3),1,1.6,GOLD,M.Metal,{refl=.2}) T.disc(at(-18,1.05,-3),.12,5.3,GOLD,M.Metal,{ghost=true,refl=.2})
+            put(T,"sphere",at(-18,1.3,-3),.3,{free=true})
+        end
+        put(T,"board",at(-22,0,18.4),1.15) put(T,tier>=5 and "art1" or "art2",at(-22,6,19.7),tier>=5 and 1.5 or 1.1,{free=true})
+        if tier>=3 then local lamp=glow(at(-22,11.4,19.3),6,.16,.3,0xFFE8C4) T.face(lamp,Enum.NormalId.Bottom,0xFFE0B0,9,1.4) end
+        put(T,"tree1",at(-29,0,17),1.05) put(T,"tree2",at(-29,0,-17),1.15) put(T,"tree2",at(12.4,0,17.6),.95)
+        -- dining by the window, kitchen or bar, bedroom
+        local cars=CAR_SPOTS[f.id]
+        if tier==6 then put(T,"piano",at(12.6,0,-11.4)*A(0,2.5,0),1.2) seat(T,at(9.4,1.4,-8.4)*A(0,2.5,0))
+        elseif not (cars and not f.wing) then
+            put(T,"dining",at(tier>=3 and 13 or 1.5,0,-11.4)*A(0,tier>=3 and pi/2 or 0,0),1) put(T,"pendant",at(tier>=3 and 13 or 1.5,11.6,-11.4)*A(0,tier>=3 and pi/2 or 0,0),1,{free=true})
+        end
+        if tier<=4 and not (cars and not f.wing) then
+            if put(T,"kitchen",at(23.4,0,13.3),1.02,{free=true}) then
+                part(at(23.4,1.7,18),14,3.4,2.8,0xFFFFFF,nil,{alpha=1,soft=true}) part(at(28.4,4.3,18),4,8.6,2.8,0xFFFFFF,nil,{alpha=1,soft=true}) part(at(19.6,1.5,8.6),6.6,3,2.4,0xFFFFFF,nil,{alpha=1,soft=true})
+                for i=-1,1 do put(T,"stool",at(19.6+i*2.3,0,6)*A(0,pi,0),1,{free=true}) end
+            end
+            local s=glow(at(23.4,5.4,18.9),12,.12,.2,0xFFF1DC) T.face(s,Enum.NormalId.Bottom,0xFFE9C8,8,1.2)
+        else
+            -- a bar of black marble and gold
+            part(at(22,2,14),17,4,3,0x121216,M.Marble,{refl=.12}) part(at(22,4.15,14),17.6,.35,3.6,tier==6 and 0xF7F3EC or 0x2A1A12,M.Marble,{refl=.15}) glow(at(22,.4,12.4),16.6,.18,.12,0xFFC870)
+            for i=-3,3 do part(at(22+i*2.6,2.1,12.42),.18,3.4,.12,GOLD,M.Metal,{ghost=true,refl=.2}) end
+            part(at(22,7,19.4),17,8.4,1,0x14110E,M.Wood)
+            for r=0,2 do glow(at(22,3.7+r*2.6,18.75),16,.12,.12,0xFFC870) for i=0,13 do T.disc(at(14.3+i*1.18,4.6+r*2.6,18.7),1.5,.46,({0x7A2E22,0x2F6B45,0xC79A3C,0xDDE6EE,0x3A2A5A})[(i*3+r)%5+1],M.Glass,{ghost=true,soft=true}) end end
+            for i=-2,2 do put(T,"stool",at(22+i*3,0,10.6)*A(0,pi,0),1.15,{free=true}) end
+        end
+        if not (cars and not f.wing) then
+            local bx,bz=26,tier>=3 and -4 or -11
+            if tier<3 then part(at(9.4,4,-12.4),.6,8,14,S.wall[1],S.wall[2]) else part(at(20.4,4.6,-6),.2,9.2,17,tier==3 and 0x8FB8CC or 0xE6D6B8,M.Glass,{alpha=.72,soft=true}) for z=-14,2,4 do part(at(20.4,4.6,z),.3,9.2,.25,S.trim[1],M.Metal,{ghost=true}) end end
+            rug(bx-1,bz,10,13)
+            put(T,"bed",at(bx,0,bz)*toTV,1.05) put(T,"night",at(29.6,0,bz-6),1) put(T,"night",at(29.6,0,bz+6),1)
+            for _,q in ipairs({-6,6}) do local g=glow(at(29.6,2.7,bz+q),.3,.3,.3,0xFFD9A8) T.point(g,0xFFCF98,12,.9) end
+            part(at(31.7,5.4,bz),.5,9.4,12,S.accent[1],tier<=2 and M.Fabric or S.accent[2]) glow(at(31.35,10.3,bz),.16,.16,12,S.cove)
+            put(T,"art2",at(31.4,6.2,bz)*toTV,.9,{free=true})
+        end
+        if tier>=4 then -- art on plinths
+            for _,q in ipairs({{-29.4,9.5,"sculpt",.62},{8.6,17.8,"sphere",.7}}) do
+                part(at(q[1],1.6,q[2]),2.4,3.2,2.4,tier==4 and 0xFFFFFF or 0x111114,M.Marble) put(T,q[3],at(q[1],3.2,q[2]),q[4],{free=true})
+                local g=glow(at(q[1],H-.2,q[2]),1,.1,1,0xFFF2DC) T.face(g,Enum.NormalId.Bottom,0xFFE9C8,15,1.6,40)
+            end
+        end
+        if tier>=5 then for _,x in ipairs({-31,31}) do if x<0 or not f.wing then T.column(at(x+(x<0 and 1.5 or -1.5),0,-17.6),H,2,tier==6 and 0xFFFFFF or 0x121216,M.Marble,GOLD) end end end
+        -- ===== the owner's cars in the flat
+        if cars then
+            local w=f.wing
+            local cx=w and 56 or 21
+            part(at(cx,.04,w and 0 or -3),w and 46.5 or 21,.08,w and 38 or 30,0x0D0D10,M.Marble,{ghost=true,soft=true,refl=.22})
+            if w then
+                -- a doorway of light between the rooms and a gallery wall
+                for _,q in ipairs({-1,1}) do glow(at(33,H/2,q*13.4),.3,H-1.4,.3,S.mark) end glow(at(33,H-1.3,0),.3,.3,26.6,S.mark)
+                for _,q in ipairs({-1,1}) do part(at(32.6,H/2,q*16.9),1.2,H,6.4,S.accent[1],S.accent[2]) end
+                for i=0,5 do part(at(79.6,H/2,-15+i*6),.4,H-2,.3,S.trim[1],M.Metal,{ghost=true}) end
+                local name=part(at(79.4,10.6,0)*toTV,26,2.6,.2,0x0D0D10,M.Marble,{ghost=true}) T.sign(name,Enum.NormalId.Front,"PRIVATE COLLECTION",S.mark,Enum.Font.Bodoni,2.2)
+                put(T,"lounge",at(74,0,15)*A(0,.6,0),1.15) put(T,"lounge",at(69,0,16.4)*A(0,.1,0),1.15) T.disc(at(71.6,.9,13.4),.25,2.4,0x17171A,M.Marble)
+                put(T,"tree1",at(77,0,-17),1.15)
+            end
+            for _,s in ipairs(cars) do
+                T.disc(at(s.x,.3,s.z),.6,s.d or 19.5,tier==6 and 0xF7F3EC or 0x18181C,M.Marble,{refl=.18}) T.disc(at(s.x,.1,s.z),.22,(s.d or 19.5)+.9,S.mark,M.Neon,{ghost=true,soft=true})
+                T.disc(at(s.x,.62,s.z),.06,(s.d or 19.5)-1,tier>=5 and GOLD or 0x9AA2AA,M.Metal,{ghost=true,soft=true,alpha=.75})
+                for i=0,5 do local a=i*pi/3 glow(at(s.x+math.sin(a)*7,H-.25,s.z+math.cos(a)*7)*A(0,a,0),7.2,.18,.26,0xFFF4E2) end
+                local g=part(at(s.x,H-.3,s.z),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true}) T.point(g,0xFFF1DC,26,1.5)
+            end
+        elseif f.wing then
+            -- the indoor pool of the Skyline penthouse
+            part(at(56,.03,0),47,.06,39.6,0xDCDAD6,M.Marble,{ghost=true,soft=true})
+            local bx,by,bz=base.Position.X,base.Position.Y,base.Position.Z
+            local x0_,z0_=Water.up4(bx+45),Water.up4(bz-13) local x1_,z1_=x0_+24,z0_+12
+            local top_=by+5.5
+            -- a podium of dark stone with broad steps; the water stands 5 studs deep above the floor of the flat, nothing hangs below it
+            Water.pool(T,{x0=x0_,x1=x1_,z0=z0_,z1=z1_,deck=top_,s=by+4.9,deep=1,head=top_-.3,low=by-.9,shell=0x23262C,steps="x0",rim=0x15181D,rimMat=M.Slate,tile=0x7FD0E6})
+            Water.around(part,x0_-4.3,x1_+4.3,z0_-4.3,z1_+4.3,x0_,x1_,z0_,z1_,top_,.4,0x2B2E34,M.Slate)
+            for i=1,4 do part(C(x0_-4.3-(i-.5)*1.5,by+(5-i)*.55,(z0_+z1_)/2),1.5,(5-i)*1.1,10,0x2B2E34,M.Slate) T.glow(C(x0_-4.3-i*1.5-.04,by+(5-i)*1.1-.14,(z0_+z1_)/2),.08,.1,9.6,S.mark) end
+            for _,q in ipairs({-1,1}) do part(at(37.6,.9,-4+q*11),5.4,.6,2.4,0xF5F5F0,M.Fabric) part(at(35.2,1.7,-4+q*11)*A(0,0,.6),2,.5,2.4,0xF5F5F0,M.Fabric) end
+            part(at(64,2,14),18,4,3,0x17181C,M.Marble,{refl=.1}) part(at(64,4.15,14),18.6,.3,3.6,0x2B2E34,M.Marble) glow(at(64,.4,12.4),17,.16,.12,S.mark)
+            part(at(64,7,19.3),17,7.4,1,0x1A1614,M.Wood) for r=0,1 do glow(at(64,4.4+r*2.9,18.7),16,.12,.12,S.mark) for i=0,12 do T.disc(at(56.6+i*1.2,5.3+r*2.9,18.6),1.5,.46,({0x7A2E22,0x2F6B45,0xC79A3C,0xDDE6EE})[(i*3+r)%4+1],M.Glass,{ghost=true,soft=true}) end end
+            for i=-2,2 do put(T,"stool",at(64+i*3,0,10.8)*A(0,pi,0),1.1,{free=true}) end
+            for _,x in ipairs({44,60,74}) do local g=T.disc(at(x,H-.06,2),.1,1.4,0xD8F0FF,M.Neon,{ghost=true,soft=true}) T.point(g,0xCFEAFF,28,1) end
+        end
+        -- ===== the terrace
+        if gate then
+            local TD=Estate.TERRACE
+            local z0=-21.6
+            local zc=z0-TD/2
+            local deck=tier==3 and {0x6A4C38,M.WoodPlanks} or tier==4 and {0xD9CDB8,M.Limestone} or tier==5 and {0x232327,M.Slate} or {0xEDE7DC,M.Marble}
+            -- the pool lies on the grid of the water (4 studs), the flats do not: the opening goes where the grid wants it
+            local bx,by,bz=base.Position.X,base.Position.Y,base.Position.Z
+            local wx0=Water.up4(bx+(f.wing and 20 or 4)) local wx1=wx0+(f.wing and 44 or 20)
+            local wz0=Water.up4(bz+z0-TD+4.5) local wz1=wz0+12
+            local X0,X1,Z0,Z1=bx+mid-wide/2,bx+mid+wide/2,bz+z0-TD,bz+z0
+            Water.around(part,X0,X1,Z0,Z1,wx0,wx1,wz0,wz1,by,1.2,deck[1],deck[2])
+            part(at(gate,-.6,-20.8),12,1.18,1.7,0x24262B,M.Metal) -- the sill: between the floor of the flat and the deck there was a gap
+            part(C((X0+X1)/2,by-1.9,(wz1+4.2+Z1-1)/2),wide-4,1.6,Z1-1-wz1-4.2,0x4A4D52,M.Concrete) part(C((X0+2+wx0-4.2)/2,by-1.9,(Z0+5+wz1+4.2)/2),wx0-4.2-X0-2,1.6,wz1+4.2-Z0-5,0x4A4D52,M.Concrete)
+            Water.pool(T,{x0=wx0,x1=wx1,z0=wz0,z1=wz1,deck=by,s=Water.level(by),deep=1,steps="z1",rim=tier==3 and 0x2B2F36 or tier==5 and 0x15151A or 0xF6F2EA,rimMat=tier==3 and M.Slate or M.Marble,
+                tile=({0x8FDDE4,0x8FDDE4,0x7FD0E6,0x9FE3DF,0x86D3DC,0xA9E9EA})[tier]})
+            for x=-28,x1-4,14 do part(at(x,-7.6,z0-5)*A(.62,0,0),1.2,1.2,14,0x3A3D42,M.Metal,{ghost=true}) end -- brackets that carry it
+            -- glass rail; above it an unseen wall, so that nobody falls off his own terrace
+            local function rail(cf,w)
+                part(cf*C(0,1.9,0),w,3.4,.22,0xBFE0EE,M.Glass,{alpha=.72,soft=true}) part(cf*C(0,3.75,0),w,.25,.4,S.trim[1]==0x58CCF6 and 0xB8C0C8 or S.trim[1],M.Metal,{ghost=true}) glow(cf*C(0,.15,.25),w,.14,.14,S.mark)
+                part(cf*C(0,11,0),w,15,.4,0xFFFFFF,nil,{alpha=1,soft=true})
+            end
+            rail(at(mid,0,z0-TD+.3),wide) rail(at(-31.8,0,zc)*A(0,pi/2,0),TD) rail(at(x1-.2,0,zc)*A(0,-pi/2,0),TD)
+            -- sun beds along the pool, a fire bowl with a round of sofas, palms in pots, lights on strings
+            local pz=wz1-bz
+            for i=0,f.wing and 3 or 1 do local q=at(wx0-bx+11+i*9.6,0,pz+3.6)*A(0,pi/2,0) part(q*C(0,.9,0),2.6,.6,6,0xF7F4EC,M.Fabric) part(q*C(0,1.9,2.4)*A(-.7,0,0),2.6,.5,2.6,0xF7F4EC,M.Fabric) part(q*C(0,.35,.4),2.8,.5,7,0x5B4030,M.Wood) end
+            local fx,fz=-20,z0-TD+13
+            T.disc(at(fx,.7,fz),1.4,5.6,0x2A2C30,M.Slate) T.disc(at(fx,1.42,fz),.12,4.2,0xFF8A2A,M.Neon,{ghost=true,soft=true})
+            local fire=part(at(fx,1.7,fz),2.4,.4,2.4,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true})
+            local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/fire_main.dds" e.LightEmission=1 e.Rate=26 e.Lifetime=NumberRange.new(.5,.9) e.Speed=NumberRange.new(2,4) e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.6),NumberSequenceKeypoint.new(1,.2)})
+            e.Color=ColorSequence.new(hex(0xFFC36A),hex(0xFF5A1E)) e.Transparency=NumberSequence.new(.35,1) e.Parent=fire T.point(fire,0xFF9A4A,24,1.8)
+            for i=0,3 do local a=i*pi/2+pi/4 local q=at(fx,0,fz)*A(0,a,0)*C(0,0,7.4) T.sofa(q,7,tier>=5 and 0xEFE7D8 or 0x59626C,M.Fabric) seat(T,q*C(0,1.75,-.2)) end
+            for _,q in ipairs({{-29.5,z0-3},{-29.5,z0-TD+3},{x1-2.5,z0-3},{gate-8,z0-2.4},{gate+8,z0-2.4}}) do if not put(T,"tree2",at(q[1],0,q[2]),1.35) then T.bush(at(q[1],0,q[2]),1.2) end end
+            for i=0,math.floor(wide/7) do
+                local x=-30+i*7
+                if x<x1-2 then T.ball(at(x,10.4-math.abs((i%4)-2)*.5,z0-TD/2),.45,0xFFE2B0,M.Neon,{ghost=true,soft=true}) if i%3==1 then local g=T.ball(at(x,10,z0-TD/2),.1,0xFFE2B0,M.Neon,{ghost=true,soft=true}) T.point(g,0xFFD9A0,20,.8) end end
+            end
+            for _,x in ipairs({-30.5,f.wing and 14 or 1,x1-1.5}) do part(at(x,5.4,z0-TD/2),.3,10.8,.3,0x33363B,M.Metal,{ghost=true}) end part(at(mid,10.9,z0-TD/2),wide-2,.06,.06,0x1A1A1C,M.Metal,{ghost=true,soft=true})
+            local sign=part(at(gate,12.7,gz-.3),11,1.1,.12,0x101317,M.Metal,{ghost=true}) T.sign(sign,Enum.NormalId.Back,"ТЕРРАСА",0xFFFFFF)
+        end
+    end
+    return {model=model,door=door,leave=leave,down=down,inside=at(-1,3.5,12),byLift=at(lx,3.5,14),furnish=furnish}
+end
+Estate.CAR_SPOTS=CAR_SPOTS
+
+-- ===================================================================== dealerships
+local HALLS={
+    {floor={0x8D9094,M.Concrete,.04},wall={0x8F4E3A,M.Brick},ceil=0x2C2F33,frame={0x2B2E33,M.Metal},mark=0xFFC02E,light=0xFFF4E2,ground={0x6F7276,M.Concrete},text=0xFFC02E,font=Enum.Font.GothamBlack},
+    {floor={0x17191D,M.SmoothPlastic,.2},wall={0x1B1D22,M.Slate},ceil=0x101114,frame={0x0E0F12,M.Metal},mark=0xFF3A2E,light=0xEAF2FF,ground={0x3A3D42,M.Slate},text=0xFFFFFF,font=Enum.Font.Michroma},
+    {floor={0xF3EEE5,M.Marble,.14},wall={0xEDE5D6,M.Marble},ceil=0xFBF7EF,frame={GOLD,M.Metal},mark=0xFFCB66,light=0xFFF0D6,ground={0xD8CFBF,M.Limestone},text=0xFFD98A,font=Enum.Font.Bodoni},
+}
+local function buildHall(R,Motors,d)
+    local S=HALLS[d.tier]
+    local model=Instance.new("Model") model.Name="NYDHall_"..d.id model:SetAttribute("Dealer",d.id)
+    local T=tools(model)
+    local part,glow=T.part,T.glow
+    local W1,D1,H=Estate.HALL.W,Estate.HALL.D,Estate.HALL.H
+    local base=Estate.frame(R,d)
+    local function at(x,y,z) return base*C(x,y,z) end
+    local lux,black=d.tier==3,d.tier==2
+    -- building: floor a hand above the pavement, solid back and sides, a front of glass with a wide doorway
+    part(at(0,.3,0),W1,.5,D1,S.floor[1],S.floor[2],{refl=S.floor[3]})
+    part(at(0,H+1,-4),W1+6,2,D1+14,S.ceil,black and M.Metal or M.SmoothPlastic)
+    part(at(0,H/2,D1/2+.5),W1,H,1,S.wall[1],S.wall[2])
+    for _,q in ipairs({-1,1}) do
+        part(at(q*(W1/2+.5),H/2,D1/4),1,H,D1/2,S.wall[1],S.wall[2])
+        part(at(q*(W1/2+.4),H/2,-D1/4),.35,H-.6,D1/2,0xB9D4E4,M.Glass,{alpha=.7,refl=.08})
+        for i=0,4 do part(at(q*(W1/2+.4),H/2,-i*11.5),.7,H,.7,S.frame[1],S.frame[2]) end
+        local w=W1/2-8
+        part(at(q*(8+w/2),H/2,-D1/2),w,H-.6,.35,0xB9D4E4,M.Glass,{alpha=.72,refl=.08})
+        for i=0,5 do part(at(q*(8+i*w/5),H/2,-D1/2),.8,H,.9,S.frame[1],S.frame[2],lux and {refl=.15} or nil) end
+        part(at(q*(8+w/2),.6,-D1/2),w,.8,.9,S.frame[1],S.frame[2])
+    end
+    part(at(0,H-2,-D1/2),16,4,.35,0xB9D4E4,M.Glass,{alpha=.6}) part(at(0,H-4,-D1/2),16,.5,.9,S.frame[1],S.frame[2])
+    local stop=part(at(0,6,-D1/2),15,11,.6,0xFFFFFF,nil,{alpha=1,ghost=true,soft=true}) stop:SetAttribute("CarOnly",true) -- a car does not fit through the door
+    -- roof edge, name of the house, a totem at the kerb
+    local inner=glow local Out=T.outside() local glow=Out.glow -- lamps of the street side: after dark only
+    glow(at(0,H+.1,-D1/2-10.4),W1+4,.25,.25,S.mark) glow(at(0,H+2.1,-D1/2-10.6),W1+4,.25,.25,S.mark)
+    local board=part(at(0,H+6,-D1/2-6),86,8,1,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal) T.sign(board,Enum.NormalId.Front,d.name,S.text,S.font,1.6) Out.face(board,Enum.NormalId.Front,S.mark,20,1)
+    for _,x in ipairs({-30,30}) do part(at(x,H+3,-D1/2-5),1,4,1,0x2B2E33,M.Metal) end
+    for _,q in ipairs({-1,1}) do for i=0,2 do local x=q*(22+i*22) if lux then T.column(at(x,.5,-D1/2-9),H-.6,2.6,0xF6F1E7,M.Marble,GOLD) else part(at(x,H/2,-D1/2-9),1.6,H,1.6,S.frame[1],S.frame[2]) if black then glow(at(x,H/2,-D1/2-9.9),.25,H-2,.12,S.mark) end end end end
+    local totem=at(-74,0,-98)
+    part(totem*C(0,13,0),9,26,2.4,black and 0x0E0F12 or lux and 0x17130E or 0x23262B,lux and M.Marble or M.Metal)
+    for _,face in ipairs({Enum.NormalId.Front,Enum.NormalId.Back,Enum.NormalId.Left,Enum.NormalId.Right}) do if face==Enum.NormalId.Front or face==Enum.NormalId.Back then T.sign(part(totem*C(0,19,face==Enum.NormalId.Front and -1.3 or 1.3),8,7,.1,0x101216,M.Metal,{ghost=true}),face,string.gsub(d.name," ","\n"),S.text,S.font,2.4) end end
+    glow(totem*C(-4.6,13,0),.25,25,2.6,S.mark) glow(totem*C(4.6,13,0),.25,25,2.6,S.mark)
+    local sub=part(totem*C(0,8.5,-1.3),8,4,.1,0x101216,M.Metal,{ghost=true}) T.sign(sub,Enum.NormalId.Front,"АВТО\nСАЛОН",0xFFFFFF,Enum.Font.GothamBold)
+    -- forecourt: carpet to the door, planters, two cars outside, visitor places
+    part(at(0,.12,-78),12,.12,60,lux and 0x6B1020 or black and 0x1A1C20 or 0x4C5055,M.Carpet,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do if lux then part(at(q*6.2,.14,-78),.3,.14,60,S.mark,M.Metal,{ghost=true,soft=true}) else glow(at(q*6.2,.14,-78),.3,.14,60,S.mark) end end
+    for i=0,3 do for _,q in ipairs({-1,1}) do if not put(T,"tree2",at(q*11,.1,-56-i*14),1.25) then T.bush(at(q*11,0,-56-i*14),1.1) end end end
+    local stock=Estate.stock(Motors,d.class)
+    for i,x in ipairs({-42,42}) do
+        T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,S.mark,nil,{ghost=true,soft=true}),S.mark)
+        local m=stock[#stock-(i-1)] if m then local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true) end
+    end
+    for _,q in ipairs({-1,1}) do for i=0,1 do local l=at(q*(64+i*0),0,-60-i*36) part(l*C(0,8,0),.6,16,.6,S.frame[1],S.frame[2]) local g=glow(l*C(0,16,0),3,.5,1.4,S.light) Out.point(g,S.light,34,1.2) end end
+    glow=inner
+    -- ceiling: light rings over every stand and long lines between them
+    for i=-2,2 do glow(at(i*26,H-.4,0),.5,.2,D1-10,S.light) end
+    if lux then for _,q in ipairs({{-36,0},{0,-2},{36,0}}) do T.chandelier(at(q[1],H-4.4,q[2]),4.6,3) end
+    elseif black then for i=0,5 do for j=0,2 do local c=at(-60+i*24,H-.8,-30+j*28) for k=0,5 do local a=k*pi/3 glow(c*C(math.sin(a)*5,0,math.cos(a)*5)*A(0,a,0),5.6,.16,.24,k%3==0 and S.mark or S.light) end end end
+    else for i=-3,3 do part(at(i*20,H-1.2,0),1,1.6,D1,0x1F2125,M.Metal,{ghost=true}) end end
+    for _,q in ipairs({{-48,-20},{0,-24},{48,-20},{-48,22},{0,20},{48,22}}) do local g=part(at(q[1],H-1,q[2]),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true}) T.point(g,S.light,46,1.35) end
+    -- back wall with the promise of the house, reception, a place to sit
+    local wall=part(at(0,12.6,D1/2-.3),64,5,.3,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal,{ghost=true}) T.sign(wall,Enum.NormalId.Front,d.tag,S.text,S.font,2)
+    if lux or black then for x=-66,66,12 do part(at(x,H/2,D1/2-.15),.35,H-1,.3,S.frame[1],S.frame[2],{ghost=true}) if black then glow(at(x+1,H/2,D1/2-.2),.16,H-2,.12,S.mark) end end end
+    if not put(T,"desk",at(0,.55,D1/2-7),1.1) then part(at(0,2.2,D1/2-7),18,3.4,3,S.frame[1],S.frame[2]) end
+    for _,q in ipairs({-1,1}) do if not put(T,lux and "sofaC" or "sofaD",at(q*(lux and 20 or 25),.55,D1/2-5.4),lux and 1.2 or .62) then T.sofa(at(q*22,.55,D1/2-4),9,0x3A3F46,M.Leather) end put(T,"tree1",at(q*12.6,.55,D1/2-3.6),1.1) end
+    -- stands with price boards
+    local boards={}
+    for k,pos in ipairs(Estate.stands) do
+        local m=stock[k]
+        if not m then break end
+        local s=Motors[m]
+        local c=at(pos[1],.55,pos[2])
+        local r=22
+        T.disc(c*C(0,.35,0),.7,r,lux and 0xFFFFFF or black and 0x0D0E11 or 0x33363B,lux and M.Marble or M.SmoothPlastic,{refl=.16}) T.disc(c*C(0,.12,0),.24,r+1.2,S.mark,M.Neon,{ghost=true,soft=true})
+        if lux then T.disc(c*C(0,.72,0),.06,r-1.4,GOLD,M.Metal,{ghost=true,soft=true,alpha=.7}) end
+        local p=part(c*C(0,.7,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m)
+        local front=c*C(pos[1]<0 and 9.8 or -9.8,0,-9)
+        part(front*C(0,1.3,0),.5,2.6,.5,S.frame[1],S.frame[2])
+        local b=part(front*C(0,3.1,0)*A(-.3,0,0),6.4,2.9,.25,0x0F1115,M.Metal) glow(front*C(0,1.72,-.36),6.4,.12,.12,S.mark)
+        T.sign(b,Enum.NormalId.Front,(s.title or s.name).." "..(s.series or "").."\n"..money(s.price).."\n"..s.kind,0xFFFFFF,Enum.Font.GothamBold)
+        local pr=T.prompt(b,"Купить  •  "..money(s.price),(s.title or s.name).." "..(s.series or ""),{dist=11,hold=.35})
+        boards[#boards+1]={part=b,prompt=pr,car=m}
+    end
+    model:SetAttribute("Parts",#model:GetDescendants())
+    model.Parent=workspace
+    return {model=model,boards=boards}
+end
+
+-- ===================================================================== server
+function Estate.server(c)
+    local R,Motors,Economy,PRICES,profile=c.R,c.Motors,c.Economy,c.PRICES,c.profile
+    local Http=game:GetService("HttpService")
+    local net=Instance.new("RemoteEvent") net.Name="EstateNet" net.Parent=c.store
+    local E={}
+    local flats,ready,busy={}, {}, {}
+    local function note(p,text) c.foot:FireClient(p,"note",text) end
+    local function owns(p,id) local pr=profile[p] return (PRICES[id] or 0)==0 or pr~=nil and pr.owned[id]==true end
+    local function life(p) local pr=profile[p] if not pr then return end pr.life=type(pr.life)=="table" and pr.life or {} return pr.life end
+    local function byId(id) for i,m in ipairs(Motors) do if m.id==id then return i,m end end end
+    local function share(p) -- colours and wheels of the own cars, the home, the last car: the player's device draws with them
+        local l=life(p)
+        if l then
+            p:SetAttribute("Paints",Http:JSONEncode(type(l.paint)=="table" and l.paint or {}))
+            p:SetAttribute("Home",l.home and owns(p,l.home) and flats[l.home] and l.home or "studio") p:SetAttribute("LastCar",l.car or "kanzo")
+        end
+    end
+    local function hold(p,cf) -- stay put until the device answers that there is a floor ("landed")
+        local root,h=c.rootOf(p)
+        if not root or not h or h.Health<=0 then return false end
+        root.Anchored=true root.CFrame=cf root.AssemblyLinearVelocity=Vector3.zero h.WalkSpeed=16
+        task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
+        return true
+    end
+    local function walk(p,cf) -- the feet are held for a moment: the player's device has to bring in the room first
+        local root=c.rootOf(p)
+        if not root then return end
+        root.AssemblyLinearVelocity=Vector3.zero root.Anchored=true root.CFrame=cf
+        task.delay(.35,function() if root.Parent and p:GetAttribute("OnFoot") then root.Anchored=false end end)
+    end
+    local function bayside(id) return flats[id].park.base*C(-W/2+7,3.4,0)*A(0,-pi/2,0) end -- before the lift, looking along the rows
+    local function enter(p,id,where)
+        local f=flats[id]
+        if not f then return end
+        p:SetAttribute("NoCar",true) p:SetAttribute("InStore",false)
+        p:SetAttribute("InApartment",id) p:SetAttribute("InParking",where=="park" and id or false)
+        local cf=where=="park" and bayside(id) or f.room.inside
+        if p:GetAttribute("OnFoot") then walk(p,cf)
+        elseif hold(p,cf) then p:SetAttribute("OnFoot",true) end
+    end
+    E.enter=enter
+    -- the first arrival and every return after a death or an arrest: at home
+    function E.arrive(p)
+        if not ready[p] or not profile[p] then return end
+        share(p)
+        local id=p:GetAttribute("Home") or "studio"
+        for _=1,3 do
+            enter(p,id,"room")
+            task.wait(.7)
+            local root=c.rootOf(p)
+            if not p.Parent or root and root.Position.Y>-100 then break end
+            p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
+        end
+    end
+    local function away(p) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) end
+    -- a car of his own goes out into the street at pos, the player sits in it
+    local function dispatch(p,i,pos,yaw)
+        local l=life(p)
+        if l then l.car=Motors[i].id c.touch(p) share(p) end
+        if c.hustle() then c.hustle().drop(p) end
+        away(p) p:SetAttribute("NoCar",false) p:SetAttribute("CarHealth",100)
+        c.place(p,pos,yaw) c.toCar(p)
+        c.foot:FireClient(p,"takecar",i,pos,yaw)
+    end
+    local ops={}
+    function ops.ready(p)
+        if ready[p] then return end
+        ready[p]=true
+        local t0=os.clock()
+        while p.Parent and (not profile[p] or not c.rootOf(p)) and os.clock()-t0<25 do task.wait(.1) end
+        if p.Parent then E.arrive(p) end
+    end
+    function ops.drive(p,id)
+        local f=flats[p:GetAttribute("InParking") or ""] or flats[p:GetAttribute("InApartment") or ""]
+        local i,m=byId(id)
+        if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or not owns(p,id) then return end
+        if not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  КУПИТЕ КВАРТИРУ") return end
+        dispatch(p,i,f.curb,f.yaw)
+    end
+    function ops.tune(p,id)
+        local f=flats[p:GetAttribute("InParking") or ""] or flats[p:GetAttribute("InApartment") or ""]
+        local i,m=byId(id)
+        if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or not owns(p,id) then return end
+        p:SetAttribute("Studio",f.id)
+        c.toCar(p)
+        net:FireClient(p,"studio",i)
+    end
+    function ops.back(p) -- from the tuning studio back to the car park
+        local id=p:GetAttribute("Studio")
+        if type(id)~="string" or not flats[id] then return end
+        p:SetAttribute("Studio",false) enter(p,id,"park")
+    end
+    function ops.out(p,id) -- from the studio straight into the street
+        local f=flats[p:GetAttribute("Studio") or ""]
+        local i,m=byId(id)
+        if f and i and not m.hidden and owns(p,id) and owns(p,f.id) then dispatch(p,i,f.curb,f.yaw) end
+    end
+    function ops.look(p,id,paint,rims)
+        local i,m=byId(id)
+        local l=life(p)
+        if not l or not i or m.hidden or not owns(p,id) or type(paint)~="number" or type(rims)~="number" then return end
+        l.paint=type(l.paint)=="table" and l.paint or {}
+        paint=math.clamp(math.floor(paint),1,18) if paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13 to 18 come with levels
+        l.paint[id]={paint,math.clamp(math.floor(rims),1,3)} c.touch(p) share(p)
+    end
+    local function garage(p,id)
+        if p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") then return end
+        if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+        if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
+        enter(p,id,"park")
+    end
+    function ops.park(p,id)
+        local f=flats[id]
+        local at=c.carAt[p]
+        if f and at and owns(p,id) and (V(at.X,0,at.Z)-f.curb).Magnitude<40 then garage(p,id) end
+    end
+    function ops.home(p) garage(p,p:GetAttribute("Home") or "studio") end
+    net.OnServerEvent:Connect(function(p,op,a,b,d)
+        local fn=type(op)=="string" and ops[op]
+        if not fn then return end
+        if op=="look" then pcall(fn,p,a,b,d) return end
+        if busy[p] then return end
+        busy[p]=true
+        local ok,err=pcall(fn,p,a,b,d)
+        if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
+        task.delay(.4,function() busy[p]=nil end)
+    end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) ready[p]=nil busy[p]=nil end)
+    -- ---------- buildings
+    -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
+    task.spawn(function()
+        local list={} for _,f in ipairs(R.flats) do if f.house then list[#list+1]=f end end
+        while #list>0 do
+            task.wait(.35)
+            for _,p in ipairs(c.players()) do
+                local root=c.rootOf(p)
+                if root and p:GetAttribute("OnFoot") and not p:GetAttribute("InParking") then
+                    for _,f in ipairs(list) do
+                        local now=p:GetAttribute("InApartment")
+                        local is=Villa.inside(f,root.Position)
+                        if is and not now then p:SetAttribute("InApartment",f.id) elseif not is and now==f.id then p:SetAttribute("InApartment",false) end
+                    end
+                end
+            end
+        end
+    end)
+    task.spawn(function() local ok,err=pcall(Water.world,R,c.players,c.rootOf,note) if not ok then warn("[NYD] water: "..tostring(err)) end end)
+    for _,f in ipairs(R.flats) do
+        local tier=Estate.tier[f.id] or 1
+        PRICES[f.id]=f.price
+        local ok,err=pcall(function()
+            local rec={id=f.id,data=f,tier=tier}
+            rec.park=buildParking(f,tier)
+            if f.house then rec.room=Villa.build({tools=tools,put=put,seat=seat,money=money},f) rec.portal={door=rec.room.door,gate=f.gate}
+            else rec.room=buildFlat(f,tier) rec.portal=buildPortal(f,tier,f.price) end
+            rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate)
+            flats[f.id]=rec
+            local title=f.title..(f.price>0 and "  •  "..money(f.price) or "")
+            local outside=c.prompt(rec.portal.door,"Войти",title,Enum.KeyCode.E)
+            local function near(p) local root=c.rootOf(p) return p:GetAttribute("OnFoot") and root and (root.Position-rec.portal.door.Position).Magnitude<15 end
+            outside.Triggered:Connect(function(p)
+                if not near(p) or not profile[p] then return end
+                if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                if owns(p,f.id) then life(p).home=f.id c.touch(p) share(p)
+                else note(p,"ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
+                if f.house then walk(p,rec.room.porch) return end
+                p:SetAttribute("InApartment",f.id) p:SetAttribute("InParking",false) walk(p,rec.room.inside)
+            end)
+            if f.price>0 then
+                local buy=c.prompt(rec.portal.door,"Купить",title,Enum.KeyCode.F,1,Vector2.new(0,76))
+                buy.Triggered:Connect(function(p)
+                    local pr=profile[p]
+                    if not near(p) or not pr then return end
+                    if pr.owned[f.id] then note(p,f.title.."  •  УЖЕ ВАША") return end
+                    if not Economy.sure(p,f.id) then note(p,title.."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
+                    local res=Economy.buy(p,f.id)
+                    if res=="cash" then note(p,f.title.." СТОИТ "..money(f.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ")
+                    elseif res==true then life(p).home=f.id c.touch(p) share(p) note(p,f.title.."  •  КУПЛЕНО  •  ТЕПЕРЬ ВЫ ЖИВЁТЕ ЗДЕСЬ") end
+                end)
+            end
+            rec.room.leave.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id or f.house and p:GetAttribute("OnFoot") then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
+            rec.room.down.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then p:SetAttribute("InParking",f.id) walk(p,bayside(f.id)) end end)
+            rec.park.toFlat.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end)
+            rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
+        end)
+        if not ok then warn("[NYD] house "..f.id..": "..tostring(err)) end
+    end
+    task.spawn(function()
+        loadKit()
+        for _,f in ipairs(R.flats) do
+            local rec=flats[f.id]
+            if rec then local ok,err=pcall(rec.room.furnish) if not ok then warn("[NYD] furniture "..f.id..": "..tostring(err)) end rec.room.model:SetAttribute("Furnished",true) task.wait() end
+        end
+        for _,d in ipairs(R.dealers) do
+            local ok,err=pcall(function()
+                local hall=buildHall(R,Motors,d)
+                local curb,yaw=Estate.dealerCurb(R,d)
+                for _,b in ipairs(hall.boards) do
+                    local m=Motors[b.car]
+                    local name=(m.title or m.name).." "..(m.series or "")
+                    b.prompt.Triggered:Connect(function(p)
+                        local root=c.rootOf(p)
+                        local pr=profile[p]
+                        if not pr or not root or not p:GetAttribute("OnFoot") or (root.Position-b.part.Position).Magnitude>16 then return end
+                        if c.stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                        if owns(p,m.id) then dispatch(p,b.car,curb,yaw) return end
+                        if not Economy.sure(p,m.id) then note(p,name.."  •  "..money(m.price).."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
+                        local res=Economy.buy(p,m.id)
+                        if res==true then note(p,"КУПЛЕНО: "..name.."  •  СТОИТ В ВАШЕМ ПАРКИНГЕ  •  ЕЩЁ РАЗ — ВЫЕХАТЬ СЕЙЧАС")
+                        elseif res=="cash" then note(p,name.." СТОИТ "..money(m.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ") else note(p,"ПОКУПКА НЕ УДАЛАСЬ") end
+                    end)
+                end
+            end)
+            if not ok then warn("[NYD] dealer "..d.id..": "..tostring(err)) end
+            task.wait()
+        end
+        print("[NYD] homes and dealers are open")
+    end)
+    E.flats=flats
+    return E
+end
+
+-- ===================================================================== client
+function Estate.client(c)
+    local G,R,ui,player,input,street,Motors,flow=c.G,c.R,c.ui,c.player,c.input,c.street,c.Motors,c.flow
+    local palette=c.palette
+    local net=c.net
+    local Http=game:GetService("HttpService")
+    local E={}
+    local function read(name) local ok,t=pcall(function() return Http:JSONDecode(player:GetAttribute(name) or "{}") end) return ok and type(t)=="table" and t or {} end
+    function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return t and t[1] or m and m.color or 1,t and t[2] or 1 end
+    local gates={}
+    for _,f in ipairs(R.flats) do local gate=Estate.gate(f) local p,yaw=Estate.curb(R,gate) gates[#gates+1]={f=f,p=p,yaw=yaw} end
+    E.gates=gates
+    local function owned(id) local s=player:GetAttribute("Owned") or "" return string.find(s,'"'..id..'"',1,true)~=nil end
+    -- ---------- a short black veil over every change of place
+    local gui=Instance.new("ScreenGui") gui.Name="NYDEstate" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=90
+    gui.Parent=player:WaitForChild("PlayerGui")
+    local veil=Instance.new("Frame") veil.Size=UDim2.fromScale(1,1) veil.BackgroundColor3=Color3.fromRGB(6,8,11) veil.BorderSizePixel=0 veil.BackgroundTransparency=1 veil.Parent=gui
+    local veilText=Instance.new("TextLabel") veilText.AnchorPoint=Vector2.new(.5,.5) veilText.Position=UDim2.fromScale(.5,.5) veilText.Size=UDim2.new(.9,0,0,40) veilText.BackgroundTransparency=1
+    veilText.Font=Enum.Font.GothamBold veilText.TextSize=20 veilText.TextColor3=Color3.fromRGB(225,232,240) veilText.TextTransparency=1 veilText.Text="" veilText.Parent=veil
+    local veilTo,veilNow=0,0
+    function E.veil(on,text) veilTo=on and 1 or 0 if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end
+    -- ---------- "you may drive in here"
+    function E.offer(x,z)
+        if player:GetAttribute("OnFoot") or G.limbo then return end
+        for _,g in ipairs(gates) do
+            if (g.p.X-x)^2+(g.p.Z-z)^2<(g.f.house and 17 or 26)^2 then
+                if owned(g.f.id) or g.f.price==0 then return "🅿  В ПАРКИНГ  •  "..g.f.title,function() E.veil(true,"ПАРКИНГ") task.delay(4,function() E.veil(false) end) net:FireServer("park",g.f.id) end end
+                return "🅿  ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ "..g.f.title
+            end
+        end
+    end
+    function E.homeGate() local id=player:GetAttribute("Home") or "studio" for _,g in ipairs(gates) do if g.f.id==id then return g end end return gates[1] end
+    -- the button in the car: first the way home, a second press takes you there at once
+    local pressed=0
+    function E.home()
+        if (player:GetAttribute("Wanted") or 0)>0 then ui:message("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",2.4,c.now()) return end
+        if G.life and (G.life.race or G.life.hot) then ui:message(G.life.race and "СНАЧАЛА ЗАКОНЧИТЕ ГОНКУ" or "УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ",2.4,c.now()) return end
+        local g=E.homeGate()
+        if os.clock()-pressed<5 then pressed=0 E.veil(true,g.f.title) task.delay(5,function() E.veil(false) end) net:FireServer("home") return end
+        pressed=os.clock()
+        if G.life then G.life.go({kind="home",icon="🏠",name=g.f.title,p=g.p},true) end
+        ui:message("МАРШРУТ ДОМОЙ  •  ЕЩЁ РАЗ — СРАЗУ ДОМОЙ",3,c.now())
+    end
+    -- ---------- the cars on show
+    local shown={} -- key → {m,cf,spin,a,holder}
+    local function drop(key) local s=shown[key] if s then if s.m then s.m:Destroy() end if s.holder then s.holder:Destroy() end shown[key]=nil end end
+    E.shown=shown
+    local function show(key,i,cf,spin,paint)
+        local s=shown[key]
+        if s and s.i==i and s.paint==paint then return s end
+        drop(key)
+        if not G.trafficModel3 then return end
+        local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false)
+        if not m then return end
+        s={m=m,i=i,cf=cf,spin=spin,a=0,paint=paint} shown[key]=s
+        m:PivotTo(cf) m.Parent=workspace
+        return s
+    end
+    function E.garage() -- own cars, the dearest first
+        local list={}
+        for i,m in ipairs(Motors) do if not m.hidden and not m.street and (m.owned or (m.price or 0)==0) then list[#list+1]=i end end
+        table.sort(list,function(a,b) return (Motors[a].price or 0)>(Motors[b].price or 0) end)
+        return list
+    end
+    local function prompts(s,cf,i)
+        local h=Instance.new("Part") h.Name="NYDMyCar" h.Anchored=true h.CanCollide=false h.CanTouch=false h.CanQuery=false h.Transparency=1 h.Size=V(1,1,1) h.CFrame=cf*C(0,3,-10.4) h.Parent=workspace
+        local m=Motors[i]
+        local name=(m.title or m.name).." "..(m.series or "")
+        local function pr(action,key,off,fn)
+            local q=Instance.new("ProximityPrompt") q.ActionText=action q.ObjectText=name q.HoldDuration=.2 q.Style=Enum.ProximityPromptStyle.Custom q.MaxActivationDistance=7 q.RequiresLineOfSight=false q.KeyboardKeyCode=key q.UIOffset=off q.Parent=h
+            q.Triggered:Connect(fn)
+        end
+        pr("Выехать",Enum.KeyCode.E,Vector2.new(0,-38),function() E.veil(true,name) task.delay(5,function() E.veil(false) end) net:FireServer("drive",m.id) end)
+        pr("Тюнинг",Enum.KeyCode.F,Vector2.new(0,38),function() E.veil(true,"СТУДИЯ") task.delay(4,function() E.veil(false) end) net:FireServer("tune",m.id) end)
+        -- solid for the visitor
+        local d=Instance.new("Part") d.Anchored=true d.CanCollide=true d.CanQuery=false d.CanTouch=false d.Transparency=1 d.Size=V(7,4.4,17) d.CFrame=cf*C(0,2.2,0) d.Parent=h
+        local bb=Instance.new("BillboardGui") bb.Size=UDim2.fromOffset(200,40) bb.StudsOffset=V(0,5.2,0) bb.MaxDistance=20 bb.LightInfluence=0 bb.Parent=h
+        local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextSize=17 t.TextColor3=Color3.new(1,1,1) t.TextStrokeTransparency=.5 t.Text=name.."\n"..m.top.." км/ч" t.Parent=bb
+        s.holder=h
+    end
+    local villa={slide=0} -- the beach house: its gate, its garage
+    local big={} -- models that are taken out of the picture while nobody can see them
+    local halls={}
+    task.spawn(function()
+        for _,d in ipairs(R.dealers) do
+            local model=workspace:WaitForChild("NYDHall_"..d.id,90)
+            if model then
+                local t0=os.clock()
+                while #model:GetDescendants()<(model:GetAttribute("Parts") or 1) and os.clock()-t0<20 do task.wait(.2) end
+                local hall={model=model,at=model:GetPivot().Position,cars={}}
+                hall.at=Estate.frame(R,d).Position
+                for _,p in ipairs(model:GetDescendants()) do
+                    if p:IsA("BasePart") then
+                        local car=p:GetAttribute("Car")
+                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars} end
+                        -- the hall stands in the car's world too: walls, stands, planters
+                        if R.space and (p.CanCollide or p:GetAttribute("CarOnly")) then
+                            if p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then
+                                if p.Size.X<1.4 and p.Size.X>.5 and p.Size.Y>15 then R.space.add(C(p.Position),V(p.Size.Y*.74,p.Size.X+1.2,p.Size.Y*.74),M.Concrete) end
+                            else R.space.add(p.CFrame,p.Size,M.Concrete) end
+                        end
+                    end
+                end
+                halls[#halls+1]=hall
+                big[#big+1]={m=model,kind="hall",id=d.id,at=hall.at,on=true}
+            end
+        end
+    end)
+    E.halls=halls
+    local function wanted()
+        local want={}
+        local _,root=c.character()
+        local pos=street.on and root and root.Position or V(c.car().x,0,c.car().z)
+        local room=player:GetAttribute("InApartment")
+        local park=player:GetAttribute("InParking")
+        local budget=({5,8,12,18})[G.quality] or 12
+        if park and street.on then
+            for _,f in ipairs(R.flats) do
+                if f.id==park then
+                    local tier=Estate.tier[f.id] or 1
+                    local list=E.garage()
+                    local all={}
+                    for k,i in ipairs(list) do if k<=16 then local cf=Estate.room(f)*Estate.bay(k)*C(0,Estate.PARK[tier].rise+.02,0) all[#all+1]={key="bay"..k,i=i,cf=cf,mine=true,d=(cf.Position-pos).Magnitude} end end
+                    table.sort(all,function(a,b) return a.d<b.d end)
+                    for k,w in ipairs(all) do if k<=budget then want[w.key]=w end end
+                end
+            end
+        elseif room and street.on then
+            for _,f in ipairs(R.flats) do
+                local spots=f.id==room and Estate.CAR_SPOTS[f.id]
+                if spots and not f.house then
+                    local list=E.garage()
+                    for k,s in ipairs(spots) do local i=list[(k-1)%math.max(1,#list)+1] if i and (k<=#list) then want["sky"..k]={i=i,cf=f.base*C(s.x,.64,s.z)*A(0,.6+k,0),spin=true,mine=true} end end
+                end
+            end
+        else
+            for _,h in ipairs(halls) do
+                local d=V(h.at.X-pos.X,0,h.at.Z-pos.Z).Magnitude
+                if d<(G.quality<=2 and 170 or 300) then for k,s in ipairs(h.cars) do if k<=budget then want[s.key]={i=s.i,cf=s.cf,spin=d<95 and street.on} end end end
+            end
+        end
+        -- the open garage of the beach house: the owner's two best cars, two show cars for everybody else
+        if villa.at and not park and (villa.at-pos).Magnitude<(G.quality<=2 and 230 or 420) then
+            local mine=owned("beach")
+            local list=mine and E.garage() or villa.demo
+            if not list then list={} for _,id in ipairs({"spectra","serafina"}) do for i,m in ipairs(Motors) do if m.id==id then list[#list+1]=i end end end villa.demo=list end
+            for k,s in ipairs(Villa.spots) do if list[k] then want[(mine and "villa" or "guest")..k]={i=list[k],cf=villa.f.base*C(s.x,s.y+.1,s.z)*A(0,s.a,0),mine=mine} end end
+        end
+        return want
+    end
+    -- ---------- what nobody can see is not drawn: car parks under the streets, flats and halls far away
+    local function sight(only)
+        local _,root=c.character()
+        local pos=street.on and root and root.Position or V(c.car().x,c.car().y or 0,c.car().z)
+        local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
+        local far=G.quality<=2 and 620 or 1000
+        for _,b in ipairs(big) do
+            local must=b.kind=="park" and park==b.id or b.kind=="room" and room==b.id
+            local want=E.keep or must or b.kind~="park" and (b.at-pos).Magnitude<far+(b.far or 0)+(b.on and 60 or 0)
+            if want~=b.on and (must or not only) then b.on=want b.m.Parent=want and workspace or nil end
+        end
+    end
+    E.sight=sight
+    -- the beach house stands in the cars' world: ground, walls, fence, and a gate that opens for the owner
+    local function gateState()
+        if not villa.block then return end
+        local mine=owned("beach")
+        if villa.mine==mine then return end
+        villa.mine=mine
+        villa.block.CanCollide=not mine
+        if R.space then if mine then R.space.clear(villa.list or {}) villa.list=nil else villa.list={} R.space.add(villa.block.CFrame,villa.block.Size,M.Concrete,nil,villa.list) end end
+    end
+    task.spawn(function()
+        local f for _,q in ipairs(R.flats) do if q.house then f=q end end
+        local model=f and workspace:WaitForChild("NYDApartment_"..f.id,90)
+        if not model then return end
+        local t0=os.clock()
+        while not model:GetAttribute("Furnished") and os.clock()-t0<60 do task.wait(.5) end
+        task.wait(.5)
+        for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Drive") and R.space then R.space.add(p.CFrame,p.Size,p.Material==M.Grass and M.Grass or M.Concrete) end end
+        local gate=model:FindFirstChild("Gate")
+        villa.parts={} if gate then for _,p in ipairs(gate:GetChildren()) do if p:IsA("BasePart") then villa.parts[#villa.parts+1]={p,p.CFrame} end end end
+        villa.f=f villa.at=f.mid.Position villa.block=model:FindFirstChild("GateBlock",true) villa.gate=villa.block and villa.block.Position
+        gateState()
+    end)
+    E.villa=villa
+    task.spawn(function()
+        for _,f in ipairs(R.flats) do
+            local room=workspace:WaitForChild("NYDApartment_"..f.id,60)
+            local t0=os.clock()
+            while room and not room:GetAttribute("Furnished") and os.clock()-t0<40 do task.wait(.5) end
+            task.wait(1)
+            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=f.house and 500 or 0,on=true} end
+            local park=workspace:WaitForChild("NYDParking_"..f.id,20)
+            if park then big[#big+1]={m=park,kind="park",id=f.id,at=Estate.room(f).Position,on=true} end
+        end
+    end)
+    local nextLook,refresh=0,true
+    for _,name in ipairs({"InParking","InApartment","Owned","Paints"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
+    function E.tick(dt)
+        if veilNow~=veilTo then
+            veilNow=veilTo>veilNow and 1 or math.max(0,veilNow-dt*2.6)
+            veil.BackgroundTransparency=1-veilNow veilText.TextTransparency=1-veilNow
+        end
+        local now=os.clock()
+        if refresh or now>nextLook then
+            refresh=false nextLook=now+.5
+            gateState()
+            if G.placeCash then G.placeCash() end
+            sight()
+            local want=wanted()
+            for key,s in pairs(shown) do if not want[key] then drop(key) end end
+            local made=0
+            for key,w in pairs(want) do
+                if shown[key] then shown[key].spin=w.spin end
+                if not shown[key] or shown[key].i~=w.i or w.mine and shown[key].paint~=(E.look(Motors[w.i].id)) then
+                    if made<2 then
+                        made+=1
+                        local paint=w.mine and (E.look(Motors[w.i].id)) or Motors[w.i].color or 1
+                        local s=show(key,w.i,w.cf,w.spin,paint)
+                        if s and (string.sub(key,1,3)=="bay" or string.sub(key,1,5)=="villa") then prompts(s,w.cf,w.i) end
+                    else refresh=true end
+                end
+            end
+        end
+        if villa.parts then -- the gate runs aside when the owner comes up to it
+            local _,root=c.character()
+            local pos=street.on and root and root.Position or V(c.car().x,0,c.car().z)
+            local near=villa.mine and (V(pos.X,0,pos.Z)-V(villa.gate.X,0,villa.gate.Z)).Magnitude<62
+            local goal=near and 1 or 0
+            if villa.slide~=goal then
+                villa.slide=goal>villa.slide and math.min(1,villa.slide+dt*.9) or math.max(0,villa.slide-dt*.6)
+                local k=villa.slide*villa.slide*(3-2*villa.slide)
+                for _,q in ipairs(villa.parts) do q[1].CFrame=q[2]+V(0,0,-25.4*k) end
+            end
+        end
+        for key,s in pairs(shown) do
+            if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
+        end
+    end
+    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) end end)
+    local lastRoom=player:GetAttribute("InApartment")
+    player:GetAttributeChangedSignal("InApartment"):Connect(function()
+        local room=player:GetAttribute("InApartment")
+        local through=(room=="beach" or not room) and (lastRoom=="beach" or not lastRoom) -- through the door of the beach house one simply walks
+        lastRoom=room
+        if street.on and not through then E.veil(true,"") E.veil(false) end
+    end)
+    player:GetAttributeChangedSignal("InParking"):Connect(function() if street.on then E.veil(true,"") E.veil(false) end end)
+    -- ---------- settings, reachable from everywhere (they used to live in the garage menu)
+    function E.settings()
+        if E.panel then E.panel:Destroy() E.panel=nil street.menu=false return end
+        if street.on then street.menu=true street.clearInput() end
+        local cam=workspace.CurrentCamera.ViewportSize
+        local rows=c.options() local tall=76+math.ceil(#rows/2)*54
+        local f=math.clamp(math.min(cam.X/450,cam.Y/(tall+20)),.5,1.25)
+        local root=Instance.new("TextButton") root.Text="" root.AutoButtonColor=false root.Size=UDim2.fromScale(1,1) root.BackgroundColor3=Color3.new() root.BackgroundTransparency=.45 root.Parent=gui E.panel=root
+        local box=Instance.new("Frame") box.AnchorPoint=Vector2.new(.5,.5) box.Position=UDim2.fromScale(.5,.5) box.Size=UDim2.fromOffset(430,tall) box.BackgroundColor3=Color3.fromRGB(14,19,26) box.BorderSizePixel=0 box.Active=true box.Parent=root
+        local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,18) u.Parent=box local sc=Instance.new("UIScale") sc.Scale=f sc.Parent=box
+        local function text(x,y,w,h,msg,size,color) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h) t.Font=Enum.Font.GothamBlack t.TextSize=size t.TextColor3=color or Color3.new(1,1,1) t.TextXAlignment=Enum.TextXAlignment.Left t.Text=msg t.Parent=box return t end
+        text(22,14,300,34,"НАСТРОЙКИ",21)
+        local function btn(x,y,w,h,msg,fn) local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(x,y) b.Size=UDim2.fromOffset(w,h) b.BackgroundColor3=Color3.fromRGB(34,44,57) b.BorderSizePixel=0 b.Font=Enum.Font.GothamBold b.TextSize=13 b.TextColor3=Color3.fromRGB(232,240,248) b.Text=msg b.Parent=box local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,11) r.Parent=b b.Activated:Connect(function() fn(b) end) return b end
+        btn(376,14,38,34,"✕",E.settings)
+        for k,o in ipairs(rows) do
+            local b=btn(22+(k-1)%2*197,62+math.floor((k-1)/2)*54,189,46,o.text(),function(b) o.act() b.Text=o.text() end)
+        end
+        root.Activated:Connect(E.settings)
+    end
+    G.estate=E
+    return E
+end
+return Estate

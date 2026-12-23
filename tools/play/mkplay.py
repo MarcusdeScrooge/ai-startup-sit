@@ -1,14 +1,47 @@
-import sys
-D='/home/claude/play/'; R='/home/claude/r41/'
+import sys,os
+D=os.path.dirname(os.path.abspath(__file__))+'/'; R=os.path.dirname(D[:-1])+'/src/'
 import re as re0
-rd=lambda p:re0.sub(r'(?m)^[ \t]*--(?!\[).*$','',re0.sub(r'(?m)^[ \t]+','',open(p).read()))  # the engine takes scripts up to 1 MB
-MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio']
+TOK=re0.compile(r'--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`|[ \t]+|\n\s*',re0.S)
+def squeeze(s):  # the engine takes scripts up to 1 MB: comments, indentation and needless blanks go, strings stay
+    out=[];at=0
+    for m in TOK.finditer(s):
+        t=m.group(0); out.append(s[at:m.start()]); at=m.end()
+        if t.startswith('--'): out.append(' ' if t.startswith('--[') else ''); continue
+        if t[0]=='\n': out.append('\n'); continue
+        if t[0] in ' \t':
+            a=s[m.start()-1:m.start()]; b=s[at:at+1]
+            out.append(' ' if (a.isalnum() or a=='_') and (b.isalnum() or b in '_."') or a in '.-[' or b in '.[-' else ''); continue
+        out.append(t)
+    out.append(s[at:]); return re0.sub(r'\n+','\n',''.join(out))
+rd=lambda p:squeeze(open(p).read())
+PARTS_=sys.argv[2].split(',') if len(sys.argv)>2 else None
+def only(t):  # tests that are not asked for are left out of the script
+    if not PARTS_: return t
+    o=[];skip=False
+    for l in t.split('\n'):
+        m=re0.match(r'  guard\("(\w+)",function\(\)',l)
+        if m or l.startswith('  for third='): skip=False  # a guard whose last line is not a bare `end)` must not swallow the next one
+        if m and m.group(1) not in PARTS_ and not re0.search(r'end\)\s*$',l): skip=True
+        if not skip: o.append(l)
+        if skip and re0.match(r'  end\)\s*$',l): skip=False
+    return '\n'.join(o)
+MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone']
 def modules():
-    o='local MODS={}\n'
+    # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
+    import subprocess,json
+    src={}
     for m in MODS:
-        import os
         if not os.path.exists(R+m+'.lua'): continue
-        o+=f'MODS.{m}=function(game,script,require) return (function()\n{bridge(rd(R+m+".lua")).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Cops","Teller","Peds","Hustle","Estate","Radio","Villa") else rd(R+m+".lua").replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Life","Shine") else rd(R+m+".lua")}\nend)() end\n'
+        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rd(R+m+".lua")).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career") else rd(R+m+".lua").replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone") else rd(R+m+".lua")}\nend)() end'''
+    assert max(len(x) for x in src.values())<199000,{k:len(x) for k,x in src.items() if len(x)>150000}
+    names=list(src); raw=''.join(src[n] for n in names).encode(); t='/tmp/pack_%d'%os.getpid(); open(t+'.txt','wb').write(raw)
+    js="const z=require('zlib'),f=require('fs');const b=f.readFileSync(process.argv[1]+'.txt');f.writeFileSync(process.argv[1]+'.z',z.zstdCompressSync(b,{pledgedSrcSize:b.length,params:{[z.constants.ZSTD_c_compressionLevel]:12}}))"
+    subprocess.run(['node','-e',js,t],check=True); import base64
+    z=base64.b64encode(open(t+'.z','rb').read()).decode()
+    for e in ('.txt','.z'): os.remove(t+e)
+    o='local MODS={}\ndo local E=REAL:GetService("EncodingService") local all=buffer.tostring(E:DecompressBuffer(E:Base64Decode(buffer.fromstring("'+z+'")),Enum.CompressionAlgorithm.Zstd)) local at=1\n'
+    o+='local box=Instance.new("Folder") box.Name="NYDTestModules" box.Parent=REAL:GetService("ServerStorage")\n'
+    o+='for _,q in ipairs({'+','.join('{"%s",%d}'%(n,len(src[n].encode())) for n in names)+'}) do local m=Instance.new("ModuleScript") m.Name=q[1] m.Source=all:sub(at,at+q[2]-1) at+=q[2] m.Parent=box MODS[q[1]]=function(game,script,req) return require(m)(game,script,req,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) end end end\n'
     o+='''local function requirer(g)
   local cache={}
   local function req(m)
@@ -27,15 +60,20 @@ def bridge(t):
     t=re.sub(r'([\w\.]+)\.OnServerInvoke=',r'invokes[\1.Name]=',t)
     t=re.sub(r'([\w\.]+):FireClient\(',r'FIRE(\1,',t)
     t=re.sub(r'([\w\.]+):FireAllClients\(',r'FIREALL(\1,',t)
+    # server scripts talk to each other through Bindables; the engine copies the stand-in player there, so they are bridged
+    t=re.sub(r'(\w+Hook)\.OnInvoke=',r'BIND[\1.Name]=',t)
+    t=re.sub(r'[\w\.:\(\)"]+:WaitForChild\("(NYD_(?:Economy|Wanted|Shot))"\)',r'BRIDGE("\1")',t)
+    t=t.replace('shotEvent:Fire(','BRIDGE("NYD_Shot").Event:Fire(')
     return re.sub(r'([\w\.\[\]]+)\.Triggered:Connect\(',r'TRIG(\1):Connect(',t)
-srv=bridge(rd(R+'Server.lua')); mid=bridge(rd(R+'MidtownService.lua')); cli=rd(R+'Client.lua').replace('workspace.CurrentCamera','CAM()'); test=rd(D+'test.luau')
+srv=bridge(rd(R+'Server.lua')); mid=bridge(rd(R+'MidtownService.lua')); cli=rd(R+'Client.lua').replace('workspace.CurrentCamera','CAM()'); test=squeeze(only(open(D+'test.luau').read())).replace('CABIN_FAKE()','(function() '+squeeze(open(D+'cabin_fake.luau').read())+' end)()')
+if "BIND(wantedHook" not in srv: srv=srv.replace('local f=Wanted[op]','if type(p)=="table" then p=me end local f=Wanted[op]',1) # the stand-in player loses its metatable on the way through a BindableFunction
 TB='function(e) return debug.traceback(tostring(e),2) end'
 def scope(game,script,body,ok,err):
     # game/script are plain upvalues, so the script keeps all of its own 200 local registers
     return f'local {ok},{err}\ndo local game,script,require={game},{script},requirer({game})\n{ok},{err}=xpcall(function()\n{body}\nend,{TB}) end\n'
 part=sys.argv[2] if len(sys.argv)>2 else ''
 out='local PART='+('{'+','.join(x+'=true' for x in part.split(','))+'}' if part else 'nil')+'\n'+rd(D+'prelude.luau')+rd(D+'player.luau')+modules()+'phase="server"\n'
-out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS})','serverOK','serverErr')
+out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career})','serverOK','serverErr')
 out+='print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
 out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.MidtownService',mid,'mOK','mErr')
 out+='print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))\n'

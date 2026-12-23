@@ -1,0 +1,620 @@
+-- R55 (Claude): the cabin seen from the driver's seat. Every car on sale has its own interior (tools_cabin/cabgen.py: one GLB per car,
+-- asset "cab_<id>", measures in CabinData). It exists only while the cockpit camera is on: then the body keeps its painted skin and
+-- bonnet, everything of its own inside is hidden and the cabin rides on the body frame. In all other views the cabin is out of the world.
+local Cabin={}
+local Data=require(script.Parent:WaitForChild("CabinData"))
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local clamp,floor,abs,min,max,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.pi
+local M,F=Enum.Material,Enum.Font
+local rgb=Color3.fromRGB
+local function hex(n) return rgb(floor(n/65536)%256,floor(n/256)%256,n%256) end
+local turnY=A(0,pi,0)
+-- material, reflectance, transparency for each kind of mesh; the colour comes from the kit's own texture
+local LOOK={leather={"Leather",0},soft={"Fabric",0},fabric={"Fabric",0},glove={"Leather",0},dark={"Plastic",0},gloss={"SmoothPlastic",.07},wood={"SmoothPlastic",.06},
+    carbon={"SmoothPlastic",.08},metal={"Metal",.12},script={"Metal",.12},screen={"SmoothPlastic",.04},crystal={"Glass",.3,.25},mirror={"SmoothPlastic",.35},light={"Neon",0},star={"Neon",0},paint={"SmoothPlastic",.2}}
+-- ================================================================================================ drawing on the faces
+local PX=460 -- pixels per stud on an instrument face
+local function box(p,x,y,w,h,col,tr,round,rot,name)
+    local f=Instance.new("Frame")
+    if name then f.Name=name end
+    f.AnchorPoint=Vector2.new(.5,.5) f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+    f.BackgroundColor3=col f.BackgroundTransparency=tr or 0 f.BorderSizePixel=0
+    if rot then f.Rotation=rot end
+    if round then local c=Instance.new("UICorner") c.CornerRadius=UDim.new(round>=1 and .5 or 0,round>=1 and 0 or floor(round*min(w,h))) c.Parent=f end
+    f.Parent=p
+    return f
+end
+local function ring(p,x,y,r,col,t,tr)
+    local f=box(p,x,y,2*r,2*r,col,1,1)
+    local s=Instance.new("UIStroke") s.Color=col s.Thickness=t s.Transparency=tr or 0 s.Parent=f
+    return f
+end
+local function text(p,str,x,y,w,h,size,col,font,align)
+    local l=Instance.new("TextLabel")
+    l.AnchorPoint=Vector2.new(.5,.5) l.Position=UDim2.fromOffset(x,y) l.Size=UDim2.fromOffset(w,h) l.BackgroundTransparency=1 l.BorderSizePixel=0
+    l.Text=str l.TextSize=size l.TextColor3=col l.Font=font or F.GothamMedium
+    l.TextXAlignment=align or Enum.TextXAlignment.Center l.TextYAlignment=Enum.TextYAlignment.Center
+    l.Parent=p
+    return l
+end
+-- write a property only when it changes
+local function put(o,k,v) if o[k]~=v then o[k]=v end end
+local ICE,DIM,RED,AMBER,GREEN,BLUE=rgb(236,242,248),rgb(140,150,162),rgb(255,64,54),rgb(255,176,52),rgb(92,232,130),rgb(88,170,255)
+-- a round instrument; a0..a1 in degrees clockwise from the top. Returns the setter for 0..1
+local function dial(p,cx,cy,r,o)
+    local a0,a1=o.a0 or -125,o.a1 or 125
+    local ink=o.ink or ICE
+    if o.face then box(p,cx,cy,2*r,2*r,o.face,o.facet or 0,1) end
+    if o.rim then ring(p,cx,cy,r-1.5,o.rim,3) end
+    local n,sub=o.n or 8,o.sub or 5
+    local rt=r*(o.tick or .90)
+    for i=0,n*sub do
+        local u=i/(n*sub)
+        local major=i%sub==0
+        if major or r>46 then
+            local a=math.rad(a0+(a1-a0)*u)
+            local l=(major and .15 or .08)*r
+            local red=o.red and u>=o.red-.001
+            box(p,cx+math.sin(a)*(rt-l/2),cy-math.cos(a)*(rt-l/2),major and max(2,r*.026) or max(1.4,r*.013),l,red and RED or ink,major and 0 or .35,nil,math.deg(a))
+        end
+    end
+    if o.label then
+        for i=0,n do
+            local s=o.label(i)
+            if s then local a=math.rad(a0+(a1-a0)*i/n) text(p,s,cx+math.sin(a)*rt*.70,cy-math.cos(a)*rt*.70,r*.5,r*.3,r*(o.num or .17),o.red and i/n>=o.red-.001 and RED or ink,o.font) end
+        end
+    end
+    if o.unit then text(p,o.unit,cx,cy+r*(o.unity or .40),r*1.2,r*.2,r*.115,o.unitink or DIM,o.font) end
+    local hand=box(p,cx,cy,2*r,2*r,ink,1,nil,a0,"Needle")
+    box(hand,r,r*.60,max(2.4,r*(o.nw or .035)),r*.92,o.needle or AMBER,0,.5)
+    box(p,cx,cy,r*(o.hub or .22),r*(o.hub or .22),o.cap or rgb(38,40,44),0,1)
+    local last
+    return function(u)
+        local d=floor((a0+(a1-a0)*clamp(u,0,1.02))*2+.5)/2
+        if d~=last then last=d hand.Rotation=d end
+    end
+end
+-- segments along an arc or a line, lit up to a share
+local function segs(p,n,at,w,h,col,red,off)
+    local list,last={},0
+    for i=1,n do local u=(i-.5)/n local x,y,rot=at(u) list[i]=box(p,x,y,w,h,(red and u>=red) and RED or col,off or .84,nil,rot) end
+    return function(u)
+        local k=floor(clamp(u,0,1)*n+.5)
+        if k==last then return end
+        for i=min(k,last)+1,max(k,last) do list[i].BackgroundTransparency=i<=k and 0 or (off or .84) end
+        last=k
+    end
+end
+local function arc(cx,cy,r,a0,a1) return function(u) local a=math.rad(a0+(a1-a0)*u) return cx+math.sin(a)*r,cy-math.cos(a)*r,math.deg(a) end end
+-- warning lamps: headlights, handbrake, engine, temperature
+local function lamps(p,x,y,s,gap)
+    local L={}
+    local function group(i,draw) local g=box(p,x+(i-1)*gap,y,s,s,ICE,1) draw(g) L[i]=g end
+    group(1,function(g) box(g,s*.62,s*.5,s*.42,s*.62,GREEN,0,.45) for k=-1,1 do box(g,s*.18,s*(.5+k*.22),s*.30,s*.09,GREEN,0,nil,-8) end end)
+    group(2,function(g) ring(g,s*.5,s*.5,s*.36,RED,s*.09) text(g,"!",s*.5,s*.5,s,s,s*.62,RED,F.GothamBold) end)
+    group(3,function(g) box(g,s*.5,s*.56,s*.62,s*.42,AMBER,0,.2) box(g,s*.5,s*.26,s*.34,s*.12,AMBER) box(g,s*.10,s*.56,s*.10,s*.30,AMBER) box(g,s*.90,s*.56,s*.10,s*.34,AMBER) end)
+    group(4,function(g) box(g,s*.5,s*.36,s*.13,s*.56,RED,0,.5) box(g,s*.5,s*.70,s*.30,s*.30,RED,0,1) for k=0,2 do box(g,s*.70,s*(.18+k*.15),s*.18,s*.07,RED) end end)
+    return function(light,brake,engine,temp)
+        put(L[1],"Visible",light) put(L[2],"Visible",brake) put(L[3],"Visible",engine) put(L[4],"Visible",temp)
+    end
+end
+local function scaleOf(spec)
+    local top=math.ceil((spec.top+15)/20)*20
+    local step=top>240 and 40 or 20
+    top=math.ceil(top/step)*step
+    local rev=math.ceil(spec.red/1000+.6)
+    return top,top/step,step,rev,spec.red/1000/rev
+end
+-- Each face is a function (parent, w, h, spec, data) that returns set(state)
+local FACE={}
+local function speedDial(p,x,y,r,spec,o)
+    local top,n,step=scaleOf(spec)
+    local q=table.clone(o) q.n=n q.sub=step==40 and 4 or 2 q.label=function(i) return (n>9 and i%2==1) and nil or tostring(i*step) end q.unit=o.unit~=false and "КМ/Ч" or nil
+    local f=dial(p,x,y,r,q)
+    return function(s) f(s.speed/top) end
+end
+local function revDial(p,x,y,r,spec,o)
+    local _,_,_,rev,red=scaleOf(spec)
+    local q=table.clone(o) q.n=rev q.sub=5 q.red=red q.label=function(i) return tostring(i) end q.unit=o.unit~=false and "ОБ/МИН x1000" or nil
+    local f=dial(p,x,y,r,q)
+    return function(s) f(s.rpm*spec.red/1000/rev) end
+end
+local function smallDial(p,x,y,r,o,key,a,b)
+    local q=table.clone(o) q.n=4 q.sub=1 q.a0,q.a1=-60,60 q.num=.24 q.nw=.06 q.label=function(i) return i==0 and a or i==4 and b or nil end q.unit=nil
+    local f=dial(p,x,y,r,q)
+    return function(s) f(s[key]) end
+end
+local function all(list) return function(s) for _,f in ipairs(list) do f(s) end end end
+-- luxury: two pale faces with black figures, a quiet window between them
+local function lux(face,ink,needle,num)
+    return function(p,w,h,spec)
+        box(p,w/2,h/2,w,h,rgb(20,21,24),0,.18)
+        local r=h*.46
+        local o={face=face,ink=ink,needle=needle,rim=rgb(196,190,178),cap=rgb(196,190,178),font=num,unitink=ink,hub=.16,nw=.028}
+        local x=r+h*.05
+        local L={speedDial(p,x,h/2,r,spec,o),revDial(p,w-x,h/2,r,spec,o)}
+        local gear=text(p,"N",w/2,h*.36,h*.6,h*.36,h*.34,ICE,num)
+        local digits=text(p,"0",w/2,h*.64,h*.8,h*.18,h*.15,ICE,num)
+        text(p,"КМ/Ч",w/2,h*.76,h*.8,h*.1,h*.065,DIM)
+        local lamp=lamps(p,w/2-h*.21,h*.12,h*.10,h*.14)
+        L[#L+1]=function(s) put(gear,"Text",s.gear) put(digits,"Text",s.digits) lamp(s.light,s.brake,s.engine,s.hot) end
+        return all(L)
+    end
+end
+FACE.lux=lux(rgb(240,233,216),rgb(38,30,24),rgb(176,40,32),F.Garamond)
+FACE.lux2=lux(rgb(28,44,78),rgb(238,240,244),rgb(236,240,246),F.Garamond)
+-- a full digital panel: two arcs, the big speed in the middle
+function FACE.suv(p,w,h,spec,d)
+    box(p,w/2,h/2,w,h,rgb(12,15,20),0,.12)
+    local _,_,_,rev,red=scaleOf(spec)
+    local r=h*.43
+    local x=r+h*.10
+    local glow=hex(d.amb or 0xCFE6FF)
+    local revs=segs(p,36,arc(x,h*.52,r,-130,130),h*.022,h*.07,glow,red)
+    local gear=text(p,"N",x,h*.47,r*1.2,h*.36,h*.36,ICE,F.GothamBold)
+    local rpm=text(p,"0",x,h*.70,r*1.4,h*.1,h*.085,DIM)
+    local top=scaleOf(spec)
+    local sp=segs(p,36,arc(w-x,h*.52,r,-130,130),h*.022,h*.07,glow)
+    local fuel=text(p,"",w-x,h*.47,r*1.4,h*.12,h*.12,ICE,F.GothamBold)
+    text(p,"ТОПЛИВО",w-x,h*.60,r*1.4,h*.1,h*.07,DIM)
+    local digits=text(p,"0",w/2,h*.46,w*.34,h*.42,h*.42,ICE,F.GothamBold)
+    text(p,"КМ/Ч",w/2,h*.71,w*.3,h*.12,h*.095,DIM)
+    local lamp=lamps(p,w/2-h*.24,h*.13,h*.11,h*.16)
+    return function(s)
+        revs(s.rpm*spec.red/1000/rev) sp(s.speed/top) put(digits,"Text",s.digits) put(gear,"Text",s.gear) put(rpm,"Text",tostring(floor(s.rpm*spec.red/100)*100)) put(fuel,"Text",tostring(floor(s.fuel*100)).."%")
+        lamp(s.light,s.brake,s.engine,s.hot)
+    end
+end
+-- sports digital: a wide rev band over the speed
+function FACE.sport(p,w,h,spec,d)
+    box(p,w/2,h/2,w,h,rgb(14,15,18),0,.12)
+    local _,_,_,rev,red=scaleOf(spec)
+    local glow=hex(d.amb or 0xFFFFFF)
+    local function at(u) local x=w*(.06+.88*u) local k=(u-.5)*2 return x,h*(.155+.10*k*k),k*7 end
+    local revs=segs(p,46,at,w*.013,h*.15,glow,red)
+    for i=0,rev do local x,y=at(i/rev) text(p,tostring(i),x,y+h*.155,h*.2,h*.12,h*.10,i/rev>=red-.001 and RED or DIM,F.GothamBold) end
+    local digits=text(p,"0",w/2,h*.60,w*.42,h*.44,h*.46,ICE,F.GothamBold)
+    text(p,"КМ/Ч",w/2,h*.88,w*.3,h*.12,h*.09,DIM)
+    box(p,w*.20,h*.66,h*.40,h*.44,glow,.86,.16)
+    local gear=text(p,"N",w*.20,h*.66,h*.5,h*.4,h*.36,ICE,F.GothamBold)
+    local fuel=segs(p,8,function(u) return w*(.70+.24*u),h*.60 end,w*.022,h*.07,ICE)
+    local temp=segs(p,8,function(u) return w*(.70+.24*u),h*.78 end,w*.022,h*.07,ICE,.8)
+    text(p,"ТОПЛИВО",w*.82,h*.50,w*.28,h*.1,h*.07,DIM) text(p,"ТЕМП.",w*.82,h*.69,w*.28,h*.1,h*.07,DIM)
+    local lamp=lamps(p,w*.74,h*.91,h*.11,h*.16)
+    return function(s)
+        revs(s.rpm*spec.red/1000/rev) put(digits,"Text",s.digits) put(gear,"Text",s.gear) fuel(s.fuel) temp(s.temp) lamp(s.light,s.brake,s.engine,s.hot)
+    end
+end
+-- round gauges in their own pods; what sits where depends on the car
+local function pods(o,roles,extra)
+    return function(p,w,h,spec,d)
+        local L={}
+        local tubes=d.tubes or {{-.3,0,.25},{.3,0,.25}}
+        for i,t in ipairs(tubes) do
+            local x,y,r=w/2+t[1]*PX,h/2-t[2]*PX,t[3]*PX*.95
+            local role=roles[i]
+            if role=="speed" then L[#L+1]=speedDial(p,x,y,r,spec,o)
+            elseif role=="revs" then L[#L+1]=revDial(p,x,y,r,spec,o)
+            elseif role=="fuel" then L[#L+1]=smallDial(p,x,y,r,o,"fuel","0","1") text(p,"ТОПЛИВО",x,y+r*.52,r*2,r*.3,r*.20,o.unitink or DIM,o.font)
+            elseif role=="temp" then L[#L+1]=smallDial(p,x,y,r,o,"temp","C","H") text(p,"ВОДА",x,y+r*.52,r*2,r*.3,r*.20,o.unitink or DIM,o.font)
+            elseif role=="oil" then L[#L+1]=smallDial(p,x,y,r,o,"oil","0","8") text(p,"МАСЛО",x,y+r*.52,r*2,r*.3,r*.20,o.unitink or DIM,o.font) end
+            if extra==i then
+                local g=text(p,"N",x,y+r*.66,r,r*.3,r*.26,ICE,F.GothamBold)
+                local n=text(p,"0",x,y-r*.34,r*1.2,r*.3,r*.24,ICE,F.GothamBold)
+                L[#L+1]=function(s) put(g,"Text",s.gear) put(n,"Text",s.digits) end
+            end
+            if role=="speed" or (role=="revs" and extra==i) then
+                if not L.lamp then local s=r*.16 L.lamp=lamps(p,x-s*1.95,y+r*.84,s,s*1.3) local f=L.lamp L[#L+1]=function(q) f(q.light,q.brake,q.engine,q.hot) end end
+            end
+        end
+        return all(L)
+    end
+end
+local BLACK=rgb(18,19,22)
+FACE.five=pods({face=BLACK,ink=ICE,needle=rgb(236,72,40)},{"oil","speed","revs","temp","fuel"},3)
+FACE.muscle=pods({face=rgb(24,26,30),ink=ICE,needle=rgb(255,132,40),font=F.GothamBold},{"fuel","speed","revs","temp"},3)
+FACE.classic=pods({face=rgb(22,21,20),ink=rgb(236,226,204),needle=rgb(232,92,36),unitink=rgb(170,160,140),font=F.SourceSansBold},{"fuel","speed","revs","temp"})
+FACE.italian=pods({face=rgb(20,20,20),ink=rgb(240,236,224),needle=rgb(250,196,60),unitink=rgb(176,170,156),font=F.SourceSansBold},{"revs","speed"})
+FACE.hyper=pods({face=rgb(16,20,19),ink=ICE,needle=rgb(110,232,170)},{"temp","revs","fuel"},2)
+-- hot hatch: a bright rev counter and figures beside it
+function FACE.hatch(p,w,h,spec)
+    box(p,w/2,h/2,w,h,rgb(16,17,20),0,.12)
+    local r=h*.47
+    local set=revDial(p,w*.5,h*.5,r,spec,{face=rgb(178,34,34),ink=ICE,needle=ICE,unit=false,num=.18})
+    local digits=text(p,"0",w*.17,h*.46,w*.30,h*.36,h*.34,ICE,F.GothamBold) text(p,"КМ/Ч",w*.17,h*.70,w*.3,h*.1,h*.085,DIM)
+    local gear=text(p,"N",w*.83,h*.40,w*.2,h*.4,h*.38,ICE,F.GothamBold)
+    local fuel=segs(p,8,function(u) return w*(.72+.22*u),h*.74 end,w*.020,h*.07,ICE)
+    local lamp=lamps(p,w*.07,h*.14,h*.11,h*.16)
+    return function(s) set(s) put(digits,"Text",s.digits) put(gear,"Text",s.gear) fuel(s.fuel) lamp(s.light,s.brake,s.engine,s.hot) end
+end
+-- race car: shift lights, one huge gear, temperatures
+function FACE.race(p,w,h,spec)
+    box(p,w/2,h/2,w,h,rgb(10,12,14),0,.06)
+    local n,list,last=12,{},-1
+    for i=1,n do list[i]=box(p,w*(.08+.84*(i-.5)/n),h*.11,h*.105,h*.105,i>9 and BLUE or i>6 and RED or i>3 and AMBER or GREEN,.86,1) end
+    local gear=text(p,"N",w*.5,h*.57,w*.3,h*.66,h*.66,rgb(255,214,64),F.GothamBold)
+    local digits=text(p,"0",w*.20,h*.42,w*.36,h*.3,h*.28,ICE,F.GothamBold) text(p,"КМ/Ч",w*.20,h*.60,w*.3,h*.1,h*.08,DIM)
+    local rpm=text(p,"0",w*.80,h*.42,w*.36,h*.24,h*.20,ICE,F.GothamBold) text(p,"ОБ/МИН",w*.80,h*.60,w*.3,h*.1,h*.08,DIM)
+    local water=text(p,"",w*.20,h*.84,w*.36,h*.14,h*.12,GREEN,F.GothamBold)
+    local lamp=lamps(p,w*.70,h*.85,h*.12,h*.17)
+    return function(s)
+        local k=floor(clamp((s.rpm-.45)/.5,0,1)*n+.5)
+        if k~=last then for i,b in ipairs(list) do put(b,"BackgroundTransparency",i<=k and 0 or .86) end last=k end
+        put(gear,"Text",s.gear) put(digits,"Text",s.digits) put(rpm,"Text",tostring(floor(s.rpm*spec.red/100)*100))
+        put(water,"Text","ВОДА "..(78+floor(s.temp*40)).."°") put(water,"TextColor3",s.hot and RED or GREEN) lamp(s.light,s.brake,s.engine,s.hot)
+    end
+end
+-- electric and hybrid: figures on dark glass, power to the right, charge to the left
+local function ev(charge)
+    return function(p,w,h,spec,d)
+        box(p,w/2,h/2,w,h,rgb(10,14,18),0,.14)
+        local glow=hex(d.amb or 0x58D8FF)
+        local digits=text(p,"0",w*.5,h*.46,w*.4,h*.56,h*.56,ICE,F.GothamMedium) text(p,"КМ/Ч",w*.5,h*.80,w*.3,h*.12,h*.10,DIM)
+        local power=segs(p,26,function(u) return w*(.66+.29*u),h*.50 end,w*.0075,h*.20,glow,.9)
+        text(p,"МОЩНОСТЬ",w*.805,h*.74,w*.3,h*.12,h*.085,DIM)
+        local gear=text(p,"P",w*.11,h*.46,w*.14,h*.4,h*.36,glow,F.GothamBold)
+        local fill=box(p,w*.25,h*.50,w*.13,h*.20,DIM,.7,.2) local bar=box(fill,0,h*.10,w*.13,h*.20,glow,0,.2) bar.AnchorPoint=Vector2.new(0,.5)
+        text(p,charge,w*.25,h*.74,w*.3,h*.12,h*.085,DIM)
+        local lamp=lamps(p,w*.70,h*.22,h*.13,h*.19)
+        return function(s)
+            put(digits,"Text",s.digits) power(s.power) put(gear,"Text",s.gear) put(bar,"Size",UDim2.fromOffset(floor(w*.13*s.fuel),floor(h*.20))) lamp(s.light,s.brake,s.engine,s.hot)
+        end
+    end
+end
+FACE.ev=ev("ЗАРЯД") FACE.ev2=ev("ТОПЛИВО")
+Cabin.FACE=FACE
+-- the screen in the middle: what plays, the hour, where we are going
+function Cabin.screen(p,w,h,d,style)
+    local glow=hex(d.amb or 0xE8EDF2)
+    if style=="radio" then
+        box(p,w/2,h/2,w,h,rgb(30,26,16),0,.1)
+        local ink=rgb(255,190,92)
+        local clock=text(p,"",w*.86,h*.5,w*.25,h*.7,h*.40,ink,F.SourceSansBold)
+        local track=text(p,"",w*.36,h*.5,w*.64,h*.7,h*.38,ink,F.SourceSansBold,Enum.TextXAlignment.Left) track.TextTruncate=Enum.TextTruncate.AtEnd
+        return function(s) put(clock,"Text",s.clock) put(track,"Text",s.track) end
+    end
+    box(p,w/2,h/2,w,h,rgb(16,20,26),0,.06)
+    local u=min(h,w*.62)
+    box(p,w/2,h*.02+u*.09,w,u*.18,glow,.90)
+    local clock=text(p,"",w-u*.30,u*.11,u*.5,u*.16,u*.13,ICE,F.GothamBold)
+    text(p,"NYD",u*.24,u*.11,u*.4,u*.16,u*.10,DIM,F.GothamBold)
+    local art=box(p,u*.42,h*.56,u*.52,u*.52,glow,.12,.12)
+    local bars={} for i=1,5 do bars[i]=box(art,u*(.06+.08*i),u*.26,u*.045,u*(.12+.06*(i%3)),rgb(16,20,26),0,.5) end
+    local x0=u*.80
+    local tw=w-x0-u*.10
+    local head=text(p,"МУЗЫКА",x0+tw/2,h*.56-u*.19,tw,u*.12,u*.085,glow,F.GothamBold,Enum.TextXAlignment.Left)
+    local track=text(p,"",x0+tw/2,h*.56,tw,u*.26,u*.115,ICE,F.GothamBold,Enum.TextXAlignment.Left) track.TextWrapped=true track.TextTruncate=Enum.TextTruncate.AtEnd
+    local line=box(p,x0+tw/2,h*.56+u*.22,tw,u*.022,DIM,.6,.5) local run=box(line,0,u*.011,tw,u*.022,glow,0,.5) run.AnchorPoint=Vector2.new(0,.5)
+    return function(s)
+        put(clock,"Text",s.clock) put(track,"Text",s.track) put(head,"Text",s.route and "МАРШРУТ" or "МУЗЫКА") put(run,"Size",UDim2.fromOffset(max(2,floor(tw*s.played)),max(2,floor(u*.022))))
+        for i,b in ipairs(bars) do put(b,"Size",UDim2.fromOffset(floor(u*.045),floor(u*(s.playing and .10+.24*abs(math.sin(s.beat*1.7+i*1.9)) or .06)))) end
+    end
+end
+-- the clock on the dash of the big saloons
+function Cabin.clock(p,w,h,style)
+    local dark=style=="lux2"
+    local ink=dark and ICE or rgb(40,32,26)
+    box(p,w/2,h/2,w,h,dark and rgb(28,44,78) or rgb(240,233,216),0,1)
+    for i=0,11 do local a=i*pi/6 box(p,w/2+math.sin(a)*w*.41,h/2-math.cos(a)*w*.41,i%3==0 and 3 or 1.6,w*(i%3==0 and .11 or .07),ink,0,nil,i*30) end
+    local function hand(l,t) local f=box(p,w/2,h/2,w,h,ink,1) box(f,w/2,h/2-l*w/2,t,l*w,ink,0,.5) return f end
+    local hh,mm=hand(.24,w*.035),hand(.36,w*.022)
+    box(p,w/2,h/2,w*.07,w*.07,ink,0,1)
+    return function(s) local a,b=string.match(s.clock,"(%d+):(%d+)") if a then put(hh,"Rotation",(tonumber(a)%12)*30+tonumber(b)*.5) put(mm,"Rotation",tonumber(b)*6) end end
+end
+-- a mirror: sky, houses, road and the cars behind as simple shapes (the engine cannot draw a second picture)
+function Cabin.mirror(p,w,h,side)
+    local sky=box(p,w/2,h/2,w,h,rgb(170,196,222),0,.24)
+    local g=Instance.new("UIGradient") g.Rotation=90 g.Parent=sky
+    local hy=h*.47
+    local ground=box(p,w/2,(hy+h)/2,w,h-hy,rgb(92,96,102),0)
+    local houses={}
+    for i=1,9 do
+        local q=(i-5)/4
+        local bw=w*.12
+        if abs(q)>.2 then local bh=h*(.10+.34*abs(q)^1.4)*(1+.25*math.sin(i*2.4)) houses[#houses+1]=box(p,w/2+q*w*.5,hy-bh/2,bw,bh,rgb(126,124,126),0) end
+    end
+    local vx=w*(side==0 and .5 or side<0 and .30 or .70)
+    local lines={}
+    for _,q in ipairs({-.30,.30}) do local x1=vx+q*w local dx,dy=x1-vx,h-hy lines[#lines+1]=box(p,vx+dx/2,hy+dy/2,h*.014,math.sqrt(dx*dx+dy*dy),rgb(214,214,206),.35,nil,-math.deg(math.atan2(dx,dy))) end
+    local cars={}
+    for i=1,3 do
+        local f=box(p,0,0,40,24,rgb(60,66,76),0,.22) f.Visible=false
+        local glass=box(f,20,7,30,9,rgb(26,32,40),0,.2)
+        local a,b=box(f,7,15,6,4,rgb(240,244,250),0,1),box(f,33,15,6,4,rgb(240,244,250),0,1)
+        cars[i]={f=f,glass=glass,a=a,b=b}
+    end
+    local tone=-1
+    return function(near,night)
+        local t=floor(night*8+.5)
+        if t~=tone then
+            tone=t local k=t/8
+            g.Color=ColorSequence.new(rgb(112,158,214):Lerp(rgb(10,14,34),k),rgb(226,234,240):Lerp(rgb(58,46,74),k))
+            sky.BackgroundColor3=Color3.new(1,1,1) ground.BackgroundColor3=rgb(104,108,114):Lerp(rgb(30,30,38),k)
+            for i,b in ipairs(houses) do b.BackgroundColor3=rgb(146-i*4,138-i*2,132):Lerp(rgb(34,32,46),k) end
+        end
+        for i,c in ipairs(cars) do
+            local n=near[i]
+            local on=n~=nil
+            local x,s=0,0
+            if on then s=clamp(h*7.5/n.d,h*.10,h*1.1) x=vx+n.x/n.d*w*(side==0 and 1.1 or .9) on=x>s*.3 and x<w-s*.3 end
+            put(c.f,"Visible",on)
+            if on then
+                s=floor(s) x=floor(x)
+                put(c.f,"Position",UDim2.fromOffset(x,floor(hy+s*.26))) put(c.f,"Size",UDim2.fromOffset(s,floor(s*.66))) put(c.f,"BackgroundColor3",n.c)
+                put(c.glass,"Position",UDim2.fromOffset(floor(s*.5),floor(s*.17))) put(c.glass,"Size",UDim2.fromOffset(floor(s*.74),floor(s*.24)))
+                local q=floor(s*(night>.5 and .20 or .13)) 
+                for j,b in ipairs({c.a,c.b}) do put(b,"Position",UDim2.fromOffset(floor(s*(j==1 and .17 or .83)),floor(s*.42))) put(b,"Size",UDim2.fromOffset(q,q)) end
+            end
+        end
+    end
+end
+-- ================================================================================================ the kit
+local KITS={}
+function Cabin.kit(G,name)
+    if KITS[name]~=nil then return KITS[name] or nil end
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local m=shelf and shelf:FindFirstChild(name)
+    if not m or #m:GetDescendants()<(m:GetAttribute("Parts") or 1) then return nil end -- still on its way: ask again later
+    local ref
+    for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p.Name=="REF" then ref=p break end end
+    if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
+    local k,inv=.2/ref.Size.X,ref.CFrame:Inverse()
+    local kit={parts={},name=name,scale=k}
+    for _,p in ipairs(m:GetDescendants()) do
+        local group,mat,col=string.match(p.Name,"^([CWLR])_(%a+)_%w+_(%x%x%x%x%x%x)")
+        if group and p:IsA("MeshPart") then
+            local rel=inv*p.CFrame
+            kit.parts[#kit.parts+1]={p=p,group=group,mat=mat,color=tonumber(col,16),size=p.Size*k,cf=turnY*C(rel.Position*k)*rel.Rotation} -- the import turns the whole kit half round
+        end
+    end
+    if #kit.parts<8 then KITS[name]=false return nil end
+    KITS[name]=kit
+    print("[NYD] cabin",name,"parts",#kit.parts,"scale",string.format("%.3f",k))
+    return kit
+end
+-- ================================================================================================ one cabin on one car
+local function frameOf(f) return CFrame.fromMatrix(V(f.p[1],f.p[2],f.p[3]),V(f.x[1],f.x[2],f.x[3]),V(f.y[1],f.y[2],f.y[3]),V(f.z[1],f.z[2],f.z[3])) end
+local function vec(t) return V(t[1],t[2],t[3]) end
+-- a car from the street borrows a cabin: every measure of the donor scaled by one factor and moved to its own windscreen
+local function borrow(own,b)
+    local k,o=b.s,b.o
+    local function at(t) return {t[1]*k+o[1],t[2]*k+o[2],t[3]*k+o[3]} end
+    local function face(f) return {p=at(f.p),x=f.x,y=f.y,z=f.z,w=f.w*k,h=f.h*k,cw=f.w,ch=f.h} end
+    local d=table.clone(own)
+    d.eye,d.hub=at(own.eye),at(own.hub) d.k=k d.o=V(o[1],o[2],o[3]) d.hide=b.hide or {"OP"} d.guest=true
+    d.arms={} for i,a in ipairs(own.arms) do d.arms[i]={side=a.side,wrist=at(a.wrist),elbow=at(a.elbow)} end
+    d.faces={} for n,f in pairs(own.faces) do d.faces[n]=face(f) end
+    d.ws=own.ws and face(own.ws)
+    return d
+end
+-- nil where a car has no cabin
+function Cabin.new(G,rig,spec,color)
+    local d=Data[spec.id]
+    if not d or not d.kit then
+        local b=spec.asset and Data.street[spec.asset]
+        d=b and Data[b.use] and borrow(Data[b.use],b)
+    end
+    if not d then return nil end
+    local self={G=G,rig=rig,spec=spec,d=d,color=color,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}
+    self.eyeAt=vec(d.eye) self.hub=vec(d.hub) self.axis=vec(d.axis).Unit
+    return setmetatable(self,{__index=Cabin})
+end
+function Cabin:ready() return self.model~=nil end
+local function plain(p)
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
+end
+function Cabin:build()
+    if self.model or self.dead then return self.model~=nil end
+    local G,d,spec=self.G,self.d,self.spec
+    local kit=Cabin.kit(G,d.kit)
+    if not kit then return false end
+    local m=Instance.new("Model") m.Name="Cabin"
+    local list,cf={},{}
+    self.static,self.staticCF,self.turning,self.arms={},{},{},{L={},R={}}
+    local k0,o0=d.k or 1,d.o or V()
+    for _,e0 in ipairs(kit.parts) do if not (d.guest and e0.mat=="script") then
+        local e=d.guest and {group=e0.group,mat=e0.mat,color=e0.color,cf=C(e0.cf.Position*k0+o0)*e0.cf.Rotation} or e0
+        local p=e0.p:Clone()
+        plain(p) p.Size=e0.size*k0
+        local look=LOOK[e.mat] or LOOK.dark
+        p.Material=M[look[1]] p.Reflectance=look[2] p.Transparency=look[3] or 0
+        local tex="" pcall(function() tex=p.TextureID end)
+        if e.mat=="paint" then pcall(function() p.TextureID="" end) p.Color=self.color
+        elseif e.mat=="light" or e.mat=="star" then pcall(function() p.TextureID="" end) p.Color=hex(e.mat=="light" and d.amb or 0xDCE8FF)
+        else p.Color=tex~="" and Color3.new(1,1,1) or hex(e.color) end
+        if e.mat=="light" then self.glow=self.glow or {} table.insert(self.glow,p) elseif e.mat=="star" then self.stars=p end
+        if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
+        elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})
+        else table.insert(self.arms[e.group],{p=p,cf=e.cf}) end
+        p.Parent=m
+    end end
+    -- arms: at rest they lie between the wrist on the rim and the elbow; keep every mesh in the arm's own frame
+    self.arm={}
+    for _,a in ipairs(d.arms or {}) do
+        local w,e=vec(a.wrist),vec(a.elbow)
+        local rest=CFrame.lookAt(w,e)
+        local q={wrist=w,elbow=e,parts={}}
+        for _,k in ipairs(self.arms[a.side]) do table.insert(q.parts,{p=k.p,cf=rest:Inverse()*k.cf}) end
+        table.insert(self.arm,q)
+    end
+    -- faces: thin invisible plates that carry the live pictures
+    self.sets={} self.guis={}
+    for name,f in pairs(d.faces or {}) do
+        local p=Instance.new("Part") p.Name="Face_"..name plain(p) p.Transparency=1 p.Size=V(f.w,f.h,.01) p.Parent=m
+        table.insert(self.static,p) table.insert(self.staticCF,frameOf(f)*C(0,0,-.005))
+        local g=Instance.new("SurfaceGui") g.Name=name g.Face=Enum.NormalId.Back g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+        local w,h=floor((f.cw or f.w)*PX),floor((f.ch or f.h)*PX) g.CanvasSize=Vector2.new(w,h) g.LightInfluence=0 g.ClipsDescendants=true g.Active=false g.ResetOnSpawn=false g.Adornee=p
+        g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+        g.Parent=p self.guis[name]=g
+        if name=="panel" then self.sets.panel=(FACE[d.dial] or FACE.sport)(g,w,h,spec,d)
+        elseif name=="screen" then self.sets.screen=Cabin.screen(g,w,h,d,d.screen)
+        elseif name=="clock" then self.sets.clock=Cabin.clock(g,w,h,d.dial)
+        elseif string.sub(name,1,6)=="mirror" then self.sets[name]=Cabin.mirror(g,w,h,name=="mirrorL" and -1 or name=="mirrorR" and 1 or 0) end
+    end
+    -- cracks of the windscreen on a clear plate just inside of it
+    if d.ws then
+        local p=Instance.new("Part") p.Name="Cracks" plain(p) p.Transparency=1 p.Size=V(d.ws.w,d.ws.h,.01) p.Parent=m
+        table.insert(self.static,p) table.insert(self.staticCF,frameOf(d.ws)) self.pane=p
+    end
+    -- two weak lamps without shadows: the day through the windscreen, and the glow of the instruments after dark
+    local host=Instance.new("Part") host.Name="Light" plain(host) host.Transparency=1 host.Size=V(.1,.1,.1) host.Parent=m
+    table.insert(self.static,host) table.insert(self.staticCF,C(0,self.eyeAt.Y,self.eyeAt.Z))
+    local function lamp(at,range) local a=Instance.new("Attachment") a.Position=at a.Parent=host local l=Instance.new("PointLight") l.Shadows=false l.Range=range l.Brightness=0 l.Parent=a return l end
+    self.lampA,self.lampB=lamp(V(0,.10,-1.1),8),lamp(V(0,.42,.35),8)
+    self.cfs=table.create(#self.static)
+    self.model=m
+    return true
+end
+-- which meshes of the body stay in the cockpit view: painted skin, lamps, bonnet and bumpers (the same rule as kept() in tools_cabin/shell.py)
+local STAY={P=true,L=true,J=true,A=true,R=true,V=true}
+function Cabin:keeps(e)
+    if e.kind=="helm" or e.cat=="I" or e.cat=="N" or e.cat=="G" or e.cat=="E" or e.cat=="U" then return false end
+    local code=(e.kind=="panel" and "Q"..tostring(e.panel) or e.kind=="door" and "O" or "S")..e.cat
+    for _,k in ipairs(self.d.hide or {}) do if k==code then return false end end
+    return STAY[e.cat]==true or e.kind=="panel"
+end
+function Cabin:show(inside)
+    if self.dead then return false end
+    if inside and not self:build() then inside=false end
+    if inside==self.inside then return inside end
+    self.inside=inside
+    local skin=self.rig.skin
+    if skin and skin.parts then
+        if inside then
+            for _,k in ipairs(skin.parts) do
+                if not self:keeps(k.e) and k.part.Parent then self.hidden[k.part]=true k.part.LocalTransparencyModifier=1 end
+            end
+        else
+            for p in pairs(self.hidden) do if p.Parent then p.LocalTransparencyModifier=0 end end
+            table.clear(self.hidden)
+        end
+    end
+    if self.model then self.model.Parent=inside and self.rig.body.Parent or nil end
+    if inside then self.slow=9 self.clock=9 self:pose(self.rig.body.PrimaryPart.CFrame,self.steer or 0) self.yaw,self.sway,self.nod=0,0,0 end
+    return inside
+end
+function Cabin:pose(frame,steer)
+    self.steer=steer
+    if not self.inside then return end
+    local cfs=self.cfs
+    for i,c in ipairs(self.staticCF) do cfs[i]=frame*c end
+    workspace:BulkMoveTo(self.static,cfs,Enum.BulkMoveMode.FireCFrameChanged)
+    local P=C(self.hub)
+    local turn=P*CFrame.fromAxisAngle(self.axis,-steer*3.17)*P:Inverse()
+    local world=frame*turn
+    for _,k in ipairs(self.turning) do k.p.CFrame=world*k.cf end
+    for _,a in ipairs(self.arm) do
+        local w=turn*a.wrist
+        local f=frame*CFrame.lookAt(w,a.elbow)
+        for _,k in ipairs(a.parts) do k.p.CFrame=f*k.cf end
+    end
+end
+-- the driver's eye: looks a little into the corner, leans with the body, trembles at speed (only with the live camera on)
+function Cabin:camera(dt,body,v,portrait)
+    local live=self.G.shake and 1 or 0
+    local e=1-math.exp(-dt*4.2)
+    local speed=min(1,abs(v.speed or 0)/60)
+    self.yaw+=(clamp((v.steer or 0)*.42,-.17,.17)*(.45+.55*speed)*live-self.yaw)*e
+    self.sway+=(clamp((v.roll or 0)*.55,-.05,.05)*live-self.sway)*e
+    self.nod+=(clamp((v.pitch or 0)*.6,-.05,.05)*live-self.nod)*e
+    local t=os.clock()
+    local shake=live*(min(.05,(v.impact or 0)*.05)+.0035*min(1,abs(v.speed or 0)/250)^2)
+    local at=self.eyeAt+V(-self.sway+math.sin(t*61)*shake,math.cos(t*73)*shake-abs(self.nod)*.2,-self.nod+(portrait and .16 or 0))
+    local cf=body*C(at)*A(0,-self.yaw,0)*A(-math.rad(portrait and 5 or 3),0,0)
+    return cf.Position,(cf*C(0,0,-40)).Position,cf.UpVector,portrait and 92 or 74
+end
+-- numbers for the faces, at most twenty times a second and only in the cockpit view
+local near={{},{},{}}
+function Cabin:tick(dt,v,inside,night,lock)
+    self.age+=dt
+    if not self.inside then
+        -- the kit came in after the driver had chosen this view
+        if inside and self.age>(self.again or 0) then self.again=self.age+1 if Cabin.kit(self.G,self.d.kit) then self.rig:camera(true) end end
+        -- fetch the meshes of this car once, a little after the start, while nothing else happens
+        if not self.asked and self.age>9 and (self.G.quality or 2)>=2 and abs(v.speed or 0)<30 then
+            self.asked=true
+            local kit=Cabin.kit(self.G,self.d.kit)
+            if kit and not kit.fetched then
+                kit.fetched=true
+                task.spawn(function() local l={} for i,e in ipairs(kit.parts) do l[i]=e.p end pcall(function() game:GetService("ContentProvider"):PreloadAsync(l) end) end)
+            end
+        end
+        return
+    end
+    self.night+=((night and 1 or 0)-self.night)*min(1,dt*2)
+    self.clock+=dt
+    if self.clock<.05 then return end
+    self.clock=0
+    local G,spec,s=self.G,self.spec,self.state
+    if not s then s={gear="N",digits="0",clock="",track="",played=0,beat=0} self.state=s end
+    local speed=abs(v.speed or 0)
+    s.speed=speed s.digits=tostring(floor(speed+.5)) s.rpm=clamp(v.rpm or 0,0,1.05)
+    s.gear=(v.speed or 0)<-.6 and "R" or speed<1 and (spec.electric and "P" or "N") or spec.electric and "D" or tostring(v.gear or 1)
+    s.power=clamp(abs(v.throttle or 0)*(.35+.65*min(1,speed/40)),0,1)
+    s.fuel=.78-.5*((v.distance or 0)/90000%1)
+    s.temp=clamp(.46+(v.temp or 0)*.6,0,1) s.oil=clamp(.30+.45*s.rpm-(v.engine or 0)*.25,0,1)
+    s.light=night s.brake=lock==true or speed<.5 s.engine=(v.engine or 0)>.25 or v.failed==true s.hot=(v.temp or 0)>.45 or (v.radiator or 0)>.45
+    if self.sets.panel then self.sets.panel(s) end
+    self.slow+=.05
+    if self.slow>=.45 then
+        self.slow=0
+        s.clock=G.dayClock and string.match(tostring(G.dayClock()),"%d+:%d+") or ""
+        local r=G.radio and G.radio.state and G.radio.state()
+        local go=G.life and G.life.nav and G.life.nav.name
+        s.playing=r~=nil and r.on==true and r.playing==true
+        s.route=go~=nil and not s.playing
+        s.track=s.playing and tostring(r.title or "РАДИО") or s.route and tostring(go) or (r and r.on and "ЗАГРУЗКА" or "РАДИО ВЫКЛЮЧЕНО")
+        s.beat=s.playing and s.beat+1 or 0
+        local snd=G.radio and G.radio.sound
+        s.played=s.playing and snd and snd.TimeLength>0 and clamp(snd.TimePosition/snd.TimeLength,0,1) or 0
+        if self.sets.screen then self.sets.screen(s) end
+        if self.sets.clock then self.sets.clock(s) end
+        local k=self.night
+        if self.lit==nil or abs(self.lit-k)>.04 then
+            self.lit=k
+            self.lampA.Color=rgb(204,226,255):Lerp(hex(self.d.amb or 0xFFD0A0),k) self.lampA.Brightness=.62-.40*k
+            self.lampB.Color=rgb(255,243,228):Lerp(rgb(255,218,180),k) self.lampB.Brightness=.50-.36*k
+            for _,g in pairs(self.guis) do g.Brightness=1.15-.30*k end
+            for _,p in ipairs(self.glow or {}) do p.Transparency=.35*(1-k) end
+            if self.stars then self.stars.Transparency=1-k end
+        end
+        -- a cracked windscreen shows from the inside as well
+        local glass=self.rig.skin and self.rig.skin.dmg and self.rig.skin.dmg.glass[1]
+        if self.pane and glass~=self.cracked then
+            self.cracked=glass self.pane:ClearAllChildren()
+            if glass==1 and G.CRACK_A then local x=Instance.new("Decal") x.Texture=G.CRACK_A x.Face=Enum.NormalId.Back x.Transparency=.15 x.Parent=self.pane end
+        end
+    end
+    -- the three nearest cars behind, for the mirrors
+    self.behind=(self.behind or 0)+1
+    if self.behind%2==0 and self.cars then
+        local yaw=v.yaw or 0
+        local fx,fz=math.sin(yaw),-math.cos(yaw)
+        local n=0
+        for _,a in ipairs(self.cars) do
+            if a.x and a.z then
+                local dx,dz=a.x-v.x,a.z-v.z
+                local back=-(dx*fx+dz*fz)
+                if back>9 and back<260 then
+                    local side=dz*fx-dx*fz
+                    if abs(side)<back*.6 then
+                        n+=1
+                        local e=n<=3 and near[n] or nil
+                        if not e then for _,q in ipairs(near) do if q.d>back then e=q break end end end
+                        if e then e.d,e.x,e.c=back,side,typeof(a.color)=="Color3" and a.color or type(a.color)=="number" and hex(a.color) or rgb(84,90,100) end
+                    end
+                end
+            end
+        end
+        local view={} for i=1,min(n,3) do view[i]=near[i] end
+        table.sort(view,function(p,q) return p.d>q.d end)
+        for _,name in ipairs({"mirror","mirrorL","mirrorR"}) do local f=self.sets[name] if f then f(view,self.night) end end
+    end
+end
+function Cabin:release()
+    if self.dead then return end
+    self.dead=true self.inside=false
+    if self.model then self.model:Destroy() self.model=nil end
+    table.clear(self.hidden)
+end
+return Cabin

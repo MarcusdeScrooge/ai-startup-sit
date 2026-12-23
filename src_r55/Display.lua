@@ -1,0 +1,506 @@
+local UI={}
+local Radar=require(script.Parent:WaitForChild("Radar"))
+local dark,navy,glass=0x090D13,0x181E27,0x2A313C
+local fg,sub,ice,amber=0xF5FAFC,0xABBDCD,0xFFAE54,0xFF754B
+local FONT=Enum.Font
+local bold,heavy=FONT.GothamBold,FONT.GothamBlack
+local U,xy=UDim2.fromOffset,Vector2.new
+local function clock(t)
+    return string.format("%02d:%02d.%02d",math.floor(t/60),math.floor(t)%60,math.floor(t*100)%100)
+end
+UI.clock=clock
+function UI.create(G,player,input,R,palette,action)
+    local color=G.color
+    local gui=Instance.new("ScreenGui")
+    gui.Name="NewYorkDrive"
+    gui.IgnoreGuiInset=true
+    gui.ResetOnSpawn=false
+    gui.DisplayOrder=20
+    gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    gui.Parent=player:WaitForChild("PlayerGui")
+    local function radius(frame,r)
+        local arc=Instance.new("UICorner")
+        arc.CornerRadius=UDim.new(0,r)
+        arc.Parent=frame
+    end
+    local function base(t,p,x,y,w,h,c,alpha,r)
+        local o=Instance.new(t)
+        o.BorderSizePixel=0
+        o.Position=U(x,y)
+        o.Size=U(w,h)
+        o.BackgroundColor3=color(c or dark)
+        o.BackgroundTransparency=alpha or 0
+        if r then radius(o,r) end
+        o.Parent=p
+        return o
+    end
+    local function frame(p,...)return base("Frame",p,...)end
+    local function set(o,txt,size,c,align,font)
+        o.Font=font or bold
+        o.Text=txt
+        o.TextSize=size
+        o.TextColor3=color(c or fg)
+        o.TextXAlignment=align or Enum.TextXAlignment.Left
+        return o
+    end
+    local center=Enum.TextXAlignment.Center
+    local right=Enum.TextXAlignment.Right
+    local function label(p,x,y,w,h,txt,size,c,align,font)
+        return set(base("TextLabel",p,x,y,w,h,dark,1),txt,size,c,align,font)
+    end
+    local startButton
+    local function btn(p,x,y,w,h,text,key,sz,bg,fg0)
+        local o=set(base("TextButton",p,x,y,w,h,bg or navy,.065,11),text,sz or 17,fg0 or fg,center)
+        o.Name=key
+        o.Selectable=false
+        o.Activated:Connect(function()action(key) end)
+        return o
+    end
+    local root=frame(gui,0,0,1280,720,dark,1)
+    local scale=Instance.new("UIScale")
+    scale.Parent=root
+    local garage=frame(root,0,0,1280,720,dark,1)
+    local shade=frame(garage,0,0,713,720,dark)
+    local fade=Instance.new("UIGradient")
+    fade.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.01),NumberSequenceKeypoint.new(.47,.1),NumberSequenceKeypoint.new(1,1)})
+    fade.Parent=shade
+    local menu=frame(garage,48,90,402,567,dark,1)
+    local function brand(parent,x,y)
+        for i=0,2 do
+            local sl=frame(parent,x+6+i*10,y+6,6,19,i==2 and fg or ice)
+            sl.Rotation=22
+        end
+        label(parent,x+50,y,264,31,"N E W   Y O R K     D R I V E",17,fg,nil,heavy)
+    end
+    brand(menu,0,0)
+    local number=label(menu,0,60,324,20,"",15,ice)
+    local title=label(menu,-2,79,329,72,"",44,fg,nil,heavy)
+    local engine=label(menu,1,147,351,25,"",17,sub)
+    -- R53: this menu is the tuning studio of ONE car; the car itself is chosen in the car park
+    local stats={}
+    for i,desc in ipairs({"СКОРОСТЬ","РАЗГОН","СЦЕПЛЕНИЕ"}) do
+        local y=185+i*26
+        label(menu,1,y-14,142,24,desc,13,sub)
+        frame(menu,133,y-5,181,5,glass,0,3)
+        local bar=frame(menu,133,y-5,181,5,ice,0,3)
+        stats[i]={fill=bar,value=label(menu,313,y-15,84,24,"",14,fg,right)}
+    end
+    local paints,chips={},{}
+    for i,c in ipairs(palette) do
+        local px=(i-1)%9*44
+        local ring=frame(menu,px,302+math.floor((i-1)/9)*50,40,40,fg,1,20)
+        local chip=btn(ring,3,3,34,34,"","paint"..i,14,c)
+        chip.BackgroundTransparency=0
+        chip:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(0,17)
+        paints[i]=ring
+        chip.TextSize=12 chips[i]=chip
+    end
+    label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
+    label(menu,1,408,250,20,"ДИСКИ И ВИД",13,sub)
+    local rimBtn=btn(menu,0,434,127,43,"","rims",14,glass)
+    local stage=btn(menu,135,434,127,43,"","bay",14,glass)
+    btn(menu,270,434,127,43,"МАСШТАБ","zoom",14,glass)
+    startButton=btn(menu,0,494,397,56,"ВЫЕХАТЬ    →","start",21,ice,dark)
+    btn(menu,0,558,226,46,"В ПАРКИНГ","park",16,glass)
+    btn(menu,236,558,161,46,"КРАШ-ТЕСТ","test",15,glass)
+    local options=frame(garage,0,0,375,43,dark,1)
+    local time=btn(options,0,0,116,43,"УТРО","clock",14)
+    time.AutoButtonColor=false
+    local traffic=btn(options,123,0,128,43,"ТРАФИК  +","traffic",14)
+    local sound=btn(options,258,0,116,43,"ЗВУК  +","audio",14)
+    local quality=btn(options,0,51,182,40,"","quality",14)
+    local sense=btn(options,191,51,182,40,"","sense",14)
+    sense.Visible=input.TouchEnabled
+    local tune=btn(options,0,98,182,36,"НАСТРОЙКИ","tune",13)
+    local auto=btn(options,191,98,182,36,"АВТО","auto",13)
+    local extra=frame(options,0,141,374,173,dark,1)
+    local switches={}
+    for i,k in ipairs({"effects","shake","distance","density","range","stats","soft"}) do
+        switches[k]=btn(extra,(i-1)%2*191,math.floor((i-1)/2)*43,182,37,"",k,13)
+    end
+    -- R50: authors of the licensed models (CC BY 4.0 asks for the credit to be shown)
+    btn(extra,191,129,182,37,"АВТОРЫ","credits",13)
+    local compare=btn(menu,246,52,149,29,"СРАВНИТЬ","compare",12)
+    local against=label(menu,0,172,397,19,"",12,ice)
+    local soundDot=frame(sound,9,18,7,7,amber,0,4)
+    local note=label(garage,0,0,666,25,"",15,fg,right)
+    note.TextStrokeTransparency=.48
+    local best=label(garage,0,0,575,34,"",18,ice,right)
+    best.TextStrokeTransparency=.53
+    local hud=frame(root,0,0,1280,720,dark,1)
+    hud.Visible=false
+    local controls=frame(hud,0,0,370,45,dark,1)
+    btn(controls,0,0,113,45,"КАМЕРА","view",15)
+    btn(controls,121,0,118,45,"РЕМОНТ","reset",15)
+    btn(controls,247,0,122,45,"ДОМОЙ","garage",15)
+    btn(controls,246,53,123,39,"♪  МУЗЫКА","music",14,ice,dark)
+    local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
+    btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
+    local map=frame(hud,0,0,200,200,dark,.37,25)
+    local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
+    local zoneName=label(map,0,7,200,23,"",13,ice,center) zoneName.ZIndex=5
+    local mapClock=label(map,0,160,200,17,"",13,ice,center)
+    mapClock.ZIndex=5
+    local radarMap
+    local counter=frame(hud,0,0,206,206,dark,.32,106)
+    local revs={}
+    for i=0,64 do
+        local deg= -124+248*i/64
+        local a=math.rad(deg)
+        local tick=i%8==0
+        local len=tick and 16 or 9
+        local b=frame(counter,103+math.sin(a)*91,103-math.cos(a)*91,tick and 3.2 or 2,len,i>=55 and 0xFF5639 or fg,0,1)
+        b.AnchorPoint=xy(.5,.5)
+        b.Rotation=deg
+        revs[i+1]=b
+        if tick then
+            label(counter,92+math.sin(a)*72,93-math.cos(a)*72,22,20,tostring(i/8),13,i>=55 and amber or sub,center)
+        end
+    end
+    local needle=frame(counter,103,103,4,22,0xFF813A,0,2)
+    needle.AnchorPoint=xy(.5,.5)
+    local speed=label(counter,28,66,150,62,"000",52,fg,center,heavy)
+    label(counter,48,124,110,16,"К М / Ч",12,sub,center)
+    local gear=label(counter,87,145,32,31,"N",26,ice,center,heavy)
+    local tach=label(counter,29,177,148,18,"",12,sub,center)
+    local car=frame(counter,-67,50,53,102,dark,.32,21)
+    local panels,wheels={},{}
+    for i=1,6 do
+        panels[i]=frame(car,11+(i-1)%2*16,9+math.floor((i-1)/2)*29,14,26,sub,0,5)
+    end
+    for i=1,4 do wheels[i]=frame(car,i<3 and 3 or 44,i%2==1 and 18 or 64,6,19,fg,0,3) end
+    frame(car,14,32,25,11,navy,.1,3)
+    frame(car,14,60,25,9,navy,.1,3)
+    local damage=label(counter,-88,154,96,23,"",13,fg,center)
+    damage.TextStrokeTransparency=.43
+    local assist=label(counter,-82,28,85,19,"",13,ice,center)
+    assist.TextStrokeTransparency=.48
+    local head=frame(hud,0,0,324,61,dark,.46,13)
+    local event=label(head,4,2,316,28,"",18,ice,center)
+    local goal=label(head,4,29,316,25,"",15,fg,center)
+    local fuse=frame(head,12,57,300,3,ice,0,2) fuse.Visible=false -- R55: time left before the chain is counted
+    local bench=frame(head,0,0,324,61,dark,1)
+    bench.Visible=false
+    local patch=btn(bench,0,0,137,61,"","patch",14)
+    local power=btn(bench,141,0,92,61,"","power",14)
+    btn(bench,237,0,87,61,"УДАР","load",15,ice,dark)
+    local banner=frame(hud,0,0,378,50,dark,.33,15)
+    local toast=label(banner,3,0,372,50,"",18,fg,center)
+    banner.Visible=false
+    local performance=label(hud,0,0,420,61,"",13,fg,center)
+    performance.TextStrokeTransparency=.18
+    performance.Visible=false
+    local hint=label(hud,0,0,700,25,"",15,fg,center)
+    hint.TextStrokeTransparency=.43
+    local left=frame(hud,0,0,237,112,dark,1)
+    local pedals=frame(hud,0,0,265,215,dark,1)
+    local touch=input.TouchEnabled
+    left.Visible=touch
+    pedals.Visible=touch
+    local active={}
+    local function hold(p,x,y,w,h,key,txt,c,ink,size)
+        local b=set(base("TextButton",p,x,y,w,h,c,.24,29),txt,size,ink,center)
+        b.Name=key
+        b.AutoButtonColor=false
+        b.Selectable=false
+        b.InputBegan:Connect(function(io)
+            local typ=io.UserInputType
+            if typ==Enum.UserInputType.Touch or typ==Enum.UserInputType.MouseButton1 then
+                active[io]={key,b,size}
+                b.BackgroundTransparency=.01
+                b.TextSize=size+2
+            end
+        end)
+        b.InputEnded:Connect(function(io)
+            if active[io] then b.BackgroundTransparency=.24 b.TextSize=size active[io]=nil end
+        end)
+    end
+    hold(left,0,0,108,109,"left","‹",glass,fg,55)
+    hold(left,117,0,108,109,"right","›",glass,fg,55)
+    hold(pedals,20,112,107,100,"brake","ТОРМОЗ",0x6B3844,fg,17)
+    hold(pedals,136,68,124,144,"gas","ГАЗ",ice,dark,24)
+    hold(pedals,0,29,127,73,"lock","РУЧНИК",glass,fg,17)
+    local function clear(io)
+        if active[io] then
+            local b=active[io][2]
+            b.BackgroundTransparency=.24
+            b.TextSize=active[io][3]
+            active[io]=nil
+        end
+    end
+    input.InputEnded:Connect(clear)
+    input.WindowFocusReleased:Connect(function()table.clear(active)end)
+    local overlay=frame(root,0,0,1280,720,dark,0)
+    local logo=frame(overlay,0,0,302,100,dark,1)
+    brand(logo,26,4)
+    frame(logo,0,63,302,4,glass)
+    local loadbar=frame(logo,0,63,1,4,ice)
+    local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
+    local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
+    ui.clock=time
+    ui.mapClock=mapClock
+    local creditPanel
+    function ui:credits()
+        if creditPanel then creditPanel:Destroy() creditPanel=nil return end
+        local w,h=math.min(660,self.width-40),math.min(560,self.height-60)
+        creditPanel=frame(root,(self.width-w)/2,(self.height-h)/2,w,h,dark,.04,18)
+        creditPanel.ZIndex=60 creditPanel.Active=true
+        label(creditPanel,24,14,w-160,34,"АВТОРЫ МОДЕЛЕЙ И ЗВУКОВ",20,ice,nil,heavy).ZIndex=61
+        btn(creditPanel,w-134,14,112,36,"ЗАКРЫТЬ","credits",14).ZIndex=61
+        local list=base("ScrollingFrame",creditPanel,24,62,w-48,h-80,dark,1)
+        list.ZIndex=61 list.ScrollBarThickness=5 list.AutomaticCanvasSize=Enum.AutomaticSize.Y list.CanvasSize=UDim2.new()
+        local body=label(list,0,0,w-60,20,table.concat({
+            "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
+            "",
+            "МАШИНЫ",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000",
+            "",
+            "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
+            "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4",
+            "",
+            "ГОРОД",
+            "DanielZhabotinsky — дома центра и таунхаусы",
+            "",
+            "СНАРЯЖЕНИЕ",
+            "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129",
+            "",
+            "ЗВУКИ",
+            "BigSoundBank (CC0), библиотека звуков Roblox",
+            "",
+            "Все марки, модели и номера машин в игре вымышлены.",
+        },"\n"),15,fg)
+        body.ZIndex=61 body.TextWrapped=true body.AutomaticSize=Enum.AutomaticSize.Y body.TextYAlignment=Enum.TextYAlignment.Top
+        body.Font=Enum.Font.Gotham
+    end
+    function ui:lamps(on)
+        lampBtn.Text=on and "ФАРЫ  ●" or "ФАРЫ  ○"
+        lampBtn.TextColor3=on and color(0xFFE9B0) or color(0xF1F5FB)
+    end
+    function ui:layout(w,h)
+        -- R50: the screen can report 1x1 for the first moments on a phone; until it is known the 1280x720 defaults above
+        -- are used (without them the first picture failed and the whole game stayed on the loading screen).
+        if self.laid and self.w==w and self.h==h or w<2 or h<2 then return end
+        self.w,self.h,self.laid=w,h,true
+        local vert=w/h<1.17
+        local factor=math.min(w/(vert and 680 or 1240),h/(vert and 1160 or 736))
+        local W,H=w/factor,h/factor
+        self.portrait,self.width,self.height,self.scale=vert,W,H,factor
+        scale.Scale=factor
+        root.Size=U(W,H)
+        overlay.Size,garage.Size,hud.Size=U(W,H),U(W,H),U(W,H)
+        logo.Position=U((W-302)/2,H*.5-50)
+        if vert then
+            shade.Size=U(W,757)
+            shade.Position=U(0,H-757)
+            fade.Rotation=-90
+            menu.Position=U(W/2-198,H-622)
+        else
+            shade.Size=U(727,H)
+            shade.Position=U(0,0)
+            fade.Rotation=0
+            menu.Position=U(math.max(38,W*.043),(H-604)*.5)
+        end
+        options.Position=U(W-402,math.max(61/factor,vert and 118 or 77))
+        note.Position=U(W-699,H-46)
+        note.Visible=not vert
+        best.Position=U(W-602,vert and 219 or H-90)
+        controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
+        head.Position=U((W-324)*.5,vert and 217 or 71)
+        banner.Position=U((W-378)/2,vert and 290 or 147)
+        map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
+        counter.Position=U(W-243,touch and H-451 or H-238)
+        performance.Position=U((W-420)*.5,vert and 193 or 44)
+        hint.Position=U((W-700)*.5,H-43)
+        hint.Visible=not touch and not vert
+        left.Position=U(33,H-155)
+        pedals.Position=U(W-302,H-254)
+    end
+    local samples,elapsed,slowest=0,0,0
+    function ui:sample(dt,skin)
+        if not performance.Visible then return end
+        samples=samples+1 elapsed=elapsed+dt slowest=math.max(dt,slowest)
+        if elapsed>=1 then
+            performance.Text=string.format("%.0f FPS    %.1f МС    ПИК %.1f МС",samples/elapsed,elapsed*1000/samples,slowest*1000)
+            if skin and skin.status then
+                local level=({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
+                performance.Text=performance.Text..string.format("\nNYD 2 • R40   %s / v%s   %s%s\n%s • %s   %d/%d деталей   PBR %d   LOD0 %d",tostring(game.PlaceId),tostring(game.PlaceVersion),G.automatic and "AUTO " or "",level,skin.model,skin.status,skin.loaded,skin.total,skin.pbr,skin.hi)
+            end
+            samples,elapsed,slowest=0,0,0
+        end
+    end
+    function ui:meter() performance.Visible=not performance.Visible end
+    zoneName.InputBegan:Connect(function(io)
+        if io.UserInputType==Enum.UserInputType.Touch then ui:meter() end
+    end)
+    function ui:audioStatus(mix)
+        soundDot.BackgroundColor3=color(mix.muted and sub or mix:ready() and ice or amber)
+    end
+    function ui:progress(f)
+        if G.opening then overlay.Visible=false G.opening.progress(f) return end -- R55: the skyline (module Opening)
+        overlay.Visible=f<1
+        loadbar.Size=U(302*f,4)
+        status.Text=f<.36 and "ПОДГОТОВКА ГОРОДА" or f<.89 and "ЗАГРУЗКА МАРШРУТА" or "ПРОГРЕВ ДВИГАТЕЛЯ"
+        if f>=1 then overlay.Visible=false end
+    end
+    function ui:key(key)
+        for _,info in pairs(active) do if info[1]==key then return true end end
+        return false
+    end
+    function ui:visit(activeVisit) gui.Enabled=not activeVisit table.clear(active) end
+    function ui:showMenu(show)
+        if creditPanel then creditPanel:Destroy() creditPanel=nil end
+        garage.Visible,hud.Visible=show,not show
+        banner.Visible=false
+        table.clear(active)
+    end
+    function ui:select(s,id,paint,route,timed,sky,flow,mix,record)
+        stage.Text=G.studio and "НА УЛИЦУ" or "В СТУДИЮ"
+        rimBtn.Text=({"ЗАВОДСКИЕ","БРОНЗА","СЕРЕБРО"})[G.rims or 1]
+        compare.Text=G.compare and "СБРОСИТЬ" or "СРАВНИТЬ"
+        against.Text=G.compare and string.format("К %s     %+d км/ч     %+.1f с до 100     %+d%% сцепл.",G.compare.series,s.top-G.compare.top,106/(s.accel-6)-106/(G.compare.accel-6),math.floor((s.grip-G.compare.grip)*80)) or ""
+        title.Text=(s.title or s.name).." "..s.series
+        title.TextSize=#title.Text>9 and 37 or 43
+        engine.Text=s.owned==false and string.format("%s     •     $%s",s.kind,tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or s.kind
+        if startButton then startButton.Text=s.owned==false and string.format("КУПИТЬ  $%s",tostring(s.price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) or "ВЫЕХАТЬ    →" end
+        number.Text="СТУДИЯ   /   ТЮНИНГ"
+        local vals={s.top/330,s.accel/55,s.grip/1.2}
+        local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
+        for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
+        for i,o in ipairs(paints) do o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
+        quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
+        sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
+        if G.dayClock then time.Text=G.dayClock() end
+        auto.Text=G.automatic and "АВТО   ✓" or "АВТО"
+        extra.Visible=G.tune or false
+        switches.effects.Text=G.effects and "ЭФФЕКТЫ  +" or "ЭФФЕКТЫ  –"
+        switches.shake.Text=({[0]="КАМЕРА СПОКОЙНО",[1]="КАМЕРА ОБЫЧНО",[2]="КАМЕРА ЯРКО"})[G.motion or 1]
+        switches.distance.Text=({"КАМЕРА   СПОРТ","КАМЕРА   СТАНДАРТ","КАМЕРА   ОБЗОР"})[G.distance]
+        switches.density.Text="ДЕТАЛИЗАЦИЯ    "..G.density.." / 5"
+        switches.range.Text="ПРОРИСОВКА    "..G.range.." / 5"
+        switches.stats.Text="ДИАГНОСТИКА / FPS"
+        switches.soft.Text=G.softBody==false and "КУЗОВ   ЖЁСТКИЙ" or "КУЗОВ   МЯГКИЙ"
+        traffic.Text=flow.enabled and "ТРАФИК  +" or "ТРАФИК  –"
+        sound.Text=mix.muted and "ЗВУК  –" or "ЗВУК  +"
+        note.Text=touch and "ВЕДИТЕ ПАЛЬЦЕМ, ЧТОБЫ ОСМОТРЕТЬ МАШИНУ" or "МЫШЬ   ОСМОТР      ENTER   ВЫЕХАТЬ      K   КРАШ-ТЕСТ"
+        if input.GamepadEnabled then note.Text="ПРАВЫЙ СТИК  ОСМОТР      A  ВЫЕХАТЬ      Y  КРАШ-ТЕСТ" end
+        best.Text=timed and (record and "ЛУЧШЕЕ    "..clock(record) or "ЦЕЛЬ    "..clock(R.routes[route].target)) or ""
+    end
+    function ui:message(text,seconds,now)
+        toast.Text=text
+        banner.Visible=true
+        self.toastUntil=now+seconds
+    end
+    local pins={}
+    for _,poi in ipairs(R.points) do pins[#pins+1]=poi end
+    for _,s in ipairs(R.extra or {}) do
+        if s.kind~="home" and s.kind~="store" and s.kind~="arms" and s.kind~="style" and s.kind~="dealer" and s.kind~="bank" then
+            pins[#pins+1]={p=s.p,icon=s.icon,color=0x10161E,name=s.name,emoji=true}
+        end
+    end
+    radarMap=Radar.new(G,R,map,pins)
+    ui.radar=radarMap
+    local tapMap=base("TextButton",map,0,30,200,170,dark,1) tapMap.Text="" tapMap.ZIndex=6 tapMap.Selectable=false
+    tapMap.Activated:Connect(function() if G.openMap then G.openMap() end end)
+    local here=label(map,4,176,192,15,"",11,fg,center)
+    here.ZIndex=5
+    local function radar(x,z,speed,aim,dt)
+        local home=G.estate and G.estate.homeGate and G.estate.homeGate()
+        local near=radarMap.update(x,z,speed,not aim and G.life and G.life.nav and G.life.nav.p or nil,aim,home and home.p,dt)
+        local text=near and near.name or "НАЖМИТЕ — БОЛЬШАЯ КАРТА"
+        if here.Text~=text then here.Text=text here.TextColor3=color(near and (near.emoji and ice or near.color) or fg) here.TextSize=near and 12 or 10 end
+    end
+    -- The driving HUD is disabled on foot. Move just the existing radar to a
+    -- safe corner, keeping exactly one set of markers and pooled road strips.
+    local pedestrian=Instance.new("ScreenGui")
+    pedestrian.Name="NYDWalkingMap"
+    pedestrian.DisplayOrder=3 pedestrian.ResetOnSpawn=false pedestrian.Enabled=false
+    pedestrian.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    pedestrian.Parent=gui.Parent
+    local oldVisit=ui.visit
+    local session=0
+    local saved
+    function ui:visit(hidden)
+        oldVisit(self,hidden)
+        session+=1
+        local token=session
+        if saved then
+            map.Parent=hud map.Position=saved mapScale.Scale=.86
+            pedestrian.Enabled=false saved=nil self.nextMap=nil
+        end
+        if not hidden or not player:GetAttribute("OnFoot") then return end
+        saved=map.Position
+        map.Parent=pedestrian map.Position=U(12,9)
+        mapScale.Scale=touch and .63 or .89
+        task.spawn(function()
+            while token==session and pedestrian.Parent and player:GetAttribute("OnFoot") do
+                local ch=player.Character
+                local p=ch and ch:FindFirstChild("HumanoidRootPart")
+                pedestrian.Enabled=p~=nil and p.Position.Y<100
+                if pedestrian.Enabled then
+                    local look=p.CFrame.LookVector
+                    local eye=workspace.CurrentCamera.CFrame.LookVector
+                    radarMap.turn(math.atan2(look.X,-look.Z),math.atan2(eye.X,-eye.Z))
+                    zoneName.Text="МИДТАУН"
+                    radar(p.Position.X,p.Position.Z,nil,nil,.05)
+                end
+                task.wait(.05)
+            end
+        end)
+    end
+    function ui:update(v,s,trial,score,now,dt)
+        local vel=math.floor(math.abs(v.speed)+.5)
+        speed.Text=string.format("%03d",vel)
+        gear.Text=v.speed<-.6 and "R" or vel<1 and "N" or tostring(v.gear)
+        tach.Text=string.format("%d RPM",math.floor(v.rpm*s.red/50)*50)
+        local function tint(x) return color(x>.75 and 0xFF482D or x>.32 and 0xFFA42B or x>.012 and 0xFFDA89 or 0xABD4CB) end
+        for i,b in ipairs(panels) do b.BackgroundColor3=tint(v.damage[i]) end
+        for i,b in ipairs(wheels) do
+            b.BackgroundColor3=tint(v.corners[i])
+            b.BackgroundTransparency=v.corners[i]>.919 and .8 or 0
+        end
+        damage.Text=v.failed and "ОТКАЗ" or string.format("ДВС  %d%%",math.floor(100*(1-(v.engine or 0))))
+        damage.TextColor3=tint(v.failed and 1 or v.engine or 0)
+        assist.Text=v.abs and "ABS" or v.tc and "TC" or ""
+        local rpm=math.clamp(v.rpm*s.red/8500,0,1)
+        local deg=-124+248*rpm
+        needle.Rotation=deg
+        needle.Position=U(103+math.sin(math.rad(deg))*90,103-math.cos(math.rad(deg))*90)
+        for i,b in ipairs(revs) do b.BackgroundTransparency=i<=rpm*64+1 and 0 or i>55 and .31 or .63 end
+        if now>self.toastUntil then banner.Visible=false end
+        local gate=trial.active and trial.gates[trial.next] or nil
+        local dist=gate and math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2) or 0
+        local shown
+        bench.Visible=trial.bench==true and math.abs(v.speed)<=.5
+        event.Visible=not bench.Visible
+        goal.Visible=not bench.Visible
+        if bench.Visible then
+            patch.Text=trial.patchName
+            power.Text=trial.loadSpeed.." КМ/Ч"
+        end
+        if trial.bench then
+            event.Text=v.crashComplete and "ОСМОТР ПОВРЕЖДЕНИЙ" or "КРАШ-ТЕСТ"
+            goal.Text=v.crashComplete and "РЕМОНТ   /   ПОВТОРИТЬ" or "ДЕРЖИТЕ ГАЗ  •  ПРЯМО"
+        elseif gate then
+            event.Text=clock(trial.elapsed).."      "..trial.next.." / "..#trial.gates event.TextColor3=color(ice)
+            local bearing=math.atan2((gate.tx or gate.x)-v.x,v.z-(gate.tz or gate.z))-v.yaw
+            local angle=math.atan2(math.sin(bearing),math.cos(bearing))
+            local arrow=math.abs(angle)>2.24 and "РАЗВОРОТ" or angle<-.38 and "←  ВЛЕВО" or angle>.38 and "ВПРАВО  →" or "↑  ПРЯМО"
+            goal.Text=arrow.."     "..math.floor(dist*.28).." М"
+        else
+            local big,small,tint,left_ if G.career then big,small,tint,left_=G.career.line() end
+            event.Text=big or string.format("%06d   ОЧКОВ",math.floor(score)) event.TextColor3=color(tint or ice)
+            goal.Text=small or string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
+            shown=left_
+        end
+        fuse.Visible=shown~=nil if shown then fuse.Size=U(300*shown,3) end
+        hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ДОМОЙ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ДОМОЙ     J   МУЗЫКА"
+        if v.edge then zoneName.Text=R.zone(v.edge,v.at) else zoneName.Text=v.surface=="grass" and "ГАЗОН" or v.surface=="dirt" and "ГРУНТ" or "СВОБОДНАЯ ЕЗДА" end
+        radarMap.turn(v.yaw)
+        -- the sheet of the city moves 20 times a second
+        if self.nextMap and now<self.nextMap then return end
+        self.nextMap=now+.05
+        radar(v.x,v.z,v.speed,gate and Vector3.new(gate.x,0,gate.z) or nil,.05)
+    end
+    return ui
+end
+return UI

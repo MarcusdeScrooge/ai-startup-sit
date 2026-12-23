@@ -1,0 +1,574 @@
+-- Shared R15 wardrobe. Clients own the walking actors and short-lived ragdolls.
+local Peds={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local actors=setmetatable({},{__mode="k"})
+local function bank()
+    return game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople")
+end
+function Peds.prepare()
+    if bank() then return end
+    local templates=Instance.new("Folder")
+    templates.Name="MidtownPeople"
+    templates.Parent=game:GetService("ReplicatedStorage")
+    local rng=Random.new()
+    local skin={0xEAB98D,0xC58D68,0x89543E,0xEACAA8,0xA3684A,0x754533}
+    local shirts={0x314251,0x775D4D,0x375850,0x8B4143,0xBDC5BC,0x515C78,0xC69B68}
+    local accessories={}
+    for _,kind in ipairs({"Hat","HairAccessory","Shirt","Pants","FaceAccessory"}) do
+        task.spawn(function()
+            pcall(function()
+                local p=CatalogSearchParams.new()
+                p.CreatorName="Roblox" p.MaxPrice=0 p.IncludeOffSale=false
+                p.AssetTypes={Enum.AvatarAssetType[kind]}
+                local list=game:GetService("AvatarEditorService"):SearchCatalogAsync(p):GetCurrentPage()
+                local ids={}
+                for _,item in ipairs(list) do
+                    if item.Price==0 and item.CreatorName=="Roblox" and item.Id then table.insert(ids,item.Id) end
+                end
+                if #ids>0 then accessories[kind]=ids end
+            end)
+        end)
+    end
+    local function pick(key,default)
+        local a=accessories[key] or default
+        if a then return a[rng:NextInteger(1,#a)] end
+    end
+    local function rgb(c) return Color3.fromRGB(math.floor(c/65536),math.floor(c/256)%256,c%256) end
+    local players=game:GetService("Players")
+    for i=1,10 do
+        local d=Instance.new("HumanoidDescription")
+        local face=rgb(pick("",skin))
+        d.HeadColor=face d.LeftArmColor=face d.RightArmColor=face
+        d.TorsoColor=rgb(shirts[1+i%#shirts])
+        d.LeftLegColor=rgb(i%2==0 and 0x304353 or 0x322F36) d.RightLegColor=d.LeftLegColor
+        d.HeightScale=rng:NextNumber(.96,1.05) d.WidthScale=rng:NextNumber(.88,1)
+        if i%4==0 and accessories.Hat then d.HatAccessory=tostring(pick("Hat"))
+        else d.HairAccessory=tostring(pick("HairAccessory",{63690008,48474294,376526888,62241601})) end
+        if i%3==0 and accessories.FaceAccessory then d.FaceAccessory=tostring(pick("FaceAccessory")) end
+        d.Shirt=pick("Shirt",{382538503,398633812,144076358})
+        d.Pants=pick("Pants",{398633584,382537569})
+        local function create()
+            return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)
+        end
+        local ok,model=pcall(create)
+        if not ok then
+            d.HatAccessory="" d.HairAccessory="" d.FaceAccessory="" d.Shirt=0 d.Pants=0
+            ok,model=pcall(create)
+        end
+        d:Destroy()
+        if ok and model and model:FindFirstChild("HumanoidRootPart") then
+            local root=model.HumanoidRootPart
+            model.PrimaryPart=root
+            local h=model:FindFirstChildOfClass("Humanoid")
+            h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+            h.BreakJointsOnDeath=false h.RequiresNeck=false h.EvaluateStateMachine=false h.AutoRotate=false
+            for _,p in ipairs(model:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    p.Anchored=p==root p.CanCollide=false p.CanTouch=false p.CanQuery=true
+                    p.Massless=p~=root p.CastShadow=i%2==0
+                elseif p:IsA("LuaSourceContainer") then p:Destroy() end
+            end
+            model:SetAttribute("Lift",math.max(2.65,h.HipHeight+root.Size.Y*.5))
+            model.Name="Walker"..i model.Parent=templates
+        else warn("Midtown: R15 template unavailable",i) end
+        task.wait(.36)
+    end
+end
+local anims={talk=507766666,duck=507766666,walk=507777826,idle=507766666,sit=2506281703,run=507767714,phone=507777826,paper=507766666,stroll=507777826}
+-- Playback rates matched to the real ground speed (default R15 clips are authored for ~16 studs/s).
+local rates={walk=.36,phone=.3,stroll=.3,run=.78,idle=1,paper=.6,sit=1}
+local function prop(model,kind)
+    local hand=model:FindFirstChild("RightHand")
+    if not hand then return end
+    local p=Instance.new("Part")
+    p.Name="Prop" p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Massless=true p.CastShadow=false
+    if kind=="phone" then
+        p.Size=Vector3.new(.32,.62,.06) p.Color=Color3.fromRGB(20,22,26) p.Material=Enum.Material.Glass
+        p.CFrame=hand.CFrame*C(0,-.25,-.12)*A(-.4,0,0)
+        local screen=Instance.new("Part") screen.Size=Vector3.new(.26,.5,.02) screen.Material=Enum.Material.Neon
+        screen.Color=Color3.fromRGB(150,200,255) screen.CanCollide=false screen.CanQuery=false screen.Massless=true
+        screen.CFrame=p.CFrame*C(0,0,-.035) screen.Parent=p
+        local w=Instance.new("WeldConstraint") w.Part0=p w.Part1=screen w.Parent=screen
+    else
+        p.Size=Vector3.new(1.7,1.15,.04) p.Color=Color3.fromRGB(226,222,210) p.Material=Enum.Material.SmoothPlastic
+        p.CFrame=hand.CFrame*C(-.75,-.1,-.45)*A(-.25,0,0)
+    end
+    local w=Instance.new("WeldConstraint") w.Part0=hand w.Part1=p w.Parent=p
+    p.Parent=model
+    return p
+end
+function Peds.pose(model,action)
+    local a=actors[model]
+    if not a or a.down or action==a.current then return end
+    if a.current and a.tracks[a.current] then a.tracks[a.current]:Stop(.16) end
+    a.current=action
+    for _,joint in ipairs(a.arms) do
+        joint[1].C0=joint[2]*(action=="talk" and joint[3]==1 and A(.9,-.26,.42) or
+            action=="duck" and A(2.58,0,-joint[3]*.27) or
+            action=="hands" and A(math.rad(150),0,joint[3]*.28) or
+            action=="cash" and A(1.42,0,joint[3]*.19) or
+            action=="phone" and joint[3]==1 and A(1.75,.15,.55) or
+            action=="paper" and A(1.25,0,joint[3]*-.32) or C())
+    end
+    if (action=="phone" or action=="paper") and not a.prop then a.prop=prop(model,action) end
+    if a.prop and action~="phone" and action~="paper" then a.prop:Destroy() a.prop=nil end
+    if not anims[action] then return end
+    if not a.tracks[action] then
+        local clip=Instance.new("Animation")
+        clip.AnimationId="rbxassetid://"..anims[action]
+        local ok,track=pcall(function() return a.animator:LoadAnimation(clip) end)
+        clip:Destroy()
+        if not ok then return end
+        track.Looped=true a.tracks[action]=track
+    end
+    a.tracks[action]:Play(.18,1,rates[action] or 1)
+end
+function Peds.actor(parent,id,cf,action)
+    local shelf=bank()
+    if not shelf then return end
+    local options=shelf:GetChildren()
+    if #options==0 then return end
+    local model=options[1+(id-1)%#options]:Clone()
+    local h=model:FindFirstChildOfClass("Humanoid")
+    local root=model:FindFirstChild("HumanoidRootPart")
+    if not h or not root or not model:GetAttribute("Lift") then model:Destroy() return end
+    model.PrimaryPart=root
+    local anim=h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)
+    local a={animator=anim,arms={},tracks={}}
+    for _,part in ipairs(model:GetDescendants()) do
+        if part:IsA("Motor6D") and (part.Name=="LeftShoulder" or part.Name=="RightShoulder") then
+            table.insert(a.arms,{part,part.C0,part.Name=="LeftShoulder" and -1 or 1})
+        end
+    end
+    local neck=model:FindFirstChild("Neck",true)
+    if neck and neck:IsA("Motor6D") then a.neck=neck a.neutral=neck.C0 end
+    actors[model]=a
+    model:SetAttribute("Pedestrian",true)
+    model:PivotTo(cf*C(0,model:GetAttribute("Lift"),0))
+    model.Parent=parent
+    Peds.pose(model,action)
+    return model
+end
+local fallen=0
+function Peds.hit(model,impulse)
+    local a=actors[model]
+    if not a or a.down or not model.Parent then return false end
+    a.down=true
+    if fallen>=5 then model:Destroy() return true end
+    fallen+=1
+    local root=model.PrimaryPart
+    local floor=Instance.new("Part")
+    floor.Name="RagdollFloor" floor.Anchored=true floor.Transparency=1
+    floor.CanQuery=false floor.CanTouch=false floor.Size=V(124,.35,124)
+    floor.CFrame=C(root.Position-V(0,model:GetAttribute("Lift")+.2,0))
+    floor.Parent=model
+    task.delay(4,function()
+        fallen-=1 actors[model]=nil model:Destroy()
+    end)
+    for _,track in pairs(a.tracks) do track:Stop(0) end
+    for _,j in ipairs(model:GetDescendants()) do
+        if j:IsA("Motor6D") and j.Part0 and j.Part1 and j.Part0~=root and j.Part1~=root then
+            local u,v=Instance.new("Attachment"),Instance.new("Attachment")
+            u.CFrame=j.C0 v.CFrame=j.C1 u.Parent=j.Part0 v.Parent=j.Part1
+            local joint=Instance.new("BallSocketConstraint")
+            joint.Attachment0=u joint.Attachment1=v joint.LimitsEnabled=true joint.UpperAngle=49
+            joint.TwistLimitsEnabled=true joint.TwistLowerAngle=-27 joint.TwistUpperAngle=27
+            joint.Parent=j.Part0
+            local no=Instance.new("NoCollisionConstraint")
+            no.Part0=j.Part0 no.Part1=j.Part1 no.Parent=j.Part0
+            j.Enabled=false
+        end
+    end
+    local velocity=typeof(impulse)=="Vector3" and impulse or V(0,5,0)
+    if velocity.Magnitude>50 then velocity=velocity.Unit*50 end
+    for _,p in ipairs(model:GetChildren()) do
+        if p:IsA("BasePart") and p~=floor then
+            p.Anchored=false p.Massless=false p.CanCollide=p~=root
+            p.AssemblyLinearVelocity=velocity
+        end
+    end
+    return true
+end
+local panic={}
+function Peds.panic(id,center,expires)
+    panic[id]={point=center,untilTime=expires}
+end
+local doors={}
+function Peds.door(id,t)
+    return (doors[id] or 0)>t
+end
+-- Explicit paths keep gait independent of frame rate. A valid crossing
+-- starts only in the pedestrian phase and clears the lane before red.
+function Peds.route(track,time,signalClock)
+    local i=track.id
+    local yaw=math.pi
+    if track.seat then
+        local phase=(time+i*4)%30
+        local u=math.clamp(math.min(phase,30-phase)/3,0,1)
+        if u==1 then return track.cf*C(0,-.64,0),"sit" end
+        return track.cf*C((1-u)*13,0,-5*(1-u))*A(0,phase<15 and 1.94 or -1.2,0),"walk"
+    elseif track.chat then
+        local wave=math.sin(time*.91+i*.3)
+        return track.cf*A(0,.09*wave,0),wave*track.chat>.26 and "talk" or "idle"
+    elseif track.shop then
+        local phase=(time+i*2.7)%32
+        local u=math.min(phase,32-phase)
+        local side=track.flank
+        if u>12 then return track.cf,"idle",true end
+        local x=side*math.max(0,40-u*5)
+        local z=-(track.inset or 14)+math.max(0,u-8)*((track.inset or 14)+6)/4
+        local angle=u<8 and side*yaw/2 or yaw
+        if phase>16 then angle+=yaw end
+        return track.cf*C(x,0,z)*A(0,angle,0),"walk",false,u>9
+    elseif track.phase then
+        local phase=signalClock+track.phase
+        local u=math.clamp((phase%24-12)/11,0,1)
+        local way=math.floor(phase/24)%2==0 and 1 or -1
+        return track.cf*C(0,0,(.5-u)*way*(track.len or 66))*A(0,way==1 and 0 or yaw,0),u>0 and u<1 and "walk" or "idle"
+    end
+    local k=i%23
+    local action=k==0 and "run" or k%8==1 and "phone" or k==3 and "paper" or k==4 and "idle" or k%6==5 and "stroll" or "walk"
+    local speed=action=="run" and 10 or (action=="idle" or action=="paper") and 0 or 4+(i%9)*.25
+    local u=(time*speed/track.len+i*.618)%2
+    return track.cf*C(0,0,(math.abs(1-u)-.5)*track.len)*A(0,u>1 and yaw or 0,0),action
+end
+function Peds.crowd(G,R,parent)
+    local X=R.origin
+    local tracks={}
+    local function path(t,length,phase,seat)
+        local track={cf=t,len=length,phase=phase,seat=seat,id=#tracks+1}
+        table.insert(tracks,track)
+        return track
+    end
+    for _,z in ipairs({0,445,1100,1850,2600,3370,4250}) do
+        for j=-11,11 do
+            local x=j*176
+            if (z>0 or math.abs(x)<1190) and (z~=445 or x> -1150) then
+                for _,side in ipairs({-1,1}) do
+                    local center=z+side*(z==3370 and 30 or 24)
+                    local free=true
+                    for _,axis in ipairs({-2010,-1380,-640,170,810,1200,1840}) do
+                        if math.abs(x-axis)<113 then free=false end
+                    end
+                    if free then path(C(X+x,.32,center)*A(0,math.pi/2,0),124) end
+                end
+            end
+        end
+    end
+    for _,x in ipairs({-2010,-1380,-640,170,810,1200,1840}) do
+        for _,z in ipairs({768,1260,1490,1680,2020,2250,2440,2770,3005,3200,3550,3760,4050}) do
+            if x~=-1380 or z>1100 then
+                for _,side in ipairs({-1,1}) do path(C(X+x+side*(x==-1380 and 24 or 21),.36,z),157) end
+            end
+        end
+    end
+    for i=0,64,4 do
+        path(C(X-1380+i*40,.08,-158-46*math.sin(i*.27))*A(0,.28*math.cos(i*.27),0)*C(0,0,13),0,nil,true)
+    end
+    for z=-1410,4390,145 do
+        path(C(X+2908,.02,z),138)
+        if z%2==0 then path(C(X+2842,.02,z),127) end
+    end
+    for _,pier in ipairs(R.piers) do
+        path(C(X+2937+pier[2]*.42,.02,pier[1])*A(0,-math.pi/2,0),pier[2]*.96)
+    end
+    -- R55: over the zebras, while the cars of that road have red (Traffic: a street stops from 10 to 24 of its cycle, an avenue
+    -- twelve seconds later), from kerb to kerb and always finished before they start
+    for i,signal in ipairs(G.crossings) do
+        if signal.z>900 then
+            local wide=math.abs(signal.x-X+1380)<1 and 31 or 17.5
+            for k=0,1 do
+                local turned=(i+k)%2*2
+                if not (wide==31 and signal.z<1200) then
+                    local avenue=k==0 -- across the avenue, on the arm north or south of the junction
+                    local half=avenue and wide or 17.5
+                    local away=(avenue and 17.5 or wide)+6
+                    local arm=C(signal.x,.34,signal.z)*A(0,(k+turned)*math.pi/2,0)*C(0,0,away)*A(0,math.pi/2,0)
+                    local track=path(arm,(half+4)*2,signal.phase+(avenue and 12 or 0)) track.zebra=half
+                end
+            end
+        end
+    end
+    for _,shop in ipairs(R.stores) do
+        for _,sign in ipairs({1,-1}) do
+            local track=path(shop.frame*C(0,.33,0),60)
+            track.shop=shop.id track.flank=sign
+        end
+    end
+    for _,corner in ipairs({{-1037,1147},{-430,1146},{-1418,2150},{-1342,1960},{210,721},{-681,1292},{121,133},{270,40},{-470,-51},{-690,2820},{-591,1468},{1880,1950}}) do
+        local t=C(X+corner[1],.32,corner[2])
+        for _,sign in ipairs({-1,1}) do
+            local track=path(t*C(0,0,sign*2.6)*A(0,sign==1 and 0 or math.pi,0),0)
+            track.chat=sign track.center=t.Position
+        end
+    end
+    -- lawns behind the buildings (R49): a stroll along each gravel walk
+    for i,g in ipairs(R.greens or {}) do
+        if R.greenUse(i)=="park" then
+            local w,d=g[3]-g[1],g[4]-g[2]
+            local mid=C(X+(g[1]+g[3])/2,.4,(g[2]+g[4])/2)
+            path(mid*C(0,0,2)*A(0,math.pi/2,0),w-6)
+        end
+    end
+    -- R49: everybody stays on the pavements. The kerb (e.curb) is the real edge of the carriageway; walking tracks are laid
+    -- 5 studs behind it and trimmed to the longest stretch free of roads and of buildings (R.walls). Nobody crosses a road.
+    do
+        local bins={}
+        for _,b in ipairs(R.walls or {}) do
+            if b[5]<8 then
+                for i=math.floor((b[1]-b[3]/2)/160),math.floor((b[1]+b[3]/2)/160) do
+                    for j=math.floor((b[2]-b[4]/2)/160),math.floor((b[2]+b[4]/2)/160) do
+                        local k=i*1000+j
+                        bins[k]=bins[k] or {} table.insert(bins[k],b)
+                    end
+                end
+            end
+        end
+        local function clear(pos,margin)
+            local x,z=pos.X,pos.Z
+            for _,e in ipairs(R.cells[math.floor(x/160)*1000+math.floor(z/160)] or {}) do
+                local u,v=x-e.a.x,z-e.a.z
+                local s=math.clamp(u*e.dx+v*e.dz,0,e.len)
+                local ox,oz=u-s*e.dx,v-s*e.dz
+                if ox*ox+oz*oz<(e.curb+margin)^2 then return false end
+            end
+            x-=X
+            for _,b in ipairs(bins[math.floor(x/160)*1000+math.floor(z/160)] or {}) do
+                if math.abs(x-b[1])<b[3]/2+1.4 and math.abs(z-b[2])<b[4]/2+1.4 then return false end
+            end
+            return true
+        end
+        Peds.clear=clear
+        local kept={}
+        for _,t in ipairs(tracks) do
+            local ok=true
+            if t.phase then
+                ok=clear((t.cf*C(0,0,t.len/2)).Position,.8) and clear((t.cf*C(0,0,-t.len/2)).Position,.8)
+            elseif t.shop then
+                -- walk in along the pavement in front of the shop, never on the carriageway
+                t.inset=5.6
+                ok=clear((t.cf*C(0,0,-5.6)).Position,.6)
+            elseif t.seat then
+                for u=0,1,.25 do if not clear((t.cf*C((1-u)*13,0,-5*(1-u))).Position,1.2) then ok=false break end end
+            elseif t.chat then
+                ok=clear(t.cf.Position,3)
+            elseif (t.len or 0)>0 then
+                local p=t.cf.Position
+                local e,d,along,nx,nz=R.near(p.X,p.Z)
+                if e and d>.5 and d<e.curb+24 then
+                    local side=Vector3.new(nx,0,nz)/d
+                    local base=Vector3.new(e.a.x+e.dx*along,p.Y,e.a.z+e.dz*along)+side*(e.curb+5)
+                    t.cf=CFrame.lookAt(base,base+Vector3.new(e.dx,0,e.dz))
+                end
+                local n=24
+                local best,bestFrom,run,from=0,0,0,0
+                for i=0,n do
+                    if clear((t.cf*C(0,0,(i/n-.5)*t.len)).Position,1.6) then
+                        if run==0 then from=i end
+                        run+=1
+                        if run>best then best,bestFrom=run,from end
+                    else run=0 end
+                end
+                local span=(best-1)/n*t.len
+                if best>=2 and span>=26 then
+                    local mid=((bestFrom+(best-1)/2)/n-.5)*t.len
+                    t.cf=t.cf*C(0,0,mid) t.len=span
+                else ok=false end
+            end
+            if ok then kept[#kept+1]=t t.id=#kept end
+        end
+        tracks=kept
+    end
+    local live,clock,refresh={},0,0
+    -- R52: people who drop out of range are used again for the next pavement instead of being destroyed and cloned anew
+    -- (at speed that was up to 8 ms in one frame).
+    local spare={}
+    local function rest(t)
+        local m=t.model t.model=nil
+        if not m then return end
+        local a=actors[m]
+        if a and not a.down and m.Parent and #spare<10 then
+            m:PivotTo(C(X,-420,0)) spare[#spare+1]=m
+        else actors[m]=nil m:Destroy() end
+    end
+    local sirens={}
+    -- R55: people on the carriageway (the street cars stop for them), things worth looking at, and a word now and then
+    local people={} G.people=people
+    local serial,scenePoint,sceneAt=nil,nil,-99
+    local bubble,bubbleAt
+    local WORDS={crash={"Все целы?","Надо позвонить в службу спасения","Вот это удар…","Осторожнее!"},
+        near={"Осторожнее, здесь люди!","Эй, это тротуар!","Потише, пожалуйста!"},
+        foot={"Добрый день!","Хорошего дня!","Отличная погода, правда?","Здравствуйте!"}}
+    local lastWord
+    local function speak(model,kind)
+        local head=model:FindFirstChild("Head")
+        if not head or clock<(bubbleAt or 0) then return end
+        bubbleAt=clock+(kind=="foot" and 14 or 7)
+        if not bubble or not bubble.Parent then
+            bubble=Instance.new("BillboardGui") bubble.Name="NYDWord" bubble.Size=UDim2.fromOffset(210,30) bubble.StudsOffset=V(0,2.4,0) bubble.MaxDistance=70 bubble.AlwaysOnTop=false
+            local l=Instance.new("TextLabel") l.Size=UDim2.fromScale(1,1) l.BackgroundColor3=Color3.fromRGB(24,29,38) l.BackgroundTransparency=.2 l.TextColor3=Color3.fromRGB(240,243,247)
+            l.Font=Enum.Font.GothamMedium l.TextSize=14 l.Name="Text" l.Parent=bubble
+            local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,9) r.Parent=l
+        end
+        local list=WORDS[kind] local k=math.random(#list) if list[k]==lastWord then k=k%#list+1 end lastWord=list[k]
+        bubble["Text"].Text=lastWord bubble.Size=UDim2.fromOffset(28+utf8.len(lastWord)*8,28) bubble.Adornee=head bubble.Enabled=true bubble.Parent=parent
+        local mine=bubbleAt
+        task.delay(3,function() if bubbleAt==mine then bubble.Enabled=false bubble.Adornee=nil end end)
+    end
+    local scene=workspace:FindFirstChild("ApexWorld")
+    return function(v,dt,driving)
+        clock+=dt
+        local q=G.quality or 2
+        local fast=driving and math.clamp((math.abs(v.speed)-110)/120,0,1) or 0
+        local budget=math.floor(({5,11,21,32})[q]*math.clamp(tonumber(G.pedestrians) or 1,0,1)*(1-.45*fast)+.5)
+        if clock>=refresh then
+            refresh=clock+.38
+            table.clear(sirens)
+            if scene then
+                for _,obj in ipairs(scene:GetChildren()) do
+                    if obj.Name=="PoliceCar" and obj:IsA("Model") then
+                        local sound=obj:FindFirstChildWhichIsA("Sound",true)
+                        if sound and sound.Playing and sound.Looped then table.insert(sirens,obj:GetPivot().Position) end
+                    end
+                end
+            end
+            local near={}
+            for i,t in ipairs(tracks) do
+                local p=t.center or t.cf.Position
+                local d=(p.X-v.x)^2+(p.Z-v.z)^2
+                if d<(150+q*63)^2 and (t.ready or 0)<clock then
+                    t.weight=d*(t.model and .78 or 1)*(t.zebra and .6 or t.seat and .53 or t.shop and .42 or t.chat and .75 or 1)
+                    t.id=i near[#near+1]=t
+                end
+            end
+            table.sort(near,function(a,b)return a.weight<b.weight end)
+            local nextLive={}
+            for i=1,math.min(#near,budget) do nextLive[near[i]]=true end
+            for t in pairs(live) do
+                if not nextLive[t] and t.model then rest(t) t.flee=nil end
+            end
+            live=nextLive
+        end
+        local signalClock=os.clock()
+        for key,event in pairs(panic) do
+            if workspace:GetServerTimeNow()>event.untilTime then panic[key]=nil end
+        end
+        local new=0
+        table.clear(people) people.watching=0
+        -- a crash of the player's car: who stands near looks, some film it with the phone
+        if v.serial~=serial then
+            if serial and v.serial and v.serial>serial and v.hit and (v.hit.force or 0)>.3 then scenePoint,sceneAt=V(v.x,0,v.z),clock end
+            serial=v.serial
+        end
+        for t in pairs(live) do
+            -- a walker who stopped to look goes on from where he stood
+            local cf,action,hidden,entering=Peds.route(t,clock-(t.shift or 0),signalClock)
+            if t.watch then
+                if clock<t.watch and not t.flee then
+                    cf=t.stand action=t.film and "phone" or "idle" people.watching+=1
+                    if not t.phase then t.shift=(t.shift or 0)+dt end
+                else t.watch=nil end
+            elseif scenePoint and clock-sceneAt<1 and t.model and not t.flee and not t.seat and not t.shop and (not t.phase or action=="idle") then
+                local at=cf.Position
+                local far=(V(at.X,0,at.Z)-scenePoint).Magnitude
+                if far>9 and far<115 then
+                    t.watch=clock+5+(t.id*7%5) t.stand=CFrame.lookAt(at,V(scenePoint.X,at.Y,scenePoint.Z)) t.film=t.id%3==0
+                    speak(t.model,"crash")
+                end
+            end
+            if t.phase and action=="walk" or t.flee and t.jump then people[#people+1]=cf.Position end
+            if entering and not t.flee then doors[t.shop]=signalClock+.6 end
+            if hidden and not t.flee then
+                rest(t)
+                continue
+            end
+            if t.flee then
+                local d=clock-t.flee
+                if d>=3 then
+                    t.flee=nil t.ready=clock+5
+                    rest(t)
+                    continue
+                elseif t.jump then
+                    local u=math.min(d/.58,1)
+                    if d<=.58 or not t.escape2 then
+                        cf=t.escape*C(0,2.1*math.sin(math.pi*u),-u*4)
+                    else
+                        -- landed: run on along the pavement, away from the car, not out into the road
+                        cf=t.escape2*C(0,0,-(d-.58)*9)
+                    end
+                    action="run"
+                elseif d<.44 then
+                    cf=t.escape*C(0,-.9,0)*A(-.57,0,0)
+                    action="duck"
+                else
+                    cf=t.escape*C(0,0,-(d-.44)*14)
+                    action="run"
+                end
+            end
+            if not t.model and (t.ready or 0)<clock and new<(fast>0 and 1 or 2) then
+                local m=table.remove(spare)
+                if m and m.Parent and actors[m] then t.model=m
+                else new+=1 t.model=Peds.actor(parent,t.id,cf,action) end
+            end
+            if t.model then
+                local actor=actors[t.model]
+                if not actor or actor.down then t.model=nil t.ready=clock+10 t.flee=nil
+                else
+                    local p=cf.Position
+                    if not t.flee then
+                        for _,event in pairs(panic) do
+                            local delta=p-event.point
+                            if delta.Magnitude<108 then
+                                local away=V(delta.X,0,delta.Z)
+                                -- flee along the pavement (the track axis), whichever way leads away from the danger
+                                local axis=t.shop and t.cf.RightVector or t.cf.LookVector
+                                axis=V(axis.X,0,axis.Z)
+                                axis=axis.Magnitude>.1 and axis.Unit or V(1,0,0)
+                                local dir=(away:Dot(axis)>=0) and axis or -axis
+                                t.escape=CFrame.lookAt(p,p+dir)
+                                t.jump=false
+                                t.flee=clock
+                                break
+                            end
+                        end
+                    end
+                    local rel=V(p.X-v.x,0,p.Z-v.z)
+                    if driving and math.abs(v.speed)>7 and rel.Magnitude<54 then
+                        local dir=V(math.sin(v.yaw),0,-math.cos(v.yaw))*math.sign(v.speed)
+                        local along=dir:Dot(rel)
+                        local side=rel-dir*along
+                        if math.abs(along)<8.6 and side.Magnitude<4.2 then
+                            Peds.hit(t.model,dir*math.min(39,math.abs(v.speed)*.43)+V(0,10,0))
+                            t.model=nil t.ready=clock+10 t.flee=nil
+                        elseif along>0 and along<math.clamp(math.abs(v.speed)*.72,13,48) and side.Magnitude<8.5 and not t.flee and not t.seat then
+                            t.jump=true speak(t.model,"near")
+                            t.flee=clock t.escape=CFrame.lookAt(p,p+(side.Magnitude>.2 and side or V(-dir.Z,0,dir.X)))
+                            local axis=t.shop and t.cf.RightVector or t.cf.LookVector
+                            axis=V(axis.X,0,axis.Z)
+                            axis=axis.Magnitude>.1 and axis.Unit or V(1,0,0)
+                            local landed=t.escape*C(0,0,-4)
+                            t.escape2=CFrame.lookAt(landed.Position,landed.Position+((dir:Dot(axis)>=0) and axis or -axis))
+                        end
+                    end
+                    if t.model and not driving and not t.flee and rel.Magnitude<9 and t.id%3==0 and (t.greeted or -99)<clock-60 then t.greeted=clock speak(t.model,"foot") end
+                    if t.model then
+                        if actor.neck then
+                            local yaw=0
+                            if not t.flee then
+                                for _,source in ipairs(sirens) do
+                                    local rel=cf:PointToObjectSpace(source)
+                                    if rel.Magnitude<88 then yaw=math.clamp(math.atan2(-rel.X,-rel.Z),-.92,.92) break end
+                                end
+                            end
+                            actor.look=(actor.look or 0)+(yaw-(actor.look or 0))*math.min(1,dt*6)
+                            if yaw~=0 or math.abs(actor.look)>.002 then actor.neck.C0=actor.neutral*A(0,actor.look,0) end
+                        end
+                        Peds.pose(t.model,action)
+                        t.model:PivotTo(cf*C(0,t.model:GetAttribute("Lift"),0))
+                    end
+                end
+            end
+        end
+    end
+end
+return Peds

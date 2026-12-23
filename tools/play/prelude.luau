@@ -39,4 +39,6 @@ end
 local DS={GetDataStore=function(_,n) return dataStore(n) end,GetOrderedDataStore=function(_,n) return dataStore(n) end,GetGlobalDataStore=function() return dataStore("g") end}
 local ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS end return REAL:GetService(n) end,BindToClose=function() end})
 local H={}
+local BIND,BRIDGED={},{}
+local function BRIDGE(name) local b=BRIDGED[name] if not b then b={Event=signal(),Invoke=function(_,...) local t0=os.clock() while not BIND[name] and os.clock()-t0<20 do task.wait(.05) end return BIND[name](...) end} BRIDGED[name]=b end return b end
 local function HOOK(t) for k,v in pairs(t) do H[k]=v end end

@@ -1,0 +1,1290 @@
+-- R55 (guns): weapons in the player's hands. The first part is plain arithmetic shared by the server and the device; the
+-- rest (Arms.client) is the device: touch, mouse and gamepad, aim assist, recoil, camera, pose, effects and the whole HUD
+-- on foot, the goal line of a robbery and the settings. Money, ammunition, hits and the wanted level stay on the server.
+local Arms={}
+local V3,V2,CF,CA=Vector3.new,Vector2.new,CFrame.new,CFrame.Angles
+local clamp,floor,abs,min,max,sin,cos,exp,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.sin,math.cos,math.exp,math.pi
+Arms.ORDER={"pistol","makarov","m1911","prism","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","tube","six","rocket","baton","chainsaw"}
+-- keys 1..6: sidearms, automatics, shotguns, long range and heavy, explosives, melee
+Arms.SLOT={pistol=1,makarov=1,m1911=1,prism=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,grenade=5,tube=5,six=5,rocket=5,baton=6,chainsaw=6}
+Arms.WALK,Arms.RUN,Arms.SPRINT,Arms.AIM,Arms.CROUCH=16,15,23,9,8
+-- Half angle (radians, as a ratio) of the cone a shot can leave in. bloom 0..1 grows with every shot in a row.
+function Arms.cone(spread,pellets,ads,speed,crouch,bloom,hip)
+    if hip and not ads then spread=hip end -- a telescopic rifle fired from the hip hits nothing
+    if (pellets or 1)>1 then return spread*(ads and .8 or 1)*(1+.12*min((speed or 0)/16,1.4)) end
+    local move=min((speed or 0)/16,1.5)*max(spread,.006)*(ads and .3 or .9)
+    return (spread*(ads and .45 or 1.15)*(1+(bloom or 0)*(ads and .7 or 1.3))+move)*(crouch and .75 or 1)
+end
+function Arms.bloom(b,dt,shots) return clamp((b or 0)*exp(-(dt or 0)*5.5)+(shots or 0)*.15,0,1) end
+-- Damage over distance: full to the first number, then falling to a floor at the edge of the range.
+Arms.FADE={shotgun={24,.3},saiga={22,.3},smg={70,.62},thompson={70,.62},pistol={80,.6},makarov={70,.6},m1911={85,.62},prism={95,.62},snub={90,.65},rifle={160,.74},ak={150,.74},belt={170,.76},tigr={500,.9},polar={700,.92}}
+function Arms.fade(kind,range,d)
+    local f=Arms.FADE[kind]
+    if not f or d<=f[1] then return 1 end
+    return 1-(1-f[2])*clamp((d-f[1])/max(1,(range or 300)-f[1]),0,1)
+end
+-- The kick of shot n of a burst: up first, then flatter with a slow, learnable drift to the sides.
+function Arms.recoil(kick,n) return kick*(n<=3 and 1 or n<=8 and .72 or .42),kick*.55*sin(n*.85+.6)*(n>2 and 1 or .3) end
+function Arms.client(c)
+local G,R,ui,player,input,street,flow=c.G,c.R,c.ui,c.player,c.input,c.street,c.flow
+local run,Peds,ny,scene,remote=c.run,c.Peds,c.ny,c.scene,c.remote
+local character,camera=c.character,c.camera
+local Players=game:GetService("Players")
+local tweens=game:GetService("TweenService")
+local Debris=game:GetService("Debris")
+local gate=workspace
+local A={mode=input.TouchEnabled and "touch" or "mouse",touches={},rect={},fx={}}
+local set={look=3,aim=3,assist=1,left=1}
+A.set=set
+local STEP={.55,.78,1,1.3,1.7}
+local P={dark=0x090D13,panel=0x141A22,glass=0x2A313C,fg=0xF5FAFC,sub=0xABBDCD,amber=0xFEAC45,red=0xFF4E3E,green=0x86E58C,blue=0x62A8FF}
+local function rgb(n) return G.color(n) end
+local function clockS() return workspace:GetServerTimeNow() end
+local S={ads=0,pr=0,yr=0,burst=0,bloom=0,want=0,raise=0,sprint=false,crouch=false,block=0,run=0,kick=0,hurt=0,shown=nil,shownAt=0,marker=0,fovKick=0,speed=0}
+A.state=S
+street.pitch,street.yaw,street.ads=street.pitch or 0,street.yaw or 0,0
+-- ===================================================================== small tools
+local function put(o,k,v) if o[k]~=v then o[k]=v end end
+local function money(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","") end
+local function frame(parent,x,y,w,h,color,alpha,round,class)
+    local f=Instance.new(class or "Frame")
+    f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+    f.BackgroundColor3=rgb(color or P.dark) f.BackgroundTransparency=alpha or 0
+    if round then local u=Instance.new("UICorner") u.CornerRadius=round>=999 and UDim.new(.5,0) or UDim.new(0,round) u.Parent=f end
+    f.Parent=parent
+    return f
+end
+local function mid(f) f.AnchorPoint=V2(.5,.5) return f end
+local function edge(f,color,thick,alpha)
+    local s=Instance.new("UIStroke") s.Color=rgb(color) s.Thickness=thick or 1.5 s.Transparency=alpha or .7 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=f
+    return s
+end
+local function text(parent,x,y,w,h,msg,size,color,align,heavy)
+    local t=frame(parent,x,y,w,h,P.dark,1,nil,"TextLabel")
+    t.Font=heavy and Enum.Font.GothamBlack or Enum.Font.GothamBold t.Text=msg t.TextSize=size t.TextColor3=rgb(color or P.fg)
+    t.TextXAlignment=align or Enum.TextXAlignment.Left
+    return t
+end
+local LEFT,MID,RIGHT=Enum.TextXAlignment.Left,Enum.TextXAlignment.Center,Enum.TextXAlignment.Right
+local function pool(n,make)
+    local p={i=0,list={}}
+    function p.take() p.i=p.i%n+1 local o=p.list[p.i] if not o then o=make() p.list[p.i]=o end return o end
+    return p
+end
+-- ===================================================================== weapons
+function A.arsenal()
+    local list={}
+    for _,holder in ipairs({player.Character or false,player:FindFirstChild("Backpack") or false}) do
+        if holder then for _,t in ipairs(holder:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind") then list[t:GetAttribute("Kind")]=t end end end
+    end
+    return list
+end
+function A.held()
+    local ch=player.Character
+    local t=ch and ch:FindFirstChildWhichIsA("Tool")
+    return t and t:GetAttribute("Kind") and t or nil
+end
+local function closed() return not street.on or street.menu or player:GetAttribute("InStore") or player:GetAttribute("InApartment") end
+A.closed=closed
+function A.equip(kind) -- nil puts the weapon away
+    if closed() then return end
+    local _,_,h=character()
+    if not h or h.Health<=0 then return end
+    local now=A.held() local was=now and now:GetAttribute("Kind")
+    if was==kind then return end
+    if was then A.last=was end
+    h:UnequipTools()
+    local t=kind and A.arsenal()[kind]
+    if t then h:EquipTool(t) S.raise=os.clock()+.22 end
+    street.aiming=false S.burst=0 S.shown=nil S.want=0
+end
+function A.step(d) -- next or previous weapon one owns; hands are not part of the circle
+    local held,list=A.held(),A.arsenal()
+    local own={} local at=0
+    for _,k in ipairs(Arms.ORDER) do if list[k] then own[#own+1]=k if held and held:GetAttribute("Kind")==k then at=#own end end end
+    if #own==0 then return end
+    if at==0 then A.equip(A.last and list[A.last] and A.last or own[1]) return end
+    A.equip(own[(at-1+d)%#own+1])
+end
+function A.quick() -- Q: the previous weapon, as in every shooter
+    local held,list=A.held(),A.arsenal()
+    if held and A.last and list[A.last] and A.last~=held:GetAttribute("Kind") then A.equip(A.last) else A.step(1) end
+end
+function A.slot(n)
+    local held,list=A.held(),A.arsenal()
+    local own,at={},0
+    for _,k in ipairs(Arms.ORDER) do if list[k] and Arms.SLOT[k]==n then own[#own+1]=k if held and held:GetAttribute("Kind")==k then at=#own end end end
+    if #own>0 then A.equip(own[at%#own+1]) end
+end
+-- ===================================================================== sounds: a few voices per clip are kept and used again
+local SHOT={pistol=131047803039358,m1911=3102797479,makarov=800000246,prism=83215352673769,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
+    saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,taser=9114277338,snub=120771468205926,
+    tube=124807383431117,six=86519281078679,rocket=2853035419,grenade=132176641904643}
+local BOOM={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
+local STRIKE={concrete={85805517776968,91269662967532,78578946566141,131554175554758},glass={93748663519982,116374735080767},metal={7842407959,7842407284},
+    flesh={133794731281686,117224450347034},wood={100725736694571,131036980739699}}
+local CLICK,MAGOUT,MAGIN,BOLT,CASING,TILL=9116321026,9113104176,9113104337,9116357355,{9113105142,9113105344},9113728049
+local voices={}
+local function oneShot(id,at,volume,speed,far)
+    local v=voices[id]
+    if not v then v={i=0} voices[id]=v end
+    v.i=v.i%4+1
+    local s=v[v.i]
+    if not s then
+        local h=Instance.new("Attachment") h.Name="NYDVoice" h.Parent=workspace.Terrain
+        s=Instance.new("Sound") s.SoundId=type(id)=="string" and id or "rbxassetid://"..string.format("%.0f",id) s.RollOffMinDistance=14 s.Parent=h
+        v[v.i]=s
+    end
+    s.Parent.WorldPosition=at s.Volume=volume s.PlaybackSpeed=speed or 1 s.RollOffMaxDistance=far or 700
+    if s.IsLoaded then s.TimePosition=0 s:Play() else s.Loaded:Once(function() s:Play() end) end
+end
+street.oneShot=oneShot
+local function own(id,volume,speed) local _,r=character() if r then oneShot(id,r.Position,volume,speed,120) end end
+-- ===================================================================== effects, all from small pools
+local bag=Instance.new("Folder") bag.Name="NYDFx" bag.Parent=workspace
+local FAR=CF(0,-400,0)
+local function ghost(size,color,mat,shape)
+    local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+    p.Size=size p.Color=color p.Material=mat or Enum.Material.Neon if shape then p.Shape=shape end p.CFrame=FAR p.Parent=bag
+    return p
+end
+local streaks=pool(24,function() return {p=ghost(V3(.07,.07,5),rgb(0xFFD696))} end)
+local flashes=pool(5,function()
+    local p=ghost(V3(.5,.5,.5),rgb(0xFFD08A),nil,Enum.PartType.Ball)
+    local l=Instance.new("PointLight") l.Color=rgb(0xFFBE6E) l.Range=15 l.Brightness=0 l.Shadows=false l.Parent=p
+    return {p=p,l=l,t=0}
+end)
+local shells=pool(12,function() return {p=ghost(V3(.16,.07,.07),rgb(0xD2A04C),Enum.Material.Metal,Enum.PartType.Cylinder),t=0,v=V3()} end)
+local holes=pool(24,function() return {p=ghost(V3(.04,.22,.22),rgb(0x161618),Enum.Material.SmoothPlastic,Enum.PartType.Cylinder),t=0} end)
+local puffs=pool(8,function()
+    local a=ghost(V3(.2,.2,.2),Color3.new()) a.Transparency=1
+    local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/sparkles_main.dds"
+    e.Color=ColorSequence.new(Color3.fromRGB(255,220,160),Color3.fromRGB(150,150,150)) e.Size=NumberSequence.new(.35,0) e.Lifetime=NumberRange.new(.15,.4)
+    e.Speed=NumberRange.new(10,26) e.SpreadAngle=V2(70,70) e.LightEmission=.8 e.Rate=0 e.Parent=a
+    local d=e:Clone() d.Texture="rbxasset://textures/particles/smoke_main.dds" d.LightEmission=0 d.Color=ColorSequence.new(Color3.fromRGB(170,165,155))
+    d.Size=NumberSequence.new(.6,2.2) d.Lifetime=NumberRange.new(.6,1.1) d.Speed=NumberRange.new(2,5) d.Transparency=NumberSequence.new(.4,1) d.Parent=a
+    return {p=a,e=e,d=d}
+end)
+local function impact(pos,normal,part)
+    local o=puffs.take() o.p.CFrame=CF(pos) o.e:Emit(G.quality>1 and 14 or 6) o.d:Emit(G.quality>1 and 6 or 2)
+    if normal and part and part.Anchored and not part:FindFirstAncestorOfClass("Model") then
+        local h=holes.take() h.t=os.clock()+14 h.p.CFrame=CFrame.lookAt(pos+normal*.015,pos+normal*2)*CA(0,pi/2,0)
+    end
+end
+local live={} -- streaks in flight
+local function strike(hit,pos,normal,part)
+    if not hit then return end
+    impact(pos,normal,part)
+    local m=part and part:IsA("BasePart") and part.Material
+    local flesh=part and part.Parent and (part.Parent:FindFirstChildOfClass("Humanoid") or (part.Parent.Parent and part.Parent.Parent:FindFirstChildOfClass("Humanoid")))
+    local kind=flesh and "flesh" or m==Enum.Material.Glass and "glass" or (m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or part and part:IsA("MeshPart")) and "metal"
+        or (m==Enum.Material.Wood or m==Enum.Material.WoodPlanks) and "wood" or "concrete"
+    local list=STRIKE[kind]
+    oneShot(list[math.random(#list)],pos,.75,.95+math.random()*.1,260)
+end
+local function streak(from,to,done)
+    local d=to-from local len=d.Magnitude
+    if len<.3 then if done then done() end return end
+    local o=streaks.take()
+    if o.done then o.done() end
+    o.p.Size=V3(.07,.07,min(5,len)) o.p.Transparency=.15
+    o.from,o.dir,o.len,o.at,o.done=from,d.Unit,len,0,done
+    live[o]=true
+end
+local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,.96+math.random()*.08,(kind=="tigr" or kind=="polar") and 1400 or 800) end
+local function muzzleFlash(at,big)
+    local f=flashes.take() local s=(big and .85 or .5)*(.8+math.random()*.5)
+    f.p.Size=V3(s,s,s) f.p.CFrame=CF(at) f.p.Transparency=.1 f.l.Brightness=big and 7 or 4.5 f.t=os.clock()+.045
+end
+local function fxTick(dt)
+    local now=os.clock()
+    for o in pairs(live) do
+        o.at+=dt*1100
+        if o.at>=o.len then live[o]=nil o.p.CFrame=FAR local d=o.done o.done=nil if d then d() end
+        else local at=o.from+o.dir*o.at o.p.CFrame=CFrame.lookAt(at,at+o.dir) end
+    end
+    for _,f in ipairs(flashes.list) do if f.t>0 and now>f.t then f.t=0 f.p.CFrame=FAR f.l.Brightness=0 end end
+    for _,s in ipairs(shells.list) do
+        if s.t>0 then
+            if now>s.t then s.t=0 s.p.CFrame=FAR
+            elseif s.v then
+                s.v-=V3(0,90*dt,0) local at=s.p.Position+s.v*dt
+                if at.Y<=s.floor then at=V3(at.X,s.floor,at.Z) if s.hop then s.v=nil else s.hop=true s.v=V3(s.v.X*.4,8,s.v.Z*.4) end end
+                s.p.CFrame=CF(at)*CA(now*21,now*13,0)
+            end
+        end
+    end
+    if now>(A.holeAt or 0) then A.holeAt=now+1 for _,h in ipairs(holes.list) do if h.t>0 and now>h.t then h.t=0 h.p.CFrame=FAR end end end
+end
+-- ===================================================================== the HUD on foot
+local gui=Instance.new("ScreenGui") gui.Name="NYDArms" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=6 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+local base=frame(gui,0,0,0,0,P.dark,1) base.Size=UDim2.fromScale(1,1)
+-- red edges: a wound and low health
+local vig=frame(base,0,0,0,0,P.dark,1) vig.Size=UDim2.fromScale(1,1)
+local edges={}
+for i,e in ipairs({{0,0,.16,1,0},{.84,0,.16,1,180},{0,0,1,.24,90},{0,.76,1,.24,270}}) do
+    local f=frame(vig,0,0,0,0,0xC81E14,0) f.Position=UDim2.fromScale(e[1],e[2]) f.Size=UDim2.fromScale(e[3],e[4])
+    local g=Instance.new("UIGradient") g.Rotation=e[5] g.Transparency=NumberSequence.new(0,1) g.Parent=f edges[i]=f
+end
+vig.Visible=false
+-- crosshair: four bars that show the real cone, a ring for shot, a dot
+local cross=mid(frame(base,0,0,2,2,P.dark,1)) cross.Position=UDim2.fromScale(.5,.5)
+local bars={} for i=1,4 do bars[i]=mid(frame(cross,0,0,i<3 and 2 or 9,i<3 and 9 or 2,P.fg,0)) edge(bars[i],0x000000,1,.6) end
+local dot=mid(frame(cross,1,1,3,3,P.fg,0,999)) edge(dot,0x000000,1,.6)
+local wide=mid(frame(cross,1,1,40,40,P.dark,1,999)) local wideEdge=edge(wide,P.fg,1.5,.35) wide.Visible=false
+local mark=mid(frame(base,0,0,40,40,P.dark,1)) mark.Position=UDim2.fromScale(.5,.5) mark.Visible=false
+local ticks={} for i=1,4 do local a=pi/4+i*pi/2 ticks[i]=mid(frame(mark,20+cos(a)*13,20+sin(a)*13,11,2.5,P.fg,0)) ticks[i].Rotation=math.deg(a) edge(ticks[i],0x000000,1,.55) end
+-- a ring that fills: reload around the crosshair. Two halves, each a circle whose stroke is cut by a turning gradient
+local function ring(parent,r,thick,color)
+    local o=mid(frame(parent,0,0,r*2+thick*2,r*2+thick*2,P.dark,1)) o.Position=UDim2.fromScale(.5,.5)
+    local track=mid(frame(o,0,0,r*2,r*2,P.dark,1,999)) track.Position=UDim2.fromScale(.5,.5) edge(track,0x000000,thick,.6)
+    local half={}
+    for i=1,2 do
+        local clip=frame(o,0,0,0,0,P.dark,1) clip.ClipsDescendants=true clip.Size=UDim2.fromScale(.5,1) clip.Position=UDim2.fromScale(i==1 and .5 or 0,0)
+        local k=mid(frame(clip,0,0,r*2,r*2,P.dark,1,999)) k.Position=UDim2.fromScale(i==1 and 0 or 1,.5)
+        local s=edge(k,color,thick,0) local g=Instance.new("UIGradient") g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.5,0),NumberSequenceKeypoint.new(.501,1),NumberSequenceKeypoint.new(1,1)}) g.Parent=s
+        half[i]=g
+    end
+    return o,function(v) half[1].Rotation=min(v,.5)*360 half[2].Rotation=180+max(v-.5,0)*360 end
+end
+local load_,loadSet=ring(base,27,4,P.amber) load_.Visible=false
+-- an arc towards whoever hit the player
+local arcs=pool(4,function()
+    local f=mid(frame(base,0,0,190,190,P.dark,1,999)) f.Position=UDim2.fromScale(.5,.5)
+    local s=edge(f,P.red,7,0) local g=Instance.new("UIGradient") g.Rotation=90
+    g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.05),NumberSequenceKeypoint.new(.09,.25),NumberSequenceKeypoint.new(.15,1),NumberSequenceKeypoint.new(1,1)}) g.Parent=s
+    f.Visible=false
+    return {f=f,t=0}
+end)
+-- health and armour
+local vital=frame(base,0,0,176,34,P.dark,.38,9) vital.AnchorPoint=V2(.5,1)
+local hpText=text(vital,9,0,34,34,"100",16,P.fg,LEFT,true)
+local function meter(x,y,w,h,color,parts)
+    local back=frame(vital,x,y,w,h,P.glass,.25,2) back.ClipsDescendants=true
+    local trail=frame(back,0,0,0,0,P.fg,.35) trail.Size=UDim2.fromScale(1,1)
+    local fill=frame(back,0,0,0,0,color,0) fill.Size=UDim2.fromScale(1,1)
+    for i=1,parts-1 do local cut=frame(back,0,0,2,h,P.dark,.1) cut.Position=UDim2.new(i/parts,-1,0,0) cut.ZIndex=3 end
+    return {back=back,fill=fill,trail=trail,now=1,late=1,color=color}
+end
+local armorBar,healthBar=meter(46,9,120,5,P.blue,4),meter(46,17,120,9,P.green,4)
+-- the weapon card
+local card=frame(base,0,0,190,54,P.dark,.38,11,"TextButton") card.Text="" card.AutoButtonColor=false card.Selectable=false card.AnchorPoint=V2(1,1)
+local cardEdge=edge(card,P.fg,1.5,.82)
+local shelf=frame(card,8,5,84,29,P.dark,1)
+local nameText=text(card,10,35,110,14,"",11,P.sub,LEFT) nameText.TextTruncate=Enum.TextTruncate.AtEnd
+local magText=text(card,92,3,58,34,"",29,P.fg,RIGHT,true)
+local stockText=text(card,153,14,32,18,"",14,P.sub,LEFT)
+local modeText=text(card,110,35,72,14,"",11,P.amber,RIGHT)
+-- buttons for the thumbs
+local function pad(name,d,color,alpha)
+    local b=mid(frame(base,0,0,d,d,color or P.dark,alpha or .45,999,"TextButton")) b.Name=name b.Text="" b.AutoButtonColor=false b.Selectable=false
+    local s=Instance.new("UIScale") s.Parent=b
+    local e=edge(b,P.fg,2,.55) b.Visible=false
+    return {b=b,s=s,e=e,d=d,alpha=alpha or .45,color=color or P.dark}
+end
+local pads={fire=pad("Fire",84,0xC9502C,.28),left=pad("FireLeft",54,0xC9502C,.38),aim=pad("Aim",62),crouch=pad("Crouch",52),reload=pad("Reload",50)}
+A.pads=pads
+local function bar(b,x,y,w,h,rot,color,round) local f=mid(frame(b,0,0,w,h,color or P.fg,0,round)) f.Position=UDim2.new(.5,x,.5,y) f.Rotation=rot or 0 return f end
+for _,k in ipairs({"fire","left"}) do -- three rounds
+    local b,q=pads[k].b,k=="fire" and 1 or .66
+    for i=-1,1 do bar(b,i*13*q,-5*q,8*q,17*q,0,P.fg,999) bar(b,i*13*q,1*q,8*q,12*q,0,P.fg) bar(b,i*13*q,12*q,10*q,5*q,0,P.fg) end
+end
+do local b=pads.aim.b local o=bar(b,0,0,24,24,0,P.dark,999) o.BackgroundTransparency=1 edge(o,P.fg,2.5,0) for i=0,3 do local a=i*pi/2 bar(b,cos(a)*14,sin(a)*14,9,2.5,i*90) end bar(b,0,0,4,4,0,P.fg,999) end
+local crouchIcon=frame(pads.crouch.b,0,0,0,0,P.dark,1) crouchIcon.Size=UDim2.fromScale(1,1)
+for i=0,1 do for q=-1,1,2 do bar(crouchIcon,q*5.4,-4+i*9,15,3.2,q*-35) end end
+do local b=pads.reload.b local o=bar(b,0,0,22,22,0,P.dark,999) o.BackgroundTransparency=1 local s=edge(o,P.fg,3,0) local g=Instance.new("UIGradient") g.Rotation=45
+    g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.8,0),NumberSequenceKeypoint.new(.801,1),NumberSequenceKeypoint.new(1,1)}) g.Parent=s bar(b,11,2,8,8,45) end
+-- wanted stars
+local starRow=frame(base,0,0,142,30,P.dark,1) starRow.AnchorPoint=V2(1,0) starRow.Visible=false
+local stars={} for i=1,5 do local t=text(starRow,(i-1)*28,0,30,28,"★",27,P.amber,MID,true) local s=Instance.new("UIStroke") s.Color=rgb(0x1A0F06) s.Thickness=2 s.Transparency=.35 s.Parent=t stars[i]=t end
+local fadeBar=frame(starRow,4,31,134,3,P.glass,.3,2) local fadeFill=frame(fadeBar,0,0,0,0,P.amber,0,2) fadeFill.Size=UDim2.fromScale(1,1) fadeBar.Visible=false
+-- the goal line and a banner
+local goal=frame(base,0,0,300,42,P.dark,.32,11) goal.AnchorPoint=V2(.5,0) goal.Visible=false edge(goal,P.amber,1.5,.7)
+local goalArrow=mid(text(goal,21,21,26,26,"▲",17,P.amber,MID,true))
+local goalText=text(goal,40,4,190,20,"",14,P.fg,LEFT,true) goalText.TextTruncate=Enum.TextTruncate.AtEnd
+local goalSub=text(goal,40,22,190,15,"",11,P.sub,LEFT) goalSub.TextTruncate=Enum.TextTruncate.AtEnd
+local goalFar=text(goal,228,0,62,42,"",15,P.amber,RIGHT,true)
+local goalBar=frame(goal,0,39,300,3,P.amber,0,2)
+local banner=frame(base,0,0,330,58,P.dark,.22,13) banner.AnchorPoint=V2(.5,0) banner.Visible=false
+local bannerTitle=text(banner,14,7,302,22,"",17,P.fg,MID,true) local bannerSub=text(banner,14,30,302,20,"",15,P.amber,MID,true)
+bannerTitle.TextTruncate=Enum.TextTruncate.AtEnd
+A.goal={frame=goal,title=goalText,sub=goalSub,far=goalFar,banner=bannerTitle,bannerSub=bannerSub}
+function A.say(title,sub,sec,color)
+    bannerTitle.Text=title or "" bannerSub.Text=sub or "" bannerSub.TextColor3=rgb(color or P.amber) banner.Visible=true
+    -- as wide as its words, never wider than the screen
+    local n=max(utf8.len(title or "") or 0,(utf8.len(sub or "") or 0)*.9) local room=min((A.w or 800)-24,620) local size=clamp(floor((room-28)/max(1,n)/.68),11,17)
+    local w=clamp(n*size*.68+36,190,room) bannerTitle.TextSize=size bannerSub.TextSize=min(15,size)
+    bannerTitle.Size=UDim2.fromOffset(w-20,22) bannerSub.Size=UDim2.fromOffset(w-20,20) bannerTitle.Position=UDim2.fromOffset(10,sub and 6 or 7) bannerSub.Position=UDim2.fromOffset(10,28)
+    banner.Size=UDim2.fromOffset(w,sub and 54 or 36) A.sayEnd=os.clock()+(sec or 3)
+end
+-- the scope: a black picture with a round opening, drawn only for telescopic sights
+local scope
+local function scopeOn(on)
+    if on and not scope then
+        scope=frame(base,0,0,0,0,P.dark,1) scope.Size=UDim2.fromScale(1,1) scope.ZIndex=0
+        scope.Visible=false A.scope={}
+        for i=1,4 do A.scope[i]=frame(scope,0,0,0,0,0x000000,0) end
+        local eye=mid(frame(scope,0,0,10,10,P.dark,1,999)) eye.Position=UDim2.fromScale(.5,.5) A.scopeEye=eye A.scopeEdge=edge(eye,0x000000,10,0)
+        local thin=mid(frame(scope,0,0,10,10,P.dark,1,999)) thin.Position=UDim2.fromScale(.5,.5) edge(thin,0x000000,3,.35) A.scopeThin=thin
+        A.scopeX=mid(frame(scope,0,0,10,1.5,0x000000,.1)) A.scopeY=mid(frame(scope,0,0,1.5,10,0x000000,.1)) A.scopeX.Position=UDim2.fromScale(.5,.5) A.scopeY.Position=UDim2.fromScale(.5,.5)
+        A.scopeMil={} for i=1,8 do A.scopeMil[i]=mid(frame(scope,0,0,i<5 and 1.5 or 7,i<5 and 7 or 1.5,0x000000,.1)) end
+        A.laid=nil A.layout()
+    end
+    if scope then put(scope,"Visible",on) end
+end
+-- ---------------------------------------------------------------- layout: one rule for phone, tablet, portrait and monitor
+function A.layout()
+    local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
+    if w<2 or A.view then local v=A.view and A.view() or camera().ViewportSize w,h=v.X,v.Y end -- A.view: the test sets the screen
+    if w<2 or h<2 then return end
+    local touch=A.mode=="touch"
+    local key=w.."x"..h..tostring(touch)..tostring(set.left)
+    if A.laid==key then return end
+    A.laid,A.w,A.h=key,w,h
+    local tall=h>w*1.15
+    local s=clamp(min(h/(tall and 760 or 390),w/(tall and 390 or 760)),.8,1.3)
+    if not touch then s=clamp(h/720,.85,1.3) end
+    A.scaleNow=s
+    local lift=touch and not tall and h>600 and 46 or 0
+    A.rect={}
+    local function at(name,fromRight,fromBottom)
+        local p=pads[name] local x,y=w-fromRight*s,h-(fromBottom*s+lift)
+        p.b.Position=UDim2.fromOffset(floor(x+.5),floor(y+.5)) p.b.Size=UDim2.fromOffset(p.d*s,p.d*s) A.rect[name]={x=x,y=y,r=p.d*s/2+5}
+        for _,k in ipairs(p.b:GetChildren()) do if k:IsA("GuiObject") and not k:FindFirstChildOfClass("UIScale") then local z=Instance.new("UIScale") z.Parent=k end end
+        for _,k in ipairs(p.b:GetChildren()) do local z=k:IsA("GuiObject") and k:FindFirstChildOfClass("UIScale") if z then z.Scale=k==crouchIcon and 1 or s if k~=crouchIcon then local q=k:GetAttribute("At") if not q then q=V2(k.Position.X.Offset,k.Position.Y.Offset) k:SetAttribute("At",q) end k.Position=UDim2.new(.5,q.X*s,.5,q.Y*s) end end end
+    end
+    at("fire",112,106) at("aim",42,152) at("crouch",196,46) at("reload",196,112)
+    A.jump={x=w-44*s,y=h-(60*s+lift),d=62*s} A.jumpDone=nil
+    local inset=0 pcall(function() inset=game:GetService("GuiService"):GetGuiInset().Y end) if type(inset)~="number" then inset=0 end
+    A.inset=inset
+    do local p=pads.left local d=p.d*s local x,y
+        if h>600 then x,y=74*s,h-335*s else x,y=184,inset+100 end
+        p.b.Position=UDim2.fromOffset(x,y) p.b.Size=UDim2.fromOffset(d,d) p.wanted=set.left==1 and not tall
+        for _,k in ipairs(p.b:GetChildren()) do if k:IsA("GuiObject") then local q=k:GetAttribute("At") or V2(k.Position.X.Offset,k.Position.Y.Offset) k:SetAttribute("At",q) k.Position=UDim2.new(.5,q.X*s,.5,q.Y*s) end end
+        A.rect.left={x=x,y=y,r=d/2+4} end
+    local cs=A.cardScale if not cs then cs=Instance.new("UIScale") cs.Parent=card A.cardScale=cs A.vitalScale=Instance.new("UIScale") A.vitalScale.Parent=vital end
+    cs.Scale=s A.vitalScale.Scale=s
+    local cx,cy
+    if not touch then cx,cy=w-18*s,h-16*s vital.Position=UDim2.fromOffset(w/2,h-16*s)
+    elseif tall then cx,cy=w-10,h-(196*s) vital.Position=UDim2.fromOffset(12+88*s,cy-10*s)
+    else cx,cy=w-232*s,h-6-lift*.4 vital.Position=UDim2.fromOffset(cx-190*s-12*s-88*s,h-6-lift*.4-10*s) end
+    card.Position=UDim2.fromOffset(floor(cx),floor(cy)) A.rect.card={x=cx-95*s,y=cy-27*s,w=190*s,h=54*s}
+    starRow.Position=UDim2.fromOffset(w-12,touch and h<600 and 8 or 12)
+    local top=(tall and inset+182 or h<600 and 38 or 60)
+    goal.Position=UDim2.fromOffset(w/2,top) banner.Position=UDim2.fromOffset(w/2,top+46)
+    cross.Position=UDim2.fromScale(.5,.5)
+    if scope then
+        local d=min(w,h)*.9
+        A.scopeEye.Size=UDim2.fromOffset(d,d) A.scopeEdge.Thickness=math.ceil(d*.22)+4 A.scopeThin.Size=UDim2.fromOffset(d-4,d-4)
+        local sx,sy=(w-d)/2,(h-d)/2
+        for i,q in ipairs({{0,0,sx,h},{w-sx,0,sx,h},{0,0,w,sy},{0,h-sy,w,sy}}) do local f=A.scope[i] f.Position=UDim2.fromOffset(q[1],q[2]) f.Size=UDim2.fromOffset(q[3],q[4]) end
+        A.scopeX.Size=UDim2.fromOffset(d,1.5) A.scopeY.Size=UDim2.fromOffset(1.5,d)
+        for i,f in ipairs(A.scopeMil) do local k=((i-1)%4) local o=(k<2 and k-2 or k-1)*d*.09 f.Position=UDim2.new(.5,i<5 and o or 0,.5,i<5 and 0 or o) end
+    end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() A.layout() end)
+-- the jump button of Roblox stays (it is wired to the character); it only gets the look and the place of this family
+local function jumpSkin()
+    local b=player:FindFirstChild("PlayerGui") b=b and b:FindFirstChild("TouchGui") b=b and b:FindFirstChild("TouchControlFrame") b=b and b:FindFirstChild("JumpButton")
+    if not b or not A.jump then return end
+    local j=A.jump
+    if not b:FindFirstChild("NYDSkin") then
+        b.ImageTransparency=1
+        local f=frame(b,0,0,0,0,P.dark,.45,999) f.Name="NYDSkin" f.Size=UDim2.fromScale(1,1) edge(f,P.fg,2,.55)
+        for i=0,1 do for q=-1,1,2 do bar(f,q*5.4,-4+i*9,15,3.2,q*35) end end
+    end
+    -- its parent starts under the top bar, this layout at the top of the screen
+    local o=b.Parent.AbsolutePosition-gui.AbsolutePosition
+    b.AnchorPoint=V2(0,0) b.Size=UDim2.fromOffset(j.d,j.d) b.Position=UDim2.fromOffset(j.x-j.d/2-o.X,j.y-j.d/2-o.Y)
+end
+-- ---------------------------------------------------------------- icons: the real tool, white, seen from the side
+local icons=setmetatable({},{__mode="k"})
+local function icon(t)
+    local v=icons[t]
+    if v then return v end
+    v=Instance.new("ViewportFrame") v.BackgroundTransparency=1 v.Size=UDim2.fromScale(1,1) v.Ambient=Color3.fromRGB(176,182,190) v.LightColor=Color3.new(1,1,1) v.LightDirection=V3(-1,-1.4,-.4) v.Name="Icon"
+    local h=t:FindFirstChild("Handle")
+    if not h then return v end
+    local lo,hi=V3(1e3,1e3,1e3),V3(-1e3,-1e3,-1e3)
+    for _,p in ipairs(t:GetDescendants()) do
+        if p:IsA("BasePart") and p.Transparency<.9 then
+            local q=p:Clone() q:ClearAllChildren()
+            pcall(function() if q:IsA("MeshPart") then q.TextureID="" end end)
+            for _,m in ipairs(p:GetChildren()) do if m:IsA("SpecialMesh") then local n=m:Clone() n.TextureId="" n.Parent=q end end
+            q.Anchored=true q.Color=Color3.fromRGB(238,242,247) q.Material=Enum.Material.SmoothPlastic q.Transparency=0 q.Reflectance=0
+            local cf=h.CFrame:ToObjectSpace(p.CFrame) q.CFrame=cf q.Parent=v
+            local e=q.Size/2 local x,y,z=cf.XVector,cf.YVector,cf.ZVector
+            local ext=V3(abs(x.X)*e.X+abs(y.X)*e.Y+abs(z.X)*e.Z,abs(x.Y)*e.X+abs(y.Y)*e.Y+abs(z.Y)*e.Z,abs(x.Z)*e.X+abs(y.Z)*e.Y+abs(z.Z)*e.Z)
+            lo=lo:Min(cf.Position-ext) hi=hi:Max(cf.Position+ext)
+        end
+    end
+    if hi.X<lo.X then return v end
+    local c0=(lo+hi)/2 local z,y=hi.Z-lo.Z,hi.Y-lo.Y
+    local cam=Instance.new("Camera") cam.FieldOfView=10
+    local dist=max(y,z*29/84)*.5/math.tan(math.rad(5))*1.04+(hi.X-lo.X)
+    cam.CFrame=CFrame.lookAt(c0+V3(dist,0,0),c0) cam.Parent=v v.CurrentCamera=cam
+    icons[t]=v
+    return v
+end
+A.icon=icon
+-- ---------------------------------------------------------------- the weapon strip: hold the card (or B): slide and let go, or tap
+function A.closeStrip() if A.strip then A.strip.f:Destroy() A.strip=nil street.mouseFire=false end end
+street.hidePicker=A.closeStrip
+function A.openStrip()
+    if A.strip then A.closeStrip() return end
+    if closed() then return end
+    A.layout()
+    local own_={false} local list=A.arsenal()
+    for _,k in ipairs(Arms.ORDER) do if list[k] then own_[#own_+1]=k end end
+    local s=A.scaleNow local w,h=A.w,A.h
+    local tw,th,gap=104*s,54*s,6*s
+    local cols=clamp(floor((w-24*s)/(tw+gap)),2,min(7,#own_)) local rows=math.ceil(#own_/cols)
+    local room=h-(h<600 and 52 or 120) while rows*(th+gap)>room and cols<floor((w-16)/(tw*.8+gap)) do cols+=1 rows=math.ceil(#own_/cols) tw=min(tw,(w-16)/cols-gap) end
+    if rows*(th+gap)>room then th=room/rows-gap end
+    local W,H=cols*(tw+gap)+gap,rows*(th+gap)+gap
+    local f=frame(base,(w-W)/2,clamp((h-H)/2-10*s,h<600 and 40 or 60,1e4),W,H,P.dark,.2,14) f.ZIndex=20 f.Active=true edge(f,P.fg,1.5,.85) f.Name="Strip"
+    local x0,y0=f.Position.X.Offset,f.Position.Y.Offset
+    local held=A.held() local now=held and held:GetAttribute("Kind") or false
+    local tiles={}
+    for i,k in ipairs(own_) do
+        local x,y=gap+((i-1)%cols)*(tw+gap),gap+floor((i-1)/cols)*(th+gap)
+        local t=k and list[k]
+        local b=frame(f,x,y,tw,th,k==now and 0x4A3823 or P.panel,.1,9,"TextButton") b.Text="" b.AutoButtonColor=false b.ZIndex=21 local e=edge(b,k==now and P.amber or P.fg,1.5,k==now and .2 or .85)
+        local n=text(b,7*s,th-17*s,tw-12*s,14*s,k and t:GetAttribute("Title") or "УБРАТЬ ОРУЖИЕ",max(8,floor(9.5*s)),k==now and P.amber or P.sub) n.TextTruncate=Enum.TextTruncate.AtEnd n.ZIndex=22
+        if t then
+            local v=icon(t):Clone() v.Size=UDim2.fromOffset(tw*.6,th-20*s) v.Position=UDim2.fromOffset(6*s,4*s) v.ZIndex=22 v.Parent=b
+            if not t:GetAttribute("Melee") then local a=text(b,0,4*s,tw-7*s,16*s,tostring((t:GetAttribute("Rounds") or 0)+(t:GetAttribute("Stock") or 0)),max(9,floor(13*s)),(t:GetAttribute("Rounds") or 0)+(t:GetAttribute("Stock") or 0)>0 and P.fg or P.red,RIGHT,true) a.ZIndex=22 end
+        end
+        tiles[i]={kind=k,x=x0+x,y=y0+y,w=tw,h=th,b=b,e=e,on=k==now}
+        b.Activated:Connect(function() if A.mode~="touch" then A.equip(k or nil) A.closeStrip() end end)
+    end
+    A.strip={f=f,tiles=tiles} street.firing=false street.mouseFire=false street.aiming=false
+end
+local function tileAt(p)
+    if not A.strip then return end
+    for _,t in ipairs(A.strip.tiles) do if p.X>=t.x and p.X<=t.x+t.w and p.Y>=t.y and p.Y<=t.y+t.h then return t end end
+end
+-- ===================================================================== shooting
+local function magOf(t)
+    local n=t:GetAttribute("Rounds") or 0
+    if S.shown and os.clock()-S.shownAt<.4 then return min(n,S.shown) end
+    S.shown=nil
+    return n
+end
+function A.reload()
+    local t=A.held()
+    if not t or closed() or t:GetAttribute("Melee") or t:GetAttribute("LoadingUntil") then return end
+    if (t:GetAttribute("Stock") or 0)<=0 then if os.clock()>(A.dryAt or 0) then A.dryAt=os.clock()+1.4 A.say("НЕТ ПАТРОНОВ",nil,1.3) end return end
+    if (t:GetAttribute("Rounds") or 0)>=(t:GetAttribute("Mag") or 0) then return end
+    if os.clock()<(street.reloadAt or 0) then return end
+    street.reloadAt=os.clock()+.33 remote:FireServer("reload",nil,nil,nil,t)
+end
+-- What the crosshair points at. The ray starts level with the character, so a wall behind the shoulder never stops it.
+local function aimRay(range)
+    local ch,hrp=character()
+    local view=camera().CFrame
+    local look=view.LookVector
+    local from=view.Position+look*max(0,(hrp.Position-view.Position):Dot(look)+.4)
+    local q=A.aimParams if not q then q=RaycastParams.new() q.FilterType=Enum.RaycastFilterType.Exclude A.aimParams=q end
+    if A.aimFor~=ch then A.aimFor=ch q.FilterDescendantsInstances={ch,ny,bag} end
+    local hit=workspace:Raycast(from,look*range,q)
+    return hit and hit.Position or from+look*range,hit,from,look
+end
+A.aimRay=aimRay
+local function humanOf(part)
+    local m=part and part:FindFirstAncestorOfClass("Model")
+    local h=m and m:FindFirstChildOfClass("Humanoid")
+    if not h and m and m.Parent and m.Parent:IsA("Model") then m=m.Parent h=m:FindFirstChildOfClass("Humanoid") end
+    return h and m,h
+end
+local MELEE={}
+function A.meleeTarget(range)
+    local _,hrp=character()
+    if not hrp then return end
+    local look=camera().CFrame.LookVector look=V3(look.X,0,look.Z).Unit
+    local best,bd
+    for _,m in ipairs(A.enemies or MELEE) do
+        local r=m:FindFirstChild("HumanoidRootPart") local h=m:FindFirstChildOfClass("Humanoid")
+        if r and h and h.Health>0 then
+            local d=r.Position-hrp.Position local flat=V3(d.X,0,d.Z)
+            if flat.Magnitude<range and abs(d.Y)<6 and flat.Magnitude>.1 and look:Dot(flat.Unit)>.5 and (not bd or flat.Magnitude<bd) then best,bd=r,flat.Magnitude end
+        end
+    end
+    return best,bd
+end
+function A.fire()
+    if closed() or A.strip then return false end
+    local t=A.held()
+    if not t or clockS()<(t:GetAttribute("LockUntil") or 0) then return false end
+    local ch,hrp,hum=character()
+    if not hrp or not hum or hum.Health<=0 then return false end
+    local now=os.clock()
+    if t:GetAttribute("LoadingUntil") and not t:GetAttribute("Shells") then return false end
+    if now-street.shotAt<(t:GetAttribute("Rate") or .2) then return false end
+    if S.sprint then S.sprint=false S.noSprint=now+.5 S.raise=max(S.raise,now+.13) end
+    if now<S.raise and street.shotAt~=0 then return false end
+    local kind=t:GetAttribute("Kind")
+    if t:GetAttribute("Melee") then
+        street.shotAt=now street.swing=now
+        if kind~="chainsaw" then oneShot(132176641904643,hrp.Position,.9,.95+math.random()*.1,180)
+        elseif now>(street.sawAt or 0) then street.sawAt=now+.85 oneShot(133850299035625,hrp.Position,1.2,1,220) end
+        -- a short step to the nearest target in front, and the body turns to it
+        local range=t:GetAttribute("Range") or 6
+        local r,d=A.meleeTarget(range+5)
+        local look=camera().CFrame.LookVector
+        if r then
+            look=(r.Position-hrp.Position).Unit
+            if d>3.6 and kind~="chainsaw" and not hrp.Anchored then hrp.AssemblyLinearVelocity=V3(look.X,0,look.Z).Unit*min(38,(d-3)*9)+V3(0,hrp.AssemblyLinearVelocity.Y,0) end
+        end
+        remote:FireServer("fire",hrp.Position,look,false,t)
+        return true
+    end
+    if magOf(t)<=0 then
+        if now>(A.clickAt or 0) then A.clickAt=now+.3 own(CLICK,.7,1.2) end
+        A.reload() return false
+    end
+    street.shotAt=now
+    local arc=t:GetAttribute("Arc")
+    local muzzle=t:FindFirstChild("Muzzle",true)
+    local origin=muzzle and muzzle.WorldPosition or hrp.Position+V3(0,1.5,0)
+    local range=t:GetAttribute("Range") or 420
+    local target,hit=aimRay(range)
+    -- a muzzle that pokes through a wall or a counter: the shot starts at the eye, as on the server, and still goes to the crosshair
+    local eye=hrp.Position+V3(0,1.45,0) if workspace:Raycast(eye,origin-eye,A.aimParams) then origin=eye end
+    local dir=target-origin
+    if dir.Magnitude<2.5 or dir.Unit:Dot(camera().CFrame.LookVector)<.2 then dir=camera().CFrame.LookVector end
+    dir=dir.Unit
+    -- where on the target the crosshair was: the server moves the shot to where the target stands on its side by now
+    local m,h=nil,nil if hit then m,h=humanOf(hit.Instance) end
+    local root_=m and m:FindFirstChild("HumanoidRootPart")
+    if h and h.Health>0 and root_ and not Players:GetPlayerFromCharacter(m) then remote:FireServer("fire",origin,dir,S.ads>.6,t,root_,hit.Position-root_.Position,S.crouch)
+    else remote:FireServer("fire",origin,dir,S.ads>.6,t,nil,nil,S.crouch) end
+    S.shown=max(0,magOf(t)-1) S.shownAt=now
+    -- everything one sees and hears of one's own shot happens at once, without waiting for the server
+    if kind~="taser" and not arc then
+        report(kind,origin,t:GetAttribute("Suppressed"))
+        if S.scoped then else streak(origin,target) end
+        local n=t:GetAttribute("Pellets") or 1
+        if n>1 and G.quality>1 then for i=1,4 do local k=t:GetAttribute("Spread") or .05 streak(origin,origin+(dir+V3(math.random()-.5,math.random()-.5,math.random()-.5)*k*2)*min(60,range)) end end
+    end
+    if kind~="grenade" and not t:GetAttribute("Suppressed") and not S.scoped then muzzleFlash(origin,arc or (t:GetAttribute("Pellets") or 1)>1 or range>800) end
+    if G.effects and G.quality>1 and not arc and kind~="taser" and kind~="snub" and not S.scoped then
+        local s=shells.take() local right=camera().CFrame.RightVector
+        s.t=now+1.3 s.hop=nil s.floor=hrp.Position.Y-(hum.HipHeight+hrp.Size.Y/2)+.05 s.v=right*(7+math.random()*4)+V3(0,9+math.random()*4,0) s.p.CFrame=CF((t:FindFirstChild("Handle") or hrp).Position+right*.2)
+        if math.random()<.35 then oneShot(CASING[math.random(2)],hrp.Position-V3(0,2.5,0),.16,1.1,40) end
+    end
+    if now-(S.lastShot or 0)>(t:GetAttribute("Rate") or .2)*2+.12 then S.burst=0 end
+    S.burst+=1 S.lastShot=now
+    local up,side=Arms.recoil((t:GetAttribute("Kick") or .018)*(S.crouch and .8 or 1)*(1-.2*S.ads),S.burst)
+    local cap=(t:GetAttribute("Auto") and .085 or .13)
+    S.pr=min(cap,S.pr+up) S.yr=clamp(S.yr+side,-cap*.5,cap*.5) S.kick=min(1,S.kick+.7) S.bloom=Arms.bloom(S.bloom,0,1)
+    if G.shake then S.fovKick=min(3,S.fovKick+(t:GetAttribute("Kick") or .018)*45) end
+    return true
+end
+street.fire=A.fire
+-- ===================================================================== what the server says about shots
+function A.hitMark(kind) -- 1 hit, 2 head, 3 kill, 4 kill by a head shot
+    kind=kind==true and 1 or tonumber(kind) or 0
+    if kind<=0 then return end
+    if S.markKind and os.clock()<S.marker and kind<S.markKind then return end
+    S.markKind=kind S.marker=os.clock()+(kind>=3 and .42 or .2) S.markFrom=os.clock() S.marks=(S.marks or 0)+1
+    street.hitFlash=S.marker
+    local id="rbxasset://sounds/clickfast.wav"
+    if kind==2 or kind==4 then own("rbxasset://sounds/electronicpingshort.wav",.5,2.1) end
+    own(id,kind>=3 and .9 or .5,kind>=3 and .75 or 1.35)
+end
+-- Only traffic and pedestrians are decided on the device. Spread, walls and hits on people of the server come from the server.
+function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine)
+    local delta=hitPos-origin
+    if delta.Magnitude<.01 then return end
+    local d=delta.Unit
+    local own_=workspace:Raycast(origin,delta+d*.025,params)
+    -- pedestrians live among the scenery, which the first ray leaves out
+    local q=A.crowdParams if not q then q=RaycastParams.new() q.FilterType=Enum.RaycastFilterType.Include q.FilterDescendantsInstances={ny} A.crowdParams=q end
+    local ped=workspace:Raycast(origin,own_ and own_.Position-origin or delta,q)
+    local pm,ph if ped then pm,ph=humanOf(ped.Instance) end
+    if pm and ph then own_=ped else ped=nil end
+    local at,normal,part=own_ and own_.Position or hitPos,own_ and own_.Normal,own_ and own_.Instance
+    if mine then if not extra or math.random()<.35 then strike(hit or own_~=nil,at,normal,part) end
+    else if not extra then report(kind,origin,quiet) end streak(origin,at,function() strike((hit or own_~=nil) and not extra,at,normal,part) end) end
+    if ped then
+        local ok,done=pcall(Peds.hit,pm,d*38+V3(0,9,0))
+        if ok and done then A.hitMark(ped.Instance.Name=="Head" and 4 or 3) end
+        return
+    end
+    -- Cars take bullets too: glass breaks and enough hits set them on fire.
+    if own_ and own_.Instance then
+        local handled,boom=flow:shot(own_.Instance,own_.Position)
+        if not handled then
+            for _,cop in ipairs(street.cops) do
+                if cop.model and own_.Instance:IsDescendantOf(cop.model) then
+                    cop.guns=cop.guns or {hp=20}
+                    boom=G.carShot(cop.model,own_.Instance,own_.Position,cop.guns)
+                    if boom then cop.dead=true cop.parked=true if cop.siren then cop.siren:Stop() end end
+                    break
+                end
+            end
+        end
+        if boom then oneShot(138533090376585,own_.Position,2.2,.9,1400) end
+    end
+end
+local function blast(uid,origin,radius)
+    if (camera().CFrame.Position-origin).Magnitude>380 then return end
+    local flash=ghost(Vector3.one,Color3.fromRGB(255,176,77),nil,Enum.PartType.Ball) flash.Position=origin flash.Transparency=.2
+    tweens:Create(flash,TweenInfo.new(.33),{Size=Vector3.one*radius,Transparency=1}):Play() Debris:AddItem(flash,.5)
+    if G.quality>1 then impact(origin) end
+    if uid==player.UserId then
+        local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={player.Character,ny,bag}
+        for _,a in ipairs(flow.cars) do
+            if not a.obj or a.wreck then continue end
+            local delta=a.obj:GetPivot().Position+V3(0,1.8,0)-origin
+            if delta.Magnitude>radius+4 then continue end
+            local wall=workspace:Raycast(origin,delta,params)
+            if wall and not wall.Instance:IsDescendantOf(a.obj) then continue end
+            a.guns=a.guns or {} a.guns.hp=(a.guns.hp or 16)-floor(21*max(0,1-max(0,delta.Magnitude-4)/radius))
+            local target=wall and wall.Instance or a.obj.PrimaryPart
+            if target then flow:shot(target,origin) end
+        end
+    end
+    if G.shake then S.fovKick=min(5,S.fovKick+5*clamp(1-(camera().CFrame.Position-origin).Magnitude/90,0,1)) end
+    oneShot(radius>=18 and 138533090376585 or BOOM[math.random(#BOOM)],origin,2.4,.94+math.random()*.1,1400)
+    pcall(Peds.panic,"blast",origin,clockS()+9)
+end
+if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck)
+    if op=="blast" then blast(uid,origin,hitPos)
+    elseif op=="mark" then A.hitMark(uid)
+    elseif op=="catalog" then if G.openCatalog then G.openCatalog() end
+    elseif op=="melee" and type(uid)=="number" and typeof(origin)=="Vector3" then
+        impact(origin+V3(0,1.5,0)) oneShot(109316755832781,origin,1,.92+math.random()*.12,160)
+        if uid==player.UserId then A.hitMark(hitPos==true and 3 or 1) if G.shake then S.fovKick=2 end end
+    elseif op=="taser" and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then
+        oneShot(SHOT.taser,origin,1.2,1,200)
+        for k=-1,1,2 do -- two thin wires
+            local d=hitPos-origin
+            local w=ghost(V3(.03,.03,max(.1,d.Magnitude)),Color3.fromRGB(120,190,255)) w.CFrame=CFrame.lookAt(origin+d/2,hitPos)*CF(k*.06,0,0) Debris:AddItem(w,.8)
+        end
+        if struck and uid==player.UserId then A.hitMark(1) end
+    elseif op=="volley" and typeof(origin)=="Vector3" and type(hitPos)=="table" then
+        local mine=uid==player.UserId
+        local dist=(camera().CFrame.Position-origin).Magnitude
+        if not mine and dist>700 then return end
+        local params if mine then params=RaycastParams.new() params.FilterDescendantsInstances=player.Character and {player.Character,ny,bag} or {ny,bag} end
+        local best=0
+        for i,entry in ipairs(hitPos) do
+            if mine then street.confirm(origin,entry[1],entry[2],i>1,hit,params,struck,true) best=max(best,entry[3]==true and 1 or tonumber(entry[3]) or 0)
+            elseif i==1 or (G.quality>=3 and dist<170) then
+                if i==1 then report(struck,origin,hit) if dist<260 then muzzleFlash(origin,false) end end
+                streak(origin,entry[1],function() if i==1 or math.random()<.3 then strike(entry[2],entry[1]) end end)
+            end
+        end
+        A.hitMark(best)
+        pcall(Peds.panic,mine and "me" or "shot"..tostring(uid),origin,clockS()+8)
+    end
+end) end
+-- ===================================================================== wounds
+local lastHurt
+player:GetAttributeChangedSignal("HurtN"):Connect(function()
+    local n=player:GetAttribute("HurtN")
+    if n==lastHurt then return end lastHurt=n
+    S.hurt=min(1,S.hurt+.55)
+    if G.shake then S.fovKick=min(3,S.fovKick+1.2) end
+    local from=player:GetAttribute("HurtFrom")
+    if typeof(from)=="Vector3" and street.on then
+        local a
+        for _,o in ipairs(arcs.list) do if o.t>os.clock() and (o.from-from).Magnitude<9 then a=o end end
+        a=a or arcs.take() a.from=from a.t=os.clock()+1.5 A.arc=a
+    end
+end)
+-- ===================================================================== input
+local function clearTouches() table.clear(A.touches) street.firing=false end
+function street.clearInput()
+    clearTouches() street.aiming=false street.mouseFire=false S.want=0 S.sprint=false S.padX,S.padY=0,0
+end
+input.WindowFocusReleased:Connect(street.clearInput)
+pcall(function() game:GetService("GuiService").MenuOpened:Connect(street.clearInput) end)
+local function turn(dx,dy) -- radians; pulling against the recoil uses the recoil up first, so the view does not sink afterwards
+    if dy<0 and S.pr>0 then local k=min(S.pr,-dy) S.pr-=k dy+=k end
+    if dx*S.yr<0 then local k=min(abs(S.yr),abs(dx)) S.yr-=k*math.sign(S.yr) dx-=k*math.sign(dx) end
+    street.yaw=(street.yaw+dx)%(2*pi) street.pitch=clamp(street.pitch+dy,-1.25,1.2)
+end
+local function gain() -- the same swipe turns the picture by the same share of the screen at every zoom
+    return S.ads>.5 and (S.scoped and .3 or .56)*STEP[set.aim] or STEP[set.look]
+end
+local function localPos(io) local o=gui.AbsolutePosition return V2(io.Position.X-o.X,io.Position.Y-o.Y) end
+local function role(p)
+    local function on(k) local r=A.rect[k] if not r then return end if r.r then return (p.X-r.x)^2+(p.Y-r.y)^2<=r.r^2 end return abs(p.X-r.x)<=r.w/2+3 and abs(p.Y-r.y)<=r.h/2+3 end
+    if card.Visible and on("card") then return "card" end
+    for _,k in ipairs({"fire","aim","reload","crouch","left"}) do if pads[k].b.Visible and on(k) then return k end end
+end
+local function firing() for _,t in pairs(A.touches) do if t.fire then return true end end return false end
+function A.setMode(m) if A.mode~=m then A.mode=m A.layout() end end
+function A.crouch(on)
+    if on==nil then on=not S.crouch end
+    if on and closed() then return end
+    if S.crouch==on then return end
+    S.crouch=on if on then S.sprint=false end
+    if remote then remote:FireServer("stance",on) end
+end
+input.TouchStarted:Connect(function(io,processed)
+    A.setMode("touch")
+    if A.touches[io] or closed() then return end
+    local p=localPos(io)
+    if A.strip then local t=tileAt(p) if t then A.equip(t.kind or nil) end A.closeStrip() A.touches[io]={kind="done"} return end
+    local k=role(p)
+    local t={kind=k or "look",last=p,start=p,t=os.clock(),n=0}
+    if k=="fire" or k=="left" then t.fire=true A.touches[io]=t street.firing=true S.want=os.clock()+.25 S.tap=true A.pull() return end
+    if k=="aim" then street.aiming=not street.aiming
+    elseif k=="reload" then A.reload()
+    elseif k=="crouch" then A.crouch()
+    elseif k=="card" then t.hold=os.clock()+.32
+    elseif p.X<(A.w or 800)*.4 then t.kind="move" -- the stick belongs to Roblox; here one only sees how far it is pushed
+    elseif processed or not A.held() then return end
+    A.touches[io]=t
+end)
+input.TouchMoved:Connect(function(io)
+    local t=A.touches[io]
+    if not t or not t.last then return end
+    local p=localPos(io) local d=p-t.last t.last=p
+    if t.kind=="card" then
+        if A.strip then local q=tileAt(p) for _,o in ipairs(A.strip.tiles) do o.e.Transparency=(o==q or o.on and not q) and .1 or .85 o.e.Color=rgb((o==q or o.on) and P.amber or P.fg) end end
+        return
+    end
+    if t.kind=="move" or t.kind=="done" or not A.held() then return end
+    t.n+=d.Magnitude
+    if t.kind~="look" and t.n<4 then return end -- a finger that only presses a button does not move the sight
+    -- small movements are a little finer, large ones never faster than one to one: nothing accelerates
+    local k=.0058*gain()*(.72+.28*min(1,d.Magnitude/7))*(A.slow or 1)
+    turn(-d.X*k,-d.Y*k*.85)
+end)
+local function lift(io)
+    local t=A.touches[io]
+    if not t then return end
+    A.touches[io]=nil street.firing=firing()
+    if t.kind=="card" and not closed() then
+        local p=localPos(io) local d=p-t.start
+        if A.strip then local q=tileAt(p) if q then A.equip(q.kind or nil) A.closeStrip() end
+        elseif abs(d.X)>26 and abs(d.X)>abs(d.Y) then A.step(d.X<0 and 1 or -1)
+        elseif d.Y>22 then A.equip(nil)
+        elseif d.Magnitude<18 then if A.held() then A.reload() else A.step(1) end end
+    end
+end
+input.TouchEnded:Connect(lift)
+input.InputEnded:Connect(function(io) if io.UserInputType==Enum.UserInputType.Touch then lift(io) end end)
+input.InputChanged:Connect(function(io)
+    if not street.on then return end
+    if io.UserInputType==Enum.UserInputType.MouseMovement then
+        if street.scripted and not A.strip and A.mode=="mouse" then local k=.0036*gain() turn(-io.Delta.X*k,-io.Delta.Y*k) end
+    elseif io.UserInputType==Enum.UserInputType.MouseWheel then if street.scripted and not closed() then A.step(io.Position.Z>0 and -1 or 1) end
+    elseif io.KeyCode==Enum.KeyCode.Thumbstick2 then S.padX,S.padY=io.Position.X,io.Position.Y if abs(S.padX)+abs(S.padY)>.2 then A.setMode("pad") end end
+end)
+local K=Enum.KeyCode
+local NUMBER={[K.One]=1,[K.Two]=2,[K.Three]=3,[K.Four]=4,[K.Five]=5,[K.Six]=6}
+input.InputBegan:Connect(function(io,processed)
+    local ty=io.UserInputType
+    if ty==Enum.UserInputType.Gamepad1 then A.setMode("pad")
+    elseif ty==Enum.UserInputType.MouseButton1 or ty==Enum.UserInputType.MouseButton2 or (ty==Enum.UserInputType.Keyboard and A.mode~="touch") then A.setMode("mouse") end
+    if processed or closed() then return end
+    local k=io.KeyCode
+    if A.strip then if k==K.B or k==K.Escape or k==K.DPadUp then A.closeStrip() elseif NUMBER[k] then A.closeStrip() A.slot(NUMBER[k]) end return end
+    if ty==Enum.UserInputType.MouseButton1 or k==K.ButtonR2 then street.mouseFire=true S.want=os.clock()+.25 A.pull()
+    elseif ty==Enum.UserInputType.MouseButton2 or k==K.ButtonL2 then street.aiming=true
+    elseif k==K.R or k==K.ButtonX then A.reload()
+    elseif k==K.Q then A.quick()
+    elseif k==K.B or k==K.DPadUp then A.openStrip()
+    elseif k==K.ButtonR1 or k==K.DPadRight then A.step(1)
+    elseif k==K.ButtonL1 or k==K.DPadLeft then A.step(-1)
+    elseif k==K.LeftControl or k==K.C or k==K.ButtonB then A.crouch()
+    elseif k==K.LeftShift or k==K.ButtonL3 then S.sprintKey=true
+    elseif k==K.X then A.equip(nil)
+    elseif NUMBER[k] then A.slot(NUMBER[k]) end
+end)
+input.InputEnded:Connect(function(io)
+    if io.UserInputType==Enum.UserInputType.MouseButton2 or io.KeyCode==K.ButtonL2 then street.aiming=false end
+    if io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==K.ButtonR2 then street.mouseFire=false end
+    if io.KeyCode==K.LeftShift then S.sprintKey=false end
+end)
+pcall(function() player.DevEnableMouseLock=false end) -- Shift is for running, not for Roblox's own mouse lock
+card.Activated:Connect(function() if A.mode~="touch" and not A.held() then A.step(1) end end)
+-- The trigger. A tap is remembered for a moment, so it is never lost between two shots or while the weapon comes up.
+function A.pull()
+    local held=street.firing or street.mouseFire
+    if not held and os.clock()>S.want then return end
+    local t=A.held()
+    if not t then return end
+    local tap=os.clock()<=S.want
+    if not tap and not (t:GetAttribute("Auto") or t:GetAttribute("Shells")) and os.clock()-street.shotAt<(t:GetAttribute("Rate") or .2)*1.2+.05 then return end
+    if A.fire() then S.want=0 end
+end
+-- ===================================================================== aim assist (touch and gamepad)
+local function lookUp() -- a few times a second: who is there, and is there a wall in between
+    local list={}
+    for _,m in ipairs((gate:FindFirstChild("MidtownPatrol") or bag):GetChildren()) do if m:IsA("Model") and m:FindFirstChildOfClass("Humanoid") then list[#list+1]=m end end
+    for _,m in ipairs(game:GetService("CollectionService"):GetTagged("NYDActor")) do if m.Parent and m:IsDescendantOf(workspace) then list[#list+1]=m end end
+    A.enemies=list
+    local _,hrp=character()
+    local out={}
+    if not hrp then A.targets=out return end
+    local eye=camera().CFrame.Position
+    local q=RaycastParams.new() q.FilterDescendantsInstances={player.Character,ny,bag}
+    local function try(m,weight)
+        local r,h=m:FindFirstChild("HumanoidRootPart"),m:FindFirstChildOfClass("Humanoid")
+        if not r or not h or h.Health<=0 then return end
+        local d=r.Position-hrp.Position
+        if d.Magnitude>170 then return end
+        local hit=workspace:Raycast(eye,r.Position+V3(0,.6,0)-eye,q)
+        if hit and not hit.Instance:IsDescendantOf(m) then return end
+        out[#out+1]={r=r,m=m,w=weight}
+    end
+    for _,m in ipairs(list) do try(m,1) end
+    for _,p in ipairs(Players:GetPlayers()) do if p~=player and p.Character then try(p.Character,.4) end end -- real players: well under half
+    A.targets=out
+end
+A.lookUp=lookUp
+function A.assist(dt)
+    A.slow=1 S.target=nil
+    if A.mode=="mouse" or set.assist==0 or not A.targets then return end
+    local view=camera().CFrame
+    local best,bw,by,bp=nil,0,0,0
+    for _,t in ipairs(A.targets) do
+        if t.r.Parent then
+            local p=view:PointToObjectSpace(t.r.Position+V3(0,.7,0))
+            if p.Z<-3 then
+                local ay,ap=math.atan2(-p.X,-p.Z),math.atan2(p.Y,-p.Z)
+                local size=math.atan2(1.9,-p.Z)+.02
+                local e=math.sqrt(ay*ay+(ap*.7)^2)
+                local w=clamp(1-(e-size*.5)/(size*1.6),0,1)*t.w
+                if w>bw then best,bw,by,bp=t,w,ay,ap end
+            end
+        end
+    end
+    if not best then S.pull0=nil return end
+    S.target=best.m
+    A.slow=1-.42*bw
+    -- a gentle pull, only while aiming or shooting, never more than about 14 degrees a second
+    if street.aiming or street.firing or street.mouseFire then
+        local size=math.atan2(1.9,(best.r.Position-view.Position).Magnitude)
+        local function ease(a,free) if abs(a)<=free then return 0 end return clamp((abs(a)-free)*3.2,0,.25)*math.sign(a) end
+        street.yaw+=ease(by,size*.3)*bw*dt street.pitch=clamp(street.pitch+ease(bp,size*.6)*bw*dt,-1.25,1.2)
+    end
+end
+-- ===================================================================== pose: inverse kinematics hold the weapon on old and new rigs
+function street.release()
+    if street.ik then for _,a in pairs(street.ik) do a:Destroy() end end
+    street.ik=nil street.lastTool=nil S.ads=0 street.ads=0
+end
+local function build(hum,hrp,t)
+    street.release() street.lastTool=t street.ik={}
+    local ch=hum.Parent
+    local function chain(side,parent,kind)
+        local hand,upper=ch:FindFirstChild(side.."Hand"),ch:FindFirstChild(side.."UpperArm")
+        if not hand or not upper or not parent then return end
+        local goal_=Instance.new("Attachment") goal_.Name="NYDHold" goal_.Parent=parent
+        local pole=Instance.new("Attachment") pole.Name="NYDElbow" pole.Position=V3(side=="Right" and 2.4 or -2.4,-1.6,.6) pole.Parent=hrp
+        local ik=Instance.new("IKControl") ik.Name="NYD"..side ik.Type=kind ik.ChainRoot=upper ik.EndEffector=hand ik.Target=goal_ ik.Pole=pole
+        ik.SmoothTime=.05 ik.Weight=0 ik.Priority=side=="Right" and 2 or 1 ik.Parent=hum
+        street.ik[side]=ik street.ik[side.."Goal"]=goal_ street.ik[side.."Pole"]=pole
+    end
+    chain("Right",hrp,Enum.IKControlType.Transform)
+    if not t:GetAttribute("Melee") and t:GetAttribute("Kind")~="grenade" then chain("Left",t:FindFirstChild("Handle"),Enum.IKControlType.Position) end
+end
+function street.pose(hum,hrp,t,dt)
+    if t~=street.lastTool or not street.ik then build(hum,hrp,t) end
+    local melee,long,grenade=t:GetAttribute("Melee"),t:GetAttribute("Long"),t:GetAttribute("Kind")=="grenade"
+    local loading=t:GetAttribute("LoadingUntil")
+    local aim=street.aiming and not melee and not grenade and not S.sprint and not (loading and not t:GetAttribute("Shells"))
+    S.ads+=((aim and 1 or 0)-S.ads)*(1-exp(-dt*(t:GetAttribute("Scope") and 11 or 15))) if abs(S.ads-(aim and 1 or 0))<.004 then S.ads=aim and 1 or 0 end
+    street.ads=S.ads
+    S.run+=((S.sprint and 1 or 0)-S.run)*(1-exp(-dt*12))
+    local a,g=S.ads,street.ik.RightGoal
+    if g then
+        local lift=CA(street.pitch+S.pr*.6+S.kick*.05,0,0)
+        local x,y,z=.72-.29*a,(long and .3 or .55)+(long and .83 or .58)*a,-(long and 1.08 or 1.4)-(long and .07 or .3)*a+S.kick*.12
+        local low=max(S.run,S.block*(1-a*.3))
+        local tilt=CA(-.75*S.run+1.05*S.block*(1-S.run),.5*S.run,0)
+        local pos=V3(x,y,0)+lift*V3(0,0,z*(1-.38*low))+V3(-.1*S.run,-.42*S.run,0)
+        if loading then local k=sin(clamp(S.loadPart or 0,0,1)*pi) pos+=V3(-.05,-.16*k,.1*k) tilt*=CA(.22*k,0,-.35*k) end
+        if melee then
+            local k=street.swing and clamp((os.clock()-street.swing)/.3,0,1) or 1
+            local w=k<1 and (k<.3 and k/.3 or 1-(k-.3)/.7) or 0
+            local saw=t:GetAttribute("Kind")=="chainsaw"
+            pos=saw and V3(.7,-.1+sin(os.clock()*40)*.03,-1.15-.35*w) or V3(.95-1.0*(k<1 and k or 0),.2+1.25*w*(1-k),-1-.5*(k<1 and k or 0)) tilt=CA(saw and 0 or .5*w-.5*(k<1 and k or 0),0,0) lift=saw and lift or CF()
+        elseif grenade then local k=os.clock()-street.shotAt pos=V3(.95,.7,-.5)+(k<.3 and V3(0,.7*sin(k/.3*pi),-1.2*k/.3) or V3()) end
+        g.CFrame=CF(pos)*lift*tilt*CA(pi/2,0,0)
+        street.ik.Right.Weight=.96
+    end
+    local l=street.ik.LeftGoal
+    if l then
+        local rest=long and V3(-.07,.15,-1) or V3(-.15,-.04,-.08)
+        local k=loading and sin(clamp(S.loadPart or 0,0,1)*pi) or 0
+        l.Position=rest+V3(-.1,-.75,.45)*min(1,k*1.4)
+        street.ik.Left.Weight=(long and .95 or max(a,k>0 and .8 or .55))*(1-(long and 0 or .9)*S.run)
+    end
+    return a
+end
+-- Legs of a crouching player and gestures of officers and cashiers are added on top of the animation on every device
+-- (Roblox: write Transform in PreSimulation; new rigs have no writable C0).
+local LEGS={{"LeftUpperLeg","LeftHip",1.05},{"RightUpperLeg","RightHip",1.05},{"LeftLowerLeg","LeftKnee",-1.87},{"RightLowerLeg","RightKnee",-1.87},{"LeftFoot","LeftAnkle",.82},{"RightFoot","RightAnkle",.82}}
+local posed=setmetatable({},{__mode="k"})
+local function jointOf(m,part,name) local p=m:FindFirstChild(part) local j=p and p:FindFirstChild(name) return j and (j:IsA("Motor6D") or j:IsA("AnimationConstraint")) and j or nil end
+local function bend(m,key,list,target,dt)
+    local o=posed[m] if not o then o={} posed[m]=o end
+    local q=o[key]
+    if not q then if target==0 then return end q={k=0} for i,e in ipairs(list) do q[i]={j=jointOf(m,e[1],e[2]),a=e[3],roll=e[4] or 0} end o[key]=q end
+    q.k+=(target-q.k)*(1-exp(-dt*12)) if abs(q.k-target)<.01 then q.k=target end
+    if q.k==0 and target==0 then o[key]=nil end
+    for _,e in ipairs(q) do local j=e.j if j and j.Parent then
+        local now=j.Transform local from=e.wrote==now and e.from or now -- the animation did not move this joint: do not add twice
+        e.from=from e.wrote=CA(e.a*q.k,0,e.roll*q.k)*from j.Transform=e.wrote e.wrote=j.Transform
+    end end
+end
+local UP={{"LeftUpperArm","LeftShoulder",2.67,-.28},{"RightUpperArm","RightShoulder",2.67,.28}}
+local CASH={{"LeftUpperArm","LeftShoulder",1.35,-.15},{"RightUpperArm","RightShoulder",1.35,.15}}
+local POINT={{"RightUpperArm","RightShoulder",1.52,0}}
+function A.gestures(dt)
+    local ch=player.Character
+    if ch then bend(ch,"legs",LEGS,S.crouch and street.on and 1 or 0,dt) end
+    for _,p in ipairs(Players:GetPlayers()) do if p~=player and p.Character then bend(p.Character,"legs",LEGS,p:GetAttribute("Crouch") and 1 or 0,dt) end end
+    for _,m in ipairs(A.enemies or MELEE) do
+        if m.Parent then
+            local h=m:GetAttribute("Hands") or 0
+            bend(m,"up",UP,h==1 and 1 or 0,dt) bend(m,"cash",CASH,h==2 and 1 or 0,dt) bend(m,"point",POINT,m:GetAttribute("Aim") and 1 or 0,dt)
+        end
+    end
+end
+pcall(function() run.PreSimulation:Connect(function(dt) A.gestures(min(dt,.1)) end) end)
+-- ===================================================================== the robbery on the screen
+local job={}
+A.job=job
+local sign -- the bar above the counter
+local function board(till)
+    if sign and sign.till==till then return sign end
+    if sign then sign.g:Destroy() sign=nil end
+    if not till then return end
+    local g=Instance.new("BillboardGui") g.Name="NYDTill" g.Size=UDim2.fromOffset(168,48) g.StudsOffset=V3(0,3.9,0) g.AlwaysOnTop=true g.MaxDistance=90 g.Adornee=till g.LightInfluence=0
+    local f=frame(g,0,0,168,48,P.dark,.25,9)
+    local a=text(f,10,5,100,18,"",12,P.fg,LEFT,true) local b=text(f,88,5,70,18,"",15,P.amber,RIGHT,true)
+    local back=frame(f,10,29,148,9,P.glass,.2,3) back.ClipsDescendants=true local fill=frame(back,0,0,0,0,P.amber,0) fill.Size=UDim2.fromScale(0,1)
+    g.Parent=player:FindFirstChild("PlayerGui")
+    sign={g=g,till=till,a=a,b=b,fill=fill} A.sign=sign
+    return sign
+end
+local function pointAt(p) -- turns the little arrow to a place in the world
+    local v=camera().CFrame local d=p-v.Position local look=v.LookVector
+    return math.deg(math.atan2(d.X,-d.Z)-math.atan2(look.X,-look.Z))
+end
+local function line(title,sub,far,at,part,color)
+    if not title then put(goal,"Visible",false) return end
+    put(goal,"Visible",true) put(goalText,"Text",title) put(goalSub,"Text",sub or "") put(goalFar,"Text",far or "") put(goalArrow,"Visible",at~=nil)
+    put(goalText,"TextColor3",rgb(color or P.fg)) if at then goalArrow.Rotation=pointAt(at) end
+    put(goalBar,"Visible",part~=nil) if part then goalBar.Size=UDim2.fromOffset(300*clamp(part,0,1),3) end
+    local x=at and 40 or 14 local wide_=(far and 226 or 288)-x if goalText.Position.X.Offset~=x or goalText.Size.X.Offset~=wide_ then for _,t in ipairs({goalText,goalSub}) do t.Position=UDim2.fromOffset(x,t.Position.Y.Offset) t.Size=UDim2.fromOffset(wide_,t.Size.Y.Offset) end end
+end
+local function metres(d) return tostring(floor(d*.28+.5)).." м" end
+local tills,shopNet
+task.spawn(function() tills=workspace:WaitForChild("MidtownRegisters",60) end)
+task.spawn(function()
+    shopNet=c.root:WaitForChild("ShopVisit",60) A.shopNet=shopNet
+    if not shopNet then return end
+    shopNet.OnClientEvent:Connect(function(op,a,b,d)
+        if op=="paid" then
+            A.say(d=="part" and "КАССА ЗАКРЫТА" or "ДЕНЬГИ ВАШИ","+"..money(a),3.4,P.green) own(TILL,.8,1)
+            if typeof(b)=="Vector3" then job.sum=a job.spot=b job.out=job.door job.t=os.clock() if G.life then pcall(G.life.go,{kind="hide",icon="●",name="УКРЫТИЕ",p=b},true) end end
+        elseif op=="bag" then own(TILL,.8,1.05) A.say("МЕШОК "..tostring(b).." ИЗ 3","+"..money(a),1.8,P.green)
+        elseif op=="clean" then
+            A.say("ОГРАБЛЕНИЕ УДАЛОСЬ",money(a).."   •   БОНУС "..money(b),5,P.green) own(TILL,1,.9)
+            job.sum=nil job.spot=nil if G.life and G.life.nav and G.life.nav.kind=="hide" then G.life.go(nil) end
+        elseif op=="over" then
+            if job.spot and G.life and G.life.nav and G.life.nav.kind=="hide" then G.life.go(nil) end
+            job.sum=nil job.spot=nil if a then A.say(a,nil,2.6) end
+        elseif op=="say" then A.say(a,b,2.6) end
+    end)
+end)
+function A.robTick()
+    local now,t=os.clock(),clockS()
+    local _,hrp=character()
+    local mine,here
+    local pos=hrp and hrp.Position
+    if tills and pos and street.on then
+        for i,s in ipairs(R.stores) do
+            local q=s.frame:PointToObjectSpace(pos)
+            if abs(q.X)<23 and q.Z>-1 and q.Z<24 and q.Y>-1 and q.Y<10 then
+                here=i local till=tills:FindFirstChild("Till"..i)
+                if till then
+                    job.door=(s.frame*CF(0,3,-3)).Position
+                    local who,stage=till:GetAttribute("Robber") or 0,till:GetAttribute("Stage") or 0
+                    if who==player.UserId and stage>0 then
+                        mine=till
+                        local b=board(till) local pause=till:GetAttribute("Pause")==true
+                        local fear,got,all=till:GetAttribute("Fear") or 0,till:GetAttribute("Bag") or 0,max(1,till:GetAttribute("Total") or 1)
+                        put(b.a,"Text",pause and "ЦЕЛЬТЕСЬ" or stage==1 and "СТРАХ" or "В МЕШКЕ") put(b.b,"Text",stage==2 and money(got) or floor(fear*100).."%")
+                        put(b.a,"TextColor3",rgb(pause and P.red or P.fg)) b.fill.Size=UDim2.fromScale(stage==1 and fear or got/all,1)
+                        line(pause and "ДЕРЖИТЕ КАССИРА НА ПРИЦЕЛЕ" or stage==1 and "КАССИР ИСПУГАН" or "КАССИР СОБИРАЕТ ДЕНЬГИ",pause and "ИНАЧЕ ОН ЗАКРОЕТ КАССУ" or stage==1 and "НЕ ОПУСКАЙТЕ ОРУЖИЕ" or "ТРЕВОГА: ПОЛИЦИЯ ЕДЕТ",stage==2 and money(got) or nil,nil,stage==1 and fear or got/all,pause and P.red or P.fg)
+                    elseif shopNet and stage==0 and not job.sum then
+                        -- the weapon on the cashier starts it, no button is needed
+                        local clerk=workspace:FindFirstChild("Clerk_"..i) local head=clerk and clerk:FindFirstChild("Head")
+                        local held=A.held()
+                        local ready=till:GetAttribute("Staff")==true and (till:GetAttribute("NextOpen") or 0)<=t
+                        if head and held and ready and street.scripted and not closed() and R.holdUp(held,true) then
+                            local v=camera().CFrame local d=head.Position-V3(0,1,0)-v.Position
+                            if d.Magnitude<34 and v.LookVector:Dot(d.Unit)>.988 then
+                                job.since=job.since or now
+                                if now-job.since>.3 and now>(job.ask or 0) then job.ask=now+.5 shopNet:FireServer("threat",i) end
+                            else job.since=nil end
+                            line("НАВЕДИТЕ ОРУЖИЕ НА КАССИРА","ОГРАБЛЕНИЕ НАЧНЁТСЯ САМО")
+                            mine=false
+                        end
+                    end
+                end
+                break
+            end
+        end
+    end
+    if not mine and sign then board(nil) end
+    if mine==nil then
+        local bank=workspace:FindFirstChild("TideBank")
+        local q=bank and pos and street.on and R.bank.frame:PointToObjectSpace(pos)
+        if q and bank:GetAttribute("User")==player.UserId and abs(q.X)<40 and q.Z>-6 and q.Z<90 then
+            local stage,part=bank:GetAttribute("Stage") or 0,bank:GetAttribute("Part") or 0
+            job.door=(R.bank.frame*CF(0,3,-6)).Position
+            if stage==1 then mine=true line(bank:GetAttribute("Pause") and "ВЕРНИТЕСЬ К ПАНЕЛИ" or "ВЗЛОМ ХРАНИЛИЩА",bank:GetAttribute("Pause") and "ВЗЛОМ ОСТАНОВЛЕН" or "МОЖНО ОТСТРЕЛИВАТЬСЯ, НЕ УХОДИТЕ ДАЛЕКО",floor(part*100).."%",bank:GetAttribute("Pause") and (R.bank.frame*CF(7.7,4.7,56)).Position or nil,part,bank:GetAttribute("Pause") and P.red or P.fg)
+            elseif stage==2 then mine=true line("ЗАБЕРИТЕ ДЕНЬГИ","ПОДОЙДИТЕ К МЕШКАМ, ОСТАЛОСЬ:",tostring(bank:GetAttribute("Left") or 0),(R.bank.frame*CF(0,3,64)).Position) end
+        end
+    end
+    if mine==nil and job.sum and job.spot then
+        if player:GetAttribute("Getaway")==nil and now-job.t>1.5 then job.sum=nil job.spot=nil
+        else
+            local at=street.on and pos or c.car() local inside=street.on and here~=nil
+            if not inside then local q=street.on and pos and R.bank.frame:PointToObjectSpace(pos) if q and abs(q.X)<40 and q.Z>0 and q.Z<90 then inside=true end end
+            if at then
+                if inside and job.door then line("К ВЫХОДУ","ПОЛИЦИЯ УЖЕ ЕДЕТ",metres((job.door-at).Magnitude),job.door)
+                else
+                    local d=(V3(job.spot.X,at.Y,job.spot.Z)-at).Magnitude local hid=player:GetAttribute("Getaway") or 1 -- 1: under way, up to 2: hidden
+                    if d<14 then line(hid>=1 and "ПРЯЧЕТЕСЬ" or "ПОЛИЦИЯ РЯДОМ",hid>=1 and "НЕ ВЫХОДИТЕ ИЗ УКРЫТИЯ" or "СНАЧАЛА ОТОРВИТЕСЬ ОТ НЕЁ",nil,nil,max(0,hid-1),hid<1 and P.red or P.fg)
+                    else line("В УКРЫТИЕ",player:GetAttribute("Lost") and "ВАС ПОТЕРЯЛИ ИЗ ВИДУ" or "ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",metres(d),job.spot) end
+                end
+                mine=true
+            end
+        end
+    end
+    if mine==nil then line(nil) end
+end
+-- ===================================================================== every frame
+local function starsTick(now)
+    local n=clamp(player:GetAttribute("Wanted") or 0,0,5)
+    put(starRow,"Visible",n>0)
+    if n==0 then return end
+    local lost=player:GetAttribute("Lost")
+    local dim=lost and now%.7<.32
+    for i,t in ipairs(stars) do put(t,"TextTransparency",i>n and .78 or dim and .72 or 0) put(t,"TextColor3",i>n and rgb(P.sub) or rgb(P.amber)) end
+    put(fadeBar,"Visible",type(lost)=="number")
+    if type(lost)=="number" then fadeFill.Size=UDim2.fromScale(clamp((lost-clockS())/(player:GetAttribute("SearchTime") or 10+n*4),0,1),1) end
+end
+local function press(p,on,color) put(p.s,"Scale",on and .93 or 1) put(p.b,"BackgroundTransparency",on and .08 or p.alpha) p.e.Color=rgb(color or P.fg) p.e.Transparency=color and .1 or .55 end
+function A.hudTick(dt,outside,held)
+    local now=os.clock()
+    local touch=A.mode=="touch"
+    local _,hrp,hum=character()
+    put(vital,"Visible",hum~=nil and street.on) put(card,"Visible",outside)
+    if hum then
+        local hp,ar=clamp(hum.Health/max(1,min(100,hum.MaxHealth)),0,1),clamp((player:GetAttribute("Armor") or 0)/100,0,1)
+        put(hpText,"Text",tostring(math.ceil(hp*100)))
+        for i,b in ipairs({healthBar,armorBar}) do
+            local v=i==1 and hp or ar
+            if v~=b.now then b.now=v b.fill.Size=UDim2.fromScale(v,1) b.wait=now+.35 end
+            if b.late<v then b.late=v b.trail.Size=UDim2.fromScale(v,1) elseif b.late>v and now>(b.wait or 0) then b.late=max(v,b.late-dt*.9) b.trail.Size=UDim2.fromScale(b.late,1) end
+        end
+        local low=hp<=.3 and hp>0
+        healthBar.fill.BackgroundColor3=rgb(low and P.red or hp<.55 and P.amber or P.green) put(hpText,"TextColor3",rgb(low and P.red or P.fg)) put(armorBar.back,"Visible",ar>0)
+        S.hurt=max(0,S.hurt-dt*1.5)
+        local k=max(S.hurt*.75,low and street.on and .32+.14*sin(now*5) or 0)
+        put(vig,"Visible",k>.02) if k>.02 then for _,f in ipairs(edges) do f.BackgroundTransparency=1-k end end
+    end
+    if card.Visible then
+        if A.cardFor~=(held or false) then
+            A.cardFor=held or false
+            if A.cardIcon then A.cardIcon.Parent=nil A.cardIcon=nil end
+            local show_=held or A.arsenal()[A.last or "pistol"]
+            if show_ then A.cardIcon=icon(show_) A.cardIcon.Parent=shelf A.cardIcon.ImageTransparency=held and 0 or .6 end
+            nameText.Text=held and (held:GetAttribute("Title") or "") or "ДОСТАТЬ ОРУЖИЕ" nameText.Size=UDim2.fromOffset(held and 112 or 170,14)
+        end
+        if held then
+            local melee=held:GetAttribute("Melee")
+            local n,stock=melee and 0 or magOf(held),held:GetAttribute("Stock") or 0
+            put(magText,"Text",melee and "" or tostring(n)) put(stockText,"Text",melee and "" or tostring(stock))
+            put(magText,"TextColor3",rgb(n==0 and P.red or n<=max(1,(held:GetAttribute("Mag") or 0)*.25) and P.amber or P.fg))
+            local hot=(held:GetAttribute("LockUntil") or 0)>clockS()
+            put(modeText,"Text",hot and "ПЕРЕГРЕВ" or melee and "БЛИЖНИЙ" or n==0 and stock==0 and "НЕТ ПАТРОНОВ" or held:GetAttribute("LoadingUntil") and "ЗАРЯДКА" or held:GetAttribute("Auto") and "АВТО" or "ОДИНОЧН.")
+            put(modeText,"TextColor3",rgb((hot or n==0 and stock==0 and not melee) and P.red or P.amber))
+        else put(magText,"Text","") put(stockText,"Text","") put(modeText,"Text","") end
+    end
+    local armed=held~=nil and touch and not A.strip
+    put(pads.fire.b,"Visible",armed) put(pads.aim.b,"Visible",armed and not held:GetAttribute("Melee") and held:GetAttribute("Kind")~="grenade") put(pads.reload.b,"Visible",armed and not held:GetAttribute("Melee"))
+    put(pads.left.b,"Visible",armed and pads.left.wanted==true and not (G.life and G.life.hot)) put(pads.crouch.b,"Visible",touch and outside and not A.strip)
+    if armed then
+        local f,l=false,false for _,t in pairs(A.touches) do if t.kind=="fire" then f=true elseif t.kind=="left" then l=true end end
+        press(pads.fire,f) press(pads.left,l) press(pads.aim,street.aiming,street.aiming and P.amber or nil)
+        press(pads.reload,held:GetAttribute("LoadingUntil")~=nil,held:GetAttribute("LoadingUntil") and P.amber or nil)
+    end
+    if pads.crouch.b.Visible then press(pads.crouch,S.crouch,S.crouch and P.amber or nil) put(crouchIcon,"Rotation",S.crouch and 180 or 0) end
+    -- crosshair
+    local sighted=held~=nil and street.on and not S.scoped
+    put(cross,"Visible",sighted) 
+    if sighted then
+        local pellets=held:GetAttribute("Pellets") or 1
+        local melee=held:GetAttribute("Melee")
+        local cone=melee and .01 or Arms.cone(held:GetAttribute("Spread") or .004,pellets,S.ads>.6,S.speed,S.crouch,S.bloom,held:GetAttribute("Hip"))
+        local px=cone/math.tan(math.rad(camera().FieldOfView/2))*(A.h or 400)/2
+        S.gap=S.gap and S.gap+(px-S.gap)*min(1,dt*16) or px
+        local g_=floor(3+S.gap+4.5+.5)
+        for i,b in ipairs(bars) do put(b,"Visible",not melee) b.Position=UDim2.fromOffset(1+(i==3 and -g_ or i==4 and g_ or 0),1+(i==1 and -g_ or i==2 and g_ or 0)) end
+        put(wide,"Visible",pellets>1) if pellets>1 then local d=floor(S.gap*2) wide.Size=UDim2.fromOffset(d,d) for _,b in ipairs(bars) do b.Visible=false end end
+        local col=rgb(S.enemy and P.red or P.fg)
+        if S.col~=col then S.col=col for _,b in ipairs(bars) do b.BackgroundColor3=col end dot.BackgroundColor3=col wideEdge.Color=col end
+    end
+    -- hit marker
+    local on=now<S.marker and street.on put(mark,"Visible",on)
+    if on then
+        local kill=S.markKind>=3 local k=clamp((now-S.markFrom)/.09,0,1) local r=(kill and 17 or 12)+(1-k)*(kill and 9 or 5)
+        for i,t in ipairs(ticks) do local a=pi/4+i*pi/2 t.Position=UDim2.fromOffset(20+cos(a)*r,20+sin(a)*r) t.Size=UDim2.fromOffset(kill and 14 or 10,kill and 4 or 2.5) t.BackgroundColor3=rgb(kill and P.red or S.markKind==2 and P.amber or P.fg) end
+    end
+    -- reload
+    local till=held and held:GetAttribute("LoadingUntil")
+    if till then
+        local len=held:GetAttribute("Reload") or 1 local v=clamp(1-(till-clockS())/len,0,1)
+        if S.loadFor~=till then S.loadFor=till if not held:GetAttribute("Shells") then own(MAGOUT,.7,1) S.loadMid=true else own(MAGIN,.7,1.1) S.loadMid=false end end
+        if S.loadMid and v>.72 then S.loadMid=false own(held:GetAttribute("Long") and BOLT or MAGIN,.8,1) end
+        S.loadPart=v put(load_,"Visible",street.on) loadSet(v)
+    else S.loadPart=nil S.loadFor=nil put(load_,"Visible",false) end
+    for _,o in ipairs(arcs.list) do
+        local left=o.t-now put(o.f,"Visible",left>0 and street.on)
+        if left>0 then o.f.Rotation=pointAt(o.from) o.f.UIStroke.Transparency=left<.5 and 1-left/.5 or 0 end
+    end
+    if banner.Visible and now>(A.sayEnd or 0) then banner.Visible=false end
+end
+function A.tick(dt,outside)
+    local now=os.clock()
+    fxTick(dt) A.layout()
+    if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
+    starsTick(now)
+    local ch,hrp,hum=character()
+    local held=outside and A.held() or nil
+    A.hudTick(dt,outside,held)
+    if not street.on or not hum or not hrp then if S.crouch then S.crouch=false end if A.strip then A.closeStrip() end return end
+    if A.strip and not outside then A.closeStrip() end
+    -- touches that ended without a word (a call came in, the app was left) are dropped here
+    for io,t in pairs(A.touches) do
+        local e=io.UserInputState
+        if e==Enum.UserInputState.End or e==Enum.UserInputState.Cancel then A.touches[io]=nil street.firing=firing()
+        elseif t.hold and now>t.hold and t.kind=="card" and not A.strip and (t.last-t.start).Magnitude<14 then t.hold=nil A.openStrip() end
+    end
+    local cam=camera()
+    -- speed on foot: run by pushing the stick to the edge, Shift or the left stick
+    local moving=hum.MoveDirection.Magnitude>.35
+    local velocity=hrp.AssemblyLinearVelocity S.speed=V3(velocity.X,0,velocity.Z).Magnitude
+    local far=S.sprintKey or false
+    if A.mode=="touch" then for _,t in pairs(A.touches) do if t.kind=="move" then local d=t.last-t.start if d.Magnitude>58*(A.scaleNow or 1) and d.Y<-.4*d.Magnitude then far=true end end end end
+    if A.mode=="pad" and not moving then S.sprintKey=false end
+    S.sprint=outside and moving and far and not street.aiming and not street.firing and not street.mouseFire and now>(S.noSprint or 0) or false
+    if S.sprint and S.crouch then A.crouch(false) end
+    if S.crouch and (hum.Jump or not outside) then A.crouch(false) end
+    local want=S.crouch and Arms.CROUCH or S.sprint and Arms.SPRINT or held and (S.ads>.5 and Arms.AIM or Arms.RUN) or Arms.WALK
+    if abs(hum.WalkSpeed-want)>.05 then hum.WalkSpeed=want end
+    if not S.hip or S.hipFor~=hum then S.hip=hum.HipHeight S.hipFor=hum end
+    local hip=S.hip-(S.crouch and .365*S.hip or 0)
+    if S.hip>0 and abs(hum.HipHeight-hip)>.01 then hum.HipHeight+=(hip-hum.HipHeight)*min(1,dt*13) end
+    -- recoil comes back by itself
+    S.kick*=exp(-dt*14) S.fovKick*=exp(-dt*9) S.bloom=Arms.bloom(S.bloom,dt,0)
+    if now-(S.lastShot or 0)>.09 then local k=exp(-dt*6.5) S.pr*=k S.yr*=k end
+    if held then
+        if not street.scripted then
+            street.scripted=true
+            local rx,ry=cam.CFrame:ToOrientation()
+            street.pitch,street.yaw=clamp(rx,-.6,.6),ry S.pr,S.yr=0,0
+            cam.CameraType=Enum.CameraType.Scriptable
+        end
+        hum.AutoRotate=false
+        if A.mode~="touch" then local b=A.strip and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter if input.MouseBehavior~=b then input.MouseBehavior=b end if input.MouseIconEnabled~=(A.strip~=nil) then input.MouseIconEnabled=A.strip~=nil end end
+        if A.mode=="pad" then
+            local x,y=S.padX or 0,S.padY or 0 local m=min(1,V2(x,y).Magnitude)
+            if m>.14 then local k=((m-.14)/.86)^1.9/m*(A.slow or 1)*gain()*dt turn(-x*k*3.6,y*k*2.3) end
+        end
+        A.assist(dt)
+        local ads=street.pose(hum,hrp,held,dt)
+        local glass=held:GetAttribute("Scope") and (held:GetAttribute("Kind")=="tigr" or held:GetAttribute("Kind")=="polar") and ads>.72
+        if glass~=(S.scoped or false) then
+            S.scoped=glass or false scopeOn(S.scoped)
+        end
+        if glass or S.hid then S.hid=glass for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=glass and 1 or 0 end end end
+        local rot=CFrame.fromOrientation(clamp(street.pitch+S.pr,-1.3,1.25),street.yaw+S.yr,0)
+        local narrow=clamp((A.w or 800)/(A.h or 400),.5,1)
+        local head=hrp.Position+V3(0,1.95,0)
+        local offset=rot*V3((1.95-.6*ads)*narrow,.45-.15*ads,(7.4-3.7*ads)*(1.25-.25*narrow))
+        if glass then offset=rot*V3(.05,-.1,-.4) end
+        local q=A.camParams if not q then q=RaycastParams.new() q.FilterType=Enum.RaycastFilterType.Exclude A.camParams=q end
+        if A.camFor~=ch or now>(A.camAt or 0) then A.camFor=ch A.camAt=now+1 q.FilterDescendantsInstances={ch,ny,bag,scene:FindFirstChild("PoliceCar") or ch,workspace:FindFirstChild("MidtownPatrol") or ch} end
+        local wall=not glass and workspace:Raycast(head,offset,q)
+        local eye=wall and head+offset.Unit*max(.06,wall.Distance-.48) or head+offset
+        local jolt=G.shake and S.fovKick or 0
+        cam.CFrame=CF(eye)*rot*CF(0,0,jolt*.03)*CA(0,0,S.yr*.35+(jolt>.05 and sin(now*61)*jolt*.0016 or 0))
+        local zoom=held:GetAttribute("Scope") and (glass and (held:GetAttribute("Kind")=="polar" and 13 or 17) or 40) or 50
+        local fov=70+(S.sprint and 6 or 0)+(zoom-70)*ads
+        cam.FieldOfView=(glass and S.wasGlass~=glass) and zoom or cam.FieldOfView+(fov-cam.FieldOfView)*min(1,dt*13) S.wasGlass=glass
+        if jolt>.05 and not glass then cam.FieldOfView=min(90,cam.FieldOfView+jolt*dt*18) end
+        hrp.CFrame=CF(hrp.Position)*CA(0,street.yaw,0)
+        if now>(A.nearAt or 0) then
+            A.nearAt=now+.08
+            local n=workspace:Raycast(hrp.Position+V3(0,.6,0),rot.LookVector*(held:GetAttribute("Long") and 3.6 or 2.4),q) A.near=n~=nil and not n.Instance:FindFirstAncestorOfClass("Model")
+            local _,hit=aimRay(held:GetAttribute("Range") or 300) local m,h=nil,nil if hit then m,h=humanOf(hit.Instance) end
+            S.enemy=h~=nil and h.Health>0 and (m:GetAttribute("Police") or m:GetAttribute("Guard") or m:GetAttribute("Cashier")) and true or false
+        end
+        S.block+=((A.near and S.ads<.5 and 1 or 0)-S.block)*min(1,dt*11)
+        A.pull()
+    else
+        if street.lastTool then street.release() end
+        if S.scoped or S.hid then S.scoped=false S.hid=false scopeOn(false) for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
+        if street.scripted then
+            street.scripted=false
+            cam.CameraType=Enum.CameraType.Custom cam.CameraSubject=hum
+        end
+        hum.AutoRotate=true S.target=nil A.slow=1 S.want=0
+        if A.mode~="touch" and input.MouseBehavior~=Enum.MouseBehavior.Default then input.MouseBehavior=Enum.MouseBehavior.Default end
+        if not input.MouseIconEnabled then input.MouseIconEnabled=true end
+        cam.FieldOfView=cam.FieldOfView+(70+(S.sprint and 5 or 0)-cam.FieldOfView)*min(1,dt*8)
+        street.aiming=false for io,t in pairs(A.touches) do if t.kind~="move" and t.kind~="card" and t.kind~="done" then A.touches[io]=nil end end street.firing=false
+    end
+end
+function A.leave() -- into the car
+    A.closeStrip() street.clearInput() street.release() street.scripted=false S.crouch=false S.scoped=false scopeOn(false) S.hid=false
+    if S.hipFor and S.hipFor.Parent then S.hipFor.HipHeight=S.hip end S.hip=nil
+    local ch=player.Character if ch then for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
+    if remote then remote:FireServer("stance",false) end
+    vig.Visible=false S.hurt=0 input.MouseIconEnabled=true
+end
+function A.reset() street.clearInput() street.release() S.crouch=false S.hip=nil S.shown=nil S.scoped=false S.hid=false scopeOn(false) A.jumpDone=nil A.cardFor=nil S.hurt=0 if remote then remote:FireServer("stance",false) end end
+-- ===================================================================== settings
+local function saveSet()
+    if A.saving then return end A.saving=true
+    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",set.look*1000+set.aim*100+set.assist*10+set.left) end end)
+end
+local function readSet()
+    local n=player:GetAttribute("ArmsPrefs")
+    if type(n)~="number" or A.saving then return end
+    set.look,set.aim,set.assist,set.left=clamp(floor(n/1000),1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10>0 and 1 or 0 A.laid=nil
+end
+player:GetAttributeChangedSignal("ArmsPrefs"):Connect(readSet) readSet()
+function A.options()
+    return {
+        {text=function() return "ОБЗОР ПЕШКОМ   "..set.look.." / 5" end,act=function() set.look=set.look%5+1 saveSet() end},
+        {text=function() return "ОБЗОР В ПРИЦЕЛЕ   "..set.aim.." / 5" end,act=function() set.aim=set.aim%5+1 saveSet() end},
+        {text=function() return "ПОМОЩЬ ПРИЦЕЛА   "..(set.assist==1 and "ВКЛ" or "ВЫКЛ") end,act=function() set.assist=1-set.assist saveSet() end},
+        {text=function() return "ОГОНЬ СЛЕВА   "..(set.left==1 and "ВКЛ" or "ВЫКЛ") end,act=function() set.left=1-set.left A.laid=nil saveSet() end},
+    }
+end
+pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Health,false) end)
+gui.Parent=player:WaitForChild("PlayerGui")
+A.gui=gui A.layout()
+player:GetAttributeChangedSignal("OnFoot"):Connect(A.closeStrip)
+player:GetAttributeChangedSignal("InStore"):Connect(A.closeStrip)
+return A
+end
+return Arms

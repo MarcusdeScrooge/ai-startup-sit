@@ -8,12 +8,13 @@ local Input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),Windo
   TouchEnabled=true,KeyboardEnabled=true,GamepadEnabled=false,MouseEnabled=true,MouseBehavior=Enum.MouseBehavior.Default,MouseIconEnabled=true,LastInputTypeChanged=signal(),
   IsKeyDown=function(_,k) return keys[k]==true end,GetMouseLocation=function() return Vector2.new(400,300) end,GetFocusedTextBox=function() return nil end,GetLastInputType=function() return Enum.UserInputType.Touch end}
 local bound
-local Run=proxy(REAL:GetService("RunService"),{BindToRenderStep=function(_,_,_,f) bound=f end,UnbindFromRenderStep=function() end,RenderStepped=signal(),PreRender=signal(),IsClient=function() return true end,IsServer=function() return false end,IsStudio=function() return false end})
+local Run=proxy(REAL:GetService("RunService"),{BindToRenderStep=function(_,_,_,f) bound=f end,UnbindFromRenderStep=function() end,RenderStepped=signal(),PreRender=signal(),PreSimulation=signal(),IsClient=function() return true end,IsServer=function() return false end,IsStudio=function() return false end})
 local quiet=setmetatable({},{__index=function() return function() end end})
 local PlayersMock=proxy(Players,{LocalPlayer=me,GetPlayers=function() return {} end})
 local ClientGame=proxy(REAL,{GetService=function(_,n)
   if n=="Players" then return PlayersMock elseif n=="UserInputService" then return Input elseif n=="RunService" then return Run elseif n=="ReplicatedStorage" then return RSMock
-  elseif n=="StarterGui" or n=="ContextActionService" or n=="GuiService" or n=="ContentProvider" or n=="HapticService" then return quiet
+  elseif n=="GuiService" then return setmetatable({GetGuiInset=function() return Vector2.new(0,_G.NYDINSET or 0),Vector2.zero end,MenuOpened=signal()},{__index=function() return function() end end})
+  elseif n=="StarterGui" or n=="ContextActionService" or n=="ContentProvider" or n=="HapticService" then return quiet
   elseif n=="ScriptContext" then return {Error=signal()} end
   return REAL:GetService(n) end})
 if not workspace.CurrentCamera then local c=Instance.new("Camera") c.Parent=workspace pcall(function() workspace.CurrentCamera=c end) end

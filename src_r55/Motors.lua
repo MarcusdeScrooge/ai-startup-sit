@@ -1,0 +1,127 @@
+-- Each cross section specifies station, half-breadth, crown and shoulder.
+-- Greenhouse stations specify station, roof altitude and half-breadth.
+local M={
+    {name="VETRA",title="HONZA",series="CIVETTA 16",kind="1.6 I4 VVT   /   FWD   /   5 MT",color=5,asset="civic",id="kanzo",price=0,top=218,accel=35,grip=.97,slide=1.08,
+     red=8400,tone=1.25,gears={58,92,128,166,212},rim=1.01,rad=1.10,track=2.64,axle=4.72,
+     belly=.50,accent=0xFFBB32,
+     hull={{-8.36,2.61,1.56,1.63},{-7.77,3.32,1.91,2.06},{-6.42,3.69,2.28,2.55},{-4.62,3.73,2.54,2.98},{-3.10,3.55,2.78,2.86},{-1.6,3.47,2.83,2.75},{1.45,3.49,2.9,2.78},{3.47,3.79,3.06,3.12},{4.62,3.84,3.16,3.19},{6.77,3.74,2.97,3.01},{7.78,3.48,2.88,2.89},{8.01,3.14,2.79,2.77}},
+     roof={{-3.85,2.59,2.98},{-2.85,3.14,2.81},{-.74,4.14,2.39},{.04,4.28,2.32},{1.59,4.26,2.29},{2.25,4.12,2.33},{4.34,3.43,2.63},{5.11,3.09,2.65}},
+     eye=3.55,seat=.91,spokes=5},
+    {name="ORBIT",title="BAVARO",series="M-46 GTR",kind="4.0 V8   /   RWD   /   6 SEQ",color=2,asset="e46",id="braunhof",price=45000,top=288,accel=47,grip=1.05,slide=1.02,
+     red=8300,tone=1.02,gears={72,118,165,210,252,288},rim=.95,rad=1.077,track=2.648,axle=4.571,
+     belly=.48,accent=0xEB3843,
+     hull={{-8.35,2.97,2.37,2.25},{-7.93,3.27,2.55,2.46},{-6.6,3.40,2.75,2.78},{-4.74,3.57,2.93,3.02},{-2.92,3.39,3,2.89},{-1.75,3.29,3.07,2.88},{1.68,3.29,3.11,2.93},{3.66,3.53,3.15,3.07},{4.74,3.58,3.15,3.15},{6.54,3.41,3.11,3.08},{7.96,3.31,3.01,2.96},{8.28,3.04,2.9,2.81}},
+     roof={{-2.79,2.95,2.99},{-2.14,3.58,2.77},{-.47,4.74,2.44},{.18,4.9,2.41},{2.56,4.86,2.39},{3.14,4.72,2.42},{5.12,3.49,2.74},{5.65,3.11,2.79}},
+     eye=3.63,seat=.29,spokes=6},
+    {name="LYNX",title="DODRIDGE",series="FURY 62",kind="6.2 V8 SC   /   RWD   /   8 AT",color=4,asset="challenger",id="rampart",price=65000,top=305,accel=53,grip=.96,slide=1.3,
+     red=6300,tone=.70,gears={66,108,150,186,224,258,286,305},rim=1.03,rad=1.343,track=2.962,axle=5.257,
+     belly=.58,accent=0xD6EA49,
+     hull={{-8.88,2.41,2.09,2.02},{-8.52,3.08,2.29,2.28},{-7.23,3.54,2.72,2.69},{-4.98,3.65,3.03,3.09},{-3.12,3.50,3.18,3.04},{-1.5,3.4,3.2,2.95},{2.14,3.39,3.16,2.95},{3.66,3.69,3.19,3.22},{4.98,3.77,3.23,3.28},{6.66,3.61,3.04,3.16},{7.73,3.4,2.95,2.96},{8.08,2.97,2.87,2.79}},
+     roof={{-2.54,3.10,2.94},{-1.82,3.69,2.81},{-.06,4.67,2.39},{.80,4.83,2.35},{2.07,4.82,2.33},{2.88,4.62,2.43},{5.09,3.58,2.84},{6.26,3.04,2.84}},
+     eye=4.03,seat=1.71,spokes=9},
+    {name="NORD",title="PORSTNER",series="CARRO 30",kind="3.0 F6 BITURBO   /   RWD   /   7 DCT",color=6,asset="porsche911",id="zuffen",price=140000,top=322,accel=60,grip=1.12,slide=.96,
+     red=7500,tone=1.08,gears={78,128,176,218,262,296,322},rim=1.02,rad=1.22,track=2.69,axle=4.36,
+     belly=.45,accent=0xFF7836,
+     hull={{-7.87,3.05,3.46,3.4},{-7.42,3.42,3.76,3.66},{-6.51,3.51,3.86,3.85},{-4.86,3.65,3.94,3.92},{-3.28,3.53,4.01,3.94},{-2.15,3.46,4,3.84},{1.94,3.46,4,3.84},{3.37,3.56,4,3.92},{4.86,3.67,4.03,3.94},{6.67,3.52,3.97,3.87},{7.76,3.41,3.9,3.77},{8.06,3.14,3.81,3.71}},
+     roof={{-3.12,3.86,3.18},{-2.70,4.6,3.07},{-1.53,6.19,2.93},{-1.1,6.33,2.91},{6.77,6.34,2.92},{7.15,6.23,2.94},{7.74,4.52,3.06},{7.83,3.76,3.11}},
+     eye=3.45,seat=1.36,spokes=10}
+}
+-- New bodies reuse the closest procedural profile as their fallback shape.
+local function like(i,t)
+    local base=M[i]
+    for k,v in pairs(base) do if t[k]==nil then t[k]=v end end
+    t.like=base.name
+    return t
+end
+table.insert(M,like(3,{name="GELANDE",title="MERZEN",series="GELÄNDE 63",kind="4.0 V8 BITURBO   /   AWD   /   9 AT",color=7,asset="gclass",id="gelande",price=175000,
+    top=240,accel=44,grip=.98,slide=.95,red=6500,tone=.82,gears={44,78,110,140,168,194,214,230,240},rim=1.0,rad=1.465,track=2.723,axle=4.902,belly=.9,eye=4.6,seat=.9,spokes=5,accent=0xC8CDD2}))
+table.insert(M,like(3,{name="SOVEREIGN",title="DORRIS-DOYCE",series="SILVER SHADE",kind="6.75 V12   /   RWD   /   8 AT",color=7,asset="wraith",id="sovereign",price=320000,
+    top=292,accel=50,grip=1.02,slide=1.0,red=5600,tone=.66,gears={58,96,134,170,204,236,266,292},rim=1.0,rad=1.389,track=2.799,axle=5.501,belly=.62,eye=4.0,seat=1.0,spokes=7,accent=0xE6E9EE}))
+table.insert(M,like(2,{name="COUPE",title="MIRAVO",series="GT 38",kind="3.8 V6 BITURBO   /   RWD   /   8 DCT",color=5,asset="coupe",id="miravo",price=95000,
+    top=306,accel=55,grip=1.09,slide=1.0,red=7600,tone=.98,gears={62,98,136,174,210,246,280,306},rim=1.0,rad=1.296,track=2.869,axle=5.042,belly=.45,eye=3.7,seat=.4,spokes=5,accent=0xE8542C}))
+table.insert(M,like(3,{name="IRON",title="IRONVALE",series="GT 1969",kind="7.0 V8   /   RWD   /   4 MT",color=3,asset="iron",id="ironvale",price=38000,
+    top=238,accel=46,grip=.9,slide=1.34,red=6200,tone=.76,gears={74,128,184,238},rim=1.0,rad=1.167,track=2.757,axle=4.884,belly=.55,eye=3.55,seat=.6,spokes=5,accent=0xC87A3C}))
+-- R52: eight more, seven by DanielZhabotinsky and the ZHIGAR by tiunov.se
+table.insert(M,like(4,{name="SABA",title="SABA",series="V12 ’95",kind="6.0 V12   /   AWD   /   6 MT",color=4,asset="saba",id="saba",price=260000,mass=1580,
+    top=328,accel=59,grip=1.13,slide=0.97,red=8200,tone=1.12,gears={66,112,164,216,272,328},rim=1.0,rad=1.236,track=2.805,axle=4.902,belly=.5,eye=3.0,seat=0.2,spokes=5,accent=0xE8B21A}))
+table.insert(M,like(3,{name="PHOENIX",title="PHOENIX",series="455 HO",kind="7.5 V8   /   RWD   /   4 MT",color=5,asset="phoenix",id="phoenix",price=56000,mass=1720,
+    top=262,accel=49,grip=0.93,slide=1.36,red=5800,tone=0.72,gears={52,89,131,173,217,262},rim=1.0,rad=1.12,track=2.976,axle=4.764,belly=.5,eye=3.5,seat=1.0,spokes=5,accent=0xD41F42}))
+table.insert(M,like(2,{name="ASTI",title="ASTI",series="STRADALE HF",kind="2.0 I4 TURBO   /   AWD   /   5 MT",color=5,asset="asti",id="asti",price=42000,mass=1300,
+    top=236,accel=47,grip=1.07,slide=1.06,red=7200,tone=1.2,gears={47,80,118,156,196,236},rim=1.0,rad=1.109,track=2.704,axle=4.682,belly=.5,eye=3.9,seat=0.5,spokes=8,accent=0xE8D9C6}))
+table.insert(M,like(2,{name="TOZZO",title="TOZZO",series="ALTEA 98",kind="3.0 I6   /   RWD   /   6 MT",color=6,asset="tozzo",id="tozzo",price=34000,mass=1420,
+    top=248,accel=43,grip=1.02,slide=1.22,red=7800,tone=1.06,gears={50,84,124,164,206,248},rim=1.0,rad=1.085,track=2.553,axle=4.634,belly=.5,eye=3.7,seat=0.6,spokes=6,accent=0xD9E2D0}))
+table.insert(M,like(2,{name="KIRI",title="KIRI",series="RACEMOD",kind="2.2 I4 TURBO   /   FWD   /   6 SEQ",color=2,asset="kirir",id="kiri",price=52000,mass=1240,
+    top=272,accel=50,grip=1.1,slide=1.02,red=8600,tone=1.28,gears={54,92,136,180,226,272},rim=1.0,rad=1.111,track=2.793,axle=4.588,belly=.5,eye=3.6,seat=0.6,spokes=8,accent=0x2358C4}))
+table.insert(M,like(3,{name="ROD",title="NORWELL",series="HOT ROD 33",kind="5.7 V8   /   RWD   /   3 AT",color=4,asset="rod",id="rod",price=72000,mass=1250,
+    top=228,accel=56,grip=0.88,slide=1.42,red=6000,tone=0.74,gears={46,78,114,150,189,228},rim=1.0,rad=1.132,track=2.708,axle=5.276,belly=.5,eye=4.1,seat=1.3,spokes=5,accent=0xE09A12}))
+table.insert(M,like(3,{name="CANYON",title="CANYON",series="CUSTOM 75",kind="7.4 V8   /   RWD   /   3 AT",color=3,asset="canyon",id="canyon",price=29000,mass=1980,
+    top=214,accel=38,grip=0.86,slide=1.35,red=5400,tone=0.68,gears={43,73,107,141,178,214},rim=1.0,rad=1.214,track=2.526,axle=5.117,belly=.5,eye=4.1,seat=0.8,spokes=5,accent=0x8FD4C4}))
+table.insert(M,like(1,{name="ZHIGA",title="ЖИГАРЬ",series="2107 GT",kind="1.7 I4   /   RWD   /   5 MT",color=7,asset="zhiga",id="zhiga",price=7000,mass=1060,
+    top=196,accel=34,grip=0.9,slide=1.4,red=6800,tone=1.22,gears={39,67,98,129,163,196},rim=1.0,rad=1.067,track=2.704,axle=4.693,belly=.5,eye=4.0,seat=0.7,spokes=5,accent=0xB8322A}))
+-- R53: the cars worth saving for. Classes: 1 the first serious car, 2 sports cars, 3 luxury and big SUVs.
+table.insert(M,like(2,{name="KAVERIA",title="KAVERIA",series="GRAN COUPÉ",kind="4.4 V8 BITURBO   /   AWD   /   8 AT",color=2,asset="kaveria",id="kaveria",price=110000,mass=1880,class=1,
+    top=305,accel=55,grip=1.08,slide=1.02,red=7000,tone=.88,gears={54,90,130,172,214,250,280,305},rad=1.166,track=2.675,axle=5.005,belly=.42,eye=3.6,seat=.6,spokes=5,accent=0x4F8BD8}))
+table.insert(M,like(3,{name="VANTOR",title="GRANGE ROVEN",series="SPORT V8",kind="4.4 V8 BITURBO   /   AWD   /   8 AT",color=11,asset="vantor",id="vantor",price=160000,mass=2430,class=3,
+    top=264,accel=46,grip=1.0,slide=.94,red=6600,tone=.8,gears={46,80,116,150,186,216,242,264},rad=1.392,track=3.028,axle=5.249,belly=.85,eye=4.65,seat=.5,spokes=5,accent=0xC8D2C4}))
+table.insert(M,like(4,{name="AERVELTO",title="AERVELTO",series="GT8 E",kind="920 Л.С. ЭЛЕКТРО   /   AWD   /   2 СТУПЕНИ",color=6,asset="aervelto",id="aervelto",price=210000,mass=2080,class=2,
+    top=314,accel=67,grip=1.14,slide=.94,red=9000,tone=1.5,gears={150,314},rad=1.259,track=2.964,axle=5.091,belly=.42,eye=3.45,seat=.5,spokes=5,accent=0x38C8FF,electric=true}))
+table.insert(M,like(3,{name="TORVANE",title="LAMBERTI",series="ORUS S",kind="4.0 V8 BITURBO   /   AWD   /   8 AT",color=4,asset="torvane",id="torvane",price=260000,mass=2190,class=3,
+    top=305,accel=57,grip=1.06,slide=.98,red=6900,tone=.9,gears={52,88,128,168,208,244,276,305},rad=1.357,track=2.942,axle=5.136,belly=.7,eye=4.1,seat=.3,spokes=5,accent=0xE8A60C}))
+table.insert(M,like(4,{name="VALOR",title="LAMBERTI",series="MIRADA",kind="4.7 V12   /   RWD   /   5 MT",color=5,asset="valor",id="valor",price=290000,mass=1240,class=2,
+    top=288,accel=54,grip=1.0,slide=1.26,red=7800,tone=1.1,gears={72,120,172,230,288},rad=1.317,track=2.624,axle=4.432,belly=.42,eye=3.15,seat=1.2,spokes=8,accent=0xB31B1B}))
+table.insert(M,like(3,{name="REGENT",title="DORRIS-DOYCE",series="REGENT",kind="6.6 V12 BITURBO   /   RWD   /   8 AT",color=9,asset="regent",id="regent",price=380000,mass=2560,class=3,
+    top=268,accel=50,grip=1.02,slide=.98,red=5600,tone=.62,gears={48,82,118,154,188,218,246,268},rad=1.283,track=2.863,axle=5.678,belly=.55,eye=4.05,seat=.8,spokes=7,accent=0xE6E9EE}))
+table.insert(M,like(4,{name="SERAFINA",title="SERAFINA",series="6C",kind="6.0 V12   /   RWD   /   7 SEQ",color=11,asset="serafina",id="serafina",price=450000,mass=1390,class=2,
+    top=338,accel=71,grip=1.24,slide=.98,red=8900,tone=1.16,gears={82,134,186,232,274,308,338},rad=1.322,track=3.269,axle=5.07,belly=.36,eye=3.2,seat=.2,spokes=5,accent=0x1F9A5A}))
+table.insert(M,like(3,{name="SPECTRA",title="ARIVELLE",series="SPECTRA V12",kind="7.0 V12 ГИБРИД   /   AWD   /   9 AT",color=10,asset="spectra",id="spectra",price=520000,mass=1560,class=3,
+    top=320,accel=64,grip=1.12,slide=.98,red=8600,tone=1.1,gears={50,84,120,158,196,232,266,296,320},rad=1.316,track=3.192,axle=4.922,belly=.4,eye=3.2,seat=-1.3,spokes=9,accent=0xC9A25A}))
+local class={ironvale=1,braunhof=1,rampart=1,miravo=1,zuffen=2,gelande=3,sovereign=3}
+for _,m in ipairs(M) do m.class=m.class or class[m.id] end
+-- R53: these eight are ordinary street traffic now: they can be stolen and sold, not bought.
+for _,m in ipairs(M) do
+    local pay=({saba=16500,phoenix=6200,asti=5200,tozzo=4300,kiri=5800,rod=8400,canyon=3900,zhiga=1500})[m.id]
+    if pay then m.street,m.steal,m.hidden,m.fence=true,true,true,pay m.id="street_"..m.id m.kind=m.kind end
+end
+for k,m in pairs({VETRA=1160,ORBIT=1290,LYNX=1940,NORD=1520,GELANDE=2490,SOVEREIGN=2440,COUPE=1560,IRON=1680}) do for _,s in ipairs(M) do if s.name==k then s.mass=m end end end
+-- Street cars you can only take by force (hidden from the garage and the showroom).
+local street={
+    {"CAB","CROWN","CAB 46",0xF2B30C,"taxi",2.791,4.979,1.164,210,30},
+    {"SEDAN","TOYAMA","LUMEN 1.8",0x9AA3AB,"corolla",2.63,4.681,1.138,200,28},
+    {"VAN","MERZEN","CARGO 3.5",0xDDE1E4,"sprinter",2.561,5.574,1.13,165,22},
+    {"BOX","HOLDT","DELIVERY 2.4",0xB79A64,"eurovan",2.939,5.467,1.283,150,20},
+    {"SALOON","GOURAMI","EXECUTIVE",0x2A2F38,"gourami",2.682,5.148,1.194,250,38},
+    {"PATROL","CROWN","INTERCEPTOR",0x101214,"police",2.747,4.901,1.146,240,40},
+    -- R51: original designs by DanielZhabotinsky
+    {"LT80","FAIRHEAVEN","LT 80",0x5E1A22,"lt80",2.513,4.56,1.043,185,26},
+    {"SW80","FAIRHEAVEN","WAGON 84",0x2F4A45,"sw80",2.513,4.56,1.042,178,24},
+    {"URBAN","URBAN","TEN 2.0",0xC8641C,"urban",2.503,4.667,1.139,195,29},
+    {"LB85","LIGHTBODY","4X4 85",0x22303C,"lb85",2.692,5.005,1.203,170,27},
+    {"CQ89","CONQUER","PICKUP 89",0xC9C4B4,"cq89",2.403,5.135,1.195,176,26},
+    -- R52: track, axle, wheel radius, top speed, acceleration, what the fence pays, mass
+    {"CAB90","CROWN","CAB 90",0xF2B30C,"taxi90",2.635,4.875,1.09,205,29,2400,1750},
+    {"ALAMO","EL ALAMO","PICKUP 78",0x20242C,"alamo",2.648,5.021,1.096,206,33,4600,1700},
+    {"CARTER","CARTER","STS 98",0x3A3F48,"carter",2.676,4.834,1.15,232,35,5200,1780},
+    {"ILLINOIS","ILLINOIS","LX 90",0x6E7A84,"illinois",2.653,4.892,1.103,208,30,2800,1720},
+    {"MURPHY","MURPHY","SEDAN 92",0x53616E,"murphy",2.592,4.77,1.066,204,30,2700,1500},
+    {"KIRIS","KIRI","SEDAN 94",0x1F5F6E,"kiri",2.553,4.582,1.051,206,31,2900,1250},
+    {"SIALIA","SIALIA","WAGON 68",0xB5302C,"sialia",2.224,4.395,0.999,172,26,6400,1080},
+    {"TRINITY","TRINITY","V-SPORT 03",0xAEB9C2,"trinity",2.543,4.74,1.087,252,40,7200,1650},
+    {"NEGOT","NEGOTIATOR","ROYAL 80",0x1E5A3C,"negot",2.686,4.747,1.108,188,27,3400,1700},
+    {"CHAPMAN","CHAPMAN","EIGHT 73",0x7A3A2C,"chapman",2.525,4.861,1.052,196,30,4200,1900},
+    {"ACE","ACE","CITY 11",0xE8B62A,"ace",2.711,4.63,1.146,186,28,3100,1120},
+    {"AMBUL","SHVAN","AMBULANCE",0xF4F4F0,"ambul",3.067,5.808,1.297,188,28,8800,2600},
+    {"TRAVEL","SHVAN","TRAVELLER 92",0xA82C30,"travel",3.0,5.504,1.229,182,26,3900,2300},
+    {"LCT","LCT 3000","BOX TRUCK",0xECECE8,"lct",3.075,5.686,1.215,150,20,5600,3900},
+    {"POLICE","MURPHY","INTERCEPTOR",0x101214,"police97",2.626,4.816,1.065,262,45,9500,1750},
+}
+for _,c in ipairs(street) do
+    local top=c[9]
+    local gears={}
+    for j,f in ipairs({.2,.36,.52,.68,.84,1}) do gears[j]=math.floor(top*f) end
+    table.insert(M,like(2,{name=c[1],title=c[2],series=c[3],mass=c[12] or ({VAN=2600,BOX=2300,LB85=1900,CQ89=1850,SW80=1650})[c[1]] or 1600,kind="МАШИНА С УЛИЦЫ",
+        street=true,steal=true,fence=c[11] or ({CAB=2300,SEDAN=2600,VAN=3800,BOX=3600,SALOON=6200,PATROL=8800,LT80=3300,SW80=3900,URBAN=3500,LB85=4900,CQ89=4100})[c[1]],color=1,paint=c[4],asset=c[5],id="street_"..c[5],price=9000,hidden=true,
+        top=top,accel=c[10],grip=.95,slide=1.05,red=6000,tone=.9,gears=gears,rad=c[8],track=c[6],axle=c[7],belly=.6,eye=4.1,seat=.9}))
+end
+for _,m in ipairs(M) do if m.street then m.price=0 end end
+for _,m in ipairs(M) do if not m.street and (m.price or 0)>=20000 and (m.price or 0)<110000 then m.steal=true end end -- what the fence may order from the street
+return M

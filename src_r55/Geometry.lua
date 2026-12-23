@@ -1,0 +1,1889 @@
+local G={count=0}
+local V,C=Vector3.new,CFrame.new
+local M=Enum.Material
+local smooth=M.SmoothPlastic
+local function col(h)
+    if type(h)~="number" then return h end
+    return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)
+end
+G.color=col
+function G.group(parent,name)
+    local obj=Instance.new("Model")
+    obj.Name=name
+    obj.Parent=parent
+    return obj
+end
+function G.part(parent,cf,size,color,material,shape,trans,reflect)
+    local solid=G.capture and G.capture.add(cf,size,material,shape,G.batch)
+    local p=Instance.new(shape=="W" and "WedgePart" or "Part")
+    p.Anchored=true
+    p.CanCollide=false
+    p.CanTouch=false
+    p.CanQuery=false
+    -- R49: street furniture (benches, planters, lamp posts, kiosks) stops a pedestrian too, not only a car
+    if solid and G.solid and (size.Y<14 or math.max(size.X,size.Z)<3) then p.CanCollide=true end
+    p.TopSurface=Enum.SurfaceType.Smooth
+    p.BottomSurface=Enum.SurfaceType.Smooth
+    if shape and shape~="W" then p.Shape=shape end
+    p.Size=size
+    p.CFrame=cf
+    p.Color=col(color)
+    p.Material=material or smooth
+    p.CastShadow=not (p.Material==M.Neon or trans or size.X*size.Y*size.Z<.14)
+    if trans then p.Transparency=trans end
+    if reflect then p.Reflectance=reflect end
+    p.Parent=parent
+    G.count=G.count+1
+    return p
+end
+function G.root(parent,name)
+    local m=G.group(parent,name)
+    local p=G.part(m,C(),V(.1,.1,.1),0,nil,nil,1)
+    p.Name="Origin"
+    m.PrimaryPart=p
+    return m
+end
+function G.line(parent,a,b,w,colr,mat,h,alpha)
+    local dir=b-a
+    if dir.Magnitude<.001 then return end
+    local mid=(a+b)*.5
+    local up=math.abs(dir.Unit.Y)>.999 and V(0,0,1) or V(0,1,0)
+    return G.part(parent,CFrame.lookAt(mid,b,up),V(w,h or w,dir.Magnitude+.012),colr,mat,nil,alpha)
+end
+-- Reuse the two right triangles when a panel is re-formed.
+function G.tri(parent,a,b,c,color,mat,alpha,refl,thick,pair,frame)
+    local ab,ac,bc=b-a,c-a,c-b
+    local u,v,w=ab:Dot(ab),ac:Dot(ac),bc:Dot(bc)
+    if u>v and u>w then a,c=c,a elseif v>w and v>u then a,b=b,a end
+    ab,ac,bc=b-a,c-a,c-b
+    local n=ac:Cross(ab)
+    if n.Magnitude<.000001 or bc.Magnitude<.00001 then
+        if pair then for j=1,2 do if pair[j] then pair[j].Transparency=1 end end end
+        return
+    end
+    local right=n.Unit
+    local up=bc:Cross(right).Unit
+    local back=bc.Unit
+    local height=math.abs(ab:Dot(up))
+    local function half(index,cf,len)
+        local old=pair and pair[index]
+        if len<=.002 or height<.002 then
+            if old then old.Transparency=1 end
+            return
+        end
+        local size=V(thick or .025,height,len)
+        if frame then cf=frame*cf end
+        if old then
+            old.Size=size
+            old.CFrame=cf
+            old.Transparency=alpha or 0
+        else
+            local p=G.part(parent,cf,size,color,mat,"W",alpha,refl)
+            if pair then pair[index]=p end
+        end
+    end
+    half(1,CFrame.fromMatrix((a+b)/2,right,up,back),math.abs(ab:Dot(back)))
+    half(2,CFrame.fromMatrix((a+c)/2,-right,up,-back),math.abs(ac:Dot(back)))
+end
+function G.quad(parent,a,b,c,d,...)
+    G.tri(parent,a,b,c,...)
+    G.tri(parent,c,d,a,...)
+end
+function G.sign(part,text,fg,face,res)
+    local gui=Instance.new("SurfaceGui")
+    gui.Face=face or Enum.NormalId.Front
+    gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+    gui.CanvasSize=Vector2.new(res or 650,150)
+    gui.LightInfluence=.1
+    gui.MaxDistance=650
+    gui.ZOffset=.05
+    gui.Parent=part
+    -- R55: letters drawn 150 pixels high fall apart when the board is 20 pixels high on the screen: from afar they are
+    -- drawn small (G.boards, switched by the tick of Midtown)
+    if G.boards then G.boards[#G.boards+1]={g=gui,p=part,near=gui.CanvasSize} end
+    local label=Instance.new("TextLabel")
+    label.Size=UDim2.fromScale(.94,.88)
+    label.Position=UDim2.fromScale(.03,.06)
+    label.Text=text
+    label.BackgroundTransparency=1
+    label.Font=Enum.Font.GothamBold
+    label.TextColor3=col(fg)
+    label.TextScaled=true
+    label.Parent=gui
+    return label
+end
+-- Crowns are groups of tapering sprays, sharing wood forks, never physical leaves.
+-- One shared mesh for a spray of leaf clusters. It is requested only after
+-- the driver's shell has finished staging. A failed allocation leaves forks intact.
+G.boards={}
+local forest={}
+G.requested=true -- R55: the sprays of leaves looked like plates; crowns are round now (G.tree), the leaf meshes are not loaded
+function G.prepareLeaves()
+    if G.requested or G.quality<3 then return end
+    G.requested=true
+    task.spawn(function()
+        local ok=pcall(function()
+            local service=game:GetService("AssetService")
+            for species=1,7 do
+                local data=require(script.Parent["Tree"..species])
+                local group={}
+                for k,raw in ipairs(data) do
+                    local mesh=service:CreateEditableMesh()
+                    if not mesh then return end
+                    local lo,hi=V(2,2,2),V(-2,-2,-2)
+                    local function vertex(i)
+                        local x,y,z=raw[i],raw[i+1],raw[i+2]
+                        lo=V(math.min(x,lo.X),math.min(y,lo.Y),math.min(z,lo.Z))
+                        hi=V(math.max(x,hi.X),math.max(y,hi.Y),math.max(z,hi.Z))
+                        return mesh:AddVertex(V(x,y,z))
+                    end
+                    for i=1,#raw,9 do
+                        local a,b,c=vertex(i),vertex(i+3),vertex(i+6)
+                        mesh:AddTriangle(a,b,c)
+                        if k>1 then mesh:AddTriangle(c,b,a) end
+                    end
+                    local part=service:CreateMeshPartAsync(Content.fromObject(mesh))
+                    part.Name="Canopy"..species
+                    part.Anchored=true part.CanCollide=false part.CanTouch=false part.CanQuery=false
+                    part.Material=k==1 and M.Wood or M.LeafyGrass
+                    group[k]={mesh=mesh,part=part,center=(lo+hi)*.5,size=hi-lo}
+                end
+                forest[species]=group
+            end
+        end)
+        if forest[1] then G.leafMesh=forest end
+    end)
+end
+G.sway=setmetatable({},{__mode="k"})
+local cultivars={
+ {.27,.61,0x54693C,0x758548},{.36,.51,0x395339,0x687D49},
+ {.19,.71,0x455E33,0x799458},{.33,.68,0x355B47,0x567957},
+ {.31,.52,0x4C623B,0x788749},{.23,.56,0x384E33,0x516844},
+ {.39,.59,0x476039,0x758151},{.25,.78,0x455933,0x62743D},
+ {.30,.61,0x485F4A,0x778958},{.38,.49,0x50592F,0x899656}}
+function G.tree(m,t,h,id,q)
+    local A,s,c=CFrame.Angles,math.sin,math.cos
+    local sp=cultivars[1+id%#cultivars]
+    local spread=sp[1]*(1+.17*s(19*id))
+    local bark=({0x675846,0x443D37,0x63544A,0x776659})[1+id%4]
+    local sample=forest[h<14 and 7 or 1+id%6]
+    if sample and q>=3 then
+        local cf=t*A(0,id*2.39,0)
+        for k,g in ipairs(sample) do
+            local part=g.part:Clone()
+            part.Color=col(k==1 and bark or k==2 and sp[3] or sp[4])
+            part.Size=g.size*h
+            part.CFrame=cf*C(g.center*h)
+            part.Parent=m
+            if k>1 and q==4 then G.sway[part]=part.CFrame end
+        end
+        return
+    end
+    -- a trunk, a few limbs and a round crown of balls in several tones, the lighter ones on top
+    local up=A(0,0,math.pi/2)
+    if h<14 then -- shrubs in tubs and planters
+        G.part(m,t*C(0,h*.2,0)*up,V(h*.4,h*.07,h*.07),bark,M.Wood,Enum.PartType.Cylinder)
+        G.part(m,t*C(0,h*.56,0),V(h*.66,h*.66,h*.66),sp[3],M.LeafyGrass,Enum.PartType.Ball)
+        G.part(m,t*C(.1*h*s(id),h*.84,.1*h*c(id)),V(h*.44,h*.44,h*.44),sp[4],M.LeafyGrass,Enum.PartType.Ball)
+        return
+    end
+    local r=h*math.clamp(spread*1.12,.25,.38)
+    local lean=C(.03*h*s(id*6),0,.03*h*c(id*3))
+    G.part(m,t*lean*C(0,h*.25,0)*A(.03*c(id*3),0,-.03*s(id*6))*up,V(h*.54,h*.052,h*.052),bark,M.Wood,Enum.PartType.Cylinder)
+    local n=({3,6,8,10})[q]
+    if q>1 then for j=1,q>2 and 3 or 2 do local a=j*2.1+id G.line(m,t*lean*V(0,h*.4,0),t*lean*V(c(a)*r*.6,h*.62,s(a)*r*.6),h*.024,bark,M.Wood) end end
+    local low,high=col(sp[3]),col(sp[4])
+    local function ball(x,y,z,d,k) G.part(m,t*lean*C(x,y,z)*A(id*.7,id*1.3+k,0),V(d,d,d),low:Lerp(high,math.clamp(k,0,1)),M.LeafyGrass,Enum.PartType.Ball) end
+    ball(0,h*.66,0,r*1.62,.2) ball(0,h*.66+r*.62,0,r*1.2,.95)
+    for j=1,n-2 do
+        local a=j*2.39996+id
+        local e=((j*5+id)%7)/6
+        ball(c(a)*r*.62,h*(.56+.2*e),s(a)*r*.62,r*(1.02-.2*e)*(1+.12*s(id+j*3)),.15+.75*e)
+    end
+end
+-- Night city: emissive window grids, wet-road light pools and the neon look toggle.
+-- Images are Open Cloud uploads listed in assets/manifest.json.
+local night={on=false,brightness=1.7,windows={},roads={},lit={},budget=0}
+G.night=night
+local WINDOWS={132878661592685,74758429085623,97362279243463,98361488792462}
+local ROAD_GLOW,NEON_SMEAR=136118336452136,76242093333322
+local function holder(parent,cf,size)
+    local p=Instance.new("Part")
+    p.Name="NightGlass"
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
+    p.Transparency=1 p.Size=size p.CFrame=cf
+    p.Parent=parent
+    return p
+end
+local function surface(p,face,ppu,reach)
+    local gui=Instance.new("SurfaceGui")
+    gui.Face=face
+    gui.LightInfluence=0
+    gui.Brightness=night.brightness
+    gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud
+    gui.PixelsPerStud=ppu
+    gui.ClipsDescendants=true
+    pcall(function() gui.MaxDistance=reach or 1500 end)
+    gui.Enabled=night.on
+    gui.Parent=p
+    return gui
+end
+-- R55: the city lights up in the evening facade by facade (and goes dark the same way before the morning): every
+-- window grid has its own moment between 0 and 1, night.evening(share) walks through them a few at a time.
+local moments=setmetatable({},{__mode="k"})
+function night.evening(share)
+    local list=night.windows
+    local n=#list
+    if n==0 then return end
+    local steps=math.abs(share-(night.share or -1))>.12 and n or math.min(n,36)
+    night.share=share
+    for _=1,steps do
+        night.at=(night.at or 0)%n+1
+        local gui=list[night.at]
+        local on=(moments[gui] or .5)<share
+        if gui.Enabled~=on then gui.Enabled=on end
+    end
+end
+local function image(gui,id,tile,color,alpha)
+    local img=Instance.new("ImageLabel")
+    img.BackgroundTransparency=1
+    img.Size=UDim2.fromScale(1,1)
+    img.Image="rbxassetid://"..id
+    img.ScaleType=Enum.ScaleType.Tile
+    img.TileSize=tile
+    img.ImageColor3=color or Color3.new(1,1,1)
+    img.ImageTransparency=alpha or 0
+    img.Parent=gui
+    return img
+end
+-- A lit window grid in front of a facade: cf is the facade centre (front = -Z, toward the street),
+-- spacing is the window bay width, floors are 14 studs tall, matching Midtown elevations.
+function G.glaze(parent,cf,w,h,spacing,id,reach)
+    if (G.quality or 3)<2 or w<8 or h<8 then return end
+    local p=holder(parent,cf,V(w,h,.05))
+    local ppu=reach and 1 or (G.quality or 3)>=4 and 3 or 2
+    local gui=surface(p,Enum.NormalId.Front,ppu,reach)
+    image(gui,WINDOWS[id%#WINDOWS+1],UDim2.fromOffset(spacing*8*ppu,14*8*ppu))
+    moments[gui]=.04+.9*math.random() gui.Enabled=moments[gui]<(night.share or 0)
+    night.windows[#night.windows+1]=gui
+    return p
+end
+-- Roads register here; light pools are attached only near the driver (see night.update).
+function G.wetRoad(part)
+    night.roads[#night.roads+1]=part
+end
+function night.set(on)
+    night.on=on
+    for i=#night.windows,1,-1 do
+        local gui=night.windows[i]
+        if not gui.Parent then table.remove(night.windows,i) end
+    end
+    if not on then
+        for road,p in pairs(night.lit) do p:Destroy() night.lit[road]=nil end
+    end
+end
+local function pool(road)
+    local s=road.Size
+    local p=holder(road.Parent,road.CFrame*CFrame.new(0,s.Y*.5+.075,0),V(s.X-1,.02,s.Z))
+    p.Name="WetLight"
+    local gui=surface(p,Enum.NormalId.Top,1)
+    gui.Brightness=1.2
+    gui.Enabled=true
+    image(gui,ROAD_GLOW,UDim2.fromOffset(math.max(20,s.X-1),120),Color3.fromRGB(255,186,116),.3)
+    if (G.quality or 3)>=3 then image(gui,NEON_SMEAR,UDim2.fromOffset(170,210),Color3.new(1,1,1),.45) end
+    return p
+end
+-- Keep light pools on the roads around the driver; cheap enough to call every streaming tick.
+function night.update(x,z)
+    if not night.on or (G.quality or 3)<2 or G.effects==false then
+        if next(night.lit) then night.set(night.on) end
+        return
+    end
+    local q=G.quality or 3
+    local radius=({0,330,520,720})[q]
+    local cap=({0,24,48,80})[q]
+    local count=0
+    for road,p in pairs(night.lit) do
+        if not road.Parent then p:Destroy() night.lit[road]=nil
+        else
+            local pos=road.CFrame.Position
+            if (pos.X-x)^2+(pos.Z-z)^2>(radius+200)^2 then p:Destroy() night.lit[road]=nil else count=count+1 end
+        end
+    end
+    local added=0
+    for _,road in ipairs(night.roads) do
+        if count>=cap or added>=6 then break end
+        if road.Parent and not night.lit[road] then
+            local pos=road.CFrame.Position
+            local reach=radius+road.Size.Z*.5
+            if (pos.X-x)^2+(pos.Z-z)^2<reach*reach then
+                night.lit[road]=pool(road) count=count+1 added=added+1
+            end
+        end
+    end
+end
+-- Imported car bodies: MeshParts from Open Cloud uploads, loaded by the server into ReplicatedStorage.NYDAssets.
+-- Part names carry a category letter (P paint, G glass, C chrome, T tyre, K black, L/R/A lamps, M rim, I interior)
+-- and the source colour; wheels are prefixed W<corner>. REF is a 0.2-stud octahedron at the car origin.
+G.kits={}
+local KITS=G.kits
+-- Joint lattices of the skinned bodies (assets/skin_info.json): joint J<ix><iy><iz> sits at (x[ix],y[iy],z[iz]).
+G.GRIDS={
+    civic_skin={x={-3.515,-1.738,0.04,1.817,3.595},y={0,2.461,4.922},z={-7.88,-6.622,-5.364,-4.105,-2.847,-1.589,-0.331,0.927,2.185,3.443,4.701,5.96,7.218}},
+    m3_skin={x={-3.618,-1.81,-0.003,1.805,3.613},y={0,2.401,4.802},z={-7.822,-6.447,-5.072,-3.697,-2.322,-0.947,0.428,1.803,3.178,4.553,5.928,7.303,8.678}},
+    challenger_skin={x={-3.871,-1.935,0,1.935,3.871},y={0,2.564,5.129},z={-8.752,-7.252,-5.752,-4.252,-2.752,-1.252,0.248,1.748,3.248,4.748,6.248,7.748,9.248}},
+    porsche911_skin={x={-3.573,-1.787,-0,1.787,3.573},y={0,2.313,4.626},z={-8.01,-6.661,-5.312,-3.963,-2.614,-1.264,0.085,1.434,2.783,4.133,5.482,6.831,8.18}},
+    goblin_skin={x={-4.032,-2.016,-0,2.016,4.032},y={0,2.164,4.329},z={-8.846,-7.438,-6.029,-4.621,-3.213,-1.804,-0.396,1.012,2.421,3.829,5.237,6.646,8.054}},
+    taxi_skin={x={-3.623,-1.812,0,1.812,3.623},y={0,3.093,6.185},z={-8.536,-6.977,-5.419,-3.861,-2.302,-0.744,0.814,2.373,3.931,5.489,7.048,8.606,10.164}},
+    gourami_skin={x={-3.469,-1.735,0,1.735,3.469},y={0,2.427,4.853},z={-8.414,-6.905,-5.397,-3.889,-2.38,-0.872,0.636,2.145,3.653,5.161,6.67,8.178,9.686}},
+    taxi_lod_skin={x={-3.551,0,3.551},y={0,4.949},z={-8.535,-5.418,-2.302,0.815,3.931,7.048,10.164}},
+    gourami_lod_skin={x={-3.429,0,3.429},y={0,4.853},z={-8.406,-5.395,-2.384,0.627,3.638,6.649,9.66}},
+}
+
+local function hex(n)
+    local h=n:match("_(%x%x%x%x%x%x)")
+    return h and tonumber(h,16) or 0x808080
+end
+function G.kit(name)
+    if KITS[name]~=nil then return KITS[name] or nil end
+    if not game then return nil end
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local m=shelf and shelf:FindFirstChild(name)
+    if not m then return nil end
+    local ref
+    for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end
+    end
+    if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
+    local k=.2/ref.Size.X
+    local inv=ref.CFrame:Inverse()
+    -- The importer turns glTF content to face Roblox's -Z; our files are already in game axes, so undo that half turn.
+    local turn=CFrame.Angles(0,math.pi,0)
+    local kit={body={},wheels={FR={},FL={},RR={},RL={}},name=name}
+    for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("MeshPart") and p~=ref then
+            local rel=inv*p.CFrame
+            local entry={part=p,cf=turn*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name)}
+            local corner,cat=p.Name:match("W([FR][RL])(%u)_")
+            local scat=p.Name:match("^S(%u)%d%d_")
+            local panel=p.Name:match("^D(%u%u)%d_")
+            if panel then
+                entry.cat="P" entry.panel=panel
+                table.insert(kit.body,entry)
+            elseif scat then
+                entry.cat=scat entry.skinned=true
+                table.insert(kit.body,entry)
+            elseif corner then
+                entry.cat=cat
+                table.insert(kit.wheels[corner],entry)
+            else
+                entry.cat=p.Name:match("(%u)%d%d%d%d") or "X"
+                table.insert(kit.body,entry)
+            end
+        end
+    end
+    if #kit.body<4 or #kit.wheels.FR==0 then KITS[name]=false return nil end
+    kit.grid=G.GRIDS[name]
+    if kit.grid then
+        local skinned=false
+        for _,e in ipairs(kit.body) do if e.skinned then skinned=true break end end
+        if not skinned then kit.grid=nil end
+    end
+    print("[NYD] kit",name,"scale",string.format("%.3f",k),"parts",#kit.body,kit.grid and "skinned" or "rigid")
+    KITS[name]=kit
+    return kit
+end
+local CAT={
+    G={0x0E131A,Enum.Material.Glass,.28,.22},
+    J={0xE6EBF2,Enum.Material.Glass,.5,.3},     -- clear front lamp lens
+    V={0x8E0E14,Enum.Material.Glass,.18,.22},   -- red rear lamp lens (R49)
+    C={nil,Enum.Material.Metal,0,.32},
+    T={0x15171A,Enum.Material.SmoothPlastic,0,0},
+    K={nil,Enum.Material.SmoothPlastic,0,.04},
+    L={0xF2F5FF,Enum.Material.Neon,0,0},
+    R={0xB8101A,Enum.Material.Neon,0,0},
+    A={0xFF9A30,Enum.Material.SmoothPlastic,0,.1},
+    M={nil,Enum.Material.Metal,0,.18},
+    I={nil,Enum.Material.SmoothPlastic,0,0},
+    X={nil,Enum.Material.SmoothPlastic,0,.05},
+}
+-- Damage overlays (R44): spider-web cracks for glass, scrapes for paint (transparent, the paint colour shows through)
+G.BLOB="rbxassetid://103693958590291" -- soft contact shadow for low quality (assets/contact_blob.png); empty = no shadow plate
+G.CRACK_A="rbxassetid://84775564205021"
+G.CRACK_B="rbxassetid://72890605710660"
+G.SCRATCH="rbxassetid://135974462781810"
+-- MeshPart.TextureID does not let the part colour show through transparent texels, so damage goes on as Decals and
+-- Textures (they composite over the part's own colour and material) on the face that looks the right way.
+local function faceToward(cf,dir)
+    local l=cf:VectorToObjectSpace(dir)
+    local ax,ay,az=math.abs(l.X),math.abs(l.Y),math.abs(l.Z)
+    if ax>=ay and ax>=az then return l.X>0 and Enum.NormalId.Right or Enum.NormalId.Left
+    elseif ay>=az then return l.Y>0 and Enum.NormalId.Top or Enum.NormalId.Bottom end
+    return l.Z>0 and Enum.NormalId.Back or Enum.NormalId.Front
+end
+function G.damageOverlay(p,cf,dir,image,tiled)
+    if not image or not p or not p.Parent then return end
+    local face=faceToward(cf,dir)
+    local name=tiled and "Scrapes" or "Cracks"
+    for _,d in ipairs(p:GetChildren()) do if d.Name==name and d.Face==face then return d end end
+    local d=Instance.new(tiled and "Texture" or "Decal")
+    d.Name=name d.Texture=image d.Face=face
+    if tiled then d.StudsPerTileU=6 d.StudsPerTileV=6 d.Transparency=.12 end
+    d.Parent=p
+    return d
+end
+G.GLASS_DIR={Vector3.new(0,.35,-1),Vector3.new(-1,0,0),Vector3.new(1,0,0),Vector3.new(0,.35,1)}
+local TEXSHEEN={C=.28,M=.14,K=.05,X=.05,T=0,I=0,E=.04,U=0}
+local function textured(p,e)
+    -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
+    if TEXSHEEN[e.cat]==nil or not p:IsA("MeshPart") then return end
+    local ok,tid=pcall(function() return p.TextureID end)
+    if not ok or tid==nil or tid=="" then return end
+    -- chrome trim and rims stay metal (Future lighting reflects the sky in them), the rest is satin plastic
+    p.Color=Color3.new(1,1,1) p.MaterialVariant=""
+    p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
+    p.Reflectance=TEXSHEEN[e.cat]
+end
+local function dress(p,e,paint)
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
+    if e.cat=="P" then
+        p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
+        if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.21 end
+    else
+        local c=CAT[e.cat] or CAT.X
+        local col=c[1] or e.color
+        if e.cat=="K" or e.cat=="I" then
+            local r,g,b=math.floor(col/65536)%256,math.floor(col/256)%256,col%256
+            if r+g+b>240 then col=0x1A1D22 end
+        end
+        p.Color=G.color(col) p.Material=c[2] p.Transparency=c[3] p.Reflectance=c[4]
+        if G.carVariants then
+            if e.cat=="C" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDChrome" p.Reflectance=.35
+            elseif e.cat=="M" then p.Material=Enum.Material.Metal p.MaterialVariant="NYDRim" p.Reflectance=0
+            elseif e.cat=="T" then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDRubber" p.Reflectance=0
+            elseif e.cat=="K" then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDTrim" p.Reflectance=0
+            elseif e.cat=="G" then p.Reflectance=math.max(p.Reflectance,.38) end
+        end
+    end
+    textured(p,e)
+    p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
+    p.Size=e.size
+end
+
+-- ===== Destruction for imported bodies: torn panels, flying debris, glass, smoke, fire and leaks =====
+local Debris=game and game:GetService("Debris")
+local function debrisFolder()
+    local f=workspace:FindFirstChild("NYDDebris")
+    if not f then f=Instance.new("Folder") f.Name="NYDDebris" f.Parent=workspace end
+    return f
+end
+local liveDebris=0
+-- Which damage channel tears which panel off, and the threshold it takes.
+local TEAR={BF={"front",.5},HD={"front",.72},TK={"rear",.7},BR={"rear",.5},DL={"left",.68},DR={"right",.68}}
+local function channel(v,name)
+    if name=="front" then return v.front or 0 elseif name=="rear" then return v.rear or 0
+    elseif name=="left" then return v.damage[3] or 0 else return v.damage[4] or 0 end
+end
+-- Debris flies on its own little ballistic solver instead of the physics engine: client-made unanchored parts
+-- were freezing in mid-air under streaming. Pieces arc, tumble, bounce, settle flat on the road and fade.
+local flying={}
+local flyConn
+local function flyStep(dt)
+    dt=math.min(dt,.05)
+    local params
+    for p,s in pairs(flying) do
+        if not p.Parent or os.clock()>s.die then flying[p]=nil
+        else
+            s.v=s.v+Vector3.new(0,-150*dt,0)
+            local cf=p.CFrame
+            local pos=cf.Position+s.v*dt
+            local rot=cf.Rotation*CFrame.Angles(s.w.X*dt,s.w.Y*dt,s.w.Z*dt)
+            if pos.Y-s.half<=s.ground then
+                pos=Vector3.new(pos.X,s.ground+s.half,pos.Z)
+                if s.v.Y<-14 then
+                    s.v=Vector3.new(s.v.X*.55,-s.v.Y*.3,s.v.Z*.55) s.w=s.w*.55
+                else
+                    local k=math.max(0,1-dt*5)
+                    s.v=Vector3.new(s.v.X*k,0,s.v.Z*k) s.w=s.w*k
+                    local _,yaw=rot:ToOrientation()
+                    rot=rot:Lerp(CFrame.Angles(0,yaw,0),math.min(1,dt*8))
+                    if s.v.Magnitude<.4 then p.CFrame=CFrame.new(pos)*rot flying[p]=nil continue end
+                end
+            end
+            p.CFrame=CFrame.new(pos)*rot
+        end
+    end
+    if next(flying)==nil and flyConn then flyConn:Disconnect() flyConn=nil end
+end
+local function fling(p,frame,velocity,push,life)
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    p.Parent=debrisFolder()
+    local pos=p.CFrame.Position
+    local ground=frame.Position.Y-1.5
+    pcall(function()
+        local params=RaycastParams.new()
+        params.FilterType=Enum.RaycastFilterType.Include
+        local list={}
+        for _,name in ipairs({"MidtownPatrol","PatrolGround"}) do local f=workspace:FindFirstChild(name) if f then list[#list+1]=f end end
+        for _,c in ipairs(workspace:GetChildren()) do if c.Name=="PatrolGround" or c.Name=="PatrolCover" then list[#list+1]=c end end
+        params.FilterDescendantsInstances=list
+        local hit=workspace:Raycast(pos+Vector3.new(0,4,0),Vector3.new(0,-80,0),params)
+        if hit then ground=hit.Position.Y end
+    end)
+    local s=p.Size
+    flying[p]={v=velocity+push,w=Vector3.new(math.random()-.5,math.random()-.5,math.random()-.5)*12,
+        ground=ground,half=math.min(s.X,s.Y,s.Z)/2,die=os.clock()+life}
+    if not flyConn and game then pcall(function() flyConn=game:GetService("RunService").Heartbeat:Connect(flyStep) end) end
+    if Debris then Debris:AddItem(p,life) end
+end
+-- Torn panels: the skinned shell piece cannot leave its skeleton (it would hang in the air), so it is hidden
+-- and replaced by real painted sheet-metal pieces with the panel's size, colour and finish.
+local function panelChunks(p,frame,velocity,push,life)
+    if not workspace then return end
+    if p:GetAttribute("Torn") then
+        p:SetAttribute("PanelAlpha",p.Transparency)
+        p:SetAttribute("PanelSolid",p.CanCollide)
+        p:SetAttribute("PanelQuery",p.CanQuery)
+    end
+    p.Transparency=1
+    p.CanCollide=false p.CanQuery=false
+    local s=p.Size
+    local dims={s.X,s.Y,s.Z}
+    table.sort(dims)
+    local thin=math.clamp(dims[1]*.18,.08,.22)
+    local pieces=dims[3]>5 and 3 or 2
+    for i=1,pieces do
+        local c=Instance.new("Part")
+        c.Name="PanelPiece"
+        c.Size=Vector3.new(math.max(.4,dims[3]/pieces*(1+math.random()*.25)),thin,math.max(.4,dims[2]*(.75+math.random()*.3)))
+        c.Color=p.Color c.Material=Enum.Material.SmoothPlastic c.Reflectance=.12
+        c.TopSurface=Enum.SurfaceType.Smooth c.BottomSurface=Enum.SurfaceType.Smooth
+        local off=CFrame.new((i-(pieces+1)/2)*dims[3]/pieces*.8,0,0)
+        c.CFrame=p.CFrame*off*CFrame.Angles((math.random()-.5)*.6,(math.random()-.5)*.6,(math.random()-.5)*.6)
+        local edge=Instance.new("Part") -- dark underside so the pieces read as stamped steel
+        edge.Size=Vector3.new(c.Size.X*.96,.03,c.Size.Z*.96) edge.Color=Color3.fromRGB(40,40,42) edge.Material=Enum.Material.Metal
+        edge.CFrame=c.CFrame*CFrame.new(0,-thin/2-.016,0) edge.CanCollide=false edge.Massless=true edge.CanQuery=false
+        local w=Instance.new("WeldConstraint") w.Part0=c w.Part1=edge w.Parent=edge
+        edge.Parent=c
+        fling(c,frame,velocity,push*(.8+math.random()*.45),life)
+    end
+end
+-- Small shards thrown from the impact point: paint, trim and glass in proportion to the hit.
+function G.shards(frame,at,normal,velocity,paint,power,glassy)
+    if not workspace or G.effects==false then return end
+    local q=G.quality or 3
+    local count=math.floor(math.clamp((4+power*26)*({.25,.5,1,1.4})[q],2,40))
+    if liveDebris>140 then count=math.min(count,4) end
+    for i=1,count do
+        local glass=glassy and i%3==0
+        local p=Instance.new(i%4==0 and "WedgePart" or "Part")
+        p.Size=Vector3.new(.15+math.random()*.5,.05+math.random()*.12,.15+math.random()*.55)
+        p.Color=glass and Color3.fromRGB(170,205,220) or (i%3==1 and Color3.fromRGB(28,30,34) or paint)
+        p.Material=glass and Enum.Material.Glass or Enum.Material.SmoothPlastic
+        p.Transparency=glass and .35 or 0
+        p.CastShadow=false
+        local spread=Vector3.new(math.random()-.5,math.random()*.8,math.random()-.5)*2.2
+        p.CFrame=frame*CFrame.new(at+spread*.4)*CFrame.Angles(math.random()*6,math.random()*6,math.random()*6)
+        local dir=(frame:VectorToWorldSpace(normal)+frame:VectorToWorldSpace(spread)*.6).Unit
+        liveDebris=liveDebris+1
+        task.delay(7,function() liveDebris=liveDebris-1 end)
+        fling(p,frame,velocity*.55,dir*(12+math.random()*28)*(.5+power),6+math.random()*3)
+    end
+end
+local function emitter(parent,kind)
+    local e=Instance.new("ParticleEmitter")
+    e.Name=kind
+    if kind=="Smoke" then
+        e.Texture="rbxasset://textures/particles/smoke_main.dds"
+        e.Color=ColorSequence.new(Color3.fromRGB(200,200,200),Color3.fromRGB(70,70,72))
+        e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,5)})
+        e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(1,1)})
+        e.Lifetime=NumberRange.new(1.6,3) e.Speed=NumberRange.new(3,6) e.SpreadAngle=Vector2.new(25,25)
+        e.Acceleration=Vector3.new(0,4,0) e.RotSpeed=NumberRange.new(-40,40)
+    else
+        e.Texture="rbxasset://textures/particles/fire_main.dds"
+        e.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,220,140)),ColorSequenceKeypoint.new(.4,Color3.fromRGB(255,120,30)),ColorSequenceKeypoint.new(1,Color3.fromRGB(120,30,10))})
+        e.LightEmission=1
+        e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.6),NumberSequenceKeypoint.new(1,.2)})
+        e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.1),NumberSequenceKeypoint.new(1,1)})
+        e.Lifetime=NumberRange.new(.4,.9) e.Speed=NumberRange.new(4,8) e.SpreadAngle=Vector2.new(20,20)
+        e.Acceleration=Vector3.new(0,6,0)
+    end
+    e.EmissionDirection=Enum.NormalId.Top
+    e.Rate=0
+    e.Parent=parent
+    return e
+end
+-- Traffic and police wrecks: tear panels off past the same thresholds as the player car, throw shards and glass,
+-- and start the engine bay smoking. d = six crush channels (1-2 front, 3 left, 4 right, 5-6 rear).
+function G.wreckTraffic(obj,d,velocity,power,at)
+    if not obj or not obj.Parent or not workspace then return end
+    local frame=obj:GetPivot()
+    local ch={front=math.max(d[1],d[2]),rear=math.max(d[5],d[6]),left=d[3],right=d[4]}
+    local paint,glassy=nil,false
+    for _,p in ipairs(obj:GetChildren()) do
+        if p:IsA("BasePart") then
+            local panel=p:GetAttribute("Panel")
+            if panel then
+                paint=paint or p.Color
+                local rule=TEAR[panel]
+                if rule and ch[rule[1]] >= rule[2]*.8 and not p:GetAttribute("Torn") then
+                    p:SetAttribute("Torn",true)
+                    local out=p.CFrame.Position-frame.Position
+                    out=Vector3.new(out.X,0,out.Z)
+                    local push=(out.Magnitude>.1 and out.Unit or frame.LookVector)*(10+power*24)+Vector3.new(0,panel=="HD" and 17 or 7,0)
+                    if p:IsA("MeshPart") and obj:GetAttribute("Kit") then
+                        -- Real bodies: the bumper/hood itself flies off (a copy; the pooled car gets it back when mended).
+                        local alpha=p.Transparency
+                        p:SetAttribute("PanelAlpha",alpha) p:SetAttribute("PanelSolid",p.CanCollide) p:SetAttribute("PanelQuery",p.CanQuery)
+                        local c=p:Clone()
+                        for _,b in ipairs(c:GetDescendants()) do if b:IsA("Bone") then b:Destroy() end end
+                        p.Transparency=1 p.CanCollide=false p.CanQuery=false
+                        fling(c,frame,velocity,push,12)
+                    else
+                        panelChunks(p,frame,velocity,push,12)
+                    end
+                end
+            elseif p:GetAttribute("Glass") then glassy=true end
+        end
+    end
+    local rel=frame:PointToObjectSpace(at)
+    local normal=Vector3.new(rel.X,.3,rel.Z)
+    G.shards(frame,rel,normal.Magnitude>.1 and normal.Unit or Vector3.yAxis,velocity,paint or Color3.fromRGB(120,120,120),math.clamp(power,0,1),glassy)
+    if ch.front>.55 and obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("WreckSmoke") then
+        local a=Instance.new("Attachment") a.Name="WreckSmoke"
+        a.Position=obj.PrimaryPart.CFrame:PointToObjectSpace(frame*Vector3.new(0,3,-6))
+        a.Parent=obj.PrimaryPart
+        local e=emitter(a,"Smoke") e.Rate=ch.front>.8 and 22 or 10
+        if ch.front>.9 then local f=emitter(a,"Fire") f.Rate=18 end
+    end
+end
+-- Gunfire on cars: glass shatters, sparks fly, and after enough hits the car goes up in flames.
+function G.explodeCar(obj)
+    if not obj or not obj.Parent or not workspace then return end
+    local frame=obj:GetPivot()
+    local boom=Instance.new("Explosion")
+    boom.BlastPressure=0 boom.BlastRadius=8 boom.DestroyJointRadiusPercent=0 boom.ExplosionType=Enum.ExplosionType.NoCraters
+    boom.Position=frame.Position+Vector3.new(0,2.5,0)
+    boom.Parent=workspace
+    G.wreckTraffic(obj,{1,1,1,1,1,1},Vector3.new(0,22,0),1.2,frame.Position+Vector3.new(0,1.5,0))
+    for _,p in ipairs(obj:GetDescendants()) do
+        if p:IsA("BasePart") and p.Transparency<1 then
+            if p:GetAttribute("Glass") then
+                if p:GetAttribute("Alpha0")==nil then p:SetAttribute("Alpha0",p.Transparency) end
+                p.Transparency=1
+            else
+                if p:GetAttribute("Paint0")==nil then p:SetAttribute("Paint0",p.Color) end
+                p.Color=p.Color:Lerp(Color3.fromRGB(18,16,14),.78)
+            end
+        end
+    end
+    local root=obj.PrimaryPart
+    if root then
+        local a=root:FindFirstChild("WreckSmoke") or Instance.new("Attachment")
+        a.Name="WreckSmoke" a.Parent=root
+        if not a:FindFirstChild("Fire") then local f=emitter(a,"Fire") f.Name="Fire" f.Rate=34 end
+        local light=Instance.new("PointLight") light.Name="Burn" light.Color=Color3.fromRGB(255,140,60) light.Range=26 light.Brightness=3 light.Parent=a
+    end
+end
+function G.carShot(obj,part,pos,state)
+    if not obj or state.burnt then return false end
+    state.hp=(state.hp or 16)-1
+    if part:GetAttribute("Glass") and part.Transparency<1 then
+        part:SetAttribute("Alpha0",part.Transparency)
+        part.Transparency=1
+        local frame=obj:GetPivot()
+        G.shards(frame,frame:PointToObjectSpace(pos),Vector3.yAxis,Vector3.zero,Color3.fromRGB(190,220,235),.35,true)
+    end
+    if state.hp<=0 then state.burnt=true G.explodeCar(obj) return true end
+    return false
+end
+-- Pooled traffic bodies come back whole.
+function G.mendTraffic(obj)
+    for _,p in ipairs(obj:GetDescendants()) do
+        if p:IsA("BasePart") then
+            if p:GetAttribute("Torn") then
+                p.Transparency=p:GetAttribute("PanelAlpha") or 0
+                local query=p:GetAttribute("PanelQuery")
+                local solid=p:GetAttribute("PanelSolid")
+                if query~=nil then p.CanQuery=query end
+                if solid~=nil then p.CanCollide=solid end
+                for _,key in ipairs({"PanelAlpha","PanelSolid","PanelQuery","Torn"}) do p:SetAttribute(key,nil) end
+            end
+            local a0=p:GetAttribute("Alpha0") if a0~=nil then p.Transparency=a0 p:SetAttribute("Alpha0",nil) end
+            local c0=p:GetAttribute("Paint0") if c0~=nil then p.Color=c0 p:SetAttribute("Paint0",nil) end
+        end
+    end
+    local burn=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
+    if burn then burn:Destroy() end
+end
+-- Engine bay effects: smoke grows with front damage, fire takes over near wreck level.
+function G.engineBay(rig,front)
+    local at=Instance.new("Attachment")
+    at.Name="EngineBay"
+    at.Position=Vector3.new(0,2.6,front+3.2)
+    at.Parent=rig.body.PrimaryPart
+    local bay={smoke=emitter(at,"Smoke"),fire=emitter(at,"Fire"),light=Instance.new("PointLight")}
+    bay.light.Color=Color3.fromRGB(255,130,40) bay.light.Range=14 bay.light.Brightness=0 bay.light.Parent=at
+    return bay
+end
+function G.bayUpdate(bay,v)
+    if not bay then return end
+    local f=math.max(v.front or 0,(v.rear or 0)*.4)
+    local q=G.quality or 3
+    bay.smoke.Rate=f>.32 and (f-.32)*40*(q>=2 and 1 or .4) or 0
+    bay.smoke.Color=f>.6 and ColorSequence.new(Color3.fromRGB(90,90,92),Color3.fromRGB(25,25,27)) or ColorSequence.new(Color3.fromRGB(205,205,205),Color3.fromRGB(80,80,82))
+    local burning=f>.82
+    bay.fire.Rate=burning and 26 or 0
+    bay.light.Brightness=burning and (2+math.random()*1.5) or 0
+end
+-- A spreading puddle under a broken engine once the car stops.
+function G.leak(frame,front,kind)
+    if not workspace or G.effects==false then return end
+    local p=Instance.new("Part")
+    p.Name="Leak" p.Shape=Enum.PartType.Cylinder p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+    p.Material=Enum.Material.Glass p.Reflectance=.25 p.Transparency=.25
+    p.Color=kind=="coolant" and Color3.fromRGB(60,200,120) or Color3.fromRGB(14,12,10)
+    local at=frame*CFrame.new(math.random()-.5,0,front+3.4)
+    local ground=at.Position.Y-(frame.Position.Y-frame.Position.Y)
+    p.CFrame=CFrame.new(at.X,frame.Position.Y+.04,at.Z)*CFrame.Angles(0,0,math.pi/2)
+    p.Size=Vector3.new(.02,.4,.4)
+    p.Parent=debrisFolder()
+    task.spawn(function()
+        for i=1,40 do
+            if not p.Parent then return end
+            local r=.4+i*.12
+            p.Size=Vector3.new(.02,r,r*1.15)
+            task.wait(.08)
+        end
+    end)
+    if Debris then Debris:AddItem(p,45) end
+end
+-- One flat skeleton per car: Bones named like the mesh joints, at their rest positions in car space.
+-- Skinned MeshParts in the same Model bind to them by name; moving a Bone bends the shell around it.
+local function skeleton(model,grid,scale)
+    local root=Instance.new("Part")
+    root.Name="Skeleton" root.Size=Vector3.new(.1,.1,.1) root.Transparency=1
+    root.Anchored=true root.CanCollide=false root.CanTouch=false root.CanQuery=false root.CastShadow=false
+    root.CFrame=model.PrimaryPart.CFrame
+    local bones={}
+    for ix,x in ipairs(grid.x) do for iy,y in ipairs(grid.y) do for iz,z in ipairs(grid.z) do
+        local b=Instance.new("Bone")
+        b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
+        local rest=Vector3.new(x,y,z)*scale
+        b.CFrame=CFrame.new(rest)
+        b.Visible=false
+        b.Parent=root
+        bones[#bones+1]={bone=b,rest=rest}
+    end end end
+    root.Parent=model
+    return bones,root
+end
+local function stripBones(p)
+    for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end
+end
+G.buildSkeleton=skeleton
+-- Continuous crush field for imported bodies (same shape as Dynamics.shape, but the left/right switch is smoothed
+-- so adjacent body chunks bend together instead of tearing at the centre line).
+function G.dent(v,x,y,z)
+    local d=v.damage
+    local sin,cos,abs,clamp=math.sin,math.cos,math.abs,math.clamp
+    local blend=clamp(.5+x*.154,0,1)
+    local forward=z<0
+    local i=forward and 1 or 5
+    local force=d[i]*(1-blend)+d[i+1]*blend
+    local side=clamp(x/1.1,-1,1)
+    local sign=forward and 1 or -1
+    local t=clamp((abs(z)-2.34)/5.96,0,1.15)
+    local middle=(d[3]*(1-blend)+d[4]*blend)*clamp(1-(z/5.86)^2,0,1)*clamp((abs(x)-.54)/2.37,0,1)
+    local dent=force*t
+    local ripple=sin(abs(z)*4.28+1.93*x+.8*y)
+    local crease=sin(t*math.pi)*clamp((y-1.11)/1.4,0,1)
+    local dz=sign*force*(t*t*2.35+t*.83+.26*ripple*sin(t*3.1))
+    local dy=force*(crease*(.82+.59*force)+.29*t*(ripple-.35))+.18*middle*sin(z*3+y*2)
+    local dx=(d[i]-d[i+1])*t*.55+side*dent*(ripple*.184+.15)
+    dx=dx-side*middle*(1.17+.28*cos(z*2)+.18*sin(y*5))
+    return x+dx,math.max(.105,y+dy*.82),z+dz
+end
+local function editable(p)
+    if not p:IsA("MeshPart") then return nil end
+    if (G.quality or 3)<3 or G.editFailed then return nil end
+    local ok,result=pcall(function()
+        local assets=game:GetService("AssetService")
+        local em=assets:CreateEditableMeshAsync(Content.fromUri(p.MeshId))
+        local part=assets:CreateMeshPartAsync(Content.fromObject(em))
+        return {em=em,part=part}
+    end)
+    if not ok then G.editFailed=true warn("NYD dents use rigid fallback:",result) return nil end
+    return result
+end
+function G.importSkin(rig,s,color,kit)
+    if kit.v3 then return G.importSkin3(rig,s,color,kit) end
+    local origin=rig.body.PrimaryPart.CFrame
+    local skin={alive=true,fields={},broken={},glass={},inside=false,status=s.utility and "KIT" or "MESH",model=s.series.." / "..kit.name,
+        loaded=0,total=#kit.body,pbr=0,hi=0,lod=G.quality<=2 and 1 or 0}
+    skin.parts={}
+    rig.kitParts={}
+    for _,e in ipairs(kit.body) do
+        local p=e.part:Clone()
+        stripBones(p)
+        dress(p,e,color)
+        p.CFrame=origin*e.cf
+        p.Parent=rig.body
+        if e.cat=="G" then table.insert(skin.glass,p) end
+        if e.cat=="R" then table.insert(rig.brakes,p) end
+        table.insert(skin.parts,{part=p,e=e,cf=e.cf,size=e.size})
+        rig.kitParts[p]=true
+        skin.loaded=skin.loaded+1
+    end
+    skin.hi=skin.loaded
+    skin.paint=color
+    skin.torn={}
+    skin.front=-8
+    for _,e in ipairs(kit.body) do
+        local z=e.cf.Position.Z-e.size.Z*.5
+        if z<skin.front then skin.front=z end
+    end
+    if kit.grid then
+        local hasPanels=false
+        for _,k in ipairs(skin.parts) do if k.e.panel then hasPanels=true end end
+        if hasPanels and workspace then skin.bay=G.engineBay(rig,skin.front) end
+    end
+    if kit.grid then
+        local root
+        skin.bones,root=skeleton(rig.body,kit.grid,1)
+        rig.kitParts[root]=true
+        skin.status="SKIN "..#skin.bones
+    end
+    function skin:camera(inside)
+        self.inside=inside
+        for _,g in ipairs(self.glass) do if g.Parent then g.LocalTransparencyModifier=inside and 1 or 0 end end
+    end
+    -- Crash: bend every vertex through the continuous field where EditableMesh is available,
+    -- otherwise slide whole chunks (no rotation, so neighbours stay closer together).
+    function skin:apply(v,D)
+        self.struck=true
+        if self.bones then
+            -- Bend the lattice: every joint follows the continuous crush field, the skin follows the joints.
+            local moved=0
+            for _,b in ipairs(self.bones) do
+                local r=b.rest
+                local x,y,z=G.dent(v,r.X,r.Y,r.Z)
+                local d=Vector3.new(x,y,z)-r
+                if d.Magnitude>2.2 then d=d.Unit*2.2 end
+                b.bone.Transform=CFrame.new(d)
+                if d.Magnitude>.02 then moved=moved+1 end
+            end
+            local cracks={v.front,v.damage[3],v.damage[4],v.rear}
+            local frame=rig.body.PrimaryPart.CFrame
+            local heading=frame.LookVector
+            local velocity=heading*(v.speed or 0)
+            local power=math.clamp((v.hit and v.hit.force or .4),0,1.5)
+            local shattered=false
+            for _,k in ipairs(self.parts) do
+                local p=k.part
+                if p.Parent and not k.gone then
+                    local c=k.cf.Position
+                    if k.e.cat=="G" then
+                        local zone=c.Z<-2 and 1 or c.Z>3 and 4 or (c.X<0 and 2 or 3)
+                        if cracks[zone]>(zone==1 and .7 or .5) and p.Transparency<1 then
+                            p.Transparency=1 shattered=true
+                            G.shards(frame,c,Vector3.new(0,.4,c.Z<0 and -1 or 1),velocity,self.paint,.6,true)
+                        end
+                    elseif k.e.panel then
+                        -- Panels ride the lattice (dent at their centre, a little twist), then tear off past their limit.
+                        local x,y,z=G.dent(v,c.X,c.Y,c.Z)
+                        local d=Vector3.new(x,y,z)-c
+                        if d.Magnitude>1.8 then d=d.Unit*1.8 end
+                        local rule=TEAR[k.e.panel]
+                        local level=rule and channel(v,rule[1]) or 0
+                        if rule and level>rule[2] then
+                            k.gone=true
+                            local out=(frame:VectorToWorldSpace(Vector3.new(c.X,0,c.Z))).Unit
+                            local lift=k.e.panel=="HD" and Vector3.new(0,18,0) or Vector3.new(0,7,0)
+                            p.CFrame=frame*CFrame.new(d)*k.cf
+                            panelChunks(p,frame,velocity*.6,out*(10+power*22)+lift,20)
+                            G.shards(frame,c,Vector3.new(c.X>0 and 1 or c.X<0 and -1 or 0,.3,c.Z<0 and -1 or 1),velocity,self.paint,power,false)
+                            table.insert(self.torn,k.e.panel)
+                        else
+                            local twist=CFrame.Angles(d.Y*.06,d.X*.05,d.Z*.04)
+                            p.CFrame=frame*CFrame.new(d)*k.cf*twist
+                        end
+                    end
+                end
+            end
+            -- Debris burst at the point of contact.
+            if v.hit and self.burst~=v.serial then
+                self.burst=v.serial
+                local h=v.hit
+                do
+                    local at=h.side and Vector3.new((h.x or 0)<0 and -3.2 or 3.2,2,0) or Vector3.new((h.x or 0)*2.5,1.8,(h.f or 1)>0 and self.front+.5 or -self.front-.5)
+                    local normal=h.side and Vector3.new(at.X>0 and 1 or -1,.35,0) or Vector3.new(0,.35,at.Z<0 and -1 or 1)
+                    G.shards(frame,at,normal,velocity,self.paint,power,shattered)
+                end
+            end
+            return moved
+        end
+        local frame=rig.body.PrimaryPart.CFrame
+        local cracks={v.front,v.damage[3],v.damage[4],v.rear}
+        local moved=0
+        local work={}
+        for _,k in ipairs(self.parts) do
+            local p=k.part
+            if p.Parent then
+                local c=k.cf.Position
+                local to=Vector3.new(G.dent(v,c.X,c.Y,c.Z))
+                local shift=to-c
+                if k.e.cat=="G" then
+                    local zone=c.Z<-2 and 1 or c.Z>3 and 4 or (c.X<0 and 2 or 3)
+                    if cracks[zone]>(zone==1 and .7 or .5) then p.Transparency=1 p.CanQuery=false k.broken=true end
+                end
+                if shift.Magnitude>.02 or k.edit then
+                    if shift.Magnitude>.02 then moved=moved+1 end
+                    if not k.edit then
+                        -- Immediate response on the impact frame; vertex bending refines it a moment later.
+                        local m=shift.Magnitude
+                        local s=m>1.6 and shift*(1.6/m) or shift
+                        p.CFrame=frame*CFrame.new(s)*k.cf
+                    end
+                    table.insert(work,{k=k,shift=shift})
+                end
+            end
+        end
+        local serial=v.serial
+        task.spawn(function()
+            for _,w in ipairs(work) do
+                if not self.alive or v.serial~=serial then return end
+                local k=w.k
+                if not k.edit and not k.rigid then
+                    local made=editable(k.part)
+                    if made then
+                        local np=made.part
+                        np.Name=k.part.Name np.Color=k.part.Color np.Material=k.part.Material
+                        np.Transparency=k.part.Transparency np.Reflectance=k.part.Reflectance
+                        np.Anchored=true np.CanCollide=false np.CanTouch=false np.CanQuery=false
+                        np.Size=k.size np.CFrame=rig.body.PrimaryPart.CFrame*k.cf np.Parent=k.part.Parent
+                        rig.kitParts[np]=true
+                        for i,b in ipairs(rig.brakes) do if b==k.part then rig.brakes[i]=np end end
+                        for i,g2 in ipairs(self.glass) do if g2==k.part then self.glass[i]=np end end
+                        k.part:Destroy() k.part=np
+                        local em=made.em
+                        local ids=em:GetVertices()
+                        local lo,hi=Vector3.new(1e9,1e9,1e9),Vector3.new(-1e9,-1e9,-1e9)
+                        local rest={}
+                        for i,id in ipairs(ids) do local q=em:GetPosition(id) rest[i]=q lo=lo:Min(q) hi=hi:Max(q) end
+                        local span=hi-lo
+                        k.edit={em=em,ids=ids,rest=rest,center=(lo+hi)/2,
+                            scale=Vector3.new(k.size.X/math.max(span.X,1e-3),k.size.Y/math.max(span.Y,1e-3),k.size.Z/math.max(span.Z,1e-3))}
+                    else
+                        k.rigid=true
+                    end
+                end
+                if k.edit then
+                    local ed=k.edit
+                    local inv=k.cf:Inverse()
+                    for i,id in ipairs(ed.ids) do
+                        local q=k.cf*((ed.rest[i]-ed.center)*ed.scale)
+                        local x,y,z=G.dent(v,q.X,q.Y,q.Z)
+                        local back=inv*Vector3.new(x,y,z)
+                        ed.em:SetPosition(id,back/ed.scale+ed.center)
+                        if i%600==0 then task.wait() end
+                    end
+                end
+            end
+        end)
+        return moved
+    end
+    function skin:release() self.alive=false end
+    function skin:polish() self.lod=G.quality<=2 and 1 or 0 end
+    return skin
+end
+-- Traffic body from a light kit: one static model, scaled to the traffic car footprint.
+function G.trafficModel(name,paint,scale)
+    -- Traffic stays on the rigid light kits: skinned traffic bodies could vanish when their bones were culled.
+    local kit=G.kit(name)
+    if not kit then return nil end
+    local m=G.root(nil,"Traffic")
+    m:SetAttribute("Kit",name)
+    local color=G.color(paint)
+    local function place(e)
+        local p=e.part:Clone()
+        dress(p,e,color)
+        p.Size=e.size*scale
+        p.CFrame=CFrame.new(e.cf.Position*scale)*e.cf.Rotation
+        p.CastShadow=e.cat=="P" or e.cat=="K" or e.cat=="X"
+        stripBones(p)
+        if e.panel then p:SetAttribute("Panel",e.panel) end
+        if e.cat=="G" then p:SetAttribute("Glass",true) end
+        if e.cat=="L" or e.cat=="R" or e.cat=="A" then
+            -- Working lamps: headlights glow white, tail lights dim red (brighter when braking, see Traffic).
+            p:SetAttribute("Lamp",e.cat)
+            p.Material=Enum.Material.Neon
+            p.Color=e.cat=="L" and Color3.fromRGB(255,244,224) or e.cat=="R" and Color3.fromRGB(120,8,8) or Color3.fromRGB(255,150,30)
+        end
+        p.CanQuery=true -- bullets can hit traffic bodies
+        p.CanCollide=e.cat~="G" -- people on foot bump into traffic instead of walking through it
+        p.Parent=m
+    end
+    for _,e in ipairs(kit.body) do place(e) end
+    for _,list in pairs(kit.wheels) do for _,e in ipairs(list) do place(e) end end
+    -- A driver behind the wheel (left seat): head, torso and arms reaching for the wheel.
+    do
+        local skins={Color3.fromRGB(240,200,165),Color3.fromRGB(198,140,100),Color3.fromRGB(120,82,58),Color3.fromRGB(226,180,140)}
+        local shirts={Color3.fromRGB(40,60,110),Color3.fromRGB(150,40,40),Color3.fromRGB(230,230,226),Color3.fromRGB(40,40,44),Color3.fromRGB(70,110,70)}
+        local skin=skins[math.random(#skins)]
+        local shirt=shirts[math.random(#shirts)]
+        local function body(name,size,cf,color,shape)
+            local b=Instance.new("Part")
+            b.Name=name b.Size=size*scale b.CFrame=CFrame.new(cf.Position*scale)*cf.Rotation b.Color=color
+            b.Material=Enum.Material.SmoothPlastic b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
+            b.Anchored=true
+            if shape then b.Shape=shape end
+            b.Parent=m
+            return b
+        end
+        body("DriverTorso",Vector3.new(1.5,1.6,.9),CFrame.new(-1.3,2.15,.85),shirt)
+        body("DriverHead",Vector3.new(.95,.95,.95),CFrame.new(-1.3,3.35,.8),skin,Enum.PartType.Ball)
+        body("DriverHair",Vector3.new(1,.45,1),CFrame.new(-1.3,3.72,.86),Color3.fromRGB(30,24,20))
+        for _,x in ipairs({-1.95,-.65}) do body("DriverArm",Vector3.new(.38,.38,1.3),CFrame.new(x,2.55,.05)*CFrame.Angles(.35,0,0),shirt) end
+    end
+    if kit.grid then G.trafficBones=G.trafficBones or setmetatable({},{__mode="k"}) G.trafficBones[m]={bones=(skeleton(m,kit.grid,scale)),scale=scale} end
+    return m
+end
+-- One road wheel from the kit, centred on its hub so the rig can steer and spin it.
+function G.kitWheel(kit,s,side,z)
+    local corner=(z<0 and "F" or "R")..(side>0 and "R" or "L")
+    local m=G.root(nil,z<0 and "Steer" or "Drive")
+    local hub=CFrame.new(side*s.track,s.rad,z)
+    for _,e in ipairs(kit.wheels[corner]) do
+        local p=e.part:Clone()
+        dress(p,e,Color3.new(1,1,1))
+        p.CFrame=hub:Inverse()*e.cf
+        p.Parent=m
+    end
+    return m
+end
+G.V3={
+ civic_v3={grid={x={-3.513,-1.736,0.040,1.816,3.593},y={0.000,1.640,3.280,4.920},z={-7.889,-6.516,-5.142,-3.769,-2.396,-1.022,0.351,1.724,3.098,4.471,5.844,7.218}},doors={L={x=-3.043,z=-3.288,z1=1.215,y0=0.607,y1=4.529},R={x=3.072,z=-3.288,z1=1.215,y0=0.607,y1=4.529}},exhaust={{-1.11,1.031,6.87},{1.11,1.031,6.87}},dims={front=-7.84,rear=7.17,width=7.01,height=4.87,axle=4.723,rad=1.104,track=2.643},lamps={h={2.24,2.13,-7.26},t={2.51,2.84,6.69}},steer={c={-1.171,2.959,-1.271},n={0.0047,0.508,0.8613},r=0.641}},
+ e46_v3={grid={x={-3.160,-1.580,0.000,1.580,3.160},y={0.000,1.472,2.945,4.417},z={-7.450,-6.050,-4.650,-3.250,-1.850,-0.450,0.950,2.350,3.750,5.150,6.550,7.950}},doors={L={x=-3.053,z=-3.16,z1=1.429,y0=0.597,y1=4.064},R={x=3.053,z=-3.16,z1=1.429,y0=0.597,y1=4.064}},exhaust={{-1.112,0.76,7.6},{1.112,0.76,7.6}},dims={front=-7.4,rear=7.9,width=6.22,height=4.37,axle=4.571,rad=1.085,track=2.648},lamps={h={1.78,1.83,-6.74},t={1.95,2.42,7.53}},steer={c={-1.314,2.569,-0.846},n={-0.0003,0.1301,0.9915},r=0.539}},
+ challenger_v3={grid={x={-3.957,-1.977,0.004,1.984,3.964},y={0.000,1.784,3.568,5.352},z={-8.712,-7.076,-5.439,-3.803,-2.166,-0.530,1.106,2.743,4.379,6.016,7.652,9.288}},doors={L={x=-3.399,z=-3.501,z1=1.869,y0=0.744,y1=4.929},R={x=3.407,z=-3.501,z1=1.869,y0=0.744,y1=4.929}},exhaust={{-1.244,0.938,8.94},{1.244,0.938,8.94}},dims={front=-8.66,rear=9.24,width=7.82,height=5.3,axle=5.259,rad=1.352,track=2.962},lamps={h={2.24,2.56,-7.77},t={1.97,2.99,8.89}},steer={c={-1.356,3.387,-1.076},n={0.0141,0.4071,0.9133},r=0.725}},
+ porsche911_v3={grid={x={-3.576,-1.788,-0.000,1.788,3.576},y={0.000,1.542,3.084,4.626},z={-8.020,-6.547,-5.075,-3.602,-2.130,-0.657,0.816,2.288,3.761,5.233,6.706,8.178}},doors={L={x=-3.134,z=-2.783,z1=2.047,y0=0.669,y1=4.259},R={x=3.135,z=-2.783,z1=2.047,y0=0.669,y1=4.259}},exhaust={{-1.131,0.865,7.84},{1.131,0.865,7.84}},dims={front=-7.96,rear=8.14,width=7.05,height=4.58,axle=4.364,rad=1.216,track=2.692},lamps={h={2.44,2.31,-7.45},t={2.24,2.44,7.49}},steer={c={-1.19,2.74,-1.318},n={-0.1003,-0.5652,0.8189},r=0.753}},
+ gclass_v3={grid={x={-3.845,-1.922,0.001,1.924,3.847},y={0.000,2.276,4.551,6.827},z={-8.220,-6.687,-5.153,-3.619,-2.085,-0.551,0.982,2.516,4.050,5.584,7.117,8.651}},doors={L={x=-3.371,z=-2.998,z1=1.101,y0=0.806,y1=6.305},R={x=3.373,z=-2.998,z1=1.101,y0=0.806,y1=6.305}},exhaust={{-3.366,1.175,2.672,-1.5708},{3.368,1.176,2.672,1.5708}},dims={front=-8.17,rear=8.56,width=7.59,height=6.78,axle=4.902,rad=1.465,track=2.723},lamps={h={2.37,3.52,-7.14},t={2.44,2.62,7.52}},steer={c={-1.45,4.412,-1.09},n={-0.0023,0.3152,0.949},r=0.72}},
+ wraith_v3={grid={x={-3.696,-1.854,-0.012,1.830,3.672},y={0.000,1.874,3.747,5.621},z={-8.698,-6.998,-5.298,-3.598,-1.898,-0.198,1.502,3.202,4.902,6.602,8.302,10.002}},doors={L={x=-3.422,z=-3.695,z1=1.885,y0=0.764,y1=5.18},R={x=3.398,z=-3.695,z1=1.885,y0=0.764,y1=5.18}},exhaust={{-1.176,1.107,9.65},{1.176,1.107,9.65}},dims={front=-8.65,rear=9.95,width=7.27,height=5.57,axle=5.501,rad=1.389,track=2.799},lamps={h={2.14,2.71,-8.12},t={2.46,3.03,9.27}}},
+ taxi_t3={grid={x={-3.735,0.000,3.735},y={0.000,2.830,5.659},z={-8.747,-5.697,-2.647,0.403,3.453,6.503,9.553}},doors={L={x=-3.295,z=-3.464,z1=0.995,y0=0.64,y1=5.217},R={x=3.295,z=-3.464,z1=0.995,y0=0.64,y1=5.217}},exhaust={{-1.171,1.261,9.062},{1.171,1.261,9.062}},dims={front=-8.7,rear=9.5,width=7.37,height=5.61,axle=4.976,rad=1.163,track=2.789},lamps={h={2.47,2.40,-7.85},t={2.15,2.80,8.97}}},
+ corolla_t3={grid={x={-3.795,-0.000,3.795},y={0.000,2.564,5.127},z={-8.139,-5.455,-2.772,-0.089,2.595,5.278,7.961}},doors={L={x=-3.555,z=-3.202,z1=0.718,y0=0.626,y1=4.724},R={x=3.555,z=-3.202,z1=0.718,y0=0.626,y1=4.724}},exhaust={{-1.103,1.161,7.61},{1.103,1.161,7.61}},dims={front=-8.09,rear=7.91,width=7.49,height=5.08,axle=4.681,rad=1.138,track=2.626},lamps={h={2.28,2.57,-7.27},t={2.28,3.01,7.40}}},
+ sprinter_t3={grid={x={-3.672,-0.000,3.672},y={0.000,3.961,7.922},z={-8.658,-5.561,-2.463,0.634,3.731,6.829,9.926}},doors={L={x=-3.014,z=-4.101,z1=1.044,y0=0.621,y1=7.319},R={x=3.014,z=-4.101,z1=1.044,y0=0.621,y1=7.319}},exhaust={{-1.082,0.878,9.104},{1.082,0.878,9.104}},dims={front=-8.61,rear=9.406,width=7.24,height=7.87,axle=5.57,rad=1.13,track=2.576},lamps={h={2.35,2.93,-8.01},t={2.81,2.42,9.05}}},
+ eurovan_t3={grid={x={-4.376,0.007,4.389},y={0.000,4.120,8.241},z={-8.435,-5.501,-2.568,0.365,3.299,6.232,9.165}},doors={L={x=-3.484,z=-3.799,z1=0.488,y0=0.706,y1=7.617},R={x=3.497,z=-3.799,z1=0.488,y0=0.706,y1=7.617}},exhaust={{-1.221,1.505,8.782},{1.221,1.505,8.782}},dims={front=-8.38,rear=9.12,width=8.67,height=8.19,axle=5.467,rad=1.283,track=2.907},lamps={h={2.47,3.26,-7.75},t={2.21,2.74,8.97}}},
+ gourami_t3={grid={x={-3.462,0.000,3.462},y={0.000,2.422,4.843},z={-8.433,-5.416,-2.400,0.617,3.634,6.650,9.667}},doors={L={x=-3.16,z=-3.589,z1=0.821,y0=0.655,y1=4.455},R={x=3.161,z=-3.589,z1=0.821,y0=0.655,y1=4.455}},exhaust={{-1.124,1.135,9.32},{1.124,1.135,9.32}},dims={front=-8.38,rear=9.62,width=6.82,height=4.79,axle=5.137,rad=1.191,track=2.676},lamps={h={2.08,2.39,-8.16},t={2.36,2.74,9.00}}},
+ gclass_t3={grid={x={-3.844,-0.000,3.843},y={0.000,3.413,6.827},z={-8.220,-5.408,-2.597,0.215,3.027,5.839,8.651}},doors={L={x=-3.371,z=-2.998,z1=1.101,y0=0.806,y1=6.305},R={x=3.373,z=-2.998,z1=1.101,y0=0.806,y1=6.305}},exhaust={{-3.366,1.175,2.672,-1.5708},{3.368,1.176,2.672,1.5708}},dims={front=-8.17,rear=8.56,width=7.59,height=6.78,axle=4.902,rad=1.465,track=2.723},lamps={h={2.35,3.45,-7.22},t={2.44,2.63,7.52}}},
+ police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-2.790,0.260,3.310,6.360,9.410}},doors={L={x=-3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189},R={x=3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189}},exhaust={{-1.154,1.244,8.943},{1.154,1.244,8.943}},dims={front=-8.84,rear=9.36,width=7.26,height=5.58,axle=4.901,rad=1.146,track=2.747},lamps={h={2.43,2.36,-7.75},t={2.11,2.76,8.83}}},
+ coupe_v3={grid={x={-3.956,-1.982,-0.008,1.966,3.940},y={0.000,1.562,3.124,4.687},z={-8.280,-6.797,-5.315,-3.833,-2.351,-0.868,0.614,2.096,3.579,5.061,6.543,8.026}},doors={L={x=-3.421,z=-3.357,z1=1.503,y0=0.713,y1=4.315},R={x=3.404,z=-3.357,z1=1.503,y0=0.713,y1=4.315}},exhaust={{-1.205,0.957,7.67},{1.205,0.957,7.67}},dims={front=-8.23,rear=7.97,width=7.8,height=4.64,axle=5.042,rad=1.296,track=2.869},lamps={h={2.54,2.36,-7.30},t={1.61,3.24,7.83}},steer={c={-1.511,2.84,-0.128},n={-0.0,0.3858,0.9226},r=0.821}},
+ iron_v3={grid={x={-3.855,-1.926,0.002,1.931,3.859},y={0.000,1.540,3.080,4.619},z={-8.384,-6.865,-5.346,-3.828,-2.309,-0.791,0.728,2.247,3.765,5.284,6.802,8.321}},doors={L={x=-3.132,z=-3.367,z1=1.616,y0=0.642,y1=4.25},R={x=3.128,z=-3.367,z1=1.616,y0=0.642,y1=4.25}},exhaust={{-1.158,0.858,7.97},{1.158,0.858,7.97}},dims={front=-8.33,rear=8.27,width=7.6,height=4.57,axle=4.884,rad=1.167,track=2.757},lamps={h={2.12,2.09,-8.18},t={1.87,2.27,8.14}},steer={c={-1.385,2.735,-0.422},n={0.0007,0.4024,0.9154},r=0.66}},
+ lt80_t3={grid={x={-3.204,-0.003,3.198},y={0.000,2.345,4.691},z={-8.279,-5.396,-2.513,0.371,3.254,6.137,9.021}},doors={L={x=-2.994,z=-3.204,z1=1.01,y0=0.574,y1=4.315},R={x=2.985,z=-3.204,z1=1.01,y0=0.574,y1=4.315}},exhaust={{-1.056,1.246,8.442},{1.056,1.246,8.442}},dims={front=-8.23,rear=8.97,width=6.3,height=4.64,axle=4.56,rad=1.043,track=2.514},lamps={h={2.01,2.28,-7.53},t={2.26,2.30,8.52}}},
+ sw80_t3={grid={x={-3.206,-0.005,3.196},y={0.000,2.428,4.855},z={-8.279,-5.396,-2.513,0.371,3.254,6.137,9.021}},doors={L={x=-3.018,z=-3.205,z1=1.009,y0=0.573,y1=4.473},R={x=3.008,z=-3.205,z1=1.009,y0=0.573,y1=4.473}},exhaust={{-1.056,1.244,8.441},{1.056,1.244,8.441}},dims={front=-8.23,rear=8.97,width=6.3,height=4.81,axle=4.56,rad=1.042,track=2.514},lamps={h={2.01,2.28,-7.54},t={2.26,2.30,8.52}}},
+ urban_t3={grid={x={-3.336,-0.000,3.335},y={0.000,2.678,5.356},z={-7.479,-4.962,-2.445,0.071,2.588,5.105,7.621}},doors={L={x=-2.958,z=-3.186,z1=0.489,y0=0.626,y1=4.938},R={x=2.957,z=-3.186,z1=0.489,y0=0.626,y1=4.938}},exhaust={{-1.051,1.204,7.27},{1.051,1.204,7.27}},dims={front=-7.43,rear=7.57,width=6.57,height=5.31,axle=4.667,rad=1.139,track=2.503},lamps={h={1.83,2.73,-7.08},t={2.13,3.37,7.08}}},
+ lb85_t3={grid={x={-3.737,0.008,3.753},y={0.000,3.338,6.677},z={-8.081,-5.231,-2.381,0.469,3.319,6.169,9.019}},doors={L={x=-3.276,z=-3.442,z1=1.658,y0=0.661,y1=6.166},R={x=3.279,z=-3.442,z1=1.658,y0=0.661,y1=6.166}},exhaust={{-1.131,2.182,8.468},{1.131,2.182,8.468}},dims={front=-8.03,rear=8.97,width=7.39,height=6.63,axle=5.005,rad=1.202,track=2.692},lamps={h={2.03,2.97,-7.31},t={2.61,3.24,8.52}}},
+ cq89_t3={grid={x={-3.601,0.024,3.649},y={0.000,3.177,6.354},z={-8.357,-5.340,-2.324,0.693,3.710,6.726,9.743}},doors={L={x=-2.88,z=-3.581,z1=1.818,y0=0.657,y1=5.859},R={x=2.913,z=-3.581,z1=1.818,y0=0.657,y1=5.859}},exhaust={{-1.009,1.871,9.187},{1.009,1.871,9.187}},dims={front=-8.31,rear=9.69,width=7.15,height=6.3,axle=5.135,rad=1.195,track=2.403},lamps={h={2.10,2.87,-7.69},t={2.58,2.84,9.30}}},
+ vantor_v3={grid={x={-3.897,-1.948,0.000,1.948,3.897},y={0.000,2.114,4.229,6.343},z={-8.298,-6.724,-5.151,-3.578,-2.005,-0.432,1.141,2.715,4.288,5.861,7.434,9.007}},doors={L={x=-3.447,z=-3.435,z1=0.779,y0=0.767,y1=5.85},R={x=3.45,z=-3.435,z1=0.779,y0=0.767,y1=5.85}},exhaust={{-1.272,1.437,8.65},{1.272,1.437,8.65}},dims={front=-8.25,rear=8.95,width=7.69,height=6.29,axle=5.249,rad=1.395,track=3.029},lamps={h={2.55,3.20,-7.74},t={2.32,3.17,8.66}},steer={c={-1.69,4.214,-0.94},n={0.0011,0.2903,0.9569},r=0.588}},
+ kaveria_v3={grid={x={-3.574,-1.787,-0.000,1.787,3.574},y={0.000,1.563,3.127,4.690},z={-8.265,-6.692,-5.119,-3.546,-1.973,-0.399,1.174,2.747,4.320,5.894,7.467,9.040}},doors={L={x=-3.067,z=-3.488,z1=0.726,y0=0.642,y1=4.315},R={x=3.067,z=-3.488,z1=0.726,y0=0.642,y1=4.315}},exhaust={{-1.123,0.972,8.504},{1.123,0.972,8.504}},dims={front=-8.22,rear=8.99,width=7.05,height=4.64,axle=5.005,rad=1.167,track=2.675},lamps={h={2.35,2.26,-7.39},t={2.27,2.69,8.35}},steer={c={-1.362,2.862,-1.245},n={-0.0011,0.3525,0.9358},r=0.683}},
+ regent_v3={grid={x={-3.825,-1.912,0.000,1.912,3.825},y={0.000,1.771,3.542,5.313},z={-8.943,-7.231,-5.519,-3.807,-2.094,-0.382,1.330,3.042,4.754,6.466,8.178,9.891}},doors={L={x=-3.316,z=-4.014,z1=0.575,y0=0.708,y1=4.892},R={x=3.316,z=-4.014,z1=0.575,y0=0.708,y1=4.892}},exhaust={{-1.205,0.989,9.54},{1.205,0.989,9.54}},dims={front=-8.89,rear=9.84,width=7.55,height=5.26,axle=5.688,rad=1.288,track=2.869},lamps={h={2.38,2.49,-8.00},t={2.41,2.87,9.30}},steer={c={-1.478,3.268,-1.049},n={0.0015,0.3462,0.9381},r=0.725}},
+ spectra_v3={grid={x={-4.127,-2.063,-0.000,2.063,4.127},y={0.000,1.477,2.954,4.432},z={-9.056,-7.483,-5.910,-4.338,-2.765,-1.192,0.381,1.953,3.526,5.099,6.672,8.244}},doors={L={x=-3.609,z=-3.211,z1=1.949,y0=0.724,y1=4.073},R={x=3.609,z=-3.211,z1=1.949,y0=0.724,y1=4.073}},exhaust={{-1.341,0.637,7.89},{1.341,0.637,7.89}},dims={front=-9.01,rear=8.19,width=8.15,height=4.38,axle=4.922,rad=1.316,track=3.192},lamps={h={2.07,1.91,-8.35},t={2.36,2.82,7.73}}},
+ aervelto_v3={grid={x={-3.668,-1.835,-0.001,1.832,3.666},y={0.000,1.596,3.191,4.787},z={-8.535,-6.984,-5.434,-3.883,-2.333,-0.782,0.768,2.319,3.870,5.420,6.971,8.521}},doors={L={x=-3.391,z=-3.466,z1=1.622,y0=0.695,y1=4.408},R={x=3.391,z=-3.466,z1=1.622,y0=0.695,y1=4.408}},exhaust={{-1.25,0.569,8.17},{1.25,0.569,8.17}},dims={front=-8.48,rear=8.47,width=7.23,height=4.74,axle=5.109,rad=1.264,track=2.976},lamps={h={2.37,2.17,-8.24},t={2.13,2.60,8.02}},steer={c={-1.336,2.657,-0.577},n={0.0012,0.2086,0.978},r=0.735}},
+ serafina_v3={grid={x={-4.032,-2.016,-0.000,2.016,4.031},y={0.000,1.500,3.000,4.500},z={-8.218,-6.754,-5.290,-3.827,-2.363,-0.899,0.565,2.029,3.493,4.957,6.421,7.885}},doors={L={x=-3.545,z=-3.351,z1=1.449,y0=0.727,y1=4.129},R={x=3.544,z=-3.351,z1=1.449,y0=0.727,y1=4.129}},exhaust={{-1.373,0.962,7.53},{1.373,0.962,7.53}},dims={front=-8.17,rear=7.83,width=7.97,height=4.44,axle=5.07,rad=1.322,track=3.269},lamps={h={2.74,2.19,-7.37},t={2.28,2.45,7.51}},steer={c={-1.304,2.768,-1.82},n={-0.0008,0.2875,0.9578},r=0.643}},
+ valor_v3={grid={x={-3.295,-1.643,0.009,1.661,3.313},y={0.000,1.458,2.916,4.374},z={-8.023,-6.566,-5.108,-3.651,-2.193,-0.736,0.722,2.180,3.637,5.095,6.552,8.010}},doors={L={x=-3.14,z=-2.72,z1=2.05,y0=0.724,y1=4.018},R={x=3.149,z=-2.72,z1=2.05,y0=0.724,y1=4.018}},exhaust={{-1.102,1.553,7.489},{1.102,1.553,7.489}},dims={front=-7.94,rear=7.96,width=6.51,height=4.32,axle=4.432,rad=1.317,track=2.624},lamps={h={2.52,2.26,-7.12},t={2.07,2.47,7.77}},steer={c={-1.1,2.165,-1.855},n={0.0795,0.2836,0.9556},r=0.666}},
+ torvane_v3={grid={x={-3.894,-1.947,0.000,1.947,3.894},y={0.000,1.886,3.772,5.659},z={-8.827,-7.235,-5.643,-4.051,-2.459,-0.867,0.725,2.316,3.908,5.500,7.092,8.684}},doors={L={x=-3.435,z=-3.372,z1=0.891,y0=0.746,y1=5.217},R={x=3.435,z=-3.372,z1=0.891,y0=0.746,y1=5.217}},exhaust={{-1.236,1.881,8.319},{1.236,1.881,8.319}},dims={front=-8.77,rear=8.63,width=7.69,height=5.61,axle=5.136,rad=1.357,track=2.942},lamps={h={2.46,3.03,-7.88},t={2.37,3.49,8.01}}},
+ saba_v3={grid={x={-3.938,-1.969,-0.000,1.968,3.937},y={0.000,1.591,3.183,4.774},z={-8.517,-7.045,-5.572,-4.099,-2.626,-1.154,0.319,1.792,3.265,4.737,6.210,7.683}},doors={L={x=-3.749,z=-3.295,z1=1.535,y0=0.68,y1=4.39},R={x=3.748,z=-3.295,z1=1.535,y0=0.68,y1=4.39}},exhaust={{-1.178,1.454,7.33},{1.178,1.454,7.33}},dims={front=-8.47,rear=7.63,width=7.77,height=4.72,axle=4.902,rad=1.236,track=2.805},lamps={h={2.34,2.66,-7.51},t={2.50,3.44,6.91}},steer={c={-1.335,2.792,-2.764},n={-0.002,0.344,0.939},r=0.637}},
+ phoenix_v3={grid={x={-3.674,-1.835,0.004,1.843,3.683},y={0.000,1.557,3.113,4.670},z={-7.946,-6.392,-4.837,-3.283,-1.728,-0.173,1.381,2.936,4.490,6.045,7.599,9.154}},doors={L={x=-3.345,z=-3.308,z1=1.792,y0=0.616,y1=4.297},R={x=3.347,z=-3.308,z1=1.792,y0=0.616,y1=4.297}},exhaust={{-1.25,1.335,8.797},{1.25,1.335,8.797}},dims={front=-7.9,rear=9.1,width=7.26,height=4.62,axle=4.764,rad=1.12,track=2.976},lamps={h={2.50,1.86,-7.53},t={2.04,2.37,8.57}},steer={c={-1.286,2.74,0.247},n={0.0046,0.5199,0.8542},r=0.565}},
+ asti_v3={grid={x={-3.450,-1.717,0.016,1.748,3.481},y={0.000,1.733,3.466,5.198},z={-7.388,-6.061,-4.733,-3.406,-2.079,-0.752,0.576,1.903,3.230,4.558,5.885,7.212}},doors={L={x=-2.969,z=-3.24,z1=0.312,y0=0.61,y1=4.79},R={x=2.982,z=-3.24,z1=0.312,y0=0.61,y1=4.79}},exhaust={{-1.136,1.042,6.86},{1.136,1.042,6.86}},dims={front=-7.34,rear=7.16,width=6.83,height=5.15,axle=4.682,rad=1.109,track=2.704},lamps={h={2.02,2.34,-7.04},t={2.51,2.53,6.89}},steer={c={-1.303,2.859,-1.329},n={0.0017,0.3582,0.9336},r=0.534}},
+ tozzo_v3={grid={x={-3.391,-1.695,0.001,1.696,3.392},y={0.000,1.637,3.274,4.910},z={-7.554,-6.108,-4.663,-3.217,-1.772,-0.326,1.119,2.565,4.010,5.456,6.901,8.346}},doors={L={x=-3.039,z=-3.224,z1=0.647,y0=0.597,y1=4.52},R={x=3.041,z=-3.224,z1=0.647,y0=0.597,y1=4.52}},exhaust={{-1.072,0.968,8.0},{1.072,0.968,8.0}},dims={front=-7.5,rear=8.3,width=6.68,height=4.86,axle=4.634,rad=1.085,track=2.553},lamps={h={2.20,2.09,-7.03},t={2.32,2.62,7.82}}},
+ kirir_v3={grid={x={-3.395,-1.697,0.002,1.700,3.398},y={0.000,1.641,3.282,4.923},z={-8.118,-6.636,-5.154,-3.672,-2.190,-0.709,0.773,2.255,3.737,5.219,6.701,8.182}},doors={L={x=-3.275,z=-3.144,z1=0.825,y0=0.611,y1=4.529},R={x=3.278,z=-3.144,z1=0.825,y0=0.611,y1=4.529}},exhaust={{-1.173,0.999,7.83},{1.173,0.999,7.83}},dims={front=-8.07,rear=8.13,width=6.69,height=4.87,axle=4.588,rad=1.111,track=2.793},lamps={h={1.94,2.10,-7.44},t={2.01,2.31,7.70}},steer={c={-1.165,2.774,-1.077},n={0.0005,0.3626,0.9319},r=0.636}},
+ rod_v3={grid={x={-3.298,-1.650,-0.001,1.647,3.296},y={0.000,1.882,3.763,5.645},z={-7.427,-6.007,-4.588,-3.169,-1.750,-0.331,1.089,2.508,3.927,5.346,6.766,8.185}},doors={L={x=-3.248,z=-3.818,z1=0.832,y0=0.619,y1=5.199},R={x=3.24,z=-3.818,z1=0.832,y0=0.619,y1=5.199}},exhaust={{-1.138,1.641,7.83},{1.138,1.641,7.83}},dims={front=-7.37,rear=8.13,width=6.49,height=5.59,axle=5.282,rad=1.126,track=2.709},lamps={h={1.35,2.54,-6.24},t={1.45,2.39,7.66}},steer={c={-0.86,3.398,-0.345},n={0.0,0.5122,0.8588},r=0.589}},
+ canyon_v3={grid={x={-3.461,-1.729,0.003,1.735,3.467},y={0.000,1.756,3.511,5.267},z={-8.051,-6.496,-4.942,-3.387,-1.833,-0.278,1.276,2.831,4.385,5.940,7.494,9.049}},doors={L={x=-3.032,z=-3.539,z1=1.561,y0=0.668,y1=4.855},R={x=3.037,z=-3.539,z1=1.561,y0=0.668,y1=4.855}},exhaust={{-1.061,1.013,8.405},{1.061,1.013,8.405}},dims={front=-8.0,rear=9.0,width=6.83,height=5.22,axle=5.117,rad=1.214,track=2.526},lamps={h={2.32,2.90,-7.70},t={2.66,2.44,8.62}},steer={c={-1.119,3.112,-1.579},n={-0.0071,0.4847,0.8746},r=0.542}},
+ zhiga_v3={grid={x={-3.502,-1.743,0.017,1.776,3.536},y={0.000,1.800,3.600,5.400},z={-7.114,-5.659,-4.205,-2.751,-1.296,0.158,1.613,3.067,4.522,5.976,7.430,8.885}},doors={L={x=-3.138,z=-3.306,z1=0.59,y0=0.587,y1=4.976},R={x=3.162,z=-3.306,z1=0.59,y0=0.587,y1=4.976}},exhaust={{-1.131,1.115,8.525},{1.131,1.115,8.525}},dims={front=-7.06,rear=8.84,width=6.94,height=5.35,axle=4.693,rad=1.067,track=2.692},lamps={h={1.86,2.39,-6.74},t={2.05,2.48,8.75}}},
+ alamo_t3={grid={x={-3.327,-0.000,3.327},y={0.000,2.398,4.796},z={-8.339,-5.389,-2.439,0.511,3.461,6.411,9.361}},doors={L={x=-3.021,z=-3.596,z1=1.684,y0=0.603,y1=4.418},R={x=3.021,z=-3.596,z1=1.684,y0=0.603,y1=4.418}},exhaust={{-1.112,1.304,8.931},{1.112,1.304,8.931}},dims={front=-8.29,rear=9.31,width=6.55,height=4.75,axle=5.021,rad=1.096,track=2.648},lamps={h={2.20,2.36,-7.51},t={1.63,1.39,9.09}}},
+ carter_t3={grid={x={-3.650,0.000,3.650},y={0.000,2.474,4.948},z={-8.730,-5.830,-2.930,-0.030,2.870,5.770,8.670}},doors={L={x=-3.226,z=-3.339,z1=0.9,y0=0.632,y1=4.557},R={x=3.226,z=-3.339,z1=0.9,y0=0.632,y1=4.557}},exhaust={{-1.124,1.279,8.32},{1.124,1.279,8.32}},dims={front=-8.68,rear=8.62,width=7.2,height=4.9,axle=4.834,rad=1.15,track=2.676},lamps={h={2.34,2.21,-7.96},t={2.05,2.66,8.22}}},
+ illinois_t3={grid={x={-3.637,0.000,3.638},y={0.000,2.469,4.937},z={-8.589,-5.622,-2.655,0.311,3.278,6.245,9.211}},doors={L={x=-3.158,z=-3.458,z1=0.878,y0=0.607,y1=4.548},R={x=3.158,z=-3.458,z1=0.878,y0=0.607,y1=4.548}},exhaust={{-1.114,1.294,8.86},{1.114,1.294,8.86}},dims={front=-8.54,rear=9.16,width=7.17,height=4.89,axle=4.892,rad=1.103,track=2.653},lamps={h={2.19,2.26,-7.86},t={2.40,2.33,8.75}}},
+ murphy_t3={grid={x={-3.562,-0.000,3.562},y={0.000,2.401,4.802},z={-8.404,-5.537,-2.670,0.196,3.063,5.930,8.796}},doors={L={x=-3.043,z=-3.384,z1=0.805,y0=0.586,y1=4.418},R={x=3.042,z=-3.384,z1=0.805,y0=0.586,y1=4.418}},exhaust={{-1.089,1.155,8.45},{1.089,1.155,8.45}},dims={front=-8.35,rear=8.75,width=7.02,height=4.75,axle=4.77,rad=1.066,track=2.592},lamps={h={1.96,2.19,-7.64},t={2.18,2.45,8.21}}},
+ kiri_t3={grid={x={-3.235,-0.001,3.233},y={0.000,2.527,5.054},z={-7.970,-5.270,-2.570,0.130,2.830,5.530,8.230}},doors={L={x=-2.98,z=-3.216,z1=0.729,y0=0.578,y1=4.65},R={x=2.98,z=-3.216,z1=0.729,y0=0.578,y1=4.65}},exhaust={{-1.072,1.042,7.88},{1.072,1.042,7.88}},dims={front=-7.92,rear=8.18,width=6.37,height=5.0,axle=4.582,rad=1.051,track=2.553},lamps={h={1.92,2.22,-7.42},t={2.01,2.44,7.68}}},
+ sialia_t3={grid={x={-2.856,0.001,2.858},y={0.000,2.536,5.071},z={-7.083,-4.550,-2.017,0.517,3.050,5.583,8.117}},doors={L={x=-2.627,z=-3.096,z1=0.603,y0=0.549,y1=4.669},R={x=2.628,z=-3.096,z1=0.603,y0=0.549,y1=4.669}},exhaust={{-0.934,1.215,7.77},{0.934,1.215,7.77}},dims={front=-7.03,rear=8.07,width=5.61,height=5.02,axle=4.395,rad=0.999,track=2.224},lamps={h={1.58,2.28,-6.63},t={2.25,2.39,7.90}}},
+ trinity_t3={grid={x={-3.446,0.006,3.458},y={0.000,2.383,4.766},z={-7.626,-4.960,-2.293,0.374,3.040,5.707,8.374}},doors={L={x=-2.914,z=-3.327,z1=0.569,y0=0.598,y1=4.39},R={x=2.926,z=-3.327,z1=0.569,y0=0.598,y1=4.39}},exhaust={{-1.068,1.021,8.02},{1.068,1.021,8.02}},dims={front=-7.58,rear=8.32,width=6.8,height=4.72,axle=4.74,rad=1.087,track=2.543},lamps={h={2.29,2.04,-6.92},t={2.05,2.98,7.69}}},
+ negot_t3={grid={x={-3.404,0.005,3.414},y={0.000,2.521,5.043},z={-8.563,-5.596,-2.629,0.337,3.304,6.271,9.237}},doors={L={x=-3.168,z=-3.307,z1=1.03,y0=0.609,y1=4.641},R={x=3.171,z=-3.307,z1=1.03,y0=0.609,y1=4.641}},exhaust={{-1.128,1.816,8.573},{1.128,1.816,8.573}},dims={front=-8.51,rear=9.19,width=6.72,height=4.99,axle=4.747,rad=1.108,track=2.686},lamps={h={2.00,2.32,-7.63},t={2.00,2.23,8.43}}},
+ chapman_t3={grid={x={-3.327,-0.001,3.325},y={0.000,2.225,4.451},z={-9.021,-5.971,-2.921,0.129,3.179,6.229,9.279}},doors={L={x=-3.047,z=-3.493,z1=0.966,y0=0.579,y1=4.092},R={x=3.046,z=-3.493,z1=0.966,y0=0.579,y1=4.092}},exhaust={{-1.06,1.733,8.692},{1.06,1.733,8.692}},dims={front=-8.97,rear=9.23,width=6.55,height=4.4,axle=4.861,rad=1.052,track=2.525},lamps={h={2.11,2.09,-7.36},t={1.77,1.86,8.84}}},
+ ace_t3={grid={x={-3.565,0.001,3.566},y={0.000,2.808,5.615},z={-7.836,-5.353,-2.869,-0.386,2.097,4.581,7.064}},doors={L={x=-3.323,z=-3.14,z1=0.486,y0=0.63,y1=5.18},R={x=3.325,z=-3.14,z1=0.486,y0=0.63,y1=5.18}},exhaust={{-1.139,1.127,6.71},{1.139,1.127,6.71}},dims={front=-7.79,rear=7.01,width=7.03,height=5.57,axle=4.63,rad=1.146,track=2.711},lamps={h={2.04,2.65,-7.38},t={2.20,3.14,6.45}}},
+ taxi90_t3={grid={x={-3.625,-0.000,3.625},y={0.000,2.635,5.270},z={-8.720,-5.737,-2.753,0.230,3.213,6.197,9.180}},doors={L={x=-3.147,z=-3.458,z1=0.903,y0=0.6,y1=4.855},R={x=3.147,z=-3.458,z1=0.903,y0=0.6,y1=4.855}},exhaust={{-1.107,1.297,8.83},{1.107,1.297,8.83}},dims={front=-8.67,rear=9.13,width=7.15,height=5.22,axle=4.875,rad=1.09,track=2.635},lamps={h={2.19,2.24,-7.84},t={2.39,2.31,8.72}}},
+ police97_t3={grid={x={-3.595,-0.000,3.595},y={0.000,2.705,5.410},z={-8.521,-5.621,-2.721,0.179,3.079,5.979,8.879}},doors={L={x=-3.072,z=-3.431,z1=0.807,y0=0.586,y1=4.985},R={x=3.072,z=-3.431,z1=0.807,y0=0.586,y1=4.985}},exhaust={{-1.103,1.153,8.53},{1.103,1.153,8.53}},dims={front=-8.47,rear=8.83,width=7.09,height=5.36,axle=4.816,rad=1.065,track=2.626},lamps={h={1.89,2.50,-7.74},t={2.21,2.46,8.27}}},
+ ambul_t3={grid={x={-4.403,-0.002,4.399},y={0.000,4.215,8.430},z={-8.359,-5.242,-2.125,0.991,4.108,7.225,10.341}},doors={L={x=-4.348,z=-4.122,z1=1.458,y0=0.713,y1=7.793},R={x=4.344,z=-4.122,z1=1.458,y0=0.713,y1=7.793}},exhaust={{-1.288,1.828,9.579},{1.288,1.828,9.579}},dims={front=-8.31,rear=10.29,width=8.7,height=8.38,axle=5.808,rad=1.297,track=3.067},lamps={h={2.45,3.32,-8.12},t={2.87,4.26,9.70}}},
+ travel_t3={grid={x={-4.177,-0.004,4.169},y={0.000,3.724,7.447},z={-8.320,-5.270,-2.220,0.830,3.880,6.930,9.980}},doors={L={x=-4.122,z=-3.906,z1=1.554,y0=0.676,y1=6.882},R={x=4.114,z=-3.906,z1=1.554,y0=0.676,y1=6.882}},exhaust={{-1.26,2.354,9.63},{1.26,2.354,9.63}},dims={front=-8.27,rear=9.93,width=8.25,height=7.4,axle=5.504,rad=1.229,track=3.0},lamps={h={2.32,3.15,-7.70},t={2.65,3.08,9.21}}},
+ lct_t3={grid={x={-4.464,0.030,4.524},y={0.000,4.876,9.752},z={-9.912,-6.478,-3.045,0.388,3.822,7.255,10.688}},doors={L={x=-3.685,z=-4.112,z1=2.038,y0=0.666,y1=9.021},R={x=3.71,z=-4.112,z1=2.038,y0=0.666,y1=9.021}},exhaust={{-1.303,1.886,10.292},{1.303,1.886,10.292}},dims={front=-9.86,rear=10.64,width=8.89,height=9.7,axle=5.686,rad=1.211,track=3.102},lamps={h={2.63,2.84,-9.11},t={2.59,2.04,10.19}}},
+}
+-- ===== Car bodies v3: one joint lattice per car; every skinned MeshPart carries its own Bones (children of the
+-- part, the documented way skinned meshes find their joints). A crash moves the joints through a crush field, so
+-- the body itself folds in like plasticine; bumpers, hood and boot lid keep their crumpled shape when they tear
+-- off; doors hang on hinges, swing open when someone gets in or out, sag after a side hit and can be torn away.
+G.V3=G.V3 or {}
+local V3=G.V3
+local turnY=CFrame.Angles(0,math.pi,0)
+local function parse3(n)
+    local cat=n:match("^S(%u)%d+_")
+    if cat then return "shell",cat end
+    local code,c2=n:match("^Q(%u%u)(%u)%d+_")
+    if code then return "panel",c2,code end
+    local side,c3=n:match("^O([LR])(%u)%d+_")
+    if side then return "door",c3,side end
+    local corner,c4=n:match("^W([FR][RL])(%u)_")
+    if corner then return "wheel",c4,corner end
+    local h=n:match("^H(%u)%d+_")
+    if h then return "helm",h end
+    return nil
+end
+function G.trafficReady()
+    local shelf=game and game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    return shelf~=nil and shelf:GetAttribute("Ready")==true
+end
+function G.kit3(name)
+    if KITS[name]~=nil then return KITS[name] or nil end
+    local meta=V3[name]
+    if not meta or not game then return nil end
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local m=shelf and shelf:FindFirstChild(name)
+    if not m then return nil end
+    local ref
+    for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end
+    end
+    if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
+    local k=.2/ref.Size.X
+    local inv=ref.CFrame:Inverse()
+    local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
+    for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("MeshPart") and p~=ref then
+            local kind,cat,extra=parse3(p.Name)
+            if kind then
+                local rel=inv*p.CFrame
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind}
+                if kind=="wheel" then table.insert(kit.wheels[extra],e)
+                else
+                    if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
+                    local n=0
+                    for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then n=n+1 end end
+                    kit.bones=kit.bones+n kit.skinned=kit.skinned+1
+                    if n>0 then kit.boned=kit.boned+1 end
+                    table.insert(kit.body,e)
+                end
+            end
+        end
+    end
+    if #kit.body<4 or #kit.wheels.FR==0 then KITS[name]=false return nil end
+    -- A resized skinned mesh would not line up with its bones: keep such a body rigid instead.
+    kit.rigid=false
+    kit.badScale=math.abs(k-1)>.03
+    kit.grid=meta.grid
+    print("[NYD] kit3",name,"scale",string.format("%.3f",k),"parts",#kit.body,"bones",kit.bones,"boned parts",kit.boned.."/"..kit.skinned)
+    G.skinReport=string.format("%s %d/%d",name,kit.boned,kit.skinned)
+    KITS[name]=kit
+    return kit
+end
+-- Joint lattice helpers -------------------------------------------------------------------------------------------
+local function cellSize(grid)
+    local function step(a) return #a>1 and math.abs(a[2]-a[1]) or 1 end
+    return Vector3.new(step(grid.x),step(grid.y),step(grid.z))
+end
+-- Bones of one placed skinned part: the imported ones (named J<ix><iy><iz>), pruned to the joints its vertices can
+-- use; if the import carried none, they are made here at the lattice positions.
+local function partBones(p,e,origin,grid,cell,k)
+    local list={}
+    -- The part was resized by k from its imported size; Roblox scales the mesh but not its Bones, so move them too.
+    if k and math.abs(k-1)>.001 then
+        for _,d in ipairs(p:GetDescendants()) do
+            if d:IsA("Bone") then d.CFrame=CFrame.new(d.CFrame.Position*k)*d.CFrame.Rotation end
+        end
+    end
+    local c=e.cf.Position
+    local half=e.size/2+cell*1.02+Vector3.new(.05,.05,.05)
+    local function inside(r)
+        local d=r-c
+        return math.abs(d.X)<=half.X and math.abs(d.Y)<=half.Y and math.abs(d.Z)<=half.Z
+    end
+    local found=false
+    for _,d in ipairs(p:GetDescendants()) do
+        if d:IsA("Bone") then
+            local a,b,z=d.Name:match("^J(%d%d)(%d%d)(%d%d)")
+            if a then
+                found=true
+                local r=origin:PointToObjectSpace(d.WorldPosition)
+                if inside(r) and #d:GetChildren()==0 then
+                    list[#list+1]={bone=d,ix=tonumber(a)+1,iy=tonumber(b)+1,iz=tonumber(z)+1}
+                else
+                    if #d:GetChildren()==0 then d:Destroy() end
+                end
+            end
+        end
+    end
+    if not found then
+        for ix,x in ipairs(grid.x) do for iy,y in ipairs(grid.y) do for iz,z in ipairs(grid.z) do
+            local r=Vector3.new(x,y,z)
+            if inside(r) then
+                local b=Instance.new("Bone")
+                b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
+                b.CFrame=e.cf:Inverse()*CFrame.new(r)
+                b.Parent=p
+                list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
+            end
+        end end end
+    end
+    return list
+end
+-- Crush field on the lattice: each dent pushes joints along its direction with a soft fall-off sideways and into the
+-- car; creases fold the sheet; the roof can sag; the cabin keeps its shape. Returns per-joint {d=move, w=turn}.
+function G.crushField(meta,dents,roof)
+    local gx,gy,gz=meta.grid.x,meta.grid.y,meta.grid.z
+    local W,H=meta.dims.width/2,meta.dims.height
+    local exp,sin,clamp,abs,max=math.exp,math.sin,math.clamp,math.abs,math.max
+    local Dx,Dy,Dz={},{},{}
+    local nx,ny,nz=#gx,#gy,#gz
+    local function idx(i,j,k) return ((i-1)*ny+(j-1))*nz+k end
+    for i=1,nx do local x=gx[i] for j=1,ny do local y=gy[j] for k=1,nz do local z=gz[k]
+        local dx,dy,dz=0,0,0
+        for _,t in ipairs(dents) do
+            local qx,qy,qz=x-t.p.X,y-t.p.Y,z-t.p.Z
+            local along=qx*t.n.X+qy*t.n.Y+qz*t.n.Z
+            if along>-1 then
+                local lat2=qx*qx+qy*qy+qz*qz-along*along
+                local w=exp(-lat2/(t.r*t.r))*exp(-max(along,0)/(t.r*.9+t.depth*.5))
+                if w>.002 then
+                    local s=t.depth*w
+                    dx=dx+t.n.X*s dy=dy+t.n.Y*s dz=dz+t.n.Z*s
+                    -- sheet metal folds: ridges across the push direction, strongest in the upper half (bonnet, boot, roof)
+                    dy=dy+sin(along*2.3+x*1.7)*s*.2*clamp((y-.4)/1.5,0,1)
+                    dx=dx+sin(along*1.9+z*1.3)*s*.07
+                end
+            end
+        end
+        if roof>0 then
+            local top=clamp((y-H*.62)/(H*.38),0,1)
+            dy=dy-roof*1.7*top*(1-.25*abs(x)/W)
+        end
+        local m=math.sqrt(dx*dx+dy*dy+dz*dz)
+        local lim=(abs(z)<2.4 and y<H*.7) and 1.15 or 4
+        if m>lim then local s=lim/m dx,dy,dz=dx*s,dy*s,dz*s end
+        if y+dy<.12 then dy=.12-y end
+        local n=idx(i,j,k) Dx[n],Dy[n],Dz[n]=dx,dy,dz
+    end end end
+    local out={}
+    local function grad(D,i,j,k,axis)
+        local a,b,h
+        if axis==1 then
+            local i0,i1=math.max(1,i-1),math.min(nx,i+1) a,b,h=D[idx(i0,j,k)],D[idx(i1,j,k)],gx[i1]-gx[i0]
+        elseif axis==2 then
+            local j0,j1=math.max(1,j-1),math.min(ny,j+1) a,b,h=D[idx(i,j0,k)],D[idx(i,j1,k)],gy[j1]-gy[j0]
+        else
+            local k0,k1=math.max(1,k-1),math.min(nz,k+1) a,b,h=D[idx(i,j,k0)],D[idx(i,j,k1)],gz[k1]-gz[k0]
+        end
+        if math.abs(h)<1e-6 then return 0 end
+        return (b-a)/h
+    end
+    for i=1,nx do out[i]={} for j=1,ny do out[i][j]={} for k=1,nz do
+        local n=idx(i,j,k)
+        local wx=.5*(grad(Dz,i,j,k,2)-grad(Dy,i,j,k,3))
+        local wy=.5*(grad(Dx,i,j,k,3)-grad(Dz,i,j,k,1))
+        local wz=.5*(grad(Dy,i,j,k,1)-grad(Dx,i,j,k,2))
+        local w=Vector3.new(wx,wy,wz)
+        if w.Magnitude>.55 then w=w.Unit*.55 end
+        out[i][j][k]={d=Vector3.new(Dx[n],Dy[n],Dz[n]),w=w}
+    end end end
+    return out
+end
+-- A hit from the physics (Dynamics v.hit) as a dent: where it landed, which way it pushed, how deep and how wide.
+function G.dentFromHit(meta,h)
+    local W,H,front,rear=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
+    local power=h.power or 40
+    local pole=h.kind=="pole"
+    local depth=math.clamp((power-6)/34,0,3.2)*(pole and 1.25 or 1)
+    local r=pole and 1.5 or math.clamp(2.3+power/70,2.3,4.4)
+    local x,f=h.x or 0,h.f or 1
+    if #meta.grid.x>3 then
+        -- R49: a player's lattice is twice as fine as a street car's, so the same dent looked like a scratch on it. Wider
+        -- and deeper: the whole corner folds in, as on the cars it hits.
+        depth=math.min(depth*1.45,4.2) r=pole and 2.1 or r*1.42
+    else depth=math.min(depth*1.2,3.8) r=r*1.35 end
+    if h.side then
+        local s=x<0 and -1 or 1
+        return {p=Vector3.new(s*W,H*.42,f*(rear-front)*.5),n=Vector3.new(-s,0,0),depth=depth*.8,r=r}
+    elseif f>0 then
+        return {p=Vector3.new(x*W*.85,H*.38,front),n=Vector3.new(-x*.25,0,1).Unit,depth=depth,r=r}
+    else
+        return {p=Vector3.new(x*W*.85,H*.38,rear),n=Vector3.new(-x*.25,0,-1).Unit,depth=depth,r=r}
+    end
+end
+local function bend(list,frame,F)
+    for _,b in ipairs(list) do
+        local row=F[b.ix] and F[b.ix][b.iy] and F[b.ix][b.iy][b.iz]
+        if row and b.bone.Parent then
+            local W=b.bone.WorldCFrame
+            local dw=frame:VectorToWorldSpace(row.d)
+            local ww=frame:VectorToWorldSpace(row.w)
+            local ang=ww.Magnitude
+            local rot=ang>1e-4 and CFrame.fromAxisAngle(ww/ang,ang) or CFrame.identity
+            b.bone.Transform=W:Inverse()*(CFrame.new(W.Position+dw)*rot*W.Rotation)
+        end
+    end
+end
+local function unbend(list)
+    for _,b in ipairs(list) do if b.bone.Parent then b.bone.Transform=CFrame.identity end end
+end
+G.bendBones,G.unbendBones=bend,unbend
+-- Lamps: headlights glow at night (and stay lit glass by day), tail lights dim red, bright when braking.
+-- R49: categories L (head lamp unit), J (clear front lens), R (tail lamp unit), V (red rear lens), A (indicator).
+-- A lit lamp drops its texture first: Neon shows the texture, and a dark reflector texture "glowed" black.
+local function lampSkin(p,keep)
+    local tid=p:GetAttribute("LampTex")
+    if tid==nil then
+        local ok,t=pcall(function() return p.TextureID end)
+        tid=ok and t or "" p:SetAttribute("LampTex",tid)
+    end
+    if tid=="" then return false end
+    pcall(function() p.TextureID=keep and tid or "" end)
+    return keep
+end
+function G.lamp(p,cat,on,brake)
+    p.MaterialVariant=""
+    local Mt=Enum.Material
+    if cat=="L" or cat=="J" then
+        local tex=lampSkin(p,not on)
+        if on then p.Material=Mt.Neon p.Color=Color3.fromRGB(255,250,238) p.Transparency=cat=="J" and .16 or 0 p.Reflectance=0
+        elseif cat=="J" then p.Material=Mt.Glass p.Color=Color3.fromRGB(228,234,242) p.Transparency=.5 p.Reflectance=.3
+        elseif tex then p.Material=Mt.SmoothPlastic p.Color=Color3.new(1,1,1) p.Transparency=0 p.Reflectance=.18
+        else p.Material=Mt.Glass p.Color=Color3.fromRGB(236,240,246) p.Transparency=0 p.Reflectance=.4 end
+    elseif cat=="R" or cat=="V" then
+        local lit=on or brake
+        local tex=lampSkin(p,not lit)
+        if lit then
+            p.Material=Mt.Neon p.Reflectance=0 p.Transparency=(cat=="V" and not brake) and .12 or 0
+            p.Color=brake and Color3.fromRGB(255,34,38) or Color3.fromRGB(176,12,18)
+        elseif cat=="V" then p.Material=Mt.Glass p.Color=Color3.fromRGB(150,12,18) p.Transparency=.18 p.Reflectance=.22
+        elseif tex then p.Material=Mt.SmoothPlastic p.Color=Color3.new(1,1,1) p.Transparency=0 p.Reflectance=.18
+        else p.Material=Mt.SmoothPlastic p.Color=Color3.fromRGB(170,16,24) p.Transparency=0 p.Reflectance=.25 end
+    elseif cat=="A" then
+        local tex=lampSkin(p,not on)
+        p.Material=on and Mt.Neon or Mt.SmoothPlastic
+        p.Color=(tex and not on) and Color3.new(1,1,1) or Color3.fromRGB(255,150,40)
+    end
+end
+G.LAMP={L=true,J=true,R=true,V=true,A=true}
+-- Glow sprites in front of the lamps (one per corner): this is what reads as "lights on" from down the street.
+function G.lampGlow(root,meta)
+    local L=meta and meta.lamps
+    if not L or not root then return nil end
+    local out={head={},tail={}}
+    local function sprite(at,color,size,list)
+        local a=Instance.new("Attachment") a.Name="LampGlow" a.Position=at a.Parent=root
+        local gui=Instance.new("BillboardGui")
+        gui.Size=UDim2.fromScale(size,size) gui.LightInfluence=0 gui.MaxDistance=420 gui.Enabled=false gui.Adornee=a
+        local img=Instance.new("ImageLabel")
+        img.BackgroundTransparency=1 img.Size=UDim2.fromScale(1,1) img.Image="rbxassetid://112338912329081" img.ImageColor3=color
+        img.ImageTransparency=.12 img.Parent=gui gui.Parent=a
+        list[#list+1]={gui=gui,img=img,a=a}
+    end
+    for _,q in ipairs({-1,1}) do
+        sprite(Vector3.new(q*L.h[1],L.h[2],L.h[3]-.28),Color3.fromRGB(255,246,226),4.6,out.head)
+        sprite(Vector3.new(q*L.t[1],L.t[2],L.t[3]+.22),Color3.fromRGB(255,40,36),2.8,out.tail)
+    end
+    return out
+end
+function G.setGlow(glow,on,brake,brokenL,brokenR)
+    if not glow then return end
+    for i,s in ipairs(glow.head) do s.gui.Enabled=on and not (i==1 and brokenL or i==2 and brokenR) end
+    for _,s in ipairs(glow.tail) do
+        s.gui.Enabled=on or brake and G.lightsOn==true -- R55: halos only after dark, by day the lit lens is enough
+        s.gui.Size=UDim2.fromScale(brake and 4 or 2.4,brake and 4 or 2.4) s.img.ImageTransparency=brake and .05 or .35
+    end
+end
+-- Invisible hull for people on foot: lower body and cabin of a parked car.
+function G.hull(frame,meta,parent)
+    local d=meta.dims
+    local out={}
+    for i,s in ipairs({{d.width*.9,d.height*.5,(d.rear-d.front)*.97,d.height*.3},{d.width*.72,d.height*.42,(d.rear-d.front)*.48,d.height*.72}}) do
+        local p=Instance.new("Part")
+        p.Name="CarHull" p.Anchored=true p.CanTouch=false p.Transparency=1 p.CastShadow=false p.Size=Vector3.new(s[1],s[2],s[3])
+        p.CFrame=frame*CFrame.new(0,s[4],(d.front+d.rear)/2+(i==2 and .6 or 0)) p.Parent=parent
+        out[i]=p
+    end
+    return out
+end
+local function dress3(p,e,paint)
+    dress(p,e,paint)
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    if e.cat=="I" then p.Reflectance=0 p.CastShadow=false end
+    if e.cat=="X" then p.Color=G.color(e.color) end
+    if e.cat=="N" then
+        -- inner side of painted panels: the same colour in its own shadow
+        p.Color=(typeof(paint)=="Color3" and paint or G.color(paint)):Lerp(Color3.new(0,0,0),.45)
+        p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 p.CastShadow=false
+    elseif e.cat=="E" then
+        -- engine bay and running gear
+        p.Color=G.color(e.color) p.Material=Enum.Material.Metal p.MaterialVariant="" p.Reflectance=.06 p.CastShadow=false
+    elseif e.cat=="U" then
+        p.Color=G.color(e.color) p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 p.CastShadow=false
+    end
+    textured(p,e)
+    if G.LAMP[e.cat] then G.lamp(p,e.cat,G.lightsOn==true and e.cat~="A",false) end
+end
+function G.importSkin3(rig,s,color,kit)
+    local origin=rig.body.PrimaryPart.CFrame
+    local meta=kit.meta
+    local cell=cellSize(meta.grid)
+    local skin={alive=true,fields={},broken={},glass={},inside=false,status="SKIN3",model=s.series.." / "..kit.name,
+        loaded=0,total=#kit.body,pbr=0,hi=0,lod=0,v3=true,meta=meta,dents={},roof=0,torn={},doors={L={},R={}},bones={},
+        heads={},tails={},open={L=0,R=0},hang={L=0,R=0}}
+    skin.parts={}
+    rig.kitParts={}
+    local nb=0
+    for _,e in ipairs(kit.body) do
+        local p=e.part:Clone()
+        dress3(p,e,color)
+        p.CFrame=origin*e.cf
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
+        local list=rigid and {} or partBones(p,e,origin,meta.grid,cell,kit.scale)
+        if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
+        nb=nb+#list
+        p.Parent=rig.body
+        local rec={part=p,e=e,cf=e.cf,size=e.size,bones=list}
+        if e.cat=="G" then table.insert(skin.glass,p) end
+        if e.cat=="R" or e.cat=="V" then table.insert(rig.brakes,p) table.insert(skin.tails,rec) end
+        if e.cat=="L" or e.cat=="J" then table.insert(skin.heads,rec) end
+        if e.kind=="door" then table.insert(skin.doors[e.side],rec) end
+        if e.kind=="helm" then skin.helm=skin.helm or {} table.insert(skin.helm,rec) end
+        table.insert(skin.parts,rec)
+        for _,b in ipairs(list) do table.insert(skin.bones,b) end
+        rig.kitParts[p]=true
+        skin.loaded=skin.loaded+1
+    end
+    skin.hi=skin.loaded skin.paint=color
+    skin.front=meta.dims.front
+    -- where the real headlamps sit (front-most lamp lens on each side)
+    skin.headPos={}
+    if meta.lamps then
+        local h=meta.lamps.h
+        skin.headPos.L=Vector3.new(-h[1],h[2],h[3]) skin.headPos.R=Vector3.new(h[1],h[2],h[3])
+    end
+    for _,k in ipairs(skin.parts) do
+        local c=k.cf.Position
+        if not meta.lamps and k.e.cat=="L" and c.Z<0 then
+            local side=c.X<0 and "L" or "R"
+            local cur=skin.headPos[side]
+            local at=Vector3.new(c.X,c.Y,c.Z-k.size.Z/2)
+            if not cur or at.Z<cur.Z then skin.headPos[side]=at end
+        end
+    end
+    skin.status=string.format("SKIN3 %d", nb)
+    G.skinBones=nb
+    -- R44 damage state (read by the damage list in the HUD) and panel extents for hanging/popped panels
+    skin.dmg={glass={},airbag=false,steam=0,hangP={},scratched=0}
+    skin.panelBox={}
+    for _,k in ipairs(skin.parts) do
+        local code=k.e.panel
+        if code then
+            local c,h=k.cf.Position,k.size*.5
+            local b=skin.panelBox[code]
+            if not b then b={lo=c-h,hi=c+h,list={}} skin.panelBox[code]=b end
+            b.lo=Vector3.new(math.min(b.lo.X,c.X-h.X),math.min(b.lo.Y,c.Y-h.Y),math.min(b.lo.Z,c.Z-h.Z))
+            b.hi=Vector3.new(math.max(b.hi.X,c.X+h.X),math.max(b.hi.Y,c.Y+h.Y),math.max(b.hi.Z,c.Z+h.Z))
+            table.insert(b.list,k)
+        end
+    end
+    function skin:camera(inside)
+        self.inside=inside
+        for _,g in ipairs(self.glass) do if g.Parent then g.LocalTransparencyModifier=inside and 1 or 0 end end
+    end
+    -- Doors -----------------------------------------------------------------------------------------------------
+    function skin:poseDoor(side)
+        local h=meta.doors and meta.doors[side]
+        if not h or not rig.body.PrimaryPart then return end
+        local a=math.max(self.open[side],self.hang[side])
+        local ang=side=="L" and -a or a
+        local hinge=CFrame.new(h.x,0,h.z)
+        local frame=rig.body.PrimaryPart.CFrame
+        local sag=CFrame.Angles(0,0,(side=="L" and 1 or -1)*self.hang[side]*.12)
+        for _,k in ipairs(self.doors[side]) do
+            if k.part.Parent==rig.body then
+                k.part.CFrame=frame*hinge*CFrame.Angles(0,ang,0)*sag*hinge:Inverse()*k.cf
+            end
+        end
+    end
+    -- Swing the driver's door open and shut again (getting in or out).
+    function skin:swingDoor(side)
+        side=side or "L"
+        if not meta.doors or not meta.doors[side] or self.swinging then return end
+        self.swinging=true
+        task.spawn(function()
+            local function go(from,to,t)
+                local t0=os.clock()
+                while self.alive do
+                    local u=math.clamp((os.clock()-t0)/t,0,1)
+                    u=u*u*(3-2*u)
+                    self.open[side]=from+(to-from)*u
+                    self:poseDoor(side)
+                    if u>=1 then break end
+                    task.wait()
+                end
+            end
+            go(0,1.05,.32) task.wait(.75) go(1.05,0,.38)
+            self.swinging=false
+        end)
+    end
+    -- Hanging and popped panels (R44): before a panel tears away it hangs on its mounts. The bonnet pops open on its
+    -- rear hinge, the boot lid on its front edge, a bumper drops at the struck end and pulls forward.
+    function skin:hangPanels(v,frame)
+        local hit=v.hit
+        local function pose(code,amount,rot)
+            local b=self.panelBox[code]
+            if not b or self.torn[code] then return end
+            amount=math.max(amount,self.dmg.hangP[code] or 0)
+            if amount<=.01 then return end
+            self.dmg.hangP[code]=amount
+            local pivot,turn
+            if code=="HD" then pivot=Vector3.new(0,b.hi.Y,b.hi.Z) turn=CFrame.Angles(amount*.62,0,0)
+            elseif code=="TK" then pivot=Vector3.new(0,b.hi.Y,b.lo.Z) turn=CFrame.Angles(-amount*.55,0,0)
+            else
+                self.dmg.hangSide=self.dmg.hangSide or {}
+                local left=self.dmg.hangSide[code]
+                if left==nil then left=(hit and hit.x or 0)<0 self.dmg.hangSide[code]=left end
+                local ex=left and b.hi.X or b.lo.X
+                pivot=Vector3.new(ex,(b.lo.Y+b.hi.Y)/2,code=="BF" and b.lo.Z or b.hi.Z)
+                turn=CFrame.new(0,0,(code=="BF" and -1 or 1)*amount*.22)*CFrame.Angles(0,(left and -1 or 1)*amount*.05,(left and 1 or -1)*amount*.17)
+            end
+            local P=CFrame.new(pivot)
+            for _,k in ipairs(b.list) do
+                if not k.gone and k.part.Parent then k.part.CFrame=frame*P*turn*P:Inverse()*k.cf end
+            end
+        end
+        local f,r=v.front or 0,v.rear or 0
+        pose("HD",math.clamp((f-.3)/.3,0,1))
+        pose("BF",math.clamp((f-.16)/.24,0,1))
+        pose("TK",math.clamp((r-.3)/.3,0,1))
+        pose("BR",math.clamp((r-.16)/.24,0,1))
+    end
+    -- Scratches: painted parts near the dent get a scrape overlay (the paint colour shows through it).
+    function skin:scars(v,frame)
+        local hit=v.hit
+        if not hit or not G.SCRATCH or (hit.power or 0)<22 or self.scarSerial==v.serial then return end
+        self.scarSerial=v.serial
+        local d=self.lastDent
+        if not d then return end
+        for _,k in ipairs(self.parts) do
+            -- panels and doors only: a shell piece spans the whole car and would be scuffed end to end
+            if k.e.cat=="P" and k.e.kind~="shell" and not k.scarred and k.part.Parent and not k.gone then
+                local c,h=k.cf.Position,k.size*.5
+                local q=Vector3.new(math.clamp(d.p.X,c.X-h.X,c.X+h.X),math.clamp(d.p.Y,c.Y-h.Y,c.Y+h.Y),math.clamp(d.p.Z,c.Z-h.Z,c.Z+h.Z))
+                if (q-d.p).Magnitude<d.r*.8 then
+                    k.scarred=true self.dmg.scratched=self.dmg.scratched+1
+                    G.damageOverlay(k.part,k.cf,-d.n,G.SCRATCH,true)
+                end
+            end
+        end
+    end
+    -- Radiator leak: steam from the nose, heavier as the radiator goes.
+    function skin:steam(v)
+        local leak=v.radiator or 0
+        if leak<.3 or G.effects==false then return end
+        self.dmg.steam=leak
+        if not self.steamFx then
+            local root=rig.body.PrimaryPart
+            if not root then return end
+            local a=Instance.new("Attachment")
+            a.Name="Radiator steam"
+            a.Position=Vector3.new(0,meta.dims.rad*1.7,meta.dims.front+1.25)
+            a.Parent=root
+            local e=Instance.new("ParticleEmitter")
+            e.Texture="rbxasset://textures/particles/smoke_main.dds"
+            e.Color=ColorSequence.new(Color3.fromRGB(236,240,244))
+            e.LightEmission=.15
+            e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(.4,.62),NumberSequenceKeypoint.new(1,1)})
+            e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,5.5)})
+            e.Lifetime=NumberRange.new(1.1,2.3)
+            e.Speed=NumberRange.new(3,7)
+            e.SpreadAngle=Vector2.new(28,28)
+            e.EmissionDirection=Enum.NormalId.Top
+            e.Acceleration=Vector3.new(0,2.5,0)
+            e.Drag=1.2
+            e.Parent=a
+            self.steamFx=e
+        end
+        self.steamFx.Rate=math.floor((6+18*leak)*math.clamp((G.quality or 3)/3,.4,1.3))
+    end
+    -- Airbags: a hard frontal hit fires the driver's (in the steering wheel) and the passenger's (in the dash).
+    function skin:airbags(v,frame)
+        local hit=v.hit
+        if self.dmg.airbag or not hit or hit.side or (hit.f or 1)<=0 then return end
+        if (hit.power or 0)<64 or (v.front or 0)<.3 then return end
+        self.dmg.airbag=true
+        local root=rig.body
+        local wheel=rig.steerCF or CFrame.new(-1.2,meta.dims.height*.55,(meta.doors and meta.doors.L and meta.doors.L.z or -2)+.9)
+        local st=meta.steer
+        if st then
+            -- the real wheel: the bag comes out of its hub towards the driver
+            local c,n=Vector3.new(st.c[1],st.c[2],st.c[3]),Vector3.new(st.n[1],st.n[2],st.n[3])
+            wheel=CFrame.lookAt(c,c-n)*CFrame.new(0,0,-.08)
+        end
+        local spots={wheel*CFrame.new(0,0,.55),CFrame.new(-wheel.Position.X,wheel.Position.Y+.2,wheel.Position.Z-.2)}
+        for i,cf in ipairs(spots) do
+            local bag=Instance.new("Part")
+            bag.Name="Airbag" bag.Anchored=true bag.CanCollide=false bag.CanQuery=false bag.CanTouch=false bag.CastShadow=false
+            bag.Material=Enum.Material.Fabric bag.Color=Color3.fromRGB(238,236,230)
+            local full=i==1 and Vector3.new(1.7,1.5,1.05) or Vector3.new(2.2,1.6,1.3)
+            bag.Size=full*.15
+            local mesh=Instance.new("SpecialMesh") mesh.MeshType=Enum.MeshType.Sphere mesh.Parent=bag
+            bag.CFrame=frame*cf
+            bag.Parent=root
+            pcall(function()
+                local TS=game:GetService("TweenService")
+                local t=TS:Create(bag,TweenInfo.new(.07,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=full})
+                t:Play()
+                task.delay(2.6,function()
+                    if bag.Parent then TS:Create(bag,TweenInfo.new(1.4),{Size=full*Vector3.new(.85,.6,.45)}):Play() end
+                end)
+                -- a spent bag hangs limp, then is out of the way of the cockpit camera
+                task.delay(7,function() if bag.Parent then bag:Destroy() end end)
+            end)
+        end
+    end
+    -- Crash ------------------------------------------------------------------------------------------------------
+    function skin:apply(v,D)
+        self.struck=true
+        local frame=rig.body.PrimaryPart.CFrame
+        if v.hit and self.lastHit~=v.serial then
+            self.lastHit=v.serial
+            local dent=G.dentFromHit(meta,v.hit)
+            self.lastDent=dent
+            table.insert(self.dents,dent)
+            if #self.dents>10 then
+                table.sort(self.dents,function(a,b) return a.depth>b.depth end)
+                table.remove(self.dents)
+            end
+        end
+        if v.inverted or v.tumble then self.roof=math.max(self.roof,v.inverted and .85 or .45) end
+        local F=G.crushField(meta,self.dents,self.roof)
+        if #self.bones>0 then bend(self.bones,frame,F) end
+        local moved=#self.bones
+        local cracks={v.front,v.damage[3],v.damage[4],v.rear}
+        local heading=frame.LookVector
+        local velocity=heading*(v.speed or 0)
+        local power=math.clamp((v.hit and v.hit.force or .4),0,1.5)
+        local shattered=false
+        self:hangPanels(v,frame)
+        self:scars(v,frame)
+        for _,k in ipairs(self.parts) do
+            local p=k.part
+            if p.Parent and not k.gone then
+                local c=k.cf.Position
+                if k.e.cat=="G" then
+                    local mid=math.abs(c.X)<meta.dims.width*.14
+                    local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
+                    local limit=zone==1 and .7 or .5
+                    if cracks[zone]>limit and p.Transparency<1 then
+                        p.Transparency=1 shattered=true
+                        self.dmg.glass[zone]=2
+                        G.shards(frame,c,Vector3.new(0,.4,c.Z<0 and -1 or 1),velocity,self.paint,.6,true)
+                    elseif cracks[zone]>limit*.42 and not k.cracked and p.Transparency<1 then
+                        -- cracked first (spider web over the pane), shattered only by a heavier hit
+                        k.cracked=true
+                        self.dmg.glass[zone]=math.max(self.dmg.glass[zone] or 0,1)
+                        G.damageOverlay(p,k.cf,G.GLASS_DIR[zone],(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false)
+                    end
+                elseif k.e.panel then
+                    local rule=TEAR[k.e.panel]
+                    if rule and channel(v,rule[1])>rule[2] then
+                        k.gone=true
+                        local out=frame:VectorToWorldSpace(Vector3.new(c.X,0,c.Z))
+                        out=out.Magnitude>.1 and out.Unit or heading
+                        local lift=k.e.panel=="HD" and Vector3.new(0,18,0) or Vector3.new(0,7,0)
+                        fling(p,frame,velocity*.6,out*(10+power*22)+lift,20)
+                        if not self.torn[k.e.panel] then
+                            self.torn[k.e.panel]=true
+                            G.shards(frame,c,Vector3.new(c.X>0 and 1 or c.X<0 and -1 or 0,.3,c.Z<0 and -1 or 1),velocity,self.paint,power,false)
+                        end
+                    end
+                end
+            end
+        end
+        -- Doors: a side hit springs the door on its hinge; a heavy one tears it away.
+        for idx,side in ipairs({"L","R"}) do
+            local dmg=v.damage[side=="L" and 3 or 4] or 0
+            if #self.doors[side]>0 and not self.torn["D"..side] then
+                if dmg>.88 and (v.hit and v.hit.side and (v.hit.power or 0)>95) then
+                    self.torn["D"..side]=true
+                    local h=meta.doors[side]
+                    for _,k in ipairs(self.doors[side]) do
+                        k.gone=true
+                        if k.e.cat=="P" then
+                            fling(k.part,frame,velocity*.5,frame:VectorToWorldSpace(Vector3.new(side=="L" and -1 or 1,.35,.2))*(16+power*20),20)
+                        elseif k.e.cat=="G" then
+                            G.shards(frame,k.cf.Position,Vector3.new(side=="L" and -1 or 1,.3,0),velocity,self.paint,.5,true)
+                            k.part:Destroy()
+                        else k.part:Destroy() end
+                    end
+                elseif dmg>.55 then
+                    self.hang[side]=math.max(self.hang[side],math.clamp((dmg-.55)*1.4,.12,.48))
+                    self:poseDoor(side)
+                end
+            end
+        end
+        self:steam(v)
+        self:airbags(v,frame)
+        if v.hit and self.burst~=v.serial then
+            self.burst=v.serial
+            local h=v.hit
+            local at=h.side and Vector3.new((h.x or 0)<0 and -3.2 or 3.2,2,0) or Vector3.new((h.x or 0)*2.5,1.8,(h.f or 1)>0 and self.front+.5 or -self.front-.5)
+            local normal=h.side and Vector3.new(at.X>0 and 1 or -1,.35,0) or Vector3.new(0,.35,at.Z<0 and -1 or 1)
+            G.shards(frame,at,normal,velocity,self.paint,power,shattered)
+        end
+        return moved
+    end
+    function skin:lights(on,brake)
+        for _,k in ipairs(self.heads) do if k.part.Parent and not k.gone then G.lamp(k.part,k.e.cat,on,false) end end
+        for _,k in ipairs(self.tails) do if k.part.Parent and not k.gone then G.lamp(k.part,k.e.cat,on,brake) end end
+    end
+    function skin:release() self.alive=false end
+    function skin:polish() self.lod=0 end
+    return skin
+end
+-- Traffic body from a v3 kit: real size (skinned parts cannot be rescaled), a driver at the wheel, bones ready
+-- for dents. G.trafficCrush bends it from the six damage channels; G.trafficReset straightens it again.
+G.trafficSkins=G.trafficSkins or setmetatable({},{__mode="k"})
+function G.trafficModel3(name,paint,driver)
+    local kit=G.kit3(name)
+    if not kit then return nil end
+    local m=G.root(nil,"Traffic")
+    m:SetAttribute("Kit",name)
+    local color=G.color(paint)
+    local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
+    local cell=cellSize(kit.meta.grid)
+    local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
+    for _,e in ipairs(kit.body) do
+        if G.slice then G.slice() end -- background builder only: gives the frame back every 2 ms
+        local p=e.part:Clone()
+        dress3(p,e,color)
+        p.CFrame=origin*e.cf
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
+        local list=rigid and {} or partBones(p,e,origin,kit.meta.grid,cell,kit.scale)
+        if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
+        for _,b in ipairs(list) do table.insert(rec.bones,b) end
+        p.CastShadow=e.cat=="P" or e.cat=="K" or e.cat=="X"
+        if e.panel then p:SetAttribute("Panel",e.panel) end
+        if e.cat=="G" then p:SetAttribute("Glass",true) end
+        if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
+        if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
+        if e.cat=="G" then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
+        p.CanQuery=true
+        p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
+        p.Parent=m
+    end
+    for corner,list in pairs(kit.wheels) do
+        for _,e in ipairs(list) do
+            local p=e.part:Clone()
+            dress(p,e,Color3.new(1,1,1))
+            p.CFrame=origin*e.cf
+            p.CanQuery=true p.CanCollide=false
+            p.Parent=m
+        end
+    end
+    if driver~=false then
+        local d=kit.meta.doors and kit.meta.doors.L
+        local x=d and (d.x*.45) or -1.3
+        local z=d and (d.z+(d.z1-d.z)*.62) or .85
+        local y=kit.meta.dims.rad*1.2
+        local skins={Color3.fromRGB(240,200,165),Color3.fromRGB(198,140,100),Color3.fromRGB(120,82,58),Color3.fromRGB(226,180,140)}
+        local shirts={Color3.fromRGB(40,60,110),Color3.fromRGB(150,40,40),Color3.fromRGB(230,230,226),Color3.fromRGB(40,40,44),Color3.fromRGB(70,110,70)}
+        local skinC=skins[math.random(#skins)]
+        local shirt=shirts[math.random(#shirts)]
+        local function body(nm,size,cf,col,shape)
+            local b=Instance.new("Part")
+            b.Name=nm b.Size=size b.CFrame=origin*cf b.Color=col
+            b.Material=Enum.Material.SmoothPlastic b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
+            b.Anchored=true
+            if shape then b.Shape=shape end
+            b.Parent=m
+        end
+        body("DriverTorso",Vector3.new(1.5,1.6,.9),CFrame.new(x,y+.95,z),shirt)
+        body("DriverHead",Vector3.new(.95,.95,.95),CFrame.new(x,y+2.15,z-.05),skinC,Enum.PartType.Ball)
+        body("DriverHair",Vector3.new(1,.45,1),CFrame.new(x,y+2.52,z+.01),Color3.fromRGB(30,24,20))
+        for _,ax in ipairs({x-.65,x+.65}) do body("DriverArm",Vector3.new(.38,.38,1.3),CFrame.new(ax,y+1.35,z-.8)*CFrame.Angles(.35,0,0),shirt) end
+    end
+    G.trafficSkins[m]=rec
+    return m
+end
+function G.trafficCrush(obj,d,hit)
+    local rec=G.trafficSkins[obj]
+    if not rec then return false end
+    if hit then
+        table.insert(rec.dents,G.dentFromHit(rec.meta,hit))
+        if #rec.dents>6 then table.remove(rec.dents,1) end
+    end
+    local F=G.crushField(rec.meta,rec.dents,0)
+    bend(rec.bones,obj:GetPivot(),F)
+    -- street glass: cracks first, then gone (R44)
+    if d then
+        local zones={math.max(d[1] or 0,d[2] or 0),d[3] or 0,d[4] or 0,math.max(d[5] or 0,d[6] or 0)}
+        for _,g in ipairs(rec.glass) do
+            local c=g.cf.Position
+            local mid=math.abs(c.X)<rec.meta.dims.width*.14
+            local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
+            local a=zones[zone]
+            if a>.62 and g.part.Transparency<1 then g.part.Transparency=1
+            elseif a>.28 and not g.cracked then g.cracked=true G.damageOverlay(g.part,g.cf,G.GLASS_DIR[zone],(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false) end
+        end
+    end
+    return true
+end
+-- Swing a street car's front doors (police getting out, a driver pulled out of the car).
+function G.trafficDoor(obj,side,angle)
+    local rec=G.trafficSkins[obj]
+    local h=rec and rec.meta.doors and rec.meta.doors[side]
+    if not h or not obj.PrimaryPart then return end
+    local hinge=CFrame.new(h.x,0,h.z)
+    local frame=obj:GetPivot()
+    local a=side=="L" and -angle or angle
+    for _,k in ipairs(rec.doors[side]) do
+        if k.part.Parent==obj then k.part.CFrame=frame*hinge*CFrame.Angles(0,a,0)*hinge:Inverse()*k.cf end
+    end
+end
+function G.trafficReset(obj)
+    local rec=G.trafficSkins[obj]
+    if not rec then return end
+    rec.dents={}
+    unbend(rec.bones)
+    for _,g in ipairs(rec.glass or {}) do
+        g.cracked=false g.part.Transparency=g.t
+        for _,d in ipairs(g.part:GetChildren()) do if d.Name=="Cracks" then d:Destroy() end end
+    end
+end
+function G.trafficLamps(obj,on,brake)
+    local rec=G.trafficSkins[obj]
+    if not rec then return end
+    local front
+    for _,p in ipairs(rec.lamps) do
+        local cat=p:GetAttribute("Lamp")
+        if p.Parent then
+            G.lamp(p,cat,on,brake)
+            if (cat=="L" or cat=="J") and (not front or p.Size.Magnitude>front.Size.Magnitude) then front=p end
+        end
+    end
+    if not rec.glow and (G.quality or 2)>=2 then rec.glow=G.lampGlow(obj.PrimaryPart,rec.meta) end
+    G.setGlow(rec.glow,on,brake)
+    -- One real headlight beam per car at night on High/Ultra.
+    if front then
+        local beam=rec.beam
+        if on and (G.quality or 2)>=3 and not beam then
+            beam=Instance.new("SpotLight") beam.Face=Enum.NormalId.Back beam.Range=46 beam.Angle=74 beam.Brightness=2
+            beam.Color=Color3.fromRGB(255,240,214) beam.Shadows=false
+            local holder=obj.PrimaryPart or front
+            local a=Instance.new("Attachment") a.Name="Beam"
+            a.CFrame=holder.CFrame:ToObjectSpace(obj:GetPivot()*CFrame.new(0,rec.meta.dims.height*.32,rec.meta.dims.front-.2))
+            a.Parent=holder beam.Parent=a
+            rec.beam=beam
+        elseif beam then beam.Enabled=on end
+    end
+end
+
+return G
