@@ -1,4 +1,4 @@
-local PART={ui=true,land=true}
+local PART={photo=true,home=true}
 
 local REAL=game
 local T0=os.clock()
@@ -15511,7 +15511,7 @@ local P={active=false}
 local pg=player:WaitForChild("PlayerGui")
 local gui=Instance.new("ScreenGui")gui.Name="NYDPhoto"gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=200 gui.Enabled=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=pg
 local door=Instance.new("ScreenGui")door.Name="NYDPhotoButton"door.IgnoreGuiInset=true door.ResetOnSpawn=false door.DisplayOrder=21 door.Parent=pg
-local ink,paper,line,accent=rgb(12,16,22),rgb(240,243,247),rgb(40,49,61),rgb(255,174,84)
+local ink,paper,line,accent=rgb(12,16,22),rgb(240,243,247),rgb(58,69,84),rgb(255,174,84)
 local function make(class,parent,x,y,w,h,bg,alpha,r)
 local o=Instance.new(class)o.BorderSizePixel=0 o.Position=UDim2.fromOffset(x,y)o.Size=UDim2.fromOffset(w,h)o.BackgroundColor3=bg or ink o.BackgroundTransparency=alpha or 0
 if r then local k=Instance.new("UICorner")k.CornerRadius=UDim.new(0,r)k.Parent=o end
@@ -15556,7 +15556,7 @@ open.Position=UDim2.fromOffset(ex,ey+e.Size.Y.Offset+8)
 else
 local h=max(44,e.Size.Y.Offset)
 open.AnchorPoint=Vector2.new(1,0)open.Size=UDim2.fromOffset(small and 84 or 110,h)
-open.Position=UDim2.fromOffset(ex-e.Size.X.Offset-8,ey-(h-e.Size.Y.Offset)/2)
+open.Position=UDim2.fromOffset(ex-e.Size.X.Offset-8,ey)
 end
 open.TextSize=small and 14 or 16
 end
@@ -15569,7 +15569,7 @@ local stroke=Instance.new("UIStroke")stroke.Color=rgb(246,244,238)stroke.LineJoi
 local sign=word(make("TextLabel",gui,0,0,10,10,ink,1),"N E W   Y O R K   D R I V E",14,rgb(250,248,242),Enum.Font.GothamMedium)sign.TextXAlignment=Enum.TextXAlignment.Right sign.TextTransparency=.12 sign.ZIndex=2 sign.Name="Signature"
 local tools=make("Frame",root,0,0,100,100,ink,1)tools.Size=UDim2.fromScale(1,1)tools.ZIndex=5
 local title=word(make("TextLabel",tools,16,12,170,30,ink,.35,10),"ФОТОРЕЖИМ",15,accent,Enum.Font.GothamBlack)
-local hint=word(make("TextLabel",tools,16,46,330,22,ink,1),"",13)hint.TextXAlignment=Enum.TextXAlignment.Left hint.TextStrokeTransparency=.6
+local hint=word(make("TextLabel",tools,16,46,330,22,ink,1),"",13)hint.TextXAlignment=Enum.TextXAlignment.Left hint.TextStrokeTransparency=.6 hint.TextWrapped=true hint.TextYAlignment=Enum.TextYAlignment.Top
 local clean=button(tools,0,12,136,50,"БЕЗ КНОПОК",14,function()P.bare(true)end)
 local leave=button(tools,0,12,112,50,"ГОТОВО",16,function()P.close()end,accent,ink)
 local shot=button(tools,0,0,84,84,"СНЯТЬ",15,function()P.shoot()end,rgb(250,250,248),ink)shot.UICorner.CornerRadius=UDim.new(1,0)
@@ -15612,7 +15612,7 @@ local f=clamp(min(w/(tall and 430 or 900),h/(tall and 800 or 415)),.7,1.35)
 local W,H=w/f,h/f
 scale.Scale=f root.Size=UDim2.fromOffset(W,H)
 leave.Position=UDim2.fromOffset(W-128,12)clean.Position=UDim2.fromOffset(tall and W-140 or W-274,tall and 70 or 12)
-clean.Size=UDim2.fromOffset(tall and 124 or 136,50)hint.Size=UDim2.fromOffset(tall and W-160 or 420,22)
+clean.Size=UDim2.fromOffset(tall and 124 or 136,50)hint.Size=UDim2.fromOffset(tall and W-164 or 460,40)
 if tall then
 panel.Size=UDim2.fromOffset(W-24,180)panel.Position=UDim2.fromOffset(12,H-200)
 strip.Size=UDim2.fromOffset(W-40,50)
@@ -15901,7 +15901,7 @@ return f
 end
 local plan={{-.01,.075,.2,4,6},{.06,.05,.31,3,9},{.118,.072,.17,4,5},{.2,.045,.27,3,8},{.25,.07,.36,4,10},{.33,.055,.2,3,6},{.468,.06,.24,3,7},{.535,.05,.33,3,9},{.59,.03,.15,2,4},{.735,.06,.25,3,7},{.8,.05,.39,3,11},{.856,.07,.22,4,6},{.93,.085,.3,4,8}}
 for _,t in ipairs(plan)do tower(table.unpack(t))end
-tower(.39,.074,.33,4,9)box(root,.4,.9-.4,.054,.1,near,4)box(root,.411,.9-.45,.032,.07,near,4)box(root,.4255,.9-.565,.003,.13,near,4)
+tower(.39,.074,.33,4,9)box(root,.4,.9-.4,.054,.1,near,4)box(root,.411,.9-.45,.032,.07,near,4)box(root,.4255,.9-.53,.003,.1,near,4)
 box(root,.8245,.9-.47,.002,.1,near,4)box(root,.277,.9-.39,.016,.05,near,4)
 box(root,0,.895,1,.12,rgb(15,14,25),6)
 local function text(y,h,msg,font,size,alpha)
@@ -19819,6 +19819,42 @@ end
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
+guard("home",function()
+VIEW=Vector2.new(844,390)wait_(2)
+local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end
+report("city built in",string.format("%.1f",os.clock()-t0))status("arrival")
+local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
+for _,f in ipairs(R.flats)do
+local m=workspace:FindFirstChild("NYDApartment_"..f.id)
+report("flat",f.id,m and#m:GetDescendants()or "NONE")
+end
+local p=player.Character.HumanoidRootPart.Position
+local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)report("floor under the player",hit and hit.Instance.Name,hit and hit.Distance)
+local go=press("паркинг")or press("Паркинг")report("lift",go~=nil)if go then go()end wait_(2)status("car park")report("cars",shown_())
+H.profile[me].owned.gelande=true H.profile[me].owned.spectra=true player:SetAttribute("Owned",'["kanzo","gelande","spectra"]')wait_(2)report("three cars",shown_())
+G.estateNet:FireServer("tune","spectra")wait_(1.5)status("studio")command("paint12")frames(3)command("rims")frames(3)command("paint10")frames(3)
+command("park")wait_(1.5)status("back in the car park")report("paints",player:GetAttribute("Paints"))
+G.estateNet:FireServer("drive","spectra")wait_(1.5)status("drive out")report("hit",v.serial,"speed",math.floor(v.speed),"paint",paint)
+down[Enum.KeyCode.W]=true frames(120)down[Enum.KeyCode.W]=nil status("after 4 s of gas")report("crash serial",v.serial)
+command("garage")frames(5)report("nav",G.life and G.life.nav and G.life.nav.name)command("garage")wait_(1.5)status("home at once")
+G.estateNet:FireServer("drive","kanzo")wait_(1.5)local g=G.estate.homeGate()place({x=g.p.X,y=0,z=g.p.Z,yaw=g.yaw})v.speed=0 wait_(1)
+local text,fn=G.estate.offer(v.x,v.z)report("gate offer",text,fn~=nil,"action",G.life.action~=nil)if G.life.action then G.life.action()end wait_(1.5)status("driven in")
+local up=press("квартир")or press("Квартир")report("lift up",up~=nil)if up then up()end wait_(1)status("flat")
+local out=press("Выйти",nil,60)or press("улиц",nil,60)report("door",out~=nil)if out then out()end wait_(1)status("street")
+H.profile[me].cash=9e7 for i,m in ipairs(Motors)do if not m.street then H.profile[me].owned[m.id]=true end end
+player:SetAttribute("Owned","["..(function()local t={}for i,m in ipairs(Motors)do if not m.street then t[#t+1]='"'..m.id..'"'end end return table.concat(t,",")end)().."]")
+for _,f in ipairs(R.flats)do if f.price>0 and not f.house then
+near(f.door.Position)wait_(.3)
+local q,d=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.3)end
+local e=press("Войти",f.title)if e then e()end wait_(1.6)
+local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
+report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)
+report("   park",player:GetAttribute("InParking"),"cars",(shown_()))G.estateNet:FireServer("drive","regent")wait_(1.2)status("   out")local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110)down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind)v.speed=0 wait_(.3)footAction()wait_(1)
+end end
+for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}})do player:SetAttribute("OnFoot",false)wait_(.5)place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0})wait_(1.5)local on,off,parts=0,0,0 for _,f in ipairs(R.flats)do for _,k in ipairs({"NYDApartment_","NYDParking_"})do local m=workspace:FindFirstChild(k..f.id)if m then on+=1 parts+=#m:GetDescendants()else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts)end
+status("end")
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -19852,6 +19888,41 @@ guard("start",function()launch(false)frames(30)report("in the city at",math.floo
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("photo",function()
+local P_=G.photo
+local function snap()local o={}for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Name~="NYDPhoto"and g.Name~="NYDPhotoButton"then o[g.Name]=g.Enabled end end return o end
+local function diff(a,b)local o={}for k,x in pairs(a)do if b[k]~=x then o[#o+1]=k end end return#o==0 and "same"or table.concat(o,",")end
+local rnd=Random.new(3)
+local function try(name)
+local why=P_.why()local before=snap()local ok=P_.open()if not ok then report(name,"did not open",why)return end
+frames(6)local on={}for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then on[#on+1]=g.Name end end
+local bad,far,low,n=0,0,0,0 local op=OverlapParams.new()local skip={player.Character,vehicles}op.FilterDescendantsInstances=skip op.RespectCanCollide=true
+local rp=RaycastParams.new()rp.FilterDescendantsInstances=skip rp.RespectCanCollide=true
+local first
+for q=1,160 do
+local s=P_.state s.yaw=rnd:NextNumber(-3.1,3.1)s.pitch=rnd:NextNumber(-1.35,.62)s.dist=rnd:NextNumber(3.2,60)s.off=rnd:NextUnitVector()*rnd:NextNumber(0,34)
+frames(4,1/10)local p,focus,at=P_.place({yaw=s.yaw,pitch=s.pitch,dist=s.dist,off=s.off})n+=1
+if#workspace:GetPartBoundsInRadius(p,.25,op)>0 then bad+=1 first=first or tostring(p-at)end
+if(p-at).Magnitude>60.6 then far+=1 end
+if workspace:Raycast(at,focus-at,rp)or(p-focus).Magnitude>.8 and workspace:Raycast(focus,(p-focus)*.99,rp)then low+=1 end
+end
+for i=1,#module("Photo").LOOKS do light.filter=module("Photo").LOOKS[i][2]applyDay(true)frames(3)end
+P_.state.frame=1 P_.layout()P_.state.frame=2 P_.layout()P_.state.soft=.6 frames(6)report("   focus",light.blur.Enabled,string.format("%.1f",light.blur.FocusDistance))
+P_.shoot()local t0=os.clock()repeat wait_(.3)until not P_.busy or os.clock()-t0>15 report("   shutter took",string.format("%.1f s",os.clock()-t0),"text",pg.NYDPhoto.Frame:FindFirstChildOfClass("Frame")and ""or "")
+frames(4)P_.close()frames(3)report(name,"| visible in photo mode:",table.concat(on," "),"| states",n,"in walls",bad,first or "","too far",far,"behind walls",low,"| screens after:",diff(before,snap()),"filter",light.filter,"blur",light.blur.Enabled,"camera",tostring(camera.CameraType),"prompts",game:GetService("ProximityPromptService").Enabled,"menu",street.menu)
+end
+VIEW=Vector2.new(1180,820)wait_(1)
+G.estateNet:FireServer("home")wait_(2)local pr0=press("квартир")or press("Квартир")if pr0 then pr0()end wait_(1.5)status("home")try("flat")
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)status("park")try("car park")
+player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(1.5)v.speed=0 frames(5)
+for _,q in ipairs({{-640+4.6,2400},{170+4.6,1850},{-1380+8,2100}})do place({x=R.origin+q[1],y=0,z=q[2],yaw=0})v.speed=0 wait_(.6)try("car at "..q[1])end
+v.speed=120 local ok=P_.open()frames(5)local x0,z0=v.x,v.z frames(20)report("while driving: open",ok,"stands",v.x==x0 and v.z==z0)P_.close()report("goes on with",math.floor(v.speed))v.speed=0
+player:SetAttribute("Wanted",2)frames(2)report("wanted:",P_.open(),P_.why())player:SetAttribute("Wanted",0)
+P_.open()frames(4)player:SetAttribute("Wanted",1)frames(3)report("closed by the police",not P_.active)player:SetAttribute("Wanted",0)frames(3)
+trial.active=true report("race:",P_.open(),P_.why())trial.active=false
+v.speed=0 wait_(.5)footAction()wait_(1.5)report("on foot",street.on)try("street")
+report("button on foot",pg.NYDPhotoButton.Photo.Visible,tostring(pg.NYDPhotoButton.Photo.Position))footAction()wait_(1)
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -19869,40 +19940,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("ui",function()
-local L=G.life
-local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local buf={}
-local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
-local function walk(o,d)
-for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
-local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
-local isT=c:IsA("TextLabel")or c:IsA("TextButton")
-local p,s=c.Position,c.Size
-buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
-hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
-c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
-walk(c,d+1)end end
-end
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
-local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
-VIEW=vw[2]frames(5)G.placeExit()
-do local O=module("Opening").new(G,player)O.progress(.62)frames(2)walk(O.gui,300)flush(vw[1].."_opening")O.gui:Destroy()G.opening=nil end
-if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
-L.go(R.extra[3],true)shot(vw[1].."_drive")
-if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
-G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
-H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
-index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
-L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
-v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
-wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
-local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
-footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
-v.speed=0 wait_(.4)shot(vw[1].."_stand")G.photo.open()frames(30)shot(vw[1].."_photo")G.photo.state.frame=1 G.photo.layout()G.photo.bare(true)shot(vw[1].."_photobare")G.photo.close()frames(3)
-end end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
