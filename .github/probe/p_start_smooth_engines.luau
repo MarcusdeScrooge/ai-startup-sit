@@ -1,4 +1,4 @@
-local PART={theft=true}
+local PART={start=true,smooth=true,engines=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3889,6 +3889,81 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("smooth",function()
+local P={}local S={}
+local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
+flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
+crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
+flow:profile(timed_)
+G.quality=4 flow.quality=4 G.automatic=false
+local rnd=Random.new(7)
+local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
+do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
+for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
+flow.enabled=run_[4]==1
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
+v.speed=250
+local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
+local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
+local tw,tot=0,0
+local z0=v.z
+while n<520 and z0-v.z<4200 do
+local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
+table.clear(S)
+v.speed=250 v.slide=0 v.lat=0
+local e,_,al=R.near(v.x,v.z)
+if e and al>10 and al<e.len-10 then
+local dir=e.dz<0 and 1 or -1
+v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
+local lane=e.curb>30 and 8 or 4.6
+v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
+px,pz=px+0,pz
+end
+local t=os.clock()render(dt)local d=os.clock()-t
+n+=1 tot+=d if d>tw then tw=d end
+if d>.008 then late+=1 end
+lines[#lines+1]={d,table.clone(S),n}
+local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
+local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
+if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
+px,pz,py=v.x,v.z,v.y
+if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
+if n%4==0 then task.wait()end
+end
+table.sort(lines,function(a,b)return a[1]>b[1]end)
+report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
+for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
+end
+end)
+guard("engines",function()
+local Mix=G.testMix
+local kinds={}
+for i,m in ipairs(Motors)do if not m.hidden and not m.street then
+index=i spawn()place({x=R.origin-640+4.6,y=0,z=3000,yaw=0})flow.protect=flow.time+99 frames(6)
+kinds[Mix.voice(spec)[1]]=true
+end end
+local list={}for k in pairs(kinds)do list[#list+1]=k end table.sort(list)report("voices in use:",table.concat(list," "))
+task.wait(8)
+for k in pairs(kinds)do local t=mix.setOf(k)if t then local n,l=0,""for _,c in ipairs(t)do if c.src.IsLoaded then n+=1 end l=string.format("%.2f",c.src.TimeLength)end report("voice",k,"loops loaded",n,"of 5, bank",l,"s")end end
+local worst=9 for i,m in ipairs(Motors)do if m.id=="serafina"or m.id=="rampart"or m.id=="kiri"then
+index=i spawn()frames(3)
+local t=mix.setOf(Mix.voice(spec)[1])local low,at=9,0
+for q=0,100 do v.rpm=.11+.89*q/100 v.throttle=1 mix:tick(spec,v,1/60,false,false)mix.turn=nil mix.master=.9 mix:tick(spec,v,1/60,false,false)
+local sum=0 for _,c in ipairs(t)do sum+=c.src.Volume^2 end sum=math.sqrt(sum)if sum<low then low=sum at=v.rpm end end
+report(m.id,string.format("quietest point of the range %.2f at %.2f",low,at))
+local p0=mix.pops v.rpm=.95 v.throttle=1 mix:tick(spec,v,1/60,false,false)v.throttle=0 for _=1,30 do mix:tick(spec,v,1/60,false,false)end task.wait(.7)report("  shots after lifting the foot",mix.pops-p0)
+end end
+local Works=G.testWorks
+for _,id in ipairs({"kanzo","rampart","serafina"})do for _,step in ipairs({1,2,3,4,5})do
+for i,m in ipairs(Motors)do if m.id==id then index=i end end
+spawn()spec=G.tune(Motors[index],{engine=step,gear=step>3 and 3 or 1,exhaust=step>2 and 3 or 1,brake=step>2 and 3 or 1,tyre=step>2 and 3 or 1})
+local q=D.start({x=0,y=0,z=0,yaw=0})local flat={near=function()return nil end}
+local t,h100,h200=0,nil,nil while t<60 do D.step(flat,spec,q,1,0,false,1/120)t+=1/120 if q.speed>=100 and not h100 then h100=t end if q.speed>=200 and not h200 then h200=t end end
+local top=q.speed local z0=q.z q.speed=200 local b0=0 while q.speed>1 and b0<20 do D.step(flat,spec,q,-1,0,false,1/120)b0+=1/120 end
+report(string.format("%s step %d: 0-100 %.1f s, 0-200 %s, top %.0f, 200-0 in %.1f s, price %d",id,step,h100 or -1,h200 and string.format("%.1f s",h200)or "-",top,b0,Works.price(Motors[index],"engine",step)))
+end end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -3906,37 +3981,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("theft",function()
-local L=G.life if not L then report("no city life")return end
-index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
-local before=player:GetAttribute("Cash")
-local stolen=0
-for round_=1,3 do
-exitAction=footAction v.speed=0 footAction()wait_(1)
-report("on foot",street.on)
-local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
-if not a then report("no street car near")return end
-a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
-for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
-near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
-report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
-player:SetAttribute("Wanted",0)wait_(1)
-report("route to",L.nav and L.nav.name or "none")
-for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
-local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
-place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
-report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
-report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
-if round_==3 and L.action2 then
-H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
-report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
-else
-place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
-report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
-report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
-end
-end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end

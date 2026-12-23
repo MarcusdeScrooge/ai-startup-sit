@@ -1,4 +1,4 @@
-local PART={worksui=true,photo=true,motion=true}
+local PART={start=true,traffic=true,crashes=true,motion=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3843,13 +3843,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("worksui",function()
-wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end local shot,pics=shooter()local pr=H.profile[me]pr.cash=93000 pr.owned.hai=true pr.owned.maywald=true player:SetAttribute("Cash",93000)player:SetAttribute("Owned",'["kanzo","hai","maywald"]')
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)G.estateNet:FireServer("tune","hai")wait_(1.6)
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]frames(4)shot(vw[1].."_menu")command("works")frames(3)local T=G.works.test T.slot("hood")T.pick(3)frames(2)shot(vw[1].."_hood")T.slot("rims")T.pick(4)frames(2)shot(vw[1].."_rims")G.works.close()frames(2)end
-G.estateNet:FireServer("drive","maywald")wait_(1.8)for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]command("hop")frames(6)shot(vw[1].."_drive")end
-_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -3896,6 +3889,19 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("traffic",function()
+place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
+local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
+report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
+end)
+guard("crashes",function()
+for i=1,#Motors do if not Motors[i].hidden then
+index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
+keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
+report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
+frames(30)command("reset")frames(6)
+end end
+end)
 guard("motion",function()
 VIEW=Vector2.new(1180,820)frames(4)
 index=1 spawn()place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})
@@ -3932,41 +3938,6 @@ v.speed=0 for _=1,10 do frames(30)end report("standing: edges on",pg.NYDSpeed.En
 workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11*60)applyDay(true)
 place({x=R.origin-640+4.6,y=0,z=2900,yaw=0})task.wait(12.5)frames(4)report("pigeons",G.moments.state)if G.moments.at then local a=G.moments.at for q=1,200 do v.speed=60 v.yaw=0 v.travel=0 flow.protect=flow.time+3 frames(1,1/60,20)if G.moments.state=="fly"then break end end report("pigeons",G.moments.state,"flights",G.moments.flights)for _=1,8 do frames(30)end report("after",G.moments.state)end
 report("steam emitters",G.steams and#G.steams)
-end)
-guard("photo",function()
-local P_=G.photo
-local function snap()local o={}for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Name~="NYDPhoto"and g.Name~="NYDPhotoButton"then o[g.Name]=g.Enabled end end return o end
-local function diff(a,b)local o={}for k,x in pairs(a)do if b[k]~=x then o[#o+1]=k end end return#o==0 and "same"or table.concat(o,",")end
-local rnd=Random.new(3)
-local function try(name)
-local why=P_.why()local before=snap()local ok=P_.open()if not ok then report(name,"did not open",why)return end
-frames(6)local on={}for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then on[#on+1]=g.Name end end
-local bad,far,low,n=0,0,0,0 local op=OverlapParams.new()local skip={player.Character,vehicles}op.FilterDescendantsInstances=skip op.RespectCanCollide=true
-local rp=RaycastParams.new()rp.FilterDescendantsInstances=skip rp.RespectCanCollide=true
-local first
-for q=1,160 do
-local s=P_.state s.yaw=rnd:NextNumber(-3.1,3.1)s.pitch=rnd:NextNumber(-1.35,.62)s.dist=rnd:NextNumber(3.2,60)s.off=rnd:NextUnitVector()*rnd:NextNumber(0,34)
-frames(4,1/10)local p,focus,at=P_.place({yaw=s.yaw,pitch=s.pitch,dist=s.dist,off=s.off})n+=1
-if#workspace:GetPartBoundsInRadius(p,.25,op)>0 then bad+=1 first=first or tostring(p-at)end
-if(p-at).Magnitude>60.6 then far+=1 end
-if workspace:Raycast(at,focus-at,rp)or(p-focus).Magnitude>.8 and workspace:Raycast(focus,(p-focus)*.99,rp)then low+=1 end
-end
-for i=1,#module("Photo").LOOKS do light.filter=module("Photo").LOOKS[i][2]applyDay(true)frames(3)end
-P_.state.frame=1 P_.layout()P_.state.frame=2 P_.layout()P_.state.soft=.6 frames(6)report("   focus",light.blur.Enabled,string.format("%.1f",light.blur.FocusDistance))
-P_.shoot()local t0=os.clock()repeat wait_(.3)until not P_.busy or os.clock()-t0>15 report("   shutter took",string.format("%.1f s",os.clock()-t0),"text",pg.NYDPhoto.Frame:FindFirstChildOfClass("Frame")and ""or "")
-frames(4)P_.close()frames(3)report(name,"| visible in photo mode:",table.concat(on," "),"| states",n,"in walls",bad,first or "","too far",far,"behind walls",low,"| screens after:",diff(before,snap()),"filter",light.filter,"blur",light.blur.Enabled,"camera",tostring(camera.CameraType),"prompts",game:GetService("ProximityPromptService").Enabled,"menu",street.menu)
-end
-VIEW=Vector2.new(1180,820)wait_(1)
-G.estateNet:FireServer("home")wait_(2)local pr0=press("квартир")or press("Квартир")if pr0 then pr0()end wait_(1.5)status("home")try("flat")
-local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)status("park")try("car park")
-player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(1.5)v.speed=0 frames(5)
-for _,q in ipairs({{-640+4.6,2400},{170+4.6,1850},{-1380+8,2100}})do place({x=R.origin+q[1],y=0,z=q[2],yaw=0})v.speed=0 wait_(.6)try("car at "..q[1])end
-v.speed=120 local ok=P_.open()frames(5)local x0,z0=v.x,v.z frames(20)report("while driving: open",ok,"stands",v.x==x0 and v.z==z0)P_.close()report("goes on with",math.floor(v.speed))v.speed=0
-player:SetAttribute("Wanted",2)frames(2)report("wanted:",P_.open(),P_.why())player:SetAttribute("Wanted",0)
-P_.open()frames(4)player:SetAttribute("Wanted",1)frames(3)report("closed by the police",not P_.active)player:SetAttribute("Wanted",0)frames(3)
-trial.active=true report("race:",P_.open(),P_.why())trial.active=false
-v.speed=0 wait_(.5)footAction()wait_(1.5)report("on foot",street.on)try("street")
-report("button on foot",pg.NYDPhotoButton.Photo.Visible,tostring(pg.NYDPhotoButton.Photo.Position))footAction()wait_(1)
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
