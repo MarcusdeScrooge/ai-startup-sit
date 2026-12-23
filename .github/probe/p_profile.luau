@@ -1,4 +1,4 @@
-local PART={race=true}
+local PART={profile=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4530,7 +4530,7 @@ local at=cf.Position
 local far=(V(at.X,0,at.Z)-scenePoint).Magnitude
 if far>9 and far<72 then
 t.watch=clock+5+(t.id*7%5)t.stand=CFrame.lookAt(at,V(scenePoint.X,at.Y,scenePoint.Z))t.film=t.id%3==0
-if t.id%4==1 then speak(t.model,"crash")end
+speak(t.model,"crash")
 end
 end
 if t.phase and action=="walk"or t.flee and t.jump then people[#people+1]=cf.Position end
@@ -8230,7 +8230,7 @@ return World
 
 end)() end
 MODS.Traffic=function(game,script,require) return (function()
-local Flow={}
+local Flow={HORN=nil}
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local M=Enum.Material
 local pi=math.pi
@@ -8409,6 +8409,15 @@ end
 return car
 end
 function Flow.new(G,R,parent,net,userId)
+if Flow.HORN then
+G.honk=function(a)
+local p=a.obj and a.obj.PrimaryPart
+if not p then return end
+local q=p:FindFirstChild("Horn")
+if not q then q=Instance.new("Sound")q.Name="Horn"q.SoundId="rbxassetid://"..Flow.HORN q.Volume=.55 q.RollOffMinDistance=14 q.RollOffMaxDistance=260 q.Parent=p end
+q.PlaybackSpeed=.88+(a.id%7)*.04 q:Play()
+end
+end
 local flow={quality=G.quality,time=0,cars={},pool={},remote={},enabled=true,send=0}
 flow.lineAt=G.lineAt
 local parked={}
@@ -8766,7 +8775,7 @@ local held=false
 if walker then target,held=person(a,walker.x,walker.z,dx,dz,target)end
 for _,q in ipairs(G.people or empty)do target=person(a,q.X,q.Z,dx,dz,target)end
 if(block or held)and a.velocity<3 then a.waited=(a.waited or 0)+.1 elseif not block then a.waited=0 end
-if(a.waited or 0)>2.5 and(held or block and block.own)and flow.time>(a.honkAt or 0)and G.honk and flow.time>(flow.honkAt or 0)and(v.x-a.x)^2+(v.z-a.z)^2<90^2 then
+if(a.waited or 0)>1.1 and(held or block and block.own)and flow.time>(a.honkAt or 0)and G.honk and flow.time>(flow.honkAt or 0)and(v.x-a.x)^2+(v.z-a.z)^2<90^2 then
 a.honkAt=flow.time+5+(a.id%5)flow.honkAt=flow.time+1.1 G.honk(a)
 end
 if a.round then
@@ -20417,30 +20426,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("race",function()
-local L=G.life if not L then report("no city life")return end
-H.profile[me].cash=20000
-for id=1,2 do
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
-local s for _,q in ipairs(R.extra)do if q.id=="race"..id then s=q end end
-place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.6)
-report("at",s.name,"action",L.action~=nil)if L.action then L.action()end wait_(1)
-local r=L.race if not r then report("race not started")break end
-wait_(1)local t0=os.clock()while not r.go and os.clock()-t0<9 do wait_(.2)end
-report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
-report("rivals",r.field.cars[1].name,r.field.cars[2].name,r.field.cars[3].name,"level",r.t.level)
-local n=0 local sp=0 local pos=0 local top=0 local t1=os.clock()local contact0=v.serial local jump=0 local lastS=r.rivals[1].s
-while L.race==r and n<4200 do
-n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos)local want_=math.min(lim*.9,spec.top)sp+=math.clamp(want_-sp,-60/30,math.max(1,module("Rivals").pull(spec,sp))*.97/30)pos+=sp/30
-v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 frames(1,1/30,9e9)if v.serial>contact0 then contact0=v.serial jump+=1 v.front=0 v.crashComplete=false v.failed=false rig.serial=v.serial cameraMode=1 end
-top=math.max(top,r.rivals[1].velocity)
-local ahead=n/30-(os.clock()-t1)if ahead>0 then task.wait(math.min(.1,ahead))elseif n%15==0 then task.wait()end
-if n%450==0 then report("  place",r.place,"gap",r.gap and string.format("%.1f s",r.gap),"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total),"lanes",math.floor(r.rivals[1].lane),math.floor(r.rivals[2].lane),math.floor(r.rivals[3].lane))end
-end
-report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"touched",jump,"form",H.profile[me].life and H.profile[me].life.form and H.profile[me].life.form.n,"rivals left in traffic",(function()local k=0 for _,a in ipairs(flow.cars)do if a.kind==9 then k+=1 end end return k end)())
-wait_(1)report("cash",player:GetAttribute("Cash"))
-end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
