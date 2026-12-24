@@ -1,5 +1,5 @@
 import sys,os
-D=os.path.dirname(os.path.abspath(__file__))+'/'; R=os.path.dirname(D[:-1])+'/src/'
+D=os.path.dirname(os.path.abspath(__file__))+'/'; R=os.path.dirname(os.path.dirname(D[:-1]))+'/src_r55/'
 import re as re0
 TOK=re0.compile(r'--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`|[ \t]+|\n\s*',re0.S)
 def squeeze(s):  # the engine takes scripts up to 1 MB: comments, indentation and needless blanks go, strings stay

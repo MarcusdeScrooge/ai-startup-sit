@@ -1,7 +1,7 @@
 """Outline of a car's cabin out of its body file: depth maps from above and from the side, with the category of the outermost face."""
 import sys, json, numpy as np
 sys.path.insert(0, '/home/claude/tools'); import gltf
-BODY = {'maywald':'maywald','hai':'hai','sonder':'sonder','kaban':'kaban','suprema':'suprema','kanzo':'civic','ironvale':'ironvale69','braunhof':'bmw_e46gtr','rampart':'demon','miravo':'sportcoupe','zuffen':'porsche911','gelande':'gclass_c','sovereign':'rr_wraith','vantor':'rrs23','regent':'ghostk','serafina':'six6c','valor':'valore','torvane':'urusk','kaveria':'kaveria','aervelto':'aervelto','spectra':'goblin12'}
+BODY = {'kanzo':'civic','ironvale':'ironvale69','braunhof':'bmw_e46gtr','rampart':'demon','miravo':'sportcoupe','zuffen':'porsche911','gelande':'gclass_c','sovereign':'rr_wraith','vantor':'rrs23','regent':'ghostk','serafina':'six6c','valor':'valore','torvane':'urusk','kaveria':'kaveria','aervelto':'aervelto','spectra':'spectra'}
 POS = {'S':1,'Q':3,'O':2,'W':3,'H':1}
 def load(car):
     j,b,P = gltf.prims('/home/claude/cars3/%s_v3.glb' % BODY[car]); out=[]

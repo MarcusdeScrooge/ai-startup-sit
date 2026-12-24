@@ -4,8 +4,8 @@ import numpy as np, cv2, outline, functools
 from outline import fit, smooth, ST
 class Shell: pass
 # car: eye behind the windscreen header (z), slope of the sight line over the dash, lateral seat position, distance eye-wheel
-EYE=dict(maywald=(1.15,.24,1.42),hai=(1.1,.22,1.34),sonder=(1.15,.225,1.40),kaban=(1.2,.22,1.42),suprema=(1.05,.215,1.24),kanzo=(1.05,.235,1.28),ironvale=(1.35,.215,1.33),braunhof=(1.05,.22,1.24),rampart=(1.3,.22,1.38),miravo=(1.05,.215,1.35),zuffen=(1.1,.225,1.24),gelande=(1.85,.235,1.4),sovereign=(1.15,.225,1.4),
- vantor=(1.1,.24,1.42),regent=(1.15,.23,1.36),serafina=(1.1,.215,1.1),valor=(1.05,.21,1.22),torvane=(1.1,.23,1.4),kaveria=(1.1,.22,1.28),aervelto=(1.05,.22,1.3),spectra=(1.0,.185,1.36))
+EYE=dict(kanzo=(1.05,.235,1.28),ironvale=(1.35,.215,1.33),braunhof=(1.05,.22,1.24),rampart=(1.3,.22,1.38),miravo=(1.05,.215,1.35),zuffen=(1.1,.225,1.24),gelande=(1.85,.235,1.4),sovereign=(1.15,.225,1.4),
+ vantor=(1.1,.24,1.42),regent=(1.15,.23,1.36),serafina=(1.1,.215,1.1),valor=(1.05,.21,1.22),torvane=(1.1,.23,1.4),kaveria=(1.1,.22,1.28),aervelto=(1.05,.22,1.3),spectra=(1.0,.215,1.36))
 # outside meshes of the body that would stand inside the cabin (kind+category), on top of the general rule of kept()
 HIDE=dict(miravo=['SP','OP'],ironvale=['OP'],kaveria=['OP'],serafina=['QHDK'],torvane=['QHDK'])
 def kept(car,name):

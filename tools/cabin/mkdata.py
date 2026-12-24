@@ -15,7 +15,7 @@ for car in STYLE:
     o.append(' %s=%s,'%(car,lua(m)))
 import donors
 o.append(' -- cars from the street, by body: whose cabin, scale and offset (tools_cabin/donors.py)'); o.append(' street=%s,'%lua({k:v for k,v in sorted(donors.table().items())}))
-o.append('}'); open('/home/claude/out_cabin/CabinData.lua','w').write('\n'.join(o)+'\n'); print('CabinData',len(STYLE))
+o.append('}'); open('/home/claude/ag/cabin/src/CabinData.lua','w').write('\n'.join(o)+'\n'); print('CabinData',len(STYLE))
 # stand-in kits for the engine test (play/cabin_fake.luau): names, places and sizes of the real meshes
 sys.path.insert(0,'/home/claude/tools'); import gltf
 f=['return {']
@@ -24,4 +24,4 @@ for car in STYLE:
     for p in P:
         lo,hi=p['v'].min(0),p['v'].max(0); c=(lo+hi)/2; s=hi-lo; q.append('{"%s",%s}'%(p['names'][-1],','.join('%.3f'%v for v in list(c)+list(s))))
     f.append('["cab_%s"]={%s},'%(car,','.join(q)))
-f.append('}'); open('/home/claude/out_cabin/cabin_fake.luau','w').write('\n'.join(f)+'\n')
+f.append('}'); open('/home/claude/ag/cabin/play/cabin_fake.luau','w').write('\n'.join(f)+'\n')
