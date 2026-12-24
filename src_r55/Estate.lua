@@ -48,7 +48,7 @@ function Estate.dealerCurb(R,d) return Estate.curb(R,Estate.frame(R,d)*C(0,0,-11
 Estate.stands={{-19,-20},{19,-20},{-52,-20},{52,-20},{-19,17},{19,17},{-52,17},{52,17}}
 function Estate.stock(Motors,class)
     local list={}
-    for i,s in ipairs(Motors) do if not s.hidden and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
+    for i,s in ipairs(Motors) do if not s.hidden and not s.auctionOnly and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
     table.sort(list,function(a,b) return Motors[a].price<Motors[b].price end)
     return list
 end
@@ -792,7 +792,7 @@ local HALLS={
     {floor={0x17191D,M.SmoothPlastic,.2},wall={0x1B1D22,M.Slate},ceil=0x101114,frame={0x0E0F12,M.Metal},mark=0xFF3A2E,light=0xEAF2FF,ground={0x3A3D42,M.Slate},text=0xFFFFFF,font=Enum.Font.Michroma},
     {floor={0xF3EEE5,M.Marble,.14},wall={0xEDE5D6,M.Marble},ceil=0xFBF7EF,frame={GOLD,M.Metal},mark=0xFFCB66,light=0xFFF0D6,ground={0xD8CFBF,M.Limestone},text=0xFFD98A,font=Enum.Font.Bodoni},
 }
-local function buildHall(R,Motors,d)
+local function buildHall(R,Motors,d,auction)
     local S=HALLS[d.tier]
     local model=Instance.new("Model") model.Name="NYDHall_"..d.id model:SetAttribute("Dealer",d.id)
     local T=tools(model)
@@ -831,9 +831,24 @@ local function buildHall(R,Motors,d)
     part(at(0,.12,-78),12,.12,60,lux and 0x6B1020 or black and 0x1A1C20 or 0x4C5055,M.Carpet,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do if lux then part(at(q*6.2,.14,-78),.3,.14,60,S.mark,M.Metal,{ghost=true,soft=true}) else glow(at(q*6.2,.14,-78),.3,.14,60,S.mark) end end
     for i=0,3 do for _,q in ipairs({-1,1}) do if not put(T,"tree2",at(q*11,.1,-56-i*14),1.25) then T.bush(at(q*11,0,-56-i*14),1.1) end end end
     local stock=Estate.stock(Motors,d.class)
+    local auctionCar
+    if auction and d.id=="apex" then for i,m in ipairs(Motors) do if m.auctionOnly then auctionCar=i break end end end
     for i,x in ipairs({-42,42}) do
-        T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,S.mark,nil,{ghost=true,soft=true}),S.mark)
-        local m=stock[#stock-(i-1)] if m then local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true) end
+        local special=auctionCar and i==2
+        local mark=special and 0xD6B05E or S.mark
+        T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,mark,nil,{ghost=true,soft=true}),mark)
+        local m=special and auctionCar or stock[#stock-(i-1)]
+        if m then
+            local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
+            if special then
+                local foot=at(x,0,-66)
+                part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
+                local board=part(foot*C(0,3.3,0)*A(-.15,0,0),7.8,3.2,.35,0x10141A,M.Metal,{name="NYDAuctionBoard"})
+                glow(foot*C(0,1.8,-.25),7.8,.14,.12,mark)
+                T.sign(board,Enum.NormalId.Front,"КОЛЛЕКЦИОННЫЙ\nАУКЦИОН\nОДИН ЛОТ СЕРВЕРА",mark,Enum.Font.GothamBold)
+                auction.attach(board,T.prompt(board,"Посмотреть аукцион","VELARO SPIDER NOTTE",{hold=.25}))
+            end
+        end
     end
     for _,q in ipairs({-1,1}) do for i=0,1 do local l=at(q*(64+i*0),0,-60-i*36) part(l*C(0,8,0),.6,16,.6,S.frame[1],S.frame[2]) local g=glow(l*C(0,16,0),3,.5,1.4,S.light) Out.point(g,S.light,34,1.2) end end
     glow=inner
@@ -1090,7 +1105,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                local hall=buildHall(R,Motors,d)
+                local hall=buildHall(R,Motors,d,c.auction)
                 local curb,yaw=Estate.dealerCurb(R,d)
                 for _,b in ipairs(hall.boards) do
                     local m=Motors[b.car]
@@ -1288,7 +1303,7 @@ function Estate.client(c)
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
                         local car=p:GetAttribute("Car")
-                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars} end
+                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
                         -- the hall stands in the car's world too: walls, stands, planters
                         if R.space and (p.CanCollide or p:GetAttribute("CarOnly")) then
                             if p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then
@@ -1297,6 +1312,8 @@ function Estate.client(c)
                         end
                     end
                 end
+                -- The reused outdoor auction podium must remain within the existing low-quality car count.
+                table.sort(hall.cars,function(a,b) if a.auction~=b.auction then return a.auction end return a.order<b.order end)
                 halls[#halls+1]=hall
                 big[#big+1]={m=model,kind="hall",id=d.id,at=hall.at,on=true}
             end

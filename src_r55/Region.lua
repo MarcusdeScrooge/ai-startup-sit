@@ -156,7 +156,7 @@ R.greens={{-2552,4136,-2370,4318},{-2480,744,-2298,926},{-2280,3640,-2098,3822},
 -- R53: three of these corner lots carry a car dealership (module Estate builds them).
 R.dealers={
     {id="auto",lot=8,name="BROADWAY AUTO",tag="ПЕРВАЯ СЕРЬЁЗНАЯ МАШИНА",desc="Автосалон: машины до $110,000. Вход пешком",class=1,tier=1},
-    {id="apex",lot=12,name="APEX MOTORSPORT",tag="СПОРТКАРЫ И СУПЕРКАРЫ",desc="Автосалон: спорткары и суперкары. Вход пешком",class=2,tier=2},
+    {id="apex",lot=12,name="APEX MOTORSPORT",tag="СПОРТКАРЫ И СУПЕРКАРЫ",desc="Спорткары и суперкары. Коллекционный аукцион на площадке APEX. Вход пешком",class=2,tier=2},
     {id="house",lot=20,name="ALDERMONT HOUSE",tag="ЛЮКС И БОЛЬШИЕ ВНЕДОРОЖНИКИ",desc="Автосалон: люкс и большие внедорожники. Вход пешком",class=3,tier=3},
 }
 function R.greenUse(i)

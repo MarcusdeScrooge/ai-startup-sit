@@ -6,6 +6,18 @@ local pi,sin,cos,abs=math.pi,math.sin,math.cos,math.abs
 local M=Enum.Material
 local stone,steel,glow,grass=M.Concrete,M.Metal,M.Neon,M.Grass
 local charcoal,brass,white,amber=0x202835,0xBB905C,0xF5EFE1,0xFFC17A
+-- R64: restrained avenue finish. Reuse the existing authored RGBA bay atlas; let the
+-- real native glass substrate read through its daytime window pixels, not more emissive layers.
+NY.FACADE_FINISH={glassMin=.14,glassVariation=.12,arcadeTransparency=.14,corniceY=16.8,corniceZ=-.35,corniceHeight=3.6,corniceDepth=1.2}
+function NY.facadeTextureTransparency(variation,glass)
+    if glass then return NY.FACADE_FINISH.glassMin+variation*NY.FACADE_FINISH.glassVariation end
+    return .04+variation*.14
+end
+function NY.boutiqueCornice(site,w)
+    local f=NY.FACADE_FINISH
+    return {name="BoutiquePodium_"..site.lot,cf=C(0,f.corniceY,f.corniceZ),size=V(w,f.corniceHeight,f.corniceDepth),
+        color=site.boutique=="relic" and 0x383941 or 0xD4C9B9,mat=M.Marble,reflect=.08}
+end
 -- One import shared by all clients. Use only our named geometry; no scripts,
 -- constraints or other asset descendants are inserted into the running game.
 local kitNames={"Galerie","Bistro","Escape","Crown","Corner","Cistern","Scaffold","Kiosk","Basket","Foundry","Palisade","Prism"}
@@ -424,7 +436,7 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    local function windows(p,faces,plain)
+    local function windows(p,faces,plain,avenueGlass)
         local pos=p.CFrame.Position
         local r1,r2,r3,r4=noise(pos.X,pos.Z,1),noise(pos.X,pos.Z,2),noise(pos.X,pos.Z,3),noise(pos.X,pos.Z,4)
         pcall(function()
@@ -442,7 +454,9 @@ function NY.build(G,R,folder,progress)
                 tile.StudsPerTileU=u tile.StudsPerTileV=vv
                 tile.OffsetStudsU=math.floor(r4*u) tile.OffsetStudsV=math.floor(r1*vv*.5)
                 tile.Color3=tint
-                tile.Transparency=.04+r2*.14
+                local glass=avenueGlass==true and p.Material==M.Glass
+                if glass then tile.Name="NYDAvenueGlass" end
+                tile.Transparency=NY.facadeTextureTransparency(r2,glass)
                 tile.Parent=p
             end
         end
@@ -1092,8 +1106,8 @@ function NY.build(G,R,folder,progress)
             if home then core,upper=storeys("lot"..id,t*C(0,0,d/2),w,h,d,color,clad,style==3 and .12 or .02)
             else core=P(folder,t*C(0,(h+start)/2,d/2),w,h-start,d,color,clad,style==3 and .12 or .02) end
             core.Name="Avenue_"..id
-            windows(core,{N.Front,N.Back,N.Left,N.Right},shape~=0 or upper~=nil)
-            if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right}) end
+            windows(core,{N.Front,N.Back,N.Left,N.Right},shape~=0 or upper~=nil,style==3)
+            if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right},nil,style==3) end
             if bank then
                 assert((t.Position-R.bank.frame.Position).Magnitude<.1,"TIDE BANK lot moved")
                 space.add(t*C(0,4,.5),V(w,8,1),stone)
@@ -1103,11 +1117,19 @@ function NY.build(G,R,folder,progress)
             else
             local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x7A6155 or 0x5A6B75,M.Glass,.11)
             local panes=Instance.new("Texture")
-            panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
+            arcade.Name="AvenueArcade_"..id
+            panes.Name="NYDArcadeGlaze" panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
             panes.StudsPerTileU=w*1.14 panes.StudsPerTileV=128
+            panes.Transparency=NY.FACADE_FINISH.arcadeTransparency
             panes.Parent=arcade
             end
             P(folder,t*C(0,h,d*.5),w+1.54,2,d+1.7,style==3 and 0x363E48 or 0xAE9F8E,steel)
+            -- Custom boutiques already have a complete signed ground-floor fascia in Boutique.front.
+            -- Replace the duplicate generic protruding sign with a matching architectural cornice (same one Part).
+            if site and site.boutique then
+                local q=NY.boutiqueCornice(site,w)
+                P(folder,t*q.cf,q.size.X,q.size.Y,q.size.Z,q.color,q.mat,q.reflect).Name=q.name
+            else
             -- Cap the podium; a genuine overhang and a sill still read on mobile.
             local fasciaColors={0x442A26,0x283532,0x172636,0x2E2A3A,0x3A2F22,0x1E3A34,0x4A1F24,0x222428}
             local fascia=P(folder,t*C(0,16.9,-1.7),w,4.7,4,fasciaColors[1+math.floor(noise(x,z,14)*#fasciaColors)],steel)
@@ -1131,6 +1153,7 @@ function NY.build(G,R,folder,progress)
                     end
                 end)
             elseif not bank and not site then sidewalk(t,w,h,id,style,label.Text) end
+            end
             if not accessible[id] and shape==0 and id%3==0 then P(folder,t*C(w*.09,h+6,d*.48),w*.69,13,d*.61,color,steel) end
             if G.glaze then
                 glazed(t*C(0,0,-.08),w-.5,20,h,15,id+11,2200,home and openBand("lot"..id,0))

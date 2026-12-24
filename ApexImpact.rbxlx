@@ -1241,7 +1241,7 @@ function Hustle.start(c)
     end
     function Hustle.stolen(p,i)
         local m=type(i)=="number" and Motors[i]
-        if not m then return end
+        if not m or m.auctionOnly then return end
         hot[p]={i=i,t=os.clock(),at=c.carAt[p],from=c.carAt[p],far=0,quiet=os.clock(),plate=string.format("%s%s%s %04d",
             string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),rnd:NextInteger(0,9999))}
         -- the owner calls the police: a dear car brings two stars
@@ -1883,7 +1883,7 @@ function Estate.dealerCurb(R,d) return Estate.curb(R,Estate.frame(R,d)*C(0,0,-11
 Estate.stands={{-19,-20},{19,-20},{-52,-20},{52,-20},{-19,17},{19,17},{-52,17},{52,17}}
 function Estate.stock(Motors,class)
     local list={}
-    for i,s in ipairs(Motors) do if not s.hidden and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
+    for i,s in ipairs(Motors) do if not s.hidden and not s.auctionOnly and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
     table.sort(list,function(a,b) return Motors[a].price<Motors[b].price end)
     return list
 end
@@ -2627,7 +2627,7 @@ local HALLS={
     {floor={0x17191D,M.SmoothPlastic,.2},wall={0x1B1D22,M.Slate},ceil=0x101114,frame={0x0E0F12,M.Metal},mark=0xFF3A2E,light=0xEAF2FF,ground={0x3A3D42,M.Slate},text=0xFFFFFF,font=Enum.Font.Michroma},
     {floor={0xF3EEE5,M.Marble,.14},wall={0xEDE5D6,M.Marble},ceil=0xFBF7EF,frame={GOLD,M.Metal},mark=0xFFCB66,light=0xFFF0D6,ground={0xD8CFBF,M.Limestone},text=0xFFD98A,font=Enum.Font.Bodoni},
 }
-local function buildHall(R,Motors,d)
+local function buildHall(R,Motors,d,auction)
     local S=HALLS[d.tier]
     local model=Instance.new("Model") model.Name="NYDHall_"..d.id model:SetAttribute("Dealer",d.id)
     local T=tools(model)
@@ -2666,9 +2666,24 @@ local function buildHall(R,Motors,d)
     part(at(0,.12,-78),12,.12,60,lux and 0x6B1020 or black and 0x1A1C20 or 0x4C5055,M.Carpet,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do if lux then part(at(q*6.2,.14,-78),.3,.14,60,S.mark,M.Metal,{ghost=true,soft=true}) else glow(at(q*6.2,.14,-78),.3,.14,60,S.mark) end end
     for i=0,3 do for _,q in ipairs({-1,1}) do if not put(T,"tree2",at(q*11,.1,-56-i*14),1.25) then T.bush(at(q*11,0,-56-i*14),1.1) end end end
     local stock=Estate.stock(Motors,d.class)
+    local auctionCar
+    if auction and d.id=="apex" then for i,m in ipairs(Motors) do if m.auctionOnly then auctionCar=i break end end end
     for i,x in ipairs({-42,42}) do
-        T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,S.mark,nil,{ghost=true,soft=true}),S.mark)
-        local m=stock[#stock-(i-1)] if m then local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true) end
+        local special=auctionCar and i==2
+        local mark=special and 0xD6B05E or S.mark
+        T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,mark,nil,{ghost=true,soft=true}),mark)
+        local m=special and auctionCar or stock[#stock-(i-1)]
+        if m then
+            local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
+            if special then
+                local foot=at(x,0,-66)
+                part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
+                local board=part(foot*C(0,3.3,0)*A(-.15,0,0),7.8,3.2,.35,0x10141A,M.Metal,{name="NYDAuctionBoard"})
+                glow(foot*C(0,1.8,-.25),7.8,.14,.12,mark)
+                T.sign(board,Enum.NormalId.Front,"КОЛЛЕКЦИОННЫЙ\nАУКЦИОН\nОДИН ЛОТ СЕРВЕРА",mark,Enum.Font.GothamBold)
+                auction.attach(board,T.prompt(board,"Посмотреть аукцион","VELARO SPIDER NOTTE",{hold=.25}))
+            end
+        end
     end
     for _,q in ipairs({-1,1}) do for i=0,1 do local l=at(q*(64+i*0),0,-60-i*36) part(l*C(0,8,0),.6,16,.6,S.frame[1],S.frame[2]) local g=glow(l*C(0,16,0),3,.5,1.4,S.light) Out.point(g,S.light,34,1.2) end end
     glow=inner
@@ -2925,7 +2940,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                local hall=buildHall(R,Motors,d)
+                local hall=buildHall(R,Motors,d,c.auction)
                 local curb,yaw=Estate.dealerCurb(R,d)
                 for _,b in ipairs(hall.boards) do
                     local m=Motors[b.car]
@@ -3123,7 +3138,7 @@ function Estate.client(c)
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
                         local car=p:GetAttribute("Car")
-                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars} end
+                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
                         -- the hall stands in the car's world too: walls, stands, planters
                         if R.space and (p.CanCollide or p:GetAttribute("CarOnly")) then
                             if p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then
@@ -3132,6 +3147,8 @@ function Estate.client(c)
                         end
                     end
                 end
+                -- The reused outdoor auction podium must remain within the existing low-quality car count.
+                table.sort(hall.cars,function(a,b) if a.auction~=b.auction then return a.auction end return a.order<b.order end)
                 halls[#halls+1]=hall
                 big[#big+1]={m=model,kind="hall",id=d.id,at=hall.at,on=true}
             end
@@ -6671,7 +6688,7 @@ function Career.server(c)
             if not m or m==first or s.side[s.run.id] then s.run=nil
             else s.run={id=s.run.id,step=math.floor(num(s.run.step,1,#m.steps,1)),n=num(s.run.n,0,1e6,0)} end
         end
-        if s.goal~=nil and not (type(s.goal)=="string" and (cars[s.goal] or flats[s.goal])) then s.goal=nil end
+        if s.goal~=nil and not (type(s.goal)=="string" and ((cars[s.goal] and not cars[s.goal].auctionOnly) or flats[s.goal])) then s.goal=nil end
         if s.title~=nil and type(s.title)~="string" then s.title=nil end
         return s
     end
@@ -7069,7 +7086,7 @@ function Career.server(c)
     function ops.goal(p,s,_,id)
         if id==false then s.goal=nil hold(p) return end
         local pr=c.profile[p]
-        if type(id)~="string" or #id>24 or not (cars[id] or flats[id]) or (PRICES[id] or 0)<=0 or pr.owned[id] then return end
+        if type(id)~="string" or #id>24 or not ((cars[id] and not cars[id].auctionOnly) or flats[id]) or (PRICES[id] or 0)<=0 or pr.owned[id] then return end
         s.goal=id hold(p)
     end
     function ops.title(p,s,_,id)
@@ -9166,7 +9183,7 @@ function Phone.client(c)
         header(p,w-110,"НА ЧТО КОПИМ") button(p,w-100,-4,100,34,"НАЗАД",12,line,paper,function() page="today" draw() end)
         local list={}
         for _,f in ipairs(R.flats) do if f.price>0 and not owned(f.id) then list[#list+1]={f.id,f.title,f.price,"дом"} end end
-        for _,m in ipairs(Motors) do if not m.hidden and not m.street and (m.price or 0)>0 and not owned(m.id) then list[#list+1]={m.id,(m.title or m.name).." "..(m.series or ""),m.price,m.top.." км/ч"} end end
+        for _,m in ipairs(Motors) do if not m.hidden and not m.street and not m.auctionOnly and (m.price or 0)>0 and not owned(m.id) then list[#list+1]={m.id,(m.title or m.name).." "..(m.series or ""),m.price,m.top.." км/ч"} end end
         table.sort(list,function(a,b) return a[3]<b[3] end)
         local s=scroll(p,0,40,w,h-40,#list*52)
         if #list==0 then para(s,4,10,w-20,60,"Всё, что продаётся в городе, уже ваше.",15,dim) end
@@ -13328,6 +13345,368 @@ return B
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Auction">
+        <Properties>
+          <string name="Name">Auction</string>
+          <ProtectedString name="Source"><![CDATA[-- R64: optional, server-local cash-only collector auction. No escrow, no lottery, no Robux.
+-- One known source car edition; only the current leader can be charged, in a single wallet-key transaction.
+local A={ID="r64_velaro_notte",RESERVE=290000,STEP=5000,CAP=1000000,OPEN=30,DURATION=120,COOLDOWN=600,EXTEND=8,MAX_EXTENSIONS=2}
+local function whole(n) return type(n)=="number" and n==n and n>=A.RESERVE and n<=A.CAP and n%1==0 and (n-A.RESERVE)%A.STEP==0 end
+local function receipt(data,id)
+    local life=type(data)=="table" and data.life
+    local receipts=type(life)=="table" and life.auctionReceipts
+    return type(receipts)=="table" and receipts[id] or nil
+end
+local function hasSaved(data,id)
+    if type(data)~="table" or type(data.owned)~="table" then return false end
+    for _,v in ipairs(data.owned) do if v==id then return true end end
+    return false
+end
+local function matches(r,token,amount) return type(r)=="table" and r.lot==token and r.amount==amount end
+local function committed(data,token,amount) return hasSaved(data,A.ID) and matches(receipt(data,A.ID),token,amount) and type(data.cash)=="number" end
+local function lockOf(data,job)
+    return type(data)=="table" and type(data.lock)=="table" and data.lock.id==job
+end
+local function cloneData(v,stack,depth)
+    if type(v)~="table" then return v end
+    if depth>40 or stack[v] then error("invalid cyclic wallet data") end
+    stack[v]=true
+    local t={} for k,x in pairs(v) do t[k]=cloneData(x,stack,depth+1) end
+    stack[v]=nil
+    return t
+end
+function A.newLot(token,now,delay,duration)
+    local opens=now+(delay or A.OPEN)
+    return {token=token,phase="waiting",opens=opens,ends=opens+(duration or A.DURATION),seq=0,n=0,extensions=0}
+end
+function A.nextPrice(lot) return lot and lot.price and lot.price+A.STEP or A.RESERVE end
+function A.openLot(lot,now)
+    if lot.phase=="waiting" and now>=lot.opens then lot.phase="open" return true end
+    return false
+end
+-- All numbers/phase/token/sequence are server-owned. A stale button cannot advance to a more expensive bid.
+function A.accept(lot,now,uid,name,token,seq,amount)
+    if not lot or lot.phase~="open" or now<lot.opens or now>=lot.ends then return false,"closed" end
+    if token~=lot.token or seq~=lot.seq or not whole(amount) or amount~=A.nextPrice(lot) then return false,"stale" end
+    if lot.leader==uid then return false,"leader" end
+    lot.leader,lot.name,lot.price=uid,name,amount
+    lot.n+=1 lot.seq+=1
+    if lot.ends-now<A.EXTEND and lot.extensions<A.MAX_EXTENSIONS then lot.ends+=A.EXTEND lot.extensions+=1 end
+    return true,"bid"
+end
+function A.beginClose(lot,now)
+    if lot.phase~="open" or now<lot.ends then return false end
+    lot.phase="settling" lot.seq+=1
+    return true
+end
+function A.finish(lot,phase,reason,now)
+    if lot.phase~="settling" then return false end
+    lot.phase,lot.reason,lot.nextAt=phase,reason,now+A.COOLDOWN
+    lot.seq+=1
+    return true
+end
+
+-- Durable acquisition. Uses existing per-profile save lock: this is not a second store, no bid escrow, no global lock.
+-- Debits from ordinary purchases are briefly rejected for this one finalist; positive earnings continue and stay dirty.
+-- Snapshot money + ownership + bounded receipt in one immutable UpdateAsync replacement. Retry the *same* token.
+-- If a failed request's outcome cannot be verified, stop saving the possibly stale wallet rather than overwrite it.
+function A.commitWallet(c,p,token,amount)
+    local pr=c.profile[p]
+    if not pr or type(token)~="string" or #token<1 or #token>96 or not whole(amount) then return "invalid" end
+    if pr.owned[A.ID] and matches(receipt(pr,A.ID),token,amount) then return "ok",false end
+    local function valid()
+        return c.profile[p]==pr and c.active(p) and not pr.readOnly and not pr.auctionTxn and c.wallets~=nil
+            and c.ready() and not pr.owned[A.ID] and type(pr.cash)=="number" and pr.cash>=amount
+    end
+    if not valid() then return "ineligible" end
+    -- An ordinary write already queued may finish; never hold a new lock while waiting for it.
+    for _=1,20 do if not pr.saving then break end c.sleep(.1) if not valid() then return "ineligible" end end
+    if pr.saving or not valid() then return "busy" end
+    pr.auctionTxn=true pr.saving=true
+    local originalCash=pr.cash
+    local stamp={lot=token,amount=amount,t=c.now()}
+    local key="u"..p.UserId
+    local snapOK,snapshot=pcall(function()
+        local own={}
+        for id,yes in pairs(pr.owned) do if yes then own[#own+1]=id end end
+        own[#own+1]=A.ID table.sort(own)
+        local life=cloneData(type(pr.life)=="table" and pr.life or {},{},0)
+        life.auctionReceipts=type(life.auctionReceipts)=="table" and life.auctionReceipts or {}
+        life.auctionReceipts[A.ID]=cloneData(stamp,{},0)
+        return {cash=originalCash-amount,owned=own,daily=pr.daily,gear=cloneData(pr.gear or {},{},0),ammo=cloneData(pr.ammo or {},{},0),life=life,lock={id=c.jobId,t=c.now()}}
+    end)
+    if not snapOK then pr.auctionTxn=nil pr.saving=false return "save" end
+    local result,authoritative,lockLost
+    local transactionOK=pcall(function()
+    for attempt=1,3 do
+        local decision,observed
+        local ok,record=pcall(function()
+            return c.wallets:UpdateAsync(key,function(old)
+                -- Roblox can invoke this callback again. It never mutates the live profile and never yields.
+                decision,observed=nil,nil
+                if committed(old,token,amount) then
+                    observed=old
+                    if not lockOf(old,c.jobId) then decision="already_lost" return nil end
+                    decision="already" return old
+                end
+                if not lockOf(old,c.jobId) then decision="lost" return nil end
+                -- A different receipt or ownership in the authoritative record is not a new sale.
+                if hasSaved(old,A.ID) or receipt(old,A.ID)~=nil then decision="conflict" return nil end
+                decision="write" return snapshot
+            end)
+        end)
+        if ok then
+            if committed(record,token,amount) or committed(observed,token,amount) then
+                authoritative=committed(record,token,amount) and record or observed
+                result="ok" lockLost=decision=="already_lost" or not lockOf(authoritative,c.jobId) break
+            elseif decision=="lost" or decision=="conflict" then result="ineligible" lockLost=true break end
+        end
+        -- A network error may still mean the write completed; never change the token or charge again.
+        if attempt<3 then c.sleep(.25*attempt) end
+    end
+    if not result then
+        -- Official DataStore advice: uncached authoritative read on an ambiguous write failure.
+        local ok,record=pcall(c.readLatest,key)
+        if ok and committed(record,token,amount) then result="ok" authoritative=record lockLost=not lockOf(record,c.jobId)
+        elseif ok and lockOf(record,c.jobId) and not hasSaved(record,A.ID) and receipt(record,A.ID)==nil then result="save"
+        else result="unknown" lockLost=true end
+    end
+    if result=="ok" then
+        -- Positive earnings may have arrived after the snapshot. Do not lose them by replacing the live profile.
+        -- No regular debit was allowed during the transaction; any unexpected mismatch becomes read-only.
+        if pr.cash<originalCash then pr.cash=authoritative.cash lockLost=true
+        else pr.cash-=amount end
+        pr.owned[A.ID]=true
+        pr.life=type(pr.life)=="table" and pr.life or {}
+        pr.life.auctionReceipts=type(pr.life.auctionReceipts)=="table" and pr.life.auctionReceipts or {}
+        pr.life.auctionReceipts[A.ID]=stamp
+        pr.rev=(pr.rev or 0)+1 c.dirty[p]=true
+    end
+    end)
+    -- An unexpected local failure after a request could mean the backend committed. Never release a writable stale wallet.
+    if not transactionOK then result="unknown" lockLost=true end
+    if lockLost then pr.readOnly=true pcall(c.temporary,p) end
+    -- PlayerRemoving/autosave have been waiting on the same existing lock; now they see the final live result.
+    pr.auctionTxn=nil pr.saving=false
+    if result=="ok" and p.Parent then pcall(c.publish,p) end
+    return result,result=="ok"
+end
+
+local messages={closed="ТОРГИ ЗАКРЫТЫ",stale="ЦЕНА ИЗМЕНИЛАСЬ — ПРОВЕРЬТЕ НОВУЮ СТАВКУ",leader="ВЫ И ТАК ЛИДИРУЕТЕ",bid="ВАША СТАВКА ПРИНЯТА",away="ПОДОЙДИТЕ К ЛОТУ",readOnly="ВРЕМЕННЫЙ КОШЕЛЁК — СТАВКИ НЕДОСТУПНЫ",owned="ЭТА СЕРИЯ УЖЕ У ВАС",cash="НЕДОСТАТОЧНО ИГРОВЫХ ДЕНЕГ",cap="ДОСТИГНУТ ВЕРХНИЙ ПРЕДЕЛ СТАВКИ",unpaid="ЛИДЕР НЕ СМОГ ОПЛАТИТЬ — ЛОТ НЕ ПРОДАН",loading="МОДЕЛЬ ЕЩЁ ЗАГРУЖАЕТСЯ",wait="ПОДОЖДИТЕ СЕКУНДУ",wanted="СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",sold="ЛОТ ПРОДАН",left="ЛИДЕР ПОКИНУЛ СЕРВЕР — ЛОТ НЕ ПРОДАН",save="СОХРАНЕНИЕ НЕ ПОДТВЕРЖДЕНО — ЛОТ НЕ ПРОДАН",unknown="РЕЗУЛЬТАТ СОХРАНЕНИЯ НЕИЗВЕСТЕН — ПРОВЕРЬТЕ ПОСЛЕ ВХОДА",unsold="ЛОТ НЕ ПРОДАН",busy="КОШЕЛЁК ЕЩЁ СОХРАНЯЕТСЯ"}
+A.messages=messages
+function A.server(c)
+    local edition for _,m in ipairs(c.Motors) do if m.id==A.ID and m.auctionOnly then edition=m break end end
+    assert(edition and edition.sourceCabin,"auction requires a verified source edition")
+    local net=Instance.new("RemoteEvent") net.Name="AuctionNet" net.Parent=c.store
+    local E={net=net,clock=function() return workspace:GetServerTimeNow() end}
+    local viewers=setmetatable({},{__mode="k"}) local last=setmetatable({},{__mode="k"})
+    local Http=game:GetService("HttpService")
+    local function ready() return c.Motors.sourceReady(edition) end
+    local function near(p)
+        local board=E.board
+        local root,h=c.rootOf(p)
+        return board and board.Parent and p.Parent and root and h and h.Health>0 and p:GetAttribute("OnFoot")==true and (root.Position-board.Position).Magnitude<=15
+    end
+    local function canPay(p,amount)
+        local pr=c.profile[p]
+        if not p.Parent or not pr or pr.readOnly or p:GetAttribute("WalletTemporary") then return false,"readOnly" end
+        if pr.owned[A.ID] then return false,"owned" end
+        if not ready() then return false,"loading" end
+        if type(pr.cash)~="number" or pr.cash<amount then return false,"cash" end
+        return true
+    end
+    function E.snapshot(p)
+        local l=E.lot
+        local amount=A.nextPrice(l)
+        local can,why=canPay(p,amount)
+        if amount>A.CAP then can,why=false,"cap" end
+        if not near(p) then can,why=false,"away" elseif c.stars(p)>0 then can,why=false,"wanted" end
+        local phase=l and l.phase or "loading"
+        local mine=l and l.leader==p.UserId or false
+        if mine then can,why=false,"leader" end
+        return {id=A.ID,title="SERAFINA VELARO SPIDER NOTTE",phase=phase,token=l and l.token or "",seq=l and l.seq or 0,price=l and l.price or 0,next=amount,opens=l and l.opens or 0,ends=l and l.ends or 0,nextAt=l and l.nextAt or 0,n=l and l.n or 0,leader=l and l.name or "",mine=mine,canBid=phase=="open" and amount<=A.CAP and can or false,why=why,reason=l and l.reason or nil}
+    end
+    local function send(p,op,reason)
+        if p.Parent then net:FireClient(p,op,E.snapshot(p),reason) end
+    end
+    local function broadcast()
+        for p in pairs(viewers) do if near(p) then send(p,"state") else viewers[p]=nil if p.Parent then net:FireClient(p,"close") end end end
+    end
+    function E.open(p)
+        if not near(p) or not c.profile[p] then return false end
+        viewers[p]=true send(p,"open") return true
+    end
+    function E.attach(board,prompt)
+        assert(not E.board or E.board==board,"auction already attached")
+        E.board=board E.prompt=prompt
+        board:SetAttribute("AuctionLot",true)
+        prompt.Triggered:Connect(function(p) E.open(p) end)
+    end
+    function E.bid(p,token,seq,amount)
+        local t=E.clock()
+        if last[p] and t-last[p]<.7 then return false,"wait" end last[p]=t
+        local function reject(reason) if viewers[p] then send(p,"state",reason) end return false,reason end
+        if not viewers[p] or not near(p) then return reject("away") end
+        if c.stars(p)>0 then return reject("wanted") end
+        if type(token)~="string" or #token>96 or type(seq)~="number" or seq%1~=0 or not whole(amount) or amount~=A.nextPrice(E.lot) then return reject("stale") end
+        local ok,reason=canPay(p,amount) if not ok then return reject(reason) end
+        local name=p.DisplayName or p.Name or "Участник"
+        local n,cut=pcall(utf8.offset,name,25) if n and cut then name=name:sub(1,cut-1) end
+        ok,reason=A.accept(E.lot,t,p.UserId,name,token,seq,amount)
+        if not ok then return reject(reason) end
+        broadcast() send(p,"state","bid") return true,"bid"
+    end
+    net.OnServerEvent:Connect(function(p,op,token,seq,amount)
+        if op=="close" then viewers[p]=nil return end
+        if op=="bid" then E.bid(p,token,seq,amount) end
+    end)
+    function E.leave(p)
+        viewers[p]=nil last[p]=nil
+        local l=E.lot
+        if l and l.phase=="open" and l.leader==p.UserId then
+            l.phase="settling" A.finish(l,"unsold","left",E.clock()) broadcast()
+        end
+    end
+    function E.step()
+        local t=E.clock()
+        if not E.board or not E.board.Parent then return end
+        for p in pairs(viewers) do if not near(p) then viewers[p]=nil if p.Parent then net:FireClient(p,"close") end end end
+        local l=E.lot
+        if not l or l.nextAt and t>=l.nextAt then
+            if ready() then E.lot=A.newLot(Http:GenerateGUID(false),t) broadcast() end return
+        end
+        if l.phase=="waiting" and ready() and A.openLot(l,t) then broadcast() end
+        if l.phase=="waiting" and not ready() then return end
+        if l.phase=="open" and not ready() then l.phase="settling" A.finish(l,"unsold","loading",t) broadcast() return end
+        if not A.beginClose(l,t) then return end
+        broadcast()
+        local winner
+        for _,p in ipairs(c.players()) do if p.UserId==l.leader and p.Parent then winner=p break end end
+        if not winner then A.finish(l,"unsold",l.leader and "left" or "unsold",E.clock()) broadcast() return end
+        local ok,why=canPay(winner,l.price)
+        if not ok then A.finish(l,"unsold",why=="cash" and "unpaid" or "unsold",E.clock()) broadcast() return end
+        -- Phase 'settling' was sealed before yielding. There is deliberately no fallback winner.
+        local good,res=pcall(c.settle,winner,l.token,l.price)
+        if not good then res="unknown" end
+        if res=="ok" then A.finish(l,"sold","sold",E.clock()) if winner.Parent then c.note(winner,"АУКЦИОН: VELARO SPIDER NOTTE В ВАШЕМ ПАРКИНГЕ") end
+        elseif res=="unknown" then A.finish(l,"pending","unknown",E.clock()) if winner.Parent then c.note(winner,messages.unknown) end
+        else A.finish(l,"unsold",res=="busy" and "busy" or "save",E.clock()) end
+        broadcast()
+    end
+    game:GetService("Players").PlayerRemoving:Connect(function(p) E.leave(p) end)
+    task.spawn(function() while true do task.wait(.5) E.step() end end)
+    return E
+end
+
+-- Explicit optional board modal; no continuously drawn model or on-screen activity when it is closed.
+function A.client(c)
+    local G,street,player,net,input=c.G,c.street,c.player,c.net,c.input
+    local K={open=false} local state,confirm,msg
+    local gui=Instance.new("ScreenGui") gui.Name="NYDAuction" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=68 gui.Enabled=false gui.Parent=player:WaitForChild("PlayerGui")
+    local ink,panel,line,paper,dim,amber,mint=0x0C1017,0x151C25,0x293547,0xF5F7FA,0xA6B4C0,0xE2B367,0x89E0AE
+    local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
+    local function box(parent,name,color,class)
+        local p=Instance.new(class or "Frame") p.Name=name p.BorderSizePixel=0 p.BackgroundColor3=rgb(color) p.Parent=parent return p
+    end
+    local function text(parent,name,size,col,font,align)
+        local t=box(parent,name,ink,"TextLabel") t.BackgroundTransparency=1 t.Text="" t.TextColor3=rgb(col or paper) t.TextSize=size t.Font=font or Enum.Font.GothamMedium t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextWrapped=true return t
+    end
+    local function button(parent,name,col,fg)
+        local b=box(parent,name,col,"TextButton") b.TextColor3=rgb(fg) b.TextSize=16 b.Font=Enum.Font.GothamBold b.Selectable=false
+        local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,10) r.Parent=b return b
+    end
+    local outside=button(gui,"Dismiss",0x05080C,paper) outside.Size=UDim2.fromScale(1,1) outside.BackgroundTransparency=.24 outside.Text="" outside.AutoButtonColor=false
+    local card=box(outside,"AuctionCard",ink) card.AnchorPoint=Vector2.new(.5,.5) card.Position=UDim2.fromScale(.5,.5) card.Active=true
+    local round=Instance.new("UICorner") round.CornerRadius=UDim.new(0,18) round.Parent=card
+    local border=Instance.new("UIStroke") border.Color=rgb(line) border.Thickness=1.5 border.Parent=card
+    local title=text(card,"Title",17,amber,Enum.Font.GothamBold) title.Text="КОЛЛЕКЦИОННЫЙ АУКЦИОН"
+    local close=button(card,"Close",line,paper) close.Text="×" close.TextSize=28
+    local name=text(card,"Edition",20,paper,Enum.Font.GothamBold) name.Text="SERAFINA VELARO SPIDER NOTTE"
+    for _,q in ipairs({title,name}) do q.TextScaled=true q.TextWrapped=false local lim=Instance.new("UITextSizeConstraint") lim.MinTextSize=12 lim.MaxTextSize=q==title and 17 or 20 lim.Parent=q end
+    local desc=text(card,"Scope",12,dim) desc.Text="ОДИН ЛОТ ТЕКУЩЕГО СЕРВЕРА  •  ТОЛЬКО ИГРОВЫЕ $"
+    local prices=box(card,"Prices",panel) local pround=Instance.new("UICorner") pround.CornerRadius=UDim.new(0,10) pround.Parent=prices
+    local priceHead=text(prices,"PriceHead",12,dim) local price=text(prices,"Price",26,amber,Enum.Font.GothamBold)
+    local timer=text(prices,"Timer",23,paper,Enum.Font.GothamBold,Enum.TextXAlignment.Right) local timerHead=text(prices,"TimerHead",12,dim,nil,Enum.TextXAlignment.Right)
+    local info=text(card,"Leader",14,paper) local wallet=text(card,"Wallet",14,mint)
+    local status=text(card,"Status",12,dim) local bid=button(card,"Bid",amber,ink)
+    local function rect(o,x,y,w,h) o.Position=UDim2.fromOffset(x,y) o.Size=UDim2.fromOffset(w,h) end
+    local function cash(n) return "$"..tostring(math.floor(tonumber(n) or 0)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+    local function timeleft(n) n=math.max(0,math.ceil(n)) return string.format("%d:%02d",math.floor(n/60),n%60) end
+    function K.layout()
+        local cam=workspace.CurrentCamera local vp=cam and cam.ViewportSize or Vector2.new(844,390)
+        local w=math.min(520,math.max(280,vp.X-16)) local h=math.min(358,math.max(300,vp.Y-16))
+        card.Size=UDim2.fromOffset(w,h)
+        local compact=h<332
+        rect(title,16,compact and 6 or 10,w-76,32) rect(close,w-58,compact and 4 or 8,44,44)
+        rect(name,16,compact and 43 or 49,w-32,28) rect(desc,16,compact and 70 or 77,w-32,23)
+        rect(prices,16,compact and 95 or 105,w-32,compact and 58 or 70)
+        rect(priceHead,12,4,w-182,18) rect(price,12,compact and 20 or 24,w-182,compact and 30 or 33)
+        rect(timerHead,w-162,4,114,18) rect(timer,w-162,compact and 20 or 24,114,compact and 30 or 33)
+        rect(info,16,compact and 158 or 180,w-32,24) rect(wallet,16,compact and 183 or 205,w-32,23)
+        local top=compact and 207 or 231
+        rect(status,16,top,w-32,math.max(34,h-62-top)) rect(bid,16,h-56,w-32,48)
+    end
+    local function draw()
+        if not state then return end
+        local now=workspace:GetServerTimeNow()
+        local phase=state.phase
+        priceHead.Text=(phase=="sold" or phase=="pending") and "ИТОГОВАЯ ЦЕНА" or state.price>0 and "ТЕКУЩАЯ СТАВКА" or "СТАРТОВАЯ ЦЕНА"
+        price.Text=cash(state.price>0 and state.price or A.RESERVE)
+        if phase=="open" then timerHead.Text="ДО ЗАКРЫТИЯ" timer.Text=timeleft(state.ends-now)
+        elseif phase=="waiting" then timerHead.Text="ДО НАЧАЛА" timer.Text=timeleft(state.opens-now)
+        elseif phase=="settling" then timerHead.Text="ОФОРМЛЕНИЕ" timer.Text="…"
+        elseif state.nextAt and state.nextAt>now then timerHead.Text="НОВЫЙ ЛОТ" timer.Text=timeleft(state.nextAt-now)
+        else timerHead.Text="СЕЙЧАС" timer.Text="—" end
+        if phase=="sold" then info.Text=state.mine and "ВЫ ПОБЕДИЛИ" or "ПОБЕДИТЕЛЬ: "..state.leader
+        elseif phase=="pending" then info.Text="ОФОРМЛЕНИЕ НЕ ПОДТВЕРЖДЕНО"
+        elseif phase=="open" or phase=="settling" then info.Text=state.mine and "ВЫ ЛИДИРУЕТЕ  •  "..cash(state.price) or state.leader~="" and "ЛИДЕР: "..state.leader or "ЕЩЁ НЕТ СТАВОК"
+        else info.Text="СТАВКИ В ЭТОМ РАУНДЕ: "..state.n end
+        wallet.Text="ВАШ БАЛАНС: "..cash(player:GetAttribute("Cash"))
+        local reason=msg or state.reason or (not state.canBid and state.why)
+        local explain=confirm and ("ПОДТВЕРДИТЕ "..cash(state.next)..". СПИСАНИЕ ТОЛЬКО ПРИ ПОБЕДЕ.") or "Списывается только при победе. Если лидер вышел или не может оплатить — лот не продан."
+        status.Text=reason and messages[reason] or explain
+        if confirm then status.Text=explain end
+        local active=state.canBid and phase=="open" and now<state.ends and state.next<=A.CAP
+        bid.Active=active bid.AutoButtonColor=active bid.BackgroundColor3=rgb(active and amber or line) bid.TextColor3=rgb(active and ink or dim)
+        bid.Text=active and ((confirm and "ПОДТВЕРДИТЬ  " or "СТАВКА  ")..cash(state.next)) or (phase=="sold" and (state.mine and "МАШИНА В ПАРКИНГЕ" or "ЛОТ ПРОДАН") or phase=="pending" and "ОЖИДАЕТ ПРОВЕРКИ" or phase=="settling" and "ОФОРМЛЕНИЕ…" or phase=="open" and state.mine and "ВЫ ЛИДИРУЕТЕ" or "СТАВКИ НЕДОСТУПНЫ")
+    end
+    function K.close()
+        if not K.open then return end K.open=false gui.Enabled=false confirm=nil state=nil msg=nil
+        if G.auctionOpen then G.auctionOpen=nil c.freeze(false) end
+        net:FireServer("close")
+    end
+    function K.isOpen() return K.open end
+    function K.nodes() return {card=card,bid=bid,close=close,info=info,wallet=wallet,status=status,price=price,priceHead=priceHead,timer=timer,timerHead=timerHead} end
+    close.Activated:Connect(K.close) outside.Activated:Connect(K.close)
+    local function bidTap()
+        if not K.open or not state or not state.canBid or workspace:GetServerTimeNow()>=state.ends then return end
+        if not confirm then confirm={token=state.token,seq=state.seq,price=state.next} msg=nil draw() return end
+        local req=confirm confirm=nil
+        if req.token~=state.token or req.seq~=state.seq or req.price~=state.next then msg="stale" draw() return end
+        net:FireServer("bid",req.token,req.seq,req.price) msg="wait" draw()
+    end
+    bid.Activated:Connect(bidTap) K.bidTap=bidTap
+    net.OnClientEvent:Connect(function(op,new,reason)
+        if op=="close" then K.close() return end
+        if type(new)~="table" or new.id~=A.ID then return end
+        if op=="open" and not K.open then
+            if not street.on or street.menu or G.photoOn or G.purchase then net:FireServer("close") return end
+            K.open=true G.auctionOpen=true gui.Enabled=true c.freeze(true) K.layout()
+        end
+        if not K.open then return end
+        if confirm and (new.token~=confirm.token or new.seq~=confirm.seq or new.next~=confirm.price) then confirm=nil end
+        state=new msg=reason draw()
+    end)
+    input.InputBegan:Connect(function(io,used) if K.open and not used and io.KeyCode==Enum.KeyCode.Escape then K.close() end end)
+    player:GetAttributeChangedSignal("Cash"):Connect(function() if K.open then draw() end end)
+    player:GetAttributeChangedSignal("OnFoot"):Connect(function() if K.open and not player:GetAttribute("OnFoot") then K.close() end end)
+    task.spawn(function() while gui.Parent do task.wait(1) if K.open then K.layout() draw() end end end)
+    return K
+end
+return A
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -13475,6 +13854,17 @@ for _,c in ipairs(street) do
 end
 for _,m in ipairs(M) do if m.street then m.price=0 end end
 for _,m in ipairs(M) do if not m.street and (m.price or 0)>=20000 and (m.price or 0)<110000 then m.steal=true end end -- what the fence may order from the street
+-- R64 auction edition: same approved source shape and dynamics, distinct collectable ID/stock finish.
+-- Append only, never shift old street-car/remote numeric indices. Not an ordinary priced dealer or stolen lot.
+do
+    local function clone(t) local c={} for k,v in pairs(t) do c[k]=type(v)=="table" and clone(v) or v end return c end
+    for _,m in ipairs(M) do if m.id=="r63_velaro" then
+        local e=clone(m)
+        e.id="r64_velaro_notte" e.name="VELARO NOTTE" e.series="VELARO SPIDER NOTTE" e.color=11 e.price=290000
+        e.auctionOnly=true e.hidden=false e.steal=false e.street=false
+        table.insert(M,e) break
+    end end
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 local checked=setmetatable({},{__mode="k"})
@@ -13663,7 +14053,7 @@ R.greens={{-2552,4136,-2370,4318},{-2480,744,-2298,926},{-2280,3640,-2098,3822},
 -- R53: three of these corner lots carry a car dealership (module Estate builds them).
 R.dealers={
     {id="auto",lot=8,name="BROADWAY AUTO",tag="ПЕРВАЯ СЕРЬЁЗНАЯ МАШИНА",desc="Автосалон: машины до $110,000. Вход пешком",class=1,tier=1},
-    {id="apex",lot=12,name="APEX MOTORSPORT",tag="СПОРТКАРЫ И СУПЕРКАРЫ",desc="Автосалон: спорткары и суперкары. Вход пешком",class=2,tier=2},
+    {id="apex",lot=12,name="APEX MOTORSPORT",tag="СПОРТКАРЫ И СУПЕРКАРЫ",desc="Спорткары и суперкары. Коллекционный аукцион на площадке APEX. Вход пешком",class=2,tier=2},
     {id="house",lot=20,name="ALDERMONT HOUSE",tag="ЛЮКС И БОЛЬШИЕ ВНЕДОРОЖНИКИ",desc="Автосалон: люкс и большие внедорожники. Вход пешком",class=3,tier=3},
 }
 function R.greenUse(i)
@@ -20253,6 +20643,18 @@ local pi,sin,cos,abs=math.pi,math.sin,math.cos,math.abs
 local M=Enum.Material
 local stone,steel,glow,grass=M.Concrete,M.Metal,M.Neon,M.Grass
 local charcoal,brass,white,amber=0x202835,0xBB905C,0xF5EFE1,0xFFC17A
+-- R64: restrained avenue finish. Reuse the existing authored RGBA bay atlas; let the
+-- real native glass substrate read through its daytime window pixels, not more emissive layers.
+NY.FACADE_FINISH={glassMin=.14,glassVariation=.12,arcadeTransparency=.14,corniceY=16.8,corniceZ=-.35,corniceHeight=3.6,corniceDepth=1.2}
+function NY.facadeTextureTransparency(variation,glass)
+    if glass then return NY.FACADE_FINISH.glassMin+variation*NY.FACADE_FINISH.glassVariation end
+    return .04+variation*.14
+end
+function NY.boutiqueCornice(site,w)
+    local f=NY.FACADE_FINISH
+    return {name="BoutiquePodium_"..site.lot,cf=C(0,f.corniceY,f.corniceZ),size=V(w,f.corniceHeight,f.corniceDepth),
+        color=site.boutique=="relic" and 0x383941 or 0xD4C9B9,mat=M.Marble,reflect=.08}
+end
 -- One import shared by all clients. Use only our named geometry; no scripts,
 -- constraints or other asset descendants are inserted into the running game.
 local kitNames={"Galerie","Bistro","Escape","Crown","Corner","Cistern","Scaffold","Kiosk","Basket","Foundry","Palisade","Prism"}
@@ -20671,7 +21073,7 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    local function windows(p,faces,plain)
+    local function windows(p,faces,plain,avenueGlass)
         local pos=p.CFrame.Position
         local r1,r2,r3,r4=noise(pos.X,pos.Z,1),noise(pos.X,pos.Z,2),noise(pos.X,pos.Z,3),noise(pos.X,pos.Z,4)
         pcall(function()
@@ -20689,7 +21091,9 @@ function NY.build(G,R,folder,progress)
                 tile.StudsPerTileU=u tile.StudsPerTileV=vv
                 tile.OffsetStudsU=math.floor(r4*u) tile.OffsetStudsV=math.floor(r1*vv*.5)
                 tile.Color3=tint
-                tile.Transparency=.04+r2*.14
+                local glass=avenueGlass==true and p.Material==M.Glass
+                if glass then tile.Name="NYDAvenueGlass" end
+                tile.Transparency=NY.facadeTextureTransparency(r2,glass)
                 tile.Parent=p
             end
         end
@@ -21339,8 +21743,8 @@ function NY.build(G,R,folder,progress)
             if home then core,upper=storeys("lot"..id,t*C(0,0,d/2),w,h,d,color,clad,style==3 and .12 or .02)
             else core=P(folder,t*C(0,(h+start)/2,d/2),w,h-start,d,color,clad,style==3 and .12 or .02) end
             core.Name="Avenue_"..id
-            windows(core,{N.Front,N.Back,N.Left,N.Right},shape~=0 or upper~=nil)
-            if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right}) end
+            windows(core,{N.Front,N.Back,N.Left,N.Right},shape~=0 or upper~=nil,style==3)
+            if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right},nil,style==3) end
             if bank then
                 assert((t.Position-R.bank.frame.Position).Magnitude<.1,"TIDE BANK lot moved")
                 space.add(t*C(0,4,.5),V(w,8,1),stone)
@@ -21350,11 +21754,19 @@ function NY.build(G,R,folder,progress)
             else
             local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x7A6155 or 0x5A6B75,M.Glass,.11)
             local panes=Instance.new("Texture")
-            panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
+            arcade.Name="AvenueArcade_"..id
+            panes.Name="NYDArcadeGlaze" panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
             panes.StudsPerTileU=w*1.14 panes.StudsPerTileV=128
+            panes.Transparency=NY.FACADE_FINISH.arcadeTransparency
             panes.Parent=arcade
             end
             P(folder,t*C(0,h,d*.5),w+1.54,2,d+1.7,style==3 and 0x363E48 or 0xAE9F8E,steel)
+            -- Custom boutiques already have a complete signed ground-floor fascia in Boutique.front.
+            -- Replace the duplicate generic protruding sign with a matching architectural cornice (same one Part).
+            if site and site.boutique then
+                local q=NY.boutiqueCornice(site,w)
+                P(folder,t*q.cf,q.size.X,q.size.Y,q.size.Z,q.color,q.mat,q.reflect).Name=q.name
+            else
             -- Cap the podium; a genuine overhang and a sill still read on mobile.
             local fasciaColors={0x442A26,0x283532,0x172636,0x2E2A3A,0x3A2F22,0x1E3A34,0x4A1F24,0x222428}
             local fascia=P(folder,t*C(0,16.9,-1.7),w,4.7,4,fasciaColors[1+math.floor(noise(x,z,14)*#fasciaColors)],steel)
@@ -21378,6 +21790,7 @@ function NY.build(G,R,folder,progress)
                     end
                 end)
             elseif not bank and not site then sidewalk(t,w,h,id,style,label.Text) end
+            end
             if not accessible[id] and shape==0 and id%3==0 then P(folder,t*C(w*.09,h+6,d*.48),w*.69,13,d*.61,color,steel) end
             if G.glaze then
                 glazed(t*C(0,0,-.08),w-.5,20,h,15,id+11,2200,home and openBand("lot"..id,0))
@@ -27586,7 +27999,7 @@ local function loadWallet(p)
         local ok,rank=pcall(function() return p:GetRankInGroup(game.CreatorId) end)
         owner=ok and rank>=255
     end
-    if owner then pr.boss=true for id in pairs(PRICES) do pr.owned[id]=true end end
+    if owner then pr.boss=true for id in pairs(PRICES) do if not (Atelier.auctionOnly and Atelier.auctionOnly[id]) then pr.owned[id]=true end end end
     if owner and (pr.cash or 0)<1e7 then pr.cash=1e7 end -- R57b: money for the owner's own tests, topped up on every visit
     if not p.Parent then profile[p]=pr saveWallet(p,true) profile[p]=nil return end -- left while loading: free the save
     profile[p]=pr
@@ -27597,6 +28010,9 @@ function saveWallet(p,last)
     local pr=profile[p]
     if not (wallets and pr and (dirty[p] or last)) or pr.readOnly then return end
     while pr.saving do task.wait(.1) end
+    -- Auction settlement may have finished as read-only/unknown while a queued autosave or leave waited.
+    -- Never write the stale in-memory copy over a possibly committed receipt, and never write a replaced profile.
+    if pr.readOnly or profile[p]~=pr then return end
     if not dirty[p] and not last then return end
     pr.saving=true
     local owned={}
@@ -27623,7 +28039,7 @@ local Economy={}
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
 function Economy.add(p,amount,reason)
     local pr=profile[p]
-    if not pr or type(amount)~="number" or amount~=amount then return false end
+    if not pr or type(amount)~="number" or amount~=amount or pr.auctionTxn and amount<0 then return false end
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
@@ -27632,7 +28048,7 @@ function Economy.add(p,amount,reason)
 end
 function Economy.spend(p,amount,reason)
     local pr=profile[p]
-    if not pr or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
+    if not pr or pr.auctionTxn or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
     return Economy.add(p,-amount,reason)
 end
 -- R51: a big purchase from a door or a price board takes two presses (one stray tap used to spend everything). True when
@@ -27650,6 +28066,8 @@ function Economy.buy(p,id)
     local pr=profile[p]
     local price=PRICES[id]
     if not pr or not price then return "unknown" end
+    if Atelier.auctionOnly and Atelier.auctionOnly[id] then return "auction" end
+    if pr.auctionTxn then return "busy" end
     if Atelier.sourceCars and Atelier.sourceCars[id] and not Atelier.motors.sourceReady(Atelier.sourceCars[id]) then return "loading" end
     if pr.owned[id] then return true end
     if pr.cash<price then return "cash" end
@@ -27660,11 +28078,13 @@ function Economy.buy(p,id)
 end
 -- R52: every car of the list has its price here (street cars: the papers after a theft).
 pcall(function()
-    Atelier.motors=require(store:WaitForChild("Motors")) Atelier.sourceCars={}
+    Atelier.motors=require(store:WaitForChild("Motors")) Atelier.sourceCars={} Atelier.auctionOnly={}
     for _,m in ipairs(Atelier.motors) do
         if not m.street and PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end
         if m.sourceCabin then Atelier.sourceCars[m.id]=m end
+        if m.auctionOnly then Atelier.auctionOnly[m.id]=true end
     end
+    Atelier.auctionModule=require(store:WaitForChild("Auction"))
 end)
 _G.NYDEconomy=Economy
 local economyHook=Instance.new("BindableFunction")
@@ -27674,6 +28094,7 @@ economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
 shop.OnServerInvoke=function(p,op,id)
+    if op=="buy" and type(id)=="string" and Atelier.auctionOnly and Atelier.auctionOnly[id] then return "auction" end
     if op=="buy" and type(id)=="string" and not id:find("^street_") and not id:find("^mod_") and not id:find("^look_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
     if op=="arms" and type(id)=="string" and _G.NYDArmsBuy then return _G.NYDArmsBuy(p,id) end
     if op=="catalog" and _G.NYDCatalog then return _G.NYDCatalog(p) end
@@ -28292,6 +28713,8 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
     elseif op=="seen" then Wanted.seen(p)
     elseif op=="repair" and not p:GetAttribute("OnFoot") then p:SetAttribute("CarHealth",100)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
+        -- The auction edition is never a stealable roadside model; its shared base asset remains mapped normally.
+        if type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].auctionOnly then return end
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or not ((root.Position-arg).Magnitude<=20) then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         toCar(p)
@@ -28590,8 +29013,26 @@ end
 -- ===== R53: homes (flat, lift, car park, street door) and the three dealerships: module Estate =====
 do
     local ok,err=pcall(function()
+        local A=Atelier.auctionModule
+        if not A then return end
+        local function ready() return Atelier.motors.sourceReady(Atelier.sourceCars[A.ID]) end
+        Atelier.auction=A.server({Motors=Atelier.motors,profile=profile,store=store,rootOf=rootOf,stars=stars,
+            players=function() return Players:GetPlayers() end,
+            note=function(p,msg) footRemote:FireClient(p,"note",msg) end,
+            settle=function(p,token,amount)
+                return A.commitWallet({profile=profile,wallets=wallets,dirty=dirty,jobId=game.JobId,ready=ready,
+                    now=os.time,sleep=task.wait,active=function(q) return q.Parent~=nil and not leaving[q.UserId] end,
+                    publish=publish,temporary=function(q) if q.Parent then q:SetAttribute("WalletTemporary",true) end end,
+                    readLatest=function(key)
+                        local opts=Instance.new("DataStoreGetOptions") opts.UseCache=false
+                        return wallets:GetAsync(key,opts)
+                    end},p,token,amount)
+            end})
+    end)
+    if not ok then warn("[NYD] auction: "..tostring(err)) end
+    ok,err=pcall(function()
         Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
-            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,players=function() return Players:GetPlayers() end,
+            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,players=function() return Players:GetPlayers() end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
             place=function(p,pos,yaw) carAt[p]=pos carBearing[p]=yaw carStamp[p]=os.clock() p:SetAttribute("CarPos",pos) end,
@@ -29052,7 +29493,7 @@ local R=module("Region")
 local D=module("Dynamics")
 local Motors=module("Motors")
 G.motors=Motors
-G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden then G.garageCount+=1 end end
+G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden and not m.auctionOnly then G.garageCount+=1 end end
 local Cars=module("Coachwork")
 local UI=module("Display")
 R.extra=module("Life").spots(R) G.lineAt=module("Life").at
@@ -29490,6 +29931,7 @@ function G.refreshOwned()
     G.garageCount=0
     for _,s in ipairs(Motors) do
         if s.street then s.owned=false s.hidden=true -- R53: street cars are only for the street
+        elseif s.auctionOnly then s.owned=set[s.id]==true s.hidden=not s.owned
         else s.owned=not s.hidden and ((s.price or 0)==0 or set[s.id]==true) end
         if not s.hidden and Motors.sourceReady(s) then G.garageCount+=1 end
     end
@@ -29690,6 +30132,7 @@ command=function(key)
         elseif key=="start" then
             if not G.sourceReady(spec) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,now) return end
             if spec.owned==false then
+                if spec.auctionOnly then ui:message("ЭТА СЕРИЯ — ТОЛЬКО НА АУКЦИОНЕ",2.5,now) return end
                 G.purchase=true
                 local shop=root:FindFirstChild("Shop")
                 local ok,result=pcall(function() return shop and shop:InvokeServer("buy",spec.id) end)
@@ -29708,7 +30151,7 @@ command=function(key)
         elseif key=="park" then
             if G.estateNet then G.saveLook() G.estate.veil(true,"ПАРКИНГ") G.estateNet:FireServer("back") end
             return
-        elseif key=="test" then launch(true) return
+        elseif key=="test" then if spec.auctionOnly and not spec.owned then ui:message("ЭТА СЕРИЯ — ТОЛЬКО НА АУКЦИОНЕ",2.5,now) return end launch(true) return
         elseif key=="quality" or key=="auto" then
             G.automatic=key=="auto"
             G.quality=G.automatic and G.auto or G.quality%4+1
@@ -30206,7 +30649,7 @@ end
 G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
-for i,s in ipairs(Motors) do if s.asset then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
+for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 flow.onHijack=function(a,obj)
     if not street.on then return end
     local _,hrp=character()
@@ -30790,6 +31233,13 @@ function G.freeze(on) -- the player looks on: no steering, no walking (photo mod
     elseif on then if rig then rig:camera(false) end -- the whole car, also from the cockpit view
     else flow.protect=flow.time+1.6 setMode() end
 end
+task.spawn(function()
+    local remote=root:WaitForChild("AuctionNet",40)
+    if remote then
+        local ok,k=pcall(function() return module("Auction").client({G=G,street=street,player=player,input=input,net=remote,freeze=G.freeze}) end)
+        if ok then G.auction=k else warn("[NYD] auction UI: "..tostring(k)) end
+    end
+end)
 G.photo=module("Photo").new({G=G,R=R,ui=ui,player=player,input=input,street=street,light=light,vehicles=vehicles,character=character,cash=cashLabel,exit=exitButton,prefs=prefs,
     now=function() return now end,state=function() return v,garage,visiting,trial end,frame=function() return rig and rig.bodyCF end,
     inset=function(o) local g=o:FindFirstAncestorOfClass("ScreenGui") if not g or g.IgnoreGuiInset then return 0 end local y=0 pcall(function() y=game:GetService("GuiService"):GetGuiInset().Y end) return type(y)=="number" and y or 0 end,
@@ -31007,6 +31457,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

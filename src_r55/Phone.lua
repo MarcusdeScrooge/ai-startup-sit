@@ -259,7 +259,7 @@ function Phone.client(c)
         header(p,w-110,"НА ЧТО КОПИМ") button(p,w-100,-4,100,34,"НАЗАД",12,line,paper,function() page="today" draw() end)
         local list={}
         for _,f in ipairs(R.flats) do if f.price>0 and not owned(f.id) then list[#list+1]={f.id,f.title,f.price,"дом"} end end
-        for _,m in ipairs(Motors) do if not m.hidden and not m.street and (m.price or 0)>0 and not owned(m.id) then list[#list+1]={m.id,(m.title or m.name).." "..(m.series or ""),m.price,m.top.." км/ч"} end end
+        for _,m in ipairs(Motors) do if not m.hidden and not m.street and not m.auctionOnly and (m.price or 0)>0 and not owned(m.id) then list[#list+1]={m.id,(m.title or m.name).." "..(m.series or ""),m.price,m.top.." км/ч"} end end
         table.sort(list,function(a,b) return a[3]<b[3] end)
         local s=scroll(p,0,40,w,h-40,#list*52)
         if #list==0 then para(s,4,10,w-20,60,"Всё, что продаётся в городе, уже ваше.",15,dim) end

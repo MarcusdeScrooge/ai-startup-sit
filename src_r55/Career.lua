@@ -366,7 +366,7 @@ function Career.server(c)
             if not m or m==first or s.side[s.run.id] then s.run=nil
             else s.run={id=s.run.id,step=math.floor(num(s.run.step,1,#m.steps,1)),n=num(s.run.n,0,1e6,0)} end
         end
-        if s.goal~=nil and not (type(s.goal)=="string" and (cars[s.goal] or flats[s.goal])) then s.goal=nil end
+        if s.goal~=nil and not (type(s.goal)=="string" and ((cars[s.goal] and not cars[s.goal].auctionOnly) or flats[s.goal])) then s.goal=nil end
         if s.title~=nil and type(s.title)~="string" then s.title=nil end
         return s
     end
@@ -764,7 +764,7 @@ function Career.server(c)
     function ops.goal(p,s,_,id)
         if id==false then s.goal=nil hold(p) return end
         local pr=c.profile[p]
-        if type(id)~="string" or #id>24 or not (cars[id] or flats[id]) or (PRICES[id] or 0)<=0 or pr.owned[id] then return end
+        if type(id)~="string" or #id>24 or not ((cars[id] and not cars[id].auctionOnly) or flats[id]) or (PRICES[id] or 0)<=0 or pr.owned[id] then return end
         s.goal=id hold(p)
     end
     function ops.title(p,s,_,id)

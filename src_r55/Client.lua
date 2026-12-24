@@ -44,7 +44,7 @@ local R=module("Region")
 local D=module("Dynamics")
 local Motors=module("Motors")
 G.motors=Motors
-G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden then G.garageCount+=1 end end
+G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden and not m.auctionOnly then G.garageCount+=1 end end
 local Cars=module("Coachwork")
 local UI=module("Display")
 R.extra=module("Life").spots(R) G.lineAt=module("Life").at
@@ -482,6 +482,7 @@ function G.refreshOwned()
     G.garageCount=0
     for _,s in ipairs(Motors) do
         if s.street then s.owned=false s.hidden=true -- R53: street cars are only for the street
+        elseif s.auctionOnly then s.owned=set[s.id]==true s.hidden=not s.owned
         else s.owned=not s.hidden and ((s.price or 0)==0 or set[s.id]==true) end
         if not s.hidden and Motors.sourceReady(s) then G.garageCount+=1 end
     end
@@ -682,6 +683,7 @@ command=function(key)
         elseif key=="start" then
             if not G.sourceReady(spec) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,now) return end
             if spec.owned==false then
+                if spec.auctionOnly then ui:message("ЭТА СЕРИЯ — ТОЛЬКО НА АУКЦИОНЕ",2.5,now) return end
                 G.purchase=true
                 local shop=root:FindFirstChild("Shop")
                 local ok,result=pcall(function() return shop and shop:InvokeServer("buy",spec.id) end)
@@ -700,7 +702,7 @@ command=function(key)
         elseif key=="park" then
             if G.estateNet then G.saveLook() G.estate.veil(true,"ПАРКИНГ") G.estateNet:FireServer("back") end
             return
-        elseif key=="test" then launch(true) return
+        elseif key=="test" then if spec.auctionOnly and not spec.owned then ui:message("ЭТА СЕРИЯ — ТОЛЬКО НА АУКЦИОНЕ",2.5,now) return end launch(true) return
         elseif key=="quality" or key=="auto" then
             G.automatic=key=="auto"
             G.quality=G.automatic and G.auto or G.quality%4+1
@@ -1198,7 +1200,7 @@ end
 G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
-for i,s in ipairs(Motors) do if s.asset then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
+for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 flow.onHijack=function(a,obj)
     if not street.on then return end
     local _,hrp=character()
@@ -1782,6 +1784,13 @@ function G.freeze(on) -- the player looks on: no steering, no walking (photo mod
     elseif on then if rig then rig:camera(false) end -- the whole car, also from the cockpit view
     else flow.protect=flow.time+1.6 setMode() end
 end
+task.spawn(function()
+    local remote=root:WaitForChild("AuctionNet",40)
+    if remote then
+        local ok,k=pcall(function() return module("Auction").client({G=G,street=street,player=player,input=input,net=remote,freeze=G.freeze}) end)
+        if ok then G.auction=k else warn("[NYD] auction UI: "..tostring(k)) end
+    end
+end)
 G.photo=module("Photo").new({G=G,R=R,ui=ui,player=player,input=input,street=street,light=light,vehicles=vehicles,character=character,cash=cashLabel,exit=exitButton,prefs=prefs,
     now=function() return now end,state=function() return v,garage,visiting,trial end,frame=function() return rig and rig.bodyCF end,
     inset=function(o) local g=o:FindFirstAncestorOfClass("ScreenGui") if not g or g.IgnoreGuiInset then return 0 end local y=0 pcall(function() y=game:GetService("GuiService"):GetGuiInset().Y end) return type(y)=="number" and y or 0 end,

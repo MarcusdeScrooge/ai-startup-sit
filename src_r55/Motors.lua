@@ -142,6 +142,17 @@ for _,c in ipairs(street) do
 end
 for _,m in ipairs(M) do if m.street then m.price=0 end end
 for _,m in ipairs(M) do if not m.street and (m.price or 0)>=20000 and (m.price or 0)<110000 then m.steal=true end end -- what the fence may order from the street
+-- R64 auction edition: same approved source shape and dynamics, distinct collectable ID/stock finish.
+-- Append only, never shift old street-car/remote numeric indices. Not an ordinary priced dealer or stolen lot.
+do
+    local function clone(t) local c={} for k,v in pairs(t) do c[k]=type(v)=="table" and clone(v) or v end return c end
+    for _,m in ipairs(M) do if m.id=="r63_velaro" then
+        local e=clone(m)
+        e.id="r64_velaro_notte" e.name="VELARO NOTTE" e.series="VELARO SPIDER NOTTE" e.color=11 e.price=290000
+        e.auctionOnly=true e.hidden=false e.steal=false e.street=false
+        table.insert(M,e) break
+    end end
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 local checked=setmetatable({},{__mode="k"})

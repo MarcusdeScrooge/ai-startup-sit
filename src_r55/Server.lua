@@ -374,7 +374,7 @@ local function loadWallet(p)
         local ok,rank=pcall(function() return p:GetRankInGroup(game.CreatorId) end)
         owner=ok and rank>=255
     end
-    if owner then pr.boss=true for id in pairs(PRICES) do pr.owned[id]=true end end
+    if owner then pr.boss=true for id in pairs(PRICES) do if not (Atelier.auctionOnly and Atelier.auctionOnly[id]) then pr.owned[id]=true end end end
     if owner and (pr.cash or 0)<1e7 then pr.cash=1e7 end -- R57b: money for the owner's own tests, topped up on every visit
     if not p.Parent then profile[p]=pr saveWallet(p,true) profile[p]=nil return end -- left while loading: free the save
     profile[p]=pr
@@ -385,6 +385,9 @@ function saveWallet(p,last)
     local pr=profile[p]
     if not (wallets and pr and (dirty[p] or last)) or pr.readOnly then return end
     while pr.saving do task.wait(.1) end
+    -- Auction settlement may have finished as read-only/unknown while a queued autosave or leave waited.
+    -- Never write the stale in-memory copy over a possibly committed receipt, and never write a replaced profile.
+    if pr.readOnly or profile[p]~=pr then return end
     if not dirty[p] and not last then return end
     pr.saving=true
     local owned={}
@@ -411,7 +414,7 @@ local Economy={}
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
 function Economy.add(p,amount,reason)
     local pr=profile[p]
-    if not pr or type(amount)~="number" or amount~=amount then return false end
+    if not pr or type(amount)~="number" or amount~=amount or pr.auctionTxn and amount<0 then return false end
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
@@ -420,7 +423,7 @@ function Economy.add(p,amount,reason)
 end
 function Economy.spend(p,amount,reason)
     local pr=profile[p]
-    if not pr or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
+    if not pr or pr.auctionTxn or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
     return Economy.add(p,-amount,reason)
 end
 -- R51: a big purchase from a door or a price board takes two presses (one stray tap used to spend everything). True when
@@ -438,6 +441,8 @@ function Economy.buy(p,id)
     local pr=profile[p]
     local price=PRICES[id]
     if not pr or not price then return "unknown" end
+    if Atelier.auctionOnly and Atelier.auctionOnly[id] then return "auction" end
+    if pr.auctionTxn then return "busy" end
     if Atelier.sourceCars and Atelier.sourceCars[id] and not Atelier.motors.sourceReady(Atelier.sourceCars[id]) then return "loading" end
     if pr.owned[id] then return true end
     if pr.cash<price then return "cash" end
@@ -448,11 +453,13 @@ function Economy.buy(p,id)
 end
 -- R52: every car of the list has its price here (street cars: the papers after a theft).
 pcall(function()
-    Atelier.motors=require(store:WaitForChild("Motors")) Atelier.sourceCars={}
+    Atelier.motors=require(store:WaitForChild("Motors")) Atelier.sourceCars={} Atelier.auctionOnly={}
     for _,m in ipairs(Atelier.motors) do
         if not m.street and PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end
         if m.sourceCabin then Atelier.sourceCars[m.id]=m end
+        if m.auctionOnly then Atelier.auctionOnly[m.id]=true end
     end
+    Atelier.auctionModule=require(store:WaitForChild("Auction"))
 end)
 _G.NYDEconomy=Economy
 local economyHook=Instance.new("BindableFunction")
@@ -462,6 +469,7 @@ economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
 shop.OnServerInvoke=function(p,op,id)
+    if op=="buy" and type(id)=="string" and Atelier.auctionOnly and Atelier.auctionOnly[id] then return "auction" end
     if op=="buy" and type(id)=="string" and not id:find("^street_") and not id:find("^mod_") and not id:find("^look_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
     if op=="arms" and type(id)=="string" and _G.NYDArmsBuy then return _G.NYDArmsBuy(p,id) end
     if op=="catalog" and _G.NYDCatalog then return _G.NYDCatalog(p) end
@@ -1080,6 +1088,8 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
     elseif op=="seen" then Wanted.seen(p)
     elseif op=="repair" and not p:GetAttribute("OnFoot") then p:SetAttribute("CarHealth",100)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
+        -- The auction edition is never a stealable roadside model; its shared base asset remains mapped normally.
+        if type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].auctionOnly then return end
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or not ((root.Position-arg).Magnitude<=20) then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         toCar(p)
@@ -1378,8 +1388,26 @@ end
 -- ===== R53: homes (flat, lift, car park, street door) and the three dealerships: module Estate =====
 do
     local ok,err=pcall(function()
+        local A=Atelier.auctionModule
+        if not A then return end
+        local function ready() return Atelier.motors.sourceReady(Atelier.sourceCars[A.ID]) end
+        Atelier.auction=A.server({Motors=Atelier.motors,profile=profile,store=store,rootOf=rootOf,stars=stars,
+            players=function() return Players:GetPlayers() end,
+            note=function(p,msg) footRemote:FireClient(p,"note",msg) end,
+            settle=function(p,token,amount)
+                return A.commitWallet({profile=profile,wallets=wallets,dirty=dirty,jobId=game.JobId,ready=ready,
+                    now=os.time,sleep=task.wait,active=function(q) return q.Parent~=nil and not leaving[q.UserId] end,
+                    publish=publish,temporary=function(q) if q.Parent then q:SetAttribute("WalletTemporary",true) end end,
+                    readLatest=function(key)
+                        local opts=Instance.new("DataStoreGetOptions") opts.UseCache=false
+                        return wallets:GetAsync(key,opts)
+                    end},p,token,amount)
+            end})
+    end)
+    if not ok then warn("[NYD] auction: "..tostring(err)) end
+    ok,err=pcall(function()
         Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
-            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,players=function() return Players:GetPlayers() end,
+            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,players=function() return Players:GetPlayers() end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
             place=function(p,pos,yaw) carAt[p]=pos carBearing[p]=yaw carStamp[p]=os.clock() p:SetAttribute("CarPos",pos) end,

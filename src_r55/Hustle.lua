@@ -66,7 +66,7 @@ function Hustle.start(c)
     end
     function Hustle.stolen(p,i)
         local m=type(i)=="number" and Motors[i]
-        if not m then return end
+        if not m or m.auctionOnly then return end
         hot[p]={i=i,t=os.clock(),at=c.carAt[p],from=c.carAt[p],far=0,quiet=os.clock(),plate=string.format("%s%s%s %04d",
             string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),rnd:NextInteger(0,9999))}
         -- the owner calls the police: a dear car brings two stars
