@@ -289,8 +289,8 @@ shotgun={title="Remington 870",damage=13,rate=.85,mag=7,reserve=35,reload=.55,sh
 saiga={title="Сайга-12",damage=12,rate=.28,mag=5,reserve=40,reload=2.5,pellets=9,spread=.06,range=155,speed=1450,kick=.045,price=8000},
 rifle={title="M4A1",damage=33,rate=.08,mag=30,reserve=120,reload=2.3,spread=.0048,auto=true,range=1500,speed=3240,zero=360,kick=.010,price=9000},
 ak={title="АК-74",damage=37,rate=.095,mag=30,reserve=120,reload=2.6,spread=.0066,auto=true,range=1400,speed=3240,zero=360,kick=.0135,price=11000},
-tigr={title="СВД",damage=78,rate=.42,mag=10,reserve=40,reload=2.8,spread=.0016,range=2600,speed=2990,zero=360,kick=.034,price=15000,hip=.035},
-polar={title="AWM",damage=165,rate=1.25,mag=5,reserve=25,reload=2.6,spread=.0008,range=3400,speed=3290,zero=720,kick=.048,price=17800,hip=.045},
+tigr={title="СВД",damage=78,rate=.42,mag=10,reserve=40,reload=2.8,spread=.0016,range=2600,speed=2990,zero=900,kick=.034,price=15000,hip=.035},
+polar={title="AWM",damage=165,rate=1.25,mag=5,reserve=25,reload=2.6,spread=.0008,range=3400,speed=3290,zero=1500,kick=.048,price=17800,hip=.045},
 belt={title="ПКМ",damage=44,rate=.095,mag=100,reserve=200,reload=6.9,spread=.0095,auto=true,range=1900,speed=2970,zero=360,kick=.017,price=22000},
 grenade={title="Граната Ф-1",damage=125,rate=.9,mag=1,reserve=3,reload=1.05,spread=.02,range=150,kick=.006,price=650,arc=68,radius=15,drop=71},
 six={title="Milkor MGL",damage=115,rate=.5,mag=6,reserve=12,reload=5.8,spread=.012,range=700,kick=.044,price=34000,arc=230,radius=13,drop=36},
@@ -1221,6 +1221,7 @@ task.wait(.45)
 Atelier.detonate(f,at)
 end)
 end
+Atelier.lastKind,Atelier.lastShot=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
 Atelier.bloom,Atelier.asked=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
 Atelier.shoot=require(store:WaitForChild("Arms"))
 task.spawn(function() 
@@ -1241,25 +1242,26 @@ end
 if op=="boom"then Atelier.report(p,origin,direction)return end
 if op=="carhit"then Atelier.carHit(p,origin,direction)return end
 if op~="fire"and op~="reload"then return end
-local function no(x)print("[PLAY] REJECT "..x)end
 local c=p.Character
 local root,h=rootOf(p)
 local tool=c and c:FindFirstChildWhichIsA("Tool")
 local k=tool and tool:GetAttribute("Kind")
-if not(root and h and WEAPONS[k]and profile[p]and h.Health>0 and p:GetAttribute("OnFoot"))then no("1 "..tostring(op))return end
-if tool~=requestTool or not(k=="pistol"or profile[p].owned[k])then no("2 "..tostring(op))return end
+if not(root and h and WEAPONS[k]and profile[p]and h.Health>0 and p:GetAttribute("OnFoot"))then return end
+if tool~=requestTool or not(k=="pistol"or profile[p].owned[k])then return end
 if op=="reload"then
-if p:GetAttribute("InStore")then no("3 "..tostring(op))return end
+if p:GetAttribute("InStore")then return end
 local pr=profile[p]
 if(pr.lastRequest or -9)+.2<os.clock()then pr.lastRequest=os.clock()Atelier.reload(p,tool)end
 return
 end
-if p:GetAttribute("InStore")or p:GetAttribute("InApartment")or typeof(origin)~="Vector3"or typeof(direction)~="Vector3"then no("4 "..tostring(op))return end
-if not((origin-root.Position).Magnitude<=10 and direction.Magnitude>=.5 and direction.Magnitude<2)then no("5 "..tostring(op))return end
+if p:GetAttribute("InStore")or p:GetAttribute("InApartment")or typeof(origin)~="Vector3"or typeof(direction)~="Vector3"then return end
+if not((origin-root.Position).Magnitude<=10 and direction.Magnitude>=.5 and direction.Magnitude<2)then return end
 local now=workspace:GetServerTimeNow()
-if now<(shotAt[p]or 0)-math.min(.11,WEAPONS[k].rate*.8)then no("6 "..tostring(op))return end
+if Atelier.lastKind[p]~=k and now-(Atelier.lastShot[p]or 0)>.2 then shotAt[p]=math.min(shotAt[p]or 0,now)end
+if now<(shotAt[p]or 0)-math.min(.11,WEAPONS[k].rate*.8)then return end
 local spec=Atelier.tune(profile[p],k)
-if not Atelier.use(p,tool,k,spec,now)then no("7 "..tostring(op))return end
+if not Atelier.use(p,tool,k,spec,now)then return end
+Atelier.lastKind[p]=k Atelier.lastShot[p]=now
 local gap=now-(shotAt[p]or 0)shotAt[p]=math.max(now,shotAt[p]or 0)+spec.rate
 if spec.melee then
 local look=Vector3.new(direction.X,0,direction.Z)
@@ -1294,7 +1296,6 @@ local base=direction.Unit
 local eye=root.Position+Vector3.new(0,1.45,0)
 local occluded=workspace:Raycast(eye,origin-eye,params)
 if occluded then origin=eye end
-print("[PLAY] SHOT",k,origin,base)
 if spec.arc then Atelier.launch(p,c,k,spec,origin,base,params)return end
 if typeof(target)=="Instance"and target:IsA("BasePart")and target.Name=="HumanoidRootPart"and typeof(offset)=="Vector3"and offset.Magnitude<4.5 and target:IsDescendantOf(workspace)then
 local m=target.Parent local th=m and m:FindFirstChildOfClass("Humanoid")
@@ -3886,8 +3887,8 @@ ch:PivotTo(CFrame.new(base))hrp.Anchored=false player:SetAttribute("Wanted",0)li
 local function kinds()local n=0 for _,a in ipairs(flow.cars)do if a.guns and a.guns.burnt then n+=1 end end return n end
 local target for _=1,200 do frames(2,1/30)for _,a in ipairs(flow.cars)do if a.obj and not a.wreck then local d=(a.obj:GetPivot().Position-hrp.Position)if d.Magnitude>30 and d.Magnitude<130 then local r=RaycastParams.new()r.FilterDescendantsInstances={ch,ny,a.obj}if not workspace:Raycast(hrp.Position+Vector3.new(0,1.5,0),d-Vector3.new(0,0,0),r)then target=a break end end end end if target then break end end
 if target then
-local t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)target.velocity=0 target.cruise=0 target.goal=0
-local n0=kinds()look(target.obj:GetPivot().Position+Vector3.new(0,2,0))street.shotAt=0 report("rocket fired",street.fire(),"distance",math.floor((target.obj:GetPivot().Position-hrp.Position).Magnitude))
+local t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)target.velocity=0 target.cruise=0 target.goal=0 target.desired=target.lane
+live_(1.4)local n0=kinds()look(target.obj:GetPivot().Position+Vector3.new(0,2,0))street.shotAt=0 report("rocket fired",street.fire(),"distance",math.floor((target.obj:GetPivot().Position-hrp.Position).Magnitude))
 local t0=os.clock()local first repeat live_(.05)if kinds()>n0 and not first then first=os.clock()-t0 end until os.clock()-t0>2.5
 local tilt=target.obj:GetPivot().UpVector.Y report("street cars blown up",kinds()-n0,first and string.format("after %.2f s",first)or "NEVER","target burnt",target.guns and target.guns.burnt,"rockets left in the air",next(AR.air)~=nil,"stars",player:GetAttribute("Wanted"),"lies with tilt",string.format("%.2f",tilt))
 else report("NO TARGET CAR")end
