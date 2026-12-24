@@ -1,4 +1,4 @@
-local PART={start=true,benchui=true,home=true}
+local PART={start=true,gunsui=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3758,42 +3758,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("home",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end
-report("city built in",string.format("%.1f",os.clock()-t0))status("arrival")
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
-for _,f in ipairs(R.flats)do
-local m=workspace:FindFirstChild("NYDApartment_"..f.id)
-report("flat",f.id,m and#m:GetDescendants()or "NONE")
-end
-local p=player.Character.HumanoidRootPart.Position
-local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)report("floor under the player",hit and hit.Instance.Name,hit and hit.Distance)
-local go=press("паркинг")or press("Паркинг")report("lift",go~=nil)if go then go()end wait_(2)status("car park")report("cars",shown_())
-H.profile[me].owned.gelande=true H.profile[me].owned.spectra=true player:SetAttribute("Owned",'["kanzo","gelande","spectra"]')wait_(2)report("three cars",shown_())
-G.estateNet:FireServer("tune","spectra")wait_(1.5)status("studio")command("paint12")frames(3)command("rims")frames(3)command("paint10")frames(3)
-command("park")wait_(1.5)status("back in the car park")report("paints",player:GetAttribute("Paints"))
-G.estateNet:FireServer("drive","spectra")wait_(1.5)status("drive out")report("hit",v.serial,"speed",math.floor(v.speed),"paint",paint)
-down[Enum.KeyCode.W]=true frames(120)down[Enum.KeyCode.W]=nil status("after 4 s of gas")report("crash serial",v.serial)
-command("garage")frames(5)report("nav",G.life and G.life.nav and G.life.nav.name)command("garage")wait_(1.5)status("home at once")
-G.estateNet:FireServer("drive","kanzo")wait_(1.5)local g=G.estate.homeGate()place({x=g.p.X,y=0,z=g.p.Z,yaw=g.yaw})v.speed=0 wait_(1)
-local text,fn=G.estate.offer(v.x,v.z)report("gate offer",text,fn~=nil,"action",G.life.action~=nil)if G.life.action then G.life.action()end wait_(1.5)status("driven in")
-local up=press("квартир")or press("Квартир")report("lift up",up~=nil)if up then up()end wait_(1)status("flat")
-local out=press("Выйти",nil,60)or press("улиц",nil,60)report("door",out~=nil)if out then out()end wait_(1)status("street")
-H.profile[me].cash=9e7 for i,m in ipairs(Motors)do if not m.street then H.profile[me].owned[m.id]=true end end
-player:SetAttribute("Owned","["..(function()local t={}for i,m in ipairs(Motors)do if not m.street then t[#t+1]='"'..m.id..'"'end end return table.concat(t,",")end)().."]")
-for _,f in ipairs(R.flats)do if f.price>0 and not f.house then
-near(f.door.Position)wait_(.3)
-local q,d=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.3)end
-local e=press("Войти",f.title)if e then e()end wait_(1.6)
-local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
-report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
-local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)
-report("   park",player:GetAttribute("InParking"),"cars",(shown_()))G.estateNet:FireServer("drive","regent")wait_(1.2)status("   out")local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110)down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind)v.speed=0 wait_(.3)footAction()wait_(1)
-end end
-for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}})do player:SetAttribute("OnFoot",false)wait_(.5)place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0})wait_(1.5)local on,off,parts=0,0,0 for _,f in ipairs(R.flats)do for _,k in ipairs({"NYDApartment_","NYDParking_"})do local m=workspace:FindFirstChild(k..f.id)if m then on+=1 parts+=#m:GetDescendants()else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts)end
-status("end")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -3895,24 +3859,32 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("benchui",function()
-local shot,pics=shooter()local pr=H.profile[me]pr.cash=48200 player:SetAttribute("Cash",48200)
-for _,k in ipairs({"rifle","ak","smg","rocket"})do pr.owned[k]=true end
-local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))player:SetAttribute("InStore",true)ch:PivotTo(CFrame.new(-10287,44,1159.8))ch.HumanoidRootPart.Anchored=true frames(3)
-G.openCatalog()frames(2)local B=G.bench report("bench open",B.on,"items",B.on and#B.state().data.items,"menu",street.menu)
-if not B.on then return end
-local idx={}for i,a in ipairs(B.state().data.items)do if a.kind then idx[a.kind]=i end end
-for k,i in pairs(idx)do B.pick(i)B.frame(1/30)end
-local n=0 local t0=os.clock()for _,k in ipairs({"pistol","rifle","ak","smg"})do B.go(1)B.pick(idx[k])for s,l in pairs(module("Guns").FIT[k])do for _,id in ipairs(l)do B.choose(s,id)B.frame(1/60)n+=1 end end end report("options looked at",n,string.format("%.1f ms each",(os.clock()-t0)/n*1000))
-B.go(1)B.pick(idx.rifle)local c0=pr.cash B.ask("fit_rifle_muz_silA")report("bought: paid",c0-pr.cash,"fit",B.state().item.fit)task.wait(.2)B.ask("fit_rifle_opt_holo")task.wait(.2)B.ask("fit_rifle_mag_drum")task.wait(.2)local r=pr.ammo.rifle report("three parts",B.state().item.fit,"paid",c0-pr.cash,"magazine",B.state().item.mag)
-task.wait(.2)c0=pr.cash B.ask("fit_rifle_muz_none")task.wait(.2)B.ask("fit_rifle_muz_silA")report("off and on again: paid",c0-pr.cash,B.state().item.fit)task.wait(.2)B.ask("fit_ak_muz_silP")report("a part that does not fit",B.state().item.fit)task.wait(.2)B.ask("fit_belt_muz_dtk")report("weapon not owned: paid",c0-pr.cash)
-local function where(name)for q=1,90 do B.frame(1/30)end local cam=camera.CFrame local h=math.tan(math.rad(camera.FieldOfView/2))local x0,x1,y0,y1=9,-9,9,-9
-for i,p in ipairs(B.state().rig.parts)do for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do local q=cam:PointToObjectSpace(p.CFrame*(p.Size/2*Vector3.new(sx,sy,sz)))local x,y=q.X/-q.Z/h/(VIEW.X/VIEW.Y),q.Y/-q.Z/h x0=math.min(x0,x)x1=math.max(x1,x)y0=math.min(y0,y)y1=math.max(y1,y)end end end end
-report(string.format("%s on the screen: x %.0f..%.0f of %d, y %.0f..%.0f of %d",name,(x0+1)/2*VIEW.X,(x1+1)/2*VIEW.X,VIEW.X,(1-y1)/2*VIEW.Y,(1-y0)/2*VIEW.Y,VIEW.Y))end
-for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]frames(2)
-for _,k in ipairs({"pistol","rifle","polar","rocket","grenade"})do B.go(1)B.pick(idx[k])where(vw[1].." "..k)end B.pick(idx.rifle)B.go(2)B.choose("muz","dtk")where(vw[1].." rifle muzzle")B.choose("mag","drum")where(vw[1].." rifle magazine")
-B.go(1)B.pick(idx.rifle)shot(vw[1].."_1list")B.go(2)shot(vw[1].."_2sections")B.choose("muz","pbs")B.choose("muz","dtk")shot(vw[1].."_3muzzle")B.choose("met","gold")shot(vw[1].."_4metal")B.go(1)B.pick(idx.belt)shot(vw[1].."_5buy")end
-B.close()report("closed: menu",street.menu,"camera",camera.CameraType.Name)VIEW=Vector2.new(844,390)player:SetAttribute("InStore",false)ch.HumanoidRootPart.Anchored=false player:SetAttribute("OnFoot",false)frames(3)
+guard("gunsui",function()
+local HS=REAL:GetService("HttpService")local S=AR.state _G.NYDINSET=58
+local tg=Instance.new("ScreenGui")tg.IgnoreGuiInset=true tg.Name="TouchGui"local tf=Instance.new("Frame")tf.Name="TouchControlFrame"tf.BackgroundTransparency=1 tf.Size=UDim2.fromScale(1,1)tf.Parent=tg local jb=Instance.new("ImageButton")jb.Name="JumpButton"jb.BackgroundTransparency=1 jb.Size=UDim2.fromOffset(70,70)jb.Parent=tf tg.Parent=pg
+local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end return{g.Rotation,k}end
+local function node(c)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
+n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
+if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
+if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
+if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
+local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q)end end if#ch_>0 then n.h=ch_ end return n end
+local shot,pics=shooter()
+for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do
+ui.toastUntil=0 VIEW=vw[2]player:SetAttribute("OnFoot",false)frames(3)local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))AR.setMode("touch")AR.jumpDone=nil G.placeExit()G.placeCash()if G.life then G.life.go(nil)end player:SetAttribute("Armor",60)ch.Humanoid.Health=100
+hold_("pistol")live_(.5)shot(vw[1].."_1pistol")
+local d=dummy(Vector3.new(R.origin-640+22,3.2,1500),true)hold_("rifle")look(d.HumanoidRootPart.Position)street.aiming=true live_(.6)S.bloom=.5 AR.hitMark(2)frames(2)shot(vw[1].."_2aim")street.aiming=false
+local t=AR.held()local r=H.profile[me].ammo.rifle r.clip=6 r.stock=90 t:SetAttribute("Rounds",6)t:SetAttribute("Stock",90)street.reloadAt=0 AR.reload()live_(1.5)shot(vw[1].."_3reload")t:SetAttribute("LoadingUntil",nil)
+ch.Humanoid.Health=24 player:SetAttribute("Armor",0)R.damagePlayer(player,ch.Humanoid,2,ch.HumanoidRootPart.Position+Vector3.new(-30,0,8))live_(.12)shot(vw[1].."_4hurt")ch.Humanoid.Health=100 live_(1.6)
+hold_("shotgun")player:SetAttribute("Wanted",3)live_(.3)shot(vw[1].."_5stars")player:SetAttribute("Wanted",0)d:Destroy()
+for _,k in ipairs(module("Arms").ORDER)do H.profile[me].owned[k]=true H.giveWeapon(me,k)end AR.openStrip()live_(.2)shot(vw[1].."_7strip")AR.closeStrip()
+hold_("polar")look(ch.HumanoidRootPart.Position+Vector3.new(0,2,90))street.aiming=true live_(.8)shot(vw[1].."_8scope")street.aiming=false live_(.3)
+G.estate.settings()frames(2)shot(vw[1].."_9settings")G.estate.settings()
+local id=({phone=3,land=4,port=8})[vw[1]]local s=R.stores[id]local till=workspace.MidtownRegisters["Till"..id]ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")player:SetAttribute("Wanted",0)look((s.frame*CFrame.new(0,4,27)).Position)local t0=os.clock()while os.clock()-t0<9 and(till:GetAttribute("Bag")or 0)<=0 do live_(.2)end live_(1.2)shot(vw[1].."_6robbery")live_(4)shot(vw[1].."_6way")player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)
+end
+VIEW=Vector2.new(1280,720)_G.NYDINSET=58 onFoot(Vector3.new(R.origin-640+22,3.2,1460))G.placeExit()G.placeCash()hold_("ak")AR.setMode("mouse")player:SetAttribute("Armor",60)player:SetAttribute("Wanted",2)street.aiming=true live_(.6)shot("pc_1")street.aiming=false player:SetAttribute("Wanted",0)AR.setMode("touch")_G.NYDINSET=0
+tg:Destroy()VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(3)
 _G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
