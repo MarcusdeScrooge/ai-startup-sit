@@ -245,6 +245,18 @@ function Peds.route(track,time,signalClock)
     local u=(time*speed/track.len+i*.618)%2
     return track.cf*C(0,0,(math.abs(1-u)-.5)*track.len)*A(0,u>1 and yaw or 0,0),action
 end
+-- The one retained passenger takes a normal sidewalk walk. Do not change the ambient
+-- track's own idle/paper/phone/run assignment just because this actor is visiting it.
+function Peds.exitWalk(track,time)
+    local speed=4+track.id%9*.25
+    local u=(time*speed/track.len+track.id*.618)%2
+    return track.cf*C(0,0,(math.abs(1-u)-.5)*track.len)*A(0,u>1 and math.pi or 0,0),u>1
+end
+local function trackPhase(t,z,positive,speed)
+    local f=math.clamp(z/t.len+.5,0,1)
+    local u=positive and 1+f or 1-f
+    return (u-t.id*.618)*t.len/speed
+end
 function Peds.crowd(G,R,parent)
     local X=R.origin
     local tracks={}
@@ -427,7 +439,23 @@ function Peds.crowd(G,R,parent)
     local live,clock,refresh={},0,0
     driverAlert=function(center) if G.trafficAlert then G.trafficAlert(center) end end
     -- A taxi uses a walker already in the quality-tier budget. No new rig, clone, or geometry.
-    G.taxiReserve=function(curb,door,axis,span)
+    -- Only the player's confirmed job may retain ONE boarded actor; ambient taxis use the old pool path.
+    local spare,retained={},nil
+    local function recycle(m,preserveDown)
+        if not m then return end
+        local a=actors[m]
+        if a and not a.down and m.Parent and #spare<10 then
+            m:PivotTo(C(X,-420,0)) spare[#spare+1]=m
+        elseif preserveDown and a and a.down then return -- existing ragdoll owns teardown
+        else actors[m]=nil m:Destroy() end
+    end
+    local function releasePassenger(ticket)
+        if retained~=ticket then return end
+        retained=nil local m=ticket.model ticket.model=nil ticket.valid=false
+        if m then Peds.pose(m,"stowed") end
+        recycle(m,true)
+    end
+    G.taxiReserve=function(curb,door,axis,span,keep)
         axis=axis or V(0,0,0) span=span or 0
         local best,dist
         for t in pairs(live) do
@@ -439,23 +467,26 @@ function Peds.crowd(G,R,parent)
                 local offset=math.clamp((at-curb):Dot(axis),0,span)
                 local stop=curb+axis*offset
                 local d=(at-stop).Magnitude
-                if d<14 and (not dist or d<dist) then
-                    local ok=true
-                    for i=0,4 do if not Peds.clear(at:Lerp(stop,i/4),.6) then ok=false break end end
+                -- A player job may use a nearby walker across the same pavement, not across a building or road.
+                -- Ambient taxi reservation remains exactly the original radius and sampling.
+                if d<(keep and 22 or 14) and (not dist or d<dist) then
+                    local ok=true local samples=keep and 7 or 4
+                    for i=0,samples do if not Peds.clear(at:Lerp(stop,i/samples),.6) then ok=false break end end
                     if ok then best,dist={track=t,from=cf,curb=stop,door=door+axis*offset,offset=offset,valid=true},d end
                 end
             end
         end
-        if best then best.track.taxi=best end
+        if best then best.own=keep==true best.keep=best.own and not retained best.track.taxi=best end
         return best
     end
-    G.taxiBoard=function(ticket,door)
+    G.taxiBoard=function(ticket,door,doorCue,cabin)
         if ticket.valid and not ticket.boardAt and ticket.track.taxi==ticket then
-            ticket.door=door ticket.boardAt=clock
+            ticket.door=door ticket.boardAt=clock ticket.doorCue=doorCue ticket.cabin=ticket.keep and cabin or nil
         end
     end
     G.taxiCancel=function(ticket)
         if not ticket or not ticket.valid then return end
+        if retained==ticket then releasePassenger(ticket) return end
         ticket.valid=false
         local t=ticket.track
         if t.taxi~=ticket then return end
@@ -464,17 +495,47 @@ function Peds.crowd(G,R,parent)
             ticket.returnAt=clock
         else t.taxi=nil end
     end
-    -- R52: people who drop out of range are used again for the next pavement instead of being destroyed and cloned anew
-    -- (at speed that was up to 8 ms in one frame).
-    local spare={}
+    -- Find a genuine clear walking track close to the exact destination curb, once on paid arrival.
+    -- Matching the route's phase lets the same actor join normal foot traffic without a spatial jump.
+    local function exitTrack(curb)
+        local best,score,at,phase
+        for _,t in ipairs(localTracks({x=curb.X,z=curb.Z},115)) do
+            if t.len>0 and not t.phase and not t.shop and not t.seat and not t.chat then
+                local z=math.clamp(t.cf:PointToObjectSpace(curb).Z,-t.len*.5,t.len*.5)
+                local point=t.cf*V(0,0,z) local d=(point-curb).Magnitude
+                local weight=d+(t.model and 7 or 0) -- favor a free sidewalk slot without extending the 22-stud path
+                if d<=22 and (not score or weight<score) then
+                    local ok=true for i=0,6 do if not Peds.clear(curb:Lerp(point,i/6),.6) then ok=false break end end
+                    if ok then
+                        best,score,at,phase=t,weight,point,trackPhase(t,z,z<0,4+t.id%9*.25)
+                    end
+                end
+            end
+        end
+        return best,at,phase
+    end
+    G.taxiExitPath=exitTrack
+    G.taxiExit=function(ticket,door,curb,doorCue,cabin)
+        if retained~=ticket or not ticket.valid or not ticket.done or ticket.exitAt then return false end
+        local m=ticket.model local actor=m and actors[m]
+        if not actor or actor.down or not m.Parent or (door-curb).Magnitude>22 then releasePassenger(ticket) return false end
+        local track,at,phase=G.taxiExitPath(curb)
+        if not track then releasePassenger(ticket) return false end
+        ticket.exitAt=clock ticket.exitDoor=door ticket.exitCurb=curb ticket.exitTrack=track ticket.exitPoint=at
+        ticket.exitCab=cabin or door ticket.stepTime=cabin and .45 or 0
+        ticket.crossTime=math.max(.65,(door-curb).Magnitude/5.5)
+        ticket.walkTime=math.max(.12,(at-curb).Magnitude/4.5)
+        -- The door can use the existing car animation when the source model actually has it.
+        if doorCue then doorCue() end
+        ticket.exitShift=clock+ticket.stepTime+ticket.crossTime+ticket.walkTime-phase
+        local cf=(curb-ticket.exitCab).Magnitude>.05 and CFrame.lookAt(ticket.exitCab,curb) or C(door)
+        Peds.pose(m,"walk") m:PivotTo(cf*C(0,m:GetAttribute("Lift"),0))
+        return true
+    end
+    -- R52: people who drop out of range are used again for the next pavement instead of being destroyed and cloned anew.
     local function rest(t)
         if t.taxi then t.taxi.valid=false t.taxi=nil end
-        local m=t.model t.model=nil
-        if not m then return end
-        local a=actors[m]
-        if a and not a.down and m.Parent and #spare<10 then
-            m:PivotTo(C(X,-420,0)) spare[#spare+1]=m
-        else actors[m]=nil m:Destroy() end
+        local m=t.model t.model=nil recycle(m)
     end
     local sirens={}
     -- R55: people on the carriageway (the street cars stop for them), things worth looking at, and a word now and then
@@ -506,6 +567,11 @@ function Peds.crowd(G,R,parent)
         local q=G.quality or 2
         local fast=driving and math.clamp((math.abs(v.speed)-110)/120,0,1) or 0
         local budget=math.floor(({5,11,21,32})[q]*math.clamp(tonumber(G.pedestrians) or 1,0,1)*(1-.45*fast)+.5)
+        if retained then
+            local m=retained.model local a=m and actors[m]
+            if budget==0 or not a or a.down or not m.Parent then releasePassenger(retained)
+            else budget-=1 end -- retained hidden/exit actor is part of, never additional to, the tier's crowd budget
+        end
         if clock>=refresh then
             refresh=clock+.38
             table.clear(sirens)
@@ -541,6 +607,45 @@ function Peds.crowd(G,R,parent)
         end
         local new=0
         table.clear(people) people.watching=0
+        if retained and retained.exitAt then
+            local ticket=retained local m=ticket.model
+            local elapsed=clock-ticket.exitAt local cf,action
+            if elapsed<ticket.stepTime+ticket.crossTime+ticket.walkTime then
+                local from,to,u
+                if elapsed<ticket.stepTime then
+                    from,to,u=ticket.exitCab,ticket.exitDoor,elapsed/ticket.stepTime
+                elseif elapsed<ticket.stepTime+ticket.crossTime then
+                    from,to,u=ticket.exitDoor,ticket.exitCurb,(elapsed-ticket.stepTime)/ticket.crossTime
+                else from,to,u=ticket.exitCurb,ticket.exitPoint,(elapsed-ticket.stepTime-ticket.crossTime)/ticket.walkTime end
+                local at=from:Lerp(to,math.clamp(u,0,1))
+                local facing=V(to.X-from.X,0,to.Z-from.Z)
+                cf=facing.Magnitude>.05 and CFrame.lookAt(at,at+facing) or C(at) action="walk"
+                if elapsed>=ticket.stepTime and elapsed<ticket.stepTime+ticket.crossTime then people[#people+1]=cf.Position end
+            else
+                local t=ticket.exitTrack local positive
+                cf,positive=Peds.exitWalk(t,clock-ticket.exitShift) action="walk"
+                -- Transfer only to a free selected slot without changing the existing ambient route/animation.
+                -- An idle/paper route is stationary: keep walking until we actually pass its original position.
+                if live[t] and not t.model and not t.taxi and not t.flee and not t.watch then
+                    local natural,kind=Peds.route(t,0,signalClock)
+                    local shift
+                    if kind=="idle" or kind=="paper" then
+                        if (natural.Position-cf.Position).Magnitude<.21 and natural.LookVector:Dot(cf.LookVector)>.9 then shift=clock end
+                    else
+                        local speed=kind=="run" and 10 or 4+t.id%9*.25
+                        shift=clock-trackPhase(t,t.cf:PointToObjectSpace(cf.Position).Z,positive,speed)
+                    end
+                    if shift then t.shift=shift t.model=m retained=nil ticket.model=nil ticket.valid=false ticket.joined=true end
+                end
+            end
+            if retained==ticket then
+                local dx,dz=cf.Position.X-v.x,cf.Position.Z-v.z
+                if dx*dx+dz*dz>(150+q*63)^2 then releasePassenger(ticket)
+                else
+                    Peds.pose(m,action) m:PivotTo(cf*C(0,m:GetAttribute("Lift"),0))
+                end
+            end
+        end
         -- a crash of the player's car: who stands near looks, some film it with the phone
         if v.serial~=serial then
             if serial and v.serial and v.serial>serial and v.hit and (v.hit.force or 0)>.3 then scenePoint,sceneAt=V(v.x,0,v.z),clock end
@@ -565,16 +670,26 @@ function Peds.crowd(G,R,parent)
                         local elapsed=clock-ticket.boardAt
                         local from=ticket.from.Position
                         local curb=ticket.curb
-                        local first=math.min(2.1,math.max(.55,(from-curb).Magnitude/6))
+                        local first=math.min(ticket.own and 3.8 or 2.1,math.max(.55,(from-curb).Magnitude/6))
                         local start,finish,u
+                        local enter=ticket.cabin and .45 or 0
                         if elapsed<first then start,finish,u=from,curb,elapsed/first
-                        else start,finish,u=curb,ticket.door,math.clamp((elapsed-first)/1.4,0,1) end
+                        elseif elapsed<first+1.4 or enter==0 then
+                            start,finish,u=curb,ticket.door,math.clamp((elapsed-first)/1.4,0,1)
+                            if ticket.doorCue and u>=.6 then local cue=ticket.doorCue ticket.doorCue=nil cue() end
+                        else start,finish,u=ticket.door,ticket.cabin,math.clamp((elapsed-first-1.4)/enter,0,1) end
                         local at=start:Lerp(finish,u)
-                        cf=(finish-start).Magnitude>.05 and CFrame.lookAt(at,at+finish-start) or C(at)
+                        local facing=V(finish.X-start.X,0,finish.Z-start.Z)
+                        cf=facing.Magnitude>.05 and CFrame.lookAt(at,at+facing) or C(at)
                         action="walk"
-                        if elapsed>=first+1.4 then
-                            -- The last part of the walk is inside the existing cab. Only then recycle the actor.
-                            t.taxi=nil ticket.done=true rest(t) t.ready=clock+20
+                        if elapsed>=first+1.4+enter then
+                            -- The same actual player-job passenger is kept offstage; ambient taxis recycle as before.
+                            t.taxi=nil ticket.done=true
+                            if ticket.keep and not retained then
+                                retained=ticket ticket.model=model t.model=nil
+                                Peds.pose(model,"stowed") model:PivotTo(C(X,-420,0))
+                            else rest(t) end
+                            t.ready=clock+20
                             continue
                         end
                         -- Visible passenger crossing the kerb is included in the existing pedestrian right of way.

@@ -413,14 +413,19 @@ do
         local ok,current=pcall(Atelier.walletSnapshot,pr)
         return ok and sameData(current,snapshot)
     end
+    function Atelier.walletRecordMatches(record,snapshot)
+        if type(record)~="table" then return false end
+        local data=table.clone(record) data.lock=nil
+        return sameData(data,snapshot)
+    end
 end
 function saveWallet(p,last)
     local pr=profile[p]
-    if not (wallets and pr and (dirty[p] or last)) or pr.readOnly then return end
+    if not (wallets and pr and (dirty[p] or last)) or pr.readOnly or pr.finalized then return end
     while pr.saving do task.wait(.1) end
     -- Auction settlement may have finished as read-only/unknown while a queued autosave or leave waited.
     -- Never write the stale in-memory copy over a possibly committed receipt, and never write a replaced profile.
-    if pr.readOnly or profile[p]~=pr then return end
+    if pr.readOnly or pr.finalized or profile[p]~=pr then return end
     if not dirty[p] and not last then return end
     pr.saving=true
     local rev=pr.rev or 0
@@ -429,14 +434,32 @@ function saveWallet(p,last)
     local ok,lost
     for attempt=1,last and 3 or 1 do
         ok=pcall(function() wallets:UpdateAsync("u"..p.UserId,function(old)
-            lost=type(old)=="table" and type(old.lock)=="table" and old.lock.id~=game.JobId
-            if lost then return nil end -- another server has taken over this save: never write over it
+            local lock=type(old)=="table" and type(old.lock)=="table" and old.lock or nil
+            -- A successful load always acquires this session's lock. A stale callback,
+            -- including conflict re-entry inside the first request, must not write after
+            -- another server has already released it. A final can only acknowledge its
+            -- exact immutable record when there is no lock; it never writes without one.
+            if not lock or lock.id~=game.JobId then
+                lost=not (last and not lock and Atelier.walletRecordMatches(old,snapshot))
+                return nil
+            end
+            lost=false
             local data=table.clone(snapshot)
             data.lock=not last and {id=game.JobId,t=os.time()} or nil
             return data
         end) end)
         if ok then break end
         task.wait(attempt)
+    end
+    -- A confirmed final write is the end of this session's ownership of the key.
+    -- PlayerRemoving and BindToClose can both be queued; release the writer only
+    -- after marking final, so neither another final nor autosave can re-open it.
+    if ok and last and not lost then pr.finalized=true end
+    if last and not ok then
+        -- All final responses failed: the release may still have committed. Keep dirty,
+        -- but do not let a queued stale writer restart a transaction with an unknown lock.
+        pr.readOnly=true
+        if p.Parent then p:SetAttribute("WalletTemporary",true) end
     end
     pr.saving=false
     if ok and lost then pr.readOnly=true if p.Parent then p:SetAttribute("WalletTemporary",true) end return end

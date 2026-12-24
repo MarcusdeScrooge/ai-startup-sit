@@ -1836,6 +1836,7 @@ task.spawn(function()
     G.lifeNet=remote
     module("Life").client({rivals=module("Rivals"),lane=module("Chase").lane,G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,flow=flow,mix=mix,net=remote,character=character,
         state=function() return v,spec,index,garage,visiting,trial end,
+        taxiDoor=function(side) if rig and rig.skin and rig.skin.swingDoor then rig.skin:swingDoor(side) end end,
         begin=function(start,gates)
             place(start)
             trial={active=true,race=true,next=1,elapsed=0,gates=gates,start=start,target=1e9,started=false}

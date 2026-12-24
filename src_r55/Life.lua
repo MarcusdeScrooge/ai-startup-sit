@@ -485,11 +485,37 @@ function Life.client(c)
         end end
         return best
     end
+    local function taxiDoor(v,stop)
+        local right=V(math.cos(v.yaw),0,math.sin(v.yaw))
+        local a=V(v.x,.32,v.z)+right*3 local b=V(v.x,.32,v.z)-right*3
+        local side=(a-stop.curb).Magnitude<(b-stop.curb).Magnitude and "R" or "L"
+        local door=side=="R" and a or b
+        local cabin=V(v.x,-.55,v.z)+right*(side=="R" and 1 or -1)
+        return door,side,cabin
+    end
+    local function stopVisual(key)
+        local ticket=L[key] L[key]=nil
+        if ticket and G.taxiCancel then G.taxiCancel(ticket) end
+    end
     local function jobUpdate(j,message,paid)
         local old=L.job
+        if old and j and old.id~=j.id then
+            stopVisual("jobTicket") L.job=nil
+            if L.nav==L.jobNav then L.go(L.jobPrevious,L.jobManual) end
+            L.jobNav,L.jobPrevious,L.jobManual=nil,nil,nil old=nil
+        end
         if old and not j then
             L.job=nil
-            if L.jobTicket and G.taxiCancel then G.taxiCancel(L.jobTicket) end L.jobTicket=nil
+            local ticket=L.jobTicket local stop=byId[old.drop]
+            local v,_,_,garage,visiting=c.state()
+            if paid and old.kind=="taxi" and stop and ticket and G.taxiExit and not garage and not visiting and not street.on
+                and math.abs(v.speed)<12 and (V(v.x,0,v.z)-stop.p).Magnitude<25 then
+                local door,side,cabin=taxiDoor(v,stop)
+                if G.taxiExit(ticket,door,stop.curb+V(0,.32,0),c.taxiDoor and function() c.taxiDoor(side) end,cabin) then
+                    L.jobExit=ticket L.jobTicket=nil
+                end
+            end
+            stopVisual("jobTicket")
             if L.nav==L.jobNav then L.go(L.jobPrevious,L.jobManual) end
             L.jobNav,L.jobPrevious,L.jobManual=nil,nil,nil
         end
@@ -499,11 +525,9 @@ function Life.client(c)
             local stop=byId[j.pick]
             local v=c.state()
             if j.kind=="taxi" and stop and G.taxiReserve and G.taxiBoard and (V(v.x,0,v.z)-stop.p).Magnitude<19 then
-                local a=V(v.x,.32,v.z)+V(math.cos(v.yaw),0,math.sin(v.yaw))*3
-                local b=V(v.x,.32,v.z)-V(math.cos(v.yaw),0,math.sin(v.yaw))*3
-                local door=(a-stop.curb).Magnitude<(b-stop.curb).Magnitude and a or b
-                L.jobTicket=G.taxiReserve(stop.curb+V(0,.32,0),door,stop.axis,0)
-                if L.jobTicket then G.taxiBoard(L.jobTicket,door) end
+                local door,side,cabin=taxiDoor(v,stop)
+                L.jobTicket=G.taxiReserve(stop.curb+V(0,.32,0),door,stop.axis,0,true)
+                if L.jobTicket then G.taxiBoard(L.jobTicket,door,c.taxiDoor and function() c.taxiDoor(side) end,cabin) end
             end
         end
         L.job=j
@@ -921,17 +945,18 @@ function Life.client(c)
         if toast.Visible and now>toastEnd then toast.Visible=false end
         local v,spec,index,garage,visiting,trial=c.state()
         gui.Enabled=not garage
+        if garage or visiting or G.limbo or trial.bench then stopVisual("jobTicket") stopVisual("jobExit") end
         if garage then if L.race then raceEnd(true) end if map then L.close() end return end
         local x,z,yaw,y=where()
         local foot=street.on
         raceTick()
         if L.jobTicket then
             local ticket=L.jobTicket local stop=L.job and byId[L.job.pick]
-            if ticket.done or not ticket.valid then L.jobTicket=nil
-            elseif not stop or (stop.p.X-x)^2+(stop.p.Z-z)^2>25^2 or math.abs(v.speed)>12 then
-                if G.taxiCancel then G.taxiCancel(ticket) end L.jobTicket=nil
-            end
+            if not ticket.valid or ticket.done and not ticket.model then L.jobTicket=nil
+            elseif foot or not stop then stopVisual("jobTicket")
+            elseif not ticket.done and ((stop.p.X-x)^2+(stop.p.Z-z)^2>25^2 or math.abs(v.speed)>12) then stopVisual("jobTicket") end
         end
+        if L.jobExit and not L.jobExit.valid then L.jobExit=nil end
         if map then map.tick() end
         if foot then chuteTick(dt) rodTick() elseif chute then pack() elseif rod then reel() end
         if not foot and not L.race and not trial.active and not trial.bench then cameras(v,x,z) L.zone=drifting(v,x,z,dt) else L.zone=nil end
@@ -958,7 +983,11 @@ function Life.client(c)
             if j.phase=="offer" then chipText.Text=icon.."  ДО "..(s and s.name or "ТОЧКИ")..(j.kind=="taxi" and "   "..cash(j.fare) or "")
             elseif s then
                 local tx,tz=s.p.X,s.p.Z if d>150 then tx,tz=street.waypoint(x,z,tx,tz) end
-                chipText.Text=string.format("%s %s %d м  •  %s",icon,d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-yaw),d*.28,s.name)
+                if d<24 and math.abs(y or 0)<10 then
+                    chipText.Text=icon..(math.abs(v.speed)>=9 and "  ОСТАНОВИТЕСЬ У ТРОТУАРА" or "  ПРИБЫЛИ  •  "..s.name)
+                else
+                    chipText.Text=string.format("%s %s %d м  •  %s",icon,d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-yaw),d*.28,s.name)
+                end
             end
         elseif L.nav and L.nav.kind~="hide" then -- the way to a hiding place is the goal line of module Arms
             local s=L.nav

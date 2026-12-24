@@ -1383,6 +1383,432 @@ do
     cameraMode=1 setMode()
   end)
 
+  guard("taxipolish",function()
+    local LF=module("Life") local L=G.life local lifeNet=remote("LifeNet")
+    assert(L and G.taxiExit and G.taxiExitPath and G.taxiBoard and G.taxiReserve,"taxi visual API missing")
+    local P=module("Peds")
+    local pr=H.profile[me] local econ=_G.NYDEconomy local orig=econ.add local writes=0
+    econ.add=function(p,a,r) if r=="taxi" or r=="parcel" then writes+=1 end return orig(p,a,r) end
+    local oldQ,oldP,oldA,oldEnabled=G.quality,G.pedestrians,G.automatic,flow.enabled
+    G.quality=4 G.pedestrians=1 G.automatic=false flow.enabled=false flow.protect=flow.time+200
+    G.limbo=false player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("Wanted",0)
+    local stops={} local by={} for _,s in ipairs(LF.spots(R)) do if s.kind=="taxi" then stops[#stops+1]=s by[s.id]=s end end
+    assert(#stops==8,"real curb stops missing")
+    for _,stop in ipairs(stops) do
+      local curb=stop.curb+Vector3.new(0,.32,0)
+      local track,at,phase=G.taxiExitPath(curb)
+      assert(track and at and phase and track.len>0 and (at-curb).Magnitude<=22.01,"no real sidewalk exit on "..stop.id)
+      for i=0,6 do assert(P.clear(curb:Lerp(at,i/6),.6),"exit path crossed road/wall "..stop.id) end
+      local cf=P.exitWalk(track,phase)
+      assert((cf.Position-at).Magnitude<.02,"exit phase spatial gap "..stop.id)
+      local previous=cf.Position local jump=0
+      for i=1,120 do local next=P.exitWalk(track,phase+i/30) jump=math.max(jump,(next.Position-previous).Magnitude) previous=next.Position end
+      assert(jump<.2,"noncontinuous real sidewalk walk "..stop.id)
+      report("taxi real curb",stop.id,"track",track.id,"join",(at-curb).Magnitude,"max walking step",jump)
+    end
+    -- Startup's R15 stock is populated asynchronously by the existing Midtown service.
+    -- Yield for actual templates; do NOT create a test replacement or race through crowd time before stock is ready.
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople") local began=os.clock()
+    while (not shelf or #shelf:GetChildren()<3) and os.clock()-began<18 do task.wait(.25) shelf=game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople") end
+    assert(shelf and #shelf:GetChildren()>0,"actual existing Midtown R15 stock never became available")
+    report("taxi genuine R15 stock",#shelf:GetChildren())
+    local function step(n,yield_)
+      for i=1,n do crowds(v,1/30,false) if yield_ and i%30==0 then task.wait() end end
+    end
+    local function put(s)
+      place({x=s.p.X,y=0,z=s.p.Z,yaw=math.atan2(s.axis.X,-s.axis.Z)}) v.speed=0
+      step(60,true)
+    end
+    local function countVisible()
+      local n=0 for _,m in ipairs(ny:GetChildren()) do if m:IsA("Model") and m:GetAttribute("Pedestrian") and m.PrimaryPart and m:GetPivot().Position.Y>-100 then n+=1 end end
+      return n
+    end
+    local function findPick(exclude)
+      for _,s in ipairs(stops) do
+        if s.id==exclude then continue end
+        put(s) local nearest=1e9
+        for _=1,9 do
+          local ticket=G.taxiReserve(s.curb+Vector3.new(0,.32,0),s.p+Vector3.new(0,.32,0),s.axis,0,true)
+          if ticket then local m=ticket.track.model G.taxiCancel(ticket) report("real pickup",s.id,m.Name,countVisible()) return s,m end
+          for _,m in ipairs(ny:GetChildren()) do if m:IsA("Model") and m:GetAttribute("Pedestrian") and m.PrimaryPart and m:GetPivot().Position.Y>-100 then
+            nearest=math.min(nearest,(m:GetPivot().Position-Vector3.new(0,m:GetAttribute("Lift"),0)-s.curb).Magnitude)
+          end end
+          step(40,true)
+        end
+        report("pickup availability",s.id,"visible",countVisible(),"nearest",nearest)
+      end
+    end
+    local pick,walker=findPick("taxi8") assert(pick and walker,"no actual pooled sidewalk walker reached real pickup")
+    local drop=by.taxi8 assert(drop and drop~=pick,"long actual curb fixture needs distinct taxi8 destination")
+    assert(drop and drop~=pick,"distinct real destination missing")
+    local function startVisual(id,a,b)
+      local before={} for _,m in ipairs(ny:GetChildren()) do if m:IsA("Model") and m:GetAttribute("Pedestrian") then before[m]=true end end
+      lifeNet.OnClientEvent:Fire("cityJob",{kind="taxi",id=id,phase="ride",pick=a.id,drop=b.id,fare=1200})
+      task.wait(.05)
+      local ticket=L.jobTicket assert(ticket and ticket.keep,"existing actor not retained for visual-only fixture")
+      assert(ticket.track.model and before[ticket.track.model],"visual job did not reuse an existing actual actor")
+      assert(L.jobNav and L.jobNav.id==b.id and L.nav==L.jobNav,"actual Life job navigation wrong")
+      return ticket,ticket.track.model
+    end
+    local function board(ticket,m)
+      for _=1,190 do step(1) end
+      assert(ticket.done and ticket.model==m and not ticket.track.model and m.Parent and m:GetPivot().Position.Y<-100,"same actual passenger not retained after board")
+      assert(countVisible()+1<=32,"retained passenger exceeded ultra crowd cap")
+    end
+    local beforeNav={kind="story",name="PREVIOUS MANUAL",icon="◆",p=stops[1].p} L.go(beforeNav,true)
+    local far=stops[1] for _,stop in ipairs(stops) do if (stop.p-pick.p).Magnitude>(far.p-pick.p).Magnitude then far=stop end end
+    assert((far.p-pick.p).Magnitude>500 and not G.taxiReserve(far.curb,far.p,far.axis,0,true),"remote curb incorrectly manufactured a passenger despite real stock elsewhere")
+    local ticket,actual=startVisual(7101,pick,drop) board(ticket,actual)
+    -- Real active quality budget can drop while the car travels; one hidden pose is counted within LOW.
+    G.quality=1 step(24) assert(ticket.valid and ticket.model==actual and countVisible()+1<=5,"LOW budget lost or duplicated retained passenger")
+    put(drop) assert(ticket.valid and ticket.model==actual and actual:GetPivot().Position.Y<-100,"same passenger lost at distinct destination")
+    -- Populate the normal higher-tier sidewalk budget at the second site to exercise another genuine rider.
+    G.quality=4 step(60,true)
+    local nav=pg.NYDLife:FindFirstChild("NavigationText",true) assert(nav,"existing navigation text absent")
+    local shot,pics=shooter()
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] v.speed=15 task.wait(.12) L.tick(.1)
+      assert(nav.Text:find("ОСТАНОВИТЕСЬ У ТРОТУАРА",1,true),"arrival approach hint missing "..q[1]..":"..nav.Text)
+      v.speed=0 task.wait(.12) L.tick(.1)
+      assert(nav.Text:find("ПРИБЫЛИ",1,true) and nav.Text:find(drop.name,1,true),"arrival destination hint missing "..q[1])
+      local action=pg.NYDLife:FindFirstChild("PlaceAction",true) assert(action.Visible and action.Text:find("ВЫСАДИТЬ",1,true),"arrival action missing "..q[1])
+      local sc=action.Parent:FindFirstChildOfClass("UIScale").Scale assert(action.Size.Y.Offset*sc>=39.9,"arrival touch target too small")
+      local width=game:GetService("TextService"):GetTextSize(nav.Text,nav.TextSize,nav.Font,Vector2.new(10000,10000)).X
+      assert(width<=nav.Size.X.Offset+2,"arrival hint text clipped "..q[1])
+      report("taxi arrival HUD",q[1],math.floor(action.Size.Y.Offset*sc),nav.Text,"text",width,nav.Size.X.Offset) shot("taxiarrival_"..q[1])
+    end
+    -- Authoritative paid event is simulated only at the client transport here; real wallet settlement has its own guard.
+    local finalDoor=Vector3.new(v.x,.32,v.z)
+    lifeNet.OnClientEvent:Fire("cityJob",nil,"ПОЕЗДКА ЗАВЕРШЕНА",1200) task.wait(.04)
+    assert(L.nav==beforeNav,"paid taxi exit failed to restore prior route")
+    assert(not L.job and not L.jobTicket and L.jobExit==ticket and ticket.model==actual and ticket.exitAt,"paid event did not show same passenger exiting at real curb")
+    local start=actual:GetPivot().Position-Vector3.new(0,actual:GetAttribute("Lift"),0)
+    assert((start-finalDoor).Magnitude<=3.1,"passenger appeared away from actual vehicle doorway")
+    -- While the first exit is truly active, a following visual taxi reservation may use another real crowd actor,
+    -- but must fall back to ordinary boarding (no second retained passenger and no interruption of the first).
+    local second,secondModel
+    for _,m in ipairs(ny:GetChildren()) do
+      if m~=actual and m:IsA("Model") and m:GetAttribute("Pedestrian") and m.PrimaryPart and m:GetPivot().Position.Y>-100 then
+        local at=m:GetPivot().Position-Vector3.new(0,m:GetAttribute("Lift"),0)
+        local candidate=G.taxiReserve(at,at+Vector3.new(0,0,1),nil,0,true)
+        if candidate and candidate.track.model~=actual then second=candidate secondModel=candidate.track.model break
+        elseif candidate then G.taxiCancel(candidate) end
+      end
+    end
+    assert(second and secondModel and not second.keep and ticket.model==actual and ticket.valid,"second consecutive reservation did not preserve first exit/one retained slot")
+    G.taxiBoard(second,second.door)
+    local previous=start local maxJump=0 local reached,trackReached=false,false local n,onTrack=0,0
+    assert((ticket.exitPoint-ticket.exitCurb).Magnitude>10,"long curb-to-sidewalk transfer fixture not exercised")
+    for _=1,330 do
+      step(1)
+      if not actual.Parent or actual:GetPivot().Position.Y<-100 then break end
+      local at=actual:GetPivot().Position-Vector3.new(0,actual:GetAttribute("Lift"),0)
+      maxJump=math.max(maxJump,(at-previous).Magnitude) previous=at n+=1
+      if (at-ticket.exitCurb).Magnitude<.8 then reached=true end
+      if (at-ticket.exitPoint).Magnitude<.4 then trackReached=true end
+      local q=ticket.exitTrack.cf:PointToObjectSpace(at)
+      if trackReached and math.abs(q.X)<.15 and math.abs(q.Y)<.15 and math.abs(q.Z)<=ticket.exitTrack.len*.5+.15 then onTrack+=1 end
+      assert(countVisible()<=32,"exit duplicated model beyond tier cap")
+    end
+    assert(reached and trackReached and onTrack>=10 and n>90 and maxJump<.85,"actual full curb-to-sidewalk continuity failed; samples="..n.." jump="..maxJump.." reached="..tostring(reached).." track="..tostring(trackReached).." along="..onTrack)
+    if not second.done then step(150) end
+    assert(second.done and not second.model and secondModel~=actual,"consecutive boarding retained two passengers")
+    report("taxi passenger same actor",pick.id,drop.id,"walk samples",n,"max position step",maxJump,"reached curb",reached,"walked to actual sidewalk",trackReached,"on track samples",onTrack,"handed to free ambient slot",ticket.joined==true,"consecutive one retained PASS")
+    G.quality=1 step(24) assert(countVisible()<=5,"post-exit low crowd cap")
+    -- Exit may join the ordinary pool or continue on a real track. Zero crowd releases either safely.
+    G.pedestrians=0 step(25) assert(not ticket.valid and countVisible()==0,"zero crowd retained visible passenger")
+    assert(not G.taxiReserve(drop.curb,drop.p,drop.axis,0,true),"zero crowd created fake passenger")
+    L.tick(.1) assert(not L.jobExit,"zero crowd retained stale client reference")
+    -- Cancel a new on-board passenger; no cloned replacement, no second payout or retained model reference.
+    G.quality=4 G.pedestrians=1
+    pick,walker=findPick() assert(pick and walker,"no second existing walker")
+    local other=pick==drop and stops[1] or drop if other==pick then other=stops[2] end
+    ticket,actual=startVisual(7102,pick,other) board(ticket,actual)
+    lifeNet.OnClientEvent:Fire("cityJob",nil,"ЗАКАЗ ОТМЕНЕН") task.wait(.04)
+    assert(not L.job and not L.jobTicket and not ticket.valid and not ticket.model and (not actual.Parent or actual:GetPivot().Position.Y<-100),"cancel left hidden owner or fake exit")
+    assert(not G.taxiExit(ticket,other.p,other.curb),"cancelled actor exited after stale paid event")
+    -- A replacement context also releases its old retained model, even if a stale prior event was missed.
+    pick,walker=findPick() assert(pick and walker,"no third existing walker")
+    other=pick==drop and stops[1] or drop if other==pick then other=stops[2] end
+    ticket,actual=startVisual(7103,pick,other) board(ticket,actual)
+    lifeNet.OnClientEvent:Fire("cityJob",{kind="parcel",phase="offer",id=7104,pick="parcel1",drop="parcel2",fare=900,bonus=100}) task.wait(.04)
+    assert(L.job and L.job.id==7104 and not L.jobTicket and not ticket.valid and not ticket.model,"replacement context retained old passenger")
+    lifeNet.OnClientEvent:Fire("cityJob",nil,"ЗАКАЗ ОТМЕНЕН") task.wait(.04)
+    -- Explicit garage transition releases hidden passenger immediately; no game/payout effects of fixture.
+    pick,walker=findPick() assert(pick and walker,"no fourth existing walker")
+    other=pick==drop and stops[1] or drop if other==pick then other=stops[2] end
+    ticket,actual=startVisual(7105,pick,other) board(ticket,actual)
+    local oldGarage=garage garage=true L.tick(.1) garage=oldGarage
+    assert(not L.jobTicket and not ticket.valid and not ticket.model,"garage transition retained hidden rider")
+    lifeNet.OnClientEvent:Fire("cityJob",nil,"ЗАКАЗ ОТМЕНЕН") task.wait(.04)
+    -- No existing actor is also a valid visual-only ride; server eligibility/payment never depend on visuals.
+    G.pedestrians=0 step(24)
+    lifeNet.OnClientEvent:Fire("cityJob",{kind="taxi",id=7106,phase="ride",pick=pick.id,drop=other.id,fare=1200}) task.wait(.04)
+    assert(L.job and not L.jobTicket and L.nav==L.jobNav,"no-actor fallback blocked route")
+    lifeNet.OnClientEvent:Fire("cityJob",nil,"ПОЕЗДКА ЗАВЕРШЕНА",1200) task.wait(.04)
+    assert(not L.job and not L.jobTicket and not L.jobExit,"no-actor fallback spawned a passenger")
+    assert(countVisible()==0 and writes==0,"cosmetics modified wallet or crowd budget")
+    econ.add=orig G.quality,G.pedestrians,G.automatic,flow.enabled=oldQ,oldP,oldA,oldEnabled
+    _G.DUMP=table.concat(pics,"\n")
+    report("taxipolish","eight real exit paths, same pooled model, consecutive one retained, no forced wait, low/ultra budget, zero crowd, cancel, replacement, garage, no-actor, no wallet transactions, 3 arrival layouts")
+  end)
+  guard("leakgarage64",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local E,W,Works=G.estate,G.works,module("Works") local pr=H.profile[me]
+    assert(E and W and E.previewStats and pr,"real garage/estate unavailable")
+    local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}
+    local owned={"studio"}
+    for _,id in ipairs(ids) do
+      local m for _,q in ipairs(Motors) do if q.id==id then m=q break end end
+      assert(m and Motors.sourceReady(m),"real model unavailable "..id) pr.owned[id]=true owned[#owned+1]=id
+    end
+    assert(me.UserId==1234567,"stand-in only; do not touch live wallet")
+    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400) local career=H.career if career then career.leave(me) end
+    local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
+    econ.add=function(p,a,r) if p==me or p and p.UserId==me.UserId then writes[#writes+1]=tostring(r)..":"..tostring(a) end return origAdd(p,a,r) end
+    local http=REAL:GetService("HttpService") local cash=pr.cash local rawMods=player:GetAttribute("Mods")
+    local lifeMods=pr.life and pr.life.mods
+    local function clone(t) if type(t)~="table" then return t end local o={} for k,v in pairs(t) do o[k]=clone(v) end return o end
+    local function equal(a,b) if type(a)~=type(b) then return false elseif type(a)~="table" then return a==b end for k,v in pairs(a) do if not equal(v,b[k]) then return false end end for k in pairs(b) do if a[k]==nil then return false end end return true end
+    local savedMods=clone(lifeMods)
+    player:SetAttribute("Owned",http:JSONEncode(owned)) G.quality=1 flow.quality=1 G.automatic=false flow.enabled=false
+    local function waitFor(fn,timeout,label) local t=os.clock() repeat if fn() then return end wait_(.2) until os.clock()-t>timeout assert(fn(),label) end
+    local function destroyed(m,label) assert(m and m.Parent==nil and #m:GetDescendants()==0,label.." old instance retained/unparented clone") end
+    local function driverCount() local n=0 for _,m in ipairs(vehicles:GetChildren()) do if m:IsA("Model") and m.Name=="Driver" then n+=1 end end return n end
+    local function bays()
+      local out,n,holders={},0,{}
+      for key,s in pairs(E.shown) do if key:sub(1,3)=="bay" then
+        local id=Motors[s.i].id assert(not out[id] and s.m.Parent==workspace and s.holder and s.holder.Parent==workspace and not holders[s.holder],"duplicate/stale bay")
+        out[id]=s holders[s.holder]=true n+=1
+      end end
+      local h=0 for _,p in ipairs(workspace:GetChildren()) do if p.Name=="NYDMyCar" then h+=1 end end
+      assert(h==n,"orphaned bay holders "..h.."/"..n)
+      return out,n
+    end
+    local function heap(label)
+      -- Test bridge stores callbacks for destroyed fake prompts. Drop only these test-only
+      -- references; real surviving prompt connections are not altered or counted as leaks.
+      local removed=0 for p in pairs(prompts) do if not p.Parent then prompts[p]=nil removed+=1 end end
+      local ok,h=pcall(gcinfo) local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
+      report("LEAKGARAGE64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","pruned dead test prompts",removed)
+    end
+    local oldRoot,oldBuild=G.root,G.trafficModel3 local capture,threads={},{} local armed,paused=false,false
+    G.root=function(parent,name)
+      local m=oldRoot(parent,name)
+      if threads[coroutine.running()] and name=="Traffic" then capture[#capture+1]=m end
+      return m
+    end
+    G.trafficModel3=function(name,paint,driver,mods,slice)
+      local th=coroutine.running() local scoped=armed and driver==false and type(slice)=="function" and name=="r63_sirocco_v3"
+      if scoped then
+        armed=false threads[th]=true local original=slice local n=0
+        slice=function() n+=1 if n==3 then paused=true task.wait(.6) end return original() end
+      end
+      local ok,m=pcall(oldBuild,name,paint,driver,mods,slice)
+      if scoped then threads[th]=nil end if not ok then error(m) end return m
+    end
+    local ok,err=xpcall(function()
+      local go=press("паркинг") or press("Паркинг") assert(go,"real parking prompt unavailable") go()
+      waitFor(function() local _,n=bays() return n==#ids end,18,"five real parked cars unavailable")
+      heap("warm") local stockCount,uiCount
+      for cycle=1,5 do
+        G.estateNet:FireServer("tune","r63_sirocco") waitFor(function() return garage and spec.id=="r63_sirocco" and player:GetAttribute("WorkshopCar")=="r63_sirocco" end,7,"did not enter actual studio")
+        wait_(.3) assert(driverCount()==1,"duplicate current rig before preview")
+        local baseline=#car:GetDescendants() local guiN=#pg:FindFirstChild("NewYorkDrive"):GetDescendants()
+        if stockCount then assert(baseline==stockCount,"same stock garage rig grew") assert(guiN==uiCount,"same garage UI grew") else stockCount,uiCount=baseline,guiN end
+        command("works") frames(3) assert(W.open,"workshop failed to open")
+        for _,q in ipairs({{"finish",2,3},{"rims",3,4},{"cal",2,4},{"upholstery",3,4}}) do
+          assert(Works.fits(spec,q[1])) W.test.slot(q[1]) frames(3) local prior=car local n=#prior:GetDescendants()
+          for _,opt in ipairs({q[2],q[3],q[2],q[3],q[2]}) do W.test.pick(opt) frames(2) assert(car==prior and #car:GetDescendants()==n,"cosmetic click cloned/grows same real rig "..q[1]) end
+        end
+        W.test.slot("engine") W.test.pick(1) frames(2) local previous=car W.test.pick(2) frames(2)
+        assert(car~=previous,"physical option failed to rebuild") destroyed(previous,"physical rebuild")
+        previous=car W.close() frames(3) assert(not W.open and not G.workshopCabin and G.workshopCapture==nil and G.workshopCaptureThread==nil,"preview state retained")
+        destroyed(previous,"close preview") assert(driverCount()==1,"duplicate current rig after preview")
+        G.estateNet:FireServer("back") waitFor(function() local _,n=bays() return not garage and n==#ids end,18,"return to five bays failed")
+        local before=bays() local beforeCancel=E.previewStats.canceled
+        local char=player.Character local root=char.HumanoidRootPart local cf=root.CFrame local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
+        capture={} armed=true paused=false player:SetAttribute("Mods",http:JSONEncode({r63_sirocco={upholstery=cycle%2==0 and 4 or 3}}))
+        waitFor(function() return paused and #capture==1 end,5,"did not pause actual background clone")
+        local canceledRoot=capture[1] assert(canceledRoot.Parent==nil and #canceledRoot:GetDescendants()>0,"actual partial clone not captured")
+        player:SetAttribute("InParking",false) player:SetAttribute("InApartment",false) near(Vector3.new(R.origin-4200,0,-1700))
+        waitFor(function() local _,n=bays() return n==0 and E.previewStats.canceled>beforeCancel and #canceledRoot:GetDescendants()==0 end,6,"old garage/background clone survived teleport")
+        destroyed(canceledRoot,"canceled partial background")
+        for _,s in pairs(before) do destroyed(s.m,"old parked model") destroyed(s.holder,"old parking holder") end
+        capture={} before=nil canceledRoot=nil
+        player:SetAttribute("Mods",rawMods) root.CFrame=cf player:SetAttribute("InApartment",room) player:SetAttribute("InParking",park)
+        waitFor(function() local _,n=bays() return n==#ids end,18,"reenter real bays failed")
+        assert(pr.cash==cash and #writes==0 and (pr.life and pr.life.mods)==lifeMods and equal(pr.life and pr.life.mods,savedMods),"preview wrote wallet or persistent upgrade")
+        report("LEAKGARAGE64 cycle",cycle,"stock descendants",baseline,"garage UI descendants",guiN,"bays",#ids,"actual canceled partial roots",1,"current driver",driverCount()) heap(cycle)
+      end
+      report("LEAKGARAGE64 PASS","5 real studio/park cycles, 100 cosmetic clicks, 5 physical rebuilds, 5 canceled partial clones, 25 destroyed old bays/holders, invariant scoped counts, no wallet/save mods")
+    end,function(e)return debug.traceback(tostring(e),2)end)
+    G.root=oldRoot G.trafficModel3=oldBuild econ.add=origAdd pr.daily=oldDaily if career then career.join(me) end
+    assert(ok,err)
+  end)
+  guard("leakpool64",function()
+    local Peds=module("Peds") local oldQ,oldA,oldP,oldEnabled=G.quality,G.automatic,G.pedestrians,flow.enabled
+    G.automatic=false G.pedestrians=1 flow.enabled=true flow.protect=flow.time+500 v.speed=0
+    assert(flow.parkingIndexCheck,"actual active parking tracker unavailable")
+    local function sceneryPool()
+      local seen,nActive,nPool,nPark={},0,0,0
+      local function add(m,where)
+        assert(m and m:IsA("Model") and m.PrimaryPart and not seen[m],"duplicate/destroyed traffic owner "..where)
+        seen[m]=where
+      end
+      for _,a in ipairs(flow.cars) do if a.obj then add(a.obj,"active") assert(a.obj.Parent==vehicles,"active street car not in scene") nActive+=1 end end
+      for _,list in pairs(flow.pool) do for _,m in ipairs(list) do add(m,"spare") assert(not m.Parent or m.Parent==vehicles,"traffic pool wrong parent") nPool+=1 end end
+      for _,m in ipairs(vehicles:GetChildren()) do if m:IsA("Model") and m:GetAttribute("TrafficStyle")~=nil and not seen[m] then add(m,"parked") nPark+=1 end end
+      local _,_,expected=flow:parkingIndexCheck(v,G.quality) assert(nPark==expected,"unowned/duplicate parked body "..nPark.." expected "..expected)
+      return seen,nActive,nPool,nPark
+    end
+    local function crowdCount()
+      local active,spare=0,0
+      for _,m in ipairs(ny:GetChildren()) do if m:IsA("Model") and m:GetAttribute("Pedestrian") and m.PrimaryPart then
+        if m:GetPivot().Position.Y< -100 then spare+=1 else active+=1 end
+      end end
+      assert(spare<=10,"pedestrian spare pool exceeded actual cap")
+      return active,spare
+    end
+    local function heap(label)
+      for p in pairs(prompts) do if not p.Parent then prompts[p]=nil end end
+      local ok,h=pcall(gcinfo) local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
+      report("LEAKPOOL64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a")
+    end
+    local function at(p) place({x=R.origin+p[1],y=0,z=p[2],yaw=0}) v.speed=0 frames(30,1/30,5) end
+    local function fill() local t=os.clock() repeat frames(12,1/30,4) task.wait(.15) local _,a,b,c=sceneryPool() if a+b+c>=10 then return end until os.clock()-t>8 error("real traffic pool failed to warm") end
+    local oldActor=Peds.actor local created={} local otherActors=0
+    -- Venues and Phone also call this shared factory with their own distinct parents.
+    -- Only Peds.crowd owns the direct Manhattan children and its 10-spare pool.
+    Peds.actor=function(parent,...) local m=oldActor(parent,...) if m then if parent==ny then created[#created+1]=m else otherActors+=1 end end return m end
+    local spots={{-640,1300},{810,1912},{2908,900},{-1380,2600}}
+    local checks=0 local ok,err=xpcall(function()
+      G.quality=1 flow.quality=1 at(spots[1]) fill() heap("warm")
+      for cycle=1,4 do
+        for _,q in ipairs({4,1}) do
+          local before=sceneryPool() local nOld=0 for _ in pairs(before) do nOld+=1 end
+          G.quality=q flow.quality=q frames(2,1/30,1)
+          for m in pairs(before) do assert(not m.Parent and #m:GetDescendants()==0,"quality reset retained old actual traffic root") checks+=1 end
+          at(spots[(cycle-1)%#spots+1]) fill()
+          -- Far teleports churn existing parked/active pools, never duplicate model ownership.
+          at(spots[cycle%#spots+1]) frames(45,1/30,5)
+          local _,a,b,c=sceneryPool() local p,s=crowdCount() local cap=({5,11,21,32})[q]
+          assert(p<=cap,"settled crowd exceeded actual tier cap")
+          for _,m in ipairs(created) do assert(m.Parent==ny or (not m.Parent and #m:GetDescendants()==0),"unparented live R15 clone escaped crowd pool") end
+          created={}
+          report("LEAKPOOL64 phase",cycle,"q",q,"destroyed old traffic",nOld,"active",a,"spare",b,"parked",c,"peds live/spares",p,s)
+          G.pedestrians=0 frames(30,1/30,5) local p0,s0=crowdCount() assert(p0==0 and s0<=10,"zero crowd retained visible actors")
+          G.pedestrians=1 frames(30,1/30,5) local p1,s1=crowdCount() assert(p1<=cap and s1<=10,"crowd restore exceeded actual cap")
+        end
+        heap(cycle)
+      end
+      assert(checks>=70,"multiple real traffic rebuilds were not exercised")
+      report("LEAKPOOL64 PASS","8 real quality resets + far teleports",checks,"destroyed old traffic models, exact active/spare/parked ownership, real R15 spare and zero caps")
+    end,function(e)return debug.traceback(tostring(e),2)end)
+    Peds.actor=oldActor G.quality=oldQ flow.quality=oldQ G.automatic=oldA G.pedestrians=oldP flow.enabled=oldEnabled assert(ok,err)
+  end)
+  guard("leakui64",function()
+    local B=module("Boutique") local pr=H.profile[me] local E=H.auction
+    assert(me.UserId==1234567 and pr and E,"stand-in/wallet/auction unavailable")
+    local t0=os.clock()
+    repeat task.wait(.25) until E.board and E.prompt and G.auction and G.boutique and G.career and B.watchData("cavalier",true) and B.watchData("vertige",true) or os.clock()-t0>40
+    assert(E.board and E.prompt and G.auction and G.boutique and G.career,"actual UI modules/board missing")
+    assert(B.watchData("cavalier",true) and B.watchData("vertige",true),"actual approved watch sources missing")
+    local state=B.state(pr) state.owned.cavalier=true state.owned.vertige=true state.equipped.watch=nil
+    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+    -- Keep actual Career/Phone/Patrol handlers alive; make this stand-in's autonomous
+    -- discoveries/daily tasks already complete so a test teleport doesn't create unrelated rewards.
+    local C=module("Career") local journal=H.career.book(me)
+    journal.day=C.day() journal.paid={1,1,1} journal.step=#C.first.steps+1 journal.skip=true journal.run=nil
+    for _,p in ipairs(C.places) do journal.finds[p[1]]=1 end journal.titles.guide=true
+    local cash=pr.cash local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
+    econ.add=function(p,a,r) if p==me or p and p.UserId==me.UserId then writes[#writes+1]={a,r} end return origAdd(p,a,r) end
+    G.automatic=false flow.enabled=false G.quality=1 flow.quality=1 flow.protect=flow.time+500
+    local time=R.boutiques[2] local at=(time.frame*CFrame.new(0,3.8,23)).Position
+    local ch=onFoot(at) player:SetAttribute("InStore",false) player:SetAttribute("InParking",false) player:SetAttribute("Wanted",0)
+    local f=invokes.BoutiqueNet assert(f,"actual remote bridge missing")
+    local model=workspace:FindFirstChild("NYDBoutiques"):FindFirstChild("Boutique_time") local prompt=model:FindFirstChild("BoutiqueCounter",true)
+    assert(prompt and prompts[prompt],"actual boutique prompt missing")
+    local function pause() task.wait(.27) frames(3) end
+    local function destroyed(m,label) assert(m and not m.Parent and #m:GetDescendants()==0,label.." old clone/gui retained") end
+    local function descendants(name) local g=pg:FindFirstChild(name) assert(g,"missing "..name) return #g:GetDescendants() end
+    local function signalCount()
+      local n=0 for _,s in pairs(Input) do if type(s)=="table" and type(s.list)=="table" then n+=#s.list end end
+      for _,name in ipairs({"CareerNet","AuctionNet","BoutiqueOpen","EstateNet","LifeNet","Foot"}) do n+=#remote(name).OnClientEvent.list end return n
+    end
+    local function countWrist() local n=0 for _,m in ipairs(ch:GetChildren()) do if m.Name=="NYDWristwatch" then n+=1 end end return n end
+    local function heap(label)
+      for p in pairs(prompts) do if not p.Parent then prompts[p]=nil end end
+      local ok,h=pcall(gcinfo) local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
+      report("LEAKUI64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","observable input/remote connections",signalCount())
+    end
+    local function pose(p) ch.HumanoidRootPart.Anchored=false ch:PivotTo(CFrame.new(p)) frames(6) pause() end
+    local function closeAll() if G.auction.isOpen() then G.auction.close() end if G.career.isOpen() then G.career.close() end if G.radio.isOpen() then G.radio.close() end if G.life.isOpen() then G.life.close() end if G.estate.panel then G.estate.settings() end G.boutique.close() end
+    local ok,err=xpcall(function()
+      local expectedGui,expectedCount
+      for cycle=1,6 do
+        pose(at)
+        for _,id in ipairs({"cavalier","vertige"}) do
+          pause() local before=ch:FindFirstChild("NYDWristwatch")
+          assert(type(f(me,"equip","time",id))=="table","equip existing source failed")
+          local worn=ch:FindFirstChild("NYDWristwatch") assert(worn and worn:GetAttribute("BoutiqueItem")==id and countWrist()==1,"one real world watch expected")
+          if before and before~=worn then destroyed(before,"changed wrist") end
+          pause() assert(type(f(me,"equip","time",id))=="table" and ch:FindFirstChild("NYDWristwatch")==worn,"same watch recloned")
+          local meshes=0 for _,p in ipairs(worn:GetDescendants()) do if p:IsA("MeshPart") then meshes+=1 end end assert(meshes==#B.watchData(id,true),"world watch mesh count changed")
+          pause() assert(type(f(me,"remove","time",id))=="table" and countWrist()==0,"wrist still worn") destroyed(worn,"removed actual wrist")
+        end
+        -- Actual catalog/open via server prompt, exact macro replacement and full GUI destruction.
+        prompts[prompt](me) pause() local gui=pg:FindFirstChild("NYDBoutique") assert(gui,"actual boutique modal not opened")
+        local previous
+        for _,id in ipairs({"cavalier","vertige","cavalier","vertige"}) do
+          assert(G.boutique.select(id),"actual macro selection failed") frames(2)
+          local world=gui:FindFirstChildWhichIsA("WorldModel",true) local w=world and world:FindFirstChild("NYDWristwatch")
+          assert(w and #w:GetDescendants()>0,"actual macro source missing")
+          if previous then destroyed(previous,"old macro") end previous=w
+        end
+        G.boutique.close() pause() destroyed(gui,"closed boutique") destroyed(previous,"last macro") assert(not pg:FindFirstChild("NYDBoutique"),"duplicate closed boutique")
+        -- Phone album/patrol panels reuse production draw path; no photo capture/report or bid.
+        G.career.open("album") frames(2) local view=G.career.test.view() assert(view and view.root,"phone not open")
+        G.career.test.page("album","frames") frames(3) G.career.test.page("people","patrol") frames(3)
+        G.career.close() pause() destroyed(view.root,"closed phone")
+        G.life.open() frames(3) assert(G.life.isOpen(),"map not open") G.life.close() frames(2)
+        -- Radio intentionally closes on foot; its open/close loop is exercised in the driving section.
+        G.estate.settings() frames(2) local panel=G.estate.panel assert(panel,"settings not open") G.estate.settings() frames(2) destroyed(panel,"closed settings")
+        -- Real APEX prompt, only view/close. No stake, no acquisition, no wallet actions.
+        pose(E.board.Position+Vector3.new(0,3,0)) assert(prompts[E.prompt],"auction prompt not wired") prompts[E.prompt](me) pause()
+        assert(G.auction.isOpen() and street.menu and G.auctionOpen,"auction did not open")
+        local ag=pg:FindFirstChild("NYDAuction") local ac=G.auction.nodes().card local n=#ag:GetDescendants()
+        G.auction.close() pause() assert(not G.auction.isOpen() and not G.auctionOpen and not street.menu and not ag.Enabled and ac.Parent,"auction modal retained freeze or duplicated")
+        local g={}
+        for _,name in ipairs({"NYDPhone","NYDLife","NYDRadio","NYDEstate","NYDAuction"}) do g[name]=descendants(name) end
+        local connections=signalCount()
+        if expectedGui then for k,v in pairs(g) do assert(v==expectedGui[k],"closed scope grew "..k..":"..v.." vs "..expectedGui[k]) end assert(connections==expectedCount,"observable input/remote listeners grew")
+        else expectedGui=g expectedCount=connections end
+        report("LEAKUI64 cycle",cycle,"closed GUI descendants",g.NYDPhone,g.NYDLife,g.NYDRadio,g.NYDEstate,g.NYDAuction,"observable listeners",connections,"auction nodes",n,"wrist",countWrist()) heap(cycle)
+      end
+      closeAll()
+      -- Existing camera modes on same car, no weapon discharge or protected material added.
+      player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) G.limbo=false setFoot(false)
+      for j,m in ipairs(Motors) do if m.id=="r63_sirocco" then index=j break end end
+      assert(Motors[index].id=="r63_sirocco" and spawn()~=false,"actual source rig unavailable for camera loops") launch(false) frames(4)
+      for _=1,5 do command("view") frames(2) end -- warm each camera mode before comparing scope
+      local initial=car local driverParts=#car:GetDescendants() local oldMode=cameraMode
+      for _=1,20 do local mode=cameraMode command("view") frames(2) assert(cameraMode~=mode,"camera did not cycle") end
+      assert(cameraMode==oldMode and car==initial and #car:GetDescendants()==driverParts,"camera mode cycling grew/rebuilt source rig")
+      -- Radio menu is only available in-car. Open/close its actual controls, never TUNE/PLAY a track.
+      local radioN=descendants("NYDRadio")
+      for _=1,6 do G.radio.toggle() frames(2) assert(G.radio.isOpen(),"radio menu not open in car") G.radio.close() frames(2) assert(not G.radio.isOpen() and descendants("NYDRadio")==radioN,"radio closed UI grew") end
+      v.speed=0 assert(G.photo.open(),"photo mode warmup unavailable") frames(2) G.photo.close() frames(3)
+      local photoN=#pg:FindFirstChild("NYDPhoto"):GetDescendants()
+      for _=1,5 do
+        v.speed=0 assert(G.photo.open(),"actual photo mode unavailable") frames(2) G.photo.close() frames(3)
+        assert(not G.photo.active and not G.photoOn and #pg:FindFirstChild("NYDPhoto"):GetDescendants()==photoN,"photo mode retained state or duplicated UI")
+      end
+      for _,w in ipairs(writes) do assert(w[2]~="auction" and w[2]~="patrol" and w[2]~="frame" and w[2]~="taxi" and w[2]~="parcel" and not tostring(w[2]):find("boutique",1,true),"view/equip cycle mutated task/auction/shop cash") end
+      report("LEAKUI64 PASS","6 cycles actual two wrist models, 24 macro views, phone/patrol/album/map/radio/settings/auction, 20 camera views and 5 photo open/close; scoped counts stable; no requested economy writes; ambient wallet delta",pr.cash-cash,"ambient writes",#writes)
+    end,function(e)return debug.traceback(tostring(e),2)end)
+    closeAll() econ.add=origAdd pr.daily=oldDaily assert(ok,err)
+  end)
   guard("taxijobs",function()
     local pr=H.profile[me] assert(pr and G.life,"profile/life missing")
     local L,LF=G.life,module("Life")
@@ -3762,19 +4188,99 @@ do
       if tries==1 then error("injected first leave attempt") end d[key]=next return next
     end
     H.saveWallet(fake,true) updateHooks[h]=nil
-    assert(tries==2 and not pr.saving and not H.dirty[fake] and ds:GetAsync(k).cash==350107 and ds:GetAsync(k).lock==nil,"leave retry did not settle")
+    assert(tries==2 and not pr.saving and pr.finalized and not H.dirty[fake] and ds:GetAsync(k).cash==350107 and ds:GetAsync(k).lock==nil,"leave retry did not settle")
+    -- PlayerRemoving and BindToClose can both be queued on the same live profile.
+    -- A newer session might acquire and release the lock before the first request returns.
+    -- The second old-session save must not overwrite that lock-free newer record.
+    pr.finalized=nil ds:GetAsync(k).lock={id=game.JobId,t=os.time()} H.dirty[fake]=true
+    local held,release,done1,done2=false,false,false,false local queuedCalls=0 local newer
+    updateHooks[h]=function(d,key,f)
+      queuedCalls+=1 local next=f(d[key])
+      if queuedCalls==1 then
+        held=true repeat task.wait(.02) until release
+        assert(next and next.lock==nil,"first final should release lock")
+        d[key]=next
+        -- Model a later server that has already saved and released its own lock.
+        newer={cash=999999,owned={"kanzo","loft"},life={newServer=true}} d[key]=newer
+        return next
+      end
+      if next then d[key]=next end return next
+    end
+    task.spawn(function() H.saveWallet(fake,true) done1=true end)
+    local t0=os.clock() repeat task.wait(.02) until held or os.clock()-t0>2 assert(held,"first final did not reach actual storage")
+    task.spawn(function() H.saveWallet(fake,true) done2=true end) task.wait(.08)
+    assert(not done2,"second final did not wait for writer") release=true
+    t0=os.clock() repeat task.wait(.02) until done1 and done2 or os.clock()-t0>3
+    assert(done1 and done2 and queuedCalls==1 and pr.finalized and not pr.saving and ds:GetAsync(k)==newer,"second final overwrote a newer lock-free wallet")
+    H.dirty[fake]=true H.saveWallet(fake) assert(queuedCalls==1 and ds:GetAsync(k)==newer,"autosave reopened finalized session")
+    updateHooks[h]=nil
+    -- A transport error may follow the actual final commit. A retry after our lock
+    -- disappeared can only acknowledge exactly our record, or refuse a newer wallet.
+    local function ambiguous(mode)
+      pr.finalized=nil pr.readOnly=nil H.dirty[fake]=true
+      ds:SetAsync(k,{cash=pr.cash,owned={"kanzo"},lock={id=game.JobId,t=os.time()}})
+      local calls,commits=0,0 local foreign
+      updateHooks[h]=function(d,key,f)
+        calls+=1 local next=f(d[key])
+        if calls==1 then
+          assert(next and not next.lock,"first ambiguous final did not create snapshot")
+          d[key]=next commits+=1
+          if mode~="same" then foreign={cash=777777,owned={"kanzo","studio"},life={other=true},lock=mode=="owned" and {id="other",t=os.time()} or nil} d[key]=foreign end
+          error("injected response failure after commit")
+        end
+        assert(next==nil,"retry attempted to overwrite absent/foreign lock") return nil
+      end
+      H.saveWallet(fake,true) updateHooks[h]=nil
+      assert(calls==2 and commits==1 and not pr.saving,"ambiguous final retry wedged or repeated write")
+      if mode=="same" then assert(pr.finalized and not pr.readOnly and ds:GetAsync(k).cash==pr.cash and not H.dirty[fake],"matching committed final was not acknowledged")
+      else assert(pr.readOnly and not pr.finalized and ds:GetAsync(k)==foreign and foreign.cash==777777,"foreign reassigned final was overwritten") end
+    end
+    ambiguous("same") ambiguous("released") ambiguous("owned")
+    -- A first callback may see a later released lock, or be re-entered after a conflict.
+    -- Neither ordinary nor final save may write without this session's own lease.
+    for _,last in ipairs({false,true}) do
+      for _,reenter in ipairs({false,true}) do
+        pr.finalized=nil pr.readOnly=nil H.dirty[fake]=true
+        local newer={cash=666666,owned={"kanzo","loft"},life={newServer=true}}
+        ds:SetAsync(k,reenter and {cash=pr.cash,owned={"kanzo"},lock={id=game.JobId,t=os.time()}} or newer)
+        local calls=0
+        updateHooks[h]=function(d,key,f)
+          calls+=1
+          if reenter then local first=f(d[key]) assert(first and first.cash==pr.cash) d[key]=newer end
+          local next=f(d[key]) assert(next==nil,"lock-free first request overwrote new server") return nil
+        end
+        H.saveWallet(fake,last) updateHooks[h]=nil
+        assert(calls==1 and pr.readOnly and not pr.finalized and not pr.saving and ds:GetAsync(k)==newer,"lock-free first callback was not refused")
+      end
+    end
+    -- No authoritative response succeeds at all. The final write may have released
+    -- the lock; a queued second final must never start over with that uncertain lease.
+    pr.finalized=nil pr.readOnly=nil H.dirty[fake]=true
+    ds:SetAsync(k,{cash=pr.cash,owned={"kanzo"},lock={id=game.JobId,t=os.time()}})
+    local unknownCalls=0
+    updateHooks[h]=function(d,key,f)
+      unknownCalls+=1
+      if unknownCalls==1 then local next=f(d[key]) assert(next and not next.lock) d[key]=next end
+      error("all final responses unavailable")
+    end
+    H.saveWallet(fake,true)
+    assert(unknownCalls==3 and pr.readOnly and not pr.finalized and not pr.saving and H.dirty[fake],"unknown final was not frozen dirty")
+    local afterUnknown={cash=888888,owned={"kanzo","loft"},life={newServer=true}} ds:SetAsync(k,afterUnknown)
+    H.saveWallet(fake,true) H.saveWallet(fake) updateHooks[h]=nil
+    assert(unknownCalls==3 and ds:GetAsync(k)==afterUnknown,"queued save rewrote unknown final outcome")
     -- Last-save limitation: after a closing session releases its lock it cannot safely retry a changed live profile.
     -- Even if a late disconnected callback changes live state during that request, never persist half of that change.
-    ds:GetAsync(k).lock={id=game.JobId,t=os.time()} H.dirty[fake]=true
+    -- A separate loaded stand-in session starts without the in-memory finalized/readOnly flags.
+    pr.finalized=nil pr.readOnly=nil ds:GetAsync(k).lock={id=game.JobId,t=os.time()} H.dirty[fake]=true
     updateHooks[h]=function(d,key,f)
       pr.cash-=1000 pr.owned.loft=true pr.rev+=1
       local final=f(d[key]) assert(final.cash==350107 and #final.owned==2 and final.lock==nil,"final save mixed disconnected revision")
       d[key]=final return final
     end
     H.saveWallet(fake,true) updateHooks[h]=nil
-    assert(H.dirty[fake] and not pr.saving and #ds:GetAsync(k).owned==2,"final save silently cleared a changed revision")
+    assert(H.dirty[fake] and not pr.saving and pr.finalized and #ds:GetAsync(k).owned==2,"final save silently cleared a changed revision")
     H.profile[fake]=nil H.dirty[fake]=nil ds:RemoveAsync(k)
-    report("WALLETSNAPSHOT64 PASS: callback retry immutable ownership+cash+gear+ammo+life+receipt; concurrent rev/defaults retained; failed/cyclic/foreign/leave recover")
+    report("WALLETSNAPSHOT64 PASS: callback retry immutable ownership+cash+gear+ammo+life+receipt; concurrent rev/defaults retained; failed/cyclic/foreign/leave recover; queued final/ambiguous or unknown lock release never overwrite")
   end)
 
   guard("temporarybuy64",function()
@@ -3954,6 +4460,56 @@ do
     assert(pr.cash==c2-Works.price(spec,"cal",2) and G.works.mine(A.ID).cal==2 and (not G.works.mine(base.id) or G.works.mine(base.id).cal~=2),"edition workshop touched base model mods")
     H.dirty[me]=true H.saveWallet(me)
     report("AUCTION64","2 bidder state machine, 10 wallet fault modes, queued-save unknown-race, direct sale rejection, 4 layouts, stale/late/invalid bids, no escrow, cancelled insufficient/left, durable one winner+reload and real edition tuning PASS")
+  end)
+
+  guard("sourceglazing64",function()
+    -- Exact uploaded source kits, not test cubes: test both qualities and the street reset path.
+    local q0,variant0,soft0,index0,mode0=G.quality,G.carVariants,G.softBody,index,cameraMode
+    local expected={{"r63_sirocco",227/255,Color3.fromRGB(13,32,88),.12,6}}
+    local function pane(p,e)
+      assert(p:IsA("MeshPart") and p.MeshId~="" and p.Material==Enum.Material.Glass and not p.CastShadow,"source glazing replaced or opaque material")
+      assert(math.abs(p.Transparency-e[2])<.001 and p.Color==e[3] and math.abs(p.Reflectance-e[4])<.001,"original pane alpha/colour/reflection lost")
+    end
+    for _,e in ipairs(expected) do
+      local m,i for j,car in ipairs(Motors) do if car.id==e[1] then m,i=car,j break end end
+      assert(m,"source car missing") local t0=os.clock()
+      repeat task.wait(.25) until Motors.sourceReady(m) or os.clock()-t0>=60
+      assert(Motors.sourceReady(m),"actual source glazing asset unavailable")
+      local kit=assert(G.kit3(m.asset.."_v3"))
+      local original=0 for _,k in ipairs(kit.body) do if k.cat=="G" then original+=1 assert(k.sourceGlass==kit.meta.glazing,"source pane metadata missing") end end
+      assert(original==e[5],"source panes missing")
+      for _,quality in ipairs({1,4}) do
+        G.quality=quality G.carVariants=quality==4 index=i cameraMode=1 G.softBody=quality==4 spawn()
+        assert(rig.kit==kit and rig.skin.v3 and #rig.skin.glass==original,"dressed player lost source pane")
+        for _,p in ipairs(rig.skin.glass) do pane(p,e) end
+        local atlas=0 for _,k in ipairs(rig.skin.parts) do if k.e.cat=="I" and (k.part.TextureID~="" or k.part:FindFirstChildOfClass("SurfaceAppearance")) then atlas+=1 end end
+        assert(atlas>0,"source cabin atlas lost while dressing glazing")
+        rig.skin:camera(true) for _,p in ipairs(rig.skin.glass) do assert(p.LocalTransparencyModifier==1,"camera glazing not hidden") end
+        rig.skin:camera(false) for _,p in ipairs(rig.skin.glass) do pane(p,e) assert(p.LocalTransparencyModifier==0,"camera glazing not restored") end
+      end
+      -- Street and parked models use the same material profile; cracks, shatter, recycle keep it.
+      G.quality=1 G.carVariants=false G.softBody=false
+      local obj=assert(G.trafficModel3(m.asset.."_v3",0x8e3030,false)) obj.Parent=workspace
+      local rec=assert(G.trafficSkins[obj]) assert(#rec.glass==original,"street source panes missing")
+      for _,k in ipairs(rec.glass) do pane(k.part,e) end
+      assert(G.trafficCrush(obj,{.35,.35,.35,.35,.35,.35}),"source glazing crack path missing")
+      for _,k in ipairs(rec.glass) do assert(k.cracked and k.part:FindFirstChild("Cracks"),"pane cracks lost") pane(k.part,e) end
+      G.trafficCrush(obj,{.9,.9,.9,.9,.9,.9})
+      for _,k in ipairs(rec.glass) do assert(k.part.Transparency==1,"pane did not shatter") end
+      G.trafficReset(obj) for _,k in ipairs(rec.glass) do pane(k.part,e) assert(not k.cracked and not k.part:FindFirstChild("Cracks"),"recycled pane damage not reset") end
+      obj:Destroy()
+      report(e[1],"SOURCEGLAZING64",original,"real panes Q1+Q4, camera, street crack/shatter/reset",e[2],"transparency")
+    end
+    -- The alternative Velaro source-gray A/B read as hazy; do NOT alter it or the legacy fleet.
+    G.carVariants=true G.softBody=false
+    for _,name in ipairs({"maywald_v3","r63_velaro_v3"}) do
+      local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") assert(shelf:WaitForChild(name,60),"unchanged glazing fixture unavailable")
+      local obj=assert(G.trafficModel3(name,0x8e3030,false)) obj.Parent=workspace local rec=G.trafficSkins[obj]
+      assert(rec and #rec.glass>0 and (name~="r63_velaro_v3" or #rec.glass==5),"unchanged glazing fixture missing")
+      for _,k in ipairs(rec.glass) do assert(math.abs(k.part.Transparency-.28)<.001 and math.abs(k.part.Reflectance-.38)<.001 and k.part.Color==Color3.fromRGB(14,19,26),"unchanged glass modified") end
+      obj:Destroy()
+    end
+    G.quality=q0 G.carVariants=variant0 G.softBody=soft0 index=index0 cameraMode=mode0 spawn()
   end)
 
   guard("r63cars",function()
