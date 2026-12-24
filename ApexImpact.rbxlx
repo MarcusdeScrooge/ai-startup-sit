@@ -1070,7 +1070,7 @@ function Life.client(c)
             local head=yaw
             if foot then local lk=workspace.CurrentCamera.CFrame.LookVector head=math.atan2(lk.X,-lk.Z) end
             chipText.Text=string.format("%s  %d м    %s %s",d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-head),d*.28,s.icon,s.name)
-            if d<(foot and 9 or 15) and L.manual then L.go(nil) end
+            if d<(foot and 9 or 15) and L.manual and s.kind~="patrol" then L.go(nil) end
         else chip.Visible=false end
         -- the action at this place
         L.action,L.action2=nil,nil
@@ -1124,8 +1124,8 @@ function Life.client(c)
             if text then label=text L.action=fn end
         end
         if not label and G.career and not open() and not r and not visiting then -- R55: the people of the stories
-            local text,fn=G.career.offer(x,z,y,v)
-            if text then label=text L.action=fn end
+            local text,fn,service=G.career.offer(x,z,y,v)
+            if text then label=text L.action=fn if service then L.jobPrompt=true end end
         end
         layout() -- also handles entering/leaving the prompt without a viewport resize.
         act.Visible=label~=nil act2.Visible=label2~=nil
@@ -6636,6 +6636,164 @@ function Career.tasks(day)
     return shelf[day]
 end
 
+-- ===================================================================== voluntary public-scene dispatch
+Career.PATROL_CASH=300 Career.PATROL_MAX=4
+function Career.patrolSite(R,key)
+    if key=="bank" then local f=R.bank.frame return {key=key,name="TIDE BANK",frame=f,p=f*V(0,0,-6),bank=true} end
+    local n=type(key)=="string" and key:match("^store(%d+)$")
+    local site=n and R.stores[tonumber(n)]
+    if site then return {key=key,name=site.name,frame=site.frame,p=site.frame*V(0,0,-6)} end
+end
+-- All trust stays here on the server. The controller accepts a private alarm transition
+-- from Teller only; its public interface only selects a fixed site and confirms a report.
+-- The injected context also lets the real-engine guard exercise multiple independent subjects.
+function Career.patrol(c)
+    local P={} local cases,roles,pairsByID,lastEpisode={},{},{},{}
+    local caseSequence,pairDay,pairObservers=0,0,0
+    local sites={} for i in ipairs(c.R.stores) do local k="store"..i sites[k]=Career.patrolSite(c.R,k) end sites.bank=Career.patrolSite(c.R,"bank")
+    local function dayPairs()
+        local day=c.day() if day~=pairDay then pairDay=day pairObservers=0 table.clear(pairsByID) end
+    end
+    local function private(p) return p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") end
+    local function root(p)
+        if not p or not p.Parent then return end
+        local r,h=c.rootOf(p)
+        if r and h and h.Health>0 and not h.SeatPart then return r,h end
+    end
+    local function dutyOK(p,foot)
+        local pr=c.profile[p] local r,h=root(p)
+        if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or not r or not h or c.stars(p)>0
+            or private(p) or p:GetAttribute("InStore") or (p:GetAttribute("ShopVisit") or 0)~=0 or p:GetAttribute("Getaway") then return end
+        if p:GetAttribute("OnFoot")==true then
+            if r.Anchored or p.Character:FindFirstChildWhichIsA("Tool") then return end
+        elseif foot or p:GetAttribute("NoCar")~=false or not c.ownedCar(p) then return end
+        return r
+    end
+    local function targetRoot(e)
+        local p=e.target local site=e.site
+        if c.clock()-e.at>90 or p.Character~=e.character or c.stars(p)<=0 or private(p) or p:GetAttribute("OnFoot")~=true then return end
+        local r=root(p) if not r or r.Anchored then return end
+        local q=site.frame:PointToObjectSpace(r.Position)
+        if q.Y< -1 or q.Y>12 or q.Z<0 or q.Z>(site.bank and 78 or 35) or math.abs(q.X)>(site.bank and 34 or 24) then return end
+        return r
+    end
+    local function purge()
+        for k,e in pairs(cases) do if not targetRoot(e) then cases[k]=nil end end
+    end
+    local function used(p,target)
+        dayPairs() local row=pairsByID[p.UserId] return row and row[target.UserId] or false
+    end
+    local function remember(p,target)
+        dayPairs() local row=pairsByID[p.UserId]
+        if not row then
+            -- Bounded per-server/day memory, no friend graph or saved target identities.
+            if pairObservers>=512 then return false end
+            row={} pairsByID[p.UserId]=row pairObservers+=1
+        end
+        if row[target.UserId] then return false end row[target.UserId]=true return true
+    end
+    local function find(id)
+        if type(id)~="number" or id~=id or id%1~=0 then return end
+        for _,e in pairs(cases) do if e.id==id then return e end end
+    end
+    local function snapshot(p,msg)
+        local role=roles[p]
+        if role and not dutyOK(p,false) then roles[p]=nil role=nil end
+        local a=c.account(p) local count=a and a.count or 0
+        local list={}
+        if role and count<Career.PATROL_MAX then
+            for _,e in pairs(cases) do
+                if e.target~=p and e.target.UserId~=p.UserId and not used(p,e.target) and targetRoot(e) then
+                    -- No player name, user ID, live coordinates, wanted rating, or private data.
+                    list[#list+1]={id=e.id,site=e.site.key}
+                end
+            end
+            table.sort(list,function(a_,b_) return a_.id<b_.id end)
+        end
+        local selected=role and role.selected
+        if selected then local found=false for _,q in ipairs(list) do if q.id==selected then found=true break end end
+            if not found then role.selected=nil selected=nil end
+        end
+        c.send(p,{duty=role~=nil,count=count,selected=selected,cases=list},msg)
+    end
+    local function broadcast(except)
+        purge() for p in pairs(roles) do if p.Parent then if p~=except then snapshot(p) end else roles[p]=nil end end
+    end
+    function P.duty(p,on)
+        if on==true then
+            if not dutyOK(p,false) then snapshot(p,"ДЕЖУРСТВО ДОСТУПНО БЕЗ РОЗЫСКА, С ДОСТУПНЫМ КОШЕЛЬКОМ") return end
+            roles[p]=roles[p] or {} snapshot(p,"ВЫ НА ДЕЖУРСТВЕ  •  БЕЗ ОБЯЗАТЕЛЬНЫХ ВЫЗОВОВ")
+        elseif on==false then roles[p]=nil snapshot(p,"ДЕЖУРСТВО ЗАВЕРШЕНО") end
+    end
+    function P.list(p) purge() snapshot(p) end
+    -- Existing Career heartbeat calls this only for the selected case; no world scan,
+    -- no line-of-sight ray, and no new worker. A stale selection releases its route promptly.
+    function P.tick(p)
+        local role=roles[p] if not role then return end
+        if not dutyOK(p,false) then P.off(p) return end
+        if role.selected then
+            local e=find(role.selected)
+            if not e then snapshot(p,"СИГНАЛ ЗАКРЫТ")
+            elseif not targetRoot(e) then cases[e.site.key]=nil broadcast() end
+        end
+    end
+    function P.activeCount() purge() local n=0 for _ in pairs(cases) do n+=1 end return n end
+    function P.select(p,id)
+        local role=roles[p] if not role or not dutyOK(p,false) then snapshot(p) return end
+        if id==false then role.selected=nil snapshot(p,"ВЫЗОВ ОТПУЩЕН  •  БЕЗ ШТРАФА") return end
+        purge() local e=find(id) local a=c.account(p)
+        if not e or e.target==p or e.target.UserId==p.UserId or used(p,e.target) or not a or a.count>=Career.PATROL_MAX then snapshot(p,"СИГНАЛ УЖЕ НЕДОСТУПЕН") return end
+        role.selected=id snapshot(p,"ПОДОЙДИТЕ К МЕСТУ СИГНАЛА ПЕШКОМ")
+    end
+    function P.record(p,key,episode)
+        local site=sites[key]
+        if not p or not p.Parent or not site or type(episode)~="number" or episode~=episode or episode<0 or episode>1e12 then return end
+        -- Teller's server time is monotonic per public site. Remember the last alarm even
+        -- after the case was consumed so a repeated/late trusted event cannot reopen it.
+        if lastEpisode[key] and episode<=lastEpisode[key] then return end lastEpisode[key]=episode
+        local e={target=p,site=site,episode=episode,at=c.clock(),character=p.Character}
+        if not targetRoot(e) then return end
+        caseSequence=caseSequence%1e9+1 e.id=caseSequence cases[key]=e broadcast()
+    end
+    function P.close(p,key,episode)
+        local e=cases[key]
+        if e and e.target==p and e.episode==episode then cases[key]=nil broadcast() end
+    end
+    function P.off(p)
+        if roles[p] then roles[p]=nil snapshot(p,"ДЕЖУРСТВО ЗАВЕРШЕНО") end
+    end
+    function P.clearTarget(p)
+        local changed=false for k,e in pairs(cases) do if e.target==p then cases[k]=nil changed=true end end
+        if changed then broadcast() end
+    end
+    function P.reset(p) P.off(p) P.clearTarget(p) end
+    function P.leave(p) roles[p]=nil P.clearTarget(p) end
+    function P.report(p,id)
+        local role=roles[p] local observer=dutyOK(p,true)
+        if not role or not observer or role.selected~=id then snapshot(p,"ПОДОЙДИТЕ ПЕШКОМ НА ДЕЖУРСТВЕ") return end
+        local t=c.clock() if t-(role.last or -99)<1 then return end role.last=t
+        purge() local e=find(id) local a=c.account(p)
+        if not e or e.target==p or e.target.UserId==p.UserId or used(p,e.target) or not a or a.count>=Career.PATROL_MAX then snapshot(p,"СИГНАЛ УЖЕ НЕДОСТУПЕН") return end
+        local target=targetRoot(e)
+        if not target or (observer.Position-e.site.p).Magnitude>25 or math.abs(observer.Position.Y-e.site.p.Y)>10
+            or (observer.Position-target.Position).Magnitude>48 or not c.visible(p,e.target,observer,target) then
+            snapshot(p,"ПОДТВЕРЖДЕНИЕ НУЖНО НА МЕСТЕ ВИДИМОГО СИГНАЛА") return
+        end
+        if not remember(p,e.target) then snapshot(p,"ЭТОТ СИГНАЛ УЖЕ ПОДТВЕРЖДЕН") return end
+        -- Consume globally BEFORE reward/feedback. Never affect an unrelated player, issue
+        -- further stars, charge the suspect, or expose any arrest authority to the client.
+        cases[e.site.key]=nil role.selected=nil a.count+=1
+        local paid=c.add(p,Career.PATROL_CASH,"patrol")~=false
+        if paid then
+            c.mark(p)
+            if c.seen then c.seen(e.target) end -- existing visible-wanted check, once and only this live episode
+            snapshot(p,"СИГНАЛ ПЕРЕДАН В ПАТРУЛЬ  •  +$"..Career.PATROL_CASH)
+        else a.count-=1 snapshot(p,"КОШЕЛЁК НЕДОСТУПЕН") end
+        broadcast(p)
+    end
+    return P
+end
+
 -- ===================================================================== server
 local XP={race={250,170,120,60},fence=140,robbery=140,vault=500,fish=22,jump={60,110,180},star=60,pass=15,place=60,card=80,car=200,home=400}
 Career.XP=XP
@@ -6645,6 +6803,7 @@ local FADE={1,.6,.4}
 function Career.server(c)
     local R,Life,Motors,Economy,PRICES=c.R,c.Life,c.Motors,c.Economy,c.PRICES
     local K={}
+    local patrol
     local net=Instance.new("RemoteEvent") net.Name="CareerNet" net.Parent=c.store
     local S={} -- what is only known while the player is here
     local flats={} for _,f in ipairs(R.flats) do flats[f.id]=f end
@@ -6680,6 +6839,7 @@ function Career.server(c)
             if old.day==day and (today[site.id]==1 or today[site.id]==true) then frames.today[site.id]=1 end
         end
         s.frames=frames
+        local patrol=tab(s.patrol) s.patrol={day=day,count=patrol.day==day and math.floor(num(patrol.count,0,Career.PATROL_MAX,0)) or 0}
         while #s.log>40 do table.remove(s.log,1) end
         for _,k in ipairs({"prog","paid"}) do local t=tab(s[k]) s[k]={num(t[1],0,1e6,0),num(t[2],0,1e6,0),num(t[3],0,1e6,0)} end
         s.day=num(s.day,0,1e6,0) s.days=math.floor(num(s.days,0,1e5,0))
@@ -6935,6 +7095,7 @@ function Career.server(c)
             end
         end
         q.at,q.foot,q.t,q.pace=at,foot,now,pace
+        if patrol then patrol.tick(p) end
         if at and not hidden then
             local x,z=at.X-R.origin,at.Z
             if at.Y<30 then
@@ -6970,6 +7131,24 @@ function Career.server(c)
             finish(p,s,good)
         end
     end
+    local function patrolAccount(p)
+        local s=book(p) if not s then return end
+        local day=Career.day() local a=s.patrol
+        if type(a)~="table" or a.day~=day then a={day=day,count=0} s.patrol=a hold(p) end
+        return a
+    end
+    patrol=Career.patrol({R=R,profile=c.profile,clock=os.clock,day=Career.day,rootOf=c.rootOf,account=patrolAccount,
+        stars=function(p) return p:GetAttribute("Wanted") or 0 end,
+        ownedCar=function(p) local id=p:GetAttribute("NYDOwnDriving") local m=cars[id] local pr=c.profile[p] return m and pr and ((m.price or 0)==0 or pr.owned and pr.owned[id]==true) end,
+        visible=function(p,target,a,b)
+            local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances={p.Character,target.Character} params.RespectCanCollide=true
+            local from=a.Position+V(0,1,0) local way=b.Position+V(0,1,0)-from
+            return way.Magnitude<.1 or not workspace:Raycast(from,way,params)
+        end,
+        add=Economy.add,mark=function(p) local s=book(p) if s then s.stats.patrol=(tonumber(s.stats.patrol) or 0)+1 hold(p) end end,
+        seen=c.patrolSeen,send=function(p,data,msg) net:FireClient(p,"patrolState",data,msg) end})
+    K.patrol=patrol -- private server table; client never receives a constructor/state instance.
     local function push(p,q)
         local s=book(p)
         if not s then return end
@@ -7006,6 +7185,10 @@ function Career.server(c)
         badge(p)
     end
     function ops.phone(_,_,q) q.opened=true end
+    function ops.patrolDuty(p,_,_,on) patrol.duty(p,on) end
+    function ops.patrolList(p) patrol.list(p) end
+    function ops.patrolSelect(p,_,_,id) patrol.select(p,id) end
+    function ops.patrolReport(p,_,_,id) patrol.report(p,id) end
     -- Explicit shutter/check-in. CaptureService is LOCAL; neither a picture nor a claimed
     -- gallery save is accepted by the server. Rewards attest the verified scene visit only.
     local function frameSubject(p)
@@ -7149,7 +7332,7 @@ function Career.server(c)
         p.CharacterAdded:Connect(function(ch) dress(p,ch) end)
         if p.Character then task.spawn(dress,p,p.Character) end
     end
-    function K.leave(p) S[p]=nil end
+    function K.leave(p) patrol.leave(p) S[p]=nil end
     function K.odo(p) return S[p] and S[p].odo or 0 end
     K.data=Career
     -- for the tests only: nothing on a player's device can reach these
@@ -8934,7 +9117,7 @@ function Phone.client(c)
     local Text=game:GetService("TextService")
     local Players=game:GetService("Players")
     local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-    local K={unread=0}
+    local K={unread=0,patrol={duty=false,count=0,cases={}}}
     local st -- the last state from the server
     local first=Career.first
     local ink,panel,line,paper,dim,amber,mint,blue=0x0C1118,0x161D27,0x2B3645,0xF4F8FC,0x9DB0C2,0xFFAE54,0x7CF0A8,0x4FD2FF
@@ -9126,13 +9309,31 @@ function Phone.client(c)
         if L then navKey=nil navSpot=nil L.go({kind="story",icon="◆",name=name,p=at},true) end
         K.close()
     end
+    function K.refreshPatrol()
+        local now=os.clock() if now>(K.patrolAt or -1) then K.patrolAt=now+.65 net:FireServer("patrolList") end
+    end
+    local function releasePatrolRoute()
+        local L=G.life local old=K.patrolNav
+        if L and old then
+            if L.nav==old then
+                L.go(K.patrolPrevious,K.patrolManual)
+                navKey,navSpot=K.patrolStoryKey,K.patrolStorySpot
+            elseif L.jobPrevious==old then
+                -- If a legal trip began while this route was selected, let that trip keep
+                -- its own navigation and restore the earlier route only when it ends.
+                L.jobPrevious,L.jobManual=K.patrolPrevious,K.patrolManual
+                navKey,navSpot=K.patrolStoryKey,K.patrolStorySpot
+            end
+        end
+        K.patrolNav,K.patrolPrevious,K.patrolManual,K.patrolStoryKey,K.patrolStorySpot=nil,nil,nil,nil,nil
+    end
     -- ===================================================================== the phone itself
-    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes"}
+    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes",people="list"}
     local draw
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() end draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
@@ -9305,6 +9506,44 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
+        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"}},44)
+        p=box(p,0,50,w,h-50,ink,1) h-=50
+        if sub.people=="patrol" then
+            local state=K.patrol local dh=tall and 160 or 118
+            local d=box(p,0,0,w,dh,state.duty and 0x15291F or panel,0,16) d.Name="PatrolCard"
+            -- Derive both label widths from the actual button edge. A fixed 12-unit gutter
+            -- stays separate after phone/tablet UIScale (previous formulas overlapped by one unit).
+            local dutyWidth=tall and 133 or 164 local dutyX=w-dutyWidth-8
+            local labelWidth=dutyX-14-12
+            text(d,14,9,labelWidth,22,state.duty and "НА ДЕЖУРСТВЕ" or "СЛУЖБА ГОРОДА",15,state.duty and mint or paper,left,heavy).Name="PatrolTitle"
+            text(d,14,32,labelWidth,18,"СЕГОДНЯ  "..cash(state.count*Career.PATROL_CASH).." / "..cash(Career.PATROL_MAX*Career.PATROL_CASH),12,mint,left,heavy).Name="PatrolDaily"
+            local duty=button(d,dutyX,6,dutyWidth,44,state.duty and "ЗАВЕРШИТЬ" or "НА ДЕЖУРСТВО",12,state.duty and line or amber,state.duty and paper or ink,function() net:FireServer("patrolDuty",not state.duty) end) duty.Name="PatrolDuty"
+            para(d,14,56,w-28,dh-63,K.patrolNotice or "Добровольные сообщения о видимых сигналах города. Подойдите пешком к месту. Без оружия, арестов и обязательных вызовов.",13,dim)
+            local y=dh+8
+            text(p,0,y,w-110,24,"ПОДТВЕРЖДЕННЫЕ СИГНАЛЫ",13,paper,left,heavy)
+            button(p,w-102,y,102,36,"ОБНОВИТЬ",11,line,paper,function() K.refreshPatrol() end).Name="PatrolRefresh"
+            y+=42
+            local list=scroll(p,0,y,w,math.max(40,h-y),#state.cases*58) list.Name="PatrolCases"
+            if #state.cases==0 then
+                local msg=not state.duty and "Включите дежурство, если хочется помочь городу." or state.count>=Career.PATROL_MAX and "Сегодня все оплачиваемые вызовы завершены. Можно закончить дежурство без штрафа." or "Сейчас нет активных подтверждённых сигналов. Можно просто ездить по городу."
+                para(list,6,6,w-20,72,msg,13,dim)
+            end
+            for i,case in ipairs(state.cases) do
+                local site=Career.patrolSite(R,case.site)
+                if site then
+                    local selected=case.id==state.selected
+                    local r=box(list,0,(i-1)*58,w-12,52,selected and 0x3A2C18 or panel,0,12) r.Name="PatrolCase_"..case.id
+                    text(r,12,5,w-142,22,site.name,14,paper,left,heavy)
+                    text(r,12,28,w-142,18,selected and "ПЕШКОМ  •  ПЕРЕДАТЬ СИГНАЛ" or "АКТИВНЫЙ СИГНАЛ  •  "..cash(Career.PATROL_CASH),11,dim)
+                    button(r,w-122,4,102,44,selected and "ОТМЕНИТЬ" or "МАРШРУТ",12,selected and line or amber,selected and paper or ink,function()
+                        if selected then K.patrolRoutePending=nil net:FireServer("patrolSelect",false)
+                        elseif G.life and G.life.job and G.life.job.phase=="ride" then K.patrolNotice="СНАЧАЛА ЗАВЕРШИТЕ ТЕКУЩУЮ ПОЕЗДКУ" draw()
+                        else K.patrolRoutePending=case.id net:FireServer("patrolSelect",case.id) end
+                    end).Name="PatrolSelect_"..case.id
+                end
+            end
+            return
+        end
         local all={player} for _,q in ipairs(Players:GetPlayers()) do if q~=player then all[#all+1]=q end end
         table.sort(all,function(a,b) if a==player or b==player then return a==player and b~=player end return (a:GetAttribute("Level") or 1)>(b:GetAttribute("Level") or 1) end)
         header(p,w,"СЕЙЧАС В ГОРОДЕ",plural(#all,"человек","человека","человек"))
@@ -9402,8 +9641,8 @@ function Phone.client(c)
         for i,t in ipairs(TABS) do
             local on=page==t[1] or page=="wish" and t[1]=="today"
             local q
-            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil draw() end) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
-            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil draw() end) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw() end) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
+            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw() end) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
         end
         if not tall then text(b,14,PH-68,rail,16,player.DisplayName or "",12,dim) text(b,14,PH-50,rail,20,cash(player:GetAttribute("Cash") or 0),16,mint,left,heavy) end
         if st then pages[page](inner,inner.Size.X.Offset,inner.Size.Y.Offset) else para(inner,4,10,300,40,"Телефон включается…",14,dim) end
@@ -9419,6 +9658,7 @@ function Phone.client(c)
         local _,_,step=current()
         page=which or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
         if page=="stories" then sub.stories="letters" end
+        if page=="people" and sub.people=="patrol" then K.refreshPatrol() end
         if street.on then street.menu=true street.clearInput() end
         local root=box(gui,0,0,0,0,0x05080C,.35,nil,"TextButton") root.Size=UDim2.fromScale(1,1) root.Text="" root.AutoButtonColor=false root.Activated:Connect(function() K.close() end)
         view={root=root}
@@ -9545,7 +9785,14 @@ function Phone.client(c)
             end
         end
     end
-    function K.offer(x,z,y,v) -- the big button of module Life: talk to whoever has a story
+    function K.offer(x,z,y,v) -- the big button of module Life, also a verified patrol scene
+        local selected=K.patrolCase
+        if selected and K.patrol.duty and street.on and not view and not inside() and math.abs(y or 0)<10
+            and (player:GetAttribute("Wanted") or 0)==0 and not (player.Character and player.Character:FindFirstChildWhichIsA("Tool")) then
+            if (selected.point.X-x)^2+(selected.point.Z-z)^2<24^2 then
+                return "ПЕРЕДАТЬ СИГНАЛ  •  "..cash(Career.PATROL_CASH),function() net:FireServer("patrolReport",selected.id) end,true
+            end
+        end
         if not st or not open() or st.run or view then return end
         local foot=street.on
         if inside() or not foot and math.abs(v.speed)>9 or math.abs(y or 0)>14 then return end
@@ -9567,6 +9814,31 @@ function Phone.client(c)
             K.state=st
             if before and view then local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
             if not before then guide() if view then draw() end end
+        elseif op=="patrolState" then
+            if type(a)~="table" then return end
+            local previous=K.patrol.selected
+            K.patrol=a K.patrolCase=nil
+            if b then K.patrolNotice=b elseif previous and not a.selected then K.patrolNotice="СИГНАЛ ЗАКРЫТ" end
+            for _,case in ipairs(a.cases or {}) do if case.id==a.selected then
+                local site=Career.patrolSite(R,case.site)
+                if site then K.patrolCase={id=case.id,point=site.p,name=site.name} end
+            end end
+            local L=G.life
+            if K.patrolNav and (not K.patrolCase or K.patrolCase.id~=K.patrolNav.id) then releasePatrolRoute() end
+            if K.patrolRoutePending and K.patrolCase and K.patrolCase.id==K.patrolRoutePending then
+                K.patrolRoutePending=nil
+                if L and L.job and L.job.phase=="ride" then
+                    K.patrolNotice="СНАЧАЛА ЗАВЕРШИТЕ ТЕКУЩУЮ ПОЕЗДКУ" net:FireServer("patrolSelect",false)
+                else
+                    if L then
+                        K.patrolPrevious,K.patrolManual=L.nav,L.manual K.patrolStoryKey,K.patrolStorySpot=navKey,navSpot
+                        navKey=nil navSpot=nil K.patrolNav={kind="patrol",icon="◆",name="СИГНАЛ: "..K.patrolCase.name,p=K.patrolCase.point,id=K.patrolCase.id} L.go(K.patrolNav,true)
+                    end
+                    K.close()
+                end
+            elseif b then K.patrolRoutePending=nil end
+            if view and page=="people" and sub.people=="patrol" then draw()
+            elseif b then tell({kind="task",title="СЛУЖБА ГОРОДА",text=b,mark="◆",color=mint}) end
         elseif op=="frameOffer" then
             if G.photo and G.photo.frameOffer then G.photo.frameOffer(a,b,Career.frames[d],e) end
         elseif op=="frameDone" then
@@ -15019,6 +15291,43 @@ local function col(h)
     return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)
 end
 G.color=col
+-- R64 Auto quality: a stable 30 FPS is fine; repeated long frames also count.
+-- No render objects, timers, arrays or settings writes: the caller owns this one state table.
+local function resetAuto(s)
+    s.active=false s.grace=3
+    s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0
+end
+function G.autoQualityStep(s,quality,active,dt)
+    -- Menus, manual settings and suspended app frames are not gameplay samples.
+    if not active or not (dt>0 and dt<=3) then
+        if s.active then resetAuto(s) end
+        return quality
+    end
+    if not s.active or s.quality~=quality then
+        resetAuto(s) s.active=true s.quality=quality
+    end
+    s.cooldown=math.max(0,(s.cooldown or 0)-dt)
+    if s.grace>0 then s.grace=math.max(0,s.grace-dt) return quality end
+    s.elapsed+=dt s.frames+=1
+    if dt>.05 then s.slow+=1 end
+    if s.elapsed<6 then return quality end
+    local fps,slow=s.frames/s.elapsed,s.slow/s.frames
+    local direction=(fps<29 or slow>.10) and -1 or (fps>55 and slow<=.01) and 1 or 0
+    if direction==0 then s.trend,s.streak=0,0
+    elseif direction==s.trend then s.streak+=1
+    else s.trend,s.streak=direction,1 end
+    s.elapsed,s.frames,s.slow=0,0,0
+    if direction~=0 and s.streak>=(direction<0 and 2 or 4) and s.cooldown<=0 then
+        s.streak=0
+        local q=math.clamp(quality+direction,1,4)
+        if q~=quality then
+            -- Let the new traffic/visual budget settle; only active driving counts towards cooldown.
+            s.quality=q s.cooldown=30 s.grace=3
+            return q
+        end
+    end
+    return quality
+end
 function G.group(parent,name)
     local obj=Instance.new("Model")
     obj.Name=name
@@ -27048,6 +27357,7 @@ function Teller.start(store)
         local job=jobs[p]
         if not job then return end
         jobs[p]=nil busy[job.id]=nil
+        if job.patrol then pcall(wanted.Invoke,wanted,"patrolClose",p,"store"..job.id,job.start) end
         local counter=counters[job.id]
         for k,v in pairs({Started=0,Robber=0,Stage=0,Fear=0,Bag=0,Pause=false}) do counter:SetAttribute(k,v) end
         return job
@@ -27117,6 +27427,7 @@ function Teller.start(store)
                 if what=="alarm" then
                     counter:SetAttribute("Started",now())
                     if (p:GetAttribute("Wanted") or 0)&lt;1 then wanted:Invoke("add",p,1,"alarm") else wanted:Invoke("seen",p) end
+                    job.patrol=true pcall(wanted.Invoke,wanted,"patrolOpen",p,"store"..job.id,job.start)
                 end
                 if what=="done" then free(p) pay(p,job)
                 elseif what=="lost" then
@@ -27419,12 +27730,16 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         local q=f:PointToObjectSpace(r.Position)
         if math.abs(q.X)&lt;34 and q.Y&gt;0 and q.Y&lt;17 and q.Z&gt;0 and q.Z&lt;80 then alert(p) end
     end)
-    local function reset() for k,v in pairs({StartTime=0,User=0,Stage=0,Part=0,Left=0,Pause=false}) do bank:SetAttribute(k,v) end end
+    local function reset(job)
+        if job then pcall(wanted.Invoke,wanted,"patrolClose",job.p,"bank",job.t) end
+        for k,v in pairs({StartTime=0,User=0,Stage=0,Part=0,Left=0,Pause=false}) do bank:SetAttribute(k,v) end
+    end
     pad.Triggered:Connect(function(p)
         local t=now()
         if valid(p) and state.begin(p,t) then
             bank:SetAttribute("StartTime",t) bank:SetAttribute("User",p.UserId) bank:SetAttribute("Stage",1) bank:SetAttribute("Part",0)
             alert(p) pcall(wanted.Invoke,wanted,"add",p,2,"tide_alarm")
+            pcall(wanted.Invoke,wanted,"patrolOpen",p,"bank",t)
         end
     end)
     task.spawn(function()
@@ -27468,12 +27783,12 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         if job then
             local r=root(job.p)
             local q=r and f:PointToObjectSpace(r.Position)
-            if not r then state.cancel(job) reset() if job.stage==2 then state.closed=t+900 end -- dead or gone
+            if not r then state.cancel(job) reset(job) if job.stage==2 then state.closed=t+900 end -- dead or gone
             elseif job.stage==1 then
                 local near=(r.Position-panel.Position).Magnitude&lt;24 and q.Z&gt;30
                 local what=state.work(job,.12,near)
                 bank:SetAttribute("Part",math.floor(job.part*50)/50) bank:SetAttribute("Pause",not near) panic=math.max(panic,t+8)
-                if what=="lost" then state.cancel(job) reset() remote:FireClient(job.p,"say","ВЗЛОМ СОРВАН")
+                if what=="lost" then state.cancel(job) reset(job) remote:FireClient(job.p,"say","ВЗЛОМ СОРВАН")
                 elseif what=="open" then
                     state.closed=t+900 bank:SetAttribute("NextOpen",state.closed) job.sum=math.random(15000,30000) job.limit=t+60 job.got=0
                     bank:SetAttribute("Stage",2) bank:SetAttribute("Left",3) pad.Enabled=false
@@ -27491,7 +27806,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
                 end
                 if job.left&lt;=0 or t&gt;job.limit or (q.Z&lt;-8 and job.got&gt;0) then
                     if job.got&gt;0 then local spot=Teller.hide(f*V(0,0,-6)) Teller.escape(job.p,job.got,spot) remote:FireClient(job.p,"paid",job.got,spot,"all") end
-                    bags.taken=job.taken state.cancel(job) reset()
+                    bags.taken=job.taken state.cancel(job) reset(job)
                 end
             end
         end
@@ -28547,6 +28862,7 @@ end
 Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
+    if Atelier.career and Atelier.career.patrol then Atelier.career.patrol.reset(p) end
     p:SetAttribute("InStore",false) p:SetAttribute("NYDOwnDriving",nil)
     p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("Studio",false) p:SetAttribute("NoCar",true)
     p:SetAttribute("Armor",0)
@@ -28579,6 +28895,8 @@ local function hooked(p)
     p:GetAttributeChangedSignal("Wanted"):Connect(function()
         local n=stars(p)
         if n>last then seenAt[p]=math.max(seenAt[p] or 0,os.clock()+SEARCH_GRACE) end
+        local patrol=Atelier.career and Atelier.career.patrol
+        if patrol then if n>0 and last==0 then patrol.off(p) elseif n==0 and last>0 then patrol.clearTarget(p) end end
         last=n
     end)
 end
@@ -28593,6 +28911,9 @@ function Wanted.seen(p) if stars(p)>0 then seenAt[p]=math.max(seenAt[p] or 0,os.
 -- nobody sees him just now: another car, another colour or new plates help
 function Wanted.hidden(p) return stars(p)>0 and os.clock()-(seenAt[p] or 0)>2.5 end
 function Wanted.changed(p,share) if Wanted.hidden(p) then seenAt[p]-=searchTime(stars(p))*(share or .5) return true end return false end
+-- ServerStorage BindableFunction only: Teller's actual alarm lifecycle, never a client remote.
+function Wanted.patrolOpen(p,site,episode) local q=Atelier.career and Atelier.career.patrol if q then q.record(p,site,episode) end end
+function Wanted.patrolClose(p,site,episode) local q=Atelier.career and Atelier.career.patrol if q then q.close(p,site,episode) end end
 function Wanted.bust(p,kind)
     if kind=="wasted" and not p:GetAttribute("OnFoot") and Atelier.blow then return Atelier.blow(p,nil,"wasted") end -- R59: the car goes up first
     bust(p,kind or "busted") return true
@@ -28646,6 +28967,7 @@ do
     local ok,err=pcall(function()
         local K=require(store:WaitForChild("Career")).server({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,
             profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
+            patrolSeen=function(p) if stars(p)>0 then Wanted.seen(p) end end,
             driving=function(p) return Atelier.hustle and Atelier.hustle.model(p) or profile[p] and type(profile[p].life)=="table" and profile[p].life.car or "kanzo" end,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
         Atelier.career=K
@@ -29462,6 +29784,7 @@ G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
 G.automatic=true
+G.autoBudget={}
 local channel=root:WaitForChild("Drivers")
 -- Report script errors to the server's error log (R45); a few per session, duplicates once.
 do
@@ -30945,19 +31268,29 @@ local function hullTick(on)
         carHull=nil
     end
 end
+-- Automatic quality samples only the ordinary driving view, never modal screens
+-- or the apartment/park/foot modes whose budgets have a different workload.
+function G.autoQualityDriving()
+    return G.automatic and not garage and not street.on and not player:GetAttribute("OnFoot") and not visiting
+        and not player:GetAttribute("InApartment") and not player:GetAttribute("InParking") and not player:GetAttribute("InStore")
+        and not G.limbo and not G.opening and not trial.bench and not street.menu and not G.purchase
+        and not G.photoOn and not (G.photo and G.photo.active) and not (G.rise and G.rise.playing)
+        and ui:cameraAvailable() and not (G.career and G.career.isOpen())
+        and not (G.radio and G.radio.isOpen()) and not (G.life and (G.life.isOpen() or G.life.sheet)) and not (G.estate and G.estate.panel)
+end
 local function render(delta)
     if not ready then return end
     if G.estate then G.estate.tick(math.min(delta,.1)) end
     if G.radio then G.radio.tick(math.min(delta,.1)) end
     if G.prompts then G.prompts.tick(math.min(delta,.1)) end
     if G.career then G.career.tick(math.min(delta,.1),v) end
-    if G.limbo and not street.on and not garage then now=now+math.min(.102,delta) return end
+    if G.limbo and not street.on and not garage then G.autoQualityStep(G.autoBudget,G.quality,false,delta) now=now+math.min(.102,delta) return end
     if G.photo then
-        if G.photo.active then G.photoFrame(math.min(delta,.06)) return end
+        if G.photo.active then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) return end
         G.photo.door()
     end
     if G.rise then
-        if G.rise.playing then G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
+        if G.rise.playing then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
         G.rise.tick()
     end
     if G.life then G.life.tick(math.min(delta,.1)) end
@@ -30977,6 +31310,7 @@ local function render(delta)
     streetTick(math.min(delta,.06))
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
+        G.autoQualityStep(G.autoBudget,G.quality,false,delta)
         local _,hrp=character()
         now=now+math.min(.102,delta)
         v.speed=0
@@ -31001,6 +31335,7 @@ local function render(delta)
         return
     end
     if visiting then
+        G.autoQualityStep(G.autoBudget,G.quality,false,delta)
         v.speed=0
         if G.shine then G.shine.tick(math.min(delta,.06),nil,nil,flow.cars,false) end
         if not wasVisiting then table.clear(down) drag=nil if damageUi then damageUi(nil) end end
@@ -31016,24 +31351,9 @@ local function render(delta)
         table.clear(down) flow.protect=flow.time+1.6 setMode()
     end
     ui:sample(delta,rig.skin)
-    if G.automatic and not garage then
-        G.elapsed=(G.elapsed or 0)+delta
-        G.frames=(G.frames or 0)+1
-        if G.elapsed>6 then
-            local fps=G.frames/G.elapsed
-            local direction=fps<26 and -1 or fps>55 and 1 or 0
-            G.streak=direction==G.trend and (G.streak or 0)+1 or 1
-            G.trend=direction
-            if direction~=0 and G.streak>=(direction<0 and 2 or 4) and now>(G.switchAfter or 0) then
-                local q=math.clamp(G.quality+direction,1,4)
-                if q~=G.quality then
-                    G.quality=q flow.quality=q G.switchAfter=now+30
-                end
-                G.streak=0
-            end
-            G.elapsed,G.frames=0,0
-            prefs()
-        end
+    do
+        local q=G.autoQualityStep(G.autoBudget,G.quality,G.autoQualityDriving(),delta)
+        if q~=G.quality then G.quality=q flow.quality=q prefs() end
     end
     -- R55: only bodies with two levels of detail: a v3 body has one (lod 0), so on MEDIUM and LOW it was built anew every frame while it stood
     if G.automatic and rig.skin.lod and not rig.skin.v3 and rig.skin.lod~=(G.quality<=2 and 1 or 0) and v.serial==0 and math.abs(v.speed)<1 and not garage then spawn() end
@@ -31457,6 +31777,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

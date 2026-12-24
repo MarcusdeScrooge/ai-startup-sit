@@ -7,6 +7,43 @@ local function col(h)
     return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)
 end
 G.color=col
+-- R64 Auto quality: a stable 30 FPS is fine; repeated long frames also count.
+-- No render objects, timers, arrays or settings writes: the caller owns this one state table.
+local function resetAuto(s)
+    s.active=false s.grace=3
+    s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0
+end
+function G.autoQualityStep(s,quality,active,dt)
+    -- Menus, manual settings and suspended app frames are not gameplay samples.
+    if not active or not (dt>0 and dt<=3) then
+        if s.active then resetAuto(s) end
+        return quality
+    end
+    if not s.active or s.quality~=quality then
+        resetAuto(s) s.active=true s.quality=quality
+    end
+    s.cooldown=math.max(0,(s.cooldown or 0)-dt)
+    if s.grace>0 then s.grace=math.max(0,s.grace-dt) return quality end
+    s.elapsed+=dt s.frames+=1
+    if dt>.05 then s.slow+=1 end
+    if s.elapsed<6 then return quality end
+    local fps,slow=s.frames/s.elapsed,s.slow/s.frames
+    local direction=(fps<29 or slow>.10) and -1 or (fps>55 and slow<=.01) and 1 or 0
+    if direction==0 then s.trend,s.streak=0,0
+    elseif direction==s.trend then s.streak+=1
+    else s.trend,s.streak=direction,1 end
+    s.elapsed,s.frames,s.slow=0,0,0
+    if direction~=0 and s.streak>=(direction<0 and 2 or 4) and s.cooldown<=0 then
+        s.streak=0
+        local q=math.clamp(quality+direction,1,4)
+        if q~=quality then
+            -- Let the new traffic/visual budget settle; only active driving counts towards cooldown.
+            s.quality=q s.cooldown=30 s.grace=3
+            return q
+        end
+    end
+    return quality
+end
 function G.group(parent,name)
     local obj=Instance.new("Model")
     obj.Name=name

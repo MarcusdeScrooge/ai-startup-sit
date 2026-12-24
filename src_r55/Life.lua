@@ -969,7 +969,7 @@ function Life.client(c)
             local head=yaw
             if foot then local lk=workspace.CurrentCamera.CFrame.LookVector head=math.atan2(lk.X,-lk.Z) end
             chipText.Text=string.format("%s  %d м    %s %s",d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-head),d*.28,s.icon,s.name)
-            if d<(foot and 9 or 15) and L.manual then L.go(nil) end
+            if d<(foot and 9 or 15) and L.manual and s.kind~="patrol" then L.go(nil) end
         else chip.Visible=false end
         -- the action at this place
         L.action,L.action2=nil,nil
@@ -1023,8 +1023,8 @@ function Life.client(c)
             if text then label=text L.action=fn end
         end
         if not label and G.career and not open() and not r and not visiting then -- R55: the people of the stories
-            local text,fn=G.career.offer(x,z,y,v)
-            if text then label=text L.action=fn end
+            local text,fn,service=G.career.offer(x,z,y,v)
+            if text then label=text L.action=fn if service then L.jobPrompt=true end end
         end
         layout() -- also handles entering/leaving the prompt without a viewport resize.
         act.Visible=label~=nil act2.Visible=label2~=nil

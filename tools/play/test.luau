@@ -1182,6 +1182,96 @@ do
   guard("start",function() launch(false) frames(30) report("in the city at",math.floor(v.x-R.origin),math.floor(v.z)) end)
   report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000)) worst,total,count=0,0,0
   guard("cameras",function() for i=1,6 do command("view") frames(8) end command("inspect") frames(8) command("inspect") frames(4) cameraMode=1 setMode() end)
+  guard("autoquality64",function()
+    assert(type(G.autoQualityStep)=="function" and type(G.autoQualityDriving)=="function","adaptive controller unavailable")
+    local function run(s,q,seconds,pattern,active)
+      local elapsed,changes,k=0,{},0
+      while elapsed<seconds do
+        k+=1 local dt=pattern[(k-1)%#pattern+1]
+        elapsed+=dt local n=G.autoQualityStep(s,q,active~=false,dt)
+        assert(n>=1 and n<=4 and math.abs(n-q)<=1,"jumped quality tier")
+        if n~=q then changes[#changes+1]={at=elapsed,q=n} q=n end
+      end
+      return q,changes
+    end
+    local function separated(changes)
+      for i=2,#changes do assert(changes[i].at-changes[i-1].at>=30-.001,"quality switched before 30 active seconds") end
+    end
+    local s={} local q,c=run(s,4,110,{1/28})
+    assert(q==1 and #c==3 and c[1].at>=14.9 and c[1].at<17,"sustained 28 FPS should descend one tier at a time") separated(c)
+    report("AUTOQUALITY64 weak",string.format("%.2f %.2f %.2f",c[1].at,c[2].at,c[3].at),"final",q)
+    for _,fps in ipairs({30,35,45,55}) do
+      for _,initial in ipairs({1,3,4}) do
+        local n,steps=run({},initial,100,{1/fps}) assert(n==initial and #steps==0,"stable midrange changed quality "..fps)
+      end
+    end
+    q,c=run({},1,110,{1/60}) assert(q==4 and #c==3 and c[1].at>=26.9 and c[1].at<29,"strong device rose too early or not at all") separated(c)
+    report("AUTOQUALITY64 strong",string.format("%.2f %.2f %.2f",c[1].at,c[2].at,c[3].at),"final",q)
+    -- Average still near 50 FPS, but 20% 60-ms hitches should lower one step.
+    q,c=run({},3,23,{.06,.01,.01,.01,.01}) assert(q==2 and #c==1,"repeated hitches not detected")
+    -- More than 55 FPS with occasional 60-ms hitches is not consistently smooth enough to raise.
+    local almost={} for i=1,50 do almost[i]=i%25==0 and .06 or .015 end
+    q,c=run({},2,80,almost) assert(q==2 and #c==0,"raised despite repeated slow frames")
+    local function window(s,q,dt)
+      local started=false
+      for _=1,math.ceil(12/dt) do
+        q=G.autoQualityStep(s,q,true,dt)
+        if s.frames>0 then started=true end
+        if started and s.frames==0 then return q end
+      end
+      error("fixture never completed a quality window")
+    end
+    s={} q=window(s,3,1/25) assert(q==3,"one bad window lowered")
+    q=window(s,q,1/30) assert(q==3 and s.streak==0,"stable window did not clear streak")
+    q=window(s,q,1/25) assert(q==3,"non-consecutive bad windows lowered")
+    q=window(s,q,1/25) assert(q==2,"consecutive bad windows did not lower")
+    s={} q=run(s,4,11,{1/25}) assert(q==4)
+    q=G.autoQualityStep(s,q,true,8) assert(q==4 and not s.active,"suspended app interval became a bad sample")
+    q=run(s,q,10,{1/25}) assert(q==4,"resume did not restart grace/hysteresis")
+    q=run(s,q,6,{1/25}) assert(q==3,"sustained low retained after resume")
+    s={} q=run(s,3,11,{1/25}) assert(q==3)
+    q=run(s,q,60,{1/15},false) assert(q==3 and not s.active,"manual/modal frames changed quality")
+    q=run(s,q,10,{1/25}) assert(q==3,"menu samples carried into drive")
+    s={} q=run(s,4,11,{1/25}) assert(q==4)
+    q=run(s,3,2,{1/25}) assert(q==3,"external/manual tier change inherited old streak")
+    -- One isolated lag burst cannot lower a stable 30-FPS session.
+    s={} q=run(s,4,8,{1/30}) q=G.autoQualityStep(s,q,true,.50) q=run(s,q,36,{1/30}) assert(q==4,"one lag frame lowered quality")
+    report("AUTOQUALITY64 deterministic","30–55 stable; slow windows; hitch; neutral; pause; manual; external tier; 30s hysteresis PASS")
+    -- Actual Client integration: prime a second bad window, then render the real modal/drive view.
+    local oldQuality,oldAuto,oldBudget,oldEnabled=G.quality,G.automatic,G.autoBudget,flow.enabled
+    flow.enabled=false G.automatic=true G.quality=4 flow.quality=4
+    player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false) player:SetAttribute("InStore",false) G.limbo=false
+    cameraMode=1 setMode() place({x=R.origin-640+13,y=0,z=1300,yaw=0}) v.speed=0
+    local t=os.clock() while (G.opening or not G.career or not G.estate) and os.clock()-t<8 do wait_(.2) end
+    assert(G.autoQualityDriving(),"ordinary street view unavailable")
+    local function prime()
+      G.autoBudget={active=true,quality=4,grace=0,elapsed=5.98,frames=165,slow=0,trend=-1,streak=1,cooldown=0}
+      G.quality=4 flow.quality=4
+    end
+    local function blocked(name,open_,close_)
+      open_() assert(not G.autoQualityDriving(),name.." did not pause auto quality")
+      prime() render(.065)
+      assert(G.quality==4 and flow.quality==4 and not G.autoBudget.active,name.." changed graphics or retained stale samples")
+      close_() assert(G.autoQualityDriving(),name.." did not resume ordinary drive")
+      report("AUTOQUALITY64 pause",name)
+    end
+    blocked("manual",function() G.automatic=false end,function() G.automatic=true end)
+    blocked("phone",function() G.career.open() end,G.career.close)
+    blocked("radio",G.radio.toggle,G.radio.close)
+    blocked("map",G.life.open,G.life.close)
+    blocked("rules sheet",G.life.rules,G.life.rules)
+    blocked("settings",G.estate.settings,G.estate.settings)
+    blocked("purchase",function() G.purchase=true end,function() G.purchase=false end)
+    blocked("garage",toGarage,function() launch(false) end)
+    blocked("parking flag",function() player:SetAttribute("InParking","studio") end,function() player:SetAttribute("InParking",false) end)
+    -- OnFoot may enter a separate early-return branch, which must discard the window as well.
+    blocked("foot flag",function() player:SetAttribute("OnFoot",true) end,function() player:SetAttribute("OnFoot",false) setFoot(false) G.limbo=false ui:showMenu(false) setMode() end)
+    prime() render(.065)
+    assert(G.quality==3 and flow.quality==3 and G.autoBudget.cooldown==30,"actual driving decision not applied to visual/traffic tier")
+    report("AUTOQUALITY64 actual",G.quality,flow.quality,"cooldown",G.autoBudget.cooldown,"manual/modal/park/foot PASS")
+    G.quality=oldQuality flow.quality=oldQuality G.automatic=oldAuto G.autoBudget=oldBudget flow.enabled=oldEnabled prefs()
+  end)
+
   guard("orbitcamera",function()
     local oldView=VIEW
     local oldTraffic=flow.enabled flow.enabled=false
@@ -1727,6 +1817,168 @@ do
     send("frameShutter",nonce,token) paid(4) if P.active then P.close() end
     econ.add=orig pr.daily=oldDaily
     report("cityframes PASS",#C.frames,"three paid today + cap-free stamp + next day",#pays,"owned and foot native shutter, cancel stale moved wanted readonly dead wrong token old save")
+    _G.DUMP=table.concat(pics,"\n")
+  end)
+
+  guard("patrolpilot",function()
+    local C=module("Career") local K=G.career local pr=H.profile[me] local prod=H.career.patrol
+    assert(K and pr and prod,"production patrol controller absent")
+    local net=remote("CareerNet") local function send(op,...) net:FireServer(op,...) task.wait(.25) end
+    local function noIdentity(state)
+      for _,case in ipairs(state.cases or {}) do
+        assert(type(case.id)=="number" and type(case.site)=="string" and C.patrolSite(R,case.site),"non-public patrol payload")
+        for k in pairs(case) do assert(k=="id" or k=="site","private field in dispatch payload: "..k) end
+      end
+    end
+    -- Real initialized production UI and private incident bridge; the harness has only one actual player.
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false) player:SetAttribute("Wanted",0) player:SetAttribute("Getaway",nil)
+    player:SetAttribute("InApartment",false) player:SetAttribute("InStore",false) player:SetAttribute("ShopVisit",0) player:SetAttribute("Studio",false)
+    player:SetAttribute("InParking","studio") player:SetAttribute("OnFoot",true) player:SetAttribute("NoCar",true)
+    G.estateNet:FireServer("drive","kanzo") local t=os.clock() while player:GetAttribute("NYDOwnDriving")~="kanzo" and os.clock()-t<5 do wait_(.2) end
+    assert(player:GetAttribute("NYDOwnDriving")=="kanzo","patrol approach own car missing") G.limbo=false wait_(.6)
+    flow.enabled=false flow.protect=flow.time+500 trial.active=false trial.bench=false
+    v.speed=0 footAction() wait_(1.5) assert(street.on and player:GetAttribute("OnFoot"),"patrol on-foot mode missing")
+    local ownRoot=player.Character:FindFirstChild("HumanoidRootPart") local ownHum=player.Character:FindFirstChildOfClass("Humanoid") ownHum:UnequipTools()
+    local site=C.patrolSite(R,"store1") player.Character:PivotTo(site.frame*CFrame.new(0,3,-6)) ownRoot.AssemblyLinearVelocity=Vector3.zero wait_(1)
+    local econ=_G.NYDEconomy local orig=econ.add local productionPays=0
+    econ.add=function(p,a,r) if (p==me or p and p.UserId==me.UserId) and r=="patrol" then productionPays+=1 end return orig(p,a,r) end
+    local legacy=H.career.book(me) local wardrobe=pr.life.boutique pr.life.legacyPatrolMarker="KEEP"
+    legacy.patrol=nil -- live old profile defaults on the first list/role request
+    send("patrolDuty",true) assert(K.patrol.duty and K.patrol.count==0,"optional duty failed or old-save default missing")
+    noIdentity(K.patrol)
+    send("patrolRecord","store1",999) send("patrolOpen","store1",999) send("patrolSelect",999) send("patrolReport",999)
+    assert(prod.activeCount()==0 and productionPays==0 and K.patrol.duty,"forged public incident/payout accepted")
+    local shot,pics=shooter()
+    local function rect(f)
+      local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+      local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+      for _,n in ipairs(chain) do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+        local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
+        x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+        if ns then ss*=ns.Scale end w,h=fw,fh
+      end return {x,y,x+w,y+h}
+    end
+    local function overlap(a,b) return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+    -- UI-only public payload fixture; actual production server cannot create a second player in this harness.
+    local uiState={duty=true,count=1,cases={{id=501,site="store1"},{id=502,site="bank"}}}
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(5) task.wait(.2) if K.isOpen() then K.close() end K.open("people") K.test.page("people","patrol") task.wait(.35)
+      net.OnClientEvent:Fire("patrolState",uiState) task.wait(.08)
+      local root=K.test.view() and K.test.view().box assert(root,"patrol phone page not open")
+      local title=root:FindFirstChild("PatrolTitle",true) local card=root:FindFirstChild("PatrolCard",true) local duty=root:FindFirstChild("PatrolDuty",true) local daily=root:FindFirstChild("PatrolDaily",true) local list=root:FindFirstChild("PatrolCases",true)
+      local route=root:FindFirstChild("PatrolSelect_501",true) local route2=root:FindFirstChild("PatrolSelect_502",true)
+      assert(title and card and duty and daily and list and route and route2,"patrol responsive controls missing "..q[1])
+      local dutyRect,titleRect,dailyRect=rect(duty),rect(title),rect(daily)
+      local gap=math.min(dutyRect[1]-titleRect[3],dutyRect[1]-dailyRect[3])
+      assert(not overlap(dutyRect,dailyRect) and not overlap(dutyRect,titleRect) and gap>=8,"patrol duty/title/daily overlap "..q[1].." gap="..gap)
+      for _,f in ipairs({card,title,duty,daily,list,route,route2}) do local z=rect(f) assert(z[1]>=-.6 and z[2]>=-.6 and z[3]<=VIEW.X+.6 and z[4]<=VIEW.Y+.6,"patrol control out of bounds "..q[1]) end
+      local r,d=rect(route),rect(duty) assert(r[4]-r[2]>=36-.2 and d[4]-d[2]>=36-.2,"small patrol touch targets")
+      assert(not overlap(rect(route),rect(route2)),"dispatch rows overlap")
+      report("patrol UI",q[1],"duty",math.floor(d[4]-d[2]),"route",math.floor(r[4]-r[2]),"gap",string.format("%.1f",gap),"fixed scenes",2) shot("patrol_"..q[1],true) K.close()
+    end
+    -- Test the actual client route handler with the same allowlisted server-shaped case state.
+    local prior={kind="story",name="PREVIOUS MANUAL",icon="◆",p=C.framePoint(R,2)} G.life.go(prior,true)
+    K.patrolRoutePending=501 net.OnClientEvent:Fire("patrolState",{duty=true,count=1,selected=501,cases=uiState.cases}) task.wait(.12)
+    assert(K.patrolNav and G.life.nav==K.patrolNav,"fixed patrol route not selected")
+    task.wait(.15) G.life.tick(.1) local action=pg.NYDLife:FindFirstChild("PlaceAction",true)
+    assert(G.life.action and action and action.Visible and action.Text:find("ПЕРЕДАТЬ СИГНАЛ",1,true),"nearby patrol report prompt missing")
+    assert(action.Size.Y.Offset*action.Parent:FindFirstChildOfClass("UIScale").Scale>=40-.1,"small patrol scene touch target")
+    net.OnClientEvent:Fire("patrolState",{duty=true,count=1,cases={}}) task.wait(.12) assert(G.life.nav==prior,"cancelled case did not restore existing navigation")
+    K.patrolRoutePending=501 net.OnClientEvent:Fire("patrolState",{duty=true,count=1,selected=501,cases=uiState.cases}) task.wait(.12)
+    local newer={kind="story",name="NEW MANUAL",icon="◆",p=C.framePoint(R,3)} G.life.go(newer,true)
+    net.OnClientEvent:Fire("patrolState",{duty=true,count=1,cases={}}) task.wait(.12) assert(G.life.nav==newer,"case close replaced later manual route")
+    -- An active paid ride owns its route. Inject only the client state (no wallet/contract).
+    local existingJob=G.life.job local tripNav=G.life.jobNav G.life.job={kind="taxi",phase="ride",id=900,pick="taxi1",drop="taxi2",fare=1000} G.life.jobNav=newer
+    K.patrolRoutePending=501 net.OnClientEvent:Fire("patrolState",{duty=true,count=1,selected=501,cases=uiState.cases}) task.wait(.3)
+    assert(G.life.nav==newer,"patrol overrode paid job route") G.life.job=existingJob G.life.jobNav=tripNav
+    send("patrolDuty",false) assert(not K.patrol.duty and productionPays==0,"off-duty flow failed")
+    -- Private server event bridge: a real wanted living subject inside the fixed public venue.
+    player:SetAttribute("Wanted",2) player.Character:PivotTo(site.frame*CFrame.new(0,3,14)) ownRoot.AssemblyLinearVelocity=Vector3.zero task.wait(.15)
+    local epoch=workspace:GetServerTimeNow() local hook=BRIDGE("NYD_Wanted")
+    hook:Invoke("patrolOpen",me,"store1",epoch) task.wait(.2)
+    assert(prod.activeCount()==1,"trusted server alarm failed to register")
+    send("patrolDuty",true) assert(not K.patrol.duty and #K.patrol.cases==0,"wanted subject could query its own case")
+    hook:Invoke("patrolClose",me,"store1",epoch) hook:Invoke("patrolOpen",me,"store1",epoch)
+    assert(prod.activeCount()==0,"closing/late duplicate server alarm reopened case")
+    player:SetAttribute("Wanted",0) assert(productionPays==0,"one-player production fixture incorrectly paid")
+    -- Persists only the bounded daily count; no role or suspect identities in the old wallet.
+    legacy.patrol={day=C.day(),count=3} H.dirty[me]=true H.saveWallet(me)
+    local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    assert(saved and saved.life and saved.life.legacyPatrolMarker=="KEEP" and saved.life.career.patrol.day==C.day() and saved.life.career.patrol.count==3 and pr.life.boutique==wardrobe,"old wallet/patrol cap persistence")
+    for key in pairs(saved.life.career.patrol) do assert(key=="day" or key=="count","private case in persisted patrol data") end
+    econ.add=orig
+    -- Multi-subject controller in the real engine: actual Roblox models, public store geometry/rays,
+    -- injected independent accounts and clock. No live multiplayer or player arrest is claimed.
+    local fixture=Instance.new("Folder") fixture.Name="NYDPatrolPilotTest" fixture.Parent=workspace
+    player.Character:PivotTo(CFrame.new(R.origin,3,-1000))
+    local profiles,accounts,states={},{},{} local now,day=10,999 local gains,seen=0,0
+    local function actor(id,wanted,cf)
+      local m=Instance.new("Model") m.Name="Fixture_"..id m.Parent=fixture
+      local r=Instance.new("Part") r.Name="HumanoidRootPart" r.Size=Vector3.new(2,2,1) r.CanCollide=false r.CanQuery=false r.CanTouch=false r.Anchored=false r.CFrame=cf r.Parent=m m.PrimaryPart=r
+      local h=Instance.new("Humanoid") h.RequiresNeck=false h.Parent=m h.Health=100
+      local p={UserId=id,Parent=true,Character=m,attrs={OnFoot=true,Wanted=wanted,NoCar=true},root=r,hum=h}
+      function p:GetAttribute(k) return self.attrs[k] end function p:SetAttribute(k,v) self.attrs[k]=v end
+      profiles[p]={cash=1000} accounts[p]={day=day,count=0} return p
+    end
+    local function move(p,cf) p.Character:PivotTo(cf) p.root.AssemblyLinearVelocity=Vector3.zero end
+    local function public(key) return C.patrolSite(R,key) end
+    local function spot(p,key,inside_)
+      local s=public(key) move(p,s.frame*CFrame.new(0,3,inside_ and 14 or -6))
+    end
+    local obs=actor(101,0,site.frame*CFrame.new(0,3,-6)) local other=actor(102,0,site.frame*CFrame.new(0,3,-6))
+    local target=actor(201,2,site.frame*CFrame.new(0,3,14)) local alias=actor(201,0,site.frame*CFrame.new(0,3,-6))
+    local function visible(p,q,a,b)
+      local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={p.Character,q.Character} params.RespectCanCollide=true
+      local from=a.Position+Vector3.new(0,1,0) local way=b.Position+Vector3.new(0,1,0)-from
+      return way.Magnitude<.1 or not workspace:Raycast(from,way,params)
+    end
+    local ctl=C.patrol({R=R,profile=profiles,clock=function() return now end,day=function() return day end,
+      rootOf=function(p) return p.root,p.hum end,stars=function(p) return p:GetAttribute("Wanted") or 0 end,ownedCar=function() return false end,
+      account=function(p) local a=accounts[p] if a and a.day~=day then a.day=day a.count=0 end return a end,
+      visible=visible,send=function(p,data) states[p]=data noIdentity(data) end,
+      add=function(p,amount,reason) assert(reason=="patrol" and amount==300 and p==obs,"invalid observer payout") profiles[p].cash+=amount gains+=1 return profiles[p].cash end,
+      mark=function() end,seen=function(p) seen+=1 _G.NYDWanted.seen(p) end})
+    assert(visible(obs,target,obs.root,target.root),"actual real shop central public scene is occluded")
+    -- Bank public hall has at least one valid static visible scene, without tracking a player.
+    spot(obs,"bank",false) spot(target,"bank",true) assert(visible(obs,target,obs.root,target.root),"actual public bank hall not visible") spot(obs,"store1",false) spot(target,"store1",true)
+    local function active(p) ctl.list(p) local s=states[p] return s and s.cases[1] and s.cases[1].id end
+    local function choose(p,id) ctl.select(p,id) return states[p] and states[p].selected end
+    local function reportCase(p,id) now+=1.1 ctl.report(p,id) end
+    local function record(q,key) now+=1 ctl.record(q,key,now); return now end
+    local function duty(p) ctl.duty(p,true) assert(states[p] and states[p].duty,"fixture duty rejected") end
+    target:SetAttribute("Wanted",0) record(target,"store1") assert(ctl.activeCount()==0,"innocent case registered") target:SetAttribute("Wanted",2)
+    record(target,"unknown") assert(ctl.activeCount()==0,"invented site registered")
+    local e=record(target,"store1") assert(not active(obs),"off-duty public case leaked") duty(obs) duty(other) duty(alias)
+    local id=assert(active(obs)) assert(active(other)==id and not active(alias),"case identity privacy/self-account filter")
+    reportCase(obs,id) assert(gains==0,"unselected case paid") assert(choose(obs,id)==id and choose(other,id)==id,"valid multi-observer selection")
+    obs:SetAttribute("Wanted",1) reportCase(obs,id) assert(gains==0,"wanted observer paid") obs:SetAttribute("Wanted",0) duty(obs) choose(obs,id)
+    local tool=Instance.new("Tool") tool.Name="HeldItemFixture" tool.Parent=obs.Character reportCase(obs,id) assert(gains==0,"armed observer paid") tool:Destroy() duty(obs) choose(obs,id)
+    profiles[obs].readOnly=true reportCase(obs,id) assert(gains==0,"read-only observer paid") profiles[obs].readOnly=false duty(obs) choose(obs,id)
+    obs:SetAttribute("InApartment","studio") reportCase(obs,id) assert(gains==0,"private observer paid") obs:SetAttribute("InApartment",false) duty(obs) choose(obs,id)
+    move(obs,site.frame*CFrame.new(0,3,-100)) reportCase(obs,id) assert(gains==0,"remote observer paid") spot(obs,"store1",false)
+    local block=Instance.new("Part") block.Name="PatrolVisibilityFixture" block.Anchored=true block.CanCollide=true block.Size=Vector3.new(8,8,1) block.CFrame=site.frame*CFrame.new(0,4,4) block.Parent=workspace
+    assert(not visible(obs,target,obs.root,target.root),"engine ray failed to see actual obstruction") reportCase(obs,id) assert(gains==0 and seen==0,"occluded scene paid or refreshed wanted") block:Destroy()
+    target:SetAttribute("Lost",123) reportCase(obs,id)
+    assert(gains==1 and seen==1 and profiles[obs].cash==1300 and profiles[target].cash==1000 and target:GetAttribute("Wanted")==2 and target:GetAttribute("Lost")==nil,"actual visible report failed or altered suspect wallet/stars")
+    reportCase(other,id) reportCase(obs,id) assert(gains==1 and seen==1,"parallel/duplicate report paid")
+    ctl.record(target,"store1",e) assert(ctl.activeCount()==0,"trusted replay reopened consumed incident")
+    record(target,"store1") assert(not active(obs) and active(other),"same observer/target farm") ctl.clearTarget(target)
+    for n=1,3 do
+      local q=actor(201+n,2,site.frame*CFrame.new(0,3,14)) record(q,"store1") local k=assert(active(obs)) assert(choose(obs,k)==k) reportCase(obs,k)
+    end
+    assert(gains==4 and accounts[obs].count==4 and profiles[obs].cash==2200 and seen==4,"durable daily report cap")
+    local q5=actor(205,2,site.frame*CFrame.new(0,3,14)) record(q5,"store1") assert(not active(obs),"daily-cap case offered") ctl.clearTarget(q5)
+    day+=1 record(target,"store1") id=assert(active(obs)) choose(obs,id) reportCase(obs,id) assert(gains==5 and accounts[obs].count==1,"next day/pair reset")
+    record(q5,"store1") id=assert(active(obs)) choose(obs,id) move(q5,site.frame*CFrame.new(0,3,100)) reportCase(obs,id) assert(gains==5 and ctl.activeCount()==0,"escaped target paid") spot(q5,"store1",true)
+    record(q5,"store1") id=assert(active(obs)) choose(obs,id) q5:SetAttribute("Wanted",0) ctl.tick(obs) assert(not states[obs].selected,"cleared wanted left stale route") reportCase(obs,id) assert(gains==5,"cleared wanted paid") q5:SetAttribute("Wanted",2)
+    record(q5,"store1") id=assert(active(obs)) choose(obs,id) now+=91 reportCase(obs,id) assert(gains==5,"expired case paid")
+    record(q5,"store1") id=assert(active(obs)) choose(obs,id) q5.Parent=false reportCase(obs,id) assert(gains==5,"disconnected target paid") q5.Parent=true
+    record(q5,"store1") id=assert(active(obs)) choose(obs,id) q5.hum.Health=0 reportCase(obs,id) assert(gains==5,"dead target paid")
+    ctl.duty(obs,false) assert(not states[obs].duty and #states[obs].cases==0,"off duty leaks cases")
+    for p,r in pairs(profiles) do assert(r.cash==(p==obs and 2500 or 1000),"suspect/other observer wallet altered") end
+    assert(seen==5 and gains==5,"seen refresh not exactly once per settled report")
+    fixture:Destroy()
+    report("patrolpilot PASS","real venue LOS+obstruction, independent engine actors, visible report once, actual existing wanted seen, no new stars/debit, private site-only, cap/pair/expiry/dead/wanted/remote/readonly/save/route",gains,seen)
     _G.DUMP=table.concat(pics,"\n")
   end)
 
@@ -2969,8 +3221,8 @@ do
     local function state() return string.format("stage %d fear %.2f bag %d of %d pause %s | goal line «%s» «%s» %s | stars %d",till:GetAttribute("Stage"),till:GetAttribute("Fear"),till:GetAttribute("Bag"),till:GetAttribute("Total"),tostring(till:GetAttribute("Pause")),AR.goal.title.Text,AR.goal.sub.Text,AR.goal.far.Text,player:GetAttribute("Wanted") or 0) end
     local ch=stand() report("cashier",till:GetAttribute("Staff"),"in the shop with a pistol: started by itself?",till:GetAttribute("Stage"))
     local cash0=player:GetAttribute("Cash") face(true) local t1=os.clock() local first,alarm,done
-    while os.clock()-t1<14 do frames(1,1/60) task.wait() if till:GetAttribute("Stage")>0 and not first then first=os.clock()-t1 end if till:GetAttribute("Stage")==2 and not alarm then alarm=os.clock()-t1 report("alarm:",state()) end if first and till:GetAttribute("Stage")==0 then done=os.clock()-t1 break end end
-    live_(.3) report(string.format("aim → fear %.1f s, alarm %.1f s, finished %.1f s",first or -1,alarm or -1,done or -1),"cash +",player:GetAttribute("Cash")-cash0,"clerk hands",workspace.Clerk_1:GetAttribute("Hands"),"way out:",state())
+    while os.clock()-t1<14 do frames(1,1/60) task.wait() if till:GetAttribute("Stage")>0 and not first then first=os.clock()-t1 end if till:GetAttribute("Stage")==2 and not alarm then alarm=os.clock()-t1 report("alarm:",state()) assert(H.career.patrol.activeCount()==1,"genuine Teller alarm did not publish private case") end if first and till:GetAttribute("Stage")==0 then done=os.clock()-t1 break end end
+    live_(.3) assert(H.career.patrol.activeCount()==0,"completed Teller case still active") report(string.format("aim → fear %.1f s, alarm %.1f s, finished %.1f s",first or -1,alarm or -1,done or -1),"cash +",player:GetAttribute("Cash")-cash0,"clerk hands",workspace.Clerk_1:GetAttribute("Hands"),"way out:",state())
     ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position)) live_(.4) report("outside:",state(),"nav",G.life and G.life.nav and G.life.nav.name)
     local spot=AR.job.spot if spot then ch:PivotTo(CFrame.new(spot+Vector3.new(3,3.2,3))) live_(.4) report("at the hiding place, seen:",state()) local t2=os.clock() while player:GetAttribute("Getaway") and os.clock()-t2<16 do live_(.2) end report(string.format("clean after %.1f s",os.clock()-t2),"cash +",player:GetAttribute("Cash")-cash0,"stars",player:GetAttribute("Wanted"),"goal line",AR.goal.frame.Visible,"banner",AR.goal.banner.Text,AR.goal.bannerSub.Text) end
     -- the same shop is closed now; the others: turn away, leave, die
@@ -2980,9 +3232,9 @@ do
     s=R.stores[7] till=workspace.MidtownRegisters.Till7 player:SetAttribute("Wanted",0) player:SetAttribute("Getaway",nil) live_(.3) ch=stand() cash0=player:GetAttribute("Cash") for q,fn in pairs(prompts) do if q.Name=="Robbery" and q.Parent==till then task.spawn(fn,me) end end face(true) live_(4) b=till:GetAttribute("Bag") player:SetAttribute("OnFoot",false) live_(.4) report("started by the button; gone in the middle: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
     -- the bank
     player:SetAttribute("Wanted",0) player:SetAttribute("Getaway",nil) local bank=workspace:WaitForChild("TideBank") local fr=R.bank.frame ch=onFoot((fr*CFrame.new(7.7,3.6,51)).Position) hold_("rifle") live_(.3) cash0=player:GetAttribute("Cash") ch.Humanoid.Health=100
-    for q,fn in pairs(prompts) do if q.ActionText=="Взломать хранилище" then task.spawn(fn,me) end end live_(3) report("vault: stage",bank:GetAttribute("Stage"),"part",bank:GetAttribute("Part"),"line",AR.goal.title.Text,AR.goal.far.Text,"stars",player:GetAttribute("Wanted"),"health",math.floor(ch.Humanoid.Health))
+    for q,fn in pairs(prompts) do if q.ActionText=="Взломать хранилище" then task.spawn(fn,me) end end live_(3) assert(H.career.patrol.activeCount()==1,"genuine bank alarm missing private case") report("vault: stage",bank:GetAttribute("Stage"),"part",bank:GetAttribute("Part"),"line",AR.goal.title.Text,AR.goal.far.Text,"stars",player:GetAttribute("Wanted"),"health",math.floor(ch.Humanoid.Health))
     ch:PivotTo(fr*CFrame.new(0,3.6,20)) live_(1.2) report("walked off: pause",bank:GetAttribute("Pause"),AR.goal.title.Text) ch:PivotTo(fr*CFrame.new(6,3.6,50)) local t3=os.clock() while bank:GetAttribute("Stage")==1 and os.clock()-t3<16 do ch.Humanoid.Health=100 live_(.2) end report("open after",string.format("%.1f",os.clock()-t3),"stage",bank:GetAttribute("Stage")) live_(1.4)
-    for i=-1,1 do ch.Humanoid.Health=100 ch:PivotTo(fr*CFrame.new(i*3.5,3.6,62)) live_(.5) report("bag",i+2,"cash +",player:GetAttribute("Cash")-cash0,"left",bank:GetAttribute("Left")) end live_(.4) report("bank finished: stage",bank:GetAttribute("Stage"),"line",AR.goal.title.Text,AR.goal.far.Text,"stars",player:GetAttribute("Wanted"))
+    for i=-1,1 do ch.Humanoid.Health=100 ch:PivotTo(fr*CFrame.new(i*3.5,3.6,62)) live_(.5) report("bag",i+2,"cash +",player:GetAttribute("Cash")-cash0,"left",bank:GetAttribute("Left")) end live_(.4) assert(H.career.patrol.activeCount()==0,"finished bank case still active") report("bank finished: stage",bank:GetAttribute("Stage"),"line",AR.goal.title.Text,AR.goal.far.Text,"stars",player:GetAttribute("Wanted"))
     player:SetAttribute("Getaway",nil) player:SetAttribute("Wanted",0) player:SetAttribute("OnFoot",false) frames(4)
   end)
   guard("guns",function()

@@ -13,6 +13,7 @@ G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
 G.automatic=true
+G.autoBudget={}
 local channel=root:WaitForChild("Drivers")
 -- Report script errors to the server's error log (R45); a few per session, duplicates once.
 do
@@ -1496,19 +1497,29 @@ local function hullTick(on)
         carHull=nil
     end
 end
+-- Automatic quality samples only the ordinary driving view, never modal screens
+-- or the apartment/park/foot modes whose budgets have a different workload.
+function G.autoQualityDriving()
+    return G.automatic and not garage and not street.on and not player:GetAttribute("OnFoot") and not visiting
+        and not player:GetAttribute("InApartment") and not player:GetAttribute("InParking") and not player:GetAttribute("InStore")
+        and not G.limbo and not G.opening and not trial.bench and not street.menu and not G.purchase
+        and not G.photoOn and not (G.photo and G.photo.active) and not (G.rise and G.rise.playing)
+        and ui:cameraAvailable() and not (G.career and G.career.isOpen())
+        and not (G.radio and G.radio.isOpen()) and not (G.life and (G.life.isOpen() or G.life.sheet)) and not (G.estate and G.estate.panel)
+end
 local function render(delta)
     if not ready then return end
     if G.estate then G.estate.tick(math.min(delta,.1)) end
     if G.radio then G.radio.tick(math.min(delta,.1)) end
     if G.prompts then G.prompts.tick(math.min(delta,.1)) end
     if G.career then G.career.tick(math.min(delta,.1),v) end
-    if G.limbo and not street.on and not garage then now=now+math.min(.102,delta) return end
+    if G.limbo and not street.on and not garage then G.autoQualityStep(G.autoBudget,G.quality,false,delta) now=now+math.min(.102,delta) return end
     if G.photo then
-        if G.photo.active then G.photoFrame(math.min(delta,.06)) return end
+        if G.photo.active then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) return end
         G.photo.door()
     end
     if G.rise then
-        if G.rise.playing then G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
+        if G.rise.playing then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
         G.rise.tick()
     end
     if G.life then G.life.tick(math.min(delta,.1)) end
@@ -1528,6 +1539,7 @@ local function render(delta)
     streetTick(math.min(delta,.06))
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
+        G.autoQualityStep(G.autoBudget,G.quality,false,delta)
         local _,hrp=character()
         now=now+math.min(.102,delta)
         v.speed=0
@@ -1552,6 +1564,7 @@ local function render(delta)
         return
     end
     if visiting then
+        G.autoQualityStep(G.autoBudget,G.quality,false,delta)
         v.speed=0
         if G.shine then G.shine.tick(math.min(delta,.06),nil,nil,flow.cars,false) end
         if not wasVisiting then table.clear(down) drag=nil if damageUi then damageUi(nil) end end
@@ -1567,24 +1580,9 @@ local function render(delta)
         table.clear(down) flow.protect=flow.time+1.6 setMode()
     end
     ui:sample(delta,rig.skin)
-    if G.automatic and not garage then
-        G.elapsed=(G.elapsed or 0)+delta
-        G.frames=(G.frames or 0)+1
-        if G.elapsed>6 then
-            local fps=G.frames/G.elapsed
-            local direction=fps<26 and -1 or fps>55 and 1 or 0
-            G.streak=direction==G.trend and (G.streak or 0)+1 or 1
-            G.trend=direction
-            if direction~=0 and G.streak>=(direction<0 and 2 or 4) and now>(G.switchAfter or 0) then
-                local q=math.clamp(G.quality+direction,1,4)
-                if q~=G.quality then
-                    G.quality=q flow.quality=q G.switchAfter=now+30
-                end
-                G.streak=0
-            end
-            G.elapsed,G.frames=0,0
-            prefs()
-        end
+    do
+        local q=G.autoQualityStep(G.autoBudget,G.quality,G.autoQualityDriving(),delta)
+        if q~=G.quality then G.quality=q flow.quality=q prefs() end
     end
     -- R55: only bodies with two levels of detail: a v3 body has one (lod 0), so on MEDIUM and LOW it was built anew every frame while it stood
     if G.automatic and rig.skin.lod and not rig.skin.v3 and rig.skin.lod~=(G.quality<=2 and 1 or 0) and v.serial==0 and math.abs(v.speed)<1 and not garage then spawn() end

@@ -10,7 +10,7 @@ function Phone.client(c)
     local Text=game:GetService("TextService")
     local Players=game:GetService("Players")
     local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-    local K={unread=0}
+    local K={unread=0,patrol={duty=false,count=0,cases={}}}
     local st -- the last state from the server
     local first=Career.first
     local ink,panel,line,paper,dim,amber,mint,blue=0x0C1118,0x161D27,0x2B3645,0xF4F8FC,0x9DB0C2,0xFFAE54,0x7CF0A8,0x4FD2FF
@@ -202,13 +202,31 @@ function Phone.client(c)
         if L then navKey=nil navSpot=nil L.go({kind="story",icon="◆",name=name,p=at},true) end
         K.close()
     end
+    function K.refreshPatrol()
+        local now=os.clock() if now>(K.patrolAt or -1) then K.patrolAt=now+.65 net:FireServer("patrolList") end
+    end
+    local function releasePatrolRoute()
+        local L=G.life local old=K.patrolNav
+        if L and old then
+            if L.nav==old then
+                L.go(K.patrolPrevious,K.patrolManual)
+                navKey,navSpot=K.patrolStoryKey,K.patrolStorySpot
+            elseif L.jobPrevious==old then
+                -- If a legal trip began while this route was selected, let that trip keep
+                -- its own navigation and restore the earlier route only when it ends.
+                L.jobPrevious,L.jobManual=K.patrolPrevious,K.patrolManual
+                navKey,navSpot=K.patrolStoryKey,K.patrolStorySpot
+            end
+        end
+        K.patrolNav,K.patrolPrevious,K.patrolManual,K.patrolStoryKey,K.patrolStorySpot=nil,nil,nil,nil,nil
+    end
     -- ===================================================================== the phone itself
-    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes"}
+    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes",people="list"}
     local draw
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() end draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
@@ -381,6 +399,44 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
+        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"}},44)
+        p=box(p,0,50,w,h-50,ink,1) h-=50
+        if sub.people=="patrol" then
+            local state=K.patrol local dh=tall and 160 or 118
+            local d=box(p,0,0,w,dh,state.duty and 0x15291F or panel,0,16) d.Name="PatrolCard"
+            -- Derive both label widths from the actual button edge. A fixed 12-unit gutter
+            -- stays separate after phone/tablet UIScale (previous formulas overlapped by one unit).
+            local dutyWidth=tall and 133 or 164 local dutyX=w-dutyWidth-8
+            local labelWidth=dutyX-14-12
+            text(d,14,9,labelWidth,22,state.duty and "НА ДЕЖУРСТВЕ" or "СЛУЖБА ГОРОДА",15,state.duty and mint or paper,left,heavy).Name="PatrolTitle"
+            text(d,14,32,labelWidth,18,"СЕГОДНЯ  "..cash(state.count*Career.PATROL_CASH).." / "..cash(Career.PATROL_MAX*Career.PATROL_CASH),12,mint,left,heavy).Name="PatrolDaily"
+            local duty=button(d,dutyX,6,dutyWidth,44,state.duty and "ЗАВЕРШИТЬ" or "НА ДЕЖУРСТВО",12,state.duty and line or amber,state.duty and paper or ink,function() net:FireServer("patrolDuty",not state.duty) end) duty.Name="PatrolDuty"
+            para(d,14,56,w-28,dh-63,K.patrolNotice or "Добровольные сообщения о видимых сигналах города. Подойдите пешком к месту. Без оружия, арестов и обязательных вызовов.",13,dim)
+            local y=dh+8
+            text(p,0,y,w-110,24,"ПОДТВЕРЖДЕННЫЕ СИГНАЛЫ",13,paper,left,heavy)
+            button(p,w-102,y,102,36,"ОБНОВИТЬ",11,line,paper,function() K.refreshPatrol() end).Name="PatrolRefresh"
+            y+=42
+            local list=scroll(p,0,y,w,math.max(40,h-y),#state.cases*58) list.Name="PatrolCases"
+            if #state.cases==0 then
+                local msg=not state.duty and "Включите дежурство, если хочется помочь городу." or state.count>=Career.PATROL_MAX and "Сегодня все оплачиваемые вызовы завершены. Можно закончить дежурство без штрафа." or "Сейчас нет активных подтверждённых сигналов. Можно просто ездить по городу."
+                para(list,6,6,w-20,72,msg,13,dim)
+            end
+            for i,case in ipairs(state.cases) do
+                local site=Career.patrolSite(R,case.site)
+                if site then
+                    local selected=case.id==state.selected
+                    local r=box(list,0,(i-1)*58,w-12,52,selected and 0x3A2C18 or panel,0,12) r.Name="PatrolCase_"..case.id
+                    text(r,12,5,w-142,22,site.name,14,paper,left,heavy)
+                    text(r,12,28,w-142,18,selected and "ПЕШКОМ  •  ПЕРЕДАТЬ СИГНАЛ" or "АКТИВНЫЙ СИГНАЛ  •  "..cash(Career.PATROL_CASH),11,dim)
+                    button(r,w-122,4,102,44,selected and "ОТМЕНИТЬ" or "МАРШРУТ",12,selected and line or amber,selected and paper or ink,function()
+                        if selected then K.patrolRoutePending=nil net:FireServer("patrolSelect",false)
+                        elseif G.life and G.life.job and G.life.job.phase=="ride" then K.patrolNotice="СНАЧАЛА ЗАВЕРШИТЕ ТЕКУЩУЮ ПОЕЗДКУ" draw()
+                        else K.patrolRoutePending=case.id net:FireServer("patrolSelect",case.id) end
+                    end).Name="PatrolSelect_"..case.id
+                end
+            end
+            return
+        end
         local all={player} for _,q in ipairs(Players:GetPlayers()) do if q~=player then all[#all+1]=q end end
         table.sort(all,function(a,b) if a==player or b==player then return a==player and b~=player end return (a:GetAttribute("Level") or 1)>(b:GetAttribute("Level") or 1) end)
         header(p,w,"СЕЙЧАС В ГОРОДЕ",plural(#all,"человек","человека","человек"))
@@ -478,8 +534,8 @@ function Phone.client(c)
         for i,t in ipairs(TABS) do
             local on=page==t[1] or page=="wish" and t[1]=="today"
             local q
-            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil draw() end) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
-            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil draw() end) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw() end) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
+            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw() end) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
         end
         if not tall then text(b,14,PH-68,rail,16,player.DisplayName or "",12,dim) text(b,14,PH-50,rail,20,cash(player:GetAttribute("Cash") or 0),16,mint,left,heavy) end
         if st then pages[page](inner,inner.Size.X.Offset,inner.Size.Y.Offset) else para(inner,4,10,300,40,"Телефон включается…",14,dim) end
@@ -495,6 +551,7 @@ function Phone.client(c)
         local _,_,step=current()
         page=which or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
         if page=="stories" then sub.stories="letters" end
+        if page=="people" and sub.people=="patrol" then K.refreshPatrol() end
         if street.on then street.menu=true street.clearInput() end
         local root=box(gui,0,0,0,0,0x05080C,.35,nil,"TextButton") root.Size=UDim2.fromScale(1,1) root.Text="" root.AutoButtonColor=false root.Activated:Connect(function() K.close() end)
         view={root=root}
@@ -621,7 +678,14 @@ function Phone.client(c)
             end
         end
     end
-    function K.offer(x,z,y,v) -- the big button of module Life: talk to whoever has a story
+    function K.offer(x,z,y,v) -- the big button of module Life, also a verified patrol scene
+        local selected=K.patrolCase
+        if selected and K.patrol.duty and street.on and not view and not inside() and math.abs(y or 0)<10
+            and (player:GetAttribute("Wanted") or 0)==0 and not (player.Character and player.Character:FindFirstChildWhichIsA("Tool")) then
+            if (selected.point.X-x)^2+(selected.point.Z-z)^2<24^2 then
+                return "ПЕРЕДАТЬ СИГНАЛ  •  "..cash(Career.PATROL_CASH),function() net:FireServer("patrolReport",selected.id) end,true
+            end
+        end
         if not st or not open() or st.run or view then return end
         local foot=street.on
         if inside() or not foot and math.abs(v.speed)>9 or math.abs(y or 0)>14 then return end
@@ -643,6 +707,31 @@ function Phone.client(c)
             K.state=st
             if before and view then local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
             if not before then guide() if view then draw() end end
+        elseif op=="patrolState" then
+            if type(a)~="table" then return end
+            local previous=K.patrol.selected
+            K.patrol=a K.patrolCase=nil
+            if b then K.patrolNotice=b elseif previous and not a.selected then K.patrolNotice="СИГНАЛ ЗАКРЫТ" end
+            for _,case in ipairs(a.cases or {}) do if case.id==a.selected then
+                local site=Career.patrolSite(R,case.site)
+                if site then K.patrolCase={id=case.id,point=site.p,name=site.name} end
+            end end
+            local L=G.life
+            if K.patrolNav and (not K.patrolCase or K.patrolCase.id~=K.patrolNav.id) then releasePatrolRoute() end
+            if K.patrolRoutePending and K.patrolCase and K.patrolCase.id==K.patrolRoutePending then
+                K.patrolRoutePending=nil
+                if L and L.job and L.job.phase=="ride" then
+                    K.patrolNotice="СНАЧАЛА ЗАВЕРШИТЕ ТЕКУЩУЮ ПОЕЗДКУ" net:FireServer("patrolSelect",false)
+                else
+                    if L then
+                        K.patrolPrevious,K.patrolManual=L.nav,L.manual K.patrolStoryKey,K.patrolStorySpot=navKey,navSpot
+                        navKey=nil navSpot=nil K.patrolNav={kind="patrol",icon="◆",name="СИГНАЛ: "..K.patrolCase.name,p=K.patrolCase.point,id=K.patrolCase.id} L.go(K.patrolNav,true)
+                    end
+                    K.close()
+                end
+            elseif b then K.patrolRoutePending=nil end
+            if view and page=="people" and sub.people=="patrol" then draw()
+            elseif b then tell({kind="task",title="СЛУЖБА ГОРОДА",text=b,mark="◆",color=mint}) end
         elseif op=="frameOffer" then
             if G.photo and G.photo.frameOffer then G.photo.frameOffer(a,b,Career.frames[d],e) end
         elseif op=="frameDone" then

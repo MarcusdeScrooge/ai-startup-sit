@@ -922,6 +922,7 @@ end
 Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
+    if Atelier.career and Atelier.career.patrol then Atelier.career.patrol.reset(p) end
     p:SetAttribute("InStore",false) p:SetAttribute("NYDOwnDriving",nil)
     p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("Studio",false) p:SetAttribute("NoCar",true)
     p:SetAttribute("Armor",0)
@@ -954,6 +955,8 @@ local function hooked(p)
     p:GetAttributeChangedSignal("Wanted"):Connect(function()
         local n=stars(p)
         if n>last then seenAt[p]=math.max(seenAt[p] or 0,os.clock()+SEARCH_GRACE) end
+        local patrol=Atelier.career and Atelier.career.patrol
+        if patrol then if n>0 and last==0 then patrol.off(p) elseif n==0 and last>0 then patrol.clearTarget(p) end end
         last=n
     end)
 end
@@ -968,6 +971,9 @@ function Wanted.seen(p) if stars(p)>0 then seenAt[p]=math.max(seenAt[p] or 0,os.
 -- nobody sees him just now: another car, another colour or new plates help
 function Wanted.hidden(p) return stars(p)>0 and os.clock()-(seenAt[p] or 0)>2.5 end
 function Wanted.changed(p,share) if Wanted.hidden(p) then seenAt[p]-=searchTime(stars(p))*(share or .5) return true end return false end
+-- ServerStorage BindableFunction only: Teller's actual alarm lifecycle, never a client remote.
+function Wanted.patrolOpen(p,site,episode) local q=Atelier.career and Atelier.career.patrol if q then q.record(p,site,episode) end end
+function Wanted.patrolClose(p,site,episode) local q=Atelier.career and Atelier.career.patrol if q then q.close(p,site,episode) end end
 function Wanted.bust(p,kind)
     if kind=="wasted" and not p:GetAttribute("OnFoot") and Atelier.blow then return Atelier.blow(p,nil,"wasted") end -- R59: the car goes up first
     bust(p,kind or "busted") return true
@@ -1021,6 +1027,7 @@ do
     local ok,err=pcall(function()
         local K=require(store:WaitForChild("Career")).server({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,
             profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
+            patrolSeen=function(p) if stars(p)>0 then Wanted.seen(p) end end,
             driving=function(p) return Atelier.hustle and Atelier.hustle.model(p) or profile[p] and type(profile[p].life)=="table" and profile[p].life.car or "kanzo" end,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
         Atelier.career=K
