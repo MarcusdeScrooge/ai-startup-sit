@@ -1,17 +1,16 @@
 {
   "queries": [
-    "Lamborghini Aventador SVJ",
-    "Lamborghini Aventador interior",
-    "Lamborghini Aventador LP700",
-    "Lamborghini Huracan interior",
-    "Lamborghini Huracan Performante",
-    "Lamborghini Huracan STO",
-    "Ferrari 458 Italia interior",
-    "Ferrari 488 GTB interior",
-    "Ferrari F8 Tributo",
-    "Italian supercar open doors",
-    "Italian supercar interior detailed"
+    "Rolex Submariner",
+    "Rolex GMT Master",
+    "Rolex Daytona",
+    "Richard Mille RM 011",
+    "Richard Mille RM055",
+    "Richard Mille watch",
+    "tonneau skeleton watch",
+    "tonneau chronograph rubber strap",
+    "luxury dive watch bracelet",
+    "panda chronograph steel bracelet"
   ],
-  "min": 10000,
-  "max": 300000
+  "min": 1000,
+  "max": 900000
 }
