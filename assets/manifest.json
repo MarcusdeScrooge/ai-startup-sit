@@ -1058,5 +1058,13 @@
   "models/fashion_watch_skeleton_world.glb": {
     "assetId": "116649906276521",
     "type": "Model"
+  },
+  "models/r63_sirocco_v3.glb": {
+    "assetId": "79008421776240",
+    "type": "Model"
+  },
+  "models/r63_velaro_v3.glb": {
+    "assetId": "130434408640101",
+    "type": "Model"
   }
 }
