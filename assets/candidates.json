@@ -1,150 +1,42 @@
 [
- {
-  "name": "w_rpg",
-  "uid": "99c0af8a1803490a86edc48cd3bfc700"
- },
- {
-  "name": "w_rpg2",
-  "uid": "5243ac034391491f9a47f797ea212afe"
- },
- {
-  "name": "w_pkm",
-  "uid": "626082c669c740efa06e03c63b7bc2d9"
- },
- {
-  "name": "w_pkm2",
-  "uid": "85ad17c62c1142ebb151c39900769f75"
- },
- {
-  "name": "w_python",
-  "uid": "3def6e3980e64dfa832f298004ce1b94"
- },
- {
-  "name": "w_python2",
-  "uid": "f55d451a8cd548878f6d8801a2c5b789"
- },
- {
-  "name": "w_deagle",
-  "uid": "cabde59f5cf24effaf80536e35d04e95"
- },
- {
-  "name": "w_deagle2",
-  "uid": "334462df58b942759122567fa0b81113"
- },
- {
-  "name": "w_awm",
-  "uid": "bacc05ad5c074c9daa3aa7ca02766a6c"
- },
- {
-  "name": "w_awm2",
-  "uid": "5e2f001d6e6245bcacf2b1e2de8892f4"
- },
- {
-  "name": "w_barrett",
-  "uid": "9c7027e5a64e40e9ae927adb0872b6d8"
- },
- {
-  "name": "w_f1",
-  "uid": "7f43e31f5f764738b79c5e8757ef153e"
- },
- {
-  "name": "w_m79",
-  "uid": "ea54d16860c14dffaede1e50a4f19a36"
- },
- {
-  "name": "w_m79b",
-  "uid": "48c3440acbbd43d5ad8d1a2f5e21f006"
- },
- {
-  "name": "w_mgl",
-  "uid": "f62f582eada147b8aeb3c08773379d29"
- },
- {
-  "name": "w_mgl2",
-  "uid": "01361ceb1af44bd0b3630f3ed9fd2f41"
- },
- {
-  "name": "a_muzz",
-  "uid": "07f62ec5ca604446848d1a0238b11f1d"
- },
- {
-  "name": "a_sil",
-  "uid": "e96a019757a6440390edfef888f0867e"
- },
- {
-  "name": "a_pbs",
-  "uid": "6c39d299859944de9b6b36512fdf4f30"
- },
- {
-  "name": "a_eotech",
-  "uid": "5c8f29d9895e48e183a085fefabf0e14"
- },
- {
-  "name": "a_acog",
-  "uid": "374bd6e3054b47cdbeb2eeb7817613d1"
- },
- {
-  "name": "a_acog6",
-  "uid": "d7c2a92ba3dc4b02abe03944fc7600d7"
- },
- {
-  "name": "a_pso",
-  "uid": "cf65efd0cf474d0bbbbf9c5903d3eb41"
- },
- {
-  "name": "a_mro",
-  "uid": "22bea7a9548d4afaace867c2799d073a"
- },
- {
-  "name": "a_dot",
-  "uid": "8bf2794c30d04fa0aed1e3df92cd8a9e"
- },
- {
-  "name": "a_dot2",
-  "uid": "0cf999d9363940c2b149dcd80c448554"
- },
- {
-  "name": "a_peq",
-  "uid": "522f6a04c34946dbb168022187645c1a"
- },
- {
-  "name": "a_light",
-  "uid": "208f42ab474b40f08453ee8df016a8e6"
- },
- {
-  "name": "a_grips",
-  "uid": "044c2b403fc341738b5af9f3b90fefc9"
- },
- {
-  "name": "a_angled",
-  "uid": "ff3ca2522ff04112ac7826e6b6a9ba0d"
- },
- {
-  "name": "a_pmag",
-  "uid": "ba2e473b9add4c3ebe6137c42005f8b5"
- },
- {
-  "name": "a_attach",
-  "uid": "40b82d9e8d294ceb902b904fde78f39d"
- },
- {
-  "name": "a_akmuz",
-  "uid": "e07c03e0cc7a427791190806538f04d3"
- },
- {
-  "name": "a_colli",
-  "uid": "288373d26dd84db2898920222ac3e430"
- },
- {
-  "name": "w_m4b",
-  "uid": "8cab1cbeb82c4396a154f9fc8771417b"
- },
- {
-  "name": "w_akm",
-  "uid": "8b6ce77441f8446786e0680d61d327db"
- },
- {
-  "name": "w_glock",
-  "uid": "aeb171380b2b490c80aa04b4ee1a9366"
- }
+  {
+    "name": "r62_f8_3dc_studio_ccby",
+    "uid": "2c6ff98e5f4f4c88952f69ef3bb99412",
+    "author": "3D Cars Studio (3DC_STUDIO)",
+    "title": "Ferrari F8",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://sketchfab.com/3d-models/ferrari-f8-2c6ff98e5f4f4c88952f69ef3bb99412",
+    "note": "Candidate inspection only; review provenance, branding, parts, interior before game use."
+  },
+  {
+    "name": "r62_huracan_sdc_ccby",
+    "uid": "2acdfee4bd2c46619a8e83ba08c60af9",
+    "author": "SDC PERFORMANCE (Lambo_SC04)",
+    "title": "Roger Dubuis Lamborghini Huracan Black by SDC",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://sketchfab.com/3d-models/roger-dubuis-lamborghini-huracan-black-by-sdc-2acdfee4bd2c46619a8e83ba08c60af9",
+    "note": "Author states modeled and textured in Blender; candidate inspection only, remove sponsor markings if appropriate."
+  },
+  {
+    "name": "r62_aventador_todarac_ccby",
+    "uid": "44fd5d7d9b6246c0953e57cd6fb60588",
+    "author": "todarac",
+    "title": "Lamborghini Aventador LP700-4 (untextured)",
+    "license": "CC BY",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://sketchfab.com/3d-models/lamborghini-aventador-lp700-4-untextured-44fd5d7d9b6246c0953e57cd6fb60588",
+    "note": "Author's student model; inspection only; no verified interior or texture quality."
+  },
+  {
+    "name": "r62_aventador_kevin_uriega_ccby",
+    "uid": "69e518e6125c40b08cb1942e9d4e9a61",
+    "author": "Kevin.Uriega",
+    "title": "Lamborghini Aventador Lp700-4",
+    "license": "CC BY",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://sketchfab.com/3d-models/lamborghini-aventador-lp700-4-69e518e6125c40b08cb1942e9d4e9a61",
+    "note": "School project, inspect geometry and attribution before use."
+  }
 ]
