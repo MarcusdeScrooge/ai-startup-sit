@@ -1,0 +1,88 @@
+{
+  "source": {
+    "author": "pistolgripmedia (https://sketchfab.com/pistolgripmedia)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/rolex-batgirl-6b75cd3a4c6d407cbb9202c5085ea326",
+    "title": "Rolex batgirl"
+  },
+  "source_sha256": "b080bef5d13502d972fea6a9659b20b86c6ed7d0f5c16228db5b9c2d2b0de833",
+  "source_watch_triangles": 110598,
+  "source_watch_primitives": 256,
+  "removed_signature": [
+    [
+      "Mercedes sector divider.002_240",
+      380
+    ],
+    [
+      "Mercedes sector divider.001_239",
+      380
+    ],
+    [
+      "Mercedes sector divider_238",
+      380
+    ]
+  ],
+  "clasp_shift_mm": -12.412780457415522,
+  "scale_studs_per_mm": 0.025,
+  "aperture_center_source_y_mm": -20.83139022870776,
+  "aperture_x": 1.4254534294640964,
+  "aperture_z": 0.8715694546699524,
+  "source_clasp": true,
+  "macro": {
+    "file": "fashion_watch_meridian.glb",
+    "sha256": "f06cde3a37e23b31eb5acc9959d211beaf5dbb584c4d0e726dd167cd5d2a793f",
+    "triangles": 22602,
+    "meshparts": {
+      "W_metal_01_centerlinks": 6720,
+      "W_metal_02_dark": 456,
+      "W_metal_03_polished": 2720,
+      "W_dial_04_markers": 800,
+      "W_metal_05_brushed": 7412,
+      "W_dial_06_handlume": 416,
+      "W_glass_01_d4f1ff": 560,
+      "W_dial_08_hands": 512,
+      "W_dial_09_date": 34,
+      "W_dial_10_accent": 96,
+      "W_dial_11_dial": 572,
+      "W_dial_12_bezel": 2304
+    },
+    "aperture": [
+      1.4254534294640964,
+      0.8715694546699524,
+      35,
+      35
+    ]
+  },
+  "world": {
+    "file": "fashion_watch_meridian_world.glb",
+    "sha256": "bca8fca12c37d7e90b5c5e90eded30d834be68af2c3bcb1df773c62a228a97f9",
+    "triangles": 15678,
+    "meshparts": {
+      "W_metal_01_centerlinks": 4944,
+      "W_metal_02_dark": 236,
+      "W_metal_03_polished": 1484,
+      "W_dial_04_markers": 488,
+      "W_metal_05_brushed": 4688,
+      "W_dial_06_handlume": 248,
+      "W_glass_01_d4f1ff": 320,
+      "W_dial_08_hands": 304,
+      "W_dial_09_date": 34,
+      "W_dial_10_accent": 56,
+      "W_dial_11_dial": 572,
+      "W_dial_12_bezel": 2304
+    },
+    "aperture": [
+      1.4256779915396287,
+      0.8715695142745972,
+      35,
+      35
+    ]
+  },
+  "articulated_source_links": 160,
+  "source_url": "https://sketchfab.com/3d-models/rolex-batgirl-6b75cd3a4c6d407cbb9202c5085ea326",
+  "source_method": "Official Sketchfab licensed asset download via NYD assets workflow; original GLB source metadata preserved; independent artist method not verified.",
+  "identity": "VORSAINE MERIDIAN 24 (distinct fictional dual-time sports watch)",
+  "modifications": "Excluded entire original packaging/guarantee card/cushion. Rigidly rotated existing 160 original link parts across 32 rows, moved real clasp, kept end links/case, removed 3 three-sector hour hand dividers, replaced original dial branding, recoloured bezel, dial, bracelet and hands, retained true source UVs/24h/date/indices, QEM per source component LOD. .2 REF marker only non-source shape.",
+  "rights": "Source mesh CC BY 4.0 author attribution. Original third-party watch brand/design rights are separate; fictional identity and differentiated finishing are not a guarantee of trademark/trade-dress clearance. No affiliation/endorsement claimed.",
+  "test": "verify_meridian.py PASS exact SHA/triangles/nodes/REF, 144/144 central radial intersections, 132/144 at +/-0.06, no wrist-axis obstruction; side gaps from separate bracelet links. Offline only; Roblox import/runtime not verified."
+}

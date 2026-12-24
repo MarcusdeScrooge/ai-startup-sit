@@ -521,6 +521,34 @@ local function put(T,name,cf,scale,o)
     end
     return true
 end
+-- R64: boutique seating uses this already-loaded, credited kit. No second InsertService request,
+-- no placeholder furniture; keep a strict per-piece mesh budget and one harmless collider.
+function Estate.boutiqueFurniture(parent,name,cf,maxSize)
+    if name~="armR" and name~="lounge" and name~="tableW" then return false end
+    local untilTime=os.clock()+55
+    while kit==nil and os.clock()<untilTime do task.wait(.25) end
+    local piece=kit and kit[name]
+    if not piece or #piece.parts<1 or #piece.parts>12 then return false end
+    local extent=piece.hi-piece.lo
+    if extent.X<.01 or extent.Y<.01 or extent.Z<.01 then return false end
+    local k=math.min(1,maxSize.X/extent.X,maxSize.Y/extent.Y,maxSize.Z/extent.Z)
+    if k<=0 then return false end
+    local model=Instance.new("Model") model.Name="BoutiqueFurniture_"..name
+    model:SetAttribute("LicensedFurniture",name) model:SetAttribute("MeshCount",#piece.parts)
+    for _,e in ipairs(piece.parts) do
+        local p=e.p:Clone()
+        p.Size=e.size*k p.CFrame=cf*C(e.cf.Position*k)*e.cf.Rotation
+        p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
+        p.Parent=model
+    end
+    local lo,hi=piece.lo*k,piece.hi*k
+    local size=hi-lo local h=math.min(size.Y,3.5)
+    local box=Instance.new("Part") box.Name="FurnitureCollision"
+    box.Size=V(size.X*.9,h,size.Z*.9)
+    box.CFrame=cf*C((lo.X+hi.X)/2,lo.Y+h/2,(lo.Z+hi.Z)/2)
+    box.Transparency=1 box.Anchored=true box.CanCollide=true box.CanTouch=false box.CastShadow=false box.Parent=model
+    model.Parent=parent return true
+end
 local function seat(T,cf) local s=T.part(cf,3.4,.3,3,0xFFFFFF,nil,{class="Seat",alpha=1,soft=true}) s.CanCollide=false return s end
 
 -- ===================================================================== flats

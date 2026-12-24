@@ -4,10 +4,10 @@ local B={}
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
--- Only the reviewed Marine replacement is in this queue; OLD rejected watch assets are never loaded.
--- Insert the two actual new model IDs and enable approval only after both are moderated.
-B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205}}
-B.WATCH_APPROVED={cavalier=true}
+-- Reviewed Marine and Meridian replacements only; OLD rejected watch assets are never loaded.
+-- Each new macro/world pair stays unavailable until both model IDs are moderated.
+B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178}}
+B.WATCH_APPROVED={cavalier=true,vertige=true}
 -- Stable item IDs retain any wardrobe state. The refused draft textures are not in the catalogue.
 -- Only this final five-piece capsule may be uploaded; no previous draft image IDs are accepted.
 B.TEXTURES={relic_jacket=128313699630863,relic_knit=132212882548797,relic_ivory=136615313636708,relic_jeans=140524182360922,relic_trouser=111795488327643}
@@ -15,7 +15,10 @@ B.TEXTURES={relic_jacket=128313699630863,relic_knit=132212882548797,relic_ivory=
 B.APPROVED={relic_jacket=true,relic_knit=true,relic_ivory=true,relic_jeans=true,relic_trouser=true}
 B.loadedTextures={}
 B.texturesPending=0
-B.WATCH={cavalier={asset="fashion_watch_marine",world="fashion_watch_marine_world",x=1.015398234889674,z=.9539634250910003}} -- reviewed Marine only
+B.WATCH={
+    cavalier={asset="fashion_watch_marine",world="fashion_watch_marine_world",x=1.015398234889674,z=.9539634250910003},
+    vertige={asset="fashion_watch_meridian",world="fashion_watch_meridian_world",x=1.4254534294640964,z=.8715694546699524},
+} -- stable historic IDs, only reviewed replacement sources
 B.ITEMS={
     {id="relic_knit",shop="relic",slot="shirt",title="ONYXRITE / Nocturne",desc="Чёрное худи, серебряные кресты и круглый медальон",price=4200},
     {id="relic_jacket",shop="relic",slot="shirt",title="ONYXRITE / Reliquary",desc="Кожаная куртка с серебряной фурнитурой и готической вышивкой",price=6200},
@@ -23,7 +26,7 @@ B.ITEMS={
     {id="relic_jeans",shop="relic",slot="pants",title="ONYXRITE / Cathedral Denim",desc="Графитовый деним с вышитыми крестами и контрастными швами",price=3500},
     {id="relic_trouser",shop="relic",slot="pants",title="ONYXRITE / Night Cargo",desc="Тёмные карго с медальонами и серебряными молниями",price=3900},
     {id="cavalier",shop="time",slot="watch",title="VORSAINE / Marine 01",desc="Стальной дайвер, глубокий циферблат и точная отделка браслета",price=18500},
-    {id="vertige",shop="time",slot="watch",title="VORSAINE / Calibre N.04",desc="Открытый механизм, спортивная архитектура",price=48500},
+    {id="vertige",shop="time",slot="watch",title="VORSAINE / Meridian 24",desc="Хронометр GMT с контрастным безелем и дополнительной стрелкой времени",price=34500},
 }
 B.byID={}
 for _,i in ipairs(B.ITEMS) do B.byID[i.id]=i end
@@ -221,70 +224,207 @@ function B.apply(pr,c,p,appearance)
     if p and p:GetAttribute("BoutiqueWatch")~=(watch or "") then p:SetAttribute("BoutiqueWatch",watch or "") end
 end
 
--- A small set of architecture pieces; neither merchandise nor mannequins are approximated with primitives.
-function B.front(G,parent,s,w,d,color)
-    local black=s.boutique=="relic"
-    local marble=black and 0x292A30 or 0xE2DFD7
-    local steel=black and 0xA9A7A1 or 0xB69B68
-    local dark=black and 0x101215 or 0x23302C
-    local function b(x,y,z,a,h,l,c,mat,alpha) return G.part(parent,s.frame*C(x,y,z),V(a,h,l),c,mat or M.Marble,nil,alpha) end
-    b(0,7.5,(d+35)/2,w,15,d-35,color)
-    for _,side in ipairs({-1,1}) do
-        b(side*(w+48)/4,7.5,17.5,(w-48)/2,15,35,color)
-        b(side*(w+48)/4,7.5,-.35,(w-48)/2,15,.8,marble)
-        b(side*23.5,7.5,-.55,1.3,15,1.5,steel,M.Metal)
-        b(side*14,5.65,-.08,19,10.6,.18,0xC9D8D6,M.Glass,.66)
-        b(side*14,.55,-.25,19,1,.65,marble)
-        b(side*5.2,5.5,-.42,.65,11,.75,steel,M.Metal)
-        b(side*14,10.95,-.35,18,.38,.9,steel,M.Metal)
-        b(side*23.2,6,-1.1,.12,9.3,.16,0xFFF0CA,M.Neon)
+-- R64: two bespoke architecture plans. Geometry is shared by the runtime and honest offline preview.
+-- All architectural dimensions are in the same site-local coordinates as the existing walk-in shell.
+-- No merchandise is drawn with architecture primitives: real avatars and reviewed watch meshes are placed separately.
+local function plan(emit)
+    local function b(name,x,y,z,w,h,d,col,mat,opt)
+        opt=opt or {}
+        emit({name=name,cf=C(x,y,z)*(opt.rot or C()),size=V(w,h,d),color=col,mat=mat or M.SmoothPlastic,
+            alpha=opt.alpha,solid=opt.solid==true,shadow=opt.shadow==true,reflect=opt.reflect or 0,
+            text=opt.text,textColor=opt.textColor,font=opt.font,light=opt.light})
     end
-    b(0,12.95,-.5,48,3.8,1.4,dark,M.Metal)
-    G.sign(b(0,13,-1.25,37,2.7,.16,dark,M.Metal),s.name,black and 0xE4E1D9 or 0xF5E0AC)
-    b(0,11.02,-1,48,.13,.8,steel,M.Metal)
-    b(0,14.95,-1,48,.13,.8,steel,M.Metal)
+    return b
+end
+local PALETTE={
+    relic={stone=0x25262D,stoneLight=0x383941,metal=0xB8B8BD,dark=0x121318,wood=0x272327,frame=0x202126,
+        floor=0x4C4D53,wall=0x35363E,ceil=0x34343C,cloth=0x25252D,ink=0xF0ECE3,warm=0xFFF1D5,light=0xFFF2DB},
+    time={stone=0xDDD8CD,stoneLight=0xF0EBE1,metal=0xB99B66,dark=0x2F2923,wood=0x654734,frame=0x41332B,
+        floor=0xE2DAD0,wall=0xD4C9B9,ceil=0xF0E7D7,cloth=0xC9BBA7,ink=0xF7E5BC,warm=0xFFEAC3,light=0xFFEBCB},
+}
+function B.frontPlan(s,w,d,color,emit)
+    local dark=s.boutique=="relic" local P=PALETTE[s.boutique]
+    local b=plan(emit)
+    -- Same solid shell and 48 x 35 walk-in volume. The central 9-stud entrance remains unobstructed.
+    b("ShellRear",0,7.5,(d+35)/2,w,15,d-35,color,M.Concrete,{shadow=true})
+    for _,q in ipairs({-1,1}) do
+        local t=q<0 and "L" or "R"
+        b("ShellSide_"..t,q*(w+48)/4,7.5,17.5,(w-48)/2,15,35,color,M.Concrete,{shadow=true})
+        b("StoneFacade_"..t,q*(w+48)/4,7.5,-.35,(w-48)/2,15,.8,P.stone,M.Marble,{shadow=true})
+        b("FacadePilaster_"..t,q*23.4,7.5,-.64,1.3,15,1.3,P.stoneLight,M.Marble,{shadow=true})
+        b("FacadeSilverVein_"..t,q*23.38,7.5,-1.34,.15,13.8,.15,P.metal,M.Metal,{reflect=.17})
+        b("FacadeWindow_"..t,q*14,5.55,-.08,19,10.6,.18,0xC8D1D1,M.Glass,{alpha=.63,reflect=.12})
+        b("FacadeSill_"..t,q*14,.58,-.32,19,1.12,.84,P.stone,M.Marble,{shadow=true})
+        b("FacadeSillLip_"..t,q*14,1.13,-.48,19.1,.12,.98,P.metal,M.Metal,{reflect=.16})
+        b("FacadeWindowPostInner_"..t,q*5.15,5.72,-.44,.50,11.1,.8,P.metal,M.Metal,{reflect=.18})
+        b("FacadeWindowPostOuter_"..t,q*22.65,5.7,-.44,.48,11,.8,P.frame,M.Metal)
+        b("FacadeHeader_"..t,q*14,10.72,-.4,18.5,.44,.8,P.frame,M.Metal)
+        b("FacadeHeaderEdge_"..t,q*14,10.5,-.84,18.6,.09,.13,P.metal,M.Metal)
+        -- Slim asymmetrical mullions leave the real merchandise unobstructed in each window.
+        b("WindowMullion_"..t,q*19.85,5.63,-.23,.20,9.3,.24,P.metal,M.Metal,{reflect=.12})
+        b("FacadeFinial_"..t,q*5.0,9.75,-1.03,.22,1.8,.18,P.warm,M.Neon)
+        b("FacadeFinialOuter_"..t,q*22.95,6,-1.18,.11,8.5,.14,P.warm,M.Neon)
+        -- Incised side-panel trim, not a copied proprietary relief.
+        local sideX=q*(w+48)/4
+        local width=(w-48)/2
+        if width>8 then
+            b("StonePanelRailLow_"..t,sideX,2.1,-.81,width-3,.12,.17,P.metal,M.Metal,{reflect=.1})
+            b("StonePanelRailHigh_"..t,sideX,12.85,-.81,width-3,.12,.17,P.metal,M.Metal,{reflect=.1})
+            b("StonePanelInset_"..t,sideX,7.48,-.80,width-4,9.8,.11,P.frame,dark and M.Slate or M.Marble)
+            for _,r in ipairs({-1,1}) do b("StonePanelEdge_"..t..r,sideX+r*(width-5)/2,7.48,-.9,.12,9.9,.13,P.metal,M.Metal) end
+        end
+    end
+    b("BrandFascia",0,13,-.52,48,3.8,1.45,P.dark,M.Metal,{shadow=true})
+    b("BrandFasciaInset",0,13,-1.28,37,2.42,.16,P.dark,M.Metal,{text=s.name,textColor=P.ink,font=dark and Enum.Font.Garamond or Enum.Font.GothamMedium})
+    b("BrandUpperRail",0,14.85,-1.34,48,.15,.25,P.metal,M.Metal,{reflect=.17})
+    b("BrandLowerRail",0,11.2,-1.36,48,.15,.25,P.metal,M.Metal,{reflect=.17})
+    if dark then
+        -- Original pointed architectural entry: two restrained lancet profiles, clear passage beneath.
+        for _,q in ipairs({-1,1}) do
+            local x1,y1=q*4.85,9.65 local x2,y2=0,11.15
+            local dx,dy=x2-x1,y2-y1
+            local rot=A(0,0,math.atan2(dy,dx))
+            b("LancetShoulder"..q,(x1+x2)/2,(y1+y2)/2,-1.02,math.sqrt(dx*dx+dy*dy),.43,.55,P.frame,M.Slate,{rot=rot,shadow=true})
+            b("LancetInlay"..q,(x1+x2)/2,(y1+y2)/2,-1.34,math.sqrt(dx*dx+dy*dy),.08,.12,P.metal,M.Metal,{rot=rot,reflect=.2})
+            b("LancetJamb"..q,q*4.95,4.76,-.8,.32,9.4,.72,P.frame,M.Slate,{shadow=true})
+            b("LancetJambFillet"..q,q*4.90,4.77,-1.18,.08,9.2,.12,P.metal,M.Metal)
+        end
+    else
+        -- Watch salon: restrained linear brushed-bronze portal, no decorative cross.
+        b("SalonEntryHead",0,10.72,-.77,9.8,.28,.8,P.metal,M.Metal,{reflect=.17})
+        b("SalonEntryLight",0,10.51,-.98,9.3,.10,.14,P.warm,M.Neon)
+    end
+end
+function B.front(G,parent,s,w,d,color)
+    B.frontPlan(s,w,d,color,function(q)
+        local p=G.part(parent,s.frame*q.cf,q.size,q.color,q.mat,nil,q.alpha,q.reflect)
+        p.Name=q.name p.CastShadow=q.shadow
+        if q.text then
+            local label=G.sign(p,q.text,q.textColor,nil,950)
+            label.Font=q.font label.Parent.MaxDistance=420 label.Parent.LightInfluence=.24
+        end
+    end)
+end
+
+B.WATCH_PLACES={
+    -- Stable item IDs; actual GLB vertex bounds after runtime scaling/tilt set the heights
+    -- (rest on pad at y3.51/4.36 and clear the inner glass lids at y5.425/6.28).
+    cavalier={{x=14,y=4.060,z=4.7,tilt=.32,aperture=1.32},{x=17,y=4.800,z=18,tilt=.30,aperture=1.08}},
+    vertige={{x=-14,y=4.115,z=4.7,tilt=.32,aperture=1.32},{x=17,y=4.846,z=22,tilt=.30,aperture=1.08}},
+}
+function B.roomPlan(site,emit)
+    local noir=site.boutique=="relic" local P=PALETTE[site.boutique]
+    local b=plan(emit)
+    b("BoutiqueFloor",0,.1,17.5,47.8,.24,35,P.floor,M.Marble,{solid=true,shadow=true,reflect=.10})
+    b("BoutiqueCeiling",0,14.7,17.5,47.9,.55,35,P.ceil,M.SmoothPlastic,{shadow=true})
+    b("BoutiqueBackWall",0,7.5,34.6,47.8,15,.65,P.wood,noir and M.Wood or M.Wood,{shadow=true})
+    for _,q in ipairs({-1,1}) do
+        local s=q<0 and "L" or "R"
+        b("BoutiqueSideWall_"..s,q*23.6,7.5,17.5,.6,15,35,P.wall,noir and M.Slate or M.Marble,{shadow=true})
+        -- Actual server physical glazing exactly matches the client storefront, while the central entrance stays open.
+        b("WindowCollision_"..s,q*14,5.4,0,19,10.8,.22,P.wall,M.Glass,{alpha=1,solid=true})
+        b("Skirting_"..s,q*23.08,.49,17.5,.32,.50,34.3,P.metal,M.Metal)
+        b("Cornice_"..s,q*23.02,14.04,17.5,.38,.20,34.3,P.metal,M.Metal)
+        -- Four real inset architectural bays per wall, with a warm ceiling wash (emissive, not extra lights).
+        for k=1,4 do
+            local z=4.8+(k-1)*8.25
+            b("WalnutWallBay_"..s..k,q*23.16,7.4,z,.15,12.2,7.85,P.wood,M.Wood)
+            b("WallBayTrim_"..s..k,q*23.06,7.4,z-4.04,.18,12.4,.12,P.metal,M.Metal,{reflect=.12})
+        end
+        b("WallBayTrimEnd_"..s,q*23.06,7.4,33.6,.18,12.4,.12,P.metal,M.Metal)
+        b("CoveWarmBand_"..s,q*22.9,13.77,17.5,.12,.10,32,P.warm,M.Neon)
+        -- Well-lit real window plinths, with a stone cap and subtle luminous toe reveal.
+        b("WindowPlinth_"..s,q*14,1.55,4.7,11,3.1,5,P.dark,M.Marble,{solid=true,shadow=true,reflect=.07})
+        b("WindowPlinthCap_"..s,q*14,3.18,4.7,11.2,.16,5.2,P.stoneLight,M.Marble,{reflect=.12})
+        b("WindowPlinthMetalLip_"..s,q*14,3.27,4.7,11.25,.04,5.24,P.metal,M.Metal,{reflect=.16})
+        b("WindowPlinthToe_"..s,q*14,.36,2.17,10.7,.11,.08,P.warm,M.Neon)
+    end
+    -- A framed carpeted side lounge, with real licensed furniture supplied by Estate after its existing kit loads.
+    b("LoungeRug",-16.6,.245,20.2,10.8,.045,12.4,P.cloth,M.Carpet)
+    for _,q in ipairs({-1,1}) do
+        b("LoungeRugInsetX"..q,-16.6+q*5.1,.274,20.2,.08,.025,11.8,P.metal,M.Metal)
+        b("LoungeRugInsetZ"..q,-16.6,.274,20.2+q*5.9,10.25,.025,.08,P.metal,M.Metal)
+    end
+    -- The right side gallery supports the third real mannequin or actual reviewed timepiece display-copies.
+    b("GalleryPlinth",17,1.95,20,8,3.9,11,P.dark,noir and M.Slate or M.Wood,{solid=true,shadow=true})
+    b("GalleryCap",17,4.02,20,8.2,.17,11.2,P.stoneLight,M.Marble,{reflect=.09})
+    b("GalleryMetalLip",17,4.12,20,8.25,.04,11.25,P.metal,M.Metal,{reflect=.18})
+    b("GalleryToe",12.94,.37,20,.08,.095,10.6,P.warm,M.Neon)
+    if noir then
+        -- Architectural silver trim squares behind the third ivory outfit; no dummy clothing racks.
+        b("GalleryInset",22.87,8.8,20,.14,9.1,12.4,P.frame,M.Slate)
+        for _,q in ipairs({-1,1}) do b("GalleryInsetRail"..q,22.72,8.8,20+q*6.2,.12,9.2,.14,P.metal,M.Metal,{reflect=.2}) end
+        b("GalleryInsetUpper",22.72,13.38,20,.14,.12,12.5,P.metal,M.Metal)
+        b("GalleryInsetLight",22.59,13.24,20,.12,.10,11.8,P.warm,M.Neon)
+    else
+        -- Real glass display cases, never false rendered merchandise.
+        local function case(name,x,y,z,w,h,d)
+            b(name.."Front",x,y,z-d/2,w,h,.10,0xD4E1E4,M.Glass,{alpha=.77,solid=true,reflect=.14})
+            b(name.."Rear",x,y,z+d/2,w,h,.10,0xD4E1E4,M.Glass,{alpha=.77,solid=true,reflect=.14})
+            for _,q in ipairs({-1,1}) do
+                b(name.."Side"..q,x+q*w/2,y,z,.10,h,d,0xD4E1E4,M.Glass,{alpha=.77,solid=true,reflect=.14})
+            end
+            b(name.."Lid",x,y+h/2,z,w,.10,d,0xD4E1E4,M.Glass,{alpha=.84,solid=true,reflect=.12})
+            for _,q in ipairs({-1,1}) do
+                for _,r in ipairs({-1,1}) do b(name.."Corner"..q..r,x+q*w/2,y,z+r*d/2,.095,h,.095,P.metal,M.Metal,{reflect=.20}) end
+            end
+        end
+        -- Both glass windows remain empty until their reviewed actual products are available.
+        -- A single glazed interior gallery contains two separate real low-detail display pads.
+        case("MarineWindowCase",14,4.35,4.7,7.2,2.25,4.65)
+        case("MeridianWindowCase",-14,4.35,4.7,7.2,2.25,4.65)
+        case("TimeGalleryCase",17,5.23,20,7.5,2.2,8.4)
+        for _,q in ipairs({-1,1}) do
+            b("TimeWindowPedestal"..q,q*14,3.41,4.7,4.2,.20,3.0,P.wood,M.Wood)
+            b("TimeGalleryPedestal"..q,17,4.25,20+q*2,4.5,.22,3.2,P.wood,M.Wood)
+        end
+    end
+    -- Subtle marble runway inlay: two narrow polished lines, not a pathfinding/physical obstacle.
+    for _,q in ipairs({-1,1}) do
+        b("RunwayInlay"..q,q*8.6,.235,17.0,.085,.025,30.5,P.metal,M.Metal,{reflect=.12})
+    end
+    -- Feature wall, a crisp independent wordmark, and an illuminated counter below.
+    b("BackFeature",0,9.3,33.95,28,8.8,.35,P.dark,noir and M.Wood or M.Wood)
+    for _,q in ipairs({-1,1}) do
+        b("BackFeatureFrame"..q,q*14,9.3,33.69,.13,8.9,.14,P.metal,M.Metal,{reflect=.15})
+        b("BackFeaturePilaster"..q,q*18.6,8.8,33.82,2.2,11.2,.52,P.stone,M.Marble)
+        b("BackFeatureLight"..q,q*17.27,8.7,33.38,.10,9.5,.12,P.warm,M.Neon)
+    end
+    b("BackFeatureRailHigh",0,13.74,33.72,28,.12,.14,P.metal,M.Metal)
+    b("BackFeatureRailLow",0,4.9,33.72,28,.12,.14,P.metal,M.Metal)
+    b("BrandInside",0,10.52,33.71,23,2.4,.12,P.dark,M.Wood,{text=site.name,textColor=P.ink,font=noir and Enum.Font.Garamond or Enum.Font.GothamMedium})
+    b("BrandSubtitle",0,8.8,33.69,23,.72,.10,P.dark,M.Wood,{text=noir and "NOCTURNE  /  ATELIER" or "TIMEPIECES  /  MANHATTAN",textColor=P.metal,font=Enum.Font.GothamMedium})
+    b("CounterBody",0,2.45,27.5,11,4.8,3.6,P.dark,noir and M.Wood or M.Wood,{solid=true,shadow=true})
+    b("CounterFrontInset",0,2.68,25.66,9.9,3.75,.15,P.stone,M.Marble)
+    b("CounterFrontRail",0,4.61,25.53,10.15,.095,.15,P.metal,M.Metal,{reflect=.16})
+    b("CounterToeLight",0,.33,25.51,10.3,.115,.07,P.warm,M.Neon)
+    b("BoutiqueCounterTop",0,4.95,27.5,11.2,.22,3.8,P.stoneLight,M.Marble,{reflect=.12})
+    -- The only two actual light objects per boutique; both shadowless. The other bands are emissive trim.
+    for _,q in ipairs({-1,1}) do
+        b("CeilingLightRail"..q,q*10.2,14.36,16.9,.28,.10,27.5,P.warm,M.Neon)
+        b("BoutiqueLamp"..q,q*10.2,13.35,16.9,.32,.18,.32,P.warm,M.Neon,{light={color=P.light,range=25,brightness=noir and 1.65 or 1.45}})
+    end
 end
 local function interior(site,parent)
-    local noir=site.boutique=="relic" local wall=noir and 0x29282D or 0xD6CEC1
-    local floor=noir and 0x454349 or 0xE0D9C9 local brass=noir and 0xBFC0BE or 0xB39768
-    local dark=noir and 0x131318 or 0x4B3124
     local model=Instance.new("Model") model.Name="Boutique_"..site.boutique model.Parent=parent
-    local function b(x,y,z,w,h,d,col,mat,alpha,solid)
-        local p=Instance.new("Part") p.Size=V(w,h,d) p.CFrame=site.frame*C(x,y,z)
-        p.Color=rgb(col) p.Material=mat or M.SmoothPlastic p.Anchored=true p.CanTouch=false
-        p.CanCollide=solid==true p.CanQuery=p.CanCollide p.Transparency=alpha or 0
-        p.CastShadow=not (alpha or mat==M.Neon) p.TopSurface=Enum.SurfaceType.Smooth p.Parent=model return p
-    end
-    b(0,.1,17.5,47.8,.24,35,floor,M.Marble,nil,true)
-    b(0,14.7,17.5,47.9,.55,35,wall)
-    b(0,7.5,34.6,47.8,15,.65,dark,noir and M.Slate or M.Wood)
-    for _,sgn in ipairs({-1,1}) do
-        b(sgn*23.6,7.5,17.5,.6,15,35,wall,M.Marble)
-        b(sgn*14,5.4,0,19,10.8,.22,wall,M.Glass,1,true) -- physical glazing, geometry on the city client
-        for k=1,5 do b(sgn*23.22,7.5,k*6,.15,13,.32,brass,M.Metal) end
-        b(sgn*17,13.8,17.5,.17,.1,30,0xFFEAC3,M.Neon)
-        b(sgn*23.1,.4,17.5,.4,.6,34,brass,M.Metal)
-        b(sgn*23,14.05,17,.4,.18,33,brass,M.Metal)
-        -- window plinths and display galleries; figures/products appear only with actual assets.
-        b(sgn*14,1.6,4.7,11,3.1,5,dark,M.Marble,nil,true)
-        b(sgn*14,3.2,4.7,11.2,.15,5.2,brass,M.Metal)
-        b(sgn*17,2,20,8,3.8,11,dark,noir and M.Slate or M.Wood,nil,true)
-        b(sgn*17,4,20,8.2,.18,11.2,brass,M.Metal)
-        if not noir then
-            b(sgn*17,5.05,14.5,8,2,.14,0xB1D0D3,M.Glass,.7,true)
-            b(sgn*17,5.05,25.5,8,2,.14,0xB1D0D3,M.Glass,.7,true)
-            for _,side in ipairs({-1,1}) do b(sgn*17+side*4,5.05,20,.14,2,11,0xB1D0D3,M.Glass,.7,true) end
-            b(sgn*17,6.1,20,8,.12,11,0xB1D0D3,M.Glass,.7,true)
+    local counter
+    B.roomPlan(site,function(q)
+        local p=Instance.new("Part") p.Name=q.name p.Size=q.size p.CFrame=site.frame*q.cf
+        p.Color=rgb(q.color) p.Material=q.mat p.Anchored=true p.CanTouch=false
+        p.CanCollide=q.solid p.CanQuery=q.solid p.Transparency=q.alpha or 0
+        p.CastShadow=q.shadow p.Reflectance=q.reflect p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+        p:SetAttribute("BoutiqueArchitecture",true) p.Parent=model
+        if q.text then
+            local sg=Instance.new("SurfaceGui") sg.Face=Enum.NormalId.Front sg.LightInfluence=.24 sg.MaxDistance=80 sg.Parent=p
+            local text=Instance.new("TextLabel") text.BackgroundTransparency=1 text.Size=UDim2.fromScale(1,1)
+            text.Font=q.font text.TextColor3=rgb(q.textColor) text.TextScaled=true text.Text=q.text text.Parent=sg
         end
-        local light=Instance.new("PointLight") light.Color=rgb(0xFFF1DA) light.Brightness=1.2 light.Range=24 light.Shadows=false
-        light.Parent=b(sgn*10,13,16,.3,.2,.3,0xFFE8B4,M.Neon)
-    end
-    for _,x in ipairs({-9,9}) do b(x,.24,17.5,.12,.02,35,brass,M.Metal) end
-    local sign=b(0,10.3,33.9,27,3,.18,dark)
-    local sg=Instance.new("SurfaceGui") sg.Face=Enum.NormalId.Front sg.LightInfluence=.25 sg.MaxDistance=80 sg.Parent=sign
-    local label=Instance.new("TextLabel") label.BackgroundTransparency=1 label.Size=UDim2.fromScale(1,1) label.Font=Enum.Font.GothamMedium label.TextColor3=rgb(0xE7D7B5) label.TextScaled=true label.Text=site.name label.Parent=sg
-    b(0,2.45,27.5,11,4.8,3.6,dark,M.Wood,nil,true)
-    local counter=b(0,4.95,27.5,11.2,.22,3.8,brass,M.Metal)
+        if q.light then
+            local l=Instance.new("PointLight") l.Color=rgb(q.light.color) l.Brightness=q.light.brightness l.Range=q.light.range l.Shadows=false l.Parent=p
+        end
+        if q.name=="BoutiqueCounterTop" then counter=p end
+    end)
+    assert(counter,"boutique counter geometry missing")
     local pr=Instance.new("ProximityPrompt") pr.Name="BoutiqueCounter" pr.ActionText="Открыть каталог" pr.ObjectText=site.name pr.MaxActivationDistance=10 pr.RequiresLineOfSight=false pr.HoldDuration=.2 pr.Style=Enum.ProximityPromptStyle.Custom pr.Parent=counter
     return model,pr
 end
@@ -353,6 +493,13 @@ function B.server(ctx)
     end
     for _,site in ipairs(ctx.R.boutiques) do
         local model,prompt=interior(site,folder)
+        -- Wait for the existing apartment furniture kit rather than download another copy.
+        task.spawn(function()
+            local Estate=require(ctx.store:WaitForChild("Estate"))
+            local chair=site.boutique=="relic" and "armR" or "lounge"
+            for _,z in ipairs({17.5,23.5}) do Estate.boutiqueFurniture(model,chair,site.frame*C(-18,.23,z)*A(0,-math.pi/2,0),V(4,4.5,4)) end
+            Estate.boutiqueFurniture(model,"tableW",site.frame*C(-14.65,.23,20.5),V(2.7,2.1,3.4))
+        end)
         prompt.Triggered:Connect(function(p) if allowed(p,site) then asked[p]=nil catalogAt[p]=nil open:FireClient(p,site.boutique) end end)
         task.spawn(function()
             local s=shelf() local t=os.clock()
@@ -363,8 +510,9 @@ function B.server(ctx)
             for k,item in ipairs(B.ITEMS) do
                 if item.shop==site.boutique and B.available(item) then
                     if item.slot=="watch" then
-                        local sign=k%2==1 and -1 or 1
-                        B.watch(model,item.id,site.frame*C(sign*17,4.9,20)*A(-math.pi*.37,0,0),1.1,1.1,nil,true)
+                        for _,at in ipairs(B.WATCH_PLACES[item.id] or {}) do
+                            B.watch(model,item.id,site.frame*C(at.x,at.y,at.z)*A(at.tilt,0,0),at.aperture,at.aperture,nil,true)
+                        end
                     elseif item.slot=="shirt" then
                         -- Roblox's own avatar rig, never a homemade fashion dummy.
                         local desc=Instance.new("HumanoidDescription")
@@ -375,7 +523,7 @@ function B.server(ctx)
                             local look=B.LOOKS[item.id]
                             local pants=look and B.byID[look.pants]
                             if pants and pants.slot=="pants" and B.available(pants) then textile(rig,"pants",pants.id) end
-                            for _,p in ipairs(rig:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Color=rgb(0xB4B1AD) end end
+                            for _,p in ipairs(rig:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Color=rgb(0xB4B1AD) end end
                             local human=rig:FindFirstChildOfClass("Humanoid") if human then human.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None end
                             if look then
                                 rig.Name="Lookbook_"..item.id
@@ -537,6 +685,10 @@ function B.client(ctx)
         end)
     end)
     ctx.input.InputBegan:Connect(function(key,processed) if not processed and gui and key.KeyCode==Enum.KeyCode.Escape then close() end end)
-    ctx.G.boutique={close=close}
+    ctx.G.boutique={close=close,select=function(id)
+        -- Local catalogue navigation only; no ownership, price or server state is changed.
+        if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k notice="" draw() return true end end end
+        return false
+    end}
 end
 return B

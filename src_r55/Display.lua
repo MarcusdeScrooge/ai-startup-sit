@@ -268,7 +268,7 @@ function UI.create(G,player,input,R,palette,action)
             "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129",
             "",
             "ОДЕЖДА И ЧАСЫ",
-            "Víctor Hernández (CC BY 4.0) и ambientCG (CC0). Детали оптимизированы для игры; отдельная лицензия брендов не заявлена.",
+            "Víctor Hernández и pistolgripmedia (CC BY 4.0), ambientCG (CC0). Детали оптимизированы для игры; отдельная лицензия брендов не заявлена.",
             "",
             "ЗВУКИ",
             "BigSoundBank (CC0), библиотека звуков Roblox",

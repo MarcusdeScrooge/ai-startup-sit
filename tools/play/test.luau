@@ -1729,6 +1729,72 @@ do
   local function finger(x,y,processed) local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown} Input.TouchStarted:Fire(o,processed==true) return o end
   local function slide(o,x,y) o.Position=Vector3.new(x,y,0) o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o) end
   local function up(o,silent) o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o) Input.InputEnded:Fire(o) end end
+  guard("boutiquebeauty",function()
+    local B=module("Boutique") local NY=module("Midtown")
+    local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
+    for _,site in ipairs(R.boutiques) do
+      local x,z,angle,w,d=table.unpack(NY.patrolLots[site.lot])
+      local front=0 B.frontPlan(site,w,d,0x777777,function(q)
+        front+=1
+        -- Nothing in the visible facade closes the central door below lintel height.
+        local p=q.cf.Position local sz=q.size
+        if p.Z<1 and p.Z>-2 and p.Y<9 and sz.Y>1 then assert(math.abs(p.X)-sz.X/2>=4.2,"facade entrance blocked by "..q.name) end
+      end)
+      assert(front<=65,"facade client part budget exceeded "..site.boutique.." "..front)
+      local model=folder:FindFirstChild("Boutique_"..site.boutique) assert(model,"missing room")
+      local count,lights,shadows=0,0,0
+      for _,p in ipairs(model:GetDescendants()) do
+        if p:IsA("BasePart") and p:GetAttribute("BoutiqueArchitecture") then
+          count+=1 if p.CastShadow then shadows+=1 end
+          assert(p.Anchored and not p.CanTouch,"unsafe decoration "..p.Name)
+        elseif p:IsA("Light") then lights+=1 assert(not p.Shadows,"boutique dynamic shadow budget") end
+      end
+      assert(count<=115 and lights==2 and shadows<=12,"room architecture/light budget "..site.boutique.." "..count.."/"..lights.."/"..shadows)
+      local counter=model:FindFirstChild("BoutiqueCounterTop") local prompt=counter and counter:FindFirstChild("BoutiqueCounter")
+      assert(prompt and prompt.MaxActivationDistance==10 and (counter.Position-(site.frame*CFrame.new(0,4.95,27.5)).Position).Magnitude<.02,"checkout moved")
+      for _,q in ipairs({"L","R"}) do local glass=model:FindFirstChild("WindowCollision_"..q) assert(glass and glass.CanCollide,"front glass not physical") end
+      local floor=model:FindFirstChild("BoutiqueFloor") assert(floor and floor.CanCollide,"shop floor not physical")
+      -- Test a full pedestrian body swept from the street into the checkout approach, including real server wall covers.
+      local params=OverlapParams.new() params.FilterType=Enum.RaycastFilterType.Exclude
+      params.FilterDescendantsInstances={player.Character} params.RespectCanCollide=true
+      for _,x in ipairs({-2,0,2}) do for _,z in ipairs({-5,-2,1,4,8,12,16,20,23}) do
+        local hits=workspace:GetPartBoundsInBox(site.frame*CFrame.new(x,3.4,z),Vector3.new(2.4,5.1,2.4),params)
+        for _,p in ipairs(hits) do
+          -- Exclude a living pedestrian temporarily crossing; structural boutique/facade/covers must be clear.
+          if p:IsDescendantOf(model) or p.Name=="PatrolCover" then assert(not p.CanCollide,"blocked walking route "..site.boutique.." "..p.Name.." at "..z) end
+        end
+      end end
+      local t=os.clock() local n=0
+      repeat
+        n=0 for _,obj in ipairs(model:GetChildren()) do if obj:GetAttribute("LicensedFurniture") then n+=1 end end
+        if n>=3 then break end task.wait(.35)
+      until os.clock()-t>55
+      assert(n==3,"existing licensed furniture group incomplete "..site.boutique)
+      local furnitureN=0 for _,obj in ipairs(model:GetChildren()) do if obj:GetAttribute("LicensedFurniture") then
+        local parts=0 for _,q in ipairs(obj:GetDescendants()) do if q:IsA("MeshPart") then parts+=1 assert(not q.CastShadow and not q.CanCollide,"furniture mesh collision/shadow") end end
+        assert(parts>0 and parts<=12 and parts==obj:GetAttribute("MeshCount"),"actual furniture mesh budget")
+        furnitureN+=parts
+      end end
+      assert(furnitureN<=36,"total furniture mesh budget")
+      -- Each approved item reuses only its reviewed low-detail actual mesh; no fake products.
+      if site.boutique=="time" then for _,id in ipairs({"cavalier","vertige"}) do
+        if B.WATCH_APPROVED and B.WATCH_APPROVED[id] then
+          local actual=B.watchData(id,true) assert(actual,"approved world display source missing "..id)
+          local ids={} for _,q in ipairs(actual) do ids[q.src.MeshId]=true end
+          local displays=0
+          for _,m in ipairs(model:GetChildren()) do if m:GetAttribute("BoutiqueItem")==id then
+            displays+=1 local meshes=0
+            for _,q in ipairs(m:GetDescendants()) do if q:IsA("MeshPart") then meshes+=1 assert(ids[q.MeshId] and not q.CastShadow and not q.CanCollide,"fake/heavy display product "..id) end end
+            assert(meshes==#actual,"incomplete actual watch display")
+          end end
+          assert(displays==2,"actual front/interior gallery displays "..id)
+        else
+          for _,m in ipairs(model:GetChildren()) do assert(m:GetAttribute("BoutiqueItem")~=id,"unapproved watch placed in display") end
+        end
+      end end
+      report("boutiquebeauty",site.boutique,"facade",front,"room",count,"shadows",shadows,"lights",lights,"furniture meshes",furnitureN,"clear aisle and checkout")
+    end
+  end)
   guard("boutiquepending",function()
     local B=module("Boutique")
     local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
@@ -1753,17 +1819,25 @@ do
     for _,name in ipairs({"fashion_watch_classic","fashion_watch_skeleton","fashion_watch_skeleton_world"}) do
       assert(not (assets and assets:FindFirstChild(name)),"rejected watch source still in runtime shelf")
     end
-    assert(not B.WATCH.vertige and not B.WATCH_APPROVED.vertige,"rejected second watch metadata still enabled")
-    if not B.WATCH_APPROVED.cavalier then
-      for _,a in ipairs(B.ASSETS) do assert(a[2]==0,"unapproved watch model queued") end
-      -- Historic ownership must not expose either old label while the Marine pair is unapproved.
-      local state=B.state(pr) local wasOwned,wasVertige,wasWatch=state.owned.cavalier,state.owned.vertige,state.equipped.watch
-      state.owned.cavalier=true state.owned.vertige=true state.equipped.watch="vertige"
-      assert(B.equipped(pr,"watch")==nil,"rejected watch still available")
-      pending(R.boutiques[2],"time","vertige")
-      state=B.state(pr) state.owned.cavalier=wasOwned state.owned.vertige=wasVertige state.equipped.watch=wasWatch
-      assert(not player.Character:FindFirstChild("NYDWristwatch") and (player:GetAttribute("BoutiqueWatch") or "")=="","unapproved watch cosmetic still worn")
-    else report("boutiquepending","Marine approved; rejected second watch remains withheld") end
+    if not B.WATCH_APPROVED.vertige then
+      for _,a in ipairs(B.ASSETS) do if a[1]:find("meridian",1,true) then assert(a[2]==0,"unapproved Meridian model queued") end end
+      -- Historic ownership of the refused draft must not display or sell an unapproved replacement.
+      local state=B.state(pr) local wasVertige,wasWatch=state.owned.vertige,state.equipped.watch
+      state.owned.vertige=true state.equipped.watch="vertige"
+      assert(B.equipped(pr,"watch")==nil,"unapproved watch still available")
+      if not B.WATCH_APPROVED.cavalier then pending(R.boutiques[2],"time","vertige")
+      else
+        local site=R.boutiques[2] local ch=onFoot((site.frame*CFrame.new(0,3.8,23)).Position)
+        player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0) task.wait(.35)
+        local data=f(me,"catalog","time")
+        assert(type(data)=="table" and #data.items==1 and data.items[1].id=="cavalier" and data.moreSoon,"pending Meridian advertised")
+        assert(f(me,"buy","time","vertige")=="unavailable" and pr.cash==cash,"unapproved Meridian sold") task.wait(.25)
+        assert(f(me,"equip","time","vertige")=="unavailable" and pr.cash==cash,"unapproved owned Meridian equipped")
+        player:SetAttribute("OnFoot",false) frames(3)
+        report("boutiquepending","Marine available; pending Meridian invisible and cannot be sold")
+      end
+      state=B.state(pr) state.owned.vertige=wasVertige state.equipped.watch=wasWatch
+    else report("boutiquepending","both reviewed replacements approved; rejected draft sources absent") end
     local pendingClothes=true
     for _,i in ipairs(B.ITEMS) do if i.slot~="watch" and B.APPROVED[i.id] then pendingClothes=false break end end
     if pendingClothes then pending(R.boutiques[1],"relic","relic_jacket")
@@ -1906,81 +1980,88 @@ do
   guard("boutiquewatches",function()
     local B=module("Boutique")
     if not B.WATCH.cavalier or not B.WATCH_APPROVED.cavalier then report("boutiquewatches","WITHHELD: reviewed Marine pair not yet approved; not tested") return end
-    assert(not B.WATCH.vertige and not B.WATCH_APPROVED.vertige and #B.ASSETS==2,"watch catalogue must expose Marine only")
+    assert(#B.ASSETS==4 and B.WATCH.vertige,"expected two reviewed replacement pairs")
     assert(B.byID.cavalier.price==18500 and B.byID.cavalier.title=="VORSAINE / Marine 01","Marine price/name wrong")
+    assert(B.byID.vertige.price==34500 and B.byID.vertige.title=="VORSAINE / Meridian 24","Meridian price/name wrong")
+    local ids={"cavalier"} if B.WATCH_APPROVED.vertige then ids[#ids+1]="vertige" end
     local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
     local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
     local time=R.boutiques[2]
     local function pos(s) return (s.frame*CFrame.new(0,3.8,23)).Position end
     local f=invokes.BoutiqueNet assert(f,"remote not bridged") pr.cash=100000
-    local state=B.state(pr) state.owned.cavalier=nil
-    -- Simulate historic ownership of the old draft without granting it through any client request.
-    state.owned.vertige=true state.equipped.watch="vertige"
-    assert(B.equipped(pr,"watch")==nil,"legacy rejected watch visible")
+    local state=B.state(pr) state.owned.cavalier=nil state.owned.vertige=nil state.equipped.watch=nil
+    -- Stable historical ownership survives through replacement without a free client-supplied purchase.
+    local legacy=B.state({life={boutique={owned={vertige=true},equipped={watch="vertige"}}}})
+    assert(legacy.owned.vertige and legacy.equipped.watch=="vertige","old wardrobe key lost")
     local ch=onFoot(pos(time)) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0) task.wait(.25)
     local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     local watchT=os.clock()
     repeat
-      if B.watchData("cavalier") and B.watchData("cavalier",true) then break end
+      local ready=true for _,id in ipairs(ids) do if not B.watchData(id) or not B.watchData(id,true) then ready=false end end
+      if ready then break end
       if assets and assets:GetAttribute("FashionReady") then break end
       task.wait(.35) assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     until os.clock()-watchT>35
-    for _,a in ipairs(B.ASSETS) do
-      local m=assets and assets:FindFirstChild(a[1])
-      local n=0 local ref=false local names={}
+    for _,a in ipairs(B.ASSETS) do if a[2]>0 then
+      local m=assets and assets:FindFirstChild(a[1]) local n=0 local ref=false
       if m then for _,d in ipairs(m:GetDescendants()) do
-        if d:IsA("MeshPart") then n+=1 names[#names+1]=d.Name.."="..tostring(d.Size) end
+        if d:IsA("MeshPart") then n+=1 end
         if d:IsA("BasePart") and d.Name:find("REF",1,true) then ref=true end
       end end
-      report("fashion loaded",a[1],a[2],"meshes",n,"REF",ref,"queue",assets and assets:GetAttribute("FashionReady"))
-      if not ref then report("fashion source names",a[1],table.concat(names," | ")) end
+      report("fashion loaded",a[1],a[2],"meshes",n,"REF",ref)
       assert(m and ref and n>0 and n==m:GetAttribute("MeshParts"),"actual InsertService source incomplete: "..a[1])
-    end
-    assert(B.watchData("cavalier") and B.watchData("cavalier",true),"watch geometry/metadata not usable")
-    local cat=f(me,"catalog","time") assert(type(cat)=="table" and #cat.items==1 and cat.items[1].id=="cavalier" and cat.items[1].available and cat.moreSoon,"wrong Marine-only watch catalogue")
-    local initialCash=pr.cash
-    assert(f(me,"buy","time","vertige")=="unavailable" and pr.cash==initialCash,"rejected watch sold") task.wait(.25)
-    assert(f(me,"equip","time","vertige")=="unavailable" and pr.cash==initialCash,"rejected owned watch equipped") task.wait(.25)
-    pr.readOnly=true assert(f(me,"buy","time","cavalier")=="temporary" and pr.cash==initialCash,"temporary wallet purchased watch") pr.readOnly=nil task.wait(.25)
-    B.state(pr).owned.cavalier=nil B.state(pr).equipped.watch=nil
-    assert(f(me,"buy","time","cavalier")=="confirm","watch confirmation failed") task.wait(.25)
-    local amount=pr.cash local r=f(me,"buy","time","cavalier")
-    assert(type(r)=="table" and pr.cash==amount-B.byID.cavalier.price and player:GetAttribute("BoutiqueWatch")=="cavalier","watch purchase failed")
-    local wrist=ch:FindFirstChild("NYDWristwatch") assert(wrist and wrist:FindFirstChildWhichIsA("MeshPart",true),"watch not worn")
-    local worldIDs={} for _,q in ipairs(B.watchData("cavalier",true)) do worldIDs[q.src.MeshId]=true end
-    local highIDs={} for _,q in ipairs(B.watchData("cavalier")) do highIDs[q.src.MeshId]=true end
-    local meshN=0 for _,p in ipairs(wrist:GetDescendants()) do if p:IsA("MeshPart") then
-      meshN+=1
-      assert(worldIDs[p.MeshId] and not p.Anchored and not p.CanCollide and p:FindFirstChildWhichIsA("WeldConstraint"),"unsafe/non-world jewelry part")
     end end
-    assert(meshN>0 and meshN<=64,"watch budget failed")
-    -- Repeated refresh/equip of the same watch must retain the real mesh model and welds.
-    task.wait(.25) local balance=pr.cash
-    local firstWeld=wrist:FindFirstChildWhichIsA("WeldConstraint",true)
-    assert(type(f(me,"equip","time","cavalier"))=="table" and pr.cash==balance,"idempotent watch re-equip charged")
-    assert(ch:FindFirstChild("NYDWristwatch")==wrist and firstWeld:IsDescendantOf(wrist),"unchanged watch recloned")
-    -- If the actual worn mesh becomes invalid, the same purchase must repair the cosmetic only.
-    wrist:FindFirstChildWhichIsA("MeshPart",true):Destroy() task.wait(.25)
-    assert(type(f(me,"equip","time","cavalier"))=="table" and pr.cash==balance,"repair equipped watch charged")
-    local repaired=ch:FindFirstChild("NYDWristwatch") assert(repaired and repaired~=wrist and repaired:FindFirstChildWhichIsA("MeshPart",true),"invalid wrist mesh not repaired")
-    task.wait(.25)
-    assert(type(f(me,"remove","time","cavalier"))=="table" and player:GetAttribute("BoutiqueWatch")=="" and not ch:FindFirstChild("NYDWristwatch"),"unequipped watch still advertised") task.wait(.25)
-    assert(type(f(me,"equip","time","cavalier"))=="table" and pr.cash==balance,"free watch re-equip failed")
-    -- Inspect the actual local high-detail 3D catalogue preview, never a placeholder.
-    task.wait(.35)
-    local store=folder:FindFirstChild("Boutique_time")
+    local cat=f(me,"catalog","time")
+    assert(type(cat)=="table" and #cat.items==#ids and cat.moreSoon==(not B.WATCH_APPROVED.vertige),"wrong reviewed watch catalogue")
+    for i,id in ipairs(ids) do assert(cat.items[i].id==id and cat.items[i].available,"missing approved watch "..id) end
+    if not B.WATCH_APPROVED.vertige then
+      local amount=pr.cash
+      assert(f(me,"buy","time","vertige")=="unavailable" and pr.cash==amount,"pending watch sold") task.wait(.25)
+    end
+    local allHigh={}
+    for _,id in ipairs(ids) do
+      local source,world=B.watchData(id),B.watchData(id,true) assert(source and world,"actual watch meshes not usable "..id)
+      local worldIDs={} for _,q in ipairs(world) do worldIDs[q.src.MeshId]=true end
+      local highIDs={} for _,q in ipairs(source) do highIDs[q.src.MeshId]=true end allHigh[id]=highIDs
+      local initialCash=pr.cash
+      assert(f(me,"equip","time",id,{owned=true})=="not_owned","client-supplied watch ownership accepted") task.wait(.25)
+      pr.readOnly=true assert(f(me,"buy","time",id)=="temporary" and pr.cash==initialCash,"temporary wallet purchased watch") pr.readOnly=nil task.wait(.25)
+      assert(f(me,"buy","time",id)=="confirm","watch confirmation failed "..id) task.wait(.25)
+      local r=f(me,"buy","time",id)
+      assert(type(r)=="table" and pr.cash==initialCash-B.byID[id].price and player:GetAttribute("BoutiqueWatch")==id,"watch purchase failed "..id)
+      local wrist=ch:FindFirstChild("NYDWristwatch") assert(wrist and wrist:FindFirstChildWhichIsA("MeshPart",true),"watch not worn")
+      local meshN=0 for _,p in ipairs(wrist:GetDescendants()) do if p:IsA("MeshPart") then
+        meshN+=1 assert(worldIDs[p.MeshId] and not p.Anchored and not p.CanCollide and p:FindFirstChildWhichIsA("WeldConstraint"),"unsafe/non-world jewelry part")
+      end end
+      assert(meshN==#world and meshN<=64,"world watch budget failed")
+      task.wait(.25) local balance=pr.cash local firstWeld=wrist:FindFirstChildWhichIsA("WeldConstraint",true)
+      assert(type(f(me,"equip","time",id))=="table" and pr.cash==balance,"idempotent watch re-equip charged")
+      assert(ch:FindFirstChild("NYDWristwatch")==wrist and firstWeld:IsDescendantOf(wrist),"unchanged watch recloned")
+      wrist:FindFirstChildWhichIsA("MeshPart",true):Destroy() task.wait(.25)
+      assert(type(f(me,"equip","time",id))=="table" and pr.cash==balance,"repair equipped watch charged")
+      local repaired=ch:FindFirstChild("NYDWristwatch") assert(repaired and repaired~=wrist and repaired:FindFirstChildWhichIsA("MeshPart",true),"invalid wrist mesh not repaired")
+      task.wait(.25)
+      assert(type(f(me,"remove","time",id))=="table" and player:GetAttribute("BoutiqueWatch")=="" and not ch:FindFirstChild("NYDWristwatch"),"unequipped watch still advertised") task.wait(.25)
+      assert(type(f(me,"equip","time",id))=="table" and pr.cash==balance,"free watch re-equip failed")
+      report("watch purchase/world/reuse",id,meshN,"meshes")
+      task.wait(.25)
+    end
+    -- Real local macro preview selections use the same catalogue draw path as clicking each row.
+    task.wait(.35) local store=folder:FindFirstChild("Boutique_time")
     local prompt=store and store:FindFirstChild("BoutiqueCounter",true)
     assert(prompt and prompts[prompt],"time counter missing") prompts[prompt](me) task.wait(.4) frames(2)
-    local gui=pg:FindFirstChild("NYDBoutique")
-    local frame=gui and gui:FindFirstChild("Boutique")
-    local view=frame and frame:FindFirstChild("Preview")
-    local world=view and view:FindFirstChildWhichIsA("WorldModel")
-    local detail=world and world:FindFirstChild("NYDWristwatch")
-    assert(detail and frame:FindFirstChild("MoreSoon",true),"Marine real preview or pending-collection hint missing")
-    local previewN=0 for _,q in ipairs(detail:GetDescendants()) do if q:IsA("MeshPart") then
-      assert(highIDs[q.MeshId],"preview must use actual Marine macro source") previewN+=1
-    end end
-    assert(previewN>0 and previewN==#B.watchData("cavalier"),"Marine macro preview incomplete")
+    for _,id in ipairs(ids) do
+      assert(G.boutique.select(id),"actual catalogue selection failed "..id) frames(2)
+      local gui=pg:FindFirstChild("NYDBoutique") local frame=gui and gui:FindFirstChild("Boutique")
+      local view=frame and frame:FindFirstChild("Preview") local world=view and view:FindFirstChildWhichIsA("WorldModel")
+      local detail=world and world:FindFirstChild("NYDWristwatch") assert(detail,"actual macro preview missing "..id)
+      local previewN=0 for _,q in ipairs(detail:GetDescendants()) do if q:IsA("MeshPart") then
+        assert(allHigh[id][q.MeshId],"preview must use actual macro source "..id) previewN+=1
+      end end
+      assert(previewN>0 and previewN==#B.watchData(id),"macro preview incomplete")
+      assert((frame:FindFirstChild("MoreSoon",true)~=nil)==(not B.WATCH_APPROVED.vertige),"pending hint wrong")
+      report("watch macro preview",id,previewN)
+    end
     G.boutique.close() assert(not street.menu,"time store menu did not close")
     -- A different dead avatar must not open the shop or spend our wallet.
     local oldArch=ch.Archivable ch.Archivable=true local dead=ch:Clone() ch.Archivable=oldArch
@@ -1989,27 +2070,30 @@ do
     local living=over.Character over.Character=dead
     assert(f(me,"catalog","time")==nil and f(me,"buy","time","cavalier")==nil,"dead avatar purchase")
     over.Character=living dead:Destroy()
-    H.dirty[me]=true H.saveWallet(me)
-    local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-    assert(saved.life.boutique.owned.cavalier and saved.life.boutique.owned.vertige and saved.life.boutique.equipped.watch=="cavalier","watch collection not persisted")
-    -- Cosmetics only: inspect the visible accessory on the existing first-person hand pose without firing or modifying gameplay.
-    local initial=AR.set.fp
-    -- Existing visual hand/held-item art is loaded independently; never substitute a fake wrist.
-    local poseT=os.clock()
+    -- Purely cosmetic view check using the existing visual hand pose, without firing.
+    local initial=AR.set.fp local poseT=os.clock()
     while assets and (not assets:FindFirstChild("g59_kit") or not assets:FindFirstChild("g59_rifle")) and os.clock()-poseT<45 do task.wait(.5) end
     assert(assets and assets:FindFirstChild("g59_kit") and assets:FindFirstChild("g59_rifle"),"existing first-person cosmetic pose source not loaded")
     hold_("rifle") if AR.set.fp==0 then AR.view_() end
-    live_(.6)
-    local fp=AR.vm and AR.vm.watchModel assert(fp and fp.Parent and fp:FindFirstChildWhichIsA("MeshPart",true),"first-person watch missing")
-    for _,p in ipairs(fp:GetDescendants()) do if p:IsA("MeshPart") then assert(highIDs[p.MeshId],"cosmetic first-person must use Marine macro watch") end end
-    local viewPoint=camera.CFrame:PointToObjectSpace(fp:GetPivot().Position)
-    assert(viewPoint.Z<0 and viewPoint.Magnitude<5,"first-person watch is behind/away from view")
-    report("boutique cosmetic wrist","mesh present; camera-local",tostring(viewPoint),"world replicated model on server avatar")
+    local previous
+    for _,id in ipairs(ids) do
+      task.wait(.25) assert(type(f(me,"equip","time",id))=="table","FPS watch equip failed")
+      live_(.6)
+      local fp=AR.vm and AR.vm.watchModel assert(fp and fp.Parent and fp:FindFirstChildWhichIsA("MeshPart",true),"first-person watch missing "..id)
+      if previous then assert(previous~=fp and not previous.Parent,"previous watch leaked during cosmetic swap") end previous=fp
+      for _,q in ipairs(fp:GetDescendants()) do if q:IsA("MeshPart") then assert(allHigh[id][q.MeshId],"first-person watch must use actual macro source "..id) end end
+      local viewPoint=camera.CFrame:PointToObjectSpace(fp:GetPivot().Position)
+      assert(viewPoint.Z<0 and viewPoint.Magnitude<5,"first-person watch is behind/away from view")
+      report("cosmetic first-person wrist",id,tostring(viewPoint))
+    end
+    H.dirty[me]=true H.saveWallet(me)
+    local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    for _,id in ipairs(ids) do assert(saved.life.boutique.owned[id],"watch collection not persisted "..id) end
+    assert(saved.life.boutique.equipped.watch==ids[#ids],"worn watch not persisted")
     if AR.set.fp~=initial then AR.view_() end
     player:SetAttribute("OnFoot",false) frames(3)
-    assert(not fp.Parent,"first-person jewelry leaked after exit")
-    -- Cosmetics only: the wristwatch exists independently from any weapon, and survives changing the worn ensemble.
-    report("boutiquewatches","Marine only, real world/preview/FPS source, purchase/repair/save; cosmetic-only",meshN)
+    assert(previous and not previous.Parent,"first-person jewelry leaked after exit")
+    report("boutiquewatches","reviewed models, actual world/preview/FPS source, purchase/repair/save; cosmetic-only",#ids)
   end)
 
   guard("arms",function()
