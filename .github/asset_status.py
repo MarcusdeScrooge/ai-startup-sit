@@ -1,3 +1,4 @@
+# R63 verification: includes final Gothic capsule; this command only reads moderation metadata.
 """Print moderation state of the uploaded assets listed in assets/manifest.json."""
 import json, os, subprocess
 from pathlib import Path

@@ -1066,5 +1066,25 @@
   "models/r63_velaro_v3.glb": {
     "assetId": "130434408640101",
     "type": "Model"
+  },
+  "textures/r63_gothic_relic_ivory.png": {
+    "assetId": "136615313636708",
+    "type": "Image"
+  },
+  "textures/r63_gothic_relic_jacket.png": {
+    "assetId": "128313699630863",
+    "type": "Image"
+  },
+  "textures/r63_gothic_relic_jeans.png": {
+    "assetId": "140524182360922",
+    "type": "Image"
+  },
+  "textures/r63_gothic_relic_knit.png": {
+    "assetId": "132212882548797",
+    "type": "Image"
+  },
+  "textures/r63_gothic_relic_trouser.png": {
+    "assetId": "111795488327643",
+    "type": "Image"
   }
 }
