@@ -202,6 +202,23 @@ function Phone.client(c)
         if L then navKey=nil navSpot=nil L.go({kind="story",icon="◆",name=name,p=at},true) end
         K.close()
     end
+    function K.chooseWelcome(mode)
+        local now=os.clock()
+        if st and st.welcome=="pending" and now>(K.welcomeAt or -1) then K.welcomeAt=now+.8 net:FireServer("welcome",mode) end
+    end
+    function K.quickWork()
+        local L=G.life if not L then return end
+        if st and st.welcome=="pending" then K.chooseWelcome("free") end
+        if L.job and L.job.phase=="ride" then K.close() return end -- don't replace a paid route
+        local at
+        if inside() and G.estate then
+            local id=player:GetAttribute("InParking") or player:GetAttribute("InApartment")
+            for _,g in ipairs(G.estate.gates or {}) do if g.f.id==id then at=g.p break end end
+            if not at and G.estate.homeGate then local g=G.estate.homeGate() at=g and g.p end
+        end
+        local spot=L.jobHint(at)
+        if spot then navKey=nil navSpot=nil L.go(spot,true) K.close() end
+    end
     function K.refreshPatrol()
         local now=os.clock() if now>(K.patrolAt or -1) then K.patrolAt=now+.65 net:FireServer("patrolList") end
     end
@@ -223,6 +240,7 @@ function Phone.client(c)
     -- ===================================================================== the phone itself
     local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes",people="list"}
     local draw
+    function K.openWish() if view then page="wish" draw() end end
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
@@ -233,7 +251,28 @@ function Phone.client(c)
         return s
     end
     local pages={}
+    local function welcome(p,w,h)
+        text(p,0,0,w,30,"ДОБРО ПОЖАЛОВАТЬ",21,paper,left,heavy).Name="WelcomeTitle"
+        para(p,0,34,w,44,"Нью-Йорк открыт сразу. Выберите, как провести первый день. Это можно изменить в телефоне позже.",14,dim)
+        local width=tall and w or (w-12)/2 local height=126 local y=84
+        local function choice(x,y_,mode,title,desc,accent)
+            local r=box(p,x,y_,width,height,mode=="free" and 0x182A23 or panel,0,16) r.Name="WelcomeChoice_"..mode
+            text(r,14,9,width-28,22,title,16,accent,left,heavy)
+            para(r,14,35,width-28,39,desc,13,paper)
+            button(r,12,78,width-24,44,mode=="free" and "СВОБОДНАЯ ПОЕЗДКА" or "ИСТОРИЯ ОСКАРА",12,mode=="free" and amber or line,mode=="free" and ink or paper,function() K.chooseWelcome(mode) end).Name="Welcome_"..mode
+        end
+        choice(0,y,"free","ГОРОД ВАШ","Без обязательных заданий. Машина ждёт в вашем паркинге.",mint)
+        choice(tall and 0 or width+12,tall and y+height+10 or y,"story","ПЕРВЫЕ СУТКИ","Знакомство с городом, бонусы за дела. Историю можно поставить на паузу.",amber)
+        y+=tall and height*2+20 or height+12
+        local half=(w-10)/2
+        button(p,0,y,half,44,"ТАКСИ / ДОСТАВКА",12,line,paper,K.quickWork).Name="WelcomeWork"
+        button(p,half+10,y,half,44,"ВЫБРАТЬ ЦЕЛЬ",12,line,paper,K.openWish).Name="WelcomeGoal"
+        local directions=player:GetAttribute("GuestVisit") and "Вы в гостях: выйдите через дверь. Своя машина ждёт в вашем паркинге. На карте — подработки и места города."
+            or "Как выехать: в квартире найдите «ЛИФТ • ПАРКИНГ», подойдите к машине и нажмите «Выехать». На карте — подработки, магазины и места города."
+        para(p,0,y+54,w,h-y-54,directions,13,dim).Name="WelcomeDirections"
+    end
     function pages.today(p,w,h)
+        if st.welcome=="pending" then welcome(p,w,h) return end
         local n,have,need=Career.level(st.xp)
         local a=box(p,0,0,w,78,panel,0,16)
         local b=box(a,12,12,54,54,amber,0,99) text(b,0,0,54,54,tostring(n),24,ink,mid,heavy)
@@ -250,14 +289,20 @@ function Phone.client(c)
             text(g,14,23,w-150,18,name.."   "..cash(price),14,paper)
             bar(g,14,46,w-190,6,k,k>=1 and mint or amber) text(g,w-172,39,44,18,math.floor(k*100).."%",12,dim,right)
         else text(g,14,10,w-150,18,"НА ЧТО КОПИМ?",14,paper,left,heavy) text(g,14,31,w-150,18,"Выберите машину или дом",12,dim) end
-        button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,function() page="wish" draw() end)
+        button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,K.openWish).Name="GoalSelect"
         y+=72
-        text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
         local job=G.life and G.life.job
-        local hint=job and (job.kind=="parcel" and "📦  ЗАКАЗ НА КАРТЕ" or "🚕  ПОЕЗДКА НА КАРТЕ") or ""
-        if hint=="" then hint=st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "🚕  📦  НА КАРТЕ" end
-        text(p,w*.4,y,w*.6,20,hint,12,amber,right,heavy)
-        y+=24
+        if st.welcome then
+            text(p,0,y+8,w-158,22,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
+            button(p,w-150,y,150,44,job and "ТЕКУЩИЙ ЗАКАЗ" or "ТАКСИ / ДОСТАВКА",11,line,paper,K.quickWork).Name="QuickWork"
+            y+=50
+        else
+            text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
+            local hint=job and (job.kind=="parcel" and "📦  ЗАКАЗ НА КАРТЕ" or "🚕  ПОЕЗДКА НА КАРТЕ") or ""
+            if hint=="" then hint=st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "🚕  📦  НА КАРТЕ" end
+            text(p,w*.4,y,w*.6,20,hint,12,amber,right,heavy)
+            y+=24
+        end
         local each=math.min(tall and 80 or 62,(h-y-22)/3)
         for i,t in ipairs(Career.tasks(st.day)) do
             local done=st.paid[i]==1
@@ -309,7 +354,7 @@ function Phone.client(c)
             y+=84
         elseif st.skip and st.step<=#first.steps then
             local r=box(p,0,y,w,52,panel,0,14) text(r,14,0,w-170,52,"История «Первые сутки» ждёт",13,dim)
-            button(r,w-140,7,130,38,"ПРОДОЛЖИТЬ",12,amber,ink,function() net:FireServer("skip",false) st.skip=nil draw() end)
+            button(r,w-140,7,130,38,"ПРОДОЛЖИТЬ",12,amber,ink,function() if st.welcome=="pending" then K.chooseWelcome("story") else net:FireServer("skip",false) st.skip=nil draw() end end)
             y+=62
         end
         if sub.stories=="letters" then
@@ -549,7 +594,7 @@ function Phone.client(c)
         if G.life then G.life.close() end
         if G.radio then G.radio.close() end
         local _,_,step=current()
-        page=which or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
+        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
         if page=="stories" then sub.stories="letters" end
         if page=="people" and sub.people=="patrol" then K.refreshPatrol() end
         if street.on then street.menu=true street.clearInput() end
@@ -705,7 +750,16 @@ function Phone.client(c)
             local before=st
             st=a since=a.since and os.clock()-a.since or nil
             K.state=st
-            if before and view then local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
+            if st.welcome=="pending" and not K.welcomed then
+                K.welcomed=true
+                tell({kind="task",title="ДОБРО ПОЖАЛОВАТЬ",text="Город открыт. В телефоне — свободная поездка, история Оскара и первые подработки.",mark="◆",color=mint})
+            end
+            if before and view then
+                if before.welcome=="pending" and st.welcome~="pending" then
+                    if st.welcome=="story" then page="stories" sub.stories="letters" end
+                    draw()
+                else local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
+            end
             if not before then guide() if view then draw() end end
         elseif op=="patrolState" then
             if type(a)~="table" then return end

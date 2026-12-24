@@ -508,6 +508,8 @@ function Career.server(c)
         s.xp=math.floor(num(s.xp,0,1e7,0))
         s.step=math.floor(num(s.step,1,#first.steps+1,1))
         s.skip=s.skip==true or nil
+        if s.welcome~="pending" and s.welcome~="free" and s.welcome~="story" then s.welcome=nil end
+        if s.welcome=="pending" then s.skip=true end -- even ignoring the invitation leaves the whole city open
         for _,k in ipairs({"log","finds","cards","side","seen","titles","fade","been","stats"}) do s[k]=tab(s[k]) end
         -- Legacy saves need no migration; bound the new journal to its six known keys.
         local old=tab(s.frames) local seen,today=tab(old.seen),tab(old.today) local day=Career.day()
@@ -958,17 +960,32 @@ function Career.server(c)
         elseif id==false then s.title=nil end
         badge(p) hold(p)
     end
+    function ops.welcome(p,s,q,mode)
+        local pr=c.profile[p]
+        if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or s.welcome~="pending" or s.run or (mode~="free" and mode~="story") then return end
+        s.welcome=mode s.skip=mode=="free" or nil q.since=nil
+        -- Choosing free play earns nothing. The optional existing story starts normally,
+        -- including its ordinary phone action only if the player actually opened it.
+        if mode=="story" then begin(p,s) else hold(p) end
+        if q.ready then push(p,q) end
+    end
     function ops.skip(p,s,q,on)
         if s.step>#first.steps or s.run then return end
+        if s.welcome and type(on)~="boolean" then return end -- fresh mode must be an explicit, well-formed choice
+        if s.welcome=="pending" then return ops.welcome(p,s,q,on==true and "free" or "story") end
         s.skip=on==true or nil
         q.since=nil
-        hold(p)
+        if not s.skip and s.welcome=="free" then
+            -- The fresh player who began freely can opt into the original introduction later.
+            s.welcome="story" begin(p,s)
+        else hold(p) end
     end
     function ops.take(p,s,q,id)
         local m=type(id)=="string" and Career.byId[id]
         if not m or m==first or s.side[id] or s.run or (s.step<=#first.steps and not s.skip) then return end
         local st=Career.stand(R,Life,m.at)
         if not st or not q.at or inside(p) or not near(q.at,st.Position.X,st.Position.Z,60) then return end
+        if s.welcome=="pending" then s.welcome="free" end -- explicitly choosing a city story is free play
         s.run={id=id,step=1,n=0}
         begin(p,s)
     end

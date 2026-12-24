@@ -285,7 +285,7 @@ function Life.client(c)
     local net=c.net
     local spots=Life.spots(R)
     local byId={} for _,s in ipairs(spots) do byId[s.id]=s end
-    local L={nav=nil,hot=nil,saved={radar={},drift={},race={},jump={}}}
+    local L={nav=nil,hot=nil,mapFilter="all",saved={radar={},drift={},race={},jump={}}}
     local function rgb(h) return G.color(h) end
     local function cash(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
     local function owned(id)
@@ -389,9 +389,9 @@ function Life.client(c)
         local vert=W<H
         map={links={},icons={}}
         if street.on then street.menu=true street.clearInput() end
-        local m=box(base,0,0,W,H,0x05080C,.18) m.Active=true map.root=m m.ZIndex=5
+        local m=box(base,0,0,W,H,0x05080C,.18) m.Name="CityMap" m.Active=true map.root=m m.ZIndex=5
         local pad=14
-        local listW=vert and W-2*pad or 318
+        local listW=vert and W-2*pad or math.max(318,math.ceil(240/scale.Scale))
         local viewW=vert and W-2*pad or W-listW-3*pad
         local viewH=vert and math.floor(H*.52) or H-2*pad
         local view=box(m,pad,pad,viewW,viewH,0x14324A,0,18) view.ClipsDescendants=true view.Active=true
@@ -416,11 +416,41 @@ function Life.client(c)
         end
         for i,g in ipairs(R.greens) do local use=R.greenUse(i) if use=="dealer" then rect(g[1],g[2],g[3],g[4],0x6B5630) elseif use~="parking" then rect(g[1],g[2],g[3],g[4],0x2C5C45) end end
         for _,e in ipairs(R.edges) do road(e,e.k==4 and 7.5 or 8.5,0x8394A5) end
+        -- Apartment/parking scenes are deliberately built away from the city coordinates.
+        -- On this map only, anchor the player and route preview to that building's actual public exit.
+        local roomKey,roomGate
+        local function mapWhere()
+            local id=player:GetAttribute("InParking") or player:GetAttribute("InApartment")
+            if id~=roomKey or id and not roomGate and G.estate then
+                roomKey,roomGate=id,nil
+                for _,g in ipairs(G.estate and G.estate.gates or {}) do if g.f.id==id then roomGate=g break end end
+            end
+            if roomGate then return roomGate.p.X,roomGate.p.Z,roomGate.yaw,true end
+            local x,z,yaw=where() return x,z,yaw,false
+        end
+        local exitHint=text(view,pad,pad,math.min(math.max(240,math.ceil(160/scale.Scale)),viewW-2*pad-math.max(44,math.ceil(40/scale.Scale))),math.max(36,math.ceil(22/scale.Scale)),"У ВЫХОДА ИЗ ЗДАНИЯ",math.max(16,math.ceil(11/scale.Scale)),0xF4F8FC,nil,Enum.Font.GothamBlack)
+        exitHint.Name="MapExitHint" exitHint.ZIndex=9 exitHint.Visible=false
+        -- Compact text glyphs keep map markers readable on devices without the same emoji font.
+        local marks={home="Д",dealer="А",arms="О",style="СТ",bank="Б",store="М",shop="Г",fence="СК",race="ГН",radar="Р",drift="ДР",jump="П",fish="РБ",taxi="Т",parcel="ДО",frame="К",patrol="С"}
+        local function mark(s) return marks[s.kind] or "●" end
+        local function markSize(s) local n=utf8.len(mark(s)) or 1 return math.max(n>1 and 12 or 16,math.ceil((n>1 and 10 or 15)/scale.Scale)) end
+        local pinSize=math.max(30,math.ceil(27/scale.Scale))
+        local routePin=text(sheet,0,0,pinSize,pinSize,"",math.max(16,math.ceil(15/scale.Scale)),0xFFB03A,mid,Enum.Font.GothamBlack)
+        routePin.Name="MapRoutePin" routePin.AnchorPoint=Vector2.new(.5,.5) routePin.ZIndex=5
+        routePin.BackgroundColor3=rgb(ink) routePin.BackgroundTransparency=.05 routePin.Visible=false
+        local pinCorner=Instance.new("UICorner") pinCorner.CornerRadius=UDim.new(.5,0) pinCorner.Parent=routePin
+        local pinRim=Instance.new("UIStroke") pinRim.Color=rgb(0xFFB03A) pinRim.Thickness=2 pinRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border pinRim.Parent=routePin
+        local routeScale=Instance.new("UIScale") routeScale.Parent=routePin
         local wayLines={}
         local function route()
             for _,f in ipairs(wayLines) do f:Destroy() end table.clear(wayLines)
+            routePin.Visible=false
             if not L.nav then return end
-            local x,zz=where()
+            if byId[L.nav.id]~=L.nav then
+                local px,py=place(L.nav.p.X,L.nav.p.Z)
+                routePin.Position=UDim2.fromOffset(px,py) routePin.Text=mark(L.nav) routePin.TextSize=markSize(L.nav) routePin.Visible=true
+            end
+            local x,zz=mapWhere()
             local pts=trace(x,zz,L.nav.p.X,L.nav.p.Z)
             for i=1,#pts-1 do
                 local x0,y0=place(pts[i][1],pts[i][2]) local x1,y1=place(pts[i+1][1],pts[i+1][2])
@@ -439,37 +469,47 @@ function Life.client(c)
             oy=h<=viewH and (viewH-h)/2 or math.clamp(oy,viewH-h,0)
             z.Scale=zoom sheet.Position=UDim2.fromOffset(ox,oy)
             for _,i in ipairs(map.icons) do i.scale.Scale=1/zoom end
+            routeScale.Scale=1/zoom
             if you then you.scale.Scale=1/zoom end
         end
         local function focus(x,zz) local a,b=place(x,zz) ox,oy=viewW/2-a*zoom,viewH/2-b*zoom apply() end
         -- details of the chosen place
-        local card=box(view,pad,viewH-112,math.min(viewW-2*pad,470),98,ink,.06,16) card.ZIndex=9 card.Visible=false card.Active=true
-        local cardName=text(card,16,8,330,24,"",17,paper,nil,Enum.Font.GothamBlack)
-        local cardInfo=text(card,16,32,card.Size.X.Offset-150,56,"",13,dim) cardInfo.TextWrapped=true cardInfo.TextYAlignment=Enum.TextYAlignment.Top cardInfo.TextTruncate=Enum.TextTruncate.None
-        local chosen
-        local cardGo=button(card,card.Size.X.Offset-128,26,114,46,"МАРШРУТ",14,0xFFB03A,0x14181F,function()
+        local touch=math.max(44,math.ceil(40/scale.Scale))
+        local titleSize=math.max(17,math.ceil(14/scale.Scale))
+        local smallSize=math.max(13,math.ceil(11/scale.Scale))
+        local cardW=math.min(viewW-2*pad,math.max(470,math.ceil(300/scale.Scale)))
+        local cardH=math.max(112,math.ceil(98/scale.Scale))
+        local goW=math.max(114,math.ceil(92/scale.Scale))
+        local card=box(view,pad,viewH-cardH-pad,cardW,cardH,ink,.06,16) card.Name="MapPlaceCard" card.ZIndex=9 card.Visible=false card.Active=true
+        local cardName=text(card,16,8,cardW-32,titleSize+8,"",titleSize,paper,nil,Enum.Font.GothamBlack)
+        local infoY=titleSize+18
+        local cardInfo=text(card,16,infoY,cardW-goW-44,cardH-infoY-8,"",smallSize,dim) cardInfo.TextWrapped=true cardInfo.TextYAlignment=Enum.TextYAlignment.Top cardInfo.TextTruncate=Enum.TextTruncate.None
+        local chosen,visibility
+        local cardGo=button(card,cardW-goW-12,math.max(infoY,cardH-touch-12),goW,touch,"МАРШРУТ",smallSize,0xFFB03A,0x14181F,function()
             if L.job and L.job.phase=="ride" and chosen==L.jobNav then L.cancelJob()
             elseif L.nav==chosen then L.go(nil) else L.go(chosen,true) end
             L.pick(chosen)
-        end)
+        end) cardGo.Name="MapRoute"
         function L.pick(s)
             chosen=s
             card.Visible=s~=nil
             if not s then return end
-            local x,zz=where()
+            local x,zz=mapWhere()
             local d=math.sqrt((s.p.X-x)^2+(s.p.Z-zz)^2)*.28
-            cardName.Text=s.icon.."  "..s.name
+            cardName.Text=mark(s).."  ·  "..(s.name or "МАРШРУТ")
             local extra=""
-            if s.kind=="home" then extra=owned(s.flat.id) and "ВАША. " or s.price>0 and "Цена "..cash(s.price)..". " or "Бесплатно. "
+            if s.kind=="home" and s.flat then extra=owned(s.flat.id) and "ВАША. " or s.price>0 and "Цена "..cash(s.price)..". " or "Бесплатно. "
+            elseif s.kind=="home" then extra="ДОМОЙ. "
             elseif L.saved[s.kind] then extra=starsOf(s).."  " end
             cardInfo.Text=string.format("%s%s  •  %d м",extra,s.desc or "",d)
             cardGo.Text=L.job and L.job.phase=="ride" and s==L.jobNav and "ОТМЕНИТЬ" or L.nav==s and "УБРАТЬ" or "МАРШРУТ"
-            route()
+            route() map.lastNav=L.nav if visibility then visibility() end
         end
         for _,s in ipairs(spots) do
             local x,y=place(s.p.X,s.p.Z)
-            local b=box(sheet,x,y,30,30,0x0E141C,.05,15,"TextButton") b.AnchorPoint=Vector2.new(.5,.5) b.ZIndex=4
-            b.Text=s.icon b.TextSize=16 b.Font=Enum.Font.GothamBold b.TextColor3=rgb(paper) b.Selectable=false
+            local iconSize=math.max(30,math.ceil(27/scale.Scale))
+            local b=box(sheet,x,y,iconSize,iconSize,0x0E141C,.05,99,"TextButton") b.AnchorPoint=Vector2.new(.5,.5) b.ZIndex=4
+            b.Name="MapIcon_"..s.id b.Text=mark(s) b.TextSize=markSize(s) b.Font=Enum.Font.GothamBold b.TextColor3=rgb(paper) b.Selectable=false
             local st=Instance.new("UIStroke") st.Color=rgb(s.kind=="home" and owned(s.flat.id) and 0xFFD24A or s.color) st.Thickness=2 st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border st.Parent=b
             local sc=Instance.new("UIScale") sc.Parent=b
             map.icons[#map.icons+1]={b=b,scale=sc,s=s}
@@ -482,46 +522,130 @@ function Life.client(c)
             local sc=Instance.new("UIScale") sc.Parent=b
             you={b=b,t=t,scale=sc,see=see}
         end
-        -- list
+        -- Filter on demand, not in the frame loop: all original points remain in the catalog.
+        -- Nearby is a 12-place snapshot (distance sorted, stable id tie-break). The active route
+        -- is always visible even when the selected category excludes its destination.
         local lx,ly=vert and pad or viewW+2*pad,vert and viewH+2*pad or pad
-        local side=box(m,lx,ly,listW,H-ly-pad,ink,.05,18)
-        text(side,14,12,162,28,"КАРТА ГОРОДА",18,paper,nil,Enum.Font.GothamBlack)
-        button(side,listW-104,10,92,36,"ЗАКРЫТЬ",13,line,paper,function() L.close() end)
-        button(side,listW-148,10,38,36,"⚙",18,line,paper,function() L.close() if G.estate then G.estate.settings() end end)
-        local top=54
-        local wanted=L.orders()
+        local sideH=H-ly-pad
+        local side=box(m,lx,ly,listW,sideH,ink,.05,18) side.Name="MapPanel"
+        local closeW=math.max(100,math.ceil(64/scale.Scale))
+        local gearW=touch
+        text(side,14,10,listW-closeW-gearW-44,touch,(listW-closeW-gearW-44)*scale.Scale>=145 and "КАРТА ГОРОДА" or "КАРТА",titleSize,paper,nil,Enum.Font.GothamBlack)
+        button(side,listW-closeW-10,10,closeW,touch,"ЗАКРЫТЬ",smallSize,line,paper,function() L.close() end).Name="MapClose"
+        button(side,listW-closeW-gearW-18,10,gearW,touch,"⚙",titleSize,line,paper,function() L.close() if G.estate then G.estate.settings() end end).Name="MapSettings"
+        local top=touch+18
+        local nearW=math.floor((listW-32)*.43)
+        local filterW=listW-nearW-32
+        local filterButton,nearButton,chooseFilter
+        filterButton=button(side,12,top,filterW,touch,"",smallSize,line,paper,function() L.toggleMapFilters() end)
+        filterButton.Name="MapCategory"
+        nearButton=button(side,20+filterW,top,nearW,touch,"РЯДОМ",smallSize,line,paper,function() chooseFilter(L.mapFilter=="near" and "all" or "near") end)
+        nearButton.Name="MapNearby"
+        top+=touch+8
+        local listTop=top
+        local wanted=L.orders() local orderBanner
         if #wanted>0 then
-            local o=box(side,12,top,listW-24,58,0x2A1B12,0,12)
+            local o=box(side,12,top,listW-24,58,0x2A1B12,0,12) o.Name="MapOrderBanner" orderBanner=o
             text(o,12,5,listW-50,20,"СКУПЩИК ИЩЕТ  •  +60% К ЦЕНЕ",12,0xFFB66B,nil,Enum.Font.GothamBlack)
             local names={} for _,i in ipairs(wanted) do names[#names+1]=(Motors[i].title or "").." "..(Motors[i].series or "") end
             local t=text(o,12,24,listW-48,32,table.concat(names,"  •  "),12,paper) t.TextWrapped=true t.TextYAlignment=Enum.TextYAlignment.Top t.TextTruncate=Enum.TextTruncate.None
             top+=66
         end
-        local list=box(side,8,top,listW-16,H-ly-pad-top-10,ink,1,nil,"ScrollingFrame")
+        local list=box(side,8,top,listW-16,sideH-top-10,ink,1,nil,"ScrollingFrame") list.Name="MapPlaces"
         list.ScrollBarThickness=4 list.ScrollingDirection=Enum.ScrollingDirection.Y
-        local x0,z0=where()
-        local y=0
-        for _,group in ipairs({"ДОМА","ПОДРАБОТКИ","УГОН","АКТИВНОСТИ","ГОРОД","МАГАЗИНЫ"}) do
-            text(list,12,y,200,26,group,12,0xFFB03A,nil,Enum.Font.GothamBlack) y+=26
-            local rows={} for _,s in ipairs(spots) do if s.group==group then rows[#rows+1]=s end end
-            for _,s in ipairs(rows) do
-                local r=button(list,4,y,listW-34,40,"",14,panel,paper,function() focus(s.p.X,s.p.Z) L.pick(s) end)
-                text(r,10,0,26,40,s.icon,16,s.color,mid)
-                text(r,42,3,listW-118,20,s.name,13,paper)
-                local note=s.kind=="home" and (owned(s.flat.id) and "ваша" or s.price>0 and cash(s.price) or "бесплатно") or L.saved[s.kind] and starsOf(s) or s.group=="УГОН" and (s.kind=="shop" and "смена номеров" or "скупка") or ""
-                text(r,42,20,listW-118,16,note,12,s.kind=="home" and owned(s.flat.id) and 0xFFD24A or dim)
-                text(r,listW-92,0,50,40,math.floor(math.sqrt((s.p.X-x0)^2+(s.p.Z-z0)^2)*.28).." м",12,dim,Enum.TextXAlignment.Right)
-                y+=44
+        local menu=box(side,8,top,listW-16,sideH-top-10,panel,0,12,"ScrollingFrame") menu.Name="MapFilters"
+        menu.Visible=false menu.ScrollBarThickness=4 menu.ScrollingDirection=Enum.ScrollingDirection.Y
+        local groups={"ДОМА","ПОДРАБОТКИ","УГОН","АКТИВНОСТИ","ГОРОД","МАГАЗИНЫ"}
+        local categories={{"all","ВСЕ МЕСТА"},{"ДОМА","ДОМА"},{"ПОДРАБОТКИ","РАБОТА"},{"УГОН","УГОН"},{"АКТИВНОСТИ","ДОСУГ"},{"ГОРОД","ГОРОД"},{"МАГАЗИНЫ","МАГАЗИНЫ"}}
+        local filters={}
+        local labels={near="РЯДОМ"} for _,f in ipairs(categories) do labels[f[1]]=f[2] end
+        local chosenSet={}
+        visibility=function()
+            for _,i in ipairs(map.icons) do
+                local active=i.s==L.nav
+                i.b.Visible=chosenSet[i.s] or active i.b.ZIndex=active and 5 or 4
             end
-            y+=6
         end
-        list.CanvasSize=UDim2.fromOffset(0,y+8)
+        local function closeFilters()
+            menu.Visible=false list.Visible=true
+        end
+        function map.toggleFilters()
+            menu.Visible=not menu.Visible list.Visible=not menu.Visible
+            if menu.Visible then menu.CanvasPosition=Vector2.zero end
+        end
+        local function refreshRows()
+            list:ClearAllChildren() list.CanvasPosition=Vector2.zero
+            table.clear(chosenSet)
+            local x0,z0=mapWhere()
+            local y=0
+            local rowH=touch
+            local function dist(s) return (s.p.X-x0)^2+(s.p.Z-z0)^2 end
+            local function row(s)
+                chosenSet[s]=true
+                local r=button(list,4,y,listW-34,rowH,"",smallSize,panel,paper,function() focus(s.p.X,s.p.Z) L.pick(s) end)
+                r.Name="MapRow_"..s.id
+                local iw=math.max(26,math.ceil(23/scale.Scale))
+                local dw=math.max(50,math.ceil(42/scale.Scale))
+                text(r,8,0,iw,rowH,mark(s),markSize(s),s.color,mid)
+                local nameX=iw+13 local rowW=listW-34
+                local nameW=math.max(8,rowW-nameX-dw-8)
+                local note=s.kind=="home" and (owned(s.flat.id) and "ваша" or s.price>0 and cash(s.price) or "бесплатно") or L.saved[s.kind] and starsOf(s) or s.group=="УГОН" and (s.kind=="shop" and "смена номеров" or "скупка") or s.kind=="taxi" and "такси" or s.kind=="parcel" and "доставка" or ""
+                local textH=note~="" and rowH/2 or rowH
+                text(r,nameX,0,nameW,textH,s.name,smallSize,paper)
+                if note~="" then text(r,nameX,textH,nameW,rowH-textH,note,smallSize-1,s.kind=="home" and owned(s.flat.id) and 0xFFD24A or dim) end
+                text(r,rowW-dw-4,0,dw,rowH,math.floor(math.sqrt(dist(s))*.28).." м",smallSize-1,dim,Enum.TextXAlignment.Right)
+                y+=rowH+4
+            end
+            local function heading(g)
+                text(list,12,y,listW-48,smallSize+12,g,smallSize,0xFFB03A,nil,Enum.Font.GothamBlack)
+                y+=smallSize+12
+            end
+            if L.mapFilter=="near" then
+                local nearest=table.clone(spots)
+                table.sort(nearest,function(a,b) local da,db=dist(a),dist(b) return da==db and a.id<b.id or da<db end)
+                heading("БЛИЖАЙШИЕ МЕСТА")
+                for i=1,math.min(12,#nearest) do row(nearest[i]) end
+            else
+                for _,group in ipairs(groups) do if L.mapFilter=="all" or L.mapFilter==group then
+                    heading(group)
+                    for _,s in ipairs(spots) do if s.group==group then row(s) end end
+                    y+=6
+                end end
+            end
+            list.CanvasSize=UDim2.fromOffset(0,y+8)
+            visibility()
+            if chosen and not chosenSet[chosen] and chosen~=L.nav then chosen=nil card.Visible=false end
+        end
+        chooseFilter=function(key)
+            if not labels[key] then return end
+            L.mapFilter=key
+            filterButton.Text=(key=="near" and labels.all or labels[key]).."  ▾"
+            filterButton.BackgroundColor3=rgb(key~="all" and key~="near" and 0xFFB03A or line)
+            filterButton.TextColor3=rgb(key~="all" and key~="near" and ink or paper)
+            nearButton.BackgroundColor3=rgb(key=="near" and 0xFFB03A or line)
+            nearButton.TextColor3=rgb(key=="near" and ink or paper)
+            local banner=orderBanner and (key=="all" or key=="УГОН")
+            if orderBanner then orderBanner.Visible=not not banner end
+            local at=listTop+(banner and 66 or 0)
+            for _,pane in ipairs({list,menu}) do pane.Position=UDim2.fromOffset(8,at) pane.Size=UDim2.fromOffset(listW-16,sideH-at-10) end
+            for k,b in pairs(filters) do b.BackgroundColor3=rgb(k==key and 0xFFB03A or line) b.TextColor3=rgb(k==key and ink or paper) end
+            closeFilters() refreshRows()
+        end
+        local menuW=listW-16 local tileW=math.floor((menuW-20)/2)
+        for i,f in ipairs(categories) do
+            local col=(i-1)%2 local ry=math.floor((i-1)/2)
+            local b=button(menu,6+col*(tileW+8),6+ry*(touch+8),tileW,touch,f[2],smallSize,line,paper,function() chooseFilter(f[1]) end)
+            b.Name="MapFilter_"..f[1] filters[f[1]]=b
+        end
+        menu.CanvasSize=UDim2.fromOffset(0,math.ceil(#categories/2)*(touch+8)+12)
+        chooseFilter(L.mapFilter)
+        map.filter=chooseFilter
         local function zoomBy(k)
             local cx,cy=(viewW/2-ox)/zoom,(viewH/2-oy)/zoom
             zoom=math.clamp(zoom*k,fit,2.6) ox,oy=viewW/2-cx*zoom,viewH/2-cy*zoom apply()
         end
-        for i,b in ipairs({{"+",function() zoomBy(1.35) end},{"–",function() zoomBy(1/1.35) end},{"◎",function() local x,zz=where() focus(x,zz) end}}) do
-            local q=button(view,viewW-58,14+(i-1)*52,44,44,b[1],22,ink,paper,b[2]) q.ZIndex=9
+        for i,b in ipairs({{"+",function() zoomBy(1.35) end},{"–",function() zoomBy(1/1.35) end},{"◎",function() local x,zz=mapWhere() focus(x,zz) end}}) do
+            local q=button(view,viewW-touch-pad,pad+(i-1)*(touch+8),touch,touch,b[1],math.max(22,titleSize),ink,paper,b[2]) q.ZIndex=9 q.Name="MapZoom_"..i
         end
         local drag,from,start
         map.links[#map.links+1]=view.InputBegan:Connect(function(io)
@@ -546,14 +670,18 @@ function Life.client(c)
             if state==Enum.UserInputState.End then pinch=nil end
         end)
         function map.tick()
-            local x,zz,yaw=where()
+            if L.nav~=map.lastNav then map.lastNav=L.nav visibility() route() end
+            local x,zz,yaw,inside=mapWhere()
             local a,b=place(x,zz)
             you.b.Position=UDim2.fromOffset(a,b) you.t.Rotation=math.deg(yaw)
-            local eye=street.on and workspace.CurrentCamera.CFrame.LookVector you.see.Visible=eye and true or false if eye then you.see.Rotation=math.deg(math.atan2(eye.X,-eye.Z)) end
+            exitHint.Visible=inside
+            local eye=not inside and street.on and workspace.CurrentCamera.CFrame.LookVector you.see.Visible=eye and true or false if eye then you.see.Rotation=math.deg(math.atan2(eye.X,-eye.Z)) end
         end
-        map.tick() apply() local x,zz=where() focus(x,zz) route()
+        map.tick() apply() local x,zz=mapWhere() focus(x,zz) route()
         if L.nav then L.pick(L.nav) end
     end
+    function L.filterMap(key) if map then map.filter(key) end end
+    function L.toggleMapFilters() if map then map.toggleFilters() end end
     function L.orders()
         local out={}
         for n in string.gmatch(workspace:GetAttribute("NYDOrders") or "","%d+") do local i=tonumber(n) if Motors[i] then out[#out+1]=i end end
@@ -577,9 +705,11 @@ function Life.client(c)
         local j=L.job
         return j and byId[j.phase=="offer" and j.pick or j.drop]
     end
-    function L.jobHint()
+    function L.jobHint(at)
         if L.job then return L.jobRoute() end
         local x,z=where() local best,bd
+        -- The phone can choose the nearest real stop from an apartment's public entry, not its off-map interior.
+        if typeof(at)=="Vector3" then x,z=at.X,at.Z end
         for _,s in ipairs(spots) do if s.kind=="taxi" or s.kind=="parcel" then
             local d=(s.p.X-x)^2+(s.p.Z-z)^2
             if not bd or d<bd then best,bd=s,d end
@@ -6861,6 +6991,8 @@ function Career.server(c)
         s.xp=math.floor(num(s.xp,0,1e7,0))
         s.step=math.floor(num(s.step,1,#first.steps+1,1))
         s.skip=s.skip==true or nil
+        if s.welcome~="pending" and s.welcome~="free" and s.welcome~="story" then s.welcome=nil end
+        if s.welcome=="pending" then s.skip=true end -- even ignoring the invitation leaves the whole city open
         for _,k in ipairs({"log","finds","cards","side","seen","titles","fade","been","stats"}) do s[k]=tab(s[k]) end
         -- Legacy saves need no migration; bound the new journal to its six known keys.
         local old=tab(s.frames) local seen,today=tab(old.seen),tab(old.today) local day=Career.day()
@@ -7311,17 +7443,32 @@ function Career.server(c)
         elseif id==false then s.title=nil end
         badge(p) hold(p)
     end
+    function ops.welcome(p,s,q,mode)
+        local pr=c.profile[p]
+        if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or s.welcome~="pending" or s.run or (mode~="free" and mode~="story") then return end
+        s.welcome=mode s.skip=mode=="free" or nil q.since=nil
+        -- Choosing free play earns nothing. The optional existing story starts normally,
+        -- including its ordinary phone action only if the player actually opened it.
+        if mode=="story" then begin(p,s) else hold(p) end
+        if q.ready then push(p,q) end
+    end
     function ops.skip(p,s,q,on)
         if s.step>#first.steps or s.run then return end
+        if s.welcome and type(on)~="boolean" then return end -- fresh mode must be an explicit, well-formed choice
+        if s.welcome=="pending" then return ops.welcome(p,s,q,on==true and "free" or "story") end
         s.skip=on==true or nil
         q.since=nil
-        hold(p)
+        if not s.skip and s.welcome=="free" then
+            -- The fresh player who began freely can opt into the original introduction later.
+            s.welcome="story" begin(p,s)
+        else hold(p) end
     end
     function ops.take(p,s,q,id)
         local m=type(id)=="string" and Career.byId[id]
         if not m or m==first or s.side[id] or s.run or (s.step<=#first.steps and not s.skip) then return end
         local st=Career.stand(R,Life,m.at)
         if not st or not q.at or inside(p) or not near(q.at,st.Position.X,st.Position.Z,60) then return end
+        if s.welcome=="pending" then s.welcome="free" end -- explicitly choosing a city story is free play
         s.run={id=id,step=1,n=0}
         begin(p,s)
     end
@@ -9340,6 +9487,23 @@ function Phone.client(c)
         if L then navKey=nil navSpot=nil L.go({kind="story",icon="◆",name=name,p=at},true) end
         K.close()
     end
+    function K.chooseWelcome(mode)
+        local now=os.clock()
+        if st and st.welcome=="pending" and now>(K.welcomeAt or -1) then K.welcomeAt=now+.8 net:FireServer("welcome",mode) end
+    end
+    function K.quickWork()
+        local L=G.life if not L then return end
+        if st and st.welcome=="pending" then K.chooseWelcome("free") end
+        if L.job and L.job.phase=="ride" then K.close() return end -- don't replace a paid route
+        local at
+        if inside() and G.estate then
+            local id=player:GetAttribute("InParking") or player:GetAttribute("InApartment")
+            for _,g in ipairs(G.estate.gates or {}) do if g.f.id==id then at=g.p break end end
+            if not at and G.estate.homeGate then local g=G.estate.homeGate() at=g and g.p end
+        end
+        local spot=L.jobHint(at)
+        if spot then navKey=nil navSpot=nil L.go(spot,true) K.close() end
+    end
     function K.refreshPatrol()
         local now=os.clock() if now>(K.patrolAt or -1) then K.patrolAt=now+.65 net:FireServer("patrolList") end
     end
@@ -9361,6 +9525,7 @@ function Phone.client(c)
     -- ===================================================================== the phone itself
     local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes",people="list"}
     local draw
+    function K.openWish() if view then page="wish" draw() end end
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
@@ -9371,7 +9536,28 @@ function Phone.client(c)
         return s
     end
     local pages={}
+    local function welcome(p,w,h)
+        text(p,0,0,w,30,"ДОБРО ПОЖАЛОВАТЬ",21,paper,left,heavy).Name="WelcomeTitle"
+        para(p,0,34,w,44,"Нью-Йорк открыт сразу. Выберите, как провести первый день. Это можно изменить в телефоне позже.",14,dim)
+        local width=tall and w or (w-12)/2 local height=126 local y=84
+        local function choice(x,y_,mode,title,desc,accent)
+            local r=box(p,x,y_,width,height,mode=="free" and 0x182A23 or panel,0,16) r.Name="WelcomeChoice_"..mode
+            text(r,14,9,width-28,22,title,16,accent,left,heavy)
+            para(r,14,35,width-28,39,desc,13,paper)
+            button(r,12,78,width-24,44,mode=="free" and "СВОБОДНАЯ ПОЕЗДКА" or "ИСТОРИЯ ОСКАРА",12,mode=="free" and amber or line,mode=="free" and ink or paper,function() K.chooseWelcome(mode) end).Name="Welcome_"..mode
+        end
+        choice(0,y,"free","ГОРОД ВАШ","Без обязательных заданий. Машина ждёт в вашем паркинге.",mint)
+        choice(tall and 0 or width+12,tall and y+height+10 or y,"story","ПЕРВЫЕ СУТКИ","Знакомство с городом, бонусы за дела. Историю можно поставить на паузу.",amber)
+        y+=tall and height*2+20 or height+12
+        local half=(w-10)/2
+        button(p,0,y,half,44,"ТАКСИ / ДОСТАВКА",12,line,paper,K.quickWork).Name="WelcomeWork"
+        button(p,half+10,y,half,44,"ВЫБРАТЬ ЦЕЛЬ",12,line,paper,K.openWish).Name="WelcomeGoal"
+        local directions=player:GetAttribute("GuestVisit") and "Вы в гостях: выйдите через дверь. Своя машина ждёт в вашем паркинге. На карте — подработки и места города."
+            or "Как выехать: в квартире найдите «ЛИФТ • ПАРКИНГ», подойдите к машине и нажмите «Выехать». На карте — подработки, магазины и места города."
+        para(p,0,y+54,w,h-y-54,directions,13,dim).Name="WelcomeDirections"
+    end
     function pages.today(p,w,h)
+        if st.welcome=="pending" then welcome(p,w,h) return end
         local n,have,need=Career.level(st.xp)
         local a=box(p,0,0,w,78,panel,0,16)
         local b=box(a,12,12,54,54,amber,0,99) text(b,0,0,54,54,tostring(n),24,ink,mid,heavy)
@@ -9388,14 +9574,20 @@ function Phone.client(c)
             text(g,14,23,w-150,18,name.."   "..cash(price),14,paper)
             bar(g,14,46,w-190,6,k,k>=1 and mint or amber) text(g,w-172,39,44,18,math.floor(k*100).."%",12,dim,right)
         else text(g,14,10,w-150,18,"НА ЧТО КОПИМ?",14,paper,left,heavy) text(g,14,31,w-150,18,"Выберите машину или дом",12,dim) end
-        button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,function() page="wish" draw() end)
+        button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,K.openWish).Name="GoalSelect"
         y+=72
-        text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
         local job=G.life and G.life.job
-        local hint=job and (job.kind=="parcel" and "📦  ЗАКАЗ НА КАРТЕ" or "🚕  ПОЕЗДКА НА КАРТЕ") or ""
-        if hint=="" then hint=st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "🚕  📦  НА КАРТЕ" end
-        text(p,w*.4,y,w*.6,20,hint,12,amber,right,heavy)
-        y+=24
+        if st.welcome then
+            text(p,0,y+8,w-158,22,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
+            button(p,w-150,y,150,44,job and "ТЕКУЩИЙ ЗАКАЗ" or "ТАКСИ / ДОСТАВКА",11,line,paper,K.quickWork).Name="QuickWork"
+            y+=50
+        else
+            text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
+            local hint=job and (job.kind=="parcel" and "📦  ЗАКАЗ НА КАРТЕ" or "🚕  ПОЕЗДКА НА КАРТЕ") or ""
+            if hint=="" then hint=st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "🚕  📦  НА КАРТЕ" end
+            text(p,w*.4,y,w*.6,20,hint,12,amber,right,heavy)
+            y+=24
+        end
         local each=math.min(tall and 80 or 62,(h-y-22)/3)
         for i,t in ipairs(Career.tasks(st.day)) do
             local done=st.paid[i]==1
@@ -9447,7 +9639,7 @@ function Phone.client(c)
             y+=84
         elseif st.skip and st.step<=#first.steps then
             local r=box(p,0,y,w,52,panel,0,14) text(r,14,0,w-170,52,"История «Первые сутки» ждёт",13,dim)
-            button(r,w-140,7,130,38,"ПРОДОЛЖИТЬ",12,amber,ink,function() net:FireServer("skip",false) st.skip=nil draw() end)
+            button(r,w-140,7,130,38,"ПРОДОЛЖИТЬ",12,amber,ink,function() if st.welcome=="pending" then K.chooseWelcome("story") else net:FireServer("skip",false) st.skip=nil draw() end end)
             y+=62
         end
         if sub.stories=="letters" then
@@ -9687,7 +9879,7 @@ function Phone.client(c)
         if G.life then G.life.close() end
         if G.radio then G.radio.close() end
         local _,_,step=current()
-        page=which or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
+        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
         if page=="stories" then sub.stories="letters" end
         if page=="people" and sub.people=="patrol" then K.refreshPatrol() end
         if street.on then street.menu=true street.clearInput() end
@@ -9843,7 +10035,16 @@ function Phone.client(c)
             local before=st
             st=a since=a.since and os.clock()-a.since or nil
             K.state=st
-            if before and view then local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
+            if st.welcome=="pending" and not K.welcomed then
+                K.welcomed=true
+                tell({kind="task",title="ДОБРО ПОЖАЛОВАТЬ",text="Город открыт. В телефоне — свободная поездка, история Оскара и первые подработки.",mark="◆",color=mint})
+            end
+            if before and view then
+                if before.welcome=="pending" and st.welcome~="pending" then
+                    if st.welcome=="story" then page="stories" sub.stories="letters" end
+                    draw()
+                else local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
+            end
             if not before then guide() if view then draw() end end
         elseif op=="patrolState" then
             if type(a)~="table" then return end
@@ -28468,6 +28669,11 @@ local function loadWallet(p)
     end
     if owner then pr.boss=true for id in pairs(PRICES) do if not (Atelier.auctionOnly and Atelier.auctionOnly[id]) then pr.owned[id]=true end end end
     if owner and (pr.cash or 0)<1e7 then pr.cash=1e7 end -- R57b: money for the owner's own tests, topped up on every visit
+    -- Only a successfully confirmed new wallet gets a welcome choice. Existing, owner and
+    -- temporary wallets retain their old story/progress exactly, even if Career was absent.
+    if loaded and data==nil and not pr.readOnly and not owner then
+        pr.life={career={welcome="pending",skip=true}} dirty[p]=true
+    end
     if not p.Parent then profile[p]=pr saveWallet(p,true) profile[p]=nil return end -- left while loading: free the save
     profile[p]=pr
     p:SetAttribute("WalletTemporary",pr.readOnly==true)
@@ -31989,6 +32195,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

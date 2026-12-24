@@ -446,6 +446,9 @@ do
   guard("careerA",function()
     VIEW=Vector2.new(844,390) wait_(2) local Q=soulKit() local K,Car=Q.K,Q.Car
     local function now_(what) local s=Q.book() report(what,"| step",s.step,"xp",s.xp,"level",player:GetAttribute("Level"),player:GetAttribute("Title"),"cash",Q.cash(),"letters",#s.log,"last",Q.log(),"unread",K.unread,"goal line",K.test.aim.Visible,"nav",G.life.nav and G.life.nav.name) end
+    -- A confirmed new player explicitly opts into the original introduction.
+    if Q.book().welcome=="pending" then remote("CareerNet"):FireServer("welcome","story") Q.till(function() return Q.book().welcome=="story" end,3) end
+    assert(not Q.book().skip,"existing story regression failed to opt in")
     now_("arrival") local start=Q.cash()
     local want={} local function reached(k,what) local ok=Q.till(function() return Q.book().step>=k end,8) now_((ok and "ok " or "NOT ")..what) if not ok then note("STORY stuck at "..what) end end
     wait_(1) call("CareerNet","phone") K.open() frames(2) report("phone open",K.test.view()~=nil) reached(2,"phone") K.close()
@@ -1153,6 +1156,7 @@ do
   guard("careerui",function()
     wait_(2) local Q=soulKit() local K,Car=Q.K,Q.Car local s=Q.book() local L=G.life L.taught=true
     local shot,pics=shooter()
+    s.welcome=nil -- this fixture represents the original returning-player phone, not onboarding
     s.xp=2210 s.days=3 s.stats={km=148,races=9,wins=4,chain=8640,radar=231} s.goal=nil H.profile[me].cash=93503 player:SetAttribute("Cash",93503) player:SetAttribute("Owned",'["kanzo","miravo","studio","loft"]') player:SetAttribute("Home","loft")
     for i,w in ipairs(Car.places) do if i%3==1 then s.finds[w[1]]=1 end end for i=1,7 do s.cards["c"..i]=1 end s.prog={7,1,2} s.paid={0,0,0} s.day=Car.day()
     s.log={"first:4:1","first:5:1","first:5:ok","first:6:1","first:6:late","first:7:1","first:8:1:dusk","first:8:2","r:cards5","r:jump"} Q.S.poke(me,true) wait_(1.2)
@@ -3933,6 +3937,258 @@ do
     VIEW=Vector2.new(1280,720) _G.NYDINSET=58 onFoot(Vector3.new(R.origin-640+22,3.2,1460)) G.placeExit() G.placeCash() hold_("ak") AR.setMode("mouse") player:SetAttribute("Armor",60) player:SetAttribute("Wanted",2) street.aiming=true live_(.6) shot("pc_1") street.aiming=false player:SetAttribute("Wanted",0) AR.setMode("touch") _G.NYDINSET=0
     tg:Destroy() VIEW=Vector2.new(844,390) player:SetAttribute("OnFoot",false) frames(3)
     _G.DUMP=table.concat(pics,"\n") report("pictures",#pics,#_G.DUMP)
+  end)
+  guard("welcome64",function()
+    local C=module("Career") local LF=module("Life") local K=G.career local L=G.life local ctl=H.career
+    local d=dataStore("NYD_Wallet_1") local key="u"..me.UserId local net=remote("CareerNet")
+    assert(K and L and ctl and K.chooseWelcome and K.quickWork and K.openWish,"welcome actual entry points unavailable")
+    local function firstStory(s) local m=ctl.current(s) return m and m.id=="first" end
+    -- All records in this harness use its in-memory test datastore; no real user wallet changes.
+    local function fake(uid,data)
+      local p={UserId=uid,Parent=true,attrs={}}
+      function p:SetAttribute(k,v) self.attrs[k]=v end function p:GetAttribute(k) return self.attrs[k] end
+      local k="u"..uid if data==nil then d:RemoveAsync(k) else d:SetAsync(k,data) end
+      H.loadWallet(p) local pr=H.profile[p] assert(pr,"production loadWallet fixture failed")
+      local s=ctl.book(p)
+      return p,pr,s,k
+    end
+    local f,pr,s,k=fake(7654401,nil)
+    assert(not pr.readOnly and s.welcome=="pending" and s.skip==true and s.step==1 and not ctl.current(s),"confirmed fresh wallet not open by default")
+    H.profile[f]=nil H.dirty[f]=nil d:RemoveAsync(k)
+    f,pr,s,k=fake(7654402,{cash=23000,owned={"kanzo","studio"},life={legacy="KEEP"}})
+    assert(not s.welcome and not s.skip and s.step==1 and firstStory(s) and pr.life.legacy=="KEEP","old wallet without career migrated")
+    H.profile[f]=nil H.dirty[f]=nil d:RemoveAsync(k)
+    f,pr,s,k=fake(7654403,{cash=24000,owned={"kanzo","studio"},life={career={step=4,skip=true,xp=50},legacy="KEEP"}})
+    assert(not s.welcome and s.skip and s.step==4 and s.xp==50 and pr.life.legacy=="KEEP","old career progress/skip changed")
+    H.profile[f]=nil H.dirty[f]=nil d:RemoveAsync(k)
+    f,pr,s,k=fake(3555868066,nil)
+    assert(pr.boss and not s.welcome and not s.skip,"owner got welcome migration")
+    H.profile[f]=nil H.dirty[f]=nil d:RemoveAsync(k)
+    report("welcome profile classification","fresh only; both legacy variants and owner unchanged")
+    local eco=H.economy local orig=eco.add local storyWrites={}
+    eco.add=function(p,a,r) if p==me and r=="story" then storyWrites[#storyWrites+1]=a end return orig(p,a,r) end
+    local function room()
+      if K.isOpen() then K.close() end street.menu=false garage=false visiting=false G.limbo=false
+      player:SetAttribute("OnFoot",true) player:SetAttribute("NoCar",true) player:SetAttribute("Home","studio")
+      player:SetAttribute("InApartment","studio") player:SetAttribute("InParking",false) player:SetAttribute("InStore",false) player:SetAttribute("Studio",false)
+      player:SetAttribute("GuestVisit",false) player:SetAttribute("ShopVisit",0) player:SetAttribute("Wanted",0)
+    end
+    local function reload(data)
+      room() ctl.leave(me) H.profile[me]=nil
+      if data==nil then d:RemoveAsync(key) else d:SetAsync(key,data) end
+      H.loadWallet(me) local pr=H.profile[me] assert(pr) pr.daily=C.day()
+      ctl.join(me) net:FireServer("hello") task.wait(.25) ctl.poke(me,true) task.wait(.15)
+      return pr,ctl.book(me)
+    end
+    local pr,s=reload("invalid wallet")
+    assert(pr.readOnly and player:GetAttribute("WalletTemporary") and not s.welcome,"temporary wallet misclassified as fresh")
+    pr,s=reload(nil) assert(not pr.readOnly and K.state.welcome=="pending" and not K.guiding() and not ctl.current(s),"actual fresh pending client not free")
+    local initial=pr.cash local writes0=#storyWrites
+    local function rect(f)
+      local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+      local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+      for _,n in ipairs(chain) do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+        local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
+        x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+        if ns then ss*=ns.Scale end w,h=fw,fh
+      end return {x,y,x+w,y+h}
+    end
+    local function overlap(a,b) return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+    local function bounds(z,label)
+      assert(z[1]>=-.6 and z[2]>=-.6 and z[3]<=VIEW.X+.6 and z[4]<=VIEW.Y+.6,"welcome control out of bounds "..label)
+    end
+    local shot,pics=shooter()
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(5) task.wait(.15) if K.isOpen() then K.close() end K.open() K.test.page("today") task.wait(.1)
+      local root=K.test.view() and K.test.view().box assert(root,"fresh phone absent")
+      local cards={root:FindFirstChild("WelcomeChoice_free",true),root:FindFirstChild("WelcomeChoice_story",true)}
+      local btns={root:FindFirstChild("Welcome_free",true),root:FindFirstChild("Welcome_story",true),root:FindFirstChild("WelcomeWork",true),root:FindFirstChild("WelcomeGoal",true)}
+      local title=root:FindFirstChild("WelcomeTitle",true) local dir=root:FindFirstChild("WelcomeDirections",true)
+      assert(cards[1] and cards[2] and btns[1] and btns[2] and btns[3] and btns[4] and title and dir and dir.Text:find("ЛИФТ",1,true),"welcome cards/directions missing "..q[1])
+      assert(not overlap(rect(cards[1]),rect(cards[2])),"welcome choice cards overlap")
+      local min=1e9
+      for i,f in ipairs(btns) do local z=rect(f) bounds(z,q[1]) min=math.min(min,z[4]-z[2]); for j=i+1,#btns do assert(not overlap(z,rect(btns[j])),"welcome button overlap "..q[1]) end end
+      assert(min>=36-.2,"welcome touch targets too small")
+      bounds(rect(title),q[1]) bounds(rect(dir),q[1]) assert(not overlap(rect(dir),rect(btns[3])) and not overlap(rect(dir),rect(btns[4])),"welcome directions overlap")
+      assert(s.welcome=="pending" and s.skip and pr.cash==initial and #storyWrites==writes0,"opening phone before choice advanced/rewarded story")
+      report("welcome UI",q[1],"four controls min px",math.floor(min),"free default, lift directions") shot("welcome_"..q[1],true)
+      K.close()
+    end
+    -- Explicit savings callback from the same welcome button, with the original validated server goal.
+    K.open("today") K.openWish() local root=K.test.view() and K.test.view().box local found=false
+    for _,v in ipairs(root:GetDescendants()) do if v:IsA("TextLabel") and v.Text=="НА ЧТО КОПИМ" then found=true break end end
+    assert(found,"welcome savings button did not open existing goals")
+    local goal for _,f in ipairs(R.flats) do if f.price>0 and not pr.owned[f.id] then goal=f.id break end end
+    assert(goal) net:FireServer("goal",goal) task.wait(.2)
+    assert(s.goal==goal and s.welcome=="pending" and pr.cash==initial and #storyWrites==writes0,"goal selected before story changed wallet/mode")
+    K.close()
+    -- Invalid or read-only choice cannot set/settle the pending first-session state.
+    net:FireServer("welcome","wrong") net:FireServer("skip","wrong") task.wait(.1) assert(s.welcome=="pending" and s.skip,"malformed remote selected a first-session mode")
+    pr.readOnly=true player:SetAttribute("WalletTemporary",true) net:FireServer("welcome","free") task.wait(.15)
+    assert(s.welcome=="pending" and #storyWrites==writes0,"readonly accepted welcome choice")
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+    K.open("today") K.chooseWelcome("free") task.wait(.25)
+    assert(s.welcome=="free" and s.skip and s.step==1 and not ctl.current(s) and K.state.welcome=="free" and not K.guiding(),"actual free choice didn't unlock optional play")
+    assert(pr.cash==initial and #storyWrites==writes0,"free choice awarded cash/story")
+    net:FireServer("welcome","story") task.wait(.12) assert(s.welcome=="free" and s.skip,"duplicate welcome changed choice")
+    K.test.page("today") root=K.test.view().box
+    local work=root:FindFirstChild("QuickWork",true) local gselect=root:FindFirstChild("GoalSelect",true)
+    assert(work and gselect and not root:FindFirstChild("Welcome_free",true),"chosen player's quick actions missing")
+    local gate=G.estate.homeGate() local nearest,best
+    for _,spot in ipairs(LF.spots(R)) do if spot.kind=="taxi" or spot.kind=="parcel" then local dist=(spot.p-gate.p).Magnitude if not best or dist<best then best=dist nearest=spot end end end
+    assert(nearest,"no actual work stop near home")
+    local r=player.Character.HumanoidRootPart local before=r.Position
+    K.quickWork() task.wait(.12)
+    assert(not K.isOpen() and L.nav and L.nav.id==nearest.id and L.manual,"work shortcut didn't route to real nearest public home stop")
+    assert(player:GetAttribute("OnFoot") and player:GetAttribute("InApartment")=="studio" and player:GetAttribute("NoCar") and (Vector3.new(r.Position.X,0,r.Position.Z)-Vector3.new(before.X,0,before.Z)).Magnitude<1,"work shortcut bypassed physical parking/teleported")
+    assert(pr.cash==initial and #storyWrites==writes0,"work/map action paid money")
+    local prior=L.nav local savedJob,savedJobNav=L.job,L.jobNav
+    L.job={id=891,kind="taxi",phase="ride",pick="taxi1",drop="taxi2",fare=1000} L.jobNav=prior
+    K.open("today") K.quickWork() assert(L.nav==prior and L.job.id==891,"quick work overrode paid job route")
+    L.job,L.jobNav=savedJob,savedJobNav L.go(nil)
+    -- Existing free player can resume original story, and can pause it again. The standard phone action remains standard.
+    net:FireServer("skip",false) task.wait(.12) assert(s.welcome=="story" and not s.skip and firstStory(s),"free player couldn't resume existing story")
+    net:FireServer("skip",true) task.wait(.12) assert(s.skip and not ctl.current(s),"story couldn't be paused again")
+    H.dirty[me]=true H.saveWallet(me)
+    local saved=d:GetAsync(key) assert(saved.life.career.goal==goal and saved.life.career.welcome=="story" and saved.life.career.skip==true,"welcome choice/goal not persisted")
+    report("welcome free flow","no award, real work route",nearest.id,"goal",goal,"legacy physical parking, skip/resume, duplicate denied")
+    -- Fresh story choice alone (without phone action) is not paid. Existing phone action remains exactly $250.
+    pr,s=reload(nil) local startCash=pr.cash writes0=#storyWrites
+    net:FireServer("welcome","story") task.wait(.2)
+    assert(s.welcome=="story" and not s.skip and s.step==1 and firstStory(s) and pr.cash==startCash and #storyWrites==writes0,"choosing story itself paid or skipped first action")
+    K.open("stories") local t=os.clock() while s.step==1 and os.clock()-t<2.1 do task.wait(.15) end
+    assert(s.step==2 and #storyWrites==writes0+1 and storyWrites[#storyWrites]==250 and pr.cash==startCash+250,"ordinary phone step/reward changed")
+    K.close() report("welcome story flow","explicit choice no money; actual existing phone action +250")
+    -- Actual returning legacy profile still sees its existing Today view and original guide, no fresh card/quickwork migration.
+    pr,s=reload({cash=33000,owned={"kanzo","studio"},daily=C.day(),life={legacy="KEEP",career={step=2,xp=30,log={"first:1:1"}}}})
+    assert(not s.welcome and not s.skip and s.step==2 and K.guiding() and pr.life.legacy=="KEEP","legacy actual returning client altered")
+    K.open("today") K.test.page("today") root=K.test.view().box
+    assert(not root:FindFirstChild("Welcome_free",true) and not root:FindFirstChild("QuickWork",true) and root:FindFirstChild("GoalSelect",true),"returning phone UI migrated")
+    K.close() eco.add=orig _G.DUMP=table.concat(pics,"\n")
+    report("welcome64","fresh-only validated, free/stories optional, physical parking retained, real goal/work, no duplicate/temporary/choice payouts, returning unchanged, three layouts")
+  end)
+  guard("mapfilter64",function()
+    local L=assert(G.life) local pr=assert(H.profile[me])
+    local oldDaily,oldQuality=pr.daily,G.quality pr.daily=math.floor(os.time()/86400)
+    index=1 spawn() G.placeExit() place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi}) wait_(1.5)
+    local priorNav,priorManual=L.nav,L.manual local beforeFilter=L.mapFilter local before=pr.cash
+    local points=R.extra local count=#points assert(count>45,"expected real city places")
+    local groupCounts={} local by={}
+    for _,s in ipairs(points) do by[s.id]=s groupCounts[s.group]=(groupCounts[s.group] or 0)+1 end
+    local function rect(f)
+      local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+      local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+      for _,n in ipairs(chain) do
+        local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+        local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
+        if ns then fw*=ns.Scale fh*=ns.Scale end
+        x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+        if ns then ss*=ns.Scale end w,h=fw,fh
+      end return {x,y,x+w,y+h}
+    end
+    local function overlap(a,b) return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+    local function bounded(a)
+      assert(a[1]>=-.5 and a[2]>=-.5 and a[3]<=VIEW.X+.5 and a[4]<=VIEW.Y+.5,"map element outside screen")
+    end
+    local shot,pics=shooter()
+    local g=assert(pg:FindFirstChild("NYDLife"))
+    for _,q in ipairs({{"phone",Vector2.new(844,390),1},{"tablet",Vector2.new(1180,820),4},{"portrait",Vector2.new(390,844),1}}) do
+      VIEW=q[2] G.quality=q[3] frames(4) if L.isOpen() then L.close() end L.go(nil) L.mapFilter="all"
+      local t=os.clock() L.open() local build=os.clock()-t frames(3)
+      local root=assert(g:FindFirstChild("CityMap",true),"city map not open")
+      local function ui_(n) local f=assert(root:FindFirstChild(n,true),"missing "..n) return f end
+      local list=ui_("MapPlaces") local menu=ui_("MapFilters")
+      local function rows()
+        local a={} for _,r in ipairs(list:GetChildren()) do if r:IsA("TextButton") then
+          local id=r.Name:match("^MapRow_(.+)$") assert(id and by[id],"unknown map row")
+          a[#a+1]={s=by[id],r=r}
+        end end
+        table.sort(a,function(a_,b_) return a_.r.Position.Y.Offset<b_.r.Position.Y.Offset end) return a
+      end
+      local function check(group,active)
+        local a=rows() local set={} for _,r in ipairs(a) do
+          assert(not set[r.s.id],"duplicate map row") set[r.s.id]=true
+          if group~="all" and group~="near" then assert(r.s.group==group,"wrong category row") end
+        end
+        local expected=group=="all" and count or group=="near" and 12 or groupCounts[group]
+        assert(#a==expected,"incorrect map row count")
+        for _,s in ipairs(points) do
+          local pin=ui_("MapIcon_"..s.id)
+          assert(pin.Visible==(set[s.id]==true or s==active),"wrong pin visibility "..s.id)
+          assert(utf8.len(pin.Text)<=2,"map marker not compact")
+        end
+        local banner=root:FindFirstChild("MapOrderBanner",true)
+        if banner then assert(banner.Visible==(group=="all" or group=="УГОН"),"irrelevant criminal offer banner") end
+        return a
+      end
+      check("all")
+      local close=ui_("MapClose") local closeText=REAL:GetService("TextService"):GetTextSize(close.Text,close.TextSize,close.Font,Vector2.new(1000,1000))
+      assert(closeText.X<=close.Size.X.Offset-4,"close label too wide")
+      local buttons={close,ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
+      for i=1,3 do buttons[#buttons+1]=ui_("MapZoom_"..i) end
+      for i,b in ipairs(buttons) do
+        local a=rect(b) bounded(a) assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
+        for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"map controls overlap "..b.Name.." "..buttons[j].Name) end
+      end
+      L.toggleMapFilters() assert(menu.Visible and not list.Visible,"filter menu missing")
+      local fs={} for _,f in ipairs(menu:GetChildren()) do if f:IsA("TextButton") then fs[#fs+1]=f end end
+      assert(#fs==7,"missing category option")
+      for i,b in ipairs(fs) do local a=rect(b) bounded(a)
+        assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small filter tap")
+        for j=i+1,#fs do assert(not overlap(a,rect(fs[j])),"filter buttons overlap") end
+      end
+      if q[1]=="phone" then shot("mapfilter_menu_"..q[1]) end
+      for _,group in ipairs({"ДОМА","ПОДРАБОТКИ","УГОН","АКТИВНОСТИ","ГОРОД","МАГАЗИНЫ","all"}) do L.filterMap(group) assert(not menu.Visible and list.Visible,"filter menu not closed") check(group) end
+      L.filterMap("near") local nearRows=check("near")
+      local x,z=v.x,v.z
+      local expected=table.clone(points)
+      local function distance(s) return (s.p.X-x)^2+(s.p.Z-z)^2 end
+      table.sort(expected,function(a,b) local da,db=distance(a),distance(b) return da==db and a.id<b.id or da<db end)
+      for i,r in ipairs(nearRows) do assert(r.s==expected[i],"nearest order mismatch") end
+      local b=rect(nearRows[1].r) assert(b[4]-b[2]>=39.9,"small list row")
+      if q[1]=="tablet" then shot("mapfilter_near_"..q[1]) end
+      local target=assert(by.bank) L.go(target,true) L.pick(target) L.filterMap("ПОДРАБОТКИ") check("ПОДРАБОТКИ",target)
+      assert(L.nav==target and L.manual and ui_("MapPlaceCard").Visible,"filtered active destination lost")
+      assert(ui_("MapIcon_"..target.id).ZIndex>ui_("MapIcon_taxi1").ZIndex,"active pin covered by ordinary pin")
+      local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute")) bounded(card) bounded(go)
+      assert(go[4]-go[2]>=39.9 and go[3]-go[1]>=39.9 and go[1]>=card[1] and go[2]>=card[2] and go[3]<=card[3]+.5 and go[4]<=card[4]+.5,"route target outside card/small")
+      for _,b2 in ipairs(buttons) do assert(not overlap(go,rect(b2)),"route action overlaps another control") end
+      if q[1]=="portrait" then shot("mapfilter_work_"..q[1]) end
+      L.go(nil) frames(3) check("ПОДРАБОТКИ")
+      local custom={kind="frame",name="ГОРОДСКОЙ КАДР",icon="📷",p=Vector3.new(R.origin+2930,0,365)}
+      L.go(custom,true) L.pick(custom) frames(3) assert(ui_("MapRoutePin").Visible and ui_("MapRoutePin").Text=="К","custom map endpoint hidden")
+      L.go(nil) frames(3) assert(not ui_("MapRoutePin").Visible,"custom pin not removed")
+      local homeGate=G.estate.homeGate() local homeRoute={kind="home",icon="🏠",name=homeGate.f.title,p=homeGate.p}
+      L.go(homeRoute,true) L.pick(homeRoute) assert(ui_("MapRoutePin").Visible,"actual home-command route with no flat metadata missing")
+      L.go(nil) frames(3)
+      L.filterMap("invalid") assert(L.mapFilter=="ПОДРАБОТКИ","invalid filter accepted")
+      L.filterMap("all") check("all")
+      local t0=os.clock() for _=1,6 do L.filterMap("near") check("near") L.filterMap("ПОДРАБОТКИ") check("ПОДРАБОТКИ") end
+      local switch=os.clock()-t0
+      L.close() assert(not root.Parent and not L.isOpen(),"map close leaked root")
+      L.open() local again=assert(g:FindFirstChild("CityMap",true)) assert(L.mapFilter=="ПОДРАБОТКИ" and again:FindFirstChild("MapRow_taxi1",true),"session filter not retained") L.close()
+      report("MAPFILTER64",q[1],"points",count,"nearest12 work",groupCounts["ПОДРАБОТКИ"],"40px targets no overlap, route pinned, category persists",string.format("build %.1fms 12 switches incl strict checks %.1fms",build*1000,switch*1000))
+    end
+    -- Real home dispatch: map from intentionally off-map apartment must use the actual exit.
+    VIEW=Vector2.new(844,390) frames(3) player:SetAttribute("Wanted",0)
+    G.estateNet:FireServer("home") wait_(1.5)
+    local room=player:GetAttribute("InApartment") assert(type(room)=="string","home arrival missing")
+    local gate for _,g_ in ipairs(G.estate.gates) do if g_.f.id==room then gate=g_ break end end assert(gate,"actual home gate absent")
+    L.mapFilter="near" L.open() frames(3) local mapRoot=assert(g:FindFirstChild("CityMap",true),"map at home missing")
+    assert(mapRoot:FindFirstChild("MapExitHint",true).Visible,"indoor map exit hint absent")
+    local list=assert(mapRoot:FindFirstChild("MapPlaces",true)) local actual={}
+    for _,r in ipairs(list:GetChildren()) do if r:IsA("TextButton") then actual[#actual+1]=r end end
+    table.sort(actual,function(a,b) return a.Position.Y.Offset<b.Position.Y.Offset end)
+    local expected=table.clone(points)
+    local function d2(s) return (s.p.X-gate.p.X)^2+(s.p.Z-gate.p.Z)^2 end
+    table.sort(expected,function(a,b) local da,db=d2(a),d2(b) return da==db and a.id<b.id or da<db end)
+    assert(#actual==12,"home nearest count")
+    for i,r in ipairs(actual) do assert(r.Name=="MapRow_"..expected[i].id,"indoor nearest from wrong coordinate") end
+    report("MAPFILTER64 home exit anchor",room,expected[1].id)
+    L.close() L.mapFilter=beforeFilter L.go(priorNav,priorManual) G.quality=oldQuality
+    assert(pr.cash==before,"map modified wallet") pr.daily=oldDaily
+    _G.DUMP=table.concat(pics,"\n")
+    report("MAPFILTER64 PASS all groups, sorted nearest, pin visibility, active route, three sizes and cleanup")
   end)
   guard("map",function()
     index=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) wait_(1)

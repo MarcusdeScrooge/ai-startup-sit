@@ -376,6 +376,11 @@ local function loadWallet(p)
     end
     if owner then pr.boss=true for id in pairs(PRICES) do if not (Atelier.auctionOnly and Atelier.auctionOnly[id]) then pr.owned[id]=true end end end
     if owner and (pr.cash or 0)<1e7 then pr.cash=1e7 end -- R57b: money for the owner's own tests, topped up on every visit
+    -- Only a successfully confirmed new wallet gets a welcome choice. Existing, owner and
+    -- temporary wallets retain their old story/progress exactly, even if Career was absent.
+    if loaded and data==nil and not pr.readOnly and not owner then
+        pr.life={career={welcome="pending",skip=true}} dirty[p]=true
+    end
     if not p.Parent then profile[p]=pr saveWallet(p,true) profile[p]=nil return end -- left while loading: free the save
     profile[p]=pr
     p:SetAttribute("WalletTemporary",pr.readOnly==true)
