@@ -199,8 +199,12 @@ function Peds.hit(model,impulse)
     return true
 end
 local panic={}
+local driverAlert
 function Peds.panic(id,center,expires)
+    local old=panic[id]
     panic[id]={point=center,untilTime=expires}
+    -- Existing local/replicated sound notifications, not a second damage or network system.
+    if driverAlert and type(id)=="string" and (not old or old.untilTime~=expires) then driverAlert(center) end
 end
 local doors={}
 function Peds.door(id,t)
@@ -389,10 +393,50 @@ function Peds.crowd(G,R,parent)
         tracks=kept
     end
     local live,clock,refresh={},0,0
+    driverAlert=function(center) if G.trafficAlert then G.trafficAlert(center) end end
+    -- A taxi uses a walker already in the quality-tier budget. No new rig, clone, or geometry.
+    G.taxiReserve=function(curb,door,axis,span)
+        axis=axis or V(0,0,0) span=span or 0
+        local best,dist
+        for t in pairs(live) do
+            local m=t.model
+            local actor=m and actors[m]
+            if actor and not actor.down and m.Parent and not t.phase and not t.seat and not t.shop and not t.flee and not t.watch and not t.taxi then
+                local cf=m:GetPivot()*C(0,-m:GetAttribute("Lift"),0)
+                local at=cf.Position
+                local offset=math.clamp((at-curb):Dot(axis),0,span)
+                local stop=curb+axis*offset
+                local d=(at-stop).Magnitude
+                if d<14 and (not dist or d<dist) then
+                    local ok=true
+                    for i=0,4 do if not Peds.clear(at:Lerp(stop,i/4),.6) then ok=false break end end
+                    if ok then best,dist={track=t,from=cf,curb=stop,door=door+axis*offset,offset=offset,valid=true},d end
+                end
+            end
+        end
+        if best then best.track.taxi=best end
+        return best
+    end
+    G.taxiBoard=function(ticket,door)
+        if ticket.valid and not ticket.boardAt and ticket.track.taxi==ticket then
+            ticket.door=door ticket.boardAt=clock
+        end
+    end
+    G.taxiCancel=function(ticket)
+        if not ticket or not ticket.valid then return end
+        ticket.valid=false
+        local t=ticket.track
+        if t.taxi~=ticket then return end
+        if ticket.boardAt and t.model and t.model.Parent then
+            ticket.returnFrom=t.model:GetPivot()*C(0,-t.model:GetAttribute("Lift"),0)
+            ticket.returnAt=clock
+        else t.taxi=nil end
+    end
     -- R52: people who drop out of range are used again for the next pavement instead of being destroyed and cloned anew
     -- (at speed that was up to 8 ms in one frame).
     local spare={}
     local function rest(t)
+        if t.taxi then t.taxi.valid=false t.taxi=nil end
         local m=t.model t.model=nil
         if not m then return end
         local a=actors[m]
@@ -470,6 +514,44 @@ function Peds.crowd(G,R,parent)
             serial=v.serial
         end
         for t in pairs(live) do
+            -- Keep the underlying sidewalk clock paused while a walker waits/boards.
+            local ticket=t.taxi
+            if ticket then
+                local model=t.model
+                local actor=model and actors[model]
+                if not actor or actor.down or not model.Parent then
+                    ticket.valid=false t.taxi=nil
+                else
+                    t.shift=(t.shift or 0)+dt
+                    local cf,action=ticket.from,"idle"
+                    if ticket.returnAt then
+                        local u=math.clamp((clock-ticket.returnAt)/2,0,1)
+                        cf=ticket.returnFrom:Lerp(ticket.from,u) action="walk"
+                        if u>=1 then t.taxi=nil end
+                    elseif ticket.boardAt then
+                        local elapsed=clock-ticket.boardAt
+                        local from=ticket.from.Position
+                        local curb=ticket.curb
+                        local first=math.min(2.1,math.max(.55,(from-curb).Magnitude/6))
+                        local start,finish,u
+                        if elapsed<first then start,finish,u=from,curb,elapsed/first
+                        else start,finish,u=curb,ticket.door,math.clamp((elapsed-first)/1.4,0,1) end
+                        local at=start:Lerp(finish,u)
+                        cf=(finish-start).Magnitude>.05 and CFrame.lookAt(at,at+finish-start) or C(at)
+                        action="walk"
+                        if elapsed>=first+1.4 then
+                            -- The last part of the walk is inside the existing cab. Only then recycle the actor.
+                            t.taxi=nil ticket.done=true rest(t) t.ready=clock+20
+                            continue
+                        end
+                        -- Visible passenger crossing the kerb is included in the existing pedestrian right of way.
+                        if elapsed>=first then people[#people+1]=cf.Position end
+                    end
+                    Peds.pose(model,action)
+                    model:PivotTo(cf*C(0,model:GetAttribute("Lift"),0))
+                    continue
+                end
+            end
             -- a walker who stopped to look goes on from where he stood
             local cf,action,hidden,entering=Peds.route(t,clock-(t.shift or 0),signalClock)
             if t.watch then

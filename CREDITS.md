@@ -154,3 +154,6 @@ Provenance note (R50): part names inside three source files point to other games
 - "Mersedes-Benz S-class W140" by BlackSnow02 — https://sketchfab.com/3d-models/ad9650076f4c491eb90d65ccb1378b9a (MERZEN KABAN 600)
 - "Toyota Supra MK5 A90" by lbrtwlk — https://sketchfab.com/3d-models/30528ef37af844919074498f979b9515 (TOYAMA SUPREMA 3.0)
 - Carbon textures, the sound of the air suspension and the five cabins are our own work (tools: works/carbon.py, tools_cabin).
+
+## R61: street driver behavior
+No new models, sounds or textures imported. Taxi passengers reuse the existing Roblox R15 pedestrians and their existing animations; vehicles and horn use the existing traffic assets.
