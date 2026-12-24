@@ -1,1 +1,17 @@
-{"queries": ["rpg-7", "rpg 7 rocket launcher", "pkm machine gun", "pkm", "colt python revolver", "revolver 357", "smith wesson revolver", "desert eagle", "awm sniper rifle", "l96 awp sniper", "remington 700 sniper", "barrett m82", "m67 grenade", "f1 grenade", "m79 grenade launcher", "mgl grenade launcher", "m32 grenade launcher", "suppressor silencer", "weapon silencer", "holographic sight eotech", "red dot sight", "acog scope", "rifle scope", "sniper scope", "pso-1 scope", "weapon attachments", "gun attachments pack", "foregrip", "angled foregrip", "muzzle brake", "ak drum magazine", "m4 magazine", "peq-15 laser", "weapon flashlight", "pistol flashlight tlr", "ak 47", "akm", "ak-74m", "m4a1", "hk416", "mp5", "glock 17", "beretta m9", "m1911", "fps arms hands"], "min": 1500, "max": 400000}
+{
+  "queries": [
+    "Lamborghini Aventador SVJ",
+    "Lamborghini Aventador interior",
+    "Lamborghini Aventador LP700",
+    "Lamborghini Huracan interior",
+    "Lamborghini Huracan Performante",
+    "Lamborghini Huracan STO",
+    "Ferrari 458 Italia interior",
+    "Ferrari 488 GTB interior",
+    "Ferrari F8 Tributo",
+    "Italian supercar open doors",
+    "Italian supercar interior detailed"
+  ],
+  "min": 10000,
+  "max": 300000
+}
