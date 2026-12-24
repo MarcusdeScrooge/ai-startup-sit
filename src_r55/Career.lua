@@ -510,6 +510,7 @@ function Career.server(c)
         elseif kind=="star" then give(p,s,XP.star*b,"star") return
         elseif kind=="jump" then give(p,s,math.floor((XP.jump[b] or 60)*math.max(.5,FADE[s.fade[a] or 1] or .3)),"jump") react(p,s,"jump")
         elseif kind=="fish" then give(p,s,XP.fish,"fish")
+        elseif kind=="taxi" then give(p,s,45,"taxi") s.stats.taxi=(tonumber(s.stats.taxi) or 0)+1 hold(p)
         elseif kind=="bust" then react(p,s,"bust") return
         elseif kind=="buy" then
             local car,flat=cars[a],flats[a]

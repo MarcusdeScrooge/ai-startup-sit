@@ -218,6 +218,95 @@ function Works.dress(G,p,e,m,asset)
         strip(p) p.Transparency=t[1] p.Color=rgb(t,2)
     end
 end
+-- R64 showroom preview: capture the *stock* appearance before any modification on a freshly built rig.
+-- Neither mesh geometry nor a PBR map is copied. A lost/replaced SurfaceAppearance forces the old rebuild path.
+local function capture(p,e,asset,slot,other,cabin)
+    local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+    return {p=p,e=e,asset=asset,slot=slot,other=other,cabin=cabin,color=p.Color,material=p.Material,variant=p.MaterialVariant,
+        reflect=p.Reflectance,alpha=p.Transparency,texture=p:IsA("MeshPart") and p.TextureID or nil,sa=sa,tint=sa and sa.Color or nil}
+end
+function Works.capture(p,e,asset)
+    local cat,kind,role=e.cat,e.kind,p.Name:match("_(%a+)$")
+    local slot,other
+    if role=="upholstery" and cat=="I" then slot="upholstery"
+    elseif role=="cabintrim" and cat=="I" then slot="cabintrim"
+    elseif role=="aerotrim" and cat=="K" then slot="trim"
+    elseif kind=="wheel" and cat=="M" and role=="rim" then slot="rims"
+    elseif role=="caliper" and (kind=="shell" and cat=="C" or kind=="wheel" and cat=="M") then slot="cal"
+    elseif kind=="wheel" and cat=="M" then
+        local roles=Works.WHEELS[asset] local hex=p.Name:match("_(%x%x%x%x%x%x)")
+        if roles and hex then
+            if roles.rim[hex] then slot="rims" end
+            if roles.cal and roles.cal[hex] then if slot then other="cal" else slot="cal" end end
+        end
+    elseif kind~="wheel" and cat=="P" then
+        slot="finish"
+        if e.panel=="HD" then other="hood" elseif e.panel=="TK" then other="boot" end
+    elseif kind~="wheel" and cat=="K" and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") then slot="trim"
+    elseif kind~="wheel" and cat=="C" then slot="chrome"
+    elseif kind~="wheel" and cat=="G" then slot="glass" end
+    if slot then return capture(p,e,asset,slot,other,false) end
+end
+function Works.captureCabin(p,e)
+    if e.group~="C" then return end
+    local slot
+    if e.mat=="leather" or e.mat=="soft" or e.mat=="fabric" then slot="upholstery"
+    elseif e.mat=="wood" or e.mat=="carbon" then slot="cabintrim" end
+    if slot then return capture(p,e,nil,slot,nil,true) end
+end
+local function restorable(r)
+    return r.p.Parent~=nil and r.p:FindFirstChildOfClass("SurfaceAppearance")==r.sa
+end
+local function restore(r)
+    local p=r.p
+    -- Avoid invalidating unchanged properties and preserve the original texture/normal/roughness maps.
+    if p.Material~=r.material then p.Material=r.material end
+    if p.MaterialVariant~=r.variant then p.MaterialVariant=r.variant end
+    if p.Color~=r.color then p.Color=r.color end
+    if p.Reflectance~=r.reflect then p.Reflectance=r.reflect end
+    if p.Transparency~=r.alpha then p.Transparency=r.alpha end
+    if r.texture~=nil and p.TextureID~=r.texture then p.TextureID=r.texture end
+    if r.sa and r.sa.Color~=r.tint then r.sa.Color=r.tint end
+end
+local COSMETIC={upholstery=true,cabintrim=true,rims=true,cal=true,finish=true,chrome=true,glass=true,trim=true}
+local function isCarbon(opt) return opt==2 or opt==3 end
+function Works.previewRig(G,rig,motor,old,new)
+    -- Only a fresh workshop build provides trustworthy stock snapshots; never operate on a road car.
+    if not rig or not rig.kit or not rig.kit.v3 or rig.workshopID~=motor.id or not rig.workshopRecords then return false end
+    old=old or {} new=new or {}
+    local changed={}
+    for k,v in pairs(old) do if v~=new[k] then changed[k]=true end end
+    for k,v in pairs(new) do if v~=old[k] then changed[k]=true end end
+    for k in pairs(changed) do
+        if not COSMETIC[k] or k=="trim" and (isCarbon(old.trim) or isCarbon(new.trim)) then return false end
+    end
+    local selected,covered={},{}
+    local function collect(records)
+        for _,r in ipairs(records or {}) do
+            if changed[r.slot] or r.other and changed[r.other] then
+                if not restorable(r) then return false end
+                selected[#selected+1]=r covered[r.slot]=true
+                if r.other then covered[r.other]=true end
+            end
+        end
+        return true
+    end
+    if not collect(rig.workshopRecords) then return false end
+    local cabin=rig.cabin
+    if (changed.upholstery and not covered.upholstery or changed.cabintrim and not covered.cabintrim) then
+        -- Legacy dedicated cockpit: build only its real cabin once, not the whole automobile.
+        if not cabin or cabin.d.guest or not cabin:build() or not collect(cabin.workshopRecords) then return false end
+    end
+    for slot in pairs(changed) do if not covered[slot] then return false end end
+    -- No mutations were made until the complete delta was checked. Replay existing dress logic
+    -- against the original appearance, not against the last preview, so repeated choices cannot accumulate.
+    for _,r in ipairs(selected) do
+        restore(r)
+        if r.cabin then Works.cabinDress(r.p,r.e,new) else Works.dress(G,r.p,r.e,new,r.asset) end
+    end
+    if cabin then cabin.mods=new end
+    return true
+end
 function Works.lower(m) return m and -.1*((m.low or 1)-1) or 0 end
 -- ===================================================================== server: c = {life,byId,owns,Economy,touch,share,note,net,money}
 function Works.server(c)
@@ -401,8 +490,9 @@ function Works.client(c)
         local s=slots[at]
         local t={} for k,v in pairs(K.mine(m.id) or {}) do t[k]=v end
         t[s.id]=pick>1 and pick or nil
+        local previous=G.mods
         G.mods=t G.workshopCabin=s.cabin==true
-        c.respawn()
+        if not c.preview(t,previous) then c.respawn(true) end
         if s.id=="exhaust" and pick>1 and c.shot then c.shot(pick) end
         if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
     end

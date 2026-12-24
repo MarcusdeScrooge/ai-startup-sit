@@ -921,6 +921,7 @@ function Estate.server(c)
         if l then l.car=Motors[i].id c.touch(p) share(p) end
         if c.hustle() then c.hustle().drop(p) end
         away(p) p:SetAttribute("NoCar",false) p:SetAttribute("CarHealth",100)
+        p:SetAttribute("NYDOwnDriving",Motors[i].id) -- server-certified car for legal city jobs
         c.place(p,pos,yaw) c.toCar(p)
         c.foot:FireClient(p,"takecar",i,pos,yaw)
     end

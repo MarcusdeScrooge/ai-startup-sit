@@ -1332,15 +1332,25 @@ local function partBones(p,e,origin,grid,cell,k)
         end
     end
     if not found then
-        for ix,x in ipairs(grid.x) do for iy,y in ipairs(grid.y) do for iz,z in ipairs(grid.z) do
-            local r=Vector3.new(x,y,z)
-            if inside(r) then
-                local b=Instance.new("Bone")
-                b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
-                b.CFrame=e.cf:Inverse()*CFrame.new(r)
-                b.Parent=p
-                list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
-            end
+        -- The box test is separable along its three axes. Keep the original ordered indices and
+        -- the Vector3 arithmetic (including float32 boundary rounding); no joint can be lost.
+        local function axes(values,center,extent)
+            local indices={} local cv=Vector3.new(center,0,0)
+            for i,x in ipairs(values) do if math.abs((Vector3.new(x,0,0)-cv).X)<=extent then indices[#indices+1]=i end end
+            return indices
+        end
+        local xs,ys,zs=axes(grid.x,c.X,half.X),axes(grid.y,c.Y,half.Y),axes(grid.z,c.Z,half.Z)
+        local inverse=e.cf:Inverse()
+        local slice=G.slice -- only yields inside the background traffic builder
+        for _,ix in ipairs(xs) do for _,iy in ipairs(ys) do for _,iz in ipairs(zs) do
+            local r=Vector3.new(grid.x[ix],grid.y[iy],grid.z[iz])
+            local b=Instance.new("Bone")
+            b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
+            b.CFrame=inverse*CFrame.new(r)
+            b.Parent=p
+            list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
+            -- Even one large mesh can exceed the existing per-part background frame budget.
+            if slice and #list%24==0 then slice() end
         end end end
     end
     return list

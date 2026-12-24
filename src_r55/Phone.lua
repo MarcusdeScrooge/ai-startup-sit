@@ -235,7 +235,9 @@ function Phone.client(c)
         button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,function() page="wish" draw() end)
         y+=72
         text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
-        text(p,w*.4,y,w*.6,20,st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "",12,amber,right,heavy)
+        local hint=G.life and G.life.job and "🚕  ПОЕЗДКА НА КАРТЕ" or ""
+        if hint=="" then hint=st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "🚕  ТАКСИ НА КАРТЕ" end
+        text(p,w*.4,y,w*.6,20,hint,12,amber,right,heavy)
         y+=24
         local each=math.min(tall and 80 or 62,(h-y-22)/3)
         for i,t in ipairs(Career.tasks(st.day)) do

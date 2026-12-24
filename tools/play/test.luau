@@ -619,6 +619,192 @@ do
     report("legacykit63","old invalid/valid cache paths and actual source retry OK")
   end)
 
+  guard("bonebuild64",function()
+    wait_(2)
+    local beforeQuality,beforeSoft,beforeSlice=G.quality,G.softBody,G.slice
+    local assets={"civic_v3","taxi_t3","maywald_v3","r63_sirocco_v3","r63_velaro_v3"}
+    local totalBrute,totalAxis,totalBones=0,0,0
+    local function verify(name,kit,rec)
+      local grid=kit.meta.grid
+      local function step(a) return #a>1 and math.abs(a[2]-a[1]) or 1 end
+      local cell=Vector3.new(step(grid.x),step(grid.y),step(grid.z))
+      local expected={} local brute,axis,count=0,0,0
+      -- Original algorithm, independently applied to the actual imported source geometry.
+      local names={}
+      for _,e in ipairs(kit.body) do if e.kind~="helm" then
+        local has=false
+        for _,p in ipairs(e.part:GetDescendants()) do if p:IsA("Bone") and p.Name:match("^J%d%d%d%d%d%d") then has=true break end end
+        assert(not has,"fixture changed: source now contains imported joints; use generated-lattice kits")
+        assert(not names[e.part.Name],"duplicate actual body mesh name") names[e.part.Name]=true
+        local half=e.size/2+cell*1.02+Vector3.new(.05,.05,.05) local c=e.cf.Position
+        brute+=#grid.x*#grid.y*#grid.z
+        axis+=#grid.x+#grid.y+#grid.z
+        local inverse=e.cf:Inverse()
+        for ix,x in ipairs(grid.x) do for iy,y in ipairs(grid.y) do for iz,z in ipairs(grid.z) do
+          local r=Vector3.new(x,y,z) local d=r-c
+          if math.abs(d.X)<=half.X and math.abs(d.Y)<=half.Y and math.abs(d.Z)<=half.Z then
+            local bone=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
+            local cf=inverse*CFrame.new(r)
+            expected[e.part.Name.."/"..bone]={ix,iy,iz,cf}
+            count+=1 axis+=1
+          end
+        end end end
+      end end
+      assert(#rec.bones==count,"joint count changed on actual kit "..name)
+      local slices=0
+      local perPart={}
+      for _,b in ipairs(rec.bones) do
+        local key=b.bone.Parent.Name.."/"..b.bone.Name local a=expected[key]
+        assert(a and b.ix==a[1] and b.iy==a[2] and b.iz==a[3],"joint identity changed "..key)
+        local cf=b.bone.CFrame
+        assert((cf.Position-a[4].Position).Magnitude<1e-5 and (cf.RightVector-a[4].RightVector).Magnitude<1e-5 and (cf.UpVector-a[4].UpVector).Magnitude<1e-5,"joint rest transform changed "..key)
+        expected[key]=nil
+        perPart[b.bone.Parent]=(perPart[b.bone.Parent] or 0)+1
+      end
+      assert(next(expected)==nil,"source joints missing")
+      for _,n in pairs(perPart) do slices+=math.floor(n/24) end
+      return brute,axis,count,slices
+    end
+    local ok,err=xpcall(function()
+      G.softBody=true
+      for _,name in ipairs(assets) do
+        local kit=G.kit3(name) assert(kit,"real kit unavailable "..name)
+        G.quality=1
+        local nSlice=0
+        G.slice=function() nSlice+=1 if beforeSlice then beforeSlice() end end
+        local m=G.trafficModel3(name,0xCCD4DA,false) G.slice=beforeSlice
+        assert(m,"actual traffic rig unavailable "..name)
+        local rec=G.trafficSkins[m]
+        assert(rec and #rec.bones>0,"generated joints unavailable "..name)
+        local brute,axis,count,extra=verify(name,kit,rec)
+        totalBrute+=brute totalAxis+=axis totalBones+=count
+        local meshParts=0 for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") then meshParts+=1 end end
+        assert(meshParts==#kit.body+#kit.wheels.FR+#kit.wheels.FL+#kit.wheels.RR+#kit.wheels.RL,"rendered mesh count changed")
+        -- Actual dent + pool reset use the same joint IDs/rest frames on both versions.
+        assert(G.trafficCrush(m,{.9,.9,0,0,0,0},{power=160,x=.2,f=1,force=1}),"crush failed")
+        local moved=0 for _,b in ipairs(rec.bones) do if b.bone.Transform.Position.Magnitude>.01 then moved+=1 end end
+        assert(moved>0,"dent did not move joints")
+        G.trafficReset(m)
+        for _,b in ipairs(rec.bones) do assert(b.bone.Transform.Position.Magnitude<1e-5 and (b.bone.Transform.LookVector-Vector3.new(0,0,-1)).Magnitude<1e-5,"pool reset failed") end
+        m:Destroy()
+        report(name,"meshes",meshParts,"bones",count,"moved/reset",moved,"brute candidates",brute,"axis+accepted",axis,"slice calls",nSlice,"expected before",#kit.body,"expected after",#kit.body+extra)
+        -- Headless CPU only: identical pre/post real rig builds, no GPU/FPS claim. Warmup above.
+        for _,quality in ipairs({1,4}) do
+          G.quality=quality local ts={}
+          for i=1,5 do
+            local t=os.clock() local q=G.trafficModel3(name,0xCCD4DA,false) ts[i]=(os.clock()-t)*1000
+            assert(q and #G.trafficSkins[q].bones==count,"benchmark geometry changed")
+            q:Destroy()
+          end
+          table.sort(ts) local sum=0 for _,t in ipairs(ts) do sum+=t end
+          report("BONEBUILD64",name,"quality",quality,string.format("mean %.3f ms median %.3f worst %.3f",sum/#ts,ts[3],ts[#ts]))
+        end
+      end
+      report("BONEBUILD64 totals","generated joints",totalBones,"old 3D candidates",totalBrute,"new axis tests+accepted",totalAxis,string.format("work reduction %.1f%%",100*(1-totalAxis/totalBrute)))
+    end,function(e) return debug.traceback(tostring(e),2) end)
+    G.quality,G.softBody,G.slice=beforeQuality,beforeSoft,beforeSlice
+    assert(ok,err)
+  end)
+
+  guard("workshop64",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.3) end
+    local W,Works=G.works,module("Works") local pr=H.profile[me] local ids={"hai","r63_sirocco","r63_velaro"}
+    assert(W and pr,"workshop unavailable")
+    local optimized=type(Works.previewRig)=="function"
+    local have={} for _,m in ipairs(Motors) do have[m.id]=m end
+    for _,id in ipairs(ids) do assert(have[id],"missing actual catalogue car "..id) pr.owned[id]=true end
+    pr.cash=500000 player:SetAttribute("Cash",pr.cash)
+    player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode({"studio","kanzo",ids[1],ids[2],ids[3]}))
+    G.quality=1 flow.quality=1 G.automatic=false
+    local go=press("паркинг") or press("Паркинг") if go then go() end wait_(2)
+    local function snapshot()
+      local found={}
+      local function remember(key,p)
+        if not p:IsA("MeshPart") then return end
+        local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+        local a={Color=p.Color,Material=p.Material,MaterialVariant=p.MaterialVariant,Reflectance=p.Reflectance,Transparency=p.Transparency,
+          LocalTransparencyModifier=p.LocalTransparencyModifier,TextureID=p.TextureID,MeshId=p.MeshId,Size=p.Size,Surface=sa~=nil}
+        if sa then
+          a.Tint=sa.Color
+          for _,k in ipairs({"ColorMap","NormalMap","MetalnessMap","RoughnessMap"}) do local ok,v=pcall(function() return sa[k] end) if ok then a[k]=v end end
+        end
+        assert(not found[key],"duplicate snapshot key "..key) found[key]=a
+      end
+      for _,k in ipairs(rig.skin.parts or {}) do
+        if k.e.cat=="P" or k.e.cat=="K" or k.e.cat=="C" or k.e.cat=="G" or k.e.cat=="I" then remember("body:"..k.part.Name,k.part) end
+      end
+      for i,w in ipairs(rig.wheels or {}) do for j,p in ipairs(w.model:GetDescendants()) do
+        if p:IsA("MeshPart") then remember("wheel:"..i..":"..j..":"..p.Name,p) end
+      end end
+      if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static or {}) do
+        if p.Name:match("^C_leather_") or p.Name:match("^C_soft_") or p.Name:match("^C_fabric_") or p.Name:match("^C_wood_") or p.Name:match("^C_carbon_") then remember("cabin:"..p.Name,p) end
+      end end
+      return found
+    end
+    local function parity(a,b,label)
+      local n=0 for name,x in pairs(a) do
+        local y=b[name] assert(y,label..": part missing "..name)
+        for k,v in pairs(x) do assert(y[k]==v,label..": "..name.." "..k.." differs") end
+        for k,v in pairs(y) do assert(x[k]==v,label..": "..name.." "..k.." extra") end
+        n+=1
+      end
+      for name in pairs(b) do assert(a[name],label..": extra part "..name) end
+      return n
+    end
+    local function metric(ts) table.sort(ts) local sum=0 for _,t in ipairs(ts) do sum+=t end return string.format("mean %.3f ms median %.3f worst %.3f",sum/#ts,ts[math.ceil(#ts/2)],ts[#ts]) end
+    local T=W.test
+    for _,id in ipairs(ids) do
+      G.estateNet:FireServer("tune",id) wait_(1.5)
+      assert(spec.id==id and rig.kit and rig.kit.v3,"actual source vehicle did not enter studio "..id)
+      command("works") frames(3) assert(W.open,"workshop did not open")
+      local cargo=pr.cash local raw=player:GetAttribute("Mods")
+      local slots={{"finish",2,3},{"rims",3,4},{"cal",2,4},{"chrome",2,3},{"glass",2,3},{"trim",4,5},{"upholstery",3,4},{"cabintrim",2,3}}
+      for _,q in ipairs(slots) do
+        local slot,a,b=q[1],q[2],q[3]
+        if Works.fits(spec,slot) then
+          T.slot(slot) frames(5)
+          if (slot=="upholstery" or slot=="cabintrim") and id=="hai" then
+            local until_=os.clock()+15
+            while not (rig.cabin and rig.cabin.inside) and os.clock()<until_ do wait_(.25) frames(4) end
+            assert(rig.cabin and rig.cabin.inside,"real legacy cabin unavailable")
+          end
+          local original=rig local initialSpec=spec local born=rig.body.PrimaryPart
+          local ts={} local first,n= nil,0
+          for i,opt in ipairs({a,b,a,b,a}) do
+            local t=os.clock() T.pick(opt) ts[#ts+1]=(os.clock()-t)*1000
+            if rig==original then n+=1 end
+            frames(3)
+            assert(spec.accel==initialSpec.accel and spec.top==initialSpec.top,"cosmetic preview changed drivetrain")
+            if i==1 then first=snapshot() elseif i==3 or i==5 then parity(first,snapshot(),"cumulative "..id.." "..slot) end
+          end
+          if optimized then assert(n==5 and rig.body.PrimaryPart==born,"cosmetic preview rebuilt actual rig "..id.." "..slot) else assert(n==0,"baseline unexpectedly reused") end
+          local direct=snapshot()
+          spawn() frames(3) -- forced old full rebuild, identical mods and camera mode
+          local parts=parity(direct,snapshot(),"full-rebuild parity "..id.." "..slot)
+          report("WORKSHOP64",id,slot,"reused",n,"matching parts",parts,metric(ts))
+        end
+      end
+      assert(pr.cash==cargo and player:GetAttribute("Mods")==raw,"preview changed wallet or save")
+      -- Deliberately non-reversible/physical options retain the safe full rebuild.
+      T.slot("engine") T.pick(1) frames(2) local r=rig local stock=spec.accel
+      T.pick(2) frames(3) assert(rig~=r and spec.accel>stock,"engine did not rebuild/tune") T.pick(1) frames(2)
+      T.slot("trim") T.pick(4) frames(3) r=rig T.pick(2) frames(3) assert(rig~=r,"carbon must rebuild") r=rig T.pick(4) frames(3) assert(rig~=r,"carbon rollback must rebuild")
+      -- Actual purchase and close/rollback remain on the saved-mod path.
+      T.slot("upholstery") T.pick(4) T.buy() wait_(.8)
+      assert(W.mine(id).upholstery==4 and pr.cash==cargo-Works.price(spec,"upholstery",4),"purchase or save failed")
+      T.pick(3) frames(3) W.close() frames(4)
+      assert(not G.workshopCabin and G.mods.upholstery==4,"preview leaked after closing")
+      command("works") frames(3) T.slot("upholstery") frames(4)
+      local installed=snapshot() T.pick(4) frames(3) parity(installed,snapshot(),"saved installation "..id)
+      W.close() command("park") wait_(1.4)
+    end
+    H.dirty[me]=true H.saveWallet(me)
+    local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    for _,id in ipairs(ids) do assert(d.life.mods[id].on.upholstery==4,"saved appearance missing "..id) end
+    report("WORKSHOP64","all real source/legacy cosmetic states matched full rebuild; physics/carbon fallback and saved rollback passed",optimized)
+  end)
+
   guard("source63",function()
     wait_(2)
     local pr=H.profile[me] assert(pr,"wallet unavailable")
@@ -893,6 +1079,144 @@ do
     exercise("purchase",function() G.purchase=true end,function() G.purchase=false end)
     exercise("garage",toGarage,function() launch(false) motion.sweepAt=nil end)
     cameraMode=1 setMode()
+  end)
+
+  guard("taxijobs",function()
+    local pr=H.profile[me] assert(pr and G.life,"profile/life missing")
+    local L,LF=G.life,module("Life")
+    local lifeNet,drivers=remote("LifeNet"),remote("Drivers")
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+    player:SetAttribute("Wanted",0) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false)
+    player:SetAttribute("Studio",false) player:SetAttribute("InStore",false) player:SetAttribute("ShopVisit",0)
+    player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("CarHealth",100) G.limbo=false
+    -- Dispatch the existing owned starter through the real server path (not a synthetic ownership marker).
+    local function ownedDispatch()
+      player:SetAttribute("InApartment",false) player:SetAttribute("InParking","studio") player:SetAttribute("Studio",false)
+      player:SetAttribute("OnFoot",true) player:SetAttribute("NoCar",true)
+      G.estateNet:FireServer("drive","kanzo")
+      local t=os.clock() while player:GetAttribute("NYDOwnDriving")~="kanzo" and os.clock()-t<5 do wait_(.2) end
+      assert(player:GetAttribute("NYDOwnDriving")=="kanzo" and not player:GetAttribute("OnFoot"),"real estate dispatch did not certify owned car")
+      G.limbo=false wait_(.5)
+      local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+      assert(h and type(h.HipHeight)=="number" and h.HipHeight>=0,"invalid avatar height after returning to car")
+    end
+    ownedDispatch()
+    flow.enabled=false flow.protect=flow.time+200 trial.active=false trial.bench=false
+    local stops={} local by={} for _,s in ipairs(LF.spots(R)) do if s.kind=="taxi" then stops[#stops+1]=s by[s.id]=s local e,d,u=R.near(s.p.X,s.p.Z) assert(e and e.k==4 and d<e.curb and u>90 and e.len-u>90,"unsafe taxi stop "..s.id) end end
+    assert(#stops>=6,"not enough safe stops")
+    local pick=stops[1]
+    local function send(op,...) lifeNet:FireServer(op,...) task.wait(.2) end
+    local function pose(p,n)
+      for _=1,n or 1 do drivers:FireServer(p.X,p.Y,p.Z,0,0,index,paint,0) task.wait(.125) end
+    end
+    local function put(p) place({x=p.X,y=p.Y,z=p.Z,yaw=0}) v.speed=0 flow.protect=flow.time+200 pose(p,8) end
+    local function offer(s)
+      put(s.p) send("taxiOffer",s.id)
+      assert(L.job and L.job.phase=="offer" and L.job.pick==s.id and by[L.job.drop],"valid taxi offer missing")
+      assert(L.job.fare>=700 and L.job.fare<=2050,"unreasonable fare")
+      pose(s.p,8) return L.job
+    end
+    local function accept(j,s) send("taxiAccept",j.id) assert(L.job and L.job.phase=="ride","accepted ride missing") pose(s.p,4) end
+    local before=pr.cash
+    put(pick.p)
+    pr.readOnly=true player:SetAttribute("WalletTemporary",true) send("taxiOffer",pick.id) assert(not L.job and pr.cash==before,"read-only offer accepted")
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+    player:SetAttribute("NYDOwnDriving",nil) send("taxiOffer",pick.id) assert(not L.job and pr.cash==before,"uncertified car accepted")
+    ownedDispatch() put(pick.p)
+    send("taxiOffer","unknown") assert(not L.job,"unknown pickup accepted")
+    put(Vector3.new(pick.p.X+130,0,pick.p.Z+130)) send("taxiOffer",pick.id) assert(not L.job,"remote pickup accepted")
+    local j=offer(pick) send("taxiAccept",j.id+999) assert(L.job.phase=="offer","stale ID accepted")
+    send("taxiOffer",stops[2].id) assert(L.job.id==j.id,"second active order")
+    local shot,pics=shooter()
+    local uiLife=pg:FindFirstChild("NYDLife") assert(uiLife,"Life gui missing")
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(5) task.wait(.15) G.life.tick(.1)
+      local a=uiLife:FindFirstChild("PlaceAction",true) local b=uiLife:FindFirstChild("PlaceSecondary",true) local c=uiLife:FindFirstChild("NavigationChip",true)
+      assert(a and b and c and a.Visible and b.Visible and c.Visible,"offer UI absent "..q[1])
+      local base=a.Parent local sc=base:FindFirstChildOfClass("UIScale").Scale
+      local cancel=c:FindFirstChild("NavigationCancel") assert(cancel and cancel.Visible,"cancel target missing")
+      local function rect(f)
+        local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+        local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+        for _,n in ipairs(chain) do
+          local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+          local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
+          if ns then fw*=ns.Scale fh*=ns.Scale end
+          x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+          if ns then ss*=ns.Scale end w,h=fw,fh
+        end return {x,y,x+w,y+h}
+      end
+      local function overlap(a_,b_) return math.min(a_[3],b_[3])-math.max(a_[1],b_[1])>1 and math.min(a_[4],b_[4])-math.max(a_[2],b_[2])>1 end
+      for _,f in ipairs({a,b,c,cancel}) do
+        local z=rect(f) assert(z[1]>=0 and z[2]>=0 and z[3]<=VIEW.X+1 and z[4]<=VIEW.Y+1,"taxi UI beyond screen "..q[1])
+      end
+      assert(not overlap(rect(a),rect(b)),"offer buttons overlap")
+      assert(a.Size.Y.Offset*sc>=40-.01 and b.Size.Y.Offset*sc>=36-.01 and cancel.Size.Y.Offset*sc>=36-.01 and cancel.Size.X.Offset*sc>=36-.01,"small physical taxi targets "..q[1])
+      local hud=pg:FindFirstChild("NewYorkDrive") assert(hud,"missing driving HUD")
+      local controls={left=true,right=true,brake=true,gas=true,lock=true,view=true,reset=true,garage=true,music=true,lamps=true,map=true,hop=true}
+      local tested=0
+      for _,f in ipairs(hud:GetDescendants()) do
+        if f:IsA("TextButton") and controls[f.Name] then
+          local shown=true local n=f while n and n:IsA("GuiObject") do if not n.Visible then shown=false break end n=n.Parent end
+          if shown then
+            tested+=1 local z=rect(f)
+            assert(not overlap(rect(a),z) and not overlap(rect(b),z) and not overlap(rect(c),z),"taxi overlaps driving control "..q[1]..":"..f.Name)
+          end
+        end
+      end
+      assert(tested>=10,"expected visible driving buttons")
+      report("taxijobs UI",q[1],a.Text,b.Text,math.floor(a.Size.Y.Offset*sc),math.floor(b.Size.Y.Offset*sc),math.floor(cancel.Size.Y.Offset*sc),"controls",tested)
+      shot("taxi_"..q[1].."_offer")
+    end
+    send("taxiCancel",j.id) assert(not L.job and pr.cash==before and not L.jobTicket,"cancel altered money or retained passenger")
+    send("taxiOffer",pick.id) assert(not L.job,"cancel cooldown ignored") task.wait(4.2)
+    j=offer(pick) accept(j,pick)
+    local drop=by[j.drop] send("taxiFinish",j.id) assert(L.job and pr.cash==before,"remote finish paid")
+    pose(drop.p,2) task.wait(.25) assert(not L.job and pr.cash==before,"teleport paid or ticket survived")
+    task.wait(4.2)
+    j=offer(pick) accept(j,pick)
+    -- A gap in accepted pose samples cannot turn into a large jump, even after normal travel.
+    task.wait(2.7) pose(Vector3.new(pick.p.X,pick.p.Y,pick.p.Z+180),1) task.wait(.3)
+    assert(not L.job and pr.cash==before,"stale-gap teleport allowed")
+    task.wait(4.2)
+    j=offer(pick) accept(j,pick)
+    -- A plausible speed does not make a route through city blocks valid.
+    for i=1,48 do pose(Vector3.new(pick.p.X-i*12,0,pick.p.Z),1) end
+    assert(not L.job and pr.cash==before,"continuous off-road spoof paid or retained ticket")
+    task.wait(4.2)
+    -- Old profile: preserve all existing fields and simulate legacy unrelated progress.
+    pr.life=pr.life or {} local originalLife=pr.life local wardrobe=pr.life.boutique
+    pr.life.race=pr.life.race or {} pr.life.race.race1=2 pr.life.legacyMarker="KEEP"
+    j=offer(pick) accept(j,pick) drop=by[j.drop]
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do VIEW=q[2] frames(4) task.wait(.14) G.life.tick(.1) shot("taxi_"..q[1].."_ride") end
+    local function leg(a,b)
+      local n=math.max(1,math.ceil((a-b).Magnitude/12))
+      for k=1,n do pose(a:Lerp(b,k/n),1) end
+    end
+    local start=pick.p local goal=drop.p
+    if math.abs(start.X-goal.X)>35 then
+      local cross=1850 local best=math.huge
+      for _,z in ipairs({1100,1850,2600,4250}) do local d=math.abs(z-start.Z)+math.abs(z-goal.Z) if d<best then best=d cross=z end end
+      local a=Vector3.new(start.X,0,cross) local b=Vector3.new(goal.X,0,cross)
+      leg(start,a) leg(a,b) leg(b,goal)
+    else leg(start,goal) end
+    pose(goal,10) v.x,v.y,v.z=goal.X,goal.Y,goal.Z v.speed=0
+    local balance=pr.cash local fare=j.fare
+    send("taxiFinish",j.id)
+    assert(not L.job and pr.cash>=balance+fare and pr.cash<=balance+fare+10000,"normal fare did not settle")
+    local paid=pr.cash send("taxiFinish",j.id) assert(pr.cash==paid,"duplicate fare")
+    send("taxiOffer",drop.id) assert(not L.job,"success cooldown ignored")
+    assert(pr.life==originalLife and pr.life.boutique==wardrobe and pr.life.race.race1==2 and pr.life.legacyMarker=="KEEP","old save changed")
+    H.dirty[me]=true H.saveWallet(me)
+    local data=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    assert(data and data.life and data.life.race.race1==2 and data.life.legacyMarker=="KEEP" and data.cash==paid,"wallet or old save not saved")
+    if wardrobe then
+      local function same(a,b) if type(a)~=type(b) then return false end if type(a)~="table" then return a==b end
+        for k,v in pairs(a) do if not same(v,b[k]) then return false end end for k in pairs(b) do if a[k]==nil then return false end end return true end
+      assert(same(data.life.boutique,wardrobe),"boutique ownership changed while saving taxi fare")
+    end
+    report("taxijobs PASS",#stops,"normal fare",fare,"gain",paid-balance,"cancel spoof offroad stale-gap uncertified duplicate read-only old save")
+    _G.DUMP=table.concat(pics,"\n")
   end)
 
   guard("lamps",function()

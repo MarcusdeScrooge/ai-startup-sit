@@ -568,6 +568,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
+    if Atelier.hustle and Atelier.hustle.jobPose then Atelier.hustle.jobPose(p,carAt[p],now) end
     -- R55: only to those who can see the car (devices draw other drivers up to 760 studs away): a full server sent each
     -- movement of every car to everybody, which is what makes phones on a mobile network stutter.
     for _,peer in ipairs(Players:GetPlayers()) do
@@ -609,7 +610,7 @@ end
 local function bust(p,kind,who)
     if bustAt[p] and os.clock()-bustAt[p]<6 then return end
     bustAt[p]=os.clock()
-    p:SetAttribute("Getaway",nil)
+    p:SetAttribute("Getaway",nil) p:SetAttribute("NYDOwnDriving",nil)
     local cash=Economy.get(p)
     local fine=kind=="blown" and 0 or math.floor(cash*.1) -- blown up by somebody: no fine
     if fine>0 then Economy.spend(p,fine,kind) end
@@ -913,7 +914,7 @@ end
 Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
-    p:SetAttribute("InStore",false)
+    p:SetAttribute("InStore",false) p:SetAttribute("NYDOwnDriving",nil)
     p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("Studio",false) p:SetAttribute("NoCar",true)
     p:SetAttribute("Armor",0)
     local backpack=p:WaitForChild("Backpack",10)
@@ -1024,7 +1025,7 @@ end
 task.spawn(function()
     local ok,err=pcall(function()
         Atelier.hustle=require(store:WaitForChild("Hustle")).start({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),
-            Economy=Economy,stars=stars,setStars=setStars,profile=profile,carAt=carAt,damageAt=damageAt,rootOf=rootOf,store=store,publish=publish,career=Atelier.career,
+            Economy=Economy,stars=stars,setStars=setStars,profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,publish=publish,career=Atelier.career,
             hidden=Wanted.hidden,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
     end)
@@ -1080,7 +1081,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
     elseif op=="repair" and not p:GetAttribute("OnFoot") then p:SetAttribute("CarHealth",100)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or not ((root.Position-arg).Magnitude<=20) then return end
-        carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false)
+        carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         toCar(p)
         Wanted.changed(p,.5)
         if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0) else Atelier.hustle.drop(p) end end
@@ -1110,7 +1111,7 @@ Atelier.air,Atelier.calm,Atelier.serial,Atelier.shots={},setmetatable({},{__mode
 function Atelier.blow(v,by,kind) -- the car of player v goes up
     if (Atelier.calm[v] or 0)>os.clock() or not carAt[v] then return false end
     Atelier.calm[v]=os.clock()+16
-    v:SetAttribute("CarHealth",0)
+    v:SetAttribute("CarHealth",0) v:SetAttribute("NYDOwnDriving",nil)
     armsRemote:FireAllClients("carboom",v.UserId,carAt[v],carBearing[v] or 0)
     if by and by~=v then
         footRemote:FireClient(by,"note","ВЫ ВЗОРВАЛИ МАШИНУ ИГРОКА "..v.DisplayName)

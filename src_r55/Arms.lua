@@ -1527,7 +1527,9 @@ end
 function A.leave() -- into the car
     A.noHands() S.fp=false S.near=false
     A.closeStrip() street.clearInput() street.release() street.scripted=false S.crouch=false S.scoped=false scopeOn(false) S.hid=false
-    if S.hipFor and S.hipFor.Parent then S.hipFor.HipHeight=S.hip end S.hip=nil
+    -- Entering a car twice before a pedestrian tick can leave no cached height.
+    if S.hipFor and S.hipFor.Parent and type(S.hip)=="number" then S.hipFor.HipHeight=S.hip end
+    S.hip,S.hipFor=nil,nil
     local ch=player.Character if ch then for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
     if remote then remote:FireServer("stance",false) end
     vig.Visible=false S.hurt=0 input.MouseIconEnabled=true

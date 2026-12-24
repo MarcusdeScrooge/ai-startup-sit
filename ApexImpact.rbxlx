@@ -179,7 +179,7 @@ end
 local KIND={ -- icon, colour, group
     home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
-    jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},
+    jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},
 }
 Life.KIND=KIND
 function Life.spots(R)
@@ -235,6 +235,15 @@ function Life.spots(R)
             add("fish"..i,"fish","РЫБАЛКА: ПИРС "..r[4],"Забросьте удочку и ждите поклёвки. Улов продаётся сразу",V(x,0,r[1]),{rail=X+2936+r[2]})
         end
     end
+    -- R64: short curbside rides on existing avenues, away from junctions. No extra rigs or fixtures.
+    for i,t in ipairs({{-640,1450,"ТАЙМС-СКВЕР"},{170,735,"РОКФЕЛЛЕР-ЦЕНТР"},{810,2210,"МЭДИСОН"},{1200,2990,"ПАРК-АВЕНЮ"},{1840,1490,"ИСТ-САЙД"},{-2010,2950,"ВЕСТ-САЙД"},{-1380,2220,"БРОДВЕЙ"},{170,3850,"ЭМПАЙР-СТЕЙТ"}}) do
+        local e,d,u=R.near(X+t[1],t[2])
+        if e and e.k==4 and d<1 and u>100 and e.len-u>100 then
+            local at=V(e.a.x+e.dx*u,0,e.a.z+e.dz*u)
+            local side=V(-e.dz,0,e.dx)
+            add("taxi"..i,"taxi",t[3],"Частный извоз — короткие поездки по городу. Остановитесь у тротуара, чтобы выбрать заказ.",at+side*(e.curb-5),{curb=at+side*(e.curb+5),axis=V(e.dx,0,e.dz)})
+        end
+    end
     Life.list=list
     return list
 end
@@ -285,11 +294,15 @@ function Life.client(c)
     -- line that tells where to go
     local chip=box(base,0,12,360,44,ink,.2,14)
     local chipText=text(chip,14,0,300,44,"",16,paper)
-    local chipOff=button(chip,322,6,32,32,"×",22,line,dim,function() L.go(nil) end)
+    local chipOff=button(chip,322,6,32,32,"×",22,line,dim,function()
+        if L.job then L.cancelJob() else L.go(nil) end
+    end)
+    chip.Name="NavigationChip" chipText.Name="NavigationText" chipOff.Name="NavigationCancel"
     chip.Visible=false
     -- one big action button for places one drives or walks up to
     local act=button(base,0,0,430,62,"",19,0xFFB03A,0x14181F,function() if L.action then L.action() end end)
     local act2=button(base,0,0,430,44,"",15,panel,paper,function() if L.action2 then L.action2() end end)
+    act.Name="PlaceAction" act2.Name="PlaceSecondary"
     act.Visible=false act2.Visible=false
     local count=text(base,0,0,600,120,"",92,paper,mid,Enum.Font.GothamBlack) count.TextStrokeTransparency=.4 count.Visible=false
     -- stolen car
@@ -403,7 +416,8 @@ function Life.client(c)
         local cardInfo=text(card,16,32,card.Size.X.Offset-150,56,"",13,dim) cardInfo.TextWrapped=true cardInfo.TextYAlignment=Enum.TextYAlignment.Top cardInfo.TextTruncate=Enum.TextTruncate.None
         local chosen
         local cardGo=button(card,card.Size.X.Offset-128,26,114,46,"МАРШРУТ",14,0xFFB03A,0x14181F,function()
-            if L.nav==chosen then L.go(nil) else L.go(chosen,true) end
+            if L.job and L.job.phase=="ride" and chosen==L.jobNav then L.cancelJob()
+            elseif L.nav==chosen then L.go(nil) else L.go(chosen,true) end
             L.pick(chosen)
         end)
         function L.pick(s)
@@ -417,7 +431,7 @@ function Life.client(c)
             if s.kind=="home" then extra=owned(s.flat.id) and "ВАША. " or s.price>0 and "Цена "..cash(s.price)..". " or "Бесплатно. "
             elseif L.saved[s.kind] then extra=starsOf(s).."  " end
             cardInfo.Text=string.format("%s%s  •  %d м",extra,s.desc or "",d)
-            cardGo.Text=L.nav==s and "УБРАТЬ" or "МАРШРУТ"
+            cardGo.Text=L.job and L.job.phase=="ride" and s==L.jobNav and "ОТМЕНИТЬ" or L.nav==s and "УБРАТЬ" or "МАРШРУТ"
             route()
         end
         for _,s in ipairs(spots) do
@@ -455,7 +469,7 @@ function Life.client(c)
         list.ScrollBarThickness=4 list.ScrollingDirection=Enum.ScrollingDirection.Y
         local x0,z0=where()
         local y=0
-        for _,group in ipairs({"ДОМА","УГОН","АКТИВНОСТИ","ГОРОД","МАГАЗИНЫ"}) do
+        for _,group in ipairs({"ДОМА","ПОДРАБОТКИ","УГОН","АКТИВНОСТИ","ГОРОД","МАГАЗИНЫ"}) do
             text(list,12,y,200,26,group,12,0xFFB03A,nil,Enum.Font.GothamBlack) y+=26
             local rows={} for _,s in ipairs(spots) do if s.group==group then rows[#rows+1]=s end end
             for _,s in ipairs(rows) do
@@ -515,9 +529,54 @@ function Life.client(c)
     end
     -- ---------- the way to a chosen place ----------
     function L.go(s,manual)
+        if L.job and L.job.phase=="ride" and L.jobNav and s~=L.jobNav then
+            if manual then L.say("СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ПОЕЗДКУ  ×",3) end
+            return
+        end
         L.nav=s L.manual=s and manual or nil
         if G.prompts then G.prompts.target(s and s.p,s and rgb(s.kind=="home" and 0xBFE8CC or s.kind=="fence" and 0xFFB4A4 or s.kind=="shop" and 0xB6DFF5 or 0xFFD79A)) end
         if not s then chip.Visible=false end
+    end
+    -- The order belongs to the server; navigation and the one already existing pedestrian are presentation only.
+    function L.cancelJob()
+        if L.job then net:FireServer("taxiCancel",L.job.id) end
+    end
+    function L.jobRoute()
+        local j=L.job
+        return j and byId[j.phase=="offer" and j.pick or j.drop]
+    end
+    function L.jobHint()
+        if L.job then return L.jobRoute() end
+        local x,z=where() local best,bd
+        for _,s in ipairs(spots) do if s.kind=="taxi" then
+            local d=(s.p.X-x)^2+(s.p.Z-z)^2
+            if not bd or d<bd then best,bd=s,d end
+        end end
+        return best
+    end
+    local function jobUpdate(j,message,paid)
+        local old=L.job
+        if old and not j then
+            L.job=nil
+            if L.jobTicket and G.taxiCancel then G.taxiCancel(L.jobTicket) end L.jobTicket=nil
+            if L.nav==L.jobNav then L.go(L.jobPrevious,L.jobManual) end
+            L.jobNav,L.jobPrevious,L.jobManual=nil,nil,nil
+        end
+        if j and j.phase=="ride" and (not old or old.phase~="ride") then
+            L.jobPrevious,L.jobManual=L.nav,L.manual
+            L.jobNav=byId[j.drop] L.go(L.jobNav,false)
+            local stop=byId[j.pick]
+            local v=c.state()
+            if stop and G.taxiReserve and G.taxiBoard and (V(v.x,0,v.z)-stop.p).Magnitude<19 then
+                local a=V(v.x,.32,v.z)+V(math.cos(v.yaw),0,math.sin(v.yaw))*3
+                local b=V(v.x,.32,v.z)-V(math.cos(v.yaw),0,math.sin(v.yaw))*3
+                local door=(a-stop.curb).Magnitude<(b-stop.curb).Magnitude and a or b
+                L.jobTicket=G.taxiReserve(stop.curb+V(0,.32,0),door,stop.axis,0)
+                if L.jobTicket then G.taxiBoard(L.jobTicket,door) end
+            end
+        end
+        L.job=j
+        if message then L.say(message..(paid and "   +"..cash(paid) or ""),4) if paid then mix:chime() end end
     end
     local function nearest(kind)
         local x,z=where() local best,bd
@@ -848,6 +907,7 @@ function Life.client(c)
     end
     local function build()
         for _,s in ipairs(spots) do
+            if s.kind=="taxi" then continue end -- markers only, no more world objects or build yields
             if s.kind=="shop" then garageFront(s,false)
             elseif s.kind=="fence" then if s.pier then port(s) else garageFront(s,true) end
             elseif s.kind=="race" then
@@ -884,20 +944,40 @@ function Life.client(c)
     end
     task.spawn(build)
     -- ---------- layout and the tick ----------
-    local laidW,laidH
+    local laidW,laidH,laidJob
     local function layout()
         local cam=workspace.CurrentCamera local vp=cam and cam.ViewportSize
-        if not vp or vp.X<2 or laidW==vp.X and laidH==vp.Y then return end
-        laidW,laidH=vp.X,vp.Y
+        if not vp or vp.X<2 then return end
+        local job=not not (L.job or L.jobPrompt)
+        local resized=laidW~=vp.X or laidH~=vp.Y
+        if not resized and laidJob==job then return end
+        laidW,laidH,laidJob=vp.X,vp.Y,job
         local vert=vp.X/vp.Y<1.17
         local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
         scale.Scale=f W,H=vp.X/f,vp.Y/f base.Size=UDim2.fromOffset(W,H)
-        chip.Position=UDim2.fromOffset(vert and W-372 or (W-360)/2,vert and 58 or 14)
-        act.Position=UDim2.fromOffset((W-430)/2,H-(vert and 594 or 176)) act2.Position=UDim2.fromOffset((W-430)/2,H-(vert and 524 or 106))
+        -- The job controls keep comfortable physical targets on phones; keep the existing
+        -- HUD gutters and restore the old dimensions when there is no nearby job/contract.
+        local cw=job and math.min(W-24,math.max(360,math.ceil(248/f))) or 360
+        local cancel=job and math.max(32,math.ceil(36/f)) or 32
+        local ch=math.max(44,cancel+12)
+        local cy=vert and (job and math.max(0,math.max(61/f,109)-ch-8) or 58) or 14
+        chip.Size=UDim2.fromOffset(cw,ch)
+        chip.Position=UDim2.fromOffset(vert and W-cw-12 or (W-cw)/2,cy)
+        chipText.Size=UDim2.fromOffset(cw-cancel-28,ch)
+        chipText.TextSize=job and math.max(16,math.ceil(11/f)) or 16
+        chipOff.Size=UDim2.fromOffset(cancel,cancel) chipOff.Position=UDim2.fromOffset(cw-cancel-6,6)
+        local aw=job and math.min(W-24,math.max(430,math.ceil(268/f))) or 430
+        local ah=job and math.max(62,math.ceil(40/f)) or 62
+        local bh=job and math.max(44,math.ceil(36/f)) or 44
+        local by=H-(vert and 524 or 106)
+        act.Size=UDim2.fromOffset(aw,ah) act2.Size=UDim2.fromOffset(aw,bh)
+        act.TextSize=job and math.max(19,math.ceil(13/f)) or 19
+        act2.TextSize=job and math.max(15,math.ceil(12/f)) or 15
+        act.Position=UDim2.fromOffset((W-aw)/2,by-ah-8) act2.Position=UDim2.fromOffset((W-aw)/2,by)
         count.Position=UDim2.fromOffset((W-600)/2,H*.3)
         toast.Position=UDim2.fromOffset((W-560)/2,vert and 600 or 232)
         hotBox.Position=UDim2.fromOffset(vert and 27 or 204,vert and 452 or 92)
-        L.close()
+        if resized then L.close() end
     end
     local slow,hotAt=0,0
     local function arrow(bearing)
@@ -914,6 +994,13 @@ function Life.client(c)
         local x,z,yaw,y=where()
         local foot=street.on
         raceTick()
+        if L.jobTicket then
+            local ticket=L.jobTicket local stop=L.job and byId[L.job.pick]
+            if ticket.done or not ticket.valid then L.jobTicket=nil
+            elseif not stop or (stop.p.X-x)^2+(stop.p.Z-z)^2>25^2 or math.abs(v.speed)>12 then
+                if G.taxiCancel then G.taxiCancel(ticket) end L.jobTicket=nil
+            end
+        end
         if map then map.tick() end
         if foot then chuteTick(dt) rodTick() elseif chute then pack() elseif rod then reel() end
         if not foot and not L.race and not trial.active and not trial.bench then cameras(v,x,z) L.zone=drifting(v,x,z,dt) else L.zone=nil end
@@ -932,6 +1019,15 @@ function Life.client(c)
         elseif slide.pts>30 then
             chip.Visible=true chipOff.Visible=false
             chipText.Text=string.format("🌀  ЗАНОС   %d",slide.pts)
+        elseif L.job then
+            local j=L.job local s=byId[j.drop]
+            local d=s and math.sqrt((s.p.X-x)^2+(s.p.Z-z)^2) or 0
+            chip.Visible=true chipOff.Visible=true
+            if j.phase=="offer" then chipText.Text="🚕  ДО "..(s and s.name or "ТОЧКИ").."   "..cash(j.fare)
+            elseif s then
+                local tx,tz=s.p.X,s.p.Z if d>150 then tx,tz=street.waypoint(x,z,tx,tz) end
+                chipText.Text=string.format("🚕 %s %d м  •  %s",d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-yaw),d*.28,s.name)
+            end
         elseif L.nav and L.nav.kind~="hide" then -- the way to a hiding place is the goal line of module Arms
             local s=L.nav
             local d=math.sqrt((s.p.X-x)^2+(s.p.Z-z)^2)
@@ -946,20 +1042,32 @@ function Life.client(c)
         -- the action at this place
         L.action,L.action2=nil,nil
         local label,label2
+        L.jobPrompt=false
         if L.canOpen then label="🪂  РАСКРЫТЬ ПАРАШЮТ" L.action=unfold
         elseif rod then
             label=rod.bite and "ТЯНИ!!!" or "🎣  ЖДЁМ ПОКЛЁВКУ…" L.action=function() if rod and rod.bite then net:FireServer("hook") else tell("РАНО",1) end end
+        elseif L.job and not open() and not r and not visiting and not chute and not foot and math.abs(v.speed)<9 then
+            local j=L.job local stop=byId[j.phase=="offer" and j.pick or j.drop]
+            if stop and (stop.p.X-x)^2+(stop.p.Z-z)^2<24^2 and math.abs(y or 0)<10 then
+                label=j.phase=="offer" and "🚕  ВЗЯТЬ ЗАКАЗ  •  "..cash(j.fare) or "🚕  ВЫСАДИТЬ ПАССАЖИРА"
+                L.action=function() net:FireServer(j.phase=="offer" and "taxiAccept" or "taxiFinish",j.id) end
+                label2="ОТМЕНИТЬ ЗАКАЗ" L.action2=L.cancelJob
+            end
         elseif not open() and not r and not visiting and not chute then
             local s
             for _,q in ipairs(spots) do
                 local dx,dz=q.p.X-x,q.p.Z-z
-                if (q.kind=="shop" or q.kind=="fence" or q.kind=="race" or q.kind=="fish") and dx*dx+dz*dz<(q.kind=="fish" and 12 or 17)^2 and math.abs(y or 0)<14 then s=q break end
+                if (q.kind=="shop" or q.kind=="fence" or q.kind=="race" or q.kind=="fish" or q.kind=="taxi" and not foot and not L.job and not L.hot and not trial.active and not trial.bench and (player:GetAttribute("Wanted") or 0)==0) and dx*dx+dz*dz<(q.kind=="fish" and 12 or q.kind=="taxi" and 22 or 17)^2 and math.abs(y or 0)<14 then s=q break end
             end
             if s and s.kind=="fish" then
                 if foot then label="🎣  ЗАБРОСИТЬ УДОЧКУ" L.action=function() cast(s) end else label="ВЫЙДИТЕ ИЗ МАШИНЫ, ЧТОБЫ РЫБАЧИТЬ" end
             elseif s and not foot and math.abs(v.speed)<9 then
                 local h=L.hot
-                if s.kind=="race" then
+                if s.kind=="taxi" then
+                    L.jobPrompt=true
+                    if player:GetAttribute("WalletTemporary") then label="КОШЕЛЁК ВРЕМЕННО НЕДОСТУПЕН"
+                    else label="🚕  ПОСМОТРЕТЬ ЗАКАЗ  •  ТАКСИ" L.action=function() net:FireServer("taxiOffer",s.id) end end
+                elseif s.kind=="race" then
                     label="🏁  УЧАСТВОВАТЬ  •  "..cash(Life.ENTRY) L.action=function() net:FireServer("race",s.id) end
                 elseif s.kind=="shop" then
                     if (player:GetAttribute("Wanted") or 0)>0 and (not h or h.clean) then
@@ -983,6 +1091,7 @@ function Life.client(c)
             local text,fn=G.career.offer(x,z,y,v)
             if text then label=text L.action=fn end
         end
+        layout() -- also handles entering/leaving the prompt without a viewport resize.
         act.Visible=label~=nil act2.Visible=label2~=nil
         if label then act.Text=label act.BackgroundColor3=rgb(rod and rod.bite and 0xFF4436 or L.action and 0xFFB03A or 0x2B3645) act.TextColor3=rgb(L.action and 0x14181F or paper) end
         if label2 then act2.Text=label2 end
@@ -990,6 +1099,7 @@ function Life.client(c)
     net.OnClientEvent:Connect(function(op,a,b,d,e)
         if op=="say" then L.say(a..(b and "   +"..cash(b) or ""),3.4) if b then mix:chime() end
         elseif op=="saved" then if type(a)=="table" then for k,t in pairs(a) do if type(t)=="table" then L.saved[k]=t end end end
+        elseif op=="taxi" then jobUpdate(a,b,d)
         elseif op=="hot" then
             local first=a and not L.hot
             L.hot=a hotPanel()
@@ -1045,6 +1155,9 @@ function Hustle.start(c)
     local byId={} for _,s in ipairs(spots) do byId[s.id]=s end
     local net=Instance.new("RemoteEvent") net.Name="LifeNet" net.Parent=c.store
     local hot,racing,fishing,jump,busy={},{},{},{},{}
+    local jobs,jobCooldown,jobSequence={},{},0
+    local jobStops={} for _,s in ipairs(spots) do if s.kind=="taxi" then jobStops[#jobStops+1]=s end end
+    local jobCars={} for _,m in ipairs(Motors) do if m.id and not m.hidden and not m.street then jobCars[m.id]=m end end
     local sold={} -- recent sales per model: the fence pays less for the tenth identical car
     local rnd=Random.new()
     local function say(p,text,cash) net:FireClient(p,"say",text,cash) end
@@ -1103,6 +1216,114 @@ function Hustle.start(c)
     function Hustle.model(p) local h=hot[p] return h and Motors[h.i] and Motors[h.i].id end
     function Hustle.drop(p) if hot[p] then hot[p]=nil push(p) end end
     local ops={}
+    -- R64: optional city rides. The server owns offers, destination, fare, timing and one settlement.
+    -- Car poses remain a client-simulated cosmetic relay; we check plausibility on the existing
+    -- accepted stream, not on coordinates or reward supplied to the job remote.
+    local function jobEligible(p)
+        local pr=c.profile[p]
+        local id=p:GetAttribute("NYDOwnDriving") local m=jobCars[id]
+        local root,h=c.rootOf(p)
+        return pr and not pr.readOnly and not p:GetAttribute("WalletTemporary") and m
+            and ((m.price or 0)==0 or pr.owned and pr.owned[id]==true) and root and h and h.Health>0
+            and not p:GetAttribute("OnFoot")
+            and not p:GetAttribute("NoCar") and not p:GetAttribute("InApartment") and not p:GetAttribute("InParking")
+            and not p:GetAttribute("Studio") and not p:GetAttribute("InStore") and (p:GetAttribute("ShopVisit") or 0)==0
+            and (p:GetAttribute("CarHealth") or 100)>0
+            and c.stars(p)==0 and not hot[p] and not racing[p]
+    end
+    local function taxiNear(p,s,r)
+        local a=c.carAt[p]
+        return a and s and math.abs(a.Y-s.p.Y)<10 and (a.X-s.p.X)^2+(a.Z-s.p.Z)^2<(r or 24)^2
+    end
+    local function taxiFresh(p,t) return c.carAt[p] and c.carStamp and c.carStamp[p] and t-c.carStamp[p]<2.5 end
+    local function jobSend(p,j,msg,paid)
+        net:FireClient(p,"taxi",j and {id=j.id,phase=j.phase,pick=j.pick.id,drop=j.drop.id,fare=j.fare},msg,paid)
+    end
+    local function jobEnd(p,msg,paid)
+        if not jobs[p] then return end
+        jobs[p]=nil jobCooldown[p]=os.clock()+(paid and 12 or 4)
+        jobSend(p,nil,msg,paid)
+    end
+    local function jobStill(j,t)
+        return not j.offSince and j.stopAt and t-j.stopAt>=.65 and j.samples>=3 and t-j.at<1.6
+    end
+    local function onRoad(pos)
+        local e,d,u=R.near(pos.X,pos.Z)
+        return e and d<=e.curb+12 and math.abs(pos.Y-e.a.y-e.grade*u)<14
+    end
+    function Hustle.jobPose(p,pos,t)
+        local j=jobs[p] if not j then return end -- O(1), no work for other drivers
+        if not jobEligible(p) then jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА") return end
+        local dt=t-j.at
+        if dt<.07 then return end
+        local delta=pos-j.last local distance=Vector3.new(delta.X,0,delta.Z).Magnitude
+        -- Gaps in the relay do not count as distance, and a teleport cannot earn a ride.
+        -- Allow realistic high-speed driving and packet jitter, but never a discontinuous jump.
+        if distance>math.max(22,345*dt+8) or math.abs(delta.Y)>math.max(16,100*dt+8) or dt>2.5 and distance>140 then
+            jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА: ПОТЕРЯНА СВЯЗЬ С МАШИНОЙ") return
+        end
+        if j.phase=="offer" and not taxiNear(p,j.pick,120) then jobEnd(p,"ЗАКАЗ ОТПУЩЕН  •  БЕЗ ШТРАФА") return end
+        -- A trip across a building or water is not accepted. Brief curb/lag excursions are free,
+        -- but only distance sampled in the existing road corridor counts toward the fare.
+        local on=onRoad(pos) and (distance<8 or onRoad(j.last:Lerp(pos,.5)))
+        if not on then
+            j.offSince=j.offSince or t
+            if t-j.offSince>4 then jobEnd(p,"ПОЕЗДКА НЕ ПОДТВЕРЖДЕНА: ВНЕ ДОРОГИ") return end
+        else
+            if j.phase=="ride" and dt<=2.5 and not j.offSince then j.travel+=distance end
+            j.offSince=nil
+        end
+        if on and dt<=1.2 and distance/dt<10 and math.abs(delta.Y)<2.5 then
+            j.stopAt=j.stopAt or j.at
+        else j.stopAt=nil end
+        j.last=pos j.at=t j.samples+=1
+    end
+    function ops.taxiOffer(p,id)
+        if type(id)~="string" or #id>20 then return end
+        if jobs[p] then jobSend(p,jobs[p]) return end
+        local t=os.clock() if t<(jobCooldown[p] or 0) then say(p,"НОВЫЙ ЗАКАЗ ЧЕРЕЗ НЕСКОЛЬКО СЕКУНД") return end
+        if not jobEligible(p) then say(p,"ТАКСИ ДОСТУПНО БЕЗ РОЗЫСКА, НА СВОЕЙ МАШИНЕ И С ДОСТУПНЫМ КОШЕЛЬКОМ") return end
+        local pick=byId[id]
+        if not pick or pick.kind~="taxi" or not taxiNear(p,pick) or not taxiFresh(p,t) then return end
+        local options={}
+        for _,s in ipairs(jobStops) do
+            local d=(s.p-pick.p).Magnitude
+            if s~=pick and d>=630 and d<=2850 then options[#options+1]={s=s,d=d} end
+        end
+        if #options==0 then return end
+        local q=options[rnd:NextInteger(1,#options)]
+        -- Distance between real stops fixes the price. Detours and high speeds do not increase it.
+        local fare=math.floor((450+q.d*.55)/25+.5)*25
+        jobSequence+=1
+        local j={id=jobSequence,phase="offer",pick=pick,drop=q.s,distance=q.d,fare=fare,at=t,last=c.carAt[p],samples=0,travel=0}
+        jobs[p]=j jobSend(p,j)
+    end
+    function ops.taxiAccept(p,id)
+        local j=jobs[p] local t=os.clock()
+        if not j or j.id~=id or j.phase~="offer" then return end
+        if not jobEligible(p) then jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА") return end
+        if not taxiNear(p,j.pick) or not taxiFresh(p,t) or not jobStill(j,t) then say(p,"ОСТАНОВИТЕСЬ У ТОЧКИ ПОСАДКИ") return end
+        j.phase="ride" j.started=t j.travel=0 j.samples=0 j.last=c.carAt[p] j.at=t j.stopAt=nil
+        jobSend(p,j,"ПАССАЖИР С ВАМИ  •  "..j.drop.name)
+    end
+    function ops.taxiCancel(p,id)
+        local j=jobs[p] if j and j.id==id then jobEnd(p,"ЗАКАЗ ОТМЕНЁН  •  БЕЗ ШТРАФА") end
+    end
+    function ops.taxiFinish(p,id)
+        local j=jobs[p] local t=os.clock()
+        if not j or j.id~=id or j.phase~="ride" then return end
+        if not jobEligible(p) then jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА  •  БЕЗ ОПЛАТЫ") return end
+        if not taxiNear(p,j.drop) or not taxiFresh(p,t) or not jobStill(j,t) then say(p,"ОСТАНОВИТЕСЬ У ТОЧКИ ВЫСАДКИ") return end
+        if t-j.started<math.max(8,j.distance/115) or j.travel<j.distance*.83 then
+            jobEnd(p,"ПОЕЗДКА НЕ ПОДТВЕРЖДЕНА  •  БЕЗ ОПЛАТЫ") return
+        end
+        -- Consume the ticket BEFORE wallet/XP work: duplicates and re-entrant messages cannot pay again.
+        local fare=j.fare jobs[p]=nil jobCooldown[p]=t+12
+        if Economy.add(p,fare,"taxi")~=false then
+            career.event(p,"taxi",j.drop.id,fare)
+            jobSend(p,nil,"ПОЕЗДКА ЗАВЕРШЕНА",fare)
+        else jobSend(p,nil,"КОШЕЛЁК НЕДОСТУПЕН") end
+    end
     function ops.ditch(p) Hustle.drop(p) end
     function ops.plates(p,id)
         local h,s=hot[p],byId[id]
@@ -1143,6 +1364,10 @@ function Hustle.start(c)
     task.spawn(function()
         while true do
             task.wait(1)
+            for p,j in pairs(jobs) do
+                if not p.Parent then jobs[p]=nil
+                elseif not jobEligible(p) then jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА  •  БЕЗ ШТРАФА") end
+            end
             for p,h in pairs(hot) do
                 if not p.Parent then hot[p]=nil
                 else
@@ -1274,7 +1499,7 @@ function Hustle.start(c)
         end
     end
     function ops.reel(p) fishing[p]=nil end
-    function ops.hello(p) net:FireClient(p,"saved",saved(p) or {}) push(p) end
+    function ops.hello(p) net:FireClient(p,"saved",saved(p) or {}) push(p) if jobs[p] then jobSend(p,jobs[p]) end end
     local calls={}
     net.OnServerEvent:Connect(function(p,op,a,b,d)
         local w=calls[p]
@@ -1284,7 +1509,7 @@ function Hustle.start(c)
         if w.n>12 or type(op)~="string" or not c.profile[p] then return end
         if ops[op] then ops[op](p,a,b,d) end
     end)
-    local function gone(p) for _,t in ipairs({hot,racing,fishing,jump,busy,calls}) do t[p]=nil end end
+    local function gone(p) for _,t in ipairs({hot,racing,fishing,jump,busy,calls,jobs,jobCooldown}) do t[p]=nil end end
     Players.PlayerRemoving:Connect(gone)
     -- ===== solid things in the world: lifts to the jump platforms =====
     local model=Instance.new("Model") model.Name="NYDLifeSolid" model.Parent=workspace
@@ -2470,6 +2695,7 @@ function Estate.server(c)
         if l then l.car=Motors[i].id c.touch(p) share(p) end
         if c.hustle() then c.hustle().drop(p) end
         away(p) p:SetAttribute("NoCar",false) p:SetAttribute("CarHealth",100)
+        p:SetAttribute("NYDOwnDriving",Motors[i].id) -- server-certified car for legal city jobs
         c.place(p,pos,yaw) c.toCar(p)
         c.foot:FireClient(p,"takecar",i,pos,yaw)
     end
@@ -5199,7 +5425,9 @@ end
 function A.leave() -- into the car
     A.noHands() S.fp=false S.near=false
     A.closeStrip() street.clearInput() street.release() street.scripted=false S.crouch=false S.scoped=false scopeOn(false) S.hid=false
-    if S.hipFor and S.hipFor.Parent then S.hipFor.HipHeight=S.hip end S.hip=nil
+    -- Entering a car twice before a pedestrian tick can leave no cached height.
+    if S.hipFor and S.hipFor.Parent and type(S.hip)=="number" then S.hipFor.HipHeight=S.hip end
+    S.hip,S.hipFor=nil,nil
     local ch=player.Character if ch then for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
     if remote then remote:FireServer("stance",false) end
     vig.Visible=false S.hurt=0 input.MouseIconEnabled=true
@@ -5654,6 +5882,7 @@ function Cabin:build()
     local m=Instance.new("Model") m.Name="Cabin"
     local list,cf={},{}
     self.static,self.staticCF,self.turning,self.arms={},{},{},{L={},R={}}
+    if self.rig.workshopID or G.workshopCapture then self.workshopRecords={} end
     local k0,o0=d.k or 1,d.o or V()
     for _,e0 in ipairs(kit.parts) do if not (d.guest and e0.mat=="script") then
         local e=d.guest and {group=e0.group,mat=e0.mat,color=e0.color,cf=C(e0.cf.Position*k0+o0)*e0.cf.Rotation} or e0
@@ -5665,7 +5894,12 @@ function Cabin:build()
         if e.mat=="paint" then pcall(function() p.TextureID="" end) p.Color=self.color
         elseif e.mat=="light" or e.mat=="star" then pcall(function() p.TextureID="" end) p.Color=hex(e.mat=="light" and d.amb or 0xDCE8FF)
         else p.Color=tex~="" and Color3.new(1,1,1) or hex(e.color) end
-        if not d.guest then Works.cabinDress(p,e,self.mods) end
+        if not d.guest then
+            if self.workshopRecords then
+                local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
+            end
+            Works.cabinDress(p,e,self.mods)
+        end
         if e.mat=="light" then self.glow=self.glow or {} table.insert(self.glow,p) elseif e.mat=="star" then self.stars=p end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})
@@ -6412,6 +6646,7 @@ function Career.server(c)
         elseif kind=="star" then give(p,s,XP.star*b,"star") return
         elseif kind=="jump" then give(p,s,math.floor((XP.jump[b] or 60)*math.max(.5,FADE[s.fade[a] or 1] or .3)),"jump") react(p,s,"jump")
         elseif kind=="fish" then give(p,s,XP.fish,"fish")
+        elseif kind=="taxi" then give(p,s,45,"taxi") s.stats.taxi=(tonumber(s.stats.taxi) or 0)+1 hold(p)
         elseif kind=="bust" then react(p,s,"bust") return
         elseif kind=="buy" then
             local car,flat=cars[a],flats[a]
@@ -8635,7 +8870,9 @@ function Phone.client(c)
         button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,function() page="wish" draw() end)
         y+=72
         text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
-        text(p,w*.4,y,w*.6,20,st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "",12,amber,right,heavy)
+        local hint=G.life and G.life.job and "🚕  ПОЕЗДКА НА КАРТЕ" or ""
+        if hint=="" then hint=st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "🚕  ТАКСИ НА КАРТЕ" end
+        text(p,w*.4,y,w*.6,20,hint,12,amber,right,heavy)
         y+=24
         local each=math.min(tall and 80 or 62,(h-y-22)/3)
         for i,t in ipairs(Career.tasks(st.day)) do
@@ -10815,6 +11052,95 @@ function Works.dress(G,p,e,m,asset)
         strip(p) p.Transparency=t[1] p.Color=rgb(t,2)
     end
 end
+-- R64 showroom preview: capture the *stock* appearance before any modification on a freshly built rig.
+-- Neither mesh geometry nor a PBR map is copied. A lost/replaced SurfaceAppearance forces the old rebuild path.
+local function capture(p,e,asset,slot,other,cabin)
+    local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+    return {p=p,e=e,asset=asset,slot=slot,other=other,cabin=cabin,color=p.Color,material=p.Material,variant=p.MaterialVariant,
+        reflect=p.Reflectance,alpha=p.Transparency,texture=p:IsA("MeshPart") and p.TextureID or nil,sa=sa,tint=sa and sa.Color or nil}
+end
+function Works.capture(p,e,asset)
+    local cat,kind,role=e.cat,e.kind,p.Name:match("_(%a+)$")
+    local slot,other
+    if role=="upholstery" and cat=="I" then slot="upholstery"
+    elseif role=="cabintrim" and cat=="I" then slot="cabintrim"
+    elseif role=="aerotrim" and cat=="K" then slot="trim"
+    elseif kind=="wheel" and cat=="M" and role=="rim" then slot="rims"
+    elseif role=="caliper" and (kind=="shell" and cat=="C" or kind=="wheel" and cat=="M") then slot="cal"
+    elseif kind=="wheel" and cat=="M" then
+        local roles=Works.WHEELS[asset] local hex=p.Name:match("_(%x%x%x%x%x%x)")
+        if roles and hex then
+            if roles.rim[hex] then slot="rims" end
+            if roles.cal and roles.cal[hex] then if slot then other="cal" else slot="cal" end end
+        end
+    elseif kind~="wheel" and cat=="P" then
+        slot="finish"
+        if e.panel=="HD" then other="hood" elseif e.panel=="TK" then other="boot" end
+    elseif kind~="wheel" and cat=="K" and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") then slot="trim"
+    elseif kind~="wheel" and cat=="C" then slot="chrome"
+    elseif kind~="wheel" and cat=="G" then slot="glass" end
+    if slot then return capture(p,e,asset,slot,other,false) end
+end
+function Works.captureCabin(p,e)
+    if e.group~="C" then return end
+    local slot
+    if e.mat=="leather" or e.mat=="soft" or e.mat=="fabric" then slot="upholstery"
+    elseif e.mat=="wood" or e.mat=="carbon" then slot="cabintrim" end
+    if slot then return capture(p,e,nil,slot,nil,true) end
+end
+local function restorable(r)
+    return r.p.Parent~=nil and r.p:FindFirstChildOfClass("SurfaceAppearance")==r.sa
+end
+local function restore(r)
+    local p=r.p
+    -- Avoid invalidating unchanged properties and preserve the original texture/normal/roughness maps.
+    if p.Material~=r.material then p.Material=r.material end
+    if p.MaterialVariant~=r.variant then p.MaterialVariant=r.variant end
+    if p.Color~=r.color then p.Color=r.color end
+    if p.Reflectance~=r.reflect then p.Reflectance=r.reflect end
+    if p.Transparency~=r.alpha then p.Transparency=r.alpha end
+    if r.texture~=nil and p.TextureID~=r.texture then p.TextureID=r.texture end
+    if r.sa and r.sa.Color~=r.tint then r.sa.Color=r.tint end
+end
+local COSMETIC={upholstery=true,cabintrim=true,rims=true,cal=true,finish=true,chrome=true,glass=true,trim=true}
+local function isCarbon(opt) return opt==2 or opt==3 end
+function Works.previewRig(G,rig,motor,old,new)
+    -- Only a fresh workshop build provides trustworthy stock snapshots; never operate on a road car.
+    if not rig or not rig.kit or not rig.kit.v3 or rig.workshopID~=motor.id or not rig.workshopRecords then return false end
+    old=old or {} new=new or {}
+    local changed={}
+    for k,v in pairs(old) do if v~=new[k] then changed[k]=true end end
+    for k,v in pairs(new) do if v~=old[k] then changed[k]=true end end
+    for k in pairs(changed) do
+        if not COSMETIC[k] or k=="trim" and (isCarbon(old.trim) or isCarbon(new.trim)) then return false end
+    end
+    local selected,covered={},{}
+    local function collect(records)
+        for _,r in ipairs(records or {}) do
+            if changed[r.slot] or r.other and changed[r.other] then
+                if not restorable(r) then return false end
+                selected[#selected+1]=r covered[r.slot]=true
+                if r.other then covered[r.other]=true end
+            end
+        end
+        return true
+    end
+    if not collect(rig.workshopRecords) then return false end
+    local cabin=rig.cabin
+    if (changed.upholstery and not covered.upholstery or changed.cabintrim and not covered.cabintrim) then
+        -- Legacy dedicated cockpit: build only its real cabin once, not the whole automobile.
+        if not cabin or cabin.d.guest or not cabin:build() or not collect(cabin.workshopRecords) then return false end
+    end
+    for slot in pairs(changed) do if not covered[slot] then return false end end
+    -- No mutations were made until the complete delta was checked. Replay existing dress logic
+    -- against the original appearance, not against the last preview, so repeated choices cannot accumulate.
+    for _,r in ipairs(selected) do
+        restore(r)
+        if r.cabin then Works.cabinDress(r.p,r.e,new) else Works.dress(G,r.p,r.e,new,r.asset) end
+    end
+    if cabin then cabin.mods=new end
+    return true
+end
 function Works.lower(m) return m and -.1*((m.low or 1)-1) or 0 end
 -- ===================================================================== server: c = {life,byId,owns,Economy,touch,share,note,net,money}
 function Works.server(c)
@@ -10998,8 +11324,9 @@ function Works.client(c)
         local s=slots[at]
         local t={} for k,v in pairs(K.mine(m.id) or {}) do t[k]=v end
         t[s.id]=pick>1 and pick or nil
+        local previous=G.mods
         G.mods=t G.workshopCabin=s.cabin==true
-        c.respawn()
+        if not c.preview(t,previous) then c.respawn(true) end
         if s.id=="exhaust" and pick>1 and c.shot then c.shot(pick) end
         if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
     end
@@ -15024,15 +15351,25 @@ local function partBones(p,e,origin,grid,cell,k)
         end
     end
     if not found then
-        for ix,x in ipairs(grid.x) do for iy,y in ipairs(grid.y) do for iz,z in ipairs(grid.z) do
-            local r=Vector3.new(x,y,z)
-            if inside(r) then
-                local b=Instance.new("Bone")
-                b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
-                b.CFrame=e.cf:Inverse()*CFrame.new(r)
-                b.Parent=p
-                list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
-            end
+        -- The box test is separable along its three axes. Keep the original ordered indices and
+        -- the Vector3 arithmetic (including float32 boundary rounding); no joint can be lost.
+        local function axes(values,center,extent)
+            local indices={} local cv=Vector3.new(center,0,0)
+            for i,x in ipairs(values) do if math.abs((Vector3.new(x,0,0)-cv).X)<=extent then indices[#indices+1]=i end end
+            return indices
+        end
+        local xs,ys,zs=axes(grid.x,c.X,half.X),axes(grid.y,c.Y,half.Y),axes(grid.z,c.Z,half.Z)
+        local inverse=e.cf:Inverse()
+        local slice=G.slice -- only yields inside the background traffic builder
+        for _,ix in ipairs(xs) do for _,iy in ipairs(ys) do for _,iz in ipairs(zs) do
+            local r=Vector3.new(grid.x[ix],grid.y[iy],grid.z[iz])
+            local b=Instance.new("Bone")
+            b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
+            b.CFrame=inverse*CFrame.new(r)
+            b.Parent=p
+            list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
+            -- Even one large mesh can exceed the existing per-part background frame budget.
+            if slice and #list%24==0 then slice() end
         end end end
     end
     return list
@@ -26673,6 +27010,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
+    if Atelier.hustle and Atelier.hustle.jobPose then Atelier.hustle.jobPose(p,carAt[p],now) end
     -- R55: only to those who can see the car (devices draw other drivers up to 760 studs away): a full server sent each
     -- movement of every car to everybody, which is what makes phones on a mobile network stutter.
     for _,peer in ipairs(Players:GetPlayers()) do
@@ -26714,7 +27052,7 @@ end
 local function bust(p,kind,who)
     if bustAt[p] and os.clock()-bustAt[p]<6 then return end
     bustAt[p]=os.clock()
-    p:SetAttribute("Getaway",nil)
+    p:SetAttribute("Getaway",nil) p:SetAttribute("NYDOwnDriving",nil)
     local cash=Economy.get(p)
     local fine=kind=="blown" and 0 or math.floor(cash*.1) -- blown up by somebody: no fine
     if fine>0 then Economy.spend(p,fine,kind) end
@@ -27018,7 +27356,7 @@ end
 Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
-    p:SetAttribute("InStore",false)
+    p:SetAttribute("InStore",false) p:SetAttribute("NYDOwnDriving",nil)
     p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("Studio",false) p:SetAttribute("NoCar",true)
     p:SetAttribute("Armor",0)
     local backpack=p:WaitForChild("Backpack",10)
@@ -27129,7 +27467,7 @@ end
 task.spawn(function()
     local ok,err=pcall(function()
         Atelier.hustle=require(store:WaitForChild("Hustle")).start({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),
-            Economy=Economy,stars=stars,setStars=setStars,profile=profile,carAt=carAt,damageAt=damageAt,rootOf=rootOf,store=store,publish=publish,career=Atelier.career,
+            Economy=Economy,stars=stars,setStars=setStars,profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,publish=publish,career=Atelier.career,
             hidden=Wanted.hidden,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
     end)
@@ -27185,7 +27523,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
     elseif op=="repair" and not p:GetAttribute("OnFoot") then p:SetAttribute("CarHealth",100)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or not ((root.Position-arg).Magnitude<=20) then return end
-        carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false)
+        carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         toCar(p)
         Wanted.changed(p,.5)
         if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0) else Atelier.hustle.drop(p) end end
@@ -27215,7 +27553,7 @@ Atelier.air,Atelier.calm,Atelier.serial,Atelier.shots={},setmetatable({},{__mode
 function Atelier.blow(v,by,kind) -- the car of player v goes up
     if (Atelier.calm[v] or 0)>os.clock() or not carAt[v] then return false end
     Atelier.calm[v]=os.clock()+16
-    v:SetAttribute("CarHealth",0)
+    v:SetAttribute("CarHealth",0) v:SetAttribute("NYDOwnDriving",nil)
     armsRemote:FireAllClients("carboom",v.UserId,carAt[v],carBearing[v] or 0)
     if by and by~=v then
         footRemote:FireClient(by,"note","ВЫ ВЗОРВАЛИ МАШИНУ ИГРОКА "..v.DisplayName)
@@ -27988,7 +28326,14 @@ pcall(function()
     G.carVariants=service:FindFirstChild("NYDCarPaint")~=nil
     G.carbonVariants=service:FindFirstChild("NYDForged")~=nil and service:FindFirstChild("NYDTwill")~=nil
 end)
-do local Works=module("Works") G.lowerBy=Works.lower G.testWorks=Works G.tune=Works.tune G.beamColor=Works.beam function G.dressMods(p,e,m,asset) Works.dress(G,p,e,m,asset) end end
+do local Works=module("Works") G.lowerBy=Works.lower G.testWorks=Works G.tune=Works.tune G.beamColor=Works.beam
+    function G.dressMods(p,e,m,asset)
+        if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then
+            local r=Works.capture(p,e,asset) if r then G.workshopCapture[#G.workshopCapture+1]=r end
+        end
+        Works.dress(G,p,e,m,asset)
+    end
+end
 local adaptation=0
 local day=light.day
 local function applyDay(force) light.apply(force) end
@@ -28119,6 +28464,7 @@ local function spawn()
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
     rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
+    if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
     -- R48: soft visible headlight beams after dark (a light shaft on the road ahead of each headlamp).
@@ -28813,7 +29159,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R63" versionTag.Parent=hud
+versionTag.Text="NYD R64" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -29796,7 +30142,24 @@ task.spawn(function()
             end})
         G.estateNet=remote
         G.works=module("Works").client({G=G,ui=ui,player=player,net=remote,Motors=Motors,now=function() return now end,muted=function() return mix.muted end,chime=function() mix:chime() end,
-            shot=function(k) mix:pop(2,mix.kind and mix:kind(spec) or "hard",k==3 and 1 or .6,k==3) end,respawn=function() spawn() rig.stand=nil end,paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
+            shot=function(k) mix:pop(2,mix.kind and mix:kind(spec) or "hard",k==3 and 1 or .6,k==3) end,
+            respawn=function(capture)
+                G.workshopCapture=capture and {} or nil
+                G.workshopCaptureThread=capture and coroutine.running() or nil
+                local ok,err=pcall(spawn) G.workshopCapture=nil G.workshopCaptureThread=nil
+                if not ok then error(err) end
+                rig.stand=nil
+            end,
+            preview=function(t,previous)
+                if not garage or not G.works.open then return false end
+                local ok,reused=pcall(function()
+                    if not G.testWorks.previewRig(G,rig,spec,previous,t) then return false end
+                    rig:camera(G.workshopCabin==true) rig.stand=nil return true
+                end)
+                -- If a material property ever rejects a write, rebuild the whole correct preview.
+                return ok and reused==true
+            end,
+            paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
             assetReady=function(m) return rig and rig.kit and rig.kit.name==m.asset.."_v3" end,
             look=function(o,high) if o then orbit=o elevation=high and 8.5 or 4.6 orbitHold=now+9 else orbitHold=now end end})
         player:GetAttributeChangedSignal("OnFoot"):Connect(function() if player:GetAttribute("OnFoot") then G.works.set(0) end end)
@@ -29874,6 +30237,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

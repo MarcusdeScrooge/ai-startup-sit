@@ -412,6 +412,7 @@ function Cabin:build()
     local m=Instance.new("Model") m.Name="Cabin"
     local list,cf={},{}
     self.static,self.staticCF,self.turning,self.arms={},{},{},{L={},R={}}
+    if self.rig.workshopID or G.workshopCapture then self.workshopRecords={} end
     local k0,o0=d.k or 1,d.o or V()
     for _,e0 in ipairs(kit.parts) do if not (d.guest and e0.mat=="script") then
         local e=d.guest and {group=e0.group,mat=e0.mat,color=e0.color,cf=C(e0.cf.Position*k0+o0)*e0.cf.Rotation} or e0
@@ -423,7 +424,12 @@ function Cabin:build()
         if e.mat=="paint" then pcall(function() p.TextureID="" end) p.Color=self.color
         elseif e.mat=="light" or e.mat=="star" then pcall(function() p.TextureID="" end) p.Color=hex(e.mat=="light" and d.amb or 0xDCE8FF)
         else p.Color=tex~="" and Color3.new(1,1,1) or hex(e.color) end
-        if not d.guest then Works.cabinDress(p,e,self.mods) end
+        if not d.guest then
+            if self.workshopRecords then
+                local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
+            end
+            Works.cabinDress(p,e,self.mods)
+        end
         if e.mat=="light" then self.glow=self.glow or {} table.insert(self.glow,p) elseif e.mat=="star" then self.stars=p end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})

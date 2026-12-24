@@ -16,6 +16,9 @@ function Hustle.start(c)
     local byId={} for _,s in ipairs(spots) do byId[s.id]=s end
     local net=Instance.new("RemoteEvent") net.Name="LifeNet" net.Parent=c.store
     local hot,racing,fishing,jump,busy={},{},{},{},{}
+    local jobs,jobCooldown,jobSequence={},{},0
+    local jobStops={} for _,s in ipairs(spots) do if s.kind=="taxi" then jobStops[#jobStops+1]=s end end
+    local jobCars={} for _,m in ipairs(Motors) do if m.id and not m.hidden and not m.street then jobCars[m.id]=m end end
     local sold={} -- recent sales per model: the fence pays less for the tenth identical car
     local rnd=Random.new()
     local function say(p,text,cash) net:FireClient(p,"say",text,cash) end
@@ -74,6 +77,114 @@ function Hustle.start(c)
     function Hustle.model(p) local h=hot[p] return h and Motors[h.i] and Motors[h.i].id end
     function Hustle.drop(p) if hot[p] then hot[p]=nil push(p) end end
     local ops={}
+    -- R64: optional city rides. The server owns offers, destination, fare, timing and one settlement.
+    -- Car poses remain a client-simulated cosmetic relay; we check plausibility on the existing
+    -- accepted stream, not on coordinates or reward supplied to the job remote.
+    local function jobEligible(p)
+        local pr=c.profile[p]
+        local id=p:GetAttribute("NYDOwnDriving") local m=jobCars[id]
+        local root,h=c.rootOf(p)
+        return pr and not pr.readOnly and not p:GetAttribute("WalletTemporary") and m
+            and ((m.price or 0)==0 or pr.owned and pr.owned[id]==true) and root and h and h.Health>0
+            and not p:GetAttribute("OnFoot")
+            and not p:GetAttribute("NoCar") and not p:GetAttribute("InApartment") and not p:GetAttribute("InParking")
+            and not p:GetAttribute("Studio") and not p:GetAttribute("InStore") and (p:GetAttribute("ShopVisit") or 0)==0
+            and (p:GetAttribute("CarHealth") or 100)>0
+            and c.stars(p)==0 and not hot[p] and not racing[p]
+    end
+    local function taxiNear(p,s,r)
+        local a=c.carAt[p]
+        return a and s and math.abs(a.Y-s.p.Y)<10 and (a.X-s.p.X)^2+(a.Z-s.p.Z)^2<(r or 24)^2
+    end
+    local function taxiFresh(p,t) return c.carAt[p] and c.carStamp and c.carStamp[p] and t-c.carStamp[p]<2.5 end
+    local function jobSend(p,j,msg,paid)
+        net:FireClient(p,"taxi",j and {id=j.id,phase=j.phase,pick=j.pick.id,drop=j.drop.id,fare=j.fare},msg,paid)
+    end
+    local function jobEnd(p,msg,paid)
+        if not jobs[p] then return end
+        jobs[p]=nil jobCooldown[p]=os.clock()+(paid and 12 or 4)
+        jobSend(p,nil,msg,paid)
+    end
+    local function jobStill(j,t)
+        return not j.offSince and j.stopAt and t-j.stopAt>=.65 and j.samples>=3 and t-j.at<1.6
+    end
+    local function onRoad(pos)
+        local e,d,u=R.near(pos.X,pos.Z)
+        return e and d<=e.curb+12 and math.abs(pos.Y-e.a.y-e.grade*u)<14
+    end
+    function Hustle.jobPose(p,pos,t)
+        local j=jobs[p] if not j then return end -- O(1), no work for other drivers
+        if not jobEligible(p) then jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА") return end
+        local dt=t-j.at
+        if dt<.07 then return end
+        local delta=pos-j.last local distance=Vector3.new(delta.X,0,delta.Z).Magnitude
+        -- Gaps in the relay do not count as distance, and a teleport cannot earn a ride.
+        -- Allow realistic high-speed driving and packet jitter, but never a discontinuous jump.
+        if distance>math.max(22,345*dt+8) or math.abs(delta.Y)>math.max(16,100*dt+8) or dt>2.5 and distance>140 then
+            jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА: ПОТЕРЯНА СВЯЗЬ С МАШИНОЙ") return
+        end
+        if j.phase=="offer" and not taxiNear(p,j.pick,120) then jobEnd(p,"ЗАКАЗ ОТПУЩЕН  •  БЕЗ ШТРАФА") return end
+        -- A trip across a building or water is not accepted. Brief curb/lag excursions are free,
+        -- but only distance sampled in the existing road corridor counts toward the fare.
+        local on=onRoad(pos) and (distance<8 or onRoad(j.last:Lerp(pos,.5)))
+        if not on then
+            j.offSince=j.offSince or t
+            if t-j.offSince>4 then jobEnd(p,"ПОЕЗДКА НЕ ПОДТВЕРЖДЕНА: ВНЕ ДОРОГИ") return end
+        else
+            if j.phase=="ride" and dt<=2.5 and not j.offSince then j.travel+=distance end
+            j.offSince=nil
+        end
+        if on and dt<=1.2 and distance/dt<10 and math.abs(delta.Y)<2.5 then
+            j.stopAt=j.stopAt or j.at
+        else j.stopAt=nil end
+        j.last=pos j.at=t j.samples+=1
+    end
+    function ops.taxiOffer(p,id)
+        if type(id)~="string" or #id>20 then return end
+        if jobs[p] then jobSend(p,jobs[p]) return end
+        local t=os.clock() if t<(jobCooldown[p] or 0) then say(p,"НОВЫЙ ЗАКАЗ ЧЕРЕЗ НЕСКОЛЬКО СЕКУНД") return end
+        if not jobEligible(p) then say(p,"ТАКСИ ДОСТУПНО БЕЗ РОЗЫСКА, НА СВОЕЙ МАШИНЕ И С ДОСТУПНЫМ КОШЕЛЬКОМ") return end
+        local pick=byId[id]
+        if not pick or pick.kind~="taxi" or not taxiNear(p,pick) or not taxiFresh(p,t) then return end
+        local options={}
+        for _,s in ipairs(jobStops) do
+            local d=(s.p-pick.p).Magnitude
+            if s~=pick and d>=630 and d<=2850 then options[#options+1]={s=s,d=d} end
+        end
+        if #options==0 then return end
+        local q=options[rnd:NextInteger(1,#options)]
+        -- Distance between real stops fixes the price. Detours and high speeds do not increase it.
+        local fare=math.floor((450+q.d*.55)/25+.5)*25
+        jobSequence+=1
+        local j={id=jobSequence,phase="offer",pick=pick,drop=q.s,distance=q.d,fare=fare,at=t,last=c.carAt[p],samples=0,travel=0}
+        jobs[p]=j jobSend(p,j)
+    end
+    function ops.taxiAccept(p,id)
+        local j=jobs[p] local t=os.clock()
+        if not j or j.id~=id or j.phase~="offer" then return end
+        if not jobEligible(p) then jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА") return end
+        if not taxiNear(p,j.pick) or not taxiFresh(p,t) or not jobStill(j,t) then say(p,"ОСТАНОВИТЕСЬ У ТОЧКИ ПОСАДКИ") return end
+        j.phase="ride" j.started=t j.travel=0 j.samples=0 j.last=c.carAt[p] j.at=t j.stopAt=nil
+        jobSend(p,j,"ПАССАЖИР С ВАМИ  •  "..j.drop.name)
+    end
+    function ops.taxiCancel(p,id)
+        local j=jobs[p] if j and j.id==id then jobEnd(p,"ЗАКАЗ ОТМЕНЁН  •  БЕЗ ШТРАФА") end
+    end
+    function ops.taxiFinish(p,id)
+        local j=jobs[p] local t=os.clock()
+        if not j or j.id~=id or j.phase~="ride" then return end
+        if not jobEligible(p) then jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА  •  БЕЗ ОПЛАТЫ") return end
+        if not taxiNear(p,j.drop) or not taxiFresh(p,t) or not jobStill(j,t) then say(p,"ОСТАНОВИТЕСЬ У ТОЧКИ ВЫСАДКИ") return end
+        if t-j.started<math.max(8,j.distance/115) or j.travel<j.distance*.83 then
+            jobEnd(p,"ПОЕЗДКА НЕ ПОДТВЕРЖДЕНА  •  БЕЗ ОПЛАТЫ") return
+        end
+        -- Consume the ticket BEFORE wallet/XP work: duplicates and re-entrant messages cannot pay again.
+        local fare=j.fare jobs[p]=nil jobCooldown[p]=t+12
+        if Economy.add(p,fare,"taxi")~=false then
+            career.event(p,"taxi",j.drop.id,fare)
+            jobSend(p,nil,"ПОЕЗДКА ЗАВЕРШЕНА",fare)
+        else jobSend(p,nil,"КОШЕЛЁК НЕДОСТУПЕН") end
+    end
     function ops.ditch(p) Hustle.drop(p) end
     function ops.plates(p,id)
         local h,s=hot[p],byId[id]
@@ -114,6 +225,10 @@ function Hustle.start(c)
     task.spawn(function()
         while true do
             task.wait(1)
+            for p,j in pairs(jobs) do
+                if not p.Parent then jobs[p]=nil
+                elseif not jobEligible(p) then jobEnd(p,"ПОЕЗДКА ОТМЕНЕНА  •  БЕЗ ШТРАФА") end
+            end
             for p,h in pairs(hot) do
                 if not p.Parent then hot[p]=nil
                 else
@@ -245,7 +360,7 @@ function Hustle.start(c)
         end
     end
     function ops.reel(p) fishing[p]=nil end
-    function ops.hello(p) net:FireClient(p,"saved",saved(p) or {}) push(p) end
+    function ops.hello(p) net:FireClient(p,"saved",saved(p) or {}) push(p) if jobs[p] then jobSend(p,jobs[p]) end end
     local calls={}
     net.OnServerEvent:Connect(function(p,op,a,b,d)
         local w=calls[p]
@@ -255,7 +370,7 @@ function Hustle.start(c)
         if w.n>12 or type(op)~="string" or not c.profile[p] then return end
         if ops[op] then ops[op](p,a,b,d) end
     end)
-    local function gone(p) for _,t in ipairs({hot,racing,fishing,jump,busy,calls}) do t[p]=nil end end
+    local function gone(p) for _,t in ipairs({hot,racing,fishing,jump,busy,calls,jobs,jobCooldown}) do t[p]=nil end end
     Players.PlayerRemoving:Connect(gone)
     -- ===== solid things in the world: lifts to the jump platforms =====
     local model=Instance.new("Model") model.Name="NYDLifeSolid" model.Parent=workspace

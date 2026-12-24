@@ -88,7 +88,14 @@ pcall(function()
     G.carVariants=service:FindFirstChild("NYDCarPaint")~=nil
     G.carbonVariants=service:FindFirstChild("NYDForged")~=nil and service:FindFirstChild("NYDTwill")~=nil
 end)
-do local Works=module("Works") G.lowerBy=Works.lower G.testWorks=Works G.tune=Works.tune G.beamColor=Works.beam function G.dressMods(p,e,m,asset) Works.dress(G,p,e,m,asset) end end
+do local Works=module("Works") G.lowerBy=Works.lower G.testWorks=Works G.tune=Works.tune G.beamColor=Works.beam
+    function G.dressMods(p,e,m,asset)
+        if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then
+            local r=Works.capture(p,e,asset) if r then G.workshopCapture[#G.workshopCapture+1]=r end
+        end
+        Works.dress(G,p,e,m,asset)
+    end
+end
 local adaptation=0
 local day=light.day
 local function applyDay(force) light.apply(force) end
@@ -219,6 +226,7 @@ local function spawn()
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
     rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
+    if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
     -- R48: soft visible headlight beams after dark (a light shaft on the road ahead of each headlamp).
@@ -913,7 +921,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R63" versionTag.Parent=hud
+versionTag.Text="NYD R64" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1896,7 +1904,24 @@ task.spawn(function()
             end})
         G.estateNet=remote
         G.works=module("Works").client({G=G,ui=ui,player=player,net=remote,Motors=Motors,now=function() return now end,muted=function() return mix.muted end,chime=function() mix:chime() end,
-            shot=function(k) mix:pop(2,mix.kind and mix:kind(spec) or "hard",k==3 and 1 or .6,k==3) end,respawn=function() spawn() rig.stand=nil end,paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
+            shot=function(k) mix:pop(2,mix.kind and mix:kind(spec) or "hard",k==3 and 1 or .6,k==3) end,
+            respawn=function(capture)
+                G.workshopCapture=capture and {} or nil
+                G.workshopCaptureThread=capture and coroutine.running() or nil
+                local ok,err=pcall(spawn) G.workshopCapture=nil G.workshopCaptureThread=nil
+                if not ok then error(err) end
+                rig.stand=nil
+            end,
+            preview=function(t,previous)
+                if not garage or not G.works.open then return false end
+                local ok,reused=pcall(function()
+                    if not G.testWorks.previewRig(G,rig,spec,previous,t) then return false end
+                    rig:camera(G.workshopCabin==true) rig.stand=nil return true
+                end)
+                -- If a material property ever rejects a write, rebuild the whole correct preview.
+                return ok and reused==true
+            end,
+            paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
             assetReady=function(m) return rig and rig.kit and rig.kit.name==m.asset.."_v3" end,
             look=function(o,high) if o then orbit=o elevation=high and 8.5 or 4.6 orbitHold=now+9 else orbitHold=now end end})
         player:GetAttributeChangedSignal("OnFoot"):Connect(function() if player:GetAttribute("OnFoot") then G.works.set(0) end end)
