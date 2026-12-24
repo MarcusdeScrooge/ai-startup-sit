@@ -1102,5 +1102,13 @@
   "models/fashion_watch_meridian_world.glb": {
     "assetId": "85385592071178",
     "type": "Model"
+  },
+  "models/r64_sirocco_brakes_v3.glb": {
+    "assetId": "106561486315701",
+    "type": "Model"
+  },
+  "models/r64_velaro_brakes_v3.glb": {
+    "assetId": "74296785961426",
+    "type": "Model"
   }
 }
