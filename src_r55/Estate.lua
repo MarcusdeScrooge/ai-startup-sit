@@ -1165,16 +1165,76 @@ function Estate.client(c)
     local shown={} -- key → {m,cf,spin,a,holder}
     local function drop(key) local s=shown[key] if s then if s.m then s.m:Destroy() end if s.holder then s.holder:Destroy() end shown[key]=nil end end
     E.shown=shown
-    local function show(key,i,cf,spin,paint,mods)
-        local s=shown[key]
-        if s and s.i==i and s.paint==paint and s.worn==player:GetAttribute("Mods") then return s end
-        drop(key)
-        if not G.trafficModel3 or not Motors.sourceReady(Motors[i]) then return end
-        local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false,mods)
-        if not m then return end
-        s={m=m,i=i,cf=cf,spin=spin,a=0,paint=paint} shown[key]=s
-        m:PivotTo(cf) m.Parent=workspace
-        return s
+    -- R64: one unparented showroom/parking build at a time. Never use the traffic pool's
+    -- global slice clock: both background workers may be active concurrently.
+    local pending,desired,budget=nil,{},0
+    local retry={}
+    local stats={started=0,completed=0,canceled=0,promoted=0,slices=0,failed=0,maxPromotions=0}
+    E.previewStats=stats
+    local function wornKey(mods)
+        local keys={} for k,v in pairs(mods or {}) do keys[#keys+1]=k..":"..tostring(v) end
+        table.sort(keys) return table.concat(keys,",")
+    end
+    local function same(a,b)
+        return a~=nil and b~=nil and a.i==b.i and a.cf==b.cf and a.mine==b.mine and a.paint==b.paint and a.worn==b.worn
+    end
+    local function configMatches(r)
+        return r.quality==G.quality and r.soft==G.softBody and r.variants==G.carVariants and r.carbon==G.carbonVariants
+    end
+    local function wantAppearance(w)
+        local motor=Motors[w.i]
+        local mods=w.mine and G.works and G.works.mine(motor.id) or nil
+        local paint=w.mine and (E.look(motor.id)) or motor.color or 1
+        return {i=w.i,cf=w.cf,spin=w.spin,mine=w.mine,paint=paint,mods=mods,worn=wornKey(mods)}
+    end
+    local function cancelPending()
+        local r=pending if not r then return end
+        if not r.canceled then r.canceled=true stats.canceled+=1 end
+        if r.ready then
+            if r.model then r.model:Destroy() end
+            pending=nil
+        end
+    end
+    local function updateDesired(want)
+        local target={}
+        for key,w in pairs(want) do if Motors.sourceReady(Motors[w.i]) then target[key]=wantAppearance(w) end end
+        for key,r in pairs(retry) do if not same(r,target[key]) then retry[key]=nil end end
+        for key,s in pairs(shown) do
+            local w=target[key]
+            if not w or s.i~=w.i or s.cf~=w.cf or s.mine~=w.mine then drop(key)
+            else s.spin=w.spin end -- keep the same visible car/holder while a new paint or tune is prepared
+        end
+        desired=target
+        if pending and (not same(pending,desired[pending.key]) or not configMatches(pending)) then cancelPending() end
+    end
+    local function startBuild(key,w)
+        if pending or budget<=0 or not G.trafficModel3 or not Motors.sourceReady(Motors[w.i]) then return end
+        local r={key=key,i=w.i,cf=w.cf,mine=w.mine,paint=w.paint,worn=w.worn,mods=w.mods,
+            quality=G.quality,soft=G.softBody,variants=G.carVariants,carbon=G.carbonVariants}
+        pending=r budget-=1 stats.started+=1
+        -- Deferred, rather than spawn, so even the first mesh cannot block this E.tick.
+        task.defer(function()
+            if r.canceled or pending~=r then if pending==r then pending=nil end return end
+            local t=os.clock()
+            local function slice()
+                if pending==r and not configMatches(r) then cancelPending() end
+                if r.canceled or pending~=r then return false end
+                if os.clock()-t>.002 then stats.slices+=1 task.wait() t=os.clock() end
+                if pending==r and not configMatches(r) then cancelPending() end
+                return not r.canceled and pending==r
+            end
+            local ok,m=pcall(G.trafficModel3,Motors[r.i].asset.."_v3",palette[r.paint] or 0xDDDDDD,false,r.mods,slice)
+            if r.canceled or pending~=r then
+                if ok and m then m:Destroy() end
+                if pending==r then pending=nil end
+                return
+            end
+            if ok and m then r.model=m stats.completed+=1 else
+                stats.failed+=1
+                if not ok and not stats.warned then stats.warned=true warn("[NYD] Estate preview builder:",m) end
+            end
+            r.ready=true
+        end)
     end
     function E.garage() -- own cars, the dearest first
         local list={}
@@ -1197,6 +1257,22 @@ function Estate.client(c)
         local bb=Instance.new("BillboardGui") bb.Size=UDim2.fromOffset(200,40) bb.StudsOffset=V(0,5.2,0) bb.MaxDistance=20 bb.LightInfluence=0 bb.Parent=h
         local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextSize=17 t.TextColor3=Color3.new(1,1,1) t.TextStrokeTransparency=.5 t.Text=name.."\n"..m.top.." км/ч" t.Parent=bb
         s.holder=h
+    end
+    local function promote(r,w)
+        if not r.model or not same(r,w) or not Motors.sourceReady(Motors[r.i]) or not configMatches(r) then
+            if r.model then r.model:Destroy() end
+            if same(r,w) and configMatches(r) then r.retryAt=os.clock()+2 retry[r.key]=r end -- one failed/unavailable legacy kit cannot starve the rest
+            return false
+        end
+        local key=r.key retry[key]=nil
+        local m=r.model
+        m:PivotTo(w.cf)
+        drop(key)
+        local s={m=m,i=w.i,cf=w.cf,spin=w.spin,a=0,paint=w.paint,worn=w.worn,mine=w.mine}
+        shown[key]=s m.Parent=workspace
+        if key:sub(1,3)=="bay" or key:sub(1,5)=="villa" then prompts(s,w.cf,w.i) end
+        stats.promoted+=1
+        return true
     end
     local villa={slide=0} -- the beach house: its gate, its garage
     local big={} -- models that are taken out of the picture while nobody can see them
@@ -1316,31 +1392,35 @@ function Estate.client(c)
         end
     end)
     local nextLook,refresh=0,true
-    for _,name in ipairs({"InParking","InApartment","Owned","Paints"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
+    for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
     function E.tick(dt)
         if veilNow~=veilTo then
             veilNow=veilTo>veilNow and 1 or math.max(0,veilNow-dt*2.6)
             veil.BackgroundTransparency=1-veilNow veilText.TextTransparency=1-veilNow
         end
         local now=os.clock()
+        local refreshed=false
         if refresh or now>nextLook then
-            refresh=false nextLook=now+.5
+            refresh=false nextLook=now+.5 budget=2 refreshed=true
             gateState()
             if G.placeCash then G.placeCash() end
             sight()
-            local want=wanted()
-            for key,s in pairs(shown) do if not want[key] then drop(key) end end
-            local made=0
-            for key,w in pairs(want) do
-                if shown[key] then shown[key].spin=w.spin end
-                if not shown[key] or shown[key].i~=w.i or w.mine and shown[key].paint~=(E.look(Motors[w.i].id)) or w.mine and shown[key].worn~=player:GetAttribute("Mods") then
-                    if made<2 then
-                        made+=1
-                        local paint=w.mine and (E.look(Motors[w.i].id)) or Motors[w.i].color or 1
-                        local s=show(key,w.i,w.cf,w.spin,paint,w.mine and G.works and G.works.mine(Motors[w.i].id))
-                        if s then s.worn=player:GetAttribute("Mods") end
-                        if s and (string.sub(key,1,3)=="bay" or string.sub(key,1,5)=="villa") then prompts(s,w.cf,w.i) end
-                    else refresh=true end
+            updateDesired(wanted())
+        end
+        -- Re-evaluate the *actual current* scene right before promotion, including a teleport
+        -- between refreshes. Do not parent an outdated or half-built car under any circumstance.
+        if pending and pending.ready then
+            if not refreshed then updateDesired(wanted()) end
+            if pending and pending.ready then
+                local r=pending pending=nil
+                if promote(r,desired[r.key]) then stats.maxPromotions=math.max(stats.maxPromotions,1) end
+            end
+        end
+        if not pending and budget>0 then
+            for key,w in pairs(desired) do
+                local hold=retry[key]
+                if not same(shown[key],w) and Motors.sourceReady(Motors[w.i]) and (not hold or now>=hold.retryAt) then
+                    retry[key]=nil startBuild(key,w) break
                 end
             end
         end

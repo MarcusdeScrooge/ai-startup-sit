@@ -805,6 +805,218 @@ do
     report("WORKSHOP64","all real source/legacy cosmetic states matched full rebuild; physics/carbon fallback and saved rollback passed",optimized)
   end)
 
+  guard("estatebuild64",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local E=G.estate local W=G.works local pr=H.profile[me]
+    assert(E and W and pr,"estate unavailable")
+    local async=E.previewStats~=nil
+    local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"} local set={"studio"} local count=0
+    local kits={}
+    for _,id in ipairs(ids) do
+      local m
+      for _,x in ipairs(Motors) do if x.id==id then m=x break end end
+      assert(m and Motors.sourceReady(m),"real catalogue source unavailable "..id)
+      kits[m.asset.."_v3"]=true pr.owned[id]=true set[#set+1]=id count+=1
+    end
+    -- This fixture deliberately teleports around the city. Suppress only autonomous daily
+    -- and career discovery/quest rewards before measuring the wallet; track any real economy
+    -- mutation during the preview, including an attempted debit that might later be refunded.
+    local previousDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+    local career=H.career if career then career.leave(me) end
+    local economy=_G.NYDEconomy assert(economy and economy.add,"economy instrumentation unavailable")
+    local originalAdd=economy.add local mutations={}
+    economy.add=function(p,amount,reason)
+      if p==me or p and p.UserId==me.UserId then mutations[#mutations+1]=tostring(reason)..":"..tostring(amount) end
+      return originalAdd(p,amount,reason)
+    end
+    local function copy(t)
+      if type(t)~="table" then return t end local out={} for k,v in pairs(t) do out[k]=copy(v) end return out
+    end
+    local function equal(a,b)
+      if type(a)~=type(b) then return false end
+      if type(a)~="table" then return a==b end
+      for k,v in pairs(a) do if not equal(v,b[k]) then return false end end
+      for k in pairs(b) do if a[k]==nil then return false end end return true
+    end
+    local originalMods=player:GetAttribute("Mods") local cash=pr.cash local oldLifeMods=pr.life and pr.life.mods
+    local savedMods=copy(oldLifeMods)
+    player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode(set))
+    G.quality=1 flow.quality=1 G.automatic=false
+    local oldTick,oldBuild=E.tick,G.trafficModel3
+    local tickThread=nil local times={} local builds,synchronous,background=0,0,0
+    local paused,armPause=false,false
+    E.tick=function(dt)
+      tickThread=coroutine.running() local t=os.clock() local n=async and E.previewStats.promoted or 0
+      oldTick(dt) times[#times+1]=(os.clock()-t)*1000 tickThread=nil
+      if async then assert(E.previewStats.promoted-n<=1,"more than one parking promotion per tick") end
+    end
+    G.trafficModel3=function(name,paint,driver,mods,slice)
+      if driver==false and kits[name] then
+        builds+=1 if coroutine.running()==tickThread then synchronous+=1 else background+=1 end
+        if async and armPause and slice then
+          armPause=false local n=0 local original=slice
+          slice=function()
+            n+=1
+            if n==3 then paused=true task.wait(.6) end -- actual unparented clone paused after construction began
+            return original()
+          end
+        end
+      end
+      return oldBuild(name,paint,driver,mods,slice)
+    end
+    local function bays()
+      local found={} local n=0 local holders={}
+      for key,s in pairs(E.shown) do if key:sub(1,3)=="bay" then
+        local id=Motors[s.i].id
+        assert(not found[id] and s.m.Parent==workspace,"duplicate or hidden parking model "..id)
+        assert(s.holder and s.holder.Parent==workspace and not holders[s.holder],"missing/duplicate parking holder "..id)
+        local p=0 for _,q in ipairs(s.holder:GetChildren()) do if q:IsA("ProximityPrompt") then p+=1 end end
+        assert(p==2,"parking actions missing "..id)
+        found[id]=s holders[s.holder]=true n+=1
+      end end
+      local h=0 for _,p in ipairs(workspace:GetChildren()) do if p.Name=="NYDMyCar" then h+=1 end end
+      assert(h==n,"stale visible parking holder "..h.."/"..n)
+      return found,n
+    end
+    local function waitFor(fn,timeout,label)
+      local t=os.clock() repeat if fn() then return end wait_(.2) until os.clock()-t>timeout
+      assert(fn(),label)
+    end
+    local function tint(s)
+      for _,p in ipairs(s.m:GetDescendants()) do if p:IsA("MeshPart") and p.Name:match("_upholstery$") then
+        local a=p:FindFirstChildOfClass("SurfaceAppearance") return a and a.Color or p.Color
+      end end
+      error("actual upholstery source missing")
+    end
+    local ok,err=xpcall(function()
+      local go=press("паркинг") or press("Паркинг") assert(go,"no real parking prompt") local fillAt=os.clock() go()
+      waitFor(function() local _,n=bays() return n==count end,18,"parking did not fill five real cars")
+      report("ESTATE64 first fill wall seconds",string.format("%.3f",os.clock()-fillAt))
+      local initial=bays() local beforeBuild=builds local oldTint=tint(initial.r63_sirocco)
+      local Http=REAL:GetService("HttpService")
+      local function dress(opt)
+        player:SetAttribute("Mods",Http:JSONEncode({r63_sirocco={upholstery=opt}}))
+      end
+      local swapAt=os.clock() dress(4)
+      waitFor(function() local s=bays() return s.r63_sirocco and s.r63_sirocco.m~=initial.r63_sirocco.m and tint(s.r63_sirocco)~=oldTint end,10,"actual modified car not refreshed")
+      report("ESTATE64 target swap wall seconds",string.format("%.3f",os.clock()-swapAt))
+      wait_(2.4) local changed=bays() local changedTint=tint(changed.r63_sirocco) local retained=0
+      for _,id in ipairs(ids) do if id~="r63_sirocco" and initial[id].m==changed[id].m then retained+=1 end end
+      if async then assert(retained==4 and builds-beforeBuild==1,"unrelated parked models rebuilt") end
+      report("ESTATE64 one changed car","unrelated retained",retained,"new model builds",builds-beforeBuild)
+      local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
+      local root=player.Character.HumanoidRootPart local cf=root.CFrame
+      local c0=async and E.previewStats.canceled or 0
+      armPause=async dress(3)
+      if async then
+        waitFor(function() return paused end,5,"background build did not reach actual slice")
+        local mid=bays()
+        assert(mid.r63_sirocco.m==changed.r63_sirocco.m and mid.r63_sirocco.holder==changed.r63_sirocco.holder,"old visible car/holder lost before swap")
+      end
+      -- A context change while building must never promote the outdated parking model.
+      player:SetAttribute("InParking",false) player:SetAttribute("InApartment",false)
+      near(Vector3.new(R.origin-4200,0,-1700))
+      wait_(1.5)
+      local _,n=bays() assert(n==0,"teleport left stale parking preview")
+      if async then assert(E.previewStats.canceled>c0,"outdated actual build was not canceled") end
+      local reenterAt=os.clock() root.CFrame=cf player:SetAttribute("InApartment",room) player:SetAttribute("InParking",park)
+      waitFor(function() local _,q=bays() return q==count end,18,"return did not fill parking")
+      report("ESTATE64 reenter wall seconds",string.format("%.3f",os.clock()-reenterAt))
+      local final=bays()
+      assert(tint(final.r63_sirocco)~=changedTint,"stale car returned")
+      -- Proximity action is wired to the same actual model after the async queue/refresh.
+      local tune=press("Тюнинг","SIROCCO") assert(tune,"actual source tuning prompt lost") tune()
+      wait_(1.5) assert(player:GetAttribute("WorkshopCar")=="r63_sirocco" and garage,"parking action targeted wrong car")
+      command("park") wait_(1)
+      assert(pr.cash==cash and #mutations==0,"preview changed wallet: "..cash.." -> "..pr.cash.." mutations "..table.concat(mutations,","))
+      assert((pr.life and pr.life.mods)==oldLifeMods and equal(pr.life and pr.life.mods,savedMods),"preview changed persistent modification data")
+    end,function(e) return debug.traceback(tostring(e),2) end)
+    E.tick=oldTick G.trafficModel3=oldBuild player:SetAttribute("Mods",originalMods)
+    economy.add=originalAdd pr.daily=previousDaily if career then career.join(me) end
+    assert(ok,err)
+    local sum,slow=0,0 for _,t in ipairs(times) do sum+=t if t>8 then slow+=1 end end table.sort(times)
+    report("ESTATE64",async,"builds",builds,"synchronous",synchronous,"background",background,"ticks",#times,
+      string.format("mean %.3f ms p95 %.3f peak %.3f | >8ms %d",sum/#times,times[math.max(1,math.ceil(#times*.95))],times[#times],slow))
+    if async then
+      local s=E.previewStats assert(synchronous==0 and s.maxPromotions<=1 and s.canceled>0,"build was not isolated from frame")
+      report("ESTATE64 async workload","started",s.started,"completed",s.completed,"promoted",s.promoted,"canceled",s.canceled,"slice yields",s.slices,"failed",s.failed)
+    end
+  end)
+
+  guard("parkindex64",function()
+    wait_(2)
+    local optimized=type(flow.parkingIndexCheck)=="function"
+    local total=R.space and 6 or 0
+    for i,g in ipairs(R.greens or {}) do if R.greenUse(i)=="parking" then
+      local L=math.max(g[3]-g[1],g[4]-g[2])
+      for k=0,math.floor((L-12)/12)-1 do for _,row in ipairs({-1,1}) do if (k*5+row+i*3)%4==0 then total+=1 end end end
+    end end
+    assert(total>100,"static parking fixture unavailable")
+    local samples,visits,full=nil,0,0
+    flow:profile(function(name,f)
+      if name~="t.park" then return f end
+      return function(v)
+        local t=os.clock() f(v) local elapsed=(os.clock()-t)*1000
+        if samples then
+          samples[#samples+1]=elapsed full+=total
+          if optimized then local n,k=flow:parkingVisits() assert(n==total,"parking index changed static slots") visits+=k else visits+=total end
+        end
+      end
+    end)
+    local oldQuality,oldAuto,oldEnabled=G.quality,G.automatic,flow.enabled
+    G.automatic=false flow.enabled=true
+    local maxActive,checks,sumCalls,sumVisits,sumFull,sumMs,sumHits,sumMisses=0,0,0,0,0,0,0,0
+    local function verify(q,label,p)
+      if not optimized then return end
+      local n,k,active,relevant=flow:parkingIndexCheck(p or v,q)
+      assert(n==total and k>=relevant and k<=n and active<=relevant,"parking invariant mismatch")
+      checks+=1 maxActive=math.max(maxActive,active)
+      report("PARKINDEX64 check",label,"quality",q,"total",n,"candidate visits",k,"active",active,"relevant",relevant)
+    end
+    local function waitPool(seconds)
+      local t=os.clock() repeat
+        local n=0 for _,b in pairs(flow.pool) do n+=#b end
+        if n>12 then return end
+        wait_(.2)
+      until os.clock()-t>seconds
+    end
+    if optimized then
+      local n,k=flow:parkingIndexCheck({x=math.huge,z=0},1) assert(k==n,"non-finite coordinate must use original scan")
+    end
+    local spots={{-640,1300,"sixth"},{170,1900,"fifth"},{-2010,2200,"west"},{1840,2600,"third"},{810,4200,"uptown"}}
+    for _,q in ipairs({1,4,1}) do
+      G.quality=q flow.quality=q
+      local a=spots[1]
+      place({x=R.origin+a[1],y=0,z=a[2],yaw=0}) frames(12)
+      waitPool(8) flow.fill=flow.time+3 frames(30,1/30,5)
+      verify(q,"spawn active")
+      for _,p in ipairs(spots) do
+        -- Check the candidate union before the active cars have had a chance to be returned
+        -- after a long jump. The implementation must still include those distant active slots.
+        verify(q,"before teleport "..p[3],{x=R.origin+p[1],z=p[2]})
+        place({x=R.origin+p[1],y=0,z=p[2],yaw=0}) frames(15,1/30,5)
+        verify(q,"after teleport "..p[3])
+        samples={} visits,full=0,0
+        local h0,m0,h1,m1=0,0,0,0
+        if optimized then local _,_,h,m=flow:parkingVisits() h0,m0=h or 0,m or 0 end
+        frames(150,1/30,10)
+        if optimized then local _,_,h,m=flow:parkingVisits() h1,m1=h or 0,m or 0 end
+        local values=samples samples=nil
+        local sum=0 for _,t in ipairs(values) do sum+=t end table.sort(values)
+        local n=#values assert(n>0,"parking profile did not collect samples")
+        report("PARKINDEX64 timing",p[3],"q",q,"calls",n,"visits",visits,"full",full,
+          string.format("mean %.5f ms median %.5f p95 %.5f peak %.5f",sum/n,values[math.ceil(n*.5)],values[math.ceil(n*.95)],values[n]))
+        sumCalls+=n sumVisits+=visits sumFull+=full sumMs+=sum
+        sumHits+=h1-h0 sumMisses+=m1-m0
+        verify(q,"settled "..p[3])
+      end
+    end
+    if optimized then assert(checks>=45 and maxActive>0,"active parked cars/index transitions not exercised") end
+    report("PARKINDEX64 total","optimized",optimized,"slots",total,"calls",sumCalls,"visits",sumVisits,"old full visits",sumFull,
+      string.format("mean %.5f ms visits saved %.1f%%",sumMs/sumCalls,100*(1-sumVisits/sumFull)),"checks",checks,"max active",maxActive,"cache hits",sumHits,"misses",sumMisses)
+    G.quality=oldQuality flow.quality=oldQuality G.automatic=oldAuto flow.enabled=oldEnabled
+  end)
+
   guard("source63",function()
     wait_(2)
     local pr=H.profile[me] assert(pr,"wallet unavailable")
@@ -1085,6 +1297,17 @@ do
     local pr=H.profile[me] assert(pr and G.life,"profile/life missing")
     local L,LF=G.life,module("Life")
     local lifeNet,drivers=remote("LifeNet"),remote("Drivers")
+    -- This fixture uses accepted teleports on purpose; isolate autonomous first-visit and
+    -- daily rewards, but retain real Career.event progression and audit each wallet write.
+    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+    local career=H.career assert(career and career.book,"career missing") career.leave(me)
+    local stats=career.book(me).stats local initial=tonumber(stats.taxi) or 0
+    local econ=_G.NYDEconomy local orig=econ.add local writes={}
+    econ.add=function(p,a,r) if p==me or p and p.UserId==me.UserId then writes[#writes+1]={amount=a,reason=r} end return orig(p,a,r) end
+    local function jobWrites(n,amount)
+      local got={} for _,r in ipairs(writes) do if r.reason=="taxi" or r.reason=="parcel" then got[#got+1]=r assert(r.reason=="taxi","unexpected parcel payout in taxi guard") end end
+      assert(#got==n and (not amount or got[1].amount==amount),"wrong taxi payment count/amount: "..#got.." expected "..n)
+    end
     pr.readOnly=false player:SetAttribute("WalletTemporary",false)
     player:SetAttribute("Wanted",0) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false)
     player:SetAttribute("Studio",false) player:SetAttribute("InStore",false) player:SetAttribute("ShopVisit",0)
@@ -1112,7 +1335,7 @@ do
     local function put(p) place({x=p.X,y=p.Y,z=p.Z,yaw=0}) v.speed=0 flow.protect=flow.time+200 pose(p,8) end
     local function offer(s)
       put(s.p) send("taxiOffer",s.id)
-      assert(L.job and L.job.phase=="offer" and L.job.pick==s.id and by[L.job.drop],"valid taxi offer missing")
+      assert(L.job and L.job.kind=="taxi" and L.job.bonus==0 and L.job.phase=="offer" and L.job.pick==s.id and by[L.job.drop],"valid taxi offer missing")
       assert(L.job.fare>=700 and L.job.fare<=2050,"unreasonable fare")
       pose(s.p,8) return L.job
     end
@@ -1168,21 +1391,26 @@ do
       report("taxijobs UI",q[1],a.Text,b.Text,math.floor(a.Size.Y.Offset*sc),math.floor(b.Size.Y.Offset*sc),math.floor(cancel.Size.Y.Offset*sc),"controls",tested)
       shot("taxi_"..q[1].."_offer")
     end
-    send("taxiCancel",j.id) assert(not L.job and pr.cash==before and not L.jobTicket,"cancel altered money or retained passenger")
+    send("taxiCancel",j.id) jobWrites(0) assert(not L.job and pr.cash==before and not L.jobTicket,"cancel altered money or retained passenger")
     send("taxiOffer",pick.id) assert(not L.job,"cancel cooldown ignored") task.wait(4.2)
     j=offer(pick) accept(j,pick)
-    local drop=by[j.drop] send("taxiFinish",j.id) assert(L.job and pr.cash==before,"remote finish paid")
-    pose(drop.p,2) task.wait(.25) assert(not L.job and pr.cash==before,"teleport paid or ticket survived")
+    local drop=by[j.drop] send("taxiFinish",j.id) jobWrites(0) assert(L.job and pr.cash==before,"remote finish paid")
+    pose(drop.p,3) task.wait(.3)
+    local at=player:GetAttribute("CarPos") local distance=typeof(at)=="Vector3" and (at-drop.p).Magnitude or -1
+    report("taxijobs teleport",j.id,"accepted distance to target",distance,"ticket",L.job and L.job.phase or "cancelled","wallet gain",pr.cash-before,"mutations",#writes)
+    assert(distance>=0 and distance<1,"teleport was not observed on accepted relay")
+    assert(not L.job,"teleport survived as active taxi ticket") jobWrites(0)
+    assert(pr.cash==before,"teleport altered wallet without a taxi payment: "..(pr.cash-before))
     task.wait(4.2)
     j=offer(pick) accept(j,pick)
     -- A gap in accepted pose samples cannot turn into a large jump, even after normal travel.
     task.wait(2.7) pose(Vector3.new(pick.p.X,pick.p.Y,pick.p.Z+180),1) task.wait(.3)
-    assert(not L.job and pr.cash==before,"stale-gap teleport allowed")
+    assert(not L.job,"stale-gap teleport left active ticket") jobWrites(0) assert(pr.cash==before,"stale-gap wallet changed")
     task.wait(4.2)
     j=offer(pick) accept(j,pick)
     -- A plausible speed does not make a route through city blocks valid.
     for i=1,48 do pose(Vector3.new(pick.p.X-i*12,0,pick.p.Z),1) end
-    assert(not L.job and pr.cash==before,"continuous off-road spoof paid or retained ticket")
+    assert(not L.job,"continuous off-road spoof retained ticket") jobWrites(0) assert(pr.cash==before,"off-road wallet changed")
     task.wait(4.2)
     -- Old profile: preserve all existing fields and simulate legacy unrelated progress.
     pr.life=pr.life or {} local originalLife=pr.life local wardrobe=pr.life.boutique
@@ -1203,19 +1431,190 @@ do
     pose(goal,10) v.x,v.y,v.z=goal.X,goal.Y,goal.Z v.speed=0
     local balance=pr.cash local fare=j.fare
     send("taxiFinish",j.id)
-    assert(not L.job and pr.cash>=balance+fare and pr.cash<=balance+fare+10000,"normal fare did not settle")
-    local paid=pr.cash send("taxiFinish",j.id) assert(pr.cash==paid,"duplicate fare")
+    jobWrites(1,fare)
+    assert(not L.job and pr.cash>=balance+fare and stats.taxi==initial+1,"normal fare/reputation did not settle")
+    local paid=pr.cash send("taxiFinish",j.id) send("parcelFinish",j.id) jobWrites(1,fare) assert(pr.cash==paid,"duplicate/cross-kind fare")
     send("taxiOffer",drop.id) assert(not L.job,"success cooldown ignored")
     assert(pr.life==originalLife and pr.life.boutique==wardrobe and pr.life.race.race1==2 and pr.life.legacyMarker=="KEEP","old save changed")
     H.dirty[me]=true H.saveWallet(me)
     local data=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-    assert(data and data.life and data.life.race.race1==2 and data.life.legacyMarker=="KEEP" and data.cash==paid,"wallet or old save not saved")
+    assert(data and data.life and data.life.race.race1==2 and data.life.legacyMarker=="KEEP" and data.cash==paid and data.life.career.stats.taxi==initial+1,"wallet, taxi stats or old save not saved")
     if wardrobe then
       local function same(a,b) if type(a)~=type(b) then return false end if type(a)~="table" then return a==b end
         for k,v in pairs(a) do if not same(v,b[k]) then return false end end for k in pairs(b) do if a[k]==nil then return false end end return true end
       assert(same(data.life.boutique,wardrobe),"boutique ownership changed while saving taxi fare")
     end
+    for _,r in ipairs(writes) do assert(r.reason=="taxi" or r.reason=="level" or r.reason=="driving","unexpected wallet mutation "..tostring(r.reason)..":"..tostring(r.amount)) end
+    econ.add=orig pr.daily=oldDaily career.join(me)
     report("taxijobs PASS",#stops,"normal fare",fare,"gain",paid-balance,"cancel spoof offroad stale-gap uncertified duplicate read-only old save")
+    _G.DUMP=table.concat(pics,"\n")
+  end)
+
+  guard("parceljobs",function()
+    local pr=H.profile[me] assert(pr and G.life,"profile/life missing")
+    local L,LF=G.life,module("Life")
+    local lifeNet,drivers=remote("LifeNet"),remote("Drivers")
+    -- This artificial driver teleports to fixtures. Keep unrelated autonomous income out
+    -- of the measurement while preserving the real Career.event and its level rewards.
+    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+    local career=H.career assert(career and career.book,"career missing") career.leave(me)
+    local stats=career.book(me).stats local initialParcels=tonumber(stats.parcel) or 0
+    local econ=_G.NYDEconomy local originalAdd=econ.add local writes={}
+    econ.add=function(p,amount,reason)
+      if p==me or p and p.UserId==me.UserId then writes[#writes+1]={amount=amount,reason=reason} end
+      return originalAdd(p,amount,reason)
+    end
+    local function jobWrites(n,first,second)
+      local got={} for _,r in ipairs(writes) do if r.reason=="parcel" or r.reason=="taxi" then got[#got+1]=r assert(r.reason=="parcel","unexpected taxi payment") end end
+      assert(#got==n and (not first or got[1].amount==first) and (not second or got[2].amount==second),"unexpected job settlement count/amount")
+    end
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+    player:SetAttribute("Wanted",0) player:SetAttribute("InApartment",false) player:SetAttribute("InParking","studio")
+    player:SetAttribute("Studio",false) player:SetAttribute("InStore",false) player:SetAttribute("ShopVisit",0)
+    player:SetAttribute("OnFoot",true) player:SetAttribute("NoCar",true) player:SetAttribute("CarHealth",100) G.limbo=false
+    G.estateNet:FireServer("drive","kanzo")
+    local t=os.clock() while player:GetAttribute("NYDOwnDriving")~="kanzo" and os.clock()-t<5 do wait_(.2) end
+    assert(player:GetAttribute("NYDOwnDriving")=="kanzo" and not player:GetAttribute("OnFoot"),"real estate dispatch did not certify owned car")
+    G.limbo=false wait_(.5) flow.enabled=false flow.protect=flow.time+200 trial.active=false trial.bench=false
+    local stops,by,taxis={},{},{}
+    local all=LF.spots(R)
+    for _,s in ipairs(all) do
+      if s.kind=="taxi" then taxis[#taxis+1]=s end
+      if s.kind=="parcel" then
+        stops[#stops+1]=s by[s.id]=s local e,d,u=R.near(s.p.X,s.p.Z)
+        assert(e and e.k==4 and d<e.curb and u>90 and e.len-u>90,"unsafe delivery stop "..s.id)
+        local count=0 for _,q in ipairs(all) do if q~=s then local d=(q.p-s.p).Magnitude assert(d>=89.9,"delivery marker overlaps "..q.id) if q.kind==s.kind and d>=630 and d<=2850 then count+=1 end end end
+        assert(count>=2,"not enough destinations")
+      end
+    end
+    assert(#stops>=6 and #taxis>=6,"not enough stores/taxis")
+    local pick=stops[1] local taxi=taxis[1]
+    local function send(op,...) lifeNet:FireServer(op,...) task.wait(.2) end
+    local function pose(p,n)
+      for _=1,n or 1 do drivers:FireServer(p.X,p.Y,p.Z,0,0,index,paint,0) task.wait(.125) end
+    end
+    local function put(p) place({x=p.X,y=p.Y,z=p.Z,yaw=0}) v.speed=0 flow.protect=flow.time+200 pose(p,8) end
+    local function uiAction()
+      task.wait(.14) G.life.tick(.1) assert(L.action,"expected parcel interaction unavailable") L.action() task.wait(.2)
+    end
+    local function offer(s,viaUI)
+      put(s.p) if viaUI then uiAction() else send("parcelOffer",s.id) end
+      assert(L.job and L.job.kind=="parcel" and L.job.phase=="offer" and L.job.pick==s.id and by[L.job.drop],"valid parcel offer missing")
+      assert(L.job.fare>=600 and L.job.fare<=1725 and L.job.bonus>=75 and L.job.bonus<=175,"unreasonable parcel price")
+      assert(not L.jobTicket,"invented passenger for parcel")
+      pose(s.p,8) return L.job
+    end
+    local function accept(j,s,viaUI)
+      if viaUI then uiAction() else send("parcelAccept",j.id) end
+      assert(L.job and L.job.kind=="parcel" and L.job.phase=="ride" and L.nav==by[j.drop] and not L.jobTicket,"cargo route missing or extra passenger") pose(s.p,4)
+    end
+    local before=pr.cash put(pick.p)
+    pr.readOnly=true player:SetAttribute("WalletTemporary",true) send("parcelOffer",pick.id) assert(not L.job and pr.cash==before,"read-only cargo offer accepted")
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+    send("taxiOffer",pick.id) send("parcelOffer",taxi.id) assert(not L.job and pr.cash==before,"cross-kind pickup ID accepted")
+    send("parcelOffer",stops[2].id) assert(not L.job,"remote parcel pickup accepted")
+    local savedNav=taxis[2] L.go(savedNav,true)
+    local j=offer(pick,true)
+    send("taxiAccept",j.id) send("parcelAccept",j.id+999) assert(L.job.phase=="offer","cross-kind/stale accept advanced parcel")
+    send("taxiOffer",taxi.id) assert(L.job.id==j.id and L.job.kind=="parcel","parallel taxi offer")
+    send("taxiCancel",j.id) assert(L.job.id==j.id,"cross-kind cancel removed parcel")
+    local shot,pics=shooter()
+    local uiLife=pg:FindFirstChild("NYDLife") assert(uiLife,"Life gui missing")
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(5) task.wait(.15) G.life.tick(.1)
+      local a=uiLife:FindFirstChild("PlaceAction",true) local b=uiLife:FindFirstChild("PlaceSecondary",true) local c=uiLife:FindFirstChild("NavigationChip",true)
+      assert(a and b and c and a.Visible and b.Visible and c.Visible,"offer UI absent "..q[1])
+      assert(a.Text:find("📦",1,true) and a.Text:find("+ до",1,true) and c:FindFirstChild("NavigationText").Text:find("📦",1,true),"parcel offer/bonus/destination label missing")
+      local base=a.Parent local sc=base:FindFirstChildOfClass("UIScale").Scale
+      local cancel=c:FindFirstChild("NavigationCancel") assert(cancel and cancel.Visible,"cancel target missing")
+      local function rect(f)
+        local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+        local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+        for _,n in ipairs(chain) do
+          local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+          local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
+          if ns then fw*=ns.Scale fh*=ns.Scale end
+          x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+          if ns then ss*=ns.Scale end w,h=fw,fh
+        end return {x,y,x+w,y+h}
+      end
+      local function overlap(a_,b_) return math.min(a_[3],b_[3])-math.max(a_[1],b_[1])>1 and math.min(a_[4],b_[4])-math.max(a_[2],b_[2])>1 end
+      for _,f in ipairs({a,b,c,cancel}) do
+        local z=rect(f) assert(z[1]>=0 and z[2]>=0 and z[3]<=VIEW.X+1 and z[4]<=VIEW.Y+1,"parcel UI beyond screen "..q[1])
+      end
+      assert(not overlap(rect(a),rect(b)),"offer buttons overlap")
+      assert(a.Size.Y.Offset*sc>=40-.01 and b.Size.Y.Offset*sc>=36-.01 and cancel.Size.Y.Offset*sc>=36-.01 and cancel.Size.X.Offset*sc>=36-.01,"small physical parcel targets "..q[1])
+      local hud=pg:FindFirstChild("NewYorkDrive") assert(hud,"missing driving HUD")
+      local controls={left=true,right=true,brake=true,gas=true,lock=true,view=true,reset=true,garage=true,music=true,lamps=true,map=true,hop=true}
+      local tested=0
+      for _,f in ipairs(hud:GetDescendants()) do
+        if f:IsA("TextButton") and controls[f.Name] then
+          local shown=true local n=f while n and n:IsA("GuiObject") do if not n.Visible then shown=false break end n=n.Parent end
+          if shown then
+            tested+=1 local z=rect(f)
+            assert(not overlap(rect(a),z) and not overlap(rect(b),z) and not overlap(rect(c),z),"parcel overlaps driving control "..q[1]..":"..f.Name)
+          end
+        end
+      end
+      assert(tested>=10,"expected visible driving buttons")
+      report("parceljobs UI",q[1],a.Text,b.Text,math.floor(a.Size.Y.Offset*sc),math.floor(b.Size.Y.Offset*sc),math.floor(cancel.Size.Y.Offset*sc),"controls",tested)
+      shot("parcel_"..q[1].."_offer")
+    end
+    send("parcelCancel",j.id) jobWrites(0) assert(not L.job and pr.cash==before and not L.jobTicket and L.nav==savedNav,"cancel charged or altered route")
+    put(taxi.p) send("taxiOffer",taxi.id) assert(not L.job,"shared cancel cooldown ignored") task.wait(4.2)
+    put(taxi.p) send("taxiOffer",taxi.id) assert(L.job and L.job.kind=="taxi","taxi no longer available")
+    local taxiJob=L.job send("parcelOffer",pick.id) send("parcelAccept",taxiJob.id) send("parcelCancel",taxiJob.id) send("parcelFinish",taxiJob.id)
+    assert(L.job.id==taxiJob.id and L.job.kind=="taxi" and L.job.phase=="offer" and pr.cash==before,"cross-kind operation advanced taxi")
+    send("taxiCancel",taxiJob.id) task.wait(4.2)
+    j=offer(pick) accept(j,pick)
+    local drop=by[j.drop] send("parcelFinish",j.id) send("taxiFinish",j.id) assert(L.job and pr.cash==before,"remote finish paid")
+    pose(drop.p,2) task.wait(.25) jobWrites(0) assert(not L.job and pr.cash==before,"parcel teleport paid") task.wait(4.2)
+    -- Old save data must survive two successful deliveries.
+    pr.life=pr.life or {} local originalLife=pr.life local wardrobe=pr.life.boutique
+    pr.life.race=pr.life.race or {} pr.life.race.race1=2 pr.life.legacyParcelMarker="KEEP"
+    local function leg(a,b)
+      local n=math.max(1,math.ceil((a-b).Magnitude/10))
+      for k=1,n do pose(a:Lerp(b,k/n),1) end
+    end
+    local function drive(start,goal)
+      if math.abs(start.X-goal.X)>35 then
+        local cross=1850 local best=math.huge
+        for _,z in ipairs({1100,1850,2600,4250}) do local d=math.abs(z-start.Z)+math.abs(z-goal.Z) if d<best then best=d cross=z end end
+        local a=Vector3.new(start.X,0,cross) local b=Vector3.new(goal.X,0,cross)
+        leg(start,a) leg(a,b) leg(b,goal)
+      else leg(start,goal) end
+      pose(goal,10) v.x,v.y,v.z=goal.X,goal.Y,goal.Z v.speed=0
+    end
+    j=offer(pick,true) accept(j,pick,true) drop=by[j.drop]
+    -- A quiet stop during the trip is free; no mission timer. The real UI exposes only the order route.
+    pose(pick.p,20) assert(L.job and L.job.id==j.id and L.nav==drop,"stationary pause lost delivery")
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do VIEW=q[2] frames(4) task.wait(.14) G.life.tick(.1) shot("parcel_"..q[1].."_ride") end
+    drive(pick.p,drop.p)
+    local fare,bonus=j.fare,j.bonus local balance=pr.cash uiAction()
+    jobWrites(1,fare+bonus)
+    assert(not L.job and pr.cash>=balance+fare+bonus and stats.parcel==initialParcels+1,"careful delivery failed quoted fare + bonus or reputation: "..tostring(pr.cash-balance).." expected minimum "..(fare+bonus))
+    assert(L.nav==savedNav,"previous navigation not restored")
+    local paid=pr.cash send("parcelFinish",j.id) send("taxiFinish",j.id) jobWrites(1,fare+bonus) assert(pr.cash==paid,"duplicate/cross-kind paid cargo")
+    put(taxi.p) send("taxiOffer",taxi.id) assert(not L.job,"shared paid cooldown ignored") task.wait(12.2)
+    local j2=offer(pick) accept(j2,pick) local drop2=by[j2.drop]
+    -- A changed server-owned car health sample removes only the OPTIONAL bonus; repairing is not a reset.
+    player:SetAttribute("CarHealth",95) pose(pick.p,4) player:SetAttribute("CarHealth",100)
+    drive(pick.p,drop2.p) balance=pr.cash send("parcelFinish",j2.id)
+    jobWrites(2,fare+bonus,j2.fare)
+    assert(not L.job and pr.cash>=balance+j2.fare and stats.parcel==initialParcels+2,"rough cargo did not retain full base fare or reputation")
+    local final=pr.cash
+    assert(pr.life==originalLife and pr.life.boutique==wardrobe and pr.life.race.race1==2 and pr.life.legacyParcelMarker=="KEEP","old save changed")
+    H.dirty[me]=true H.saveWallet(me)
+    local data=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    assert(data and data.life and data.life.race.race1==2 and data.life.legacyParcelMarker=="KEEP" and data.cash==final and data.life.career.stats.parcel==initialParcels+2,"wallet/job stats or old save not saved")
+    if wardrobe then
+      local function same(a,b) if type(a)~=type(b) then return false end if type(a)~="table" then return a==b end
+        for k,v in pairs(a) do if not same(v,b[k]) then return false end end for k in pairs(b) do if a[k]==nil then return false end end return true end
+      assert(same(data.life.boutique,wardrobe),"boutique ownership changed while saving cargo fare")
+    end
+    for _,r in ipairs(writes) do assert(r.reason=="parcel" or r.reason=="level" or r.reason=="driving","unexpected wallet mutation "..tostring(r.reason)..":"..tostring(r.amount)) end
+    econ.add=originalAdd pr.daily=oldDaily career.join(me)
+    report("parceljobs PASS",#stops,"gentle",fare,bonus,"rough base",j2.fare,"cross-kind duplicate shared cooldown cancel read-only teleport old save route restore")
     _G.DUMP=table.concat(pics,"\n")
   end)
 

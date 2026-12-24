@@ -181,11 +181,53 @@ function Flow.new(G,R,parent,net,userId,graph)
         if flow.activeTaxi==a then flow.activeTaxi=nil end
     end
     local parked={}
+    -- Static courtyard bays never move. Keep their original order, but omit inactive bays
+    -- outside the search rectangle. Active cars must always be considered for pool return.
+    local parkingBins,activeParking,parkingCandidates,parkingSeen={},{},{},{}
+    local parkingCell=160
+    local lastParkingVisits,parkingHits,parkingMisses=0,0,0
+    local parkingRevision=0
+    local cacheX1,cacheX2,cacheZ1,cacheZ2,cacheRevision
+    local function addParkingCandidate(i)
+        if not parkingSeen[i] then parkingSeen[i]=true parkingCandidates[#parkingCandidates+1]=i end
+    end
+    local function nearbyParking(x,z,radius)
+        -- A corrupt/non-finite physics coordinate must not create an unbounded numeric cell loop.
+        -- The old full scan remains a precise fallback outside all normal city coordinates.
+        if x~=x or z~=z or math.abs(x)>1e8 or math.abs(z)>1e8 or radius~=radius or radius<0 or radius>1000 then
+            cacheRevision=nil table.clear(parkingCandidates) table.clear(parkingSeen)
+            for i=1,#parked do parkingCandidates[i]=i end return parkingCandidates,false
+        end
+        local x1,x2=math.floor((x-radius)/parkingCell),math.floor((x+radius)/parkingCell)
+        local z1,z2=math.floor((z-radius)/parkingCell),math.floor((z+radius)/parkingCell)
+        -- A normally moving driver stays within these cell boundaries for many 10Hz plans.
+        -- Active revisions invalidate on every spawn/return; distance tests below still run on
+        -- every plan, so a moving driver can never reuse an obsolete circle decision.
+        if cacheRevision==parkingRevision and cacheX1==x1 and cacheX2==x2 and cacheZ1==z1 and cacheZ2==z2 then
+            return parkingCandidates,true
+        end
+        cacheX1,cacheX2,cacheZ1,cacheZ2,cacheRevision=x1,x2,z1,z2,parkingRevision
+        table.clear(parkingCandidates) table.clear(parkingSeen)
+        for ix=x1,x2 do
+            local column=parkingBins[ix]
+            if column then for iz=z1,z2 do
+                local bin=column[iz]
+                if bin then for _,i in ipairs(bin) do addParkingCandidate(i) end end
+            end end
+        end
+        for i in pairs(activeParking) do addParkingCandidate(i) end
+        if #parkingCandidates>1 then table.sort(parkingCandidates) end -- preserve original pool/style/ray decisions
+        return parkingCandidates,false
+    end
     local function parking(v)
         -- parked cars use the same pool of finished bodies as the street
-        local range=(150+G.quality*50)^2
+        local radius=150+G.quality*50 local range=radius^2
+        local candidates,hit=nearbyParking(v.x,v.z,radius)
+        if hit then parkingHits+=1 else parkingMisses+=1 end
+        lastParkingVisits=#candidates
         local made=0
-        for i,p in ipairs(parked) do
+        for _,i in ipairs(candidates) do
+            local p=parked[i]
             local dist=(v.x-p.x)^2+(v.z-p.z)^2
             if dist<range and not p.car and made<1 and (flow.time<(flow.fill or 0) or dist>range*.8 or looking(flow,p,dist)==false) then
                 local n,most=0,nil
@@ -196,6 +238,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                 if most and n>9 then
                     made+=1
                     p.car=table.remove(flow.pool[most])
+                    activeParking[i]=true parkingRevision+=1
                     p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
                     G.fetch(p.car,parent)
                 end
@@ -203,7 +246,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                 G.shelve(p.car,parent)
                 local key=p.car:GetAttribute("TrafficStyle") or 0
                 local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=p.car
-                p.car=nil
+                p.car=nil activeParking[i]=nil parkingRevision+=1
             end
         end
     end
@@ -233,6 +276,32 @@ function Flow.new(G,R,parent,net,userId,graph)
                 end
             end
         end
+    end
+    for i,p in ipairs(parked) do
+        local ix,iz=math.floor(p.x/parkingCell),math.floor(p.z/parkingCell)
+        local column=parkingBins[ix] or {} parkingBins[ix]=column
+        local bin=column[iz] or {} column[iz]=bin bin[#bin+1]=i
+    end
+    -- Test/profile hooks are read-only; validate the exact relevant sequence against the old full scan.
+    function flow:parkingVisits() return #parked,lastParkingVisits,parkingHits,parkingMisses end
+    function flow:parkingIndexCheck(v,q)
+        local radius=150+q*50 local range=radius^2
+        local candidates=nearbyParking(v.x,v.z,radius)
+        local expected,relevant,active={}, {},0
+        for i,p in ipairs(parked) do
+            assert((p.car~=nil)==(activeParking[i]==true),"parking active index mismatch")
+            if p.car then active+=1 end
+            if p.car or (v.x-p.x)^2+(v.z-p.z)^2<range then expected[#expected+1]=i end
+        end
+        local previous=0
+        for _,i in ipairs(candidates) do
+            assert(i>previous,"parking candidate order/duplicate") previous=i
+            local p=parked[i]
+            if p.car or (v.x-p.x)^2+(v.z-p.z)^2<range then relevant[#relevant+1]=i end
+        end
+        assert(#expected==#relevant,"parking candidate lost a relevant bay")
+        for i,id in ipairs(expected) do assert(id==relevant[i],"parking relevant sequence changed") end
+        return #parked,#candidates,active,#relevant
     end
     local seed=Random.new(94)
     local function add(kind,s,sign,offset,speed,street)
@@ -1218,6 +1287,7 @@ function Flow.new(G,R,parent,net,userId,graph)
         if quality~=G.quality then
             for _,a in ipairs(self.cars) do detach(a) end
             for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end end
+            table.clear(activeParking) parkingRevision+=1
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
             self.pool={} generated=0 quality=G.quality self.fill=self.time+4
         end

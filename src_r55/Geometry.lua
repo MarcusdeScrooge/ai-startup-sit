@@ -1335,7 +1335,7 @@ local function cellSize(grid)
 end
 -- Bones of one placed skinned part: the imported ones (named J<ix><iy><iz>), pruned to the joints its vertices can
 -- use; if the import carried none, they are made here at the lattice positions.
-local function partBones(p,e,origin,grid,cell,k)
+local function partBones(p,e,origin,grid,cell,k,buildSlice)
     local list={}
     -- The part was resized by k from its imported size; Roblox scales the mesh but not its Bones, so move them too.
     if k and math.abs(k-1)>.001 then
@@ -1374,7 +1374,7 @@ local function partBones(p,e,origin,grid,cell,k)
         end
         local xs,ys,zs=axes(grid.x,c.X,half.X),axes(grid.y,c.Y,half.Y),axes(grid.z,c.Z,half.Z)
         local inverse=e.cf:Inverse()
-        local slice=G.slice -- only yields inside the background traffic builder
+        local slice=buildSlice or G.slice -- optional Estate worker, or existing traffic builder
         for _,ix in ipairs(xs) do for _,iy in ipairs(ys) do for _,iz in ipairs(zs) do
             local r=Vector3.new(grid.x[ix],grid.y[iy],grid.z[iz])
             local b=Instance.new("Bone")
@@ -1383,7 +1383,7 @@ local function partBones(p,e,origin,grid,cell,k)
             b.Parent=p
             list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
             -- Even one large mesh can exceed the existing per-part background frame budget.
-            if slice and #list%24==0 then slice() end
+            if slice and #list%24==0 and slice()==false then return nil,true end
         end end end
     end
     return list
@@ -1911,7 +1911,8 @@ end
 -- Traffic body from a v3 kit: real size (skinned parts cannot be rescaled), a driver at the wheel, bones ready
 -- for dents. G.trafficCrush bends it from the six damage channels; G.trafficReset straightens it again.
 G.trafficSkins=G.trafficSkins or setmetatable({},{__mode="k"})
-function G.trafficModel3(name,paint,driver,mods)
+function G.trafficModel3(name,paint,driver,mods,buildSlice)
+    if buildSlice and buildSlice()==false then return nil end
     local kit=G.kit3(name)
     if not kit then return nil end
     local m=G.root(nil,"Traffic")
@@ -1923,13 +1924,17 @@ function G.trafficModel3(name,paint,driver,mods)
     local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
     local calipers={}
     for _,e in ipairs(kit.body) do
-        if G.slice then G.slice() end -- background builder only: gives the frame back every 2 ms
+        if buildSlice then
+            if buildSlice()==false then m:Destroy() return nil end
+        elseif G.slice then G.slice() end -- existing background traffic builder
         local p=e.part:Clone()
         dress3(p,e,color)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
-        local list=rigid and {} or partBones(p,e,origin,kit.meta.grid,cell,kit.scale)
+        local list,canceled
+        if rigid then list={} else list,canceled=partBones(p,e,origin,kit.meta.grid,cell,kit.scale,buildSlice) end
+        if canceled then p:Destroy() m:Destroy() return nil end
         if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
         for _,b in ipairs(list) do table.insert(rec.bones,b) end
         p.CastShadow=e.cat=="P" or e.cat=="K" or e.cat=="X"
@@ -1946,6 +1951,7 @@ function G.trafficModel3(name,paint,driver,mods)
     local made={}
     for corner,list in pairs(kit.wheels) do
         for _,e in ipairs(list) do
+            if buildSlice and buildSlice()==false then m:Destroy() return nil end
             local p=e.part:Clone()
             dress(p,e,Color3.new(1,1,1))
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
@@ -1978,6 +1984,7 @@ function G.trafficModel3(name,paint,driver,mods)
         body("DriverHair",Vector3.new(1,.45,1),CFrame.new(x,y+2.52,z+.01),Color3.fromRGB(30,24,20))
         for _,ax in ipairs({x-.65,x+.65}) do body("DriverArm",Vector3.new(.38,.38,1.3),CFrame.new(ax,y+1.35,z-.8)*CFrame.Angles(.35,0,0),shirt) end
     end
+    if buildSlice and buildSlice()==false then m:Destroy() return nil end
     G.trafficSkins[m]=rec
     return m
 end

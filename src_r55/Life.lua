@@ -78,7 +78,7 @@ end
 local KIND={ -- icon, colour, group
     home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
-    jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},
+    jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
 }
 Life.KIND=KIND
 function Life.spots(R)
@@ -141,6 +141,38 @@ function Life.spots(R)
             local at=V(e.a.x+e.dx*u,0,e.a.z+e.dz*u)
             local side=V(-e.dz,0,e.dx)
             add("taxi"..i,"taxi",t[3],"Частный извоз — короткие поездки по городу. Остановитесь у тротуара, чтобы выбрать заказ.",at+side*(e.curb-5),{curb=at+side*(e.curb+5),axis=V(e.dx,0,e.dz)})
+        end
+    end
+    -- Local delivery orders belong to the eight existing storefronts. Their curb pickup is
+    -- on the shop's side of the road, not at an invented warehouse or inside a building.
+    for _,site in ipairs(R.stores) do
+        local front=site.frame.Position local toward=site.frame.LookVector
+        local e,d,u=R.near(front.X+toward.X*28,front.Z+toward.Z*28)
+        if e and e.k==4 and d<4 then
+            local at=V(e.a.x+e.dx*u,0,e.a.z+e.dz*u)
+            local side=V(-e.dz,0,e.dx) if (front-at):Dot(side)<0 then side=-side end
+            -- Keep the loading bay a short walk from the shop and separate from map icons,
+            -- taxi queues and the crossing itself. This runs once, not in the frame loop.
+            for _,offset in ipairs({105,-105,145,-145,185,-185,225,-225}) do
+                local a=u+offset
+                if a<90 or e.len-a<90 then continue end
+                local center=V(e.a.x+e.dx*a,0,e.a.z+e.dz*a)
+                local safe=true
+                for _,road in ipairs(R.links) do
+                    if math.abs(road.dx*e.dx+road.dz*e.dz)<.5 then
+                        local x,z=center.X-road.a.x,center.Z-road.a.z
+                        local along=math.clamp(x*road.dx+z*road.dz,0,road.len)
+                        if (x-along*road.dx)^2+(z-along*road.dz)^2<90^2 then safe=false break end
+                    end
+                end
+                if not safe then continue end
+                local p=center+side*(e.curb-5)
+                for _,q in ipairs(list) do if (p-q.p).Magnitude<90 then safe=false break end end
+                if safe then
+                    add("parcel"..site.id,"parcel",site.name,"Доставьте заказ к другому магазину. Фиксированная оплата; бонус за спокойную езду. Без таймера.",p)
+                    break
+                end
+            end
         end
     end
     Life.list=list
@@ -438,7 +470,7 @@ function Life.client(c)
     end
     -- The order belongs to the server; navigation and the one already existing pedestrian are presentation only.
     function L.cancelJob()
-        if L.job then net:FireServer("taxiCancel",L.job.id) end
+        if L.job then net:FireServer(L.job.kind.."Cancel",L.job.id) end
     end
     function L.jobRoute()
         local j=L.job
@@ -447,7 +479,7 @@ function Life.client(c)
     function L.jobHint()
         if L.job then return L.jobRoute() end
         local x,z=where() local best,bd
-        for _,s in ipairs(spots) do if s.kind=="taxi" then
+        for _,s in ipairs(spots) do if s.kind=="taxi" or s.kind=="parcel" then
             local d=(s.p.X-x)^2+(s.p.Z-z)^2
             if not bd or d<bd then best,bd=s,d end
         end end
@@ -466,7 +498,7 @@ function Life.client(c)
             L.jobNav=byId[j.drop] L.go(L.jobNav,false)
             local stop=byId[j.pick]
             local v=c.state()
-            if stop and G.taxiReserve and G.taxiBoard and (V(v.x,0,v.z)-stop.p).Magnitude<19 then
+            if j.kind=="taxi" and stop and G.taxiReserve and G.taxiBoard and (V(v.x,0,v.z)-stop.p).Magnitude<19 then
                 local a=V(v.x,.32,v.z)+V(math.cos(v.yaw),0,math.sin(v.yaw))*3
                 local b=V(v.x,.32,v.z)-V(math.cos(v.yaw),0,math.sin(v.yaw))*3
                 local door=(a-stop.curb).Magnitude<(b-stop.curb).Magnitude and a or b
@@ -806,7 +838,7 @@ function Life.client(c)
     end
     local function build()
         for _,s in ipairs(spots) do
-            if s.kind=="taxi" then continue end -- markers only, no more world objects or build yields
+            if s.kind=="taxi" or s.kind=="parcel" then continue end -- markers only, no more world objects or build yields
             if s.kind=="shop" then garageFront(s,false)
             elseif s.kind=="fence" then if s.pier then port(s) else garageFront(s,true) end
             elseif s.kind=="race" then
@@ -920,12 +952,13 @@ function Life.client(c)
             chipText.Text=string.format("🌀  ЗАНОС   %d",slide.pts)
         elseif L.job then
             local j=L.job local s=byId[j.drop]
+            local icon=KIND[j.kind][1]
             local d=s and math.sqrt((s.p.X-x)^2+(s.p.Z-z)^2) or 0
             chip.Visible=true chipOff.Visible=true
-            if j.phase=="offer" then chipText.Text="🚕  ДО "..(s and s.name or "ТОЧКИ").."   "..cash(j.fare)
+            if j.phase=="offer" then chipText.Text=icon.."  ДО "..(s and s.name or "ТОЧКИ")..(j.kind=="taxi" and "   "..cash(j.fare) or "")
             elseif s then
                 local tx,tz=s.p.X,s.p.Z if d>150 then tx,tz=street.waypoint(x,z,tx,tz) end
-                chipText.Text=string.format("🚕 %s %d м  •  %s",d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-yaw),d*.28,s.name)
+                chipText.Text=string.format("%s %s %d м  •  %s",icon,d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-yaw),d*.28,s.name)
             end
         elseif L.nav and L.nav.kind~="hide" then -- the way to a hiding place is the goal line of module Arms
             local s=L.nav
@@ -948,24 +981,27 @@ function Life.client(c)
         elseif L.job and not open() and not r and not visiting and not chute and not foot and math.abs(v.speed)<9 then
             local j=L.job local stop=byId[j.phase=="offer" and j.pick or j.drop]
             if stop and (stop.p.X-x)^2+(stop.p.Z-z)^2<24^2 and math.abs(y or 0)<10 then
-                label=j.phase=="offer" and "🚕  ВЗЯТЬ ЗАКАЗ  •  "..cash(j.fare) or "🚕  ВЫСАДИТЬ ПАССАЖИРА"
-                L.action=function() net:FireServer(j.phase=="offer" and "taxiAccept" or "taxiFinish",j.id) end
+                if j.kind=="parcel" then
+                    label=j.phase=="offer" and "📦  "..cash(j.fare).."  + до "..cash(j.bonus or 0).."  •  ВЗЯТЬ" or "📦  ОТДАТЬ ЗАКАЗ"
+                else label=j.phase=="offer" and "🚕  ВЗЯТЬ ЗАКАЗ  •  "..cash(j.fare) or "🚕  ВЫСАДИТЬ ПАССАЖИРА" end
+                L.action=function() net:FireServer(j.kind..(j.phase=="offer" and "Accept" or "Finish"),j.id) end
                 label2="ОТМЕНИТЬ ЗАКАЗ" L.action2=L.cancelJob
             end
         elseif not open() and not r and not visiting and not chute then
             local s
             for _,q in ipairs(spots) do
                 local dx,dz=q.p.X-x,q.p.Z-z
-                if (q.kind=="shop" or q.kind=="fence" or q.kind=="race" or q.kind=="fish" or q.kind=="taxi" and not foot and not L.job and not L.hot and not trial.active and not trial.bench and (player:GetAttribute("Wanted") or 0)==0) and dx*dx+dz*dz<(q.kind=="fish" and 12 or q.kind=="taxi" and 22 or 17)^2 and math.abs(y or 0)<14 then s=q break end
+                if (q.kind=="shop" or q.kind=="fence" or q.kind=="race" or q.kind=="fish" or (q.kind=="taxi" or q.kind=="parcel") and not foot and not L.job and not L.hot and not trial.active and not trial.bench and (player:GetAttribute("Wanted") or 0)==0) and dx*dx+dz*dz<(q.kind=="fish" and 12 or (q.kind=="taxi" or q.kind=="parcel") and 22 or 17)^2 and math.abs(y or 0)<14 then s=q break end
             end
             if s and s.kind=="fish" then
                 if foot then label="🎣  ЗАБРОСИТЬ УДОЧКУ" L.action=function() cast(s) end else label="ВЫЙДИТЕ ИЗ МАШИНЫ, ЧТОБЫ РЫБАЧИТЬ" end
             elseif s and not foot and math.abs(v.speed)<9 then
                 local h=L.hot
-                if s.kind=="taxi" then
+                if s.kind=="taxi" or s.kind=="parcel" then
                     L.jobPrompt=true
                     if player:GetAttribute("WalletTemporary") then label="КОШЕЛЁК ВРЕМЕННО НЕДОСТУПЕН"
-                    else label="🚕  ПОСМОТРЕТЬ ЗАКАЗ  •  ТАКСИ" L.action=function() net:FireServer("taxiOffer",s.id) end end
+                    else label=s.kind=="parcel" and "📦  ПОСМОТРЕТЬ ЗАКАЗ  •  ДОСТАВКА" or "🚕  ПОСМОТРЕТЬ ЗАКАЗ  •  ТАКСИ"
+                        L.action=function() net:FireServer(s.kind.."Offer",s.id) end end
                 elseif s.kind=="race" then
                     label="🏁  УЧАСТВОВАТЬ  •  "..cash(Life.ENTRY) L.action=function() net:FireServer("race",s.id) end
                 elseif s.kind=="shop" then
@@ -998,7 +1034,7 @@ function Life.client(c)
     net.OnClientEvent:Connect(function(op,a,b,d,e)
         if op=="say" then L.say(a..(b and "   +"..cash(b) or ""),3.4) if b then mix:chime() end
         elseif op=="saved" then if type(a)=="table" then for k,t in pairs(a) do if type(t)=="table" then L.saved[k]=t end end end
-        elseif op=="taxi" then jobUpdate(a,b,d)
+        elseif op=="cityJob" then jobUpdate(a,b,d)
         elseif op=="hot" then
             local first=a and not L.hot
             L.hot=a hotPanel()
