@@ -922,5 +922,97 @@
  "audio/nyd_eng_gt8.ogg": {
   "assetId": "88944425700616",
   "type": "Audio"
+ },
+ "models/g59_ak.glb": {
+  "assetId": "134656642570836",
+  "type": "Model"
+ },
+ "models/g59_belt.glb": {
+  "assetId": "106718291601478",
+  "type": "Model"
+ },
+ "models/g59_grenade.glb": {
+  "assetId": "72368204821405",
+  "type": "Model"
+ },
+ "models/g59_kit.glb": {
+  "assetId": "104469545583084",
+  "type": "Model"
+ },
+ "models/g59_m1911.glb": {
+  "assetId": "93416583105201",
+  "type": "Model"
+ },
+ "models/g59_makarov.glb": {
+  "assetId": "81762421308928",
+  "type": "Model"
+ },
+ "models/g59_pistol.glb": {
+  "assetId": "94256934041290",
+  "type": "Model"
+ },
+ "models/g59_polar.glb": {
+  "assetId": "105183474519400",
+  "type": "Model"
+ },
+ "models/g59_rifle.glb": {
+  "assetId": "124898991152297",
+  "type": "Model"
+ },
+ "models/g59_rocket.glb": {
+  "assetId": "89311005809840",
+  "type": "Model"
+ },
+ "models/g59_saiga.glb": {
+  "assetId": "94923003744050",
+  "type": "Model"
+ },
+ "models/g59_shotgun.glb": {
+  "assetId": "94063799842018",
+  "type": "Model"
+ },
+ "models/g59_six.glb": {
+  "assetId": "108926625316967",
+  "type": "Model"
+ },
+ "models/g59_smg.glb": {
+  "assetId": "90613192722419",
+  "type": "Model"
+ },
+ "models/g59_snub.glb": {
+  "assetId": "91667836809261",
+  "type": "Model"
+ },
+ "models/g59_taser.glb": {
+  "assetId": "136732321044504",
+  "type": "Model"
+ },
+ "models/g59_thompson.glb": {
+  "assetId": "111752600305041",
+  "type": "Model"
+ },
+ "models/g59_tigr.glb": {
+  "assetId": "82089523963224",
+  "type": "Model"
+ },
+ "textures/fx59_fire.png": {
+  "assetId": "137056431881449",
+  "type": "Image"
+ },
+ "textures/fx59_ring.png": {
+  "assetId": "106742930163456",
+  "type": "Image"
+ },
+ "textures/fx59_scorch.png": {
+  "assetId": "113008931681826",
+  "type": "Image"
+ },
+ "textures/fx59_smoke.png": {
+  "assetId": "85551789190989",
+  "type": "Image"
+ },
+ "textures/fx59_spark.png": {
+  "assetId": "92365100826623",
+  "type": "Image"
  }
 }
