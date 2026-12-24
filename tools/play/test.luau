@@ -1243,10 +1243,117 @@ do
     local B=G.boom player:SetAttribute("OnFoot",false) local t1=os.clock() for q=1,20 do B.fire(Vector3.new(v.x+20,1,v.z),14,{car=true}) end local c1=(os.clock()-t1)/20 t1=os.clock() for q=1,200 do B.tick(1/60) end report(string.format("one explosion %.2f ms, a frame with 20 of them %.3f ms",c1*1000,(os.clock()-t1)/200*1000))
     local g1=workspace:Raycast(Vector3.new(v.x,6,v.z),Vector3.new(0,-20,0)) report("ground under the scorch",g1 and g1.Instance:GetFullName(),g1 and g1.Position.Y)
   end)
+  guard("drivers",function()
+    local F=module("Traffic")
+    local calm,fast,careful,cab=F.driver(2,0),F.driver(4,0),F.driver(1,0),F.driver(3,2)
+    assert(calm.name=="calm" and fast.name=="hurry" and careful.name=="careful" and cab.name=="taxi","missing driver profiles")
+    assert(fast.speed>calm.speed and calm.speed>careful.speed and careful.gap>calm.gap and fast.passGap>careful.passGap and fast.patience<careful.patience,"driver profiles not distinct")
+    local n={}
+    for _,a in ipairs(flow.cars) do n[a.driver.name]=(n[a.driver.name] or 0)+1 assert(a.driver==F.driver(a.id,a.style),"driver identity changed") end
+    for _,name in ipairs({"calm","hurry","careful","taxi"}) do assert((n[name] or 0)>0,"no "..name.." drivers") report("driver profile",name,n[name]) end
+    local oldQuality=G.quality G.quality=1 flow.quality=1 G.automatic=false
+    local a
+    local locations={{-640+13,1300},{810+13,1590},{-1380+22,2000},{170+13,2750},{1840+13,2000}}
+    for _,loc in ipairs(locations) do
+      place({x=R.origin+loc[1],y=0,z=loc[2],yaw=0}) flow.protect=flow.time+10
+      frames(120)
+      for _,b in ipairs(flow.cars) do
+        if b.obj and b.e and not b.road.closed and b.e.len>380 and b.extra==0 and (b.obj:GetAttribute("TrafficStyle")==2 or b.obj:GetAttribute("TrafficStyle")==15) and not b.wreck and not b.free then a=b break end
+      end
+      if a then break end
+    end
+    assert(a,"no visible cab on a long straight street (fixture not exercised)")
+    -- A real existing walker is reused by the passenger service. No test-created rig.
+    local ticket,walker
+    for _,m in ipairs(ny:GetDescendants()) do
+      if m:IsA("Model") and m:GetAttribute("Pedestrian") and m.PrimaryPart and m:GetAttribute("Lift") and (m:GetPivot().Position-Vector3.new(v.x,3,v.z)).Magnitude<120 then
+        local p=m:GetPivot().Position-Vector3.new(0,m:GetAttribute("Lift"),0)
+        ticket=G.taxiReserve(p,p+Vector3.new(0,0,1))
+        if ticket then walker=ticket.track.model break end
+      end
+    end
+    assert(ticket and walker,"no existing sidewalk walker for passenger fixture")
+    G.taxiBoard(ticket,ticket.door)
+    for _=1,130 do crowds(v,1/30,false) end
+    assert(ticket.done and not ticket.track.model,"passenger did not board and return to existing pool")
+    G.taxiCancel(ticket)
+    report("existing R15 passenger boarded",ticket.done)
+    -- Isolate the same logical car and use a stub reservation only to make the driving state test deterministic.
+    -- The preceding assertion exercises the actual passenger service separately.
+    local saved={cars=flow.cars,things=flow.things,sirens=flow.sirens,people=G.people,reserve=G.taxiReserve,board=G.taxiBoard,cancel=G.taxiCancel,honk=G.honk,fillAt=flow.fillAt}
+    if flow.activeTaxi and flow.activeTaxi.taxi then G.taxiCancel(flow.activeTaxi.taxi.ticket) flow.activeTaxi.taxi=nil flow.activeTaxi=nil end
+    flow.cars={a} flow.things={} flow.sirens={} G.people={} flow.fillAt=1e9
+    local e=a.e local half=e.road.seg[1].half
+    if a.pass then a.pass.n.inside[a]=nil a.pass=nil end
+    local function stage(profile)
+      a.driver=profile a.curve=nil a.u=nil a.round=nil a.wreck=nil a.free=nil a.hidden=nil a.taxi=nil a.panicUntil=nil a.freezeUntil=nil a.sirenNear=nil
+      a.s=e.s0+e.len*.5 a.lane=a.lanes[2] a.desired=a.lane a.velocity=24 a.goal=24 a.cool=0 a.nextShift=0 a.blink=0 a.taxiAt=0
+      local x,z,dx,dz=chase.net.at(e.road,a.s)
+      a.x=x-dz*a.sign*a.lane a.z=z+dx*a.sign*a.lane a.y=0 a.yaw=math.atan2(dx*a.sign,-dz*a.sign)
+      v.x,v.z,v.yaw,v.speed=x+dz*65,z-dx*65,a.yaw,0
+      flow.protect=flow.time+100 flow.planAt=0
+      flow.activeTaxi=nil
+    end
+    local function step(dt) flow:update(v,dt,false,D,index,palette[paint]) end
+    local boarded,stopped,dwell,nearNode,wrongEdge local reserves=0
+    G.taxiReserve=function(curb,door) reserves+=1 return {valid=true,curb=curb,door=door} end
+    G.taxiBoard=function(t,door) boarded=flow.time t.done=true end
+    G.taxiCancel=function(t) if t then t.valid=false end end
+    stage(cab)
+    for _=1,450 do
+      step(1/30)
+      if _%30==0 then report(string.format("taxi trace t %.0f v %.1f goal %.1f lane %.1f want %.1f left %.1f reserved %d state %s remaining %.2f",_/30,a.velocity,a.goal,a.lane,a.desired,a.sign>0 and a.e.s0+a.e.len-a.s or a.s-a.e.s0,reserves,a.taxi and (a.taxi.untilTime and "STOP" or "APPROACH") or "-",a.taxi and (a.taxi.s-a.s)*a.sign or -1)) end
+      if a.taxi and a.taxi.untilTime and not stopped then
+        stopped=flow.time
+        nearNode=math.min(a.s-e.s0,e.s0+e.len-a.s)
+        dwell=a.taxi.untilTime-a.taxi.stoppedAt
+        assert(math.abs(a.lane-(math.max(a.lanes[2],half-3.85)))<.9,"taxi did not reach kerb")
+        assert(a.velocity<1.6,"taxi still moving while passenger boards")
+      end
+      if a.e~=e then wrongEdge=true end
+      if stopped and not a.taxi then break end
+    end
+    assert(boarded and stopped and dwell>=4 and dwell<=8 and nearNode>=60 and not wrongEdge,"taxi did not complete a safe 4-8 second stop; reserves "..reserves)
+    report(string.format("taxi: dwell %.1f s, nearest junction %.1f studs, edge unchanged %s",dwell,nearNode,tostring(not wrongEdge)))
+    G.taxiReserve=function() return nil end
+    local horns=0 G.honk=function() horns+=1 end
+    for _,profile in ipairs({fast,careful,calm}) do
+      flow.time+=16 stage(profile)
+      G.trafficAlert(Vector3.new(a.x,0,a.z)) step(1/30)
+      local panic=a.panicUntil-flow.time
+      assert(panic>=9.9 and panic<=15.1,"panic duration not 10-15s")
+      if profile==fast then assert(a.goal>a.cruise,"hurried driver did not accelerate on a free street")
+      elseif profile==careful then assert(a.goal==0,"careful driver did not stop on a free street")
+      else assert(horns>0,"calm driver did not signal") end
+      local deadline=a.panicUntil
+      step(1/30) assert(a.panicUntil==deadline,"one event renewed the panic")
+      flow.time+=16 flow.planAt=0 step(1/30)
+      assert(flow.time>=a.panicUntil,"panic failed to expire")
+      report("panic",profile.name,panic,"expired",flow.time>=a.panicUntil)
+    end
+    flow.time+=16 stage(careful)
+    flow.sirens={{v={x=a.x-math.sin(a.yaw)*30,z=a.z+math.cos(a.yaw)*30,yaw=a.yaw,speed=65}}}
+    step(1/30)
+    assert(a.panicUntil and a.panicUntil>flow.time and a.goal<=11,"chase reaction interfered with police yielding")
+    report("siren: yielding goal",a.goal,"panic active",a.panicUntil>flow.time)
+    flow.cars=saved.cars flow.things=saved.things flow.sirens=saved.sirens G.people=saved.people
+    G.taxiReserve=saved.reserve G.taxiBoard=saved.board G.taxiCancel=saved.cancel G.honk=saved.honk flow.fillAt=saved.fillAt
+    a.driver=F.driver(a.id,a.style)
+    G.quality=oldQuality flow.quality=oldQuality
+    report("DRIVERS PASS (LOW; actual passenger plus isolated road fixture)")
+  end)
   guard("route",function()
     -- every street car is watched for a while from several places: does it drive on without a jump, does it turn, does one appear or vanish in the picture
     local spots={{"6 Ave / Rockefeller",-640+4.6,1300,0},{"Broadway / Times Sq",-1380+8,2010,0},{"5 Ave / 42 St ring",170+4.6,3250,math.pi},{"Central Park S",-600,20,math.pi/2},{"3 Ave corner south",1840-4.6,4060,math.pi},{"FDR",2740,2200,math.pi}}
     local turned,passed,all=0,0,0 local clk_ local tracks={}
+    local realUpdate=flow.update local trafficMs,trafficFrames=0,0
+    flow.update=function(self,...) local before=os.clock() local a,b=realUpdate(self,...) trafficMs+=os.clock()-before trafficFrames+=1 return a,b end
+    local defects,worstWait=0,0
+    local reserved,boarded,completed=0,0,0
+    local reserve,board,cancel=G.taxiReserve,G.taxiBoard,G.taxiCancel
+    if reserve then G.taxiReserve=function(...) local t=reserve(...) if t then reserved+=1 end return t end end
+    if board then G.taxiBoard=function(...) boarded+=1 return board(...) end end
+    if cancel then G.taxiCancel=function(t) if t and t.done then completed+=1 end return cancel(t) end end
     for iq,q in ipairs(spots) do if _G.ONLY and _G.ONLY~=iq then continue end
       place({x=R.origin+q[2],y=0,z=q[3],yaw=q[4]}) frames(120) local first_ do local r5,no=0,0 for _,a in ipairs(flow.cars) do local d=(a.x-v.x)^2+(a.z-v.z)^2 if d<500^2 then r5+=1 if not a.obj then no+=1 end end end first_=string.format("%d (no body %d)",r5,no) end
       local last,evil={},{} local pops,lost,jumps,spins,shown,near,overlap,worstStill=0,0,0,0,0,0,0,0 local on={} local text={} local still={} local side={} local n=0 local cost,top=0,0
@@ -1276,7 +1383,7 @@ do
         if i%15==0 then for x,a in ipairs(flow.cars) do if a.obj then for y=x+1,#flow.cars do local b=flow.cars[y] if b.obj then local dx,dz=a.x-b.x,a.z-b.z if dx*dx+dz*dz<30^2 then
           local f,r=dx*math.sin(a.yaw)-dz*math.cos(a.yaw),dx*math.cos(a.yaw)+dz*math.sin(a.yaw) if math.abs(f)<13.2 and math.abs(r)<5.8 and math.abs(math.cos(a.yaw-b.yaw))>.9 or dx*dx+dz*dz<6.6^2 then overlap+=1 if not evil[a] and #text<10 then evil[a]=true text[#text+1]=string.format("TOUCH f %.0f r %.1f v %.0f %.0f curves %s %s pass %s %s left %.0f %.0f sig %s",f,r,a.velocity,b.velocity,tostring(a.curve~=nil),tostring(b.curve~=nil),tostring(a.pass~=nil),tostring(b.pass~=nil),a.e.len,b.e.len,tostring(a.node.signal~=nil)) end end end end end end end end
       end
-      all+=pops+lost
+      all+=pops+lost defects+=pops+lost+jumps+spins+overlap worstWait=math.max(worstWait,worstStill)
       do local r5,r8,no=0,0,0 for _,a in ipairs(flow.cars) do local d=(a.x-v.x)^2+(a.z-v.z)^2 if d<500^2 then r5+=1 if not a.obj then no+=1 end end if d<1000^2 then r8+=1 end end
         local pool=0 for _,l in pairs(flow.pool) do pool+=#l end report(string.format("     within 500: %d (no body %d) within 1000: %d, spare bodies %d, at the start %s",r5,no,r8,pool,first_))
         local worst_,wt=nil,8 for a,t_ in pairs(still) do if a.obj and t_>wt then worst_,wt=a,t_ end end
@@ -1285,7 +1392,11 @@ do
       report(string.format("%-20s bodies %d reach %.2f | came %d went %d in the picture | jumps %d spins %d touching %d | longest wait %.0f s | frame %.2f ms worst %.1f",q[1],shown,flow.reach or 0,pops,lost,jumps,spins,overlap,worstStill,cost/(30*55)*1000,top*1000)) for _,t in ipairs(text) do report("    ",t) end
     end
     for i=1,#tracks,12 do print("[PLAY] TRK "..table.concat(tracks," ",i,math.min(#tracks,i+11))) end
+    flow.update=realUpdate G.taxiReserve=reserve G.taxiBoard=board G.taxiCancel=cancel
+    report("natural taxi pickups: attempts",reserved,"stopped",boarded,"completed",completed)
     report("turned at junctions",turned,"other curves",passed,"came or went in the picture",all)
+    report(string.format("route traffic update %.3f ms/frame; %d frames; defects %d; longest wait %.1f s",trafficMs/math.max(1,trafficFrames)*1000,trafficFrames,defects,worstWait))
+    assert(trafficFrames>0 and defects==0 and worstWait<=48,"R60 route acceptance limits exceeded")
     local mn,mx=1e9,0 for _,e in ipairs(chase.net.edges) do local d=(e.count[1]+e.count[-1])/e.len*300 mn=math.min(mn,d) mx=math.max(mx,d) end report(string.format("cars per 300 studs of road: from %.1f to %.1f, cars %d",mn,mx,#flow.cars))
   end)
   guard("rockets",function()

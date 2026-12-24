@@ -113,6 +113,7 @@ function B.fire(pos,size,o)
     o=o or {}
     local cam=c.camera().CFrame.Position local far=(cam-pos).Magnitude
     if far>900 then return end
+    if G.trafficAlert and not o.quiet then G.trafficAlert(pos) end
     local q=({.35,.6,1,1.45})[clamp(G.quality or 3,1,4)]*(far>320 and .5 or 1)
     if G.effects==false then q=min(q,.35) end
     local k=size
