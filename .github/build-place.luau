@@ -31,6 +31,11 @@ local function verify(data, binary)
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
         local m=shelf:FindFirstChild(n) assert(m and m.ClassName=="MaterialVariant" and tostring(m.ColorMap):find("%d") and m.StudsPerTile>0,"Material "..n)
     end
+    -- Existing uploaded wet asphalt maps must travel with the place, and the variant must retain asphalt physics.
+    local wet=shelf:FindFirstChild("NYDWetAsphalt")
+    assert(wet and wet.ClassName=="MaterialVariant" and wet.BaseMaterial==roblox.Enum.Material.Asphalt,"Wet asphalt base material")
+    assert(tostring(wet.ColorMap):find("100415570896626") and tostring(wet.NormalMap):find("115040780840020") and tostring(wet.RoughnessMap):find("77744021674985"),"Wet asphalt maps")
+    assert(wet.StudsPerTile==12,"Wet asphalt tiling")
     if binary then assert(#data.Workspace.Exhibit:GetDescendants() > 1300) end
 end
 verify(place, false)

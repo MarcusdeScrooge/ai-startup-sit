@@ -259,8 +259,15 @@ function NY.build(G,R,folder,progress)
     G.crossings={}
     local seed=Random.new(572)
     local cells,lights,signals,roads={},{},{},{}
-    local heads={} -- R48: every street lamp head, for the night light cones
+    local heads={} -- every street lamp head for the nearest directional light pool
     G.lampHeads=heads
+    local streetStats={}
+    G.streetLightingStats=streetStats
+    -- MaterialVariant maps are not writable in a running game. The existing uploaded wet asphalt
+    -- maps are assembled into the place by build_place.py; on old/test places use native Asphalt.
+    local wetVariant=""
+    local mat=game:GetService("MaterialService"):FindFirstChild("NYDWetAsphalt")
+    if mat and mat:IsA("MaterialVariant") and mat.BaseMaterial==M.Asphalt then wetVariant=mat.Name end
     -- R55: what shines in the street shines after dark. Neon parts and lamp heads are made dull while it is day; at dusk the
     -- tick walks through them a few hundred at a time.
     local burning=G.lightsOn==true
@@ -480,7 +487,7 @@ function NY.build(G,R,folder,progress)
     local function puddle(m,t)
         local p=G.part(m,t*A(0,.14,0),V(3.9,.04,13.2),0x52667A,M.SmoothPlastic,Enum.PartType.Ball,.35,.37)
         pools[p]=true
-        p.Transparency=(G.mode==6 or G.wet) and .35 or 1
+        p.Transparency=((G.quality or 2)>=2 and G.wet) and .35 or 1
     end
     local function updatePools(wet)
         for p in pairs(pools) do
@@ -496,10 +503,10 @@ function NY.build(G,R,folder,progress)
             if q==4 and id%2==0 then G.tree(m,t*C(13,0,-9),10,math.abs(id),3) end
         end
     end
-    -- R48: at night each lit street lamp pours a soft cone of light to the ground and wears a glowing halo
-    -- (built once, on first use, only for the handful of lamps lit around the player).
+    -- Street lamps now illuminate the actual road, facades and cars. A faint air shaft is only
+    -- visible in mist/rain instead of a bright billboard cone in clear weather.
     local SHAFT,HALO="rbxassetid://131751732554179","rbxassetid://112338912329081"
-    local function cone(item,show)
+    local function cone(item,show,haze)
         local c=item[3]
         if c==nil then
             local host=item[1]
@@ -513,19 +520,84 @@ function NY.build(G,R,folder,progress)
             local a1=Instance.new("Attachment") a1.Name="ConeFoot" a1.Parent=host a1.WorldPosition=Vector3.new(top.X,top.Y-drop+.2,top.Z)
             local beam=Instance.new("Beam")
             beam.Attachment0=a0 beam.Attachment1=a1 beam.Texture=SHAFT beam.TextureMode=Enum.TextureMode.Stretch
-            beam.FaceCamera=true beam.LightEmission=1 beam.LightInfluence=0 beam.Segments=1 beam.Brightness=1.6
+            beam.FaceCamera=true beam.LightEmission=1 beam.LightInfluence=0 beam.Segments=1 beam.Brightness=.54
             beam.Width0=1.1 beam.Width1=math.clamp(drop*.62,7,17) beam.Color=ColorSequence.new(col)
-            beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.42),NumberSequenceKeypoint.new(.55,.74),NumberSequenceKeypoint.new(1,.93)})
+            beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.80),NumberSequenceKeypoint.new(.55,.92),NumberSequenceKeypoint.new(1,1)})
             beam.Enabled=false beam.Parent=host
             local gui=Instance.new("BillboardGui")
-            gui.Size=UDim2.fromScale(7,7) gui.LightInfluence=0 gui.MaxDistance=300 gui.Adornee=host gui.Enabled=false
+            gui.Size=UDim2.fromScale(3.2,3.2) gui.LightInfluence=0 gui.MaxDistance=240 gui.Adornee=host gui.Enabled=false
             local img=Instance.new("ImageLabel")
-            img.BackgroundTransparency=1 img.Size=UDim2.fromScale(1,1) img.Image=HALO img.ImageColor3=col img.ImageTransparency=.18
+            img.BackgroundTransparency=1 img.Size=UDim2.fromScale(1,1) img.Image=HALO img.ImageColor3=col img.ImageTransparency=.52
             img.Parent=gui gui.Parent=host
             c={beam,gui} item[3]=c
         end
         if not c then return end
-        c[1].Enabled=show c[2].Enabled=show
+        local shaft=show and haze
+        if c[1].Enabled~=shaft then c[1].Enabled=shaft end
+        if c[2].Enabled~=show then c[2].Enabled=show end
+    end
+    -- The cheapest way to select nearby lights is a small, bounded insertion list. Prefer last
+    -- frame's light on an almost-equal distance (hysteresis), not whichever cell was built last.
+    local function nearest(items,cap,reach,x,z)
+        local chosen,scores,wanted={},{},{}
+        for i=#items,1,-1 do
+            local item=items[i]
+            if not item[1].Parent then
+                items[i]=items[#items] items[#items]=nil
+            elseif cap>0 then
+                local p=item[2]
+                local d=(p.X-x)^2+(p.Z-z)^2
+                local score=d*(item.chosen and .86 or 1)
+                if d<reach and (#chosen<cap or score<scores[#scores]) then
+                    local j=#chosen+1
+                    while j>1 and scores[j-1]>score do j-=1 end
+                    table.insert(chosen,j,item) table.insert(scores,j,score)
+                    if #chosen>cap then chosen[#chosen]=nil scores[#scores]=nil end
+                end
+            end
+        end
+        for _,item in ipairs(chosen) do wanted[item]=true end
+        for _,item in ipairs(items) do item.chosen=wanted[item]==true end
+        return chosen,wanted
+    end
+    -- A bounded pool keeps the real lights alive across detail-cell creation and destruction.
+    -- No geometry visible to the player is manufactured; these are invisible, non-colliding anchors.
+    local streetPool={}
+    local function illuminate(chosen,count,q)
+        local n=math.min(count,#chosen)
+        local wanted={}
+        for i=1,n do wanted[chosen[i]]=true end
+        for _,slot in ipairs(streetPool) do
+            if slot.item and not wanted[slot.item] then
+                slot.item.slot=nil slot.item=nil slot.light.Enabled=false
+            end
+        end
+        local shadows=0
+        for i=1,n do
+            local item=chosen[i]
+            local slot=item.slot
+            if not slot then
+                for _,p in ipairs(streetPool) do if not p.item then slot=p break end end
+                if not slot then
+                    local host=Instance.new("Part")
+                    host.Name="NYDStreetLightAnchor" host.Size=V(.1,.1,.1) host.Transparency=1
+                    host.Anchored=true host.CanCollide=false host.CanTouch=false host.CanQuery=false host.CastShadow=false
+                    host.CFrame=C(item[2]-V(0,.35,0)) host.Parent=folder
+                    local bulb=Instance.new("SpotLight")
+                    bulb.Name="NYDStreetLight" bulb.Face=Enum.NormalId.Bottom
+                    bulb.Range=48 bulb.Angle=106 bulb.Brightness=1.55 bulb.Color=Color3.fromRGB(255,221,176)
+                    bulb.Shadows=false bulb.Enabled=false bulb.Parent=host
+                    slot={host=host,light=bulb} streetPool[#streetPool+1]=slot
+                end
+                slot.item=item item.slot=slot
+                slot.host.CFrame=C(item[2]-V(0,.35,0))
+            end
+            local shadow=q==4 and i<=2
+            if slot.light.Shadows~=shadow then slot.light.Shadows=shadow end
+            if not slot.light.Enabled then slot.light.Enabled=true end
+            if shadow then shadows+=1 end
+        end
+        return n,shadows
     end
     local function lamp(p,r,b)
         local l=Instance.new("PointLight")
@@ -1925,7 +1997,8 @@ function NY.build(G,R,folder,progress)
     local loop=R.roads[3]
     for _,x in ipairs({-640,170,810}) do
         local f=C(X+x,0,222.5)
-        P(folder,f*C(0,-.64,0),48,1.24,445,asphalt,M.Asphalt,.066)
+        roads[#roads+1]=P(folder,f*C(0,-.64,0),48,1.24,445,asphalt,M.Asphalt,.066)
+        if G.wetRoad then G.wetRoad(roads[#roads]) end
         P(folder,f*C(0,.016,0),.44,.05,378,0xF5C265)
         for _,z in ipairs({-168,168}) do
             for i=-4,4 do P(folder,f*C(i*3.9,.058,z>0 and 183.5 or -183.5),2,.052,9,white) end
@@ -2031,13 +2104,6 @@ function NY.build(G,R,folder,progress)
                         P(m,post*C(0,3.42,0),.66,.47,.66,0xF4CC8D,glow)
                     end
                 end
-            end
-            if q>=3 and j%2==0 then
-                local bulb=Instance.new("PointLight")
-                bulb.Color=G.color(0xFFD8AC) bulb.Range=37 bulb.Brightness=.76
-                local anchor=P(m,f*C(-6,26.42,0),.13,.14,.13,white,glow)
-                bulb.Enabled=false bulb.Parent=anchor
-                lights[#lights+1]={bulb,anchor.Position}
             end
             if q>1 then
                 G.part(m,t*C(5,.047,12)*A(0,0,pi/2),V(.064,3.8,3.8),charcoal,steel,Enum.PartType.Cylinder)
@@ -2491,19 +2557,22 @@ function NY.build(G,R,folder,progress)
                 end
             end
         end
-        local wet=G.wet and q>=2
-        local state=wet and "rain" or "dry"
+        local wet=G.wet==true
+        local variant=wet and q>=2 and wetVariant or ""
+        local state=wet and (q>=2 and ("wet:"..variant) or "wet-low") or "dry"
         if roads.wet~=state then
-            updatePools(wet)
+            updatePools(wet and q>=2)
             roads.wet=state
-            local variant=wet and G.wetVariant or ""
             for _,part in ipairs(roads) do
-                part.Material=(wet and variant=="") and M.SmoothPlastic or M.Asphalt
-                part.MaterialVariant=wet and variant or ""
-                part.Reflectance=wet and (variant~="" and .06 or .25) or .054
-                part.Color=G.color(wet and 0x484F56 or asphalt)
+                -- Retain the native asphalt base even without PBR; no mirror-plastic road or
+                -- changed physical material. The authored colour map is already dark asphalt.
+                part.Material=M.Asphalt
+                part.MaterialVariant=variant
+                part.Reflectance=variant~="" and 0 or .025
+                part.Color=G.color(variant~="" and 0xFFFFFF or wet and 0x3B3D40 or asphalt)
             end
         end
+        streetStats.wet=wet streetStats.variant=variant streetStats.road=roads[1]
         if G.night then G.night.update(x,z) end
         local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
         local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))
@@ -2544,7 +2613,6 @@ function NY.build(G,R,folder,progress)
                 end
             end
         end
-        local active=0
         local lit=G.lightsOn==true
         if lit~=burning then burning=lit turn=1 end
         if turn then -- dusk or dawn: a few hundred parts a time
@@ -2570,31 +2638,28 @@ function NY.build(G,R,folder,progress)
                 if far~=(b.isFar or false) then b.isFar=far b.g.CanvasSize=far and (b.far or b.near*.32) or b.near end
             end
         end
-        for i=#lights,1,-1 do
-            local item=lights[i]
-            if not item[1].Parent then table.remove(lights,i) else
-            local p=item[2]
-            local show=lit and G.effects~=false and active<(q-1)*(G.mode==8 and 9 or 5) and (p.X-x)^2+(p.Z-z)^2<(G.mode==8 and 170 or 130)^2
-            if show then active=active+1 end
-            item[1].Enabled=show
-            end
-        end
-        -- light cones and halos on the nearest lamp heads, on every quality level (cheap: no light source)
-        local cap=lit and G.effects~=false and ({6,10,16,24})[q] or 0
+        local enabled=lit and G.effects~=false
+        local streetCap=enabled and ({2,4,6,9})[q] or 0
+        local haloCap=enabled and ({2,4,8,12})[q] or 0
         local reach=(G.mode==8 and 190 or 140)^2
-        local shown=0
-        for i=#heads,1,-1 do
-            local item=heads[i]
-            if not item[1].Parent then
-                if item[3] then item[3][1]:Destroy() item[3][2]:Destroy() end
-                table.remove(heads,i)
-            else
-                local p=item[2]
-                local show=shown<cap and (p.X-x)^2+(p.Z-z)^2<reach
-                if show then shown+=1 end
-                if show or item[3] then cone(item,show) end
-            end
+        local chosen,visible=nearest(heads,haloCap,reach,x,z)
+        local active,shadows=illuminate(chosen,streetCap,q)
+        -- Other local lights (shops, hotel signs etc.) share the old quality-dependent budget,
+        -- rather than adding all street lights on top of it. LOW gets just two non-shadow lamps.
+        local pointCap=enabled and math.max(0,(q-1)*(G.mode==8 and 9 or 5)-streetCap) or 0
+        local points,pointSet=nearest(lights,pointCap,(G.mode==8 and 170 or 130)^2,x,z)
+        for _,item in ipairs(lights) do
+            local show=pointSet[item]==true
+            if item[1].Enabled~=show then item[1].Enabled=show end
         end
+        local weather=G.light
+        local haze=q>=3 and weather~=nil and math.max(weather.rain or 0,weather.mist or 0)>.35
+        for _,item in ipairs(heads) do
+            local show=visible[item]==true
+            if show or item[3] then cone(item,show,haze==true) end
+        end
+        streetStats.street=active streetStats.shadows=shadows streetStats.points=#points
+        streetStats.halos=#chosen streetStats.shafts=haze and #chosen or 0 streetStats.pool=#streetPool
     end
 end
 return NY
