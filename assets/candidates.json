@@ -1,12 +1,12 @@
 [
   {
-    "name": "r62_aventador_sebastian33_ccby",
-    "uid": "b07aa40cfa734421a03045f675288a14",
-    "author": "sebastian33",
-    "title": "Aventador",
+    "name": "r63_batgirl_pistolgripmedia_inspect",
+    "uid": "6b75cd3a4c6d407cbb9202c5085ea326",
+    "author": "pistolgripmedia",
+    "title": "Rolex batgirl",
     "license": "CC BY 4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/aventador-b07aa40cfa734421a03045f675288a14",
-    "note": "Official API: downloadable, complete interior. Verify geometry and provenance before integrating; CC mesh license does not imply trademark/design permissions."
+    "source": "https://sketchfab.com/3d-models/6b75cd3a4c6d407cbb9202c5085ea326",
+    "note": "Inspection only: verify source authorship, actual watch topology and bracelets, debranding and IP rights before gameplay; reject generated/merged or poor quality."
   }
 ]
