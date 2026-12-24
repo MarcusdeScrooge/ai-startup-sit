@@ -1243,6 +1243,51 @@ do
     local B=G.boom player:SetAttribute("OnFoot",false) local t1=os.clock() for q=1,20 do B.fire(Vector3.new(v.x+20,1,v.z),14,{car=true}) end local c1=(os.clock()-t1)/20 t1=os.clock() for q=1,200 do B.tick(1/60) end report(string.format("one explosion %.2f ms, a frame with 20 of them %.3f ms",c1*1000,(os.clock()-t1)/200*1000))
     local g1=workspace:Raycast(Vector3.new(v.x,6,v.z),Vector3.new(0,-20,0)) report("ground under the scorch",g1 and g1.Instance:GetFullName(),g1 and g1.Position.Y)
   end)
+  guard("route",function()
+    -- every street car is watched for a while from several places: does it drive on without a jump, does it turn, does one appear or vanish in the picture
+    local spots={{"6 Ave / Rockefeller",-640+4.6,1300,0},{"Broadway / Times Sq",-1380+8,2010,0},{"5 Ave / 42 St ring",170+4.6,3250,math.pi},{"Central Park S",-600,20,math.pi/2},{"3 Ave corner south",1840-4.6,4060,math.pi},{"FDR",2740,2200,math.pi}}
+    local turned,passed,all=0,0,0 local clk_ local tracks={}
+    for iq,q in ipairs(spots) do if _G.ONLY and _G.ONLY~=iq then continue end
+      place({x=R.origin+q[2],y=0,z=q[3],yaw=q[4]}) frames(120) local first_ do local r5,no=0,0 for _,a in ipairs(flow.cars) do local d=(a.x-v.x)^2+(a.z-v.z)^2 if d<500^2 then r5+=1 if not a.obj then no+=1 end end end first_=string.format("%d (no body %d)",r5,no) end
+      local last,evil={},{} local pops,lost,jumps,spins,shown,near,overlap,worstStill=0,0,0,0,0,0,0,0 local on={} local text={} local still={} local side={} local n=0 local cost,top=0,0
+      for i=1,30*55 do
+        local c0=os.clock() frames(1,1/30) local c1=os.clock()-c0 G.skew=(G.skew or 0)+1/30-math.max(0,os.clock()-(clk_ or os.clock())) clk_=os.clock() cost+=c1 top=math.max(top,c1) if i%30==0 then task.wait() end
+        local cam=camera.CFrame shown=0
+        for _,a in ipairs(flow.cars) do
+          local L=last[a]
+          if a.obj then shown+=1 end
+          local d=math.sqrt((a.x-v.x)^2+(a.z-v.z)^2)
+          if L then
+            if (L.obj~=nil)~=(a.obj~=nil) and i>45 then -- came or went
+              local x,z=L.x,L.z if a.obj then x,z=a.x,a.z end local dd=math.sqrt((x-v.x)^2+(z-v.z)^2) local p=cam:PointToObjectSpace(Vector3.new(x,3,z)) local seen=p.Z<-10 and math.abs(p.X)<-p.Z*1.25
+              if seen and dd<400 then local rp=RaycastParams.new() rp.FilterDescendantsInstances={vehicles} local h=workspace:Raycast(cam.Position,Vector3.new(x,4.5,z)-cam.Position,rp) if not h then if a.obj then pops+=1 else lost+=1 end if #text<4 then text[#text+1]=string.format("%s %.0f studs in front t %.0f",a.obj and "CAME" or "WENT",dd,i/30) end end end
+            end
+            if a.obj and L.obj==a.obj then
+              local step=math.sqrt((a.x-L.x)^2+(a.z-L.z)^2) if step>math.max(2.2,math.abs(a.velocity)/30*2.2) then jumps+=1 if #text<6 then text[#text+1]=string.format("JUMP %.1f at v %.0f curve %s left %.0f",step,a.velocity,tostring(a.curve~=nil),a.s or 0) end end
+              local dy=math.abs((a.yaw-L.yaw+math.pi)%(2*math.pi)-math.pi) if dy>.13 then spins+=1 if #text<8 then text[#text+1]=string.format("SPIN %.2f v %.0f curve %s",dy,a.velocity,tostring(a.curve~=nil)) end end
+              if a.curve and not side[a.curve] and a.curve~=nil then side[a.curve]=true if a.way~=0 then turned+=1 else passed+=1 end end
+              if L.e~=a.e and a.on==nil then end
+              if a.velocity<.5 then still[a]=(still[a] or 0)+1/30 if still[a]>worstStill then worstStill=still[a] end else still[a]=0 end
+            end
+          end
+          if a.obj and a.curve and i%4==0 then local q_=a.node tracks[#tracks+1]=string.format("T%d,%d,%.1f,%.1f,%.2f",q_.id,a.id,a.x-R.origin,a.z,a.yaw) end
+          last[a]={x=a.x,z=a.z,yaw=a.yaw,obj=a.obj,e=a.e}
+        end
+        if i%15==0 then for x,a in ipairs(flow.cars) do if a.obj then for y=x+1,#flow.cars do local b=flow.cars[y] if b.obj then local dx,dz=a.x-b.x,a.z-b.z if dx*dx+dz*dz<30^2 then
+          local f,r=dx*math.sin(a.yaw)-dz*math.cos(a.yaw),dx*math.cos(a.yaw)+dz*math.sin(a.yaw) if math.abs(f)<13.2 and math.abs(r)<5.8 and math.abs(math.cos(a.yaw-b.yaw))>.9 or dx*dx+dz*dz<6.6^2 then overlap+=1 if not evil[a] and #text<10 then evil[a]=true text[#text+1]=string.format("TOUCH f %.0f r %.1f v %.0f %.0f curves %s %s pass %s %s left %.0f %.0f sig %s",f,r,a.velocity,b.velocity,tostring(a.curve~=nil),tostring(b.curve~=nil),tostring(a.pass~=nil),tostring(b.pass~=nil),a.e.len,b.e.len,tostring(a.node.signal~=nil)) end end end end end end end end
+      end
+      all+=pops+lost
+      do local r5,r8,no=0,0,0 for _,a in ipairs(flow.cars) do local d=(a.x-v.x)^2+(a.z-v.z)^2 if d<500^2 then r5+=1 if not a.obj then no+=1 end end if d<1000^2 then r8+=1 end end
+        local pool=0 for _,l in pairs(flow.pool) do pool+=#l end report(string.format("     within 500: %d (no body %d) within 1000: %d, spare bodies %d, at the start %s",r5,no,r8,pool,first_))
+        local worst_,wt=nil,8 for a,t_ in pairs(still) do if a.obj and t_>wt then worst_,wt=a,t_ end end
+        if worst_ then local a=worst_ local w={} for _,q in ipairs(G.people or {}) do local d=math.sqrt((q.X-a.x)^2+(q.Z-a.z)^2) if d<70 then w[#w+1]=string.format("PERSON %.0f %.0f %.0f",q.X-R.origin,q.Y,q.Z) end end for _,b in ipairs(flow.cars) do local d=math.sqrt((b.x-a.x)^2+(b.z-a.z)^2) if b~=a and d<60 then w[#w+1]=string.format("CAR at %.0f %.0f v %.0f",b.x-R.origin,b.z,b.velocity) end end for _,b in ipairs(flow.things or {}) do local d=math.sqrt((b.x-a.x)^2+(b.z-a.z)^2) if d<60 then w[#w+1]="THING" end end report("      around it",table.concat(w,"; ")) end
+        if worst_ then local a=worst_ local b=a.whom report(string.format("     WAITS %.0f s: way %d pass %s why %s follow goal %.1f wreck %s blocked %s node %d %d sig %s at %.0f %.0f left %.0f lane %.1f held %s | for: %s",wt,a.way,tostring(a.pass~=nil),tostring(a.why),a.goal or -1,tostring(a.wreck),tostring(a.blocked and flow.time-a.blocked<1),a.node.id,a.node.x-R.origin,tostring(a.node.signal~=nil),a.x-R.origin,a.z,a.sign>0 and a.e.s0+a.e.len-a.s or a.s-a.e.s0,a.lane,tostring(a.waited),b and string.format("at %.0f %.0f way %d v %.0f curve %s pass %s goal %.1f why %s wreck %s",b.x-R.origin,b.z,b.way,b.velocity,tostring(b.curve~=nil),tostring(b.pass~=nil),b.goal or -1,tostring(b.why),tostring(b.wreck)) or "-")) end end
+      report(string.format("%-20s bodies %d reach %.2f | came %d went %d in the picture | jumps %d spins %d touching %d | longest wait %.0f s | frame %.2f ms worst %.1f",q[1],shown,flow.reach or 0,pops,lost,jumps,spins,overlap,worstStill,cost/(30*55)*1000,top*1000)) for _,t in ipairs(text) do report("    ",t) end
+    end
+    for i=1,#tracks,12 do print("[PLAY] TRK "..table.concat(tracks," ",i,math.min(#tracks,i+11))) end
+    report("turned at junctions",turned,"other curves",passed,"came or went in the picture",all)
+    local mn,mx=1e9,0 for _,e in ipairs(chase.net.edges) do local d=(e.count[1]+e.count[-1])/e.len*300 mn=math.min(mn,d) mx=math.max(mx,d) end report(string.format("cars per 300 studs of road: from %.1f to %.1f, cars %d",mn,mx,#flow.cars))
+  end)
   guard("rockets",function()
     local S=AR.state local pr=H.profile[me] local base=Vector3.new(R.origin-640+22,3.2,1460) local ch=onFoot(base) local hrp=ch.HumanoidRootPart local ok_=0
     local at_ local con=armsRemote.OnClientEvent:Connect(function(op,u,at) if op=="blast" then at_=at end end) local L0=AR.landed AR.landed=function(u,at,...) at_=at return L0(u,at,...) end

@@ -458,7 +458,7 @@ function Peds.crowd(G,R,parent)
             end
             live=nextLive
         end
-        local signalClock=os.clock()
+        local signalClock=os.clock()+(G.skew or 0)
         for key,event in pairs(panic) do
             if workspace:GetServerTimeNow()>event.untilTime then panic[key]=nil end
         end

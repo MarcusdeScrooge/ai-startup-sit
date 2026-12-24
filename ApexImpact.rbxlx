@@ -17886,7 +17886,7 @@ function Peds.crowd(G,R,parent)
             end
             live=nextLive
         end
-        local signalClock=os.clock()
+        local signalClock=os.clock()+(G.skew or 0)
         for key,event in pairs(panic) do
             if workspace:GetServerTimeNow()&gt;event.untilTime then panic[key]=nil end
         end
@@ -21917,7 +21917,7 @@ local function model(G,id,paint)
     end
     return car
 end
-function Flow.new(G,R,parent,net,userId)
+function Flow.new(G,R,parent,net,userId,graph)
     -- R55: the horn of a street car that is held up (assets/horn.ogg; stays silent until the upload has its number)
     if Flow.HORN then
         G.honk=function(a)
@@ -21930,6 +21930,7 @@ function Flow.new(G,R,parent,net,userId)
     end
     local flow={quality=G.quality,time=0,cars={},pool={},remote={},enabled=true,send=0}
     flow.lineAt=G.lineAt
+    local roam,clear,looking,move
     local parked={}
     local function parking(v)
         -- parked cars use the same pool of finished bodies as the street
@@ -21937,13 +21938,13 @@ function Flow.new(G,R,parent,net,userId)
         local made=0
         for i,p in ipairs(parked) do
             local dist=(v.x-p.x)^2+(v.z-p.z)^2
-            if dist<range and not p.car and made<1 then
+            if dist<range and not p.car and made<1 and (flow.time<(flow.fill or 0) or dist>range*.8 or looking(flow,p,dist)==false) then
                 local n,most=0,nil
                 for style,bin in pairs(flow.pool) do
                     n+=#bin
                     if #bin>0 and style~=2 and (not most or #bin>#flow.pool[most]) then most=style end
                 end
-                if most and n>4 then
+                if most and n>9 then
                     made+=1
                     p.car=table.remove(flow.pool[most])
                     p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
@@ -21992,6 +21993,129 @@ function Flow.new(G,R,parent,net,userId)
         speed=speed*(extra>0 and .73 or 1)
         table.insert(flow.cars,{id=id,style=style,cruise=speed,extra=extra,desired=offset,nextShift=0,blink=0,mass=extra>0 and 2900 or id%4==0 and 1920 or 1470,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
     end
+    -- ===== R60: every street car has a way to go. It drives to the end of its piece of road, chooses the next one at the
+    -- junction (straight on, right or left), takes the right lane for it, signals, waits for a free junction and turns along a
+    -- curve. Nobody vanishes at the end of a street any more. The road graph is that of the police (Chase.graph). =====
+    local nodes=graph and graph.nodes or {}
+    for _,n in ipairs(nodes) do
+        n.arms,n.inside={},{}
+        for _,e in ipairs(n.links) do
+            e.count=e.count or {[1]=0,[-1]=0}
+            if e.a==n then n.arms[#n.arms+1]={n=n,e=e,road=e.road,s=e.s0,out=1} end
+            if e.b==n then n.arms[#n.arms+1]={n=n,e=e,road=e.road,s=e.s0+e.len,out=-1} end
+        end
+        for _,m in ipairs(n.arms) do
+            local x,z,dx,dz,half=graph.at(m.road,m.s+m.out*(m.road.closed and 36 or 12))
+            m.dx,m.dz,m.half=dx*m.out,dz*m.out,half
+        end
+        for _,m in ipairs(n.arms) do -- how far from the middle the road across reaches
+            m.reach=0
+            for _,o in ipairs(n.arms) do
+                local c=math.abs(m.dx*o.dz-m.dz*o.dx)
+                if c>.35 then m.reach=math.max(m.reach,o.half/c) end
+            end
+        end
+    end
+    local function lanesOf(road,s)
+        if road.closed then return {8,19} end
+        return road.seg[1].half>30 and {8,22} or {4.6,13}
+    end
+    local chance=Random.new(607)
+    local function spot(road,s,offset) -- offset: to the right of the direction of growing s
+        if road.closed then local x,_,z,yaw=R.sample(R.roads[3],s%road.len,offset) return x,z,yaw end
+        local x,z,dx,dz=graph.at(road,s)
+        return x-dz*offset,z+dx*offset,math.atan2(dx,-dz)
+    end
+    local function ahead(a) local e=a.e if a.sign>0 then return e.s0+e.len-a.s end return a.s-e.s0 end -- studs to the middle of the junction
+    local function settle(a) if a.pass then a.pass.n.inside[a]=nil a.pass=nil end end
+    local function choose(a)
+        local e=a.e local n=a.sign>0 and e.b or e.a
+        local from for _,m in ipairs(n.arms) do if m.e==e and m.out==-a.sign then from=m end end
+        local list,sum={},0
+        for _,m in ipairs(n.arms) do
+            if m~=from then
+                local cos=-(from.dx*m.dx+from.dz*m.dz) local side=-(from.dx*m.dz-from.dz*m.dx) -- side>0: to the right
+                local way=cos>.8 and 0 or side>0 and 1 or -1
+                local w=(way==0 and 3 or cos<-.8 and .02 or way>0 and 1.1 or .9)*math.exp(-1.2*m.e.count[m.out]*260/m.e.len)
+                if (a.extra or 0)>1.9 and way~=0 then w*=.5 end
+                list[#list+1]={m,way,w} sum+=w
+            end
+        end
+        local x=chance:NextNumber()*sum local best=list[1]
+        for _,q in ipairs(list) do x-=q[3] if x<=0 then best=q break end end
+        a.node,a.from,a.to,a.way=n,from,best[1],best[2]
+        a.on=a.to.road==a.road and math.abs((a.to.s-from.s+a.road.len/2)%a.road.len-a.road.len/2)<1 and a.to.out==a.sign -- the same road goes on
+    end
+    local function onward(a) -- did not get into the lane for the turn: straight on then, like everybody does
+        for _,m in ipairs(a.node.arms) do
+            if m~=a.from and -(a.from.dx*m.dx+a.from.dz*m.dz)>.8 then
+                a.to,a.way=m,0
+                a.on=m.road==a.road and math.abs((m.s-a.from.s+a.road.len/2)%a.road.len-a.road.len/2)<1 and m.out==a.sign
+                return
+            end
+        end
+    end
+    local function enter(a,e,sign,u)
+        if a.e then a.e.count[a.sign]-=1 end
+        a.e,a.sign,a.road=e,sign,e.road e.count[sign]+=1
+        a.s=sign>0 and e.s0+u or e.s0+e.len-u
+        a.lanes=lanesOf(e.road) a.kind=e.road.closed and 6 or 7
+        a.cruise=(e.road.closed and 53+a.id%4*5 or 39+a.id%6*3)*((a.extra or 0)>0 and .73 or 1)
+        choose(a)
+    end
+    -- the curve across the junction, from the lane the car is in to the lane it needs; ext more studs of the road behind it
+    local function path(a)
+        local f,t=a.from,a.to
+        local i=math.abs(a.lane-a.lanes[1])<math.abs(a.lane-a.lanes[2]) and 1 or 2
+        local lane=a.on and a.lane or lanesOf(t.road)[a.way==0 and i or a.way>0 and 2 or 1]
+        local din,out=f.reach+4.5,t.reach+4.5
+        local o={x={},z={},yaw={},s={},lane=lane,din=din,out=out}
+        local function put(x,z,yaw) local k=#o.x o.s[k+1]=k>0 and o.s[k]+math.sqrt((x-o.x[k])^2+(z-o.z[k])^2) or 0 o.x[k+1],o.z[k+1],o.yaw[k+1]=x,z,yaw end
+        if a.on then
+            local all=din+out local n=math.ceil(all/6)
+            for k=0,n do local x,z,yaw=spot(a.road,f.s+a.sign*(all*k/n-din),a.sign*lane) put(x,z,yaw+(a.sign<0 and pi or 0)) end
+        else
+            local x0,z0,y0=spot(a.road,f.s-a.sign*din,a.sign*a.lane) if a.sign<0 then y0+=pi end
+            local x3,z3,y3=spot(t.road,t.s+t.out*out,t.out*lane) if t.out<0 then y3+=pi end
+            local h=(a.way>0 and .47 or .39)*math.sqrt((x3-x0)^2+(z3-z0)^2)
+            local x1,z1,x2,z2=x0+math.sin(y0)*h,z0-math.cos(y0)*h,x3-math.sin(y3)*h,z3+math.cos(y3)*h
+            local last=y0
+            for k=0,18 do
+                local t_=k/18 local u=1-t_
+                local b0,b1,b2,b3=u*u*u,3*u*u*t_,3*u*t_*t_,t_*t_*t_
+                local dx=u*u*(x1-x0)+2*u*t_*(x2-x1)+t_*t_*(x3-x2) local dz=u*u*(z1-z0)+2*u*t_*(z2-z1)+t_*t_*(z3-z2)
+                local yaw=math.atan2(dx,-dz) yaw=last+(yaw-last+pi)%(2*pi)-pi last=yaw
+                put(b0*x0+b1*x1+b2*x2+b3*x3,b0*z0+b1*z1+b2*z2+b3*z3,yaw)
+            end
+        end
+        o.len=o.s[#o.s] o.n=#o.x
+        for k=1,6 do local x,z,yaw=spot(t.road,t.s+t.out*(out+k*6),t.out*lane) put(x,z,yaw+(t.out<0 and pi or 0)) end
+        return o
+    end
+    -- along the piece, into the curve, out of it on to the next piece
+    local function advance(a,d)
+        if a.curve then
+            a.u=math.max(0,a.u+d)
+            if a.u>=a.curve.len then
+                local c,t=a.curve,a.to
+                a.curve=nil a.lane=c.lane a.desired=c.lane
+                local over=a.u-c.len a.u=nil
+                enter(a,t.e,t.out,c.out+over)
+            end
+            return
+        end
+        a.s+=d*a.sign
+        local left=ahead(a)
+        if a.on then if left<=0 then enter(a,a.to.e,a.to.out,-left) end
+        elseif left<=a.from.reach+4.5 then
+            local c=path(a) a.curve=c a.u=math.min(c.len*.5,math.max(0,a.from.reach+4.5-left))
+        end
+    end
+    local function drop(a,e,sign,u) -- put a car (without a body) somewhere else
+        settle(a) a.curve=nil a.u=nil a.round=nil a.blocked=nil a.waited=0 a.idle=0 a.held=nil a.spinYaw=nil a.slideOff=nil a.placed=nil
+        enter(a,e,sign,u)
+        local i=chance:NextInteger(1,2) a.lane=a.lanes[i] a.desired=a.lane a.velocity=a.cruise*.7 a.goal=a.cruise a.refresh=0
+    end
     for _,q in ipairs({1,-1}) do
         local ny=R.roads[3]
         for j=1,61 do add(6,(j-.43)*ny.len/61,q,19,53+j%4*5) end
@@ -22009,9 +22133,30 @@ function Flow.new(G,R,parent,net,userId)
             end
         end
     end
-    local roam
+    for _,a in ipairs(flow.cars) do -- from "somewhere on a road" to a piece of the graph
+        local road,at
+        if a.kind==6 then road,at=graph.roads[1],a.s%R.roads[3].len else road=graph.owner[a.street][1] at=a.s%a.street.len end
+        for _,e in ipairs(road.pieces) do
+            local u=at-e.s0 if road.closed then u%=road.len end
+            if u>=0 and u<=e.len then enter(a,e,a.sign,a.sign>0 and u or e.len-u) break end
+        end
+    end
+    for i=#flow.cars,1,-1 do if not flow.cars[i].e then table.remove(flow.cars,i) end end -- stubs beyond the last junction
     local function position(a)
         local k,q=a.kind,a.sign
+        if a.curve then
+            local c,u=a.curve,a.u
+            local i=1 while i<#c.s-1 and c.s[i+1]<u do i+=1 end
+            local t=math.clamp((u-c.s[i])/math.max(.01,c.s[i+1]-c.s[i]),0,1)
+            a.x,a.z,a.yaw=c.x[i]+(c.x[i+1]-c.x[i])*t,c.z[i]+(c.z[i+1]-c.z[i])*t,c.yaw[i]+(c.yaw[i+1]-c.yaw[i])*t
+            a.y,a.grade=0,0
+            return
+        end
+        if a.e then
+            local x,z,yaw=spot(a.road,a.s,q*a.lane)
+            a.x,a.z,a.yaw,a.y,a.grade=x,z,yaw+(q<0 and pi or 0),0,0
+            return
+        end
         if k==9 then
             local x,z,yaw=flow.lineAt(a.path,a.s)
             a.x,a.z,a.yaw=x+math.cos(yaw)*a.lane,z+math.sin(yaw)*a.lane,yaw
@@ -22108,6 +22253,49 @@ function Flow.new(G,R,parent,net,userId)
         rec.dented=true
         G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
     end
+    -- Is the place of this car in the picture? In front of the camera and not behind a building.
+    local sight=RaycastParams.new() sight.FilterType=Enum.RaycastFilterType.Exclude
+    function looking(self,a,dist)
+        if a.lookAt and self.time<a.lookAt then return a.looked end
+        local cam=G.eye and G.eye() or workspace.CurrentCamera
+        local q=cam.CFrame:PointToObjectSpace(V(a.x,2.5,a.z))
+        local yes=q.Z<9
+        if yes and dist>24^2 then
+            local view=cam.ViewportSize
+            local h=math.tan(math.rad(cam.FieldOfView/2)) local w=h*(view.Y>0 and view.X/view.Y or 1.8)
+            yes=q.Z<0 and math.abs(q.X)<-q.Z*w*1.08+11
+            if yes then
+                if self.looks>=8 then return nil end -- no more than eight rays a frame; until then: not known
+                self.looks+=1
+                local ch=game:GetService("Players").LocalPlayer ch=ch and ch.Character
+                sight.FilterDescendantsInstances=ch and {parent,ch} or {parent}
+                local from=cam.CFrame.Position local d=V(a.x,4.5,a.z)-from
+                local hit=workspace:Raycast(from,d*(1-9/math.max(10,d.Magnitude)),sight)
+                yes=not (hit and hit.Instance.Anchored and hit.Instance.Transparency<.5 and hit.Instance.Size.Magnitude>24)
+            end
+        end
+        a.looked=yes a.lookAt=self.time+.12+(a.id or 0)%5*.02
+        return yes
+    end
+    -- to another street, out of sight
+    function move(self,a,v,seen,far)
+        local edges=graph.edges
+        for _=1,far and 26 or 14 do
+            local e=edges[chance:NextInteger(1,#edges)] local sign=chance:NextInteger(0,1)*2-1
+            if chance:NextNumber()<e.len/900*math.exp(-1.2*e.count[sign]*260/e.len) then
+                local u=chance:NextNumber(70,e.len-90)
+                local x,z=spot(e.road,sign>0 and e.s0+u or e.s0+e.len-u,0)
+                local d=(x-v.x)^2+(z-v.z)^2
+                if d>(seen*1.06)^2 and d<(far or 1900)^2 then
+                    local free=true
+                    for _,b in ipairs(self.cars) do if b~=a and b.x and (b.x-x)^2+(b.z-z)^2<48^2 then free=false break end end
+                    if free then drop(a,e,sign,u) position(a) a.lookAt=nil a.hidden=nil return true end
+                end
+            end
+        end
+        a.hidden=self.time+1.5
+        return false
+    end
     local function detach(a)
         if a.kind==9 then return end
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
@@ -22133,6 +22321,7 @@ function Flow.new(G,R,parent,net,userId)
         end
     end
     local generated=0
+    local function limit() return 16+G.quality*7 end
     local quality=G.quality
     local want={}
     local function make(style,id)
@@ -22159,7 +22348,7 @@ function Flow.new(G,R,parent,net,userId)
         local serial=0
         while true do
             task.wait(.1) t=os.clock()
-            if G.kit3 and G.trafficReady and G.trafficReady() and generated<12+G.quality*6 and quality==G.quality then
+            if G.kit3 and G.trafficReady and G.trafficReady() and generated<limit() and quality==G.quality then
                 serial+=1
                 local style=table.remove(want,1) or STYLES[serial%#STYLES+1]
                 local q=quality
@@ -22180,6 +22369,7 @@ function Flow.new(G,R,parent,net,userId)
             if #want<6 then want[#want+1]=a.style end
             -- Never leave a car invisible: borrow any spare body rather than skipping it.
             for _,list in pairs(flow.pool) do if #list>0 then obj=table.remove(list) break end end
+            if not obj then flow.short=true end -- not enough bodies: the street is shown less far
         end
         if not obj and urgent then obj=make(a.style,a.id) end
         if not obj then return false end
@@ -22201,20 +22391,71 @@ function Flow.new(G,R,parent,net,userId)
     end
     -- Plan in lane space at 10 Hz. Rendering distance never gates the right of way.
     local empty={}
+    local function crossing(c,d,from) -- do two ways over the junction touch? the part the other one has left behind does not count
+        for i=1,c.n+1 do for j=1,d.n+1 do
+            if d.s[j]>=from and (c.x[i]-d.x[j])^2+(c.z[i]-d.z[j])^2<7.2^2 then return true end
+        end end
+        return false
+    end
+    function clear(flow,a,c,near,v,stop)
+        local n=a.node
+        if n.signal then
+            local phase=(os.clock()+(G.skew or 0)+n.signal.phase+(math.abs(math.sin(a.yaw))>.7 and 0 or 12))%24
+            if phase>=(a.way==0 and 9.6 or 9) then a.why=1 return false end
+        end
+        if a.way<0 and stop>22 then a.why=2 return false end -- turning left one decides at the line
+        for b in pairs(n.inside) do
+            local p=b.pass
+            if b~=a and p and not (p.e==a.e and p.sign==a.sign and math.abs(p.lane-a.lane)<3) then
+                local gone=b.curve and b.u-8-b.extra or b.e==p.e and p.sign==b.sign and p.c.din-ahead(b)-8-b.extra or b.e.len-ahead(b)+p.c.din-8-b.extra
+                if crossing(c,p.c,gone) then a.whom=b a.why=3 return false end
+            end
+        end
+        -- room behind the junction
+        local x,z,yaw=c.x[c.n],c.z[c.n],c.yaw[c.n]
+        local dx,dz=math.sin(yaw),-math.cos(yaw)
+        for _,b in ipairs(near) do
+            if b~=a and math.abs(b.velocity)<9 and not (b.kind==0 and (a.jam or 0)>5) then -- something that stands there for good is driven round behind the junction
+                local u,w=b.x-x,b.z-z
+                local along=u*dx+w*dz
+                if along>-7 and along<20+a.extra+(b.extra or 0) and math.abs(w*dx-u*dz)<5 then a.why=4 a.jam=(a.jam or 0)+.1 return false end
+            end
+        end
+        -- the player comes through: let him
+        if not flow.preview and not flow.footMode and math.abs(v.speed)>9 and (a.waitedAt or 0)<4 and (v.x-n.x)^2+(v.z-n.z)^2<150^2 then
+            local ux,uz=math.sin(v.yaw)*v.speed,-math.cos(v.yaw)*v.speed
+            local bx,bz=v.x-a.x,v.z-a.z
+            if not (math.cos(v.yaw-a.yaw)>.8 and bx*math.sin(a.yaw)-bz*math.cos(a.yaw)<6) then
+                for t=0,2.2,.2 do for i=1,c.n,2 do if (c.x[i]-v.x-ux*t)^2+(c.z[i]-v.z-uz*t)^2<8.5^2 then a.waitedAt=(a.waitedAt or 0)+.1 a.why=5 return false end end end
+            end
+        end
+        a.waitedAt=0 a.jam=0
+        return true
+    end
     local mine={kind=0,extra=0,mass=1500,lane=0,own=true}
     -- somebody on the carriageway in front of the car: stop before him
     local function person(a,x,z,dx,dz,target)
+        local c=a.curve
+        if c then -- turning: only who stands on the curve itself, not the people on the pavement it swings past
+            if (x-a.x)^2+(z-a.z)^2>60^2 then return target,false end
+            for i=2,#c.x do
+                local d=c.s[i]-a.u
+                if d>2 and (c.x[i]-x)^2+(c.z[i]-z)^2<4.7^2 then return math.min(target,math.sqrt(math.max(0,d-12-a.extra)*50)),d<34 end
+            end
+            return target,false
+        end
         x-=a.x z-=a.z
         local along=x*dx+z*dz
-        if along>1 and along<70 and math.abs(z*dx-x*dz)<5.2 then return math.min(target,math.sqrt(math.max(0,along-13-a.extra)*66)),along<34+a.extra end
+        if along>1 and along<70 and math.abs(z*dx-x*dz)<4.8 then return math.min(target,math.sqrt(math.max(0,along-13-a.extra)*66)),along<34+a.extra end
         return target,false
     end
     local function plan(flow,v)
         local near={}
         for _,a in ipairs(flow.cars) do
-            if a.x and (v.x-a.x)^2+(v.z-a.z)^2<800^2 then
+            if a.hidden and flow.time<a.hidden then a.goal=a.cruise settle(a)
+            elseif a.x and (v.x-a.x)^2+(v.z-a.z)^2<800^2 then
                 near[#near+1]=a
-            else a.goal=a.think and a.think(a) or a.cruise end
+            else a.goal=a.think and a.think(a) or a.cruise*.62 settle(a) end -- far away nobody waits at lights: the slower pace keeps the streets here as full as there
         end
         -- what else stands or drives in the street: police cars, a road block, the player's parked car (kind 0)
         for _,b in ipairs(flow.things or empty) do near[#near+1]=b end
@@ -22226,6 +22467,10 @@ function Flow.new(G,R,parent,net,userId)
             end
         end
         local walker=flow.footMode and v or nil
+        for _,n in ipairs(nodes) do for b in pairs(n.inside) do
+            local p=b.pass
+            if not p or p.n~=n or b.wreck or b.free or not b.curve and b.e~=p.e and b.e.len-ahead(b)>p.out+10+b.extra then n.inside[b]=nil if p and p.n==n then b.pass=nil end end
+        end end
         for _,a in ipairs(near) do
             if a.kind==0 then continue end
             if a.kind==9 then a.goal=a.think(a) continue end
@@ -22238,30 +22483,74 @@ function Flow.new(G,R,parent,net,userId)
             local other
             if a.lanes then other=math.abs(a.lane-a.lanes[1])<math.abs(a.lane-a.lanes[2]) and a.lanes[2] or a.lanes[1]
             else other=a.lane>14 and 8 or 20 end
-            if a.kind==6 or a.kind==7 then
-                local stop=150
-                for _,cross in ipairs(G.crossings or {}) do
-                    local x,z=cross.x-a.x,cross.z-a.z
-                    local along=x*dx+z*dz
-                    if along>23 and along<137 and math.abs(x*dz-z*dx)<28 then
-                        local phase=(os.clock()+cross.phase+(math.abs(dx)>.7 and 0 or 12))%24
-                        if phase>=10 then stop=math.min(stop,along-36-(a.extra or 0)) end
+            local left=a.curve and 0 or ahead(a)
+            local bend=a.way~=0 and (a.way>0 and 15 or 23) or a.on and 1e3 or 34
+            if a.curve then target=math.min(target,bend)
+                local c=a.curve
+                if (a.stuck or 0)>2.5 and not c.moved and a.to and c.len-a.u>7 then -- the player's car stands where the curve ends: out of it into the lane beside
+                    a.stuck=0
+                    local L=lanesOf(a.to.road) local lane=math.abs(c.lane-L[1])<math.abs(c.lane-L[2]) and L[2] or L[1]
+                    local e=c.yaw[c.n] local rx,rz=math.cos(e)*(lane-c.lane),math.sin(e)*(lane-c.lane)
+                    local ok=true
+                    for _,b in ipairs(near) do if b~=a and (b.x-c.x[c.n]-rx)^2+(b.z-c.z[c.n]-rz)^2<15^2 and not b.own then ok=false break end end
+                    if ok then
+                        c.moved=true c.lane=lane
+                        for i=2,#c.x do
+                            local k=math.clamp((c.s[i]-a.u)/(c.len-a.u),0,1) k=k*k*(3-2*k)
+                            c.x[i]+=rx*k c.z[i]+=rz*k
+                        end
+                        for i=2,#c.x-1 do if c.s[i]>a.u then local w=math.atan2(c.x[i+1]-c.x[i],-(c.z[i+1]-c.z[i])) c.yaw[i]=c.yaw[i-1]+(w-c.yaw[i-1]+pi)%(2*pi)-pi end end
                     end
                 end
-                if stop<150 then target=math.min(target,math.sqrt(math.max(0,stop)*62)) end
+            elseif left<230 then
+                local n,f=a.node,a.from
+                if not a.on then target=math.min(target,math.sqrt(bend*bend+56*math.max(0,left-f.reach-4.5))) end
+                if a.pass and a.pass.n~=n then settle(a) end
+                if a.way~=0 and not a.pass and left<f.reach+34 and math.abs(a.lane-a.lanes[a.way>0 and 2 or 1])>4.2 then onward(a) end
+                if not a.pass then
+                    local stop=left-f.reach-(n.signal and 18.5 or 13)-(a.extra or 0)
+                    if stop<a.velocity*a.velocity/76+14 then
+                        local c=path(a)
+                        if stop<-9 or clear(flow,a,c,near,v,stop) then
+                            a.pass={n=n,e=a.e,sign=a.sign,lane=a.lane,c=c,out=c.out} n.inside[a]=true a.held=nil
+                        end
+                    end
+                    if not a.pass then target=math.min(target,math.sqrt(math.max(0,stop)*62)) end
+                end
+                -- the lane for the turn, in good time
+                if a.way~=0 and not a.round and left>f.reach+30 then
+                    local lane=a.lanes[a.way>0 and 2 or 1]
+                    if a.desired~=lane and math.abs(a.lane-lane)>.5 then a.shift=lane end
+                end
             end
             for _,b in ipairs(near) do
                 if a~=b then
                     local x,z=b.x-a.x,b.z-a.z
                     local along=x*dx+z*dz
                     local lateral=z*dx-x*dz
+                    if a.curve then
+                        -- in the curve: whoever stands on the way ahead
+                        if x*x+z*z<62^2 then
+                            local c,wide_=a.curve,b.kind==0 and 6.6 or 5
+                            for i=2,#c.x do
+                                local d=c.s[i]-a.u
+                                if d>5 and (c.x[i]-b.x)^2+(c.z[i]-b.z)^2<wide_*wide_ then
+                                    if b.own and a.velocity<1 then a.stuck=(a.stuck or 0)+.1 end
+                                    local room=d-(b.kind==0 and 10.6 or 15.8)-a.extra-b.extra
+                                    if room<follow then follow=room target=math.min(target,math.max(0,math.max(0,b.velocity*math.cos(c.yaw[i]-b.yaw))+(room-a.velocity*.35)*.77)) end
+                                    break
+                                end
+                            end
+                        end
+                        continue
+                    end
                     if math.abs(along)<48 and math.abs(lateral-(other-a.lane))<8 then free=false end
                     local span=b.kind==0 and 3.6+3.4*math.abs(math.cos(a.yaw-b.yaw))+8*math.abs(math.sin(a.yaw-b.yaw)) or 7
                     if b.wreck and along>0 and along<70 and math.abs(lateral)<span then
                         a.blocked=flow.time
                         if not block or along<block.along then wide=wide or {} block=wide block.along,block.lat,block.span,block.own=along,lateral+a.lane,span,b.own end
                     end
-                    if along>0 and along<129 and math.abs(lateral)<span and (math.cos(a.yaw-b.yaw)>.86 or b.wreck) then
+                    if along>0 and along<129 and math.abs(lateral)<span and (math.cos(a.yaw-b.yaw)>.86 or b.wreck or b.kind~=0 and along<44 and math.abs(lateral)<5.4 and (b.curve or b.pass)) then
                         local room=along-(b.kind==0 and (b.wreck and 25 or 19) or 19)-a.extra-b.extra
                         if room<follow then
                             follow=room
@@ -22308,9 +22597,9 @@ function Flow.new(G,R,parent,net,userId)
                 a.honkAt=flow.time+5+(a.id%5) flow.honkAt=flow.time+1.1 G.honk(a)
             end
             if a.round then
-                if not block and flow.time>a.round then a.round=nil a.desired=a.lanes and a.lanes[1+a.id%2] or 19 a.blink=flow.time+2.2
+                if not block and flow.time>a.round then a.round=nil a.desired=a.lanes and a.lanes[a.way==0 and 1+a.id%2 or a.way>0 and 2 or 1] or 19 a.blink=flow.time+2.2
                 else target=math.min(target,26) if block then a.round=flow.time+1.6 end end
-            elseif block and (a.waited or 0)>2 and a.lanes then
+            elseif block and (a.waited or 0)>2 and a.lanes and not a.curve then
                 for _,lane in ipairs({a.lanes[2],a.lanes[1],-a.lanes[1]-1,-a.lanes[2]}) do
                     if math.abs(lane-block.lat)>block.span+.6 and math.abs(lane-a.lane)>2 then
                         local ok=true
@@ -22331,10 +22620,17 @@ function Flow.new(G,R,parent,net,userId)
                 target=math.min(target,lead)
             end
             local aroundWreck=a.blocked and flow.time-a.blocked<.5 and not a.round
-            if follow<54 and free and flow.time>a.nextShift and (aroundWreck or a.kind==6 and a.extra==0 and a.z>690 and a.z<3100) then
+            if a.lanes and not free and not a.round and not a.curve and math.abs(a.desired-a.lane)>.6 and math.abs(a.desired-other)<.1 then -- somebody has come alongside: stay in the own lane
+                a.desired=math.abs(a.lane-a.lanes[1])<math.abs(a.lane-a.lanes[2]) and a.lanes[1] or a.lanes[2]
+            end
+            if a.shift then
+                if free and not a.round and a.lanes and flow.time>a.blink then a.desired=a.shift a.blink=flow.time+2.4 a.nextShift=flow.time+5 end
+                a.shift=nil
+            elseif left>150 and follow<54 and free and flow.time>a.nextShift and (aroundWreck or a.kind==6 and a.extra==0 and a.z>690 and a.z<3100) then
                 a.desired=other a.nextShift=flow.time+7 a.blink=flow.time+2.2
             end
             a.goal=target
+            a.idle=a.velocity<1 and (a.idle or 0)+.1 or 0
         end
     end
     -- Bullets from the client: find the struck traffic car.
@@ -22482,7 +22778,8 @@ function Flow.new(G,R,parent,net,userId)
                 -- the place in the lane follows, so that the car can go on from where it came to rest
                 local x,z,yaw=f.x,f.z,f.yaw
                 position(a)
-                a.s+=((x-a.x)*math.sin(a.yaw)-(z-a.z)*math.cos(a.yaw))*a.sign
+                if a.e then local d=(x-a.x)*math.sin(a.yaw)-(z-a.z)*math.cos(a.yaw) if a.curve then a.u=math.clamp(a.u+d,0,a.curve.len-.1) else local lo,hi=a.e.s0+1,a.e.s0+a.e.len-1 a.s=math.clamp(a.s+d*a.sign,lo,hi) end
+                else a.s+=((x-a.x)*math.sin(a.yaw)-(z-a.z)*math.cos(a.yaw))*a.sign end
                 position(a)
                 a.slideOff=(x-a.x)*math.cos(a.yaw)+(z-a.z)*math.sin(a.yaw)
                 a.spinYaw=D.turn(yaw-a.yaw)
@@ -22526,27 +22823,50 @@ function Flow.new(G,R,parent,net,userId)
     end
     function flow:take(a)
         detach(a)
-        a.hidden=self.time+45
+        move(self,a,self.realCar or {x=a.x,z=a.z},620)
     end
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
             for _,a in ipairs(self.cars) do detach(a) end
             for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end end
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
-            self.pool={} generated=0 quality=G.quality
+            self.pool={} generated=0 quality=G.quality self.fill=self.time+4
         end
         self.preview=garage
         self.time=self.time+dt
+        if not self.lights and G.crossings and #G.crossings>0 then
+            self.lights=true
+            for _,n in ipairs(nodes) do for _,c in ipairs(G.crossings) do if (c.x-n.x)^2+(c.z-n.z)^2<42^2 then n.signal=c end end end
+        end
         if self.time>(self.planAt or 0) then
             self.planAt=self.time+.1
             parking(v)
             plan(self,v)
+        end
+        -- the streets around the player are the busiest ones: cars from the other end of town come to the next blocks, unseen
+        if self.time>(self.fillAt or 0) and not self.test and not garage then
+            self.fillAt=self.time+(self.time<(self.fill or 0) and .02 or .3)
+            local n,far=0,nil
+            for _,a in ipairs(self.cars) do if a.e and a.x and not (a.hidden and self.time<a.hidden) then
+                local d=(a.x-v.x)^2+(a.z-v.z)^2
+                if d<1000^2 then n+=1 elseif not a.obj and d>1250^2 then far=far or a end
+            end end
+            if far and n<32+G.quality*10 then
+                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.quality*109)*(.7+.15*(G.range or 3)),1000)
+                for i,a in ipairs(self.cars) do if a==far then table.remove(self.cars,i) self.cars[#self.cars+1]=a break end end -- another one next time
+            end
         end
         local closePass,contact=0,false
         if not garage and not self.test then roam(self,dt,D) end
         local px,pz=self.px or v.x,self.pz or v.z
         self.px,self.pz=v.x,v.z
         self.spent=0
+        -- after a jump of the camera (teleport, leaving the garage) the street fills at once
+        if (v.x-px)^2+(v.z-pz)^2>160^2 or garage or self.closed or not self.enabled or self.time<4 then self.fill=self.time+1.4 end
+        if generated<limit() and self.time<40 then self.fill=math.max(self.fill or 0,self.time+.2) end
+        self.reach=self.reach or 1
+        if self.short then self.short=nil self.reach=math.max(.62,self.reach-.02) elseif self.reach<1 then self.reach=math.min(1,self.reach+dt*.01) end
+        self.looks=0
         self.turn=0 self.beat=((self.beat or 0)+1)%2
         for _,a in ipairs(self.cars) do
             local ax,az=a.x,a.z
@@ -22560,8 +22880,8 @@ function Flow.new(G,R,parent,net,userId)
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
             else a.velocity=a.velocity+math.clamp(target-a.velocity,-42*dt,12*dt) end
-            if self.time>a.blink-1.64 then local r=(a.kind==9 and math.min(13,a.velocity*.12) or 8)*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
-            if not a.free then a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1) end
+            if self.time>a.blink-1.64 and not a.curve then local r=(a.kind==9 and math.min(13,a.velocity*.12) or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
+            if a.free then elseif a.e then advance(a,a.velocity*dt) else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1) end
             if a.free then
             elseif not wasFar or self.time>=(a.refresh or 0) then
                 position(a)
@@ -22589,10 +22909,20 @@ function Flow.new(G,R,parent,net,userId)
                 if pr then pr.Enabled=self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck end
             end
             if a.kind==9 then dist=math.min(dist,(seen-1)^2) if a.wreck and self.time>(a.wreckUntil or 0)-19 then a.wreck=nil end end
-            if a.wreck and self.time>(a.wreckUntil or 0) and dist>220^2 then detach(a) end
-            if self.test or (not self.enabled) or dist>seen*seen or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
-                detach(a)
-            elseif show(a,dist<82^2) then
+            seen*=self.reach
+            local fill=self.time<(self.fill or 0) or garage
+            if a.kind~=9 and a.wreck and self.time>(a.wreckUntil or 0) and (dist>seen*seen or looking(self,a,dist)==false) then detach(a) move(self,a,v,seen) dist=1e12 end
+            if a.obj and a.e and (a.idle or 0)>38 and not a.wreck and not garage and looking(self,a,dist)==false then detach(a) move(self,a,v,seen) dist=1e12 end -- hopelessly stuck, and nobody looks
+            local on=a.obj~=nil
+            if not on and a.kind~=9 and not self.test and self.enabled and dist<seen*seen then
+                -- R60: a car never appears or vanishes in front of one's eyes: it comes in at the far end of the street, from behind
+                -- a corner or behind one's back; one that has no body and would be seen goes to another street instead
+                local look=true if not fill and dist<=(seen*.88)^2 then look=looking(self,a,dist) else look=false end
+                if look==false then on=true elseif look then move(self,a,v,seen) end
+            elseif on and dist>(seen*1.12)^2 then on=false end
+            if self.test or (not self.enabled) or a.kind~=9 and not on or dist>1e11 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
+                if a.obj or a.kind==9 or a.wreck or a.hits or a.guns or a.free then detach(a) end
+            elseif show(a,a.kind==9 or fill and dist<82^2) then
                 if not garage and not self.footMode and dist<64^2 and self.time>(self.protect or 0) then
                     local dx,dz=a.x-(ax or a.x)-v.x+px,a.z-(az or a.z)-v.z+pz
                     local before=v.speed
@@ -22619,8 +22949,10 @@ function Flow.new(G,R,parent,net,userId)
                     end
                 end
                 local flash=self.time<a.blink and math.floor(self.time*3.8)%2==1
-                a.obj.Right.Transparency=flash and a.desired>a.lane and 0 or 1
-                a.obj.Left.Transparency=flash and a.desired<a.lane and 0 or 1
+                local side=flash and (a.desired>a.lane and 1 or a.desired<a.lane and -1) or nil
+                if not side and a.e and a.way~=0 and (a.curve or ahead(a)<125) and math.floor(self.time*3)%2==1 then side=a.way end
+                a.obj.Right.Transparency=side==1 and 0 or 1
+                a.obj.Left.Transparency=side==-1 and 0 or 1
                 -- Brake lights: bright red while the car is slowing down or stopped.
                 local braking=a.velocity<(a.lastVel or a.velocity)-.05 or a.velocity<3
                 a.lastVel=a.velocity
@@ -26520,7 +26852,8 @@ local shops=venueModule.connect(G,R,player,ny,root,ui)
 local visiting=false
 local vehicles=G.group(workspace,"Cars")
 local effects=module("Wreck").new(G,R,vehicles)
-local flow=module("Traffic").new(G,R,vehicles,root:WaitForChild("Drivers"),player.UserId)
+G.eye=function() return camera end
+local flow=module("Traffic").new(G,R,vehicles,root:WaitForChild("Drivers"),player.UserId,module("Chase").graph(R))
 local headlamps
 local garage,index,route,timed,paint=true,1,4,false,1
 local spec,rig,car
@@ -27276,7 +27609,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R59" versionTag.Parent=hud
+versionTag.Text="NYD R60" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -28311,6 +28644,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
