@@ -1014,5 +1014,13 @@
  "textures/fx59_spark.png": {
   "assetId": "92365100826623",
   "type": "Image"
+ },
+ "models/g59b_polar.glb": {
+  "assetId": "72234521941550",
+  "type": "Model"
+ },
+ "models/g59b_snub.glb": {
+  "assetId": "87713140686596",
+  "type": "Model"
  }
 }
