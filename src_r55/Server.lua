@@ -381,6 +381,39 @@ local function loadWallet(p)
     p:SetAttribute("WalletTemporary",pr.readOnly==true)
     publish(p)
 end
+-- R64: keep all persisted fields from the same revision. UpdateAsync can yield and call its transform again;
+-- neither an in-flight purchase nor a nested life/mod/receipt edit may change a snapshot already submitted.
+do
+    local function copyData(value,stack,depth)
+        if type(value)~="table" then return value end
+        if stack[value] or depth>40 then error("invalid cyclic wallet data") end
+        stack[value]=true
+        local out={}
+        for k,v in pairs(value) do out[k]=copyData(v,stack,depth+1) end
+        stack[value]=nil
+        return out
+    end
+    local function sameData(a,b)
+        if a==b then return true end
+        if type(a)~="table" or type(b)~="table" then return false end
+        for k,v in pairs(a) do if not sameData(v,b[k]) then return false end end
+        for k in pairs(b) do if a[k]==nil then return false end end
+        return true
+    end
+    function Atelier.walletSnapshot(pr)
+        local owned={}
+        for id in pairs(pr.owned) do owned[#owned+1]=id end
+        table.sort(owned)
+        local ammo={}
+        for id,r in pairs(pr.ammo) do ammo[id]={clip=r.clip,stock=r.stock} end
+        return {cash=pr.cash,owned=owned,daily=pr.daily,gear=copyData(pr.gear,{},0),ammo=ammo,life=copyData(pr.life,{},0)}
+    end
+    function Atelier.walletUnchanged(pr,snapshot)
+        -- Normally rev catches every gameplay edit; also retain dirty for lazy defaults in gear/ammo/life.
+        local ok,current=pcall(Atelier.walletSnapshot,pr)
+        return ok and sameData(current,snapshot)
+    end
+end
 function saveWallet(p,last)
     local pr=profile[p]
     if not (wallets and pr and (dirty[p] or last)) or pr.readOnly then return end
@@ -390,25 +423,26 @@ function saveWallet(p,last)
     if pr.readOnly or profile[p]~=pr then return end
     if not dirty[p] and not last then return end
     pr.saving=true
-    local owned={}
-    for id in pairs(pr.owned) do owned[#owned+1]=id end
-    local ammo={}
-    for id,r in pairs(pr.ammo) do ammo[id]={clip=r.clip,stock=r.stock} end
     local rev=pr.rev or 0
+    local captured,snapshot=pcall(Atelier.walletSnapshot,pr)
+    if not captured then pr.saving=false dirty[p]=true return end
     local ok,lost
     for attempt=1,last and 3 or 1 do
         ok=pcall(function() wallets:UpdateAsync("u"..p.UserId,function(old)
             lost=type(old)=="table" and type(old.lock)=="table" and old.lock.id~=game.JobId
             if lost then return nil end -- another server has taken over this save: never write over it
-            return {cash=pr.cash,owned=owned,daily=pr.daily,gear=table.clone(pr.gear),ammo=ammo,life=pr.life,lock=not last and {id=game.JobId,t=os.time()} or nil}
+            local data=table.clone(snapshot)
+            data.lock=not last and {id=game.JobId,t=os.time()} or nil
+            return data
         end) end)
         if ok then break end
         task.wait(attempt)
     end
     pr.saving=false
     if ok and lost then pr.readOnly=true if p.Parent then p:SetAttribute("WalletTemporary",true) end return end
-    -- Money earned while the request was in flight keeps the wallet dirty for the next save.
-    if ok and (pr.rev or 0)==rev then dirty[p]=nil end
+    -- Changes while the request was in flight belong to the next save, never half of this one.
+    if ok and (pr.rev or 0)==rev and Atelier.walletUnchanged(pr,snapshot) then dirty[p]=nil
+    else dirty[p]=true end
 end
 local Economy={}
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
@@ -431,7 +465,7 @@ end
 local asked=setmetatable({},{__mode="k"})
 function Economy.sure(p,id)
     local pr,price=profile[p],PRICES[id] or 0
-    if not pr or pr.owned[id] or price<=0 or pr.cash<price then return true end
+    if not pr or pr.readOnly or pr.owned[id] or price<=0 or pr.cash<price then return true end
     local a=asked[p]
     if a and a.id==id and os.clock()-a.t<9 then asked[p]=nil return true end
     asked[p]={id=id,t=os.clock()}
@@ -443,6 +477,8 @@ function Economy.buy(p,id)
     if not pr or not price then return "unknown" end
     if Atelier.auctionOnly and Atelier.auctionOnly[id] then return "auction" end
     if pr.auctionTxn then return "busy" end
+    -- Keep temporary play, free cars and existing property usable, but never sell new paid property without a writable wallet.
+    if pr.readOnly and price>0 and not pr.owned[id] then return "temporary" end
     if Atelier.sourceCars and Atelier.sourceCars[id] and not Atelier.motors.sourceReady(Atelier.sourceCars[id]) then return "loading" end
     if pr.owned[id] then return true end
     if pr.cash<price then return "cash" end

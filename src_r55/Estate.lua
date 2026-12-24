@@ -1086,7 +1086,8 @@ function Estate.server(c)
                     if pr.owned[f.id] then note(p,f.title.."  •  УЖЕ ВАША") return end
                     if not Economy.sure(p,f.id) then note(p,title.."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
                     local res=Economy.buy(p,f.id)
-                    if res=="cash" then note(p,f.title.." СТОИТ "..money(f.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ")
+                    if res=="temporary" then note(p,"СОХРАНЕНИЕ НЕДОСТУПНО  •  ПОКУПКА ОТМЕНЕНА")
+                    elseif res=="cash" then note(p,f.title.." СТОИТ "..money(f.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ")
                     elseif res==true then life(p).home=f.id c.touch(p) share(p) note(p,f.title.."  •  КУПЛЕНО  •  ТЕПЕРЬ ВЫ ЖИВЁТЕ ЗДЕСЬ") end
                 end)
             end
@@ -1120,6 +1121,7 @@ function Estate.server(c)
                         if not Economy.sure(p,m.id) then note(p,name.."  •  "..money(m.price).."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
                         local res=Economy.buy(p,m.id)
                         if res==true then note(p,"КУПЛЕНО: "..name.."  •  СТОИТ В ВАШЕМ ПАРКИНГЕ  •  ЕЩЁ РАЗ — ВЫЕХАТЬ СЕЙЧАС")
+                        elseif res=="temporary" then note(p,"СОХРАНЕНИЕ НЕДОСТУПНО  •  ПОКУПКА ОТМЕНЕНА")
                         elseif res=="cash" then note(p,name.." СТОИТ "..money(m.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ") else note(p,"ПОКУПКА НЕ УДАЛАСЬ") end
                     end)
                 end

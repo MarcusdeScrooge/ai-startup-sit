@@ -3702,6 +3702,100 @@ do
     end
   end)
 
+  guard("walletsnapshot64",function()
+    -- Same real saveWallet function and datastore contract as gameplay, no live datastore writes.
+    local fake={UserId=7654322,Parent=false}
+    local k="u"..fake.UserId local h="NYD_Wallet_1:"..k local ds=dataStore("NYD_Wallet_1")
+    local pr={cash=400000,owned={kanzo=true},daily=1,gear={look="old",nested={tone=1}},ammo={pistol={clip=8,stock=40}},
+      life={mods={kanzo={rim=1}},auctionReceipts={r64_velaro_notte={lot="receipt",amount=290000}}},rev=0}
+    H.profile[fake]=pr H.dirty[fake]=true
+    ds:SetAsync(k,{cash=400000,owned={"kanzo"},lock={id=game.JobId,t=os.time()}})
+    local function oldSnapshot(v)
+      assert(v.cash==400000 and #v.owned==1 and v.owned[1]=="kanzo" and v.daily==1,"mixed initial cash/ownership/daily")
+      assert(v.gear.look=="old" and v.gear.nested.tone==1 and v.ammo.pistol.clip==8 and v.ammo.pistol.stock==40,"mixed initial gear/ammo")
+      assert(v.life.mods.kanzo.rim==1 and v.life.auctionReceipts.r64_velaro_notte.lot=="receipt","mixed initial nested life or lost receipt")
+    end
+    local function newSnapshot(v)
+      assert(v.cash==350000 and #v.owned==2 and v.owned[1]=="kanzo" and v.owned[2]=="r63_velaro" and v.daily==2,"next revision cash/ownership/daily not coherent")
+      assert(v.gear.look=="new" and v.gear.nested.tone==3 and v.ammo.pistol.clip==5 and v.ammo.pistol.stock==31,"next gear/ammo not coherent")
+      assert(v.life.mods.kanzo.rim==3 and v.life.auctionReceipts.r64_velaro_notte.lot=="receipt","next nested mods or receipt missing")
+    end
+    local callbacks=0
+    updateHooks[h]=function(d,key,f)
+      -- UpdateAsync yields before the first transform; a normal purchase (cash+owned), daily and gear edits complete.
+      pr.cash=345000 pr.owned.r63_velaro=true pr.daily=2 pr.gear.look="new" pr.gear.nested.tone=2
+      pr.ammo.pistol.clip=5 pr.ammo.pistol.stock=31 pr.life.mods.kanzo.rim=2 pr.rev+=1 H.dirty[fake]=true
+      local first=f(d[key]) callbacks+=1 oldSnapshot(first)
+      -- Backend may rerun the transform. More earnings and in-place nested edits must never mutate its earlier result.
+      pr.cash+=5000 pr.gear.nested.tone=3 pr.life.mods.kanzo.rim=3 pr.rev+=1
+      oldSnapshot(first)
+      local second=f(d[key]) callbacks+=1 oldSnapshot(second)
+      d[key]=second return second
+    end
+    H.saveWallet(fake) updateHooks[h]=nil
+    oldSnapshot(ds:GetAsync(k)) assert(callbacks==2 and H.dirty[fake] and not pr.saving,"new revision lost dirty or save lock stuck")
+    H.saveWallet(fake) newSnapshot(ds:GetAsync(k)) assert(not H.dirty[fake] and not pr.saving,"next coherent revision did not settle")
+    -- Some read paths populate deterministic defaults without revision. Even those must stay dirty if in flight.
+    H.dirty[fake]=true updateHooks[h]=function(d,key,f)
+      local first=f(d[key]) pr.life.defaults={optic="default"} pr.ammo.smg={clip=12,stock=24}
+      assert(first.life.defaults==nil and first.ammo.smg==nil,"late defaults leaked into detached snapshot")
+      d[key]=first return first
+    end
+    H.saveWallet(fake) updateHooks[h]=nil
+    assert(H.dirty[fake] and ds:GetAsync(k).life.defaults==nil,"untracked in-flight defaults lost dirty")
+    H.saveWallet(fake) assert(ds:GetAsync(k).life.defaults.optic=="default" and ds:GetAsync(k).ammo.smg.clip==12 and not H.dirty[fake],"defaults not persisted on next save")
+    -- A failed request and malformed snapshot release the single-writer flag, never clear dirty or overwrite last good data.
+    H.dirty[fake]=true pr.cash+=7 pr.rev+=1 local prior=ds:GetAsync(k)
+    updateHooks[h]=function() error("injected before write") end
+    H.saveWallet(fake) updateHooks[h]=nil
+    assert(ds:GetAsync(k)==prior and H.dirty[fake] and not pr.saving,"failed save lost pending revision")
+    pr.life.cycle=pr.life H.saveWallet(fake) pr.life.cycle=nil
+    assert(ds:GetAsync(k)==prior and H.dirty[fake] and not pr.saving,"cyclic snapshot overwrote wallet or wedged lock")
+    H.saveWallet(fake) assert(ds:GetAsync(k).cash==350007 and not H.dirty[fake],"coherent recovery save failed")
+    -- A foreign lock remains untouched: existing read-only behavior is preserved.
+    local foreign=ds:GetAsync(k) foreign.lock={id="other-server",t=os.time()} H.dirty[fake]=true pr.cash+=100 pr.rev+=1
+    H.saveWallet(fake) assert(pr.readOnly and not pr.saving and ds:GetAsync(k)==foreign and foreign.cash==350007,"foreign lock overwritten")
+    -- Leaving retries the same immutable snapshot, removes the lock only on the accepted write.
+    pr.readOnly=nil foreign.lock={id=game.JobId,t=os.time()} local tries=0
+    updateHooks[h]=function(d,key,f)
+      tries+=1 local next=f(d[key]) assert(next.cash==350107 and next.lock==nil and next.life.auctionReceipts.r64_velaro_notte.lot=="receipt","last save wrong snapshot/lock/receipt")
+      if tries==1 then error("injected first leave attempt") end d[key]=next return next
+    end
+    H.saveWallet(fake,true) updateHooks[h]=nil
+    assert(tries==2 and not pr.saving and not H.dirty[fake] and ds:GetAsync(k).cash==350107 and ds:GetAsync(k).lock==nil,"leave retry did not settle")
+    -- Last-save limitation: after a closing session releases its lock it cannot safely retry a changed live profile.
+    -- Even if a late disconnected callback changes live state during that request, never persist half of that change.
+    ds:GetAsync(k).lock={id=game.JobId,t=os.time()} H.dirty[fake]=true
+    updateHooks[h]=function(d,key,f)
+      pr.cash-=1000 pr.owned.loft=true pr.rev+=1
+      local final=f(d[key]) assert(final.cash==350107 and #final.owned==2 and final.lock==nil,"final save mixed disconnected revision")
+      d[key]=final return final
+    end
+    H.saveWallet(fake,true) updateHooks[h]=nil
+    assert(H.dirty[fake] and not pr.saving and #ds:GetAsync(k).owned==2,"final save silently cleared a changed revision")
+    H.profile[fake]=nil H.dirty[fake]=nil ds:RemoveAsync(k)
+    report("WALLETSNAPSHOT64 PASS: callback retry immutable ownership+cash+gear+ammo+life+receipt; concurrent rev/defaults retained; failed/cyclic/foreign/leave recover")
+  end)
+
+  guard("temporarybuy64",function()
+    local pr=assert(H.profile[me]) local car,home="braunhof","loft"
+    local oldCash,oldRev,oldDirty,oldRead=pr.cash,pr.rev,H.dirty[me],pr.readOnly
+    local oldCar,oldHome,oldFree=pr.owned[car],pr.owned[home],pr.owned.kanzo
+    pr.owned[car]=nil pr.owned[home]=nil pr.owned.kanzo=true pr.cash=500000
+    H.economy.add(me,0,"temporary-test") pr.readOnly=true me:SetAttribute("WalletTemporary",true)
+    local rev=pr.rev local was=H.dirty[me]
+    for _,id in ipairs({car,home}) do
+      assert(H.economy.sure(me,id),"temporary purchase asked for confirmation")
+      assert(H.economy.buy(me,id)=="temporary" and INVOKE("Shop","buy",id)=="temporary","temporary durable purchase bypass")
+      assert(not pr.owned[id] and pr.cash==500000 and pr.rev==rev and H.dirty[me]==was,"rejected sale changed cash/ownership")
+    end
+    assert(H.economy.buy(me,"kanzo")==true and INVOKE("Shop","buy","kanzo")==true,"existing free property inaccessible")
+    assert(H.economy.add(me,100,"temporary-test")==500100 and H.economy.spend(me,75,"temporary-test")==500025,"ordinary temporary gameplay disabled")
+    pr.cash=oldCash pr.owned[car]=oldCar pr.owned[home]=oldHome pr.owned.kanzo=oldFree pr.readOnly=oldRead
+    me:SetAttribute("WalletTemporary",oldRead==true) H.economy.add(me,0,"temporary-test-restore") pr.rev=oldRev H.dirty[me]=oldDirty
+    report("TEMPORARYBUY64 PASS: actual Shop paid car/home refused, no debit/ownership, existing free car and temporary play preserved")
+  end)
+
   guard("auction64",function()
     local A=module("Auction") local E=H.auction local pr=H.profile[me]
     assert(A and E and pr and not pr.readOnly,"auction/wallet unavailable")

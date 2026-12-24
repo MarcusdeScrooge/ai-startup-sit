@@ -693,7 +693,7 @@ command=function(key)
                     ui:message("КУПЛЕНО: "..(spec.title or spec.name).." "..spec.series,3,now)
                     G.refreshOwned()
                 else
-                    ui:message(ok and result=="cash" and "НЕДОСТАТОЧНО ДЕНЕГ" or ok and result=="loading" and "МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ" or "ПОКУПКА НЕ УДАЛАСЬ",3,now)
+                    ui:message(ok and result=="temporary" and "СОХРАНЕНИЕ НЕДОСТУПНО" or ok and result=="cash" and "НЕДОСТАТОЧНО ДЕНЕГ" or ok and result=="loading" and "МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ" or "ПОКУПКА НЕ УДАЛАСЬ",3,now)
                 end
                 return
             end
