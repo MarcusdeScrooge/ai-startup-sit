@@ -1030,5 +1030,21 @@
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
+  },
+  "textures/r63_relic_jacket.png": {
+    "assetId": "75755866402102",
+    "type": "Image"
+  },
+  "textures/r63_relic_jeans.png": {
+    "assetId": "115222596198910",
+    "type": "Image"
+  },
+  "textures/r63_relic_knit.png": {
+    "assetId": "113051248869270",
+    "type": "Image"
+  },
+  "textures/r63_relic_trouser.png": {
+    "assetId": "112163322135628",
+    "type": "Image"
   }
 }
