@@ -1,4 +1,4 @@
-local PART={start=true,guns=true}
+local PART={start=true,benchui=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3859,48 +3859,25 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("guns",function()
-local GN=module("Guns")local S=AR.state local shelf=REAL:GetService("ReplicatedStorage").NYDAssets local pr=H.profile[me]
-local base=Vector3.new(R.origin-640+22,3.2,1460)local ch=onFoot(base)local hrp=ch.HumanoidRootPart
-local bad={}for kind,f in pairs(GN.FIT)do local l=GN.pieces(shelf,kind,{})if not l then bad[#bad+1]=kind.." NO MESHES"else
-local lo,hi=1e9,-1e9 for _,q in ipairs(l)do lo=math.min(lo,q.cf.Z-q.size.Z/2)hi=math.max(hi,q.cf.Z+q.size.Z/2)end
-if math.abs(lo-(GN.INFO[kind].muz[3]))>.25 and kind~="grenade"and kind~="rocket"and kind~="taser"then bad[#bad+1]=string.format("%s front %.2f muzzle %.2f",kind,lo,GN.INFO[kind].muz[3])end
-for slot,ids in pairs(f)do for _,id in ipairs(ids)do local n=0 for _,q in ipairs(GN.pieces(shelf,kind,{[slot]=id}))do if q.id==id then n+=1 end end if n==0 and slot~="met"and slot~="fur"and id~="ext"then bad[#bad+1]=kind.." "..id.." EMPTY"end end end end end
-local a=GN.pieces(shelf,"ak",{muz="pbs",opt="pso",mag="drum",und="vgrip",side="light",met="gold",fur="waln"})local h=GN.hand(shelf,"handR",CFrame.new())local h2=GN.hand(shelf,"handL",CFrame.new())
-report("weapons with a problem",#bad,table.concat(bad,", "),"| dressed AK pieces",#a,"hands",#h,#h2)
-for _,q in ipairs({a[1],h[1]})do report("piece",q.src.Name,q.cf.Position,q.size,q.mat.Name,q.src.TextureID)end
-AR.setMode("mouse")if AR.set.fp==0 then AR.view_()end
-for _,k in ipairs(module("Arms").ORDER)do
-local t=hold_(k)if not t then report("no tool",k)continue end
-look(base+Vector3.new(0,2,200))live_(.4)local V0=AR.vmMuzzle and camera.CFrame:PointToObjectSpace(AR.vmMuzzle)local hipz=V0 street.aiming=true live_(.5)V0=AR.vmMuzzle and camera.CFrame:PointToObjectSpace(AR.vmMuzzle)
-local fov=camera.FieldOfView local mk,gl=t:GetAttribute("Mark"),S.scoped street.shotAt=0 street.fire()frames(2)t:SetAttribute("LoadingUntil",nil)street.reloadAt=0 street.aiming=false AR.reload()live_(.5)t:SetAttribute("LoadingUntil",nil)
-report(string.format("%-9s %-16s fit [%s] parts %d hip %s ads %s fov %.0f scope %s hidden %s",k,t:GetAttribute("Title"),t:GetAttribute("Fit")or "",AR.vm and#AR.vm.r.parts or 0,hipz and string.format("%.2f %.2f %.2f",hipz.X,hipz.Y,hipz.Z)or "-",V0 and string.format("%.2f %.2f %.2f",V0.X,V0.Y,V0.Z)or "-",fov,tostring(gl),tostring(S.hid)))
-end
-AR.view_()frames(2)report("back to third person: hands",AR.vmMuzzle,"hidden",ch.Head.LocalTransparencyModifier)
-player:SetAttribute("Wanted",0)
-for _,q in ipairs({{"pistol",20},{"pistol",90},{"pistol",180},{"pistol",260},{"pistol",400},{"rifle",100},{"rifle",600},{"rifle",1300},{"tigr",1500},{"polar",2500},{"shotgun",20},{"shotgun",120}})do
-local t=hold_(q[1])local w=H.WEAPONS[q[1]]local got,shots=0,0
-local at=base+Vector3.new(0,500,q[2])ch:PivotTo(CFrame.new(base+Vector3.new(0,500,0)))hrp.Anchored=true local d=dummy(at,true)d.HumanoidRootPart.Anchored=true d.Humanoid.MaxHealth=1e6 d.Humanoid.Health=1e6
-for n=1,6 do pr.ammo[q[1]].clip=w.mag t:SetAttribute("LoadingUntil",nil)t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)task.wait(w.rate+.05)local o=hrp.Position+Vector3.new(0,1.45,0)local h0=d.Humanoid.Health armsRemote:FireServer("fire",o,(d.HumanoidRootPart.Position-o).Unit,true,t,nil,nil,true)task.wait(.03)got+=h0-d.Humanoid.Health if h0>d.Humanoid.Health then shots+=1 end end
-report(string.format("%-8s at %4d studs (%3d m): hits %d of 6, damage per hit %.1f of %d",q[1],q[2],q[2]*.28,shots,shots>0 and got/shots or 0,w.damage))d:Destroy()end
-ch:PivotTo(CFrame.new(base))hrp.Anchored=false player:SetAttribute("Wanted",0)live_(.3)
-local function kinds()local n=0 for _,a in ipairs(flow.cars)do if a.guns and a.guns.burnt then n+=1 end end return n end
-local target for _=1,200 do frames(2,1/30)for _,a in ipairs(flow.cars)do if a.obj and not a.wreck then local d=(a.obj:GetPivot().Position-hrp.Position)if d.Magnitude>30 and d.Magnitude<130 then local r=RaycastParams.new()r.FilterDescendantsInstances={ch,ny,a.obj}if not workspace:Raycast(hrp.Position+Vector3.new(0,1.5,0),d-Vector3.new(0,0,0),r)then target=a break end end end end if target then break end end
-if target then
-local t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)target.velocity=0 target.cruise=0 target.goal=0 target.desired=target.lane
-live_(1.4)local n0=kinds()look(target.obj:GetPivot().Position+Vector3.new(0,2,0))street.shotAt=0 report("rocket fired",street.fire(),"distance",math.floor((target.obj:GetPivot().Position-hrp.Position).Magnitude))
-local t0=os.clock()local first repeat live_(.05)if kinds()>n0 and not first then first=os.clock()-t0 end until os.clock()-t0>2.5
-local tilt=target.obj:GetPivot().UpVector.Y report("street cars blown up",kinds()-n0,first and string.format("after %.2f s",first)or "NEVER","target burnt",target.guns and target.guns.burnt,"rockets left in the air",next(AR.air)~=nil,"stars",player:GetAttribute("Wanted"),"lies with tilt",string.format("%.2f",tilt))
-else report("NO TARGET CAR")end
-player:SetAttribute("Wanted",0)ch.Humanoid.Health=100
-local P_=module("Peds")local ped for q=0,40 do frames(2,1/30)for _,m in ipairs(P_.near(hrp.Position,150))do ped=m break end if ped then break end end
-if ped then local at=ped.PrimaryPart.Position local n=#P_.near(at,16)AR.landed(me.UserId,at-Vector3.new(0,2,0),20,9001,"rocket")frames(3)report("people near the blast",n,"still standing",#P_.near(at,16))else report("no pedestrian near")end
-local t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("LoadingUntil",nil)player:SetAttribute("CarHealth",100)local hits={}local con=armsRemote.OnClientEvent:Connect(function(op,u,at)if op=="blast"then hits[#hits+1]=at end end)
-armsRemote:FireServer("fire",hrp.Position+Vector3.new(0,1.4,0),Vector3.new(0,1,.2).Unit,true,t)task.wait(.1)local id=0 for q in pairs(AR.air)do id=math.max(id,q)end armsRemote:FireServer("boom",id,hrp.Position+Vector3.new(80,0,0))task.wait(.1)report("report away from the flight accepted",#hits>0)
-live_(1.5)player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 ch:PivotTo(CFrame.new(v.x+45,4,v.z))live_(.3)t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)look(Vector3.new(v.x,v.y+2,v.z))street.shotAt=0 report("at the own parked car",street.fire())live_(1.2)report("car health",player:GetAttribute("CarHealth"),"boom thrown",G.boom.tossed[1])live_(2)report("afterwards: NoCar",player:GetAttribute("NoCar"),"health",player:GetAttribute("CarHealth"),"own health",math.floor(ch.Humanoid.Health))
-player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(10)task.wait(.2)report("driving again",street.on==false)
-local B=G.boom player:SetAttribute("OnFoot",false)local t1=os.clock()for q=1,20 do B.fire(Vector3.new(v.x+20,1,v.z),14,{car=true})end local c1=(os.clock()-t1)/20 t1=os.clock()for q=1,200 do B.tick(1/60)end report(string.format("one explosion %.2f ms, a frame with 20 of them %.3f ms",c1*1000,(os.clock()-t1)/200*1000))
-local g1=workspace:Raycast(Vector3.new(v.x,6,v.z),Vector3.new(0,-20,0))report("ground under the scorch",g1 and g1.Instance:GetFullName(),g1 and g1.Position.Y)
+guard("benchui",function()
+local shot,pics=shooter()local pr=H.profile[me]pr.cash=48200 player:SetAttribute("Cash",48200)
+for _,k in ipairs({"rifle","ak","smg","rocket"})do pr.owned[k]=true end
+local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))player:SetAttribute("InStore",true)ch:PivotTo(CFrame.new(-10287,44,1159.8))ch.HumanoidRootPart.Anchored=true frames(3)
+G.openCatalog()frames(2)local B=G.bench report("bench open",B.on,"items",B.on and#B.state().data.items,"menu",street.menu)
+if not B.on then return end
+local idx={}for i,a in ipairs(B.state().data.items)do if a.kind then idx[a.kind]=i end end
+for k,i in pairs(idx)do B.pick(i)B.frame(1/30)end
+local n=0 local t0=os.clock()for _,k in ipairs({"pistol","rifle","ak","smg"})do B.go(1)B.pick(idx[k])for s,l in pairs(module("Guns").FIT[k])do for _,id in ipairs(l)do B.choose(s,id)B.frame(1/60)n+=1 end end end report("options looked at",n,string.format("%.1f ms each",(os.clock()-t0)/n*1000))
+B.go(1)B.pick(idx.rifle)local c0=pr.cash B.ask("fit_rifle_muz_silA")report("bought: paid",c0-pr.cash,"fit",B.state().item.fit)task.wait(.2)B.ask("fit_rifle_opt_holo")task.wait(.2)B.ask("fit_rifle_mag_drum")task.wait(.2)local r=pr.ammo.rifle report("three parts",B.state().item.fit,"paid",c0-pr.cash,"magazine",B.state().item.mag)
+task.wait(.2)c0=pr.cash B.ask("fit_rifle_muz_none")task.wait(.2)B.ask("fit_rifle_muz_silA")report("off and on again: paid",c0-pr.cash,B.state().item.fit)task.wait(.2)B.ask("fit_ak_muz_silP")report("a part that does not fit",B.state().item.fit)task.wait(.2)B.ask("fit_belt_muz_dtk")report("weapon not owned: paid",c0-pr.cash)
+local function where(name)for q=1,90 do B.frame(1/30)end local cam=camera.CFrame local h=math.tan(math.rad(camera.FieldOfView/2))local x0,x1,y0,y1=9,-9,9,-9
+for i,p in ipairs(B.state().rig.parts)do for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do local q=cam:PointToObjectSpace(p.CFrame*(p.Size/2*Vector3.new(sx,sy,sz)))local x,y=q.X/-q.Z/h/(VIEW.X/VIEW.Y),q.Y/-q.Z/h x0=math.min(x0,x)x1=math.max(x1,x)y0=math.min(y0,y)y1=math.max(y1,y)end end end end
+report(string.format("%s on the screen: x %.0f..%.0f of %d, y %.0f..%.0f of %d",name,(x0+1)/2*VIEW.X,(x1+1)/2*VIEW.X,VIEW.X,(1-y1)/2*VIEW.Y,(1-y0)/2*VIEW.Y,VIEW.Y))end
+for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]frames(2)
+for _,k in ipairs({"pistol","rifle","polar","rocket","grenade"})do B.go(1)B.pick(idx[k])where(vw[1].." "..k)end B.pick(idx.rifle)B.go(2)B.choose("muz","dtk")where(vw[1].." rifle muzzle")B.choose("mag","drum")where(vw[1].." rifle magazine")
+B.go(1)B.pick(idx.rifle)shot(vw[1].."_1list")B.go(2)shot(vw[1].."_2sections")B.choose("muz","pbs")B.choose("muz","dtk")shot(vw[1].."_3muzzle")B.choose("met","gold")shot(vw[1].."_4metal")B.go(1)B.pick(idx.belt)shot(vw[1].."_5buy")end
+B.close()report("closed: menu",street.menu,"camera",camera.CameraType.Name)VIEW=Vector2.new(844,390)player:SetAttribute("InStore",false)ch.HumanoidRootPart.Anchored=false player:SetAttribute("OnFoot",false)frames(3)
+_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
