@@ -253,10 +253,10 @@ function UI.create(G,player,input,R,palette,action)
         local list=base("ScrollingFrame",creditPanel,24,62,w-48,h-80,dark,1)
         list.ZIndex=61 list.ScrollBarThickness=5 list.AutomaticCanvasSize=Enum.AutomaticSize.Y list.CanvasSize=UDim2.new()
         local body=label(list,0,0,w-60,20,table.concat({
-            "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
+            "Модели взяты из открытых источников по лицензиям Creative Commons Attribution 4.0 (CC BY 4.0) и CC0 и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk  •  jkazulyblanco  •  vicent091036",
             "",
             "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
             "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4",
@@ -266,6 +266,9 @@ function UI.create(G,player,input,R,palette,action)
             "",
             "СНАРЯЖЕНИЕ",
             "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129",
+            "",
+            "ОДЕЖДА И ЧАСЫ",
+            "Víctor Hernández (CC BY 4.0) и ambientCG (CC0). Детали оптимизированы для игры; отдельная лицензия брендов не заявлена.",
             "",
             "ЗВУКИ",
             "BigSoundBank (CC0), библиотека звуков Roblox",
@@ -318,6 +321,29 @@ function UI.create(G,player,input,R,palette,action)
         hint.Visible=not touch and not vert
         left.Position=U(33,H-155)
         pedals.Position=U(W-302,H-254)
+    end
+    function ui:cameraAvailable()
+        return gui.Enabled and hud.Visible and not garage.Visible and not overlay.Visible and not creditPanel
+    end
+    function ui:cameraFree(pos)
+        if not self:cameraAvailable() then return false end
+        -- Scaled HUD hit boxes also protect controls during the first layout and in the test player.
+        local x,y=pos.X/self.scale,pos.Y/self.scale
+        local function inside(f,parent,h)
+            if not f.Visible or parent and not parent.Visible then return false end
+            local px=f.Position.X.Offset+(parent and parent.Position.X.Offset or 0)
+            local py=f.Position.Y.Offset+(parent and parent.Position.Y.Offset or 0)
+            return x>=px and x<px+f.Size.X.Offset and y>=py and y<py+(h or f.Size.Y.Offset)
+        end
+        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(map) or inside(bench,head) then return false end
+        -- Includes buttons belonging to the other HUD modules (phone, exit, prompts, etc.).
+        local ok,hits=pcall(function() return gui.Parent:GetGuiObjectsAtPosition(pos.X,pos.Y) end)
+        if ok and type(hits)=="table" then
+            for _,g in ipairs(hits) do
+                if g:IsA("GuiButton") or g:IsA("TextBox") or g:IsA("ScrollingFrame") or g.Active then return false end
+            end
+        end
+        return true
     end
     local samples,elapsed,slowest=0,0,0
     function ui:sample(dt,skin)

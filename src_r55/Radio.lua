@@ -203,6 +203,7 @@ function Radio.client(c)
         else rows(0,M.fav,"Отметьте трек звёздочкой, и он останется здесь насовсем.") end
         info()
     end
+    function M.isOpen() return panel~=nil end
     function M.close() if panel then panel:Destroy() panel,body=nil,nil end end
     function M.toggle()
         if panel then M.close() return end

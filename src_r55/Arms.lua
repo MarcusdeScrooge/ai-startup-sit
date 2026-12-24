@@ -812,7 +812,7 @@ end) end
 local vm
 local GRIP=CFrame.fromMatrix(V3(),V3(0,1,0),V3(0,0,-1),V3(-1,0,0))
 local function shelfOf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
-function A.noHands() if vm then Guns.drop(vm.r) vm=nil A.vmMuzzle=nil end end
+function A.noHands() if vm then if vm.watchModel then vm.watchModel:Destroy() end Guns.drop(vm.r) vm=nil A.vmMuzzle=nil end end
 local function build1(t)
     A.noHands()
     local kind=t:GetAttribute("Kind") local on=Guns.unpack(kind,t:GetAttribute("Fit")) local shelf_=shelfOf()
@@ -835,6 +835,20 @@ local function build1(t)
         elseif fore then at=CF(fore+V3(0,-.02,0))*CA(0,.75,0)*CA(0,0,.4)*GRIP end
         v.left=at or CF(-.03,-.13,.02)*CA(.28,.25,0)
         Guns.hand(shelf_,"handL",v.left,at and 1 or .98,list)
+        -- Wristwear follows the already-rendered avatar cuff, as a purely cosmetic model.
+        for _,q in ipairs(list) do
+            if q.group=="HL" and q.src.Name:find("cuff",1,true) then
+                -- Choose the fixed outer side of this cosmetic cuff, towards the player's eyes;
+                -- the watch is not billboarded, so it travels rigidly with the hand after fitting.
+                local axis=v.left.ZVector
+                local outward=V3(0,.8,1)-axis*axis:Dot(V3(0,.8,1))
+                if outward.Magnitude<.05 then outward=V3(1,0,0)-axis*axis.X end
+                local normal=outward.Unit
+                v.watchCF=CFrame.fromMatrix(q.cf.Position,axis:Cross(-normal).Unit,axis,-normal)
+                v.wristSize=.224*(at and 1 or .98)
+                break
+            end
+        end
         local mb=info.magbox v.mag=mb and V3(0,mb[2]+.1,(mb[3]+mb[6])/2) or info.mag and V3(info.mag[1],info.mag[2],info.mag[3]) or V3(0,-.1,-.5)
     end
     v.r=Guns.spawn(list,bag) vm=v
@@ -894,6 +908,18 @@ function A.hands(t,view,dt)
     if kind=="grenade" and magOf(t)<=0 then pos+=V3(0,-1.4,0) end
     local base_=view*CF(pos)*rot
     Guns.put(v.r,base_,by)
+    if v.watchCF then
+        local id=player:GetAttribute("BoutiqueWatch") or ""
+        if v.watchID~=id or not v.watchModel and id~="" and now>(v.watchRetry or 0) then
+            if v.watchModel then v.watchModel:Destroy() v.watchModel=nil end
+            v.watchID=id v.watchRetry=now+1
+            if id~="" then
+                local Boutique=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Boutique"))
+                v.watchModel=Boutique.watch(bag,id,CF(0,-500,0),v.wristSize,v.wristSize)
+            end
+        end
+        if v.watchModel then v.watchModel:PivotTo(base_*(by and by.HL or CF())*v.watchCF) end
+    end
     A.vm=v v.base=base_
     A.vmMuzzle=(base_*CF(v.muz)).Position
 end

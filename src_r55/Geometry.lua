@@ -439,7 +439,8 @@ local function textured(p,e)
     -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
     if TEXSHEEN[e.cat]==nil or not p:IsA("MeshPart") then return end
     local ok,tid=pcall(function() return p.TextureID end)
-    if not ok or tid==nil or tid=="" then return end
+    local sourceAppearance=e.sourceAtlas and p:FindFirstChildOfClass("SurfaceAppearance")
+    if (not ok or tid==nil or tid=="") and not sourceAppearance then return end
     -- chrome trim and rims stay metal (Future lighting reflects the sky in them), the rest is satin plastic
     p.Color=Color3.new(1,1,1) p.MaterialVariant=""
     p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
@@ -447,7 +448,9 @@ local function textured(p,e)
 end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
-    for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
+    for _,d in ipairs(p:GetChildren()) do
+        if d:IsA("SurfaceAppearance") and not (e.sourceAtlas and TEXSHEEN[e.cat]~=nil) then d:Destroy() end
+    end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
         if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.21 end
@@ -1160,6 +1163,9 @@ function G.kitWheel(kit,s,side,z)
     return m
 end
 G.V3={
+ -- R63: source-measured dimensions and pivots, not rescaled substitute bodies.
+ r63_sirocco_v3={grid={x={-4.0175,-2.0088,0,2.0088,4.0175},y={0,1.4289,2.8577,4.2866},z={-8.5538,-7.095,-5.6361,-4.1772,-2.7183,-1.2594,0.1995,1.6584,3.1173,4.5762,6.0351,7.494}},doors={L={x=-3.2771,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776},R={x=3.2894,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776}},dims={front=-8.5038,rear=7.444,width=7.935,height=4.2366,axle=4.6688,rad=1.2599,track=2.9102},lamps={h={2.2728,2.0853,-6.672},t={2.2967,2.8672,6.515}},steer={c={-1.3307,2.7007,-2.0151},n={-0.0026,0.4216,0.9068},r=0.7549},exhaust={{-2.7,1.32,7.15},{-2.3,1.32,7.15},{2.3,1.32,7.15},{2.7,1.32,7.15}},sourceAtlas=true},
+ r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true},
  maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
  hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
  sonder_v3={grid={x={-3.780,-1.885,0.009,1.904,3.798},y={0.000,1.783,3.566,5.350},z={-8.894,-7.194,-5.494,-3.795,-2.095,-0.395,1.304,3.004,4.704,6.403,8.103,9.803}},doors={L={x=-3.234,z=-3.805,z1=0.752,y0=0.703,y1=4.929},R={x=3.252,z=-3.805,z1=0.752,y0=0.703,y1=4.929}},exhaust={{-1.154,1.103,9.45},{1.154,1.103,9.45}},dims={front=-8.85,rear=9.75,width=7.47,height=5.3,axle=5.468,rad=1.279,track=2.748},lamps={h={2.57,2.54,-7.92},t={2.54,2.92,9.26}},steer={c={-1.347,3.12,-1.366},n={0.0022,0.2398,0.9708},r=0.636}},
@@ -1252,16 +1258,18 @@ function G.kit3(name)
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end
     end
-    if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
+    if not ref or ref.Size.X<=0 then if not meta.sourceAtlas then KITS[name]=false end return nil end
     local k=.2/ref.Size.X
     local inv=ref.CFrame:Inverse()
     local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
+    local meshes=0
     for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("MeshPart") then meshes+=1 end
         if p:IsA("MeshPart") and p~=ref then
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind, sourceAtlas=meta.sourceAtlas}
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -1274,7 +1282,10 @@ function G.kit3(name)
             end
         end
     end
-    if #kit.body<4 or #kit.wheels.FR==0 then KITS[name]=false return nil end
+    local expected=meta.sourceAtlas and m:GetAttribute("MeshParts")
+    if #kit.body<4 or #kit.wheels.FR==0 or meta.sourceAtlas and (#kit.wheels.FL==0 or #kit.wheels.RR==0 or #kit.wheels.RL==0 or type(expected)=="number" and meshes<expected) then
+        if not meta.sourceAtlas then KITS[name]=false end return nil
+    end
     -- A resized skinned mesh would not line up with its bones: keep such a body rigid instead.
     kit.rigid=false
     kit.badScale=math.abs(k-1)>.03

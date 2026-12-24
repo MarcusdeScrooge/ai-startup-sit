@@ -581,6 +581,170 @@ do
     local tyre for _,q in ipairs(m:GetChildren()) do if q.Name:find("WFLT") then tyre=q end end local a,b=1e9,-1e9 for i=1,60 do local y,p1,r1,up=Works.pose(1,i/30,1) G.wheelGround(m,at*CFrame.new(0,up,0)) m:PivotTo(at*CFrame.new(0,y,0)*CFrame.Angles(p1,0,r1)) G.rollWheels(v.x,v.z,1/30) a=math.min(a,tyre.Position.Y) b=math.max(b,tyre.Position.Y) if i%20==0 then task.wait() end end
     report("other player's car: forged",n,string.format("tyre moves %.2f",b-a)) m:Destroy()
   end)
+  guard("legacykit63",function()
+    wait_(2)
+    local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") assert(assets,"asset shelf missing")
+    local source=assets:FindFirstChild("civic_v3") assert(source,"real old car source unavailable")
+    local reference,mesh
+    for _,p in ipairs(source:GetDescendants()) do
+      if p:IsA("BasePart") and p.Name:find("REF",1,true) then reference=p
+      elseif p:IsA("MeshPart") then mesh=p end
+    end
+    assert(reference and mesh,"old asset reference or mesh unavailable")
+    -- Test fixture exercises only the legacy parser/cache; it cannot enter the catalogue or become a car.
+    local name="__test_legacy_readiness" local model=Instance.new("Model") model.Name=name model.Parent=assets
+    local ok,e=pcall(function()
+      assert(G.kit(name)==nil and G.kits[name]==false,"legacy missing-ref cache failed")
+      G.kits[name]=nil local ref=reference:Clone() ref.Name="REF" ref.Parent=model
+      assert(G.kit(name)==nil and G.kits[name]==false,"legacy short-body cache failed")
+      G.kits[name]=nil
+      for i=1,4 do local q=mesh:Clone() q.Name=string.format("SP%02d_aaaaaa",i) q.Parent=model end
+      local wheel=mesh:Clone() wheel.Name="WFRM_aaaaaa" wheel.Parent=model
+      local k=G.kit(name) assert(k and #k.body==4 and #k.wheels.FR==1 and G.kit(name)==k,"legacy valid parser/cache failed")
+    end)
+    model:Destroy() G.kits[name]=nil assert(ok,e)
+    -- Real imported R63 model: a temporarily incomplete REF must not poison the v3 cache.
+    for _,m in ipairs(Motors) do if m.sourceCabin then
+      local n=m.asset.."_v3" local kit=assets:FindFirstChild(n)
+      if kit then
+        local ref
+        for _,p in ipairs(kit:GetDescendants()) do if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end end
+        assert(ref,"source REF absent")
+        local parent=ref.Parent local old=G.kits[n] G.kits[n]=nil ref.Parent=nil
+        local pass,err=pcall(function() assert(G.kit3(n)==nil and G.kits[n]==nil,"incomplete source poisoned cache") end)
+        ref.Parent=parent G.kits[n]=old
+        assert(pass,err) assert(G.kit3(n),"restored real source kit failed")
+      end
+    end end
+    report("legacykit63","old invalid/valid cache paths and actual source retry OK")
+  end)
+
+  guard("source63",function()
+    wait_(2)
+    local pr=H.profile[me] assert(pr,"wallet unavailable")
+    local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") assert(assets,"asset shelf missing")
+    local count=0
+    for i,m in ipairs(Motors) do if m.sourceCabin then
+      count+=1
+      local asset=assets:FindFirstChild(m.asset.."_v3")
+      local readyBefore=Motors.sourceReady(m) local previousIndex,previousRig,previousSpec=index,rig,spec
+      local before,owned=pr.cash,pr.owned[m.id] pr.cash=math.max(pr.cash,m.price+1000) local testCash=pr.cash
+      pr.owned[m.id]=nil
+      if asset then asset.Parent=nil end
+      local ok,e=pcall(function()
+        assert(not Motors.sourceReady(m),"missing model still marked ready")
+        assert(INVOKE("Shop","buy",m.id)=="loading" and pr.cash==testCash and not pr.owned[m.id],"money spent on unavailable source model")
+        index=i assert(spawn()==false and rig==previousRig and spec==previousSpec,"procedural fallback rendered for source model")
+      end)
+      if asset then asset.Parent=assets end
+      index=previousIndex pr.cash=before pr.owned[m.id]=owned
+      assert(ok,e)
+      assert(Motors.sourceReady(m)==readyBefore,"readiness failed to recover after source restored")
+      report(m.id,"unavailable source sale and fallback blocked")
+    end end
+    assert(count==2,"two approved source models must remain in catalogue")
+  end)
+
+  guard("works63",function()
+    VIEW=Vector2.new(844,390) wait_(2) local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.3) end
+    local W,Works=G.works,module("Works") local pr=H.profile[me] local ids={"hai","maywald"}
+    local imported={}
+    for _,m in ipairs(Motors) do if not m.hidden and m.workshop then ids[#ids+1]=m.id imported[m.id]=true end end
+    assert(#ids==4 and imported.r63_sirocco and imported.r63_velaro,"two approved source models must be present")
+    for _,id in ipairs(ids) do pr.owned[id]=true end
+    pr.cash=500000 player:SetAttribute("Cash",pr.cash) player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode(ids))
+    local raw=player:GetAttribute("Mods") G.estateNet:FireServer("mod","hai","upholstery",4) wait_(.4) assert(pr.cash==500000 and player:GetAttribute("Mods")==raw,"outside studio sale")
+    local go=press("паркинг") or press("Паркинг") if go then go() end wait_(2)
+    G.estateNet:FireServer("tune","hai") wait_(1.5) assert(spec.id=="hai" and player:GetAttribute("WorkshopCar")=="hai","wrong workshop car")
+    command("works") frames(2) assert(W.open and Works.fits(spec,"upholstery") and Works.fits(spec,"cabintrim"),"legacy cabin is missing")
+    local T=W.test
+    local function swatches()
+      local found={}
+      if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static) do if p.Name:match("^C_leather_") or p.Name:match("^C_soft_") or p.Name:match("^C_fabric_") then found[p.Name]={color=p.Color,tex=p.TextureID,mat=p.Material} end end end
+      return found
+    end
+    T.slot("upholstery") frames(8) local initial=swatches() assert(next(initial),"actual detailed cabin unavailable") local c0=pr.cash
+    T.pick(4) frames(8) local changed=swatches() local n=0
+    for k,b in pairs(initial) do local a=changed[k] assert(a and a.tex==b.tex and a.mat==b.mat,"lost source texture or material") if a.color~=b.color then n+=1 end end
+    assert(n>0 and pr.cash==c0 and player:GetAttribute("Mods")==raw and G.workshopCabin,"preview not local or visible")
+    report("legacy interior tinted parts",n)
+    T.buy() wait_(1) local price=Works.price(spec,"upholstery",4) assert(pr.cash==c0-price and W.mine("hai").upholstery==4,"incorrect purchase")
+    local balance=pr.cash
+    G.estateNet:FireServer("tune","maywald")
+    G.estateNet:FireServer("mod","maywald","upholstery",3) G.estateNet:FireServer("mod","hai","upholstery",99) G.estateNet:FireServer("mod","hai","upholstery",2.5) wait_(.8)
+    assert(pr.cash==balance and not W.mine("maywald") and player:GetAttribute("WorkshopCar")=="hai","invalid or wrong-car purchase / tune")
+    pr.readOnly=true player:SetAttribute("WalletTemporary",true) T.pick(2) assert(T.request()==false,"readonly UI allowed a transaction") T.buy() wait_(.6)
+    assert(pr.cash==balance and W.mine("hai").upholstery==4,"readonly workshop changed save")
+    pr.readOnly=nil player:SetAttribute("WalletTemporary",false)
+    T.pick(1) T.buy() wait_(.6) T.pick(4) T.buy() wait_(.6) assert(pr.cash==balance and W.mine("hai").upholstery==4,"reinstall paid item")
+    T.pick(3) frames(4) W.close() frames(5) assert(not G.workshopCabin and G.mods.upholstery==4,"unpaid preview leaked on close")
+    command("works") frames(3) T.slot("cabintrim") pr.cash=10 player:SetAttribute("Cash",10) T.pick(3) assert(T.request()==false,"short wallet UI sent a purchase") T.buy() wait_(.7) assert(pr.cash==10 and not W.mine("hai").cabintrim,"overdraw")
+    local shot,pics=shooter()
+    for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}}) do VIEW=vw[2] frames(3) T.slot("upholstery") T.pick(4) frames(4) shot(vw[1].."_interior") T.slot("trim") T.pick(5) frames(6) shot(vw[1].."_aero") end
+    W.close() H.dirty[me]=true H.saveWallet(me) local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    assert(d.life.mods.hai.on.upholstery==4 and d.life.mods.hai.own["upholstery:4"],"not saved")
+    command("park") wait_(1.3)
+    -- Exercise the real preview path on both imported rigs, never inject synthetic categories or call dress on test clones.
+    local modes={{"upholstery",4},{"cabintrim",3},{"rims",4},{"cal",4},{"trim",4},{"hood",2},{"boot",2}}
+    local roleFor={upholstery="upholstery",cabintrim="cabintrim",rims="rim",cal="caliper",trim="aerotrim"}
+    local function snapshot(slot)
+      local found={}
+      local function remember(p)
+        local a=p:FindFirstChildOfClass("SurfaceAppearance")
+        local maps={}
+        if a then for _,key in ipairs({"ColorMap","NormalMap","MetalnessMap","RoughnessMap"}) do
+          local ok,value=pcall(function() return a[key] end) if ok then maps[key]=value end
+        end end
+        found[p.Name]={color=p.Color,tex=p.TextureID,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,
+          sa=a~=nil,tint=a and a.Color or nil,maps=maps}
+      end
+      for _,k in ipairs(rig.skin.parts or {}) do
+        if slot=="hood" and k.e.panel=="HD" and k.e.cat=="P" or slot=="boot" and k.e.panel=="TK" and k.e.cat=="P"
+          or roleFor[slot] and k.part.Name:match("_"..roleFor[slot].."$") then remember(k.part) end
+      end
+      if slot=="rims" then for _,w in ipairs(rig.wheels or {}) do for _,q in ipairs(w.model:GetDescendants()) do
+        if q:IsA("MeshPart") and q.Name:match("_rim$") then remember(q) end
+      end end end
+      return found
+    end
+    pr.cash=500000 player:SetAttribute("Cash",pr.cash)
+    for _,id in ipairs(ids) do
+      if imported[id] then
+        G.estateNet:FireServer("tune",id) wait_(1.5)
+        assert(rig.kit and rig.kit.name==id.."_v3" and spec.id==id,"missing imported source kit "..id) command("works") frames(3)
+        assert(W.open and player:GetAttribute("WorkshopCar")==id,"new workshop unavailable "..id)
+        for _,q in ipairs(modes) do
+          local slot,opt=q[1],q[2] assert(Works.fits(spec,slot),"advertised upgrade missing "..id.." "..slot)
+          T.slot(slot) T.pick(1) frames(5) local before=snapshot(slot) assert(next(before),"no real part "..id.." "..slot) local balance=pr.cash
+          T.pick(opt) frames(5) local after=snapshot(slot) local n=0
+          for name,b in pairs(before) do
+            local a=after[name] assert(a,"real geometry disappeared "..name)
+            if slot~="hood" and slot~="boot" then
+              assert(a.tex==b.tex and a.sa==b.sa,"source atlas disappeared "..name)
+              for key,value in pairs(b.maps) do assert(a.maps[key]==value,"source map lost "..name.." "..key) end
+              if slot=="upholstery" or slot=="cabintrim" then assert(a.material==b.material,"source upholstery material changed "..name) end
+            end
+            if a.color~=b.color or a.tint~=b.tint or a.variant~=b.variant or a.reflect~=b.reflect then n+=1 end
+          end
+          assert(n>0 and pr.cash==balance,"real upgrade preview did not change / spent cash "..id.." "..slot)
+          report(id,slot,"actual rendered source roles changed",n)
+          if slot=="upholstery" then
+            T.buy() wait_(.7)
+            assert(W.mine(id).upholstery==opt and pr.cash==balance-Works.price(spec,slot,opt),"new vehicle real purchase failed "..id)
+            local bought=snapshot(slot)
+            for name,a in pairs(after) do local b=bought[name] assert(b and a.color==b.color and a.tint==b.tint,"purchase did not keep preview "..name) end
+            shot(id.."_interior")
+          elseif slot=="trim" then shot(id.."_aero") end
+        end
+        W.close() command("park") wait_(1.4)
+      end
+    end
+    H.dirty[me]=true H.saveWallet(me)
+    local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    assert(saved.life.mods.r63_sirocco.on.upholstery==4 and saved.life.mods.r63_velaro.on.upholstery==4,"new vehicle upgrades not persisted")
+    _G.DUMP=table.concat(pics,"\n") report("R63 garage checks",#pics,"pictures")
+  end)
+
   guard("worksui",function()
     wait_(2) local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.5) end local shot,pics=shooter() local pr=H.profile[me] pr.cash=93000 pr.owned.hai=true pr.owned.maywald=true player:SetAttribute("Cash",93000) player:SetAttribute("Owned",'["kanzo","hai","maywald"]')
     local go=press("паркинг") or press("Паркинг") if go then go() end wait_(2) G.estateNet:FireServer("tune","hai") wait_(1.6)
@@ -606,7 +770,7 @@ do
     end end
     _G.DUMP=table.concat(pics,"\n") report("pictures",#pics,#_G.DUMP)
   end)
-  if not PART or not (PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui) then -- the other tests start in a car in the street
+  if not PART or not (PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63) then -- the other tests start in a car in the street
     wait_(1) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false) player:SetAttribute("NoCar",false) player:SetAttribute("OnFoot",false) G.limbo=false wait_(.3) launch(false) frames(3)
   end
   guard("garage",function()
@@ -620,6 +784,117 @@ do
   guard("start",function() launch(false) frames(30) report("in the city at",math.floor(v.x-R.origin),math.floor(v.z)) end)
   report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000)) worst,total,count=0,0,0
   guard("cameras",function() for i=1,6 do command("view") frames(8) end command("inspect") frames(8) command("inspect") frames(4) cameraMode=1 setMode() end)
+  guard("orbitcamera",function()
+    local oldView=VIEW
+    local oldTraffic=flow.enabled flow.enabled=false
+    local T,K=Enum.UserInputType,Enum.KeyCode
+    local function pointer(typ,x,y,key) return {UserInputType=typ,KeyCode=key or K.Unknown,Position=Vector3.new(x,y,0)} end
+    local function update(n)
+      local cf=C(v.x,v.y,v.z)*A(0,-v.yaw,0)
+      for i=1,n do view(1/30,cf,cf) end
+      return camera.CFrame
+    end
+    local function az(cf) local d=cf.Position-Vector3.new(v.x,v.y,v.z) return math.atan2(d.X,d.Z) end
+    local function angle(a,b) return math.abs(D.turn(a-b)) end
+    local function reset(mode) cameraMode=mode setMode() motion.sweepAt=nil update(3) end
+    place({x=R.origin-640+13,y=0,z=1300,yaw=0}) v.speed=0 v.travel=0 v.grade=0
+    for n,size in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}) do
+      VIEW=size ui:layout(size.X,size.Y)
+      reset(n==2 and 2 or 1)
+      local x,y=size.X*.5,size.Y*.52
+      local h=math.min(size.X,size.Y)
+      local free=Vector3.new(x,y,0)
+      assert(canOrbit() and ui:cameraFree(free),"no free screen at "..tostring(size))
+      local base=update(1)
+      -- Steering and pedals stay independently touchable: no orbit from a pedal,
+      -- and no second-finger hijack while the first finger is looking around.
+      local px,py=(ui.width-302+170)*ui.scale,(ui.height-254+120)*ui.scale
+      assert(not ui:cameraFree(Vector3.new(px,py,0)),"pedal hit box")
+      local pedal=pointer(T.Touch,px,py)
+      Input.InputBegan:Fire(pedal,false) pedal.Position+=Vector3.new(75,-40,0) Input.InputChanged:Fire(pedal,false) Input.InputEnded:Fire(pedal)
+      assert(motion.orbit.goalYaw==0 and angle(az(update(8)),az(base))<.03,"pedal rotated camera")
+      local finger=pointer(T.Touch,x,y)
+      Input.InputBegan:Fire(finger,false)
+      local other=pointer(T.Touch,px,py) Input.InputBegan:Fire(other,false)
+      other.Position+=Vector3.new(-140,-65,0) Input.InputChanged:Fire(other,false) Input.InputEnded:Fire(other)
+      assert(motion.orbit.drag==finger and motion.orbit.goalYaw==0,"another finger stole camera")
+      finger.Position+=Vector3.new(h*.48,h*.12,0) Input.InputChanged:Fire(finger,true)
+      local side=update(28)
+      assert(angle(az(side),az(base))>.8 and motion.orbit.pitch>.1,"touch orbit/pitch missing")
+      local carAt=Vector3.new(v.x,v.y+2.1,v.z)
+      assert(side.LookVector:Dot((carAt-side.Position).Unit)>.92,"camera not looking at car")
+      Input.InputEnded:Fire(finger)
+      assert(not motion.orbit.drag and angle(az(update(90)),az(side))<.06,"parked angle not retained")
+      reset(1)
+      local click=pointer(T.MouseButton2,x,y)
+      Input.InputBegan:Fire(click,false) Input.InputChanged:Fire(pointer(T.MouseMovement,x-h*.37,y),false)
+      Input.InputEnded:Fire(click)
+      assert(angle(az(update(28)),az(base))>.65,"mouse orbit missing")
+      reset(1)
+      local right=pointer(T.Gamepad1,.9,.42,K.Thumbstick2) Input.InputChanged:Fire(right,false)
+      update(25) right.Position=Vector3.zero Input.InputChanged:Fire(right,false)
+      assert(motion.orbit.yaw>.75 and motion.orbit.pitch>.05,"right stick orbit missing")
+      v.speed=26 update(150) v.speed=0
+      assert(math.abs(motion.orbit.yaw)<.03 and motion.orbit.w<.04,"chase did not return smoothly")
+      reset(1)
+      local touch=pointer(T.Touch,x,y) Input.InputBegan:Fire(touch,false) touch.Position+=Vector3.new(h*.5,0,0) Input.InputChanged:Fire(touch,false) Input.InputEnded:Fire(touch)
+      update(25)
+      local wall={}
+      assert(R.space.add(C(v.x+8,v.y+5,v.z),Vector3.new(1,10,70),Enum.Material.Concrete,nil,wall),"wall setup")
+      local raw=motion.chase(1/30,v,spec,false)
+      local actual=update(2).Position
+      R.space.clear(wall)
+      assert(raw.X>v.x+10 and actual.X<v.x+8,"manual orbit crossed wall: "..tostring(actual))
+      Input.WindowFocusReleased:Fire()
+      assert(motion.orbit.drag==nil and motion.orbit.sx==0 and motion.orbit.goalYaw==0,"focus lost left stale input")
+      reset(3)
+      local ignored=pointer(T.Touch,x,y) Input.InputBegan:Fire(ignored,false) ignored.Position+=Vector3.new(90,60,0) Input.InputChanged:Fire(ignored,false) Input.InputEnded:Fire(ignored)
+      assert(motion.orbit.goalYaw==0 and not motion.orbit.drag,"cabin intercepted orbit")
+      report("orbitcamera",size.X,size.Y,"touch mouse stick wall pedal OK",string.format("yaw=%.1f pitch=%.1f",math.deg(angle(az(side),az(base))),math.deg(math.atan2(side.Position.Y-v.y,math.max(1,(side.Position-carAt).Magnitude)))))
+    end
+    reset(1) VIEW=oldView ui:layout(VIEW.X,VIEW.Y) flow.enabled=oldTraffic
+  end)
+
+  guard("orbitmodal",function()
+    VIEW=Vector2.new(1180,820) ui:layout(VIEW.X,VIEW.Y)
+    cameraMode=1 setMode() motion.sweepAt=nil v.speed=0
+    assert(G.career and G.life and G.radio and G.estate,"modal modules not loaded")
+    local T,K=Enum.UserInputType,Enum.KeyCode
+    local function touch() return {UserInputType=T.Touch,KeyCode=K.Unknown,Position=Vector3.new(VIEW.X*.5,VIEW.Y*.52,0)} end
+    local right={UserInputType=T.Gamepad1,KeyCode=K.Thumbstick2,Position=Vector3.new(.95,.3,0)}
+    local function clear()
+      assert(not motion.orbit.drag and motion.orbit.sx==0 and motion.orbit.sy==0 and motion.orbit.goalYaw==0,"modal left camera input captured")
+    end
+    local function begin()
+      assert(canOrbit())
+      local finger=touch() Input.InputBegan:Fire(finger,false)
+      finger.Position+=Vector3.new(90,40,0) Input.InputChanged:Fire(finger,false)
+      assert(motion.orbit.drag==finger and math.abs(motion.orbit.goalYaw)>.1,"free drag not captured")
+      Input.InputChanged:Fire(right,false) assert(motion.orbit.sx>.1,"right stick not captured")
+      return finger
+    end
+    local function exercise(name,open_,close_)
+      local finger=begin()
+      open_() assert(not canOrbit(),name.." did not block orbit")
+      -- The gesture was already held before opening the separate ScreenGui.
+      finger.Position+=Vector3.new(120,50,0) Input.InputChanged:Fire(finger,false)
+      Input.InputChanged:Fire(right,false) clear()
+      local blocked=touch() Input.InputBegan:Fire(blocked,false) blocked.Position+=Vector3.new(80,40,0) Input.InputChanged:Fire(blocked,false) clear()
+      close_() assert(canOrbit(),name.." did not restore orbit")
+      finger.Position+=Vector3.new(90,30,0) Input.InputChanged:Fire(finger,false) clear()
+      Input.InputEnded:Fire(blocked) Input.InputEnded:Fire(finger)
+      local fresh=begin() Input.InputEnded:Fire(fresh) motion.orbitCancel()
+      report("orbitmodal",name,"blocked and resumed")
+    end
+    exercise("phone",function() G.career.open() end,G.career.close)
+    exercise("radio",G.radio.toggle,G.radio.close)
+    exercise("map",G.life.open,G.life.close)
+    exercise("settings",G.estate.settings,G.estate.settings)
+    exercise("purchase",function() G.purchase=true end,function() G.purchase=false end)
+    exercise("garage",toGarage,function() launch(false) motion.sweepAt=nil end)
+    cameraMode=1 setMode()
+  end)
+
   guard("lamps",function()
     command("lamps") frames(3) local a=headlamps() command("lamps") frames(3) report("lamp button",a,headlamps()) G.lampChoice=nil
   end)
@@ -1130,6 +1405,289 @@ do
   local function finger(x,y,processed) local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown} Input.TouchStarted:Fire(o,processed==true) return o end
   local function slide(o,x,y) o.Position=Vector3.new(x,y,0) o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o) end
   local function up(o,silent) o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o) Input.InputEnded:Fire(o) end end
+  guard("boutiquepending",function()
+    local B=module("Boutique")
+    local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
+    local f=invokes.BoutiqueNet assert(f,"remote not bridged") local cash=pr.cash
+    local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
+    local function pending(site,shop,id)
+      local ch=onFoot((site.frame*CFrame.new(0,3.8,23)).Position)
+      player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0)
+      task.wait(.35)
+      local data=f(me,"catalog",shop) assert(type(data)=="table" and #data.items==0,"unreviewed collection exposed "..shop)
+      assert(f(me,"buy",shop,id)=="unavailable" and pr.cash==cash,"unreviewed item sold "..id)
+      local model=folder:FindFirstChild("Boutique_"..shop)
+      local prompt=model and model:FindFirstChild("BoutiqueCounter",true)
+      assert(prompt and prompts[prompt],"pending boutique counter missing "..shop) prompts[prompt](me)
+      task.wait(.4) frames(2)
+      local gui=pg:FindFirstChild("NYDBoutique")
+      assert(gui and gui:FindFirstChild("ComingSoon",true) and not gui:FindFirstChild("Action",true),"pending collection not clean "..shop)
+      G.boutique.close() player:SetAttribute("OnFoot",false) frames(3)
+      report("boutiquepending",shop,"coming soon, nothing for sale")
+    end
+    local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    for _,name in ipairs({"fashion_watch_classic","fashion_watch_skeleton","fashion_watch_skeleton_world"}) do
+      assert(not (assets and assets:FindFirstChild(name)),"rejected watch source still in runtime shelf")
+    end
+    assert(not B.WATCH.vertige and not B.WATCH_APPROVED.vertige,"rejected second watch metadata still enabled")
+    if not B.WATCH_APPROVED.cavalier then
+      for _,a in ipairs(B.ASSETS) do assert(a[2]==0,"unapproved watch model queued") end
+      -- Historic ownership must not expose either old label while the Marine pair is unapproved.
+      local state=B.state(pr) local wasOwned,wasVertige,wasWatch=state.owned.cavalier,state.owned.vertige,state.equipped.watch
+      state.owned.cavalier=true state.owned.vertige=true state.equipped.watch="vertige"
+      assert(B.equipped(pr,"watch")==nil,"rejected watch still available")
+      pending(R.boutiques[2],"time","vertige")
+      state=B.state(pr) state.owned.cavalier=wasOwned state.owned.vertige=wasVertige state.equipped.watch=wasWatch
+      assert(not player.Character:FindFirstChild("NYDWristwatch") and (player:GetAttribute("BoutiqueWatch") or "")=="","unapproved watch cosmetic still worn")
+    else report("boutiquepending","Marine approved; rejected second watch remains withheld") end
+    local pendingClothes=true
+    for _,i in ipairs(B.ITEMS) do if i.slot~="watch" and B.APPROVED[i.id] then pendingClothes=false break end end
+    if pendingClothes then pending(R.boutiques[1],"relic","relic_jacket")
+    else report("boutiquepending","clothes already approved; time store checked independently") end
+  end)
+  guard("boutiqueclothes",function()
+    local B=module("Boutique")
+    local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
+    assert(#R.boutiques==2 and #R.stores==8,"boutique accidentally registered as robbery target")
+    local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
+    local relic=R.boutiques[1]
+    local function pos(s) return (s.frame*CFrame.new(0,3.8,23)).Position end
+    local ch=onFoot(pos(relic)) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0)
+    local f=invokes.BoutiqueNet assert(f,"remote not bridged")
+    assert(f(me,"catalog","bad")==nil and f(me,"equip","relic","cavalier")==nil,"unvalidated catalogue")
+    local cp=REAL:GetService("ContentProvider")
+    for _,i in ipairs(B.ITEMS) do if i.slot~="watch" then
+      assert(B.APPROVED[i.id]==true,"moderation not approved: "..i.id)
+      local cls=i.slot=="shirt" and "Shirt" or "Pants" local obj=Instance.new(cls)
+      obj[cls.."Template"]="rbxassetid://"..B.TEXTURES[i.id]
+      local loaded=false local ok,e=pcall(function()
+        cp:PreloadAsync({obj},function(_,status) if status==Enum.AssetFetchStatus.Success then loaded=true end end)
+        loaded=loaded or cp:GetAssetFetchStatus(obj[cls.."Template"])==Enum.AssetFetchStatus.Success
+      end) obj:Destroy()
+      assert(ok and loaded,"failed actual clothing texture load "..i.id.." "..tostring(e))
+      report("texture",i.id,"loaded")
+    end end
+    local before=pr.cash local cat
+    for _=1,40 do
+      cat=f(me,"catalog","relic")
+      local ready=type(cat)=="table" and #cat.items==5
+      if ready then for _,i in ipairs(cat.items) do if not i.available then ready=false end end end
+      if ready then break end task.wait(.3)
+    end
+    assert(type(cat)=="table" and #cat.items==5,"final 5-piece clothing catalogue missing")
+    local known={} for _,i in ipairs(cat.items) do known[i.id]=true end
+    for _,id in ipairs({"relic_knit","relic_jacket","relic_ivory","relic_jeans","relic_trouser"}) do assert(known[id],"clothing SKU missing "..id) end
+    -- Stable IDs retain old wardrobe ownership and do not silently grant the new item.
+    local legacy={life={boutique={owned={relic_knit=true,relic_jacket=true,relic_jeans=true,relic_trouser=true},equipped={shirt="relic_knit",pants="relic_trouser"}}}}
+    local old=B.state(legacy)
+    assert(old.owned.relic_jeans and old.equipped.shirt=="relic_knit" and old.equipped.pants=="relic_trouser" and not old.owned.relic_ivory,"legacy wardrobe compatibility")
+    for _,i in ipairs(cat.items) do assert(i.available,"missing verified clothing texture "..i.id) end
+    local state=B.state(pr)
+    for id in pairs(known) do state.owned[id]=nil end
+    state.equipped.shirt=nil state.equipped.pants=nil
+    pr.cash=100000
+    player:SetAttribute("Wanted",2) assert(f(me,"catalog","relic")==nil,"wanted access")
+    player:SetAttribute("Wanted",0)
+    local root_=ch.HumanoidRootPart root_.CFrame=CFrame.new(R.origin,4,0)
+    assert(f(me,"buy","relic","relic_jacket")==nil,"remote purchase out of range") root_.CFrame=CFrame.new(pos(relic))
+    local amount=pr.cash
+    pr.readOnly=true assert(f(me,"buy","relic","relic_jacket")=="temporary" and pr.cash==amount,"read-only wallet purchase") pr.readOnly=nil task.wait(.25)
+    assert(f(me,"equip","relic","relic_jacket",{owned=true,price=0})=="not_owned","client-supplied ownership accepted")
+    task.wait(.25)
+    assert(f(me,"buy","relic","relic_jacket")=="confirm","missing confirmation") task.wait(.35)
+    assert(type(f(me,"catalog","relic"))=="table","reopen catalog") assert(f(me,"catalog","relic")==nil,"catalogue rate limit")
+    assert(f(me,"buy","relic","relic_jacket")=="confirm" and pr.cash==amount,"stale confirmation after reopen") task.wait(.25)
+    assert(f(me,"close","relic")==true,"close confirmation reset")
+    assert(f(me,"buy","relic","relic_jacket")=="confirm" and pr.cash==amount,"stale confirmation after close") task.wait(.25)
+    local bought=f(me,"buy","relic","relic_jacket") assert(type(bought)=="table" and pr.cash==amount-B.byID.relic_jacket.price,"wrong charge") task.wait(.25)
+    local shirt=ch:FindFirstChildOfClass("Shirt") assert(shirt and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_jacket,"real shirt not applied")
+    assert(type(f(me,"buy","relic","relic_jacket"))=="table" and pr.cash==amount-B.byID.relic_jacket.price,"duplicate charge") task.wait(.25)
+    assert(type(f(me,"remove","relic","relic_jacket"))=="table" and B.state(pr).equipped.shirt==nil,"remove failed") task.wait(.25)
+    assert(type(f(me,"equip","relic","relic_jacket"))=="table" and B.state(pr).equipped.shirt=="relic_jacket","re-equip failed")
+    task.wait(.25)
+    local pantsPrice=pr.cash
+    assert(f(me,"buy","relic","relic_jeans")=="confirm","pants confirmation") task.wait(.25)
+    assert(type(f(me,"buy","relic","relic_jeans"))=="table" and pr.cash==pantsPrice-B.byID.relic_jeans.price,"pants charge")
+    local pants=ch:FindFirstChildOfClass("Pants")
+    assert(pants and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_jeans,"real pants not applied")
+    -- Purchase and actually equip all three remaining designs; stable IDs preserve owned item swaps.
+    for _,id in ipairs({"relic_knit","relic_ivory","relic_trouser"}) do
+      task.wait(.25)
+      local item=B.byID[id] local balance=pr.cash
+      B.state(pr).owned[id]=nil
+      assert(f(me,"buy","relic",id)=="confirm","missing confirmation "..id) task.wait(.25)
+      assert(type(f(me,"buy","relic",id))=="table" and pr.cash==balance-item.price,"wrong charge "..id)
+      local cls=item.slot=="shirt" and "Shirt" or "Pants"
+      local worn=ch:FindFirstChildOfClass(cls)
+      assert(worn and worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"actual garment not applied "..id)
+      assert(B.state(pr).owned[id] and B.state(pr).equipped[item.slot]==id,"wardrobe ownership missing "..id)
+    end
+    task.wait(.25)
+    local balance=pr.cash assert(type(f(me,"equip","relic","relic_jacket"))=="table" and pr.cash==balance,"previously purchased shirt charged again")
+    task.wait(.25)
+    assert(type(f(me,"equip","relic","relic_jeans"))=="table" and pr.cash==balance,"previously purchased pants charged again")
+    -- A separate dead avatar cannot browse or spend.
+    local oldArch=ch.Archivable ch.Archivable=true local dead=ch:Clone() ch.Archivable=oldArch
+    for _,obj in ipairs(dead:GetDescendants()) do if obj:IsA("Tool") or obj:IsA("LuaSourceContainer") then obj:Destroy() end end
+    dead.Parent=workspace dead:PivotTo(CFrame.new(pos(relic))) dead.Humanoid.Health=0
+    local living=over.Character over.Character=dead
+    assert(f(me,"catalog","relic")==nil and f(me,"buy","relic","relic_ivory")==nil,"dead avatar purchase")
+    over.Character=living dead:Destroy()
+    H.dirty[me]=true H.saveWallet(me)
+    local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    for id in pairs(known) do assert(saved.life.boutique.owned[id],"wardrobe item not persisted "..id) end
+    assert(saved.life.boutique.equipped.shirt=="relic_jacket" and saved.life.boutique.equipped.pants=="relic_jeans","worn outfit not persisted")
+    -- Three real mannequin outfits at the three declared positions (no inherited index-based pairing).
+    local showroom=folder:FindFirstChild("Boutique_relic")
+    local wait=0
+    repeat
+      local count=0 for id in pairs(B.LOOKS) do if showroom:FindFirstChild("Lookbook_"..id) then count+=1 end end
+      if count==3 then break end task.wait(.35) wait+=.35
+    until wait>12
+    local positions={}
+    for id,look in pairs(B.LOOKS) do
+      local rig=showroom:FindFirstChild("Lookbook_"..id)
+      local shirt=rig and rig:FindFirstChildOfClass("Shirt") local pants=rig and rig:FindFirstChildOfClass("Pants")
+      assert(shirt and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES[id] and pants and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES[look.pants],"display outfit missing "..id)
+      local at=rig:GetPivot().Position
+      for _,prior in ipairs(positions) do assert((at-prior).Magnitude>4,"mannequins overlap") end positions[#positions+1]=at
+    end
+    assert(#positions==3,"wrong mannequin count")
+    for _,s in ipairs({Vector2.new(844,390),Vector2.new(390,844),Vector2.new(1280,720)}) do
+      VIEW=s task.wait(.35) local model=folder:FindFirstChild("Boutique_relic") local prompt=model and model:FindFirstChild("BoutiqueCounter",true)
+      assert(prompt and prompts[prompt],"counter interaction missing") prompts[prompt](me) task.wait(.4) frames(2)
+      local ui_=pg:FindFirstChild("NYDBoutique") assert(ui_ and ui_:FindFirstChildWhichIsA("ViewportFrame",true),"boutique UI missing")
+      local shell=ui_:FindFirstChild("Boutique") local preview=shell:FindFirstChild("Preview") local list=shell:FindFirstChild("Catalogue") local action=shell:FindFirstChild("Action")
+      assert(shell and preview and list and action and action.Text~="","missing layout controls")
+      local world=preview:FindFirstChildWhichIsA("WorldModel")
+      local avatar=world and world:FindFirstChildWhichIsA("Model")
+      local shown=avatar and avatar:FindFirstChildOfClass("Shirt")
+      assert(shown and shown.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_knit,"preview does not use actual Nocturne shirt texture")
+      if shell.AbsoluteSize.X>4 and shell.AbsoluteSize.Y>4 then
+        local lo=action.AbsolutePosition.Y
+        local pb=preview.AbsolutePosition.Y+preview.AbsoluteSize.Y local lb=list.AbsolutePosition.Y+list.AbsoluteSize.Y
+        assert(pb<=lo+1 and lb<=lo+1,"preview/list overlap buy action: "..tostring(s).." preview="..pb.." list="..lb.." action="..lo)
+        local description=shell:FindFirstChild("Description") local status=shell:FindFirstChild("Status") local close=shell:FindFirstChild("Close")
+        assert(description and status and close,"missing footer controls")
+        assert(pb<=description.AbsolutePosition.Y+1 and description.AbsolutePosition.Y+description.AbsoluteSize.Y<=lo+1,"preview/description/action overlap")
+        assert(lo+action.AbsoluteSize.Y<=status.AbsolutePosition.Y+1,"action/status overlap")
+        assert(action.AbsoluteSize.Y>=42 and close.AbsoluteSize.Y>=40,"touch controls too small")
+        report("boutiqueclothes layout",tostring(s),tostring(shell.AbsoluteSize),tostring(action.AbsoluteSize),"preview",pb,"list",lb,"action",lo)
+      else report("boutiqueclothes layout",tostring(s),"headless AbsoluteSize unavailable; logical layout checked") end
+      G.boutique.close() assert(not street.menu,"menu input not restored")
+    end
+    player:SetAttribute("OnFoot",false) frames(3)
+    report("boutiqueclothes","5 actual textures, ownership/payments, save, 3 real display outfits and 3 measured layouts")
+  end)
+  guard("boutiquewatches",function()
+    local B=module("Boutique")
+    if not B.WATCH.cavalier or not B.WATCH_APPROVED.cavalier then report("boutiquewatches","WITHHELD: reviewed Marine pair not yet approved; not tested") return end
+    assert(not B.WATCH.vertige and not B.WATCH_APPROVED.vertige and #B.ASSETS==2,"watch catalogue must expose Marine only")
+    assert(B.byID.cavalier.price==18500 and B.byID.cavalier.title=="VORSAINE / Marine 01","Marine price/name wrong")
+    local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
+    local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
+    local time=R.boutiques[2]
+    local function pos(s) return (s.frame*CFrame.new(0,3.8,23)).Position end
+    local f=invokes.BoutiqueNet assert(f,"remote not bridged") pr.cash=100000
+    local state=B.state(pr) state.owned.cavalier=nil
+    -- Simulate historic ownership of the old draft without granting it through any client request.
+    state.owned.vertige=true state.equipped.watch="vertige"
+    assert(B.equipped(pr,"watch")==nil,"legacy rejected watch visible")
+    local ch=onFoot(pos(time)) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0) task.wait(.25)
+    local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local watchT=os.clock()
+    repeat
+      if B.watchData("cavalier") and B.watchData("cavalier",true) then break end
+      if assets and assets:GetAttribute("FashionReady") then break end
+      task.wait(.35) assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    until os.clock()-watchT>35
+    for _,a in ipairs(B.ASSETS) do
+      local m=assets and assets:FindFirstChild(a[1])
+      local n=0 local ref=false local names={}
+      if m then for _,d in ipairs(m:GetDescendants()) do
+        if d:IsA("MeshPart") then n+=1 names[#names+1]=d.Name.."="..tostring(d.Size) end
+        if d:IsA("BasePart") and d.Name:find("REF",1,true) then ref=true end
+      end end
+      report("fashion loaded",a[1],a[2],"meshes",n,"REF",ref,"queue",assets and assets:GetAttribute("FashionReady"))
+      if not ref then report("fashion source names",a[1],table.concat(names," | ")) end
+      assert(m and ref and n>0 and n==m:GetAttribute("MeshParts"),"actual InsertService source incomplete: "..a[1])
+    end
+    assert(B.watchData("cavalier") and B.watchData("cavalier",true),"watch geometry/metadata not usable")
+    local cat=f(me,"catalog","time") assert(type(cat)=="table" and #cat.items==1 and cat.items[1].id=="cavalier" and cat.items[1].available and cat.moreSoon,"wrong Marine-only watch catalogue")
+    local initialCash=pr.cash
+    assert(f(me,"buy","time","vertige")=="unavailable" and pr.cash==initialCash,"rejected watch sold") task.wait(.25)
+    assert(f(me,"equip","time","vertige")=="unavailable" and pr.cash==initialCash,"rejected owned watch equipped") task.wait(.25)
+    pr.readOnly=true assert(f(me,"buy","time","cavalier")=="temporary" and pr.cash==initialCash,"temporary wallet purchased watch") pr.readOnly=nil task.wait(.25)
+    B.state(pr).owned.cavalier=nil B.state(pr).equipped.watch=nil
+    assert(f(me,"buy","time","cavalier")=="confirm","watch confirmation failed") task.wait(.25)
+    local amount=pr.cash local r=f(me,"buy","time","cavalier")
+    assert(type(r)=="table" and pr.cash==amount-B.byID.cavalier.price and player:GetAttribute("BoutiqueWatch")=="cavalier","watch purchase failed")
+    local wrist=ch:FindFirstChild("NYDWristwatch") assert(wrist and wrist:FindFirstChildWhichIsA("MeshPart",true),"watch not worn")
+    local worldIDs={} for _,q in ipairs(B.watchData("cavalier",true)) do worldIDs[q.src.MeshId]=true end
+    local highIDs={} for _,q in ipairs(B.watchData("cavalier")) do highIDs[q.src.MeshId]=true end
+    local meshN=0 for _,p in ipairs(wrist:GetDescendants()) do if p:IsA("MeshPart") then
+      meshN+=1
+      assert(worldIDs[p.MeshId] and not p.Anchored and not p.CanCollide and p:FindFirstChildWhichIsA("WeldConstraint"),"unsafe/non-world jewelry part")
+    end end
+    assert(meshN>0 and meshN<=64,"watch budget failed")
+    -- Repeated refresh/equip of the same watch must retain the real mesh model and welds.
+    task.wait(.25) local balance=pr.cash
+    local firstWeld=wrist:FindFirstChildWhichIsA("WeldConstraint",true)
+    assert(type(f(me,"equip","time","cavalier"))=="table" and pr.cash==balance,"idempotent watch re-equip charged")
+    assert(ch:FindFirstChild("NYDWristwatch")==wrist and firstWeld:IsDescendantOf(wrist),"unchanged watch recloned")
+    -- If the actual worn mesh becomes invalid, the same purchase must repair the cosmetic only.
+    wrist:FindFirstChildWhichIsA("MeshPart",true):Destroy() task.wait(.25)
+    assert(type(f(me,"equip","time","cavalier"))=="table" and pr.cash==balance,"repair equipped watch charged")
+    local repaired=ch:FindFirstChild("NYDWristwatch") assert(repaired and repaired~=wrist and repaired:FindFirstChildWhichIsA("MeshPart",true),"invalid wrist mesh not repaired")
+    task.wait(.25)
+    assert(type(f(me,"remove","time","cavalier"))=="table" and player:GetAttribute("BoutiqueWatch")=="" and not ch:FindFirstChild("NYDWristwatch"),"unequipped watch still advertised") task.wait(.25)
+    assert(type(f(me,"equip","time","cavalier"))=="table" and pr.cash==balance,"free watch re-equip failed")
+    -- Inspect the actual local high-detail 3D catalogue preview, never a placeholder.
+    task.wait(.35)
+    local store=folder:FindFirstChild("Boutique_time")
+    local prompt=store and store:FindFirstChild("BoutiqueCounter",true)
+    assert(prompt and prompts[prompt],"time counter missing") prompts[prompt](me) task.wait(.4) frames(2)
+    local gui=pg:FindFirstChild("NYDBoutique")
+    local frame=gui and gui:FindFirstChild("Boutique")
+    local view=frame and frame:FindFirstChild("Preview")
+    local world=view and view:FindFirstChildWhichIsA("WorldModel")
+    local detail=world and world:FindFirstChild("NYDWristwatch")
+    assert(detail and frame:FindFirstChild("MoreSoon",true),"Marine real preview or pending-collection hint missing")
+    local previewN=0 for _,q in ipairs(detail:GetDescendants()) do if q:IsA("MeshPart") then
+      assert(highIDs[q.MeshId],"preview must use actual Marine macro source") previewN+=1
+    end end
+    assert(previewN>0 and previewN==#B.watchData("cavalier"),"Marine macro preview incomplete")
+    G.boutique.close() assert(not street.menu,"time store menu did not close")
+    -- A different dead avatar must not open the shop or spend our wallet.
+    local oldArch=ch.Archivable ch.Archivable=true local dead=ch:Clone() ch.Archivable=oldArch
+    for _,obj in ipairs(dead:GetDescendants()) do if obj:IsA("Tool") or obj:IsA("LuaSourceContainer") then obj:Destroy() end end
+    dead.Parent=workspace dead:PivotTo(CFrame.new(pos(time))) dead.Humanoid.Health=0
+    local living=over.Character over.Character=dead
+    assert(f(me,"catalog","time")==nil and f(me,"buy","time","cavalier")==nil,"dead avatar purchase")
+    over.Character=living dead:Destroy()
+    H.dirty[me]=true H.saveWallet(me)
+    local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    assert(saved.life.boutique.owned.cavalier and saved.life.boutique.owned.vertige and saved.life.boutique.equipped.watch=="cavalier","watch collection not persisted")
+    -- Cosmetics only: inspect the visible accessory on the existing first-person hand pose without firing or modifying gameplay.
+    local initial=AR.set.fp
+    -- Existing visual hand/held-item art is loaded independently; never substitute a fake wrist.
+    local poseT=os.clock()
+    while assets and (not assets:FindFirstChild("g59_kit") or not assets:FindFirstChild("g59_rifle")) and os.clock()-poseT<45 do task.wait(.5) end
+    assert(assets and assets:FindFirstChild("g59_kit") and assets:FindFirstChild("g59_rifle"),"existing first-person cosmetic pose source not loaded")
+    hold_("rifle") if AR.set.fp==0 then AR.view_() end
+    live_(.6)
+    local fp=AR.vm and AR.vm.watchModel assert(fp and fp.Parent and fp:FindFirstChildWhichIsA("MeshPart",true),"first-person watch missing")
+    for _,p in ipairs(fp:GetDescendants()) do if p:IsA("MeshPart") then assert(highIDs[p.MeshId],"cosmetic first-person must use Marine macro watch") end end
+    local viewPoint=camera.CFrame:PointToObjectSpace(fp:GetPivot().Position)
+    assert(viewPoint.Z<0 and viewPoint.Magnitude<5,"first-person watch is behind/away from view")
+    report("boutique cosmetic wrist","mesh present; camera-local",tostring(viewPoint),"world replicated model on server avatar")
+    if AR.set.fp~=initial then AR.view_() end
+    player:SetAttribute("OnFoot",false) frames(3)
+    assert(not fp.Parent,"first-person jewelry leaked after exit")
+    -- Cosmetics only: the wristwatch exists independently from any weapon, and survives changing the worn ensemble.
+    report("boutiquewatches","Marine only, real world/preview/FPS source, purchase/repair/save; cosmetic-only",meshN)
+  end)
+
   guard("arms",function()
     VIEW=Vector2.new(844,390) local S=AR.state
     local base=Vector3.new(R.origin-640+22,3.2,1460) local ch=onFoot(base) local hrp=ch.HumanoidRootPart
@@ -1587,6 +2145,63 @@ do
     end
     report("all cars",#Motors,"without a body",#miss,table.concat(miss," "),string.format("slowest build %.0f ms %s",slow*1000,name))
   end)
+  -- R63: no stand-ins are accepted here. New cars use sourceCabin, not the old separate Cabin kit.
+  guard("r63cars",function()
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    assert(shelf,"R63: missing asset shelf")
+    for _,id in ipairs({"r63_sirocco","r63_velaro"}) do
+      local m,i for j,q in ipairs(Motors) do if q.id==id then m,i=q,j break end end
+      assert(m and m.sourceCabin and i,id..": no catalog entry")
+      local name=m.asset.."_v3"
+      assert(shelf:WaitForChild(name,60),id..": missing imported body")
+      local kit=G.kit3(name)
+      assert(kit and not kit.badScale and kit.meta.sourceAtlas,id..": wrong scale or missing real skin")
+      local role,panels,doors={}, {}, {L=0,R=0};local interior,wheel,pictures=0,0,0
+      for _,e in ipairs(kit.body) do
+        assert(e.part.MeshId~="",id..": a procedural substitute")
+        if e.panel then panels[e.panel]=true end
+        if e.side then doors[e.side]+=1 end
+        if e.cat=="I" then interior+=1 end
+        if e.kind=="helm" then wheel+=1 end
+        if e.part.TextureID~="" or e.part:FindFirstChildOfClass("SurfaceAppearance") then pictures+=1 end
+        local r=e.part.Name:match("_(%l+)$") if r then role[r]=true end
+      end
+      for _,corner in ipairs({"FL","FR","RL","RR"}) do
+        assert(#kit.wheels[corner]>=2,id..": missing wheel "..corner)
+        for _,e in ipairs(kit.wheels[corner]) do
+          assert(e.part.MeshId~="",id..": non-mesh wheel")
+          local r=e.part.Name:match("_(%l+)$") if r then role[r]=true end
+        end
+      end
+      assert(interior>=3 and wheel>0 and pictures>=4,id..": missing real cockpit or atlas")
+      assert(doors.L>0 and doors.R>0 and panels.HD and panels.TK and panels.BF and panels.BR,id..": missing source panels")
+      for _,r in ipairs({"upholstery","cabintrim","rim","caliper","aerotrim"}) do assert(role[r],id..": missing "..r) end
+      index=i cameraMode=1 G.softBody=true spawn()
+      place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+      flow.protect=flow.time+3 frames(5)
+      assert(rig.kit==kit and rig.skin.v3 and rig.helm and not rig.cabin,id..": wrong actual player body")
+      local count=0 for _,k in ipairs(rig.skin.parts) do if k.e.cat=="I" or k.e.kind=="helm" then count+=1 end end
+      assert(count>=4,id..": source cockpit missing")
+      cameraMode=3 setMode() frames(6)
+      assert(rig.cabinView and rig.skin.inside,id..": source cockpit inaccessible")
+      v.speed=80 v.steer=.3 frames(10)
+      assert(v.x==v.x and v.z==v.z,id..": bad drive position")
+      cameraMode=1 setMode() frames(3)
+      local d=G.dentFromHit(kit.meta,{power=100,x=-.5,f=1,kind="wall"})
+      local F=G.crushField(kit.meta,{d},0)
+      local max=0 for _,a in ipairs(F) do for _,b in ipairs(a) do for _,q in ipairs(b) do max=math.max(max,q.d.Magnitude) end end end
+      assert(max>.3,id..": inert crush field")
+      -- Roblox Open Cloud imports can omit Bone instances (R41b). The runtime reconstructs
+      -- the same named lattice per mesh; verify actual transforms and panel detachment.
+      assert(#rig.skin.bones>0,id..": no runtime deformable lattice")
+      v.serial+=1 v.hit={force=1,power=100,x=-.5,f=1,kind="wall"} v.front=.9 v.damage[1]=.9 v.damage[2]=.8
+      rig.skin:apply(v,D)
+      local moved=0 for _,b in ipairs(rig.skin.bones) do if b.bone.Parent and b.bone.Transform.Position.Magnitude>.01 then moved+=1 end end
+      assert(moved>0 and rig.skin.torn.BF and rig.skin.torn.HD,id..": no real bone transforms/panel detachment")
+      report("r63 source car",id,"real interior",interior,"atlas parts",pictures,"import bones",kit.boned,"runtime moved",moved,"dent",max,"front panels detached")
+    end
+  end)
+
   guard("cabin",function()
     -- every car on sale in the cockpit view. Kits that are not uploaded yet are stood in for by plain meshes of the same names, places and sizes.
     VIEW=Vector2.new(1180,820)
@@ -1616,7 +2231,7 @@ do
       return n,what
     end
     local bad,slowest,rows={},0,0
-    for i,m in ipairs(Motors) do if not m.hidden and not m.street then
+    for i,m in ipairs(Motors) do if not m.hidden and not m.street and not m.sourceCabin then
       index=i cameraMode=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) flow.protect=flow.time+3 frames(4)
       local out_,w1=wheels() local before,was=0,{} for _,k in ipairs(rig.skin.parts) do if seen(k.part) then before+=1 was[k]=true end end
       local t0=os.clock() for q=1,60 do render(1/60) end local chase=(os.clock()-t0)/60*1000 task.wait()

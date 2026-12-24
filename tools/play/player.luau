@@ -1,5 +1,5 @@
 do local MS=REAL:GetService("MaterialService") for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do if not MS:FindFirstChild(n) then local q=Instance.new("MaterialVariant") q.Name=n q.Parent=MS end end end
-do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa","Guns","Boom","Arms","Skies","Motion","Photo","Opening","Moments","Water","Prompts","Radar","Cabin","CabinData","Chase","Rivals","Career","Phone","Rise","Works"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
+do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Life","Hustle","Shine","Estate","Radio","Villa","Guns","Boom","Boutique","Arms","Skies","Motion","Photo","Opening","Moments","Water","Prompts","Radar","Cabin","CabinData","Chase","Rivals","Career","Phone","Rise","Works"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
 -- ===================================================================== stand-in player
 phase="player"
 local Players=REAL:GetService("Players")
@@ -8,7 +8,7 @@ local pg=Instance.new("Folder") pg.Name="PlayerGui" pg.Parent=bag
 local ps=Instance.new("Folder") ps.Name="PlayerScripts" ps.Parent=bag
 local bp=Instance.new("Folder") bp.Name="Backpack" bp.Parent=bag
 bag.Parent=workspace
-local over={UserId=1234567,Name="Autoplay",DisplayName="Autoplay",CharacterAdded=signal(),CharacterRemoving=signal(),
+local over={UserId=1234567,Name="Autoplay",DisplayName="Autoplay",CharacterAdded=signal(),CharacterRemoving=signal(),CharacterAppearanceLoaded=signal(),
   CameraMode=Enum.CameraMode.Classic,CameraMaxZoomDistance=26,CameraMinZoomDistance=6,Character=false,Parent=Players}
 over.WaitForChild=function(_,n,t) return bag:FindFirstChild(n) or (t and bag:WaitForChild(n,math.min(t,.2))) end
 over.IsA=function(_,c) return c=="Player" or c=="Instance" end

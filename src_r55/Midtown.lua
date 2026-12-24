@@ -1099,7 +1099,7 @@ function NY.build(G,R,folder,progress)
                 space.add(t*C(0,4,.5),V(w,8,1),stone)
             elseif site then
                 assert((site.frame.Position-t.Position).Magnitude<.1,"Shop parcel moved")
-                Venues.front(G,folder,site,w,d,color)
+                if site.boutique then require(script.Parent.Boutique).front(G,folder,site,w,d,color) else Venues.front(G,folder,site,w,d,color) end
             else
             local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x7A6155 or 0x5A6B75,M.Glass,.11)
             local panes=Instance.new("Texture")

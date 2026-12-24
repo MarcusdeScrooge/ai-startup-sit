@@ -248,6 +248,17 @@ store(15,-1410,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger
 store(105,1228,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
 store(131,1812,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
 R.places[11].desc="Маркет 24/7   •   TIDE BANK в 82 м к северу"
+-- R63: walk-in boutiques are explicitly not robbery targets.
+R.boutiques={}
+local function boutique(lot,x,z,side,key,name)
+    local f=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,side*math.pi/2,0)
+    local site={lot=lot,frame=f,boutique=key,name=name}
+    R.boutiques[#R.boutiques+1]=site R.byLot[lot]=site
+    pinNY(name,"FIFTH AVENUE","Бутик   •   вход пешком",170+side*12,z+side*25,side==1 and 0 or 180)
+end
+boutique(47,198,814,1,"relic","ONYXRITE ATELIER")
+boutique(48,198,950,1,"time","VORSAINE")
+
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
 -- server builds the flat into it (nothing floats above a roof any more). turn: which side of the tower the panorama
 -- faces (0 north, 1 west, 2 south, 3 east); bw,bd: the building's width and depth seen from that side.
@@ -279,6 +290,12 @@ for _,f in ipairs(R.flats) do
     if math.abs(half.X)>.5 then w,d=d,w end
     R.hollows[#R.hollows+1]={cx-w-2,f.y-1.6,cz-d-2,cx+w+2,f.y+16.6,cz+d+2}
 end
+-- The existing wall cover is sliced at these two ground floors; MidtownService adds the open shop shell.
+for _,site in ipairs(R.boutiques) do
+    local center=site.frame*CFrame.new(0,0,17)
+    local x,z=center.Position.X,center.Position.Z
+    R.hollows[#R.hollows+1]={x-15,-1,z-20,x+15,15.1,z+20}
+end
 -- Keep marker positions at street entrances, never at interior teleports.
 R.points={}
 local function poi(lot,position,glyph,tint,name)
@@ -299,6 +316,7 @@ poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"ORVELLE • Одежда")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
 for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] poi(0,Vector3.new(R.origin+g[1]+14,0,(g[2]+g[4])/2),"А",0xFFD696,d.name) end
 for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end
+for _,site in ipairs(R.boutiques) do poi(site.lot,site.frame.Position,"Т",0xDFC59A,site.name) end
 function R.zone(e,t)
     if e.zone then return e.zone end
     return "MIDTOWN"

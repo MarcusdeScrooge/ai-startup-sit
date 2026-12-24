@@ -197,9 +197,10 @@ function Life.spots(R)
     end
     for _,poi in ipairs(R.points) do
         if poi.icon=="О" then add("arms","arms","LIBERTY ARMS","Оружие и броня. Вход пешком",poi.p+V(0,0,-6))
-        elseif poi.icon=="Т" then add("style","style","ORVELLE","Одежда. Вход пешком",poi.p+V(0,0,-6))
+        elseif poi.icon=="Т" and poi.name:find("ORVELLE",1,true) then add("style","style","ORVELLE","Одежда. Вход пешком",poi.p+V(0,0,-6))
         elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Банк. Хранилище можно ограбить",poi.p) end
     end
+    for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Одежда и гардероб. Вход пешком" or "Коллекционные часы. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,site.label..". Касса, перекус",site.frame*V(0,0,-6)) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
@@ -334,6 +335,7 @@ function Life.client(c)
         local n=t[s.id] or 0
         return string.rep("★",n)..string.rep("☆",3-n)
     end
+    L.isOpen=open
     function L.close() if map then for _,x in ipairs(map.links) do x:Disconnect() end map.root:Destroy() map=nil street.menu=false end end
     function L.open()
         if map then L.close() return end
@@ -2409,8 +2411,18 @@ function Estate.server(c)
             p:SetAttribute("Home",l.home and owns(p,l.home) and flats[l.home] and l.home or "studio") p:SetAttribute("LastCar",l.car or "kanzo")
         end
     end
+    -- New imports must have their verified source kit on the server before entering or buying.
+    local function workshopAsset(m) return Motors.sourceReady(m) end
+    local function workshopFit(p,id,m)
+        local pr=profile[p] local f=flats[p:GetAttribute("Studio") or ""]
+        local root,h=c.rootOf(p)
+        return pr~=nil and f~=nil and owns(p,f.id) and owns(p,id) and p:GetAttribute("WorkshopCar")==id
+            and p:GetAttribute("OnFoot")==false and not p:GetAttribute("InStore") and c.stars(p)==0
+            and root~=nil and root.Anchored and h~=nil and h.Health>0 and workshopAsset(m)
+    end
     -- R57: upgrades of the own cars and the hopping suspension
-    pcall(function() E.works=require(c.store:WaitForChild("Works")).server({life=life,byId=byId,owns=owns,Economy=Economy,touch=c.touch,share=share,note=note,net=net}) end)
+    pcall(function() E.works=require(c.store:WaitForChild("Works")).server({life=life,byId=byId,owns=owns,Economy=Economy,touch=c.touch,share=share,note=note,net=net,
+        canFit=workshopFit,writable=function(p) return profile[p]~=nil and not profile[p].readOnly end}) end)
     if not E.works then warn("[NYD] workshop is closed") end
     local function hold(p,cf) -- stay put until the device answers that there is a floor ("landed")
         local root,h=c.rootOf(p)
@@ -2430,6 +2442,7 @@ function Estate.server(c)
         local f=flats[id]
         if not f then return end
         p:SetAttribute("NoCar",true) p:SetAttribute("InStore",false)
+        p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
         p:SetAttribute("InApartment",id) p:SetAttribute("InParking",where=="park" and id or false)
         local cf=where=="park" and bayside(id) or f.room.inside
         if p:GetAttribute("OnFoot") then walk(p,cf)
@@ -2449,9 +2462,10 @@ function Estate.server(c)
             p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
         end
     end
-    local function away(p) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) end
+    local function away(p) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil) end
     -- a car of his own goes out into the street at pos, the player sits in it
     local function dispatch(p,i,pos,yaw)
+        if not Motors.sourceReady(Motors[i]) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
         local l=life(p)
         if l then l.car=Motors[i].id c.touch(p) share(p) end
         if c.hustle() then c.hustle().drop(p) end
@@ -2477,8 +2491,11 @@ function Estate.server(c)
     function ops.tune(p,id)
         local f=flats[p:GetAttribute("InParking") or ""] or flats[p:GetAttribute("InApartment") or ""]
         local i,m=byId(id)
-        if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or not owns(p,id) then return end
-        p:SetAttribute("Studio",f.id)
+        local root,h=c.rootOf(p)
+        if not profile[p] or p:GetAttribute("OnFoot")~=true or p:GetAttribute("Studio") or p:GetAttribute("InStore") or not root or not h or h.Health<=0 or c.stars(p)>0 then return end
+        if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or m.street or not owns(p,id) or not owns(p,f.id) then return end
+        if not workshopAsset(m) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
+        p:SetAttribute("WorkshopCar",id) p:SetAttribute("Studio",f.id)
         c.toCar(p)
         net:FireClient(p,"studio",i)
     end
@@ -2603,6 +2620,7 @@ function Estate.server(c)
                         local pr=profile[p]
                         if not pr or not root or not p:GetAttribute("OnFoot") or (root.Position-b.part.Position).Magnitude>16 then return end
                         if c.stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                        if not Motors.sourceReady(m) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
                         if owns(p,m.id) then dispatch(p,b.car,curb,yaw) return end
                         if not Economy.sure(p,m.id) then note(p,name.."  •  "..money(m.price).."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
                         local res=Economy.buy(p,m.id)
@@ -2671,7 +2689,7 @@ function Estate.client(c)
         local s=shown[key]
         if s and s.i==i and s.paint==paint and s.worn==player:GetAttribute("Mods") then return s end
         drop(key)
-        if not G.trafficModel3 then return end
+        if not G.trafficModel3 or not Motors.sourceReady(Motors[i]) then return end
         local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false,mods)
         if not m then return end
         s={m=m,i=i,cf=cf,spin=spin,a=0,paint=paint} shown[key]=s
@@ -2680,7 +2698,7 @@ function Estate.client(c)
     end
     function E.garage() -- own cars, the dearest first
         local list={}
-        for i,m in ipairs(Motors) do if not m.hidden and not m.street and (m.owned or (m.price or 0)==0) then list[#list+1]=i end end
+        for i,m in ipairs(Motors) do if not m.hidden and not m.street and Motors.sourceReady(m) and (m.owned or (m.price or 0)==0) then list[#list+1]=i end end
         table.sort(list,function(a,b) return (Motors[a].price or 0)>(Motors[b].price or 0) end)
         return list
     end
@@ -3104,6 +3122,7 @@ function Radio.client(c)
         else rows(0,M.fav,"Отметьте трек звёздочкой, и он останется здесь насовсем.") end
         info()
     end
+    function M.isOpen() return panel~=nil end
     function M.close() if panel then panel:Destroy() panel,body=nil,nil end end
     function M.toggle()
         if panel then M.close() return end
@@ -4465,7 +4484,7 @@ end) end
 local vm
 local GRIP=CFrame.fromMatrix(V3(),V3(0,1,0),V3(0,0,-1),V3(-1,0,0))
 local function shelfOf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
-function A.noHands() if vm then Guns.drop(vm.r) vm=nil A.vmMuzzle=nil end end
+function A.noHands() if vm then if vm.watchModel then vm.watchModel:Destroy() end Guns.drop(vm.r) vm=nil A.vmMuzzle=nil end end
 local function build1(t)
     A.noHands()
     local kind=t:GetAttribute("Kind") local on=Guns.unpack(kind,t:GetAttribute("Fit")) local shelf_=shelfOf()
@@ -4488,6 +4507,20 @@ local function build1(t)
         elseif fore then at=CF(fore+V3(0,-.02,0))*CA(0,.75,0)*CA(0,0,.4)*GRIP end
         v.left=at or CF(-.03,-.13,.02)*CA(.28,.25,0)
         Guns.hand(shelf_,"handL",v.left,at and 1 or .98,list)
+        -- Wristwear follows the already-rendered avatar cuff, as a purely cosmetic model.
+        for _,q in ipairs(list) do
+            if q.group=="HL" and q.src.Name:find("cuff",1,true) then
+                -- Choose the fixed outer side of this cosmetic cuff, towards the player's eyes;
+                -- the watch is not billboarded, so it travels rigidly with the hand after fitting.
+                local axis=v.left.ZVector
+                local outward=V3(0,.8,1)-axis*axis:Dot(V3(0,.8,1))
+                if outward.Magnitude<.05 then outward=V3(1,0,0)-axis*axis.X end
+                local normal=outward.Unit
+                v.watchCF=CFrame.fromMatrix(q.cf.Position,axis:Cross(-normal).Unit,axis,-normal)
+                v.wristSize=.224*(at and 1 or .98)
+                break
+            end
+        end
         local mb=info.magbox v.mag=mb and V3(0,mb[2]+.1,(mb[3]+mb[6])/2) or info.mag and V3(info.mag[1],info.mag[2],info.mag[3]) or V3(0,-.1,-.5)
     end
     v.r=Guns.spawn(list,bag) vm=v
@@ -4547,6 +4580,18 @@ function A.hands(t,view,dt)
     if kind=="grenade" and magOf(t)<=0 then pos+=V3(0,-1.4,0) end
     local base_=view*CF(pos)*rot
     Guns.put(v.r,base_,by)
+    if v.watchCF then
+        local id=player:GetAttribute("BoutiqueWatch") or ""
+        if v.watchID~=id or not v.watchModel and id~="" and now>(v.watchRetry or 0) then
+            if v.watchModel then v.watchModel:Destroy() v.watchModel=nil end
+            v.watchID=id v.watchRetry=now+1
+            if id~="" then
+                local Boutique=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Boutique"))
+                v.watchModel=Boutique.watch(bag,id,CF(0,-500,0),v.wristSize,v.wristSize)
+            end
+        end
+        if v.watchModel then v.watchModel:PivotTo(base_*(by and by.HL or CF())*v.watchCF) end
+    end
     A.vm=v v.base=base_
     A.vmMuzzle=(base_*CF(v.muz)).Position
 end
@@ -5200,6 +5245,7 @@ return Arms
 -- bonnet, everything of its own inside is hidden and the cabin rides on the body frame. In all other views the cabin is out of the world.
 local Cabin={}
 local Data=require(script.Parent:WaitForChild("CabinData"))
+local Works=require(script.Parent:WaitForChild("Works"))
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local clamp,floor,abs,min,max,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.pi
 local M,F=Enum.Material,Enum.Font
@@ -5592,7 +5638,7 @@ function Cabin.new(G,rig,spec,color)
         d=b and Data[b.use] and borrow(Data[b.use],b)
     end
     if not d then return nil end
-    local self={G=G,rig=rig,spec=spec,d=d,color=color,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}
+    local self={G=G,rig=rig,spec=spec,d=d,color=color,mods=G.mods,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}
     self.eyeAt=vec(d.eye) self.hub=vec(d.hub) self.axis=vec(d.axis).Unit
     return setmetatable(self,{__index=Cabin})
 end
@@ -5619,6 +5665,7 @@ function Cabin:build()
         if e.mat=="paint" then pcall(function() p.TextureID="" end) p.Color=self.color
         elseif e.mat=="light" or e.mat=="star" then pcall(function() p.TextureID="" end) p.Color=hex(e.mat=="light" and d.amb or 0xDCE8FF)
         else p.Color=tex~="" and Color3.new(1,1,1) or hex(e.color) end
+        if not d.guest then Works.cabinDress(p,e,self.mods) end
         if e.mat=="light" then self.glow=self.glow or {} table.insert(self.glow,p) elseif e.mat=="star" then self.stars=p end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})
@@ -7987,17 +8034,49 @@ function Motion.new(c)
     local G,R,D,player,ui=c.G,c.R,c.D,c.player,c.ui
     local M={names=Motion.NAMES}
     local m
+    -- Manual look is independent of steering and belongs only to the chase/panorama camera.
+    local o={yaw=0,pitch=0,w=0,goalYaw=0,goalPitch=0,hold=0,sx=0,sy=0}
+    M.orbit=o
+    function M.orbitCancel()
+        o.drag=nil o.sx,o.sy,o.hold,o.yaw,o.pitch,o.w,o.goalYaw,o.goalPitch=0,0,0,0,0,0,0,0
+    end
+    local function orbitDelta(yaw,pitch)
+        if abs(yaw)+abs(pitch)<.00001 then return end
+        o.goalYaw=D.turn(o.goalYaw+yaw) o.goalPitch=clamp(o.goalPitch+pitch,-.48,.9)
+        o.hold=1.6 M.sweepAt=nil
+    end
+    function M.orbitBegin(io)
+        local typ=io.UserInputType
+        if o.drag or (typ~=Enum.UserInputType.Touch and typ~=Enum.UserInputType.MouseButton1 and typ~=Enum.UserInputType.MouseButton2) then return end
+        o.drag=io o.x,o.y=io.Position.X,io.Position.Y
+    end
+    function M.orbitMove(io)
+        if not o.drag then return end
+        local typ=o.drag.UserInputType
+        if typ==Enum.UserInputType.Touch and io~=o.drag or typ~=Enum.UserInputType.Touch and io.UserInputType~=Enum.UserInputType.MouseMovement then return end
+        local size=max(160,min(ui.w,ui.h))
+        orbitDelta((io.Position.X-o.x)*pi/size,(io.Position.Y-o.y)*1.8/size)
+        o.x,o.y=io.Position.X,io.Position.Y
+    end
+    function M.orbitEnd(io)
+        if o.drag and (io==o.drag or o.drag.UserInputType~=Enum.UserInputType.Touch and io.UserInputType==o.drag.UserInputType) then o.drag=nil end
+    end
+    function M.orbitStick(x,y)
+        local r=math.sqrt(x*x+y*y)
+        local a=r>.16 and (min(1,r)-.16)/(.84*r) or 0
+        o.sx,o.sy=x*a,y*a
+    end
     local function level() return LEVEL[G.motion or 1] or LEVEL[1] end
     local function start(v)
         m={serial=v.serial,speed=v.speed,acc=0,push=0,rate=0,yaw=v.yaw,look=v.yaw,pitch=math.atan(v.grade or 0),vel=min(1,abs(v.speed)/245),y=v.y,
             off=V(),kick=V(),kv=V(),hold=0,pulse=0,pulseTo=0,t=0}
         M.m=m
     end
-    function M.reset(v) start(v) end
+    function M.reset(v) M.orbitCancel() start(v) end
     -- the camera behind the car: position, point it looks at, field of view
     function M.chase(dt,v,spec,far)
         local k=level()
-        if not m or abs(v.x-(m.x or v.x))+abs(v.z-(m.z or v.z))>60 then start(v) end
+        if not m or abs(v.x-(m.x or v.x))+abs(v.z-(m.z or v.z))>60 then M.reset(v) end
         dt=clamp(dt,.001,.1)
         m.t+=dt
         local vel=min(1,abs(v.speed)/245)
@@ -8038,6 +8117,25 @@ function Motion.new(c)
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
         local to=V(m.rate*4.2*k.look,1.08+.7*k.drop*m.vel,-31)+sway
+        -- Look around a stable pivot instead of translating through the car at 180 degrees.
+        -- Keep a parked view; on the road gently return after a brief pause.
+        if o.sx~=0 or o.sy~=0 then orbitDelta(o.sx*2.35*dt,o.sy*1.35*dt) end
+        if not o.drag and o.sx==0 and o.sy==0 and abs(v.speed)>3 then o.hold=max(0,o.hold-dt) end
+        if o.hold<=0 then
+            o.goalYaw=D.turn(o.goalYaw*(exp(-dt*2.8))) o.goalPitch*=exp(-dt*2.8)
+        end
+        if o.hold>0 or o.w>.001 then
+            local ease=1-exp(-dt*16)
+            o.yaw=D.turn(o.yaw+D.turn(o.goalYaw-o.yaw)*ease)
+            o.pitch+=(o.goalPitch-o.pitch)*ease
+            o.w+=((o.hold>0 and 1 or 0)-o.w)*(1-exp(-dt*(o.hold>0 and 13 or 1.8)))
+            local pivot=V(0,2.1,0)
+            local r=(at-pivot).Magnitude
+            local tilt=clamp(math.atan2(at.Y-pivot.Y,max(.1,at.Z))+o.pitch,-.035,1.12)
+            local flat=r*cos(tilt)
+            at=V(sin(o.yaw)*flat+at.X*(1-o.w),max(1.7,pivot.Y+r*sin(tilt)),cos(o.yaw)*flat)
+            to=to:Lerp(pivot,o.w)
+        end
         -- the first look at one's own car: from the headlamps round to the driver's place, ends exactly in the normal view
         local s=M.sweepAt
         if s then
@@ -8758,6 +8856,7 @@ function Phone.client(c)
         if not tall then text(b,14,PH-68,rail,16,player.DisplayName or "",12,dim) text(b,14,PH-50,rail,20,cash(player:GetAttribute("Cash") or 0),16,mint,left,heavy) end
         if st then pages[page](inner,inner.Size.X.Offset,inner.Size.Y.Offset) else para(inner,4,10,300,40,"Телефон включается…",14,dim) end
     end
+    function K.isOpen() return view~=nil end
     function K.close() if view then view.root:Destroy() view=nil K.sure=nil street.menu=false end end
     function K.open(which)
         local garage,visiting=c.state()
@@ -10514,13 +10613,15 @@ Works.SLOTS={
     {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000},{"МАТОВЫЙ",12000},{"КЭНДИ",16000}}},
     {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
     {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
-    {id="trim",name="СПЛИТТЕР И ДИФФУЗОР",note="Чёрный пластик бамперов меняется на карбон",view=-.55,carbon=true,opts={{"ЗАВОДСКОЙ",0},{"КАРБОН",9000},{"КОВАНЫЙ КАРБОН",16000}}},
+    {id="trim",name="СПЛИТТЕР И ДИФФУЗОР",note="Отделка штатных деталей, форма прежняя",view=-.55,carbon=true,opts={{"ЗАВОДСКОЙ",0},{"КАРБОН",9000},{"КОВАНЫЙ КАРБОН",16000},{"САТИНОВЫЙ ГРАФИТ",7500},{"ЧЁРНЫЙ ГЛЯНЕЦ",8500}}},
     {id="chrome",name="ХРОМ",note="Решётка, эмблемы, рамки окон",view=-.6,opts={{"ЗАВОДСКОЙ",0},{"ЧЁРНЫЙ ГЛЯНЕЦ",5000},{"ТЁМНЫЙ ХРОМ",6500},{"ШАМПАНЬ",9000}}},
     {id="rims",name="ДИСКИ",note="Форма остаётся заводской, меняется цвет",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"ЧЁРНЫЕ",4000},{"ГРАФИТ",4000},{"БРОНЗА",5500},{"СЕРЕБРО",4000},{"ШАМПАНЬ",7000}}},
     {id="cal",name="СУППОРТЫ",note="Видны за спицами",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"КРАСНЫЕ",2500},{"ЖЁЛТЫЕ",2500},{"СИНИЕ",2500},{"ЧЁРНЫЕ",2500},{"ЗОЛОТЫЕ",4500}}},
     {id="glass",name="СТЁКЛА",note="Из салона видно как раньше",view=-1.1,opts={{"ЗАВОДСКИЕ",0},{"ЛЁГКАЯ ТОНИРОВКА",1500},{"СРЕДНЯЯ",2500},{"ТЁМНАЯ",4000}}},
     {id="light",name="СВЕТ ФАР",note="Видно вечером и ночью",view=-.3,opts={{"ЗАВОДСКОЙ",0},{"ХОЛОДНЫЙ БЕЛЫЙ",2500},{"ТЁПЛЫЙ РЕТРО",2500}}},
     {id="low",name="ПОСАДКА",note="Только внешний вид, управление не меняется",view=-1.57,opts={{"ЗАВОДСКАЯ",0},{"НИЖЕ НА 2 СМ",3000},{"НИЖЕ НА 4 СМ",5500}}},
+    {id="upholstery",name="ОБИВКА САЛОНА",note="Цвет обивки, фактура и швы сохраняются",cabin=true,opts={{"ЗАВОДСКАЯ",0},{"ДЫМЧАТЫЙ ГРАФИТ",6000},{"ТЁПЛЫЙ КОНЬЯК",8500},{"ВИННЫЙ ТОН",8500},{"ХОЛОДНЫЙ СЛАНЕЦ",8500}}},
+    {id="cabintrim",name="ВСТАВКИ САЛОНА",note="Тон исходных вставок, рисунок сохраняется",cabin=true,opts={{"ЗАВОДСКИЕ",0},{"ДЫМЧАТЫЕ",4000},{"ТЁПЛАЯ БРОНЗА",6500},{"СТАЛЬНОЙ ТОН",6500}}},
     {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
 }
 -- factors on the figures of the car; the gears grow with the top speed
@@ -10550,7 +10651,8 @@ function Works.gain(m,slot,opt)
     elseif slot=="brake" then return opt>1 and string.format("+%d%% к торможению",math.floor((Works.POWER.brake[opt]-1)*100+.5)) or ""
     elseif slot=="tyre" then return opt>1 and string.format("+%.0f%% к сцеплению",(Works.POWER.tyre[opt]-1)*100) or "" end
 end
-local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s end
+local GROUP={engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
+local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s s.group=GROUP[s.id] end
 Works.slot=bySlot
 -- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
 local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
@@ -10588,14 +10690,22 @@ Works.WHEELS={
  kaban={rim={["b9bdc3"]=true}},
  suprema={rim={["4d5156"]=true,["2a2d32"]=true},cal={["a01412"]=true}},
 }
+-- Measured from the existing detailed cabin catalog: never sell a tint for a missing mesh.
+local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
+local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
+local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
 function Works.fits(m,slot)
     if not m or m.hidden or m.street then return false end
     local s=bySlot[slot]
     if not s then return false end
+    if m.workshop and ROLE_FOR_SLOT[slot] then return m.workshop[ROLE_FOR_SLOT[slot]]==true end
+    if slot=="upholstery" then return LEGACY_UPHOLSTERY[m.id]==true end
+    if slot=="cabintrim" then return LEGACY_TRIM[m.id]==true end
     if CARBON[slot] then return CARBON[slot][m.id]==true end
     if s.carbon then return not PLAIN[m.id] end
     if slot=="exhaust" then return m.id~="aervelto" end
     if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
+    if slot=="rims" then local w=Works.WHEELS[m.asset] return w~=nil and w.rim~=nil end
     if slot=="air" then return m.air~=true and m.class==3 end
     return true
 end
@@ -10631,6 +10741,7 @@ end
 local function strip(p) pcall(function() if p.TextureID~="" then p.TextureID="" end end) end
 local function carbon(G,p,opt)
     strip(p)
+    local a=p:FindFirstChildOfClass("SurfaceAppearance") if a then a:Destroy() end
     local M=Enum.Material
     p.Material=M.SmoothPlastic p.Transparency=0
     if G.carbonVariants then p.Color=Color3.new(1,1,1) p.MaterialVariant=opt==3 and "NYDForged" or "NYDTwill" p.Reflectance=.1
@@ -10640,9 +10751,40 @@ local RIM={nil,{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}}
 local CAL={nil,{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}}
 local TINT={nil,{.18,14,18,24},{.09,9,12,16},{.03,5,6,8}}
 local function rgb(t,i) return Color3.fromRGB(t[i or 1],t[(i or 1)+1],t[(i or 1)+2]) end
+local UP={nil,{64,66,70},{152,106,77},{107,49,59},{74,93,110}}
+local CT={nil,{62,62,64},{141,106,76},{93,103,114}}
+local AERO={nil,nil,nil,{48,51,55},{15,17,20}}
+-- Preserve material, texture ID, normal map and stitching; an image-backed mesh uses a multiplier.
+local function tone(p,c)
+    if not c then return end
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    local textured=p:IsA("MeshPart") and p.TextureID~=""
+    local color=rgb(c)
+    if a or textured then color=color:Lerp(Color3.new(1,1,1),.43) end
+    if a then a.Color=color else p.Color=color end
+end
+function Works.cabinDress(p,e,m)
+    if not m or e.group~="C" then return end
+    if e.mat=="leather" or e.mat=="soft" or e.mat=="fabric" then tone(p,UP[m.upholstery or 1])
+    elseif e.mat=="wood" or e.mat=="carbon" then tone(p,CT[m.cabintrim or 1]) end
+end
+local function aero(G,p,opt)
+    if opt==2 or opt==3 then carbon(G,p,opt)
+    elseif AERO[opt] then tone(p,AERO[opt]) p.MaterialVariant="" p.Material=Enum.Material.SmoothPlastic p.Reflectance=opt==5 and .19 or .02 end
+end
 function Works.dress(G,p,e,m,asset)
     if not m then return end
     local cat,M=e.cat,Enum.Material
+    -- Only explicit source-role suffixes may color the new imported parts.
+    local role=p.Name:match("_(%a+)$")
+    if role=="upholstery" and cat=="I" then tone(p,UP[m.upholstery or 1]) return
+    elseif role=="cabintrim" and cat=="I" then tone(p,CT[m.cabintrim or 1]) return
+    elseif role=="aerotrim" and cat=="K" then if (m.trim or 1)>1 then aero(G,p,m.trim) end return
+    elseif e.kind=="wheel" and cat=="M" and role=="rim" then tone(p,RIM[m.rims or 1]) return
+    elseif role=="caliper" and (e.kind=="shell" and cat=="C" or e.kind=="wheel" and cat=="M") then
+        -- Measured imported calipers are fixed shell pieces, not rotating spokes.
+        tone(p,CAL[m.cal or 1]) return
+    end
     if e.kind=="wheel" then
         if cat~="M" then return end
         local roles=Works.WHEELS[asset]
@@ -10663,7 +10805,7 @@ function Works.dress(G,p,e,m,asset)
         elseif f==5 then p.MaterialVariant="" p.Material=M.Plastic p.Reflectance=0 p.Color=p.Color:Lerp(Color3.new(.09,.09,.1),.16)
         elseif f==6 then local h,s,v=p.Color:ToHSV() p.Color=Color3.fromHSV(h,math.min(1,s*1.28),v*.8) p.Reflectance=.24 end
     elseif cat=="K" then
-        if (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then carbon(G,p,m.trim) end
+        if not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then aero(G,p,m.trim) end
     elseif cat=="C" and (m.chrome or 1)>1 then
         strip(p) p.Material=M.Metal
         p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or m.chrome==4 and Color3.fromRGB(205,186,152) or Color3.fromRGB(92,97,104)
@@ -10706,19 +10848,20 @@ function Works.server(c)
     function W.fit(p,id,slot,opt)
         local _,m=c.byId(id)
         if not m or type(slot)~="string" or type(opt)~="number" or opt%1~=0 or not c.owns(p,id) then return end
-        if type(p:GetAttribute("Studio"))~="string" or not Works.fits(m,slot) then return end
+        if type(p:GetAttribute("Studio"))~="string" or p:GetAttribute("WorkshopCar")~=id or not Works.fits(m,slot) or not c.canFit(p,id,m) then return end
+        if not c.writable(p) then c.net:FireClient(p,"works","temporary",slot,opt,id) return end
         local price=Works.price(m,slot,opt)
         if not price then return end
         local q=shelf(p,id,true)
         if not q then return end
         local key=slot..":"..opt
         if price>0 and not q.own[key] then
-            if not c.Economy.spend(p,price,"workshop") then c.net:FireClient(p,"works","cash",slot,opt) return end
+            if not c.Economy.spend(p,price,"workshop") then c.net:FireClient(p,"works","cash",slot,opt,id) return end
             q.own[key]=true
         end
         q.on[slot]=opt>1 and opt or nil
         c.touch(p) c.share(p)
-        c.net:FireClient(p,"works","done",slot,opt)
+        c.net:FireClient(p,"works","done",slot,opt,id)
     end
     function W.owned(p,id) -- for the panel: which steps are paid
         local q=shelf(p,id)
@@ -10822,35 +10965,40 @@ function Works.client(c)
     local mid=Enum.TextXAlignment.Center
     text("TextLabel",panel,0,44,402,22,"МАСТЕРСКАЯ",14,ice)
     local carName=text("TextLabel",panel,0,62,402,34,"",25,paper,nil,heavy)
-    local prev=text("TextButton",panel,0,106,60,58,"‹",34,paper,mid,heavy,line,.06,12)
-    local nextB=text("TextButton",panel,337,106,60,58,"›",34,paper,mid,heavy,line,.06,12)
-    local head=text("TextLabel",panel,66,108,265,30,"",18,paper,mid,heavy)
-    local count=text("TextLabel",panel,66,138,265,20,"",12,dim,mid)
-    local note=text("TextLabel",panel,0,170,397,20,"",12,dim)
+    local tabs={}
+    for i,name in ipairs({"МОТОР","КУЗОВ","КОЛЁСА","САЛОН"}) do
+        tabs[i]=text("TextButton",panel,(i-1)*100,102,97,35,name,14,dim,mid,bold,line,.06,8)
+    end
+    local prev=text("TextButton",panel,0,142,60,51,"‹",34,paper,mid,heavy,line,.06,12)
+    local nextB=text("TextButton",panel,337,142,60,51,"›",34,paper,mid,heavy,line,.06,12)
+    local head=text("TextLabel",panel,66,141,265,29,"",18,paper,mid,heavy)
+    local count=text("TextLabel",panel,66,171,265,20,"",12,dim,mid)
+    local note=text("TextLabel",panel,0,198,397,20,"",12,dim)
     local rows={}
     for i=1,6 do
-        local b=text("TextButton",panel,0,196+(i-1)*46,397,42,"",15,paper,nil,bold,line,.12,12)
-        local sw=box("ImageLabel",b,9,7,28,28,line,0,8)
-        local name=text("TextLabel",b,48,0,226,42,"",14,paper)
-        local tag=text("TextLabel",b,268,0,117,42,"",14,dim,Enum.TextXAlignment.Right)
+        local b=text("TextButton",panel,0,222+(i-1)*42,397,39,"",15,paper,nil,bold,line,.12,12)
+        local sw=box("ImageLabel",b,9,6,27,27,line,0,8)
+        local name=text("TextLabel",b,48,0,216,39,"",14,paper)
+        local tag=text("TextLabel",b,268,0,117,39,"",14,dim,Enum.TextXAlignment.Right)
         local edge=Instance.new("UIStroke") edge.Thickness=2 edge.Color=ice edge.Enabled=false edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border edge.Parent=b
         rows[i]={b=b,sw=sw,name=name,tag=tag,edge=edge}
     end
-    local buy=text("TextButton",panel,130,478,267,58,"",18,ink,mid,heavy,ice,0,12)
-    local back=text("TextButton",panel,0,478,122,58,"НАЗАД",15,paper,mid,bold,line,.06,12)
+    local buy=text("TextButton",panel,130,480,267,56,"",18,ink,mid,heavy,ice,0,12)
+    local back=text("TextButton",panel,0,480,122,56,"НАЗАД",15,paper,mid,bold,line,.06,12)
     local cash=text("TextLabel",panel,0,541,397,22,"",13,dim)
     local m,slots,at,pick,paid,hidden,waiting
     local function on(slot) local t=K.mine(m.id) return t and t[slot] or 1 end
     local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
     local SW={
         light={{235,238,240},{214,230,255},{255,208,142}},finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210},{44,52,62},{24,66,132}},chrome={{214,218,224},{18,19,22},{92,97,104},{205,186,152}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}},
+        upholstery={{132,123,111},UP[2],UP[3],UP[4],UP[5]},cabintrim={{132,123,111},CT[2],CT[3],CT[4]},trim={{96,98,102},nil,nil,AERO[4],AERO[5]},
         cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
     local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
     local function preview() -- the car shows the step under the finger before it is paid
         local s=slots[at]
         local t={} for k,v in pairs(K.mine(m.id) or {}) do t[k]=v end
         t[s.id]=pick>1 and pick or nil
-        G.mods=t
+        G.mods=t G.workshopCabin=s.cabin==true
         c.respawn()
         if s.id=="exhaust" and pick>1 and c.shot then c.shot(pick) end
         if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
@@ -10859,6 +11007,10 @@ function Works.client(c)
         local s=slots[at]
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
+        for i,tab in ipairs(tabs) do
+            local available=false for _,q in ipairs(slots) do if q.group==i then available=true break end end
+            tab.Visible=available tab.BackgroundColor3=i==s.group and ice or line tab.TextColor3=i==s.group and ink or dim
+        end
         local cur=on(s.id)
         for i,r in ipairs(rows) do
             local o=s.opts[i]
@@ -10872,36 +11024,42 @@ function Works.client(c)
                 r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true
                 r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
-                r.name.Position=UDim2.fromOffset(r.sw.Visible and 48 or 14,0) r.name.Size=UDim2.fromOffset(r.sw.Visible and 216 or 250,42)
+                r.name.Position=UDim2.fromOffset(r.sw.Visible and 48 or 14,0) r.name.Size=UDim2.fromOffset(r.sw.Visible and 216 or 250,39)
             end
         end
         local price=Works.price(m,s.id,pick)
         local have=player:GetAttribute("Cash")
         local short=not owns(s.id,pick) and type(have)=="number" and have<price
-        buy.Text=waiting and "..." or pick==cur and "УСТАНОВЛЕНО" or owns(s.id,pick) and "ПОСТАВИТЬ" or short and "НЕ ХВАТАЕТ  "..money(price-have) or "КУПИТЬ  "..money(price)
-        buy.BackgroundColor3=(pick==cur or short) and line or ice buy.TextColor3=(pick==cur or short) and dim or ink
+        local temporary=player:GetAttribute("WalletTemporary")==true
+        buy.Text=waiting and "..." or pick==cur and "УСТАНОВЛЕНО" or temporary and "СОХРАНЕНИЕ НЕДОСТУПНО" or owns(s.id,pick) and "ПОСТАВИТЬ" or short and "НЕ ХВАТАЕТ  "..money(price-have) or "КУПИТЬ  "..money(price)
+        buy.BackgroundColor3=(pick==cur or short or temporary) and line or ice buy.TextColor3=(pick==cur or short or temporary) and dim or ink
         cash.Text=type(have)=="number" and "У ВАС  "..money(have).."   •   купленное меняйте бесплатно" or "Купленное меняйте бесплатно"
     end
     local function go(i)
-        at=(i-1)%#slots+1 pick=on(slots[at].id) waiting=nil
-        preview() draw() c.look(slots[at].view,slots[at].high)
+        at=(i-1)%#slots+1 pick=on(slots[at].id)
+        preview() draw() c.look(slots[at].view,slots[at].high,slots[at].cabin)
     end
-    for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i waiting=nil preview() draw() end) end
+    for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i preview() draw() end) end
+    for i,tab in ipairs(tabs) do tab.Activated:Connect(function()
+        if K.open then for j,s in ipairs(slots) do if s.group==i then go(j) break end end end
+    end) end
     prev.Activated:Connect(function() if K.open then go(at-1) end end)
     nextB.Activated:Connect(function() if K.open then go(at+1) end end)
-    buy.Activated:Connect(function()
-        if not K.open or waiting then return end
-        local s=slots[at]
-        if pick==on(s.id) then return end
+    local function request()
+        if not K.open or waiting or player:GetAttribute("WalletTemporary")==true then return false end
+        local s=slots[at] local have=player:GetAttribute("Cash")
+        if pick==on(s.id) or not owns(s.id,pick) and type(have)=="number" and have<Works.price(m,s.id,pick) then return false end
         local token={} waiting=token
         net:FireServer("mod",m.id,s.id,pick)
         task.delay(4,function() if waiting==token then waiting=nil if K.open then draw() end end end)
-        draw()
-    end)
+        draw() return true
+    end
+    buy.Activated:Connect(request)
     function K.show(motor)
-        if K.open or not motor then return end
+        if K.open or not motor or type(player:GetAttribute("Studio"))~="string" or player:GetAttribute("WorkshopCar")~=motor.id then return end
+        if motor.workshop and not c.assetReady(motor) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,c.now()) return end
         local list={}
-        for _,s in ipairs(Works.SLOTS) do if Works.fits(motor,s.id) then list[#list+1]=s end end
+        for group=1,4 do for _,s in ipairs(Works.SLOTS) do if s.group==group and Works.fits(motor,s.id) then list[#list+1]=s end end end
         if #list==0 then return end
         K.open=true m=motor slots=list paid={} hidden={}
         for _,f in ipairs(menu:GetChildren()) do if f:IsA("GuiObject") and f~=panel and f.Visible and f.Position.Y.Offset>30 then hidden[f]=true f.Visible=false end end
@@ -10914,21 +11072,21 @@ function Works.client(c)
         K.open=false waiting=nil panel.Visible=false
         for f in pairs(hidden) do f.Visible=true end
         K.set(0,true)
-        G.mods=K.mine(m.id)
+        G.mods=K.mine(m.id) G.workshopCabin=false
         if not silent then c.respawn() c.look(nil) end
     end
     back.Activated:Connect(function() K.close() end)
     K.test={slots=function() return slots end,go=go,slot=function(id) for i,s in ipairs(slots) do if s.id==id then go(i) end end end,pick=function(i) pick=i preview() draw() end,
-        buy=function() local s=slots[at] net:FireServer("mod",m.id,s.id,pick) end}
-    net.OnClientEvent:Connect(function(op,what,a,b)
+        request=request,buy=function() local s=slots[at] net:FireServer("mod",m.id,s.id,pick) end}
+    net.OnClientEvent:Connect(function(op,what,a,b,id)
         if op~="works" then return end
         if what=="owned" then
             if K.open and a==m.id and type(b)=="table" then for _,k in ipairs(b) do paid[k]=true end draw() end
         elseif what=="done" then
-            if K.open then paid[a..":"..b]=true waiting=nil c.chime() task.defer(function() if K.open then draw() end end) end
-        elseif what=="cash" then waiting=nil ui:message("НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) if K.open then draw() end end
+            if K.open and id==m.id then paid[a..":"..b]=true waiting=nil c.chime() task.defer(function() if K.open then draw() end end) end
+        elseif (what=="cash" or what=="temporary") and K.open and id==m.id then waiting=nil ui:message(what=="temporary" and "СОХРАНЕНИЕ НЕДОСТУПНО" or "НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) draw() end
     end)
-    for _,n in ipairs({"Mods","Cash"}) do player:GetAttributeChangedSignal(n):Connect(function() if K.open then draw() end end) end
+    for _,n in ipairs({"Mods","Cash","WalletTemporary"}) do player:GetAttributeChangedSignal(n):Connect(function() if K.open then draw() end end) end
     return K
 end
 return Works
@@ -11692,6 +11850,554 @@ return Guns
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Boutique">
+        <Properties>
+          <string name="Name">Boutique</string>
+          <ProtectedString name="Source"><![CDATA[-- R63: walk-in boutiques. All inventory is a server-owned, persistent subset of the wallet.
+-- Clothing is classic avatar UV artwork; wristwear is a licensed imported mesh, never a substitute made of parts.
+local B={}
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local M=Enum.Material
+local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
+-- Only the reviewed Marine replacement is in this queue; OLD rejected watch assets are never loaded.
+-- Insert the two actual new model IDs and enable approval only after both are moderated.
+B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205}}
+B.WATCH_APPROVED={cavalier=true}
+-- Stable item IDs retain any wardrobe state. The refused draft textures are not in the catalogue.
+-- Only this final five-piece capsule may be uploaded; no previous draft image IDs are accepted.
+B.TEXTURES={relic_jacket=128313699630863,relic_knit=132212882548797,relic_ivory=136615313636708,relic_jeans=140524182360922,relic_trouser=111795488327643}
+-- Upload is not approval. Release only entries confirmed approved in Creator Hub and actually preloaded.
+B.APPROVED={relic_jacket=true,relic_knit=true,relic_ivory=true,relic_jeans=true,relic_trouser=true}
+B.loadedTextures={}
+B.texturesPending=0
+B.WATCH={cavalier={asset="fashion_watch_marine",world="fashion_watch_marine_world",x=1.015398234889674,z=.9539634250910003}} -- reviewed Marine only
+B.ITEMS={
+    {id="relic_knit",shop="relic",slot="shirt",title="ONYXRITE / Nocturne",desc="Чёрное худи, серебряные кресты и круглый медальон",price=4200},
+    {id="relic_jacket",shop="relic",slot="shirt",title="ONYXRITE / Reliquary",desc="Кожаная куртка с серебряной фурнитурой и готической вышивкой",price=6200},
+    {id="relic_ivory",shop="relic",slot="shirt",title="ONYXRITE / Ivory Chapel",desc="Кремовый лонгслив с крупным готическим крестом",price=2800},
+    {id="relic_jeans",shop="relic",slot="pants",title="ONYXRITE / Cathedral Denim",desc="Графитовый деним с вышитыми крестами и контрастными швами",price=3500},
+    {id="relic_trouser",shop="relic",slot="pants",title="ONYXRITE / Night Cargo",desc="Тёмные карго с медальонами и серебряными молниями",price=3900},
+    {id="cavalier",shop="time",slot="watch",title="VORSAINE / Marine 01",desc="Стальной дайвер, глубокий циферблат и точная отделка браслета",price=18500},
+    {id="vertige",shop="time",slot="watch",title="VORSAINE / Calibre N.04",desc="Открытый механизм, спортивная архитектура",price=48500},
+}
+B.byID={}
+for _,i in ipairs(B.ITEMS) do B.byID[i.id]=i end
+-- Independent outfit/position mapping: three tops, two bottoms, no implicit catalogue-index pairing.
+B.LOOKS={
+    relic_knit={pants="relic_jeans",x=-14,y=6,z=4.7,turn=0},
+    relic_jacket={pants="relic_trouser",x=14,y=6,z=4.7,turn=0},
+    relic_ivory={pants="relic_jeans",x=17,y=6.7,z=20,turn=math.pi/2},
+}
+local cached=setmetatable({},{__mode="k"})
+local function shelf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
+function B.watchData(id,world)
+    local meta=B.WATCH[id] local s=shelf() local model=meta and s and s:FindFirstChild(world and meta.world or meta.asset)
+    if not model then return end
+    if cached[model] then return cached[model],meta end
+    -- Server sets MeshParts before parenting the source; clients can receive descendants over several frames.
+    -- Do not cache a partially replicated source or accept a stale/empty asset.
+    local expected=model:GetAttribute("MeshParts")
+    if type(expected)~="number" or expected<1 then return end
+    local actual=0
+    for _,p in ipairs(model:GetDescendants()) do if p:IsA("MeshPart") then actual+=1 end end
+    if actual<expected then return end
+    local ref
+    for _,p in ipairs(model:GetDescendants()) do if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end end
+    if not ref or ref.Size.X<=0 then return end
+    local out={} local k=.2/ref.Size.X local turn=A(0,math.pi,0)
+    for _,p in ipairs(model:GetDescendants()) do
+        if p:IsA("MeshPart") and p~=ref and not p.Name:find("REF",1,true) then
+            local r=turn*ref.CFrame:ToObjectSpace(p.CFrame)
+            out[#out+1]={src=p,cf=C(r.Position*k)*r.Rotation,size=p.Size*k}
+        end
+    end
+    if #out>0 and #out<=64 then cached[model]=out return out,meta end
+end
+function B.available(i)
+    return i.slot=="watch" and B.WATCH_APPROVED[i.id]==true and B.watchData(i.id)~=nil and B.watchData(i.id,true)~=nil or i.slot~="watch" and B.APPROVED[i.id]==true and B.loadedTextures[i.id]==true
+end
+-- Explicit asset check: the actual ShirtTemplate/PantsTemplate (not just a positive numeric ID).
+-- Run only on the four owned texture images, in parallel, outside joining/remote invocations.
+local function probeTexture(i)
+    local uri="rbxassetid://"..B.TEXTURES[i.id]
+    local class=i.slot=="shirt" and "Shirt" or "Pants"
+    local item=Instance.new(class) item[class.."Template"]=uri
+    local provider=game:GetService("ContentProvider")
+    local loaded=false
+    local ok=pcall(function()
+        provider:PreloadAsync({item},function(_,status) if status==Enum.AssetFetchStatus.Success then loaded=true end end)
+        loaded=loaded or provider:GetAssetFetchStatus(uri)==Enum.AssetFetchStatus.Success
+    end)
+    item:Destroy()
+    return ok and loaded
+end
+function B.checkTextures(refresh)
+    for _,i in ipairs(B.ITEMS) do
+        if B.APPROVED[i.id] and (B.TEXTURES[i.id] or 0)>0 then
+            B.texturesPending+=1
+            task.spawn(function()
+                for attempt=1,2 do
+                    if probeTexture(i) then B.loadedTextures[i.id]=true break end
+                    task.wait(.5*attempt)
+                end
+                B.texturesPending-=1
+                if B.loadedTextures[i.id] and refresh then refresh() end
+                if not B.loadedTextures[i.id] then warn("[NYD] fashion texture unavailable",i.id) end
+            end)
+        end
+    end
+end
+function B.state(pr)
+    if type(pr.life)~="table" then pr.life={} end
+    local old=pr.life.boutique
+    if type(old)~="table" then old={} end
+    local owned,equipped={},{}
+    for _,i in ipairs(B.ITEMS) do
+        if type(old.owned)=="table" and old.owned[i.id]==true then owned[i.id]=true end
+    end
+    for _,i in ipairs(B.ITEMS) do
+        if owned[i.id] and type(old.equipped)=="table" and old.equipped[i.slot]==i.id then equipped[i.slot]=i.id end
+    end
+    local s={owned=owned,equipped=equipped} pr.life.boutique=s return s
+end
+function B.equipped(pr,slot)
+    local id=B.state(pr).equipped[slot]
+    return id and B.available(B.byID[id]) and id or nil
+end
+function B.watch(parent,id,base,width,depth,attach,world)
+    local list,meta=B.watchData(id,world or attach~=nil)
+    if not list then return end
+    local scale=math.clamp(math.max(width/meta.x,depth/meta.z)*1.045,.04,12)
+    local group=Instance.new("Model") group.Name="NYDWristwatch"
+    group:SetAttribute("BoutiqueItem",id) group:SetAttribute("BoutiqueMeshCount",#list)
+    for _,q in ipairs(list) do
+        local p=q.src:Clone()
+        for _,d in ipairs(p:GetDescendants()) do if not d:IsA("SurfaceAppearance") and not d:IsA("Decal") and not d:IsA("Texture") then d:Destroy() end end
+        p.Size=q.size*scale p.CFrame=base*C(q.cf.Position*scale)*q.cf.Rotation
+        p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
+        if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
+        p.Parent=group
+    end
+    group.WorldPivot=base group.Parent=parent return group
+end
+local originals=setmetatable({},{__mode="k"})
+local function occludes(a,shirt,pants)
+    local k=a.AccessoryType.Name
+    return shirt and (k=="TShirt" or k=="Shirt" or k=="Jacket" or k=="Sweater" or k=="DressSkirt")
+        or pants and (k=="Pants" or k=="Shorts" or k=="DressSkirt")
+end
+local function layers(character,old,shirt,pants)
+    local h=character:FindFirstChildOfClass("Humanoid") if not h then return end
+    old.layers=old.layers or {}
+    for _,a in ipairs(character:GetChildren()) do
+        if a:IsA("Accessory") and occludes(a,shirt,pants) then
+            local prior=a.Archivable a.Archivable=true local copy=a:Clone() a.Archivable=prior
+            if copy then
+                local weld=copy:FindFirstChild("AccessoryWeld",true) if weld then weld:Destroy() end
+                old.layers[#old.layers+1]=copy a:Destroy()
+            end
+        end
+    end
+    for i=#old.layers,1,-1 do
+        local a=old.layers[i]
+        if not occludes(a,shirt,pants) then
+            local ok=pcall(function() h:AddAccessory(a) end)
+            if ok then table.remove(old.layers,i) end
+        end
+    end
+end
+local function textile(character,slot,id)
+    local class=slot=="shirt" and "Shirt" or "Pants"
+    local property=class.."Template"
+    local obj=character:FindFirstChildOfClass(class)
+    local tex=id and B.TEXTURES[id]
+    if not tex or tex<=0 or not B.APPROVED[id] then return end
+    if not obj then obj=Instance.new(class) obj.Name="NYD_"..class obj.Parent=character end
+    local uri="rbxassetid://"..tex
+    if obj[property]~=uri then obj[property]=uri end
+    if obj.Color3~=Color3.new(1,1,1) then obj.Color3=Color3.new(1,1,1) end
+end
+function B.apply(pr,c,p,appearance)
+    if not c then return end
+    local old=originals[c] or {} originals[c]=old
+    local s=B.state(pr)
+    local ready=true
+    if p and not appearance then local ok,loaded=pcall(function() return p:HasAppearanceLoaded() end) if ok and loaded==false then ready=false end end
+    if ready then
+    for _,slot in ipairs({"shirt","pants"}) do
+        local class=slot=="shirt" and "Shirt" or "Pants" local prop=class.."Template"
+        local obj=c:FindFirstChildOfClass(class)
+        local id=s.equipped[slot] local tex=id and B.TEXTURES[id]
+        if not old[slot] or appearance and obj and obj[prop]~=(tex and "rbxassetid://"..tex) then
+            old[slot]={template=obj and obj[prop] or nil,color=obj and obj.Color3 or nil,had=obj~=nil}
+        end
+        if tex and tex>0 and B.available(B.byID[id]) then textile(c,slot,id)
+        elseif old[slot].had then
+            if not obj then obj=Instance.new(class) obj.Parent=c end
+            local uri,color=old[slot].template or "",old[slot].color or Color3.new(1,1,1)
+            if obj[prop]~=uri then obj[prop]=uri end
+            if obj.Color3~=color then obj.Color3=color end
+        elseif obj and obj.Name=="NYD_"..class then obj:Destroy() end
+    end
+    layers(c,old,B.equipped(pr,"shirt"),B.equipped(pr,"pants"))
+    end
+    -- Reuse the exact existing real wrist model for unchanged equipment. Refreshes from
+    -- clothing purchases, texture readiness or appearance load must not churn 10–16 MeshParts.
+    local previous=c:FindFirstChild("NYDWristwatch")
+    local wrist=c:FindFirstChild("LeftLowerArm") or c:FindFirstChild("Left Arm")
+    local watch=s.equipped.watch
+    if not wrist or not wrist:IsA("BasePart") or not watch or not B.available(B.byID[watch]) then watch=nil end
+    local saved=old.watch
+    local valid=watch~=nil and saved~=nil and previous~=nil and previous==saved.model
+        and previous:IsA("Model") and saved.id==watch and saved.wrist==wrist
+        and (saved.size-wrist.Size).Magnitude<.001 and previous:GetAttribute("BoutiqueItem")==watch
+    if valid then
+        local source=B.watchData(watch,true)
+        local expected=source and #source or 0
+        local meshIDs={}
+        for _,q in ipairs(source or {}) do meshIDs[q.src.MeshId]=(meshIDs[q.src.MeshId] or 0)+1 end
+        local count=0
+        for _,q in ipairs(previous:GetChildren()) do if q:IsA("MeshPart") then
+            local weld=q:FindFirstChildWhichIsA("WeldConstraint")
+            if q.Anchored or q.CanCollide or not weld or weld.Part0~=wrist or weld.Part1~=q or not weld.Enabled
+                or (meshIDs[q.MeshId] or 0)<1 then valid=false break end
+            meshIDs[q.MeshId]-=1 count+=1
+        end end
+        if expected<1 or count~=expected or previous:GetAttribute("BoutiqueMeshCount")~=expected then valid=false end
+    end
+    if not valid then
+        if previous then previous:Destroy() end
+        old.watch=nil
+        if watch then
+            local model=B.watch(c,watch,wrist.CFrame*C(0,-wrist.Size.Y*.37,0),wrist.Size.X,wrist.Size.Z,wrist)
+            if model then old.watch={id=watch,model=model,wrist=wrist,size=wrist.Size} else watch=nil end
+        end
+    end
+    if p and p:GetAttribute("BoutiqueWatch")~=(watch or "") then p:SetAttribute("BoutiqueWatch",watch or "") end
+end
+
+-- A small set of architecture pieces; neither merchandise nor mannequins are approximated with primitives.
+function B.front(G,parent,s,w,d,color)
+    local black=s.boutique=="relic"
+    local marble=black and 0x292A30 or 0xE2DFD7
+    local steel=black and 0xA9A7A1 or 0xB69B68
+    local dark=black and 0x101215 or 0x23302C
+    local function b(x,y,z,a,h,l,c,mat,alpha) return G.part(parent,s.frame*C(x,y,z),V(a,h,l),c,mat or M.Marble,nil,alpha) end
+    b(0,7.5,(d+35)/2,w,15,d-35,color)
+    for _,side in ipairs({-1,1}) do
+        b(side*(w+48)/4,7.5,17.5,(w-48)/2,15,35,color)
+        b(side*(w+48)/4,7.5,-.35,(w-48)/2,15,.8,marble)
+        b(side*23.5,7.5,-.55,1.3,15,1.5,steel,M.Metal)
+        b(side*14,5.65,-.08,19,10.6,.18,0xC9D8D6,M.Glass,.66)
+        b(side*14,.55,-.25,19,1,.65,marble)
+        b(side*5.2,5.5,-.42,.65,11,.75,steel,M.Metal)
+        b(side*14,10.95,-.35,18,.38,.9,steel,M.Metal)
+        b(side*23.2,6,-1.1,.12,9.3,.16,0xFFF0CA,M.Neon)
+    end
+    b(0,12.95,-.5,48,3.8,1.4,dark,M.Metal)
+    G.sign(b(0,13,-1.25,37,2.7,.16,dark,M.Metal),s.name,black and 0xE4E1D9 or 0xF5E0AC)
+    b(0,11.02,-1,48,.13,.8,steel,M.Metal)
+    b(0,14.95,-1,48,.13,.8,steel,M.Metal)
+end
+local function interior(site,parent)
+    local noir=site.boutique=="relic" local wall=noir and 0x29282D or 0xD6CEC1
+    local floor=noir and 0x454349 or 0xE0D9C9 local brass=noir and 0xBFC0BE or 0xB39768
+    local dark=noir and 0x131318 or 0x4B3124
+    local model=Instance.new("Model") model.Name="Boutique_"..site.boutique model.Parent=parent
+    local function b(x,y,z,w,h,d,col,mat,alpha,solid)
+        local p=Instance.new("Part") p.Size=V(w,h,d) p.CFrame=site.frame*C(x,y,z)
+        p.Color=rgb(col) p.Material=mat or M.SmoothPlastic p.Anchored=true p.CanTouch=false
+        p.CanCollide=solid==true p.CanQuery=p.CanCollide p.Transparency=alpha or 0
+        p.CastShadow=not (alpha or mat==M.Neon) p.TopSurface=Enum.SurfaceType.Smooth p.Parent=model return p
+    end
+    b(0,.1,17.5,47.8,.24,35,floor,M.Marble,nil,true)
+    b(0,14.7,17.5,47.9,.55,35,wall)
+    b(0,7.5,34.6,47.8,15,.65,dark,noir and M.Slate or M.Wood)
+    for _,sgn in ipairs({-1,1}) do
+        b(sgn*23.6,7.5,17.5,.6,15,35,wall,M.Marble)
+        b(sgn*14,5.4,0,19,10.8,.22,wall,M.Glass,1,true) -- physical glazing, geometry on the city client
+        for k=1,5 do b(sgn*23.22,7.5,k*6,.15,13,.32,brass,M.Metal) end
+        b(sgn*17,13.8,17.5,.17,.1,30,0xFFEAC3,M.Neon)
+        b(sgn*23.1,.4,17.5,.4,.6,34,brass,M.Metal)
+        b(sgn*23,14.05,17,.4,.18,33,brass,M.Metal)
+        -- window plinths and display galleries; figures/products appear only with actual assets.
+        b(sgn*14,1.6,4.7,11,3.1,5,dark,M.Marble,nil,true)
+        b(sgn*14,3.2,4.7,11.2,.15,5.2,brass,M.Metal)
+        b(sgn*17,2,20,8,3.8,11,dark,noir and M.Slate or M.Wood,nil,true)
+        b(sgn*17,4,20,8.2,.18,11.2,brass,M.Metal)
+        if not noir then
+            b(sgn*17,5.05,14.5,8,2,.14,0xB1D0D3,M.Glass,.7,true)
+            b(sgn*17,5.05,25.5,8,2,.14,0xB1D0D3,M.Glass,.7,true)
+            for _,side in ipairs({-1,1}) do b(sgn*17+side*4,5.05,20,.14,2,11,0xB1D0D3,M.Glass,.7,true) end
+            b(sgn*17,6.1,20,8,.12,11,0xB1D0D3,M.Glass,.7,true)
+        end
+        local light=Instance.new("PointLight") light.Color=rgb(0xFFF1DA) light.Brightness=1.2 light.Range=24 light.Shadows=false
+        light.Parent=b(sgn*10,13,16,.3,.2,.3,0xFFE8B4,M.Neon)
+    end
+    for _,x in ipairs({-9,9}) do b(x,.24,17.5,.12,.02,35,brass,M.Metal) end
+    local sign=b(0,10.3,33.9,27,3,.18,dark)
+    local sg=Instance.new("SurfaceGui") sg.Face=Enum.NormalId.Front sg.LightInfluence=.25 sg.MaxDistance=80 sg.Parent=sign
+    local label=Instance.new("TextLabel") label.BackgroundTransparency=1 label.Size=UDim2.fromScale(1,1) label.Font=Enum.Font.GothamMedium label.TextColor3=rgb(0xE7D7B5) label.TextScaled=true label.Text=site.name label.Parent=sg
+    b(0,2.45,27.5,11,4.8,3.6,dark,M.Wood,nil,true)
+    local counter=b(0,4.95,27.5,11.2,.22,3.8,brass,M.Metal)
+    local pr=Instance.new("ProximityPrompt") pr.Name="BoutiqueCounter" pr.ActionText="Открыть каталог" pr.ObjectText=site.name pr.MaxActivationDistance=10 pr.RequiresLineOfSight=false pr.HoldDuration=.2 pr.Style=Enum.ProximityPromptStyle.Custom pr.Parent=counter
+    return model,pr
+end
+function B.server(ctx)
+    local folder=Instance.new("Folder") folder.Name="NYDBoutiques" folder.Parent=workspace
+    local remote=Instance.new("RemoteFunction") remote.Name="BoutiqueNet" remote.Parent=ctx.store
+    local open=Instance.new("RemoteEvent") open.Name="BoutiqueOpen" open.Parent=ctx.store
+    B.checkTextures(function() for p,pr in pairs(ctx.profile) do if p.Character then ctx.refresh(p) end end end)
+    local asked,last,catalogAt=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+    local function allowed(p,site)
+        if not ctx.profile[p] or p:GetAttribute("OnFoot")~=true or (p:GetAttribute("Wanted") or 0)>0 or p:GetAttribute("InApartment") or p:GetAttribute("InStore") then return false end
+        local c=p.Character local root=c and c:FindFirstChild("HumanoidRootPart") local h=c and c:FindFirstChildOfClass("Humanoid")
+        if not root or root.Anchored or not h or h.Health<=0 then return false end
+        local v=site.frame:PointToObjectSpace(root.Position)
+        return math.abs(v.X)<=11 and v.Y>=0 and v.Y<=12 and v.Z>=17 and v.Z<=34
+    end
+    local function siteFor(id) for _,s in ipairs(ctx.R.boutiques) do if s.boutique==id then return s end end end
+    local function catalogue(pr,site)
+        local state=B.state(pr) local items={} local moreSoon=false
+        for _,i in ipairs(B.ITEMS) do if i.shop==site.boutique then
+            local available=B.available(i)
+            -- A wristwatch never appears here until BOTH reviewed sources are approved and loaded.
+            -- Historic ownership/equip metadata remains in the save, but no rejected label leaks.
+            if available or i.slot~="watch" and state.owned[i.id] then
+                items[#items+1]={id=i.id,slot=i.slot,title=i.title,desc=i.desc,price=i.price,owned=state.owned[i.id]==true,active=state.equipped[i.slot]==i.id,available=available}
+            elseif i.slot=="watch" then moreSoon=true end
+        end end
+        return {items=items,title=site.name,shop=site.boutique,cash=pr.cash,temporary=pr.readOnly==true,moreSoon=moreSoon}
+    end
+    remote.OnServerInvoke=function(p,op,shop,id)
+        if type(shop)~="string" or #shop>16 or type(op)~="string" then return nil end
+        local site=siteFor(shop)
+        if not site then return nil end
+        if op=="close" then asked[p]=nil return true end -- also clears confirmation when leaving the zone
+        if not allowed(p,site) then asked[p]=nil return nil end
+        local pr=ctx.profile[p]
+        if op=="catalog" then
+            local now=os.clock() if now-(catalogAt[p] or -10)<.3 then return nil end
+            catalogAt[p]=now asked[p]=nil
+            return catalogue(pr,site)
+        end
+        if type(id)~="string" or #id>32 then return nil end
+        local item=B.byID[id] if not item or item.shop~=shop then return nil end
+        if op~="buy" and op~="equip" and op~="remove" then return nil end
+        local now=os.clock() if now-(last[p] or -10)<.2 then return "wait" end last[p]=now
+        if pr.readOnly then return "temporary" end
+        local s=B.state(pr)
+        if op=="remove" then
+            if s.equipped[item.slot]~=id then return "not_worn" end
+            s.equipped[item.slot]=nil
+        elseif not B.available(item) then return "unavailable"
+        elseif not s.owned[id] then
+            if op~="buy" then return "not_owned" end
+            if pr.cash<item.price then return "cash" end
+            local a=asked[p] if not a or a.id~=id or now-a.t>9 then asked[p]={id=id,t=now} return "confirm" end
+            asked[p]=nil
+            if not ctx.spend(p,item.price,"boutique:"..id) then return "cash" end
+            s.owned[id]=true s.equipped[item.slot]=id
+        else
+            s.equipped[item.slot]=id
+        end
+        ctx.mark(p,pr)
+        ctx.refresh(p)
+        task.spawn(ctx.save,p)
+        return catalogue(pr,site)
+    end
+    for _,site in ipairs(ctx.R.boutiques) do
+        local model,prompt=interior(site,folder)
+        prompt.Triggered:Connect(function(p) if allowed(p,site) then asked[p]=nil catalogAt[p]=nil open:FireClient(p,site.boutique) end end)
+        task.spawn(function()
+            local s=shelf() local t=os.clock()
+            while (site.boutique=="time" and (not s or not s:GetAttribute("FashionReady")) or site.boutique=="relic" and B.texturesPending>0) and os.clock()-t<95 do
+                task.wait(.5) s=shelf()
+            end
+            if site.boutique=="time" then for p,pr in pairs(ctx.profile) do if p.Character and B.state(pr).equipped.watch then ctx.refresh(p) end end end
+            for k,item in ipairs(B.ITEMS) do
+                if item.shop==site.boutique and B.available(item) then
+                    if item.slot=="watch" then
+                        local sign=k%2==1 and -1 or 1
+                        B.watch(model,item.id,site.frame*C(sign*17,4.9,20)*A(-math.pi*.37,0,0),1.1,1.1,nil,true)
+                    elseif item.slot=="shirt" then
+                        -- Roblox's own avatar rig, never a homemade fashion dummy.
+                        local desc=Instance.new("HumanoidDescription")
+                        local ok,rig=pcall(function() return game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15) end)
+                        desc:Destroy()
+                        if ok and rig and rig:IsA("Model") then
+                            textile(rig,"shirt",item.id)
+                            local look=B.LOOKS[item.id]
+                            local pants=look and B.byID[look.pants]
+                            if pants and pants.slot=="pants" and B.available(pants) then textile(rig,"pants",pants.id) end
+                            for _,p in ipairs(rig:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Color=rgb(0xB4B1AD) end end
+                            local human=rig:FindFirstChildOfClass("Humanoid") if human then human.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None end
+                            if look then
+                                rig.Name="Lookbook_"..item.id
+                                rig:PivotTo(site.frame*C(look.x,look.y,look.z)*A(0,look.turn,0)) rig.Parent=model
+                            else rig:Destroy() end
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end
+
+function B.client(ctx)
+    local player,street=ctx.player,ctx.street
+    local net=ctx.store:WaitForChild("BoutiqueNet") local open=ctx.store:WaitForChild("BoutiqueOpen")
+    local gui,data,selected,busy,notice=nil,nil,1,false,""
+    local active
+    local PA={base=0x141519,panel=0x24262A,ink=0xF2EDE4,sub=0xA9A49D,accent=0xDFC59A}
+    local function close()
+        if gui then gui:Destroy() gui=nil street.menu=false street.clearInput() end
+        local shop=active active=nil
+        if shop then task.spawn(function() pcall(function() net:InvokeServer("close",shop) end) end) end
+    end
+    local function draw()
+        if not gui or not data then return end
+        gui:ClearAllChildren()
+        local function panel(parent,name,x,y,w,h,color,class)
+            local p=Instance.new(class or "Frame") p.Name=name p.BackgroundColor3=rgb(color) p.BorderSizePixel=0
+            p.Position=UDim2.fromScale(x,y) p.Size=UDim2.fromScale(w,h) p.Parent=parent return p
+        end
+        local function label(parent,text,x,y,w,h,color,font,button)
+            local p=panel(parent,"Text",x,y,w,h,button and PA.panel or PA.base,button and "TextButton" or "TextLabel")
+            p.BackgroundTransparency=button and 0 or 1 p.Font=font or Enum.Font.GothamMedium p.TextColor3=rgb(color)
+            p.Text=text p.TextScaled=true p.TextWrapped=true
+            local limit=Instance.new("UITextSizeConstraint") limit.MinTextSize=10 limit.MaxTextSize=button and 19 or 27 limit.Parent=p
+            return p
+        end
+        local viewport=ctx.camera().ViewportSize local portrait=viewport.X<viewport.Y*1.10 or viewport.X<500
+        local frame=panel(gui,"Boutique",portrait and .02 or .09,.07,portrait and .96 or .82,.86,PA.base)
+        label(frame,data.title,.035,.02,.78,.08,PA.ink,Enum.Font.GothamBold)
+        local closeButton=label(frame,"×",.89,.025,.08,.07,PA.accent,nil,true)
+        closeButton.Name="Close" closeButton.Position=UDim2.new(1,-50,0,8) closeButton.Size=UDim2.fromOffset(42,42)
+        closeButton.Activated:Connect(close)
+        label(frame,"$"..data.cash,.035,.10,.9,.055,PA.accent)
+        if #data.items==0 then
+            local coming=panel(frame,"ComingSoon",.035,.20,.93,.69,PA.panel)
+            label(coming,"НОВАЯ КОЛЛЕКЦИЯ",.05,.20,.90,.18,PA.accent,Enum.Font.GothamBold)
+            label(coming,"Скоро в продаже",.05,.40,.90,.18,PA.ink,Enum.Font.GothamBold)
+            label(coming,"Загляните чуть позже.",.05,.63,.90,.14,PA.sub)
+            return
+        end
+        selected=math.clamp(selected,1,#data.items)
+        local list=panel(frame,"Catalogue",.035,.18,portrait and .93 or .36,portrait and .28 or .66,PA.panel,"ScrollingFrame")
+        list.CanvasSize=UDim2.fromOffset(0,#data.items*48+(data.moreSoon and 46 or 0)) list.ScrollBarThickness=4
+        for k,i in ipairs(data.items) do
+            local row=Instance.new("TextButton") row.BackgroundColor3=rgb(k==selected and 0x504539 or 0x25272B) row.BorderSizePixel=0
+            row.Size=UDim2.new(1,-6,0,44) row.Position=UDim2.fromOffset(0,(k-1)*48)
+            row.Text=i.title.."  •  "..(i.active and "Надето" or not i.available and "Недоступно" or i.owned and "В коллекции" or "$"..i.price)
+            row.TextColor3=rgb(PA.ink) row.Font=Enum.Font.GothamMedium row.TextSize=portrait and 12 or 14 row.TextWrapped=true row.Parent=list
+            row.Activated:Connect(function() selected=k notice="" draw() end)
+        end
+        if data.moreSoon then
+            local hint=Instance.new("TextLabel") hint.Name="MoreSoon" hint.Position=UDim2.fromOffset(0,#data.items*48)
+            hint.Size=UDim2.new(1,-6,0,42) hint.BackgroundTransparency=1 hint.TextColor3=rgb(PA.sub)
+            hint.Font=Enum.Font.GothamMedium hint.TextSize=12 hint.TextWrapped=true hint.Text="Новые модели коллекции скоро" hint.Parent=list
+        end
+        local item=data.items[selected] if not item then return end
+        local view=panel(frame,"Preview",portrait and .035 or .42,portrait and .48 or .18,portrait and .93 or .545,portrait and .29 or .56,0x202327,"ViewportFrame")
+        view.Ambient=rgb(0xD5D0C7) view.LightColor=rgb(0xFFF6E5) view.LightDirection=V(-1,-1,-1)
+        local cam=Instance.new("Camera") cam.FieldOfView=35 cam.Parent=view view.CurrentCamera=cam
+        local focus,dist,angle=nil,nil,math.pi
+        local function rotate(delta) if focus and dist then angle+=delta cam.CFrame=C(focus+V(math.sin(angle)*dist,dist*.09,math.cos(angle)*dist),focus) end end
+        local world=Instance.new("WorldModel") world.Parent=view
+        if item.available and item.slot=="watch" then
+            local model=B.watch(world,item.id,C(),1,1)
+            if model then local cf,size=model:GetBoundingBox() local d=math.max(size.X,size.Y,size.Z) focus=cf.Position dist=d*2.15 angle=math.pi-.32 rotate(0) end
+        elseif item.available and player.Character then
+            local source=player.Character local orig=source.Archivable source.Archivable=true local rig=source:Clone() source.Archivable=orig
+            if rig then
+                for _,obj in ipairs(rig:GetDescendants()) do
+                    if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") or obj.Name=="NYDStyle" then obj:Destroy()
+                    elseif obj:IsA("BasePart") then obj.Anchored=true obj.CanCollide=false end
+                end
+                for _,obj in ipairs(rig:GetChildren()) do if obj:IsA("Accessory") and occludes(obj,item.slot=="shirt",item.slot=="pants") then obj:Destroy() end end
+                textile(rig,item.slot,item.id)
+                rig:PivotTo(C()) rig.Parent=world
+                local cf,size=rig:GetBoundingBox() local d=math.max(size.Y,size.X)
+                focus=cf.Position dist=d*1.9 angle=math.pi-.1 rotate(0)
+            end
+        end
+        if not item.available then label(view,"Модель пока недоступна",.05,.35,.9,.3,PA.sub)
+        else
+            local left=label(view,"‹",.025,.76,.13,.2,PA.accent,nil,true)
+            local right=label(view,"›",.845,.76,.13,.2,PA.accent,nil,true)
+            left.Name="RotateLeft" left.Position=UDim2.new(0,7,1,-43) left.Size=UDim2.fromOffset(36,36)
+            right.Name="RotateRight" right.Position=UDim2.new(1,-43,1,-43) right.Size=UDim2.fromOffset(36,36)
+            view.ClipsDescendants=true
+            left.Activated:Connect(function() rotate(-.5) end)
+            right.Activated:Connect(function() rotate(.5) end)
+        end
+        local description=label(frame,item.desc,portrait and .035 or .42,portrait and .78 or .75,portrait and .93 or .545,.06,PA.sub) description.Name="Description"
+        local action=item.active and "Снять" or not item.available and "Недоступно" or item.owned and "Надеть" or "Купить  $"..item.price
+        local btn=label(frame,action,.035,.86,.93,.075,PA.accent,nil,true) btn.Name="Action"
+        if not item.available and not item.active then btn.Active=false btn.Selectable=false btn.AutoButtonColor=false btn.TextColor3=rgb(PA.sub) end
+        -- Every lower edge is anchored to the real safe-area frame, not an assumed display height.
+        -- Reserve a constant 44px action and separate description/status; scales are only used above these.
+        btn.Position=UDim2.new(.035,0,1,-66) btn.Size=UDim2.new(.93,0,0,44)
+        description.Position=UDim2.new(portrait and .035 or .42,0,1,-99)
+        description.Size=UDim2.new(portrait and .93 or .545,0,0,29)
+        if portrait then
+            view.Size=UDim2.new(.93,0,.52,-104)
+        else
+            list.Size=UDim2.new(.36,0,.82,-74)
+            view.Size=UDim2.new(.545,0,.82,-104)
+        end
+        btn.Activated:Connect(function()
+            if busy or not gui or not item.available and not item.active then return end
+            busy=true
+            local ok,response=pcall(function() return net:InvokeServer(item.active and "remove" or item.owned and "equip" or "buy",data.shop,item.id) end)
+            busy=false
+            if not gui then return end
+            if ok and type(response)=="table" then data=response notice="Коллекция обновлена"
+            else
+                notice=({confirm="Нажмите ещё раз для подтверждения",cash="Недостаточно средств",unavailable="Модель недоступна",temporary="Сохранение недоступно",wait="Подождите секунду"})[tostring(response)] or "Операция недоступна"
+            end
+            draw()
+        end)
+        local status=label(frame,notice,.035,.94,.93,.048,PA.accent) status.Name="Status"
+        status.Position=UDim2.new(.035,0,1,-20) status.Size=UDim2.new(.93,0,0,19)
+    end
+    local function inShop()
+        if not street.on or (player:GetAttribute("Wanted") or 0)>0 then return false end
+        local c=player.Character local r=c and c:FindFirstChild("HumanoidRootPart")
+        if not r then return false end
+        for _,s in ipairs(ctx.R.boutiques) do if s.boutique==active then
+            local v=s.frame:PointToObjectSpace(r.Position)
+            return math.abs(v.X)<=11 and v.Y>=0 and v.Y<=12 and v.Z>=17 and v.Z<=34
+        end end
+        return false
+    end
+    open.OnClientEvent:Connect(function(shop)
+        if gui or busy or not street.on or street.menu then return end
+        busy=true local ok,response=pcall(function() return net:InvokeServer("catalog",shop) end) busy=false
+        if not ok or type(response)~="table" or street.menu then return end
+        active=shop if not inShop() then active=nil return end
+        street.hidePicker() street.menu=true street.clearInput()
+        data=response selected=1 notice=""
+        gui=Instance.new("ScreenGui") gui.Name="NYDBoutique" gui.DisplayOrder=121 gui.ResetOnSpawn=false gui.Parent=player:WaitForChild("PlayerGui")
+        draw()
+        local original=gui
+        task.spawn(function()
+            local size=ctx.camera().ViewportSize
+            while gui==original do
+                task.wait(.25)
+                if not inShop() then close() break end
+                if size~=ctx.camera().ViewportSize then size=ctx.camera().ViewportSize draw() end
+            end
+        end)
+    end)
+    ctx.input.InputBegan:Connect(function(key,processed) if not processed and gui and key.KeyCode==Enum.KeyCode.Escape then close() end end)
+    ctx.G.boutique={close=close}
+end
+return B
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -11783,6 +12489,13 @@ table.insert(M,like(3,{name="KABAN",title="MERZEN",series="KABAN 600",kind="6.0 
     top=262,accel=46,grip=.95,slide=1.18,red=6000,tone=.68,gears={62,108,158,212,262},rad=1.246,track=2.726,axle=5.507,belly=.55,eye=3.95,seat=.1,spokes=5,accent=0xB9BDC3}))
 table.insert(M,like(2,{name="SUPREMA",title="TOYAMA",series="SUPREMA 3.0",kind="3.0 I6 TURBO   /   RWD   /   8 AT",color=4,asset="suprema",id="suprema",price=86000,mass=1540,class=1,
     top=282,accel=54,grip=1.08,slide=1.12,red=7000,tone=1.02,gears={54,88,126,166,206,242,266,282},rad=1.135,track=2.636,axle=4.454,belly=.42,eye=3.4,seat=1.0,spokes=10,accent=0xE8C21E}))
+-- R63: licensed external bodies with original cabins and semantic damage panels.
+table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,
+    workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
+    top=325,accel=70,grip=1.19,slide=.93,red=8500,tone=1.15,gears={62,105,154,199,244,286,325},rad=1.260,track=2.910,axle=4.669,belly=.40,eye=3.15,seat=-0.5,spokes=5,accent=0xE2B02B}))
+table.insert(M,like(4,{name="VELARO",title="SERAFINA",series="VELARO SPIDER",kind="4.5 V8   /   RWD   /   7 DCT",color=5,asset="r63_velaro",id="r63_velaro",price=280000,mass=1535,class=2,sourceCabin=true,
+    workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
+    top=320,accel=65,grip=1.13,slide=1.04,red=9000,tone=1.18,gears={60,104,151,195,239,281,320},rad=1.277,track=2.945,axle=4.726,belly=.40,eye=3.25,seat=-0.45,spokes=5,accent=0xE2C8AC}))
 local class={ironvale=1,braunhof=1,rampart=1,miravo=1,zuffen=2,gelande=3,sovereign=3}
 for _,m in ipairs(M) do m.class=m.class or class[m.id] end
 -- R53: these eight are ordinary street traffic now: they can be stolen and sold, not bought.
@@ -11832,6 +12545,29 @@ for _,c in ipairs(street) do
 end
 for _,m in ipairs(M) do if m.street then m.price=0 end end
 for _,m in ipairs(M) do if not m.street and (m.price or 0)>=20000 and (m.price or 0)<110000 then m.steal=true end end -- what the fence may order from the street
+-- R63: source-only imports must never be sold or presented using the procedural fallback.
+-- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
+local checked=setmetatable({},{__mode="k"})
+function M.sourceReady(m)
+    if not m or not m.sourceCabin then return m~=nil end
+    local assets=game and game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local model=assets and assets:FindFirstChild(m.asset.."_v3")
+    if not model then return false end
+    if checked[model] then return true end
+    local ref,body,mesh=nil,0,0 local wheels={}
+    for _,p in ipairs(model:GetDescendants()) do
+        if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=p end
+        if p:IsA("MeshPart") then
+            mesh+=1
+            local corner=p.Name:match("^W([FR][RL])%u_")
+            if corner then wheels[corner]=true
+            elseif p.Name:match("^S%u%d+_") or p.Name:match("^Q%u%u%u%d+_") or p.Name:match("^O[LR]%u%d+_") then body+=1 end
+        end
+    end
+    local expected=model:GetAttribute("MeshParts")
+    if ref and body>=4 and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
+    return false
+end
 return M
 ]]></ProtectedString>
         </Properties>
@@ -12089,6 +12825,17 @@ store(15,-1410,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger
 store(105,1228,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
 store(131,1812,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
 R.places[11].desc="Маркет 24/7   •   TIDE BANK в 82 м к северу"
+-- R63: walk-in boutiques are explicitly not robbery targets.
+R.boutiques={}
+local function boutique(lot,x,z,side,key,name)
+    local f=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,side*math.pi/2,0)
+    local site={lot=lot,frame=f,boutique=key,name=name}
+    R.boutiques[#R.boutiques+1]=site R.byLot[lot]=site
+    pinNY(name,"FIFTH AVENUE","Бутик   •   вход пешком",170+side*12,z+side*25,side==1 and 0 or 180)
+end
+boutique(47,198,814,1,"relic","ONYXRITE ATELIER")
+boutique(48,198,950,1,"time","VORSAINE")
+
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
 -- server builds the flat into it (nothing floats above a roof any more). turn: which side of the tower the panorama
 -- faces (0 north, 1 west, 2 south, 3 east); bw,bd: the building's width and depth seen from that side.
@@ -12120,6 +12867,12 @@ for _,f in ipairs(R.flats) do
     if math.abs(half.X)>.5 then w,d=d,w end
     R.hollows[#R.hollows+1]={cx-w-2,f.y-1.6,cz-d-2,cx+w+2,f.y+16.6,cz+d+2}
 end
+-- The existing wall cover is sliced at these two ground floors; MidtownService adds the open shop shell.
+for _,site in ipairs(R.boutiques) do
+    local center=site.frame*CFrame.new(0,0,17)
+    local x,z=center.Position.X,center.Position.Z
+    R.hollows[#R.hollows+1]={x-15,-1,z-20,x+15,15.1,z+20}
+end
 -- Keep marker positions at street entrances, never at interior teleports.
 R.points={}
 local function poi(lot,position,glyph,tint,name)
@@ -12140,6 +12893,7 @@ poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"ORVELLE • Одежда")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
 for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] poi(0,Vector3.new(R.origin+g[1]+14,0,(g[2]+g[4])/2),"А",0xFFD696,d.name) end
 for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end
+for _,site in ipairs(R.boutiques) do poi(site.lot,site.frame.Position,"Т",0xDFC59A,site.name) end
 function R.zone(e,t)
     if e.zone then return e.zone end
     return "MIDTOWN"
@@ -13377,7 +14131,8 @@ local function textured(p,e)
     -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
     if TEXSHEEN[e.cat]==nil or not p:IsA("MeshPart") then return end
     local ok,tid=pcall(function() return p.TextureID end)
-    if not ok or tid==nil or tid=="" then return end
+    local sourceAppearance=e.sourceAtlas and p:FindFirstChildOfClass("SurfaceAppearance")
+    if (not ok or tid==nil or tid=="") and not sourceAppearance then return end
     -- chrome trim and rims stay metal (Future lighting reflects the sky in them), the rest is satin plastic
     p.Color=Color3.new(1,1,1) p.MaterialVariant=""
     p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
@@ -13385,7 +14140,9 @@ local function textured(p,e)
 end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
-    for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
+    for _,d in ipairs(p:GetChildren()) do
+        if d:IsA("SurfaceAppearance") and not (e.sourceAtlas and TEXSHEEN[e.cat]~=nil) then d:Destroy() end
+    end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
         if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.21 end
@@ -14098,6 +14855,9 @@ function G.kitWheel(kit,s,side,z)
     return m
 end
 G.V3={
+ -- R63: source-measured dimensions and pivots, not rescaled substitute bodies.
+ r63_sirocco_v3={grid={x={-4.0175,-2.0088,0,2.0088,4.0175},y={0,1.4289,2.8577,4.2866},z={-8.5538,-7.095,-5.6361,-4.1772,-2.7183,-1.2594,0.1995,1.6584,3.1173,4.5762,6.0351,7.494}},doors={L={x=-3.2771,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776},R={x=3.2894,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776}},dims={front=-8.5038,rear=7.444,width=7.935,height=4.2366,axle=4.6688,rad=1.2599,track=2.9102},lamps={h={2.2728,2.0853,-6.672},t={2.2967,2.8672,6.515}},steer={c={-1.3307,2.7007,-2.0151},n={-0.0026,0.4216,0.9068},r=0.7549},exhaust={{-2.7,1.32,7.15},{-2.3,1.32,7.15},{2.3,1.32,7.15},{2.7,1.32,7.15}},sourceAtlas=true},
+ r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true},
  maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
  hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
  sonder_v3={grid={x={-3.780,-1.885,0.009,1.904,3.798},y={0.000,1.783,3.566,5.350},z={-8.894,-7.194,-5.494,-3.795,-2.095,-0.395,1.304,3.004,4.704,6.403,8.103,9.803}},doors={L={x=-3.234,z=-3.805,z1=0.752,y0=0.703,y1=4.929},R={x=3.252,z=-3.805,z1=0.752,y0=0.703,y1=4.929}},exhaust={{-1.154,1.103,9.45},{1.154,1.103,9.45}},dims={front=-8.85,rear=9.75,width=7.47,height=5.3,axle=5.468,rad=1.279,track=2.748},lamps={h={2.57,2.54,-7.92},t={2.54,2.92,9.26}},steer={c={-1.347,3.12,-1.366},n={0.0022,0.2398,0.9708},r=0.636}},
@@ -14190,16 +14950,18 @@ function G.kit3(name)
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end
     end
-    if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
+    if not ref or ref.Size.X<=0 then if not meta.sourceAtlas then KITS[name]=false end return nil end
     local k=.2/ref.Size.X
     local inv=ref.CFrame:Inverse()
     local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
+    local meshes=0
     for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("MeshPart") then meshes+=1 end
         if p:IsA("MeshPart") and p~=ref then
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind, sourceAtlas=meta.sourceAtlas}
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -14212,7 +14974,10 @@ function G.kit3(name)
             end
         end
     end
-    if #kit.body<4 or #kit.wheels.FR==0 then KITS[name]=false return nil end
+    local expected=meta.sourceAtlas and m:GetAttribute("MeshParts")
+    if #kit.body<4 or #kit.wheels.FR==0 or meta.sourceAtlas and (#kit.wheels.FL==0 or #kit.wheels.RR==0 or #kit.wheels.RL==0 or type(expected)=="number" and meshes<expected) then
+        if not meta.sourceAtlas then KITS[name]=false end return nil
+    end
     -- A resized skinned mesh would not line up with its bones: keep such a body rigid instead.
     kit.rigid=false
     kit.badScale=math.abs(k-1)>.03
@@ -19544,7 +20309,7 @@ function NY.build(G,R,folder,progress)
                 space.add(t*C(0,4,.5),V(w,8,1),stone)
             elseif site then
                 assert((site.frame.Position-t.Position).Magnitude<.1,"Shop parcel moved")
-                Venues.front(G,folder,site,w,d,color)
+                if site.boutique then require(script.Parent.Boutique).front(G,folder,site,w,d,color) else Venues.front(G,folder,site,w,d,color) end
             else
             local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x7A6155 or 0x5A6B75,M.Glass,.11)
             local panes=Instance.new("Texture")
@@ -23980,10 +24745,10 @@ function UI.create(G,player,input,R,palette,action)
         local list=base("ScrollingFrame",creditPanel,24,62,w-48,h-80,dark,1)
         list.ZIndex=61 list.ScrollBarThickness=5 list.AutomaticCanvasSize=Enum.AutomaticSize.Y list.CanvasSize=UDim2.new()
         local body=label(list,0,0,w-60,20,table.concat({
-            "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
+            "Модели взяты из открытых источников по лицензиям Creative Commons Attribution 4.0 (CC BY 4.0) и CC0 и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk  •  jkazulyblanco  •  vicent091036",
             "",
             "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
             "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4",
@@ -23993,6 +24758,9 @@ function UI.create(G,player,input,R,palette,action)
             "",
             "СНАРЯЖЕНИЕ",
             "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129",
+            "",
+            "ОДЕЖДА И ЧАСЫ",
+            "Víctor Hernández (CC BY 4.0) и ambientCG (CC0). Детали оптимизированы для игры; отдельная лицензия брендов не заявлена.",
             "",
             "ЗВУКИ",
             "BigSoundBank (CC0), библиотека звуков Roblox",
@@ -24045,6 +24813,29 @@ function UI.create(G,player,input,R,palette,action)
         hint.Visible=not touch and not vert
         left.Position=U(33,H-155)
         pedals.Position=U(W-302,H-254)
+    end
+    function ui:cameraAvailable()
+        return gui.Enabled and hud.Visible and not garage.Visible and not overlay.Visible and not creditPanel
+    end
+    function ui:cameraFree(pos)
+        if not self:cameraAvailable() then return false end
+        -- Scaled HUD hit boxes also protect controls during the first layout and in the test player.
+        local x,y=pos.X/self.scale,pos.Y/self.scale
+        local function inside(f,parent,h)
+            if not f.Visible or parent and not parent.Visible then return false end
+            local px=f.Position.X.Offset+(parent and parent.Position.X.Offset or 0)
+            local py=f.Position.Y.Offset+(parent and parent.Position.Y.Offset or 0)
+            return x>=px and x<px+f.Size.X.Offset and y>=py and y<py+(h or f.Size.Y.Offset)
+        end
+        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(map) or inside(bench,head) then return false end
+        -- Includes buttons belonging to the other HUD modules (phone, exit, prompts, etc.).
+        local ok,hits=pcall(function() return gui.Parent:GetGuiObjectsAtPosition(pos.X,pos.Y) end)
+        if ok and type(hits)=="table" then
+            for _,g in ipairs(hits) do
+                if g:IsA("GuiButton") or g:IsA("TextBox") or g:IsA("ScrollingFrame") or g.Active then return false end
+            end
+        end
+        return true
     end
     local samples,elapsed,slowest=0,0,0
     function ui:sample(dt,skin)
@@ -25318,6 +26109,7 @@ local Players=game:GetService("Players")
 local store=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local net=store:WaitForChild("Drivers")
 local R=require(store:WaitForChild("Region"))
+local Boutique=require(store:WaitForChild("Boutique"))
 local exhibit=workspace:FindFirstChild("Exhibit")
 if exhibit then exhibit:Destroy() end
 -- R48: shared clock (SA-MP pace, 1 game hour per real minute); every server opens at 06:24 in the morning.
@@ -25361,6 +26153,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
     {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
+    {"r63_sirocco_v3",79008421776240},{"r63_velaro_v3",130434408640101}, -- R63: confirmed source imports
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
@@ -25402,8 +26195,13 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
 local CABIN_ASSETS={{"cab_maywald",82120367264157},{"cab_hai",115382362859169},{"cab_sonder",137380596249283},{"cab_kaban",133023391663966},{"cab_suprema",104390345244118},{"cab_kanzo",126414957301243},{"cab_braunhof",109207117560273},{"cab_rampart",75954849859210},{"cab_zuffen",74678218095487},{"cab_gelande",107230289063512},{"cab_sovereign",124167672017831},{"cab_miravo",105159388943537},{"cab_ironvale",101362072645443},
     {"cab_kaveria",131657346432307},{"cab_vantor",108960579490829},{"cab_aervelto",134436681639729},{"cab_torvane",119886923106657},{"cab_valor",102502315488133},{"cab_serafina",136221828730305},{"cab_spectra",100228483083452},{"cab_regent",106591444572413}}
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
+-- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
+-- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
+local fashionN=0
+for _,a in ipairs(Boutique.ASSETS) do if a[2]>0 then fashionN+=1 table.insert(CAR_ASSETS,1+fashionN,a) end end
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
+shelf:SetAttribute("FashionReady",fashionN==0)
 shelf.Parent=game:GetService("ReplicatedStorage")
 task.spawn(function()
     local insert=game:GetService("InsertService")
@@ -25466,9 +26264,35 @@ task.spawn(function()
             end
             model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes)
             if name:match("_v3$") or name:match("_t3$") then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
+            if name:match("^fashion_watch_") then
+                -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
+                -- Some Roblox imports use mesh.name instead of node.name. Normalize only that unique,
+                -- equilateral marker in these exact known approved sources; never infer a watch pivot.
+                local ref=nil local cubes={} local names={}
+                for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") then
+                    if d.Name:find("REF",1,true) then ref=d end
+                    if d:IsA("MeshPart") then
+                        names[#names+1]=d.Name.."="..tostring(d.Size)
+                        if (d.Name=="Cube.001" or d.Name=="Cube001" or d.Name=="Cube_001") and d.Size.X>0
+                            and math.abs(d.Size.X-d.Size.Y)<=d.Size.X*.02 and math.abs(d.Size.X-d.Size.Z)<=d.Size.X*.02 then
+                            cubes[#cubes+1]=d
+                        end
+                    end
+                end end
+                if not ref and #cubes==1 then
+                    ref=cubes[1] print("[NYD] fashion normalized imported REF",name,ref.Name,tostring(ref.Size))
+                    ref.Name="REF"
+                end
+                if not ref then warn("[NYD] fashion reference missing",name,table.concat(names," | ")) end
+                print("[NYD] fashion source",name,id,"meshes",meshes,"REF",ref~=nil)
+            end
             model.Parent=shelf
         else
             warn("NYD asset",name,id,res)
+        end
+        if fashionN>0 and k==1+fashionN then
+            shelf:SetAttribute("FashionReady",true)
+            print("[NYD] fashion queue completed")
         end
     end
     shelf:SetAttribute("Ready",true)
@@ -25719,6 +26543,7 @@ function Economy.buy(p,id)
     local pr=profile[p]
     local price=PRICES[id]
     if not pr or not price then return "unknown" end
+    if Atelier.sourceCars and Atelier.sourceCars[id] and not Atelier.motors.sourceReady(Atelier.sourceCars[id]) then return "loading" end
     if pr.owned[id] then return true end
     if pr.cash<price then return "cash" end
     pr.cash=pr.cash-price pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p)
@@ -25727,7 +26552,13 @@ function Economy.buy(p,id)
     return true
 end
 -- R52: every car of the list has its price here (street cars: the papers after a theft).
-pcall(function() for _,m in ipairs(require(store:WaitForChild("Motors"))) do if not m.street and PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end end end)
+pcall(function()
+    Atelier.motors=require(store:WaitForChild("Motors")) Atelier.sourceCars={}
+    for _,m in ipairs(Atelier.motors) do
+        if not m.street and PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end
+        if m.sourceCabin then Atelier.sourceCars[m.id]=m end
+    end
+end)
 _G.NYDEconomy=Economy
 local economyHook=Instance.new("BindableFunction")
 economyHook.Name="NYD_Economy"
@@ -26005,7 +26836,7 @@ function Atelier.attach(t,b,n,dim,cf,color,shape,mat)
     local weld=Instance.new("WeldConstraint") weld.Part0=b weld.Part1=p weld.Parent=p
     p.Parent=t return p
 end
-function Atelier.style(pr,c)
+function Atelier.style(pr,c,p,appearance)
     if not c then return end
     local old=c:FindFirstChild("NYDStyle")
     if old then old:Destroy() end
@@ -26016,7 +26847,7 @@ function Atelier.style(pr,c)
         Atelier.attach(bag,b,"Atelier",dim,CFrame.new(x*b.Size.X,y*b.Size.Y,z*b.Size.Z),col,sh,Enum.Material.Fabric)
     end
     for _,r in ipairs(Atelier.styles) do
-        if pr.owned[r.id] and pr.gear[r.slot]==r.id then
+        if pr.owned[r.id] and pr.gear[r.slot]==r.id and not (r.slot=="style1" and Boutique.equipped(pr,"shirt")) and not (r.slot=="style2" and Boutique.equipped(pr,"pants")) then
             local col=r.color local head=c:FindFirstChild("Head")
             if r.slot=="style1" then
                 local b=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
@@ -26039,6 +26870,7 @@ function Atelier.style(pr,c)
             end
         end
     end
+    Boutique.apply(pr,c,p,appearance)
 end
 function Atelier.sync(t,r)
     t:SetAttribute("Rounds",r.clip) t:SetAttribute("Stock",r.stock)
@@ -26183,6 +27015,7 @@ local function giveWeapon(p,kind)
     if c then for _,t in ipairs(c:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==kind then return end end end
     gun(kind,p).Parent=backpack
 end
+Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
     p:SetAttribute("InStore",false)
@@ -26191,7 +27024,7 @@ local function arm(p,character)
     local backpack=p:WaitForChild("Backpack",10)
     while p.Parent and p.Character==character and not profile[p] do task.wait(.1) end
     if not p.Parent or p.Character~=character then return end
-    Atelier.style(profile[p],character)
+    Atelier.style(profile[p],character,p)
     if backpack then
         for _,kind in ipairs(ORDER) do
             local pr=profile[p]
@@ -26211,6 +27044,7 @@ local function hooked(p)
     p:SetAttribute("NoCar",true) -- R53: everybody starts at home, the cars stand in the car park
     p:SetAttribute("CarHealth",100)
     p.CharacterAdded:Connect(function(c) p:SetAttribute("OnFoot",false) arm(p,c) end)
+    if typeof(p)=="Instance" then p.CharacterAppearanceLoaded:Connect(function(c) if profile[p] and p.Character==c then Atelier.style(profile[p],c,p,true) end end) end
     if p.Character then task.spawn(arm,p,p.Character) end
     local last=stars(p)
     p:GetAttributeChangedSignal("Wanted"):Connect(function()
@@ -26996,7 +27830,7 @@ function _G.NYDArmsBuy(p,id)
             if s.id==id then
                 if not buy(p,pr,id) then return "cash" end
                 if pr.gear[s.slot]==id then pr.gear[s.slot]=nil else pr.gear[s.slot]=id end
-                A.changed(p,pr) A.style(pr,p.Character) return true
+                A.changed(p,pr) A.style(pr,p.Character,p) return true
             end
         end
         return "error"
@@ -27256,7 +28090,7 @@ local function refresh()
     ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route])
 end
 local function setMode()
-    if rig then rig:camera(cameraMode==3 and not garage and not player:GetAttribute("OnFoot")) end
+    if rig then rig:camera((garage and G.workshopCabin==true) or (cameraMode==3 and not garage and not player:GetAttribute("OnFoot"))) end
     motion.reset(v)
     prefs()
 end
@@ -27272,7 +28106,12 @@ local function place(point)
     setMode()
     accum=0
 end
+-- Check before a kit is parsed; the source-only body must not enter Cars.build's fallback.
+function G.sourceReady(m)
+    return Motors.sourceReady(m) and (not m.sourceCabin or G.kit3 and G.kit3(m.asset.."_v3")~=nil)
+end
 local function spawn()
+    if not G.sourceReady(Motors[index]) then return false end
     effects:clear()
     if car then rig.skin:release() car:Destroy() end
     spec=Motors[index]
@@ -27536,7 +28375,7 @@ function G.refreshOwned()
     for _,s in ipairs(Motors) do
         if s.street then s.owned=false s.hidden=true -- R53: street cars are only for the street
         else s.owned=not s.hidden and ((s.price or 0)==0 or set[s.id]==true) end
-        if not s.hidden then G.garageCount+=1 end
+        if not s.hidden and Motors.sourceReady(s) then G.garageCount+=1 end
     end
     cashLabel.Text=money(player:GetAttribute("Cash") or 0)..(player:GetAttribute("WalletTemporary") and " • ВРЕМ." or "")
     if garage and spec then ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route]) end
@@ -27551,6 +28390,7 @@ task.spawn(function()
     if not shelf then return end
     if not shelf:GetAttribute("Ready") then shelf:GetAttributeChangedSignal("Ready"):Wait() end
     task.wait()
+    G.refreshOwned()
     if rig and spec and spec.asset and not rig.kit and ((G.kit3 and (G.kit3(spec.asset.."_v3") or G.kit3(spec.asset.."_t3"))) or G.kit(spec.asset.."_skin") or G.kit(spec.asset)) then spawn() end
 end)
 -- An isolated circular presentation bay keeps city geometry out of the orbit.
@@ -27651,6 +28491,7 @@ local function testRig()
     end
 end
 local function launch(bench)
+    if not G.sourceReady(spec or Motors[index]) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,now) return end
     if G.works then G.works.close(true) end
     atelier(false)
     garage=false
@@ -27731,6 +28572,7 @@ command=function(key)
             G.pinned=not G.pinned
         elseif key=="zoom" then G.preview=G.preview==.8 and 1 or .8
         elseif key=="start" then
+            if not G.sourceReady(spec) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,now) return end
             if spec.owned==false then
                 G.purchase=true
                 local shop=root:FindFirstChild("Shop")
@@ -27740,7 +28582,7 @@ command=function(key)
                     ui:message("КУПЛЕНО: "..(spec.title or spec.name).." "..spec.series,3,now)
                     G.refreshOwned()
                 else
-                    ui:message(ok and result=="cash" and "НЕДОСТАТОЧНО ДЕНЕГ" or "ПОКУПКА НЕ УДАЛАСЬ",3,now)
+                    ui:message(ok and result=="cash" and "НЕДОСТАТОЧНО ДЕНЕГ" or ok and result=="loading" and "МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ" or "ПОКУПКА НЕ УДАЛАСЬ",3,now)
                 end
                 return
             end
@@ -27767,7 +28609,7 @@ command=function(key)
         elseif (key=="prev" or key=="next") and G.estateNet then return -- R53: the car is chosen in the car park, not in a menu
         elseif key=="prev" or key=="next" then
             local step=key=="next" and 1 or -1
-            repeat index=(index-1+step)%#Motors+1 until not Motors[index].hidden
+            repeat index=(index-1+step)%#Motors+1 until not Motors[index].hidden and G.sourceReady(Motors[index])
             paint=Motors[index].color
             spawn()
         elseif key:sub(1,5)=="paint" or key=="color" then
@@ -27793,6 +28635,12 @@ command=function(key)
     elseif key=="reset" then recover() end
     refresh()
 end
+local function canOrbit()
+    return ready and not garage and not visiting and cameraMode<=2 and not player:GetAttribute("OnFoot")
+        and not G.photoOn and not G.limbo and not G.purchase and not (G.rise and G.rise.playing) and ui:cameraAvailable()
+        and not (G.career and G.career.isOpen()) and not (G.radio and G.radio.isOpen())
+        and not (G.life and G.life.isOpen()) and not (G.estate and G.estate.panel)
+end
 input.InputBegan:Connect(function(io,processed)
     if processed or not ready or player:GetAttribute("OnFoot") or G.photoOn then return end
     local k=io.KeyCode
@@ -27801,11 +28649,17 @@ input.InputBegan:Connect(function(io,processed)
     if key then command(key) end
     if (garage or cameraMode==4) and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch) then
         drag=io dragX=io.Position.X dragY=io.Position.Y
+    elseif canOrbit() and (io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.MouseButton2) and ui:cameraFree(io.Position) then
+        motion.orbitBegin(io)
     end
 end)
-input.InputChanged:Connect(function(io)
+input.InputChanged:Connect(function(io,processed)
     if player:GetAttribute("OnFoot") then return end
     if io.KeyCode==button.Thumbstick1 then stick=abs(io.Position.X)>.13 and io.Position.X or 0 end
+    if io.KeyCode==button.Thumbstick2 then
+        if not processed and canOrbit() then motion.orbitStick(io.Position.X,io.Position.Y) else motion.orbitStick(0,0) end
+    end
+    if canOrbit() then motion.orbitMove(io) else motion.orbitCancel() end
     if io.KeyCode==button.ButtonR2 then rt=io.Position.Z end
     if io.KeyCode==button.ButtonL2 then lt=io.Position.Z end
     if garage and io.UserInputType==Enum.UserInputType.MouseWheel then G.preview=clamp((G.preview or 1)-io.Position.Z*.045,.77,1.4) end
@@ -27823,10 +28677,13 @@ input.InputEnded:Connect(function(io)
     if io.KeyCode==button.ButtonR2 then rt=0 end
     if io.KeyCode==button.ButtonL2 then lt=0 end
     if io==drag then drag=nil end
+    motion.orbitEnd(io)
+    if io.KeyCode==button.Thumbstick2 then motion.orbitStick(0,0) end
 end)
 input.WindowFocusReleased:Connect(function()
     table.clear(down)
     stick,rt,lt,drag=0,0,0,nil
+    motion.orbitCancel()
 end)
 local function inputs()
     local gas=(down[button.W] or down[button.Up] or ui:key("gas")) and 1 or rt
@@ -27859,7 +28716,13 @@ local function progressTrial(dt,gas)
 end
 local function view(dt,cf,body)
     local pos,target,fov,up
-    if garage then
+    if garage and G.workshopCabin then
+        -- Preview from the driver's eyes towards the dashboard and passenger upholstery.
+        local eye=rig.cabin and rig.cabin.inside and rig.cabin.eyeAt or V(-1.22,spec.eye,spec.seat)
+        pos=body*eye
+        target=body*(eye+V(ui.portrait and 1.65 or 2.5,-.88,-1.7))
+        up=body.UpVector fov=ui.portrait and 76 or 82
+    elseif garage then
         if not G.tune and not drag and now>orbitHold then orbit=orbit+dt*.115 end
         local radius=(ui.portrait and 40 or 28.5)*(G.preview or 1)
         local dx,dz=sin(orbit)*radius,-cos(orbit)*radius
@@ -27898,6 +28761,7 @@ local function view(dt,cf,body)
         up=eye.UpVector
         fov=ui.portrait and 88 or 76
     else
+        if not canOrbit() then motion.orbitCancel() end
         pos,target,fov=motion.chase(dt,v,spec,cameraMode==2) -- R55: module Motion
     end
     if not (garage and G.studio) and cameraMode~=3 and cameraMode~=5 and R.space then
@@ -27949,7 +28813,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R62" versionTag.Parent=hud
+versionTag.Text="NYD R63" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -28045,6 +28909,7 @@ local function setFoot(on)
     G.placeExit() G.placeCash()
     stick,rt,lt,drag=0,0,0,nil table.clear(down)
     street.clearInput()
+    motion.orbitCancel()
     local _,_,h=character()
     if on then
         if h then camera.CameraSubject=h end
@@ -28098,6 +28963,17 @@ if footRemote then
             -- An own car leaves the car park or the dealership: it waits at the kerb and you are in it.
             local i,at=tonumber(kind),fine
             if i and Motors[i] and typeof(at)=="Vector3" then
+                if not G.sourceReady(Motors[i]) then
+                    G.leaveStudio() G.stow()
+                    if G.estate then G.estate.veil(true,"ЗАГРУЖАЕМ МОДЕЛЬ") end
+                    local t=os.clock()
+                    repeat task.wait(.2) until G.sourceReady(Motors[i]) or os.clock()-t>20 or player:GetAttribute("OnFoot")
+                    if not G.sourceReady(Motors[i]) or player:GetAttribute("OnFoot") then
+                        if G.estate then G.estate.veil(false) end
+                        if not player:GetAttribute("OnFoot") and G.estateNet then G.estateNet:FireServer("home") end
+                        ui:message("МОДЕЛЬ НЕ ЗАГРУЗИЛАСЬ  •  МАШИНА В ПАРКИНГЕ",3.5,now) return
+                    end
+                end
                 index=i paint=Motors[i].color or 1 G.homeIndex=i
                 if G.estate then paint,G.rims=G.estate.look(Motors[i].id) end
                 if G.leaveStudio then G.leaveStudio() end
@@ -28253,6 +29129,7 @@ local function runOver(hrp,x,z,yaw,speed,y)
         footRemote:FireServer("hitbycar",math.abs(speed))
     end
 end
+task.spawn(function() module("Boutique").client({G=G,R=R,store=root,player=player,street=street,input=input,camera=function() return camera end}) end)
 local shopRemote=root:WaitForChild("Shop",30)
 if shopRemote then Guns.bench({G=G,player=player,run=run,input=input,street=street,shop=shopRemote,Shoot=module("Arms"),camera=function() return camera end,view=function() return camera.ViewportSize end,chime=function() if not mix.muted then mix:chime() end end}) end -- R59: the bench of the gun store
 do
@@ -28718,7 +29595,7 @@ local function render(delta)
         rig.flash.Brightness=v.brake and abs(v.speed)>.6 and (G.lightsOn and 1.12 or .22) or 0
     end
     if cameraMode==3 and rig.dash then rig.dash.Text=string.format("%03d    %s",math.floor(abs(v.speed)),v.speed<0 and "R" or tostring(v.gear)) end
-    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,cameraMode==3 and not garage,headlamps(),lock) end
+    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,(garage and G.workshopCabin==true) or (cameraMode==3 and not garage),headlamps(),lock) end
     for i,emitter in ipairs(rig.smoke) do
         emitter.Rate=(G.effects and not rig.gone[i*2] and G.quality>1) and v.slide*23 or 0
         rig.traces[i].Enabled=not rig.gone[i*2] and (v.slide>.41 or v.abs)
@@ -28787,6 +29664,7 @@ pcall(function() G.shine=module("Shine").new(G,R) end)
 -- R55: photo mode (module Photo) and the small moments of the city (module Moments)
 function G.freeze(on) -- the player looks on: no steering, no walking (photo mode, the flight to a new home)
     stick,rt,lt,drag=0,0,0,nil table.clear(down)
+    motion.orbitCancel()
     if street.on then
         if on then street.clearInput() end
         street.menu=on
@@ -28828,7 +29706,7 @@ do local ok,err=pcall(function() module("Prompts").client({G=G,R=R,player=player
 -- R52: city life (module Life): the map, stolen cars, races, speed cameras, parachute, fishing.
 function G.homeCar()
     index=G.homeIndex or 1
-    if Motors[index].hidden or not Motors[index].owned then index=1 end
+    if Motors[index].hidden or not Motors[index].owned or not G.sourceReady(Motors[index]) then index=1 end
     paint=Motors[index].color or 1
     if G.estate then paint,G.rims=G.estate.look(Motors[index].id) end
 end
@@ -28885,7 +29763,18 @@ task.spawn(function()
         if not remote then error("no connection") end
         module("Estate").client({G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,flow=flow,net=remote,palette=palette,character=character,
             car=function() return v end,now=function() return now end,
-            studio=function(i) index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh() end,
+            studio=function(i)
+                if not G.sourceReady(Motors[i]) then
+                    if G.estate then G.estate.veil(true,"ЗАГРУЖАЕМ МОДЕЛЬ") end
+                    local t=os.clock()
+                    repeat task.wait(.2) until G.sourceReady(Motors[i]) or os.clock()-t>20 or not player:GetAttribute("Studio")
+                    if not G.sourceReady(Motors[i]) or not player:GetAttribute("Studio") then
+                        G.estate.veil(false) if player:GetAttribute("Studio") then G.estateNet:FireServer("back") end
+                        ui:message("МОДЕЛЬ НЕ ЗАГРУЗИЛАСЬ",3,now) return
+                    end
+                end
+                index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh()
+            end,
             options=function()
                 local function flip(name,on,off,get,act) return {text=function() return name.."   "..(get() and on or off) end,act=act} end
                 local list={
@@ -28908,6 +29797,7 @@ task.spawn(function()
         G.estateNet=remote
         G.works=module("Works").client({G=G,ui=ui,player=player,net=remote,Motors=Motors,now=function() return now end,muted=function() return mix.muted end,chime=function() mix:chime() end,
             shot=function(k) mix:pop(2,mix.kind and mix:kind(spec) or "hard",k==3 and 1 or .6,k==3) end,respawn=function() spawn() rig.stand=nil end,paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
+            assetReady=function(m) return rig and rig.kit and rig.kit.name==m.asset.."_v3" end,
             look=function(o,high) if o then orbit=o elevation=high and 8.5 or 4.6 orbitHold=now+9 else orbitHold=now end end})
         player:GetAttributeChangedSignal("OnFoot"):Connect(function() if player:GetAttribute("OnFoot") then G.works.set(0) end end)
         remote:FireServer("ready")
@@ -28984,6 +29874,10 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
 
 
 

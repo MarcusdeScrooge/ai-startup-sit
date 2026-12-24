@@ -4,6 +4,7 @@ local Players=game:GetService("Players")
 local store=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local net=store:WaitForChild("Drivers")
 local R=require(store:WaitForChild("Region"))
+local Boutique=require(store:WaitForChild("Boutique"))
 local exhibit=workspace:FindFirstChild("Exhibit")
 if exhibit then exhibit:Destroy() end
 -- R48: shared clock (SA-MP pace, 1 game hour per real minute); every server opens at 06:24 in the morning.
@@ -47,6 +48,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
     {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
+    {"r63_sirocco_v3",79008421776240},{"r63_velaro_v3",130434408640101}, -- R63: confirmed source imports
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
@@ -88,8 +90,13 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
 local CABIN_ASSETS={{"cab_maywald",82120367264157},{"cab_hai",115382362859169},{"cab_sonder",137380596249283},{"cab_kaban",133023391663966},{"cab_suprema",104390345244118},{"cab_kanzo",126414957301243},{"cab_braunhof",109207117560273},{"cab_rampart",75954849859210},{"cab_zuffen",74678218095487},{"cab_gelande",107230289063512},{"cab_sovereign",124167672017831},{"cab_miravo",105159388943537},{"cab_ironvale",101362072645443},
     {"cab_kaveria",131657346432307},{"cab_vantor",108960579490829},{"cab_aervelto",134436681639729},{"cab_torvane",119886923106657},{"cab_valor",102502315488133},{"cab_serafina",136221828730305},{"cab_spectra",100228483083452},{"cab_regent",106591444572413}}
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
+-- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
+-- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
+local fashionN=0
+for _,a in ipairs(Boutique.ASSETS) do if a[2]>0 then fashionN+=1 table.insert(CAR_ASSETS,1+fashionN,a) end end
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
+shelf:SetAttribute("FashionReady",fashionN==0)
 shelf.Parent=game:GetService("ReplicatedStorage")
 task.spawn(function()
     local insert=game:GetService("InsertService")
@@ -152,9 +159,35 @@ task.spawn(function()
             end
             model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes)
             if name:match("_v3$") or name:match("_t3$") then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
+            if name:match("^fashion_watch_") then
+                -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
+                -- Some Roblox imports use mesh.name instead of node.name. Normalize only that unique,
+                -- equilateral marker in these exact known approved sources; never infer a watch pivot.
+                local ref=nil local cubes={} local names={}
+                for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") then
+                    if d.Name:find("REF",1,true) then ref=d end
+                    if d:IsA("MeshPart") then
+                        names[#names+1]=d.Name.."="..tostring(d.Size)
+                        if (d.Name=="Cube.001" or d.Name=="Cube001" or d.Name=="Cube_001") and d.Size.X>0
+                            and math.abs(d.Size.X-d.Size.Y)<=d.Size.X*.02 and math.abs(d.Size.X-d.Size.Z)<=d.Size.X*.02 then
+                            cubes[#cubes+1]=d
+                        end
+                    end
+                end end
+                if not ref and #cubes==1 then
+                    ref=cubes[1] print("[NYD] fashion normalized imported REF",name,ref.Name,tostring(ref.Size))
+                    ref.Name="REF"
+                end
+                if not ref then warn("[NYD] fashion reference missing",name,table.concat(names," | ")) end
+                print("[NYD] fashion source",name,id,"meshes",meshes,"REF",ref~=nil)
+            end
             model.Parent=shelf
         else
             warn("NYD asset",name,id,res)
+        end
+        if fashionN>0 and k==1+fashionN then
+            shelf:SetAttribute("FashionReady",true)
+            print("[NYD] fashion queue completed")
         end
     end
     shelf:SetAttribute("Ready",true)
@@ -405,6 +438,7 @@ function Economy.buy(p,id)
     local pr=profile[p]
     local price=PRICES[id]
     if not pr or not price then return "unknown" end
+    if Atelier.sourceCars and Atelier.sourceCars[id] and not Atelier.motors.sourceReady(Atelier.sourceCars[id]) then return "loading" end
     if pr.owned[id] then return true end
     if pr.cash<price then return "cash" end
     pr.cash=pr.cash-price pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p)
@@ -413,7 +447,13 @@ function Economy.buy(p,id)
     return true
 end
 -- R52: every car of the list has its price here (street cars: the papers after a theft).
-pcall(function() for _,m in ipairs(require(store:WaitForChild("Motors"))) do if not m.street and PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end end end)
+pcall(function()
+    Atelier.motors=require(store:WaitForChild("Motors")) Atelier.sourceCars={}
+    for _,m in ipairs(Atelier.motors) do
+        if not m.street and PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end
+        if m.sourceCabin then Atelier.sourceCars[m.id]=m end
+    end
+end)
 _G.NYDEconomy=Economy
 local economyHook=Instance.new("BindableFunction")
 economyHook.Name="NYD_Economy"
@@ -691,7 +731,7 @@ function Atelier.attach(t,b,n,dim,cf,color,shape,mat)
     local weld=Instance.new("WeldConstraint") weld.Part0=b weld.Part1=p weld.Parent=p
     p.Parent=t return p
 end
-function Atelier.style(pr,c)
+function Atelier.style(pr,c,p,appearance)
     if not c then return end
     local old=c:FindFirstChild("NYDStyle")
     if old then old:Destroy() end
@@ -702,7 +742,7 @@ function Atelier.style(pr,c)
         Atelier.attach(bag,b,"Atelier",dim,CFrame.new(x*b.Size.X,y*b.Size.Y,z*b.Size.Z),col,sh,Enum.Material.Fabric)
     end
     for _,r in ipairs(Atelier.styles) do
-        if pr.owned[r.id] and pr.gear[r.slot]==r.id then
+        if pr.owned[r.id] and pr.gear[r.slot]==r.id and not (r.slot=="style1" and Boutique.equipped(pr,"shirt")) and not (r.slot=="style2" and Boutique.equipped(pr,"pants")) then
             local col=r.color local head=c:FindFirstChild("Head")
             if r.slot=="style1" then
                 local b=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
@@ -725,6 +765,7 @@ function Atelier.style(pr,c)
             end
         end
     end
+    Boutique.apply(pr,c,p,appearance)
 end
 function Atelier.sync(t,r)
     t:SetAttribute("Rounds",r.clip) t:SetAttribute("Stock",r.stock)
@@ -869,6 +910,7 @@ local function giveWeapon(p,kind)
     if c then for _,t in ipairs(c:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==kind then return end end end
     gun(kind,p).Parent=backpack
 end
+Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
     p:SetAttribute("InStore",false)
@@ -877,7 +919,7 @@ local function arm(p,character)
     local backpack=p:WaitForChild("Backpack",10)
     while p.Parent and p.Character==character and not profile[p] do task.wait(.1) end
     if not p.Parent or p.Character~=character then return end
-    Atelier.style(profile[p],character)
+    Atelier.style(profile[p],character,p)
     if backpack then
         for _,kind in ipairs(ORDER) do
             local pr=profile[p]
@@ -897,6 +939,7 @@ local function hooked(p)
     p:SetAttribute("NoCar",true) -- R53: everybody starts at home, the cars stand in the car park
     p:SetAttribute("CarHealth",100)
     p.CharacterAdded:Connect(function(c) p:SetAttribute("OnFoot",false) arm(p,c) end)
+    if typeof(p)=="Instance" then p.CharacterAppearanceLoaded:Connect(function(c) if profile[p] and p.Character==c then Atelier.style(profile[p],c,p,true) end end) end
     if p.Character then task.spawn(arm,p,p.Character) end
     local last=stars(p)
     p:GetAttributeChangedSignal("Wanted"):Connect(function()
@@ -1682,7 +1725,7 @@ function _G.NYDArmsBuy(p,id)
             if s.id==id then
                 if not buy(p,pr,id) then return "cash" end
                 if pr.gear[s.slot]==id then pr.gear[s.slot]=nil else pr.gear[s.slot]=id end
-                A.changed(p,pr) A.style(pr,p.Character) return true
+                A.changed(p,pr) A.style(pr,p.Character,p) return true
             end
         end
         return "error"

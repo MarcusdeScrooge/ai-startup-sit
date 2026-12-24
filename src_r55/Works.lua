@@ -16,13 +16,15 @@ Works.SLOTS={
     {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000},{"МАТОВЫЙ",12000},{"КЭНДИ",16000}}},
     {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
     {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
-    {id="trim",name="СПЛИТТЕР И ДИФФУЗОР",note="Чёрный пластик бамперов меняется на карбон",view=-.55,carbon=true,opts={{"ЗАВОДСКОЙ",0},{"КАРБОН",9000},{"КОВАНЫЙ КАРБОН",16000}}},
+    {id="trim",name="СПЛИТТЕР И ДИФФУЗОР",note="Отделка штатных деталей, форма прежняя",view=-.55,carbon=true,opts={{"ЗАВОДСКОЙ",0},{"КАРБОН",9000},{"КОВАНЫЙ КАРБОН",16000},{"САТИНОВЫЙ ГРАФИТ",7500},{"ЧЁРНЫЙ ГЛЯНЕЦ",8500}}},
     {id="chrome",name="ХРОМ",note="Решётка, эмблемы, рамки окон",view=-.6,opts={{"ЗАВОДСКОЙ",0},{"ЧЁРНЫЙ ГЛЯНЕЦ",5000},{"ТЁМНЫЙ ХРОМ",6500},{"ШАМПАНЬ",9000}}},
     {id="rims",name="ДИСКИ",note="Форма остаётся заводской, меняется цвет",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"ЧЁРНЫЕ",4000},{"ГРАФИТ",4000},{"БРОНЗА",5500},{"СЕРЕБРО",4000},{"ШАМПАНЬ",7000}}},
     {id="cal",name="СУППОРТЫ",note="Видны за спицами",view=-1.32,opts={{"ЗАВОДСКИЕ",0},{"КРАСНЫЕ",2500},{"ЖЁЛТЫЕ",2500},{"СИНИЕ",2500},{"ЧЁРНЫЕ",2500},{"ЗОЛОТЫЕ",4500}}},
     {id="glass",name="СТЁКЛА",note="Из салона видно как раньше",view=-1.1,opts={{"ЗАВОДСКИЕ",0},{"ЛЁГКАЯ ТОНИРОВКА",1500},{"СРЕДНЯЯ",2500},{"ТЁМНАЯ",4000}}},
     {id="light",name="СВЕТ ФАР",note="Видно вечером и ночью",view=-.3,opts={{"ЗАВОДСКОЙ",0},{"ХОЛОДНЫЙ БЕЛЫЙ",2500},{"ТЁПЛЫЙ РЕТРО",2500}}},
     {id="low",name="ПОСАДКА",note="Только внешний вид, управление не меняется",view=-1.57,opts={{"ЗАВОДСКАЯ",0},{"НИЖЕ НА 2 СМ",3000},{"НИЖЕ НА 4 СМ",5500}}},
+    {id="upholstery",name="ОБИВКА САЛОНА",note="Цвет обивки, фактура и швы сохраняются",cabin=true,opts={{"ЗАВОДСКАЯ",0},{"ДЫМЧАТЫЙ ГРАФИТ",6000},{"ТЁПЛЫЙ КОНЬЯК",8500},{"ВИННЫЙ ТОН",8500},{"ХОЛОДНЫЙ СЛАНЕЦ",8500}}},
+    {id="cabintrim",name="ВСТАВКИ САЛОНА",note="Тон исходных вставок, рисунок сохраняется",cabin=true,opts={{"ЗАВОДСКИЕ",0},{"ДЫМЧАТЫЕ",4000},{"ТЁПЛАЯ БРОНЗА",6500},{"СТАЛЬНОЙ ТОН",6500}}},
     {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
 }
 -- factors on the figures of the car; the gears grow with the top speed
@@ -52,7 +54,8 @@ function Works.gain(m,slot,opt)
     elseif slot=="brake" then return opt>1 and string.format("+%d%% к торможению",math.floor((Works.POWER.brake[opt]-1)*100+.5)) or ""
     elseif slot=="tyre" then return opt>1 and string.format("+%.0f%% к сцеплению",(Works.POWER.tyre[opt]-1)*100) or "" end
 end
-local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s end
+local GROUP={engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
+local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s s.group=GROUP[s.id] end
 Works.slot=bySlot
 -- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
 local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
@@ -90,14 +93,22 @@ Works.WHEELS={
  kaban={rim={["b9bdc3"]=true}},
  suprema={rim={["4d5156"]=true,["2a2d32"]=true},cal={["a01412"]=true}},
 }
+-- Measured from the existing detailed cabin catalog: never sell a tint for a missing mesh.
+local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
+local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
+local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
 function Works.fits(m,slot)
     if not m or m.hidden or m.street then return false end
     local s=bySlot[slot]
     if not s then return false end
+    if m.workshop and ROLE_FOR_SLOT[slot] then return m.workshop[ROLE_FOR_SLOT[slot]]==true end
+    if slot=="upholstery" then return LEGACY_UPHOLSTERY[m.id]==true end
+    if slot=="cabintrim" then return LEGACY_TRIM[m.id]==true end
     if CARBON[slot] then return CARBON[slot][m.id]==true end
     if s.carbon then return not PLAIN[m.id] end
     if slot=="exhaust" then return m.id~="aervelto" end
     if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
+    if slot=="rims" then local w=Works.WHEELS[m.asset] return w~=nil and w.rim~=nil end
     if slot=="air" then return m.air~=true and m.class==3 end
     return true
 end
@@ -133,6 +144,7 @@ end
 local function strip(p) pcall(function() if p.TextureID~="" then p.TextureID="" end end) end
 local function carbon(G,p,opt)
     strip(p)
+    local a=p:FindFirstChildOfClass("SurfaceAppearance") if a then a:Destroy() end
     local M=Enum.Material
     p.Material=M.SmoothPlastic p.Transparency=0
     if G.carbonVariants then p.Color=Color3.new(1,1,1) p.MaterialVariant=opt==3 and "NYDForged" or "NYDTwill" p.Reflectance=.1
@@ -142,9 +154,40 @@ local RIM={nil,{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}}
 local CAL={nil,{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}}
 local TINT={nil,{.18,14,18,24},{.09,9,12,16},{.03,5,6,8}}
 local function rgb(t,i) return Color3.fromRGB(t[i or 1],t[(i or 1)+1],t[(i or 1)+2]) end
+local UP={nil,{64,66,70},{152,106,77},{107,49,59},{74,93,110}}
+local CT={nil,{62,62,64},{141,106,76},{93,103,114}}
+local AERO={nil,nil,nil,{48,51,55},{15,17,20}}
+-- Preserve material, texture ID, normal map and stitching; an image-backed mesh uses a multiplier.
+local function tone(p,c)
+    if not c then return end
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    local textured=p:IsA("MeshPart") and p.TextureID~=""
+    local color=rgb(c)
+    if a or textured then color=color:Lerp(Color3.new(1,1,1),.43) end
+    if a then a.Color=color else p.Color=color end
+end
+function Works.cabinDress(p,e,m)
+    if not m or e.group~="C" then return end
+    if e.mat=="leather" or e.mat=="soft" or e.mat=="fabric" then tone(p,UP[m.upholstery or 1])
+    elseif e.mat=="wood" or e.mat=="carbon" then tone(p,CT[m.cabintrim or 1]) end
+end
+local function aero(G,p,opt)
+    if opt==2 or opt==3 then carbon(G,p,opt)
+    elseif AERO[opt] then tone(p,AERO[opt]) p.MaterialVariant="" p.Material=Enum.Material.SmoothPlastic p.Reflectance=opt==5 and .19 or .02 end
+end
 function Works.dress(G,p,e,m,asset)
     if not m then return end
     local cat,M=e.cat,Enum.Material
+    -- Only explicit source-role suffixes may color the new imported parts.
+    local role=p.Name:match("_(%a+)$")
+    if role=="upholstery" and cat=="I" then tone(p,UP[m.upholstery or 1]) return
+    elseif role=="cabintrim" and cat=="I" then tone(p,CT[m.cabintrim or 1]) return
+    elseif role=="aerotrim" and cat=="K" then if (m.trim or 1)>1 then aero(G,p,m.trim) end return
+    elseif e.kind=="wheel" and cat=="M" and role=="rim" then tone(p,RIM[m.rims or 1]) return
+    elseif role=="caliper" and (e.kind=="shell" and cat=="C" or e.kind=="wheel" and cat=="M") then
+        -- Measured imported calipers are fixed shell pieces, not rotating spokes.
+        tone(p,CAL[m.cal or 1]) return
+    end
     if e.kind=="wheel" then
         if cat~="M" then return end
         local roles=Works.WHEELS[asset]
@@ -165,7 +208,7 @@ function Works.dress(G,p,e,m,asset)
         elseif f==5 then p.MaterialVariant="" p.Material=M.Plastic p.Reflectance=0 p.Color=p.Color:Lerp(Color3.new(.09,.09,.1),.16)
         elseif f==6 then local h,s,v=p.Color:ToHSV() p.Color=Color3.fromHSV(h,math.min(1,s*1.28),v*.8) p.Reflectance=.24 end
     elseif cat=="K" then
-        if (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then carbon(G,p,m.trim) end
+        if not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then aero(G,p,m.trim) end
     elseif cat=="C" and (m.chrome or 1)>1 then
         strip(p) p.Material=M.Metal
         p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or m.chrome==4 and Color3.fromRGB(205,186,152) or Color3.fromRGB(92,97,104)
@@ -208,19 +251,20 @@ function Works.server(c)
     function W.fit(p,id,slot,opt)
         local _,m=c.byId(id)
         if not m or type(slot)~="string" or type(opt)~="number" or opt%1~=0 or not c.owns(p,id) then return end
-        if type(p:GetAttribute("Studio"))~="string" or not Works.fits(m,slot) then return end
+        if type(p:GetAttribute("Studio"))~="string" or p:GetAttribute("WorkshopCar")~=id or not Works.fits(m,slot) or not c.canFit(p,id,m) then return end
+        if not c.writable(p) then c.net:FireClient(p,"works","temporary",slot,opt,id) return end
         local price=Works.price(m,slot,opt)
         if not price then return end
         local q=shelf(p,id,true)
         if not q then return end
         local key=slot..":"..opt
         if price>0 and not q.own[key] then
-            if not c.Economy.spend(p,price,"workshop") then c.net:FireClient(p,"works","cash",slot,opt) return end
+            if not c.Economy.spend(p,price,"workshop") then c.net:FireClient(p,"works","cash",slot,opt,id) return end
             q.own[key]=true
         end
         q.on[slot]=opt>1 and opt or nil
         c.touch(p) c.share(p)
-        c.net:FireClient(p,"works","done",slot,opt)
+        c.net:FireClient(p,"works","done",slot,opt,id)
     end
     function W.owned(p,id) -- for the panel: which steps are paid
         local q=shelf(p,id)
@@ -324,35 +368,40 @@ function Works.client(c)
     local mid=Enum.TextXAlignment.Center
     text("TextLabel",panel,0,44,402,22,"МАСТЕРСКАЯ",14,ice)
     local carName=text("TextLabel",panel,0,62,402,34,"",25,paper,nil,heavy)
-    local prev=text("TextButton",panel,0,106,60,58,"‹",34,paper,mid,heavy,line,.06,12)
-    local nextB=text("TextButton",panel,337,106,60,58,"›",34,paper,mid,heavy,line,.06,12)
-    local head=text("TextLabel",panel,66,108,265,30,"",18,paper,mid,heavy)
-    local count=text("TextLabel",panel,66,138,265,20,"",12,dim,mid)
-    local note=text("TextLabel",panel,0,170,397,20,"",12,dim)
+    local tabs={}
+    for i,name in ipairs({"МОТОР","КУЗОВ","КОЛЁСА","САЛОН"}) do
+        tabs[i]=text("TextButton",panel,(i-1)*100,102,97,35,name,14,dim,mid,bold,line,.06,8)
+    end
+    local prev=text("TextButton",panel,0,142,60,51,"‹",34,paper,mid,heavy,line,.06,12)
+    local nextB=text("TextButton",panel,337,142,60,51,"›",34,paper,mid,heavy,line,.06,12)
+    local head=text("TextLabel",panel,66,141,265,29,"",18,paper,mid,heavy)
+    local count=text("TextLabel",panel,66,171,265,20,"",12,dim,mid)
+    local note=text("TextLabel",panel,0,198,397,20,"",12,dim)
     local rows={}
     for i=1,6 do
-        local b=text("TextButton",panel,0,196+(i-1)*46,397,42,"",15,paper,nil,bold,line,.12,12)
-        local sw=box("ImageLabel",b,9,7,28,28,line,0,8)
-        local name=text("TextLabel",b,48,0,226,42,"",14,paper)
-        local tag=text("TextLabel",b,268,0,117,42,"",14,dim,Enum.TextXAlignment.Right)
+        local b=text("TextButton",panel,0,222+(i-1)*42,397,39,"",15,paper,nil,bold,line,.12,12)
+        local sw=box("ImageLabel",b,9,6,27,27,line,0,8)
+        local name=text("TextLabel",b,48,0,216,39,"",14,paper)
+        local tag=text("TextLabel",b,268,0,117,39,"",14,dim,Enum.TextXAlignment.Right)
         local edge=Instance.new("UIStroke") edge.Thickness=2 edge.Color=ice edge.Enabled=false edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border edge.Parent=b
         rows[i]={b=b,sw=sw,name=name,tag=tag,edge=edge}
     end
-    local buy=text("TextButton",panel,130,478,267,58,"",18,ink,mid,heavy,ice,0,12)
-    local back=text("TextButton",panel,0,478,122,58,"НАЗАД",15,paper,mid,bold,line,.06,12)
+    local buy=text("TextButton",panel,130,480,267,56,"",18,ink,mid,heavy,ice,0,12)
+    local back=text("TextButton",panel,0,480,122,56,"НАЗАД",15,paper,mid,bold,line,.06,12)
     local cash=text("TextLabel",panel,0,541,397,22,"",13,dim)
     local m,slots,at,pick,paid,hidden,waiting
     local function on(slot) local t=K.mine(m.id) return t and t[slot] or 1 end
     local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
     local SW={
         light={{235,238,240},{214,230,255},{255,208,142}},finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210},{44,52,62},{24,66,132}},chrome={{214,218,224},{18,19,22},{92,97,104},{205,186,152}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}},
+        upholstery={{132,123,111},UP[2],UP[3],UP[4],UP[5]},cabintrim={{132,123,111},CT[2],CT[3],CT[4]},trim={{96,98,102},nil,nil,AERO[4],AERO[5]},
         cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
     local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
     local function preview() -- the car shows the step under the finger before it is paid
         local s=slots[at]
         local t={} for k,v in pairs(K.mine(m.id) or {}) do t[k]=v end
         t[s.id]=pick>1 and pick or nil
-        G.mods=t
+        G.mods=t G.workshopCabin=s.cabin==true
         c.respawn()
         if s.id=="exhaust" and pick>1 and c.shot then c.shot(pick) end
         if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
@@ -361,6 +410,10 @@ function Works.client(c)
         local s=slots[at]
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
+        for i,tab in ipairs(tabs) do
+            local available=false for _,q in ipairs(slots) do if q.group==i then available=true break end end
+            tab.Visible=available tab.BackgroundColor3=i==s.group and ice or line tab.TextColor3=i==s.group and ink or dim
+        end
         local cur=on(s.id)
         for i,r in ipairs(rows) do
             local o=s.opts[i]
@@ -374,36 +427,42 @@ function Works.client(c)
                 r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true
                 r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
-                r.name.Position=UDim2.fromOffset(r.sw.Visible and 48 or 14,0) r.name.Size=UDim2.fromOffset(r.sw.Visible and 216 or 250,42)
+                r.name.Position=UDim2.fromOffset(r.sw.Visible and 48 or 14,0) r.name.Size=UDim2.fromOffset(r.sw.Visible and 216 or 250,39)
             end
         end
         local price=Works.price(m,s.id,pick)
         local have=player:GetAttribute("Cash")
         local short=not owns(s.id,pick) and type(have)=="number" and have<price
-        buy.Text=waiting and "..." or pick==cur and "УСТАНОВЛЕНО" or owns(s.id,pick) and "ПОСТАВИТЬ" or short and "НЕ ХВАТАЕТ  "..money(price-have) or "КУПИТЬ  "..money(price)
-        buy.BackgroundColor3=(pick==cur or short) and line or ice buy.TextColor3=(pick==cur or short) and dim or ink
+        local temporary=player:GetAttribute("WalletTemporary")==true
+        buy.Text=waiting and "..." or pick==cur and "УСТАНОВЛЕНО" or temporary and "СОХРАНЕНИЕ НЕДОСТУПНО" or owns(s.id,pick) and "ПОСТАВИТЬ" or short and "НЕ ХВАТАЕТ  "..money(price-have) or "КУПИТЬ  "..money(price)
+        buy.BackgroundColor3=(pick==cur or short or temporary) and line or ice buy.TextColor3=(pick==cur or short or temporary) and dim or ink
         cash.Text=type(have)=="number" and "У ВАС  "..money(have).."   •   купленное меняйте бесплатно" or "Купленное меняйте бесплатно"
     end
     local function go(i)
-        at=(i-1)%#slots+1 pick=on(slots[at].id) waiting=nil
-        preview() draw() c.look(slots[at].view,slots[at].high)
+        at=(i-1)%#slots+1 pick=on(slots[at].id)
+        preview() draw() c.look(slots[at].view,slots[at].high,slots[at].cabin)
     end
-    for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i waiting=nil preview() draw() end) end
+    for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i preview() draw() end) end
+    for i,tab in ipairs(tabs) do tab.Activated:Connect(function()
+        if K.open then for j,s in ipairs(slots) do if s.group==i then go(j) break end end end
+    end) end
     prev.Activated:Connect(function() if K.open then go(at-1) end end)
     nextB.Activated:Connect(function() if K.open then go(at+1) end end)
-    buy.Activated:Connect(function()
-        if not K.open or waiting then return end
-        local s=slots[at]
-        if pick==on(s.id) then return end
+    local function request()
+        if not K.open or waiting or player:GetAttribute("WalletTemporary")==true then return false end
+        local s=slots[at] local have=player:GetAttribute("Cash")
+        if pick==on(s.id) or not owns(s.id,pick) and type(have)=="number" and have<Works.price(m,s.id,pick) then return false end
         local token={} waiting=token
         net:FireServer("mod",m.id,s.id,pick)
         task.delay(4,function() if waiting==token then waiting=nil if K.open then draw() end end end)
-        draw()
-    end)
+        draw() return true
+    end
+    buy.Activated:Connect(request)
     function K.show(motor)
-        if K.open or not motor then return end
+        if K.open or not motor or type(player:GetAttribute("Studio"))~="string" or player:GetAttribute("WorkshopCar")~=motor.id then return end
+        if motor.workshop and not c.assetReady(motor) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,c.now()) return end
         local list={}
-        for _,s in ipairs(Works.SLOTS) do if Works.fits(motor,s.id) then list[#list+1]=s end end
+        for group=1,4 do for _,s in ipairs(Works.SLOTS) do if s.group==group and Works.fits(motor,s.id) then list[#list+1]=s end end end
         if #list==0 then return end
         K.open=true m=motor slots=list paid={} hidden={}
         for _,f in ipairs(menu:GetChildren()) do if f:IsA("GuiObject") and f~=panel and f.Visible and f.Position.Y.Offset>30 then hidden[f]=true f.Visible=false end end
@@ -416,21 +475,21 @@ function Works.client(c)
         K.open=false waiting=nil panel.Visible=false
         for f in pairs(hidden) do f.Visible=true end
         K.set(0,true)
-        G.mods=K.mine(m.id)
+        G.mods=K.mine(m.id) G.workshopCabin=false
         if not silent then c.respawn() c.look(nil) end
     end
     back.Activated:Connect(function() K.close() end)
     K.test={slots=function() return slots end,go=go,slot=function(id) for i,s in ipairs(slots) do if s.id==id then go(i) end end end,pick=function(i) pick=i preview() draw() end,
-        buy=function() local s=slots[at] net:FireServer("mod",m.id,s.id,pick) end}
-    net.OnClientEvent:Connect(function(op,what,a,b)
+        request=request,buy=function() local s=slots[at] net:FireServer("mod",m.id,s.id,pick) end}
+    net.OnClientEvent:Connect(function(op,what,a,b,id)
         if op~="works" then return end
         if what=="owned" then
             if K.open and a==m.id and type(b)=="table" then for _,k in ipairs(b) do paid[k]=true end draw() end
         elseif what=="done" then
-            if K.open then paid[a..":"..b]=true waiting=nil c.chime() task.defer(function() if K.open then draw() end end) end
-        elseif what=="cash" then waiting=nil ui:message("НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) if K.open then draw() end end
+            if K.open and id==m.id then paid[a..":"..b]=true waiting=nil c.chime() task.defer(function() if K.open then draw() end end) end
+        elseif (what=="cash" or what=="temporary") and K.open and id==m.id then waiting=nil ui:message(what=="temporary" and "СОХРАНЕНИЕ НЕДОСТУПНО" or "НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) draw() end
     end)
-    for _,n in ipairs({"Mods","Cash"}) do player:GetAttributeChangedSignal(n):Connect(function() if K.open then draw() end end) end
+    for _,n in ipairs({"Mods","Cash","WalletTemporary"}) do player:GetAttributeChangedSignal(n):Connect(function() if K.open then draw() end end) end
     return K
 end
 return Works

@@ -86,6 +86,13 @@ table.insert(M,like(3,{name="KABAN",title="MERZEN",series="KABAN 600",kind="6.0 
     top=262,accel=46,grip=.95,slide=1.18,red=6000,tone=.68,gears={62,108,158,212,262},rad=1.246,track=2.726,axle=5.507,belly=.55,eye=3.95,seat=.1,spokes=5,accent=0xB9BDC3}))
 table.insert(M,like(2,{name="SUPREMA",title="TOYAMA",series="SUPREMA 3.0",kind="3.0 I6 TURBO   /   RWD   /   8 AT",color=4,asset="suprema",id="suprema",price=86000,mass=1540,class=1,
     top=282,accel=54,grip=1.08,slide=1.12,red=7000,tone=1.02,gears={54,88,126,166,206,242,266,282},rad=1.135,track=2.636,axle=4.454,belly=.42,eye=3.4,seat=1.0,spokes=10,accent=0xE8C21E}))
+-- R63: licensed external bodies with original cabins and semantic damage panels.
+table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,
+    workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
+    top=325,accel=70,grip=1.19,slide=.93,red=8500,tone=1.15,gears={62,105,154,199,244,286,325},rad=1.260,track=2.910,axle=4.669,belly=.40,eye=3.15,seat=-0.5,spokes=5,accent=0xE2B02B}))
+table.insert(M,like(4,{name="VELARO",title="SERAFINA",series="VELARO SPIDER",kind="4.5 V8   /   RWD   /   7 DCT",color=5,asset="r63_velaro",id="r63_velaro",price=280000,mass=1535,class=2,sourceCabin=true,
+    workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
+    top=320,accel=65,grip=1.13,slide=1.04,red=9000,tone=1.18,gears={60,104,151,195,239,281,320},rad=1.277,track=2.945,axle=4.726,belly=.40,eye=3.25,seat=-0.45,spokes=5,accent=0xE2C8AC}))
 local class={ironvale=1,braunhof=1,rampart=1,miravo=1,zuffen=2,gelande=3,sovereign=3}
 for _,m in ipairs(M) do m.class=m.class or class[m.id] end
 -- R53: these eight are ordinary street traffic now: they can be stolen and sold, not bought.
@@ -135,4 +142,27 @@ for _,c in ipairs(street) do
 end
 for _,m in ipairs(M) do if m.street then m.price=0 end end
 for _,m in ipairs(M) do if not m.street and (m.price or 0)>=20000 and (m.price or 0)<110000 then m.steal=true end end -- what the fence may order from the street
+-- R63: source-only imports must never be sold or presented using the procedural fallback.
+-- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
+local checked=setmetatable({},{__mode="k"})
+function M.sourceReady(m)
+    if not m or not m.sourceCabin then return m~=nil end
+    local assets=game and game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local model=assets and assets:FindFirstChild(m.asset.."_v3")
+    if not model then return false end
+    if checked[model] then return true end
+    local ref,body,mesh=nil,0,0 local wheels={}
+    for _,p in ipairs(model:GetDescendants()) do
+        if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=p end
+        if p:IsA("MeshPart") then
+            mesh+=1
+            local corner=p.Name:match("^W([FR][RL])%u_")
+            if corner then wheels[corner]=true
+            elseif p.Name:match("^S%u%d+_") or p.Name:match("^Q%u%u%u%d+_") or p.Name:match("^O[LR]%u%d+_") then body+=1 end
+        end
+    end
+    local expected=model:GetAttribute("MeshParts")
+    if ref and body>=4 and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
+    return false
+end
 return M

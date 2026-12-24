@@ -96,9 +96,10 @@ function Life.spots(R)
     end
     for _,poi in ipairs(R.points) do
         if poi.icon=="О" then add("arms","arms","LIBERTY ARMS","Оружие и броня. Вход пешком",poi.p+V(0,0,-6))
-        elseif poi.icon=="Т" then add("style","style","ORVELLE","Одежда. Вход пешком",poi.p+V(0,0,-6))
+        elseif poi.icon=="Т" and poi.name:find("ORVELLE",1,true) then add("style","style","ORVELLE","Одежда. Вход пешком",poi.p+V(0,0,-6))
         elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Банк. Хранилище можно ограбить",poi.p) end
     end
+    for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Одежда и гардероб. Вход пешком" or "Коллекционные часы. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,site.label..". Касса, перекус",site.frame*V(0,0,-6)) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
@@ -233,6 +234,7 @@ function Life.client(c)
         local n=t[s.id] or 0
         return string.rep("★",n)..string.rep("☆",3-n)
     end
+    L.isOpen=open
     function L.close() if map then for _,x in ipairs(map.links) do x:Disconnect() end map.root:Destroy() map=nil street.menu=false end end
     function L.open()
         if map then L.close() return end

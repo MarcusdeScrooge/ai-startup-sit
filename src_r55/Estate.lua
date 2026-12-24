@@ -862,8 +862,18 @@ function Estate.server(c)
             p:SetAttribute("Home",l.home and owns(p,l.home) and flats[l.home] and l.home or "studio") p:SetAttribute("LastCar",l.car or "kanzo")
         end
     end
+    -- New imports must have their verified source kit on the server before entering or buying.
+    local function workshopAsset(m) return Motors.sourceReady(m) end
+    local function workshopFit(p,id,m)
+        local pr=profile[p] local f=flats[p:GetAttribute("Studio") or ""]
+        local root,h=c.rootOf(p)
+        return pr~=nil and f~=nil and owns(p,f.id) and owns(p,id) and p:GetAttribute("WorkshopCar")==id
+            and p:GetAttribute("OnFoot")==false and not p:GetAttribute("InStore") and c.stars(p)==0
+            and root~=nil and root.Anchored and h~=nil and h.Health>0 and workshopAsset(m)
+    end
     -- R57: upgrades of the own cars and the hopping suspension
-    pcall(function() E.works=require(c.store:WaitForChild("Works")).server({life=life,byId=byId,owns=owns,Economy=Economy,touch=c.touch,share=share,note=note,net=net}) end)
+    pcall(function() E.works=require(c.store:WaitForChild("Works")).server({life=life,byId=byId,owns=owns,Economy=Economy,touch=c.touch,share=share,note=note,net=net,
+        canFit=workshopFit,writable=function(p) return profile[p]~=nil and not profile[p].readOnly end}) end)
     if not E.works then warn("[NYD] workshop is closed") end
     local function hold(p,cf) -- stay put until the device answers that there is a floor ("landed")
         local root,h=c.rootOf(p)
@@ -883,6 +893,7 @@ function Estate.server(c)
         local f=flats[id]
         if not f then return end
         p:SetAttribute("NoCar",true) p:SetAttribute("InStore",false)
+        p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
         p:SetAttribute("InApartment",id) p:SetAttribute("InParking",where=="park" and id or false)
         local cf=where=="park" and bayside(id) or f.room.inside
         if p:GetAttribute("OnFoot") then walk(p,cf)
@@ -902,9 +913,10 @@ function Estate.server(c)
             p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
         end
     end
-    local function away(p) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) end
+    local function away(p) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil) end
     -- a car of his own goes out into the street at pos, the player sits in it
     local function dispatch(p,i,pos,yaw)
+        if not Motors.sourceReady(Motors[i]) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
         local l=life(p)
         if l then l.car=Motors[i].id c.touch(p) share(p) end
         if c.hustle() then c.hustle().drop(p) end
@@ -930,8 +942,11 @@ function Estate.server(c)
     function ops.tune(p,id)
         local f=flats[p:GetAttribute("InParking") or ""] or flats[p:GetAttribute("InApartment") or ""]
         local i,m=byId(id)
-        if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or not owns(p,id) then return end
-        p:SetAttribute("Studio",f.id)
+        local root,h=c.rootOf(p)
+        if not profile[p] or p:GetAttribute("OnFoot")~=true or p:GetAttribute("Studio") or p:GetAttribute("InStore") or not root or not h or h.Health<=0 or c.stars(p)>0 then return end
+        if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or m.street or not owns(p,id) or not owns(p,f.id) then return end
+        if not workshopAsset(m) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
+        p:SetAttribute("WorkshopCar",id) p:SetAttribute("Studio",f.id)
         c.toCar(p)
         net:FireClient(p,"studio",i)
     end
@@ -1056,6 +1071,7 @@ function Estate.server(c)
                         local pr=profile[p]
                         if not pr or not root or not p:GetAttribute("OnFoot") or (root.Position-b.part.Position).Magnitude>16 then return end
                         if c.stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                        if not Motors.sourceReady(m) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
                         if owns(p,m.id) then dispatch(p,b.car,curb,yaw) return end
                         if not Economy.sure(p,m.id) then note(p,name.."  •  "..money(m.price).."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
                         local res=Economy.buy(p,m.id)
@@ -1124,7 +1140,7 @@ function Estate.client(c)
         local s=shown[key]
         if s and s.i==i and s.paint==paint and s.worn==player:GetAttribute("Mods") then return s end
         drop(key)
-        if not G.trafficModel3 then return end
+        if not G.trafficModel3 or not Motors.sourceReady(Motors[i]) then return end
         local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false,mods)
         if not m then return end
         s={m=m,i=i,cf=cf,spin=spin,a=0,paint=paint} shown[key]=s
@@ -1133,7 +1149,7 @@ function Estate.client(c)
     end
     function E.garage() -- own cars, the dearest first
         local list={}
-        for i,m in ipairs(Motors) do if not m.hidden and not m.street and (m.owned or (m.price or 0)==0) then list[#list+1]=i end end
+        for i,m in ipairs(Motors) do if not m.hidden and not m.street and Motors.sourceReady(m) and (m.owned or (m.price or 0)==0) then list[#list+1]=i end end
         table.sort(list,function(a,b) return (Motors[a].price or 0)>(Motors[b].price or 0) end)
         return list
     end
