@@ -206,9 +206,9 @@ function Phone.client(c)
     local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes"}
     local draw
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
-    local function tabs(p,w,key,list)
+    local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
@@ -329,7 +329,32 @@ function Phone.client(c)
     end
     function pages.album(p,w,h)
         local f,q=found(),posts()
-        tabs(p,w,"album",{{"places","МЕСТА  "..f.." / "..#Career.places},{"cards","ОТКРЫТКИ  "..q.." / "..#Career.cards}})
+        local journal=st.frames or {} local seen,today=journal.seen or {},journal.day==Career.day() and journal.today or {}
+        tabs(p,w,"album",{{"places","МЕСТА "..f.."/"..#Career.places},{"cards",(tall and "ОТКР. " or "ОТКРЫТКИ ")..q.."/"..#Career.cards},{"frames","КАДРЫ "..Career.frameCount(seen).."/"..#Career.frames}},44)
+        if sub.album=="frames" then
+            local pick=K.pick or 1 local item=Career.frames[pick] or Career.frames[1]
+            local dh=tall and 184 or 145
+            local d=box(p,0,50,w,dh,seen[item.id] and 0x15291F or panel,0,16) d.Name="CityFrameCard"
+            text(d,14,9,w-(tall and 132 or 160),22,item.name,14,paper,left,heavy)
+            local paid=Career.frameCount(today)
+            text(d,14,31,w-(tall and 134 or 152),18,"СЕГОДНЯ  "..cash(paid*Career.FRAME_CASH).." / "..cash(Career.FRAME_MAX*Career.FRAME_CASH),12,mint,left,heavy).Name="CityFrameDaily"
+            local status=player:GetAttribute("WalletTemporary") and "КОШЕЛЁК ВРЕМЕННО НЕДОСТУПЕН" or today[item.id] and "БОНУС СЕГОДНЯ УЖЕ ПОЛУЧЕН" or paid>=Career.FRAME_MAX and "КАДР БЕЗ БОНУСА" or "+"..cash(Career.FRAME_CASH).." ЗА КАДР  •  БЕЗ ТАЙМЕРА"
+            text(d,14,54,w-28,18,status,12,amber,left,heavy)
+            para(d,14,78,w-28,dh-85,item.hint.." Откройте ФОТО и нажмите СНЯТЬ. Здесь останется отметка места. Снимок можно сохранить в галерею Roblox/устройства.",13,dim)
+            local go=button(d,w-(tall and 114 or 132),6,tall and 106 or 124,44,"МАРШРУТ",12,amber,ink,function() K.route(Career.framePoint(R,pick),item.name) end) go.Name="CityFrameRoute"
+            local top=50+dh+10 local cols=tall and 1 or 2 local cw=(w-12-(cols-1)*8)/cols
+            local s=scroll(p,0,top,w,h-top,math.ceil(#Career.frames/cols)*52) s.Name="CityFrameList"
+            for i,site in ipairs(Career.frames) do
+                local marked=seen[site.id]
+                local b=button(s,(i-1)%cols*(cw+8),math.floor((i-1)/cols)*52,cw,46,"",12,i==pick and 0x3A2C18 or marked and 0x1B2A2B or panel,paper,function() K.pick=i K.at=s.CanvasPosition.Y draw() end)
+                b.Name="CityFrame_"..site.id
+                text(b,12,0,26,46,marked and "✓" or "📷",15,marked and mint or dim,left,heavy)
+                text(b,42,3,cw-50,22,site.name,12,paper,left,heavy)
+                text(b,42,25,cw-50,17,today[site.id] and "СЕГОДНЯ ✓" or marked and "В АЛЬБОМЕ" or site.foot and "ПЕШКОМ" or "С МАШИНОЙ ИЛИ ПЕШКОМ",10,dim)
+            end
+            s.CanvasPosition=Vector2.new(0,K.at or 0)
+            return
+        end
         local isPlace=sub.album=="places"
         local list=isPlace and Career.places or Career.cards
         local pick=K.pick or 1
@@ -606,6 +631,10 @@ function Phone.client(c)
             end
         end
     end
+    -- Only a session number and the server's one-use token leave the device, never an image.
+    function K.frameOpen(nonce) net:FireServer("frameOpen",nonce) end
+    function K.frameClose(nonce) net:FireServer("frameClose",nonce) end
+    function K.frameShutter(nonce,token) net:FireServer("frameShutter",nonce,token) end
     -- ===================================================================== what the server says
     net.OnClientEvent:Connect(function(op,a,b,d,e)
         if op=="state" then
@@ -614,6 +643,18 @@ function Phone.client(c)
             K.state=st
             if before and view then local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
             if not before then guide() if view then draw() end end
+        elseif op=="frameOffer" then
+            if G.photo and G.photo.frameOffer then G.photo.frameOffer(a,b,Career.frames[d],e) end
+        elseif op=="frameDone" then
+            local site=Career.frames[b]
+            if not site then return end
+            if st then
+                st.frames=st.frames or {day=Career.day(),seen={},today={}}
+                if st.frames.day~=Career.day() then st.frames.day=Career.day() st.frames.today={} end
+                st.frames.seen[site.id]=1 if d>0 then st.frames.today[site.id]=1 end
+            end
+            if G.photo and G.photo.frameDone then G.photo.frameDone(a,d,e) end
+            if d>0 or e then mix:chime() tell({kind="find",title="КАДР ГОРОДА: "..site.name,text="Место отмечено в альбоме; сам снимок в альбом не загружается.",cash=d>0 and d or nil,mark="📷",color=amber}) end
         elseif op=="msg" then
             local who,msg=Career.line(a)
             if not who then return end

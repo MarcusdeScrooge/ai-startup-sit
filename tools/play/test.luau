@@ -631,7 +631,7 @@ do
       local expected={} local brute,axis,count=0,0,0
       -- Original algorithm, independently applied to the actual imported source geometry.
       local names={}
-      for _,e in ipairs(kit.body) do if e.kind~="helm" then
+      for _,e in ipairs(kit.body) do if e.kind~="helm" and not e.caliperCorner then
         local has=false
         for _,p in ipairs(e.part:GetDescendants()) do if p:IsA("Bone") and p.Name:match("^J%d%d%d%d%d%d") then has=true break end end
         assert(not has,"fixture changed: source now contains imported joints; use generated-lattice kits")
@@ -1618,6 +1618,118 @@ do
     _G.DUMP=table.concat(pics,"\n")
   end)
 
+  guard("cityframes",function()
+    local C=module("Career") local P,K=G.photo,G.career local pr=H.profile[me] local career=H.career
+    assert(P and K and pr and career and #C.frames==6,"city frame modules missing")
+    local cnet,drivers=remote("CareerNet"),remote("Drivers")
+    local s=career.book(me) local oldLife=pr.life local wardrobe=pr.life.boutique
+    -- Simulate a profile from before the photo album, preserving all other progress.
+    s.frames=nil pr.life.legacyFrameMarker="KEEP" pr.life.race=pr.life.race or {} pr.life.race.race1=2
+    career.pulse(me) assert(s.frames and C.frameCount(s.frames.seen)==0 and C.frameCount(s.frames.today)==0,"legacy album defaults")
+    local oldDaily=pr.daily pr.daily=C.day() local econ=_G.NYDEconomy local orig=econ.add local pays={}
+    econ.add=function(p,a,r) if (p==me or p and p.UserId==me.UserId) and r=="frame" then pays[#pays+1]=a end return orig(p,a,r) end
+    local function paid(n) assert(#pays==n,"wrong city frame payout count: "..#pays.." expected "..n) for _,v in ipairs(pays) do assert(v==C.FRAME_CASH,"wrong frame payout") end end
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false) player:SetAttribute("Wanted",0)
+    player:SetAttribute("InApartment",false) player:SetAttribute("InStore",false) player:SetAttribute("ShopVisit",0) player:SetAttribute("Studio",false)
+    local function dispatch()
+      player:SetAttribute("InParking","studio") player:SetAttribute("OnFoot",true) player:SetAttribute("NoCar",true)
+      G.estateNet:FireServer("drive","kanzo") local t=os.clock()
+      while player:GetAttribute("NYDOwnDriving")~="kanzo" and os.clock()-t<5 do wait_(.2) end
+      assert(player:GetAttribute("NYDOwnDriving")=="kanzo" and not player:GetAttribute("OnFoot"),"owned photo car unavailable")
+      G.limbo=false wait_(.5)
+    end
+    dispatch() flow.enabled=false flow.protect=flow.time+600 trial.active=false trial.bench=false
+    local function send(op,...) cnet:FireServer(op,...) task.wait(.2) end
+    local function pose(p,n)
+      for _=1,n or 1 do drivers:FireServer(p.X,p.Y,p.Z,0,0,index,paint,0) task.wait(.125) end
+    end
+    local function point(i) return C.framePoint(R,i) end
+    for i,site in ipairs(C.frames) do local at=point(i)
+      assert(C.frameAt(R,at,site.foot==true)==i,"bad photo viewpoint "..i)
+      if not site.foot then local e,d=R.near(at.X,at.Z) assert(e and e.k==4 and d<e.curb,"street photo point not on safe curb")
+      else assert(not C.frameAt(R,at,false),"pedestrian-only viewpoint permits cars") end
+    end
+    local function putCar(at)
+      place({x=at.X,y=at.Y,z=at.Z,yaw=0}) v.speed=0 G.limbo=false flow.protect=flow.time+600
+      pose(at,16) -- actual accepted stream, prior Career sample has been stationary for >.5 sec
+    end
+    local function putFoot(at)
+      local ch=player.Character local h=ch:FindFirstChild("HumanoidRootPart") ch:PivotTo(CFrame.new(at+Vector3.new(0,3,0)))
+      h.AssemblyLinearVelocity=Vector3.zero wait_(1.5) h.AssemblyLinearVelocity=Vector3.zero
+    end
+    local function open(expect)
+      assert(P.open(),"ordinary photo mode unavailable "..tostring(P.why())) task.wait(.55)
+      if expect then assert(P.frameTicket and P.frameSerial,"verified photo token missing") else assert(not P.frameTicket,"unexpected paid photo token") end
+      return P.frameSerial,P.frameTicket
+    end
+    local function shut(already)
+      if not already then P.shoot() end local t=os.clock() repeat task.wait(.2) until not P.busy or os.clock()-t>15
+      assert(not P.busy,"native photo callback never finished") P.close() task.wait(.2)
+    end
+    -- Normal photo still opens everywhere and never pays outside a verified viewpoint.
+    putCar(point(1)+Vector3.new(0,0,420)) open(false) P.close() paid(0)
+    send("frameShutter",1,99999) paid(0)
+    putCar(point(1)) pr.readOnly=true player:SetAttribute("WalletTemporary",true) open(false) P.close() paid(0)
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+    putCar(point(1)) player:SetAttribute("NYDOwnDriving",nil) open(false) P.close() paid(0) dispatch()
+    putCar(point(1)) local nonce,token=open(true) P.close() send("frameShutter",nonce,token) paid(0)
+    putCar(point(1)) nonce,token=open(true) pose(point(2),3) send("frameShutter",nonce,token) P.close() paid(0)
+    putCar(point(1)) nonce,token=open(true) player:SetAttribute("Wanted",2) send("frameShutter",nonce,token) P.close() player:SetAttribute("Wanted",0) paid(0)
+    -- Let the normal car relay go stale INSIDE the legitimately opened photo session.
+    putCar(point(1)) nonce,token=open(true) send("frameShutter",nonce,token+999) paid(0)
+    task.wait(3.1) shut() paid(1) assert(s.frames.seen[C.frames[1].id] and s.frames.today[C.frames[1].id],"normal owned-car shutter missing stamp")
+    send("frameShutter",nonce,token) paid(1)
+    putCar(point(1)) nonce,token=open(true) send("frameShutter",nonce,token) P.close() paid(1)
+    putCar(point(2)) assert(P.open(),"quick shutter photo mode unavailable") P.shoot()
+    assert(P.framePending or P.frameSent,"quick shutter lost the explicit frame action") shut(true) paid(2)
+    -- The foot-only views use the actual character position, not a stale parked car.
+    v.speed=0 footAction() wait_(1.5) assert(player:GetAttribute("OnFoot") and street.on,"foot photo setup failed")
+    putFoot(point(5)) nonce,token=open(true) shut() paid(3)
+    assert(C.frameCount(s.frames.today)==3 and C.frameCount(s.frames.seen)==3,"daily cap/collection count")
+    putFoot(point(6)) nonce,token=open(true) shut() paid(3)
+    assert(C.frameCount(s.frames.today)==3 and C.frameCount(s.frames.seen)==4 and s.frames.seen[C.frames[6].id],"new photo after daily cap should still add lifetime stamp")
+    local shot,pics=shooter()
+    local function rect(f)
+      local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+      local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+      for _,n in ipairs(chain) do
+        local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+        local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
+        if ns then fw*=ns.Scale fh*=ns.Scale end
+        x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+        if ns then ss*=ns.Scale end w,h=fw,fh
+      end return {x,y,x+w,y+h}
+    end
+    local function overlap(a,b) return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(5) task.wait(.55) if K.isOpen() then K.close() end K.open("album") K.test.page("album","frames")
+      local root=K.test.view() and K.test.view().box assert(root,"frame album not open "..q[1])
+      local card=root:FindFirstChild("CityFrameCard",true) local route=root:FindFirstChild("CityFrameRoute",true) local daily=root:FindFirstChild("CityFrameDaily",true) local list=root:FindFirstChild("CityFrameList",true)
+      assert(card and route and daily and list,"city album elements missing "..q[1])
+      local a,b=rect(card),rect(route) assert(b[1]>=a[1] and b[2]>=a[2] and b[3]<=a[3]+1 and b[4]<=a[4]+1 and b[4]-b[2]>=36-.1,"small/off-card route button")
+      assert(not overlap(b,rect(daily)),"route and daily amount overlap "..q[1])
+      assert(daily.Text:find("1,050",1,true) or daily.Text:find("1 050",1,true) or daily.Text:find("1050",1,true),"daily bonus amount not shown")
+      local count=0 for _,site in ipairs(C.frames) do local row=list:FindFirstChild("CityFrame_"..site.id) assert(row and row:IsA("TextButton")," missing city frame row") count+=1 end
+      assert(count==6,"album row count")
+      for _,f in ipairs({card,route,daily,list}) do local z=rect(f) assert(z[1]>=-.5 and z[2]>=-.5 and z[3]<=VIEW.X+.5 and z[4]<=VIEW.Y+.5,"album control beyond screen "..q[1]) end
+      report("cityframes UI",q[1],"route pixels",math.floor(b[4]-b[2]),"six rows",daily.Text) shot("cityframes_"..q[1],true) K.close()
+    end
+    -- Change only this journal's server day to simulate tomorrow; normal existing tasks remain untouched.
+    s.frames.day=C.day()-1 career.pulse(me)
+    assert(C.frameCount(s.frames.today)==0 and C.frameCount(s.frames.seen)==4,"day roll lost permanent album")
+    putFoot(point(5)) nonce,token=open(true) send("frameShutter",nonce,token) P.close() paid(4)
+    assert(C.frameCount(s.frames.today)==1 and C.frameCount(s.frames.seen)==4,"next day repeat reward missing")
+    H.dirty[me]=true H.saveWallet(me)
+    local data=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    assert(pr.life==oldLife and pr.life.boutique==wardrobe and data and data.life and data.life.legacyFrameMarker=="KEEP" and data.life.race.race1==2 and data.cash==pr.cash and C.frameCount(data.life.career.frames.seen)==4 and C.frameCount(data.life.career.frames.today)==1,"journal/old-save/wallet persistence")
+    -- Alive validation: dead subject cannot settle even if a token was issued before death.
+    putFoot(point(6)) nonce,token=open(true) local h=player.Character:FindFirstChildOfClass("Humanoid") h.Health=0
+    send("frameShutter",nonce,token) paid(4) if P.active then P.close() end
+    econ.add=orig pr.daily=oldDaily
+    report("cityframes PASS",#C.frames,"three paid today + cap-free stamp + next day",#pays,"owned and foot native shutter, cancel stale moved wanted readonly dead wrong token old save")
+    _G.DUMP=table.concat(pics,"\n")
+  end)
+
   guard("lamps",function()
     command("lamps") frames(3) local a=headlamps() command("lamps") frames(3) report("lamp button",a,headlamps()) G.lampChoice=nil
   end)
@@ -1659,6 +1771,40 @@ do
     for i=1,math.min(#bad,25) do report("  ",bad[i]) end
     flow.enabled=true
   end) end
+  guard("pedsindex64",function()
+    local oldQuality,oldAuto,oldPed,oldEnabled=G.quality,G.automatic,G.pedestrians,flow.enabled
+    G.automatic=false G.pedestrians=1 flow.enabled=false
+    local current,checks,totalCalls,totalVisits,totalFull,totalMs,maxLive= nil,0,0,0,0,0,0
+    local counts={}
+    G._peds64=function(n,k,ms,selected,budget)
+      checks+=1 assert(selected<=budget,"crowd budget exceeded") maxLive=math.max(maxLive,selected)
+      if current then current[#current+1]=ms totalCalls+=1 totalVisits+=k totalFull+=n totalMs+=ms end
+    end
+    local spots={{-640,1300,"sixth"},{170,1900,"fifth"},{-2010,2200,"west"},{1840,2600,"third"},{810,4200,"uptown"},{2908,0,"shore"},{-1400,-170,"park"}}
+    for _,q in ipairs({1,4,1}) do
+      G.quality=q flow.quality=q
+      for _,p in ipairs(spots) do
+        place({x=R.origin+p[1],y=0,z=p[2],yaw=0}) frames(15,1/30,5)
+        current={} local beforeVisits,beforeFull=totalVisits,totalFull
+        for k=1,150 do
+          -- The same real crowd function, slow position changes crossing cell boundaries,
+          -- and stationary intervals to exercise cached candidates; animation and taxi logic still run.
+          local x=R.origin+p[1]+math.floor(k/50)*21 local z=p[2]+math.floor(k/30)*12
+          crowds({x=x,z=z,speed=k>100 and 170 or 0,yaw=v.yaw or 0,serial=v.serial},1/30,k>100)
+          if k%30==0 then task.wait() end
+        end
+        local c=current current=nil table.sort(c) local sum=0 for _,ms in ipairs(c) do sum+=ms end
+        assert(#c>=10,"not enough real crowd refreshes")
+        report("PEDSINDEX64 timing",p[3],"q",q,"calls",#c,"visits",totalVisits-beforeVisits,"full",totalFull-beforeFull,
+          string.format("mean %.5f ms median %.5f p95 %.5f peak %.5f",sum/#c,c[math.ceil(#c*.5)],c[math.ceil(#c*.95)],c[#c]))
+      end
+    end
+    assert(checks>100 and maxLive>=5,"crowd selection fixture not exercised")
+    report("PEDSINDEX64 total","calls",totalCalls,"visits",totalVisits,"old full visits",totalFull,
+      string.format("mean %.5f ms visits saved %.1f%%",totalMs/totalCalls,100*(1-totalVisits/totalFull)),"checks",checks,"max live",maxLive)
+    G._peds64=nil G.quality=oldQuality flow.quality=oldQuality G.automatic=oldAuto G.pedestrians=oldPed flow.enabled=oldEnabled
+  end)
+
   guard("profile",function()
     local P={}
     local function timed_(name,f) return function(...) local t=os.clock() local r=table.pack(f(...)) P[name]=(P[name] or 0)+os.clock()-t return table.unpack(r,1,r.n) end end
@@ -1747,6 +1893,74 @@ do
       -- walk from the pavement to the leaf at three heights
       local rp=RaycastParams.new() rp.FilterDescendantsInstances={player.Character} for _,y in ipairs({1.5,3,5}) do local h=workspace:Raycast((f.door*CFrame.new(1.5,y,-14)).Position,f.door.LookVector*-14,rp) report("   to the leaf at",y,h and string.format("%.1f",h.Distance),h and h.Instance:GetFullName()) end end
   end)
+  guard("wheelperf64",function()
+    local oldQuality,oldAuto,oldEnabled,oldSoft=G.quality,G.automatic,flow.enabled,G.softBody
+    G.automatic=false flow.enabled=false G.softBody=false
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    local sourceNames={"r63_sirocco_v3","r63_velaro_v3","corolla_t3","taxi_t3","sprinter_t3","gclass_t3","gourami_t3","eurovan_t3","civic_v3","hai_v3"}
+    local objects={} local pivot=CFrame.new(R.origin+6000,120,6000)
+    for i,name in ipairs(sourceNames) do
+      assert(shelf:WaitForChild(name,60),"real asset unavailable "..name)
+      local m=assert(G.trafficModel3(name,0x434a55,false)) m.Parent=workspace
+      local cf=pivot*CFrame.new((i-1)%5*19,0,math.floor((i-1)/5)*23)
+      m:PivotTo(cf) objects[i]={m=m,base=cf}
+    end
+    assert(#objects==10,"fixture uses 10 actual cars")
+    local cut for _,p in ipairs(objects[1].m:GetChildren()) do if p:IsA("MeshPart") and p.Name:match("^WFL") then cut=p break end end
+    assert(cut,"actual wheel part for detached-tail test not found")
+    local checked,checkedFixed,baseProducts,activeParts=0,0,0,0
+    G._wheel64Probe=function(n,groups,fixed,pn,fn)
+      assert(pn==n and fn==n,"BulkMoveTo stale or mismatched tail")
+      checked+=1 checkedFixed+=fixed baseProducts+=groups activeParts+=n
+    end
+    G._wheel64Audit=true
+    local function step(i)
+      for j,obj in ipairs(objects) do
+        if not obj.deep then
+          local angle=.015*math.sin(i/23+j*.5)
+          local cf=obj.base*CFrame.new(12*math.sin(i/30+j*.2),0,-i*.08)*CFrame.Angles(0,angle,0)
+          if i%80<35 and j%2==0 then
+            G.wheelGround(obj.m,cf+CFrame.new(0,.12*math.sin(i*.1),0).Position)
+            cf=cf*CFrame.new(0,.2*math.cos(i*.13),0)*CFrame.Angles(.02,0,.03)
+          else G.wheelGround(obj.m,nil) end
+          obj.m:PivotTo(cf)
+        end
+      end
+    end
+    local function transitions(i)
+      if i%100==20 then G.shelve(objects[3].m,workspace) objects[3].deep=true end
+      if i%100==45 then G.fetch(objects[3].m,workspace) objects[3].deep=false end
+      if i%100==25 then cut.Parent=nil end
+      if i%100==50 then cut.Parent=objects[1].m end
+    end
+    for i=1,130 do
+      transitions(i) step(i)
+      G._wheelAuditRun(pivot.X+38,pivot.Z,1/60)
+      if i%20==0 then task.wait() end
+    end
+    assert(checked>=130 and checkedFixed>200 and activeParts>checked*20,"actual rolling+fixed caliper audit not exercised")
+    report("WHEELPERF64 exact",checked,"updates","parts",activeParts,"base products",baseProducts,"fixed",checkedFixed)
+    G._wheel64Audit=nil G._wheel64Probe=nil
+    for _,q in ipairs({1,4}) do
+      G.quality=q flow.quality=q
+      local samples,total,nMoved={},0,0
+      for i=1,300 do
+        transitions(i) step(i)
+        local t=os.clock() local n=G.rollWheels(pivot.X+38,pivot.Z,1/60) local ms=(os.clock()-t)*1000
+        samples[#samples+1]=ms total+=ms nMoved+=n
+        if i%30==0 then task.wait() end
+      end
+      table.sort(samples)
+      assert(nMoved>300*20,"moving real wheel fixture not exercised")
+      report("WHEELPERF64 timing","q",q,"calls",#samples,"parts",nMoved,
+        string.format("mean %.5f ms median %.5f p95 %.5f peak %.5f",total/#samples,samples[150],samples[285],samples[300]))
+    end
+    assert(G.rollWheels(pivot.X+99999,pivot.Z+99999,1/60)==0,"far/empty wheel batch has stale parts")
+    if not cut.Parent then cut.Parent=objects[1].m end
+    for _,o in ipairs(objects) do o.m:Destroy() end
+    G.quality=oldQuality flow.quality=oldQuality G.automatic=oldAuto flow.enabled=oldEnabled G.softBody=oldSoft
+  end)
+
   guard("wheels",function()
     index=1 spawn() place({x=R.origin-640+4.6,y=0,z=3900,yaw=0}) flow.enabled=true
     local w0=0 while w0<25 do task.wait(1) w0+=1 frames(2) local n=0 for _,b in pairs(flow.pool) do n+=#b end if n>=12 then break end end
@@ -1765,6 +1979,71 @@ do
     local t=os.clock() local n=0 for i=1,200 do n=G.rollWheels(v.x,v.z,1/60) end
     report("street cars moving",moving,"wheels roll on",rolled,"standing but rolling",body,"parts away from their hub",far,"cost ms",string.format("%.3f",(os.clock()-t)*5))
   end)
+  guard("trafficprofile64",function()
+    -- Measurement only. Subsections are inclusive (t.clear includes t.cross; traffic includes all t.*).
+    local names={"frame","traffic","t.plan","t.path","t.clear","t.cross","t.park","t.pos","t.show","t.detach","t.move","t.wheels","carpose","crowd","estate","stream"}
+    local P={} for _,name in ipairs(names) do P[name]={calls=0,t=0,sum=0,frames={}} end
+    local collecting=false
+    local function timed_(name,f)
+      local p=P[name] assert(p,"unknown profile key "..name)
+      return function(...)
+        if not collecting then return f(...) end
+        local t=os.clock() local a,b=f(...) local elapsed=(os.clock()-t)*1000
+        p.t+=elapsed p.calls+=1 return a,b
+      end
+    end
+    flow.update=timed_("traffic",flow.update) flow:profile(timed_)
+    G.glideAll=timed_("t.move",G.glideAll) G.rollWheels=timed_("t.wheels",G.rollWheels)
+    crowds=timed_("crowd",crowds) show=timed_("stream",show)
+    -- rig can be rebuilt after a crash; attach timing wrapper to each new actual rig.
+    local posed=setmetatable({},{__mode="k"})
+    local function wrapRig() if rig and not posed[rig] then rig.pose=timed_("carpose",rig.pose) posed[rig]=true end end
+    if G.estate and G.estate.tick then G.estate.tick=timed_("estate",G.estate.tick) end
+    local function heap() local ok,n=pcall(gcinfo) return ok and n or nil end
+    local oldQuality,oldAuto,oldEnabled=G.quality,G.automatic,flow.enabled
+    G.automatic=false flow.enabled=true
+    local function poolN() local n=0 for _,b in pairs(flow.pool) do n+=#b end return n end
+    local function run(q,name,mode,N)
+      for _,p in pairs(P) do p.calls,p.t,p.sum=0,0,0 table.clear(p.frames) end
+      local h0=heap() local hPeak=h0 local minModels,maxModels=1e9,0 local moved=0
+      if mode=="drive" then down[Enum.KeyCode.W]=true else down[Enum.KeyCode.W]=nil v.speed=0 end
+      collecting=true
+      for k=1,N do
+        wrapRig()
+        for _,p in pairs(P) do p.t=0 end
+        local t=os.clock() render(1/30) P.frame.t=(os.clock()-t)*1000 P.frame.calls+=1
+        for _,p in pairs(P) do p.sum+=p.t p.frames[#p.frames+1]=p.t end
+        if k%15==0 then
+          local n=0 for _,a in ipairs(flow.cars) do if a.obj and a.obj.Parent then n+=1 end end
+          minModels=math.min(minModels,n) maxModels=math.max(maxModels,n)
+          local h=heap() if h then hPeak=math.max(hPeak or 0,h) end
+          task.wait()
+        end
+      end
+      collecting=false down[Enum.KeyCode.W]=nil
+      report("TRAFFICPROFILE64",name,"q",q,"mode",mode,"frames",N,"visible",minModels,maxModels,"logical cars",#flow.cars,"pool",poolN(),"GC heap KiB start/end/peak",h0 or "n/a",heap() or "n/a",hPeak or "n/a")
+      for _,name_ in ipairs(names) do
+        local p=P[name_] table.sort(p.frames)
+        report("TRAFFICPROFILE64 metric",name,"q",q,mode,name_,"calls",p.calls,
+          string.format("per frame %.5f ms per call %.5f p95 %.5f peak %.5f",p.sum/N,p.calls>0 and p.sum/p.calls or 0,p.frames[math.ceil(N*.95)],p.frames[N]))
+      end
+      assert(P["t.plan"].calls>15 and P["t.pos"].calls>N and P["t.wheels"].calls>0,"traffic profile did not exercise actual planning/position/wheels")
+    end
+    for _,q in ipairs({1,2,4}) do
+      G.quality=q flow.quality=q
+      for _,p in ipairs({{-640+4.6,1300,"sixth avenue"},{0+8,4300,"broadway"},{810+13,1912,"junction"}}) do
+        place({x=R.origin+p[1],y=0,z=p[2],yaw=0}) frames(30,1/30,5)
+        local t=os.clock()
+        while poolN()<8 and os.clock()-t<8 do frames(6,1/30,3) task.wait(.2) end
+        frames(30,1/30,5)
+        run(q,p[3],"idle",120)
+        run(q,p[3],"drive",180)
+      end
+    end
+    G.quality=oldQuality flow.quality=oldQuality G.automatic=oldAuto flow.enabled=oldEnabled
+    report("TRAFFICPROFILE64 note","inclusive CPU timings; measured Luau heap snapshots include GC/fixture internals, not allocation counts or phone FPS")
+  end)
+
   guard("smooth",function()
     -- fast driving as a player sees it: noisy frame times, per-frame movement against speed*dt, and what the slowest frames spent
     local P={} local S={}

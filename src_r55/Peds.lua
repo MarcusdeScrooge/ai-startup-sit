@@ -392,6 +392,38 @@ function Peds.crowd(G,R,parent)
         end
         tracks=kept
     end
+    -- R64: the track centres are immutable after pavement trimming. Keep the
+    -- exact original order for equal-weight actors (including paired chat walkers).
+    local bins={}
+    for _,t in ipairs(tracks) do
+        local p=t.center or t.cf.Position
+        local i,j=math.floor(p.X/160),math.floor(p.Z/160)
+        local row=bins[i] if not row then row={} bins[i]=row end
+        local cell=row[j] if not cell then cell={} row[j]=cell end
+        cell[#cell+1]=t
+    end
+    local candidates={}
+    local ai,aj,bi,bj
+    local function byId(a,b) return a.id<b.id end
+    local function localTracks(v,r)
+        local x,z=v.x,v.z
+        -- Pathological camera/position inputs must retain the old finite scan.
+        if not (math.abs(x)<1e8 and math.abs(z)<1e8) then return tracks end
+        local i,j,u,w=math.floor((x-r)/160),math.floor((z-r)/160),math.floor((x+r)/160),math.floor((z+r)/160)
+        if ai==i and aj==j and bi==u and bj==w then return candidates end
+        ai,aj,bi,bj=i,j,u,w
+        table.clear(candidates)
+        for a=i,u do
+            local row=bins[a]
+            if row then for b=j,w do
+                local cell=row[b]
+                if cell then for _,t in ipairs(cell) do candidates[#candidates+1]=t end end
+            end end
+        end
+        table.sort(candidates,byId)
+        return candidates
+    end
+    local near={}
     local live,clock,refresh={},0,0
     driverAlert=function(center) if G.trafficAlert then G.trafficAlert(center) end end
     -- A taxi uses a walker already in the quality-tier budget. No new rig, clone, or geometry.
@@ -485,13 +517,14 @@ function Peds.crowd(G,R,parent)
                     end
                 end
             end
-            local near={}
-            for i,t in ipairs(tracks) do
+            table.clear(near)
+            local radius=150+q*63
+            for _,t in ipairs(localTracks(v,radius)) do
                 local p=t.center or t.cf.Position
                 local d=(p.X-v.x)^2+(p.Z-v.z)^2
-                if d<(150+q*63)^2 and (t.ready or 0)<clock then
+                if d<radius^2 and (t.ready or 0)<clock then
                     t.weight=d*(t.model and .78 or 1)*(t.zebra and .6 or t.seat and .53 or t.shop and .42 or t.chat and .75 or 1)
-                    t.id=i near[#near+1]=t
+                    near[#near+1]=t
                 end
             end
             table.sort(near,function(a,b)return a.weight<b.weight end)

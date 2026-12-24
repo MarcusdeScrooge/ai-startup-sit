@@ -15,6 +15,8 @@ def squeeze(s):  # the engine takes scripts up to 1 MB: comments, indentation an
     out.append(s[at:]); return re0.sub(r'\n+','\n',''.join(out))
 rd=lambda p:squeeze(open(p).read())
 PARTS_=sys.argv[2].split(',') if len(sys.argv)>2 else None
+from testhooks import instrument
+rdmod=lambda m:squeeze(instrument(m,open(R+m+".lua").read(),PARTS_))
 def only(t):  # tests that are not asked for are left out of the script
     if not PARTS_: return t
     o=[];skip=False
@@ -32,7 +34,7 @@ def modules():
     src={}
     for m in MODS:
         if not os.path.exists(R+m+'.lua'): continue
-        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rd(R+m+".lua")).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique") else rd(R+m+".lua").replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise") else rd(R+m+".lua")}\nend)() end'''
+        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise") else rdmod(m)}\nend)() end'''
     assert max(len(x) for x in src.values())<199000,{k:len(x) for k,x in src.items() if len(x)>150000}
     names=list(src); raw=''.join(src[n] for n in names).encode(); t='/tmp/pack_%d'%os.getpid(); open(t+'.txt','wb').write(raw)
     js="const z=require('zlib'),f=require('fs');const b=f.readFileSync(process.argv[1]+'.txt');f.writeFileSync(process.argv[1]+'.z',z.zstdCompressSync(b,{pledgedSrcSize:b.length,params:{[z.constants.ZSTD_c_compressionLevel]:12}}))"

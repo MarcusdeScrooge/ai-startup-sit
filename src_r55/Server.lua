@@ -1012,7 +1012,7 @@ end)
 do
     local ok,err=pcall(function()
         local K=require(store:WaitForChild("Career")).server({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,
-            profile=profile,carAt=carAt,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
+            profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
             driving=function(p) return Atelier.hustle and Atelier.hustle.model(p) or profile[p] and type(profile[p].life)=="table" and profile[p].life.car or "kanzo" end,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
         Atelier.career=K

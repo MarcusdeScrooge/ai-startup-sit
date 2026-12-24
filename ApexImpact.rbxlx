@@ -6527,6 +6527,34 @@ Career.cards={
     {"ПЛОЩАДКА НАД ПАРКОМ",-978,860,174,"Э., меня пустили на самый верх. Город отсюда размером с ладонь: хватит, чтобы подарить. О."},
     {"У ТЕАТРА",-960,0,1876,"Э., два билета на пятницу, четвёртый ряд. Если не придёте, второе место займёт моя шляпа. О."},
 }
+-- R64: City Frames are deliberate photo-mode visits, not the existing automatic city
+-- discovery, hidden postcards or today's three tasks. Six real ground-level viewpoints.
+Career.frames={
+    {id="times_frame",name="ОГНИ БРОДВЕЯ",x=-1200,z=1862.5,r=62,hint="Ваш автомобиль на фоне экранов Таймс-сквер. Попробуйте ночной свет."},
+    {id="rink_frame",name="РОКФЕЛЛЕР-ПЛАЗА",x=-205,z=1087.5,r=62,hint="Каменные фасады и ступени площади. Поиграйте с перспективой."},
+    {id="terminal_frame",name="ГРАНД-СЕНТРАЛ",x=1212.5,z=2820,r=62,hint="Парк-авеню и аркады вокзала. Хороший ракурс для машины."},
+    {id="empire_frame",name="ЭМПАЙР-СТЕЙТ",x=-71,z=4237.5,r=62,hint="Шпиль на фоне неба. Широкий объектив поможет вместить город."},
+    {id="hudson_frame",name="ЗАКАТ У ГУДЗОНА",x=-2860,z=1700,r=60,foot=true,hint="Пешком к набережной. Попробуйте тёплый свет над рекой."},
+    {id="sutton_frame",name="ПИРС SUTTON",x=3030,z=628,r=34,foot=true,hint="Пешком на пирс. Вода, небо и город в одном кадре."},
+}
+Career.FRAME_CASH=350 Career.FRAME_MAX=3
+function Career.frameCount(t)
+    local n=0 for _,site in ipairs(Career.frames) do if t and t[site.id] then n+=1 end end return n
+end
+function Career.framePoint(R,i)
+    local s=Career.frames[i] return s and V(R.origin+s.x,0,s.z)
+end
+function Career.frameAt(R,at,foot)
+    if not at or at.Y< -5 or at.Y>12 then return end
+    local best,bd
+    for i,site in ipairs(Career.frames) do
+        if foot or not site.foot then
+            local d=(at.X-R.origin-site.x)^2+(at.Z-site.z)^2
+            if d<=site.r^2 and (not bd or d<bd) then best,bd=i,d end
+        end
+    end
+    return best
+end
 function Career.day() return math.floor(os.time()/86400) end
 function Career.hour() return ((workspace:GetServerTimeNow()-(workspace:GetAttribute("DayEpoch") or 0))/60)%24 end
 function Career.part(h) return h>=5 and h<9 and "dawn" or h>=9 and h<17 and "day" or h>=17 and h<20.5 and "dusk" or "night" end
@@ -6609,6 +6637,13 @@ function Career.server(c)
     local function num(x,lo,hi,d) return type(x)=="number" and x==x and math.clamp(x,lo,hi) or d end
     local function tab(x) return type(x)=="table" and x or {} end
     local clean=setmetatable({},{__mode="k"}) -- saves that have been looked through
+    local frameSequence=0
+    local function frameDay(s,day)
+        local f=s.frames
+        if type(f)~="table" then s.frames={day=day,seen={},today={}} return true end
+        if f.day==day then return false end
+        f.day=day f.today={} return true
+    end
     local function book(p) -- the player's page of the save; old and damaged ones get their defaults here
         local pr=c.profile[p]
         if not pr then return end
@@ -6620,6 +6655,14 @@ function Career.server(c)
         s.step=math.floor(num(s.step,1,#first.steps+1,1))
         s.skip=s.skip==true or nil
         for _,k in ipairs({"log","finds","cards","side","seen","titles","fade","been","stats"}) do s[k]=tab(s[k]) end
+        -- Legacy saves need no migration; bound the new journal to its six known keys.
+        local old=tab(s.frames) local seen,today=tab(old.seen),tab(old.today) local day=Career.day()
+        local frames={day=day,seen={},today={}}
+        for _,site in ipairs(Career.frames) do
+            if seen[site.id]==1 or seen[site.id]==true then frames.seen[site.id]=1 end
+            if old.day==day and (today[site.id]==1 or today[site.id]==true) then frames.today[site.id]=1 end
+        end
+        s.frames=frames
         while #s.log>40 do table.remove(s.log,1) end
         for _,k in ipairs({"prog","paid"}) do local t=tab(s[k]) s[k]={num(t[1],0,1e6,0),num(t[2],0,1e6,0),num(t[3],0,1e6,0)} end
         s.day=num(s.day,0,1e6,0) s.days=math.floor(num(s.days,0,1e5,0))
@@ -6760,7 +6803,8 @@ function Career.server(c)
     -- ---------- the day
     local function newDay(p,s)
         local d=Career.day()
-        if s.day==d then return end
+        local reset=frameDay(s,d)
+        if s.day==d then if reset then hold(p) end return end
         local before=s.day
         s.day=d s.prog={0,0,0} s.paid={0,0,0} s.been={} s.fade={}
         if before>0 and s.step>#first.steps then
@@ -6873,7 +6917,7 @@ function Career.server(c)
                 if q.km>=1 then q.km-=1 s.stats.km=(s.stats.km or 0)+1 give(p,s,10,"km") task_(p,s,"km",1) end
             end
         end
-        q.at,q.foot,q.t=at,foot,now
+        q.at,q.foot,q.t,q.pace=at,foot,now,pace
         if at and not hidden then
             local x,z=at.X-R.origin,at.Z
             if at.Y<30 then
@@ -6945,6 +6989,65 @@ function Career.server(c)
         badge(p)
     end
     function ops.phone(_,_,q) q.opened=true end
+    -- Explicit shutter/check-in. CaptureService is LOCAL; neither a picture nor a claimed
+    -- gallery save is accepted by the server. Rewards attest the verified scene visit only.
+    local function frameSubject(p)
+        local pr=c.profile[p] local root,h=c.rootOf(p)
+        if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or not root or not h or h.Health<=0
+            or (p:GetAttribute("Wanted") or 0)>0 or inside(p) or (p:GetAttribute("ShopVisit") or 0)~=0 then return end
+        if p:GetAttribute("OnFoot")==true then
+            if h.SeatPart then return end
+            return root.Position,true,nil,root
+        end
+        local id=p:GetAttribute("NYDOwnDriving") local m=cars[id]
+        if not m or p:GetAttribute("NoCar")~=false or (p:GetAttribute("CarHealth") or 100)<=0
+            or not ((m.price or 0)==0 or pr.owned and pr.owned[id]==true) then return end
+        return c.carAt[p],false,id,root
+    end
+    local function frameNonce(n) return type(n)=="number" and n==n and n>=1 and n<=1e9 and n%1==0 end
+    function ops.frameOpen(p,s,q,nonce)
+        if not frameNonce(nonce) or not q.ready then return end
+        q.frameSession=nil
+        local t=os.clock()
+        if t-(q.frameAt or -99)<.6 then return end q.frameAt=t
+        local at,foot,id,root=frameSubject(p)
+        local i=Career.frameAt(R,at,foot)
+        if not i then return end -- ordinary photo mode is always free and unchanged
+        -- Fresh stationary position before the photo screen stops the normal car relay.
+        local stopped=q.at and q.t and t-q.t<1.6 and q.foot==foot and (q.pace or 999)<12 and (q.at-at).Magnitude<8
+        if foot then stopped=stopped and root.AssemblyLinearVelocity.Magnitude<8
+        else stopped=stopped and c.carStamp and c.carStamp[p] and t-c.carStamp[p]<1.7 end
+        if not stopped then net:FireClient(p,"frameOffer",nonce,nil,nil,"ОСТАНОВИТЕСЬ И СНОВА ОТКРОЙТЕ ФОТОРЕЖИМ") return end
+        newDay(p,s)
+        local f=s.frames local site=Career.frames[i]
+        local reward=not f.today[site.id] and Career.frameCount(f.today)<Career.FRAME_MAX and Career.FRAME_CASH or 0
+        frameSequence=frameSequence%1e9+1
+        q.frameSession={nonce=nonce,token=frameSequence,index=i,at=at,foot=foot,car=id,character=p.Character}
+        net:FireClient(p,"frameOffer",nonce,frameSequence,i,reward)
+    end
+    function ops.frameClose(_,_,q,nonce)
+        if q.frameSession and q.frameSession.nonce==nonce then q.frameSession=nil end
+    end
+    function ops.frameShutter(p,s,q,nonce,token)
+        local f=q.frameSession
+        if not f or f.nonce~=nonce or f.token~=token then return end
+        q.frameSession=nil -- one settlement per explicit session, even with repeated remote calls
+        local at,foot,id,root=frameSubject(p)
+        if not at or p.Character~=f.character or foot~=f.foot or id~=f.car or (at-f.at).Magnitude>9
+            or Career.frameAt(R,at,foot)~=f.index or foot and root.AssemblyLinearVelocity.Magnitude>=8 then return end
+        -- carAt may intentionally be stale while PhotoFrame keeps the subject frozen. The
+        -- snapshot was fresh when opened; the accepted pose/context must still match now.
+        newDay(p,s)
+        local j=s.frames local site=Career.frames[f.index]
+        local first=not j.seen[site.id] j.seen[site.id]=1
+        local paid=0
+        if not j.today[site.id] and Career.frameCount(j.today)<Career.FRAME_MAX then
+            j.today[site.id]=1
+            if Economy.add(p,Career.FRAME_CASH,"frame")~=false then paid=Career.FRAME_CASH else j.today[site.id]=nil end
+        end
+        if first or paid>0 then hold(p) end
+        net:FireClient(p,"frameDone",nonce,f.index,paid,first)
+    end
     function ops.chain(p,s,q,pts,near_)
         if type(pts)~="number" or pts~=pts or type(near_)~="number" or near_~=near_ or p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") then return end
         local now=os.clock()
@@ -9010,9 +9113,9 @@ function Phone.client(c)
     local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes"}
     local draw
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
-    local function tabs(p,w,key,list)
+    local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
@@ -9133,7 +9236,32 @@ function Phone.client(c)
     end
     function pages.album(p,w,h)
         local f,q=found(),posts()
-        tabs(p,w,"album",{{"places","МЕСТА  "..f.." / "..#Career.places},{"cards","ОТКРЫТКИ  "..q.." / "..#Career.cards}})
+        local journal=st.frames or {} local seen,today=journal.seen or {},journal.day==Career.day() and journal.today or {}
+        tabs(p,w,"album",{{"places","МЕСТА "..f.."/"..#Career.places},{"cards",(tall and "ОТКР. " or "ОТКРЫТКИ ")..q.."/"..#Career.cards},{"frames","КАДРЫ "..Career.frameCount(seen).."/"..#Career.frames}},44)
+        if sub.album=="frames" then
+            local pick=K.pick or 1 local item=Career.frames[pick] or Career.frames[1]
+            local dh=tall and 184 or 145
+            local d=box(p,0,50,w,dh,seen[item.id] and 0x15291F or panel,0,16) d.Name="CityFrameCard"
+            text(d,14,9,w-(tall and 132 or 160),22,item.name,14,paper,left,heavy)
+            local paid=Career.frameCount(today)
+            text(d,14,31,w-(tall and 134 or 152),18,"СЕГОДНЯ  "..cash(paid*Career.FRAME_CASH).." / "..cash(Career.FRAME_MAX*Career.FRAME_CASH),12,mint,left,heavy).Name="CityFrameDaily"
+            local status=player:GetAttribute("WalletTemporary") and "КОШЕЛЁК ВРЕМЕННО НЕДОСТУПЕН" or today[item.id] and "БОНУС СЕГОДНЯ УЖЕ ПОЛУЧЕН" or paid>=Career.FRAME_MAX and "КАДР БЕЗ БОНУСА" or "+"..cash(Career.FRAME_CASH).." ЗА КАДР  •  БЕЗ ТАЙМЕРА"
+            text(d,14,54,w-28,18,status,12,amber,left,heavy)
+            para(d,14,78,w-28,dh-85,item.hint.." Откройте ФОТО и нажмите СНЯТЬ. Здесь останется отметка места. Снимок можно сохранить в галерею Roblox/устройства.",13,dim)
+            local go=button(d,w-(tall and 114 or 132),6,tall and 106 or 124,44,"МАРШРУТ",12,amber,ink,function() K.route(Career.framePoint(R,pick),item.name) end) go.Name="CityFrameRoute"
+            local top=50+dh+10 local cols=tall and 1 or 2 local cw=(w-12-(cols-1)*8)/cols
+            local s=scroll(p,0,top,w,h-top,math.ceil(#Career.frames/cols)*52) s.Name="CityFrameList"
+            for i,site in ipairs(Career.frames) do
+                local marked=seen[site.id]
+                local b=button(s,(i-1)%cols*(cw+8),math.floor((i-1)/cols)*52,cw,46,"",12,i==pick and 0x3A2C18 or marked and 0x1B2A2B or panel,paper,function() K.pick=i K.at=s.CanvasPosition.Y draw() end)
+                b.Name="CityFrame_"..site.id
+                text(b,12,0,26,46,marked and "✓" or "📷",15,marked and mint or dim,left,heavy)
+                text(b,42,3,cw-50,22,site.name,12,paper,left,heavy)
+                text(b,42,25,cw-50,17,today[site.id] and "СЕГОДНЯ ✓" or marked and "В АЛЬБОМЕ" or site.foot and "ПЕШКОМ" or "С МАШИНОЙ ИЛИ ПЕШКОМ",10,dim)
+            end
+            s.CanvasPosition=Vector2.new(0,K.at or 0)
+            return
+        end
         local isPlace=sub.album=="places"
         local list=isPlace and Career.places or Career.cards
         local pick=K.pick or 1
@@ -9410,6 +9538,10 @@ function Phone.client(c)
             end
         end
     end
+    -- Only a session number and the server's one-use token leave the device, never an image.
+    function K.frameOpen(nonce) net:FireServer("frameOpen",nonce) end
+    function K.frameClose(nonce) net:FireServer("frameClose",nonce) end
+    function K.frameShutter(nonce,token) net:FireServer("frameShutter",nonce,token) end
     -- ===================================================================== what the server says
     net.OnClientEvent:Connect(function(op,a,b,d,e)
         if op=="state" then
@@ -9418,6 +9550,18 @@ function Phone.client(c)
             K.state=st
             if before and view then local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
             if not before then guide() if view then draw() end end
+        elseif op=="frameOffer" then
+            if G.photo and G.photo.frameOffer then G.photo.frameOffer(a,b,Career.frames[d],e) end
+        elseif op=="frameDone" then
+            local site=Career.frames[b]
+            if not site then return end
+            if st then
+                st.frames=st.frames or {day=Career.day(),seen={},today={}}
+                if st.frames.day~=Career.day() then st.frames.day=Career.day() st.frames.today={} end
+                st.frames.seen[site.id]=1 if d>0 then st.frames.today[site.id]=1 end
+            end
+            if G.photo and G.photo.frameDone then G.photo.frameDone(a,d,e) end
+            if d>0 or e then mix:chime() tell({kind="find",title="КАДР ГОРОДА: "..site.name,text="Место отмечено в альбоме; сам снимок в альбом не загружается.",cash=d>0 and d or nil,mark="📷",color=amber}) end
         elseif op=="msg" then
             local who,msg=Career.line(a)
             if not who then return end
@@ -9818,6 +9962,8 @@ function Photo.new(c)
         local flat=math.sqrt(d.X*d.X+d.Z*d.Z)
         S={yaw=math.atan2(d.X,d.Z),pitch=clamp(-math.atan2(d.Y,max(.1,flat)),-1.2,.3),dist=clamp(d.Magnitude,c.street.on and 7 or 13,24),off=V(),fov=c.street.on and 50 or 42,roll=0,soft=0,frame=0,sign=true,look=1,from=cam.CFrame,fromFov=cam.FieldOfView,t=0}
         P.state=S
+        P.frameSerial=(P.frameSerial or 0)%1e9+1 P.frameTicket=nil P.frameResult=nil
+        P.framePending=false P.frameOffered=false P.frameSent=false
         P.active=true G.photoOn=true
         local list={c.vehicles} if player.Character then list[2]=player.Character end
         params.FilterDescendantsInstances=list
@@ -9832,10 +9978,13 @@ function Photo.new(c)
         hint.Text=input.TouchEnabled and "ОДИН ПАЛЕЦ — ВОКРУГ,  ДВА — СДВИГ И МАСШТАБ" or "МЫШЬ — ВОКРУГ,  ПРАВАЯ КНОПКА — СДВИГ,  КОЛЕСО — МАСШТАБ"
         P.hintUntil=os.clock()+6 share.Visible=false P.taken=nil
         gui.Enabled=true P.bare(false) P.layout() paintLooks()
+        if G.career and G.career.frameOpen then G.career.frameOpen(P.frameSerial) end
         return true
     end
     function P.close()
         if not P.active then return end
+        if G.career and G.career.frameClose then G.career.frameClose(P.frameSerial) end
+        P.frameTicket=nil P.frameResult=nil P.framePending=false P.busy=false
         P.active=false G.photoOn=nil
         gui.Enabled=false
         c.light.filter=nil c.light.apply(true)
@@ -9876,6 +10025,23 @@ function Photo.new(c)
     end
     -- ---------- the shutter
     local function say(msg) hint.Text=msg P.hintUntil=os.clock()+5 end
+    function P.frameOffer(nonce,token,site,reward)
+        if not P.active or P.frameSerial~=nonce or P.frameOffered then return end
+        P.frameOffered=true
+        if token and site then
+            -- A quick shutter can precede this round trip. It is still an explicit click;
+            -- defer only the album check-in, never the existing capture or camera controls.
+            if P.framePending and not P.frameSent and G.career and G.career.frameShutter then
+                P.framePending=false P.frameSent=true G.career.frameShutter(nonce,token)
+            else P.frameTicket=token end
+            say("📷  "..site.name..(reward>0 and "  •  +$"..reward or "  •  СВОБОДНЫЙ КАДР"))
+        else P.framePending=false if type(reward)=="string" then say(reward) end end
+    end
+    function P.frameDone(nonce,paid,first)
+        if not P.active or P.frameSerial~=nonce then return end
+        P.frameResult=paid>0 and "КАДР В АЛЬБОМЕ  •  +$"..paid or first and "МЕСТО ДОБАВЛЕНО В АЛЬБОМ" or "КАДР УЖЕ ОТМЕЧЕН"
+        if not P.busy then say(P.frameResult) P.frameResult=nil end
+    end
     function P.share()
         local item=P.taken
         if not item then return end
@@ -9890,27 +10056,42 @@ function Photo.new(c)
     function P.shoot()
         if P.busy or not P.active then return end
         P.busy=true
+        local nonce,ticket=P.frameSerial,P.frameTicket P.frameTicket=nil
+        if not P.frameSent and G.career and G.career.frameShutter then
+            if ticket then P.frameSent=true G.career.frameShutter(nonce,ticket)
+            elseif not P.frameOffered then P.framePending=true end
+        end
         share.Visible=false P.taken=nil
         P.bare(true)
         local service
         local done=false
         local function finish(msg)
             if done then return end
-            done=true P.busy=false
-            if P.active then P.bare(false) if msg then say(msg) end end
+            done=true
+            -- A previous capture callback must not reveal/modify a later photo session.
+            if not P.active or P.frameSerial~=nonce then return end
+            P.busy=false P.bare(false)
+            if msg then say(msg) end
+            local stamp=P.frameResult P.frameResult=nil
+            if stamp then
+                if msg then task.delay(2.4,function() if P.active and P.frameSerial==nonce and not P.busy then say(stamp) end end)
+                else say(stamp) end
+            end
         end
         local function save(item)
+            if not P.active or P.frameSerial~=nonce then finish(nil) return end
             P.taken=item
             P.bare(false)
             local ok=pcall(function() service:PromptSaveCapturesToGallery({item},function(result)
                 local kept=false for _,v in pairs(result or {}) do kept=kept or v end
                 finish(kept and "СНИМОК СОХРАНЁН" or "СНИМОК НЕ СОХРАНЁН")
-                if P.active and kept then share.Visible=true end
+                if P.active and P.frameSerial==nonce and kept then share.Visible=true end
             end) end)
             if not ok then finish("СНИМОК НЕ СОХРАНИЛСЯ") end
         end
         task.spawn(function()
             task.wait(.12) -- the buttons are gone from the picture
+            if not P.active or P.frameSerial~=nonce then finish(nil) return end
             local ok=pcall(function()
                 service=game:GetService("CaptureService")
                 service:TakeScreenshotCaptureAsync(function(result,capture)
@@ -19420,6 +19601,38 @@ function Peds.crowd(G,R,parent)
         end
         tracks=kept
     end
+    -- R64: the track centres are immutable after pavement trimming. Keep the
+    -- exact original order for equal-weight actors (including paired chat walkers).
+    local bins={}
+    for _,t in ipairs(tracks) do
+        local p=t.center or t.cf.Position
+        local i,j=math.floor(p.X/160),math.floor(p.Z/160)
+        local row=bins[i] if not row then row={} bins[i]=row end
+        local cell=row[j] if not cell then cell={} row[j]=cell end
+        cell[#cell+1]=t
+    end
+    local candidates={}
+    local ai,aj,bi,bj
+    local function byId(a,b) return a.id&lt;b.id end
+    local function localTracks(v,r)
+        local x,z=v.x,v.z
+        -- Pathological camera/position inputs must retain the old finite scan.
+        if not (math.abs(x)&lt;1e8 and math.abs(z)&lt;1e8) then return tracks end
+        local i,j,u,w=math.floor((x-r)/160),math.floor((z-r)/160),math.floor((x+r)/160),math.floor((z+r)/160)
+        if ai==i and aj==j and bi==u and bj==w then return candidates end
+        ai,aj,bi,bj=i,j,u,w
+        table.clear(candidates)
+        for a=i,u do
+            local row=bins[a]
+            if row then for b=j,w do
+                local cell=row[b]
+                if cell then for _,t in ipairs(cell) do candidates[#candidates+1]=t end end
+            end end
+        end
+        table.sort(candidates,byId)
+        return candidates
+    end
+    local near={}
     local live,clock,refresh={},0,0
     driverAlert=function(center) if G.trafficAlert then G.trafficAlert(center) end end
     -- A taxi uses a walker already in the quality-tier budget. No new rig, clone, or geometry.
@@ -19513,13 +19726,14 @@ function Peds.crowd(G,R,parent)
                     end
                 end
             end
-            local near={}
-            for i,t in ipairs(tracks) do
+            table.clear(near)
+            local radius=150+q*63
+            for _,t in ipairs(localTracks(v,radius)) do
                 local p=t.center or t.cf.Position
                 local d=(p.X-v.x)^2+(p.Z-v.z)^2
-                if d&lt;(150+q*63)^2 and (t.ready or 0)&lt;clock then
+                if d&lt;radius^2 and (t.ready or 0)&lt;clock then
                     t.weight=d*(t.model and .78 or 1)*(t.zebra and .6 or t.seat and .53 or t.shop and .42 or t.chat and .75 or 1)
-                    t.id=i near[#near+1]=t
+                    near[#near+1]=t
                 end
             end
             table.sort(near,function(a,b)return a.weight&lt;b.weight end)
@@ -28010,7 +28224,7 @@ end)
 do
     local ok,err=pcall(function()
         local K=require(store:WaitForChild("Career")).server({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,
-            profile=profile,carAt=carAt,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
+            profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
             driving=function(p) return Atelier.hustle and Atelier.hustle.model(p) or profile[p] and type(profile[p].life)=="table" and profile[p].life.car or "kanzo" end,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
         Atelier.career=K
@@ -30793,6 +31007,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
