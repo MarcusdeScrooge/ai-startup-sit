@@ -964,6 +964,46 @@ do
       local rain=workspace:FindFirstChild("NYDRain") report("rain at",at,"wet",G.wet,"drops a second",rain and rain:FindFirstChildOfClass("ParticleEmitter").Rate) break end end light.weatherDay=nil
     workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60) applyDay() frames(20)
   end)
+  guard("graphics",function()
+    local oldQ,oldFx,oldAuto,oldFilter=G.quality,G.effects,G.automatic,light.filter
+    G.automatic=false G.effects=true
+    place({x=R.origin-640+13,y=0,z=1300,yaw=0}) flow.protect=flow.time+10
+    local hasVariant=game:GetService("MaterialService"):FindFirstChild("NYDWetAsphalt")~=nil
+    local cap={2,4,6,9} local halo={2,4,8,12}
+    local function verify(q,night,wet)
+      G.quality=q flow.quality=q
+      light.filter=wet and {hour=22,rain=.9} or {hour=night and 22 or 12}
+      applyDay(true) show(v.x,v.z,true) frames(8) show(v.x,v.z,false)
+      local t=G.streetLightingStats
+      assert(t.road and t.road.Material==Enum.Material.Asphalt,"road ceased to be native Asphalt")
+      local expected=(wet and q>=2 and hasVariant) and "NYDWetAsphalt" or ""
+      assert(t.variant==expected and t.road.MaterialVariant==expected and t.wet==wet,"wet road material mismatch")
+      local real,shadows,pool=0,0,0
+      for _,p in ipairs(ny:GetDescendants()) do
+        if p:IsA("SpotLight") and p.Name=="NYDStreetLight" then
+          pool+=1
+          assert(p.Parent.Name=="NYDStreetLightAnchor" and not p.Parent.CanCollide and not p.Parent.CanQuery and not p.Parent.CastShadow and p.Face==Enum.NormalId.Bottom,"unsafe or wrongly aimed light anchor")
+          if p.Enabled then
+            real+=1 if p.Shadows then shadows+=1 end
+            local at=p.Parent.Position
+            assert((at.X-v.x)^2+(at.Z-v.z)^2<190^2,"street light escaped local budget")
+          end
+        end
+      end
+      local active=night and G.effects
+      assert(real==t.street and pool==t.pool and pool<=9 and shadows==t.shadows,"pool bookkeeping mismatch")
+      assert(real<=(active and cap[q] or 0) and shadows<=(active and q==4 and 2 or 0),"real light cap exceeded")
+      assert(t.halos<=(active and halo[q] or 0) and t.points+real<=(active and math.max(2,(q-1)*9) or 0),"total light cap exceeded")
+      assert(t.shafts==(active and wet and q>=3 and t.halos or 0),"clear air fake shafts")
+      if active then assert(real>0,"night test found no street lamps") end
+      report(string.format("graphics q%d night=%s rain=%s | lights %d shadows %d pool %d points %d halos %d shafts %d | asphalt %s",q,tostring(night),tostring(wet),real,shadows,pool,t.points,t.halos,t.shafts,expected~="" and expected or "native"))
+    end
+    for _,q in ipairs({1,2,3,4,1}) do verify(q,true,true) end
+    verify(4,true,false) verify(4,false,false)
+    G.effects=false verify(4,true,false)
+    G.effects=oldFx G.quality=oldQ flow.quality=oldQ G.automatic=oldAuto light.filter=oldFilter applyDay(true) show(v.x,v.z,true)
+    report("GRAPHICS PASS: paired dry/wet checks on all quality tiers; baked PBR map availability",tostring(hasVariant))
+  end)
   guard("motion",function()
     VIEW=Vector2.new(1180,820) frames(4)
     index=1 spawn() place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})

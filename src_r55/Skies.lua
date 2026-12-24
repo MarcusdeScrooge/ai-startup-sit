@@ -114,6 +114,17 @@ function Skies.new(G,player)
             t.cov+=(.88-t.cov)*over t.cden+=(.72-t.cden)*over t.ccol=t.ccol:Lerp(grey(t.ccol,.66,.03),over)
         end
         if mist>0 then t.den+=.075*mist t.haze+=.9*mist t.off-=.05*mist t.bri*=1-.12*mist t.air=t.air:Lerp(Color3.new(.97,.9,.82),.3*mist) t.rays+=.03*mist end
+        -- More of the daylight comes from the actual environment; less flat ambient fill and
+        -- a restrained grade preserve material detail in shade and avoid saturated plastic colours.
+        local daylight=smooth(5.6,8.0,h)*(1-smooth(17.0,19.3,h))
+        t.eds=clamp(t.eds+.14*daylight*(1-.5*over),0,1)
+        t.out=t.out:Lerp(Color3.new(),.075*daylight)
+        t.sat*=.8
+        -- These are decorative, not the underlying lighting/weather. The lowest quality still
+        -- sees all roads and the same weather, with cheaper bloom and sun glare on phones.
+        local quality=clamp(G.quality or 2,1,4)
+        t.bloom*=({0,.42,.6,.72})[quality] t.thr+=.12
+        t.rays*=({0,.25,.6,.8})[quality] t.glare*=.78
         if F then
             t.exp+=F.exp or 0 t.con+=F.con or 0 t.sat+=F.sat or 0
             if F.tint then t.tint=Color3.new(t.tint.R*F.tint.R,t.tint.G*F.tint.G,t.tint.B*F.tint.B) end
