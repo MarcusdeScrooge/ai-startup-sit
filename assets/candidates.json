@@ -1,42 +1,12 @@
 [
   {
-    "name": "r62_f8_3dc_studio_ccby",
-    "uid": "2c6ff98e5f4f4c88952f69ef3bb99412",
-    "author": "3D Cars Studio (3DC_STUDIO)",
-    "title": "Ferrari F8",
+    "name": "r62_aventador_sebastian33_ccby",
+    "uid": "b07aa40cfa734421a03045f675288a14",
+    "author": "sebastian33",
+    "title": "Aventador",
     "license": "CC BY 4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/ferrari-f8-2c6ff98e5f4f4c88952f69ef3bb99412",
-    "note": "Candidate inspection only; review provenance, branding, parts, interior before game use."
-  },
-  {
-    "name": "r62_huracan_sdc_ccby",
-    "uid": "2acdfee4bd2c46619a8e83ba08c60af9",
-    "author": "SDC PERFORMANCE (Lambo_SC04)",
-    "title": "Roger Dubuis Lamborghini Huracan Black by SDC",
-    "license": "CC BY 4.0",
-    "license_url": "https://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/roger-dubuis-lamborghini-huracan-black-by-sdc-2acdfee4bd2c46619a8e83ba08c60af9",
-    "note": "Author states modeled and textured in Blender; candidate inspection only, remove sponsor markings if appropriate."
-  },
-  {
-    "name": "r62_aventador_todarac_ccby",
-    "uid": "44fd5d7d9b6246c0953e57cd6fb60588",
-    "author": "todarac",
-    "title": "Lamborghini Aventador LP700-4 (untextured)",
-    "license": "CC BY",
-    "license_url": "https://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/lamborghini-aventador-lp700-4-untextured-44fd5d7d9b6246c0953e57cd6fb60588",
-    "note": "Author's student model; inspection only; no verified interior or texture quality."
-  },
-  {
-    "name": "r62_aventador_kevin_uriega_ccby",
-    "uid": "69e518e6125c40b08cb1942e9d4e9a61",
-    "author": "Kevin.Uriega",
-    "title": "Lamborghini Aventador Lp700-4",
-    "license": "CC BY",
-    "license_url": "https://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/lamborghini-aventador-lp700-4-69e518e6125c40b08cb1942e9d4e9a61",
-    "note": "School project, inspect geometry and attribution before use."
+    "source": "https://sketchfab.com/3d-models/aventador-b07aa40cfa734421a03045f675288a14",
+    "note": "Official API: downloadable, complete interior. Verify geometry and provenance before integrating; CC mesh license does not imply trademark/design permissions."
   }
 ]
