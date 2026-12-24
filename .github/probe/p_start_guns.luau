@@ -1241,24 +1241,25 @@ end
 if op=="boom"then Atelier.report(p,origin,direction)return end
 if op=="carhit"then Atelier.carHit(p,origin,direction)return end
 if op~="fire"and op~="reload"then return end
+local function no(x)print("[PLAY] REJECT "..x)end
 local c=p.Character
 local root,h=rootOf(p)
 local tool=c and c:FindFirstChildWhichIsA("Tool")
 local k=tool and tool:GetAttribute("Kind")
-if not(root and h and WEAPONS[k]and profile[p]and h.Health>0 and p:GetAttribute("OnFoot"))then return end
-if tool~=requestTool or not(k=="pistol"or profile[p].owned[k])then return end
+if not(root and h and WEAPONS[k]and profile[p]and h.Health>0 and p:GetAttribute("OnFoot"))then no("1 "..tostring(op))return end
+if tool~=requestTool or not(k=="pistol"or profile[p].owned[k])then no("2 "..tostring(op))return end
 if op=="reload"then
-if p:GetAttribute("InStore")then return end
+if p:GetAttribute("InStore")then no("3 "..tostring(op))return end
 local pr=profile[p]
 if(pr.lastRequest or -9)+.2<os.clock()then pr.lastRequest=os.clock()Atelier.reload(p,tool)end
 return
 end
-if p:GetAttribute("InStore")or p:GetAttribute("InApartment")or typeof(origin)~="Vector3"or typeof(direction)~="Vector3"then return end
-if not((origin-root.Position).Magnitude<=10 and direction.Magnitude>=.5 and direction.Magnitude<2)then return end
+if p:GetAttribute("InStore")or p:GetAttribute("InApartment")or typeof(origin)~="Vector3"or typeof(direction)~="Vector3"then no("4 "..tostring(op))return end
+if not((origin-root.Position).Magnitude<=10 and direction.Magnitude>=.5 and direction.Magnitude<2)then no("5 "..tostring(op))return end
 local now=workspace:GetServerTimeNow()
-if now<(shotAt[p]or 0)-math.min(.11,WEAPONS[k].rate*.8)then return end
+if now<(shotAt[p]or 0)-math.min(.11,WEAPONS[k].rate*.8)then no("6 "..tostring(op))return end
 local spec=Atelier.tune(profile[p],k)
-if not Atelier.use(p,tool,k,spec,now)then return end
+if not Atelier.use(p,tool,k,spec,now)then no("7 "..tostring(op))return end
 local gap=now-(shotAt[p]or 0)shotAt[p]=math.max(now,shotAt[p]or 0)+spec.rate
 if spec.melee then
 local look=Vector3.new(direction.X,0,direction.Z)
@@ -1293,6 +1294,7 @@ local base=direction.Unit
 local eye=root.Position+Vector3.new(0,1.45,0)
 local occluded=workspace:Raycast(eye,origin-eye,params)
 if occluded then origin=eye end
+print("[PLAY] SHOT",k,origin,base)
 if spec.arc then Atelier.launch(p,c,k,spec,origin,base,params)return end
 if typeof(target)=="Instance"and target:IsA("BasePart")and target.Name=="HumanoidRootPart"and typeof(offset)=="Vector3"and offset.Magnitude<4.5 and target:IsDescendantOf(workspace)then
 local m=target.Parent local th=m and m:FindFirstChildOfClass("Humanoid")
