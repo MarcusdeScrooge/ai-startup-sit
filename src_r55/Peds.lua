@@ -150,11 +150,20 @@ function Peds.actor(parent,id,cf,action)
     return model
 end
 local fallen=0
+-- people on their feet within r of a point (R59, blasts)
+function Peds.near(at,r)
+    local o={}
+    for m,a in pairs(actors) do
+        local root=not a.down and m.Parent and m.PrimaryPart
+        if root and (root.Position-at).Magnitude<r then o[#o+1]=m end
+    end
+    return o
+end
 function Peds.hit(model,impulse)
     local a=actors[model]
     if not a or a.down or not model.Parent then return false end
     a.down=true
-    if fallen>=5 then model:Destroy() return true end
+    if fallen>=9 then model:Destroy() return true end
     fallen+=1
     local root=model.PrimaryPart
     local floor=Instance.new("Part")

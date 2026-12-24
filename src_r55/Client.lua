@@ -882,7 +882,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R58" versionTag.Parent=hud
+versionTag.Text="NYD R59" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -902,9 +902,20 @@ local function character()
     return c,c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid")
 end
 -- R55: everything about weapons on foot (controls, aim, recoil, camera, pose, effects, HUD, robbery line) is module Arms.
-local arms=module("Arms").client({G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
+local Guns=module("Guns")
+module("Boom").client({G=G,camera=function() return camera end,sound=function(...) if street.oneShot then street.oneShot(...) end end,ignore=function() return {player.Character or vehicles,vehicles,scene} end}) -- R59: every explosion of the game
+local arms=module("Arms").client({Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
     character=character,camera=function() return camera end,car=function() return Vector3.new(v.x,v.y,v.z) end})
 G.arms=arms
+-- R59: the own car is blown up. The driver sees it for two seconds, then the server takes him out of it.
+function G.ownBoom(at)
+    if not rig or not car then return end
+    local body=car
+    if street.on then G.explodeCar(body,{power=1.1}) return end
+    v.speed=0 G.blown={t=os.clock(),seed=math.random(),car=car}
+    G.explodeCar(body,{power=1.1,still=true})
+    if not body.PrimaryPart and rig.body then G.boom.burn(rig.body.PrimaryPart,CFrame.new(0,2.4,-3.4),12) end
+end
 do -- on foot the car's screen is hidden: its messages go to the banner of module Arms
     local say=ui.message
     function ui:message(text,seconds,t) if street.on then arms.say(text,nil,seconds) else say(self,text,seconds,t) end end
@@ -989,7 +1000,7 @@ local function setFoot(on)
             if street.on then footRemote:FireServer("landed") end
         end)
         ui:visit(true)
-        if not player:GetAttribute("InApartment") then ui:message(arms.mode=="touch" and "ДЕРЖИТЕ КАРТОЧКУ ОРУЖИЯ — ВЕСЬ АРСЕНАЛ" or "H — В МАШИНУ   •   Q — СМЕНА   •   B — АРСЕНАЛ",2.8,now) end
+        if not player:GetAttribute("InApartment") then ui:message(arms.mode=="touch" and "ДЕРЖИТЕ КАРТОЧКУ ОРУЖИЯ — ВЕСЬ АРСЕНАЛ" or "H — В МАШИНУ   •   Q — СМЕНА   •   B — АРСЕНАЛ   •   V — ВИД",2.8,now) end
     else
         if h then pcall(function() h:UnequipTools() end) h.AutoRotate=true h.CameraOffset=Vector3.zero end
         input.MouseBehavior=Enum.MouseBehavior.Default
@@ -1038,12 +1049,13 @@ if footRemote then
         if op=="busted" then
             setFoot(false)
             street.clearCops()
-            if G.estate then G.estate.veil(true,(kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0)) task.delay(9,function() G.estate.veil(false) end)
+            if G.estate then G.estate.veil(true,kind=="blown" and G.blownText(turn) or (kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0)) task.delay(9,function() G.estate.veil(false) end)
             else G.homeCar() spawn() launch(false) end
-            ui:message((kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0),4,now)
+            ui:message(kind=="blown" and G.blownText(turn) or (kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0),4,now)
         end
     end)
 end
+function G.blownText(who) return (type(who)=="string" and who~="" and "ВАШУ МАШИНУ ВЗОРВАЛ "..who or "ВАША МАШИНА ВЗОРВАЛАСЬ").."   •   ОНА СНОВА В ПАРКИНГЕ" end
 player:GetAttributeChangedSignal("OnFoot"):Connect(function() setFoot(player:GetAttribute("OnFoot")==true) end)
 player.CharacterAdded:Connect(function()
     arms.reset()
@@ -1175,6 +1187,7 @@ local function runOver(hrp,x,z,yaw,speed,y)
     end
 end
 local shopRemote=root:WaitForChild("Shop",30)
+if shopRemote then Guns.bench({G=G,player=player,run=run,input=input,street=street,shop=shopRemote,Shoot=module("Arms"),camera=function() return camera end,view=function() return camera.ViewportSize end,chime=function() if not mix.muted then mix:chime() end end}) end -- R59: the bench of the gun store
 do
 local screen,draw,sel,scrollY,busy,notice,detailsY,link,currentData
 local ink=Color3.fromRGB(17,22,32)
@@ -1311,6 +1324,7 @@ function G.openCatalog()
     local ok,data=pcall(function() return shopRemote:InvokeServer("catalog") end)
     busy=false
     if not ok or not data or not street.on then return end
+    if data.mode=="arms" and G.bench then G.bench.open(data) return end
     if data.mode=="look" and player:GetAttribute("InStore") then return end
     sel=data.mode=="arms" and 4 or 1 scrollY=0 detailsY=0 notice=nil
     street.menu=true street.clearInput()
@@ -1599,6 +1613,10 @@ local function render(delta)
         rig.air=G.works.frame(spec,v.speed,dt,garage)
         if garage and (rig.air or was) then rig.stand=nil end
     end
+    if G.blown then
+        if G.blown.car~=car or os.clock()-G.blown.t>9 then G.blown=nil
+        else v.speed=0 cf=cf*module("Boom").toss(os.clock()-G.blown.t,G.blown.seed,1.1) end
+    end
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
         body=rig:pose(cf,v.pitch,v.roll,v.steer,v.spin,v.bob)
@@ -1791,7 +1809,7 @@ spawn()
 ready=true
 G.stow()
 render(1/12)
-run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,render)
+run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,function(dt) render(dt) if G.boom then G.boom.tick(math.min(dt,.1)) end end)
 function G.saveLook() if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
 player:GetAttributeChangedSignal("NoCar"):Connect(function() if player:GetAttribute("NoCar") and not garage then G.stow() end end)
 task.spawn(function()

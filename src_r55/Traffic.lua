@@ -551,13 +551,13 @@ function Flow.new(G,R,parent,net,userId)
         end
     end
     -- Bullets from the client: find the struck traffic car.
-    function flow:shot(part,pos)
+    function flow:shot(part,pos,harm)
         for _,a in ipairs(self.cars) do
             if a.obj and part:IsDescendantOf(a.obj) then
                 a.cool=math.max(a.cool,self.time+1.2)
                 a.guns=a.guns or {}
-                local boom=G.carShot(a.obj,part,pos,a.guns)
-                if boom then a.wreck=true a.wreckUntil=self.time+40 end
+                local boom=G.carShot(a.obj,part,pos,a.guns,harm)
+                if boom then a.wreck=true a.wreckUntil=self.time+40 a.velocity=0 a.free=nil end
                 return true,boom
             end
         end
@@ -871,7 +871,8 @@ function Flow.new(G,R,parent,net,userId)
             net:FireServer(car.x,car.y,car.z,car.yaw,car.grade,index,paint,damage)
         end
         for uid,a in pairs(self.remote) do
-            if self.time-a.stamp>1.8 or self.test or garage or (a.x-v.x)^2+(a.z-v.z)^2>760^2 then
+            if a.boomed and self.time-a.boomed<14 and a.obj and a.obj.Parent and not self.test and not garage then -- R59: blown up, it burns where it stands
+            elseif a.boomed or self.time-a.stamp>1.8 or self.test or garage or (a.x-v.x)^2+(a.z-v.z)^2>760^2 then
                 if a.obj then a.obj:Destroy() end
                 self.remote[uid]=nil
             else
@@ -920,6 +921,7 @@ function Flow.new(G,R,parent,net,userId)
     net.OnClientEvent:Connect(function(uid,x,y,z,yaw,grade,kind,color,damage)
         if uid==userId then return end
         local a=flow.remote[uid] or {}
+        if a.boomed and a.obj then return end
         if a.obj and (kind~=a.kind or color~=a.color or damage~=a.damage) then a.obj:Destroy() a.obj=nil end
         local gap=a.stamp and flow.time-a.stamp or 0
         if gap>.04 and gap<.6 and (x-a.x)^2+(z-a.z)^2<120^2 then

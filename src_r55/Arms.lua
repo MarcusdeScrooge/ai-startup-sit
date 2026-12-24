@@ -4,28 +4,51 @@
 local Arms={}
 local V3,V2,CF,CA=Vector3.new,Vector2.new,CFrame.new,CFrame.Angles
 local clamp,floor,abs,min,max,sin,cos,exp,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.sin,math.cos,math.exp,math.pi
-Arms.ORDER={"pistol","makarov","m1911","prism","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","tube","six","rocket","baton","chainsaw"}
+Arms.ORDER={"pistol","makarov","m1911","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","six","rocket","baton","chainsaw"}
 -- keys 1..6: sidearms, automatics, shotguns, long range and heavy, explosives, melee
-Arms.SLOT={pistol=1,makarov=1,m1911=1,prism=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,grenade=5,tube=5,six=5,rocket=5,baton=6,chainsaw=6}
+Arms.SLOT={pistol=1,makarov=1,m1911=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,grenade=5,six=5,rocket=5,baton=6,chainsaw=6}
 Arms.WALK,Arms.RUN,Arms.SPRINT,Arms.AIM,Arms.CROUCH=16,15,23,9,8
 -- Half angle (radians, as a ratio) of the cone a shot can leave in. bloom 0..1 grows with every shot in a row.
-function Arms.cone(spread,pellets,ads,speed,crouch,bloom,hip)
+-- sharp: what is left of the cone behind the sight, rest: on a bipod while crouching, hipk: with a laser from the hip.
+function Arms.cone(spread,pellets,ads,speed,crouch,bloom,hip,sharp,rest,hipk)
     if hip and not ads then spread=hip end -- a telescopic rifle fired from the hip hits nothing
+    if not ads and hipk then spread*=hipk end
     if (pellets or 1)>1 then return spread*(ads and .8 or 1)*(1+.12*min((speed or 0)/16,1.4)) end
     local move=min((speed or 0)/16,1.5)*max(spread,.006)*(ads and .3 or .9)
-    return (spread*(ads and .45 or 1.15)*(1+(bloom or 0)*(ads and .7 or 1.3))+move)*(crouch and .75 or 1)
+    return (spread*(ads and (sharp or .45) or 1.15)*(1+(bloom or 0)*(ads and .7 or 1.3))+move)*(crouch and (rest and .55 or .75) or 1)
 end
 function Arms.bloom(b,dt,shots) return clamp((b or 0)*exp(-(dt or 0)*5.5)+(shots or 0)*.15,0,1) end
--- Damage over distance: full to the first number, then falling to a floor at the edge of the range.
-Arms.FADE={shotgun={24,.3},saiga={22,.3},smg={70,.62},thompson={70,.62},pistol={80,.6},makarov={70,.6},m1911={85,.62},prism={95,.62},snub={90,.65},rifle={160,.74},ak={150,.74},belt={170,.76},tigr={500,.9},polar={700,.92}}
+-- R59: real distances (1 stud = 28 cm). Full damage to the first number, the share of the third number at the second one,
+-- and nothing at the end of the range: a pistol is dangerous to about 25 m, a scratch at 50 m, harmless at 75 m.
+Arms.FADE={pistol={88,180,.35},makarov={70,150,.32},m1911={88,180,.36},snub={110,230,.4},smg={130,290,.42},thompson={115,260,.4},shotgun={36,105,.26},saiga={32,95,.25},
+    rifle={320,900,.6},ak={300,850,.6},tigr={900,2000,.72},polar={1300,2700,.78},belt={420,1200,.6}}
 function Arms.fade(kind,range,d)
     local f=Arms.FADE[kind]
     if not f or d<=f[1] then return 1 end
-    return 1-(1-f[2])*clamp((d-f[1])/max(1,(range or 300)-f[1]),0,1)
+    if d<=f[2] then return 1-(1-f[3])*(d-f[1])/(f[2]-f[1]) end
+    return f[3]*clamp(1-(d-f[2])/max(1,(range or f[2]*1.5)-f[2]),0,1)
 end
+-- The flight of a bullet: gravity 9.8 m/s2 = 35 studs/s2, the sight is set to the distance `zero`. Followed in pieces, longer
+-- ones far away. Returns the hit (or nil), the last point and the way to it.
+function Arms.sink(d,speed,zero) return 35*d*(d-(zero or 0))/(2*speed*speed) end
+function Arms.cast(origin,dir,range,speed,zero,params)
+    local n=range>1500 and 9 or range>600 and 6 or range>200 and 3 or 1
+    local from,way=origin,0
+    for i=1,n do
+        local d=range*(i/n)^1.25
+        local to=origin+dir*d-V3(0,Arms.sink(d,speed or 3000,zero),0)
+        local hit=workspace:Raycast(from,to-from,params)
+        if hit then return hit,hit.Position,way+(hit.Position-from).Magnitude end
+        from=to way=d
+    end
+    return nil,from,range
+end
+-- Rockets and grenades: where they are after t seconds.
+function Arms.arc(origin,v,drop,t) return origin+v*t-V3(0,drop*t*t/2,0) end
 -- The kick of shot n of a burst: up first, then flatter with a slow, learnable drift to the sides.
 function Arms.recoil(kick,n) return kick*(n<=3 and 1 or n<=8 and .72 or .42),kick*.55*sin(n*.85+.6)*(n>2 and 1 or .3) end
 function Arms.client(c)
+local Guns=c.Guns
 local G,R,ui,player,input,street,flow=c.G,c.R,c.ui,c.player,c.input,c.street,c.flow
 local run,Peds,ny,scene,remote=c.run,c.Peds,c.ny,c.scene,c.remote
 local character,camera=c.character,c.camera
@@ -34,7 +57,7 @@ local tweens=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local gate=workspace
 local A={mode=input.TouchEnabled and "touch" or "mouse",touches={},rect={},fx={}}
-local set={look=3,aim=3,assist=1,left=1}
+local set={look=3,aim=3,assist=1,left=1,fp=0}
 A.set=set
 local STEP={.55,.78,1,1.3,1.7}
 local P={dark=0x090D13,panel=0x141A22,glass=0x2A313C,fg=0xF5FAFC,sub=0xABBDCD,amber=0xFEAC45,red=0xFF4E3E,green=0x86E58C,blue=0x62A8FF}
@@ -117,9 +140,9 @@ function A.slot(n)
     if #own>0 then A.equip(own[at%#own+1]) end
 end
 -- ===================================================================== sounds: a few voices per clip are kept and used again
-local SHOT={pistol=131047803039358,m1911=3102797479,makarov=800000246,prism=83215352673769,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
+local SHOT={pistol=131047803039358,m1911=3102797479,makarov=800000246,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
     saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,taser=9114277338,snub=120771468205926,
-    tube=124807383431117,six=86519281078679,rocket=2853035419,grenade=132176641904643}
+    six=86519281078679,rocket=2853035419,grenade=132176641904643}
 local BOOM={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
 local STRIKE={concrete={85805517776968,91269662967532,78578946566141,131554175554758},glass={93748663519982,116374735080767},metal={7842407959,7842407284},
     flesh={133794731281686,117224450347034},wood={100725736694571,131036980739699}}
@@ -282,7 +305,7 @@ local function pad(name,d,color,alpha)
     local e=edge(b,P.fg,2,.55) b.Visible=false
     return {b=b,s=s,e=e,d=d,alpha=alpha or .45,color=color or P.dark}
 end
-local pads={fire=pad("Fire",84,0xC9502C,.28),left=pad("FireLeft",54,0xC9502C,.38),aim=pad("Aim",62),crouch=pad("Crouch",52),reload=pad("Reload",50)}
+local pads={fire=pad("Fire",84,0xC9502C,.28),left=pad("FireLeft",54,0xC9502C,.38),aim=pad("Aim",62),crouch=pad("Crouch",52),reload=pad("Reload",50),view=pad("View",44)}
 A.pads=pads
 local function bar(b,x,y,w,h,rot,color,round) local f=mid(frame(b,0,0,w,h,color or P.fg,0,round)) f.Position=UDim2.new(.5,x,.5,y) f.Rotation=rot or 0 return f end
 for _,k in ipairs({"fire","left"}) do -- three rounds
@@ -294,6 +317,7 @@ local crouchIcon=frame(pads.crouch.b,0,0,0,0,P.dark,1) crouchIcon.Size=UDim2.fro
 for i=0,1 do for q=-1,1,2 do bar(crouchIcon,q*5.4,-4+i*9,15,3.2,q*-35) end end
 do local b=pads.reload.b local o=bar(b,0,0,22,22,0,P.dark,999) o.BackgroundTransparency=1 local s=edge(o,P.fg,3,0) local g=Instance.new("UIGradient") g.Rotation=45
     g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.8,0),NumberSequenceKeypoint.new(.801,1),NumberSequenceKeypoint.new(1,1)}) g.Parent=s bar(b,11,2,8,8,45) end
+do local b=pads.view.b local o=bar(b,0,0,24,15,0,P.dark,999) o.BackgroundTransparency=1 edge(o,P.fg,2.4,0) bar(b,0,0,7,7,0,P.fg,999) end -- an eye: first or third person
 -- wanted stars
 local starRow=frame(base,0,0,142,30,P.dark,1) starRow.AnchorPoint=V2(1,0) starRow.Visible=false
 local stars={} for i=1,5 do local t=text(starRow,(i-1)*28,0,30,28,"★",27,P.amber,MID,true) local s=Instance.new("UIStroke") s.Color=rgb(0x1A0F06) s.Thickness=2 s.Transparency=.35 s.Parent=t stars[i]=t end
@@ -317,9 +341,12 @@ function A.say(title,sub,sec,color)
     bannerTitle.Size=UDim2.fromOffset(w-20,22) bannerSub.Size=UDim2.fromOffset(w-20,20) bannerTitle.Position=UDim2.fromOffset(10,sub and 6 or 7) bannerSub.Position=UDim2.fromOffset(10,28)
     banner.Size=UDim2.fromOffset(w,sub and 54 or 36) A.sayEnd=os.clock()+(sec or 3)
 end
+-- R59: what one sees in a collimator: a red dot, or a ring with a dot
+local glow=mid(frame(base,0,0,2,2,P.dark,1)) glow.Position=UDim2.fromScale(.5,.5) glow.Visible=false
+local glowDot=mid(frame(glow,1,1,5,5,0xFF2A1E,0,999)) local glowRing=mid(frame(glow,1,1,46,46,P.dark,1,999)) edge(glowRing,0xFF2A1E,2,.1)
 -- the scope: a black picture with a round opening, drawn only for telescopic sights
 local scope
-local function scopeOn(on)
+local function scopeOn(on,style)
     if on and not scope then
         scope=frame(base,0,0,0,0,P.dark,1) scope.Size=UDim2.fromScale(1,1) scope.ZIndex=0
         scope.Visible=false A.scope={}
@@ -328,7 +355,13 @@ local function scopeOn(on)
         local thin=mid(frame(scope,0,0,10,10,P.dark,1,999)) thin.Position=UDim2.fromScale(.5,.5) edge(thin,0x000000,3,.35) A.scopeThin=thin
         A.scopeX=mid(frame(scope,0,0,10,1.5,0x000000,.1)) A.scopeY=mid(frame(scope,0,0,1.5,10,0x000000,.1)) A.scopeX.Position=UDim2.fromScale(.5,.5) A.scopeY.Position=UDim2.fromScale(.5,.5)
         A.scopeMil={} for i=1,8 do A.scopeMil[i]=mid(frame(scope,0,0,i<5 and 1.5 or 7,i<5 and 7 or 1.5,0x000000,.1)) end
+        A.chev={} for k=1,4 do local g=mid(frame(scope,0,0,2,2,P.dark,1)) A.chev[k]=g for q=-1,1,2 do local l=mid(frame(g,q*5,5,15,2.4,0x000000,0)) l.Rotation=q*48 end end
         A.laid=nil A.layout()
+    end
+    if on and A.scopeStyle~=style then -- mil: a cross with marks; acog: one red corner; pso: corners for 100 to 400 m
+        A.scopeStyle=style
+        local mil=style=="mil" for _,f in ipairs(A.scopeMil) do f.Visible=mil end A.scopeX.Visible=mil A.scopeY.Visible=mil
+        for k,g in ipairs(A.chev) do g.Visible=style=="pso" or style=="acog" and k==1 g.Position=UDim2.new(.5,0,.5,(k-1)*(A.h or 400)*.045) for _,l in ipairs(g:GetChildren()) do l.BackgroundColor3=rgb(style=="acog" and 0xFF2A1E or 0x0A0A0A) end end
     end
     if scope then put(scope,"Visible",on) end
 end
@@ -353,7 +386,7 @@ function A.layout()
         for _,k in ipairs(p.b:GetChildren()) do if k:IsA("GuiObject") and not k:FindFirstChildOfClass("UIScale") then local z=Instance.new("UIScale") z.Parent=k end end
         for _,k in ipairs(p.b:GetChildren()) do local z=k:IsA("GuiObject") and k:FindFirstChildOfClass("UIScale") if z then z.Scale=k==crouchIcon and 1 or s if k~=crouchIcon then local q=k:GetAttribute("At") if not q then q=V2(k.Position.X.Offset,k.Position.Y.Offset) k:SetAttribute("At",q) end k.Position=UDim2.new(.5,q.X*s,.5,q.Y*s) end end end
     end
-    at("fire",112,106) at("aim",42,152) at("crouch",196,46) at("reload",196,112)
+    at("fire",112,106) at("aim",42,152) at("crouch",196,46) at("reload",196,112) if tall then at("view",196,161) else at("view",42,214) end
     A.jump={x=w-44*s,y=h-(60*s+lift),d=62*s} A.jumpDone=nil
     local inset=0 pcall(function() inset=game:GetService("GuiService"):GetGuiInset().Y end) if type(inset)~="number" then inset=0 end
     A.inset=inset
@@ -486,7 +519,7 @@ local function aimRay(range)
     local look=view.LookVector
     local from=view.Position+look*max(0,(hrp.Position-view.Position):Dot(look)+.4)
     local q=A.aimParams if not q then q=RaycastParams.new() q.FilterType=Enum.RaycastFilterType.Exclude A.aimParams=q end
-    if A.aimFor~=ch then A.aimFor=ch q.FilterDescendantsInstances={ch,ny,bag} end
+    if A.aimFor~=ch then A.aimFor=ch q.FilterDescendantsInstances={ch,ny,bag,workspace:FindFirstChild("NYDBoom") or bag} end
     local hit=workspace:Raycast(from,look*range,q)
     return hit and hit.Position or from+look*range,hit,from,look
 end
@@ -547,6 +580,8 @@ function A.fire()
     local arc=t:GetAttribute("Arc")
     local muzzle=t:FindFirstChild("Muzzle",true)
     local origin=muzzle and muzzle.WorldPosition or hrp.Position+V3(0,1.5,0)
+    if S.fp then origin=camera().CFrame.Position end -- first person: the shot leaves along the line of sight
+    if (origin-hrp.Position).Magnitude>9.5 then origin=hrp.Position+V3(0,1.45,0) end
     local range=t:GetAttribute("Range") or 420
     local target,hit=aimRay(range)
     -- a muzzle that pokes through a wall or a counter: the shot starts at the eye, as on the server, and still goes to the crosshair
@@ -561,21 +596,23 @@ function A.fire()
     else remote:FireServer("fire",origin,dir,S.ads>.6,t,nil,nil,S.crouch) end
     S.shown=max(0,magOf(t)-1) S.shownAt=now
     -- everything one sees and hears of one's own shot happens at once, without waiting for the server
+    local shown=S.fp and A.vmMuzzle or muzzle and muzzle.WorldPosition or origin
+    if arc then report(kind,origin) if kind=="rocket" and G.boom then G.boom.backblast(CFrame.lookAt(shown,shown+dir)) end end
     if kind~="taser" and not arc then
         report(kind,origin,t:GetAttribute("Suppressed"))
-        if S.scoped then else streak(origin,target) end
+        if S.scoped then else streak(shown,target) end
         local n=t:GetAttribute("Pellets") or 1
-        if n>1 and G.quality>1 then for i=1,4 do local k=t:GetAttribute("Spread") or .05 streak(origin,origin+(dir+V3(math.random()-.5,math.random()-.5,math.random()-.5)*k*2)*min(60,range)) end end
+        if n>1 and G.quality>1 then for i=1,4 do local k=t:GetAttribute("Spread") or .05 streak(shown,origin+(dir+V3(math.random()-.5,math.random()-.5,math.random()-.5)*k*2)*min(60,range)) end end
     end
-    if kind~="grenade" and not t:GetAttribute("Suppressed") and not S.scoped then muzzleFlash(origin,arc or (t:GetAttribute("Pellets") or 1)>1 or range>800) end
-    if G.effects and G.quality>1 and not arc and kind~="taser" and kind~="snub" and not S.scoped then
+    if kind~="grenade" and not t:GetAttribute("Dark") and not S.scoped then muzzleFlash(shown,arc or (t:GetAttribute("Pellets") or 1)>1 or range>800) end
+    if G.effects and G.quality>1 and not arc and kind~="taser" and kind~="snub" and not S.scoped and kind~="polar" then
         local s=shells.take() local right=camera().CFrame.RightVector
         s.t=now+1.3 s.hop=nil s.floor=hrp.Position.Y-(hum.HipHeight+hrp.Size.Y/2)+.05 s.v=right*(7+math.random()*4)+V3(0,9+math.random()*4,0) s.p.CFrame=CF((t:FindFirstChild("Handle") or hrp).Position+right*.2)
         if math.random()<.35 then oneShot(CASING[math.random(2)],hrp.Position-V3(0,2.5,0),.16,1.1,40) end
     end
     if now-(S.lastShot or 0)>(t:GetAttribute("Rate") or .2)*2+.12 then S.burst=0 end
     S.burst+=1 S.lastShot=now
-    local up,side=Arms.recoil((t:GetAttribute("Kick") or .018)*(S.crouch and .8 or 1)*(1-.2*S.ads),S.burst)
+    local up,side=Arms.recoil((t:GetAttribute("Kick") or .018)*(S.crouch and (t:GetAttribute("Rest") or .8) or 1)*(1-.2*S.ads),S.burst)
     local cap=(t:GetAttribute("Auto") and .085 or .13)
     S.pr=min(cap,S.pr+up) S.yr=clamp(S.yr+side,-cap*.5,cap*.5) S.kick=min(1,S.kick+.7) S.bloom=Arms.bloom(S.bloom,0,1)
     if G.shake then S.fovKick=min(3,S.fovKick+(t:GetAttribute("Kick") or .018)*45) end
@@ -594,7 +631,7 @@ function A.hitMark(kind) -- 1 hit, 2 head, 3 kill, 4 kill by a head shot
     own(id,kind>=3 and .9 or .5,kind>=3 and .75 or 1.35)
 end
 -- Only traffic and pedestrians are decided on the device. Spread, walls and hits on people of the server come from the server.
-function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine)
+function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
     local delta=hitPos-origin
     if delta.Magnitude<.01 then return end
     local d=delta.Unit
@@ -614,44 +651,134 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine)
     end
     -- Cars take bullets too: glass breaks and enough hits set them on fire.
     if own_ and own_.Instance then
-        local handled,boom=flow:shot(own_.Instance,own_.Position)
+        for uid,a in pairs(flow.remote or {}) do
+            if a.obj and not a.boomed and own_.Instance:IsDescendantOf(a.obj) then remote:FireServer("carhit",uid,own_.Position) A.hitMark(1) return end
+        end
+        local handled,boom=flow:shot(own_.Instance,own_.Position,harm)
         if not handled then
             for _,cop in ipairs(street.cops) do
                 if cop.model and own_.Instance:IsDescendantOf(cop.model) then
                     cop.guns=cop.guns or {hp=20}
-                    boom=G.carShot(cop.model,own_.Instance,own_.Position,cop.guns)
-                    if boom then cop.dead=true cop.parked=true if cop.siren then cop.siren:Stop() end end
+                    boom=G.carShot(cop.model,own_.Instance,own_.Position,cop.guns,harm)
+                    if boom then A.killCop(cop) end
                     break
                 end
             end
         end
-        if boom then oneShot(138533090376585,own_.Position,2.2,.9,1400) end
+        if boom then A.hitMark(3) end
     end
 end
-local function blast(uid,origin,radius)
-    if (camera().CFrame.Position-origin).Magnitude>380 then return end
-    local flash=ghost(Vector3.one,Color3.fromRGB(255,176,77),nil,Enum.PartType.Ball) flash.Position=origin flash.Transparency=.2
-    tweens:Create(flash,TweenInfo.new(.33),{Size=Vector3.one*radius,Transparency=1}):Play() Debris:AddItem(flash,.5)
-    if G.quality>1 then impact(origin) end
-    if uid==player.UserId then
-        local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={player.Character,ny,bag}
-        for _,a in ipairs(flow.cars) do
-            if not a.obj or a.wreck then continue end
-            local delta=a.obj:GetPivot().Position+V3(0,1.8,0)-origin
-            if delta.Magnitude>radius+4 then continue end
-            local wall=workspace:Raycast(origin,delta,params)
-            if wall and not wall.Instance:IsDescendantOf(a.obj) then continue end
-            a.guns=a.guns or {} a.guns.hp=(a.guns.hp or 16)-floor(21*max(0,1-max(0,delta.Magnitude-4)/radius))
-            local target=wall and wall.Instance or a.obj.PrimaryPart
-            if target then flow:shot(target,origin) end
+-- R59: street cars, police cars and pedestrians live on this device only, so every device lets a blast act on its own ones.
+-- A car that blows up sets off its neighbours a moment later.
+function A.killCop(cop) cop.dead=true cop.parked=true if cop.v then cop.v.speed=0 end if cop.siren then cop.siren:Stop() end end
+local function wave(origin,radius,force,mine,depth)
+    local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={player.Character or bag,ny,bag,workspace:FindFirstChild("NYDBoom") or bag}
+    local kills=0
+    local function hit(obj,state,kill,push)
+        local delta=obj:GetPivot().Position+V3(0,1.8,0)-origin
+        local d=delta.Magnitude
+        if d>radius+5 then return end
+        local wall=workspace:Raycast(origin,delta,params)
+        if wall and not wall.Instance:IsDescendantOf(obj) and wall.Instance.Anchored and not wall.Instance:FindFirstAncestorOfClass("Model") then return end
+        local near=1-clamp((d-5)/radius,0,1)
+        if state.burnt then if near>.35 and G.boom then G.boom.throw(obj,{seed=math.random(),power=.55+.5*near}) end return end
+        state.hp=(state.hp or 16)-force*near
+        if state.hp<=0 then
+            state.burnt=true kills+=1 kill()
+            G.explodeCar(obj,{power=.8+.45*near,quiet=depth>0})
+            local at=obj:GetPivot().Position+V3(0,2,0)
+            if depth<4 then task.delay(.3+math.random()*.35,wave,at,9,15,mine,depth+1) end
+        elseif near>.2 then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
+    end
+    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {} hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil end) end end
+    for _,cop in ipairs(street.cops) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) end) end end
+    for _,m in ipairs(Peds.near and Peds.near(origin,radius+2) or {}) do
+        local r=m.PrimaryPart
+        if r then
+            local d=r.Position-origin local far=d.Magnitude
+            local block=workspace:Raycast(origin,d,params)
+            if not block or (block.Position-r.Position).Magnitude<4 then
+                local push=(d.Unit*(26+30*(1-far/(radius+2)))+V3(0,24*(1-far/(radius+2))+8,0))
+                local ok,done=pcall(Peds.hit,m,push) if ok and done then kills+=1 end
+            end
         end
     end
+    if mine and kills>0 then A.hitMark(3) end
+end
+A.wave=wave
+G.wave=wave
+local gone={} -- blasts this device has already shown
+function A.landed(uid,origin,radius,id,kind)
+    if typeof(origin)~="Vector3" then return end
+    local f=id and A.air and A.air[id] if f then f.stop() A.air[id]=nil end
+    if id and gone[id] then return end
+    if id then gone[id]=true task.delay(8,function() gone[id]=nil end) end
+    if (camera().CFrame.Position-origin).Magnitude>900 then return end
+    if G.boom then G.boom.fire(origin,radius or 14) end
+    wave(origin,radius or 14,kind=="rocket" and 70 or 36,uid==player.UserId,0)
     if G.shake then S.fovKick=min(5,S.fovKick+5*clamp(1-(camera().CFrame.Position-origin).Magnitude/90,0,1)) end
-    oneShot(radius>=18 and 138533090376585 or BOOM[math.random(#BOOM)],origin,2.4,.94+math.random()*.1,1400)
     pcall(Peds.panic,"blast",origin,clockS()+9)
 end
-if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck)
-    if op=="blast" then blast(uid,origin,hitPos)
+-- A rocket or a grenade in the air. Everybody sees it fly; the device of the shooter also looks what it meets on the way
+-- (cars and people of the street are known only here) and reports the place, which the server checks against the flight.
+A.air={}
+function A.fly(uid,id,kind,origin,v,drop)
+    if typeof(origin)~="Vector3" or typeof(v)~="Vector3" then return end
+    local mine=uid==player.UserId
+    if not mine then report(kind,origin) end
+    if not G.boom then return end
+    local tail,stop=G.boom.trail(kind)
+    local body
+    if Guns then
+        local list=Guns.pieces(game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"),kind=="grenade" and "grenade" or "rocket",{})
+        if list and kind~="six" then
+            local only={} local z=0 for _,q in ipairs(list) do if kind=="grenade" or q.group=="R" then only[#only+1]=q end end
+            if kind~="grenade" then for _,q in ipairs(only) do z=min(z,q.cf.Z) end for _,q in ipairs(only) do q.cf=CF(0,-.42,1.4)*q.cf end end
+            body=Guns.spawn(only,bag)
+        end
+    end
+    if not body then body={parts={ghost(V3(.42,.42,.8),rgb(0x6A7248),Enum.Material.SmoothPlastic,Enum.PartType.Ball)},rel={CF()},group={"B"},cf={CF()}} end
+    local f={t=0,at=origin} A.air[id]=f
+    function f.stop() if f.done then return end f.done=true stop() Guns.drop(body) end
+    local world=RaycastParams.new() world.FilterDescendantsInstances={player.Character or bag,ny,bag,workspace:FindFirstChild("NYDBoom") or bag}
+    local crowd=RaycastParams.new() crowd.FilterType=Enum.RaycastFilterType.Include crowd.FilterDescendantsInstances={ny}
+    function f.step(dt)
+        if f.done then return end
+        f.t+=dt
+        local to=Arms.arc(origin,v,drop,f.t) local d=to-f.at
+        if d.Magnitude>.01 then
+            if mine then
+                local hit=workspace:Raycast(f.at,d,world)
+                local ped=workspace:Raycast(f.at,hit and hit.Position-f.at or d,crowd) if ped and not humanOf(ped.Instance) then ped=nil end
+                hit=ped or hit
+                if hit then
+                    local at=hit.Position-d.Unit*.4
+                    remote:FireServer("boom",id,at)
+                    A.landed(uid,at,kind=="rocket" and 20 or kind=="six" and 13 or 15,id,kind) f.stop() A.air[id]=nil return
+                end
+            end
+            local cf=CFrame.lookAt(to,to+d) if kind=="grenade" then cf=CF(to)*CA(f.t*11,f.t*7,0) end
+            tail.CFrame=cf Guns.put(body,cf*(kind=="rocket" and CA(0,0,f.t*9) or CF()))
+        end
+        f.at=to
+        if f.t>7 or to.Y<-60 then f.stop() A.air[id]=nil end
+    end
+end
+-- the car of a player goes up, seen by everybody
+function A.carBoom(uid,at,yaw)
+    if typeof(at)~="Vector3" then return end
+    if uid==player.UserId then if G.ownBoom then G.ownBoom(at) end
+    else
+        local a=flow.remote and flow.remote[uid]
+        if a and a.obj then a.boomed=flow.time G.explodeCar(a.obj,{power=1.1})
+        elseif G.boom then G.boom.car(nil,{at=CF(at)*CA(0,-(yaw or 0),0)}) end
+    end
+    task.delay(.25,wave,at+V3(0,2,0),9,15,false,1)
+end
+if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck,far_)
+    if op=="blast" then A.landed(uid,origin,hitPos,hit,struck)
+    elseif op=="fly" then A.fly(uid,origin,hitPos,hit,struck,far_)
+    elseif op=="carboom" then A.carBoom(uid,origin,hitPos)
     elseif op=="mark" then A.hitMark(uid)
     elseif op=="catalog" then if G.openCatalog then G.openCatalog() end
     elseif op=="melee" and type(uid)=="number" and typeof(origin)=="Vector3" then
@@ -671,7 +798,7 @@ if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,st
         local params if mine then params=RaycastParams.new() params.FilterDescendantsInstances=player.Character and {player.Character,ny,bag} or {ny,bag} end
         local best=0
         for i,entry in ipairs(hitPos) do
-            if mine then street.confirm(origin,entry[1],entry[2],i>1,hit,params,struck,true) best=max(best,entry[3]==true and 1 or tonumber(entry[3]) or 0)
+            if mine then street.confirm(origin,entry[1],entry[2],i>1,hit,params,struck,true,entry[4]) best=max(best,entry[3]==true and 1 or tonumber(entry[3]) or 0)
             elseif i==1 or (G.quality>=3 and dist<170) then
                 if i==1 then report(struck,origin,hit) if dist<260 then muzzleFlash(origin,false) end end
                 streak(origin,entry[1],function() if i==1 or math.random()<.3 then strike(entry[2],entry[1]) end end)
@@ -681,6 +808,107 @@ if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,st
         pcall(Peds.panic,mine and "me" or "shot"..tostring(uid),origin,clockS()+8)
     end
 end) end
+-- ===================================================================== first person: the weapon and two hands in front of the camera
+local vm
+local GRIP=CFrame.fromMatrix(V3(),V3(0,1,0),V3(0,0,-1),V3(-1,0,0))
+local function shelfOf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
+function A.noHands() if vm then Guns.drop(vm.r) vm=nil A.vmMuzzle=nil end end
+local function build1(t)
+    A.noHands()
+    local kind=t:GetAttribute("Kind") local on=Guns.unpack(kind,t:GetAttribute("Fit")) local shelf_=shelfOf()
+    local info=Guns.INFO[kind] local list=info and Guns.pieces(shelf_,kind,on)
+    if not list then -- baton, chain saw, or meshes still on their way: copies of what the tool consists of
+        list={} info=nil local h=t:FindFirstChild("Handle")
+        for _,p in ipairs(t:GetChildren()) do if p:IsA("BasePart") and p.Transparency<.95 and h then list[#list+1]={src=p,cf=h.CFrame:ToObjectSpace(p.CFrame),size=p.Size,color=p.Color,mat=p.Material,alpha=p.Transparency,shine=p.Reflectance,group="B"} end end
+    end
+    local long=t:GetAttribute("Long")
+    local v={t=t,kind=kind,fit=t:GetAttribute("Fit"),info=info,long=long,born=os.clock(),sight=info and Guns.sight(kind,on) or .4,muz=V3(Guns.muzzle(kind,on))}
+    if kind=="grenade" then Guns.hand(shelf_,"handR",CF(0,.02,.09)*CA(.2,0,0),1,list)
+    elseif not info then Guns.hand(shelf_,"handR",CF(0,-.03,.02)*CA(.2,0,0),1,list)
+    else
+        Guns.hand(shelf_,"handR",CF(0,-.085,.045)*CA(.28,0,0),1,list)
+        local fore=info.fore and V3(info.fore[1],info.fore[2],info.fore[3])
+        local at
+        if kind=="rocket" then at=CF(fore+V3(0,0,.03))*CA(.05,0,0)
+        elseif kind=="six" then at=CF(fore)*CA(.1,.3,0)
+        elseif on.und=="vgrip" or on.und=="stub" then at=CF(info.under[1],info.under[2]-.2,info.under[3])*CA(.1,.3,0)
+        elseif fore then at=CF(fore+V3(0,-.02,0))*CA(0,.75,0)*CA(0,0,.4)*GRIP end
+        v.left=at or CF(-.03,-.13,.02)*CA(.28,.25,0)
+        Guns.hand(shelf_,"handL",v.left,at and 1 or .98,list)
+        local mb=info.magbox v.mag=mb and V3(0,mb[2]+.1,(mb[3]+mb[6])/2) or info.mag and V3(info.mag[1],info.mag[2],info.mag[3]) or V3(0,-.1,-.5)
+    end
+    v.r=Guns.spawn(list,bag) vm=v
+end
+local walk=0
+function A.step_(dt) -- the eyes go up and down with the steps
+    walk+=dt*min(S.speed,24)*.55
+    return G.shake and sin(walk*2)*.045*min(1,S.speed/14)*(1-.8*S.ads) or 0
+end
+local function smooth(x) x=clamp(x,0,1) return x*x*(3-2*x) end
+function A.hands(t,view,dt)
+    if not Guns then return end
+    if not vm or vm.t~=t or vm.fit~=t:GetAttribute("Fit") then build1(t) end
+    local v,kind,now=vm,vm.kind,os.clock()
+    local a=smooth(S.ads)
+    -- the weapon follows the look a little late
+    S.sx=(S.sx or 0)*exp(-dt*10)+clamp(S.tx or 0,-.12,.12)*.5 S.sy=(S.sy or 0)*exp(-dt*10)+clamp(S.ty or 0,-.12,.12)*.5 S.tx,S.ty=0,0
+    S.sx=clamp(S.sx,-.11,.11) S.sy=clamp(S.sy,-.09,.09)
+    local loose=1-.82*a
+    local pace=min(1,S.speed/15)
+    local bob=V3(cos(walk)*.028*pace,sin(walk*2)*.018*pace,0)*loose+V3(sin(now*.9)*.0035,sin(now*1.3)*.005,0)*loose
+    local hip=kind=="rocket" and V3(.56,-.64,-.85) or v.long and V3(.42,-.52,-1) or V3(.40,-.42,-1.08)
+    local aim=V3(kind=="rocket" and .10 or 0,-v.sight,v.long and -1 or -1.35)
+    local pos=hip:Lerp(aim,a)+bob+V3(-S.sx*.35*loose,S.sy*.3*loose,0)
+    local rot=CA(S.sy*.55*loose,.05*(1-a)+S.sx*.7*loose,-S.sx*.6*loose)
+    local k=S.kick
+    pos+=V3(0,k*.012,k*(v.long and .10 or .07)*(1-.35*a)) rot*=CA(k*(v.long and .03 or .085)*(1-.55*a),0,sin(S.burst*2.1)*k*.02)
+    if S.run>.01 then pos+=V3(-.10,-.13,.12)*S.run rot*=CA(-.18*S.run,.72*S.run,.22*S.run) end
+    if S.block>.01 then local q=S.block*(1-a) pos+=V3(-.04,-.10,.25)*q rot*=CA(.75*q,.15*q,0) end
+    local up=smooth((now-v.born)/.32) if up<1 then pos+=V3(.05,-.62,.1)*(1-up) rot*=CA(-.7*(1-up),0,.25*(1-up)) end
+    local by
+    local part=S.loadPart
+    if t:GetAttribute("Melee") then
+        local q=street.swing and clamp((now-street.swing)/.32,0,1) or 1
+        if kind=="chainsaw" then pos=V3(.42,-.62,-1.05)+V3(sin(now*70)*.006,sin(now*83)*.006,0)+(q<1 and V3(-.05,.08,-.22)*sin(q*pi) or V3()) rot=CA(.08,.10,0)
+        else pos=V3(.52,-.42,-.95) rot=CA(.9,0,-.2) if q<1 then local w=q<.35 and q/.35 or 1-(q-.35)/.65 pos+=V3(-.55*w,.15*w,-.35*w) rot=CA(.9-1.9*w,.5*w,-.2+.5*w) end end
+        pos+=bob
+    elseif kind=="grenade" then
+        local q=now-street.shotAt pos=V3(.45,-.48,-1.05)+bob rot=CA(.1,0,0)
+        if q<.3 then pos+=V3(-.1,.35*sin(q/.3*pi),-.5*q/.3) rot=CA(-.8*q/.3,0,0) elseif q<.75 then pos+=V3(0,-.8*(1-(q-.3)/.45),0) end
+    elseif part then
+        if t:GetAttribute("Shells") then
+            local q=sin(clamp(part,0,1)*pi)
+            pos+=V3(-.03,.03,.06) rot*=CA(.16,.10,-.42)
+            by={HL=CF(v.left.Position*-1+V3(0,.05-.22*q,-.45+.1*q)+v.left.Position)*CF(0,0,.55)}
+        else
+            local w=smooth(part/.16)*smooth((1-part)/.14)
+            pos+=V3(-.07,.05,.10)*w rot*=CA(.26*w,.16*w,-.40*w)
+            local out=part<.5 and smooth((part-.16)/.22) or 1-smooth((part-.52)/.2) -- 0 in the weapon, 1 away
+            local go=smooth(part/.14)*(1-smooth((part-.76)/.14))
+            by={M=CF(0,-1.15*out,.12*out)*CA(.35*out,0,0),HL=CF((v.mag-v.left.Position)*go+V3(-.02,-.12,0)*go+V3(0,-1.15*out,.12*out)*go)}
+            if kind=="rocket" then by.R=part<.42 and CF(0,-40,0) or CF(0,0,-1.5*(1-smooth((part-.42)/.34))) by.HL=CF(V3(0,.1,-1.1)*go)
+            elseif kind=="snub" or kind=="six" then by.HL=CF(V3(.02,-.1,-.25)*go) end
+        end
+    end
+    if kind=="rocket" and not part and magOf(t)<=0 then by={R=CF(0,-40,0)} end
+    if kind=="grenade" and magOf(t)<=0 then pos+=V3(0,-1.4,0) end
+    local base_=view*CF(pos)*rot
+    Guns.put(v.r,base_,by)
+    A.vm=v v.base=base_
+    A.vmMuzzle=(base_*CF(v.muz)).Position
+end
+-- the point of the laser, drawn where the bullet would go
+local ray_
+function A.laser(held)
+    local on=held and held:GetAttribute("Laser") and not S.sprint and not S.scoped
+    if not on then if ray_ and ray_.p.CFrame~=FAR then ray_.p.CFrame=FAR ray_.b.CFrame=FAR end return end
+    if not ray_ then ray_={p=ghost(V3(.16,.16,.16),rgb(0xFF2416),nil,Enum.PartType.Ball),b=ghost(V3(.02,.02,1),rgb(0xFF2416))} ray_.b.Transparency=.72 end
+    local to,hit=aimRay(min(420,held:GetAttribute("Range") or 300))
+    local from=S.fp and vm and vm.base and (vm.base*CF(.14,.3,-1.2)).Position or (held:FindFirstChild("Handle") or held).CFrame*V3(.14,.3,-1.2)
+    local d=(to-camera().CFrame.Position).Magnitude local s=clamp(d*.0045,.07,1.1)
+    ray_.p.Size=V3(s,s,s) ray_.p.CFrame=hit and CF(to) or FAR
+    local len=(to-from).Magnitude ray_.b.Size=V3(.02,.02,max(.1,len)) ray_.b.CFrame=CFrame.lookAt(from,to)*CF(0,0,-len/2)
+end
 -- ===================================================================== wounds
 local lastHurt
 player:GetAttributeChangedSignal("HurtN"):Connect(function()
@@ -702,19 +930,19 @@ function street.clearInput()
 end
 input.WindowFocusReleased:Connect(street.clearInput)
 pcall(function() game:GetService("GuiService").MenuOpened:Connect(street.clearInput) end)
-local function turn(dx,dy) -- radians; pulling against the recoil uses the recoil up first, so the view does not sink afterwards
+local function turn(dx,dy) S.tx=(S.tx or 0)+dx S.ty=(S.ty or 0)+dy -- radians; pulling against the recoil uses the recoil up first, so the view does not sink afterwards
     if dy<0 and S.pr>0 then local k=min(S.pr,-dy) S.pr-=k dy+=k end
     if dx*S.yr<0 then local k=min(abs(S.yr),abs(dx)) S.yr-=k*math.sign(S.yr) dx-=k*math.sign(dx) end
     street.yaw=(street.yaw+dx)%(2*pi) street.pitch=clamp(street.pitch+dy,-1.25,1.2)
 end
 local function gain() -- the same swipe turns the picture by the same share of the screen at every zoom
-    return S.ads>.5 and (S.scoped and .3 or .56)*STEP[set.aim] or STEP[set.look]
+    return S.ads>.5 and (S.scoped and clamp((S.zoom or 17)/56,.16,.4) or .56)*STEP[set.aim] or STEP[set.look]
 end
 local function localPos(io) local o=gui.AbsolutePosition return V2(io.Position.X-o.X,io.Position.Y-o.Y) end
 local function role(p)
     local function on(k) local r=A.rect[k] if not r then return end if r.r then return (p.X-r.x)^2+(p.Y-r.y)^2<=r.r^2 end return abs(p.X-r.x)<=r.w/2+3 and abs(p.Y-r.y)<=r.h/2+3 end
     if card.Visible and on("card") then return "card" end
-    for _,k in ipairs({"fire","aim","reload","crouch","left"}) do if pads[k].b.Visible and on(k) then return k end end
+    for _,k in ipairs({"fire","aim","reload","crouch","left","view"}) do if pads[k].b.Visible and on(k) then return k end end
 end
 local function firing() for _,t in pairs(A.touches) do if t.fire then return true end end return false end
 function A.setMode(m) if A.mode~=m then A.mode=m A.layout() end end
@@ -727,8 +955,10 @@ function A.crouch(on)
 end
 input.TouchStarted:Connect(function(io,processed)
     A.setMode("touch")
-    if A.touches[io] or closed() then return end
+    if A.touches[io] then return end
     local p=localPos(io)
+    if street.on and not street.menu and pads.view.b.Visible and role(p)=="view" then A.view_() A.touches[io]={kind="done"} return end
+    if closed() then return end
     if A.strip then local t=tileAt(p) if t then A.equip(t.kind or nil) end A.closeStrip() A.touches[io]={kind="done"} return end
     local k=role(p)
     local t={kind=k or "look",last=p,start=p,t=os.clock(),n=0}
@@ -796,6 +1026,7 @@ input.InputBegan:Connect(function(io,processed)
     elseif k==K.LeftControl or k==K.C or k==K.ButtonB then A.crouch()
     elseif k==K.LeftShift or k==K.ButtonL3 then S.sprintKey=true
     elseif k==K.X then A.equip(nil)
+    elseif k==K.V or k==K.ButtonR3 then A.view_()
     elseif NUMBER[k] then A.slot(NUMBER[k]) end
 end)
 input.InputEnded:Connect(function(io)
@@ -892,7 +1123,7 @@ function street.pose(hum,hrp,t,dt)
     local melee,long,grenade=t:GetAttribute("Melee"),t:GetAttribute("Long"),t:GetAttribute("Kind")=="grenade"
     local loading=t:GetAttribute("LoadingUntil")
     local aim=street.aiming and not melee and not grenade and not S.sprint and not (loading and not t:GetAttribute("Shells"))
-    S.ads+=((aim and 1 or 0)-S.ads)*(1-exp(-dt*(t:GetAttribute("Scope") and 11 or 15))) if abs(S.ads-(aim and 1 or 0))<.004 then S.ads=aim and 1 or 0 end
+    S.ads+=((aim and 1 or 0)-S.ads)*(1-exp(-dt*14/(t:GetAttribute("Aim") or 1))) if abs(S.ads-(aim and 1 or 0))<.004 then S.ads=aim and 1 or 0 end
     street.ads=S.ads
     S.run+=((S.sprint and 1 or 0)-S.run)*(1-exp(-dt*12))
     local a,g=S.ads,street.ik.RightGoal
@@ -914,7 +1145,7 @@ function street.pose(hum,hrp,t,dt)
     end
     local l=street.ik.LeftGoal
     if l then
-        local rest=long and V3(-.07,.15,-1) or V3(-.15,-.04,-.08)
+        local rest=long and (t:GetAttribute("Fore") or V3(-.07,.15,-1)) or V3(-.15,-.04,-.08)
         local k=loading and sin(clamp(S.loadPart or 0,0,1)*pi) or 0
         l.Position=rest+V3(-.1,-.75,.45)*min(1,k*1.4)
         street.ik.Left.Weight=(long and .95 or max(a,k>0 and .8 or .55))*(1-(long and 0 or .9)*S.run)
@@ -1125,14 +1356,17 @@ function A.hudTick(dt,outside,held)
         press(pads.fire,f) press(pads.left,l) press(pads.aim,street.aiming,street.aiming and P.amber or nil)
         press(pads.reload,held:GetAttribute("LoadingUntil")~=nil,held:GetAttribute("LoadingUntil") and P.amber or nil)
     end
+    put(pads.view.b,"Visible",touch and street.on and not street.menu and not A.strip and (outside or player:GetAttribute("InApartment")==true)) if pads.view.b.Visible then press(pads.view,set.fp==1,set.fp==1 and P.amber or nil) end
     if pads.crouch.b.Visible then press(pads.crouch,S.crouch,S.crouch and P.amber or nil) put(crouchIcon,"Rotation",S.crouch and 180 or 0) end
     -- crosshair
-    local sighted=held~=nil and street.on and not S.scoped
+    local sighted=held~=nil and street.on and not S.scoped and not (S.fp and S.ads>.55 and not held:GetAttribute("Melee"))
+    local mk=S.fp and S.ads>.8 and held and not S.scoped and held:GetAttribute("Mark") or nil
+    put(glow,"Visible",mk~=nil) if mk then put(glowRing,"Visible",mk=="holo") end
     put(cross,"Visible",sighted) 
     if sighted then
         local pellets=held:GetAttribute("Pellets") or 1
         local melee=held:GetAttribute("Melee")
-        local cone=melee and .01 or Arms.cone(held:GetAttribute("Spread") or .004,pellets,S.ads>.6,S.speed,S.crouch,S.bloom,held:GetAttribute("Hip"))
+        local cone=melee and .01 or Arms.cone(held:GetAttribute("Spread") or .004,pellets,S.ads>.6,S.speed,S.crouch,S.bloom,held:GetAttribute("Hip"),held:GetAttribute("Sharp"),held:GetAttribute("Rest"),held:GetAttribute("Hipk"))
         local px=cone/math.tan(math.rad(camera().FieldOfView/2))*(A.h or 400)/2
         S.gap=S.gap and S.gap+(px-S.gap)*min(1,dt*16) or px
         local g_=floor(3+S.gap+4.5+.5)
@@ -1164,6 +1398,8 @@ end
 function A.tick(dt,outside)
     local now=os.clock()
     fxTick(dt) A.layout()
+    for _,f in pairs(A.air) do f.step(dt) end
+    A.laser(outside and A.held() or nil)
     if now>(A.slowAt or 0) then A.slowAt=now+.1 if street.on or job.sum then A.robTick() elseif goal.Visible then line(nil) end if street.on then A.manyAt=(A.manyAt or 0)+1 if A.manyAt%2==0 then lookUp() end if not A.jumpDone and A.mode=="touch" then pcall(jumpSkin) if A.manyAt%20==0 then A.jumpDone=true end end end end
     starsTick(now)
     local ch,hrp,hum=character()
@@ -1195,6 +1431,11 @@ function A.tick(dt,outside)
     -- recoil comes back by itself
     S.kick*=exp(-dt*14) S.fovKick*=exp(-dt*9) S.bloom=Arms.bloom(S.bloom,dt,0)
     if now-(S.lastShot or 0)>.09 then local k=exp(-dt*6.5) S.pr*=k S.yr*=k end
+    if G.bench and G.bench.on then A.noHands() return end
+    do -- first person without a weapon is the camera of Roblox at its shortest distance
+        local near=set.fp==1 and not held and not street.menu and (outside or A.mode=="touch" and player:GetAttribute("InApartment")==true)
+        if near~=(S.near or false) then S.near=near if near then player.CameraMinZoomDistance=.5 player.CameraMaxZoomDistance=.5 else player.CameraMaxZoomDistance=26 player.CameraMinZoomDistance=6 end end
+    end
     if held then
         if not street.scripted then
             street.scripted=true
@@ -1210,26 +1451,29 @@ function A.tick(dt,outside)
         end
         A.assist(dt)
         local ads=street.pose(hum,hrp,held,dt)
-        local glass=held:GetAttribute("Scope") and (held:GetAttribute("Kind")=="tigr" or held:GetAttribute("Kind")=="polar") and ads>.72
+        local glass=held:GetAttribute("Glass") and ads>.72 or false S.zoom=held:GetAttribute("Zoom") or 50
+        local fp=set.fp==1 S.fp=fp
         if glass~=(S.scoped or false) then
-            S.scoped=glass or false scopeOn(S.scoped)
+            S.scoped=glass scopeOn(S.scoped,held:GetAttribute("Glass"))
         end
-        if glass or S.hid then S.hid=glass for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=glass and 1 or 0 end end end
+        if glass or fp or S.hid then S.hid=glass or fp for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=S.hid and 1 or 0 end end end
         local rot=CFrame.fromOrientation(clamp(street.pitch+S.pr,-1.3,1.25),street.yaw+S.yr,0)
         local narrow=clamp((A.w or 800)/(A.h or 400),.5,1)
         local head=hrp.Position+V3(0,1.95,0)
         local offset=rot*V3((1.95-.6*ads)*narrow,.45-.15*ads,(7.4-3.7*ads)*(1.25-.25*narrow))
         if glass then offset=rot*V3(.05,-.1,-.4) end
+        if fp then head=hrp.Position+V3(0,1.6,0) offset=V3(0,A.step_(dt),0) end
         local q=A.camParams if not q then q=RaycastParams.new() q.FilterType=Enum.RaycastFilterType.Exclude A.camParams=q end
         if A.camFor~=ch or now>(A.camAt or 0) then A.camFor=ch A.camAt=now+1 q.FilterDescendantsInstances={ch,ny,bag,scene:FindFirstChild("PoliceCar") or ch,workspace:FindFirstChild("MidtownPatrol") or ch} end
-        local wall=not glass and workspace:Raycast(head,offset,q)
+        local wall=not glass and not fp and workspace:Raycast(head,offset,q)
         local eye=wall and head+offset.Unit*max(.06,wall.Distance-.48) or head+offset
         local jolt=G.shake and S.fovKick or 0
-        cam.CFrame=CF(eye)*rot*CF(0,0,jolt*.03)*CA(0,0,S.yr*.35+(jolt>.05 and sin(now*61)*jolt*.0016 or 0))
-        local zoom=held:GetAttribute("Scope") and (glass and (held:GetAttribute("Kind")=="polar" and 13 or 17) or 40) or 50
-        local fov=70+(S.sprint and 6 or 0)+(zoom-70)*ads
+        cam.CFrame=CF(eye)*rot*CF(0,0,fp and 0 or jolt*.03)*CA(0,0,S.yr*.35+(jolt>.05 and sin(now*61)*jolt*.0016 or 0))
+        local zoom=(glass or fp and not held:GetAttribute("Glass")) and S.zoom or held:GetAttribute("Glass") and 42 or 50
+        local fov=(fp and 74 or 70)+(S.sprint and 6 or 0)+(zoom-(fp and 74 or 70))*ads
         cam.FieldOfView=(glass and S.wasGlass~=glass) and zoom or cam.FieldOfView+(fov-cam.FieldOfView)*min(1,dt*13) S.wasGlass=glass
         if jolt>.05 and not glass then cam.FieldOfView=min(90,cam.FieldOfView+jolt*dt*18) end
+        if fp and not glass then A.hands(held,cam.CFrame,dt) else A.noHands() end
         hrp.CFrame=CF(hrp.Position)*CA(0,street.yaw,0)
         if now>(A.nearAt or 0) then
             A.nearAt=now+.08
@@ -1241,6 +1485,7 @@ function A.tick(dt,outside)
         A.pull()
     else
         if street.lastTool then street.release() end
+        A.noHands() S.fp=false
         if S.scoped or S.hid then S.scoped=false S.hid=false scopeOn(false) for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
         if street.scripted then
             street.scripted=false
@@ -1254,23 +1499,25 @@ function A.tick(dt,outside)
     end
 end
 function A.leave() -- into the car
+    A.noHands() S.fp=false S.near=false
     A.closeStrip() street.clearInput() street.release() street.scripted=false S.crouch=false S.scoped=false scopeOn(false) S.hid=false
     if S.hipFor and S.hipFor.Parent then S.hipFor.HipHeight=S.hip end S.hip=nil
     local ch=player.Character if ch then for _,p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end end
     if remote then remote:FireServer("stance",false) end
     vig.Visible=false S.hurt=0 input.MouseIconEnabled=true
 end
-function A.reset() street.clearInput() street.release() S.crouch=false S.hip=nil S.shown=nil S.scoped=false S.hid=false scopeOn(false) A.jumpDone=nil A.cardFor=nil S.hurt=0 if remote then remote:FireServer("stance",false) end end
+function A.reset() A.noHands() S.near=false street.clearInput() street.release() S.crouch=false S.hip=nil S.shown=nil S.scoped=false S.hid=false scopeOn(false) A.jumpDone=nil A.cardFor=nil S.hurt=0 if remote then remote:FireServer("stance",false) end end
 -- ===================================================================== settings
 local function saveSet()
     if A.saving then return end A.saving=true
-    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",set.look*1000+set.aim*100+set.assist*10+set.left) end end)
+    task.delay(1.2,function() A.saving=nil if remote then remote:FireServer("prefs",set.look*1000+set.aim*100+set.assist*10+set.left+set.fp*2) end end)
 end
 local function readSet()
     local n=player:GetAttribute("ArmsPrefs")
     if type(n)~="number" or A.saving then return end
-    set.look,set.aim,set.assist,set.left=clamp(floor(n/1000),1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10>0 and 1 or 0 A.laid=nil
+    set.look,set.aim,set.assist,set.left=clamp(floor(n/1000),1,5),clamp(floor(n/100)%10,1,5),floor(n/10)%10>0 and 1 or 0,n%10%2 A.laid=nil set.fp=floor(n%10/2)%2
 end
+function A.view_() set.fp=1-set.fp S.fovKick=0 A.say(set.fp==1 and "ВИД ОТ ПЕРВОГО ЛИЦА" or "ВИД ОТ ТРЕТЬЕГО ЛИЦА",nil,1.2) saveSet() end
 player:GetAttributeChangedSignal("ArmsPrefs"):Connect(readSet) readSet()
 function A.options()
     return {
@@ -1278,6 +1525,7 @@ function A.options()
         {text=function() return "ОБЗОР В ПРИЦЕЛЕ   "..set.aim.." / 5" end,act=function() set.aim=set.aim%5+1 saveSet() end},
         {text=function() return "ПОМОЩЬ ПРИЦЕЛА   "..(set.assist==1 and "ВКЛ" or "ВЫКЛ") end,act=function() set.assist=1-set.assist saveSet() end},
         {text=function() return "ОГОНЬ СЛЕВА   "..(set.left==1 and "ВКЛ" or "ВЫКЛ") end,act=function() set.left=1-set.left A.laid=nil saveSet() end},
+        {text=function() return "ВИД ПЕШКОМ   "..(set.fp==1 and "ОТ ПЕРВОГО ЛИЦА" or "ОТ ТРЕТЬЕГО ЛИЦА") end,act=function() A.view_() end},
     }
 end
 pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Health,false) end)

@@ -661,14 +661,13 @@ function G.wreckTraffic(obj,d,velocity,power,at)
     end
 end
 -- Gunfire on cars: glass shatters, sparks fly, and after enough hits the car goes up in flames.
-function G.explodeCar(obj)
+-- R59: the blast itself is module Boom; here the car loses its panels and glass and turns black.
+function G.explodeCar(obj,o)
     if not obj or not obj.Parent or not workspace then return end
+    o=o or {}
     local frame=obj:GetPivot()
-    local boom=Instance.new("Explosion")
-    boom.BlastPressure=0 boom.BlastRadius=8 boom.DestroyJointRadiusPercent=0 boom.ExplosionType=Enum.ExplosionType.NoCraters
-    boom.Position=frame.Position+Vector3.new(0,2.5,0)
-    boom.Parent=workspace
-    G.wreckTraffic(obj,{1,1,1,1,1,1},Vector3.new(0,22,0),1.2,frame.Position+Vector3.new(0,1.5,0))
+    if G.boom then G.boom.car(obj,o) end
+    pcall(G.wreckTraffic,obj,{1,1,1,1,1,1},Vector3.new(0,26,0),1.2,frame.Position+Vector3.new(0,1.5,0))
     for _,p in ipairs(obj:GetDescendants()) do
         if p:IsA("BasePart") and p.Transparency<1 then
             if p:GetAttribute("Glass") then
@@ -676,32 +675,34 @@ function G.explodeCar(obj)
                 p.Transparency=1
             else
                 if p:GetAttribute("Paint0")==nil then p:SetAttribute("Paint0",p.Color) end
-                p.Color=p.Color:Lerp(Color3.fromRGB(18,16,14),.78)
+                p.Color=p.Color:Lerp(Color3.fromRGB(16,14,13),.86)
             end
         end
     end
     local root=obj.PrimaryPart
-    if root then
-        local a=root:FindFirstChild("WreckSmoke") or Instance.new("Attachment")
-        a.Name="WreckSmoke" a.Parent=root
-        if not a:FindFirstChild("Fire") then local f=emitter(a,"Fire") f.Name="Fire" f.Rate=34 end
-        local light=Instance.new("PointLight") light.Name="Burn" light.Color=Color3.fromRGB(255,140,60) light.Range=26 light.Brightness=3 light.Parent=a
+    if root and G.boom then
+        G.boom.burn(root,root.CFrame:ToObjectSpace(frame*CFrame.new(0,2.6,-3.4)),18)
     end
 end
-function G.carShot(obj,part,pos,state)
+function G.carShot(obj,part,pos,state,harm)
     if not obj or state.burnt then return false end
-    state.hp=(state.hp or 16)-1
+    state.hp=(state.hp or 16)-(harm or 1)
     if part:GetAttribute("Glass") and part.Transparency<1 then
         part:SetAttribute("Alpha0",part.Transparency)
         part.Transparency=1
         local frame=obj:GetPivot()
         G.shards(frame,frame:PointToObjectSpace(pos),Vector3.yAxis,Vector3.zero,Color3.fromRGB(190,220,235),.35,true)
     end
-    if state.hp<=0 then state.burnt=true G.explodeCar(obj) return true end
+    if state.hp<=0 then
+        state.burnt=true G.explodeCar(obj)
+        if G.wave then task.delay(.3,G.wave,obj:GetPivot().Position+Vector3.new(0,2,0),9,15,true,1) end
+        return true
+    end
     return false
 end
 -- Pooled traffic bodies come back whole.
 function G.mendTraffic(obj)
+    if G.boom then G.boom.tossed[obj]=nil end
     for _,p in ipairs(obj:GetDescendants()) do
         if p:IsA("BasePart") then
             if p:GetAttribute("Torn") then
