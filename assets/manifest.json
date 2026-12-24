@@ -1086,5 +1086,13 @@
   "textures/r63_gothic_relic_trouser.png": {
     "assetId": "111795488327643",
     "type": "Image"
+  },
+  "models/fashion_watch_marine.glb": {
+    "assetId": "87686666163449",
+    "type": "Model"
+  },
+  "models/fashion_watch_marine_world.glb": {
+    "assetId": "99108649850205",
+    "type": "Model"
   }
 }
