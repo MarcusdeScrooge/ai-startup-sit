@@ -1,0 +1,244 @@
+{
+  "id": "r63_sirocco",
+  "source_sha256": "f7837f7de3d004d363e1eebb1fcd045b66d6b84364fbc6f4cb163c9b4a6eb651",
+  "sha256": "3dded62228cc1d79f031eb69c407d136b2777d71613e2d62942c39f0599a483e",
+  "old_meshes": 42,
+  "new_meshes": 52,
+  "triangles": 38782,
+  "calipers": {
+    "FL": {
+      "caliper": "SC01_ffffff_caliper",
+      "caliper_triangles": 290,
+      "source_hub": [
+        -2.910653233528137,
+        1.2647713694022968,
+        -4.670091152191162
+      ],
+      "bbox": [
+        [
+          -3.175809383392334,
+          0.5592755675315857,
+          -4.364663600921631
+        ],
+        [
+          -2.9615845680236816,
+          1.8816711902618408,
+          -3.899613380432129
+        ]
+      ],
+      "backing": "SC06_ffffff_caliperback",
+      "backing_triangles": 63,
+      "rotor": "WFLC_ffffff_rotor",
+      "rotor_triangles": 70
+    },
+    "FR": {
+      "caliper": "SC03_ffffff_caliper",
+      "caliper_triangles": 290,
+      "source_hub": [
+        2.910653233528137,
+        1.2647713694022968,
+        -4.670091152191162
+      ],
+      "bbox": [
+        [
+          2.9615845680236816,
+          0.5592755675315857,
+          -4.364663600921631
+        ],
+        [
+          3.175809383392334,
+          1.8816711902618408,
+          -3.899613380432129
+        ]
+      ],
+      "backing": "SC07_ffffff_caliperback",
+      "backing_triangles": 65,
+      "rotor": "WFRC_ffffff_rotor",
+      "rotor_triangles": 70
+    },
+    "RL": {
+      "caliper": "SC04_ffffff_caliper",
+      "caliper_triangles": 286,
+      "source_hub": [
+        -2.9098480939865112,
+        1.2593286925111897,
+        4.667604446411133
+      ],
+      "bbox": [
+        [
+          -3.1813008785247803,
+          0.543623685836792,
+          4.980416297912598
+        ],
+        [
+          -2.9626264572143555,
+          1.8962926864624023,
+          5.455785274505615
+        ]
+      ],
+      "backing": "SC08_ffffff_caliperback",
+      "backing_triangles": 66,
+      "rotor": "WRLC_ffffff_rotor",
+      "rotor_triangles": 70
+    },
+    "RR": {
+      "caliper": "SC05_ffffff_caliper",
+      "caliper_triangles": 286,
+      "source_hub": [
+        2.9098480939865112,
+        1.2593286925111897,
+        4.667604446411133
+      ],
+      "bbox": [
+        [
+          2.9626121520996094,
+          0.543623685836792,
+          4.980416297912598
+        ],
+        [
+          3.1813008785247803,
+          1.8962926864624023,
+          5.457444190979004
+        ]
+      ],
+      "backing": "SC09_ffffff_caliperback",
+      "backing_triangles": 66,
+      "rotor": "WRRC_ffffff_rotor",
+      "rotor_triangles": 70
+    }
+  },
+  "gray_source_connected_islands": [
+    {
+      "name": "0",
+      "corner": "RL",
+      "role": "rotor_or_hub_ring",
+      "triangles": 70,
+      "center": [
+        -3.0614618062973022,
+        1.2821281850337982,
+        4.645167946815491
+      ],
+      "span": [
+        0.0689079761505127,
+        1.36061030626297,
+        1.4715802669525146
+      ]
+    },
+    {
+      "name": "1",
+      "corner": "FL",
+      "role": "rotor_or_hub_ring",
+      "triangles": 70,
+      "center": [
+        -3.0584123134613037,
+        1.271528959274292,
+        -4.664811611175537
+      ],
+      "span": [
+        0.06749773025512695,
+        1.393876314163208,
+        1.415135383605957
+      ]
+    },
+    {
+      "name": "2",
+      "corner": "RL",
+      "role": "caliper_backing",
+      "triangles": 66,
+      "center": [
+        -2.9838972091674805,
+        1.2265408337116241,
+        5.165935277938843
+      ],
+      "span": [
+        0.12845468521118164,
+        1.3494512438774109,
+        0.3809962272644043
+      ]
+    },
+    {
+      "name": "3",
+      "corner": "FL",
+      "role": "caliper_backing",
+      "triangles": 63,
+      "center": [
+        -2.9824328422546387,
+        1.22732013463974,
+        -4.183369994163513
+      ],
+      "span": [
+        0.12584161758422852,
+        1.321914553642273,
+        0.3723423480987549
+      ]
+    },
+    {
+      "name": "4",
+      "corner": "FR",
+      "role": "caliper_backing",
+      "triangles": 65,
+      "center": [
+        2.9824328422546387,
+        1.22732013463974,
+        -4.183369994163513
+      ],
+      "span": [
+        0.12584161758422852,
+        1.321914553642273,
+        0.3723423480987549
+      ]
+    },
+    {
+      "name": "5",
+      "corner": "RR",
+      "role": "caliper_backing",
+      "triangles": 66,
+      "center": [
+        2.9838972091674805,
+        1.2265408337116241,
+        5.165935277938843
+      ],
+      "span": [
+        0.12845468521118164,
+        1.3494512438774109,
+        0.3809962272644043
+      ]
+    },
+    {
+      "name": "6",
+      "corner": "FR",
+      "role": "rotor_or_hub_ring",
+      "triangles": 70,
+      "center": [
+        3.0584123134613037,
+        1.271528959274292,
+        -4.664811611175537
+      ],
+      "span": [
+        0.06749773025512695,
+        1.393876314163208,
+        1.415135383605957
+      ]
+    },
+    {
+      "name": "7",
+      "corner": "RR",
+      "role": "rotor_or_hub_ring",
+      "triangles": 70,
+      "center": [
+        3.0614618062973022,
+        1.2821281850337982,
+        4.645167946815491
+      ],
+      "span": [
+        0.0689079761505127,
+        1.36061030626297,
+        1.4715802669525146
+      ]
+    }
+  ],
+  "same_textures": true,
+  "same_unaltered_car_meshes": true,
+  "all_source_triangles_normals_uv_preserved_exactly": true,
+  "unrelated_body_source_weights_preserved": true
+}

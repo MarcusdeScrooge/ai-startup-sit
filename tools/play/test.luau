@@ -1729,6 +1729,74 @@ do
   local function finger(x,y,processed) local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown} Input.TouchStarted:Fire(o,processed==true) return o end
   local function slide(o,x,y) o.Position=Vector3.new(x,y,0) o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o) end
   local function up(o,silent) o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o) Input.InputEnded:Fire(o) end end
+  guard("boutiquelod",function()
+    local B=module("Boutique") assert(G.boutique and G.boutique.visibility,"production visibility controller not initialized")
+    local time=os.clock() repeat if B.watchData("cavalier",true) and B.watchData("vertige",true) then break end task.wait(.25) until os.clock()-time>20
+    assert(B.watchData("cavalier",true) and B.watchData("vertige",true),"real reviewed world mesh sources unavailable")
+    local base=Vector3.new(14000,500,14000)
+    local fixture=Instance.new("Folder") fixture.Name="NYDBoutiqueLODTest" fixture.Parent=workspace
+    local function wearer(name,id)
+      local char=Instance.new("Model") char.Name=name char.Parent=fixture
+      local root=Instance.new("Part") root.Name="HumanoidRootPart" root.Anchored=true root.Size=Vector3.new(1,2,1) root.CFrame=CFrame.new(base) root.Parent=char
+      local group=B.watch(char,id,root.CFrame,1,1,root,true) assert(group,"real actual wrist fixture missing")
+      return {Character=char},group
+    end
+    local owner,own=wearer("Owner","cavalier") local other,remote=wearer("Remote","vertige")
+    local folder=Instance.new("Folder") folder.Name="SyntheticShowroom" folder.Parent=fixture
+    local timeShop=Instance.new("Model") timeShop.Name="Boutique_time" timeShop.Parent=folder
+    local display=B.watch(timeShop,"cavalier",CFrame.new(base),1.32,1.32,nil,true)
+    local preview=Instance.new("WorldModel") preview.Parent=fixture
+    local macro=B.watch(preview,"vertige",CFrame.new(base),1,1) assert(display and macro,"actual display/macro missing")
+    local function parts(g) local t={} for _,p in ipairs(g:GetChildren()) do if p:IsA("MeshPart") then t[#t+1]=p end end return t end
+    local localParts,remoteParts,displayParts,macroParts=parts(own),parts(remote),parts(display),parts(macro)
+    assert(#remoteParts==#B.watchData("vertige",true) and #displayParts==#B.watchData("cavalier",true),"not actual world mesh data")
+    local remembered={}
+    for _,g in ipairs({own,remote,display,macro}) do for _,p in ipairs(parts(g)) do remembered[p]={p.Parent,p.Transparency,p.MeshId,p.Anchored,p.CanCollide,p.CastShadow} end end
+    remoteParts[1].LocalTransparencyModifier=.25 localParts[1].LocalTransparencyModifier=.37 macroParts[1].LocalTransparencyModifier=.42
+    local tracker=B.newVisibility(owner,function() return {owner,other} end,function() return folder end)
+    local function origin(n) return base+Vector3.new(n,0,0) end
+    local function expect(t,hidden,first)
+      for i,p in ipairs(t) do assert(math.abs(p.LocalTransparencyModifier-(hidden and 1 or i==1 and first or 0))<.001,"LOD visibility mismatch "..p.Name.." got "..p.LocalTransparencyModifier) end
+    end
+    for q=1,4 do
+      local radius,window=B.VISIBILITY.wrist[q],B.VISIBILITY.display[q]
+      tracker.tick(origin(radius*1.3),q) expect(remoteParts,true,.25) expect(displayParts,false,0)
+      tracker.tick(origin(radius*1.06),q) expect(remoteParts,true,.25) -- remain hidden in hysteresis zone
+      tracker.tick(origin(radius*.95),q) expect(remoteParts,false,.25)
+      tracker.tick(origin(radius*1.06),q) expect(remoteParts,false,.25) -- remain visible in same hysteresis zone
+      tracker.tick(origin(window*1.3),q) expect(remoteParts,true,.25) expect(displayParts,true,0)
+      tracker.tick(origin(window*1.06),q) expect(displayParts,true,0)
+      tracker.tick(origin(window*.95),q) expect(displayParts,false,0)
+      tracker.tick(base,q) expect(remoteParts,false,.25) expect(displayParts,false,0)
+      expect(localParts,false,.37) expect(macroParts,false,.42)
+    end
+    tracker.tick(origin(900),1) expect(remoteParts,true,.25) expect(displayParts,true,0)
+    local late=remoteParts[2]:Clone() late.LocalTransparencyModifier=.18 late.Parent=remote task.wait(.08)
+    assert(late.LocalTransparencyModifier==1,"late replicated real mesh visible while hidden")
+    late.Parent=nil task.wait(.08) assert(math.abs(late.LocalTransparencyModifier-.18)<.001,"detached surviving mesh lost its prior modifier")
+    late.Parent=remote task.wait(.08) assert(late.LocalTransparencyModifier==1,"reattached mesh missed active cull")
+    tracker.tick(base,1) assert(math.abs(late.LocalTransparencyModifier-.18)<.001,"late mesh original visibility not restored") late:Destroy()
+    tracker.tick(origin(900),1) other.Character=nil tracker.tick(origin(900),1) expect(remoteParts,false,.25)
+    local removed=display display.Parent=fixture task.wait(.08) expect(displayParts,false,0)
+    display.Parent=timeShop other.Character=remote.Parent task.wait(.08) tracker.tick(origin(900),1) expect(remoteParts,true,.25) expect(displayParts,true,0)
+    tracker.stop() expect(remoteParts,false,.25) expect(displayParts,false,0) expect(localParts,false,.37) expect(macroParts,false,.42)
+    for p,r in pairs(remembered) do assert(p.Parent==r[1] and p.Transparency==r[2] and p.MeshId==r[3] and p.Anchored==r[4] and p.CanCollide==r[5] and p.CastShadow==r[6],"render LOD mutated server/mesh state") end
+    fixture:Destroy()
+    -- Invoke the actual initialized client controller, not only the isolated test instance.
+    local showroom=workspace:FindFirstChild("NYDBoutiques"):FindFirstChild("Boutique_time")
+    local actual={} local t=os.clock() repeat
+      actual={} for _,g in ipairs(showroom:GetChildren()) do if g:IsA("Model") and g.Name=="NYDWristwatch" then actual[#actual+1]=g end end
+      if #actual==4 then break end task.wait(.25)
+    until os.clock()-t>20
+    assert(#actual==4,"actual reviewed showroom display count")
+    local vis=G.boutique.visibility local site for _,s in ipairs(R.boutiques) do if s.boutique=="time" then site=s end end
+    local near=(site.frame*CFrame.new(0,6,12)).Position
+    vis.tick(near,1) local n=0 for _,g in ipairs(actual) do for _,p in ipairs(parts(g)) do assert(p.LocalTransparencyModifier==0,"near boutique display hidden") n+=1 end end
+    vis.tick(near+Vector3.new(1000,0,0),1) for _,g in ipairs(actual) do expect(parts(g),true,0) end
+    vis.tick(near,1) for _,g in ipairs(actual) do expect(parts(g),false,0) end
+    local cam=CAM() if cam then vis.tick(cam.CFrame.Position,G.quality) end
+    report("boutiquelod", "four quality levels, hysteresis, own/macro visible, late/removed/respawn, preserved meshes",#remoteParts,#displayParts,"actual showroom hidden/restored",n)
+  end)
   guard("boutiquebeauty",function()
     local B=module("Boutique") local NY=module("Midtown")
     local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
@@ -2554,6 +2622,114 @@ do
     report("all cars",#Motors,"without a body",#miss,table.concat(miss," "),string.format("slowest build %.0f ms %s",slow*1000,name))
   end)
   -- R63: no stand-ins are accepted here. New cars use sourceCabin, not the old separate Cabin kit.
+  -- R64: four physical source caliper islands follow steering and suspension; rolling rotors spin separately.
+  guard("calipers64",function()
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    local function close(a,b,tol)
+      local d=a:ToObjectSpace(b)
+      local _,ang=d.Rotation:ToAxisAngle()
+      return d.Position.Magnitude<(tol or .01) and math.abs(ang)<(tol or .01)
+    end
+    local function partRotationChanged(a,b)
+      local _,ang=a.Rotation:ToObjectSpace(b.Rotation):ToAxisAngle()
+      return math.abs(ang)>.08
+    end
+    for _,id in ipairs({"r63_sirocco","r63_velaro"}) do
+      local m,i for j,q in ipairs(Motors) do if q.id==id then m,i=q,j break end end
+      assert(m and i and shelf:WaitForChild(m.asset.."_v3",60),id.." missing real source asset")
+      local kit=assert(G.kit3(m.asset.."_v3"))
+      local by,n,red={},0,0
+      for _,e in ipairs(kit.body) do if e.caliperCorner then
+        assert(e.kind=="shell" and e.cat=="C" and e.part:IsA("MeshPart") and e.part.MeshId~="",id.." not a real caliper")
+        local name=e.part.Name assert(not by[name],"duplicate caliper") by[name]=e n+=1
+        if name:match("_caliper$") then red+=1 end
+        for _,d in ipairs(e.part:GetDescendants()) do assert(not d:IsA("Bone"),"caliper must not be a body skin") end
+      end end
+      assert(red==4 and n==(id=="r63_sirocco" and 8 or 4),id..": split source calipers/backings required")
+      for _,corner in ipairs({"FL","FR","RL","RR"}) do
+        local found=false for _,e in pairs(by) do if e.caliperCorner==corner and e.part.Name:match("_caliper$") then found=true end end
+        assert(found,id.." missing caliper "..corner)
+        local rotor=false for _,e in ipairs(kit.wheels[corner]) do
+          if (e.cat=="C" and e.part.Name:match("_rotor$") or e.cat=="M" and e.part.Name:match("M_ffffff$")) and e.part.MeshId~="" then rotor=true end
+        end assert(rotor,id.." missing metallic rotating source rotor "..corner)
+        if id=="r63_velaro" then
+          local ring=false for _,e in ipairs(kit.wheels[corner]) do if e.cat=="C" and e.part.Name:match("_hubring$") and e.part.MeshId~="" then ring=true end end
+          assert(ring,id.." missing original chrome hub ring "..corner)
+        end
+      end
+      index=i cameraMode=1 G.softBody=true spawn()
+      local prevState,prevAir,prevRide,prevFast=rig.state,rig.air,rig.ride,rig.fast
+      rig.state=nil rig.air=nil rig.ride=nil rig.fast=false
+      local base=CFrame.new(R.origin-640,130,1300)
+      local function snapshot()
+        local rims,stoppers={},{}
+        for k,r in ipairs(rig.wheels) do
+          assert(r.calipers and #r.calipers==(id=="r63_sirocco" and 2 or 1),"caliper/backing not in actual player rig")
+          local rotor for _,p in ipairs(r.model:GetDescendants()) do
+            if p:IsA("MeshPart") and (p.Name:match("_rotor$") or p.Name:match("M_ffffff$")) then rotor=p break end
+          end assert(rotor,"no actual rotating source rotor")
+          rims[k]=base:ToObjectSpace(rotor.CFrame) stoppers[k]={}
+          for j,q in ipairs(r.calipers) do
+            assert(q.part.Parent==rig.body and #q.rec.bones==0,"caliper has body bones")
+            stoppers[k][j]=base:ToObjectSpace(q.part.CFrame)
+          end
+        end
+        return rims,stoppers
+      end
+      rig:pose(base,0,0,0,0,0) local w0,c0=snapshot()
+      rig:pose(base,0,0,0,1.3,0) local w1,c1=snapshot()
+      for k,r in ipairs(rig.wheels) do
+        for j=1,#c0[k] do assert(close(c0[k][j],c1[k][j]),id.." caliper/backing spun with wheel") end
+        assert(partRotationChanged(w0[k],w1[k]),id.." wheel did not roll")
+      end
+      rig:pose(base,0,0,.32,1.3,0) local w2,c2=snapshot()
+      for k,r in ipairs(rig.wheels) do
+        for j=1,#c1[k] do
+          if r.z<0 then assert(partRotationChanged(c1[k][j],c2[k][j]),id.." front caliper/backing did not steer")
+          else assert(close(c1[k][j],c2[k][j]),id.." rear caliper/backing steered") end
+        end
+      end
+      rig.ride={.16,-.08,.12,-.06}
+      rig:pose(base,0,0,.32,1.3,0) local w3,c3=snapshot()
+      for k,r in ipairs(rig.wheels) do
+        local wdelta=w3[k].Position-w2[k].Position
+        for j=1,#c2[k] do
+          local cdelta=c3[k][j].Position-c2[k][j].Position
+          assert((wdelta-cdelta).Magnitude<.01 and cdelta.Magnitude>.04,id.." wheel suspension did not carry caliper/backing")
+        end
+      end
+      rig.state=prevState rig.air=prevAir rig.ride=prevRide rig.fast=prevFast
+      -- Remote/traffic vehicle uses the actual imported kit and the same batched motion path.
+      local obj=assert(G.trafficModel3(m.asset.."_v3",0x8e3030,false)) obj.Parent=workspace
+      local trafficBase=CFrame.new(R.origin+6000,120,6000)
+      local function tc(cf)
+        local res={}
+        for name,e in pairs(by) do
+          local p=obj:FindFirstChild(name,true)
+          assert(p and p:IsA("MeshPart"),"missing street caliper/backing") res[name]=cf:ToObjectSpace(p.CFrame)
+        end
+        return res
+      end
+      local function rotor(cf)
+        local p for _,q in ipairs(obj:GetDescendants()) do if q:IsA("MeshPart") and q.Name:match("^WFL[CM]_ffffff") and (q.Name:match("_rotor$") or q.Name:match("M_ffffff$")) then p=q break end end
+        assert(p,"no street rotor mesh") return cf:ToObjectSpace(p.CFrame)
+      end
+      obj:PivotTo(trafficBase) local a0=tc(trafficBase) local rot0=rotor(trafficBase)
+      G.rollWheels(trafficBase.X,trafficBase.Z,1/30)
+      local b=trafficBase*CFrame.new(0,0,-2) obj:PivotTo(b)
+      G.rollWheels(b.X,b.Z,1/30) local a1=tc(b) assert(partRotationChanged(rot0,rotor(b)),id.." street rotor did not roll")
+      for c,q in pairs(a0) do assert(close(q,a1[c]),id.." street caliper spun") end
+      local turn=b*CFrame.new(0,0,-2)*CFrame.Angles(0,.15,0) obj:PivotTo(turn)
+      G.rollWheels(turn.X,turn.Z,1/15) local a2=tc(turn)
+      for name,e in pairs(by) do
+        if e.caliperCorner:sub(1,1)=="F" then assert(partRotationChanged(a1[name],a2[name]),id.." street front failed to steer")
+        else assert(close(a1[name],a2[name]),id.." street rear moved with steering") end
+      end
+      obj:Destroy()
+      report("calipers64",id,n,"real non-spinning caliper/backing parts; player roll/steer/suspension and street roll/steer PASS")
+    end
+  end)
+
   guard("r63cars",function()
     local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
     assert(shelf,"R63: missing asset shelf")

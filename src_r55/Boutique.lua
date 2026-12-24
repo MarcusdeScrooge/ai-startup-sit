@@ -537,6 +537,96 @@ function B.server(ctx)
     end
 end
 
+-- R64: locally hide subpixel distant WORLD watch meshes, not ownership or avatar state.
+-- Streaming is off, and the reviewed world meshes use Precise fidelity. The local/FPS
+-- watch and ViewportFrame previews are deliberately never visited by this controller.
+B.VISIBILITY={wrist={60,90,145,220},display={180,250,350,500}}
+function B.newVisibility(owner,getPlayers,getFolder)
+    local hidden,displays,sites,folderConnections={},{},{},{}
+    local folder
+    local function restore(p,old)
+        -- ChildRemoved may mean temporary nil-parent or Destroy; preserve surviving pixels either way.
+        pcall(function() if p.LocalTransparencyModifier==1 then p.LocalTransparencyModifier=old end end)
+    end
+    local function show(group)
+        local state=hidden[group] if not state then return end
+        hidden[group]=nil state.conn:Disconnect() state.removed:Disconnect()
+        for p,old in pairs(state.prior) do
+            restore(p,old)
+        end
+    end
+    local function hide(group)
+        if hidden[group] then return end -- stable distance never touches the MeshParts again
+        local state={prior={}} hidden[group]=state
+        local function part(p)
+            if hidden[group]~=state or p.Parent~=group then return end
+            if p:IsA("MeshPart") and state.prior[p]==nil then
+                state.prior[p]=p.LocalTransparencyModifier
+                if p.LocalTransparencyModifier~=1 then p.LocalTransparencyModifier=1 end
+            end
+        end
+        state.conn=group.ChildAdded:Connect(part) -- late-replicated children use the same local-only rule
+        state.removed=group.ChildRemoved:Connect(function(p)
+            if hidden[group]~=state or p.Parent==group then return end
+            local old=state.prior[p] state.prior[p]=nil
+            if old~=nil then restore(p,old) end
+        end)
+        for _,p in ipairs(group:GetChildren()) do part(p) end
+    end
+    local function watchGroup(g)
+        return g and g:IsA("Model") and g.Name=="NYDWristwatch" and type(g:GetAttribute("BoutiqueItem"))=="string"
+    end
+    local function detachSite(site)
+        local connections=sites[site] if not connections then return end
+        sites[site]=nil for _,c in ipairs(connections) do c:Disconnect() end
+        for g in pairs(displays) do if g.Parent==site or not g.Parent then show(g) displays[g]=nil end end
+    end
+    local function attachSite(site)
+        if site.Parent~=folder or not site:IsA("Model") or site.Name~="Boutique_time" or sites[site] then return end
+        local function added(g) if sites[site] and g.Parent==site and g:IsA("Model") and g.Name=="NYDWristwatch" then displays[g]=true end end
+        sites[site]={site.ChildAdded:Connect(added),site.ChildRemoved:Connect(function(g) if displays[g] and g.Parent~=site then displays[g]=nil show(g) end end)}
+        for _,g in ipairs(site:GetChildren()) do added(g) end -- just once for this site, not per tick
+    end
+    local function setFolder(nextFolder)
+        if folder==nextFolder then return end
+        for _,c in ipairs(folderConnections) do c:Disconnect() end folderConnections={}
+        for s in pairs(sites) do detachSite(s) end
+        for g in pairs(displays) do show(g) displays[g]=nil end
+        folder=nextFolder
+        if folder then
+            folderConnections={folder.ChildAdded:Connect(attachSite),folder.ChildRemoved:Connect(function(s) if s.Parent~=folder then detachSite(s) end end)}
+            for _,s in ipairs(folder:GetChildren()) do attachSite(s) end
+        end
+    end
+    local function tick(position,quality)
+        if not position then return end
+        quality=math.clamp(math.floor(tonumber(quality) or 2),1,4)
+        setFolder(getFolder())
+        local seen={}
+        local function update(g,at,limit)
+            seen[g]=true local delta=position-at
+            -- Two thresholds avoid toggling at the edge as camera/player moves. All nearer models stay exact.
+            local threshold=hidden[g] and limit or limit*1.12
+            if delta:Dot(delta)>threshold*threshold then hide(g) else show(g) end
+        end
+        for _,p in ipairs(getPlayers()) do if p~=owner then
+            local c=p.Character local root=c and c:FindFirstChild("HumanoidRootPart")
+            local g=c and c:FindFirstChild("NYDWristwatch")
+            if root and root:IsA("BasePart") and watchGroup(g) then update(g,root.Position,B.VISIBILITY.wrist[quality]) end
+        end end
+        for g in pairs(displays) do
+            if g.Parent and watchGroup(g) then update(g,g:GetPivot().Position,B.VISIBILITY.display[quality]) end
+        end
+        -- Character reset, unequip or leaving removes stale subscriptions and restores any surviving part.
+        for g in pairs(hidden) do if not seen[g] then show(g) end end
+    end
+    local function stop()
+        setFolder(nil)
+        for g in pairs(hidden) do show(g) end
+    end
+    return {tick=tick,stop=stop}
+end
+
 function B.client(ctx)
     local player,street=ctx.player,ctx.street
     local net=ctx.store:WaitForChild("BoutiqueNet") local open=ctx.store:WaitForChild("BoutiqueOpen")
@@ -685,7 +775,17 @@ function B.client(ctx)
         end)
     end)
     ctx.input.InputBegan:Connect(function(key,processed) if not processed and gui and key.KeyCode==Enum.KeyCode.Escape then close() end end)
-    ctx.G.boutique={close=close,select=function(id)
+    local Players=game:GetService("Players")
+    local visibility=B.newVisibility(player,function() return Players:GetPlayers() end,function() return workspace:FindFirstChild("NYDBoutiques") end)
+    -- Sparse presentation-only tick; no workspace descent or watch scan on RenderStepped.
+    task.spawn(function()
+        while player.Parent do
+            local cam=ctx.camera() if cam then visibility.tick(cam.CFrame.Position,ctx.G.quality) end
+            task.wait(.6)
+        end
+        visibility.stop()
+    end)
+    ctx.G.boutique={close=close,visibility=visibility,select=function(id)
         -- Local catalogue navigation only; no ownership, price or server state is changed.
         if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k notice="" draw() return true end end end
         return false

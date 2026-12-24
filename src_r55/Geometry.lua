@@ -1007,7 +1007,7 @@ end
 -- R55b: the wheels of every car in the street (traffic, police, rivals, other players) roll by the way the car really moved,
 -- and the front ones turn into the bend. Nothing has to tell it the speed: it compares the body's place with the frame before.
 local rolling=setmetatable({},{__mode="k"})
-function G.wheelsOf(m,parts)
+function G.wheelsOf(m,parts,calipers)
     local hubs={}
     for _,q in ipairs(parts) do local h=hubs[q.corner] if not h or q.size.Magnitude>h.size.Magnitude then hubs[q.corner]=q end end
     local list={}
@@ -1018,6 +1018,14 @@ function G.wheelsOf(m,parts)
         list[#list+1]={part=q.part,hub=at,rel=at:Inverse()*q.cf,front=q.corner:sub(1,1)=="F"}
         if q==h then if q.corner:sub(1,1)=="F" then front=at.Position.Z else rear=at.Position.Z end end
         q.rad=(h.size.X+h.size.Y+h.size.Z-math.max(h.size.X,h.size.Y,h.size.Z)-math.min(h.size.X,h.size.Y,h.size.Z))/2 -- the middle measure: a tyre is as high as it is long
+    end
+    -- Calipers ride the same upright as their disc, but never rotate with that disc.
+    for _,q in ipairs(calipers or {}) do
+        local h=hubs[q.corner]
+        if h then
+            local at=CFrame.new(h.cf.Position)
+            list[#list+1]={part=q.part,hub=at,rel=at:Inverse()*q.cf,front=q.corner:sub(1,1)=="F",fixed=true}
+        end
     end
     if #list>0 then rolling[m]={list=list,rad=math.max(parts[1].rad,.6),base=math.max(math.abs(rear-front),4),spin=0,steer=0} end
 end
@@ -1081,9 +1089,11 @@ function G.rollWheels(x,z,dt)
                     w.steer+=(want-w.steer)*math.min(1,dt*9)
                     if (cf.X-x)^2+(cf.Z-z)^2<reach then
                         local roll=CFrame.Angles(-w.spin,0,0)
-                        local turn=CFrame.Angles(0,w.steer,0)*roll
+                        local yaw=CFrame.Angles(0,w.steer,0)
+                        local turn=yaw*roll
                         for _,q in ipairs(w.list) do
-                            if q.part.Parent==m then n+=1 parts[n]=q.part cfs[n]=cf*q.hub*(q.front and turn or roll)*q.rel end
+                            local motion=q.fixed and (q.front and yaw or CFrame.identity) or (q.front and turn or roll)
+                            if q.part.Parent==m then n+=1 parts[n]=q.part cfs[n]=cf*q.hub*motion*q.rel end
                         end
                     end
                 end
@@ -1280,6 +1290,29 @@ function G.kit3(name)
                     table.insert(kit.body,e)
                 end
             end
+        end
+    end
+    -- Only enable a *complete* verified four-island source kit; old grouped calipers remain static.
+    -- Explicit exporter names correspond to the same corner coding as the imported tyre meshes.
+    if meta.sourceAtlas then
+        local corners={SC01="FL",SC03="FR",SC04="RL",SC05="RR"}
+        local by,n={},0
+        for _,e in ipairs(kit.body) do
+            local prefix=e.kind=="shell" and e.cat=="C" and e.part.Name:match("^(SC%d%d)_ffffff_caliper$")
+            local corner=prefix and corners[prefix]
+            if corner and not by[corner] then by[corner]=e n+=1 end
+        end
+        if n==4 then
+            for corner,e in pairs(by) do e.caliperCorner=corner end
+            -- Sirocco's gray caliper backings are source hardware, not color-tunable red shells.
+            local backs={SC06="FL",SC07="FR",SC08="RL",SC09="RR"}
+            local gray,ng={},0
+            for _,e in ipairs(kit.body) do
+                local prefix=e.kind=="shell" and e.cat=="C" and e.part.Name:match("^(SC%d%d)_ffffff_caliperback$")
+                local corner=prefix and backs[prefix]
+                if corner and not gray[corner] then gray[corner]=e ng+=1 end
+            end
+            if ng==4 then for corner,e in pairs(gray) do e.caliperCorner=corner end end
         end
     end
     local expected=meta.sourceAtlas and m:GetAttribute("MeshParts")
@@ -1565,12 +1598,17 @@ function G.importSkin3(rig,s,color,kit)
         dress3(p,e,color)
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
         local list=rigid and {} or partBones(p,e,origin,meta.grid,cell,kit.scale)
         if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
         nb=nb+#list
         p.Parent=rig.body
         local rec={part=p,e=e,cf=e.cf,size=e.size,bones=list}
+        if e.caliperCorner then
+            skin.calipers=skin.calipers or {}
+            local list=skin.calipers[e.caliperCorner] or {} skin.calipers[e.caliperCorner]=list
+            list[#list+1]=rec
+        end
         if e.cat=="G" then table.insert(skin.glass,p) end
         if e.cat=="R" or e.cat=="V" then table.insert(rig.brakes,p) table.insert(skin.tails,rec) end
         if e.cat=="L" or e.cat=="J" then table.insert(skin.heads,rec) end
@@ -1883,13 +1921,14 @@ function G.trafficModel3(name,paint,driver,mods)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
     local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
+    local calipers={}
     for _,e in ipairs(kit.body) do
         if G.slice then G.slice() end -- background builder only: gives the frame back every 2 ms
         local p=e.part:Clone()
         dress3(p,e,color)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
         local list=rigid and {} or partBones(p,e,origin,kit.meta.grid,cell,kit.scale)
         if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
         for _,b in ipairs(list) do table.insert(rec.bones,b) end
@@ -1898,6 +1937,7 @@ function G.trafficModel3(name,paint,driver,mods)
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
         if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
+        if e.caliperCorner then calipers[#calipers+1]={part=p,cf=e.cf,corner=e.caliperCorner} end
         if e.cat=="G" then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
@@ -1915,7 +1955,7 @@ function G.trafficModel3(name,paint,driver,mods)
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
         end
     end
-    G.wheelsOf(m,made)
+    G.wheelsOf(m,made,calipers)
     if driver~=false then
         local d=kit.meta.doors and kit.meta.doors.L
         local x=d and (d.x*.45) or -1.3

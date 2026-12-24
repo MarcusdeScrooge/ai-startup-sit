@@ -12747,6 +12747,96 @@ function B.server(ctx)
     end
 end
 
+-- R64: locally hide subpixel distant WORLD watch meshes, not ownership or avatar state.
+-- Streaming is off, and the reviewed world meshes use Precise fidelity. The local/FPS
+-- watch and ViewportFrame previews are deliberately never visited by this controller.
+B.VISIBILITY={wrist={60,90,145,220},display={180,250,350,500}}
+function B.newVisibility(owner,getPlayers,getFolder)
+    local hidden,displays,sites,folderConnections={},{},{},{}
+    local folder
+    local function restore(p,old)
+        -- ChildRemoved may mean temporary nil-parent or Destroy; preserve surviving pixels either way.
+        pcall(function() if p.LocalTransparencyModifier==1 then p.LocalTransparencyModifier=old end end)
+    end
+    local function show(group)
+        local state=hidden[group] if not state then return end
+        hidden[group]=nil state.conn:Disconnect() state.removed:Disconnect()
+        for p,old in pairs(state.prior) do
+            restore(p,old)
+        end
+    end
+    local function hide(group)
+        if hidden[group] then return end -- stable distance never touches the MeshParts again
+        local state={prior={}} hidden[group]=state
+        local function part(p)
+            if hidden[group]~=state or p.Parent~=group then return end
+            if p:IsA("MeshPart") and state.prior[p]==nil then
+                state.prior[p]=p.LocalTransparencyModifier
+                if p.LocalTransparencyModifier~=1 then p.LocalTransparencyModifier=1 end
+            end
+        end
+        state.conn=group.ChildAdded:Connect(part) -- late-replicated children use the same local-only rule
+        state.removed=group.ChildRemoved:Connect(function(p)
+            if hidden[group]~=state or p.Parent==group then return end
+            local old=state.prior[p] state.prior[p]=nil
+            if old~=nil then restore(p,old) end
+        end)
+        for _,p in ipairs(group:GetChildren()) do part(p) end
+    end
+    local function watchGroup(g)
+        return g and g:IsA("Model") and g.Name=="NYDWristwatch" and type(g:GetAttribute("BoutiqueItem"))=="string"
+    end
+    local function detachSite(site)
+        local connections=sites[site] if not connections then return end
+        sites[site]=nil for _,c in ipairs(connections) do c:Disconnect() end
+        for g in pairs(displays) do if g.Parent==site or not g.Parent then show(g) displays[g]=nil end end
+    end
+    local function attachSite(site)
+        if site.Parent~=folder or not site:IsA("Model") or site.Name~="Boutique_time" or sites[site] then return end
+        local function added(g) if sites[site] and g.Parent==site and g:IsA("Model") and g.Name=="NYDWristwatch" then displays[g]=true end end
+        sites[site]={site.ChildAdded:Connect(added),site.ChildRemoved:Connect(function(g) if displays[g] and g.Parent~=site then displays[g]=nil show(g) end end)}
+        for _,g in ipairs(site:GetChildren()) do added(g) end -- just once for this site, not per tick
+    end
+    local function setFolder(nextFolder)
+        if folder==nextFolder then return end
+        for _,c in ipairs(folderConnections) do c:Disconnect() end folderConnections={}
+        for s in pairs(sites) do detachSite(s) end
+        for g in pairs(displays) do show(g) displays[g]=nil end
+        folder=nextFolder
+        if folder then
+            folderConnections={folder.ChildAdded:Connect(attachSite),folder.ChildRemoved:Connect(function(s) if s.Parent~=folder then detachSite(s) end end)}
+            for _,s in ipairs(folder:GetChildren()) do attachSite(s) end
+        end
+    end
+    local function tick(position,quality)
+        if not position then return end
+        quality=math.clamp(math.floor(tonumber(quality) or 2),1,4)
+        setFolder(getFolder())
+        local seen={}
+        local function update(g,at,limit)
+            seen[g]=true local delta=position-at
+            -- Two thresholds avoid toggling at the edge as camera/player moves. All nearer models stay exact.
+            local threshold=hidden[g] and limit or limit*1.12
+            if delta:Dot(delta)>threshold*threshold then hide(g) else show(g) end
+        end
+        for _,p in ipairs(getPlayers()) do if p~=owner then
+            local c=p.Character local root=c and c:FindFirstChild("HumanoidRootPart")
+            local g=c and c:FindFirstChild("NYDWristwatch")
+            if root and root:IsA("BasePart") and watchGroup(g) then update(g,root.Position,B.VISIBILITY.wrist[quality]) end
+        end end
+        for g in pairs(displays) do
+            if g.Parent and watchGroup(g) then update(g,g:GetPivot().Position,B.VISIBILITY.display[quality]) end
+        end
+        -- Character reset, unequip or leaving removes stale subscriptions and restores any surviving part.
+        for g in pairs(hidden) do if not seen[g] then show(g) end end
+    end
+    local function stop()
+        setFolder(nil)
+        for g in pairs(hidden) do show(g) end
+    end
+    return {tick=tick,stop=stop}
+end
+
 function B.client(ctx)
     local player,street=ctx.player,ctx.street
     local net=ctx.store:WaitForChild("BoutiqueNet") local open=ctx.store:WaitForChild("BoutiqueOpen")
@@ -12895,7 +12985,17 @@ function B.client(ctx)
         end)
     end)
     ctx.input.InputBegan:Connect(function(key,processed) if not processed and gui and key.KeyCode==Enum.KeyCode.Escape then close() end end)
-    ctx.G.boutique={close=close,select=function(id)
+    local Players=game:GetService("Players")
+    local visibility=B.newVisibility(player,function() return Players:GetPlayers() end,function() return workspace:FindFirstChild("NYDBoutiques") end)
+    -- Sparse presentation-only tick; no workspace descent or watch scan on RenderStepped.
+    task.spawn(function()
+        while player.Parent do
+            local cam=ctx.camera() if cam then visibility.tick(cam.CFrame.Position,ctx.G.quality) end
+            task.wait(.6)
+        end
+        visibility.stop()
+    end)
+    ctx.G.boutique={close=close,visibility=visibility,select=function(id)
         -- Local catalogue navigation only; no ownership, price or server state is changed.
         if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k notice="" draw() return true end end end
         return false
@@ -15206,7 +15306,7 @@ end
 -- R55b: the wheels of every car in the street (traffic, police, rivals, other players) roll by the way the car really moved,
 -- and the front ones turn into the bend. Nothing has to tell it the speed: it compares the body's place with the frame before.
 local rolling=setmetatable({},{__mode="k"})
-function G.wheelsOf(m,parts)
+function G.wheelsOf(m,parts,calipers)
     local hubs={}
     for _,q in ipairs(parts) do local h=hubs[q.corner] if not h or q.size.Magnitude>h.size.Magnitude then hubs[q.corner]=q end end
     local list={}
@@ -15217,6 +15317,14 @@ function G.wheelsOf(m,parts)
         list[#list+1]={part=q.part,hub=at,rel=at:Inverse()*q.cf,front=q.corner:sub(1,1)=="F"}
         if q==h then if q.corner:sub(1,1)=="F" then front=at.Position.Z else rear=at.Position.Z end end
         q.rad=(h.size.X+h.size.Y+h.size.Z-math.max(h.size.X,h.size.Y,h.size.Z)-math.min(h.size.X,h.size.Y,h.size.Z))/2 -- the middle measure: a tyre is as high as it is long
+    end
+    -- Calipers ride the same upright as their disc, but never rotate with that disc.
+    for _,q in ipairs(calipers or {}) do
+        local h=hubs[q.corner]
+        if h then
+            local at=CFrame.new(h.cf.Position)
+            list[#list+1]={part=q.part,hub=at,rel=at:Inverse()*q.cf,front=q.corner:sub(1,1)=="F",fixed=true}
+        end
     end
     if #list>0 then rolling[m]={list=list,rad=math.max(parts[1].rad,.6),base=math.max(math.abs(rear-front),4),spin=0,steer=0} end
 end
@@ -15280,9 +15388,11 @@ function G.rollWheels(x,z,dt)
                     w.steer+=(want-w.steer)*math.min(1,dt*9)
                     if (cf.X-x)^2+(cf.Z-z)^2<reach then
                         local roll=CFrame.Angles(-w.spin,0,0)
-                        local turn=CFrame.Angles(0,w.steer,0)*roll
+                        local yaw=CFrame.Angles(0,w.steer,0)
+                        local turn=yaw*roll
                         for _,q in ipairs(w.list) do
-                            if q.part.Parent==m then n+=1 parts[n]=q.part cfs[n]=cf*q.hub*(q.front and turn or roll)*q.rel end
+                            local motion=q.fixed and (q.front and yaw or CFrame.identity) or (q.front and turn or roll)
+                            if q.part.Parent==m then n+=1 parts[n]=q.part cfs[n]=cf*q.hub*motion*q.rel end
                         end
                     end
                 end
@@ -15479,6 +15589,29 @@ function G.kit3(name)
                     table.insert(kit.body,e)
                 end
             end
+        end
+    end
+    -- Only enable a *complete* verified four-island source kit; old grouped calipers remain static.
+    -- Explicit exporter names correspond to the same corner coding as the imported tyre meshes.
+    if meta.sourceAtlas then
+        local corners={SC01="FL",SC03="FR",SC04="RL",SC05="RR"}
+        local by,n={},0
+        for _,e in ipairs(kit.body) do
+            local prefix=e.kind=="shell" and e.cat=="C" and e.part.Name:match("^(SC%d%d)_ffffff_caliper$")
+            local corner=prefix and corners[prefix]
+            if corner and not by[corner] then by[corner]=e n+=1 end
+        end
+        if n==4 then
+            for corner,e in pairs(by) do e.caliperCorner=corner end
+            -- Sirocco's gray caliper backings are source hardware, not color-tunable red shells.
+            local backs={SC06="FL",SC07="FR",SC08="RL",SC09="RR"}
+            local gray,ng={},0
+            for _,e in ipairs(kit.body) do
+                local prefix=e.kind=="shell" and e.cat=="C" and e.part.Name:match("^(SC%d%d)_ffffff_caliperback$")
+                local corner=prefix and backs[prefix]
+                if corner and not gray[corner] then gray[corner]=e ng+=1 end
+            end
+            if ng==4 then for corner,e in pairs(gray) do e.caliperCorner=corner end end
         end
     end
     local expected=meta.sourceAtlas and m:GetAttribute("MeshParts")
@@ -15764,12 +15897,17 @@ function G.importSkin3(rig,s,color,kit)
         dress3(p,e,color)
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
         local list=rigid and {} or partBones(p,e,origin,meta.grid,cell,kit.scale)
         if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
         nb=nb+#list
         p.Parent=rig.body
         local rec={part=p,e=e,cf=e.cf,size=e.size,bones=list}
+        if e.caliperCorner then
+            skin.calipers=skin.calipers or {}
+            local list=skin.calipers[e.caliperCorner] or {} skin.calipers[e.caliperCorner]=list
+            list[#list+1]=rec
+        end
         if e.cat=="G" then table.insert(skin.glass,p) end
         if e.cat=="R" or e.cat=="V" then table.insert(rig.brakes,p) table.insert(skin.tails,rec) end
         if e.cat=="L" or e.cat=="J" then table.insert(skin.heads,rec) end
@@ -16082,13 +16220,14 @@ function G.trafficModel3(name,paint,driver,mods)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
     local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
+    local calipers={}
     for _,e in ipairs(kit.body) do
         if G.slice then G.slice() end -- background builder only: gives the frame back every 2 ms
         local p=e.part:Clone()
         dress3(p,e,color)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
         local list=rigid and {} or partBones(p,e,origin,kit.meta.grid,cell,kit.scale)
         if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
         for _,b in ipairs(list) do table.insert(rec.bones,b) end
@@ -16097,6 +16236,7 @@ function G.trafficModel3(name,paint,driver,mods)
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
         if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
+        if e.caliperCorner then calipers[#calipers+1]={part=p,cf=e.cf,corner=e.caliperCorner} end
         if e.cat=="G" then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
@@ -16114,7 +16254,7 @@ function G.trafficModel3(name,paint,driver,mods)
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
         end
     end
-    G.wheelsOf(m,made)
+    G.wheelsOf(m,made,calipers)
     if driver~=false then
         local d=kit.meta.doors and kit.meta.doors.L
         local x=d and (d.x*.45) or -1.3
@@ -16323,7 +16463,15 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
     for _,q in ipairs({-1,1}) do
         for _,z in ipairs({-s.axle,s.axle}) do
             local r=kit and G.kitWheel(kit,s,q,z) or wheel(G,s,q,z<0)
-            table.insert(rig.wheels,{model=r,side=q,z=z})
+            local corner=(z<0 and "F" or "R")..(q>0 and "R" or "L")
+            local hardware=rig.skin.calipers and rig.skin.calipers[corner]
+            local calipers
+            if hardware then
+                local inv=C(q*s.track,s.rad,z):Inverse()
+                calipers={}
+                for _,k in ipairs(hardware) do calipers[#calipers+1]={part=k.part,rec=k,rel=inv*k.cf} end
+            end
+            table.insert(rig.wheels,{model=r,side=q,z=z,calipers=calipers})
             if not kit then
             box(C(q*(s.track-.58),s.rad,z),V(.23,2*s.rad+.16,2*s.rad+.16),dark,poly,cyl)
             box(C(q*(s.track-.386),s.rad,z),V(.23,1.34,1.34),trim,metal,cyl)
@@ -16862,7 +17010,12 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
                 local toe=r.side*bent*.464+(r.z<0 and -steer or 0)
                 local z=r.z+(r.z<0 and 1 or -1)*bent*.774
                 local shimmy=bent*.094*sin(spin)
-                r.model:PivotTo(cf*C((s.track-bent*.315)*r.side,s.rad+up+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)*A(-spin,0,0))
+                local upright=cf*C((s.track-bent*.315)*r.side,s.rad+up+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)
+                r.model:PivotTo(upright*A(-spin,0,0))
+                -- Same steering, camber and suspension as its wheel, without the rotor's rolling rotation.
+                if r.calipers then for _,k in ipairs(r.calipers) do
+                    if k.part.Parent then k.part.CFrame=upright*k.rel end
+                end end
             end
         end
         return frame
@@ -16923,6 +17076,10 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
             if not self.gone[i] and v.corners[i]>=.92 then
                 self.gone[i]=true
                 self.amount=self.amount+1
+                -- With no modeled suspension upright behind a torn wheel, do not leave a floating caliper.
+                if w.calipers then for _,k in ipairs(w.calipers) do
+                    if k.part.Parent then k.part.Transparency=1 k.part.CanQuery=false end
+                end end
                 throw(w.model,V(),"wheel",i)
             end
         end
@@ -26670,7 +26827,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
     {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
-    {"r63_sirocco_v3",79008421776240},{"r63_velaro_v3",130434408640101}, -- R63: confirmed source imports
+    {"r63_sirocco_v3",106561486315701},{"r63_velaro_v3",74296785961426}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
@@ -30417,6 +30574,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
