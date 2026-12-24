@@ -1046,5 +1046,17 @@
   "textures/r63_relic_trouser.png": {
     "assetId": "112163322135628",
     "type": "Image"
+  },
+  "models/fashion_watch_classic.glb": {
+    "assetId": "123993754007825",
+    "type": "Model"
+  },
+  "models/fashion_watch_skeleton.glb": {
+    "assetId": "99794867016435",
+    "type": "Model"
+  },
+  "models/fashion_watch_skeleton_world.glb": {
+    "assetId": "116649906276521",
+    "type": "Model"
   }
 }
