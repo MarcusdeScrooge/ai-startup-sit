@@ -1,4 +1,4 @@
-local PART={start=true,benchui=true}
+local PART={start=true,route=true}
 
 local REAL=game
 local T0=os.clock()
@@ -3860,25 +3860,49 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("benchui",function()
-local shot,pics=shooter()local pr=H.profile[me]pr.cash=48200 player:SetAttribute("Cash",48200)
-for _,k in ipairs({"rifle","ak","smg","rocket"})do pr.owned[k]=true end
-local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))player:SetAttribute("InStore",true)ch:PivotTo(CFrame.new(-10287,44,1159.8))ch.HumanoidRootPart.Anchored=true frames(3)
-G.openCatalog()frames(2)local B=G.bench report("bench open",B.on,"items",B.on and#B.state().data.items,"menu",street.menu)
-if not B.on then return end
-local idx={}for i,a in ipairs(B.state().data.items)do if a.kind then idx[a.kind]=i end end
-for k,i in pairs(idx)do B.pick(i)B.frame(1/30)end
-local n=0 local t0=os.clock()for _,k in ipairs({"pistol","rifle","ak","smg"})do B.go(1)B.pick(idx[k])for s,l in pairs(module("Guns").FIT[k])do for _,id in ipairs(l)do B.choose(s,id)B.frame(1/60)n+=1 end end end report("options looked at",n,string.format("%.1f ms each",(os.clock()-t0)/n*1000))
-B.go(1)B.pick(idx.rifle)local c0=pr.cash B.ask("fit_rifle_muz_silA")report("bought: paid",c0-pr.cash,"fit",B.state().item.fit)task.wait(.2)B.ask("fit_rifle_opt_holo")task.wait(.2)B.ask("fit_rifle_mag_drum")task.wait(.2)local r=pr.ammo.rifle report("three parts",B.state().item.fit,"paid",c0-pr.cash,"magazine",B.state().item.mag)
-task.wait(.2)c0=pr.cash B.ask("fit_rifle_muz_none")task.wait(.2)B.ask("fit_rifle_muz_silA")report("off and on again: paid",c0-pr.cash,B.state().item.fit)task.wait(.2)B.ask("fit_ak_muz_silP")report("a part that does not fit",B.state().item.fit)task.wait(.2)B.ask("fit_belt_muz_dtk")report("weapon not owned: paid",c0-pr.cash)
-local function where(name)for q=1,90 do B.frame(1/30)end local cam=camera.CFrame local h=math.tan(math.rad(camera.FieldOfView/2))local x0,x1,y0,y1=9,-9,9,-9
-for i,p in ipairs(B.state().rig.parts)do for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do local q=cam:PointToObjectSpace(p.CFrame*(p.Size/2*Vector3.new(sx,sy,sz)))local x,y=q.X/-q.Z/h/(VIEW.X/VIEW.Y),q.Y/-q.Z/h x0=math.min(x0,x)x1=math.max(x1,x)y0=math.min(y0,y)y1=math.max(y1,y)end end end end
-report(string.format("%s on the screen: x %.0f..%.0f of %d, y %.0f..%.0f of %d",name,(x0+1)/2*VIEW.X,(x1+1)/2*VIEW.X,VIEW.X,(1-y1)/2*VIEW.Y,(1-y0)/2*VIEW.Y,VIEW.Y))end
-for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]frames(2)
-for _,k in ipairs({"pistol","rifle","polar","rocket","grenade"})do B.go(1)B.pick(idx[k])where(vw[1].." "..k)end B.pick(idx.rifle)B.go(2)B.choose("muz","dtk")where(vw[1].." rifle muzzle")B.choose("mag","drum")where(vw[1].." rifle magazine")
-B.go(1)B.pick(idx.rifle)shot(vw[1].."_1list")B.go(2)shot(vw[1].."_2sections")B.choose("muz","pbs")B.choose("muz","dtk")shot(vw[1].."_3muzzle")B.choose("met","gold")shot(vw[1].."_4metal")B.go(1)B.pick(idx.belt)shot(vw[1].."_5buy")end
-B.close()report("closed: menu",street.menu,"camera",camera.CameraType.Name)VIEW=Vector2.new(844,390)player:SetAttribute("InStore",false)ch.HumanoidRootPart.Anchored=false player:SetAttribute("OnFoot",false)frames(3)
-_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
+guard("route",function()
+local spots={{"6 Ave / Rockefeller",-640+4.6,1300,0},{"Broadway / Times Sq",-1380+8,2010,0},{"5 Ave / 42 St ring",170+4.6,3250,math.pi},{"Central Park S",-600,20,math.pi/2},{"3 Ave corner south",1840-4.6,4060,math.pi},{"FDR",2740,2200,math.pi}}
+local turned,passed,all=0,0,0 local clk_ local tracks={}
+for iq,q in ipairs(spots)do if _G.ONLY and _G.ONLY~=iq then continue end
+place({x=R.origin+q[2],y=0,z=q[3],yaw=q[4]})frames(120)local first_ do local r5,no=0,0 for _,a in ipairs(flow.cars)do local d=(a.x-v.x)^2+(a.z-v.z)^2 if d<500^2 then r5+=1 if not a.obj then no+=1 end end end first_=string.format("%d (no body %d)",r5,no)end
+local last,evil={},{}local pops,lost,jumps,spins,shown,near,overlap,worstStill=0,0,0,0,0,0,0,0 local on={}local text={}local still={}local side={}local n=0 local cost,top=0,0
+for i=1,30*55 do
+local c0=os.clock()frames(1,1/30)local c1=os.clock()-c0 G.skew=(G.skew or 0)+1/30-math.max(0,os.clock()-(clk_ or os.clock()))clk_=os.clock()cost+=c1 top=math.max(top,c1)if i%30==0 then task.wait()end
+local cam=camera.CFrame shown=0
+for _,a in ipairs(flow.cars)do
+local L=last[a]
+if a.obj then shown+=1 end
+local d=math.sqrt((a.x-v.x)^2+(a.z-v.z)^2)
+if L then
+if(L.obj~=nil)~=(a.obj~=nil)and i>45 then 
+local x,z=L.x,L.z if a.obj then x,z=a.x,a.z end local dd=math.sqrt((x-v.x)^2+(z-v.z)^2)local p=cam:PointToObjectSpace(Vector3.new(x,3,z))local seen=p.Z<-10 and math.abs(p.X)<-p.Z*1.25
+if seen and dd<400 then local rp=RaycastParams.new()rp.FilterDescendantsInstances={vehicles}local h=workspace:Raycast(cam.Position,Vector3.new(x,4.5,z)-cam.Position,rp)if not h then if a.obj then pops+=1 else lost+=1 end if#text<4 then text[#text+1]=string.format("%s %.0f studs in front t %.0f",a.obj and "CAME"or "WENT",dd,i/30)end end end
+end
+if a.obj and L.obj==a.obj then
+local step=math.sqrt((a.x-L.x)^2+(a.z-L.z)^2)if step>math.max(2.2,math.abs(a.velocity)/30*2.2)then jumps+=1 if#text<6 then text[#text+1]=string.format("JUMP %.1f at v %.0f curve %s left %.0f",step,a.velocity,tostring(a.curve~=nil),a.s or 0)end end
+local dy=math.abs((a.yaw-L.yaw+math.pi)%(2*math.pi)-math.pi)if dy>.13 then spins+=1 if#text<8 then text[#text+1]=string.format("SPIN %.2f v %.0f curve %s",dy,a.velocity,tostring(a.curve~=nil))end end
+if a.curve and not side[a.curve]and a.curve~=nil then side[a.curve]=true if a.way~=0 then turned+=1 else passed+=1 end end
+if L.e~=a.e and a.on==nil then end
+if a.velocity<.5 then still[a]=(still[a]or 0)+1/30 if still[a]>worstStill then worstStill=still[a]end else still[a]=0 end
+end
+end
+if a.obj and a.curve and i%4==0 then local q_=a.node tracks[#tracks+1]=string.format("T%d,%d,%.1f,%.1f,%.2f",q_.id,a.id,a.x-R.origin,a.z,a.yaw)end
+last[a]={x=a.x,z=a.z,yaw=a.yaw,obj=a.obj,e=a.e}
+end
+if i%15==0 then for x,a in ipairs(flow.cars)do if a.obj then for y=x+1,#flow.cars do local b=flow.cars[y]if b.obj then local dx,dz=a.x-b.x,a.z-b.z if dx*dx+dz*dz<30^2 then
+local f,r=dx*math.sin(a.yaw)-dz*math.cos(a.yaw),dx*math.cos(a.yaw)+dz*math.sin(a.yaw)if math.abs(f)<13.2 and math.abs(r)<5.8 and math.abs(math.cos(a.yaw-b.yaw))>.9 or dx*dx+dz*dz<6.6^2 then overlap+=1 if not evil[a]and#text<10 then evil[a]=true text[#text+1]=string.format("TOUCH f %.0f r %.1f v %.0f %.0f curves %s %s pass %s %s left %.0f %.0f sig %s",f,r,a.velocity,b.velocity,tostring(a.curve~=nil),tostring(b.curve~=nil),tostring(a.pass~=nil),tostring(b.pass~=nil),a.e.len,b.e.len,tostring(a.node.signal~=nil))end end end end end end end end
+end
+all+=pops+lost
+do local r5,r8,no=0,0,0 for _,a in ipairs(flow.cars)do local d=(a.x-v.x)^2+(a.z-v.z)^2 if d<500^2 then r5+=1 if not a.obj then no+=1 end end if d<1000^2 then r8+=1 end end
+local pool=0 for _,l in pairs(flow.pool)do pool+=#l end report(string.format("     within 500: %d (no body %d) within 1000: %d, spare bodies %d, at the start %s",r5,no,r8,pool,first_))
+local worst_,wt=nil,8 for a,t_ in pairs(still)do if a.obj and t_>wt then worst_,wt=a,t_ end end
+if worst_ then local a=worst_ local w={}for _,q in ipairs(G.people or{})do local d=math.sqrt((q.X-a.x)^2+(q.Z-a.z)^2)if d<70 then w[#w+1]=string.format("PERSON %.0f %.0f %.0f",q.X-R.origin,q.Y,q.Z)end end for _,b in ipairs(flow.cars)do local d=math.sqrt((b.x-a.x)^2+(b.z-a.z)^2)if b~=a and d<60 then w[#w+1]=string.format("CAR at %.0f %.0f v %.0f",b.x-R.origin,b.z,b.velocity)end end for _,b in ipairs(flow.things or{})do local d=math.sqrt((b.x-a.x)^2+(b.z-a.z)^2)if d<60 then w[#w+1]="THING"end end report("      around it",table.concat(w,"; "))end
+if worst_ then local a=worst_ local b=a.whom report(string.format("     WAITS %.0f s: way %d pass %s why %s follow goal %.1f wreck %s blocked %s node %d %d sig %s at %.0f %.0f left %.0f lane %.1f held %s | for: %s",wt,a.way,tostring(a.pass~=nil),tostring(a.why),a.goal or -1,tostring(a.wreck),tostring(a.blocked and flow.time-a.blocked<1),a.node.id,a.node.x-R.origin,tostring(a.node.signal~=nil),a.x-R.origin,a.z,a.sign>0 and a.e.s0+a.e.len-a.s or a.s-a.e.s0,a.lane,tostring(a.waited),b and string.format("at %.0f %.0f way %d v %.0f curve %s pass %s goal %.1f why %s wreck %s",b.x-R.origin,b.z,b.way,b.velocity,tostring(b.curve~=nil),tostring(b.pass~=nil),b.goal or -1,tostring(b.why),tostring(b.wreck))or "-"))end end
+report(string.format("%-20s bodies %d reach %.2f | came %d went %d in the picture | jumps %d spins %d touching %d | longest wait %.0f s | frame %.2f ms worst %.1f",q[1],shown,flow.reach or 0,pops,lost,jumps,spins,overlap,worstStill,cost/(30*55)*1000,top*1000))for _,t in ipairs(text)do report("    ",t)end
+end
+for i=1,#tracks,12 do print("[PLAY] TRK "..table.concat(tracks," ",i,math.min(#tracks,i+11)))end
+report("turned at junctions",turned,"other curves",passed,"came or went in the picture",all)
+local mn,mx=1e9,0 for _,e in ipairs(chase.net.edges)do local d=(e.count[1]+e.count[-1])/e.len*300 mn=math.min(mn,d)mx=math.max(mx,d)end report(string.format("cars per 300 studs of road: from %.1f to %.1f, cars %d",mn,mx,#flow.cars))
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
