@@ -2580,8 +2580,10 @@ function NY.build(G,R,folder,progress)
     -- Quality/density/leaf changes can invalidate nearly the entire city at once. Keep the
     -- existing model AND its collision batch until its one budgeted retirement/rebuild starts.
     -- Never construct a replacement alongside the old batch: Region's capture inserts immediately.
+    -- Dropped collision entries are no longer in Region; do not retain their
+    -- bucket/object references in every inactive static cell until its next visit.
     local function drop(b,deferred)
-        space.clear(b.batch)
+        space.clear(b.batch) b.batch=nil
         if deferred then b.retired=b.m trash[#trash+1]={b,b.m} else b.m:Destroy() end
         b.m=nil active[b]=nil b.revisionAt=nil
     end

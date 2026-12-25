@@ -431,7 +431,7 @@ function Life.client(c)
         local exitHint=text(view,pad,pad,math.min(math.max(240,math.ceil(160/scale.Scale)),viewW-2*pad-math.max(44,math.ceil(40/scale.Scale))),math.max(36,math.ceil(22/scale.Scale)),"У ВЫХОДА ИЗ ЗДАНИЯ",math.max(16,math.ceil(11/scale.Scale)),0xF4F8FC,nil,Enum.Font.GothamBlack)
         exitHint.Name="MapExitHint" exitHint.ZIndex=9 exitHint.Visible=false
         -- Compact text glyphs keep map markers readable on devices without the same emoji font.
-        local marks={home="Д",dealer="А",arms="О",style="СТ",bank="Б",store="М",shop="Г",fence="СК",race="ГН",radar="Р",drift="ДР",jump="П",fish="РБ",taxi="Т",parcel="ДО",frame="К",patrol="С"}
+        local marks={home="Д",dealer="А",arms="О",style="СТ",bank="Б",store="М",shop="Г",fence="СК",race="ГН",radar="Р",drift="ДР",jump="П",fish="РБ",taxi="Т",parcel="ДО",frame="К",patrol="С",guest="ВГ"}
         local function mark(s) return marks[s.kind] or "●" end
         local function markSize(s) local n=utf8.len(mark(s)) or 1 return math.max(n>1 and 12 or 16,math.ceil((n>1 and 10 or 15)/scale.Scale)) end
         local pinSize=math.max(30,math.ceil(27/scale.Scale))
@@ -500,6 +500,7 @@ function Life.client(c)
             local extra=""
             if s.kind=="home" and s.flat then extra=owned(s.flat.id) and "ВАША. " or s.price>0 and "Цена "..cash(s.price)..". " or "Бесплатно. "
             elseif s.kind=="home" then extra="ДОМОЙ. "
+            elseif s.kind=="guest" then extra="В ГОСТИ. "
             elseif L.saved[s.kind] then extra=starsOf(s).."  " end
             cardInfo.Text=string.format("%s%s  •  %d м",extra,s.desc or "",d)
             cardGo.Text=L.job and L.job.phase=="ride" and s==L.jobNav and "ОТМЕНИТЬ" or L.nav==s and "УБРАТЬ" or "МАРШРУТ"
@@ -694,7 +695,7 @@ function Life.client(c)
             return
         end
         L.nav=s L.manual=s and manual or nil
-        if G.prompts then G.prompts.target(s and s.p,s and rgb(s.kind=="home" and 0xBFE8CC or s.kind=="fence" and 0xFFB4A4 or s.kind=="shop" and 0xB6DFF5 or 0xFFD79A)) end
+        if G.prompts then G.prompts.target(s and s.p,s and rgb((s.kind=="home" or s.kind=="guest") and 0xBFE8CC or s.kind=="fence" and 0xFFB4A4 or s.kind=="shop" and 0xB6DFF5 or 0xFFD79A)) end
         if not s then chip.Visible=false end
     end
     -- The order belongs to the server; navigation and the one already existing pedestrian are presentation only.
@@ -1229,7 +1230,9 @@ function Life.client(c)
             local head=yaw
             if foot then local lk=workspace.CurrentCamera.CFrame.LookVector head=math.atan2(lk.X,-lk.Z) end
             chipText.Text=string.format("%s  %d м    %s %s",d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-head),d*.28,s.icon,s.name)
-            if d<(foot and 9 or 15) and L.manual and s.kind~="patrol" then L.go(nil) end
+            -- Invitations end only at the actual public door / server cancellation. Reaching
+            -- its horizontal marker must not erase the guest route (or the prior route it holds).
+            if d<(foot and 9 or 15) and L.manual and s.kind~="patrol" and s.kind~="guest" then L.go(nil) end
         else chip.Visible=false end
         -- the action at this place
         L.action,L.action2=nil,nil
@@ -3220,9 +3223,21 @@ function Estate.server(c)
     function ops.guestLeave(p) guests.leave(p,true) end
     function ops.guestEndHost(p) guests.endHost(p) end
     local guestBlocked={drive=true,tune=true,back=true,out=true,look=true,mod=true,modlist=true,hop=true,park=true,home=true}
+    -- Consent/exit cannot be silently lost behind an unrelated estate interaction's .4s lock.
+    -- These guest operations are synchronous and independently validated; rate-limit each verb.
+    local guestVerb={guestInvite=true,guestAccept=true,guestDecline=true,guestLeave=true,guestEndHost=true}
+    local guestAt=setmetatable({},{__mode="k"})
     net.OnServerEvent:Connect(function(p,op,a,b,d)
         local fn=type(op)=="string" and ops[op]
         if not fn then return end
+        if guestVerb[op] then
+            local now=os.clock() local seen=guestAt[p]
+            if not seen then seen={} guestAt[p]=seen end
+            if now-(seen[op] or -10)<.25 then return end
+            seen[op]=now
+            local ok,err=pcall(fn,p,a,b,d) if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
+            return
+        end
         if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
         if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
         if busy[p] then return end
@@ -3231,7 +3246,7 @@ function Estate.server(c)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
         task.delay(.4,function() busy[p]=nil end)
     end)
-    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) ready[p]=nil busy[p]=nil end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
     -- ---------- buildings
     -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
     task.spawn(function()
@@ -3375,9 +3390,19 @@ function Estate.client(c)
     end
     local accept=action("GuestAccept","ПРИНЯТЬ",.035,0xD6B05E,0x10141A)
     local decline=action("GuestDecline","ОТКЛОНИТЬ",.515,0x293547,0xF5F7FA)
-    local function hideInvitation() invite=nil cardGui.Enabled=false end
-    function E.guestAcceptTap() if invite then local token=invite.token hideInvitation() net:FireServer("guestAccept",token) end end
-    function E.guestDeclineTap() if invite then local token=invite.token hideInvitation() net:FireServer("guestDecline",token) end end
+    local inviteTapAt=0
+    local function hideInvitation() invite=nil inviteTapAt=0 cardGui.Enabled=false end
+    local function replyInvite(op)
+        local now=os.clock()
+        if invite and now>=inviteTapAt then
+            inviteTapAt=now+.35
+            -- Keep the card until the server confirms the permit/decline/expiry. A delayed or
+            -- throttled reply must not silently remove the player's only consent control.
+            net:FireServer(op,invite.token)
+        end
+    end
+    function E.guestAcceptTap() replyInvite("guestAccept") end
+    function E.guestDeclineTap() replyInvite("guestDecline") end
     accept.Activated:Connect(E.guestAcceptTap) decline.Activated:Connect(E.guestDeclineTap)
     local function guestFlat(id) for _,f in ipairs(R.flats) do if f.id==id and not f.house then return f end end end
     function E.guestCanInvite()
@@ -3403,7 +3428,7 @@ function Estate.client(c)
     end
     local function guestEvent(op,a)
         if op=="guestInvitation" and type(a)=="table" and a.expires>workspace:GetServerTimeNow() then
-            invite=a title.Text="ПРИГЛАШЕНИЕ В ГОСТИ"
+            invite=a inviteTapAt=0 title.Text="ПРИГЛАШЕНИЕ В ГОСТИ"
             body.Text=(a.name or "Игрок").."  •  "..(a.title or "Квартира").."\nПринять = маршрут к двери. Если хозяин уйдёт, визит закончится у входа."
             cardGui.Enabled=true
         elseif op=="guestPermit" and type(a)=="table" then
@@ -3411,7 +3436,7 @@ function Estate.client(c)
             local f=guestFlat(a.home) local L=G.life
             if f and L and not (L.job and L.job.phase=="ride") then
                 previousRoute,previousManual=L.nav,L.manual
-                visitRoute={kind="home",icon="🏠",name="В ГОСТИ: "..f.title,p=f.door.Position}
+                visitRoute={kind="guest",icon="🏠",name="В ГОСТИ: "..f.title,p=f.door.Position}
                 L.go(visitRoute,true)
             end
             guestNotice("ПРИГЛАШЕНИЕ ПРИНЯТО  •  ВОЙДИТЕ ЧЕРЕЗ ДВЕРЬ")
@@ -13894,6 +13919,7 @@ function B.server(ctx)
     local open=Instance.new("RemoteEvent") open.Name="BoutiqueOpen" open.Parent=ctx.store
     B.checkTextures(function() for p,pr in pairs(ctx.profile) do if p.Character then ctx.refresh(p) end end end)
     local asked,last,catalogAt=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+    local Http=game:GetService("HttpService")
     local function allowed(p,site)
         if not ctx.profile[p] or p:GetAttribute("OnFoot")~=true or (p:GetAttribute("Wanted") or 0)>0 or p:GetAttribute("InApartment") or p:GetAttribute("InStore") then return false end
         local c=p.Character local root=c and c:FindFirstChild("HumanoidRootPart") local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -13914,7 +13940,7 @@ function B.server(ctx)
         end end
         return {items=items,title=site.name,shop=site.boutique,cash=pr.cash,temporary=pr.readOnly==true,moreSoon=moreSoon}
     end
-    remote.OnServerInvoke=function(p,op,shop,id)
+    remote.OnServerInvoke=function(p,op,shop,id,token)
         if type(shop)~="string" or #shop>16 or type(op)~="string" then return nil end
         local site=siteFor(shop)
         if not site then return nil end
@@ -13930,16 +13956,22 @@ function B.server(ctx)
         local item=B.byID[id] if not item or item.shop~=shop then return nil end
         if op~="buy" and op~="equip" and op~="remove" then return nil end
         local now=os.clock() if now-(last[p] or -10)<.2 then return "wait" end last[p]=now
-        if pr.readOnly then return "temporary" end
+        if pr.readOnly then asked[p]=nil return "temporary" end
         local s=B.state(pr)
+        if op~="buy" or s.owned[id] then asked[p]=nil end
         if op=="remove" then
             if s.equipped[item.slot]~=id then return "not_worn" end
             s.equipped[item.slot]=nil
-        elseif not B.available(item) then return "unavailable"
+        elseif not B.available(item) then asked[p]=nil return "unavailable"
         elseif not s.owned[id] then
             if op~="buy" then return "not_owned" end
-            if pr.cash<item.price then return "cash" end
-            local a=asked[p] if not a or a.id~=id or now-a.t>9 then asked[p]={id=id,t=now} return "confirm" end
+            if pr.cash<item.price then asked[p]=nil return "cash" end
+            local a=asked[p]
+            -- An old selection must never turn a new visible Buy tap into an unseen charge.
+            -- Only the explicit current second tap can return the exact one-use server challenge.
+            if not a or a.id~=id or now-a.t>9 or type(token)~="string" or #token>64 or token~=a.token then
+                local t=Http:GenerateGUID(false) asked[p]={id=id,t=now,token=t} return "confirm",t
+            end
             asked[p]=nil
             if not ctx.spend(p,item.price,"boutique:"..id) then return "cash" end
             s.owned[id]=true s.equipped[item.slot]=id
@@ -14123,16 +14155,18 @@ function B.client(ctx)
     local player,street=ctx.player,ctx.street
     local net=ctx.store:WaitForChild("BoutiqueNet") local open=ctx.store:WaitForChild("BoutiqueOpen")
     local gui,data,selected,busy,notice=nil,nil,1,false,""
-    local active,orbit,modeToggle
+    local active,orbit,modeToggle,actionTap,confirmation
+    local selectionEpoch=0
+    local function clearConfirmation() confirmation=nil selectionEpoch+=1 end
     local PA={base=0x141519,panel=0x24262A,ink=0xF2EDE4,sub=0xA9A49D,accent=0xDFC59A}
     local function close()
         if gui then gui:Destroy() gui=nil street.menu=false street.clearInput() end
-        local shop=active active=nil orbit=nil modeToggle=nil
+        local shop=active active=nil orbit=nil modeToggle=nil actionTap=nil clearConfirmation()
         if shop then task.spawn(function() pcall(function() net:InvokeServer("close",shop) end) end) end
     end
     local function draw()
         if not gui or not data then return end
-        orbit=nil modeToggle=nil gui:ClearAllChildren()
+        orbit=nil modeToggle=nil actionTap=nil gui:ClearAllChildren()
         local function panel(parent,name,x,y,w,h,color,class)
             local p=Instance.new(class or "Frame") p.Name=name p.BackgroundColor3=rgb(color) p.BorderSizePixel=0
             p.Position=UDim2.fromScale(x,y) p.Size=UDim2.fromScale(w,h) p.Parent=parent return p
@@ -14166,7 +14200,7 @@ function B.client(ctx)
             row.Size=UDim2.new(1,-6,0,44) row.Position=UDim2.fromOffset(0,(k-1)*48)
             row.Text=i.title.."  •  "..(i.active and "Надето" or not i.available and "Недоступно" or i.owned and "В коллекции" or "$"..i.price)
             row.TextColor3=rgb(PA.ink) row.Font=Enum.Font.GothamMedium row.TextSize=portrait and 12 or 14 row.TextWrapped=true row.Parent=list
-            row.Activated:Connect(function() selected=k notice="" draw() end)
+            row.Activated:Connect(function() selected=k clearConfirmation() notice="" draw() end)
         end
         if data.moreSoon then
             local hint=Instance.new("TextLabel") hint.Name="MoreSoon" hint.Position=UDim2.fromOffset(0,#data.items*48)
@@ -14220,7 +14254,8 @@ function B.client(ctx)
             end
         end
         local description=label(frame,item.desc,portrait and .035 or .42,portrait and .78 or .75,portrait and .93 or .545,.06,PA.sub) description.Name="Description"
-        local action=item.active and "Снять" or not item.available and "Недоступно" or item.owned and "Надеть" or "Купить  $"..item.price
+        local pending=confirmation and confirmation.id==item.id and os.clock()<confirmation.untilAt
+        local action=item.active and "Снять" or not item.available and "Недоступно" or item.owned and "Надеть" or (pending and "Подтвердить  $" or "Купить  $")..item.price
         local btn=label(frame,action,.035,.86,.93,.075,PA.accent,nil,true) btn.Name="Action"
         if not item.available and not item.active then btn.Active=false btn.Selectable=false btn.AutoButtonColor=false btn.TextColor3=rgb(PA.sub) end
         -- Every lower edge is anchored to the real safe-area frame, not an assumed display height.
@@ -14238,18 +14273,31 @@ function B.client(ctx)
         -- AbsoluteSize may settle after the first frame; recalculating only on a real size change.
         local resize=view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if view.Parent then rotate(0) end end)
         view.Destroying:Connect(function() resize:Disconnect() end)
-        btn.Activated:Connect(function()
+        actionTap=function()
             if busy or not gui or not item.available and not item.active then return end
+            local current,epoch=gui,selectionEpoch
+            local token=confirmation and confirmation.id==item.id and os.clock()<confirmation.untilAt and confirmation.token or nil
             busy=true
-            local ok,response=pcall(function() return net:InvokeServer(item.active and "remove" or item.owned and "equip" or "buy",data.shop,item.id) end)
+            local ok,response,challenge=pcall(function() return net:InvokeServer(item.active and "remove" or item.owned and "equip" or "buy",data.shop,item.id,token) end)
             busy=false
-            if not gui then return end
-            if ok and type(response)=="table" then data=response notice="Коллекция обновлена"
-            else
-                notice=({confirm="Нажмите ещё раз для подтверждения",cash="Недостаточно средств",unavailable="Модель недоступна",temporary="Сохранение недоступно",wait="Подождите секунду"})[tostring(response)] or "Операция недоступна"
+            if gui~=current then return end
+            -- Catalogue updates are authoritative even if the player browsed another item while
+            -- waiting. Only an unchanged selection may show the reply or arm its confirmation.
+            if ok and type(response)=="table" then
+                data=response
+                if epoch==selectionEpoch then confirmation=nil notice="Коллекция обновлена" end
+            elseif epoch==selectionEpoch then
+                if ok and response=="confirm" and type(challenge)=="string" and #challenge<=64 then
+                    confirmation={id=item.id,token=challenge,untilAt=os.clock()+9}
+                    notice="Нажмите ещё раз для подтверждения"
+                else
+                    if response~="wait" then confirmation=nil end
+                    notice=({cash="Недостаточно средств",unavailable="Модель недоступна",temporary="Сохранение недоступно",wait="Подождите секунду"})[tostring(response)] or "Операция недоступна"
+                end
             end
             draw()
-        end)
+        end
+        btn.Activated:Connect(actionTap)
         local status=label(frame,notice,.035,.94,.93,.048,PA.accent) status.Name="Status"
         status.Position=UDim2.new(.035,0,1,-20) status.Size=UDim2.new(.93,0,0,19)
     end
@@ -14269,7 +14317,7 @@ function B.client(ctx)
         if not ok or type(response)~="table" or street.menu then return end
         active=shop if not inShop() then active=nil return end
         street.hidePicker() street.menu=true street.clearInput()
-        data=response selected=1 notice=""
+        data=response selected=1 clearConfirmation() notice=""
         gui=Instance.new("ScreenGui") gui.Name="NYDBoutique" gui.DisplayOrder=121 gui.ResetOnSpawn=false gui.Parent=player:WaitForChild("PlayerGui")
         draw()
         local original=gui
@@ -14278,6 +14326,7 @@ function B.client(ctx)
             while gui==original do
                 task.wait(.25)
                 if not inShop() then close() break end
+                if confirmation and os.clock()>=confirmation.untilAt then confirmation=nil notice="" draw() end
                 if size~=ctx.camera().ViewportSize then size=ctx.camera().ViewportSize draw() end
             end
         end)
@@ -14293,9 +14342,9 @@ function B.client(ctx)
         end
         visibility.stop()
     end)
-    ctx.G.boutique={close=close,visibility=visibility,orbit=function(delta) if orbit then orbit(delta) end end,previewMode=function() if modeToggle then modeToggle() end end,select=function(id)
+    ctx.G.boutique={close=close,visibility=visibility,orbit=function(delta) if orbit then orbit(delta) end end,previewMode=function() if modeToggle then modeToggle() end end,act=function() if actionTap then actionTap() end end,select=function(id)
         -- Local catalogue navigation only; no ownership, price or server state is changed.
-        if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k notice="" draw() return true end end end
+        if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k clearConfirmation() notice="" draw() return true end end end
         return false
     end}
 end
@@ -20749,9 +20798,19 @@ local function prop(model,kind)
     p.Parent=model
     return p
 end
-function Peds.pose(model,action)
+function Peds.pose(model,action,rate)
     local a=actors[model]
-    if not a or a.down or action==a.current then return end
+    if not a or a.down then return end
+    local speed=rate or rates[action] or 1
+    if action==a.current then
+        -- A wet-weather walker keeps the same existing animation track. Rate changes
+        -- are quantized, and the original authored rate is restored exactly on clear weather.
+        local track=a.tracks[action]
+        if track and a.rate~=speed and (not rate or math.abs((a.rate or speed)-speed)&gt;.025) then
+            track:AdjustSpeed(speed) a.rate=speed
+        end
+        return
+    end
     if a.current and a.tracks[a.current] then a.tracks[a.current]:Stop(.16) end
     a.current=action
     for _,joint in ipairs(a.arms) do
@@ -20773,7 +20832,7 @@ function Peds.pose(model,action)
         if not ok then return end
         track.Looped=true a.tracks[action]=track
     end
-    a.tracks[action]:Play(.18,1,rates[action] or 1)
+    a.rate=speed a.tracks[action]:Play(.18,1,speed)
 end
 function Peds.actor(parent,id,cf,action)
     local shelf=bank()
@@ -20862,6 +20921,20 @@ local doors={}
 function Peds.door(id,t)
     return (doors[id] or 0)&gt;t
 end
+local function sidewalkStyle(i)
+    local k=i%23
+    local action=k==0 and "run" or k%8==1 and "phone" or k==3 and "paper" or k==4 and "idle" or k%6==5 and "stroll" or "walk"
+    local speed=action=="run" and 10 or (action=="idle" or action=="paper") and 0 or 4+(i%9)*.25
+    return action,speed
+end
+-- Some ordinary walkers quicken their pace in rain. Track IDs keep the response
+-- individual and stable; don't make crowds uniformly run or change any other activity.
+local function wetStride(t,mood)
+    if mood&lt;=0 or t.phase or t.seat or t.chat or t.shop then return end
+    local k=t.id%5 if k&gt;1 then return end
+    local action=sidewalkStyle(t.id)
+    if action=="walk" or action=="stroll" then return 1+mood*(k==0 and .62 or .34),action end
+end
 -- Explicit paths keep gait independent of frame rate. A valid crossing
 -- starts only in the pedestrian phase and clears the lane before red.
 function Peds.route(track,time,signalClock)
@@ -20891,9 +20964,7 @@ function Peds.route(track,time,signalClock)
         local way=math.floor(phase/24)%2==0 and 1 or -1
         return track.cf*C(0,0,(.5-u)*way*(track.len or 66))*A(0,way==1 and 0 or yaw,0),u&gt;0 and u&lt;1 and "walk" or "idle"
     end
-    local k=i%23
-    local action=k==0 and "run" or k%8==1 and "phone" or k==3 and "paper" or k==4 and "idle" or k%6==5 and "stroll" or "walk"
-    local speed=action=="run" and 10 or (action=="idle" or action=="paper") and 0 or 4+(i%9)*.25
+    local action,speed=sidewalkStyle(i)
     local u=(time*speed/track.len+i*.618)%2
     return track.cf*C(0,0,(math.abs(1-u)-.5)*track.len)*A(0,u&gt;1 and yaw or 0,0),action
 end
@@ -21089,6 +21160,7 @@ function Peds.crowd(G,R,parent)
     end
     local near={}
     local live,clock,refresh={},0,0
+    local rainMood=0
     driverAlert=function(center) if G.trafficAlert then G.trafficAlert(center) end end
     -- A taxi uses a walker already in the quality-tier budget. No new rig, clone, or geometry.
     -- Only the player's confirmed job may retain ONE boarded actor; ambient taxis use the old pool path.
@@ -21196,7 +21268,8 @@ function Peds.crowd(G,R,parent)
     local bubble,bubbleAt
     local WORDS={crash={"Все целы?","Надо позвонить в службу спасения","Вот это удар…","Осторожнее!"},
         near={"Осторожнее, здесь люди!","Эй, это тротуар!","Потише, пожалуйста!"},
-        foot={"Добрый день!","Хорошего дня!","Отличная погода, правда?","Здравствуйте!"}}
+        foot={"Добрый день!","Хорошего дня!","Отличная погода, правда?","Здравствуйте!"},
+        footRain={"Вот это дождь!","Скорее под крышу…","Осторожнее, лужи!","Берегите себя!"}}
     local lastWord
     local function speak(model,kind)
         local head=model:FindFirstChild("Head")
@@ -21208,7 +21281,8 @@ function Peds.crowd(G,R,parent)
             l.Font=Enum.Font.GothamMedium l.TextSize=14 l.Name="Text" l.Parent=bubble
             local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,9) r.Parent=l
         end
-        local list=WORDS[kind] local k=math.random(#list) if list[k]==lastWord then k=k%#list+1 end lastWord=list[k]
+        local wet=kind=="foot" and (G.light and G.light.rain or 0)&gt;.18
+        local list=WORDS[wet and "footRain" or kind] local k=math.random(#list) if list[k]==lastWord then k=k%#list+1 end lastWord=list[k]
         bubble["Text"].Text=lastWord bubble.Size=UDim2.fromOffset(28+utf8.len(lastWord)*8,28) bubble.Adornee=head bubble.Enabled=true bubble.Parent=parent
         local mine=bubbleAt
         task.delay(3,function() if bubbleAt==mine then bubble.Enabled=false bubble.Adornee=nil end end)
@@ -21216,6 +21290,10 @@ function Peds.crowd(G,R,parent)
     local scene=workspace:FindFirstChild("ApexWorld")
     return function(v,dt,driving)
         clock+=dt
+        local drizzle=G.light and G.light.rain or 0
+        local target=math.clamp((drizzle-.20)/.65,0,1)
+        rainMood+=(target-rainMood)*math.min(1,dt*1.6)
+        if rainMood&lt;.001 then rainMood=0 end
         local q=G.quality or 2
         local fast=driving and math.clamp((math.abs(v.speed)-110)/120,0,1) or 0
         local budget=math.floor(({5,11,21,32})[q]*math.clamp(tonumber(G.pedestrians) or 1,0,1)*(1-.45*fast)+.5)
@@ -21257,7 +21335,7 @@ function Peds.crowd(G,R,parent)
         for key,event in pairs(panic) do
             if workspace:GetServerTimeNow()&gt;event.untilTime then panic[key]=nil end
         end
-        local new=0
+        local new=0 local joinedTrack
         table.clear(people) people.watching=0
         if retained and retained.exitAt then
             local ticket=retained local m=ticket.model
@@ -21287,7 +21365,7 @@ function Peds.crowd(G,R,parent)
                         local speed=kind=="run" and 10 or 4+t.id%9*.25
                         shift=clock-trackPhase(t,t.cf:PointToObjectSpace(cf.Position).Z,positive,speed)
                     end
-                    if shift then t.shift=shift t.model=m retained=nil ticket.model=nil ticket.valid=false ticket.joined=true end
+                    if shift then t.shift=shift t.model=m joinedTrack=t retained=nil ticket.model=nil ticket.valid=false ticket.joined=true end
                 end
             end
             if retained==ticket then
@@ -21351,6 +21429,15 @@ function Peds.crowd(G,R,parent)
                     model:PivotTo(cf*C(0,model:GetAttribute("Lift"),0))
                     continue
                 end
+            end
+            -- Integrate the extra wet stride into the existing sidewalk phase, never
+            -- multiply absolute time (which would jump positions on a weather change).
+            -- Boarding/exit handoff, stationary/other activities, panic and onlookers keep
+            -- their original paths and timing. A newly pooled walker starts naturally.
+            local pace,paceAction
+            if rainMood&gt;0 and t.model and t~=joinedTrack and not t.watch and not t.flee then
+                local factor,style=wetStride(t,rainMood)
+                if factor then t.shift=(t.shift or 0)-dt*(factor-1) pace=rates[style]*factor paceAction=style end
             end
             -- a walker who stopped to look goes on from where he stood
             local cf,action,hidden,entering=Peds.route(t,clock-(t.shift or 0),signalClock)
@@ -21454,7 +21541,7 @@ function Peds.crowd(G,R,parent)
                             actor.look=(actor.look or 0)+(yaw-(actor.look or 0))*math.min(1,dt*6)
                             if yaw~=0 or math.abs(actor.look)&gt;.002 then actor.neck.C0=actor.neutral*A(0,actor.look,0) end
                         end
-                        Peds.pose(t.model,action)
+                        Peds.pose(t.model,action,not t.flee and not t.watch and action==paceAction and pace or nil)
                         t.model:PivotTo(cf*C(0,t.model:GetAttribute("Lift"),0))
                     end
                 end
@@ -24385,8 +24472,10 @@ function NY.build(G,R,folder,progress)
     -- Quality/density/leaf changes can invalidate nearly the entire city at once. Keep the
     -- existing model AND its collision batch until its one budgeted retirement/rebuild starts.
     -- Never construct a replacement alongside the old batch: Region's capture inserts immediately.
+    -- Dropped collision entries are no longer in Region; do not retain their
+    -- bucket/object references in every inactive static cell until its next visit.
     local function drop(b,deferred)
-        space.clear(b.batch)
+        space.clear(b.batch) b.batch=nil
         if deferred then b.retired=b.m trash[#trash+1]={b,b.m} else b.m:Destroy() end
         b.m=nil active[b]=nil b.revisionAt=nil
     end
@@ -32832,6 +32921,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

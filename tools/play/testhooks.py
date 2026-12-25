@@ -157,11 +157,20 @@ def instrument(module, source, requested):
     def enabled(part):
         return requested is None or part in requested
     if module == 'Peds' and enabled('pedsindex64'):
-        return peds(source)
+        source = peds(source)
+    if module == 'Peds' and enabled('pedweather64'):
+        weather = 'local rainMood=0' in source
+        state = 'live,clock,spare,retained,actors,rainMood,tracks' if weather else 'live,clock,spare,retained,actors'
+        greet = '    G._pedWeatherGreet=function(m) bubbleAt=nil speak(m,"foot") return bubble and bubble["Text"].Text,bubble end\n' if weather else ''
+        source = replace_once(source, '    return function(v,dt,driving)\n        clock+=dt', '    G._pedWeatherState=function() return '+state+' end\n'+greet+'    return function(v,dt,driving)\n        clock+=dt')
     if module == 'Geometry' and enabled('wheelperf64'):
         return wheel(source)
     if module == 'Traffic' and enabled('trafficprofile64'):
         return traffic_profile(source)
+    if module == 'Midtown' and enabled('streamrelease64'):
+        fixed = 'space.clear(b.batch) b.batch=nil' in source
+        source = replace_once(source, '    return function(x,z,initial,ax,az)\n        local q=G.quality or 3',
+            '    G._streamReleaseState=function() return cells,active,queue,revisions,job,trash,' + str(fixed).lower() + ' end\n    return function(x,z,initial,ax,az)\n        local q=G.quality or 3')
     if module == 'Midtown' and enabled('streamindex64'):
         source = stream_index(source)
     if module == 'Midtown' and enabled('streamtransition64') and 'local queue,trash,revisions=' in source:

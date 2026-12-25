@@ -2468,6 +2468,153 @@ do
     for i=1,math.min(#bad,25) do report("  ",bad[i]) end
     flow.enabled=true
   end) end
+  guard("pedweather64",function()
+    -- Actual pooled R15 actors, actual weather, exact same approved sidewalk routes.
+    -- Inclusive crowd CPU excludes the assertions; generated motion only, not device pixels/FPS.
+    local oldQ,oldDensity,oldAuto,oldFilter,oldFx,oldEnabled=G.quality,G.pedestrians,G.automatic,light.filter,G.effects,flow.enabled
+    G.automatic=false G.pedestrians=1 G.effects=true flow.enabled=false
+    local bank=REAL:GetService("ReplicatedStorage"):WaitForChild("MidtownPeople",60)
+    local t0=os.clock() repeat task.wait(.25) until #bank:GetChildren()>=10 or os.clock()-t0>45
+    assert(#bank:GetChildren()>=10,"actual R15 stock absent")
+    local get=assert(G._pedWeatherState,"actual crowd state hook missing")
+    local greet=assert(G._pedWeatherGreet,"actual greeting hook missing")
+    local P=module("Peds") local dt=1/30
+    local dryWords={ ["Добрый день!"]=true,["Хорошего дня!"]=true,["Отличная погода, правда?"]=true,["Здравствуйте!"]=true }
+    local wetWords={ ["Вот это дождь!"]=true,["Скорее под крышу…"]=true,["Осторожнее, лужи!"]=true,["Берегите себя!"]=true }
+    local function style(t)
+      local k=t.id%23
+      local a=k==0 and "run" or k%8==1 and "phone" or k==3 and "paper" or k==4 and "idle" or k%6==5 and "stroll" or "walk"
+      local speed=a=="run" and 10 or (a=="idle" or a=="paper") and 0 or 4+t.id%9*.25
+      return a,speed
+    end
+    local function ordinary(t) return not t.phase and not t.shop and not t.seat and not t.chat end
+    local function eligible(t)
+      local a=style(t)
+      return ordinary(t) and t.id%5<=1 and (a=="walk" or a=="stroll")
+    end
+    local function weather(rain)
+      light.filter={hour=13,rain=rain} applyDay(true) assert(math.abs(light.rain-rain)<.005,"actual weather not applied")
+    end
+    local function warm(p,n)
+      for i=1,n do crowds(p,dt,false) if i%10==0 then task.wait() end end
+    end
+    local function pick(p)
+      local live,_,_,_,actors=get()
+      for t in pairs(live) do if eligible(t) and t.model and actors[t.model] and not actors[t.model].down and not t.taxi and not t.watch and not t.flee then return t end end
+    end
+    local function sample(p,q,n,label)
+      local values={} local cpu,peak,minN,maxN,maxStep,checks,specialChecks,rateChecks=0,0,1e9,0,0,0,0,0
+      local prev={}
+      for i=1,n do
+        local live=get() table.clear(prev)
+        for t in pairs(live) do if t.model and not t.taxi and not t.watch and not t.flee then
+          prev[t]={m=t.model,p=t.model:GetPivot().Position,shift=t.shift or 0}
+        end end
+        local at=os.clock() crowds(p,dt,false) local ms=(os.clock()-at)*1000 cpu+=ms peak=math.max(peak,ms)
+        local live,clock,spare,retained,actors,mood=get() local active=0
+        for t in pairs(live) do if t.model then
+          active+=1 local old=prev[t] local a=actors[t.model]
+          if old and old.m==t.model and a and not a.down and not t.taxi and not t.watch and not t.flee then
+            if ordinary(t) then
+              local action,speed=style(t)
+              local factor=eligible(t) and 1+mood*(t.id%5==0 and .62 or .34) or 1
+              local deltaShift=old.shift-(t.shift or 0)
+              assert(math.abs(deltaShift-dt*(factor-1))<.0002,"wet phase not integrated continuously / unaffected track changed")
+              local pos=t.model:GetPivot().Position local step=(pos-old.p).Magnitude maxStep=math.max(maxStep,step)
+              assert(step<=speed*factor*dt+.045,"same sidewalk actor jumped on weather update")
+              local cf,base=P.route(t,clock-(t.shift or 0),os.clock()+(G.skew or 0))
+              assert((pos-(cf.Position+Vector3.new(0,t.model:GetAttribute("Lift"),0))).Magnitude<.045 and base==action,"actual ordinary route deviated")
+              assert(P.clear(cf.Position,.6),"weather walker left real clear pavement")
+              if eligible(t) then
+                local s=values[t.id] or {distance=0,frames=0,expected=0}; values[t.id]=s s.distance+=step s.expected+=speed*factor*dt s.frames+=1 checks+=1
+                local rate=(action=="walk" and .36 or .3)*factor
+                if a.tracks[action] then
+                  assert(a.rate and math.abs(a.rate-rate)<=.026 and math.abs(a.tracks[action].Speed-a.rate)<.005,"actual existing animation track rate mismatches wet gait")
+                  if mood==0 then assert(a.rate==(action=="walk" and .36 or .3),"dry animation rate not exactly restored") end rateChecks+=1
+                end
+              else assert(math.abs(deltaShift)<.0002,"non-hurrying ordinary route phase changed") specialChecks+=1 end
+            else
+              -- Existing public route semantics untouched; no wet stride shift on crossings,
+              -- shops, benches, chat, taxi or other spatial roles.
+              assert(math.abs((t.shift or 0)-old.shift)<.0002,"weather changed special activity phase") specialChecks+=1
+            end
+          end
+        end end
+        minN=math.min(minN,active) maxN=math.max(maxN,active)
+        assert(active+(retained and 1 or 0)<=({5,11,21,32})[q],"weather exceeded existing crowd budget")
+        if i%10==0 then task.wait() end
+      end
+      local total,expected,k=0,0,0 for _,s in pairs(values) do if s.frames>n*.65 then total+=s.distance/(s.frames*dt) expected+=s.expected/(s.frames*dt) k+=1 end end
+      assert(k>0 and checks>0,"no actual stable eligible walkers in weather sample")
+      assert(math.abs(total-expected)/math.max(1,expected)<.025,"actual pace doesn't match integrated sidewalk distance")
+      report("PEDWEATHER64",label,"Q",q,"tracks",k,"actual/expected pace",total/k,expected/k,"checks ordinary/other/rate",checks,specialChecks,rateChecks,"max same actor step",maxStep,"active min/max",minN,maxN,"crowd CPU mean/peak ms",cpu/n,peak)
+      return {mean=total/k,cpu=cpu/n,checks=checks,rateChecks=rateChecks,special=specialChecks,values=values}
+    end
+    local function measured(sample,id)
+      local v=assert(sample.values[id],"stable chosen actual track missing from samples")
+      assert(v.frames>100,"stable chosen actual track insufficient frames") return v.distance/(v.frames*dt)
+    end
+    local eligibleTotal,rateTotal,otherTotal=0,0,0
+    for _,q in ipairs({1,2,3,4}) do
+      G.quality=q flow.quality=q weather(0)
+      local p={x=R.origin-640+13,z=1450,yaw=0,speed=0,serial=0}
+      warm(p,210) local t=pick(p)
+      if not t then
+        -- Choose the centre of an actual already validated ordinary sidewalk track, not a made-up actor/path.
+        local _,_,_,_,_,_,tracks=get()
+        for _,candidate in ipairs(tracks) do if eligible(candidate) then local at=candidate.cf.Position p={x=at.X,z=at.Z,yaw=0,speed=0,serial=0}; warm(p,35) t=pick(p) if t then break end end end
+      end
+      assert(t and t.model,"no actual eligible actor for quality "..q)
+      local original=t.model local initial=get()
+      local a=sample(p,q,180,"dry") assert(t.model==original,"dry fixture lost stable actor")
+      local dw,db=greet(original) assert(dryWords[dw] and db,"actual dry greeting not normal")
+      weather(.9) sample(p,q,90,"rain transition")
+      local b=sample(p,q,180,"rain settled") assert(t.model==original,"weather changed existing actor identity")
+      local drySpeed,wetSpeed=measured(a,t.id),measured(b,t.id)
+      assert(wetSpeed>drySpeed*1.25,"same actual rain walker didn't visibly hurry")
+      local ww,wb=greet(original) assert(wetWords[ww] and wb==db,"rain greeting wrong or allocated another bubble")
+      if q==4 then
+        -- Actual nearby already pooled walker reserved by an ordinary ambient taxi in rain.
+        local foot=original:GetPivot().Position-Vector3.new(0,original:GetAttribute("Lift"),0)
+        local ticket=assert(G.taxiReserve(foot,foot+Vector3.new(0,0,.5),Vector3.zero,0,false),"actual wet taxi reserve failed")
+        assert(ticket.track==t and t.model==original,"wet taxi didn't reserve the same actor")
+        local sh=t.shift or 0 local from=ticket.from.Position
+        for _=1,10 do crowds(p,dt,false) end
+        assert(math.abs((t.shift or 0)-sh-10*dt)<.001 and t.model==original and (original:GetPivot().Position-Vector3.new(0,original:GetAttribute("Lift"),0)-from).Magnitude<.05,"wet pace changed actual waiting taxi timing or position")
+        G.taxiCancel(ticket) local before=original:GetPivot().Position crowds(p,dt,false)
+        assert(not t.taxi and t.model==original and (original:GetPivot().Position-before).Magnitude<.4,"wet taxi cancel/resume jumped or lost actor")
+        report("PEDWEATHER64 wet taxi","same actual actor reserved and canceled, phase paused exactly")
+      end
+      weather(0) sample(p,q,210,"clear transition")
+      local _,_,_,_,_,mood=get() assert(mood==0,"rain smoothing never restored dry")
+      local c=sample(p,q,180,"dry restored")
+      local clearSpeed=measured(c,t.id)
+      assert(math.abs(clearSpeed-drySpeed)<.06,"clear weather didn't restore exact dry walking pace on same actor")
+      assert(t.model==original,"clear weather replaced stable actor")
+      local cw,cb=greet(original) assert(dryWords[cw] and cb==db,"clear weather greeting not restored")
+      eligibleTotal+=a.checks+b.checks+c.checks rateTotal+=a.rateChecks+b.rateChecks+c.rateChecks otherTotal+=a.special+b.special+c.special
+      report("PEDWEATHER64 A/B",q,"same track",t.id,"dry/rain/clear speed",drySpeed,wetSpeed,clearSpeed,"CPU dry/rain/clear",a.cpu,b.cpu,c.cpu,"delta ms",b.cpu-a.cpu)
+    end
+    -- Second exact baseline location, same Q4 stationary crowd: no source-rank/budget changes.
+    local broad={x=R.origin-1380+22,z=2000,yaw=0,speed=0,serial=0}
+    weather(0) warm(broad,210) local broadTrack=assert(pick(broad),"actual Broadway weather walker missing") local broadActor=broadTrack.model
+    local ba=sample(broad,4,180,"Broadway dry") weather(.9) warm(broad,90) local bb=sample(broad,4,180,"Broadway rain")
+    assert(broadTrack.model==broadActor and measured(bb,broadTrack.id)>measured(ba,broadTrack.id)*1.25,"Broadway same actor did not react")
+    report("PEDWEATHER64 Broadway A/B",measured(ba,broadTrack.id),measured(bb,broadTrack.id),"CPU dry/rain",ba.cpu,bb.cpu,"delta ms",bb.cpu-ba.cpu)
+    -- No wet-rate carryover when a normal real actor is reused by an existing panic role.
+    weather(.9) local p={x=R.origin-640+13,z=1450,yaw=0,speed=0,serial=0}; warm(p,90)
+    local t=assert(pick(p),"actual panic actor missing") local m=t.model
+    P.panic("wet-weather-test",m:GetPivot().Position+Vector3.new(2,0,0),workspace:GetServerTimeNow()+3)
+    crowds(p,dt,false) assert(t.flee,"actual panic not started") local s=t.shift or 0
+    for _=1,20 do crowds(p,dt,false) end
+    local _,_,_,_,actors=get() local a=actors[m]
+    assert(t.model==m and t.flee and math.abs((t.shift or 0)-s)<.0002 and a and (a.current=="duck" or a.current=="run") and (a.current~="run" or not a.tracks.run or a.rate==.78),"rain overrode actual panic phase/action/rate")
+    P.panic("wet-weather-test",m:GetPivot().Position,workspace:GetServerTimeNow()-1)
+    assert(eligibleTotal>100 and otherTotal>10,"actual crowd sample insufficient")
+    local _,_,spare=get() assert(#spare<=10,"weather increased existing spare pool")
+    light.filter=oldFilter applyDay(true) G.quality,G.pedestrians,G.automatic,G.effects,flow.enabled=oldQ,oldDensity,oldAuto,oldFx,oldEnabled flow.quality=oldQ
+    report("PEDWEATHER64 PASS",eligibleTotal,"exact actual ordinary pace/phase checks",rateTotal,"existing animation checks",otherTotal,"unchanged routes; Q1-4 dry/rain/clear, actor identity, actual weather greeting, taxi/panic, unchanged pool")
+  end)
   guard("pedsindex64",function()
     local oldQuality,oldAuto,oldPed,oldEnabled=G.quality,G.automatic,G.pedestrians,flow.enabled
     G.automatic=false G.pedestrians=1 flow.enabled=false
@@ -2941,6 +3088,78 @@ do
     G.quality,G.automatic,flow.enabled,G.density,G.range=oldQ,oldAuto,oldEnabled,oldDensity,oldRange flow.quality=oldQ show(nx,nz,true)
     assert(removed>100 and raised>20,"insufficient actual retire/rebuild collision proof")
     report("STREAMTRANSITION64 PASS",removed,"single-cell retirements",raised,"exact old/new disjoint batch replacements, 2 locations both tiers, rapid Q/range flip, fresh moving fairness, density, moving age, initial relocation, deferred trash rapid reentry; actual generated geometry and inclusive CPU, not visual pixels/phone FPS")
+  end)
+  guard("streamrelease64",function()
+    -- Actual city cells and collision batches, no synthetic world. Count strong references
+    -- still owned by inactive static cells, rather than claiming GC/phone memory savings.
+    assert(G._streamReleaseState,"test-only real streaming state unavailable")
+    local oldQ,oldDensity,oldRange,oldAuto,oldMute=G.quality,G.density,G.range,G.automatic,G.muted
+    G.automatic=false G.muted=true G.density=3 G.range=3
+    local stats=REAL:GetService("Stats") local before=0 local checks=0 local maxInactive,maxRecords,maxRefs=0,0,0
+    local function audit(label)
+      local cells,active,queue,revisions,job,trash,fixed=G._streamReleaseState()
+      -- Synchronous initial scan (finish any pending coroutine first) must leave no
+      -- partially captured inactive build. A deferred retired model may still have
+      -- queued destruction, but its collision owner must already have been dropped.
+      assert(not job and #queue==0 and #revisions==0,"unexpected partial streaming state")
+      local ac,acRefs,stale,staleRefs,records,activeRecords=0,0,0,0,{},{}
+      for _,b in ipairs(cells) do
+        assert((active[b]==true)==(b.m~=nil),"active cell index/model parity")
+        if b.m then
+          ac+=1 assert(b.m.Parent==ny and b.batch,"active model lost collision owner")
+          for _,entry in ipairs(b.batch) do
+            assert(entry[1][entry[2]]==true,"active collision entry removed")
+            activeRecords[entry[2]]=true acRefs+=1 checks+=1
+          end
+        elseif b.batch then
+          stale+=1
+          for _,entry in ipairs(b.batch) do
+            assert(entry[1][entry[2]]==nil,"inactive ghost collision still registered")
+            records[entry[2]]=true staleRefs+=1 checks+=1
+          end
+        end
+      end
+      local total,activeUnique=0,0
+      for object in pairs(records) do assert(not activeRecords[object],"inactive record also active") total+=1 end
+      for _ in pairs(activeRecords) do activeUnique+=1 end
+      if fixed then assert(stale==0 and staleRefs==0,"inactive cell still retaining dropped collision records") end
+      maxInactive=math.max(maxInactive,stale) maxRecords=math.max(maxRecords,total) maxRefs=math.max(maxRefs,staleRefs)
+      local ok,mem=pcall(function()return stats:GetTotalMemoryUsageMb()end)
+      report("STREAMRELEASE64",label,"cells",#cells,"active",ac,"active records",activeUnique,"active refs",acRefs,"inactive retained batches",stale,"records",total,"refs",staleRefs,"trash",#trash,"heap KiB",gcinfo(),"engine MB",ok and string.format("%.2f",mem) or "n/a","fixed",fixed)
+      return ac,acRefs,activeUnique
+    end
+    show(R.origin-640,1300,true) audit("start")
+    local spots={{"sixth",-640,1300},{"broadway",-1380,2010},{"waterfront",2740,2200},{"park",170,20},{"downtown",-600,4250},{"east",1840,4060}}
+    for _,q in ipairs({1,4}) do
+      G.quality=q
+      for _,site in ipairs(spots) do
+        local x,z=R.origin+site[2],site[3]
+        local at=os.clock() show(x,z,true) local ms=(os.clock()-at)*1000
+        local count,refs,unique=audit("q"..q.." "..site[1]) assert(count>0 and refs>0 and unique>0,"actual city batch not exercised")
+        report("STREAMRELEASE64 scan",q,site[1],string.format("%.4f ms",ms))
+        task.wait(.05)
+      end
+    end
+    -- Also exercise ordinary deferred unload, not just teleport/initial synchronous
+    -- updates. A rapid return uses the same existing tombstone/reentry machinery.
+    G.quality=1 local x,z=R.origin-640,1300
+    show(x,z,true) audit("return sixth")
+    show(R.origin+2740,2200,false) local _,_,q,r,job,trash=G._streamReleaseState() assert(not job and #q+#r>0 and #trash>0,"ordinary unload fixture")
+    -- Inspect immediately while the old model can still exist in trash: collision
+    -- must already be absent, and release is independent of model destruction.
+    local cells,active,_,_,_,pending,fixed=G._streamReleaseState() local n=0
+    for _,record in ipairs(pending) do local b,m=record[1],record[2]
+      if b.retired==m then n+=1 assert(not b.m and not active[b],"deferred old model active")
+        if fixed then assert(not b.batch,"retired visible model retained cleared collision owner") elseif b.batch then for _,entry in ipairs(b.batch) do assert(not entry[1][entry[2]],"deferred ghost collision") end end
+      end
+    end
+    assert(n>0,"ordinary deferred unload was not exercised")
+    show(x,z,true) audit("rapid return")
+    local _,_,_,_,_,_,fixed=G._streamReleaseState()
+    if fixed then assert(maxInactive==0 and maxRefs==0 and maxRecords==0,"stale collision owner retention")
+    else assert(maxInactive>0 and maxRefs>0 and maxRecords>0,"baseline retention not reproduced") end
+    G.quality=oldQ G.density=oldDensity G.range=oldRange G.automatic=oldAuto G.muted=oldMute
+    report("STREAMRELEASE64 PASS","fixed",fixed,"max inactive batches",maxInactive,"max retained collision records",maxRecords,"max retained bucket/object references",maxRefs,"active/cleared entry checks",checks,"ordinary deferred unload",n)
   end)
   guard("streamindex64",function()
     local oldQ,oldR,oldD,oldA,oldFx,oldMuted,oldFilter=G.quality,G.range,G.density,G.automatic,G.effects,G.muted,light.filter
@@ -3676,13 +3895,42 @@ do
     event(fake,"guestInvite",me.UserId) frames(3)
     local n=G.estate.guestNodes() assert(n.gui.Enabled and n.accept.Size.Y.Offset>=44 and n.decline.Size.Y.Offset>=44,"actual incoming consent controls missing")
     for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}) do VIEW=vp frames(3) assert(n.gui.Enabled and n.card.Size.X.Scale<=1 and n.card.Size.Y.Offset<vp.Y,"incoming consent offscreen") end
-    local here=me.Character.HumanoidRootPart.Position G.estate.guestAcceptTap() task.wait(.5) frames(4)
+    local here=me.Character.HumanoidRootPart.Position
+    -- An unrelated ordinary estate request holds the original .4s shared lock. Before the
+    -- independent consent path, this swallowed the very next accept and hid the only card.
+    for _,fn in ipairs(handlers.EstateNet or {}) do fn(me,"home") end -- on-foot request is a no-op, but sets real server busy
+    G.estate.guestAcceptTap()
+    assert(n.gui.Enabled,"consent disappeared before actual server acknowledgement")
+    task.wait(.5) frames(4)
     assert(not n.gui.Enabled and G.estate.guestPermit() and G.estate.guestPermit().home=="loft" and not me:GetAttribute("GuestVisit") and not me:GetAttribute("InApartment"),"actual consent auto entered or failed")
     assert((me.Character.HumanoidRootPart.Position-here).Magnitude<5 and G.life.nav and G.life.nav.p==f.data.door.Position,"consent did not route to fixed door")
+    local visitRoute=G.life.nav
+    -- Arriving at the horizontal route marker isn't consent to enter; tick the actual HUD
+    -- at the real public door before pressing its physical prompt. The old home-kind route
+    -- vanished here, so its prior navigation could never be restored by guestActive.
+    me.Character:PivotTo(doorstep) me.Character.HumanoidRootPart.AssemblyLinearVelocity=Vector3.zero
+    assert(not garage,"actual public door route fixture still in garage UI")
+    task.wait(.15) G.life.tick(.1) task.wait(.15) G.life.tick(.1)
+    assert(G.life.nav==visitRoute and G.estate.guestPermit() and not me:GetAttribute("GuestVisit"),"guest route auto-cleared before physical door entry")
+    assert(visitRoute.kind=="guest","guest route misclassified as home")
+    G.life.open() frames(3)
+    local map=assert(pg:FindFirstChild("NYDLife"):FindFirstChild("MapPlaceCard",true),"actual guest route map details missing") local labelled=false
+    for _,q in ipairs(map:GetDescendants()) do if q:IsA("TextLabel") and q.Text:find("В ГОСТИ",1,true) and not q.Text:find("ДОМОЙ",1,true) then labelled=true end end
+    assert(labelled,"actual guest map details mislabeled") G.life.close()
     out(me) task.wait(.6) frames(4) assert(me:GetAttribute("GuestVisit")=="loft" and not G.estate.guestPermit(),"actual client guest mode missing")
+    assert(G.life.nav==oldNav and G.life.manual,"actual previous manual route lost on physical guest entry")
+    -- A harmless other guest verb still must not prevent a deliberate leave request.
+    for _,fn in ipairs(handlers.EstateNet or {}) do fn(me,"guestEndHost") end
     G.estate.guestLeave() task.wait(.6) frames(4)
     assert(not me:GetAttribute("GuestVisit") and not me:GetAttribute("InApartment") and (me.Character.HumanoidRootPart.Position-(f.data.door*CFrame.new(0,3.6,-7)).Position).Magnitude<5,"voluntary client leave failed")
     assert(pr.cash==before and pr.life.home==hostLife and fp.cash==guestCash,"reverse visit touched wallet/home")
+    -- Independently choose another route after accepting a new visit: user choice wins.
+    task.wait(10.1) streetAt(me,doorstep) frames(4) event(fake,"guestInvite",me.UserId) frames(3)
+    assert(n.gui.Enabled,"second actual consent unavailable") G.estate.guestAcceptTap() task.wait(.5) frames(3)
+    assert(G.estate.guestPermit() and G.life.nav and G.life.nav.kind=="guest","second actual guest route missing")
+    local newer={kind="story",icon="◆",name="OWN CHOICE",p=Vector3.new(12,0,34)} G.life.go(newer,true)
+    G.estate.guestLeave() task.wait(.5) frames(3)
+    assert(not G.estate.guestPermit() and not me:GetAttribute("GuestVisit") and G.life.nav==newer and G.life.manual,"guest cancellation overwrote newer manual route")
     -- Injected clock for the same production state controller: no 35s/5min wait or live players.
     local now=0 local hs={UserId=11,Parent=true,Character={}} local a={UserId=12,Parent=true,Character={}} local b={UserId=13,Parent=true,Character={}} local c_={UserId=14,Parent=true,Character={}}
     local hosts={[hs]="loft"} local messages={} local moves,entered=0,0 local token=0 local visits={}
@@ -3707,7 +3955,7 @@ do
     pr.cash=oldCash pr.owned.loft=oldLoft pr.life.home=oldHome pr.life.guestGuardMarker=marker if career then career.finds,career.been=oldFinds,oldBeen end H.economy.add(me,0,"guest-test-restore") pr.rev=oldRev H.dirty[me]=oldDirty
     for _,k in ipairs(attrs) do me:SetAttribute(k,savedAttrs[k]) end me.Character:PivotTo(savedCF) me.Character.HumanoidRootPart.Anchored=savedAnchor G.limbo=savedLimbo
     G.life.go(savedNav,savedManual) VIEW=Vector2.new(844,390) frames(4)
-    report("GUESTS64 PASS: two stand-in actual R15, owner+consent+public door, guest garage/Shop blocked, host leave+voluntary exit, no Home/Owned/wallet mutation, three phone layouts, expiry/rate/cap/respawn")
+    report("GUESTS64 PASS: two stand-in actual R15, owner+consent+public door, guest garage/Shop blocked, host leave+voluntary exit, no Home/Owned/wallet mutation, three phone layouts, independent consent/exit under remote busy, guest route persists at public door and restores prior/manual choice, expiry/rate/cap/respawn")
   end)
   guard("facadefinish",function()
     local NY=module("Midtown") local B=module("Boutique")
@@ -3986,6 +4234,73 @@ do
     if pendingClothes then pending(R.boutiques[1],"relic","relic_jacket")
     else report("boutiquepending","clothes already approved; time store checked independently") end
   end)
+  guard("boutiqueconfirm64",function()
+    local B=module("Boutique") local gp=assert(G.boutique) local pr=assert(H.profile[me])
+    local site=R.boutiques[1] local ch=onFoot((site.frame*CFrame.new(0,3.8,23)).Position) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0)
+    local f=assert(invokes.BoutiqueNet) local folder=assert(workspace:FindFirstChild("NYDBoutiques")) local prompt=assert(folder:FindFirstChild("Boutique_relic"):FindFirstChild("BoutiqueCounter",true))
+    local A,BID="relic_knit","relic_jacket" local w=B.state(pr) w.owned[A]=nil w.owned[BID]=nil w.equipped.shirt=nil
+    pr.cash=100000 local cash=pr.cash local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+    local career=pr.life and pr.life.career local oldFinds,oldBeen
+    if career then oldFinds,oldBeen=career.finds,career.been local finds,been={},{} for _,q in ipairs(module("Career").places) do finds[q[1]]=1 been[q[1]]=1 end career.finds,career.been=finds,been end
+    local t=os.clock() repeat local cat=f(me,"catalog","relic") if type(cat)=="table" and #cat.items==5 then break end task.wait(.35) until os.clock()-t>20
+    prompts[prompt](me) task.wait(.5) frames(4) assert(pg:FindFirstChild("NYDBoutique"),"real boutique UI not opened")
+    assert(gp.select(A),"actual garment A unavailable")
+    local first,old=f(me,"buy","relic",A) assert(first=="confirm","first actual confirmation missing") task.wait(.25)
+    assert(gp.select(BID) and gp.select(A),"actual catalogue A/B/A selection failed")
+    -- This exact old bug charged A on the next visible Buy without a current confirmation.
+    local res,fresh=f(me,"buy","relic",A)
+    assert(res=="confirm" and pr.cash==cash and not B.state(pr).owned[A],"A→B→A ordinary Buy used unseen old confirmation and charged")
+    assert(type(old)=="string" and type(fresh)=="string" and old~=fresh,"fresh explicit server challenge missing") task.wait(.25)
+    local forged,nextToken=f(me,"buy","relic",A,old) assert(forged=="confirm" and nextToken~=fresh and pr.cash==cash,"stale explicit challenge charged") task.wait(.25)
+    -- Expiry must be server enforced, not merely a local button label.
+    task.wait(9.15) local expired,renew=f(me,"buy","relic",A,nextToken)
+    assert(expired=="confirm" and renew~=nextToken and pr.cash==cash,"expired challenge charged") task.wait(.25)
+    assert(gp.select(A) and gp.act,"actual purchase button callback unavailable")
+    local function action() local ui=assert(pg:FindFirstChild("NYDBoutique")) return assert(ui:FindFirstChild("Boutique"):FindFirstChild("Action")) end
+    local function ordinary() return action().Text:find("Купить",1,true)~=nil end
+    assert(ordinary(),"ordinary action should start unconfirmed")
+    -- Delay only delivery of the genuine server reply. The actual validated request still
+    -- executes in production server code; the player changes A→B→A before its response arrives.
+    local original=invokes.BoutiqueNet local late=false
+    invokes.BoutiqueNet=function(p,op,shop,id,token)
+      local a,b=original(p,op,shop,id,token)
+      if p==me and op=="buy" and id==A and not late then late=true task.wait(.6) end
+      return a,b
+    end
+    task.spawn(gp.act) task.wait(.1) assert(late,"actual delayed response fixture did not execute")
+    assert(gp.select(BID) and gp.select(A),"selection while awaiting confirmation failed") task.wait(.65) frames(3)
+    invokes.BoutiqueNet=original
+    assert(ordinary() and pr.cash==cash and not B.state(pr).owned[A],"late confirmation armed a different selection epoch")
+    gp.act() task.wait(.3) frames(3)
+    assert(action().Text:find("Подтвердить",1,true) and pr.cash==cash,"first visible Buy charged or failed explicit confirm label")
+    gp.act() task.wait(.35) frames(3)
+    local paid=cash-B.byID[A].price
+    assert(pr.cash==paid and B.state(pr).owned[A] and B.state(pr).equipped.shirt==A,"fresh explicit second tap failed actual purchase")
+    local repeatBuy=f(me,"buy","relic",A,renew) assert(type(repeatBuy)=="table" and pr.cash==paid,"duplicate/replayed buy debited wallet") task.wait(.25)
+    assert(gp.select(BID),"actual second garment unavailable") gp.act() task.wait(.3) frames(3)
+    assert(action().Text:find("Подтвердить",1,true),"read-only transition confirmation setup failed")
+    pr.readOnly=true gp.act() task.wait(.3) frames(3) pr.readOnly=nil
+    assert(pr.cash==paid and not B.state(pr).owned[BID] and ordinary(),"read-only explicit confirmation debited or retained stale challenge")
+    local askRO,tokenRO=f(me,"buy","relic",BID) assert(askRO=="confirm" and tokenRO,"read-only replay setup") task.wait(.25)
+    pr.readOnly=true assert(f(me,"buy","relic",BID,tokenRO)=="temporary","read-only replay accepted") pr.readOnly=nil task.wait(.25)
+    local retry,tokenRetry=f(me,"buy","relic",BID,tokenRO)
+    assert(retry=="confirm" and tokenRetry~=tokenRO and pr.cash==paid,"read-only transition failed to invalidate server challenge")
+    task.wait(.25) local low=B.byID[BID].price-1 pr.cash=low
+    assert(f(me,"buy","relic",BID,tokenRetry)=="cash" and pr.cash==low and not B.state(pr).owned[BID],"insufficient funds explicit challenge charged")
+    pr.cash=paid task.wait(.25)
+    local income,tokenIncome=f(me,"buy","relic",BID,tokenRetry)
+    assert(income=="confirm" and tokenIncome~=tokenRetry and pr.cash==paid,"income recovered into stale confirmation charge")
+    -- Server approval is the actual catalogue availability predicate; temporarily withhold this
+    -- real texture in the fixture, then restore it. A failed challenge must not survive readiness.
+    local serverB=assert(H.boutique,"actual server Boutique unavailable") local prior=serverB.APPROVED[BID]
+    task.wait(.25) serverB.APPROVED[BID]=false local withheld=f(me,"buy","relic",BID,tokenIncome) serverB.APPROVED[BID]=prior
+    assert(withheld=="unavailable" and pr.cash==paid,"unavailable source explicit challenge charged") task.wait(.25)
+    local recovered,tokenRecovered=f(me,"buy","relic",BID,tokenIncome)
+    assert(recovered=="confirm" and tokenRecovered~=tokenIncome and pr.cash==paid and not B.state(pr).owned[BID],"source recovered into stale confirmation charge")
+    pr.daily=oldDaily if career then career.finds,career.been=oldFinds,oldBeen end
+    gp.close() assert(not street.menu,"boutique input not restored") player:SetAttribute("OnFoot",false) frames(3)
+    report("BOUTIQUECONFIRM64 PASS actual A/B/A, old/expired/replayed challenge, delayed genuine server result, explicit second visible button, exact single purchase, read-only, insufficient funds/source recovery replay")
+  end)
   guard("boutiqueclothes",function()
     local B=module("Boutique")
     local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
@@ -4035,20 +4350,20 @@ do
     pr.readOnly=true assert(f(me,"buy","relic","relic_jacket")=="temporary" and pr.cash==amount,"read-only wallet purchase") pr.readOnly=nil task.wait(.25)
     assert(f(me,"equip","relic","relic_jacket",{owned=true,price=0})=="not_owned","client-supplied ownership accepted")
     task.wait(.25)
-    assert(f(me,"buy","relic","relic_jacket")=="confirm","missing confirmation") task.wait(.35)
+    local ask1,token1=f(me,"buy","relic","relic_jacket") assert(ask1=="confirm" and type(token1)=="string","missing confirmation") task.wait(.35)
     assert(type(f(me,"catalog","relic"))=="table","reopen catalog") assert(f(me,"catalog","relic")==nil,"catalogue rate limit")
-    assert(f(me,"buy","relic","relic_jacket")=="confirm" and pr.cash==amount,"stale confirmation after reopen") task.wait(.25)
+    local ask2,token2=f(me,"buy","relic","relic_jacket",token1) assert(ask2=="confirm" and token2~=token1 and pr.cash==amount,"stale confirmation after reopen") task.wait(.25)
     assert(f(me,"close","relic")==true,"close confirmation reset")
-    assert(f(me,"buy","relic","relic_jacket")=="confirm" and pr.cash==amount,"stale confirmation after close") task.wait(.25)
-    local bought=f(me,"buy","relic","relic_jacket") assert(type(bought)=="table" and pr.cash==amount-B.byID.relic_jacket.price,"wrong charge") task.wait(.25)
+    local ask3,token3=f(me,"buy","relic","relic_jacket",token2) assert(ask3=="confirm" and token3~=token2 and pr.cash==amount,"stale confirmation after close") task.wait(.25)
+    local bought=f(me,"buy","relic","relic_jacket",token3) assert(type(bought)=="table" and pr.cash==amount-B.byID.relic_jacket.price,"wrong charge") task.wait(.25)
     local shirt=ch:FindFirstChildOfClass("Shirt") assert(shirt and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_jacket,"real shirt not applied")
     assert(type(f(me,"buy","relic","relic_jacket"))=="table" and pr.cash==amount-B.byID.relic_jacket.price,"duplicate charge") task.wait(.25)
     assert(type(f(me,"remove","relic","relic_jacket"))=="table" and B.state(pr).equipped.shirt==nil,"remove failed") task.wait(.25)
     assert(type(f(me,"equip","relic","relic_jacket"))=="table" and B.state(pr).equipped.shirt=="relic_jacket","re-equip failed")
     task.wait(.25)
     local pantsPrice=pr.cash
-    assert(f(me,"buy","relic","relic_jeans")=="confirm","pants confirmation") task.wait(.25)
-    assert(type(f(me,"buy","relic","relic_jeans"))=="table" and pr.cash==pantsPrice-B.byID.relic_jeans.price,"pants charge")
+    local askP,tokenP=f(me,"buy","relic","relic_jeans") assert(askP=="confirm" and type(tokenP)=="string","pants confirmation") task.wait(.25)
+    assert(type(f(me,"buy","relic","relic_jeans",tokenP))=="table" and pr.cash==pantsPrice-B.byID.relic_jeans.price,"pants charge")
     local pants=ch:FindFirstChildOfClass("Pants")
     assert(pants and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_jeans,"real pants not applied")
     -- Purchase and actually equip all three remaining designs; stable IDs preserve owned item swaps.
@@ -4056,8 +4371,8 @@ do
       task.wait(.25)
       local item=B.byID[id] local balance=pr.cash
       B.state(pr).owned[id]=nil
-      assert(f(me,"buy","relic",id)=="confirm","missing confirmation "..id) task.wait(.25)
-      assert(type(f(me,"buy","relic",id))=="table" and pr.cash==balance-item.price,"wrong charge "..id)
+      local ask,token=f(me,"buy","relic",id) assert(ask=="confirm" and type(token)=="string","missing confirmation "..id) task.wait(.25)
+      assert(type(f(me,"buy","relic",id,token))=="table" and pr.cash==balance-item.price,"wrong charge "..id)
       local cls=item.slot=="shirt" and "Shirt" or "Pants"
       local worn=ch:FindFirstChildOfClass(cls)
       assert(worn and worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"actual garment not applied "..id)
@@ -4169,8 +4484,8 @@ do
       local initialCash=pr.cash
       assert(f(me,"equip","time",id,{owned=true})=="not_owned","client-supplied watch ownership accepted") task.wait(.25)
       pr.readOnly=true assert(f(me,"buy","time",id)=="temporary" and pr.cash==initialCash,"temporary wallet purchased watch") pr.readOnly=nil task.wait(.25)
-      assert(f(me,"buy","time",id)=="confirm","watch confirmation failed "..id) task.wait(.25)
-      local r=f(me,"buy","time",id)
+      local ask,token=f(me,"buy","time",id) assert(ask=="confirm" and type(token)=="string","watch confirmation failed "..id) task.wait(.25)
+      local r=f(me,"buy","time",id,token)
       assert(type(r)=="table" and pr.cash==initialCash-B.byID[id].price and player:GetAttribute("BoutiqueWatch")==id,"watch purchase failed "..id)
       local wrist=ch:FindFirstChild("NYDWristwatch") assert(wrist and wrist:FindFirstChildWhichIsA("MeshPart",true),"watch not worn")
       local meshN=0 for _,p in ipairs(wrist:GetDescendants()) do if p:IsA("MeshPart") then

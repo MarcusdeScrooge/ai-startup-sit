@@ -330,7 +330,7 @@ function Life.client(c)
         local exitHint=text(view,pad,pad,math.min(math.max(240,math.ceil(160/scale.Scale)),viewW-2*pad-math.max(44,math.ceil(40/scale.Scale))),math.max(36,math.ceil(22/scale.Scale)),"У ВЫХОДА ИЗ ЗДАНИЯ",math.max(16,math.ceil(11/scale.Scale)),0xF4F8FC,nil,Enum.Font.GothamBlack)
         exitHint.Name="MapExitHint" exitHint.ZIndex=9 exitHint.Visible=false
         -- Compact text glyphs keep map markers readable on devices without the same emoji font.
-        local marks={home="Д",dealer="А",arms="О",style="СТ",bank="Б",store="М",shop="Г",fence="СК",race="ГН",radar="Р",drift="ДР",jump="П",fish="РБ",taxi="Т",parcel="ДО",frame="К",patrol="С"}
+        local marks={home="Д",dealer="А",arms="О",style="СТ",bank="Б",store="М",shop="Г",fence="СК",race="ГН",radar="Р",drift="ДР",jump="П",fish="РБ",taxi="Т",parcel="ДО",frame="К",patrol="С",guest="ВГ"}
         local function mark(s) return marks[s.kind] or "●" end
         local function markSize(s) local n=utf8.len(mark(s)) or 1 return math.max(n>1 and 12 or 16,math.ceil((n>1 and 10 or 15)/scale.Scale)) end
         local pinSize=math.max(30,math.ceil(27/scale.Scale))
@@ -399,6 +399,7 @@ function Life.client(c)
             local extra=""
             if s.kind=="home" and s.flat then extra=owned(s.flat.id) and "ВАША. " or s.price>0 and "Цена "..cash(s.price)..". " or "Бесплатно. "
             elseif s.kind=="home" then extra="ДОМОЙ. "
+            elseif s.kind=="guest" then extra="В ГОСТИ. "
             elseif L.saved[s.kind] then extra=starsOf(s).."  " end
             cardInfo.Text=string.format("%s%s  •  %d м",extra,s.desc or "",d)
             cardGo.Text=L.job and L.job.phase=="ride" and s==L.jobNav and "ОТМЕНИТЬ" or L.nav==s and "УБРАТЬ" or "МАРШРУТ"
@@ -593,7 +594,7 @@ function Life.client(c)
             return
         end
         L.nav=s L.manual=s and manual or nil
-        if G.prompts then G.prompts.target(s and s.p,s and rgb(s.kind=="home" and 0xBFE8CC or s.kind=="fence" and 0xFFB4A4 or s.kind=="shop" and 0xB6DFF5 or 0xFFD79A)) end
+        if G.prompts then G.prompts.target(s and s.p,s and rgb((s.kind=="home" or s.kind=="guest") and 0xBFE8CC or s.kind=="fence" and 0xFFB4A4 or s.kind=="shop" and 0xB6DFF5 or 0xFFD79A)) end
         if not s then chip.Visible=false end
     end
     -- The order belongs to the server; navigation and the one already existing pedestrian are presentation only.
@@ -1128,7 +1129,9 @@ function Life.client(c)
             local head=yaw
             if foot then local lk=workspace.CurrentCamera.CFrame.LookVector head=math.atan2(lk.X,-lk.Z) end
             chipText.Text=string.format("%s  %d м    %s %s",d<26 and "●" or arrow(math.atan2(tx-x,-(tz-z))-head),d*.28,s.icon,s.name)
-            if d<(foot and 9 or 15) and L.manual and s.kind~="patrol" then L.go(nil) end
+            -- Invitations end only at the actual public door / server cancellation. Reaching
+            -- its horizontal marker must not erase the guest route (or the prior route it holds).
+            if d<(foot and 9 or 15) and L.manual and s.kind~="patrol" and s.kind~="guest" then L.go(nil) end
         else chip.Visible=false end
         -- the action at this place
         L.action,L.action2=nil,nil

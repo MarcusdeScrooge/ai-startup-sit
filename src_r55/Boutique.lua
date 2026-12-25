@@ -434,6 +434,7 @@ function B.server(ctx)
     local open=Instance.new("RemoteEvent") open.Name="BoutiqueOpen" open.Parent=ctx.store
     B.checkTextures(function() for p,pr in pairs(ctx.profile) do if p.Character then ctx.refresh(p) end end end)
     local asked,last,catalogAt=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+    local Http=game:GetService("HttpService")
     local function allowed(p,site)
         if not ctx.profile[p] or p:GetAttribute("OnFoot")~=true or (p:GetAttribute("Wanted") or 0)>0 or p:GetAttribute("InApartment") or p:GetAttribute("InStore") then return false end
         local c=p.Character local root=c and c:FindFirstChild("HumanoidRootPart") local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -454,7 +455,7 @@ function B.server(ctx)
         end end
         return {items=items,title=site.name,shop=site.boutique,cash=pr.cash,temporary=pr.readOnly==true,moreSoon=moreSoon}
     end
-    remote.OnServerInvoke=function(p,op,shop,id)
+    remote.OnServerInvoke=function(p,op,shop,id,token)
         if type(shop)~="string" or #shop>16 or type(op)~="string" then return nil end
         local site=siteFor(shop)
         if not site then return nil end
@@ -470,16 +471,22 @@ function B.server(ctx)
         local item=B.byID[id] if not item or item.shop~=shop then return nil end
         if op~="buy" and op~="equip" and op~="remove" then return nil end
         local now=os.clock() if now-(last[p] or -10)<.2 then return "wait" end last[p]=now
-        if pr.readOnly then return "temporary" end
+        if pr.readOnly then asked[p]=nil return "temporary" end
         local s=B.state(pr)
+        if op~="buy" or s.owned[id] then asked[p]=nil end
         if op=="remove" then
             if s.equipped[item.slot]~=id then return "not_worn" end
             s.equipped[item.slot]=nil
-        elseif not B.available(item) then return "unavailable"
+        elseif not B.available(item) then asked[p]=nil return "unavailable"
         elseif not s.owned[id] then
             if op~="buy" then return "not_owned" end
-            if pr.cash<item.price then return "cash" end
-            local a=asked[p] if not a or a.id~=id or now-a.t>9 then asked[p]={id=id,t=now} return "confirm" end
+            if pr.cash<item.price then asked[p]=nil return "cash" end
+            local a=asked[p]
+            -- An old selection must never turn a new visible Buy tap into an unseen charge.
+            -- Only the explicit current second tap can return the exact one-use server challenge.
+            if not a or a.id~=id or now-a.t>9 or type(token)~="string" or #token>64 or token~=a.token then
+                local t=Http:GenerateGUID(false) asked[p]={id=id,t=now,token=t} return "confirm",t
+            end
             asked[p]=nil
             if not ctx.spend(p,item.price,"boutique:"..id) then return "cash" end
             s.owned[id]=true s.equipped[item.slot]=id
@@ -663,16 +670,18 @@ function B.client(ctx)
     local player,street=ctx.player,ctx.street
     local net=ctx.store:WaitForChild("BoutiqueNet") local open=ctx.store:WaitForChild("BoutiqueOpen")
     local gui,data,selected,busy,notice=nil,nil,1,false,""
-    local active,orbit,modeToggle
+    local active,orbit,modeToggle,actionTap,confirmation
+    local selectionEpoch=0
+    local function clearConfirmation() confirmation=nil selectionEpoch+=1 end
     local PA={base=0x141519,panel=0x24262A,ink=0xF2EDE4,sub=0xA9A49D,accent=0xDFC59A}
     local function close()
         if gui then gui:Destroy() gui=nil street.menu=false street.clearInput() end
-        local shop=active active=nil orbit=nil modeToggle=nil
+        local shop=active active=nil orbit=nil modeToggle=nil actionTap=nil clearConfirmation()
         if shop then task.spawn(function() pcall(function() net:InvokeServer("close",shop) end) end) end
     end
     local function draw()
         if not gui or not data then return end
-        orbit=nil modeToggle=nil gui:ClearAllChildren()
+        orbit=nil modeToggle=nil actionTap=nil gui:ClearAllChildren()
         local function panel(parent,name,x,y,w,h,color,class)
             local p=Instance.new(class or "Frame") p.Name=name p.BackgroundColor3=rgb(color) p.BorderSizePixel=0
             p.Position=UDim2.fromScale(x,y) p.Size=UDim2.fromScale(w,h) p.Parent=parent return p
@@ -706,7 +715,7 @@ function B.client(ctx)
             row.Size=UDim2.new(1,-6,0,44) row.Position=UDim2.fromOffset(0,(k-1)*48)
             row.Text=i.title.."  •  "..(i.active and "Надето" or not i.available and "Недоступно" or i.owned and "В коллекции" or "$"..i.price)
             row.TextColor3=rgb(PA.ink) row.Font=Enum.Font.GothamMedium row.TextSize=portrait and 12 or 14 row.TextWrapped=true row.Parent=list
-            row.Activated:Connect(function() selected=k notice="" draw() end)
+            row.Activated:Connect(function() selected=k clearConfirmation() notice="" draw() end)
         end
         if data.moreSoon then
             local hint=Instance.new("TextLabel") hint.Name="MoreSoon" hint.Position=UDim2.fromOffset(0,#data.items*48)
@@ -760,7 +769,8 @@ function B.client(ctx)
             end
         end
         local description=label(frame,item.desc,portrait and .035 or .42,portrait and .78 or .75,portrait and .93 or .545,.06,PA.sub) description.Name="Description"
-        local action=item.active and "Снять" or not item.available and "Недоступно" or item.owned and "Надеть" or "Купить  $"..item.price
+        local pending=confirmation and confirmation.id==item.id and os.clock()<confirmation.untilAt
+        local action=item.active and "Снять" or not item.available and "Недоступно" or item.owned and "Надеть" or (pending and "Подтвердить  $" or "Купить  $")..item.price
         local btn=label(frame,action,.035,.86,.93,.075,PA.accent,nil,true) btn.Name="Action"
         if not item.available and not item.active then btn.Active=false btn.Selectable=false btn.AutoButtonColor=false btn.TextColor3=rgb(PA.sub) end
         -- Every lower edge is anchored to the real safe-area frame, not an assumed display height.
@@ -778,18 +788,31 @@ function B.client(ctx)
         -- AbsoluteSize may settle after the first frame; recalculating only on a real size change.
         local resize=view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if view.Parent then rotate(0) end end)
         view.Destroying:Connect(function() resize:Disconnect() end)
-        btn.Activated:Connect(function()
+        actionTap=function()
             if busy or not gui or not item.available and not item.active then return end
+            local current,epoch=gui,selectionEpoch
+            local token=confirmation and confirmation.id==item.id and os.clock()<confirmation.untilAt and confirmation.token or nil
             busy=true
-            local ok,response=pcall(function() return net:InvokeServer(item.active and "remove" or item.owned and "equip" or "buy",data.shop,item.id) end)
+            local ok,response,challenge=pcall(function() return net:InvokeServer(item.active and "remove" or item.owned and "equip" or "buy",data.shop,item.id,token) end)
             busy=false
-            if not gui then return end
-            if ok and type(response)=="table" then data=response notice="Коллекция обновлена"
-            else
-                notice=({confirm="Нажмите ещё раз для подтверждения",cash="Недостаточно средств",unavailable="Модель недоступна",temporary="Сохранение недоступно",wait="Подождите секунду"})[tostring(response)] or "Операция недоступна"
+            if gui~=current then return end
+            -- Catalogue updates are authoritative even if the player browsed another item while
+            -- waiting. Only an unchanged selection may show the reply or arm its confirmation.
+            if ok and type(response)=="table" then
+                data=response
+                if epoch==selectionEpoch then confirmation=nil notice="Коллекция обновлена" end
+            elseif epoch==selectionEpoch then
+                if ok and response=="confirm" and type(challenge)=="string" and #challenge<=64 then
+                    confirmation={id=item.id,token=challenge,untilAt=os.clock()+9}
+                    notice="Нажмите ещё раз для подтверждения"
+                else
+                    if response~="wait" then confirmation=nil end
+                    notice=({cash="Недостаточно средств",unavailable="Модель недоступна",temporary="Сохранение недоступно",wait="Подождите секунду"})[tostring(response)] or "Операция недоступна"
+                end
             end
             draw()
-        end)
+        end
+        btn.Activated:Connect(actionTap)
         local status=label(frame,notice,.035,.94,.93,.048,PA.accent) status.Name="Status"
         status.Position=UDim2.new(.035,0,1,-20) status.Size=UDim2.new(.93,0,0,19)
     end
@@ -809,7 +832,7 @@ function B.client(ctx)
         if not ok or type(response)~="table" or street.menu then return end
         active=shop if not inShop() then active=nil return end
         street.hidePicker() street.menu=true street.clearInput()
-        data=response selected=1 notice=""
+        data=response selected=1 clearConfirmation() notice=""
         gui=Instance.new("ScreenGui") gui.Name="NYDBoutique" gui.DisplayOrder=121 gui.ResetOnSpawn=false gui.Parent=player:WaitForChild("PlayerGui")
         draw()
         local original=gui
@@ -818,6 +841,7 @@ function B.client(ctx)
             while gui==original do
                 task.wait(.25)
                 if not inShop() then close() break end
+                if confirmation and os.clock()>=confirmation.untilAt then confirmation=nil notice="" draw() end
                 if size~=ctx.camera().ViewportSize then size=ctx.camera().ViewportSize draw() end
             end
         end)
@@ -833,9 +857,9 @@ function B.client(ctx)
         end
         visibility.stop()
     end)
-    ctx.G.boutique={close=close,visibility=visibility,orbit=function(delta) if orbit then orbit(delta) end end,previewMode=function() if modeToggle then modeToggle() end end,select=function(id)
+    ctx.G.boutique={close=close,visibility=visibility,orbit=function(delta) if orbit then orbit(delta) end end,previewMode=function() if modeToggle then modeToggle() end end,act=function() if actionTap then actionTap() end end,select=function(id)
         -- Local catalogue navigation only; no ownership, price or server state is changed.
-        if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k notice="" draw() return true end end end
+        if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k clearConfirmation() notice="" draw() return true end end end
         return false
     end}
 end

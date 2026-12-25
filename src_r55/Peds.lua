@@ -97,9 +97,19 @@ local function prop(model,kind)
     p.Parent=model
     return p
 end
-function Peds.pose(model,action)
+function Peds.pose(model,action,rate)
     local a=actors[model]
-    if not a or a.down or action==a.current then return end
+    if not a or a.down then return end
+    local speed=rate or rates[action] or 1
+    if action==a.current then
+        -- A wet-weather walker keeps the same existing animation track. Rate changes
+        -- are quantized, and the original authored rate is restored exactly on clear weather.
+        local track=a.tracks[action]
+        if track and a.rate~=speed and (not rate or math.abs((a.rate or speed)-speed)>.025) then
+            track:AdjustSpeed(speed) a.rate=speed
+        end
+        return
+    end
     if a.current and a.tracks[a.current] then a.tracks[a.current]:Stop(.16) end
     a.current=action
     for _,joint in ipairs(a.arms) do
@@ -121,7 +131,7 @@ function Peds.pose(model,action)
         if not ok then return end
         track.Looped=true a.tracks[action]=track
     end
-    a.tracks[action]:Play(.18,1,rates[action] or 1)
+    a.rate=speed a.tracks[action]:Play(.18,1,speed)
 end
 function Peds.actor(parent,id,cf,action)
     local shelf=bank()
@@ -210,6 +220,20 @@ local doors={}
 function Peds.door(id,t)
     return (doors[id] or 0)>t
 end
+local function sidewalkStyle(i)
+    local k=i%23
+    local action=k==0 and "run" or k%8==1 and "phone" or k==3 and "paper" or k==4 and "idle" or k%6==5 and "stroll" or "walk"
+    local speed=action=="run" and 10 or (action=="idle" or action=="paper") and 0 or 4+(i%9)*.25
+    return action,speed
+end
+-- Some ordinary walkers quicken their pace in rain. Track IDs keep the response
+-- individual and stable; don't make crowds uniformly run or change any other activity.
+local function wetStride(t,mood)
+    if mood<=0 or t.phase or t.seat or t.chat or t.shop then return end
+    local k=t.id%5 if k>1 then return end
+    local action=sidewalkStyle(t.id)
+    if action=="walk" or action=="stroll" then return 1+mood*(k==0 and .62 or .34),action end
+end
 -- Explicit paths keep gait independent of frame rate. A valid crossing
 -- starts only in the pedestrian phase and clears the lane before red.
 function Peds.route(track,time,signalClock)
@@ -239,9 +263,7 @@ function Peds.route(track,time,signalClock)
         local way=math.floor(phase/24)%2==0 and 1 or -1
         return track.cf*C(0,0,(.5-u)*way*(track.len or 66))*A(0,way==1 and 0 or yaw,0),u>0 and u<1 and "walk" or "idle"
     end
-    local k=i%23
-    local action=k==0 and "run" or k%8==1 and "phone" or k==3 and "paper" or k==4 and "idle" or k%6==5 and "stroll" or "walk"
-    local speed=action=="run" and 10 or (action=="idle" or action=="paper") and 0 or 4+(i%9)*.25
+    local action,speed=sidewalkStyle(i)
     local u=(time*speed/track.len+i*.618)%2
     return track.cf*C(0,0,(math.abs(1-u)-.5)*track.len)*A(0,u>1 and yaw or 0,0),action
 end
@@ -437,6 +459,7 @@ function Peds.crowd(G,R,parent)
     end
     local near={}
     local live,clock,refresh={},0,0
+    local rainMood=0
     driverAlert=function(center) if G.trafficAlert then G.trafficAlert(center) end end
     -- A taxi uses a walker already in the quality-tier budget. No new rig, clone, or geometry.
     -- Only the player's confirmed job may retain ONE boarded actor; ambient taxis use the old pool path.
@@ -544,7 +567,8 @@ function Peds.crowd(G,R,parent)
     local bubble,bubbleAt
     local WORDS={crash={"Все целы?","Надо позвонить в службу спасения","Вот это удар…","Осторожнее!"},
         near={"Осторожнее, здесь люди!","Эй, это тротуар!","Потише, пожалуйста!"},
-        foot={"Добрый день!","Хорошего дня!","Отличная погода, правда?","Здравствуйте!"}}
+        foot={"Добрый день!","Хорошего дня!","Отличная погода, правда?","Здравствуйте!"},
+        footRain={"Вот это дождь!","Скорее под крышу…","Осторожнее, лужи!","Берегите себя!"}}
     local lastWord
     local function speak(model,kind)
         local head=model:FindFirstChild("Head")
@@ -556,7 +580,8 @@ function Peds.crowd(G,R,parent)
             l.Font=Enum.Font.GothamMedium l.TextSize=14 l.Name="Text" l.Parent=bubble
             local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,9) r.Parent=l
         end
-        local list=WORDS[kind] local k=math.random(#list) if list[k]==lastWord then k=k%#list+1 end lastWord=list[k]
+        local wet=kind=="foot" and (G.light and G.light.rain or 0)>.18
+        local list=WORDS[wet and "footRain" or kind] local k=math.random(#list) if list[k]==lastWord then k=k%#list+1 end lastWord=list[k]
         bubble["Text"].Text=lastWord bubble.Size=UDim2.fromOffset(28+utf8.len(lastWord)*8,28) bubble.Adornee=head bubble.Enabled=true bubble.Parent=parent
         local mine=bubbleAt
         task.delay(3,function() if bubbleAt==mine then bubble.Enabled=false bubble.Adornee=nil end end)
@@ -564,6 +589,10 @@ function Peds.crowd(G,R,parent)
     local scene=workspace:FindFirstChild("ApexWorld")
     return function(v,dt,driving)
         clock+=dt
+        local drizzle=G.light and G.light.rain or 0
+        local target=math.clamp((drizzle-.20)/.65,0,1)
+        rainMood+=(target-rainMood)*math.min(1,dt*1.6)
+        if rainMood<.001 then rainMood=0 end
         local q=G.quality or 2
         local fast=driving and math.clamp((math.abs(v.speed)-110)/120,0,1) or 0
         local budget=math.floor(({5,11,21,32})[q]*math.clamp(tonumber(G.pedestrians) or 1,0,1)*(1-.45*fast)+.5)
@@ -605,7 +634,7 @@ function Peds.crowd(G,R,parent)
         for key,event in pairs(panic) do
             if workspace:GetServerTimeNow()>event.untilTime then panic[key]=nil end
         end
-        local new=0
+        local new=0 local joinedTrack
         table.clear(people) people.watching=0
         if retained and retained.exitAt then
             local ticket=retained local m=ticket.model
@@ -635,7 +664,7 @@ function Peds.crowd(G,R,parent)
                         local speed=kind=="run" and 10 or 4+t.id%9*.25
                         shift=clock-trackPhase(t,t.cf:PointToObjectSpace(cf.Position).Z,positive,speed)
                     end
-                    if shift then t.shift=shift t.model=m retained=nil ticket.model=nil ticket.valid=false ticket.joined=true end
+                    if shift then t.shift=shift t.model=m joinedTrack=t retained=nil ticket.model=nil ticket.valid=false ticket.joined=true end
                 end
             end
             if retained==ticket then
@@ -699,6 +728,15 @@ function Peds.crowd(G,R,parent)
                     model:PivotTo(cf*C(0,model:GetAttribute("Lift"),0))
                     continue
                 end
+            end
+            -- Integrate the extra wet stride into the existing sidewalk phase, never
+            -- multiply absolute time (which would jump positions on a weather change).
+            -- Boarding/exit handoff, stationary/other activities, panic and onlookers keep
+            -- their original paths and timing. A newly pooled walker starts naturally.
+            local pace,paceAction
+            if rainMood>0 and t.model and t~=joinedTrack and not t.watch and not t.flee then
+                local factor,style=wetStride(t,rainMood)
+                if factor then t.shift=(t.shift or 0)-dt*(factor-1) pace=rates[style]*factor paceAction=style end
             end
             -- a walker who stopped to look goes on from where he stood
             local cf,action,hidden,entering=Peds.route(t,clock-(t.shift or 0),signalClock)
@@ -802,7 +840,7 @@ function Peds.crowd(G,R,parent)
                             actor.look=(actor.look or 0)+(yaw-(actor.look or 0))*math.min(1,dt*6)
                             if yaw~=0 or math.abs(actor.look)>.002 then actor.neck.C0=actor.neutral*A(0,actor.look,0) end
                         end
-                        Peds.pose(t.model,action)
+                        Peds.pose(t.model,action,not t.flee and not t.watch and action==paceAction and pace or nil)
                         t.model:PivotTo(cf*C(0,t.model:GetAttribute("Lift"),0))
                     end
                 end

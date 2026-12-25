@@ -1223,9 +1223,21 @@ function Estate.server(c)
     function ops.guestLeave(p) guests.leave(p,true) end
     function ops.guestEndHost(p) guests.endHost(p) end
     local guestBlocked={drive=true,tune=true,back=true,out=true,look=true,mod=true,modlist=true,hop=true,park=true,home=true}
+    -- Consent/exit cannot be silently lost behind an unrelated estate interaction's .4s lock.
+    -- These guest operations are synchronous and independently validated; rate-limit each verb.
+    local guestVerb={guestInvite=true,guestAccept=true,guestDecline=true,guestLeave=true,guestEndHost=true}
+    local guestAt=setmetatable({},{__mode="k"})
     net.OnServerEvent:Connect(function(p,op,a,b,d)
         local fn=type(op)=="string" and ops[op]
         if not fn then return end
+        if guestVerb[op] then
+            local now=os.clock() local seen=guestAt[p]
+            if not seen then seen={} guestAt[p]=seen end
+            if now-(seen[op] or -10)<.25 then return end
+            seen[op]=now
+            local ok,err=pcall(fn,p,a,b,d) if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
+            return
+        end
         if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
         if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
         if busy[p] then return end
@@ -1234,7 +1246,7 @@ function Estate.server(c)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
         task.delay(.4,function() busy[p]=nil end)
     end)
-    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) ready[p]=nil busy[p]=nil end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
     -- ---------- buildings
     -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
     task.spawn(function()
@@ -1378,9 +1390,19 @@ function Estate.client(c)
     end
     local accept=action("GuestAccept","ПРИНЯТЬ",.035,0xD6B05E,0x10141A)
     local decline=action("GuestDecline","ОТКЛОНИТЬ",.515,0x293547,0xF5F7FA)
-    local function hideInvitation() invite=nil cardGui.Enabled=false end
-    function E.guestAcceptTap() if invite then local token=invite.token hideInvitation() net:FireServer("guestAccept",token) end end
-    function E.guestDeclineTap() if invite then local token=invite.token hideInvitation() net:FireServer("guestDecline",token) end end
+    local inviteTapAt=0
+    local function hideInvitation() invite=nil inviteTapAt=0 cardGui.Enabled=false end
+    local function replyInvite(op)
+        local now=os.clock()
+        if invite and now>=inviteTapAt then
+            inviteTapAt=now+.35
+            -- Keep the card until the server confirms the permit/decline/expiry. A delayed or
+            -- throttled reply must not silently remove the player's only consent control.
+            net:FireServer(op,invite.token)
+        end
+    end
+    function E.guestAcceptTap() replyInvite("guestAccept") end
+    function E.guestDeclineTap() replyInvite("guestDecline") end
     accept.Activated:Connect(E.guestAcceptTap) decline.Activated:Connect(E.guestDeclineTap)
     local function guestFlat(id) for _,f in ipairs(R.flats) do if f.id==id and not f.house then return f end end end
     function E.guestCanInvite()
@@ -1406,7 +1428,7 @@ function Estate.client(c)
     end
     local function guestEvent(op,a)
         if op=="guestInvitation" and type(a)=="table" and a.expires>workspace:GetServerTimeNow() then
-            invite=a title.Text="ПРИГЛАШЕНИЕ В ГОСТИ"
+            invite=a inviteTapAt=0 title.Text="ПРИГЛАШЕНИЕ В ГОСТИ"
             body.Text=(a.name or "Игрок").."  •  "..(a.title or "Квартира").."\nПринять = маршрут к двери. Если хозяин уйдёт, визит закончится у входа."
             cardGui.Enabled=true
         elseif op=="guestPermit" and type(a)=="table" then
@@ -1414,7 +1436,7 @@ function Estate.client(c)
             local f=guestFlat(a.home) local L=G.life
             if f and L and not (L.job and L.job.phase=="ride") then
                 previousRoute,previousManual=L.nav,L.manual
-                visitRoute={kind="home",icon="🏠",name="В ГОСТИ: "..f.title,p=f.door.Position}
+                visitRoute={kind="guest",icon="🏠",name="В ГОСТИ: "..f.title,p=f.door.Position}
                 L.go(visitRoute,true)
             end
             guestNotice("ПРИГЛАШЕНИЕ ПРИНЯТО  •  ВОЙДИТЕ ЧЕРЕЗ ДВЕРЬ")
