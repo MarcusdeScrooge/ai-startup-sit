@@ -1,12 +1,12 @@
 [
   {
-    "name": "r63_batgirl_pistolgripmedia_inspect",
-    "uid": "6b75cd3a4c6d407cbb9202c5085ea326",
-    "author": "pistolgripmedia",
-    "title": "Rolex batgirl",
+    "name": "r65_one1_zjafar889_engine_inspect",
+    "uid": "9ed5d043a4194fb9a24cbaa27282d78f",
+    "author": "zjafar889",
+    "title": "Koenigsegg One:1",
     "license": "CC BY 4.0",
-    "license_url": "https://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/6b75cd3a4c6d407cbb9202c5085ea326",
-    "note": "Inspection only: verify source authorship, actual watch topology and bracelets, debranding and IP rights before gameplay; reject generated/merged or poor quality."
+    "license_url": "http://creativecommons.org/licenses/by/4.0/",
+    "source": "https://sketchfab.com/3d-models/koenigsegg-one1-9ed5d043a4194fb9a24cbaa27282d78f",
+    "note": "Inspection only: official metadata confirms download CC BY 4.0 and author states modeled in Blender; 2.62M triangles, interior explicitly not very detailed, engine not claimed. Check actual detached/engine geometry and possible source-rip signs; do not use or upload without exact physical/provenance/quality proof. No purchase."
   }
 ]
