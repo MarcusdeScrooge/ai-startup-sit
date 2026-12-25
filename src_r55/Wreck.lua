@@ -66,6 +66,10 @@ function FX.new(G,R,parent)
                 end
             end
         end
+        if G.effects==false then
+            if rig.plume then self:smoke(rig,v) end
+            return
+        end
         if not rig.plume then
             local a=Instance.new("Attachment")
             a.Parent=rig.body.PrimaryPart
@@ -79,10 +83,24 @@ function FX.new(G,R,parent)
             e.Rate=0 e.Parent=a rig.plume=e
         end
         rig.plume.Parent.Position=contact
+        if not rig.plume.Enabled then rig.plume.Enabled=true end
         rig.plume:Emit(math.ceil(8*hit.force))
-        if v.heat>.55 then
-            rig.plume.Parent.Position=V(0,1.97,v.front>v.rear and -6.79 or 5.2)
-            rig.plume.Rate=G.effects==false and 0 or math.floor(2+G.quality*2*v.heat)
+        self:smoke(rig,v)
+    end
+    function f:smoke(rig,v)
+        local e=rig.plume
+        if not e then return end
+        if G.effects==false then
+            if e.Enabled then e.Rate=0 e.Enabled=false e:Clear() end
+            return
+        end
+        if not e.Enabled then e.Enabled=true end
+        local heat=math.clamp(v.heat or 0,0,1)
+        local rate=heat>.55 and math.floor(2+G.quality*2*heat) or 0
+        if e.Rate~=rate then e.Rate=rate end
+        if rate>0 then
+            local at=V(0,1.97,(v.front or 0)>(v.rear or 0) and -6.79 or 5.2)
+            if e.Parent.Position~=at then e.Parent.Position=at end
         end
     end
     function f:tick(dt)

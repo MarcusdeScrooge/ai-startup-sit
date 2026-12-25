@@ -50,7 +50,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
     {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
-    {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",74296785961426}, -- R64: original geometry, separate brake assemblies
+    {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",94910244188112}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
@@ -99,6 +99,13 @@ if VXR_ASSET_ID>0 then
         table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
     end end
 end
+-- Load the optional high detail before the source base car becomes selectable. Traffic uses its old body only.
+local SIROCCO_ENGINE_ID=107009182757896 -- approved exact 2df5c4ea reviewed source GLB
+if SIROCCO_ENGINE_ID>0 then
+    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_sirocco_v3" then
+        table.insert(CAR_ASSETS,i,{"r65_sirocco_engine_v1",SIROCCO_ENGINE_ID}) break
+    end end
+end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
@@ -134,7 +141,7 @@ task.spawn(function()
             local inner=res:GetChildren()
             if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
             model.Name=name
-            if name:match("_v3$") or name:match("_t3$") then
+            if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then
                 -- Keep only the joints each skinned part can use (its box plus one lattice cell); the rest would be
                 -- replicated to every client for nothing.
                 local ref
@@ -168,7 +175,7 @@ task.spawn(function()
                 end
             end
             model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
-            if name:match("_v3$") or name:match("_t3$") then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
+            if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
             if name:match("^fashion_watch_") then
                 -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
                 -- Some Roblox imports use mesh.name instead of node.name. Normalize only that unique,

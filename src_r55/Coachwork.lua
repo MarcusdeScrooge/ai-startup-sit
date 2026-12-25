@@ -61,11 +61,12 @@ local function wheel(G,s,side,front)
     end
     return m
 end
-function Cars.build(G,s,paint,Shell,CoachMesh)
+function Cars.build(G,s,paint,Shell,CoachMesh,showroom)
     local body=G.root(nil,s.name)
     local id=s.name
     local nord,orbit,vetra,lynx=id=="NORD",id=="ORBIT",id=="VETRA",id=="LYNX"
-    local rig={body=body,wheels={},glass={},brakes={},lamps={},details={},smoke={},parts={},shed={},gone={},amount=0}
+    local rig={body=body,wheels={},glass={},brakes={},lamps={},details={},smoke={},parts={},shed={},gone={},amount=0,
+        wantSourceEngine=showroom==true or (G.quality or 3)>=3}
     local color=G.color(paint)
     local shade=color:Lerp(G.color(carbon),.34)
     local hi=color:Lerp(G.color(0xFFFFFF),.14)

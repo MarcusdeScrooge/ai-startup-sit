@@ -1206,9 +1206,9 @@ do
           T.pick(opt) frames(3) assert(rig==original,"source glass preview rebuilt rig")
           for _,k in ipairs(rig.skin.parts) do if k.e.cat=="G" then
             local p=k.part local old=base[p.Name] local current=props(p)
-            if opt==1 then equal(old,current)
+            if opt==1 or not k.e.sourceGlass then equal(old,current)
             else
-              local target=id=="r63_sirocco" and (227/255)*({[2]=.82,[3]=.60,[4]=.36})[opt] or ({[2]=.18,[3]=.09,[4]=.03})[opt]
+              local target=k.e.sourceGlass.transparency*({[2]=.82,[3]=.60,[4]=.36})[opt]
               assert(math.abs(p.Transparency-target)<.001,"wrong stock-relative or legacy tint "..id)
               if id=="r63_sirocco" then
                 -- BasePart stores Color in a native property representation. Independently
@@ -1227,21 +1227,26 @@ do
             end
           end end
         end
-        if id=="r63_sirocco" then
+        do
           T.pick(2) frames(3) local before=pr.cash T.buy() wait_(.8)
           assert(W.mine(id).glass==2 and pr.cash==before-Works.price(spec,"glass",2),"source light tint purchase failed")
-          local paidAlpha=(227/255)*.82
-          rig.skin:camera(true) for _,p in ipairs(rig.skin.glass) do assert(p.LocalTransparencyModifier==1 and math.abs(p.Transparency-paidAlpha)<.001,"tint obscured cabin view") end
-          rig.skin:camera(false) for _,p in ipairs(rig.skin.glass) do assert(p.LocalTransparencyModifier==0 and math.abs(p.Transparency-paidAlpha)<.001,"tint lost when leaving cabin view") end
-          -- Saved street/parked vehicles receive identical source-relative material; no extra map or mesh.
+          rig.skin:camera(true) for _,k in ipairs(rig.skin.parts) do if k.e.sourceGlass then local p=k.part
+            assert(math.abs(p.Transparency+(1-p.Transparency)*p.LocalTransparencyModifier-.9296)<.002 and math.abs(p.Transparency-k.e.sourceGlass.transparency*.82)<.001,"tint obscured cabin view") end end
+          rig.skin:camera(false) for _,k in ipairs(rig.skin.parts) do if k.e.sourceGlass then local p=k.part assert(p.LocalTransparencyModifier==0 and math.abs(p.Transparency-k.e.sourceGlass.transparency*.82)<.001,"tint lost when leaving cabin view") end end
           local obj=assert(G.trafficModel3(spec.asset.."_v3",0xffaa44,false,W.mine(id))) obj.Parent=workspace local rec=assert(G.trafficSkins[obj])
-          for _,g in ipairs(rec.glass) do assert(math.abs(g.part.Transparency-paidAlpha)<.001,"street tint differs") end
+          local alpha,roles={},{} for _,k in ipairs(rig.kit.body) do roles[k.part.Name]=k end
+          for _,g in ipairs(rec.glass) do
+            local name=g.part.Name local role=assert(roles[name],"actual glass source role missing")
+            local expected=role.sourceGlass and role.sourceGlass.transparency*.82 or assert(base[name]).Alpha
+            assert(math.abs(g.part.Transparency-expected)<.001,"street paid pane or non-window alpha differs "..name)
+            alpha[name]=expected
+          end
           G.trafficCrush(obj,{.9,.9,.9,.9,.9,.9}) G.trafficReset(obj)
-          for _,g in ipairs(rec.glass) do assert(math.abs(g.part.Transparency-paidAlpha)<.001,"tint lost on traffic reset") end
+          for _,g in ipairs(rec.glass) do assert(math.abs(g.part.Transparency-alpha[g.part.Name])<.001,"tint lost on traffic reset") end
           obj:Destroy()
           T.pick(4) frames(3) W.close() frames(3)
-          for _,p in ipairs(rig.skin.glass) do assert(math.abs(p.Transparency-paidAlpha)<.001,"unpaid preview leaked on close") end
-        else W.close() frames(3) end
+          for _,k in ipairs(rig.skin.parts) do if k.e.sourceGlass then assert(math.abs(k.part.Transparency-k.e.sourceGlass.transparency*.82)<.001,"unpaid preview leaked on close") end end
+        end
         local ended=body()
         for name in pairs(expected[id]) do equal(paidPreview[name],ended[name],{p=true,SA=true}) end
         report("SOURCETUNE64",id,"real metal atlas preserved / unrelated real hardware unchanged / gradual or unchanged glass / purchase and reset")
@@ -1254,7 +1259,7 @@ do
       command("park") wait_(1.4)
     end
     H.dirty[me]=true H.saveWallet(me) local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-    assert(saved.life.mods.r63_sirocco.on.chrome==4 and saved.life.mods.r63_sirocco.on.glass==2 and saved.life.mods.r63_velaro.on.chrome==4,"source tuning not persisted")
+    assert(saved.life.mods.r63_sirocco.on.chrome==4 and saved.life.mods.r63_sirocco.on.glass==2 and saved.life.mods.r63_velaro.on.chrome==4 and saved.life.mods.r63_velaro.on.glass==2,"source tuning not persisted")
   end)
 
   guard("workshopbusy64",function()
@@ -3913,6 +3918,504 @@ do
     case("side, middle",110,0,math.pi/2) case("side, rear axle",110,-5,math.pi/2) case("side, bumper",150,-7.4,math.pi/2)
     case("head on, standing",110,0,math.pi) case("heavy lorry",110,0,0,4100) case("touch",16,0,0)
     case("tail, ten frames a second",250,0,0,nil,nil,1/10) case("side, ten frames a second",300,2,math.pi/2,nil,nil,1/10)
+  end)
+  guard("audio65",function()
+    local Mix=G.testMix
+    local ids={"r63_sirocco","r63_velaro","r64_velaro_notte","r64_vxr"}
+    local kinds={"v12","race8","race8","de8"}
+    local cyl={10,8,8,8}
+    local bankIDs={v12=78601633196685,race8=88944425700616,de8=138042907194021}
+    local knownRows={}
+    for i,id in ipairs(ids) do
+      for _,m in ipairs(Motors) do if m.id==id then knownRows[i]=m break end end
+      local m=assert(knownRows[i],"missing actual motor "..id) local voice=Mix.voice(m)
+      assert(voice[1]==kinds[i] and voice.cyl==cyl[i],"AUDIO65 family "..id)
+      assert(Mix.BANK[kinds[i]].id==bankIDs[kinds[i]],"unexpected new source audio asset")
+      local expected=m.red*cyl[i]/120
+      assert(math.abs(Mix.fallbackFrequency(m,voice,1)-expected)<1e-6,"wrong full-load firing-frequency target")
+      assert(math.abs(voice.loopRatio-(i==1 and 5/6 or 1))<1e-6,"wrong source loop pitch correction")
+      assert((voice.openRoof==true)==(i==2 or i==3),"open-top acoustic identity")
+      assert((voice.turbo~=nil)==(i==4),"mistaken induction")
+      report("AUDIO65 source",m.id,voice[1],voice.cyl,voice.loopRatio,expected,voice.openRoof or false,voice.turbo or 0)
+    end
+    assert(Mix.voice(knownRows[2])==Mix.voice(knownRows[3]),"auction paint must not change motor")
+    for _,m in ipairs(Motors) do if m.street and m.kind~="МАШИНА С УЛИЦЫ" then
+      assert(Mix.voice(m)==Mix.VOICE[string.sub(m.id,8)],"documented renamed street motor lost its engine family")
+    end end
+    -- Exact production band selector even if headless asset loading is unavailable.
+    local blendChecks=0
+    for _,kind in ipairs({"v12","race8","de8"}) do
+      local rows=Mix.BANK[kind]
+      for i=1,#rows do
+        local low,hi,b=Mix.bandBlend(rows,rows[i][3])
+        local at=low==i and math.cos(b*math.pi/2) or hi==i and math.sin(b*math.pi/2) or 0
+        assert(math.abs(at-1)<1e-5,"anchor silent")
+      end
+      for j=0,1200 do
+        local r=850+(9500-850)*j/1200 local lo,hi,b=Mix.bandBlend(rows,r)
+        assert(lo>=1 and hi<=#rows and hi-lo<=1 and b>=0 and b<=1)
+        if lo~=hi then assert(r>=rows[lo][3] and r<=rows[hi][3],"not nearest source loops") end
+        local a,d=math.cos(b*math.pi/2),math.sin(b*math.pi/2)
+        assert(math.abs(a*a+d*d-1)<1e-6,"RPM blend energy hole")
+        blendChecks+=1
+      end
+    end
+    local ss=REAL:GetService("SoundService")
+    local folder=Instance.new("Folder") folder.Name="R65AudioProbe" folder.Parent=ss
+    local oldQuality=G.quality
+    local function run()
+      local probe=Mix.create(folder)
+      local sets={}
+      for _,kind in ipairs({"v12","race8","de8"}) do sets[kind]=assert(probe.setOf(kind)) end
+      local generic={} for _,name in ipairs({"idle","low","mid","high","top"}) do generic[#generic+1]=assert(folder:FindFirstChild("Engine "..name)) end
+      local preload={}
+      for _,s in ipairs(generic) do preload[#preload+1]=s end
+      for _,set in pairs(sets) do for _,c in ipairs(set) do preload[#preload+1]=c.src end end
+      local preloadDone=false task.spawn(function() pcall(function() REAL:GetService("ContentProvider"):PreloadAsync(preload) end) preloadDone=true end)
+      for _=1,80 do if preloadDone then break end task.wait(.1) end
+      task.wait()
+      for _,kind in ipairs({"v12","race8","de8"}) do
+        local count,regions=0,0
+        for i,c in ipairs(sets[kind]) do
+          assert(c.src.SoundId=="rbxassetid://"..string.format("%.0f",bankIDs[kind]),"bank ID")
+          if c.src.IsLoaded then count+=1 end
+          if c.regionReady then
+            local r=Mix.BANK[kind][i]
+            assert(c.src.PlaybackRegionsEnabled and math.abs(c.src.PlaybackRegion.Min-r[1])<.03 and math.abs(c.src.PlaybackRegion.Max-r[1]-r[2])<.035,"actual source clip region")
+            assert(c.src.Looped and math.abs(c.src.LoopRegion.Min-r[1])<.03 and math.abs(c.src.LoopRegion.Max-r[1]-r[2])<.035,"actual loop range")
+            regions+=1
+          end
+          assert(c.src.Volume==0 and not c.src.IsPlaying,"an unselected engine was started by loading")
+        end
+        report("AUDIO65 native bank",kind,"loaded",count,"valid regions",regions,"of",#sets[kind])
+      end
+      local genericLoaded=0
+      for _,s in ipairs(generic) do if s.IsLoaded then genericLoaded+=1 end end
+      report("AUDIO65 native fallback loaded",genericLoaded,"of",#generic)
+      local state={rpm=.70,throttle=1,shift=0,speed=0,slide=0,failed=false,scrape=0}
+      local function tick(m,inside,dt)
+        probe.master=.9 probe.turn=nil
+        probe:tick(m,state,dt or 0,inside,false)
+      end
+      local function sounding()
+        local sounds={}
+        if probe.mode=="fallback" then for _,s in ipairs(generic) do sounds[#sounds+1]=s end
+        else for _,c in ipairs(assert(sets[probe.mode],"unexpected bank "..tostring(probe.mode))) do sounds[#sounds+1]=c.src end end
+        local power,count,best=0,0,nil
+        for _,s in ipairs(sounds) do
+          power+=s.Volume^2
+          if s.Volume>.002 then count+=1 if not best or s.Volume>best.Volume then best=s end end
+        end
+        assert(best and count<=2 and power>0,"audible source control missing or more than two RPM loops")
+        for kind,set in pairs(sets) do if kind~=probe.mode then
+          for _,c in ipairs(set) do assert(c.src.Volume==0 and not c.src.IsPlaying,"stale prior vehicle bank "..kind) end
+        end end
+        if probe.mode~="fallback" then for _,s in ipairs(generic) do assert(s.Volume==0 and not s.IsPlaying,"fallback overlaps primary bank") end end
+        return math.sqrt(power),best
+      end
+      local steps,modes,switches=0,{},0
+      local function sweep(m,q)
+        local voice=Mix.voice(m)
+        G.quality=q
+        local beforeMode=probe.mode
+        local low=math.huge local high=0
+        for j=0,50 do
+          state.rpm=.11+.89*j/50 tick(m,false,0)
+          local level,sound=sounding()
+          assert(level>.4 and level<5,"unexpected null/oversized engine control energy")
+          low=math.min(low,level) high=math.max(high,level)
+          if probe.mode~="fallback" then
+            for _,c in ipairs(sets[probe.mode]) do if c.src.Volume>.002 then
+              local want=math.clamp(math.max(850,state.rpm*m.red)/c.rpm*voice.loopRatio,.5,2.6)
+              assert(math.abs(c.src.PlaybackSpeed-want)<.0002,"actual loaded sound pitch mismatch")
+            end end
+          else
+            local bandF={48,95,135,185,232}
+            for k,s in ipairs(generic) do if s.Volume>.002 then
+              local want=math.clamp(Mix.fallbackFrequency(m,voice,state.rpm)/bandF[k],.55,3.2)
+              assert(math.abs(s.PlaybackSpeed-want)<.0002,"actual fallback source pitch mismatch")
+            end end
+          end
+          steps+=1
+        end
+        state.rpm=.75 tick(m,false,0)
+        local stock,sound=sounding() local exterior=sound:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
+        tick(m,true,0) local _,inside=sounding() local interior=inside:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
+        assert(math.abs(exterior-interior-(voice.openRoof and 2.5 or 9))<.001,"closed cabin and open roof acoustic distinction")
+        tick(G.tune(m,{exhaust=3}),false,0)
+        local tuned,exhaust=sounding() local tunedHigh=exhaust:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
+        tick(m,false,0)
+        assert(math.abs(tuned/stock-1.42)<.01 and math.abs(tunedHigh-exterior-2.1)<.01,"paid exhaust did not raise actual engine volume/presence")
+        switches+=1 modes[probe.mode]=(modes[probe.mode] or 0)+1
+        report("AUDIO65 sweep",m.id,"Q"..q,probe.mode,string.format("power %.3f..%.3f high db %.1f->%.1f tune x%.3f +%.1f dB",low,high,exterior,interior,tuned/stock,tunedHigh-exterior))
+      end
+      for q=1,4 do for _,m in ipairs(knownRows) do sweep(m,q) end end
+      local boost={}
+      state.rpm=.8
+      for _,fps in ipairs({30,60,120}) do
+        tick(knownRows[4],false,0) probe.boost=0
+        for _=1,fps do tick(knownRows[4],false,1/fps) end
+        local turbine=assert(folder:FindFirstChild("Turbine"))
+        assert(turbine.Volume>.05 and turbine.PlaybackSpeed>1,"real twin turbo controls")
+        boost[#boost+1]=probe.boost
+      end
+      assert(math.max(table.unpack(boost))-math.min(table.unpack(boost))<1e-6,"frame-rate dependent turbo response")
+      local turbine=folder:FindFirstChild("Turbine")
+      tick(knownRows[2],false,0)
+      assert(turbine.Volume==0 and not turbine.IsPlaying and probe.boost==0,"old turbo retained by NA motor")
+      -- A previous loaded family may become unavailable after switching. Keep only the generic fallback,
+      -- with its own cylinder frequency/EQ even though the stand-in engine may lack real audio hardware.
+      for _,set in pairs(sets) do for _,c in ipairs(set) do c.src.SoundId="" c.regionReady=false end end
+      for q=1,4 do for _,m in ipairs(knownRows) do
+        sweep(m,q) assert(probe.mode=="fallback","forced missing source failed to choose fallback")
+      end end
+      tick(knownRows[4],false,0)
+      local n=probe.pops probe:pop(4,"deep",.7,true)
+      tick(knownRows[2],false,0) task.wait(.7)
+      assert(probe.pops==n,"delayed shots from another vehicle survived switch")
+      -- Repairing/respawning the SAME ID creates a fresh Dynamics state; no pre-repair tail.
+      tick(knownRows[4],false,0) n=probe.pops probe:pop(4,"deep",.7,true)
+      state=table.clone(state) tick(knownRows[4],false,0) task.wait(.7)
+      assert(probe.pops==n,"delayed shots survived same-model state replacement")
+      tick(knownRows[4],false,0) n=probe.pops probe:pop(4,"deep",.7,true)
+      state.failed=true tick(knownRows[4],false,1)
+      task.wait(.7)
+      assert(probe.pops==n and probe.master==0 and turbine.Volume==0,"failed engine kept sending exhaust/boost")
+      state.failed=false tick(knownRows[2],false,0)
+      probe.muted=true probe:pop(1,"hard",.5) tick(knownRows[2],false,1) task.wait(.15)
+      assert(probe.master==0,"mute didn't silence engine")
+      for _,s in ipairs(folder:GetChildren()) do if s:IsA("Sound") and s.Name:find("Exhaust ",1,true) then assert(not s.IsPlaying,"mute leaked an exhaust clip") end end
+      -- Pop requested while muted must not make any audio after a quick unmute.
+      local beforeClips=0
+      for _,s in ipairs(folder:GetChildren()) do if s:IsA("Sound") and s.Name:find("Exhaust ",1,true) then beforeClips+=1 end end
+      probe:pop(4,"deep",.5,true) probe.muted=false tick(knownRows[2],false,0) task.wait(.7)
+      local afterClips=0
+      for _,s in ipairs(folder:GetChildren()) do if s:IsA("Sound") and s.Name:find("Exhaust ",1,true) then
+        afterClips+=1 assert(not s.IsPlaying,"queued muted crackle audible after unmute")
+      end end
+      assert(beforeClips==afterClips,"queued muted crackle created extra sounds")
+      -- Repeated swaps: no new loops after all three families and the turbo are warmed.
+      probe.muted=false
+      local nSound=0 for _,s in ipairs(folder:GetChildren()) do if s:IsA("Sound") then nSound+=1 end end
+      local begin=os.clock()
+      for _=1,60 do for _,m in ipairs(knownRows) do tick(m,false,0) sounding() end end
+      local cost=(os.clock()-begin)*1000/240
+      local after=0 for _,s in ipairs(folder:GetChildren()) do if s:IsA("Sound") then after+=1 end end
+      assert(nSound==after,"new Sound leak during repeats")
+      report("AUDIO65 PASS loops and controls",blendChecks,"RPM blend checks",steps,"native sample-property sweep steps",switches,"model+quality runs",string.format("boost30,60,120 %.6f %.6f %.6f",boost[1],boost[2],boost[3]),"sounds",nSound,after,string.format("isolated repeat w checks %.3f ms",cost))
+      for kind,num in pairs(modes) do report("AUDIO65 seen mode",kind,num) end
+      report("AUDIO65 NOTE actual audio output/sound fidelity not measured by this headless probe")
+    end
+    local ok,err=xpcall(run,debug.traceback)
+    folder:Destroy() G.quality=oldQuality
+    assert(ok,err)
+  end)
+  guard("audio65shot",function()
+    local Mix=G.testMix
+    local expectedFix=true
+    local mot={} for _,m in ipairs(Motors) do if not mot[m.id] then mot[m.id]=m end end
+    local vxr=assert(mot.r64_vxr) local velaro=assert(mot.r63_velaro)
+    local f=Instance.new("Folder") f.Name="NYDAudio65Shot" f.Parent=REAL:GetService("SoundService")
+    local function run()
+      local t=Mix.create(f)
+      local v={rpm=.85,throttle=1,shift=0,speed=0,slide=0,scrape=0,failed=false}
+      local function tick(m,dt) t.master=.9 t:tick(m,v,dt or 0,false,false) end
+      tick(vxr)
+      local function clips()
+        local a={} for _,s in ipairs(f:GetChildren()) do if s:IsA("Sound") and (s.Name:find("Exhaust ",1,true) or s.Name:match("^pop%d%d$")) then a[#a+1]=s end end return a
+      end
+      local function clear()
+        for _,s in ipairs(clips()) do s.Volume=0 if s.IsPlaying then s:Stop() end end
+      end
+      local function waitLoad(a)
+        local done=false task.spawn(function() pcall(function() REAL:GetService("ContentProvider"):PreloadAsync(a) end) done=true end)
+        for _=1,50 do if done then break end task.wait(.1) end task.wait()
+      end
+      for _,k in ipairs({"deep1","deep2","deep3"}) do t.bang(k,.5,.9) end
+      local a=clips() waitLoad(a) clear()
+      local loaded,regions=0,0
+      for _,s in ipairs(a) do if s.IsLoaded then loaded+=1 end if s.PlaybackRegionsEnabled then regions+=1 end end
+      report("AUDIO65SHOT real sources loaded",loaded,"regions",regions,"of",#a)
+      local count=0
+      local function begin()
+        clear() local ok=t.bang("deep1",.5,.9)
+        assert(ok,"real reviewed existing exhaust clip unavailable")
+        local active
+        for _,s in ipairs(clips()) do if s.IsPlaying and s.Volume>.1 and s.Name:find("Exhaust deep1",1,true) then active=s break end end
+        assert(active and active.IsLoaded and active.PlaybackRegionsEnabled,"native one-shot did not start")
+        assert(active.SoundId=="rbxassetid://"..string.format("%.0f",Mix.POPBANK),"actual old authorized exhaust source")
+        assert(math.abs(active.Volume-.5)<.001 and math.abs(active.PlaybackSpeed-.9)<.001,"actual one-shot before switch")
+        return active
+      end
+      local function check(label,s,expectOld)
+        local vol=s.Volume local playing=s.IsPlaying
+        report("AUDIO65SHOT",label,"actual volume .5 ->",vol,"playing true ->",playing,"asset",s.SoundId)
+        if expectedFix or expectOld==false then assert(vol==0 and not playing,"old playing exhaust survived "..label)
+        elseif expectOld~=false then assert(vol>.1 and playing,"old native active-shot issue not reproduced "..label) end
+        for _,q in ipairs(clips()) do if q~=s then assert(not q.IsPlaying,"switch started an additional exhaust clip") end end
+        count+=1 clear()
+      end
+      local active=begin() tick(velaro) check("different car",active)
+      tick(vxr) active=begin() v=table.clone(v) tick(vxr) check("same ID fresh state",active)
+      tick(vxr) active=begin() v.failed=true tick(vxr,1) check("failed engine",active)
+      v.failed=false tick(vxr)
+      active=begin() t.muted=true tick(vxr,1) check("ordinary mute regression",active,false)
+      t.muted=false tick(vxr)
+      if expectedFix then
+        -- Force the existing primary pop source unavailable in this isolated mixer. The ordinary
+        -- production overrun handler must play one of the alternate reviewed FX bank clips.
+        for _,s in ipairs(clips()) do if s.Name:find("Exhaust deep",1,true) then s.SoundId="" end end
+        clear() t:pop(1,"deep",.7,false) task.wait()
+        local fallback
+        for _,s in ipairs(clips()) do if s.Name:match("^pop%d%d$") and s.IsPlaying and s.Volume>.05 then fallback=s break end end
+        assert(fallback and fallback.IsLoaded and fallback.PlaybackRegionsEnabled,"actual fallback exhaust clip did not start")
+        assert(fallback.SoundId=="rbxassetid://93932483925239","existing alternate FX actual source")
+        local vb=fallback.Volume tick(velaro)
+        assert(vb>.05 and fallback.Volume==0 and not fallback.IsPlaying,"playing alternate exhaust bank survived switch")
+        report("AUDIO65SHOT fallback real volume",vb,"->",fallback.Volume,"playing",fallback.IsPlaying)
+        count+=1
+      end
+      local map={i4=4,i6=6,six=6,v12=12,lux12=12,us8=8,race8=8,de8=8,ev=0}
+      local reviewed,unknown,turbos,missing,sc=0,0,0,0,0
+      for _,m in ipairs(Motors) do
+        local voice=Mix.voice(m) local cyl=m.kind:match("[VIF](%d+)") local ev=m.kind:find("ЭЛЕКТРО")~=nil
+        if cyl or ev then
+          reviewed+=1 assert((voice.cyl or map[voice[1]])==(tonumber(cyl) or 0),"documented engine cylinder family wrong "..m.id)
+          if m.kind:find("TURBO") or m.kind:find("БИТУРБО") then
+            turbos+=1 if not voice.turbo then missing+=1 report("AUDIO65CATALOG old missing documented turbo",m.id) end
+          else assert(not voice.turbo,"undocumented turbo added "..m.id) end
+          if m.kind:find(" SC ",1,true) then sc+=1 assert(voice.whine and voice.whine>0,"documented belt compressor missing") end
+        else
+          unknown+=1 assert(not voice.cyl and not voice.turbo and not voice.whine,"guessed undocumented traffic engine "..m.id)
+        end
+      end
+      assert(#Motors==59 and reviewed==33 and unknown==26 and sc==1,"catalog coverage changed")
+      assert(missing==(expectedFix and 0 or 2),"documented turbo audit mismatch")
+      report("AUDIO65CATALOG actual all motors",#Motors,"documented",reviewed,"unknown preserved",unknown,"documented turbo",turbos,"missing",missing,"belt compressor",sc)
+      if expectedFix then
+        for _,id in ipairs({"regent","maywald"}) do
+          local m=assert(mot[id]) tick(m) t.boost=0
+          for _=1,60 do tick(m,1/60) end
+          local s=assert(f:FindFirstChild("Turbine")) assert(s.Volume>.015 and s.Volume<.04,"quiet luxury turbo strength")
+          report("AUDIO65CATALOG quiet biturbo",id,"boost",t.boost,"source volume",s.Volume,"asset",s.SoundId)
+        end
+        tick(velaro) assert(f.Turbine.Volume==0 and not f.Turbine.IsPlaying,"turbo remains only on documented boosted model")
+      end
+      report("AUDIO65SHOT PASS",count,"native already-playing lifecycle checks; actual acoustic output not measured")
+    end
+    local ok,err=xpcall(run,debug.traceback) f:Destroy() assert(ok,err)
+  end)
+  guard("audio65lift",function()
+    local Mix=G.testMix
+    local expectedFix=true
+    local motors={} for _,m in ipairs(Motors) do motors[m.id]=m end
+    local ids={"r63_sirocco","r63_velaro","r64_vxr"}
+    local folder=Instance.new("Folder") folder.Name="R65ActualLift" folder.Parent=REAL:GetService("SoundService")
+    local function run()
+      local t=Mix.create(folder)
+      -- Warm the actual authorized one-shot bank at zero volume before measuring genuine events.
+      for _,name in ipairs({"bov","hard1","hard2","hard3","deep1","deep2","deep3","crack1","crack2","crack3"}) do t.bang(name,0,1) end
+      local clips={}
+      for _,s in ipairs(folder:GetChildren()) do if s:IsA("Sound") and s.Name:find("Exhaust ",1,true) then clips[#clips+1]=s end end
+      local done=false task.spawn(function() pcall(function() REAL:GetService("ContentProvider"):PreloadAsync(clips) end) done=true end)
+      for _=1,60 do if done then break end task.wait(.1) end task.wait()
+      local bov=assert(folder:FindFirstChild("Exhaust bov1"))
+      assert(bov.IsLoaded and bov.PlaybackRegionsEnabled and bov.SoundId=="rbxassetid://"..string.format("%.0f",Mix.POPBANK),"native actual BOV source not loaded")
+      local vents,shots=0,0
+      for _,s in ipairs(clips) do
+        assert(s.IsLoaded and s.PlaybackRegionsEnabled,"actual exhaust source unavailable "..s.Name)
+        s.Volume=0 if s.IsPlaying then s:Stop() end
+        s.Played:Connect(function()
+          if s.Name:find("Exhaust bov",1,true) then vents+=1 else shots+=1 end
+        end)
+      end
+      local flat={near=function() return nil end}
+      local q,m,fps,wheelSpeed,maxDrop,oldCross,actualConsumption
+      local function new(id,rate)
+        m=assert(motors[id]) fps=rate
+        q=D.start({x=0,y=0,z=0,yaw=0}) q.gear=3
+        -- A shift-free dynamometer fixture: actual D.step filters pedal/RPM under
+        -- controlled wheel speed at 75% of third gear. We never write v.throttle/v.rpm.
+        wheelSpeed=m.gears[3]*.75
+        q.speed=wheelSpeed
+        t.master=.9 t:tick(m,q,0,false,false)
+        vents=0 shots=0 maxDrop=0 oldCross=0 actualConsumption=0
+      end
+      local function drive(gas,seconds)
+        local anyValve=false
+        for frame=1,math.floor(seconds*fps+.5) do
+          local last=q.throttle local previous=t.releaseGrace or 0
+          for _=1,120/fps do
+            q.speed=wheelSpeed
+            D.step(flat,m,q,gas,0,false,1/120)
+          end
+          assert(q.gear==3 and q.shift==0 and not q.failed,"no-shift actual physics fixture escaped")
+          t:tick(m,q,1/fps,false,false)
+          maxDrop=math.max(maxDrop,last-q.throttle)
+          if last>.6 and q.throttle<.2 then oldCross+=1 end
+          if previous>0 and (t.releaseGrace or 0)==0 and q.throttle<.2 then actualConsumption+=1 end
+          if bov.IsPlaying and bov.Volume>.25 then anyValve=true end
+          if frame%15==0 then task.wait() end
+        end
+        return anyValve
+      end
+      local cases=0
+      for _,id in ipairs(ids) do for _,rate in ipairs({30,60,120}) do
+        new(id,rate) drive(1,2)
+        assert(q.throttle>.99 and q.rpm>.78,"actual load never attained")
+        if id=="r64_vxr" then assert((t.boost or 0)>.7,"actual pre-release boost never charged") end
+        local before=t.pops local v0=vents local s0=shots
+        local pressure=t.boost or 0
+        local opened=drive(0,.8) task.wait(.8)
+        local pc=t.pops-before local vc=vents-v0 local sc=shots-s0
+        assert(oldCross==0 and maxDrop<.4,"old single-frame trigger unexpectedly possible")
+        if expectedFix then
+          assert(actualConsumption==1 and pc>=1 and sc>=1,"smooth actual gas release did not raise one exhaust event")
+          assert(vc==(id=="r64_vxr" and 1 or 0),"real BOV must only open once for a pressured turbo")
+          assert(opened==(id=="r64_vxr"),"native actual BOV playback did not match induction")
+        else
+          assert(actualConsumption==0 and pc==0 and vc==0 and sc==0,"old missed-release defect did not reproduce")
+        end
+        report("AUDIO65LIFT",id,rate,"no shifts max throttle drop",string.format("%.5f",maxDrop),"legacy crossings",oldCross,"actual arm consumed",actualConsumption,"actual pops",pc,"actual shot Plays",sc,"pressure",string.format("%.3f",pressure),"BOV plays",vc)
+        -- The normal overrun tail has drained. Repeated low pedal flutter cannot arm.
+        before=t.pops v0=vents s0=shots
+        for _=1,3 do drive(.35,.25) drive(0,.35) end task.wait(.8)
+        assert(t.pops==before and vents==v0 and shots==s0,"repeated sub-threshold chatter causes false exhaust events")
+        -- A partial pedal held long enough should expire the stale armed event.
+        drive(1,1.4) drive(.35,1.2) task.wait(.2)
+        before=t.pops v0=vents s0=shots local prior=actualConsumption
+        drive(0,.8) task.wait(.7)
+        assert(t.pops==before and vents==v0 and shots==s0 and actualConsumption==prior,"stale boost/arm caused a late false release")
+        -- Another genuine high-load excursion remains eligible.
+        drive(1,1.5) before=t.pops v0=vents s0=shots prior=actualConsumption
+        drive(0,.8) task.wait(.8)
+        if expectedFix then assert(t.pops>before and shots>s0 and actualConsumption==prior+1 and vents-v0==(id=="r64_vxr" and 1 or 0),"fresh real release did not rearm")
+        else assert(t.pops==before and vents==v0 and shots==s0,"old rearm unexpectedly worked") end
+        cases+=1
+      end end
+      report("AUDIO65LIFT PASS",cases,"actual Dynamics.step no-shift load/release, rearm and slow partial/chatter cases; audio source playback events not acoustic measurement")
+    end
+    local ok,err=xpcall(run,debug.traceback) folder:Destroy() assert(ok,err)
+  end)
+  guard("audio65shift",function()
+    local Mix=G.testMix
+    local expectedFix=true
+    local motor for _,m in ipairs(Motors) do if m.id=="r64_vxr" then motor=m break end end assert(motor)
+    local f=Instance.new("Folder") f.Name="NYDVentCooldown" f.Parent=REAL:GetService("SoundService")
+    local function run()
+      local t=Mix.create(f) t.bang("bov",0,1)
+      local s=assert(f:FindFirstChild("Exhaust bov1"))
+      local done=false task.spawn(function() pcall(function() REAL:GetService("ContentProvider"):PreloadAsync({s}) end) done=true end)
+      for _=1,50 do if done then break end task.wait(.1) end task.wait()
+      assert(s.IsLoaded and s.PlaybackRegionsEnabled)
+      s.Volume=0 if s.IsPlaying then s:Stop() end
+      local events=0
+      s.Played:Connect(function() events+=1 end)
+      local flat={near=function()return nil end}
+      for _,fps in ipairs({30,60,120}) do
+        local v=D.start({x=0,y=0,z=0,yaw=0}) v.gear=3
+        local wheelSpeed=motor.gears[3]*.75
+        local function step(gas)
+          for _=1,120/fps do v.speed=wheelSpeed D.step(flat,motor,v,gas,0,false,1/120) end
+          t:tick(motor,v,1/fps,false,false)
+        end
+        t:tick(motor,v,0,false,false)
+        events=0
+        for frame=1,2*fps do step(1) if frame%15==0 then task.wait() end end
+        assert(v.throttle>.99 and t.boost>.7 and v.gear==3 and v.shift==0,"actual steady pre-shift boost fixture")
+        -- Actual D.step makes a regular 3->4 shift on the speed threshold.
+        wheelSpeed=motor.gears[3]*.97 step(1)
+        assert(v.gear==4 and v.shift>0,"actual gear transition missing")
+        task.wait(.02)
+        assert(s.IsPlaying and s.Volume>.25 and events==1,"actual primary pressure clip did not start on shift")
+        local prevSpeed=s.PlaybackSpeed local restarts=0
+        for frame=1,math.floor(.8*fps+.5) do
+          local before=s.TimePosition
+          step(0)
+          if math.abs(s.PlaybackSpeed-prevSpeed)>.00001 or (s.IsPlaying and s.TimePosition<before-.02) then restarts+=1 prevSpeed=s.PlaybackSpeed end
+          if frame<=math.ceil(.22*fps) then task.wait(.01) end
+        end
+        task.wait(.1)
+        assert(v.gear==4 and v.throttle<.01 and v.shift==0,"immediate pedal release was not actual Dynamics state")
+        report("AUDIO65SHIFT FPS",fps,"actual shift gear",v.gear,"pressure Play count",events,"clip restart checks",restarts)
+        if expectedFix then assert(events==1 and restarts==0,"double BOV on one clutch-shift pressure event")
+        else assert(events==2 or restarts>=1,"duplicate pressure clip not reproduced") end
+        -- Fresh boost at a different stable gear is a distinct event, not disabled by cooldown.
+        events=0
+        for frame=1,math.floor(1.7*fps+.5) do step(1) if frame%15==0 then task.wait() end end
+        assert(t.boost>.55 and v.throttle>.98 and v.shift==0,"fresh pressure did not build")
+        for frame=1,math.floor(.8*fps+.5) do step(0) if frame%15==0 then task.wait() end end
+        task.wait(.15)
+        assert(events==1,"fresh pressure release lost after cooldown")
+      end
+      report("AUDIO65SHIFT PASS real actual 3->4 shift then immediate release and fresh reboost, tested 30/60/120")
+    end
+    local ok,err=xpcall(run,debug.traceback) f:Destroy() assert(ok,err)
+  end)
+  guard("audio65road",function()
+    local Mix=G.testMix
+    local ids={"r63_sirocco","r63_velaro","r64_velaro_notte","r64_vxr"}
+    local kinds={r63_sirocco="v12",r63_velaro="race8",r64_velaro_notte="race8",r64_vxr="de8"}
+    local oldQuality,oldVar,oldSoft,oldAuto,oldFlow,oldMode,oldIndex,oldMute=G.quality,G.carVariants,G.softBody,G.automatic,flow.enabled,cameraMode,index,mix.muted
+    local function run()
+      player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false)
+      player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) G.limbo=false
+      setFoot(false) launch(false) frames(5)
+      trial.active=false G.automatic=false flow.enabled=false mix.muted=false
+      local count=0
+      for _,quality in ipairs({1,2,3,4}) do for _,id in ipairs(ids) do
+        for i,m in ipairs(Motors) do if m.id==id then index=i break end end
+        G.quality=quality G.carVariants=quality>=3 G.softBody=quality>=3
+        cameraMode=1 assert(spawn()~=false)
+        place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) flow.protect=flow.time+20
+        down[Enum.KeyCode.W]=nil frames(8) local begun=v.serial
+        assert(mix.currentID==id and mix.currentState==v,"actual Client failed to select correct Mix voice")
+        assert(mix.currentVoice==Mix.voice(spec),"actual Client Mix voice identity")
+        local at=os.clock()
+        while mix.mode~=kinds[id] and os.clock()-at<5 do wait_(.2) end
+        assert(mix.mode==kinds[id] and mix:ready(),"actual Client bank not loaded "..id)
+        down[Enum.KeyCode.W]=true
+        local ready=false
+        for frame=1,130 do
+          frames(1,1/30,8) if frame%10==0 then task.wait() end
+          -- This is actual key input/render/D.step, not assignment to RPM or throttle.
+          if frame>=35 and v.throttle>.94 and v.rpm>.67 and v.rpm<.91 and v.shift==0 and (id~="r64_vxr" or mix.boost>.48) then ready=true break end
+        end
+        down[Enum.KeyCode.W]=nil
+        assert(ready and v.speed>35 and v.serial==begun and not v.failed,"actual full-load clean road input did not attain suitable release "..id)
+        assert(mix.releaseGrace>.1 and math.abs(mix.rev-v.rpm)<.00001,"actual Mix failed to arm while driving")
+        if id=="r64_vxr" then
+          local b=assert(REAL:GetService("SoundService"):FindFirstChild("Exhaust bov1"),"actual VXR lazy pressure source not warmed")
+          assert(b.IsLoaded and b.PlaybackRegionsEnabled and b.SoundId=="rbxassetid://"..string.format("%.0f",Mix.POPBANK),"VXR pressure source missing before genuine release")
+        end
+        local preSpeed,preRPM,preThrottle=v.speed,v.rpm,v.throttle
+        local pop0=mix.pops local consumed=0
+        for frame=1,24 do
+          local grace=mix.releaseGrace or 0
+          frames(1,1/30,8)
+          if grace>0 and mix.releaseGrace==0 and v.throttle<.2 then consumed+=1 end
+        end
+        task.wait(.8) frames(6)
+        assert(consumed==1 and mix.pops>pop0 and v.serial==begun,"actual release/overrun event did not reach Client "..id)
+        assert(rig.seenPops==mix.pops,"real exhaust visual sequence missed Mix event")
+        local live=0
+        for _,c in ipairs(mix.setOf(kinds[id])) do if c.src.Volume>.002 then assert(c.src.IsLoaded and c.src.PlaybackRegionsEnabled) live+=1 end end
+        assert(live>=1 and live<=2,"actual drive active source layer budget")
+        command("view") frames(4) command("view") frames(6)
+        assert(cameraMode==3 and mix.inside and math.abs(mix.cabinShot-(Mix.voice(spec).openRoof and .87 or .55))<.001,"normal camera button did not switch correct cabin audio")
+        -- Actual mute button; no music toggle or new asset. Use enough normal frames for smooth fader.
+        command("audio") frames(50) assert(mix.muted and mix.master<.002,"actual mute did not fade motor")
+        command("audio") frames(8)
+        report("AUDIO65ROAD",id,"Q"..quality,"physical input speed",string.format("%.1f",preSpeed),"RPM ratio",string.format("%.3f",preRPM),"throttle",string.format("%.3f",preThrottle),"actual pop events",mix.pops-pop0,"bank",mix.mode,"layers",live,"cab",mix.cabinShot)
+        count+=1
+      end end
+      report("AUDIO65ROAD PASS",count,"actual spawn, keyboard gas/lift, native Client/Dynamics/Mix, source layers, flame counter, cabin camera button and mute at four qualities; no audible output measured")
+    end
+    local ok,err=xpcall(run,debug.traceback)
+    down[Enum.KeyCode.W]=nil
+    G.quality,G.carVariants,G.softBody,G.automatic,flow.enabled,cameraMode,index,mix.muted=oldQuality,oldVar,oldSoft,oldAuto,oldFlow,oldMode,oldIndex,oldMute
+    spawn()
+    assert(ok,err)
   end)
   guard("engines",function()
     -- R58: every car has its voice: are the loops there, do they cross over without a hole, do shots come with flames; and the engine steps on the road
@@ -6677,6 +7180,303 @@ do
     end
     report("all cars",#Motors,"without a body",#miss,table.concat(miss," "),string.format("slowest build %.0f ms %s",slow*1000,name))
   end)
+  -- R65 independent strict source/cockpit/opacity/crash/repair matrix. Unlike the
+  -- historical allcars/cabin reporters, no fake MeshPart or missing-asset skip.
+  -- Native properties, actual mesh identities and transforms are measured; no
+  -- framebuffer/UV-pixel/real-device FPS claim is made by this guard.
+  -- High detail supplement is the same licensed original Huracan source, not a new/fake body.
+  local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
+  local qaEngineID=107009182757896 -- exact approved native detailed source
+  local function qa65matrix(q)
+    VIEW=Vector2.new(844,390)
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    assert(shelf,"R65 actual source shelf unavailable")
+    local deadline=os.clock()+50
+    local CD=module("CabinData") local required={}
+    for _,m in ipairs(Motors) do if not m.sourceCabin then
+      local d=CD[m.id] local b=not (d and d.kit) and CD.street and CD.street[m.asset]
+      if b then d=CD[b.use] end
+      if d and d.kit then required[d.kit]=true end
+    end end
+    local function missingCabins()
+      local out={} for k in pairs(required) do if not shelf:FindFirstChild(k) then out[#out+1]=k end end table.sort(out) return out
+    end
+    local missing=missingCabins() while #missing>0 and os.clock()<deadline do task.wait(.3) missing=missingCabins() end
+    report("QA65 actual cabin readiness",q,"missing",#missing,table.concat(missing,","))
+    local oldQ,oldFlowQ,oldAuto,oldSoft,oldEffects=G.quality,flow.quality,G.automatic,G.softBody,G.effects
+    local oldEnabled,oldProtect,oldLimbo=flow.enabled,flow.protect,G.limbo
+    local oldMods=player:GetAttribute("Mods")
+    local attrs={"OnFoot","NoCar","Studio","InParking","InApartment","InStore","ShopVisit","GuestVisit"} local oldAttrs={}
+    for _,k in ipairs(attrs) do oldAttrs[k]=player:GetAttribute(k) end
+    player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("Studio",false) player:SetAttribute("InParking",false) player:SetAttribute("InApartment",false) player:SetAttribute("InStore",false) player:SetAttribute("ShopVisit",0) player:SetAttribute("GuestVisit",false)
+    player:SetAttribute("Mods","{}") G.limbo=false G.automatic=false G.softBody=true G.quality=q flow.quality=q flow.enabled=false flow.protect=flow.time+100000
+    trial.active=false trial.bench=false garage=false cameraMode=1
+    place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 frames(5)
+    assert(#Motors==59,"R65 baseline catalog changed; audit every actual index, not a smaller subset")
+    local issues,passed,bodyN,wheelN,cabinN,glassN,detachedN,shatteredN,oldDebrisN={},0,0,0,0,0,0,0,0
+    -- Independently measured source eyes from exact approved GLB geometry/rays,
+    -- not the broad bounding-height check alone. Notte is the same Velaro asset.
+    local measured={r63_sirocco={eye=V(-1.33,3.55,-.35),panes=6,gauge=0,aim=-.96},r63_velaro={eye=V(-1.22,3.65,-.35),panes=2,gauge=1,aim=-.96},r64_vxr={eye=V(-1.38,3.30,-.20),panes=3,gauge=0,aim=-2.5}}
+    local singleGlass={r63_sirocco={QTKG01_0d2058=true},r63_velaro={SG04_808080=true,SG05_808080=true},r64_vxr={SG01_000000=true,ORG01_000000=true,OLG01_000000=true}}
+    local maxBuild,maxRepair=0,0
+    local function finite(n) return type(n)=="number" and n==n and math.abs(n)<1e8 end
+    local function cfclose(a,b)
+      local d=a:ToObjectSpace(b) local _,ang=d.Rotation:ToAxisAngle()
+      return d.Position.Magnitude<=.025 and math.abs(ang)<=.015
+    end
+    local function visible(p) return p and p:IsDescendantOf(workspace) and p.Transparency<.999 and p.LocalTransparencyModifier<.999 end
+    local function maps(p)
+      local a=p:FindFirstChildOfClass("SurfaceAppearance")
+      if not a then return nil end
+      local s=Motors.sourceMaps(a)
+      return {instance=a,mode=a.AlphaMode,tint=a.Color,col=s and s.col,n=s and s.n,r=s and s.r,m=s and s.m,read=s~=nil}
+    end
+    local function appearance(p)
+      return {mesh=p.MeshId,tex=p.TextureID,alpha=p.Transparency,ltm=p.LocalTransparencyModifier,color=p.Color,mat=p.Material,variant=p.MaterialVariant,
+        reflect=p.Reflectance,size=p.Size,collide=p.CanCollide,query=p.CanQuery,touch=p.CanTouch,ds=p.DoubleSided,sa=maps(p)}
+    end
+    local function equalLook(a,b,identity,ignoreLtm)
+      if a.mesh~=b.mesh or a.tex~=b.tex or math.abs(a.alpha-b.alpha)>.001 or not ignoreLtm and math.abs(a.ltm-b.ltm)>.001 or a.color~=b.color or a.mat~=b.mat or a.variant~=b.variant
+        or math.abs(a.reflect-b.reflect)>.001 or (a.size-b.size).Magnitude>.005 or a.collide~=b.collide or a.query~=b.query or a.touch~=b.touch or a.ds~=b.ds or (a.sa~=nil)~=(b.sa~=nil) then return false end
+      if a.sa then local x,y=a.sa,b.sa
+        if not x.read or not y.read or identity and x.instance~=y.instance or x.mode~=y.mode or x.tint~=y.tint or x.col~=y.col or x.n~=y.n or x.r~=y.r or x.m~=y.m then return false end
+      end return true
+    end
+    local function wheelMatches(model,list)
+      local by={} local n=0 for _,p in ipairs(model:GetDescendants()) do if p:IsA("MeshPart") then local k=p.Name..":"..p.MeshId by[k]=(by[k] or 0)+1 n+=1 end end
+      for _,e in ipairs(list) do local k=e.part.Name..":"..e.part.MeshId if not by[k] or by[k]<1 or e.part.MeshId=="" then return false,n end by[k]-=1 end
+      return n==#list,n
+    end
+    local function helmGroups(r)
+      local n=0 local c=r.cabin
+      if c and c.model and c.model:IsDescendantOf(workspace) then for _,k in ipairs(c.turning or {}) do if k.p:IsA("MeshPart") and k.p.MeshId~="" and visible(k.p) then n+=1 break end end end
+      if r.helm then for _,k in ipairs(r.helm.parts or {}) do if k.part:IsA("MeshPart") and k.part.MeshId~="" and visible(k.part) then n+=1 break end end end
+      if r.steer then for _,p in ipairs(r.steer:GetDescendants()) do if p:IsA("BasePart") and visible(p) then n+=1 break end end end
+      return n
+    end
+    for i,m in ipairs(Motors) do
+      local row={} local function check(ok,why) if not ok then row[#row+1]=why end return ok end
+      local info={body=0,wheels=0,cabin="none",glass=0,detached=0,shattered=0,oldDebris=0,eye="-"}
+      local ok,err=xpcall(function()
+        index=i paint=m.color or 1 cameraMode=1 v.speed=0 v.steer=0 v.cool=0
+        local t=os.clock() local built=spawn() maxBuild=math.max(maxBuild,(os.clock()-t)*1000)
+        assert(built~=false and spec.id==m.id and rig and rig.kit and rig.kit.v3 and rig.skin.v3,"actual source rig unavailable or stale previous rig")
+        local kit=rig.kit local asset=assert(shelf:FindFirstChild(kit.name),"actual imported kit missing")
+        assert(kit.name==m.asset.."_v3" or kit.name==m.asset.."_t3","wrong source body "..kit.name)
+        check(type(asset:GetAttribute("ImportedAssetId"))=="number" and asset:GetAttribute("ImportedAssetId")>0,"source import identity absent")
+        if m.sourceAssetId then check(asset:GetAttribute("ImportedAssetId")==m.sourceAssetId,"approved source ID changed") end
+        local original={} local expectedBody=#kit.body
+        local detail=m.asset=="r63_sirocco" and q>=3 and qaEngineID>0
+        for _,e in ipairs(kit.body) do
+          if not (detail and e.cat=="E" and e.part.Name=="SE01_ffffff") then original[e]=true end
+        end
+        if m.asset=="r63_sirocco" and qaEngineID>0 then
+          check((rig.skin.engineHigh==true)==detail,"source engine mode differs from quality policy")
+          local engine=assert(shelf:FindFirstChild("r65_sirocco_engine_v1"),"approved detailed engine asset missing")
+          check(engine:GetAttribute("ImportedAssetId")==qaEngineID,"detailed engine approval identity changed")
+          local seen={} local count=0
+          for _,k in ipairs(rig.skin.parts) do if k.e.sourceEngineRole then
+            local name=k.e.part.Name local p=k.part
+            check(detail and qaEngineRoles[name] and not seen[name] and k.e.part:IsDescendantOf(engine) and p.MeshId==k.e.part.MeshId and p.MeshId~="", "genuine source engine mesh missing/replaced/duplicate: "..name)
+            seen[name]=true count+=1 original[k.e]=true
+            local at=k.e.cf.Position local half=k.e.size/2
+            check(math.abs(at.X)+half.X<=2.2 and at.Z-half.Z>=1.6 and at.Z+half.Z<=7.15 and at.Y-half.Y>=1.85 and at.Y+half.Y<=3.9,"actual detailed engine outside source rear bay "..name)
+          end end
+          check(count==(detail and 8 or 0),"actual detailed engine expected eight source components only")
+          if detail then expectedBody+=7 end
+        end
+        local bodyCount=0 local pre={} local panelExpected,glassExpected,gauges,sourcePanes={},{},{},{}
+        rig.skin:lights(false,false)
+        local beforeFrame=rig.body.PrimaryPart.CFrame
+        for _,k in ipairs(rig.skin.parts) do if original[k.e] then
+          local p=k.part local e=k.e bodyCount+=1
+          check(p:IsA("MeshPart") and p.MeshId~="" and p.MeshId==e.part.MeshId and p.Parent==rig.body and not pre[e],"lost/replaced/duplicate source body "..p.Name)
+          local s=appearance(p) s.part=p s.cf=beforeFrame:ToObjectSpace(p.CFrame) pre[e]=s
+          check(s.sa==nil or s.sa.read,"native source map properties unavailable "..p.Name)
+          check(s.ltm<.001,"outside source part has stale LTM "..p.Name)
+          if m.sourceCabin then
+            local expectOpaque=not (e.sourceInsert or e.cat=="G" or e.sourceLens or e.sourceLamp and e.sourceLamp.kind=="lens" or (e.cat=="J" or e.cat=="V") and not e.sourceLamp)
+            check(e.sourceKit==true and e.sourceOpaque==expectOpaque,"actual certified source role classification changed "..p.Name)
+            if expectOpaque then
+              check(s.alpha<.001 and s.ltm<.001 and (not s.sa or s.sa.mode==Enum.AlphaMode.Overlay or tostring(s.sa.mode)=="Enum.AlphaMode.Opaque"),"certified opaque native alpha not opaque "..p.Name)
+              if e.kind~="wheel" and e.kind~="helm" and not e.caliperCorner then check(s.ds,"certified real body sheet still one-sided "..p.Name)
+              else check(s.ds==e.part.DoubleSided,"closed wheel/helm/caliper changed native sidedness "..p.Name) end
+            end
+          end
+          if e.cat=="G" then
+            if m.sourceCabin and (e.sourceGlass or e.sourceGauge) then
+              local expected=singleGlass[m.asset] and singleGlass[m.asset][p.Name]==true
+              check(s.ds==expected,"actual selective pane sidedness changed "..p.Name)
+            end
+            info.glass+=1 check(s.alpha>=0 and s.alpha<.999,"stock real window/lens hidden "..p.Name)
+            if e.sourceGauge then gauges[#gauges+1]=p check(math.abs(p.Transparency-.93)<.001 and p.LocalTransparencyModifier<.001,"actual instrument lens not stock "..p.Name)
+            else
+              if e.sourceGlass then sourcePanes[#sourcePanes+1]=p check(math.abs(p.Transparency-e.sourceGlass.transparency)<.001,"stock source glazing changed "..p.Name) end
+              if math.abs(k.cf.Position.X)<kit.meta.dims.width*.14 and k.cf.Position.Z<-.4 then glassExpected[#glassExpected+1]=p end
+            end
+          elseif e.sourceInsert then check(s.alpha<1 and s.sa and s.sa.mode==Enum.AlphaMode.Transparency,"intended source perforation lost "..p.Name)
+          elseif e.cat~="J" and e.cat~="V" and e.cat~="L" and e.cat~="R" and e.cat~="A" then
+            -- Explicit opaque material roles: no inherited import-level transparency.
+            check(s.alpha<.001,"opaque source part transparent "..p.Name.." T="..string.format("%.3f",s.alpha))
+          end
+          if e.panel=="BF" or e.panel=="HD" then panelExpected[#panelExpected+1]=k end
+        end end
+        info.body=bodyCount check(bodyCount==expectedBody,"original source body count lost outside approved engine replacement")
+        for _,w in ipairs(rig.wheels) do local corner=(w.z<0 and "F" or "R")..(w.side>0 and "R" or "L") local match,n=wheelMatches(w.model,kit.wheels[corner]) info.wheels+=n check(match,"actual wheel source missing/replaced "..corner) end
+        check(#rig.wheels==4,"not four actual wheels")
+        local originalRig=rig local outsideHelm=helmGroups(rig) check(outsideHelm<=1,"duplicate outside steering groups")
+        cameraMode=3 setMode() frames(3)
+        check(rig==originalRig and not garage and cameraMode==3,"cockpit camera replaced actual rig")
+        local insideHelm=helmGroups(rig) check(insideHelm==1,"cockpit not exactly one real steering group: "..insideHelm)
+        local c=rig.cabin
+        if m.sourceCabin then
+          info.cabin="source" check(not c and rig.helm~=nil,"new source coupe used fake/second cabin")
+          local expected=measured[m.asset]
+          check(expected and #sourcePanes==expected.panes and #gauges==expected.gauge,"exact measured real pane/instrument roles changed")
+          for _,p in ipairs(sourcePanes) do local t=p.Transparency+(1-p.Transparency)*p.LocalTransparencyModifier
+            check(math.abs(t-.98)<.002,"source cockpit stock effective native window opacity wrong "..p.Name.." T="..tostring(t)) end
+          for _,p in ipairs(gauges) do check(math.abs(p.Transparency-.93)<.001 and p.LocalTransparencyModifier<.001,"cockpit instrument lens hidden/tinted "..p.Name) end
+        elseif c then
+          local donor=shelf:FindFirstChild(c.d.kit) info.cabin=c.d.kit
+          check(donor and donor:GetAttribute("Parts") and c.model and c.model:IsDescendantOf(workspace) and c.inside,"actual donor cabin not loaded/visible")
+          if c.model then
+            local real=0 for _,p in ipairs(c.model:GetDescendants()) do if p:IsA("MeshPart") and p.MeshId~="" then real+=1 end end check(real>7,"donor cabin stand-in/not genuine meshes")
+          end
+        else info.cabin="body" check(rig.helm~=nil,"no actual cabin or source steering group") end
+        local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position) local dims=kit.meta.dims
+        info.eye=string.format("%.2f/%.2f",eye.Y,dims.height)
+        check(finite(eye.X) and finite(eye.Y) and finite(eye.Z) and eye.Y<dims.height+.02 and eye.Y>0 and math.abs(eye.X)<dims.width*.55 and eye.Z>dims.front and eye.Z<dims.rear,"camera eye outside measured vehicle bounds "..tostring(eye))
+        if m.sourceCabin then
+          local e=measured[m.asset] local direction=rig.body.PrimaryPart.CFrame:VectorToObjectSpace(workspace.CurrentCamera.CFrame.LookVector)
+          check(e and (eye-e.eye).Magnitude<.03 and eye.Y<dims.height-.4,"actual camera differs from independently measured seat/roof bound "..tostring(eye))
+          check(e and direction:Dot(V(0,e.aim,-47).Unit)>.995,"actual forward camera direction differs from measured windshield ray")
+        end
+        local oldCabin=c and c.model
+        cameraMode=1 setMode() frames(2) rig.skin:lights(false,false)
+        check(not c or not c.inside and (not c.model or not c.model.Parent),"donor cabin still visible outside")
+        check(helmGroups(rig)<=1,"duplicate steering after camera return")
+        for e,a in pairs(pre) do check(a.part.Parent==rig.body and equalLook(a,appearance(a.part),true,false),"camera return lost actual stock appearance "..a.part.Name) end
+        -- Actual stationary crash entry point uses Dynamics + ordinary render/Wreck.
+        v.design=spec v.mid=spec.name=="VETRA" or spec.name=="ORBIT" v.speed=0 v.cool=0
+        assert(D.loadTest(v,1,7),"actual front impact rejected") frames(3)
+        check(v.serial>0 and rig.serial==v.serial and v.front>.72,"actual render did not apply severe frontal impact")
+        for _,k in ipairs(panelExpected) do if k.gone and k.part.Parent~=rig.body then
+          info.detached+=1
+          if m.sourceCabin and k.e.sourceOpaque then check(k.part.DoubleSided,"actual exposed detached source plate remains one-sided "..k.part.Name) end
+        else check(false,"authored severe front panel did not detach "..k.part.Name) end end
+        for _,p in ipairs(glassExpected) do if p.Transparency>=.999 then info.shattered+=1 else check(false,"front glass failed actual severe shatter "..p.Name) end end
+        cameraMode=3 setMode() frames(2)
+        for _,p in ipairs(glassExpected) do if p.Parent then check(p.Transparency>=.999,"cockpit opacity resurrected broken glass "..p.Name) end end
+        for _,p in ipairs(gauges) do check(p.Parent==rig.body and math.abs(p.Transparency-.93)<.001,"severe impact wrongly shattered instrument lens "..p.Name) end
+        cameraMode=1 setMode()
+        if m.sourceCabin then
+          local frozen={}
+          for _,k in ipairs(panelExpected) do if k.gone and k.part.Parent then
+            for _,b in ipairs(k.bones or {}) do check(b.frozen==true,"detached source retained live car-lattice record "..k.part.Name) end
+            for _,p in ipairs(k.part:GetDescendants()) do if p:IsA("Bone") then frozen[p]=p.Transform end end
+          end end
+          v.cool=0 v.speed=0 local serial=v.serial
+          assert(D.loadTest(v,6,7),"actual second rear impact rejected") frames(3)
+          check(v.serial>serial and rig.serial==v.serial,"actual second hit not applied")
+          for p,cf in pairs(frozen) do check(p.Parent and cfclose(p.Transform,cf),"later impact bent already detached source bone "..p.Name) end
+          for _,p in ipairs(gauges) do check(p.Parent==rig.body and math.abs(p.Transparency-.93)<.001,"second impact wrongly shattered instrument lens "..p.Name) end
+        end
+        local oldCar=car local oldBody=rig.body local t0=os.clock()
+        command("reset") frames(3) maxRepair=math.max(maxRepair,(os.clock()-t0)*1000)
+        check(v.serial==0 and rig~=originalRig and car~=oldCar and not oldCar.Parent and not oldBody.Parent,"actual repair did not replace old damaged rig")
+        if oldCabin then check(not oldCabin.Parent,"old donor cabin retained after repair") end
+        check(rig.kit==kit and spec.id==m.id and #rig.wheels==4,"repair source or wheels changed")
+        rig.skin:lights(false,false)
+        local restored=0 local f=rig.body.PrimaryPart.CFrame
+        for _,k in ipairs(rig.skin.parts) do local a=pre[k.e] if a then
+          restored+=1 local p=k.part check(p.Parent==rig.body and p~=a.part and not k.gone and equalLook(a,appearance(p),false,false),"repair original shape/material not restored "..p.Name)
+          check(cfclose(f:ToObjectSpace(p.CFrame),a.cf),"repair source relative transform drift "..p.Name)
+        end end
+        check(restored==bodyCount,"repair lost original source topology")
+        for _,k in ipairs(panelExpected) do if k.part.Parent then info.oldDebris+=1 end end -- existing finite-life world debris, not counted as attached
+        for _,w in ipairs(rig.wheels) do local corner=(w.z<0 and "F" or "R")..(w.side>0 and "R" or "L") check(wheelMatches(w.model,kit.wheels[corner]),"repair wheel source lost "..corner) end
+        cameraMode=1 setMode()
+      end,function(e) return tostring(e) end)
+      if not ok then row[#row+1]="fixture/runtime: "..err end
+      if #row==0 then passed+=1 else for _,msg in ipairs(row) do issues[#issues+1]=m.id..":"..msg end end
+      bodyN+=info.body wheelN+=info.wheels glassN+=info.glass detachedN+=info.detached shatteredN+=info.shattered oldDebrisN+=info.oldDebris if info.cabin~="none" then cabinN+=1 end
+      report("QA65 CAR",q,i,m.id,"body",info.body,"wheel meshes",info.wheels,"cabin",info.cabin,"eye",info.eye,"glass",info.glass,"detached",info.detached,"shattered",info.shattered,"old finite world debris",info.oldDebris,"issues",#row,table.concat(row," | "):sub(1,1100))
+      if #row>0 then -- restore test context, not production behavior; every next car still uses actual fresh spawn
+        cameraMode=1 if v then v.speed=0 v.cool=0 end
+      end
+      if i%4==0 then task.wait() end
+    end
+    G.quality,flow.quality,G.automatic,G.softBody,G.effects=oldQ,oldFlowQ,oldAuto,oldSoft,oldEffects flow.enabled=oldEnabled flow.protect=oldProtect G.limbo=oldLimbo
+    player:SetAttribute("Mods",oldMods) for _,k in ipairs(attrs) do player:SetAttribute(k,oldAttrs[k]) end
+    report("QA65 MATRIX",q,"cars",#Motors,"pass",passed,"body meshes",bodyN,"wheel meshes",wheelN,"cabins",cabinN,"windows",glassN,"detached",detachedN,"shattered",shatteredN,"old finite debris",oldDebrisN,"peak build CPU ms",maxBuild,"peak repair incl frames ms",maxRepair,"issues",#issues)
+    assert(#issues==0 and passed==#Motors,"R65 strict matrix issues Q"..q..": "..table.concat(issues," | "):sub(1,1200))
+  end
+  guard("qa65matrixq1",function() qa65matrix(1) end)
+  guard("qa65matrixq2",function() qa65matrix(2) end)
+  guard("qa65matrixq3",function() qa65matrix(3) end)
+  guard("qa65matrixq4",function() qa65matrix(4) end)
+  guard("qa65sourceRigid",function()
+    VIEW=Vector2.new(844,390)
+    local shelf=assert(REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60))
+    local oldQ,oldSoft,oldAuto,oldEnabled,oldProtect=G.quality,G.softBody,G.automatic,flow.enabled,flow.protect
+    local oldMods=player:GetAttribute("Mods") player:SetAttribute("Mods","{}")
+    G.automatic=false flow.enabled=false flow.protect=flow.time+100000 G.limbo=false garage=false trial.active=false trial.bench=false
+    player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) player:SetAttribute("InParking",false) player:SetAttribute("InApartment",false) player:SetAttribute("Studio",false)
+    place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+    local count,allSkinned,allRest=0,0,0 local reference={}
+    local function restBones(p)
+      local out={} local n=0
+      for _,b in ipairs(p:GetDescendants()) do if b:IsA("Bone") then
+        local _,angle=b.Transform.Rotation:ToAxisAngle()
+        assert(b.Transform.Position.Magnitude<.001 and math.abs(angle)<.001,"fresh actual rest bone already deformed")
+        assert(not out[b.Name],"duplicate real lattice joint name") out[b.Name]=b.CFrame n+=1
+      end end
+      return out,n
+    end
+    -- Some approved source imports have no Bone children despite authored skinning;
+    -- compare the rigid path against the production soft path's real rest lattice,
+    -- not a fabricated source skeleton or a different approximation.
+    for q=1,4 do
+      reference={} G.quality=q flow.quality=q G.softBody=true
+      for i,m in ipairs(Motors) do if m.sourceCabin and not reference[m.asset] then
+      local deadline=os.clock()+25 repeat task.wait(.1) until Motors.sourceReady(m) or os.clock()>deadline
+      assert(Motors.sourceReady(m),"real source kit missing "..m.id)
+      index=i paint=m.color or 1 cameraMode=1 spawn() frames(2)
+      local roles={} reference[m.asset]=roles
+      for _,k in ipairs(rig.skin.parts) do if k.e.sourceKit and k.e.part:IsA("MeshPart") then
+        local p=k.part local native,skinned=pcall(function() return k.e.part.HasSkinnedMesh end)
+        assert(native,"native HasSkinnedMesh property unavailable; no rigid visibility claim")
+        local bones,n=restBones(p)
+        if skinned then assert(n>0,"actual native skinned soft reference lacks rest lattice "..p.Name) end
+        roles[k.e.part]={mesh=p.MeshId,skinned=skinned,bones=bones,n=n}
+      end end
+    end end
+      G.softBody=false
+      for i,m in ipairs(Motors) do if m.sourceCabin then
+        index=i paint=m.color or 1 cameraMode=1 spawn() frames(2)
+        local actual=assert(rig.kit and shelf:FindFirstChild(rig.kit.name))
+        assert(spec.id==m.id and rig.skin.v3 and rig.kit.name==m.asset.."_v3" and actual:GetAttribute("ImportedAssetId")>0,"wrong real source rig rigid")
+        local countSkin,countRest,countRoles=0,0,0 local refs=assert(reference[m.asset])
+        for _,k in ipairs(rig.skin.parts) do if k.e.sourceKit then
+          local p=k.part local expected=assert(refs[k.e.part],"source role not in actual soft reference") countRoles+=1
+          assert(p.MeshId==expected.mesh and p.MeshId~="" and p.Parent==rig.body,"rigid source mesh replaced/detached at stock")
+          local bones,n=restBones(p) assert(#k.bones==0,"rigid source unexpectedly retained active deformation records")
+          if expected.skinned then
+            countSkin+=1 countRest+=n
+            assert(n==expected.n and n>0,"native skinned rigid source lost actual rest lattice "..p.Name)
+            for name,cf in pairs(expected.bones) do local b=assert(bones[name],"rigid lost exact soft joint "..name) local d=cf:ToObjectSpace(b) local _,a=d.Rotation:ToAxisAngle() assert(d.Position.Magnitude<.001 and math.abs(a)<.001,"rigid rest lattice frame changed "..name) end
+          end
+        end end
+        local refN=0 for _ in pairs(refs) do refN+=1 end assert(countRoles==refN,"rigid source lost body roles")
+        cameraMode=3 setMode() frames(3) cameraMode=1 setMode() frames(2)
+        report("QA65 RIGID",q,m.id,"actual native skinned body roles",countSkin,"real retained rest Bones",countRest,"active deformations zero") count+=1 allSkinned+=countSkin allRest+=countRest
+      end end
+    end
+    assert(count==16,"R65 all four source cars x four quality tiers rigid")
+    player:SetAttribute("Mods",oldMods) G.quality=oldQ G.softBody=oldSoft G.automatic=oldAuto flow.enabled=oldEnabled flow.protect=oldProtect
+    report("QA65 SOURCE RIGID PASS",count,"actual source rigs","native skinned roles",allSkinned,"retained real rest Bones",allRest,"no active deformation, no pixel claim")
+  end)
+
   -- R63: no stand-ins are accepted here. New cars use sourceCabin, not the old separate Cabin kit.
   -- R64: four physical source caliper islands follow steering and suspension; rolling rotors spin separately.
   guard("calipers64",function()
@@ -7214,9 +8014,301 @@ do
     assert(e.QBFL01_c4c2c2 and e.QBFL02_636d6e and e.QBFJ01_727a80 and e.QBFK02_ffffff and e.QBRV02_72787e and e.QBRK02_ffffff and not e.QBFL01_f2f5ff,"new exact original optic/cover/trim groups not present")
     report("SOURCEFRONT64",n,"real revised Sirocco imported front optics, front/rear covers and original trim; run sourcelamps64 for native behavior")
   end)
+  guard("sourcecabin65",function()
+    local oldQ,oldV,oldMode,oldIndex,oldSoft,oldVariants=G.quality,VIEW,cameraMode,index,G.softBody,G.carVariants
+    local expected={r63_sirocco={eye=V(-1.33,3.55,-.35),panes=6},r63_velaro={eye=V(-1.22,3.65,-.35),panes=2},r64_vxr={eye=V(-1.38,3.30,-.20),panes=3}}
+    local W=module("Works") local count=0
+    for id,e in pairs(expected) do
+      local motor,i for j,m in ipairs(Motors) do if m.id==id then motor,i=m,j break end end
+      local t=os.clock() repeat task.wait(.25) until Motors.sourceReady(motor) or os.clock()-t>60
+      assert(motor and Motors.sourceReady(motor),"actual donor missing "..id)
+      local kit=assert(G.kit3(motor.asset.."_v3"))
+      for q=1,4 do
+        G.quality=q G.carVariants=q>=3 G.softBody=q>=3 index=i cameraMode=1 spawn()
+        assert(rig.kit==kit and not rig.cabin and rig.helm,"actual donor not used in cockpit")
+        local countI=0 for _,k in ipairs(rig.skin.parts) do if k.e.cat=="I" then assert(k.part:IsA("MeshPart") and k.part.MeshId~="" and k.part.Transparency<.5,"actual donor interior missing/transparent") countI+=1 end end
+        assert(countI>0,"no actual donor interior parts")
+        local body=rig.body.PrimaryPart.CFrame
+        VIEW=Vector2.new(844,390) ui:layout(VIEW.X,VIEW.Y) cameraMode=3 setMode() view(1/30,body,body)
+        local initialEye=body:PointToObjectSpace(camera.CFrame.Position)
+        report("SOURCECABIN65 actual driver eye",id,q,tostring(initialEye),"roof max",kit.meta.dims.height,"near plane",camera.NearPlaneZ)
+        assert((initialEye-e.eye).Magnitude<.02 and initialEye.Y<kit.meta.dims.height-.4,"actual driver eye above cabin/incorrect seat "..id)
+        local glass={} local sides=0 local single={r63_sirocco={QTKG01_0d2058=true},r63_velaro={SG04_808080=true},r64_vxr={SG01_000000=true,ORG01_000000=true,OLG01_000000=true}}
+        for _,k in ipairs(rig.skin.parts) do if k.e.sourceGlass then
+          glass[#glass+1]={k=k,t=k.part.Transparency,c=k.part.Color}
+          local double=single[id][k.part.Name]==true if k.part.DoubleSided then sides+=1 end
+          assert(k.part.DoubleSided==double,"single source pane lost inside backface OR thick shell stacks alpha "..k.part.Name)
+        end end assert(#glass==e.panes,"exact real window roles missing")
+        report("SOURCECABIN65 native window sides",id,q,sides,#glass)
+        for opt=1,4 do
+          for _,g in ipairs(glass) do local p,k=g.k.part,g.k p.Transparency=g.t p.Color=g.c if opt>1 then W.dress(G,p,k.e,{glass=opt},motor.asset) end end
+          local alpha=({1,.82,.60,.36})[opt] local visible=({.98,.9296,.868,.8008})[opt]
+          rig.skin:camera(true) for _,g in ipairs(glass) do local p=g.k.part assert(math.abs(p.Transparency-g.t*alpha)<.001 and math.abs(p.Transparency+(1-p.Transparency)*p.LocalTransparencyModifier-visible)<.002,"inside tint not distinct/readable "..id..":"..opt) assert(p.DoubleSided==(single[id][p.Name]==true),"inside face mode changed") end
+          rig.skin:camera(false) for _,g in ipairs(glass) do local p=g.k.part assert(p.LocalTransparencyModifier==0 and math.abs(p.Transparency-g.t*alpha)<.001,"outside tint lost") assert(p.DoubleSided==(single[id][p.Name]==true),"outside face mode changed") end
+        end
+        for _,g in ipairs(glass) do local p=g.k.part p.Transparency=g.t p.Color=g.c end
+        for _,vp in ipairs({Vector2.new(844,390),Vector2.new(390,844)}) do
+          VIEW=vp ui:layout(vp.X,vp.Y) cameraMode=3 setMode() rig.skin:camera(true) view(1/30,body,body)
+          local at=body:PointToObjectSpace(camera.CFrame.Position) assert((at-e.eye).Magnitude<.02,"first person camera not at measured genuine seat "..id.." "..tostring(at))
+          for _,k in ipairs(rig.skin.parts) do if k.e.cat=="I" then assert(k.part.LocalTransparencyModifier==0,"genuine cockpit hidden") end end
+        end
+        -- Actual render motion uses the same body frame; no camera detached from the seat.
+        place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) flow.protect=flow.time+5 v.speed=35 cameraMode=3 setMode() frames(6)
+        assert(cameraMode==3 and rig.bodyCF and (rig.bodyCF:PointToObjectSpace(camera.CFrame.Position)-e.eye).Magnitude<.03,"moving real camera lost donor seat")
+        cameraMode=1 setMode() rig.skin:camera(false)
+        for _,g in ipairs(glass) do local p=g.k.part assert(p.LocalTransparencyModifier==0 and math.abs(p.Transparency-g.t)<.001,"stock outside reset wrong") end
+        local shattered=glass[1].k.part shattered.Transparency=1 rig.skin:camera(true) assert(shattered.Transparency==1 and shattered.LocalTransparencyModifier==0,"broken window resurrected")
+        rig.skin:camera(false)
+        if id=="r63_velaro" then
+          local gauge=assert(rig.body:FindFirstChild("SG05_808080")) assert(gauge.DoubleSided and not table.find(rig.skin.glass,gauge) and math.abs(gauge.Transparency-.93)<.001,"instrument lens not isolated from glass list")
+          rig.skin:camera(true) assert(gauge.LocalTransparencyModifier==0,"instrument lens removed from view") rig.skin:camera(false)
+          -- Front and side severe actual collisions exercise original glazing deformation without treating the gauge as a side window.
+          v.serial+=1 v.hit={force=1,power=100,x=-.5,f=1,kind="wall"} v.front=.9 v.damage[1]=.9 v.damage[2]=.9 v.damage[3]=.9
+          rig.skin:apply(v,D) assert(math.abs(gauge.Transparency-.93)<.001 and not gauge:FindFirstChild("Cracks"),"actual player instrument lens shattered as windshield")
+        end
+        count+=1 report("SOURCECABIN65",id,"Q",q,"actual interior",countI,"windows",#glass,"measured eye",tostring(e.eye),"portrait/landscape+4 tint levels")
+      end
+    end
+    G.quality=oldQ G.carVariants=oldVariants G.softBody=oldSoft index=oldIndex VIEW=oldV cameraMode=oldMode spawn() setMode()
+    assert(count==12,"donor and quality coverage") report("SOURCECABIN65 PASS",count,"actual original interiors and measured eye, 4 distinct interior/outside tints, no lost glass or body")
+  end)
+  guard("studio65",function()
+    local oq,oa,of,ol,ov=G.quality,G.automatic,G.effects,G.lampChoice,VIEW
+    local oldFilter,oldTraffic,oldInspect=light.filter,flow.enabled,G.inspectPanels
+    G.automatic=false G.effects=true G.lampChoice=true G.inspectPanels=nil flow.enabled=false
+    local function stage()
+      local n,neon,allLights,enabled,shadows=0,0,0,0,0
+      local minDot=1
+      for _,p in ipairs(bay:GetDescendants()) do
+        if p:IsA("BasePart") then n+=1 if p.Material==Enum.Material.Neon then neon+=1 end end
+        if p:IsA("Light") then
+          allLights+=1
+          if p.Enabled then enabled+=1 if p.Shadows then shadows+=1 end end
+          assert(p:IsA("SurfaceLight") and p.Face==Enum.NormalId.Bottom and p.Range<=27.01,"actual bounded broad light")
+          local dir=p.Parent.CFrame:VectorToWorldSpace(Vector3.new(0,-1,0))
+          local target=(studioFrame*Vector3.new(0,2,0)-p.Parent.Position).Unit
+          minDot=math.min(minDot,dir:Dot(target))
+        end
+      end
+      return n,neon,allLights,enabled,shadows,minDot
+    end
+    local function profile()
+      return {lighting.ClockTime,lighting.GeographicLatitude,lighting.Brightness,lighting.Ambient,lighting.OutdoorAmbient,lighting.ColorShift_Top,lighting.EnvironmentDiffuseScale,lighting.EnvironmentSpecularScale,lighting.ShadowSoftness,lighting.ExposureCompensation,light.grade.TintColor,light.grade.Contrast,light.grade.Saturation,light.grade.Brightness,light.air.Color,light.air.Decay,light.air.Density,light.air.Glare,light.air.Haze,light.air.Offset,light.glow.Intensity,light.glow.Threshold,light.glow.Size,light.rays.Intensity}
+    end
+    local function equal(a,b,label)
+      assert(#a==#b)
+      for i,x in ipairs(a) do
+        if typeof(x)=="number" then assert(math.abs(x-b[i])<.00002,label.." property "..i.." "..tostring(x).." vs "..tostring(b[i]))
+        else assert(x==b[i],label.." property "..i) end
+      end
+    end
+    local function check(q,label)
+      local n,neon,lamp,enabled,shadow,dot=stage()
+      report("STUDIO65 actual stage precheck",label,n,neon,lamp,enabled,shadow,dot)
+      assert(n<=64 and n>30 and neon==0 and lamp==4 and enabled==(q>=3 and 4 or 2) and shadow==(q>=3 and 1 or 0) and dot>.92,"studio architecture/light budget or aim")
+      assert(light.presentation and bay.Parent==workspace and not glow.Enabled and not rays.Enabled and not blur.Enabled)
+      assert(math.abs(lighting.EnvironmentSpecularScale-1)<.001 and math.abs(lighting.EnvironmentDiffuseScale-.88)<.001 and light.air.Density==0 and light.air.Haze==0 and light.glow.Intensity==0 and light.rays.Intensity==0,"neutral studio profile")
+      assert(not headlamps() and G.lampChoice==true,"studio lamp should be independent of city")
+      report("STUDIO65",label,"parts/neon/lights/enabled/shadow",n,neon,lamp,enabled,shadow,"min lamp dot",dot,"brightness/exposure/specular/diffuse",lighting.Brightness,lighting.ExposureCompensation,lighting.EnvironmentSpecularScale,lighting.EnvironmentDiffuseScale,"air/haze/bloom",light.air.Density,light.air.Haze,light.glow.Intensity)
+    end
+    local function paintSnapshot()
+      local out={}
+      for _,k in ipairs(rig.skin.parts or {}) do if k.e.cat=="P" then
+        local p=k.part local a=p:FindFirstChildOfClass("SurfaceAppearance")
+        local maps=a and Motors.sourceMaps(a)
+        out[p]={p.Color,p.Material,p.MaterialVariant,p.Reflectance,p.Transparency,p.DoubleSided,maps and maps.col or "",maps and maps.n or "",maps and maps.r or "",maps and maps.m or ""}
+      end end
+      return out
+    end
+    local function paintParity(snap)
+      local after=paintSnapshot() local n=0 for p,props in pairs(snap) do local a=assert(after[p]) equal(props,a,"authored paint changed "..p.Name) n+=1 end assert(n>0)
+    end
+    local m,i for j,q in ipairs(Motors) do if q.id=="r64_vxr" then m,i=q,j break end end assert(m and i)
+    local t=os.clock()+60 repeat task.wait(.25) until Motors.sourceReady(m) or os.clock()>t
+    assert(Motors.sourceReady(m)) index=i toGarage() assert(rig.skin.v3)
+    local filters={{hour=12.4},{hour=1},{hour=16,rain=.8}}
+    local stable
+    for _,q in ipairs({1,2,3,4}) do
+      G.quality=q flow.quality=q prefs() atelier(false)
+      local city={}
+      for j,f in ipairs(filters) do light.filter=f light.apply(false) light.adapt(0) city[j]=profile() end
+      atelier(true)
+      local paint=paintSnapshot()
+      for j,f in ipairs(filters) do
+        light.filter=f light.apply(false) frames(4) check(q,"Q"..q.." condition"..j)
+        local now=profile() if not stable then stable=now else equal(stable,now,"stable indoor day/weather") end
+        paintParity(paint)
+      end
+      local total,worst=0,0
+      for n=1,90 do local t0=os.clock() render(1/30) local d=(os.clock()-t0)*1000 total+=d worst=math.max(worst,d) if n%15==0 then task.wait() end end
+      report("STUDIO65 render Q",q,total/90,worst,"frames",90)
+      -- Only the actual lamps of this source rig, never the billboard halo/beam sprites.
+      assert(G.studioLamp(true)) frames(2) assert(headlamps())
+      local lit=0 for _,k in ipairs(rig.skin.heads) do if k.e.sourceEmitter and k.part.Material==Enum.Material.Neon and k.part.Transparency==0 then lit+=1 end end
+      assert(lit>0,"real authored emitter not lit")
+      for _,l in ipairs(rig.lamps) do assert(l.Enabled,"actual headlamp disabled") end
+      for _,b in ipairs(rig.cones or {}) do assert(not b.Enabled,"fake beam filled studio") end
+      if rig.glow then for _,a in ipairs({rig.glow.head,rig.glow.tail}) do for _,g in ipairs(a) do assert(not g.gui.Enabled,"billboard halo covered actual optics") end end end
+      assert(not G.studioLamp(false)) frames(2) assert(not headlamps())
+      -- Exercise the real integrated inspection commands, not a synthetic pane state.
+      command("studioinspect") assert(G.inspectPanels and not G.inspectPanels.cabin,"actual inspect open")
+      command("inspectcabin") frames(2) assert(G.inspectPanels and G.inspectPanels.cabin,"actual cabin inspection opened")
+      local ambient=assert(rig.studioCourtesy)
+      assert(ambient:IsA("PointLight") and ambient.Parent:IsA("Attachment") and ambient.Parent.Parent==rig.body.PrimaryPart and not ambient.Shadows and ambient.Range<=6 and ambient.Enabled)
+      command("inspectback") frames(2) assert(not ambient.Enabled and not G.inspectPanels)
+      command("studioinspect") command("inspectcabin") frames(2) assert(ambient.Enabled)
+      atelier(false) frames(1)
+      assert(not ambient.Enabled and not G.inspectPanels,"cabin light or inspection leaked outside")
+      local _,_,_,on=stage() assert(on==0 and bay.Parent==nil and not light.presentation and headlamps() and G.lampChoice==true)
+      for j,f in ipairs(filters) do light.filter=f light.apply(false) light.adapt(0) equal(city[j],profile(),"exact restored city Q"..q.." condition"..j) end
+      report("STUDIO65 actual authored lamp and city exact restore Q",q,lit,"cabin ambient",1)
+    end
+    atelier(true)
+    local oldPreview=G.preview
+    local function projected()
+      local mn=Vector2.new(1e9,1e9) local mx=Vector2.new(-1e9,-1e9)
+      local focal=VIEW.Y/(2*math.tan(math.rad(camera.FieldOfView)*.5))
+      local n=0
+      local function model(root)
+        for _,p in ipairs(root:GetDescendants()) do
+          if p:IsA("BasePart") and p.Transparency<.99 and p.LocalTransparencyModifier<.99 then
+            local hs=p.Size*.5
+            for _,x in ipairs({-hs.X,hs.X}) do for _,y in ipairs({-hs.Y,hs.Y}) do for _,z in ipairs({-hs.Z,hs.Z}) do
+              local pt=camera.CFrame:PointToObjectSpace(p.CFrame*Vector3.new(x,y,z))
+              assert(pt.Z<0,"actual studio model behind camera")
+              local px=VIEW.X/2-pt.X/pt.Z*focal local py=VIEW.Y/2+pt.Y/pt.Z*focal
+              mn=Vector2.new(math.min(mn.X,px),math.min(mn.Y,py)) mx=Vector2.new(math.max(mx.X,px),math.max(mx.Y,py)) n+=1
+            end end end
+          end
+        end
+      end
+      model(rig.body) for _,w in ipairs(rig.wheels or {}) do model(w.model) end
+      assert(n>0) return mn,mx
+    end
+    for _,id in ipairs({"r63_sirocco","r63_velaro","r64_vxr"}) do
+      local ix for j,q in ipairs(Motors) do if q.id==id then ix=j break end end assert(ix)
+      local deadline=os.clock()+60 repeat task.wait(.25) until Motors.sourceReady(Motors[ix]) or os.clock()>deadline
+      assert(Motors.sourceReady(Motors[ix])) index=ix assert(spawn()~=false and rig.skin.v3) frames(4)
+      for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}) do
+        VIEW=vp ui:layout(vp.X,vp.Y)
+        local menu=ui.menuFrame
+        assert(menu.Position.X.Offset>=0 and menu.Position.Y.Offset>=0 and (menu.Position.X.Offset+menu.Size.X.Offset)*ui.scale<=vp.X+.01 and (menu.Position.Y.Offset+menu.Size.Y.Offset)*ui.scale<=vp.Y+.01,"studio menu offscreen")
+        local count,minSpace,minWidth=0,1e9,1e9
+        local pad=math.clamp(math.min(vp.X,vp.Y)*.025,8,20)
+        local x0,y0,x1,y1=pad,math.max(pad,math.min(vp.Y*.28,150*ui.scale)),vp.X-pad,vp.Y-pad
+        if ui.portrait then y1=math.min(y1,menu.Position.Y.Offset*ui.scale-pad)
+        else x0=math.max(x0,(menu.Position.X.Offset+menu.Size.X.Offset)*ui.scale+pad) end
+        for _,angle in ipairs({-.79,0,math.pi/2,math.pi,math.pi*1.5}) do
+          for _,zoom in ipairs({.8,1.4}) do
+            orbit=angle orbitHold=now+100 elevation=angle==0 and 8.5 or 6.1 G.preview=zoom
+            frames(18)
+            local mn,mx=projected()
+            local clearance=math.min(mn.X-x0,mn.Y-y0,x1-mx.X,y1-mx.Y)
+            minSpace=math.min(minSpace,clearance) minWidth=math.min(minWidth,mx.X-mn.X)
+            assert(clearance>=-1.0 and mx.X-mn.X>90,"actual source car clipped or too small "..id.." "..vp.X.." "..angle.." zoom "..zoom.." bounds "..tostring(mn).." "..tostring(mx).." safe "..x0.." "..y0.." "..x1.." "..y1)
+            count+=1
+          end
+        end
+        report("STUDIO65 actual source fit",id,vp.X,vp.Y,"poses",count,"min safe px",minSpace,"min width px",minWidth)
+      end
+    end
+    G.preview=oldPreview
+    atelier(false) G.quality,G.automatic,G.effects,G.lampChoice,VIEW=oq,oa,of,ol,ov flow.enabled=oldTraffic flow.quality=oq G.inspectPanels=oldInspect light.filter=oldFilter light.apply(true) prefs()
+    report("STUDIO65 native stable indoor actual source materials/lights/scene and exact city restoration; CPU only, not GPU pixels or device FPS")
+  end)
+  guard("studioinspect65",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local pr=assert(H.profile[me]) pr.cash=1600000 pr.daily=module("Career").day() H.career.leave(me)
+    local id="r63_sirocco" local m for _,q in ipairs(Motors) do if q.id==id then m=q break end end
+    assert(m and Motors.sourceReady(m),"actual showroom donor unavailable")
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")
+    assert(shelf:WaitForChild("r65_sirocco_engine_v1",60),"approved detailed engine missing")
+    assert(G.studioLamp,"actual studio lighting runtime missing")
+    if not pr.owned[id] then assert(INVOKE("Shop","buy",id)==true,"actual source ownership failed") end
+    player:SetAttribute("Wanted",0)
+    if player:GetAttribute("InParking")~="studio" then G.estateNet:FireServer("home") local t=os.clock() repeat wait_(.2) until player:GetAttribute("InParking")=="studio" and street.on or os.clock()-t>8 end
+    assert(player:GetAttribute("InParking")=="studio" and street.on,"real home garage unavailable")
+    wait_(.65) G.estateNet:FireServer("tune",id) local t=os.clock()
+    repeat wait_(.2) until player:GetAttribute("Studio")=="studio" and player:GetAttribute("WorkshopCar")==id and garage and not street.on or os.clock()-t>8
+    assert(spec.id==id and garage and G.studio and rig.kit and rig.kit.v3 and rig.skin.engineHigh,"actual donor studio/high engine unavailable")
+    local money,rev=pr.cash,pr.rev local net=remote("EstateNet") local sent=table.clone(net.sent)
+    local function noSend() for k,v in pairs(net.sent) do assert(v==(sent[k] or 0),"inspection sent Estate remote "..k) end assert(pr.cash==money and pr.rev==rev,"inspection changed wallet/save") end
+    local pgGui=assert(pg:FindFirstChild("NewYorkDrive"))
+    local function gui(n) return assert(pgGui:FindFirstChild(n,true),"inspection control missing "..n) end
+    local function rect(f)
+      local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+      local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+      for _,n in ipairs(chain) do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale") local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
+        x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+        if ns then ss*=ns.Scale end w,h=fw,fh
+      end return {x,y,x+w,y+h}
+    end
+    local function bounds(f)
+      local r=rect(f) assert(r[1]>=-.6 and r[2]>=-.6 and r[3]<=VIEW.X+.6 and r[4]<=VIEW.Y+.6 and r[4]-r[2]>=39.9 and r[3]-r[1]>=39.9,"inspection physical target outside/small "..f.Name) return r
+    end
+    local function overlap(a,b) return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+    local function projected()
+      local cameraCF=camera.CFrame local tan=math.tan(math.rad(camera.FieldOfView/2)) local aspect=VIEW.X/VIEW.Y
+      local mnx,mny,mxx,mxy=1e9,1e9,-1e9,-1e9
+      local function mesh(p)
+        if not p:IsA("MeshPart") or p.Transparency>=.99 then return end
+        for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
+          local a=cameraCF:PointToObjectSpace(p.CFrame*V(p.Size.X*.5*x,p.Size.Y*.5*y,p.Size.Z*.5*z))
+          assert(a.Z<-.5,"inspection camera penetrates exterior")
+          local sx=(.5+a.X/(-a.Z*tan*aspect)*.5)*VIEW.X local sy=(.5-a.Y/(-a.Z*tan)*.5)*VIEW.Y
+          mnx,mny,mxx,mxy=math.min(mnx,sx),math.min(mny,sy),math.max(mxx,sx),math.max(mxy,sy)
+        end end end
+      end
+      for _,p in ipairs(rig.body:GetDescendants()) do mesh(p) end for _,w in ipairs(rig.wheels) do for _,p in ipairs(w.model:GetDescendants()) do mesh(p) end end
+      report("STUDIOINSPECT65 bounds",VIEW.X,VIEW.Y,mnx,mny,mxx,mxy)
+      assert(mnx>=0 and mny>=0 and mxx<=VIEW.X and mxy<=VIEW.Y,"actual donor exterior clipped in clean inspection")
+    end
+    local shot,pics=shooter()
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(4) assert(gui("studioinspect").Visible,"inspection entry hidden") bounds(gui("studioinspect"))
+      G.studioLamp(q[1]=="tablet") frames(2) local oldStudioLamp=G.previewLampChoice
+      local oldOrbit,oldElevation,oldPreview=orbit,elevation,G.preview
+      local actualRig=rig command("studioinspect") frames(6)
+      assert(G.inspectPanels and not G.inspectPanels.doors and gui("StudioInspectBar").Visible and not ui.menuFrame.Visible and rig==actualRig,"clean non-fake inspect didn't open")
+      projected()
+      local bar=gui("StudioInspectBar") local actions={} for _,f in ipairs(bar:GetChildren()) do if f:IsA("TextButton") and f.Visible then actions[#actions+1]=f end end
+      for i,f in ipairs(actions) do local a=bounds(f) for j=i+1,#actions do assert(not overlap(a,rect(actions[j])),"inspection controls overlap") end end
+      assert(gui("inspectcabin").Visible and gui("inspectback").Visible and not bar:FindFirstChild("inspectdoors"),"unsupported door open control or missing actual cabin")
+      shot("studioinspect_exterior_"..q[1])
+      command("inspectcabin") frames(5) assert(G.inspectPanels.cabin and rig.skin.inside,"actual donor cabin mode missing")
+      local eye=rig.bodyCF:PointToObjectSpace(camera.CFrame.Position) assert((eye-V(-1.33,3.55,-.35)).Magnitude<.03,"inspect lost exact source driver eye")
+      assert(rig.studioCourtesy and rig.studioCourtesy.Enabled and rig.studioCourtesy:IsA("PointLight") and not rig.studioCourtesy.Shadows and rig.studioCourtesy.Range==6,"actual cabin fill missing")
+      shot("studioinspect_cabin_"..q[1])
+      command("inspectcabin") frames(5) assert(not G.inspectPanels.cabin and not rig.skin.inside,"inspection didn't leave cabin")
+      assert(not rig.studioCourtesy.Enabled,"cabin-only fill leaked outside")
+      assert(gui("inspectrear").Visible,"actual approved engine detail missing control") command("inspectrear") frames(60)
+      assert(G.inspectPanels.rear and math.abs(rig.skin.engineAngle-.90)<.003,"actual source engine hatch not opened")
+      local box=assert(rig.skin.panelBox.TK) local pivot=C(0,box.hi.Y,box.lo.Z) local delta=pivot*A(-.9,0,0)*pivot:Inverse()
+      for _,k in ipairs(box.list) do assert((k.part.Position-(rig.body.PrimaryPart.CFrame*delta*k.cf).Position).Magnitude<.02,"source hatch member didn't move") end
+      shot("studioinspect_engine_"..q[1])
+      assert(gui("inspectlamps").Visible) local savedLamp=G.lampChoice command("inspectlamps") frames(3)
+      assert(G.inspectPanels.lamps~=oldStudioLamp and G.previewLampChoice==not oldStudioLamp and G.lampChoice==savedLamp and headlamps()==not oldStudioLamp,"actual preview lamp toggle missing or changed road preference")
+      local lampN=0 for _,l in ipairs(rig.lamps) do if l.Enabled then lampN+=1 end end
+      assert((lampN>0)==not oldStudioLamp,"actual preview lamp instance state wrong")
+      for _,b in ipairs(rig.cones or {}) do assert(not b.Enabled,"studio road cone enabled") end
+      command("works") command("start") command("park") assert(G.inspectPanels and not G.works.open,"inspection allowed hidden menu action")
+      command("inspectback") frames(5)
+      assert(not G.inspectPanels and not G.inspectRear and not bar.Visible and ui.menuFrame.Visible and rig==actualRig,"inspection did not restore existing studio")
+      assert(orbit==oldOrbit and math.abs(elevation-oldElevation)<.01 and G.preview==oldPreview and (rig.skin.engineAngle or 0)==0 and not rig.studioCourtesy.Enabled and G.previewLampChoice==oldStudioLamp and G.lampChoice==savedLamp,"inspection left camera/hatch/lamp state")
+      noSend()
+    end
+    VIEW=Vector2.new(844,390) frames(4) command("studioinspect") command("inspectcabin") assert(G.inspectPanels and G.inspectPanels.cabin) spawn() frames(4)
+    assert(not G.inspectPanels and not G.inspectRear and not gui("StudioInspectBar").Visible and ui.menuFrame.Visible,"new rig leaked inspection state") noSend()
+    _G.DUMP=table.concat(pics,"\n") report("STUDIOINSPECT65 PASS","real source three layouts, centered exterior, measured cabin, optional certified engine/lamp, exact exit/spawn restore, no wallet/network, no unsafe doors")
+  end)
   guard("sourceglazing64",function()
     -- Exact uploaded source kits, not test cubes: test both qualities and the street reset path.
     local q0,variant0,soft0,index0,mode0=G.quality,G.carVariants,G.softBody,index,cameraMode
+    -- Prior paid tuning guards may leave the replicated presentation modified. This stock
+    -- property test selects the factory presentation without writing the real saved mods.
+    local oldMods=player:GetAttribute("Mods") local http=REAL:GetService("HttpService")
+    local mods=type(oldMods)=="string" and http:JSONDecode(oldMods) or {}
+    mods.r63_sirocco=nil player:SetAttribute("Mods",http:JSONEncode(mods))
     local expected={{"r63_sirocco",227/255,Color3.fromRGB(13,32,88),.12,6}}
     local function pane(p,e)
       assert(p:IsA("MeshPart") and p.MeshId~="" and p.Material==Enum.Material.Glass and not p.CastShadow,"source glazing replaced or opaque material")
@@ -7236,7 +8328,7 @@ do
         for _,p in ipairs(rig.skin.glass) do pane(p,e) end
         local atlas=0 for _,k in ipairs(rig.skin.parts) do if k.e.cat=="I" and (k.part.TextureID~="" or k.part:FindFirstChildOfClass("SurfaceAppearance")) then atlas+=1 end end
         assert(atlas>0,"source cabin atlas lost while dressing glazing")
-        rig.skin:camera(true) for _,p in ipairs(rig.skin.glass) do assert(p.LocalTransparencyModifier==1,"camera glazing not hidden") end
+        rig.skin:camera(true) for _,p in ipairs(rig.skin.glass) do assert(math.abs(p.Transparency+(1-p.Transparency)*p.LocalTransparencyModifier-.98)<.002,"factory cabin glazing not clear") end
         rig.skin:camera(false) for _,p in ipairs(rig.skin.glass) do pane(p,e) assert(p.LocalTransparencyModifier==0,"camera glazing not restored") end
       end
       -- Street and parked models use the same material profile; cracks, shatter, recycle keep it.
@@ -7252,15 +8344,28 @@ do
       obj:Destroy()
       report(e[1],"SOURCEGLAZING64",original,"real panes Q1+Q4, camera, street crack/shatter/reset",e[2],"transparency")
     end
-    -- The alternative Velaro source-gray A/B read as hazy; do NOT alter it or the legacy fleet.
+    -- Exact inspected Velaro windshield/deflector and instrument lens only; legacy glass unchanged.
     G.carVariants=true G.softBody=false
     for _,name in ipairs({"maywald_v3","r63_velaro_v3"}) do
       local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") assert(shelf:WaitForChild(name,60),"unchanged glazing fixture unavailable")
       local obj=assert(G.trafficModel3(name,0x8e3030,false)) obj.Parent=workspace local rec=G.trafficSkins[obj]
-      assert(rec and #rec.glass>0 and (name~="r63_velaro_v3" or #rec.glass==5),"unchanged glazing fixture missing")
-      for _,k in ipairs(rec.glass) do assert(math.abs(k.part.Transparency-.28)<.001 and math.abs(k.part.Reflectance-.38)<.001 and k.part.Color==Color3.fromRGB(14,19,26),"unchanged glass modified") end
+      assert(rec and #rec.glass>0 and (name~="r63_velaro_v3" or #rec.glass==4),"actual window/damaged optical glass fixtures missing")
+      for _,k in ipairs(rec.glass) do
+        local p=k.part
+        if name=="r63_velaro_v3" and (p.Name=="SG04_808080" or p.Name=="SG01_808080") then
+          assert(math.abs(p.Transparency-.82)<.001 and math.abs(p.Reflectance-.12)<.001 and p.Color==Color3.fromRGB(128,128,128),"real Velaro window glazing missing")
+        else assert(math.abs(p.Transparency-.28)<.001 and math.abs(p.Reflectance-.38)<.001 and p.Color==Color3.fromRGB(14,19,26),"unchanged glass modified") end
+      end
+      if name=="r63_velaro_v3" then
+        local gauge=assert(obj:FindFirstChild("SG05_808080")) assert(gauge:IsA("MeshPart") and gauge.MeshId~="" and math.abs(gauge.Transparency-.93)<.001 and math.abs(gauge.Reflectance-.04)<.001,"genuine instrument lens missing")
+        assert(G.trafficCrush(obj,{.9,.9,.9,.9,.9,.9}),"actual severe source street glass damage unavailable")
+        local broken=0 for _,k in ipairs(rec.glass) do if k.part.Transparency==1 then broken+=1 end end
+        assert(broken==#rec.glass and math.abs(gauge.Transparency-.93)<.001 and not gauge:FindFirstChild("Cracks"),"instrument lens was treated as a window")
+        G.trafficReset(obj) assert(math.abs(gauge.Transparency-.93)<.001 and not gauge:FindFirstChild("Cracks"),"instrument lens reset changed")
+      end
       obj:Destroy()
     end
+    player:SetAttribute("Mods",oldMods)
     G.quality=q0 G.carVariants=variant0 G.softBody=soft0 index=index0 cameraMode=mode0 spawn()
   end)
 
@@ -7359,7 +8464,7 @@ do
     VIEW=Vector2.new(844,390) wait_(2)
     local W,Works=assert(G.works),module("Works") local pr=assert(H.profile[me])
     local ids={"r63_sirocco","r63_velaro"}
-    local expected={r63_sirocco={asset=85508825399474,cal=0xfd1e00,rims=0x808387,upholstery=0x3d1e01,seats=1},r63_velaro={asset=74296785961426,cal=0xb4231b,rims=0x878a8c,upholstery=0x28282b,seats=2}}
+    local expected={r63_sirocco={asset=85508825399474,cal=0xfd1e00,rims=0x808387,upholstery=0x3d1e01,seats=1},r63_velaro={asset=94910244188112,cal=0xb4231b,rims=0x878a8c,upholstery=0x28282b,seats=2}}
     local roles={cal="caliper",rims="rim",upholstery="upholstery"}
     local colors={cal={[3]=Color3.fromRGB(224,170,18),[4]=Color3.fromRGB(24,74,170)},rims={[4]=Color3.fromRGB(150,108,62),[5]=Color3.fromRGB(206,210,216)},upholstery={[4]=Color3.fromRGB(107,49,59),[5]=Color3.fromRGB(74,93,110)}}
     local function parts(model)
@@ -7504,7 +8609,7 @@ do
       for _,k in ipairs(rig.skin.parts) do if k.e.sourceEmitter then assert(k.part.Material~=Enum.Material.Neon,"day emitter falsely lit") end end
       rig.skin:lights(true,true) stock(rig)
       for _,k in ipairs(rig.skin.parts) do if k.e.sourceEmitter then assert(k.part.Material==Enum.Material.Neon,"actual emitter did not light") end end
-      rig.skin:camera(true) for _,p in ipairs(rig.skin.glass) do assert(p.LocalTransparencyModifier==1,"source driver camera obstructed") end
+      rig.skin:camera(true) for _,p in ipairs(rig.skin.glass) do assert(math.abs(p.Transparency+(1-p.Transparency)*p.LocalTransparencyModifier-.98)<.002,"source driver camera obstructed") end
       rig.skin:camera(false)
       local n=0 for _,p in ipairs(rig.skin.glass) do n+=1 assert(p.LocalTransparencyModifier==0 and math.abs(p.Transparency-169/255)<.001,"source cabin glazing lost") end assert(n==3,"original cabin glass count")
       report("VXR64 quality",q,"actual body PBR, real alpha, separate lens/projectors and cockpit")
@@ -7600,6 +8705,9 @@ do
     for _,p in ipairs(rig.skin.glass) do assert(math.abs(p.Transparency-(169/255)*.82)<.001,"actual source tinted preview")
     end
     for n,a in pairs(base) do same(a,maps(rig.body:FindFirstChild(n,true),true),false) end
+    local glassCash=pr.cash T.buy() wait_(.8)
+    assert(W.mine(id).glass==2 and pr.cash==glassCash-Works.price(spec,"glass",2),"actual VXR tint purchase missing")
+    rig.skin:camera(true) for _,p in ipairs(rig.skin.glass) do assert(math.abs(p.Transparency+(1-p.Transparency)*p.LocalTransparencyModifier-.9296)<.002,"paid VXR inside opacity") end rig.skin:camera(false)
     W.close() frames(3)
     for n,a in pairs(backs) do same(a,maps(rig.body:FindFirstChild(n,true),false),false) end
     -- Server respray rejects a fixed factory livery before any charge, even at a valid shop.
@@ -7635,6 +8743,413 @@ do
     G.quality=origQ G.carVariants=origVar G.softBody=origSoft
   end)
 
+  guard("velaropanels65",function()
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    local m,i for j,q in ipairs(Motors) do if q.id=="r63_velaro" then m,i=q,j break end end
+    assert(m and i,"Velaro catalogue")
+    local src=assert(shelf:WaitForChild("r63_velaro_v3",60))
+    assert(src:GetAttribute("ImportedAssetId")==m.sourceAssetId and m.sourceMeshes==61,"must test exact new asset")
+    local meshCount=0 for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") then meshCount+=1 end end
+    assert(meshCount==61 and Motors.sourceReady(m),"real corrected source ready, 61 native meshes including REF")
+    local function content(p)
+      local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+      if sa then local c=sa.ColorMapContent assert(c.SourceType==Enum.ContentSourceType.Uri and c.Uri~="","actual source color map") return c.Uri end
+      assert(p.TextureID~="","actual source atlas")return p.TextureID
+    end
+    local function cfclose(a,b)
+      local d=a:ToObjectSpace(b)local _,ang=d.Rotation:ToAxisAngle()
+      return d.Position.Magnitude<.025 and math.abs(ang)<.002
+    end
+    local kit=assert(G.kit3(m.asset.."_v3"))
+    local ehood,efixed,epaint
+    for _,e in ipairs(kit.body) do
+      if e.part.Name=="QHDX01_ffffff" then ehood=e
+      elseif e.part.Name=="SX01_ffffff" then efixed=e
+      elseif e.part.Name=="QHDP01_9b0507" then epaint=e end
+    end
+    assert(ehood and efixed and epaint and ehood.kind=="panel" and ehood.panel=="HD" and ehood.cat=="X" and efixed.kind=="shell" and not efixed.panel,"true inner source panel, not fixed shell")
+    assert(ehood.part.MeshId~="" and efixed.part.MeshId~="" and ehood.part.MeshId~=efixed.part.MeshId and content(ehood.part)==content(efixed.part),"actual separate source mesh and same original atlas")
+    assert(ehood.cf.Position.Z< -4 and ehood.size.X>5 and ehood.size.X<6.2 and ehood.size.Z>4 and ehood.size.Z<5.2,"actual source bonnet liner dimensions")
+    local q0,soft0=G.quality,G.softBody
+    for _,q in ipairs({1,4}) do
+      G.quality=q G.softBody=true index=i cameraMode=1 spawn()
+      place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) flow.protect=flow.time+3 frames(4)
+      assert(rig.kit==kit and rig.skin.v3)
+      local hood,fixed,paint
+      for _,k in ipairs(rig.skin.parts) do
+        if k.e==ehood then hood=k elseif k.e==efixed then fixed=k elseif k.e==epaint then paint=k end
+      end
+      assert(hood and fixed and paint and #hood.bones>0,"actual player hood+underside")
+      local map=content(hood.part)
+      local b=rig.skin.panelBox.HD
+      assert(#b.list>=2 and table.find(b.list,hood) and table.find(b.list,paint) and not table.find(b.list,fixed),"inner/source paint share actual bonnet hinge")
+      local frame=rig.body.PrimaryPart.CFrame
+      local function partCF(k)return frame:ToObjectSpace(k.part.CFrame) end
+      local beforeH,beforeP,beforeF=partCF(hood),partCF(paint),partCF(fixed)
+      v.speed=0 v.rear=0 v.inverted=false v.tumble=false
+      v.serial+=1 v.hit={force=.7,power=65,x=-.35,f=1,kind="wall"} v.front=.59
+      for j=1,6 do v.damage[j]=j<=2 and .59 or 0 end
+      rig.skin:apply(v,D)
+      assert(hood.part.Parent==rig.body and paint.part.Parent==rig.body and not hood.gone and not paint.gone,"moderate actual hood must hang, not vanish")
+      local afterH,afterP,afterF=partCF(hood),partCF(paint),partCF(fixed)
+      assert(not cfclose(beforeH,afterH) and not cfclose(beforeP,afterP),"both actual source panels rotate")
+      assert(cfclose(afterH*beforeH:Inverse(),afterP*beforeP:Inverse()) and cfclose(beforeF,afterF),"actual shared hinge delta and chassis fixed")
+      assert(content(hood.part)==map and hood.part.Transparency==0 and hood.part.DoubleSided and paint.part.DoubleSided,"real source atlas/opacity during hang")
+      v.serial+=1 v.hit={force=1,power=100,x=-.5,f=1,kind="wall"} v.front=.9 v.damage[1]=.9 v.damage[2]=.8
+      rig.skin:apply(v,D)
+      local debris=workspace:FindFirstChild("NYDDebris")
+      assert(hood.gone and paint.gone and rig.skin.torn.HD and debris and hood.part.Parent==debris and paint.part.Parent==debris and fixed.part.Parent==rig.body,"actual hood and liner detach together, original chassis remains")
+      assert(content(hood.part)==map and hood.part.Transparency==0 and hood.part.DoubleSided and paint.part.DoubleSided,"torn genuine opaque source liner preserved")
+      index=i cameraMode=1 spawn()
+      local fresh for _,k in ipairs(rig.skin.parts) do if k.e==ehood then fresh=k break end end
+      assert(fresh and fresh.part.Parent==rig.body and not fresh.gone and fresh.part.Transparency==0 and content(fresh.part)==map,"source hood reinstalled on fresh repair")
+      report("VELAROPANELS65",q,"actual native 61 meshes/inner+paint same hinge/debris+chassis fixed/source atlas/opacity/repair")
+    end
+    G.quality=q0 G.softBody=soft0
+  end)
+  guard("sourceengine65",function()
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    local source=assert(shelf:WaitForChild("r65_sirocco_engine_v1",60),"approved detailed engine missing")
+    local id="r63_sirocco" local si,sm
+    for i,m in ipairs(Motors) do if m.id==id then si,sm=i,m break end end
+    assert(si and shelf:WaitForChild(sm.asset.."_v3",60),"actual SIROCCO body missing")
+    local base=assert(G.kit3(sm.asset.."_v3")) local oldN=0
+    for _,e in ipairs(base.body) do if e.cat=="E" then oldN+=1 assert(e.part.Name=="SE01_ffffff") end end
+    assert(oldN==1,"base traffic kit contaminated by detailed engine")
+    local roles={"bay","rails","bankl","bankr","ducts","housing","ribs","fittings"}
+    local refs={} local meshCount=0
+    for _,p in ipairs(source:GetDescendants()) do if p:IsA("MeshPart") then meshCount+=1 refs[p.Name]=p end end
+    assert(meshCount==9 and refs.REF and source:GetAttribute("ImportedAssetId")==107009182757896,"incomplete native standalone asset")
+    local refScale=.2/refs.REF.Size.X local inv=refs.REF.CFrame:Inverse()
+    local originalQ,originalSoft,originalAuto=G.quality,G.softBody,G.automatic
+    G.automatic=false G.softBody=true garage=false if G.works then G.works.close(true) end
+    index=si cameraMode=1 G.workshopEngine=false
+    local function poseClose(a,b,epsilon)
+      local delta=a:ToObjectSpace(b) local _,angle=delta.Rotation:ToAxisAngle()
+      return delta.Position.Magnitude<(epsilon or .014) and math.abs(angle)<(epsilon or .014)
+    end
+    local function actual(exp,rigid)
+      local n=0 local all={} local pose=rig.body.PrimaryPart.CFrame
+      for _,k in ipairs(rig.skin.parts) do if k.e.cat=="E" then
+        local p=k.part n+=1 assert(p.Parent==rig.body and p:IsA("MeshPart") and p.Transparency==0 and p.MeshId~="", "motor missing/transparent")
+        if exp==8 then
+          local role=assert(k.e.sourceEngineRole,"non-source role in hi engine")
+          local src=assert(refs[p.Name],"not actual authored role")
+          assert(p.MeshId==src.MeshId and p.Name~="SE01_ffffff" and not all[role],"duplicated/replaced authored source")
+          local a,b=p:FindFirstChildOfClass("SurfaceAppearance"),src:FindFirstChildOfClass("SurfaceAppearance")
+          assert(a and b or not a and not b,"source palette lost")
+          if a then local am,bm=Motors.sourceMaps(a),Motors.sourceMaps(b) for key,value in pairs(bm) do assert(am[key]==value,"source palette map changed") end
+          else assert(p.TextureID==src.TextureID and p.TextureID~="","source texture lost") end
+          local rel=inv*src.CFrame local expected=CFrame.Angles(0,math.pi,0)*CFrame.new(rel.Position*refScale)*rel.Rotation
+          assert(poseClose(k.cf,expected) and (src.Size*refScale-p.Size).Magnitude<.015 and poseClose(pose*k.cf,p.CFrame),"actual 3D assembly misaligned")
+          assert(k.cf.Position.Z>2 and (rigid and #k.bones==0 or not rigid and #k.bones>0),"source engine not rear or incorrect deformable lattice")
+          assert(k.e.sourceKit and k.e.sourceOpaque and p.DoubleSided and p.LocalTransparencyModifier==0,"opaque verified source role lost native DS/visibility")
+          if a then assert(a.AlphaMode==Enum.AlphaMode.Overlay,"source engine atlas isn't opaque") end
+          all[role]=k
+        else assert(p.Name=="SE01_ffffff" and not k.e.sourceEngineRole,"incorrect low detail fallback") end
+      end end
+      assert(n==exp and rig.skin.engineHigh==(exp==8),"wrong detail count "..n.." expected "..exp)
+      if exp==8 then for _,r in ipairs(roles) do assert(all[r],"missing authored role "..r) end end
+      return all
+    end
+    for q=1,4 do
+      G.quality=q flow.quality=q spawn() actual(q>=3 and 8 or 1)
+      local old=assert(G.trafficModel3(sm.asset.."_v3",0x8e3030,false)) local count=0
+      for _,p in ipairs(old:GetDescendants()) do if p:IsA("MeshPart") and p.Name:match("^SE") then count+=1 assert(p.Name=="SE01_ffffff","high engine added to ambient car") end end
+      assert(count==1,"ambient source engine changed") old:Destroy()
+      report("ENGINE65 road Q",q,rig.skin.engineHigh and 8 or 1,"actual motor role count, ambient unchanged")
+    end
+    -- Fail closed if exact detailed asset isn't loaded, and preserve native rest for a rigid high-detail car.
+    G.quality=4 flow.quality=4 source.Name="r65_sirocco_engine_v1_test_absent"
+    local ok,err=pcall(function() spawn() actual(1) end) source.Name="r65_sirocco_engine_v1" assert(ok,err)
+    G.softBody=false spawn() local rigid=actual(8,true)
+    for _,k in pairs(rigid) do if k.part.HasSkinnedMesh then assert(k.part:FindFirstChildWhichIsA("Bone",true),"rigid source mesh lost renderer rest skeleton") end end
+    G.softBody=true
+    -- On Q1, enter the actual owned-car workshop, then use the existing motor tab. The inspection is free.
+    G.quality=1 flow.quality=1 local pr=assert(H.profile[me]) pr.cash=1500000 pr.owned[id]=nil pr.daily=module("Career").day()
+    if pr.life.mods then pr.life.mods[id]=nil end
+    assert(INVOKE("Shop","buy",id)==true and pr.owned[id],"actual owned Sirocco fixture") player:SetAttribute("Wanted",0)
+    local W=assert(G.works)
+    -- `back` works only when already in a studio. From the actual start/road guard, enter the existing home garage instead.
+    if player:GetAttribute("InParking")~="studio" then
+      assert(not player:GetAttribute("OnFoot") and not player:GetAttribute("NoCar"),"actual driving fixture missing before home")
+      G.estateNet:FireServer("home") local t=os.clock() repeat wait_(.2) until player:GetAttribute("InParking")=="studio" and street.on or os.clock()-t>8
+    end
+    assert(player:GetAttribute("InParking")=="studio" and street.on and player:GetAttribute("OnFoot"),"actual home garage unavailable")
+    wait_(.65) G.estateNet:FireServer("tune",id) local tune0=os.clock()
+    repeat wait_(.2) until player:GetAttribute("Studio")=="studio" and player:GetAttribute("WorkshopCar")==id and garage and not street.on or os.clock()-tune0>8
+    assert(player:GetAttribute("Studio")=="studio" and player:GetAttribute("WorkshopCar")==id and garage and not street.on and not player:GetAttribute("OnFoot") and spec.id==id and rig.kit.name==sm.asset.."_v3","actual SIROCCO workshop not open")
+    wait_(.65) command("works") frames(10) assert(W.open and G.workshopEngine,"motor tab didn't enter inspection")
+    local savedMods=player:GetAttribute("Mods") local cash0=pr.cash local net=remote("EstateNet") local sent0=net.sent.mod or 0
+    local function hatch(open)
+      local b=assert(rig.skin.panelBox.TK) local frame=rig.body.PrimaryPart.CFrame local pivot=CFrame.new(0,b.hi.Y,b.lo.Z)
+      local turn=pivot*CFrame.Angles(open and -.9 or 0,0,0)*pivot:Inverse()
+      assert(math.abs((rig.skin.engineAngle or 0)-(open and .9 or 0))<.003,"hatch failed to settle")
+      local n=0 for _,k in ipairs(b.list) do assert(k.part.Parent==rig.body and poseClose(k.part.CFrame,frame*turn*k.cf),"actual paint/window/trim failed to move together") n+=1 end
+      assert(n>=3,"incomplete authored hatch")
+      for _,k in ipairs(rig.skin.panelBox.HD.list) do assert(poseClose(k.part.CFrame,frame*k.cf),"front hood moved during rear service inspection") end
+      assert(not rig.skin.torn.TK and (rig.skin.dmg.hangP.TK or 0)==0,"inspection changed damage state")
+    end
+    for _,vw in ipairs({Vector2.new(844,390),Vector2.new(1024,768),Vector2.new(390,844)}) do
+      VIEW=vw frames(60) local data=actual(8) hatch(true)
+      local cf=rig.body.PrimaryPart.CFrame local expected=cf*(ui.portrait and Vector3.new(3,10.8,13.3) or Vector3.new(5,10.6,12.6))
+      assert((camera.CFrame.Position-expected).Magnitude<.12,"native garage rig not viewing rear motor")
+      assert(data.bankl.part.Transparency==0 and data.bankr.part.Transparency==0,"bank occluded by false fade")
+      report("ENGINE65 view",vw.X,vw.Y,"real rear camera/hatch",rig.skin.engineAngle,"8 local source roles")
+    end
+    local T=W.test T.slot("finish") frames(60) hatch(false) assert(not G.workshopEngine,"engine view leaked into finish")
+    T.slot("engine") frames(60) hatch(true) W.close(true) frames(2) hatch(false) assert(not G.workshopEngine,"engine open after closing workshop")
+    assert(pr.cash==cash0 and player:GetAttribute("Mods")==savedMods and (net.sent.mod or 0)==sent0,"free inspection performed unauthorised purchase")
+    command("works") frames(60) hatch(true) launch(true) frames(4)
+    assert(not garage and not G.workshopEngine and not rig.skin.engineHigh,"Q1 detailed garage engine leaked onto road") actual(1) hatch(false)
+    G.quality=4 flow.quality=4 spawn() local high=actual(8)
+    v.serial+=1 v.hit={force=1,power=100,x=.2,f=-1,kind="wall"} v.rear=.92 v.damage[5]=.92 v.damage[6]=.9
+    rig.skin:apply(v,D) local moved=0
+    for _,k in pairs(high) do
+      assert(k.part.Parent==rig.body and k.part.Transparency==0,"actual detailed assembly disappeared after rear crash")
+      for _,b in ipairs(k.bones) do if b.bone.Parent and b.bone.Transform.Position.Magnitude>.01 then moved+=1 end end
+    end
+    assert(moved>0 and rig.skin.torn.TK and rig.skin.torn.BR,"no true engine lattice/real rear panel damage")
+    spawn() local fresh=actual(8) for _,k in pairs(fresh) do assert(not k.gone and #k.bones>0,"repair source assembly missing") for _,b in ipairs(k.bones) do assert(b.bone.Transform==CFrame.identity,"repair retained engine dent") end end
+    hatch(false) assert(not rig.skin.torn.TK and not rig.skin.torn.BR,"repair didn't restore actual rear hatch")
+    report("SOURCEENGINE65 PASS",moved,"actual engine bones displaced; source exact repair; free actual hatch inspect Q1; safe road Q1/Q2 and hi Q3/Q4; unchanged traffic")
+    G.quality=originalQ flow.quality=originalQ G.softBody=originalSoft G.automatic=originalAuto
+  end)
+  guard("sourceopacityfix65",function()
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    local oq,oldSoft,oa,of,oe=G.quality,G.softBody,G.automatic,G.effects,flow.enabled
+    G.automatic=false G.softBody=true G.effects=true flow.enabled=false
+    local function role(e)
+      if e.sourceInsert then return "grille" end
+      if e.cat=="G" or e.sourceLens or e.sourceLamp and e.sourceLamp.kind=="lens" or (e.cat=="J" or e.cat=="V") and not e.sourceLamp then return "lens" end
+      return "opaque"
+    end
+    local function mapsEqual(a,b)
+      if not a or not b then return a==b end
+      for _,k in ipairs({"col","n","r","m"}) do if a[k]~=b[k] then return false end end
+      return true
+    end
+    local function inspect(label,p,e,exposed)
+      local r=role(e) local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+      assert(e.sourceKit and p:GetAttribute("NYDSourceKit")==true,label.." unverified source "..p.Name)
+      assert((e.sourceOpaque==true)==(r=="opaque"),label.." wrong opacity role "..p.Name)
+      assert(p:GetAttribute("NYDSourceOpaque")==((r=="opaque") and true or nil),label.." opaque marker "..p.Name)
+      if r=="opaque" then
+        assert(p.Transparency<=.001 and p.LocalTransparencyModifier<=.001,label.." opaque T/LTM "..p.Name)
+        assert(not sa or sa.AlphaMode==Enum.AlphaMode.Overlay,label.." opaque alpha "..p.Name)
+        assert(p.DoubleSided==((e.kind~="wheel" and e.kind~="helm" and not e.caliperCorner) or exposed==true or e.part.DoubleSided),label.." unexpected sidedness "..p.Name)
+        if sa then local src=e.part:FindFirstChildOfClass("SurfaceAppearance") assert(src and mapsEqual(Motors.sourceMaps(sa),Motors.sourceMaps(src)),label.." original maps changed "..p.Name) end
+        if e.sourceLivery and e.cat=="P" then assert(sa and Motors.sourceMaps(sa).col,label.." source livery map lost") end
+      else
+        local expectedDS=e.part.DoubleSided
+        if e.sourceGauge then expectedDS=true elseif e.sourceGlass then expectedDS=e.sourceGlassDouble==true end
+        assert(p.DoubleSided==expectedDS,label.." exact optical/grille sidedness mismatch "..p.Name)
+        if r=="grille" then assert(sa and sa.AlphaMode==Enum.AlphaMode.Transparency and math.abs(p.Transparency-.02)<.001,label.." legitimate grille alpha lost "..p.Name)
+        else assert(p.Transparency>.001,label.." legitimate glazing/lens became opaque "..p.Name) end
+      end
+      return r
+    end
+    local function check(label,parts,exposed)
+      local count={opaque=0,paint=0,lens=0,grille=0,two=0}
+      for _,k in ipairs(parts) do
+        local p,e=k.part,k.e or k
+        if p.Parent then
+          local exp=exposed and (k.gone or e.panel and exposed[e.panel]~=nil) or false
+          local r=inspect(label,p,e,exp and true or false)
+          count[r]+=1 if e.cat=="P" then count.paint+=1 end if p.DoubleSided then count.two+=1 end
+        end
+      end
+      assert(count.paint>0 and count.lens>0,label.." no real paint/lenses")
+      report("OPACITYFIX65",label,"opaque/paint/lens/grille/two-sided",count.opaque,count.paint,count.lens,count.grille,count.two)
+      return count
+    end
+    local function detachSet(parts)
+      local t={} for _,k in ipairs(parts) do if k.gone and k.part.Parent then for _,bb in ipairs(k.bones) do if bb.bone.Parent then t[bb.bone]=bb.bone.Transform end end end end
+      return t
+    end
+    local function delta(cf,other)
+      -- Direct component comparison avoids the false nonzero angle from multiplying a
+      -- float32 CFrame by its own inverse. Exact clone/native equality is checked below.
+      local a,c={cf:GetComponents()},{other:GetComponents()} local d=0
+      for i=1,12 do d=math.max(d,math.abs(a[i]-c[i])) end return d
+    end
+    local function same(a,b) return a==b and delta(a,b)==0 end
+    local function props(e,q,expected)
+      assert(e and e.Enabled==expected,"steam enabled state")
+      if expected then
+        local sz=e.Size.Keypoints local t=e.Transparency.Keypoints
+        assert(e.Rate>0 and e.Rate<=math.floor(13*({.45,.65,.85,1})[q]) and e.LightEmission==0 and e.LightInfluence==1 and sz[#sz].Value<=3.201 and t[1].Value>=.699 and e.Lifetime.Max<=1.551,"steam bounds")
+      else assert(e.Rate==0,"steam disabled but emitting") end
+    end
+    -- Real road-player mode (not the always-high showroom engine detail).
+    if garage then G.leaveStudio() end
+    local expectedID={r63_sirocco=85508825399474,r63_velaro=94910244188112,r64_vxr=71720379915026}
+    local engine=assert(shelf:WaitForChild("r65_sirocco_engine_v1",60))
+    assert(engine:GetAttribute("ImportedAssetId")==107009182757896,"actual approved engine identity")
+    for _,id in ipairs({"r63_sirocco","r63_velaro","r64_vxr"}) do
+      local m,i for j,q in ipairs(Motors) do if q.id==id then m,i=q,j break end end assert(m and i and m.sourceCabin)
+      local asset=assert(shelf:WaitForChild(m.asset.."_v3",60)) local until_=os.clock()+60 repeat task.wait(.25) until Motors.sourceReady(m) or os.clock()>until_
+      assert(Motors.sourceReady(m) and asset:GetAttribute("ImportedAssetId")==expectedID[id],"exact current approved body identity "..id)
+      local kit=assert(G.kit3(m.asset.."_v3"))
+      for _,q in ipairs({1,2,3,4}) do
+        G.quality=q flow.quality=q G.softBody=true index=i cameraMode=1
+        assert(spawn()~=false and rig.skin.v3 and rig.kit==kit)
+        assert(rig.skin.engineHigh==(id=="r63_sirocco" and q>=3),"actual road source motor detail tier")
+        if id=="r63_velaro" then assert(rig.body:FindFirstChild("QHDX01_ffffff"),"actual corrected hood underside absent") end
+        place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) flow.protect=flow.time+100 frames(3)
+        check(id.." Q"..q.." intact",rig.skin.parts)
+        if id=="r64_vxr" then
+          local floor=rig.body:FindFirstChild("SK02_ffffff")
+          assert(floor and floor:IsA("MeshPart") and floor.DoubleSided and floor.Transparency==0,"actual VXR source underfloor culled")
+        end
+        rig.skin:camera(true) for _,k in ipairs(rig.skin.parts) do if k.e.sourceOpaque then assert(k.part.LocalTransparencyModifier==0) end end rig.skin:camera(false)
+        v.speed=35 frames(5) v.speed=0 check(id.." Q"..q.." drive",rig.skin.parts)
+        v.serial+=1 v.hit={force=.8,power=70,x=-.35,f=1,kind="wall"} v.front=.62 v.damage[1]=.62 v.damage[2]=.45 v.radiator=.8
+        v.heat=.85
+        if q==4 then effects:strike(rig,v,D) else rig.skin:apply(v,D) rig.serial=v.serial end
+        assert(rig.skin.torn.BF and not rig.skin.torn.HD)
+        local steam=rig.skin.steamFx props(steam,q,true)
+        for _,k in ipairs(rig.skin.parts) do if k.gone then assert(k.part:IsA("MeshPart") and k.part.Parent==workspace:FindFirstChild("NYDDebris"),"actual source panel not detached") end end
+        -- Broken glass intentionally disappears. Check the surviving opaque and grille/lens roles separately;
+        -- hanging HD opaque hardware may now expose its real original reverse faces.
+        for _,k in ipairs(rig.skin.parts) do if k.e.sourceOpaque and k.part.Parent then inspect(id.." hung/tear",k.part,k.e,k.gone or k.e.panel and rig.skin.dmg.hangP[k.e.panel]~=nil) end end
+        G.effects=false rig.skin:steam(v) props(steam,q,false) G.effects=true rig.skin:steam(v) props(steam,q,true)
+        v.radiator=0 rig.skin:steam(v) props(steam,q,false) v.radiator=.8
+        local detached=detachSet(rig.skin.parts) local attached={}
+        for _,k in ipairs(rig.skin.parts) do if not k.gone then for _,bb in ipairs(k.bones) do if bb.bone.Parent then attached[bb.bone]=bb.bone.Transform end end end end
+        v.serial+=1 v.hit={force=1,power=115,x=.6,f=1,kind="wall"} v.front=.92 v.damage[1]=.92 v.damage[2]=.84 v.radiator=1
+        rig.skin:apply(v,D) rig.serial=v.serial assert(rig.skin.torn.HD)
+        local n,changed,live=0,0,0
+        for b,cf in pairs(detached) do if b.Parent then n+=1 assert(same(cf,b.Transform),"detached source panel reused car deformation") end end
+        for b,cf in pairs(attached) do if b.Parent then live+=1 if delta(cf,b.Transform)>.001 then changed+=1 end end end
+        assert(n>0 and changed>0 and live>0,"actual independent bone fixture missing")
+        props(steam,q,true)
+        report("OPACITYFIX65 detached frozen/attached changed",id,q,n,changed,live,"steam rate",steam.Rate,"max size",steam.Size.Keypoints[#steam.Size.Keypoints].Value)
+        for _,k in ipairs(rig.skin.parts) do if k.e.sourceOpaque and k.part.Parent then inspect(id.." severe",k.part,k.e,k.gone or k.e.panel and rig.skin.dmg.hangP[k.e.panel]~=nil) end end
+        if q==4 then
+          local plume=assert(rig.plume) assert(plume.Enabled and plume.Rate>0,"actual secondary collision plume missing")
+          player:SetAttribute("NoCar",false) player:SetAttribute("InApartment",false) player:SetAttribute("OnFoot",true)
+          task.wait() frames(3) assert(street.on,"actual parked on-foot transition")
+          G.effects=false frames(2) props(steam,q,false) assert(not plume.Enabled and plume.Rate==0,"parked secondary plume still emitting")
+          G.effects=true frames(2) props(steam,q,true) assert(plume.Enabled and plume.Rate>0,"both parked effects failed restore")
+          v.radiator=0 v.heat=0 frames(2) props(steam,q,false) assert(plume.Rate==0,"cooled secondary plume still emitting")
+          report("OPACITYFIX65 actual parked foot effects off/on/cooled",id,steam.Enabled,steam.Rate,plume.Rate)
+          player:SetAttribute("OnFoot",false) task.wait() frames(2)
+        end
+        assert(spawn()~=false and rig.skin.v3 and rig.kit==kit and not rig.skin.steamFx)
+        assert(rig.skin.engineHigh==(id=="r63_sirocco" and q>=3),"actual restored engine detail tier")
+        check(id.." Q"..q.." reset",rig.skin.parts)
+      end
+      -- The actual shared builder used by street/parked/garage variants must preserve source role
+      -- opacity and independent torn panel bones. Original body identities recover on pooled repair.
+      local obj=assert(G.trafficModel3(m.asset.."_v3",0x234567,false)) obj.Parent=workspace
+      local rec=assert(G.trafficSkins[obj]) local rows,torn,oldT={},{},{}
+      for _,e in ipairs(kit.body) do local p=obj:FindFirstChild(e.part.Name) if p then rows[#rows+1]={part=p,e=e} oldT[p]=p.Transparency end end
+      check(id.." street intact",rows)
+      G.trafficCrush(obj,{.9,.85,0,0,0,0},{power=110,x=.4,f=1,force=1})
+      local folder=workspace:FindFirstChild("NYDDebris") local old={}
+      if folder then for _,p in ipairs(folder:GetChildren()) do old[p]=true end end
+      G.wreckTraffic(obj,{.9,.85,0,0,0,0},Vector3.zero,.8,obj:GetPivot().Position)
+      folder=workspace:FindFirstChild("NYDDebris")
+      local ccount,cbones=0,0
+      local clonePose={}
+      for _,k in ipairs(rows) do if k.part:GetAttribute("Torn") then
+        assert(k.part.Transparency==1 and k.part.Parent==obj)
+        local clone for _,p in ipairs(folder:GetChildren()) do if not old[p] and p.Name==k.part.Name and p:IsA("MeshPart") then clone=p break end end
+        assert(clone and clone~=k.part,"actual source torn clone absent")
+        if k.e.sourceOpaque then inspect(id.." street torn clone",clone,k.e,true) end
+        local names={} for _,b in ipairs(k.part:GetDescendants()) do if b:IsA("Bone") then names[b.Name]=b end end
+        local n=0 for _,b in ipairs(clone:GetDescendants()) do if b:IsA("Bone") then
+          local orig=assert(names[b.Name]) assert(b~=orig and same(orig.CFrame,b.CFrame) and same(orig.Transform,b.Transform),"torn source clone bone parity") n+=1 names[b.Name]=nil clonePose[b]=b.Transform
+        end end
+        assert(next(names)==nil,"source cloned skeleton removed") cbones+=n ccount+=1 torn[#torn+1]=clone
+      end end
+      assert(ccount>0 and cbones>0,"street actual skinned source panel fixture absent")
+      G.trafficCrush(obj,{.96,.96,.2,0,0,0},{power=125,x=-.35,f=1,force=1})
+      G.trafficReset(obj) G.mendTraffic(obj)
+      for b,cf in pairs(clonePose) do assert(b.Parent and same(cf,b.Transform),"independent source debris changed after pool damage/reset") end
+      check(id.." street repaired",rows)
+      for _,k in ipairs(rows) do assert(k.part.Parent==obj and not k.part:GetAttribute("Torn") and math.abs(k.part.Transparency-oldT[k.part])<.001,"pool repair not exact") end
+      report("OPACITYFIX65 street actual independently cloned parts/bones",id,ccount,cbones)
+      for _,p in ipairs(torn) do p:Destroy() end obj:Destroy()
+    end
+    G.quality,G.softBody,G.automatic,G.effects,flow.enabled=oq,oldSoft,oa,of,oe flow.quality=oq
+    report("OPACITYFIX65 passed native properties and actual independent source mesh deformation; no GPU pixel claim")
+  end)
+  guard("sourceopacityrest65",function()
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+    local oq,oldSoft,oa,oe=G.quality,G.softBody,G.automatic,flow.enabled
+    G.automatic=false flow.enabled=false
+    local function scan(root)
+      local t,meshes,nb,missing={},{},0,0
+      for _,p in ipairs(root:GetDescendants()) do if p:IsA("MeshPart") and p.HasSkinnedMesh then
+        local n,map=0,{} for _,b in ipairs(p:GetDescendants()) do if b:IsA("Bone") then
+          assert(b.Name:match("^J%d%d%d%d%d%d") and not map[b.Name],"actual named source rest lattice")
+          assert(b.Transform==CFrame.identity,"non-rest rigid transform")
+          map[b.Name]=b.CFrame n+=1
+        end end
+        assert(not t[p.Name],"duplicate actual source mesh name")
+        t[p.Name]=map meshes[#meshes+1]=p nb+=n if n==0 then missing+=1 end
+      end end
+      return t,meshes,nb,missing
+    end
+    local function parity(old,root)
+      local t,p,nb,missing=scan(root)
+      assert(#p>0 and nb>0 and missing==0,"actual skinned source missing rest lattice")
+      local n=0 for name,list in pairs(old) do
+        assert(t[name],"skinned source mesh missing "..name)
+        for k,pos in pairs(list) do
+          local r=t[name][k] assert(r,"missing actual rest joint "..name.."/"..k)
+          local d=pos:ToObjectSpace(r) local _,a=d.Rotation:ToAxisAngle()
+          assert(d.Position.Magnitude<.001 and math.abs(a)<.001,"actual rest transform changed")
+          n+=1
+        end
+        for k in pairs(t[name]) do assert(list[k],"invented rest joint") end
+      end
+      assert(nb==n,"source total rest joints changed")
+      return #p,nb
+    end
+    if garage then G.leaveStudio() end
+    local expectedID={r63_sirocco=85508825399474,r63_velaro=94910244188112,r64_vxr=71720379915026}
+    local engine=assert(shelf:WaitForChild("r65_sirocco_engine_v1",60))
+    assert(engine:GetAttribute("ImportedAssetId")==107009182757896)
+    for _,id in ipairs({"r63_sirocco","r63_velaro","r64_vxr"}) do
+      local m,i for j,q in ipairs(Motors) do if q.id==id then m,i=q,j break end end assert(m and i and m.sourceCabin)
+      local asset=assert(shelf:WaitForChild(m.asset.."_v3",60)) local until_=os.clock()+60 repeat task.wait(.25) until Motors.sourceReady(m) or os.clock()>until_
+      assert(Motors.sourceReady(m) and asset:GetAttribute("ImportedAssetId")==expectedID[id],"actual approved source identity "..id)
+      local kit=assert(G.kit3(m.asset.."_v3"))
+      -- Reference the real soft-mode rig at the SAME road quality: Sirocco's detailed
+      -- authored engine is deliberately different at Q3/Q4, while the street stays cheap.
+      for _,q in ipairs({1,2,3,4}) do
+        G.quality=q flow.quality=q G.softBody=true index=i cameraMode=1
+        assert(spawn()~=false and rig.skin.v3 and rig.kit==kit)
+        local high=id=="r63_sirocco" and q>=3
+        assert(rig.skin.engineHigh==high,"actual soft road engine detail")
+        local soft,sp,sb,sm=scan(rig.body) assert(#sp>0 and sb>0 and sm==0)
+        local source=assert(G.trafficModel3(m.asset.."_v3",0x456789,false)) source.Parent=workspace
+        local oldStreet,ss,snb,snm=scan(source) assert(#ss>0 and snb>0 and snm==0) source:Destroy()
+        G.softBody=false
+        local t0=os.clock() assert(spawn()~=false and rig.skin.v3 and rig.kit==kit and rig.skin.engineHigh==high)
+        local build=(os.clock()-t0)*1000
+        place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) flow.protect=flow.time+100 frames(3)
+        v.speed=30 frames(6) v.speed=0
+        assert(#rig.skin.bones==0) local np,nb=parity(soft,rig.body)
+        -- Real moderate impact keeps rigid bones at rest, while ordinary panel position/hanging still runs.
+        v.serial+=1 v.hit={force=.6,power=55,x=0,f=1,kind="wall"} v.front=.2 v.damage[1]=.2 v.damage[2]=.15
+        rig.skin:apply(v,D) assert(#rig.skin.bones==0) parity(soft,rig.body)
+        local t1=os.clock() local obj=assert(G.trafficModel3(m.asset.."_v3",0x456789,false)) obj.Parent=workspace
+        local build2=(os.clock()-t1)*1000
+        local rec=assert(G.trafficSkins[obj]) assert(#rec.bones==0)
+        local ns,nbs=parity(oldStreet,obj)
+        G.trafficCrush(obj,{.2,.15,0,0,0,0},{power=55,x=0,f=1,force=.6}) parity(oldStreet,obj)
+        G.trafficReset(obj) parity(oldStreet,obj)
+        report("RIGIDREST65 actual",id,q,"player skinned/bones",np,nb,"street skinned/bones",ns,nbs,"deformation records",#rig.skin.bones,#rec.bones,"build ms",build,build2)
+        obj:Destroy()
+      end
+    end
+    G.quality,G.softBody,G.automatic,flow.enabled=oq,oldSoft,oa,oe flow.quality=oq
+    report("RIGIDREST65 all certified source rest joints match soft rig, no rigid deformation records; does not certify GPU pixels or device FPS")
+  end)
   guard("r63cars",function()
     local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
     assert(shelf,"R63: missing asset shelf")

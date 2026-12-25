@@ -310,6 +310,7 @@ function Works.dress(G,p,e,m,asset)
         p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or m.chrome==4 and Color3.fromRGB(205,186,152) or Color3.fromRGB(92,97,104)
         if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant=G.carVariants and "NYDCarPaint" or "" p.Reflectance=.12 else p.Reflectance=.3 end
     elseif cat=="G" and (m.glass or 1)>1 then
+        if e.sourceGauge or e.sourceAtlas and not e.sourceGlass then return end
         if e.sourceGlass then
             local t=SOURCE_TINT[m.glass] if not t then return end
             p.Transparency=e.sourceGlass.transparency*t[1]
@@ -414,6 +415,7 @@ function Works.previewRig(G,rig,motor,old,new)
         if r.cabin then Works.cabinDress(r.p,r.e,new) else Works.dress(G,r.p,r.e,new,r.asset) end
     end
     if cabin then cabin.mods=new end
+    if changed.glass and rig.skin and rig.skin.meta and rig.skin.meta.glazing then rig.skin:camera(rig.skin.inside) end
     return true
 end
 function Works.lower(m) return m and -.1*((m.low or 1)-1) or 0 end
@@ -613,6 +615,7 @@ function Works.client(c)
         local previous=G.mods
         G.mods=t G.workshopCabin=s.cabin==true
         if not c.preview(t,previous) then c.respawn(true) end
+        if c.engineView then c.engineView(s.id=="engine" and m.asset=="r63_sirocco") end
         if s.id=="exhaust" and pick>1 and c.shot then c.shot(pick) end
         if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
     end
@@ -621,8 +624,9 @@ function Works.client(c)
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=m.asset=="r64_vxr" and s.id=="cabintrim" and "АКЦЕНТЫ САЛОНА" or s.name
         count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
-        if s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
-        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r64_vxr") then note.Text="Три оттенка, обзор из салона прежний"
+        if s.id=="engine" and G.workshopEngine and pick==1 then note.Text=G.workshopEngineDetailed and "Осмотр V10  •  задняя крышка" or "Осмотр V10  •  исходная геометрия"
+        elseif s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
+        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r63_velaro" or m.asset=="r64_vxr") then note.Text="Три оттенка снаружи и из салона"
         elseif m.asset=="r64_vxr" and VXR_OPTS[s.id] then
             note.Text=s.id=="cabintrim" and "Тон небольших заводских деталей • фактура остаётся" or "Тон родного материала • фактура остаётся"
         end
@@ -702,6 +706,7 @@ function Works.client(c)
         for f in pairs(hidden) do f.Visible=true end
         K.set(0,true)
         G.mods=K.mine(m.id) G.workshopCabin=false
+        if c.engineView then c.engineView(false,true) end
         if not silent then c.respawn() c.look(nil) end
     end
     back.Activated:Connect(function() K.close() end)

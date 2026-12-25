@@ -123,6 +123,13 @@ function UI.create(G,player,input,R,palette,action)
     end
     -- R50: authors of the licensed models (CC BY 4.0 asks for the credit to be shown)
     btn(extra,191,129,182,37,"АВТОРЫ","credits",13)
+    local inspectEntry=btn(options,0,323,374,76,"ОСМОТР  •  БЕЗ МЕНЮ","studioinspect",18,glass)
+    inspectEntry.Visible=false
+    local inspectBar=frame(garage,0,0,700,76,dark,.15,12) inspectBar.Name="StudioInspectBar" inspectBar.Visible=false
+    local inspectCabin=btn(inspectBar,0,0,150,76,"САЛОН","inspectcabin",17,glass)
+    local inspectRear=btn(inspectBar,0,0,150,76,"МОТОР","inspectrear",17,glass)
+    local inspectLamps=btn(inspectBar,0,0,150,76,"ФАРЫ","inspectlamps",17,glass)
+    local inspectBack=btn(inspectBar,0,0,150,76,"НАЗАД","inspectback",17,ice,dark)
     local compare=btn(menu,246,52,149,29,"СРАВНИТЬ","compare",12)
     local against=label(menu,0,172,397,19,"",12,ice)
     local soundDot=frame(sound,9,18,7,7,amber,0,4)
@@ -285,7 +292,27 @@ function UI.create(G,player,input,R,palette,action)
         lampBtn.Text=on and "ФАРЫ  ●" or "ФАРЫ  ○"
         lampBtn.TextColor3=on and color(0xFFE9B0) or color(0xF1F5FB)
     end
+    function ui:inspectionLayout()
+        local f=self.scale or 1 local W,H=self.width,self.height
+        local h=math.max(76,math.ceil(44/f))
+        inspectEntry.Size=U(374,h) inspectEntry.TextSize=math.max(18,math.ceil(13/f))
+        local shown={} for _,b in ipairs({inspectCabin,inspectRear,inspectLamps,inspectBack}) do if b.Visible then shown[#shown+1]=b end end
+        local w=math.min(W-24,760) local n=math.max(1,#shown) local gap=8 local each=(w-(n+1)*gap)/n
+        inspectBar.Size=U(w,h+2*gap) inspectBar.Position=U((W-w)*.5,H-h-3*gap)
+        for i,b in ipairs(shown) do b.Size=U(each,h) b.Position=U(gap+(i-1)*(each+gap),gap) b.TextSize=math.max(16,math.ceil(11/f)) end
+    end
+    function ui:inspection(active,state)
+        state=state or {}
+        menu.Visible=not active options.Visible=not active shade.Visible=not active inspectBar.Visible=active
+        note.Visible=not active and not self.portrait best.Visible=not active
+        inspectCabin.Visible=state.canCabin==true inspectRear.Visible=state.canRear==true inspectLamps.Visible=state.canLamps==true
+        inspectCabin.Text=state.cabin and "КУЗОВ" or "САЛОН" inspectRear.Text=state.rear and "ЗАКРЫТЬ" or "МОТОР"
+        inspectLamps.Text=state.lamps and "ФАРЫ ●" or "ФАРЫ ○"
+        self:inspectionLayout()
+    end
     function ui:layout(w,h)
+        local available=self.inspectEligible==true and G.studio==true and not (G.works and G.works.open) and not G.inspectPanels
+        if inspectEntry.Visible~=available then inspectEntry.Visible=available end
         -- R50: the screen can report 1x1 for the first moments on a phone; until it is known the 1280x720 defaults above
         -- are used (without them the first picture failed and the whole game stayed on the loading screen).
         if self.laid and self.w==w and self.h==h or w<2 or h<2 then return end
@@ -310,8 +337,9 @@ function UI.create(G,player,input,R,palette,action)
             menu.Position=U(math.max(38,W*.043),(H-604)*.5)
         end
         options.Position=U(W-402,math.max(61/factor,vert and 118 or 77))
+        self:inspectionLayout()
         note.Position=U(W-699,H-46)
-        note.Visible=not vert
+        note.Visible=not vert and not G.inspectPanels
         best.Position=U(W-602,vert and 219 or H-90)
         controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
         hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
@@ -383,11 +411,13 @@ function UI.create(G,player,input,R,palette,action)
     function ui:showMenu(show)
         if creditPanel then creditPanel:Destroy() creditPanel=nil end
         garage.Visible,hud.Visible=show,not show
+        if not show then self:inspection(false) end
         banner.Visible=false
         table.clear(active)
     end
     function ui:select(s,id,paint,route,timed,sky,flow,mix,record)
         stage.Text=G.studio and "НА УЛИЦУ" or "В СТУДИЮ"
+        inspectEntry.Visible=self.inspectEligible==true and G.studio==true and not (G.works and G.works.open) and not G.inspectPanels
         rimBtn.Text=s.asset and "МАСТЕРСКАЯ   ›" or ""
         compare.Text=G.compare and "СБРОСИТЬ" or "СРАВНИТЬ"
         against.Text=G.compare and string.format("К %s     %+d км/ч     %+.1f с до 100     %+d%% сцепл.",G.compare.series,s.top-G.compare.top,106/(s.accel-6)-106/(G.compare.accel-6),math.floor((s.grip-G.compare.grip)*80)) or ""
