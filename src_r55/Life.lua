@@ -1165,7 +1165,8 @@ function Life.client(c)
                     label="🏁  УЧАСТВОВАТЬ  •  "..cash(Life.ENTRY) L.action=function() net:FireServer("race",s.id) end
                 elseif s.kind=="shop" then
                     if (player:GetAttribute("Wanted") or 0)>0 and (not h or h.clean) then
-                        if player:GetAttribute("SearchFrom") then label="ПЕРЕКРАСИТЬ МАШИНУ  •  "..cash(Life.RESPRAY) L.action=function() net:FireServer("respray",s.id) end
+                        if spec.fixedLivery then label="ЗАВОДСКАЯ ЛИВРЕЯ  •  ПЕРЕКРАСКА НЕДОСТУПНА"
+                        elseif player:GetAttribute("SearchFrom") then label="ПЕРЕКРАСИТЬ МАШИНУ  •  "..cash(Life.RESPRAY) L.action=function() net:FireServer("respray",s.id) end
                         else label="МАСТЕР НЕ ОТКРОЕТ, ПОКА ПОЛИЦИЯ ВАС ВИДИТ" end
                     elseif not h then label="СЮДА ПРИВОЗЯТ УГНАННЫЕ МАШИНЫ"
                     elseif not h.clean then label="🔧  НОВЫЕ НОМЕРА  •  "..cash(Life.PLATES) L.action=function() net:FireServer("plates",s.id) end

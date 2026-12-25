@@ -210,5 +210,9 @@
   "models/r64_velaro_brakes_v3.glb": {
     "assetId": "74296785961426",
     "type": "Model"
+  },
+  "models/r64_vxr_v3.glb": {
+    "assetId": "71720379915026",
+    "type": "Model"
   }
 }

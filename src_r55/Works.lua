@@ -105,6 +105,7 @@ function Works.fits(m,slot)
     if not m or m.hidden or m.street then return false end
     local s=bySlot[slot]
     if not s then return false end
+    if m.fixedLivery and slot=="finish" then return false end
     if m.workshop and ROLE_FOR_SLOT[slot] then return m.workshop[ROLE_FOR_SLOT[slot]]==true end
     if m.workshop and slot=="chrome" then return SOURCE_CHROME[m.asset]~=nil end
     if slot=="upholstery" then return LEGACY_UPHOLSTERY[m.id]==true end
@@ -207,7 +208,14 @@ function Works.dress(G,p,e,m,asset)
     elseif e.kind=="wheel" and cat=="M" and role=="rim" then tone(p,RIM[m.rims or 1]) return
     elseif role=="caliper" and (e.kind=="shell" and cat=="C" or e.kind=="wheel" and cat=="M") then
         -- Measured imported calipers are fixed shell pieces, not rotating spokes.
-        tone(p,CAL[m.cal or 1]) return
+        if e.sourceCaliper then
+            -- VXR's actual housing source atlas is already neutralized. Use the genuine
+            -- selected color directly; the separate original pads/backings stay black.
+            local t=CAL[m.cal or 1] if t then
+                local a=p:FindFirstChildOfClass("SurfaceAppearance") if a then a.Color=rgb(t) else p.Color=rgb(t) end
+            end
+        else tone(p,CAL[m.cal or 1]) end
+        return
     end
     if e.kind=="wheel" then
         if cat~="M" then return end
@@ -220,6 +228,7 @@ function Works.dress(G,p,e,m,asset)
         if roles.rim[hex] then p.Material=M.Metal if G.carVariants then p.MaterialVariant="NYDRim" end p.Reflectance=m.rims==2 and .06 or .04
         else p.Material=M.SmoothPlastic p.MaterialVariant="" p.Reflectance=.1 end
     elseif cat=="P" then
+        if e.sourceLivery then return end
         if e.panel=="HD" and (m.hood or 1)>1 then carbon(G,p,m.hood) return end
         if e.panel=="TK" and (m.boot or 1)>1 then carbon(G,p,m.boot) return end
         local f=m.finish or 1
@@ -229,7 +238,7 @@ function Works.dress(G,p,e,m,asset)
         elseif f==5 then p.MaterialVariant="" p.Material=M.Plastic p.Reflectance=0 p.Color=p.Color:Lerp(Color3.new(.09,.09,.1),.16)
         elseif f==6 then local h,s,v=p.Color:ToHSV() p.Color=Color3.fromHSV(h,math.min(1,s*1.28),v*.8) p.Reflectance=.24 end
     elseif cat=="K" then
-        if not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then aero(G,p,m.trim) end
+        if not e.sourceAtlas and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then aero(G,p,m.trim) end
     elseif cat=="C" and (m.chrome or 1)>1 then
         if e.sourceAtlas then
             if sourceChrome(asset,p.Name) then sourceMetal(p,m.chrome) end
@@ -270,10 +279,10 @@ function Works.capture(p,e,asset)
             if roles.rim[hex] then slot="rims" end
             if roles.cal and roles.cal[hex] then if slot then other="cal" else slot="cal" end end
         end
-    elseif kind~="wheel" and cat=="P" then
+    elseif kind~="wheel" and cat=="P" and not e.sourceLivery then
         slot="finish"
         if e.panel=="HD" then other="hood" elseif e.panel=="TK" then other="boot" end
-    elseif kind~="wheel" and cat=="K" and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") then slot="trim"
+    elseif kind~="wheel" and cat=="K" and not e.sourceAtlas and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") then slot="trim"
     elseif kind~="wheel" and cat=="C" and (not e.sourceAtlas or sourceChrome(asset,p.Name)) then slot="chrome"
     elseif kind~="wheel" and cat=="G" then slot="glass" end
     if slot then return capture(p,e,asset,slot,other,false) end
@@ -532,7 +541,7 @@ function Works.client(c)
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
         if s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
-        elseif s.id=="glass" and m.asset=="r63_sirocco" then note.Text="Три оттенка, обзор из салона прежний" end
+        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r64_vxr") then note.Text="Три оттенка, обзор из салона прежний" end
         for i,tab in ipairs(tabs) do
             local available=false for _,q in ipairs(slots) do if q.group==i then available=true break end end
             tab.Visible=available tab.BackgroundColor3=i==s.group and ice or line tab.TextColor3=i==s.group and ink or dim

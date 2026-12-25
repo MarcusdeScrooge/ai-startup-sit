@@ -303,18 +303,20 @@ local function spawn()
     rig.flames={}
     local rearZ=7.9
     local tips=rig.kit and rig.kit.meta and rig.kit.meta.exhaust
-    if tips and #tips>0 then rearZ=nil end
-    if rig.kit and rearZ then
+    local authored=tips and #tips>0
+    if rig.kit and not authored then
         rearZ=-1e9
         for _,e in ipairs(rig.kit.body) do
             local p=e.cf.Position
             if p.Y<2.4 then rearZ=math.max(rearZ,p.Z+e.size.Z*.5) end
         end
     end
-    for i,q in ipairs({-1,1}) do
+    -- Real kits keep exactly their authored outlet count (one, two, three, four...).
+    -- Only a kit without authored outlets uses the existing generic two-pipe fallback.
+    for i=1,authored and #tips or 2 do
+        local q=i==1 and -1 or 1
         local at=Instance.new("Attachment")
-        -- out of the real tail pipes when the body has them
-        local tip=tips and tips[i]
+        local tip=authored and tips[i]
         at.Position=tip and V(tip[1],tip[2],tip[3]+.05) or V(q*1.05,spec.belly+.55,rearZ-.05)
         -- side exits (G-class): the fourth value turns the flame out to the side
         if tip and tip[4] then at.CFrame=CFrame.new(V(tip[1],tip[2],tip[3]))*A(0,tip[4],0) end
@@ -724,6 +726,7 @@ command=function(key)
             paint=Motors[index].color
             spawn()
         elseif key:sub(1,5)=="paint" or key=="color" then
+            if spec.fixedLivery then ui:message("ЗАВОДСКАЯ ЛИВРЕЯ  •  ЦВЕТ СОХРАНЯЕТСЯ",2.4,now) return end
             local want=tonumber(key:sub(6)) or (paint%12+1)
             if G.career and G.career.locked(want) then ui:message("ЭТОТ ЦВЕТ ОТКРОЕТСЯ НА УРОВНЕ "..G.career.locked(want),2.4,now) return end
             paint=want
@@ -1843,6 +1846,7 @@ task.spawn(function()
             mark()
         end,
         repaint=function()
+            if spec.fixedLivery then return end
             local at={x=v.x,y=v.y,z=v.z,yaw=v.yaw}
             paint=(tonumber(paint) or 1)%12+1 spawn() place(at) flow.protect=flow.time+1 G.saveLook()
         end,

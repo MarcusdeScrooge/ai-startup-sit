@@ -42,6 +42,8 @@ local function join(player)
 end
 -- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
+-- VXR fails closed until the exact reviewed source upload ID is supplied by the integrator.
+local VXR_ASSET_ID=71720379915026 -- exact c56d9458 reviewed source; moderation Approved
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
     {"civic_v3",108067302126224},{"e46_v3",102816907554672},{"challenger_v3",93279418033653},{"porsche911_v3",116867508052993},
@@ -89,6 +91,11 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
 local CABIN_ASSETS={{"cab_maywald",82120367264157},{"cab_hai",115382362859169},{"cab_sonder",137380596249283},{"cab_kaban",133023391663966},{"cab_suprema",104390345244118},{"cab_kanzo",126414957301243},{"cab_braunhof",109207117560273},{"cab_rampart",75954849859210},{"cab_zuffen",74678218095487},{"cab_gelande",107230289063512},{"cab_sovereign",124167672017831},{"cab_miravo",105159388943537},{"cab_ironvale",101362072645443},
     {"cab_kaveria",131657346432307},{"cab_vantor",108960579490829},{"cab_aervelto",134436681639729},{"cab_torvane",119886923106657},{"cab_valor",102502315488133},{"cab_serafina",136221828730305},{"cab_spectra",100228483083452},{"cab_regent",106591444572413}}
+if VXR_ASSET_ID>0 then
+    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_velaro_v3" then
+        table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
+    end end
+end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.

@@ -153,8 +153,24 @@ do
         table.insert(M,e) break
     end end
 end
+-- R64: new genuine source megacar. Append after all existing stable remote/dealer indexes.
+table.insert(M,like(4,{name="VXR",title="VALLSTEN",series="VXR",kind="5.0 V8 BITURBO   /   RWD   /   7 DCT",color=5,asset="r64_vxr",id="r64_vxr",price=820000,mass=1360,class=2,sourceCabin=true,fixedLivery=true,sourceMeshes=53,steal=false,
+    workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=false,hood=false,boot=false},
+    top=380,accel=76,grip=1.20,slide=.97,red=8250,tone=1.13,gears={65,112,166,220,272,326,380},rad=1.196,track=3.054,axle=4.758,belly=.35,eye=3.34,seat=.25,spokes=5,accent=0xE2B02B}))
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
+-- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.
+-- Only a published URI counts as a verified map in this uploaded source model.
+function M.sourceMaps(sa)
+    if not sa then return nil end
+    local ok,s=pcall(function()
+        local function uri(c)
+            if c.SourceType==Enum.ContentSourceType.Uri and type(c.Uri)=="string" and #c.Uri>0 then return c.Uri end
+        end
+        return {col=uri(sa.ColorMapContent),n=uri(sa.NormalMapContent),r=uri(sa.RoughnessMapContent),m=uri(sa.MetalnessMapContent)}
+    end)
+    return ok and s or nil
+end
 local checked=setmetatable({},{__mode="k"})
 function M.sourceReady(m)
     if not m or not m.sourceCabin then return m~=nil end
@@ -162,7 +178,7 @@ function M.sourceReady(m)
     local model=assets and assets:FindFirstChild(m.asset.."_v3")
     if not model then return false end
     if checked[model] then return true end
-    local ref,body,mesh=nil,0,0 local wheels={}
+    local ref,body,mesh=nil,0,0 local wheels={} local livery,missing=0,false
     for _,p in ipairs(model:GetDescendants()) do
         if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=p end
         if p:IsA("MeshPart") then
@@ -170,10 +186,15 @@ function M.sourceReady(m)
             local corner=p.Name:match("^W([FR][RL])%u_")
             if corner then wheels[corner]=true
             elseif p.Name:match("^S%u%d+_") or p.Name:match("^Q%u%u%u%d+_") or p.Name:match("^O[LR]%u%d+_") then body+=1 end
+            if m.fixedLivery and (p.Name:match("^SP%d+_") or p.Name:match("^Q%u%uP%d+_") or p.Name:match("^O[LR]P%d+_")) then
+                livery+=1 local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+                local maps=M.sourceMaps(sa)
+                if not maps or not (maps.col and maps.n and maps.r and maps.m) then missing=true end
+            end
         end
     end
     local expected=model:GetAttribute("MeshParts")
-    if ref and body>=4 and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
+    if ref and body>=4 and (not m.fixedLivery or livery>=6 and not missing) and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (not m.sourceMeshes or mesh>=m.sourceMeshes) and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
     return false
 end
 return M

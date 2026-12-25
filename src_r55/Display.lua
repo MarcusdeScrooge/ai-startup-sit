@@ -82,8 +82,9 @@ function UI.create(G,player,input,R,palette,action)
         local y=185+i*26
         label(menu,1,y-14,142,24,desc,13,sub)
         frame(menu,133,y-5,181,5,glass,0,3)
-        local bar=frame(menu,133,y-5,181,5,ice,0,3)
-        stats[i]={fill=bar,value=label(menu,313,y-15,84,24,"",14,fg,right)}
+        local bar=frame(menu,133,y-5,181,5,ice,0,3) bar.Name="StatFill"..i
+        local value=label(menu,313,y-15,84,24,"",14,fg,right) value.Name="StatValue"..i
+        stats[i]={fill=bar,value=value}
     end
     local paints,chips={},{}
     for i,c in ipairs(palette) do
@@ -95,8 +96,10 @@ function UI.create(G,player,input,R,palette,action)
         paints[i]=ring
         chip.TextSize=12 chips[i]=chip
     end
-    label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
-    label(menu,1,408,397,20,"КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА",13,sub)
+    local colorHeading=label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
+    local factoryLivery=label(menu,1,302,397,42,"ЗАВОДСКАЯ ЛИВРЕЯ  •  КАРБОН / ЗОЛОТО",15,ice)
+    factoryLivery.Visible=false
+    local tuningLabel=label(menu,1,408,397,20,"КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА",13,sub)
     local rimBtn=btn(menu,0,434,262,43,"МАСТЕРСКАЯ   ›","works",15,ice,dark)
     local stage=btn(menu,236,558,161,46,"","bay",14,glass)
     btn(menu,270,434,127,43,"МАСШТАБ","zoom",14,glass)
@@ -395,8 +398,12 @@ function UI.create(G,player,input,R,palette,action)
         number.Text="СТУДИЯ   /   ТЮНИНГ"
         local vals={s.top/330,s.accel/55,s.grip/1.2}
         local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
-        for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
-        for i,o in ipairs(paints) do o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
+        for i,v in ipairs(stats) do v.fill.Size=U(181*math.clamp(vals[i],0,1),5) v.value.Text=names[i] end
+        local showPaint=not (G.works and G.works.open)
+        factoryLivery.Visible=showPaint and s.fixedLivery==true
+        colorHeading.Text=s.fixedLivery and "ОРИГИНАЛЬНЫЙ КУЗОВ" or "ЦВЕТ КУЗОВА"
+        tuningLabel.Text=s.fixedLivery and "ДИСКИ, САЛОН, ТОНИРОВКА, ПОСАДКА" or "КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА"
+        for i,o in ipairs(paints) do o.Visible=showPaint and not s.fixedLivery o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
         quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
         if G.dayClock then time.Text=G.dayClock() end

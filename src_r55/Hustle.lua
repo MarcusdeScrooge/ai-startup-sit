@@ -226,6 +226,8 @@ function Hustle.start(c)
     function ops.respray(p,id)
         local s=byId[id]
         if not s or s.kind~="shop" or not near(p,s) or c.stars(p)<1 or p:GetAttribute("OnFoot") then return end
+        local model=hot[p] and Motors[hot[p].i] or jobCars[p:GetAttribute("NYDOwnDriving")]
+        if model and model.fixedLivery then say(p,"ЗАВОДСКАЯ ЛИВРЕЯ  •  ПЕРЕКРАСКА НЕДОСТУПНА") return end
         if not c.hidden(p) then say(p,"МАСТЕР НЕ ОТКРОЕТ, ПОКА ПОЛИЦИЯ ВАС ВИДИТ") return end
         if not Economy.spend(p,Life.RESPRAY,"respray") then say(p,"НУЖНО $"..Life.RESPRAY) return end
         c.setStars(p,0)

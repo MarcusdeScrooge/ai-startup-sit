@@ -1199,7 +1199,7 @@ function Estate.server(c)
         local l=life(p)
         if not l or not i or m.hidden or not owns(p,id) or type(paint)~="number" or type(rims)~="number" then return end
         l.paint=type(l.paint)=="table" and l.paint or {}
-        paint=math.clamp(math.floor(paint),1,18) if paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13 to 18 come with levels
+        paint=math.clamp(math.floor(paint),1,18) if m.fixedLivery or paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13–18 unlock; R64: fixed source livery
         l.paint[id]={paint,math.clamp(math.floor(rims),1,3)} c.touch(p) share(p)
     end
     local function garage(p,id)
@@ -1348,7 +1348,7 @@ function Estate.client(c)
     local Http=game:GetService("HttpService")
     local E={}
     local function read(name) local ok,t=pcall(function() return Http:JSONDecode(player:GetAttribute(name) or "{}") end) return ok and type(t)=="table" and t or {} end
-    function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return t and t[1] or m and m.color or 1,t and t[2] or 1 end
+    function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return m and m.fixedLivery and m.color or t and t[1] or m and m.color or 1,t and t[2] or 1 end
     local gates={}
     for _,f in ipairs(R.flats) do local gate=Estate.gate(f) local p,yaw=Estate.curb(R,gate) gates[#gates+1]={f=f,p=p,yaw=yaw} end
     E.gates=gates

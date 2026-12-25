@@ -474,19 +474,20 @@ G.GLASS_DIR={Vector3.new(0,.35,-1),Vector3.new(-1,0,0),Vector3.new(1,0,0),Vector
 local TEXSHEEN={C=.28,M=.14,K=.05,X=.05,T=0,I=0,E=.04,U=0}
 local function textured(p,e)
     -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
-    if TEXSHEEN[e.cat]==nil or not p:IsA("MeshPart") then return end
+    local sheen=TEXSHEEN[e.cat] or (e.sourceLivery and e.cat=="P" and .20)
+    if sheen==nil or not p:IsA("MeshPart") then return end
     local ok,tid=pcall(function() return p.TextureID end)
     local sourceAppearance=e.sourceAtlas and p:FindFirstChildOfClass("SurfaceAppearance")
     if (not ok or tid==nil or tid=="") and not sourceAppearance then return end
     -- chrome trim and rims stay metal (Future lighting reflects the sky in them), the rest is satin plastic
     p.Color=Color3.new(1,1,1) p.MaterialVariant=""
     p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
-    p.Reflectance=TEXSHEEN[e.cat]
+    p.Reflectance=sheen
 end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do
-        if d:IsA("SurfaceAppearance") and not (e.sourceAtlas and TEXSHEEN[e.cat]~=nil) then d:Destroy() end
+        if d:IsA("SurfaceAppearance") and not (e.sourceAtlas and (TEXSHEEN[e.cat]~=nil or e.sourceLivery and e.cat=="P")) then d:Destroy() end
     end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
@@ -514,6 +515,13 @@ local function dress(p,e,paint)
         p.Transparency=e.sourceGlass.transparency p.Reflectance=e.sourceGlass.reflectance
     end
     textured(p,e)
+    -- Source fixed livery is the actual authored red/carbon/gold texture, not an ordinary paint chip.
+    if e.sourceLivery and e.cat=="P" then p:SetAttribute("NYDLiveryColor",G.color(e.sourceLivery)) end
+    if e.sourceInsert then
+        local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+        if sa then sa.AlphaMode=Enum.AlphaMode.Transparency end
+        p.Transparency=.02 -- native smooth alpha for the source thin grille, without a new mesh
+    end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -604,7 +612,7 @@ local function panelChunks(p,frame,velocity,push,life)
         local c=Instance.new("Part")
         c.Name="PanelPiece"
         c.Size=Vector3.new(math.max(.4,dims[3]/pieces*(1+math.random()*.25)),thin,math.max(.4,dims[2]*(.75+math.random()*.3)))
-        c.Color=p.Color c.Material=Enum.Material.SmoothPlastic c.Reflectance=.12
+        c.Color=p:GetAttribute("NYDLiveryColor") or p.Color c.Material=Enum.Material.SmoothPlastic c.Reflectance=.12
         c.TopSurface=Enum.SurfaceType.Smooth c.BottomSurface=Enum.SurfaceType.Smooth
         local off=CFrame.new((i-(pieces+1)/2)*dims[3]/pieces*.8,0,0)
         c.CFrame=p.CFrame*off*CFrame.Angles((math.random()-.5)*.6,(math.random()-.5)*.6,(math.random()-.5)*.6)
@@ -1219,6 +1227,7 @@ G.V3={
  -- R63: source-measured dimensions and pivots, not rescaled substitute bodies.
  r63_sirocco_v3={grid={x={-4.0175,-2.0088,0,2.0088,4.0175},y={0,1.4289,2.8577,4.2866},z={-8.5538,-7.095,-5.6361,-4.1772,-2.7183,-1.2594,0.1995,1.6584,3.1173,4.5762,6.0351,7.494}},doors={L={x=-3.2771,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776},R={x=3.2894,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776}},dims={front=-8.5038,rear=7.444,width=7.935,height=4.2366,axle=4.6688,rad=1.2599,track=2.9102},lamps={h={2.2728,2.0853,-6.672},t={2.2967,2.8672,6.515}},steer={c={-1.3307,2.7007,-2.0151},n={-0.0026,0.4216,0.9068},r=0.7549},exhaust={{-2.7,1.32,7.15},{-2.3,1.32,7.15},{2.3,1.32,7.15},{2.7,1.32,7.15}},sourceAtlas=true,glazing={transparency=227/255,reflectance=.12}},
  r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true},
+ r64_vxr_v3={grid={x={-3.985534,-1.992766,1e-06,1.992768,3.985535},y={0.0,1.429601,2.859201,4.288802},z={-8.181308,-6.711178,-5.241048,-3.770918,-2.300788,-0.830658,0.639472,2.109602,3.579732,5.049861,6.519991,7.990121}},dims={front=-8.131308,rear=7.940121,width=7.871068,height=4.238802,axle=4.757753,rad=1.195685,track=3.054409},doors={L={x=-3.363322,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537},R={x=3.363323,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537}},steer={c={-1.378696,2.623116,-1.494884},n={-0.03291,0.260495,0.964914},r=0.631813},lamps={h={2.547903,2.143688,-6.605848},t={2.488366,2.630447,6.637893}},sourceAtlas=true,livery=8978432,glazing={transparency=0.662745,reflectance=0.12},sourceLenses=true,sourceEmitters=true,sourceCaliperStock=0x040104,sourceInserts={SK01_ffffff=true,QBFK01_ffffff=true,QBRK01_ffffff=true},doorStatic=true,exhaust={{0,1.126,7.474}}},
  maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
  hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
  sonder_v3={grid={x={-3.780,-1.885,0.009,1.904,3.798},y={0.000,1.783,3.566,5.350},z={-8.894,-7.194,-5.494,-3.795,-2.095,-0.395,1.304,3.004,4.704,6.403,8.103,9.803}},doors={L={x=-3.234,z=-3.805,z1=0.752,y0=0.703,y1=4.929},R={x=3.252,z=-3.805,z1=0.752,y0=0.703,y1=4.929}},exhaust={{-1.154,1.103,9.45},{1.154,1.103,9.45}},dims={front=-8.85,rear=9.75,width=7.47,height=5.3,axle=5.468,rad=1.279,track=2.748},lamps={h={2.57,2.54,-7.92},t={2.54,2.92,9.26}},steer={c={-1.347,3.12,-1.366},n={0.0022,0.2398,0.9708},r=0.636}},
@@ -1322,7 +1331,7 @@ function G.kit3(name)
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceGlass=cat=="G" and meta.glazing or nil}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceGlass=cat=="G" and meta.glazing or nil,sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -1546,6 +1555,17 @@ end
 function G.lamp(p,cat,on,brake)
     p.MaterialVariant=""
     local Mt=Enum.Material
+    if p:GetAttribute("NYDSourceLens") then
+        p.Material=Mt.Glass p.Color=cat=="J" and Color3.new(0,0,0) or Color3.fromRGB(255,0,0)
+        p.Transparency=cat=="J" and 169/255 or 1-247.4/255 p.Reflectance=.12
+        return -- the actual fixed lens never becomes a white neon plate
+    elseif p:GetAttribute("NYDSourceEmitter") then
+        local lit=on or cat=="R" and brake
+        p.Material=lit and Mt.Neon or Mt.SmoothPlastic p.Transparency=0 p.Reflectance=lit and 0 or .12
+        p.Color=not lit and Color3.fromRGB(5,6,8) or cat=="L" and Color3.fromRGB(175,244,255)
+            or brake and Color3.fromRGB(255,34,38) or Color3.fromRGB(176,12,18)
+        return
+    end
     if cat=="L" or cat=="J" then
         local tex=lampSkin(p,not on)
         if on then p.Material=Mt.Neon p.Color=Color3.fromRGB(255,250,238) p.Transparency=cat=="J" and .16 or 0 p.Reflectance=0
@@ -1624,6 +1644,14 @@ local function dress3(p,e,paint)
         p.Color=G.color(e.color) p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 p.CastShadow=false
     end
     textured(p,e)
+    -- Only the actual isolated VXR caliper housing uses its tiny neutral source UV crop.
+    -- Stock remains source black; paid tint is visible and original backing stays untouched.
+    if e.sourceCaliper then
+        local a=p:FindFirstChildOfClass("SurfaceAppearance") local color=G.color(e.sourceCaliper)
+        if a then a.Color=color else p.Color=color end
+    end
+    if e.sourceLens then p:SetAttribute("NYDSourceLens",true) end
+    if e.sourceEmitter then p:SetAttribute("NYDSourceEmitter",true) end
     if G.LAMP[e.cat] then G.lamp(p,e.cat,G.lightsOn==true and e.cat~="A",false) end
 end
 function G.importSkin3(rig,s,color,kit)
@@ -1662,7 +1690,7 @@ function G.importSkin3(rig,s,color,kit)
         rig.kitParts[p]=true
         skin.loaded=skin.loaded+1
     end
-    skin.hi=skin.loaded skin.paint=color
+    skin.hi=skin.loaded skin.paint=meta.livery and G.color(meta.livery) or color
     skin.front=meta.dims.front
     -- where the real headlamps sit (front-most lamp lens on each side)
     skin.headPos={}
@@ -1701,6 +1729,7 @@ function G.importSkin3(rig,s,color,kit)
     end
     -- Doors -----------------------------------------------------------------------------------------------------
     function skin:poseDoor(side)
+        if meta.doorStatic then return end -- source panels, no unsupported/clipping hinge animation
         local h=meta.doors and meta.doors[side]
         if not h or not rig.body.PrimaryPart then return end
         local a=math.max(self.open[side],self.hang[side])
@@ -1717,7 +1746,7 @@ function G.importSkin3(rig,s,color,kit)
     -- Swing the driver's door open and shut again (getting in or out).
     function skin:swingDoor(side)
         side=side or "L"
-        if not meta.doors or not meta.doors[side] or self.swinging then return end
+        if meta.doorStatic or not meta.doors or not meta.doors[side] or self.swinging then return end
         self.swinging=true
         task.spawn(function()
             local function go(from,to,t)
@@ -2058,7 +2087,7 @@ end
 function G.trafficDoor(obj,side,angle)
     local rec=G.trafficSkins[obj]
     local h=rec and rec.meta.doors and rec.meta.doors[side]
-    if not h or not obj.PrimaryPart then return end
+    if not h or not obj.PrimaryPart or rec.meta.doorStatic then return end
     local hinge=CFrame.new(h.x,0,h.z)
     local frame=obj:GetPivot()
     local a=side=="L" and -angle or angle

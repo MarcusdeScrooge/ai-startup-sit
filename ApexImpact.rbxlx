@@ -1266,7 +1266,8 @@ function Life.client(c)
                     label="🏁  УЧАСТВОВАТЬ  •  "..cash(Life.ENTRY) L.action=function() net:FireServer("race",s.id) end
                 elseif s.kind=="shop" then
                     if (player:GetAttribute("Wanted") or 0)>0 and (not h or h.clean) then
-                        if player:GetAttribute("SearchFrom") then label="ПЕРЕКРАСИТЬ МАШИНУ  •  "..cash(Life.RESPRAY) L.action=function() net:FireServer("respray",s.id) end
+                        if spec.fixedLivery then label="ЗАВОДСКАЯ ЛИВРЕЯ  •  ПЕРЕКРАСКА НЕДОСТУПНА"
+                        elseif player:GetAttribute("SearchFrom") then label="ПЕРЕКРАСИТЬ МАШИНУ  •  "..cash(Life.RESPRAY) L.action=function() net:FireServer("respray",s.id) end
                         else label="МАСТЕР НЕ ОТКРОЕТ, ПОКА ПОЛИЦИЯ ВАС ВИДИТ" end
                     elseif not h then label="СЮДА ПРИВОЗЯТ УГНАННЫЕ МАШИНЫ"
                     elseif not h.clean then label="🔧  НОВЫЕ НОМЕРА  •  "..cash(Life.PLATES) L.action=function() net:FireServer("plates",s.id) end
@@ -1560,6 +1561,8 @@ function Hustle.start(c)
     function ops.respray(p,id)
         local s=byId[id]
         if not s or s.kind~="shop" or not near(p,s) or c.stars(p)<1 or p:GetAttribute("OnFoot") then return end
+        local model=hot[p] and Motors[hot[p].i] or jobCars[p:GetAttribute("NYDOwnDriving")]
+        if model and model.fixedLivery then say(p,"ЗАВОДСКАЯ ЛИВРЕЯ  •  ПЕРЕКРАСКА НЕДОСТУПНА") return end
         if not c.hidden(p) then say(p,"МАСТЕР НЕ ОТКРОЕТ, ПОКА ПОЛИЦИЯ ВАС ВИДИТ") return end
         if not Economy.spend(p,Life.RESPRAY,"respray") then say(p,"НУЖНО $"..Life.RESPRAY) return end
         c.setStars(p,0)
@@ -3193,7 +3196,7 @@ function Estate.server(c)
         local l=life(p)
         if not l or not i or m.hidden or not owns(p,id) or type(paint)~="number" or type(rims)~="number" then return end
         l.paint=type(l.paint)=="table" and l.paint or {}
-        paint=math.clamp(math.floor(paint),1,18) if paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13 to 18 come with levels
+        paint=math.clamp(math.floor(paint),1,18) if m.fixedLivery or paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13–18 unlock; R64: fixed source livery
         l.paint[id]={paint,math.clamp(math.floor(rims),1,3)} c.touch(p) share(p)
     end
     local function garage(p,id)
@@ -3342,7 +3345,7 @@ function Estate.client(c)
     local Http=game:GetService("HttpService")
     local E={}
     local function read(name) local ok,t=pcall(function() return Http:JSONDecode(player:GetAttribute(name) or "{}") end) return ok and type(t)=="table" and t or {} end
-    function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return t and t[1] or m and m.color or 1,t and t[2] or 1 end
+    function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return m and m.fixedLivery and m.color or t and t[1] or m and m.color or 1,t and t[2] or 1 end
     local gates={}
     for _,f in ipairs(R.flats) do local gate=Estate.gate(f) local p,yaw=Estate.curb(R,gate) gates[#gates+1]={f=f,p=p,yaw=yaw} end
     E.gates=gates
@@ -12169,6 +12172,7 @@ function Works.fits(m,slot)
     if not m or m.hidden or m.street then return false end
     local s=bySlot[slot]
     if not s then return false end
+    if m.fixedLivery and slot=="finish" then return false end
     if m.workshop and ROLE_FOR_SLOT[slot] then return m.workshop[ROLE_FOR_SLOT[slot]]==true end
     if m.workshop and slot=="chrome" then return SOURCE_CHROME[m.asset]~=nil end
     if slot=="upholstery" then return LEGACY_UPHOLSTERY[m.id]==true end
@@ -12271,7 +12275,14 @@ function Works.dress(G,p,e,m,asset)
     elseif e.kind=="wheel" and cat=="M" and role=="rim" then tone(p,RIM[m.rims or 1]) return
     elseif role=="caliper" and (e.kind=="shell" and cat=="C" or e.kind=="wheel" and cat=="M") then
         -- Measured imported calipers are fixed shell pieces, not rotating spokes.
-        tone(p,CAL[m.cal or 1]) return
+        if e.sourceCaliper then
+            -- VXR's actual housing source atlas is already neutralized. Use the genuine
+            -- selected color directly; the separate original pads/backings stay black.
+            local t=CAL[m.cal or 1] if t then
+                local a=p:FindFirstChildOfClass("SurfaceAppearance") if a then a.Color=rgb(t) else p.Color=rgb(t) end
+            end
+        else tone(p,CAL[m.cal or 1]) end
+        return
     end
     if e.kind=="wheel" then
         if cat~="M" then return end
@@ -12284,6 +12295,7 @@ function Works.dress(G,p,e,m,asset)
         if roles.rim[hex] then p.Material=M.Metal if G.carVariants then p.MaterialVariant="NYDRim" end p.Reflectance=m.rims==2 and .06 or .04
         else p.Material=M.SmoothPlastic p.MaterialVariant="" p.Reflectance=.1 end
     elseif cat=="P" then
+        if e.sourceLivery then return end
         if e.panel=="HD" and (m.hood or 1)>1 then carbon(G,p,m.hood) return end
         if e.panel=="TK" and (m.boot or 1)>1 then carbon(G,p,m.boot) return end
         local f=m.finish or 1
@@ -12293,7 +12305,7 @@ function Works.dress(G,p,e,m,asset)
         elseif f==5 then p.MaterialVariant="" p.Material=M.Plastic p.Reflectance=0 p.Color=p.Color:Lerp(Color3.new(.09,.09,.1),.16)
         elseif f==6 then local h,s,v=p.Color:ToHSV() p.Color=Color3.fromHSV(h,math.min(1,s*1.28),v*.8) p.Reflectance=.24 end
     elseif cat=="K" then
-        if not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then aero(G,p,m.trim) end
+        if not e.sourceAtlas and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then aero(G,p,m.trim) end
     elseif cat=="C" and (m.chrome or 1)>1 then
         if e.sourceAtlas then
             if sourceChrome(asset,p.Name) then sourceMetal(p,m.chrome) end
@@ -12334,10 +12346,10 @@ function Works.capture(p,e,asset)
             if roles.rim[hex] then slot="rims" end
             if roles.cal and roles.cal[hex] then if slot then other="cal" else slot="cal" end end
         end
-    elseif kind~="wheel" and cat=="P" then
+    elseif kind~="wheel" and cat=="P" and not e.sourceLivery then
         slot="finish"
         if e.panel=="HD" then other="hood" elseif e.panel=="TK" then other="boot" end
-    elseif kind~="wheel" and cat=="K" and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") then slot="trim"
+    elseif kind~="wheel" and cat=="K" and not e.sourceAtlas and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") then slot="trim"
     elseif kind~="wheel" and cat=="C" and (not e.sourceAtlas or sourceChrome(asset,p.Name)) then slot="chrome"
     elseif kind~="wheel" and cat=="G" then slot="glass" end
     if slot then return capture(p,e,asset,slot,other,false) end
@@ -12596,7 +12608,7 @@ function Works.client(c)
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
         if s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
-        elseif s.id=="glass" and m.asset=="r63_sirocco" then note.Text="Три оттенка, обзор из салона прежний" end
+        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r64_vxr") then note.Text="Три оттенка, обзор из салона прежний" end
         for i,tab in ipairs(tabs) do
             local available=false for _,q in ipairs(slots) do if q.group==i then available=true break end end
             tab.Visible=available tab.BackgroundColor3=i==s.group and ice or line tab.TextColor3=i==s.group and ink or dim
@@ -14813,8 +14825,24 @@ do
         table.insert(M,e) break
     end end
 end
+-- R64: new genuine source megacar. Append after all existing stable remote/dealer indexes.
+table.insert(M,like(4,{name="VXR",title="VALLSTEN",series="VXR",kind="5.0 V8 BITURBO   /   RWD   /   7 DCT",color=5,asset="r64_vxr",id="r64_vxr",price=820000,mass=1360,class=2,sourceCabin=true,fixedLivery=true,sourceMeshes=53,steal=false,
+    workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=false,hood=false,boot=false},
+    top=380,accel=76,grip=1.20,slide=.97,red=8250,tone=1.13,gears={65,112,166,220,272,326,380},rad=1.196,track=3.054,axle=4.758,belly=.35,eye=3.34,seat=.25,spokes=5,accent=0xE2B02B}))
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
+-- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.
+-- Only a published URI counts as a verified map in this uploaded source model.
+function M.sourceMaps(sa)
+    if not sa then return nil end
+    local ok,s=pcall(function()
+        local function uri(c)
+            if c.SourceType==Enum.ContentSourceType.Uri and type(c.Uri)=="string" and #c.Uri>0 then return c.Uri end
+        end
+        return {col=uri(sa.ColorMapContent),n=uri(sa.NormalMapContent),r=uri(sa.RoughnessMapContent),m=uri(sa.MetalnessMapContent)}
+    end)
+    return ok and s or nil
+end
 local checked=setmetatable({},{__mode="k"})
 function M.sourceReady(m)
     if not m or not m.sourceCabin then return m~=nil end
@@ -14822,7 +14850,7 @@ function M.sourceReady(m)
     local model=assets and assets:FindFirstChild(m.asset.."_v3")
     if not model then return false end
     if checked[model] then return true end
-    local ref,body,mesh=nil,0,0 local wheels={}
+    local ref,body,mesh=nil,0,0 local wheels={} local livery,missing=0,false
     for _,p in ipairs(model:GetDescendants()) do
         if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=p end
         if p:IsA("MeshPart") then
@@ -14830,10 +14858,15 @@ function M.sourceReady(m)
             local corner=p.Name:match("^W([FR][RL])%u_")
             if corner then wheels[corner]=true
             elseif p.Name:match("^S%u%d+_") or p.Name:match("^Q%u%u%u%d+_") or p.Name:match("^O[LR]%u%d+_") then body+=1 end
+            if m.fixedLivery and (p.Name:match("^SP%d+_") or p.Name:match("^Q%u%uP%d+_") or p.Name:match("^O[LR]P%d+_")) then
+                livery+=1 local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+                local maps=M.sourceMaps(sa)
+                if not maps or not (maps.col and maps.n and maps.r and maps.m) then missing=true end
+            end
         end
     end
     local expected=model:GetAttribute("MeshParts")
-    if ref and body>=4 and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
+    if ref and body>=4 and (not m.fixedLivery or livery>=6 and not missing) and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (not m.sourceMeshes or mesh>=m.sourceMeshes) and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
     return false
 end
 return M
@@ -16434,19 +16467,20 @@ G.GLASS_DIR={Vector3.new(0,.35,-1),Vector3.new(-1,0,0),Vector3.new(1,0,0),Vector
 local TEXSHEEN={C=.28,M=.14,K=.05,X=.05,T=0,I=0,E=.04,U=0}
 local function textured(p,e)
     -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
-    if TEXSHEEN[e.cat]==nil or not p:IsA("MeshPart") then return end
+    local sheen=TEXSHEEN[e.cat] or (e.sourceLivery and e.cat=="P" and .20)
+    if sheen==nil or not p:IsA("MeshPart") then return end
     local ok,tid=pcall(function() return p.TextureID end)
     local sourceAppearance=e.sourceAtlas and p:FindFirstChildOfClass("SurfaceAppearance")
     if (not ok or tid==nil or tid=="") and not sourceAppearance then return end
     -- chrome trim and rims stay metal (Future lighting reflects the sky in them), the rest is satin plastic
     p.Color=Color3.new(1,1,1) p.MaterialVariant=""
     p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
-    p.Reflectance=TEXSHEEN[e.cat]
+    p.Reflectance=sheen
 end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do
-        if d:IsA("SurfaceAppearance") and not (e.sourceAtlas and TEXSHEEN[e.cat]~=nil) then d:Destroy() end
+        if d:IsA("SurfaceAppearance") and not (e.sourceAtlas and (TEXSHEEN[e.cat]~=nil or e.sourceLivery and e.cat=="P")) then d:Destroy() end
     end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
@@ -16474,6 +16508,13 @@ local function dress(p,e,paint)
         p.Transparency=e.sourceGlass.transparency p.Reflectance=e.sourceGlass.reflectance
     end
     textured(p,e)
+    -- Source fixed livery is the actual authored red/carbon/gold texture, not an ordinary paint chip.
+    if e.sourceLivery and e.cat=="P" then p:SetAttribute("NYDLiveryColor",G.color(e.sourceLivery)) end
+    if e.sourceInsert then
+        local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+        if sa then sa.AlphaMode=Enum.AlphaMode.Transparency end
+        p.Transparency=.02 -- native smooth alpha for the source thin grille, without a new mesh
+    end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -16564,7 +16605,7 @@ local function panelChunks(p,frame,velocity,push,life)
         local c=Instance.new("Part")
         c.Name="PanelPiece"
         c.Size=Vector3.new(math.max(.4,dims[3]/pieces*(1+math.random()*.25)),thin,math.max(.4,dims[2]*(.75+math.random()*.3)))
-        c.Color=p.Color c.Material=Enum.Material.SmoothPlastic c.Reflectance=.12
+        c.Color=p:GetAttribute("NYDLiveryColor") or p.Color c.Material=Enum.Material.SmoothPlastic c.Reflectance=.12
         c.TopSurface=Enum.SurfaceType.Smooth c.BottomSurface=Enum.SurfaceType.Smooth
         local off=CFrame.new((i-(pieces+1)/2)*dims[3]/pieces*.8,0,0)
         c.CFrame=p.CFrame*off*CFrame.Angles((math.random()-.5)*.6,(math.random()-.5)*.6,(math.random()-.5)*.6)
@@ -17179,6 +17220,7 @@ G.V3={
  -- R63: source-measured dimensions and pivots, not rescaled substitute bodies.
  r63_sirocco_v3={grid={x={-4.0175,-2.0088,0,2.0088,4.0175},y={0,1.4289,2.8577,4.2866},z={-8.5538,-7.095,-5.6361,-4.1772,-2.7183,-1.2594,0.1995,1.6584,3.1173,4.5762,6.0351,7.494}},doors={L={x=-3.2771,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776},R={x=3.2894,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776}},dims={front=-8.5038,rear=7.444,width=7.935,height=4.2366,axle=4.6688,rad=1.2599,track=2.9102},lamps={h={2.2728,2.0853,-6.672},t={2.2967,2.8672,6.515}},steer={c={-1.3307,2.7007,-2.0151},n={-0.0026,0.4216,0.9068},r=0.7549},exhaust={{-2.7,1.32,7.15},{-2.3,1.32,7.15},{2.3,1.32,7.15},{2.7,1.32,7.15}},sourceAtlas=true,glazing={transparency=227/255,reflectance=.12}},
  r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true},
+ r64_vxr_v3={grid={x={-3.985534,-1.992766,1e-06,1.992768,3.985535},y={0.0,1.429601,2.859201,4.288802},z={-8.181308,-6.711178,-5.241048,-3.770918,-2.300788,-0.830658,0.639472,2.109602,3.579732,5.049861,6.519991,7.990121}},dims={front=-8.131308,rear=7.940121,width=7.871068,height=4.238802,axle=4.757753,rad=1.195685,track=3.054409},doors={L={x=-3.363322,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537},R={x=3.363323,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537}},steer={c={-1.378696,2.623116,-1.494884},n={-0.03291,0.260495,0.964914},r=0.631813},lamps={h={2.547903,2.143688,-6.605848},t={2.488366,2.630447,6.637893}},sourceAtlas=true,livery=8978432,glazing={transparency=0.662745,reflectance=0.12},sourceLenses=true,sourceEmitters=true,sourceCaliperStock=0x040104,sourceInserts={SK01_ffffff=true,QBFK01_ffffff=true,QBRK01_ffffff=true},doorStatic=true,exhaust={{0,1.126,7.474}}},
  maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
  hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
  sonder_v3={grid={x={-3.780,-1.885,0.009,1.904,3.798},y={0.000,1.783,3.566,5.350},z={-8.894,-7.194,-5.494,-3.795,-2.095,-0.395,1.304,3.004,4.704,6.403,8.103,9.803}},doors={L={x=-3.234,z=-3.805,z1=0.752,y0=0.703,y1=4.929},R={x=3.252,z=-3.805,z1=0.752,y0=0.703,y1=4.929}},exhaust={{-1.154,1.103,9.45},{1.154,1.103,9.45}},dims={front=-8.85,rear=9.75,width=7.47,height=5.3,axle=5.468,rad=1.279,track=2.748},lamps={h={2.57,2.54,-7.92},t={2.54,2.92,9.26}},steer={c={-1.347,3.12,-1.366},n={0.0022,0.2398,0.9708},r=0.636}},
@@ -17282,7 +17324,7 @@ function G.kit3(name)
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceGlass=cat=="G" and meta.glazing or nil}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceGlass=cat=="G" and meta.glazing or nil,sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -17506,6 +17548,17 @@ end
 function G.lamp(p,cat,on,brake)
     p.MaterialVariant=""
     local Mt=Enum.Material
+    if p:GetAttribute("NYDSourceLens") then
+        p.Material=Mt.Glass p.Color=cat=="J" and Color3.new(0,0,0) or Color3.fromRGB(255,0,0)
+        p.Transparency=cat=="J" and 169/255 or 1-247.4/255 p.Reflectance=.12
+        return -- the actual fixed lens never becomes a white neon plate
+    elseif p:GetAttribute("NYDSourceEmitter") then
+        local lit=on or cat=="R" and brake
+        p.Material=lit and Mt.Neon or Mt.SmoothPlastic p.Transparency=0 p.Reflectance=lit and 0 or .12
+        p.Color=not lit and Color3.fromRGB(5,6,8) or cat=="L" and Color3.fromRGB(175,244,255)
+            or brake and Color3.fromRGB(255,34,38) or Color3.fromRGB(176,12,18)
+        return
+    end
     if cat=="L" or cat=="J" then
         local tex=lampSkin(p,not on)
         if on then p.Material=Mt.Neon p.Color=Color3.fromRGB(255,250,238) p.Transparency=cat=="J" and .16 or 0 p.Reflectance=0
@@ -17584,6 +17637,14 @@ local function dress3(p,e,paint)
         p.Color=G.color(e.color) p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 p.CastShadow=false
     end
     textured(p,e)
+    -- Only the actual isolated VXR caliper housing uses its tiny neutral source UV crop.
+    -- Stock remains source black; paid tint is visible and original backing stays untouched.
+    if e.sourceCaliper then
+        local a=p:FindFirstChildOfClass("SurfaceAppearance") local color=G.color(e.sourceCaliper)
+        if a then a.Color=color else p.Color=color end
+    end
+    if e.sourceLens then p:SetAttribute("NYDSourceLens",true) end
+    if e.sourceEmitter then p:SetAttribute("NYDSourceEmitter",true) end
     if G.LAMP[e.cat] then G.lamp(p,e.cat,G.lightsOn==true and e.cat~="A",false) end
 end
 function G.importSkin3(rig,s,color,kit)
@@ -17622,7 +17683,7 @@ function G.importSkin3(rig,s,color,kit)
         rig.kitParts[p]=true
         skin.loaded=skin.loaded+1
     end
-    skin.hi=skin.loaded skin.paint=color
+    skin.hi=skin.loaded skin.paint=meta.livery and G.color(meta.livery) or color
     skin.front=meta.dims.front
     -- where the real headlamps sit (front-most lamp lens on each side)
     skin.headPos={}
@@ -17661,6 +17722,7 @@ function G.importSkin3(rig,s,color,kit)
     end
     -- Doors -----------------------------------------------------------------------------------------------------
     function skin:poseDoor(side)
+        if meta.doorStatic then return end -- source panels, no unsupported/clipping hinge animation
         local h=meta.doors and meta.doors[side]
         if not h or not rig.body.PrimaryPart then return end
         local a=math.max(self.open[side],self.hang[side])
@@ -17677,7 +17739,7 @@ function G.importSkin3(rig,s,color,kit)
     -- Swing the driver's door open and shut again (getting in or out).
     function skin:swingDoor(side)
         side=side or "L"
-        if not meta.doors or not meta.doors[side] or self.swinging then return end
+        if meta.doorStatic or not meta.doors or not meta.doors[side] or self.swinging then return end
         self.swinging=true
         task.spawn(function()
             local function go(from,to,t)
@@ -18018,7 +18080,7 @@ end
 function G.trafficDoor(obj,side,angle)
     local rec=G.trafficSkins[obj]
     local h=rec and rec.meta.doors and rec.meta.doors[side]
-    if not h or not obj.PrimaryPart then return end
+    if not h or not obj.PrimaryPart or rec.meta.doorStatic then return end
     local hinge=CFrame.new(h.x,0,h.z)
     local frame=obj:GetPivot()
     local a=side=="L" and -angle or angle
@@ -27310,8 +27372,9 @@ function UI.create(G,player,input,R,palette,action)
         local y=185+i*26
         label(menu,1,y-14,142,24,desc,13,sub)
         frame(menu,133,y-5,181,5,glass,0,3)
-        local bar=frame(menu,133,y-5,181,5,ice,0,3)
-        stats[i]={fill=bar,value=label(menu,313,y-15,84,24,"",14,fg,right)}
+        local bar=frame(menu,133,y-5,181,5,ice,0,3) bar.Name="StatFill"..i
+        local value=label(menu,313,y-15,84,24,"",14,fg,right) value.Name="StatValue"..i
+        stats[i]={fill=bar,value=value}
     end
     local paints,chips={},{}
     for i,c in ipairs(palette) do
@@ -27323,8 +27386,10 @@ function UI.create(G,player,input,R,palette,action)
         paints[i]=ring
         chip.TextSize=12 chips[i]=chip
     end
-    label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
-    label(menu,1,408,397,20,"КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА",13,sub)
+    local colorHeading=label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
+    local factoryLivery=label(menu,1,302,397,42,"ЗАВОДСКАЯ ЛИВРЕЯ  •  КАРБОН / ЗОЛОТО",15,ice)
+    factoryLivery.Visible=false
+    local tuningLabel=label(menu,1,408,397,20,"КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА",13,sub)
     local rimBtn=btn(menu,0,434,262,43,"МАСТЕРСКАЯ   ›","works",15,ice,dark)
     local stage=btn(menu,236,558,161,46,"","bay",14,glass)
     btn(menu,270,434,127,43,"МАСШТАБ","zoom",14,glass)
@@ -27623,8 +27688,12 @@ function UI.create(G,player,input,R,palette,action)
         number.Text="СТУДИЯ   /   ТЮНИНГ"
         local vals={s.top/330,s.accel/55,s.grip/1.2}
         local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
-        for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
-        for i,o in ipairs(paints) do o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
+        for i,v in ipairs(stats) do v.fill.Size=U(181*math.clamp(vals[i],0,1),5) v.value.Text=names[i] end
+        local showPaint=not (G.works and G.works.open)
+        factoryLivery.Visible=showPaint and s.fixedLivery==true
+        colorHeading.Text=s.fixedLivery and "ОРИГИНАЛЬНЫЙ КУЗОВ" or "ЦВЕТ КУЗОВА"
+        tuningLabel.Text=s.fixedLivery and "ДИСКИ, САЛОН, ТОНИРОВКА, ПОСАДКА" or "КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА"
+        for i,o in ipairs(paints) do o.Visible=showPaint and not s.fixedLivery o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
         quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
         if G.dayClock then time.Text=G.dayClock() end
@@ -28889,6 +28958,8 @@ local function join(player)
 end
 -- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
+-- VXR fails closed until the exact reviewed source upload ID is supplied by the integrator.
+local VXR_ASSET_ID=71720379915026 -- exact c56d9458 reviewed source; moderation Approved
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
     {"civic_v3",108067302126224},{"e46_v3",102816907554672},{"challenger_v3",93279418033653},{"porsche911_v3",116867508052993},
@@ -28936,6 +29007,11 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
 local CABIN_ASSETS={{"cab_maywald",82120367264157},{"cab_hai",115382362859169},{"cab_sonder",137380596249283},{"cab_kaban",133023391663966},{"cab_suprema",104390345244118},{"cab_kanzo",126414957301243},{"cab_braunhof",109207117560273},{"cab_rampart",75954849859210},{"cab_zuffen",74678218095487},{"cab_gelande",107230289063512},{"cab_sovereign",124167672017831},{"cab_miravo",105159388943537},{"cab_ironvale",101362072645443},
     {"cab_kaveria",131657346432307},{"cab_vantor",108960579490829},{"cab_aervelto",134436681639729},{"cab_torvane",119886923106657},{"cab_valor",102502315488133},{"cab_serafina",136221828730305},{"cab_spectra",100228483083452},{"cab_regent",106591444572413}}
+if VXR_ASSET_ID>0 then
+    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_velaro_v3" then
+        table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
+    end end
+end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
@@ -31048,18 +31124,20 @@ local function spawn()
     rig.flames={}
     local rearZ=7.9
     local tips=rig.kit and rig.kit.meta and rig.kit.meta.exhaust
-    if tips and #tips>0 then rearZ=nil end
-    if rig.kit and rearZ then
+    local authored=tips and #tips>0
+    if rig.kit and not authored then
         rearZ=-1e9
         for _,e in ipairs(rig.kit.body) do
             local p=e.cf.Position
             if p.Y<2.4 then rearZ=math.max(rearZ,p.Z+e.size.Z*.5) end
         end
     end
-    for i,q in ipairs({-1,1}) do
+    -- Real kits keep exactly their authored outlet count (one, two, three, four...).
+    -- Only a kit without authored outlets uses the existing generic two-pipe fallback.
+    for i=1,authored and #tips or 2 do
+        local q=i==1 and -1 or 1
         local at=Instance.new("Attachment")
-        -- out of the real tail pipes when the body has them
-        local tip=tips and tips[i]
+        local tip=authored and tips[i]
         at.Position=tip and V(tip[1],tip[2],tip[3]+.05) or V(q*1.05,spec.belly+.55,rearZ-.05)
         -- side exits (G-class): the fourth value turns the flame out to the side
         if tip and tip[4] then at.CFrame=CFrame.new(V(tip[1],tip[2],tip[3]))*A(0,tip[4],0) end
@@ -31469,6 +31547,7 @@ command=function(key)
             paint=Motors[index].color
             spawn()
         elseif key:sub(1,5)=="paint" or key=="color" then
+            if spec.fixedLivery then ui:message("ЗАВОДСКАЯ ЛИВРЕЯ  •  ЦВЕТ СОХРАНЯЕТСЯ",2.4,now) return end
             local want=tonumber(key:sub(6)) or (paint%12+1)
             if G.career and G.career.locked(want) then ui:message("ЭТОТ ЦВЕТ ОТКРОЕТСЯ НА УРОВНЕ "..G.career.locked(want),2.4,now) return end
             paint=want
@@ -32588,6 +32667,7 @@ task.spawn(function()
             mark()
         end,
         repaint=function()
+            if spec.fixedLivery then return end
             local at={x=v.x,y=v.y,z=v.z,yaw=v.yaw}
             paint=(tonumber(paint) or 1)%12+1 spawn() place(at) flow.protect=flow.time+1 G.saveLook()
         end,
@@ -32752,6 +32832,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 
