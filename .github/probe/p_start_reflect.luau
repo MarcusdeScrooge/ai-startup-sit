@@ -1,4 +1,4 @@
-local PART={start=true,storm=true,seed=true}
+local PART={start=true,reflect=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4341,30 +4341,13 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("storm",function() 
-local seen,bad,n,times={},0,0,{}local calls={}
-local function step(dt)n+=1 local t=os.clock()
-local ok,e=xpcall(render,function(e)return debug.traceback(tostring(e),2)end,dt)times[#times+1]=(os.clock()-t)*1000
-if not ok then bad+=1 local k=tostring(e):sub(1,420)if not seen[k]then seen[k]=n report("STORM ERROR frame",n,k:gsub("\n"," < "))end end end
-local rnd=Random.new(PART.seed and 7 or 3)local courts={}for _,g in ipairs(R.greens or{})do if g.kind=="court"or g.use=="court"then courts[#courts+1]=g end end report("courts",#courts,"greens",#(R.greens or{}))
-local cars={"kaban","kanzo","r64_vxr","r63_velaro","r63_sirocco"}
-for round=1,14 do
-index=1 for i,m in ipairs(Motors)do if m.id==cars[(round-1)%#cars+1]or m.asset==cars[(round-1)%#cars+1]then index=i end end spawn()
-local g=courts[round]local e=R.links[1+(round*7)%#R.links]
-if g and round<=5 and(g.x or g.cx)then place({x=g.x or g.cx,y=0,z=g.z or g.cz,yaw=rnd:NextNumber(0,6)})else local x,z=chase.net.at(chase.net.roads and chase.net.roads[1]or e,200)place({x=x or R.origin-635,y=0,z=z or 1300,yaw=rnd:NextNumber(0,6)})end
-if round>5 then local L={{-640,1300},{810,1590},{170,2750},{-1380,2000},{0,1900}}local q=L[round%5+1]place({x=R.origin+q[1]+5,y=0,z=q[2],yaw=math.pi*(round%2)})end
-player:SetAttribute("Wanted",5)player:SetAttribute("CarHealth",100)
-local s0=v.serial local hold,gas,st=0,1,0
-for f=1,360 do
-hold-=1/30 if hold<=0 then hold=rnd:NextNumber(.5,2)gas=rnd:NextNumber()<.3 and -1 or 1 st=rnd:NextNumber(-1,1)*(rnd:NextNumber()<.5 and .2 or 1)end
-stick=st rt=math.max(0,gas)lt=math.max(0,-gas)step(1/30)
-if f%60==0 then for _,a in ipairs(flow.cars)do if a.obj and not a.wreck and(a.x-v.x)^2+(a.z-v.z)^2<140^2 then local part=a.driverActor and a.driverActor.PrimaryPart or a.obj.PrimaryPart local ok,e=xpcall(function()G.gunned=true flow:shot(a.obj.PrimaryPart or part,part.Position,30)end,function(e)return debug.traceback(tostring(e),2)end)if not ok then local k=tostring(e):sub(1,300)if not seen[k]then seen[k]=n report("STORM SHOT ERROR",k)end end break end end end
-if v.crashComplete and f%40==0 then command("reset")player:SetAttribute("Wanted",5)end
-if f%6==0 then task.wait()end
-end
-report("round",round,spec.id or spec.name,"at",math.floor(v.x-R.origin),math.floor(v.z),"serial",v.serial,"cops",#street.cops,"errors so far",bad)
-end
-stick,rt,lt=0,0,0 table.sort(times)report("STORM frames",n,"failed",bad,"median ms",string.format("%.1f",times[#times//2]),"p95",string.format("%.1f",times[math.floor(#times*.95)]),"worst",string.format("%.1f",times[#times]))
+guard("reflect",function() 
+local RS=REAL:GetService("ReflectionService")local want={}for w in("AIR ALL APPROVED ASSETS Acceleration ActionText Active Adornee AlphaMode AlwaysOnTop Ambient AnchorPoint Anchored Angle AnimationId ApplyStrokeMode Archivable AssemblyLinearVelocity AssetTypes Attachment0 Attachment1 Attack AudioSubType AutoButtonColor AutoRotate AutomaticCanvasSize AutomaticSize BANK BLOB BONUS BackgroundColor3 BackgroundTransparency BorderSizePixel BottomSurface BreakJointsOnDeath Brightness C0 CAR_SPOTS CASH CFrame CLIPS CRACK_A CRACK_B CROUCH CameraMaxZoomDistance CameraMinZoomDistance CameraMode CameraOffset CameraSubject CameraType CanBeDropped CanCollide CanQuery CanTouch CanvasPosition CanvasSize CastShadow ChainRoot ClearTextOnFocus ClipsDescendants ClockTime Color Color3 ColorShift_Bottom ColorShift_Top Contrast CornerRadius Cover CreatorName CurrentCamera CurveSize0 CurveSize1 DAMAGE Decay DecayTime Density DevEnableMouseLock DisplayDistanceType DisplayName DisplayOrder DoubleSided Drag DryLevel EmissionDirection Enabled EndEffector EnvironmentDiffuseScale EnvironmentSpecularScale EvaluateStateMachine ExposureCompensation FACADE_FINISH FACE FACES FADE FIT FLOOR FORGED FRAME_CASH FRAME_MAX Face FaceAccessory FaceCamera FarIntensity FieldOfView FilterDescendantsInstances FilterType FlipbookFramerate FlipbookLayout FlipbookMode FlipbookStartRandom Focus FocusDistance Font GLASS_DIR GRAVITY GRIDS GUEST_COOLDOWN GUEST_INVITE GUEST_MAX GUEST_PERMIT GainMakeup GamepadKeyCode GeographicLatitude Glare GlobalShadows Grip GroupTransparency Guns HALL HL HairAccessory HatAccessory Haze HeadColor Health HeightScale HighGain HipHeight HoldDuration INFO ITEMS IgnoreGuiInset Image ImageColor3 ImageRectOffset ImageRectSize ImageTransparency InFocusRadius IncludeOffSale Intensity IsKinematic KIND KeyboardKeyCode LAMP LEAVE LEVEL LOOKS LayoutOrder LeftArmColor LeftLegColor Level Lifetime LightColor LightDirection LightEmission LightInfluence LimitsEnabled LineHeight LineJoinMode LocalTransparencyModifier LockedToPart LoopRegion Looped LowGain MODES Massless Material MaterialVariant MaxActivationDistance MaxDistance MaxHealth MaxParts MaxPrice MaxSize MaxTextSize MeshType MidGain MinDuration MinLength MinTextSize ModelStreamingMode MoonAngularSize MouseBehavior MouseIconEnabled NAMES NECK NYDEconomy NYDWanted NYDWeapons Name NearIntensity ORDER ObjectText Offset OffsetStudsU OffsetStudsV OnInvoke OnServerInvoke Orientation OutdoorAmbient PAINT PAINT0 PARK PARTS PATROL_CASH PATROL_MAX POPBANK POWER Padding PaddingLeft PaddingRight Pants Parent Part0 Part1 PixelsPerStud PlaceholderColor3 PlaceholderText PlatformStand PlaybackRegion PlaybackRegionsEnabled PlaybackSpeed PlayerToHideFrom Pole Position PrimaryPart Priority RIVER ROUNDS Range Rate Ratio Reflectance Release RenderFidelity RequiresHandle RequiresLineOfSight RequiresNeck ResetOnSpawn RespectCanCollide RightArmColor RightLegColor RollOffMaxDistance RollOffMinDistance RotSpeed Rotation SCRATCH SLOT SLOTS STOCK STOCKSIGHT STOW Saturation Scale ScaleType ScrollBarImageColor3 ScrollBarThickness ScrollingDirection SearchKeyword Segments Selectable ShadowSoftness Shadows Shape Shirt Sit Size SizeConstraint SizingMode SkyboxDn SkyboxUp SmoothTime SortOrder SoundId Speed Spread SpreadAngle Squash StarCount StudsOffset StudsOffsetWorldSpace StudsPerTileU StudsPerTileV Style SunAngularSize TERRACE TEX TEXTURES TINT TITLE TWILL Target Text TextColor3 TextScaled TextSize TextStrokeTransparency TextTransparency TextTruncate TextWrapped TextXAlignment TextYAlignment Texture TextureID TextureId TextureLength TextureMode TextureSpeed Thickness Threshold TileSize TimePosition TintColor ToolTip TopSurface TorsoColor Transform Transparency TwistLimitsEnabled TwistLowerAngle TwistUpperAngle Type UIOffset UP UpperAngle UseCache V3 VISIBILITY VOICE Villa Visible Volume WALL WATCH WATCH_APPROVED WATCH_PLACES WEIGHT WHEELS WalkSpeed Water WaterColor WaterReflectance WaterTransparency WaterWaveSize WaterWaveSpeed Weight WetLevel Width0 Width1 WidthScale WorldPivot WorldPosition XP ZIndex ZIndexBehavior ZOffset"):gmatch("%S+")do want[w]=true end
+local function show_(t)if type(t)~="table"then return tostring(t)end local l={}for k,x in pairs(t)do l[#l+1]=tostring(k).."="..show_(x)end return "{"..table.concat(l,",").."}"end
+for _,p in ipairs(RS:GetPropertiesOfClass("MeshPart"))do if p.Name=="RenderFidelity"or p.Name=="DoubleSided"or p.Name=="TextureID"or p.Name=="MeshId"or p.Name=="Anchored"then report("REFLECT raw",show_(p))end end
+report("REFLECT filter",pcall(function()return#RS:GetPropertiesOfClass("MeshPart",{Security=SecurityCapabilities.new()}),#RS:GetPropertiesOfClass("MeshPart")end))
+local seen={}for _,c in ipairs(RS:GetClasses())do local ok,l=pcall(function()return RS:GetPropertiesOfClass(c.Name)end)if ok then for _,p in ipairs(l)do if want[p.Name]and p.Owner==c.Name then local w=p.Permits and show_(p.Permits.Write)if w~="{}"and w~="nil"and not tostring(w):find("Basic")then seen[#seen+1]=c.Name.."."..p.Name..":"..tostring(w)end end end end end
+for i=1,math.min(#seen,60),6 do report("REFLECT odd",table.concat(seen," ; ",i,math.min(i+5,#seen)))end
 end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
