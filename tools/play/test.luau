@@ -808,6 +808,102 @@ do
     report("WORKSHOP64","all real source/legacy cosmetic states matched full rebuild; physics/carbon fallback and saved rollback passed",optimized)
   end)
 
+  -- The garage stress fixture uses the real first-arrival apartment/lift. Run it before
+  -- the shared street launch below, even when PARTS includes start.
+  guard("leakgarage64",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local E,W,Works=G.estate,G.works,module("Works") local pr=H.profile[me]
+    assert(E and W and E.previewStats and pr,"real garage/estate unavailable")
+    local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}
+    local owned={"studio"}
+    for _,id in ipairs(ids) do
+      local m for _,q in ipairs(Motors) do if q.id==id then m=q break end end
+      assert(m and Motors.sourceReady(m),"real model unavailable "..id) pr.owned[id]=true owned[#owned+1]=id
+    end
+    assert(me.UserId==1234567,"stand-in only; do not touch live wallet")
+    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400) local career=H.career if career then career.leave(me) end
+    local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
+    econ.add=function(p,a,r) if p==me or p and p.UserId==me.UserId then writes[#writes+1]=tostring(r)..":"..tostring(a) end return origAdd(p,a,r) end
+    local http=REAL:GetService("HttpService") local cash=pr.cash local rawMods=player:GetAttribute("Mods")
+    local lifeMods=pr.life and pr.life.mods
+    local function clone(t) if type(t)~="table" then return t end local o={} for k,v in pairs(t) do o[k]=clone(v) end return o end
+    local function equal(a,b) if type(a)~=type(b) then return false elseif type(a)~="table" then return a==b end for k,v in pairs(a) do if not equal(v,b[k]) then return false end end for k in pairs(b) do if a[k]==nil then return false end end return true end
+    local savedMods=clone(lifeMods)
+    player:SetAttribute("Owned",http:JSONEncode(owned)) G.quality=1 flow.quality=1 G.automatic=false flow.enabled=false
+    local function waitFor(fn,timeout,label) local t=os.clock() repeat if fn() then return end wait_(.2) until os.clock()-t>timeout assert(fn(),label) end
+    local function destroyed(m,label) assert(m and m.Parent==nil and #m:GetDescendants()==0,label.." old instance retained/unparented clone") end
+    local function driverCount() local n=0 for _,m in ipairs(vehicles:GetChildren()) do if m:IsA("Model") and m.Name=="Driver" then n+=1 end end return n end
+    local function bays()
+      local out,n,holders={},0,{}
+      for key,s in pairs(E.shown) do if key:sub(1,3)=="bay" then
+        local id=Motors[s.i].id assert(not out[id] and s.m.Parent==workspace and s.holder and s.holder.Parent==workspace and not holders[s.holder],"duplicate/stale bay")
+        out[id]=s holders[s.holder]=true n+=1
+      end end
+      local h=0 for _,p in ipairs(workspace:GetChildren()) do if p.Name=="NYDMyCar" then h+=1 end end
+      assert(h==n,"orphaned bay holders "..h.."/"..n)
+      return out,n
+    end
+    local function heap(label)
+      -- Test bridge stores callbacks for destroyed fake prompts. Drop only these test-only
+      -- references; real surviving prompt connections are not altered or counted as leaks.
+      local removed=0 for p in pairs(prompts) do if not p.Parent then prompts[p]=nil removed+=1 end end
+      local ok,h=pcall(gcinfo) local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
+      report("LEAKGARAGE64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","pruned dead test prompts",removed)
+    end
+    local oldRoot,oldBuild=G.root,G.trafficModel3 local capture,threads={},{} local armed,paused=false,false
+    G.root=function(parent,name)
+      local m=oldRoot(parent,name)
+      if threads[coroutine.running()] and name=="Traffic" then capture[#capture+1]=m end
+      return m
+    end
+    G.trafficModel3=function(name,paint,driver,mods,slice)
+      local th=coroutine.running() local scoped=armed and driver==false and type(slice)=="function" and name=="r63_sirocco_v3"
+      if scoped then
+        armed=false threads[th]=true local original=slice local n=0
+        slice=function() n+=1 if n==3 then paused=true task.wait(.6) end return original() end
+      end
+      local ok,m=pcall(oldBuild,name,paint,driver,mods,slice)
+      if scoped then threads[th]=nil end if not ok then error(m) end return m
+    end
+    local ok,err=xpcall(function()
+      local go=press("паркинг") or press("Паркинг") assert(go,"real parking prompt unavailable") go()
+      waitFor(function() local _,n=bays() return n==#ids end,18,"five real parked cars unavailable")
+      heap("warm") local stockCount,uiCount
+      for cycle=1,5 do
+        G.estateNet:FireServer("tune","r63_sirocco") waitFor(function() return garage and spec.id=="r63_sirocco" and player:GetAttribute("WorkshopCar")=="r63_sirocco" end,7,"did not enter actual studio")
+        wait_(.3) assert(driverCount()==1,"duplicate current rig before preview")
+        local baseline=#car:GetDescendants() local guiN=#pg:FindFirstChild("NewYorkDrive"):GetDescendants()
+        if stockCount then assert(baseline==stockCount,"same stock garage rig grew") assert(guiN==uiCount,"same garage UI grew") else stockCount,uiCount=baseline,guiN end
+        command("works") frames(3) assert(W.open,"workshop failed to open")
+        for _,q in ipairs({{"finish",2,3},{"rims",3,4},{"cal",2,4},{"upholstery",3,4}}) do
+          assert(Works.fits(spec,q[1])) W.test.slot(q[1]) frames(3) local prior=car local n=#prior:GetDescendants()
+          for _,opt in ipairs({q[2],q[3],q[2],q[3],q[2]}) do W.test.pick(opt) frames(2) assert(car==prior and #car:GetDescendants()==n,"cosmetic click cloned/grows same real rig "..q[1]) end
+        end
+        W.test.slot("engine") W.test.pick(1) frames(2) local previous=car W.test.pick(2) frames(2)
+        assert(car~=previous,"physical option failed to rebuild") destroyed(previous,"physical rebuild")
+        previous=car W.close() frames(3) assert(not W.open and not G.workshopCabin and G.workshopCapture==nil and G.workshopCaptureThread==nil,"preview state retained")
+        destroyed(previous,"close preview") assert(driverCount()==1,"duplicate current rig after preview")
+        G.estateNet:FireServer("back") waitFor(function() local _,n=bays() return not garage and n==#ids end,18,"return to five bays failed")
+        local before=bays() local beforeCancel=E.previewStats.canceled
+        local char=player.Character local root=char.HumanoidRootPart local cf=root.CFrame local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
+        capture={} armed=true paused=false player:SetAttribute("Mods",http:JSONEncode({r63_sirocco={upholstery=cycle%2==0 and 4 or 3}}))
+        waitFor(function() return paused and #capture==1 end,5,"did not pause actual background clone")
+        local canceledRoot=capture[1] assert(canceledRoot.Parent==nil and #canceledRoot:GetDescendants()>0,"actual partial clone not captured")
+        player:SetAttribute("InParking",false) player:SetAttribute("InApartment",false) near(Vector3.new(R.origin-4200,0,-1700))
+        waitFor(function() local _,n=bays() return n==0 and E.previewStats.canceled>beforeCancel and #canceledRoot:GetDescendants()==0 end,6,"old garage/background clone survived teleport")
+        destroyed(canceledRoot,"canceled partial background")
+        for _,s in pairs(before) do destroyed(s.m,"old parked model") destroyed(s.holder,"old parking holder") end
+        capture={} before=nil canceledRoot=nil
+        player:SetAttribute("Mods",rawMods) root.CFrame=cf player:SetAttribute("InApartment",room) player:SetAttribute("InParking",park)
+        waitFor(function() local _,n=bays() return n==#ids end,18,"reenter real bays failed")
+        assert(pr.cash==cash and #writes==0 and (pr.life and pr.life.mods)==lifeMods and equal(pr.life and pr.life.mods,savedMods),"preview wrote wallet or persistent upgrade")
+        report("LEAKGARAGE64 cycle",cycle,"stock descendants",baseline,"garage UI descendants",guiN,"bays",#ids,"actual canceled partial roots",1,"current driver",driverCount()) heap(cycle)
+      end
+      report("LEAKGARAGE64 PASS","5 real studio/park cycles, 100 cosmetic clicks, 5 physical rebuilds, 5 canceled partial clones, 25 destroyed old bays/holders, invariant scoped counts, no wallet/save mods")
+    end,function(e)return debug.traceback(tostring(e),2)end)
+    G.root=oldRoot G.trafficModel3=oldBuild econ.add=origAdd pr.daily=oldDaily if career then career.join(me) end
+    assert(ok,err)
+  end)
   guard("estatebuild64",function()
     VIEW=Vector2.new(844,390) wait_(2)
     local E=G.estate local W=G.works local pr=H.profile[me]
@@ -1556,100 +1652,6 @@ do
     _G.DUMP=table.concat(pics,"\n")
     report("taxipolish","eight real exit paths, same pooled model, consecutive one retained, no forced wait, low/ultra budget, zero crowd, cancel, replacement, garage, no-actor, no wallet transactions, 3 arrival layouts")
   end)
-  guard("leakgarage64",function()
-    VIEW=Vector2.new(844,390) wait_(2)
-    local E,W,Works=G.estate,G.works,module("Works") local pr=H.profile[me]
-    assert(E and W and E.previewStats and pr,"real garage/estate unavailable")
-    local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}
-    local owned={"studio"}
-    for _,id in ipairs(ids) do
-      local m for _,q in ipairs(Motors) do if q.id==id then m=q break end end
-      assert(m and Motors.sourceReady(m),"real model unavailable "..id) pr.owned[id]=true owned[#owned+1]=id
-    end
-    assert(me.UserId==1234567,"stand-in only; do not touch live wallet")
-    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400) local career=H.career if career then career.leave(me) end
-    local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
-    econ.add=function(p,a,r) if p==me or p and p.UserId==me.UserId then writes[#writes+1]=tostring(r)..":"..tostring(a) end return origAdd(p,a,r) end
-    local http=REAL:GetService("HttpService") local cash=pr.cash local rawMods=player:GetAttribute("Mods")
-    local lifeMods=pr.life and pr.life.mods
-    local function clone(t) if type(t)~="table" then return t end local o={} for k,v in pairs(t) do o[k]=clone(v) end return o end
-    local function equal(a,b) if type(a)~=type(b) then return false elseif type(a)~="table" then return a==b end for k,v in pairs(a) do if not equal(v,b[k]) then return false end end for k in pairs(b) do if a[k]==nil then return false end end return true end
-    local savedMods=clone(lifeMods)
-    player:SetAttribute("Owned",http:JSONEncode(owned)) G.quality=1 flow.quality=1 G.automatic=false flow.enabled=false
-    local function waitFor(fn,timeout,label) local t=os.clock() repeat if fn() then return end wait_(.2) until os.clock()-t>timeout assert(fn(),label) end
-    local function destroyed(m,label) assert(m and m.Parent==nil and #m:GetDescendants()==0,label.." old instance retained/unparented clone") end
-    local function driverCount() local n=0 for _,m in ipairs(vehicles:GetChildren()) do if m:IsA("Model") and m.Name=="Driver" then n+=1 end end return n end
-    local function bays()
-      local out,n,holders={},0,{}
-      for key,s in pairs(E.shown) do if key:sub(1,3)=="bay" then
-        local id=Motors[s.i].id assert(not out[id] and s.m.Parent==workspace and s.holder and s.holder.Parent==workspace and not holders[s.holder],"duplicate/stale bay")
-        out[id]=s holders[s.holder]=true n+=1
-      end end
-      local h=0 for _,p in ipairs(workspace:GetChildren()) do if p.Name=="NYDMyCar" then h+=1 end end
-      assert(h==n,"orphaned bay holders "..h.."/"..n)
-      return out,n
-    end
-    local function heap(label)
-      -- Test bridge stores callbacks for destroyed fake prompts. Drop only these test-only
-      -- references; real surviving prompt connections are not altered or counted as leaks.
-      local removed=0 for p in pairs(prompts) do if not p.Parent then prompts[p]=nil removed+=1 end end
-      local ok,h=pcall(gcinfo) local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
-      report("LEAKGARAGE64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","pruned dead test prompts",removed)
-    end
-    local oldRoot,oldBuild=G.root,G.trafficModel3 local capture,threads={},{} local armed,paused=false,false
-    G.root=function(parent,name)
-      local m=oldRoot(parent,name)
-      if threads[coroutine.running()] and name=="Traffic" then capture[#capture+1]=m end
-      return m
-    end
-    G.trafficModel3=function(name,paint,driver,mods,slice)
-      local th=coroutine.running() local scoped=armed and driver==false and type(slice)=="function" and name=="r63_sirocco_v3"
-      if scoped then
-        armed=false threads[th]=true local original=slice local n=0
-        slice=function() n+=1 if n==3 then paused=true task.wait(.6) end return original() end
-      end
-      local ok,m=pcall(oldBuild,name,paint,driver,mods,slice)
-      if scoped then threads[th]=nil end if not ok then error(m) end return m
-    end
-    local ok,err=xpcall(function()
-      local go=press("паркинг") or press("Паркинг") assert(go,"real parking prompt unavailable") go()
-      waitFor(function() local _,n=bays() return n==#ids end,18,"five real parked cars unavailable")
-      heap("warm") local stockCount,uiCount
-      for cycle=1,5 do
-        G.estateNet:FireServer("tune","r63_sirocco") waitFor(function() return garage and spec.id=="r63_sirocco" and player:GetAttribute("WorkshopCar")=="r63_sirocco" end,7,"did not enter actual studio")
-        wait_(.3) assert(driverCount()==1,"duplicate current rig before preview")
-        local baseline=#car:GetDescendants() local guiN=#pg:FindFirstChild("NewYorkDrive"):GetDescendants()
-        if stockCount then assert(baseline==stockCount,"same stock garage rig grew") assert(guiN==uiCount,"same garage UI grew") else stockCount,uiCount=baseline,guiN end
-        command("works") frames(3) assert(W.open,"workshop failed to open")
-        for _,q in ipairs({{"finish",2,3},{"rims",3,4},{"cal",2,4},{"upholstery",3,4}}) do
-          assert(Works.fits(spec,q[1])) W.test.slot(q[1]) frames(3) local prior=car local n=#prior:GetDescendants()
-          for _,opt in ipairs({q[2],q[3],q[2],q[3],q[2]}) do W.test.pick(opt) frames(2) assert(car==prior and #car:GetDescendants()==n,"cosmetic click cloned/grows same real rig "..q[1]) end
-        end
-        W.test.slot("engine") W.test.pick(1) frames(2) local previous=car W.test.pick(2) frames(2)
-        assert(car~=previous,"physical option failed to rebuild") destroyed(previous,"physical rebuild")
-        previous=car W.close() frames(3) assert(not W.open and not G.workshopCabin and G.workshopCapture==nil and G.workshopCaptureThread==nil,"preview state retained")
-        destroyed(previous,"close preview") assert(driverCount()==1,"duplicate current rig after preview")
-        G.estateNet:FireServer("back") waitFor(function() local _,n=bays() return not garage and n==#ids end,18,"return to five bays failed")
-        local before=bays() local beforeCancel=E.previewStats.canceled
-        local char=player.Character local root=char.HumanoidRootPart local cf=root.CFrame local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
-        capture={} armed=true paused=false player:SetAttribute("Mods",http:JSONEncode({r63_sirocco={upholstery=cycle%2==0 and 4 or 3}}))
-        waitFor(function() return paused and #capture==1 end,5,"did not pause actual background clone")
-        local canceledRoot=capture[1] assert(canceledRoot.Parent==nil and #canceledRoot:GetDescendants()>0,"actual partial clone not captured")
-        player:SetAttribute("InParking",false) player:SetAttribute("InApartment",false) near(Vector3.new(R.origin-4200,0,-1700))
-        waitFor(function() local _,n=bays() return n==0 and E.previewStats.canceled>beforeCancel and #canceledRoot:GetDescendants()==0 end,6,"old garage/background clone survived teleport")
-        destroyed(canceledRoot,"canceled partial background")
-        for _,s in pairs(before) do destroyed(s.m,"old parked model") destroyed(s.holder,"old parking holder") end
-        capture={} before=nil canceledRoot=nil
-        player:SetAttribute("Mods",rawMods) root.CFrame=cf player:SetAttribute("InApartment",room) player:SetAttribute("InParking",park)
-        waitFor(function() local _,n=bays() return n==#ids end,18,"reenter real bays failed")
-        assert(pr.cash==cash and #writes==0 and (pr.life and pr.life.mods)==lifeMods and equal(pr.life and pr.life.mods,savedMods),"preview wrote wallet or persistent upgrade")
-        report("LEAKGARAGE64 cycle",cycle,"stock descendants",baseline,"garage UI descendants",guiN,"bays",#ids,"actual canceled partial roots",1,"current driver",driverCount()) heap(cycle)
-      end
-      report("LEAKGARAGE64 PASS","5 real studio/park cycles, 100 cosmetic clicks, 5 physical rebuilds, 5 canceled partial clones, 25 destroyed old bays/holders, invariant scoped counts, no wallet/save mods")
-    end,function(e)return debug.traceback(tostring(e),2)end)
-    G.root=oldRoot G.trafficModel3=oldBuild econ.add=origAdd pr.daily=oldDaily if career then career.join(me) end
-    assert(ok,err)
-  end)
   guard("leakpool64",function()
     local Peds=module("Peds") local oldQ,oldA,oldP,oldEnabled=G.quality,G.automatic,G.pedestrians,flow.enabled
     G.automatic=false G.pedestrians=1 flow.enabled=true flow.protect=flow.time+500 v.speed=0
@@ -1710,108 +1712,6 @@ do
       report("LEAKPOOL64 PASS","8 real quality resets + far teleports",checks,"destroyed old traffic models, exact active/spare/parked ownership, real R15 spare and zero caps")
     end,function(e)return debug.traceback(tostring(e),2)end)
     Peds.actor=oldActor G.quality=oldQ flow.quality=oldQ G.automatic=oldA G.pedestrians=oldP flow.enabled=oldEnabled assert(ok,err)
-  end)
-  guard("leakui64",function()
-    local B=module("Boutique") local pr=H.profile[me] local E=H.auction
-    assert(me.UserId==1234567 and pr and E,"stand-in/wallet/auction unavailable")
-    local t0=os.clock()
-    repeat task.wait(.25) until E.board and E.prompt and G.auction and G.boutique and G.career and B.watchData("cavalier",true) and B.watchData("vertige",true) or os.clock()-t0>40
-    assert(E.board and E.prompt and G.auction and G.boutique and G.career,"actual UI modules/board missing")
-    assert(B.watchData("cavalier",true) and B.watchData("vertige",true),"actual approved watch sources missing")
-    local state=B.state(pr) state.owned.cavalier=true state.owned.vertige=true state.equipped.watch=nil
-    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
-    -- Keep actual Career/Phone/Patrol handlers alive; make this stand-in's autonomous
-    -- discoveries/daily tasks already complete so a test teleport doesn't create unrelated rewards.
-    local C=module("Career") local journal=H.career.book(me)
-    journal.day=C.day() journal.paid={1,1,1} journal.step=#C.first.steps+1 journal.skip=true journal.run=nil
-    for _,p in ipairs(C.places) do journal.finds[p[1]]=1 end journal.titles.guide=true
-    local cash=pr.cash local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
-    econ.add=function(p,a,r) if p==me or p and p.UserId==me.UserId then writes[#writes+1]={a,r} end return origAdd(p,a,r) end
-    G.automatic=false flow.enabled=false G.quality=1 flow.quality=1 flow.protect=flow.time+500
-    local time=R.boutiques[2] local at=(time.frame*CFrame.new(0,3.8,23)).Position
-    local ch=onFoot(at) player:SetAttribute("InStore",false) player:SetAttribute("InParking",false) player:SetAttribute("Wanted",0)
-    local f=invokes.BoutiqueNet assert(f,"actual remote bridge missing")
-    local model=workspace:FindFirstChild("NYDBoutiques"):FindFirstChild("Boutique_time") local prompt=model:FindFirstChild("BoutiqueCounter",true)
-    assert(prompt and prompts[prompt],"actual boutique prompt missing")
-    local function pause() task.wait(.27) frames(3) end
-    local function destroyed(m,label) assert(m and not m.Parent and #m:GetDescendants()==0,label.." old clone/gui retained") end
-    local function descendants(name) local g=pg:FindFirstChild(name) assert(g,"missing "..name) return #g:GetDescendants() end
-    local function signalCount()
-      local n=0 for _,s in pairs(Input) do if type(s)=="table" and type(s.list)=="table" then n+=#s.list end end
-      for _,name in ipairs({"CareerNet","AuctionNet","BoutiqueOpen","EstateNet","LifeNet","Foot"}) do n+=#remote(name).OnClientEvent.list end return n
-    end
-    local function countWrist() local n=0 for _,m in ipairs(ch:GetChildren()) do if m.Name=="NYDWristwatch" then n+=1 end end return n end
-    local function heap(label)
-      for p in pairs(prompts) do if not p.Parent then prompts[p]=nil end end
-      local ok,h=pcall(gcinfo) local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
-      report("LEAKUI64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","observable input/remote connections",signalCount())
-    end
-    local function pose(p) ch.HumanoidRootPart.Anchored=false ch:PivotTo(CFrame.new(p)) frames(6) pause() end
-    local function closeAll() if G.auction.isOpen() then G.auction.close() end if G.career.isOpen() then G.career.close() end if G.radio.isOpen() then G.radio.close() end if G.life.isOpen() then G.life.close() end if G.estate.panel then G.estate.settings() end G.boutique.close() end
-    local ok,err=xpcall(function()
-      local expectedGui,expectedCount
-      for cycle=1,6 do
-        pose(at)
-        for _,id in ipairs({"cavalier","vertige"}) do
-          pause() local before=ch:FindFirstChild("NYDWristwatch")
-          assert(type(f(me,"equip","time",id))=="table","equip existing source failed")
-          local worn=ch:FindFirstChild("NYDWristwatch") assert(worn and worn:GetAttribute("BoutiqueItem")==id and countWrist()==1,"one real world watch expected")
-          if before and before~=worn then destroyed(before,"changed wrist") end
-          pause() assert(type(f(me,"equip","time",id))=="table" and ch:FindFirstChild("NYDWristwatch")==worn,"same watch recloned")
-          local meshes=0 for _,p in ipairs(worn:GetDescendants()) do if p:IsA("MeshPart") then meshes+=1 end end assert(meshes==#B.watchData(id,true),"world watch mesh count changed")
-          pause() assert(type(f(me,"remove","time",id))=="table" and countWrist()==0,"wrist still worn") destroyed(worn,"removed actual wrist")
-        end
-        -- Actual catalog/open via server prompt, exact macro replacement and full GUI destruction.
-        prompts[prompt](me) pause() local gui=pg:FindFirstChild("NYDBoutique") assert(gui,"actual boutique modal not opened")
-        local previous
-        for _,id in ipairs({"cavalier","vertige","cavalier","vertige"}) do
-          assert(G.boutique.select(id),"actual macro selection failed") frames(2)
-          local world=gui:FindFirstChildWhichIsA("WorldModel",true) local w=world and world:FindFirstChild("NYDWristwatch")
-          assert(w and #w:GetDescendants()>0,"actual macro source missing")
-          if previous then destroyed(previous,"old macro") end previous=w
-        end
-        G.boutique.close() pause() destroyed(gui,"closed boutique") destroyed(previous,"last macro") assert(not pg:FindFirstChild("NYDBoutique"),"duplicate closed boutique")
-        -- Phone album/patrol panels reuse production draw path; no photo capture/report or bid.
-        G.career.open("album") frames(2) local view=G.career.test.view() assert(view and view.root,"phone not open")
-        G.career.test.page("album","frames") frames(3) G.career.test.page("people","patrol") frames(3)
-        G.career.close() pause() destroyed(view.root,"closed phone")
-        G.life.open() frames(3) assert(G.life.isOpen(),"map not open") G.life.close() frames(2)
-        -- Radio intentionally closes on foot; its open/close loop is exercised in the driving section.
-        G.estate.settings() frames(2) local panel=G.estate.panel assert(panel,"settings not open") G.estate.settings() frames(2) destroyed(panel,"closed settings")
-        -- Real APEX prompt, only view/close. No stake, no acquisition, no wallet actions.
-        pose(E.board.Position+Vector3.new(0,3,0)) assert(prompts[E.prompt],"auction prompt not wired") prompts[E.prompt](me) pause()
-        assert(G.auction.isOpen() and street.menu and G.auctionOpen,"auction did not open")
-        local ag=pg:FindFirstChild("NYDAuction") local ac=G.auction.nodes().card local n=#ag:GetDescendants()
-        G.auction.close() pause() assert(not G.auction.isOpen() and not G.auctionOpen and not street.menu and not ag.Enabled and ac.Parent,"auction modal retained freeze or duplicated")
-        local g={}
-        for _,name in ipairs({"NYDPhone","NYDLife","NYDRadio","NYDEstate","NYDAuction"}) do g[name]=descendants(name) end
-        local connections=signalCount()
-        if expectedGui then for k,v in pairs(g) do assert(v==expectedGui[k],"closed scope grew "..k..":"..v.." vs "..expectedGui[k]) end assert(connections==expectedCount,"observable input/remote listeners grew")
-        else expectedGui=g expectedCount=connections end
-        report("LEAKUI64 cycle",cycle,"closed GUI descendants",g.NYDPhone,g.NYDLife,g.NYDRadio,g.NYDEstate,g.NYDAuction,"observable listeners",connections,"auction nodes",n,"wrist",countWrist()) heap(cycle)
-      end
-      closeAll()
-      -- Existing camera modes on same car, no weapon discharge or protected material added.
-      player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) G.limbo=false setFoot(false)
-      for j,m in ipairs(Motors) do if m.id=="r63_sirocco" then index=j break end end
-      assert(Motors[index].id=="r63_sirocco" and spawn()~=false,"actual source rig unavailable for camera loops") launch(false) frames(4)
-      for _=1,5 do command("view") frames(2) end -- warm each camera mode before comparing scope
-      local initial=car local driverParts=#car:GetDescendants() local oldMode=cameraMode
-      for _=1,20 do local mode=cameraMode command("view") frames(2) assert(cameraMode~=mode,"camera did not cycle") end
-      assert(cameraMode==oldMode and car==initial and #car:GetDescendants()==driverParts,"camera mode cycling grew/rebuilt source rig")
-      -- Radio menu is only available in-car. Open/close its actual controls, never TUNE/PLAY a track.
-      local radioN=descendants("NYDRadio")
-      for _=1,6 do G.radio.toggle() frames(2) assert(G.radio.isOpen(),"radio menu not open in car") G.radio.close() frames(2) assert(not G.radio.isOpen() and descendants("NYDRadio")==radioN,"radio closed UI grew") end
-      v.speed=0 assert(G.photo.open(),"photo mode warmup unavailable") frames(2) G.photo.close() frames(3)
-      local photoN=#pg:FindFirstChild("NYDPhoto"):GetDescendants()
-      for _=1,5 do
-        v.speed=0 assert(G.photo.open(),"actual photo mode unavailable") frames(2) G.photo.close() frames(3)
-        assert(not G.photo.active and not G.photoOn and #pg:FindFirstChild("NYDPhoto"):GetDescendants()==photoN,"photo mode retained state or duplicated UI")
-      end
-      for _,w in ipairs(writes) do assert(w[2]~="auction" and w[2]~="patrol" and w[2]~="frame" and w[2]~="taxi" and w[2]~="parcel" and not tostring(w[2]):find("boutique",1,true),"view/equip cycle mutated task/auction/shop cash") end
-      report("LEAKUI64 PASS","6 cycles actual two wrist models, 24 macro views, phone/patrol/album/map/radio/settings/auction, 20 camera views and 5 photo open/close; scoped counts stable; no requested economy writes; ambient wallet delta",pr.cash-cash,"ambient writes",#writes)
-    end,function(e)return debug.traceback(tostring(e),2)end)
-    closeAll() econ.add=origAdd pr.daily=oldDaily assert(ok,err)
   end)
   guard("taxijobs",function()
     local pr=H.profile[me] assert(pr and G.life,"profile/life missing")
@@ -2726,6 +2626,47 @@ do
     report("TRAFFICPROFILE64 note","inclusive CPU timings; measured Luau heap snapshots include GC/fixture internals, not allocation counts or phone FPS")
   end)
 
+  guard("streamindex64",function()
+    local oldQ,oldR,oldD,oldA,oldFx,oldMuted,oldFilter=G.quality,G.range,G.density,G.automatic,G.effects,G.muted,light.filter
+    G.automatic=false G.muted=true G.effects=true
+    index=1 spawn() G.placeExit()
+    local stats=nil local checked=0 local total=0 local peakActive=0 local initialChecks=0
+    G._stream64=function(elapsed,visits,relevant,active,queued,removed,initial,full,indexed,hybrid)
+      assert(indexed==(hybrid and G.quality<=2),"wrong quality selection path")
+      checked+=1 peakActive=math.max(peakActive,active) assert(full>2100,"real city cells absent")
+      if initial then initialChecks+=1 end
+      if stats and not initial then stats.calls+=1 stats.mode=indexed and "index" or "full" stats.visits+=visits stats.relevant+=relevant stats.active+=active stats.queued+=queued stats.removed+=removed stats.values[#stats.values+1]=elapsed total+=1 end
+    end
+    -- Ten real alternating quality/range/density combinations; near routes, look-ahead, disjoint
+    -- points, opposite coasts, out-of-map and re-entry. Pump existing async work.
+    for i,cfg in ipairs({{1,1,1},{4,5,5},{2,5,5},{3,3,3},{1,3,3},{4,3,3},{2,1,1},{3,5,5},{1,5,5},{2,3,3}}) do
+      G.quality=cfg[1] flow.quality=cfg[1] G.range=cfg[2] G.density=cfg[3]
+      light.filter={hour=i%2==0 and 22 or 12,rain=i%2==0 and .9 or 0} applyDay(true)
+      local positions={{-640,1300},{-1380,1850},{2880,1800},{-2500,4300},{810,1912},{0,4300}}
+      local first=positions[(i-1)%#positions+1] place({x=R.origin+first[1],y=0,z=first[2],yaw=0}) show(v.x,v.z,true)
+      for _=1,16 do G.pump() task.wait() end
+      stats={calls=0,visits=0,relevant=0,active=0,queued=0,removed=0,values={}}
+      for j,pos in ipairs(positions) do
+        for k=0,5 do
+          local x,z=R.origin+pos[1]+k*40,pos[2]+k*55
+          local ax,az=x+(k==3 and 1800 or 0),z+(k==5 and -1900 or 125)
+          show(x,z,false,ax,az)
+          for _=1,2 do G.pump() end
+          if k%2==0 then task.wait() end
+        end
+      end
+      -- Force legacy active cells to leave the geographic query, then return.
+      show(R.origin+10000,10000,false,R.origin-10000,-10000)
+      show(R.origin+first[1],first[2],false)
+      local s=stats stats=nil local sum=0
+      for _,t in ipairs(s.values) do sum+=t end table.sort(s.values)
+      assert(s.calls==38 and s.removed>0 and s.active>0 and s.queued>0,"stream fixture did not exercise unload/build/queue")
+      report("STREAMINDEX64",string.format("q%d range%d density%d",cfg[1],cfg[2],cfg[3]),"mode",s.mode,"calls",s.calls,"visits",s.visits,"relevant",s.relevant,"active",s.active,"queued",s.queued,"removed",s.removed,string.format("mean %.5f median %.5f p95 %.5f peak %.5f",sum/s.calls,s.values[math.ceil(s.calls*.5)],s.values[math.ceil(s.calls*.95)],s.values[s.calls]))
+    end
+    G._stream64=nil G.quality=oldQ flow.quality=oldQ G.range=oldR G.density=oldD G.automatic=oldA G.effects=oldFx G.muted=oldMuted light.filter=oldFilter applyDay(true) show(v.x,v.z,true)
+    assert(total==380 and checked>=total+10 and initialChecks>=10 and peakActive>0,"stream oracle incomplete")
+    report("STREAMINDEX64 PASS",checked,"exact selection/state/queue checks",total,"measured calls",initialChecks,"initial",peakActive,"peak active; no quality/geometry/route change")
+  end)
   guard("smooth",function()
     -- fast driving as a player sees it: noisy frame times, per-frame movement against speed*dt, and what the slowest frames spent
     local P={} local S={}
@@ -3089,6 +3030,109 @@ do
   local function finger(x,y,processed) local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown} Input.TouchStarted:Fire(o,processed==true) return o end
   local function slide(o,x,y) o.Position=Vector3.new(x,y,0) o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o) end
   local function up(o,silent) o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o) Input.InputEnded:Fire(o) end end
+  -- Keep this after the local onFoot helper; a guard declared above it resolves nil.
+  guard("leakui64",function()
+    local B=module("Boutique") local pr=H.profile[me] local E=H.auction
+    assert(me.UserId==1234567 and pr and E,"stand-in/wallet/auction unavailable")
+    local t0=os.clock()
+    repeat task.wait(.25) until E.board and E.prompt and G.auction and G.boutique and G.career and B.watchData("cavalier",true) and B.watchData("vertige",true) or os.clock()-t0>40
+    assert(E.board and E.prompt and G.auction and G.boutique and G.career,"actual UI modules/board missing")
+    assert(B.watchData("cavalier",true) and B.watchData("vertige",true),"actual approved watch sources missing")
+    local state=B.state(pr) state.owned.cavalier=true state.owned.vertige=true state.equipped.watch=nil
+    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+    -- Keep actual Career/Phone/Patrol handlers alive; make this stand-in's autonomous
+    -- discoveries/daily tasks already complete so a test teleport doesn't create unrelated rewards.
+    local C=module("Career") local journal=H.career.book(me)
+    journal.day=C.day() journal.paid={1,1,1} journal.step=#C.first.steps+1 journal.skip=true journal.run=nil
+    for _,p in ipairs(C.places) do journal.finds[p[1]]=1 end journal.titles.guide=true
+    local cash=pr.cash local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
+    econ.add=function(p,a,r) if p==me or p and p.UserId==me.UserId then writes[#writes+1]={a,r} end return origAdd(p,a,r) end
+    G.automatic=false flow.enabled=false G.quality=1 flow.quality=1 flow.protect=flow.time+500
+    local time=R.boutiques[2] local at=(time.frame*CFrame.new(0,3.8,23)).Position
+    local ch=onFoot(at) player:SetAttribute("InStore",false) player:SetAttribute("InParking",false) player:SetAttribute("Wanted",0)
+    local f=invokes.BoutiqueNet assert(f,"actual remote bridge missing")
+    local model=workspace:FindFirstChild("NYDBoutiques"):FindFirstChild("Boutique_time") local prompt=model:FindFirstChild("BoutiqueCounter",true)
+    assert(prompt and prompts[prompt],"actual boutique prompt missing")
+    local function pause() task.wait(.27) frames(3) end
+    local function destroyed(m,label) assert(m and not m.Parent and #m:GetDescendants()==0,label.." old clone/gui retained") end
+    local function descendants(name) local g=pg:FindFirstChild(name) assert(g,"missing "..name) return #g:GetDescendants() end
+    local function signalCount()
+      local n=0 for _,s in pairs(Input) do if type(s)=="table" and type(s.list)=="table" then n+=#s.list end end
+      for _,name in ipairs({"CareerNet","AuctionNet","BoutiqueOpen","EstateNet","LifeNet","Foot"}) do n+=#remote(name).OnClientEvent.list end return n
+    end
+    local function countWrist() local n=0 for _,m in ipairs(ch:GetChildren()) do if m.Name=="NYDWristwatch" then n+=1 end end return n end
+    local function heap(label)
+      for p in pairs(prompts) do if not p.Parent then prompts[p]=nil end end
+      local ok,h=pcall(gcinfo) local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
+      report("LEAKUI64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","observable input/remote connections",signalCount())
+    end
+    local function pose(p) ch.HumanoidRootPart.Anchored=false ch:PivotTo(CFrame.new(p)) frames(6) pause() end
+    local function closeAll() if G.auction.isOpen() then G.auction.close() end if G.career.isOpen() then G.career.close() end if G.radio.isOpen() then G.radio.close() end if G.life.isOpen() then G.life.close() end if G.estate.panel then G.estate.settings() end G.boutique.close() end
+    local ok,err=xpcall(function()
+      local expectedGui,expectedCount
+      for cycle=1,6 do
+        pose(at)
+        for _,id in ipairs({"cavalier","vertige"}) do
+          pause() local before=ch:FindFirstChild("NYDWristwatch")
+          assert(type(f(me,"equip","time",id))=="table","equip existing source failed")
+          local worn=ch:FindFirstChild("NYDWristwatch") assert(worn and worn:GetAttribute("BoutiqueItem")==id and countWrist()==1,"one real world watch expected")
+          if before and before~=worn then destroyed(before,"changed wrist") end
+          pause() assert(type(f(me,"equip","time",id))=="table" and ch:FindFirstChild("NYDWristwatch")==worn,"same watch recloned")
+          local meshes=0 for _,p in ipairs(worn:GetDescendants()) do if p:IsA("MeshPart") then meshes+=1 end end assert(meshes==#B.watchData(id,true),"world watch mesh count changed")
+          pause() assert(type(f(me,"remove","time",id))=="table" and countWrist()==0,"wrist still worn") destroyed(worn,"removed actual wrist")
+        end
+        -- Actual catalog/open via server prompt, exact macro replacement and full GUI destruction.
+        prompts[prompt](me) pause() local gui=pg:FindFirstChild("NYDBoutique") assert(gui,"actual boutique modal not opened")
+        local previous
+        for _,id in ipairs({"cavalier","vertige","cavalier","vertige"}) do
+          assert(G.boutique.select(id),"actual macro selection failed") frames(2)
+          local world=gui:FindFirstChildWhichIsA("WorldModel",true) local w=world and world:FindFirstChild("NYDWristwatch")
+          assert(w and #w:GetDescendants()>0,"actual macro source missing")
+          if previous then destroyed(previous,"old macro") end previous=w
+        end
+        G.boutique.close() pause() destroyed(gui,"closed boutique") destroyed(previous,"last macro") assert(not pg:FindFirstChild("NYDBoutique"),"duplicate closed boutique")
+        -- Phone album/patrol panels reuse production draw path; no photo capture/report or bid.
+        G.career.open("album") frames(2) local view=G.career.test.view() assert(view and view.root,"phone not open")
+        G.career.test.page("album","frames") frames(3) G.career.test.page("people","patrol") frames(3)
+        G.career.close() pause() destroyed(view.root,"closed phone")
+        G.life.open() frames(3) assert(G.life.isOpen(),"map not open") G.life.close() frames(2)
+        -- Radio intentionally closes on foot; its open/close loop is exercised in the driving section.
+        G.estate.settings() frames(2) local panel=G.estate.panel assert(panel,"settings not open") G.estate.settings() frames(2) destroyed(panel,"closed settings")
+        -- Real APEX prompt, only view/close. No stake, no acquisition, no wallet actions.
+        pose(E.board.Position+Vector3.new(0,3,0)) assert(prompts[E.prompt],"auction prompt not wired") prompts[E.prompt](me) pause()
+        assert(G.auction.isOpen() and street.menu and G.auctionOpen,"auction did not open")
+        local ag=pg:FindFirstChild("NYDAuction") local ac=G.auction.nodes().card local n=#ag:GetDescendants()
+        G.auction.close() pause() assert(not G.auction.isOpen() and not G.auctionOpen and not street.menu and not ag.Enabled and ac.Parent,"auction modal retained freeze or duplicated")
+        local g={}
+        for _,name in ipairs({"NYDPhone","NYDLife","NYDRadio","NYDEstate","NYDAuction"}) do g[name]=descendants(name) end
+        local connections=signalCount()
+        if expectedGui then for k,v in pairs(g) do assert(v==expectedGui[k],"closed scope grew "..k..":"..v.." vs "..expectedGui[k]) end assert(connections==expectedCount,"observable input/remote listeners grew")
+        else expectedGui=g expectedCount=connections end
+        report("LEAKUI64 cycle",cycle,"closed GUI descendants",g.NYDPhone,g.NYDLife,g.NYDRadio,g.NYDEstate,g.NYDAuction,"observable listeners",connections,"auction nodes",n,"wrist",countWrist()) heap(cycle)
+      end
+      closeAll()
+      -- Existing camera modes on same car, no weapon discharge or protected material added.
+      player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) G.limbo=false setFoot(false)
+      for j,m in ipairs(Motors) do if m.id=="r63_sirocco" then index=j break end end
+      assert(Motors[index].id=="r63_sirocco" and spawn()~=false,"actual source rig unavailable for camera loops") launch(false) frames(4)
+      for _=1,5 do command("view") frames(2) end -- warm each camera mode before comparing scope
+      local initial=car local driverParts=#car:GetDescendants() local oldMode=cameraMode
+      for _=1,20 do local mode=cameraMode command("view") frames(2) assert(cameraMode~=mode,"camera did not cycle") end
+      assert(cameraMode==oldMode and car==initial and #car:GetDescendants()==driverParts,"camera mode cycling grew/rebuilt source rig")
+      -- Radio menu is only available in-car. Open/close its actual controls, never TUNE/PLAY a track.
+      local radioN=descendants("NYDRadio")
+      for _=1,6 do G.radio.toggle() frames(2) assert(G.radio.isOpen(),"radio menu not open in car") G.radio.close() frames(2) assert(not G.radio.isOpen() and descendants("NYDRadio")==radioN,"radio closed UI grew") end
+      v.speed=0 assert(G.photo.open(),"photo mode warmup unavailable") frames(2) G.photo.close() frames(3)
+      local photoN=#pg:FindFirstChild("NYDPhoto"):GetDescendants()
+      for _=1,5 do
+        v.speed=0 assert(G.photo.open(),"actual photo mode unavailable") frames(2) G.photo.close() frames(3)
+        assert(not G.photo.active and not G.photoOn and #pg:FindFirstChild("NYDPhoto"):GetDescendants()==photoN,"photo mode retained state or duplicated UI")
+      end
+      for _,w in ipairs(writes) do assert(w[2]~="auction" and w[2]~="patrol" and w[2]~="frame" and w[2]~="taxi" and w[2]~="parcel" and not tostring(w[2]):find("boutique",1,true),"view/equip cycle mutated task/auction/shop cash") end
+      report("LEAKUI64 PASS","6 cycles actual two wrist models, 24 macro views, phone/patrol/album/map/radio/settings/auction, 20 camera views and 5 photo open/close; scoped counts stable; no requested economy writes; ambient wallet delta",pr.cash-cash,"ambient writes",#writes)
+    end,function(e)return debug.traceback(tostring(e),2)end)
+    closeAll() econ.add=origAdd pr.daily=oldDaily assert(ok,err)
+  end)
   guard("boutiquelod",function()
     local B=module("Boutique") assert(G.boutique and G.boutique.visibility,"production visibility controller not initialized")
     local time=os.clock() repeat if B.watchData("cavalier",true) and B.watchData("vertige",true) then break end task.wait(.25) until os.clock()-time>20

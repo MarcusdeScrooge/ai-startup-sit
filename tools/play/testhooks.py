@@ -65,6 +65,68 @@ def traffic_profile(source):
     return replace_once(source, old, old[:-4] + ' path=w("t.path",path) clear=w("t.clear",clear) crossing=w("t.cross",crossing) end')
 
 
+def stream_index(source):
+    # The published code has no audit/profiling branches. Time only real selection/mutations;
+    # the complete original-order state oracle runs outside that measured interval.
+    hybrid = 'local function nearbyCells(x,z,ax,az,range)' in source
+    if hybrid:
+        source = replace_once(source, '    local function gather(x0,z0', '    local streamVisits=0\n    local function gather(x0,z0')
+        source = replace_once(source, '                    if bin then for _,b in ipairs(bin) do', '                    if bin then for _,b in ipairs(bin) do\n                        streamVisits+=1')
+        source = replace_once(source, '        table.clear(selected) table.clear(selectedSet)', '        streamVisits=0\n        table.clear(selected) table.clear(selectedSet)')
+        source = replace_once(source, '        for b in pairs(active) do if not selectedSet[b] then selected[#selected+1]=b end end', '        for b in pairs(active) do streamVisits+=1 if not selectedSet[b] then selected[#selected+1]=b end end')
+        old = '        local refresh=initial and 80 or 3\n        -- LOW/MEDIUM benefit from the narrower index; on HIGH/ULTRA the broad\n        -- query/sort costs more than the original linear walk. Keep that path exact.\n        local relevant=q<=2 and nearbyCells(x,z,ax,az,range) or cells\n        for _,b in ipairs(relevant) do'
+    else:
+        old = '        local refresh=initial and 80 or 3\n        for _,b in ipairs(cells) do'
+    selection = 'q<=2 and nearbyCells(x,z,ax,az,range) or cells' if hybrid else 'cells'
+    count = 'indexed and streamVisits+#src or #cells' if hybrid else '#cells'
+    active = 'assert((active[b]==true)==(b.m~=nil),"active cell index mismatch")' if hybrid else ''
+    parity = 'if indexed then assert(#src==#expected,"indexed selection count changed") for i,b in ipairs(expected) do assert(src[i]==b,"indexed selection order/identity changed") end else assert(src==cells,"HIGH/ULTRA no longer original full scan") end' if hybrid else ''
+    indexed = 'q<=2' if hybrid else 'false'
+    new = f'''        local refresh=initial and 80 or 3
+        local t0=os.clock()
+        local indexed={indexed}
+        local src={selection}
+        local visited={count}
+        local selectCost=(os.clock()-t0)*1000
+        local expected,expectedQueue,models,expectedDist={{}},{{}},{{}},{{}}
+        local oldActive,removed,refreshOracle=0,0,initial and 80 or 3
+        if G._stream64 then
+            for _,b in ipairs(cells) do
+                {active}
+                local dist=math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)
+                local radius=b.range*range
+                local old=b.m
+                if old then oldActive+=1 end
+                if old or dist<radius^2 then
+                    expected[#expected+1]=b
+                    local model=old
+                    if model and kit and not b.kit and q>=3 and dist<radius^2 and refreshOracle>0 and
+                        (b.lots or b.range==870 or b.range==727 or b.range==980 or b.range==550 or b.range==625) then
+                        model=nil refreshOracle-=1
+                    end
+                    if model and (b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil)) then model=nil end
+                    if dist<radius^2 and not model then expectedQueue[#expectedQueue+1]=b expectedDist[b]=dist
+                    elseif model and dist>(radius+160)^2 then model=nil end
+                    if old and not model then removed+=1 end
+                    models[b]=model or false
+                end
+            end
+            {parity}
+        end
+        t0=os.clock()
+        for _,b in ipairs(src) do'''
+    source = replace_once(source, old, new)
+    old = '        if initial then\n            table.sort(candidates,function(a,b)return a.distance<b.distance end)'
+    new = '''        local elapsed=selectCost+(os.clock()-t0)*1000
+        if G._stream64 then
+            assert(refresh==refreshOracle and #candidates==#expectedQueue,"refresh cap or queue count changed")
+            for i,b in ipairs(expectedQueue) do assert(candidates[i]==b and b.distance==expectedDist[b],"candidate identity/order/distance changed") end
+            for _,b in ipairs(expected) do assert((b.m or false)==models[b],"active retain/unload changed") end
+            G._stream64(elapsed,visited,#expected,oldActive,#candidates,removed,initial,#cells,indexed,'''+str(hybrid).lower()+''')
+        end
+'''+old
+    return replace_once(source, old, new)
+
 def instrument(module, source, requested):
     # `None` means all guards are included, as in mkplay.py's default behavior.
     def enabled(part):
@@ -75,4 +137,6 @@ def instrument(module, source, requested):
         return wheel(source)
     if module == 'Traffic' and enabled('trafficprofile64'):
         return traffic_profile(source)
+    if module == 'Midtown' and enabled('streamindex64'):
+        return stream_index(source)
     return source

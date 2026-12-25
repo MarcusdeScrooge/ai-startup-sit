@@ -23811,6 +23811,48 @@ function NY.build(G,R,folder,progress)
     progress(.94)
     -- R52: blocks are built and removed a little every frame (G.pump, about 2 ms) instead of up to twelve in one frame.
     local queue,trash={},{}
+    -- Cell centres are fixed after build. Gather exact candidates near either the car
+    -- or its look-ahead, plus all raised cells (including distant/old-quality cells).
+    -- Restore declaration order before the original refresh/unload/queue logic so
+    -- the capped kit refresh and equal-distance queue retain their old ordering.
+    local CELL=256
+    local bins,active,selected,selectedSet={},{},{},{}
+    local maxRange=0
+    for i,b in ipairs(cells) do
+        b.streamOrder=i
+        maxRange=math.max(maxRange,b.range)
+        local ix,iz=math.floor(b.x/CELL),math.floor(b.z/CELL)
+        local col=bins[ix] if not col then col={} bins[ix]=col end
+        local bin=col[iz] if not bin then bin={} col[iz]=bin end
+        bin[#bin+1]=b
+    end
+    local function gather(x0,z0,x1,z1,x,z,ax,az,range,skipX0,skipZ0,skipX1,skipZ1)
+        for ix=x0,x1 do
+            local col=bins[ix]
+            if col then for iz=z0,z1 do
+                if not skipX0 or ix<skipX0 or ix>skipX1 or iz<skipZ0 or iz>skipZ1 then
+                    local bin=col[iz]
+                    if bin then for _,b in ipairs(bin) do
+                        local dist=math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)
+                        if b.m or dist<(b.range*range)^2 then selected[#selected+1]=b selectedSet[b]=true end
+                    end end
+                end
+            end end
+        end
+    end
+    local function nearbyCells(x,z,ax,az,range)
+        table.clear(selected) table.clear(selectedSet)
+        local reach=maxRange*range
+        local x0,z0=math.floor((x-reach)/CELL),math.floor((z-reach)/CELL)
+        local x1,z1=math.floor((x+reach)/CELL),math.floor((z+reach)/CELL)
+        gather(x0,z0,x1,z1,x,z,ax,az,range)
+        if ax~=x or az~=z then
+            gather(math.floor((ax-reach)/CELL),math.floor((az-reach)/CELL),math.floor((ax+reach)/CELL),math.floor((az+reach)/CELL),x,z,ax,az,range,x0,z0,x1,z1)
+        end
+        for b in pairs(active) do if not selectedSet[b] then selected[#selected+1]=b end end
+        table.sort(selected,function(a,b)return a.streamOrder<b.streamOrder end)
+        return selected
+    end
     local function raise(b)
         local q=G.quality or 3
         local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
@@ -23823,7 +23865,7 @@ function NY.build(G,R,folder,progress)
         G.solid=false
         b.kit=kit~=nil
         G.capture,G.batch=nil,nil
-        b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m
+        b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m active[b]=true
     end
     -- R58: a block is built in pieces: one house front took 3 ms on a fast machine and 15 on a phone, in one frame, at full
     -- speed. The builder now stops between two parts when its time in this frame is over (G.breath, called by G.part).
@@ -23900,21 +23942,24 @@ function NY.build(G,R,folder,progress)
         local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))
         local candidates={}
         local refresh=initial and 80 or 3
-        for _,b in ipairs(cells) do
+        -- LOW/MEDIUM benefit from the narrower index; on HIGH/ULTRA the broad
+        -- query/sort costs more than the original linear walk. Keep that path exact.
+        local relevant=q<=2 and nearbyCells(x,z,ax,az,range) or cells
+        for _,b in ipairs(relevant) do
             local dist=math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)
             local radius=b.range*range
             if b.m and kit and not b.kit and q>=3 and dist<radius^2 and refresh>0 and
                 (b.lots or b.range==870 or b.range==727 or b.range==980 or b.range==550 or b.range==625) then
-                space.clear(b.batch) b.m:Destroy() b.m=nil
+                space.clear(b.batch) b.m:Destroy() b.m=nil active[b]=nil
                 refresh-=1
             end
-            if b.m and (b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil)) then space.clear(b.batch) b.m:Destroy() b.m=nil end
+            if b.m and (b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil)) then space.clear(b.batch) b.m:Destroy() b.m=nil active[b]=nil end
             if dist<radius^2 and not b.m then
                 b.distance=dist candidates[#candidates+1]=b
             elseif b.m and dist>(radius+160)^2 then
                 space.clear(b.batch)
                 if initial then b.m:Destroy() else trash[#trash+1]=b.m end
-                b.m=nil
+                b.m=nil active[b]=nil
             end
         end
         if initial then
@@ -32195,6 +32240,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
