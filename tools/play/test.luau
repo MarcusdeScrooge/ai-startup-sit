@@ -4653,6 +4653,57 @@ do
       K.close() task.wait(.7)
     end
     VIEW=Vector2.new(844,390) frames(4)
+    -- Repeated actual open/close/inspect while the same real, nearby owner is
+    -- still consenting. The existing remote bridge records real requests and
+    -- deferred actual server replies; no fabricated state, actor or response.
+    do
+      local phoneGui=assert(pg:FindFirstChild("NYDPhone"),"actual persistent phone GUI missing")
+      local estateWire=remote("EstateNet") local listeners=#estateWire.OnClientEvent.list
+      local closedCount=#phoneGui:GetDescendants() local fixedExpiry=record.expires
+      local function sent() return estateWire.sent.showcase or 0 end
+      local function got() return estateWire.got and estateWire.got.showcase or 0 end
+      local function stillClosed()
+        assert(not K.isOpen() and not K.test.view() and not E.showcaseState.detail and #E.showcaseState.rows==0,"closed phone retained or revived stale showcase UI")
+        assert(pg:FindFirstChild("NYDPhone")==phoneGui and #phoneGui:GetDescendants()==closedCount,"closed phone accumulated actual descendants")
+        assert(#estateWire.OnClientEvent.list==listeners,"showcase accumulated remote listeners")
+        assert(S._testRecord(host)==record and record.expires==fixedExpiry,"viewer open/close changed owner consent or expiry")
+        assert(fp.cash==beforeCash and fp.rev==beforeRev and HM:JSONEncode(fp.life.mods)==savedMods and HM:JSONEncode(fp.owned)==savedOwned,"viewer lifecycle changed actual owner wallet or fitted inventory")
+      end
+      stillClosed()
+      local cycles,late,closedPolls,startSent=8,0,0,sent()
+      for j=1,cycles do
+        -- Actual phone entry point; no forced view or manual snapshot injection.
+        K.open("people") K.test.page("people","showcase") K.openShowcase() wait_(.9)
+        local view=K.test.view() assert(view and view.box and view.box:FindFirstChild("ShowcaseInspect_"..host.UserId,true),"repeat actual list failed "..j)
+        assert(#E.showcaseState.rows==1 and E.showcaseState.rows[1].uid==host.UserId and not E.showcaseState.detail,"old inspection resurfaced on list reopen "..j)
+        E.showcaseAsk("inspect",host.UserId) wait_(.8)
+        assert(E.showcaseState.detail and E.showcaseState.detail.uid==host.UserId and #E.showcaseState.detail.mods==3 and K.test.view().box:FindFirstChild("ShowcaseDetails",true),"repeat actual inspection failed "..j)
+        local fresh=flow.remote[host.UserId]
+        assert(fresh and fresh.obj and fresh.obj.Parent and fresh.obj:GetAttribute("Kit")==car.asset.."_v3" and fresh.worn==host:GetAttribute("Mods"),"actual nearby source car/fit disappeared during UI endurance")
+        local root=view.root local beforeReply=got()
+        if j%2==0 then
+          -- A real second request is sent, then closed in the same scheduler turn,
+          -- before FIRE's deferred actual reply can revive that destroyed phone.
+          local beforeSend=sent() E.showcaseAsk("inspect",host.UserId)
+          assert(sent()==beforeSend+1,"actual late-response fixture did not send")
+          K.close() assert(not root.Parent,"actual old phone root was not destroyed")
+          local afterSend=sent()
+          wait_(.85)
+          assert(got()==beforeReply+1,"expected one actual outstanding response after close")
+          assert(sent()==afterSend,"closed phone emitted extra showcase query") late+=1
+        else K.close() assert(not root.Parent,"actual old phone root survived ordinary close") wait_(.7) end
+        stillClosed()
+        if j==3 or j==8 then
+          local beforeSend,afterReply=sent(),got()
+          wait_(3.65) -- exceeds the production three-second open-pane poll interval
+          assert(sent()==beforeSend and got()==afterReply,"actual showcase polled or responded again while closed")
+          stillClosed() closedPolls+=1
+        end
+        report("SHOWCASE64 endurance cycle",j,"closed nodes",#phoneGui:GetDescendants(),"listeners",#estateWire.OnClientEvent.list,"same expiry",record.expires==fixedExpiry,"queries",sent()-startSent)
+      end
+      assert(late==4 and closedPolls==2,"endurance did not exercise delayed close and closed poll interval")
+      report("SHOWCASE64 ENDURANCE PASS",cycles,"actual open/list/inspect/close cycles",late,"actual late replies discarded",closedPolls,"closed >3s polling windows",closedCount,"closed scoped descendants",listeners,"stable Estate listeners","same consent expiry/cash/inventory")
+    end
     -- Every direct inspect revalidates the actual living viewer's position and public context.
     local function viewDirect() E.showcaseClear() E.showcaseAsk("inspect",host.UserId) wait_(.75) return E.showcaseState end
     onStreet(me,pos+Vector3.new(0,4,75)) assert(not viewDirect().detail,"out-of-range direct inspection disclosed car")
