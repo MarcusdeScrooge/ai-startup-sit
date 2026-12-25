@@ -1,4 +1,4 @@
-local PART={start=true,r67=true,arms=true,foot=true}
+local PART={start=true,works=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4309,6 +4309,40 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
+guard("works",function()
+report("material variants",G.carVariants,G.carbonVariants)do local MS=REAL:GetService("MaterialService")local l={}for _,q in ipairs(MS:GetChildren())do local ok,c=pcall(function()return tostring(q.StudsPerTile).."/"..q.BaseMaterial.Name end)l[#l+1]=q.Name..":"..tostring(c)end report("in the service",table.concat(l," "))for _,k in ipairs({"ColorMap","MetalnessMap","RoughnessMap","StudsPerTile","BaseMaterial"})do local ok,e=pcall(function()local q=Instance.new("MaterialVariant")if k=="BaseMaterial"then q[k]=Enum.Material.Metal elseif k=="StudsPerTile"then q[k]=3 else q[k]="rbxassetid://78788706059130"end q.Parent=MS end)report("  ",k,ok,e)end end
+VIEW=Vector2.new(844,390)wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end
+local Works=module("Works")local W=G.works local pr=H.profile[me]pr.cash=400000 for _,id in ipairs({"maywald","hai","sonder","kaban","suprema"})do pr.owned[id]=true end player:SetAttribute("Cash",400000)player:SetAttribute("Owned",'["kanzo","maywald","hai","sonder","kaban","suprema"]')
+G.estateNet:FireServer("modlist","maywald")G.estateNet:FireServer("mod","maywald","hood",3)wait_(1)report("outside the studio nothing is sold",pr.cash==400000,player:GetAttribute("Mods"))
+local function variants()local n={}for _,k in ipairs(rig.skin.parts)do local q=k.part.MaterialVariant if q=="NYDForged"or q=="NYDTwill"then local z=q..":"..tostring(k.e.panel)n[z]=(n[z]or 0)+1 end end local l={}for k,x in pairs(n)do l[#l+1]=k.."="..x end table.sort(l)return table.concat(l," ")end
+local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
+for _,id in ipairs({"hai","maywald","kaban","sonder","suprema"})do
+G.estateNet:FireServer("tune",id)wait_(1.6)report(id,"studio",garage,"kit",rig.kit and rig.kit.name,"slots")command("works")frames(3)
+local T=W.test local names={}for _,x in ipairs(T.slots())do names[#names+1]=x.id..":"..table.concat((function()local q={}for i=1,#x.opts do q[i]=Works.price(spec,x.id,i)end return q end)(),"/")end report("  ",W.open,table.concat(names,"  "))
+for i,x in ipairs(T.slots())do T.go(i)for o=1,#x.opts do T.pick(o)frames(2)end end
+if id=="hai"or id=="maywald"then
+local c0=pr.cash T.slot("hood")T.pick(3)frames(2)report("   preview hood",variants())T.buy()wait_(.8)report("   bought hood",c0-pr.cash,player:GetAttribute("Mods"))
+T.slot("trim")T.pick(2)T.buy()wait_(.8)report("   trim",variants())T.slot("chrome")T.pick(2)T.buy()wait_(.8)T.slot("rims")T.pick(4)T.buy()wait_(.8)T.slot("low")T.pick(3)T.buy()wait_(.8)
+local c1=pr.cash T.slot("hood")T.pick(1)T.buy()wait_(.8)report("   taken off for free",c1==pr.cash,variants())T.pick(3)T.buy()wait_(.8)report("   put back for free",c1==pr.cash,variants(),"low",rig.low)
+pr.cash=10 player:SetAttribute("Cash",10)T.slot("finish")T.pick(4)T.buy()wait_(.8)report("   no money: nothing",pr.cash==10,(player:GetAttribute("Mods"):find("finish"))==nil)pr.cash=300000 player:SetAttribute("Cash",300000)
+end
+if id=="sonder"then T.slot("air")T.pick(2)frames(20)report("   active suspension shown in the studio",rig.air~=nil,W.hop.mode)T.buy()wait_(.8)end
+W.close()frames(4)report("   closed",W.open,"menu back",ui.menuFrame:FindFirstChild("works").Visible,"hop",W.hop.mode)
+command("park")wait_(1.6)
+end
+local before=player:GetAttribute("Mods")G.estateNet:FireServer("tune","kaban")wait_(1.5)
+for _,x in ipairs({{"kaban","hood",3},{"kaban","air",2},{"kaban","rims",99},{"kaban","rims",1.5},{"kaban","rims","2"},{"spectra","rims",2},{"kaban","nothing",2},{5,5,5},{"kaban",{},2}})do G.estateNet:FireServer("mod",x[1],x[2],x[3])wait_(.6)end report("wrong orders change nothing",before==player:GetAttribute("Mods"),"cash",pr.cash)
+command("park")wait_(1.5)report("cars in the park",shown_())local with=0 for _,s in pairs(G.estate.shown)do for _,q in ipairs(s.m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then with+=1 end end end report("forged parts on the parked cars",with)
+H.dirty[me]=true H.saveWallet(me)local d=dataStore("NYD_Wallet_1")report("saved",REAL:GetService("HttpService"):JSONEncode(d:GetAsync("u"..me.UserId).life.mods or{}))
+G.estateNet:FireServer("drive","maywald")wait_(1.8)report("in the street",spec.id,variants(),"button",W.can(spec))flow.enabled=false
+for mode=1,2 do command("hop")local lo,hi,wl,wh,pi_,ro=1e9,-1e9,1e9,-1e9,0,0 for i=1,240 do frames(1)local b,w=rig.body.PrimaryPart.CFrame,rig.wheels[1].model:GetPivot().Y lo=math.min(lo,b.Y)hi=math.max(hi,b.Y)wl=math.min(wl,w)wh=math.max(wh,w)local x,_,z=b:ToOrientation()pi_=math.max(pi_,math.abs(x))ro=math.max(ro,math.abs(z))end wait_(.4)
+report("mode",mode,"Hop",player:GetAttribute("Hop"),string.format("body %.2f wheels %.2f pitch %.1f roll %.1f",hi-lo,wh-wl,math.deg(pi_),math.deg(ro)),"crash",v.serial)end
+v.speed=80 frames(20)wait_(.4)report("fast: calm again",W.hop.mode,rig.air==nil,player:GetAttribute("Hop"))v.speed=0 command("hop")frames(5)command("hop")frames(5)command("hop")frames(30)report("switched off",W.hop.mode,rig.air==nil)
+G.estate.home()G.estate.home()wait_(1.8)status("home")G.estateNet:FireServer("drive","kanzo")wait_(1.6)report("plain car has no button",W.can(spec)==false)G.estateNet:FireServer("hop",1)wait_(.4)report("server says no",player:GetAttribute("Hop"))flow.enabled=true
+local m=G.trafficModel3("maywald_v3",0x101010,nil,W.mine("maywald"))m.Parent=workspace local at=CFrame.new(v.x+12,.055,v.z)local n=0 for _,q in ipairs(m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then n+=1 end end
+local tyre for _,q in ipairs(m:GetChildren())do if q.Name:find("WFLT")then tyre=q end end local a,b=1e9,-1e9 for i=1,60 do local y,p1,r1,up=Works.pose(1,i/30,1)G.wheelGround(m,at*CFrame.new(0,up,0))m:PivotTo(at*CFrame.new(0,y,0)*CFrame.Angles(p1,0,r1))G.rollWheels(v.x,v.z,1/30)a=math.min(a,tyre.Position.Y)b=math.max(b,tyre.Position.Y)if i%20==0 then task.wait()end end
+report("other player's car: forged",n,string.format("tyre moves %.2f",b-a))m:Destroy()
+end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4354,64 +4388,7 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("r67",function() 
-G.effects=true G.quality=3 flow.quality=3 G.automatic=false player:SetAttribute("Wanted",0)
-local done=0
-for _,q in ipairs({{-640,1300},{810,1590},{0,1900}})do
-place({x=R.origin+q[1]+5,y=0,z=q[2],yaw=math.pi})v.speed=0 for _=1,8 do frames(20)task.wait(.2)end
-local bodies=0 for _,a in ipairs(flow.cars)do if a.obj then bodies+=1 end end
-report("street cars",bodies,"drivers with a body",G.driverPool:counts())
-for _,a in ipairs(flow.cars)do if a.driverActor and not a.wreck and done<4 then
-local wheel=a.obj:GetAttribute("NYDDriverWheel")local at=a.driverFrame*Vector3.new(wheel.X,wheel.Y+.7,wheel.Z+1.5)
-local dir=a.driverFrame:VectorToWorldSpace(Vector3.new(1,0,0))local from=at-dir*3.4
-local rec_=a.driverActor local v0=a.velocity local _,boom,who=flow:shot(a.obj.PrimaryPart,from,1.2,dir)if not who then _,boom,who=flow:shot(a.obj.PrimaryPart,from,1.2,dir)end
-local t=0 while t<5 do frames(3)t+=.1 local f=G.driverPool:bodies()local s=f[#f]and f[#f].spill if s and s.out and s.u>=1 then break end end
-local lo,hi=1e9,-1e9 local out=0 for _,p in ipairs(rec_:GetDescendants())do if p:IsA("BasePart")then lo=math.min(lo,p.Position.Y)hi=math.max(hi,p.Position.Y)local l=a.driverFrame:PointToObjectSpace(p.Position)out=math.max(out,math.abs(l.X))end end
-local root=rec_.PrimaryPart and a.driverFrame:PointToObjectSpace(rec_.PrimaryPart.Position)
-if hi>2.5 then local l={}for _,p in ipairs(rec_:GetDescendants())do if p:IsA("BasePart")and p.Position.Y>1.6 then local q=a.driverFrame:PointToObjectSpace(p.Position)l[#l+1]=string.format("%s/%s %.1f %.1f %.1f",p.Parent.Name,p.Name,q.X,q.Y,q.Z)end end report("HIGH",table.concat(l," ; "):sub(1,700))end
-report("driver",a.id,"was going",math.floor(v0),"hit",who,"on the road after",string.format("%.1f s",t),"body from",string.format("%.2f to %.2f",lo,hi),"beside the car",root and string.format("%.1f",root.X),"car now",math.floor(a.velocity),"in the world",rec_:IsDescendantOf(workspace),"holes",a.guns and a.guns.marks and#a.guns.marks)done+=1
-end end
-end
-assert(done>0,"no driver near the player")
-player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)player:SetAttribute("CarHealth",100)
-table.clear(chase.stats)
-for _,stars_ in ipairs({3,5})do
-command("reset")player:SetAttribute("CarHealth",100)chase.clear()place({x=R.origin-635,y=0,z=1100,yaw=math.pi})local low=100 local t0=chase.stats.window or 0
-for f=1,1100 do player:SetAttribute("Wanted",stars_)stick=0 rt=v.speed<62 and 1 or 0 lt=0
-local e,_,_=chase.net.locate(v.x,v.z)if v.z>3300 or v.failed or v.crashComplete then place({x=R.origin-635,y=0,z=1100,yaw=math.pi})v.failed=false v.crashComplete=false end
-frames(1,1/30,9e9)if f%3==0 then task.wait(.02)end low=math.min(low,player:GetAttribute("CarHealth")or 100)end
-local petrol=0 for _,p in ipairs(workspace:GetDescendants())do if p.Name=="Petrol"then petrol+=1 end end
-report("stars",stars_,"cars",#street.cops,"window shots",(chase.stats.window or 0)-t0,"car health",player:GetAttribute("CarHealth"),"lowest",low,"code",player:GetAttribute("PatrolDamage"),"holes on the car",rig.punctures and#rig.punctures,"tank",rig.tank,"petrol spots",petrol)
-end
-rt=0 G.tank(rig,v,20,.03)report("fire",rig.tankState and rig.tankState.fire.Rate)player:SetAttribute("CarHealth",100)player:SetAttribute("PatrolDamage",nil)frames(4)report("mended: tank",rig.tank,"code",player:GetAttribute("PatrolDamage"))
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("foot",function()
-local ORDER=module("Arms").ORDER
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
-local ch=player.Character
-if not ch then report("no character: foot skipped")return end
-ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
-report("on foot",street.on)
-local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
-local shots={}
-for _,k in ipairs(ORDER)do
-H.profile[me].owned[k]=true
-local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
-local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
-if tool then
-for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
-tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
-armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
-street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
-else note("no tool "..k)end
-end
-report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
-for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
-player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
-player:SetAttribute("OnFoot",false)frames(10)
-report("back in the car",street.on)
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4429,75 +4406,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("arms",function()
-VIEW=Vector2.new(844,390)local S=AR.state
-local base=Vector3.new(R.origin-640+22,3.2,1460)local ch=onFoot(base)local hrp=ch.HumanoidRootPart
-AR.setMode("touch")live_(.3)
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={ch}
-local bad={}
-for _,k in ipairs(module("Arms").ORDER)do
-local w=H.WEAPONS[k]local t=hold_(k)
-if not t then bad[#bad+1]=k.." no tool"continue end
-player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 local far=w.melee and 5 or 20 local d=dummy(base+Vector3.new(0,0,far),true)d.Humanoid.MaxHealth=1e5 d.Humanoid.Health=1e5
-t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)t:SetAttribute("LoadingUntil",nil)
-if not w.melee then local r=H.profile[me].ammo[k]if r then r.clip=w.mag r.stock=w.reserve t:SetAttribute("Rounds",w.mag)t:SetAttribute("Stock",w.reserve)end end
-AR.lookUp()look(d.HumanoidRootPart.Position)street.shotAt=0 S.shown=nil
-local n0=armsRemote.sent.fire or 0 local clip0=t:GetAttribute("Rounds")or 0 local hp0=d.Humanoid.Health local peak=0
-local r=AR.rect.fire local o=finger(r.x,r.y)local t0=os.clock()while os.clock()-t0<1 do frames(1,1/60)peak=math.max(peak,S.pr)task.wait()end up(o)
-local sent=(armsRemote.sent.fire or 0)-n0 local used=w.melee and sent or clip0-(t:GetAttribute("Rounds")or 0)live_(.35)local dealt=hp0-d.Humanoid.Health local settled=S.pr
-local expect=math.min(w.mag or 99,math.floor(1/(w.rate*((w.auto or w.shells)and 1 or 1.2)+((w.auto or w.shells)and 0 or .05)))+1)
-local re="-"
-if not w.melee and k~="taser"then
-if(t:GetAttribute("Rounds")or 0)>=t:GetAttribute("Mag")then t:SetAttribute("Rounds",0)H.profile[me].ammo[k].clip=0 end
-street.reloadAt=0 AR.reload()task.wait(.05)local began=t:GetAttribute("LoadingUntil")~=nil frames(1)local ringOn=S.loadPart~=nil
-if w.reload<2 then live_(w.reload+.25)re=(began and "starts"or "NO")..(ringOn and " ring"or " NORING").." → "..tostring(t:GetAttribute("Rounds")).."/"..w.mag else t.Parent=bp task.wait(.05)re=(began and "starts"or "NO").." cancelled by switch: "..tostring(t:GetAttribute("LoadingUntil")==nil)t.Parent=ch frames(2)end
-end
-street.aiming=true live_(.45)local fov=camera.FieldOfView local ads=S.ads street.aiming=false live_(.1)
-report(string.format("%-9s sent %d used %d (about %d) damage %.0f kick %.1f° → %.2f° | reload %s | aim %.2f fov %.0f",k,sent,used,expect,dealt,math.deg(peak),math.deg(settled),re,ads,fov))
-if used<1 or used>expect+2 then bad[#bad+1]=k.." rate"end if not w.taser and not w.arc and dealt<=0 then bad[#bad+1]=k.." no damage"end
-d:Destroy()t.Parent=bp frames(1)
-end
-report("weapons with a problem",#bad,table.concat(bad,", "))
-player:SetAttribute("Wanted",0)
-hold_("rifle")live_(.2)local yaw0=street.yaw
-local f=AR.rect.fire local a=finger(f.x,f.y)local b=finger(520,150)slide(b,560,150)slide(b,600,160)local y1=street.yaw slide(a,f.x+5,f.y)slide(a,f.x+45,f.y)local y2=street.yaw
-report(string.format("two fingers: look finger turns %.1f°, the finger on FIRE turns %.1f°, firing %s",math.deg((y1-yaw0+math.pi)%(2*math.pi)-math.pi),math.deg((y2-y1+math.pi)%(2*math.pi)-math.pi),tostring(street.firing)))
-up(b)report("look finger up: still firing",street.firing)up(a,true)frames(1)report("fire finger lost without an event: firing",street.firing)
-a=finger(f.x,f.y)Input.WindowFocusReleased:Fire()report("application left: firing",street.firing,"touches",next(AR.touches)==nil and 0 or "LEFT")
-a=finger(f.x,f.y)street.menu=true frames(2)report("menu open: firing",street.firing or street.scripted)street.menu=false up(a)frames(2)
-a=finger(f.x,f.y)player:SetAttribute("OnFoot",false)frames(2)report("into the car: firing",street.firing,"touches",next(AR.touches)==nil and 0 or "LEFT","camera scripted",street.scripted)player:SetAttribute("OnFoot",true)frames(4)hold_("rifle")live_(.2)
-local r=AR.rect.aim a=finger(r.x,r.y)up(a)local on=street.aiming a=finger(r.x,r.y)up(a)report("aim button toggles",on,"→",street.aiming)
-r=AR.rect.crouch a=finger(r.x,r.y)up(a)live_(.5)report("crouch",S.crouch,"attribute",player:GetAttribute("Crouch"),"speed",ch.Humanoid.WalkSpeed,"hip",string.format("%.2f of %.2f",ch.Humanoid.HipHeight,S.hip))a=finger(r.x,r.y)up(a)live_(.3)
-r=AR.rect.card local t=AR.held()t:SetAttribute("Rounds",3)H.profile[me].ammo.rifle.clip=3 street.reloadAt=0 a=finger(r.x,r.y)up(a)task.wait(.05)report("tap on the card reloads",t:GetAttribute("LoadingUntil")~=nil)
-a=finger(r.x,r.y)live_(.4)report("card held: strip",AR.strip~=nil,"tiles",AR.strip and#AR.strip.tiles,"fits",AR.strip and string.format("%.0f %.0f of %d %d",AR.strip.tiles[#AR.strip.tiles].x+AR.strip.tiles[#AR.strip.tiles].w,AR.strip.tiles[#AR.strip.tiles].y+AR.strip.tiles[#AR.strip.tiles].h,AR.w,AR.h))up(a)AR.closeStrip()
-a=finger(100,300)slide(a,102,225)report("stick pushed far: touch role",AR.touches[a]and AR.touches[a].kind)up(a)
-t:SetAttribute("LoadingUntil",nil)
-local function assist(wall,mode)AR.setMode(mode or "touch")local d=dummy(base+Vector3.new(0,0,45),true)local w if wall then w=Instance.new("Part")w.Anchored=true w.Size=Vector3.new(20,14,1)w.Position=base+Vector3.new(0,4,25)w.Parent=workspace end
-look(d.HumanoidRootPart.Position+Vector3.new(0,.7,0))street.yaw+=math.rad(2.6)AR.lookUp()street.aiming=true frames(1)local slow=AR.slow local y=street.yaw local n=0 for q=1,60 do frames(1,1/60)if q%6==0 then AR.lookUp()end end
-local g=math.deg(street.yaw-y)street.aiming=false d:Destroy()if w then w:Destroy()end AR.setMode("touch")return string.format("slow %.2f, pulled %.2f° in 1 s",slow or 1,g)end
-report("aim assist, touch:",assist())report("behind a wall:",assist(true))report("mouse:",assist(false,"mouse"))AR.set.assist=0 report("switched off:",assist())AR.set.assist=1
-look(base+Vector3.new(0,2,60))for _,q in ipairs({{"front",0,30},{"right",-30,0},{"behind",0,-30},{"left",30,0}})do local h0=ch.Humanoid.Health R.damagePlayer(player,ch.Humanoid,1,base+Vector3.new(q[2],1,q[3]))frames(2)report("hit from",q[1],"arc",string.format("%.0f°",(AR.arc.f.Rotation+180)%360-180),"health",h0,"→",ch.Humanoid.Health)task.wait(1.6)end ch.Humanoid.Health=100
-local d=dummy(base+Vector3.new(0,0,30),true)d.Humanoid.MaxHealth=1e5 d.Humanoid.Health=1e5 local function lost()local x=1e5-d.Humanoid.Health d.Humanoid.Health=1e5 return x end
-t=hold_("rifle")live_(.3)lost()local dir=Vector3.new(0,0,1)local org=hrp.Position+Vector3.new(0,1,0)local function full()local q=H.profile[me].ammo.rifle q.clip=30 q.stock=120 t:SetAttribute("LoadingUntil",nil)t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)task.wait(.3)end
-full()for _=1,40 do armsRemote:FireServer("fire",org,dir,true,t)end task.wait(.05)report("40 shots in one moment: rounds used",30-H.profile[me].ammo.rifle.clip)
-full()lost()armsRemote:FireServer("fire",org+Vector3.new(0,0,25),dir,true,t)task.wait(.05)report("origin 25 studs away: damage",lost())
-full()armsRemote:FireServer("fire",org,Vector3.new(1,0,0),true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("aim 90° aside with a claimed target: damage",lost())
-local wl=Instance.new("Part")wl.Anchored=true wl.Size=Vector3.new(20,14,1)wl.Position=base+Vector3.new(0,4,15)wl.Parent=workspace full()armsRemote:FireServer("fire",org,dir,true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("through a wall: damage",lost())wl:Destroy()
-full()armsRemote:FireServer("fire",org,Vector3.new(0/0,0,1),true,t)armsRemote:FireServer("fire",org,dir,true,bp:FindFirstChildWhichIsA("Tool"))armsRemote:FireServer("prefs",1e9)armsRemote:FireServer("prefs","x")armsRemote:FireServer("fire")task.wait(.05)report("not a number, foreign tool, rubbish: damage",lost())
-H.profile[me].owned.rifle=nil full()armsRemote:FireServer("fire",org,dir,true,t)task.wait(.05)report("weapon not owned: damage",lost())H.profile[me].owned.rifle=true
-full()armsRemote:FireServer("fire",org,(d.HumanoidRootPart.Position+Vector3.new(1.0,0,0)-org).Unit,true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("honest shot: damage",lost())do local q=RaycastParams.new()q.FilterDescendantsInstances={ch}local to=d.HumanoidRootPart.Position-org local h=workspace:Raycast(org,to*1.2,q)report("dummy",d.HumanoidRootPart.Position-org,d.Humanoid.Health,h and h.Instance:GetFullName(),h and h.Distance)end
-d:Destroy()player:SetAttribute("Wanted",0)
-AR.crouch(true)local cop=dummy(base+Vector3.new(4,0,20),true)cop:SetAttribute("Aim",true)AR.lookUp()for _=1,40 do AR.gestures(1/60)end
-local function deg(m,p,j)local q=m:FindFirstChild(p)q=q and q:FindFirstChild(j)return q and string.format("%.0f°",math.deg((q.Transform:ToEulerAnglesXYZ())))or "none"end
-report("crouch: hip",deg(ch,"LeftUpperLeg","LeftHip"),"knee",deg(ch,"LeftLowerLeg","LeftKnee"),"officer aims, arm",deg(cop,"RightUpperArm","RightShoulder"))AR.crouch(false)for _=1,60 do AR.gestures(1/60)end report("stands again: hip",deg(ch,"LeftUpperLeg","LeftHip"))cop:Destroy()
-hold_("ak")local q=H.profile[me].ammo.ak q.clip=30 AR.held():SetAttribute("LoadingUntil",nil)local function cost(n)local t=os.clock()for k=1,n do AR.tick(1/60,true)AR.gestures(1/60)if k%20==0 then task.wait()t+=0 end end return(os.clock()-t)/n*1000 end
-local t0,sum,n_=0,0,0 for k=1,300 do if k%6==0 then task.wait()end t0=os.clock()AR.tick(1/60,true)AR.gestures(1/60)sum+=os.clock()-t0 n_+=1 end local calm=sum/n_*1000 street.mouseFire=true sum,n_=0,0 for k=1,300 do if k%3==0 then task.wait()end t0=os.clock()AR.tick(1/60,true)sum+=os.clock()-t0 n_+=1 end street.mouseFire=false
-report(string.format("module Arms per frame: %.2f ms, while firing %.2f ms",calm,sum/n_*1000))player:SetAttribute("Wanted",0)
-do local ped for _,m in ipairs(ny:GetDescendants())do if m:IsA("Humanoid")and m.Parent:FindFirstChild("HumanoidRootPart")then ped=m.Parent break end end
-if ped then local at=ped.HumanoidRootPart.Position local from=at+Vector3.new(0,0,-9)S.marks=0 armsRemote.OnClientEvent:Fire("volley",me.UserId,from,{{at+Vector3.new(0,0,9),false,false}},false,"pistol")frames(2)report("a shot at a pedestrian: kill mark",S.marks>0 and S.markKind)end end
-local n=0 for _,m in ipairs(ny:GetDescendants())do if m:IsA("Humanoid")then n+=1 end end report("pedestrians in the scene",n)
-if player:GetAttribute("OnFoot")then player:SetAttribute("OnFoot",false)frames(4)end
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
