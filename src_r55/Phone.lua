@@ -238,9 +238,28 @@ function Phone.client(c)
         K.patrolNav,K.patrolPrevious,K.patrolManual,K.patrolStoryKey,K.patrolStorySpot=nil,nil,nil,nil,nil
     end
     -- ===================================================================== the phone itself
-    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes",people="list"}
+    local view,page,sub=nil,"today",{today="earn",stories="letters",album="places",levels="homes",people="list"}
     local draw
+    local function readStories()
+        K.unread=0 dot.Visible=false
+        clearNote() for i=#queue,1,-1 do if queue[i].kind=="msg" then table.remove(queue,i) end end
+    end
     function K.openWish() if view then page="wish" draw() end end
+    function K.todayTab(key)
+        if view and page=="today" and (key=="earn" or key=="daily") then sub.today=key draw() end
+    end
+    -- These are just shortcuts to the existing pages/map. No job, duty, race or reward is started here.
+    function K.openEarning(key)
+        if not view then return end
+        if key=="frames" then page="album" sub.album="frames" K.pick=nil K.at=nil draw()
+        elseif key=="patrol" then page="people" sub.people="patrol" K.pick=nil K.at=nil K.refreshPatrol() draw()
+        elseif key=="work" or key=="leisure" then
+            local L=G.life if not L then return end
+            K.close()
+            if not L.isOpen() then L.open() end
+            if L.isOpen() and L.filterMap then L.filterMap(key=="work" and "ПОДРАБОТКИ" or "АКТИВНОСТИ") end
+        end
+    end
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
@@ -291,32 +310,55 @@ function Phone.client(c)
         else text(g,14,10,w-150,18,"НА ЧТО КОПИМ?",14,paper,left,heavy) text(g,14,31,w-150,18,"Выберите машину или дом",12,dim) end
         button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,K.openWish).Name="GoalSelect"
         y+=72
-        local job=G.life and G.life.job
-        if st.welcome then
-            text(p,0,y+8,w-158,22,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
-            button(p,w-150,y,150,44,job and "ТЕКУЩИЙ ЗАКАЗ" or "ТАКСИ / ДОСТАВКА",11,line,paper,K.quickWork).Name="QuickWork"
-            y+=50
-        else
-            text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
-            local hint=job and (job.kind=="parcel" and "📦  ЗАКАЗ НА КАРТЕ" or "🚕  ПОЕЗДКА НА КАРТЕ") or ""
-            if hint=="" then hint=st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "🚕  📦  НА КАРТЕ" end
-            text(p,w*.4,y,w*.6,20,hint,12,amber,right,heavy)
-            y+=24
+        -- Today starts with ways to play, not a task list. The original daily tasks remain one tap away.
+        local tw=(w-8)/2
+        for i,t in ipairs({{"earn","СВОБОДНЫЙ ЗАРАБОТОК"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
+            local on=sub.today==t[1]
+            button(p,(i-1)*(tw+8),y,tw,44,t[2],12,on and amber or line,on and ink or paper,function() K.todayTab(t[1]) end).Name="TodayTab_"..t[1]
         end
-        local each=math.min(tall and 80 or 62,(h-y-22)/3)
+        y+=52
+        if sub.today~="daily" then
+            local L=G.life local job=L and L.job
+            local cw=(w-10)/2 local rh=math.min(tall and 104 or 86,math.floor((h-y-8)/2))
+            local cards={
+                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины. Вы выбираете сами, без таймера.",amber},
+                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день, по желанию.",blue},
+                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство по желанию. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день, без арестов.",mint},
+                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места. Просто карта.",paper},
+            }
+            for i,t in ipairs(cards) do
+                local r=button(p,(i-1)%2*(cw+10),y+math.floor((i-1)/2)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)
+                r.Name="TodayEarn_"..t[1]
+                text(r,12,7,cw-24,21,t[2],14,t[4],left,heavy)
+                para(r,12,31,cw-24,rh-37,t[3],12,dim)
+            end
+            return
+        end
+        -- A scrollable daily page preserves every original task, amount, progress and reset time
+        -- even on the short landscape phone, without squeezing labels below readability.
+        local daily=scroll(p,0,y,w,h-y) daily.Name="TodayDailyTasks"
+        local ww=w-10 local yy=0 local each=tall and 80 or 62
+        if st.days>0 then
+            text(daily,0,0,ww,20,"СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ"),12,amber,left,heavy)
+            yy=24
+        end
         for i,t in ipairs(Career.tasks(st.day)) do
             local done=st.paid[i]==1
-            local r=box(p,0,y,w,each-6,done and 0x15291F or panel,0,13)
-            local long=(utf8.len(t.text) or 0)*7.4>w-140
-            local label=para(r,14,long and 5 or 7,w-120,long and each-32 or 18,t.text,long and 12 or 13,done and mint or paper,bold) label.TextYAlignment=Enum.TextYAlignment.Center
-            text(r,w-104,6,92,18,done and "ГОТОВО" or cash(t.cash),13,done and mint or 0xFFD98A,right,heavy)
+            local r=box(daily,0,yy,ww,each-6,done and 0x15291F or panel,0,13) r.Name="TodayDaily_"..i
+            local long=(utf8.len(t.text) or 0)*7.4>ww-140
+            local label=para(r,14,long and 5 or 7,ww-120,long and each-32 or 18,t.text,long and 12 or 13,done and mint or paper,bold) label.TextYAlignment=Enum.TextYAlignment.Center
+            text(r,ww-104,6,92,18,done and "ГОТОВО" or cash(t.cash),13,done and mint or 0xFFD98A,right,heavy)
             local now_=math.min(st.prog[i],t.need)
-            if not done then bar(r,14,each-18,w-120,5,now_/t.need) text(r,w-104,each-26,92,18,spaced(now_).." / "..spaced(t.need),11,dim,right) end
-            y+=each
+            if not done then bar(r,14,each-18,ww-120,5,now_/t.need) text(r,ww-104,each-26,92,18,spaced(now_).." / "..spaced(t.need),11,dim,right) end
+            yy+=each
         end
         local left_=86400-os.time()%86400
         local all=st.paid[1]+st.paid[2]+st.paid[3]==3
-        para(p,0,y-2,w,tall and 36 or 20,(all and "На сегодня всё. " or "Все три: ещё "..cash(Career.ALL.cash+Career.ALL.step*math.min(st.days+1,8))..". ").."Новые через "..math.floor(left_/3600).." ч "..math.floor(left_%3600/60).." мин. Серия вас подождёт.",11,dim)
+        local bottom=tall and 36 or 30
+        para(daily,0,yy-2,ww,bottom,(all and "На сегодня всё. " or "Все три: ещё "..cash(Career.ALL.cash+Career.ALL.step*math.min(st.days+1,8))..". ").."Новые через "..math.floor(left_/3600).." ч "..math.floor(left_%3600/60).." мин. Серия вас подождёт.",11,dim).Name="TodayDailyFooter"
+        daily.CanvasSize=UDim2.fromOffset(0,yy+bottom+4)
+        daily.CanvasPosition=Vector2.new(0,math.min(K.dailyAt or 0,math.max(0,yy+bottom+4-(h-y))))
+        daily:GetPropertyChangedSignal("CanvasPosition"):Connect(function() K.dailyAt=daily.CanvasPosition.Y end)
     end
     function pages.wish(p,w,h)
         header(p,w-110,"НА ЧТО КОПИМ") button(p,w-100,-4,100,34,"НАЗАД",12,line,paper,function() page="today" draw() end)
@@ -579,8 +621,18 @@ function Phone.client(c)
         for i,t in ipairs(TABS) do
             local on=page==t[1] or page=="wish" and t[1]=="today"
             local q
-            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw() end) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
-            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw() end) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            local function selectPage()
+                page=t[1] K.pick=nil K.at=nil
+                if page=="stories" then readStories() end
+                if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw()
+            end
+            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
+            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            -- Opening the free-earning page no longer silently clears unread correspondence.
+            if t[1]=="stories" and K.unread>0 then
+                local badge=box(q,tall and 53 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
+                text(badge,0,0,14,14,K.unread>9 and "+" or tostring(K.unread),9,0xFFFFFF,mid,heavy)
+            end
         end
         if not tall then text(b,14,PH-68,rail,16,player.DisplayName or "",12,dim) text(b,14,PH-50,rail,20,cash(player:GetAttribute("Cash") or 0),16,mint,left,heavy) end
         if st then pages[page](inner,inner.Size.X.Offset,inner.Size.Y.Offset) else para(inner,4,10,300,40,"Телефон включается…",14,dim) end
@@ -594,14 +646,13 @@ function Phone.client(c)
         if G.life then G.life.close() end
         if G.radio then G.radio.close() end
         local _,_,step=current()
-        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
+        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or "today"
         if page=="stories" then sub.stories="letters" end
         if page=="people" and sub.people=="patrol" then K.refreshPatrol() end
         if street.on then street.menu=true street.clearInput() end
         local root=box(gui,0,0,0,0,0x05080C,.35,nil,"TextButton") root.Size=UDim2.fromScale(1,1) root.Text="" root.AutoButtonColor=false root.Activated:Connect(function() K.close() end)
         view={root=root}
-        K.unread=0 dot.Visible=false
-        clearNote() for i=#queue,1,-1 do if queue[i].kind=="msg" then table.remove(queue,i) end end
+        if page=="stories" then readStories() else clearNote() end
         net:FireServer("phone")
         draw()
     end
@@ -756,7 +807,7 @@ function Phone.client(c)
             end
             if before and view then
                 if before.welcome=="pending" and st.welcome~="pending" then
-                    if st.welcome=="story" then page="stories" sub.stories="letters" end
+                    if st.welcome=="story" then page="stories" sub.stories="letters" readStories() end
                     draw()
                 else local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
             end

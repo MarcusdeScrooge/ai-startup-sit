@@ -75,7 +75,7 @@ def scope(game,script,body,ok,err):
     return f'local {ok},{err}\ndo local game,script,require={game},{script},requirer({game})\n{ok},{err}=xpcall(function()\n{body}\nend,{TB}) end\n'
 part=sys.argv[2] if len(sys.argv)>2 else ''
 out='local PART='+('{'+','.join(x+'=true' for x in part.split(','))+'}' if part else 'nil')+'\n'+rd(D+'prelude.luau')+rd(D+'player.luau')+modules()+'phase="server"\n'
-out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy})','serverOK','serverErr')
+out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique})','serverOK','serverErr')
 out+='print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
 out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.MidtownService',mid,'mOK','mErr')
 out+='print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))\n'

@@ -9523,9 +9523,28 @@ function Phone.client(c)
         K.patrolNav,K.patrolPrevious,K.patrolManual,K.patrolStoryKey,K.patrolStorySpot=nil,nil,nil,nil,nil
     end
     -- ===================================================================== the phone itself
-    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes",people="list"}
+    local view,page,sub=nil,"today",{today="earn",stories="letters",album="places",levels="homes",people="list"}
     local draw
+    local function readStories()
+        K.unread=0 dot.Visible=false
+        clearNote() for i=#queue,1,-1 do if queue[i].kind=="msg" then table.remove(queue,i) end end
+    end
     function K.openWish() if view then page="wish" draw() end end
+    function K.todayTab(key)
+        if view and page=="today" and (key=="earn" or key=="daily") then sub.today=key draw() end
+    end
+    -- These are just shortcuts to the existing pages/map. No job, duty, race or reward is started here.
+    function K.openEarning(key)
+        if not view then return end
+        if key=="frames" then page="album" sub.album="frames" K.pick=nil K.at=nil draw()
+        elseif key=="patrol" then page="people" sub.people="patrol" K.pick=nil K.at=nil K.refreshPatrol() draw()
+        elseif key=="work" or key=="leisure" then
+            local L=G.life if not L then return end
+            K.close()
+            if not L.isOpen() then L.open() end
+            if L.isOpen() and L.filterMap then L.filterMap(key=="work" and "ПОДРАБОТКИ" or "АКТИВНОСТИ") end
+        end
+    end
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
@@ -9576,32 +9595,55 @@ function Phone.client(c)
         else text(g,14,10,w-150,18,"НА ЧТО КОПИМ?",14,paper,left,heavy) text(g,14,31,w-150,18,"Выберите машину или дом",12,dim) end
         button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,K.openWish).Name="GoalSelect"
         y+=72
-        local job=G.life and G.life.job
-        if st.welcome then
-            text(p,0,y+8,w-158,22,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
-            button(p,w-150,y,150,44,job and "ТЕКУЩИЙ ЗАКАЗ" or "ТАКСИ / ДОСТАВКА",11,line,paper,K.quickWork).Name="QuickWork"
-            y+=50
-        else
-            text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
-            local hint=job and (job.kind=="parcel" and "📦  ЗАКАЗ НА КАРТЕ" or "🚕  ПОЕЗДКА НА КАРТЕ") or ""
-            if hint=="" then hint=st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "🚕  📦  НА КАРТЕ" end
-            text(p,w*.4,y,w*.6,20,hint,12,amber,right,heavy)
-            y+=24
+        -- Today starts with ways to play, not a task list. The original daily tasks remain one tap away.
+        local tw=(w-8)/2
+        for i,t in ipairs({{"earn","СВОБОДНЫЙ ЗАРАБОТОК"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
+            local on=sub.today==t[1]
+            button(p,(i-1)*(tw+8),y,tw,44,t[2],12,on and amber or line,on and ink or paper,function() K.todayTab(t[1]) end).Name="TodayTab_"..t[1]
         end
-        local each=math.min(tall and 80 or 62,(h-y-22)/3)
+        y+=52
+        if sub.today~="daily" then
+            local L=G.life local job=L and L.job
+            local cw=(w-10)/2 local rh=math.min(tall and 104 or 86,math.floor((h-y-8)/2))
+            local cards={
+                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины. Вы выбираете сами, без таймера.",amber},
+                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день, по желанию.",blue},
+                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство по желанию. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день, без арестов.",mint},
+                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места. Просто карта.",paper},
+            }
+            for i,t in ipairs(cards) do
+                local r=button(p,(i-1)%2*(cw+10),y+math.floor((i-1)/2)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)
+                r.Name="TodayEarn_"..t[1]
+                text(r,12,7,cw-24,21,t[2],14,t[4],left,heavy)
+                para(r,12,31,cw-24,rh-37,t[3],12,dim)
+            end
+            return
+        end
+        -- A scrollable daily page preserves every original task, amount, progress and reset time
+        -- even on the short landscape phone, without squeezing labels below readability.
+        local daily=scroll(p,0,y,w,h-y) daily.Name="TodayDailyTasks"
+        local ww=w-10 local yy=0 local each=tall and 80 or 62
+        if st.days>0 then
+            text(daily,0,0,ww,20,"СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ"),12,amber,left,heavy)
+            yy=24
+        end
         for i,t in ipairs(Career.tasks(st.day)) do
             local done=st.paid[i]==1
-            local r=box(p,0,y,w,each-6,done and 0x15291F or panel,0,13)
-            local long=(utf8.len(t.text) or 0)*7.4>w-140
-            local label=para(r,14,long and 5 or 7,w-120,long and each-32 or 18,t.text,long and 12 or 13,done and mint or paper,bold) label.TextYAlignment=Enum.TextYAlignment.Center
-            text(r,w-104,6,92,18,done and "ГОТОВО" or cash(t.cash),13,done and mint or 0xFFD98A,right,heavy)
+            local r=box(daily,0,yy,ww,each-6,done and 0x15291F or panel,0,13) r.Name="TodayDaily_"..i
+            local long=(utf8.len(t.text) or 0)*7.4>ww-140
+            local label=para(r,14,long and 5 or 7,ww-120,long and each-32 or 18,t.text,long and 12 or 13,done and mint or paper,bold) label.TextYAlignment=Enum.TextYAlignment.Center
+            text(r,ww-104,6,92,18,done and "ГОТОВО" or cash(t.cash),13,done and mint or 0xFFD98A,right,heavy)
             local now_=math.min(st.prog[i],t.need)
-            if not done then bar(r,14,each-18,w-120,5,now_/t.need) text(r,w-104,each-26,92,18,spaced(now_).." / "..spaced(t.need),11,dim,right) end
-            y+=each
+            if not done then bar(r,14,each-18,ww-120,5,now_/t.need) text(r,ww-104,each-26,92,18,spaced(now_).." / "..spaced(t.need),11,dim,right) end
+            yy+=each
         end
         local left_=86400-os.time()%86400
         local all=st.paid[1]+st.paid[2]+st.paid[3]==3
-        para(p,0,y-2,w,tall and 36 or 20,(all and "На сегодня всё. " or "Все три: ещё "..cash(Career.ALL.cash+Career.ALL.step*math.min(st.days+1,8))..". ").."Новые через "..math.floor(left_/3600).." ч "..math.floor(left_%3600/60).." мин. Серия вас подождёт.",11,dim)
+        local bottom=tall and 36 or 30
+        para(daily,0,yy-2,ww,bottom,(all and "На сегодня всё. " or "Все три: ещё "..cash(Career.ALL.cash+Career.ALL.step*math.min(st.days+1,8))..". ").."Новые через "..math.floor(left_/3600).." ч "..math.floor(left_%3600/60).." мин. Серия вас подождёт.",11,dim).Name="TodayDailyFooter"
+        daily.CanvasSize=UDim2.fromOffset(0,yy+bottom+4)
+        daily.CanvasPosition=Vector2.new(0,math.min(K.dailyAt or 0,math.max(0,yy+bottom+4-(h-y))))
+        daily:GetPropertyChangedSignal("CanvasPosition"):Connect(function() K.dailyAt=daily.CanvasPosition.Y end)
     end
     function pages.wish(p,w,h)
         header(p,w-110,"НА ЧТО КОПИМ") button(p,w-100,-4,100,34,"НАЗАД",12,line,paper,function() page="today" draw() end)
@@ -9864,8 +9906,18 @@ function Phone.client(c)
         for i,t in ipairs(TABS) do
             local on=page==t[1] or page=="wish" and t[1]=="today"
             local q
-            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw() end) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
-            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw() end) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            local function selectPage()
+                page=t[1] K.pick=nil K.at=nil
+                if page=="stories" then readStories() end
+                if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw()
+            end
+            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
+            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            -- Opening the free-earning page no longer silently clears unread correspondence.
+            if t[1]=="stories" and K.unread>0 then
+                local badge=box(q,tall and 53 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
+                text(badge,0,0,14,14,K.unread>9 and "+" or tostring(K.unread),9,0xFFFFFF,mid,heavy)
+            end
         end
         if not tall then text(b,14,PH-68,rail,16,player.DisplayName or "",12,dim) text(b,14,PH-50,rail,20,cash(player:GetAttribute("Cash") or 0),16,mint,left,heavy) end
         if st then pages[page](inner,inner.Size.X.Offset,inner.Size.Y.Offset) else para(inner,4,10,300,40,"Телефон включается…",14,dim) end
@@ -9879,14 +9931,13 @@ function Phone.client(c)
         if G.life then G.life.close() end
         if G.radio then G.radio.close() end
         local _,_,step=current()
-        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
+        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or "today"
         if page=="stories" then sub.stories="letters" end
         if page=="people" and sub.people=="patrol" then K.refreshPatrol() end
         if street.on then street.menu=true street.clearInput() end
         local root=box(gui,0,0,0,0,0x05080C,.35,nil,"TextButton") root.Size=UDim2.fromScale(1,1) root.Text="" root.AutoButtonColor=false root.Activated:Connect(function() K.close() end)
         view={root=root}
-        K.unread=0 dot.Visible=false
-        clearNote() for i=#queue,1,-1 do if queue[i].kind=="msg" then table.remove(queue,i) end end
+        if page=="stories" then readStories() else clearNote() end
         net:FireServer("phone")
         draw()
     end
@@ -10041,7 +10092,7 @@ function Phone.client(c)
             end
             if before and view then
                 if before.welcome=="pending" and st.welcome~="pending" then
-                    if st.welcome=="story" then page="stories" sub.stories="letters" end
+                    if st.welcome=="story" then page="stories" sub.stories="letters" readStories() end
                     draw()
                 else local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
             end
@@ -11803,11 +11854,16 @@ Works.WHEELS={
 local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
 local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
 local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
+-- Exact existing imported metal groups (source GLB/atlas reviewed); never recolour the fixed brake backings.
+-- The Sirocco group contains bright exhaust outer tips and dark inner tubes in one source atlas.
+local SOURCE_CHROME={r63_sirocco={QBRC01_ffffff=true},r63_velaro={SC02_ffffff=true,OLC01_ffffff=true,ORC01_ffffff=true}}
+local function sourceChrome(asset,name) local group=SOURCE_CHROME[asset] return group~=nil and group[name]==true end
 function Works.fits(m,slot)
     if not m or m.hidden or m.street then return false end
     local s=bySlot[slot]
     if not s then return false end
     if m.workshop and ROLE_FOR_SLOT[slot] then return m.workshop[ROLE_FOR_SLOT[slot]]==true end
+    if m.workshop and slot=="chrome" then return SOURCE_CHROME[m.asset]~=nil end
     if slot=="upholstery" then return LEGACY_UPHOLSTERY[m.id]==true end
     if slot=="cabintrim" then return LEGACY_TRIM[m.id]==true end
     if CARBON[slot] then return CARBON[slot][m.id]==true end
@@ -11859,6 +11915,11 @@ end
 local RIM={nil,{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}}
 local CAL={nil,{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}}
 local TINT={nil,{.18,14,18,24},{.09,9,12,16},{.03,5,6,8}}
+-- Source glazing starts much clearer than the legacy showroom glass. Preserve the source tint and
+-- offer three genuine, gradual opacity levels rather than jumping to the old almost-black values.
+local SOURCE_TINT={nil,{.82,.15},{.60,.32},{.36,.55}}
+local SOURCE_METAL={nil,{42,44,48},{136,142,150},{232,203,159}}
+local SOURCE_REFLECT={nil,.12,.20,.28}
 local function rgb(t,i) return Color3.fromRGB(t[i or 1],t[(i or 1)+1],t[(i or 1)+2]) end
 local UP={nil,{64,66,70},{152,106,77},{107,49,59},{74,93,110}}
 local CT={nil,{62,62,64},{141,106,76},{93,103,114}}
@@ -11871,6 +11932,17 @@ local function tone(p,c)
     local color=rgb(c)
     if a or textured then color=color:Lerp(Color3.new(1,1,1),.43) end
     if a then a.Color=color else p.Color=color end
+end
+-- All source atlas texels remain: applying a multiplier keeps black inner faces dark while the
+-- exposed polished metal changes tone. A uniform replacement would erase those real details.
+local function sourceMetal(p,opt)
+    local t=SOURCE_METAL[opt] if not t then return end
+    local c=rgb(t)
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    local old=a and a.Color or p.Color
+    local tint=Color3.new(old.R*c.R,old.G*c.G,old.B*c.B)
+    if a then a.Color=tint else p.Color=tint end
+    p.Reflectance=SOURCE_REFLECT[opt]
 end
 function Works.cabinDress(p,e,m)
     if not m or e.group~="C" then return end
@@ -11916,12 +11988,22 @@ function Works.dress(G,p,e,m,asset)
     elseif cat=="K" then
         if not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then aero(G,p,m.trim) end
     elseif cat=="C" and (m.chrome or 1)>1 then
+        if e.sourceAtlas then
+            if sourceChrome(asset,p.Name) then sourceMetal(p,m.chrome) end
+            return
+        end
         strip(p) p.Material=M.Metal
         p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or m.chrome==4 and Color3.fromRGB(205,186,152) or Color3.fromRGB(92,97,104)
         if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant=G.carVariants and "NYDCarPaint" or "" p.Reflectance=.12 else p.Reflectance=.3 end
     elseif cat=="G" and (m.glass or 1)>1 then
-        local t=TINT[m.glass]
-        strip(p) p.Transparency=t[1] p.Color=rgb(t,2)
+        if e.sourceGlass then
+            local t=SOURCE_TINT[m.glass] if not t then return end
+            p.Transparency=e.sourceGlass.transparency*t[1]
+            p.Color=G.color(e.color):Lerp(Color3.fromRGB(5,6,8),t[2])
+        else
+            local t=TINT[m.glass] if not t then return end
+            strip(p) p.Transparency=t[1] p.Color=rgb(t,2)
+        end
     end
 end
 -- R64 showroom preview: capture the *stock* appearance before any modification on a freshly built rig.
@@ -11949,7 +12031,7 @@ function Works.capture(p,e,asset)
         slot="finish"
         if e.panel=="HD" then other="hood" elseif e.panel=="TK" then other="boot" end
     elseif kind~="wheel" and cat=="K" and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") then slot="trim"
-    elseif kind~="wheel" and cat=="C" then slot="chrome"
+    elseif kind~="wheel" and cat=="C" and (not e.sourceAtlas or sourceChrome(asset,p.Name)) then slot="chrome"
     elseif kind~="wheel" and cat=="G" then slot="glass" end
     if slot then return capture(p,e,asset,slot,other,false) end
 end
@@ -12206,6 +12288,8 @@ function Works.client(c)
         local s=slots[at]
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
+        if s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
+        elseif s.id=="glass" and m.asset=="r63_sirocco" then note.Text="Три оттенка, обзор из салона прежний" end
         for i,tab in ipairs(tabs) do
             local available=false for _,q in ipairs(slots) do if q.group==i then available=true break end end
             tab.Visible=available tab.BackgroundColor3=i==s.group and ice or line tab.TextColor3=i==s.group and ink or dim
@@ -12220,6 +12304,7 @@ function Works.client(c)
                 r.tag.TextColor3=i==cur and ice or dim
                 r.edge.Enabled=i==pick
                 local q=SW[s.id] and SW[s.id][i]
+                if s.id=="chrome" and SOURCE_CHROME[m.asset] and SOURCE_METAL[i] then q=SOURCE_METAL[i] end
                 r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true
                 r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
@@ -12236,7 +12321,9 @@ function Works.client(c)
     end
     local function go(i)
         at=(i-1)%#slots+1 pick=on(slots[at].id)
-        preview() draw() c.look(slots[at].view,slots[at].high,slots[at].cabin)
+        local s=slots[at]
+        -- Imported chrome is the actual rear exhaust hardware, not the legacy front grille.
+        preview() draw() c.look(s.id=="chrome" and SOURCE_CHROME[m.asset] and 2.62 or s.view,s.high,s.cabin)
     end
     for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i preview() draw() end) end
     for i,tab in ipairs(tabs) do tab.Activated:Connect(function()
@@ -13681,20 +13768,52 @@ function B.newVisibility(owner,getPlayers,getFolder)
     return {tick=tick,stop=stop}
 end
 
+-- Frame actual displayed body/mesh bounds, not unrelated oversized accessories.
+local TOP={UpperTorso=true,LowerTorso=true,LeftUpperArm=true,RightUpperArm=true,LeftLowerArm=true,RightLowerArm=true,LeftHand=true,RightHand=true,Torso=true,["Left Arm"]=true,["Right Arm"]=true}
+local BOTTOM={LowerTorso=true,LeftUpperLeg=true,RightUpperLeg=true,LeftLowerLeg=true,RightLowerLeg=true,LeftFoot=true,RightFoot=true,["Left Leg"]=true,["Right Leg"]=true}
+function B.previewPoints(model,slot,full)
+    local points={} local select=slot=="shirt" and TOP or BOTTOM
+    for _,p in ipairs(model:GetChildren()) do
+        local body=p:IsA("BasePart") and (TOP[p.Name] or BOTTOM[p.Name] or p.Name=="Head")
+        if slot=="watch" and p:IsA("MeshPart") or slot~="watch" and body and (full or select[p.Name]) then
+            for _,x in ipairs({-.5,.5}) do for _,y in ipairs({-.5,.5}) do for _,z in ipairs({-.5,.5}) do
+                points[#points+1]=p.CFrame:PointToWorldSpace(V(p.Size.X*x,p.Size.Y*y,p.Size.Z*z))
+            end end end
+        end
+    end
+    return points
+end
+function B.previewCamera(points,angle,aspect)
+    if #points==0 then return end
+    local lo,hi=points[1],points[1]
+    for _,p in ipairs(points) do lo=V(math.min(lo.X,p.X),math.min(lo.Y,p.Y),math.min(lo.Z,p.Z)) hi=V(math.max(hi.X,p.X),math.max(hi.Y,p.Y),math.max(hi.Z,p.Z)) end
+    local focus=(lo+hi)*.5
+    local direction=V(math.sin(angle),.09,math.cos(angle)).Unit
+    local orientation=C(focus+direction,focus).Rotation
+    -- Keep corners inside 80% of each frustum half, including each corner's near-side depth.
+    local ty=math.tan(math.rad(35/2))*.8 local tx=ty*math.max(.25,aspect)
+    local distance=.25
+    for _,p in ipairs(points) do
+        local q=orientation:VectorToObjectSpace(p-focus)
+        distance=math.max(distance,q.Z+math.max(math.abs(q.X)/tx,math.abs(q.Y)/ty,.08))
+    end
+    return C(focus+direction*distance,focus)
+end
+
 function B.client(ctx)
     local player,street=ctx.player,ctx.street
     local net=ctx.store:WaitForChild("BoutiqueNet") local open=ctx.store:WaitForChild("BoutiqueOpen")
     local gui,data,selected,busy,notice=nil,nil,1,false,""
-    local active
+    local active,orbit,modeToggle
     local PA={base=0x141519,panel=0x24262A,ink=0xF2EDE4,sub=0xA9A49D,accent=0xDFC59A}
     local function close()
         if gui then gui:Destroy() gui=nil street.menu=false street.clearInput() end
-        local shop=active active=nil
+        local shop=active active=nil orbit=nil modeToggle=nil
         if shop then task.spawn(function() pcall(function() net:InvokeServer("close",shop) end) end) end
     end
     local function draw()
         if not gui or not data then return end
-        gui:ClearAllChildren()
+        orbit=nil modeToggle=nil gui:ClearAllChildren()
         local function panel(parent,name,x,y,w,h,color,class)
             local p=Instance.new(class or "Frame") p.Name=name p.BackgroundColor3=rgb(color) p.BorderSizePixel=0
             p.Position=UDim2.fromScale(x,y) p.Size=UDim2.fromScale(w,h) p.Parent=parent return p
@@ -13739,12 +13858,17 @@ function B.client(ctx)
         local view=panel(frame,"Preview",portrait and .035 or .42,portrait and .48 or .18,portrait and .93 or .545,portrait and .29 or .56,0x202327,"ViewportFrame")
         view.Ambient=rgb(0xD5D0C7) view.LightColor=rgb(0xFFF6E5) view.LightDirection=V(-1,-1,-1)
         local cam=Instance.new("Camera") cam.FieldOfView=35 cam.Parent=view view.CurrentCamera=cam
-        local focus,dist,angle=nil,nil,math.pi
-        local function rotate(delta) if focus and dist then angle+=delta cam.CFrame=C(focus+V(math.sin(angle)*dist,dist*.09,math.cos(angle)*dist),focus) end end
+        local model,full,angle=nil,false,math.pi-.1
+        local function rotate(delta)
+            if not model then return end angle+=delta
+            local size=view.AbsoluteSize
+            local ar=size.X>4 and size.Y>4 and size.X/size.Y or ((portrait and .93*.96 or .545*.82)*viewport.X)/math.max(1,(portrait and .52 or .82)*.86*viewport.Y-151)
+            local cf=B.previewCamera(B.previewPoints(model,item.slot,full),angle,ar)
+            if cf then cam.CFrame=cf end
+        end
         local world=Instance.new("WorldModel") world.Parent=view
         if item.available and item.slot=="watch" then
-            local model=B.watch(world,item.id,C(),1,1)
-            if model then local cf,size=model:GetBoundingBox() local d=math.max(size.X,size.Y,size.Z) focus=cf.Position dist=d*2.15 angle=math.pi-.32 rotate(0) end
+            model=B.watch(world,item.id,C(),1,1) angle=math.pi-.32
         elseif item.available and player.Character then
             local source=player.Character local orig=source.Archivable source.Archivable=true local rig=source:Clone() source.Archivable=orig
             if rig then
@@ -13754,20 +13878,27 @@ function B.client(ctx)
                 end
                 for _,obj in ipairs(rig:GetChildren()) do if obj:IsA("Accessory") and occludes(obj,item.slot=="shirt",item.slot=="pants") then obj:Destroy() end end
                 textile(rig,item.slot,item.id)
-                rig:PivotTo(C()) rig.Parent=world
-                local cf,size=rig:GetBoundingBox() local d=math.max(size.Y,size.X)
-                focus=cf.Position dist=d*1.9 angle=math.pi-.1 rotate(0)
+                rig:PivotTo(C()) rig.Parent=world model=rig
             end
         end
-        if not item.available then label(view,"Модель пока недоступна",.05,.35,.9,.3,PA.sub)
+        if not model then label(view,"Модель пока недоступна",.05,.35,.9,.3,PA.sub)
         else
-            local left=label(view,"‹",.025,.76,.13,.2,PA.accent,nil,true)
-            local right=label(view,"›",.845,.76,.13,.2,PA.accent,nil,true)
-            left.Name="RotateLeft" left.Position=UDim2.new(0,7,1,-43) left.Size=UDim2.fromOffset(36,36)
-            right.Name="RotateRight" right.Position=UDim2.new(1,-43,1,-43) right.Size=UDim2.fromOffset(36,36)
+            local controls=panel(frame,"PreviewControls",portrait and .035 or .42,0,portrait and .93 or .545,0,0x202327)
+            controls.Position=UDim2.new(portrait and .035 or .42,0,1,-151) controls.Size=UDim2.new(portrait and .93 or .545,0,0,47)
+            local left=label(controls,"‹",.025,.76,.13,.2,PA.accent,nil,true)
+            local right=label(controls,"›",.845,.76,.13,.2,PA.accent,nil,true)
+            left.Name="RotateLeft" left.Position=UDim2.new(0,7,1,-43) left.Size=UDim2.fromOffset(40,40)
+            right.Name="RotateRight" right.Position=UDim2.new(1,-47,1,-43) right.Size=UDim2.fromOffset(40,40)
             view.ClipsDescendants=true
+            orbit=rotate
             left.Activated:Connect(function() rotate(-.5) end)
             right.Activated:Connect(function() rotate(.5) end)
+            if item.slot~="watch" then
+                local mode=label(controls,"ОБРАЗ",.5,.75,.3,.2,PA.accent,nil,true)
+                mode.Name="PreviewMode" mode.AnchorPoint=Vector2.new(.5,0) mode.Position=UDim2.new(.5,0,1,-43) mode.Size=UDim2.fromOffset(88,40)
+                modeToggle=function() full=not full mode.Text=full and "ДЕТАЛИ" or "ОБРАЗ" rotate(0) end
+                mode.Activated:Connect(modeToggle)
+            end
         end
         local description=label(frame,item.desc,portrait and .035 or .42,portrait and .78 or .75,portrait and .93 or .545,.06,PA.sub) description.Name="Description"
         local action=item.active and "Снять" or not item.available and "Недоступно" or item.owned and "Надеть" or "Купить  $"..item.price
@@ -13779,11 +13910,15 @@ function B.client(ctx)
         description.Position=UDim2.new(portrait and .035 or .42,0,1,-99)
         description.Size=UDim2.new(portrait and .93 or .545,0,0,29)
         if portrait then
-            view.Size=UDim2.new(.93,0,.52,-104)
+            view.Size=UDim2.new(.93,0,.52,-151)
         else
             list.Size=UDim2.new(.36,0,.82,-74)
-            view.Size=UDim2.new(.545,0,.82,-104)
+            view.Size=UDim2.new(.545,0,.82,-151)
         end
+        rotate(0)
+        -- AbsoluteSize may settle after the first frame; recalculating only on a real size change.
+        local resize=view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if view.Parent then rotate(0) end end)
+        view.Destroying:Connect(function() resize:Disconnect() end)
         btn.Activated:Connect(function()
             if busy or not gui or not item.available and not item.active then return end
             busy=true
@@ -13839,7 +13974,7 @@ function B.client(ctx)
         end
         visibility.stop()
     end)
-    ctx.G.boutique={close=close,visibility=visibility,select=function(id)
+    ctx.G.boutique={close=close,visibility=visibility,orbit=function(delta) if orbit then orbit(delta) end end,previewMode=function() if modeToggle then modeToggle() end end,select=function(id)
         -- Local catalogue navigation only; no ownership, price or server state is changed.
         if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k notice="" draw() return true end end end
         return false
@@ -32240,6 +32375,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

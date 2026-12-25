@@ -97,11 +97,16 @@ Works.WHEELS={
 local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
 local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
 local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
+-- Exact existing imported metal groups (source GLB/atlas reviewed); never recolour the fixed brake backings.
+-- The Sirocco group contains bright exhaust outer tips and dark inner tubes in one source atlas.
+local SOURCE_CHROME={r63_sirocco={QBRC01_ffffff=true},r63_velaro={SC02_ffffff=true,OLC01_ffffff=true,ORC01_ffffff=true}}
+local function sourceChrome(asset,name) local group=SOURCE_CHROME[asset] return group~=nil and group[name]==true end
 function Works.fits(m,slot)
     if not m or m.hidden or m.street then return false end
     local s=bySlot[slot]
     if not s then return false end
     if m.workshop and ROLE_FOR_SLOT[slot] then return m.workshop[ROLE_FOR_SLOT[slot]]==true end
+    if m.workshop and slot=="chrome" then return SOURCE_CHROME[m.asset]~=nil end
     if slot=="upholstery" then return LEGACY_UPHOLSTERY[m.id]==true end
     if slot=="cabintrim" then return LEGACY_TRIM[m.id]==true end
     if CARBON[slot] then return CARBON[slot][m.id]==true end
@@ -153,6 +158,11 @@ end
 local RIM={nil,{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}}
 local CAL={nil,{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}}
 local TINT={nil,{.18,14,18,24},{.09,9,12,16},{.03,5,6,8}}
+-- Source glazing starts much clearer than the legacy showroom glass. Preserve the source tint and
+-- offer three genuine, gradual opacity levels rather than jumping to the old almost-black values.
+local SOURCE_TINT={nil,{.82,.15},{.60,.32},{.36,.55}}
+local SOURCE_METAL={nil,{42,44,48},{136,142,150},{232,203,159}}
+local SOURCE_REFLECT={nil,.12,.20,.28}
 local function rgb(t,i) return Color3.fromRGB(t[i or 1],t[(i or 1)+1],t[(i or 1)+2]) end
 local UP={nil,{64,66,70},{152,106,77},{107,49,59},{74,93,110}}
 local CT={nil,{62,62,64},{141,106,76},{93,103,114}}
@@ -165,6 +175,17 @@ local function tone(p,c)
     local color=rgb(c)
     if a or textured then color=color:Lerp(Color3.new(1,1,1),.43) end
     if a then a.Color=color else p.Color=color end
+end
+-- All source atlas texels remain: applying a multiplier keeps black inner faces dark while the
+-- exposed polished metal changes tone. A uniform replacement would erase those real details.
+local function sourceMetal(p,opt)
+    local t=SOURCE_METAL[opt] if not t then return end
+    local c=rgb(t)
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    local old=a and a.Color or p.Color
+    local tint=Color3.new(old.R*c.R,old.G*c.G,old.B*c.B)
+    if a then a.Color=tint else p.Color=tint end
+    p.Reflectance=SOURCE_REFLECT[opt]
 end
 function Works.cabinDress(p,e,m)
     if not m or e.group~="C" then return end
@@ -210,12 +231,22 @@ function Works.dress(G,p,e,m,asset)
     elseif cat=="K" then
         if not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") and (m.trim or 1)>1 then aero(G,p,m.trim) end
     elseif cat=="C" and (m.chrome or 1)>1 then
+        if e.sourceAtlas then
+            if sourceChrome(asset,p.Name) then sourceMetal(p,m.chrome) end
+            return
+        end
         strip(p) p.Material=M.Metal
         p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or m.chrome==4 and Color3.fromRGB(205,186,152) or Color3.fromRGB(92,97,104)
         if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant=G.carVariants and "NYDCarPaint" or "" p.Reflectance=.12 else p.Reflectance=.3 end
     elseif cat=="G" and (m.glass or 1)>1 then
-        local t=TINT[m.glass]
-        strip(p) p.Transparency=t[1] p.Color=rgb(t,2)
+        if e.sourceGlass then
+            local t=SOURCE_TINT[m.glass] if not t then return end
+            p.Transparency=e.sourceGlass.transparency*t[1]
+            p.Color=G.color(e.color):Lerp(Color3.fromRGB(5,6,8),t[2])
+        else
+            local t=TINT[m.glass] if not t then return end
+            strip(p) p.Transparency=t[1] p.Color=rgb(t,2)
+        end
     end
 end
 -- R64 showroom preview: capture the *stock* appearance before any modification on a freshly built rig.
@@ -243,7 +274,7 @@ function Works.capture(p,e,asset)
         slot="finish"
         if e.panel=="HD" then other="hood" elseif e.panel=="TK" then other="boot" end
     elseif kind~="wheel" and cat=="K" and not (asset and asset:match("^r63_")) and (e.panel=="BF" or e.panel=="BR") then slot="trim"
-    elseif kind~="wheel" and cat=="C" then slot="chrome"
+    elseif kind~="wheel" and cat=="C" and (not e.sourceAtlas or sourceChrome(asset,p.Name)) then slot="chrome"
     elseif kind~="wheel" and cat=="G" then slot="glass" end
     if slot then return capture(p,e,asset,slot,other,false) end
 end
@@ -500,6 +531,8 @@ function Works.client(c)
         local s=slots[at]
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
+        if s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
+        elseif s.id=="glass" and m.asset=="r63_sirocco" then note.Text="Три оттенка, обзор из салона прежний" end
         for i,tab in ipairs(tabs) do
             local available=false for _,q in ipairs(slots) do if q.group==i then available=true break end end
             tab.Visible=available tab.BackgroundColor3=i==s.group and ice or line tab.TextColor3=i==s.group and ink or dim
@@ -514,6 +547,7 @@ function Works.client(c)
                 r.tag.TextColor3=i==cur and ice or dim
                 r.edge.Enabled=i==pick
                 local q=SW[s.id] and SW[s.id][i]
+                if s.id=="chrome" and SOURCE_CHROME[m.asset] and SOURCE_METAL[i] then q=SOURCE_METAL[i] end
                 r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true
                 r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
@@ -530,7 +564,9 @@ function Works.client(c)
     end
     local function go(i)
         at=(i-1)%#slots+1 pick=on(slots[at].id)
-        preview() draw() c.look(slots[at].view,slots[at].high,slots[at].cabin)
+        local s=slots[at]
+        -- Imported chrome is the actual rear exhaust hardware, not the legacy front grille.
+        preview() draw() c.look(s.id=="chrome" and SOURCE_CHROME[m.asset] and 2.62 or s.view,s.high,s.cabin)
     end
     for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i preview() draw() end) end
     for i,tab in ipairs(tabs) do tab.Activated:Connect(function()

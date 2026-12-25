@@ -627,20 +627,52 @@ function B.newVisibility(owner,getPlayers,getFolder)
     return {tick=tick,stop=stop}
 end
 
+-- Frame actual displayed body/mesh bounds, not unrelated oversized accessories.
+local TOP={UpperTorso=true,LowerTorso=true,LeftUpperArm=true,RightUpperArm=true,LeftLowerArm=true,RightLowerArm=true,LeftHand=true,RightHand=true,Torso=true,["Left Arm"]=true,["Right Arm"]=true}
+local BOTTOM={LowerTorso=true,LeftUpperLeg=true,RightUpperLeg=true,LeftLowerLeg=true,RightLowerLeg=true,LeftFoot=true,RightFoot=true,["Left Leg"]=true,["Right Leg"]=true}
+function B.previewPoints(model,slot,full)
+    local points={} local select=slot=="shirt" and TOP or BOTTOM
+    for _,p in ipairs(model:GetChildren()) do
+        local body=p:IsA("BasePart") and (TOP[p.Name] or BOTTOM[p.Name] or p.Name=="Head")
+        if slot=="watch" and p:IsA("MeshPart") or slot~="watch" and body and (full or select[p.Name]) then
+            for _,x in ipairs({-.5,.5}) do for _,y in ipairs({-.5,.5}) do for _,z in ipairs({-.5,.5}) do
+                points[#points+1]=p.CFrame:PointToWorldSpace(V(p.Size.X*x,p.Size.Y*y,p.Size.Z*z))
+            end end end
+        end
+    end
+    return points
+end
+function B.previewCamera(points,angle,aspect)
+    if #points==0 then return end
+    local lo,hi=points[1],points[1]
+    for _,p in ipairs(points) do lo=V(math.min(lo.X,p.X),math.min(lo.Y,p.Y),math.min(lo.Z,p.Z)) hi=V(math.max(hi.X,p.X),math.max(hi.Y,p.Y),math.max(hi.Z,p.Z)) end
+    local focus=(lo+hi)*.5
+    local direction=V(math.sin(angle),.09,math.cos(angle)).Unit
+    local orientation=C(focus+direction,focus).Rotation
+    -- Keep corners inside 80% of each frustum half, including each corner's near-side depth.
+    local ty=math.tan(math.rad(35/2))*.8 local tx=ty*math.max(.25,aspect)
+    local distance=.25
+    for _,p in ipairs(points) do
+        local q=orientation:VectorToObjectSpace(p-focus)
+        distance=math.max(distance,q.Z+math.max(math.abs(q.X)/tx,math.abs(q.Y)/ty,.08))
+    end
+    return C(focus+direction*distance,focus)
+end
+
 function B.client(ctx)
     local player,street=ctx.player,ctx.street
     local net=ctx.store:WaitForChild("BoutiqueNet") local open=ctx.store:WaitForChild("BoutiqueOpen")
     local gui,data,selected,busy,notice=nil,nil,1,false,""
-    local active
+    local active,orbit,modeToggle
     local PA={base=0x141519,panel=0x24262A,ink=0xF2EDE4,sub=0xA9A49D,accent=0xDFC59A}
     local function close()
         if gui then gui:Destroy() gui=nil street.menu=false street.clearInput() end
-        local shop=active active=nil
+        local shop=active active=nil orbit=nil modeToggle=nil
         if shop then task.spawn(function() pcall(function() net:InvokeServer("close",shop) end) end) end
     end
     local function draw()
         if not gui or not data then return end
-        gui:ClearAllChildren()
+        orbit=nil modeToggle=nil gui:ClearAllChildren()
         local function panel(parent,name,x,y,w,h,color,class)
             local p=Instance.new(class or "Frame") p.Name=name p.BackgroundColor3=rgb(color) p.BorderSizePixel=0
             p.Position=UDim2.fromScale(x,y) p.Size=UDim2.fromScale(w,h) p.Parent=parent return p
@@ -685,12 +717,17 @@ function B.client(ctx)
         local view=panel(frame,"Preview",portrait and .035 or .42,portrait and .48 or .18,portrait and .93 or .545,portrait and .29 or .56,0x202327,"ViewportFrame")
         view.Ambient=rgb(0xD5D0C7) view.LightColor=rgb(0xFFF6E5) view.LightDirection=V(-1,-1,-1)
         local cam=Instance.new("Camera") cam.FieldOfView=35 cam.Parent=view view.CurrentCamera=cam
-        local focus,dist,angle=nil,nil,math.pi
-        local function rotate(delta) if focus and dist then angle+=delta cam.CFrame=C(focus+V(math.sin(angle)*dist,dist*.09,math.cos(angle)*dist),focus) end end
+        local model,full,angle=nil,false,math.pi-.1
+        local function rotate(delta)
+            if not model then return end angle+=delta
+            local size=view.AbsoluteSize
+            local ar=size.X>4 and size.Y>4 and size.X/size.Y or ((portrait and .93*.96 or .545*.82)*viewport.X)/math.max(1,(portrait and .52 or .82)*.86*viewport.Y-151)
+            local cf=B.previewCamera(B.previewPoints(model,item.slot,full),angle,ar)
+            if cf then cam.CFrame=cf end
+        end
         local world=Instance.new("WorldModel") world.Parent=view
         if item.available and item.slot=="watch" then
-            local model=B.watch(world,item.id,C(),1,1)
-            if model then local cf,size=model:GetBoundingBox() local d=math.max(size.X,size.Y,size.Z) focus=cf.Position dist=d*2.15 angle=math.pi-.32 rotate(0) end
+            model=B.watch(world,item.id,C(),1,1) angle=math.pi-.32
         elseif item.available and player.Character then
             local source=player.Character local orig=source.Archivable source.Archivable=true local rig=source:Clone() source.Archivable=orig
             if rig then
@@ -700,20 +737,27 @@ function B.client(ctx)
                 end
                 for _,obj in ipairs(rig:GetChildren()) do if obj:IsA("Accessory") and occludes(obj,item.slot=="shirt",item.slot=="pants") then obj:Destroy() end end
                 textile(rig,item.slot,item.id)
-                rig:PivotTo(C()) rig.Parent=world
-                local cf,size=rig:GetBoundingBox() local d=math.max(size.Y,size.X)
-                focus=cf.Position dist=d*1.9 angle=math.pi-.1 rotate(0)
+                rig:PivotTo(C()) rig.Parent=world model=rig
             end
         end
-        if not item.available then label(view,"Модель пока недоступна",.05,.35,.9,.3,PA.sub)
+        if not model then label(view,"Модель пока недоступна",.05,.35,.9,.3,PA.sub)
         else
-            local left=label(view,"‹",.025,.76,.13,.2,PA.accent,nil,true)
-            local right=label(view,"›",.845,.76,.13,.2,PA.accent,nil,true)
-            left.Name="RotateLeft" left.Position=UDim2.new(0,7,1,-43) left.Size=UDim2.fromOffset(36,36)
-            right.Name="RotateRight" right.Position=UDim2.new(1,-43,1,-43) right.Size=UDim2.fromOffset(36,36)
+            local controls=panel(frame,"PreviewControls",portrait and .035 or .42,0,portrait and .93 or .545,0,0x202327)
+            controls.Position=UDim2.new(portrait and .035 or .42,0,1,-151) controls.Size=UDim2.new(portrait and .93 or .545,0,0,47)
+            local left=label(controls,"‹",.025,.76,.13,.2,PA.accent,nil,true)
+            local right=label(controls,"›",.845,.76,.13,.2,PA.accent,nil,true)
+            left.Name="RotateLeft" left.Position=UDim2.new(0,7,1,-43) left.Size=UDim2.fromOffset(40,40)
+            right.Name="RotateRight" right.Position=UDim2.new(1,-47,1,-43) right.Size=UDim2.fromOffset(40,40)
             view.ClipsDescendants=true
+            orbit=rotate
             left.Activated:Connect(function() rotate(-.5) end)
             right.Activated:Connect(function() rotate(.5) end)
+            if item.slot~="watch" then
+                local mode=label(controls,"ОБРАЗ",.5,.75,.3,.2,PA.accent,nil,true)
+                mode.Name="PreviewMode" mode.AnchorPoint=Vector2.new(.5,0) mode.Position=UDim2.new(.5,0,1,-43) mode.Size=UDim2.fromOffset(88,40)
+                modeToggle=function() full=not full mode.Text=full and "ДЕТАЛИ" or "ОБРАЗ" rotate(0) end
+                mode.Activated:Connect(modeToggle)
+            end
         end
         local description=label(frame,item.desc,portrait and .035 or .42,portrait and .78 or .75,portrait and .93 or .545,.06,PA.sub) description.Name="Description"
         local action=item.active and "Снять" or not item.available and "Недоступно" or item.owned and "Надеть" or "Купить  $"..item.price
@@ -725,11 +769,15 @@ function B.client(ctx)
         description.Position=UDim2.new(portrait and .035 or .42,0,1,-99)
         description.Size=UDim2.new(portrait and .93 or .545,0,0,29)
         if portrait then
-            view.Size=UDim2.new(.93,0,.52,-104)
+            view.Size=UDim2.new(.93,0,.52,-151)
         else
             list.Size=UDim2.new(.36,0,.82,-74)
-            view.Size=UDim2.new(.545,0,.82,-104)
+            view.Size=UDim2.new(.545,0,.82,-151)
         end
+        rotate(0)
+        -- AbsoluteSize may settle after the first frame; recalculating only on a real size change.
+        local resize=view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if view.Parent then rotate(0) end end)
+        view.Destroying:Connect(function() resize:Disconnect() end)
         btn.Activated:Connect(function()
             if busy or not gui or not item.available and not item.active then return end
             busy=true
@@ -785,7 +833,7 @@ function B.client(ctx)
         end
         visibility.stop()
     end)
-    ctx.G.boutique={close=close,visibility=visibility,select=function(id)
+    ctx.G.boutique={close=close,visibility=visibility,orbit=function(delta) if orbit then orbit(delta) end end,previewMode=function() if modeToggle then modeToggle() end end,select=function(id)
         -- Local catalogue navigation only; no ownership, price or server state is changed.
         if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k notice="" draw() return true end end end
         return false

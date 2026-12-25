@@ -1142,6 +1142,121 @@ do
     assert(count==2,"two approved source models must remain in catalogue")
   end)
 
+  guard("sourcetune64",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.3) end
+    local W,Works=assert(G.works),module("Works") local pr=assert(H.profile[me])
+    local ids={"r63_sirocco","r63_velaro","hai"} local expected={r63_sirocco={QBRC01_ffffff=true},r63_velaro={SC02_ffffff=true,OLC01_ffffff=true,ORC01_ffffff=true}}
+    pr.life=pr.life or {} pr.life.mods={} pr.cash=500000
+    for _,id in ipairs(ids) do pr.owned[id]=true end
+    player:SetAttribute("Cash",pr.cash) player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode({"studio","kanzo",ids[1],ids[2],ids[3]})) player:SetAttribute("Mods","{}")
+    G.quality=1 flow.quality=1 G.automatic=false
+    local go=press("паркинг") or press("Паркинг") if go then go() end wait_(2)
+    local function props(p)
+      local a=p:FindFirstChildOfClass("SurfaceAppearance")
+      local out={p=p,Mesh=p.MeshId,Size=p.Size,Color=p.Color,Reflect=p.Reflectance,Alpha=p.Transparency,Mat=p.Material,Variant=p.MaterialVariant,Tex=p.TextureID,SA=a,Surface=a~=nil}
+      if a then out.Tint=a.Color for _,k in ipairs({"ColorMap","NormalMap","RoughnessMap","MetalnessMap"}) do local ok,v=pcall(function() return a[k] end) if ok then out[k]=v end end end
+      return out
+    end
+    local function body()
+      local out={} for _,k in ipairs(rig.skin.parts or {}) do if k.part:IsA("MeshPart") then out[k.part.Name]=props(k.part) end end return out
+    end
+    local function equal(a,b,except)
+      assert(a and b,"source part missing")
+      for key,v in pairs(a) do if not (except and except[key]) then assert(b[key]==v,"source property changed "..a.p.Name.." "..key) end end
+      for key,v in pairs(b) do if not (except and except[key]) then assert(a[key]==v,"source property added "..b.p.Name.." "..key) end end
+    end
+    local change={Color=true,Tint=true,Reflect=true}
+    local T=W.test
+    for _,id in ipairs(ids) do
+      G.estateNet:FireServer("tune",id) wait_(1.5)
+      assert(spec.id==id and rig.kit and rig.kit.v3,"actual source vehicle did not enter studio "..id)
+      command("works") frames(4) assert(W.open and Works.fits(spec,"chrome") and Works.fits(spec,"glass"),"real tuning slots missing")
+      T.slot("chrome") T.pick(1) frames(4) local stock=body() local original=rig local balance=pr.cash
+      local camZ=rig.body.PrimaryPart.CFrame:PointToObjectSpace(camera.CFrame.Position).Z
+      assert(expected[id] and camZ>5 or not expected[id] and camZ< -5,"wrong exhaust/legacy showroom camera "..id.." "..camZ)
+      if expected[id] then
+        local backings=0 for name in pairs(stock) do if name:match("_caliperback$") then backings+=1 end end
+        if id=="r63_sirocco" then assert(backings==4,"actual four backing meshes absent") end
+        local firstTwo
+        for _,opt in ipairs({2,3,4,2,1}) do
+          T.pick(opt) frames(4) assert(rig==original,"source chrome preview rebuilt rig") local now=body() local changed=0
+          for name,old in pairs(stock) do
+            if expected[id][name] and opt>1 then
+              local cur=now[name] equal(old,cur,change)
+              assert(cur.Color~=old.Color or cur.Tint~=old.Tint,"metal finish was invisible")
+              assert(cur.Tex~="" or cur.SA~=nil,"actual source atlas disappeared on metal") changed+=1
+            else equal(old,now[name]) end
+          end
+          if opt>1 then local n=0 for _ in pairs(expected[id]) do n+=1 end assert(changed==n,"some real metal parts missing") end
+          if opt==2 then if not firstTwo then firstTwo=now else for name,b in pairs(firstTwo) do equal(b,now[name]) end end end
+          assert(pr.cash==balance,"preview debited wallet")
+        end
+        T.pick(4) frames(3) local paidPreview=body() T.buy() wait_(.8)
+        assert(W.mine(id).chrome==4 and pr.cash==balance-Works.price(spec,"chrome",4),"actual chrome purchase failed")
+        local paid=body()
+        for name,b in pairs(paidPreview) do equal(b,paid[name],{p=true,SA=true}) end
+        for name,old in pairs(stock) do
+          if expected[id][name] then equal(old,paid[name],{Color=true,Tint=true,Reflect=true,p=true,SA=true})
+          else equal(old,paid[name],{p=true,SA=true}) end
+        end
+        T.slot("glass") T.pick(1) frames(3) local base=body() original=rig
+        local panes=0 for _,k in ipairs(rig.skin.parts) do if k.e.cat=="G" then panes+=1 end end assert(panes==(id=="r63_sirocco" and 6 or 5),"actual panes missing")
+        for _,opt in ipairs({2,3,4,2,1}) do
+          T.pick(opt) frames(3) assert(rig==original,"source glass preview rebuilt rig")
+          for _,k in ipairs(rig.skin.parts) do if k.e.cat=="G" then
+            local p=k.part local old=base[p.Name] local current=props(p)
+            if opt==1 then equal(old,current)
+            else
+              local target=id=="r63_sirocco" and (227/255)*({[2]=.82,[3]=.60,[4]=.36})[opt] or ({[2]=.18,[3]=.09,[4]=.03})[opt]
+              assert(math.abs(p.Transparency-target)<.001,"wrong stock-relative or legacy tint "..id)
+              if id=="r63_sirocco" then
+                -- BasePart stores Color in a native property representation. Independently
+                -- round-trip the exact source-derived target, not a fuzzy match to the actual pane.
+                assert(k.e.color==0x0d2058 and k.e.sourceGlass==rig.kit.meta.glazing and old.Color==Color3.fromRGB(13,32,88),"source stock blue hue lost")
+                local raw=({[2]={11.8,28.1,76},[3]={10.44,23.68,62.4},[4]={8.6,17.7,44}})[opt]
+                local wanted=Color3.new(raw[1]/255,raw[2]/255,raw[3]/255)
+                local native=Instance.new("MeshPart") native.Color=wanted local col=native.Color native:Destroy()
+                local function rgb(c) return string.format("%.4f,%.4f,%.4f",c.R*255,c.G*255,c.B*255) end
+                -- At most one 8-bit channel step may be introduced by the engine's property storage.
+                assert(math.abs(col.R-wanted.R)<=1/255+.000001 and math.abs(col.G-wanted.G)<=1/255+.000001 and math.abs(col.B-wanted.B)<=1/255+.000001,"native Color3 conversion unexpected")
+                report("SOURCETUNE64 COLOR",p.Name,opt,"stock",rgb(old.Color),"target",rgb(wanted),"native",rgb(col),"actual",rgb(p.Color))
+                assert(p.Color==col,"source blue hue lost: "..p.Name.." opt "..opt.." native "..rgb(col).." actual "..rgb(p.Color))
+              end
+              equal(old,current,{Color=true,Alpha=true,Tex=id=="r63_velaro"})
+            end
+          end end
+        end
+        if id=="r63_sirocco" then
+          T.pick(2) frames(3) local before=pr.cash T.buy() wait_(.8)
+          assert(W.mine(id).glass==2 and pr.cash==before-Works.price(spec,"glass",2),"source light tint purchase failed")
+          local paidAlpha=(227/255)*.82
+          rig.skin:camera(true) for _,p in ipairs(rig.skin.glass) do assert(p.LocalTransparencyModifier==1 and math.abs(p.Transparency-paidAlpha)<.001,"tint obscured cabin view") end
+          rig.skin:camera(false) for _,p in ipairs(rig.skin.glass) do assert(p.LocalTransparencyModifier==0 and math.abs(p.Transparency-paidAlpha)<.001,"tint lost when leaving cabin view") end
+          -- Saved street/parked vehicles receive identical source-relative material; no extra map or mesh.
+          local obj=assert(G.trafficModel3(spec.asset.."_v3",0xffaa44,false,W.mine(id))) obj.Parent=workspace local rec=assert(G.trafficSkins[obj])
+          for _,g in ipairs(rec.glass) do assert(math.abs(g.part.Transparency-paidAlpha)<.001,"street tint differs") end
+          G.trafficCrush(obj,{.9,.9,.9,.9,.9,.9}) G.trafficReset(obj)
+          for _,g in ipairs(rec.glass) do assert(math.abs(g.part.Transparency-paidAlpha)<.001,"tint lost on traffic reset") end
+          obj:Destroy()
+          T.pick(4) frames(3) W.close() frames(3)
+          for _,p in ipairs(rig.skin.glass) do assert(math.abs(p.Transparency-paidAlpha)<.001,"unpaid preview leaked on close") end
+        else W.close() frames(3) end
+        local ended=body()
+        for name in pairs(expected[id]) do equal(paidPreview[name],ended[name],{p=true,SA=true}) end
+        report("SOURCETUNE64",id,"real metal atlas preserved / unrelated real hardware unchanged / gradual or unchanged glass / purchase and reset")
+      else
+        -- Legacy garage tint/metal palette remains the existing exact behaviour.
+        T.pick(2) frames(4) local n=0 for _,k in ipairs(rig.skin.parts) do if k.e.cat=="C" then n+=1 assert(k.part.Color==Color3.fromRGB(16,17,20),"legacy chrome changed") end end assert(n>0,"legacy chrome fixture absent")
+        T.slot("glass") T.pick(2) frames(3) for _,p in ipairs(rig.skin.glass) do assert(math.abs(p.Transparency-.18)<.001 and p.Color==Color3.fromRGB(14,18,24),"legacy tint changed") end
+        assert(pr.cash==balance,"legacy preview debited wallet") W.close() frames(3)
+      end
+      command("park") wait_(1.4)
+    end
+    H.dirty[me]=true H.saveWallet(me) local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+    assert(saved.life.mods.r63_sirocco.on.chrome==4 and saved.life.mods.r63_sirocco.on.glass==2 and saved.life.mods.r63_velaro.on.chrome==4,"source tuning not persisted")
+  end)
+
   guard("works63",function()
     VIEW=Vector2.new(844,390) wait_(2) local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.3) end
     local W,Works=G.works,module("Works") local pr=H.profile[me] local ids={"hai","maywald"}
@@ -3243,6 +3358,127 @@ do
     for _,r in ipairs({0,.5,1}) do assert(math.abs(NY.facadeTextureTransparency(r,false)-(.04+r*.14))<.0001 and NY.facadeTextureTransparency(r,true)>NY.facadeTextureTransparency(r,false),"existing masonry preserved, real glass substrate blend") end
     report("facadefinish","actual one sign/shop, two cornices/no entrance collision, unchanged ordinary store/bank",#glass,"avenue glass",#arcades,"arcades",#masonry,"masonry", "four quality levels")
   end)
+  guard("boutiquepreview64",function()
+    local B=module("Boutique") local gp=assert(G.boutique) local P=REAL:GetService("Players")
+    local folder=assert(workspace:FindFirstChild("NYDBoutiques")) local ch=player.Character
+    local function fit(points,cf,aspect)
+      assert(#points>0 and cf,"no real preview geometry")
+      local ty=math.tan(math.rad(35/2)) local tx=ty*aspect local lo,hi=math.huge,-math.huge
+      for _,p in ipairs(points) do local q=cf:PointToObjectSpace(p) local d=-q.Z
+        assert(d>0 and math.abs(q.X)/(d*tx)<.805 and math.abs(q.Y)/(d*ty)<.805,"camera corner clipped")
+        local y=q.Y/(d*ty) lo=math.min(lo,y) hi=math.max(hi,y)
+      end
+      return hi-lo
+    end
+    local dims={Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}
+    local function aspect(vp)
+      local portrait=vp.X<vp.Y*1.10 or vp.X<500
+      return ((portrait and .93*.96 or .545*.82)*vp.X)/math.max(1,(portrait and .52 or .82)*.86*vp.Y-151)
+    end
+    -- Three genuinely constructed Roblox R15 bodies, not substituted clothing primitives.
+    for _,sc in ipairs({{.9,.75},{1,1},{1.1,1.05}}) do
+      local d=Instance.new("HumanoidDescription") d.HeightScale=sc[1] d.WidthScale=sc[2] d.DepthScale=sc[2]
+      local rig=P:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) d:Destroy() rig:PivotTo(CFrame.new())
+      local top=B.previewPoints(rig,"shirt",false) local lower=B.previewPoints(rig,"pants",false) local full=B.previewPoints(rig,"shirt",true)
+      assert(#top>=56 and #lower>=48 and #full>#top and #full>#lower,"R15 body regions incomplete")
+      -- An unrelated extent, using an actual cloned avatar part, must not shrink the garment.
+      local unrelated=rig.Head:Clone() unrelated.Name="UnrelatedPreviewExtent" unrelated:ClearAllChildren() unrelated.CFrame=CFrame.new(0,0,50) unrelated.Parent=rig
+      local unaffected=B.previewPoints(rig,"shirt",false) assert(#unaffected==#top,"unrelated extent included")
+      for k,p in ipairs(top) do assert((unaffected[k]-p).Magnitude<.001,"unrelated extent changed focus") end
+      unrelated:Destroy()
+      for _,vp in ipairs(dims) do local a=aspect(vp)
+        for step=0,11 do local angle=math.pi+step*math.pi/6
+          for _,points in ipairs({top,lower,full}) do fit(points,B.previewCamera(points,angle,a),a) end
+        end
+      end
+      rig:Destroy()
+    end
+    local t=os.clock() repeat task.wait(.25) until (B.watchData("cavalier") and B.watchData("vertige") and B.available(B.byID.relic_knit) and B.available(B.byID.relic_jeans)) or os.clock()-t>35
+    assert(B.watchData("cavalier") and B.watchData("vertige"),"reviewed actual watches unavailable")
+    local pr=H.profile[me] local cash=pr.cash local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+    local career=pr.life and pr.life.career local oldFinds,oldBeen
+    if career then oldFinds,oldBeen=career.finds,career.been local finds,been={},{} for _,w in ipairs(module("Career").places) do finds[w[1]]=1 been[w[1]]=1 end career.finds,career.been=finds,been end
+    local count=0
+    for _,vp in ipairs(dims) do
+      VIEW=vp frames(4)
+      for _,site in ipairs(R.boutiques) do
+        ch=onFoot((site.frame*CFrame.new(0,3.8,23)).Position) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0)
+        local mdl=assert(folder:FindFirstChild("Boutique_"..site.boutique)) local prompt=assert(mdl:FindFirstChild("BoutiqueCounter",true))
+        prompts[prompt](me) task.wait(.5) frames(4)
+        local ui=assert(pg:FindFirstChild("NYDBoutique"),"real preview screen unavailable") local shell=ui:FindFirstChild("Boutique")
+        for _,id in ipairs(site.boutique=="relic" and {"relic_knit","relic_jeans"} or {"cavalier","vertige"}) do
+          assert(gp.select(id),"actual product not found "..id) task.wait(.12) frames(2)
+          shell=assert(ui:FindFirstChild("Boutique"))
+          local view=assert(shell:FindFirstChild("Preview")) local ctl=assert(shell:FindFirstChild("PreviewControls")) local a=aspect(vp)
+          if view.AbsoluteSize.X>4 and view.AbsoluteSize.Y>4 then
+            a=view.AbsoluteSize.X/view.AbsoluteSize.Y
+            assert(view.AbsolutePosition.Y+view.AbsoluteSize.Y<=ctl.AbsolutePosition.Y+1,"camera controls obscure product")
+            assert(ctl.AbsolutePosition.Y+ctl.AbsoluteSize.Y<=shell.Description.AbsolutePosition.Y+1,"camera controls overlap description")
+          end
+          local l,r=assert(ctl:FindFirstChild("RotateLeft")),assert(ctl:FindFirstChild("RotateRight"))
+          assert(l.Size.Y.Offset>=40 and r.Size.Y.Offset>=40,"orbit targets too small")
+          local model=assert(view:FindFirstChildWhichIsA("WorldModel"):FindFirstChildWhichIsA("Model")) local cam=assert(view.CurrentCamera)
+          local item=B.byID[id] local points=B.previewPoints(model,item.slot,false)
+          if item.slot=="watch" then assert(#points==#B.watchData(id)*8,"actual macro source incomplete")
+          else local cls=item.slot=="shirt" and "Shirt" or "Pants" local worn=assert(model:FindFirstChildOfClass(cls)) assert(worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"preview substituted garment") end
+          local fill=fit(points,cam.CFrame,a)
+          for step=1,12 do gp.orbit(math.pi/6) fit(points,cam.CFrame,a) end
+          if item.slot~="watch" then
+            local toggle=assert(ctl:FindFirstChild("PreviewMode")) assert(toggle.Size.Y.Offset>=40,"full look target too small")
+            gp.previewMode() local full=B.previewPoints(model,item.slot,true) fit(full,cam.CFrame,a)
+            local distant=fit(points,cam.CFrame,a) assert(fill>distant*1.1,"garment focus did not improve visibility")
+            gp.previewMode() fit(points,cam.CFrame,a)
+            report("BOUTIQUEPREVIEW64 detail ratio",id,tostring(vp),string.format("%.2f",fill/distant))
+          else assert(not ctl:FindFirstChild("PreviewMode"),"unnecessary watch look toggle") end
+          count+=1
+        end
+        gp.close() assert(not street.menu,"preview close did not restore input")
+      end
+    end
+    assert(H.profile[me].cash==cash,"preview charged wallet")
+    pr.daily=oldDaily if career then career.finds,career.been=oldFinds,oldBeen end
+    VIEW=Vector2.new(844,390) player:SetAttribute("OnFoot",false) frames(4)
+    report("BOUTIQUEPREVIEW64 PASS",count,"real catalogue previews; 3 R15 body sizes, 12 orbit angles, 3 layouts, two actual macro watches, product-only framing, full-look switch; no wallet changes")
+  end)
+  guard("boutiqueavatar64",function()
+    -- Use the actual server module instance which owns the validated catalogue, not a second
+    -- client module/preload request in the server-only runner. This hook exists only in mkplay.
+    local B=assert(H.boutique,"actual server Boutique test hook missing") local P=REAL:GetService("Players")
+    local ids={"cavalier","vertige","relic_knit","relic_jeans","relic_ivory","relic_trouser"}
+    local function ready() if B.texturesPending~=0 then return false end for _,id in ipairs(ids) do if not B.available(B.byID[id]) then return false end end return true end
+    local t=os.clock() repeat task.wait(.25) until ready() or os.clock()-t>40
+    for _,id in ipairs(ids) do assert(B.available(B.byID[id]),"actual reviewed asset unavailable "..id.." pending="..tostring(B.texturesPending).." preload="..tostring(B.loadedTextures[id])) end
+    local done=0
+    for _,sc in ipairs({{.9,.75,.9},{1,1,1},{1.1,1.05,.8}}) do
+      local d=Instance.new("HumanoidDescription") d.HeightScale=sc[1] d.WidthScale=sc[2] d.DepthScale=sc[3]
+      local rig=P:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) d:Destroy()
+      rig.Parent=workspace rig:PivotTo(CFrame.new(0,20000,0)) for _,p in ipairs(rig:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true end end
+      local shirt=rig:FindFirstChildOfClass("Shirt") or Instance.new("Shirt") shirt.ShirtTemplate="rbxassetid://"..B.TEXTURES.relic_ivory shirt.Color3=Color3.fromRGB(180,170,160) shirt.Parent=rig
+      local pants=rig:FindFirstChildOfClass("Pants") or Instance.new("Pants") pants.PantsTemplate="rbxassetid://"..B.TEXTURES.relic_trouser pants.Parent=rig
+      local wrist=rig:FindFirstChild("LeftLowerArm") assert(wrist,"scaled R15 forearm missing")
+      local pr={life={boutique={owned={relic_knit=true,relic_jeans=true,cavalier=true,vertige=true},equipped={shirt="relic_knit",pants="relic_jeans",watch="cavalier"}}}}
+      for _,id in ipairs({"cavalier","vertige"}) do
+        B.state(pr).equipped.watch=id B.apply(pr,rig)
+        assert(shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_knit and shirt.Color3==Color3.new(1,1,1) and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_jeans,"reviewed actual UV garment not applied to scaled avatar")
+        local watch=assert(rig:FindFirstChild("NYDWristwatch")) local list,meta=B.watchData(id,true) local actual={}
+        local scale=math.clamp(math.max(wrist.Size.X/meta.x,wrist.Size.Z/meta.z)*1.045,.04,12)
+        assert(meta.x*scale>=wrist.Size.X and meta.z*scale>=wrist.Size.Z,"source measured aperture too narrow")
+        local base=wrist.CFrame*CFrame.new(0,-wrist.Size.Y*.37,0)
+        for _,q in ipairs(watch:GetChildren()) do if q:IsA("MeshPart") then
+          local weld=q:FindFirstChildWhichIsA("WeldConstraint") assert(weld and weld.Enabled and weld.Part0==wrist and weld.Part1==q and not q.Anchored and not q.CanCollide,"world watch not attached to real forearm")
+          local found=false for k,src in ipairs(list) do if not actual[k] and src.src.MeshId==q.MeshId and (q.Size-src.size*scale).Magnitude<.01 and (q.Position-(base*CFrame.new(src.cf.Position*scale)*src.cf.Rotation).Position).Magnitude<.015 then actual[k]=true found=true break end end
+          assert(found,"actual source wrist mesh misplaced or substituted")
+        end end
+        for k=1,#list do assert(actual[k],"source wrist mesh missing") end
+        B.apply(pr,rig) assert(rig:FindFirstChild("NYDWristwatch")==watch,"unchanged scaled watch churned") done+=1
+        report("BOUTIQUEAVATAR64",id,tostring(wrist.Size),string.format("%.3f",scale),#list)
+      end
+      B.state(pr).equipped={} B.apply(pr,rig)
+      assert(not rig:FindFirstChild("NYDWristwatch") and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_ivory and shirt.Color3==Color3.fromRGB(180,170,160) and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_trouser,"original actual avatar appearance not restored")
+      rig:Destroy()
+    end
+    report("BOUTIQUEAVATAR64 PASS",done,"actual world watch fits/mesh identity/welds, original clothes restored across three R15 proportions; no rendered-pixel claim")
+  end)
   guard("boutiquebeauty",function()
     local B=module("Boutique") local NY=module("Midtown")
     local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
@@ -3982,6 +4218,108 @@ do
     tg:Destroy() VIEW=Vector2.new(844,390) player:SetAttribute("OnFoot",false) frames(3)
     _G.DUMP=table.concat(pics,"\n") report("pictures",#pics,#_G.DUMP)
   end)
+  guard("todayearning64",function()
+    local K,L,C,ctl=assert(G.career),assert(G.life),module("Career"),assert(H.career)
+    assert(K.todayTab and K.openEarning and L.filterMap,"Today/map real entry points missing")
+    local pr=H.profile[me] local s=ctl.book(me) local oldDaily=pr.daily pr.daily=C.day()
+    local oldFinds,oldBeen=s.finds,s.been local finds,been={},{} for _,w in ipairs(C.places) do finds[w[1]]=1 been[w[1]]=1 end
+    s.finds,s.been=finds,been
+    s.welcome=nil s.skip=true s.step=#C.first.steps+1 s.run=nil s.day=C.day() s.days=3 s.prog={2,4,0} s.paid={0,1,0}
+    local goal for _,f in ipairs(R.flats) do if f.price>0 and not pr.owned[f.id] then goal=f.id break end end s.goal=goal
+    local before=pr.cash local oldProgress=table.clone(s.prog) local oldPaid=table.clone(s.paid)
+    local oldFrame=table.clone(s.frames.seen) local oldCount=s.patrol.count local oldDuty=K.patrol.duty
+    local oldNav,oldManual=L.nav,L.manual local oldFilter=L.mapFilter local oldJob,oldJobNav=L.job,L.jobNav
+    local function sync() ctl.poke(me,true) task.wait(.2) end
+    local function openToday(default)
+      if K.isOpen() then K.close() end if L.isOpen() then L.close() end
+      if default then K.open() else K.open("today") end task.wait(.12)
+      return assert(K.test.view() and K.test.view().box,"actual Today phone did not open")
+    end
+    local function root() return assert(K.test.view() and K.test.view().box) end
+    local function named(r,n) local o=assert(r:FindFirstChild(n,true),"missing "..n) return o end
+    local function rect(f)
+      local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+      local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+      for _,n in ipairs(chain) do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+        local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
+        x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+        if ns then ss*=ns.Scale end w,h=fw,fh
+      end return {x,y,x+w,y+h}
+    end
+    local function overlap(a,b) return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+    local function bound(a,why) assert(a[1]>=-.6 and a[2]>=-.6 and a[3]<=VIEW.X+.6 and a[4]<=VIEW.Y+.6,"Today outside screen "..why) end
+    local function same(t,u) for k,v in pairs(t) do assert(u[k]==v,"state changed "..tostring(k)) end for k,v in pairs(u) do assert(t[k]==v,"state added "..tostring(k)) end end
+    local function hasText(f,msg) for _,v in ipairs(f:GetDescendants()) do if v:IsA("TextLabel") and v.Text==msg then return true end end return false end
+    local shot,pics=shooter()
+    sync() K.unread=2
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(4) local r=openToday(true)
+      -- Returning player, even with unread correspondence, sees ways to play first.
+      assert(r:FindFirstChild("TodayEarn_work",true) and not r:FindFirstChild("TodayDailyTasks",true),"Returning Today didn't default to free earnings")
+      assert(K.unread==2 and r:FindFirstChild("StoriesUnread",true),"opening Today silently cleared unread letters")
+      local buttons={named(r,"TodayTab_earn"),named(r,"TodayTab_daily"),named(r,"TodayEarn_work"),named(r,"TodayEarn_frames"),named(r,"TodayEarn_patrol"),named(r,"TodayEarn_leisure"),named(r,"GoalSelect")}
+      local min=1e9
+      for i,f in ipairs(buttons) do local a=rect(f) bound(a,q[1]..":"..f.Name) min=math.min(min,a[4]-a[2]); assert(a[4]-a[2]>=35.8 and a[3]-a[1]>=36,"small Today target"); for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"Today target overlap "..f.Name) end end
+      local service=REAL:GetService("TextService")
+      for i=1,2 do local b=buttons[i] local z=service:GetTextSize(b.Text,b.TextSize,b.Font,Vector2.new(10000,10000)); assert(z.X<=b.Size.X.Offset+1,"Today tab label clipped "..q[1]..":"..b.Text) end
+      for i=3,6 do for _,t in ipairs(buttons[i]:GetChildren()) do if t:IsA("TextLabel") then
+        local dims=service:GetTextSize(t.Text,t.TextSize,t.Font,Vector2.new(t.TextWrapped and t.Size.X.Offset or 10000,10000))
+        assert(dims.X<=t.Size.X.Offset+2 and dims.Y<=t.Size.Y.Offset+2,"earning card copy clipped "..q[1]..":"..t.Text)
+      end end end
+      report("Today earnings",q[1],"seven targets",math.floor(min),"no overlap; actual free cards visible") shot("today_earn_"..q[1],true)
+      K.todayTab("daily") r=root()
+      local daily=named(r,"TodayDailyTasks") local footer=named(r,"TodayDailyFooter")
+      assert(not r:FindFirstChild("TodayEarn_work",true),"daily page retained hidden earning cards")
+      bound(rect(daily),q[1]..":daily viewport") local tasks=C.tasks(s.day)
+      for i,t in ipairs(tasks) do
+        local row=named(r,"TodayDaily_"..i) local amount=s.paid[i]==1 and "ГОТОВО" or "$"..tostring(t.cash):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+        assert(hasText(row,t.text) and hasText(row,amount),"existing daily task/reward text missing "..i)
+        assert(row.Position.Y.Offset+row.Size.Y.Offset<=daily.CanvasSize.Y.Offset,"daily row not reachable")
+      end
+      assert(footer.Position.Y.Offset+footer.Size.Y.Offset<=daily.CanvasSize.Y.Offset and footer.Text:find("Новые через",1,true),"daily footer/reset not reachable")
+      local max=math.max(0,daily.CanvasSize.Y.Offset-daily.Size.Y.Offset)
+      if max>5 then daily.CanvasPosition=Vector2.new(0,max) task.wait(.08) local where=daily.CanvasPosition.Y K.todayTab("daily") daily=named(root(),"TodayDailyTasks") assert(math.abs(daily.CanvasPosition.Y-where)<2,"daily scroll position lost on redraw") end
+      report("Today daily",q[1],"3 original tasks, amount/progress/reset, scroll",max) shot("today_daily_"..q[1],true)
+      K.todayTab("earn") K.close()
+    end
+    local points=R.extra local by={} for _,p in ipairs(points) do by[p.id]=p end
+    local guardGui=pg:FindFirstChild("NYDLife")
+    local function mapRoot() return assert(guardGui:FindFirstChild("CityMap",true),"map shortcut did not open real map") end
+    -- Active paid job is a client UI fixture; actual map entry never creates, cancels or settles it.
+    local target=assert(by.taxi2)
+    L.job={id=9901,kind="taxi",phase="ride",pick="taxi1",drop="taxi2",fare=1337} L.jobNav=target L.go(target,false)
+    local r=openToday(false) K.todayTab("earn") K.openEarning("work")
+    assert(not K.isOpen() and L.isOpen() and L.mapFilter=="ПОДРАБОТКИ" and L.nav==target and L.job.id==9901,"work map lost active paid route")
+    local map=mapRoot() assert(map:FindFirstChild("MapRow_taxi1",true) and map:FindFirstChild("MapIcon_taxi2",true).Visible and not map:FindFirstChild("MapRow_race1",true),"work map category not actual")
+    L.close() L.job,L.jobNav=oldJob,oldJobNav L.go(nil)
+    local custom={kind="frame",name="MANUAL FRAME",icon="📷",p=Vector3.new(R.origin+2930,0,365)} L.go(custom,true)
+    openToday(false) K.todayTab("earn") K.openEarning("leisure")
+    assert(not K.isOpen() and L.isOpen() and L.mapFilter=="АКТИВНОСТИ" and L.nav==custom,"leisure map overwrote existing custom route")
+    map=mapRoot() assert(map:FindFirstChild("MapRow_race1",true) and not map:FindFirstChild("MapRow_taxi1",true) and map:FindFirstChild("MapRoutePin",true).Visible,"leisure map/category/custom pin missing")
+    L.close()
+    openToday(false) K.todayTab("earn") K.openEarning("frames") r=root()
+    assert(r:FindFirstChild("CityFrameCard",true) and r:FindFirstChild("CityFrameRoute",true) and r:FindFirstChild("CityFrameList",true),"Frames shortcut did not open actual album")
+    local framesCount=0 for _,v in ipairs(r:FindFirstChild("CityFrameList",true):GetChildren()) do if v:IsA("TextButton") then framesCount+=1 end end
+    assert(framesCount==#C.frames,"real Frames album entries missing") same(oldFrame,s.frames.seen) K.close()
+    openToday(false) K.todayTab("earn") K.openEarning("patrol") task.wait(.2) r=root()
+    assert(r:FindFirstChild("PatrolCard",true) and r:FindFirstChild("PatrolDuty",true) and K.patrol.duty==oldDuty and s.patrol.count==oldCount,"patrol shortcut automatically enlisted/paid") K.close()
+    openToday(false) K.openWish() r=root() assert(hasText(r,"НА ЧТО КОПИМ"),"savings goal removed") K.close()
+    assert(K.unread==2,"shortcuts cleared unrelated correspondence") K.open("stories") assert(K.unread==0,"opening actual correspondence did not clear badge") K.close()
+    assert(pr.cash==before and s.goal==goal,"Today changed wallet or goal") same(oldProgress,s.prog) same(oldPaid,s.paid)
+    report("Today actual shortcuts","work category, paid route, leisure category/custom pin, Frames, patrol duty unchanged, goal, unread preserved, zero cash/progress changes")
+    -- Both new modes coexist with the redesigned phone. Pending still shows the explicit welcome; a freely
+    -- exploring player defaults to earnings; an explicitly active story still opens its original guide page.
+    s.welcome="free" s.step=1 s.skip=true sync() r=openToday(true)
+    assert(r:FindFirstChild("TodayEarn_work",true) and not r:FindFirstChild("Welcome_free",true),"fresh free mode not earning default") K.close()
+    s.welcome="pending" s.skip=true sync() r=openToday(true) assert(r:FindFirstChild("Welcome_free",true) and not r:FindFirstChild("TodayEarn_work",true),"pending first-session choice overwritten") K.close()
+    player:SetAttribute("OnFoot",true) player:SetAttribute("InApartment","studio") player:SetAttribute("NoCar",true) player:SetAttribute("InParking",false)
+    s.welcome="story" s.step=4 s.skip=nil sync() r=openToday(true)
+    assert(not r:FindFirstChild("TodayEarn_work",true) and hasText(r,"ПЕРВЫЕ СУТКИ   4 / "..#C.first.steps),"explicit active story no longer opens guide") K.close()
+    s.welcome=nil s.step=#C.first.steps+1 s.skip=true s.finds,s.been=oldFinds,oldBeen pr.daily=oldDaily
+    L.mapFilter=oldFilter L.job,L.jobNav=oldJob,oldJobNav L.go(oldNav,oldManual)
+    _G.DUMP=table.concat(pics,"\n")
+    report("todayearning64 PASS","3 layouts, all original daily tasks, real shortcuts, returning/fresh/active story, no rewards/route override/schema change")
+  end)
   guard("welcome64",function()
     local C=module("Career") local LF=module("Life") local K=G.career local L=G.life local ctl=H.career
     local d=dataStore("NYD_Wallet_1") local key="u"..me.UserId local net=remote("CareerNet")
@@ -4076,7 +4414,7 @@ do
     assert(pr.cash==initial and #storyWrites==writes0,"free choice awarded cash/story")
     net:FireServer("welcome","story") task.wait(.12) assert(s.welcome=="free" and s.skip,"duplicate welcome changed choice")
     K.test.page("today") root=K.test.view().box
-    local work=root:FindFirstChild("QuickWork",true) local gselect=root:FindFirstChild("GoalSelect",true)
+    local work=root:FindFirstChild("TodayEarn_work",true) or root:FindFirstChild("QuickWork",true) local gselect=root:FindFirstChild("GoalSelect",true)
     assert(work and gselect and not root:FindFirstChild("Welcome_free",true),"chosen player's quick actions missing")
     local gate=G.estate.homeGate() local nearest,best
     for _,spot in ipairs(LF.spots(R)) do if spot.kind=="taxi" or spot.kind=="parcel" then local dist=(spot.p-gate.p).Magnitude if not best or dist<best then best=dist nearest=spot end end end
@@ -4107,9 +4445,43 @@ do
     pr,s=reload({cash=33000,owned={"kanzo","studio"},daily=C.day(),life={legacy="KEEP",career={step=2,xp=30,log={"first:1:1"}}}})
     assert(not s.welcome and not s.skip and s.step==2 and K.guiding() and pr.life.legacy=="KEEP","legacy actual returning client altered")
     K.open("today") K.test.page("today") root=K.test.view().box
-    assert(not root:FindFirstChild("Welcome_free",true) and not root:FindFirstChild("QuickWork",true) and root:FindFirstChild("GoalSelect",true),"returning phone UI migrated")
+    assert(not root:FindFirstChild("Welcome_free",true) and root:FindFirstChild("GoalSelect",true),"returning phone gained fresh-only onboarding or lost savings")
     K.close() eco.add=orig _G.DUMP=table.concat(pics,"\n")
     report("welcome64","fresh-only validated, free/stories optional, physical parking retained, real goal/work, no duplicate/temporary/choice payouts, returning unchanged, three layouts")
+  end)
+  guard("maprouteaudit64",function()
+    local L=assert(G.life) local graph=R.graph assert(graph and L.trace,"actual map graph unavailable")
+    local spots=R.extra local total,pairs_,wrongPairs,bad,big,worst=0,0,0,0,0,0 local examples={}
+    local function scan(a,b,label)
+      local t=os.clock() local pts=L.trace(a.X,a.Z,b.X,b.Z) total+=os.clock()-t pairs_+=1
+      assert(pts and #pts>=2,"route preview absent")
+      assert(math.abs(pts[#pts][1]-b.X)<.01 and math.abs(pts[#pts][2]-b.Z)<.01,"route preview misses target")
+      local misses=0 local maxGap=0 local len=0
+      for i=1,#pts-1 do
+        local p,q=pts[i],pts[i+1] local dx,dz=q[1]-p[1],q[2]-p[2] local d=math.sqrt(dx*dx+dz*dz) len+=d
+        for n=1,math.max(1,math.floor(d/20)) do
+          local t_=(n-.5)/math.max(1,math.floor(d/20))
+          -- All these selected stop endpoints are actual roadside curbs. Keep the 24-stud
+          -- approach at each end out of the street-centre check, not intermediate jumps.
+          if not (i==1 and d*t_<24 or i==#pts-1 and d*(1-t_)<24) then
+            local x,z=p[1]+dx*t_,p[2]+dz*t_ local e,dist=R.near(x,z)
+            local gap=e and math.max(0,dist-e.curb-12) or 999
+            if gap>0 then misses+=1 maxGap=math.max(maxGap,gap) end
+          end
+        end
+      end
+      if misses>0 then wrongPairs+=1 bad+=misses worst=math.max(worst,maxGap) if maxGap>35 then big+=1 end
+        if #examples<15 then examples[#examples+1]=string.format("%s points %d length %.0f bad %d max %.1f",label,#pts,len,misses,maxGap) end
+      end
+    end
+    for _,a in ipairs(spots) do if a.kind=="taxi" or a.kind=="parcel" then for _,b in ipairs(spots) do
+      local dist=(a.p-b.p).Magnitude
+      if a~=b and a.kind==b.kind and dist>=630 and dist<=2850 then scan(a.p,b.p,a.id.."→"..b.id) end
+    end end end
+    report("MAPROUTEAUDIT64 actual job pairs",pairs_,"offcorridor pairs",wrongPairs,"over35",big,"samples",bad,"max gap",worst,"mean ms",total/math.max(1,pairs_)*1000)
+    for _,e in ipairs(examples) do report("MAPROUTEAUDIT64",e) end
+    assert(pairs_>=78,"not real route matrix")
+    assert(wrongPairs==0,"map job preview leaves actual street corridor")
   end)
   guard("mapfilter64",function()
     local L=assert(G.life) local pr=assert(H.profile[me])
