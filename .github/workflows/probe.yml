@@ -2,7 +2,7 @@ name: Probe the live place (Luau execution)
 on:
   workflow_dispatch:
   push:
-    branches: ['nyd/assets']
+    branches: ['nyd/assets', 'nyd/probe-*']
     paths: ['.github/probe/**', '.github/luau_exec.py', '.github/workflows/probe.yml']
 permissions:
   contents: read
