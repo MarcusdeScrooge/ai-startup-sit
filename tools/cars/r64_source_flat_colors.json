@@ -1,0 +1,453 @@
+{
+  "purpose": "Exact uniform source color roles only; no authored geometric/texture detail is removed. Factory keeps original map. Paid role parks same original uniform source map and replaces color only using native Color3; all other source parts and all VXR etc remain untouched.",
+  "sources": [
+    {
+      "name": "r63_sirocco_v3",
+      "native_asset_id": 85508825399474,
+      "source_sha256": "0cc124a4873d38d18486d28beec7556f1e23b170eced3ff30e32768b99e03065",
+      "atlas_sha256": [
+        "b34fac55ba8d15b2130f6e106930d3bbcdeea55bf2afaafd61b6a11b023129d0"
+      ],
+      "parts": {
+        "SC05_ffffff_caliper": {
+          "role": "caliper",
+          "triangles": 286,
+          "unique_uv": [
+            0.195556640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            400,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            253,
+            30,
+            0
+          ],
+          "rgb_hex": "fd1e00",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "SC04_ffffff_caliper": {
+          "role": "caliper",
+          "triangles": 286,
+          "unique_uv": [
+            0.195556640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            400,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            253,
+            30,
+            0
+          ],
+          "rgb_hex": "fd1e00",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "SC03_ffffff_caliper": {
+          "role": "caliper",
+          "triangles": 290,
+          "unique_uv": [
+            0.195556640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            400,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            253,
+            30,
+            0
+          ],
+          "rgb_hex": "fd1e00",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "SC01_ffffff_caliper": {
+          "role": "caliper",
+          "triangles": 290,
+          "unique_uv": [
+            0.195556640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            400,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            253,
+            30,
+            0
+          ],
+          "rgb_hex": "fd1e00",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "SI02_ffffff_upholstery": {
+          "role": "upholstery",
+          "triangles": 1942,
+          "unique_uv": [
+            0.148681640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            304,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            61,
+            30,
+            1
+          ],
+          "rgb_hex": "3d1e01",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "WFLM_ffffff_rim": {
+          "role": "rim",
+          "triangles": 955,
+          "unique_uv": [
+            0.023681640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            48,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            128,
+            131,
+            135
+          ],
+          "rgb_hex": "808387",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "WRLM_ffffff_rim": {
+          "role": "rim",
+          "triangles": 955,
+          "unique_uv": [
+            0.023681640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            48,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            128,
+            131,
+            135
+          ],
+          "rgb_hex": "808387",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "WFRM_ffffff_rim": {
+          "role": "rim",
+          "triangles": 955,
+          "unique_uv": [
+            0.023681640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            48,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            128,
+            131,
+            135
+          ],
+          "rgb_hex": "808387",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "WRRM_ffffff_rim": {
+          "role": "rim",
+          "triangles": 954,
+          "unique_uv": [
+            0.023681640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            48,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            128,
+            131,
+            135
+          ],
+          "rgb_hex": "808387",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        }
+      },
+      "counts": {
+        "caliper": 4,
+        "rim": 4,
+        "upholstery": 1
+      }
+    },
+    {
+      "name": "r63_velaro_v3",
+      "native_asset_id": 74296785961426,
+      "source_sha256": "abb29d86b80eea92d1d9f466a09a7cc790ab9b3b95561656b66d1e0709509759",
+      "atlas_sha256": [
+        "c993b27cc5a0f6f8ea8a65393e22f00604d1d4436d5d9937bf22ab2743612b93"
+      ],
+      "parts": {
+        "SC05_ffffff_caliper": {
+          "role": "caliper",
+          "triangles": 136,
+          "unique_uv": [
+            0.039306640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            80,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            180,
+            35,
+            27
+          ],
+          "rgb_hex": "b4231b",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "SC04_ffffff_caliper": {
+          "role": "caliper",
+          "triangles": 136,
+          "unique_uv": [
+            0.039306640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            80,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            180,
+            35,
+            27
+          ],
+          "rgb_hex": "b4231b",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "SC03_ffffff_caliper": {
+          "role": "caliper",
+          "triangles": 138,
+          "unique_uv": [
+            0.039306640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            80,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            180,
+            35,
+            27
+          ],
+          "rgb_hex": "b4231b",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "WFLM_ffffff_rim": {
+          "role": "rim",
+          "triangles": 627,
+          "unique_uv": [
+            0.117431640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            240,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            135,
+            138,
+            140
+          ],
+          "rgb_hex": "878a8c",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "WRLM_ffffff_rim": {
+          "role": "rim",
+          "triangles": 627,
+          "unique_uv": [
+            0.117431640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            240,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            135,
+            138,
+            140
+          ],
+          "rgb_hex": "878a8c",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "SI03_ffffff_upholstery": {
+          "role": "upholstery",
+          "triangles": 1697,
+          "unique_uv": [
+            0.226806640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            464,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            40,
+            40,
+            43
+          ],
+          "rgb_hex": "28282b",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "ORI01_ffffff_upholstery": {
+          "role": "upholstery",
+          "triangles": 152,
+          "unique_uv": [
+            0.226806640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            464,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            40,
+            40,
+            43
+          ],
+          "rgb_hex": "28282b",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "WFRM_ffffff_rim": {
+          "role": "rim",
+          "triangles": 627,
+          "unique_uv": [
+            0.117431640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            240,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            135,
+            138,
+            140
+          ],
+          "rgb_hex": "878a8c",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "WRRM_ffffff_rim": {
+          "role": "rim",
+          "triangles": 627,
+          "unique_uv": [
+            0.117431640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            240,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            135,
+            138,
+            140
+          ],
+          "rgb_hex": "878a8c",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        },
+        "SC01_ffffff_caliper": {
+          "role": "caliper",
+          "triangles": 140,
+          "unique_uv": [
+            0.039306640625,
+            0.508056640625
+          ],
+          "atlas_pixel": [
+            80,
+            1040
+          ],
+          "uniform_radius_pixels": 8,
+          "uniform_rgb": [
+            180,
+            35,
+            27
+          ],
+          "rgb_hex": "b4231b",
+          "source_material_color_only": true,
+          "source_roughness_factor": 0.5,
+          "source_metallic_factor": 0
+        }
+      },
+      "counts": {
+        "caliper": 4,
+        "rim": 4,
+        "upholstery": 2
+      }
+    }
+  ]
+}

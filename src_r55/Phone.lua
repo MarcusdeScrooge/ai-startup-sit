@@ -222,6 +222,9 @@ function Phone.client(c)
     function K.refreshPatrol()
         local now=os.clock() if now>(K.patrolAt or -1) then K.patrolAt=now+.65 net:FireServer("patrolList") end
     end
+    function K.openShowcase()
+        local E=G.estate if E then E.showcaseClear() E.showcaseRefresh() end
+    end
     local function releasePatrolRoute()
         local L=G.life local old=K.patrolNav
         if L and old then
@@ -263,7 +266,7 @@ function Phone.client(c)
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() end draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() elseif key=="people" and t[1]=="showcase" then K.openShowcase() end draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
@@ -486,8 +489,52 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
-        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"},{"guests","ГОСТИ"}},44)
-        p=box(p,0,50,w,h-50,ink,1) h-=50
+        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
+        p=box(p,0,56,w,h-56,ink,1) h-=56
+        if sub.people=="showcase" then
+            local E=G.estate local st=E and E.showcaseState or {rows={}} local detail=st.detail
+            local card=box(p,0,0,w,112,st.showing and 0x15291F or panel,0,16) card.Name="ShowcaseCard"
+            local bw=tall and 124 or 154 local bx=w-bw-10
+            text(card,14,9,bx-26,22,st.showing and "ПОКАЗ ОТКРЫТ" or "АВТОПОКАЗ",16,st.showing and mint or paper,left,heavy).Name="ShowcaseTitle"
+            text(card,14,33,bx-26,18,st.car or "ЛИЧНАЯ МАШИНА",11,st.showing and mint or dim,left,heavy).Name="ShowcaseModel"
+            if st.ready or st.showing then
+                button(card,bx,7,bw,48,st.showing and "ЗАКРЫТЬ" or "ПОКАЗАТЬ",12,st.showing and line or amber,st.showing and paper or ink,function()
+                    if E then E.showcaseAsk(st.showing and "stop" or "start") end
+                end).Name="ShowcaseToggle"
+            end
+            local desc=st.showing and "Игроки рядом увидят модель и внешние доработки. Показ закроется через 2 минуты или когда вы уйдёте."
+                or "Припаркуйте личное авто у дороги, выйдите и оставайтесь рядом. Показ добровольный, на 2 минуты."
+            para(card,14,59,w-28,46,desc,13,dim).Name="ShowcaseHint"
+            local y=120
+            if detail then
+                text(p,0,y,w-144,21,detail.car,16,paper,left,heavy).Name="ShowcaseInspectModel"
+                text(p,0,y+23,w-144,20,detail.name,12,mint,left,heavy).Name="ShowcaseInspectorOwner"
+                button(p,w-128,y,128,48,"НАЗАД",12,line,paper,function() E.showcaseBack() end).Name="ShowcaseBack"
+                y+=56
+                local mods=detail.mods or {}
+                local list=scroll(p,0,y,w,math.max(40,h-y),math.max(60,#mods*54+42)) list.Name="ShowcaseDetails"
+                para(list,8,2,w-24,38,"Смотрите машину рядом в городе. На карточке только установленные внешние детали.",12,dim)
+                if #mods==0 then para(list,8,44,w-24,40,"Заводская внешность, без установленных доработок.",14,paper) end
+                for i,row in ipairs(mods) do
+                    local r=box(list,0,42+(i-1)*54,w-12,48,panel,0,10) r.Name="ShowcaseMod_"..i
+                    text(r,12,4,w-38,17,row.label,11,dim,left,heavy)
+                    text(r,12,22,w-38,21,row.value,14,paper,left,heavy)
+                end
+                return
+            end
+            text(p,0,y,w,26,"МАШИНЫ РЯДОМ",14,paper,left,heavy) y+=30
+            local rows=st.rows or {}
+            local list=scroll(p,0,y,w,math.max(40,h-y),math.max(60,#rows*66)) list.Name="ShowcaseList"
+            if #rows==0 then para(list,8,6,w-24,52,st.ready==nil and "Получаем список машин рядом…" or "Пока никто рядом не открыл показ. Подойдите к машине игрока пешком.",13,dim) end
+            for i,row in ipairs(rows) do
+                local r=box(list,0,(i-1)*66,w-12,60,panel,0,12) r.Name="ShowcaseVehicle_"..row.uid
+                local bx=w-142
+                text(r,12,7,bx-22,22,row.car,14,paper,left,heavy)
+                text(r,12,31,bx-22,20,row.name,12,mint,left,heavy)
+                button(r,bx,6,118,48,"ОСМОТРЕТЬ",11,amber,ink,function() E.showcaseAsk("inspect",row.uid) end).Name="ShowcaseInspect_"..row.uid
+            end
+            return
+        end
         if sub.people=="guests" then
             local E=G.estate local state=E and E.guestState or {} local permit=E and E.guestPermit() local visiting=player:GetAttribute("GuestVisit")
             local host=E and E.guestCanInvite() local dh=tall and 148 or 120
@@ -656,7 +703,7 @@ function Phone.client(c)
             local function selectPage()
                 page=t[1] K.pick=nil K.at=nil
                 if page=="stories" then readStories() end
-                if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw()
+                if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end draw()
             end
             if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
             else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
@@ -671,7 +718,15 @@ function Phone.client(c)
     end
     function K.isOpen() return view~=nil end
     function K.guestRefresh() if view and page=="people" and sub.people=="guests" then draw() end end
-    function K.close() if view then view.root:Destroy() view=nil K.sure=nil street.menu=false end end
+    function K.showcaseRefresh()
+        if not (view and page=="people" and sub.people=="showcase") then return end
+        local old=view.box and (view.box:FindFirstChild("ShowcaseDetails",true) or view.box:FindFirstChild("ShowcaseList",true))
+        local name,position=old and old.Name,old and old.CanvasPosition
+        draw()
+        local fresh=name and view.box:FindFirstChild(name,true)
+        if fresh and position then fresh.CanvasPosition=position end
+    end
+    function K.close() if view then if page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseClear() end view.root:Destroy() view=nil K.sure=nil street.menu=false end end
     function K.open(which)
         local garage,visiting=c.state()
         if view then K.close() return end
@@ -681,7 +736,7 @@ function Phone.client(c)
         local _,_,step=current()
         page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or "today"
         if page=="stories" then sub.stories="letters" end
-        if page=="people" and sub.people=="patrol" then K.refreshPatrol() end
+        if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end
         if street.on then street.menu=true street.clearInput() end
         local root=box(gui,0,0,0,0,0x05080C,.35,nil,"TextButton") root.Size=UDim2.fromScale(1,1) root.Text="" root.AutoButtonColor=false root.Activated:Connect(function() K.close() end)
         view={root=root}
@@ -969,6 +1024,7 @@ function Phone.client(c)
         if street.on and ch.pts>0 then settle() end
         if now<(slow or 0) then return end
         slow=now+.25
+        if view and page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseRefresh() end
         local m,k,step=current()
         local map,chip=false,false if L and L.busy then map,chip=L.busy() end
         guide()

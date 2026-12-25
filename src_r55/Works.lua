@@ -202,6 +202,22 @@ local function tone(p,c)
     if a or textured then color=color:Lerp(Color3.new(1,1,1),.43) end
     if a then a.Color=color else p.Color=color end
 end
+-- Paid repaint of a proven SINGLE-COLOR source UV swatch. Retain the original native
+-- map instance below the same part; only its direct rendering association is removed.
+-- Factory uses the original direct SurfaceAppearance and exact stock texture again.
+local FLAT_STOCK="NYDFlatStockAppearance"
+local function flatTone(p,e,c)
+    if not e.sourceFlatTone or not c then return false end
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    if a then
+        local f=p:FindFirstChild(FLAT_STOCK)
+        if not f then f=Instance.new("Folder") f.Name=FLAT_STOCK f.Parent=p end
+        if not f:IsA("Folder") then return false end
+        a.Parent=f
+    end
+    strip(p) p.Color=rgb(c)
+    return true
+end
 -- Strong source-only multiplier of the exact reviewed VXR role; never remove its
 -- actual texture, normals, roughness, metalness, or stitching. Factory/invalid stays stock.
 local function vxrTone(p,slot,opt)
@@ -236,7 +252,8 @@ function Works.dress(G,p,e,m,asset)
     local role=p.Name:match("_(%a+)$")
     if role=="upholstery" and cat=="I" then
         local opt=m.upholstery or 1
-        if asset=="r64_vxr" then vxrTone(p,"upholstery",opt) else tone(p,UP[opt]) end
+        if asset=="r64_vxr" then vxrTone(p,"upholstery",opt)
+        elseif not flatTone(p,e,UP[opt]) then tone(p,UP[opt]) end
         return
     elseif role=="cabintrim" and cat=="I" then
         local opt=m.cabintrim or 1
@@ -245,7 +262,8 @@ function Works.dress(G,p,e,m,asset)
     elseif role=="aerotrim" and cat=="K" then if (m.trim or 1)>1 then aero(G,p,m.trim) end return
     elseif e.kind=="wheel" and cat=="M" and role=="rim" then
         local opt=m.rims or 1
-        if asset=="r64_vxr" then vxrTone(p,"rims",opt) else tone(p,RIM[opt]) end
+        if asset=="r64_vxr" then vxrTone(p,"rims",opt)
+        elseif not flatTone(p,e,RIM[opt]) then tone(p,RIM[opt]) end
         return
     elseif role=="caliper" and (e.kind=="shell" and cat=="C" or e.kind=="wheel" and cat=="M") then
         -- Measured imported calipers are fixed shell pieces, not rotating spokes.
@@ -255,7 +273,10 @@ function Works.dress(G,p,e,m,asset)
             local t=CAL[m.cal or 1] if t then
                 local a=p:FindFirstChildOfClass("SurfaceAppearance") if a then a.Color=rgb(t) else p.Color=rgb(t) end
             end
-        else tone(p,CAL[m.cal or 1]) end
+        else
+            local t=CAL[m.cal or 1]
+            if not flatTone(p,e,t) then tone(p,t) end
+        end
         return
     end
     if e.kind=="wheel" then
@@ -336,10 +357,17 @@ function Works.captureCabin(p,e)
     if slot then return capture(p,e,nil,slot,nil,true) end
 end
 local function restorable(r)
-    return r.p.Parent~=nil and r.p:FindFirstChildOfClass("SurfaceAppearance")==r.sa
+    local p=r.p if not p.Parent then return false end
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    if a==r.sa then return true end
+    -- Only a proven uniform source role may park its exact original map while painted.
+    -- Detailed source or legacy maps still must match their original direct instance.
+    local f=r.e and r.e.sourceFlatTone and p:FindFirstChild(FLAT_STOCK)
+    return a==nil and r.sa~=nil and f~=nil and f:IsA("Folder") and r.sa.Parent==f
 end
 local function restore(r)
     local p=r.p
+    if r.sa and r.sa.Parent~=p then r.sa.Parent=p end
     -- Avoid invalidating unchanged properties and preserve the original texture/normal/roughness maps.
     if p.Material~=r.material then p.Material=r.material end
     if p.MaterialVariant~=r.variant then p.MaterialVariant=r.variant end
@@ -575,6 +603,8 @@ function Works.client(c)
     local VXR_SW={rims={[1]={80,80,80},[2]={15,15,15},[4]={80,33,8}},
         upholstery={[1]={38,43,50},[3]={38,21,11},[4]={35,8,19},[5]={9,27,50}},
         cabintrim={[1]={79,67,51},[3]={79,36,11},[4]={31,50,51}}}
+    local FLAT_SW={r63_sirocco={rims={128,131,135},cal={253,30,0},upholstery={61,30,1}},
+        r63_velaro={rims={135,138,140},cal={180,35,27},upholstery={40,40,43}}}
     local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
     local function preview() -- the car shows the step under the finger before it is paid
         local s=slots[at]
@@ -612,6 +642,7 @@ function Works.client(c)
                 r.edge.Enabled=opt==pick
                 local q=SW[s.id] and SW[s.id][opt]
                 if m.asset=="r64_vxr" and VXR_SW[s.id] then q=VXR_SW[s.id][opt] end
+                if opt==1 and FLAT_SW[m.asset] and FLAT_SW[m.asset][s.id] then q=FLAT_SW[m.asset][s.id] end
                 if s.id=="chrome" and SOURCE_CHROME[m.asset] and SOURCE_METAL[opt] then q=SOURCE_METAL[opt] end
                 r.sw.Image=s.carbon and opt==2 and Works.TWILL or s.carbon and opt==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true

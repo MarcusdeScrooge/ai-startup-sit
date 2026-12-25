@@ -1309,6 +1309,14 @@ function G.trafficReady()
     local shelf=game and game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     return shelf~=nil and shelf:GetAttribute("Ready")==true
 end
+-- R64: only measured source role meshes whose EVERY original UV samples one uniform
+-- color swatch (no normal/MR/other source texture). Exact asset identity required. The
+-- factory is unchanged; paid color can use a true native color without losing authored detail.
+-- See tools/cars/r64_source_flat_colors.json and r64_source_flat_verify.py.
+local SOURCE_FLAT={
+ r63_sirocco_v3={id=85508825399474,parts={SC01_ffffff_caliper=0xfd1e00,SC03_ffffff_caliper=0xfd1e00,SC04_ffffff_caliper=0xfd1e00,SC05_ffffff_caliper=0xfd1e00,SI02_ffffff_upholstery=0x3d1e01,WFLM_ffffff_rim=0x808387,WFRM_ffffff_rim=0x808387,WRLM_ffffff_rim=0x808387,WRRM_ffffff_rim=0x808387}},
+ r63_velaro_v3={id=74296785961426,parts={ORI01_ffffff_upholstery=0x28282b,SC01_ffffff_caliper=0xb4231b,SC03_ffffff_caliper=0xb4231b,SC04_ffffff_caliper=0xb4231b,SC05_ffffff_caliper=0xb4231b,SI03_ffffff_upholstery=0x28282b,WFLM_ffffff_rim=0x878a8c,WFRM_ffffff_rim=0x878a8c,WRLM_ffffff_rim=0x878a8c,WRRM_ffffff_rim=0x878a8c}}
+}
 function G.kit3(name)
     if KITS[name]~=nil then return KITS[name] or nil end
     local meta=V3[name]
@@ -1324,6 +1332,8 @@ function G.kit3(name)
     local k=.2/ref.Size.X
     local inv=ref.CFrame:Inverse()
     local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
+    local sourceFlat=SOURCE_FLAT[name]
+    local flatParts=sourceFlat and m:GetAttribute("ImportedAssetId")==sourceFlat.id and sourceFlat.parts or nil
     local meshes=0
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("MeshPart") then meshes+=1 end
@@ -1331,7 +1341,7 @@ function G.kit3(name)
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceGlass=cat=="G" and meta.glazing or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceFlatTone=flatParts and flatParts[p.Name],sourceGlass=cat=="G" and meta.glazing or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end

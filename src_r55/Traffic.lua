@@ -856,7 +856,174 @@ function Flow.new(G,R,parent,net,userId,graph)
         a.desired=lane a.blink=flow.time+2.2
         return math.min(target,math.sqrt(d*48))
     end
-    local function plan(flow,v)
+    -- A parked player can stop a turn within its last seven studs. Do not bend the
+    -- existing last points sharply or drive through that player: use two already
+    -- authored continuation samples in the legal adjacent outgoing lane, if clear.
+    local function tailLane(a,near,D)
+        local c,t=a.curve,a.to
+        if not D or not D.meet or a.velocity>=1 or a.wreck or a.free or a.spinYaw or not a.node
+            or c.n+2>#c.s or t.e.len<c.out+42 then return false end
+        if a.pass and (a.pass.n~=a.node or a.pass.e~=a.e or a.pass.sign~=a.sign) then return false end
+        local blocker=false
+        for _,b in ipairs(near) do if b.own and math.abs(b.velocity)<3 then
+            for i=2,#c.x do if c.s[i]-a.u>5 and (c.x[i]-b.x)^2+(c.z[i]-b.z)^2<6.6^2 then blocker=true break end end
+        end end
+        if not blocker then return false end
+        local L=lanesOf(t.road) local lane=math.abs(c.lane-L[1])<math.abs(c.lane-L[2]) and L[2] or L[1]
+        if math.abs(lane-c.lane)<3 then return false end
+        local finish=c.s[c.n+2] local span=finish-a.u
+        if span<12 or span>22 then return false end
+        local yaw=c.yaw[c.n] local rx,rz=math.cos(yaw)*(lane-c.lane),math.sin(yaw)*(lane-c.lane)
+        local p={x={},z={},yaw={},s={},lane=lane,din=c.din,out=c.out+12,moved=true,tail=true}
+        local function put(x,z,w,u)
+            local k=#p.x
+            p.x[k+1],p.z[k+1],p.yaw[k+1],p.s[k+1]=x,z,w,u or p.s[k]+math.sqrt((x-p.x[k])^2+(z-p.z[k])^2)
+        end
+        local start=1
+        while start<#c.s-1 and c.s[start+1]<a.u do start+=1 end
+        for i=1,start do if c.s[i]<a.u-.00001 then put(c.x[i],c.z[i],c.yaw[i],c.s[i]) end end
+        -- Preserve the exact interpolated pose and progress; no position/yaw jump at assignment.
+        put(a.x,a.z,a.yaw,a.u) local first=#p.x
+        for i=start,#c.s-1 do
+            local lo,hi=math.max(a.u,c.s[i]),c.s[i+1]
+            local count=math.ceil((hi-lo)/.8)
+            for k=1,count do
+                local u=lo+(hi-lo)*k/count local f=(u-c.s[i])/math.max(.0001,c.s[i+1]-c.s[i])
+                local h=math.clamp((u-a.u)/span,0,1) h=h*h*(3-2*h)
+                local x,z,w
+                if i>=c.n then
+                    x,z,w=spot(t.road,t.s+t.out*(c.out+6*(i-c.n+f)),t.out*(c.lane+(lane-c.lane)*h))
+                    if t.out<0 then w+=pi end
+                else x,z,w=c.x[i]+(c.x[i+1]-c.x[i])*f+rx*h,c.z[i]+(c.z[i+1]-c.z[i])*f+rz*h,c.yaw[i] end
+                put(x,z,w)
+            end
+            if i==c.n+1 then p.n=#p.x p.len=p.s[p.n] end
+        end
+        if not p.n or not p.len then return false end
+        for i=first+1,#p.x do
+            local k=math.min(i+1,#p.x) local w=math.atan2(p.x[k]-p.x[i-1],-(p.z[k]-p.z[i-1]))
+            p.yaw[i]=p.yaw[i-1]+(w-p.yaw[i-1]+pi)%(2*pi)-pi
+        end
+        -- Check the actual road union (including the T-junction) and four vehicle
+        -- corners, not merely a destination point that could be across the curb.
+        local function road(x,z)
+            for _,e in ipairs(R.cells[math.floor(x/160)*1000+math.floor(z/160)] or empty) do
+                local x0,z0=x-e.a.x,z-e.a.z local u=math.clamp(x0*e.dx+z0*e.dz,0,e.len)
+                if (x0-u*e.dx)^2+(z0-u*e.dz)^2<((e.curb or e.w)-.2)^2 then return true end
+            end
+            return false
+        end
+        local others={}
+        for _,b in ipairs(near) do if b~=a then
+            local speed=math.abs(b.velocity or 0)
+            if (b.x-a.x)^2+(b.z-a.z)^2<(55+speed*2.4)^2 then
+                -- D.meet's first body has the standard car dimensions. A nearby
+                -- long vehicle at an arbitrary yaw is not a gap we can certify.
+                if (b.extra or 0)>0 then return false end
+                others[#others+1]=b
+            end
+        end end
+        local wide,long=3.4+(a.extra>0 and .5 or 0),7.7+a.extra
+        local probe={y=0}
+        for i=first,#p.x do
+            if p.s[i]>p.len+9 then break end
+            local x,z,w=p.x[i],p.z[i],p.yaw[i] local dx,dz=math.sin(w),-math.cos(w)
+            if not road(x,z) then return false end
+            for j=-1,1,2 do for k=-1,1,2 do
+                if not road(x+j*wide*math.cos(w)+k*long*dx,z+j*wide*math.sin(w)+k*long*dz) then return false end
+            end end
+            probe.x,probe.z,probe.yaw=x,z,w
+            for _,b in ipairs(others) do
+                local speed=b.velocity or 0 local pose={x=b.x,z=b.z,y=b.y or 0,yaw=b.yaw}
+                probe.extra=a.extra+.5
+                -- Actual oriented-body collision plus continuous relative sweeps: fast
+                -- traffic or reversing cars cannot pass between horizon sample points.
+                if D.meet(pose,probe) then return false end
+                if math.abs(speed)>1 then
+                    local dx,dz=math.sin(b.yaw)*speed*.6,-math.cos(b.yaw)*speed*.6
+                    for _=1,4 do
+                        pose.x+=dx pose.z+=dz
+                        if D.meet(pose,probe,-dx,-dz) then return false end
+                    end
+                end
+            end
+        end
+        -- The new continuation must not invalidate another vehicle's active right of
+        -- way. Check only our future portion against each actual remaining reservation.
+        local n=a.node
+        for b in pairs(n.inside) do
+            local pass=b.pass
+            if b~=a and pass then
+                local gone=b.curve and b.u-8-b.extra or b.e==pass.e and pass.sign==b.sign and pass.c.din-ahead(b)-8-b.extra or b.e.len-ahead(b)+pass.c.din-8-b.extra
+                local d=pass.c
+                for i=first,p.n+1 do for j=1,d.n+1 do
+                    if d.s[j]>=gone and (p.x[i]-d.x[j])^2+(p.z[i]-d.z[j])^2<7.2^2 then return false end
+                end end
+            end
+        end
+        a.curve=p
+        if a.pass then a.pass.c=p a.pass.out=p.out
+        else a.pass={n=n,e=a.e,sign=a.sign,lane=a.lane,c=p,out=p.out} end
+        n.inside[a]=true
+        return true
+    end
+    -- A certified tail is curved away from the original parked player's straight
+    -- tangent. Recheck the player's actual current body against the remaining
+    -- authored continuation, so a clear turn is not stopped by that old tangent.
+    -- Never waive the ordinary limiter for a moving player or any real overlap.
+    local function tailPlayerGap(a,v,D)
+        local c=a.curve
+        if not c or not c.tail or not D or not D.meet then return nil,false end
+        local pose={x=v.x,z=v.z,y=v.y or 0,yaw=v.yaw}
+        local probe={x=a.x,z=a.z,y=0,yaw=a.yaw,extra=a.extra+.5}
+        if D.meet(pose,probe) then return 0,true end
+        for i=2,#c.x do
+            if c.s[i]>c.len+9 then break end
+            if c.s[i]>=a.u then
+                probe.x,probe.z,probe.yaw=c.x[i],c.z[i],c.yaw[i]
+                if D.meet(pose,probe) then return c.s[i]-a.u,true end
+            end
+        end
+        return nil,true
+    end
+    -- An obstruction detour is not a permanent reservation of the neighbouring
+    -- lane. Revalidate its real desired corridor while it is in progress; hold
+    -- the lateral movement if another body enters, then resume normally when clear.
+    local function roundBlocked(a,near,D,block)
+        if not a.round or a.curve or a.free or a.wreck or not D or not D.trafficCorridor then return false end
+        local delta=a.desired-a.lane
+        if math.abs(delta)<.05 then return false end
+        local side=delta>0 and 1 or -1
+        local s,c=math.sin(a.yaw),math.cos(a.yaw) local horizon=.2
+        local ax,az=s*a.velocity*horizon,-c*a.velocity*horizon
+        local lx,lz=c*delta,s*delta
+        for _,b in ipairs(near) do if b~=a and b.x and b.yaw then
+            local speed=b.velocity or 0 local x,z=b.x-a.x,b.z-a.z
+            local reach=math.abs(delta)+36+(math.abs(speed)+math.abs(a.velocity))*horizon+(a.extra or 0)+(b.extra or 0)
+            if x*x+z*z<reach*reach then
+                local bs,bc=math.sin(b.yaw),math.cos(b.yaw)
+                local bx,bz=bs*speed*horizon,-bc*speed*horizon
+                if b.free then bx,bz=(b.free.vx or 0)*horizon,(b.free.vz or 0)*horizon
+                elseif b.e==a.e and b.sign==a.sign and b.desired and b.lane then
+                    local shift=math.clamp(b.desired-b.lane,-8*horizon,8*horizon)
+                    bx+=bc*shift bz+=bs*shift
+                end
+                -- The actual stationary current-lane obstruction is what this
+                -- existing round maneuver is leaving; keep its established slow
+                -- pull-out logic when the chosen lane really clears its envelope.
+                local lat=x*c+z*s local toward=lat*side local future=(lat+bx*c+bz*s)*side
+                local leaving=block and block.actor==b and math.abs(speed)<3 and x*s-z*c>0
+                    and math.abs(lat)<3.4+(b.extra and b.extra>0 and .5 or 0)
+                    and math.abs(a.desired-block.lat)>block.span+.6
+                if not leaving and math.max(toward,future)>.15 and D.trafficCorridor(a,b,lx,lz,ax,az,bx,bz,.4) then return true end
+            end
+        end end
+        return false
+    end
+    local function crossingRound(a)
+        return a.round and a.lanes and (a.desired<0 or a.lane<a.lanes[1]-.1)
+    end
+    local function plan(flow,v,D)
         for i=#alerts,1,-1 do if flow.time-alerts[i].at>1.5 then table.remove(alerts,i) end end
         local near={}
         -- The Q4 visible retention band extends beyond 800 studs. A rendered car
@@ -879,7 +1046,7 @@ function Flow.new(G,R,parent,net,userId,graph)
         flow.planRadius=radius
         local radius2=radius*radius
         for _,a in ipairs(flow.cars) do
-            a.emergencyBrake=nil
+            a.emergencyBrake=nil a.roundHold=nil
             if a.hidden and flow.time<a.hidden then if a.taxi then endCab(a) end a.goal=a.cruise settle(a)
             elseif a.x and (v.x-a.x)^2+(v.z-a.z)^2<radius2 then
                 near[#near+1]=a
@@ -918,7 +1085,9 @@ function Flow.new(G,R,parent,net,userId,graph)
             local block,wide
             local rearClear=true
             local lead=1e3 -- what the moving cars ahead allow
-            local emergency -- only an imminent, parallel same-lane approach
+            local emergency -- only an imminent physical approach
+            local oppositeLimit -- active detour currently occupying an opposing lane
+            local crossing=crossingRound(a)
             local other
             if a.lanes then other=math.abs(a.lane-a.lanes[1])<math.abs(a.lane-a.lanes[2]) and a.lanes[2] or a.lanes[1]
             else other=a.lane>14 and 8 or 20 end
@@ -941,6 +1110,8 @@ function Flow.new(G,R,parent,net,userId,graph)
                         end
                         for i=2,#c.x-1 do if c.s[i]>a.u then local w=math.atan2(c.x[i+1]-c.x[i],-(c.z[i+1]-c.z[i])) c.yaw[i]=c.yaw[i-1]+(w-c.yaw[i-1]+pi)%(2*pi)-pi end end
                     end
+                elseif (a.stuck or 0)>2.5 and not c.moved and a.to and c.len-a.u<=7 then
+                    a.stuck=0 tailLane(a,near,D)
                 end
             elseif left<230 then
                 local n,f=a.node,a.from
@@ -1026,7 +1197,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                     local span=b.kind==0 and 3.6+3.4*math.abs(math.cos(a.yaw-b.yaw))+8*math.abs(math.sin(a.yaw-b.yaw)) or 7
                     if b.wreck and along>0 and along<70 and math.abs(lateral)<span then
                         a.blocked=flow.time
-                        if not block or along<block.along then wide=wide or {} block=wide block.along,block.lat,block.span,block.own=along,lateral+a.lane,span,b.own end
+                        if not block or along<block.along then wide=wide or {} block=wide block.along,block.lat,block.span,block.own,block.actor=along,lateral+a.lane,span,b.own,b end
                     end
                     if along>0 and along<129 and math.abs(lateral)<span and (math.cos(a.yaw-b.yaw)>.86 or b.wreck or b.kind~=0 and along<44 and math.abs(lateral)<5.4 and (b.curve or b.pass)) then
                         -- The ordinary headway brake can be too late when a queue has just stopped.
@@ -1045,12 +1216,33 @@ function Flow.new(G,R,parent,net,userId,graph)
                             if b.kind~=0 then lead=math.min(lead,target) end
                         end
                     end
+                    -- An opposing ordinary lane does not follow other opposing traffic.
+                    -- Exception: an active detour is physically crossing/occupying this
+                    -- very lane. Both vehicles must leave enough shared brake distance,
+                    -- not drive through a temporarily stopped car at opposite heading.
+                    if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.free and not b.free and not a.wreck and not b.wreck
+                        and along>0 and along<129 and (crossing or crossingRound(b)) and D and D.trafficCorridor then
+                        local rel=math.cos(a.yaw-b.yaw)
+                        if rel<-.86 and D.trafficCorridor(a,b,0,0,dx*along,dz*along,0,0,.4) then
+                            local speed,other=math.max(0,a.velocity),math.max(0,-b.velocity*rel)
+                            local available=along-19-a.extra-b.extra-other*other/84-(speed+other)*.1
+                            local safe=math.sqrt(math.max(0,84*available))
+                            oppositeLimit=math.min(oppositeLimit or safe,safe) lead=math.min(lead,safe)
+                            if safe<speed-.5 then emergency=math.min(emergency or safe,safe) end
+                        end
+                    end
                 end
             end
             if not flow.preview then
                 local x,z=v.x-a.x,v.z-a.z
                 local gap=x*dx+z*dz
-                if math.abs(x*dz-z*dx)<6.7 and gap>15 and gap<85 and math.cos(v.yaw-a.yaw)>.64 then
+                local tailClear=false
+                if a.curve and a.curve.tail and not flow.footMode and x*x+z*z<100^2 then
+                    local hit,checked=tailPlayerGap(a,v,D)
+                    if hit then target=math.min(target,math.sqrt(math.max(0,84*(hit-5-a.velocity*.1))))
+                    elseif checked and math.abs(v.speed)<.5 then tailClear=true end
+                end
+                if not tailClear and math.abs(x*dz-z*dx)<6.7 and gap>15 and gap<85 and math.cos(v.yaw-a.yaw)>.64 then
                     target=math.min(target,math.max(0,v.speed+.6*(gap-27-a.extra)))
                 end
             end
@@ -1096,7 +1288,14 @@ function Flow.new(G,R,parent,net,userId,graph)
                 a.honkAt=flow.time+5+(a.id%5) flow.honkAt=flow.time+1.1 G.honk(a)
             end
             if a.round then
-                if not block and flow.time>a.round then a.round=nil a.desired=a.lanes and a.lanes[a.way==0 and 1+a.id%2 or a.way>0 and 2 or 1] or 19 a.blink=flow.time+2.2
+                if not block and flow.time>a.round then
+                    local lane=a.lanes and a.lanes[a.way==0 and 1+a.id%2 or a.way>0 and 2 or 1] or 19
+                    if a.lanes and a.lane<a.lanes[1]-.1 then
+                        -- Keep the existing slow, revalidated lateral return until the
+                        -- body is out of the opposing corridor, even when it must wait.
+                        if a.desired~=lane then a.desired=lane a.blink=flow.time+2.2 end
+                        a.round=flow.time+.8 target=math.min(target,26)
+                    else a.round=nil a.desired=lane a.blink=flow.time+2.2 end
                 else target=math.min(target,26) if block then a.round=flow.time+1.6 end end
             elseif block and (a.waited or 0)>2 and a.lanes and not a.curve then
                 for _,lane in ipairs({a.lanes[2],a.lanes[1],-a.lanes[1]-1,-a.lanes[2]}) do
@@ -1135,7 +1334,9 @@ function Flow.new(G,R,parent,net,userId,graph)
                 a.desired=other a.nextShift=flow.time+(driver.name=="hurry" and 8 or 13) a.blink=flow.time+2.2
             end
             target=cabPlan(a,v,target,free and voluntaryFree,block~=nil or held,panicking,yield,left)
+            if oppositeLimit then target=math.min(target,oppositeLimit) end
             if emergency then target=math.min(target,emergency) a.emergencyBrake=target<a.velocity end
+            if a.round then a.roundHold=roundBlocked(a,near,D,block) end
             a.goal=target
             a.idle=a.velocity<1 and (a.idle or 0)+.1 or 0
         end
@@ -1350,7 +1551,7 @@ function Flow.new(G,R,parent,net,userId,graph)
         if self.time>(self.planAt or 0) then
             self.planAt=self.time+.1
             parking(v)
-            plan(self,v)
+            plan(self,v,D)
         end
         -- the streets around the player are the busiest ones: cars from the other end of town come to the next blocks, unseen
         if self.time>(self.fillAt or 0) and not self.test and not garage then
@@ -1393,7 +1594,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
             else a.velocity=a.velocity+math.clamp(target-a.velocity,-(a.emergencyBrake and 66 or 42)*dt,12*dt) end
-            if self.time>a.blink-1.64 and not a.curve then local r=(a.kind==9 and math.min(13,a.velocity*.12) or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
+            if self.time>a.blink-1.64 and not a.curve and not (a.round and a.roundHold) then local r=(a.kind==9 and math.min(13,a.velocity*.12) or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
             if a.free then elseif a.e then advance(a,a.velocity*dt) else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1) end
             if a.free then
             elseif not wasFar or self.time>=(a.refresh or 0) then

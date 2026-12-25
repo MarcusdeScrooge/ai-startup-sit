@@ -426,6 +426,31 @@ function D.setVelocity(v,x,z)
     v.kx,v.kz=x-s*f,z+c*f
 end
 -- swept test of two oriented boxes: normal from v to a, depth, point of contact
+-- Read-only swept lane corridor for two actual traffic bodies (both may be long).
+-- Same oriented widths/lengths as the contact solver; no impulse or pose change.
+-- The full lateral segment and short relative motion are independent sweeps:
+-- do not assume a slow detour completes before a fast approaching car arrives.
+function D.trafficCorridor(a,b,lx,lz,ax,az,bx,bz,margin)
+    if abs((a.y or 0)-(b.y or 0))>5 then return false end
+    local ae,be=max(0,a.extra or 0),max(0,b.extra or 0)
+    margin=margin or 0
+    local aw,al=HW+(ae>0 and .5 or 0)+margin,HL+ae+margin
+    local bw,bl=HW+(be>0 and .5 or 0),HL+be
+    local as,ac,bs,bc=sin(a.yaw),cos(a.yaw),sin(b.yaw),cos(b.yaw)
+    local dx,dz=bx-ax,bz-az
+    local x,z=b.x-a.x+.5*(dx-lx),b.z-a.z+.5*(dz-lz)
+    -- Exact separating axes of the two rectangles plus their swept segments.
+    -- The lateral segment is already parallel to the first body's right axis.
+    local d=sqrt(dx*dx+dz*dz)
+    for i=1,d>.00001 and 5 or 4 do
+        local ux,uz
+        if i==1 then ux,uz=ac,as elseif i==2 then ux,uz=as,-ac elseif i==3 then ux,uz=bc,bs elseif i==4 then ux,uz=bs,-bc else ux,uz=-dz/d,dx/d end
+        local reach=aw*abs(ux*ac+uz*as)+al*abs(ux*as-uz*ac)+bw*abs(ux*bc+uz*bs)+bl*abs(ux*bs-uz*bc)
+            +.5*abs(lx*ux+lz*uz)+.5*abs(dx*ux+dz*uz)
+        if abs(x*ux+z*uz)>=reach then return false end
+    end
+    return true
+end
 function D.meet(v,a,dx,dz)
     if abs(a.y-v.y)>5 then return nil end
     local ox,oz=a.x-v.x,a.z-v.z

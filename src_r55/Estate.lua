@@ -1147,6 +1147,111 @@ function Estate.server(c)
             end
         end})
     E.guests=guests
+    -- Opt-in, temporary parked-car showcase. Server-only records, no new actor,
+    -- location disclosure, global broadcast, purchase or persistent data.
+    do
+        local show,rate=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+        local worksOK,W=pcall(function() return require(c.store:WaitForChild("Works")) end)
+        local visible={finish=true,hood=true,boot=true,trim=true,chrome=true,rims=true,cal=true,glass=true}
+        local verified=setmetatable({},{__mode="k"})
+        local function actualSource(m)
+            if not Motors.sourceReady(m) then return false end
+            local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+            local asset=shelf and shelf:FindFirstChild(m.asset.."_v3")
+            if not asset then return false end
+            if verified[asset] then return true end
+            local ref,mesh=false,false
+            for _,p in ipairs(asset:GetDescendants()) do
+                if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=true
+                elseif p:IsA("MeshPart") and p.MeshId~="" then mesh=true end
+                if ref and mesh then verified[asset]=true return true end
+            end
+            return false
+        end
+        local function public(p)
+            local root=living(p)
+            if not root or root.Anchored or p:GetAttribute("OnFoot")~=true or c.stars(p)>0
+                or p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio")
+                or p:GetAttribute("InStore") or p:GetAttribute("GuestVisit") or (p:GetAttribute("ShopVisit") or 0)~=0
+                or p:GetAttribute("Getaway") or p.Character:FindFirstChildWhichIsA("Tool") then return end
+            return root
+        end
+        local function ownCar(p,root)
+            if not worksOK or not E.works or not root or not c.showcaseParking or p:GetAttribute("NoCar")~=false or (p:GetAttribute("CarHealth") or 0)<=0 then return end
+            local record,index,stamp=c.showcaseParking(p)
+            -- The existing remote car disappears without relay packets. Never advertise
+            -- a body that has gone stale on observers' clients.
+            if not stamp or os.clock()-stamp>1.5 then return end
+            local id=p:GetAttribute("NYDOwnDriving")
+            if not record or record.char~=p.Character or record.id~=id then return end
+            local i,m=byId(id) local current=c.carAt[p]
+            if not i or i~=index or not m or m.hidden or m.street or not owns(p,id) or not actualSource(m)
+                or not current or (current-record.at).Magnitude>2 or (root.Position-record.at).Magnitude>21 then return end
+            -- The accepted exit's ground contact is real; additionally constrain to the
+            -- existing public road/curb corridor, excluding roofs, shops and private rooms.
+            local e,d,u=R.near(record.at.X,record.at.Z)
+            if not e or d>(e.curb or e.w)+14 or math.abs(record.at.Y-(e.a.y+e.grade*u))>7 then return end
+            return record,m
+        end
+        local function active(p,now)
+            local r=show[p] if not r then return end
+            local record,m=ownCar(p,public(p))
+            if now>=r.expires or record~=r.parked then show[p]=nil return end
+            return r,m
+        end
+        local function cosmetic(p,m)
+            local pr=profile[p] local l=pr and pr.life
+            local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id]
+            local on=type(q)=="table" and type(q.on)=="table" and q.on or {}
+            local rows={}
+            for _,slot in ipairs(W.SLOTS) do
+                local opt=on[slot.id]
+                local opts=visible[slot.id] and W.fits(m,slot.id) and W.options(m,slot.id)
+                if opts and type(opt)=="number" and opt>1 and opts[opt] then
+                    rows[#rows+1]={label=slot.name,value=opts[opt][1]}
+                end
+            end
+            return rows
+        end
+        local function snapshot(p,uid,now)
+            local root=public(p) local record,m=ownCar(p,root)
+            local own=active(p,now)
+            local out={ready=record~=nil,showing=own~=nil,car=m and m.title.." "..m.series or nil,rows={}}
+            if not root then return out end
+            local rows={}
+            for host in pairs(show) do if host~=p then
+                local r,motor=active(host,now)
+                local other=r and public(host)
+                if r and other and (root.Position-r.parked.at).Magnitude<=26 and (root.Position-other.Position).Magnitude<=32 then
+                    local row={uid=host.UserId,name=host.DisplayName,car=motor.title.." "..motor.series}
+                    rows[#rows+1]={row=row,d=(root.Position-r.parked.at).Magnitude}
+                    if host.UserId==uid then out.detail={uid=row.uid,name=row.name,car=row.car,mods=cosmetic(host,motor)} end
+                end
+            end end
+            table.sort(rows,function(a,b) return a.d==b.d and a.row.uid<b.row.uid or a.d<b.d end)
+            for i=1,math.min(6,#rows) do out.rows[i]=rows[i].row end
+            return out
+        end
+        local S={}
+        function S.request(p,op,uid,seq)
+            if not p.Parent or not profile[p] or type(seq)~="number" or seq%1~=0 or seq<1 or seq>1e9
+                or not (op=="list" or op=="start" or op=="stop" or op=="inspect") then return end
+            if op=="inspect" and (type(uid)~="number" or uid%1~=0 or uid<1 or uid>1e15) then return end
+            local now=workspace:GetServerTimeNow()
+            local r=rate[p] if not r then r={} rate[p]=r end
+            local wait=(op=="list" or op=="inspect") and .6 or .35
+            if now-(r[op] or -10)<wait then return end
+            r[op]=now
+            if op=="start" then
+                local parked=ownCar(p,public(p))
+                if parked and not active(p,now) then show[p]={parked=parked,expires=now+120} end
+            elseif op=="stop" then show[p]=nil end
+            net:FireClient(p,"showcase",{seq=seq,state=snapshot(p,op=="inspect" and uid or nil,now)})
+        end
+        function S.tick() local now=workspace:GetServerTimeNow() for p in pairs(show) do active(p,now) end end
+        function S.reset(p) show[p]=nil rate[p]=nil end
+        E.showcase=S
+    end
     -- a car of his own goes out into the street at pos, the player sits in it
     local function dispatch(p,i,pos,yaw)
         if not Motors.sourceReady(Motors[i]) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
@@ -1228,6 +1333,7 @@ function Estate.server(c)
     local guestVerb={guestInvite=true,guestAccept=true,guestDecline=true,guestLeave=true,guestEndHost=true}
     local guestAt=setmetatable({},{__mode="k"})
     net.OnServerEvent:Connect(function(p,op,a,b,d)
+        if op=="showcase" then local ok,err=pcall(E.showcase.request,p,a,b,d) if not ok then warn("[NYD] showcase: "..tostring(err)) end return end
         local fn=type(op)=="string" and ops[op]
         if not fn then return end
         if guestVerb[op] then
@@ -1255,14 +1361,14 @@ function Estate.server(c)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
         task.delay(.4,function() busy[p]=nil end)
     end)
-    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) E.showcase.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
     -- ---------- buildings
     -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
     task.spawn(function()
         local list={} for _,f in ipairs(R.flats) do if f.house then list[#list+1]=f end end
         while true do
             task.wait(.35)
-            guests.tick()
+            guests.tick() E.showcase.tick()
             for _,p in ipairs(c.players()) do
                 local root=c.rootOf(p)
                 if root and p:GetAttribute("OnFoot") and not p:GetAttribute("InParking") then
@@ -1385,6 +1491,40 @@ function Estate.client(c)
     -- Lightweight, non-blocking consent card. It never opens a full-screen menu or changes camera/input.
     local invite,permit,visitRoute,previousRoute,previousManual
     E.guestState={pending=0,active=0,notice=""}
+    E.showcaseState={rows={}}
+    local showSeq,showNext,showTimes,showKey=0,0,{},""
+    function E.showcaseClear()
+        E.showcaseTarget=nil E.showcaseState={rows={}} showKey="" showNext=0 showSeq+=1
+    end
+    function E.showcaseAsk(op,uid,automatic)
+        local now=os.clock()
+        if automatic and now<showNext then return end
+        if now<(showTimes[op] or 0) then
+            if automatic then showNext=showTimes[op] end
+            return
+        end
+        showTimes[op]=now+((op=="list" or op=="inspect") and .65 or .4)
+        if op=="inspect" then E.showcaseTarget=uid else E.showcaseTarget=nil end
+        showSeq+=1 showNext=now+3
+        net:FireServer("showcase",op,uid,showSeq)
+    end
+    function E.showcaseRefresh()
+        local target=E.showcaseTarget
+        E.showcaseAsk(target and "inspect" or "list",target,true)
+    end
+    function E.showcaseBack()
+        E.showcaseTarget=nil E.showcaseState.detail=nil showKey="" showNext=0 showSeq+=1
+        if G.career and G.career.showcaseRefresh then G.career.showcaseRefresh() end
+        E.showcaseRefresh()
+    end
+    local function showcaseEvent(a)
+        if type(a)~="table" or a.seq~=showSeq or type(a.state)~="table" then return end
+        local st=a.state
+        if E.showcaseTarget and not st.detail then E.showcaseTarget=nil end
+        local key=Http:JSONEncode(st)
+        E.showcaseState=st
+        if key~=showKey then showKey=key if G.career and G.career.showcaseRefresh then G.career.showcaseRefresh() end end
+    end
     local cardGui=Instance.new("ScreenGui") cardGui.Name="NYDGuestInvitation" cardGui.ResetOnSpawn=false cardGui.IgnoreGuiInset=false cardGui.DisplayOrder=122 cardGui.Enabled=false cardGui.Parent=player:WaitForChild("PlayerGui")
     local card=Instance.new("Frame") card.Name="GuestConsent" card.AnchorPoint=Vector2.new(.5,0) card.Position=UDim2.fromScale(.5,.025) card.Size=UDim2.new(.92,0,0,146) card.BackgroundColor3=hex(0x151C25) card.BorderSizePixel=0 card.Active=true card.Parent=cardGui
     local maxSize=Instance.new("UISizeConstraint") maxSize.MaxSize=Vector2.new(440,146) maxSize.Parent=card
@@ -1472,6 +1612,9 @@ function Estate.client(c)
     -- the button in the car: first the way home, a second press takes you there at once
     local pressed=0
     function E.home()
+        if G.life and G.life.job and G.life.job.phase=="ride" then
+            pressed=0 ui:message("СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ЗАКАЗ",3,c.now()) return
+        end
         if (player:GetAttribute("Wanted") or 0)>0 then ui:message("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",2.4,c.now()) return end
         if G.life and (G.life.race or G.life.hot) then ui:message(G.life.race and "СНАЧАЛА ЗАКОНЧИТЕ ГОНКУ" or "УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ",2.4,c.now()) return end
         local g=E.homeGate()
@@ -1763,7 +1906,7 @@ function Estate.client(c)
             if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
         end
     end
-    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) else guestEvent(op,a) end end)
+    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) else guestEvent(op,a) end end)
     local lastRoom=player:GetAttribute("InApartment")
     player:GetAttributeChangedSignal("InApartment"):Connect(function()
         local room=player:GetAttribute("InApartment")

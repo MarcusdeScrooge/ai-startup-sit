@@ -10,7 +10,10 @@ local Input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),Windo
 local bound
 local Run=proxy(REAL:GetService("RunService"),{BindToRenderStep=function(_,_,_,f) bound=f end,UnbindFromRenderStep=function() end,RenderStepped=signal(),PreRender=signal(),PreSimulation=signal(),IsClient=function() return true end,IsServer=function() return false end,IsStudio=function() return false end})
 local quiet=setmetatable({},{__index=function() return function() end end})
-local PlayersMock=proxy(Players,{LocalPlayer=me,GetPlayers=function() return guestTestPlayers end})
+local PlayersMock=proxy(Players,{LocalPlayer=me,GetPlayers=function() return guestTestPlayers end,GetPlayerByUserId=function(_,id)
+  if not PART or PART.showcase64 then for _,p in ipairs(guestTestPlayers) do if p.UserId==id and p.Parent then return p end end end
+  return Players:GetPlayerByUserId(id)
+end})
 local ClientGame=proxy(REAL,{GetService=function(_,n)
   if n=="Players" then return PlayersMock elseif n=="UserInputService" then return Input elseif n=="RunService" then return Run elseif n=="ReplicatedStorage" then return RSMock
   elseif n=="GuiService" then return setmetatable({GetGuiInset=function() return Vector2.new(0,_G.NYDINSET or 0),Vector2.zero end,MenuOpened=signal()},{__index=function() return function() end end})

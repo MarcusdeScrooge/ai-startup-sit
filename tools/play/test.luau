@@ -1349,13 +1349,11 @@ do
     local function snapshot(slot)
       local found={}
       local function remember(p)
-        local a=p:FindFirstChildOfClass("SurfaceAppearance")
-        local maps={}
-        if a then for _,key in ipairs({"ColorMap","NormalMap","MetalnessMap","RoughnessMap"}) do
-          local ok,value=pcall(function() return a[key] end) if ok then maps[key]=value end
-        end end
+        local direct=p:FindFirstChildOfClass("SurfaceAppearance") local parked=p:FindFirstChild("NYDFlatStockAppearance")
+        local a=direct or parked and parked:FindFirstChildOfClass("SurfaceAppearance")
+        local maps=a and Motors.sourceMaps(a) or {}
         found[p.Name]={color=p.Color,tex=p.TextureID,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,
-          sa=a~=nil,tint=a and a.Color or nil,maps=maps}
+          sa=a~=nil,object=a,direct=direct~=nil,parked=parked,tint=a and a.Color or nil,maps=maps}
       end
       for _,k in ipairs(rig.skin.parts or {}) do
         if slot=="hood" and k.e.panel=="HD" and k.e.cat=="P" or slot=="boot" and k.e.panel=="TK" and k.e.cat=="P"
@@ -1379,7 +1377,10 @@ do
           for name,b in pairs(before) do
             local a=after[name] assert(a,"real geometry disappeared "..name)
             if slot~="hood" and slot~="boot" then
-              assert(a.tex==b.tex and a.sa==b.sa,"source atlas disappeared "..name)
+              local flat=slot=="rims" or slot=="cal" or slot=="upholstery"
+              if flat then
+                assert(a.tex=="" and a.sa==b.sa and a.object==b.object and not a.direct and (not b.sa or b.direct and a.parked and a.object.Parent==a.parked),"uniform original source swatch was not preserved/reversibly parked "..name)
+              else assert(a.tex==b.tex and a.sa==b.sa and a.object==b.object,"source atlas disappeared "..name) end
               for key,value in pairs(b.maps) do assert(a.maps[key]==value,"source map lost "..name.." "..key) end
               if slot=="upholstery" or slot=="cabintrim" then assert(a.material==b.material,"source upholstery material changed "..name) end
             end
@@ -1880,6 +1881,38 @@ do
       report("LEAKPOOL64 PASS","8 real quality resets + far teleports",checks,"destroyed old traffic models, exact active/spare/parked ownership, real R15 spare and zero caps")
     end,function(e)return debug.traceback(tostring(e),2)end)
     Peds.actor=oldActor G.quality=oldQ flow.quality=oldQ G.automatic=oldA G.pedestrians=oldP flow.enabled=oldEnabled assert(ok,err)
+  end)
+  guard("homejob64",function()
+    local pr=assert(H.profile[me]) local L,E,LF=G.life,G.estate,module("Life")
+    assert(L and E,"real phone and home action missing")
+    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400) H.career.leave(me)
+    pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+    player:SetAttribute("Wanted",0) player:SetAttribute("InApartment",false) player:SetAttribute("InParking","studio")
+    player:SetAttribute("Studio",false) player:SetAttribute("InStore",false) player:SetAttribute("ShopVisit",0)
+    player:SetAttribute("OnFoot",true) player:SetAttribute("NoCar",true) player:SetAttribute("CarHealth",100)
+    local estate,lifeNet,drivers=remote("EstateNet"),remote("LifeNet"),remote("Drivers")
+    estate:FireServer("drive","kanzo")
+    local t=os.clock() repeat wait_(.2) until player:GetAttribute("NYDOwnDriving")=="kanzo" and not player:GetAttribute("OnFoot") or os.clock()-t>5
+    assert(player:GetAttribute("NYDOwnDriving")=="kanzo" and not player:GetAttribute("OnFoot"),"actual owned car dispatch failed")
+    G.limbo=false wait_(.5) flow.enabled=false flow.protect=flow.time+200 trial.active=false trial.bench=false
+    local pick for _,s in ipairs(LF.spots(R)) do if s.kind=="taxi" then pick=s break end end assert(pick,"no actual taxi stop")
+    place({x=pick.p.X,y=pick.p.Y,z=pick.p.Z,yaw=0}) v.speed=0
+    local function pose(n) for _=1,n do drivers:FireServer(pick.p.X,pick.p.Y,pick.p.Z,0,0,index,paint,0) task.wait(.125) end end
+    pose(8)
+    local prior={kind="story",icon="◆",name="ПРЕЖНЯЯ ЦЕЛЬ",p=Vector3.new(R.origin-640,0,1300)} L.go(prior,true)
+    lifeNet:FireServer("taxiOffer",pick.id) task.wait(.25) assert(L.job and L.job.phase=="offer","real order unavailable")
+    pose(8) local id=L.job.id lifeNet:FireServer("taxiAccept",id) task.wait(.25)
+    assert(L.job and L.job.id==id and L.job.phase=="ride" and L.jobPrevious==prior and L.nav==L.jobNav,"actual ride/route missing")
+    local job,route=L.job,L.nav local sent=estate.sent.home or 0 local initialCash=pr.cash
+    for _=1,2 do E.home() pose(5) assert((estate.sent.home or 0)==sent,"home sent during active job") assert(L.job==job and L.nav==route and L.jobPrevious==prior and not player:GetAttribute("InParking"),"home action replaced paid route or forced garage") end
+    assert(pr.cash==initialCash,"blocked home altered wallet")
+    L.cancelJob() task.wait(.3) assert(not L.job and L.nav==prior and L.manual and pr.cash==initialCash,"explicit cancel did not restore old route or changed wallet")
+    -- First home press must now be an ordinary route, not an earlier queued double-tap.
+    E.home() task.wait(.2) assert((estate.sent.home or 0)==sent and L.nav and L.nav.kind=="home","cancel left stale double-tap or normal home route failed")
+    E.home() local start=os.clock() repeat wait_(.2) until player:GetAttribute("InParking")=="studio" or os.clock()-start>8
+    assert((estate.sent.home or 0)==sent+1 and player:GetAttribute("InParking")=="studio","normal second home tap did not use real server garage")
+    pr.daily=oldDaily
+    report("HOMEJOB64 PASS","real accepted taxi, two home presses no remote/route change, free cancel restores prior, ordinary first route/second actual garage")
   end)
   guard("taxijobs",function()
     local pr=H.profile[me] assert(pr and G.life,"profile/life missing")
@@ -2932,6 +2965,367 @@ do
     settle(a) settle(b)
     flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode,G.skew=oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot,oldSkew
     report("EMERGENCY64 PASS actual 40/50/60 stopped queues, exact collision SAT, bounded decel/position, ordinary steady/adjacent/opposite unchanged")
+  end)
+
+  guard("ringseam64",function()
+    -- Closed authored path: exact endpoint normal must be shared; all interior
+    -- directions and all other roads keep the original centered/one-sided rule.
+    local ring=R.roads[3] local len=ring.len
+    assert(math.abs(len-24583.804559)<.01,"authored ring length changed")
+    local samples=0
+    for kind,r in pairs(R.roads) do
+      for i,p in ipairs(r.nodes) do
+        local n=#r.nodes local a,b=r.nodes[math.max(1,i-1)],r.nodes[math.min(n,i+1)]
+        if kind==3 and (i==1 or i==n) then a,b=r.nodes[n-1],r.nodes[2] end
+        local d=math.sqrt((b.x-a.x)^2+(b.z-a.z)^2)
+        assert(math.abs(p.fx-(b.x-a.x)/d)<1e-8 and math.abs(p.fz-(b.z-a.z)/d)<1e-8,"source tangent parity changed away from periodic endpoint")
+        if i<n then local e=r.segs[i]
+          assert(e.a==p and e.b==r.nodes[i+1] and math.abs(e.s-p.s)<1e-6 and math.abs(e.len-(e.b.s-e.a.s))<1e-6,"source center/length altered")
+        end
+        samples+=1
+      end
+    end
+    local maxJoin,maxYaw=0,0
+    for _,offset in ipairs({-19,-8,0,8,19}) do
+      local x1,y1,z1,w1=R.sample(ring,0,offset)
+      local x2,y2,z2,w2=R.sample(ring,len,offset)
+      local dist=math.sqrt((x1-x2)^2+(z1-z2)^2+(y1-y2)^2)
+      local yaw=math.abs((w1-w2+math.pi)%(2*math.pi)-math.pi)
+      maxJoin=math.max(maxJoin,dist) maxYaw=math.max(maxYaw,yaw)
+      assert(dist<1e-6 and yaw<1e-6,"closed center/outer-lane normal mismatch")
+    end
+    local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
+    local e=graph.edges[24] assert(e.road.closed and e.s0<len and e.s0+e.len>len,"actual historical seam edge changed")
+    local a,b=flow.cars[1],flow.cars[2] assert(a and b and a~=b and a.kind~=9 and b.kind~=9,"actual traffic actors missing")
+    local maxRatio,maxYawStep,seen=0,0,0
+    local body,other local sat=0
+    for _,sign in ipairs({1,-1}) do for _,lane in ipairs({8,19}) do for _,speed in ipairs({30,46,70}) do
+      local d=speed/30 local oldS=len-sign*d*.76
+      local u=sign>0 and oldS-e.s0 or e.s0+e.len-oldS
+      drop(a,e,sign,u) a.lanes={8,19} a.lane=lane a.desired=lane a.on=true a.way=0 a.velocity=speed a.goal=speed a.curve=nil position(a)
+      if not body then assert(show(a,true) and a.obj and a.obj.Parent,"actual traffic body unavailable") body=a.obj end
+      assert(a.obj==body and body.Parent,"actual same attached body lost")
+      local opp=-sign local oppS=len+sign*d*.76
+      local bu=opp>0 and oppS-e.s0 or e.s0+e.len-oppS
+      drop(b,e,opp,bu) b.lanes={8,19} b.lane=lane b.desired=lane b.on=true b.way=0 b.velocity=speed b.goal=speed b.curve=nil position(b)
+      if not other then assert(show(b,true) and b.obj and b.obj.Parent,"actual opposing body unavailable") other=b.obj end
+      assert(b.obj==other and other.Parent and not D.meet(a,b),"initial opposing physical envelopes overlap")
+      local x,z,w=a.x,a.z,a.yaw local bx,bz,bw=b.x,b.z,b.yaw
+      advance(a,d) position(a) advance(b,d) position(b)
+      local ds=math.sqrt((a.x-x)^2+(a.z-z)^2) local bs=math.sqrt((b.x-bx)^2+(b.z-bz)^2)
+      local dy=math.abs((a.yaw-w+math.pi)%(2*math.pi)-math.pi)
+      local by=math.abs((b.yaw-bw+math.pi)%(2*math.pi)-math.pi)
+      local thr=math.max(2.2,d*2.2)
+      assert(a.obj==body and b.obj==other and a.e==e and b.e==e and not a.curve and not b.curve and (a.s-len)*sign>0 and (b.s-len)*opp>0,"actual seam did not cross on same authored edge/body")
+      assert(ds>0.6*d and bs>0.6*d and ds<1.4*d and bs<1.4*d and ds<thr and bs<thr and dy<.04 and by<.04,"seam displacement or heading not continuous")
+      if D.meet(a,b) then sat+=1 end assert(sat==0,"opposing traffic envelope touched at seam")
+      maxRatio=math.max(maxRatio,ds/d,bs/d) maxYawStep=math.max(maxYawStep,dy,by) seen+=2
+      report("RINGSEAM64 step",sign,lane,speed,"actual",ds,bs,"limit",thr,"yaw",dy,by,"same bodies",a.obj==body,b.obj==other)
+    end end end
+    detach(a) settle(a) detach(b) settle(b)
+    report("RINGSEAM64 PASS","exact source nodes",samples,"five endpoint offsets max position/yaw",maxJoin,maxYaw,"actual opposite attached body steps",seen,"SAT",sat,"max step ratio/yaw",maxRatio,maxYawStep)
+  end)
+
+  guard("tailcurve64",function()
+    -- Same measured Central Park S last-six-studs trap, actual road graph, existing logical cars.
+    -- The prior native baseline held 60s with no first movement; this is a bounded safe continuation.
+    local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
+    local oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot=flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode
+    local n=graph.nodes[21] assert(math.abs(n.x-R.origin+640)<1 and math.abs(n.z)<1,"actual Central Park graph node changed")
+    local west,east,south for _,m in ipairs(n.arms) do if m.road.closed and m.out<0 then west=m elseif m.road.closed then east=m else south=m end end assert(west and east and south)
+    local a,b for _,q in ipairs(oldCars) do if q.id==18 then a=q elseif q.id==179 then b=q end end
+    assert(a and b and a.extra==0,"actual recorded standard logical car IDs absent")
+    local playerPose={x=R.origin-600,y=0,z=20,yaw=math.pi/2,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
+    local oldAuto,oldSend,oldEnabled,oldClosed,oldProtect,oldFillAt,oldReach=G.automatic,flow.send,flow.enabled,flow.closed,flow.protect,flow.fillAt,flow.reach
+    G.automatic=false flow.send=flow.time+10000 flow.enabled=true flow.closed=false flow.protect=0 flow.fillAt=flow.time+10000
+    -- Prime the actual private quality generation before showing real bodies. Test-mode
+    -- updates detach wrecks and clear wreck state; the blocked fixture must remain live.
+    flow.test=true flow.preview=false flow.footMode=false G.people={} flow.things={} flow.sirens={}
+    flow:update(v,1/30,false,D,index,palette[paint]) flow.test=false flow.reach=1 flow.short=nil
+    local function stage(occupied)
+      for _,q in ipairs(graph.nodes) do table.clear(q.inside) end flow.cars=occupied and {a,b} or {a} flow.planAt=0
+      drop(a,south.e,-south.out,south.e.len-36) a.from,a.to,a.node,a.way,a.on=south,east,n,1,false a.lanes={4.6,13} a.lane=4.6 a.desired=4.6 a.velocity=0 a.goal=0 a.blink=0 a.stuck=0 a.wreck=nil a.free=nil a.cool=0
+      local c=path(a) local ux,uz=R.origin-624,20 local best,bestu=1e9,0
+      for i=1,c.n-1 do local dx,dz=c.x[i+1]-c.x[i],c.z[i+1]-c.z[i] local u=math.clamp(((ux-c.x[i])*dx+(uz-c.z[i])*dz)/math.max(.0001,dx*dx+dz*dz),0,1) local x,z=c.x[i]+dx*u,c.z[i]+dz*u local d=(x-ux)^2+(z-uz)^2 if d<best then best,bestu=d,c.s[i]+(c.s[i+1]-c.s[i])*u end end
+      a.curve=c a.u=bestu a.pass=nil position(a)
+      assert(math.sqrt(best)<.5 and c.len-a.u<7 and c.len-a.u>5 and c.lane==19,"actual historical trap geometry changed")
+      assert(show(a,true) and a.obj and a.obj.Parent,"actual turning body unavailable")
+      if occupied then
+        drop(b,east.e,east.out,35) b.lanes={8,19} b.lane=8 b.desired=8 b.velocity=0 b.goal=0 b.cool=0 b.wreck=true b.wreckUntil=flow.time+1000 b.nextShift=flow.time+1000 b.blink=0 position(b)
+        assert(math.abs(b.x-R.origin+605)<1 and math.abs(b.z-8)<1,"actual alternate lane blocker unavailable")
+        assert(show(b,true) and b.obj and b.obj.Parent and b.wreck,"actual stationary wreck body unavailable")
+      end
+      flow.short=nil flow.reach=1
+      return c,bestu
+    end
+    local c,u=stage(true) local beforeX,beforeZ=a.x,a.z local bx,bz,blockBody,turnBody=b.x,b.z,b.obj,a.obj
+    assert(not D.meet(playerPose,a) and not D.meet(b,a),"actual initial fixture already intersects")
+    for i=1,240 do
+      flow:update(playerPose,1/30,false,D,index,palette[paint])
+      local bp,pp=D.meet(b,a)~=nil,D.meet(playerPose,a)~=nil
+      if i<=2 or i%60==0 or a.curve~=c or bp or pp then report("TAILCURVE64 blocked trace",i,"b attached/wreck",b.obj==blockBody,b.wreck,"b speed",b.velocity,"b movement",math.sqrt((b.x-bx)^2+(b.z-bz)^2),"a same curve",a.curve==c,"a moved",math.sqrt((a.x-beforeX)^2+(a.z-beforeZ)^2),"SAT",bp,pp) end
+      assert(b.obj==blockBody and b.obj.Parent and b.wreck and math.abs(b.velocity)<.001 and math.sqrt((b.x-bx)^2+(b.z-bz)^2)<.01,"fixture actual blocker did not remain stationary/rendered")
+      assert(a.obj==turnBody and a.curve==c and not c.moved and not pp and not bp,"occupied legal alternative was taken or overlapped")
+      assert(math.abs(playerPose.x-R.origin+600)<.001 and math.abs(playerPose.z-20)<.001,"stationary player pose was pushed")
+      if i%60==0 then task.wait() end
+    end
+    assert(math.sqrt((a.x-beforeX)^2+(a.z-beforeZ)^2)<.1,"blocked car forced movement while both lanes occupied")
+    report("TAILCURVE64 blocked alternate","eight seconds",a.u,"remaining",c.len-a.u,"same source path",a.curve==c,"same actual wreck body",b.obj==blockBody,"no actual collision")
+    detach(b) settle(b)
+    -- A stale reservation cannot be repurposed as this junction's new right of way.
+    c,u=stage(false) local stale={n=graph.nodes[1],e=a.e,sign=a.sign,lane=a.lane,c=c,out=c.out}
+    a.pass=stale a.stuck=3 plan(flow,playerPose,D)
+    assert(a.curve==c and a.pass==stale and not n.inside[a],"stale reservation mutated into new right of way") settle(a)
+    -- Real long logical vehicle: do not certify its arbitrary-yaw gap using a standard-car collider.
+    local longCar for _,q in ipairs(oldCars) do if q~=a and q~=b and (q.extra or 0)>0 then longCar=q break end end assert(longCar,"real long traffic fixture unavailable")
+    c,u=stage(false) flow.cars={a,longCar}
+    drop(longCar,east.e,east.out,60) longCar.lanes={8,19} longCar.lane=8 longCar.desired=8 longCar.velocity=0 longCar.goal=0 position(longCar)
+    a.stuck=3 plan(flow,playerPose,D) assert(a.curve==c and not c.moved,"nearby long vehicle gap was certified with standard dimensions") settle(longCar)
+    report("TAILCURVE64 conservative stale reserve and long vehicle denied",longCar.id,longCar.extra)
+    c,u=stage(false) local movedAt,exitAt,firstMove=nil,nil,nil local maxStep,maxYaw,hitCount=0,0,0 local continuation local maxUpdate,selectUpdate=0,0
+    for i=1,450 do
+      local ox,oz,ow,ov=a.x,a.z,a.yaw,a.velocity
+      local started=os.clock() flow:update(playerPose,1/30,false,D,index,palette[paint]) local ms=(os.clock()-started)*1000 maxUpdate=math.max(maxUpdate,ms)
+      local step=math.sqrt((a.x-ox)^2+(a.z-oz)^2) maxStep=math.max(maxStep,step)
+      local w=math.abs((a.yaw-ow+math.pi)%(2*math.pi)-math.pi) maxYaw=math.max(maxYaw,w)
+      assert(step<=math.max(ov,a.velocity)/30+.12,"actual continuation teleported position")
+      assert(w<.18,"actual continuation jumped yaw")
+      if D.meet(playerPose,a) then hitCount+=1 end assert(hitCount==0,"actual parked player collided with continuation")
+      assert(a.obj==turnBody and a.obj.Parent,"actual turning body replaced or detached")
+      assert(math.abs(playerPose.x-R.origin+600)<.001 and math.abs(playerPose.z-20)<.001,"stationary player pose was pushed")
+      if a.velocity>.5 then firstMove=firstMove or i/30 end
+      if a.curve and a.curve~=c then
+        if not movedAt then
+          movedAt=i/30 continuation=a.curve selectUpdate=ms
+          assert(continuation.moved and continuation.lane==8 and math.abs(continuation.out-c.out-12)<.001 and a.pass and a.pass.c==continuation and n.inside[a],"actual lane continuation or right-of-way invalid")
+          assert(step<.06 and w<.04,"assignment changed the exact current pose")
+          report("TAILCURVE64 selected",movedAt,"old length",c.len,"new length",continuation.len,"out",c.out,continuation.out,"same progress",u,a.u,"step",step,"yaw step",w)
+          -- Current body remains clear, but the old straight tangent still says stop.
+          -- A moving original player must retain that ordinary limiter, and a new
+          -- stationary player directly on the selected trajectory must actually stop it.
+          assert(a.goal>.5,"certified stationary clear turn still has zero goal")
+          local playerX,playerZ,playerYaw=playerPose.x,playerPose.z,playerPose.yaw
+          playerPose.speed=1 plan(flow,playerPose,D) assert(a.goal<.1,"moving player incorrectly waived straight limiter") playerPose.speed=0
+          local current={x=a.x,z=a.z,y=0,yaw=a.yaw,extra=.5} local changed=false
+          for j=2,#continuation.x do
+            if continuation.s[j]>continuation.len+9 then break end
+            if continuation.s[j]-a.u>=16 then
+              local pose={x=continuation.x[j],z=continuation.z[j],y=0,yaw=continuation.yaw[j]}
+              if not D.meet(pose,current) then
+                local firstHit=nil
+                for k=2,#continuation.x do if continuation.s[k]>=a.u and continuation.s[k]<=continuation.len+9 and D.meet(pose,{x=continuation.x[k],z=continuation.z[k],y=0,yaw=continuation.yaw[k],extra=.5}) then firstHit=continuation.s[k]-a.u break end end
+                if firstHit and firstHit<5 then
+                  playerPose.x,playerPose.z,playerPose.yaw=pose.x,pose.z,pose.yaw plan(flow,playerPose,D)
+                  assert(a.goal<.1,"new actual future-path blocker did not stop the continuation")
+                  report("TAILCURVE64 live blocker",pose.x-R.origin,pose.z,"future hit",firstHit,"goal",a.goal) changed=true break
+                end
+              end
+            end
+          end
+          assert(changed,"actual future path revalidation fixture unavailable")
+          playerPose.x,playerPose.z,playerPose.yaw=playerX,playerZ,playerYaw plan(flow,playerPose,D)
+          assert(a.goal>.5,"restored safe stationary player still held certified continuation") flow.planAt=0
+          report("TAILCURVE64 stationary trajectory rechecked, moving/new blocker stopped, clear resumed",a.goal)
+        end
+      end
+      if not a.curve then exitAt=i/30 break end
+      if i%60==0 then task.wait() end
+    end
+    assert(movedAt and firstMove and exitAt and exitAt<12 and a.e==east.e and a.sign==east.out and math.abs(a.lane-8)<.001,"actual parked-player trap still held or exited wrong authored lane")
+    report("TAILCURVE64 safe clear","first movement",firstMove,"exit time",exitAt,"max step",maxStep,"max yaw rad/step",maxYaw,"actual collision SAT frames",hitCount,"lane",a.lane,"edge",a.e.id,"inclusive selection update ms",selectUpdate,"max update ms",maxUpdate)
+    -- Continue beyond the exit until the actual car has passed the parked player,
+    -- not merely until its curve object disappears.
+    local passed=false
+    for i=1,120 do
+      local ox,oz,ov=a.x,a.z,a.velocity flow:update(playerPose,1/30,false,D,index,palette[paint])
+      assert(a.obj==turnBody and a.obj.Parent and not D.meet(playerPose,a),"actual post-curve lane pass collided or lost body")
+      assert(math.abs(playerPose.x-R.origin+600)<.001 and math.abs(playerPose.z-20)<.001,"stationary player pushed after curve exit")
+      assert(math.sqrt((a.x-ox)^2+(a.z-oz)^2)<=math.max(ov,a.velocity)/30+.12,"post-curve lane pass teleported")
+      if a.x>R.origin-584 then passed=true report("TAILCURVE64 actual parked player passed",i/30,a.x-R.origin,a.z,"lane",a.lane) break end
+      if i%30==0 then task.wait() end
+    end
+    assert(passed,"actual cleared turn did not drive past the parked player")
+    -- Real authored adjacent roads contain moving/reversing occupants that cross strictly
+    -- between the old .6s point samples. Verify actual swept SAT sees them and refuses.
+    local mover for _,q in ipairs(oldCars) do if q~=a and q~=b and q.extra==0 then mover=q break end end assert(mover,"actual standard moving logical actor unavailable")
+    local first=1 while continuation.s[first]<u-.00001 do first+=1 end
+    for _,q in ipairs({{west,-west.out,43,70,"forward"},{east,east.out,37,-70,"reverse"}}) do
+      c,u=stage(false) flow.cars={a,mover}
+      local arm,sign,dist,speed=q[1],q[2],q[3],q[4] drop(mover,arm.e,sign,sign==arm.out and dist or arm.e.len-dist)
+      mover.lanes={8,19} mover.lane=19 mover.desired=19 mover.velocity=speed mover.goal=speed mover.cool=0 mover.wreck=nil position(mover)
+      assert(show(mover,true) and mover.obj and mover.obj.Parent,"actual moving body unavailable")
+      local point,swept=false,false local dx,dz=math.sin(mover.yaw)*speed*.6,-math.cos(mover.yaw)*speed*.6
+      for i=first,#continuation.x do
+        if continuation.s[i]>continuation.len+9 then break end
+        local probe={x=continuation.x[i],z=continuation.z[i],y=0,yaw=continuation.yaw[i],extra=.5}
+        local pose={x=mover.x,z=mover.z,y=0,yaw=mover.yaw}
+        if D.meet(pose,probe) then point=true end
+        for _=1,4 do pose.x+=dx pose.z+=dz if D.meet(pose,probe) then point=true end if D.meet(pose,probe,-dx,-dz) then swept=true end end
+      end
+      assert(not point and swept,"actual between-point crossing fixture no longer represents sampled collision")
+      a.stuck=3 plan(flow,playerPose,D)
+      assert(a.curve==c and not c.moved,"actual swept moving blocker accepted")
+      report("TAILCURVE64 swept moving denial",q[5],"actual edge",arm.e.id,"id",mover.id,"position",mover.x-R.origin,mover.z,"speed",speed,"point",point,"swept",swept)
+      detach(mover) settle(mover)
+    end
+    detach(a) settle(a) flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode=oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot
+    G.automatic,flow.send,flow.enabled,flow.closed,flow.protect,flow.fillAt,flow.reach=oldAuto,oldSend,oldEnabled,oldClosed,oldProtect,oldFillAt,oldReach
+    report("TAILCURVE64 PASS actual last-six-stud turn, stationary rendered occupied alternative waits, safe source continuation, forward/reverse swept denial, no teleport/contact, right-of-way maintained")
+  end)
+
+  guard("roundoncoming64",function()
+    -- Actual measured e57 IDs95/79, already intruding negative round and normal
+    -- opposite traffic. Safe initial longitudinal48, actual parked road observer.
+    local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
+    local e=graph.edges[57] assert(not e.road.closed and math.abs(e.len-870.084317)<.01 and e.a.id==9 and e.b.id==47,"actual 3 Ave source edge changed")
+    local oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect=flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect
+    local a,b for _,q in ipairs(oldCars) do if q.id==95 then a=q elseif q.id==79 then b=q end end
+    assert(a and b,"actual recorded logical actor IDs missing")
+    local oldAuto,oldSend,oldFillAt=G.automatic,flow.send,flow.fillAt
+    G.automatic=false G.quality=4 flow.quality=4 G.range=3 flow.reach=1 flow.short=nil flow.enabled=true flow.test=true flow.preview=false flow.footMode=false flow.closed=false flow.protect=0 flow.fillAt=flow.time+10000 flow.send=flow.time+10000
+    flow:update(v,1/30,false,D,index,palette[paint]) flow.test=false G.people={} flow.things={} flow.sirens={}
+    local observer={x=R.origin+1835.4,z=4060,y=0,yaw=math.pi,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
+    local last={} G._routeDiagRadius=500 G._routePlanDiag=function(q,d) last[q.id]=d end
+    local function stage(q,sign,z,lane,desired,speed,round)
+      local u=z-e.a.z drop(q,e,sign,sign>0 and u or e.len-u)
+      q.lanes={4.6,13} q.lane=lane q.desired=desired q.way=0 q.on=true q.blink=0 q.nextShift=flow.time+1000 q.velocity=speed q.goal=speed q.cool=0 q.wreck=nil q.free=nil q.round=round and flow.time+round or nil q.roundHold=nil position(q)
+      assert(show(q,true) and q.obj and q.obj.Parent,"actual Q4 traffic body unavailable") return q.obj
+    end
+    local function reset(cars)
+      detach(a) detach(b) settle(a) settle(b) for _,n in ipairs(graph.nodes) do table.clear(n.inside) end
+      flow.cars=cars flow.short=nil flow.reach=1 flow.planAt=0 table.clear(last)
+    end
+    local function verify(label,player,ab,bb,N)
+      assert(not D.meet(a,b) and not D.meet(b,a),"actual initial safe fixture already overlaps")
+      local minGap,minNormal,maxBrake,holds,emergency,passed=1e9,1e9,0,0,0,false local px,pz=player.x,player.z
+      for i=1,N do
+        local va,vb,x,z,bx,bz=a.velocity,b.velocity,a.x,a.z,b.x,b.z
+        flow:update(player,1/30,false,D,index,palette[paint])
+        assert(a.obj==ab and b.obj==bb and ab.Parent and bb.Parent,"actual bodies detached during reconstruction")
+        local f=(a.x-b.x)*math.sin(b.yaw)-(a.z-b.z)*math.cos(b.yaw) local r=(a.x-b.x)*math.cos(b.yaw)+(a.z-b.z)*math.sin(b.yaw)
+        local sat=D.meet(a,b)~=nil or D.meet(b,a)~=nil local touch=(math.abs(f)<13.2 and math.abs(r)<5.8 and math.abs(math.cos(a.yaw-b.yaw))>.9) or (a.x-b.x)^2+(a.z-b.z)^2<6.6^2
+        assert(not sat and not touch,"actual oncoming/round physical contact: "..label)
+        assert(not D.meet(player,a) and not D.meet(player,b) and math.abs(player.x-px)<.001 and math.abs(player.z-pz)<.001,"stationary player contacted or displaced")
+        if math.abs(r)<6.8 then minGap=math.min(minGap,math.abs(f)) end minNormal=math.min(minNormal,a.velocity)
+        local brake=math.max((va-a.velocity)*30,(vb-b.velocity)*30) maxBrake=math.max(maxBrake,brake)
+        assert(brake<66.01,"oncoming correction exceeded existing physical brake")
+        assert(math.sqrt((a.x-x)^2+(a.z-z)^2)<=math.max(va,a.velocity)/30+.3 and math.sqrt((b.x-bx)^2+(b.z-bz)^2)<=math.max(vb,b.velocity)/30+.3,"actual oncoming correction teleported bodies")
+        if b.roundHold then holds+=1 end if a.emergencyBrake or b.emergencyBrake then emergency+=1 end
+        if a.z<b.z-16 and math.abs(a.x-b.x)>6.8 then passed=true end
+        if i<=2 or i%15==0 then report("ROUNDONCOMING64 trace",label,i/30,"f/r",f,r,"v/goal",a.velocity,a.goal,b.velocity,b.goal,"lanes",a.lane,a.desired,b.lane,b.desired,"round/hold",b.round~=nil,b.roundHold,"brake",a.emergencyBrake,b.emergencyBrake) end
+        if i%30==0 then task.wait() end
+      end
+      report("ROUNDONCOMING64 safe",label,"min gap while sharing corridor",minGap,"min normal speed",minNormal,"max brake",maxBrake,"round hold frames",holds,"emergency frames",emergency,"passed",passed,"final lane",b.lane,"round",b.round~=nil)
+      return minNormal,emergency,passed
+    end
+    reset({a,b})
+    local ab=stage(a,-1,4090,4.6,4.6,39,nil) local bb=stage(b,1,4042,-1.6,-5.6,0,3)
+    report("ROUNDONCOMING64 initial","actual IDs",a.id,b.id,"edge",e.id,"extras",a.extra,b.extra,"lanes",a.lane,b.lane,b.desired,"gap",a.z-b.z)
+    local slow,emergency=verify("actual parked-player intrusion",observer,ab,bb,120)
+    assert(slow<15 and emergency>0,"actual oncoming vehicle did not brake for intruding round")
+    -- Normal opposite lanes and an intended but not-yet-intruding negative detour
+    -- must not slow normal traffic merely because someone is travelling opposite.
+    for _,intent in ipairs({false,true}) do
+      reset({a,b}) stage(a,-1,4090,4.6,4.6,39,nil) stage(b,1,4042,4.6,intent and -5.6 or 4.6,0,intent and 3 or nil)
+      plan(flow,observer,D) assert(a.goal>30 and not a.emergencyBrake,"ordinary separated opposite lanes were slowed")
+      report("ROUNDONCOMING64 separated control",intent and "intent only" or "ordinary",a.goal,a.emergencyBrake)
+    end
+    -- Once a negative maneuver expires, its actual body still has to return out of
+    -- the opposing lane. Existing slow round lateral motion/corridor hold stay alive
+    -- until that real lane is reached. Here there is no parked obstruction in the way.
+    reset({a,b}) ab=stage(a,-1,4095,4.6,4.6,39,nil) bb=stage(b,1,4042,-1.6,-5.6,0,1)
+    local clear={x=R.origin+1780,z=4000,y=0,yaw=0,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
+    b.round=flow.time-.1 plan(flow,clear,D)
+    assert(b.round and b.desired>=4.6 and b.lane<0,"expired actual negative detour lost recovery round or failed to choose ordinary lane")
+    report("ROUNDONCOMING64 recovery starts",b.lane,b.desired,b.round~=nil,"normal goal",a.goal)
+    flow.planAt=0 local _,_,passed=verify("actual clear recovery",clear,ab,bb,240)
+    assert(b.lane>=4.5 and not b.round and passed,"actual negative lane recovery failed to clear opposing lane and let normal traffic pass")
+    G._routePlanDiag=nil G._routeDiagRadius=nil
+    detach(a) detach(b) settle(a) settle(b)
+    flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect=oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect flow.quality=oldQ G.automatic,flow.send,flow.fillAt=oldAuto,oldSend,oldFillAt
+    report("ROUNDONCOMING64 PASS actual oncoming/active round safe brake, ordinary opposite untouched, safe negative round recovery and pass")
+  end)
+
+  guard("roundmerge64",function()
+    -- Two actual measured Q1 edge41 adjacent detour relations, same IDs and source lanes.
+    -- Old native same-direction fixture reproduced 26 physical SAT/14 strict touch frames,
+    -- lane7.9067. A second strict route showed a negative opposing detour 133/144.
+    local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
+    local e=graph.edges[41] assert(not e.road.closed and math.abs(e.len-770)<.01 and e.a.id==34 and e.b.id==12,"actual 5 Ave source edge changed")
+    local oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect=flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect
+    local a,b,c for _,q in ipairs(oldCars) do if q.id==133 then a=q elseif q.id==207 then b=q elseif q.id==144 then c=q end end
+    assert(a and b and c,"actual recorded logical actor IDs missing")
+    local oldAuto,oldSend,oldFillAt=G.automatic,flow.send,flow.fillAt
+    G.automatic=false G.quality=1 flow.quality=1 G.range=3 flow.reach=1 flow.short=nil flow.enabled=true flow.test=true flow.preview=false flow.footMode=false flow.closed=false flow.protect=0 flow.fillAt=flow.time+10000 flow.send=flow.time+10000
+    flow:update(v,1/30,false,D,index,palette[paint]) flow.test=false G.people={} flow.things={} flow.sirens={}
+    local observer={x=R.origin+174.6,z=3250,y=0,yaw=math.pi,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
+    local last={} G._routeDiagRadius=500 G._routePlanDiag=function(q,d) last[q.id]=d end
+    local function stage(q,sign,left,lane,desired,speed,round)
+      drop(q,e,sign,sign>0 and e.len-left or e.len-left)
+      -- drop's u is distance from entering graph end; explicit actual source side.
+      if sign>0 then q.s=e.s0+e.len-left else q.s=e.s0+left end
+      q.lanes={4.6,13} q.lane=lane q.desired=desired q.way=0 q.on=true q.blink=0 q.nextShift=flow.time+1000 q.velocity=speed q.goal=speed q.cool=0 q.wreck=nil q.free=nil q.round=round and flow.time+3 or nil q.roundHold=nil position(q)
+      assert(show(q,true) and q.obj and q.obj.Parent,"actual Q1 traffic body unavailable")
+      return q.obj
+    end
+    local function reset(cars)
+      for _,q in ipairs({a,b,c}) do detach(q) settle(q) end
+      for _,n in ipairs(graph.nodes) do table.clear(n.inside) end flow.cars=cars flow.short=nil flow.reach=1 flow.planAt=0 table.clear(last)
+    end
+    local function run(label,detour,other,body,otherBody,N)
+      assert(not D.meet(detour,other) and not D.meet(other,detour),"actual pre-contact bodies already overlap")
+      local satHits,touches,holds,resumes,maxSide,minLat=0,0,0,0,0,1e9
+      for i=1,N do
+        local oldLane=detour.lane flow:update(observer,1/30,false,D,index,palette[paint])
+        assert(detour.obj==body and other.obj==otherBody and body.Parent and otherBody.Parent,"actual bodies detached during reconstruction")
+        local f=(detour.x-other.x)*math.sin(other.yaw)-(detour.z-other.z)*math.cos(other.yaw) local r=(detour.x-other.x)*math.cos(other.yaw)+(detour.z-other.z)*math.sin(other.yaw)
+        local sat=D.meet(detour,other)~=nil or D.meet(other,detour)~=nil local touch=(math.abs(f)<13.2 and math.abs(r)<5.8 and math.abs(math.cos(detour.yaw-other.yaw))>.9) or (detour.x-other.x)^2+(detour.z-other.z)^2<6.6^2
+        if sat then satHits+=1 end if touch then touches+=1 end
+        assert(not sat and not touch,"actual detour lane-change body contact: "..label)
+        local side=math.abs(detour.lane-oldLane) maxSide=math.max(maxSide,side) minLat=math.min(minLat,math.abs(r))
+        if detour.round and detour.roundHold then holds+=1 assert(side<.00001,"detour moved laterally while adjacent corridor held") elseif detour.round and side>.01 then resumes+=1 end
+        if i<=2 or i%15==0 then report("ROUNDMERGE64 trace",label,i/30,"f/r",f,r,"v/goal",detour.velocity,detour.goal,other.velocity,other.goal,"lanes",detour.lane,detour.desired,other.lane,other.desired,"round/hold",detour.round~=nil,detour.roundHold,"SAT/touch",sat,touch) end
+        if i%15==0 then task.wait() end
+      end
+      assert(holds>0,"actual occupied desired corridor never held")
+      report("ROUNDMERGE64 safe",label,"actual SAT",satHits,"strict touch",touches,"hold frames",holds,"resume frames",resumes,"min lateral",minLat,"max side step",maxSide)
+    end
+    reset({a,b})
+    local ab=stage(a,-1,764,4.6,13,4,true) local bb=stage(b,-1,769,13,13,2,false)
+    report("ROUNDMERGE64 initial same direction",a.id,b.id,e.id,"extras",a.extra,b.extra,"lanes",a.lane,a.desired,b.lane)
+    run("same direction 133/207",a,b,ab,bb,90)
+    reset({a,c})
+    -- Opposing 133/144: initially separate legitimate lanes, actual round seeks
+    -- negative -13 through the occupied opposing lane, closing speed 34+22.
+    ab=stage(a,1,210,4.6,4.6,34,false) local cb=stage(c,-1,585,4.6,-13,22,true)
+    report("ROUNDMERGE64 initial opposing",a.id,c.id,e.id,"extras",a.extra,c.extra,"lanes",a.lane,c.lane,c.desired,"pos",a.x-R.origin,a.z,c.x-R.origin,c.z)
+    run("opposing negative 144/133",c,a,cb,ab,75)
+    -- An empty target corridor must resume normally, not freeze all round maneuvers.
+    reset({a}) ab=stage(a,-1,540,4.6,13,4,true) local before=a.lane
+    for i=1,20 do flow:update(observer,1/30,false,D,index,palette[paint]) assert(a.obj==ab and not a.roundHold,"empty actual desired lane falsely held") end
+    assert(a.lane>before+.5,"empty detour did not progress laterally")
+    report("ROUNDMERGE64 clear lane",before,a.lane,"same actual body",a.obj==ab)
+    -- Slightly off-center real parked player in the CURRENT lane is the obstruction
+    -- the old slow pull-out was designed to leave, not occupation of the next lane.
+    reset({a}) ab=stage(a,-1,500,4.6,13,0,true) before=a.lane
+    local parked={x=a.x+.4,z=a.z-22,y=0,yaw=a.yaw,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
+    local px,pz=parked.x,parked.z assert(not D.meet(parked,a),"actual initial offcenter player overlaps")
+    for i=1,60 do
+      flow:update(parked,1/30,false,D,index,palette[paint])
+      assert(a.obj==ab and not a.roundHold and not D.meet(parked,a),"clear target held by own current-lane obstruction or actual collision")
+      assert(math.abs(parked.x-px)<.001 and math.abs(parked.z-pz)<.001,"stationary offcenter player was displaced")
+      if i%15==0 then task.wait() end
+    end
+    assert(a.lane>before+2,"offcenter current-lane obstruction prevented safe lateral departure")
+    report("ROUNDMERGE64 offcenter current blocker",before,a.lane,"actual player unchanged/SAT0")
+    -- Ordinary already-signalled traffic lane motion is not treated as a round.
+    reset({a,b}) stage(a,-1,764,4.6,13,4,false) stage(b,-1,769,13,13,2,false)
+    plan(flow,observer,D) assert(not a.roundHold and not b.roundHold,"ordinary lane change treated as active obstruction detour")
+    report("ROUNDMERGE64 ordinary lane control",a.roundHold,b.roundHold)
+    G._routePlanDiag=nil G._routeDiagRadius=nil
+    for _,q in ipairs({a,b,c}) do detach(q) settle(q) end
+    flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect=oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect flow.quality=oldQ G.automatic,flow.send,flow.fillAt=oldAuto,oldSend,oldFillAt
+    report("ROUNDMERGE64 PASS actual same-direction and opposing negative round collision avoidance, clear target and offcenter obstruction progress, ordinary lane unchanged")
   end)
 
   guard("farfollowdiag64",function()
@@ -4119,6 +4513,224 @@ do
     vis.tick(near,1) for _,g in ipairs(actual) do expect(parts(g),false,0) end
     local cam=CAM() if cam then vis.tick(cam.CFrame.Position,G.quality) end
     report("boutiquelod", "four quality levels, hysteresis, own/macro visible, late/removed/respawn, preserved meshes",#remoteParts,#displayParts,"actual showroom hidden/restored",n)
+  end)
+  guard("showcase64",function()
+    VIEW=Vector2.new(844,390) wait_(1)
+    local E,K,S=G.estate,G.career,H.estate and H.estate.showcase
+    local deadline=os.clock()+15
+    while (not E or not K or not G.works) and os.clock()<deadline do wait_(.2) E,K=G.estate,G.career end
+    assert(E and K and G.works and S and S._testRecord and S._testParking,"actual showcase source/client/probe missing: E="..tostring(E~=nil).." K="..tostring(K~=nil).." works="..tostring(G.works~=nil).." server="..tostring(S~=nil).." record hook="..tostring(S and S._testRecord~=nil).." parking hook="..tostring(S and S._testParking~=nil))
+    local pr=assert(H.profile[me]) local W=module("Works") local HM=REAL:GetService("HttpService")
+    local attrs={"InApartment","InParking","Studio","WorkshopCar","OnFoot","NoCar","Wanted","InStore","ShopVisit","GuestVisit","Getaway","NYDOwnDriving","CarHealth"}
+    local savedAttrs={} for _,k in ipairs(attrs) do savedAttrs[k]=me:GetAttribute(k) end
+    local savedCF,savedAnchor=me.Character:GetPivot(),me.Character.HumanoidRootPart.Anchored
+    local savedLimbo,savedFlow,savedProtect=G.limbo,flow.enabled,flow.protect
+    local oldCash,oldRev,oldDirty,oldLife=pr.cash,pr.rev,H.dirty[me],pr.life.car
+    local career=pr.life.career local oldFinds,oldBeen
+    if career then oldFinds,oldBeen=career.finds,career.been local all,been={},{} for _,w in ipairs(module("Career").places) do all[w[1]]=1 been[w[1]]=1 end career.finds,career.been=all,been end
+    local P=REAL:GetService("Players") local bag=Instance.new("Folder") bag.Name="ShowcaseStandIn" bag.Parent=workspace
+    local ch=P:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) ch.Parent=workspace
+    local fakeOver={UserId=7654323,Name="CarShowcase",DisplayName="Car Showcase",Character=ch,Parent=P,IsA=function(_,c) return c=="Player" or c=="Instance" end}
+    local host=proxy(bag,fakeOver) guestTestPlayers[#guestTestPlayers+1]=host guestTestOutbox[host]={}
+    local fp={cash=420000,owned={studio=true,kanzo=true,hai=true,braunhof=true},life={home="studio",marker="OLD_SAVE",mods={hai={on={finish=2,rims=4,hood=2,engine=2,upholstery=2,cal=2,low=2},own={["finish:2"]=true,["rims:4"]=true,["hood:2"]=true,["engine:2"]=true,["upholstery:2"]=true}},braunhof={on={finish=3},own={["finish:3"]=true}}}},gear={},ammo={},rev=0,daily=math.floor(os.time()/86400)}
+    H.profile[host]=fp
+    local pos=Vector3.new(R.origin-640+13,0,1300)
+    local hi,car for i,m in ipairs(Motors) do if m.id=="hai" then hi,car=i,m break end end
+    assert(hi and W.fits(car,"finish") and W.fits(car,"rims") and W.fits(car,"hood") and not W.fits(car,"cal"),"actual HAI visible fixture changed")
+    local function onStreet(p,at)
+      p:SetAttribute("OnFoot",true) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil) p:SetAttribute("InStore",false) p:SetAttribute("Wanted",0) p:SetAttribute("ShopVisit",0) p:SetAttribute("GuestVisit",false) p:SetAttribute("Getaway",nil) p:SetAttribute("NoCar",true)
+      p.Character:PivotTo(CFrame.new(at)) local r=p.Character.HumanoidRootPart r.Anchored=false r.AssemblyLinearVelocity=Vector3.zero
+    end
+    local function event(p,remote,...) for _,fn in ipairs(handlers[remote] or {}) do fn(p,...) end end
+    local function relay(p,i,at) at=at or pos event(p,"Drivers",at.X,at.Y,at.Z,math.pi,0,i,1,0) task.wait(.13) end
+    local function exactRelay(p,i,at)
+      at=at or pos
+      local _,_,before=S._testParking(p)
+      -- Existing Drivers rejects packets closer than .09s and publishes CarPos at .25s.
+      -- Pause heartbeat before this helper; verify the exact changed packet actually reached the server.
+      task.wait(.31) event(p,"Drivers",at.X,at.Y,at.Z,math.pi,0,i,1,0) task.wait(.15)
+      local _,accepted,stamp=S._testParking(p)
+      local actual=p:GetAttribute("CarPos")
+      assert(accepted==i and stamp and stamp>(before or -1) and actual and (actual-at).Magnitude<.01,
+        "negative relay fixture never accepted: index="..tostring(accepted).." expected="..i.." stamp="..tostring(stamp).." before="..tostring(before).." actual="..tostring(actual).." expected="..tostring(at))
+      report("SHOWCASE64 exact accepted relay",i,actual,"stamp advanced",stamp-(before or 0))
+    end
+    local relayRun,relayOn,relayIdx,relayPos=true,false,hi,pos
+    -- Same continuous accepted relay that a real parked client's regular flow sends.
+    -- Stand-in has no second LocalScript, so only this native test bridge supplies it.
+    task.spawn(function() local deadline=os.clock()+150 while relayRun and os.clock()<deadline do
+      if relayOn then event(host,"Drivers",relayPos.X,relayPos.Y,relayPos.Z,math.pi,0,relayIdx,1,0) end task.wait(.22)
+    end end)
+
+    local seq=1000
+    local function request(p,op,uid,delay)
+      seq+=1 event(p,"EstateNet","showcase",op,uid,seq) task.wait(delay or .68)
+      local out=guestTestOutbox[p] or {} for i=#out,1,-1 do local e=out[i] if e.remote=="EstateNet" and e[1]=="showcase" and e[2].seq==seq then return e[2].state end end
+      if p==me then return end
+      error("actual addressed showcase response absent: "..op)
+    end
+    local function count(p) local n=0 for _,e in ipairs(guestTestOutbox[p] or {}) do if e.remote=="EstateNet" and e[1]=="showcase" then n+=1 end end return n end
+    local function dispatch(p,id,i)
+      p:SetAttribute("InApartment",false) p:SetAttribute("InParking","studio") p:SetAttribute("Studio",false) p:SetAttribute("OnFoot",true) p:SetAttribute("NoCar",true)
+      event(p,"EstateNet","drive",id)
+      local stalePark,staleModel=S._testParking(p)
+      assert(not stalePark and not staleModel,"actual dispatch retained previous showcase relay model before new packet")
+      task.wait(.6)
+      assert(p:GetAttribute("NYDOwnDriving")==id and not p:GetAttribute("OnFoot"),"actual owned dispatch denied "..id)
+      if p==me then wait_(.5) place({x=pos.X,y=pos.Y,z=pos.Z,yaw=math.pi}) v.speed=0 end
+      relay(p,i) relay(p,i)
+      event(p,"Foot","exit") task.wait(.3) event(p,"Foot","landed") task.wait(.3)
+      local root=p.Character.HumanoidRootPart
+      assert(p:GetAttribute("OnFoot") and not root.Anchored and (root.Position-pos).Magnitude<=15,"actual safe public car exit failed: "..tostring(root.Position).." vs "..tostring(pos))
+      return root.Position
+    end
+    G.limbo=false flow.enabled=false flow.protect=flow.time+200 trial.active=false trial.bench=false
+    onStreet(me,pos+Vector3.new(0,4,70)) onStreet(host,pos+Vector3.new(0,4,10))
+    -- Untrusted attribute/model/coordinate alone does not establish a genuine parked car.
+    host:SetAttribute("NYDOwnDriving","hai") host:SetAttribute("NoCar",false) host:SetAttribute("CarHealth",100) relay(host,hi)
+    local denied=request(host,"start") assert(not denied.showing and not denied.ready,"unaccepted exit forged a showcase")
+    local ownerAt=dispatch(host,"hai",hi) relayOn=true
+    onStreet(me,pos+Vector3.new(6,4,11)) frames(6)
+    -- No opt-in yet. A forged inspect of a real nearby car discloses nothing.
+    E.showcaseClear() E.showcaseAsk("inspect",host.UserId) wait_(.8)
+    assert(not E.showcaseState.detail and #E.showcaseState.rows==0,"private car leaked before explicit consent")
+    local savedMods=HM:JSONEncode(fp.life.mods) local savedOwned=HM:JSONEncode(fp.owned) local beforeRev=fp.rev local beforeCash=fp.cash
+    local viewAt=me.Character.HumanoidRootPart.Position
+    local own=request(host,"start") local record=assert(S._testRecord(host),"actual owner opt-in missing")
+    assert(own.ready and own.showing and own.car==car.title.." "..car.series and record.expires-workspace:GetServerTimeNow()>116 and record.expires-workspace:GetServerTimeNow()<=120,"owner opt-in/duration/model invalid")
+    assert(not E.showcaseState.detail and #E.showcaseState.rows==0,"opt-in broadcast private information")
+    -- Show the actual current existing remote car (not a new showcase prop).
+    relay(host,hi) frames(8)
+    local remoteCar=flow.remote[host.UserId]
+    assert(remoteCar and remoteCar.kind==hi and remoteCar.obj and remoteCar.obj.Parent and remoteCar.worn==host:GetAttribute("Mods"),"actual existing remote body/fit not rendered")
+    assert(remoteCar.obj:GetAttribute("Kit")==car.asset.."_v3","existing car did not use actual source kit")
+    local hood,metal,bronze=false,false,false
+    for _,p in ipairs(remoteCar.obj:GetDescendants()) do if p:IsA("MeshPart") then
+      if p:GetAttribute("Panel")=="HD" and (p.MaterialVariant=="NYDTwill" or p.Color==Color3.fromRGB(27,29,32)) then hood=true end
+      if p:GetAttribute("Panel")~="HD" and math.abs(p.Reflectance-.3)<.001 then metal=true end
+      if p.Name:find("_2a2c30",1,true) and p.Color==Color3.fromRGB(150,108,62) then bronze=true end
+    end end
+    assert(hood and metal and bronze,"actual source remote fitted hood/metallic/bronze appearance missing")
+    report("SHOWCASE64 current real body",remoteCar.obj.Name,remoteCar.obj:GetAttribute("Kit"),"server model",car.id,"actual visible fitted hood/metallic/bronze",hood,metal,bronze)
+    local shot,pics=shooter()
+    local function rect(f)
+      local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+      local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+      for _,n in ipairs(chain) do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale") local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
+        x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+        if ns then ss*=ns.Scale end w,h=fw,fh
+      end return {x,y,x+w,y+h}
+    end
+    local function target(o,name)
+      assert(o,name.." missing") local r=rect(o) assert(r[1]>=-1 and r[2]>=-1 and r[3]<=VIEW.X+1 and r[4]<=VIEW.Y+1 and r[4]-r[2]>=40-.25,name.." offscreen or too short") return r
+    end
+    local function gap(a,b) return a[3]<=b[1]+.1 or b[3]<=a[1]+.1 or a[4]<=b[2]+.1 or b[4]<=a[2]+.1 end
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(5) if K.isOpen() then K.close() end K.open("people") K.test.page("people","showcase") K.openShowcase() wait_(.9)
+      local view=K.test.view() local box=view and view.box assert(box,"actual phone page missing "..q[1])
+      local list=assert(box:FindFirstChild("ShowcaseList",true)) local inspect=box:FindFirstChild("ShowcaseInspect_"..host.UserId,true)
+      target(inspect,"inspect "..q[1]) assert(#E.showcaseState.rows==1 and E.showcaseState.rows[1].uid==host.UserId and not E.showcaseState.detail,"actual nearby opt-in row missing")
+      local r=E.showcaseState.rows[1] for key in pairs(r) do assert(key=="uid" or key=="name" or key=="car","unnecessary player data in public row") end
+      shot("showcase_list_"..q[1],true)
+      E.showcaseAsk("inspect",host.UserId) wait_(.8)
+      local d=assert(E.showcaseState.detail,"actual consent detail missing") assert(d.uid==host.UserId and d.car==car.title.." "..car.series and #d.mods==3,"invalid current visible cosmetics count")
+      for key in pairs(d) do assert(key=="uid" or key=="name" or key=="car" or key=="mods","private data in actual detail") end
+      local got={} for _,v in ipairs(d.mods) do got[v.label]=v.value for key in pairs(v) do assert(key=="label" or key=="value","price or private paid info leaked") end end
+      for slot,opt in pairs({finish=2,rims=4,hood=2}) do assert(got[W.slot[slot].name]==W.options(car,slot)[opt][1],"real installed cosmetic missing") end
+      assert(not got[W.slot.engine.name] and not got[W.slot.upholstery.name] and not got[W.slot.cal.name] and not got[W.slot.low.name],"hidden/power/unsupported/non-replicated item exposed")
+      box=K.test.view().box local back=target(box:FindFirstChild("ShowcaseBack",true),"back "..q[1])
+      assert(gap(back,rect(assert(box:FindFirstChild("ShowcaseInspectModel",true)))) and gap(back,rect(assert(box:FindFirstChild("ShowcaseInspectorOwner",true)))),"detail overlaps back control")
+      local mods=assert(box:FindFirstChild("ShowcaseDetails",true)) assert(mods:IsA("ScrollingFrame") and mods.CanvasSize.Y.Offset>=3*54,"actual cosmetic rows not scrollable")
+      if q[1]=="phone" then
+        -- Actual same-pane redraw must keep a player's scroll, not jump to its heading.
+        mods.CanvasPosition=Vector2.new(0,24) local offset=mods.CanvasPosition
+        K.showcaseRefresh() mods=assert(K.test.view().box:FindFirstChild("ShowcaseDetails",true))
+        assert((mods.CanvasPosition-offset).Magnitude<1,"same-pane update reset inspection scroll") mods.CanvasPosition=Vector2.zero
+      end
+      shot("showcase_inspect_"..q[1],true)
+      E.showcaseBack() assert(not E.showcaseState.detail,"actual detail back was not immediate") wait_(.8)
+      assert(K.test.view().box:FindFirstChild("ShowcaseList",true),"actual detail back did not restore list")
+      K.close() task.wait(.7)
+    end
+    VIEW=Vector2.new(844,390) frames(4)
+    -- Every direct inspect revalidates the actual living viewer's position and public context.
+    local function viewDirect() E.showcaseClear() E.showcaseAsk("inspect",host.UserId) wait_(.75) return E.showcaseState end
+    onStreet(me,pos+Vector3.new(0,4,75)) assert(not viewDirect().detail,"out-of-range direct inspection disclosed car")
+    onStreet(me,pos+Vector3.new(6,4,11)) me:SetAttribute("GuestVisit","loft") assert(not viewDirect().detail,"private guest direct inspection disclosed car") me:SetAttribute("GuestVisit",false)
+    me:SetAttribute("Wanted",1) assert(not viewDirect().detail,"wanted viewer direct inspection disclosed car") me:SetAttribute("Wanted",0)
+    local beforeTarget=count(host) assert(viewDirect().detail,"near viewer failed after returning") assert(count(host)==beforeTarget,"viewer request broadcast to host")
+    assert((Vector3.new(ch.HumanoidRootPart.Position.X,0,ch.HumanoidRootPart.Position.Z)-Vector3.new(ownerAt.X,0,ownerAt.Z)).Magnitude<4,"showcase moved owner")
+    assert((Vector3.new(me.Character.HumanoidRootPart.Position.X,0,me.Character.HumanoidRootPart.Position.Z)-Vector3.new(viewAt.X,0,viewAt.Z)).Magnitude<4,"showcase moved viewer")
+    assert(fp.cash==beforeCash and fp.rev==beforeRev and HM:JSONEncode(fp.life.mods)==savedMods and HM:JSONEncode(fp.owned)==savedOwned and fp.life.marker=="OLD_SAVE","showcase changed source ownership or wallet")
+    -- Stop the actual owner relay with both avatars physically unchanged. Native remote
+    -- body ages out and fresh server queries cannot advertise the missing car.
+    relayOn=false wait_(3.4) assert(not flow.remote[host.UserId],"actual remote body did not age out in observed client")
+    assert(not viewDirect().detail and not S._testRecord(host),"stale relay still advertised absent real remote body")
+    relay(host,hi) relayOn=true assert(request(host,"start").showing,"fresh actual relay explicit restart failed")
+    -- Real source must exist; a legacy fallback cannot be advertised as the genuine car.
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") local actual=assert(shelf:FindFirstChild(car.asset.."_v3"))
+    actual.Parent=REAL:GetService("ServerStorage") task.wait(.45) assert(not viewDirect().detail and not S._testRecord(host),"missing actual source did not revoke") actual.Parent=shelf
+    assert(request(host,"start").showing,"source restored but explicit restart failed")
+    -- Loss of ownership, pose drift, relay model mismatch, owner movement and expiry close the show.
+    fp.owned.hai=nil task.wait(.45) assert(not viewDirect().detail and not S._testRecord(host),"stale ownership not revoked") fp.owned.hai=true
+    assert(request(host,"start").showing,"explicit restart after actual ownership restored failed")
+    relayOn=false exactRelay(host,hi,pos+Vector3.new(40,0,0)) task.wait(.4) assert(not viewDirect().detail and not S._testRecord(host),"accepted remote pose teleport kept old show") exactRelay(host,hi) relayOn=true
+    assert(request(host,"start").showing,"valid parked pose restart failed")
+    relayOn=false exactRelay(host,1) task.wait(.4) assert(not viewDirect().detail and not S._testRecord(host),"accepted spoofed relay model exposed incorrect ownership") exactRelay(host,hi) relayOn=true
+    assert(request(host,"start").showing,"valid actual model restart failed")
+    ch:PivotTo(CFrame.new(pos+Vector3.new(0,4,60))) task.wait(.45) assert(not viewDirect().detail and not S._testRecord(host),"owner left/teleported, stale showcase remained")
+    ch:PivotTo(CFrame.new(ownerAt)) ch.HumanoidRootPart.AssemblyLinearVelocity=Vector3.zero task.wait(.2)
+    assert(request(host,"start").showing,"explicit restart after owner returns failed")
+    local exp=assert(S._testRecord(host)) exp.expires=workspace:GetServerTimeNow()-1 S.tick()
+    assert(not viewDirect().detail and not S._testRecord(host),"actual expiry not enforced")
+    assert(request(host,"start").showing,"explicit restart before stop failed") assert(not request(host,"stop").showing,"explicit owner stop not applied")
+    assert(not viewDirect().detail,"stop still disclosed old showcase")
+    assert(request(host,"start").showing,"owner restart before transfer test failed")
+    relayOn=false fakeOver.Parent=nil bag.Parent=nil assert(not host.Parent,"stand-in departure fixture not detached") S.tick() assert(not viewDirect().detail and not S._testRecord(host),"departed owner still listed") bag.Parent=workspace fakeOver.Parent=P relay(host,hi) relayOn=true
+    assert(request(host,"start").showing,"owner restart before real car change failed")
+    relayOn=false event(host,"Foot","enter") task.wait(.5) assert(not host:GetAttribute("OnFoot"),"actual owner did not re-enter parked car")
+    assert(not viewDirect().detail and not S._testRecord(host),"re-entered owner still listed")
+    local otherId,otherIdx="braunhof",nil for i,m in ipairs(Motors) do if m.id==otherId then otherIdx=i break end end
+    assert(otherIdx,"actual second owned model missing") dispatch(host,otherId,otherIdx) relayIdx=otherIdx relayOn=true
+    assert(not viewDirect().detail,"new actual car inherited old consent") assert(request(host,"start").showing,"new actual car consent failed")
+    local changed=viewDirect().detail assert(changed and changed.car==Motors[otherIdx].title.." "..Motors[otherIdx].series and #changed.mods==1 and changed.mods[1].value==W.options(Motors[otherIdx],"finish")[3][1],"changed actual car exposed old model/mods")
+    host:SetAttribute("Wanted",1) task.wait(.45) assert(not viewDirect().detail and not S._testRecord(host),"wanted owner did not revoke") host:SetAttribute("Wanted",0)
+    assert(request(host,"start").showing,"owner restart before private/death test failed") host:SetAttribute("InParking","studio") task.wait(.45)
+    assert(not viewDirect().detail and not S._testRecord(host),"owner private state did not revoke") host:SetAttribute("InParking",false)
+    assert(request(host,"start").showing,"owner restart before dead test failed") relayOn=false ch:FindFirstChildOfClass("Humanoid").Health=0 task.wait(.45)
+    assert(not viewDirect().detail and not S._testRecord(host),"dead owner did not revoke")
+    -- Reverse stand-in roles: actual primary client's own phone toggle starts/stops, and another
+    -- real living stand-in is the viewer. Replace dead avatar with a fresh genuine R15 model.
+    local oldCh=ch ch=P:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) ch.Parent=workspace fakeOver.Character=ch oldCh:Destroy()
+    local far=pos+Vector3.new(0,4,80) onStreet(host,far) onStreet(me,far+Vector3.new(5,0,0))
+    local ownAt=dispatch(me,"kanzo",1) wait_(.6)
+    onStreet(host,pos+Vector3.new(6,4,11))
+    if K.isOpen() then K.close() end K.open("people") K.test.page("people","showcase") K.openShowcase() wait_(.9)
+    local ownerView=K.test.view()
+    assert(ownerView and ownerView.box and ownerView.box:FindFirstChild("ShowcaseToggle",true) and E.showcaseState.ready and not E.showcaseState.showing,"actual owner phone/start control missing")
+    local before=count(host) E.showcaseAsk("start") wait_(.8)
+    local sameShow=S._testRecord(me) assert(E.showcaseState.showing and sameShow and count(host)==before,"actual owner toggle failed or broadcast") local sameExpiry=sameShow.expires
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      -- Phone.layout deliberately closes the phone on orientation/viewport change.
+      -- Reopen through the actual phone entry point; the opt-in must persist unchanged.
+      VIEW=q[2] frames(7) task.wait(.1)
+      if K.isOpen() then K.close() end K.open("people") K.test.page("people","showcase") K.openShowcase() wait_(.9)
+      local ownerView=K.test.view()
+      assert(ownerView and ownerView.box and E.showcaseState.showing and S._testRecord(me)==sameShow and sameShow.expires==sameExpiry,"actual orientation close/reopen lost active consent "..q[1])
+      local box=ownerView.box local b=target(box:FindFirstChild("ShowcaseToggle",true),"owner toggle "..q[1])
+      assert(gap(b,rect(assert(box:FindFirstChild("ShowcaseTitle",true)))) and gap(b,rect(assert(box:FindFirstChild("ShowcaseModel",true)))),"owner header overlaps touch target")
+      shot("showcase_owner_"..q[1],true)
+    end
+    local detail=request(host,"inspect",me.UserId) assert(detail.detail and detail.detail.uid==me.UserId and detail.detail.car==Motors[1].title.." "..Motors[1].series,"actual second viewer missed owner")
+    E.showcaseAsk("stop") wait_(.8) assert(not E.showcaseState.showing and not S._testRecord(me),"actual client stop missing")
+    detail=request(host,"inspect",me.UserId) assert(not detail.detail,"actual stopped client owner still visible")
+    -- No persistence schema, no route/teleport or money writes caused by the feature itself.
+    assert(fp.cash==beforeCash and fp.life.marker=="OLD_SAVE" and not fp.life.showcase and not pr.life.showcase,"showcase mutated old save")
+    relayRun=false K.close() S.reset(me) S.reset(host) H.profile[host]=nil guestTestOutbox[host]=nil table.clear(guestTestPlayers) ch:Destroy() bag:Destroy()
+    pr.cash,pr.rev,H.dirty[me],pr.life.car=oldCash,oldRev,oldDirty,oldLife if career then career.finds,career.been=oldFinds,oldBeen end
+    for _,k in ipairs(attrs) do me:SetAttribute(k,savedAttrs[k]) end me.Character:PivotTo(savedCF) me.Character.HumanoidRootPart.Anchored=savedAnchor G.limbo=savedLimbo flow.enabled=savedFlow flow.protect=savedProtect
+    _G.DUMP=table.concat(pics,"\n")
+    report("SHOWCASE64 PASS","actual two R15 stand-ins, owned public accepted exit and existing remote body/fit, opt-in and addressed inspection, three 40px layouts, no wallet/private data, explicit close and all revocation guards")
   end)
   guard("guests64",function()
     local Estate=module("Estate") local server=H.estate local pr=H.profile[me]
@@ -5364,6 +5976,14 @@ do
   guard("highroute64",function()
     G.quality=4 flow.quality=4 G.range=3 G.automatic=false G.muted=true flow.enabled=true frames(5)
     report("actual ULTRA route with the normal strict acceptance",G.quality,G.range)
+  end)
+  guard("mediumroute64",function()
+    G.quality=2 flow.quality=2 G.range=3 G.automatic=false G.muted=true flow.enabled=true frames(5)
+    report("actual MEDIUM route with the normal strict acceptance",G.quality,G.range)
+  end)
+  guard("quality3route64",function()
+    G.quality=3 flow.quality=3 G.range=3 G.automatic=false G.muted=true flow.enabled=true frames(5)
+    report("actual HIGH route with the normal strict acceptance",G.quality,G.range)
   end)
   guard("route",function()
     -- every street car is watched for a while from several places: does it drive on without a jump, does it turn, does one appear or vanish in the picture
@@ -6653,6 +7273,97 @@ do
       end
     end
     W.close() frames(3) report("VXRTONES64","real 3+1+4 original upholstery/small accent/rim groups direct source tint, compact truthful native UI, exact paid and rejected options, unchanged PBR/factory reset/legacy controls")
+  end)
+  guard("sourceflat64",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local W,Works=assert(G.works),module("Works") local pr=assert(H.profile[me])
+    local ids={"r63_sirocco","r63_velaro"}
+    local expected={r63_sirocco={asset=85508825399474,cal=0xfd1e00,rims=0x808387,upholstery=0x3d1e01,seats=1},r63_velaro={asset=74296785961426,cal=0xb4231b,rims=0x878a8c,upholstery=0x28282b,seats=2}}
+    local roles={cal="caliper",rims="rim",upholstery="upholstery"}
+    local colors={cal={[3]=Color3.fromRGB(224,170,18),[4]=Color3.fromRGB(24,74,170)},rims={[4]=Color3.fromRGB(150,108,62),[5]=Color3.fromRGB(206,210,216)},upholstery={[4]=Color3.fromRGB(107,49,59),[5]=Color3.fromRGB(74,93,110)}}
+    local function parts(model)
+      local out={} for _,p in ipairs(model:GetDescendants()) do if p:IsA("MeshPart") then out[p.Name]=p end end return out
+    end
+    local function carParts()
+      local out=parts(rig.body)
+      for _,w in ipairs(rig.wheels) do for n,p in pairs(parts(w.model)) do out[n]=p end end return out
+    end
+    local function snap(list)
+      local out={}
+      for n,p in pairs(list) do
+        local direct=p:FindFirstChildOfClass("SurfaceAppearance") local f=p:FindFirstChild("NYDFlatStockAppearance")
+        local a=direct or f and f:FindFirstChildOfClass("SurfaceAppearance")
+        out[n]={p=p,mesh=p.MeshId,tex=p.TextureID,color=p.Color,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,alpha=p.Transparency,sa=a,direct=direct~=nil,sig=a and assert(Motors.sourceMaps(a)),tint=a and a.Color,folder=f}
+      end return out
+    end
+    local function sameMap(a,b,objects)
+      assert(a.mesh==b.mesh and (not objects or a.p==b.p),"original source geometry replaced")
+      assert((a.sa~=nil)==(b.sa~=nil) and (not objects or a.sa==b.sa),"original source map instance lost")
+      if a.sa then assert(a.sig.col==b.sig.col and a.sig.n==b.sig.n and a.sig.r==b.sig.r and a.sig.m==b.sig.m and a.tint==b.tint,"original source native map or tint changed") end
+      assert(a.material==b.material and a.variant==b.variant and a.reflect==b.reflect and a.alpha==b.alpha,"source base material/reflectance/opacity changed")
+    end
+    local function same(a,b,objects) sameMap(a,b,objects) assert(a.direct==b.direct and a.tex==b.tex and a.color==b.color,"unrelated or factory source appearance changed") end
+    local function colorCheck(stock,paid,slot,opt,count,objects)
+      local n=0 for name,a in pairs(stock) do local b=assert(paid[name],"source mesh disappeared")
+        if name:match("_"..roles[slot].."$") then
+          n+=1 sameMap(a,b,objects)
+          assert(b.color==colors[slot][opt] and b.tex=="","requested native paint is not true color on uniform source role "..name)
+          if a.sa then assert(a.direct and not b.direct and b.folder and b.sa.Parent==b.folder,"only original uniform source map not reversibly parked") end
+          assert(not a.sig or a.sig.col and not (a.sig.n or a.sig.r or a.sig.m),"source role has a non-flat native PBR map")
+        else same(a,b,objects) end
+      end assert(n==count,"actual original source painted role count")
+    end
+    pr.cash=1600000 pr.daily=module("Career").day()
+    for _,id in ipairs(ids) do pr.owned[id]=nil if pr.life.mods then pr.life.mods[id]=nil end assert(INVOKE("Shop","buy",id)==true and pr.owned[id],"actual owned source fixture") end
+    player:SetAttribute("Wanted",0)
+    if player:GetAttribute("InParking")~="studio" then G.estateNet:FireServer("home") local t=os.clock() repeat wait_(.2) until player:GetAttribute("InParking")=="studio" and street.on or os.clock()-t>8 end
+    assert(player:GetAttribute("InParking")=="studio" and street.on and player:GetAttribute("OnFoot"),"actual home garage unavailable")
+    for j,id in ipairs(ids) do
+      local m for _,q in ipairs(Motors) do if q.id==id then m=q break end end assert(m and Motors.sourceReady(m))
+      local proof=expected[id] local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") local asset=assert(shelf:FindFirstChild(m.asset.."_v3"))
+      assert(asset:GetAttribute("ImportedAssetId")==proof.asset and m.sourceAssetId==proof.asset,"exact approved source asset identity absent")
+      asset:SetAttribute("ImportedAssetId",0) assert(not Motors.sourceReady(m),"wrong source asset identity did not fail closed") asset:SetAttribute("ImportedAssetId",proof.asset) assert(Motors.sourceReady(m),"approved source did not recover")
+      local kit=assert(G.kit3(m.asset.."_v3")) local n=0
+      local function checkKit(e)
+        local role=e.part.Name:match("_(%a+)$") local slot=role=="caliper" and "cal" or role=="rim" and "rims" or role=="upholstery" and "upholstery"
+        if slot then assert(e.sourceFlatTone==proof[slot],"source flat proof not on exact role "..e.part.Name) n+=1
+        else assert(not e.sourceFlatTone,"unrelated/detailed source mesh calibrated") end
+      end
+      for _,e in ipairs(kit.body) do checkKit(e) end for _,list in pairs(kit.wheels) do for _,e in ipairs(list) do checkKit(e) end end assert(n==8+proof.seats,"incorrect calibrated source role count")
+      wait_(.65) G.estateNet:FireServer("tune",id) local t0=os.clock()
+      repeat wait_(.2) until player:GetAttribute("Studio")=="studio" and player:GetAttribute("WorkshopCar")==id and garage and not street.on or os.clock()-t0>8
+      assert(player:GetAttribute("Studio")=="studio" and player:GetAttribute("WorkshopCar")==id and garage and not street.on and not player:GetAttribute("OnFoot") and spec.id==id and rig.kit==kit,"actual authorized source workshop unavailable")
+      wait_(.65) command("works") frames(4) assert(W.open) wait_(.65) local T=W.test
+      for _,q in ipairs({{"cal",4,3,4},{"rims",5,4,4},{"upholstery",5,4,proof.seats}}) do
+        local slot,opt,alt,count=q[1],q[2],q[3],q[4] assert(Works.fits(spec,slot))
+        T.slot(slot) assert(T.pick(1)) frames(4) local stock=snap(carParts()) local money=pr.cash
+        assert(T.pick(opt)) frames(4) local paid=snap(carParts()) colorCheck(stock,paid,slot,opt,count,true)
+        assert(T.pick(alt)) frames(4) colorCheck(stock,snap(carParts()),slot,alt,count,true)
+        assert(T.pick(1)) frames(4) local factory=snap(carParts()) for name,a in pairs(stock) do same(a,assert(factory[name]),true) end
+        assert(T.pick(opt)) frames(4) local repeat_=snap(carParts()) for name,a in pairs(paid) do same(a,assert(repeat_[name]),true) end
+        assert(pr.cash==money,"preview charged") wait_(.65) assert(T.request(),"actual source color purchase request failed")
+        local t=os.clock() repeat wait_(.15) until (W.mine(id) or {})[slot]==opt or os.clock()-t>4
+        local qsave=pr.life.mods and pr.life.mods[id]
+        assert((W.mine(id) or {})[slot]==opt and qsave and qsave.on[slot]==opt and qsave.own[slot..":"..opt] and pr.cash==money-Works.price(spec,slot,opt),"source real exact color purchase failed "..id.." "..slot)
+        wait_(.65) local bought=snap(carParts()) for name,a in pairs(paid) do same(a,assert(bought[name]),true) end
+        local balance=pr.cash assert(T.pick(1)) frames(4) wait_(.65) assert(T.request(),"factory restore selection did not send")
+        local t=os.clock() repeat wait_(.15) until not (W.mine(id) or {})[slot] or os.clock()-t>4
+        assert(not (W.mine(id) or {})[slot] and qsave.own[slot..":"..opt] and pr.cash==balance,"factory restore changed owned color entitlement or balance")
+        local restored=snap(carParts()) for name,a in pairs(stock) do same(a,assert(restored[name]),true) end wait_(.65)
+      end
+      W.close() frames(3)
+      -- Fresh accepted source traffic clones use the same maps and requested actual color; stock unaffected.
+      local q0=G.quality
+      for _,q in ipairs({1,4}) do
+        G.quality=q local base=assert(G.trafficModel3(m.asset.."_v3",0xf2b30c,false,{})) base.Parent=workspace
+        local painted=assert(G.trafficModel3(m.asset.."_v3",0xf2b30c,false,{cal=4})) painted.Parent=workspace
+        colorCheck(snap(parts(base)),snap(parts(painted)),"cal",4,4,false)
+        base:Destroy() painted:Destroy()
+      end
+      G.quality=q0 command("park") local t=os.clock() repeat wait_(.2) until player:GetAttribute("InParking")=="studio" and street.on or os.clock()-t>8
+      assert(player:GetAttribute("InParking")=="studio" and street.on,"source parking return failed")
+      report("SOURCEFLAT64",id,"4 real blue/yellow calipers, 4 true silver/bronze rims,",proof.seats,"true source upholstery groups; parked identical source atlas factory reset/real purchase, Q1/Q4 traffic; detailed source unchanged")
+    end
   end)
   guard("vxr64",function()
     VIEW=Vector2.new(844,390) wait_(2)

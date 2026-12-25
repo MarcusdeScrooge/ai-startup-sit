@@ -3147,6 +3147,111 @@ function Estate.server(c)
             end
         end})
     E.guests=guests
+    -- Opt-in, temporary parked-car showcase. Server-only records, no new actor,
+    -- location disclosure, global broadcast, purchase or persistent data.
+    do
+        local show,rate=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+        local worksOK,W=pcall(function() return require(c.store:WaitForChild("Works")) end)
+        local visible={finish=true,hood=true,boot=true,trim=true,chrome=true,rims=true,cal=true,glass=true}
+        local verified=setmetatable({},{__mode="k"})
+        local function actualSource(m)
+            if not Motors.sourceReady(m) then return false end
+            local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+            local asset=shelf and shelf:FindFirstChild(m.asset.."_v3")
+            if not asset then return false end
+            if verified[asset] then return true end
+            local ref,mesh=false,false
+            for _,p in ipairs(asset:GetDescendants()) do
+                if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=true
+                elseif p:IsA("MeshPart") and p.MeshId~="" then mesh=true end
+                if ref and mesh then verified[asset]=true return true end
+            end
+            return false
+        end
+        local function public(p)
+            local root=living(p)
+            if not root or root.Anchored or p:GetAttribute("OnFoot")~=true or c.stars(p)>0
+                or p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio")
+                or p:GetAttribute("InStore") or p:GetAttribute("GuestVisit") or (p:GetAttribute("ShopVisit") or 0)~=0
+                or p:GetAttribute("Getaway") or p.Character:FindFirstChildWhichIsA("Tool") then return end
+            return root
+        end
+        local function ownCar(p,root)
+            if not worksOK or not E.works or not root or not c.showcaseParking or p:GetAttribute("NoCar")~=false or (p:GetAttribute("CarHealth") or 0)<=0 then return end
+            local record,index,stamp=c.showcaseParking(p)
+            -- The existing remote car disappears without relay packets. Never advertise
+            -- a body that has gone stale on observers' clients.
+            if not stamp or os.clock()-stamp>1.5 then return end
+            local id=p:GetAttribute("NYDOwnDriving")
+            if not record or record.char~=p.Character or record.id~=id then return end
+            local i,m=byId(id) local current=c.carAt[p]
+            if not i or i~=index or not m or m.hidden or m.street or not owns(p,id) or not actualSource(m)
+                or not current or (current-record.at).Magnitude>2 or (root.Position-record.at).Magnitude>21 then return end
+            -- The accepted exit's ground contact is real; additionally constrain to the
+            -- existing public road/curb corridor, excluding roofs, shops and private rooms.
+            local e,d,u=R.near(record.at.X,record.at.Z)
+            if not e or d>(e.curb or e.w)+14 or math.abs(record.at.Y-(e.a.y+e.grade*u))>7 then return end
+            return record,m
+        end
+        local function active(p,now)
+            local r=show[p] if not r then return end
+            local record,m=ownCar(p,public(p))
+            if now>=r.expires or record~=r.parked then show[p]=nil return end
+            return r,m
+        end
+        local function cosmetic(p,m)
+            local pr=profile[p] local l=pr and pr.life
+            local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id]
+            local on=type(q)=="table" and type(q.on)=="table" and q.on or {}
+            local rows={}
+            for _,slot in ipairs(W.SLOTS) do
+                local opt=on[slot.id]
+                local opts=visible[slot.id] and W.fits(m,slot.id) and W.options(m,slot.id)
+                if opts and type(opt)=="number" and opt>1 and opts[opt] then
+                    rows[#rows+1]={label=slot.name,value=opts[opt][1]}
+                end
+            end
+            return rows
+        end
+        local function snapshot(p,uid,now)
+            local root=public(p) local record,m=ownCar(p,root)
+            local own=active(p,now)
+            local out={ready=record~=nil,showing=own~=nil,car=m and m.title.." "..m.series or nil,rows={}}
+            if not root then return out end
+            local rows={}
+            for host in pairs(show) do if host~=p then
+                local r,motor=active(host,now)
+                local other=r and public(host)
+                if r and other and (root.Position-r.parked.at).Magnitude<=26 and (root.Position-other.Position).Magnitude<=32 then
+                    local row={uid=host.UserId,name=host.DisplayName,car=motor.title.." "..motor.series}
+                    rows[#rows+1]={row=row,d=(root.Position-r.parked.at).Magnitude}
+                    if host.UserId==uid then out.detail={uid=row.uid,name=row.name,car=row.car,mods=cosmetic(host,motor)} end
+                end
+            end end
+            table.sort(rows,function(a,b) return a.d==b.d and a.row.uid<b.row.uid or a.d<b.d end)
+            for i=1,math.min(6,#rows) do out.rows[i]=rows[i].row end
+            return out
+        end
+        local S={}
+        function S.request(p,op,uid,seq)
+            if not p.Parent or not profile[p] or type(seq)~="number" or seq%1~=0 or seq<1 or seq>1e9
+                or not (op=="list" or op=="start" or op=="stop" or op=="inspect") then return end
+            if op=="inspect" and (type(uid)~="number" or uid%1~=0 or uid<1 or uid>1e15) then return end
+            local now=workspace:GetServerTimeNow()
+            local r=rate[p] if not r then r={} rate[p]=r end
+            local wait=(op=="list" or op=="inspect") and .6 or .35
+            if now-(r[op] or -10)<wait then return end
+            r[op]=now
+            if op=="start" then
+                local parked=ownCar(p,public(p))
+                if parked and not active(p,now) then show[p]={parked=parked,expires=now+120} end
+            elseif op=="stop" then show[p]=nil end
+            net:FireClient(p,"showcase",{seq=seq,state=snapshot(p,op=="inspect" and uid or nil,now)})
+        end
+        function S.tick() local now=workspace:GetServerTimeNow() for p in pairs(show) do active(p,now) end end
+        function S.reset(p) show[p]=nil rate[p]=nil end
+        E.showcase=S
+    end
     -- a car of his own goes out into the street at pos, the player sits in it
     local function dispatch(p,i,pos,yaw)
         if not Motors.sourceReady(Motors[i]) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
@@ -3228,6 +3333,7 @@ function Estate.server(c)
     local guestVerb={guestInvite=true,guestAccept=true,guestDecline=true,guestLeave=true,guestEndHost=true}
     local guestAt=setmetatable({},{__mode="k"})
     net.OnServerEvent:Connect(function(p,op,a,b,d)
+        if op=="showcase" then local ok,err=pcall(E.showcase.request,p,a,b,d) if not ok then warn("[NYD] showcase: "..tostring(err)) end return end
         local fn=type(op)=="string" and ops[op]
         if not fn then return end
         if guestVerb[op] then
@@ -3255,14 +3361,14 @@ function Estate.server(c)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
         task.delay(.4,function() busy[p]=nil end)
     end)
-    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) E.showcase.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
     -- ---------- buildings
     -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
     task.spawn(function()
         local list={} for _,f in ipairs(R.flats) do if f.house then list[#list+1]=f end end
         while true do
             task.wait(.35)
-            guests.tick()
+            guests.tick() E.showcase.tick()
             for _,p in ipairs(c.players()) do
                 local root=c.rootOf(p)
                 if root and p:GetAttribute("OnFoot") and not p:GetAttribute("InParking") then
@@ -3385,6 +3491,40 @@ function Estate.client(c)
     -- Lightweight, non-blocking consent card. It never opens a full-screen menu or changes camera/input.
     local invite,permit,visitRoute,previousRoute,previousManual
     E.guestState={pending=0,active=0,notice=""}
+    E.showcaseState={rows={}}
+    local showSeq,showNext,showTimes,showKey=0,0,{},""
+    function E.showcaseClear()
+        E.showcaseTarget=nil E.showcaseState={rows={}} showKey="" showNext=0 showSeq+=1
+    end
+    function E.showcaseAsk(op,uid,automatic)
+        local now=os.clock()
+        if automatic and now<showNext then return end
+        if now<(showTimes[op] or 0) then
+            if automatic then showNext=showTimes[op] end
+            return
+        end
+        showTimes[op]=now+((op=="list" or op=="inspect") and .65 or .4)
+        if op=="inspect" then E.showcaseTarget=uid else E.showcaseTarget=nil end
+        showSeq+=1 showNext=now+3
+        net:FireServer("showcase",op,uid,showSeq)
+    end
+    function E.showcaseRefresh()
+        local target=E.showcaseTarget
+        E.showcaseAsk(target and "inspect" or "list",target,true)
+    end
+    function E.showcaseBack()
+        E.showcaseTarget=nil E.showcaseState.detail=nil showKey="" showNext=0 showSeq+=1
+        if G.career and G.career.showcaseRefresh then G.career.showcaseRefresh() end
+        E.showcaseRefresh()
+    end
+    local function showcaseEvent(a)
+        if type(a)~="table" or a.seq~=showSeq or type(a.state)~="table" then return end
+        local st=a.state
+        if E.showcaseTarget and not st.detail then E.showcaseTarget=nil end
+        local key=Http:JSONEncode(st)
+        E.showcaseState=st
+        if key~=showKey then showKey=key if G.career and G.career.showcaseRefresh then G.career.showcaseRefresh() end end
+    end
     local cardGui=Instance.new("ScreenGui") cardGui.Name="NYDGuestInvitation" cardGui.ResetOnSpawn=false cardGui.IgnoreGuiInset=false cardGui.DisplayOrder=122 cardGui.Enabled=false cardGui.Parent=player:WaitForChild("PlayerGui")
     local card=Instance.new("Frame") card.Name="GuestConsent" card.AnchorPoint=Vector2.new(.5,0) card.Position=UDim2.fromScale(.5,.025) card.Size=UDim2.new(.92,0,0,146) card.BackgroundColor3=hex(0x151C25) card.BorderSizePixel=0 card.Active=true card.Parent=cardGui
     local maxSize=Instance.new("UISizeConstraint") maxSize.MaxSize=Vector2.new(440,146) maxSize.Parent=card
@@ -3472,6 +3612,9 @@ function Estate.client(c)
     -- the button in the car: first the way home, a second press takes you there at once
     local pressed=0
     function E.home()
+        if G.life and G.life.job and G.life.job.phase=="ride" then
+            pressed=0 ui:message("СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ЗАКАЗ",3,c.now()) return
+        end
         if (player:GetAttribute("Wanted") or 0)>0 then ui:message("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",2.4,c.now()) return end
         if G.life and (G.life.race or G.life.hot) then ui:message(G.life.race and "СНАЧАЛА ЗАКОНЧИТЕ ГОНКУ" or "УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ",2.4,c.now()) return end
         local g=E.homeGate()
@@ -3763,7 +3906,7 @@ function Estate.client(c)
             if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
         end
     end
-    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) else guestEvent(op,a) end end)
+    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) else guestEvent(op,a) end end)
     local lastRoom=player:GetAttribute("InApartment")
     player:GetAttributeChangedSignal("InApartment"):Connect(function()
         local room=player:GetAttribute("InApartment")
@@ -9818,6 +9961,9 @@ function Phone.client(c)
     function K.refreshPatrol()
         local now=os.clock() if now>(K.patrolAt or -1) then K.patrolAt=now+.65 net:FireServer("patrolList") end
     end
+    function K.openShowcase()
+        local E=G.estate if E then E.showcaseClear() E.showcaseRefresh() end
+    end
     local function releasePatrolRoute()
         local L=G.life local old=K.patrolNav
         if L and old then
@@ -9859,7 +10005,7 @@ function Phone.client(c)
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
     local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() end draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() elseif key=="people" and t[1]=="showcase" then K.openShowcase() end draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
@@ -10082,8 +10228,52 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
-        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"},{"guests","ГОСТИ"}},44)
-        p=box(p,0,50,w,h-50,ink,1) h-=50
+        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
+        p=box(p,0,56,w,h-56,ink,1) h-=56
+        if sub.people=="showcase" then
+            local E=G.estate local st=E and E.showcaseState or {rows={}} local detail=st.detail
+            local card=box(p,0,0,w,112,st.showing and 0x15291F or panel,0,16) card.Name="ShowcaseCard"
+            local bw=tall and 124 or 154 local bx=w-bw-10
+            text(card,14,9,bx-26,22,st.showing and "ПОКАЗ ОТКРЫТ" or "АВТОПОКАЗ",16,st.showing and mint or paper,left,heavy).Name="ShowcaseTitle"
+            text(card,14,33,bx-26,18,st.car or "ЛИЧНАЯ МАШИНА",11,st.showing and mint or dim,left,heavy).Name="ShowcaseModel"
+            if st.ready or st.showing then
+                button(card,bx,7,bw,48,st.showing and "ЗАКРЫТЬ" or "ПОКАЗАТЬ",12,st.showing and line or amber,st.showing and paper or ink,function()
+                    if E then E.showcaseAsk(st.showing and "stop" or "start") end
+                end).Name="ShowcaseToggle"
+            end
+            local desc=st.showing and "Игроки рядом увидят модель и внешние доработки. Показ закроется через 2 минуты или когда вы уйдёте."
+                or "Припаркуйте личное авто у дороги, выйдите и оставайтесь рядом. Показ добровольный, на 2 минуты."
+            para(card,14,59,w-28,46,desc,13,dim).Name="ShowcaseHint"
+            local y=120
+            if detail then
+                text(p,0,y,w-144,21,detail.car,16,paper,left,heavy).Name="ShowcaseInspectModel"
+                text(p,0,y+23,w-144,20,detail.name,12,mint,left,heavy).Name="ShowcaseInspectorOwner"
+                button(p,w-128,y,128,48,"НАЗАД",12,line,paper,function() E.showcaseBack() end).Name="ShowcaseBack"
+                y+=56
+                local mods=detail.mods or {}
+                local list=scroll(p,0,y,w,math.max(40,h-y),math.max(60,#mods*54+42)) list.Name="ShowcaseDetails"
+                para(list,8,2,w-24,38,"Смотрите машину рядом в городе. На карточке только установленные внешние детали.",12,dim)
+                if #mods==0 then para(list,8,44,w-24,40,"Заводская внешность, без установленных доработок.",14,paper) end
+                for i,row in ipairs(mods) do
+                    local r=box(list,0,42+(i-1)*54,w-12,48,panel,0,10) r.Name="ShowcaseMod_"..i
+                    text(r,12,4,w-38,17,row.label,11,dim,left,heavy)
+                    text(r,12,22,w-38,21,row.value,14,paper,left,heavy)
+                end
+                return
+            end
+            text(p,0,y,w,26,"МАШИНЫ РЯДОМ",14,paper,left,heavy) y+=30
+            local rows=st.rows or {}
+            local list=scroll(p,0,y,w,math.max(40,h-y),math.max(60,#rows*66)) list.Name="ShowcaseList"
+            if #rows==0 then para(list,8,6,w-24,52,st.ready==nil and "Получаем список машин рядом…" or "Пока никто рядом не открыл показ. Подойдите к машине игрока пешком.",13,dim) end
+            for i,row in ipairs(rows) do
+                local r=box(list,0,(i-1)*66,w-12,60,panel,0,12) r.Name="ShowcaseVehicle_"..row.uid
+                local bx=w-142
+                text(r,12,7,bx-22,22,row.car,14,paper,left,heavy)
+                text(r,12,31,bx-22,20,row.name,12,mint,left,heavy)
+                button(r,bx,6,118,48,"ОСМОТРЕТЬ",11,amber,ink,function() E.showcaseAsk("inspect",row.uid) end).Name="ShowcaseInspect_"..row.uid
+            end
+            return
+        end
         if sub.people=="guests" then
             local E=G.estate local state=E and E.guestState or {} local permit=E and E.guestPermit() local visiting=player:GetAttribute("GuestVisit")
             local host=E and E.guestCanInvite() local dh=tall and 148 or 120
@@ -10252,7 +10442,7 @@ function Phone.client(c)
             local function selectPage()
                 page=t[1] K.pick=nil K.at=nil
                 if page=="stories" then readStories() end
-                if page=="people" and sub.people=="patrol" then K.refreshPatrol() end draw()
+                if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end draw()
             end
             if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
             else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
@@ -10267,7 +10457,15 @@ function Phone.client(c)
     end
     function K.isOpen() return view~=nil end
     function K.guestRefresh() if view and page=="people" and sub.people=="guests" then draw() end end
-    function K.close() if view then view.root:Destroy() view=nil K.sure=nil street.menu=false end end
+    function K.showcaseRefresh()
+        if not (view and page=="people" and sub.people=="showcase") then return end
+        local old=view.box and (view.box:FindFirstChild("ShowcaseDetails",true) or view.box:FindFirstChild("ShowcaseList",true))
+        local name,position=old and old.Name,old and old.CanvasPosition
+        draw()
+        local fresh=name and view.box:FindFirstChild(name,true)
+        if fresh and position then fresh.CanvasPosition=position end
+    end
+    function K.close() if view then if page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseClear() end view.root:Destroy() view=nil K.sure=nil street.menu=false end end
     function K.open(which)
         local garage,visiting=c.state()
         if view then K.close() return end
@@ -10277,7 +10475,7 @@ function Phone.client(c)
         local _,_,step=current()
         page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or "today"
         if page=="stories" then sub.stories="letters" end
-        if page=="people" and sub.people=="patrol" then K.refreshPatrol() end
+        if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end
         if street.on then street.menu=true street.clearInput() end
         local root=box(gui,0,0,0,0,0x05080C,.35,nil,"TextButton") root.Size=UDim2.fromScale(1,1) root.Text="" root.AutoButtonColor=false root.Activated:Connect(function() K.close() end)
         view={root=root}
@@ -10565,6 +10763,7 @@ function Phone.client(c)
         if street.on and ch.pts>0 then settle() end
         if now<(slow or 0) then return end
         slow=now+.25
+        if view and page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseRefresh() end
         local m,k,step=current()
         local map,chip=false,false if L and L.busy then map,chip=L.busy() end
         guide()
@@ -12303,6 +12502,22 @@ local function tone(p,c)
     if a or textured then color=color:Lerp(Color3.new(1,1,1),.43) end
     if a then a.Color=color else p.Color=color end
 end
+-- Paid repaint of a proven SINGLE-COLOR source UV swatch. Retain the original native
+-- map instance below the same part; only its direct rendering association is removed.
+-- Factory uses the original direct SurfaceAppearance and exact stock texture again.
+local FLAT_STOCK="NYDFlatStockAppearance"
+local function flatTone(p,e,c)
+    if not e.sourceFlatTone or not c then return false end
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    if a then
+        local f=p:FindFirstChild(FLAT_STOCK)
+        if not f then f=Instance.new("Folder") f.Name=FLAT_STOCK f.Parent=p end
+        if not f:IsA("Folder") then return false end
+        a.Parent=f
+    end
+    strip(p) p.Color=rgb(c)
+    return true
+end
 -- Strong source-only multiplier of the exact reviewed VXR role; never remove its
 -- actual texture, normals, roughness, metalness, or stitching. Factory/invalid stays stock.
 local function vxrTone(p,slot,opt)
@@ -12337,7 +12552,8 @@ function Works.dress(G,p,e,m,asset)
     local role=p.Name:match("_(%a+)$")
     if role=="upholstery" and cat=="I" then
         local opt=m.upholstery or 1
-        if asset=="r64_vxr" then vxrTone(p,"upholstery",opt) else tone(p,UP[opt]) end
+        if asset=="r64_vxr" then vxrTone(p,"upholstery",opt)
+        elseif not flatTone(p,e,UP[opt]) then tone(p,UP[opt]) end
         return
     elseif role=="cabintrim" and cat=="I" then
         local opt=m.cabintrim or 1
@@ -12346,7 +12562,8 @@ function Works.dress(G,p,e,m,asset)
     elseif role=="aerotrim" and cat=="K" then if (m.trim or 1)>1 then aero(G,p,m.trim) end return
     elseif e.kind=="wheel" and cat=="M" and role=="rim" then
         local opt=m.rims or 1
-        if asset=="r64_vxr" then vxrTone(p,"rims",opt) else tone(p,RIM[opt]) end
+        if asset=="r64_vxr" then vxrTone(p,"rims",opt)
+        elseif not flatTone(p,e,RIM[opt]) then tone(p,RIM[opt]) end
         return
     elseif role=="caliper" and (e.kind=="shell" and cat=="C" or e.kind=="wheel" and cat=="M") then
         -- Measured imported calipers are fixed shell pieces, not rotating spokes.
@@ -12356,7 +12573,10 @@ function Works.dress(G,p,e,m,asset)
             local t=CAL[m.cal or 1] if t then
                 local a=p:FindFirstChildOfClass("SurfaceAppearance") if a then a.Color=rgb(t) else p.Color=rgb(t) end
             end
-        else tone(p,CAL[m.cal or 1]) end
+        else
+            local t=CAL[m.cal or 1]
+            if not flatTone(p,e,t) then tone(p,t) end
+        end
         return
     end
     if e.kind=="wheel" then
@@ -12437,10 +12657,17 @@ function Works.captureCabin(p,e)
     if slot then return capture(p,e,nil,slot,nil,true) end
 end
 local function restorable(r)
-    return r.p.Parent~=nil and r.p:FindFirstChildOfClass("SurfaceAppearance")==r.sa
+    local p=r.p if not p.Parent then return false end
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    if a==r.sa then return true end
+    -- Only a proven uniform source role may park its exact original map while painted.
+    -- Detailed source or legacy maps still must match their original direct instance.
+    local f=r.e and r.e.sourceFlatTone and p:FindFirstChild(FLAT_STOCK)
+    return a==nil and r.sa~=nil and f~=nil and f:IsA("Folder") and r.sa.Parent==f
 end
 local function restore(r)
     local p=r.p
+    if r.sa and r.sa.Parent~=p then r.sa.Parent=p end
     -- Avoid invalidating unchanged properties and preserve the original texture/normal/roughness maps.
     if p.Material~=r.material then p.Material=r.material end
     if p.MaterialVariant~=r.variant then p.MaterialVariant=r.variant end
@@ -12676,6 +12903,8 @@ function Works.client(c)
     local VXR_SW={rims={[1]={80,80,80},[2]={15,15,15},[4]={80,33,8}},
         upholstery={[1]={38,43,50},[3]={38,21,11},[4]={35,8,19},[5]={9,27,50}},
         cabintrim={[1]={79,67,51},[3]={79,36,11},[4]={31,50,51}}}
+    local FLAT_SW={r63_sirocco={rims={128,131,135},cal={253,30,0},upholstery={61,30,1}},
+        r63_velaro={rims={135,138,140},cal={180,35,27},upholstery={40,40,43}}}
     local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
     local function preview() -- the car shows the step under the finger before it is paid
         local s=slots[at]
@@ -12713,6 +12942,7 @@ function Works.client(c)
                 r.edge.Enabled=opt==pick
                 local q=SW[s.id] and SW[s.id][opt]
                 if m.asset=="r64_vxr" and VXR_SW[s.id] then q=VXR_SW[s.id][opt] end
+                if opt==1 and FLAT_SW[m.asset] and FLAT_SW[m.asset][s.id] then q=FLAT_SW[m.asset][s.id] end
                 if s.id=="chrome" and SOURCE_CHROME[m.asset] and SOURCE_METAL[opt] then q=SOURCE_METAL[opt] end
                 r.sw.Image=s.carbon and opt==2 and Works.TWILL or s.carbon and opt==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true
@@ -14885,10 +15115,10 @@ table.insert(M,like(3,{name="KABAN",title="MERZEN",series="KABAN 600",kind="6.0 
 table.insert(M,like(2,{name="SUPREMA",title="TOYAMA",series="SUPREMA 3.0",kind="3.0 I6 TURBO   /   RWD   /   8 AT",color=4,asset="suprema",id="suprema",price=86000,mass=1540,class=1,
     top=282,accel=54,grip=1.08,slide=1.12,red=7000,tone=1.02,gears={54,88,126,166,206,242,266,282},rad=1.135,track=2.636,axle=4.454,belly=.42,eye=3.4,seat=1.0,spokes=10,accent=0xE8C21E}))
 -- R63: licensed external bodies with original cabins and semantic damage panels.
-table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,sourceMeshes=55,sourceParts={"QBFL01_c4c2c2","QBFL02_636d6e","QBFJ01_727a80","QBRV02_72787e","QBFK02_ffffff","QBRK02_ffffff"},
+table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,sourceAssetId=85508825399474,sourceMeshes=55,sourceParts={"QBFL01_c4c2c2","QBFL02_636d6e","QBFJ01_727a80","QBRV02_72787e","QBFK02_ffffff","QBRK02_ffffff"},
     workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
     top=325,accel=70,grip=1.19,slide=.93,red=8500,tone=1.15,gears={62,105,154,199,244,286,325},rad=1.260,track=2.910,axle=4.669,belly=.40,eye=3.15,seat=-0.5,spokes=5,accent=0xE2B02B}))
-table.insert(M,like(4,{name="VELARO",title="SERAFINA",series="VELARO SPIDER",kind="4.5 V8   /   RWD   /   7 DCT",color=5,asset="r63_velaro",id="r63_velaro",price=280000,mass=1535,class=2,sourceCabin=true,
+table.insert(M,like(4,{name="VELARO",title="SERAFINA",series="VELARO SPIDER",kind="4.5 V8   /   RWD   /   7 DCT",color=5,asset="r63_velaro",id="r63_velaro",price=280000,mass=1535,class=2,sourceCabin=true,sourceAssetId=74296785961426,
     workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
     top=320,accel=65,grip=1.13,slide=1.04,red=9000,tone=1.18,gears={60,104,151,195,239,281,320},rad=1.277,track=2.945,axle=4.726,belly=.40,eye=3.25,seat=-0.45,spokes=5,accent=0xE2C8AC}))
 local class={ironvale=1,braunhof=1,rampart=1,miravo=1,zuffen=2,gelande=3,sovereign=3}
@@ -14975,6 +15205,7 @@ function M.sourceReady(m)
     local assets=game and game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     local model=assets and assets:FindFirstChild(m.asset.."_v3")
     if not model then return false end
+    if m.sourceAssetId and model:GetAttribute("ImportedAssetId")~=m.sourceAssetId then return false end
     if checked[model] then return true end
     local ref,body,mesh=nil,0,0 local wheels={} local livery,missing=0,false local sourceParts={}
     for _,p in ipairs(model:GetDescendants()) do
@@ -15077,9 +15308,15 @@ local function addRoute(control,kind,step)
     local tail=control[#control]
     points[#points+1]={x=tail[1],z=tail[2],y=tail[3],post=#control}
     local dist=0
+    local first,last=points[1],points[#points]
+    local closed=kind==3 and #points>2 and first.x==last.x and first.z==last.z and first.y==last.y
     for i,p in ipairs(points) do
         p.s=dist
         local a,b=points[math.max(1,i-1)],points[math.min(#points,i+1)]
+        -- The closed authored ring repeats its first point at the end. Use the same
+        -- centered direction across that seam, just like interior samples: otherwise
+        -- its two one-sided normals offset an outer lane to different positions.
+        if closed and (i==1 or i==#points) then a,b=points[#points-1],points[2] end
         local len=sqrt((b.x-a.x)^2+(b.z-a.z)^2)
         p.fx,p.fz=(b.x-a.x)/len,(b.z-a.z)/len
         if i<#points then
@@ -15994,6 +16231,31 @@ function D.setVelocity(v,x,z)
     v.kx,v.kz=x-s*f,z+c*f
 end
 -- swept test of two oriented boxes: normal from v to a, depth, point of contact
+-- Read-only swept lane corridor for two actual traffic bodies (both may be long).
+-- Same oriented widths/lengths as the contact solver; no impulse or pose change.
+-- The full lateral segment and short relative motion are independent sweeps:
+-- do not assume a slow detour completes before a fast approaching car arrives.
+function D.trafficCorridor(a,b,lx,lz,ax,az,bx,bz,margin)
+    if abs((a.y or 0)-(b.y or 0))>5 then return false end
+    local ae,be=max(0,a.extra or 0),max(0,b.extra or 0)
+    margin=margin or 0
+    local aw,al=HW+(ae>0 and .5 or 0)+margin,HL+ae+margin
+    local bw,bl=HW+(be>0 and .5 or 0),HL+be
+    local as,ac,bs,bc=sin(a.yaw),cos(a.yaw),sin(b.yaw),cos(b.yaw)
+    local dx,dz=bx-ax,bz-az
+    local x,z=b.x-a.x+.5*(dx-lx),b.z-a.z+.5*(dz-lz)
+    -- Exact separating axes of the two rectangles plus their swept segments.
+    -- The lateral segment is already parallel to the first body's right axis.
+    local d=sqrt(dx*dx+dz*dz)
+    for i=1,d>.00001 and 5 or 4 do
+        local ux,uz
+        if i==1 then ux,uz=ac,as elseif i==2 then ux,uz=as,-ac elseif i==3 then ux,uz=bc,bs elseif i==4 then ux,uz=bs,-bc else ux,uz=-dz/d,dx/d end
+        local reach=aw*abs(ux*ac+uz*as)+al*abs(ux*as-uz*ac)+bw*abs(ux*bc+uz*bs)+bl*abs(ux*bs-uz*bc)
+            +.5*abs(lx*ux+lz*uz)+.5*abs(dx*ux+dz*uz)
+        if abs(x*ux+z*uz)>=reach then return false end
+    end
+    return true
+end
 function D.meet(v,a,dx,dz)
     if abs(a.y-v.y)>5 then return nil end
     local ox,oz=a.x-v.x,a.z-v.z
@@ -17430,6 +17692,14 @@ function G.trafficReady()
     local shelf=game and game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     return shelf~=nil and shelf:GetAttribute("Ready")==true
 end
+-- R64: only measured source role meshes whose EVERY original UV samples one uniform
+-- color swatch (no normal/MR/other source texture). Exact asset identity required. The
+-- factory is unchanged; paid color can use a true native color without losing authored detail.
+-- See tools/cars/r64_source_flat_colors.json and r64_source_flat_verify.py.
+local SOURCE_FLAT={
+ r63_sirocco_v3={id=85508825399474,parts={SC01_ffffff_caliper=0xfd1e00,SC03_ffffff_caliper=0xfd1e00,SC04_ffffff_caliper=0xfd1e00,SC05_ffffff_caliper=0xfd1e00,SI02_ffffff_upholstery=0x3d1e01,WFLM_ffffff_rim=0x808387,WFRM_ffffff_rim=0x808387,WRLM_ffffff_rim=0x808387,WRRM_ffffff_rim=0x808387}},
+ r63_velaro_v3={id=74296785961426,parts={ORI01_ffffff_upholstery=0x28282b,SC01_ffffff_caliper=0xb4231b,SC03_ffffff_caliper=0xb4231b,SC04_ffffff_caliper=0xb4231b,SC05_ffffff_caliper=0xb4231b,SI03_ffffff_upholstery=0x28282b,WFLM_ffffff_rim=0x878a8c,WFRM_ffffff_rim=0x878a8c,WRLM_ffffff_rim=0x878a8c,WRRM_ffffff_rim=0x878a8c}}
+}
 function G.kit3(name)
     if KITS[name]~=nil then return KITS[name] or nil end
     local meta=V3[name]
@@ -17445,6 +17715,8 @@ function G.kit3(name)
     local k=.2/ref.Size.X
     local inv=ref.CFrame:Inverse()
     local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
+    local sourceFlat=SOURCE_FLAT[name]
+    local flatParts=sourceFlat and m:GetAttribute("ImportedAssetId")==sourceFlat.id and sourceFlat.parts or nil
     local meshes=0
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("MeshPart") then meshes+=1 end
@@ -17452,7 +17724,7 @@ function G.kit3(name)
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceGlass=cat=="G" and meta.glazing or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceFlatTone=flatParts and flatParts[p.Name],sourceGlass=cat=="G" and meta.glazing or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -26487,7 +26759,174 @@ function Flow.new(G,R,parent,net,userId,graph)
         a.desired=lane a.blink=flow.time+2.2
         return math.min(target,math.sqrt(d*48))
     end
-    local function plan(flow,v)
+    -- A parked player can stop a turn within its last seven studs. Do not bend the
+    -- existing last points sharply or drive through that player: use two already
+    -- authored continuation samples in the legal adjacent outgoing lane, if clear.
+    local function tailLane(a,near,D)
+        local c,t=a.curve,a.to
+        if not D or not D.meet or a.velocity>=1 or a.wreck or a.free or a.spinYaw or not a.node
+            or c.n+2>#c.s or t.e.len<c.out+42 then return false end
+        if a.pass and (a.pass.n~=a.node or a.pass.e~=a.e or a.pass.sign~=a.sign) then return false end
+        local blocker=false
+        for _,b in ipairs(near) do if b.own and math.abs(b.velocity)<3 then
+            for i=2,#c.x do if c.s[i]-a.u>5 and (c.x[i]-b.x)^2+(c.z[i]-b.z)^2<6.6^2 then blocker=true break end end
+        end end
+        if not blocker then return false end
+        local L=lanesOf(t.road) local lane=math.abs(c.lane-L[1])<math.abs(c.lane-L[2]) and L[2] or L[1]
+        if math.abs(lane-c.lane)<3 then return false end
+        local finish=c.s[c.n+2] local span=finish-a.u
+        if span<12 or span>22 then return false end
+        local yaw=c.yaw[c.n] local rx,rz=math.cos(yaw)*(lane-c.lane),math.sin(yaw)*(lane-c.lane)
+        local p={x={},z={},yaw={},s={},lane=lane,din=c.din,out=c.out+12,moved=true,tail=true}
+        local function put(x,z,w,u)
+            local k=#p.x
+            p.x[k+1],p.z[k+1],p.yaw[k+1],p.s[k+1]=x,z,w,u or p.s[k]+math.sqrt((x-p.x[k])^2+(z-p.z[k])^2)
+        end
+        local start=1
+        while start<#c.s-1 and c.s[start+1]<a.u do start+=1 end
+        for i=1,start do if c.s[i]<a.u-.00001 then put(c.x[i],c.z[i],c.yaw[i],c.s[i]) end end
+        -- Preserve the exact interpolated pose and progress; no position/yaw jump at assignment.
+        put(a.x,a.z,a.yaw,a.u) local first=#p.x
+        for i=start,#c.s-1 do
+            local lo,hi=math.max(a.u,c.s[i]),c.s[i+1]
+            local count=math.ceil((hi-lo)/.8)
+            for k=1,count do
+                local u=lo+(hi-lo)*k/count local f=(u-c.s[i])/math.max(.0001,c.s[i+1]-c.s[i])
+                local h=math.clamp((u-a.u)/span,0,1) h=h*h*(3-2*h)
+                local x,z,w
+                if i>=c.n then
+                    x,z,w=spot(t.road,t.s+t.out*(c.out+6*(i-c.n+f)),t.out*(c.lane+(lane-c.lane)*h))
+                    if t.out<0 then w+=pi end
+                else x,z,w=c.x[i]+(c.x[i+1]-c.x[i])*f+rx*h,c.z[i]+(c.z[i+1]-c.z[i])*f+rz*h,c.yaw[i] end
+                put(x,z,w)
+            end
+            if i==c.n+1 then p.n=#p.x p.len=p.s[p.n] end
+        end
+        if not p.n or not p.len then return false end
+        for i=first+1,#p.x do
+            local k=math.min(i+1,#p.x) local w=math.atan2(p.x[k]-p.x[i-1],-(p.z[k]-p.z[i-1]))
+            p.yaw[i]=p.yaw[i-1]+(w-p.yaw[i-1]+pi)%(2*pi)-pi
+        end
+        -- Check the actual road union (including the T-junction) and four vehicle
+        -- corners, not merely a destination point that could be across the curb.
+        local function road(x,z)
+            for _,e in ipairs(R.cells[math.floor(x/160)*1000+math.floor(z/160)] or empty) do
+                local x0,z0=x-e.a.x,z-e.a.z local u=math.clamp(x0*e.dx+z0*e.dz,0,e.len)
+                if (x0-u*e.dx)^2+(z0-u*e.dz)^2<((e.curb or e.w)-.2)^2 then return true end
+            end
+            return false
+        end
+        local others={}
+        for _,b in ipairs(near) do if b~=a then
+            local speed=math.abs(b.velocity or 0)
+            if (b.x-a.x)^2+(b.z-a.z)^2<(55+speed*2.4)^2 then
+                -- D.meet's first body has the standard car dimensions. A nearby
+                -- long vehicle at an arbitrary yaw is not a gap we can certify.
+                if (b.extra or 0)>0 then return false end
+                others[#others+1]=b
+            end
+        end end
+        local wide,long=3.4+(a.extra>0 and .5 or 0),7.7+a.extra
+        local probe={y=0}
+        for i=first,#p.x do
+            if p.s[i]>p.len+9 then break end
+            local x,z,w=p.x[i],p.z[i],p.yaw[i] local dx,dz=math.sin(w),-math.cos(w)
+            if not road(x,z) then return false end
+            for j=-1,1,2 do for k=-1,1,2 do
+                if not road(x+j*wide*math.cos(w)+k*long*dx,z+j*wide*math.sin(w)+k*long*dz) then return false end
+            end end
+            probe.x,probe.z,probe.yaw=x,z,w
+            for _,b in ipairs(others) do
+                local speed=b.velocity or 0 local pose={x=b.x,z=b.z,y=b.y or 0,yaw=b.yaw}
+                probe.extra=a.extra+.5
+                -- Actual oriented-body collision plus continuous relative sweeps: fast
+                -- traffic or reversing cars cannot pass between horizon sample points.
+                if D.meet(pose,probe) then return false end
+                if math.abs(speed)>1 then
+                    local dx,dz=math.sin(b.yaw)*speed*.6,-math.cos(b.yaw)*speed*.6
+                    for _=1,4 do
+                        pose.x+=dx pose.z+=dz
+                        if D.meet(pose,probe,-dx,-dz) then return false end
+                    end
+                end
+            end
+        end
+        -- The new continuation must not invalidate another vehicle's active right of
+        -- way. Check only our future portion against each actual remaining reservation.
+        local n=a.node
+        for b in pairs(n.inside) do
+            local pass=b.pass
+            if b~=a and pass then
+                local gone=b.curve and b.u-8-b.extra or b.e==pass.e and pass.sign==b.sign and pass.c.din-ahead(b)-8-b.extra or b.e.len-ahead(b)+pass.c.din-8-b.extra
+                local d=pass.c
+                for i=first,p.n+1 do for j=1,d.n+1 do
+                    if d.s[j]>=gone and (p.x[i]-d.x[j])^2+(p.z[i]-d.z[j])^2<7.2^2 then return false end
+                end end
+            end
+        end
+        a.curve=p
+        if a.pass then a.pass.c=p a.pass.out=p.out
+        else a.pass={n=n,e=a.e,sign=a.sign,lane=a.lane,c=p,out=p.out} end
+        n.inside[a]=true
+        return true
+    end
+    -- A certified tail is curved away from the original parked player's straight
+    -- tangent. Recheck the player's actual current body against the remaining
+    -- authored continuation, so a clear turn is not stopped by that old tangent.
+    -- Never waive the ordinary limiter for a moving player or any real overlap.
+    local function tailPlayerGap(a,v,D)
+        local c=a.curve
+        if not c or not c.tail or not D or not D.meet then return nil,false end
+        local pose={x=v.x,z=v.z,y=v.y or 0,yaw=v.yaw}
+        local probe={x=a.x,z=a.z,y=0,yaw=a.yaw,extra=a.extra+.5}
+        if D.meet(pose,probe) then return 0,true end
+        for i=2,#c.x do
+            if c.s[i]>c.len+9 then break end
+            if c.s[i]>=a.u then
+                probe.x,probe.z,probe.yaw=c.x[i],c.z[i],c.yaw[i]
+                if D.meet(pose,probe) then return c.s[i]-a.u,true end
+            end
+        end
+        return nil,true
+    end
+    -- An obstruction detour is not a permanent reservation of the neighbouring
+    -- lane. Revalidate its real desired corridor while it is in progress; hold
+    -- the lateral movement if another body enters, then resume normally when clear.
+    local function roundBlocked(a,near,D,block)
+        if not a.round or a.curve or a.free or a.wreck or not D or not D.trafficCorridor then return false end
+        local delta=a.desired-a.lane
+        if math.abs(delta)<.05 then return false end
+        local side=delta>0 and 1 or -1
+        local s,c=math.sin(a.yaw),math.cos(a.yaw) local horizon=.2
+        local ax,az=s*a.velocity*horizon,-c*a.velocity*horizon
+        local lx,lz=c*delta,s*delta
+        for _,b in ipairs(near) do if b~=a and b.x and b.yaw then
+            local speed=b.velocity or 0 local x,z=b.x-a.x,b.z-a.z
+            local reach=math.abs(delta)+36+(math.abs(speed)+math.abs(a.velocity))*horizon+(a.extra or 0)+(b.extra or 0)
+            if x*x+z*z<reach*reach then
+                local bs,bc=math.sin(b.yaw),math.cos(b.yaw)
+                local bx,bz=bs*speed*horizon,-bc*speed*horizon
+                if b.free then bx,bz=(b.free.vx or 0)*horizon,(b.free.vz or 0)*horizon
+                elseif b.e==a.e and b.sign==a.sign and b.desired and b.lane then
+                    local shift=math.clamp(b.desired-b.lane,-8*horizon,8*horizon)
+                    bx+=bc*shift bz+=bs*shift
+                end
+                -- The actual stationary current-lane obstruction is what this
+                -- existing round maneuver is leaving; keep its established slow
+                -- pull-out logic when the chosen lane really clears its envelope.
+                local lat=x*c+z*s local toward=lat*side local future=(lat+bx*c+bz*s)*side
+                local leaving=block and block.actor==b and math.abs(speed)<3 and x*s-z*c>0
+                    and math.abs(lat)<3.4+(b.extra and b.extra>0 and .5 or 0)
+                    and math.abs(a.desired-block.lat)>block.span+.6
+                if not leaving and math.max(toward,future)>.15 and D.trafficCorridor(a,b,lx,lz,ax,az,bx,bz,.4) then return true end
+            end
+        end end
+        return false
+    end
+    local function crossingRound(a)
+        return a.round and a.lanes and (a.desired<0 or a.lane<a.lanes[1]-.1)
+    end
+    local function plan(flow,v,D)
         for i=#alerts,1,-1 do if flow.time-alerts[i].at>1.5 then table.remove(alerts,i) end end
         local near={}
         -- The Q4 visible retention band extends beyond 800 studs. A rendered car
@@ -26510,7 +26949,7 @@ function Flow.new(G,R,parent,net,userId,graph)
         flow.planRadius=radius
         local radius2=radius*radius
         for _,a in ipairs(flow.cars) do
-            a.emergencyBrake=nil
+            a.emergencyBrake=nil a.roundHold=nil
             if a.hidden and flow.time<a.hidden then if a.taxi then endCab(a) end a.goal=a.cruise settle(a)
             elseif a.x and (v.x-a.x)^2+(v.z-a.z)^2<radius2 then
                 near[#near+1]=a
@@ -26549,7 +26988,9 @@ function Flow.new(G,R,parent,net,userId,graph)
             local block,wide
             local rearClear=true
             local lead=1e3 -- what the moving cars ahead allow
-            local emergency -- only an imminent, parallel same-lane approach
+            local emergency -- only an imminent physical approach
+            local oppositeLimit -- active detour currently occupying an opposing lane
+            local crossing=crossingRound(a)
             local other
             if a.lanes then other=math.abs(a.lane-a.lanes[1])<math.abs(a.lane-a.lanes[2]) and a.lanes[2] or a.lanes[1]
             else other=a.lane>14 and 8 or 20 end
@@ -26572,6 +27013,8 @@ function Flow.new(G,R,parent,net,userId,graph)
                         end
                         for i=2,#c.x-1 do if c.s[i]>a.u then local w=math.atan2(c.x[i+1]-c.x[i],-(c.z[i+1]-c.z[i])) c.yaw[i]=c.yaw[i-1]+(w-c.yaw[i-1]+pi)%(2*pi)-pi end end
                     end
+                elseif (a.stuck or 0)>2.5 and not c.moved and a.to and c.len-a.u<=7 then
+                    a.stuck=0 tailLane(a,near,D)
                 end
             elseif left<230 then
                 local n,f=a.node,a.from
@@ -26657,7 +27100,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                     local span=b.kind==0 and 3.6+3.4*math.abs(math.cos(a.yaw-b.yaw))+8*math.abs(math.sin(a.yaw-b.yaw)) or 7
                     if b.wreck and along>0 and along<70 and math.abs(lateral)<span then
                         a.blocked=flow.time
-                        if not block or along<block.along then wide=wide or {} block=wide block.along,block.lat,block.span,block.own=along,lateral+a.lane,span,b.own end
+                        if not block or along<block.along then wide=wide or {} block=wide block.along,block.lat,block.span,block.own,block.actor=along,lateral+a.lane,span,b.own,b end
                     end
                     if along>0 and along<129 and math.abs(lateral)<span and (math.cos(a.yaw-b.yaw)>.86 or b.wreck or b.kind~=0 and along<44 and math.abs(lateral)<5.4 and (b.curve or b.pass)) then
                         -- The ordinary headway brake can be too late when a queue has just stopped.
@@ -26676,12 +27119,33 @@ function Flow.new(G,R,parent,net,userId,graph)
                             if b.kind~=0 then lead=math.min(lead,target) end
                         end
                     end
+                    -- An opposing ordinary lane does not follow other opposing traffic.
+                    -- Exception: an active detour is physically crossing/occupying this
+                    -- very lane. Both vehicles must leave enough shared brake distance,
+                    -- not drive through a temporarily stopped car at opposite heading.
+                    if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.free and not b.free and not a.wreck and not b.wreck
+                        and along>0 and along<129 and (crossing or crossingRound(b)) and D and D.trafficCorridor then
+                        local rel=math.cos(a.yaw-b.yaw)
+                        if rel<-.86 and D.trafficCorridor(a,b,0,0,dx*along,dz*along,0,0,.4) then
+                            local speed,other=math.max(0,a.velocity),math.max(0,-b.velocity*rel)
+                            local available=along-19-a.extra-b.extra-other*other/84-(speed+other)*.1
+                            local safe=math.sqrt(math.max(0,84*available))
+                            oppositeLimit=math.min(oppositeLimit or safe,safe) lead=math.min(lead,safe)
+                            if safe<speed-.5 then emergency=math.min(emergency or safe,safe) end
+                        end
+                    end
                 end
             end
             if not flow.preview then
                 local x,z=v.x-a.x,v.z-a.z
                 local gap=x*dx+z*dz
-                if math.abs(x*dz-z*dx)<6.7 and gap>15 and gap<85 and math.cos(v.yaw-a.yaw)>.64 then
+                local tailClear=false
+                if a.curve and a.curve.tail and not flow.footMode and x*x+z*z<100^2 then
+                    local hit,checked=tailPlayerGap(a,v,D)
+                    if hit then target=math.min(target,math.sqrt(math.max(0,84*(hit-5-a.velocity*.1))))
+                    elseif checked and math.abs(v.speed)<.5 then tailClear=true end
+                end
+                if not tailClear and math.abs(x*dz-z*dx)<6.7 and gap>15 and gap<85 and math.cos(v.yaw-a.yaw)>.64 then
                     target=math.min(target,math.max(0,v.speed+.6*(gap-27-a.extra)))
                 end
             end
@@ -26727,7 +27191,14 @@ function Flow.new(G,R,parent,net,userId,graph)
                 a.honkAt=flow.time+5+(a.id%5) flow.honkAt=flow.time+1.1 G.honk(a)
             end
             if a.round then
-                if not block and flow.time>a.round then a.round=nil a.desired=a.lanes and a.lanes[a.way==0 and 1+a.id%2 or a.way>0 and 2 or 1] or 19 a.blink=flow.time+2.2
+                if not block and flow.time>a.round then
+                    local lane=a.lanes and a.lanes[a.way==0 and 1+a.id%2 or a.way>0 and 2 or 1] or 19
+                    if a.lanes and a.lane<a.lanes[1]-.1 then
+                        -- Keep the existing slow, revalidated lateral return until the
+                        -- body is out of the opposing corridor, even when it must wait.
+                        if a.desired~=lane then a.desired=lane a.blink=flow.time+2.2 end
+                        a.round=flow.time+.8 target=math.min(target,26)
+                    else a.round=nil a.desired=lane a.blink=flow.time+2.2 end
                 else target=math.min(target,26) if block then a.round=flow.time+1.6 end end
             elseif block and (a.waited or 0)>2 and a.lanes and not a.curve then
                 for _,lane in ipairs({a.lanes[2],a.lanes[1],-a.lanes[1]-1,-a.lanes[2]}) do
@@ -26766,7 +27237,9 @@ function Flow.new(G,R,parent,net,userId,graph)
                 a.desired=other a.nextShift=flow.time+(driver.name=="hurry" and 8 or 13) a.blink=flow.time+2.2
             end
             target=cabPlan(a,v,target,free and voluntaryFree,block~=nil or held,panicking,yield,left)
+            if oppositeLimit then target=math.min(target,oppositeLimit) end
             if emergency then target=math.min(target,emergency) a.emergencyBrake=target<a.velocity end
+            if a.round then a.roundHold=roundBlocked(a,near,D,block) end
             a.goal=target
             a.idle=a.velocity<1 and (a.idle or 0)+.1 or 0
         end
@@ -26981,7 +27454,7 @@ function Flow.new(G,R,parent,net,userId,graph)
         if self.time>(self.planAt or 0) then
             self.planAt=self.time+.1
             parking(v)
-            plan(self,v)
+            plan(self,v,D)
         end
         -- the streets around the player are the busiest ones: cars from the other end of town come to the next blocks, unseen
         if self.time>(self.fillAt or 0) and not self.test and not garage then
@@ -27024,7 +27497,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
             else a.velocity=a.velocity+math.clamp(target-a.velocity,-(a.emergencyBrake and 66 or 42)*dt,12*dt) end
-            if self.time>a.blink-1.64 and not a.curve then local r=(a.kind==9 and math.min(13,a.velocity*.12) or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
+            if self.time>a.blink-1.64 and not a.curve and not (a.round and a.roundHold) then local r=(a.kind==9 and math.min(13,a.velocity*.12) or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
             if a.free then elseif a.e then advance(a,a.velocity*dt) else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1) end
             if a.free then
             elseif not wasFar or self.time>=(a.refresh or 0) then
@@ -29337,7 +29810,7 @@ task.spawn(function()
                     if n>0 then boned=boned+1 end
                 end
             end
-            model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes)
+            model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
             if name:match("_v3$") or name:match("_t3$") then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
             if name:match("^fashion_watch_") then
                 -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
@@ -29422,6 +29895,8 @@ local WEAPONS={
 }
 local ORDER={"pistol","makarov","m1911","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","six","rocket","baton","chainsaw"}
 local Atelier={}
+Atelier.showcaseParking=setmetatable({},{__mode="k"})
+Atelier.showcaseIndex=setmetatable({},{__mode="k"})
 Atelier.Guns=require(store:WaitForChild("Guns"))
 do
 local A=Atelier
@@ -29820,6 +30295,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
+    Atelier.showcaseIndex[p]=index
     if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
     if Atelier.hustle and Atelier.hustle.jobPose then Atelier.hustle.jobPose(p,carAt[p],now) end
     -- R55: only to those who can see the car (devices draw other drivers up to 760 studs away): a full server sent each
@@ -29855,6 +30331,7 @@ local footRemote=Instance.new("RemoteEvent") footRemote.Name="Foot" footRemote.P
 local armsRemote=Instance.new("RemoteEvent") armsRemote.Name="ArmsNet" armsRemote.Parent=store
 local shotEvent=Instance.new("BindableEvent") shotEvent.Name="NYD_Shot" shotEvent.Parent=SS
 local function toCar(p)
+    Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil
     p:SetAttribute("OnFoot",false)
     local root,h=rootOf(p)
     if h then pcall(function() h:UnequipTools() end) end
@@ -30167,6 +30644,7 @@ end
 Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
+    Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil
     if Atelier.estate and Atelier.estate.guests then Atelier.estate.guests.reset(p) end
     p:SetAttribute("GuestVisit",false)
     if Atelier.career and Atelier.career.patrol then Atelier.career.patrol.reset(p) end
@@ -30209,7 +30687,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 function Wanted.add(p,n,reason) if typeof(p)=="Instance" and p:IsA("Player") then setStars(p,stars(p)+(tonumber(n) or 1)) seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p) end end
 function Wanted.get(p) return stars(p) end
@@ -30329,6 +30807,9 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         root.CFrame=spot
         h.WalkSpeed=16
         Atelier.safe[p]=spot
+        -- A showcase can only refer to the car from this real, accepted public exit.
+        local id=p:GetAttribute("NYDOwnDriving")
+        Atelier.showcaseParking[p]=type(id)=="string" and {id=id,at=car,char=p.Character} or nil
         p:SetAttribute("OnFoot",true)
         task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
     elseif op=="landed" then
@@ -30662,6 +31143,7 @@ do
     ok,err=pcall(function()
         Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
             store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,players=function() return Players:GetPlayers() end,
+            showcaseParking=function(p) return Atelier.showcaseParking[p],Atelier.showcaseIndex[p],carStamp[p] end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
             place=function(p,pos,yaw) carAt[p]=pos carBearing[p]=yaw carStamp[p]=os.clock() p:SetAttribute("CarPos",pos) end,
@@ -33089,6 +33571,10 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
 
 
 

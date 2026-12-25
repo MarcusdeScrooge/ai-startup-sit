@@ -71,9 +71,15 @@ local function addRoute(control,kind,step)
     local tail=control[#control]
     points[#points+1]={x=tail[1],z=tail[2],y=tail[3],post=#control}
     local dist=0
+    local first,last=points[1],points[#points]
+    local closed=kind==3 and #points>2 and first.x==last.x and first.z==last.z and first.y==last.y
     for i,p in ipairs(points) do
         p.s=dist
         local a,b=points[math.max(1,i-1)],points[math.min(#points,i+1)]
+        -- The closed authored ring repeats its first point at the end. Use the same
+        -- centered direction across that seam, just like interior samples: otherwise
+        -- its two one-sided normals offset an outer lane to different positions.
+        if closed and (i==1 or i==#points) then a,b=points[#points-1],points[2] end
         local len=sqrt((b.x-a.x)^2+(b.z-a.z)^2)
         p.fx,p.fz=(b.x-a.x)/len,(b.z-a.z)/len
         if i<#points then

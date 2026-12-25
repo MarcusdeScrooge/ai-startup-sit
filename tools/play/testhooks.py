@@ -200,11 +200,14 @@ def route_diagnostic(source):
             if walker then target,held=person(a,walker.x,walker.z,dx,dz,target) end
             for _,q in ipairs(G.people or empty) do local old=target target=person(a,q.X,q.Z,dx,dz,target) if diag and target<old then diag.personX=q.X diag.personZ=q.Z end end
             if diag then diag.people=target diag.held=held end''')
+    opposite_line='            if oppositeLimit then target=math.min(target,oppositeLimit) end\n' if 'if oppositeLimit then target=math.min(target,oppositeLimit)' in source else ''
+    opposite_line='            if oppositeLimit then target=math.min(target,oppositeLimit) end\n' if 'if oppositeLimit then target=math.min(target,oppositeLimit)' in source else ''
     emergency_line='            if emergency then target=math.min(target,emergency) a.emergencyBrake=target<a.velocity end\n' if 'if emergency then target=math.min(target,emergency)' in source else ''
+    round_line='            if a.round then a.roundHold=roundBlocked(a,near,D,block) end\n' if 'a.roundHold=roundBlocked' in source else ''
     rep('''            target=cabPlan(a,v,target,free and voluntaryFree,block~=nil or held,panicking,yield,left)
-'''+emergency_line+'''            a.goal=target''', '''            if diag then diag.preCab=target diag.block=block and block.along diag.desiredAfter=a.desired diag.passAfter=a.pass and a.pass.n.id diag.reserveAfter=a.pass and a.pass.c.lane diag.round=a.round~=nil end
+'''+opposite_line+emergency_line+round_line+'''            a.goal=target''', '''            if diag then diag.preCab=target diag.block=block and block.along diag.desiredAfter=a.desired diag.passAfter=a.pass and a.pass.n.id diag.reserveAfter=a.pass and a.pass.c.lane diag.round=a.round~=nil end
             target=cabPlan(a,v,target,free and voluntaryFree,block~=nil or held,panicking,yield,left)
-'''+emergency_line+'''            a.goal=target
+'''+opposite_line+emergency_line+round_line+'''            a.goal=target
             if diag then diag.final=target G._routePlanDiag(a,diag) end''')
     rep('''    function flow:profile(w) show=w("t.show",show)''','''    function flow:_routeDiagGraph() return graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach end
     function flow:profile(w) show=w("t.show",show)''')
@@ -215,6 +218,8 @@ def instrument(module, source, requested):
     # `None` means all guards are included, as in mkplay.py's default behavior.
     def enabled(part):
         return requested is None or part in requested
+    if module == 'Estate' and enabled('showcase64') and 'function S.tick() local now=workspace:GetServerTimeNow()' in source:
+        source = replace_once(source, '        E.showcase=S', '        S._testRecord=function(p) return show[p] end\n        S._testParking=function(p) return c.showcaseParking(p) end\n        E.showcase=S')
     if module == 'Peds' and enabled('pedsindex64'):
         source = peds(source)
     if module == 'Peds' and enabled('pedweather64'):

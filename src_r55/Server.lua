@@ -167,7 +167,7 @@ task.spawn(function()
                     if n>0 then boned=boned+1 end
                 end
             end
-            model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes)
+            model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
             if name:match("_v3$") or name:match("_t3$") then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
             if name:match("^fashion_watch_") then
                 -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
@@ -252,6 +252,8 @@ local WEAPONS={
 }
 local ORDER={"pistol","makarov","m1911","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","six","rocket","baton","chainsaw"}
 local Atelier={}
+Atelier.showcaseParking=setmetatable({},{__mode="k"})
+Atelier.showcaseIndex=setmetatable({},{__mode="k"})
 Atelier.Guns=require(store:WaitForChild("Guns"))
 do
 local A=Atelier
@@ -650,6 +652,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
+    Atelier.showcaseIndex[p]=index
     if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
     if Atelier.hustle and Atelier.hustle.jobPose then Atelier.hustle.jobPose(p,carAt[p],now) end
     -- R55: only to those who can see the car (devices draw other drivers up to 760 studs away): a full server sent each
@@ -685,6 +688,7 @@ local footRemote=Instance.new("RemoteEvent") footRemote.Name="Foot" footRemote.P
 local armsRemote=Instance.new("RemoteEvent") armsRemote.Name="ArmsNet" armsRemote.Parent=store
 local shotEvent=Instance.new("BindableEvent") shotEvent.Name="NYD_Shot" shotEvent.Parent=SS
 local function toCar(p)
+    Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil
     p:SetAttribute("OnFoot",false)
     local root,h=rootOf(p)
     if h then pcall(function() h:UnequipTools() end) end
@@ -997,6 +1001,7 @@ end
 Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
+    Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil
     if Atelier.estate and Atelier.estate.guests then Atelier.estate.guests.reset(p) end
     p:SetAttribute("GuestVisit",false)
     if Atelier.career and Atelier.career.patrol then Atelier.career.patrol.reset(p) end
@@ -1039,7 +1044,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 function Wanted.add(p,n,reason) if typeof(p)=="Instance" and p:IsA("Player") then setStars(p,stars(p)+(tonumber(n) or 1)) seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p) end end
 function Wanted.get(p) return stars(p) end
@@ -1159,6 +1164,9 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         root.CFrame=spot
         h.WalkSpeed=16
         Atelier.safe[p]=spot
+        -- A showcase can only refer to the car from this real, accepted public exit.
+        local id=p:GetAttribute("NYDOwnDriving")
+        Atelier.showcaseParking[p]=type(id)=="string" and {id=id,at=car,char=p.Character} or nil
         p:SetAttribute("OnFoot",true)
         task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
     elseif op=="landed" then
@@ -1492,6 +1500,7 @@ do
     ok,err=pcall(function()
         Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
             store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,players=function() return Players:GetPlayers() end,
+            showcaseParking=function(p) return Atelier.showcaseParking[p],Atelier.showcaseIndex[p],carStamp[p] end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
             place=function(p,pos,yaw) carAt[p]=pos carBearing[p]=yaw carStamp[p]=os.clock() p:SetAttribute("CarPos",pos) end,
