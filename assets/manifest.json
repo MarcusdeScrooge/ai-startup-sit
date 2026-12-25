@@ -1122,5 +1122,9 @@
   "models/r65_velaro_hood_v3.glb": {
     "assetId": "94910244188112",
     "type": "Model"
+  },
+  "models/r65_sirocco_engine_v1.glb": {
+    "assetId": "107009182757896",
+    "type": "Model"
   }
 }
