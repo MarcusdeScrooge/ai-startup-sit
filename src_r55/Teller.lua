@@ -43,6 +43,7 @@ function Teller.start(store)
         local job=jobs[p]
         if not job then return end
         jobs[p]=nil busy[job.id]=nil
+        if job.patrol then pcall(wanted.Invoke,wanted,"patrolClose",p,"store"..job.id,job.start) end
         local counter=counters[job.id]
         for k,v in pairs({Started=0,Robber=0,Stage=0,Fear=0,Bag=0,Pause=false}) do counter:SetAttribute(k,v) end
         return job
@@ -112,6 +113,7 @@ function Teller.start(store)
                 if what=="alarm" then
                     counter:SetAttribute("Started",now())
                     if (p:GetAttribute("Wanted") or 0)<1 then wanted:Invoke("add",p,1,"alarm") else wanted:Invoke("seen",p) end
+                    job.patrol=true pcall(wanted.Invoke,wanted,"patrolOpen",p,"store"..job.id,job.start)
                 end
                 if what=="done" then free(p) pay(p,job)
                 elseif what=="lost" then
@@ -414,12 +416,16 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         local q=f:PointToObjectSpace(r.Position)
         if math.abs(q.X)<34 and q.Y>0 and q.Y<17 and q.Z>0 and q.Z<80 then alert(p) end
     end)
-    local function reset() for k,v in pairs({StartTime=0,User=0,Stage=0,Part=0,Left=0,Pause=false}) do bank:SetAttribute(k,v) end end
+    local function reset(job)
+        if job then pcall(wanted.Invoke,wanted,"patrolClose",job.p,"bank",job.t) end
+        for k,v in pairs({StartTime=0,User=0,Stage=0,Part=0,Left=0,Pause=false}) do bank:SetAttribute(k,v) end
+    end
     pad.Triggered:Connect(function(p)
         local t=now()
         if valid(p) and state.begin(p,t) then
             bank:SetAttribute("StartTime",t) bank:SetAttribute("User",p.UserId) bank:SetAttribute("Stage",1) bank:SetAttribute("Part",0)
             alert(p) pcall(wanted.Invoke,wanted,"add",p,2,"tide_alarm")
+            pcall(wanted.Invoke,wanted,"patrolOpen",p,"bank",t)
         end
     end)
     task.spawn(function()
@@ -463,12 +469,12 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         if job then
             local r=root(job.p)
             local q=r and f:PointToObjectSpace(r.Position)
-            if not r then state.cancel(job) reset() if job.stage==2 then state.closed=t+900 end -- dead or gone
+            if not r then state.cancel(job) reset(job) if job.stage==2 then state.closed=t+900 end -- dead or gone
             elseif job.stage==1 then
                 local near=(r.Position-panel.Position).Magnitude<24 and q.Z>30
                 local what=state.work(job,.12,near)
                 bank:SetAttribute("Part",math.floor(job.part*50)/50) bank:SetAttribute("Pause",not near) panic=math.max(panic,t+8)
-                if what=="lost" then state.cancel(job) reset() remote:FireClient(job.p,"say","ВЗЛОМ СОРВАН")
+                if what=="lost" then state.cancel(job) reset(job) remote:FireClient(job.p,"say","ВЗЛОМ СОРВАН")
                 elseif what=="open" then
                     state.closed=t+900 bank:SetAttribute("NextOpen",state.closed) job.sum=math.random(15000,30000) job.limit=t+60 job.got=0
                     bank:SetAttribute("Stage",2) bank:SetAttribute("Left",3) pad.Enabled=false
@@ -486,7 +492,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
                 end
                 if job.left<=0 or t>job.limit or (q.Z<-8 and job.got>0) then
                     if job.got>0 then local spot=Teller.hide(f*V(0,0,-6)) Teller.escape(job.p,job.got,spot) remote:FireClient(job.p,"paid",job.got,spot,"all") end
-                    bags.taken=job.taken state.cancel(job) reset()
+                    bags.taken=job.taken state.cancel(job) reset(job)
                 end
             end
         end

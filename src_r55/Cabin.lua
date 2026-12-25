@@ -3,6 +3,7 @@
 -- bonnet, everything of its own inside is hidden and the cabin rides on the body frame. In all other views the cabin is out of the world.
 local Cabin={}
 local Data=require(script.Parent:WaitForChild("CabinData"))
+local Works=require(script.Parent:WaitForChild("Works"))
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local clamp,floor,abs,min,max,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.pi
 local M,F=Enum.Material,Enum.Font
@@ -395,7 +396,7 @@ function Cabin.new(G,rig,spec,color)
         d=b and Data[b.use] and borrow(Data[b.use],b)
     end
     if not d then return nil end
-    local self={G=G,rig=rig,spec=spec,d=d,color=color,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}
+    local self={G=G,rig=rig,spec=spec,d=d,color=color,mods=G.mods,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}
     self.eyeAt=vec(d.eye) self.hub=vec(d.hub) self.axis=vec(d.axis).Unit
     return setmetatable(self,{__index=Cabin})
 end
@@ -411,6 +412,7 @@ function Cabin:build()
     local m=Instance.new("Model") m.Name="Cabin"
     local list,cf={},{}
     self.static,self.staticCF,self.turning,self.arms={},{},{},{L={},R={}}
+    if self.rig.workshopID or G.workshopCapture then self.workshopRecords={} end
     local k0,o0=d.k or 1,d.o or V()
     for _,e0 in ipairs(kit.parts) do if not (d.guest and e0.mat=="script") then
         local e=d.guest and {group=e0.group,mat=e0.mat,color=e0.color,cf=C(e0.cf.Position*k0+o0)*e0.cf.Rotation} or e0
@@ -422,6 +424,12 @@ function Cabin:build()
         if e.mat=="paint" then pcall(function() p.TextureID="" end) p.Color=self.color
         elseif e.mat=="light" or e.mat=="star" then pcall(function() p.TextureID="" end) p.Color=hex(e.mat=="light" and d.amb or 0xDCE8FF)
         else p.Color=tex~="" and Color3.new(1,1,1) or hex(e.color) end
+        if not d.guest then
+            if self.workshopRecords then
+                local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
+            end
+            Works.cabinDress(p,e,self.mods)
+        end
         if e.mat=="light" then self.glow=self.glow or {} table.insert(self.glow,p) elseif e.mat=="star" then self.stars=p end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})

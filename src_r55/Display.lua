@@ -82,8 +82,9 @@ function UI.create(G,player,input,R,palette,action)
         local y=185+i*26
         label(menu,1,y-14,142,24,desc,13,sub)
         frame(menu,133,y-5,181,5,glass,0,3)
-        local bar=frame(menu,133,y-5,181,5,ice,0,3)
-        stats[i]={fill=bar,value=label(menu,313,y-15,84,24,"",14,fg,right)}
+        local bar=frame(menu,133,y-5,181,5,ice,0,3) bar.Name="StatFill"..i
+        local value=label(menu,313,y-15,84,24,"",14,fg,right) value.Name="StatValue"..i
+        stats[i]={fill=bar,value=value}
     end
     local paints,chips={},{}
     for i,c in ipairs(palette) do
@@ -95,8 +96,10 @@ function UI.create(G,player,input,R,palette,action)
         paints[i]=ring
         chip.TextSize=12 chips[i]=chip
     end
-    label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
-    label(menu,1,408,397,20,"КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА",13,sub)
+    local colorHeading=label(menu,1,276,250,20,"ЦВЕТ КУЗОВА",13,sub)
+    local factoryLivery=label(menu,1,302,397,42,"ЗАВОДСКАЯ ЛИВРЕЯ  •  КАРБОН / ЗОЛОТО",15,ice)
+    factoryLivery.Visible=false
+    local tuningLabel=label(menu,1,408,397,20,"КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА",13,sub)
     local rimBtn=btn(menu,0,434,262,43,"МАСТЕРСКАЯ   ›","works",15,ice,dark)
     local stage=btn(menu,236,558,161,46,"","bay",14,glass)
     btn(menu,270,434,127,43,"МАСШТАБ","zoom",14,glass)
@@ -253,10 +256,10 @@ function UI.create(G,player,input,R,palette,action)
         local list=base("ScrollingFrame",creditPanel,24,62,w-48,h-80,dark,1)
         list.ZIndex=61 list.ScrollBarThickness=5 list.AutomaticCanvasSize=Enum.AutomaticSize.Y list.CanvasSize=UDim2.new()
         local body=label(list,0,0,w-60,20,table.concat({
-            "Модели взяты с Sketchfab по лицензии Creative Commons Attribution 4.0 (CC BY 4.0) и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
+            "Модели взяты из открытых источников по лицензиям Creative Commons Attribution 4.0 (CC BY 4.0) и CC0 и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk  •  jkazulyblanco  •  vicent091036",
             "",
             "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
             "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4",
@@ -266,6 +269,9 @@ function UI.create(G,player,input,R,palette,action)
             "",
             "СНАРЯЖЕНИЕ",
             "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129",
+            "",
+            "ОДЕЖДА И ЧАСЫ",
+            "Víctor Hernández и pistolgripmedia (CC BY 4.0), ambientCG (CC0). Детали оптимизированы для игры; отдельная лицензия брендов не заявлена.",
             "",
             "ЗВУКИ",
             "BigSoundBank (CC0), библиотека звуков Roblox",
@@ -319,6 +325,29 @@ function UI.create(G,player,input,R,palette,action)
         left.Position=U(33,H-155)
         pedals.Position=U(W-302,H-254)
     end
+    function ui:cameraAvailable()
+        return gui.Enabled and hud.Visible and not garage.Visible and not overlay.Visible and not creditPanel
+    end
+    function ui:cameraFree(pos)
+        if not self:cameraAvailable() then return false end
+        -- Scaled HUD hit boxes also protect controls during the first layout and in the test player.
+        local x,y=pos.X/self.scale,pos.Y/self.scale
+        local function inside(f,parent,h)
+            if not f.Visible or parent and not parent.Visible then return false end
+            local px=f.Position.X.Offset+(parent and parent.Position.X.Offset or 0)
+            local py=f.Position.Y.Offset+(parent and parent.Position.Y.Offset or 0)
+            return x>=px and x<px+f.Size.X.Offset and y>=py and y<py+(h or f.Size.Y.Offset)
+        end
+        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(map) or inside(bench,head) then return false end
+        -- Includes buttons belonging to the other HUD modules (phone, exit, prompts, etc.).
+        local ok,hits=pcall(function() return gui.Parent:GetGuiObjectsAtPosition(pos.X,pos.Y) end)
+        if ok and type(hits)=="table" then
+            for _,g in ipairs(hits) do
+                if g:IsA("GuiButton") or g:IsA("TextBox") or g:IsA("ScrollingFrame") or g.Active then return false end
+            end
+        end
+        return true
+    end
     local samples,elapsed,slowest=0,0,0
     function ui:sample(dt,skin)
         if not performance.Visible then return end
@@ -369,8 +398,12 @@ function UI.create(G,player,input,R,palette,action)
         number.Text="СТУДИЯ   /   ТЮНИНГ"
         local vals={s.top/330,s.accel/55,s.grip/1.2}
         local names={s.top.." км/ч",string.format("%.1f с",106/(s.accel-6)),math.floor(s.grip*80).."%"}
-        for i,v in ipairs(stats) do v.fill.Size=U(181*vals[i],5) v.value.Text=names[i] end
-        for i,o in ipairs(paints) do o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
+        for i,v in ipairs(stats) do v.fill.Size=U(181*math.clamp(vals[i],0,1),5) v.value.Text=names[i] end
+        local showPaint=not (G.works and G.works.open)
+        factoryLivery.Visible=showPaint and s.fixedLivery==true
+        colorHeading.Text=s.fixedLivery and "ОРИГИНАЛЬНЫЙ КУЗОВ" or "ЦВЕТ КУЗОВА"
+        tuningLabel.Text=s.fixedLivery and "ДИСКИ, САЛОН, ТОНИРОВКА, ПОСАДКА" or "КАРБОН, ДИСКИ, ТОНИРОВКА, ПОСАДКА"
+        for i,o in ipairs(paints) do o.Visible=showPaint and not s.fixedLivery o.BackgroundTransparency=i==paint and 0 or 1 local need=G.career and G.career.locked(i) chips[i].Text=need and tostring(need) or "" chips[i].TextColor3=color(dark) chips[i].BackgroundTransparency=need and .62 or 0 end
         quality.Text="ГРАФИКА   "..({"LOW","MEDIUM","HIGH","ULTRA"})[G.quality]
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
         if G.dayClock then time.Text=G.dayClock() end

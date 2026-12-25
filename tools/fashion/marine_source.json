@@ -1,0 +1,51 @@
+{
+  "source": {
+    "author": "V\u00edctor Hern\u00e1ndez (https://sketchfab.com/victorhugohc)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/invicta-watch-76347eb0081744ef9b46dafb8ebd3d96",
+    "title": "Invicta Watch"
+  },
+  "source_sha256": "0087e136c227b1d8882bc0d3431c95f00377b588ead52eeb310352225831ee0a",
+  "original_tris": 13354,
+  "arc_length_mm": 55.327,
+  "scale_studs_per_mm": 0.025,
+  "aperture_center_source_y_mm": -24.555268289269844,
+  "aperture_x": 1.015398234889674,
+  "aperture_z": 0.9539634250910003,
+  "source_clasp": false,
+  "macro": {
+    "file": "fashion_watch_marine.glb",
+    "sha256": "f0d0c1c45b9186734b0fca70e66b589422870db03902c701a5494136adc64e02",
+    "triangles": 13354,
+    "meshparts": {
+      "W_metal_01_polished": 6880,
+      "W_metal_02_brushed": 2532,
+      "W_metal_03_case": 1362,
+      "W_dial_04_markers": 2104,
+      "W_dial_05_bezel": 120,
+      "W_dial_06_dial": 58,
+      "W_glass_01_d4f1ff": 298
+    }
+  },
+  "world": {
+    "file": "fashion_watch_marine_world.glb",
+    "sha256": "ced71b8a87c1d9df60dceb728644cc6339f308c26a02dc98b232fb28cf95d6ea",
+    "triangles": 8515,
+    "meshparts": {
+      "W_metal_01_polished": 3741,
+      "W_metal_02_brushed": 2532,
+      "W_metal_03_case": 926,
+      "W_dial_04_markers": 840,
+      "W_dial_05_bezel": 120,
+      "W_dial_06_dial": 58,
+      "W_glass_01_d4f1ff": 298
+    }
+  },
+  "archive": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-071/76347eb0081744ef9b46dafb8ebd3d96.glb",
+  "source_author_statement": "Made in blender. Real scale. Published Apr 14 2018; re-uploaded Mar 22 2021.",
+  "source_page": "https://sketchfab.com/3d-models/invicta-watch-76347eb0081744ef9b46dafb8ebd3d96",
+  "articulated_links": 30,
+  "modifications": "Existing source watch geometry and UVs; rigid repositioning of all 30 separate original bracelet links around a wrist (no added links/clasp), original crystal made transparent, originally branded dial texture recolored and completely relabeled VORSAINE / MARINE 01, distinct navy/blue-green/copper color identity and metal finishes, lower world LOD with source QEM, invisible REF marker.",
+  "rights_note": "CC BY 4.0 applies to the author-contributed mesh/texture; does not automatically grant third-party brand/trade-dress rights. Distinct fictional mark, altered palette, no original branding retained.",
+  "verification": "Static finite geometry, REF node AND mesh .2, 7 genuine parts, real textured dial, normalized -Z face / +Y wrist axis, alpha crystal, exact SHA; independently reviewed actual macro/world PBR renders and aperture. Roblox runtime not independently verified by preparation agent."
+}

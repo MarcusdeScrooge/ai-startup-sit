@@ -4,6 +4,7 @@ local Players=game:GetService("Players")
 local store=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local net=store:WaitForChild("Drivers")
 local R=require(store:WaitForChild("Region"))
+local Boutique=require(store:WaitForChild("Boutique"))
 local exhibit=workspace:FindFirstChild("Exhibit")
 if exhibit then exhibit:Destroy() end
 -- R48: shared clock (SA-MP pace, 1 game hour per real minute); every server opens at 06:24 in the morning.
@@ -41,12 +42,15 @@ local function join(player)
 end
 -- Imported car bodies (Open Cloud model uploads owned by the experience creator, see assets/manifest.json).
 task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
+-- VXR fails closed until the exact reviewed source upload ID is supplied by the integrator.
+local VXR_ASSET_ID=71720379915026 -- exact c56d9458 reviewed source; moderation Approved
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
     {"civic_v3",108067302126224},{"e46_v3",102816907554672},{"challenger_v3",93279418033653},{"porsche911_v3",116867508052993},
     {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
     {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
+    {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",74296785961426}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
@@ -82,14 +86,27 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"serafina_v3",103954240133269},
     {"valor_v3",114719694815900},
     {"torvane_v3",118600823452527},
+    -- Restore two previously uploaded, genuinely rigid LOW LOD bodies from the local
+    -- credited manifest. The existing Traffic.model legacy lookup/fallback is unchanged.
+    {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
 local CABIN_ASSETS={{"cab_maywald",82120367264157},{"cab_hai",115382362859169},{"cab_sonder",137380596249283},{"cab_kaban",133023391663966},{"cab_suprema",104390345244118},{"cab_kanzo",126414957301243},{"cab_braunhof",109207117560273},{"cab_rampart",75954849859210},{"cab_zuffen",74678218095487},{"cab_gelande",107230289063512},{"cab_sovereign",124167672017831},{"cab_miravo",105159388943537},{"cab_ironvale",101362072645443},
     {"cab_kaveria",131657346432307},{"cab_vantor",108960579490829},{"cab_aervelto",134436681639729},{"cab_torvane",119886923106657},{"cab_valor",102502315488133},{"cab_serafina",136221828730305},{"cab_spectra",100228483083452},{"cab_regent",106591444572413}}
+if VXR_ASSET_ID>0 then
+    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_velaro_v3" then
+        table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
+    end end
+end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
+-- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
+-- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
+local fashionN=0
+for _,a in ipairs(Boutique.ASSETS) do if a[2]>0 then fashionN+=1 table.insert(CAR_ASSETS,1+fashionN,a) end end
 local shelf=Instance.new("Folder")
 shelf.Name="NYDAssets"
+shelf:SetAttribute("FashionReady",fashionN==0)
 shelf.Parent=game:GetService("ReplicatedStorage")
 task.spawn(function()
     local insert=game:GetService("InsertService")
@@ -150,11 +167,37 @@ task.spawn(function()
                     if n>0 then boned=boned+1 end
                 end
             end
-            model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes)
+            model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
             if name:match("_v3$") or name:match("_t3$") then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
+            if name:match("^fashion_watch_") then
+                -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
+                -- Some Roblox imports use mesh.name instead of node.name. Normalize only that unique,
+                -- equilateral marker in these exact known approved sources; never infer a watch pivot.
+                local ref=nil local cubes={} local names={}
+                for _,d in ipairs(model:GetDescendants()) do if d:IsA("BasePart") then
+                    if d.Name:find("REF",1,true) then ref=d end
+                    if d:IsA("MeshPart") then
+                        names[#names+1]=d.Name.."="..tostring(d.Size)
+                        if (d.Name=="Cube.001" or d.Name=="Cube001" or d.Name=="Cube_001") and d.Size.X>0
+                            and math.abs(d.Size.X-d.Size.Y)<=d.Size.X*.02 and math.abs(d.Size.X-d.Size.Z)<=d.Size.X*.02 then
+                            cubes[#cubes+1]=d
+                        end
+                    end
+                end end
+                if not ref and #cubes==1 then
+                    ref=cubes[1] print("[NYD] fashion normalized imported REF",name,ref.Name,tostring(ref.Size))
+                    ref.Name="REF"
+                end
+                if not ref then warn("[NYD] fashion reference missing",name,table.concat(names," | ")) end
+                print("[NYD] fashion source",name,id,"meshes",meshes,"REF",ref~=nil)
+            end
             model.Parent=shelf
         else
             warn("NYD asset",name,id,res)
+        end
+        if fashionN>0 and k==1+fashionN then
+            shelf:SetAttribute("FashionReady",true)
+            print("[NYD] fashion queue completed")
         end
     end
     shelf:SetAttribute("Ready",true)
@@ -209,6 +252,8 @@ local WEAPONS={
 }
 local ORDER={"pistol","makarov","m1911","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","six","rocket","baton","chainsaw"}
 local Atelier={}
+Atelier.showcaseParking=setmetatable({},{__mode="k"})
+Atelier.showcaseIndex=setmetatable({},{__mode="k"})
 Atelier.Guns=require(store:WaitForChild("Guns"))
 do
 local A=Atelier
@@ -341,44 +386,109 @@ local function loadWallet(p)
         local ok,rank=pcall(function() return p:GetRankInGroup(game.CreatorId) end)
         owner=ok and rank>=255
     end
-    if owner then pr.boss=true for id in pairs(PRICES) do pr.owned[id]=true end end
+    if owner then pr.boss=true for id in pairs(PRICES) do if not (Atelier.auctionOnly and Atelier.auctionOnly[id]) then pr.owned[id]=true end end end
     if owner and (pr.cash or 0)<1e7 then pr.cash=1e7 end -- R57b: money for the owner's own tests, topped up on every visit
+    -- Only a successfully confirmed new wallet gets a welcome choice. Existing, owner and
+    -- temporary wallets retain their old story/progress exactly, even if Career was absent.
+    if loaded and data==nil and not pr.readOnly and not owner then
+        pr.life={career={welcome="pending",skip=true}} dirty[p]=true
+    end
     if not p.Parent then profile[p]=pr saveWallet(p,true) profile[p]=nil return end -- left while loading: free the save
     profile[p]=pr
     p:SetAttribute("WalletTemporary",pr.readOnly==true)
     publish(p)
 end
+-- R64: keep all persisted fields from the same revision. UpdateAsync can yield and call its transform again;
+-- neither an in-flight purchase nor a nested life/mod/receipt edit may change a snapshot already submitted.
+do
+    local function copyData(value,stack,depth)
+        if type(value)~="table" then return value end
+        if stack[value] or depth>40 then error("invalid cyclic wallet data") end
+        stack[value]=true
+        local out={}
+        for k,v in pairs(value) do out[k]=copyData(v,stack,depth+1) end
+        stack[value]=nil
+        return out
+    end
+    local function sameData(a,b)
+        if a==b then return true end
+        if type(a)~="table" or type(b)~="table" then return false end
+        for k,v in pairs(a) do if not sameData(v,b[k]) then return false end end
+        for k in pairs(b) do if a[k]==nil then return false end end
+        return true
+    end
+    function Atelier.walletSnapshot(pr)
+        local owned={}
+        for id in pairs(pr.owned) do owned[#owned+1]=id end
+        table.sort(owned)
+        local ammo={}
+        for id,r in pairs(pr.ammo) do ammo[id]={clip=r.clip,stock=r.stock} end
+        return {cash=pr.cash,owned=owned,daily=pr.daily,gear=copyData(pr.gear,{},0),ammo=ammo,life=copyData(pr.life,{},0)}
+    end
+    function Atelier.walletUnchanged(pr,snapshot)
+        -- Normally rev catches every gameplay edit; also retain dirty for lazy defaults in gear/ammo/life.
+        local ok,current=pcall(Atelier.walletSnapshot,pr)
+        return ok and sameData(current,snapshot)
+    end
+    function Atelier.walletRecordMatches(record,snapshot)
+        if type(record)~="table" then return false end
+        local data=table.clone(record) data.lock=nil
+        return sameData(data,snapshot)
+    end
+end
 function saveWallet(p,last)
     local pr=profile[p]
-    if not (wallets and pr and (dirty[p] or last)) or pr.readOnly then return end
+    if not (wallets and pr and (dirty[p] or last)) or pr.readOnly or pr.finalized then return end
     while pr.saving do task.wait(.1) end
+    -- Auction settlement may have finished as read-only/unknown while a queued autosave or leave waited.
+    -- Never write the stale in-memory copy over a possibly committed receipt, and never write a replaced profile.
+    if pr.readOnly or pr.finalized or profile[p]~=pr then return end
     if not dirty[p] and not last then return end
     pr.saving=true
-    local owned={}
-    for id in pairs(pr.owned) do owned[#owned+1]=id end
-    local ammo={}
-    for id,r in pairs(pr.ammo) do ammo[id]={clip=r.clip,stock=r.stock} end
     local rev=pr.rev or 0
+    local captured,snapshot=pcall(Atelier.walletSnapshot,pr)
+    if not captured then pr.saving=false dirty[p]=true return end
     local ok,lost
     for attempt=1,last and 3 or 1 do
         ok=pcall(function() wallets:UpdateAsync("u"..p.UserId,function(old)
-            lost=type(old)=="table" and type(old.lock)=="table" and old.lock.id~=game.JobId
-            if lost then return nil end -- another server has taken over this save: never write over it
-            return {cash=pr.cash,owned=owned,daily=pr.daily,gear=table.clone(pr.gear),ammo=ammo,life=pr.life,lock=not last and {id=game.JobId,t=os.time()} or nil}
+            local lock=type(old)=="table" and type(old.lock)=="table" and old.lock or nil
+            -- A successful load always acquires this session's lock. A stale callback,
+            -- including conflict re-entry inside the first request, must not write after
+            -- another server has already released it. A final can only acknowledge its
+            -- exact immutable record when there is no lock; it never writes without one.
+            if not lock or lock.id~=game.JobId then
+                lost=not (last and not lock and Atelier.walletRecordMatches(old,snapshot))
+                return nil
+            end
+            lost=false
+            local data=table.clone(snapshot)
+            data.lock=not last and {id=game.JobId,t=os.time()} or nil
+            return data
         end) end)
         if ok then break end
         task.wait(attempt)
     end
+    -- A confirmed final write is the end of this session's ownership of the key.
+    -- PlayerRemoving and BindToClose can both be queued; release the writer only
+    -- after marking final, so neither another final nor autosave can re-open it.
+    if ok and last and not lost then pr.finalized=true end
+    if last and not ok then
+        -- All final responses failed: the release may still have committed. Keep dirty,
+        -- but do not let a queued stale writer restart a transaction with an unknown lock.
+        pr.readOnly=true
+        if p.Parent then p:SetAttribute("WalletTemporary",true) end
+    end
     pr.saving=false
     if ok and lost then pr.readOnly=true if p.Parent then p:SetAttribute("WalletTemporary",true) end return end
-    -- Money earned while the request was in flight keeps the wallet dirty for the next save.
-    if ok and (pr.rev or 0)==rev then dirty[p]=nil end
+    -- Changes while the request was in flight belong to the next save, never half of this one.
+    if ok and (pr.rev or 0)==rev and Atelier.walletUnchanged(pr,snapshot) then dirty[p]=nil
+    else dirty[p]=true end
 end
 local Economy={}
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
 function Economy.add(p,amount,reason)
     local pr=profile[p]
-    if not pr or type(amount)~="number" or amount~=amount then return false end
+    if not pr or type(amount)~="number" or amount~=amount or pr.auctionTxn and amount<0 then return false end
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
@@ -387,7 +497,7 @@ function Economy.add(p,amount,reason)
 end
 function Economy.spend(p,amount,reason)
     local pr=profile[p]
-    if not pr or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
+    if not pr or pr.auctionTxn or type(amount)~="number" or amount<0 or pr.cash<amount then return false end
     return Economy.add(p,-amount,reason)
 end
 -- R51: a big purchase from a door or a price board takes two presses (one stray tap used to spend everything). True when
@@ -395,7 +505,7 @@ end
 local asked=setmetatable({},{__mode="k"})
 function Economy.sure(p,id)
     local pr,price=profile[p],PRICES[id] or 0
-    if not pr or pr.owned[id] or price<=0 or pr.cash<price then return true end
+    if not pr or pr.readOnly or pr.owned[id] or price<=0 or pr.cash<price then return true end
     local a=asked[p]
     if a and a.id==id and os.clock()-a.t<9 then asked[p]=nil return true end
     asked[p]={id=id,t=os.clock()}
@@ -405,6 +515,12 @@ function Economy.buy(p,id)
     local pr=profile[p]
     local price=PRICES[id]
     if not pr or not price then return "unknown" end
+    if Atelier.estate and Atelier.estate.guests and Atelier.estate.guests.isGuest(p) then return "guest" end
+    if Atelier.auctionOnly and Atelier.auctionOnly[id] then return "auction" end
+    if pr.auctionTxn then return "busy" end
+    -- Keep temporary play, free cars and existing property usable, but never sell new paid property without a writable wallet.
+    if pr.readOnly and price>0 and not pr.owned[id] then return "temporary" end
+    if Atelier.sourceCars and Atelier.sourceCars[id] and not Atelier.motors.sourceReady(Atelier.sourceCars[id]) then return "loading" end
     if pr.owned[id] then return true end
     if pr.cash<price then return "cash" end
     pr.cash=pr.cash-price pr.owned[id]=true pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p)
@@ -413,7 +529,15 @@ function Economy.buy(p,id)
     return true
 end
 -- R52: every car of the list has its price here (street cars: the papers after a theft).
-pcall(function() for _,m in ipairs(require(store:WaitForChild("Motors"))) do if not m.street and PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end end end)
+pcall(function()
+    Atelier.motors=require(store:WaitForChild("Motors")) Atelier.sourceCars={} Atelier.auctionOnly={}
+    for _,m in ipairs(Atelier.motors) do
+        if not m.street and PRICES[m.id]==nil then PRICES[m.id]=m.price or 0 end
+        if m.sourceCabin then Atelier.sourceCars[m.id]=m end
+        if m.auctionOnly then Atelier.auctionOnly[m.id]=true end
+    end
+    Atelier.auctionModule=require(store:WaitForChild("Auction"))
+end)
 _G.NYDEconomy=Economy
 local economyHook=Instance.new("BindableFunction")
 economyHook.Name="NYD_Economy"
@@ -422,6 +546,7 @@ economyHook.Parent=game:GetService("ServerStorage")
 local shop=Instance.new("RemoteFunction")
 shop.Name="Shop"
 shop.OnServerInvoke=function(p,op,id)
+    if op=="buy" and type(id)=="string" and Atelier.auctionOnly and Atelier.auctionOnly[id] then return "auction" end
     if op=="buy" and type(id)=="string" and not id:find("^street_") and not id:find("^mod_") and not id:find("^look_") and not (_G.NYDWeapons and _G.NYDWeapons[id]) then return Economy.buy(p,id) end
     if op=="arms" and type(id)=="string" and _G.NYDArmsBuy then return _G.NYDArmsBuy(p,id) end
     if op=="catalog" and _G.NYDCatalog then return _G.NYDCatalog(p) end
@@ -527,7 +652,9 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
+    Atelier.showcaseIndex[p]=index
     if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
+    if Atelier.hustle and Atelier.hustle.jobPose then Atelier.hustle.jobPose(p,carAt[p],now) end
     -- R55: only to those who can see the car (devices draw other drivers up to 760 studs away): a full server sent each
     -- movement of every car to everybody, which is what makes phones on a mobile network stutter.
     for _,peer in ipairs(Players:GetPlayers()) do
@@ -561,6 +688,7 @@ local footRemote=Instance.new("RemoteEvent") footRemote.Name="Foot" footRemote.P
 local armsRemote=Instance.new("RemoteEvent") armsRemote.Name="ArmsNet" armsRemote.Parent=store
 local shotEvent=Instance.new("BindableEvent") shotEvent.Name="NYD_Shot" shotEvent.Parent=SS
 local function toCar(p)
+    Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil
     p:SetAttribute("OnFoot",false)
     local root,h=rootOf(p)
     if h then pcall(function() h:UnequipTools() end) end
@@ -569,7 +697,7 @@ end
 local function bust(p,kind,who)
     if bustAt[p] and os.clock()-bustAt[p]<6 then return end
     bustAt[p]=os.clock()
-    p:SetAttribute("Getaway",nil)
+    p:SetAttribute("Getaway",nil) p:SetAttribute("NYDOwnDriving",nil)
     local cash=Economy.get(p)
     local fine=kind=="blown" and 0 or math.floor(cash*.1) -- blown up by somebody: no fine
     if fine>0 then Economy.spend(p,fine,kind) end
@@ -691,7 +819,7 @@ function Atelier.attach(t,b,n,dim,cf,color,shape,mat)
     local weld=Instance.new("WeldConstraint") weld.Part0=b weld.Part1=p weld.Parent=p
     p.Parent=t return p
 end
-function Atelier.style(pr,c)
+function Atelier.style(pr,c,p,appearance)
     if not c then return end
     local old=c:FindFirstChild("NYDStyle")
     if old then old:Destroy() end
@@ -702,7 +830,7 @@ function Atelier.style(pr,c)
         Atelier.attach(bag,b,"Atelier",dim,CFrame.new(x*b.Size.X,y*b.Size.Y,z*b.Size.Z),col,sh,Enum.Material.Fabric)
     end
     for _,r in ipairs(Atelier.styles) do
-        if pr.owned[r.id] and pr.gear[r.slot]==r.id then
+        if pr.owned[r.id] and pr.gear[r.slot]==r.id and not (r.slot=="style1" and Boutique.equipped(pr,"shirt")) and not (r.slot=="style2" and Boutique.equipped(pr,"pants")) then
             local col=r.color local head=c:FindFirstChild("Head")
             if r.slot=="style1" then
                 local b=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
@@ -725,6 +853,7 @@ function Atelier.style(pr,c)
             end
         end
     end
+    Boutique.apply(pr,c,p,appearance)
 end
 function Atelier.sync(t,r)
     t:SetAttribute("Rounds",r.clip) t:SetAttribute("Stock",r.stock)
@@ -869,15 +998,20 @@ local function giveWeapon(p,kind)
     if c then for _,t in ipairs(c:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==kind then return end end end
     gun(kind,p).Parent=backpack
 end
+Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
-    p:SetAttribute("InStore",false)
+    Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil
+    if Atelier.estate and Atelier.estate.guests then Atelier.estate.guests.reset(p) end
+    p:SetAttribute("GuestVisit",false)
+    if Atelier.career and Atelier.career.patrol then Atelier.career.patrol.reset(p) end
+    p:SetAttribute("InStore",false) p:SetAttribute("NYDOwnDriving",nil)
     p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("Studio",false) p:SetAttribute("NoCar",true)
     p:SetAttribute("Armor",0)
     local backpack=p:WaitForChild("Backpack",10)
     while p.Parent and p.Character==character and not profile[p] do task.wait(.1) end
     if not p.Parent or p.Character~=character then return end
-    Atelier.style(profile[p],character)
+    Atelier.style(profile[p],character,p)
     if backpack then
         for _,kind in ipairs(ORDER) do
             local pr=profile[p]
@@ -897,17 +1031,20 @@ local function hooked(p)
     p:SetAttribute("NoCar",true) -- R53: everybody starts at home, the cars stand in the car park
     p:SetAttribute("CarHealth",100)
     p.CharacterAdded:Connect(function(c) p:SetAttribute("OnFoot",false) arm(p,c) end)
+    if typeof(p)=="Instance" then p.CharacterAppearanceLoaded:Connect(function(c) if profile[p] and p.Character==c then Atelier.style(profile[p],c,p,true) end end) end
     if p.Character then task.spawn(arm,p,p.Character) end
     local last=stars(p)
     p:GetAttributeChangedSignal("Wanted"):Connect(function()
         local n=stars(p)
         if n>last then seenAt[p]=math.max(seenAt[p] or 0,os.clock()+SEARCH_GRACE) end
+        local patrol=Atelier.career and Atelier.career.patrol
+        if patrol then if n>0 and last==0 then patrol.off(p) elseif n==0 and last>0 then patrol.clearTarget(p) end end
         last=n
     end)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 function Wanted.add(p,n,reason) if typeof(p)=="Instance" and p:IsA("Player") then setStars(p,stars(p)+(tonumber(n) or 1)) seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p) end end
 function Wanted.get(p) return stars(p) end
@@ -916,6 +1053,9 @@ function Wanted.seen(p) if stars(p)>0 then seenAt[p]=math.max(seenAt[p] or 0,os.
 -- nobody sees him just now: another car, another colour or new plates help
 function Wanted.hidden(p) return stars(p)>0 and os.clock()-(seenAt[p] or 0)>2.5 end
 function Wanted.changed(p,share) if Wanted.hidden(p) then seenAt[p]-=searchTime(stars(p))*(share or .5) return true end return false end
+-- ServerStorage BindableFunction only: Teller's actual alarm lifecycle, never a client remote.
+function Wanted.patrolOpen(p,site,episode) local q=Atelier.career and Atelier.career.patrol if q then q.record(p,site,episode) end end
+function Wanted.patrolClose(p,site,episode) local q=Atelier.career and Atelier.career.patrol if q then q.close(p,site,episode) end end
 function Wanted.bust(p,kind)
     if kind=="wasted" and not p:GetAttribute("OnFoot") and Atelier.blow then return Atelier.blow(p,nil,"wasted") end -- R59: the car goes up first
     bust(p,kind or "busted") return true
@@ -968,7 +1108,8 @@ end)
 do
     local ok,err=pcall(function()
         local K=require(store:WaitForChild("Career")).server({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,
-            profile=profile,carAt=carAt,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
+            profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,players=function() return Players:GetPlayers() end,
+            patrolSeen=function(p) if stars(p)>0 then Wanted.seen(p) end end,
             driving=function(p) return Atelier.hustle and Atelier.hustle.model(p) or profile[p] and type(profile[p].life)=="table" and profile[p].life.car or "kanzo" end,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
         Atelier.career=K
@@ -981,7 +1122,7 @@ end
 task.spawn(function()
     local ok,err=pcall(function()
         Atelier.hustle=require(store:WaitForChild("Hustle")).start({R=R,Life=require(store:WaitForChild("Life")),Motors=require(store:WaitForChild("Motors")),
-            Economy=Economy,stars=stars,setStars=setStars,profile=profile,carAt=carAt,damageAt=damageAt,rootOf=rootOf,store=store,publish=publish,career=Atelier.career,
+            Economy=Economy,stars=stars,setStars=setStars,profile=profile,carAt=carAt,carStamp=carStamp,damageAt=damageAt,rootOf=rootOf,store=store,publish=publish,career=Atelier.career,
             hidden=Wanted.hidden,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end})
     end)
@@ -1023,6 +1164,9 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         root.CFrame=spot
         h.WalkSpeed=16
         Atelier.safe[p]=spot
+        -- A showcase can only refer to the car from this real, accepted public exit.
+        local id=p:GetAttribute("NYDOwnDriving")
+        Atelier.showcaseParking[p]=type(id)=="string" and {id=id,at=car,char=p.Character} or nil
         p:SetAttribute("OnFoot",true)
         task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
     elseif op=="landed" then
@@ -1036,8 +1180,10 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
     elseif op=="seen" then Wanted.seen(p)
     elseif op=="repair" and not p:GetAttribute("OnFoot") then p:SetAttribute("CarHealth",100)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
+        -- The auction edition is never a stealable roadside model; its shared base asset remains mapped normally.
+        if type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].auctionOnly then return end
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or not ((root.Position-arg).Magnitude<=20) then return end
-        carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false)
+        carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         toCar(p)
         Wanted.changed(p,.5)
         if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0) else Atelier.hustle.drop(p) end end
@@ -1067,7 +1213,7 @@ Atelier.air,Atelier.calm,Atelier.serial,Atelier.shots={},setmetatable({},{__mode
 function Atelier.blow(v,by,kind) -- the car of player v goes up
     if (Atelier.calm[v] or 0)>os.clock() or not carAt[v] then return false end
     Atelier.calm[v]=os.clock()+16
-    v:SetAttribute("CarHealth",0)
+    v:SetAttribute("CarHealth",0) v:SetAttribute("NYDOwnDriving",nil)
     armsRemote:FireAllClients("carboom",v.UserId,carAt[v],carBearing[v] or 0)
     if by and by~=v then
         footRemote:FireClient(by,"note","ВЫ ВЗОРВАЛИ МАШИНУ ИГРОКА "..v.DisplayName)
@@ -1334,8 +1480,27 @@ end
 -- ===== R53: homes (flat, lift, car park, street door) and the three dealerships: module Estate =====
 do
     local ok,err=pcall(function()
+        local A=Atelier.auctionModule
+        if not A then return end
+        local function ready() return Atelier.motors.sourceReady(Atelier.sourceCars[A.ID]) end
+        Atelier.auction=A.server({Motors=Atelier.motors,profile=profile,store=store,rootOf=rootOf,stars=stars,
+            players=function() return Players:GetPlayers() end,
+            note=function(p,msg) footRemote:FireClient(p,"note",msg) end,
+            settle=function(p,token,amount)
+                return A.commitWallet({profile=profile,wallets=wallets,dirty=dirty,jobId=game.JobId,ready=ready,
+                    now=os.time,sleep=task.wait,active=function(q) return q.Parent~=nil and not leaving[q.UserId] end,
+                    publish=publish,temporary=function(q) if q.Parent then q:SetAttribute("WalletTemporary",true) end end,
+                    readLatest=function(key)
+                        local opts=Instance.new("DataStoreGetOptions") opts.UseCache=false
+                        return wallets:GetAsync(key,opts)
+                    end},p,token,amount)
+            end})
+    end)
+    if not ok then warn("[NYD] auction: "..tostring(err)) end
+    ok,err=pcall(function()
         Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
-            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,players=function() return Players:GetPlayers() end,
+            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,players=function() return Players:GetPlayers() end,
+            showcaseParking=function(p) return Atelier.showcaseParking[p],Atelier.showcaseIndex[p],carStamp[p] end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
             place=function(p,pos,yaw) carAt[p]=pos carBearing[p]=yaw carStamp[p]=os.clock() p:SetAttribute("CarPos",pos) end,
@@ -1682,7 +1847,7 @@ function _G.NYDArmsBuy(p,id)
             if s.id==id then
                 if not buy(p,pr,id) then return "cash" end
                 if pr.gear[s.slot]==id then pr.gear[s.slot]=nil else pr.gear[s.slot]=id end
-                A.changed(p,pr) A.style(pr,p.Character) return true
+                A.changed(p,pr) A.style(pr,p.Character,p) return true
             end
         end
         return "error"

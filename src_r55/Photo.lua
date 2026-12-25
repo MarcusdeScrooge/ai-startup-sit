@@ -279,6 +279,8 @@ function Photo.new(c)
         local flat=math.sqrt(d.X*d.X+d.Z*d.Z)
         S={yaw=math.atan2(d.X,d.Z),pitch=clamp(-math.atan2(d.Y,max(.1,flat)),-1.2,.3),dist=clamp(d.Magnitude,c.street.on and 7 or 13,24),off=V(),fov=c.street.on and 50 or 42,roll=0,soft=0,frame=0,sign=true,look=1,from=cam.CFrame,fromFov=cam.FieldOfView,t=0}
         P.state=S
+        P.frameSerial=(P.frameSerial or 0)%1e9+1 P.frameTicket=nil P.frameResult=nil
+        P.framePending=false P.frameOffered=false P.frameSent=false
         P.active=true G.photoOn=true
         local list={c.vehicles} if player.Character then list[2]=player.Character end
         params.FilterDescendantsInstances=list
@@ -293,10 +295,13 @@ function Photo.new(c)
         hint.Text=input.TouchEnabled and "ОДИН ПАЛЕЦ — ВОКРУГ,  ДВА — СДВИГ И МАСШТАБ" or "МЫШЬ — ВОКРУГ,  ПРАВАЯ КНОПКА — СДВИГ,  КОЛЕСО — МАСШТАБ"
         P.hintUntil=os.clock()+6 share.Visible=false P.taken=nil
         gui.Enabled=true P.bare(false) P.layout() paintLooks()
+        if G.career and G.career.frameOpen then G.career.frameOpen(P.frameSerial) end
         return true
     end
     function P.close()
         if not P.active then return end
+        if G.career and G.career.frameClose then G.career.frameClose(P.frameSerial) end
+        P.frameTicket=nil P.frameResult=nil P.framePending=false P.busy=false
         P.active=false G.photoOn=nil
         gui.Enabled=false
         c.light.filter=nil c.light.apply(true)
@@ -337,6 +342,23 @@ function Photo.new(c)
     end
     -- ---------- the shutter
     local function say(msg) hint.Text=msg P.hintUntil=os.clock()+5 end
+    function P.frameOffer(nonce,token,site,reward)
+        if not P.active or P.frameSerial~=nonce or P.frameOffered then return end
+        P.frameOffered=true
+        if token and site then
+            -- A quick shutter can precede this round trip. It is still an explicit click;
+            -- defer only the album check-in, never the existing capture or camera controls.
+            if P.framePending and not P.frameSent and G.career and G.career.frameShutter then
+                P.framePending=false P.frameSent=true G.career.frameShutter(nonce,token)
+            else P.frameTicket=token end
+            say("📷  "..site.name..(reward>0 and "  •  +$"..reward or "  •  СВОБОДНЫЙ КАДР"))
+        else P.framePending=false if type(reward)=="string" then say(reward) end end
+    end
+    function P.frameDone(nonce,paid,first)
+        if not P.active or P.frameSerial~=nonce then return end
+        P.frameResult=paid>0 and "КАДР В АЛЬБОМЕ  •  +$"..paid or first and "МЕСТО ДОБАВЛЕНО В АЛЬБОМ" or "КАДР УЖЕ ОТМЕЧЕН"
+        if not P.busy then say(P.frameResult) P.frameResult=nil end
+    end
     function P.share()
         local item=P.taken
         if not item then return end
@@ -351,27 +373,42 @@ function Photo.new(c)
     function P.shoot()
         if P.busy or not P.active then return end
         P.busy=true
+        local nonce,ticket=P.frameSerial,P.frameTicket P.frameTicket=nil
+        if not P.frameSent and G.career and G.career.frameShutter then
+            if ticket then P.frameSent=true G.career.frameShutter(nonce,ticket)
+            elseif not P.frameOffered then P.framePending=true end
+        end
         share.Visible=false P.taken=nil
         P.bare(true)
         local service
         local done=false
         local function finish(msg)
             if done then return end
-            done=true P.busy=false
-            if P.active then P.bare(false) if msg then say(msg) end end
+            done=true
+            -- A previous capture callback must not reveal/modify a later photo session.
+            if not P.active or P.frameSerial~=nonce then return end
+            P.busy=false P.bare(false)
+            if msg then say(msg) end
+            local stamp=P.frameResult P.frameResult=nil
+            if stamp then
+                if msg then task.delay(2.4,function() if P.active and P.frameSerial==nonce and not P.busy then say(stamp) end end)
+                else say(stamp) end
+            end
         end
         local function save(item)
+            if not P.active or P.frameSerial~=nonce then finish(nil) return end
             P.taken=item
             P.bare(false)
             local ok=pcall(function() service:PromptSaveCapturesToGallery({item},function(result)
                 local kept=false for _,v in pairs(result or {}) do kept=kept or v end
                 finish(kept and "СНИМОК СОХРАНЁН" or "СНИМОК НЕ СОХРАНЁН")
-                if P.active and kept then share.Visible=true end
+                if P.active and P.frameSerial==nonce and kept then share.Visible=true end
             end) end)
             if not ok then finish("СНИМОК НЕ СОХРАНИЛСЯ") end
         end
         task.spawn(function()
             task.wait(.12) -- the buttons are gone from the picture
+            if not P.active or P.frameSerial~=nonce then finish(nil) return end
             local ok=pcall(function()
                 service=game:GetService("CaptureService")
                 service:TakeScreenshotCaptureAsync(function(result,capture)

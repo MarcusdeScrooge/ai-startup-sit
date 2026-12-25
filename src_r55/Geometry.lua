@@ -7,6 +7,43 @@ local function col(h)
     return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256)
 end
 G.color=col
+-- R64 Auto quality: a stable 30 FPS is fine; repeated long frames also count.
+-- No render objects, timers, arrays or settings writes: the caller owns this one state table.
+local function resetAuto(s)
+    s.active=false s.grace=3
+    s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0
+end
+function G.autoQualityStep(s,quality,active,dt)
+    -- Menus, manual settings and suspended app frames are not gameplay samples.
+    if not active or not (dt>0 and dt<=3) then
+        if s.active then resetAuto(s) end
+        return quality
+    end
+    if not s.active or s.quality~=quality then
+        resetAuto(s) s.active=true s.quality=quality
+    end
+    s.cooldown=math.max(0,(s.cooldown or 0)-dt)
+    if s.grace>0 then s.grace=math.max(0,s.grace-dt) return quality end
+    s.elapsed+=dt s.frames+=1
+    if dt>.05 then s.slow+=1 end
+    if s.elapsed<6 then return quality end
+    local fps,slow=s.frames/s.elapsed,s.slow/s.frames
+    local direction=(fps<29 or slow>.10) and -1 or (fps>55 and slow<=.01) and 1 or 0
+    if direction==0 then s.trend,s.streak=0,0
+    elseif direction==s.trend then s.streak+=1
+    else s.trend,s.streak=direction,1 end
+    s.elapsed,s.frames,s.slow=0,0,0
+    if direction~=0 and s.streak>=(direction<0 and 2 or 4) and s.cooldown<=0 then
+        s.streak=0
+        local q=math.clamp(quality+direction,1,4)
+        if q~=quality then
+            -- Let the new traffic/visual budget settle; only active driving counts towards cooldown.
+            s.quality=q s.cooldown=30 s.grace=3
+            return q
+        end
+    end
+    return quality
+end
 function G.group(parent,name)
     local obj=Instance.new("Model")
     obj.Name=name
@@ -437,17 +474,21 @@ G.GLASS_DIR={Vector3.new(0,.35,-1),Vector3.new(-1,0,0),Vector3.new(1,0,0),Vector
 local TEXSHEEN={C=.28,M=.14,K=.05,X=.05,T=0,I=0,E=.04,U=0}
 local function textured(p,e)
     -- parts that carry the source model's atlas (R43): the texture gives the colour, the material only the sheen
-    if TEXSHEEN[e.cat]==nil or not p:IsA("MeshPart") then return end
+    local sheen=TEXSHEEN[e.cat] or (e.sourceLivery and e.cat=="P" and .20)
+    if sheen==nil or not p:IsA("MeshPart") then return end
     local ok,tid=pcall(function() return p.TextureID end)
-    if not ok or tid==nil or tid=="" then return end
+    local sourceAppearance=e.sourceAtlas and p:FindFirstChildOfClass("SurfaceAppearance")
+    if (not ok or tid==nil or tid=="") and not sourceAppearance then return end
     -- chrome trim and rims stay metal (Future lighting reflects the sky in them), the rest is satin plastic
     p.Color=Color3.new(1,1,1) p.MaterialVariant=""
     p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
-    p.Reflectance=TEXSHEEN[e.cat]
+    p.Reflectance=sheen
 end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
-    for _,d in ipairs(p:GetChildren()) do if d:IsA("SurfaceAppearance") then d:Destroy() end end
+    for _,d in ipairs(p:GetChildren()) do
+        if d:IsA("SurfaceAppearance") and not (e.sourceAtlas and (TEXSHEEN[e.cat]~=nil or e.sourceLivery and e.cat=="P")) then d:Destroy() end
+    end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
         if G.carVariants then p.MaterialVariant="NYDCarPaint" p.Reflectance=.21 end
@@ -467,7 +508,20 @@ local function dress(p,e,paint)
             elseif e.cat=="G" then p.Reflectance=math.max(p.Reflectance,.38) end
         end
     end
+    -- Only the visually verified source kit carries glazing metadata. Its real window colour/opacity
+    -- must not be overwritten by the dark showroom glass used by the legacy fleet.
+    if e.cat=="G" and e.sourceGlass then
+        p.Color=G.color(e.color) p.MaterialVariant=""
+        p.Transparency=e.sourceGlass.transparency p.Reflectance=e.sourceGlass.reflectance
+    end
     textured(p,e)
+    -- Source fixed livery is the actual authored red/carbon/gold texture, not an ordinary paint chip.
+    if e.sourceLivery and e.cat=="P" then p:SetAttribute("NYDLiveryColor",G.color(e.sourceLivery)) end
+    if e.sourceInsert then
+        local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+        if sa then sa.AlphaMode=Enum.AlphaMode.Transparency end
+        p.Transparency=.02 -- native smooth alpha for the source thin grille, without a new mesh
+    end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -558,7 +612,7 @@ local function panelChunks(p,frame,velocity,push,life)
         local c=Instance.new("Part")
         c.Name="PanelPiece"
         c.Size=Vector3.new(math.max(.4,dims[3]/pieces*(1+math.random()*.25)),thin,math.max(.4,dims[2]*(.75+math.random()*.3)))
-        c.Color=p.Color c.Material=Enum.Material.SmoothPlastic c.Reflectance=.12
+        c.Color=p:GetAttribute("NYDLiveryColor") or p.Color c.Material=Enum.Material.SmoothPlastic c.Reflectance=.12
         c.TopSurface=Enum.SurfaceType.Smooth c.BottomSurface=Enum.SurfaceType.Smooth
         local off=CFrame.new((i-(pieces+1)/2)*dims[3]/pieces*.8,0,0)
         c.CFrame=p.CFrame*off*CFrame.Angles((math.random()-.5)*.6,(math.random()-.5)*.6,(math.random()-.5)*.6)
@@ -1004,7 +1058,7 @@ end
 -- R55b: the wheels of every car in the street (traffic, police, rivals, other players) roll by the way the car really moved,
 -- and the front ones turn into the bend. Nothing has to tell it the speed: it compares the body's place with the frame before.
 local rolling=setmetatable({},{__mode="k"})
-function G.wheelsOf(m,parts)
+function G.wheelsOf(m,parts,calipers)
     local hubs={}
     for _,q in ipairs(parts) do local h=hubs[q.corner] if not h or q.size.Magnitude>h.size.Magnitude then hubs[q.corner]=q end end
     local list={}
@@ -1015,6 +1069,14 @@ function G.wheelsOf(m,parts)
         list[#list+1]={part=q.part,hub=at,rel=at:Inverse()*q.cf,front=q.corner:sub(1,1)=="F"}
         if q==h then if q.corner:sub(1,1)=="F" then front=at.Position.Z else rear=at.Position.Z end end
         q.rad=(h.size.X+h.size.Y+h.size.Z-math.max(h.size.X,h.size.Y,h.size.Z)-math.min(h.size.X,h.size.Y,h.size.Z))/2 -- the middle measure: a tyre is as high as it is long
+    end
+    -- Calipers ride the same upright as their disc, but never rotate with that disc.
+    for _,q in ipairs(calipers or {}) do
+        local h=hubs[q.corner]
+        if h then
+            local at=CFrame.new(h.cf.Position)
+            list[#list+1]={part=q.part,hub=at,rel=at:Inverse()*q.cf,front=q.corner:sub(1,1)=="F",fixed=true}
+        end
     end
     if #list>0 then rolling[m]={list=list,rad=math.max(parts[1].rad,.6),base=math.max(math.abs(rear-front),4),spin=0,steer=0} end
 end
@@ -1078,9 +1140,11 @@ function G.rollWheels(x,z,dt)
                     w.steer+=(want-w.steer)*math.min(1,dt*9)
                     if (cf.X-x)^2+(cf.Z-z)^2<reach then
                         local roll=CFrame.Angles(-w.spin,0,0)
-                        local turn=CFrame.Angles(0,w.steer,0)*roll
+                        local yaw=CFrame.Angles(0,w.steer,0)
+                        local turn=yaw*roll
                         for _,q in ipairs(w.list) do
-                            if q.part.Parent==m then n+=1 parts[n]=q.part cfs[n]=cf*q.hub*(q.front and turn or roll)*q.rel end
+                            local motion=q.fixed and (q.front and yaw or CFrame.identity) or (q.front and turn or roll)
+                            if q.part.Parent==m then n+=1 parts[n]=q.part cfs[n]=cf*q.hub*motion*q.rel end
                         end
                     end
                 end
@@ -1160,6 +1224,10 @@ function G.kitWheel(kit,s,side,z)
     return m
 end
 G.V3={
+ -- R63: source-measured dimensions and pivots, not rescaled substitute bodies.
+ r63_sirocco_v3={grid={x={-4.0175,-2.0088,0,2.0088,4.0175},y={0,1.4289,2.8577,4.2866},z={-8.5538,-7.095,-5.6361,-4.1772,-2.7183,-1.2594,0.1995,1.6584,3.1173,4.5762,6.0351,7.494}},doors={L={x=-3.2771,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776},R={x=3.2894,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776}},dims={front=-8.5038,rear=7.444,width=7.935,height=4.2366,axle=4.6688,rad=1.2599,track=2.9102},lamps={h={2.2728,2.0853,-6.672},t={2.2967,2.8672,6.515}},steer={c={-1.3307,2.7007,-2.0151},n={-0.0026,0.4216,0.9068},r=0.7549},exhaust={{-2.7,1.32,7.15},{-2.3,1.32,7.15},{2.3,1.32,7.15},{2.7,1.32,7.15}},sourceAtlas=true,glazing={transparency=227/255,reflectance=.12},lampStates={QBRV01_8e0e14={kind="housing",color=0x383838,metal=true},QBRR01_b8101a={kind="emitter",color=0xf90404,metal=true},QBFL01_c4c2c2={kind="emitter",color=0xc4c2c2,metal=true},QBFL02_636d6e={kind="housing",color=0x636d6e,metal=true},QBFJ01_727a80={kind="lens",color=0x727a80,t=211/255},QBRV02_72787e={kind="lens",color=0x72787e,t=206/255}}},
+ r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true,lampStates={QBFJ01_e6ebf2={kind="lens",color=0x808080,t=127/255},SJ01_e6ebf2={kind="lens",color=0x707070,t=89/255},QBRV01_8e0e14={kind="lens",color=0xba0000,t=64/255},QBFL01_f2f5ff={kind="emitter",color=0xa9a9a9},QBRR01_b8101a={kind="emitter",color=0xaa1018}}},
+ r64_vxr_v3={grid={x={-3.985534,-1.992766,1e-06,1.992768,3.985535},y={0.0,1.429601,2.859201,4.288802},z={-8.181308,-6.711178,-5.241048,-3.770918,-2.300788,-0.830658,0.639472,2.109602,3.579732,5.049861,6.519991,7.990121}},dims={front=-8.131308,rear=7.940121,width=7.871068,height=4.238802,axle=4.757753,rad=1.195685,track=3.054409},doors={L={x=-3.363322,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537},R={x=3.363323,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537}},steer={c={-1.378696,2.623116,-1.494884},n={-0.03291,0.260495,0.964914},r=0.631813},lamps={h={2.547903,2.143688,-6.605848},t={2.488366,2.630447,6.637893}},sourceAtlas=true,livery=8978432,glazing={transparency=0.662745,reflectance=0.12},sourceLenses=true,sourceEmitters=true,sourceCaliperStock=0x040104,sourceInserts={SK01_ffffff=true,QBFK01_ffffff=true,QBRK01_ffffff=true},doorStatic=true,exhaust={{0,1.126,7.474}}},
  maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
  hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
  sonder_v3={grid={x={-3.780,-1.885,0.009,1.904,3.798},y={0.000,1.783,3.566,5.350},z={-8.894,-7.194,-5.494,-3.795,-2.095,-0.395,1.304,3.004,4.704,6.403,8.103,9.803}},doors={L={x=-3.234,z=-3.805,z1=0.752,y0=0.703,y1=4.929},R={x=3.252,z=-3.805,z1=0.752,y0=0.703,y1=4.929}},exhaust={{-1.154,1.103,9.45},{1.154,1.103,9.45}},dims={front=-8.85,rear=9.75,width=7.47,height=5.3,axle=5.468,rad=1.279,track=2.748},lamps={h={2.57,2.54,-7.92},t={2.54,2.92,9.26}},steer={c={-1.347,3.12,-1.366},n={0.0022,0.2398,0.9708},r=0.636}},
@@ -1241,6 +1309,14 @@ function G.trafficReady()
     local shelf=game and game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     return shelf~=nil and shelf:GetAttribute("Ready")==true
 end
+-- R64: only measured source role meshes whose EVERY original UV samples one uniform
+-- color swatch (no normal/MR/other source texture). Exact asset identity required. The
+-- factory is unchanged; paid color can use a true native color without losing authored detail.
+-- See tools/cars/r64_source_flat_colors.json and r64_source_flat_verify.py.
+local SOURCE_FLAT={
+ r63_sirocco_v3={id=85508825399474,parts={SC01_ffffff_caliper=0xfd1e00,SC03_ffffff_caliper=0xfd1e00,SC04_ffffff_caliper=0xfd1e00,SC05_ffffff_caliper=0xfd1e00,SI02_ffffff_upholstery=0x3d1e01,WFLM_ffffff_rim=0x808387,WFRM_ffffff_rim=0x808387,WRLM_ffffff_rim=0x808387,WRRM_ffffff_rim=0x808387}},
+ r63_velaro_v3={id=74296785961426,parts={ORI01_ffffff_upholstery=0x28282b,SC01_ffffff_caliper=0xb4231b,SC03_ffffff_caliper=0xb4231b,SC04_ffffff_caliper=0xb4231b,SC05_ffffff_caliper=0xb4231b,SI03_ffffff_upholstery=0x28282b,WFLM_ffffff_rim=0x878a8c,WFRM_ffffff_rim=0x878a8c,WRLM_ffffff_rim=0x878a8c,WRRM_ffffff_rim=0x878a8c}}
+}
 function G.kit3(name)
     if KITS[name]~=nil then return KITS[name] or nil end
     local meta=V3[name]
@@ -1252,16 +1328,20 @@ function G.kit3(name)
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end
     end
-    if not ref or ref.Size.X<=0 then KITS[name]=false return nil end
+    if not ref or ref.Size.X<=0 then if not meta.sourceAtlas then KITS[name]=false end return nil end
     local k=.2/ref.Size.X
     local inv=ref.CFrame:Inverse()
     local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
+    local sourceFlat=SOURCE_FLAT[name]
+    local flatParts=sourceFlat and m:GetAttribute("ImportedAssetId")==sourceFlat.id and sourceFlat.parts or nil
+    local meshes=0
     for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("MeshPart") then meshes+=1 end
         if p:IsA("MeshPart") and p~=ref then
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceFlatTone=flatParts and flatParts[p.Name],sourceGlass=cat=="G" and meta.glazing or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -1274,7 +1354,33 @@ function G.kit3(name)
             end
         end
     end
-    if #kit.body<4 or #kit.wheels.FR==0 then KITS[name]=false return nil end
+    -- Only enable a *complete* verified four-island source kit; old grouped calipers remain static.
+    -- Explicit exporter names correspond to the same corner coding as the imported tyre meshes.
+    if meta.sourceAtlas then
+        local corners={SC01="FL",SC03="FR",SC04="RL",SC05="RR"}
+        local by,n={},0
+        for _,e in ipairs(kit.body) do
+            local prefix=e.kind=="shell" and e.cat=="C" and e.part.Name:match("^(SC%d%d)_ffffff_caliper$")
+            local corner=prefix and corners[prefix]
+            if corner and not by[corner] then by[corner]=e n+=1 end
+        end
+        if n==4 then
+            for corner,e in pairs(by) do e.caliperCorner=corner end
+            -- Sirocco's gray caliper backings are source hardware, not color-tunable red shells.
+            local backs={SC06="FL",SC07="FR",SC08="RL",SC09="RR"}
+            local gray,ng={},0
+            for _,e in ipairs(kit.body) do
+                local prefix=e.kind=="shell" and e.cat=="C" and e.part.Name:match("^(SC%d%d)_ffffff_caliperback$")
+                local corner=prefix and backs[prefix]
+                if corner and not gray[corner] then gray[corner]=e ng+=1 end
+            end
+            if ng==4 then for corner,e in pairs(gray) do e.caliperCorner=corner end end
+        end
+    end
+    local expected=meta.sourceAtlas and m:GetAttribute("MeshParts")
+    if #kit.body<4 or #kit.wheels.FR==0 or meta.sourceAtlas and (#kit.wheels.FL==0 or #kit.wheels.RR==0 or #kit.wheels.RL==0 or type(expected)=="number" and meshes<expected) then
+        if not meta.sourceAtlas then KITS[name]=false end return nil
+    end
     -- A resized skinned mesh would not line up with its bones: keep such a body rigid instead.
     kit.rigid=false
     kit.badScale=math.abs(k-1)>.03
@@ -1291,7 +1397,7 @@ local function cellSize(grid)
 end
 -- Bones of one placed skinned part: the imported ones (named J<ix><iy><iz>), pruned to the joints its vertices can
 -- use; if the import carried none, they are made here at the lattice positions.
-local function partBones(p,e,origin,grid,cell,k)
+local function partBones(p,e,origin,grid,cell,k,buildSlice)
     local list={}
     -- The part was resized by k from its imported size; Roblox scales the mesh but not its Bones, so move them too.
     if k and math.abs(k-1)>.001 then
@@ -1321,15 +1427,25 @@ local function partBones(p,e,origin,grid,cell,k)
         end
     end
     if not found then
-        for ix,x in ipairs(grid.x) do for iy,y in ipairs(grid.y) do for iz,z in ipairs(grid.z) do
-            local r=Vector3.new(x,y,z)
-            if inside(r) then
-                local b=Instance.new("Bone")
-                b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
-                b.CFrame=e.cf:Inverse()*CFrame.new(r)
-                b.Parent=p
-                list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
-            end
+        -- The box test is separable along its three axes. Keep the original ordered indices and
+        -- the Vector3 arithmetic (including float32 boundary rounding); no joint can be lost.
+        local function axes(values,center,extent)
+            local indices={} local cv=Vector3.new(center,0,0)
+            for i,x in ipairs(values) do if math.abs((Vector3.new(x,0,0)-cv).X)<=extent then indices[#indices+1]=i end end
+            return indices
+        end
+        local xs,ys,zs=axes(grid.x,c.X,half.X),axes(grid.y,c.Y,half.Y),axes(grid.z,c.Z,half.Z)
+        local inverse=e.cf:Inverse()
+        local slice=buildSlice or G.slice -- optional Estate worker, or existing traffic builder
+        for _,ix in ipairs(xs) do for _,iy in ipairs(ys) do for _,iz in ipairs(zs) do
+            local r=Vector3.new(grid.x[ix],grid.y[iy],grid.z[iz])
+            local b=Instance.new("Bone")
+            b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
+            b.CFrame=inverse*CFrame.new(r)
+            b.Parent=p
+            list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
+            -- Even one large mesh can exceed the existing per-part background frame budget.
+            if slice and #list%24==0 and slice()==false then return nil,true end
         end end end
     end
     return list
@@ -1449,6 +1565,35 @@ end
 function G.lamp(p,cat,on,brake)
     p.MaterialVariant=""
     local Mt=Enum.Material
+    -- These source-exact authored groups have separate optical surfaces and luminous surfaces.
+    -- A gray reflector housing or transparent lens never becomes a bright opaque plate at night.
+    local source=p:GetAttribute("NYDOpticalRole")
+    if source then
+        local day=p:GetAttribute("NYDOpticalColor")
+        local lit=source=="emitter" and (on or cat=="R" and brake)
+        if lit then
+            p.Material=Mt.Neon p.Transparency=0 p.Reflectance=0
+            p.Color=cat=="L" and Color3.fromRGB(255,250,238) or brake and Color3.fromRGB(255,34,38) or Color3.fromRGB(176,12,18)
+        else
+            local lens=source=="lens"
+            local metal=p:GetAttribute("NYDOpticalMetal")
+            p.Material=lens and Mt.Glass or metal and Mt.Metal or Mt.SmoothPlastic
+            p.Color=day p.Transparency=lens and p:GetAttribute("NYDOpticalTransparency") or 0
+            p.Reflectance=lens and .12 or metal and .18 or .12
+        end
+        return
+    end
+    if p:GetAttribute("NYDSourceLens") then
+        p.Material=Mt.Glass p.Color=cat=="J" and Color3.new(0,0,0) or Color3.fromRGB(255,0,0)
+        p.Transparency=cat=="J" and 169/255 or 1-247.4/255 p.Reflectance=.12
+        return -- the actual fixed lens never becomes a white neon plate
+    elseif p:GetAttribute("NYDSourceEmitter") then
+        local lit=on or cat=="R" and brake
+        p.Material=lit and Mt.Neon or Mt.SmoothPlastic p.Transparency=0 p.Reflectance=lit and 0 or .12
+        p.Color=not lit and Color3.fromRGB(5,6,8) or cat=="L" and Color3.fromRGB(175,244,255)
+            or brake and Color3.fromRGB(255,34,38) or Color3.fromRGB(176,12,18)
+        return
+    end
     if cat=="L" or cat=="J" then
         local tex=lampSkin(p,not on)
         if on then p.Material=Mt.Neon p.Color=Color3.fromRGB(255,250,238) p.Transparency=cat=="J" and .16 or 0 p.Reflectance=0
@@ -1527,6 +1672,20 @@ local function dress3(p,e,paint)
         p.Color=G.color(e.color) p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 p.CastShadow=false
     end
     textured(p,e)
+    -- Only the actual isolated VXR caliper housing uses its tiny neutral source UV crop.
+    -- Stock remains source black; paid tint is visible and original backing stays untouched.
+    if e.sourceCaliper then
+        local a=p:FindFirstChildOfClass("SurfaceAppearance") local color=G.color(e.sourceCaliper)
+        if a then a.Color=color else p.Color=color end
+    end
+    if e.sourceLamp then
+        p:SetAttribute("NYDOpticalRole",e.sourceLamp.kind)
+        p:SetAttribute("NYDOpticalColor",G.color(e.sourceLamp.color))
+        p:SetAttribute("NYDOpticalTransparency",e.sourceLamp.t or 0)
+        p:SetAttribute("NYDOpticalMetal",e.sourceLamp.metal==true)
+    end
+    if e.sourceLens then p:SetAttribute("NYDSourceLens",true) end
+    if e.sourceEmitter then p:SetAttribute("NYDSourceEmitter",true) end
     if G.LAMP[e.cat] then G.lamp(p,e.cat,G.lightsOn==true and e.cat~="A",false) end
 end
 function G.importSkin3(rig,s,color,kit)
@@ -1544,12 +1703,17 @@ function G.importSkin3(rig,s,color,kit)
         dress3(p,e,color)
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
         local list=rigid and {} or partBones(p,e,origin,meta.grid,cell,kit.scale)
         if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
         nb=nb+#list
         p.Parent=rig.body
         local rec={part=p,e=e,cf=e.cf,size=e.size,bones=list}
+        if e.caliperCorner then
+            skin.calipers=skin.calipers or {}
+            local list=skin.calipers[e.caliperCorner] or {} skin.calipers[e.caliperCorner]=list
+            list[#list+1]=rec
+        end
         if e.cat=="G" then table.insert(skin.glass,p) end
         if e.cat=="R" or e.cat=="V" then table.insert(rig.brakes,p) table.insert(skin.tails,rec) end
         if e.cat=="L" or e.cat=="J" then table.insert(skin.heads,rec) end
@@ -1560,7 +1724,7 @@ function G.importSkin3(rig,s,color,kit)
         rig.kitParts[p]=true
         skin.loaded=skin.loaded+1
     end
-    skin.hi=skin.loaded skin.paint=color
+    skin.hi=skin.loaded skin.paint=meta.livery and G.color(meta.livery) or color
     skin.front=meta.dims.front
     -- where the real headlamps sit (front-most lamp lens on each side)
     skin.headPos={}
@@ -1599,6 +1763,7 @@ function G.importSkin3(rig,s,color,kit)
     end
     -- Doors -----------------------------------------------------------------------------------------------------
     function skin:poseDoor(side)
+        if meta.doorStatic then return end -- source panels, no unsupported/clipping hinge animation
         local h=meta.doors and meta.doors[side]
         if not h or not rig.body.PrimaryPart then return end
         local a=math.max(self.open[side],self.hang[side])
@@ -1615,7 +1780,7 @@ function G.importSkin3(rig,s,color,kit)
     -- Swing the driver's door open and shut again (getting in or out).
     function skin:swingDoor(side)
         side=side or "L"
-        if not meta.doors or not meta.doors[side] or self.swinging then return end
+        if meta.doorStatic or not meta.doors or not meta.doors[side] or self.swinging then return end
         self.swinging=true
         task.spawn(function()
             local function go(from,to,t)
@@ -1852,7 +2017,8 @@ end
 -- Traffic body from a v3 kit: real size (skinned parts cannot be rescaled), a driver at the wheel, bones ready
 -- for dents. G.trafficCrush bends it from the six damage channels; G.trafficReset straightens it again.
 G.trafficSkins=G.trafficSkins or setmetatable({},{__mode="k"})
-function G.trafficModel3(name,paint,driver,mods)
+function G.trafficModel3(name,paint,driver,mods,buildSlice)
+    if buildSlice and buildSlice()==false then return nil end
     local kit=G.kit3(name)
     if not kit then return nil end
     local m=G.root(nil,"Traffic")
@@ -1862,14 +2028,19 @@ function G.trafficModel3(name,paint,driver,mods)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
     local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
+    local calipers={}
     for _,e in ipairs(kit.body) do
-        if G.slice then G.slice() end -- background builder only: gives the frame back every 2 ms
+        if buildSlice then
+            if buildSlice()==false then m:Destroy() return nil end
+        elseif G.slice then G.slice() end -- existing background traffic builder
         local p=e.part:Clone()
         dress3(p,e,color)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm"
-        local list=rigid and {} or partBones(p,e,origin,kit.meta.grid,cell,kit.scale)
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
+        local list,canceled
+        if rigid then list={} else list,canceled=partBones(p,e,origin,kit.meta.grid,cell,kit.scale,buildSlice) end
+        if canceled then p:Destroy() m:Destroy() return nil end
         if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
         for _,b in ipairs(list) do table.insert(rec.bones,b) end
         p.CastShadow=e.cat=="P" or e.cat=="K" or e.cat=="X"
@@ -1877,6 +2048,7 @@ function G.trafficModel3(name,paint,driver,mods)
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
         if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
+        if e.caliperCorner then calipers[#calipers+1]={part=p,cf=e.cf,corner=e.caliperCorner} end
         if e.cat=="G" then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
@@ -1885,6 +2057,7 @@ function G.trafficModel3(name,paint,driver,mods)
     local made={}
     for corner,list in pairs(kit.wheels) do
         for _,e in ipairs(list) do
+            if buildSlice and buildSlice()==false then m:Destroy() return nil end
             local p=e.part:Clone()
             dress(p,e,Color3.new(1,1,1))
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
@@ -1894,7 +2067,7 @@ function G.trafficModel3(name,paint,driver,mods)
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
         end
     end
-    G.wheelsOf(m,made)
+    G.wheelsOf(m,made,calipers)
     if driver~=false then
         local d=kit.meta.doors and kit.meta.doors.L
         local x=d and (d.x*.45) or -1.3
@@ -1917,6 +2090,7 @@ function G.trafficModel3(name,paint,driver,mods)
         body("DriverHair",Vector3.new(1,.45,1),CFrame.new(x,y+2.52,z+.01),Color3.fromRGB(30,24,20))
         for _,ax in ipairs({x-.65,x+.65}) do body("DriverArm",Vector3.new(.38,.38,1.3),CFrame.new(ax,y+1.35,z-.8)*CFrame.Angles(.35,0,0),shirt) end
     end
+    if buildSlice and buildSlice()==false then m:Destroy() return nil end
     G.trafficSkins[m]=rec
     return m
 end
@@ -1947,7 +2121,7 @@ end
 function G.trafficDoor(obj,side,angle)
     local rec=G.trafficSkins[obj]
     local h=rec and rec.meta.doors and rec.meta.doors[side]
-    if not h or not obj.PrimaryPart then return end
+    if not h or not obj.PrimaryPart or rec.meta.doorStatic then return end
     local hinge=CFrame.new(h.x,0,h.z)
     local frame=obj:GetPivot()
     local a=side=="L" and -angle or angle

@@ -1,0 +1,247 @@
+{
+  "r63_sirocco": {
+    "source": {
+      "author": "jkazulyblanco (https://sketchfab.com/jkazulyblanco)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/lamborghini-huracan-dc5d8c922ada44cc87d4bd4f7d147929",
+      "title": "Lamborghini huracan"
+    },
+    "source_sha256": "9430aeb90bc556220951098a7e23e464300e8cb3267f84e66ce178ebde3d6a9a",
+    "orientation": "source +Z nose, rotate Y pi",
+    "sha256": "f7837f7de3d004d363e1eebb1fcd045b66d6b84364fbc6f4cb163c9b4a6eb651",
+    "total_tris": 38774,
+    "dims": {
+      "front": -8.503846424080812,
+      "rear": 7.443973834549104,
+      "width": 7.9350295616105,
+      "height": 4.236573243250859,
+      "axle": 4.668847718114248,
+      "rad": 1.259869765933523,
+      "track": 2.9101822428638355
+    },
+    "doors": {
+      "L": {
+        "x": -3.2770623907239678,
+        "z": -3.1628934983099746,
+        "z1": 1.600202730397053,
+        "y0": 0.8110897621246014,
+        "y1": 3.9775793581981485
+      },
+      "R": {
+        "x": 3.289411723735967,
+        "z": -3.1628823652549736,
+        "z1": 1.600202595375672,
+        "y0": 0.811089759743599,
+        "y1": 3.9775793581981485
+      }
+    },
+    "steer": {
+      "c": [
+        -1.330690440812372,
+        2.7007175674089616,
+        -2.0151365396768224
+      ],
+      "n": [
+        -0.002620176611863312,
+        0.42159312102878355,
+        0.90678132698889
+      ],
+      "r": 0.7549250190181371
+    },
+    "lamps": {
+      "h": [
+        2.272828189966748,
+        2.0852909281143717,
+        -6.671981997099171
+      ],
+      "t": [
+        2.29665712345449,
+        2.86716978306377,
+        6.51504135921617
+      ]
+    },
+    "wheels": {
+      "rad": 1.259869765933523,
+      "track": 2.9101822428638355,
+      "axle": 4.668847718114248,
+      "wheel_centres": [
+        [
+          2.9101822428638355,
+          1.2593528638349376,
+          4.667609655478188
+        ],
+        [
+          2.9101822428638355,
+          1.2647979795100734,
+          -4.670085780750307
+        ],
+        [
+          -2.9101822428638355,
+          1.2593528638349376,
+          4.667609655478188
+        ],
+        [
+          -2.9101822428638355,
+          1.2647979795100734,
+          -4.670085780750307
+        ]
+      ]
+    },
+    "workshop": {
+      "upholstery": true,
+      "cabintrim": true,
+      "rim": true,
+      "caliper": true,
+      "aerotrim": true,
+      "hood": true,
+      "boot": true
+    },
+    "exhaust": [
+      [
+        -2.7,
+        1.32,
+        7.15
+      ],
+      [
+        -2.3,
+        1.32,
+        7.15
+      ],
+      [
+        2.3,
+        1.32,
+        7.15
+      ],
+      [
+        2.7,
+        1.32,
+        7.15
+      ]
+    ],
+    "archive": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-011/dc5d8c922ada44cc87d4bd4f7d147929.glb",
+    "meshparts": 41,
+    "modifications": "remove manufacturer badges/lettering, preserve source silhouette, part segmentation, QEM, packed source atlas, skin2 deformation rig",
+    "rights_note": "CC BY 4.0 mesh attribution only; rights to vehicle design/marks are separate; no claim of manufacturer endorsement.",
+    "limitations": "Rear upper painted bumper is welded to the shell in this source; dents deform it, real lower grille/diffuser can detach. No artificial painted panel added."
+  },
+  "r63_velaro": {
+    "source": {
+      "author": "vicent091036 (https://sketchfab.com/vicent091036)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ferrari-458-italia-57bf6cc56931426e87494f554df1dab6",
+      "title": "Ferrari 458 Italia"
+    },
+    "source_sha256": "e0f3e0297d7abcddb770c633a90968a8a8638b76c0388858e2a9a3d98881519b",
+    "orientation": "X source nose negative; world transform -Z -> X, X -> Z",
+    "sha256": "670f7ff1b3da90432f84cb16bf97c2351b3f2b94f9c1bf87b09f9f84a503cf39",
+    "total_tris": 44434,
+    "dims": {
+      "front": -8.69474012009744,
+      "rear": 7.47309119383716,
+      "width": 8.054099458551294,
+      "height": 4.413381078135264,
+      "axle": 4.72623057001627,
+      "rad": 1.2770575423124892,
+      "track": 2.94453456416678
+    },
+    "doors": {
+      "L": {
+        "x": -3.332246114689331,
+        "z": -2.836801891762029,
+        "z1": 1.244700863045102,
+        "y0": 0.835272966831466,
+        "y1": 3.3081557046219356
+      },
+      "R": {
+        "x": 3.3322462930414196,
+        "z": -2.8368018917620232,
+        "z1": 1.244700863045102,
+        "y0": 0.8352729668314676,
+        "y1": 3.308155704621933
+      }
+    },
+    "steer": {
+      "c": [
+        -1.2244455449219203,
+        2.85145274431775,
+        -1.9855348036721205
+      ],
+      "n": [
+        -0.00015942596848070564,
+        0.3557803402835789,
+        0.9345695929416179
+      ],
+      "r": 0.679508540086412
+    },
+    "lamps": {
+      "h": [
+        2.5263631944540097,
+        2.323391120499906,
+        -7.052845612046987
+      ],
+      "t": [
+        2.6669186003473313,
+        3.119026502656045,
+        6.604089227993028
+      ]
+    },
+    "wheels": {
+      "rad": 1.2770575423124892,
+      "track": 2.94453456416678,
+      "axle": 4.72623057001627,
+      "wheel_centres": [
+        [
+          2.916938518221528,
+          1.2770575423124906,
+          4.726230570016272
+        ],
+        [
+          2.9721306101120355,
+          1.2770575423124906,
+          -4.72623057001627
+        ],
+        [
+          -2.9169383398695032,
+          1.2770575423124892,
+          4.726230570016269
+        ],
+        [
+          -2.972130788464053,
+          1.2770575423124892,
+          -4.72623057001627
+        ]
+      ]
+    },
+    "workshop": {
+      "upholstery": true,
+      "cabintrim": true,
+      "rim": true,
+      "caliper": true,
+      "aerotrim": true,
+      "hood": true,
+      "boot": true
+    },
+    "exhaust": [
+      [
+        -0.4,
+        1.45,
+        7.44
+      ],
+      [
+        0,
+        1.45,
+        7.44
+      ],
+      [
+        0.4,
+        1.45,
+        7.44
+      ]
+    ],
+    "archive": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-128/57bf6cc56931426e87494f554df1dab6.glb",
+    "meshparts": 52,
+    "modifications": "remove manufacturer badges/lettering, preserve source silhouette, part segmentation, QEM, packed source atlas, skin2 deformation rig",
+    "rights_note": "CC BY 4.0 mesh attribution only; rights to vehicle design/marks are separate; no claim of manufacturer endorsement.",
+    "limitations": "Archived title says Italia; visible source geometry is open-top Spider. Original source included exactly coincident duplicate facets, removed. Source listing was unavailable on last direct check; license and author metadata are embedded in archived asset; Three.js demo and inventory corroborate creator attribution."
+  }
+}

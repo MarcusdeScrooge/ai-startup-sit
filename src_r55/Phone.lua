@@ -10,7 +10,7 @@ function Phone.client(c)
     local Text=game:GetService("TextService")
     local Players=game:GetService("Players")
     local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-    local K={unread=0}
+    local K={unread=0,patrol={duty=false,count=0,cases={}}}
     local st -- the last state from the server
     local first=Career.first
     local ink,panel,line,paper,dim,amber,mint,blue=0x0C1118,0x161D27,0x2B3645,0xF4F8FC,0x9DB0C2,0xFFAE54,0x7CF0A8,0x4FD2FF
@@ -202,20 +202,99 @@ function Phone.client(c)
         if L then navKey=nil navSpot=nil L.go({kind="story",icon="◆",name=name,p=at},true) end
         K.close()
     end
+    function K.chooseWelcome(mode)
+        local now=os.clock()
+        if st and st.welcome=="pending" and now>(K.welcomeAt or -1) then K.welcomeAt=now+.8 net:FireServer("welcome",mode) end
+    end
+    function K.quickWork()
+        local L=G.life if not L then return end
+        if st and st.welcome=="pending" then K.chooseWelcome("free") end
+        if L.job and L.job.phase=="ride" then K.close() return end -- don't replace a paid route
+        local at
+        if inside() and G.estate then
+            local id=player:GetAttribute("InParking") or player:GetAttribute("InApartment")
+            for _,g in ipairs(G.estate.gates or {}) do if g.f.id==id then at=g.p break end end
+            if not at and G.estate.homeGate then local g=G.estate.homeGate() at=g and g.p end
+        end
+        local spot=L.jobHint(at)
+        if spot then navKey=nil navSpot=nil L.go(spot,true) K.close() end
+    end
+    function K.refreshPatrol()
+        local now=os.clock() if now>(K.patrolAt or -1) then K.patrolAt=now+.65 net:FireServer("patrolList") end
+    end
+    function K.openShowcase()
+        local E=G.estate if E then E.showcaseClear() E.showcaseRefresh() end
+    end
+    local function releasePatrolRoute()
+        local L=G.life local old=K.patrolNav
+        if L and old then
+            if L.nav==old then
+                L.go(K.patrolPrevious,K.patrolManual)
+                navKey,navSpot=K.patrolStoryKey,K.patrolStorySpot
+            elseif L.jobPrevious==old then
+                -- If a legal trip began while this route was selected, let that trip keep
+                -- its own navigation and restore the earlier route only when it ends.
+                L.jobPrevious,L.jobManual=K.patrolPrevious,K.patrolManual
+                navKey,navSpot=K.patrolStoryKey,K.patrolStorySpot
+            end
+        end
+        K.patrolNav,K.patrolPrevious,K.patrolManual,K.patrolStoryKey,K.patrolStorySpot=nil,nil,nil,nil,nil
+    end
     -- ===================================================================== the phone itself
-    local view,page,sub=nil,"today",{stories="letters",album="places",levels="homes"}
+    local view,page,sub=nil,"today",{today="earn",stories="letters",album="places",levels="homes",people="list"}
     local draw
+    local function readStories()
+        K.unread=0 dot.Visible=false
+        clearNote() for i=#queue,1,-1 do if queue[i].kind=="msg" then table.remove(queue,i) end end
+    end
+    function K.openWish() if view then page="wish" draw() end end
+    function K.todayTab(key)
+        if view and page=="today" and (key=="earn" or key=="daily") then sub.today=key draw() end
+    end
+    -- These are just shortcuts to the existing pages/map. No job, duty, race or reward is started here.
+    function K.openEarning(key)
+        if not view then return end
+        if key=="frames" then page="album" sub.album="frames" K.pick=nil K.at=nil draw()
+        elseif key=="patrol" then page="people" sub.people="patrol" K.pick=nil K.at=nil K.refreshPatrol() draw()
+        elseif key=="work" or key=="leisure" then
+            local L=G.life if not L then return end
+            K.close()
+            if not L.isOpen() then L.open() end
+            if L.isOpen() and L.filterMap then L.filterMap(key=="work" and "ПОДРАБОТКИ" or "АКТИВНОСТИ") end
+        end
+    end
     local function header(p,w,msg,note_) text(p,0,0,w,24,msg,17,paper,left,heavy) if note_ then text(p,w-260,0,260,24,note_,12,dim,right) end end
-    local function tabs(p,w,key,list)
+    local function tabs(p,w,key,list,height_)
         local n=#list local bw=(w-(n-1)*8)/n
-        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil draw() end) end
+        for i,t in ipairs(list) do local on=sub[key]==t[1] button(p,(i-1)*(bw+8),0,bw,height_ or 36,t[2],12,on and amber or line,on and ink or paper,function() sub[key]=t[1] K.pick=nil K.at=nil if key=="people" and t[1]=="patrol" then K.refreshPatrol() elseif key=="people" and t[1]=="showcase" then K.openShowcase() end draw() end) end
     end
     local function scroll(p,x,y,w,h,tallness)
         local s=box(p,x,y,w,h,ink,1,nil,"ScrollingFrame") s.ScrollBarThickness=4 s.ScrollBarImageColor3=rgb(dim) s.ScrollingDirection=Enum.ScrollingDirection.Y s.CanvasSize=UDim2.fromOffset(0,tallness or 0)
         return s
     end
     local pages={}
+    local function welcome(p,w,h)
+        text(p,0,0,w,30,"ДОБРО ПОЖАЛОВАТЬ",21,paper,left,heavy).Name="WelcomeTitle"
+        para(p,0,34,w,44,"Нью-Йорк открыт сразу. Выберите, как провести первый день. Это можно изменить в телефоне позже.",14,dim)
+        local width=tall and w or (w-12)/2 local height=126 local y=84
+        local function choice(x,y_,mode,title,desc,accent)
+            local r=box(p,x,y_,width,height,mode=="free" and 0x182A23 or panel,0,16) r.Name="WelcomeChoice_"..mode
+            text(r,14,9,width-28,22,title,16,accent,left,heavy)
+            para(r,14,35,width-28,39,desc,13,paper)
+            button(r,12,78,width-24,44,mode=="free" and "СВОБОДНАЯ ПОЕЗДКА" or "ИСТОРИЯ ОСКАРА",12,mode=="free" and amber or line,mode=="free" and ink or paper,function() K.chooseWelcome(mode) end).Name="Welcome_"..mode
+        end
+        choice(0,y,"free","ГОРОД ВАШ","Без обязательных заданий. Машина ждёт в вашем паркинге.",mint)
+        choice(tall and 0 or width+12,tall and y+height+10 or y,"story","ПЕРВЫЕ СУТКИ","Знакомство с городом, бонусы за дела. Историю можно поставить на паузу.",amber)
+        y+=tall and height*2+20 or height+12
+        local half=(w-10)/2
+        button(p,0,y,half,44,"ТАКСИ / ДОСТАВКА",12,line,paper,K.quickWork).Name="WelcomeWork"
+        button(p,half+10,y,half,44,"ВЫБРАТЬ ЦЕЛЬ",12,line,paper,K.openWish).Name="WelcomeGoal"
+        local directions=player:GetAttribute("GuestVisit") and "Вы в гостях: выйдите через дверь. Своя машина ждёт в вашем паркинге. На карте — подработки и места города."
+            or "Как выехать: в квартире найдите «ЛИФТ • ПАРКИНГ», подойдите к машине и нажмите «Выехать». На карте — подработки, магазины и места города."
+        para(p,0,y+54,w,h-y-54,directions,13,dim).Name="WelcomeDirections"
+    end
     function pages.today(p,w,h)
+        if st.welcome=="pending" then welcome(p,w,h) return end
         local n,have,need=Career.level(st.xp)
         local a=box(p,0,0,w,78,panel,0,16)
         local b=box(a,12,12,54,54,amber,0,99) text(b,0,0,54,54,tostring(n),24,ink,mid,heavy)
@@ -232,31 +311,63 @@ function Phone.client(c)
             text(g,14,23,w-150,18,name.."   "..cash(price),14,paper)
             bar(g,14,46,w-190,6,k,k>=1 and mint or amber) text(g,w-172,39,44,18,math.floor(k*100).."%",12,dim,right)
         else text(g,14,10,w-150,18,"НА ЧТО КОПИМ?",14,paper,left,heavy) text(g,14,31,w-150,18,"Выберите машину или дом",12,dim) end
-        button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,function() page="wish" draw() end)
+        button(g,w-116,10,104,42,name and "ИЗМЕНИТЬ" or "ВЫБРАТЬ",12,amber,ink,K.openWish).Name="GoalSelect"
         y+=72
-        text(p,0,y,w*.6,20,"ЗАДАНИЯ ДНЯ",14,paper,left,heavy)
-        text(p,w*.4,y,w*.6,20,st.days>0 and "СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ") or "",12,amber,right,heavy)
-        y+=24
-        local each=math.min(tall and 80 or 62,(h-y-22)/3)
+        -- Today starts with ways to play, not a task list. The original daily tasks remain one tap away.
+        local tw=(w-8)/2
+        for i,t in ipairs({{"earn","СВОБОДНЫЙ ЗАРАБОТОК"},{"daily","ЗАДАНИЯ ДНЯ"}}) do
+            local on=sub.today==t[1]
+            button(p,(i-1)*(tw+8),y,tw,44,t[2],12,on and amber or line,on and ink or paper,function() K.todayTab(t[1]) end).Name="TodayTab_"..t[1]
+        end
+        y+=52
+        if sub.today~="daily" then
+            local L=G.life local job=L and L.job
+            local cw=(w-10)/2 local rh=math.min(tall and 104 or 86,math.floor((h-y-8)/2))
+            local cards={
+                {"work",job and (job.kind=="parcel" and "ТЕКУЩАЯ ДОСТАВКА" or "ТЕКУЩАЯ ПОЕЗДКА") or "ТАКСИ / ДОСТАВКА",job and "Ваш заказ на карте. Маршрут сохраняется." or "Заказы у обочины. Вы выбираете сами, без таймера.",amber},
+                {"frames","ФОТОПРОГУЛКИ","Кадры города. До "..cash(Career.FRAME_CASH*Career.FRAME_MAX).." в день, по желанию.",blue},
+                {"patrol","ПОМОЧЬ ГОРОДУ","Дежурство по желанию. До "..cash(Career.PATROL_CASH*Career.PATROL_MAX).." в день, без арестов.",mint},
+                {"leisure","ГОНКИ И ДОСУГ","Гонки, рыбалка и другие места. Просто карта.",paper},
+            }
+            for i,t in ipairs(cards) do
+                local r=button(p,(i-1)%2*(cw+10),y+math.floor((i-1)/2)*(rh+8),cw,rh,"",13,panel,paper,function() K.openEarning(t[1]) end)
+                r.Name="TodayEarn_"..t[1]
+                text(r,12,7,cw-24,21,t[2],14,t[4],left,heavy)
+                para(r,12,31,cw-24,rh-37,t[3],12,dim)
+            end
+            return
+        end
+        -- A scrollable daily page preserves every original task, amount, progress and reset time
+        -- even on the short landscape phone, without squeezing labels below readability.
+        local daily=scroll(p,0,y,w,h-y) daily.Name="TodayDailyTasks"
+        local ww=w-10 local yy=0 local each=tall and 80 or 62
+        if st.days>0 then
+            text(daily,0,0,ww,20,"СЕРИЯ: "..plural(st.days,"ДЕНЬ","ДНЯ","ДНЕЙ"),12,amber,left,heavy)
+            yy=24
+        end
         for i,t in ipairs(Career.tasks(st.day)) do
             local done=st.paid[i]==1
-            local r=box(p,0,y,w,each-6,done and 0x15291F or panel,0,13)
-            local long=(utf8.len(t.text) or 0)*7.4>w-140
-            local label=para(r,14,long and 5 or 7,w-120,long and each-32 or 18,t.text,long and 12 or 13,done and mint or paper,bold) label.TextYAlignment=Enum.TextYAlignment.Center
-            text(r,w-104,6,92,18,done and "ГОТОВО" or cash(t.cash),13,done and mint or 0xFFD98A,right,heavy)
+            local r=box(daily,0,yy,ww,each-6,done and 0x15291F or panel,0,13) r.Name="TodayDaily_"..i
+            local long=(utf8.len(t.text) or 0)*7.4>ww-140
+            local label=para(r,14,long and 5 or 7,ww-120,long and each-32 or 18,t.text,long and 12 or 13,done and mint or paper,bold) label.TextYAlignment=Enum.TextYAlignment.Center
+            text(r,ww-104,6,92,18,done and "ГОТОВО" or cash(t.cash),13,done and mint or 0xFFD98A,right,heavy)
             local now_=math.min(st.prog[i],t.need)
-            if not done then bar(r,14,each-18,w-120,5,now_/t.need) text(r,w-104,each-26,92,18,spaced(now_).." / "..spaced(t.need),11,dim,right) end
-            y+=each
+            if not done then bar(r,14,each-18,ww-120,5,now_/t.need) text(r,ww-104,each-26,92,18,spaced(now_).." / "..spaced(t.need),11,dim,right) end
+            yy+=each
         end
         local left_=86400-os.time()%86400
         local all=st.paid[1]+st.paid[2]+st.paid[3]==3
-        para(p,0,y-2,w,tall and 36 or 20,(all and "На сегодня всё. " or "Все три: ещё "..cash(Career.ALL.cash+Career.ALL.step*math.min(st.days+1,8))..". ").."Новые через "..math.floor(left_/3600).." ч "..math.floor(left_%3600/60).." мин. Серия вас подождёт.",11,dim)
+        local bottom=tall and 36 or 30
+        para(daily,0,yy-2,ww,bottom,(all and "На сегодня всё. " or "Все три: ещё "..cash(Career.ALL.cash+Career.ALL.step*math.min(st.days+1,8))..". ").."Новые через "..math.floor(left_/3600).." ч "..math.floor(left_%3600/60).." мин. Серия вас подождёт.",11,dim).Name="TodayDailyFooter"
+        daily.CanvasSize=UDim2.fromOffset(0,yy+bottom+4)
+        daily.CanvasPosition=Vector2.new(0,math.min(K.dailyAt or 0,math.max(0,yy+bottom+4-(h-y))))
+        daily:GetPropertyChangedSignal("CanvasPosition"):Connect(function() K.dailyAt=daily.CanvasPosition.Y end)
     end
     function pages.wish(p,w,h)
         header(p,w-110,"НА ЧТО КОПИМ") button(p,w-100,-4,100,34,"НАЗАД",12,line,paper,function() page="today" draw() end)
         local list={}
         for _,f in ipairs(R.flats) do if f.price>0 and not owned(f.id) then list[#list+1]={f.id,f.title,f.price,"дом"} end end
-        for _,m in ipairs(Motors) do if not m.hidden and not m.street and (m.price or 0)>0 and not owned(m.id) then list[#list+1]={m.id,(m.title or m.name).." "..(m.series or ""),m.price,m.top.." км/ч"} end end
+        for _,m in ipairs(Motors) do if not m.hidden and not m.street and not m.auctionOnly and (m.price or 0)>0 and not owned(m.id) then list[#list+1]={m.id,(m.title or m.name).." "..(m.series or ""),m.price,m.top.." км/ч"} end end
         table.sort(list,function(a,b) return a[3]<b[3] end)
         local s=scroll(p,0,40,w,h-40,#list*52)
         if #list==0 then para(s,4,10,w-20,60,"Всё, что продаётся в городе, уже ваше.",15,dim) end
@@ -288,7 +399,7 @@ function Phone.client(c)
             y+=84
         elseif st.skip and st.step<=#first.steps then
             local r=box(p,0,y,w,52,panel,0,14) text(r,14,0,w-170,52,"История «Первые сутки» ждёт",13,dim)
-            button(r,w-140,7,130,38,"ПРОДОЛЖИТЬ",12,amber,ink,function() net:FireServer("skip",false) st.skip=nil draw() end)
+            button(r,w-140,7,130,38,"ПРОДОЛЖИТЬ",12,amber,ink,function() if st.welcome=="pending" then K.chooseWelcome("story") else net:FireServer("skip",false) st.skip=nil draw() end end)
             y+=62
         end
         if sub.stories=="letters" then
@@ -326,7 +437,32 @@ function Phone.client(c)
     end
     function pages.album(p,w,h)
         local f,q=found(),posts()
-        tabs(p,w,"album",{{"places","МЕСТА  "..f.." / "..#Career.places},{"cards","ОТКРЫТКИ  "..q.." / "..#Career.cards}})
+        local journal=st.frames or {} local seen,today=journal.seen or {},journal.day==Career.day() and journal.today or {}
+        tabs(p,w,"album",{{"places","МЕСТА "..f.."/"..#Career.places},{"cards",(tall and "ОТКР. " or "ОТКРЫТКИ ")..q.."/"..#Career.cards},{"frames","КАДРЫ "..Career.frameCount(seen).."/"..#Career.frames}},44)
+        if sub.album=="frames" then
+            local pick=K.pick or 1 local item=Career.frames[pick] or Career.frames[1]
+            local dh=tall and 184 or 145
+            local d=box(p,0,50,w,dh,seen[item.id] and 0x15291F or panel,0,16) d.Name="CityFrameCard"
+            text(d,14,9,w-(tall and 132 or 160),22,item.name,14,paper,left,heavy)
+            local paid=Career.frameCount(today)
+            text(d,14,31,w-(tall and 134 or 152),18,"СЕГОДНЯ  "..cash(paid*Career.FRAME_CASH).." / "..cash(Career.FRAME_MAX*Career.FRAME_CASH),12,mint,left,heavy).Name="CityFrameDaily"
+            local status=player:GetAttribute("WalletTemporary") and "КОШЕЛЁК ВРЕМЕННО НЕДОСТУПЕН" or today[item.id] and "БОНУС СЕГОДНЯ УЖЕ ПОЛУЧЕН" or paid>=Career.FRAME_MAX and "КАДР БЕЗ БОНУСА" or "+"..cash(Career.FRAME_CASH).." ЗА КАДР  •  БЕЗ ТАЙМЕРА"
+            text(d,14,54,w-28,18,status,12,amber,left,heavy)
+            para(d,14,78,w-28,dh-85,item.hint.." Откройте ФОТО и нажмите СНЯТЬ. Здесь останется отметка места. Снимок можно сохранить в галерею Roblox/устройства.",13,dim)
+            local go=button(d,w-(tall and 114 or 132),6,tall and 106 or 124,44,"МАРШРУТ",12,amber,ink,function() K.route(Career.framePoint(R,pick),item.name) end) go.Name="CityFrameRoute"
+            local top=50+dh+10 local cols=tall and 1 or 2 local cw=(w-12-(cols-1)*8)/cols
+            local s=scroll(p,0,top,w,h-top,math.ceil(#Career.frames/cols)*52) s.Name="CityFrameList"
+            for i,site in ipairs(Career.frames) do
+                local marked=seen[site.id]
+                local b=button(s,(i-1)%cols*(cw+8),math.floor((i-1)/cols)*52,cw,46,"",12,i==pick and 0x3A2C18 or marked and 0x1B2A2B or panel,paper,function() K.pick=i K.at=s.CanvasPosition.Y draw() end)
+                b.Name="CityFrame_"..site.id
+                text(b,12,0,26,46,marked and "✓" or "📷",15,marked and mint or dim,left,heavy)
+                text(b,42,3,cw-50,22,site.name,12,paper,left,heavy)
+                text(b,42,25,cw-50,17,today[site.id] and "СЕГОДНЯ ✓" or marked and "В АЛЬБОМЕ" or site.foot and "ПЕШКОМ" or "С МАШИНОЙ ИЛИ ПЕШКОМ",10,dim)
+            end
+            s.CanvasPosition=Vector2.new(0,K.at or 0)
+            return
+        end
         local isPlace=sub.album=="places"
         local list=isPlace and Career.places or Career.cards
         local pick=K.pick or 1
@@ -353,6 +489,120 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
+        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
+        p=box(p,0,56,w,h-56,ink,1) h-=56
+        if sub.people=="showcase" then
+            local E=G.estate local st=E and E.showcaseState or {rows={}} local detail=st.detail
+            local card=box(p,0,0,w,112,st.showing and 0x15291F or panel,0,16) card.Name="ShowcaseCard"
+            local bw=tall and 124 or 154 local bx=w-bw-10
+            text(card,14,9,bx-26,22,st.showing and "ПОКАЗ ОТКРЫТ" or "АВТОПОКАЗ",16,st.showing and mint or paper,left,heavy).Name="ShowcaseTitle"
+            text(card,14,33,bx-26,18,st.car or "ЛИЧНАЯ МАШИНА",11,st.showing and mint or dim,left,heavy).Name="ShowcaseModel"
+            if st.ready or st.showing then
+                button(card,bx,7,bw,48,st.showing and "ЗАКРЫТЬ" or "ПОКАЗАТЬ",12,st.showing and line or amber,st.showing and paper or ink,function()
+                    if E then E.showcaseAsk(st.showing and "stop" or "start") end
+                end).Name="ShowcaseToggle"
+            end
+            local desc=st.showing and "Игроки рядом увидят модель и внешние доработки. Показ закроется через 2 минуты или когда вы уйдёте."
+                or "Припаркуйте личное авто у дороги, выйдите и оставайтесь рядом. Показ добровольный, на 2 минуты."
+            para(card,14,59,w-28,46,desc,13,dim).Name="ShowcaseHint"
+            local y=120
+            if detail then
+                text(p,0,y,w-144,21,detail.car,16,paper,left,heavy).Name="ShowcaseInspectModel"
+                text(p,0,y+23,w-144,20,detail.name,12,mint,left,heavy).Name="ShowcaseInspectorOwner"
+                button(p,w-128,y,128,48,"НАЗАД",12,line,paper,function() E.showcaseBack() end).Name="ShowcaseBack"
+                y+=56
+                local mods=detail.mods or {}
+                local list=scroll(p,0,y,w,math.max(40,h-y),math.max(60,#mods*54+42)) list.Name="ShowcaseDetails"
+                para(list,8,2,w-24,38,"Смотрите машину рядом в городе. На карточке только установленные внешние детали.",12,dim)
+                if #mods==0 then para(list,8,44,w-24,40,"Заводская внешность, без установленных доработок.",14,paper) end
+                for i,row in ipairs(mods) do
+                    local r=box(list,0,42+(i-1)*54,w-12,48,panel,0,10) r.Name="ShowcaseMod_"..i
+                    text(r,12,4,w-38,17,row.label,11,dim,left,heavy)
+                    text(r,12,22,w-38,21,row.value,14,paper,left,heavy)
+                end
+                return
+            end
+            text(p,0,y,w,26,"МАШИНЫ РЯДОМ",14,paper,left,heavy) y+=30
+            local rows=st.rows or {}
+            local list=scroll(p,0,y,w,math.max(40,h-y),math.max(60,#rows*66)) list.Name="ShowcaseList"
+            if #rows==0 then para(list,8,6,w-24,52,st.ready==nil and "Получаем список машин рядом…" or "Пока никто рядом не открыл показ. Подойдите к машине игрока пешком.",13,dim) end
+            for i,row in ipairs(rows) do
+                local r=box(list,0,(i-1)*66,w-12,60,panel,0,12) r.Name="ShowcaseVehicle_"..row.uid
+                local bx=w-142
+                text(r,12,7,bx-22,22,row.car,14,paper,left,heavy)
+                text(r,12,31,bx-22,20,row.name,12,mint,left,heavy)
+                button(r,bx,6,118,48,"ОСМОТРЕТЬ",11,amber,ink,function() E.showcaseAsk("inspect",row.uid) end).Name="ShowcaseInspect_"..row.uid
+            end
+            return
+        end
+        if sub.people=="guests" then
+            local E=G.estate local state=E and E.guestState or {} local permit=E and E.guestPermit() local visiting=player:GetAttribute("GuestVisit")
+            local host=E and E.guestCanInvite() local dh=tall and 148 or 120
+            local card=box(p,0,0,w,dh,host and 0x15291F or panel,0,16) card.Name="GuestPhoneCard"
+            local bw=tall and 132 or 154 local bx=w-bw-8 local lw=bx-26
+            text(card,14,9,lw,22,host and "ВЫ ДОМА" or visiting and "ВЫ В ГОСТЯХ" or permit and "ВИЗИТ ПРИНЯТ" or "ГОСТИ",15,host and mint or paper,left,heavy)
+            if host then
+                text(card,14,32,lw,20,"ГОСТИ "..(state.active or 0).."  •  ПРИГЛ. "..(state.pending or 0).."/2",12,mint,left,heavy)
+                button(card,bx,6,bw,44,"ЗАВЕРШИТЬ",12,line,paper,function() E.guestEndHost() end).Name="GuestEndHost"
+            elseif visiting or permit then
+                button(card,bx,6,bw,44,visiting and "ВЫЙТИ" or "ОТМЕНИТЬ",12,amber,ink,function() E.guestLeave() if visiting then K.close() end end).Name="GuestLeave"
+            end
+            local desc=host and "Пригласите игрока пешком в городе. Он сам примет приглашение и войдёт через дверь. Общая квартира, без доступа к вашему паркингу."
+                or visiting and "Вы в гостях. Паркинг и покупки недоступны; выход через дверь. Если хозяин уйдёт, вы вернётесь к входу."
+                or permit and "До входа нужно добраться самостоятельно. Войдите через дверь квартиры в течение пяти минут."
+                or "Войдите в свою квартиру, чтобы пригласить игрока из этого сервера. Приглашение не переносит его автоматически."
+            para(card,14,57,w-28,dh-63,type(state.notice)=="string" and state.notice~="" and state.notice or desc,13,dim)
+            if host then
+                local people={} for _,q in ipairs(Players:GetPlayers()) do if q~=player and q:GetAttribute("OnFoot")==true and not q:GetAttribute("InApartment") and not q:GetAttribute("InParking") and not q:GetAttribute("InStore") and not q:GetAttribute("GuestVisit") and (q:GetAttribute("Wanted") or 0)==0 then people[#people+1]=q end end
+                table.sort(people,function(a,b) return a.DisplayName<b.DisplayName end)
+                local y=dh+8 text(p,0,y,w,24,"ИГРОКИ ПЕШКОМ В ГОРОДЕ",13,paper,left,heavy) y+=28
+                local list=scroll(p,0,y,w,math.max(40,h-y),#people*58) list.Name="GuestPlayerList"
+                if #people==0 then para(list,6,6,w-20,48,"Сейчас нет доступных игроков. Загляните позже.",13,dim) end
+                for i,q in ipairs(people) do
+                    local row=box(list,0,(i-1)*58,w-12,52,panel,0,12)
+                    text(row,12,5,w-150,22,q.DisplayName,14,paper,left,heavy)
+                    text(row,12,28,w-150,18,q:GetAttribute("Title") or "НОВИЧОК",11,dim)
+                    button(row,w-132,4,112,44,"ПРИГЛАСИТЬ",11,amber,ink,function() E.guestInvite(q.UserId) end).Name="GuestInvite_"..q.UserId
+                end
+            end
+            return
+        end
+        if sub.people=="patrol" then
+            local state=K.patrol local dh=tall and 160 or 118
+            local d=box(p,0,0,w,dh,state.duty and 0x15291F or panel,0,16) d.Name="PatrolCard"
+            -- Derive both label widths from the actual button edge. A fixed 12-unit gutter
+            -- stays separate after phone/tablet UIScale (previous formulas overlapped by one unit).
+            local dutyWidth=tall and 133 or 164 local dutyX=w-dutyWidth-8
+            local labelWidth=dutyX-14-12
+            text(d,14,9,labelWidth,22,state.duty and "НА ДЕЖУРСТВЕ" or "СЛУЖБА ГОРОДА",15,state.duty and mint or paper,left,heavy).Name="PatrolTitle"
+            text(d,14,32,labelWidth,18,"СЕГОДНЯ  "..cash(state.count*Career.PATROL_CASH).." / "..cash(Career.PATROL_MAX*Career.PATROL_CASH),12,mint,left,heavy).Name="PatrolDaily"
+            local duty=button(d,dutyX,6,dutyWidth,44,state.duty and "ЗАВЕРШИТЬ" or "НА ДЕЖУРСТВО",12,state.duty and line or amber,state.duty and paper or ink,function() net:FireServer("patrolDuty",not state.duty) end) duty.Name="PatrolDuty"
+            para(d,14,56,w-28,dh-63,K.patrolNotice or "Добровольные сообщения о видимых сигналах города. Подойдите пешком к месту. Без оружия, арестов и обязательных вызовов.",13,dim)
+            local y=dh+8
+            text(p,0,y,w-110,24,"ПОДТВЕРЖДЕННЫЕ СИГНАЛЫ",13,paper,left,heavy)
+            button(p,w-102,y,102,36,"ОБНОВИТЬ",11,line,paper,function() K.refreshPatrol() end).Name="PatrolRefresh"
+            y+=42
+            local list=scroll(p,0,y,w,math.max(40,h-y),#state.cases*58) list.Name="PatrolCases"
+            if #state.cases==0 then
+                local msg=not state.duty and "Включите дежурство, если хочется помочь городу." or state.count>=Career.PATROL_MAX and "Сегодня все оплачиваемые вызовы завершены. Можно закончить дежурство без штрафа." or "Сейчас нет активных подтверждённых сигналов. Можно просто ездить по городу."
+                para(list,6,6,w-20,72,msg,13,dim)
+            end
+            for i,case in ipairs(state.cases) do
+                local site=Career.patrolSite(R,case.site)
+                if site then
+                    local selected=case.id==state.selected
+                    local r=box(list,0,(i-1)*58,w-12,52,selected and 0x3A2C18 or panel,0,12) r.Name="PatrolCase_"..case.id
+                    text(r,12,5,w-142,22,site.name,14,paper,left,heavy)
+                    text(r,12,28,w-142,18,selected and "ПЕШКОМ  •  ПЕРЕДАТЬ СИГНАЛ" or "АКТИВНЫЙ СИГНАЛ  •  "..cash(Career.PATROL_CASH),11,dim)
+                    button(r,w-122,4,102,44,selected and "ОТМЕНИТЬ" or "МАРШРУТ",12,selected and line or amber,selected and paper or ink,function()
+                        if selected then K.patrolRoutePending=nil net:FireServer("patrolSelect",false)
+                        elseif G.life and G.life.job and G.life.job.phase=="ride" then K.patrolNotice="СНАЧАЛА ЗАВЕРШИТЕ ТЕКУЩУЮ ПОЕЗДКУ" draw()
+                        else K.patrolRoutePending=case.id net:FireServer("patrolSelect",case.id) end
+                    end).Name="PatrolSelect_"..case.id
+                end
+            end
+            return
+        end
         local all={player} for _,q in ipairs(Players:GetPlayers()) do if q~=player then all[#all+1]=q end end
         table.sort(all,function(a,b) if a==player or b==player then return a==player and b~=player end return (a:GetAttribute("Level") or 1)>(b:GetAttribute("Level") or 1) end)
         header(p,w,"СЕЙЧАС В ГОРОДЕ",plural(#all,"человек","человека","человек"))
@@ -450,13 +700,33 @@ function Phone.client(c)
         for i,t in ipairs(TABS) do
             local on=page==t[1] or page=="wish" and t[1]=="today"
             local q
-            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil draw() end) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
-            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,function() page=t[1] K.pick=nil K.at=nil draw() end) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            local function selectPage()
+                page=t[1] K.pick=nil K.at=nil
+                if page=="stories" then readStories() end
+                if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end draw()
+            end
+            if tall then q=button(b,10+(i-1)*76.4,PH-66,72,56,"",11,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],25,7,22,on and amber or dim) text(q,0,34,72,16,t[2],10,on and paper or dim,mid)
+            else q=button(b,12,40+(i-1)*56,rail,48,"",12,on and 0x3A2C18 or panel,paper,selectPage) glyph(q,t[1],12,12,24,on and amber or dim) text(q,46,0,88,48,t[2],12,on and paper or dim) end
+            -- Opening the free-earning page no longer silently clears unread correspondence.
+            if t[1]=="stories" and K.unread>0 then
+                local badge=box(q,tall and 53 or rail-18,3,14,14,0xFF5A45,0,99) badge.Name="StoriesUnread"
+                text(badge,0,0,14,14,K.unread>9 and "+" or tostring(K.unread),9,0xFFFFFF,mid,heavy)
+            end
         end
         if not tall then text(b,14,PH-68,rail,16,player.DisplayName or "",12,dim) text(b,14,PH-50,rail,20,cash(player:GetAttribute("Cash") or 0),16,mint,left,heavy) end
         if st then pages[page](inner,inner.Size.X.Offset,inner.Size.Y.Offset) else para(inner,4,10,300,40,"Телефон включается…",14,dim) end
     end
-    function K.close() if view then view.root:Destroy() view=nil K.sure=nil street.menu=false end end
+    function K.isOpen() return view~=nil end
+    function K.guestRefresh() if view and page=="people" and sub.people=="guests" then draw() end end
+    function K.showcaseRefresh()
+        if not (view and page=="people" and sub.people=="showcase") then return end
+        local old=view.box and (view.box:FindFirstChild("ShowcaseDetails",true) or view.box:FindFirstChild("ShowcaseList",true))
+        local name,position=old and old.Name,old and old.CanvasPosition
+        draw()
+        local fresh=name and view.box:FindFirstChild(name,true)
+        if fresh and position then fresh.CanvasPosition=position end
+    end
+    function K.close() if view then if page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseClear() end view.root:Destroy() view=nil K.sure=nil street.menu=false end end
     function K.open(which)
         local garage,visiting=c.state()
         if view then K.close() return end
@@ -464,13 +734,13 @@ function Phone.client(c)
         if G.life then G.life.close() end
         if G.radio then G.radio.close() end
         local _,_,step=current()
-        page=which or (step and (step.kind=="goal" and "today" or "stories")) or (K.unread>0 and "stories") or "today"
+        page=which or (st and st.welcome=="pending" and "today") or (step and (step.kind=="goal" and "today" or "stories")) or "today"
         if page=="stories" then sub.stories="letters" end
+        if page=="people" and sub.people=="patrol" then K.refreshPatrol() elseif page=="people" and sub.people=="showcase" then K.openShowcase() end
         if street.on then street.menu=true street.clearInput() end
         local root=box(gui,0,0,0,0,0x05080C,.35,nil,"TextButton") root.Size=UDim2.fromScale(1,1) root.Text="" root.AutoButtonColor=false root.Activated:Connect(function() K.close() end)
         view={root=root}
-        K.unread=0 dot.Visible=false
-        clearNote() for i=#queue,1,-1 do if queue[i].kind=="msg" then table.remove(queue,i) end end
+        if page=="stories" then readStories() else clearNote() end
         net:FireServer("phone")
         draw()
     end
@@ -592,7 +862,14 @@ function Phone.client(c)
             end
         end
     end
-    function K.offer(x,z,y,v) -- the big button of module Life: talk to whoever has a story
+    function K.offer(x,z,y,v) -- the big button of module Life, also a verified patrol scene
+        local selected=K.patrolCase
+        if selected and K.patrol.duty and street.on and not view and not inside() and math.abs(y or 0)<10
+            and (player:GetAttribute("Wanted") or 0)==0 and not (player.Character and player.Character:FindFirstChildWhichIsA("Tool")) then
+            if (selected.point.X-x)^2+(selected.point.Z-z)^2<24^2 then
+                return "ПЕРЕДАТЬ СИГНАЛ  •  "..cash(Career.PATROL_CASH),function() net:FireServer("patrolReport",selected.id) end,true
+            end
+        end
         if not st or not open() or st.run or view then return end
         local foot=street.on
         if inside() or not foot and math.abs(v.speed)>9 or math.abs(y or 0)>14 then return end
@@ -602,14 +879,64 @@ function Phone.client(c)
             end
         end
     end
+    -- Only a session number and the server's one-use token leave the device, never an image.
+    function K.frameOpen(nonce) net:FireServer("frameOpen",nonce) end
+    function K.frameClose(nonce) net:FireServer("frameClose",nonce) end
+    function K.frameShutter(nonce,token) net:FireServer("frameShutter",nonce,token) end
     -- ===================================================================== what the server says
     net.OnClientEvent:Connect(function(op,a,b,d,e)
         if op=="state" then
             local before=st
             st=a since=a.since and os.clock()-a.since or nil
             K.state=st
-            if before and view then local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
+            if st.welcome=="pending" and not K.welcomed then
+                K.welcomed=true
+                tell({kind="task",title="ДОБРО ПОЖАЛОВАТЬ",text="Город открыт. В телефоне — свободная поездка, история Оскара и первые подработки.",mark="◆",color=mint})
+            end
+            if before and view then
+                if before.welcome=="pending" and st.welcome~="pending" then
+                    if st.welcome=="story" then page="stories" sub.stories="letters" readStories() end
+                    draw()
+                else local old=K.lastDraw or 0 if os.clock()-old>.9 then K.lastDraw=os.clock() draw() end end
+            end
             if not before then guide() if view then draw() end end
+        elseif op=="patrolState" then
+            if type(a)~="table" then return end
+            local previous=K.patrol.selected
+            K.patrol=a K.patrolCase=nil
+            if b then K.patrolNotice=b elseif previous and not a.selected then K.patrolNotice="СИГНАЛ ЗАКРЫТ" end
+            for _,case in ipairs(a.cases or {}) do if case.id==a.selected then
+                local site=Career.patrolSite(R,case.site)
+                if site then K.patrolCase={id=case.id,point=site.p,name=site.name} end
+            end end
+            local L=G.life
+            if K.patrolNav and (not K.patrolCase or K.patrolCase.id~=K.patrolNav.id) then releasePatrolRoute() end
+            if K.patrolRoutePending and K.patrolCase and K.patrolCase.id==K.patrolRoutePending then
+                K.patrolRoutePending=nil
+                if L and L.job and L.job.phase=="ride" then
+                    K.patrolNotice="СНАЧАЛА ЗАВЕРШИТЕ ТЕКУЩУЮ ПОЕЗДКУ" net:FireServer("patrolSelect",false)
+                else
+                    if L then
+                        K.patrolPrevious,K.patrolManual=L.nav,L.manual K.patrolStoryKey,K.patrolStorySpot=navKey,navSpot
+                        navKey=nil navSpot=nil K.patrolNav={kind="patrol",icon="◆",name="СИГНАЛ: "..K.patrolCase.name,p=K.patrolCase.point,id=K.patrolCase.id} L.go(K.patrolNav,true)
+                    end
+                    K.close()
+                end
+            elseif b then K.patrolRoutePending=nil end
+            if view and page=="people" and sub.people=="patrol" then draw()
+            elseif b then tell({kind="task",title="СЛУЖБА ГОРОДА",text=b,mark="◆",color=mint}) end
+        elseif op=="frameOffer" then
+            if G.photo and G.photo.frameOffer then G.photo.frameOffer(a,b,Career.frames[d],e) end
+        elseif op=="frameDone" then
+            local site=Career.frames[b]
+            if not site then return end
+            if st then
+                st.frames=st.frames or {day=Career.day(),seen={},today={}}
+                if st.frames.day~=Career.day() then st.frames.day=Career.day() st.frames.today={} end
+                st.frames.seen[site.id]=1 if d>0 then st.frames.today[site.id]=1 end
+            end
+            if G.photo and G.photo.frameDone then G.photo.frameDone(a,d,e) end
+            if d>0 or e then mix:chime() tell({kind="find",title="КАДР ГОРОДА: "..site.name,text="Место отмечено в альбоме; сам снимок в альбом не загружается.",cash=d>0 and d or nil,mark="📷",color=amber}) end
         elseif op=="msg" then
             local who,msg=Career.line(a)
             if not who then return end
@@ -697,6 +1024,7 @@ function Phone.client(c)
         if street.on and ch.pts>0 then settle() end
         if now<(slow or 0) then return end
         slow=now+.25
+        if view and page=="people" and sub.people=="showcase" and G.estate then G.estate.showcaseRefresh() end
         local m,k,step=current()
         local map,chip=false,false if L and L.busy then map,chip=L.busy() end
         guide()

@@ -28,13 +28,17 @@ local function proxy(real,over)
     return v
   end,__newindex=function(_,k,v) if over[k]~=nil then over[k]=v else real[k]=v end end})
 end
-local store={}
+local store,updateHooks={},{}
 local function dataStore(name)
   store[name]=store[name] or {}
   local d=store[name]
   return {GetAsync=function(_,k) return d[k] end,SetAsync=function(_,k,v) d[k]=v end,RemoveAsync=function(_,k) d[k]=nil end,
     IncrementAsync=function(_,k,n) d[k]=(d[k] or 0)+(n or 1) return d[k] end,
-    UpdateAsync=function(_,k,f) local v=f(d[k]) if v~=nil then d[k]=v end return v end}
+    UpdateAsync=function(_,k,f)
+      local hook=updateHooks[name..":"..k]
+      if hook then return hook(d,k,f) end
+      local v=f(d[k]) if v~=nil then d[k]=v end return v
+    end}
 end
 local DS={GetDataStore=function(_,n) return dataStore(n) end,GetOrderedDataStore=function(_,n) return dataStore(n) end,GetGlobalDataStore=function() return dataStore("g") end}
 local ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS end return REAL:GetService(n) end,BindToClose=function() end})

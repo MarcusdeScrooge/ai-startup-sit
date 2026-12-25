@@ -71,9 +71,15 @@ local function addRoute(control,kind,step)
     local tail=control[#control]
     points[#points+1]={x=tail[1],z=tail[2],y=tail[3],post=#control}
     local dist=0
+    local first,last=points[1],points[#points]
+    local closed=kind==3 and #points>2 and first.x==last.x and first.z==last.z and first.y==last.y
     for i,p in ipairs(points) do
         p.s=dist
         local a,b=points[math.max(1,i-1)],points[math.min(#points,i+1)]
+        -- The closed authored ring repeats its first point at the end. Use the same
+        -- centered direction across that seam, just like interior samples: otherwise
+        -- its two one-sided normals offset an outer lane to different positions.
+        if closed and (i==1 or i==#points) then a,b=points[#points-1],points[2] end
         local len=sqrt((b.x-a.x)^2+(b.z-a.z)^2)
         p.fx,p.fz=(b.x-a.x)/len,(b.z-a.z)/len
         if i<#points then
@@ -156,7 +162,7 @@ R.greens={{-2552,4136,-2370,4318},{-2480,744,-2298,926},{-2280,3640,-2098,3822},
 -- R53: three of these corner lots carry a car dealership (module Estate builds them).
 R.dealers={
     {id="auto",lot=8,name="BROADWAY AUTO",tag="ПЕРВАЯ СЕРЬЁЗНАЯ МАШИНА",desc="Автосалон: машины до $110,000. Вход пешком",class=1,tier=1},
-    {id="apex",lot=12,name="APEX MOTORSPORT",tag="СПОРТКАРЫ И СУПЕРКАРЫ",desc="Автосалон: спорткары и суперкары. Вход пешком",class=2,tier=2},
+    {id="apex",lot=12,name="APEX MOTORSPORT",tag="СПОРТКАРЫ И СУПЕРКАРЫ",desc="Спорткары и суперкары. Коллекционный аукцион на площадке APEX. Вход пешком",class=2,tier=2},
     {id="house",lot=20,name="ALDERMONT HOUSE",tag="ЛЮКС И БОЛЬШИЕ ВНЕДОРОЖНИКИ",desc="Автосалон: люкс и большие внедорожники. Вход пешком",class=3,tier=3},
 }
 function R.greenUse(i)
@@ -248,6 +254,17 @@ store(15,-1410,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger
 store(105,1228,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
 store(131,1812,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
 R.places[11].desc="Маркет 24/7   •   TIDE BANK в 82 м к северу"
+-- R63: walk-in boutiques are explicitly not robbery targets.
+R.boutiques={}
+local function boutique(lot,x,z,side,key,name)
+    local f=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,side*math.pi/2,0)
+    local site={lot=lot,frame=f,boutique=key,name=name}
+    R.boutiques[#R.boutiques+1]=site R.byLot[lot]=site
+    pinNY(name,"FIFTH AVENUE","Бутик   •   вход пешком",170+side*12,z+side*25,side==1 and 0 or 180)
+end
+boutique(47,198,814,1,"relic","ONYXRITE ATELIER")
+boutique(48,198,950,1,"time","VORSAINE")
+
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
 -- server builds the flat into it (nothing floats above a roof any more). turn: which side of the tower the panorama
 -- faces (0 north, 1 west, 2 south, 3 east); bw,bd: the building's width and depth seen from that side.
@@ -279,6 +296,12 @@ for _,f in ipairs(R.flats) do
     if math.abs(half.X)>.5 then w,d=d,w end
     R.hollows[#R.hollows+1]={cx-w-2,f.y-1.6,cz-d-2,cx+w+2,f.y+16.6,cz+d+2}
 end
+-- The existing wall cover is sliced at these two ground floors; MidtownService adds the open shop shell.
+for _,site in ipairs(R.boutiques) do
+    local center=site.frame*CFrame.new(0,0,17)
+    local x,z=center.Position.X,center.Position.Z
+    R.hollows[#R.hollows+1]={x-15,-1,z-20,x+15,15.1,z+20}
+end
 -- Keep marker positions at street entrances, never at interior teleports.
 R.points={}
 local function poi(lot,position,glyph,tint,name)
@@ -299,6 +322,7 @@ poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"ORVELLE • Одежда")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
 for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] poi(0,Vector3.new(R.origin+g[1]+14,0,(g[2]+g[4])/2),"А",0xFFD696,d.name) end
 for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end
+for _,site in ipairs(R.boutiques) do poi(site.lot,site.frame.Position,"Т",0xDFC59A,site.name) end
 function R.zone(e,t)
     if e.zone then return e.zone end
     return "MIDTOWN"

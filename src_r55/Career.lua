@@ -222,6 +222,34 @@ Career.cards={
     {"ПЛОЩАДКА НАД ПАРКОМ",-978,860,174,"Э., меня пустили на самый верх. Город отсюда размером с ладонь: хватит, чтобы подарить. О."},
     {"У ТЕАТРА",-960,0,1876,"Э., два билета на пятницу, четвёртый ряд. Если не придёте, второе место займёт моя шляпа. О."},
 }
+-- R64: City Frames are deliberate photo-mode visits, not the existing automatic city
+-- discovery, hidden postcards or today's three tasks. Six real ground-level viewpoints.
+Career.frames={
+    {id="times_frame",name="ОГНИ БРОДВЕЯ",x=-1200,z=1862.5,r=62,hint="Ваш автомобиль на фоне экранов Таймс-сквер. Попробуйте ночной свет."},
+    {id="rink_frame",name="РОКФЕЛЛЕР-ПЛАЗА",x=-205,z=1087.5,r=62,hint="Каменные фасады и ступени площади. Поиграйте с перспективой."},
+    {id="terminal_frame",name="ГРАНД-СЕНТРАЛ",x=1212.5,z=2820,r=62,hint="Парк-авеню и аркады вокзала. Хороший ракурс для машины."},
+    {id="empire_frame",name="ЭМПАЙР-СТЕЙТ",x=-71,z=4237.5,r=62,hint="Шпиль на фоне неба. Широкий объектив поможет вместить город."},
+    {id="hudson_frame",name="ЗАКАТ У ГУДЗОНА",x=-2860,z=1700,r=60,foot=true,hint="Пешком к набережной. Попробуйте тёплый свет над рекой."},
+    {id="sutton_frame",name="ПИРС SUTTON",x=3030,z=628,r=34,foot=true,hint="Пешком на пирс. Вода, небо и город в одном кадре."},
+}
+Career.FRAME_CASH=350 Career.FRAME_MAX=3
+function Career.frameCount(t)
+    local n=0 for _,site in ipairs(Career.frames) do if t and t[site.id] then n+=1 end end return n
+end
+function Career.framePoint(R,i)
+    local s=Career.frames[i] return s and V(R.origin+s.x,0,s.z)
+end
+function Career.frameAt(R,at,foot)
+    if not at or at.Y< -5 or at.Y>12 then return end
+    local best,bd
+    for i,site in ipairs(Career.frames) do
+        if foot or not site.foot then
+            local d=(at.X-R.origin-site.x)^2+(at.Z-site.z)^2
+            if d<=site.r^2 and (not bd or d<bd) then best,bd=i,d end
+        end
+    end
+    return best
+end
 function Career.day() return math.floor(os.time()/86400) end
 function Career.hour() return ((workspace:GetServerTimeNow()-(workspace:GetAttribute("DayEpoch") or 0))/60)%24 end
 function Career.part(h) return h>=5 and h<9 and "dawn" or h>=9 and h<17 and "day" or h>=17 and h<20.5 and "dusk" or "night" end
@@ -286,6 +314,164 @@ function Career.tasks(day)
     return shelf[day]
 end
 
+-- ===================================================================== voluntary public-scene dispatch
+Career.PATROL_CASH=300 Career.PATROL_MAX=4
+function Career.patrolSite(R,key)
+    if key=="bank" then local f=R.bank.frame return {key=key,name="TIDE BANK",frame=f,p=f*V(0,0,-6),bank=true} end
+    local n=type(key)=="string" and key:match("^store(%d+)$")
+    local site=n and R.stores[tonumber(n)]
+    if site then return {key=key,name=site.name,frame=site.frame,p=site.frame*V(0,0,-6)} end
+end
+-- All trust stays here on the server. The controller accepts a private alarm transition
+-- from Teller only; its public interface only selects a fixed site and confirms a report.
+-- The injected context also lets the real-engine guard exercise multiple independent subjects.
+function Career.patrol(c)
+    local P={} local cases,roles,pairsByID,lastEpisode={},{},{},{}
+    local caseSequence,pairDay,pairObservers=0,0,0
+    local sites={} for i in ipairs(c.R.stores) do local k="store"..i sites[k]=Career.patrolSite(c.R,k) end sites.bank=Career.patrolSite(c.R,"bank")
+    local function dayPairs()
+        local day=c.day() if day~=pairDay then pairDay=day pairObservers=0 table.clear(pairsByID) end
+    end
+    local function private(p) return p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") end
+    local function root(p)
+        if not p or not p.Parent then return end
+        local r,h=c.rootOf(p)
+        if r and h and h.Health>0 and not h.SeatPart then return r,h end
+    end
+    local function dutyOK(p,foot)
+        local pr=c.profile[p] local r,h=root(p)
+        if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or not r or not h or c.stars(p)>0
+            or private(p) or p:GetAttribute("InStore") or (p:GetAttribute("ShopVisit") or 0)~=0 or p:GetAttribute("Getaway") then return end
+        if p:GetAttribute("OnFoot")==true then
+            if r.Anchored or p.Character:FindFirstChildWhichIsA("Tool") then return end
+        elseif foot or p:GetAttribute("NoCar")~=false or not c.ownedCar(p) then return end
+        return r
+    end
+    local function targetRoot(e)
+        local p=e.target local site=e.site
+        if c.clock()-e.at>90 or p.Character~=e.character or c.stars(p)<=0 or private(p) or p:GetAttribute("OnFoot")~=true then return end
+        local r=root(p) if not r or r.Anchored then return end
+        local q=site.frame:PointToObjectSpace(r.Position)
+        if q.Y< -1 or q.Y>12 or q.Z<0 or q.Z>(site.bank and 78 or 35) or math.abs(q.X)>(site.bank and 34 or 24) then return end
+        return r
+    end
+    local function purge()
+        for k,e in pairs(cases) do if not targetRoot(e) then cases[k]=nil end end
+    end
+    local function used(p,target)
+        dayPairs() local row=pairsByID[p.UserId] return row and row[target.UserId] or false
+    end
+    local function remember(p,target)
+        dayPairs() local row=pairsByID[p.UserId]
+        if not row then
+            -- Bounded per-server/day memory, no friend graph or saved target identities.
+            if pairObservers>=512 then return false end
+            row={} pairsByID[p.UserId]=row pairObservers+=1
+        end
+        if row[target.UserId] then return false end row[target.UserId]=true return true
+    end
+    local function find(id)
+        if type(id)~="number" or id~=id or id%1~=0 then return end
+        for _,e in pairs(cases) do if e.id==id then return e end end
+    end
+    local function snapshot(p,msg)
+        local role=roles[p]
+        if role and not dutyOK(p,false) then roles[p]=nil role=nil end
+        local a=c.account(p) local count=a and a.count or 0
+        local list={}
+        if role and count<Career.PATROL_MAX then
+            for _,e in pairs(cases) do
+                if e.target~=p and e.target.UserId~=p.UserId and not used(p,e.target) and targetRoot(e) then
+                    -- No player name, user ID, live coordinates, wanted rating, or private data.
+                    list[#list+1]={id=e.id,site=e.site.key}
+                end
+            end
+            table.sort(list,function(a_,b_) return a_.id<b_.id end)
+        end
+        local selected=role and role.selected
+        if selected then local found=false for _,q in ipairs(list) do if q.id==selected then found=true break end end
+            if not found then role.selected=nil selected=nil end
+        end
+        c.send(p,{duty=role~=nil,count=count,selected=selected,cases=list},msg)
+    end
+    local function broadcast(except)
+        purge() for p in pairs(roles) do if p.Parent then if p~=except then snapshot(p) end else roles[p]=nil end end
+    end
+    function P.duty(p,on)
+        if on==true then
+            if not dutyOK(p,false) then snapshot(p,"ДЕЖУРСТВО ДОСТУПНО БЕЗ РОЗЫСКА, С ДОСТУПНЫМ КОШЕЛЬКОМ") return end
+            roles[p]=roles[p] or {} snapshot(p,"ВЫ НА ДЕЖУРСТВЕ  •  БЕЗ ОБЯЗАТЕЛЬНЫХ ВЫЗОВОВ")
+        elseif on==false then roles[p]=nil snapshot(p,"ДЕЖУРСТВО ЗАВЕРШЕНО") end
+    end
+    function P.list(p) purge() snapshot(p) end
+    -- Existing Career heartbeat calls this only for the selected case; no world scan,
+    -- no line-of-sight ray, and no new worker. A stale selection releases its route promptly.
+    function P.tick(p)
+        local role=roles[p] if not role then return end
+        if not dutyOK(p,false) then P.off(p) return end
+        if role.selected then
+            local e=find(role.selected)
+            if not e then snapshot(p,"СИГНАЛ ЗАКРЫТ")
+            elseif not targetRoot(e) then cases[e.site.key]=nil broadcast() end
+        end
+    end
+    function P.activeCount() purge() local n=0 for _ in pairs(cases) do n+=1 end return n end
+    function P.select(p,id)
+        local role=roles[p] if not role or not dutyOK(p,false) then snapshot(p) return end
+        if id==false then role.selected=nil snapshot(p,"ВЫЗОВ ОТПУЩЕН  •  БЕЗ ШТРАФА") return end
+        purge() local e=find(id) local a=c.account(p)
+        if not e or e.target==p or e.target.UserId==p.UserId or used(p,e.target) or not a or a.count>=Career.PATROL_MAX then snapshot(p,"СИГНАЛ УЖЕ НЕДОСТУПЕН") return end
+        role.selected=id snapshot(p,"ПОДОЙДИТЕ К МЕСТУ СИГНАЛА ПЕШКОМ")
+    end
+    function P.record(p,key,episode)
+        local site=sites[key]
+        if not p or not p.Parent or not site or type(episode)~="number" or episode~=episode or episode<0 or episode>1e12 then return end
+        -- Teller's server time is monotonic per public site. Remember the last alarm even
+        -- after the case was consumed so a repeated/late trusted event cannot reopen it.
+        if lastEpisode[key] and episode<=lastEpisode[key] then return end lastEpisode[key]=episode
+        local e={target=p,site=site,episode=episode,at=c.clock(),character=p.Character}
+        if not targetRoot(e) then return end
+        caseSequence=caseSequence%1e9+1 e.id=caseSequence cases[key]=e broadcast()
+    end
+    function P.close(p,key,episode)
+        local e=cases[key]
+        if e and e.target==p and e.episode==episode then cases[key]=nil broadcast() end
+    end
+    function P.off(p)
+        if roles[p] then roles[p]=nil snapshot(p,"ДЕЖУРСТВО ЗАВЕРШЕНО") end
+    end
+    function P.clearTarget(p)
+        local changed=false for k,e in pairs(cases) do if e.target==p then cases[k]=nil changed=true end end
+        if changed then broadcast() end
+    end
+    function P.reset(p) P.off(p) P.clearTarget(p) end
+    function P.leave(p) roles[p]=nil P.clearTarget(p) end
+    function P.report(p,id)
+        local role=roles[p] local observer=dutyOK(p,true)
+        if not role or not observer or role.selected~=id then snapshot(p,"ПОДОЙДИТЕ ПЕШКОМ НА ДЕЖУРСТВЕ") return end
+        local t=c.clock() if t-(role.last or -99)<1 then return end role.last=t
+        purge() local e=find(id) local a=c.account(p)
+        if not e or e.target==p or e.target.UserId==p.UserId or used(p,e.target) or not a or a.count>=Career.PATROL_MAX then snapshot(p,"СИГНАЛ УЖЕ НЕДОСТУПЕН") return end
+        local target=targetRoot(e)
+        if not target or (observer.Position-e.site.p).Magnitude>25 or math.abs(observer.Position.Y-e.site.p.Y)>10
+            or (observer.Position-target.Position).Magnitude>48 or not c.visible(p,e.target,observer,target) then
+            snapshot(p,"ПОДТВЕРЖДЕНИЕ НУЖНО НА МЕСТЕ ВИДИМОГО СИГНАЛА") return
+        end
+        if not remember(p,e.target) then snapshot(p,"ЭТОТ СИГНАЛ УЖЕ ПОДТВЕРЖДЕН") return end
+        -- Consume globally BEFORE reward/feedback. Never affect an unrelated player, issue
+        -- further stars, charge the suspect, or expose any arrest authority to the client.
+        cases[e.site.key]=nil role.selected=nil a.count+=1
+        local paid=c.add(p,Career.PATROL_CASH,"patrol")~=false
+        if paid then
+            c.mark(p)
+            if c.seen then c.seen(e.target) end -- existing visible-wanted check, once and only this live episode
+            snapshot(p,"СИГНАЛ ПЕРЕДАН В ПАТРУЛЬ  •  +$"..Career.PATROL_CASH)
+        else a.count-=1 snapshot(p,"КОШЕЛЁК НЕДОСТУПЕН") end
+        broadcast(p)
+    end
+    return P
+end
+
 -- ===================================================================== server
 local XP={race={250,170,120,60},fence=140,robbery=140,vault=500,fish=22,jump={60,110,180},star=60,pass=15,place=60,card=80,car=200,home=400}
 Career.XP=XP
@@ -295,6 +481,7 @@ local FADE={1,.6,.4}
 function Career.server(c)
     local R,Life,Motors,Economy,PRICES=c.R,c.Life,c.Motors,c.Economy,c.PRICES
     local K={}
+    local patrol
     local net=Instance.new("RemoteEvent") net.Name="CareerNet" net.Parent=c.store
     local S={} -- what is only known while the player is here
     local flats={} for _,f in ipairs(R.flats) do flats[f.id]=f end
@@ -304,6 +491,13 @@ function Career.server(c)
     local function num(x,lo,hi,d) return type(x)=="number" and x==x and math.clamp(x,lo,hi) or d end
     local function tab(x) return type(x)=="table" and x or {} end
     local clean=setmetatable({},{__mode="k"}) -- saves that have been looked through
+    local frameSequence=0
+    local function frameDay(s,day)
+        local f=s.frames
+        if type(f)~="table" then s.frames={day=day,seen={},today={}} return true end
+        if f.day==day then return false end
+        f.day=day f.today={} return true
+    end
     local function book(p) -- the player's page of the save; old and damaged ones get their defaults here
         local pr=c.profile[p]
         if not pr then return end
@@ -314,7 +508,18 @@ function Career.server(c)
         s.xp=math.floor(num(s.xp,0,1e7,0))
         s.step=math.floor(num(s.step,1,#first.steps+1,1))
         s.skip=s.skip==true or nil
+        if s.welcome~="pending" and s.welcome~="free" and s.welcome~="story" then s.welcome=nil end
+        if s.welcome=="pending" then s.skip=true end -- even ignoring the invitation leaves the whole city open
         for _,k in ipairs({"log","finds","cards","side","seen","titles","fade","been","stats"}) do s[k]=tab(s[k]) end
+        -- Legacy saves need no migration; bound the new journal to its six known keys.
+        local old=tab(s.frames) local seen,today=tab(old.seen),tab(old.today) local day=Career.day()
+        local frames={day=day,seen={},today={}}
+        for _,site in ipairs(Career.frames) do
+            if seen[site.id]==1 or seen[site.id]==true then frames.seen[site.id]=1 end
+            if old.day==day and (today[site.id]==1 or today[site.id]==true) then frames.today[site.id]=1 end
+        end
+        s.frames=frames
+        local patrol=tab(s.patrol) s.patrol={day=day,count=patrol.day==day and math.floor(num(patrol.count,0,Career.PATROL_MAX,0)) or 0}
         while #s.log>40 do table.remove(s.log,1) end
         for _,k in ipairs({"prog","paid"}) do local t=tab(s[k]) s[k]={num(t[1],0,1e6,0),num(t[2],0,1e6,0),num(t[3],0,1e6,0)} end
         s.day=num(s.day,0,1e6,0) s.days=math.floor(num(s.days,0,1e5,0))
@@ -323,7 +528,7 @@ function Career.server(c)
             if not m or m==first or s.side[s.run.id] then s.run=nil
             else s.run={id=s.run.id,step=math.floor(num(s.run.step,1,#m.steps,1)),n=num(s.run.n,0,1e6,0)} end
         end
-        if s.goal~=nil and not (type(s.goal)=="string" and (cars[s.goal] or flats[s.goal])) then s.goal=nil end
+        if s.goal~=nil and not (type(s.goal)=="string" and ((cars[s.goal] and not cars[s.goal].auctionOnly) or flats[s.goal])) then s.goal=nil end
         if s.title~=nil and type(s.title)~="string" then s.title=nil end
         return s
     end
@@ -455,7 +660,8 @@ function Career.server(c)
     -- ---------- the day
     local function newDay(p,s)
         local d=Career.day()
-        if s.day==d then return end
+        local reset=frameDay(s,d)
+        if s.day==d then if reset then hold(p) end return end
         local before=s.day
         s.day=d s.prog={0,0,0} s.paid={0,0,0} s.been={} s.fade={}
         if before>0 and s.step>#first.steps then
@@ -510,6 +716,7 @@ function Career.server(c)
         elseif kind=="star" then give(p,s,XP.star*b,"star") return
         elseif kind=="jump" then give(p,s,math.floor((XP.jump[b] or 60)*math.max(.5,FADE[s.fade[a] or 1] or .3)),"jump") react(p,s,"jump")
         elseif kind=="fish" then give(p,s,XP.fish,"fish")
+        elseif kind=="taxi" or kind=="parcel" then give(p,s,kind=="taxi" and 45 or 35,kind) s.stats[kind]=(tonumber(s.stats[kind]) or 0)+1 hold(p)
         elseif kind=="bust" then react(p,s,"bust") return
         elseif kind=="buy" then
             local car,flat=cars[a],flats[a]
@@ -567,7 +774,8 @@ function Career.server(c)
                 if q.km>=1 then q.km-=1 s.stats.km=(s.stats.km or 0)+1 give(p,s,10,"km") task_(p,s,"km",1) end
             end
         end
-        q.at,q.foot,q.t=at,foot,now
+        q.at,q.foot,q.t,q.pace=at,foot,now,pace
+        if patrol then patrol.tick(p) end
         if at and not hidden then
             local x,z=at.X-R.origin,at.Z
             if at.Y<30 then
@@ -603,6 +811,24 @@ function Career.server(c)
             finish(p,s,good)
         end
     end
+    local function patrolAccount(p)
+        local s=book(p) if not s then return end
+        local day=Career.day() local a=s.patrol
+        if type(a)~="table" or a.day~=day then a={day=day,count=0} s.patrol=a hold(p) end
+        return a
+    end
+    patrol=Career.patrol({R=R,profile=c.profile,clock=os.clock,day=Career.day,rootOf=c.rootOf,account=patrolAccount,
+        stars=function(p) return p:GetAttribute("Wanted") or 0 end,
+        ownedCar=function(p) local id=p:GetAttribute("NYDOwnDriving") local m=cars[id] local pr=c.profile[p] return m and pr and ((m.price or 0)==0 or pr.owned and pr.owned[id]==true) end,
+        visible=function(p,target,a,b)
+            local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances={p.Character,target.Character} params.RespectCanCollide=true
+            local from=a.Position+V(0,1,0) local way=b.Position+V(0,1,0)-from
+            return way.Magnitude<.1 or not workspace:Raycast(from,way,params)
+        end,
+        add=Economy.add,mark=function(p) local s=book(p) if s then s.stats.patrol=(tonumber(s.stats.patrol) or 0)+1 hold(p) end end,
+        seen=c.patrolSeen,send=function(p,data,msg) net:FireClient(p,"patrolState",data,msg) end})
+    K.patrol=patrol -- private server table; client never receives a constructor/state instance.
     local function push(p,q)
         local s=book(p)
         if not s then return end
@@ -639,6 +865,69 @@ function Career.server(c)
         badge(p)
     end
     function ops.phone(_,_,q) q.opened=true end
+    function ops.patrolDuty(p,_,_,on) patrol.duty(p,on) end
+    function ops.patrolList(p) patrol.list(p) end
+    function ops.patrolSelect(p,_,_,id) patrol.select(p,id) end
+    function ops.patrolReport(p,_,_,id) patrol.report(p,id) end
+    -- Explicit shutter/check-in. CaptureService is LOCAL; neither a picture nor a claimed
+    -- gallery save is accepted by the server. Rewards attest the verified scene visit only.
+    local function frameSubject(p)
+        local pr=c.profile[p] local root,h=c.rootOf(p)
+        if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or not root or not h or h.Health<=0
+            or (p:GetAttribute("Wanted") or 0)>0 or inside(p) or (p:GetAttribute("ShopVisit") or 0)~=0 then return end
+        if p:GetAttribute("OnFoot")==true then
+            if h.SeatPart then return end
+            return root.Position,true,nil,root
+        end
+        local id=p:GetAttribute("NYDOwnDriving") local m=cars[id]
+        if not m or p:GetAttribute("NoCar")~=false or (p:GetAttribute("CarHealth") or 100)<=0
+            or not ((m.price or 0)==0 or pr.owned and pr.owned[id]==true) then return end
+        return c.carAt[p],false,id,root
+    end
+    local function frameNonce(n) return type(n)=="number" and n==n and n>=1 and n<=1e9 and n%1==0 end
+    function ops.frameOpen(p,s,q,nonce)
+        if not frameNonce(nonce) or not q.ready then return end
+        q.frameSession=nil
+        local t=os.clock()
+        if t-(q.frameAt or -99)<.6 then return end q.frameAt=t
+        local at,foot,id,root=frameSubject(p)
+        local i=Career.frameAt(R,at,foot)
+        if not i then return end -- ordinary photo mode is always free and unchanged
+        -- Fresh stationary position before the photo screen stops the normal car relay.
+        local stopped=q.at and q.t and t-q.t<1.6 and q.foot==foot and (q.pace or 999)<12 and (q.at-at).Magnitude<8
+        if foot then stopped=stopped and root.AssemblyLinearVelocity.Magnitude<8
+        else stopped=stopped and c.carStamp and c.carStamp[p] and t-c.carStamp[p]<1.7 end
+        if not stopped then net:FireClient(p,"frameOffer",nonce,nil,nil,"ОСТАНОВИТЕСЬ И СНОВА ОТКРОЙТЕ ФОТОРЕЖИМ") return end
+        newDay(p,s)
+        local f=s.frames local site=Career.frames[i]
+        local reward=not f.today[site.id] and Career.frameCount(f.today)<Career.FRAME_MAX and Career.FRAME_CASH or 0
+        frameSequence=frameSequence%1e9+1
+        q.frameSession={nonce=nonce,token=frameSequence,index=i,at=at,foot=foot,car=id,character=p.Character}
+        net:FireClient(p,"frameOffer",nonce,frameSequence,i,reward)
+    end
+    function ops.frameClose(_,_,q,nonce)
+        if q.frameSession and q.frameSession.nonce==nonce then q.frameSession=nil end
+    end
+    function ops.frameShutter(p,s,q,nonce,token)
+        local f=q.frameSession
+        if not f or f.nonce~=nonce or f.token~=token then return end
+        q.frameSession=nil -- one settlement per explicit session, even with repeated remote calls
+        local at,foot,id,root=frameSubject(p)
+        if not at or p.Character~=f.character or foot~=f.foot or id~=f.car or (at-f.at).Magnitude>9
+            or Career.frameAt(R,at,foot)~=f.index or foot and root.AssemblyLinearVelocity.Magnitude>=8 then return end
+        -- carAt may intentionally be stale while PhotoFrame keeps the subject frozen. The
+        -- snapshot was fresh when opened; the accepted pose/context must still match now.
+        newDay(p,s)
+        local j=s.frames local site=Career.frames[f.index]
+        local first=not j.seen[site.id] j.seen[site.id]=1
+        local paid=0
+        if not j.today[site.id] and Career.frameCount(j.today)<Career.FRAME_MAX then
+            j.today[site.id]=1
+            if Economy.add(p,Career.FRAME_CASH,"frame")~=false then paid=Career.FRAME_CASH else j.today[site.id]=nil end
+        end
+        if first or paid>0 then hold(p) end
+        net:FireClient(p,"frameDone",nonce,f.index,paid,first)
+    end
     function ops.chain(p,s,q,pts,near_)
         if type(pts)~="number" or pts~=pts or type(near_)~="number" or near_~=near_ or p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") then return end
         local now=os.clock()
@@ -660,7 +949,7 @@ function Career.server(c)
     function ops.goal(p,s,_,id)
         if id==false then s.goal=nil hold(p) return end
         local pr=c.profile[p]
-        if type(id)~="string" or #id>24 or not (cars[id] or flats[id]) or (PRICES[id] or 0)<=0 or pr.owned[id] then return end
+        if type(id)~="string" or #id>24 or not ((cars[id] and not cars[id].auctionOnly) or flats[id]) or (PRICES[id] or 0)<=0 or pr.owned[id] then return end
         s.goal=id hold(p)
     end
     function ops.title(p,s,_,id)
@@ -671,17 +960,32 @@ function Career.server(c)
         elseif id==false then s.title=nil end
         badge(p) hold(p)
     end
+    function ops.welcome(p,s,q,mode)
+        local pr=c.profile[p]
+        if not pr or pr.readOnly or p:GetAttribute("WalletTemporary") or s.welcome~="pending" or s.run or (mode~="free" and mode~="story") then return end
+        s.welcome=mode s.skip=mode=="free" or nil q.since=nil
+        -- Choosing free play earns nothing. The optional existing story starts normally,
+        -- including its ordinary phone action only if the player actually opened it.
+        if mode=="story" then begin(p,s) else hold(p) end
+        if q.ready then push(p,q) end
+    end
     function ops.skip(p,s,q,on)
         if s.step>#first.steps or s.run then return end
+        if s.welcome and type(on)~="boolean" then return end -- fresh mode must be an explicit, well-formed choice
+        if s.welcome=="pending" then return ops.welcome(p,s,q,on==true and "free" or "story") end
         s.skip=on==true or nil
         q.since=nil
-        hold(p)
+        if not s.skip and s.welcome=="free" then
+            -- The fresh player who began freely can opt into the original introduction later.
+            s.welcome="story" begin(p,s)
+        else hold(p) end
     end
     function ops.take(p,s,q,id)
         local m=type(id)=="string" and Career.byId[id]
         if not m or m==first or s.side[id] or s.run or (s.step<=#first.steps and not s.skip) then return end
         local st=Career.stand(R,Life,m.at)
         if not st or not q.at or inside(p) or not near(q.at,st.Position.X,st.Position.Z,60) then return end
+        if s.welcome=="pending" then s.welcome="free" end -- explicitly choosing a city story is free play
         s.run={id=id,step=1,n=0}
         begin(p,s)
     end
@@ -723,7 +1027,7 @@ function Career.server(c)
         p.CharacterAdded:Connect(function(ch) dress(p,ch) end)
         if p.Character then task.spawn(dress,p,p.Character) end
     end
-    function K.leave(p) S[p]=nil end
+    function K.leave(p) patrol.leave(p) S[p]=nil end
     function K.odo(p) return S[p] and S[p].odo or 0 end
     K.data=Career
     -- for the tests only: nothing on a player's device can reach these

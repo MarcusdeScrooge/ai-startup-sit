@@ -18,17 +18,49 @@ function Motion.new(c)
     local G,R,D,player,ui=c.G,c.R,c.D,c.player,c.ui
     local M={names=Motion.NAMES}
     local m
+    -- Manual look is independent of steering and belongs only to the chase/panorama camera.
+    local o={yaw=0,pitch=0,w=0,goalYaw=0,goalPitch=0,hold=0,sx=0,sy=0}
+    M.orbit=o
+    function M.orbitCancel()
+        o.drag=nil o.sx,o.sy,o.hold,o.yaw,o.pitch,o.w,o.goalYaw,o.goalPitch=0,0,0,0,0,0,0,0
+    end
+    local function orbitDelta(yaw,pitch)
+        if abs(yaw)+abs(pitch)<.00001 then return end
+        o.goalYaw=D.turn(o.goalYaw+yaw) o.goalPitch=clamp(o.goalPitch+pitch,-.48,.9)
+        o.hold=1.6 M.sweepAt=nil
+    end
+    function M.orbitBegin(io)
+        local typ=io.UserInputType
+        if o.drag or (typ~=Enum.UserInputType.Touch and typ~=Enum.UserInputType.MouseButton1 and typ~=Enum.UserInputType.MouseButton2) then return end
+        o.drag=io o.x,o.y=io.Position.X,io.Position.Y
+    end
+    function M.orbitMove(io)
+        if not o.drag then return end
+        local typ=o.drag.UserInputType
+        if typ==Enum.UserInputType.Touch and io~=o.drag or typ~=Enum.UserInputType.Touch and io.UserInputType~=Enum.UserInputType.MouseMovement then return end
+        local size=max(160,min(ui.w,ui.h))
+        orbitDelta((io.Position.X-o.x)*pi/size,(io.Position.Y-o.y)*1.8/size)
+        o.x,o.y=io.Position.X,io.Position.Y
+    end
+    function M.orbitEnd(io)
+        if o.drag and (io==o.drag or o.drag.UserInputType~=Enum.UserInputType.Touch and io.UserInputType==o.drag.UserInputType) then o.drag=nil end
+    end
+    function M.orbitStick(x,y)
+        local r=math.sqrt(x*x+y*y)
+        local a=r>.16 and (min(1,r)-.16)/(.84*r) or 0
+        o.sx,o.sy=x*a,y*a
+    end
     local function level() return LEVEL[G.motion or 1] or LEVEL[1] end
     local function start(v)
         m={serial=v.serial,speed=v.speed,acc=0,push=0,rate=0,yaw=v.yaw,look=v.yaw,pitch=math.atan(v.grade or 0),vel=min(1,abs(v.speed)/245),y=v.y,
             off=V(),kick=V(),kv=V(),hold=0,pulse=0,pulseTo=0,t=0}
         M.m=m
     end
-    function M.reset(v) start(v) end
+    function M.reset(v) M.orbitCancel() start(v) end
     -- the camera behind the car: position, point it looks at, field of view
     function M.chase(dt,v,spec,far)
         local k=level()
-        if not m or abs(v.x-(m.x or v.x))+abs(v.z-(m.z or v.z))>60 then start(v) end
+        if not m or abs(v.x-(m.x or v.x))+abs(v.z-(m.z or v.z))>60 then M.reset(v) end
         dt=clamp(dt,.001,.1)
         m.t+=dt
         local vel=min(1,abs(v.speed)/245)
@@ -69,6 +101,25 @@ function Motion.new(c)
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
         local to=V(m.rate*4.2*k.look,1.08+.7*k.drop*m.vel,-31)+sway
+        -- Look around a stable pivot instead of translating through the car at 180 degrees.
+        -- Keep a parked view; on the road gently return after a brief pause.
+        if o.sx~=0 or o.sy~=0 then orbitDelta(o.sx*2.35*dt,o.sy*1.35*dt) end
+        if not o.drag and o.sx==0 and o.sy==0 and abs(v.speed)>3 then o.hold=max(0,o.hold-dt) end
+        if o.hold<=0 then
+            o.goalYaw=D.turn(o.goalYaw*(exp(-dt*2.8))) o.goalPitch*=exp(-dt*2.8)
+        end
+        if o.hold>0 or o.w>.001 then
+            local ease=1-exp(-dt*16)
+            o.yaw=D.turn(o.yaw+D.turn(o.goalYaw-o.yaw)*ease)
+            o.pitch+=(o.goalPitch-o.pitch)*ease
+            o.w+=((o.hold>0 and 1 or 0)-o.w)*(1-exp(-dt*(o.hold>0 and 13 or 1.8)))
+            local pivot=V(0,2.1,0)
+            local r=(at-pivot).Magnitude
+            local tilt=clamp(math.atan2(at.Y-pivot.Y,max(.1,at.Z))+o.pitch,-.035,1.12)
+            local flat=r*cos(tilt)
+            at=V(sin(o.yaw)*flat+at.X*(1-o.w),max(1.7,pivot.Y+r*sin(tilt)),cos(o.yaw)*flat)
+            to=to:Lerp(pivot,o.w)
+        end
         -- the first look at one's own car: from the headlamps round to the driver's place, ends exactly in the normal view
         local s=M.sweepAt
         if s then

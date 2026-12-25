@@ -13,6 +13,7 @@ G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
 G.automatic=true
+G.autoBudget={}
 local channel=root:WaitForChild("Drivers")
 -- Report script errors to the server's error log (R45); a few per session, duplicates once.
 do
@@ -44,7 +45,7 @@ local R=module("Region")
 local D=module("Dynamics")
 local Motors=module("Motors")
 G.motors=Motors
-G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden then G.garageCount+=1 end end
+G.garageCount=0 for _,m in ipairs(Motors) do if not m.hidden and not m.auctionOnly then G.garageCount+=1 end end
 local Cars=module("Coachwork")
 local UI=module("Display")
 R.extra=module("Life").spots(R) G.lineAt=module("Life").at
@@ -88,7 +89,14 @@ pcall(function()
     G.carVariants=service:FindFirstChild("NYDCarPaint")~=nil
     G.carbonVariants=service:FindFirstChild("NYDForged")~=nil and service:FindFirstChild("NYDTwill")~=nil
 end)
-do local Works=module("Works") G.lowerBy=Works.lower G.testWorks=Works G.tune=Works.tune G.beamColor=Works.beam function G.dressMods(p,e,m,asset) Works.dress(G,p,e,m,asset) end end
+do local Works=module("Works") G.lowerBy=Works.lower G.testWorks=Works G.tune=Works.tune G.beamColor=Works.beam
+    function G.dressMods(p,e,m,asset)
+        if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then
+            local r=Works.capture(p,e,asset) if r then G.workshopCapture[#G.workshopCapture+1]=r end
+        end
+        Works.dress(G,p,e,m,asset)
+    end
+end
 local adaptation=0
 local day=light.day
 local function applyDay(force) light.apply(force) end
@@ -190,7 +198,7 @@ local function refresh()
     ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route])
 end
 local function setMode()
-    if rig then rig:camera(cameraMode==3 and not garage and not player:GetAttribute("OnFoot")) end
+    if rig then rig:camera((garage and G.workshopCabin==true) or (cameraMode==3 and not garage and not player:GetAttribute("OnFoot"))) end
     motion.reset(v)
     prefs()
 end
@@ -206,7 +214,12 @@ local function place(point)
     setMode()
     accum=0
 end
+-- Check before a kit is parsed; the source-only body must not enter Cars.build's fallback.
+function G.sourceReady(m)
+    return Motors.sourceReady(m) and (not m.sourceCabin or G.kit3 and G.kit3(m.asset.."_v3")~=nil)
+end
 local function spawn()
+    if not G.sourceReady(Motors[index]) then return false end
     effects:clear()
     if car then rig.skin:release() car:Destroy() end
     spec=Motors[index]
@@ -214,6 +227,7 @@ local function spawn()
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
     rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
+    if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
     -- R48: soft visible headlight beams after dark (a light shaft on the road ahead of each headlamp).
@@ -289,18 +303,20 @@ local function spawn()
     rig.flames={}
     local rearZ=7.9
     local tips=rig.kit and rig.kit.meta and rig.kit.meta.exhaust
-    if tips and #tips>0 then rearZ=nil end
-    if rig.kit and rearZ then
+    local authored=tips and #tips>0
+    if rig.kit and not authored then
         rearZ=-1e9
         for _,e in ipairs(rig.kit.body) do
             local p=e.cf.Position
             if p.Y<2.4 then rearZ=math.max(rearZ,p.Z+e.size.Z*.5) end
         end
     end
-    for i,q in ipairs({-1,1}) do
+    -- Real kits keep exactly their authored outlet count (one, two, three, four...).
+    -- Only a kit without authored outlets uses the existing generic two-pipe fallback.
+    for i=1,authored and #tips or 2 do
+        local q=i==1 and -1 or 1
         local at=Instance.new("Attachment")
-        -- out of the real tail pipes when the body has them
-        local tip=tips and tips[i]
+        local tip=authored and tips[i]
         at.Position=tip and V(tip[1],tip[2],tip[3]+.05) or V(q*1.05,spec.belly+.55,rearZ-.05)
         -- side exits (G-class): the fourth value turns the flame out to the side
         if tip and tip[4] then at.CFrame=CFrame.new(V(tip[1],tip[2],tip[3]))*A(0,tip[4],0) end
@@ -469,8 +485,9 @@ function G.refreshOwned()
     G.garageCount=0
     for _,s in ipairs(Motors) do
         if s.street then s.owned=false s.hidden=true -- R53: street cars are only for the street
+        elseif s.auctionOnly then s.owned=set[s.id]==true s.hidden=not s.owned
         else s.owned=not s.hidden and ((s.price or 0)==0 or set[s.id]==true) end
-        if not s.hidden then G.garageCount+=1 end
+        if not s.hidden and Motors.sourceReady(s) then G.garageCount+=1 end
     end
     cashLabel.Text=money(player:GetAttribute("Cash") or 0)..(player:GetAttribute("WalletTemporary") and " • ВРЕМ." or "")
     if garage and spec then ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route]) end
@@ -485,6 +502,7 @@ task.spawn(function()
     if not shelf then return end
     if not shelf:GetAttribute("Ready") then shelf:GetAttributeChangedSignal("Ready"):Wait() end
     task.wait()
+    G.refreshOwned()
     if rig and spec and spec.asset and not rig.kit and ((G.kit3 and (G.kit3(spec.asset.."_v3") or G.kit3(spec.asset.."_t3"))) or G.kit(spec.asset.."_skin") or G.kit(spec.asset)) then spawn() end
 end)
 -- An isolated circular presentation bay keeps city geometry out of the orbit.
@@ -585,6 +603,7 @@ local function testRig()
     end
 end
 local function launch(bench)
+    if not G.sourceReady(spec or Motors[index]) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,now) return end
     if G.works then G.works.close(true) end
     atelier(false)
     garage=false
@@ -665,7 +684,9 @@ command=function(key)
             G.pinned=not G.pinned
         elseif key=="zoom" then G.preview=G.preview==.8 and 1 or .8
         elseif key=="start" then
+            if not G.sourceReady(spec) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,now) return end
             if spec.owned==false then
+                if spec.auctionOnly then ui:message("ЭТА СЕРИЯ — ТОЛЬКО НА АУКЦИОНЕ",2.5,now) return end
                 G.purchase=true
                 local shop=root:FindFirstChild("Shop")
                 local ok,result=pcall(function() return shop and shop:InvokeServer("buy",spec.id) end)
@@ -674,7 +695,7 @@ command=function(key)
                     ui:message("КУПЛЕНО: "..(spec.title or spec.name).." "..spec.series,3,now)
                     G.refreshOwned()
                 else
-                    ui:message(ok and result=="cash" and "НЕДОСТАТОЧНО ДЕНЕГ" or "ПОКУПКА НЕ УДАЛАСЬ",3,now)
+                    ui:message(ok and result=="temporary" and "СОХРАНЕНИЕ НЕДОСТУПНО" or ok and result=="cash" and "НЕДОСТАТОЧНО ДЕНЕГ" or ok and result=="loading" and "МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ" or "ПОКУПКА НЕ УДАЛАСЬ",3,now)
                 end
                 return
             end
@@ -684,7 +705,7 @@ command=function(key)
         elseif key=="park" then
             if G.estateNet then G.saveLook() G.estate.veil(true,"ПАРКИНГ") G.estateNet:FireServer("back") end
             return
-        elseif key=="test" then launch(true) return
+        elseif key=="test" then if spec.auctionOnly and not spec.owned then ui:message("ЭТА СЕРИЯ — ТОЛЬКО НА АУКЦИОНЕ",2.5,now) return end launch(true) return
         elseif key=="quality" or key=="auto" then
             G.automatic=key=="auto"
             G.quality=G.automatic and G.auto or G.quality%4+1
@@ -701,10 +722,11 @@ command=function(key)
         elseif (key=="prev" or key=="next") and G.estateNet then return -- R53: the car is chosen in the car park, not in a menu
         elseif key=="prev" or key=="next" then
             local step=key=="next" and 1 or -1
-            repeat index=(index-1+step)%#Motors+1 until not Motors[index].hidden
+            repeat index=(index-1+step)%#Motors+1 until not Motors[index].hidden and G.sourceReady(Motors[index])
             paint=Motors[index].color
             spawn()
         elseif key:sub(1,5)=="paint" or key=="color" then
+            if spec.fixedLivery then ui:message("ЗАВОДСКАЯ ЛИВРЕЯ  •  ЦВЕТ СОХРАНЯЕТСЯ",2.4,now) return end
             local want=tonumber(key:sub(6)) or (paint%12+1)
             if G.career and G.career.locked(want) then ui:message("ЭТОТ ЦВЕТ ОТКРОЕТСЯ НА УРОВНЕ "..G.career.locked(want),2.4,now) return end
             paint=want
@@ -727,6 +749,12 @@ command=function(key)
     elseif key=="reset" then recover() end
     refresh()
 end
+local function canOrbit()
+    return ready and not garage and not visiting and cameraMode<=2 and not player:GetAttribute("OnFoot")
+        and not G.photoOn and not G.limbo and not G.purchase and not (G.rise and G.rise.playing) and ui:cameraAvailable()
+        and not (G.career and G.career.isOpen()) and not (G.radio and G.radio.isOpen())
+        and not (G.life and G.life.isOpen()) and not (G.estate and G.estate.panel)
+end
 input.InputBegan:Connect(function(io,processed)
     if processed or not ready or player:GetAttribute("OnFoot") or G.photoOn then return end
     local k=io.KeyCode
@@ -735,11 +763,17 @@ input.InputBegan:Connect(function(io,processed)
     if key then command(key) end
     if (garage or cameraMode==4) and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch) then
         drag=io dragX=io.Position.X dragY=io.Position.Y
+    elseif canOrbit() and (io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.MouseButton2) and ui:cameraFree(io.Position) then
+        motion.orbitBegin(io)
     end
 end)
-input.InputChanged:Connect(function(io)
+input.InputChanged:Connect(function(io,processed)
     if player:GetAttribute("OnFoot") then return end
     if io.KeyCode==button.Thumbstick1 then stick=abs(io.Position.X)>.13 and io.Position.X or 0 end
+    if io.KeyCode==button.Thumbstick2 then
+        if not processed and canOrbit() then motion.orbitStick(io.Position.X,io.Position.Y) else motion.orbitStick(0,0) end
+    end
+    if canOrbit() then motion.orbitMove(io) else motion.orbitCancel() end
     if io.KeyCode==button.ButtonR2 then rt=io.Position.Z end
     if io.KeyCode==button.ButtonL2 then lt=io.Position.Z end
     if garage and io.UserInputType==Enum.UserInputType.MouseWheel then G.preview=clamp((G.preview or 1)-io.Position.Z*.045,.77,1.4) end
@@ -757,10 +791,13 @@ input.InputEnded:Connect(function(io)
     if io.KeyCode==button.ButtonR2 then rt=0 end
     if io.KeyCode==button.ButtonL2 then lt=0 end
     if io==drag then drag=nil end
+    motion.orbitEnd(io)
+    if io.KeyCode==button.Thumbstick2 then motion.orbitStick(0,0) end
 end)
 input.WindowFocusReleased:Connect(function()
     table.clear(down)
     stick,rt,lt,drag=0,0,0,nil
+    motion.orbitCancel()
 end)
 local function inputs()
     local gas=(down[button.W] or down[button.Up] or ui:key("gas")) and 1 or rt
@@ -793,7 +830,13 @@ local function progressTrial(dt,gas)
 end
 local function view(dt,cf,body)
     local pos,target,fov,up
-    if garage then
+    if garage and G.workshopCabin then
+        -- Preview from the driver's eyes towards the dashboard and passenger upholstery.
+        local eye=rig.cabin and rig.cabin.inside and rig.cabin.eyeAt or V(-1.22,spec.eye,spec.seat)
+        pos=body*eye
+        target=body*(eye+V(ui.portrait and 1.65 or 2.5,-.88,-1.7))
+        up=body.UpVector fov=ui.portrait and 76 or 82
+    elseif garage then
         if not G.tune and not drag and now>orbitHold then orbit=orbit+dt*.115 end
         local radius=(ui.portrait and 40 or 28.5)*(G.preview or 1)
         local dx,dz=sin(orbit)*radius,-cos(orbit)*radius
@@ -832,6 +875,7 @@ local function view(dt,cf,body)
         up=eye.UpVector
         fov=ui.portrait and 88 or 76
     else
+        if not canOrbit() then motion.orbitCancel() end
         pos,target,fov=motion.chase(dt,v,spec,cameraMode==2) -- R55: module Motion
     end
     if not (garage and G.studio) and cameraMode~=3 and cameraMode~=5 and R.space then
@@ -883,7 +927,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R62" versionTag.Parent=hud
+versionTag.Text="NYD R64" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -979,6 +1023,7 @@ local function setFoot(on)
     G.placeExit() G.placeCash()
     stick,rt,lt,drag=0,0,0,nil table.clear(down)
     street.clearInput()
+    motion.orbitCancel()
     local _,_,h=character()
     if on then
         if h then camera.CameraSubject=h end
@@ -1032,6 +1077,17 @@ if footRemote then
             -- An own car leaves the car park or the dealership: it waits at the kerb and you are in it.
             local i,at=tonumber(kind),fine
             if i and Motors[i] and typeof(at)=="Vector3" then
+                if not G.sourceReady(Motors[i]) then
+                    G.leaveStudio() G.stow()
+                    if G.estate then G.estate.veil(true,"ЗАГРУЖАЕМ МОДЕЛЬ") end
+                    local t=os.clock()
+                    repeat task.wait(.2) until G.sourceReady(Motors[i]) or os.clock()-t>20 or player:GetAttribute("OnFoot")
+                    if not G.sourceReady(Motors[i]) or player:GetAttribute("OnFoot") then
+                        if G.estate then G.estate.veil(false) end
+                        if not player:GetAttribute("OnFoot") and G.estateNet then G.estateNet:FireServer("home") end
+                        ui:message("МОДЕЛЬ НЕ ЗАГРУЗИЛАСЬ  •  МАШИНА В ПАРКИНГЕ",3.5,now) return
+                    end
+                end
                 index=i paint=Motors[i].color or 1 G.homeIndex=i
                 if G.estate then paint,G.rims=G.estate.look(Motors[i].id) end
                 if G.leaveStudio then G.leaveStudio() end
@@ -1148,7 +1204,7 @@ end
 G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
-for i,s in ipairs(Motors) do if s.asset then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
+for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 flow.onHijack=function(a,obj)
     if not street.on then return end
     local _,hrp=character()
@@ -1187,6 +1243,7 @@ local function runOver(hrp,x,z,yaw,speed,y)
         footRemote:FireServer("hitbycar",math.abs(speed))
     end
 end
+task.spawn(function() module("Boutique").client({G=G,R=R,store=root,player=player,street=street,input=input,camera=function() return camera end}) end)
 local shopRemote=root:WaitForChild("Shop",30)
 if shopRemote then Guns.bench({G=G,player=player,run=run,input=input,street=street,shop=shopRemote,Shoot=module("Arms"),camera=function() return camera end,view=function() return camera.ViewportSize end,chime=function() if not mix.muted then mix:chime() end end}) end -- R59: the bench of the gun store
 do
@@ -1443,19 +1500,29 @@ local function hullTick(on)
         carHull=nil
     end
 end
+-- Automatic quality samples only the ordinary driving view, never modal screens
+-- or the apartment/park/foot modes whose budgets have a different workload.
+function G.autoQualityDriving()
+    return G.automatic and not garage and not street.on and not player:GetAttribute("OnFoot") and not visiting
+        and not player:GetAttribute("InApartment") and not player:GetAttribute("InParking") and not player:GetAttribute("InStore")
+        and not G.limbo and not G.opening and not trial.bench and not street.menu and not G.purchase
+        and not G.photoOn and not (G.photo and G.photo.active) and not (G.rise and G.rise.playing)
+        and ui:cameraAvailable() and not (G.career and G.career.isOpen())
+        and not (G.radio and G.radio.isOpen()) and not (G.life and (G.life.isOpen() or G.life.sheet)) and not (G.estate and G.estate.panel)
+end
 local function render(delta)
     if not ready then return end
     if G.estate then G.estate.tick(math.min(delta,.1)) end
     if G.radio then G.radio.tick(math.min(delta,.1)) end
     if G.prompts then G.prompts.tick(math.min(delta,.1)) end
     if G.career then G.career.tick(math.min(delta,.1),v) end
-    if G.limbo and not street.on and not garage then now=now+math.min(.102,delta) return end
+    if G.limbo and not street.on and not garage then G.autoQualityStep(G.autoBudget,G.quality,false,delta) now=now+math.min(.102,delta) return end
     if G.photo then
-        if G.photo.active then G.photoFrame(math.min(delta,.06)) return end
+        if G.photo.active then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) return end
         G.photo.door()
     end
     if G.rise then
-        if G.rise.playing then G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
+        if G.rise.playing then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
         G.rise.tick()
     end
     if G.life then G.life.tick(math.min(delta,.1)) end
@@ -1475,6 +1542,7 @@ local function render(delta)
     streetTick(math.min(delta,.06))
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
+        G.autoQualityStep(G.autoBudget,G.quality,false,delta)
         local _,hrp=character()
         now=now+math.min(.102,delta)
         v.speed=0
@@ -1499,6 +1567,7 @@ local function render(delta)
         return
     end
     if visiting then
+        G.autoQualityStep(G.autoBudget,G.quality,false,delta)
         v.speed=0
         if G.shine then G.shine.tick(math.min(delta,.06),nil,nil,flow.cars,false) end
         if not wasVisiting then table.clear(down) drag=nil if damageUi then damageUi(nil) end end
@@ -1514,24 +1583,9 @@ local function render(delta)
         table.clear(down) flow.protect=flow.time+1.6 setMode()
     end
     ui:sample(delta,rig.skin)
-    if G.automatic and not garage then
-        G.elapsed=(G.elapsed or 0)+delta
-        G.frames=(G.frames or 0)+1
-        if G.elapsed>6 then
-            local fps=G.frames/G.elapsed
-            local direction=fps<26 and -1 or fps>55 and 1 or 0
-            G.streak=direction==G.trend and (G.streak or 0)+1 or 1
-            G.trend=direction
-            if direction~=0 and G.streak>=(direction<0 and 2 or 4) and now>(G.switchAfter or 0) then
-                local q=math.clamp(G.quality+direction,1,4)
-                if q~=G.quality then
-                    G.quality=q flow.quality=q G.switchAfter=now+30
-                end
-                G.streak=0
-            end
-            G.elapsed,G.frames=0,0
-            prefs()
-        end
+    do
+        local q=G.autoQualityStep(G.autoBudget,G.quality,G.autoQualityDriving(),delta)
+        if q~=G.quality then G.quality=q flow.quality=q prefs() end
     end
     -- R55: only bodies with two levels of detail: a v3 body has one (lod 0), so on MEDIUM and LOW it was built anew every frame while it stood
     if G.automatic and rig.skin.lod and not rig.skin.v3 and rig.skin.lod~=(G.quality<=2 and 1 or 0) and v.serial==0 and math.abs(v.speed)<1 and not garage then spawn() end
@@ -1652,7 +1706,7 @@ local function render(delta)
         rig.flash.Brightness=v.brake and abs(v.speed)>.6 and (G.lightsOn and 1.12 or .22) or 0
     end
     if cameraMode==3 and rig.dash then rig.dash.Text=string.format("%03d    %s",math.floor(abs(v.speed)),v.speed<0 and "R" or tostring(v.gear)) end
-    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,cameraMode==3 and not garage,headlamps(),lock) end
+    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,(garage and G.workshopCabin==true) or (cameraMode==3 and not garage),headlamps(),lock) end
     for i,emitter in ipairs(rig.smoke) do
         emitter.Rate=(G.effects and not rig.gone[i*2] and G.quality>1) and v.slide*23 or 0
         rig.traces[i].Enabled=not rig.gone[i*2] and (v.slide>.41 or v.abs)
@@ -1721,6 +1775,7 @@ pcall(function() G.shine=module("Shine").new(G,R) end)
 -- R55: photo mode (module Photo) and the small moments of the city (module Moments)
 function G.freeze(on) -- the player looks on: no steering, no walking (photo mode, the flight to a new home)
     stick,rt,lt,drag=0,0,0,nil table.clear(down)
+    motion.orbitCancel()
     if street.on then
         if on then street.clearInput() end
         street.menu=on
@@ -1730,6 +1785,13 @@ function G.freeze(on) -- the player looks on: no steering, no walking (photo mod
     elseif on then if rig then rig:camera(false) end -- the whole car, also from the cockpit view
     else flow.protect=flow.time+1.6 setMode() end
 end
+task.spawn(function()
+    local remote=root:WaitForChild("AuctionNet",40)
+    if remote then
+        local ok,k=pcall(function() return module("Auction").client({G=G,street=street,player=player,input=input,net=remote,freeze=G.freeze}) end)
+        if ok then G.auction=k else warn("[NYD] auction UI: "..tostring(k)) end
+    end
+end)
 G.photo=module("Photo").new({G=G,R=R,ui=ui,player=player,input=input,street=street,light=light,vehicles=vehicles,character=character,cash=cashLabel,exit=exitButton,prefs=prefs,
     now=function() return now end,state=function() return v,garage,visiting,trial end,frame=function() return rig and rig.bodyCF end,
     inset=function(o) local g=o:FindFirstAncestorOfClass("ScreenGui") if not g or g.IgnoreGuiInset then return 0 end local y=0 pcall(function() y=game:GetService("GuiService"):GetGuiInset().Y end) return type(y)=="number" and y or 0 end,
@@ -1762,7 +1824,7 @@ do local ok,err=pcall(function() module("Prompts").client({G=G,R=R,player=player
 -- R52: city life (module Life): the map, stolen cars, races, speed cameras, parachute, fishing.
 function G.homeCar()
     index=G.homeIndex or 1
-    if Motors[index].hidden or not Motors[index].owned then index=1 end
+    if Motors[index].hidden or not Motors[index].owned or not G.sourceReady(Motors[index]) then index=1 end
     paint=Motors[index].color or 1
     if G.estate then paint,G.rims=G.estate.look(Motors[index].id) end
 end
@@ -1777,12 +1839,14 @@ task.spawn(function()
     G.lifeNet=remote
     module("Life").client({rivals=module("Rivals"),lane=module("Chase").lane,G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,flow=flow,mix=mix,net=remote,character=character,
         state=function() return v,spec,index,garage,visiting,trial end,
+        taxiDoor=function(side) if rig and rig.skin and rig.skin.swingDoor then rig.skin:swingDoor(side) end end,
         begin=function(start,gates)
             place(start)
             trial={active=true,race=true,next=1,elapsed=0,gates=gates,start=start,target=1e9,started=false}
             mark()
         end,
         repaint=function()
+            if spec.fixedLivery then return end
             local at={x=v.x,y=v.y,z=v.z,yaw=v.yaw}
             paint=(tonumber(paint) or 1)%12+1 spawn() place(at) flow.protect=flow.time+1 G.saveLook()
         end,
@@ -1819,7 +1883,18 @@ task.spawn(function()
         if not remote then error("no connection") end
         module("Estate").client({G=G,R=R,ui=ui,player=player,input=input,street=street,Motors=Motors,flow=flow,net=remote,palette=palette,character=character,
             car=function() return v end,now=function() return now end,
-            studio=function(i) index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh() end,
+            studio=function(i)
+                if not G.sourceReady(Motors[i]) then
+                    if G.estate then G.estate.veil(true,"ЗАГРУЖАЕМ МОДЕЛЬ") end
+                    local t=os.clock()
+                    repeat task.wait(.2) until G.sourceReady(Motors[i]) or os.clock()-t>20 or not player:GetAttribute("Studio")
+                    if not G.sourceReady(Motors[i]) or not player:GetAttribute("Studio") then
+                        G.estate.veil(false) if player:GetAttribute("Studio") then G.estateNet:FireServer("back") end
+                        ui:message("МОДЕЛЬ НЕ ЗАГРУЗИЛАСЬ",3,now) return
+                    end
+                end
+                index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh()
+            end,
             options=function()
                 local function flip(name,on,off,get,act) return {text=function() return name.."   "..(get() and on or off) end,act=act} end
                 local list={
@@ -1841,7 +1916,25 @@ task.spawn(function()
             end})
         G.estateNet=remote
         G.works=module("Works").client({G=G,ui=ui,player=player,net=remote,Motors=Motors,now=function() return now end,muted=function() return mix.muted end,chime=function() mix:chime() end,
-            shot=function(k) mix:pop(2,mix.kind and mix:kind(spec) or "hard",k==3 and 1 or .6,k==3) end,respawn=function() spawn() rig.stand=nil end,paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
+            shot=function(k) mix:pop(2,mix.kind and mix:kind(spec) or "hard",k==3 and 1 or .6,k==3) end,
+            respawn=function(capture)
+                G.workshopCapture=capture and {} or nil
+                G.workshopCaptureThread=capture and coroutine.running() or nil
+                local ok,err=pcall(spawn) G.workshopCapture=nil G.workshopCaptureThread=nil
+                if not ok then error(err) end
+                rig.stand=nil
+            end,
+            preview=function(t,previous)
+                if not garage or not G.works.open then return false end
+                local ok,reused=pcall(function()
+                    if not G.testWorks.previewRig(G,rig,spec,previous,t) then return false end
+                    rig:camera(G.workshopCabin==true) rig.stand=nil return true
+                end)
+                -- If a material property ever rejects a write, rebuild the whole correct preview.
+                return ok and reused==true
+            end,
+            paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
+            assetReady=function(m) return rig and rig.kit and rig.kit.name==m.asset.."_v3" end,
             look=function(o,high) if o then orbit=o elevation=high and 8.5 or 4.6 orbitHold=now+9 else orbitHold=now end end})
         player:GetAttributeChangedSignal("OnFoot"):Connect(function() if player:GetAttribute("OnFoot") then G.works.set(0) end end)
         remote:FireServer("ready")

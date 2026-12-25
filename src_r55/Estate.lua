@@ -48,7 +48,7 @@ function Estate.dealerCurb(R,d) return Estate.curb(R,Estate.frame(R,d)*C(0,0,-11
 Estate.stands={{-19,-20},{19,-20},{-52,-20},{52,-20},{-19,17},{19,17},{-52,17},{52,17}}
 function Estate.stock(Motors,class)
     local list={}
-    for i,s in ipairs(Motors) do if not s.hidden and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
+    for i,s in ipairs(Motors) do if not s.hidden and not s.auctionOnly and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
     table.sort(list,function(a,b) return Motors[a].price<Motors[b].price end)
     return list
 end
@@ -521,6 +521,34 @@ local function put(T,name,cf,scale,o)
     end
     return true
 end
+-- R64: boutique seating uses this already-loaded, credited kit. No second InsertService request,
+-- no placeholder furniture; keep a strict per-piece mesh budget and one harmless collider.
+function Estate.boutiqueFurniture(parent,name,cf,maxSize)
+    if name~="armR" and name~="lounge" and name~="tableW" then return false end
+    local untilTime=os.clock()+55
+    while kit==nil and os.clock()<untilTime do task.wait(.25) end
+    local piece=kit and kit[name]
+    if not piece or #piece.parts<1 or #piece.parts>12 then return false end
+    local extent=piece.hi-piece.lo
+    if extent.X<.01 or extent.Y<.01 or extent.Z<.01 then return false end
+    local k=math.min(1,maxSize.X/extent.X,maxSize.Y/extent.Y,maxSize.Z/extent.Z)
+    if k<=0 then return false end
+    local model=Instance.new("Model") model.Name="BoutiqueFurniture_"..name
+    model:SetAttribute("LicensedFurniture",name) model:SetAttribute("MeshCount",#piece.parts)
+    for _,e in ipairs(piece.parts) do
+        local p=e.p:Clone()
+        p.Size=e.size*k p.CFrame=cf*C(e.cf.Position*k)*e.cf.Rotation
+        p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
+        p.Parent=model
+    end
+    local lo,hi=piece.lo*k,piece.hi*k
+    local size=hi-lo local h=math.min(size.Y,3.5)
+    local box=Instance.new("Part") box.Name="FurnitureCollision"
+    box.Size=V(size.X*.9,h,size.Z*.9)
+    box.CFrame=cf*C((lo.X+hi.X)/2,lo.Y+h/2,(lo.Z+hi.Z)/2)
+    box.Transparency=1 box.Anchored=true box.CanCollide=true box.CanTouch=false box.CastShadow=false box.Parent=model
+    model.Parent=parent return true
+end
 local function seat(T,cf) local s=T.part(cf,3.4,.3,3,0xFFFFFF,nil,{class="Seat",alpha=1,soft=true}) s.CanCollide=false return s end
 
 -- ===================================================================== flats
@@ -764,7 +792,7 @@ local HALLS={
     {floor={0x17191D,M.SmoothPlastic,.2},wall={0x1B1D22,M.Slate},ceil=0x101114,frame={0x0E0F12,M.Metal},mark=0xFF3A2E,light=0xEAF2FF,ground={0x3A3D42,M.Slate},text=0xFFFFFF,font=Enum.Font.Michroma},
     {floor={0xF3EEE5,M.Marble,.14},wall={0xEDE5D6,M.Marble},ceil=0xFBF7EF,frame={GOLD,M.Metal},mark=0xFFCB66,light=0xFFF0D6,ground={0xD8CFBF,M.Limestone},text=0xFFD98A,font=Enum.Font.Bodoni},
 }
-local function buildHall(R,Motors,d)
+local function buildHall(R,Motors,d,auction)
     local S=HALLS[d.tier]
     local model=Instance.new("Model") model.Name="NYDHall_"..d.id model:SetAttribute("Dealer",d.id)
     local T=tools(model)
@@ -803,9 +831,24 @@ local function buildHall(R,Motors,d)
     part(at(0,.12,-78),12,.12,60,lux and 0x6B1020 or black and 0x1A1C20 or 0x4C5055,M.Carpet,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do if lux then part(at(q*6.2,.14,-78),.3,.14,60,S.mark,M.Metal,{ghost=true,soft=true}) else glow(at(q*6.2,.14,-78),.3,.14,60,S.mark) end end
     for i=0,3 do for _,q in ipairs({-1,1}) do if not put(T,"tree2",at(q*11,.1,-56-i*14),1.25) then T.bush(at(q*11,0,-56-i*14),1.1) end end end
     local stock=Estate.stock(Motors,d.class)
+    local auctionCar
+    if auction and d.id=="apex" then for i,m in ipairs(Motors) do if m.auctionOnly then auctionCar=i break end end end
     for i,x in ipairs({-42,42}) do
-        T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,S.mark,nil,{ghost=true,soft=true}),S.mark)
-        local m=stock[#stock-(i-1)] if m then local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true) end
+        local special=auctionCar and i==2
+        local mark=special and 0xD6B05E or S.mark
+        T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,mark,nil,{ghost=true,soft=true}),mark)
+        local m=special and auctionCar or stock[#stock-(i-1)]
+        if m then
+            local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
+            if special then
+                local foot=at(x,0,-66)
+                part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
+                local board=part(foot*C(0,3.3,0)*A(-.15,0,0),7.8,3.2,.35,0x10141A,M.Metal,{name="NYDAuctionBoard"})
+                glow(foot*C(0,1.8,-.25),7.8,.14,.12,mark)
+                T.sign(board,Enum.NormalId.Front,"КОЛЛЕКЦИОННЫЙ\nАУКЦИОН\nОДИН ЛОТ СЕРВЕРА",mark,Enum.Font.GothamBold)
+                auction.attach(board,T.prompt(board,"Посмотреть аукцион","VELARO SPIDER NOTTE",{hold=.25}))
+            end
+        end
     end
     for _,q in ipairs({-1,1}) do for i=0,1 do local l=at(q*(64+i*0),0,-60-i*36) part(l*C(0,8,0),.6,16,.6,S.frame[1],S.frame[2]) local g=glow(l*C(0,16,0),3,.5,1.4,S.light) Out.point(g,S.light,34,1.2) end end
     glow=inner
@@ -844,12 +887,124 @@ local function buildHall(R,Motors,d)
 end
 
 -- ===================================================================== server
+-- R64: visits use existing shared apartment rooms, never private instances or another player's wallet.
+-- The recipient must consent, then physically enter the public home portal. All tickets are ephemeral.
+Estate.GUEST_INVITE=35 Estate.GUEST_PERMIT=300 Estate.GUEST_COOLDOWN=10 Estate.GUEST_MAX=2
+function Estate.guestController(c)
+    local G={}
+    local pending,active,last={},{},{}
+    local function send(p,op,data) if p and p.Parent then c.send(p,op,data) end end
+    local function notice(p,text) send(p,"guestNotice",text) end
+    local function count(host)
+        local n,a=0,0
+        for _,r in pairs(pending) do if r.host==host then n+=1 end end
+        for _,r in pairs(active) do if r.host==host then a+=1 end end
+        return n,a
+    end
+    local function hostState(host)
+        local n,a=count(host) send(host,"guestHostState",{pending=n,active=a})
+    end
+    local function hostOK(r)
+        return r.host.Parent and r.host.Character==r.hostChar and c.hostHome(r.host)==r.home
+    end
+    local function guestOK(r,travel)
+        return r.guest.Parent and r.guest.Character==r.guestChar and c.recipientOK(r.guest,travel)
+    end
+    local function cancel(r,reason,move)
+        local wasActive=active[r.guest]==r
+        if pending[r.guest]==r then pending[r.guest]=nil end
+        if wasActive then
+            active[r.guest]=nil
+            -- Exit while the actual visit marker still identifies the occupied home; a displaced living visitor
+            -- must not be stranded high above the street, and a dead/replaced/already-transitioned avatar never moves.
+            if move and r.guest.Character==r.guestChar then c.exit(r.guest,r.home) end
+            c.clear(r.guest)
+        end
+        send(r.guest,"guestEnded",{token=r.token,reason=reason}) hostState(r.host)
+    end
+    local function outgoing(host)
+        local t={} for _,r in pairs(pending) do if r.host==host then t[#t+1]=r end end
+        for _,r in pairs(active) do if r.host==host then t[#t+1]=r end end return t
+    end
+    function G.isGuest(p) return active[p]~=nil end
+    function G.invite(host,uid)
+        local home=c.hostHome(host)
+        if not home or active[host] then notice(host,"ПРИГЛАШАЙТЕ ИЗ СВОЕЙ КВАРТИРЫ") return false end
+        local now=c.clock()
+        if now<(last[host] or -1) then notice(host,"ПОДОЖДИТЕ ПЕРЕД СЛЕДУЮЩИМ ПРИГЛАШЕНИЕМ") return false end
+        if type(uid)~="number" or uid~=uid or uid%1~=0 or uid<=0 or uid==host.UserId then return false end
+        local guest for _,p in ipairs(c.players()) do if p.UserId==uid and p~=host and p.Parent then guest=p break end end
+        if not guest or not c.recipientOK(guest,false) or pending[guest] or active[guest] then notice(host,"ИГРОК СЕЙЧАС НЕДОСТУПЕН ДЛЯ ВИЗИТА") return false end
+        local n,a=count(host) if n+a>=Estate.GUEST_MAX then notice(host,"МАКСИМУМ ДВА ПРИГЛАШЕНИЯ ИЛИ ГОСТЯ") return false end
+        last[host]=now+Estate.GUEST_COOLDOWN
+        local r={host=host,guest=guest,home=home,token=c.token(),expires=now+Estate.GUEST_INVITE,hostChar=host.Character,guestChar=guest.Character,phase="invite"}
+        pending[guest]=r
+        local name=host.DisplayName or host.Name or "Игрок" local ok,cut=pcall(utf8.offset,name,25) if ok and cut then name=name:sub(1,cut-1) end
+        send(guest,"guestInvitation",{token=r.token,home=home,title=c.title(home),name=name,expires=r.expires})
+        notice(host,"ПРИГЛАШЕНИЕ ОТПРАВЛЕНО") hostState(host) return true
+    end
+    function G.accept(guest,token)
+        local r=pending[guest] if not r or r.phase~="invite" or r.token~=token then return false end
+        if c.clock()>=r.expires or not hostOK(r) or not guestOK(r,false) then cancel(r,"ПРИГЛАШЕНИЕ НЕДОСТУПНО",false) return false end
+        r.phase="permit" r.expires=c.clock()+Estate.GUEST_PERMIT
+        send(guest,"guestPermit",{token=r.token,home=r.home,title=c.title(r.home),expires=r.expires})
+        notice(r.host,"ГОСТЬ ПРИНЯЛ ПРИГЛАШЕНИЕ  •  ВХОД ЧЕРЕЗ ДВЕРЬ") hostState(r.host) return true
+    end
+    function G.decline(guest,token)
+        local r=pending[guest] if not r or r.token~=token then return false end
+        cancel(r,"ПРИГЛАШЕНИЕ ОТМЕНЕНО",false) notice(r.host,"ПРИГЛАШЕНИЕ ОТМЕНЕНО") return true
+    end
+    -- Called by the actual public door prompt; a consent ticket is never a remote teleport.
+    function G.enter(guest,home)
+        local r=pending[guest]
+        if not r or r.phase~="permit" or r.home~=home then return false,false end
+        if c.clock()>=r.expires or not hostOK(r) or not guestOK(r,false) or not c.doorOK(guest,home) then
+            cancel(r,"ВИЗИТ НЕДОСТУПЕН",false) return true,false
+        end
+        if not c.enter(guest,home) then cancel(r,"ВИЗИТ НЕДОСТУПЕН",false) return true,false end
+        pending[guest]=nil active[guest]=r r.phase="active"
+        send(guest,"guestActive",{token=r.token,home=home,title=c.title(home)})
+        notice(r.host,"ГОСТЬ ПРИШЁЛ") hostState(r.host) return true,true
+    end
+    function G.leave(guest,move)
+        local r=active[guest] or pending[guest] if not r then return false end
+        cancel(r,"ВИЗИТ ЗАВЕРШЁН",move==true) return true
+    end
+    function G.endHost(host)
+        for _,r in ipairs(outgoing(host)) do cancel(r,"ХОЗЯИН ЗАВЕРШИЛ ВИЗИТ",true) end
+        hostState(host)
+    end
+    function G.reset(p)
+        -- Character reset/departure: never teleport the departing/dead/replaced guest.
+        G.leave(p,false)
+        for _,r in ipairs(outgoing(p)) do cancel(r,"ХОЗЯИН УШЁЛ  •  ВИЗИТ ЗАВЕРШЁН",true) end
+        if not p.Parent then last[p]=nil end
+    end
+    function G.tick()
+        local now=c.clock() local bad={}
+        for p,t in pairs(last) do if not p.Parent or now>=t then last[p]=nil end end
+        for _,r in pairs(pending) do
+            if now>=r.expires or not hostOK(r) or not guestOK(r,r.phase=="permit") then bad[#bad+1]={r,false} end
+        end
+        for _,r in pairs(active) do
+            if not r.guest.Parent or r.guest.Character~=r.guestChar then bad[#bad+1]={r,false}
+            elseif not c.visitOK(r.guest,r.home) then bad[#bad+1]={r,true}
+            elseif not hostOK(r) then bad[#bad+1]={r,true} end
+        end
+        for _,b in ipairs(bad) do local r=b[1]
+            if pending[r.guest]==r or active[r.guest]==r then cancel(r,b[2] and "ХОЗЯИН УШЁЛ  •  ВИЗИТ ЗАВЕРШЁН" or "ВИЗИТ ЗАВЕРШЁН",b[2]) end
+        end
+    end
+    return G
+end
+
 function Estate.server(c)
     local R,Motors,Economy,PRICES,profile=c.R,c.Motors,c.Economy,c.PRICES,c.profile
     local Http=game:GetService("HttpService")
     local net=Instance.new("RemoteEvent") net.Name="EstateNet" net.Parent=c.store
     local E={}
     local flats,ready,busy={}, {}, {}
+    local guests
     local function note(p,text) c.foot:FireClient(p,"note",text) end
     local function owns(p,id) local pr=profile[p] return (PRICES[id] or 0)==0 or pr~=nil and pr.owned[id]==true end
     local function life(p) local pr=profile[p] if not pr then return end pr.life=type(pr.life)=="table" and pr.life or {} return pr.life end
@@ -862,8 +1017,18 @@ function Estate.server(c)
             p:SetAttribute("Home",l.home and owns(p,l.home) and flats[l.home] and l.home or "studio") p:SetAttribute("LastCar",l.car or "kanzo")
         end
     end
+    -- New imports must have their verified source kit on the server before entering or buying.
+    local function workshopAsset(m) return Motors.sourceReady(m) end
+    local function workshopFit(p,id,m)
+        local pr=profile[p] local f=flats[p:GetAttribute("Studio") or ""]
+        local root,h=c.rootOf(p)
+        return pr~=nil and f~=nil and (not guests or not guests.isGuest(p)) and owns(p,f.id) and owns(p,id) and p:GetAttribute("WorkshopCar")==id
+            and p:GetAttribute("OnFoot")==false and not p:GetAttribute("InStore") and c.stars(p)==0
+            and root~=nil and root.Anchored and h~=nil and h.Health>0 and workshopAsset(m)
+    end
     -- R57: upgrades of the own cars and the hopping suspension
-    pcall(function() E.works=require(c.store:WaitForChild("Works")).server({life=life,byId=byId,owns=owns,Economy=Economy,touch=c.touch,share=share,note=note,net=net}) end)
+    pcall(function() E.works=require(c.store:WaitForChild("Works")).server({life=life,byId=byId,owns=owns,Economy=Economy,touch=c.touch,share=share,note=note,net=net,
+        canFit=workshopFit,writable=function(p) return profile[p]~=nil and not profile[p].readOnly end}) end)
     if not E.works then warn("[NYD] workshop is closed") end
     local function hold(p,cf) -- stay put until the device answers that there is a floor ("landed")
         local root,h=c.rootOf(p)
@@ -882,7 +1047,10 @@ function Estate.server(c)
     local function enter(p,id,where)
         local f=flats[id]
         if not f then return end
+        if guests then guests.reset(p) end
+        p:SetAttribute("GuestVisit",false)
         p:SetAttribute("NoCar",true) p:SetAttribute("InStore",false)
+        p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
         p:SetAttribute("InApartment",id) p:SetAttribute("InParking",where=="park" and id or false)
         local cf=where=="park" and bayside(id) or f.room.inside
         if p:GetAttribute("OnFoot") then walk(p,cf)
@@ -902,13 +1070,196 @@ function Estate.server(c)
             p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
         end
     end
-    local function away(p) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) end
+    local function away(p,skipGuest)
+        if guests and not skipGuest then guests.reset(p) end
+        p:SetAttribute("GuestVisit",false) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
+    end
+    local function physicalSeat(root,h)
+        -- SeatPart can outlive the actual native SeatWeld/Occupant after a manual stand.
+        -- Treat any real occupancy, exact attachment, or seated state as seated; only a
+        -- detached, non-seated stale reference is ignored. Never change seat state here.
+        if h.Sit or h:GetState()==Enum.HumanoidStateType.Seated then return true end
+        local seat=h.SeatPart
+        if not seat then return false end
+        if not (seat:IsA("Seat") or seat:IsA("VehicleSeat")) then return true end
+        if seat.Occupant==h then return true end
+        local weld=seat:FindFirstChild("SeatWeld")
+        return weld~=nil and weld:IsA("Weld") and weld.Part0==seat and weld.Part1==root
+    end
+    local function living(p,allowSeat)
+        if not p or not p.Parent or not profile[p] then return end
+        local root,h=c.rootOf(p)
+        if root and h and h.Health>0 and (allowSeat or not physicalSeat(root,h)) then return root,h end
+    end
+    local function inRoom(p,id)
+        local rec=flats[id] local root,h=living(p,true) -- sitting on the actual living-room furniture is a valid visit
+        if not rec or rec.data.house or not root then return end
+        local f=rec.data local q=f.base:PointToObjectSpace(root.Position)
+        local zmin=rec.tier>=3 and -21-Estate.TERRACE or -21
+        if q.X>=-33 and q.X<=(f.wing and 81 or 33) and q.Y>=-1 and q.Y<=16 and q.Z>=zmin and q.Z<=21 then return root,h end
+    end
+    local function hostHome(p)
+        local id=p:GetAttribute("Home") local root,h=inRoom(p,id)
+        if root and (not root.Anchored or physicalSeat(root,h)) and p:GetAttribute("OnFoot")==true and p:GetAttribute("InApartment")==id and owns(p,id)
+            and not p:GetAttribute("InParking") and not p:GetAttribute("Studio") and not p:GetAttribute("InStore") and not p:GetAttribute("GuestVisit") and c.stars(p)==0
+            and not p.Character:FindFirstChildWhichIsA("Tool") then return id end
+    end
+    local function recipientOK(p,travel)
+        local root=living(p)
+        if not root or c.stars(p)>0 or p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or p:GetAttribute("InStore") or p:GetAttribute("GuestVisit") or (p:GetAttribute("ShopVisit") or 0)~=0 or p:GetAttribute("Getaway") then return false end
+        if p:GetAttribute("OnFoot")==true then return (travel==true or not root.Anchored) and not p.Character:FindFirstChildWhichIsA("Tool") end
+        local id=p:GetAttribute("NYDOwnDriving")
+        return travel==true and p:GetAttribute("NoCar")==false and type(id)=="string" and byId(id)~=nil and owns(p,id)
+    end
+    local function doorOK(p,id)
+        local rec=flats[id] local root=living(p)
+        return rec and not rec.data.house and root and not root.Anchored and p:GetAttribute("OnFoot")==true and (root.Position-rec.portal.door.Position).Magnitude<15
+    end
+    guests=Estate.guestController({players=c.players,clock=function() return workspace:GetServerTimeNow() end,token=function() return Http:GenerateGUID(false) end,
+        hostHome=hostHome,recipientOK=recipientOK,doorOK=doorOK,title=function(id) return flats[id].data.title end,
+        send=function(p,op,data) net:FireClient(p,op,data) end,
+        enter=function(p,id)
+            local rec=flats[id] if not rec or not doorOK(p,id) then return false end
+            p:SetAttribute("GuestVisit",id) p:SetAttribute("NoCar",true) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
+            p:SetAttribute("InApartment",id) p:SetAttribute("InParking",false) walk(p,rec.room.inside) return true
+        end,
+        visitOK=function(p,id) return inRoom(p,id)~=nil and p:GetAttribute("GuestVisit")==id and p:GetAttribute("InApartment")==id and p:GetAttribute("OnFoot")==true and not p:GetAttribute("InParking") and not p:GetAttribute("Studio") and c.stars(p)==0 end,
+        clear=function(p)
+            if p.Parent then
+                local id=p:GetAttribute("GuestVisit") p:SetAttribute("GuestVisit",false)
+                if id and p:GetAttribute("InApartment")==id then p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) end
+            end
+        end,
+        exit=function(p,id)
+            local rec=flats[id] local root,h=living(p,true)
+            if rec and root and p:GetAttribute("OnFoot")==true and p:GetAttribute("GuestVisit")==id and p:GetAttribute("InApartment")==id
+                and not p:GetAttribute("InParking") and not p:GetAttribute("Studio") then
+                -- Roblox Seat:Sit creates a physical SeatWeld. Clear that exact living
+                -- character's weld before teleport; Sit=false alone can leave it attached.
+                -- Never release an unrelated occupant or touch furniture transforms.
+                local seat=h.SeatPart
+                if seat then
+                    local weld=seat:FindFirstChild("SeatWeld")
+                    if seat.Occupant==h and weld and weld:IsA("Weld") and weld.Part0==seat and weld.Part1==root then weld:Destroy() end
+                    h.Sit=false
+                end
+                away(p,true) walk(p,rec.data.door*C(0,3.6,-7))
+            end
+        end})
+    E.guests=guests
+    -- Opt-in, temporary parked-car showcase. Server-only records, no new actor,
+    -- location disclosure, global broadcast, purchase or persistent data.
+    do
+        local show,rate=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+        local worksOK,W=pcall(function() return require(c.store:WaitForChild("Works")) end)
+        local visible={finish=true,hood=true,boot=true,trim=true,chrome=true,rims=true,cal=true,glass=true}
+        local verified=setmetatable({},{__mode="k"})
+        local function actualSource(m)
+            if not Motors.sourceReady(m) then return false end
+            local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+            local asset=shelf and shelf:FindFirstChild(m.asset.."_v3")
+            if not asset then return false end
+            if verified[asset] then return true end
+            local ref,mesh=false,false
+            for _,p in ipairs(asset:GetDescendants()) do
+                if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=true
+                elseif p:IsA("MeshPart") and p.MeshId~="" then mesh=true end
+                if ref and mesh then verified[asset]=true return true end
+            end
+            return false
+        end
+        local function public(p)
+            local root=living(p)
+            if not root or root.Anchored or p:GetAttribute("OnFoot")~=true or c.stars(p)>0
+                or p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio")
+                or p:GetAttribute("InStore") or p:GetAttribute("GuestVisit") or (p:GetAttribute("ShopVisit") or 0)~=0
+                or p:GetAttribute("Getaway") or p.Character:FindFirstChildWhichIsA("Tool") then return end
+            return root
+        end
+        local function ownCar(p,root)
+            if not worksOK or not E.works or not root or not c.showcaseParking or p:GetAttribute("NoCar")~=false or (p:GetAttribute("CarHealth") or 0)<=0 then return end
+            local record,index,stamp=c.showcaseParking(p)
+            -- The existing remote car disappears without relay packets. Never advertise
+            -- a body that has gone stale on observers' clients.
+            if not stamp or os.clock()-stamp>1.5 then return end
+            local id=p:GetAttribute("NYDOwnDriving")
+            if not record or record.char~=p.Character or record.id~=id then return end
+            local i,m=byId(id) local current=c.carAt[p]
+            if not i or i~=index or not m or m.hidden or m.street or not owns(p,id) or not actualSource(m)
+                or not current or (current-record.at).Magnitude>2 or (root.Position-record.at).Magnitude>21 then return end
+            -- The accepted exit's ground contact is real; additionally constrain to the
+            -- existing public road/curb corridor, excluding roofs, shops and private rooms.
+            local e,d,u=R.near(record.at.X,record.at.Z)
+            if not e or d>(e.curb or e.w)+14 or math.abs(record.at.Y-(e.a.y+e.grade*u))>7 then return end
+            return record,m
+        end
+        local function active(p,now)
+            local r=show[p] if not r then return end
+            local record,m=ownCar(p,public(p))
+            if now>=r.expires or record~=r.parked then show[p]=nil return end
+            return r,m
+        end
+        local function cosmetic(p,m)
+            local pr=profile[p] local l=pr and pr.life
+            local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id]
+            local on=type(q)=="table" and type(q.on)=="table" and q.on or {}
+            local rows={}
+            for _,slot in ipairs(W.SLOTS) do
+                local opt=on[slot.id]
+                local opts=visible[slot.id] and W.fits(m,slot.id) and W.options(m,slot.id)
+                if opts and type(opt)=="number" and opt>1 and opts[opt] then
+                    rows[#rows+1]={label=slot.name,value=opts[opt][1]}
+                end
+            end
+            return rows
+        end
+        local function snapshot(p,uid,now)
+            local root=public(p) local record,m=ownCar(p,root)
+            local own=active(p,now)
+            local out={ready=record~=nil,showing=own~=nil,car=m and m.title.." "..m.series or nil,rows={}}
+            if not root then return out end
+            local rows={}
+            for host in pairs(show) do if host~=p then
+                local r,motor=active(host,now)
+                local other=r and public(host)
+                if r and other and (root.Position-r.parked.at).Magnitude<=26 and (root.Position-other.Position).Magnitude<=32 then
+                    local row={uid=host.UserId,name=host.DisplayName,car=motor.title.." "..motor.series}
+                    rows[#rows+1]={row=row,d=(root.Position-r.parked.at).Magnitude}
+                    if host.UserId==uid then out.detail={uid=row.uid,name=row.name,car=row.car,mods=cosmetic(host,motor)} end
+                end
+            end end
+            table.sort(rows,function(a,b) return a.d==b.d and a.row.uid<b.row.uid or a.d<b.d end)
+            for i=1,math.min(6,#rows) do out.rows[i]=rows[i].row end
+            return out
+        end
+        local S={}
+        function S.request(p,op,uid,seq)
+            if not p.Parent or not profile[p] or type(seq)~="number" or seq%1~=0 or seq<1 or seq>1e9
+                or not (op=="list" or op=="start" or op=="stop" or op=="inspect") then return end
+            if op=="inspect" and (type(uid)~="number" or uid%1~=0 or uid<1 or uid>1e15) then return end
+            local now=workspace:GetServerTimeNow()
+            local r=rate[p] if not r then r={} rate[p]=r end
+            local wait=(op=="list" or op=="inspect") and .6 or .35
+            if now-(r[op] or -10)<wait then return end
+            r[op]=now
+            if op=="start" then
+                local parked=ownCar(p,public(p))
+                if parked and not active(p,now) then show[p]={parked=parked,expires=now+120} end
+            elseif op=="stop" then show[p]=nil end
+            net:FireClient(p,"showcase",{seq=seq,state=snapshot(p,op=="inspect" and uid or nil,now)})
+        end
+        function S.tick() local now=workspace:GetServerTimeNow() for p in pairs(show) do active(p,now) end end
+        function S.reset(p) show[p]=nil rate[p]=nil end
+        E.showcase=S
+    end
     -- a car of his own goes out into the street at pos, the player sits in it
     local function dispatch(p,i,pos,yaw)
+        if not Motors.sourceReady(Motors[i]) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
         local l=life(p)
         if l then l.car=Motors[i].id c.touch(p) share(p) end
         if c.hustle() then c.hustle().drop(p) end
         away(p) p:SetAttribute("NoCar",false) p:SetAttribute("CarHealth",100)
+        p:SetAttribute("NYDOwnDriving",Motors[i].id) -- server-certified car for legal city jobs
         c.place(p,pos,yaw) c.toCar(p)
         c.foot:FireClient(p,"takecar",i,pos,yaw)
     end
@@ -930,8 +1281,11 @@ function Estate.server(c)
     function ops.tune(p,id)
         local f=flats[p:GetAttribute("InParking") or ""] or flats[p:GetAttribute("InApartment") or ""]
         local i,m=byId(id)
-        if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or not owns(p,id) then return end
-        p:SetAttribute("Studio",f.id)
+        local root,h=c.rootOf(p)
+        if not profile[p] or p:GetAttribute("OnFoot")~=true or p:GetAttribute("Studio") or p:GetAttribute("InStore") or not root or not h or h.Health<=0 or c.stars(p)>0 then return end
+        if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or m.street or not owns(p,id) or not owns(p,f.id) then return end
+        if not workshopAsset(m) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
+        p:SetAttribute("WorkshopCar",id) p:SetAttribute("Studio",f.id)
         c.toCar(p)
         net:FireClient(p,"studio",i)
     end
@@ -950,7 +1304,7 @@ function Estate.server(c)
         local l=life(p)
         if not l or not i or m.hidden or not owns(p,id) or type(paint)~="number" or type(rims)~="number" then return end
         l.paint=type(l.paint)=="table" and l.paint or {}
-        paint=math.clamp(math.floor(paint),1,18) if paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13 to 18 come with levels
+        paint=math.clamp(math.floor(paint),1,18) if m.fixedLivery or paint>12 and not (c.career and c.career.mayPaint(p,paint)) then paint=m.color or 1 end -- R55: 13–18 unlock; R64: fixed source livery
         l.paint[id]={paint,math.clamp(math.floor(rims),1,3)} c.touch(p) share(p)
     end
     local function garage(p,id)
@@ -968,23 +1322,53 @@ function Estate.server(c)
         if f and at and owns(p,id) and (V(at.X,0,at.Z)-f.curb).Magnitude<40 then garage(p,id) end
     end
     function ops.home(p) garage(p,p:GetAttribute("Home") or "studio") end
+    function ops.guestInvite(p,uid) guests.invite(p,uid) end
+    function ops.guestAccept(p,token) guests.accept(p,token) end
+    function ops.guestDecline(p,token) guests.decline(p,token) end
+    function ops.guestLeave(p) guests.leave(p,true) end
+    function ops.guestEndHost(p) guests.endHost(p) end
+    local guestBlocked={drive=true,tune=true,back=true,out=true,look=true,mod=true,modlist=true,hop=true,park=true,home=true}
+    -- Consent/exit cannot be silently lost behind an unrelated estate interaction's .4s lock.
+    -- These guest operations are synchronous and independently validated; rate-limit each verb.
+    local guestVerb={guestInvite=true,guestAccept=true,guestDecline=true,guestLeave=true,guestEndHost=true}
+    local guestAt=setmetatable({},{__mode="k"})
     net.OnServerEvent:Connect(function(p,op,a,b,d)
+        if op=="showcase" then local ok,err=pcall(E.showcase.request,p,a,b,d) if not ok then warn("[NYD] showcase: "..tostring(err)) end return end
         local fn=type(op)=="string" and ops[op]
         if not fn then return end
+        if guestVerb[op] then
+            local now=os.clock() local seen=guestAt[p]
+            if not seen then seen={} guestAt[p]=seen end
+            if now-(seen[op] or -10)<.25 then return end
+            seen[op]=now
+            local ok,err=pcall(fn,p,a,b,d) if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
+            return
+        end
+        if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
         if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
-        if busy[p] then return end
+        if busy[p] then
+            -- The workshop has an actual pending purchase button. A rapid next request
+            -- rejected by the existing lock must acknowledge that exact request, not spin 4s.
+            if op=="mod" and type(a)=="string" and #a<=32 and type(b)=="string" and #b<=32
+                and type(d)=="number" and d%1==0 and d>=1 and d<=32
+                and p:GetAttribute("WorkshopCar")==a and type(p:GetAttribute("Studio"))=="string" then
+                net:FireClient(p,"works","busy",b,d,a)
+            end
+            return
+        end
         busy[p]=true
         local ok,err=pcall(fn,p,a,b,d)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
         task.delay(.4,function() busy[p]=nil end)
     end)
-    game:GetService("Players").PlayerRemoving:Connect(function(p) ready[p]=nil busy[p]=nil end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) E.showcase.reset(p) ready[p]=nil busy[p]=nil guestAt[p]=nil end)
     -- ---------- buildings
     -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
     task.spawn(function()
         local list={} for _,f in ipairs(R.flats) do if f.house then list[#list+1]=f end end
-        while #list>0 do
+        while true do
             task.wait(.35)
+            guests.tick() E.showcase.tick()
             for _,p in ipairs(c.players()) do
                 local root=c.rootOf(p)
                 if root and p:GetAttribute("OnFoot") and not p:GetAttribute("InParking") then
@@ -1014,6 +1398,8 @@ function Estate.server(c)
             outside.Triggered:Connect(function(p)
                 if not near(p) or not profile[p] then return end
                 if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                local handled=guests.enter(p,f.id) if handled then return end
+                if guests.isGuest(p) then note(p,"СНАЧАЛА ЗАВЕРШИТЕ ВИЗИТ") return end
                 if owns(p,f.id) then life(p).home=f.id c.touch(p) share(p)
                 else note(p,"ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
                 if f.house then walk(p,rec.room.porch) return end
@@ -1027,12 +1413,18 @@ function Estate.server(c)
                     if pr.owned[f.id] then note(p,f.title.."  •  УЖЕ ВАША") return end
                     if not Economy.sure(p,f.id) then note(p,title.."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
                     local res=Economy.buy(p,f.id)
-                    if res=="cash" then note(p,f.title.." СТОИТ "..money(f.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ")
+                    if res=="temporary" then note(p,"СОХРАНЕНИЕ НЕДОСТУПНО  •  ПОКУПКА ОТМЕНЕНА")
+                    elseif res=="cash" then note(p,f.title.." СТОИТ "..money(f.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ")
                     elseif res==true then life(p).home=f.id c.touch(p) share(p) note(p,f.title.."  •  КУПЛЕНО  •  ТЕПЕРЬ ВЫ ЖИВЁТЕ ЗДЕСЬ") end
                 end)
             end
             rec.room.leave.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id or f.house and p:GetAttribute("OnFoot") then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
-            rec.room.down.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then p:SetAttribute("InParking",f.id) walk(p,bayside(f.id)) end end)
+            rec.room.down.Triggered:Connect(function(p)
+                if p:GetAttribute("InApartment")~=f.id then return end
+                if guests.isGuest(p) or not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  В ГОСТЯХ НЕДОСТУПЕН") return end
+                local root=living(p) if not root or (root.Position-rec.room.down.Parent.Position).Magnitude>12 then return end
+                guests.reset(p) p:SetAttribute("InParking",f.id) walk(p,bayside(f.id))
+            end)
             rec.park.toFlat.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end)
             rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
         end)
@@ -1046,7 +1438,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                local hall=buildHall(R,Motors,d)
+                local hall=buildHall(R,Motors,d,c.auction)
                 local curb,yaw=Estate.dealerCurb(R,d)
                 for _,b in ipairs(hall.boards) do
                     local m=Motors[b.car]
@@ -1056,10 +1448,12 @@ function Estate.server(c)
                         local pr=profile[p]
                         if not pr or not root or not p:GetAttribute("OnFoot") or (root.Position-b.part.Position).Magnitude>16 then return end
                         if c.stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                        if not Motors.sourceReady(m) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
                         if owns(p,m.id) then dispatch(p,b.car,curb,yaw) return end
                         if not Economy.sure(p,m.id) then note(p,name.."  •  "..money(m.price).."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
                         local res=Economy.buy(p,m.id)
                         if res==true then note(p,"КУПЛЕНО: "..name.."  •  СТОИТ В ВАШЕМ ПАРКИНГЕ  •  ЕЩЁ РАЗ — ВЫЕХАТЬ СЕЙЧАС")
+                        elseif res=="temporary" then note(p,"СОХРАНЕНИЕ НЕДОСТУПНО  •  ПОКУПКА ОТМЕНЕНА")
                         elseif res=="cash" then note(p,name.." СТОИТ "..money(m.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ") else note(p,"ПОКУПКА НЕ УДАЛАСЬ") end
                     end)
                 end
@@ -1081,7 +1475,7 @@ function Estate.client(c)
     local Http=game:GetService("HttpService")
     local E={}
     local function read(name) local ok,t=pcall(function() return Http:JSONDecode(player:GetAttribute(name) or "{}") end) return ok and type(t)=="table" and t or {} end
-    function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return t and t[1] or m and m.color or 1,t and t[2] or 1 end
+    function E.look(id) local t=read("Paints")[id] local _,m for _,q in ipairs(Motors) do if q.id==id then m=q break end end return m and m.fixedLivery and m.color or t and t[1] or m and m.color or 1,t and t[2] or 1 end
     local gates={}
     for _,f in ipairs(R.flats) do local gate=Estate.gate(f) local p,yaw=Estate.curb(R,gate) gates[#gates+1]={f=f,p=p,yaw=yaw} end
     E.gates=gates
@@ -1094,6 +1488,116 @@ function Estate.client(c)
     veilText.Font=Enum.Font.GothamBold veilText.TextSize=20 veilText.TextColor3=Color3.fromRGB(225,232,240) veilText.TextTransparency=1 veilText.Text="" veilText.Parent=veil
     local veilTo,veilNow=0,0
     function E.veil(on,text) veilTo=on and 1 or 0 if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end
+    -- Lightweight, non-blocking consent card. It never opens a full-screen menu or changes camera/input.
+    local invite,permit,visitRoute,previousRoute,previousManual
+    E.guestState={pending=0,active=0,notice=""}
+    E.showcaseState={rows={}}
+    local showSeq,showNext,showTimes,showKey=0,0,{},""
+    function E.showcaseClear()
+        E.showcaseTarget=nil E.showcaseState={rows={}} showKey="" showNext=0 showSeq+=1
+    end
+    function E.showcaseAsk(op,uid,automatic)
+        local now=os.clock()
+        if automatic and now<showNext then return end
+        if now<(showTimes[op] or 0) then
+            if automatic then showNext=showTimes[op] end
+            return
+        end
+        showTimes[op]=now+((op=="list" or op=="inspect") and .65 or .4)
+        if op=="inspect" then E.showcaseTarget=uid else E.showcaseTarget=nil end
+        showSeq+=1 showNext=now+3
+        net:FireServer("showcase",op,uid,showSeq)
+    end
+    function E.showcaseRefresh()
+        local target=E.showcaseTarget
+        E.showcaseAsk(target and "inspect" or "list",target,true)
+    end
+    function E.showcaseBack()
+        E.showcaseTarget=nil E.showcaseState.detail=nil showKey="" showNext=0 showSeq+=1
+        if G.career and G.career.showcaseRefresh then G.career.showcaseRefresh() end
+        E.showcaseRefresh()
+    end
+    local function showcaseEvent(a)
+        if type(a)~="table" or a.seq~=showSeq or type(a.state)~="table" then return end
+        local st=a.state
+        if E.showcaseTarget and not st.detail then E.showcaseTarget=nil end
+        local key=Http:JSONEncode(st)
+        E.showcaseState=st
+        if key~=showKey then showKey=key if G.career and G.career.showcaseRefresh then G.career.showcaseRefresh() end end
+    end
+    local cardGui=Instance.new("ScreenGui") cardGui.Name="NYDGuestInvitation" cardGui.ResetOnSpawn=false cardGui.IgnoreGuiInset=false cardGui.DisplayOrder=122 cardGui.Enabled=false cardGui.Parent=player:WaitForChild("PlayerGui")
+    local card=Instance.new("Frame") card.Name="GuestConsent" card.AnchorPoint=Vector2.new(.5,0) card.Position=UDim2.fromScale(.5,.025) card.Size=UDim2.new(.92,0,0,146) card.BackgroundColor3=hex(0x151C25) card.BorderSizePixel=0 card.Active=true card.Parent=cardGui
+    local maxSize=Instance.new("UISizeConstraint") maxSize.MaxSize=Vector2.new(440,146) maxSize.Parent=card
+    local round=Instance.new("UICorner") round.CornerRadius=UDim.new(0,12) round.Parent=card
+    local function label(name,y,h,size,color)
+        local l=Instance.new("TextLabel") l.Name=name l.BackgroundTransparency=1 l.Position=UDim2.new(.035,0,0,y) l.Size=UDim2.new(.93,0,0,h) l.Font=Enum.Font.GothamMedium l.TextSize=size l.TextColor3=hex(color) l.TextWrapped=true l.Parent=card return l
+    end
+    local title=label("GuestTitle",6,27,16,0xF5E9CE) local body=label("GuestBody",36,57,12,0xD5DCE5)
+    local function action(name,text,x,color,fg)
+        local b=Instance.new("TextButton") b.Name=name b.Text=text b.Font=Enum.Font.GothamBold b.TextSize=14 b.TextColor3=hex(fg) b.BackgroundColor3=hex(color) b.BorderSizePixel=0 b.Position=UDim2.new(x,0,0,97) b.Size=UDim2.new(.45,0,0,44) b.Parent=card
+        local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,8) r.Parent=b return b
+    end
+    local accept=action("GuestAccept","ПРИНЯТЬ",.035,0xD6B05E,0x10141A)
+    local decline=action("GuestDecline","ОТКЛОНИТЬ",.515,0x293547,0xF5F7FA)
+    local inviteTapAt=0
+    local function hideInvitation() invite=nil inviteTapAt=0 cardGui.Enabled=false end
+    local function replyInvite(op)
+        local now=os.clock()
+        if invite and now>=inviteTapAt then
+            inviteTapAt=now+.35
+            -- Keep the card until the server confirms the permit/decline/expiry. A delayed or
+            -- throttled reply must not silently remove the player's only consent control.
+            net:FireServer(op,invite.token)
+        end
+    end
+    function E.guestAcceptTap() replyInvite("guestAccept") end
+    function E.guestDeclineTap() replyInvite("guestDecline") end
+    accept.Activated:Connect(E.guestAcceptTap) decline.Activated:Connect(E.guestDeclineTap)
+    local function guestFlat(id) for _,f in ipairs(R.flats) do if f.id==id and not f.house then return f end end end
+    function E.guestCanInvite()
+        local id=player:GetAttribute("Home")
+        return guestFlat(id)~=nil and owned(id) and player:GetAttribute("OnFoot")==true and player:GetAttribute("InApartment")==id
+            and not player:GetAttribute("InParking") and not player:GetAttribute("Studio") and not player:GetAttribute("GuestVisit") and (player:GetAttribute("Wanted") or 0)==0
+    end
+    function E.guestInvite(uid) if E.guestCanInvite() then net:FireServer("guestInvite",uid) end end
+    function E.guestEndHost() net:FireServer("guestEndHost") end
+    function E.guestLeave() net:FireServer("guestLeave") end
+    function E.guestPermit() return permit end
+    function E.guestNodes() return {gui=cardGui,card=card,accept=accept,decline=decline,title=title,body=body} end
+    local function releaseRoute()
+        local L=G.life
+        if L and visitRoute then
+            if L.nav==visitRoute then L.go(previousRoute,previousManual)
+            elseif L.jobPrevious==visitRoute then L.jobPrevious,L.jobManual=previousRoute,previousManual end
+        end
+        visitRoute,previousRoute,previousManual=nil,nil,nil
+    end
+    local function guestNotice(text)
+        E.guestState.notice=text or "" ui:message(E.guestState.notice,3,c.now())
+    end
+    local function guestEvent(op,a)
+        if op=="guestInvitation" and type(a)=="table" and a.expires>workspace:GetServerTimeNow() then
+            invite=a inviteTapAt=0 title.Text="ПРИГЛАШЕНИЕ В ГОСТИ"
+            body.Text=(a.name or "Игрок").."  •  "..(a.title or "Квартира").."\nПринять = маршрут к двери. Если хозяин уйдёт, визит закончится у входа."
+            cardGui.Enabled=true
+        elseif op=="guestPermit" and type(a)=="table" then
+            hideInvitation() permit=a releaseRoute()
+            local f=guestFlat(a.home) local L=G.life
+            if f and L and not (L.job and L.job.phase=="ride") then
+                previousRoute,previousManual=L.nav,L.manual
+                visitRoute={kind="guest",icon="🏠",name="В ГОСТИ: "..f.title,p=f.door.Position}
+                L.go(visitRoute,true)
+            end
+            guestNotice("ПРИГЛАШЕНИЕ ПРИНЯТО  •  ВОЙДИТЕ ЧЕРЕЗ ДВЕРЬ")
+        elseif op=="guestActive" then hideInvitation() permit=nil releaseRoute() guestNotice("ВЫ В ГОСТЯХ  •  ВЫХОД ЧЕРЕЗ ДВЕРЬ")
+        elseif op=="guestEnded" and type(a)=="table" then
+            if invite and invite.token==a.token then hideInvitation() end
+            if permit and permit.token==a.token then permit=nil releaseRoute() end
+            guestNotice(a.reason or "ВИЗИТ ЗАВЕРШЁН")
+        elseif op=="guestHostState" and type(a)=="table" then E.guestState.pending=a.pending or 0 E.guestState.active=a.active or 0
+        elseif op=="guestNotice" and type(a)=="string" then guestNotice(a) else return end
+        if G.career and G.career.guestRefresh then G.career.guestRefresh() end
+    end
     -- ---------- "you may drive in here"
     function E.offer(x,z)
         if player:GetAttribute("OnFoot") or G.limbo then return end
@@ -1108,6 +1612,9 @@ function Estate.client(c)
     -- the button in the car: first the way home, a second press takes you there at once
     local pressed=0
     function E.home()
+        if G.life and G.life.job and G.life.job.phase=="ride" then
+            pressed=0 ui:message("СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ЗАКАЗ",3,c.now()) return
+        end
         if (player:GetAttribute("Wanted") or 0)>0 then ui:message("СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ",2.4,c.now()) return end
         if G.life and (G.life.race or G.life.hot) then ui:message(G.life.race and "СНАЧАЛА ЗАКОНЧИТЕ ГОНКУ" or "УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ",2.4,c.now()) return end
         local g=E.homeGate()
@@ -1120,20 +1627,80 @@ function Estate.client(c)
     local shown={} -- key → {m,cf,spin,a,holder}
     local function drop(key) local s=shown[key] if s then if s.m then s.m:Destroy() end if s.holder then s.holder:Destroy() end shown[key]=nil end end
     E.shown=shown
-    local function show(key,i,cf,spin,paint,mods)
-        local s=shown[key]
-        if s and s.i==i and s.paint==paint and s.worn==player:GetAttribute("Mods") then return s end
-        drop(key)
-        if not G.trafficModel3 then return end
-        local m=G.trafficModel3(Motors[i].asset.."_v3",palette[paint] or 0xDDDDDD,false,mods)
-        if not m then return end
-        s={m=m,i=i,cf=cf,spin=spin,a=0,paint=paint} shown[key]=s
-        m:PivotTo(cf) m.Parent=workspace
-        return s
+    -- R64: one unparented showroom/parking build at a time. Never use the traffic pool's
+    -- global slice clock: both background workers may be active concurrently.
+    local pending,desired,budget=nil,{},0
+    local retry={}
+    local stats={started=0,completed=0,canceled=0,promoted=0,slices=0,failed=0,maxPromotions=0}
+    E.previewStats=stats
+    local function wornKey(mods)
+        local keys={} for k,v in pairs(mods or {}) do keys[#keys+1]=k..":"..tostring(v) end
+        table.sort(keys) return table.concat(keys,",")
+    end
+    local function same(a,b)
+        return a~=nil and b~=nil and a.i==b.i and a.cf==b.cf and a.mine==b.mine and a.paint==b.paint and a.worn==b.worn
+    end
+    local function configMatches(r)
+        return r.quality==G.quality and r.soft==G.softBody and r.variants==G.carVariants and r.carbon==G.carbonVariants
+    end
+    local function wantAppearance(w)
+        local motor=Motors[w.i]
+        local mods=w.mine and G.works and G.works.mine(motor.id) or nil
+        local paint=w.mine and (E.look(motor.id)) or motor.color or 1
+        return {i=w.i,cf=w.cf,spin=w.spin,mine=w.mine,paint=paint,mods=mods,worn=wornKey(mods)}
+    end
+    local function cancelPending()
+        local r=pending if not r then return end
+        if not r.canceled then r.canceled=true stats.canceled+=1 end
+        if r.ready then
+            if r.model then r.model:Destroy() end
+            pending=nil
+        end
+    end
+    local function updateDesired(want)
+        local target={}
+        for key,w in pairs(want) do if Motors.sourceReady(Motors[w.i]) then target[key]=wantAppearance(w) end end
+        for key,r in pairs(retry) do if not same(r,target[key]) then retry[key]=nil end end
+        for key,s in pairs(shown) do
+            local w=target[key]
+            if not w or s.i~=w.i or s.cf~=w.cf or s.mine~=w.mine then drop(key)
+            else s.spin=w.spin end -- keep the same visible car/holder while a new paint or tune is prepared
+        end
+        desired=target
+        if pending and (not same(pending,desired[pending.key]) or not configMatches(pending)) then cancelPending() end
+    end
+    local function startBuild(key,w)
+        if pending or budget<=0 or not G.trafficModel3 or not Motors.sourceReady(Motors[w.i]) then return end
+        local r={key=key,i=w.i,cf=w.cf,mine=w.mine,paint=w.paint,worn=w.worn,mods=w.mods,
+            quality=G.quality,soft=G.softBody,variants=G.carVariants,carbon=G.carbonVariants}
+        pending=r budget-=1 stats.started+=1
+        -- Deferred, rather than spawn, so even the first mesh cannot block this E.tick.
+        task.defer(function()
+            if r.canceled or pending~=r then if pending==r then pending=nil end return end
+            local t=os.clock()
+            local function slice()
+                if pending==r and not configMatches(r) then cancelPending() end
+                if r.canceled or pending~=r then return false end
+                if os.clock()-t>.002 then stats.slices+=1 task.wait() t=os.clock() end
+                if pending==r and not configMatches(r) then cancelPending() end
+                return not r.canceled and pending==r
+            end
+            local ok,m=pcall(G.trafficModel3,Motors[r.i].asset.."_v3",palette[r.paint] or 0xDDDDDD,false,r.mods,slice)
+            if r.canceled or pending~=r then
+                if ok and m then m:Destroy() end
+                if pending==r then pending=nil end
+                return
+            end
+            if ok and m then r.model=m stats.completed+=1 else
+                stats.failed+=1
+                if not ok and not stats.warned then stats.warned=true warn("[NYD] Estate preview builder:",m) end
+            end
+            r.ready=true
+        end)
     end
     function E.garage() -- own cars, the dearest first
         local list={}
-        for i,m in ipairs(Motors) do if not m.hidden and not m.street and (m.owned or (m.price or 0)==0) then list[#list+1]=i end end
+        for i,m in ipairs(Motors) do if not m.hidden and not m.street and Motors.sourceReady(m) and (m.owned or (m.price or 0)==0) then list[#list+1]=i end end
         table.sort(list,function(a,b) return (Motors[a].price or 0)>(Motors[b].price or 0) end)
         return list
     end
@@ -1153,6 +1720,22 @@ function Estate.client(c)
         local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextSize=17 t.TextColor3=Color3.new(1,1,1) t.TextStrokeTransparency=.5 t.Text=name.."\n"..m.top.." км/ч" t.Parent=bb
         s.holder=h
     end
+    local function promote(r,w)
+        if not r.model or not same(r,w) or not Motors.sourceReady(Motors[r.i]) or not configMatches(r) then
+            if r.model then r.model:Destroy() end
+            if same(r,w) and configMatches(r) then r.retryAt=os.clock()+2 retry[r.key]=r end -- one failed/unavailable legacy kit cannot starve the rest
+            return false
+        end
+        local key=r.key retry[key]=nil
+        local m=r.model
+        m:PivotTo(w.cf)
+        drop(key)
+        local s={m=m,i=w.i,cf=w.cf,spin=w.spin,a=0,paint=w.paint,worn=w.worn,mine=w.mine}
+        shown[key]=s m.Parent=workspace
+        if key:sub(1,3)=="bay" or key:sub(1,5)=="villa" then prompts(s,w.cf,w.i) end
+        stats.promoted+=1
+        return true
+    end
     local villa={slide=0} -- the beach house: its gate, its garage
     local big={} -- models that are taken out of the picture while nobody can see them
     local halls={}
@@ -1167,7 +1750,7 @@ function Estate.client(c)
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
                         local car=p:GetAttribute("Car")
-                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars} end
+                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
                         -- the hall stands in the car's world too: walls, stands, planters
                         if R.space and (p.CanCollide or p:GetAttribute("CarOnly")) then
                             if p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then
@@ -1176,6 +1759,8 @@ function Estate.client(c)
                         end
                     end
                 end
+                -- The reused outdoor auction podium must remain within the existing low-quality car count.
+                table.sort(hall.cars,function(a,b) if a.auction~=b.auction then return a.auction end return a.order<b.order end)
                 halls[#halls+1]=hall
                 big[#big+1]={m=model,kind="hall",id=d.id,at=hall.at,on=true}
             end
@@ -1202,7 +1787,7 @@ function Estate.client(c)
             end
         elseif room and street.on then
             for _,f in ipairs(R.flats) do
-                local spots=f.id==room and Estate.CAR_SPOTS[f.id]
+                local spots=not player:GetAttribute("GuestVisit") and f.id==room and Estate.CAR_SPOTS[f.id]
                 if spots and not f.house then
                     local list=E.garage()
                     for k,s in ipairs(spots) do local i=list[(k-1)%math.max(1,#list)+1] if i and (k<=#list) then want["sky"..k]={i=i,cf=f.base*C(s.x,.64,s.z)*A(0,.6+k,0),spin=true,mine=true} end end
@@ -1271,31 +1856,38 @@ function Estate.client(c)
         end
     end)
     local nextLook,refresh=0,true
-    for _,name in ipairs({"InParking","InApartment","Owned","Paints"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
+    for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
     function E.tick(dt)
         if veilNow~=veilTo then
             veilNow=veilTo>veilNow and 1 or math.max(0,veilNow-dt*2.6)
             veil.BackgroundTransparency=1-veilNow veilText.TextTransparency=1-veilNow
         end
         local now=os.clock()
+        local refreshed=false
         if refresh or now>nextLook then
-            refresh=false nextLook=now+.5
+            refresh=false nextLook=now+.5 budget=2 refreshed=true
+            local serverTime=workspace:GetServerTimeNow()
+            if invite and serverTime>=invite.expires then hideInvitation() end
+            if permit and serverTime>=permit.expires then permit=nil releaseRoute() end
             gateState()
             if G.placeCash then G.placeCash() end
             sight()
-            local want=wanted()
-            for key,s in pairs(shown) do if not want[key] then drop(key) end end
-            local made=0
-            for key,w in pairs(want) do
-                if shown[key] then shown[key].spin=w.spin end
-                if not shown[key] or shown[key].i~=w.i or w.mine and shown[key].paint~=(E.look(Motors[w.i].id)) or w.mine and shown[key].worn~=player:GetAttribute("Mods") then
-                    if made<2 then
-                        made+=1
-                        local paint=w.mine and (E.look(Motors[w.i].id)) or Motors[w.i].color or 1
-                        local s=show(key,w.i,w.cf,w.spin,paint,w.mine and G.works and G.works.mine(Motors[w.i].id))
-                        if s then s.worn=player:GetAttribute("Mods") end
-                        if s and (string.sub(key,1,3)=="bay" or string.sub(key,1,5)=="villa") then prompts(s,w.cf,w.i) end
-                    else refresh=true end
+            updateDesired(wanted())
+        end
+        -- Re-evaluate the *actual current* scene right before promotion, including a teleport
+        -- between refreshes. Do not parent an outdated or half-built car under any circumstance.
+        if pending and pending.ready then
+            if not refreshed then updateDesired(wanted()) end
+            if pending and pending.ready then
+                local r=pending pending=nil
+                if promote(r,desired[r.key]) then stats.maxPromotions=math.max(stats.maxPromotions,1) end
+            end
+        end
+        if not pending and budget>0 then
+            for key,w in pairs(desired) do
+                local hold=retry[key]
+                if not same(shown[key],w) and Motors.sourceReady(Motors[w.i]) and (not hold or now>=hold.retryAt) then
+                    retry[key]=nil startBuild(key,w) break
                 end
             end
         end
@@ -1314,7 +1906,7 @@ function Estate.client(c)
             if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
         end
     end
-    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) end end)
+    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) else guestEvent(op,a) end end)
     local lastRoom=player:GetAttribute("InApartment")
     player:GetAttributeChangedSignal("InApartment"):Connect(function()
         local room=player:GetAttribute("InApartment")

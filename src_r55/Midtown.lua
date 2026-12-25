@@ -6,6 +6,18 @@ local pi,sin,cos,abs=math.pi,math.sin,math.cos,math.abs
 local M=Enum.Material
 local stone,steel,glow,grass=M.Concrete,M.Metal,M.Neon,M.Grass
 local charcoal,brass,white,amber=0x202835,0xBB905C,0xF5EFE1,0xFFC17A
+-- R64: restrained avenue finish. Reuse the existing authored RGBA bay atlas; let the
+-- real native glass substrate read through its daytime window pixels, not more emissive layers.
+NY.FACADE_FINISH={glassMin=.14,glassVariation=.12,arcadeTransparency=.14,corniceY=16.8,corniceZ=-.35,corniceHeight=3.6,corniceDepth=1.2}
+function NY.facadeTextureTransparency(variation,glass)
+    if glass then return NY.FACADE_FINISH.glassMin+variation*NY.FACADE_FINISH.glassVariation end
+    return .04+variation*.14
+end
+function NY.boutiqueCornice(site,w)
+    local f=NY.FACADE_FINISH
+    return {name="BoutiquePodium_"..site.lot,cf=C(0,f.corniceY,f.corniceZ),size=V(w,f.corniceHeight,f.corniceDepth),
+        color=site.boutique=="relic" and 0x383941 or 0xD4C9B9,mat=M.Marble,reflect=.08}
+end
 -- One import shared by all clients. Use only our named geometry; no scripts,
 -- constraints or other asset descendants are inserted into the running game.
 local kitNames={"Galerie","Bistro","Escape","Crown","Corner","Cistern","Scaffold","Kiosk","Basket","Foundry","Palisade","Prism"}
@@ -424,7 +436,7 @@ function NY.build(G,R,folder,progress)
             end
         end
     end
-    local function windows(p,faces,plain)
+    local function windows(p,faces,plain,avenueGlass)
         local pos=p.CFrame.Position
         local r1,r2,r3,r4=noise(pos.X,pos.Z,1),noise(pos.X,pos.Z,2),noise(pos.X,pos.Z,3),noise(pos.X,pos.Z,4)
         pcall(function()
@@ -442,7 +454,9 @@ function NY.build(G,R,folder,progress)
                 tile.StudsPerTileU=u tile.StudsPerTileV=vv
                 tile.OffsetStudsU=math.floor(r4*u) tile.OffsetStudsV=math.floor(r1*vv*.5)
                 tile.Color3=tint
-                tile.Transparency=.04+r2*.14
+                local glass=avenueGlass==true and p.Material==M.Glass
+                if glass then tile.Name="NYDAvenueGlass" end
+                tile.Transparency=NY.facadeTextureTransparency(r2,glass)
                 tile.Parent=p
             end
         end
@@ -1092,22 +1106,30 @@ function NY.build(G,R,folder,progress)
             if home then core,upper=storeys("lot"..id,t*C(0,0,d/2),w,h,d,color,clad,style==3 and .12 or .02)
             else core=P(folder,t*C(0,(h+start)/2,d/2),w,h-start,d,color,clad,style==3 and .12 or .02) end
             core.Name="Avenue_"..id
-            windows(core,{N.Front,N.Back,N.Left,N.Right},shape~=0 or upper~=nil)
-            if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right}) end
+            windows(core,{N.Front,N.Back,N.Left,N.Right},shape~=0 or upper~=nil,style==3)
+            if upper then windows(upper,{N.Front,N.Back,N.Left,N.Right},nil,style==3) end
             if bank then
                 assert((t.Position-R.bank.frame.Position).Magnitude<.1,"TIDE BANK lot moved")
                 space.add(t*C(0,4,.5),V(w,8,1),stone)
             elseif site then
                 assert((site.frame.Position-t.Position).Magnitude<.1,"Shop parcel moved")
-                Venues.front(G,folder,site,w,d,color)
+                if site.boutique then require(script.Parent.Boutique).front(G,folder,site,w,d,color) else Venues.front(G,folder,site,w,d,color) end
             else
             local arcade=P(folder,t*C(0,8,-.47),w-.3,16,1.12,style==1 and 0x7A6155 or 0x5A6B75,M.Glass,.11)
             local panes=Instance.new("Texture")
-            panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
+            arcade.Name="AvenueArcade_"..id
+            panes.Name="NYDArcadeGlaze" panes.Face=N.Front panes.Texture="rbxassetid://78487523748071"
             panes.StudsPerTileU=w*1.14 panes.StudsPerTileV=128
+            panes.Transparency=NY.FACADE_FINISH.arcadeTransparency
             panes.Parent=arcade
             end
             P(folder,t*C(0,h,d*.5),w+1.54,2,d+1.7,style==3 and 0x363E48 or 0xAE9F8E,steel)
+            -- Custom boutiques already have a complete signed ground-floor fascia in Boutique.front.
+            -- Replace the duplicate generic protruding sign with a matching architectural cornice (same one Part).
+            if site and site.boutique then
+                local q=NY.boutiqueCornice(site,w)
+                P(folder,t*q.cf,q.size.X,q.size.Y,q.size.Z,q.color,q.mat,q.reflect).Name=q.name
+            else
             -- Cap the podium; a genuine overhang and a sill still read on mobile.
             local fasciaColors={0x442A26,0x283532,0x172636,0x2E2A3A,0x3A2F22,0x1E3A34,0x4A1F24,0x222428}
             local fascia=P(folder,t*C(0,16.9,-1.7),w,4.7,4,fasciaColors[1+math.floor(noise(x,z,14)*#fasciaColors)],steel)
@@ -1131,6 +1153,7 @@ function NY.build(G,R,folder,progress)
                     end
                 end)
             elseif not bank and not site then sidewalk(t,w,h,id,style,label.Text) end
+            end
             if not accessible[id] and shape==0 and id%3==0 then P(folder,t*C(w*.09,h+6,d*.48),w*.69,13,d*.61,color,steel) end
             if G.glaze then
                 glazed(t*C(0,0,-.08),w-.5,20,h,15,id+11,2200,home and openBand("lot"..id,0))
@@ -2488,8 +2511,59 @@ function NY.build(G,R,folder,progress)
     G.capture=nil
     progress(.94)
     -- R52: blocks are built and removed a little every frame (G.pump, about 2 ms) instead of up to twelve in one frame.
-    local queue,trash={},{}
+    local queue,trash,revisions={},{},{}
+    local revisionQ,revisionLevel,revisionSpray,revisionRange
+    local freshNext=false
+    local function needsRevision(b,q,level,spray)
+        return b.q~=q or b.level~=level or b.spray~=spray
+    end
+    -- Cell centres are fixed after build. Gather exact candidates near either the car
+    -- or its look-ahead, plus all raised cells (including distant/old-quality cells).
+    -- Restore declaration order before the original refresh/unload/queue logic so
+    -- the capped kit refresh and equal-distance queue retain their old ordering.
+    local CELL=256
+    local bins,active,selected,selectedSet={},{},{},{}
+    local maxRange=0
+    for i,b in ipairs(cells) do
+        b.streamOrder=i
+        maxRange=math.max(maxRange,b.range)
+        local ix,iz=math.floor(b.x/CELL),math.floor(b.z/CELL)
+        local col=bins[ix] if not col then col={} bins[ix]=col end
+        local bin=col[iz] if not bin then bin={} col[iz]=bin end
+        bin[#bin+1]=b
+    end
+    local function gather(x0,z0,x1,z1,x,z,ax,az,range,skipX0,skipZ0,skipX1,skipZ1)
+        for ix=x0,x1 do
+            local col=bins[ix]
+            if col then for iz=z0,z1 do
+                if not skipX0 or ix<skipX0 or ix>skipX1 or iz<skipZ0 or iz>skipZ1 then
+                    local bin=col[iz]
+                    if bin then for _,b in ipairs(bin) do
+                        local dist=math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)
+                        if b.m or dist<(b.range*range)^2 then selected[#selected+1]=b selectedSet[b]=true end
+                    end end
+                end
+            end end
+        end
+    end
+    local function nearbyCells(x,z,ax,az,range)
+        table.clear(selected) table.clear(selectedSet)
+        local reach=maxRange*range
+        local x0,z0=math.floor((x-reach)/CELL),math.floor((z-reach)/CELL)
+        local x1,z1=math.floor((x+reach)/CELL),math.floor((z+reach)/CELL)
+        gather(x0,z0,x1,z1,x,z,ax,az,range)
+        if ax~=x or az~=z then
+            gather(math.floor((ax-reach)/CELL),math.floor((az-reach)/CELL),math.floor((ax+reach)/CELL),math.floor((az+reach)/CELL),x,z,ax,az,range,x0,z0,x1,z1)
+        end
+        for b in pairs(active) do if not selectedSet[b] then selected[#selected+1]=b end end
+        table.sort(selected,function(a,b)return a.streamOrder<b.streamOrder end)
+        return selected
+    end
     local function raise(b)
+        -- A normally unloaded distant model may still wait in trash. On a quick return,
+        -- remove exactly that old model before creating any new collision/visible geometry.
+        -- Its queued trash record becomes an inert tombstone, not a second Destroy call.
+        if b.retired then b.retired:Destroy() b.retired=nil end
         local q=G.quality or 3
         local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
         local m=G.group(nil,"Street")
@@ -2501,7 +2575,17 @@ function NY.build(G,R,folder,progress)
         G.solid=false
         b.kit=kit~=nil
         G.capture,G.batch=nil,nil
-        b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m
+        b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m active[b]=true
+    end
+    -- Quality/density/leaf changes can invalidate nearly the entire city at once. Keep the
+    -- existing model AND its collision batch until its one budgeted retirement/rebuild starts.
+    -- Never construct a replacement alongside the old batch: Region's capture inserts immediately.
+    -- Dropped collision entries are no longer in Region; do not retain their
+    -- bucket/object references in every inactive static cell until its next visit.
+    local function drop(b,deferred)
+        space.clear(b.batch) b.batch=nil
+        if deferred then b.retired=b.m trash[#trash+1]={b,b.m} else b.m:Destroy() end
+        b.m=nil active[b]=nil b.revisionAt=nil
     end
     -- R58: a block is built in pieces: one house front took 3 ms on a fast machine and 15 on a phone, in one frame, at full
     -- speed. The builder now stops between two parts when its time in this frame is over (G.breath, called by G.part).
@@ -2519,15 +2603,33 @@ function NY.build(G,R,folder,progress)
     local function finish() while job do work(math.huge) end end
     function G.pump()
         local t=os.clock()
-        local time=#queue>10 and .0026 or .0018
+        local time=#queue+#revisions>10 and .0026 or .0018
+        local revised=false
         while os.clock()-t<time do
             if job then work(t+time) continue end
+            -- At most ONE old model cleared/destroyed per presentation pump, even if it is tiny.
+            -- A quality change between district scans invalidates the old revision plan.
+            -- A running revision can take several frames. If normal nearby/look-ahead work
+            -- appeared meanwhile, start at least one such cell before another revision, including
+            -- retire-only cells. This avoids starving a moving player's freshly entered street.
+            if not revised and (not freshNext or #queue==0) and #revisions>0 and revisionQ==(G.quality or 3) and
+                revisionLevel==math.clamp(revisionQ+(G.density or 3)-3,1,revisionQ<3 and 2 or 4) and
+                revisionSpray==(G.leafMesh~=nil) and revisionRange==(G.range or 3) then
+                local old=table.remove(revisions)
+                if old.m and needsRevision(old,revisionQ,revisionLevel,revisionSpray) then
+                    drop(old,false) revised=true freshNext=true
+                    if not old.revisionRetire then job={co=coroutine.create(function() raise(old) end),solid=false} end
+                    continue
+                end
+            end
             local b=table.remove(queue)
-            if b then if not b.m then job={co=coroutine.create(function() raise(b) end),solid=false} end
+            if b then
+                if not b.m then freshNext=false job={co=coroutine.create(function() raise(b) end),solid=false} end
             else
                 local old=table.remove(trash)
                 if not old then return end
-                old:Destroy()
+                local cell,model=old[1],old[2]
+                if cell.retired==model then cell.retired=nil model:Destroy() end
             end
         end
     end
@@ -2576,34 +2678,67 @@ function NY.build(G,R,folder,progress)
         if G.night then G.night.update(x,z) end
         local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
         local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))
-        local candidates={}
+        local candidates,newRevisions={},{}
+        local spray=G.leafMesh~=nil
+        -- An explicit new location/initial build still gets its full original synchronous setup.
+        -- Complete any interrupted builder first so its result is evaluated in this scan.
+        if initial then finish() end
+        local stamp=os.clock()
+        local moving=(ax-x)^2+(az-z)^2>64
+        local eye=moving and G.eye and G.eye()
+        local view=eye and eye.CFrame
         local refresh=initial and 80 or 3
-        for _,b in ipairs(cells) do
+        -- LOW/MEDIUM benefit from the narrower index; on HIGH/ULTRA the broad
+        -- query/sort costs more than the original linear walk. Keep that path exact.
+        local relevant=q<=2 and nearbyCells(x,z,ax,az,range) or cells
+        for _,b in ipairs(relevant) do
             local dist=math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)
             local radius=b.range*range
-            if b.m and kit and not b.kit and q>=3 and dist<radius^2 and refresh>0 and
-                (b.lots or b.range==870 or b.range==727 or b.range==980 or b.range==550 or b.range==625) then
-                space.clear(b.batch) b.m:Destroy() b.m=nil
-                refresh-=1
-            end
-            if b.m and (b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil)) then space.clear(b.batch) b.m:Destroy() b.m=nil end
-            if dist<radius^2 and not b.m then
-                b.distance=dist candidates[#candidates+1]=b
-            elseif b.m and dist>(radius+160)^2 then
-                space.clear(b.batch)
-                if initial then b.m:Destroy() else trash[#trash+1]=b.m end
-                b.m=nil
+            local stale=b.m and needsRevision(b,q,level,spray)
+            if stale and not initial then
+                -- On a downgrade, shed out-of-range old detail first; never drop all near detail
+                -- merely because its quality changed. Near in-view cells are lower priority while
+                -- moving, but an overdue revision becomes urgent even if the player keeps driving.
+                b.revisionAt=b.revisionAt or stamp
+                b.revisionRetire=dist>=radius^2
+                local close=(x-b.x)^2+(z-b.z)^2<180^2
+                local ahead=view and (b.x-view.Position.X)*view.LookVector.X+(b.z-view.Position.Z)*view.LookVector.Z>0
+                b.revisionPriority=b.revisionRetire and 3 or stamp-b.revisionAt>=2 and 2 or moving and close and ahead and 0 or 1
+                b.revisionDistance=dist
+                newRevisions[#newRevisions+1]=b
+            else
+                b.revisionAt=nil
+                if b.m and kit and not b.kit and q>=3 and dist<radius^2 and refresh>0 and
+                    (b.lots or b.range==870 or b.range==727 or b.range==980 or b.range==550 or b.range==625) then
+                    drop(b,false)
+                    refresh-=1
+                end
+                if stale and b.m then drop(b,false) end
+                if dist<radius^2 and not b.m then
+                    b.distance=dist candidates[#candidates+1]=b
+                elseif b.m and dist>(radius+160)^2 then drop(b,not initial) end
             end
         end
         if initial then
             table.sort(candidates,function(a,b)return a.distance<b.distance end)
-            finish()
             for i=1,math.min(130,#candidates) do if not candidates[i].m then raise(candidates[i]) end end
-            queue={}
+            queue={} revisions={} freshNext=false
         else
             -- nearest last: the pump takes from the end
             table.sort(candidates,function(a,b)return a.distance>b.distance end)
-            queue=candidates
+            -- Retire distant cells first; then oldest urgent/ordinary cells, while keeping
+            -- close visible scenery lowest priority. Equal-rank order is deterministic.
+            table.sort(newRevisions,function(a,b)
+                if a.revisionPriority~=b.revisionPriority then return a.revisionPriority<b.revisionPriority end
+                if a.revisionAt~=b.revisionAt and a.revisionPriority==2 then return a.revisionAt>b.revisionAt end
+                if a.revisionDistance~=b.revisionDistance then
+                    if a.revisionPriority==3 then return a.revisionDistance<b.revisionDistance end
+                    return a.revisionDistance>b.revisionDistance
+                end
+                return a.streamOrder>b.streamOrder
+            end)
+            queue=candidates revisions=newRevisions
+            revisionQ,revisionLevel,revisionSpray,revisionRange=q,level,spray,G.range or 3
         end
         if q>=3 and G.effects then
             for part,cf in pairs(G.sway) do

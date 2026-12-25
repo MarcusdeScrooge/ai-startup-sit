@@ -101,7 +101,15 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
     for _,q in ipairs({-1,1}) do
         for _,z in ipairs({-s.axle,s.axle}) do
             local r=kit and G.kitWheel(kit,s,q,z) or wheel(G,s,q,z<0)
-            table.insert(rig.wheels,{model=r,side=q,z=z})
+            local corner=(z<0 and "F" or "R")..(q>0 and "R" or "L")
+            local hardware=rig.skin.calipers and rig.skin.calipers[corner]
+            local calipers
+            if hardware then
+                local inv=C(q*s.track,s.rad,z):Inverse()
+                calipers={}
+                for _,k in ipairs(hardware) do calipers[#calipers+1]={part=k.part,rec=k,rel=inv*k.cf} end
+            end
+            table.insert(rig.wheels,{model=r,side=q,z=z,calipers=calipers})
             if not kit then
             box(C(q*(s.track-.58),s.rad,z),V(.23,2*s.rad+.16,2*s.rad+.16),dark,poly,cyl)
             box(C(q*(s.track-.386),s.rad,z),V(.23,1.34,1.34),trim,metal,cyl)
@@ -640,7 +648,12 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
                 local toe=r.side*bent*.464+(r.z<0 and -steer or 0)
                 local z=r.z+(r.z<0 and 1 or -1)*bent*.774
                 local shimmy=bent*.094*sin(spin)
-                r.model:PivotTo(cf*C((s.track-bent*.315)*r.side,s.rad+up+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)*A(-spin,0,0))
+                local upright=cf*C((s.track-bent*.315)*r.side,s.rad+up+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)
+                r.model:PivotTo(upright*A(-spin,0,0))
+                -- Same steering, camber and suspension as its wheel, without the rotor's rolling rotation.
+                if r.calipers then for _,k in ipairs(r.calipers) do
+                    if k.part.Parent then k.part.CFrame=upright*k.rel end
+                end end
             end
         end
         return frame
@@ -701,6 +714,10 @@ function Cars.build(G,s,paint,Shell,CoachMesh)
             if not self.gone[i] and v.corners[i]>=.92 then
                 self.gone[i]=true
                 self.amount=self.amount+1
+                -- With no modeled suspension upright behind a torn wheel, do not leave a floating caliper.
+                if w.calipers then for _,k in ipairs(w.calipers) do
+                    if k.part.Parent then k.part.Transparency=1 k.part.CanQuery=false end
+                end end
                 throw(w.model,V(),"wheel",i)
             end
         end
