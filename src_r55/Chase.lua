@@ -1086,6 +1086,20 @@ function Chase.new(c)
             else
                 if now>=k.thinkAt or not k.line then k.thinkAt=now+.115+.01*(i%3) think(k,stars,foot) end
                 drive(k,dt)
+                -- R67: from three stars on the crew shoots from the window: aimed bursts, two cars at a time at most
+                if c.windowFire and stars>=3 and not foot and not searching and not k.leave and not k.dead and d>13 and d<98 and abs(v.y-cv.y)<9 then
+                    if not k.shotAt then k.shotAt=now+1.4+rnd()*1.6 k.rounds=3
+                    elseif now>=k.shotAt then
+                        if (k.rounds or 0)==3 and ((M.volley or 0)>now or not c.sight(k)) then k.shotAt=now+.5
+                        else
+                            if k.rounds==3 then M.volley=now+(stars>=5 and .55 or 1.1) end
+                            k.rounds-=1
+                            c.windowFire(k,v,clamp(.80-.0045*d-.0016*abs(v.speed-cv.speed),.2,.75)>rnd())
+                            M.stats.window=(M.stats.window or 0)+1
+                            if k.rounds<=0 then k.rounds=3 k.shotAt=now+({9,9,3.8,3,2.4})[stars]+rnd()*1.6 else k.shotAt=now+.17 end
+                        end
+                    end
+                else k.shotAt=nil end
                 if not k.lost then bodies(k,v,foot) end
                 if k.stop and abs(cv.speed)<3 and not searching and not k.leave and d<62 and (foot or stopped>1.1) then
                     k.out=now k.parked=true cv.speed=0
@@ -1190,6 +1204,19 @@ function Chase.client(c)
             return true,clamp((workspace:GetServerTimeNow()-from)/max(1,player:GetAttribute("SearchTime") or 20),0,1)
         end,
         say=function(op,...) c.foot:FireServer(op,...) end,
+        windowFire=function(k,v,hits)
+            if not street.windowShot then return end
+            local cop=C(k.v.x,k.v.y,k.v.z)*A(0,-k.v.yaw,0) local car=C(v.x,v.y,v.z)*A(0,-v.yaw,0)
+            local rel=car:PointToObjectSpace(cop.Position) local own=cop:PointToObjectSpace(car.Position)
+            local from=cop*V(own.X<0 and -3.7 or 3.7,3.7,-1.7)
+            local broad=abs(rel.X)*1.7>abs(rel.Z) local side=rel.X<0 and -1 or 1
+            local r=function(a_,b_) return a_+math.random()*(b_-a_) end
+            local at=broad and V(side*3.7,r(.9,3.6),r(-6,6)) or V(r(-2.8,2.8),r(1,3.7),rel.Z<0 and -7.9 or 7.9)
+            if not hits then at+=V(r(-4,4),r(2.2,4),r(-4,4)) end
+            local to=car*at local d_=(to-from).Unit
+            street.windowShot(from,hits and to or to+d_*60)
+            if hits then c.foot:FireServer("windowshot",V(at.X/3.75,(at.Y-2.3)/2.3,at.Z/8),car:VectorToObjectSpace(d_)) end
+        end,
         note=function(text) c.ui:message(text,3,M and M.time or 0) end,
         burst=function() c.ui:message("ШИНА ПРОБИТА",2.6,M.time) if c.pop then c.pop() end end,
         store=function(k) k.model.Parent=nil end,

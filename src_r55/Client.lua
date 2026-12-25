@@ -443,6 +443,7 @@ do
         panel("HD","Капот",front*.85,"открыт")
         local b=v.ballistic
         if b and b.motor>0 then add("Двигатель","потеря тяги",b.motor>=3 and 3 or 2,"HD") end
+        if rig and rig.tank then add("Бензобак",(player:GetAttribute("CarHealth") or 100)<26 and "горит" or "течёт бензин",3,"TK") end
         if b and b.hits>0 then add("Кузов","попаданий: "..b.hits,1) end
         local g=d.glass
         if (g[1] or 0)>0 then add("Лобовое стекло",g[1]>=2 and "разбито" or "треснуло",g[1]>=2 and 3 or 2,"WS") end
@@ -1154,7 +1155,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R66 RC2" versionTag.Parent=hud
+versionTag.Text="NYD R67" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1748,6 +1749,17 @@ function G.autoQualityDriving()
         and ui:cameraAvailable() and not (G.career and G.career.isOpen())
         and not (G.radio and G.radio.isOpen()) and not (G.life and (G.life.isOpen() or G.life.sheet)) and not (G.estate and G.estate.panel)
 end
+-- R67: one broken part must never stop the whole game: it is skipped for the frame and named in the log once.
+do
+    local told={}
+    local function why(e) return debug.traceback(tostring(e),2) end
+    function G.safe(name,f,...)
+        local r=table.pack(xpcall(f,why,...))
+        if r[1] then return table.unpack(r,2,r.n) end
+        local k=name..tostring(r[2]):sub(1,90)
+        if not told[k] then told[k]=true warn("[NYD] "..name.." failed:",tostring(r[2]):sub(1,600)) end
+    end
+end
 local function render(delta)
     if not ready then return end
     if G.inspectPanels and (not garage or not G.studio or player:GetAttribute("OnFoot")) then G.closeInspection() end
@@ -1758,10 +1770,11 @@ local function render(delta)
     -- Update parked/on-foot/photo effects too, without waiting for another damage serial.
     if rig and rig.skin and rig.skin.steam and (rig.skin.steamFx or (v.radiator or 0)>=.3 or v.ballistic and v.ballistic.motor>=2) then rig.skin:steam(v) end
     if rig and rig.plume then effects:smoke(rig,v) end
-    if G.estate then G.estate.tick(math.min(delta,.1)) end
-    if G.radio then G.radio.tick(math.min(delta,.1)) end
-    if G.prompts then G.prompts.tick(math.min(delta,.1)) end
-    if G.career then G.career.tick(math.min(delta,.1),v) end
+    if rig and v and not garage and not street.on then G.tank(rig,v,player:GetAttribute("CarHealth") or 100,math.min(delta,.1)) end
+    if G.estate then G.safe("estate",G.estate.tick,math.min(delta,.1)) end
+    if G.radio then G.safe("radio",G.radio.tick,math.min(delta,.1)) end
+    if G.prompts then G.safe("prompts",G.prompts.tick,math.min(delta,.1)) end
+    if G.career then G.safe("career",G.career.tick,math.min(delta,.1),v) end
     if G.limbo and not street.on and not garage then G.autoQualityStep(G.autoBudget,G.quality,false,delta) now=now+math.min(.102,delta) return end
     if G.photo then
         if G.photo.active then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) return end
@@ -1771,7 +1784,7 @@ local function render(delta)
         if G.rise.playing then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
         G.rise.tick()
     end
-    if G.life then G.life.tick(math.min(delta,.1)) end
+    if G.life then G.safe("life",G.life.tick,math.min(delta,.1)) end
     if G.moments and not garage then
         local x,z,yaw=v.x,v.z,v.yaw
         if street.on then local _,hrp=character() if hrp then x,z=hrp.Position.X,hrp.Position.Z local l=hrp.CFrame.LookVector yaw=math.atan2(l.X,-l.Z) end end
@@ -1784,8 +1797,8 @@ local function render(delta)
         local _,hrp=character()
         if hrp then walker=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end
     end
-    if not (garage and G.studio) then crowds(walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
-    streetTick(math.min(delta,.06))
+    if not (garage and G.studio) then G.safe("crowds",crowds,walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
+    G.safe("street",streetTick,math.min(delta,.06))
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
         G.autoQualityStep(G.autoBudget,G.quality,false,delta)
@@ -1796,7 +1809,7 @@ local function render(delta)
         local walker=v
         if hrp then walker=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end
         flow.footMode=true flow.realCar=v
-        flow:update(walker,math.min(delta,.06),false,D,index,palette[paint])
+        G.safe("traffic",flow.update,flow,walker,math.min(delta,.06),false,D,index,palette[paint])
         flow.footMode=false flow.realCar=nil
         if G.pump then G.pump() end
         if G.shine and rig and rig.skin then G.shine.tick(math.min(delta,.06),rig.bodyCF,rig.skin.meta and rig.skin.meta.dims,flow.cars,true) end
@@ -1872,12 +1885,12 @@ local function render(delta)
     if G.pump then G.pump() end
     if garage and not G.studio and now>=nextDetail then show(v.x,v.z) nextDetail=now+.16 end
     local near,contact=0,false
-    if not (garage and G.studio) then near,contact=flow:update(v,dt,garage,D,index,palette[paint]) end
+    if not (garage and G.studio) then near,contact=G.safe("traffic",flow.update,flow,v,dt,garage,D,index,palette[paint]) near=near or 0 end
     if not garage then
         if v.serial>0 and rig.serial~=v.serial then
             mix:hit(v.hit.force)
             rig:pose(C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0),v.pitch,v.roll,v.steer,v.spin,v.bob)
-            effects:strike(rig,v,D)
+            G.safe("strike",effects.strike,effects,rig,v,D) rig.serial=v.serial
             if v.crashComplete then
                 cameraMode=4 orbit=v.hit.view or -.81 elevation=6.9 zoom=25 setMode()
                 ui:message("УДАР   "..math.floor(v.hit.nominal or v.hit.power).." КМ/Ч   •   ОСМОТР",2.4,now)

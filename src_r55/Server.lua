@@ -1227,6 +1227,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         dollars=math.min(dollars,900-w.sum,math.floor((odo-w.odo)/5)-w.sum) w.odo2=odo
         if dollars>0 then w.sum+=dollars Economy.add(p,dollars,"driving") end
     elseif op=="deploy" and typeof(arg)=="Vector3" then Cops.deploy(p,arg,car0)
+    elseif op=="windowshot" then if require(script.Parent:WaitForChild("Cops")).window(p,arg,car0,stars(p),store)==0 then bust(p,"wasted") end
     elseif op=="runover" and typeof(arg)=="Instance" then Cops.runover(p,arg)
 
     end

@@ -1030,7 +1030,7 @@ function Phone.client(c)
         guide()
         if L and L.busy then map,chip=L.busy() end
         local arms=G.arms and G.arms.goal and G.arms.goal.frame.Visible
-        aim.Visible=step~=nil and not busy and not map and not chip and not arms and not (L and L.race) and not (navSpot and L and L.nav==navSpot)
+        aim.Visible=step~=nil and (player:GetAttribute("Wanted") or 0)==0 and not busy and not map and not chip and not arms and not (L and L.race) and not (navSpot and L and L.nav==navSpot)
         if aim.Visible then
             local msg=goalText(step)..(st.run and (step.need or 1)>1 and "   "..(st.run.n or 0).." / "..step.need or "")
             aimText.Text=msg aimText.TextSize=tall and 12 or math.clamp(math.floor((aim.Size.X.Offset-24)/math.max(1,utf8.len(msg) or 1)/.6),10,math.floor(13*U))

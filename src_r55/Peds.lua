@@ -222,6 +222,7 @@ end
 end
 if not body then m:Destroy()return end
 links[#links+1]={part=p,body=body,weld=weld:IsA("Weld")and weld or nil,reverse=reverse,offset=body.CFrame:ToObjectSpace(p.CFrame)}
+weld.Enabled=false -- R67: hair and hats are placed like every other part; a live weld could leave them hanging in the air
 end end
 local animator=h:FindFirstChildOfClass("Animator")if animator then animator:Destroy()end
 h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.BreakJointsOnDeath=false h.RequiresNeck=false
@@ -377,7 +378,7 @@ table.sort(complete,function(a,b)return a.Name<b.Name end)
 return#complete>0 and complete or all,all
 end
 function P:attach(a,obj,flow)
-if not obj or a.kind==9 then return false end
+if not obj or a.kind==9 or a.spilled then return false end
 if a.driverActor and live[a]then return true end
 a.driverVisualObj=obj a.driverVisualFlow=flow
 local options,all=sources()if#options==0 then return false end
@@ -412,14 +413,82 @@ return flow:driverUnavailable(a,rec.model)==true
 end}
 return true
 end
+-- R67: only the drivers one can see have a body: the nearest cars, one new body a frame.
+local NEAR,MOST={62,85,115,140},{4,6,9,12}
+local falls,made={},0
+local function hide(rec)
+local s=rec.spill rec.spill=nil
+rec.model.Parent=nil neutral(rec)
+local bin=pool[rec.source]or{}pool[rec.source]=bin bin[#bin+1]=rec
+return s
+end
+-- The driver was hit: he slumps, the car rolls out, the door opens and he falls out onto the road.
+function P:spill(a)
+local rec=live[a]
+if not rec then return false end
+live[a]=nil a.driverActor=nil a.spilled=true
+actors[rec.model]=nil rec.model:SetAttribute("Pedestrian",nil)
+local dims=a.obj and a.obj:GetAttribute("NYDDriverDims")or V(7,4.7,16)
+rec.spill={t=0,a=a,obj=a.obj,car=a.driverFrame or a.obj:GetPivot(),half=dims.X*.5,seat=rec.at,from=rec.slump}
+falls[#falls+1]=rec
+if #falls>7 then hide(table.remove(falls,1))end
+return true
+end
+local LIE={Root=A(0,0,0),Waist=A(-.12,.18,.1),Neck=A(.1,.55,.2),LeftShoulder=A(-.1,0,-1.05),RightShoulder=A(.1,0,1.25),LeftElbow=A(.35,0,0),RightElbow=A(.3,0,0),
+LeftWrist=A(0,0,0),RightWrist=A(0,0,0),LeftHip=A(.5,0,-.12),RightHip=A(.12,0,.16),LeftKnee=A(-.85,0,0),RightKnee=A(-.3,0,0),LeftAnkle=A(-.4,0,0),RightAnkle=A(-.5,0,0)}
+function P:tick(dt,v)
+made=0
+for i=#falls,1,-1 do
+local rec=falls[i]local s=rec.spill
+s.t+=dt
+local a=s.a local same=a.obj==s.obj and a.obj~=nil and a.obj.Parent~=nil
+if s.out then
+if s.u<1 then
+s.u=math.min(1,s.u+dt/.72)
+local u=s.u local e=u*u*(3-2*u)
+for name,j in pairs(rec.joints)do applyJoint(j,s.turn[name]:Lerp(LIE[name],e))end
+poseFrames(rec)
+local x0,y0=s.seat.X,s.seat.Y
+local side=x0>0 and 1 or -1
+local x=x0+(side*(s.half+2.3)-x0)*(1-(1-u)^1.7)
+local y=y0+(.74*rec.scale-y0)*u^2.2
+local turn=A(0,0,-side*math.pi*.5*e)*A(0,side*1.42*e,0)
+driverFrame(rec,s.car*C(x,y,s.seat.Z+.5*u)*turn,true)
+if same and G.trafficDoor then G.trafficDoor(s.obj,side<0 and"L"or"R",math.min(1.05,u*2.6))end
+elseif s.t>26 or (s.car.X-v.x)^2+(s.car.Z-v.z)^2>330^2 then table.remove(falls,i)hide(rec)
+end
+else
+if same and a.driverFrame then s.car=a.driverFrame end
+local k=math.min(1,s.t/.35)
+rec.slump=math.max(rec.slump,k)
+poseJoint(rec,"Waist",A(-.06-.38*rec.slump,0,.16*k))
+poseJoint(rec,"Neck",A(.05-.38*rec.slump,0,-.12*rec.slump))
+arms(rec,0,rec.slump)poseFrames(rec)
+driverFrame(rec,s.car*s.seat,true)
+if not same then table.remove(falls,i)hide(rec)
+elseif s.t>.45 and(a.velocity<2.5 or s.t>2.2)then
+s.out=true s.u=0 s.turn={}
+for name,j in pairs(rec.joints)do s.turn[name]=j.turn end
+end
+end
+end
+end
+function P:bodies()return falls end
 function P:pose(a,at,dt,quality,move,dist)
 if not at then return end
 local rec=live[a]
-if not rec then
-a.driverVisualRetry=(a.driverVisualRetry or 0)+(dt or 0)
-if a.driverVisualRetry>=.35 and a.driverVisualObj then
-a.driverVisualRetry=0 self:attach(a,a.driverVisualObj,a.driverVisualFlow)rec=live[a]
+local q=math.clamp(quality or 2,1,4)local reach=NEAR[q]
+if rec and type(dist)=="number"and dist>(reach+22)^2 then
+local obj,flow=a.driverVisualObj,a.driverVisualFlow
+self:release(a)a.driverVisualObj=obj a.driverVisualFlow=flow
+return
 end
+if not rec then
+if a.spilled or made>0 or not a.driverVisualObj or type(dist)~="number"or dist>reach^2 then return end
+local n=0 for _ in pairs(live)do n+=1 end
+if n>=MOST[q]then return end
+made+=1
+self:attach(a,a.driverVisualObj,a.driverVisualFlow)rec=live[a]
 if not rec then return end
 end
 local down=a.driverState=="incapacitated"and 1 or 0
@@ -449,6 +518,7 @@ rec.model.Parent=nil neutral(rec)
 local bin=pool[rec.source]or{}pool[rec.source]=bin bin[#bin+1]=rec
 end
 function P:clear()
+for i=#falls,1,-1 do hide(table.remove(falls,i))end
 for a in pairs(live)do self:release(a)end
 for _,bin in pairs(pool)do for _,rec in ipairs(bin)do rec.model:Destroy()end end
 table.clear(pool)total=0

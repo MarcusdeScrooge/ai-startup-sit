@@ -198,6 +198,7 @@ a.driverState="incapacitated"a.driverSince=self.time
 endCab(a)
 a.goal=0 a.desired=a.lane a.shift=nil a.round=nil a.roundHold=nil a.blink=0
 a.panicUntil=nil a.freezeUntil=nil a.sirenNear=nil a.stuck=0
+if G.driverPool and G.driverPool.spill then G.driverPool:spill(a)end
 return true
 end
     local parked={}
@@ -239,40 +240,6 @@ end
         if #parkingCandidates>1 then table.sort(parkingCandidates) end -- preserve original pool/style/ray decisions
         return parkingCandidates,false
     end
-local detailIn={55,80,110,140}
-local detailOut={85,115,145,180}
-local detailMax={2,3,5,7}
-local detailLive={}
-local detailN=0
-local function releaseDetail(obj)
-if detailLive[obj]~=nil then
-G.trafficDetail(obj,false)
-detailLive[obj]=nil detailN-=1
-end
-end
-local function detail(obj,dist)
-if not G.trafficDetail then return end
-local rec=G.trafficSkins and G.trafficSkins[obj]
-if not rec or not rec.detailParts or#rec.detailParts==0 then return end
-local q=G.quality or 2
-if detailLive[obj]~=nil then
-detailLive[obj]=dist
-if dist>detailOut[q]^2 and flow.detailBudget>0 then
-releaseDetail(obj)flow.detailBudget-=1
-end
-elseif dist<detailIn[q]^2 and flow.detailBudget>0 then
-if detailN>=detailMax[q]then
-if flow.detailBudget<2 then return end
-local far,fd
-for m,d in pairs(detailLive)do if not fd or d>fd then far,fd=m,d end end
-if not far or fd<=(math.sqrt(dist)+24)^2 then return end
-releaseDetail(far)flow.detailBudget-=1
-end
-if G.trafficDetail(obj,true)then
-detailLive[obj]=dist detailN+=1 flow.detailBudget-=1
-end
-end
-end
     local function parking(v)
         -- parked cars use the same pool of finished bodies as the street
         local radius=150+G.quality*50 local range=radius^2
@@ -294,16 +261,14 @@ end
                     p.car=table.remove(flow.pool[most])
                     activeParking[i]=true parkingRevision+=1
                     p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
-detail(p.car,dist)
                     G.fetch(p.car,parent)
                 end
             elseif p.car and dist>range*1.3 then
-releaseDetail(p.car)
                 G.shelve(p.car,parent)
                 local key=p.car:GetAttribute("TrafficStyle") or 0
                 local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=p.car
                 p.car=nil activeParking[i]=nil parkingRevision+=1
-elseif p.car then detail(p.car,dist)end
+end
         end
     end
     if R.space then
@@ -506,7 +471,7 @@ end
     local function drop(a,e,sign,u) -- put a car (without a body) somewhere else
         endCab(a)
 if G.driverPool then G.driverPool:release(a)end
-a.driverState="alive"a.driverEpoch=(a.driverEpoch or 0)+1 a.driverSince=nil a.driverFrame=nil a.driverRetireAt=nil
+a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driverSince=nil a.driverFrame=nil a.driverRetireAt=nil
         a.panicUntil=nil a.freezeUntil=nil a.sirenNear=nil a.lastAlert=alertSerial a.detourAt=nil
         settle(a) a.curve=nil a.u=nil a.round=nil a.blocked=nil a.waited=0 a.idle=0 a.held=nil a.spinYaw=nil a.slideOff=nil a.placed=nil
         enter(a,e,sign,u)
@@ -714,8 +679,8 @@ if unavailable(a)then a.desired=a.lane a.goal=0 end
         end
         if a.obj then
             if damaged then G.mendTraffic(a.obj) end
+            if a.spilled and G.trafficDoor then G.trafficDoor(a.obj,"L",0) G.trafficDoor(a.obj,"R",0) end
             G.glideForget(a.obj)
-releaseDetail(a.obj)
             G.shelve(a.obj,parent)
             if a.solid then solid(a.solid,false) a.solid=nil end
             local key=a.obj:GetAttribute("TrafficStyle") or a.style
@@ -832,7 +797,7 @@ for _,list in pairs(flow.pool)do if#list>0 then obj=take(list,false)if obj then 
         if not obj then return false end
         a.obj=obj
         G.fetch(obj,parent)
-if G.driverPool then G.driverPool:attach(a,obj,flow)end
+a.driverVisualObj=obj a.driverVisualFlow=flow
         if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack") then
             -- On foot you can pull the driver out: hold the prompt next to a slow or stopped car.
             local pr=Instance.new("ProximityPrompt")
@@ -1462,12 +1427,29 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         end
     end
     -- Bullets from the client: find the struck traffic car.
-    function flow:shot(part,pos,harm)
+    function flow:shot(part,pos,harm,dir)
         for _,a in ipairs(self.cars) do
             if a.obj and part:IsDescendantOf(a.obj) then
                 a.cool=math.max(a.cool,self.time+1.2)
                 a.guns=a.guns or {}
-                local boom=G.carShot(a.obj,part,pos,a.guns,harm)
+                local boom=G.carShot(a.obj,part,pos,a.guns,harm,dir)
+                -- R67: a bullet that goes on through the glass or the door meets the driver
+                if dir and G.driverPool and a.kind~=9 and a.e and not a.spilled and not unavailable(a) then
+                    local wheel=a.obj:GetAttribute("NYDDriverWheel") or V(-1.3,2.7,-1.7)
+                    local frame=a.driverFrame or a.obj:GetPivot()
+                    local best=1e9
+                    for _,h in ipairs({V(wheel.X,wheel.Y+.75,wheel.Z+1.5),V(wheel.X,wheel.Y-.35,wheel.Z+1.55)}) do
+                        local at=frame*h-pos local along=at:Dot(dir)
+                        if along>-1 and along<13 then best=math.min(best,(at-dir*along).Magnitude) end
+                    end
+                    if best<1.35 then
+                        a.guns.driver=(a.guns.driver or 0)+(part:GetAttribute("Glass") and 1 or .55)*math.max(1,(harm or 1)*.8)
+                        if a.guns.driver>=1 then
+                            if not a.driverActor then G.driverPool:attach(a,a.obj,flow) end
+                            if a.driverActor and self:driverUnavailable(a,a.driverActor) then return true,boom,"driver" end
+                        end
+                    end
+                end
                 if boom then a.wreck=true a.wreckUntil=self.time+40 a.velocity=0 a.free=nil end
                 return true,boom
             end
@@ -1659,13 +1641,11 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
 if G.driverPool then G.driverPool:clear()end
             for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end end
             table.clear(activeParking) parkingRevision+=1
-table.clear(detailLive)detailN=0
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
             self.pool={} generated=0 generation+=1 quality=G.quality self.fill=self.time+4
         end
         self.preview=garage
 pilotX,pilotZ=v.x,v.z
-self.detailBudget=2 
         self.looks=0 -- parking and traffic share the same ray budget, including the first frame
         self.time=self.time+dt
         if not self.lights and G.crossings and #G.crossings>0 then
@@ -1775,7 +1755,6 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
             if self.test or (not self.enabled) or a.kind~=9 and not on or dist>1e11 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
                 if a.obj or a.kind==9 or a.wreck or a.hits or a.guns or a.free then detach(a) end
             elseif show(a,a.kind==9 or fill and dist<82^2) then
-if a.kind~=9 then detail(a.obj,dist)end
                 if not garage and not self.footMode and dist<64^2 and self.time>(self.protect or 0) then
                     local dx,dz=a.x-(ax or a.x)-v.x+px,a.z-(az or a.z)-v.z+pz
                     local before=v.speed
@@ -1888,6 +1867,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 end
             end
         end
+        if G.driverPool and G.driverPool.tick then G.driverPool:tick(dt,v) end
         G.glideAll()
         if G.rollWheels and not garage then G.rollWheels(v.x,v.z,dt) end
         return closePass,contact

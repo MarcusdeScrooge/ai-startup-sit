@@ -858,7 +858,7 @@ function G.explodeCar(obj,o)
         G.boom.burn(root,root.CFrame:ToObjectSpace(frame*CFrame.new(0,2.6,-3.4)),18)
     end
 end
-function G.carShot(obj,part,pos,state,harm)
+function G.carShot(obj,part,pos,state,harm,dir)
     if not obj or state.burnt then return false end
     state.hp=(state.hp or 16)-(harm or 1)
     if part:GetAttribute("Glass") and part.Transparency<1 then
@@ -866,6 +866,17 @@ function G.carShot(obj,part,pos,state,harm)
         part.Transparency=1
         local frame=obj:GetPivot()
         G.shards(frame,frame:PointToObjectSpace(pos),Vector3.yAxis,Vector3.zero,Color3.fromRGB(190,220,235),.35,true)
+    end
+    if dir and G.scar and part.Transparency<.95 and part:IsA("BasePart") then -- R67: the hole stays on the car
+        local marks=state.marks or {} state.marks=marks
+        if #marks>=((G.quality or 1)<=1 and 5 or 12) then local old=table.remove(marks,1) if old.Parent then old:Destroy() end end
+        marks[#marks+1]=G.scar(part,pos,-dir,part:GetAttribute("Glass")==true)
+    end
+    if state.hp<=8 and not state.leaks and obj.PrimaryPart then
+        state.leaks=true
+        G.leak(obj:GetPivot(),2.2,"oil")
+        local at=Instance.new("Attachment") at.Name="WreckSmoke" at.Position=Vector3.new(0,2.6,-6) at.Parent=obj.PrimaryPart
+        local e=emitter(at,"Smoke") e.Rate=(G.quality or 1)>=2 and 9 or 4
     end
     if state.hp<=0 then
         state.burnt=true G.explodeCar(obj)
@@ -878,7 +889,8 @@ end
 function G.mendTraffic(obj)
     if G.boom then G.boom.tossed[obj]=nil end
     for _,p in ipairs(obj:GetDescendants()) do
-        if p:IsA("BasePart") then
+        if p.Name=="NYDImpact" then p:Destroy()
+        elseif p:IsA("BasePart") then
             if p:GetAttribute("Torn") then
                 p.Transparency=p:GetAttribute("PanelAlpha") or 0
                 local query=p:GetAttribute("PanelQuery")
@@ -1336,7 +1348,6 @@ function G.kitWheel(kit,s,side,z)
     for _,e in ipairs(kit.wheels[corner]) do
         local p=e.part:Clone()
         dress(p,e,Color3.new(1,1,1))
-if kit.v3 and kit.name:sub(-3)=="_t3"then p.RenderFidelity=Enum.RenderFidelity.Precise end
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=hub:Inverse()*e.cf
         p.Parent=m
@@ -1844,7 +1855,7 @@ local function scar(p,point,normal,glass)
     anchor.Parent=p
     local ui=Instance.new("BillboardGui")
     ui.Name="Puncture" ui.Adornee=anchor ui.AlwaysOnTop=false ui.LightInfluence=.55
-    ui.Size=UDim2.fromScale(.25,.25) ui.MaxDistance=82 ui.Parent=anchor
+    ui.Size=UDim2.fromScale(.46,.46) ui.MaxDistance=110 ui.Parent=anchor
     local function disk(w,x,y,c)
         local d=Instance.new("Frame") d.AnchorPoint=Vector2.new(.5,.5)
         d.Position=UDim2.fromScale(x,y) d.Size=UDim2.fromScale(w,w)
@@ -1855,6 +1866,55 @@ local function scar(p,point,normal,glass)
     disk(.78,.5,.54,Color3.fromRGB(184,183,170))
     disk(.64,.5,.47,Color3.fromRGB(17,17,19))
     return anchor
+end
+G.scar=scar
+-- R67: a holed tank. Petrol drips along the way, makes a puddle under a standing car, and burns on a car that is nearly finished.
+do
+    local blots,turn={},0
+    local function blot(at,size)
+        turn=turn%26+1
+        local p=blots[turn]
+        if not p or not p.Parent then
+            p=Instance.new("Part") p.Name="Petrol" p.Shape=Enum.PartType.Cylinder p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+            p.Material=Enum.Material.Glass p.Color=Color3.fromRGB(20,17,14) p.Transparency=.22 p.Reflectance=.22 p.Parent=debrisFolder() blots[turn]=p
+        end
+        p.Size=Vector3.new(.03,size,size*1.2) p.CFrame=at*CFrame.new(0,.045,0)*CFrame.Angles(0,math.random()*3,math.pi/2)
+        return p
+    end
+    function G.tank(rig,v,health,dt)
+        local t=rig.tankState
+        local hits=v.ballistic and v.ballistic.hits or 0
+        local open=G.effects~=false and (health<58 or hits>=6)
+        if not open then
+            if t then rig.tankState=nil rig.tank=nil if t.at then t.at:Destroy() end end
+            return
+        end
+        local root=rig.body and rig.body.PrimaryPart
+        if not root then return end
+        if not t then t={gone=1e9} rig.tankState=t rig.tank=true end
+        local meta=rig.skin and rig.skin.meta
+        local rear=meta and meta.dims and meta.dims.rear or 7.5
+        if not t.at or t.at.Parent~=root then
+            t.at=Instance.new("Attachment") t.at.Name="Tank" t.at.Position=Vector3.new(1.5,.9,rear-2.2) t.at.Parent=root
+            local d=Instance.new("ParticleEmitter") d.Texture="rbxasset://textures/particles/sparkles_main.dds" d.EmissionDirection=Enum.NormalId.Bottom
+            d.Color=ColorSequence.new(Color3.fromRGB(150,132,84)) d.LightEmission=0 d.LightInfluence=1 d.Size=NumberSequence.new(.2,.12) d.Transparency=NumberSequence.new(.15,.5)
+            d.Speed=NumberRange.new(1,2) d.Acceleration=Vector3.new(0,-30,0) d.Lifetime=NumberRange.new(.2,.32) d.Rate=(G.quality or 1)>=2 and 26 or 12 d.Parent=t.at
+            t.fire=emitter(t.at,"Fire") t.smoke=emitter(t.at,"Smoke")
+            t.light=Instance.new("PointLight") t.light.Color=Color3.fromRGB(255,130,40) t.light.Range=13 t.light.Brightness=0 t.light.Parent=t.at
+        end
+        local burning=health<26
+        if t.burning~=burning then t.burning=burning t.fire.Rate=burning and 24 or 0 t.smoke.Rate=burning and 10 or 0 end
+        t.light.Brightness=burning and 2+math.random()*1.4 or 0
+        t.gone+=math.abs(v.speed)*dt
+        local ground=CFrame.new(v.x,v.y,v.z)*CFrame.Angles(0,-v.yaw,0)*CFrame.Angles(math.atan(v.grade or 0),0,0)*CFrame.new(1.4,0,rear-2)
+        if math.abs(v.speed)<2 then
+            if not t.pool then t.pool=blot(ground,.5) t.r=.5 end
+            if t.r<4.6 then t.r+=dt*.55 t.pool.Size=Vector3.new(.03,t.r,t.r*1.2) end
+        else
+            t.pool=nil
+            if t.gone>(math.abs(v.speed)>90 and 13 or 6.5) then t.gone=0 blot(ground,.45+math.random()*.55) end
+        end
+    end
 end
 function G.patrolMark(rig,v,q,dir,kind,wheel)
     local skin=rig.skin
@@ -2037,7 +2097,6 @@ function G.importSkin3(rig,s,color,kit)
     for _,e in ipairs(body) do
         local p=e.part:Clone()
         dress3(p,e,color)
-if kit.name:sub(-3)=="_t3"then p.RenderFidelity=Enum.RenderFidelity.Precise end
         if e.sourceEngineRole then
             -- The original palette remains visible; use actual material sheen per isolated real source assembly.
             local metal=e.sourceEngineRole=="rails" or e.sourceEngineRole=="housing" or e.sourceEngineRole=="ribs"
@@ -2436,10 +2495,6 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
     local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
-if name:sub(-3)=="_t3"then rec.detailParts={}end
-local function rememberDetail(p)
-if rec.detailParts and p.RenderFidelity==Enum.RenderFidelity.Automatic then rec.detailParts[#rec.detailParts+1]=p end
-end
     local calipers={}
     for _,e in ipairs(kit.body) do
         if buildSlice then
@@ -2468,7 +2523,7 @@ local rest=rigid and p.HasSkinnedMesh
         if e.cat=="G" and not e.sourceGauge then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
-p.Parent=m rememberDetail(p)
+p.Parent=m
     end
     local made={}
     for corner,list in pairs(kit.wheels) do
@@ -2479,7 +2534,7 @@ p.Parent=m rememberDetail(p)
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
             p.CFrame=origin*e.cf
             p.CanQuery=true p.CanCollide=false
-p.Parent=m rememberDetail(p)
+p.Parent=m
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
         end
     end
@@ -2502,16 +2557,7 @@ m:SetAttribute("NYDDriverWheelMeasured",exact)
     G.trafficSkins[m]=rec
     return m
 end
-function G.trafficDetail(obj,near)
-local rec=G.trafficSkins[obj]
-if not rec or not rec.detailParts or#rec.detailParts==0 or(rec.detailNear==true)==near then return false end
-local fidelity=near and Enum.RenderFidelity.Precise or Enum.RenderFidelity.Automatic
-for _,p in ipairs(rec.detailParts)do
-if p.Parent==obj then p.RenderFidelity=fidelity end
-end
-rec.detailNear=near
-return true
-end
+-- R67: MeshPart.RenderFidelity has no write permission for scripts of a live game (an error every frame); level of detail is left to the engine.
 function G.trafficCrush(obj,d,hit)
     local rec=G.trafficSkins[obj]
     if not rec then return false end

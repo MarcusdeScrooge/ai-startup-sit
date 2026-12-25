@@ -619,6 +619,8 @@ function A.fire()
     return true
 end
 street.fire=A.fire
+-- R67: an officer fires from the window of his moving patrol car
+function street.windowShot(from,to) report("pistol",from) muzzleFlash(from) streak(from,to) end
 -- ===================================================================== what the server says about shots
 function A.hitMark(kind) -- 1 hit, 2 head, 3 kill, 4 kill by a head shot
     kind=kind==true and 1 or tonumber(kind) or 0
@@ -654,18 +656,18 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
         for uid,a in pairs(flow.remote or {}) do
             if a.obj and not a.boomed and own_.Instance:IsDescendantOf(a.obj) then remote:FireServer("carhit",uid,own_.Position) A.hitMark(1) return end
         end
-        local handled,boom=flow:shot(own_.Instance,own_.Position,harm)
+        local handled,boom,who=flow:shot(own_.Instance,own_.Position,harm,d)
         if not handled then
             for _,cop in ipairs(street.cops) do
                 if cop.model and own_.Instance:IsDescendantOf(cop.model) then
                     cop.guns=cop.guns or {hp=20}
-                    boom=G.carShot(cop.model,own_.Instance,own_.Position,cop.guns,harm)
+                    boom=G.carShot(cop.model,own_.Instance,own_.Position,cop.guns,harm,d)
                     if boom then A.killCop(cop) end
                     break
                 end
             end
         end
-        if boom then A.hitMark(3) end
+        if boom or who then A.hitMark(3) end
     end
 end
 -- R59: street cars, police cars and pedestrians live on this device only, so every device lets a blast act on its own ones.

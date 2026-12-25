@@ -27,6 +27,25 @@ function Cops.vehicleHit(code,q,mid)
     return wheels+16*power+256*math.min(63,hull+1)+16384*glass,kind,wheel
 end
 
+-- R67: shots from the window of a moving patrol car. Pursuit cars live on the player's device, so it reports the bullet that
+-- struck his own car; the pace, the stars and the harm are decided here.
+local volley=setmetatable({},{__mode="k"})
+function Cops.window(p,q,dir,stars,store)
+    if typeof(q)~="Vector3" or typeof(dir)~="Vector3" or q~=q or dir~=dir or dir.Magnitude<.5 or stars<3 then return end
+    if p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") or p:GetAttribute("InParking") or p:GetAttribute("InApartment") or p:GetAttribute("SearchFrom") then return end
+    local t=os.clock() local w=volley[p]
+    if not w or t-w.t>10 then w={t=t,n=0} volley[p]=w end
+    if w.n>=16 then return end
+    w.n+=1
+    q=V(math.clamp(q.X,-1,1),math.clamp(q.Y,-1,1),math.clamp(q.Z,-1,1))
+    local code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
+    if kind=="tyre" and math.random()<.6 then code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,V(q.X,.05,q.Z*.5),false) end
+    local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-(kind=="motor" and 3 or 2))
+    p:SetAttribute("PatrolDamage",code) p:SetAttribute("CarHealth",health)
+    local event=store:FindFirstChild("Foot")
+    if event then event:FireClient(p,"patrolImpact",q,dir.Unit,{code,kind,wheel}) end
+    return health
+end
 function Cops.accuracy(dist,speed,car,stars,settle,hurried)
     if not car then return Cops.chance(dist,speed,hurried) end
     return math.clamp(.89-.0038*dist-.0029*math.min(speed,150)+.035*(stars-3)
