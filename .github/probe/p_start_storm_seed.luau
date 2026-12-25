@@ -1,4 +1,4 @@
-local PART={start=true,profile=true}
+local PART={start=true,storm=true,seed=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4341,23 +4341,30 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("profile",function()
-local P={}
-local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))P[name]=(P[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
-flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)ui.update=timed_("hud",ui.update)ui.sample=timed_("sample",ui.sample)
-mix.tick=timed_("audio",mix.tick)effects.tick=timed_("wreck",effects.tick)view=timed_("camera",view)streetTick=timed_("street",streetTick)applyDay=timed_("day",applyDay)rainfall=timed_("rain",rainfall)
-rig.pose=timed_("carpose",rig.pose)
-crowds=timed_("crowd",crowds)
-for _,q in ipairs({4,2,1})do
-G.quality=q flow.quality=q G.automatic=false
-for _,spot in ipairs({{-640+4.6,1300,"avenue"},{0+8,1900,"broadway"}})do
-place({x=R.origin+spot[1],y=0,z=spot[2],yaw=math.pi})frames(60)P={}worst,total,count=0,0,0
-down[Enum.KeyCode.W]=true frames(150,1/30,1)down[Enum.KeyCode.W]=nil
-local keys_={}for k in pairs(P)do keys_[#keys_+1]=k end table.sort(keys_,function(a,b)return P[a]>P[b]end)
-local line={}for i=1,math.min(#keys_,12)do line[i]=string.format("%s %.2f",keys_[i],P[keys_[i]]/count*1000)end
-report(string.format("quality %d %s: avg %.1f ms worst %.0f |",q,spot[3],total/count*1000,worst*1000),table.concat(line,", "))
+guard("storm",function() 
+local seen,bad,n,times={},0,0,{}local calls={}
+local function step(dt)n+=1 local t=os.clock()
+local ok,e=xpcall(render,function(e)return debug.traceback(tostring(e),2)end,dt)times[#times+1]=(os.clock()-t)*1000
+if not ok then bad+=1 local k=tostring(e):sub(1,420)if not seen[k]then seen[k]=n report("STORM ERROR frame",n,k:gsub("\n"," < "))end end end
+local rnd=Random.new(PART.seed and 7 or 3)local courts={}for _,g in ipairs(R.greens or{})do if g.kind=="court"or g.use=="court"then courts[#courts+1]=g end end report("courts",#courts,"greens",#(R.greens or{}))
+local cars={"kaban","kanzo","r64_vxr","r63_velaro","r63_sirocco"}
+for round=1,14 do
+index=1 for i,m in ipairs(Motors)do if m.id==cars[(round-1)%#cars+1]or m.asset==cars[(round-1)%#cars+1]then index=i end end spawn()
+local g=courts[round]local e=R.links[1+(round*7)%#R.links]
+if g and round<=5 and(g.x or g.cx)then place({x=g.x or g.cx,y=0,z=g.z or g.cz,yaw=rnd:NextNumber(0,6)})else local x,z=chase.net.at(chase.net.roads and chase.net.roads[1]or e,200)place({x=x or R.origin-635,y=0,z=z or 1300,yaw=rnd:NextNumber(0,6)})end
+if round>5 then local L={{-640,1300},{810,1590},{170,2750},{-1380,2000},{0,1900}}local q=L[round%5+1]place({x=R.origin+q[1]+5,y=0,z=q[2],yaw=math.pi*(round%2)})end
+player:SetAttribute("Wanted",5)player:SetAttribute("CarHealth",100)
+local s0=v.serial local hold,gas,st=0,1,0
+for f=1,360 do
+hold-=1/30 if hold<=0 then hold=rnd:NextNumber(.5,2)gas=rnd:NextNumber()<.3 and -1 or 1 st=rnd:NextNumber(-1,1)*(rnd:NextNumber()<.5 and .2 or 1)end
+stick=st rt=math.max(0,gas)lt=math.max(0,-gas)step(1/30)
+if f%60==0 then for _,a in ipairs(flow.cars)do if a.obj and not a.wreck and(a.x-v.x)^2+(a.z-v.z)^2<140^2 then local part=a.driverActor and a.driverActor.PrimaryPart or a.obj.PrimaryPart local ok,e=xpcall(function()G.gunned=true flow:shot(a.obj.PrimaryPart or part,part.Position,30)end,function(e)return debug.traceback(tostring(e),2)end)if not ok then local k=tostring(e):sub(1,300)if not seen[k]then seen[k]=n report("STORM SHOT ERROR",k)end end break end end end
+if v.crashComplete and f%40==0 then command("reset")player:SetAttribute("Wanted",5)end
+if f%6==0 then task.wait()end
 end
+report("round",round,spec.id or spec.name,"at",math.floor(v.x-R.origin),math.floor(v.z),"serial",v.serial,"cops",#street.cops,"errors so far",bad)
 end
+stick,rt,lt=0,0,0 table.sort(times)report("STORM frames",n,"failed",bad,"median ms",string.format("%.1f",times[#times//2]),"p95",string.format("%.1f",times[math.floor(#times*.95)]),"worst",string.format("%.1f",times[#times]))
 end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
