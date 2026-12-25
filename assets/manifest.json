@@ -1134,5 +1134,9 @@
   "models/r66_police_source_v4.glb": {
     "assetId": "124277218124135",
     "type": "Model"
+  },
+  "models/r66_cab_source_v5.glb": {
+    "assetId": "120182356533667",
+    "type": "Model"
   }
 }
