@@ -1126,5 +1126,9 @@
   "models/r65_sirocco_engine_v1.glb": {
     "assetId": "107009182757896",
     "type": "Model"
+  },
+  "models/r66_cab_source_v4.glb": {
+    "assetId": "76538950066650",
+    "type": "Model"
   }
 }

@@ -1,22 +1,3 @@
 [
-  {
-    "name": "r65_maybach_mpgs_inspect",
-    "uid": "979f37a878f04b2a8d888b62ea6027e9",
-    "author": "mpgs.studio",
-    "title": "Mercedes-Benz Maybach 2022",
-    "license": "CC BY 4.0",
-    "license_url": "http://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/mercedes-benz-maybach-2022-979f37a878f04b2a8d888b62ea6027e9",
-    "note": "Inspection only: exact official metadata CC BY4.0 downloadable, author says made in Blender, 2,366,819tris. Exterior preview seen, strong modern luxury benchmark but true cabin/rear seat/doors/trunk/engine not verified; inspect local body/material provenance; no like/contact/purchase, no use/upload without approval."
-  },
-  {
-    "name": "r65_sonder_original_blacksnow_inspect",
-    "uid": "f42d9d13b0404b5b9a2302a4c590a94d",
-    "author": "BlackSnow02",
-    "title": "Mersedes-Benz s65 w222",
-    "license": "CC BY 4.0",
-    "license_url": "http://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/mersedes-benz-s65-w222-f42d9d13b0404b5b9a2302a4c590a94d",
-    "note": "Inspection only of previously credited R57 original donor for current in-game SONDER; official metadata CC BY4.0 downloadable, 558,936tris. Recover actual raw named boot/door source panels and genuine separate upholstery. Verify source lineage/no game-rip before any new adaptation, preserve exact current approved exterior and old source geometry. No invented shapes or automatic upload."
-  }
+ {"name":"r66_meridian_corolla_author_inspect","uid":"36f95efb0585464cae43a25a3b3392e8","author":"armoredwave","title":"2014 Toyota Corolla E180 EU (with interior)","license":"CC BY 4.0","license_url":"http://creativecommons.org/licenses/by/4.0/","source":"https://sketchfab.com/3d-models/36f95efb0585464cae43a25a3b3392e8","note":"Existing AUTHOR ALREADY credited and exact vehicle used since R41/R50. Active shelf corolla_t3 native109941600903093 r50_meridian_t3.glb (57 parts/46,331 tris, only 12 actual I triangle cabin and synthetic cards); inspect authorized ORIGINAL only, recover real detailed source cabin, seats, dash, steering and optics in existing shape, no new whole vehicle, no new source geometry until exact license/author/geometry validated. Official fetch candidate only."}
 ]
