@@ -11808,7 +11808,8 @@ function Skies.new(G,player)
         box.SunAngularSize=12 box.MoonAngularSize=13 box.StarCount=4500
     end)
     lighting.GlobalShadows=true
-    lighting.EnvironmentSpecularScale=Skies.FACES.side and 1 or .72 -- less of the default sky's deep blue in the paint
+    local outdoorSpecular=Skies.FACES.side and 1 or .72 -- less of the default sky's deep blue in the paint
+    lighting.EnvironmentSpecularScale=outdoorSpecular
     lighting.ColorShift_Bottom=Color3.new()
     local S={air=air,grade=grade,glow=glow,rays=rays,blur=blur,clouds=clouds,filter=nil,rain=0,over=0,mist=0}
     local day={hour=7,exposure=0,rays=0,mode=0,lights=nil,neon=nil,number=0}
@@ -11824,8 +11825,30 @@ function Skies.new(G,player)
     end
     function S.adapt(k) -- the eye in a tunnel
         adapted=k
+        if S.presentation then return end
         lighting.ExposureCompensation=day.exposure+.33*k
         rays.Intensity=day.rays*(1-k)
+    end
+    -- Stable indoor product lighting. The actual city clock/weather and lamp schedule
+    -- continue to update; only this client's presentation camera sees the neutral profile.
+    local function studioLook()
+        lighting.ClockTime=12.4 lighting.GeographicLatitude=70
+        lighting.Brightness=.78 lighting.Ambient=Color3.fromRGB(28,30,33)
+        lighting.OutdoorAmbient=Color3.fromRGB(30,31,33)
+        lighting.ColorShift_Top=Color3.new() lighting.EnvironmentDiffuseScale=.88
+        lighting.EnvironmentSpecularScale=1 lighting.ShadowSoftness=.36
+        lighting.ExposureCompensation=.04
+        grade.TintColor=Color3.new(1,1,1) grade.Contrast=.025 grade.Saturation=.015 grade.Brightness=0
+        air.Density=0 air.Haze=0 air.Glare=0 air.Offset=0
+        air.Color=Color3.fromRGB(230,232,235) air.Decay=Color3.fromRGB(170,173,176)
+        glow.Intensity=0 glow.Threshold=2.2 glow.Size=24 rays.Intensity=0
+        if clouds then clouds.Cover=0 clouds.Density=0 end
+    end
+    function S.setStudio(on)
+        on=on==true
+        if S.presentation==on then return end
+        S.presentation=on S.studioApplied=nil
+        S.apply(true)
     end
     function S.apply(force)
         local hours=(workspace:GetServerTimeNow()-epoch())/60
@@ -11862,16 +11885,20 @@ function Skies.new(G,player)
             t.exp+=F.exp or 0 t.con+=F.con or 0 t.sat+=F.sat or 0
             if F.tint then t.tint=Color3.new(t.tint.R*F.tint.R,t.tint.G*F.tint.G,t.tint.B*F.tint.B) end
         end
-        lighting.ClockTime=h
-        lighting.GeographicLatitude=t.lat
-        lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
-        lighting.EnvironmentDiffuseScale=t.eds lighting.ShadowSoftness=t.soft
         day.exposure=t.exp day.rays=t.rays
-        S.adapt(adapted)
-        grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=F and F.bri or 0
-        air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
-        glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
-        if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
+        if S.presentation then
+            if not S.studioApplied then studioLook() S.studioApplied=true end
+        else
+            lighting.ClockTime=h
+            lighting.GeographicLatitude=t.lat
+            lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
+            lighting.EnvironmentDiffuseScale=t.eds lighting.EnvironmentSpecularScale=outdoorSpecular lighting.ShadowSoftness=t.soft
+            S.adapt(adapted)
+            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=F and F.bri or 0
+            air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
+            glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
+            if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
+        end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
         local lamps=h>=18.55 or h<6.15
         local mode=(h>=19.55 or h<5.35) and 8 or (h>=18.2 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1
@@ -12610,6 +12637,7 @@ function Works.dress(G,p,e,m,asset)
         p.Color=m.chrome==2 and Color3.fromRGB(16,17,20) or m.chrome==4 and Color3.fromRGB(205,186,152) or Color3.fromRGB(92,97,104)
         if m.chrome==2 then p.Material=M.SmoothPlastic p.MaterialVariant=G.carVariants and "NYDCarPaint" or "" p.Reflectance=.12 else p.Reflectance=.3 end
     elseif cat=="G" and (m.glass or 1)>1 then
+        if e.sourceGauge or e.sourceAtlas and not e.sourceGlass then return end
         if e.sourceGlass then
             local t=SOURCE_TINT[m.glass] if not t then return end
             p.Transparency=e.sourceGlass.transparency*t[1]
@@ -12714,6 +12742,7 @@ function Works.previewRig(G,rig,motor,old,new)
         if r.cabin then Works.cabinDress(r.p,r.e,new) else Works.dress(G,r.p,r.e,new,r.asset) end
     end
     if cabin then cabin.mods=new end
+    if changed.glass and rig.skin and rig.skin.meta and rig.skin.meta.glazing then rig.skin:camera(rig.skin.inside) end
     return true
 end
 function Works.lower(m) return m and -.1*((m.low or 1)-1) or 0 end
@@ -12913,6 +12942,7 @@ function Works.client(c)
         local previous=G.mods
         G.mods=t G.workshopCabin=s.cabin==true
         if not c.preview(t,previous) then c.respawn(true) end
+        if c.engineView then c.engineView(s.id=="engine" and m.asset=="r63_sirocco") end
         if s.id=="exhaust" and pick>1 and c.shot then c.shot(pick) end
         if s.id=="air" and pick==2 then K.set(2,true) else K.set(0,true) end
     end
@@ -12921,8 +12951,9 @@ function Works.client(c)
         carName.Text=(m.title or m.name).." "..m.series
         head.Text=m.asset=="r64_vxr" and s.id=="cabintrim" and "АКЦЕНТЫ САЛОНА" or s.name
         count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
-        if s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
-        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r64_vxr") then note.Text="Три оттенка, обзор из салона прежний"
+        if s.id=="engine" and G.workshopEngine and pick==1 then note.Text=G.workshopEngineDetailed and "Осмотр V10  •  задняя крышка" or "Осмотр V10  •  исходная геометрия"
+        elseif s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
+        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r63_velaro" or m.asset=="r64_vxr") then note.Text="Три оттенка снаружи и из салона"
         elseif m.asset=="r64_vxr" and VXR_OPTS[s.id] then
             note.Text=s.id=="cabintrim" and "Тон небольших заводских деталей • фактура остаётся" or "Тон родного материала • фактура остаётся"
         end
@@ -13002,6 +13033,7 @@ function Works.client(c)
         for f in pairs(hidden) do f.Visible=true end
         K.set(0,true)
         G.mods=K.mine(m.id) G.workshopCabin=false
+        if c.engineView then c.engineView(false,true) end
         if not silent then c.respawn() c.look(nil) end
     end
     back.Activated:Connect(function() K.close() end)
@@ -15118,7 +15150,7 @@ table.insert(M,like(2,{name="SUPREMA",title="TOYAMA",series="SUPREMA 3.0",kind="
 table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,sourceAssetId=85508825399474,sourceMeshes=55,sourceParts={"QBFL01_c4c2c2","QBFL02_636d6e","QBFJ01_727a80","QBRV02_72787e","QBFK02_ffffff","QBRK02_ffffff"},
     workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
     top=325,accel=70,grip=1.19,slide=.93,red=8500,tone=1.15,gears={62,105,154,199,244,286,325},rad=1.260,track=2.910,axle=4.669,belly=.40,eye=3.15,seat=-0.5,spokes=5,accent=0xE2B02B}))
-table.insert(M,like(4,{name="VELARO",title="SERAFINA",series="VELARO SPIDER",kind="4.5 V8   /   RWD   /   7 DCT",color=5,asset="r63_velaro",id="r63_velaro",price=280000,mass=1535,class=2,sourceCabin=true,sourceAssetId=74296785961426,
+table.insert(M,like(4,{name="VELARO",title="SERAFINA",series="VELARO SPIDER",kind="4.5 V8   /   RWD   /   7 DCT",color=5,asset="r63_velaro",id="r63_velaro",price=280000,mass=1535,class=2,sourceCabin=true,sourceAssetId=94910244188112,sourceMeshes=61,sourceParts={"QHDX01_ffffff"},
     workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
     top=320,accel=65,grip=1.13,slide=1.04,red=9000,tone=1.18,gears={60,104,151,195,239,281,320},rad=1.277,track=2.945,axle=4.726,belly=.40,eye=3.25,seat=-0.45,spokes=5,accent=0xE2C8AC}))
 local class={ironvale=1,braunhof=1,rampart=1,miravo=1,zuffen=2,gelande=3,sovereign=3}
@@ -16896,6 +16928,14 @@ local function dress(p,e,paint)
     if e.cat=="G" and e.sourceGlass then
         p.Color=G.color(e.color) p.MaterialVariant=""
         p.Transparency=e.sourceGlass.transparency p.Reflectance=e.sourceGlass.reflectance
+        -- Actual single-sheet source glass needs both faces for the cockpit. Measured
+        -- thick dual shells already expose one oppositely wound face on either side;
+        -- rendering both layers would stack alpha and darken the driver's view.
+        if p:IsA("MeshPart") then p.DoubleSided=e.sourceGlassDouble==true end
+    elseif e.sourceGauge then
+        -- Actual clear instrument lens, not a window tinted with the car.
+        p.Color=Color3.fromRGB(180,185,190) p.MaterialVariant="" p.Transparency=.93 p.Reflectance=.04
+        if p:IsA("MeshPart") then p.DoubleSided=true end
     end
     textured(p,e)
     -- Source fixed livery is the actual authored red/carbon/gold texture, not an ordinary paint chip.
@@ -16904,6 +16944,21 @@ local function dress(p,e,paint)
         local sa=p:FindFirstChildOfClass("SurfaceAppearance")
         if sa then sa.AlphaMode=Enum.AlphaMode.Transparency end
         p.Transparency=.02 -- native smooth alpha for the source thin grille, without a new mesh
+    end
+    -- Certified source RGB surfaces are opaque even when an atlas elsewhere contains alpha.
+    -- The importer dropped authored doubleSided on these single-sheet outer body panels.
+    if e.sourceKit then p:SetAttribute("NYDSourceKit",true) end
+    if e.sourceOpaque then
+        p:SetAttribute("NYDSourceOpaque",true)
+        p.Transparency=0 p.LocalTransparencyModifier=0
+        local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+        -- The audited opaque-role UV texels have alpha=1, so stable Overlay preserves the exact
+        -- source atlas (including shared masked-grille atlases) without relying on beta Opaque.
+        if sa then sa.AlphaMode=Enum.AlphaMode.Overlay end
+        -- Authored source opaque body sheets include the real carbon floor, inner bulkhead,
+        -- trim and hardware, not just paint. Single-sided culling exposed the road through them.
+        -- Closed wheels, steering wheel and actual separate calipers retain imported sidedness.
+        if e.kind~="wheel" and e.kind~="helm" and not e.caliperCorner then p.DoubleSided=true end
     end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
@@ -17076,7 +17131,21 @@ function G.wreckTraffic(obj,d,velocity,power,at)
                         local alpha=p.Transparency
                         p:SetAttribute("PanelAlpha",alpha) p:SetAttribute("PanelSolid",p.CanCollide) p:SetAttribute("PanelQuery",p.CanQuery)
                         local c=p:Clone()
-                        for _,b in ipairs(c:GetDescendants()) do if b:IsA("Bone") then b:Destroy() end end
+                        -- A certified skinned source panel retains its independently cloned, last
+                        -- deformed skeleton; removing it can make the original mesh disappear.
+                        if c:GetAttribute("NYDSourceKit") then
+                            -- Native Clone does not reliably copy Bone.Transform. Snapshot the
+                            -- original named joints once so this actual flying sheet keeps its dents.
+                            local pose={}
+                            for _,b in ipairs(p:GetDescendants()) do if b:IsA("Bone") then pose[b.Name]=b end end
+                            for _,b in ipairs(c:GetDescendants()) do if b:IsA("Bone") then
+                                local src=pose[b.Name]
+                                if src then b.CFrame=src.CFrame b.Transform=src.Transform end
+                            end end
+                            if c:GetAttribute("NYDSourceOpaque") then c.DoubleSided=true end
+                        else
+                            for _,b in ipairs(c:GetDescendants()) do if b:IsA("Bone") then b:Destroy() end end
+                        end
                         p.Transparency=1 p.CanCollide=false p.CanQuery=false
                         fling(c,frame,velocity,push,12)
                     else
@@ -17609,7 +17678,7 @@ end
 G.V3={
  -- R63: source-measured dimensions and pivots, not rescaled substitute bodies.
  r63_sirocco_v3={grid={x={-4.0175,-2.0088,0,2.0088,4.0175},y={0,1.4289,2.8577,4.2866},z={-8.5538,-7.095,-5.6361,-4.1772,-2.7183,-1.2594,0.1995,1.6584,3.1173,4.5762,6.0351,7.494}},doors={L={x=-3.2771,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776},R={x=3.2894,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776}},dims={front=-8.5038,rear=7.444,width=7.935,height=4.2366,axle=4.6688,rad=1.2599,track=2.9102},lamps={h={2.2728,2.0853,-6.672},t={2.2967,2.8672,6.515}},steer={c={-1.3307,2.7007,-2.0151},n={-0.0026,0.4216,0.9068},r=0.7549},exhaust={{-2.7,1.32,7.15},{-2.3,1.32,7.15},{2.3,1.32,7.15},{2.7,1.32,7.15}},sourceAtlas=true,glazing={transparency=227/255,reflectance=.12},lampStates={QBRV01_8e0e14={kind="housing",color=0x383838,metal=true},QBRR01_b8101a={kind="emitter",color=0xf90404,metal=true},QBFL01_c4c2c2={kind="emitter",color=0xc4c2c2,metal=true},QBFL02_636d6e={kind="housing",color=0x636d6e,metal=true},QBFJ01_727a80={kind="lens",color=0x727a80,t=211/255},QBRV02_72787e={kind="lens",color=0x72787e,t=206/255}}},
- r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true,lampStates={QBFJ01_e6ebf2={kind="lens",color=0x808080,t=127/255},SJ01_e6ebf2={kind="lens",color=0x707070,t=89/255},QBRV01_8e0e14={kind="lens",color=0xba0000,t=64/255},QBFL01_f2f5ff={kind="emitter",color=0xa9a9a9},QBRR01_b8101a={kind="emitter",color=0xaa1018}}},
+ r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true,glazing={transparency=.82,reflectance=.12},glazingParts={SG01_808080=true,SG04_808080=true},gaugeGlass={SG05_808080=true},lampStates={QBFJ01_e6ebf2={kind="lens",color=0x808080,t=127/255},SJ01_e6ebf2={kind="lens",color=0x707070,t=89/255},QBRV01_8e0e14={kind="lens",color=0xba0000,t=64/255},QBFL01_f2f5ff={kind="emitter",color=0xa9a9a9},QBRR01_b8101a={kind="emitter",color=0xaa1018}}},
  r64_vxr_v3={grid={x={-3.985534,-1.992766,1e-06,1.992768,3.985535},y={0.0,1.429601,2.859201,4.288802},z={-8.181308,-6.711178,-5.241048,-3.770918,-2.300788,-0.830658,0.639472,2.109602,3.579732,5.049861,6.519991,7.990121}},dims={front=-8.131308,rear=7.940121,width=7.871068,height=4.238802,axle=4.757753,rad=1.195685,track=3.054409},doors={L={x=-3.363322,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537},R={x=3.363323,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537}},steer={c={-1.378696,2.623116,-1.494884},n={-0.03291,0.260495,0.964914},r=0.631813},lamps={h={2.547903,2.143688,-6.605848},t={2.488366,2.630447,6.637893}},sourceAtlas=true,livery=8978432,glazing={transparency=0.662745,reflectance=0.12},sourceLenses=true,sourceEmitters=true,sourceCaliperStock=0x040104,sourceInserts={SK01_ffffff=true,QBFK01_ffffff=true,QBRK01_ffffff=true},doorStatic=true,exhaust={{0,1.126,7.474}}},
  maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
  hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
@@ -17698,7 +17767,64 @@ end
 -- See tools/cars/r64_source_flat_colors.json and r64_source_flat_verify.py.
 local SOURCE_FLAT={
  r63_sirocco_v3={id=85508825399474,parts={SC01_ffffff_caliper=0xfd1e00,SC03_ffffff_caliper=0xfd1e00,SC04_ffffff_caliper=0xfd1e00,SC05_ffffff_caliper=0xfd1e00,SI02_ffffff_upholstery=0x3d1e01,WFLM_ffffff_rim=0x808387,WFRM_ffffff_rim=0x808387,WRLM_ffffff_rim=0x808387,WRRM_ffffff_rim=0x808387}},
- r63_velaro_v3={id=74296785961426,parts={ORI01_ffffff_upholstery=0x28282b,SC01_ffffff_caliper=0xb4231b,SC03_ffffff_caliper=0xb4231b,SC04_ffffff_caliper=0xb4231b,SC05_ffffff_caliper=0xb4231b,SI03_ffffff_upholstery=0x28282b,WFLM_ffffff_rim=0x878a8c,WFRM_ffffff_rim=0x878a8c,WRLM_ffffff_rim=0x878a8c,WRRM_ffffff_rim=0x878a8c}}
+ r63_velaro_v3={id=94910244188112,parts={ORI01_ffffff_upholstery=0x28282b,SC01_ffffff_caliper=0xb4231b,SC03_ffffff_caliper=0xb4231b,SC04_ffffff_caliper=0xb4231b,SC05_ffffff_caliper=0xb4231b,SI03_ffffff_upholstery=0x28282b,WFLM_ffffff_rim=0x878a8c,WFRM_ffffff_rim=0x878a8c,WRLM_ffffff_rim=0x878a8c,WRRM_ffffff_rim=0x878a8c}}
+}
+-- Read-only ray audit of exact original donor glass: single sheets face out;
+-- multiple shells have one front and one reverse face, so never double their alpha.
+local SOURCE_SINGLE_GLASS={
+    r63_sirocco_v3={QTKG01_0d2058=true},
+    r63_velaro_v3={SG04_808080=true},
+    r64_vxr_v3={SG01_000000=true,ORG01_000000=true,OLG01_000000=true},
+}
+-- R65: detailed real rear engine detached from the traffic kit. Fail closed unless the exact
+-- authored standalone source asset arrived complete. Coordinates/skin lattice are the existing Sirocco ones.
+local SIROCCO_ENGINE_ID=107009182757896 -- approved exact 2df5c4ea reviewed source GLB
+local engineNames={"SE11_ffffff_bay","SE12_ffffff_rails","SE13_ffffff_bankl","SE14_ffffff_bankr","SE15_ffffff_ducts","SE16_ffffff_housing","SE17_ffffff_ribs","SE18_ffffff_fittings"}
+local engineShelf,engineEntries
+local function sourceEngine(kit)
+    if kit.name~="r63_sirocco_v3" or SIROCCO_ENGINE_ID<=0 or not game then return nil end
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local m=shelf and shelf:FindFirstChild("r65_sirocco_engine_v1")
+    if not m or m:GetAttribute("ImportedAssetId")~=SIROCCO_ENGINE_ID then return nil end
+    if engineShelf==m and engineEntries then
+        local complete=true for _,e in ipairs(engineEntries) do if not e.part:IsDescendantOf(m) then complete=false break end end
+        if complete then return engineEntries end
+        engineShelf,engineEntries=nil,nil
+    end
+    local ref,parts,meshN=nil,{},0
+    for _,p in ipairs(m:GetDescendants()) do
+        if p:IsA("MeshPart") then
+            meshN+=1
+            if p.Name=="REF" then if ref then return nil end ref=p
+            else if parts[p.Name] then return nil end parts[p.Name]=p end
+        end
+    end
+    -- REF has the same 0.2 stud marker as the original body. Reject incomplete or different source assets.
+    if meshN~=#engineNames+1 or not ref or ref.Size.X<=0 or math.abs(ref.Size.X-ref.Size.Y)>ref.Size.X*.02 or math.abs(ref.Size.X-ref.Size.Z)>ref.Size.X*.02 then return nil end
+    local k=.2/ref.Size.X local inv=ref.CFrame:Inverse()
+    local out={}
+    for _,name in ipairs(engineNames) do
+        local p=parts[name]
+        if not p or p.MeshId=="" then return nil end
+        local map=p:FindFirstChildOfClass("SurfaceAppearance")
+        if not map and p.TextureID=="" then return nil end
+        local rel=inv*p.CFrame local cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation local size=p.Size*k
+        -- Authentic authored rear region only; never swap in a wrong/front engine.
+        local pt=cf.Position local half=size/2
+        if math.abs(pt.X)+half.X>2.2 or pt.Z-half.Z<1.6 or pt.Z+half.Z>7.15 or pt.Y-half.Y<1.85 or pt.Y+half.Y>3.9 then return nil end
+        out[#out+1]={part=p,cf=cf,size=size,color=0xffffff,cat="E",kind="shell",sourceAtlas=true,sourceKit=true,sourceOpaque=true,
+            sourceEngineRole=name:match("_(%a+)$"),sourceEngineScale=k}
+    end
+    engineShelf,engineEntries=m,out
+    return out
+end
+-- R65: source topology and alpha audit of the exact approved three donor assets.
+-- Update the explicit id if (and only if) the corresponding audited source is reimported.
+local SOURCE_OPACITY={
+    r63_sirocco_v3={[85508825399474]=true},
+    -- The reimport only moves 50 already-authored hood underside triangles to their own panel.
+    r63_velaro_v3={[74296785961426]=true,[94910244188112]=true},
+    r64_vxr_v3={[71720379915026]=true},
 }
 function G.kit3(name)
     if KITS[name]~=nil then return KITS[name] or nil end
@@ -17717,6 +17843,7 @@ function G.kit3(name)
     local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
     local sourceFlat=SOURCE_FLAT[name]
     local flatParts=sourceFlat and m:GetAttribute("ImportedAssetId")==sourceFlat.id and sourceFlat.parts or nil
+    local certified=SOURCE_OPACITY[name]~=nil and SOURCE_OPACITY[name][m:GetAttribute("ImportedAssetId")]==true
     local meshes=0
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("MeshPart") then meshes+=1 end
@@ -17724,7 +17851,12 @@ function G.kit3(name)
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceFlatTone=flatParts and flatParts[p.Name],sourceGlass=cat=="G" and meta.glazing or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceFlatTone=flatParts and flatParts[p.Name],sourceGlass=cat=="G" and (not meta.glazingParts or meta.glazingParts[p.Name]) and meta.glazing or nil,sourceGauge=cat=="G" and meta.gaugeGlass and meta.gaugeGlass[p.Name] or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
+                local single=SOURCE_SINGLE_GLASS[name]
+                e.sourceGlassDouble=e.sourceGlass~=nil and single~=nil and single[p.Name]==true
+                e.sourceKit=certified
+                e.sourceOpaque=certified and not (e.sourceInsert or cat=="G" or e.sourceLens
+                    or e.sourceLamp and e.sourceLamp.kind=="lens" or (cat=="J" or cat=="V") and not e.sourceLamp)
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -17918,7 +18050,7 @@ end
 local function bend(list,frame,F)
     for _,b in ipairs(list) do
         local row=F[b.ix] and F[b.ix][b.iy] and F[b.ix][b.iy][b.iz]
-        if row and b.bone.Parent then
+        if row and b.bone.Parent and not b.frozen then
             local W=b.bone.WorldCFrame
             local dw=frame:VectorToWorldSpace(row.d)
             local ww=frame:VectorToWorldSpace(row.w)
@@ -18071,24 +18203,51 @@ local function dress3(p,e,paint)
     if e.sourceEmitter then p:SetAttribute("NYDSourceEmitter",true) end
     if G.LAMP[e.cat] then G.lamp(p,e.cat,G.lightsOn==true and e.cat~="A",false) end
 end
+local STEAM_QUALITY={.45,.65,.85,1}
 function G.importSkin3(rig,s,color,kit)
     local origin=rig.body.PrimaryPart.CFrame
     local meta=kit.meta
     local cell=cellSize(meta.grid)
+    local body=kit.body
+    local detailed=rig.wantSourceEngine and sourceEngine(kit) or nil
+    if detailed then
+        local replacement,old={},0
+        for _,e in ipairs(body) do
+            if e.cat=="E" and e.part.Name=="SE01_ffffff" then old+=1
+            else replacement[#replacement+1]=e end
+        end
+        -- The original source has exactly one merged E component. Never double up the motor or remove other hardware.
+        if old==1 then
+            for _,e in ipairs(detailed) do replacement[#replacement+1]=e end
+            body=replacement
+        else detailed=nil end
+    end
     local skin={alive=true,fields={},broken={},glass={},inside=false,status="SKIN3",model=s.series.." / "..kit.name,
-        loaded=0,total=#kit.body,pbr=0,hi=0,lod=0,v3=true,meta=meta,dents={},roof=0,torn={},doors={L={},R={}},bones={},
+        engineHigh=detailed~=nil,loaded=0,total=#body,pbr=0,hi=0,lod=0,v3=true,meta=meta,dents={},roof=0,torn={},doors={L={},R={}},bones={},
         heads={},tails={},open={L=0,R=0},hang={L=0,R=0}}
     skin.parts={}
     rig.kitParts={}
     local nb=0
-    for _,e in ipairs(kit.body) do
+    for _,e in ipairs(body) do
         local p=e.part:Clone()
         dress3(p,e,color)
+        if e.sourceEngineRole then
+            -- The original palette remains visible; use actual material sheen per isolated real source assembly.
+            local metal=e.sourceEngineRole=="rails" or e.sourceEngineRole=="housing" or e.sourceEngineRole=="ribs"
+            p.Material=metal and Enum.Material.Metal or Enum.Material.SmoothPlastic
+            p.MaterialVariant="" p.Transparency=0 p.CastShadow=false p.Reflectance=metal and .13 or .04
+        end
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
-        local list=rigid and {} or partBones(p,e,origin,meta.grid,cell,kit.scale)
-        if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
+        -- A skinned source surface still needs its true named rest lattice in rigid mode.
+        -- Retain the renderer's skeleton, not a deformation record. Never expand this to the legacy fleet.
+        local rest=rigid and e.sourceKit and p.HasSkinnedMesh
+        local list=(not rigid or rest) and partBones(p,e,origin,meta.grid,cell,e.sourceEngineScale or kit.scale) or {}
+        if rigid then
+            if not rest then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
+            list={}
+        end
         nb=nb+#list
         p.Parent=rig.body
         local rec={part=p,e=e,cf=e.cf,size=e.size,bones=list}
@@ -18097,7 +18256,7 @@ function G.importSkin3(rig,s,color,kit)
             local list=skin.calipers[e.caliperCorner] or {} skin.calipers[e.caliperCorner]=list
             list[#list+1]=rec
         end
-        if e.cat=="G" then table.insert(skin.glass,p) end
+        if e.cat=="G" and not e.sourceGauge then table.insert(skin.glass,p) end
         if e.cat=="R" or e.cat=="V" then table.insert(rig.brakes,p) table.insert(skin.tails,rec) end
         if e.cat=="L" or e.cat=="J" then table.insert(skin.heads,rec) end
         if e.kind=="door" then table.insert(skin.doors[e.side],rec) end
@@ -18142,7 +18301,41 @@ function G.importSkin3(rig,s,color,kit)
     end
     function skin:camera(inside)
         self.inside=inside
-        for _,g in ipairs(self.glass) do if g.Parent then g.LocalTransparencyModifier=inside and 1 or 0 end end
+        if meta.glazing then
+            -- Preserve distinct tint from the actual driver's eyes without an opaque road view.
+            -- Roblox effective transparency = T + (1-T)*LocalTransparencyModifier.
+            -- Stock .98, light .9296, medium .868, dark .8008; outside uses original paid T.
+            for _,k in ipairs(self.parts) do if k.e.cat=="G" and k.part.Parent then
+                local p,g=k.part,k.e.sourceGlass
+                if inside and g and p.Transparency<1 then
+                    local ratio=math.clamp(p.Transparency/g.transparency,0,1)
+                    local visible=.70+.28*ratio
+                    p.LocalTransparencyModifier=math.clamp((visible-p.Transparency)/(1-p.Transparency),0,1)
+                elseif inside and k.e.sourceGauge then p.LocalTransparencyModifier=0
+                else p.LocalTransparencyModifier=inside and (g and 0 or 1) or 0 end
+            end end
+        else
+            for _,g in ipairs(self.glass) do if g.Parent then g.LocalTransparencyModifier=inside and 1 or 0 end end
+        end
+    end
+    -- R65: on the stationary garage preview only, the *actual* rear service cover (paint, glass and
+    -- trim together) rotates on its measured front edge. This does not touch damage/ownership or tear rules.
+    function skin:inspectEngine(open,dt,instant)
+        local b=self.panelBox.TK
+        if kit.name~="r63_sirocco_v3" or not b or not rig.body.PrimaryPart or self.struck or self.torn.TK then return false end
+        local current=self.engineAngle or 0
+        local want=open and .90 or 0
+        local angle=instant and want or current+(want-current)*math.clamp((dt or 0)*11,0,1)
+        if math.abs(angle-want)<.002 then angle=want end
+        if angle~=current then
+            local frame=rig.body.PrimaryPart.CFrame
+            local pivot=CFrame.new(0,b.hi.Y,b.lo.Z)
+            local turn=pivot*CFrame.Angles(-angle,0,0)*pivot:Inverse()
+            for _,k in ipairs(b.list) do if not k.gone and k.part.Parent==rig.body then k.part.CFrame=frame*turn*k.cf end end
+            self.engineAngle=angle
+            if G.glideForget then G.glideForget(rig.body) end
+        end
+        return true
     end
     -- Doors -----------------------------------------------------------------------------------------------------
     function skin:poseDoor(side)
@@ -18204,7 +18397,10 @@ function G.importSkin3(rig,s,color,kit)
             end
             local P=CFrame.new(pivot)
             for _,k in ipairs(b.list) do
-                if not k.gone and k.part.Parent then k.part.CFrame=frame*P*turn*P:Inverse()*k.cf end
+                if not k.gone and k.part.Parent then
+                    if k.e.sourceOpaque and not k.part.DoubleSided then k.part.DoubleSided=true end
+                    k.part.CFrame=frame*P*turn*P:Inverse()*k.cf
+                end
             end
         end
         local f,r=v.front or 0,v.rear or 0
@@ -18232,10 +18428,15 @@ function G.importSkin3(rig,s,color,kit)
             end
         end
     end
-    -- Radiator leak: steam from the nose, heavier as the radiator goes.
+    -- Radiator leak: thin, light-reactive vapor rather than an overbright solid white cloud.
     function skin:steam(v)
-        local leak=v.radiator or 0
-        if leak<.3 or G.effects==false then return end
+        local leak=math.clamp(v.radiator or 0,0,1)
+        if leak<.3 or G.effects==false then
+            self.dmg.steam=0
+            local e=self.steamFx
+            if e and e.Enabled then e.Rate=0 e.Enabled=false e:Clear() end
+            return
+        end
         self.dmg.steam=leak
         if not self.steamFx then
             local root=rig.body.PrimaryPart
@@ -18246,20 +18447,22 @@ function G.importSkin3(rig,s,color,kit)
             a.Parent=root
             local e=Instance.new("ParticleEmitter")
             e.Texture="rbxasset://textures/particles/smoke_main.dds"
-            e.Color=ColorSequence.new(Color3.fromRGB(236,240,244))
-            e.LightEmission=.15
-            e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(.4,.62),NumberSequenceKeypoint.new(1,1)})
-            e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,5.5)})
-            e.Lifetime=NumberRange.new(1.1,2.3)
-            e.Speed=NumberRange.new(3,7)
-            e.SpreadAngle=Vector2.new(28,28)
+            e.Color=ColorSequence.new(Color3.fromRGB(199,203,207),Color3.fromRGB(154,159,165))
+            e.LightEmission=0 e.LightInfluence=1
+            e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.7),NumberSequenceKeypoint.new(.4,.78),NumberSequenceKeypoint.new(1,1)})
+            e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(1,3.2)})
+            e.Lifetime=NumberRange.new(.8,1.55)
+            e.Speed=NumberRange.new(2,4.2)
+            e.SpreadAngle=Vector2.new(22,22)
             e.EmissionDirection=Enum.NormalId.Top
-            e.Acceleration=Vector3.new(0,2.5,0)
-            e.Drag=1.2
+            e.Acceleration=Vector3.new(0,1.8,0)
+            e.Drag=1.7
             e.Parent=a
             self.steamFx=e
         end
-        self.steamFx.Rate=math.floor((6+18*leak)*math.clamp((G.quality or 3)/3,.4,1.3))
+        local rate=math.floor((3+10*leak)*STEAM_QUALITY[G.quality or 3])
+        if self.steamFx.Rate~=rate then self.steamFx.Rate=rate end
+        if not self.steamFx.Enabled then self.steamFx.Enabled=true end
     end
     -- Airbags: a hard frontal hit fires the driver's (in the steering wheel) and the passenger's (in the dash).
     function skin:airbags(v,frame)
@@ -18326,7 +18529,7 @@ function G.importSkin3(rig,s,color,kit)
             local p=k.part
             if p.Parent and not k.gone then
                 local c=k.cf.Position
-                if k.e.cat=="G" then
+                if k.e.cat=="G" and not k.e.sourceGauge then
                     local mid=math.abs(c.X)<meta.dims.width*.14
                     local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
                     local limit=zone==1 and .7 or .5
@@ -18347,6 +18550,10 @@ function G.importSkin3(rig,s,color,kit)
                         local out=frame:VectorToWorldSpace(Vector3.new(c.X,0,c.Z))
                         out=out.Magnitude>.1 and out.Unit or heading
                         local lift=k.e.panel=="HD" and Vector3.new(0,18,0) or Vector3.new(0,7,0)
+                        -- Freeze the actual detached sheet at the moment of separation. Its
+                        -- lattice follows the flying panel, never the surviving car's later dents.
+                        for _,b in ipairs(k.bones) do b.frozen=true end
+                        if k.e.sourceOpaque then p.DoubleSided=true end
                         fling(p,frame,velocity*.6,out*(10+power*22)+lift,20)
                         if not self.torn[k.e.panel] then
                             self.torn[k.e.panel]=true
@@ -18366,6 +18573,8 @@ function G.importSkin3(rig,s,color,kit)
                     for _,k in ipairs(self.doors[side]) do
                         k.gone=true
                         if k.e.cat=="P" then
+                            for _,b in ipairs(k.bones) do b.frozen=true end
+                            if k.e.sourceOpaque then k.part.DoubleSided=true end
                             fling(k.part,frame,velocity*.5,frame:VectorToWorldSpace(Vector3.new(side=="L" and -1 or 1,.35,.2))*(16+power*20),20)
                         elseif k.e.cat=="G" then
                             G.shards(frame,k.cf.Position,Vector3.new(side=="L" and -1 or 1,.3,0),velocity,self.paint,.5,true)
@@ -18421,10 +18630,14 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
+        local rest=rigid and e.sourceKit and p.HasSkinnedMesh
         local list,canceled
-        if rigid then list={} else list,canceled=partBones(p,e,origin,kit.meta.grid,cell,kit.scale,buildSlice) end
+        if not rigid or rest then list,canceled=partBones(p,e,origin,kit.meta.grid,cell,kit.scale,buildSlice) else list={} end
         if canceled then p:Destroy() m:Destroy() return nil end
-        if rigid then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
+        if rigid then
+            if not rest then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
+            list={}
+        end
         for _,b in ipairs(list) do table.insert(rec.bones,b) end
         p.CastShadow=e.cat=="P" or e.cat=="K" or e.cat=="X"
         if e.panel then p:SetAttribute("Panel",e.panel) end
@@ -18432,7 +18645,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
         if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
         if e.caliperCorner then calipers[#calipers+1]={part=p,cf=e.cf,corner=e.caliperCorner} end
-        if e.cat=="G" then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
+        if e.cat=="G" and not e.sourceGauge then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
         p.Parent=m
@@ -18620,11 +18833,12 @@ local function wheel(G,s,side,front)
     end
     return m
 end
-function Cars.build(G,s,paint,Shell,CoachMesh)
+function Cars.build(G,s,paint,Shell,CoachMesh,showroom)
     local body=G.root(nil,s.name)
     local id=s.name
     local nord,orbit,vetra,lynx=id=="NORD",id=="ORBIT",id=="VETRA",id=="LYNX"
-    local rig={body=body,wheels={},glass={},brakes={},lamps={},details={},smoke={},parts={},shed={},gone={},amount=0}
+    local rig={body=body,wheels={},glass={},brakes={},lamps={},details={},smoke={},parts={},shed={},gone={},amount=0,
+        wantSourceEngine=showroom==true or (G.quality or 3)>=3}
     local color=G.color(paint)
     local shade=color:Lerp(G.color(carbon),.34)
     local hi=color:Lerp(G.color(0xFFFFFF),.14)
@@ -25493,6 +25707,10 @@ function FX.new(G,R,parent)
                 end
             end
         end
+        if G.effects==false then
+            if rig.plume then self:smoke(rig,v) end
+            return
+        end
         if not rig.plume then
             local a=Instance.new("Attachment")
             a.Parent=rig.body.PrimaryPart
@@ -25506,10 +25724,24 @@ function FX.new(G,R,parent)
             e.Rate=0 e.Parent=a rig.plume=e
         end
         rig.plume.Parent.Position=contact
+        if not rig.plume.Enabled then rig.plume.Enabled=true end
         rig.plume:Emit(math.ceil(8*hit.force))
-        if v.heat>.55 then
-            rig.plume.Parent.Position=V(0,1.97,v.front>v.rear and -6.79 or 5.2)
-            rig.plume.Rate=G.effects==false and 0 or math.floor(2+G.quality*2*v.heat)
+        self:smoke(rig,v)
+    end
+    function f:smoke(rig,v)
+        local e=rig.plume
+        if not e then return end
+        if G.effects==false then
+            if e.Enabled then e.Rate=0 e.Enabled=false e:Clear() end
+            return
+        end
+        if not e.Enabled then e.Enabled=true end
+        local heat=math.clamp(v.heat or 0,0,1)
+        local rate=heat>.55 and math.floor(2+G.quality*2*heat) or 0
+        if e.Rate~=rate then e.Rate=rate end
+        if rate>0 then
+            local at=V(0,1.97,(v.front or 0)>(v.rear or 0) and -6.79 or 5.2)
+            if e.Parent.Position~=at then e.Parent.Position=at end
         end
     end
     function f:tick(dt)
@@ -27704,7 +27936,7 @@ local BANDS={ -- start, length, firing frequency (Hz) of each seamless loop insi
 }
 local CLIPS={crash_heavy={0,2.6},crash_mid={2.9,1.9},crash_light={5.1,1},glass={6.4,1.7},
     scrape_loop={8.4,2.04},tires_loop={10.74,2.04},pop1={13.08,.28},pop2={13.66,.28},pop3={14.24,.28},pop4={14.82,.28}}
--- R58: every kind of engine has its own voice (own synthesis, tools_sound/eng.py): start, length and true crankshaft speed of
+-- R58: pre-existing imported sample banks (tools/sound/eng.json): start, length and crankshaft speed of
 -- five loops. A car has the loops of its engine, its own pitch, tone, exhaust and habits.
 local BANK={us8={id=82756313378754,{0.12,1.63771,806},{2.0977,1.67741,1860},{4.1151,1.70322,3100},{6.1583,1.69354,4464},{8.1919,1.691,5890}},de8={id=138042907194021,{0.12,1.76472,884},{2.2247,1.70587,2040},{4.2706,1.69413,3400},{6.3047,1.69118,4896},{8.3359,1.70898,6460}},race8={id=88944425700616,{0.12,1.57599,1066},{2.036,1.60975,2460},{3.9857,1.60975,4100},{5.9355,1.60569,5904},{7.8812,1.60206,7790}},six={id=97637021380727,{0.12,1.70041,988},{2.1604,1.68422,2280},{4.1846,1.70526,3800},{6.2299,1.71052,5472},{8.2804,1.69528,7220}},i6={id=117064124560474,{0.12,1.70041,988},{2.1604,1.68422,2280},{4.1846,1.70526,3800},{6.2299,1.71052,5472},{8.2804,1.69528,7220}},i4={id=117289576670604,{0.12,1.73077,1040},{2.1908,1.7,2400},{4.2308,1.71,4000},{6.2808,1.70834,5760},{8.3291,1.70526,7600}},v12={id=78601633196685,{0.12,1.64834,1092},{2.1083,1.71429,2520},{4.1626,1.71429,4200},{6.2169,1.70635,6048},{8.2633,1.69925,7980}},lux12={id=82331557033501,{0.12,1.69231,780},{2.1523,1.72413,1740},{4.2164,1.69655,2900},{6.253,1.6954,4176},{8.2884,1.69873,5510}}}
 local POPS={deep1={0,0.62},deep2={0.71,0.62},deep3={1.42,0.62},hard1={2.13,0.62},hard2={2.84,0.62},hard3={3.55,0.62},crack1={4.26,0.75},crack2={5.1,0.75},crack3={5.94,0.75},bov={6.78,0.55},spool={7.52,1},whine={8.81,1}}
@@ -27716,46 +27948,121 @@ local VOICE={
     rod={"us8",1.05,1.12,2,2,1,"deep",.75},canyon={"us8",.88,.9,4,-1,-3,"deep",.2},
     zuffen={"six",1,1,1,0,1,"hard",.75,turbo=.4},miravo={"six",.95,.95,1,-1,0,"hard",.55,turbo=.6},tozzo={"i6",1,.95,0,1,1,"hard",.35},suprema={"i6",.95,1.02,2,0,0,"hard",.9,turbo=1},
     gelande={"de8",.94,1.05,3,0,0,"deep",.8,turbo=.2},kaveria={"de8",1.03,1,1,0,1,"deep",.6,turbo=.3},vantor={"de8",.95,.92,2,-1,-2,"deep",.4,turbo=.3},torvane={"de8",1,1.06,2,1,1,"deep",.85,turbo=.3},
-    maywald={"de8",.9,.72,2,-2,-6,"deep",.1},hai={"de8",1.06,1.1,2,1,2,"deep",1,turbo=.2},
-    sovereign={"lux12",1,.62,0,-1,-4,"deep",0},regent={"lux12",.96,.66,1,-1,-3,"deep",0},sonder={"lux12",1.1,1,2,1,4,"deep",.45,turbo=.3},kaban={"lux12",1.05,.82,1,1,1,"deep",.1},
+    maywald={"de8",.9,.72,2,-2,-6,"deep",.1,turbo=.22},hai={"de8",1.06,1.1,2,1,2,"deep",1,turbo=.2},
+    sovereign={"lux12",1,.62,0,-1,-4,"deep",0},regent={"lux12",.96,.66,1,-1,-3,"deep",0,turbo=.23},sonder={"lux12",1.1,1,2,1,4,"deep",.45,turbo=.3},kaban={"lux12",1.05,.82,1,1,1,"deep",.1},
     saba={"v12",.97,1.05,2,0,0,"hard",.8},valor={"v12",.93,.98,1,1,-1,"hard",.4},serafina={"v12",1.05,1.1,0,1,2,"hard",1},spectra={"v12",1,1.08,1,0,2,"hard",.9},
     aervelto={"ev",1,.5,0,0,0,"hard",0},
+    -- R65: actual vehicle engine families, with the existing audio banks only. SIROCCO
+    -- is a pitch-corrected approximation (12-cylinder sample, 10/12 speed), not a V10 recording.
+    r63_sirocco={"v12",1,1.04,0,1.2,2.4,"hard",.50,cyl=10,loopRatio=10/12,popSpeed=1.08},
+    r63_velaro={"race8",1,1.06,-1.2,2,4,"hard",.38,cyl=8,loopRatio=1,popSpeed=1.13,openRoof=true},
+    r64_vxr={"de8",1,1.03,2.5,-1,-1.5,"deep",.24,turbo=1.15,cyl=8,loopRatio=1,popSpeed=.84},
 }
+-- Auction finish is the same open-top car and has the same engine, not another voice.
+VOICE.r64_velaro_notte=VOICE.r63_velaro
 Mixer.VOICE=VOICE
 local STREET={{"i4",.95,.7,1,0,-4,"hard",.05},{"i4",.88,.72,2,0,-5,"hard",.05},{"six",.85,.7,1,-1,-5,"hard",.05},{"us8",.95,.8,2,0,-4,"deep",.1}}
-function Mixer.voice(s) return VOICE[s.id] or STREET[#tostring(s.name)%#STREET+1] end
+function Mixer.voice(s)
+    local voice=VOICE[s.id]
+    -- These eight cars received a street_ prefix in R53; keep their documented motor,
+    -- but do not guess the cylinder count of anonymous traffic designs (e.g. another KIRI sedan).
+    if not voice and s.street and s.kind~="МАШИНА С УЛИЦЫ" and s.id and string.sub(s.id,1,7)=="street_" then
+        voice=VOICE[string.sub(s.id,8)]
+    end
+    return voice or STREET[#tostring(s.name)%#STREET+1]
+end
+local function cabinHigh(voice,inside)
+    return inside and (voice.openRoof and 2.5 or 9) or 0
+end
+local function clampEQ(v) return math.clamp(v,-80,10) end
+-- This is only the pitch target for already-authorized samples, not an oscillator.
+-- Combustion frequency of a four-stroke engine: RPM * cylinders / 120.
+local function fallbackFrequency(s,voice,rpm)
+    if voice.cyl then return math.max(850,rpm*(s.red or 7000))*voice.cyl/120 end
+    return (48+rpm*205)*(s.tone or 1)^.35 -- keep the legacy fallback for undocumented engines
+end
+-- Find the two adjacent native RPM loops; equal-power interpolation, including exact knots.
+-- Source RPM selection is independent of the V10 pitch correction to the V12 recording.
+function Mixer.bandBlend(rows,r)
+    local lo,hi,blend=1,1,0
+    if r>=rows[#rows][3] then lo=#rows hi=lo
+    elseif r>rows[1][3] then
+        for i=1,#rows-1 do
+            if r<=rows[i+1][3] then
+                lo,hi=i,i+1
+                blend=math.clamp(math.log(r/rows[i][3])/math.log(rows[i+1][3]/rows[i][3]),0,1)
+                break
+            end
+        end
+    end
+    return lo,hi,blend
+end
+Mixer.fallbackFrequency=fallbackFrequency
 function Mixer.create(parent)
     local channels={}
-    local function source(name,asset,looped,region,low,mid,high)
+    local function source(name,asset,looped,region,low,mid,high,deferred)
         local src=Instance.new("Sound")
         src.Name=name
         src.SoundId=type(asset)=="number" and "rbxassetid://"..string.format("%.0f",asset) or asset
         src.Looped=looped
         src.Volume=0
-        if region then
-            -- Regions are clamped to the sound length, so they can only be set once the bank has loaded.
-            local function cut()
-                pcall(function()
-                    src.PlaybackRegionsEnabled=true
-                    src.PlaybackRegion=NumberRange.new(region[1],region[1]+region[2])
-                    if looped then src.LoopRegion=NumberRange.new(region[1],region[1]+region[2]) end
-                    src.TimePosition=region[1]
-                end)
-                if looped then src:Play() end
-            end
-            if src.IsLoaded then task.defer(cut) else src.Loaded:Once(cut) end
-        end
         local eq=Instance.new("EqualizerSoundEffect")
         eq.LowGain,eq.MidGain,eq.HighGain=low or 0,mid or 0,high or 0
         eq.Parent=src
-        src.Parent=parent
-        if looped and not region then src:Play() end
-        local c={src=src,eq=eq,high=high or 0}
+        local c={src=src,eq=eq,low=low or 0,mid=mid or 0,high=high or 0,region=region,regionReady=not region}
         channels[#channels+1]=c
+        local function cut()
+            if c.regionReady or c.regionBad or not src.Parent or not src.IsLoaded then return end
+            -- Do not let a late load start an inactive engine or play a wrong/whole bank.
+            if src.TimeLength<region[1]+region[2]-.03 then c.regionBad=true return end
+            c.regionReady=pcall(function()
+                src.PlaybackRegionsEnabled=true
+                local finish=math.min(src.TimeLength,region[1]+region[2])
+                src.PlaybackRegion=NumberRange.new(region[1],finish)
+                if looped then src.LoopRegion=NumberRange.new(region[1],finish) end
+                src.TimePosition=region[1]
+            end)
+            if c.regionReady and looped and not deferred then src:Play() c.started=true end
+        end
+        c.prepare=region and cut or nil
+        src.Parent=parent
+        if region then
+            if src.IsLoaded then cut() else src.Loaded:Once(cut) end
+        elseif looped and not deferred then src:Play() c.started=true end
         return c
     end
+    local function loaded(c)
+        if c.src.IsLoaded and not c.regionReady and c.prepare then c.prepare() end
+        return c.regionReady and c.src.IsLoaded
+    end
+    -- Explicitly start downloading the selected bank; do not make silent unplayed loops
+    -- wait for the game's later global audio preload. Asset fetching is off the render path.
+    local function warm(t)
+        local pending={}
+        for _,c in ipairs(t) do if not c.src.IsLoaded then pending[#pending+1]=c.src end end
+        if #pending>0 then task.spawn(function()
+            pcall(function() game:GetService("ContentProvider"):PreloadAsync(pending) end)
+            for _,c in ipairs(t) do if c.src.Parent and c.src.IsLoaded and c.prepare then c.prepare() end end
+        end) end
+    end
+    local function pause(c)
+        if c.src.Volume~=0 then c.src.Volume=0 end
+        if c.src.IsPlaying then c.src:Pause() end
+    end
+    local function loopVolume(c,volume)
+        if volume<=.002 then pause(c) return end
+        c.src.Volume=volume
+        if loaded(c) and not c.src.IsPlaying then
+            if c.started then c.src:Resume()
+            else
+                if c.region then c.src.TimePosition=c.region[1] end
+                c.src:Play() c.started=true
+            end
+        end
+    end
     local engine={}
-    for i,b in ipairs(BANDS) do engine[i]=source("Engine "..b.name,ENGINE,true,{b.at,b.len},i==1 and 3 or 1,0,0) end
+    for i,b in ipairs(BANDS) do engine[i]=source("Engine "..b.name,ENGINE,true,{b.at,b.len},i==1 and 3 or 1,0,0,true) end
+    warm(engine)
     local tire=source("Tyres",FX,true,CLIPS.tires_loop,-4,0,-2)
     local scrape=source("Scrape",FX,true,CLIPS.scrape_loop,0,2,-1)
     local wind=source("Velocity",ENGINE,true,{7.8,4},-8,-2,-4)
@@ -27770,20 +28077,23 @@ function Mixer.create(parent)
     local reverb=Instance.new("ReverbSoundEffect")
     reverb.DecayTime=1.1 reverb.Density=.75 reverb.WetLevel=-50
     reverb.Parent=engine[3].src
-    local mix={muted=false,master=0,inside=false,pops=0,lastThrottle=0,crackle=0,lastShift=0}
+    local mix={muted=false,master=0,inside=false,pops=0,lastThrottle=0,crackle=0,lastShift=0,epoch=0,audioEpoch=0,engineOn=true}
     local function fire(clip,volume,speed)
         if mix.muted then return end
         local list=pool[clip]
         local pick=list[1]
         for _,c in ipairs(list) do if not c.src.IsPlaying then pick=c break end end
+        if not loaded(pick) then return end
+        -- A saturated one-shot slot is explicitly restarted, never Play() on a
+        -- still-playing source (native Played may otherwise not fire/replay).
+        if pick.src.IsPlaying then pick.src:Stop() end
         pick.src.Volume=volume
         pick.src.PlaybackSpeed=speed
-        if not pick.src.IsLoaded then return end
         pick.src.TimePosition=CLIPS[clip][1]
         pick.src:Play()
     end
     function mix:ready()
-        return engine[2].src.IsLoaded or engine[1].src.IsLoaded
+        return self.audioReady==true
     end
     -- R48: real recorded crashes (public Roblox audio, checked to load in this experience) instead of the synthetic
     -- bank that rang like bells: car-crash takes for heavy hits, metal crunches for the body, glass on the hardest.
@@ -27839,6 +28149,15 @@ function Mixer.create(parent)
     end
     -- ---------- R58: shots from the exhaust: each one is heard, and the flame comes with it (mix.pops counts them)
     local shots={}
+    -- Only the exhaust pools. Impacts, chimes, tyre/road/air loops remain separate.
+    local function stopShots()
+        for _,list in pairs(shots) do for _,c in ipairs(list) do
+            c.src.Volume=0 if c.src.IsPlaying then c.src:Stop() end
+        end end
+        for _,list in pairs(pool) do for _,c in ipairs(list) do
+            c.src.Volume=0 if c.src.IsPlaying then c.src:Stop() end
+        end end
+    end
     local function clipOf(name)
         local list=shots[name]
         if not list then
@@ -27853,23 +28172,34 @@ function Mixer.create(parent)
         local list=clipOf(name)
         list.at=list.at%#list+1
         local s=list[list.at].src
-        if not s.IsLoaded then return false end
+        if not loaded(list[list.at]) then return false end
+        if s.IsPlaying then s:Stop() end
         s.Volume=volume s.PlaybackSpeed=speed s.TimePosition=POPS[name][1] s:Play()
         return true
     end
     -- kind: deep, hard; strength: how loud; tail: a rattle after the first shot
     function mix:pop(n,kind,strength,tail)
         kind=kind or "hard" strength=strength or .7
-        local at=0
+        local at=0 local epoch=self.epoch local pitch=self.currentVoice and self.currentVoice.popSpeed or 1
+        local aEpoch=self.audioEpoch local audible=not self.muted
+        local function canPlay() return audible and self.audioEpoch==aEpoch and not self.muted end
+        local function valid() return self.epoch==epoch and self.engineOn end
         for i=1,n do
             task.delay(at,function()
+                if not valid() then return end
                 self.pops+=1
-                local v=(self.inside and .55 or 1)*strength*(i==1 and 1 or .55+.4*math.random())
-                if not bang(kind..math.random(1,3),.95*v,.88+math.random()*.24) then fire("pop"..math.random(1,4),.5*v,.7+math.random()*.25) end
+                local v=(self.cabinShot or 1)*strength*(i==1 and 1 or .55+.4*math.random())
+                if canPlay() and not bang(kind..math.random(1,3),.95*v,pitch*(.88+math.random()*.24)) then
+                    fire("pop"..math.random(1,4),.5*v,pitch*(.7+math.random()*.25))
+                end
             end)
             at+=.07+.1*math.random()
         end
-        if tail then task.delay(at*.8,function() self.pops+=1 bang("crack"..math.random(1,3),.6*strength*(self.inside and .55 or 1),.9+math.random()*.2) end) end
+        if tail then task.delay(at*.8,function()
+            if not valid() then return end
+            self.pops+=1
+            if canPlay() then bang("crack"..math.random(1,3),.6*strength*(self.cabinShot or 1),pitch*(.9+math.random()*.2)) end
+        end) end
     end
     -- the loops of one kind of engine, made when a car with it is driven for the first time
     local sets={}
@@ -27880,102 +28210,130 @@ function Mixer.create(parent)
         if not t then
             t={}
             for i,r in ipairs(b) do
-                local c=source("Engine "..kind..i,b.id,true,{r[1],r[2]},0,0,0)
+                local c=source("Engine "..kind..i,b.id,true,{r[1],r[2]},0,0,0,true)
                 c.grit=Instance.new("DistortionSoundEffect") c.grit.Priority=3 c.grit.Level=.05 c.grit.Parent=c.src
                 local comp=Instance.new("CompressorSoundEffect") comp.Threshold=-14 comp.Ratio=3 comp.Attack=.01 comp.Release=.12 comp.GainMakeup=2 comp.Priority=1 comp.Parent=c.src
                 c.rpm=r[3] t[i]=c
             end
-            sets[kind]=t
+            sets[kind]=t warm(t)
         end
         return t
     end
-    local spool,belt
-    local function rest(t) for _,c in ipairs(t) do if c.src.Volume~=0 then c.src.Volume=0 end if c.src.IsPlaying then c.src:Pause() end end end
-    local function sing(self,s,voice,t,load,inside,dt)
-        for k,o in pairs(sets) do if o~=t then rest(o) end end
+    local spool,belt,activeSet,bovWarmed
+    local function rest(t) if t then for _,c in ipairs(t) do pause(c) end end end
+    local function singer(self,s,voice,t,load,inside,dt)
         local red=s.red or 7000
-        -- the needle follows the crankshaft, not the frame
-        self.turn=(self.turn or 1)+(math.max(850,self.rev*red)*voice[2]-(self.turn or 1))*math.min(1,dt*22)
+        local target=math.max(850,self.rev*red)*voice[2]
+        self.turn=(self.turn or target)+(target-(self.turn or target))*math.min(1,dt*22)
         local r=self.turn
+        local lo,hi,blend=Mixer.bandBlend(BANK[voice[1]],r)
         local gain=voice[3]*(s.loud or 1)*(.42+.58*load)*(.72+.28*math.clamp(self.rev,0,1))
+        local mask=cabinHigh(voice,inside)
         for i,c in ipairs(t) do
-            local w=0
-            if r<=t[1].rpm then w=i==1 and 1 or 0
-            elseif r>=t[#t].rpm then w=i==#t and 1 or 0
-            else
-                local up=t[i+1] and math.log(r/c.rpm)/math.log(t[i+1].rpm/c.rpm)
-                local down=t[i-1] and math.log(r/t[i-1].rpm)/math.log(c.rpm/t[i-1].rpm)
-                local x=up and up>=0 and up<1 and 1-up or down and down>=0 and down<1 and down or 0
-                x=math.clamp((x-.18)/.64,0,1)
-                w=math.sin(x*math.pi/2)
+            local w=i==lo and math.cos(blend*math.pi/2) or i==hi and math.sin(blend*math.pi/2) or 0
+            if w>0 then
+                c.src.PlaybackSpeed=math.clamp((r/c.rpm)*(voice.loopRatio or 1),.5,2.6)
+                c.eq.LowGain=clampEQ(voice[4]+1+load*2) c.eq.MidGain=clampEQ(voice[5]+load*2-1)
+                c.eq.HighGain=clampEQ(voice[6]+((s.loud or 1)-1)*5-(1-load)*7-mask)
+                c.grit.Level=math.clamp((.02+.16*load*math.clamp(self.rev,0,1))*(1+((s.loud or 1)-1)*.8),0,1)
             end
-            c.src.Volume=self.master*gain*w*2.4
-            if w>.01 then
-                if not c.src.IsPlaying and c.src.IsLoaded then c.src:Play() end
-                c.src.PlaybackSpeed=math.clamp(r/c.rpm,.5,2.6)
-                c.eq.LowGain=voice[4]+1+load*2 c.eq.MidGain=voice[5]+load*2-1
-                c.eq.HighGain=math.max(-40,voice[6]+((s.loud or 1)-1)*5-(1-load)*7-(inside and 9 or 0))
-                c.grit.Level=(.02+.16*load*math.clamp(self.rev,0,1))*(1+((s.loud or 1)-1)*.8)
-            elseif c.src.IsPlaying then c.src:Pause() end
+            loopVolume(c,self.master*gain*w*2.4)
         end
     end
-    local function extra(self,voice,load,inside,on) -- turbine and belt compressor, the hum of an electric car
+    local function extra(self,voice,load,inside,on,dt)
         local a=on and (voice.turbo or 0) or 0
         local b=on and (voice.whine or voice[1]=="ev" and 1.4 or 0) or 0
         if Mixer.POPBANK==0 then return end
-        if a>0 and not spool then spool=source("Turbine",Mixer.POPBANK,true,POPS.spool,-12,0,0) end
-        if b>0 and not belt then belt=source("Compressor",Mixer.POPBANK,true,POPS.whine,-8,0,-2) end
-        self.boost=(self.boost or 0)+((load>.6 and self.rev or 0)-(self.boost or 0))*(load>.6 and .035 or .12)
-        if spool then spool.src.Volume=self.master*a*.16*self.boost*(inside and 1.2 or 1) spool.src.PlaybackSpeed=.55+.75*self.boost end
-        if belt then belt.src.Volume=self.master*b*(voice[1]=="ev" and .05+.2*load or .17*load)*math.clamp(self.rev*1.2,.05,1) belt.src.PlaybackSpeed=(voice[1]=="ev" and .22 or .45)+1.05*self.rev end
+        if a>0 and not spool then spool=source("Turbine",Mixer.POPBANK,true,POPS.spool,-12,0,0,true) warm({spool}) end
+        -- The pressure valve is a single lazy channel; fetch its existing clip with
+        -- the turbo so the first genuine high-pressure release does not wait on I/O.
+        if a>=.4 and not bovWarmed then bovWarmed=true warm(clipOf("bov")) end
+        if b>0 and not belt then belt=source("Compressor",Mixer.POPBANK,true,POPS.whine,-8,0,-2,true) warm({belt}) end
+        -- Preserve the 60 Hz response at other frame rates while avoiding stale boost
+        -- from the last vehicle. Inactive/muted/failed motors cannot play boost.
+        local target=a>0 and load>.6 and math.clamp(self.rev,0,1) or 0
+        self.boost=(self.boost or 0)+(target-(self.boost or 0))*(1-math.exp(-math.max(0,dt)*(target>0 and 2.14 or 7.67)))
+        if spool then
+            spool.src.PlaybackSpeed=.55+.75*self.boost
+            spool.eq.HighGain=clampEQ(-cabinHigh(voice,inside)*.4)
+            loopVolume(spool,self.master*a*.16*self.boost*(inside and 1.2 or 1))
+        end
+        if belt then
+            belt.src.PlaybackSpeed=(voice[1]=="ev" and .22 or .45)+1.05*self.rev
+            loopVolume(belt,self.master*b*(voice[1]=="ev" and .05+.2*load or .17*load)*math.clamp(self.rev*1.2,.05,1))
+        end
     end
     mix.bang=bang mix.setOf=setOf
     function mix:kind(s) return Mixer.voice(s)[7] end
     function mix:tick(s,v,dt,inside,garage)
-        if self.inside~=inside then
-            self.inside=inside
-            for _,c in ipairs(channels) do c.eq.HighGain=c.high-(inside and 9 or 0) end
-        end
-        local wanted=(self.muted or v.failed) and 0 or garage and .3*(self.away or 1) or inside and .7 or .9
-        self.master=self.master+(wanted-self.master)*math.min(1,dt*7)
         local rpm,drive=v.rpm,v.throttle
         local voice=Mixer.voice(s)
+        local changed=self.currentID~=s.id or self.currentState~=v
+        local failed=v.failed==true
+        if changed or (failed and self.engineOn) then
+            self.epoch+=1 self.crackle=0 self.lastThrottle=drive self.lastShift=v.shift
+            self.releaseGrace=0 self.ventArmed=false self.ventCooldown=0
+            stopShots()
+        end
+        if changed then self.turn=nil self.boost=0 end
+        self.currentID=s.id self.currentState=v self.currentVoice=voice self.engineOn=not failed
+        -- Muting stops existing exhaust clips immediately and invalidates their scheduled audio,
+        -- including a quick mute/unmute within a crackle. Visual exhaust events remain physical.
+        if self.muted and not self.lastMuted then
+            self.audioEpoch+=1
+            stopShots()
+        end
+        self.lastMuted=self.muted
+        local mask=cabinHigh(voice,inside)
+        if self.inside~=inside or changed then
+            self.inside=inside
+            for _,c in ipairs(channels) do c.eq.HighGain=clampEQ(c.high-mask) end
+        end
+        self.cabinShot=inside and (voice.openRoof and .87 or .55) or 1
+        local wanted=(self.muted or v.failed) and 0 or garage and .3*(self.away or 1) or inside and (voice.openRoof and .84 or .7) or .9
+        self.master=self.master+(wanted-self.master)*math.min(1,dt*7)
         self.rev=rpm
         local own=voice[1]~="ev" and setOf(voice[1]) or nil
         local ready=voice[1]=="ev" and Mixer.POPBANK~=0 or false
-        if own then ready=true for _,c in ipairs(own) do if not c.src.IsLoaded then ready=false end end end
-        -- Firing frequency of a V8 from idle (~48 Hz) to redline (~250 Hz), scaled per car.
-        local f=(48+rpm*205)*(s.tone or 1)^.35
+        if own then ready=true for _,c in ipairs(own) do if not loaded(c) then ready=false break end end end
+        local chosen=ready and own or nil
+        -- The old branch only silenced old sets after the replacement bank loaded.
+        -- On every bank switch remove old Sound volumes, even if the new bank is absent.
+        if activeSet~=chosen then rest(activeSet) activeSet=chosen end
+        self.mode=chosen and voice[1] or ready and "ev" or "fallback"
+        self.audioReady=ready and own~=nil or self.mode=="fallback" and (loaded(engine[1]) or loaded(engine[2])) or false
+        local f=fallbackFrequency(s,voice,rpm)
         local load=drive*(v.shift>0 and .3 or 1)
         local gain=(.55+.45*load)*(s.name=="NORD" and .9 or 1)
-        local weights={}
-        for i,b in ipairs(BANDS) do weights[i]=0 end
-        if f<=BANDS[1].f then weights[1]=1
-        else
+        if voice.cyl then gain=gain*voice[3]*(s.loud or 1) end
+        local low,high,blend=1,1,0
+        if f>=BANDS[#BANDS].f then low=#BANDS high=low
+        elseif f>BANDS[1].f then
             for i=1,#BANDS-1 do
-                local a,b=BANDS[i],BANDS[i+1]
-                if f<=b.f or i==#BANDS-1 then
-                    local t=math.clamp((f-a.f)/(b.f-a.f),0,1)
-                    weights[i]=math.cos(t*math.pi/2) weights[i+1]=math.sin(t*math.pi/2)
-                    break
+                if f<=BANDS[i+1].f then
+                    low,high=i,i+1 blend=math.clamp((f-BANDS[i].f)/(BANDS[i+1].f-BANDS[i].f),0,1) break
                 end
             end
         end
-        if ready and own then sing(self,s,voice,own,load,inside,dt) elseif ready then for _,o in pairs(sets) do rest(o) end end
-        extra(self,voice,load,inside,not garage or true)
+        if chosen then singer(self,s,voice,chosen,load,inside,dt) end
+        local boostBefore=self.boost or 0
+        extra(self,voice,load,inside,self.engineOn and not self.muted,dt)
+        if self.mode=="ev" then self.audioReady=belt~=nil and loaded(belt) end
         for i,c in ipairs(engine) do
-            local w=ready and 0 or weights[i]
-            -- Louder, fuller engine: the bank is mono and quiet, so it sits well above the effects bus.
-            c.src.Volume=self.master*gain*w*(i==1 and 1.7 or 1.45)*(inside and .85 or 1)
+            local w=not ready and (i==low and math.cos(blend*math.pi/2) or i==high and math.sin(blend*math.pi/2) or 0) or 0
+            local cab=inside and (voice.openRoof and .96 or .85) or 1
             if not c.grit then
                 c.grit=Instance.new("DistortionSoundEffect") c.grit.Priority=3 c.grit.Parent=c.src
                 local comp=Instance.new("CompressorSoundEffect") comp.Threshold=-16 comp.Ratio=3 comp.Attack=.01 comp.Release=.12 comp.GainMakeup=2 comp.Priority=1 comp.Parent=c.src
             end
-            c.grit.Level=.06+.26*load*math.clamp(rpm,0,1)
-            c.src.PlaybackSpeed=math.clamp(f/BANDS[i].f,.55,1.9)
-            c.eq.HighGain=c.high-(inside and 9 or 0)-(1-load)*6
-            c.eq.MidGain=load*3-1
-            c.eq.LowGain=(c.low or 0)+2+load*2
+            if w>0 then
+                c.grit.Level=math.clamp((.06+.26*load*math.clamp(rpm,0,1))*(voice.cyl and (1+((s.loud or 1)-1)*.5) or 1),0,1)
+                c.src.PlaybackSpeed=math.clamp(f/BANDS[i].f,.55,voice.cyl and 3.2 or 1.9)
+                c.eq.HighGain=clampEQ(c.high+(voice.cyl and voice[6]+((s.loud or 1)-1)*5 or 0)-mask-(1-load)*6)
+                c.eq.MidGain=clampEQ(load*3-1+(voice.cyl and voice[5] or 0))
+                c.eq.LowGain=clampEQ(2+load*2+(voice.cyl and c.low+voice[4] or 0))
+            end
+            loopVolume(c,self.master*gain*w*(i==1 and 1.7 or 1.45)*cab)
         end
         local air=math.clamp(math.abs(v.speed)/245,0,1.35)
         tire.src.Volume=self.master*math.clamp((v.slide-.15)*.4,0,.45)
@@ -27987,9 +28345,28 @@ function Mixer.create(parent)
         road.src.PlaybackSpeed=.55+air*.95
         wind.src.Volume=self.master*.27*air*air
         wind.src.PlaybackSpeed=.64+air*.48
-        -- Overrun crackle: lifting off the throttle at high rpm, and every upshift, pops the exhaust.
-        local lifted=self.lastThrottle>.6 and drive<.2 and rpm>.5
-        local shifted=v.shift>0 and self.lastShift<=0 and rpm>.45 and drive>.4
+        -- Dynamics smooths throttle across fixed physics steps. A single-frame >.6
+        -- to <.2 test never triggers under normal input. Arm on real load; consume
+        -- once on release within half a second, not on small repeated pedal changes.
+        -- Pressure vents earlier than exhaust crackle; use pressure before this
+        -- frame's decay, never a remembered high boost from several seconds ago.
+        local lifted,vent=false,false
+        local turbo=(voice.turbo or 0)>=.4
+        self.ventCooldown=math.max(0,(self.ventCooldown or 0)-math.max(0,dt))
+        if garage or not self.engineOn then self.releaseGrace=0 self.ventArmed=false
+        elseif drive>.6 then
+            self.releaseGrace=.5
+            if turbo and load>.6 and self.ventCooldown==0 and math.max(boostBefore,self.boost or 0)>.35 then self.ventArmed=true end
+        else
+            local grace=self.releaseGrace or 0
+            if drive<.2 and grace>0 then
+                lifted=not changed and rpm>.5 self.releaseGrace=0
+            else self.releaseGrace=math.max(0,grace-math.max(0,dt)) end
+            if drive<.52 and self.ventArmed then
+                vent=not changed and boostBefore>.35 self.ventArmed=false
+            end
+        end
+        local shifted=not changed and self.engineOn and v.shift>0 and self.lastShift<=0 and rpm>.45 and drive>.4
         local eager=math.min(1.3,voice[8]*(s.popsK or 1)+(s.popsAdd or 0))
         if not garage and eager>.04 and (lifted or shifted) then
             local hot=math.clamp(eager*(.55+.6*rpm),0,1.2)
@@ -27997,11 +28374,20 @@ function Mixer.create(parent)
             else self:pop(math.max(1,math.floor(hot*3+math.random())),voice[7],.6+.4*hot,hot>.6 and math.random()<hot) end
             self.crackle=.25+.6*eager
         end
-        if not garage and (voice.turbo or 0)>=.4 and (lifted or shifted) and (self.boost or 0)>.35 then bang("bov",.5*voice.turbo*(inside and .8 or 1),.9+math.random()*.2) end
-        if self.crackle>0 then
+        if not garage and turbo and (vent or shifted and boostBefore>.35) then
+            -- A clutch shift can vent this same pressure before the pedal reaches
+            -- the release threshold. Do not restart the valve clip twice within it.
+            self.ventArmed=false
+            if self.ventCooldown==0 then
+                bang("bov",.5*voice.turbo*(inside and .8 or 1),.9+math.random()*.2)
+                self.ventCooldown=.18
+            end
+        end
+        if not garage and self.engineOn and self.crackle>0 then
             self.crackle=self.crackle-dt
             if drive<.15 and rpm>.4 and math.random()<dt*7*eager then self:pop(1,voice[7],.35+.4*math.random()) end
         end
+        if garage then self.crackle=0 end
         self.lastThrottle=drive self.lastShift=v.shift
         local tunnel=v.edge and v.edge.k==1 and v.edge.s>12800 and v.edge.s<13290
         reverb.WetLevel=(tunnel or v.edge and v.edge.tunnel) and -7 or -55
@@ -28140,6 +28526,13 @@ function UI.create(G,player,input,R,palette,action)
     end
     -- R50: authors of the licensed models (CC BY 4.0 asks for the credit to be shown)
     btn(extra,191,129,182,37,"АВТОРЫ","credits",13)
+    local inspectEntry=btn(options,0,323,374,76,"ОСМОТР  •  БЕЗ МЕНЮ","studioinspect",18,glass)
+    inspectEntry.Visible=false
+    local inspectBar=frame(garage,0,0,700,76,dark,.15,12) inspectBar.Name="StudioInspectBar" inspectBar.Visible=false
+    local inspectCabin=btn(inspectBar,0,0,150,76,"САЛОН","inspectcabin",17,glass)
+    local inspectRear=btn(inspectBar,0,0,150,76,"МОТОР","inspectrear",17,glass)
+    local inspectLamps=btn(inspectBar,0,0,150,76,"ФАРЫ","inspectlamps",17,glass)
+    local inspectBack=btn(inspectBar,0,0,150,76,"НАЗАД","inspectback",17,ice,dark)
     local compare=btn(menu,246,52,149,29,"СРАВНИТЬ","compare",12)
     local against=label(menu,0,172,397,19,"",12,ice)
     local soundDot=frame(sound,9,18,7,7,amber,0,4)
@@ -28302,7 +28695,27 @@ function UI.create(G,player,input,R,palette,action)
         lampBtn.Text=on and "ФАРЫ  ●" or "ФАРЫ  ○"
         lampBtn.TextColor3=on and color(0xFFE9B0) or color(0xF1F5FB)
     end
+    function ui:inspectionLayout()
+        local f=self.scale or 1 local W,H=self.width,self.height
+        local h=math.max(76,math.ceil(44/f))
+        inspectEntry.Size=U(374,h) inspectEntry.TextSize=math.max(18,math.ceil(13/f))
+        local shown={} for _,b in ipairs({inspectCabin,inspectRear,inspectLamps,inspectBack}) do if b.Visible then shown[#shown+1]=b end end
+        local w=math.min(W-24,760) local n=math.max(1,#shown) local gap=8 local each=(w-(n+1)*gap)/n
+        inspectBar.Size=U(w,h+2*gap) inspectBar.Position=U((W-w)*.5,H-h-3*gap)
+        for i,b in ipairs(shown) do b.Size=U(each,h) b.Position=U(gap+(i-1)*(each+gap),gap) b.TextSize=math.max(16,math.ceil(11/f)) end
+    end
+    function ui:inspection(active,state)
+        state=state or {}
+        menu.Visible=not active options.Visible=not active shade.Visible=not active inspectBar.Visible=active
+        note.Visible=not active and not self.portrait best.Visible=not active
+        inspectCabin.Visible=state.canCabin==true inspectRear.Visible=state.canRear==true inspectLamps.Visible=state.canLamps==true
+        inspectCabin.Text=state.cabin and "КУЗОВ" or "САЛОН" inspectRear.Text=state.rear and "ЗАКРЫТЬ" or "МОТОР"
+        inspectLamps.Text=state.lamps and "ФАРЫ ●" or "ФАРЫ ○"
+        self:inspectionLayout()
+    end
     function ui:layout(w,h)
+        local available=self.inspectEligible==true and G.studio==true and not (G.works and G.works.open) and not G.inspectPanels
+        if inspectEntry.Visible~=available then inspectEntry.Visible=available end
         -- R50: the screen can report 1x1 for the first moments on a phone; until it is known the 1280x720 defaults above
         -- are used (without them the first picture failed and the whole game stayed on the loading screen).
         if self.laid and self.w==w and self.h==h or w<2 or h<2 then return end
@@ -28327,8 +28740,9 @@ function UI.create(G,player,input,R,palette,action)
             menu.Position=U(math.max(38,W*.043),(H-604)*.5)
         end
         options.Position=U(W-402,math.max(61/factor,vert and 118 or 77))
+        self:inspectionLayout()
         note.Position=U(W-699,H-46)
-        note.Visible=not vert
+        note.Visible=not vert and not G.inspectPanels
         best.Position=U(W-602,vert and 219 or H-90)
         controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
         hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
@@ -28400,11 +28814,13 @@ function UI.create(G,player,input,R,palette,action)
     function ui:showMenu(show)
         if creditPanel then creditPanel:Destroy() creditPanel=nil end
         garage.Visible,hud.Visible=show,not show
+        if not show then self:inspection(false) end
         banner.Visible=false
         table.clear(active)
     end
     function ui:select(s,id,paint,route,timed,sky,flow,mix,record)
         stage.Text=G.studio and "НА УЛИЦУ" or "В СТУДИЮ"
+        inspectEntry.Visible=self.inspectEligible==true and G.studio==true and not (G.works and G.works.open) and not G.inspectPanels
         rimBtn.Text=s.asset and "МАСТЕРСКАЯ   ›" or ""
         compare.Text=G.compare and "СБРОСИТЬ" or "СРАВНИТЬ"
         against.Text=G.compare and string.format("К %s     %+d км/ч     %+.1f с до 100     %+d%% сцепл.",G.compare.series,s.top-G.compare.top,106/(s.accel-6)-106/(G.compare.accel-6),math.floor((s.grip-G.compare.grip)*80)) or ""
@@ -29693,7 +30109,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
     {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
-    {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",74296785961426}, -- R64: original geometry, separate brake assemblies
+    {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",94910244188112}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
@@ -29742,6 +30158,13 @@ if VXR_ASSET_ID>0 then
         table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
     end end
 end
+-- Load the optional high detail before the source base car becomes selectable. Traffic uses its old body only.
+local SIROCCO_ENGINE_ID=107009182757896 -- approved exact 2df5c4ea reviewed source GLB
+if SIROCCO_ENGINE_ID>0 then
+    for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_sirocco_v3" then
+        table.insert(CAR_ASSETS,i,{"r65_sirocco_engine_v1",SIROCCO_ENGINE_ID}) break
+    end end
+end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
@@ -29777,7 +30200,7 @@ task.spawn(function()
             local inner=res:GetChildren()
             if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
             model.Name=name
-            if name:match("_v3$") or name:match("_t3$") then
+            if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then
                 -- Keep only the joints each skinned part can use (its box plus one lattice cell); the rest would be
                 -- replicated to every client for nothing.
                 local ref
@@ -29811,7 +30234,7 @@ task.spawn(function()
                 end
             end
             model:SetAttribute("Bones",bones) model:SetAttribute("BonedParts",boned) model:SetAttribute("MeshParts",meshes) model:SetAttribute("ImportedAssetId",id)
-            if name:match("_v3$") or name:match("_t3$") then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
+            if name:match("_v3$") or name:match("_t3$") or name=="r65_sirocco_engine_v1" then print("[NYD] asset",name,"meshes",meshes,"boned",boned,"bones",bones) end
             if name:match("^fashion_watch_") then
                 -- The approved GLBs all have a REF node whose actual mesh.name is Cube.001.
                 -- Some Roblox imports use mesh.name instead of node.name. Normalize only that unique,
@@ -31713,12 +32136,14 @@ local orbit,orbitHold,drag,dragX=-.79,0,nil,0
 local stick,rt,lt=0,0,0
 local down={}
 local zoom,elevation,dragY=25,6.1,0
-function G.lensGarage() return G.effects and garage and G.quality>=3 or false end
+function G.lensGarage() return G.effects and garage and not G.studio and G.quality>=3 or false end
 local function prefs()
-    glow.Enabled=G.effects and G.quality>1
-    rays.Enabled=G.effects and G.quality>1
+    local studio=garage and G.studio
+    glow.Enabled=G.effects and G.quality>1 and not studio
+    rays.Enabled=G.effects and G.quality>1 and not studio
     lighting.GlobalShadows=G.quality>1
     blur.Enabled=G.lensGarage()
+    if G.studioLights then G.studioLights() end
 end
 local button=Enum.KeyCode
 local keyboard={
@@ -31726,7 +32151,7 @@ local keyboard={
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
-    [button.B]="skeleton",
+    [button.B]="skeleton",[button.L]="lamps",
     [button.K]="test",[button.ButtonY]="test",[button.Right]="next",[button.D]="next",[button.DPadRight]="next",
     [button.Left]="prev",[button.A]="prev",[button.DPadLeft]="prev",
     [button.Return]="start",[button.ButtonA]="start",[button.Space]="start",
@@ -31755,10 +32180,11 @@ local function mark()
     end
 end
 local function refresh()
+    ui.inspectEligible=rig~=nil and rig.kit~=nil and rig.kit.v3==true
     ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route])
 end
 local function setMode()
-    if rig then rig:camera((garage and G.workshopCabin==true) or (cameraMode==3 and not garage and not player:GetAttribute("OnFoot"))) end
+    if rig then rig:camera((garage and (G.workshopCabin==true or G.inspectPanels and G.inspectPanels.cabin==true)) or (cameraMode==3 and not garage and not player:GetAttribute("OnFoot"))) end
     motion.reset(v)
     prefs()
 end
@@ -31780,13 +32206,14 @@ function G.sourceReady(m)
 end
 local function spawn()
     if not G.sourceReady(Motors[index]) then return false end
+    if G.inspectPanels and G.closeInspection then G.closeInspection() end
     effects:clear()
     if car then rig.skin:release() car:Destroy() end
     spec=Motors[index]
     car=G.group(nil,"Driver")
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
-    rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
+    rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"),garage)
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
@@ -32065,53 +32492,111 @@ task.spawn(function()
     G.refreshOwned()
     if rig and spec and spec.asset and not rig.kit and ((G.kit3 and (G.kit3(spec.asset.."_v3") or G.kit3(spec.asset.."_t3"))) or G.kit(spec.asset.."_skin") or G.kit(spec.asset)) then spawn() end
 end)
--- An isolated circular presentation bay keeps city geometry out of the orbit.
+-- Isolated automotive photo bay. Actual broad lamps illuminate the genuine materials;
+-- an enclosed architectural room replaces the decorative neon ring and repeated strips.
 local bay=G.root(nil,"NYD Atelier")
 local studioFrame=C(0,1420,0)
-local function studioPart(cf,size,col,material,shape,reflect)
-    return G.part(bay,cf,size,col,material,shape,nil,reflect)
-end
-local steel,neon=Enum.Material.Metal,Enum.Material.Neon
-local function disc(r,h,y,c,mat,refl)
-    return studioPart(C(0,y,0)*A(0,0,pi/2),V(h,2*r,2*r),c,mat,Enum.PartType.Cylinder,refl)
-end
-disc(76,.55,-.77,0x353B44,Enum.Material.Concrete)
-disc(14.8,.17,-.41,0xB4C3D0,steel,.22)
-disc(14.6,.18,-.265,0xF5C78C,neon)
-disc(14.51,.19,-.102,0x424B58,Enum.Material.SmoothPlastic,.23)
-disc(73,.48,32,0x161B25,steel)
-for j=0,47 do
-    local f=A(0,2*pi*j/48,0)
-    studioPart(f*C(0,15,-67),V(8.96,34,1),j%3==0 and 0x333C4A or 0x272F3C,steel,nil,.11)
-    studioPart(f*C(0,.15,-66),V(8.79,.16,.3),0xE5C295,neon)
-    studioPart(f*C(0,26,-66),V(8.79,.27,.25),0xA3C6E4,neon)
-    studioPart(f*C(0,19,-15),V(2.07,.2,1.63),0xEBECED,neon)
-    if j%6==0 then
-        local sign=studioPart(f*C(0,10,-65)*A(0,pi,0),V(25,4,.34),0x222C38,steel)
-        G.sign(sign,"N Y D   /   0 2",0xE6EBF0)
-    elseif j%3==1 then
-        studioPart(f*C(0,12,-65),V(.68,22,.95),0xC4D5E3,neon)
+do
+    local smooth,concrete,metal=Enum.Material.SmoothPlastic,Enum.Material.Concrete,Enum.Material.Metal
+    local function part(name,cf,size,col,mat,reflect,shadow)
+        local p=G.part(bay,cf,size,col,mat,nil,nil,reflect)
+        p.Name=name
+        if shadow==false then p.CastShadow=false end
+        return p
     end
-end
-local lamps={}
-for _,side in ipairs({1,-1}) do
-    for _,endZ in ipairs({1,-1}) do
-        local f=C(side*9,13,endZ*8)*A(0,side*.37,side*.49)
-        local tile=studioPart(f,V(4,.25,12),side==1 and 0xE0EEFF or 0xFFE7CB,neon)
+    -- At maximum portrait zoom the camera remains inside all four solid 1.5-stud walls.
+    part("Polished concrete",C(0,-.8,0),V(142,1.56,142),0x777B80,concrete,.06)
+    part("Inspection slab",C(0,-.011,0),V(34,.022,38),0x898D90,concrete,.08,false)
+    for _,x in ipairs({-44,-23,23,44}) do
+        part("Slab joint",C(x,-.015,0),V(.045,.012,138),0x64686D,smooth,0,false)
+    end
+    for _,z in ipairs({-44,-24,24,44}) do
+        part("Slab joint",C(0,-.015,z),V(138,.012,.045),0x64686D,smooth,0,false)
+    end
+    part("Closed ceiling",C(0,23,0),V(142,1.6,142),0x575B60,smooth)
+    for j=0,3 do
+        local f=A(0,pi*j/2,0)
+        part("Wall",f*C(0,11,-68),V(138,24,1.6),0xB9BDBF,concrete)
+        part("Lower wall",f*C(0,2.1,-67.12),V(137.5,4.2,.24),0x42464B,smooth)
+        part("Wall coping",f*C(0,4.28,-67),V(137.5,.18,.27),0x858A8D,metal,.08,false)
+        for _,x in ipairs({-45,0,45}) do
+            part("Recess seam",f*C(x,13.3,-67.13),V(.11,17.9,.18),0x9B9EA1,smooth,0,false)
+        end
+    end
+    -- A quiet professional service wall, not a fully illuminated sci-fi logo.
+    local wall=A(0,pi,0)
+    part("Service reveal",wall*C(0,8.5,-66.8),V(30,13,.44),0x383D42,metal,.06)
+    for j=0,5 do
+        part("Service shutter",wall*C(0,3.2+j*2.08,-66.52),V(28.8,1.96,.28),0x777D83,metal,.10,false)
+    end
+    local sign=part("Atelier plaque",wall*C(0,17.2,-66.85),V(20,2,.22),0x44484B,metal,.05,false)
+    G.sign(sign,"N Y D   /   A T E L I E R",0xEBEDF0,Enum.NormalId.Back)
+    local lamps={}
+    local function softbox(name,cf,size,color,brightness)
+        local box=part(name,cf,size,0xF5F5F2,smooth,0,false)
         local lamp=Instance.new("SurfaceLight")
-        lamp.Face=Enum.NormalId.Bottom lamp.Range=33 lamp.Angle=97 lamp.Color=tile.Color
-        lamp.Brightness=1.38 lamp.Parent=tile
+        lamp.Name=name lamp.Face=Enum.NormalId.Bottom lamp.Range=27 lamp.Angle=106
+        lamp.Color=G.color(color) lamp.Brightness=brightness lamp.Shadows=false lamp.Parent=box
         lamps[#lamps+1]=lamp
+        -- Small dark suspension, outside the actual diffuser faces.
+        for _,z in ipairs({-size.Z*.35,size.Z*.35}) do
+            local at=cf*V(0,.15,z)
+            part("Ceiling suspension",C(at.X,(at.Y+22.2)/2,at.Z),V(.12,22.2-at.Y,.12),0x56595D,metal,0,false)
+        end
+    end
+    -- Bottom normals point toward the car, not away as in the old side-tilted emitters.
+    softbox("Key softbox",C(-9.5,12.4,0)*A(0,0,.58),V(5.5,.24,20),0xFFF4E8,1.7)
+    softbox("Fill softbox",C(9.5,12.4,0)*A(0,0,-.58),V(5.5,.24,20),0xE9F1FF,1.5)
+    softbox("Front softbox",C(0,12.8,-12.5)*A(-.72,0,0),V(12.5,.24,4.6),0xF3F4F5,1.1)
+    softbox("Rear softbox",C(0,12.8,12.5)*A(.72,0,0),V(12.5,.24,4.6),0xF4EEE8,.9)
+    function G.studioLights()
+        local q=G.quality or 2
+        for i,l in ipairs(lamps) do
+            l.Enabled=bay.Parent~=nil and (i<=2 or q>=3)
+            l.Shadows=l.Enabled and q>=3 and i==1
+        end
     end
 end
 bay:PivotTo(studioFrame)
 G.studio=true
 G.rims=1
+G.previewLampChoice=nil
+function G.studioLamp(on)
+    if not garage or not G.studio or not bay.Parent then return false end
+    if on==nil then G.previewLampChoice=not G.previewLampChoice else G.previewLampChoice=on==true end
+    if rig then rig.lampState=nil end
+    return G.previewLampChoice
+end
+-- A restrained actual light from the donor cabin, only during explicit interior inspection.
+-- No faux projected badge, door movement or trim geometry; current source hinges are not
+-- certified for a door-opening animation, so do not project nonexistent courtesy lamps.
+function G.studioCourtesy(rig,on)
+    if not rig then return end
+    local lamp=rig.studioCourtesy
+    if not on then
+        if lamp and lamp.Enabled then lamp.Enabled=false end
+        return
+    end
+    local meta=rig.kit and rig.kit.meta
+    local d=meta and meta.doors
+    if not d or not d.L or not d.R or not rig.body.PrimaryPart then return end
+    if not lamp then
+        local a=Instance.new("Attachment") a.Name="Inspection cabin fill"
+        a.Position=V(0,meta.dims.height*.54,(d.L.z+d.L.z1+d.R.z+d.R.z1)*.25) a.Parent=rig.body.PrimaryPart
+        lamp=Instance.new("PointLight") lamp.Name="Inspection cabin fill"
+        lamp.Color=G.color(0xE5D9FA) lamp.Range=6 lamp.Brightness=.60 lamp.Shadows=false
+        lamp.Enabled=false lamp.Parent=a rig.studioCourtesy=lamp
+    end
+    if not lamp.Enabled then lamp.Enabled=true end
+end
 local function atelier(visible)
+    local was=bay.Parent~=nil
     G.studio=visible
     bay.Parent=visible and workspace or nil
-    if rig then rig.stand=nil end
-    for k,l in ipairs(lamps) do l.Enabled=G.quality>=3 or k%2==1 end
+    if visible and not was then G.previewLampChoice=false elseif not visible then G.previewLampChoice=nil end
+    if rig then rig.stand=nil rig.lampState=nil if not visible then G.studioCourtesy(rig,false) end end
+    light.setStudio(visible and garage)
+    prefs()
 end
 flow.dest=1
 local function startPoint()
@@ -32120,6 +32605,7 @@ local function startPoint()
 end
 -- R53: no car in the street (it stands in the car park): the object waits far outside the city.
 function G.stow()
+    if G.closeInspection then G.closeInspection() end
     G.limbo=true
     trial={active=false,gates={},next=1,elapsed=0} mark()
     v=D.start({x=-13800,y=0,z=14000,yaw=0})
@@ -32130,11 +32616,24 @@ function G.stow()
         for _,l in ipairs(rig.lamps or {}) do l.Enabled=false end rig.lampState=nil
     end
 end
+function G.closeInspection()
+    local state=G.inspectPanels if not state then return end
+    if rig and rig.skin and rig.skin.inspectEngine then rig.skin:inspectEngine(false,0,true) end
+    G.inspectPanels=nil G.inspectRear=nil
+    if G.studioLamp then G.studioLamp(state.oldStudioLamp==true) end
+    if rig then rig:camera(false) rig.stand=nil end
+    ui:inspection(false)
+    G.preview=state.oldPreview orbit=state.oldOrbit elevation=state.oldElevation orbitHold=now+1.5 drag=nil
+end
 function G.leaveStudio()
+    G.closeInspection()
     if not garage then return end
+    G.workshopEngine=false G.workshopEngineDetailed=false
+    if rig and rig.skin.inspectEngine then rig.skin:inspectEngine(false,0,true) end
     garage=false atelier(false) flow.test=false ui:showMenu(false) drag=nil
 end
 local function toGarage()
+    G.closeInspection()
     G.limbo=false
     if damageUi then damageUi(nil) end
     if G.leaveStolen then G.leaveStolen() end
@@ -32163,16 +32662,21 @@ local function testRig()
     end
 end
 local function launch(bench)
+    G.closeInspection()
     if not G.sourceReady(spec or Motors[index]) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,now) return end
     if G.works then G.works.close(true) end
+    G.workshopEngine=false G.workshopEngineDetailed=false
+    if rig and rig.skin.inspectEngine then rig.skin:inspectEngine(false,0,true) end
     atelier(false)
-    garage=false
+    garage=false prefs()
     flow.test=bench==true
     flow.protect=flow.time+1.4
     ui:showMenu(false)
     score=0
     local r=R.routes[route]
     place(bench and R.bench or startPoint())
+    -- Weak devices keep the original deformable engine on the road, detailed view in the studio only.
+    if rig and rig.skin.engineHigh and G.quality<=2 then spawn() end
     trial={bench=bench,next=1,active=timed and not bench,elapsed=0,gates=r.gates,target=r.target,started=false}
     mark()
     if bench then
@@ -32236,7 +32740,35 @@ command=function(key)
     if key=="skeleton" then G.wireView=not G.wireView
     elseif key=="audio" then mix.muted=not mix.muted
     elseif garage then
-        if key=="bay" then atelier(not G.studio)
+        if G.inspectPanels then
+            local s=G.inspectPanels
+            if key=="inspectback" or key=="studioinspect" then G.closeInspection()
+            elseif key=="inspectcabin" and s.canCabin then
+                s.cabin=not s.cabin s.yaw=.45 s.pitch=-.10
+                if s.cabin then s.rear=false G.inspectRear=nil if rig.skin.inspectEngine then rig.skin:inspectEngine(false,0,true) end end
+                rig:camera(s.cabin)
+                if s.cabin and rig.cabin and not rig.cabin.inside then s.cabin=false rig:camera(false) ui:message("САЛОН ЕЩЁ ЗАГРУЖАЕТСЯ",2.5,now) end
+                rig.stand=nil ui:inspection(true,s)
+            elseif key=="inspectrear" and s.canRear then
+                s.rear=not s.rear s.cabin=false G.inspectRear=s.rear or nil rig:camera(false) rig.stand=nil
+                if s.rear then orbit=2.62 elevation=7 orbitHold=now+4 end
+                ui:inspection(true,s)
+            elseif key=="inspectlamps" and s.canLamps and G.studioLamp then
+                s.lamps=not s.lamps G.studioLamp(s.lamps) ui:inspection(true,s)
+            elseif key=="zoom" then G.preview=G.preview==.8 and 1 or .8 end
+            return
+        elseif key=="studioinspect" then
+            if not G.studio or not rig or not rig.kit or not rig.kit.v3 or G.works and G.works.open then return end
+            local s={cabin=false,rear=false,doors=false,lamps=G.previewLampChoice==true,yaw=.45,pitch=-.10,
+                oldOrbit=orbit,oldElevation=elevation,oldPreview=G.preview,oldStudioLamp=G.previewLampChoice==true,
+                canCabin=spec.sourceCabin==true or rig.cabin~=nil and not rig.cabin.d.guest,
+                canRear=spec.asset=="r63_sirocco" and rig.skin.inspectEngine~=nil and rig.skin.engineHigh==true,
+                canLamps=G.studioLamp~=nil}
+            G.inspectPanels=s G.inspectRear=nil G.preview=1 orbit=-.79 elevation=5.8 orbitHold=now+10 drag=nil
+            if G.studioLamp then G.studioLamp(s.lamps) end
+            ui:inspection(true,s) rig:camera(false) return
+        elseif key=="bay" then atelier(not G.studio)
+        elseif key=="lamps" then G.studioLamp()
         elseif key=="works" then if G.works then G.works.show(spec) end return
         elseif G.works and G.works.open and (key=="start" or key=="park" or key=="test" or key=="color" or key:sub(1,5)=="paint") then return
         elseif key=="compare" then G.compare=G.compare and nil or spec
@@ -32339,8 +32871,13 @@ input.InputChanged:Connect(function(io,processed)
     if garage and io.UserInputType==Enum.UserInputType.MouseWheel then G.preview=clamp((G.preview or 1)-io.Position.Z*.045,.77,1.4) end
     if cameraMode==4 and io.UserInputType==Enum.UserInputType.MouseWheel then zoom=clamp(zoom-io.Position.Z*2,16,50) end
     if drag and (garage or cameraMode==4) and (drag==io or io.UserInputType==Enum.UserInputType.MouseMovement) then
-        orbit=orbit+(io.Position.X-dragX)*.006/ui.scale
-        elevation=clamp(elevation+(io.Position.Y-dragY)*.032/ui.scale,1.3,18)
+        if G.inspectPanels and G.inspectPanels.cabin then
+            local s=G.inspectPanels s.yaw=clamp(s.yaw+(io.Position.X-dragX)*.004/ui.scale,-1.15,1.35)
+            s.pitch=clamp(s.pitch-(io.Position.Y-dragY)*.003/ui.scale,-.45,.32)
+        else
+            orbit=orbit+(io.Position.X-dragX)*.006/ui.scale
+            elevation=clamp(elevation+(io.Position.Y-dragY)*.032/ui.scale,1.3,18)
+        end
         dragY=io.Position.Y
         dragX=io.Position.X
         orbitHold=now+3.8
@@ -32388,16 +32925,121 @@ local function progressTrial(dt,gas)
         mark()
     end
 end
+-- Exact donor seats and windshield rays measured from the approved original meshes.
+-- The old legacy steering-radius eye could sit above these low supercar roofs.
+local sourceEyes={r63_sirocco=V(-1.33,3.55,-.35),r63_velaro=V(-1.22,3.65,-.35),r64_vxr=V(-1.38,3.30,-.20)}
+-- Fit the actual source's conservative rest envelope inside the free area beside the
+-- existing menu. No per-frame descendant scan; a new rig gets a fresh cached envelope.
+function G.studioFraming(cf,rig,spec,ui,orbit,elevation)
+    local box=rig.studioBounds
+    if not box then
+        local lo,hi=V(1e9,1e9,1e9),V(-1e9,-1e9,-1e9)
+        local function extent(localCF,size)
+            local h=size*.5
+            for _,x in ipairs({-h.X,h.X}) do for _,y in ipairs({-h.Y,h.Y}) do for _,z in ipairs({-h.Z,h.Z}) do
+                local p=localCF*V(x,y,z)
+                lo=V(math.min(lo.X,p.X),math.min(lo.Y,p.Y),math.min(lo.Z,p.Z))
+                hi=V(math.max(hi.X,p.X),math.max(hi.Y,p.Y),math.max(hi.Z,p.Z))
+            end end end
+        end
+        if rig.kit and rig.kit.v3 then
+            for _,e in ipairs(rig.kit.body) do extent(e.cf,e.size) end
+            for _,list in pairs(rig.kit.wheels) do for _,e in ipairs(list) do extent(e.cf,e.size) end end
+        else
+            local inv=cf:Inverse()
+            local function model(root)
+                for _,p in ipairs(root:GetDescendants()) do
+                    if p:IsA("BasePart") and p.Transparency<.99 then extent(inv*p.CFrame,p.Size) end
+                end
+            end
+            model(rig.body)
+            for _,w in ipairs(rig.wheels or {}) do model(w.model) end
+        end
+        if lo.X>hi.X then lo=V(-4.5,0,-10) hi=V(4.5,spec.eye+1.6,10) end
+        lo-=V(.28,.28,.28) hi+=V(.28,1.0,.28)
+        box={lo=lo,hi=hi,center=(lo+hi)*.5,corners={}}
+        for _,x in ipairs({lo.X,hi.X}) do for _,y in ipairs({lo.Y,hi.Y}) do for _,z in ipairs({lo.Z,hi.Z}) do box.corners[#box.corners+1]=V(x,y,z) end end end
+        rig.studioBounds=box
+    end
+    local w,h=ui.w,ui.h
+    local pad=clamp(math.min(w,h)*.025,8,20)
+    local x0,y0,x1,y1=pad,math.max(pad,math.min(h*.28,150*ui.scale)),w-pad,h-pad
+    local menu=ui.menuFrame
+    if ui.portrait then y1=math.min(y1,menu.Position.Y.Offset*ui.scale-pad)
+    else x0=math.max(x0,(menu.Position.X.Offset+menu.Size.X.Offset)*ui.scale+pad) end
+    if x1-x0<80 or y1-y0<80 then x0,y0,x1,y1=pad,pad,w-pad,h-pad end
+    local cx,cy=(x0+x1)*.5,(y0+y1)*.5
+    local radius=(ui.portrait and 40 or 28.5)*(G.preview or 1)
+    local fov=ui.portrait and 56 or 34.5
+    local y=clamp(spec.eye+elevation-3,1.52,13)
+    local pos,cam
+    for attempt=1,6 do
+        pos=cf*V(sin(orbit)*radius,y,-cos(orbit)*radius)
+        local base=CFrame.lookAt(pos,cf*box.center)
+        local focal=h/(2*math.tan(math.rad(fov)*.5))
+        local ray=V((cx-w*.5)/focal,(h*.5-cy)/focal,-1)
+        cam=base*CFrame.lookAt(V(),ray):Inverse().Rotation
+        local fit=1
+        for _,p in ipairs(box.corners) do
+            local v=cam:PointToObjectSpace(cf*p)
+            if v.Z>=-.1 then fit=2
+            else
+                local px=w*.5-v.X/v.Z*focal
+                local py=h*.5+v.Y/v.Z*focal
+                fit=math.max(fit,(cx-px)/math.max(1,cx-x0),(px-cx)/math.max(1,x1-cx),
+                    (cy-py)/math.max(1,cy-y0),(py-cy)/math.max(1,y1-cy))
+            end
+        end
+        if fit<=1.0001 or attempt==6 then break end
+        local nextRadius=math.min(57,radius*math.min(1.55,fit*1.012))
+        if nextRadius>radius+.01 then radius=nextRadius
+        else fov=math.min(ui.portrait and 72 or 66,2*math.deg(math.atan(math.tan(math.rad(fov)*.5)*fit*1.015))) end
+    end
+    return pos,pos+cam.LookVector*(cf*box.center-pos).Magnitude,fov,cam.UpVector
+end
 local function view(dt,cf,body)
     local pos,target,fov,up
-    if garage and G.workshopCabin then
+    if garage and rig and rig.skin.inspectEngine then
+        if not rig.skin:inspectEngine(G.workshopEngine==true or G.inspectRear==true,dt) then
+            G.workshopEngine=false G.workshopEngineDetailed=false
+            if G.inspectRear and G.inspectPanels then
+                G.inspectRear=nil G.inspectPanels.rear=false ui:inspection(true,G.inspectPanels)
+            end
+        end
+    elseif not garage and rig and (rig.skin.engineAngle or 0)>0 then
+        rig.skin:inspectEngine(false,0,true) G.workshopEngine=false G.workshopEngineDetailed=false
+    end
+    if garage and G.inspectPanels then
+        local s=G.inspectPanels
+        if s.cabin then
+            local eye=sourceEyes[spec.asset] or (rig.cabin and rig.cabin.eyeAt) or V(-1.22,spec.eye,spec.seat)
+            local seat=body*C(eye)*A(0,-s.yaw,0)*A(s.pitch,0,0)
+            pos=seat.Position target=seat*V(0,0,-12) up=body.UpVector fov=ui.portrait and 88 or 76
+        else
+            local radius=(ui.portrait and 40 or 25.5)*(G.preview or 1)
+            pos=cf*V(sin(orbit)*radius,clamp(elevation,1.5,18),-cos(orbit)*radius)
+            target=cf*V(0,rig.kit.meta.dims.height*.55,0) fov=ui.portrait and 58 or 44
+        end
+    elseif garage and G.workshopEngine then
+        -- Actual rear motor view. The camera target moves away from the Works panel; all 3 tested layouts
+        -- keep the motor itself unobstructed. The ordinary studio view resumes when selecting another slot.
+        pos=body*(ui.portrait and V(3,10.8,13.3) or V(5,10.6,12.6))
+        target=body*V(0,3.1,4.4)
+        local direction=CFrame.lookAt(pos,target,body.UpVector) local distance=(target-pos).Magnitude
+        if ui.portrait then target=target-direction.UpVector*(distance*.18) fov=56
+        else target=target-direction.RightVector*(distance*.14*ui.w/ui.h) fov=39 end
+        up=body.UpVector
+    elseif garage and G.workshopCabin then
         -- Preview from the driver's eyes towards the dashboard and passenger upholstery.
-        local eye=rig.cabin and rig.cabin.inside and rig.cabin.eyeAt or V(-1.22,spec.eye,spec.seat)
+        local eye=sourceEyes[spec.asset] or (rig.cabin and rig.cabin.inside and rig.cabin.eyeAt or V(-1.22,spec.eye,spec.seat))
         pos=body*eye
         target=body*(eye+V(ui.portrait and 1.65 or 2.5,-.88,-1.7))
         up=body.UpVector fov=ui.portrait and 76 or 82
     elseif garage then
         if not G.tune and not drag and now>orbitHold then orbit=orbit+dt*.115 end
+        if G.studio then
+            pos,target,fov,up=G.studioFraming(cf,rig,spec,ui,orbit,elevation)
+        else
         local radius=(ui.portrait and 40 or 28.5)*(G.preview or 1)
         local dx,dz=sin(orbit)*radius,-cos(orbit)*radius
         pos=cf*V(dx,clamp(spec.eye+elevation-3,1.52,13),dz)
@@ -32409,6 +33051,7 @@ local function view(dt,cf,body)
         else
             target=target-direction.RightVector*(radius*.182*ui.w/ui.h)
             fov=34.5
+        end
         end
     elseif cameraMode==4 then
         local r=ui.portrait and zoom*1.48 or zoom
@@ -32422,16 +33065,17 @@ local function view(dt,cf,body)
     elseif cameraMode==3 and rig.cabin and rig.cabin.inside then
         pos,target,up,fov=rig.cabin:camera(dt,body,v,ui.portrait)
     elseif cameraMode==3 then
-        local eye=body*C(-1.22,spec.eye,spec.seat)
+        local actualEye=sourceEyes[spec.asset]
+        local eye=body*C(actualEye or V(-1.22,spec.eye,spec.seat))
         local st=rig and rig.kit and rig.kit.meta and rig.kit.meta.steer
-        if st then
+        if st and not actualEye then
             -- the driver's eyes sit behind the real steering wheel: up the column and above the rim (R47)
             local n=V(st.n[1],st.n[2],st.n[3]).Unit
             local upw=(V(0,1,0)-n*n.Y).Unit
             eye=body*C(V(st.c[1],st.c[2],st.c[3])+n*1.7+upw*(st.r+.45))
         end
         pos=eye.Position
-        target=eye*V(0,-.96,-47)
+        target=eye*V(0,spec.asset=="r64_vxr" and -2.5 or -.96,-47)
         up=eye.UpVector
         fov=ui.portrait and 88 or 76
     else
@@ -32487,7 +33131,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R64" versionTag.Parent=hud
+versionTag.Text="NYD R65" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -33044,6 +33688,7 @@ end
 -- Headlights: automatic (dusk to dawn) until the driver presses the button; then on or off as chosen (R49).
 G.lampChoice=nil
 function headlamps()
+    if garage and G.studio then return G.previewLampChoice==true end
     if G.lampChoice~=nil then return G.lampChoice end
     return G.lightsOn==true
 end
@@ -33072,6 +33717,10 @@ function G.autoQualityDriving()
 end
 local function render(delta)
     if not ready then return end
+    if G.inspectPanels and (not garage or not G.studio or player:GetAttribute("OnFoot")) then G.closeInspection() end
+    -- Update parked/on-foot/photo effects too, without waiting for another damage serial.
+    if rig and rig.skin and rig.skin.steam and (rig.skin.steamFx or (v.radiator or 0)>=.3) then rig.skin:steam(v) end
+    if rig and rig.plume then effects:smoke(rig,v) end
     if G.estate then G.estate.tick(math.min(delta,.1)) end
     if G.radio then G.radio.tick(math.min(delta,.1)) end
     if G.prompts then G.prompts.tick(math.min(delta,.1)) end
@@ -33238,20 +33887,22 @@ local function render(delta)
         if v.tumble or v.inverted then rig.shadow:PivotTo(roadFrame) end
         rig.stand,rig.bodyCF=v,body
     end
+    local inStudio=garage and G.studio
+    G.studioCourtesy(rig,inStudio and spec.sourceCabin and G.inspectPanels and G.inspectPanels.cabin==true)
     if rig.skin and rig.skin.lights then
-        -- headlamps glow from dusk to dawn; by day the detailed lamp shows (the beams still shine); brake lights glow
+        -- Actual source optics and lamps; no billboard halos/volumetric cones in the clean indoor bay.
         local lit=headlamps()
         local bl,br=(v.damage and v.damage[1] or 0)>.62,(v.damage and v.damage[2] or 0)>.62
         local stop=v.brake and (abs(v.speed)>.6 or gas<-.05) or false -- R55: a parked car does not hold its brake lamps on
-        local state=(lit and 1 or 0)+(stop and 2 or 0)+(bl and 4 or 0)+(br and 8 or 0)
+        local state=(lit and 1 or 0)+(stop and 2 or 0)+(bl and 4 or 0)+(br and 8 or 0)+(inStudio and 16 or 0)
         if rig.lampState~=state then
             rig.lampState=state rig.skin:lights(lit,stop)
-            if rig.glow==nil and G.quality>=2 then rig.glow=G.lampGlow(rig.body.PrimaryPart,rig.skin.meta) or false end
-            if rig.glow then G.setGlow(rig.glow,lit,stop,bl,br) end
+            if not inStudio and rig.glow==nil and G.quality>=2 then rig.glow=G.lampGlow(rig.body.PrimaryPart,rig.skin.meta) or false end
+            if rig.glow then G.setGlow(rig.glow,not inStudio and lit,not inStudio and stop,bl,br) end
             for i,l in ipairs(rig.lamps or {}) do
                 local broken=(i==1 and bl) or (i==2 and br)
                 l.Enabled=lit and not broken
-                if rig.cones and rig.cones[i] then rig.cones[i].Enabled=lit and not broken end
+                if rig.cones and rig.cones[i] then rig.cones[i].Enabled=not inStudio and lit and not broken end
             end
             ui:lamps(lit)
         end
@@ -33266,7 +33917,7 @@ local function render(delta)
         rig.flash.Brightness=v.brake and abs(v.speed)>.6 and (G.lightsOn and 1.12 or .22) or 0
     end
     if cameraMode==3 and rig.dash then rig.dash.Text=string.format("%03d    %s",math.floor(abs(v.speed)),v.speed<0 and "R" or tostring(v.gear)) end
-    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,(garage and G.workshopCabin==true) or (cameraMode==3 and not garage),headlamps(),lock) end
+    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,(garage and (G.workshopCabin==true or G.inspectPanels and G.inspectPanels.cabin==true)) or (cameraMode==3 and not garage),headlamps(),lock) end
     for i,emitter in ipairs(rig.smoke) do
         emitter.Rate=(G.effects and not rig.gone[i*2] and G.quality>1) and v.slide*23 or 0
         rig.traces[i].Enabled=not rig.gone[i*2] and (v.slide>.41 or v.abs)
@@ -33493,6 +34144,14 @@ task.spawn(function()
                 -- If a material property ever rejects a write, rebuild the whole correct preview.
                 return ok and reused==true
             end,
+            engineView=function(open,instant)
+                G.workshopEngine=false G.workshopEngineDetailed=false
+                if not rig or not rig.skin.inspectEngine then return end
+                if open and garage then
+                    G.workshopEngine=rig.skin:inspectEngine(true,0,instant)==true
+                    G.workshopEngineDetailed=G.workshopEngine and rig.skin.engineHigh==true
+                elseif instant or not garage then rig.skin:inspectEngine(false,0,true) end
+            end,
             paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
             assetReady=function(m) return rig and rig.kit and rig.kit.name==m.asset.."_v3" end,
             look=function(o,high) if o then orbit=o elevation=high and 8.5 or 4.6 orbitHold=now+9 else orbitHold=now end end})
@@ -33571,6 +34230,10 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
 
 
 

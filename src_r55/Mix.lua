@@ -13,7 +13,7 @@ local BANDS={ -- start, length, firing frequency (Hz) of each seamless loop insi
 }
 local CLIPS={crash_heavy={0,2.6},crash_mid={2.9,1.9},crash_light={5.1,1},glass={6.4,1.7},
     scrape_loop={8.4,2.04},tires_loop={10.74,2.04},pop1={13.08,.28},pop2={13.66,.28},pop3={14.24,.28},pop4={14.82,.28}}
--- R58: every kind of engine has its own voice (own synthesis, tools_sound/eng.py): start, length and true crankshaft speed of
+-- R58: pre-existing imported sample banks (tools/sound/eng.json): start, length and crankshaft speed of
 -- five loops. A car has the loops of its engine, its own pitch, tone, exhaust and habits.
 local BANK={us8={id=82756313378754,{0.12,1.63771,806},{2.0977,1.67741,1860},{4.1151,1.70322,3100},{6.1583,1.69354,4464},{8.1919,1.691,5890}},de8={id=138042907194021,{0.12,1.76472,884},{2.2247,1.70587,2040},{4.2706,1.69413,3400},{6.3047,1.69118,4896},{8.3359,1.70898,6460}},race8={id=88944425700616,{0.12,1.57599,1066},{2.036,1.60975,2460},{3.9857,1.60975,4100},{5.9355,1.60569,5904},{7.8812,1.60206,7790}},six={id=97637021380727,{0.12,1.70041,988},{2.1604,1.68422,2280},{4.1846,1.70526,3800},{6.2299,1.71052,5472},{8.2804,1.69528,7220}},i6={id=117064124560474,{0.12,1.70041,988},{2.1604,1.68422,2280},{4.1846,1.70526,3800},{6.2299,1.71052,5472},{8.2804,1.69528,7220}},i4={id=117289576670604,{0.12,1.73077,1040},{2.1908,1.7,2400},{4.2308,1.71,4000},{6.2808,1.70834,5760},{8.3291,1.70526,7600}},v12={id=78601633196685,{0.12,1.64834,1092},{2.1083,1.71429,2520},{4.1626,1.71429,4200},{6.2169,1.70635,6048},{8.2633,1.69925,7980}},lux12={id=82331557033501,{0.12,1.69231,780},{2.1523,1.72413,1740},{4.2164,1.69655,2900},{6.253,1.6954,4176},{8.2884,1.69873,5510}}}
 local POPS={deep1={0,0.62},deep2={0.71,0.62},deep3={1.42,0.62},hard1={2.13,0.62},hard2={2.84,0.62},hard3={3.55,0.62},crack1={4.26,0.75},crack2={5.1,0.75},crack3={5.94,0.75},bov={6.78,0.55},spool={7.52,1},whine={8.81,1}}
@@ -25,46 +25,121 @@ local VOICE={
     rod={"us8",1.05,1.12,2,2,1,"deep",.75},canyon={"us8",.88,.9,4,-1,-3,"deep",.2},
     zuffen={"six",1,1,1,0,1,"hard",.75,turbo=.4},miravo={"six",.95,.95,1,-1,0,"hard",.55,turbo=.6},tozzo={"i6",1,.95,0,1,1,"hard",.35},suprema={"i6",.95,1.02,2,0,0,"hard",.9,turbo=1},
     gelande={"de8",.94,1.05,3,0,0,"deep",.8,turbo=.2},kaveria={"de8",1.03,1,1,0,1,"deep",.6,turbo=.3},vantor={"de8",.95,.92,2,-1,-2,"deep",.4,turbo=.3},torvane={"de8",1,1.06,2,1,1,"deep",.85,turbo=.3},
-    maywald={"de8",.9,.72,2,-2,-6,"deep",.1},hai={"de8",1.06,1.1,2,1,2,"deep",1,turbo=.2},
-    sovereign={"lux12",1,.62,0,-1,-4,"deep",0},regent={"lux12",.96,.66,1,-1,-3,"deep",0},sonder={"lux12",1.1,1,2,1,4,"deep",.45,turbo=.3},kaban={"lux12",1.05,.82,1,1,1,"deep",.1},
+    maywald={"de8",.9,.72,2,-2,-6,"deep",.1,turbo=.22},hai={"de8",1.06,1.1,2,1,2,"deep",1,turbo=.2},
+    sovereign={"lux12",1,.62,0,-1,-4,"deep",0},regent={"lux12",.96,.66,1,-1,-3,"deep",0,turbo=.23},sonder={"lux12",1.1,1,2,1,4,"deep",.45,turbo=.3},kaban={"lux12",1.05,.82,1,1,1,"deep",.1},
     saba={"v12",.97,1.05,2,0,0,"hard",.8},valor={"v12",.93,.98,1,1,-1,"hard",.4},serafina={"v12",1.05,1.1,0,1,2,"hard",1},spectra={"v12",1,1.08,1,0,2,"hard",.9},
     aervelto={"ev",1,.5,0,0,0,"hard",0},
+    -- R65: actual vehicle engine families, with the existing audio banks only. SIROCCO
+    -- is a pitch-corrected approximation (12-cylinder sample, 10/12 speed), not a V10 recording.
+    r63_sirocco={"v12",1,1.04,0,1.2,2.4,"hard",.50,cyl=10,loopRatio=10/12,popSpeed=1.08},
+    r63_velaro={"race8",1,1.06,-1.2,2,4,"hard",.38,cyl=8,loopRatio=1,popSpeed=1.13,openRoof=true},
+    r64_vxr={"de8",1,1.03,2.5,-1,-1.5,"deep",.24,turbo=1.15,cyl=8,loopRatio=1,popSpeed=.84},
 }
+-- Auction finish is the same open-top car and has the same engine, not another voice.
+VOICE.r64_velaro_notte=VOICE.r63_velaro
 Mixer.VOICE=VOICE
 local STREET={{"i4",.95,.7,1,0,-4,"hard",.05},{"i4",.88,.72,2,0,-5,"hard",.05},{"six",.85,.7,1,-1,-5,"hard",.05},{"us8",.95,.8,2,0,-4,"deep",.1}}
-function Mixer.voice(s) return VOICE[s.id] or STREET[#tostring(s.name)%#STREET+1] end
+function Mixer.voice(s)
+    local voice=VOICE[s.id]
+    -- These eight cars received a street_ prefix in R53; keep their documented motor,
+    -- but do not guess the cylinder count of anonymous traffic designs (e.g. another KIRI sedan).
+    if not voice and s.street and s.kind~="МАШИНА С УЛИЦЫ" and s.id and string.sub(s.id,1,7)=="street_" then
+        voice=VOICE[string.sub(s.id,8)]
+    end
+    return voice or STREET[#tostring(s.name)%#STREET+1]
+end
+local function cabinHigh(voice,inside)
+    return inside and (voice.openRoof and 2.5 or 9) or 0
+end
+local function clampEQ(v) return math.clamp(v,-80,10) end
+-- This is only the pitch target for already-authorized samples, not an oscillator.
+-- Combustion frequency of a four-stroke engine: RPM * cylinders / 120.
+local function fallbackFrequency(s,voice,rpm)
+    if voice.cyl then return math.max(850,rpm*(s.red or 7000))*voice.cyl/120 end
+    return (48+rpm*205)*(s.tone or 1)^.35 -- keep the legacy fallback for undocumented engines
+end
+-- Find the two adjacent native RPM loops; equal-power interpolation, including exact knots.
+-- Source RPM selection is independent of the V10 pitch correction to the V12 recording.
+function Mixer.bandBlend(rows,r)
+    local lo,hi,blend=1,1,0
+    if r>=rows[#rows][3] then lo=#rows hi=lo
+    elseif r>rows[1][3] then
+        for i=1,#rows-1 do
+            if r<=rows[i+1][3] then
+                lo,hi=i,i+1
+                blend=math.clamp(math.log(r/rows[i][3])/math.log(rows[i+1][3]/rows[i][3]),0,1)
+                break
+            end
+        end
+    end
+    return lo,hi,blend
+end
+Mixer.fallbackFrequency=fallbackFrequency
 function Mixer.create(parent)
     local channels={}
-    local function source(name,asset,looped,region,low,mid,high)
+    local function source(name,asset,looped,region,low,mid,high,deferred)
         local src=Instance.new("Sound")
         src.Name=name
         src.SoundId=type(asset)=="number" and "rbxassetid://"..string.format("%.0f",asset) or asset
         src.Looped=looped
         src.Volume=0
-        if region then
-            -- Regions are clamped to the sound length, so they can only be set once the bank has loaded.
-            local function cut()
-                pcall(function()
-                    src.PlaybackRegionsEnabled=true
-                    src.PlaybackRegion=NumberRange.new(region[1],region[1]+region[2])
-                    if looped then src.LoopRegion=NumberRange.new(region[1],region[1]+region[2]) end
-                    src.TimePosition=region[1]
-                end)
-                if looped then src:Play() end
-            end
-            if src.IsLoaded then task.defer(cut) else src.Loaded:Once(cut) end
-        end
         local eq=Instance.new("EqualizerSoundEffect")
         eq.LowGain,eq.MidGain,eq.HighGain=low or 0,mid or 0,high or 0
         eq.Parent=src
-        src.Parent=parent
-        if looped and not region then src:Play() end
-        local c={src=src,eq=eq,high=high or 0}
+        local c={src=src,eq=eq,low=low or 0,mid=mid or 0,high=high or 0,region=region,regionReady=not region}
         channels[#channels+1]=c
+        local function cut()
+            if c.regionReady or c.regionBad or not src.Parent or not src.IsLoaded then return end
+            -- Do not let a late load start an inactive engine or play a wrong/whole bank.
+            if src.TimeLength<region[1]+region[2]-.03 then c.regionBad=true return end
+            c.regionReady=pcall(function()
+                src.PlaybackRegionsEnabled=true
+                local finish=math.min(src.TimeLength,region[1]+region[2])
+                src.PlaybackRegion=NumberRange.new(region[1],finish)
+                if looped then src.LoopRegion=NumberRange.new(region[1],finish) end
+                src.TimePosition=region[1]
+            end)
+            if c.regionReady and looped and not deferred then src:Play() c.started=true end
+        end
+        c.prepare=region and cut or nil
+        src.Parent=parent
+        if region then
+            if src.IsLoaded then cut() else src.Loaded:Once(cut) end
+        elseif looped and not deferred then src:Play() c.started=true end
         return c
     end
+    local function loaded(c)
+        if c.src.IsLoaded and not c.regionReady and c.prepare then c.prepare() end
+        return c.regionReady and c.src.IsLoaded
+    end
+    -- Explicitly start downloading the selected bank; do not make silent unplayed loops
+    -- wait for the game's later global audio preload. Asset fetching is off the render path.
+    local function warm(t)
+        local pending={}
+        for _,c in ipairs(t) do if not c.src.IsLoaded then pending[#pending+1]=c.src end end
+        if #pending>0 then task.spawn(function()
+            pcall(function() game:GetService("ContentProvider"):PreloadAsync(pending) end)
+            for _,c in ipairs(t) do if c.src.Parent and c.src.IsLoaded and c.prepare then c.prepare() end end
+        end) end
+    end
+    local function pause(c)
+        if c.src.Volume~=0 then c.src.Volume=0 end
+        if c.src.IsPlaying then c.src:Pause() end
+    end
+    local function loopVolume(c,volume)
+        if volume<=.002 then pause(c) return end
+        c.src.Volume=volume
+        if loaded(c) and not c.src.IsPlaying then
+            if c.started then c.src:Resume()
+            else
+                if c.region then c.src.TimePosition=c.region[1] end
+                c.src:Play() c.started=true
+            end
+        end
+    end
     local engine={}
-    for i,b in ipairs(BANDS) do engine[i]=source("Engine "..b.name,ENGINE,true,{b.at,b.len},i==1 and 3 or 1,0,0) end
+    for i,b in ipairs(BANDS) do engine[i]=source("Engine "..b.name,ENGINE,true,{b.at,b.len},i==1 and 3 or 1,0,0,true) end
+    warm(engine)
     local tire=source("Tyres",FX,true,CLIPS.tires_loop,-4,0,-2)
     local scrape=source("Scrape",FX,true,CLIPS.scrape_loop,0,2,-1)
     local wind=source("Velocity",ENGINE,true,{7.8,4},-8,-2,-4)
@@ -79,20 +154,23 @@ function Mixer.create(parent)
     local reverb=Instance.new("ReverbSoundEffect")
     reverb.DecayTime=1.1 reverb.Density=.75 reverb.WetLevel=-50
     reverb.Parent=engine[3].src
-    local mix={muted=false,master=0,inside=false,pops=0,lastThrottle=0,crackle=0,lastShift=0}
+    local mix={muted=false,master=0,inside=false,pops=0,lastThrottle=0,crackle=0,lastShift=0,epoch=0,audioEpoch=0,engineOn=true}
     local function fire(clip,volume,speed)
         if mix.muted then return end
         local list=pool[clip]
         local pick=list[1]
         for _,c in ipairs(list) do if not c.src.IsPlaying then pick=c break end end
+        if not loaded(pick) then return end
+        -- A saturated one-shot slot is explicitly restarted, never Play() on a
+        -- still-playing source (native Played may otherwise not fire/replay).
+        if pick.src.IsPlaying then pick.src:Stop() end
         pick.src.Volume=volume
         pick.src.PlaybackSpeed=speed
-        if not pick.src.IsLoaded then return end
         pick.src.TimePosition=CLIPS[clip][1]
         pick.src:Play()
     end
     function mix:ready()
-        return engine[2].src.IsLoaded or engine[1].src.IsLoaded
+        return self.audioReady==true
     end
     -- R48: real recorded crashes (public Roblox audio, checked to load in this experience) instead of the synthetic
     -- bank that rang like bells: car-crash takes for heavy hits, metal crunches for the body, glass on the hardest.
@@ -148,6 +226,15 @@ function Mixer.create(parent)
     end
     -- ---------- R58: shots from the exhaust: each one is heard, and the flame comes with it (mix.pops counts them)
     local shots={}
+    -- Only the exhaust pools. Impacts, chimes, tyre/road/air loops remain separate.
+    local function stopShots()
+        for _,list in pairs(shots) do for _,c in ipairs(list) do
+            c.src.Volume=0 if c.src.IsPlaying then c.src:Stop() end
+        end end
+        for _,list in pairs(pool) do for _,c in ipairs(list) do
+            c.src.Volume=0 if c.src.IsPlaying then c.src:Stop() end
+        end end
+    end
     local function clipOf(name)
         local list=shots[name]
         if not list then
@@ -162,23 +249,34 @@ function Mixer.create(parent)
         local list=clipOf(name)
         list.at=list.at%#list+1
         local s=list[list.at].src
-        if not s.IsLoaded then return false end
+        if not loaded(list[list.at]) then return false end
+        if s.IsPlaying then s:Stop() end
         s.Volume=volume s.PlaybackSpeed=speed s.TimePosition=POPS[name][1] s:Play()
         return true
     end
     -- kind: deep, hard; strength: how loud; tail: a rattle after the first shot
     function mix:pop(n,kind,strength,tail)
         kind=kind or "hard" strength=strength or .7
-        local at=0
+        local at=0 local epoch=self.epoch local pitch=self.currentVoice and self.currentVoice.popSpeed or 1
+        local aEpoch=self.audioEpoch local audible=not self.muted
+        local function canPlay() return audible and self.audioEpoch==aEpoch and not self.muted end
+        local function valid() return self.epoch==epoch and self.engineOn end
         for i=1,n do
             task.delay(at,function()
+                if not valid() then return end
                 self.pops+=1
-                local v=(self.inside and .55 or 1)*strength*(i==1 and 1 or .55+.4*math.random())
-                if not bang(kind..math.random(1,3),.95*v,.88+math.random()*.24) then fire("pop"..math.random(1,4),.5*v,.7+math.random()*.25) end
+                local v=(self.cabinShot or 1)*strength*(i==1 and 1 or .55+.4*math.random())
+                if canPlay() and not bang(kind..math.random(1,3),.95*v,pitch*(.88+math.random()*.24)) then
+                    fire("pop"..math.random(1,4),.5*v,pitch*(.7+math.random()*.25))
+                end
             end)
             at+=.07+.1*math.random()
         end
-        if tail then task.delay(at*.8,function() self.pops+=1 bang("crack"..math.random(1,3),.6*strength*(self.inside and .55 or 1),.9+math.random()*.2) end) end
+        if tail then task.delay(at*.8,function()
+            if not valid() then return end
+            self.pops+=1
+            if canPlay() then bang("crack"..math.random(1,3),.6*strength*(self.cabinShot or 1),pitch*(.9+math.random()*.2)) end
+        end) end
     end
     -- the loops of one kind of engine, made when a car with it is driven for the first time
     local sets={}
@@ -189,102 +287,130 @@ function Mixer.create(parent)
         if not t then
             t={}
             for i,r in ipairs(b) do
-                local c=source("Engine "..kind..i,b.id,true,{r[1],r[2]},0,0,0)
+                local c=source("Engine "..kind..i,b.id,true,{r[1],r[2]},0,0,0,true)
                 c.grit=Instance.new("DistortionSoundEffect") c.grit.Priority=3 c.grit.Level=.05 c.grit.Parent=c.src
                 local comp=Instance.new("CompressorSoundEffect") comp.Threshold=-14 comp.Ratio=3 comp.Attack=.01 comp.Release=.12 comp.GainMakeup=2 comp.Priority=1 comp.Parent=c.src
                 c.rpm=r[3] t[i]=c
             end
-            sets[kind]=t
+            sets[kind]=t warm(t)
         end
         return t
     end
-    local spool,belt
-    local function rest(t) for _,c in ipairs(t) do if c.src.Volume~=0 then c.src.Volume=0 end if c.src.IsPlaying then c.src:Pause() end end end
-    local function sing(self,s,voice,t,load,inside,dt)
-        for k,o in pairs(sets) do if o~=t then rest(o) end end
+    local spool,belt,activeSet,bovWarmed
+    local function rest(t) if t then for _,c in ipairs(t) do pause(c) end end end
+    local function singer(self,s,voice,t,load,inside,dt)
         local red=s.red or 7000
-        -- the needle follows the crankshaft, not the frame
-        self.turn=(self.turn or 1)+(math.max(850,self.rev*red)*voice[2]-(self.turn or 1))*math.min(1,dt*22)
+        local target=math.max(850,self.rev*red)*voice[2]
+        self.turn=(self.turn or target)+(target-(self.turn or target))*math.min(1,dt*22)
         local r=self.turn
+        local lo,hi,blend=Mixer.bandBlend(BANK[voice[1]],r)
         local gain=voice[3]*(s.loud or 1)*(.42+.58*load)*(.72+.28*math.clamp(self.rev,0,1))
+        local mask=cabinHigh(voice,inside)
         for i,c in ipairs(t) do
-            local w=0
-            if r<=t[1].rpm then w=i==1 and 1 or 0
-            elseif r>=t[#t].rpm then w=i==#t and 1 or 0
-            else
-                local up=t[i+1] and math.log(r/c.rpm)/math.log(t[i+1].rpm/c.rpm)
-                local down=t[i-1] and math.log(r/t[i-1].rpm)/math.log(c.rpm/t[i-1].rpm)
-                local x=up and up>=0 and up<1 and 1-up or down and down>=0 and down<1 and down or 0
-                x=math.clamp((x-.18)/.64,0,1)
-                w=math.sin(x*math.pi/2)
+            local w=i==lo and math.cos(blend*math.pi/2) or i==hi and math.sin(blend*math.pi/2) or 0
+            if w>0 then
+                c.src.PlaybackSpeed=math.clamp((r/c.rpm)*(voice.loopRatio or 1),.5,2.6)
+                c.eq.LowGain=clampEQ(voice[4]+1+load*2) c.eq.MidGain=clampEQ(voice[5]+load*2-1)
+                c.eq.HighGain=clampEQ(voice[6]+((s.loud or 1)-1)*5-(1-load)*7-mask)
+                c.grit.Level=math.clamp((.02+.16*load*math.clamp(self.rev,0,1))*(1+((s.loud or 1)-1)*.8),0,1)
             end
-            c.src.Volume=self.master*gain*w*2.4
-            if w>.01 then
-                if not c.src.IsPlaying and c.src.IsLoaded then c.src:Play() end
-                c.src.PlaybackSpeed=math.clamp(r/c.rpm,.5,2.6)
-                c.eq.LowGain=voice[4]+1+load*2 c.eq.MidGain=voice[5]+load*2-1
-                c.eq.HighGain=math.max(-40,voice[6]+((s.loud or 1)-1)*5-(1-load)*7-(inside and 9 or 0))
-                c.grit.Level=(.02+.16*load*math.clamp(self.rev,0,1))*(1+((s.loud or 1)-1)*.8)
-            elseif c.src.IsPlaying then c.src:Pause() end
+            loopVolume(c,self.master*gain*w*2.4)
         end
     end
-    local function extra(self,voice,load,inside,on) -- turbine and belt compressor, the hum of an electric car
+    local function extra(self,voice,load,inside,on,dt)
         local a=on and (voice.turbo or 0) or 0
         local b=on and (voice.whine or voice[1]=="ev" and 1.4 or 0) or 0
         if Mixer.POPBANK==0 then return end
-        if a>0 and not spool then spool=source("Turbine",Mixer.POPBANK,true,POPS.spool,-12,0,0) end
-        if b>0 and not belt then belt=source("Compressor",Mixer.POPBANK,true,POPS.whine,-8,0,-2) end
-        self.boost=(self.boost or 0)+((load>.6 and self.rev or 0)-(self.boost or 0))*(load>.6 and .035 or .12)
-        if spool then spool.src.Volume=self.master*a*.16*self.boost*(inside and 1.2 or 1) spool.src.PlaybackSpeed=.55+.75*self.boost end
-        if belt then belt.src.Volume=self.master*b*(voice[1]=="ev" and .05+.2*load or .17*load)*math.clamp(self.rev*1.2,.05,1) belt.src.PlaybackSpeed=(voice[1]=="ev" and .22 or .45)+1.05*self.rev end
+        if a>0 and not spool then spool=source("Turbine",Mixer.POPBANK,true,POPS.spool,-12,0,0,true) warm({spool}) end
+        -- The pressure valve is a single lazy channel; fetch its existing clip with
+        -- the turbo so the first genuine high-pressure release does not wait on I/O.
+        if a>=.4 and not bovWarmed then bovWarmed=true warm(clipOf("bov")) end
+        if b>0 and not belt then belt=source("Compressor",Mixer.POPBANK,true,POPS.whine,-8,0,-2,true) warm({belt}) end
+        -- Preserve the 60 Hz response at other frame rates while avoiding stale boost
+        -- from the last vehicle. Inactive/muted/failed motors cannot play boost.
+        local target=a>0 and load>.6 and math.clamp(self.rev,0,1) or 0
+        self.boost=(self.boost or 0)+(target-(self.boost or 0))*(1-math.exp(-math.max(0,dt)*(target>0 and 2.14 or 7.67)))
+        if spool then
+            spool.src.PlaybackSpeed=.55+.75*self.boost
+            spool.eq.HighGain=clampEQ(-cabinHigh(voice,inside)*.4)
+            loopVolume(spool,self.master*a*.16*self.boost*(inside and 1.2 or 1))
+        end
+        if belt then
+            belt.src.PlaybackSpeed=(voice[1]=="ev" and .22 or .45)+1.05*self.rev
+            loopVolume(belt,self.master*b*(voice[1]=="ev" and .05+.2*load or .17*load)*math.clamp(self.rev*1.2,.05,1))
+        end
     end
     mix.bang=bang mix.setOf=setOf
     function mix:kind(s) return Mixer.voice(s)[7] end
     function mix:tick(s,v,dt,inside,garage)
-        if self.inside~=inside then
-            self.inside=inside
-            for _,c in ipairs(channels) do c.eq.HighGain=c.high-(inside and 9 or 0) end
-        end
-        local wanted=(self.muted or v.failed) and 0 or garage and .3*(self.away or 1) or inside and .7 or .9
-        self.master=self.master+(wanted-self.master)*math.min(1,dt*7)
         local rpm,drive=v.rpm,v.throttle
         local voice=Mixer.voice(s)
+        local changed=self.currentID~=s.id or self.currentState~=v
+        local failed=v.failed==true
+        if changed or (failed and self.engineOn) then
+            self.epoch+=1 self.crackle=0 self.lastThrottle=drive self.lastShift=v.shift
+            self.releaseGrace=0 self.ventArmed=false self.ventCooldown=0
+            stopShots()
+        end
+        if changed then self.turn=nil self.boost=0 end
+        self.currentID=s.id self.currentState=v self.currentVoice=voice self.engineOn=not failed
+        -- Muting stops existing exhaust clips immediately and invalidates their scheduled audio,
+        -- including a quick mute/unmute within a crackle. Visual exhaust events remain physical.
+        if self.muted and not self.lastMuted then
+            self.audioEpoch+=1
+            stopShots()
+        end
+        self.lastMuted=self.muted
+        local mask=cabinHigh(voice,inside)
+        if self.inside~=inside or changed then
+            self.inside=inside
+            for _,c in ipairs(channels) do c.eq.HighGain=clampEQ(c.high-mask) end
+        end
+        self.cabinShot=inside and (voice.openRoof and .87 or .55) or 1
+        local wanted=(self.muted or v.failed) and 0 or garage and .3*(self.away or 1) or inside and (voice.openRoof and .84 or .7) or .9
+        self.master=self.master+(wanted-self.master)*math.min(1,dt*7)
         self.rev=rpm
         local own=voice[1]~="ev" and setOf(voice[1]) or nil
         local ready=voice[1]=="ev" and Mixer.POPBANK~=0 or false
-        if own then ready=true for _,c in ipairs(own) do if not c.src.IsLoaded then ready=false end end end
-        -- Firing frequency of a V8 from idle (~48 Hz) to redline (~250 Hz), scaled per car.
-        local f=(48+rpm*205)*(s.tone or 1)^.35
+        if own then ready=true for _,c in ipairs(own) do if not loaded(c) then ready=false break end end end
+        local chosen=ready and own or nil
+        -- The old branch only silenced old sets after the replacement bank loaded.
+        -- On every bank switch remove old Sound volumes, even if the new bank is absent.
+        if activeSet~=chosen then rest(activeSet) activeSet=chosen end
+        self.mode=chosen and voice[1] or ready and "ev" or "fallback"
+        self.audioReady=ready and own~=nil or self.mode=="fallback" and (loaded(engine[1]) or loaded(engine[2])) or false
+        local f=fallbackFrequency(s,voice,rpm)
         local load=drive*(v.shift>0 and .3 or 1)
         local gain=(.55+.45*load)*(s.name=="NORD" and .9 or 1)
-        local weights={}
-        for i,b in ipairs(BANDS) do weights[i]=0 end
-        if f<=BANDS[1].f then weights[1]=1
-        else
+        if voice.cyl then gain=gain*voice[3]*(s.loud or 1) end
+        local low,high,blend=1,1,0
+        if f>=BANDS[#BANDS].f then low=#BANDS high=low
+        elseif f>BANDS[1].f then
             for i=1,#BANDS-1 do
-                local a,b=BANDS[i],BANDS[i+1]
-                if f<=b.f or i==#BANDS-1 then
-                    local t=math.clamp((f-a.f)/(b.f-a.f),0,1)
-                    weights[i]=math.cos(t*math.pi/2) weights[i+1]=math.sin(t*math.pi/2)
-                    break
+                if f<=BANDS[i+1].f then
+                    low,high=i,i+1 blend=math.clamp((f-BANDS[i].f)/(BANDS[i+1].f-BANDS[i].f),0,1) break
                 end
             end
         end
-        if ready and own then sing(self,s,voice,own,load,inside,dt) elseif ready then for _,o in pairs(sets) do rest(o) end end
-        extra(self,voice,load,inside,not garage or true)
+        if chosen then singer(self,s,voice,chosen,load,inside,dt) end
+        local boostBefore=self.boost or 0
+        extra(self,voice,load,inside,self.engineOn and not self.muted,dt)
+        if self.mode=="ev" then self.audioReady=belt~=nil and loaded(belt) end
         for i,c in ipairs(engine) do
-            local w=ready and 0 or weights[i]
-            -- Louder, fuller engine: the bank is mono and quiet, so it sits well above the effects bus.
-            c.src.Volume=self.master*gain*w*(i==1 and 1.7 or 1.45)*(inside and .85 or 1)
+            local w=not ready and (i==low and math.cos(blend*math.pi/2) or i==high and math.sin(blend*math.pi/2) or 0) or 0
+            local cab=inside and (voice.openRoof and .96 or .85) or 1
             if not c.grit then
                 c.grit=Instance.new("DistortionSoundEffect") c.grit.Priority=3 c.grit.Parent=c.src
                 local comp=Instance.new("CompressorSoundEffect") comp.Threshold=-16 comp.Ratio=3 comp.Attack=.01 comp.Release=.12 comp.GainMakeup=2 comp.Priority=1 comp.Parent=c.src
             end
-            c.grit.Level=.06+.26*load*math.clamp(rpm,0,1)
-            c.src.PlaybackSpeed=math.clamp(f/BANDS[i].f,.55,1.9)
-            c.eq.HighGain=c.high-(inside and 9 or 0)-(1-load)*6
-            c.eq.MidGain=load*3-1
-            c.eq.LowGain=(c.low or 0)+2+load*2
+            if w>0 then
+                c.grit.Level=math.clamp((.06+.26*load*math.clamp(rpm,0,1))*(voice.cyl and (1+((s.loud or 1)-1)*.5) or 1),0,1)
+                c.src.PlaybackSpeed=math.clamp(f/BANDS[i].f,.55,voice.cyl and 3.2 or 1.9)
+                c.eq.HighGain=clampEQ(c.high+(voice.cyl and voice[6]+((s.loud or 1)-1)*5 or 0)-mask-(1-load)*6)
+                c.eq.MidGain=clampEQ(load*3-1+(voice.cyl and voice[5] or 0))
+                c.eq.LowGain=clampEQ(2+load*2+(voice.cyl and c.low+voice[4] or 0))
+            end
+            loopVolume(c,self.master*gain*w*(i==1 and 1.7 or 1.45)*cab)
         end
         local air=math.clamp(math.abs(v.speed)/245,0,1.35)
         tire.src.Volume=self.master*math.clamp((v.slide-.15)*.4,0,.45)
@@ -296,9 +422,28 @@ function Mixer.create(parent)
         road.src.PlaybackSpeed=.55+air*.95
         wind.src.Volume=self.master*.27*air*air
         wind.src.PlaybackSpeed=.64+air*.48
-        -- Overrun crackle: lifting off the throttle at high rpm, and every upshift, pops the exhaust.
-        local lifted=self.lastThrottle>.6 and drive<.2 and rpm>.5
-        local shifted=v.shift>0 and self.lastShift<=0 and rpm>.45 and drive>.4
+        -- Dynamics smooths throttle across fixed physics steps. A single-frame >.6
+        -- to <.2 test never triggers under normal input. Arm on real load; consume
+        -- once on release within half a second, not on small repeated pedal changes.
+        -- Pressure vents earlier than exhaust crackle; use pressure before this
+        -- frame's decay, never a remembered high boost from several seconds ago.
+        local lifted,vent=false,false
+        local turbo=(voice.turbo or 0)>=.4
+        self.ventCooldown=math.max(0,(self.ventCooldown or 0)-math.max(0,dt))
+        if garage or not self.engineOn then self.releaseGrace=0 self.ventArmed=false
+        elseif drive>.6 then
+            self.releaseGrace=.5
+            if turbo and load>.6 and self.ventCooldown==0 and math.max(boostBefore,self.boost or 0)>.35 then self.ventArmed=true end
+        else
+            local grace=self.releaseGrace or 0
+            if drive<.2 and grace>0 then
+                lifted=not changed and rpm>.5 self.releaseGrace=0
+            else self.releaseGrace=math.max(0,grace-math.max(0,dt)) end
+            if drive<.52 and self.ventArmed then
+                vent=not changed and boostBefore>.35 self.ventArmed=false
+            end
+        end
+        local shifted=not changed and self.engineOn and v.shift>0 and self.lastShift<=0 and rpm>.45 and drive>.4
         local eager=math.min(1.3,voice[8]*(s.popsK or 1)+(s.popsAdd or 0))
         if not garage and eager>.04 and (lifted or shifted) then
             local hot=math.clamp(eager*(.55+.6*rpm),0,1.2)
@@ -306,11 +451,20 @@ function Mixer.create(parent)
             else self:pop(math.max(1,math.floor(hot*3+math.random())),voice[7],.6+.4*hot,hot>.6 and math.random()<hot) end
             self.crackle=.25+.6*eager
         end
-        if not garage and (voice.turbo or 0)>=.4 and (lifted or shifted) and (self.boost or 0)>.35 then bang("bov",.5*voice.turbo*(inside and .8 or 1),.9+math.random()*.2) end
-        if self.crackle>0 then
+        if not garage and turbo and (vent or shifted and boostBefore>.35) then
+            -- A clutch shift can vent this same pressure before the pedal reaches
+            -- the release threshold. Do not restart the valve clip twice within it.
+            self.ventArmed=false
+            if self.ventCooldown==0 then
+                bang("bov",.5*voice.turbo*(inside and .8 or 1),.9+math.random()*.2)
+                self.ventCooldown=.18
+            end
+        end
+        if not garage and self.engineOn and self.crackle>0 then
             self.crackle=self.crackle-dt
             if drive<.15 and rpm>.4 and math.random()<dt*7*eager then self:pop(1,voice[7],.35+.4*math.random()) end
         end
+        if garage then self.crackle=0 end
         self.lastThrottle=drive self.lastShift=v.shift
         local tunnel=v.edge and v.edge.k==1 and v.edge.s>12800 and v.edge.s<13290
         reverb.WetLevel=(tunnel or v.edge and v.edge.tunnel) and -7 or -55

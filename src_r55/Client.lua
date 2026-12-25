@@ -153,12 +153,14 @@ local orbit,orbitHold,drag,dragX=-.79,0,nil,0
 local stick,rt,lt=0,0,0
 local down={}
 local zoom,elevation,dragY=25,6.1,0
-function G.lensGarage() return G.effects and garage and G.quality>=3 or false end
+function G.lensGarage() return G.effects and garage and not G.studio and G.quality>=3 or false end
 local function prefs()
-    glow.Enabled=G.effects and G.quality>1
-    rays.Enabled=G.effects and G.quality>1
+    local studio=garage and G.studio
+    glow.Enabled=G.effects and G.quality>1 and not studio
+    rays.Enabled=G.effects and G.quality>1 and not studio
     lighting.GlobalShadows=G.quality>1
     blur.Enabled=G.lensGarage()
+    if G.studioLights then G.studioLights() end
 end
 local button=Enum.KeyCode
 local keyboard={
@@ -166,7 +168,7 @@ local keyboard={
     [button.ButtonY]="view",[button.ButtonB]="garage",[button.ButtonR1]="reset"
 }
 local inMenu={
-    [button.B]="skeleton",
+    [button.B]="skeleton",[button.L]="lamps",
     [button.K]="test",[button.ButtonY]="test",[button.Right]="next",[button.D]="next",[button.DPadRight]="next",
     [button.Left]="prev",[button.A]="prev",[button.DPadLeft]="prev",
     [button.Return]="start",[button.ButtonA]="start",[button.Space]="start",
@@ -195,10 +197,11 @@ local function mark()
     end
 end
 local function refresh()
+    ui.inspectEligible=rig~=nil and rig.kit~=nil and rig.kit.v3==true
     ui:select(spec,index,paint,route,timed,skyId,flow,mix,best[route])
 end
 local function setMode()
-    if rig then rig:camera((garage and G.workshopCabin==true) or (cameraMode==3 and not garage and not player:GetAttribute("OnFoot"))) end
+    if rig then rig:camera((garage and (G.workshopCabin==true or G.inspectPanels and G.inspectPanels.cabin==true)) or (cameraMode==3 and not garage and not player:GetAttribute("OnFoot"))) end
     motion.reset(v)
     prefs()
 end
@@ -220,13 +223,14 @@ function G.sourceReady(m)
 end
 local function spawn()
     if not G.sourceReady(Motors[index]) then return false end
+    if G.inspectPanels and G.closeInspection then G.closeInspection() end
     effects:clear()
     if car then rig.skin:release() car:Destroy() end
     spec=Motors[index]
     car=G.group(nil,"Driver")
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
-    rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"))
+    rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"),garage)
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
@@ -505,53 +509,111 @@ task.spawn(function()
     G.refreshOwned()
     if rig and spec and spec.asset and not rig.kit and ((G.kit3 and (G.kit3(spec.asset.."_v3") or G.kit3(spec.asset.."_t3"))) or G.kit(spec.asset.."_skin") or G.kit(spec.asset)) then spawn() end
 end)
--- An isolated circular presentation bay keeps city geometry out of the orbit.
+-- Isolated automotive photo bay. Actual broad lamps illuminate the genuine materials;
+-- an enclosed architectural room replaces the decorative neon ring and repeated strips.
 local bay=G.root(nil,"NYD Atelier")
 local studioFrame=C(0,1420,0)
-local function studioPart(cf,size,col,material,shape,reflect)
-    return G.part(bay,cf,size,col,material,shape,nil,reflect)
-end
-local steel,neon=Enum.Material.Metal,Enum.Material.Neon
-local function disc(r,h,y,c,mat,refl)
-    return studioPart(C(0,y,0)*A(0,0,pi/2),V(h,2*r,2*r),c,mat,Enum.PartType.Cylinder,refl)
-end
-disc(76,.55,-.77,0x353B44,Enum.Material.Concrete)
-disc(14.8,.17,-.41,0xB4C3D0,steel,.22)
-disc(14.6,.18,-.265,0xF5C78C,neon)
-disc(14.51,.19,-.102,0x424B58,Enum.Material.SmoothPlastic,.23)
-disc(73,.48,32,0x161B25,steel)
-for j=0,47 do
-    local f=A(0,2*pi*j/48,0)
-    studioPart(f*C(0,15,-67),V(8.96,34,1),j%3==0 and 0x333C4A or 0x272F3C,steel,nil,.11)
-    studioPart(f*C(0,.15,-66),V(8.79,.16,.3),0xE5C295,neon)
-    studioPart(f*C(0,26,-66),V(8.79,.27,.25),0xA3C6E4,neon)
-    studioPart(f*C(0,19,-15),V(2.07,.2,1.63),0xEBECED,neon)
-    if j%6==0 then
-        local sign=studioPart(f*C(0,10,-65)*A(0,pi,0),V(25,4,.34),0x222C38,steel)
-        G.sign(sign,"N Y D   /   0 2",0xE6EBF0)
-    elseif j%3==1 then
-        studioPart(f*C(0,12,-65),V(.68,22,.95),0xC4D5E3,neon)
+do
+    local smooth,concrete,metal=Enum.Material.SmoothPlastic,Enum.Material.Concrete,Enum.Material.Metal
+    local function part(name,cf,size,col,mat,reflect,shadow)
+        local p=G.part(bay,cf,size,col,mat,nil,nil,reflect)
+        p.Name=name
+        if shadow==false then p.CastShadow=false end
+        return p
     end
-end
-local lamps={}
-for _,side in ipairs({1,-1}) do
-    for _,endZ in ipairs({1,-1}) do
-        local f=C(side*9,13,endZ*8)*A(0,side*.37,side*.49)
-        local tile=studioPart(f,V(4,.25,12),side==1 and 0xE0EEFF or 0xFFE7CB,neon)
+    -- At maximum portrait zoom the camera remains inside all four solid 1.5-stud walls.
+    part("Polished concrete",C(0,-.8,0),V(142,1.56,142),0x777B80,concrete,.06)
+    part("Inspection slab",C(0,-.011,0),V(34,.022,38),0x898D90,concrete,.08,false)
+    for _,x in ipairs({-44,-23,23,44}) do
+        part("Slab joint",C(x,-.015,0),V(.045,.012,138),0x64686D,smooth,0,false)
+    end
+    for _,z in ipairs({-44,-24,24,44}) do
+        part("Slab joint",C(0,-.015,z),V(138,.012,.045),0x64686D,smooth,0,false)
+    end
+    part("Closed ceiling",C(0,23,0),V(142,1.6,142),0x575B60,smooth)
+    for j=0,3 do
+        local f=A(0,pi*j/2,0)
+        part("Wall",f*C(0,11,-68),V(138,24,1.6),0xB9BDBF,concrete)
+        part("Lower wall",f*C(0,2.1,-67.12),V(137.5,4.2,.24),0x42464B,smooth)
+        part("Wall coping",f*C(0,4.28,-67),V(137.5,.18,.27),0x858A8D,metal,.08,false)
+        for _,x in ipairs({-45,0,45}) do
+            part("Recess seam",f*C(x,13.3,-67.13),V(.11,17.9,.18),0x9B9EA1,smooth,0,false)
+        end
+    end
+    -- A quiet professional service wall, not a fully illuminated sci-fi logo.
+    local wall=A(0,pi,0)
+    part("Service reveal",wall*C(0,8.5,-66.8),V(30,13,.44),0x383D42,metal,.06)
+    for j=0,5 do
+        part("Service shutter",wall*C(0,3.2+j*2.08,-66.52),V(28.8,1.96,.28),0x777D83,metal,.10,false)
+    end
+    local sign=part("Atelier plaque",wall*C(0,17.2,-66.85),V(20,2,.22),0x44484B,metal,.05,false)
+    G.sign(sign,"N Y D   /   A T E L I E R",0xEBEDF0,Enum.NormalId.Back)
+    local lamps={}
+    local function softbox(name,cf,size,color,brightness)
+        local box=part(name,cf,size,0xF5F5F2,smooth,0,false)
         local lamp=Instance.new("SurfaceLight")
-        lamp.Face=Enum.NormalId.Bottom lamp.Range=33 lamp.Angle=97 lamp.Color=tile.Color
-        lamp.Brightness=1.38 lamp.Parent=tile
+        lamp.Name=name lamp.Face=Enum.NormalId.Bottom lamp.Range=27 lamp.Angle=106
+        lamp.Color=G.color(color) lamp.Brightness=brightness lamp.Shadows=false lamp.Parent=box
         lamps[#lamps+1]=lamp
+        -- Small dark suspension, outside the actual diffuser faces.
+        for _,z in ipairs({-size.Z*.35,size.Z*.35}) do
+            local at=cf*V(0,.15,z)
+            part("Ceiling suspension",C(at.X,(at.Y+22.2)/2,at.Z),V(.12,22.2-at.Y,.12),0x56595D,metal,0,false)
+        end
+    end
+    -- Bottom normals point toward the car, not away as in the old side-tilted emitters.
+    softbox("Key softbox",C(-9.5,12.4,0)*A(0,0,.58),V(5.5,.24,20),0xFFF4E8,1.7)
+    softbox("Fill softbox",C(9.5,12.4,0)*A(0,0,-.58),V(5.5,.24,20),0xE9F1FF,1.5)
+    softbox("Front softbox",C(0,12.8,-12.5)*A(-.72,0,0),V(12.5,.24,4.6),0xF3F4F5,1.1)
+    softbox("Rear softbox",C(0,12.8,12.5)*A(.72,0,0),V(12.5,.24,4.6),0xF4EEE8,.9)
+    function G.studioLights()
+        local q=G.quality or 2
+        for i,l in ipairs(lamps) do
+            l.Enabled=bay.Parent~=nil and (i<=2 or q>=3)
+            l.Shadows=l.Enabled and q>=3 and i==1
+        end
     end
 end
 bay:PivotTo(studioFrame)
 G.studio=true
 G.rims=1
+G.previewLampChoice=nil
+function G.studioLamp(on)
+    if not garage or not G.studio or not bay.Parent then return false end
+    if on==nil then G.previewLampChoice=not G.previewLampChoice else G.previewLampChoice=on==true end
+    if rig then rig.lampState=nil end
+    return G.previewLampChoice
+end
+-- A restrained actual light from the donor cabin, only during explicit interior inspection.
+-- No faux projected badge, door movement or trim geometry; current source hinges are not
+-- certified for a door-opening animation, so do not project nonexistent courtesy lamps.
+function G.studioCourtesy(rig,on)
+    if not rig then return end
+    local lamp=rig.studioCourtesy
+    if not on then
+        if lamp and lamp.Enabled then lamp.Enabled=false end
+        return
+    end
+    local meta=rig.kit and rig.kit.meta
+    local d=meta and meta.doors
+    if not d or not d.L or not d.R or not rig.body.PrimaryPart then return end
+    if not lamp then
+        local a=Instance.new("Attachment") a.Name="Inspection cabin fill"
+        a.Position=V(0,meta.dims.height*.54,(d.L.z+d.L.z1+d.R.z+d.R.z1)*.25) a.Parent=rig.body.PrimaryPart
+        lamp=Instance.new("PointLight") lamp.Name="Inspection cabin fill"
+        lamp.Color=G.color(0xE5D9FA) lamp.Range=6 lamp.Brightness=.60 lamp.Shadows=false
+        lamp.Enabled=false lamp.Parent=a rig.studioCourtesy=lamp
+    end
+    if not lamp.Enabled then lamp.Enabled=true end
+end
 local function atelier(visible)
+    local was=bay.Parent~=nil
     G.studio=visible
     bay.Parent=visible and workspace or nil
-    if rig then rig.stand=nil end
-    for k,l in ipairs(lamps) do l.Enabled=G.quality>=3 or k%2==1 end
+    if visible and not was then G.previewLampChoice=false elseif not visible then G.previewLampChoice=nil end
+    if rig then rig.stand=nil rig.lampState=nil if not visible then G.studioCourtesy(rig,false) end end
+    light.setStudio(visible and garage)
+    prefs()
 end
 flow.dest=1
 local function startPoint()
@@ -560,6 +622,7 @@ local function startPoint()
 end
 -- R53: no car in the street (it stands in the car park): the object waits far outside the city.
 function G.stow()
+    if G.closeInspection then G.closeInspection() end
     G.limbo=true
     trial={active=false,gates={},next=1,elapsed=0} mark()
     v=D.start({x=-13800,y=0,z=14000,yaw=0})
@@ -570,11 +633,24 @@ function G.stow()
         for _,l in ipairs(rig.lamps or {}) do l.Enabled=false end rig.lampState=nil
     end
 end
+function G.closeInspection()
+    local state=G.inspectPanels if not state then return end
+    if rig and rig.skin and rig.skin.inspectEngine then rig.skin:inspectEngine(false,0,true) end
+    G.inspectPanels=nil G.inspectRear=nil
+    if G.studioLamp then G.studioLamp(state.oldStudioLamp==true) end
+    if rig then rig:camera(false) rig.stand=nil end
+    ui:inspection(false)
+    G.preview=state.oldPreview orbit=state.oldOrbit elevation=state.oldElevation orbitHold=now+1.5 drag=nil
+end
 function G.leaveStudio()
+    G.closeInspection()
     if not garage then return end
+    G.workshopEngine=false G.workshopEngineDetailed=false
+    if rig and rig.skin.inspectEngine then rig.skin:inspectEngine(false,0,true) end
     garage=false atelier(false) flow.test=false ui:showMenu(false) drag=nil
 end
 local function toGarage()
+    G.closeInspection()
     G.limbo=false
     if damageUi then damageUi(nil) end
     if G.leaveStolen then G.leaveStolen() end
@@ -603,16 +679,21 @@ local function testRig()
     end
 end
 local function launch(bench)
+    G.closeInspection()
     if not G.sourceReady(spec or Motors[index]) then ui:message("МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ",2.5,now) return end
     if G.works then G.works.close(true) end
+    G.workshopEngine=false G.workshopEngineDetailed=false
+    if rig and rig.skin.inspectEngine then rig.skin:inspectEngine(false,0,true) end
     atelier(false)
-    garage=false
+    garage=false prefs()
     flow.test=bench==true
     flow.protect=flow.time+1.4
     ui:showMenu(false)
     score=0
     local r=R.routes[route]
     place(bench and R.bench or startPoint())
+    -- Weak devices keep the original deformable engine on the road, detailed view in the studio only.
+    if rig and rig.skin.engineHigh and G.quality<=2 then spawn() end
     trial={bench=bench,next=1,active=timed and not bench,elapsed=0,gates=r.gates,target=r.target,started=false}
     mark()
     if bench then
@@ -676,7 +757,35 @@ command=function(key)
     if key=="skeleton" then G.wireView=not G.wireView
     elseif key=="audio" then mix.muted=not mix.muted
     elseif garage then
-        if key=="bay" then atelier(not G.studio)
+        if G.inspectPanels then
+            local s=G.inspectPanels
+            if key=="inspectback" or key=="studioinspect" then G.closeInspection()
+            elseif key=="inspectcabin" and s.canCabin then
+                s.cabin=not s.cabin s.yaw=.45 s.pitch=-.10
+                if s.cabin then s.rear=false G.inspectRear=nil if rig.skin.inspectEngine then rig.skin:inspectEngine(false,0,true) end end
+                rig:camera(s.cabin)
+                if s.cabin and rig.cabin and not rig.cabin.inside then s.cabin=false rig:camera(false) ui:message("САЛОН ЕЩЁ ЗАГРУЖАЕТСЯ",2.5,now) end
+                rig.stand=nil ui:inspection(true,s)
+            elseif key=="inspectrear" and s.canRear then
+                s.rear=not s.rear s.cabin=false G.inspectRear=s.rear or nil rig:camera(false) rig.stand=nil
+                if s.rear then orbit=2.62 elevation=7 orbitHold=now+4 end
+                ui:inspection(true,s)
+            elseif key=="inspectlamps" and s.canLamps and G.studioLamp then
+                s.lamps=not s.lamps G.studioLamp(s.lamps) ui:inspection(true,s)
+            elseif key=="zoom" then G.preview=G.preview==.8 and 1 or .8 end
+            return
+        elseif key=="studioinspect" then
+            if not G.studio or not rig or not rig.kit or not rig.kit.v3 or G.works and G.works.open then return end
+            local s={cabin=false,rear=false,doors=false,lamps=G.previewLampChoice==true,yaw=.45,pitch=-.10,
+                oldOrbit=orbit,oldElevation=elevation,oldPreview=G.preview,oldStudioLamp=G.previewLampChoice==true,
+                canCabin=spec.sourceCabin==true or rig.cabin~=nil and not rig.cabin.d.guest,
+                canRear=spec.asset=="r63_sirocco" and rig.skin.inspectEngine~=nil and rig.skin.engineHigh==true,
+                canLamps=G.studioLamp~=nil}
+            G.inspectPanels=s G.inspectRear=nil G.preview=1 orbit=-.79 elevation=5.8 orbitHold=now+10 drag=nil
+            if G.studioLamp then G.studioLamp(s.lamps) end
+            ui:inspection(true,s) rig:camera(false) return
+        elseif key=="bay" then atelier(not G.studio)
+        elseif key=="lamps" then G.studioLamp()
         elseif key=="works" then if G.works then G.works.show(spec) end return
         elseif G.works and G.works.open and (key=="start" or key=="park" or key=="test" or key=="color" or key:sub(1,5)=="paint") then return
         elseif key=="compare" then G.compare=G.compare and nil or spec
@@ -779,8 +888,13 @@ input.InputChanged:Connect(function(io,processed)
     if garage and io.UserInputType==Enum.UserInputType.MouseWheel then G.preview=clamp((G.preview or 1)-io.Position.Z*.045,.77,1.4) end
     if cameraMode==4 and io.UserInputType==Enum.UserInputType.MouseWheel then zoom=clamp(zoom-io.Position.Z*2,16,50) end
     if drag and (garage or cameraMode==4) and (drag==io or io.UserInputType==Enum.UserInputType.MouseMovement) then
-        orbit=orbit+(io.Position.X-dragX)*.006/ui.scale
-        elevation=clamp(elevation+(io.Position.Y-dragY)*.032/ui.scale,1.3,18)
+        if G.inspectPanels and G.inspectPanels.cabin then
+            local s=G.inspectPanels s.yaw=clamp(s.yaw+(io.Position.X-dragX)*.004/ui.scale,-1.15,1.35)
+            s.pitch=clamp(s.pitch-(io.Position.Y-dragY)*.003/ui.scale,-.45,.32)
+        else
+            orbit=orbit+(io.Position.X-dragX)*.006/ui.scale
+            elevation=clamp(elevation+(io.Position.Y-dragY)*.032/ui.scale,1.3,18)
+        end
         dragY=io.Position.Y
         dragX=io.Position.X
         orbitHold=now+3.8
@@ -828,16 +942,121 @@ local function progressTrial(dt,gas)
         mark()
     end
 end
+-- Exact donor seats and windshield rays measured from the approved original meshes.
+-- The old legacy steering-radius eye could sit above these low supercar roofs.
+local sourceEyes={r63_sirocco=V(-1.33,3.55,-.35),r63_velaro=V(-1.22,3.65,-.35),r64_vxr=V(-1.38,3.30,-.20)}
+-- Fit the actual source's conservative rest envelope inside the free area beside the
+-- existing menu. No per-frame descendant scan; a new rig gets a fresh cached envelope.
+function G.studioFraming(cf,rig,spec,ui,orbit,elevation)
+    local box=rig.studioBounds
+    if not box then
+        local lo,hi=V(1e9,1e9,1e9),V(-1e9,-1e9,-1e9)
+        local function extent(localCF,size)
+            local h=size*.5
+            for _,x in ipairs({-h.X,h.X}) do for _,y in ipairs({-h.Y,h.Y}) do for _,z in ipairs({-h.Z,h.Z}) do
+                local p=localCF*V(x,y,z)
+                lo=V(math.min(lo.X,p.X),math.min(lo.Y,p.Y),math.min(lo.Z,p.Z))
+                hi=V(math.max(hi.X,p.X),math.max(hi.Y,p.Y),math.max(hi.Z,p.Z))
+            end end end
+        end
+        if rig.kit and rig.kit.v3 then
+            for _,e in ipairs(rig.kit.body) do extent(e.cf,e.size) end
+            for _,list in pairs(rig.kit.wheels) do for _,e in ipairs(list) do extent(e.cf,e.size) end end
+        else
+            local inv=cf:Inverse()
+            local function model(root)
+                for _,p in ipairs(root:GetDescendants()) do
+                    if p:IsA("BasePart") and p.Transparency<.99 then extent(inv*p.CFrame,p.Size) end
+                end
+            end
+            model(rig.body)
+            for _,w in ipairs(rig.wheels or {}) do model(w.model) end
+        end
+        if lo.X>hi.X then lo=V(-4.5,0,-10) hi=V(4.5,spec.eye+1.6,10) end
+        lo-=V(.28,.28,.28) hi+=V(.28,1.0,.28)
+        box={lo=lo,hi=hi,center=(lo+hi)*.5,corners={}}
+        for _,x in ipairs({lo.X,hi.X}) do for _,y in ipairs({lo.Y,hi.Y}) do for _,z in ipairs({lo.Z,hi.Z}) do box.corners[#box.corners+1]=V(x,y,z) end end end
+        rig.studioBounds=box
+    end
+    local w,h=ui.w,ui.h
+    local pad=clamp(math.min(w,h)*.025,8,20)
+    local x0,y0,x1,y1=pad,math.max(pad,math.min(h*.28,150*ui.scale)),w-pad,h-pad
+    local menu=ui.menuFrame
+    if ui.portrait then y1=math.min(y1,menu.Position.Y.Offset*ui.scale-pad)
+    else x0=math.max(x0,(menu.Position.X.Offset+menu.Size.X.Offset)*ui.scale+pad) end
+    if x1-x0<80 or y1-y0<80 then x0,y0,x1,y1=pad,pad,w-pad,h-pad end
+    local cx,cy=(x0+x1)*.5,(y0+y1)*.5
+    local radius=(ui.portrait and 40 or 28.5)*(G.preview or 1)
+    local fov=ui.portrait and 56 or 34.5
+    local y=clamp(spec.eye+elevation-3,1.52,13)
+    local pos,cam
+    for attempt=1,6 do
+        pos=cf*V(sin(orbit)*radius,y,-cos(orbit)*radius)
+        local base=CFrame.lookAt(pos,cf*box.center)
+        local focal=h/(2*math.tan(math.rad(fov)*.5))
+        local ray=V((cx-w*.5)/focal,(h*.5-cy)/focal,-1)
+        cam=base*CFrame.lookAt(V(),ray):Inverse().Rotation
+        local fit=1
+        for _,p in ipairs(box.corners) do
+            local v=cam:PointToObjectSpace(cf*p)
+            if v.Z>=-.1 then fit=2
+            else
+                local px=w*.5-v.X/v.Z*focal
+                local py=h*.5+v.Y/v.Z*focal
+                fit=math.max(fit,(cx-px)/math.max(1,cx-x0),(px-cx)/math.max(1,x1-cx),
+                    (cy-py)/math.max(1,cy-y0),(py-cy)/math.max(1,y1-cy))
+            end
+        end
+        if fit<=1.0001 or attempt==6 then break end
+        local nextRadius=math.min(57,radius*math.min(1.55,fit*1.012))
+        if nextRadius>radius+.01 then radius=nextRadius
+        else fov=math.min(ui.portrait and 72 or 66,2*math.deg(math.atan(math.tan(math.rad(fov)*.5)*fit*1.015))) end
+    end
+    return pos,pos+cam.LookVector*(cf*box.center-pos).Magnitude,fov,cam.UpVector
+end
 local function view(dt,cf,body)
     local pos,target,fov,up
-    if garage and G.workshopCabin then
+    if garage and rig and rig.skin.inspectEngine then
+        if not rig.skin:inspectEngine(G.workshopEngine==true or G.inspectRear==true,dt) then
+            G.workshopEngine=false G.workshopEngineDetailed=false
+            if G.inspectRear and G.inspectPanels then
+                G.inspectRear=nil G.inspectPanels.rear=false ui:inspection(true,G.inspectPanels)
+            end
+        end
+    elseif not garage and rig and (rig.skin.engineAngle or 0)>0 then
+        rig.skin:inspectEngine(false,0,true) G.workshopEngine=false G.workshopEngineDetailed=false
+    end
+    if garage and G.inspectPanels then
+        local s=G.inspectPanels
+        if s.cabin then
+            local eye=sourceEyes[spec.asset] or (rig.cabin and rig.cabin.eyeAt) or V(-1.22,spec.eye,spec.seat)
+            local seat=body*C(eye)*A(0,-s.yaw,0)*A(s.pitch,0,0)
+            pos=seat.Position target=seat*V(0,0,-12) up=body.UpVector fov=ui.portrait and 88 or 76
+        else
+            local radius=(ui.portrait and 40 or 25.5)*(G.preview or 1)
+            pos=cf*V(sin(orbit)*radius,clamp(elevation,1.5,18),-cos(orbit)*radius)
+            target=cf*V(0,rig.kit.meta.dims.height*.55,0) fov=ui.portrait and 58 or 44
+        end
+    elseif garage and G.workshopEngine then
+        -- Actual rear motor view. The camera target moves away from the Works panel; all 3 tested layouts
+        -- keep the motor itself unobstructed. The ordinary studio view resumes when selecting another slot.
+        pos=body*(ui.portrait and V(3,10.8,13.3) or V(5,10.6,12.6))
+        target=body*V(0,3.1,4.4)
+        local direction=CFrame.lookAt(pos,target,body.UpVector) local distance=(target-pos).Magnitude
+        if ui.portrait then target=target-direction.UpVector*(distance*.18) fov=56
+        else target=target-direction.RightVector*(distance*.14*ui.w/ui.h) fov=39 end
+        up=body.UpVector
+    elseif garage and G.workshopCabin then
         -- Preview from the driver's eyes towards the dashboard and passenger upholstery.
-        local eye=rig.cabin and rig.cabin.inside and rig.cabin.eyeAt or V(-1.22,spec.eye,spec.seat)
+        local eye=sourceEyes[spec.asset] or (rig.cabin and rig.cabin.inside and rig.cabin.eyeAt or V(-1.22,spec.eye,spec.seat))
         pos=body*eye
         target=body*(eye+V(ui.portrait and 1.65 or 2.5,-.88,-1.7))
         up=body.UpVector fov=ui.portrait and 76 or 82
     elseif garage then
         if not G.tune and not drag and now>orbitHold then orbit=orbit+dt*.115 end
+        if G.studio then
+            pos,target,fov,up=G.studioFraming(cf,rig,spec,ui,orbit,elevation)
+        else
         local radius=(ui.portrait and 40 or 28.5)*(G.preview or 1)
         local dx,dz=sin(orbit)*radius,-cos(orbit)*radius
         pos=cf*V(dx,clamp(spec.eye+elevation-3,1.52,13),dz)
@@ -849,6 +1068,7 @@ local function view(dt,cf,body)
         else
             target=target-direction.RightVector*(radius*.182*ui.w/ui.h)
             fov=34.5
+        end
         end
     elseif cameraMode==4 then
         local r=ui.portrait and zoom*1.48 or zoom
@@ -862,16 +1082,17 @@ local function view(dt,cf,body)
     elseif cameraMode==3 and rig.cabin and rig.cabin.inside then
         pos,target,up,fov=rig.cabin:camera(dt,body,v,ui.portrait)
     elseif cameraMode==3 then
-        local eye=body*C(-1.22,spec.eye,spec.seat)
+        local actualEye=sourceEyes[spec.asset]
+        local eye=body*C(actualEye or V(-1.22,spec.eye,spec.seat))
         local st=rig and rig.kit and rig.kit.meta and rig.kit.meta.steer
-        if st then
+        if st and not actualEye then
             -- the driver's eyes sit behind the real steering wheel: up the column and above the rim (R47)
             local n=V(st.n[1],st.n[2],st.n[3]).Unit
             local upw=(V(0,1,0)-n*n.Y).Unit
             eye=body*C(V(st.c[1],st.c[2],st.c[3])+n*1.7+upw*(st.r+.45))
         end
         pos=eye.Position
-        target=eye*V(0,-.96,-47)
+        target=eye*V(0,spec.asset=="r64_vxr" and -2.5 or -.96,-47)
         up=eye.UpVector
         fov=ui.portrait and 88 or 76
     else
@@ -927,7 +1148,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R64" versionTag.Parent=hud
+versionTag.Text="NYD R65" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1484,6 +1705,7 @@ end
 -- Headlights: automatic (dusk to dawn) until the driver presses the button; then on or off as chosen (R49).
 G.lampChoice=nil
 function headlamps()
+    if garage and G.studio then return G.previewLampChoice==true end
     if G.lampChoice~=nil then return G.lampChoice end
     return G.lightsOn==true
 end
@@ -1512,6 +1734,10 @@ function G.autoQualityDriving()
 end
 local function render(delta)
     if not ready then return end
+    if G.inspectPanels and (not garage or not G.studio or player:GetAttribute("OnFoot")) then G.closeInspection() end
+    -- Update parked/on-foot/photo effects too, without waiting for another damage serial.
+    if rig and rig.skin and rig.skin.steam and (rig.skin.steamFx or (v.radiator or 0)>=.3) then rig.skin:steam(v) end
+    if rig and rig.plume then effects:smoke(rig,v) end
     if G.estate then G.estate.tick(math.min(delta,.1)) end
     if G.radio then G.radio.tick(math.min(delta,.1)) end
     if G.prompts then G.prompts.tick(math.min(delta,.1)) end
@@ -1678,20 +1904,22 @@ local function render(delta)
         if v.tumble or v.inverted then rig.shadow:PivotTo(roadFrame) end
         rig.stand,rig.bodyCF=v,body
     end
+    local inStudio=garage and G.studio
+    G.studioCourtesy(rig,inStudio and spec.sourceCabin and G.inspectPanels and G.inspectPanels.cabin==true)
     if rig.skin and rig.skin.lights then
-        -- headlamps glow from dusk to dawn; by day the detailed lamp shows (the beams still shine); brake lights glow
+        -- Actual source optics and lamps; no billboard halos/volumetric cones in the clean indoor bay.
         local lit=headlamps()
         local bl,br=(v.damage and v.damage[1] or 0)>.62,(v.damage and v.damage[2] or 0)>.62
         local stop=v.brake and (abs(v.speed)>.6 or gas<-.05) or false -- R55: a parked car does not hold its brake lamps on
-        local state=(lit and 1 or 0)+(stop and 2 or 0)+(bl and 4 or 0)+(br and 8 or 0)
+        local state=(lit and 1 or 0)+(stop and 2 or 0)+(bl and 4 or 0)+(br and 8 or 0)+(inStudio and 16 or 0)
         if rig.lampState~=state then
             rig.lampState=state rig.skin:lights(lit,stop)
-            if rig.glow==nil and G.quality>=2 then rig.glow=G.lampGlow(rig.body.PrimaryPart,rig.skin.meta) or false end
-            if rig.glow then G.setGlow(rig.glow,lit,stop,bl,br) end
+            if not inStudio and rig.glow==nil and G.quality>=2 then rig.glow=G.lampGlow(rig.body.PrimaryPart,rig.skin.meta) or false end
+            if rig.glow then G.setGlow(rig.glow,not inStudio and lit,not inStudio and stop,bl,br) end
             for i,l in ipairs(rig.lamps or {}) do
                 local broken=(i==1 and bl) or (i==2 and br)
                 l.Enabled=lit and not broken
-                if rig.cones and rig.cones[i] then rig.cones[i].Enabled=lit and not broken end
+                if rig.cones and rig.cones[i] then rig.cones[i].Enabled=not inStudio and lit and not broken end
             end
             ui:lamps(lit)
         end
@@ -1706,7 +1934,7 @@ local function render(delta)
         rig.flash.Brightness=v.brake and abs(v.speed)>.6 and (G.lightsOn and 1.12 or .22) or 0
     end
     if cameraMode==3 and rig.dash then rig.dash.Text=string.format("%03d    %s",math.floor(abs(v.speed)),v.speed<0 and "R" or tostring(v.gear)) end
-    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,(garage and G.workshopCabin==true) or (cameraMode==3 and not garage),headlamps(),lock) end
+    if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,(garage and (G.workshopCabin==true or G.inspectPanels and G.inspectPanels.cabin==true)) or (cameraMode==3 and not garage),headlamps(),lock) end
     for i,emitter in ipairs(rig.smoke) do
         emitter.Rate=(G.effects and not rig.gone[i*2] and G.quality>1) and v.slide*23 or 0
         rig.traces[i].Enabled=not rig.gone[i*2] and (v.slide>.41 or v.abs)
@@ -1932,6 +2160,14 @@ task.spawn(function()
                 end)
                 -- If a material property ever rejects a write, rebuild the whole correct preview.
                 return ok and reused==true
+            end,
+            engineView=function(open,instant)
+                G.workshopEngine=false G.workshopEngineDetailed=false
+                if not rig or not rig.skin.inspectEngine then return end
+                if open and garage then
+                    G.workshopEngine=rig.skin:inspectEngine(true,0,instant)==true
+                    G.workshopEngineDetailed=G.workshopEngine and rig.skin.engineHigh==true
+                elseif instant or not garage then rig.skin:inspectEngine(false,0,true) end
             end,
             paint=function() return G.color(palette[paint] or 0xDDDDDD) end,
             assetReady=function(m) return rig and rig.kit and rig.kit.name==m.asset.."_v3" end,

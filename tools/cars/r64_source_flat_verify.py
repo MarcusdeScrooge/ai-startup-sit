@@ -9,7 +9,7 @@ from PIL import Image
 import gltf
 ROLES={'rim','caliper','upholstery'}
 SOURCES=[('r63_sirocco_v3',85508825399474,'0cc124a4873d38d18486d28beec7556f1e23b170eced3ff30e32768b99e03065'),
-         ('r63_velaro_v3',74296785961426,'abb29d86b80eea92d1d9f466a09a7cc790ab9b3b95561656b66d1e0709509759')]
+         ('r63_velaro_v3',94910244188112,'3f08b1a5fe3bb0b7db87a728a059b5683465c373e4bb50c16a57163e067737a7')]
 def audit(path,identity):
  name,asset,sha=identity;assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==sha,('source hash',name)
  j,b,ps=gltf.prims(path);out={};counts={r:0 for r in ROLES};atlas_hashes=set()

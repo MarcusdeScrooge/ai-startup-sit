@@ -75,7 +75,8 @@ function Skies.new(G,player)
         box.SunAngularSize=12 box.MoonAngularSize=13 box.StarCount=4500
     end)
     lighting.GlobalShadows=true
-    lighting.EnvironmentSpecularScale=Skies.FACES.side and 1 or .72 -- less of the default sky's deep blue in the paint
+    local outdoorSpecular=Skies.FACES.side and 1 or .72 -- less of the default sky's deep blue in the paint
+    lighting.EnvironmentSpecularScale=outdoorSpecular
     lighting.ColorShift_Bottom=Color3.new()
     local S={air=air,grade=grade,glow=glow,rays=rays,blur=blur,clouds=clouds,filter=nil,rain=0,over=0,mist=0}
     local day={hour=7,exposure=0,rays=0,mode=0,lights=nil,neon=nil,number=0}
@@ -91,8 +92,30 @@ function Skies.new(G,player)
     end
     function S.adapt(k) -- the eye in a tunnel
         adapted=k
+        if S.presentation then return end
         lighting.ExposureCompensation=day.exposure+.33*k
         rays.Intensity=day.rays*(1-k)
+    end
+    -- Stable indoor product lighting. The actual city clock/weather and lamp schedule
+    -- continue to update; only this client's presentation camera sees the neutral profile.
+    local function studioLook()
+        lighting.ClockTime=12.4 lighting.GeographicLatitude=70
+        lighting.Brightness=.78 lighting.Ambient=Color3.fromRGB(28,30,33)
+        lighting.OutdoorAmbient=Color3.fromRGB(30,31,33)
+        lighting.ColorShift_Top=Color3.new() lighting.EnvironmentDiffuseScale=.88
+        lighting.EnvironmentSpecularScale=1 lighting.ShadowSoftness=.36
+        lighting.ExposureCompensation=.04
+        grade.TintColor=Color3.new(1,1,1) grade.Contrast=.025 grade.Saturation=.015 grade.Brightness=0
+        air.Density=0 air.Haze=0 air.Glare=0 air.Offset=0
+        air.Color=Color3.fromRGB(230,232,235) air.Decay=Color3.fromRGB(170,173,176)
+        glow.Intensity=0 glow.Threshold=2.2 glow.Size=24 rays.Intensity=0
+        if clouds then clouds.Cover=0 clouds.Density=0 end
+    end
+    function S.setStudio(on)
+        on=on==true
+        if S.presentation==on then return end
+        S.presentation=on S.studioApplied=nil
+        S.apply(true)
     end
     function S.apply(force)
         local hours=(workspace:GetServerTimeNow()-epoch())/60
@@ -129,16 +152,20 @@ function Skies.new(G,player)
             t.exp+=F.exp or 0 t.con+=F.con or 0 t.sat+=F.sat or 0
             if F.tint then t.tint=Color3.new(t.tint.R*F.tint.R,t.tint.G*F.tint.G,t.tint.B*F.tint.B) end
         end
-        lighting.ClockTime=h
-        lighting.GeographicLatitude=t.lat
-        lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
-        lighting.EnvironmentDiffuseScale=t.eds lighting.ShadowSoftness=t.soft
         day.exposure=t.exp day.rays=t.rays
-        S.adapt(adapted)
-        grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=F and F.bri or 0
-        air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
-        glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
-        if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
+        if S.presentation then
+            if not S.studioApplied then studioLook() S.studioApplied=true end
+        else
+            lighting.ClockTime=h
+            lighting.GeographicLatitude=t.lat
+            lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
+            lighting.EnvironmentDiffuseScale=t.eds lighting.EnvironmentSpecularScale=outdoorSpecular lighting.ShadowSoftness=t.soft
+            S.adapt(adapted)
+            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=F and F.bri or 0
+            air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
+            glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
+            if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
+        end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
         local lamps=h>=18.55 or h<6.15
         local mode=(h>=19.55 or h<5.35) and 8 or (h>=18.2 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1

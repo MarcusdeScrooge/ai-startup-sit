@@ -1,0 +1,408 @@
+{
+  "source": {
+    "author": "vicent091036 (https://sketchfab.com/vicent091036)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/ferrari-458-italia-57bf6cc56931426e87494f554df1dab6",
+    "title": "Ferrari 458 Italia"
+  },
+  "original_source_sha256": "e0f3e0297d7abcddb770c633a90968a8a8638b76c0388858e2a9a3d98881519b",
+  "prepared_sha256": "abb29d86b80eea92d1d9f466a09a7cc790ab9b3b95561656b66d1e0709509759",
+  "candidate_sha256": "3f08b1a5fe3bb0b7db87a728a059b5683465c373e4bb50c16a57163e067737a7",
+  "candidate_bytes": 5920968,
+  "source_native_id": 74296785961426,
+  "candidate_native_id": 94910244188112,
+  "old_meshes_including_REF": 60,
+  "new_meshes_including_REF": 61,
+  "triangles_including_REF": 44442,
+  "authoring_proof": {
+    "source_part": "fer_458s23",
+    "source_node": 69,
+    "source_material": 0,
+    "raw_triangles": 356,
+    "existing_r63_qem_retained_triangles": 50,
+    "zero_missing_exact_prepared_xyz_matches": true,
+    "zero_duplicate_matches": true,
+    "source_face_match_columns": [
+      "current prepared mesh name",
+      "current 0-based triangle index",
+      "original source node index",
+      "original source material index",
+      "0-based raw primitive face index"
+    ]
+  },
+  "groups": {
+    "QHDX01_ffffff": [
+      [
+        "SX01_ffffff",
+        1271,
+        69,
+        0,
+        6
+      ],
+      [
+        "SX01_ffffff",
+        1272,
+        69,
+        0,
+        10
+      ],
+      [
+        "SX01_ffffff",
+        1273,
+        69,
+        0,
+        14
+      ],
+      [
+        "SX01_ffffff",
+        1274,
+        69,
+        0,
+        22
+      ],
+      [
+        "SX01_ffffff",
+        1275,
+        69,
+        0,
+        36
+      ],
+      [
+        "SX01_ffffff",
+        1276,
+        69,
+        0,
+        40
+      ],
+      [
+        "SX01_ffffff",
+        1277,
+        69,
+        0,
+        42
+      ],
+      [
+        "SX01_ffffff",
+        1278,
+        69,
+        0,
+        44
+      ],
+      [
+        "SX01_ffffff",
+        1279,
+        69,
+        0,
+        54
+      ],
+      [
+        "SX01_ffffff",
+        1280,
+        69,
+        0,
+        58
+      ],
+      [
+        "SX01_ffffff",
+        1281,
+        69,
+        0,
+        62
+      ],
+      [
+        "SX01_ffffff",
+        1282,
+        69,
+        0,
+        64
+      ],
+      [
+        "SX01_ffffff",
+        1283,
+        69,
+        0,
+        78
+      ],
+      [
+        "SX01_ffffff",
+        1284,
+        69,
+        0,
+        80
+      ],
+      [
+        "SX01_ffffff",
+        1285,
+        69,
+        0,
+        92
+      ],
+      [
+        "SX01_ffffff",
+        1286,
+        69,
+        0,
+        104
+      ],
+      [
+        "SX01_ffffff",
+        1287,
+        69,
+        0,
+        122
+      ],
+      [
+        "SX01_ffffff",
+        1288,
+        69,
+        0,
+        126
+      ],
+      [
+        "SX01_ffffff",
+        1289,
+        69,
+        0,
+        136
+      ],
+      [
+        "SX01_ffffff",
+        1290,
+        69,
+        0,
+        146
+      ],
+      [
+        "SX01_ffffff",
+        1291,
+        69,
+        0,
+        148
+      ],
+      [
+        "SX01_ffffff",
+        1292,
+        69,
+        0,
+        154
+      ],
+      [
+        "SX01_ffffff",
+        1293,
+        69,
+        0,
+        156
+      ],
+      [
+        "SX01_ffffff",
+        1294,
+        69,
+        0,
+        160
+      ],
+      [
+        "SX01_ffffff",
+        1295,
+        69,
+        0,
+        162
+      ],
+      [
+        "SX01_ffffff",
+        1296,
+        69,
+        0,
+        192
+      ],
+      [
+        "SX01_ffffff",
+        1297,
+        69,
+        0,
+        194
+      ],
+      [
+        "SX01_ffffff",
+        1298,
+        69,
+        0,
+        200
+      ],
+      [
+        "SX01_ffffff",
+        1299,
+        69,
+        0,
+        206
+      ],
+      [
+        "SX01_ffffff",
+        1300,
+        69,
+        0,
+        212
+      ],
+      [
+        "SX01_ffffff",
+        1301,
+        69,
+        0,
+        214
+      ],
+      [
+        "SX01_ffffff",
+        1302,
+        69,
+        0,
+        222
+      ],
+      [
+        "SX01_ffffff",
+        1303,
+        69,
+        0,
+        226
+      ],
+      [
+        "SX01_ffffff",
+        1304,
+        69,
+        0,
+        232
+      ],
+      [
+        "SX01_ffffff",
+        1305,
+        69,
+        0,
+        234
+      ],
+      [
+        "SX01_ffffff",
+        1306,
+        69,
+        0,
+        236
+      ],
+      [
+        "SX01_ffffff",
+        1307,
+        69,
+        0,
+        246
+      ],
+      [
+        "SX01_ffffff",
+        1308,
+        69,
+        0,
+        252
+      ],
+      [
+        "SX01_ffffff",
+        1309,
+        69,
+        0,
+        256
+      ],
+      [
+        "SX01_ffffff",
+        1310,
+        69,
+        0,
+        260
+      ],
+      [
+        "SX01_ffffff",
+        1311,
+        69,
+        0,
+        276
+      ],
+      [
+        "SX01_ffffff",
+        1312,
+        69,
+        0,
+        278
+      ],
+      [
+        "SX01_ffffff",
+        1313,
+        69,
+        0,
+        284
+      ],
+      [
+        "SX01_ffffff",
+        1314,
+        69,
+        0,
+        296
+      ],
+      [
+        "SX01_ffffff",
+        1315,
+        69,
+        0,
+        304
+      ],
+      [
+        "SX01_ffffff",
+        1316,
+        69,
+        0,
+        306
+      ],
+      [
+        "SX01_ffffff",
+        1317,
+        69,
+        0,
+        310
+      ],
+      [
+        "SX01_ffffff",
+        1318,
+        69,
+        0,
+        316
+      ],
+      [
+        "SX01_ffffff",
+        1319,
+        69,
+        0,
+        326
+      ],
+      [
+        "SX01_ffffff",
+        1320,
+        69,
+        0,
+        342
+      ]
+    ]
+  },
+  "why_not_bumper": {
+    "fer_458s65_raw340_prepared60": "original duct/enclosure attachment not established; preserve fixed chassis",
+    "fer_458s61_raw120_prepared14": "original lower lip/undertray attachment not established; preserve fixed chassis"
+  },
+  "all_source_triangles_vertices_normals_skin_weights_uv_exact": true,
+  "all_original_textures_and_unrelated_primitive_attributes_exact": true,
+  "material_change": false,
+  "new_geometry": false,
+  "atlas_sha256": "c993b27cc5a0f6f8ea8a65393e22f00604d1d4436d5d9937bf22ab2743612b93",
+  "all_source_flat_tune_roles_unchanged": 10,
+  "offline_visual": {
+    "intact_pixel_identical": true,
+    "actual_hang_0.62rad_gt5rgb_changed_frame_fraction": 0.01638986013986014,
+    "actual_source_severe_front_gt5rgb_changed_frame_fraction": 0.03165501165501165,
+    "not_roblox_gpu_image": true
+  },
+  "upload_approved": {
+    "run_id": 51721105601,
+    "job_id": 159887738750,
+    "asset_manifest_commit": "b84d525aab57025e07b981189c8107d3bb756c4d"
+  }
+}

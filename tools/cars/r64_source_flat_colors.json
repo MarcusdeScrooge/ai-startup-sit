@@ -216,8 +216,8 @@
     },
     {
       "name": "r63_velaro_v3",
-      "native_asset_id": 74296785961426,
-      "source_sha256": "abb29d86b80eea92d1d9f466a09a7cc790ab9b3b95561656b66d1e0709509759",
+      "native_asset_id": 94910244188112,
+      "source_sha256": "3f08b1a5fe3bb0b7db87a728a059b5683465c373e4bb50c16a57163e067737a7",
       "atlas_sha256": [
         "c993b27cc5a0f6f8ea8a65393e22f00604d1d4436d5d9937bf22ab2743612b93"
       ],
