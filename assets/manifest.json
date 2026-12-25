@@ -1118,5 +1118,9 @@
   "models/r64_sirocco_lamps.glb": {
     "assetId": "85508825399474",
     "type": "Model"
+  },
+  "models/r65_velaro_hood_v3.glb": {
+    "assetId": "94910244188112",
+    "type": "Model"
   }
 }
