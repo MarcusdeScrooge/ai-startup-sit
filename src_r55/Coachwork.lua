@@ -544,7 +544,8 @@ function Cars.build(G,s,paint,Shell,CoachMesh,showroom)
                 end
             end
         end
-        rig.cabin=Cabin.new(G,rig,s,color)
+rig.sourcePanel=Cabin.sourcePanel(G,rig,s)
+if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
         if rig.cabin then
             -- the airbag comes out of the wheel the driver sees
             local c=rig.cabin
@@ -615,6 +616,12 @@ function Cars.build(G,s,paint,Shell,CoachMesh,showroom)
         local air=self.air -- R57: active suspension: height, pitch, roll of the body, the wheels off the ground
         local frame=cf*C(0,bob+(self.low or 0)+(air and air[1] or 0),0)*A(pitch+(air and air[2] or 0),0,roll+(air and air[3] or 0))
         local up=air and air[4] or 0
+        local flat=self.ballistic
+        if flat and flat.count>0 then
+            local lean=flat.bias*.38
+            local nose=(flat.wheel[1] and 1 or 0)+(flat.wheel[3] and 1 or 0)
+            frame=frame*C(0,-.045*flat.count,0)*A(.009*(flat.count-2*nose),0,lean)
+        end
         if v then
             local c=v.corners
             local drop=v.limp>0 and .185*math.min(2,v.limp) or 0
@@ -648,8 +655,9 @@ function Cars.build(G,s,paint,Shell,CoachMesh,showroom)
                 local bent=d*d
                 local toe=r.side*bent*.464+(r.z<0 and -steer or 0)
                 local z=r.z+(r.z<0 and 1 or -1)*bent*.774
-                local shimmy=bent*.094*sin(spin)
-                local upright=cf*C((s.track-bent*.315)*r.side,s.rad+up+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)
+                local punctured=flat and flat.wheel[i]
+                local shimmy=bent*.094*sin(spin)+(punctured and .046*sin(spin*1.04) or 0)
+                local upright=cf*C((s.track-bent*.315)*r.side,s.rad+up-(punctured and .125 or 0)+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)
                 r.model:PivotTo(upright*A(-spin,0,0))
                 -- Same steering, camber and suspension as its wheel, without the rotor's rolling rotation.
                 if r.calipers then for _,k in ipairs(r.calipers) do
@@ -664,6 +672,7 @@ function Cars.build(G,s,paint,Shell,CoachMesh,showroom)
         local own=self.cabin~=nil and self.cabin:show(inside)==true
         local bare=inside and not own -- the kit is not there (yet): the body's own interior, as before
         self.cabinView=bare
+if self.sourcePanel then self.sourcePanel:show(bare)end
         if self.helm then
             for _,g in ipairs(self.helm.hands) do g.hand.Transparency=bare and 0 or 1 g.arm.Transparency=bare and 0 or 1 end
         end

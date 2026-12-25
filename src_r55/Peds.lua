@@ -99,7 +99,7 @@ local function prop(model,kind)
 end
 function Peds.pose(model,action,rate)
     local a=actors[model]
-    if not a or a.down then return end
+if not a or a.down or a.driver then return end
     local speed=rate or rates[action] or 1
     if action==a.current then
         -- A wet-weather walker keeps the same existing animation track. Rate changes
@@ -159,6 +159,305 @@ function Peds.actor(parent,id,cf,action)
     Peds.pose(model,action)
     return model
 end
+function Peds.driverPool(G,parent)
+local folder=Instance.new("Folder")folder.Name="TrafficPeople"folder.Parent=parent
+local pool,live={},{}local total=0
+local wardrobeCache=setmetatable({},{__mode="k"})
+local P={folder=folder}
+local roles={LowerTorso={"Root","HumanoidRootPart"},UpperTorso={"Waist","LowerTorso"},Head={"Neck","UpperTorso"},
+LeftUpperArm={"LeftShoulder","UpperTorso"},RightUpperArm={"RightShoulder","UpperTorso"},
+LeftLowerArm={"LeftElbow","LeftUpperArm"},RightLowerArm={"RightElbow","RightUpperArm"},
+LeftHand={"LeftWrist","LeftLowerArm"},RightHand={"RightWrist","RightLowerArm"},
+LeftUpperLeg={"LeftHip","LowerTorso"},RightUpperLeg={"RightHip","LowerTorso"},
+LeftLowerLeg={"LeftKnee","LeftUpperLeg"},RightLowerLeg={"RightKnee","RightUpperLeg"},
+LeftFoot={"LeftAnkle","LeftLowerLeg"},RightFoot={"RightAnkle","RightLowerLeg"}}
+local function applyJoint(j,turn)
+j.turn=turn
+if j.constraint then j.motor.Transform=turn else j.motor.C0=j.c0*turn end
+end
+local function visualOnly(rec)
+for _,p in ipairs(rec.model:GetDescendants())do if p:IsA("BasePart")then
+p.Anchored=true p.CanCollide=false p.CanTouch=false p.CastShadow=false p.Massless=p~=rec.root
+end end
+end
+local function neutral(rec)
+for _,j in pairs(rec.joints)do
+if not j.constraint then j.motor.Transform=CFrame.identity end
+applyJoint(j,CFrame.identity)
+end
+end
+local function rig(source)
+local m=source:Clone()local h=m:FindFirstChildOfClass("Humanoid")local root=m:FindFirstChild("HumanoidRootPart")
+if not h or h.RigType~=Enum.HumanoidRigType.R15 or not root then m:Destroy()return end
+local joints={}local meshN=0 local parts={}local connected={[root]=true}
+for _,p in ipairs(m:GetDescendants())do
+if p:IsA("MeshPart")then meshN+=1 end
+if p:IsA("Motor6D")and p.Part0 and p.Part1 then
+local role=roles[p.Part1.Name]
+if role and p.Part0.Name==role[2]then p.Enabled=false joints[role[1]]={motor=p,p0=p.Part0,p1=p.Part1,c0=p.C0,c1=p.C1,turn=CFrame.identity}connected[p.Part1]=true end
+elseif p:IsA("AnimationConstraint")and p.Attachment0 and p.Attachment1 then
+local a0,a1=p.Attachment0,p.Attachment1 local b0,b1=a0.Parent,a1.Parent
+local role=b1 and roles[b1.Name]
+if role and b0 and b0.Name==role[2]then
+p.IsKinematic=true p.Enabled=false
+joints[role[1]]={motor=p,constraint=true,p0=b0,p1=b1,a0=a0,a1=a1,c0=a0.CFrame,c1=a1.CFrame,turn=CFrame.identity}connected[b1]=true
+end
+end
+if p:IsA("BasePart")then
+p.Anchored=true p.CanCollide=false p.CanTouch=false p.CastShadow=false p.Massless=p~=root parts[#parts+1]=p
+end
+end
+for _,name in ipairs({"Root","Waist","Neck","LeftShoulder","RightShoulder","LeftElbow","RightElbow","LeftWrist","RightWrist","LeftHip","RightHip","LeftKnee","RightKnee","LeftAnkle","RightAnkle"})do
+if not joints[name]then m:Destroy()return end
+end
+if meshN<10 then m:Destroy()return end
+local links={}
+for _,p in ipairs(parts)do if not connected[p]then
+local body,weld,reverse
+for _,w in ipairs(m:GetDescendants())do
+if w:IsA("Weld")or w:IsA("WeldConstraint")then
+if w.Part0==p and connected[w.Part1]then body=w.Part1 weld=w reverse=false break
+elseif w.Part1==p and connected[w.Part0]then body=w.Part0 weld=w reverse=true break end
+end
+end
+if not body then m:Destroy()return end
+links[#links+1]={part=p,body=body,weld=weld:IsA("Weld")and weld or nil,reverse=reverse,offset=body.CFrame:ToObjectSpace(p.CFrame)}
+end end
+local animator=h:FindFirstChildOfClass("Animator")if animator then animator:Destroy()end
+h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.BreakJointsOnDeath=false h.RequiresNeck=false
+h.EvaluateStateMachine=false h.AutoRotate=false
+m.PrimaryPart=root m.Name="TrafficDriver"m:SetAttribute("NYDTrafficDriver",true)
+return{model=m,root=root,joints=joints,parts=parts,links=links,frames={},source=source.Name,meshN=meshN,scale=1}
+end
+local function retarget(rec,s)
+neutral(rec)
+if math.abs(s-rec.scale)>.001 then
+rec.model:ScaleTo(s)rec.scale=s
+for _,j in pairs(rec.joints)do
+j.c0=j.constraint and j.a0.CFrame or j.motor.C0
+j.c1=j.constraint and j.a1.CFrame or j.motor.C1
+end
+end
+end
+local function poseJoint(rec,name,turn)
+applyJoint(rec.joints[name],turn)
+end
+local function child(cf,j)return cf*j.c0*j.turn*j.c1:Inverse()end
+local order={"Root","Waist","Neck","LeftShoulder","RightShoulder","LeftElbow","RightElbow","LeftWrist","RightWrist","LeftHip","RightHip","LeftKnee","RightKnee","LeftAnkle","RightAnkle"}
+local function poseFrames(rec)
+local by={[rec.root]=CFrame.identity}
+for _,name in ipairs(order)do local j=rec.joints[name]by[j.p1]=child(assert(by[j.p0]),j)end
+for _,link in ipairs(rec.links)do
+local cf=link.offset
+if link.weld and link.weld.Parent then
+local w=link.weld
+cf=link.reverse and w.C0*w.C1:Inverse()or w.C1*w.C0:Inverse()
+else cf=C(cf.Position*rec.scale)*cf.Rotation end
+by[link.part]=assert(by[link.body])*cf
+end
+for i,p in ipairs(rec.parts)do rec.frames[i]=assert(by[p])end
+end
+local function driverFrame(rec,cf,initial)
+if initial then
+for i,p in ipairs(rec.parts)do p.CFrame=cf*rec.frames[i]end
+else G.glideDriverParts(rec.parts,rec.frames,cf)end
+end
+local function fromTo(a,b)
+if a.Magnitude<.001 or b.Magnitude<.001 then return C()end
+a,b=a.Unit,b.Unit local dot=math.clamp(a:Dot(b),-1,1)local axis=a:Cross(b)
+if axis.Magnitude<.001 then
+if dot>0 then return C()end
+axis=a:Cross(math.abs(a.X)<.8 and V(1,0,0)or V(0,0,1))
+end
+return CFrame.fromAxisAngle(axis.Unit,math.acos(dot))
+end
+local function aimJoint(cf,j,next,target)
+local at=cf*j.c0
+local off=(j.c1:Inverse()*next.c0).Position
+applyJoint(j,fromTo(off,at:PointToObjectSpace(target)))
+return child(cf,j)
+end
+local function arms(rec,angle,down)
+local j=rec.joints local pelvis=child(C(),j.Root)local torso=child(pelvis,j.Waist)
+local center=rec.at:PointToObjectSpace(rec.wheel)
+for _,side in ipairs({"Left","Right"})do
+local sign=side=="Left"and -1 or 1
+local shoulder,elbow,wrist=j[side.."Shoulder"],j[side.."Elbow"],j[side.."Wrist"]
+local shoulderAt=(torso*shoulder.c0).Position
+local across=V(math.cos(angle),math.sin(angle),0)
+local desired=center+across*(rec.radius*.87*sign)+V(0,rec.radius*.22,.08)
+local rest=shoulderAt+V(sign*.15,-.82*rec.scale,-.25*rec.scale)
+local target=desired:Lerp(rest,down)
+local len1=(shoulder.c1:Inverse()*elbow.c0).Position.Magnitude
+local len2=(elbow.c1:Inverse()*wrist.c0).Position.Magnitude
+local wristTarget=target
+for _=1,2 do
+local d=wristTarget-shoulderAt
+if d.Magnitude<.001 then d=V(0,-1,0)end
+local direction=d.Unit
+local distance=math.clamp(d.Magnitude,math.abs(len1-len2)+.01,math.max(math.abs(len1-len2)+.011,len1+len2-.015))
+local along=(len1*len1-len2*len2+distance*distance)/(2*distance)
+local bend=V(sign*.32,-1,.10)local perpendicular=bend-direction*bend:Dot(direction)
+if perpendicular.Magnitude<.001 then perpendicular=V(sign,0,0)end
+local elbowAt=shoulderAt+direction*along+perpendicular.Unit*math.sqrt(math.max(0,len1*len1-along*along))
+local upper=aimJoint(torso,shoulder,elbow,elbowAt)
+local lower=aimJoint(upper,elbow,wrist,shoulderAt+direction*distance)
+applyJoint(wrist,A(-.08*(1-down),0,-sign*.10*(1-down)))
+wristTarget-=child(lower,wrist).Position-target
+end
+end
+end
+local function seat(rec,a,obj)
+local dims=obj:GetAttribute("NYDDriverDims")or V(7,4.7,16)
+local wheel=obj:GetAttribute("NYDDriverWheel")or V(-1.3,2.7,-1.7)
+local radius=obj:GetAttribute("NYDDriverRadius")or .64
+local seatZ=obj:GetAttribute("NYDDriverSeatZ")or wheel.Z+1.55
+local s=math.clamp(dims.Y*.19,.68,1.0)
+retarget(rec,s)
+local rootY=math.max(.65,math.min(wheel.Y-.92*s,dims.Y-2.40*s))
+local j=rec.joints
+local reach=(j.LeftShoulder.c1:Inverse()*j.LeftElbow.c0).Position.Magnitude+(j.LeftElbow.c1:Inverse()*j.LeftWrist.c0).Position.Magnitude
+seatZ=wheel.Z+math.min(seatZ-wheel.Z,math.max(.65,reach*.84))
+-- Fit the actual scaled legs once at entry. Taller walkers used to put
+-- both feet below the underbody in the smaller cars. Preserve ankle pitch
+-- and solve at the native joints rather than moving the foot meshes.
+local pelvis=child(C(),j.Root)
+local function legs(bend)
+    local minimum=math.huge
+    for _,side in ipairs({"Left","Right"}) do
+        local sign=side=="Left" and -1 or 1
+        local hip,knee,ankle=j[side.."Hip"],j[side.."Knee"],j[side.."Ankle"]
+        applyJoint(hip,A(math.rad(88+bend*.24),0,-sign*.035))
+        applyJoint(knee,A(math.rad(-82+bend*.76),0,0))
+        applyJoint(ankle,A(math.rad(-6-bend),0,0))
+        local foot=child(child(child(pelvis,hip),knee),ankle)
+        local size=ankle.p1.Size
+        local half=(math.abs(foot.RightVector.Y)*size.X+math.abs(foot.UpVector.Y)*size.Y+math.abs(foot.LookVector.Y)*size.Z)*.5
+        minimum=math.min(minimum,foot.Y-half)
+    end
+    return minimum
+end
+local floorY=math.clamp(dims.Y*.062,.19,.39)
+local bottom=legs(0)
+if bottom+rootY<floorY then
+    local low,high=0,51
+    for pass=1,5 do
+        local bend=(low+high)*.5
+        if legs(bend)+rootY<floorY then low=bend else high=bend end
+    end
+    bottom=legs(high)
+    rootY+=math.clamp(floorY-rootY-bottom,0,.26*s)
+end
+rec.at=C(wheel.X,rootY,seatZ)rec.wheel=wheel rec.radius=radius
+rec.sourceWheel=obj:GetAttribute("NYDDriverWheelMeasured")==true
+rec.slump=a.driverState=="incapacitated"and 1 or 0 rec.angle=0 rec.phase=0 rec.elapsed=1
+rec.lastAngle=0 rec.lastGlance=0 rec.lastSlump=rec.slump
+poseJoint(rec,"Waist",A(-.06-.38*rec.slump,0,0))
+poseJoint(rec,"Neck",A(.05-.38*rec.slump,0,-.12*rec.slump))
+arms(rec,0,rec.slump)poseFrames(rec)
+end
+local function sources()
+local shelf=bank()if not shelf then return{}end
+local all,complete={},{}
+for _,m in ipairs(shelf:GetChildren())do if m:IsA("Model")and m.PrimaryPart then
+all[#all+1]=m
+local good=wardrobeCache[m]
+if good==nil then
+local shirt,pants=false,false
+for _,p in ipairs(m:GetDescendants())do
+if p:IsA("Shirt")and p.ShirtTemplate~=""then shirt=true
+elseif p:IsA("Pants")and p.PantsTemplate~=""then pants=true end
+end
+good=shirt and pants wardrobeCache[m]=good
+end
+if good then complete[#complete+1]=m end
+end end
+table.sort(all,function(a,b)return a.Name<b.Name end)
+table.sort(complete,function(a,b)return a.Name<b.Name end)
+return#complete>0 and complete or all,all
+end
+function P:attach(a,obj,flow)
+if not obj or a.kind==9 then return false end
+if a.driverActor and live[a]then return true end
+a.driverVisualObj=obj a.driverVisualFlow=flow
+local options,all=sources()if#options==0 then return false end
+local source
+if a.driverSourceEpoch==a.driverEpoch and a.driverSourceName then
+for _,m in ipairs(all or options)do if m.Name==a.driverSourceName then source=m break end end
+end
+source=source or options[1+((a.id or 1)-1)%#options]
+local key=source.Name a.driverSourceName=key a.driverSourceEpoch=a.driverEpoch
+local bin=pool[key]local rec=bin and table.remove(bin)
+if not rec then
+if total>=16+(G.quality or 1)*7+4 then
+for _,spare in pairs(pool)do if#spare>0 then local old=table.remove(spare)old.model:Destroy()total-=1 break end end
+end
+if total>=16+(G.quality or 1)*7+4 then return false end
+rec=rig(source)if not rec then return false end total+=1
+end
+seat(rec,a,obj)
+rec.model:SetAttribute("Pedestrian",true)
+rec.model:SetAttribute("NYDDriverId",a.id or 0)
+rec.model:SetAttribute("NYDDriverState",a.driverState or "alive")
+rec.model:SetAttribute("NYDDriverSource",rec.source)
+rec.model:SetAttribute("NYDDriverSeat",rec.at)
+rec.model:SetAttribute("NYDDriverWheel",rec.wheel)
+rec.model:SetAttribute("NYDDriverWheelMeasured",rec.sourceWheel)
+local epoch=a.driverEpoch
+driverFrame(rec,(a.driverFrame or obj:GetPivot())*rec.at,true)
+rec.model.Parent=folder visualOnly(rec)a.driverActor=rec.model live[a]=rec
+actors[rec.model]={driver=true,down=a.driverState=="incapacitated",unavailable=function()
+if a.driverActor~=rec.model or a.driverEpoch~=epoch or rec.model.Parent~=folder then return false end
+return flow:driverUnavailable(a,rec.model)==true
+end}
+return true
+end
+function P:pose(a,at,dt,quality,move,dist)
+if not at then return end
+local rec=live[a]
+if not rec then
+a.driverVisualRetry=(a.driverVisualRetry or 0)+(dt or 0)
+if a.driverVisualRetry>=.35 and a.driverVisualObj then
+a.driverVisualRetry=0 self:attach(a,a.driverVisualObj,a.driverVisualFlow)rec=live[a]
+end
+if not rec then return end
+end
+local down=a.driverState=="incapacitated"and 1 or 0
+local delta=math.min(dt or 0,.1)
+local previous=rec.slump rec.slump=math.clamp(rec.slump+(down-rec.slump)*math.min(1,delta*4.5),0,1)
+if math.abs(rec.slump-down)<.003 then rec.slump=down end
+if previous~=rec.slump then rec.model:SetAttribute("NYDDriverState",a.driverState or "alive")end
+rec.elapsed+=delta rec.phase+=delta
+local far=type(dist)=="number"and dist>190^2
+local interval=far and(quality>=3 and .55 or .85)or quality>=3 and .12 or .23
+if rec.elapsed<interval and previous==rec.slump then if move then driverFrame(rec,at*rec.at,false)end return end
+rec.elapsed=0
+local desired=down==1 and 0 or math.clamp((a.way or 0)*(a.curve and .25 or .07)+(a.desired and a.lane and(a.desired-a.lane)*.025 or 0),-.35,.35)
+local angle=rec.angle+(desired-rec.angle)*.35 rec.angle=angle
+local glance=(quality>=3 and not far and math.sin(rec.phase*.7+(a.id or 0))*.045 or 0)*(1-rec.slump)
+if math.abs(angle-rec.lastAngle)<.004 and math.abs(glance-rec.lastGlance)<.004 and math.abs(rec.slump-rec.lastSlump)<.002 then if move then driverFrame(rec,at*rec.at,false)end return end
+rec.lastAngle=angle rec.lastGlance=glance rec.lastSlump=rec.slump
+poseJoint(rec,"Waist",A(-.06-.38*rec.slump,0,0))
+poseJoint(rec,"Neck",A(.05-.38*rec.slump,glance+angle*.18,-.12*rec.slump))
+arms(rec,angle,rec.slump)poseFrames(rec)driverFrame(rec,at*rec.at,false)
+end
+function P:release(a)
+local rec=live[a]live[a]=nil a.driverActor=nil a.driverVisualObj=nil a.driverVisualFlow=nil a.driverVisualRetry=nil
+if not rec then return end
+actors[rec.model]=nil rec.model:SetAttribute("Pedestrian",nil)rec.model:SetAttribute("NYDDriverId",nil)
+rec.model.Parent=nil neutral(rec)
+local bin=pool[rec.source]or{}pool[rec.source]=bin bin[#bin+1]=rec
+end
+function P:clear()
+for a in pairs(live)do self:release(a)end
+for _,bin in pairs(pool)do for _,rec in ipairs(bin)do rec.model:Destroy()end end
+table.clear(pool)total=0
+end
+function P:counts()
+local n=0 for _ in pairs(live)do n+=1 end return n,total
+end
+return P
+end
 local fallen=0
 -- people on their feet within r of a point (R59, blasts)
 function Peds.near(at,r)
@@ -172,6 +471,10 @@ end
 function Peds.hit(model,impulse)
     local a=actors[model]
     if not a or a.down or not model.Parent then return false end
+if a.driver then
+if a.unavailable and a.unavailable()then a.down=true return true end
+return false
+end
     a.down=true
     if fallen>=9 then model:Destroy() return true end
     fallen+=1

@@ -888,6 +888,17 @@ function Chase.new(c)
             local dx,dz=v.x-b.x,v.z-b.z
             local along,side=dx*sin(b.yaw)-dz*cos(b.yaw),dx*cos(b.yaw)+dz*sin(b.yaw)
             -- the strip: 34 studs before the cars, everything but the gap
+            -- A staffed checkpoint can engage a moving suspect. Send once
+            -- from an actual stopped unit, within the server dispatch radius.
+            if stars>=4 and not b.staffed and not street.searching and along<0
+                and dx*dx+dz*dz<148^2 and math.abs(v.y)<6 and c.say then
+                local unit=b.cars[1]
+                if unit then
+                    c.say("deploy",Vector3.new(unit.x,unit.y,unit.z),unit.yaw)
+                    b.staffed=true
+                    M.stats.staffed=(M.stats.staffed or 0)+1
+                end
+            end
             local q=along+34
             if b.last and (b.last<0)~=(q<0) and abs(q-b.last)<60 and not b.done then
                 local l,r=side-3,side+3

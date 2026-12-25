@@ -487,7 +487,8 @@ end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do
-        if d:IsA("SurfaceAppearance") and not (e.sourceAtlas and (TEXSHEEN[e.cat]~=nil or e.sourceLivery and e.cat=="P")) then d:Destroy() end
+local restored=e.sourceOpticMap or e.sourceCabinMap or e.sourceWindowMap
+if d:IsA("SurfaceAppearance")and not(restored or e.sourceAtlas and(TEXSHEEN[e.cat]~=nil or e.sourceLivery and e.cat=="P"))then d:Destroy()end
     end
     if e.cat=="P" then
         p.Color=paint p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2
@@ -511,11 +512,15 @@ local function dress(p,e,paint)
     -- Only the visually verified source kit carries glazing metadata. Its real window colour/opacity
     -- must not be overwritten by the dark showroom glass used by the legacy fleet.
     if e.cat=="G" and e.sourceGlass then
-        p.Color=G.color(e.color) p.MaterialVariant=""
+p.Color=e.sourceWindowMap and Color3.new(1,1,1)or G.color(e.color)p.MaterialVariant=""
         p.Transparency=e.sourceGlass.transparency p.Reflectance=e.sourceGlass.reflectance
         -- Actual single-sheet source glass needs both faces for the cockpit. Measured
         -- thick dual shells already expose one oppositely wound face on either side;
         -- rendering both layers would stack alpha and darken the driver's view.
+if e.sourceWindowMap then
+local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+if sa then sa.AlphaMode=Enum.AlphaMode.Overlay end
+end
         if p:IsA("MeshPart") then p.DoubleSided=e.sourceGlassDouble==true end
     elseif e.sourceGauge then
         -- Actual clear instrument lens, not a window tinted with the car.
@@ -524,6 +529,11 @@ local function dress(p,e,paint)
     end
     textured(p,e)
     -- Source fixed livery is the actual authored red/carbon/gold texture, not an ordinary paint chip.
+if e.sourceCabinMap or e.sourceOpticMap then
+p.Color=Color3.new(1,1,1)p.Material=Enum.Material.SmoothPlastic
+p.MaterialVariant=""p.Transparency=0 p.LocalTransparencyModifier=0
+p.Reflectance=e.sourceOpticMap and .12 or 0
+end
     if e.sourceLivery and e.cat=="P" then p:SetAttribute("NYDLiveryColor",G.color(e.sourceLivery)) end
     if e.sourceInsert then
         local sa=p:FindFirstChildOfClass("SurfaceAppearance")
@@ -567,9 +577,37 @@ end
 -- were freezing in mid-air under streaming. Pieces arc, tumble, bounce, settle flat on the road and fade.
 local flying={}
 local flyConn
+local function flyPose(p,s,cf)
+p.CFrame=cf
+if s.members then
+for _,k in ipairs(s.members)do
+if k.part.Parent then k.part.CFrame=cf*k.localCF end
+end
+end
+end
+local function halfY(cf,size)
+return .5*(math.abs(cf.RightVector.Y)*size.X+math.abs(cf.UpVector.Y)*size.Y+math.abs(cf.LookVector.Y)*size.Z)
+end
+local function panelSupport(s,rot)
+local half=halfY(rot,s.panelSize)
+if s.members then for _,k in ipairs(s.members)do
+if k.part.Parent then
+local cf=rot*k.localCF
+half=math.max(half,halfY(cf,k.size)-cf.Y)
+end
+end end
+return half
+end
+local function panelGround(s,pos)
+if not s.surface then return end
+if not s.sx or(pos.X-s.sx)^2+(pos.Z-s.sz)^2>.04 then
+local h,kind=s.surface(pos.X,pos.Z)
+if kind then s.ground=h end
+s.sx,s.sz=pos.X,pos.Z
+end
+end
 local function flyStep(dt)
     dt=math.min(dt,.05)
-    local params
     for p,s in pairs(flying) do
         if not p.Parent or os.clock()>s.die then flying[p]=nil
         else
@@ -577,8 +615,13 @@ local function flyStep(dt)
             local cf=p.CFrame
             local pos=cf.Position+s.v*dt
             local rot=cf.Rotation*CFrame.Angles(s.w.X*dt,s.w.Y*dt,s.w.Z*dt)
-            if pos.Y-s.half<=s.ground then
-                pos=Vector3.new(pos.X,s.ground+s.half,pos.Z)
+local support=s.half
+if s.panelSize and pos.Y<=s.ground+s.radius+2 then
+panelGround(s,pos)
+support=panelSupport(s,rot)
+end
+if pos.Y-support<=s.ground then
+pos=Vector3.new(pos.X,s.ground+support,pos.Z)
                 if s.v.Y<-14 then
                     s.v=Vector3.new(s.v.X*.55,-s.v.Y*.3,s.v.Z*.55) s.w=s.w*.55
                 else
@@ -586,10 +629,11 @@ local function flyStep(dt)
                     s.v=Vector3.new(s.v.X*k,0,s.v.Z*k) s.w=s.w*k
                     local _,yaw=rot:ToOrientation()
                     rot=rot:Lerp(CFrame.Angles(0,yaw,0),math.min(1,dt*8))
-                    if s.v.Magnitude<.4 then p.CFrame=CFrame.new(pos)*rot flying[p]=nil continue end
+if s.panelSize then pos=Vector3.new(pos.X,s.ground+panelSupport(s,rot),pos.Z)end
+if s.v.Magnitude<.4 then flyPose(p,s,CFrame.new(pos)*rot)flying[p]=nil continue end
                 end
             end
-            p.CFrame=CFrame.new(pos)*rot
+flyPose(p,s,CFrame.new(pos)*rot)
         end
     end
     if next(flying)==nil and flyConn then flyConn:Disconnect() flyConn=nil end
@@ -614,6 +658,28 @@ local function fling(p,frame,velocity,push,life)
         ground=ground,half=math.min(s.X,s.Y,s.Z)/2,die=os.clock()+life}
     if not flyConn and game then pcall(function() flyConn=game:GetService("RunService").Heartbeat:Connect(flyStep) end) end
     if Debris then Debris:AddItem(p,life) end
+end
+local function flingPanel(parts,frame,velocity,push,life)
+if#parts==0 then return end
+local lead=parts[1]
+for i=2,#parts do if parts[i].Size.Magnitude>lead.Size.Magnitude then lead=parts[i]end end
+local cf=lead.CFrame
+fling(lead,frame,velocity,push,life)
+local s=flying[lead]
+s.panelSize=lead.Size s.radius=lead.Size.Magnitude/2
+s.surface=G.debrisSurface
+panelGround(s,cf.Position)
+if#parts==1 then return end
+s.members={}
+for _,p in ipairs(parts)do if p~=lead then
+local localCF=cf:ToObjectSpace(p.CFrame)
+p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+p.Parent=lead.Parent
+local size=p.Size
+s.members[#s.members+1]={part=p,localCF=localCF,size=size}
+s.radius=math.max(s.radius,localCF.Position.Magnitude+size.Magnitude/2)
+if Debris then Debris:AddItem(p,life)end
+end end
 end
 -- Torn panels: the skinned shell piece cannot leave its skeleton (it would hang in the air), so it is hidden
 -- and replaced by real painted sheet-metal pieces with the panel's size, colour and finish.
@@ -700,6 +766,8 @@ function G.wreckTraffic(obj,d,velocity,power,at)
     local frame=obj:GetPivot()
     local ch={front=math.max(d[1],d[2]),rear=math.max(d[5],d[6]),left=d[3],right=d[4]}
     local paint,glassy=nil,false
+local panels={}
+local tornLamp=false
     for _,p in ipairs(obj:GetChildren()) do
         if p:IsA("BasePart") then
             local panel=p:GetAttribute("Panel")
@@ -708,6 +776,7 @@ function G.wreckTraffic(obj,d,velocity,power,at)
                 local rule=TEAR[panel]
                 if rule and ch[rule[1]] >= rule[2]*.8 and not p:GetAttribute("Torn") then
                     p:SetAttribute("Torn",true)
+if p:GetAttribute("Lamp")then tornLamp=true end
                     local out=p.CFrame.Position-frame.Position
                     out=Vector3.new(out.X,0,out.Z)
                     local push=(out.Magnitude>.1 and out.Unit or frame.LookVector)*(10+power*24)+Vector3.new(0,panel=="HD" and 17 or 7,0)
@@ -718,7 +787,7 @@ function G.wreckTraffic(obj,d,velocity,power,at)
                         local c=p:Clone()
                         -- A certified skinned source panel retains its independently cloned, last
                         -- deformed skeleton; removing it can make the original mesh disappear.
-                        if c:GetAttribute("NYDSourceKit") then
+if c.HasSkinnedMesh then
                             -- Native Clone does not reliably copy Bone.Transform. Snapshot the
                             -- original named joints once so this actual flying sheet keeps its dents.
                             local pose={}
@@ -727,18 +796,32 @@ function G.wreckTraffic(obj,d,velocity,power,at)
                                 local src=pose[b.Name]
                                 if src then b.CFrame=src.CFrame b.Transform=src.Transform end
                             end end
-                            if c:GetAttribute("NYDSourceOpaque") then c.DoubleSided=true end
                         else
                             for _,b in ipairs(c:GetDescendants()) do if b:IsA("Bone") then b:Destroy() end end
                         end
+if c:GetAttribute("NYDSourceOpaque")then c.DoubleSided=true end
                         p.Transparency=1 p.CanCollide=false p.CanQuery=false
-                        fling(c,frame,velocity,push,12)
+local group=panels[panel]
+if not group then group={parts={},center=Vector3.zero}panels[panel]=group end
+group.parts[#group.parts+1]=c
+group.center+=out
                     else
                         panelChunks(p,frame,velocity,push,12)
                     end
                 end
             elseif p:GetAttribute("Glass") then glassy=true end
         end
+end
+for code,group in pairs(panels)do
+local out=group.center/#group.parts
+local push=(out.Magnitude>.1 and out.Unit or frame.LookVector)*(10+power*24)+Vector3.new(0,code=="HD"and 17 or 7,0)
+flingPanel(group.parts,frame,velocity,push,12)
+end
+if tornLamp and G.trafficLamps then
+local rec=G.trafficSkins and G.trafficSkins[obj]
+local on=G.lightsOn==true
+if rec and rec.on~=nil then on=rec.on end
+G.trafficLamps(obj,on,rec and rec.brake==true or false)
     end
     local rel=frame:PointToObjectSpace(at)
     local normal=Vector3.new(rel.X,.3,rel.Z)
@@ -810,6 +893,8 @@ function G.mendTraffic(obj)
     end
     local burn=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("WreckSmoke")
     if burn then burn:Destroy() end
+local rec=G.trafficSkins and G.trafficSkins[obj]
+if rec and rec.on~=nil and G.trafficLamps then G.trafficLamps(obj,rec.on,rec.brake)end
 end
 -- Engine bay effects: smoke grows with front damage, fire takes over near wreck level.
 function G.engineBay(rig,front)
@@ -1152,6 +1237,14 @@ function G.glide(m,cf,now)
     for i,p in ipairs(l.parts) do n+=1 moveParts[n]=p moveTo[n]=cf*rel[i] end
     moveN=n
 end
+function G.glideDriver(root,cf)
+if root and root.Parent then moveN+=1 moveParts[moveN]=root moveTo[moveN]=cf end
+end
+function G.glideDriverParts(parts,cfs,cf)
+local n=moveN
+for i,p in ipairs(parts)do if p.Parent then n+=1 moveParts[n]=p moveTo[n]=cf*cfs[i]end end
+moveN=n
+end
 function G.glideAll()
     if moveN==0 then return end
     for i=#moveParts,moveN+1,-1 do moveParts[i]=nil moveTo[i]=nil end
@@ -1211,8 +1304,8 @@ function G.trafficModel(name,paint,scale)
         if e.cat=="L" or e.cat=="R" or e.cat=="A" then
             -- Working lamps: headlights glow white, tail lights dim red (brighter when braking, see Traffic).
             p:SetAttribute("Lamp",e.cat)
-            p.Material=Enum.Material.Neon
-            p.Color=e.cat=="L" and Color3.fromRGB(255,244,224) or e.cat=="R" and Color3.fromRGB(120,8,8) or Color3.fromRGB(255,150,30)
+p:SetAttribute("NYDLowLampColor",G.color(e.color))
+G.lamp(p,e.cat,G.lightsOn==true and e.cat~="A",false)
         end
         p.CanQuery=true -- bullets can hit traffic bodies
         p.CanCollide=e.cat~="G" -- people on foot bump into traffic instead of walking through it
@@ -1224,25 +1317,14 @@ function G.trafficModel(name,paint,scale)
     for corner,list in pairs(kit.wheels) do for _,e in ipairs(list) do made[#made+1]={part=place(e),cf=CFrame.new(e.cf.Position*scale)*e.cf.Rotation,size=e.size*scale,corner=corner} end end
     G.wheelsOf(m,made)
     -- A driver behind the wheel (left seat): head, torso and arms reaching for the wheel.
-    do
-        local skins={Color3.fromRGB(240,200,165),Color3.fromRGB(198,140,100),Color3.fromRGB(120,82,58),Color3.fromRGB(226,180,140)}
-        local shirts={Color3.fromRGB(40,60,110),Color3.fromRGB(150,40,40),Color3.fromRGB(230,230,226),Color3.fromRGB(40,40,44),Color3.fromRGB(70,110,70)}
-        local skin=skins[math.random(#skins)]
-        local shirt=shirts[math.random(#shirts)]
-        local function body(name,size,cf,color,shape)
-            local b=Instance.new("Part")
-            b.Name=name b.Size=size*scale b.CFrame=CFrame.new(cf.Position*scale)*cf.Rotation b.Color=color
-            b.Material=Enum.Material.SmoothPlastic b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
-            b.Anchored=true
-            if shape then b.Shape=shape end
-            b.Parent=m
-            return b
-        end
-        body("DriverTorso",Vector3.new(1.5,1.6,.9),CFrame.new(-1.3,2.15,.85),shirt)
-        body("DriverHead",Vector3.new(.95,.95,.95),CFrame.new(-1.3,3.35,.8),skin,Enum.PartType.Ball)
-        body("DriverHair",Vector3.new(1,.45,1),CFrame.new(-1.3,3.72,.86),Color3.fromRGB(30,24,20))
-        for _,x in ipairs({-1.95,-.65}) do body("DriverArm",Vector3.new(.38,.38,1.3),CFrame.new(x,2.55,.05)*CFrame.Angles(.35,0,0),shirt) end
-    end
+local height=0
+for _,e in ipairs(kit.body)do if e.cat=="P"or e.cat=="G"then height=math.max(height,(e.cf.Position.Y+e.size.Y*.5)*scale)end end
+height=math.max(3.9,height)
+m:SetAttribute("NYDDriverDims",Vector3.new(7*scale,height,16*scale))
+m:SetAttribute("NYDDriverWheel",Vector3.new(-1.3,2.7,-1.7)*scale)
+m:SetAttribute("NYDDriverRadius",.64*scale)
+m:SetAttribute("NYDDriverSeatZ",-.03*scale)
+m:SetAttribute("NYDDriverWheelMeasured",false)
     if kit.grid then G.trafficBones=G.trafficBones or setmetatable({},{__mode="k"}) G.trafficBones[m]={bones=(skeleton(m,kit.grid,scale)),scale=scale} end
     return m
 end
@@ -1254,6 +1336,7 @@ function G.kitWheel(kit,s,side,z)
     for _,e in ipairs(kit.wheels[corner]) do
         local p=e.part:Clone()
         dress(p,e,Color3.new(1,1,1))
+if kit.v3 and kit.name:sub(-3)=="_t3"then p.RenderFidelity=Enum.RenderFidelity.Precise end
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=hub:Inverse()*e.cf
         p.Parent=m
@@ -1276,13 +1359,13 @@ G.V3={
  porsche911_v3={grid={x={-3.576,-1.788,-0.000,1.788,3.576},y={0.000,1.542,3.084,4.626},z={-8.020,-6.547,-5.075,-3.602,-2.130,-0.657,0.816,2.288,3.761,5.233,6.706,8.178}},doors={L={x=-3.134,z=-2.783,z1=2.047,y0=0.669,y1=4.259},R={x=3.135,z=-2.783,z1=2.047,y0=0.669,y1=4.259}},exhaust={{-1.131,0.865,7.84},{1.131,0.865,7.84}},dims={front=-7.96,rear=8.14,width=7.05,height=4.58,axle=4.364,rad=1.216,track=2.692},lamps={h={2.44,2.31,-7.45},t={2.24,2.44,7.49}},steer={c={-1.19,2.74,-1.318},n={-0.1003,-0.5652,0.8189},r=0.753}},
  gclass_v3={grid={x={-3.845,-1.922,0.001,1.924,3.847},y={0.000,2.276,4.551,6.827},z={-8.220,-6.687,-5.153,-3.619,-2.085,-0.551,0.982,2.516,4.050,5.584,7.117,8.651}},doors={L={x=-3.371,z=-2.998,z1=1.101,y0=0.806,y1=6.305},R={x=3.373,z=-2.998,z1=1.101,y0=0.806,y1=6.305}},exhaust={{-3.366,1.175,2.672,-1.5708},{3.368,1.176,2.672,1.5708}},dims={front=-8.17,rear=8.56,width=7.59,height=6.78,axle=4.902,rad=1.465,track=2.723},lamps={h={2.37,3.52,-7.14},t={2.44,2.62,7.52}},steer={c={-1.45,4.412,-1.09},n={-0.0023,0.3152,0.949},r=0.72}},
  wraith_v3={grid={x={-3.696,-1.854,-0.012,1.830,3.672},y={0.000,1.874,3.747,5.621},z={-8.698,-6.998,-5.298,-3.598,-1.898,-0.198,1.502,3.202,4.902,6.602,8.302,10.002}},doors={L={x=-3.422,z=-3.695,z1=1.885,y0=0.764,y1=5.18},R={x=3.398,z=-3.695,z1=1.885,y0=0.764,y1=5.18}},exhaust={{-1.176,1.107,9.65},{1.176,1.107,9.65}},dims={front=-8.65,rear=9.95,width=7.27,height=5.57,axle=5.501,rad=1.389,track=2.799},lamps={h={2.14,2.71,-8.12},t={2.46,3.03,9.27}}},
- taxi_t3={grid={x={-3.735,0.000,3.735},y={0.000,2.830,5.659},z={-8.747,-5.697,-2.647,0.403,3.453,6.503,9.553}},doors={L={x=-3.295,z=-3.464,z1=0.995,y0=0.64,y1=5.217},R={x=3.295,z=-3.464,z1=0.995,y0=0.64,y1=5.217}},exhaust={{-1.171,1.261,9.062},{1.171,1.261,9.062}},dims={front=-8.7,rear=9.5,width=7.37,height=5.61,axle=4.976,rad=1.163,track=2.789},lamps={h={2.47,2.40,-7.85},t={2.15,2.80,8.97}}},
+taxi_t3={grid={x={-3.735,0.000,3.735},y={0.000,2.830,5.659},z={-8.747,-5.697,-2.647,0.403,3.453,6.503,9.553}},doors={L={x=-3.295,z=-3.464,z1=0.995,y0=0.64,y1=5.217},R={x=3.295,z=-3.464,z1=0.995,y0=0.64,y1=5.217}},exhaust={{-1.171,1.261,9.062},{1.171,1.261,9.062}},dims={front=-8.7,rear=9.5,width=7.37,height=5.61,axle=4.976,rad=1.163,track=2.789},lamps={h={2.47,2.40,-7.85},t={2.15,2.80,8.97}},steer={c={-1.51127,3.181415,-1.377798},n={0,0.174007,0.984744},r=.6273101382},sourceEye={-1.51127,4.0,-.20},driverSeat={x=-1.51127,y=1.957,z=-.20,roof=4.767},sourceOptics={QBFJ0_4c4747=true,SJ17_4c4747=true,QBRV0_4c4747=true,SV19_4c4747=true},sourceCabinMaps={SI31_ffffff=true,SI32_ffffff=true,HI0_ffffff=true,OLI1_ffffff=true,ORI1_ffffff=true},sourceWindows={SG16_4c4747=true,ORG0_4c4747=true,SG14_4c4747=true,SG13_4c4747=true,OLG0_4c4747=true,SG11_4c4747=true},glazing={transparency=.4338803757791304,reflectance=.12},glazingParts={SG16_4c4747=true,ORG0_4c4747=true,SG14_4c4747=true,SG13_4c4747=true,OLG0_4c4747=true,SG11_4c4747=true}},
  corolla_t3={grid={x={-3.795,-0.000,3.795},y={0.000,2.564,5.127},z={-8.139,-5.455,-2.772,-0.089,2.595,5.278,7.961}},doors={L={x=-3.555,z=-3.202,z1=0.718,y0=0.626,y1=4.724},R={x=3.555,z=-3.202,z1=0.718,y0=0.626,y1=4.724}},exhaust={{-1.103,1.161,7.61},{1.103,1.161,7.61}},dims={front=-8.09,rear=7.91,width=7.49,height=5.08,axle=4.681,rad=1.138,track=2.626},lamps={h={2.28,2.57,-7.27},t={2.28,3.01,7.40}}},
  sprinter_t3={grid={x={-3.672,-0.000,3.672},y={0.000,3.961,7.922},z={-8.658,-5.561,-2.463,0.634,3.731,6.829,9.926}},doors={L={x=-3.014,z=-4.101,z1=1.044,y0=0.621,y1=7.319},R={x=3.014,z=-4.101,z1=1.044,y0=0.621,y1=7.319}},exhaust={{-1.082,0.878,9.104},{1.082,0.878,9.104}},dims={front=-8.61,rear=9.406,width=7.24,height=7.87,axle=5.57,rad=1.13,track=2.576},lamps={h={2.35,2.93,-8.01},t={2.81,2.42,9.05}}},
  eurovan_t3={grid={x={-4.376,0.007,4.389},y={0.000,4.120,8.241},z={-8.435,-5.501,-2.568,0.365,3.299,6.232,9.165}},doors={L={x=-3.484,z=-3.799,z1=0.488,y0=0.706,y1=7.617},R={x=3.497,z=-3.799,z1=0.488,y0=0.706,y1=7.617}},exhaust={{-1.221,1.505,8.782},{1.221,1.505,8.782}},dims={front=-8.38,rear=9.12,width=8.67,height=8.19,axle=5.467,rad=1.283,track=2.907},lamps={h={2.47,3.26,-7.75},t={2.21,2.74,8.97}}},
  gourami_t3={grid={x={-3.462,0.000,3.462},y={0.000,2.422,4.843},z={-8.433,-5.416,-2.400,0.617,3.634,6.650,9.667}},doors={L={x=-3.16,z=-3.589,z1=0.821,y0=0.655,y1=4.455},R={x=3.161,z=-3.589,z1=0.821,y0=0.655,y1=4.455}},exhaust={{-1.124,1.135,9.32},{1.124,1.135,9.32}},dims={front=-8.38,rear=9.62,width=6.82,height=4.79,axle=5.137,rad=1.191,track=2.676},lamps={h={2.08,2.39,-8.16},t={2.36,2.74,9.00}}},
  gclass_t3={grid={x={-3.844,-0.000,3.843},y={0.000,3.413,6.827},z={-8.220,-5.408,-2.597,0.215,3.027,5.839,8.651}},doors={L={x=-3.371,z=-2.998,z1=1.101,y0=0.806,y1=6.305},R={x=3.373,z=-2.998,z1=1.101,y0=0.806,y1=6.305}},exhaust={{-3.366,1.175,2.672,-1.5708},{3.368,1.176,2.672,1.5708}},dims={front=-8.17,rear=8.56,width=7.59,height=6.78,axle=4.902,rad=1.465,track=2.723},lamps={h={2.35,3.45,-7.22},t={2.44,2.63,7.52}}},
- police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-2.790,0.260,3.310,6.360,9.410}},doors={L={x=-3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189},R={x=3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189}},exhaust={{-1.154,1.244,8.943},{1.154,1.244,8.943}},dims={front=-8.84,rear=9.36,width=7.26,height=5.58,axle=4.901,rad=1.146,track=2.747},lamps={h={2.43,2.36,-7.75},t={2.11,2.76,8.83}}},
+police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-2.790,0.260,3.310,6.360,9.410}},doors={L={x=-3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189},R={x=3.248,z=-3.411,z1=1.048,y0=0.63,y1=5.189}},exhaust={{-1.154,1.244,8.943},{1.154,1.244,8.943}},dims={front=-8.84,rear=9.36,width=7.26,height=5.58,axle=4.901,rad=1.146,track=2.747},lamps={h={2.43,2.36,-7.75},t={2.11,2.76,8.83}},steer={c={-1.488503,3.133488,-1.357042},n={0,0.174007,0.984744},r=.6178598926},sourceEye={-1.488503,3.939745,-.196986},driverSeat={x=-1.488503,y=1.92752,z=-.196986,roof=4.69518},sourceOptics={QBFJ0_4c4747=true,SJ16_4c4747=true,QBRV0_4c4747=true,SV18_4c4747=true,ORX1_ffffff=true,OLX1_ffffff=true},sourceCabinMaps={SI31_ffffff=true,SI32_ffffff=true,HI0_ffffff=true,OLI1_ffffff=true,ORI1_ffffff=true},sourceWindows={SG25_4c4747=true,ORG0_4c4747=true,SG23_4c4747=true,SG22_4c4747=true,OLG0_4c4747=true,SG20_4c4747=true},glazing={transparency=.4338803757791304,reflectance=.12},glazingParts={SG25_4c4747=true,ORG0_4c4747=true,SG23_4c4747=true,SG22_4c4747=true,OLG0_4c4747=true,SG20_4c4747=true}},
  coupe_v3={grid={x={-3.956,-1.982,-0.008,1.966,3.940},y={0.000,1.562,3.124,4.687},z={-8.280,-6.797,-5.315,-3.833,-2.351,-0.868,0.614,2.096,3.579,5.061,6.543,8.026}},doors={L={x=-3.421,z=-3.357,z1=1.503,y0=0.713,y1=4.315},R={x=3.404,z=-3.357,z1=1.503,y0=0.713,y1=4.315}},exhaust={{-1.205,0.957,7.67},{1.205,0.957,7.67}},dims={front=-8.23,rear=7.97,width=7.8,height=4.64,axle=5.042,rad=1.296,track=2.869},lamps={h={2.54,2.36,-7.30},t={1.61,3.24,7.83}},steer={c={-1.511,2.84,-0.128},n={-0.0,0.3858,0.9226},r=0.821}},
  iron_v3={grid={x={-3.855,-1.926,0.002,1.931,3.859},y={0.000,1.540,3.080,4.619},z={-8.384,-6.865,-5.346,-3.828,-2.309,-0.791,0.728,2.247,3.765,5.284,6.802,8.321}},doors={L={x=-3.132,z=-3.367,z1=1.616,y0=0.642,y1=4.25},R={x=3.128,z=-3.367,z1=1.616,y0=0.642,y1=4.25}},exhaust={{-1.158,0.858,7.97},{1.158,0.858,7.97}},dims={front=-8.33,rear=8.27,width=7.6,height=4.57,axle=4.884,rad=1.167,track=2.757},lamps={h={2.12,2.09,-8.18},t={1.87,2.27,8.14}},steer={c={-1.385,2.735,-0.422},n={0.0007,0.4024,0.9154},r=0.66}},
  lt80_t3={grid={x={-3.204,-0.003,3.198},y={0.000,2.345,4.691},z={-8.279,-5.396,-2.513,0.371,3.254,6.137,9.021}},doors={L={x=-2.994,z=-3.204,z1=1.01,y0=0.574,y1=4.315},R={x=2.985,z=-3.204,z1=1.01,y0=0.574,y1=4.315}},exhaust={{-1.056,1.246,8.442},{1.056,1.246,8.442}},dims={front=-8.23,rear=8.97,width=6.3,height=4.64,axle=4.56,rad=1.043,track=2.514},lamps={h={2.01,2.28,-7.53},t={2.26,2.30,8.52}}},
@@ -1357,6 +1440,8 @@ local SOURCE_FLAT={
 -- Read-only ray audit of exact original donor glass: single sheets face out;
 -- multiple shells have one front and one reverse face, so never double their alpha.
 local SOURCE_SINGLE_GLASS={
+police_t3={SG25_4c4747=true,ORG0_4c4747=true,SG23_4c4747=true,SG22_4c4747=true,OLG0_4c4747=true,SG20_4c4747=true},
+taxi_t3={SG16_4c4747=true,ORG0_4c4747=true,SG14_4c4747=true,SG13_4c4747=true,OLG0_4c4747=true,SG11_4c4747=true},
     r63_sirocco_v3={QTKG01_0d2058=true},
     r63_velaro_v3={SG04_808080=true},
     r64_vxr_v3={SG01_000000=true,ORG01_000000=true,OLG01_000000=true},
@@ -1406,6 +1491,8 @@ end
 -- R65: source topology and alpha audit of the exact approved three donor assets.
 -- Update the explicit id if (and only if) the corresponding audited source is reimported.
 local SOURCE_OPACITY={
+police_t3={[124277218124135]=true}, 
+taxi_t3={[76538950066650]=true}, 
     r63_sirocco_v3={[85508825399474]=true},
     -- The reimport only moves 50 already-authored hood underside triangles to their own panel.
     r63_velaro_v3={[74296785961426]=true,[94910244188112]=true},
@@ -1415,6 +1502,7 @@ function G.kit3(name)
     if KITS[name]~=nil then return KITS[name] or nil end
     local meta=V3[name]
     if not meta or not game then return nil end
+local restoration=meta.sourceOptics~=nil or meta.sourceCabinMaps~=nil or meta.sourceWindows~=nil
     local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     local m=shelf and shelf:FindFirstChild(name)
     if not m then return nil end
@@ -1422,13 +1510,14 @@ function G.kit3(name)
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("BasePart") and p.Name:find("REF",1,true) then ref=p break end
     end
-    if not ref or ref.Size.X<=0 then if not meta.sourceAtlas then KITS[name]=false end return nil end
+if not ref or ref.Size.X<=0 then if not meta.sourceAtlas and not restoration then KITS[name]=false end return nil end
     local k=.2/ref.Size.X
     local inv=ref.CFrame:Inverse()
     local kit={v3=true,name=name,meta=meta,body={},wheels={FR={},FL={},RR={},RL={}},scale=k,bones=0,boned=0,skinned=0}
     local sourceFlat=SOURCE_FLAT[name]
     local flatParts=sourceFlat and m:GetAttribute("ImportedAssetId")==sourceFlat.id and sourceFlat.parts or nil
     local certified=SOURCE_OPACITY[name]~=nil and SOURCE_OPACITY[name][m:GetAttribute("ImportedAssetId")]==true
+local restoredSeen={}
     local meshes=0
     for _,p in ipairs(m:GetDescendants()) do
         if p:IsA("MeshPart") then meshes+=1 end
@@ -1437,11 +1526,20 @@ function G.kit3(name)
             if kind then
                 local rel=inv*p.CFrame
                 local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceFlatTone=flatParts and flatParts[p.Name],sourceGlass=cat=="G" and (not meta.glazingParts or meta.glazingParts[p.Name]) and meta.glazing or nil,sourceGauge=cat=="G" and meta.gaugeGlass and meta.gaugeGlass[p.Name] or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
+if restoration then
+e.sourceOpticMap=certified and meta.sourceOptics~=nil and meta.sourceOptics[p.Name]==true
+e.sourceCabinMap=certified and meta.sourceCabinMaps~=nil and meta.sourceCabinMaps[p.Name]==true
+e.sourceWindowMap=certified and meta.sourceWindows~=nil and meta.sourceWindows[p.Name]==true
+local authored=p:FindFirstChildOfClass("SurfaceAppearance")
+e.sourceAtlas=e.sourceOpticMap or e.sourceCabinMap or e.sourceWindowMap or certified and authored~=nil and TEXSHEEN[cat]~=nil
+if not e.sourceWindowMap then e.sourceGlass=nil end
+if authored and(e.sourceOpticMap or e.sourceCabinMap or e.sourceWindowMap)then restoredSeen[p.Name]=true end
+end
                 local single=SOURCE_SINGLE_GLASS[name]
                 e.sourceGlassDouble=e.sourceGlass~=nil and single~=nil and single[p.Name]==true
                 e.sourceKit=certified
-                e.sourceOpaque=certified and not (e.sourceInsert or cat=="G" or e.sourceLens
-                    or e.sourceLamp and e.sourceLamp.kind=="lens" or (cat=="J" or cat=="V") and not e.sourceLamp)
+e.sourceOpaque=certified and(restoration and(e.sourceOpticMap or e.sourceCabinMap)or not restoration and not(e.sourceInsert or cat=="G"or e.sourceLens
+or e.sourceLamp and e.sourceLamp.kind=="lens"or(cat=="J"or cat=="V")and not e.sourceLamp))
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -1477,9 +1575,15 @@ function G.kit3(name)
             if ng==4 then for corner,e in pairs(gray) do e.caliperCorner=corner end end
         end
     end
-    local expected=meta.sourceAtlas and m:GetAttribute("MeshParts")
-    if #kit.body<4 or #kit.wheels.FR==0 or meta.sourceAtlas and (#kit.wheels.FL==0 or #kit.wheels.RR==0 or #kit.wheels.RL==0 or type(expected)=="number" and meshes<expected) then
-        if not meta.sourceAtlas then KITS[name]=false end return nil
+if restoration and certified then
+for _,list in ipairs({meta.sourceOptics or{},meta.sourceCabinMaps or{},meta.sourceWindows or{}})do
+for part in pairs(list)do if not restoredSeen[part]then return nil end end
+end
+end
+local fullSource=meta.sourceAtlas or restoration and certified
+local expected=fullSource and m:GetAttribute("MeshParts")
+if#kit.body<4 or#kit.wheels.FR==0 or fullSource and(#kit.wheels.FL==0 or#kit.wheels.RR==0 or#kit.wheels.RL==0 or type(expected)=="number"and meshes<expected)then
+if not meta.sourceAtlas and not restoration then KITS[name]=false end return nil
     end
     -- A resized skinned mesh would not line up with its bones: keep such a body rigid instead.
     kit.rigid=false
@@ -1667,6 +1771,20 @@ function G.lamp(p,cat,on,brake)
     local Mt=Enum.Material
     -- These source-exact authored groups have separate optical surfaces and luminous surfaces.
     -- A gray reflector housing or transparent lens never becomes a bright opaque plate at night.
+if p:GetAttribute("NYDSourceOpticMap")then
+p.Material=Mt.SmoothPlastic p.Color=Color3.new(1,1,1)
+p.Transparency=0 p.Reflectance=.12
+return
+end
+local lowColor=p:GetAttribute("NYDLowLampColor")
+if lowColor then
+local red=cat=="R"and lowColor.R>lowColor.G*1.35 and lowColor.R>lowColor.B*1.35
+local lit=cat=="L"and on or red and(on or brake)
+p.Material=lit and Mt.Neon or Mt.SmoothPlastic
+p.Color=lit and(cat=="L"and Color3.fromRGB(255,241,222)or brake and Color3.fromRGB(255,34,38)or Color3.fromRGB(176,12,18))or lowColor
+p.Transparency=0 p.Reflectance=lit and 0 or .14
+return
+end
     local source=p:GetAttribute("NYDOpticalRole")
     if source then
         local day=p:GetAttribute("NYDOpticalColor")
@@ -1695,28 +1813,130 @@ function G.lamp(p,cat,on,brake)
         return
     end
     if cat=="L" or cat=="J" then
-        local tex=lampSkin(p,not on)
-        if on then p.Material=Mt.Neon p.Color=Color3.fromRGB(255,250,238) p.Transparency=cat=="J" and .16 or 0 p.Reflectance=0
+local tex=lampSkin(p,cat=="L"or not on)
+if on then p.Material=Mt.Neon p.Color=tex and Color3.new(1,1,1)or Color3.fromRGB(255,250,238)p.Transparency=cat=="J"and .16 or 0 p.Reflectance=0
         elseif cat=="J" then p.Material=Mt.Glass p.Color=Color3.fromRGB(228,234,242) p.Transparency=.5 p.Reflectance=.3
         elseif tex then p.Material=Mt.SmoothPlastic p.Color=Color3.new(1,1,1) p.Transparency=0 p.Reflectance=.18
         else p.Material=Mt.Glass p.Color=Color3.fromRGB(236,240,246) p.Transparency=0 p.Reflectance=.4 end
     elseif cat=="R" or cat=="V" then
         local lit=on or brake
-        local tex=lampSkin(p,not lit)
+local tex=lampSkin(p,cat=="R"or not lit)
         if lit then
             p.Material=Mt.Neon p.Reflectance=0 p.Transparency=(cat=="V" and not brake) and .12 or 0
-            p.Color=brake and Color3.fromRGB(255,34,38) or Color3.fromRGB(176,12,18)
+p.Color=tex and(brake and Color3.new(1,1,1)or Color3.fromRGB(185,185,185))or brake and Color3.fromRGB(255,34,38)or Color3.fromRGB(176,12,18)
         elseif cat=="V" then p.Material=Mt.Glass p.Color=Color3.fromRGB(150,12,18) p.Transparency=.18 p.Reflectance=.22
         elseif tex then p.Material=Mt.SmoothPlastic p.Color=Color3.new(1,1,1) p.Transparency=0 p.Reflectance=.18
         else p.Material=Mt.SmoothPlastic p.Color=Color3.fromRGB(170,16,24) p.Transparency=0 p.Reflectance=.25 end
     elseif cat=="A" then
-        local tex=lampSkin(p,not on)
+local tex=lampSkin(p,true)
         p.Material=on and Mt.Neon or Mt.SmoothPlastic
-        p.Color=(tex and not on) and Color3.new(1,1,1) or Color3.fromRGB(255,150,40)
+p.Color=tex and Color3.new(1,1,1)or Color3.fromRGB(255,150,40)
     end
 end
 G.LAMP={L=true,J=true,R=true,V=true,A=true}
 -- Glow sprites in front of the lamps (one per corner): this is what reads as "lights on" from down the street.
+-- Resolve a server-confirmed impact against this client's actual moving skin.
+-- Only exterior parts are queried, for the duration of a synchronous cast.
+local function scar(p,point,normal,glass)
+    local anchor=Instance.new("Attachment")
+    anchor.Name="NYDImpact"
+    anchor.Position=p.CFrame:PointToObjectSpace(point+normal*.037)
+    anchor.Parent=p
+    local ui=Instance.new("BillboardGui")
+    ui.Name="Puncture" ui.Adornee=anchor ui.AlwaysOnTop=false ui.LightInfluence=.55
+    ui.Size=UDim2.fromScale(.25,.25) ui.MaxDistance=82 ui.Parent=anchor
+    local function disk(w,x,y,c)
+        local d=Instance.new("Frame") d.AnchorPoint=Vector2.new(.5,.5)
+        d.Position=UDim2.fromScale(x,y) d.Size=UDim2.fromScale(w,w)
+        d.BackgroundColor3=c d.BorderSizePixel=0 d.Parent=ui
+        local r=Instance.new("UICorner") r.CornerRadius=UDim.new(1,0) r.Parent=d
+    end
+    disk(1,.5,.5,glass and Color3.fromRGB(180,212,220) or Color3.fromRGB(70,67,62))
+    disk(.78,.5,.54,Color3.fromRGB(184,183,170))
+    disk(.64,.5,.47,Color3.fromRGB(17,17,19))
+    return anchor
+end
+function G.patrolMark(rig,v,q,dir,kind,wheel)
+    local skin=rig.skin
+    local body=rig.body
+    if not skin or not body or not body.PrimaryPart or not body.Parent then return end
+    local frame=body.PrimaryPart.CFrame
+    local V=Vector3.new
+    local dims=skin.meta and skin.meta.dims
+    local side=dims and dims.width*.5 or 3.75
+    local depth=dims and math.abs(q.Z<0 and dims.front or dims.rear) or 8
+    local h=dims and dims.height or 4.65
+    local at=V(side*q.X,h*math.clamp(.43+.47*q.Y,.13,.86),depth*q.Z)
+    local ray=frame:VectorToWorldSpace(dir)
+    local entries,parts,restore={},{},{}
+    local function include(p,k)
+        if p and p.Parent and p.Transparency<.99 and not entries[p] then
+            parts[#parts+1]=p entries[p]=k
+            if not p.CanQuery then restore[#restore+1]=p p.CanQuery=true end
+        end
+    end
+    if kind=="tyre" and rig.wheels[wheel] then
+        local r=rig.wheels[wheel]
+        at=V(r.side*side,r.model:GetPivot().Position.Y-frame.Position.Y,r.z)
+        for _,p in ipairs(r.model:GetDescendants()) do if p:IsA("BasePart") then include(p,true) end end
+    else
+        for _,k in ipairs(skin.parts or {}) do
+            local e=k.e
+            if e and not k.gone and not e.sourceGauge and (e.cat=="P" or e.cat=="G" or e.cat=="L" or e.cat=="C" or e.cat=="M") then
+                include(k.part,k)
+            end
+        end
+    end
+    if #parts==0 then return end
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances=parts
+    local pos=frame*at
+    local hit=workspace:Raycast(pos-ray*6,ray*11,params)
+    if not hit then
+        local inward=frame.Position+frame.UpVector*(h*.39)-pos
+        if inward.Magnitude>.01 then hit=workspace:Raycast(pos-inward.Unit*4,inward.Unit*9,params) end
+    end
+    for _,p in ipairs(restore) do p.CanQuery=false end
+    if not hit then return end
+    local p=hit.Instance
+    local k=entries[p]
+    local glass=k~=true and k.e.cat=="G"
+    local loc=frame:PointToObjectSpace(hit.Position)
+    local normal=frame:VectorToObjectSpace(hit.Normal)
+    local marks=rig.punctures or {} rig.punctures=marks
+    if #marks>=((G.quality or 1)<=1 and 7 or 16) then table.remove(marks,1):Destroy() end
+    if glass then
+        local zone=math.abs(normal.X)>.65 and (loc.X<0 and 2 or 3) or (loc.Z<0 and 1 or 4)
+        local state=k.cracked and 2 or 1
+        if skin.dmg then skin.dmg.glass[zone]=math.max(state,skin.dmg.glass[zone] or 0) end
+        if state==2 then
+            p.Transparency=1 k.broken=true
+            for _,d in ipairs(p:GetChildren()) do if d.Name=="Cracks" or d.Name=="NYDImpact" then d:Destroy() end end
+            G.shards(frame,loc,normal,frame.LookVector*v.speed,p.Color,.19,true)
+            return
+        end
+        k.cracked=true
+        G.damageOverlay(p,k.cf,normal,(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false)
+    elseif k~=true and skin.dents and skin.bones and #skin.bones>0 and skin.meta and skin.meta.grid then
+        -- Small local folds, never evict a larger crash dent.
+        if #skin.dents<10 then
+            table.insert(skin.dents,{p=loc,n=-normal,r=1.48,depth=.145})
+            bend(skin.bones,frame,G.crushField(skin.meta,skin.dents,skin.roof or 0))
+        end
+    end
+    marks[#marks+1]=scar(p,hit.Position,hit.Normal,glass)
+    if G.effects~=false and (G.quality or 1)>=2 then
+        local spark=Instance.new("ParticleEmitter")
+        spark.Texture="rbxasset://textures/particles/sparkles_main.dds"
+        spark.Rate=0 spark.Speed=NumberRange.new(4,11) spark.Lifetime=NumberRange.new(.07,.17)
+        spark.SpreadAngle=Vector2.new(160,160) spark.Size=NumberSequence.new(.18,0)
+        spark.Color=ColorSequence.new(glass and Color3.fromRGB(175,213,238) or Color3.fromRGB(255,195,103))
+        spark.LightEmission=.85 spark.Parent=marks[#marks] spark:Emit(2+G.quality)
+        game:GetService("Debris"):AddItem(spark,.34)
+    end
+end
+
 function G.lampGlow(root,meta)
     local L=meta and meta.lamps
     if not L or not root then return nil end
@@ -1736,11 +1956,11 @@ function G.lampGlow(root,meta)
     end
     return out
 end
-function G.setGlow(glow,on,brake,brokenL,brokenR)
+function G.setGlow(glow,on,brake,brokenL,brokenR,brokenTL,brokenTR)
     if not glow then return end
     for i,s in ipairs(glow.head) do s.gui.Enabled=on and not (i==1 and brokenL or i==2 and brokenR) end
-    for _,s in ipairs(glow.tail) do
-        s.gui.Enabled=on or brake and G.lightsOn==true -- R55: halos only after dark, by day the lit lens is enough
+for i,s in ipairs(glow.tail)do
+s.gui.Enabled=(on or brake and G.lightsOn==true)and not(i==1 and brokenTL or i==2 and brokenTR) 
         s.gui.Size=UDim2.fromScale(brake and 4 or 2.4,brake and 4 or 2.4) s.img.ImageTransparency=brake and .05 or .35
     end
 end
@@ -1784,6 +2004,7 @@ local function dress3(p,e,paint)
         p:SetAttribute("NYDOpticalTransparency",e.sourceLamp.t or 0)
         p:SetAttribute("NYDOpticalMetal",e.sourceLamp.metal==true)
     end
+if e.sourceOpticMap then p:SetAttribute("NYDSourceOpticMap",true)end
     if e.sourceLens then p:SetAttribute("NYDSourceLens",true) end
     if e.sourceEmitter then p:SetAttribute("NYDSourceEmitter",true) end
     if G.LAMP[e.cat] then G.lamp(p,e.cat,G.lightsOn==true and e.cat~="A",false) end
@@ -1816,6 +2037,7 @@ function G.importSkin3(rig,s,color,kit)
     for _,e in ipairs(body) do
         local p=e.part:Clone()
         dress3(p,e,color)
+if kit.name:sub(-3)=="_t3"then p.RenderFidelity=Enum.RenderFidelity.Precise end
         if e.sourceEngineRole then
             -- The original palette remains visible; use actual material sheen per isolated real source assembly.
             local metal=e.sourceEngineRole=="rails" or e.sourceEngineRole=="housing" or e.sourceEngineRole=="ribs"
@@ -1827,7 +2049,7 @@ function G.importSkin3(rig,s,color,kit)
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
         -- A skinned source surface still needs its true named rest lattice in rigid mode.
         -- Retain the renderer's skeleton, not a deformation record. Never expand this to the legacy fleet.
-        local rest=rigid and e.sourceKit and p.HasSkinnedMesh
+local rest=rigid and p.HasSkinnedMesh
         local list=(not rigid or rest) and partBones(p,e,origin,meta.grid,cell,e.sourceEngineScale or kit.scale) or {}
         if rigid then
             if not rest then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
@@ -2015,7 +2237,8 @@ function G.importSkin3(rig,s,color,kit)
     end
     -- Radiator leak: thin, light-reactive vapor rather than an overbright solid white cloud.
     function skin:steam(v)
-        local leak=math.clamp(v.radiator or 0,0,1)
+        local hitHeat=v.ballistic and math.min(.82,v.ballistic.motor*.16) or 0
+        local leak=math.clamp(math.max(v.radiator or 0,hitHeat),0,1)
         if leak<.3 or G.effects==false then
             self.dmg.steam=0
             local e=self.steamFx
@@ -2028,7 +2251,8 @@ function G.importSkin3(rig,s,color,kit)
             if not root then return end
             local a=Instance.new("Attachment")
             a.Name="Radiator steam"
-            a.Position=Vector3.new(0,meta.dims.rad*1.7,meta.dims.front+1.25)
+            local rear=hitHeat>=.3 and (s.asset=="r63_velaro" or s.asset=="r63_sirocco" or s.name=="ORBIT" or s.name=="VETRA")
+            a.Position=Vector3.new(0,meta.dims.rad*1.7,rear and meta.dims.rear-1.6 or meta.dims.front+1.25)
             a.Parent=root
             local e=Instance.new("ParticleEmitter")
             e.Texture="rbxasset://textures/particles/smoke_main.dds"
@@ -2110,6 +2334,7 @@ function G.importSkin3(rig,s,color,kit)
         local shattered=false
         self:hangPanels(v,frame)
         self:scars(v,frame)
+local panels={}
         for _,k in ipairs(self.parts) do
             local p=k.part
             if p.Parent and not k.gone then
@@ -2133,13 +2358,13 @@ function G.importSkin3(rig,s,color,kit)
                     if rule and channel(v,rule[1])>rule[2] then
                         k.gone=true
                         local out=frame:VectorToWorldSpace(Vector3.new(c.X,0,c.Z))
-                        out=out.Magnitude>.1 and out.Unit or heading
-                        local lift=k.e.panel=="HD" and Vector3.new(0,18,0) or Vector3.new(0,7,0)
                         -- Freeze the actual detached sheet at the moment of separation. Its
                         -- lattice follows the flying panel, never the surviving car's later dents.
                         for _,b in ipairs(k.bones) do b.frozen=true end
                         if k.e.sourceOpaque then p.DoubleSided=true end
-                        fling(p,frame,velocity*.6,out*(10+power*22)+lift,20)
+local group=panels[k.e.panel]
+if not group then group={parts={},center=Vector3.zero}panels[k.e.panel]=group end
+group.parts[#group.parts+1]=p group.center+=out
                         if not self.torn[k.e.panel] then
                             self.torn[k.e.panel]=true
                             G.shards(frame,c,Vector3.new(c.X>0 and 1 or c.X<0 and -1 or 0,.3,c.Z<0 and -1 or 1),velocity,self.paint,power,false)
@@ -2149,23 +2374,29 @@ function G.importSkin3(rig,s,color,kit)
             end
         end
         -- Doors: a side hit springs the door on its hinge; a heavy one tears it away.
+for code,group in pairs(panels)do
+local out=group.center/#group.parts out=out.Magnitude>.1 and out.Unit or heading
+local lift=code=="HD"and Vector3.new(0,18,0)or Vector3.new(0,7,0)
+flingPanel(group.parts,frame,velocity*.6,out*(10+power*22)+lift,20)
+end
         for idx,side in ipairs({"L","R"}) do
             local dmg=v.damage[side=="L" and 3 or 4] or 0
             if #self.doors[side]>0 and not self.torn["D"..side] then
                 if dmg>.88 and (v.hit and v.hit.side and (v.hit.power or 0)>95) then
                     self.torn["D"..side]=true
-                    local h=meta.doors[side]
+local parts={}
                     for _,k in ipairs(self.doors[side]) do
                         k.gone=true
-                        if k.e.cat=="P" then
+if k.e.cat=="G"then
+G.shards(frame,k.cf.Position,Vector3.new(side=="L"and -1 or 1,.3,0),velocity,self.paint,.5,true)
+k.part:Destroy()
+elseif k.part.Parent then
                             for _,b in ipairs(k.bones) do b.frozen=true end
                             if k.e.sourceOpaque then k.part.DoubleSided=true end
-                            fling(k.part,frame,velocity*.5,frame:VectorToWorldSpace(Vector3.new(side=="L" and -1 or 1,.35,.2))*(16+power*20),20)
-                        elseif k.e.cat=="G" then
-                            G.shards(frame,k.cf.Position,Vector3.new(side=="L" and -1 or 1,.3,0),velocity,self.paint,.5,true)
-                            k.part:Destroy()
-                        else k.part:Destroy() end
+parts[#parts+1]=k.part
                     end
+end
+flingPanel(parts,frame,velocity*.5,frame:VectorToWorldSpace(Vector3.new(side=="L"and -1 or 1,.35,.2))*(16+power*20),20)
                 elseif dmg>.55 then
                     self.hang[side]=math.max(self.hang[side],math.clamp((dmg-.55)*1.4,.12,.48))
                     self:poseDoor(side)
@@ -2205,6 +2436,10 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
     local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
+if name:sub(-3)=="_t3"then rec.detailParts={}end
+local function rememberDetail(p)
+if rec.detailParts and p.RenderFidelity==Enum.RenderFidelity.Automatic then rec.detailParts[#rec.detailParts+1]=p end
+end
     local calipers={}
     for _,e in ipairs(kit.body) do
         if buildSlice then
@@ -2215,7 +2450,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
         local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
-        local rest=rigid and e.sourceKit and p.HasSkinnedMesh
+local rest=rigid and p.HasSkinnedMesh
         local list,canceled
         if not rigid or rest then list,canceled=partBones(p,e,origin,kit.meta.grid,cell,kit.scale,buildSlice) else list={} end
         if canceled then p:Destroy() m:Destroy() return nil end
@@ -2233,7 +2468,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
         if e.cat=="G" and not e.sourceGauge then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
-        p.Parent=m
+p.Parent=m rememberDetail(p)
     end
     local made={}
     for corner,list in pairs(kit.wheels) do
@@ -2244,36 +2479,38 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
             if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
             p.CFrame=origin*e.cf
             p.CanQuery=true p.CanCollide=false
-            p.Parent=m
+p.Parent=m rememberDetail(p)
             made[#made+1]={part=p,cf=e.cf,size=e.size or p.Size,corner=corner}
         end
     end
     G.wheelsOf(m,made,calipers)
     if driver~=false then
-        local d=kit.meta.doors and kit.meta.doors.L
-        local x=d and (d.x*.45) or -1.3
-        local z=d and (d.z+(d.z1-d.z)*.62) or .85
-        local y=kit.meta.dims.rad*1.2
-        local skins={Color3.fromRGB(240,200,165),Color3.fromRGB(198,140,100),Color3.fromRGB(120,82,58),Color3.fromRGB(226,180,140)}
-        local shirts={Color3.fromRGB(40,60,110),Color3.fromRGB(150,40,40),Color3.fromRGB(230,230,226),Color3.fromRGB(40,40,44),Color3.fromRGB(70,110,70)}
-        local skinC=skins[math.random(#skins)]
-        local shirt=shirts[math.random(#shirts)]
-        local function body(nm,size,cf,col,shape)
-            local b=Instance.new("Part")
-            b.Name=nm b.Size=size b.CFrame=origin*cf b.Color=col
-            b.Material=Enum.Material.SmoothPlastic b.CanCollide=false b.CanQuery=false b.CanTouch=false b.CastShadow=false
-            b.Anchored=true
-            if shape then b.Shape=shape end
-            b.Parent=m
-        end
-        body("DriverTorso",Vector3.new(1.5,1.6,.9),CFrame.new(x,y+.95,z),shirt)
-        body("DriverHead",Vector3.new(.95,.95,.95),CFrame.new(x,y+2.15,z-.05),skinC,Enum.PartType.Ball)
-        body("DriverHair",Vector3.new(1,.45,1),CFrame.new(x,y+2.52,z+.01),Color3.fromRGB(30,24,20))
-        for _,ax in ipairs({x-.65,x+.65}) do body("DriverArm",Vector3.new(.38,.38,1.3),CFrame.new(ax,y+1.35,z-.8)*CFrame.Angles(.35,0,0),shirt) end
+local d=kit.meta.doors and kit.meta.doors.L local dim=kit.meta.dims local st=kit.meta.steer
+local x=d and d.x*.45 or -dim.width*.18
+local z=d and d.z+(d.z1-d.z)*.30 or -1.7
+local y=d and d.y0+(d.y1-d.y0)*.47 or dim.height*.52
+local wheel=st and Vector3.new(st.c[1],st.c[2],st.c[3])or Vector3.new(x,y,z)
+local exact=st~=nil
+if not exact then for _,e in ipairs(kit.body)do if e.kind=="helm"then wheel=e.cf.Position exact=true break end end end
+m:SetAttribute("NYDDriverDims",Vector3.new(dim.width,dim.height,dim.rear-dim.front))
+m:SetAttribute("NYDDriverWheel",wheel)
+m:SetAttribute("NYDDriverRadius",st and st.r or .64)
+m:SetAttribute("NYDDriverSeatZ",kit.meta.driverSeat and kit.meta.driverSeat.z or wheel.Z+math.clamp(dim.height*.31,1.25,1.7))
+m:SetAttribute("NYDDriverWheelMeasured",exact)
     end
     if buildSlice and buildSlice()==false then m:Destroy() return nil end
     G.trafficSkins[m]=rec
     return m
+end
+function G.trafficDetail(obj,near)
+local rec=G.trafficSkins[obj]
+if not rec or not rec.detailParts or#rec.detailParts==0 or(rec.detailNear==true)==near then return false end
+local fidelity=near and Enum.RenderFidelity.Precise or Enum.RenderFidelity.Automatic
+for _,p in ipairs(rec.detailParts)do
+if p.Parent==obj then p.RenderFidelity=fidelity end
+end
+rec.detailNear=near
+return true
 end
 function G.trafficCrush(obj,d,hit)
     local rec=G.trafficSkins[obj]
@@ -2322,21 +2559,37 @@ function G.trafficReset(obj)
 end
 function G.trafficLamps(obj,on,brake)
     local rec=G.trafficSkins[obj]
-    if not rec then return end
+if not rec then
+for _,p in ipairs(obj:GetChildren())do
+local cat=p:GetAttribute("Lamp")
+if cat and not p:GetAttribute("Torn")then G.lamp(p,cat,on,brake)end
+end
+return
+end
+rec.on=on==true rec.brake=brake==true
     local front
+local hl,hr,tl,tr=false,false,false,false
+local pivot=obj:GetPivot()
     for _,p in ipairs(rec.lamps) do
         local cat=p:GetAttribute("Lamp")
-        if p.Parent then
+if p.Parent==obj and not p:GetAttribute("Torn")then
             G.lamp(p,cat,on,brake)
-            if (cat=="L" or cat=="J") and (not front or p.Size.Magnitude>front.Size.Magnitude) then front=p end
+if p.Transparency<.999 then
+local cf=pivot:ToObjectSpace(p.CFrame)
+local size=p.Size
+local half=.5*(math.abs(cf.RightVector.X)*size.X+math.abs(cf.UpVector.X)*size.Y+math.abs(cf.LookVector.X)*size.Z)
+local l,r=cf.X-half<-.05,cf.X+half>.05
+if cat=="L"or cat=="J"then
+hl=hl or l hr=hr or r
+if not front or p.Size.Magnitude>front.Size.Magnitude then front=p end
+elseif cat=="R"or cat=="V"then tl=tl or l tr=tr or r end
+end
         end
     end
     if not rec.glow and (G.quality or 2)>=2 then rec.glow=G.lampGlow(obj.PrimaryPart,rec.meta) end
-    G.setGlow(rec.glow,on,brake)
-    -- One real headlight beam per car at night on High/Ultra.
-    if front then
+G.setGlow(rec.glow,on,brake,not hl,not hr,not tl,not tr)
         local beam=rec.beam
-        if on and (G.quality or 2)>=3 and not beam then
+if front and on and(G.quality or 2)>=3 and not beam then
             beam=Instance.new("SpotLight") beam.Face=Enum.NormalId.Back beam.Range=46 beam.Angle=74 beam.Brightness=2
             beam.Color=Color3.fromRGB(255,240,214) beam.Shadows=false
             local holder=obj.PrimaryPart or front
@@ -2344,8 +2597,7 @@ function G.trafficLamps(obj,on,brake)
             a.CFrame=holder.CFrame:ToObjectSpace(obj:GetPivot()*CFrame.new(0,rec.meta.dims.height*.32,rec.meta.dims.front-.2))
             a.Parent=holder beam.Parent=a
             rec.beam=beam
-        elseif beam then beam.Enabled=on end
-    end
+elseif beam then beam.Enabled=front~=nil and on and(G.quality or 2)>=3 end
 end
 
 return G

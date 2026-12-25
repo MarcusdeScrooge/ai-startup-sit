@@ -48,8 +48,8 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
     {"civic_v3",108067302126224},{"e46_v3",102816907554672},{"challenger_v3",93279418033653},{"porsche911_v3",116867508052993},
     {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
-    {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
-    {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
+    {"taxi_t3",76538950066650,88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
+    {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",124277218124135,134256585218353},
     {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",94910244188112}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
@@ -128,12 +128,18 @@ task.spawn(function()
                 if ok then break end
                 task.wait(try*1.5)
             end
+            local fallback=CAR_ASSETS[k][3]
+            if not ok and type(fallback)=="number" and (CAR_ASSETS[k][1]=="taxi_t3" or CAR_ASSETS[k][1]=="police_t3") then
+                ok,res=pcall(function() return insert:LoadAsset(fallback) end)
+                if ok then CAR_ASSETS[k][2]=fallback end
+            end
             fetched[k]={ok,res}
         end
     end) end
     for k,entry in ipairs(CAR_ASSETS) do
         local name,id=entry[1],entry[2]
         while not fetched[k] do task.wait() end
+        id=entry[2]
         local ok,res=fetched[k][1],fetched[k][2]
         fetched[k]={}
         if ok and res then
@@ -660,7 +666,16 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     Atelier.showcaseIndex[p]=index
-    if now-(carStamp[p] or 0)>.25 then carStamp[p]=now p:SetAttribute("CarPos",carAt[p]) end
+    if now-(carStamp[p] or 0)>.25 then
+        carStamp[p]=now p:SetAttribute("CarPos",carAt[p])
+        if (p:GetAttribute("Wanted") or 0)>0 then
+            local model=Atelier.motors and Atelier.motors[index]
+            p:SetAttribute("PatrolHeading",b)
+            p:SetAttribute("PatrolGrade",math.atan(g))
+            p:SetAttribute("PatrolMid",model and (model.name=="VETRA" or model.name=="ORBIT" or model.asset=="r63_sirocco" or model.asset=="r63_velaro") or false)
+            p:SetAttribute("PatrolSample",now)
+        end
+    end
     if Atelier.hustle and Atelier.hustle.jobPose then Atelier.hustle.jobPose(p,carAt[p],now) end
     -- R55: only to those who can see the car (devices draw other drivers up to 760 studs away): a full server sent each
     -- movement of every car to everybody, which is what makes phones on a mobile network stutter.
@@ -1037,6 +1052,9 @@ local function hooked(p)
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("NoCar",true) -- R53: everybody starts at home, the cars stand in the car park
     p:SetAttribute("CarHealth",100)
+    p:GetAttributeChangedSignal("CarHealth"):Connect(function()
+        if p:GetAttribute("CarHealth")==100 then p:SetAttribute("PatrolDamage",nil) end
+    end)
     p.CharacterAdded:Connect(function(c) p:SetAttribute("OnFoot",false) arm(p,c) end)
     if typeof(p)=="Instance" then p.CharacterAppearanceLoaded:Connect(function(c) if profile[p] and p.Character==c then Atelier.style(profile[p],c,p,true) end end) end
     if p.Character then task.spawn(arm,p,p.Character) end

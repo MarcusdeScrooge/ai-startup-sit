@@ -67,8 +67,10 @@ local function dial(p,cx,cy,r,o)
     end
     if o.unit then text(p,o.unit,cx,cy+r*(o.unity or .40),r*1.2,r*.2,r*.115,o.unitink or DIM,o.font) end
     local hand=box(p,cx,cy,2*r,2*r,ink,1,nil,a0,"Needle")
+    box(hand,r+1.6,r*.62,max(3.2,r*.051),r*.92,rgb(6,10,14),.56,.5)
     box(hand,r,r*.60,max(2.4,r*(o.nw or .035)),r*.92,o.needle or AMBER,0,.5)
     box(p,cx,cy,r*(o.hub or .22),r*(o.hub or .22),o.cap or rgb(38,40,44),0,1)
+    ring(p,cx,cy,r*(o.hub or .22)*.48,rgb(166,173,179),max(1,r*.012),.32)
     local last
     return function(u)
         local d=floor((a0+(a1-a0)*clamp(u,0,1.02))*2+.5)/2
@@ -265,6 +267,64 @@ end
 FACE.ev=ev("ЗАРЯД") FACE.ev2=ev("ТОПЛИВО")
 Cabin.FACE=FACE
 -- the screen in the middle: what plays, the hour, where we are going
+-- One source of telemetry for native dashboards and imported cockpit kits.
+function Cabin.readout(s,v,spec,night,lock)
+    local speed=abs(v.speed or 0)
+    local b=v.ballistic
+    s.speed=speed s.digits=tostring(floor(speed+.5))
+    s.rpm=v.failed and 0 or clamp(v.rpm or 0,0,1.05)
+    s.gear=(v.speed or 0)<-.6 and "R" or speed<1 and (spec.electric and "P" or "N") or spec.electric and "D" or tostring(v.gear or 1)
+    s.power=clamp(abs(v.throttle or 0)*(.35+.65*min(1,speed/40)),0,1)
+    s.fuel=.78-.5*((v.distance or 0)/90000%1)
+    s.temp=clamp(.46+(v.temp or 0)*.6,0,1)
+    s.oil=clamp(.30+.45*s.rpm-(v.engine or 0)*.25,0,1)
+    s.light=night==true s.brake=lock==true or speed<.5 or v.brake==true
+    s.engine=(v.engine or 0)>.25 or v.failed==true or (b~=nil and b.motor>0)
+    s.hot=(v.temp or 0)>.45 or (v.radiator or 0)>.45
+    s.warning=v.failed and "STOP" or s.hot and "TEMP" or b and b.count>0 and "TYRE"
+        or s.engine and "CHECK" or v.abs and "ABS" or v.tc and "TC" or ""
+    s.lost=b and b.loss or 0
+    return s
+end
+
+-- Existing centre display only. Audio and route information retain priority
+-- during normal driving. The service page displays measured chassis state.
+local function servicePage(p,w,h,accent)
+    local panel=box(p,w*.5,h*.5,w,h,rgb(9,15,21),0,.05,nil,"DriveMonitor")
+    panel.Visible=false panel.ZIndex=4
+    local u=min(w*.62,h)
+    local aqua=rgb(117,222,210)
+    local title=text(panel,"DRIVE",w*.23,h*.135,w*.38,h*.19,u*.125,aqua,F.GothamBold,Enum.TextXAlignment.Left)
+    local clock=text(panel,"",w*.80,h*.135,w*.32,h*.19,u*.126,ICE,F.GothamBold,Enum.TextXAlignment.Right)
+    box(panel,w*.5,h*.26,w*.90,2,accent,.37)
+    local num=text(panel,"0",w*.26,h*.54,w*.47,h*.43,u*.38,ICE,F.GothamBold)
+    text(panel,"КМ/Ч",w*.26,h*.82,w*.42,h*.15,u*.105,DIM,F.GothamBold)
+    local bars={}
+    for i,name in ipairs({"ТЯГА","ТЕМП."}) do
+        local y=h*(.41+(i-1)*.32)
+        text(panel,name,w*.67,y,w*.27,h*.15,u*.098,DIM,F.GothamBold,Enum.TextXAlignment.Left)
+        local bg=box(panel,w*.737,y+h*.104,w*.40,h*.052,rgb(44,59,68),0,.28)
+        bars[i]=box(bg,0,0,w*.40,h*.052,aqua,0,.28)
+        bars[i].AnchorPoint=Vector2.zero
+    end
+    local gear=text(panel,"N",w*.90,h*.41,w*.14,h*.17,u*.14,ICE,F.GothamBold)
+    local flag=text(panel,"",w*.849,h*.73,w*.205,h*.15,u*.104,AMBER,F.GothamBold)
+    return function(s)
+        local warning=s.warning or ""
+        local critical=warning=="TYRE" or warning=="CHECK" or warning=="STOP" or warning=="TEMP"
+        local active=critical or not (s.route or s.playing)
+        put(panel,"Visible",active)
+        if not active then return end
+        put(title,"Text",critical and "СЕРВИС" or "DRIVE")
+        put(title,"TextColor3",critical and AMBER or aqua)
+        put(clock,"Text",s.clock or "")
+        put(num,"Text",s.digits) put(gear,"Text",s.gear)
+        put(flag,"Text",warning)
+        put(bars[1],"Size",UDim2.fromScale(clamp((s.power or 0)*(1-(s.lost or 0)),0,1),1))
+        put(bars[2],"Size",UDim2.fromScale(s.temp or 0,1))
+        put(bars[2],"BackgroundColor3",s.hot and RED or aqua)
+    end
+end
 function Cabin.screen(p,w,h,d,style)
     local glow=hex(d.amb or 0xE8EDF2)
     if style=="radio" then
@@ -279,6 +339,7 @@ function Cabin.screen(p,w,h,d,style)
     box(p,w/2,h*.02+u*.09,w,u*.18,glow,.90)
     local clock=text(p,"",w-u*.30,u*.11,u*.5,u*.16,u*.13,ICE,F.GothamBold)
     text(p,"NYD",u*.24,u*.11,u*.4,u*.16,u*.10,DIM,F.GothamBold)
+    local service=servicePage(p,w,h,glow)
     local art=box(p,u*.42,h*.56,u*.52,u*.52,glow,.12,.12)
     local bars={} for i=1,5 do bars[i]=box(art,u*(.06+.08*i),u*.26,u*.045,u*(.12+.06*(i%3)),rgb(16,20,26),0,.5) end
     local x0=u*.80
@@ -287,6 +348,8 @@ function Cabin.screen(p,w,h,d,style)
     local track=text(p,"",x0+tw/2,h*.56,tw,u*.26,u*.115,ICE,F.GothamBold,Enum.TextXAlignment.Left) track.TextWrapped=true track.TextTruncate=Enum.TextTruncate.AtEnd
     local line=box(p,x0+tw/2,h*.56+u*.22,tw,u*.022,DIM,.6,.5) local run=box(line,0,u*.011,tw,u*.022,glow,0,.5) run.AnchorPoint=Vector2.new(0,.5)
     return function(s)
+        service(s)
+        if not s.route and not s.playing then return end
         put(clock,"Text",s.clock) put(track,"Text",s.track) put(head,"Text",s.route and "МАРШРУТ" or "МУЗЫКА") put(run,"Size",UDim2.fromOffset(max(2,floor(tw*s.played)),max(2,floor(u*.022))))
         for i,b in ipairs(bars) do put(b,"Size",UDim2.fromOffset(floor(u*.045),floor(u*(s.playing and .10+.24*abs(math.sin(s.beat*1.7+i*1.9)) or .06)))) end
     end
@@ -350,6 +413,164 @@ function Cabin.mirror(p,w,h,side)
     end
 end
 -- ================================================================================================ the kit
+local SOURCE_PANEL={
+r63_sirocco={kit="r63_sirocco_v3",anchor="SI01_ffffff",faces={
+{name="SiroccoDigital",p={-1.35,2.8625,-2.9508},s={.66,.171},slope={.00086,-.27255},style="sirocco"}}},
+r63_velaro={kit="r63_velaro_v3",anchor="SI01_ffffff",faces={
+{name="VelaroTach",p={-1.23,2.93,-3.033},s={.37,.37},slope={0,-.1741},style="velaroTach"},
+{name="VelaroSpeed",p={-1.6943,2.8253,-2.976},s={.38,.26},slope={0,-.169},style="speed"},
+{name="VelaroGear",p={-.7653,2.8253,-2.976},s={.38,.26},slope={0,-.169},style="gear"}}},
+taxi={kit="taxi_t3",anchor="SI32_ffffff",eye={-1.51127,4.0,-.2},helm="HI0_ffffff",faces={
+{name="CrownSpeed",p={-1.88,3.18,-2.083},s={.32,.26},slope={0,0},style="taxiSpeed"},
+{name="CrownTach",p={-1.14,3.18,-2.083},s={.32,.26},slope={0,0},style="taxiTach"}}},
+police={kit="police_t3",anchor="SI32_ffffff",eye={-1.488503,3.939745,-.196986},helm="HI0_ffffff",faces={
+{name="CrownSpeed",p={-1.85167780,3.13209330,-2.05161961},s={0.31517920,0.25608310},slope={0,0},style="taxiSpeed"},
+{name="CrownTach",p={-1.12282590,3.13209330,-2.05161961},s={0.31517920,0.25608310},slope={0,0},style="taxiTach"}}},
+r64_vxr={kit="r64_vxr_v3",anchor="SI01_ffffff",faces={
+{name="VXRSpeed",p={-1.4,2.91,-2.131},s={.34,.14},slope={.052,.027},style="vxrSpeed"},
+{name="VXRRev",p={-1.67,2.81,-2.1028},s={.19,.13},slope={-.2145,.0571},style="vxrRPM"},
+{name="VXRGear",p={-1.085,2.81,-2.0708},s={.20,.13},slope={.2638,.04275},style="vxrGear"}}},
+}
+local sourceFace={}
+local function named(o,n)o.Name=n return o end
+local function sourceText(p,n,str,x,y,w,h,size,col,font)
+return named(text(p,str,x,y,w,h,size,col,font),n)
+end
+local function numeralRPM(s,spec)return tostring(floor(s.rpm*spec.red/100+.5)*100)end
+local DARKFACE=rgb(7,12,16)local BRIGHT=rgb(247,248,255)local COOL=rgb(122,224,235)
+function sourceFace.sirocco(p,w,h,spec)
+box(p,w*.5,h*.5,w,h,DARKFACE,0,.10)
+local _,_,_,rev,red=scaleOf(spec)
+local bars=segs(p,25,function(u)return w*(.06+.88*u),h*.13 end,w*.028,h*.15,COOL,red,.87)
+local rpm=sourceText(p,"RPM","0",w*.84,h*.41,w*.29,h*.38,h*.32,COOL,F.GothamBold)
+local speed=sourceText(p,"Speed","0",w*.25,h*.62,w*.40,h*.65,h*.60,BRIGHT,F.GothamBold)
+local gear=sourceText(p,"Gear","N",w*.55,h*.61,w*.25,h*.61,h*.57,BRIGHT,F.GothamBold)
+text(p,"KM/H",w*.25,h*.91,w*.35,h*.15,h*.14,DIM,F.GothamBold)
+text(p,"RPM",w*.84,h*.65,w*.25,h*.15,h*.13,DIM,F.GothamBold)
+local lamp=lamps(p,w*.72,h*.80,h*.14,h*.18)
+return function(s)bars(s.rpm*spec.red/1000/rev)put(speed,"Text",s.digits)put(gear,"Text",s.gear)put(rpm,"Text",numeralRPM(s,spec))lamp(s.light,s.brake,s.engine,s.hot)end
+end
+function sourceFace.velaroTach(p,w,h,spec)
+local r=min(w,h)*.47
+return revDial(p,w*.5,h*.5,r,spec,{face=rgb(228,184,47),ink=rgb(22,18,14),rim=rgb(52,42,20),needle=rgb(220,36,33),cap=rgb(46,34,24),font=F.GothamBold,num=.22,nw=.055,hub=.19,unit=false,a0=-125,a1=125})
+end
+function sourceFace.speed(p,w,h)
+box(p,w*.5,h*.5,w,h,DARKFACE,0,.06)
+local speed=sourceText(p,"Speed","0",w*.5,h*.46,w*.86,h*.68,h*.55,BRIGHT,F.GothamBold)
+text(p,"KM/H",w*.5,h*.84,w*.80,h*.20,h*.17,DIM,F.GothamBold)
+return function(s)put(speed,"Text",s.digits)end
+end
+function sourceFace.gear(p,w,h,spec)
+box(p,w*.5,h*.5,w,h,DARKFACE,0,.06)
+local gear=sourceText(p,"Gear","N",w*.5,h*.34,w*.8,h*.60,h*.53,BRIGHT,F.GothamBold)
+local rpm=sourceText(p,"RPM","0",w*.5,h*.75,w*.9,h*.28,h*.26,COOL,F.GothamBold)
+local lamp=lamps(p,w*.17,h*.93,h*.09,w*.22)
+return function(s)put(gear,"Text",s.gear)put(rpm,"Text",numeralRPM(s,spec))lamp(s.light,s.brake,s.engine,s.hot)end
+end
+function sourceFace.vxrSpeed(p,w,h)
+box(p,w*.5,h*.5,w,h,DARKFACE,0,.08)
+text(p,"SPEED  •  KM/H",w*.5,h*.18,w*.95,h*.22,h*.19,COOL,F.GothamBold)
+local speed=sourceText(p,"Speed","0",w*.5,h*.65,w*.92,h*.65,h*.58,BRIGHT,F.GothamBold)
+return function(s)put(speed,"Text",s.digits)end
+end
+function sourceFace.vxrRPM(p,w,h,spec)
+box(p,w*.5,h*.5,w,h,DARKFACE,0,.08)
+local _,_,_,rev,red=scaleOf(spec)
+local bar=segs(p,11,function(u)return w*(.08+.84*u),h*.32 end,w*.067,h*.16,COOL,red,.85)
+local rpm=sourceText(p,"RPM","0",w*.5,h*.73,w*.94,h*.51,h*.41,BRIGHT,F.GothamBold)
+return function(s)bar(s.rpm*spec.red/1000/rev)put(rpm,"Text",numeralRPM(s,spec))end
+end
+function sourceFace.vxrGear(p,w,h)
+box(p,w*.5,h*.5,w,h,DARKFACE,0,.08)
+text(p,"GEAR",w*.5,h*.13,w*.8,h*.23,h*.19,COOL,F.GothamBold)
+local gear=sourceText(p,"Gear","N",w*.5,h*.63,w*.95,h*.70,h*.61,BRIGHT,F.GothamBold)
+return function(s)put(gear,"Text",s.gear)end
+end
+local function crownDial(p,w,h,spec,tach)
+local r=min(w,h)*.47
+local o={face=rgb(15,18,22),ink=rgb(235,240,230),rim=rgb(95,99,104),needle=rgb(248,89,55),cap=rgb(38,40,44),num=.164,nw=.044,hub=.18,unit=false,font=F.SourceSansBold,a0=-112,a1=112}
+local set=tach and revDial(p,w*.5,h*.5,r,spec,o)or speedDial(p,w*.5,h*.5,r,spec,o)
+local digits=sourceText(p,tach and "RPM"or "Speed","0",w*.5,h*.737,r*1.24,h*.19,h*(tach and .16 or .19),BRIGHT,F.GothamBold)
+local gear=tach and sourceText(p,"Gear","N",w*.5,h*.881,r*1.15,h*.134,h*.134,COOL,F.GothamBold)or nil
+if not tach then text(p,"KM/H",w*.5,h*.875,r*1.4,h*.11,h*.105,DIM,F.GothamBold)end
+return function(s)set(s)put(digits,"Text",tach and numeralRPM(s,spec)or s.digits)if gear then put(gear,"Text",s.gear)end end
+end
+sourceFace.taxiSpeed=function(p,w,h,spec)return crownDial(p,w,h,spec,false)end
+sourceFace.taxiTach=function(p,w,h,spec)return crownDial(p,w,h,spec,true)end
+local SourcePanel={}
+function Cabin.sourcePanel(G,rig,spec)
+local kit=rig.kit
+local d=(spec.sourceCabin or(spec.asset=="taxi"or spec.asset=="police")and kit and kit.meta.sourceCabinMaps)and SOURCE_PANEL[spec.asset]
+if not d or not kit or kit.name~=d.kit or not kit.v3 or not rig.skin or not rig.skin.parts then return nil end
+local source,helm=nil,not d.helm
+for _,k in ipairs(rig.skin.parts)do
+if k.e.sourceKit and k.e.cat=="I"and k.part.Name==d.anchor and k.part:IsA("MeshPart")then source=k.part end
+if d.helm and k.e.sourceKit and k.e.kind=="helm"and k.part.Name==d.helm and k.part:IsA("MeshPart")then helm=true end
+end
+if not source or not helm then return nil end 
+return setmetatable({G=G,rig=rig,spec=spec,d=d,source=source,eyeAt=d.eye and V(d.eye[1],d.eye[2],d.eye[3]),inside=false,clock=1,night=0,faces={},state={}},{__index=SourcePanel})
+end
+local function sourceFrame(f)
+local x=V(1,0,f.slope[1]).Unit local y=V(0,1,f.slope[2]).Unit local z=x:Cross(y).Unit y=z:Cross(x).Unit
+return CFrame.fromMatrix(V(f.p[1],f.p[2],f.p[3]),x,y,z)
+end
+function SourcePanel:show(inside)
+if inside and not self.source:IsDescendantOf(self.rig.body)then inside=false end
+if inside and#self.faces==0 then
+local frame=self.rig.body.PrimaryPart.CFrame
+for _,f in ipairs(self.d.faces)do
+local p=Instance.new("Part")p.Name="SourcePanel_"..f.name p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Transparency=1
+p.Size=V(f.s[1],f.s[2],.006)local cf=sourceFrame(f)p.CFrame=frame*cf*C(0,0,-.003)p.Parent=self.rig.body
+local g=Instance.new("SurfaceGui")g.Name=f.name g.Adornee=p g.Face=Enum.NormalId.Back g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+local w,h=max(128,floor(f.s[1]*720)),max(78,floor(f.s[2]*720))
+g.CanvasSize=Vector2.new(w,h)g.LightInfluence=0 g.Brightness=1.35 g.AlwaysOnTop=false g.ClipsDescendants=true g.Active=false g.ResetOnSpawn=false g.Parent=p
+g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+local set=sourceFace[f.style](g,w,h,self.spec)
+-- These screens sit on the calibrated instrument surfaces, never over the road.
+if f.style=="sirocco" or f.style=="speed" or f.style=="vxrGear" or f.style=="taxiSpeed" then
+    local wide=f.style=="sirocco"
+    local x=wide and w*.53 or w*.5
+    local y=wide and h*.87 or (f.style=="vxrGear" and h*.13 or h*.87)
+    local label=box(g,x,y,wide and w*.24 or w*.78,h*.215,rgb(45,28,12),0,.15,nil,"WarningPlate")
+    local alert=sourceText(label,"Warning","",wide and w*.12 or w*.39,h*.107,wide and w*.23 or w*.75,h*.20,h*.156,AMBER,F.GothamBold)
+    label.Visible=false
+    local draw=set
+    set=function(s)
+        draw(s)
+        put(label,"Visible",s.warning~="")
+        put(alert,"Text",s.warning)
+        put(alert,"TextColor3",(s.hot or s.warning=="STOP") and RED or AMBER)
+    end
+end
+if not self.fill and (self.G.quality or 1)>=2 then
+    local fill=Instance.new("PointLight")
+    fill.Name="InstrumentBounce" fill.Shadows=false fill.Range=3.45 fill.Brightness=.13
+    fill.Color=rgb(192,219,239) fill.Parent=p self.fill=fill
+end
+self.faces[#self.faces+1]={part=p,cf=cf,g=g,set=set,calibration=f}
+end
+if self.G.glideForget then self.G.glideForget(self.rig.body)end
+end
+if self.inside~=inside then
+self.inside=inside self.clock=1
+if self.fill then self.fill.Enabled=inside end
+for _,f in ipairs(self.faces)do f.g.Enabled=inside end
+end
+return inside
+end
+function SourcePanel:tick(dt,v,night,lock)
+if not self.inside then return end
+self.clock+=dt
+if self.clock<.05 then return end 
+self.clock=0
+local s=Cabin.readout(self.state,v,self.spec,night,lock)
+if self.fill then
+    put(self.fill,"Enabled",(self.G.quality or 1)>=2)
+    put(self.fill,"Brightness",s.light and .23 or .11)
+end
+if self.night~=s.light then self.night=s.light for _,f in ipairs(self.faces)do f.g.Brightness=s.light and 1.0 or 1.35 end end
+for _,f in ipairs(self.faces)do f.set(s)end
+end
 local KITS={}
 function Cabin.kit(G,name)
     if KITS[name]~=nil then return KITS[name] or nil end
@@ -424,6 +645,12 @@ function Cabin:build()
         if e.mat=="paint" then pcall(function() p.TextureID="" end) p.Color=self.color
         elseif e.mat=="light" or e.mat=="star" then pcall(function() p.TextureID="" end) p.Color=hex(e.mat=="light" and d.amb or 0xDCE8FF)
         else p.Color=tex~="" and Color3.new(1,1,1) or hex(e.color) end
+        -- Never replace an imported diffuse map or a purchased interior finish.
+        if tex=="" and (G.quality or 1)>=3 and G.carbonVariants then
+            if e.mat=="carbon" and (not self.mods or (self.mods.cabintrim or 1)==1) then
+                p.MaterialVariant="NYDTwill" p.Reflectance=.065
+            elseif e.mat=="dark" then p.MaterialVariant="NYDTrim" end
+        end
         if not d.guest then
             if self.workshopRecords then
                 local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
@@ -528,8 +755,8 @@ function Cabin:camera(dt,body,v,portrait)
     local t=os.clock()
     local shake=live*(min(.05,(v.impact or 0)*.05)+.0035*min(1,abs(v.speed or 0)/250)^2)
     local at=self.eyeAt+V(-self.sway+math.sin(t*61)*shake,math.cos(t*73)*shake-abs(self.nod)*.2,-self.nod+(portrait and .16 or 0))
-    local cf=body*C(at)*A(0,-self.yaw,0)*A(-math.rad(portrait and 5 or 3),0,0)
-    return cf.Position,(cf*C(0,0,-40)).Position,cf.UpVector,portrait and 92 or 74
+    local cf=body*C(at)*A(0,-self.yaw,0)*A(-math.rad(portrait and 6 or 5),0,0)
+    return cf.Position,(cf*C(0,0,-40)).Position,cf.UpVector,portrait and 90 or 71
 end
 -- numbers for the faces, at most twenty times a second and only in the cockpit view
 local near={{},{},{}}
@@ -555,13 +782,7 @@ function Cabin:tick(dt,v,inside,night,lock)
     self.clock=0
     local G,spec,s=self.G,self.spec,self.state
     if not s then s={gear="N",digits="0",clock="",track="",played=0,beat=0} self.state=s end
-    local speed=abs(v.speed or 0)
-    s.speed=speed s.digits=tostring(floor(speed+.5)) s.rpm=clamp(v.rpm or 0,0,1.05)
-    s.gear=(v.speed or 0)<-.6 and "R" or speed<1 and (spec.electric and "P" or "N") or spec.electric and "D" or tostring(v.gear or 1)
-    s.power=clamp(abs(v.throttle or 0)*(.35+.65*min(1,speed/40)),0,1)
-    s.fuel=.78-.5*((v.distance or 0)/90000%1)
-    s.temp=clamp(.46+(v.temp or 0)*.6,0,1) s.oil=clamp(.30+.45*s.rpm-(v.engine or 0)*.25,0,1)
-    s.light=night s.brake=lock==true or speed<.5 s.engine=(v.engine or 0)>.25 or v.failed==true s.hot=(v.temp or 0)>.45 or (v.radiator or 0)>.45
+    Cabin.readout(s,v,spec,night,lock)
     if self.sets.panel then self.sets.panel(s) end
     self.slow+=.05
     if self.slow>=.45 then
@@ -575,7 +796,6 @@ function Cabin:tick(dt,v,inside,night,lock)
         s.beat=s.playing and s.beat+1 or 0
         local snd=G.radio and G.radio.sound
         s.played=s.playing and snd and snd.TimeLength>0 and clamp(snd.TimePosition/snd.TimeLength,0,1) or 0
-        if self.sets.screen then self.sets.screen(s) end
         if self.sets.clock then self.sets.clock(s) end
         local k=self.night
         if self.lit==nil or abs(self.lit-k)>.04 then
@@ -593,6 +813,7 @@ function Cabin:tick(dt,v,inside,night,lock)
             if glass==1 and G.CRACK_A then local x=Instance.new("Decal") x.Texture=G.CRACK_A x.Face=Enum.NormalId.Back x.Transparency=.15 x.Parent=self.pane end
         end
     end
+    if self.sets.screen then self.sets.screen(s) end
     -- the three nearest cars behind, for the mirrors
     self.behind=(self.behind or 0)+1
     if self.behind%2==0 and self.cars then

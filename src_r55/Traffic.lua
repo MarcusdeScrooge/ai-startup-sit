@@ -6,6 +6,8 @@ local DRIVERS={
     careful={name="careful",speed=.88,gap=2,headway=.50,passGap=39,patience=3.0,reaction="freeze"},
     taxi={name="taxi",speed=.96,gap=1,headway=.48,passGap=44,patience=2.2,reaction="horn"},
 }
+local function unavailable(a)return a.driverState=="incapacitated"end
+local function obstruction(a)return a.wreck or unavailable(a)end
 local function isCab(style) return style==2 or style==15 end
 function Flow.driver(id,style)
     if isCab(style) then return DRIVERS.taxi end
@@ -190,6 +192,14 @@ function Flow.new(G,R,parent,net,userId,graph)
         end
         if flow.activeTaxi==a then flow.activeTaxi=nil end
     end
+function flow:driverUnavailable(a,actor)
+if not a or a.kind==9 or not a.e or not a.obj or not actor or a.driverActor~=actor or unavailable(a)then return false end
+a.driverState="incapacitated"a.driverSince=self.time
+endCab(a)
+a.goal=0 a.desired=a.lane a.shift=nil a.round=nil a.roundHold=nil a.blink=0
+a.panicUntil=nil a.freezeUntil=nil a.sirenNear=nil a.stuck=0
+return true
+end
     local parked={}
     -- Static courtyard bays never move. Keep their original order, but omit inactive bays
     -- outside the search rectangle. Active cars must always be considered for pool return.
@@ -229,6 +239,40 @@ function Flow.new(G,R,parent,net,userId,graph)
         if #parkingCandidates>1 then table.sort(parkingCandidates) end -- preserve original pool/style/ray decisions
         return parkingCandidates,false
     end
+local detailIn={55,80,110,140}
+local detailOut={85,115,145,180}
+local detailMax={2,3,5,7}
+local detailLive={}
+local detailN=0
+local function releaseDetail(obj)
+if detailLive[obj]~=nil then
+G.trafficDetail(obj,false)
+detailLive[obj]=nil detailN-=1
+end
+end
+local function detail(obj,dist)
+if not G.trafficDetail then return end
+local rec=G.trafficSkins and G.trafficSkins[obj]
+if not rec or not rec.detailParts or#rec.detailParts==0 then return end
+local q=G.quality or 2
+if detailLive[obj]~=nil then
+detailLive[obj]=dist
+if dist>detailOut[q]^2 and flow.detailBudget>0 then
+releaseDetail(obj)flow.detailBudget-=1
+end
+elseif dist<detailIn[q]^2 and flow.detailBudget>0 then
+if detailN>=detailMax[q]then
+if flow.detailBudget<2 then return end
+local far,fd
+for m,d in pairs(detailLive)do if not fd or d>fd then far,fd=m,d end end
+if not far or fd<=(math.sqrt(dist)+24)^2 then return end
+releaseDetail(far)flow.detailBudget-=1
+end
+if G.trafficDetail(obj,true)then
+detailLive[obj]=dist detailN+=1 flow.detailBudget-=1
+end
+end
+end
     local function parking(v)
         -- parked cars use the same pool of finished bodies as the street
         local radius=150+G.quality*50 local range=radius^2
@@ -250,14 +294,16 @@ function Flow.new(G,R,parent,net,userId,graph)
                     p.car=table.remove(flow.pool[most])
                     activeParking[i]=true parkingRevision+=1
                     p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
+detail(p.car,dist)
                     G.fetch(p.car,parent)
                 end
             elseif p.car and dist>range*1.3 then
+releaseDetail(p.car)
                 G.shelve(p.car,parent)
                 local key=p.car:GetAttribute("TrafficStyle") or 0
                 local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=p.car
                 p.car=nil activeParking[i]=nil parkingRevision+=1
-            end
+elseif p.car then detail(p.car,dist)end
         end
     end
     if R.space then
@@ -319,7 +365,7 @@ function Flow.new(G,R,parent,net,userId,graph)
         local style=STYLES[id%#STYLES+1] -- R58: no more hand-made buses and lorries
         local extra=LONG[style] or 0
         speed=speed*(extra>0 and .73 or 1)
-        table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),taxiAt=7+id%23,cruise=speed,extra=extra,desired=offset,nextShift=0,blink=0,mass=extra>0 and 2900 or id%4==0 and 1920 or 1470,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
+table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverState="alive",driverEpoch=1,taxiAt=7+id%23,cruise=speed,extra=extra,desired=offset,nextShift=0,blink=0,mass=extra>0 and 2900 or id%4==0 and 1920 or 1470,kind=kind,s=s,sign=sign,lane=offset,velocity=speed,street=street,cool=0,near=0})
     end
     -- ===== R60: every street car has a way to go. It drives to the end of its piece of road, chooses the next one at the
     -- junction (straight on, right or left), takes the right lane for it, signals, waits for a free junction and turns along a
@@ -445,8 +491,22 @@ function Flow.new(G,R,parent,net,userId,graph)
             local c=path(a) a.curve=c a.u=math.min(c.len*.5,math.max(0,a.from.reach+4.5-left))
         end
     end
+local function coastUnavailable(a,d)
+if d<=0 then return end
+if a.curve then
+local left=math.max(0,a.curve.len-a.u-.01)
+a.u+=math.min(left,d)
+if d>=left then a.velocity=0 end
+else
+local left=math.max(0,ahead(a)-(a.on and .01 or a.from.reach+4.51))
+a.s+=math.min(left,d)*a.sign
+if d>=left then a.velocity=0 end
+end
+end
     local function drop(a,e,sign,u) -- put a car (without a body) somewhere else
         endCab(a)
+if G.driverPool then G.driverPool:release(a)end
+a.driverState="alive"a.driverEpoch=(a.driverEpoch or 0)+1 a.driverSince=nil a.driverFrame=nil a.driverRetireAt=nil
         a.panicUntil=nil a.freezeUntil=nil a.sirenNear=nil a.lastAlert=alertSerial a.detourAt=nil
         settle(a) a.curve=nil a.u=nil a.round=nil a.blocked=nil a.waited=0 a.idle=0 a.held=nil a.spinYaw=nil a.slideOff=nil a.placed=nil
         enter(a,e,sign,u)
@@ -637,6 +697,9 @@ function Flow.new(G,R,parent,net,userId,graph)
     local function detach(a)
         if a.kind==9 then return end
         endCab(a)
+if G.driverPool then G.driverPool:release(a)end
+a.driverFrame=nil
+if unavailable(a)then a.desired=a.lane a.goal=0 end
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
         a.wreck=nil a.spinYaw=nil a.free=nil a.slideOff=nil a.lean=nil a.guns=nil a.brakeLit=nil a.placed=nil
@@ -652,6 +715,7 @@ function Flow.new(G,R,parent,net,userId,graph)
         if a.obj then
             if damaged then G.mendTraffic(a.obj) end
             G.glideForget(a.obj)
+releaseDetail(a.obj)
             G.shelve(a.obj,parent)
             if a.solid then solid(a.solid,false) a.solid=nil end
             local key=a.obj:GetAttribute("TrafficStyle") or a.style
@@ -659,14 +723,47 @@ function Flow.new(G,R,parent,net,userId,graph)
             a.obj=nil
         end
     end
+local function retireDriver(self,a,v,dist,seen)
+if self.test or self.preview or not unavailable(a)or self.time<(a.driverRetireAt or 0)
+or self.time<(a.driverSince or 0)+24 or a.velocity>=1 then return false end
+if a.free and((a.free.vx or 0)^2+(a.free.vz or 0)^2>=1 or math.abs(a.free.w or 0)>=.12)then return false end
+a.driverRetireAt=self.time+1
+if dist<=math.max(425,seen*1.12)^2 then
+if a.looked==false then a.lookAt=nil end
+if looking(self,a,dist)~=false then return false end
+end
+if move(self,a,v,seen)then detach(a)return true end
+a.hidden=nil
+return false
+end
     local generated,generation=0,0
     local function limit() return 16+G.quality*7 end
     local quality=G.quality
     local want={}
+local pilotClaim,builderThread
+local pilotX,pilotZ
     local function make(style,id)
         generated=generated+1
         local paint=style==8 and 0xF1F1E9 or style==9 and 0xA6B4BE or LIVERY[style] or colors[(style==2 or style==15) and 5 or id%4==0 and #colors-id%7 or id%#colors+1]
-        local obj=model(G,style,paint)
+local obj
+if quality==1 and style==2 and builderThread and coroutine.running()==builderThread and pilotClaim~=generation then
+local kit=G.kit3 and G.kit3("taxi_t3")
+if kit and kit.meta.sourceOptics then
+local optics,cabin,windows=false,false,false
+for _,e in ipairs(kit.body)do
+optics=optics or e.sourceOpticMap==true cabin=cabin or e.sourceCabinMap==true windows=windows or e.sourceWindowMap==true
+end
+if optics and cabin and windows then
+local epoch=generation
+pilotClaim=epoch
+local ok,m=pcall(G.trafficModel3,"taxi_t3",0xF2B30C)
+if ok and m then
+obj=m obj:SetAttribute("NYDLowTaxiPilot",true)
+elseif pilotClaim==epoch then pilotClaim=nil end
+end
+end
+end
+if not obj then obj=model(G,style,paint)end
         obj:SetAttribute("TrafficStyle",style)
         obj:SetAttribute("Solid",true) solid(obj,false)
         obj:SetAttribute("TrafficPaint",paint)
@@ -682,6 +779,7 @@ function Flow.new(G,R,parent,net,userId,graph)
     -- one in the frame where it was needed cost up to 16 ms: a visible hitch at speed.
     task.spawn(function()
         local me=coroutine.running()
+builderThread=me
         local t=os.clock()
         G.slice=function() if coroutine.running()==me and os.clock()-t>.002 then task.wait() t=os.clock() end end
         local serial=0
@@ -710,11 +808,23 @@ function Flow.new(G,R,parent,net,userId,graph)
         if a.obj then return true end
         if not urgent and flow.spent>=2 then return false end -- at most two cars enter the street in one frame
         flow.spent+=1
-        local obj=flow.pool[a.style] and table.remove(flow.pool[a.style])
+local choosePilot=quality==1 and pilotClaim==generation
+local taxiDistance=math.huge
+if choosePilot and a.style==2 and a.x and pilotX then taxiDistance=(a.x-pilotX)^2+(a.z-pilotZ)^2 end
+local pilotRange=(215+109)*(.7+.15*(G.range or 3))
+local function take(list,prefer)
+if not list then return nil end
+if not choosePilot then return table.remove(list)end
+if prefer then
+for i=#list,1,-1 do if list[i]:GetAttribute("NYDLowTaxiPilot")then return table.remove(list,i)end end
+end
+for i=#list,1,-1 do if not list[i]:GetAttribute("NYDLowTaxiPilot")then return table.remove(list,i)end end
+end
+local obj=take(flow.pool[a.style],taxiDistance<pilotRange^2)
         if not obj then
             if #want<6 then want[#want+1]=a.style end
             -- Never leave a car invisible: borrow any spare body rather than skipping it.
-            for _,list in pairs(flow.pool) do if #list>0 then obj=table.remove(list) break end end
+for _,list in pairs(flow.pool)do if#list>0 then obj=take(list,false)if obj then break end end end
             if not obj then flow.short=true end -- not enough bodies: the street is shown less far
         end
         -- Retaining visible far bodies cannot grow the ordinary mesh pool beyond its budget.
@@ -722,6 +832,7 @@ function Flow.new(G,R,parent,net,userId,graph)
         if not obj then return false end
         a.obj=obj
         G.fetch(obj,parent)
+if G.driverPool then G.driverPool:attach(a,obj,flow)end
         if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack") then
             -- On foot you can pull the driver out: hold the prompt next to a slow or stopped car.
             local pr=Instance.new("ProximityPrompt")
@@ -1047,7 +1158,10 @@ function Flow.new(G,R,parent,net,userId,graph)
         local radius2=radius*radius
         for _,a in ipairs(flow.cars) do
             a.emergencyBrake=nil a.roundHold=nil
-            if a.hidden and flow.time<a.hidden then if a.taxi then endCab(a) end a.goal=a.cruise settle(a)
+if unavailable(a)then
+a.goal=0
+if a.x and not(a.hidden and flow.time<a.hidden)and(v.x-a.x)^2+(v.z-a.z)^2<radius2 then near[#near+1]=a end
+elseif a.hidden and flow.time<a.hidden then if a.taxi then endCab(a)end a.goal=a.cruise settle(a)
             elseif a.x and (v.x-a.x)^2+(v.z-a.z)^2<radius2 then
                 near[#near+1]=a
             else if a.taxi then endCab(a) end a.goal=a.think and a.think(a) or a.cruise*.62 settle(a) end -- far away nobody waits at lights: the slower pace keeps the streets here as full as there
@@ -1069,6 +1183,12 @@ function Flow.new(G,R,parent,net,userId,graph)
         for _,a in ipairs(near) do
             if a.kind==0 then continue end
             if a.kind==9 then a.goal=a.think(a) continue end
+if unavailable(a)then
+a.goal=0 a.idle=a.velocity<1 and(a.idle or 0)+.1 or 0
+if a.velocity<.01 and a.pass and not a.curve and a.e==a.pass.e and a.sign==a.pass.sign
+and ahead(a)>(a.pass.c.din or 0)+12+a.extra then settle(a)end
+continue
+end
             local dx,dz=math.sin(a.yaw),-math.cos(a.yaw)
             local driver=a.driver or DRIVERS.calm
             if not a.wreck and not a.free then
@@ -1195,11 +1315,11 @@ function Flow.new(G,R,parent,net,userId,graph)
                         if voluntary and math.abs(lateral-(other-a.lane))<8 and along>-math.max(48,(b.velocity or 0)*1.6) then voluntaryFree=false end
                     end
                     local span=b.kind==0 and 3.6+3.4*math.abs(math.cos(a.yaw-b.yaw))+8*math.abs(math.sin(a.yaw-b.yaw)) or 7
-                    if b.wreck and along>0 and along<70 and math.abs(lateral)<span then
+if obstruction(b)and along>0 and along<70 and math.abs(lateral)<span then
                         a.blocked=flow.time
                         if not block or along<block.along then wide=wide or {} block=wide block.along,block.lat,block.span,block.own,block.actor=along,lateral+a.lane,span,b.own,b end
                     end
-                    if along>0 and along<129 and math.abs(lateral)<span and (math.cos(a.yaw-b.yaw)>.86 or b.wreck or b.kind~=0 and along<44 and math.abs(lateral)<5.4 and (b.curve or b.pass)) then
+if along>0 and along<129 and math.abs(lateral)<span and(math.cos(a.yaw-b.yaw)>.86 or obstruction(b)or b.kind~=0 and along<44 and math.abs(lateral)<5.4 and(b.curve or b.pass))then
                         -- The ordinary headway brake can be too late when a queue has just stopped.
                         -- Preserve regular following; only a genuinely closing parallel lane uses
                         -- the existing stronger brake rate, based on remaining stopping distance.
@@ -1220,7 +1340,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                     -- Exception: an active detour is physically crossing/occupying this
                     -- very lane. Both vehicles must leave enough shared brake distance,
                     -- not drive through a temporarily stopped car at opposite heading.
-                    if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.free and not b.free and not a.wreck and not b.wreck
+if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.free and not b.free and not obstruction(a)and not obstruction(b)
                         and along>0 and along<129 and (crossing or crossingRound(b)) and D and D.trafficCorridor then
                         local rel=math.cos(a.yaw-b.yaw)
                         if rel<-.86 and D.trafficCorridor(a,b,0,0,dx*along,dz*along,0,0,.4) then
@@ -1536,12 +1656,16 @@ function Flow.new(G,R,parent,net,userId,graph)
     function flow:update(v,dt,garage,D,index,paint)
         if quality~=G.quality then
             for _,a in ipairs(self.cars) do detach(a) end
+if G.driverPool then G.driverPool:clear()end
             for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end end
             table.clear(activeParking) parkingRevision+=1
+table.clear(detailLive)detailN=0
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
             self.pool={} generated=0 generation+=1 quality=G.quality self.fill=self.time+4
         end
         self.preview=garage
+pilotX,pilotZ=v.x,v.z
+self.detailBudget=2 
         self.looks=0 -- parking and traffic share the same ray budget, including the first frame
         self.time=self.time+dt
         if not self.lights and G.crossings and #G.crossings>0 then
@@ -1587,22 +1711,22 @@ function Flow.new(G,R,parent,net,userId,graph)
             if a.free and ax then ax,az=ax-(a.free.mx or 0),az-(a.free.mz or 0) end
             local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>fineRadius2 and not a.obj
             local skid=math.clamp((a.cool-self.time)/1.48,0,1)
-            local target=(skid>.01 or a.wreck) and 0 or a.goal or a.cruise
+local target=(skid>.01 or obstruction(a))and 0 or a.goal or a.cruise
             -- R55: a rival that was touched loses some speed; only a real crash stops him
             if a.kind==9 and skid>.01 and not a.wreck then target=(a.goal or 0)*(1-.4*skid) end
             if a.free then target=a.velocity end
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
             else a.velocity=a.velocity+math.clamp(target-a.velocity,-(a.emergencyBrake and 66 or 42)*dt,12*dt) end
-            if self.time>a.blink-1.64 and not a.curve and not (a.round and a.roundHold) then local r=(a.kind==9 and math.min(13,a.velocity*.12) or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
-            if a.free then elseif a.e then advance(a,a.velocity*dt) else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1) end
+if not unavailable(a)and self.time>a.blink-1.64 and not a.curve and not(a.round and a.roundHold)then local r=(a.kind==9 and math.min(13,a.velocity*.12)or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r)end
+if a.free then elseif a.e then if unavailable(a)then coastUnavailable(a,a.velocity*dt)else advance(a,a.velocity*dt)end else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1)end
             if a.free then
             elseif not wasFar or self.time>=(a.refresh or 0) then
                 position(a)
                 a.refresh=self.time+.28
                 -- a car that was pushed out of its lane steers back into it while it drives, never while it stands
                 if a.spinYaw then
-                    local roll=math.min(1,a.velocity/22)*(a.kind==9 and 2.4 or 1)
+local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 or 1)
                     a.spinYaw=a.spinYaw*math.max(0,1-dt*1.5*roll)
                     a.slideOff=a.slideOff*math.max(0,1-dt*.8*roll)
                     a.x=a.x+math.cos(a.yaw)*a.slideOff
@@ -1625,8 +1749,9 @@ function Flow.new(G,R,parent,net,userId,graph)
             if a.kind==9 then dist=math.min(dist,(seen-1)^2) if a.wreck and self.time>(a.wreckUntil or 0)-19 then a.wreck=nil end end
             seen*=self.reach
             local fill=self.time<(self.fill or 0) or garage
-            if a.kind~=9 and a.wreck and self.time>(a.wreckUntil or 0) and (dist>seen*seen or looking(self,a,dist)==false) then detach(a) move(self,a,v,seen) dist=1e12 end
-            if a.obj and a.e and (a.idle or 0)>38 and not a.wreck and not garage and looking(self,a,dist)==false then detach(a) move(self,a,v,seen) dist=1e12 end -- hopelessly stuck, and nobody looks
+if retireDriver(self,a,v,dist,seen)then dist=1e12
+elseif a.kind~=9 and a.wreck and not unavailable(a)and self.time>(a.wreckUntil or 0)and(dist>seen*seen or looking(self,a,dist)==false)then detach(a)move(self,a,v,seen)dist=1e12 end
+if a.obj and a.e and(a.idle or 0)>38 and not obstruction(a)and not garage and looking(self,a,dist)==false then detach(a)move(self,a,v,seen)dist=1e12 end 
             local on=a.obj~=nil
             if not on and a.kind~=9 and not self.test and self.enabled and dist<seen*seen then
                 -- R60: a car never appears or vanishes in front of one's eyes: it comes in at the far end of the street, from behind
@@ -1635,7 +1760,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                 -- bypass could put a new car 380 studs directly in front of the player.
                 local look=false
                 if not garage and self.time>=(self.arrivalUntil or 0) then look=looking(self,a,dist) end
-                if look==false then on=true elseif look then move(self,a,v,seen) end
+if look==false then on=true elseif look and not unavailable(a)then move(self,a,v,seen)end
             elseif on and dist>(seen*1.12)^2 then
                 -- Contraction of the pool reach must not remove a body currently visible
                 -- to the player. Keep only the existing body in the R60 425-stud envelope;
@@ -1650,6 +1775,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             if self.test or (not self.enabled) or a.kind~=9 and not on or dist>1e11 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
                 if a.obj or a.kind==9 or a.wreck or a.hits or a.guns or a.free then detach(a) end
             elseif show(a,a.kind==9 or fill and dist<82^2) then
+if a.kind~=9 then detail(a.obj,dist)end
                 if not garage and not self.footMode and dist<64^2 and self.time>(self.protect or 0) then
                     local dx,dz=a.x-(ax or a.x)-v.x+px,a.z-(az or a.z)-v.z+pz
                     local before=v.speed
@@ -1677,7 +1803,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                 end
                 local flash=self.time<a.blink and math.floor(self.time*3.8)%2==1
                 local side=flash and (a.desired>a.lane and 1 or a.desired<a.lane and -1) or nil
-                if not side and a.e and a.way~=0 and (a.curve or ahead(a)<125) and math.floor(self.time*3)%2==1 then side=a.way end
+if not side and not unavailable(a)and a.e and a.way~=0 and(a.curve or ahead(a)<125)and math.floor(self.time*3)%2==1 then side=a.way end
                 a.obj.Right.Transparency=side==1 and 0 or 1
                 a.obj.Left.Transparency=side==-1 and 0 or 1
                 -- Brake lights: bright red while the car is slowing down or stopped.
@@ -1699,14 +1825,17 @@ function Flow.new(G,R,parent,net,userId,graph)
                 -- cost of the street on phones, not visible at that distance).
                 self.turn=((self.turn or 0)+1)%1048576
                 local fresh=a.placed~=a.obj
+local moved=false
                 if fresh or dist<(G.quality>=3 and 300 or 115)^2 or (self.turn+(self.beat or 0))%2==0 then
                     local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(lean and (lean.r+lean.p)*.5 or 0)
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
                         local at=C(a.x,a.y+.055+(lean and lean.y or 0),a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade)+(lean and lean.p or 0),0,lean and lean.r or 0)
                         if dents[a.obj] or a.guns or a.hits or a.kind==9 and a.wreck then G.glideForget(a.obj) a.obj:PivotTo(at) else G.glide(a.obj,at) end
+a.driverFrame=at moved=true
                     end
                 end
+if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.quality,moved,dist)end
             end
         end
         if not self.test and not garage and self.time>self.send then

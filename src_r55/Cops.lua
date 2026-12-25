@@ -5,20 +5,74 @@ function Cops.count(stars) return math.clamp(stars*2,0,6) end
 -- R55 (guns): how dangerous an officer is. Accuracy falls with distance and with the speed of the target.
 Cops.DAMAGE={6,9}
 function Cops.chance(distance,speed,crouch) return math.clamp((.5-distance*.0048)*(1-.55*math.min(speed or 0,22)/22)*(crouch and .8 or 1),.05,.46) end
--- He raises the pistol and aims for a good second, his first two shots go wide, and only so many shoot at once.
+-- Only server rays can advance these counters. LF, LR, RF, RR are bits 0..3;
+-- powertrain, general damage and glass hits have independent saturation limits.
+function Cops.vehicleHit(code,q,mid)
+    local wheels=code%16
+    local power=math.floor(code/16)%16
+    local hull=math.floor(code/256)%64
+    local glass=math.floor(code/16384)
+    local x,y,z=q.X,q.Y,q.Z
+    local wheel=0
+    local kind="body"
+    if math.abs(x)>.64 and y<-.10 and math.abs(math.abs(z)-.62)<.24 then
+        wheel=(x<0 and 0 or 2)+(z<0 and 1 or 2)
+        wheels=bit32.bor(wheels,bit32.lshift(1,wheel-1))
+        kind="tyre"
+    elseif y>.24 and math.abs(z)<.68 then
+        glass=math.min(15,glass+1) kind="glass"
+    elseif (mid and z>.55 or not mid and z<-.55) and y<.38 then
+        power=math.min(12,power+1) kind="motor"
+    end
+    return wheels+16*power+256*math.min(63,hull+1)+16384*glass,kind,wheel
+end
+
+function Cops.accuracy(dist,speed,car,stars,settle,hurried)
+    if not car then return Cops.chance(dist,speed,hurried) end
+    return math.clamp(.89-.0038*dist-.0029*math.min(speed,150)+.035*(stars-3)
+        -.15*math.max(0,1-settle/1.5)-(hurried and .13 or 0),.20,.91)
+end
+
+-- Officers choose an exposed part of the near side. Even a well aimed round
+-- must actually reach the server hull before it can have any effect.
+function Cops.vehicleAim(a,rel,t)
+    local side=rel.X<0 and -1 or 1
+    local endZ=rel.Z<0 and -1 or 1
+    local pass=(a.slot+(a.sure or 0))%5
+    local broad=math.abs(rel.X)*2>math.abs(rel.Z)
+    local x,z,y
+    if broad then
+        x=side*3.68
+        z=(pass==0 and -5.15 or pass==1 and 5.15 or pass==2 and -6.4 or pass==3 and 1 or -1.6)
+        y=pass<2 and -1.08 or pass==3 and 1.03 or -.16
+    else
+        x=(pass%2==0 and side or -side)*(pass<2 and 2.48 or 1.31)
+        z=endZ*7.84 y=pass==2 and -.97 or -.12
+    end
+    return V(x,y,z)
+end
+
+function Cops.mayFire(stars,foot,hands,calm,visible,dist,blocked)
+    if blocked or calm or not visible then return false end
+    if foot then return (stars>=3 or stars==2 and not hands) and dist<94 end
+    return stars>=3 and dist<126
+end
 function Cops.trigger(a,s,t,hot,stars)
     if a.aims~=hot then a.aims=hot if not a.arm then a.m:SetAttribute("Aim",hot or nil) end end
-    if not hot then if t-(a.seen or 0)>2.5 then a.aimAt=nil end return false end
+    if not hot then
+        if t-(a.seen or 0)>.55 then a.aimAt=nil a.burst=0 a.turn=nil end
+        return false
+    end
     a.seen=t
-    if not a.aimAt then a.aimAt=t+1.15+math.random()*.5 a.sure=0 a.burst=0 end
+    if not a.aimAt then a.aimStart=t a.aimAt=t+.74+math.random()*.36 a.sure=0 a.burst=0 end
     if t<a.aimAt or t<a.fire then return false end
     if (a.burst or 0)==0 then
         local busy=0 for _,o in ipairs(s) do if o~=a and (o.turn or 0)>t then busy+=1 end end
-        if busy>=math.max(1,stars-1) then return false end
+        if busy>=math.clamp(stars-1,1,3) then return false end
         a.turn=t+1.1
     end
     a.burst=(a.burst or 0)+1 a.sure=(a.sure or 0)+1
-    a.fire=t+(a.burst==1 and .26 or 1.9+math.random()*.9)
+    a.fire=t+(a.burst==1 and .26 or 1.55+math.random()*.78)
     if a.burst>=2 then a.burst=0 end
     return true
 end
@@ -285,13 +339,14 @@ function Cops.start(store)
         local human=char and char:FindFirstChildOfClass("Humanoid")
         local car=p:GetAttribute("CarPos")
         local target=foot and root and root.Position or car
+        local stale=not foot and (not car or p:GetAttribute("NoCar")==true or t-(p:GetAttribute("PatrolSample") or -100)>.95)
         if stars<1 or not root or not human or human.Health<=0 or typeof(target)~="Vector3" then
             if squads[p] then cleanup(p) end
             return
         end
         local s=squads[p] or {start=t,seen=0,cars={},pathAt=0}
         squads[p]=s
-        if p:GetAttribute("InApartment") or p:GetAttribute("InStore") or target.Y>100 then
+        if p:GetAttribute("InApartment") or p:GetAttribute("InStore") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or target.Y>100 then
             if next(s.cars) or #s>0 then cleanup(p) end
             return
         end
@@ -304,7 +359,10 @@ function Cops.start(store)
                 s.still=t s.last=car
                 if drift.Magnitude>.55 then s.yaw=math.atan2(-drift.X,-drift.Z) end
             end
-            s.park.CFrame=C(car+V(0,2,0))*CFrame.Angles(0,s.yaw or 0,0)
+            local heading=p:GetAttribute("PatrolHeading")
+            s.park.CFrame=C(car+V(0,2,0))*CFrame.Angles(0,heading and -heading or s.yaw or 0,0)
+                *CFrame.Angles(p:GetAttribute("PatrolGrade") or 0,0,0)
+            if not foot then target=s.park.Position end
         end
         local count=Cops.count(stars)
         -- no weapon in the hand; standing still for a moment (on foot) or a car that does not move
@@ -330,19 +388,22 @@ function Cops.start(store)
             local filter=RaycastParams.new()
             filter.FilterDescendantsInstances={a.m}
             if (a.m:GetAttribute("Tased") or 0)>t then
-                a.since=nil a.burst=0 a.fire=t+.65
+                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+.65
                 a.m.Sidearm.Transparency=1
                 continue
             end
             local from=a.m.Head.Position
             local delta=target-from
             local ray=workspace:Raycast(from,delta,filter)
-            local visible=dist<135 and (not ray or ray.Instance:IsDescendantOf(char) or (not foot and ray.Instance==s.park) or dist<13 and ray.Instance.Name=="PatrolVehicle")
+            local visible=not stale and dist<135 and (not ray or ray.Instance:IsDescendantOf(char) or (not foot and ray.Instance==s.park) )
             saw=saw or visible
-            if gone and a.home and (target-a.home.Position).Magnitude>62 then a.leaving=a.leaving or t elseif a.leaving and foot then a.leaving=nil end
+            local homeRange=a.home and (target-a.home.Position).Magnitude or 0
+            local receding=homeRange>(a.homeRange or homeRange)+.6
+            a.homeRange=homeRange
+            if gone and a.home and receding and homeRange>(stars>=3 and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist<62)) then a.leaving=nil end
             if a.leaving then
                 -- run to the door; whoever has reached it (or is out of time) gets in
-                a.since=nil a.burst=0 a.fire=t+2
+                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+2
                 a.m.Sidearm.Transparency=1 a.h.WalkSpeed=20
                 local door=a.home*V(a.slot%2==0 and -4.6 or 4.6,1,-1)
                 if (door-a.r.Position).Magnitude<4.5 or t-a.leaving>4.5 or (a.r.Position-target).Magnitude>190 then
@@ -356,7 +417,7 @@ function Cops.start(store)
             local flinch=t<(a.flinch or 0)
             a.h.WalkSpeed=flinch and 3 or (dist>28 and 16 or 10)*(hurt and (.58+.15*math.sin(9*t)) or 1)
             a.m.Sidearm.Transparency=armed and 0 or 1
-            if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and 1.51 or 0,0,0) end) then a.arm=nil end
+            if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and not calm and t>=(a.reload or 0) and 1.51 or 0,0,0) end) then a.arm=nil end
             if not armed and visible and dist<42 and not a.called then
                 a.called=true
                 local bubble=Instance.new("BillboardGui",a.m.Head)
@@ -382,24 +443,79 @@ function Cops.start(store)
             elseif not hands or not foot then
             elseif dist>5 and dist<60 then a.h.WalkSpeed=math.max(a.h.WalkSpeed,hurt and 10 or 17.5) end
             if a.since then goal=a.r.Position end
-            pursue(a,goal,t,filter,s)
-            if Cops.trigger(a,s,t,armed and shoot and not calm and visible and not flinch and (foot or stars>=3) and dist<94,stars) then
-                local muzzle=a.m.RightHand.Position
-                local aim=target
-                if not foot and s.park then
-                    aim=s.park.CFrame*V(a.slot%2==0 and 3 or -3,-1,((a.burst or 0)==1 and 5 or -5))
+            if not foot and visible and s.park and not calm and (s.pace or 0)>12 then
+                local rel=s.park.CFrame:PointToObjectSpace(a.r.Position)
+                if math.abs(rel.X)<6.8 and math.abs(rel.Z)<32 then
+                    local sign=rel.X<0 and -1 or 1
+                    goal=s.park.CFrame*V(sign*11,1,rel.Z)
+                    a.h.WalkSpeed=flinch and 3 or 19
+                    a.dodge=t+.38
                 end
-                local accurate=a.sure>2 and math.random()<Cops.chance(dist,foot and root.AssemblyLinearVelocity.Magnitude or 0,foot and p:GetAttribute("Crouch"))
-                if not accurate then aim+=V(math.random(-5,5),4.8,0) end
+            end
+            local canFire=Cops.mayFire(stars,foot,hands,calm,visible,dist,flinch or t<(a.dodge or 0) or (not foot and (not s.park or stale)))
+            local firing=canFire and t>=(a.reload or 0) and not (a.corner and t<(a.hide or 0))
+            -- Stop walking for the aimed part of the burst. Face the actual
+            -- suspect, not the next path waypoint. Release rotation on pursuit.
+            local stand=firing and dist>12 and (not foot or dist>18) and
+                (t<(a.holdUntil or 0) or (t>=a.fire-.55 and t>=(a.nextHold or 0)))
+            if stand and t>=(a.holdUntil or 0) then
+                a.holdUntil=t+1.05 a.nextHold=t+1.58
+            end
+            a.h.AutoRotate=not stand
+            if stand then
+                local at=a.r.Position
+                local flat=V(target.X-at.X,0,target.Z-at.Z)
+                a.h:MoveTo(at)
+                if flat.Magnitude>.5 then
+                    a.r.CFrame=a.r.CFrame:Lerp(CFrame.lookAt(at,at+flat),.74)
+                end
+            else
+                pursue(a,goal,t,filter,s)
+            end
+            local facing=dist>.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)>.42
+            if Cops.trigger(a,s,t,firing and facing,stars) then
+                local muzzle=a.m.Sidearm.CFrame*V(0,0,-.55)
+                local aim=target
+                local pace=foot and root.AssemblyLinearVelocity.Magnitude or (s.pace or 0)
+                if not foot then
+                    aim=s.park.CFrame*Cops.vehicleAim(a,s.park.CFrame:PointToObjectSpace(muzzle),t)
+                end
+                local chance=Cops.accuracy(dist,pace,not foot,stars,t-(a.aimStart or t),
+                    (foot and p:GetAttribute("Crouch")==true) or (not foot and (hurt or not stand)))
+                local accurate=math.random()<chance
+                if accurate then
+                    local scale=.07+.002*dist
+                    aim+=V(math.random()-.5,math.random()-.5,math.random()-.5)*scale
+                else
+                    aim+=V(math.random(-5,5),foot and 4.8 or 6.1,math.random(-3,3))
+                end
                 local direction=aim-muzzle
                 if direction.Magnitude<.1 then continue end
+                -- A protruding weapon may not bypass cover. Never intentionally
+                -- fire through another officer or bystander.
+                local lip=workspace:Raycast(from,muzzle-from,filter)
+                if lip and lip.Instance~=s.park and not lip.Instance:IsDescendantOf(char) then continue end
                 local result=workspace:Raycast(muzzle,direction+direction.Unit*2,filter)
+                local hit=result and result.Instance
+                if hit and hit~=s.park and not hit:IsDescendantOf(char) then
+                    local m=hit:FindFirstAncestorOfClass("Model")
+                    if m and m:FindFirstChildOfClass("Humanoid") then continue end
+                end
                 shot(a,muzzle,result and result.Position or aim)
-                if accurate and result then
-                    if foot and result.Instance:IsDescendantOf(char) then R.damagePlayer(p,human,math.random(Cops.DAMAGE[1],Cops.DAMAGE[2]),muzzle)
-                    elseif not foot and result.Instance==s.park then
-                        local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-4)
+                a.rounds=(a.rounds or 0)+1
+                if a.rounds>=10 then a.rounds=0 a.reload=t+2.55 a.fire=a.reload a.burst=0 end
+                if accurate and hit then
+                    if foot and hit:IsDescendantOf(char) then
+                        R.damagePlayer(p,human,math.random(Cops.DAMAGE[1],Cops.DAMAGE[2]),muzzle)
+                    elseif not foot and hit==s.park then
+                        local q=s.park.CFrame:PointToObjectSpace(result.Position)
+                        q=V(q.X/3.75,q.Y/2.3,q.Z/8)
+                        local code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
+                        local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-(kind=="motor" and 6 or 4))
+                        p:SetAttribute("PatrolDamage",code)
                         p:SetAttribute("CarHealth",health)
+                        local event=store:FindFirstChild("Foot")
+                        if event then event:FireClient(p,"patrolImpact",q,s.park.CFrame:VectorToObjectSpace(direction.Unit),{code,kind,wheel}) end
                         if health==0 then cleanup(p) pcall(wanted.Invoke,wanted,"bust",p,"wasted") return end
                     end
                 end

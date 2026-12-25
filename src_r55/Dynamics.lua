@@ -104,6 +104,24 @@ function D.offset(c,p)
     return out
 end
 D.cage=cage
+-- Isolated from crash serials. A bullet must not manufacture a collision,
+-- trigger an airbag, overwrite v.hit or reset the force of a real accident.
+function D.patrolState(v,code)
+    if not code or code==0 then v.ballistic=nil return end
+    if v.ballistic and v.ballistic.code==code then return end
+    local b={code=code,wheel={},count=0,bias=0,motor=math.floor(code/16)%16,
+        hits=math.floor(code/256)%64,glass=math.floor(code/16384)}
+    for i=1,4 do
+        if bit32.btest(code,bit32.lshift(1,i-1)) then
+            b.wheel[i]=true b.count+=1
+            b.bias+=(i<=2 and -1 or 1)*(i%2==1 and .032 or .015)
+        end
+    end
+    b.loss=min(.65,.071*b.motor+.009*b.hits+.036*b.count)
+    b.drag=min(14,b.count*3.1+.19*b.hits)
+    v.ballistic=b
+end
+
 function D.start(point)
     return {x=point.x,y=point.y,z=point.z,yaw=point.yaw,travel=point.yaw,speed=0,grade=0,
         pitch=0,roll=0,bob=0,rack=0,spin=0,rpm=.115,gear=1,shift=0,rev=0,brake=false,
@@ -284,7 +302,8 @@ function D.step(R,s,v,gas,steering,lock,h)
     v.impact=max(0,v.impact-h*2.65)
     v.rack=mix(v.rack,steering,h*(steering==0 and 11.6 or 7.7))
     local slipping=lock and speed>19
-    local rack=clamp(v.rack+v.toe*min(1,speed/28),-1,1)
+    local b=v.ballistic
+    local rack=clamp(v.rack+(v.toe+(b and b.bias or 0))*min(1,speed/28),-1,1)
     local grip=s.grip*(v.surface=="grass" and .56 or v.surface=="dirt" and .71 or v.surface=="paving" and .9 or 1)*max(.52,1-.085*v.limp-.15*v.worst)
     if v.patch then
         local sum,front,rear=0,0,0
@@ -300,6 +319,7 @@ function D.step(R,s,v,gas,steering,lock,h)
         grip=s.grip*max(.16,sum*.25)
         rack=rack*clamp(1+.108*(front-rear),.72,1.14)
     end
+    if b then grip*=max(.52,1-.115*b.count) end
     local maxTurn=min(speed*.067,2.01,122*grip/max(1,speed))
     local rate=v.airborne and 0 or rack*maxTurn*sign*(slipping and 1.53*s.slide or 1)
     v.steer=rack*min(.595,math.atan2(s.axle*2*maxTurn,max(1,speed))+.068)
@@ -325,12 +345,13 @@ function D.step(R,s,v,gas,steering,lock,h)
     local torque=(1-.57*clamp(speed/s.top,0,1))*(1-.52*(v.engine or 0)-.26*v.temp)*(1-.095*v.limp)
     local push=s.accel*torque*(v.shift>0 and .24 or 1)
     if gas<0 then push=31 end
+    if b then push*=1-b.loss end
     v.abs=braking and speed>18 and math.abs(gas)>.91 and not lock
     v.tc=not braking and gas>.91 and speed<29 and s.accel>=44 and not lock
     if v.tc then push=push*(s.name=="ORBIT" and .97 or .85) end
     local force=gas*push
     if braking then force=gas*(v.abs and 88 or 91)*(s.brake or 1)*(1-(v.brakeLoss or 0))*grip end -- worn brakes hurt at any pedal depth
-    local drag=2.65+(v.surface=="grass" and 12 or v.surface=="dirt" and 7 or 0)*min(1,speed/20)+v.drag*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
+    local drag=2.65+(v.surface=="grass" and 12 or v.surface=="dirt" and 7 or 0)*min(1,speed/20)+(v.drag+(b and b.drag or 0))*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
     local pull=force-clamp(v.grade,-.21,.21)*34
     if abs(gas)<.025 and speed<.6 then pull=0 end
     if v.airborne then pull=0 drag=1+speed*.01 end -- no wheel touches the road

@@ -203,6 +203,11 @@ function Mixer.create(parent)
         if pick.src.IsLoaded then pick.src:Play() end
     end
     mix.play=play
+    function mix:patrolStrike(kind)
+        if self.muted then return end
+        play(KNOCK,self.master*.39,1.12+math.random()*.11)
+        if kind=="glass" then play(GLASS,self.master*.32,1.09) end
+    end
     function mix:hit(power)
         local r=.94+math.random()*.1
         if power>.58 then
@@ -415,7 +420,9 @@ function Mixer.create(parent)
         local air=math.clamp(math.abs(v.speed)/245,0,1.35)
         tire.src.Volume=self.master*math.clamp((v.slide-.15)*.4,0,.45)
         tire.src.PlaybackSpeed=.85+air*.25
-        local rubbing=(v.scrape or 0)
+        local puncture=v.ballistic and v.ballistic.count>0 and not v.airborne
+        local pulse=puncture and math.min(1,air*5)*(.13+.064*math.sin(v.spin or 0)) or 0
+        local rubbing=math.max(v.scrape or 0,pulse)
         scrape.src.Volume=self.master*math.clamp(rubbing*.6,0,.45)
         scrape.src.PlaybackSpeed=.8+air*.4
         road.src.Volume=self.master*(v.surface=="grass" and .22 or v.surface=="dirt" and .26 or .1)*air

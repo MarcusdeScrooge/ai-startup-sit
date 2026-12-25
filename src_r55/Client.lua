@@ -42,6 +42,7 @@ local function readSettings()
 end
 pcall(readSettings)
 local R=module("Region")
+G.debrisSurface=function(x,z) if R.space then return R.space.sample(x,z) end end
 local D=module("Dynamics")
 local Motors=module("Motors")
 G.motors=Motors
@@ -135,6 +136,7 @@ local visiting=false
 local vehicles=G.group(workspace,"Cars")
 local effects=module("Wreck").new(G,R,vehicles)
 G.eye=function() return camera end
+G.driverPool=module("Peds").driverPool(G,ny)
 local flow=module("Traffic").new(G,R,vehicles,root:WaitForChild("Drivers"),player.UserId,module("Chase").graph(R))
 local headlamps
 local garage,index,route,timed,paint=true,1,4,false,1
@@ -439,6 +441,9 @@ do
         end
         panel("BF","Передний бампер",front,"висит")
         panel("HD","Капот",front*.85,"открыт")
+        local b=v.ballistic
+        if b and b.motor>0 then add("Двигатель","потеря тяги",b.motor>=3 and 3 or 2,"HD") end
+        if b and b.hits>0 then add("Кузов","попаданий: "..b.hits,1) end
         local g=d.glass
         if (g[1] or 0)>0 then add("Лобовое стекло",g[1]>=2 and "разбито" or "треснуло",g[1]>=2 and 3 or 2,"WS") end
         if (v.radiator or 0)>.3 then add("Радиатор","утечка",v.radiator>.7 and 3 or 2,"HD") end
@@ -460,6 +465,7 @@ do
         for i=1,4 do
             local c=v.corners and v.corners[i] or 0
             if c>=.92 then add(wheel[i].." колесо","оторвано",3,"W"..i)
+            elseif b and b.wheel[i] then add(wheel[i].." колесо","прокол",3,"W"..i)
             elseif c>.6 then add(wheel[i].." колесо","пружина сломана",3,"W"..i)
             elseif c>.35 then add(wheel[i].." колесо","подвеска",2,"W"..i) end
         end
@@ -778,7 +784,7 @@ command=function(key)
             if not G.studio or not rig or not rig.kit or not rig.kit.v3 or G.works and G.works.open then return end
             local s={cabin=false,rear=false,doors=false,lamps=G.previewLampChoice==true,yaw=.45,pitch=-.10,
                 oldOrbit=orbit,oldElevation=elevation,oldPreview=G.preview,oldStudioLamp=G.previewLampChoice==true,
-                canCabin=spec.sourceCabin==true or rig.cabin~=nil and not rig.cabin.d.guest,
+                canCabin=rig.sourcePanel~=nil or spec.sourceCabin==true or rig.cabin~=nil and not rig.cabin.d.guest,
                 canRear=spec.asset=="r63_sirocco" and rig.skin.inspectEngine~=nil and rig.skin.engineHigh==true,
                 canLamps=G.studioLamp~=nil}
             G.inspectPanels=s G.inspectRear=nil G.preview=1 orbit=-.79 elevation=5.8 orbitHold=now+10 drag=nil
@@ -1029,7 +1035,7 @@ local function view(dt,cf,body)
     if garage and G.inspectPanels then
         local s=G.inspectPanels
         if s.cabin then
-            local eye=sourceEyes[spec.asset] or (rig.cabin and rig.cabin.eyeAt) or V(-1.22,spec.eye,spec.seat)
+            local eye=sourceEyes[spec.asset] or (rig.sourcePanel and rig.sourcePanel.eyeAt) or (rig.cabin and rig.cabin.eyeAt) or V(-1.22,spec.eye,spec.seat)
             local seat=body*C(eye)*A(0,-s.yaw,0)*A(s.pitch,0,0)
             pos=seat.Position target=seat*V(0,0,-12) up=body.UpVector fov=ui.portrait and 88 or 76
         else
@@ -1048,7 +1054,7 @@ local function view(dt,cf,body)
         up=body.UpVector
     elseif garage and G.workshopCabin then
         -- Preview from the driver's eyes towards the dashboard and passenger upholstery.
-        local eye=sourceEyes[spec.asset] or (rig.cabin and rig.cabin.inside and rig.cabin.eyeAt or V(-1.22,spec.eye,spec.seat))
+        local eye=sourceEyes[spec.asset] or (rig.sourcePanel and rig.sourcePanel.eyeAt) or (rig.cabin and rig.cabin.inside and rig.cabin.eyeAt or V(-1.22,spec.eye,spec.seat))
         pos=body*eye
         target=body*(eye+V(ui.portrait and 1.65 or 2.5,-.88,-1.7))
         up=body.UpVector fov=ui.portrait and 76 or 82
@@ -1082,7 +1088,7 @@ local function view(dt,cf,body)
     elseif cameraMode==3 and rig.cabin and rig.cabin.inside then
         pos,target,up,fov=rig.cabin:camera(dt,body,v,ui.portrait)
     elseif cameraMode==3 then
-        local actualEye=sourceEyes[spec.asset]
+        local actualEye=sourceEyes[spec.asset] or (rig.sourcePanel and rig.sourcePanel.eyeAt)
         local eye=body*C(actualEye or V(-1.22,spec.eye,spec.seat))
         local st=rig and rig.kit and rig.kit.meta and rig.kit.meta.steer
         if st and not actualEye then
@@ -1092,9 +1098,9 @@ local function view(dt,cf,body)
             eye=body*C(V(st.c[1],st.c[2],st.c[3])+n*1.7+upw*(st.r+.45))
         end
         pos=eye.Position
-        target=eye*V(0,spec.asset=="r64_vxr" and -2.5 or -.96,-47)
+        target=eye*V(0,actualEye and (spec.asset=="r64_vxr" and -2.5 or -3.2) or -.96,-47)
         up=eye.UpVector
-        fov=ui.portrait and 88 or 76
+        fov=actualEye and (ui.portrait and 84 or 68) or (ui.portrait and 88 or 76)
     else
         if not canOrbit() then motion.orbitCancel() end
         pos,target,fov=motion.chase(dt,v,spec,cameraMode==2) -- R55: module Motion
@@ -1148,7 +1154,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R65" versionTag.Parent=hud
+versionTag.Text="NYD R66 RC2" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1290,6 +1296,15 @@ input.InputBegan:Connect(function(io,processed)
 end)
 if footRemote then
     footRemote.OnClientEvent:Connect(function(op,kind,fine,turn)
+        if op=="patrolImpact" then
+            if not garage and rig and v and typeof(kind)=="Vector3" and typeof(fine)=="Vector3" and type(turn)=="table" then
+                D.patrolState(v,turn[1])
+                rig.ballistic=v.ballistic
+                mix:patrolStrike(turn[2])
+                G.patrolMark(rig,v,kind,fine,turn[2],turn[3])
+            end
+            return
+        end
         if op=="note" then
             ui:message(tostring(kind),3.2,now)
             return
@@ -1664,7 +1679,8 @@ local function streetTick(dt)
     exitButton.Text=onFoot and (touch and "В МАШИНУ" or "В МАШИНУ   H") or (touch and "ВЫЙТИ" or "ВЫЙТИ   H")
     arms.tick(dt,outside)
     local health=player:GetAttribute("CarHealth") or 100
-    carLabel.Text=(health<100 and not onFoot) and ("МАШИНА  "..math.floor(health).."%") or ""
+    local puncture=v.ballistic and v.ballistic.count>0
+    carLabel.Text=(health<100 and not onFoot) and ((puncture and "ПРОКОЛ  " or "МАШИНА  ")..math.floor(health).."%") or ""
     -- Running over officers with the car.
     if not onFoot and math.abs(v.speed)>20 then
         local folder=workspace:FindFirstChild("MidtownPatrol")
@@ -1735,8 +1751,12 @@ end
 local function render(delta)
     if not ready then return end
     if G.inspectPanels and (not garage or not G.studio or player:GetAttribute("OnFoot")) then G.closeInspection() end
+    if rig and v then
+        D.patrolState(v,not garage and player:GetAttribute("PatrolDamage") or nil)
+        rig.ballistic=v.ballistic
+    end
     -- Update parked/on-foot/photo effects too, without waiting for another damage serial.
-    if rig and rig.skin and rig.skin.steam and (rig.skin.steamFx or (v.radiator or 0)>=.3) then rig.skin:steam(v) end
+    if rig and rig.skin and rig.skin.steam and (rig.skin.steamFx or (v.radiator or 0)>=.3 or v.ballistic and v.ballistic.motor>=2) then rig.skin:steam(v) end
     if rig and rig.plume then effects:smoke(rig,v) end
     if G.estate then G.estate.tick(math.min(delta,.1)) end
     if G.radio then G.radio.tick(math.min(delta,.1)) end
@@ -1934,6 +1954,7 @@ local function render(delta)
         rig.flash.Brightness=v.brake and abs(v.speed)>.6 and (G.lightsOn and 1.12 or .22) or 0
     end
     if cameraMode==3 and rig.dash then rig.dash.Text=string.format("%03d    %s",math.floor(abs(v.speed)),v.speed<0 and "R" or tostring(v.gear)) end
+    if rig.sourcePanel then rig.sourcePanel:tick(dt,v,headlamps(),lock) end
     if rig.cabin then rig.cabin.cars=flow.cars rig.cabin:tick(dt,v,(garage and (G.workshopCabin==true or G.inspectPanels and G.inspectPanels.cabin==true)) or (cameraMode==3 and not garage),headlamps(),lock) end
     for i,emitter in ipairs(rig.smoke) do
         emitter.Rate=(G.effects and not rig.gone[i*2] and G.quality>1) and v.slide*23 or 0
