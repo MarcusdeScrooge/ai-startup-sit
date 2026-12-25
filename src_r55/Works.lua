@@ -57,6 +57,31 @@ end
 local GROUP={engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
 local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s s.group=GROUP[s.id] end
 Works.slot=bySlot
+-- A precolored source UV atlas supports only truthful visible tones, not a new material.
+-- Reviewed VXR original source roles use a stronger direct Color multiplier. Keep stable
+-- paid option IDs/prices and compact UI rows; omit visually ineffective choices entirely.
+local VXR_NAMES={rims={[1]="ЗАВОДСКИЕ",[2]="ЧЁРНЫЙ ТОН",[4]="БРОНЗОВЫЙ ТОН"},
+    upholstery={[1]="ЗАВОДСКАЯ",[3]="ТЁПЛЫЙ ТОН",[4]="ВИННЫЙ ТОН",[5]="ХОЛОДНЫЙ СИНИЙ ТОН"},
+    cabintrim={[1]="ЗАВОДСКИЕ",[3]="МЕДНЫЙ ТОН",[4]="ХОЛОДНЫЙ ТОН"}}
+local VXR_COLORS={rims={[2]={48,48,48},[4]={255,105,24}},
+    upholstery={[3]={255,125,55},[4]={235,45,95},[5]={60,160,255}},
+    cabintrim={[3]={255,135,55},[4]={100,190,255}}}
+local VXR_OPTS,VXR_IDS,SLOT_IDS={},{},{}
+for slot,s in pairs(bySlot) do
+    local ids={} for i in ipairs(s.opts) do ids[#ids+1]=i end SLOT_IDS[slot]=ids
+end
+for slot,names in pairs(VXR_NAMES) do
+    local opts,ids={},{}
+    for i,name in pairs(names) do opts[i]={name,bySlot[slot].opts[i][2]} ids[#ids+1]=i end
+    table.sort(ids) VXR_OPTS[slot]=opts VXR_IDS[slot]=ids
+end
+function Works.options(m,slot)
+    local s=bySlot[slot]
+    return m and m.asset=="r64_vxr" and VXR_OPTS[slot] or s and s.opts
+end
+function Works.optionIds(m,slot)
+    return m and m.asset=="r64_vxr" and VXR_IDS[slot] or SLOT_IDS[slot]
+end
 -- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
 local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
     boot={maywald=true,hai=true,sonder=true,suprema=true,vantor=true,torvane=true,miravo=true}}
@@ -119,8 +144,8 @@ function Works.fits(m,slot)
     return true
 end
 function Works.price(m,slot,opt)
-    local s=bySlot[slot]
-    local o=s and s.opts[opt]
+    local opts=Works.options(m,slot)
+    local o=opts and opts[opt]
     if not o then return nil end
     if o[2]==0 then return 0 end
     local k=slot=="air" and 1 or math.clamp((m.price or 0)/120000,.35,2.5)
@@ -177,6 +202,13 @@ local function tone(p,c)
     if a or textured then color=color:Lerp(Color3.new(1,1,1),.43) end
     if a then a.Color=color else p.Color=color end
 end
+-- Strong source-only multiplier of the exact reviewed VXR role; never remove its
+-- actual texture, normals, roughness, metalness, or stitching. Factory/invalid stays stock.
+local function vxrTone(p,slot,opt)
+    local t=VXR_COLORS[slot][opt] if not t then return end
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    if a then a.Color=rgb(t) elseif p:IsA("MeshPart") and p.TextureID~="" then p.Color=rgb(t) end
+end
 -- All source atlas texels remain: applying a multiplier keeps black inner faces dark while the
 -- exposed polished metal changes tone. A uniform replacement would erase those real details.
 local function sourceMetal(p,opt)
@@ -202,10 +234,19 @@ function Works.dress(G,p,e,m,asset)
     local cat,M=e.cat,Enum.Material
     -- Only explicit source-role suffixes may color the new imported parts.
     local role=p.Name:match("_(%a+)$")
-    if role=="upholstery" and cat=="I" then tone(p,UP[m.upholstery or 1]) return
-    elseif role=="cabintrim" and cat=="I" then tone(p,CT[m.cabintrim or 1]) return
+    if role=="upholstery" and cat=="I" then
+        local opt=m.upholstery or 1
+        if asset=="r64_vxr" then vxrTone(p,"upholstery",opt) else tone(p,UP[opt]) end
+        return
+    elseif role=="cabintrim" and cat=="I" then
+        local opt=m.cabintrim or 1
+        if asset=="r64_vxr" then vxrTone(p,"cabintrim",opt) else tone(p,CT[opt]) end
+        return
     elseif role=="aerotrim" and cat=="K" then if (m.trim or 1)>1 then aero(G,p,m.trim) end return
-    elseif e.kind=="wheel" and cat=="M" and role=="rim" then tone(p,RIM[m.rims or 1]) return
+    elseif e.kind=="wheel" and cat=="M" and role=="rim" then
+        local opt=m.rims or 1
+        if asset=="r64_vxr" then vxrTone(p,"rims",opt) else tone(p,RIM[opt]) end
+        return
     elseif role=="caliper" and (e.kind=="shell" and cat=="C" or e.kind=="wheel" and cat=="M") then
         -- Measured imported calipers are fixed shell pieces, not rotating spokes.
         if e.sourceCaliper then
@@ -369,7 +410,7 @@ function Works.server(c)
                 if m and type(q)=="table" and type(q.on)=="table" then
                     local t
                     for slot,opt in pairs(q.on) do
-                        if type(opt)=="number" and opt>1 and Works.fits(m,slot) and bySlot[slot].opts[opt] then t=t or {} t[slot]=opt end
+                        if type(opt)=="number" and opt>1 and Works.fits(m,slot) and Works.options(m,slot)[opt] then t=t or {} t[slot]=opt end
                     end
                     out[id]=t
                 end
@@ -519,12 +560,21 @@ function Works.client(c)
     local back=text("TextButton",panel,0,480,122,56,"НАЗАД",15,paper,mid,bold,line,.06,12)
     local cash=text("TextLabel",panel,0,541,397,22,"",13,dim)
     local m,slots,at,pick,paid,hidden,waiting
-    local function on(slot) local t=K.mine(m.id) return t and t[slot] or 1 end
+    local function on(slot)
+        local t=K.mine(m.id) local opt=t and t[slot] or 1
+        local opts=Works.options(m,slot)
+        return opts and opts[opt] and opt or 1
+    end
     local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
     local SW={
         light={{235,238,240},{214,230,255},{255,208,142}},finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210},{44,52,62},{24,66,132}},chrome={{214,218,224},{18,19,22},{92,97,104},{205,186,152}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}},
         upholstery={{132,123,111},UP[2],UP[3],UP[4],UP[5]},cabintrim={{132,123,111},CT[2],CT[3],CT[4]},trim={{96,98,102},nil,nil,AERO[4],AERO[5]},
         cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
+    -- Representative RGB from area-weighted actual source UV texel samples after the reviewed
+    -- strong palette. Swatches remain descriptive, not a claim of exact native PBR pixels.
+    local VXR_SW={rims={[1]={80,80,80},[2]={15,15,15},[4]={80,33,8}},
+        upholstery={[1]={38,43,50},[3]={38,21,11},[4]={35,8,19},[5]={9,27,50}},
+        cabintrim={[1]={79,67,51},[3]={79,36,11},[4]={31,50,51}}}
     local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
     local function preview() -- the car shows the step under the finger before it is paid
         local s=slots[at]
@@ -539,27 +589,33 @@ function Works.client(c)
     local function draw()
         local s=slots[at]
         carName.Text=(m.title or m.name).." "..m.series
-        head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
+        head.Text=m.asset=="r64_vxr" and s.id=="cabintrim" and "АКЦЕНТЫ САЛОНА" or s.name
+        count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
         if s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
-        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r64_vxr") then note.Text="Три оттенка, обзор из салона прежний" end
+        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r64_vxr") then note.Text="Три оттенка, обзор из салона прежний"
+        elseif m.asset=="r64_vxr" and VXR_OPTS[s.id] then
+            note.Text=s.id=="cabintrim" and "Тон небольших заводских деталей • фактура остаётся" or "Тон родного материала • фактура остаётся"
+        end
         for i,tab in ipairs(tabs) do
             local available=false for _,q in ipairs(slots) do if q.group==i then available=true break end end
             tab.Visible=available tab.BackgroundColor3=i==s.group and ice or line tab.TextColor3=i==s.group and ink or dim
         end
         local cur=on(s.id)
+        local opts,ids=Works.options(m,s.id),Works.optionIds(m,s.id)
         for i,r in ipairs(rows) do
-            local o=s.opts[i]
+            local opt=ids[i] local o=opt and opts[opt] r.opt=opt
             r.b.Visible=o~=nil
             if o then
                 r.name.Text=o[1]
-                r.tag.Text=i==cur and "УСТАНОВЛЕНО" or owns(s.id,i) and (o[2]==0 and "" or "ВАШЕ") or money(Works.price(m,s.id,i))
-                r.tag.TextColor3=i==cur and ice or dim
-                r.edge.Enabled=i==pick
-                local q=SW[s.id] and SW[s.id][i]
-                if s.id=="chrome" and SOURCE_CHROME[m.asset] and SOURCE_METAL[i] then q=SOURCE_METAL[i] end
-                r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
+                r.tag.Text=opt==cur and "УСТАНОВЛЕНО" or owns(s.id,opt) and (o[2]==0 and "" or "ВАШЕ") or money(Works.price(m,s.id,opt))
+                r.tag.TextColor3=opt==cur and ice or dim
+                r.edge.Enabled=opt==pick
+                local q=SW[s.id] and SW[s.id][opt]
+                if m.asset=="r64_vxr" and VXR_SW[s.id] then q=VXR_SW[s.id][opt] end
+                if s.id=="chrome" and SOURCE_CHROME[m.asset] and SOURCE_METAL[opt] then q=SOURCE_METAL[opt] end
+                r.sw.Image=s.carbon and opt==2 and Works.TWILL or s.carbon and opt==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true
-                r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
+                r.sw.BackgroundColor3=q and rgb(q) or s.carbon and opt==1 and c.paint() or line
                 r.name.Position=UDim2.fromOffset(r.sw.Visible and 48 or 14,0) r.name.Size=UDim2.fromOffset(r.sw.Visible and 216 or 250,39)
             end
         end
@@ -577,7 +633,11 @@ function Works.client(c)
         -- Imported chrome is the actual rear exhaust hardware, not the legacy front grille.
         preview() draw() c.look(s.id=="chrome" and SOURCE_CHROME[m.asset] and 2.62 or s.view,s.high,s.cabin)
     end
-    for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i preview() draw() end) end
+    local function pickOption(opt)
+        if not K.open or not opt or not Works.options(m,slots[at].id)[opt] then return false end
+        pick=opt preview() draw() return true
+    end
+    for _,r in ipairs(rows) do r.b.Activated:Connect(function() pickOption(r.opt) end) end
     for i,tab in ipairs(tabs) do tab.Activated:Connect(function()
         if K.open then for j,s in ipairs(slots) do if s.group==i then go(j) break end end end
     end) end
@@ -585,9 +645,9 @@ function Works.client(c)
     nextB.Activated:Connect(function() if K.open then go(at+1) end end)
     local function request()
         if not K.open or waiting or player:GetAttribute("WalletTemporary")==true then return false end
-        local s=slots[at] local have=player:GetAttribute("Cash")
-        if pick==on(s.id) or not owns(s.id,pick) and type(have)=="number" and have<Works.price(m,s.id,pick) then return false end
-        local token={} waiting=token
+        local s=slots[at] local have=player:GetAttribute("Cash") local price=Works.price(m,s.id,pick)
+        if price==nil or pick==on(s.id) or not owns(s.id,pick) and type(have)=="number" and have<price then return false end
+        local token={id=m.id,slot=s.id,opt=pick} waiting=token
         net:FireServer("mod",m.id,s.id,pick)
         task.delay(4,function() if waiting==token then waiting=nil if K.open then draw() end end end)
         draw() return true
@@ -614,15 +674,23 @@ function Works.client(c)
         if not silent then c.respawn() c.look(nil) end
     end
     back.Activated:Connect(function() K.close() end)
-    K.test={slots=function() return slots end,go=go,slot=function(id) for i,s in ipairs(slots) do if s.id==id then go(i) end end end,pick=function(i) pick=i preview() draw() end,
+    K.test={slots=function() return slots end,go=go,slot=function(id) for i,s in ipairs(slots) do if s.id==id then go(i) end end end,pick=pickOption,
         request=request,buy=function() local s=slots[at] net:FireServer("mod",m.id,s.id,pick) end}
+    local function matching(id,slot,opt)
+        return waiting and waiting.id==id and waiting.slot==slot and waiting.opt==opt
+    end
     net.OnClientEvent:Connect(function(op,what,a,b,id)
         if op~="works" then return end
         if what=="owned" then
             if K.open and a==m.id and type(b)=="table" then for _,k in ipairs(b) do paid[k]=true end draw() end
         elseif what=="done" then
-            if K.open and id==m.id then paid[a..":"..b]=true waiting=nil c.chime() task.defer(function() if K.open then draw() end end) end
-        elseif (what=="cash" or what=="temporary") and K.open and id==m.id then waiting=nil ui:message(what=="temporary" and "СОХРАНЕНИЕ НЕДОСТУПНО" or "НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) draw() end
+            if K.open and id==m.id then paid[a..":"..b]=true if matching(id,a,b) then waiting=nil end c.chime() task.defer(function() if K.open then draw() end end) end
+        elseif what=="busy" and K.open and id==m.id then
+            if matching(id,a,b) then waiting=nil ui:message("ПОДОЖДИТЕ СЕКУНДУ  •  ДЕНЬГИ НЕ СПИСАНЫ",1.8,c.now()) draw() end
+        elseif (what=="cash" or what=="temporary") and K.open and id==m.id and (not waiting or matching(id,a,b)) then
+            if matching(id,a,b) then waiting=nil end
+            ui:message(what=="temporary" and "СОХРАНЕНИЕ НЕДОСТУПНО" or "НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) draw()
+        end
     end)
     for _,n in ipairs({"Mods","Cash","WalletTemporary"}) do player:GetAttributeChangedSignal(n):Connect(function() if K.open then draw() end end) end
     return K

@@ -214,5 +214,9 @@
   "models/r64_vxr_v3.glb": {
     "assetId": "71720379915026",
     "type": "Model"
+  },
+  "models/r64_sirocco_lamps.glb": {
+    "assetId": "85508825399474",
+    "type": "Model"
   }
 }

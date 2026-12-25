@@ -1257,6 +1257,53 @@ do
     assert(saved.life.mods.r63_sirocco.on.chrome==4 and saved.life.mods.r63_sirocco.on.glass==2 and saved.life.mods.r63_velaro.on.chrome==4,"source tuning not persisted")
   end)
 
+  guard("workshopbusy64",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local t0=os.clock() repeat task.wait(.2) until G.works or os.clock()-t0>30
+    local W,Works=assert(G.works),module("Works") local pr=assert(H.profile[me]) local id="hai"
+    pr.owned[id]=true pr.life=pr.life or {} pr.life.mods={} pr.cash=500000
+    player:SetAttribute("Cash",pr.cash) player:SetAttribute("Mods","{}") player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode({"studio","kanzo",id}))
+    local go=press("паркинг") or press("Паркинг") if go then go() end wait_(2)
+    G.estateNet:FireServer("tune",id) wait_(1.5) assert(spec.id==id and player:GetAttribute("WorkshopCar")==id,"actual workshop fixture unavailable")
+    command("works") frames(4) assert(W.open and Works.fits(spec,"upholstery") and Works.fits(spec,"cabintrim"),"real required workshop slots missing")
+    local T=W.test local p1,p2=Works.price(spec,"upholstery",2),Works.price(spec,"cabintrim",2)
+    assert(p1>0 and p2>0,"fixture must purchase two paid actual options")
+    local function button()
+      for _,o in ipairs(ui.menuFrame:GetDescendants()) do if o:IsA("TextButton") and o.Position.X.Offset==130 and o.Position.Y.Offset==480 and o.Visible then return o end end
+      error("actual workshop Buy button missing")
+    end
+    local net=remote("EstateNet") local before=pr.cash local sent=net.sent.mod or 0
+    T.slot("upholstery") T.pick(2) frames(2)
+    local first,second,secondAt,busyAt,mismatchPreserved=nil,false,nil,nil,false
+    local conn=net.OnClientEvent:Connect(function(op,what,slot,opt,car)
+      if op~="works" or car~=id then return end
+      if what=="done" and slot=="upholstery" and opt==2 and not first then
+        first=os.clock()
+        -- The real first confirmation already cleared the existing UI wait. Immediately
+        -- press the next genuine purchase through the same actual button callback.
+        T.slot("cabintrim") T.pick(2) secondAt=os.clock() second=T.request()
+        if second then
+          -- Inject only a deliberately mismatched old response in the test bridge. It must
+          -- not clear this different pending request; the actual server busy reply below must.
+          net.OnClientEvent:Fire("works","busy","upholstery",2,id)
+          mismatchPreserved=button().Text=="..."
+        end
+      elseif what=="busy" and slot=="cabintrim" and opt==2 then busyAt=os.clock() end
+    end)
+    assert(T.request(),"actual first purchase click unavailable")
+    local deadline=os.clock()+1.2 repeat task.wait(.02) until busyAt or os.clock()>deadline
+    assert(first and second and secondAt-first<.35,"actual consecutive purchase fixture not inside .4s server lock")
+    assert(mismatchPreserved,"unrelated busy reply cleared exact current pending purchase")
+    assert(pr.cash==before-p1 and W.mine(id).upholstery==2 and not W.mine(id).cabintrim,"blocked rapid purchase mutated wallet or selected mod")
+    assert(busyAt and busyAt-secondAt<.5 and button().Text~="...","rapid next genuine purchase silently waited instead of exact busy acknowledgement")
+    assert((net.sent.mod or 0)==sent+2,"client automatically retried purchase")
+    task.wait(.5) frames(2)
+    assert(T.request(),"normal explicit retry not available after busy acknowledgement") task.wait(.6) frames(3)
+    assert(pr.cash==before-p1-p2 and W.mine(id).cabintrim==2 and button().Text=="УСТАНОВЛЕНО","ordinary retry did not confirm exact second purchase")
+    assert((net.sent.mod or 0)==sent+3,"retry caused duplicate request")
+    conn:Disconnect() W.close() frames(3)
+    report("WORKSHOPBUSY64 PASS actual two paid options: first confirmation, immediate next busy",busyAt-secondAt,"s, unrelated response preserved, no auto-retry/debit, deliberate retry exact")
+  end)
   guard("works63",function()
     VIEW=Vector2.new(844,390) wait_(2) local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.3) end
     local W,Works=G.works,module("Works") local pr=H.profile[me] local ids={"hai","maywald"}
@@ -1781,6 +1828,11 @@ do
       for _,list in pairs(flow.pool) do for _,m in ipairs(list) do add(m,"spare") assert(not m.Parent or m.Parent==vehicles,"traffic pool wrong parent") nPool+=1 end end
       for _,m in ipairs(vehicles:GetChildren()) do if m:IsA("Model") and m:GetAttribute("TrafficStyle")~=nil and not seen[m] then add(m,"parked") nPark+=1 end end
       local _,_,expected=flow:parkingIndexCheck(v,G.quality) assert(nPark==expected,"unowned/duplicate parked body "..nPark.." expected "..expected)
+      if flow._epochState then local generated,limit,_,fixed=flow._epochState() if fixed then
+        local actualParked,ids=flow._epochParking(true) assert(actualParked==nPark,"actual parking registry count disagrees")
+        for model in pairs(ids) do assert(seen[model]=="parked" and model.Parent==vehicles,"actual parking registry identity not exclusively owned") end
+        local total=nActive+nPool+nPark assert(generated>=total and generated-total<=1 and total<=limit and generated<=limit,string.format("ordinary epoch pool accounting generated=%d active=%d spare=%d parked=%d limit=%d",generated,nActive,nPool,nPark,limit))
+      end end
       return seen,nActive,nPool,nPark
     end
     local function crowdCount()
@@ -1818,6 +1870,7 @@ do
           for _,m in ipairs(created) do assert(m.Parent==ny or (not m.Parent and #m:GetDescendants()==0),"unparented live R15 clone escaped crowd pool") end
           created={}
           report("LEAKPOOL64 phase",cycle,"q",q,"destroyed old traffic",nOld,"active",a,"spare",b,"parked",c,"peds live/spares",p,s)
+          if flow._epochState then local generated,limit=flow._epochState() report("TRAFFICEPOCH64 pool phase",cycle,q,"generated",generated,"stock",a+b+c,"parked",c,"limit",limit) end
           G.pedestrians=0 frames(30,1/30,5) local p0,s0=crowdCount() assert(p0==0 and s0<=10,"zero crowd retained visible actors")
           G.pedestrians=1 frames(30,1/30,5) local p1,s1=crowdCount() assert(p1<=cap and s1<=10,"crowd restore exceeded actual cap")
         end
@@ -2823,6 +2876,143 @@ do
     local t=os.clock() local n=0 for i=1,200 do n=G.rollWheels(v.x,v.z,1/60) end
     report("street cars moving",moving,"wheels roll on",rolled,"standing but rolling",body,"parts away from their hub",far,"cost ms",string.format("%.3f",(os.clock()-t)*5))
   end)
+  guard("emergencybrake64",function()
+    -- Actual Central Park source edge and original logical traffic. The prior baseline measured
+    -- a contact at gap40/v50 with an already stopped lead car, but gaps50/60 remained safe.
+    local graph,plan,enter,position,drop,path,clear,advance,settle=flow:_routeDiagGraph()
+    local oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot,oldSkew=flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode,G.skew
+    local n=graph.nodes[21] assert(math.abs(n.x-R.origin+640)<1 and math.abs(n.z)<1,"actual Central Park graph node changed")
+    local west,east for _,m in ipairs(n.arms) do if m.road.closed and m.out<0 then west=m elseif m.road.closed then east=m end end assert(west and east)
+    local a,b for _,q in ipairs(oldCars) do if q.id==18 then a=q elseif q.id==179 then b=q end end
+    assert(a and b,"actual recorded logical car IDs absent")
+    local playerPose={x=R.origin-600,y=0,z=20,yaw=math.pi/2,speed=0,serial=0}
+    flow.test=true flow.preview=false flow.footMode=false G.people={} flow.things={} flow.sirens={}
+    local function stage(gap,av,bv,lane,opposite)
+      for _,q in ipairs(graph.nodes) do table.clear(q.inside) end flow.cars={a,b} flow.planAt=0
+      for _,q in ipairs({a,b}) do
+        local left=36+(q==b and gap or 0) drop(q,west.e,-west.out,west.e.len-left)
+        q.from,q.to,q.node,q.way,q.on=west,east,n,0,true q.lanes={8,19} q.lane=q==b and lane or 19 q.desired=q.lane q.velocity=q==a and av or bv q.goal=q.velocity q.blink=0 q.nextShift=flow.time+10000 q.cool=0 position(q)
+      end
+      if opposite then
+        local u=west.e.len-(b.s-west.e.s0) drop(b,west.e,west.out,u) b.lanes={8,19} b.lane=lane b.desired=lane b.velocity=bv b.goal=bv position(b)
+      end
+      if n.signal then G.skew=2-os.clock()-n.signal.phase end
+    end
+    for _,gap in ipairs({40,50,60}) do
+      stage(gap,0,50,19,false)
+      local minGap=1e9 local timeMin=0 local touched=false local emergencyFrames=0 local maxBrake=0 local maxStep=0 local satHits=0
+      for i=1,150 do
+        if n.signal then G.skew=2+i/30-os.clock()-n.signal.phase end
+        local speed,x,z=b.velocity,b.x,b.z
+        flow:update(playerPose,1/30,false,D,index,palette[paint])
+        if b.emergencyBrake then emergencyFrames+=1 end
+        local step=math.sqrt((b.x-x)^2+(b.z-z)^2) maxStep=math.max(maxStep,step)
+        local deceleration=(speed-b.velocity)*30 maxBrake=math.max(maxBrake,deceleration)
+        assert(deceleration<=66.01,"emergency brake exceeded existing physical rate")
+        assert(step<=math.max(speed,b.velocity)/30+.08,"queue traffic moved discontinuously")
+        local d=(a.x-b.x)*math.sin(b.yaw)-(a.z-b.z)*math.cos(b.yaw)
+        if a.e==b.e and a.sign==b.sign then
+          if d<minGap then minGap=d timeMin=i/30 end if d<13.2 then touched=true end
+          if D.meet(b,a) or D.meet(a,b) then satHits+=1 end
+        end
+        if i%30==0 then task.wait() end
+      end
+      report("EMERGENCY64 queue","initial gap",gap,"minimum separation",minGap,"time",timeMin,"acceptance touch",touched,"actual collision SAT frames",satHits,"emergency frames",emergencyFrames,"max brake",maxBrake,"max step",maxStep)
+      assert(not touched and satHits==0 and minGap>=15.4,"actual same-lane stopped queue still overlaps")
+      if gap==40 then assert(emergencyFrames>0 and maxBrake>42.1,"measured unsafe gap did not use physical stronger brake") end
+      settle(a) settle(b)
+    end
+    -- Control cases: genuinely steady parallel followers and nonconflicting lanes/directions must
+    -- use the original ordinary brakes even when the cars are close or have high closing speed.
+    for _,q in ipairs({{40,35,35,19,false,"steady"},{30,0,50,8,false,"adjacent"},{30,0,50,19,true,"opposite"}}) do
+      stage(q[1],q[2],q[3],q[4],q[5]) plan(flow,playerPose)
+      assert(not a.emergencyBrake and not b.emergencyBrake,"emergency triggered for "..q[6])
+      report("EMERGENCY64 control",q[6],"goals",a.goal,b.goal,"emergency",a.emergencyBrake,b.emergencyBrake)
+    end
+    settle(a) settle(b)
+    flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode,G.skew=oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot,oldSkew
+    report("EMERGENCY64 PASS actual 40/50/60 stopped queues, exact collision SAT, bounded decel/position, ordinary steady/adjacent/opposite unchanged")
+  end)
+
+  guard("farfollowdiag64",function()
+    -- Actual measured Q4 edge9 far-visible gap stress. Genuine existing logical car IDs, actual pooled
+    -- bodies, authored graph geometry and real update. Explicit initial gap/speed, not a reconstruction
+    -- of unknown prior frames. Candidate must plan both actual visible cars and preserve safe gap.
+    local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
+    local e=graph.edges[9] assert(e.road.closed and e.a.id==9 and e.b.id==10,"actual measured ring edge changed")
+    local oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect=flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect
+    local a,b
+    for _,q in ipairs(oldCars) do if q.id==256 then a=q elseif q.id==118 then b=q end end
+    assert(a and b,"actual measured logical IDs missing")
+    local oldAuto=G.automatic G.automatic=false
+    G.quality=4 flow.quality=4 G.range=3 flow.reach=1 flow.short=nil flow.enabled=true flow.test=true flow.preview=false flow.footMode=false flow.closed=false flow.protect=0 flow.fillAt=flow.time+10000
+    local oldSend=flow.send flow.send=flow.time+10000 -- isolated traffic test does not relay a fake player pose
+    -- Apply actual local Traffic quality generation before showing the two real bodies.
+    -- Previously the first update could reset the just-shown pool and detach both.
+    flow:update(v,1/30,false,D,index,palette[paint]) flow.test=false
+    flow.cars={a,b} G.people={} flow.things={} flow.sirens={}
+    for _,n in ipairs(graph.nodes) do table.clear(n.inside) end
+    local observer={x=R.origin+1835.4,z=4060,y=0,yaw=math.pi,speed=0,serial=0}
+    for _,q in ipairs(flow.cars) do
+      local left=q==a and 205 or 235
+      drop(q,e,1,e.len-left) q.lanes={8,19} q.lane=8 q.desired=8 q.way=0 q.on=true q.blink=0 q.nextShift=flow.time+10000
+      q.cruise=(q==a and 25.6669 or 39.06)/.62 q.velocity=q==a and 25.6669 or 39.06 q.goal=q.velocity position(q)
+      assert(show(q,true) and q.obj and q.obj.Parent,"actual pooled traffic body unavailable")
+    end
+    flow.short=nil flow.reach=1 flow.planAt=0
+    local function dist(q) return math.sqrt((q.x-observer.x)^2+(q.z-observer.z)^2) end
+    local farA,farB=dist(a),dist(b) local retain=(215+4*109)*(.7+.15*3)*1.12
+    assert(farA>800 and farB>800 and farA<retain and farB<retain,"fixture not in measured far-visible band")
+    local last={} G._routeDiagRadius=1200 G._routePlanDiag=function(q,d) last[q.id]=d end
+    plan(flow,observer)
+    report("FARFOLLOW64 initial","actual IDs",a.id,b.id,"distances",farA,farB,"retention",retain,"gap",a.s-b.s,"goals",a.goal,b.goal,"planned",last[a.id]~=nil,last[b.id]~=nil,"planner radius",flow.planRadius)
+    assert(last[a.id] and last[b.id] and last[b.id].leader==a.id and b.goal<39.06 and flow.planRadius>=farA+129 and flow.planRadius<=retain+166,"far actual visible follower/leader excluded from bounded normal planner")
+    local minGap=1e9 local timeMin=0 local touch=false local bothFrames=0 local total,peak=0,0
+    for i=1,90 do
+      local t=os.clock() flow:update(observer,1/30,false,D,index,paint) local ms=(os.clock()-t)*1000 total+=ms peak=math.max(peak,ms)
+      if i<=2 or i%15==0 then report("FARFOLLOW64 render trace",i,"attached",a.obj~=nil,b.obj~=nil,"distances",dist(a),dist(b),"reach",flow.reach,"q",G.quality) end
+      if a.obj and b.obj and a.e==b.e and a.sign==b.sign then
+        bothFrames+=1 local f=(a.x-b.x)*math.sin(b.yaw)-(a.z-b.z)*math.cos(b.yaw) local r=(a.x-b.x)*math.cos(b.yaw)+(a.z-b.z)*math.sin(b.yaw)
+        if math.abs(f)<minGap then minGap=math.abs(f) timeMin=i/30 end
+        if math.abs(f)<13.2 and math.abs(r)<5.8 then touch=true end
+        if i==1 or i%15==0 then report("FARFOLLOW64 sample",i/30,"distances",dist(a),dist(b),"separation",f,r,"v/goal",a.velocity,a.goal,b.velocity,b.goal,"planned leader",last[a.id]~=nil,"follower",last[b.id]~=nil,"follower front",last[b.id] and last[b.id].leader) end
+      end
+      if i%15==0 then task.wait() end
+    end
+    report("FARFOLLOW64 candidate","both visible frames",bothFrames,"min gap",minGap,"time",timeMin,"touch",touch,"inclusive update mean/peak ms",total/90,peak)
+    assert(bothFrames>20,"actual visible traffic stress not exercised")
+    assert(not touch and minGap>=13.2,"actual outer rendered same-lane follower touched leader")
+    -- Actual high range5 safety neighbourhood can extend beyond old 990-stud fine-position boundary.
+    -- Use real adjacent ring geometry and an invisible logical neighbour ahead of a still attached car.
+    G.range=5 flow.reach=1 flow.short=nil flow.planAt=0
+    local e2=graph.edges[10] assert(e2.road.closed,"actual adjacent ring edge missing")
+    detach(b) settle(a) settle(b)
+    local foundA,foundB=nil,nil
+    for u=20,e2.len-30,5 do
+      drop(a,e2,1,u) a.lanes={8,19} a.lane=8 a.desired=8 position(a)
+      local d=dist(a)
+      if not foundA and d>1010 and d<1048 then foundA=u end
+      if foundA and u>foundA+35 and d>1070 and d<1120 then foundB=u break end
+    end
+    assert(foundA and foundB,"actual adjacent high-range neighbour fixture unavailable")
+    drop(a,e2,1,foundA) drop(b,e2,1,foundB)
+    for _,q in ipairs({a,b}) do q.lanes={8,19} q.lane=8 q.desired=8 q.way=0 q.on=true q.blink=0 q.nextShift=flow.time+10000 q.velocity=22 q.goal=22 position(q) end
+    assert(show(a,true) and a.obj and not b.obj,"actual attached/invisible neighbour setup") flow.short=nil flow.reach=1 table.clear(last)
+    plan(flow,observer) assert(last[a.id] and last[b.id] and flow.planRadius>990 and flow.planRadius<=((215+4*109)*(.7+.15*5)*1.12+166),"actual high-range invisible safety neighbour excluded or unbounded")
+    local x,z=b.x,b.z b.refresh=flow.time+100 flow:update(observer,1/30,false,D,index,paint)
+    local stepped=math.sqrt((b.x-x)^2+(b.z-z)^2) assert(stepped>.1 and not b.obj,"planned outer invisible neighbour still used coarse stale position")
+    report("FARFOLLOW64 high range",dist(a),dist(b),"planner radius",flow.planRadius,"unrendered actual neighbour per-step movement",stepped)
+    -- Normal LOW/MEDIUM defaults remain exactly old radius; a stranded attached model far past
+    -- current full visibility (e.g. immediate range contraction or teleport) cannot enlarge it.
+    for _,q in ipairs({1,2}) do G.quality=q G.range=3 table.clear(last) plan(flow,observer) assert(flow.planRadius==800 and not last[a.id] and not last[b.id],"LOW/MEDIUM default planner changed") end
+    G.quality=4 G.range=3 table.clear(last) plan(flow,observer) assert(flow.planRadius==800 and not last[a.id] and not last[b.id],"stale attached outside full current band expanded planner unbounded")
+    report("FARFOLLOW64 LOW/MEDIUM/default and stale far cap exact 800")
+    G._routePlanDiag=nil G._routeDiagRadius=nil
+    detach(a) detach(b) settle(a) settle(b)
+    flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect=oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect flow.quality=oldQ flow.send=oldSend G.automatic=oldAuto
+    report("FARFOLLOW64 PASS actual far-visible same-lane follow, high-range fine neighbour, exact LOW/MEDIUM default radius, bounded stranded model")
+  end)
+
   guard("trafficprofile64",function()
     -- Measurement only. Subsections are inclusive (t.clear includes t.cross; traffic includes all t.*).
     local names={"frame","traffic","t.plan","t.path","t.clear","t.cross","t.park","t.pos","t.show","t.detach","t.move","t.wheels","carpose","crowd","estate","stream"}
@@ -3359,6 +3549,40 @@ do
       report(string.format("%s step %d: 0-100 %.1f s, 0-200 %s, top %.0f, 200-0 in %.1f s, price %d",id,step,h100 or -1,h200 and string.format("%.1f s",h200) or "-",top,b0,Works.price(Motors[index],"engine",step)))
     end end
   end)
+  guard("legacyrestorecollision64",function()
+    -- A real visible LOW traffic body selected from the ordinary live pool; exercise the
+    -- existing physical D.contact through flow:shove and the normal flow:take/pool reset.
+    G.quality=1 flow.quality=1 G.automatic=false G.muted=true flow.enabled=true frames(6)
+    local s=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") assert(s:FindFirstChild("taxi_lod") and s:FindFirstChild("gourami_lod"),"legacy Ready assets missing")
+    local sites={{-640+13,1300},{810+13,1590},{-1380+22,2000},{170+13,2750},{1840+13,2000},{170+13,1300}}
+    for _,kit in ipairs({"taxi_lod","gourami_lod"}) do
+      local a
+      for _,loc in ipairs(sites) do
+        place({x=R.origin+loc[1],y=0,z=loc[2],yaw=0}) flow.protect=flow.time+10 frames(120)
+        for _,q in ipairs(flow.cars) do if q.obj and q.obj.Parent and q.obj:GetAttribute("Kit")==kit and q.kind~=9 and q.extra==0 and not q.wreck and not q.free and not q.struck then a=q break end end
+        if a then break end
+      end
+      assert(a,"actual visible LOW "..kit.." not exercised")
+      local m=a.obj local pivot=m:GetPivot() local rel={}
+      for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p~=m.PrimaryPart then rel[p]=pivot:Inverse()*p.CFrame end end
+      local sin,cos=math.sin(a.yaw),math.cos(a.yaw)
+      local cv=D.start({x=a.x-sin*14,y=a.y,z=a.z+cos*14,yaw=a.yaw}) cv.speed=math.max(100,a.velocity+95)
+      a.cool=0
+      local closure=flow:shove(cv,a,D)
+      assert(closure>70 and a.struck and a.wreck,"actual contact/shove failed to activate normal damage+road wreck")
+      local changed=0
+      for p,cf in pairs(rel) do if p.Parent and (p.Position-(pivot*cf).Position).Magnitude>.01 then changed+=1 end end
+      assert(changed>0,"actual existing source body did not deform via normal collision")
+      flow:take(a) assert(a.obj==nil,"normal flow:take failed")
+      local at=m:GetPivot() local checked=0
+      for p,cf in pairs(rel) do if p.Parent then
+        local expect=at*cf assert((p.Position-expect.Position).Magnitude<.025 and p.CFrame.LookVector:Dot(expect.LookVector)>.9999,"normal take failed exact rigid rest reset") checked+=1
+      end end
+      local bin=flow.pool[m:GetAttribute("TrafficStyle")] assert(bin and table.find(bin,m),"old traffic object not in ordinary reusable pool")
+      report("LEGACYCOLLISION64",kit,"closure",string.format("%.3f",closure),"real body moved",changed,"pooled exact",checked)
+    end
+    report("LEGACYCOLLISION64 PASS real actual traffic bodies, normal physical contact and pool reset")
+  end)
   guard("crashes",function()
     for i=1,#Motors do if not Motors[i].hidden then
       index=i spawn() place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2}) v.speed=105 v.cool=0 flow.protect=0
@@ -3566,6 +3790,166 @@ do
   local function slide(o,x,y) o.Position=Vector3.new(x,y,0) o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o) end
   local function up(o,silent) o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o) Input.InputEnded:Fire(o) end end
   -- Keep this after the local onFoot helper; a guard declared above it resolves nil.
+  guard("legacyrestore64",function()
+    -- Approved existing assets only. Direct factory parity, fixed nine-body transform workload,
+    -- then actual LOW street/pool workload. Engine CPU/memory, not device GPU/FPS.
+    local F=module("Traffic") assert(F._low64Model and flow._legacy64Damage,"diagnostic actual factory/crumple hook missing")
+    local oldQ,oldA,oldEnabled,oldMuted=G.quality,G.automatic,flow.enabled,G.muted
+    G.quality=2 flow.quality=2 G.automatic=false G.muted=true flow.enabled=false frames(3)
+    -- Leave the actual scheduler's private pool quality at 2 during fixed Q1 factory work.
+    -- Its existing background condition then refuses new pool construction. Do not render
+    -- again until after the direct fixture is destroyed; allow an in-flight Q2 build to discard.
+    G.quality=1 flow.quality=1 task.wait(1.5)
+    local t0=os.clock() repeat task.wait(.25) until G.trafficReady() or os.clock()-t0>40
+    assert(G.trafficReady(),"actual existing traffic assets not ready")
+    local stats=REAL:GetService("Stats")
+    local function mem(label)
+      local ok,total=pcall(function() return stats:GetTotalMemoryUsageMb() end) local parts={}
+      for _,k in ipairs(Enum.DeveloperMemoryTag:GetEnumItems()) do if k.Name=="GraphicsMeshParts" or k.Name=="GraphicsTexture" or k.Name=="GraphicsSolidModels" or k.Name=="Instances" or k.Name=="LuaHeap" or k.Name=="PhysicsParts" then
+        local good,n=pcall(function() return stats:GetMemoryUsageMbForTag(k) end) if good then parts[#parts+1]=k.Name.."="..string.format("%.2f",n) end
+      end end
+      report("LEGACYRESTORE64 memory",label,"total MB",ok and string.format("%.2f",total) or "n/a","Lua KiB",gcinfo(),table.concat(parts," "))
+    end
+    local function count(o)
+      local a={parts=0,mesh=0,bones=0,sa=0,maps=0,wedge=0,instances=0,meshids={},textureids={}}
+      for _,p in ipairs(o:GetDescendants()) do
+        a.instances+=1
+        if p:IsA("BasePart") then a.parts+=1 if p:IsA("WedgePart") then a.wedge+=1 end end
+        if p:IsA("MeshPart") then a.mesh+=1 a.meshids[p.MeshId]=true if p.TextureID~="" then a.maps+=1 a.textureids[p.TextureID]=true end end
+        if p:IsA("Bone") then a.bones+=1 end
+        if p:IsA("SurfaceAppearance") then
+          a.sa+=1 for _,key in ipairs({"ColorMap","NormalMap","RoughnessMap","MetalnessMap"}) do local ok,v=pcall(function()return p[key] end) if ok and v~="" then a.maps+=1 a.textureids[tostring(v)]=true end end
+        end
+      end
+      return a
+    end
+    local function nkeys(t) local n=0 for _ in pairs(t) do n+=1 end return n end
+    local function expectedKit(m) local k=m:GetAttribute("Kit") return k=="taxi_lod" or k=="gourami_lod" end
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")
+    local enabled=shelf:FindFirstChild("taxi_lod")~=nil and shelf:FindFirstChild("gourami_lod")~=nil
+    for _,name in ipairs({"taxi_lod","gourami_lod"}) do if enabled then local a=count(shelf[name]) assert(a.mesh>0 and a.bones==0 and a.maps==0,"actual Ready rigid asset geometry/budget mismatch") end end
+    report("LEGACYRESTORE64 actual Ready",enabled)
+    -- If the optional legacy body is missing, the original procedural fallback remains.
+    local make=G.trafficModel G.trafficModel=function()return nil end
+    local fallback=assert(F._low64Model(G,0,0x346085)) assert(not expectedKit(fallback),"missing legacy asset did not fall back") fallback:Destroy() G.trafficModel=make
+    task.wait() mem("before fixed fixture")
+    local ids={0,2,12,17,15,22,20,10,25} local fixture=Instance.new("Folder") fixture.Name="LOWTrafficAudit" fixture.Parent=workspace
+    local models={} local source,built,partN,boneN,instanceN,meshN,wedgeN,saN,mapN=0,0,0,0,0,0,0,0,0 local meshIDs,textureIDs={},{}
+    local X,Z=R.origin-4300,-1900
+    for i,id in ipairs(ids) do
+      local stamp=os.clock() local m=assert(F._low64Model(G,id,(id==2 or id==15) and 0xFFB520 or 0x346085)) built+=(os.clock()-stamp)*1000
+      if expectedKit(m) then source+=1 end
+      local taxi=(id==2 or id==15) local labels,roof=0,nil
+      for _,p in ipairs(m:GetDescendants()) do if p:IsA("TextLabel") and p.Text=="TAXI" then labels+=1 roof=p.Parent.Parent
+        assert(p.Parent:IsA("SurfaceGui") and p.Parent.Face==Enum.NormalId.Back and roof:IsA("BasePart"),"existing taxi sign direction/type") end end
+      assert(labels==(taxi and 1 or 0),"actual LOW taxi identity sign missing/duplicate")
+      if taxi and expectedKit(m) then
+        local cf=m:GetPivot():Inverse()*roof.CFrame local top=-1e9
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p.Name:match("^P%d%d%d%d") then
+          local c=m:GetPivot():Inverse()*p.CFrame
+          local y=c.Y+(math.abs(c.RightVector.Y)*p.Size.X+math.abs(c.UpVector.Y)*p.Size.Y+math.abs(c.LookVector.Y)*p.Size.Z)*.5
+          top=math.max(top,y)
+        end end
+        assert(roof.Name=="TaxiRoofSign" and (roof.Size-Vector3.new(3.03,.86,1.13)).Magnitude<.005 and (cf.Position-Vector3.new(0,4.45,.52)).Magnitude<.005 and cf.LookVector:Dot(Vector3.new(0,0,-1))>.9999,"legacy taxi sign size/heading mismatch")
+        local bottom=cf.Y-roof.Size.Y*.5
+        assert(top>=bottom-.025 and top<=bottom+.16 and roof.Material==Enum.Material.Neon,"legacy taxi sign floating or buried: body "..top.." bottom "..bottom)
+        report("LEGACYRESTORE64 taxi roof",id,"paint top",string.format("%.4f",top),"sign bottom",string.format("%.4f",bottom),"labels",labels)
+      end
+      m:PivotTo(CFrame.new(X+i*20,5,Z)) m.Parent=fixture
+      local a=count(m) partN+=a.parts boneN+=a.bones instanceN+=a.instances meshN+=a.mesh wedgeN+=a.wedge saN+=a.sa mapN+=a.maps
+      for k in pairs(a.meshids) do meshIDs[k]=true end for k in pairs(a.textureids) do textureIDs[k]=true end
+      report("LEGACYRESTORE64 body",id,m:GetAttribute("Kit") or "procedural","parts",a.parts,"mesh",a.mesh,"bones",a.bones,"instances",a.instances,"wedge",a.wedge,"SA",a.sa,"map slots",a.maps,"unique maps",nkeys(a.textureids))
+      local rel={} local inv=m:GetPivot():Inverse() for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then rel[p]=inv*p.CFrame end end
+      models[i]={m=m,rel=rel}
+    end
+    assert(source==(enabled and #ids or 0),"expected existing source kit coverage missing")
+    report("LEGACYRESTORE64 fixed stock",#models,"source",source,"parts",partN,"meshes",meshN,"bones",boneN,"instances",instanceN,"wedge",wedgeN,"SA",saN,"map slots",mapN,"unique mesh ids",nkeys(meshIDs),"unique maps",nkeys(textureIDs),"build ms total",string.format("%.3f",built))
+    task.wait(.25) mem("fixed nine constructed")
+    local function target(i,k) return CFrame.new(X+(i-5)*20+math.sin(k*.02)*15,5,Z-k*.65)*CFrame.Angles(0,math.sin(k*.017)*.22,0) end
+    local checked=0
+    for k=1,12 do
+      for i,r in ipairs(models) do G.glide(r.m,target(i,k)) end G.glideAll()
+      for i,r in ipairs(models) do local at=target(i,k) for p,cf in pairs(r.rel) do
+        local expect=at*cf local got=p.CFrame
+        assert((got.Position-expect.Position).Magnitude<.02 and got.LookVector:Dot(expect.LookVector)>.9999 and got.RightVector:Dot(expect.RightVector)>.9999,"whole-body relative transform drift") checked+=1
+      end end
+    end
+    local queue,bulk,wheels,peak,totalWheels=0,0,0,0,0 local N=240
+    for k=1,N do
+      local stamp=os.clock() for i,r in ipairs(models) do G.glide(r.m,target(i,k)) end local q=(os.clock()-stamp)*1000
+      stamp=os.clock() G.glideAll() local b=(os.clock()-stamp)*1000
+      stamp=os.clock() totalWheels+=G.rollWheels(X,Z-k*.65,1/30) local w=(os.clock()-stamp)*1000
+      queue+=q bulk+=b wheels+=w peak=math.max(peak,q+b+w)
+      if k%15==0 then task.wait() end
+    end
+    report("LEGACYRESTORE64 exact fixed movement",N,"frames",checked,"transform checks","moved parts",partN*N,"wheel moves",totalWheels,string.format("queue %.5f bulk %.5f wheels %.5f combined %.5f peak %.5f ms/frame",queue/N,bulk/N,wheels/N,(queue+bulk+wheels)/N,peak))
+    -- Existing real Traffic.crumple + detach/mend/pool path for both old procedural and
+    -- restored rigid geometry. Verify actual damaged part offsets and complete pooled reset.
+    local dented,resets=0,0
+    for i,r in ipairs(models) do
+      local m=r.m local at=m:GetPivot()
+      -- Return wheel/articulated parts to their original relative baseline before applying damage.
+      for p,cf in pairs(r.rel) do p.CFrame=at*cf end G.glideForget(m)
+      local a={obj=m,style=ids[i],kind=7,x=at.X,z=at.Z,y=at.Y,yaw=0,velocity=24,struck={power=.85},hits=1}
+      flow._legacy64Damage(a,{x=at.X+1.5,z=at.Z-4},D)
+      local moved=0 for p,cf in pairs(r.rel) do if (p.Position-(at*cf).Position).Magnitude>.01 then moved+=1 end end
+      assert(moved>0,"actual rigid/procedural Traffic.crumple moved no visible parts") dented+=1
+      flow._legacy64Detach(a) assert(a.obj==nil,"actual detach failed")
+      local pivot=m:GetPivot()
+      for p,cf in pairs(r.rel) do assert((p.Position-(pivot*cf).Position).Magnitude<.02 and p.CFrame.LookVector:Dot((pivot*cf).LookVector)>.9999,"actual pooled damage reset differs") end
+      local bin=flow.pool[m:GetAttribute("TrafficStyle") or ids[i]] assert(bin,"actual detached pool bin missing")
+      local atIndex=table.find(bin,m) assert(atIndex,"actual detached model missing from pool") table.remove(bin,atIndex) m:Destroy() resets+=1
+    end
+    report("LEGACYRESTORE64 damage",dented,"actual Traffic.crumple hits",resets,"detach/mend/pool reset")
+    fixture:Destroy() models={} task.wait(.25) mem("fixed fixture destroyed")
+    -- Measure actual pooled street (not the fixed fixture) at one avenue and same drive/foot inputs.
+    G.quality=2 flow.quality=2 frames(4) G.quality=1 flow.quality=1 flow.enabled=true frames(4)
+    index=1 spawn() G.placeExit() place({x=R.origin-640+4.6,y=0,z=1300,yaw=0}) frames(40)
+    local function stock()
+      local n=0 for _,a in ipairs(flow.cars) do if a.obj then n+=1 end end for _,b in pairs(flow.pool) do n+=#b end return n
+    end
+    t0=os.clock() repeat frames(6) task.wait(.2) until stock()>=16 or os.clock()-t0>15
+    assert(stock()>=16,"actual LOW pool did not warm") mem("warm LOW real pool")
+    local function live(mode)
+      local cost,traffic,pParts,pBones,peakVisible,maxVisible=0,0,0,0,0,0 local calls=0 local cache=setmetatable({},{__mode="k"}) local real=flow.update
+      flow.update=function(...) local t=os.clock() local a,b=real(...) traffic+=(os.clock()-t)*1000 return a,b end
+      local sourceSeen,otherSeen=0,0
+      for k=1,240 do
+        if mode=="foot" then local ch=player.Character ch:PivotTo(CFrame.new(R.origin-640+22,3.8,1300+k*.7)) end
+        local t=os.clock() render(1/30) local ms=(os.clock()-t)*1000 cost+=ms peakVisible=math.max(peakVisible,ms)
+        if k%10==0 then
+          local n=0 for _,a in ipairs(flow.cars) do if a.obj and a.obj.Parent then
+            n+=1 assert(a.driver==F.driver(a.id,a.style),"logical driver changed by body")
+            local c=cache[a.obj] if not c then c=count(a.obj) cache[a.obj]=c end
+            pParts+=c.parts pBones+=c.bones if expectedKit(a.obj) then sourceSeen+=1 else otherSeen+=1 end
+            if a.obj:GetAttribute("Kit")=="taxi_lod" then local sign=a.obj:FindFirstChild("TaxiRoofSign") assert(sign and sign:FindFirstChildOfClass("SurfaceGui") and sign:FindFirstChildOfClass("SurfaceGui"):FindFirstChildOfClass("TextLabel").Text=="TAXI","ordinary visible pooled legacy cab lost sign") end
+          end end maxVisible=math.max(maxVisible,n) calls+=n task.wait(.03)
+        end
+      end
+      flow.update=real
+      assert(calls>0 and maxVisible>0,"actual LOW street did not exercise traffic")
+      if enabled then assert(sourceSeen>0,"Ready pool unexpectedly used legacy source fallback") end
+      report("LEGACYRESTORE64 real",mode,"frames",240,"sampled car bodies",calls,"source",sourceSeen,"other",otherSeen,"max visible",maxVisible,string.format("parts/car %.2f bones/car %.2f render %.5f traffic %.5f peak %.5f ms/frame",pParts/calls,pBones/calls,cost/240,traffic/240,peakVisible))
+    end
+    v.speed=50 down[Enum.KeyCode.W]=true live("drive") down[Enum.KeyCode.W]=nil
+    local ch=onFoot(Vector3.new(R.origin-640+22,3.8,1300)) ch.HumanoidRootPart.Anchored=true frames(20) live("foot") ch.HumanoidRootPart.Anchored=false player:SetAttribute("OnFoot",false) frames(4)
+    mem("after real road drive+foot")
+    -- Read-only API diagnostic: imported _t3 mesh vertex/face counts, if actual engine
+    -- permissions allow. Query at most 18 unique IDs after all CPU/memory samples; no claim
+    -- of total vertices when only a sample or no editable access is available.
+    local verts,faces,okN,why=0,0,0,nil local assets=REAL:GetService("AssetService") local st=os.clock()
+    for id in pairs(meshIDs) do
+      if okN>=18 or os.clock()-st>20 then break end
+      local ok,em=pcall(function() return assets:CreateEditableMeshAsync(Content.fromUri(id)) end)
+      if not ok or not em then why=ok and "no editable mesh returned" or tostring(em):sub(1,140) break end
+      local good,vn,fn=pcall(function()return #em:GetVertices(),#em:GetFaces()end) em:Destroy()
+      if not good then why=tostring(vn):sub(1,140) break end
+      verts+=vn faces+=fn okN+=1
+    end
+    report("LEGACYRESTORE64 vertices","measured unique mesh IDs",okN,"of",nkeys(meshIDs),"vertices sample",verts,"triangles sample",faces,"unavailable",why or "none; sample cap18")
+    G.quality=oldQ flow.quality=oldQ G.automatic=oldA flow.enabled=oldEnabled G.muted=oldMuted
+    report("LEGACYRESTORE64 PASS","existing rigid assets only, exact relative transforms, actual crumple/detach/pool reset, missing fallback, actual LOW road; two shapes, no GPU proof")
+  end)
   guard("leakui64",function()
     local B=module("Boutique") local pr=H.profile[me] local E=H.auction
     assert(me.UserId==1234567 and pr and E,"stand-in/wallet/auction unavailable")
@@ -4806,6 +5190,181 @@ do
     G.quality=oldQuality flow.quality=oldQuality
     report("DRIVERS PASS (LOW; actual passenger plus isolated road fixture)")
   end)
+  guard("trafficepoch64",function()
+    -- Pause a fully constructed REAL ambient body in the ordinary background worker
+    -- exactly before it decides whether to add it to the pool. Actual quality resets,
+    -- normal make/show and old model discard all run unchanged in the native engine.
+    assert(flow._epochState and flow._epochShow,"test-only traffic epoch hooks missing")
+    local oldQ,oldEnabled,oldAuto,oldMuted=G.quality,flow.enabled,G.automatic,G.muted
+    G.automatic=false G.muted=true flow.enabled=false
+    local function stock(needle)
+      local seen={} local active,pool,found=0,0,false
+      for _,a in ipairs(flow.cars) do if a.kind~=9 and a.obj then assert(not seen[a.obj],"duplicate ordinary active model") seen[a.obj]=true active+=1 if a.obj==needle then found=true end end end
+      for _,bin in pairs(flow.pool) do for _,m in ipairs(bin) do assert(not seen[m],"ordinary model appears twice in active+pool") seen[m]=true pool+=1 if m==needle then found=true end end end
+      local parking,ids=flow._epochParking(true)
+      for m in pairs(ids) do assert(not seen[m],"actual parked body duplicated in active/pool") seen[m]=true if m==needle then found=true end end
+      return active+pool+parking,active,pool,found
+    end
+    local function switch(q)
+      G.quality=q flow.quality=q flow:update(v,1/30,false,D,index,paint)
+      local n=flow._epochState() local total=stock()
+      assert(n==0 and total==0,"actual quality reset failed to clear old counted bodies")
+    end
+    local case=0
+    for _,rapid in ipairs({false,true}) do
+      local held,release,done=nil,false,nil
+      flow._epochDone=function(obj,q)
+        if obj==held then local n,cap,quality=flow._epochState() local total,active,pool,found=stock(held)
+          done={n=n,cap=cap,q=quality,total=total,active=active,pool=pool,found=found,destroyed=#held:GetDescendants()==0}
+        end
+      end
+      flow._epochPause=function(obj,q)
+        if q==4 and not held then held=obj repeat task.wait() until release end
+      end
+      if G.quality==4 then switch(2) end
+      switch(4)
+      local t=os.clock() repeat task.wait(.05) until held or os.clock()-t>20
+      assert(held and #held:GetDescendants()>10 and not held.Parent,"actual q4 background model was not paused before pooling")
+      local nOld,_,qOld,fixed=flow._epochState() assert(qOld==4 and nOld>=1,"old actual generation state")
+      switch(1) if rapid then switch(4) end
+      -- Actual regular logical car, real urgent make/show, no synthetic body.
+      local a for _,b in ipairs(flow.cars) do if b.kind==7 and not b.obj and not b.wreck and not b.free and b.extra==0 then a=b break end end
+      assert(a and flow._epochShow(a,true) and a.obj,"new generation could not build actual regular body")
+      local fresh=a.obj local nNew,cap,qNew=flow._epochState() local stockNew,activeNew,poolNew=stock()
+      assert(nNew==1 and stockNew==1 and activeNew==1 and poolNew==0,"new generation accounting fixture not isolated")
+      release=true
+      -- Wait until the old real model is explicitly destroyed or appended to new pool.
+      t=os.clock() repeat task.wait() until done or os.clock()-t>4
+      assert(done,"actual stale worker completion did not resolve")
+      assert(fresh.Parent and a.obj==fresh,"old completion destroyed/replaced a fresh ordinary model")
+      local nAfter,capAfter,qAfter=done.n,done.cap,done.q local stockAfter,activeAfter,poolAfter,stalePool=done.total,done.active,done.pool,done.found
+      if fixed then
+        assert(not stalePool and held.Parent==nil and #held:GetDescendants()==0,"stale old generation model survived in new pool")
+        assert(nAfter==stockAfter and nAfter<=capAfter and stockAfter<=capAfter,"new generation counter/real pool mismatch after stale completion")
+      elseif rapid then
+        assert(stalePool and stockAfter>nAfter,"baseline same-quality ABA stale append did not reproduce")
+      else
+        assert(not stalePool and #held:GetDescendants()==0 and stockAfter>nAfter,"baseline wrong-generation decrement did not reproduce")
+      end
+      case+=1 report("TRAFFICEPOCH64",rapid and "Q4→Q1→Q4" or "Q4→Q1","fixed",fixed,"old count",nOld,"new",nNew,stockNew,"after generated",nAfter,"stock",stockAfter,"active",activeAfter,"pool",poolAfter,"stale model pooled",stalePool,"destroyed",#held:GetDescendants()==0,"q/cap",qAfter,capAfter)
+      flow._epochPause=nil flow._epochDone=nil
+    end
+    flow._epochPause=nil flow._epochDone=nil G.quality=oldQ flow.quality=oldQ flow.enabled=oldEnabled G.automatic=oldAuto G.muted=oldMuted frames(4)
+    report("TRAFFICEPOCH64 PASS",case,"actual in-flight generation races, new ordinary body preserved, counter and exact model identity")
+  end)
+  guard("visibleretire64",function()
+    -- Use a genuinely presented ordinary body from the existing street/pool. A controlled
+    -- simulated camera/player position and a short reach contraction reproduce the real bug,
+    -- without altering actual route/geometry/sky, or creating a synthetic car.
+    assert(flow._visibleRetireBudget,"test-only real traffic budget hook missing")
+    local oldQ,oldRange,oldAuto,oldMute=G.quality,G.range,G.automatic,G.muted
+    G.quality=1 flow.quality=1 G.range=3 G.automatic=false G.muted=true flow.enabled=true frames(6)
+    local sites={{-640+13,1300},{810+13,1590},{-1380+22,2000},{170+13,2750},{1840+13,2000},{170+13,1300},{-600,20}}
+    local subject,eye,target
+    local char=player.Character
+    local ray=RaycastParams.new() ray.FilterType=Enum.RaycastFilterType.Exclude ray.FilterDescendantsInstances={vehicles,char}
+    for _,loc in ipairs(sites) do
+      place({x=R.origin+loc[1],y=0,z=loc[2],yaw=0}) frames(150)
+      for _,a in ipairs(flow.cars) do
+        if a.obj and a.obj.Parent and a.kind==7 and a.e and not a.road.closed and not a.curve and not a.free and not a.pass and not a.wreck and not a.struck and a.extra==0 then
+          local left=a.sign>0 and a.e.s0+a.e.len-a.s or a.s-a.e.s0
+          if left>a.from.reach+12 then
+            local d=Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))
+            local p=Vector3.new(a.x,4.5,a.z) local from=p-d*300+Vector3.new(0,1.5,0)
+            if not workspace:Raycast(from,p-from,ray) then subject,eye,target=a,from,p break end
+          end
+        end
+      end
+      if subject then break end
+    end
+    assert(subject,"no real ordinary visible body with clear 300-stud street sight")
+    local a=subject local m=assert(a.obj) local cam0=camera.CFrame local pivot=m:GetPivot()
+    local saved={} for _,k in ipairs({"cars","things","sirens","loose","px","pz","fill","arrivalUntil","protect","planAt","fillAt","send","reach","short","footMode"}) do saved[k]=flow[k] end
+    local people=G.people
+    flow.cars={a} flow.things={} flow.sirens={} flow.loose={} G.people={}
+    local probe=D.start({x=eye.X,y=0,z=eye.Z,yaw=a.yaw})
+    flow.px,flow.pz=probe.x,probe.z flow.fill=0 flow.arrivalUntil=0 flow.protect=0 flow.planAt=1e9 flow.fillAt=1e9 flow.send=1e9 flow.footMode=false
+    a.velocity=0 a.goal=0 a.cool=0 a.idle=0 a.lookAt=nil a.looked=nil a.hidden=nil a.desired=a.lane
+    camera.CFrame=CFrame.lookAt(eye,target) flow.reach=.62 flow.short=nil
+    local function stock()
+      local seen={} local active,pool=0,0
+      for _,b in ipairs(saved.cars) do if b.kind~=9 and b.obj then assert(not seen[b.obj],"duplicate actual active body") seen[b.obj]=true active+=1 end end
+      for _,bin in pairs(flow.pool) do for _,m_ in ipairs(bin) do assert(not seen[m_],"actual active/pooled body duplicated") seen[m_]=true pool+=1 end end
+      local parking=0
+      if flow._epochParking then local n,ids=flow._epochParking(true) parking=n
+        for m_ in pairs(ids) do assert(not seen[m_],"actual parked body duplicated in active/pool") seen[m_]=true end
+      end
+      return active+pool+parking,active,pool,parking
+    end
+    local before,limit,fixed=flow._visibleRetireBudget()
+    local stockBefore=stock() if fixed then assert(before<=limit and stockBefore<=limit,"initial ordinary pool exceeds hard budget") end
+    if flow._epochState then local _,_,_,epochFixed=flow._epochState() if epochFixed then assert(before>=stockBefore and before-stockBefore<=1,"visible fixture generation undercount after epoch fix") end end
+    local dd=math.sqrt((a.x-probe.x)^2+(a.z-probe.z)^2)
+    assert(dd>290 and dd<310 and dd>(215+G.quality*109)*(.7+.15*G.range)*.621*1.12,"fixture outside contracted range")
+    -- Reproduce the exact route trace's stale negative sight cache using the actual
+    -- existing classifier in the prior camera orientation (not setting a fake bool).
+    local look=assert(flow._visibleRetireLook) camera.CFrame=CFrame.lookAt(eye,eye-(target-eye))
+    a.lookAt=nil assert(look(a,dd*dd)==false and a.looked==false and a.lookAt>flow.time,"actual old negative sight cache not created")
+    local expiry=a.lookAt
+    camera.CFrame=CFrame.lookAt(eye,target) assert(a.lookAt==expiry and flow.time<expiry,"old negative expired before current visible body test")
+    flow:update(probe,1/30,false,D,index,paint)
+    local retained=a.obj==m
+    local after,cap=flow._visibleRetireBudget() assert(before==after and cap==limit,"visibility contraction generated a new body")
+    if fixed then
+      assert(retained and m.Parent==vehicles and (m:GetPivot().Position-pivot.Position).Magnitude<.05,"visible same actual traffic body disappeared/moved during reach contraction")
+      assert(a.looked==true,"stale negative was not refreshed against actual current camera")
+      -- The actual shared classifier must return unknown at exhausted budget, not false.
+      -- This diagnostic does not change the normal update; the retention branch uses ==false only.
+      local oldLooks=flow.looks flow.looks=8 a.lookAt=nil
+      assert(look(a,dd*dd)==nil and flow.looks==8,"actual sight budget became false or exceeded 8")
+      flow.looks=oldLooks
+      -- An actual turn away, not a synthetic `looking=false`. Allow the original sight-cache
+      -- interval to expire: no new occlusion rays, same normal range cleanup afterwards.
+      camera.CFrame=CFrame.lookAt(eye,eye-(target-eye))
+      for _=1,10 do if a.obj then flow:update(probe,1/30,false,D,index,paint) end end
+      assert(a.obj==nil,"out-of-view contracted-range body not recycled")
+    else
+      assert(not retained and a.obj==nil,"old visible despawn bug not reproduced")
+    end
+    local bin=flow.pool[m:GetAttribute("TrafficStyle")] assert(bin and table.find(bin,m),"old body not returned to existing pool")
+    local final=flow._visibleRetireBudget() assert(final==before and stock()==stockBefore,"normal out-of-view retirement generated/lost bodies")
+    -- Exercise the same existing pool through actual reacquisition; arrival grace and garage
+    -- still force the old immediate retirement rather than retaining stale off-scene bodies.
+    local function reacquire()
+      flow.reach=1 flow.arrivalUntil=0 flow.fill=0 flow.short=nil a.lookAt=nil a.looked=nil
+      camera.CFrame=CFrame.lookAt(eye,eye-(target-eye))
+      flow:update(probe,1/30,false,D,index,paint)
+      assert(a.obj and stock()==stockBefore,"actual existing pool body failed normal reacquisition")
+      return a.obj
+    end
+    local arrivalBody=reacquire() camera.CFrame=CFrame.lookAt(eye,target) flow.reach=.62 flow.arrivalUntil=flow.time+1
+    flow:update(probe,1/30,false,D,index,paint)
+    assert(not a.obj and table.find(flow.pool[arrivalBody:GetAttribute("TrafficStyle")],arrivalBody),"explicit arrival cleanup changed")
+    local garageBody=reacquire() camera.CFrame=CFrame.lookAt(eye,target) flow.reach=.62
+    flow:update(probe,1/30,true,D,index,paint)
+    assert(not a.obj and table.find(flow.pool[garageBody:GetAttribute("TrafficStyle")],garageBody),"explicit garage cleanup changed")
+    local farBody=reacquire() local far=eye+(eye-target).Unit*230 local distant=D.start({x=far.X,y=0,z=far.Z,yaw=a.yaw})
+    flow.px,flow.pz=distant.x,distant.z flow.arrivalUntil=0 flow.fill=0 flow.reach=.62
+    camera.CFrame=CFrame.lookAt(far,target) flow:update(distant,1/30,false,D,index,paint)
+    assert(not a.obj and table.find(flow.pool[farBody:GetAttribute("TrafficStyle")],farBody),"truly distant cleanup changed")
+    local stockFinal,active,pool,parking=stock() assert(stockFinal==stockBefore and flow._visibleRetireBudget()==before,"forced cleanup expanded/lost actual pool")
+    report("VISIBLERETIRE64 forced cleanup PASS","arrival/garage/distant",3,"actual stock",stockFinal,"active",active,"pool",pool)
+    report("VISIBLERETIRE64 PASS","fixed",fixed,"real id",a.id,"kit",m:GetAttribute("Kit") or "procedural","distance",string.format("%.3f",dd),"contracted reach",.62,"visible retained",retained,"turned-away pooled",a.obj==nil,"generated",before,after,final,"limit",limit,"max sight rays",flow.looks)
+    for k,value in pairs(saved) do flow[k]=value end G.people=people camera.CFrame=cam0
+    G.quality=oldQ flow.quality=oldQ G.range=oldRange G.automatic=oldAuto G.muted=oldMute
+  end)
+  guard("visibleretireroute64",function()
+    G.quality=1 flow.quality=1 G.range=3 G.automatic=false G.muted=true flow.enabled=true frames(5)
+    report("actual LOW route with the normal strict acceptance",G.quality,G.range)
+  end)
+  guard("legacyrestoreroute64",function()
+    G.quality=1 flow.quality=1 G.range=3 G.automatic=false G.muted=true flow.enabled=true frames(5)
+    local s=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") assert(s:FindFirstChild("taxi_lod") and s:FindFirstChild("gourami_lod"),"existing rigid assets missing from Ready")
+  end)
+  guard("highroute64",function()
+    G.quality=4 flow.quality=4 G.range=3 G.automatic=false G.muted=true flow.enabled=true frames(5)
+    report("actual ULTRA route with the normal strict acceptance",G.quality,G.range)
+  end)
   guard("route",function()
     -- every street car is watched for a while from several places: does it drive on without a jump, does it turn, does one appear or vanish in the picture
     local spots={{"6 Ave / Rockefeller",-640+4.6,1300,0},{"Broadway / Times Sq",-1380+8,2010,0},{"5 Ave / 42 St ring",170+4.6,3250,math.pi},{"Central Park S",-600,20,math.pi/2},{"3 Ave corner south",1840-4.6,4060,math.pi},{"FDR",2740,2200,math.pi}}
@@ -4813,6 +5372,7 @@ do
     local realUpdate=flow.update local trafficMs,trafficFrames=0,0
     flow.update=function(self,...) local before=os.clock() local a,b=realUpdate(self,...) trafficMs+=os.clock()-before trafficFrames+=1 return a,b end
     local defects,worstWait=0,0
+    local maxGenerated,maxStock,maxVisible,limitAt,maxRays,maxPark=0,0,0,0,0,0
     local reserved,boarded,completed=0,0,0
     local reserve,board,cancel=G.taxiReserve,G.taxiBoard,G.taxiCancel
     if reserve then G.taxiReserve=function(...) local t=reserve(...) if t then reserved+=1 end return t end end
@@ -4823,6 +5383,14 @@ do
       local last,evil={},{} local pops,lost,jumps,spins,shown,near,overlap,worstStill=0,0,0,0,0,0,0,0 local on={} local text={} local still={} local side={} local n=0 local cost,top=0,0
       for i=1,30*55 do
         local c0=os.clock() frames(1,1/30) local c1=os.clock()-c0 G.skew=(G.skew or 0)+1/30-math.max(0,os.clock()-(clk_ or os.clock())) clk_=os.clock() cost+=c1 top=math.max(top,c1) if i%30==0 then task.wait() end
+        if flow._visibleRetireBudget then
+          local n,cap,fixed=flow._visibleRetireBudget() maxGenerated=math.max(maxGenerated,n) limitAt=cap maxRays=math.max(maxRays,flow.looks or 0)
+          local active,pool=0,0 for _,b in ipairs(flow.cars) do if b.obj and b.kind~=9 then active+=1 end end for _,bin in pairs(flow.pool) do pool+=#bin end
+          local parking=flow._epochParking and flow._epochParking() or 0 local stock=active+pool+parking
+          maxStock=math.max(maxStock,stock) maxVisible=math.max(maxVisible,active) maxPark=math.max(maxPark,parking)
+          if fixed then assert(n<=cap and stock<=cap and (flow.looks or 0)<=8,string.format("ordinary traffic budget exceeded generated=%d active=%d pool=%d parked=%d rays=%d cap=%d",n,active,pool,parking,flow.looks or 0,cap)) end
+          if flow._epochState then local _,_,_,epochFixed=flow._epochState() if epochFixed then assert(n>=stock and n-stock<=1,string.format("ordinary generation count n=%d stock=%d",n,stock)) end end
+        end
         local cam=camera.CFrame shown=0
         for _,a in ipairs(flow.cars) do
           local L=last[a]
@@ -4857,6 +5425,7 @@ do
     end
     for i=1,#tracks,12 do print("[PLAY] TRK "..table.concat(tracks," ",i,math.min(#tracks,i+11))) end
     flow.update=realUpdate G.taxiReserve=reserve G.taxiBoard=board G.taxiCancel=cancel
+    report("VISIBLERETIRE64 route max generated",maxGenerated,"active+pool+parked",maxStock,"visible",maxVisible,"parked",maxPark,"sight rays",maxRays,"budget",limitAt)
     report("natural taxi pickups: attempts",reserved,"stopped",boarded,"completed",completed)
     report("turned at junctions",turned,"other curves",passed,"came or went in the picture",all)
     report(string.format("route traffic update %.3f ms/frame; %d frames; defects %d; longest wait %.1f s",trafficMs/math.max(1,trafficFrames)*1000,trafficFrames,defects,worstWait))
@@ -5850,6 +6419,100 @@ do
     report("AUCTION64","2 bidder state machine, 10 wallet fault modes, queued-save unknown-race, direct sale rejection, 4 layouts, stale/late/invalid bids, no escrow, cancelled insufficient/left, durable one winner+reload and real edition tuning PASS")
   end)
 
+  guard("sourcelamps64",function()
+    -- Exact mounted source meshes, day/night/brake on both player and street rigs; lens never emits.
+    local q0,variant0,soft0,index0,mode0=G.quality,G.carVariants,G.softBody,index,cameraMode
+    local expected={r63_sirocco={QBRV01_8e0e14={"housing",0x383838,0,true},QBRR01_b8101a={"emitter",0xf90404,0,true}},
+      r63_velaro={QBFJ01_e6ebf2={"lens",0x808080,127/255},SJ01_e6ebf2={"lens",0x707070,89/255},QBRV01_8e0e14={"lens",0xba0000,64/255},QBFL01_f2f5ff={"emitter",0xa9a9a9,0},QBRR01_b8101a={"emitter",0xaa1018,0}}}
+    for _,id in ipairs({"r63_sirocco","r63_velaro"}) do
+      local m,i for j,car in ipairs(Motors) do if car.id==id then m,i=car,j break end end
+      assert(m,"source car missing") local t0=os.clock()
+      repeat task.wait(.25) until Motors.sourceReady(m) or os.clock()-t0>=60
+      assert(Motors.sourceReady(m),id.." source asset not ready")
+      local kit=assert(G.kit3(m.asset.."_v3")) local expect=expected[id]
+      local parts={} for _,e in ipairs(kit.body) do parts[e.part.Name]=e end
+      local split=parts.QBFL01_c4c2c2~=nil
+      if id=="r63_sirocco" then
+        if split then
+          expect.QBFL01_c4c2c2={"emitter",0xc4c2c2,0,true}
+          expect.QBFL02_636d6e={"housing",0x636d6e,0,true}
+          expect.QBFJ01_727a80={"lens",0x727a80,211/255}
+          expect.QBRV02_72787e={"lens",0x72787e,206/255}
+          assert(parts.QBFK02_ffffff and parts.QBRK02_ffffff and not parts.QBFL01_f2f5ff,"actual source front split incomplete")
+        else assert(parts.QBFL01_f2f5ff,"previous merged source lamps unexpectedly absent") end
+      end
+      for n,x in pairs(expect) do local e=assert(parts[n],id.." real source optical geometry missing "..n) assert(e.part.MeshId~="" and e.sourceLamp and e.sourceLamp.kind==x[1],"real optical source metadata missing") end
+      local function snapshotGlass(list)
+        local out={} for _,k in ipairs(list) do local p=typeof(k)=="Instance" and k or k.part
+          out[p]={p.Color,p.Transparency,p.Material,p.Reflectance}
+        end return out
+      end
+      local function checkGlass(gl)
+        for p,a in pairs(gl) do assert(p.Color==a[1] and p.Transparency==a[2] and p.Material==a[3] and p.Reflectance==a[4],"lamp change altered unrelated cabin glazing") end
+      end
+      local function snapOther(root)
+        local result={}
+        for _,p in ipairs(root:GetDescendants()) do if p:IsA("MeshPart") and (p.Name:find("_caliper",1,true) or p.Name:match("^[OSHI].*_[%x]+")) and not p:GetAttribute("NYDOpticalRole") then
+          local a=p:FindFirstChildOfClass("SurfaceAppearance")
+          result[p]={col=p.Color,alpha=p.Transparency,tid=p.TextureID,sa=a,tint=a and a.Color}
+        end end return result
+      end
+      local function assertOther(s)
+        for p,a in pairs(s) do assert(p.Parent and p.Color==a.col and p.Transparency==a.alpha and p.TextureID==a.tid and p:FindFirstChildOfClass("SurfaceAppearance")==a.sa and (not a.sa or a.sa.Color==a.tint),"lamp changed unrelated source cabin/brake/atlas") end
+      end
+      local function check(root,on,brake,ids)
+        for n,x in pairs(expect) do
+          local p=assert(root:FindFirstChild(n,true),id.." source mesh missing "..n)
+          assert(p:IsA("MeshPart") and p.MeshId==ids[n] and p:GetAttribute("NYDOpticalRole")==x[1],"source optics substituted")
+          local lit=x[1]=="emitter" and (on or n:sub(1,4)=="QBRR" and brake)
+          local day=Color3.fromRGB(math.floor(x[2]/65536)%256,math.floor(x[2]/256)%256,x[2]%256)
+          if lit then
+            local want=n:sub(1,4)=="QBFL" and Color3.fromRGB(255,250,238) or brake and Color3.fromRGB(255,34,38) or Color3.fromRGB(176,12,18)
+            assert(p.Material==Enum.Material.Neon and p.Transparency==0 and p.Color==want,"actual optical emitter not correctly lit")
+          else
+            assert(p.Material==(x[1]=="lens" and Enum.Material.Glass or x[4] and Enum.Material.Metal or Enum.Material.SmoothPlastic),"non-emitting source lens/housing was wrongly lit")
+            assert(p.Color==day and math.abs(p.Transparency-x[3])<.001,"original source optical colour/opacity lost")
+          end
+        end
+      end
+      local function ids(root) local out={} for n in pairs(expect) do out[n]=assert(root:FindFirstChild(n,true)).MeshId end return out end
+      for _,quality in ipairs({1,4}) do
+        G.quality=quality G.carVariants=quality==4 G.softBody=quality==4 index=i cameraMode=1 assert(spawn()~=false)
+        local g=snapshotGlass(rig.skin.glass) local a=snapOther(rig.body) local meshes=ids(rig.body)
+        assert(rig.kit==kit and rig.skin.v3,"wrong source vehicle rig")
+        assert(#rig.lamps>=2,"existing player road headlights missing")
+        for _,v2 in ipairs({{false,false},{true,false},{false,true},{true,true},{false,false}}) do rig.skin:lights(v2[1],v2[2]) check(rig.body,v2[1],v2[2],meshes) checkGlass(g) assertOther(a) end
+        rig.skin:camera(true) rig.skin:camera(false) checkGlass(g)
+        local obj=assert(G.trafficModel3(m.asset.."_v3",0x8e3030,false,{glass=2,chrome=2,cal=2})) obj.Parent=workspace
+        local rec=assert(G.trafficSkins[obj]) local gg=snapshotGlass(rec.glass) local aa=snapOther(obj) local ii=ids(obj)
+        for _,v2 in ipairs({{false,false},{true,false},{false,true},{true,true},{false,false}}) do
+          G.trafficLamps(obj,v2[1],v2[2]) check(obj,v2[1],v2[2],ii) checkGlass(gg) assertOther(aa)
+          if quality==4 and v2[1] then assert(rec.beam and rec.beam.Enabled and rec.glow,"existing high-tier real road beam/glow missing")
+          elseif rec.beam then assert(not rec.beam.Enabled,"existing road beam not toggled off") end
+        end
+        if quality==4 and split then
+          assert(G.trafficCrush(obj,{.9,.9,0,0,0,0},{power=160,x=.2,f=1,force=1}),"actual source split impact rejected")
+          local moved=0 for _,b in ipairs(rec.bones) do if b.bone.Transform.Position.Magnitude>.01 then moved+=1 end end
+          assert(moved>0,"actual source split no deformation") G.trafficReset(obj)
+          for _,b in ipairs(rec.bones) do assert(b.bone.Transform.Position.Magnitude<1e-5,"source split rest not restored") end
+          G.trafficLamps(obj,false,false) check(obj,false,false,ii)
+        end
+        obj:Destroy()
+      end
+      report("SOURCELAMPS64",id,"Q1/Q4 player/street, day/night/brake pure authored optical groups, unchanged cabin/brake/atlas",(id=="r63_sirocco" and (split and "actual front split" or "front candidate not yet imported") or "real separate source covers"))
+    end
+    G.quality=q0 G.carVariants=variant0 G.softBody=soft0 index=index0 cameraMode=mode0 spawn()
+  end)
+  guard("sourcefront64",function()
+    local s=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")
+    local asset=assert(s:WaitForChild("r63_sirocco_v3",60)) local n=0
+    for _,p in ipairs(asset:GetDescendants()) do if p:IsA("MeshPart") then n+=1 end end
+    assert(n==55,"expected exact revised Sirocco source 55 meshes incl REF, actual "..n)
+    local kit=assert(G.kit3("r63_sirocco_v3")) local e={}
+    for _,x in ipairs(kit.body) do e[x.part.Name]=x end
+    assert(e.QBFL01_c4c2c2 and e.QBFL02_636d6e and e.QBFJ01_727a80 and e.QBFK02_ffffff and e.QBRV02_72787e and e.QBRK02_ffffff and not e.QBFL01_f2f5ff,"new exact original optic/cover/trim groups not present")
+    report("SOURCEFRONT64",n,"real revised Sirocco imported front optics, front/rear covers and original trim; run sourcelamps64 for native behavior")
+  end)
   guard("sourceglazing64",function()
     -- Exact uploaded source kits, not test cubes: test both qualities and the street reset path.
     local q0,variant0,soft0,index0,mode0=G.quality,G.carVariants,G.softBody,index,cameraMode
@@ -5900,6 +6563,97 @@ do
     G.quality=q0 G.carVariants=variant0 G.softBody=soft0 index=index0 cameraMode=mode0 spawn()
   end)
 
+  guard("vxrtones64",function()
+    VIEW=Vector2.new(844,390) wait_(2)
+    local id="r64_vxr" local idx=59 local m=assert(Motors[idx]) local W,Works=assert(G.works),module("Works")
+    local t0=os.clock() repeat task.wait(.25) until Motors.sourceReady(m) or os.clock()-t0>=60
+    assert(m.id==id and Motors.sourceReady(m),"actual VXR kit not ready")
+    local allowed={upholstery={1,3,4,5},cabintrim={1,3,4},rims={1,2,4}}
+    local barred={upholstery={2},cabintrim={2},rims={3,5,6}}
+    local legacy=Motors[1]
+    for slot,ids in pairs(allowed) do
+      local opts=Works.options(m,slot)
+      assert(Works.options(legacy,slot)==Works.slot[slot].opts and #Works.optionIds(legacy,slot)==#Works.slot[slot].opts,"legacy shop options altered")
+      assert(#Works.optionIds(m,slot)==#ids,"incorrect compact VXR list")
+      for j,i in ipairs(ids) do assert(Works.optionIds(m,slot)[j]==i and opts[i][2]==Works.slot[slot].opts[i][2],"VXR source option ID/price changed") end
+      for _,i in ipairs(barred[slot]) do assert(opts[i]==nil and Works.price(m,slot,i)==nil,"ineffective paid source tone falsely offered") end
+    end
+    assert(Works.options(m,"rims")[4][1]=="БРОНЗОВЫЙ ТОН" and Works.options(m,"upholstery")[4][1]=="ВИННЫЙ ТОН" and Works.options(m,"cabintrim")[3][1]=="МЕДНЫЙ ТОН","source tone labels misleading")
+    local pr=assert(H.profile[me]) pr.cash=1500000 pr.owned[id]=nil pr.daily=module("Career").day() if pr.life.mods then pr.life.mods[id]=nil end
+    assert(INVOKE("Shop","buy",id)==true and pr.owned[id],"actual owned VXR fixture") player:SetAttribute("Wanted",0)
+    if player:GetAttribute("InParking")~="studio" then
+      assert(not player:GetAttribute("OnFoot") and not player:GetAttribute("NoCar"),"actual driving fixture missing before home")
+      G.estateNet:FireServer("home") local t=os.clock() repeat wait_(.2) until player:GetAttribute("InParking")=="studio" and street.on or os.clock()-t>8
+    end
+    assert(player:GetAttribute("InParking")=="studio" and street.on and player:GetAttribute("OnFoot"),"actual home garage unavailable")
+    wait_(.65)
+    G.estateNet:FireServer("tune",id) local tune0=os.clock()
+    repeat wait_(.2) until player:GetAttribute("Studio")=="studio" and player:GetAttribute("WorkshopCar")==id and garage and not street.on or os.clock()-tune0>8
+    assert(player:GetAttribute("Studio")=="studio" and player:GetAttribute("WorkshopCar")==id and garage and not street.on and not player:GetAttribute("OnFoot") and spec.id==id and rig.kit.name==m.asset.."_v3","actual source VXR workshop unavailable")
+    wait_(.65) command("works") frames(4) assert(W.open,"VXR actual workshop missing") wait_(.65)
+    local T=W.test local panel=assert(ui.menuFrame:FindFirstChild("Workshop"))
+    local function marks()
+      local out={} local list={rig.body} for _,r in ipairs(rig.wheels) do list[#list+1]=r.model end
+      for _,group in ipairs(list) do for _,p in ipairs(group:GetDescendants()) do if p:IsA("MeshPart") then
+        local role=p.Name:match("_(%a+)$")
+        if role=="rim" or role=="upholstery" or role=="cabintrim" or role=="caliper" or role=="caliperback" then
+          local a=assert(p:FindFirstChildOfClass("SurfaceAppearance"),"real source material missing "..p.Name)
+          local sig=assert(Motors.sourceMaps(a)) assert(sig.col,"source map missing")
+          out[p.Name]={role=role,part=p,sa=a,sig=sig,color=a.Color}
+        end
+      end end end return out
+    end
+    local function close(c,a) return math.abs(c.R-a.R)<1.1/255 and math.abs(c.G-a.G)<1.1/255 and math.abs(c.B-a.B)<1.1/255 end
+    local function same(a,b) assert(a.part==b.part and a.sa==b.sa and a.sig.col==b.sig.col and a.sig.r==b.sig.r and a.sig.n==b.sig.n and a.sig.m==b.sig.m,"source UV maps or rig replaced during tint") end
+    local function compare(before,after,role,want)
+      local n=0 for name,a in pairs(before) do local b=assert(after[name]); same(a,b)
+        if a.role==role then n+=1 assert(a.color~=b.color and close(b.color,want),"actual selected source tint did not change as specified")
+        else assert(a.color==b.color,"unrelated source material altered") end
+      end return n
+    end
+    local function identical(before,after)
+      for name,a in pairs(before) do local b=assert(after[name]) same(a,b) assert(a.color==b.color,"direct tint accumulated or invalid preview changed source") end
+    end
+    local function visibleRows(slot)
+      local count=0 for _,p in ipairs(panel:GetChildren()) do if p:IsA("TextButton") and p.Position.Y.Offset>=222 and p.Position.Y.Offset<474 and p.Visible then count+=1 end end
+      assert(count==#allowed[slot],"sparse source IDs left empty/extra visible rows")
+      local opts=Works.options(m,slot)
+      for i,opt in ipairs(allowed[slot]) do local found=false
+        for _,p in ipairs(panel:GetDescendants()) do if p:IsA("TextLabel") and p.Text==opts[opt][1] and p.Parent:IsA("TextButton") and p.Parent.Visible then
+          assert(p.Parent.Position.Y.Offset==222+42*(i-1),"sparse ID did not compact row position") found=true
+        end end assert(found,"actual source tone missing from compact UI")
+      end
+      if slot=="cabintrim" then local title,note=false,false
+        for _,p in ipairs(panel:GetChildren()) do if p:IsA("TextLabel") and p.Visible then
+          if p.Text=="АКЦЕНТЫ САЛОНА" then title=true end
+          if p.Text:find("небольших заводских деталей",1,true) then note=true end
+        end end assert(title and note,"small source accents misleadingly presented as entire cabin replacement")
+      end
+    end
+    for _,x in ipairs({{"upholstery","upholstery",3,{255,125,55},3},{"cabintrim","cabintrim",3,{255,135,55},1},{"rims","rim",4,{255,105,24},4}}) do
+      local slot,role,opt,c,n=x[1],x[2],x[3],x[4],x[5]
+      T.slot(slot) assert(T.pick(1)) frames(4) local before=marks() local cash=pr.cash
+      assert(T.pick(opt)) frames(4) local after=marks() local want=Color3.fromRGB(c[1],c[2],c[3])
+      assert(compare(before,after,role,want)==n and pr.cash==cash,"real paid source tone count/preview debit")
+      assert(T.pick(1)) frames(4) identical(before,marks()) assert(T.pick(opt)) frames(4) identical(after,marks())
+      for _,vw in ipairs({Vector2.new(844,390),Vector2.new(390,844),Vector2.new(1180,820)}) do VIEW=vw frames(5) visibleRows(slot) end
+      VIEW=Vector2.new(844,390) frames(4) wait_(.65)
+      assert(T.request(),"actual workshop confirmation did not send source tone: "..slot)
+      local t=os.clock() repeat wait_(.15) until (W.mine(id) or {})[slot]==opt or os.clock()-t>4
+      local q=pr.life.mods and pr.life.mods[id]
+      assert((W.mine(id) or {})[slot]==opt and q and q.on[slot]==opt and q.own[slot..":"..opt] and pr.cash==cash-Works.price(m,slot,opt),"source tone actual exact purchase failed: "..slot.." studio="..tostring(player:GetAttribute("Studio")).." foot="..tostring(player:GetAttribute("OnFoot")).." cash="..tostring(pr.cash).." replicated="..tostring((W.mine(id) or {})[slot]))
+      wait_(.65)
+      local buyStock=marks() identical(after,buyStock)
+      for _,bad in ipairs(barred[slot]) do
+        local savedCash=pr.cash local beforeDenied=marks()
+        assert(T.pick(bad)==false,"hidden inappropriate VXR preview accepted") identical(beforeDenied,marks())
+        G.estateNet:FireServer("mod",id,slot,bad) wait_(.65)
+        assert(pr.cash==savedCash and (W.mine(id) or {})[slot]==opt and not q.own[slot..":"..bad] and q.on[slot]==opt,"forged unavailable paid option charged/saved")
+        q.on[slot]=bad assert(not (H.estate.works.list(me)[id] or {})[slot],"old unsupported selection not filtered") q.on[slot]=opt
+      end
+    end
+    W.close() frames(3) report("VXRTONES64","real 3+1+4 original upholstery/small accent/rim groups direct source tint, compact truthful native UI, exact paid and rejected options, unchanged PBR/factory reset/legacy controls")
+  end)
   guard("vxr64",function()
     VIEW=Vector2.new(844,390) wait_(2)
     local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)

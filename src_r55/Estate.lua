@@ -1240,7 +1240,16 @@ function Estate.server(c)
         end
         if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
         if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
-        if busy[p] then return end
+        if busy[p] then
+            -- The workshop has an actual pending purchase button. A rapid next request
+            -- rejected by the existing lock must acknowledge that exact request, not spin 4s.
+            if op=="mod" and type(a)=="string" and #a<=32 and type(b)=="string" and #b<=32
+                and type(d)=="number" and d%1==0 and d>=1 and d<=32
+                and p:GetAttribute("WorkshopCar")==a and type(p:GetAttribute("Studio"))=="string" then
+                net:FireClient(p,"works","busy",b,d,a)
+            end
+            return
+        end
         busy[p]=true
         local ok,err=pcall(fn,p,a,b,d)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end

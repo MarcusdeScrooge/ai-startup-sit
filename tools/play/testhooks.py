@@ -152,6 +152,65 @@ def stream_transition(source):
         '    G._streamTransitionState=function() return cells,active,queue,revisions,job,trash,freshNext end\n    return function(x,z,initial,ax,az)\n        local q=G.quality or 3')
 
 
+def route_diagnostic(source):
+    # Test-only capture of actual plan limiting stages and reservation geometry. No planner change.
+    def rep(a,b):
+        nonlocal source
+        source=replace_once(source,a,b)
+    rep('''            local left=a.curve and 0 or ahead(a)
+            local voluntary=''', '''            local left=a.curve and 0 or ahead(a)
+            local diag=G._routePlanDiag and (v.x-a.x)^2+(v.z-a.z)^2<(G._routeDiagRadius or 550)^2 and {left=left,reach=a.from and a.from.reach,prevGoal=a.goal,desired=a.desired,lane=a.lane,pass=a.pass and a.pass.n.id,passLane=a.pass and a.pass.lane,passCurveLane=a.pass and a.pass.c.lane,curveLane=a.curve and a.curve.lane,velocity=a.velocity,way=a.way,edge=a.e and a.e.id,node=a.node and a.node.id,sign=a.sign,curved=a.curve~=nil,taxi=a.taxi~=nil} or nil
+            local voluntary=''')
+    rep('''                    local stop=left-f.reach-(n.signal and 18.5 or 13)-(a.extra or 0)
+                    if stop<a.velocity*a.velocity/76+14 then''','''                    local stop=left-f.reach-(n.signal and 18.5 or 13)-(a.extra or 0)
+                    if diag then diag.stop=stop end
+                    if stop<a.velocity*a.velocity/76+14 then''')
+    rep('''                        local ok=stop<-9 or clear(flow,a,c,near,v,stop)
+                        -- R60 eventually''','''                        local ok=stop<-9 or clear(flow,a,c,near,v,stop)
+                        if diag then diag.clearOK=ok diag.clearWhy=a.why diag.clearLane=c.lane diag.clearWho=a.whom and a.whom.id diag.exitBlock=a.exitBlock and (a.exitBlock.id or (a.exitBlock.own and -1 or 0)) end
+                        -- R60 eventually''')
+    rep('''            for _,b in ipairs(near) do
+                if a~=b then''','''            if diag then diag.junction=target end
+            for _,b in ipairs(near) do
+                if a~=b then''')
+    rep('''                                    if room<follow then follow=room target=math.min(target,math.max(0,math.max(0,b.velocity*math.cos(c.yaw[i]-b.yaw))+(room-a.velocity*.35)*.77)) end''','''                                    if room<follow then follow=room target=math.min(target,math.max(0,math.max(0,b.velocity*math.cos(c.yaw[i]-b.yaw))+(room-a.velocity*.35)*.77)) if diag then diag.leader=b.id or (b.own and -1 or 0) diag.leaderV=b.velocity diag.leaderGoal=b.goal diag.leaderX=b.x diag.leaderZ=b.z diag.leaderCurve=b.curve~=nil diag.leaderPass=b.pass~=nil diag.room=room diag.along=d end end''')
+    rep('''                            target=math.min(target,math.max(0,b.velocity+(room-a.velocity*driver.headway)*.77))
+                            if b.kind~=0 then''','''                            target=math.min(target,math.max(0,b.velocity+(room-a.velocity*driver.headway)*.77))
+                            if diag then diag.leader=b.id or (b.own and -1 or 0) diag.leaderV=b.velocity diag.leaderGoal=b.goal diag.leaderX=b.x diag.leaderZ=b.z diag.leaderCurve=b.curve~=nil diag.leaderPass=b.pass~=nil diag.room=room diag.along=along diag.lateral=lateral end
+                            if b.kind~=0 then''')
+    rep('''            if not flow.preview then
+                local x,z=v.x-a.x,v.z-a.z
+                local gap=x*dx+z*dz''','''            if diag then diag.follow=target end
+            if not flow.preview then
+                local x,z=v.x-a.x,v.z-a.z
+                local gap=x*dx+z*dz''')
+    rep('''                    target=math.min(target,math.max(0,v.speed+.6*(gap-27-a.extra)))
+                end
+            end
+            -- R55: a siren''','''                    target=math.min(target,math.max(0,v.speed+.6*(gap-27-a.extra)))
+                    if diag then diag.playerGap=gap end
+                end
+            end
+            if diag then diag.player=target end
+            -- R55: a siren''')
+    rep('''            local held=false
+            if walker then target,held=person(a,walker.x,walker.z,dx,dz,target) end
+            for _,q in ipairs(G.people or empty) do target=person(a,q.X,q.Z,dx,dz,target) end''','''            if diag then diag.siren=target end
+            local held=false
+            if walker then target,held=person(a,walker.x,walker.z,dx,dz,target) end
+            for _,q in ipairs(G.people or empty) do local old=target target=person(a,q.X,q.Z,dx,dz,target) if diag and target<old then diag.personX=q.X diag.personZ=q.Z end end
+            if diag then diag.people=target diag.held=held end''')
+    emergency_line='            if emergency then target=math.min(target,emergency) a.emergencyBrake=target<a.velocity end\n' if 'if emergency then target=math.min(target,emergency)' in source else ''
+    rep('''            target=cabPlan(a,v,target,free and voluntaryFree,block~=nil or held,panicking,yield,left)
+'''+emergency_line+'''            a.goal=target''', '''            if diag then diag.preCab=target diag.block=block and block.along diag.desiredAfter=a.desired diag.passAfter=a.pass and a.pass.n.id diag.reserveAfter=a.pass and a.pass.c.lane diag.round=a.round~=nil end
+            target=cabPlan(a,v,target,free and voluntaryFree,block~=nil or held,panicking,yield,left)
+'''+emergency_line+'''            a.goal=target
+            if diag then diag.final=target G._routePlanDiag(a,diag) end''')
+    rep('''    function flow:profile(w) show=w("t.show",show)''','''    function flow:_routeDiagGraph() return graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach end
+    function flow:profile(w) show=w("t.show",show)''')
+    return source
+
+
 def instrument(module, source, requested):
     # `None` means all guards are included, as in mkplay.py's default behavior.
     def enabled(part):
@@ -166,7 +225,25 @@ def instrument(module, source, requested):
     if module == 'Geometry' and enabled('wheelperf64'):
         return wheel(source)
     if module == 'Traffic' and enabled('trafficprofile64'):
-        return traffic_profile(source)
+        source = traffic_profile(source)
+    if module == 'Traffic' and enabled('routediag64'):
+        source = route_diagnostic(source)
+    if module == 'Traffic' and (enabled('trafficepoch64') or enabled('route') or enabled('leakpool64') or enabled('visibleretire64')):
+        fixed = 'local generated,generation=0,0' in source
+        source = replace_once(source, '    local quality=G.quality',
+            '    local quality=G.quality\n    flow._epochState=function() return generated,limit(),quality,' + str(fixed).lower() + ' end\n    flow._epochParking=function(identities) local n=0 local out=identities and {} or nil for i in pairs(activeParking) do local m=parked[i].car assert(m,"active parking missing actual body") n+=1 if out then assert(not out[m],"duplicate parked identity") out[m]=i end end return n,out end')
+        source = replace_once(source, '                local ok,obj=pcall(make,style,serial*4+style)',
+            '                local ok,obj=pcall(make,style,serial*4+style)\n                if ok and obj and flow._epochPause then flow._epochPause(obj,q) end')
+        source = replace_once(source, '            end\n        end\n    end)\n    local function show(a,urgent)',
+            '                if flow._epochDone then flow._epochDone(obj,q) end\n            end\n        end\n    end)\n    local function show(a,urgent)')
+        source = replace_once(source, '    -- Plan in lane space at 10 Hz. Rendering distance never gates the right of way.',
+            '    flow._epochShow=show\n    -- Plan in lane space at 10 Hz. Rendering distance never gates the right of way.')
+    if module == 'Traffic' and (enabled('visibleretire64') or enabled('route')):
+        fixed = 'Contraction of the pool reach must not' in source
+        source = replace_once(source, '    -- to another street, out of sight\n    function move(self,a,v,seen,far)',
+            '    flow._visibleRetireLook=function(a,dist) return looking(flow,a,dist) end\n    -- to another street, out of sight\n    function move(self,a,v,seen,far)')
+        source = replace_once(source, '    local function limit() return 16+G.quality*7 end',
+            '    local function limit() return 16+G.quality*7 end\n    flow._visibleRetireBudget=function() return generated,limit(),' + str(fixed).lower() + ' end')
     if module == 'Midtown' and enabled('streamrelease64'):
         fixed = 'space.clear(b.batch) b.batch=nil' in source
         source = replace_once(source, '    return function(x,z,initial,ax,az)\n        local q=G.quality or 3',
@@ -175,4 +252,8 @@ def instrument(module, source, requested):
         source = stream_index(source)
     if module == 'Midtown' and enabled('streamtransition64') and 'local queue,trash,revisions=' in source:
         source = stream_transition(source)
+    if module == 'Traffic' and enabled('legacyrestore64'):
+        source = replace_once(source, 'function Flow.new(G,R,parent,net,userId,graph)', 'Flow._low64Model=model\nfunction Flow.new(G,R,parent,net,userId,graph)')
+        generation = '    local generated,generation=0,0' if 'local generated,generation=0,0' in source else '    local generated=0'
+        source = replace_once(source, generation+'\n    local function limit()', '    flow._legacy64Damage=crumple flow._legacy64Detach=detach\n'+generation+'\n    local function limit()')
     return source

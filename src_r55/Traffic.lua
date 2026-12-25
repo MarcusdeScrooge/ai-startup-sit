@@ -54,7 +54,17 @@ local function model(G,id,paint)
             end
         end
         local kitModel=G.trafficModel(taxi and "taxi_lod" or "gourami_lod",taxi and 0xF2B30C or paint,.84)
-        if kitModel then return kitModel end
+        if kitModel then
+            if taxi then
+                -- The authorised rigid NYC cab has no roof board in its original low LOD.
+                -- Reuse the game's existing TAXI sign, aligned to the measured .84-scale
+                -- roof at y=4.02..4.112 across this footprint (no floating board).
+                local sign=G.part(kitModel,C(0,4.45,.52),V(3.03,.86,1.13),0xF5DEA9,M.Neon,nil,nil,0)
+                sign.Name="TaxiRoofSign"
+                G.sign(sign,"TAXI",0x181B20,Enum.NormalId.Back,500)
+            end
+            return kitModel
+        end
     end
     local car=G.root(nil,"Traffic")
     local van=not taxi and (id==4 or id==6)
@@ -649,7 +659,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             a.obj=nil
         end
     end
-    local generated=0
+    local generated,generation=0,0
     local function limit() return 16+G.quality*7 end
     local quality=G.quality
     local want={}
@@ -680,12 +690,19 @@ function Flow.new(G,R,parent,net,userId,graph)
             if G.kit3 and G.trafficReady and G.trafficReady() and generated<limit() and quality==G.quality then
                 serial+=1
                 local style=table.remove(want,1) or STYLES[serial%#STYLES+1]
-                local q=quality
+                local q,epoch=quality,generation
                 local ok,obj=pcall(make,style,serial*4+style)
                 if ok and obj then
-                    if q~=quality or q~=G.quality then obj:Destroy() generated=math.max(0,generated-1)
+                    -- An old in-flight build owns the old generation's count. A quality reset
+                    -- already cleared that count, including Q→other→Q while this coroutine yielded.
+                    if epoch~=generation or q~=quality or q~=G.quality then
+                        obj:Destroy()
+                        if epoch==generation then generated=math.max(0,generated-1) end
                     else local bin=flow.pool[style] or {} flow.pool[style]=bin bin[#bin+1]=obj end
-                elseif not flow.warned then flow.warned=true warn("[NYD] street car builder:",obj) end
+                else
+                    if epoch==generation then generated=math.max(0,generated-1) end
+                    if not flow.warned then flow.warned=true warn("[NYD] street car builder:",obj) end
+                end
             end
         end
     end)
@@ -700,7 +717,8 @@ function Flow.new(G,R,parent,net,userId,graph)
             for _,list in pairs(flow.pool) do if #list>0 then obj=table.remove(list) break end end
             if not obj then flow.short=true end -- not enough bodies: the street is shown less far
         end
-        if not obj and urgent then obj=make(a.style,a.id) end
+        -- Retaining visible far bodies cannot grow the ordinary mesh pool beyond its budget.
+        if not obj and urgent and generated<limit() then obj=make(a.style,a.id) end
         if not obj then return false end
         a.obj=obj
         G.fetch(obj,parent)
@@ -841,9 +859,29 @@ function Flow.new(G,R,parent,net,userId,graph)
     local function plan(flow,v)
         for i=#alerts,1,-1 do if flow.time-alerts[i].at>1.5 then table.remove(alerts,i) end end
         local near={}
+        -- The Q4 visible retention band extends beyond 800 studs. A rendered car
+        -- must not fall out of following/reservations while its neighbour is still visible.
+        -- Expand only to the actual attached envelope plus ordinary following reach/margin,
+        -- or a newly drawable outer band; never scan all distant traffic after a teleport.
+        local radius=800
+        local q=G.quality or 2
+        local seen=(215+q*109)*(.7+.15*math.clamp(G.range or 3,1,5))
+        local cap=seen*1.12+16
+        if cap+150>radius then
+            local spawn=seen*math.clamp(flow.reach or 1,.62,1)+16
+            if spawn>800 then radius=math.min(cap+150,spawn+150) end
+            local cap2=cap*cap
+            for _,a in ipairs(flow.cars) do if a.obj and a.kind~=9 and a.x then
+                local d=(v.x-a.x)^2+(v.z-a.z)^2
+                if d<=cap2 and d>(radius-150)^2 then radius=math.min(cap+150,math.sqrt(d)+150) end
+            end end
+        end
+        flow.planRadius=radius
+        local radius2=radius*radius
         for _,a in ipairs(flow.cars) do
+            a.emergencyBrake=nil
             if a.hidden and flow.time<a.hidden then if a.taxi then endCab(a) end a.goal=a.cruise settle(a)
-            elseif a.x and (v.x-a.x)^2+(v.z-a.z)^2<800^2 then
+            elseif a.x and (v.x-a.x)^2+(v.z-a.z)^2<radius2 then
                 near[#near+1]=a
             else if a.taxi then endCab(a) end a.goal=a.think and a.think(a) or a.cruise*.62 settle(a) end -- far away nobody waits at lights: the slower pace keeps the streets here as full as there
         end
@@ -880,6 +918,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             local block,wide
             local rearClear=true
             local lead=1e3 -- what the moving cars ahead allow
+            local emergency -- only an imminent, parallel same-lane approach
             local other
             if a.lanes then other=math.abs(a.lane-a.lanes[1])<math.abs(a.lane-a.lanes[2]) and a.lanes[2] or a.lanes[1]
             else other=a.lane>14 and 8 or 20 end
@@ -990,6 +1029,15 @@ function Flow.new(G,R,parent,net,userId,graph)
                         if not block or along<block.along then wide=wide or {} block=wide block.along,block.lat,block.span,block.own=along,lateral+a.lane,span,b.own end
                     end
                     if along>0 and along<129 and math.abs(lateral)<span and (math.cos(a.yaw-b.yaw)>.86 or b.wreck or b.kind~=0 and along<44 and math.abs(lateral)<5.4 and (b.curve or b.pass)) then
+                        -- The ordinary headway brake can be too late when a queue has just stopped.
+                        -- Preserve regular following; only a genuinely closing parallel lane uses
+                        -- the existing stronger brake rate, based on remaining stopping distance.
+                        if b.kind~=0 and a.e and b.e==a.e and b.sign==a.sign and not b.curve and not a.free and not b.free
+                            and math.abs(lateral)<6.4 and math.cos(a.yaw-b.yaw)>.94 and a.velocity>b.velocity+3 then
+                            local available=along-19-a.extra-b.extra+b.velocity*b.velocity/132-a.velocity*.1
+                            local safe=math.sqrt(math.max(0,84*available))
+                            if safe<a.velocity-.5 then emergency=math.min(emergency or safe,safe) end
+                        end
                         local room=along-(b.kind==0 and (b.wreck and 25 or 19) or 19)-a.extra-b.extra-driver.gap
                         if room<follow then
                             follow=room
@@ -1087,6 +1135,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                 a.desired=other a.nextShift=flow.time+(driver.name=="hurry" and 8 or 13) a.blink=flow.time+2.2
             end
             target=cabPlan(a,v,target,free and voluntaryFree,block~=nil or held,panicking,yield,left)
+            if emergency then target=math.min(target,emergency) a.emergencyBrake=target<a.velocity end
             a.goal=target
             a.idle=a.velocity<1 and (a.idle or 0)+.1 or 0
         end
@@ -1289,7 +1338,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end end
             table.clear(activeParking) parkingRevision+=1
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
-            self.pool={} generated=0 quality=G.quality self.fill=self.time+4
+            self.pool={} generated=0 generation+=1 quality=G.quality self.fill=self.time+4
         end
         self.preview=garage
         self.looks=0 -- parking and traffic share the same ray budget, including the first frame
@@ -1329,10 +1378,13 @@ function Flow.new(G,R,parent,net,userId,graph)
         self.reach=self.reach or 1
         if self.short then self.short=nil self.reach=math.max(.62,self.reach-.02) elseif self.reach<1 then self.reach=math.min(1,self.reach+dt*.01) end
         self.turn=0 self.beat=((self.beat or 0)+1)%2
+        -- An unrendered neighbour included in the expanded planner also needs a fresh
+        -- logical position. Beyond that envelope the original coarse updates remain.
+        local fineRadius2=math.max(990,self.planRadius or 800)^2
         for _,a in ipairs(self.cars) do
             local ax,az=a.x,a.z
             if a.free and ax then ax,az=ax-(a.free.mx or 0),az-(a.free.mz or 0) end
-            local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>990^2 and not a.obj
+            local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>fineRadius2 and not a.obj
             local skid=math.clamp((a.cool-self.time)/1.48,0,1)
             local target=(skid>.01 or a.wreck) and 0 or a.goal or a.cruise
             -- R55: a rival that was touched loses some speed; only a real crash stops him
@@ -1340,7 +1392,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             if a.free then target=a.velocity end
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
-            else a.velocity=a.velocity+math.clamp(target-a.velocity,-42*dt,12*dt) end
+            else a.velocity=a.velocity+math.clamp(target-a.velocity,-(a.emergencyBrake and 66 or 42)*dt,12*dt) end
             if self.time>a.blink-1.64 and not a.curve then local r=(a.kind==9 and math.min(13,a.velocity*.12) or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
             if a.free then elseif a.e then advance(a,a.velocity*dt) else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1) end
             if a.free then
@@ -1383,7 +1435,17 @@ function Flow.new(G,R,parent,net,userId,graph)
                 local look=false
                 if not garage and self.time>=(self.arrivalUntil or 0) then look=looking(self,a,dist) end
                 if look==false then on=true elseif look then move(self,a,v,seen) end
-            elseif on and dist>(seen*1.12)^2 then on=false end
+            elseif on and dist>(seen*1.12)^2 then
+                -- Contraction of the pool reach must not remove a body currently visible
+                -- to the player. Keep only the existing body in the R60 425-stud envelope;
+                -- if the shared sight-ray budget is exhausted, unknown is retained, not popped.
+                -- Explicit arrival/garage cleanup and truly distant objects remain unchanged.
+                if garage or self.time<(self.arrivalUntil or 0) or dist>425^2 then on=false
+                else
+                    if a.looked==false then a.lookAt=nil end -- stale negative sight cannot retire a newly visible body
+                    if looking(self,a,dist)==false then on=false end
+                end
+            end
             if self.test or (not self.enabled) or a.kind~=9 and not on or dist>1e11 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
                 if a.obj or a.kind==9 or a.wreck or a.hits or a.guns or a.free then detach(a) end
             elseif show(a,a.kind==9 or fill and dist<82^2) then

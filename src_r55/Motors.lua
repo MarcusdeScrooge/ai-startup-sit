@@ -87,7 +87,7 @@ table.insert(M,like(3,{name="KABAN",title="MERZEN",series="KABAN 600",kind="6.0 
 table.insert(M,like(2,{name="SUPREMA",title="TOYAMA",series="SUPREMA 3.0",kind="3.0 I6 TURBO   /   RWD   /   8 AT",color=4,asset="suprema",id="suprema",price=86000,mass=1540,class=1,
     top=282,accel=54,grip=1.08,slide=1.12,red=7000,tone=1.02,gears={54,88,126,166,206,242,266,282},rad=1.135,track=2.636,axle=4.454,belly=.42,eye=3.4,seat=1.0,spokes=10,accent=0xE8C21E}))
 -- R63: licensed external bodies with original cabins and semantic damage panels.
-table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,
+table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,sourceMeshes=55,sourceParts={"QBFL01_c4c2c2","QBFL02_636d6e","QBFJ01_727a80","QBRV02_72787e","QBFK02_ffffff","QBRK02_ffffff"},
     workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
     top=325,accel=70,grip=1.19,slide=.93,red=8500,tone=1.15,gears={62,105,154,199,244,286,325},rad=1.260,track=2.910,axle=4.669,belly=.40,eye=3.15,seat=-0.5,spokes=5,accent=0xE2B02B}))
 table.insert(M,like(4,{name="VELARO",title="SERAFINA",series="VELARO SPIDER",kind="4.5 V8   /   RWD   /   7 DCT",color=5,asset="r63_velaro",id="r63_velaro",price=280000,mass=1535,class=2,sourceCabin=true,
@@ -178,11 +178,12 @@ function M.sourceReady(m)
     local model=assets and assets:FindFirstChild(m.asset.."_v3")
     if not model then return false end
     if checked[model] then return true end
-    local ref,body,mesh=nil,0,0 local wheels={} local livery,missing=0,false
+    local ref,body,mesh=nil,0,0 local wheels={} local livery,missing=0,false local sourceParts={}
     for _,p in ipairs(model:GetDescendants()) do
         if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=p end
         if p:IsA("MeshPart") then
             mesh+=1
+            if m.sourceParts and p.MeshId~="" then sourceParts[p.Name]=true end
             local corner=p.Name:match("^W([FR][RL])%u_")
             if corner then wheels[corner]=true
             elseif p.Name:match("^S%u%d+_") or p.Name:match("^Q%u%u%u%d+_") or p.Name:match("^O[LR]%u%d+_") then body+=1 end
@@ -193,6 +194,7 @@ function M.sourceReady(m)
             end
         end
     end
+    if m.sourceParts then for _,name in ipairs(m.sourceParts) do if not sourceParts[name] then return false end end end
     local expected=model:GetAttribute("MeshParts")
     if ref and body>=4 and (not m.fixedLivery or livery>=6 and not missing) and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (not m.sourceMeshes or mesh>=m.sourceMeshes) and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
     return false

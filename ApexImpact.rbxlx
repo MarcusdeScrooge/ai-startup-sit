@@ -3240,7 +3240,16 @@ function Estate.server(c)
         end
         if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
         if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
-        if busy[p] then return end
+        if busy[p] then
+            -- The workshop has an actual pending purchase button. A rapid next request
+            -- rejected by the existing lock must acknowledge that exact request, not spin 4s.
+            if op=="mod" and type(a)=="string" and #a<=32 and type(b)=="string" and #b<=32
+                and type(d)=="number" and d%1==0 and d>=1 and d<=32
+                and p:GetAttribute("WorkshopCar")==a and type(p:GetAttribute("Studio"))=="string" then
+                net:FireClient(p,"works","busy",b,d,a)
+            end
+            return
+        end
         busy[p]=true
         local ok,err=pcall(fn,p,a,b,d)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
@@ -12149,6 +12158,31 @@ end
 local GROUP={engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
 local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s s.group=GROUP[s.id] end
 Works.slot=bySlot
+-- A precolored source UV atlas supports only truthful visible tones, not a new material.
+-- Reviewed VXR original source roles use a stronger direct Color multiplier. Keep stable
+-- paid option IDs/prices and compact UI rows; omit visually ineffective choices entirely.
+local VXR_NAMES={rims={[1]="ЗАВОДСКИЕ",[2]="ЧЁРНЫЙ ТОН",[4]="БРОНЗОВЫЙ ТОН"},
+    upholstery={[1]="ЗАВОДСКАЯ",[3]="ТЁПЛЫЙ ТОН",[4]="ВИННЫЙ ТОН",[5]="ХОЛОДНЫЙ СИНИЙ ТОН"},
+    cabintrim={[1]="ЗАВОДСКИЕ",[3]="МЕДНЫЙ ТОН",[4]="ХОЛОДНЫЙ ТОН"}}
+local VXR_COLORS={rims={[2]={48,48,48},[4]={255,105,24}},
+    upholstery={[3]={255,125,55},[4]={235,45,95},[5]={60,160,255}},
+    cabintrim={[3]={255,135,55},[4]={100,190,255}}}
+local VXR_OPTS,VXR_IDS,SLOT_IDS={},{},{}
+for slot,s in pairs(bySlot) do
+    local ids={} for i in ipairs(s.opts) do ids[#ids+1]=i end SLOT_IDS[slot]=ids
+end
+for slot,names in pairs(VXR_NAMES) do
+    local opts,ids={},{}
+    for i,name in pairs(names) do opts[i]={name,bySlot[slot].opts[i][2]} ids[#ids+1]=i end
+    table.sort(ids) VXR_OPTS[slot]=opts VXR_IDS[slot]=ids
+end
+function Works.options(m,slot)
+    local s=bySlot[slot]
+    return m and m.asset=="r64_vxr" and VXR_OPTS[slot] or s and s.opts
+end
+function Works.optionIds(m,slot)
+    return m and m.asset=="r64_vxr" and VXR_IDS[slot] or SLOT_IDS[slot]
+end
 -- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
 local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
     boot={maywald=true,hai=true,sonder=true,suprema=true,vantor=true,torvane=true,miravo=true}}
@@ -12211,8 +12245,8 @@ function Works.fits(m,slot)
     return true
 end
 function Works.price(m,slot,opt)
-    local s=bySlot[slot]
-    local o=s and s.opts[opt]
+    local opts=Works.options(m,slot)
+    local o=opts and opts[opt]
     if not o then return nil end
     if o[2]==0 then return 0 end
     local k=slot=="air" and 1 or math.clamp((m.price or 0)/120000,.35,2.5)
@@ -12269,6 +12303,13 @@ local function tone(p,c)
     if a or textured then color=color:Lerp(Color3.new(1,1,1),.43) end
     if a then a.Color=color else p.Color=color end
 end
+-- Strong source-only multiplier of the exact reviewed VXR role; never remove its
+-- actual texture, normals, roughness, metalness, or stitching. Factory/invalid stays stock.
+local function vxrTone(p,slot,opt)
+    local t=VXR_COLORS[slot][opt] if not t then return end
+    local a=p:FindFirstChildOfClass("SurfaceAppearance")
+    if a then a.Color=rgb(t) elseif p:IsA("MeshPart") and p.TextureID~="" then p.Color=rgb(t) end
+end
 -- All source atlas texels remain: applying a multiplier keeps black inner faces dark while the
 -- exposed polished metal changes tone. A uniform replacement would erase those real details.
 local function sourceMetal(p,opt)
@@ -12294,10 +12335,19 @@ function Works.dress(G,p,e,m,asset)
     local cat,M=e.cat,Enum.Material
     -- Only explicit source-role suffixes may color the new imported parts.
     local role=p.Name:match("_(%a+)$")
-    if role=="upholstery" and cat=="I" then tone(p,UP[m.upholstery or 1]) return
-    elseif role=="cabintrim" and cat=="I" then tone(p,CT[m.cabintrim or 1]) return
+    if role=="upholstery" and cat=="I" then
+        local opt=m.upholstery or 1
+        if asset=="r64_vxr" then vxrTone(p,"upholstery",opt) else tone(p,UP[opt]) end
+        return
+    elseif role=="cabintrim" and cat=="I" then
+        local opt=m.cabintrim or 1
+        if asset=="r64_vxr" then vxrTone(p,"cabintrim",opt) else tone(p,CT[opt]) end
+        return
     elseif role=="aerotrim" and cat=="K" then if (m.trim or 1)>1 then aero(G,p,m.trim) end return
-    elseif e.kind=="wheel" and cat=="M" and role=="rim" then tone(p,RIM[m.rims or 1]) return
+    elseif e.kind=="wheel" and cat=="M" and role=="rim" then
+        local opt=m.rims or 1
+        if asset=="r64_vxr" then vxrTone(p,"rims",opt) else tone(p,RIM[opt]) end
+        return
     elseif role=="caliper" and (e.kind=="shell" and cat=="C" or e.kind=="wheel" and cat=="M") then
         -- Measured imported calipers are fixed shell pieces, not rotating spokes.
         if e.sourceCaliper then
@@ -12461,7 +12511,7 @@ function Works.server(c)
                 if m and type(q)=="table" and type(q.on)=="table" then
                     local t
                     for slot,opt in pairs(q.on) do
-                        if type(opt)=="number" and opt>1 and Works.fits(m,slot) and bySlot[slot].opts[opt] then t=t or {} t[slot]=opt end
+                        if type(opt)=="number" and opt>1 and Works.fits(m,slot) and Works.options(m,slot)[opt] then t=t or {} t[slot]=opt end
                     end
                     out[id]=t
                 end
@@ -12611,12 +12661,21 @@ function Works.client(c)
     local back=text("TextButton",panel,0,480,122,56,"НАЗАД",15,paper,mid,bold,line,.06,12)
     local cash=text("TextLabel",panel,0,541,397,22,"",13,dim)
     local m,slots,at,pick,paid,hidden,waiting
-    local function on(slot) local t=K.mine(m.id) return t and t[slot] or 1 end
+    local function on(slot)
+        local t=K.mine(m.id) local opt=t and t[slot] or 1
+        local opts=Works.options(m,slot)
+        return opts and opts[opt] and opt or 1
+    end
     local function money(n) return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
     local SW={
         light={{235,238,240},{214,230,255},{255,208,142}},finish={{60,90,130},{72,108,156},{70,86,108},{150,170,210},{44,52,62},{24,66,132}},chrome={{214,218,224},{18,19,22},{92,97,104},{205,186,152}},rims={{150,154,160},{18,19,22},{74,78,84},{150,108,62},{206,210,216},{196,176,142}},
         upholstery={{132,123,111},UP[2],UP[3],UP[4],UP[5]},cabintrim={{132,123,111},CT[2],CT[3],CT[4]},trim={{96,98,102},nil,nil,AERO[4],AERO[5]},
         cal={{110,114,120},{176,18,20},{224,170,18},{24,74,170},{20,21,24},{184,146,74}},glass={{120,136,150},{70,82,94},{38,45,52},{10,12,14}}}
+    -- Representative RGB from area-weighted actual source UV texel samples after the reviewed
+    -- strong palette. Swatches remain descriptive, not a claim of exact native PBR pixels.
+    local VXR_SW={rims={[1]={80,80,80},[2]={15,15,15},[4]={80,33,8}},
+        upholstery={[1]={38,43,50},[3]={38,21,11},[4]={35,8,19},[5]={9,27,50}},
+        cabintrim={[1]={79,67,51},[3]={79,36,11},[4]={31,50,51}}}
     local function owns(slot,opt) return Works.price(m,slot,opt)==0 or paid[slot..":"..opt]==true end
     local function preview() -- the car shows the step under the finger before it is paid
         local s=slots[at]
@@ -12631,27 +12690,33 @@ function Works.client(c)
     local function draw()
         local s=slots[at]
         carName.Text=(m.title or m.name).." "..m.series
-        head.Text=s.name count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
+        head.Text=m.asset=="r64_vxr" and s.id=="cabintrim" and "АКЦЕНТЫ САЛОНА" or s.name
+        count.Text=at.." / "..#slots note.Text=s.power and pick>1 and Works.gain(m,s.id,pick) or s.note
         if s.id=="chrome" and SOURCE_CHROME[m.asset] then note.Text="Насадки выхлопа, фактура остаётся"
-        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r64_vxr") then note.Text="Три оттенка, обзор из салона прежний" end
+        elseif s.id=="glass" and (m.asset=="r63_sirocco" or m.asset=="r64_vxr") then note.Text="Три оттенка, обзор из салона прежний"
+        elseif m.asset=="r64_vxr" and VXR_OPTS[s.id] then
+            note.Text=s.id=="cabintrim" and "Тон небольших заводских деталей • фактура остаётся" or "Тон родного материала • фактура остаётся"
+        end
         for i,tab in ipairs(tabs) do
             local available=false for _,q in ipairs(slots) do if q.group==i then available=true break end end
             tab.Visible=available tab.BackgroundColor3=i==s.group and ice or line tab.TextColor3=i==s.group and ink or dim
         end
         local cur=on(s.id)
+        local opts,ids=Works.options(m,s.id),Works.optionIds(m,s.id)
         for i,r in ipairs(rows) do
-            local o=s.opts[i]
+            local opt=ids[i] local o=opt and opts[opt] r.opt=opt
             r.b.Visible=o~=nil
             if o then
                 r.name.Text=o[1]
-                r.tag.Text=i==cur and "УСТАНОВЛЕНО" or owns(s.id,i) and (o[2]==0 and "" or "ВАШЕ") or money(Works.price(m,s.id,i))
-                r.tag.TextColor3=i==cur and ice or dim
-                r.edge.Enabled=i==pick
-                local q=SW[s.id] and SW[s.id][i]
-                if s.id=="chrome" and SOURCE_CHROME[m.asset] and SOURCE_METAL[i] then q=SOURCE_METAL[i] end
-                r.sw.Image=s.carbon and i==2 and Works.TWILL or s.carbon and i==3 and Works.FORGED or ""
+                r.tag.Text=opt==cur and "УСТАНОВЛЕНО" or owns(s.id,opt) and (o[2]==0 and "" or "ВАШЕ") or money(Works.price(m,s.id,opt))
+                r.tag.TextColor3=opt==cur and ice or dim
+                r.edge.Enabled=opt==pick
+                local q=SW[s.id] and SW[s.id][opt]
+                if m.asset=="r64_vxr" and VXR_SW[s.id] then q=VXR_SW[s.id][opt] end
+                if s.id=="chrome" and SOURCE_CHROME[m.asset] and SOURCE_METAL[opt] then q=SOURCE_METAL[opt] end
+                r.sw.Image=s.carbon and opt==2 and Works.TWILL or s.carbon and opt==3 and Works.FORGED or ""
                 r.sw.Visible=q~=nil or s.carbon==true
-                r.sw.BackgroundColor3=q and rgb(q) or s.carbon and i==1 and c.paint() or line
+                r.sw.BackgroundColor3=q and rgb(q) or s.carbon and opt==1 and c.paint() or line
                 r.name.Position=UDim2.fromOffset(r.sw.Visible and 48 or 14,0) r.name.Size=UDim2.fromOffset(r.sw.Visible and 216 or 250,39)
             end
         end
@@ -12669,7 +12734,11 @@ function Works.client(c)
         -- Imported chrome is the actual rear exhaust hardware, not the legacy front grille.
         preview() draw() c.look(s.id=="chrome" and SOURCE_CHROME[m.asset] and 2.62 or s.view,s.high,s.cabin)
     end
-    for i,r in ipairs(rows) do r.b.Activated:Connect(function() if not K.open or not slots[at].opts[i] then return end pick=i preview() draw() end) end
+    local function pickOption(opt)
+        if not K.open or not opt or not Works.options(m,slots[at].id)[opt] then return false end
+        pick=opt preview() draw() return true
+    end
+    for _,r in ipairs(rows) do r.b.Activated:Connect(function() pickOption(r.opt) end) end
     for i,tab in ipairs(tabs) do tab.Activated:Connect(function()
         if K.open then for j,s in ipairs(slots) do if s.group==i then go(j) break end end end
     end) end
@@ -12677,9 +12746,9 @@ function Works.client(c)
     nextB.Activated:Connect(function() if K.open then go(at+1) end end)
     local function request()
         if not K.open or waiting or player:GetAttribute("WalletTemporary")==true then return false end
-        local s=slots[at] local have=player:GetAttribute("Cash")
-        if pick==on(s.id) or not owns(s.id,pick) and type(have)=="number" and have<Works.price(m,s.id,pick) then return false end
-        local token={} waiting=token
+        local s=slots[at] local have=player:GetAttribute("Cash") local price=Works.price(m,s.id,pick)
+        if price==nil or pick==on(s.id) or not owns(s.id,pick) and type(have)=="number" and have<price then return false end
+        local token={id=m.id,slot=s.id,opt=pick} waiting=token
         net:FireServer("mod",m.id,s.id,pick)
         task.delay(4,function() if waiting==token then waiting=nil if K.open then draw() end end end)
         draw() return true
@@ -12706,15 +12775,23 @@ function Works.client(c)
         if not silent then c.respawn() c.look(nil) end
     end
     back.Activated:Connect(function() K.close() end)
-    K.test={slots=function() return slots end,go=go,slot=function(id) for i,s in ipairs(slots) do if s.id==id then go(i) end end end,pick=function(i) pick=i preview() draw() end,
+    K.test={slots=function() return slots end,go=go,slot=function(id) for i,s in ipairs(slots) do if s.id==id then go(i) end end end,pick=pickOption,
         request=request,buy=function() local s=slots[at] net:FireServer("mod",m.id,s.id,pick) end}
+    local function matching(id,slot,opt)
+        return waiting and waiting.id==id and waiting.slot==slot and waiting.opt==opt
+    end
     net.OnClientEvent:Connect(function(op,what,a,b,id)
         if op~="works" then return end
         if what=="owned" then
             if K.open and a==m.id and type(b)=="table" then for _,k in ipairs(b) do paid[k]=true end draw() end
         elseif what=="done" then
-            if K.open and id==m.id then paid[a..":"..b]=true waiting=nil c.chime() task.defer(function() if K.open then draw() end end) end
-        elseif (what=="cash" or what=="temporary") and K.open and id==m.id then waiting=nil ui:message(what=="temporary" and "СОХРАНЕНИЕ НЕДОСТУПНО" or "НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) draw() end
+            if K.open and id==m.id then paid[a..":"..b]=true if matching(id,a,b) then waiting=nil end c.chime() task.defer(function() if K.open then draw() end end) end
+        elseif what=="busy" and K.open and id==m.id then
+            if matching(id,a,b) then waiting=nil ui:message("ПОДОЖДИТЕ СЕКУНДУ  •  ДЕНЬГИ НЕ СПИСАНЫ",1.8,c.now()) draw() end
+        elseif (what=="cash" or what=="temporary") and K.open and id==m.id and (not waiting or matching(id,a,b)) then
+            if matching(id,a,b) then waiting=nil end
+            ui:message(what=="temporary" and "СОХРАНЕНИЕ НЕДОСТУПНО" or "НЕ ХВАТАЕТ ДЕНЕГ НА ЭТУ ДОРАБОТКУ",2.4,c.now()) draw()
+        end
     end)
     for _,n in ipairs({"Mods","Cash","WalletTemporary"}) do player:GetAttributeChangedSignal(n):Connect(function() if K.open then draw() end end) end
     return K
@@ -14808,7 +14885,7 @@ table.insert(M,like(3,{name="KABAN",title="MERZEN",series="KABAN 600",kind="6.0 
 table.insert(M,like(2,{name="SUPREMA",title="TOYAMA",series="SUPREMA 3.0",kind="3.0 I6 TURBO   /   RWD   /   8 AT",color=4,asset="suprema",id="suprema",price=86000,mass=1540,class=1,
     top=282,accel=54,grip=1.08,slide=1.12,red=7000,tone=1.02,gears={54,88,126,166,206,242,266,282},rad=1.135,track=2.636,axle=4.454,belly=.42,eye=3.4,seat=1.0,spokes=10,accent=0xE8C21E}))
 -- R63: licensed external bodies with original cabins and semantic damage panels.
-table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,
+table.insert(M,like(4,{name="SIROCCO",title="LAMBERTI",series="SIROCCO 610",kind="5.2 V10   /   AWD   /   7 DCT",color=4,asset="r63_sirocco",id="r63_sirocco",price=310000,mass=1422,class=2,sourceCabin=true,sourceMeshes=55,sourceParts={"QBFL01_c4c2c2","QBFL02_636d6e","QBFJ01_727a80","QBRV02_72787e","QBFK02_ffffff","QBRK02_ffffff"},
     workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=true,hood=true,boot=true},
     top=325,accel=70,grip=1.19,slide=.93,red=8500,tone=1.15,gears={62,105,154,199,244,286,325},rad=1.260,track=2.910,axle=4.669,belly=.40,eye=3.15,seat=-0.5,spokes=5,accent=0xE2B02B}))
 table.insert(M,like(4,{name="VELARO",title="SERAFINA",series="VELARO SPIDER",kind="4.5 V8   /   RWD   /   7 DCT",color=5,asset="r63_velaro",id="r63_velaro",price=280000,mass=1535,class=2,sourceCabin=true,
@@ -14899,11 +14976,12 @@ function M.sourceReady(m)
     local model=assets and assets:FindFirstChild(m.asset.."_v3")
     if not model then return false end
     if checked[model] then return true end
-    local ref,body,mesh=nil,0,0 local wheels={} local livery,missing=0,false
+    local ref,body,mesh=nil,0,0 local wheels={} local livery,missing=0,false local sourceParts={}
     for _,p in ipairs(model:GetDescendants()) do
         if p:IsA("BasePart") and p.Name:find("REF",1,true) and p.Size.X>0 then ref=p end
         if p:IsA("MeshPart") then
             mesh+=1
+            if m.sourceParts and p.MeshId~="" then sourceParts[p.Name]=true end
             local corner=p.Name:match("^W([FR][RL])%u_")
             if corner then wheels[corner]=true
             elseif p.Name:match("^S%u%d+_") or p.Name:match("^Q%u%u%u%d+_") or p.Name:match("^O[LR]%u%d+_") then body+=1 end
@@ -14914,6 +14992,7 @@ function M.sourceReady(m)
             end
         end
     end
+    if m.sourceParts then for _,name in ipairs(m.sourceParts) do if not sourceParts[name] then return false end end end
     local expected=model:GetAttribute("MeshParts")
     if ref and body>=4 and (not m.fixedLivery or livery>=6 and not missing) and wheels.FR and wheels.FL and wheels.RR and wheels.RL and (not m.sourceMeshes or mesh>=m.sourceMeshes) and (type(expected)~="number" or mesh>=expected) then checked[model]=true return true end
     return false
@@ -17267,8 +17346,8 @@ function G.kitWheel(kit,s,side,z)
 end
 G.V3={
  -- R63: source-measured dimensions and pivots, not rescaled substitute bodies.
- r63_sirocco_v3={grid={x={-4.0175,-2.0088,0,2.0088,4.0175},y={0,1.4289,2.8577,4.2866},z={-8.5538,-7.095,-5.6361,-4.1772,-2.7183,-1.2594,0.1995,1.6584,3.1173,4.5762,6.0351,7.494}},doors={L={x=-3.2771,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776},R={x=3.2894,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776}},dims={front=-8.5038,rear=7.444,width=7.935,height=4.2366,axle=4.6688,rad=1.2599,track=2.9102},lamps={h={2.2728,2.0853,-6.672},t={2.2967,2.8672,6.515}},steer={c={-1.3307,2.7007,-2.0151},n={-0.0026,0.4216,0.9068},r=0.7549},exhaust={{-2.7,1.32,7.15},{-2.3,1.32,7.15},{2.3,1.32,7.15},{2.7,1.32,7.15}},sourceAtlas=true,glazing={transparency=227/255,reflectance=.12}},
- r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true},
+ r63_sirocco_v3={grid={x={-4.0175,-2.0088,0,2.0088,4.0175},y={0,1.4289,2.8577,4.2866},z={-8.5538,-7.095,-5.6361,-4.1772,-2.7183,-1.2594,0.1995,1.6584,3.1173,4.5762,6.0351,7.494}},doors={L={x=-3.2771,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776},R={x=3.2894,z=-3.1629,z1=1.6002,y0=0.8111,y1=3.9776}},dims={front=-8.5038,rear=7.444,width=7.935,height=4.2366,axle=4.6688,rad=1.2599,track=2.9102},lamps={h={2.2728,2.0853,-6.672},t={2.2967,2.8672,6.515}},steer={c={-1.3307,2.7007,-2.0151},n={-0.0026,0.4216,0.9068},r=0.7549},exhaust={{-2.7,1.32,7.15},{-2.3,1.32,7.15},{2.3,1.32,7.15},{2.7,1.32,7.15}},sourceAtlas=true,glazing={transparency=227/255,reflectance=.12},lampStates={QBRV01_8e0e14={kind="housing",color=0x383838,metal=true},QBRR01_b8101a={kind="emitter",color=0xf90404,metal=true},QBFL01_c4c2c2={kind="emitter",color=0xc4c2c2,metal=true},QBFL02_636d6e={kind="housing",color=0x636d6e,metal=true},QBFJ01_727a80={kind="lens",color=0x727a80,t=211/255},QBRV02_72787e={kind="lens",color=0x72787e,t=206/255}}},
+ r63_velaro_v3={grid={x={-4.077,-2.0385,0,2.0385,4.077},y={0,1.4878,2.9756,4.4634},z={-8.7447,-7.2658,-5.787,-4.3081,-2.8292,-1.3503,0.1286,1.6075,3.0864,4.5653,6.0442,7.5231}},doors={L={x=-3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082},R={x=3.3322,z=-2.8368,z1=1.2447,y0=0.8353,y1=3.3082}},dims={front=-8.6947,rear=7.4731,width=8.0541,height=4.4134,axle=4.7262,rad=1.2771,track=2.9445},lamps={h={2.5264,2.3234,-7.0528},t={2.6669,3.119,6.6041}},steer={c={-1.2244,2.8515,-1.9855},n={-0.0002,0.3558,0.9346},r=0.6795},exhaust={{-0.4,1.45,7.44},{0,1.45,7.44},{0.4,1.45,7.44}},sourceAtlas=true,lampStates={QBFJ01_e6ebf2={kind="lens",color=0x808080,t=127/255},SJ01_e6ebf2={kind="lens",color=0x707070,t=89/255},QBRV01_8e0e14={kind="lens",color=0xba0000,t=64/255},QBFL01_f2f5ff={kind="emitter",color=0xa9a9a9},QBRR01_b8101a={kind="emitter",color=0xaa1018}}},
  r64_vxr_v3={grid={x={-3.985534,-1.992766,1e-06,1.992768,3.985535},y={0.0,1.429601,2.859201,4.288802},z={-8.181308,-6.711178,-5.241048,-3.770918,-2.300788,-0.830658,0.639472,2.109602,3.579732,5.049861,6.519991,7.990121}},dims={front=-8.131308,rear=7.940121,width=7.871068,height=4.238802,axle=4.757753,rad=1.195685,track=3.054409},doors={L={x=-3.363322,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537},R={x=3.363323,z=-2.76061,z1=1.433378,y0=0.60965,y1=3.657965,y=1.961537}},steer={c={-1.378696,2.623116,-1.494884},n={-0.03291,0.260495,0.964914},r=0.631813},lamps={h={2.547903,2.143688,-6.605848},t={2.488366,2.630447,6.637893}},sourceAtlas=true,livery=8978432,glazing={transparency=0.662745,reflectance=0.12},sourceLenses=true,sourceEmitters=true,sourceCaliperStock=0x040104,sourceInserts={SK01_ffffff=true,QBFK01_ffffff=true,QBRK01_ffffff=true},doorStatic=true,exhaust={{0,1.126,7.474}}},
  maywald_v3={grid={x={-3.756,-1.869,0.018,1.904,3.791},y={0.000,2.190,4.380,6.570},z={-8.852,-7.179,-5.506,-3.834,-2.161,-0.488,1.185,2.857,4.530,6.203,7.876,9.548}},doors={L={x=-3.667,z=-3.578,z1=0.906,y0=0.811,y1=6.064},R={x=3.741,z=-3.578,z1=0.906,y0=0.811,y1=6.064}},exhaust={{-1.213,1.382,9.164},{1.213,1.382,9.164}},dims={front=-8.8,rear=9.5,width=7.43,height=6.52,axle=5.494,rad=1.474,track=2.888},lamps={h={2.58,3.34,-8.11},t={2.65,4.02,9.03}},steer={c={-1.366,4.174,-1.816},n={-0.0085,0.4364,0.8997},r=0.665}},
  hai_v3={grid={x={-3.715,-1.857,-0.000,1.857,3.715},y={0.000,1.766,3.533,5.299},z={-8.505,-6.856,-5.207,-3.558,-1.910,-0.261,1.388,3.037,4.686,6.335,7.983,9.632}},doors={L={x=-3.342,z=-3.621,z1=0.765,y0=0.668,y1=4.883},R={x=3.341,z=-3.621,z1=0.765,y0=0.668,y1=4.883}},exhaust={{-1.235,1.293,9.28},{1.235,1.293,9.28}},dims={front=-8.32,rear=9.58,width=7.33,height=5.25,axle=5.199,rad=1.214,track=2.941},lamps={h={2.68,2.46,-7.62},t={2.22,3.06,9.20}},steer={c={-1.3,3.239,-0.965},n={0.0007,0.3858,0.9226},r=0.634}},
@@ -17373,7 +17452,7 @@ function G.kit3(name)
             local kind,cat,extra=parse3(p.Name)
             if kind then
                 local rel=inv*p.CFrame
-                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceGlass=cat=="G" and meta.glazing or nil,sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
+                local e={part=p,cf=turnY*CFrame.new(rel.Position*k)*rel.Rotation,size=p.Size*k,color=hex(p.Name),cat=cat,kind=kind,sourceAtlas=meta.sourceAtlas,sourceGlass=cat=="G" and meta.glazing or nil,sourceLamp=meta.lampStates and meta.lampStates[p.Name],sourceLivery=cat=="P" and meta.livery or nil,sourceLens=meta.sourceLenses and (cat=="J" or cat=="V"),sourceEmitter=meta.sourceEmitters and (cat=="L" or cat=="R"),sourceInsert=meta.sourceInserts and meta.sourceInserts[p.Name],sourceCaliper=meta.sourceCaliperStock and p.Name:match("_caliper$") and meta.sourceCaliperStock or nil}
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end
@@ -17597,6 +17676,24 @@ end
 function G.lamp(p,cat,on,brake)
     p.MaterialVariant=""
     local Mt=Enum.Material
+    -- These source-exact authored groups have separate optical surfaces and luminous surfaces.
+    -- A gray reflector housing or transparent lens never becomes a bright opaque plate at night.
+    local source=p:GetAttribute("NYDOpticalRole")
+    if source then
+        local day=p:GetAttribute("NYDOpticalColor")
+        local lit=source=="emitter" and (on or cat=="R" and brake)
+        if lit then
+            p.Material=Mt.Neon p.Transparency=0 p.Reflectance=0
+            p.Color=cat=="L" and Color3.fromRGB(255,250,238) or brake and Color3.fromRGB(255,34,38) or Color3.fromRGB(176,12,18)
+        else
+            local lens=source=="lens"
+            local metal=p:GetAttribute("NYDOpticalMetal")
+            p.Material=lens and Mt.Glass or metal and Mt.Metal or Mt.SmoothPlastic
+            p.Color=day p.Transparency=lens and p:GetAttribute("NYDOpticalTransparency") or 0
+            p.Reflectance=lens and .12 or metal and .18 or .12
+        end
+        return
+    end
     if p:GetAttribute("NYDSourceLens") then
         p.Material=Mt.Glass p.Color=cat=="J" and Color3.new(0,0,0) or Color3.fromRGB(255,0,0)
         p.Transparency=cat=="J" and 169/255 or 1-247.4/255 p.Reflectance=.12
@@ -17691,6 +17788,12 @@ local function dress3(p,e,paint)
     if e.sourceCaliper then
         local a=p:FindFirstChildOfClass("SurfaceAppearance") local color=G.color(e.sourceCaliper)
         if a then a.Color=color else p.Color=color end
+    end
+    if e.sourceLamp then
+        p:SetAttribute("NYDOpticalRole",e.sourceLamp.kind)
+        p:SetAttribute("NYDOpticalColor",G.color(e.sourceLamp.color))
+        p:SetAttribute("NYDOpticalTransparency",e.sourceLamp.t or 0)
+        p:SetAttribute("NYDOpticalMetal",e.sourceLamp.metal==true)
     end
     if e.sourceLens then p:SetAttribute("NYDSourceLens",true) end
     if e.sourceEmitter then p:SetAttribute("NYDSourceEmitter",true) end
@@ -25582,7 +25685,17 @@ local function model(G,id,paint)
             end
         end
         local kitModel=G.trafficModel(taxi and "taxi_lod" or "gourami_lod",taxi and 0xF2B30C or paint,.84)
-        if kitModel then return kitModel end
+        if kitModel then
+            if taxi then
+                -- The authorised rigid NYC cab has no roof board in its original low LOD.
+                -- Reuse the game's existing TAXI sign, aligned to the measured .84-scale
+                -- roof at y=4.02..4.112 across this footprint (no floating board).
+                local sign=G.part(kitModel,C(0,4.45,.52),V(3.03,.86,1.13),0xF5DEA9,M.Neon,nil,nil,0)
+                sign.Name="TaxiRoofSign"
+                G.sign(sign,"TAXI",0x181B20,Enum.NormalId.Back,500)
+            end
+            return kitModel
+        end
     end
     local car=G.root(nil,"Traffic")
     local van=not taxi and (id==4 or id==6)
@@ -26177,7 +26290,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             a.obj=nil
         end
     end
-    local generated=0
+    local generated,generation=0,0
     local function limit() return 16+G.quality*7 end
     local quality=G.quality
     local want={}
@@ -26208,12 +26321,19 @@ function Flow.new(G,R,parent,net,userId,graph)
             if G.kit3 and G.trafficReady and G.trafficReady() and generated<limit() and quality==G.quality then
                 serial+=1
                 local style=table.remove(want,1) or STYLES[serial%#STYLES+1]
-                local q=quality
+                local q,epoch=quality,generation
                 local ok,obj=pcall(make,style,serial*4+style)
                 if ok and obj then
-                    if q~=quality or q~=G.quality then obj:Destroy() generated=math.max(0,generated-1)
+                    -- An old in-flight build owns the old generation's count. A quality reset
+                    -- already cleared that count, including Q→other→Q while this coroutine yielded.
+                    if epoch~=generation or q~=quality or q~=G.quality then
+                        obj:Destroy()
+                        if epoch==generation then generated=math.max(0,generated-1) end
                     else local bin=flow.pool[style] or {} flow.pool[style]=bin bin[#bin+1]=obj end
-                elseif not flow.warned then flow.warned=true warn("[NYD] street car builder:",obj) end
+                else
+                    if epoch==generation then generated=math.max(0,generated-1) end
+                    if not flow.warned then flow.warned=true warn("[NYD] street car builder:",obj) end
+                end
             end
         end
     end)
@@ -26228,7 +26348,8 @@ function Flow.new(G,R,parent,net,userId,graph)
             for _,list in pairs(flow.pool) do if #list>0 then obj=table.remove(list) break end end
             if not obj then flow.short=true end -- not enough bodies: the street is shown less far
         end
-        if not obj and urgent then obj=make(a.style,a.id) end
+        -- Retaining visible far bodies cannot grow the ordinary mesh pool beyond its budget.
+        if not obj and urgent and generated<limit() then obj=make(a.style,a.id) end
         if not obj then return false end
         a.obj=obj
         G.fetch(obj,parent)
@@ -26369,9 +26490,29 @@ function Flow.new(G,R,parent,net,userId,graph)
     local function plan(flow,v)
         for i=#alerts,1,-1 do if flow.time-alerts[i].at>1.5 then table.remove(alerts,i) end end
         local near={}
+        -- The Q4 visible retention band extends beyond 800 studs. A rendered car
+        -- must not fall out of following/reservations while its neighbour is still visible.
+        -- Expand only to the actual attached envelope plus ordinary following reach/margin,
+        -- or a newly drawable outer band; never scan all distant traffic after a teleport.
+        local radius=800
+        local q=G.quality or 2
+        local seen=(215+q*109)*(.7+.15*math.clamp(G.range or 3,1,5))
+        local cap=seen*1.12+16
+        if cap+150>radius then
+            local spawn=seen*math.clamp(flow.reach or 1,.62,1)+16
+            if spawn>800 then radius=math.min(cap+150,spawn+150) end
+            local cap2=cap*cap
+            for _,a in ipairs(flow.cars) do if a.obj and a.kind~=9 and a.x then
+                local d=(v.x-a.x)^2+(v.z-a.z)^2
+                if d<=cap2 and d>(radius-150)^2 then radius=math.min(cap+150,math.sqrt(d)+150) end
+            end end
+        end
+        flow.planRadius=radius
+        local radius2=radius*radius
         for _,a in ipairs(flow.cars) do
+            a.emergencyBrake=nil
             if a.hidden and flow.time<a.hidden then if a.taxi then endCab(a) end a.goal=a.cruise settle(a)
-            elseif a.x and (v.x-a.x)^2+(v.z-a.z)^2<800^2 then
+            elseif a.x and (v.x-a.x)^2+(v.z-a.z)^2<radius2 then
                 near[#near+1]=a
             else if a.taxi then endCab(a) end a.goal=a.think and a.think(a) or a.cruise*.62 settle(a) end -- far away nobody waits at lights: the slower pace keeps the streets here as full as there
         end
@@ -26408,6 +26549,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             local block,wide
             local rearClear=true
             local lead=1e3 -- what the moving cars ahead allow
+            local emergency -- only an imminent, parallel same-lane approach
             local other
             if a.lanes then other=math.abs(a.lane-a.lanes[1])<math.abs(a.lane-a.lanes[2]) and a.lanes[2] or a.lanes[1]
             else other=a.lane>14 and 8 or 20 end
@@ -26518,6 +26660,15 @@ function Flow.new(G,R,parent,net,userId,graph)
                         if not block or along<block.along then wide=wide or {} block=wide block.along,block.lat,block.span,block.own=along,lateral+a.lane,span,b.own end
                     end
                     if along>0 and along<129 and math.abs(lateral)<span and (math.cos(a.yaw-b.yaw)>.86 or b.wreck or b.kind~=0 and along<44 and math.abs(lateral)<5.4 and (b.curve or b.pass)) then
+                        -- The ordinary headway brake can be too late when a queue has just stopped.
+                        -- Preserve regular following; only a genuinely closing parallel lane uses
+                        -- the existing stronger brake rate, based on remaining stopping distance.
+                        if b.kind~=0 and a.e and b.e==a.e and b.sign==a.sign and not b.curve and not a.free and not b.free
+                            and math.abs(lateral)<6.4 and math.cos(a.yaw-b.yaw)>.94 and a.velocity>b.velocity+3 then
+                            local available=along-19-a.extra-b.extra+b.velocity*b.velocity/132-a.velocity*.1
+                            local safe=math.sqrt(math.max(0,84*available))
+                            if safe<a.velocity-.5 then emergency=math.min(emergency or safe,safe) end
+                        end
                         local room=along-(b.kind==0 and (b.wreck and 25 or 19) or 19)-a.extra-b.extra-driver.gap
                         if room<follow then
                             follow=room
@@ -26615,6 +26766,7 @@ function Flow.new(G,R,parent,net,userId,graph)
                 a.desired=other a.nextShift=flow.time+(driver.name=="hurry" and 8 or 13) a.blink=flow.time+2.2
             end
             target=cabPlan(a,v,target,free and voluntaryFree,block~=nil or held,panicking,yield,left)
+            if emergency then target=math.min(target,emergency) a.emergencyBrake=target<a.velocity end
             a.goal=target
             a.idle=a.velocity<1 and (a.idle or 0)+.1 or 0
         end
@@ -26817,7 +26969,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end end
             table.clear(activeParking) parkingRevision+=1
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
-            self.pool={} generated=0 quality=G.quality self.fill=self.time+4
+            self.pool={} generated=0 generation+=1 quality=G.quality self.fill=self.time+4
         end
         self.preview=garage
         self.looks=0 -- parking and traffic share the same ray budget, including the first frame
@@ -26857,10 +27009,13 @@ function Flow.new(G,R,parent,net,userId,graph)
         self.reach=self.reach or 1
         if self.short then self.short=nil self.reach=math.max(.62,self.reach-.02) elseif self.reach<1 then self.reach=math.min(1,self.reach+dt*.01) end
         self.turn=0 self.beat=((self.beat or 0)+1)%2
+        -- An unrendered neighbour included in the expanded planner also needs a fresh
+        -- logical position. Beyond that envelope the original coarse updates remain.
+        local fineRadius2=math.max(990,self.planRadius or 800)^2
         for _,a in ipairs(self.cars) do
             local ax,az=a.x,a.z
             if a.free and ax then ax,az=ax-(a.free.mx or 0),az-(a.free.mz or 0) end
-            local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>990^2 and not a.obj
+            local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>fineRadius2 and not a.obj
             local skid=math.clamp((a.cool-self.time)/1.48,0,1)
             local target=(skid>.01 or a.wreck) and 0 or a.goal or a.cruise
             -- R55: a rival that was touched loses some speed; only a real crash stops him
@@ -26868,7 +27023,7 @@ function Flow.new(G,R,parent,net,userId,graph)
             if a.free then target=a.velocity end
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
-            else a.velocity=a.velocity+math.clamp(target-a.velocity,-42*dt,12*dt) end
+            else a.velocity=a.velocity+math.clamp(target-a.velocity,-(a.emergencyBrake and 66 or 42)*dt,12*dt) end
             if self.time>a.blink-1.64 and not a.curve then local r=(a.kind==9 and math.min(13,a.velocity*.12) or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r) end
             if a.free then elseif a.e then advance(a,a.velocity*dt) else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1) end
             if a.free then
@@ -26911,7 +27066,17 @@ function Flow.new(G,R,parent,net,userId,graph)
                 local look=false
                 if not garage and self.time>=(self.arrivalUntil or 0) then look=looking(self,a,dist) end
                 if look==false then on=true elseif look then move(self,a,v,seen) end
-            elseif on and dist>(seen*1.12)^2 then on=false end
+            elseif on and dist>(seen*1.12)^2 then
+                -- Contraction of the pool reach must not remove a body currently visible
+                -- to the player. Keep only the existing body in the R60 425-stud envelope;
+                -- if the shared sight-ray budget is exhausted, unknown is retained, not popped.
+                -- Explicit arrival/garage cleanup and truly distant objects remain unchanged.
+                if garage or self.time<(self.arrivalUntil or 0) or dist>425^2 then on=false
+                else
+                    if a.looked==false then a.lookAt=nil end -- stale negative sight cannot retire a newly visible body
+                    if looking(self,a,dist)==false then on=false end
+                end
+            end
             if self.test or (not self.enabled) or a.kind~=9 and not on or dist>1e11 or garage and dist<140^2 or self.time<(self.protect or 0) and dist<29^2 then
                 if a.obj or a.kind==9 or a.wreck or a.hits or a.guns or a.free then detach(a) end
             elseif show(a,a.kind==9 or fill and dist<82^2) then
@@ -29055,7 +29220,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
     {"taxi_t3",88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
     {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",134256585218353},
-    {"r63_sirocco_v3",106561486315701},{"r63_velaro_v3",74296785961426}, -- R64: original geometry, separate brake assemblies
+    {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",74296785961426}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
     {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
     {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
@@ -29091,6 +29256,9 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"serafina_v3",103954240133269},
     {"valor_v3",114719694815900},
     {"torvane_v3",118600823452527},
+    -- Restore two previously uploaded, genuinely rigid LOW LOD bodies from the local
+    -- credited manifest. The existing Traffic.model legacy lookup/fallback is unchanged.
+    {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -32921,6 +33089,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
