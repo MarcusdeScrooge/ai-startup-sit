@@ -1,12 +1,22 @@
 [
   {
-    "name": "r65_one1_zjafar889_engine_inspect",
-    "uid": "9ed5d043a4194fb9a24cbaa27282d78f",
-    "author": "zjafar889",
-    "title": "Koenigsegg One:1",
+    "name": "r65_maybach_mpgs_inspect",
+    "uid": "979f37a878f04b2a8d888b62ea6027e9",
+    "author": "mpgs.studio",
+    "title": "Mercedes-Benz Maybach 2022",
     "license": "CC BY 4.0",
     "license_url": "http://creativecommons.org/licenses/by/4.0/",
-    "source": "https://sketchfab.com/3d-models/koenigsegg-one1-9ed5d043a4194fb9a24cbaa27282d78f",
-    "note": "Inspection only: official metadata confirms download CC BY 4.0 and author states modeled in Blender; 2.62M triangles, interior explicitly not very detailed, engine not claimed. Check actual detached/engine geometry and possible source-rip signs; do not use or upload without exact physical/provenance/quality proof. No purchase."
+    "source": "https://sketchfab.com/3d-models/mercedes-benz-maybach-2022-979f37a878f04b2a8d888b62ea6027e9",
+    "note": "Inspection only: exact official metadata CC BY4.0 downloadable, author says made in Blender, 2,366,819tris. Exterior preview seen, strong modern luxury benchmark but true cabin/rear seat/doors/trunk/engine not verified; inspect local body/material provenance; no like/contact/purchase, no use/upload without approval."
+  },
+  {
+    "name": "r65_sonder_original_blacksnow_inspect",
+    "uid": "f42d9d13b0404b5b9a2302a4c590a94d",
+    "author": "BlackSnow02",
+    "title": "Mersedes-Benz s65 w222",
+    "license": "CC BY 4.0",
+    "license_url": "http://creativecommons.org/licenses/by/4.0/",
+    "source": "https://sketchfab.com/3d-models/mersedes-benz-s65-w222-f42d9d13b0404b5b9a2302a4c590a94d",
+    "note": "Inspection only of previously credited R57 original donor for current in-game SONDER; official metadata CC BY4.0 downloadable, 558,936tris. Recover actual raw named boot/door source panels and genuine separate upholstery. Verify source lineage/no game-rip before any new adaptation, preserve exact current approved exterior and old source geometry. No invented shapes or automatic upload."
   }
 ]
