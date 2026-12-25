@@ -31,8 +31,12 @@ end
 
 -- bridge: what the server sends reaches the client's stand-in and the other way round
 local handlers,invokes,prompts={},{},{}
+-- Optional extra stand-ins used only by the explicit same-server guest guard; no external players.
+local guestTestPlayers,guestTestOutbox={},{}
+local function allTestPlayers() local t={me} for _,p in ipairs(guestTestPlayers) do if p.Parent then t[#t+1]=p end end return t end
 local function SRV(r) return {Connect=function(_,f) handlers[r.Name]=handlers[r.Name] or {} table.insert(handlers[r.Name],f) return {Disconnect=function() end} end} end
-local function FIRE(r,p,...) if p==me then local a=table.pack(...) local m=remote(r.Name) m.got=m.got or {} m.got[tostring(a[1])]=(m.got[tostring(a[1])] or 0)+1 m.last=a task.defer(function() m.OnClientEvent:Fire(table.unpack(a,1,a.n)) end) end end
+local function FIRE(r,p,...) if p==me then local a=table.pack(...) local m=remote(r.Name) m.got=m.got or {} m.got[tostring(a[1])]=(m.got[tostring(a[1])] or 0)+1 m.last=a task.defer(function() m.OnClientEvent:Fire(table.unpack(a,1,a.n)) end)
+  elseif guestTestOutbox[p] then local a=table.pack(...) a.remote=r.Name guestTestOutbox[p][#guestTestOutbox[p]+1]=a end end
 local function FIREALL(r,...) FIRE(r,me,...) end
 local function TRIG(prompt) return {Connect=function(_,f) prompts[prompt]=f return {Disconnect=function() end} end} end
 local function call(name,...)
@@ -42,8 +46,8 @@ end
 FORWARD=function(name,...) call(name,...) end
 INVOKE=function(name,...) local f=invokes[name] if f then return f(me,...) end end
 local typeof_=typeof
-local function typeof(x) if x==me then return "Instance" end return typeof_(x) end
+local function typeof(x) if x==me or guestTestOutbox[x] then return "Instance" end return typeof_(x) end
 over.GetPropertyChangedSignal=function() return signal() end
-local PlayersServer=proxy(Players,{GetPlayers=function() return {me} end,GetPlayerFromCharacter=function(_,c) return c~=nil and c==over.Character and me or nil end,
+local PlayersServer=proxy(Players,{GetPlayers=allTestPlayers,GetPlayerFromCharacter=function(_,c) if c and c==over.Character then return me end for _,p in ipairs(guestTestPlayers) do if c and c==p.Character then return p end end end,
   PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayerByUserId=function() return me end})
 ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS elseif n=="Players" then return PlayersServer end return REAL:GetService(n) end,BindToClose=function() end})

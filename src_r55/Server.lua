@@ -503,6 +503,7 @@ function Economy.buy(p,id)
     local pr=profile[p]
     local price=PRICES[id]
     if not pr or not price then return "unknown" end
+    if Atelier.estate and Atelier.estate.guests and Atelier.estate.guests.isGuest(p) then return "guest" end
     if Atelier.auctionOnly and Atelier.auctionOnly[id] then return "auction" end
     if pr.auctionTxn then return "busy" end
     -- Keep temporary play, free cars and existing property usable, but never sell new paid property without a writable wallet.
@@ -986,6 +987,8 @@ end
 Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
+    if Atelier.estate and Atelier.estate.guests then Atelier.estate.guests.reset(p) end
+    p:SetAttribute("GuestVisit",false)
     if Atelier.career and Atelier.career.patrol then Atelier.career.patrol.reset(p) end
     p:SetAttribute("InStore",false) p:SetAttribute("NYDOwnDriving",nil)
     p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("Studio",false) p:SetAttribute("NoCar",true)

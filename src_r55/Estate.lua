@@ -887,12 +887,124 @@ local function buildHall(R,Motors,d,auction)
 end
 
 -- ===================================================================== server
+-- R64: visits use existing shared apartment rooms, never private instances or another player's wallet.
+-- The recipient must consent, then physically enter the public home portal. All tickets are ephemeral.
+Estate.GUEST_INVITE=35 Estate.GUEST_PERMIT=300 Estate.GUEST_COOLDOWN=10 Estate.GUEST_MAX=2
+function Estate.guestController(c)
+    local G={}
+    local pending,active,last={},{},{}
+    local function send(p,op,data) if p and p.Parent then c.send(p,op,data) end end
+    local function notice(p,text) send(p,"guestNotice",text) end
+    local function count(host)
+        local n,a=0,0
+        for _,r in pairs(pending) do if r.host==host then n+=1 end end
+        for _,r in pairs(active) do if r.host==host then a+=1 end end
+        return n,a
+    end
+    local function hostState(host)
+        local n,a=count(host) send(host,"guestHostState",{pending=n,active=a})
+    end
+    local function hostOK(r)
+        return r.host.Parent and r.host.Character==r.hostChar and c.hostHome(r.host)==r.home
+    end
+    local function guestOK(r,travel)
+        return r.guest.Parent and r.guest.Character==r.guestChar and c.recipientOK(r.guest,travel)
+    end
+    local function cancel(r,reason,move)
+        local wasActive=active[r.guest]==r
+        if pending[r.guest]==r then pending[r.guest]=nil end
+        if wasActive then
+            active[r.guest]=nil
+            -- Exit while the actual visit marker still identifies the occupied home; a displaced living visitor
+            -- must not be stranded high above the street, and a dead/replaced/already-transitioned avatar never moves.
+            if move and r.guest.Character==r.guestChar then c.exit(r.guest,r.home) end
+            c.clear(r.guest)
+        end
+        send(r.guest,"guestEnded",{token=r.token,reason=reason}) hostState(r.host)
+    end
+    local function outgoing(host)
+        local t={} for _,r in pairs(pending) do if r.host==host then t[#t+1]=r end end
+        for _,r in pairs(active) do if r.host==host then t[#t+1]=r end end return t
+    end
+    function G.isGuest(p) return active[p]~=nil end
+    function G.invite(host,uid)
+        local home=c.hostHome(host)
+        if not home or active[host] then notice(host,"ПРИГЛАШАЙТЕ ИЗ СВОЕЙ КВАРТИРЫ") return false end
+        local now=c.clock()
+        if now<(last[host] or -1) then notice(host,"ПОДОЖДИТЕ ПЕРЕД СЛЕДУЮЩИМ ПРИГЛАШЕНИЕМ") return false end
+        if type(uid)~="number" or uid~=uid or uid%1~=0 or uid<=0 or uid==host.UserId then return false end
+        local guest for _,p in ipairs(c.players()) do if p.UserId==uid and p~=host and p.Parent then guest=p break end end
+        if not guest or not c.recipientOK(guest,false) or pending[guest] or active[guest] then notice(host,"ИГРОК СЕЙЧАС НЕДОСТУПЕН ДЛЯ ВИЗИТА") return false end
+        local n,a=count(host) if n+a>=Estate.GUEST_MAX then notice(host,"МАКСИМУМ ДВА ПРИГЛАШЕНИЯ ИЛИ ГОСТЯ") return false end
+        last[host]=now+Estate.GUEST_COOLDOWN
+        local r={host=host,guest=guest,home=home,token=c.token(),expires=now+Estate.GUEST_INVITE,hostChar=host.Character,guestChar=guest.Character,phase="invite"}
+        pending[guest]=r
+        local name=host.DisplayName or host.Name or "Игрок" local ok,cut=pcall(utf8.offset,name,25) if ok and cut then name=name:sub(1,cut-1) end
+        send(guest,"guestInvitation",{token=r.token,home=home,title=c.title(home),name=name,expires=r.expires})
+        notice(host,"ПРИГЛАШЕНИЕ ОТПРАВЛЕНО") hostState(host) return true
+    end
+    function G.accept(guest,token)
+        local r=pending[guest] if not r or r.phase~="invite" or r.token~=token then return false end
+        if c.clock()>=r.expires or not hostOK(r) or not guestOK(r,false) then cancel(r,"ПРИГЛАШЕНИЕ НЕДОСТУПНО",false) return false end
+        r.phase="permit" r.expires=c.clock()+Estate.GUEST_PERMIT
+        send(guest,"guestPermit",{token=r.token,home=r.home,title=c.title(r.home),expires=r.expires})
+        notice(r.host,"ГОСТЬ ПРИНЯЛ ПРИГЛАШЕНИЕ  •  ВХОД ЧЕРЕЗ ДВЕРЬ") hostState(r.host) return true
+    end
+    function G.decline(guest,token)
+        local r=pending[guest] if not r or r.token~=token then return false end
+        cancel(r,"ПРИГЛАШЕНИЕ ОТМЕНЕНО",false) notice(r.host,"ПРИГЛАШЕНИЕ ОТМЕНЕНО") return true
+    end
+    -- Called by the actual public door prompt; a consent ticket is never a remote teleport.
+    function G.enter(guest,home)
+        local r=pending[guest]
+        if not r or r.phase~="permit" or r.home~=home then return false,false end
+        if c.clock()>=r.expires or not hostOK(r) or not guestOK(r,false) or not c.doorOK(guest,home) then
+            cancel(r,"ВИЗИТ НЕДОСТУПЕН",false) return true,false
+        end
+        if not c.enter(guest,home) then cancel(r,"ВИЗИТ НЕДОСТУПЕН",false) return true,false end
+        pending[guest]=nil active[guest]=r r.phase="active"
+        send(guest,"guestActive",{token=r.token,home=home,title=c.title(home)})
+        notice(r.host,"ГОСТЬ ПРИШЁЛ") hostState(r.host) return true,true
+    end
+    function G.leave(guest,move)
+        local r=active[guest] or pending[guest] if not r then return false end
+        cancel(r,"ВИЗИТ ЗАВЕРШЁН",move==true) return true
+    end
+    function G.endHost(host)
+        for _,r in ipairs(outgoing(host)) do cancel(r,"ХОЗЯИН ЗАВЕРШИЛ ВИЗИТ",true) end
+        hostState(host)
+    end
+    function G.reset(p)
+        -- Character reset/departure: never teleport the departing/dead/replaced guest.
+        G.leave(p,false)
+        for _,r in ipairs(outgoing(p)) do cancel(r,"ХОЗЯИН УШЁЛ  •  ВИЗИТ ЗАВЕРШЁН",true) end
+        if not p.Parent then last[p]=nil end
+    end
+    function G.tick()
+        local now=c.clock() local bad={}
+        for p,t in pairs(last) do if not p.Parent or now>=t then last[p]=nil end end
+        for _,r in pairs(pending) do
+            if now>=r.expires or not hostOK(r) or not guestOK(r,r.phase=="permit") then bad[#bad+1]={r,false} end
+        end
+        for _,r in pairs(active) do
+            if not r.guest.Parent or r.guest.Character~=r.guestChar then bad[#bad+1]={r,false}
+            elseif not c.visitOK(r.guest,r.home) then bad[#bad+1]={r,true}
+            elseif not hostOK(r) then bad[#bad+1]={r,true} end
+        end
+        for _,b in ipairs(bad) do local r=b[1]
+            if pending[r.guest]==r or active[r.guest]==r then cancel(r,b[2] and "ХОЗЯИН УШЁЛ  •  ВИЗИТ ЗАВЕРШЁН" or "ВИЗИТ ЗАВЕРШЁН",b[2]) end
+        end
+    end
+    return G
+end
+
 function Estate.server(c)
     local R,Motors,Economy,PRICES,profile=c.R,c.Motors,c.Economy,c.PRICES,c.profile
     local Http=game:GetService("HttpService")
     local net=Instance.new("RemoteEvent") net.Name="EstateNet" net.Parent=c.store
     local E={}
     local flats,ready,busy={}, {}, {}
+    local guests
     local function note(p,text) c.foot:FireClient(p,"note",text) end
     local function owns(p,id) local pr=profile[p] return (PRICES[id] or 0)==0 or pr~=nil and pr.owned[id]==true end
     local function life(p) local pr=profile[p] if not pr then return end pr.life=type(pr.life)=="table" and pr.life or {} return pr.life end
@@ -910,7 +1022,7 @@ function Estate.server(c)
     local function workshopFit(p,id,m)
         local pr=profile[p] local f=flats[p:GetAttribute("Studio") or ""]
         local root,h=c.rootOf(p)
-        return pr~=nil and f~=nil and owns(p,f.id) and owns(p,id) and p:GetAttribute("WorkshopCar")==id
+        return pr~=nil and f~=nil and (not guests or not guests.isGuest(p)) and owns(p,f.id) and owns(p,id) and p:GetAttribute("WorkshopCar")==id
             and p:GetAttribute("OnFoot")==false and not p:GetAttribute("InStore") and c.stars(p)==0
             and root~=nil and root.Anchored and h~=nil and h.Health>0 and workshopAsset(m)
     end
@@ -935,6 +1047,8 @@ function Estate.server(c)
     local function enter(p,id,where)
         local f=flats[id]
         if not f then return end
+        if guests then guests.reset(p) end
+        p:SetAttribute("GuestVisit",false)
         p:SetAttribute("NoCar",true) p:SetAttribute("InStore",false)
         p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
         p:SetAttribute("InApartment",id) p:SetAttribute("InParking",where=="park" and id or false)
@@ -956,7 +1070,83 @@ function Estate.server(c)
             p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
         end
     end
-    local function away(p) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil) end
+    local function away(p,skipGuest)
+        if guests and not skipGuest then guests.reset(p) end
+        p:SetAttribute("GuestVisit",false) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
+    end
+    local function physicalSeat(root,h)
+        -- SeatPart can outlive the actual native SeatWeld/Occupant after a manual stand.
+        -- Treat any real occupancy, exact attachment, or seated state as seated; only a
+        -- detached, non-seated stale reference is ignored. Never change seat state here.
+        if h.Sit or h:GetState()==Enum.HumanoidStateType.Seated then return true end
+        local seat=h.SeatPart
+        if not seat then return false end
+        if not (seat:IsA("Seat") or seat:IsA("VehicleSeat")) then return true end
+        if seat.Occupant==h then return true end
+        local weld=seat:FindFirstChild("SeatWeld")
+        return weld~=nil and weld:IsA("Weld") and weld.Part0==seat and weld.Part1==root
+    end
+    local function living(p,allowSeat)
+        if not p or not p.Parent or not profile[p] then return end
+        local root,h=c.rootOf(p)
+        if root and h and h.Health>0 and (allowSeat or not physicalSeat(root,h)) then return root,h end
+    end
+    local function inRoom(p,id)
+        local rec=flats[id] local root,h=living(p,true) -- sitting on the actual living-room furniture is a valid visit
+        if not rec or rec.data.house or not root then return end
+        local f=rec.data local q=f.base:PointToObjectSpace(root.Position)
+        local zmin=rec.tier>=3 and -21-Estate.TERRACE or -21
+        if q.X>=-33 and q.X<=(f.wing and 81 or 33) and q.Y>=-1 and q.Y<=16 and q.Z>=zmin and q.Z<=21 then return root,h end
+    end
+    local function hostHome(p)
+        local id=p:GetAttribute("Home") local root,h=inRoom(p,id)
+        if root and (not root.Anchored or physicalSeat(root,h)) and p:GetAttribute("OnFoot")==true and p:GetAttribute("InApartment")==id and owns(p,id)
+            and not p:GetAttribute("InParking") and not p:GetAttribute("Studio") and not p:GetAttribute("InStore") and not p:GetAttribute("GuestVisit") and c.stars(p)==0
+            and not p.Character:FindFirstChildWhichIsA("Tool") then return id end
+    end
+    local function recipientOK(p,travel)
+        local root=living(p)
+        if not root or c.stars(p)>0 or p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or p:GetAttribute("InStore") or p:GetAttribute("GuestVisit") or (p:GetAttribute("ShopVisit") or 0)~=0 or p:GetAttribute("Getaway") then return false end
+        if p:GetAttribute("OnFoot")==true then return (travel==true or not root.Anchored) and not p.Character:FindFirstChildWhichIsA("Tool") end
+        local id=p:GetAttribute("NYDOwnDriving")
+        return travel==true and p:GetAttribute("NoCar")==false and type(id)=="string" and byId(id)~=nil and owns(p,id)
+    end
+    local function doorOK(p,id)
+        local rec=flats[id] local root=living(p)
+        return rec and not rec.data.house and root and not root.Anchored and p:GetAttribute("OnFoot")==true and (root.Position-rec.portal.door.Position).Magnitude<15
+    end
+    guests=Estate.guestController({players=c.players,clock=function() return workspace:GetServerTimeNow() end,token=function() return Http:GenerateGUID(false) end,
+        hostHome=hostHome,recipientOK=recipientOK,doorOK=doorOK,title=function(id) return flats[id].data.title end,
+        send=function(p,op,data) net:FireClient(p,op,data) end,
+        enter=function(p,id)
+            local rec=flats[id] if not rec or not doorOK(p,id) then return false end
+            p:SetAttribute("GuestVisit",id) p:SetAttribute("NoCar",true) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
+            p:SetAttribute("InApartment",id) p:SetAttribute("InParking",false) walk(p,rec.room.inside) return true
+        end,
+        visitOK=function(p,id) return inRoom(p,id)~=nil and p:GetAttribute("GuestVisit")==id and p:GetAttribute("InApartment")==id and p:GetAttribute("OnFoot")==true and not p:GetAttribute("InParking") and not p:GetAttribute("Studio") and c.stars(p)==0 end,
+        clear=function(p)
+            if p.Parent then
+                local id=p:GetAttribute("GuestVisit") p:SetAttribute("GuestVisit",false)
+                if id and p:GetAttribute("InApartment")==id then p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) end
+            end
+        end,
+        exit=function(p,id)
+            local rec=flats[id] local root,h=living(p,true)
+            if rec and root and p:GetAttribute("OnFoot")==true and p:GetAttribute("GuestVisit")==id and p:GetAttribute("InApartment")==id
+                and not p:GetAttribute("InParking") and not p:GetAttribute("Studio") then
+                -- Roblox Seat:Sit creates a physical SeatWeld. Clear that exact living
+                -- character's weld before teleport; Sit=false alone can leave it attached.
+                -- Never release an unrelated occupant or touch furniture transforms.
+                local seat=h.SeatPart
+                if seat then
+                    local weld=seat:FindFirstChild("SeatWeld")
+                    if seat.Occupant==h and weld and weld:IsA("Weld") and weld.Part0==seat and weld.Part1==root then weld:Destroy() end
+                    h.Sit=false
+                end
+                away(p,true) walk(p,rec.data.door*C(0,3.6,-7))
+            end
+        end})
+    E.guests=guests
     -- a car of his own goes out into the street at pos, the player sits in it
     local function dispatch(p,i,pos,yaw)
         if not Motors.sourceReady(Motors[i]) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
@@ -1027,9 +1217,16 @@ function Estate.server(c)
         if f and at and owns(p,id) and (V(at.X,0,at.Z)-f.curb).Magnitude<40 then garage(p,id) end
     end
     function ops.home(p) garage(p,p:GetAttribute("Home") or "studio") end
+    function ops.guestInvite(p,uid) guests.invite(p,uid) end
+    function ops.guestAccept(p,token) guests.accept(p,token) end
+    function ops.guestDecline(p,token) guests.decline(p,token) end
+    function ops.guestLeave(p) guests.leave(p,true) end
+    function ops.guestEndHost(p) guests.endHost(p) end
+    local guestBlocked={drive=true,tune=true,back=true,out=true,look=true,mod=true,modlist=true,hop=true,park=true,home=true}
     net.OnServerEvent:Connect(function(p,op,a,b,d)
         local fn=type(op)=="string" and ops[op]
         if not fn then return end
+        if guestBlocked[op] and guests.isGuest(p) then note(p,"В ГОСТЯХ ПАРКИНГ И ТЮНИНГ НЕДОСТУПНЫ") return end
         if op=="look" or op=="modlist" or op=="hop" then pcall(fn,p,a,b,d) return end
         if busy[p] then return end
         busy[p]=true
@@ -1037,13 +1234,14 @@ function Estate.server(c)
         if not ok then warn("[NYD] estate "..op..": "..tostring(err)) end
         task.delay(.4,function() busy[p]=nil end)
     end)
-    game:GetService("Players").PlayerRemoving:Connect(function(p) ready[p]=nil busy[p]=nil end)
+    game:GetService("Players").PlayerRemoving:Connect(function(p) guests.reset(p) ready[p]=nil busy[p]=nil end)
     -- ---------- buildings
     -- who walks into the beach house is "at home" there; in its garden he is in the street like everybody (cars, prompts)
     task.spawn(function()
         local list={} for _,f in ipairs(R.flats) do if f.house then list[#list+1]=f end end
-        while #list>0 do
+        while true do
             task.wait(.35)
+            guests.tick()
             for _,p in ipairs(c.players()) do
                 local root=c.rootOf(p)
                 if root and p:GetAttribute("OnFoot") and not p:GetAttribute("InParking") then
@@ -1073,6 +1271,8 @@ function Estate.server(c)
             outside.Triggered:Connect(function(p)
                 if not near(p) or not profile[p] then return end
                 if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                local handled=guests.enter(p,f.id) if handled then return end
+                if guests.isGuest(p) then note(p,"СНАЧАЛА ЗАВЕРШИТЕ ВИЗИТ") return end
                 if owns(p,f.id) then life(p).home=f.id c.touch(p) share(p)
                 else note(p,"ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
                 if f.house then walk(p,rec.room.porch) return end
@@ -1092,7 +1292,12 @@ function Estate.server(c)
                 end)
             end
             rec.room.leave.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id or f.house and p:GetAttribute("OnFoot") then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
-            rec.room.down.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then p:SetAttribute("InParking",f.id) walk(p,bayside(f.id)) end end)
+            rec.room.down.Triggered:Connect(function(p)
+                if p:GetAttribute("InApartment")~=f.id then return end
+                if guests.isGuest(p) or not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  В ГОСТЯХ НЕДОСТУПЕН") return end
+                local root=living(p) if not root or (root.Position-rec.room.down.Parent.Position).Magnitude>12 then return end
+                guests.reset(p) p:SetAttribute("InParking",f.id) walk(p,bayside(f.id))
+            end)
             rec.park.toFlat.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end)
             rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
         end)
@@ -1156,6 +1361,72 @@ function Estate.client(c)
     veilText.Font=Enum.Font.GothamBold veilText.TextSize=20 veilText.TextColor3=Color3.fromRGB(225,232,240) veilText.TextTransparency=1 veilText.Text="" veilText.Parent=veil
     local veilTo,veilNow=0,0
     function E.veil(on,text) veilTo=on and 1 or 0 if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end
+    -- Lightweight, non-blocking consent card. It never opens a full-screen menu or changes camera/input.
+    local invite,permit,visitRoute,previousRoute,previousManual
+    E.guestState={pending=0,active=0,notice=""}
+    local cardGui=Instance.new("ScreenGui") cardGui.Name="NYDGuestInvitation" cardGui.ResetOnSpawn=false cardGui.IgnoreGuiInset=false cardGui.DisplayOrder=122 cardGui.Enabled=false cardGui.Parent=player:WaitForChild("PlayerGui")
+    local card=Instance.new("Frame") card.Name="GuestConsent" card.AnchorPoint=Vector2.new(.5,0) card.Position=UDim2.fromScale(.5,.025) card.Size=UDim2.new(.92,0,0,146) card.BackgroundColor3=hex(0x151C25) card.BorderSizePixel=0 card.Active=true card.Parent=cardGui
+    local maxSize=Instance.new("UISizeConstraint") maxSize.MaxSize=Vector2.new(440,146) maxSize.Parent=card
+    local round=Instance.new("UICorner") round.CornerRadius=UDim.new(0,12) round.Parent=card
+    local function label(name,y,h,size,color)
+        local l=Instance.new("TextLabel") l.Name=name l.BackgroundTransparency=1 l.Position=UDim2.new(.035,0,0,y) l.Size=UDim2.new(.93,0,0,h) l.Font=Enum.Font.GothamMedium l.TextSize=size l.TextColor3=hex(color) l.TextWrapped=true l.Parent=card return l
+    end
+    local title=label("GuestTitle",6,27,16,0xF5E9CE) local body=label("GuestBody",36,57,12,0xD5DCE5)
+    local function action(name,text,x,color,fg)
+        local b=Instance.new("TextButton") b.Name=name b.Text=text b.Font=Enum.Font.GothamBold b.TextSize=14 b.TextColor3=hex(fg) b.BackgroundColor3=hex(color) b.BorderSizePixel=0 b.Position=UDim2.new(x,0,0,97) b.Size=UDim2.new(.45,0,0,44) b.Parent=card
+        local r=Instance.new("UICorner") r.CornerRadius=UDim.new(0,8) r.Parent=b return b
+    end
+    local accept=action("GuestAccept","ПРИНЯТЬ",.035,0xD6B05E,0x10141A)
+    local decline=action("GuestDecline","ОТКЛОНИТЬ",.515,0x293547,0xF5F7FA)
+    local function hideInvitation() invite=nil cardGui.Enabled=false end
+    function E.guestAcceptTap() if invite then local token=invite.token hideInvitation() net:FireServer("guestAccept",token) end end
+    function E.guestDeclineTap() if invite then local token=invite.token hideInvitation() net:FireServer("guestDecline",token) end end
+    accept.Activated:Connect(E.guestAcceptTap) decline.Activated:Connect(E.guestDeclineTap)
+    local function guestFlat(id) for _,f in ipairs(R.flats) do if f.id==id and not f.house then return f end end end
+    function E.guestCanInvite()
+        local id=player:GetAttribute("Home")
+        return guestFlat(id)~=nil and owned(id) and player:GetAttribute("OnFoot")==true and player:GetAttribute("InApartment")==id
+            and not player:GetAttribute("InParking") and not player:GetAttribute("Studio") and not player:GetAttribute("GuestVisit") and (player:GetAttribute("Wanted") or 0)==0
+    end
+    function E.guestInvite(uid) if E.guestCanInvite() then net:FireServer("guestInvite",uid) end end
+    function E.guestEndHost() net:FireServer("guestEndHost") end
+    function E.guestLeave() net:FireServer("guestLeave") end
+    function E.guestPermit() return permit end
+    function E.guestNodes() return {gui=cardGui,card=card,accept=accept,decline=decline,title=title,body=body} end
+    local function releaseRoute()
+        local L=G.life
+        if L and visitRoute then
+            if L.nav==visitRoute then L.go(previousRoute,previousManual)
+            elseif L.jobPrevious==visitRoute then L.jobPrevious,L.jobManual=previousRoute,previousManual end
+        end
+        visitRoute,previousRoute,previousManual=nil,nil,nil
+    end
+    local function guestNotice(text)
+        E.guestState.notice=text or "" ui:message(E.guestState.notice,3,c.now())
+    end
+    local function guestEvent(op,a)
+        if op=="guestInvitation" and type(a)=="table" and a.expires>workspace:GetServerTimeNow() then
+            invite=a title.Text="ПРИГЛАШЕНИЕ В ГОСТИ"
+            body.Text=(a.name or "Игрок").."  •  "..(a.title or "Квартира").."\nПринять = маршрут к двери. Если хозяин уйдёт, визит закончится у входа."
+            cardGui.Enabled=true
+        elseif op=="guestPermit" and type(a)=="table" then
+            hideInvitation() permit=a releaseRoute()
+            local f=guestFlat(a.home) local L=G.life
+            if f and L and not (L.job and L.job.phase=="ride") then
+                previousRoute,previousManual=L.nav,L.manual
+                visitRoute={kind="home",icon="🏠",name="В ГОСТИ: "..f.title,p=f.door.Position}
+                L.go(visitRoute,true)
+            end
+            guestNotice("ПРИГЛАШЕНИЕ ПРИНЯТО  •  ВОЙДИТЕ ЧЕРЕЗ ДВЕРЬ")
+        elseif op=="guestActive" then hideInvitation() permit=nil releaseRoute() guestNotice("ВЫ В ГОСТЯХ  •  ВЫХОД ЧЕРЕЗ ДВЕРЬ")
+        elseif op=="guestEnded" and type(a)=="table" then
+            if invite and invite.token==a.token then hideInvitation() end
+            if permit and permit.token==a.token then permit=nil releaseRoute() end
+            guestNotice(a.reason or "ВИЗИТ ЗАВЕРШЁН")
+        elseif op=="guestHostState" and type(a)=="table" then E.guestState.pending=a.pending or 0 E.guestState.active=a.active or 0
+        elseif op=="guestNotice" and type(a)=="string" then guestNotice(a) else return end
+        if G.career and G.career.guestRefresh then G.career.guestRefresh() end
+    end
     -- ---------- "you may drive in here"
     function E.offer(x,z)
         if player:GetAttribute("OnFoot") or G.limbo then return end
@@ -1342,7 +1613,7 @@ function Estate.client(c)
             end
         elseif room and street.on then
             for _,f in ipairs(R.flats) do
-                local spots=f.id==room and Estate.CAR_SPOTS[f.id]
+                local spots=not player:GetAttribute("GuestVisit") and f.id==room and Estate.CAR_SPOTS[f.id]
                 if spots and not f.house then
                     local list=E.garage()
                     for k,s in ipairs(spots) do local i=list[(k-1)%math.max(1,#list)+1] if i and (k<=#list) then want["sky"..k]={i=i,cf=f.base*C(s.x,.64,s.z)*A(0,.6+k,0),spin=true,mine=true} end end
@@ -1421,6 +1692,9 @@ function Estate.client(c)
         local refreshed=false
         if refresh or now>nextLook then
             refresh=false nextLook=now+.5 budget=2 refreshed=true
+            local serverTime=workspace:GetServerTimeNow()
+            if invite and serverTime>=invite.expires then hideInvitation() end
+            if permit and serverTime>=permit.expires then permit=nil releaseRoute() end
             gateState()
             if G.placeCash then G.placeCash() end
             sight()
@@ -1458,7 +1732,7 @@ function Estate.client(c)
             if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
         end
     end
-    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) end end)
+    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) else guestEvent(op,a) end end)
     local lastRoom=player:GetAttribute("InApartment")
     player:GetAttributeChangedSignal("InApartment"):Connect(function()
         local room=player:GetAttribute("InApartment")

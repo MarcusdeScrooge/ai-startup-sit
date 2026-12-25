@@ -486,8 +486,40 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
-        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"}},44)
+        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"},{"guests","ГОСТИ"}},44)
         p=box(p,0,50,w,h-50,ink,1) h-=50
+        if sub.people=="guests" then
+            local E=G.estate local state=E and E.guestState or {} local permit=E and E.guestPermit() local visiting=player:GetAttribute("GuestVisit")
+            local host=E and E.guestCanInvite() local dh=tall and 148 or 120
+            local card=box(p,0,0,w,dh,host and 0x15291F or panel,0,16) card.Name="GuestPhoneCard"
+            local bw=tall and 132 or 154 local bx=w-bw-8 local lw=bx-26
+            text(card,14,9,lw,22,host and "ВЫ ДОМА" or visiting and "ВЫ В ГОСТЯХ" or permit and "ВИЗИТ ПРИНЯТ" or "ГОСТИ",15,host and mint or paper,left,heavy)
+            if host then
+                text(card,14,32,lw,20,"ГОСТИ "..(state.active or 0).."  •  ПРИГЛ. "..(state.pending or 0).."/2",12,mint,left,heavy)
+                button(card,bx,6,bw,44,"ЗАВЕРШИТЬ",12,line,paper,function() E.guestEndHost() end).Name="GuestEndHost"
+            elseif visiting or permit then
+                button(card,bx,6,bw,44,visiting and "ВЫЙТИ" or "ОТМЕНИТЬ",12,amber,ink,function() E.guestLeave() if visiting then K.close() end end).Name="GuestLeave"
+            end
+            local desc=host and "Пригласите игрока пешком в городе. Он сам примет приглашение и войдёт через дверь. Общая квартира, без доступа к вашему паркингу."
+                or visiting and "Вы в гостях. Паркинг и покупки недоступны; выход через дверь. Если хозяин уйдёт, вы вернётесь к входу."
+                or permit and "До входа нужно добраться самостоятельно. Войдите через дверь квартиры в течение пяти минут."
+                or "Войдите в свою квартиру, чтобы пригласить игрока из этого сервера. Приглашение не переносит его автоматически."
+            para(card,14,57,w-28,dh-63,type(state.notice)=="string" and state.notice~="" and state.notice or desc,13,dim)
+            if host then
+                local people={} for _,q in ipairs(Players:GetPlayers()) do if q~=player and q:GetAttribute("OnFoot")==true and not q:GetAttribute("InApartment") and not q:GetAttribute("InParking") and not q:GetAttribute("InStore") and not q:GetAttribute("GuestVisit") and (q:GetAttribute("Wanted") or 0)==0 then people[#people+1]=q end end
+                table.sort(people,function(a,b) return a.DisplayName<b.DisplayName end)
+                local y=dh+8 text(p,0,y,w,24,"ИГРОКИ ПЕШКОМ В ГОРОДЕ",13,paper,left,heavy) y+=28
+                local list=scroll(p,0,y,w,math.max(40,h-y),#people*58) list.Name="GuestPlayerList"
+                if #people==0 then para(list,6,6,w-20,48,"Сейчас нет доступных игроков. Загляните позже.",13,dim) end
+                for i,q in ipairs(people) do
+                    local row=box(list,0,(i-1)*58,w-12,52,panel,0,12)
+                    text(row,12,5,w-150,22,q.DisplayName,14,paper,left,heavy)
+                    text(row,12,28,w-150,18,q:GetAttribute("Title") or "НОВИЧОК",11,dim)
+                    button(row,w-132,4,112,44,"ПРИГЛАСИТЬ",11,amber,ink,function() E.guestInvite(q.UserId) end).Name="GuestInvite_"..q.UserId
+                end
+            end
+            return
+        end
         if sub.people=="patrol" then
             local state=K.patrol local dh=tall and 160 or 118
             local d=box(p,0,0,w,dh,state.duty and 0x15291F or panel,0,16) d.Name="PatrolCard"
@@ -638,6 +670,7 @@ function Phone.client(c)
         if st then pages[page](inner,inner.Size.X.Offset,inner.Size.Y.Offset) else para(inner,4,10,300,40,"Телефон включается…",14,dim) end
     end
     function K.isOpen() return view~=nil end
+    function K.guestRefresh() if view and page=="people" and sub.people=="guests" then draw() end end
     function K.close() if view then view.root:Destroy() view=nil K.sure=nil street.menu=false end end
     function K.open(which)
         local garage,visiting=c.state()

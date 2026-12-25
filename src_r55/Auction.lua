@@ -155,7 +155,9 @@ function A.server(c)
     local function near(p)
         local board=E.board
         local root,h=c.rootOf(p)
-        return board and board.Parent and p.Parent and root and h and h.Health>0 and p:GetAttribute("OnFoot")==true and (root.Position-board.Position).Magnitude<=15
+        return board and board.Parent and p.Parent and root and h and h.Health>0 and p:GetAttribute("OnFoot")==true
+            and not (p:GetAttribute("GuestVisit") or p:GetAttribute("InApartment") or p:GetAttribute("InParking") or p:GetAttribute("Studio") or p:GetAttribute("InStore"))
+            and (root.Position-board.Position).Magnitude<=15
     end
     local function canPay(p,amount)
         local pr=c.profile[p]

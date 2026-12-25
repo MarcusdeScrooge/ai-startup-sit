@@ -3316,6 +3316,198 @@ do
     local cam=CAM() if cam then vis.tick(cam.CFrame.Position,G.quality) end
     report("boutiquelod", "four quality levels, hysteresis, own/macro visible, late/removed/respawn, preserved meshes",#remoteParts,#displayParts,"actual showroom hidden/restored",n)
   end)
+  guard("guests64",function()
+    local Estate=module("Estate") local server=H.estate local pr=H.profile[me]
+    local t0=os.clock() repeat task.wait(.2) until server and server.guests and G.estate and G.career or os.clock()-t0>20
+    assert(server and server.guests and G.estate and G.career and pr,"actual Estate/client unavailable")
+    local auction=H.auction local startAuction=os.clock()
+    repeat task.wait(.25) until auction and auction.board and auction.lot or os.clock()-startAuction>60
+    assert(auction and auction.board and auction.lot,"actual auction board unavailable for guest bypass guard")
+    local f=server.flats.loft local ctl=server.guests assert(f and f.portal and f.room,"actual loft unavailable")
+    local function promptFor(part,action)
+      for q,fn in pairs(prompts) do if q.Parent==part and q.ActionText:find(action,1,true) then return q,fn end end
+    end
+    local outPrompt,out=promptFor(f.portal.door,"Войти") assert(outPrompt and out,"actual public door prompt not wired")
+    local leave=prompts[f.room.leave] local down=prompts[f.room.down] assert(leave and down,"actual inside prompts not wired")
+    local attrs={"Home","InApartment","InParking","Studio","NoCar","Wanted","OnFoot","InStore","ShopVisit","GuestVisit","NYDOwnDriving"}
+    local savedAttrs={} for _,k in ipairs(attrs) do savedAttrs[k]=me:GetAttribute(k) end
+    local savedCF=me.Character:GetPivot() local savedAnchor=me.Character.HumanoidRootPart.Anchored local savedLimbo=G.limbo
+    local savedNav,savedManual=G.life.nav,G.life.manual
+    local oldCash,oldRev,oldDirty,oldLoft=pr.cash,pr.rev,H.dirty[me],pr.owned.loft
+    pr.life=pr.life or {} local oldHome=pr.life.home local marker=pr.life.guestGuardMarker pr.life.guestGuardMarker="KEEP"
+    local career=pr.life.career local oldFinds,oldBeen
+    if career then oldFinds,oldBeen=career.finds,career.been local all,been={},{} for _,w in ipairs(module("Career").places) do all[w[1]]=1 been[w[1]]=1 end career.finds,career.been=all,been end
+    pr.owned.loft=true H.economy.add(me,0,"guest-test-setup")
+    local bag2=Instance.new("Folder") bag2.Name="GuestTestPlayer" bag2.Parent=workspace
+    local Players=REAL:GetService("Players")
+    local ch=Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15) ch.Name="GuestTestR15" ch.Parent=workspace
+    local fakeOver={UserId=7654323,Name="GuestTest",DisplayName="Guest Test",Character=ch,Parent=Players,IsA=function(_,c) return c=="Player" or c=="Instance" end}
+    local fake=proxy(bag2,fakeOver) guestTestPlayers[#guestTestPlayers+1]=fake guestTestOutbox[fake]={}
+    local fp={cash=420000,owned={studio=true,loft=true,kanzo=true},life={home="studio",guestGuardMarker="OLD_SAVE"},gear={},ammo={},rev=0,daily=math.floor(os.time()/86400)} H.profile[fake]=fp
+    local function streetAt(p,cf)
+      p:SetAttribute("OnFoot",true) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("Studio",false) p:SetAttribute("InStore",false) p:SetAttribute("Wanted",0) p:SetAttribute("ShopVisit",0) p:SetAttribute("GuestVisit",false) p:SetAttribute("NoCar",true)
+      p.Character:PivotTo(cf) local r=p.Character.HumanoidRootPart r.Anchored=false r.AssemblyLinearVelocity=Vector3.zero
+    end
+    local doorstep=f.data.door*CFrame.new(0,3.4,-5)
+    streetAt(me,doorstep) G.limbo=false streetAt(fake,f.data.door*CFrame.new(0,3.4,-90)) fake:SetAttribute("Home","studio")
+    out(me) task.wait(.6) frames(4)
+    assert(me:GetAttribute("InApartment")=="loft" and me:GetAttribute("Home")=="loft" and not me:GetAttribute("GuestVisit"),"real owner entry failed")
+    local before,guestCash=pr.cash,fp.cash local hostLife=pr.life.home local fakeLife=fp.life.home
+    assert(G.estate.guestCanInvite(),"actual owner phone eligibility missing")
+    local K=G.career
+    local function rect(f)
+      local chain={} local o=f while o and o:IsA("GuiObject") do table.insert(chain,1,o) o=o.Parent end
+      local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+      for _,n in ipairs(chain) do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+        local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
+        x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+        if ns then ss*=ns.Scale end w,h=fw,fh
+      end return {x,y,x+w,y+h}
+    end
+    for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}}) do
+      VIEW=q[2] frames(5) task.wait(.15) if K.isOpen() then K.close() end K.open("people") K.test.page("people","guests") task.wait(.15)
+      local view=K.test.view() local box=view and view.box assert(box,"actual guest phone view unavailable "..q[1])
+      local card=box:FindFirstChild("GuestPhoneCard",true) local invite=box:FindFirstChild("GuestInvite_"..fake.UserId,true) local finish=box:FindFirstChild("GuestEndHost",true)
+      assert(card and invite and finish,"guest invite page controls missing "..q[1])
+      for _,o in ipairs({card,invite,finish}) do local z=rect(o) assert(z[1]>=-1 and z[2]>=-1 and z[3]<=VIEW.X+1 and z[4]<=VIEW.Y+1,"guest control outside viewport "..q[1]) end
+      local a,b=rect(invite),rect(finish) assert(a[4]-a[2]>=36-.2 and b[4]-b[2]>=36-.2,"guest touch target too small")
+    end
+    K.close() VIEW=Vector2.new(844,390) frames(4)
+    local function event(p,op,...) -- second stand-in uses actual production EstateNet handlers
+      for _,fn in ipairs(handlers.EstateNet or {}) do fn(p,op,...) end task.wait(.45)
+    end
+    local function message(p,op)
+      local t=guestTestOutbox[p] or {} for i=#t,1,-1 do if t[i].remote=="EstateNet" and t[i][1]==op then return t[i][2] end end
+    end
+    G.estate.guestInvite(fake.UserId) task.wait(.5) local inv=message(fake,"guestInvitation")
+    assert(inv and inv.home=="loft" and inv.token and inv.expires and inv.name and not fake:GetAttribute("GuestVisit"),"actual addressed invitation missing")
+    local pos=ch.HumanoidRootPart.Position
+    event(fake,"guestAccept","forged-token") assert(not message(fake,"guestPermit"),"wrong consent token accepted")
+    event(fake,"guestAccept",inv.token) local permit=message(fake,"guestPermit")
+    assert(permit and permit.token==inv.token and not fake:GetAttribute("GuestVisit") and not fake:GetAttribute("InApartment"),"consent forcibly entered guest")
+    local after=ch.HumanoidRootPart.Position assert((Vector3.new(after.X,0,after.Z)-Vector3.new(pos.X,0,pos.Z)).Magnitude<4,"accept teleported guest")
+    out(fake) task.wait(.15) assert(not fake:GetAttribute("GuestVisit"),"far portal request entered guest")
+    streetAt(fake,doorstep) out(fake) task.wait(.6)
+    assert(fake:GetAttribute("GuestVisit")=="loft" and fake:GetAttribute("InApartment")=="loft" and fake:GetAttribute("Home")=="studio" and fp.life.home==fakeLife,"real accepted door entry changed home")
+    assert(fp.cash==guestCash and pr.cash==before and pr.life.home==hostLife and fp.owned.loft and not fp.life.guest and not fp.life.GuestVisit,"invitation touched wallet/old ownership")
+    -- Sitting together is the point of a social apartment: an actual room Seat must not cancel the invitation.
+    local seats={} for _,o in ipairs(f.room.model:GetDescendants()) do if o:IsA("Seat") then seats[#seats+1]=o end end
+    assert(#seats>=2,"real loft seating group unavailable")
+    local hostSeat,guestSeat=seats[1],seats[2]
+    for _,o in ipairs(seats) do if (o.Position-hostSeat.Position).Magnitude>(guestSeat.Position-hostSeat.Position).Magnitude then guestSeat=o end end
+    local function seatedActual(character,where,who)
+      local h=character:FindFirstChildOfClass("Humanoid") local root=character.HumanoidRootPart
+      assert(h and h.Health>0 and not root.Anchored and not where.Disabled,"real seat fixture not ready "..who)
+      local deadline=os.clock()+4
+      -- Seat welds and Humanoid.SeatPart are established by the actual engine, not mocked attributes.
+      repeat
+        if h.SeatPart==where and where.Occupant==h then break end
+        if not where.Occupant then h.Sit=false character:PivotTo(where.CFrame*CFrame.new(0,2.4,0))
+          root.AssemblyLinearVelocity=Vector3.zero where:Sit(h) end
+        task.wait(.35)
+      until os.clock()>deadline
+      assert(h.SeatPart==where and where.Occupant==h,"actual seated "..who.." fixture did not sit: occupant="..tostring(where.Occupant).." seatPart="..tostring(h.SeatPart).." state="..tostring(h:GetState()).." rootAnchored="..tostring(root.Anchored).." distance="..tostring((root.Position-where.Position).Magnitude))
+      return h
+    end
+    local hostHum=seatedActual(me.Character,hostSeat,"host") task.wait(.65)
+    assert(fake:GetAttribute("GuestVisit")=="loft","seated host incorrectly revoked guest")
+    -- Keep the host on the first actual seat: sitting hosts must still invite.
+    -- A second distinct actual seat remains free for the second character.
+    local hostSeatCF=hostSeat.CFrame local guestSeatCF=guestSeat.CFrame
+    -- Guest already owns this floor and a car; invitation mode still denies private lift and all private remotes.
+    ch:PivotTo(CFrame.new(f.room.down.Parent.Position+Vector3.new(0,0,-2))) down(fake) task.wait(.15)
+    assert(not fake:GetAttribute("InParking") and fake:GetAttribute("GuestVisit")=="loft","guest reached private lift")
+    for _,op in ipairs({"drive","tune","back","out","look","mod","modlist","hop","park","home"}) do event(fake,op,"kanzo","rim",2) end
+    assert(not fake:GetAttribute("InParking") and not fake:GetAttribute("Studio") and not fake:GetAttribute("WorkshopCar") and fp.cash==guestCash and not fp.life.paint,"guest private remote mutated state")
+    assert(invokes.Shop(fake,"buy","braunhof")=="guest" and H.economy.buy(fake,"braunhof")=="guest" and fp.cash==guestCash and not fp.owned.braunhof,"guest direct purchase bypass")
+    -- Even if a guest's root is spuriously placed at the real APEX board, private-state eligibility denies any new bid.
+    local restoreCF=ch:GetPivot() ch:PivotTo(CFrame.new(auction.board.Position+Vector3.new(0,3,0)))
+    local lot=auction.lot local seq=lot.seq local A=module("Auction")
+    assert(not auction.open(fake),"guest spoofed root opened actual auction board")
+    assert(not auction.bid(fake,lot.token,lot.seq,A.nextPrice(lot)) and lot.seq==seq and fp.cash==guestCash,"guest direct auction bid bypass")
+    ch:PivotTo(restoreCF)
+    -- Displacement beyond the physical room must not leave a living visitor stranded above the city.
+    ch:PivotTo(f.data.base*CFrame.new(200,3,0)) task.wait(.65)
+    assert(not fake:GetAttribute("GuestVisit") and not fake:GetAttribute("InApartment") and (ch.HumanoidRootPart.Position-(f.data.door*CFrame.new(0,3.6,-7)).Position).Magnitude<5,"displaced living guest stranded")
+    -- Second actual invite after the host cooldown, then owner normal exit ends visits.
+    task.wait(10.1) streetAt(fake,doorstep)
+    G.estate.guestInvite(fake.UserId) task.wait(.5) local inv2=message(fake,"guestInvitation")
+    assert(inv2 and inv2.token~=inv.token,"new invite after cooldown failed") event(fake,"guestAccept",inv2.token) out(fake) task.wait(.6)
+    assert(fake:GetAttribute("GuestVisit")=="loft","second accepted door entry failed")
+    local guestHum=seatedActual(ch,guestSeat,"guest")
+    task.wait(.65) assert(fake:GetAttribute("GuestVisit")=="loft" and hostSeat.Occupant==hostHum,"seated host or guest visit was cancelled")
+    local guestWeld=guestSeat:FindFirstChild("SeatWeld") local hostWeld=hostSeat:FindFirstChild("SeatWeld")
+    assert(guestWeld and guestWeld:IsA("Weld") and guestWeld.Part0==guestSeat and guestWeld.Part1==ch.HumanoidRootPart,"actual guest weld fixture invalid")
+    assert(hostWeld and hostWeld:IsA("Weld") and hostWeld.Part0==hostSeat and hostWeld.Part1==me.Character.HumanoidRootPart,"actual host weld fixture invalid")
+    -- Roblox documents explicit Weld destruction for manual unseat. The fixture removes only
+    -- the host's legitimate weld to simulate standing, then uses the actual public room exit.
+    -- The production guest exit (not this fixture) must release the guest's different weld.
+    hostWeld:Destroy() hostHum.Sit=false
+    local function detached(h,seat,weld,who)
+      assert(not weld.Parent and not seat.Occupant and not seat:FindFirstChild("SeatWeld") and not h.Sit and h:GetState()~=Enum.HumanoidStateType.Seated,"physical seat release failed: "..who)
+      if h.SeatPart then
+        -- Independent native headless diagnostic proved this exact state (Running, no weld,
+        -- no occupant, root moves freely) can retain the read-only SeatPart reference.
+        -- Do not accept any other reference/state and still require physical egress below.
+        assert(h.SeatPart==seat and h:GetState()==Enum.HumanoidStateType.Running,"unproven stale SeatPart: "..who.." "..tostring(h:GetState()))
+        report("GUESTS64 detached native SeatPart stale",who,tostring(h:GetState()))
+      end
+    end
+    local standDeadline=os.clock()+3 repeat task.wait(.1) until not hostSeat.Occupant and not hostHum.Sit and hostHum:GetState()==Enum.HumanoidStateType.Running or os.clock()>standDeadline
+    detached(hostHum,hostSeat,hostWeld,"host")
+    local exitAt=f.room.leave.Parent.Position+Vector3.new(0,2,0)
+    me.Character:PivotTo(CFrame.new(exitAt)) me.Character.HumanoidRootPart.AssemblyLinearVelocity=Vector3.zero
+    task.wait(.35) assert((me.Character.HumanoidRootPart.Position-exitAt).Magnitude<5,"detached host could not reach real exit")
+    leave(me) task.wait(.65) frames(4)
+    local public=(f.data.door*CFrame.new(0,3.6,-7)).Position
+    detached(guestHum,guestSeat,guestWeld,"guest")
+    assert(not fake:GetAttribute("GuestVisit") and not fake:GetAttribute("InApartment") and (ch.HumanoidRootPart.Position-public).Magnitude<5,"host departure stranded seated guest: state="..tostring(guestHum:GetState()).." seat="..tostring(guestHum.SeatPart).." occupant="..tostring(guestSeat.Occupant).." weld="..tostring(guestWeld.Parent).." distance="..tostring((ch.HumanoidRootPart.Position-public).Magnitude))
+    assert((hostSeat.Position-hostSeatCF.Position).Magnitude<.01 and (guestSeat.Position-guestSeatCF.Position).Magnitude<.01,"guest cleanup moved furniture")
+    assert((me.Character.HumanoidRootPart.Position-public).Magnitude<5,"host did not exit to public door")
+    task.wait(.8) frames(4)
+    detached(guestHum,guestSeat,guestWeld,"guest after movement")
+    local drift=ch.HumanoidRootPart.Position-public
+    assert(Vector3.new(drift.X,0,drift.Z).Magnitude<5 and math.abs(drift.Y)<7 and not ch.HumanoidRootPart.Anchored and (guestSeat.Position-guestSeatCF.Position).Magnitude<.01,"guest reattached or stranded after unanchor")
+    assert(fp.cash==guestCash and fp.life.guestGuardMarker=="OLD_SAVE" and fp.life.home=="studio" and pr.cash==before and pr.life.guestGuardMarker=="KEEP","visit changed old save or money")
+    -- Reverse the roles: actual client receives a consent card, takes only a route, and enters by the physical door.
+    streetAt(fake,doorstep) out(fake) task.wait(.6) assert(fake:GetAttribute("Home")=="loft" and fake:GetAttribute("InApartment")=="loft" and not fake:GetAttribute("GuestVisit"),"second stand-in owner entry failed")
+    streetAt(me,doorstep) frames(4) local oldNav={kind="story",name="PRIOR",p=Vector3.new(1,0,2)} G.life.go(oldNav,true)
+    event(fake,"guestInvite",me.UserId) frames(3)
+    local n=G.estate.guestNodes() assert(n.gui.Enabled and n.accept.Size.Y.Offset>=44 and n.decline.Size.Y.Offset>=44,"actual incoming consent controls missing")
+    for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}) do VIEW=vp frames(3) assert(n.gui.Enabled and n.card.Size.X.Scale<=1 and n.card.Size.Y.Offset<vp.Y,"incoming consent offscreen") end
+    local here=me.Character.HumanoidRootPart.Position G.estate.guestAcceptTap() task.wait(.5) frames(4)
+    assert(not n.gui.Enabled and G.estate.guestPermit() and G.estate.guestPermit().home=="loft" and not me:GetAttribute("GuestVisit") and not me:GetAttribute("InApartment"),"actual consent auto entered or failed")
+    assert((me.Character.HumanoidRootPart.Position-here).Magnitude<5 and G.life.nav and G.life.nav.p==f.data.door.Position,"consent did not route to fixed door")
+    out(me) task.wait(.6) frames(4) assert(me:GetAttribute("GuestVisit")=="loft" and not G.estate.guestPermit(),"actual client guest mode missing")
+    G.estate.guestLeave() task.wait(.6) frames(4)
+    assert(not me:GetAttribute("GuestVisit") and not me:GetAttribute("InApartment") and (me.Character.HumanoidRootPart.Position-(f.data.door*CFrame.new(0,3.6,-7)).Position).Magnitude<5,"voluntary client leave failed")
+    assert(pr.cash==before and pr.life.home==hostLife and fp.cash==guestCash,"reverse visit touched wallet/home")
+    -- Injected clock for the same production state controller: no 35s/5min wait or live players.
+    local now=0 local hs={UserId=11,Parent=true,Character={}} local a={UserId=12,Parent=true,Character={}} local b={UserId=13,Parent=true,Character={}} local c_={UserId=14,Parent=true,Character={}}
+    local hosts={[hs]="loft"} local messages={} local moves,entered=0,0 local token=0 local visits={}
+    local core=Estate.guestController({players=function() return {hs,a,b,c_} end,clock=function() return now end,token=function() token+=1 return tostring(token) end,
+      hostHome=function(p) return hosts[p] end,recipientOK=function(p) return p.Parent and not p.dead end,doorOK=function(p) return p.atDoor==true end,title=function() return "LOFT" end,
+      send=function(p,op,data) messages[p]=messages[p] or {} messages[p][op]=data end,
+      enter=function(p) entered+=1 visits[p]=true return true end,clear=function(p) visits[p]=nil end,visitOK=function(p) return not p.dead end,exit=function(p) if not p.dead then moves+=1 end end})
+    assert(not core.invite(hs,hs.UserId) and not core.invite(hs,999) and core.invite(hs,a.UserId),"self/offline/valid invite policy")
+    local ta=messages[a].guestInvitation.token assert(not core.invite(hs,b.UserId),"invite cooldown missing")
+    now+=11 assert(core.invite(hs,b.UserId)) now+=11 assert(not core.invite(hs,c_.UserId),"outgoing invite cap missing")
+    assert(not core.accept(a,"wrong") and not core.accept(c_,ta) and core.accept(a,ta) and entered==0,"forged/forced acceptance")
+    assert(not core.decline(b,"wrong") and core.decline(b,messages[b].guestInvitation.token),"explicit decline")
+    now+=Estate.GUEST_PERMIT+1 core.tick() assert(not core.isGuest(a) and not core.enter(a,"loft") and entered==0,"expired permit entered")
+    assert(core.invite(hs,a.UserId)) now+=Estate.GUEST_INVITE+1 core.tick() assert(not core.accept(a,messages[a].guestInvitation.token),"expired invitation accepted")
+    now+=Estate.GUEST_COOLDOWN+1 assert(core.invite(hs,a.UserId)) assert(core.accept(a,messages[a].guestInvitation.token)) a.atDoor=true
+    assert(core.enter(a,"loft") and core.isGuest(a)) local replacement={} a.Character=replacement core.tick()
+    assert(not core.isGuest(a) and moves==0 and a.Character==replacement,"guest respawn teleported new character")
+    now+=Estate.GUEST_COOLDOWN+1 assert(core.invite(hs,b.UserId)) assert(core.accept(b,messages[b].guestInvitation.token)) b.atDoor=true assert(core.enter(b,"loft"))
+    hosts[hs]=nil core.tick() assert(not core.isGuest(b) and moves==1,"owner departure failed safe return")
+    -- Clean stand-ins and restore previous actual player/old wallet fixture.
+    ctl.reset(fake) ctl.reset(me) guestTestOutbox[fake]=nil table.clear(guestTestPlayers) H.profile[fake]=nil H.dirty[fake]=nil ch:Destroy() bag2:Destroy()
+    pr.cash=oldCash pr.owned.loft=oldLoft pr.life.home=oldHome pr.life.guestGuardMarker=marker if career then career.finds,career.been=oldFinds,oldBeen end H.economy.add(me,0,"guest-test-restore") pr.rev=oldRev H.dirty[me]=oldDirty
+    for _,k in ipairs(attrs) do me:SetAttribute(k,savedAttrs[k]) end me.Character:PivotTo(savedCF) me.Character.HumanoidRootPart.Anchored=savedAnchor G.limbo=savedLimbo
+    G.life.go(savedNav,savedManual) VIEW=Vector2.new(844,390) frames(4)
+    report("GUESTS64 PASS: two stand-in actual R15, owner+consent+public door, guest garage/Shop blocked, host leave+voluntary exit, no Home/Owned/wallet mutation, three phone layouts, expiry/rate/cap/respawn")
+  end)
   guard("facadefinish",function()
     local NY=module("Midtown") local B=module("Boutique")
     local city=workspace:FindFirstChild("ApexWorld"):FindFirstChild("Manhattan") assert(city,"real Midtown folder missing")
@@ -5509,6 +5701,65 @@ do
     report("lost: search begins after",from and string.format("%.0f s",from),"over after",cleared and string.format("%.0f s",cleared),"progress",string.format("%.2f",street.search),"cars left",#street.cops) player:SetAttribute("Wanted",0) wait_(1)
     chase.range=range_ street.blind=nil
     chase.tick=real
+  end)
+  guard("wantedtimer64",function()
+    -- Wall-clock server timer independent of client pursuit sight and deployed server officers.
+    -- Stand-in fixture only: no user wallet or real-world session is touched.
+    local W=_G.NYDWanted local pr=H.profile[me]
+    assert(me.UserId==1234567 and W and pr,"actual isolated server wanted state missing")
+    local attrs={"OnFoot","NoCar","InApartment","InParking","InStore","PatrolAt","PatrolTime","CarPos"}
+    local prior={} for _,k in ipairs(attrs) do prior[k]=player:GetAttribute(k) end
+    assert(W.get(me)==0,"fresh timer fixture unexpectedly wanted")
+    local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400) local career=H.career if career then career.leave(me) end
+    local beforeCash=pr.cash local escapeNotes,busts,serverNotes=0,0,0
+    local connection=remote("Foot").OnClientEvent:Connect(function(op,a)
+      if op=="busted" then busts+=1 elseif op=="note" then serverNotes+=1 if a=="ВЫ ОТОРВАЛИСЬ ОТ ПОЛИЦИИ" then escapeNotes+=1 end end
+    end)
+    local function noSightFixture()
+      -- Clear actual dispatch/relay target, not a fictional street.blind flag. The server
+      -- Cops tick cannot report sight or deploy when neither foot root nor car target exists.
+      assert(player:GetAttribute("OnFoot")==false and player:GetAttribute("CarPos")==nil and player:GetAttribute("PatrolAt")==nil,"actual patrol isolation lost")
+      assert(busts==0,"unexpected arrest contaminates timer")
+    end
+    local function until_(f,seconds,label)
+      local t=os.clock()
+      repeat noSightFixture() if f() then return os.clock()-t end task.wait(.1) until os.clock()-t>seconds
+      error(label.." wanted="..tostring(W.get(me)).." from="..tostring(player:GetAttribute("SearchFrom")).." lost="..tostring(player:GetAttribute("Lost")))
+    end
+    local function validateSearch()
+      local from,span,deadline=player:GetAttribute("SearchFrom"),player:GetAttribute("SearchTime"),player:GetAttribute("Lost")
+      assert(type(from)=="number" and span==28 and type(deadline)=="number" and math.abs(deadline-from-span)<.001 and W.get(me)==2 and W.hidden(me),"server published wrong search duration/state")
+      return from,deadline
+    end
+    local ok,err=xpcall(function()
+      player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",true) player:SetAttribute("InApartment","studio") player:SetAttribute("InParking",false) player:SetAttribute("InStore",false)
+      player:SetAttribute("PatrolAt",nil) player:SetAttribute("PatrolTime",nil) player:SetAttribute("CarPos",nil)
+      W.clear(me) task.wait(.8) noSightFixture()
+      assert(not player:GetAttribute("SearchFrom") and not player:GetAttribute("Lost"),"initial search not cleared")
+      local t=os.clock() me:SetAttribute("Wanted",2) -- same attribute increase path used by actual alarms
+      local grace=until_(function() return player:GetAttribute("SearchFrom")~=nil end,17,"search did not begin after grace")
+      assert(grace>=14 and grace<=17,"unexpected witness grace + sight timeout "..grace)
+      local first=validateSearch()
+      report("WANTEDTIMER64 first search",string.format("%.2f",os.clock()-t),"seconds, duration",player:GetAttribute("SearchTime"))
+      task.wait(1.1) noSightFixture() local seenAt=os.clock() W.seen(me)
+      assert(not W.hidden(me) and not player:GetAttribute("Lost"),"actual sight did not reset deadline")
+      until_(function() return not player:GetAttribute("SearchFrom") end,1.5,"search attributes failed to cancel after sight")
+      assert(W.get(me)==2 and escapeNotes==0,"reacquisition cleared wanted instead of search")
+      until_(function() return player:GetAttribute("SearchFrom")~=nil end,4,"search did not resume after sight")
+      local second,deadline=validateSearch()
+      assert(second>first and os.clock()-seenAt>=2 and os.clock()-seenAt<=4,"search resume did not use new sight event")
+      report("WANTEDTIMER64 resumed search",string.format("%.2f",os.clock()-seenAt),"seconds after actual sight")
+      local fromAt=os.clock()
+      until_(function() return W.get(me)==0 end,31,"server failed to expire full search duration")
+      local delta=workspace:GetServerTimeNow()-deadline
+      assert(delta>=-.15 and delta<=1.5 and os.clock()-fromAt>26,"search ended before/after actual deadline "..delta)
+      until_(function() return escapeNotes==1 end,1.5,"wanted cleared without actual escape note")
+      assert(not player:GetAttribute("SearchFrom") and not player:GetAttribute("Lost") and busts==0 and escapeNotes==1 and pr.cash==beforeCash,"search expiration incorrect/charged fine")
+      report("WANTEDTIMER64 PASS actual 12s grace + 2.5s, real 28s search, actual sight cancels and restarts, one escape note, zero arrest/fine; deadline delta",string.format("%.3f",delta),"server notes",serverNotes)
+    end,function(e)return debug.traceback(tostring(e),2)end)
+    connection:Disconnect() W.clear(me) for _,k in ipairs(attrs) do player:SetAttribute(k,prior[k]) end
+    pr.daily=oldDaily if career then career.join(me) end
+    assert(ok,err)
   end)
   guard("corner",function()
     -- a corner in Midtown for a minute: who crosses and when, do cars stop for people, what a crash and a blocked lane do
