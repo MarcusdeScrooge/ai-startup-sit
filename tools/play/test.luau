@@ -5878,7 +5878,7 @@ do
     for _,loc in ipairs(sites) do
       place({x=R.origin+loc[1],y=0,z=loc[2],yaw=0}) frames(150)
       for _,a in ipairs(flow.cars) do
-        if a.obj and a.obj.Parent and a.kind==7 and a.e and not a.road.closed and not a.curve and not a.free and not a.pass and not a.wreck and not a.struck and a.extra==0 then
+        if a.obj and a.obj.Parent and a.kind==7 and a.e and not a.road.closed and not a.curve and not a.free and not a.pass and not a.wreck and not a.struck and not a.spinYaw and not a.slideOff and not a.lean and not a.round and a.extra==0 then
           local left=a.sign>0 and a.e.s0+a.e.len-a.s or a.s-a.e.s0
           if left>a.from.reach+12 then
             local d=Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))
@@ -5890,14 +5890,33 @@ do
       if subject then break end
     end
     assert(subject,"no real ordinary visible body with clear 300-stud street sight")
-    local a=subject local m=assert(a.obj) local cam0=camera.CFrame local pivot=m:GetPivot()
+    local a=subject local m=assert(a.obj) local cam0=camera.CFrame local pivot
     local saved={} for _,k in ipairs({"cars","things","sirens","loose","px","pz","fill","arrivalUntil","protect","planAt","fillAt","send","reach","short","footMode"}) do saved[k]=flow[k] end
     local people=G.people
     flow.cars={a} flow.things={} flow.sirens={} flow.loose={} G.people={}
     local probe=D.start({x=eye.X,y=0,z=eye.Z,yaw=a.yaw})
     flow.px,flow.pz=probe.x,probe.z flow.fill=0 flow.arrivalUntil=0 flow.protect=0 flow.planAt=1e9 flow.fillAt=1e9 flow.send=1e9 flow.footMode=false
     a.velocity=0 a.goal=0 a.cool=0 a.idle=0 a.lookAt=nil a.looked=nil a.hidden=nil a.desired=a.lane
-    camera.CFrame=CFrame.lookAt(eye,target) flow.reach=.62 flow.short=nil
+    camera.CFrame=CFrame.lookAt(eye,target) flow.reach=1 flow.short=nil
+    -- At Q1 a real distant body is intentionally moved every other frame. A selected
+    -- moving traffic actor's last rendered pivot may still lag its logical pose by one
+    -- ordinary frame. First allow the unchanged actual full-range update to settle the
+    -- now-stationary same body; only then measure movement caused by contraction.
+    local previous=m:GetPivot() local steady=0
+    local oldGap=math.abs(a.x-(a.px or a.x))+math.abs(a.z-(a.pz or a.z))
+    for _=1,6 do
+      flow:update(probe,1/30,false,D,index,paint)
+      assert(a.obj==m and m.Parent==vehicles,"ordinary full-range stationary body changed before contraction")
+      local current=m:GetPivot()
+      local placed=a.placed==m and a.px and a.pz and math.abs(a.px-a.x)+math.abs(a.pz-a.z)<.002
+      if placed and (current.Position-previous.Position).Magnitude<.002 then steady+=1 else steady=0 end
+      previous=current
+      if steady>=2 then break end
+    end
+    assert(steady>=2 and a.velocity==0,"actual stationary full-range pivot did not settle")
+    pivot=m:GetPivot()
+    report("VISIBLERETIRE64 settled true full-range body","real id",a.id,"old logical-render gap",oldGap,"stable frames",steady,"same body",a.obj==m)
+    flow.reach=.62 flow.short=nil a.lookAt=nil a.looked=nil
     local function stock()
       local seen={} local active,pool=0,0
       for _,b in ipairs(saved.cars) do if b.kind~=9 and b.obj then assert(not seen[b.obj],"duplicate actual active body") seen[b.obj]=true active+=1 end end
@@ -5923,6 +5942,7 @@ do
     local retained=a.obj==m
     local after,cap=flow._visibleRetireBudget() assert(before==after and cap==limit,"visibility contraction generated a new body")
     if fixed then
+      report("VISIBLERETIRE64 contraction diagnostic","id",a.id,"retained",retained,"same parent",m.Parent==vehicles,"pivot delta",(m:GetPivot().Position-pivot.Position).Magnitude,"looked",a.looked,"reach",flow.reach,"rays",flow.looks,"round",a.round~=nil,"spin",a.spinYaw,"velocity",a.velocity,"logical position",a.x,a.z)
       assert(retained and m.Parent==vehicles and (m:GetPivot().Position-pivot.Position).Magnitude<.05,"visible same actual traffic body disappeared/moved during reach contraction")
       assert(a.looked==true,"stale negative was not refreshed against actual current camera")
       -- The actual shared classifier must return unknown at exhausted budget, not false.
@@ -6126,6 +6146,8 @@ do
     local before=pr.cash local oldProgress=table.clone(s.prog) local oldPaid=table.clone(s.paid)
     local oldFrame=table.clone(s.frames.seen) local oldCount=s.patrol.count local oldDuty=K.patrol.duty
     local oldNav,oldManual=L.nav,L.manual local oldFilter=L.mapFilter local oldJob,oldJobNav=L.job,L.jobNav
+    local oldFoot,oldApartment,oldNoCar,oldParking=player:GetAttribute("OnFoot"),player:GetAttribute("InApartment"),player:GetAttribute("NoCar"),player:GetAttribute("InParking")
+    local oldView,oldLimbo=VIEW,G.limbo
     local function sync() ctl.poke(me,true) task.wait(.2) end
     local function openToday(default)
       if K.isOpen() then K.close() end if L.isOpen() then L.close() end
@@ -6214,6 +6236,12 @@ do
     assert(not r:FindFirstChild("TodayEarn_work",true) and hasText(r,"ПЕРВЫЕ СУТКИ   4 / "..#C.first.steps),"explicit active story no longer opens guide") K.close()
     s.welcome=nil s.step=#C.first.steps+1 s.skip=true s.finds,s.been=oldFinds,oldBeen pr.daily=oldDaily
     L.mapFilter=oldFilter L.job,L.jobNav=oldJob,oldJobNav L.go(oldNav,oldManual)
+    -- This UI guard intentionally mocked the apartment/foot flags for the story screen.
+    -- Restore real fixture values before the next map guard, which tests the driving anchor.
+    player:SetAttribute("OnFoot",oldFoot) player:SetAttribute("InApartment",oldApartment) player:SetAttribute("NoCar",oldNoCar) player:SetAttribute("InParking",oldParking)
+    -- The test-only NoCar=true signal also calls G.stow; restore the client fixture
+    -- state so later driving layout ticks are not suspended on the prior portrait view.
+    G.limbo=oldLimbo VIEW=oldView frames(4)
     _G.DUMP=table.concat(pics,"\n")
     report("todayearning64 PASS","3 layouts, all original daily tasks, real shortcuts, returning/fresh/active story, no rewards/route override/schema change")
   end)
@@ -6400,8 +6428,10 @@ do
       end return {x,y,x+w,y+h}
     end
     local function overlap(a,b) return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
-    local function bounded(a)
-      assert(a[1]>=-.5 and a[2]>=-.5 and a[3]<=VIEW.X+.5 and a[4]<=VIEW.Y+.5,"map element outside screen")
+    local function bounded(a,why)
+      local ok=a[1]>=-.5 and a[2]>=-.5 and a[3]<=VIEW.X+.5 and a[4]<=VIEW.Y+.5
+      if not ok then report("MAPFILTER64 bounds diagnostic",why or "element",table.concat(a,","),"viewport",VIEW.X,VIEW.Y) end
+      assert(ok,"map element outside screen "..tostring(why))
     end
     local shot,pics=shooter()
     local g=assert(pg:FindFirstChild("NYDLife"))
@@ -6440,13 +6470,13 @@ do
       local buttons={close,ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
       for i=1,3 do buttons[#buttons+1]=ui_("MapZoom_"..i) end
       for i,b in ipairs(buttons) do
-        local a=rect(b) bounded(a) assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
+        local a=rect(b) bounded(a,b.Name) assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
         for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"map controls overlap "..b.Name.." "..buttons[j].Name) end
       end
       L.toggleMapFilters() assert(menu.Visible and not list.Visible,"filter menu missing")
       local fs={} for _,f in ipairs(menu:GetChildren()) do if f:IsA("TextButton") then fs[#fs+1]=f end end
       assert(#fs==7,"missing category option")
-      for i,b in ipairs(fs) do local a=rect(b) bounded(a)
+      for i,b in ipairs(fs) do local a=rect(b) bounded(a,b.Name)
         assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small filter tap")
         for j=i+1,#fs do assert(not overlap(a,rect(fs[j])),"filter buttons overlap") end
       end
@@ -6457,13 +6487,13 @@ do
       local expected=table.clone(points)
       local function distance(s) return (s.p.X-x)^2+(s.p.Z-z)^2 end
       table.sort(expected,function(a,b) local da,db=distance(a),distance(b) return da==db and a.id<b.id or da<db end)
-      for i,r in ipairs(nearRows) do assert(r.s==expected[i],"nearest order mismatch") end
+      for i,r in ipairs(nearRows) do if r.s~=expected[i] then report("MAPFILTER64 nearest diagnostic","row",i,"actual",r.s.id,"expected",expected[i].id,"v",x,z,"foot",player:GetAttribute("OnFoot"),"apartment",player:GetAttribute("InApartment"),"parking",player:GetAttribute("InParking")) end assert(r.s==expected[i],"nearest order mismatch") end
       local b=rect(nearRows[1].r) assert(b[4]-b[2]>=39.9,"small list row")
       if q[1]=="tablet" then shot("mapfilter_near_"..q[1]) end
       local target=assert(by.bank) L.go(target,true) L.pick(target) L.filterMap("ПОДРАБОТКИ") check("ПОДРАБОТКИ",target)
       assert(L.nav==target and L.manual and ui_("MapPlaceCard").Visible,"filtered active destination lost")
       assert(ui_("MapIcon_"..target.id).ZIndex>ui_("MapIcon_taxi1").ZIndex,"active pin covered by ordinary pin")
-      local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute")) bounded(card) bounded(go)
+      local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute")) bounded(card,"MapPlaceCard") bounded(go,"MapRoute")
       assert(go[4]-go[2]>=39.9 and go[3]-go[1]>=39.9 and go[1]>=card[1] and go[2]>=card[2] and go[3]<=card[3]+.5 and go[4]<=card[4]+.5,"route target outside card/small")
       for _,b2 in ipairs(buttons) do assert(not overlap(go,rect(b2)),"route action overlaps another control") end
       if q[1]=="portrait" then shot("mapfilter_work_"..q[1]) end
