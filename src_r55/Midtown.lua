@@ -2511,7 +2511,12 @@ function NY.build(G,R,folder,progress)
     G.capture=nil
     progress(.94)
     -- R52: blocks are built and removed a little every frame (G.pump, about 2 ms) instead of up to twelve in one frame.
-    local queue,trash={},{}
+    local queue,trash,revisions={},{},{}
+    local revisionQ,revisionLevel,revisionSpray,revisionRange
+    local freshNext=false
+    local function needsRevision(b,q,level,spray)
+        return b.q~=q or b.level~=level or b.spray~=spray
+    end
     -- Cell centres are fixed after build. Gather exact candidates near either the car
     -- or its look-ahead, plus all raised cells (including distant/old-quality cells).
     -- Restore declaration order before the original refresh/unload/queue logic so
@@ -2555,6 +2560,10 @@ function NY.build(G,R,folder,progress)
         return selected
     end
     local function raise(b)
+        -- A normally unloaded distant model may still wait in trash. On a quick return,
+        -- remove exactly that old model before creating any new collision/visible geometry.
+        -- Its queued trash record becomes an inert tombstone, not a second Destroy call.
+        if b.retired then b.retired:Destroy() b.retired=nil end
         local q=G.quality or 3
         local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
         local m=G.group(nil,"Street")
@@ -2567,6 +2576,14 @@ function NY.build(G,R,folder,progress)
         b.kit=kit~=nil
         G.capture,G.batch=nil,nil
         b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m active[b]=true
+    end
+    -- Quality/density/leaf changes can invalidate nearly the entire city at once. Keep the
+    -- existing model AND its collision batch until its one budgeted retirement/rebuild starts.
+    -- Never construct a replacement alongside the old batch: Region's capture inserts immediately.
+    local function drop(b,deferred)
+        space.clear(b.batch)
+        if deferred then b.retired=b.m trash[#trash+1]={b,b.m} else b.m:Destroy() end
+        b.m=nil active[b]=nil b.revisionAt=nil
     end
     -- R58: a block is built in pieces: one house front took 3 ms on a fast machine and 15 on a phone, in one frame, at full
     -- speed. The builder now stops between two parts when its time in this frame is over (G.breath, called by G.part).
@@ -2584,15 +2601,33 @@ function NY.build(G,R,folder,progress)
     local function finish() while job do work(math.huge) end end
     function G.pump()
         local t=os.clock()
-        local time=#queue>10 and .0026 or .0018
+        local time=#queue+#revisions>10 and .0026 or .0018
+        local revised=false
         while os.clock()-t<time do
             if job then work(t+time) continue end
+            -- At most ONE old model cleared/destroyed per presentation pump, even if it is tiny.
+            -- A quality change between district scans invalidates the old revision plan.
+            -- A running revision can take several frames. If normal nearby/look-ahead work
+            -- appeared meanwhile, start at least one such cell before another revision, including
+            -- retire-only cells. This avoids starving a moving player's freshly entered street.
+            if not revised and (not freshNext or #queue==0) and #revisions>0 and revisionQ==(G.quality or 3) and
+                revisionLevel==math.clamp(revisionQ+(G.density or 3)-3,1,revisionQ<3 and 2 or 4) and
+                revisionSpray==(G.leafMesh~=nil) and revisionRange==(G.range or 3) then
+                local old=table.remove(revisions)
+                if old.m and needsRevision(old,revisionQ,revisionLevel,revisionSpray) then
+                    drop(old,false) revised=true freshNext=true
+                    if not old.revisionRetire then job={co=coroutine.create(function() raise(old) end),solid=false} end
+                    continue
+                end
+            end
             local b=table.remove(queue)
-            if b then if not b.m then job={co=coroutine.create(function() raise(b) end),solid=false} end
+            if b then
+                if not b.m then freshNext=false job={co=coroutine.create(function() raise(b) end),solid=false} end
             else
                 local old=table.remove(trash)
                 if not old then return end
-                old:Destroy()
+                local cell,model=old[1],old[2]
+                if cell.retired==model then cell.retired=nil model:Destroy() end
             end
         end
     end
@@ -2641,7 +2676,15 @@ function NY.build(G,R,folder,progress)
         if G.night then G.night.update(x,z) end
         local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
         local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))
-        local candidates={}
+        local candidates,newRevisions={},{}
+        local spray=G.leafMesh~=nil
+        -- An explicit new location/initial build still gets its full original synchronous setup.
+        -- Complete any interrupted builder first so its result is evaluated in this scan.
+        if initial then finish() end
+        local stamp=os.clock()
+        local moving=(ax-x)^2+(az-z)^2>64
+        local eye=moving and G.eye and G.eye()
+        local view=eye and eye.CFrame
         local refresh=initial and 80 or 3
         -- LOW/MEDIUM benefit from the narrower index; on HIGH/ULTRA the broad
         -- query/sort costs more than the original linear walk. Keep that path exact.
@@ -2649,29 +2692,51 @@ function NY.build(G,R,folder,progress)
         for _,b in ipairs(relevant) do
             local dist=math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)
             local radius=b.range*range
-            if b.m and kit and not b.kit and q>=3 and dist<radius^2 and refresh>0 and
-                (b.lots or b.range==870 or b.range==727 or b.range==980 or b.range==550 or b.range==625) then
-                space.clear(b.batch) b.m:Destroy() b.m=nil active[b]=nil
-                refresh-=1
-            end
-            if b.m and (b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil)) then space.clear(b.batch) b.m:Destroy() b.m=nil active[b]=nil end
-            if dist<radius^2 and not b.m then
-                b.distance=dist candidates[#candidates+1]=b
-            elseif b.m and dist>(radius+160)^2 then
-                space.clear(b.batch)
-                if initial then b.m:Destroy() else trash[#trash+1]=b.m end
-                b.m=nil active[b]=nil
+            local stale=b.m and needsRevision(b,q,level,spray)
+            if stale and not initial then
+                -- On a downgrade, shed out-of-range old detail first; never drop all near detail
+                -- merely because its quality changed. Near in-view cells are lower priority while
+                -- moving, but an overdue revision becomes urgent even if the player keeps driving.
+                b.revisionAt=b.revisionAt or stamp
+                b.revisionRetire=dist>=radius^2
+                local close=(x-b.x)^2+(z-b.z)^2<180^2
+                local ahead=view and (b.x-view.Position.X)*view.LookVector.X+(b.z-view.Position.Z)*view.LookVector.Z>0
+                b.revisionPriority=b.revisionRetire and 3 or stamp-b.revisionAt>=2 and 2 or moving and close and ahead and 0 or 1
+                b.revisionDistance=dist
+                newRevisions[#newRevisions+1]=b
+            else
+                b.revisionAt=nil
+                if b.m and kit and not b.kit and q>=3 and dist<radius^2 and refresh>0 and
+                    (b.lots or b.range==870 or b.range==727 or b.range==980 or b.range==550 or b.range==625) then
+                    drop(b,false)
+                    refresh-=1
+                end
+                if stale and b.m then drop(b,false) end
+                if dist<radius^2 and not b.m then
+                    b.distance=dist candidates[#candidates+1]=b
+                elseif b.m and dist>(radius+160)^2 then drop(b,not initial) end
             end
         end
         if initial then
             table.sort(candidates,function(a,b)return a.distance<b.distance end)
-            finish()
             for i=1,math.min(130,#candidates) do if not candidates[i].m then raise(candidates[i]) end end
-            queue={}
+            queue={} revisions={} freshNext=false
         else
             -- nearest last: the pump takes from the end
             table.sort(candidates,function(a,b)return a.distance>b.distance end)
-            queue=candidates
+            -- Retire distant cells first; then oldest urgent/ordinary cells, while keeping
+            -- close visible scenery lowest priority. Equal-rank order is deterministic.
+            table.sort(newRevisions,function(a,b)
+                if a.revisionPriority~=b.revisionPriority then return a.revisionPriority<b.revisionPriority end
+                if a.revisionAt~=b.revisionAt and a.revisionPriority==2 then return a.revisionAt>b.revisionAt end
+                if a.revisionDistance~=b.revisionDistance then
+                    if a.revisionPriority==3 then return a.revisionDistance<b.revisionDistance end
+                    return a.revisionDistance>b.revisionDistance
+                end
+                return a.streamOrder>b.streamOrder
+            end)
+            queue=candidates revisions=newRevisions
+            revisionQ,revisionLevel,revisionSpray,revisionRange=q,level,spray,G.range or 3
         end
         if q>=3 and G.effects then
             for part,cf in pairs(G.sway) do

@@ -69,6 +69,7 @@ def stream_index(source):
     # The published code has no audit/profiling branches. Time only real selection/mutations;
     # the complete original-order state oracle runs outside that measured interval.
     hybrid = 'local function nearbyCells(x,z,ax,az,range)' in source
+    deferred = 'local queue,trash,revisions=' in source
     if hybrid:
         source = replace_once(source, '    local function gather(x0,z0', '    local streamVisits=0\n    local function gather(x0,z0')
         source = replace_once(source, '                    if bin then for _,b in ipairs(bin) do', '                    if bin then for _,b in ipairs(bin) do\n                        streamVisits+=1')
@@ -82,6 +83,9 @@ def stream_index(source):
     active = 'assert((active[b]==true)==(b.m~=nil),"active cell index mismatch")' if hybrid else ''
     parity = 'if indexed then assert(#src==#expected,"indexed selection count changed") for i,b in ipairs(expected) do assert(src[i]==b,"indexed selection order/identity changed") end else assert(src==cells,"HIGH/ULTRA no longer original full scan") end' if hybrid else ''
     indexed = 'q<=2' if hybrid else 'false'
+    revision_decl = 'local expectedRevisions={} ' if deferred else ''
+    revision_open = 'local stale=model and (b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil)) if stale and not initial then expectedRevisions[#expectedRevisions+1]=b else' if deferred else ''
+    revision_close = 'end' if deferred else ''
     new = f'''        local refresh=initial and 80 or 3
         local t0=os.clock()
         local indexed={indexed}
@@ -89,6 +93,7 @@ def stream_index(source):
         local visited={count}
         local selectCost=(os.clock()-t0)*1000
         local expected,expectedQueue,models,expectedDist={{}},{{}},{{}},{{}}
+        {revision_decl}
         local oldActive,removed,refreshOracle=0,0,initial and 80 or 3
         if G._stream64 then
             for _,b in ipairs(cells) do
@@ -100,6 +105,7 @@ def stream_index(source):
                 if old or dist<radius^2 then
                     expected[#expected+1]=b
                     local model=old
+                    {revision_open}
                     if model and kit and not b.kit and q>=3 and dist<radius^2 and refreshOracle>0 and
                         (b.lots or b.range==870 or b.range==727 or b.range==980 or b.range==550 or b.range==625) then
                         model=nil refreshOracle-=1
@@ -107,6 +113,7 @@ def stream_index(source):
                     if model and (b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil)) then model=nil end
                     if dist<radius^2 and not model then expectedQueue[#expectedQueue+1]=b expectedDist[b]=dist
                     elseif model and dist>(radius+160)^2 then model=nil end
+                    {revision_close}
                     if old and not model then removed+=1 end
                     models[b]=model or false
                 end
@@ -117,15 +124,33 @@ def stream_index(source):
         for _,b in ipairs(src) do'''
     source = replace_once(source, old, new)
     old = '        if initial then\n            table.sort(candidates,function(a,b)return a.distance<b.distance end)'
+    revision_check = '            assert(#newRevisions==#expectedRevisions,"revision queue count changed")\n            for i,b in ipairs(expectedRevisions) do assert(newRevisions[i]==b and b.m==models[b] and b.revisionRetire==(math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)>=(b.range*range)^2),"revision selection/order/mode changed") end\n' if deferred else ''
     new = '''        local elapsed=selectCost+(os.clock()-t0)*1000
         if G._stream64 then
-            assert(refresh==refreshOracle and #candidates==#expectedQueue,"refresh cap or queue count changed")
+'''+revision_check+'''            assert(refresh==refreshOracle and #candidates==#expectedQueue,"refresh cap or queue count changed")
             for i,b in ipairs(expectedQueue) do assert(candidates[i]==b and b.distance==expectedDist[b],"candidate identity/order/distance changed") end
             for _,b in ipairs(expected) do assert((b.m or false)==models[b],"active retain/unload changed") end
             G._stream64(elapsed,visited,#expected,oldActive,#candidates,removed,initial,#cells,indexed,'''+str(hybrid).lower()+''')
         end
 '''+old
     return replace_once(source, old, new)
+
+def stream_transition(source):
+    # Only the actual test build sees this state or hooks; the live code has no audit callbacks.
+    source = replace_once(source, '    local function drop(b,deferred)\n        space.clear(b.batch)',
+        '    local function drop(b,deferred)\n        local oldModel,oldBatch,oldRevision=b.m,b.batch,b.revisionAt\n        space.clear(b.batch)')
+    source = replace_once(source, '        b.m=nil active[b]=nil b.revisionAt=nil\n    end',
+        '        b.m=nil active[b]=nil b.revisionAt=nil\n        if G._streamTransitionDrop then G._streamTransitionDrop(b,oldModel,oldBatch,oldRevision,deferred) end\n    end')
+    source = replace_once(source, '        b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m active[b]=true',
+        '        b.level=level b.q=q b.spray=G.leafMesh~=nil m.Parent=folder b.m=m active[b]=true\n        if G._streamTransitionRaise then G._streamTransitionRaise(b) end')
+    if 'if b.retired then b.retired:Destroy()' in source:
+        source = replace_once(source, '        if b.retired then b.retired:Destroy() b.retired=nil end\n        local q=G.quality or 3',
+            '        local retired=b.retired local priorParent=retired and retired.Parent\n        if b.retired then b.retired:Destroy() b.retired=nil if G._streamTransitionTrash then G._streamTransitionTrash(retired,"reentry") end end\n        if G._streamTransitionBeforeRaise then G._streamTransitionBeforeRaise(b,retired,priorParent) end\n        local q=G.quality or 3')
+        source = replace_once(source, '                if cell.retired==model then cell.retired=nil model:Destroy() end',
+            '                if cell.retired==model then cell.retired=nil model:Destroy() if G._streamTransitionTrash then G._streamTransitionTrash(model,"trash") end elseif G._streamTransitionTrash then G._streamTransitionTrash(model,"tombstone") end')
+    return replace_once(source, '    return function(x,z,initial,ax,az)\n        local q=G.quality or 3',
+        '    G._streamTransitionState=function() return cells,active,queue,revisions,job,trash,freshNext end\n    return function(x,z,initial,ax,az)\n        local q=G.quality or 3')
+
 
 def instrument(module, source, requested):
     # `None` means all guards are included, as in mkplay.py's default behavior.
@@ -138,5 +163,7 @@ def instrument(module, source, requested):
     if module == 'Traffic' and enabled('trafficprofile64'):
         return traffic_profile(source)
     if module == 'Midtown' and enabled('streamindex64'):
-        return stream_index(source)
+        source = stream_index(source)
+    if module == 'Midtown' and enabled('streamtransition64') and 'local queue,trash,revisions=' in source:
+        source = stream_transition(source)
     return source

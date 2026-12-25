@@ -2741,6 +2741,207 @@ do
     report("TRAFFICPROFILE64 note","inclusive CPU timings; measured Luau heap snapshots include GC/fixture internals, not allocation counts or phone FPS")
   end)
 
+  guard("streamtransition64",function()
+    -- Actual city and collision batches. Counts are generated parts, not captured pixels/GPU FPS.
+    local oldQ,oldAuto,oldEnabled,oldDensity,oldRange=G.quality,G.automatic,flow.enabled,G.density,G.range
+    G.automatic=false flow.enabled=false G.density=3 G.range=3
+    assert(G._streamTransitionState,"actual transition state hook missing")
+    -- Drain any startup trash before installing exact per-model destroy auditing, so all
+    -- subsequently observed tombstones have their corresponding destroy event in this guard.
+    for i=1,420 do local _,_,_,_,job,trash=G._streamTransitionState() if not job and #trash==0 then break end G.pump() if i%10==0 then task.wait() end end
+    local _,_,_,_,warmJob,warmTrash=G._streamTransitionState() assert(not warmJob and #warmTrash==0,"startup trash warmup incomplete")
+    local removed,raised,oldMap=0,0,setmetatable({},{__mode="k"}) local pumpDrops=0 local pumping=false local auditCost=0
+    local freshProof=nil
+    local allOld=setmetatable({},{__mode="k"}) local destroyed=setmetatable({},{__mode="k"})
+    local quickReentry,tombstones,trashDestroyed=0,0,0
+    G._streamTransitionTrash=function(m,kind)
+      local at=os.clock()
+      assert(m.Parent==nil and #m:GetDescendants()==0,"retired trash model still visible/collidable")
+      if kind=="tombstone" then assert(destroyed[m]=="reentry","trash tombstone wasn't already consumed exactly once") tombstones+=1
+      else assert(not destroyed[m],"retired model destroyed twice") destroyed[m]=kind if kind=="trash" then trashDestroyed+=1 end end
+      auditCost+=(os.clock()-at)*1000
+    end
+    G._streamTransitionBeforeRaise=function(b,retired,parent)
+      local at=os.clock() local old=allOld[b]
+      if old then
+        assert(old.m.Parent==nil and #old.m:GetDescendants()==0,"old same-cell visible/collidable geometry survived at start of new capture")
+        for _,entry in ipairs(old.batch) do assert(entry[1][entry[2]]==nil,"old same-cell collision batch remains before capture") end
+        allOld[b]=nil
+      end
+      if retired then assert(old and old.m==retired and not b.retired and destroyed[retired]=="reentry","wrong retired model cleared on reentry") if parent then quickReentry+=1 end end
+      auditCost+=(os.clock()-at)*1000
+    end
+    G._streamTransitionDrop=function(b,m,batch,revision,deferred)
+      local at=os.clock()
+      assert(not b.m and m and batch,"old active/batch wasn't detached")
+      for _,entry in ipairs(batch) do assert(entry[1][entry[2]]==nil,"old collision entry survives drop") end
+      if not deferred then assert(m.Parent==nil and #m:GetDescendants()==0,"old visible/collidable model survived replacement") else assert(b.retired==m,"far model not tracked for same-cell return") end
+      allOld[b]={m=m,batch=batch}
+      if revision and pumping then
+        local _,_,q,_,_,_,turn=G._streamTransitionState()
+        assert(not turn or #q==0,"another old revision started before a pending fresh turn")
+        pumpDrops+=1 removed+=1 assert(not deferred,"replacement used deferred trash") oldMap[b]={m=m,batch=batch}
+      end
+      auditCost+=(os.clock()-at)*1000
+    end
+    G._streamTransitionRaise=function(b)
+      local at=os.clock() assert(b.m.Parent==ny and b.batch,"new active model didn't attach")
+      for _,entry in ipairs(b.batch) do assert(entry[1][entry[2]],"new collision entry missing") end
+      local old=oldMap[b]
+      if old then
+        assert(old.m~=b.m and old.m.Parent==nil,"old and new same-cell models overlap")
+        for _,entry in ipairs(old.batch) do assert(entry[1][entry[2]]==nil,"old/new collision batches overlap") end
+        oldMap[b]=nil raised+=1
+      end
+      if freshProof and freshProof.want[b] then
+        local _,_,_,revs=G._streamTransitionState()
+        if #revs>0 then freshProof.count+=1 freshProof.first=freshProof.first or freshProof.frame freshProof.remaining=#revs end
+        freshProof.want[b]=nil
+      end
+      auditCost+=(os.clock()-at)*1000
+    end
+    local function state(q,x,z,ax,az,settled)
+      ax,az=ax or x,az or z
+      local cells,active,queue,revisions,job,trash=G._streamTransitionState()
+      local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
+      local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))
+      local stale,activeN,required=0,0,0 local models={}
+      for _,b in ipairs(cells) do
+        assert((active[b]==true)==(b.m~=nil),"hybrid active index drift")
+        local d=math.min((x-b.x)^2+(z-b.z)^2,(ax-b.x)^2+(az-b.z)^2)
+        if d<(b.range*range)^2 then required+=1 if settled then assert(b.m,"required target cell absent") end end
+        if b.m then
+          activeN+=1 assert(b.m.Parent==ny and not models[b.m],"active model duplicate/detached") models[b.m]=true
+          if b.q~=q or b.level~=level or b.spray~=(G.leafMesh~=nil) then stale+=1 end
+        end
+      end
+      if settled then assert(stale==0 and #queue==0 and #revisions==0 and not job and #trash==0,"target revision did not settle") end
+      return {stale=stale,active=activeN,required=required,queue=#queue,revs=#revisions,job=job~=nil,trash=#trash}
+    end
+    local function pump()
+      pumpDrops=0 pumping=true local before=auditCost local at=os.clock() G.pump() local ms=(os.clock()-at)*1000-(auditCost-before) pumping=false
+      assert(pumpDrops<=1,"more than one old quality cell retired in presentation pump") return math.max(0,ms)
+    end
+    local function scanner(x,z)
+      local memo=setmetatable({},{__mode="k"})
+      return function()
+        local models,parts120,parts300,models120,models300=0,0,0,0,0
+        for _,m in ipairs(ny:GetChildren()) do if m:IsA("Model") and m.Name=="Street" then
+          models+=1 local v=memo[m]
+          if not v then
+            v={0,0}
+            for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.99 then
+              local d=(p.Position.X-x)^2+(p.Position.Z-z)^2
+              if d<120^2 then v[1]+=1 end if d<300^2 then v[2]+=1 end
+            end end
+            memo[m]=v
+          end
+          parts120+=v[1] parts300+=v[2] if v[1]>0 then models120+=1 end if v[2]>0 then models300+=1 end
+        end end
+        return {total=models,near120=models120,near300=models300,parts120=parts120,parts300=parts300}
+      end
+    end
+    local function settle(q,x,z,ax,az,max)
+      local last
+      for i=1,max or 420 do
+        pump()
+        if i%10==0 then show(x,z,false,ax,az) task.wait() last=state(q,x,z,ax,az,false)
+          if last.stale==0 and last.queue==0 and last.revs==0 and not last.job and last.trash==0 then state(q,x,z,ax,az,true) return i end
+        end
+      end
+      error("target settlement exceeded budgeted frames "..tostring(last and last.stale).."/"..tostring(last and last.queue).."/"..tostring(last and last.revs))
+    end
+    for _,loc in ipairs({{"sixth",-640+13,1450},{"broadway",-1380+22,2000}}) do
+      local x,z=R.origin+loc[2],loc[3]
+      G.quality=4 flow.quality=4 index=1 spawn() G.placeExit() place({x=x,y=0,z=z,yaw=0}) show(x,z,true) frames(20,1/30,5)
+      settle(4,x,z,nil,nil) local scan=scanner(x,z) local stock=scan() assert(stock.parts120>0 and stock.parts300>0,"actual street details absent")
+      for _,q in ipairs({1,4}) do
+        local before=scan() local stateBefore=state(G.quality,x,z,nil,nil,true) G.quality=q flow.quality=q
+        local auditBefore=auditCost local stamp=os.clock() show(x,z,false) local switch=(os.clock()-stamp)*1000-(auditCost-auditBefore)
+        local immediate=scan() local cur=state(q,x,z,nil,nil,false)
+        assert(cur.stale>0 and cur.revs==cur.stale and cur.active==stateBefore.active,"quality scan failed to retain all old active cells")
+        assert(immediate.parts300==before.parts300 and immediate.parts120==before.parts120,"mass pop on quality scan")
+        local min120,min300=immediate.parts120,immediate.parts300 local maxPump,totalPump=0,0 local settledAt=nil
+        for i=1,420 do
+          local ms=pump() maxPump=math.max(maxPump,ms) totalPump+=ms
+          local s=scan() min120=math.min(min120,s.parts120) min300=math.min(min300,s.parts300)
+          assert(s.parts300>0 and s.parts120>0,"near street geometry vanished during one-cell transition")
+          if i==12 or i==30 or i==60 or i==120 or i==180 then report("STREAMTRANSITION64 sample",loc[1],q,i,s.total,s.parts120,s.parts300) end
+          if i%10==0 then
+            show(x,z,false) task.wait() cur=state(q,x,z,nil,nil,false)
+            if cur.stale==0 and cur.queue==0 and cur.revs==0 and not cur.job and cur.trash==0 then settledAt=i break end
+          end
+        end
+        assert(settledAt,"quality transition did not converge" ) state(q,x,z,nil,nil,true)
+        local eventual=scan()
+        report("STREAMTRANSITION64",loc[1],q,"old/immediate/min/final near300",before.parts300,immediate.parts300,min300,eventual.parts300,"min near120",min120,"frames",settledAt,"source switch CPU ms",switch,"pump mean/peak ms excluding audit",totalPump/settledAt,maxPump,"active",cur.active,"required",cur.required)
+        if q==1 then assert(eventual.parts300<before.parts300,"downgrade didn't reduce near geometry") else assert(eventual.parts300>=stock.parts300*.9,"upgrade didn't restore existing near detail") end
+      end
+    end
+    local x,z=R.origin-1358,2000
+    -- Moving camera priority is measured against actual cell centres. Its age bound is real time,
+    -- not editing the timestamps. No mandatory pause or quality freeze in production.
+    local cam=G.eye() local oldCF=cam.CFrame cam.CFrame=CFrame.lookAt(Vector3.new(x,18,z-30),Vector3.new(x,12,z+100))
+    G.quality=1 flow.quality=1 show(x,z,false,x,z+150)
+    local _,_,_,revs=G._streamTransitionState() local protected=nil
+    for i,b in ipairs(revs) do if i>1 then assert(revs[i-1].revisionPriority<=b.revisionPriority,"quality queue priority wrong") end if b.revisionPriority==0 then protected=b end end
+    assert(protected,"no actual near in-view moving cell exercised") task.wait(2.15) show(x,z,false,x,z+150)
+    assert(protected.revisionPriority==2 or protected.revisionRetire,"visible stale cell never gained age priority")
+    pump() pump()
+    -- Changing range before the next district scan invalidates the old retire/replace geometry.
+    local beforeRange=removed G.range=2 pump() assert(removed==beforeRange,"old revision plan ran after rapid range change")
+    G.range=3 show(x,z,false,x,z+150) pump()
+    -- Rapid q flip without district scan must not start a retired old plan.
+    local beforeDrops=removed G.quality=4 flow.quality=4 pump() assert(removed==beforeDrops,"old revision plan ran after rapid quality flip")
+    show(x,z,false,x,z+150) settle(4,x,z,x,z+150)
+    cam.CFrame=oldCF
+    -- Real city stream while advancing across new block centres under a long quality drain:
+    -- cells absent at the start of the transition must build while many old revisions remain.
+    local _,beforeActive=G._streamTransitionState() local prior={} for b in pairs(beforeActive) do prior[b]=true end
+    G.quality=1 flow.quality=1 show(x,z,false,x,z+150) pump()
+    local mz,backlog,needed=nil,0,0
+    freshProof={want={},count=0,frame=0}
+    for i=1,8 do
+      local zz=z+i*180 show(x,zz,false,x,zz+150)
+      local _,_,pending,old=G._streamTransitionState()
+      table.clear(freshProof.want) needed=0
+      for _,b in ipairs(pending) do if not prior[b] and not b.m then freshProof.want[b]=true needed+=1 end end
+      if needed>0 and #old>20 then mz=zz backlog=#old break end
+      pump()
+    end
+    assert(mz and needed>0 and backlog>20,"moving fixture didn't enter genuinely new cells during old revision backlog")
+    for i=1,40 do
+      freshProof.frame=i pump()
+      if i%4==0 then show(x,mz,false,x,mz+150) task.wait() end
+      if freshProof.count>=math.min(3,needed) then break end
+    end
+    assert(freshProof.count>=1 and freshProof.first<=30 and freshProof.remaining>0,"new nearby/look-ahead cells starved behind old revisions")
+    report("STREAMTRANSITION64 moving fair",needed,"new required cells",backlog,"old backlog",freshProof.count,"built while old remain",freshProof.remaining,"first fresh completed pump",freshProof.first)
+    freshProof=nil settle(1,x,mz,x,mz+150)
+    G.quality=4 flow.quality=4 place({x=x,y=0,z=z,yaw=0}) show(x,z,true) settle(4,x,z,nil,nil)
+    -- Same-Q density revisions and explicit disjoint initial/teleport clear obsolete plans.
+    G.density=1 show(x,z,false) local d=state(4,x,z,nil,nil,false) assert(d.stale>0 and d.revs==d.stale,"density did not share revision plan") pump()
+    G.density=3 local nx,nz=R.origin+2880,1800 place({x=nx,y=0,z=nz,yaw=0}) show(nx,nz,true)
+    local _,_,_,remaining=G._streamTransitionState() assert(#remaining==0,"initial location retained stale revision plan") settle(4,nx,nz,nil,nil)
+    -- Ordinary far unload (unchanged quality) leaves models in budgeted trash. Re-enter the
+    -- real same block BEFORE any pump drains that trash: old source geometry must be destroyed
+    -- before new capture, and the later tombstone is skipped exactly once, not destroyed twice.
+    local startReentry,startTombstones=quickReentry,tombstones
+    show(R.origin+10000,10000,false)
+    local _,_,_,_,_,trash=G._streamTransitionState() assert(#trash>0,"no actual deferred far models")
+    show(nx,nz,false) local _,_,pending=G._streamTransitionState() local waiting=0
+    for _,b in ipairs(pending) do if b.retired and b.retired.Parent==ny then waiting+=1 end end
+    assert(waiting>0,"rapid return fixture did not queue still-parented retired models")
+    settle(4,nx,nz,nil,nil,420)
+    assert(quickReentry>startReentry and tombstones>startTombstones,"rapid re-entry did not consume actual old model and its exact trash tombstone")
+    local cells=G._streamTransitionState() for _,b in ipairs(cells) do assert(not b.retired,"retired pointer leaked after trash drained") end
+    for _,old in pairs(allOld) do assert(old.m.Parent==nil,"old unrebuilt far model survived drained trash") end
+    report("STREAMTRANSITION64 rapid reentry",waiting,"same-cell pending old models",quickReentry-startReentry,"early exact destroys",tombstones-startTombstones,"tombstones skipped",trashDestroyed,"ordinary trash destroys total")
+    G._streamTransitionDrop=nil G._streamTransitionRaise=nil G._streamTransitionBeforeRaise=nil G._streamTransitionTrash=nil
+    G.quality,G.automatic,flow.enabled,G.density,G.range=oldQ,oldAuto,oldEnabled,oldDensity,oldRange flow.quality=oldQ show(nx,nz,true)
+    assert(removed>100 and raised>20,"insufficient actual retire/rebuild collision proof")
+    report("STREAMTRANSITION64 PASS",removed,"single-cell retirements",raised,"exact old/new disjoint batch replacements, 2 locations both tiers, rapid Q/range flip, fresh moving fairness, density, moving age, initial relocation, deferred trash rapid reentry; actual generated geometry and inclusive CPU, not visual pixels/phone FPS")
+  end)
   guard("streamindex64",function()
     local oldQ,oldR,oldD,oldA,oldFx,oldMuted,oldFilter=G.quality,G.range,G.density,G.automatic,G.effects,G.muted,light.filter
     G.automatic=false G.muted=true G.effects=true
