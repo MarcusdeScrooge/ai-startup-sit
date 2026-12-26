@@ -484,6 +484,25 @@ local function textured(p,e)
     p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
     p.Reflectance=sheen
 end
+-- R69: tyres, rims, leather, plastic and glass of the imported cars used to share one smooth plastic. The authored colours stay,
+-- the surface under them becomes the right one.
+function G.sourceFinish(p,e)
+    local M=Enum.Material
+    local role=string.match(p.Name,"_(%a+)$")
+    local cat=e.cat
+    if cat=="G" then
+        if not e.sourceWindowMap and e.color and e.color%256>(math.floor(e.color/65536)%256)+30 then p.Color=Color3.fromRGB(24,30,34) end -- bright blue panes read as toy glass
+        p.Reflectance=math.max(p.Reflectance,.24)
+    elseif cat=="T" then p.Material=M.Rubber p.Reflectance=0
+    elseif role=="rim" then p.Material=M.Metal p.Reflectance=.17
+    elseif role=="rotor" or role=="caliperback" or role=="hubring" then p.Material=M.Metal p.Reflectance=.1
+    elseif role=="caliper" then p.Material=M.Metal p.Reflectance=.12
+    elseif role=="upholstery" then p.Material=M.Leather p.Reflectance=0
+    elseif role=="cabintrim" then p.Material=M.Metal p.Reflectance=.06
+    elseif cat=="I" and not e.sourceCabinMap then p.Material=M.Leather p.Reflectance=0
+    elseif cat=="K" and role~="aerotrim" then p.Material=M.Plastic p.Reflectance=.03
+    elseif cat=="P" then p.Reflectance=math.max(p.Reflectance,.24) end
+end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do
@@ -555,6 +574,7 @@ end
         -- Closed wheels, steering wheel and actual separate calipers retain imported sidedness.
         if e.kind~="wheel" and e.kind~="helm" and not e.caliperCorner then p.DoubleSided=true end
     end
+    if e.sourceKit then G.sourceFinish(p,e) end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -888,6 +908,7 @@ end
 -- Pooled traffic bodies come back whole.
 function G.mendTraffic(obj)
     if G.boom then G.boom.tossed[obj]=nil end
+    if obj:GetAttribute("BlastGround") then obj:SetAttribute("BlastGround",nil) end
     for _,p in ipairs(obj:GetDescendants()) do
         if p.Name=="NYDImpact" then p:Destroy()
         elseif p:IsA("BasePart") then

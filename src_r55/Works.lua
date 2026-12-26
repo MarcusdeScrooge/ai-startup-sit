@@ -490,6 +490,7 @@ function Works.client(c)
     local memo,made={},{}
     -- look of any player's car, decoded once per change
     function K.of(who,id)
+        if who and who~=player and who:GetAttribute("Stolen") then return nil end
         local raw=who and who:GetAttribute("Mods")
         if type(raw)~="string" or raw=="" then return nil end
         if memo[who]~=raw then
@@ -501,7 +502,7 @@ function Works.client(c)
         return type(t)=="table" and t or nil
     end
     game:GetService("Players").PlayerRemoving:Connect(function(p) memo[p]=nil made[p]=nil end)
-    function K.mine(id) return K.of(player,id) end
+    function K.mine(id) if G.stolen then return nil end return K.of(player,id) end
     -- ---------- hopping of the own car
     local hop={mode=0,t0=0,power=0,beat=-1}
     K.hop=hop

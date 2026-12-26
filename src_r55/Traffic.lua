@@ -1698,7 +1698,26 @@ local target=(skid>.01 or obstruction(a))and 0 or a.goal or a.cruise
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
             else a.velocity=a.velocity+math.clamp(target-a.velocity,-(a.emergencyBrake and 66 or 42)*dt,12*dt) end
-if not unavailable(a)and self.time>a.blink-1.64 and not a.curve and not(a.round and a.roundHold)then local r=(a.kind==9 and math.min(13,a.velocity*.12)or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r)end
+if a.kind==9 then
+    if not unavailable(a)and self.time>a.blink-1.64 and not a.curve then local r=math.min(13,a.velocity*.12)*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r)end
+else
+    -- R69: sideways only as fast as the wheels allow, with a soft start and end; the nose turns with it (a.slant, drawn below)
+    local want=0
+    if not unavailable(a)and self.time>a.blink-1.64 and not a.curve and not a.free and not(a.round and a.roundHold)then
+        local most=math.max(a.round and 1.6 or 0,math.min(5.6,a.velocity*(a.round and .34 or .17)))
+        want=math.clamp((a.desired-a.lane)*1.5,-most,most)
+    end
+    a.side=(a.side or 0)+math.clamp(want-(a.side or 0),-9*dt,9*dt)
+    if a.curve or a.free then a.side=0
+    else
+        local step=a.side*dt
+        if math.abs(a.desired-a.lane)<math.abs(step)or want==0 and math.abs(a.side)<.02 then step=0 a.side=0 end
+        if a.round and a.roundHold then step=0 a.side=0 end
+        a.lane+=step
+    end
+    a.slant=(a.slant or 0)+(math.atan2(a.side,math.max(a.velocity,5))-(a.slant or 0))*math.min(1,dt*7)
+    if math.abs(a.slant)<.0015 and a.side==0 then a.slant=0 end
+end
 if a.free then elseif a.e then if unavailable(a)then coastUnavailable(a,a.velocity*dt)else advance(a,a.velocity*dt)end else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1)end
             if a.free then
             elseif not wasFar or self.time>=(a.refresh or 0) then
@@ -1806,10 +1825,10 @@ if not side and not unavailable(a)and a.e and a.way~=0 and(a.curve or ahead(a)<1
                 local fresh=a.placed~=a.obj
 local moved=false
                 if fresh or dist<(G.quality>=3 and 300 or 115)^2 or (self.turn+(self.beat or 0))%2==0 then
-                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(lean and (lean.r+lean.p)*.5 or 0)
+                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(a.slant or 0)+(lean and (lean.r+lean.p)*.5 or 0)
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
-                        local at=C(a.x,a.y+.055+(lean and lean.y or 0),a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade)+(lean and lean.p or 0),0,lean and lean.r or 0)
+                        local at=C(a.x,a.y+.055+(lean and lean.y or 0),a.z)*A(0,-a.yaw-(a.slant or 0),0)*A(math.atan(a.grade)+(lean and lean.p or 0),0,lean and lean.r or 0)
                         if dents[a.obj] or a.guns or a.hits or a.kind==9 and a.wreck then G.glideForget(a.obj) a.obj:PivotTo(at) else G.glide(a.obj,at) end
 a.driverFrame=at moved=true
                     end
@@ -1834,7 +1853,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 local ahead=math.clamp(self.time-a.stamp,0,.3)
                 local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*A(math.atan(a.grade),0,0)
                 local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
-                local worn=owner and owner:GetAttribute("Mods")
+                local worn=owner and tostring(owner:GetAttribute("Mods"))..(owner:GetAttribute("Stolen") and "*" or "")
                 if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
                 if not a.obj then
                     a.worn=worn

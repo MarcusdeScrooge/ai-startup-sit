@@ -1211,6 +1211,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         if type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].auctionOnly then return end
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or not ((root.Position-arg).Magnitude<=20) then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
+        p:SetAttribute("Stolen",type(car0)=="number" or nil)
         toCar(p)
         Wanted.changed(p,.5)
         if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0) else Atelier.hustle.drop(p) end end

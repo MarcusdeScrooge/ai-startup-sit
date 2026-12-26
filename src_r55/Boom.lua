@@ -153,7 +153,13 @@ function B.burn(part,offset,time)
 end
 -- ---------- the car leaves the ground, turns and falls back; two smaller bangs follow
 function B.throw(obj,o)
-    local at=obj:GetPivot() local seed=o and o.seed or (math.abs(at.X*12.9898+at.Z*78.233)*43.7585)%1
+    -- R69: the next blast found the car in the air and took that place for the ground: it hung there. While it flies it is
+    -- left alone, and the ground is the height it stood on before the first blast.
+    if B.tossed[obj] then return end
+    local at=obj:GetPivot()
+    local ground=obj:GetAttribute("BlastGround")
+    if ground then at=C(0,ground-at.Position.Y,0)*at else obj:SetAttribute("BlastGround",at.Position.Y) end
+    local seed=o and o.seed or (math.abs(at.X*12.9898+at.Z*78.233)*43.7585)%1
     B.tossed[obj]={at=at,t=os.clock(),seed=seed,power=o and o.power or 1}
 end
 function B.car(obj,o)

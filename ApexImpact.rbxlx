@@ -6895,6 +6895,22 @@ function Cabin.new(G,rig,spec,color)
     return setmetatable(self,{__index=Cabin})
 end
 function Cabin:ready() return self.model~=nil end
+-- R69: the carbon of these cabins was a coarse pattern in the picture, the same in every car. Each car has its own trim now.
+local TRIM={
+    gelande={M.Metal,0x5C6066,.16},               -- brushed graphite aluminium
+    hai={M.SmoothPlastic,0x0B0C0E,.24},           -- piano black
+    suprema={M.Metal,0x3A3D42,.10},               -- satin titanium
+    torvane={M.SmoothPlastic,0xFFFFFF,.10,"NYDForged"},
+    serafina={M.SmoothPlastic,0x9FC4AE,.10,"NYDTwill"},
+    braunhof={M.SmoothPlastic,0xFFFFFF,.05,"NYDTwill"},
+}
+local function trim(G,p,id)
+    local t=TRIM[id] or {M.SmoothPlastic,0x15171A,.16}
+    if not pcall(function() p.TextureID="" end) then return end
+    p.Material=t[1] p.Reflectance=t[3]
+    if t[4] and G.carbonVariants then p.MaterialVariant=t[4] p.Color=hex(t[2])
+    else p.MaterialVariant="" p.Color=hex(t[4] and 0x17191C or t[2]) end
+end
 local function plain(p)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
 end
@@ -6924,6 +6940,7 @@ function Cabin:build()
                 p.MaterialVariant="NYDTwill" p.Reflectance=.065
             elseif e.mat=="dark" then p.MaterialVariant="NYDTrim" end
         end
+        if e.mat=="carbon" and (not self.mods or (self.mods.cabintrim or 1)==1) then trim(G,p,string.gsub(d.kit,"^cab_","")) end
         if not d.guest then
             if self.workshopRecords then
                 local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
@@ -13069,6 +13086,7 @@ function Works.client(c)
     local memo,made={},{}
     -- look of any player's car, decoded once per change
     function K.of(who,id)
+        if who and who~=player and who:GetAttribute("Stolen") then return nil end
         local raw=who and who:GetAttribute("Mods")
         if type(raw)~="string" or raw=="" then return nil end
         if memo[who]~=raw then
@@ -13080,7 +13098,7 @@ function Works.client(c)
         return type(t)=="table" and t or nil
     end
     game:GetService("Players").PlayerRemoving:Connect(function(p) memo[p]=nil made[p]=nil end)
-    function K.mine(id) return K.of(player,id) end
+    function K.mine(id) if G.stolen then return nil end return K.of(player,id) end
     -- ---------- hopping of the own car
     local hop={mode=0,t0=0,power=0,beat=-1}
     K.hop=hop
@@ -13472,7 +13490,13 @@ function B.burn(part,offset,time)
 end
 -- ---------- the car leaves the ground, turns and falls back; two smaller bangs follow
 function B.throw(obj,o)
-    local at=obj:GetPivot() local seed=o and o.seed or (math.abs(at.X*12.9898+at.Z*78.233)*43.7585)%1
+    -- R69: the next blast found the car in the air and took that place for the ground: it hung there. While it flies it is
+    -- left alone, and the ground is the height it stood on before the first blast.
+    if B.tossed[obj] then return end
+    local at=obj:GetPivot()
+    local ground=obj:GetAttribute("BlastGround")
+    if ground then at=C(0,ground-at.Position.Y,0)*at else obj:SetAttribute("BlastGround",at.Position.Y) end
+    local seed=o and o.seed or (math.abs(at.X*12.9898+at.Z*78.233)*43.7585)%1
     B.tossed[obj]={at=at,t=os.clock(),seed=seed,power=o and o.power or 1}
 end
 function B.car(obj,o)
@@ -15757,6 +15781,7 @@ local function mesh(src,ref)
     p.Material=p.Name=="Rubber" and Enum.Material.SmoothPlastic or p.Name=="Vest" and Enum.Material.Fabric or Enum.Material.Metal
     if p.Name=="Glass" then p.Transparency=.46 end
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    p.DoubleSided=true -- the source hull is an open sheet: seen from behind its faces were culled and the car looked transparent
     return p,C((src.Position-ref.Position)*k)*src.CFrame.Rotation
 end
 function Force.equip(a,gun,store)
@@ -15835,6 +15860,12 @@ local function visual(kind,parent)
         end
     else
         badge(u.Hull,Enum.NormalId.Right) badge(u.Hull,Enum.NormalId.Left)
+        -- Solid for people and bullets: three plain boxes inside the armour travel with it.
+        for _,b in ipairs({{V(8.6,3.4,21.6),V(0,4.1,0)},{V(8.2,1.8,17.6),V(0,1.7,0)},{V(4.6,1.7,5.2),V(0,6.5,-2.6)}}) do
+            local p=Instance.new("Part") p.Name="Armour" p.Size=b[1] p.Transparency=1 p.CastShadow=false p.Material=Enum.Material.Metal
+            p.Anchored=true p.CanTouch=false p.CanCollide=true p.CanQuery=true p.CFrame=C(0,-500,0) p.Parent=u.model
+            table.insert(u.parts,p) table.insert(u.rel,C(b[2]))
+        end
     end
     u.model.Parent=parent
     return u
@@ -15856,7 +15887,7 @@ local function rotate(pivot,rotation) return C(pivot)*rotation*C(-pivot) end
 -- Participate in the same local obstacle list and impact solver as roadblocks.
 function Force.obstacle(street,things,D,v,foot)
     local u=street.force and street.force.tank
-    if not u or u.exit then return end
+    if not u then return end
     local pos=u.frame.Position
     local axis=u.frame.LookVector
     local box=u.box or {kind=0,mass=13800,extra=3,cool=0,wreck=true,velocity=0}
@@ -17821,6 +17852,25 @@ local function textured(p,e)
     p.Material=(e.cat=="C" or e.cat=="M") and Enum.Material.Metal or Enum.Material.SmoothPlastic
     p.Reflectance=sheen
 end
+-- R69: tyres, rims, leather, plastic and glass of the imported cars used to share one smooth plastic. The authored colours stay,
+-- the surface under them becomes the right one.
+function G.sourceFinish(p,e)
+    local M=Enum.Material
+    local role=string.match(p.Name,"_(%a+)$")
+    local cat=e.cat
+    if cat=="G" then
+        if not e.sourceWindowMap and e.color and e.color%256>(math.floor(e.color/65536)%256)+30 then p.Color=Color3.fromRGB(24,30,34) end -- bright blue panes read as toy glass
+        p.Reflectance=math.max(p.Reflectance,.24)
+    elseif cat=="T" then p.Material=M.Rubber p.Reflectance=0
+    elseif role=="rim" then p.Material=M.Metal p.Reflectance=.17
+    elseif role=="rotor" or role=="caliperback" or role=="hubring" then p.Material=M.Metal p.Reflectance=.1
+    elseif role=="caliper" then p.Material=M.Metal p.Reflectance=.12
+    elseif role=="upholstery" then p.Material=M.Leather p.Reflectance=0
+    elseif role=="cabintrim" then p.Material=M.Metal p.Reflectance=.06
+    elseif cat=="I" and not e.sourceCabinMap then p.Material=M.Leather p.Reflectance=0
+    elseif cat=="K" and role~="aerotrim" then p.Material=M.Plastic p.Reflectance=.03
+    elseif cat=="P" then p.Reflectance=math.max(p.Reflectance,.24) end
+end
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do
@@ -17892,6 +17942,7 @@ end
         -- Closed wheels, steering wheel and actual separate calipers retain imported sidedness.
         if e.kind~="wheel" and e.kind~="helm" and not e.caliperCorner then p.DoubleSided=true end
     end
+    if e.sourceKit then G.sourceFinish(p,e) end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -18225,6 +18276,7 @@ end
 -- Pooled traffic bodies come back whole.
 function G.mendTraffic(obj)
     if G.boom then G.boom.tossed[obj]=nil end
+    if obj:GetAttribute("BlastGround") then obj:SetAttribute("BlastGround",nil) end
     for _,p in ipairs(obj:GetDescendants()) do
         if p.Name=="NYDImpact" then p:Destroy()
         elseif p:IsA("BasePart") then
@@ -20614,6 +20666,8 @@ if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
             local nose=(flat.wheel[1] and 1 or 0)+(flat.wheel[3] and 1 or 0)
             frame=frame*C(0,-.045*flat.count,0)*A(.009*(flat.count-2*nose),0,lean)
         end
+        local lost=self.lost
+        if lost then frame=frame*C(0,-lost[1],0)*A(lost[2],0,lost[3]) end
         if v then
             local c=v.corners
             local drop=v.limp>0 and .185*math.min(2,v.limp) or 0
@@ -20646,10 +20700,11 @@ if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
                 local d=v and v.corners[i] or 0
                 local bent=d*d
                 local toe=r.side*bent*.464+(r.z<0 and -steer or 0)
-                local z=r.z+(r.z<0 and 1 or -1)*bent*.774
+                local push=r.push -- R69: the arch moved with the crushed body, the hub goes with it
+                local z=r.z+(push and push.Z or (r.z<0 and 1 or -1)*bent*.774)
                 local punctured=flat and flat.wheel[i]
                 local shimmy=bent*.094*sin(spin)+(punctured and .046*sin(spin*1.04) or 0)
-                local upright=cf*C((s.track-bent*.315)*r.side,s.rad+up-(punctured and .125 or 0)+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)
+                local upright=cf*C(push and s.track*r.side+push.X or (s.track-bent*.315)*r.side,s.rad+up-(punctured and .125 or 0)+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)
                 r.model:PivotTo(upright*A(-spin,0,0))
                 -- Same steering, camber and suspension as its wheel, without the rotor's rolling rotation.
                 if r.calipers then for _,k in ipairs(r.calipers) do
@@ -20712,6 +20767,11 @@ if self.sourcePanel then self.sourcePanel:show(bare)end
                 throw(part.model,part.origin,"panel",name)
             end
         end
+        for _,w in ipairs(self.wheels) do
+            local hub=V(w.side*s.track,s.rad,w.z)
+            local d=shaped(hub)-hub
+            w.push=V(math.clamp(d.X,-1.5,1.5),0,math.clamp(d.Z,-1.3,1.3))
+        end
         for i,w in ipairs(self.wheels) do
             if not self.gone[i] and v.corners[i]>=.92 then
                 self.gone[i]=true
@@ -20723,6 +20783,11 @@ if self.sourcePanel then self.sourcePanel:show(bare)end
                 throw(w.model,V(),"wheel",i)
             end
         end
+        local low,nose,side=0,0,0
+        for i,w in ipairs(self.wheels) do if self.gone[i] then
+            low+=.36 nose+=(w.z<0 and -1 or 1)*.033 side+=w.side*-.058
+        end end
+        self.lost=low>0 and {math.min(low,.8),math.clamp(nose,-.066,.066),math.clamp(side,-.116,.116)} or nil
         for i,lamp in ipairs(self.lamps) do
             if v.damage[i]>.25 and lamp.Parent then lamp.Enabled=false end
         end
@@ -29435,7 +29500,26 @@ local target=(skid>.01 or obstruction(a))and 0 or a.goal or a.cruise
             if a.pull then a.velocity+=math.clamp(target-a.velocity,-66*dt,a.pull*dt)
             elseif a.push then a.velocity+=math.clamp(target-a.velocity,-88*dt,a.push*(1-.62*math.min(1,a.velocity/330))*dt)
             else a.velocity=a.velocity+math.clamp(target-a.velocity,-(a.emergencyBrake and 66 or 42)*dt,12*dt) end
-if not unavailable(a)and self.time>a.blink-1.64 and not a.curve and not(a.round and a.roundHold)then local r=(a.kind==9 and math.min(13,a.velocity*.12)or math.min(8,math.max(a.round and 3.2 or 0,a.velocity*.4)))*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r)end
+if a.kind==9 then
+    if not unavailable(a)and self.time>a.blink-1.64 and not a.curve then local r=math.min(13,a.velocity*.12)*dt a.lane=a.lane+math.clamp(a.desired-a.lane,-r,r)end
+else
+    -- R69: sideways only as fast as the wheels allow, with a soft start and end; the nose turns with it (a.slant, drawn below)
+    local want=0
+    if not unavailable(a)and self.time>a.blink-1.64 and not a.curve and not a.free and not(a.round and a.roundHold)then
+        local most=math.max(a.round and 1.6 or 0,math.min(5.6,a.velocity*(a.round and .34 or .17)))
+        want=math.clamp((a.desired-a.lane)*1.5,-most,most)
+    end
+    a.side=(a.side or 0)+math.clamp(want-(a.side or 0),-9*dt,9*dt)
+    if a.curve or a.free then a.side=0
+    else
+        local step=a.side*dt
+        if math.abs(a.desired-a.lane)<math.abs(step)or want==0 and math.abs(a.side)<.02 then step=0 a.side=0 end
+        if a.round and a.roundHold then step=0 a.side=0 end
+        a.lane+=step
+    end
+    a.slant=(a.slant or 0)+(math.atan2(a.side,math.max(a.velocity,5))-(a.slant or 0))*math.min(1,dt*7)
+    if math.abs(a.slant)<.0015 and a.side==0 then a.slant=0 end
+end
 if a.free then elseif a.e then if unavailable(a)then coastUnavailable(a,a.velocity*dt)else advance(a,a.velocity*dt)end else a.s=a.s+a.velocity*dt*a.sign*(a.kind==9 and 1-skid*.35 or 1)end
             if a.free then
             elseif not wasFar or self.time>=(a.refresh or 0) then
@@ -29543,10 +29627,10 @@ if not side and not unavailable(a)and a.e and a.way~=0 and(a.curve or ahead(a)<1
                 local fresh=a.placed~=a.obj
 local moved=false
                 if fresh or dist<(G.quality>=3 and 300 or 115)^2 or (self.turn+(self.beat or 0))%2==0 then
-                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(lean and (lean.r+lean.p)*.5 or 0)
+                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(a.slant or 0)+(lean and (lean.r+lean.p)*.5 or 0)
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
-                        local at=C(a.x,a.y+.055+(lean and lean.y or 0),a.z)*A(0,-a.yaw,0)*A(math.atan(a.grade)+(lean and lean.p or 0),0,lean and lean.r or 0)
+                        local at=C(a.x,a.y+.055+(lean and lean.y or 0),a.z)*A(0,-a.yaw-(a.slant or 0),0)*A(math.atan(a.grade)+(lean and lean.p or 0),0,lean and lean.r or 0)
                         if dents[a.obj] or a.guns or a.hits or a.kind==9 and a.wreck then G.glideForget(a.obj) a.obj:PivotTo(at) else G.glide(a.obj,at) end
 a.driverFrame=at moved=true
                     end
@@ -29571,7 +29655,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 local ahead=math.clamp(self.time-a.stamp,0,.3)
                 local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*A(math.atan(a.grade),0,0)
                 local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
-                local worn=owner and owner:GetAttribute("Mods")
+                local worn=owner and tostring(owner:GetAttribute("Mods"))..(owner:GetAttribute("Stolen") and "*" or "")
                 if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
                 if not a.obj then
                     a.worn=worn
@@ -31068,7 +31152,7 @@ function Cops.start(store)
             local filter=RaycastParams.new()
             filter.FilterDescendantsInstances={a.m}
             if (a.m:GetAttribute("Tased") or 0)&gt;t then
-                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+.65
+                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+.65 if a.face then a.face.Enabled=false end
                 a.m.Sidearm.Transparency=1
                 continue
             end
@@ -31083,7 +31167,7 @@ function Cops.start(store)
             if gone and a.home and receding and homeRange&gt;(tier.gun=="rifle" and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist&lt;62)) then a.leaving=nil end
             if a.leaving then
                 -- run to the door; whoever has reached it (or is out of time) gets in
-                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+2
+                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+2 if a.face then a.face.Enabled=false end
                 a.m.Sidearm.Transparency=1 a.h.WalkSpeed=20
                 local door=a.home*V(a.slot%2==0 and -4.6 or 4.6,1,-1)
                 if (door-a.r.Position).Magnitude&lt;4.5 or t-a.leaving&gt;4.5 or (a.r.Position-target).Magnitude&gt;190 then
@@ -31137,20 +31221,31 @@ function Cops.start(store)
             local firing=canFire and t&gt;=(a.reload or 0) and not (a.corner and t&lt;(a.hide or 0))
             -- Stop walking for the aimed part of the burst. Face the actual
             -- suspect, not the next path waypoint. Release rotation on pursuit.
-            local stand=firing and dist&gt;12 and (not foot or dist&gt;18) and
-                (t&lt;(a.holdUntil or 0) or (t&gt;=a.fire-.55 and t&gt;=(a.nextHold or 0)))
-            if stand and t&gt;=(a.holdUntil or 0) then
-                a.holdUntil=t+1.05 a.nextHold=t+1.58
+            -- R69: they fire on the run. Only behind the open door of the patrol car does an officer stand still; everywhere
+            -- else the legs keep going while a physical constraint turns the body to the suspect.
+            local stand=firing and a.home and t-a.out&lt;3.4 and (a.r.Position-goal).Magnitude&lt;2.4
+            local face=a.face
+            if not face then
+                local at=Instance.new("Attachment") at.Name="Face" at.Parent=a.r
+                face=Instance.new("AlignOrientation") face.Mode=Enum.OrientationAlignmentMode.OneAttachment face.Attachment0=at
+                face.MaxTorque=1e6 face.Responsiveness=32 face.Enabled=false face.Parent=a.r a.face=face
             end
-            a.h.AutoRotate=not stand
-            if stand then
+            a.h.AutoRotate=not firing
+            if firing then
                 local at=a.r.Position
                 local flat=V(target.X-at.X,0,target.Z-at.Z)
-                a.h:MoveTo(at)
-                if flat.Magnitude&gt;.5 then
-                    a.r.CFrame=a.r.CFrame:Lerp(CFrame.lookAt(at,at+flat),.74)
-                end
+                if flat.Magnitude&gt;.5 then face.CFrame=CFrame.lookAt(Vector3.zero,flat) end
+                if not stand then a.h.WalkSpeed=flinch and 3 or (hurt and 8 or dist&gt;34 and 15 or 12.5) end
+            end
+            if face.Enabled~=(firing==true) then face.Enabled=firing==true end
+            if stand then a.h:MoveTo(a.r.Position)
             else
+                -- reached his place: on to the next one, never a target standing in the open
+                if firing and (goal-a.r.Position).Magnitude&lt;3.5 then
+                    if t&gt;=(a.sideAt or 0) then a.sideAt=t+1.1+math.random()*.8 a.sideWay=(a.sideWay or (a.slot%2==0 and 1 or -1))*-1 end
+                    local flat=V(target.X-a.r.Position.X,0,target.Z-a.r.Position.Z)
+                    if flat.Magnitude&gt;1 then goal=a.r.Position+flat.Unit:Cross(V(0,1,0))*a.sideWay*9+flat.Unit*(dist&gt;20 and 3 or -3) end
+                end
                 pursue(a,goal,t,filter,s)
             end
             local facing=dist&gt;.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)&gt;.42
@@ -31162,7 +31257,7 @@ function Cops.start(store)
                     aim=s.park.CFrame*Cops.vehicleAim(a,s.park.CFrame:PointToObjectSpace(muzzle),t)
                 end
                 local chance=Cops.accuracy(dist,pace,not foot,stars,t-(a.aimStart or t),
-                    (foot and p:GetAttribute("Crouch")==true) or (not foot and (hurt or not stand)))
+                    (foot and p:GetAttribute("Crouch")==true) or (not foot and hurt))
                 local accurate=math.random()&lt;chance
                 if accurate then
                     local scale=.07+.002*dist
@@ -33075,6 +33170,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         if type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].auctionOnly then return end
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or not ((root.Position-arg).Magnitude<=20) then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
+        p:SetAttribute("Stolen",type(car0)=="number" or nil)
         toCar(p)
         Wanted.changed(p,.5)
         if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0) else Atelier.hustle.drop(p) end end
@@ -34968,7 +35064,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R68" versionTag.Parent=hud
+versionTag.Text="NYD R69" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -34997,7 +35093,6 @@ G.arms=arms
 function G.ownBoom(at)
     if not rig or not car then return end
     local body=car
-    if street.on then G.explodeCar(body,{power=1.1}) return end
     v.speed=0 G.blown={t=os.clock(),seed=math.random(),car=car}
     G.explodeCar(body,{power=1.1,still=true})
     if not body.PrimaryPart and rig.body then G.boom.burn(rig.body.PrimaryPart,CFrame.new(0,2.4,-3.4),12) end
@@ -35150,6 +35245,7 @@ if footRemote then
                     end
                 end
                 index=i paint=Motors[i].color or 1 G.homeIndex=i
+                G.stolen=nil
                 if G.estate then paint,G.rims=G.estate.look(Motors[i].id) end
                 if G.leaveStudio then G.leaveStudio() end
                 G.limbo=false
@@ -35223,6 +35319,7 @@ flow.onHijack=function(a,obj)
     local pick=hijackMap[kind] or hijackMap[kind:gsub("_lod$","")] or ((a.id or 1)%4+1)
     local at={x=a.x,y=a.y,z=a.z,yaw=a.yaw}
     index=pick
+    G.stolen=true G.rims=1
     local nearest=math.huge
     local actual=G.color(obj:GetAttribute("TrafficPaint") or palette[Motors[pick].color])
     for i,hex in ipairs(palette) do
@@ -35701,7 +35798,7 @@ local function render(delta)
         if garage and (rig.air or was) then rig.stand=nil end
     end
     if G.blown then
-        if G.blown.car~=car or os.clock()-G.blown.t>9 then G.blown=nil
+        if G.blown.car~=car then G.blown=nil
         else v.speed=0 cf=cf*module("Boom").toss(os.clock()-G.blown.t,G.blown.seed,1.1) end
     end
     local body=rig.bodyCF
@@ -35910,7 +36007,7 @@ ready=true
 G.stow()
 render(1/12)
 run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,function(dt) render(dt) if G.boom then G.boom.tick(math.min(dt,.1)) end end)
-function G.saveLook() if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
+function G.saveLook() if G.stolen then return end if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
 player:GetAttributeChangedSignal("NoCar"):Connect(function() if player:GetAttribute("NoCar") and not garage then G.stow() end end)
 task.spawn(function()
     local remote=root:WaitForChild("EstateNet",40)
@@ -35928,7 +36025,7 @@ task.spawn(function()
                         ui:message("МОДЕЛЬ НЕ ЗАГРУЗИЛАСЬ",3,now) return
                     end
                 end
-                index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh()
+                G.stolen=nil index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh()
             end,
             options=function()
                 local function flip(name,on,off,get,act) return {text=function() return name.."   "..(get() and on or off) end,act=act} end
@@ -36054,6 +36151,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 

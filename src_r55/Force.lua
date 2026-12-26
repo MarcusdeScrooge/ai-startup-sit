@@ -445,6 +445,7 @@ local function mesh(src,ref)
     p.Material=p.Name=="Rubber" and Enum.Material.SmoothPlastic or p.Name=="Vest" and Enum.Material.Fabric or Enum.Material.Metal
     if p.Name=="Glass" then p.Transparency=.46 end
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    p.DoubleSided=true -- the source hull is an open sheet: seen from behind its faces were culled and the car looked transparent
     return p,C((src.Position-ref.Position)*k)*src.CFrame.Rotation
 end
 function Force.equip(a,gun,store)
@@ -523,6 +524,12 @@ local function visual(kind,parent)
         end
     else
         badge(u.Hull,Enum.NormalId.Right) badge(u.Hull,Enum.NormalId.Left)
+        -- Solid for people and bullets: three plain boxes inside the armour travel with it.
+        for _,b in ipairs({{V(8.6,3.4,21.6),V(0,4.1,0)},{V(8.2,1.8,17.6),V(0,1.7,0)},{V(4.6,1.7,5.2),V(0,6.5,-2.6)}}) do
+            local p=Instance.new("Part") p.Name="Armour" p.Size=b[1] p.Transparency=1 p.CastShadow=false p.Material=Enum.Material.Metal
+            p.Anchored=true p.CanTouch=false p.CanCollide=true p.CanQuery=true p.CFrame=C(0,-500,0) p.Parent=u.model
+            table.insert(u.parts,p) table.insert(u.rel,C(b[2]))
+        end
     end
     u.model.Parent=parent
     return u
@@ -544,7 +551,7 @@ local function rotate(pivot,rotation) return C(pivot)*rotation*C(-pivot) end
 -- Participate in the same local obstacle list and impact solver as roadblocks.
 function Force.obstacle(street,things,D,v,foot)
     local u=street.force and street.force.tank
-    if not u or u.exit then return end
+    if not u then return end
     local pos=u.frame.Position
     local axis=u.frame.LookVector
     local box=u.box or {kind=0,mass=13800,extra=3,cool=0,wreck=true,velocity=0}

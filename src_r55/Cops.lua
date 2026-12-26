@@ -360,7 +360,7 @@ function Cops.start(store)
             local filter=RaycastParams.new()
             filter.FilterDescendantsInstances={a.m}
             if (a.m:GetAttribute("Tased") or 0)>t then
-                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+.65
+                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+.65 if a.face then a.face.Enabled=false end
                 a.m.Sidearm.Transparency=1
                 continue
             end
@@ -375,7 +375,7 @@ function Cops.start(store)
             if gone and a.home and receding and homeRange>(tier.gun=="rifle" and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist<62)) then a.leaving=nil end
             if a.leaving then
                 -- run to the door; whoever has reached it (or is out of time) gets in
-                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+2
+                a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+2 if a.face then a.face.Enabled=false end
                 a.m.Sidearm.Transparency=1 a.h.WalkSpeed=20
                 local door=a.home*V(a.slot%2==0 and -4.6 or 4.6,1,-1)
                 if (door-a.r.Position).Magnitude<4.5 or t-a.leaving>4.5 or (a.r.Position-target).Magnitude>190 then
@@ -429,20 +429,31 @@ function Cops.start(store)
             local firing=canFire and t>=(a.reload or 0) and not (a.corner and t<(a.hide or 0))
             -- Stop walking for the aimed part of the burst. Face the actual
             -- suspect, not the next path waypoint. Release rotation on pursuit.
-            local stand=firing and dist>12 and (not foot or dist>18) and
-                (t<(a.holdUntil or 0) or (t>=a.fire-.55 and t>=(a.nextHold or 0)))
-            if stand and t>=(a.holdUntil or 0) then
-                a.holdUntil=t+1.05 a.nextHold=t+1.58
+            -- R69: they fire on the run. Only behind the open door of the patrol car does an officer stand still; everywhere
+            -- else the legs keep going while a physical constraint turns the body to the suspect.
+            local stand=firing and a.home and t-a.out<3.4 and (a.r.Position-goal).Magnitude<2.4
+            local face=a.face
+            if not face then
+                local at=Instance.new("Attachment") at.Name="Face" at.Parent=a.r
+                face=Instance.new("AlignOrientation") face.Mode=Enum.OrientationAlignmentMode.OneAttachment face.Attachment0=at
+                face.MaxTorque=1e6 face.Responsiveness=32 face.Enabled=false face.Parent=a.r a.face=face
             end
-            a.h.AutoRotate=not stand
-            if stand then
+            a.h.AutoRotate=not firing
+            if firing then
                 local at=a.r.Position
                 local flat=V(target.X-at.X,0,target.Z-at.Z)
-                a.h:MoveTo(at)
-                if flat.Magnitude>.5 then
-                    a.r.CFrame=a.r.CFrame:Lerp(CFrame.lookAt(at,at+flat),.74)
-                end
+                if flat.Magnitude>.5 then face.CFrame=CFrame.lookAt(Vector3.zero,flat) end
+                if not stand then a.h.WalkSpeed=flinch and 3 or (hurt and 8 or dist>34 and 15 or 12.5) end
+            end
+            if face.Enabled~=(firing==true) then face.Enabled=firing==true end
+            if stand then a.h:MoveTo(a.r.Position)
             else
+                -- reached his place: on to the next one, never a target standing in the open
+                if firing and (goal-a.r.Position).Magnitude<3.5 then
+                    if t>=(a.sideAt or 0) then a.sideAt=t+1.1+math.random()*.8 a.sideWay=(a.sideWay or (a.slot%2==0 and 1 or -1))*-1 end
+                    local flat=V(target.X-a.r.Position.X,0,target.Z-a.r.Position.Z)
+                    if flat.Magnitude>1 then goal=a.r.Position+flat.Unit:Cross(V(0,1,0))*a.sideWay*9+flat.Unit*(dist>20 and 3 or -3) end
+                end
                 pursue(a,goal,t,filter,s)
             end
             local facing=dist>.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)>.42
@@ -454,7 +465,7 @@ function Cops.start(store)
                     aim=s.park.CFrame*Cops.vehicleAim(a,s.park.CFrame:PointToObjectSpace(muzzle),t)
                 end
                 local chance=Cops.accuracy(dist,pace,not foot,stars,t-(a.aimStart or t),
-                    (foot and p:GetAttribute("Crouch")==true) or (not foot and (hurt or not stand)))
+                    (foot and p:GetAttribute("Crouch")==true) or (not foot and hurt))
                 local accurate=math.random()<chance
                 if accurate then
                     local scale=.07+.002*dist

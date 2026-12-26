@@ -622,6 +622,22 @@ function Cabin.new(G,rig,spec,color)
     return setmetatable(self,{__index=Cabin})
 end
 function Cabin:ready() return self.model~=nil end
+-- R69: the carbon of these cabins was a coarse pattern in the picture, the same in every car. Each car has its own trim now.
+local TRIM={
+    gelande={M.Metal,0x5C6066,.16},               -- brushed graphite aluminium
+    hai={M.SmoothPlastic,0x0B0C0E,.24},           -- piano black
+    suprema={M.Metal,0x3A3D42,.10},               -- satin titanium
+    torvane={M.SmoothPlastic,0xFFFFFF,.10,"NYDForged"},
+    serafina={M.SmoothPlastic,0x9FC4AE,.10,"NYDTwill"},
+    braunhof={M.SmoothPlastic,0xFFFFFF,.05,"NYDTwill"},
+}
+local function trim(G,p,id)
+    local t=TRIM[id] or {M.SmoothPlastic,0x15171A,.16}
+    if not pcall(function() p.TextureID="" end) then return end
+    p.Material=t[1] p.Reflectance=t[3]
+    if t[4] and G.carbonVariants then p.MaterialVariant=t[4] p.Color=hex(t[2])
+    else p.MaterialVariant="" p.Color=hex(t[4] and 0x17191C or t[2]) end
+end
 local function plain(p)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
 end
@@ -651,6 +667,7 @@ function Cabin:build()
                 p.MaterialVariant="NYDTwill" p.Reflectance=.065
             elseif e.mat=="dark" then p.MaterialVariant="NYDTrim" end
         end
+        if e.mat=="carbon" and (not self.mods or (self.mods.cabintrim or 1)==1) then trim(G,p,string.gsub(d.kit,"^cab_","")) end
         if not d.guest then
             if self.workshopRecords then
                 local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end

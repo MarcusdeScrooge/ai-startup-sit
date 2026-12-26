@@ -2804,6 +2804,47 @@ do
     end
     rt=0 G.tank(rig,v,20,.03) report("fire",rig.tankState and rig.tankState.fire.Rate) player:SetAttribute("CarHealth",100) player:SetAttribute("PatrolDamage",nil) frames(4) report("mended: tank",rig.tank,"code",player:GetAttribute("PatrolDamage"))
   end)
+  guard("fix69",function() -- R69: the owner's list: wrecks in the air, wheels beside the car, stolen copies of the own car, sliding lane changes
+    local V=Vector3.new
+    -- a second blast reaches the car while it is in the air
+    local a_ for _=1,40 do for _,a in ipairs(flow.cars) do if a.obj and not a.wreck then a_=a break end end if a_ then break end frames(5) task.wait(.05) end
+    assert(a_,"no street car") local obj=a_.obj a_.wreck=true a_.wreckUntil=flow.time+60 a_.velocity=0
+    local y0=obj:GetPivot().Position.Y local top=0
+    G.explodeCar(obj,{power=1.1})
+    for i=1,150 do G.boom.tick(1/30) task.wait(.03) top=math.max(top,obj:GetPivot().Position.Y-y0) if i==9 or i==20 then G.boom.throw(obj,{power=1,seed=.4}) end end
+    local rest=obj:GetPivot().Position.Y-y0
+    report("FIX69 blast: flew",string.format("%.1f",top),"rests at",string.format("%.2f",rest)) assert(top>2 and math.abs(rest)<.6,"wreck hangs in the air")
+    for _=1,3 do G.boom.throw(obj,{power=.7,seed=.7}) for i=1,60 do G.boom.tick(1/30) task.wait(.03) end end
+    assert(math.abs(obj:GetPivot().Position.Y-y0)<.6,"wreck climbs or sinks")
+    -- wheels
+    local at for i,m in ipairs(Motors) do if m.id=="sovereign" then at=i end end index=at spawn() place({x=R.origin-635,y=0,z=1300,yaw=0}) frames(5)
+    local function gap(i) local w=rig.wheels[i] local b=rig.body.PrimaryPart.CFrame return b:PointToObjectSpace(w.model:GetPivot().Position) end
+    local clean={} for i=1,4 do clean[i]=gap(i) end
+    v.damage[3]=.9 v.damage[1]=.7 v.serial+=1 rig:crush(v,D) frames(2)
+    local moved=0 for i=1,4 do moved=math.max(moved,(gap(i)-clean[i]).Magnitude) end
+    report("FIX69 wheels follow the body by up to",string.format("%.2f",moved)) assert(moved>.25 and moved<2.6)
+    for i,w in ipairs(rig.wheels) do local hub=V(w.side*spec.track,spec.rad,w.z) local to=V(D.shape(v,hub.X,hub.Y,hub.Z)) assert(math.abs((hub.X+w.push.X)-to.X)<.9,"wheel "..i.." beside the arch") end
+    v.corners[1]=1 v.serial+=1 rig:crush(v,D,function(m) m:Destroy() end) frames(2) assert(rig.lost and rig.lost[1]>.3,"corner without wheel stays up")
+    -- stolen car
+    local old=player:GetAttribute("Mods") player:SetAttribute("Mods",'{"kaban":{"trim":3,"rims":2,"low":3}}')
+    for i,m in ipairs(Motors) do if m.id=="kaban" then index=i end end
+    local t0=os.clock() while not G.works and os.clock()-t0<30 do wait_(.5) end
+    G.stolen=nil spawn() local own=G.mods G.stolen=true spawn() local loot=G.mods report("FIX69 own mods",own~=nil,"stolen mods",loot~=nil) assert(own and not loot)
+    G.stolen=nil player:SetAttribute("Mods",old) spawn()
+    -- lane changes
+    G.quality=2 flow.quality=2 place({x=R.origin-635,y=0,z=1300,yaw=0}) flow.enabled=true
+    local turns,worst,fast,sides=0,0,0,{} local last,nose={},0
+    for i=1,30*70 do frames(1,1/30) if i%30==0 then task.wait() end
+      for _,a in ipairs(flow.cars) do if a.obj and a.e and not a.curve and not a.free and a.kind~=9 then
+        local l=last[a] if l and l.e==a.e then local side=math.abs(a.lane-l.lane)*30 if side>.05 then
+          if not sides[a] then sides[a]=true turns+=1 end
+          fast=math.max(fast,side) worst=math.max(worst,side/math.max(a.velocity,4)) if side>2.5 then assert(math.abs(a.slant)>.3*math.atan2(side,math.max(a.velocity,5)) and a.slant*(a.lane-l.lane)>0,"slides sideways without turning") nose=math.max(nose or 0,math.abs(a.slant)) end
+        else sides[a]=nil end end last[a]={lane=a.lane,e=a.e}
+      else last[a]=nil end end
+    end
+    report("FIX69 lane changes",turns,"most sideways",string.format("%.1f",fast),"share of the speed",string.format("%.2f",worst),"nose turns up to",string.format("%.1f deg",math.deg(nose))) assert(turns>0 and worst<.45)
+    report("FIX69 PASS")
+  end)
   guard("force",function()
     local F=H.force
     local V=Vector3.new
@@ -2914,6 +2955,9 @@ do
     for _,a in ipairs(guestTestOutbox[guest]) do if a[2]=="move" then m.event("move",a[3]) end end
     m.tick(.033,v.x,v.z,5)
     assert(m.tank and m.tank.Gun and m.tank.Turret and m.air and m.air.Rotor and m.air.Tail,"imported meshes")
+    do local solid,open=0,0 for _,p in ipairs(m.tank.model:GetDescendants()) do if p:IsA("MeshPart") and not p.DoubleSided then open+=1 end if p.Name=="Armour" then solid+=1 assert(p.CanCollide and p.CanQuery) end end
+      local cf=m.tank.frame local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={m.tank.model}
+      assert(solid==3 and open==0 and workspace:Raycast((cf*CFrame.new(30,4,0)).Position,cf.RightVector*-60,rp),"armoured car can be walked through") report("FORCE armour closed and solid") end
     report("FORCE visuals",#m.tank.parts,#m.air.parts,"gunner",m.air.gunner~=nil,"rotor",m.air.Rotor.Size,"gun",m.tank.Gun.Position-m.tank.Hull.Position)
     m.event("lock",attrs.CarPos) local point=m.warning.Position
     m.tick(.1,v.x+20,v.z,5) assert(point==m.warning.Position)

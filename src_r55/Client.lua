@@ -1155,7 +1155,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R68" versionTag.Parent=hud
+versionTag.Text="NYD R69" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1184,7 +1184,6 @@ G.arms=arms
 function G.ownBoom(at)
     if not rig or not car then return end
     local body=car
-    if street.on then G.explodeCar(body,{power=1.1}) return end
     v.speed=0 G.blown={t=os.clock(),seed=math.random(),car=car}
     G.explodeCar(body,{power=1.1,still=true})
     if not body.PrimaryPart and rig.body then G.boom.burn(rig.body.PrimaryPart,CFrame.new(0,2.4,-3.4),12) end
@@ -1337,6 +1336,7 @@ if footRemote then
                     end
                 end
                 index=i paint=Motors[i].color or 1 G.homeIndex=i
+                G.stolen=nil
                 if G.estate then paint,G.rims=G.estate.look(Motors[i].id) end
                 if G.leaveStudio then G.leaveStudio() end
                 G.limbo=false
@@ -1410,6 +1410,7 @@ flow.onHijack=function(a,obj)
     local pick=hijackMap[kind] or hijackMap[kind:gsub("_lod$","")] or ((a.id or 1)%4+1)
     local at={x=a.x,y=a.y,z=a.z,yaw=a.yaw}
     index=pick
+    G.stolen=true G.rims=1
     local nearest=math.huge
     local actual=G.color(obj:GetAttribute("TrafficPaint") or palette[Motors[pick].color])
     for i,hex in ipairs(palette) do
@@ -1888,7 +1889,7 @@ local function render(delta)
         if garage and (rig.air or was) then rig.stand=nil end
     end
     if G.blown then
-        if G.blown.car~=car or os.clock()-G.blown.t>9 then G.blown=nil
+        if G.blown.car~=car then G.blown=nil
         else v.speed=0 cf=cf*module("Boom").toss(os.clock()-G.blown.t,G.blown.seed,1.1) end
     end
     local body=rig.bodyCF
@@ -2097,7 +2098,7 @@ ready=true
 G.stow()
 render(1/12)
 run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,function(dt) render(dt) if G.boom then G.boom.tick(math.min(dt,.1)) end end)
-function G.saveLook() if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
+function G.saveLook() if G.stolen then return end if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
 player:GetAttributeChangedSignal("NoCar"):Connect(function() if player:GetAttribute("NoCar") and not garage then G.stow() end end)
 task.spawn(function()
     local remote=root:WaitForChild("EstateNet",40)
@@ -2115,7 +2116,7 @@ task.spawn(function()
                         ui:message("МОДЕЛЬ НЕ ЗАГРУЗИЛАСЬ",3,now) return
                     end
                 end
-                index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh()
+                G.stolen=nil index=i paint,G.rims=G.estate.look(Motors[i].id) toGarage() refresh()
             end,
             options=function()
                 local function flip(name,on,off,get,act) return {text=function() return name.."   "..(get() and on or off) end,act=act} end
