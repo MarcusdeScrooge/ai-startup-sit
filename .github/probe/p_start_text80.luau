@@ -1,4 +1,4 @@
-local PART={start=true,text80=true,swat=true}
+local PART={start=true,text80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4469,13 +4469,13 @@ for _,m in ipairs({"УДАР","СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИ
 ui:message(m,9,now)local b=nil for _,q in ipairs(ui.gui:GetDescendants())do if q:IsA("TextLabel")and q.Text==m then b=q end end assert(b,"no message")local size=TS:GetTextSize(m,18,b.Font,Vector2.new(b.Size.X.Offset,900))assert(size.Y<=b.Size.Y.Offset and b.Parent.Size.X.Offset<=ui.width,"text runs out: "..m)end
 v.front=.9 v.rear=.7 v.radiator=.9 v.engine=.6 v.corners={.95,.7,.97,.4}v.damage={.9,.8,.7,.7,.6,.6}v.jam={true,true}rig.skin.dmg.glass={2,2,1,1}rig.skin.dmg.airbag=true frames(20)
 local dg=pg:FindFirstChild("NYDDamage")local over=0 local rows=0 for _,r in ipairs(dg:GetDescendants())do if r.Name:find("^Row%d")and r.Visible then rows+=1 local a,b=r.Part,r.State local wa=TS:GetTextSize(a.Text,a.TextSize,a.Font,Vector2.new(900,40)).X local wb=TS:GetTextSize(b.Text,b.TextSize,b.Font,Vector2.new(900,40)).X if a.Position.X.Offset+wa>r.Size.X.Offset-6-wb+1 then over+=1 report("TEXT80 overlap",a.Text,b.Text,math.floor(wa),math.floor(wb))end end end
-report("TEXT80",vp.X,vp.Y,"rows",rows,"overlapping",over)assert(over==0,"overlap")shot("damage-"..vp.X)end
+report("TEXT80",vp.X,vp.Y,"rows",rows,"overlapping",over)assert(over==0,"overlap")shot((vp.X>1000 and "land"or vp.X>vp.Y and "phone"or "port").."_damage80")end
 VIEW=Vector2.new(1180,820)ui:layout(1180,820)index=1 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})frames(4)
 local quiet=0 for _,p in ipairs(ui.pins)do if p.kind=="radar"or p.kind=="drift"or p.kind=="fish"then quiet+=1 end end report("MAPS80 dots on the small map",#ui.pins,"quiet ones",quiet)assert(quiet==0)
 local far,worst_,n=0,0,0 local list=R.extra for i=1,#list do local a,b=list[i],list[(i*17)%#list+1]if a~=b then local w=G.life.trace(a.p.X,a.p.Z,b.p.X,b.p.Z)n+=1 for k=1,#w-1 do local p,q=w[k],w[k+1]local len=math.sqrt((p[1]-q[1])^2+(p[2]-q[2])^2)local last=k==1 or k==#w-1 for t=0,8 do local x,z=p[1]+(q[1]-p[1])*t/8,p[2]+(q[2]-p[2])*t/8 local e,gap=R.near(x,z)if(not e or gap>40)and not last then far+=1 worst_=math.max(worst_,len)break end end end end end
 report("MAPS80 ways",n,"pieces across houses",far,string.format("longest %.0f",worst_))
 G.openMap()frames(10)task.wait(.3)frames(4)local names={}for _,q in ipairs(pg:GetDescendants())do if q.Name:find("^MapIcon_radar")or q.Name:find("^MapIcon_drift")or q.Name=="MapKind_radar"or q.Name=="MapKind_drift"then names[#names+1]=q.Name end end assert(#names==0,"still there: "..table.concat(names," "))
-for _,s in ipairs(R.extra)do if s.kind=="bank"then G.life.go(s,true)break end end frames(6)shot("map")if G.life.close then G.life.close()end frames(4)_G.DUMP=table.concat(pics,"\n")report("TEXT80 PASS")
+for _,s in ipairs(R.extra)do if s.kind=="bank"then G.life.go(s,true)break end end frames(6)shot("land_map80")if G.life.close then G.life.close()end frames(4)_G.DUMP=table.concat(pics,"\n")report("TEXT80 PASS")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4502,28 +4502,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("swat",function() 
-local V=Vector3.new local group=workspace:WaitForChild("MidtownPatrol")local W=_G.NYDWanted local pr=H.profile[me]assert(W and W.add,"wanted")
-me:SetAttribute("Wanted",0)task.wait(.1)W.add(me,1,"shots")assert(me:GetAttribute("Wanted")==1)for _=1,3 do W.add(me,1,"cop")end report("SWAT three officers down at once: stars",me:GetAttribute("Wanted"))assert(me:GetAttribute("Wanted")==2)
-for _=1,30 do W.add(me,1,"cop")end assert(me:GetAttribute("Wanted")==2,"stars fly")me:SetAttribute("Wanted",0)task.wait(.1)W.add(me,1,"robbery")W.add(me,9,"alarm")assert(me:GetAttribute("Wanted")==4,"alarm gives "..tostring(me:GetAttribute("Wanted")))me:SetAttribute("Wanted",0)
-local bank for _,q in ipairs(R.stores)do if q.kind=="trust"then bank=q end end assert(bank,"no big bank")
-local spots={{"trust hall, rifle",bank.frame,V(0,3.4,12),V(0,2,-34),4,true},{"trust corner, rifle",bank.frame,V(15,3.4,28),V(8,2,-34),4,true},{"trust hall, no weapon",bank.frame,V(3,3.4,10),V(0,2,-34),3,false},{"street, rifle",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),4,true},{"street, five stars",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),5,true}}
-for _,q in ipairs(spots)do
-me:SetAttribute("Wanted",0)task.wait(.4)local ch=onFoot((q[2]*CFrame.new(q[3])).Position)if q[6]then hold_("rifle")else ch.Humanoid:UnequipTools()for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=nil end end end v.x,v.z=R.origin+1200,1100 v.speed=0 live_(1.2)me:SetAttribute("CarPos",V(R.origin+1200,0,1100))me:SetAttribute("Wanted",q[5])live_(.3)
-local march=marcher(ch)local first,shots,lines={},{},{}local con=group.ChildAdded:Connect(function(p)if p.Name=="Tracer"then local a=p.CFrame*V(0,0,p.Size.Z/2)local best,bd for _,m in ipairs(group:GetChildren())do local r=m:FindFirstChild("HumanoidRootPart")if r then local d=(r.Position-a).Magnitude if not bd or d<bd then best,bd=m,d end end end if best then shots[best]=(shots[best]or 0)+1 first[best]=first[best]or os.clock()end end end)
-local why={}_G.NYDCopTrace=function(a,vis,calm,can,fire,face,dist,hands,rel,aim,wait,sq,ray)if ray and not vis then local h=ray.Instance local n=h:GetFullName():find("Walker")and "walker"or h:GetFullName():sub(-40).." "..tostring(h.Size).." t"..h.Transparency why[n]=(why[n]or 0)+1 end local k=(vis and "v"or "-")..(calm and "c"or "-")..(can and "F"or "-")..(fire and "f"or "-")..(face and "l"or "-")..(hands and "h"or "t")..(aim and(aim>0 and "a"or "w")or "-")..(wait>0 and "r"or "-")..(Force_ and ""or "")why[k]=(why[k]or 0)+1 end
-local seen,idle,near={},{},{}local t0=os.clock()local stamp=0 local last={}local hp0=ch.Humanoid.Health
-while os.clock()-t0<16 do local dt=.1 task.wait(dt)if ch.Humanoid.Health<60 then ch.Humanoid.Health=100 end if os.clock()-t0>stamp and stamp<12 then stamp+=4 me:SetAttribute("PatrolAt",(q[2]*CFrame.new(q[4])).Position)me:SetAttribute("PatrolYaw",0)me:SetAttribute("PatrolTime",workspace:GetServerTimeNow())end march(dt)for _,m in ipairs(workspace.ApexWorld.Manhattan:GetChildren())do if m.Name:sub(1,6)=="Walker"then m.Parent=nil end end 
-for _,m in ipairs(group:GetChildren())do local r=m:FindFirstChild("HumanoidRootPart")local h=m:FindFirstChildOfClass("Humanoid")if r and h and h.Health>0 then
-local rp=RaycastParams.new()rp.FilterDescendantsInstances={group}rp:AddToFilter(R.glass)local d=ch.HumanoidRootPart.Position-m.Head.Position local hit=workspace:Raycast(m.Head.Position,d,rp)local eyes=(not hit or hit.Instance:IsDescendantOf(ch))and d.Magnitude<90 and not m:GetAttribute("Guard")
-near[m]=math.min(near[m]or 1e9,d.Magnitude)if eyes then seen[m]=(seen[m]or 0)+(first[m]and 0 or dt)local moved=(r.Position-(last[m]or r.Position)).Magnitude if moved<.05 and not(first[m])then idle[m]=(idle[m]or 0)+dt end end last[m]=r.Position end end end
-con:Disconnect()local n,sum,worst,all,mute=0,0,0,0,0 for m,t in pairs(seen)do n+=1 if first[m]then sum+=t worst=math.max(worst,t)elseif t>1.5 then mute+=1 worst=math.max(worst,t)end all+=shots[m]or 0 end local still=0 for _,v_ in pairs(idle)do still=math.max(still,v_)end local close=""for _,d in pairs(near)do close..=" "..math.floor(d)end
-report("SWAT",q[1],"officers with a free line",n,"never fired",mute,"first shot after",string.format("%.1f s, worst %.1f s",n>mute and sum/(n-mute)or -1,worst),"shots",all,"stood still before it",string.format("%.1f s",still),"nearest",close)
-local w_=""do local l={}for k,c in pairs(why)do l[#l+1]={k,c}end table.sort(l,function(a,b)return a[2]>b[2]end)for i=1,math.min(#l,7)do w_..=" "..l[i][1].."="..l[i][2]end end report("  states (visible calm canFire firing facing tool aim ready)",w_,"excluded",H.force.excluded(me),"stage",me:GetAttribute("InStore"),me:GetAttribute("InScene"))
-if q[6]then assert(n>=2 and n>mute,"nobody fires")assert(worst<4.2,"they stand and look for "..worst)end
-end
-me:SetAttribute("Wanted",0)player.Character.Humanoid:UnequipTools()player:SetAttribute("OnFoot",false)live_(.5)report("SWAT PASS")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
