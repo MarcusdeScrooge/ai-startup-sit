@@ -4347,28 +4347,24 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 guard("roofs",function() 
-local X=R.origin local W=G.copter.world local miss,low,holes,open,seen={},0,0,0,0 local walls={}
-player:SetAttribute("OnFoot",true)frames(4)
-local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Exclude rp.FilterDescendantsInstances={player.Character}
-local done={}local extra={}local kinds={}
+local X=R.origin player:SetAttribute("OnFoot",true)frames(4)
+local walls,open_,list,seen={},0,{},0 local alone,nalone={},0 local kinds={}
+local done={}
 for _,gx in ipairs({-2400,-1700,-1000,-240,490,1200,1550,2300})do for _,gz in ipairs({200,760,1270,1850,2220,2980,3760})do
 player.Character:PivotTo(CFrame.new(X+gx,400,gz))player.Character.HumanoidRootPart.Anchored=true
 frames(3)for _=1,30 do task.wait(.03)frames(1)end local t0=os.clock()while G.cityLeft()>0 and os.clock()-t0<4 do frames(1)task.wait()end
+local parts={}for _,p in ipairs(ny:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.4 then local q=p.Position if math.abs(q.X-X-gx)<560 and math.abs(q.Z-gz)<560 then parts[#parts+1]=p end end end
+local function top(x,z,h) 
+local best=-1 local by for _,p in ipairs(parts)do local l=p.CFrame:PointToObjectSpace(Vector3.new(x,p.Position.Y,z))if math.abs(l.X)<=p.Size.X/2+.1 and math.abs(l.Z)<=p.Size.Z/2+.1 then local y=p.Position.Y+(math.abs(p.CFrame.UpVector.Y)*p.Size.Y+math.abs(p.CFrame.RightVector.Y)*p.Size.X+math.abs(p.CFrame.LookVector.Y)*p.Size.Z)/2 if y>best then best=y by=p end end end return best,by end
 for i,b in ipairs(R.walls)do if not done[i]and b[6]>30 and math.abs(b[1]-gx)<360 and math.abs(b[2]-gz)<330 then done[i]=true seen+=1
-local bad=0 for _,o in ipairs({{0,0},{.3,.3},{-.3,.3},{.3,-.3},{-.3,-.3}})do
-local hit=workspace:Raycast(Vector3.new(X+b[1]+o[1]*b[3],b[6]+60,b[2]+o[2]*b[4]),Vector3.new(0,-b[6]-50,0),rp)
-for _=1,6 do if hit and hit.Instance:IsA("BasePart")and hit.Instance.Transparency>.4 then local y=hit.Position.Y-.05 hit=workspace:Raycast(Vector3.new(hit.Position.X,y,hit.Position.Z),Vector3.new(0,-y-10,0),rp)end end
-if hit then local k=hit.Instance.ClassName.." "..hit.Instance.Name.." "..hit.Instance.Material.Name.." t"..hit.Instance.Transparency kinds[k]=(kinds[k]or 0)+1 end
-if not hit or hit.Position.Y<b[6]-12 then bad+=1 if hit then low=math.max(low,b[6]-hit.Position.Y)end end end
-if bad>0 then holes+=1 if#miss<40 then miss[#miss+1]=string.format("%d,%d %dx%d y%d-%d bad%d",b[1],b[2],b[3],b[4],b[5],b[6],bad)end end end end
-for _,p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(X+gx,330,gz),Vector3.new(700,560,640)))do
-local top=p.Position.Y+p.Size.Y/2 if p.Transparency<.5 and top>70 and p.Size.X>18 and p.Size.Z>18 and p.Size.Y>8 then
-local x,z=p.Position.X-X,p.Position.Z local covered=false for _,b in ipairs(R.walls)do if math.abs(x-b[1])<b[3]/2+2 and math.abs(z-b[2])<b[4]/2+2 and b[6]>=top-6 and b[5]<=p.Position.Y then covered=true break end end
-if not covered then local k=string.format("%s %d,%d top%d size %d %d %d col %s",p.Name,x,z,top,p.Size.X,p.Size.Y,p.Size.Z,tostring(p.CanCollide))if not extra[k]then extra[k]=true open+=1 end end end end
+local bad,low=0,0 for _,o in ipairs({{0,0},{.36,.36},{-.36,.36},{.36,-.36},{-.36,-.36}})do local y,by=top(X+b[1]+o[1]*b[3],b[2]+o[2]*b[4],b[6])if by then local k=by.ClassName.." "..by.Name.." "..by.Material.Name kinds[k]=(kinds[k]or 0)+1 end if y<b[6]-14 then bad+=1 low=math.max(low,b[6]-y)end end
+if bad>0 then open_+=1 list[#list+1]=string.format("%d,%d %dx%d y%d-%d bad%d lower by %d",b[1],b[2],b[3],b[4],b[5],b[6],bad,low)end end end
+for _,p in ipairs(parts)do local y=p.Position.Y+p.Size.Y/2 if y>74 and p.Size.X>16 and p.Size.Z>16 and p.Size.Y>6 then
+local x,z=p.Position.X-X,p.Position.Z local ok=false for _,b in ipairs(R.walls)do if math.abs(x-b[1])<b[3]/2+2 and math.abs(z-b[2])<b[4]/2+2 and b[6]>=y-8 then ok=true break end end
+if not ok then local k=string.format("%s %s at %d,%d y%d-%d size %dx%d",p.ClassName,p.Name,x,z,p.Position.Y-p.Size.Y/2,y,p.Size.X,p.Size.Z)if not alone[k]then alone[k]=true nalone+=1 end end end end
 end end
-for k,n in pairs(kinds)do report("ROOF top",k,n)end
-report("ROOFS walls",#R.walls,"seen",seen,"with a hole on top",holes,"deepest",math.floor(low))for _,m in ipairs(miss)do report("ROOF",m)end
-local n=0 for k in pairs(extra)do n+=1 if n<=60 then report("BODY without a wall",k)end end report("BODIES",open)
+report("ROOFS walls",#R.walls,"seen",seen,"without a body on top",open_,"bodies without a wall",nalone)for k,n in pairs(kinds)do if n>8 then report("ROOF top",k,n)end end
+for i=1,math.min(50,#list)do report("ROOF",list[i])end local n=0 for k in pairs(alone)do n+=1 if n<=50 then report("BODY",k)end end
 end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
