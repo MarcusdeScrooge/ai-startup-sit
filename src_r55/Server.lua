@@ -108,6 +108,8 @@ if SIROCCO_ENGINE_ID>0 then
 end
 local Force=require(store:WaitForChild("Force"))
 for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
+CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
+for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
@@ -174,7 +176,7 @@ task.spawn(function()
                 if d:IsA("MeshPart") then
                     -- R48: player cars and guns keep their full mesh at any distance (import leaves them Automatic,
                     -- which swaps in a coarse LOD a few car lengths away: the "soapy", cut-looking bodies)
-                    if not name:match("_t3$") and not name:match("^r68_") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
+                    if not name:match("_t3$") and not name:match("^r6[89]_") and not name:match("^r7%d_") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
                     meshes=meshes+1
                     local n=0
                     for _,b in ipairs(d:GetDescendants()) do if b:IsA("Bone") then n=n+1 end end
@@ -1931,3 +1933,5 @@ function _G.NYDArmsBuy(p,id)
     return "error"
 end
 end
+require(store:WaitForChild("Airport")).server(R)
+Atelier.copter=require(store:WaitForChild("Copter")).server({R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust})

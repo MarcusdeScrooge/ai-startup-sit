@@ -436,7 +436,7 @@ function Chase.new(c)
         for i,p in ipairs(pool) do if (p.unit or "patrol")==unit then cop=table.remove(pool,i) break end end
         if not cop then cop=c.make(unit) if not cop then return false end end
         cop.unit=unit cop.heavy=heavy cop.retire=nil cop.check=nil
-        cop.v=D.start(at) cop.v.speed=65
+        cop.v=D.start(at) cop.v.y=R.viaduct(at.x) cop.v.speed=65
         cop.spec=heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
         cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
@@ -580,7 +580,7 @@ function Chase.new(c)
                     local u=cv.x*2-know.x local w=cv.z*2-know.z
                     local l=max(1,sqrt((u-cv.x)^2+(w-cv.z)^2))
                     q={x=cv.x+(u-cv.x)/l*700,z=cv.z+(w-cv.z)/l*700}
-                    q.x=clamp(q.x,R.origin-2700,R.origin+2700) q.z=clamp(q.z,50,4200)
+                    q.x=clamp(q.x,R.origin-2700,R.origin+6800) q.z=clamp(q.z,50,4200)
                 elseif not cop.been then
                     cop.been=true
                     local e,t=net.locate(know.x+sin(know.yaw)*know.speed*1.6,know.z-cos(know.yaw)*know.speed*1.6)
@@ -726,7 +726,7 @@ function Chase.new(c)
         if inView(cop.v.x,cop.v.z,900) then return false end
         local at=spawnSpot()
         if not at then return false end
-        cop.v=D.start(at) cop.v.speed=60 cop.serial=0 cop.line=nil cop.routeAt=0 cop.stuck=0 cop.back=0 cop.fails=0 cop.lat=0
+        cop.v=D.start(at) cop.v.y=R.viaduct(at.x) cop.v.speed=60 cop.serial=0 cop.line=nil cop.routeAt=0 cop.stuck=0 cop.back=0 cop.fails=0 cop.lat=0
         M.stats.moved=(M.stats.moved or 0)+1
         return true
     end

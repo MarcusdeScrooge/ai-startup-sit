@@ -497,10 +497,11 @@ return function(s)set(s)put(digits,"Text",tach and numeralRPM(s,spec)or s.digits
 end
 sourceFace.taxiSpeed=function(p,w,h,spec)return crownDial(p,w,h,spec,false)end
 sourceFace.taxiTach=function(p,w,h,spec)return crownDial(p,w,h,spec,true)end
+-- R70: the cab and the patrol car had a bare dashboard of their own in the driver's view; they borrow a complete cabin like every street car
 local SourcePanel={}
 function Cabin.sourcePanel(G,rig,spec)
 local kit=rig.kit
-local d=(spec.sourceCabin or(spec.asset=="taxi"or spec.asset=="police")and kit and kit.meta.sourceCabinMaps)and SOURCE_PANEL[spec.asset]
+local d=spec.sourceCabin and SOURCE_PANEL[spec.asset]
 if not d or not kit or kit.name~=d.kit or not kit.v3 or not rig.skin or not rig.skin.parts then return nil end
 local source,helm=nil,not d.helm
 for _,k in ipairs(rig.skin.parts)do
@@ -721,6 +722,7 @@ end
 local STAY={P=true,L=true,J=true,A=true,R=true,V=true}
 function Cabin:keeps(e)
     if e.kind=="helm" or e.cat=="I" or e.cat=="N" or e.cat=="G" or e.cat=="E" or e.cat=="U" then return false end
+    if e.cat=="X" and self.rig.kit and self.rig.kit.v3 and not self.rig.kit.painted then return true end -- R70: a car in its own livery is all "other": without it the bonnet hung in the air
     local code=(e.kind=="panel" and "Q"..tostring(e.panel) or e.kind=="door" and "O" or "S")..e.cat
     for _,k in ipairs(self.d.hide or {}) do if k==code then return false end end
     return STAY[e.cat]==true or e.kind=="panel"

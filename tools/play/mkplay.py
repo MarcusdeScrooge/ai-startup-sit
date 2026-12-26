@@ -27,14 +27,14 @@ def only(t):  # tests that are not asked for are left out of the script
         if not skip: o.append(l)
         if skip and re0.match(r'  end\)\s*$',l): skip=False
     return '\n'.join(o)
-MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction']
+MODS=['Airport','Copter','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction']
 def modules():
     # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
     import subprocess,json,tempfile
     src={}
     for m in MODS:
         if not os.path.exists(R+m+'.lua'): continue
-        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise") else rdmod(m)}\nend)() end'''
+        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Copter","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise") else rdmod(m)}\nend)() end'''
     assert max(len(x) for x in src.values())<199000,{k:len(x) for k,x in src.items() if len(x)>150000}
     names=list(src); raw=''.join(src[n] for n in names).encode(); t=tempfile.NamedTemporaryFile().name; open(t+'.txt','wb').write(raw)
     js="const z=require('zlib'),f=require('fs');const b=f.readFileSync(process.argv[1]+'.txt');f.writeFileSync(process.argv[1]+'.z',z.zstdCompressSync(b,{pledgedSrcSize:b.length,params:{[z.constants.ZSTD_c_compressionLevel]:12}}))"
@@ -90,7 +90,7 @@ def scope(game,script,body,ok,err):
     return f'local {ok},{err}\ndo local game,script,require={game},{script},requirer({game})\n{ok},{err}=xpcall(function()\n{body}\nend,{TB}) end\n'
 part=sys.argv[2] if len(sys.argv)>2 else ''
 out='local PART='+('{'+','.join(x+'=true' for x in part.split(','))+'}' if part else 'nil')+'\n'+rd(D+'prelude.luau')+rd(D+'player.luau')+modules()+'phase="server"\n'
-out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({force=Force,giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate})','serverOK','serverErr')
+out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({copter=Atelier.copter,force=Force,giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate})','serverOK','serverErr')
 out+='print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
 out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.MidtownService',mid,'mOK','mErr')
 out+='print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))\n'

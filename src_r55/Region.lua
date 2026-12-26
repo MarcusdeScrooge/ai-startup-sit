@@ -147,10 +147,27 @@ for _,a in ipairs({{-2010,"WEST SIDE"},{-640,"SIXTH AVENUE"},{170,"FIFTH AVENUE"
     road(a[1],a[1]==-2010 and 0 or 445,a[1],4250,a[2])
 end
 for _,a in ipairs({{1100,"ROCKEFELLER PLAZA"},{1850,"TIMES SQUARE"},{2600,"MIDTOWN"},{4250,"34 ST   •   EMPIRE STATE"}}) do
-    road(a[1]==4250 and -2010 or -2760,a[1],a[1]==4250 and 1840 or 2750,a[1],a[2],28)
+    road(a[1]==4250 and -2010 or -2760,a[1],a[1]==4250 and 1840 or a[1]==2600 and 6080 or 2750,a[1],a[2],28)
 end
+-- R70: 45th Street runs on over the East River bridge to LIBERTY FIELD.
+for _,e in ipairs(R.links) do if e.zone=="MIDTOWN" then e.airportApproach=true end end
 road(-1380,1100,-1380,2600,"BROADWAY",31)
 road(-1380,2600,-1380,4250,"BROADWAY",27)
+do
+    local city=#R.links
+    road(4600,2600,4600,3260,"ЗАПАДНЫЙ ВЪЕЗД")
+    road(4600,3260,6080,3260,"ЮЖНАЯ ДОРОГА")
+    road(6080,2600,6080,3260,"ВОСТОЧНЫЙ ВЪЕЗД")
+    for i=city+1,#R.links do R.links[i].airport=true end
+end
+-- height and slope of the bridge at a world x
+function R.viaduct(x)
+    local d=x-R.origin-2850
+    if d<=0 or d>=1560 then return 0,0 end
+    local q=math.min(d,1560-d)
+    local rise=math.min(q,30)*.025+math.clamp(q-30,0,720)*.05+math.max(0,q-750)*.025
+    return rise,(d<780 and 1 or -1)*((q<30 or q>=750) and .025 or .05)
+end
 -- R49: `w` is how far the asphalt slab reaches (it runs under the pavements); `curb` is the real kerb line. Traffic,
 -- markings, pavements, lamps, trees and pedestrians all use the kerb, so nobody drives on a pavement any more.
 for _,e in ipairs(R.edges) do e.curb=e.k==4 and (e.w>=31 and 31 or 17.5) or e.w end
@@ -196,7 +213,7 @@ function R.testWall(v,D)
     D.barrier(v)
     v.x+=o.X v.z+=o.Z
 end
-R.bounds={west=-2940,east=2940,north=-1570,south=4520}
+R.bounds={west=-2940,east=6900,north=-1570,south=4520}
 -- East River. A single layout feeds both the car index and server Humanoids.
 R.piers={{-674,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
 -- R54: a spit of land with the beach house between two piers (module Villa): from x to x, from z to z beyond the quay
@@ -209,6 +226,7 @@ function R.quay(emit)
     for _,row in ipairs(R.piers) do
         local z,length,w=table.unpack(row)
         if R.beach and last<R.beach[2] and z>R.beach[2] then shoreline(R.beach[2]) last=R.beach[4] end
+        if last<2560 and z>2640 then shoreline(2560) last=2640 end -- the opening for the bridge
         shoreline(z-w*.5)
         last=z+w*.5
         emit("Deck",R.origin+2936+length*.5,z,length,w)
@@ -335,13 +353,14 @@ function R.world()
     local function bin(x,z) return math.floor(x/80)*10000+math.floor(z/80) end
     local abs,max,min=math.abs,math.max,math.min
     local M=Enum.Material
-    function W.add(cf,size,material,shape,owner)
+    function W.add(cf,size,material,shape,owner,barrier)
         local p=cf.Position
         local a,b=size.X*.5,size.Z*.5
         local top,base=p.Y+size.Y*.5,p.Y-size.Y*.5
         local ball=shape==Enum.PartType.Ball
         local floor,wall
-        if material==M.Asphalt and size.Y>=.5 or material==M.Asphalt and top<=.2 and min(a,b)>10 then floor="asphalt"
+        if barrier then wall=true
+        elseif material==M.Asphalt and size.Y>=.5 or material==M.Asphalt and top<=.2 and min(a,b)>10 then floor="asphalt"
         elseif material==M.Grass and a>4 and b>4 and (ball or top<=1) then floor="grass"
         elseif material==M.Sand and top<1 then floor="dirt"
         elseif material==M.SmoothPlastic and (top< -3 or ball and a>90 and b>90) then floor="water"

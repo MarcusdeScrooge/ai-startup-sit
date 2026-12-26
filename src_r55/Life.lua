@@ -76,6 +76,7 @@ function Life.value(m)
     return math.clamp(math.floor(m.price*.11/100+.5)*100,3000,26000)
 end
 local KIND={ -- icon, colour, group
+    airport={"✈",0x6CE1E6,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
     home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
     jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
@@ -107,6 +108,8 @@ function Life.spots(R)
         local f=wall(w[1],w[2],w[3])
         add("shop"..i,"shop",w[4],"Мастерская: новые номера за $"..Life.PLATES.." на угнанную машину. Заезжайте на машине",(f*C(0,0,-6)).Position,{front=f})
     end
+    add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
+    add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
     local yard=wall(836.8,1572,1)
     add("fence2","fence","АВТОРАЗБОР МЭДИСОН","Скупка угнанных машин. Без розыска и лучше с новыми номерами",(yard*C(0,0,-6)).Position,{front=yard})
@@ -294,7 +297,7 @@ function Life.client(c)
         local viewW=vert and W-2*pad or W-listW-3*pad
         local viewH=vert and math.floor(H*.52) or H-2*pad
         local view=box(m,pad,pad,viewW,viewH,0x14324A,0,18) view.ClipsDescendants=true view.Active=true
-        local sheet=box(view,0,0,6400*K,6300*K,0x14324A,0)
+        local sheet=box(view,0,0,10300*K,6300*K,0x14324A,0)
         local z=Instance.new("UIScale") z.Parent=sheet
         local function rect(x0,z0,x1,z1,color,alpha,parent)
             local a,b=place(R.origin+x0,z0)
@@ -304,6 +307,7 @@ function Life.client(c)
         rect(-1500,-1360,1290,-34,0x27513F)
         for _,p in ipairs(R.piers) do rect(2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x3A4552) end
         if R.beach then local b=R.beach rect(b[1],b[2],b[1]+290,b[4],0x35624A) rect(b[1]+284,b[2],b[3],b[4],0xC9B27C) end
+        rect(4300,1500,6900,3700,0x283D40) rect(4600,1680,6600,1830,0x70818A) rect(5390,2390,5810,2510,0x59CCD4) -- LIBERTY FIELD
         local function road(e,w,color)
             local x,y=place(e.a.x,e.a.z) local u,v=place(e.b.x,e.b.z)
             local len=math.sqrt((u-x)^2+(v-y)^2)
@@ -358,12 +362,12 @@ function Life.client(c)
                 f.Rotation=math.deg(math.atan2(y1-y0,x1-x0)) wayLines[#wayLines+1]=f
             end
         end
-        local fit=math.min(viewW/(6400*K),viewH/(6300*K))
+        local fit=math.min(viewW/(10300*K),viewH/(6300*K))
         local zoom,ox,oy=math.max(fit,vert and .75 or .95),0,0
         local you
         local function apply()
             zoom=math.clamp(zoom,fit,2.6)
-            local w,h=6400*K*zoom,6300*K*zoom
+            local w,h=10300*K*zoom,6300*K*zoom
             ox=w<=viewW and (viewW-w)/2 or math.clamp(ox,viewW-w,0)
             oy=h<=viewH and (viewH-h)/2 or math.clamp(oy,viewH-h,0)
             z.Scale=zoom sheet.Position=UDim2.fromOffset(ox,oy)
@@ -1070,6 +1074,7 @@ function Life.client(c)
         local g=math.atan2(math.sin(bearing),math.cos(bearing))
         return math.abs(g)>2.3 and "↓" or g<-1.1 and "←" or g<-.35 and "↖" or g>1.1 and "→" or g>.35 and "↗" or "↑"
     end
+    function L.air() layout() if map then map.tick() end chip.Visible=false act.Visible=false act2.Visible=false if toast.Visible and os.clock()>toastEnd then toast.Visible=false end end -- in a helicopter: only the big map
     function L.tick(dt)
         layout()
         local now=os.clock()

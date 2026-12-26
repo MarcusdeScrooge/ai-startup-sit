@@ -14,6 +14,15 @@ function Peds.prepare()
     local skin={0xEAB98D,0xC58D68,0x89543E,0xEACAA8,0xA3684A,0x754533}
     local shirts={0x314251,0x775D4D,0x375850,0x8B4143,0xBDC5BC,0x515C78,0xC69B68}
     local accessories={}
+    -- R70: people of a city, not a fancy dress party (the free list also has a duck's face), and no hair made for a tiny head
+    local plain={Hat={"cap","fedora","beanie","hat"},HairAccessory={"hair"},FaceAccessory={"shades","glasses","visor"}}
+    local function fits(kind,name)
+        local words=plain[kind] if not words then return true end
+        name=string.lower(tostring(name or ""))
+        if string.find(name,"^hair%-") or string.find(name,"duck") or string.find(name,"mask") then return false end
+        for _,w in ipairs(words) do if string.find(name,w,1,true) then return true end end
+        return false
+    end
     for _,kind in ipairs({"Hat","HairAccessory","Shirt","Pants","FaceAccessory"}) do
         task.spawn(function()
             pcall(function()
@@ -23,7 +32,7 @@ function Peds.prepare()
                 local list=game:GetService("AvatarEditorService"):SearchCatalogAsync(p):GetCurrentPage()
                 local ids={}
                 for _,item in ipairs(list) do
-                    if item.Price==0 and item.CreatorName=="Roblox" and item.Id then table.insert(ids,item.Id) end
+                    if item.Price==0 and item.CreatorName=="Roblox" and item.Id and fits(kind,item.Name) then table.insert(ids,item.Id) end
                 end
                 if #ids>0 then accessories[kind]=ids end
             end)
@@ -212,6 +221,28 @@ if not joints[name]then m:Destroy()return end
 end
 if meshN<10 then m:Destroy()return end
 local links={}
+-- A moment in the world: only there the engine gives an accessory its real size and place (on the shelf it lies up to 28 studs away).
+m:PivotTo(C(0,3000,0))m.Parent=workspace
+-- R70: the engine makes a new weld for an accessory each time its owner enters the world, and the place of a hat in a model that
+-- was never there is unknown: hats, hair and glasses hung in the air over the cars. Here they stop being accessories: a plain
+-- part of the figure, set on its attachment.
+for _,acc in ipairs(m:GetDescendants())do if acc:IsA("Accoutrement")then
+local handle=acc:FindFirstChild("Handle")
+if handle and handle:IsA("BasePart")then
+local at,spot,body
+for _,k in ipairs(handle:GetChildren())do if not body and k:IsA("Attachment")then
+for p in pairs(connected)do local s=p~=handle and p:FindFirstChild(k.Name)if s and s:IsA("Attachment")then at=k spot=s body=p break end end
+end end
+local offset=body and spot.CFrame*at.CFrame:Inverse()
+if offset and offset.Position.Magnitude>1.9 then body=nil end -- never a hat in the air: rather none
+if body then links[#links+1]={part=handle,body=body,offset=offset}
+for _,w in ipairs(handle:GetDescendants())do if w:IsA("JointInstance")or w:IsA("WeldConstraint")then w:Destroy()end end
+handle.Name="Worn"handle.Parent=m connected[handle]=true
+else local i=table.find(parts,handle)if i then table.remove(parts,i)end end
+else for i=#parts,1,-1 do if parts[i]:IsDescendantOf(acc)then table.remove(parts,i)end end end
+acc:Destroy()
+end end
+m.Parent=nil
 for _,p in ipairs(parts)do if not connected[p]then
 local body,weld,reverse
 for _,w in ipairs(m:GetDescendants())do

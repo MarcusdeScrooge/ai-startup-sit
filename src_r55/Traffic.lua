@@ -484,12 +484,14 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
     for i,e in ipairs(R.links) do
         if e.len>300 then
             -- denser city streets: a car every ~300 studs, alternating directions
-            local n=math.max(1,math.floor(e.len/300))
+            local n=e.airport and 1 or e.airportApproach and 20 or math.max(1,math.floor(e.len/300)) -- few cars on the bridge and the island
             for k=1,n do
                 local q=(k+i)%2==0 and 1 or -1
                 -- lane centres between the kerbs (R49): inner and outer lane, never the pavement
                 local lanes=e.curb>30 and {8,22} or {4.6,13}
-                add(7,(k-.36)*e.len/n,q,lanes[1+(k+i)%2],39+i%6*3,e)
+                local at=(k-.36)*e.len/n
+                if e.airportApproach then at=k<=18 and (k-.36)*5510/18 or k==19 and 6310 or 7700 end
+                add(7,at,q,lanes[1+(k+i)%2],39+i%6*3,e)
                 flow.cars[#flow.cars].lanes=lanes
             end
         end
@@ -516,6 +518,9 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
         if a.e then
             local x,z,yaw=spot(a.road,a.s,q*a.lane)
             a.x,a.z,a.yaw,a.y,a.grade=x,z,yaw+(q<0 and pi or 0),0,0
+            if x>R.origin+2850 and x<R.origin+4410 and math.abs(z-2600)<36 then -- on the bridge
+                local y,g=R.viaduct(x) a.y=y a.grade=g*math.sin(a.yaw)
+            end
             return
         end
         if k==9 then

@@ -2804,6 +2804,175 @@ do
     end
     rt=0 G.tank(rig,v,20,.03) report("fire",rig.tankState and rig.tankState.fire.Rate) player:SetAttribute("CarHealth",100) player:SetAttribute("PatrolDamage",nil) frames(4) report("mended: tank",rig.tank,"code",player:GetAttribute("PatrolDamage"))
   end)
+  guard("airport",function()
+    local X=R.origin
+    local entry
+    for _,q in ipairs(R.extra)do if q.id=="liberty"then entry=q end end
+    assert(entry and entry.p.X==X+5600)
+    local A=G.airport
+    local Ch=module("Chase")
+    local net=chase.net
+    local e,s=net.locate(X+2400,2600)
+    local g,t=net.locate(X+5600,2600)
+    local legs,len,_,ok=Ch.route(net,e,s,1,g,t,{reach=4000})
+    report("FIELD police route",#legs,len,ok)
+    assert(ok and math.abs(len-3200)<5)
+    for _,speed in ipairs({60,200})do
+    for _,dir in ipairs({1,-1})do
+    local x=dir==1 and 2350 or 5600
+    local z=2600+dir*9
+    local car=D.start({x=X+x,z=z,y=0,yaw=math.pi/2*dir})
+    local peak,grade,jump=0,0,0
+    for j=1,math.ceil(3260*120/speed)do
+    local y,px=car.y,car.x
+    car.speed=speed car.travel=car.yaw
+    D.step(R,Motors[1],car,0,0,false,1/120)
+    peak=math.max(peak,car.y)
+    grade=math.max(grade,math.abs(car.grade))
+    jump=math.max(jump,math.abs(y-car.y))
+    assert((car.x-px)*dir>speed/150 and car.serial==0 and car.y>-.6 and not car.airborne,"bridge contact at "..(car.x-X).." y "..car.y.." z "..car.z.." serial "..car.serial.." air "..tostring(car.airborne).." step "..(car.x-px).." wall "..(car.obstacle and string.format("%.0f %.0f half %.0f %.0f y %.1f..%.1f",car.obstacle.x-X,car.obstacle.z,car.obstacle.a,car.obstacle.b,car.obstacle.base,car.obstacle.top)or"-"))
+    if j%240==0 then task.wait()end
+    end
+    report("FIELD crossing",speed,dir,car.x-X,peak,grade,jump)
+    assert(peak>36 and peak<39 and jump<.18)
+    end
+    end
+    local floor=workspace:FindFirstChild("LibertyGround")
+    assert(floor,"no pedestrian deck")
+    local rp=RaycastParams.new()rp.RespectCanCollide=true
+    for x=2830,4500,4 do
+    local y=R.viaduct(X+x)
+    local ray=workspace:Raycast(Vector3.new(X+x,y+3,2607),Vector3.new(0,-5,0),rp)
+    assert(ray and math.abs(ray.Position.Y-y)<.26,"missing server slab "..x)
+    end
+    for z=2450,2560,2 do
+    local ray=workspace:Raycast(Vector3.new(X+5600,6,z),Vector3.new(0,-9,0),rp)
+    assert(ray and math.abs(ray.Position.Y)<.3,"entrance "..z)
+    end
+    assert(not workspace:Raycast(Vector3.new(X+5600,3,2550),Vector3.new(0,0,-94),rp),"closed entrance")
+    local v0={x=X+5600,z=2450}
+    for i=1,90 do A.tick(v0,.08)if i%6==0 then task.wait()end end
+    report("FIELD hall",#A.people,#A.bags,#A.tiles,"planes",A.a~=nil,A.b~=nil,A.fly~=nil,"announcement",A.pa.IsLoaded)
+    assert(#A.people>=8 and#A.bags==6 and A.a and A.b and A.fly)
+    local seen={}
+    place({x=X+3610,z=2609,y=37,yaw=math.pi/2})
+    for i=1,360 do
+    frames(1,1/30,8)
+    for _,a in ipairs(flow.cars)do
+    if a.x and a.x>X+2990 and a.x<X+4240 and math.abs(a.z-2600)<28 then
+    local y=R.viaduct(a.x)
+    assert(math.abs(a.y-y)<.5,"floating traffic")
+    seen[a.id]=true
+    end
+    end
+    if i%30==0 then task.wait()end
+    end
+    report("FIELD traffic",next(seen))
+    assert(next(seen),"no bridge traffic")
+    A.tick({x=X,z=1100},.1)
+    assert(not A.zones.hall and not A.zones.plaza and not A.zones.field)
+    report("FIELD PASS")
+  end)
+  guard("copter",function() -- R70: buy, fly over the city, land on a roof, get out, get in, crash, save; and what the server refuses
+    local V=Vector3.new local X=R.origin local S=H.copter local K=G.copter local Co=module("Copter")
+    assert(S and K,"no helicopters") local pr=H.profile[me]
+    local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") local t0=os.clock()
+    while not (shelf:FindFirstChild("r71_light") and shelf:FindFirstChild("r71_mid") and shelf:FindFirstChild("r71_big")) and os.clock()-t0<60 do wait_(.5) end
+    -- physics and rules without pictures
+    local flat={floor=function() return 0,false end,block=function() return nil end}
+    for _,m in ipairs(Co.models) do
+      local s={x=0,y=0,z=0,yaw=0,vx=0,vy=0,vz=0,ground=true,power=1}
+      for _=1,240 do Co.step(m,s,0,0,1,1/30,flat) end local high=s.y
+      for _=1,900 do Co.step(m,s,0,1,0,1/30,flat) end local fast=math.sqrt(s.vx^2+s.vz^2)
+      for _=1,360 do Co.step(m,s,0,0,0,1/30,flat) end local slow=math.sqrt(s.vx^2+s.vz^2)
+      local y1=s.y for _=1,3000 do if Co.step(m,s,0,0,-1,1/30,flat)=="crash" then error("soft landing crashed") end if s.ground then break end end
+      report("COPTER",m.id,"climbed",math.floor(high),"top",math.floor(fast),"hover",string.format("%.1f",slow),"landed",s.ground)
+      assert(high>150 and math.abs(fast-m.top)<m.top*.05 and slow<4 and s.ground and s.y<.2)
+      for _=1,4000 do Co.step(m,s,0,1,1,1/30,flat) end assert(s.y<=Co.CEILING+1,"above the ceiling")
+    end
+    -- the shop
+    player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false) player:SetAttribute("Wanted",0) player:SetAttribute("OnFoot",true) G.limbo=false street.menu=false
+    pr.cash=5e6 pr.life=pr.life or {} pr.life.heli=nil S.show(me)
+    near(V(X+0,3,1500)) S.buy(me,"sparrow",4) assert(not (pr.life.heli and pr.life.heli.own.sparrow),"bought from the other end of town")
+    near(V(X+6415,3,2960)) frames(4) for _=1,40 do frames(2,1/30) task.wait(.03) end
+    report("COPTER showroom machines",#K.stands) assert(#K.stands==3)
+    pr.cash=1000 S.buy(me,"sparrow",4) assert(not pr.life.heli or not pr.life.heli.own.sparrow,"bought without money")
+    pr.cash=5e6 S.buy(me,"sparrow",99) S.buy(me,"nothing",1) assert(pr.cash==5e6)
+    S.buy(me,"sparrow",4) assert(pr.cash==5e6-450000 and pr.life.heli.own.sparrow==4 and player:GetAttribute("Copter"),"purchase")
+    S.buy(me,"sparrow",2) assert(pr.cash==5e6-450000 and pr.life.heli.own.sparrow==2,"paid twice")
+    near(V(X+6400,3,2925)) local VS=Vector2.new(844,390) VIEW=VS K.open(2) K.pick(5) frames(3) assert(K.view,"the shop card closes at once")
+    local shot,pics=shooter() shot("phone_shop") VIEW=Vector2.new(1180,820) near(V(X+6290,3,2925)) K.open(1) frames(3) assert(K.view) shot("land_shop") K.close() VIEW=VS
+    for _=1,10 do frames(1) task.wait(.05) end
+    local o=K.shown[player] assert(o and o.u,"own machine not drawn") local q=Co.read(player:GetAttribute("Copter"))
+    report("COPTER stands at",math.floor(q.x-X),q.y,math.floor(q.z),"parts",#o.u.parts)
+    -- too far, wanted
+    near(V(X+5600,3,2600)) S.board(me) assert(not S.fly[me],"boarded from afar")
+    near(V(q.x-9,3,q.z)) player:SetAttribute("Wanted",2) S.board(me) assert(not S.fly[me],"took off with stars") player:SetAttribute("Wanted",0)
+    S.board(me) assert(S.fly[me] and player:GetAttribute("Flying")=="sparrow") for _=1,8 do frames(1) task.wait(.05) end
+    assert(K.flying,"device did not take the controls")
+    local s=K.flying.s
+    local function fly(sec,x,y,l) K.press(x,y,l) for i=1,sec*30 do frames(1,1/30) if not K.flying then break end if i%3==0 then S.move(me,s.x,s.y,s.z,s.yaw,s.pitch or 0,s.roll or 0) task.wait(.045) end end end
+    fly(5,0,0,1) report("COPTER up",math.floor(s.y)) assert(K.flying and s.y>60,"does not take off")
+    do local a=player.PlayerGui:FindFirstChild("NYDArms") assert(not a or not a.Enabled,"gun buttons in the air") end task.wait(.2) frames(2) shot("phone_fly") VIEW=Vector2.new(1180,820) fly(.3,0,0,0) shot("land_fly") VIEW=VS
+    -- legal and illegal steps
+    local f=S.fly[me] local bx=f.x task.wait(.1) S.move(me,f.x+3000,f.y,f.z,0,0,0) assert(S.fly[me].x==bx,"teleport accepted") S.move(me,0/0,1,1,0,0,0) assert(S.fly[me].x==bx)
+    -- over the bridge to the city and onto a roof
+    fly(9,0,0,1) local goal for _,w in ipairs(R.walls) do if w[6]>120 and w[6]<330 and w[3]>90 and w[4]>90 and w[5]<4 then goal=goal or w end end
+    s.x,s.y,s.z=X+goal[1]+goal[3]/2+150,goal[6]+70,goal[2] s.vx,s.vy,s.vz=0,0,0 s.yaw=-math.pi/2 f=S.fly[me] f.x,f.y,f.z=s.x,s.y,s.z
+    local ms,n=0,0 K.press(0,.35,0) for i=1,30*14 do local c0=os.clock() frames(1,1/30) ms+=os.clock()-c0 n+=1 if i%3==0 then S.move(me,s.x,s.y,s.z,s.yaw,0,0) task.wait(.045) end if math.abs(s.x-X-goal[1])<14 then break end end
+    fly(3,0,0,0) report("COPTER over the roof",math.floor(s.x-X-goal[1]),"height above",math.floor(s.above or -1),"frame ms",string.format("%.1f",ms/n*1000))
+    for _=1,20 do fly(1,0,0,-1) if s.ground then break end end
+    report("COPTER on the roof",s.ground,"y",string.format("%.1f",s.y),"building",goal[6]) assert(s.ground and s.y>goal[6]-3 and s.y<goal[6]+60,"no landing on the roof")
+    K.press(0,0,0) fly(2,0,0,0) S.move(me,s.x,s.y,s.z,s.yaw,0,0) S.land(me,s.x,s.y,s.z,s.yaw) for _=1,8 do frames(1) task.wait(.05) end
+    assert(not K.flying and not player:GetAttribute("Flying"),"still flying") local at=pr.life.heli.at assert(math.abs(at[2]-s.y)<.5,"place not saved")
+    local hrp=player.Character.HumanoidRootPart report("COPTER pilot out",string.format("%.1f",hrp.Position.Y-s.y),"camera",camera.CameraType.Name) assert(not hrp.Anchored and math.abs(hrp.Position.Y-s.y)<8 and not street.menu)
+    -- a tower in the way
+    near(V(s.x-8,s.y+3,s.z)) S.board(me) for _=1,8 do frames(1) task.wait(.05) end assert(K.flying) s=K.flying.s f=S.fly[me]
+    local tower=R.walls[1] s.ground=false s.x,s.y,s.z,s.yaw=X+tower[1]+tower[3]/2+90,300,tower[2],-math.pi/2 s.vx,s.vz=-150,0 f.x,f.y,f.z=s.x,s.y,s.z local cash0=pr.cash
+    K.press(0,1,0) for i=1,60 do frames(1,1/30) task.wait(.02) if K.flying and K.flying.sent then break end if not K.flying then break end end
+    assert(K.flying==nil or K.flying.sent,"flew through a tower") S.crash(me) report("COPTER crash cost",cash0-pr.cash) assert(cash0-pr.cash==Co.REPAIR and not S.fly[me] and pr.life.heli.at[3]>3000,"crash")
+    for _=1,20 do frames(1) task.wait(.05) end assert(not K.flying)
+    -- an old save without helicopters, a broken one
+    local keep=pr.life.heli pr.life.heli="junk" S.show(me) assert(player:GetAttribute("Copter")==nil) pr.life.heli={own={sparrow=2},on="sparrow",at={0/0,1,2,3}} S.show(me) assert(player:GetAttribute("Copter")==nil) pr.life.heli=keep S.show(me)
+    _G.DUMP=table.concat(pics,"\n") player:SetAttribute("OnFoot",false) report("COPTER PASS")
+  end)
+  guard("cars70",function() -- R70: hats stay on heads, no car can be seen through, the cab has a whole interior
+    local shelf=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    -- hats: the old place of an accessory against its attachment
+    local far,worn,seen=0,0,0
+    for _=1,60 do local n=G.driverPool:counts() if n>0 then break end frames(5) task.wait(.05) end
+    for _,m in ipairs(G.driverPool.folder:GetChildren()) do
+      seen+=1 local head=m:FindFirstChild("Head") assert(head,"driver without a head")
+      for _,p in ipairs(m:GetDescendants()) do
+        assert(not p:IsA("Accoutrement"),"an accessory is left on a driver")
+        if p.Name=="Worn" then worn+=1 local d=(p.Position-head.Position).Magnitude far=math.max(far,d) report("worn item",m:GetAttribute("NYDDriverSource"),tostring(head.CFrame:PointToObjectSpace(p.Position)),"size",tostring(p.Size),"head",tostring(head.Size)) end
+      end
+    end
+    do local b=game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople") or REAL:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople") for _,m in ipairs(b and b:GetChildren() or {}) do for _,acc in ipairs(m:GetDescendants()) do if acc:IsA("Accoutrement") then local h,hd=acc:FindFirstChild("Handle"),m:FindFirstChild("Head") if h and hd then report("template item",m.Name,acc.Name,"stands",string.format("%.2f",(h.Position-hd.Position).Magnitude),"from the head") end end end end end
+    report("CARS70 drivers",seen,"worn",worn,"farthest from the head",string.format("%.2f",far))
+    for _=1,3 do frames(20) task.wait(.1) end
+    for _,a in ipairs(flow.cars) do local m=a.driverActor if m then local head=m.Head for _,p in ipairs(m:GetDescendants()) do if p.Name=="Worn" then worn+=1 far=math.max(far,(p.Position-head.Position).Magnitude) end end end end
+    report("CARS70 after a drive: worn",worn,"farthest",string.format("%.2f",far)) assert(far<1.7 and worn>0,"a hat flies")
+    -- sheets
+    local open,all,names=0,0,{}
+    for _,e in ipairs({"taxi_t3","taxi90_t3","police_t3","corolla_t3","gourami_t3","chapman_t3","travel_t3","kiri_t3","wraith_v3","civic_v3","torvane_v3","maywald_v3","serafina_v3","r63_velaro_v3"}) do
+      local kit=G.kit3(e) local m=kit and G.trafficModel3(e,0x346085,false)
+      if m then names[#names+1]=e
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p.Transparency<.02 then all+=1 if not p.DoubleSided then open+=1 report("one-sided",e,p.Name) end end end
+        m:Destroy() end
+    end
+    report("CARS70 bodies",#names,"sheets",all,"one-sided",open) assert(#names>=6 and open==0,"a car can be seen through")
+    -- cab and patrol car from the driver's seat
+    local old,mode=index,cameraMode local n=0
+    for i,m in ipairs(Motors) do if m.asset=="taxi" or m.asset=="police" or m.asset=="taxi90" or m.asset=="chapman" then
+      index=i spawn() cameraMode=3 setMode()
+      for _=1,40 do frames(4) if rig.cabin and rig.cabin.inside then break end task.wait(.1) end
+      assert(not rig.sourcePanel and rig.cabin and rig.cabin.inside,m.asset.." has no whole cabin")
+      local kept,gone=0,0 for _,k in ipairs(rig.skin.parts) do if k.e.cat=="X" then if k.part.LocalTransparencyModifier<.5 then kept+=1 else gone+=1 end end end
+      n+=1 report("CARS70 seat",m.asset,"cabin parts",#rig.cabin.model:GetChildren(),"own livery kept",kept,"hidden",gone)
+    end end
+    assert(n>=3) index=old cameraMode=mode spawn() setMode() report("CARS70 PASS")
+  end)
   guard("fix69",function() -- R69: the owner's list: wrecks in the air, wheels beside the car, stolen copies of the own car, sliding lane changes
     local V=Vector3.new
     -- a second blast reaches the car while it is in the air
@@ -7602,8 +7771,7 @@ do
             check(e.sourceKit==true and e.sourceOpaque==expectOpaque,"actual certified source role classification changed "..p.Name)
             if expectOpaque then
               check(s.alpha<.001 and s.ltm<.001 and (not s.sa or s.sa.mode==Enum.AlphaMode.Overlay or tostring(s.sa.mode)=="Enum.AlphaMode.Opaque"),"certified opaque native alpha not opaque "..p.Name)
-              if e.kind~="wheel" and e.kind~="helm" and not e.caliperCorner then check(s.ds,"certified real body sheet still one-sided "..p.Name)
-              else check(s.ds==e.part.DoubleSided,"closed wheel/helm/caliper changed native sidedness "..p.Name) end
+              check(s.ds,"certified real sheet still one-sided "..p.Name) -- R70: rims and calipers as well
             end
           end
           if e.cat=="G" then
@@ -9240,7 +9408,7 @@ do
       if r=="opaque" then
         assert(p.Transparency<=.001 and p.LocalTransparencyModifier<=.001,label.." opaque T/LTM "..p.Name)
         assert(not sa or sa.AlphaMode==Enum.AlphaMode.Overlay,label.." opaque alpha "..p.Name)
-        assert(p.DoubleSided==((e.kind~="wheel" and e.kind~="helm" and not e.caliperCorner) or exposed==true or e.part.DoubleSided),label.." unexpected sidedness "..p.Name)
+        assert(p.DoubleSided,label.." unexpected sidedness "..p.Name)
         if sa then local src=e.part:FindFirstChildOfClass("SurfaceAppearance") assert(src and mapsEqual(Motors.sourceMaps(sa),Motors.sourceMaps(src)),label.." original maps changed "..p.Name) end
         if e.sourceLivery and e.cat=="P" then assert(sa and Motors.sourceMaps(sa).col,label.." source livery map lost") end
       else
@@ -9741,7 +9909,7 @@ do
     local old,mode,quality=index,cameraMode,G.quality
     local qty=0
     for i,m in ipairs(Motors) do
-      if m.sourceCabin or m.asset=="taxi" or m.asset=="police" then
+      if m.sourceCabin then
         index=i assert(G.sourceReady(m)) spawn()
         local panel=assert(rig.sourcePanel,m.asset.." source dashboard not present")
         for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1024,768),Vector2.new(390,844)}) do
@@ -9767,7 +9935,7 @@ do
         qty+=1
       end
     end
-    assert(qty>=5,"not all source cars tested")
+    assert(qty>=3,"not all source cars tested")
     report("R66 panels validated",qty) index=old cameraMode=mode G.quality=quality spawn() setMode()
   end)
   guard("driver66fleet",function()

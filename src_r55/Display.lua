@@ -503,12 +503,13 @@ function UI.create(G,player,input,R,palette,action)
             while token==session and pedestrian.Parent and player:GetAttribute("OnFoot") do
                 local ch=player.Character
                 local p=ch and ch:FindFirstChild("HumanoidRootPart")
-                pedestrian.Enabled=p~=nil and p.Position.Y<100
+                local air=player:GetAttribute("Flying")~=nil
+                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air)
                 if pedestrian.Enabled then
                     local look=p.CFrame.LookVector
                     local eye=workspace.CurrentCamera.CFrame.LookVector
                     radarMap.turn(math.atan2(look.X,-look.Z),math.atan2(eye.X,-eye.Z))
-                    zoneName.Text="МИДТАУН"
+                    zoneName.Text=air and "В ВОЗДУХЕ" or "МИДТАУН"
                     radar(p.Position.X,p.Position.Z,nil,nil,.05)
                 end
                 task.wait(.05)

@@ -653,7 +653,8 @@ function NY.build(G,R,folder,progress)
     end
     for _,side in ipairs({-1,1}) do
         for i=0,29 do
-            local f=C(X+side*(4360+130*sin(i*8)),0,-1460+202*i)
+            local away=side==1 and -1460+202*i>1300 and -1460+202*i<3900 and 3080 or 0 -- R70: LIBERTY FIELD lies there now, the far bank stands behind it
+            local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
             local h=90+(i*137+side*41)%327
             local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
             windows(skyline,{side==1 and N.Left or N.Right,N.Front,N.Back})
@@ -722,7 +723,7 @@ function NY.build(G,R,folder,progress)
         for j=0,45 do
             local z=-1490+j*130
             local t=C(X+2927,0,z)
-            local open=true
+            local open=abs(z-2600)>52
             for _,row in ipairs(R.piers) do if abs(z-row[1])<36 then open=false end end
             if R.beach and z>R.beach[2]-10 and z<R.beach[4]+10 then open=false end
             if open then beacon(folder,t) end
@@ -737,7 +738,7 @@ function NY.build(G,R,folder,progress)
                         P(m,t*C(-22,-.042,k*18.57),67,.024,.135,0x666B69,stone)
                         local f=t*C(9,0,k*18.57)
                         for s=-2,2 do
-                            local clear=not (R.beach and f.Position.Z+s*3.1>R.beach[2]-1 and f.Position.Z+s*3.1<R.beach[4]+1)
+                            local clear=abs(f.Position.Z+s*3.1-2600)>40 and not (R.beach and f.Position.Z+s*3.1>R.beach[2]-1 and f.Position.Z+s*3.1<R.beach[4]+1)
                             for _,row in ipairs(R.piers) do
                                 if abs(f.Position.Z+s*3.1-row[1])<row[3]*.5 then clear=false break end
                             end
@@ -2188,7 +2189,10 @@ function NY.build(G,R,folder,progress)
         end
         if j%34==0 then progress(.47+.43*j/#loop.segs) task.wait() end
     end
-    for i,e in ipairs(R.links) do
+    for i,link in ipairs(R.links) do
+        if link.airport then continue end
+        local e=link
+        if link.airportApproach then e=table.clone(link) e.b={x=X+2750,z=2600} e.len=5510 end -- beyond the shore module Airport draws
         local a,b=V(e.a.x,0,e.a.z),V(e.b.x,0,e.b.z)
         local cf=CFrame.lookAt((a+b)*.5,b)
         local w=e.w

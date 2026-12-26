@@ -190,3 +190,12 @@ R66 RC2 — интеграция работы Dot. Салон, трафик, э�
 - [Tactical Plate Carrier Vest - Game Ready](https://sketchfab.com/3d-models/3b51e6329dbb4b0aa14e43f12eb6c42a) — txyrm70. Жилет подогнан под торс R15.
 
 Шум винта и звук заряжания синтезированы для этой версии. Скрипты подготовки находятся в `tools/force`. Номера ассетов сохранены в реестре `nyd/assets`.
+
+## R70: аэропорт и вертолёты
+
+Все источники по [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Изменены размер, цвета и деление на детали; надписи и знаки убраны, в игре вымышленные названия.
+
+- [Low Poly Passenger Aircraft](https://sketchfab.com/3d-models/7d651b801e13415da422a10be8c94495) — Crimexix. Пассажирские самолёты аэропорта.
+- [Low Poly Helicopter](https://sketchfab.com/3d-models/7677d87826f449ebadb6cccba2af38ca) — Lopo3D. SPARROW 2.
+- [EC 135](https://sketchfab.com/3d-models/ec30f802c6ac43a8843948fbadb674d2) — GRIP420. MERIDIAN 5.
+- [Helicopter](https://sketchfab.com/3d-models/91366449ce6842f784748a914e29d641) — irs1182. NOCTURNE.

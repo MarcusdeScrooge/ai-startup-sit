@@ -1,0 +1,686 @@
+-- R70. Own helicopters: SKYLINE HELI on LIBERTY FIELD, buying, flying, landing, crashing (kollega).
+-- The device of the pilot flies; the server owns money, what is bought, where a parked helicopter stands, and checks every
+-- step of a flight (speed, height, area). Parked helicopters travel in the player attribute "Copter", flights as an unreliable
+-- stream to those who are near. While he flies, the character itself is held by the server inside the cabin and hidden.
+local Copter={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi,sin,cos,abs,min,max,clamp,floor=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.clamp,math.floor
+local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+Copter.models={
+    {id="sparrow",asset="r71_light",title="SPARROW 2",price=450000,seats=2,top=180,climb=42,turn=1.35,grip=1.25,radius=6,tall=13.2,length=42,eye=V(-1.05,5.2,-6.6),color=4,
+        text="Лёгкий и вёрткий. Идеален для первых полётов"},
+    {id="meridian",asset="r71_mid",title="MERIDIAN 5",price=1100000,seats=5,top=230,climb=48,turn=1.05,grip=.95,radius=8,tall=12.2,length=44,eye=V(-1.15,5.6,-9.6),color=1,
+        text="Спокойный, с панорамной кабиной и дорогим салоном"},
+    {id="nocturne",asset="r71_big",title="NOCTURNE 7",price=2400000,seats=7,top=270,climb=56,turn=.95,grip=.85,radius=9,tall=22.4,length=58,eye=V(-1.6,6.4,-14.5),color=2,
+        text="Самый быстрый. Тонированные стёкла, места для всей компании"},
+}
+Copter.assets={{"r71_light",74152613406928},{"r71_mid",71963288709144},{"r71_big",72576644040307}}
+Copter.colors={{"БЕЛЫЙ",0xE9EDF0},{"ЧЁРНЫЙ",0x121417},{"ГРАФИТ",0x4A5058},{"СИНИЙ",0x16457E},{"БОРДОВЫЙ",0x6E1420},{"ЗЕЛЁНЫЙ",0x1D4A38},{"ПЕСОЧНЫЙ",0xC2A878},{"ОРАНЖЕВЫЙ",0xD9691E}}
+Copter.CEILING=1200
+Copter.REPAIR=5000
+Copter.center=V(6415,0,2905)
+Copter.stands={V(6270,1.2,2890),V(6415,1.2,2890),V(6560,1.2,2890)}
+Copter.pads={V(6261,.35,3160),V(6415,.35,3160),V(6569,.35,3160),V(6261,.2,3330),V(6415,.2,3330),V(6569,.2,3330)}
+local byId={} for i,m in ipairs(Copter.models) do byId[m.id]=m m.index=i end
+Copter.byId=byId
+local function finite(n,limit) return type(n)=="number" and n==n and abs(n)<=limit end
+-- "sparrow;4;x;y;z;yaw"
+function Copter.pack(id,color,x,y,z,yaw) return string.format("%s;%d;%.1f;%.2f;%.1f;%.3f",id,color,x,y,z,yaw) end
+function Copter.read(s)
+    if type(s)~="string" then return nil end
+    local id,color,x,y,z,yaw=string.match(s,"^(%a+);(%d+);(%-?[%d%.]+);(%-?[%d%.]+);(%-?[%d%.]+);(%-?[%d%.]+)$")
+    if not byId[id] then return nil end
+    return {id=id,m=byId[id],color=tonumber(color),x=tonumber(x),y=tonumber(y),z=tonumber(z),yaw=tonumber(yaw)}
+end
+-- One step of a flight, checked: may it get from a to b in dt seconds?
+function Copter.legal(m,a,b,dt)
+    local flat=math.sqrt((a.x-b.x)^2+(a.z-b.z)^2)
+    return flat<=m.top*1.12*dt+14 and abs(a.y-b.y)<=(m.climb*1.5+20)*dt+12
+end
+-- ===================================================================== server
+function Copter.server(c)
+    local R,X=c.R,c.R.origin
+    local players=game:GetService("Players")
+    local net=Instance.new("RemoteEvent") net.Name="CopterNet" net.Parent=c.store
+    local wire=Instance.new("UnreliableRemoteEvent") wire.Name="CopterFly" wire.Parent=c.store
+    local S={fly={},net=net}
+    local function shelf(p)
+        local pr=c.profile[p]
+        if not pr then return nil end
+        pr.life=type(pr.life)=="table" and pr.life or {}
+        local h=pr.life.heli
+        if type(h)~="table" then h={own={}} pr.life.heli=h end
+        if type(h.own)~="table" then h.own={} end
+        return h,pr
+    end
+    local function touch(p) local pr=c.profile[p] if pr then pr.rev=(pr.rev or 0)+1 c.dirty[p]=true end end
+    local function tell(p,op,...) net:FireClient(p,op,...) end
+    local function show(p)
+        local h=shelf(p)
+        if not h then return end
+        local own={}
+        for id,color in pairs(h.own) do if byId[id] then own[#own+1]=id..":"..tostring(color) end end
+        table.sort(own)
+        p:SetAttribute("Copters",table.concat(own,","))
+        local at=h.at
+        if h.on and h.own[h.on] and type(at)=="table" and finite(at[1],9000) and finite(at[2],1300) and finite(at[3],9000) and finite(at[4],100) then
+            p:SetAttribute("Copter",Copter.pack(h.on,h.own[h.on],X+at[1],at[2],at[3],at[4]))
+        else p:SetAttribute("Copter",nil) end
+    end
+    S.show=show
+    local function freePad(p)
+        for _,pad in ipairs(Copter.pads) do
+            local taken=false
+            for _,q in ipairs(players:GetPlayers()) do if q~=p then
+                local o=Copter.read(q:GetAttribute("Copter"))
+                if o and (o.x-X-pad.X)^2+(o.z-pad.Z)^2<40^2 then taken=true break end
+            end end
+            if not taken then return pad end
+        end
+        return Copter.pads[#Copter.pads]
+    end
+    local function toPad(p,id)
+        local h=shelf(p)
+        if not h or not h.own[id] then return false end
+        local pad=freePad(p)
+        h.on=id h.at={pad.X,pad.Y,pad.Z,0} touch(p) show(p)
+        return true
+    end
+    local function atCenter(p)
+        local root=c.rootOf(p)
+        return p:GetAttribute("OnFoot")==true and root and (root.Position-V(X+6415,0,2960)).Magnitude<330
+    end
+    local function release(p,at) -- the character steps out beside the machine
+        S.fly[p]=nil p:SetAttribute("Flying",nil)
+        local root,hum=c.rootOf(p)
+        if root and at then
+            root.CFrame=at root.AssemblyLinearVelocity=Vector3.zero root.Anchored=false
+            if hum then hum.Sit=false end
+        end
+    end
+    function S.buy(p,id,color)
+        local m=byId[id]
+        if not m or not finite(color,99) or not Copter.colors[color] or not atCenter(p) or S.fly[p] then return end
+        local h,pr=shelf(p)
+        if not h then return end
+        if h.own[id] then
+            h.own[id]=color touch(p)
+            toPad(p,id) tell(p,"pad",id) return
+        end
+        if pr.readOnly then tell(p,"note","ПОКУПКИ СЕЙЧАС НЕ СОХРАНЯЮТСЯ. ПОПРОБУЙТЕ ПОЗЖЕ") return end
+        if c.Economy.get(p)<m.price or not c.Economy.spend(p,m.price,"copter") then tell(p,"note","НЕ ХВАТАЕТ ДЕНЕГ") return end
+        h.own[id]=color touch(p) toPad(p,id)
+        if c.saveWallet then task.spawn(c.saveWallet,p) end
+        tell(p,"bought",id)
+    end
+    function S.board(p)
+        local o=Copter.read(p:GetAttribute("Copter"))
+        local root,hum=c.rootOf(p)
+        if S.fly[p] or not o or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true then return end
+        if (root.Position-V(o.x,o.y+4,o.z)).Magnitude>26 then return end
+        if c.stars(p)>0 then tell(p,"note","С РОЗЫСКОМ НЕ ВЗЛЕТЕТЬ. СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+        pcall(function() hum:UnequipTools() end)
+        S.fly[p]={m=o.m,id=o.id,color=o.color,x=o.x,y=o.y,z=o.z,yaw=o.yaw,t=os.clock(),bad=0}
+        root.Anchored=true root.CFrame=C(o.x,o.y+4,o.z)
+        p:SetAttribute("Flying",o.id)
+        tell(p,"fly",o.id)
+    end
+    function S.move(p,x,y,z,yaw,pitch,roll)
+        local f=S.fly[p]
+        if not f or not (finite(x,20000) and finite(y,2000) and finite(z,9000) and finite(yaw,1e4) and finite(pitch,2) and finite(roll,2)) then return end
+        local t=os.clock() local dt=t-f.t
+        if dt<.04 then return end
+        local b={x=x,y=y,z=z}
+        if y<-8 or y>Copter.CEILING+25 or x<X-4900 or x>X+8000 or z<-3300 or z>6300 or not Copter.legal(f.m,f,b,min(dt,2)) then
+            f.bad+=1
+            if f.bad>=6 then f.bad=0 f.t=t tell(p,"back",f.x,f.y,f.z,f.yaw) end
+            return
+        end
+        f.bad=max(0,f.bad-1) f.x,f.y,f.z,f.yaw,f.t=x,y,z,yaw,t
+        local root,hum=c.rootOf(p)
+        if not root or not hum or hum.Health<=0 then S.cancel(p) return end
+        root.CFrame=C(x,y+4,z)*A(0,-yaw,0)
+        for _,q in ipairs(players:GetPlayers()) do if q~=p then
+            local r=c.rootOf(q)
+            if r and (r.Position.X-x)^2+(r.Position.Z-z)^2<2600^2 then wire:FireClient(q,p.UserId,x,y,z,yaw,pitch,roll) end
+        end end
+    end
+    function S.land(p,x,y,z,yaw)
+        local f=S.fly[p]
+        if not f or not (finite(x,20000) and finite(y,2000) and finite(z,9000) and finite(yaw,1e4)) then return end
+        if (V(x,y,z)-V(f.x,f.y,f.z)).Magnitude>30 then tell(p,"back",f.x,f.y,f.z,f.yaw) return end
+        local h=shelf(p)
+        if h then h.on=f.id h.at={x-X,y,z,yaw%(2*pi)} touch(p) end
+        show(p)
+        release(p,C(x,y+3.4,z)*A(0,-yaw,0)*C(-f.m.radius-3.5,0,-4))
+    end
+    function S.cancel(p) -- leaves, dies: the machine goes home
+        local f=S.fly[p]
+        if not f then return end
+        S.fly[p]=nil p:SetAttribute("Flying",nil)
+        toPad(p,f.id)
+    end
+    function S.crash(p)
+        local f=S.fly[p]
+        if not f then return end
+        for _,q in ipairs(players:GetPlayers()) do if q~=p then net:FireClient(q,"boom",V(f.x,f.y,f.z)) end end
+        S.cancel(p)
+        c.Economy.spend(p,min(Copter.REPAIR,c.Economy.get(p)),"copter_repair")
+        c.bust(p,"blown")
+    end
+    net.OnServerEvent:Connect(function(p,op,a,b,d,e)
+        if op=="buy" and type(a)=="string" then S.buy(p,a,b)
+        elseif op=="board" then S.board(p)
+        elseif op=="land" then S.land(p,a,b,d,e)
+        elseif op=="crash" then S.crash(p)
+        elseif op=="ready" then show(p) end
+    end)
+    wire.OnServerEvent:Connect(function(p,x,y,z,yaw,pitch,roll) S.move(p,x,y,z,yaw,pitch,roll) end)
+    local function join(p)
+        p.CharacterAdded:Connect(function() if S.fly[p] then S.cancel(p) end end)
+        task.spawn(function() for _=1,120 do if c.profile[p] or not p.Parent then break end task.wait(.5) end if p.Parent then show(p) end end)
+    end
+    players.PlayerAdded:Connect(join)
+    for _,p in ipairs(players:GetPlayers()) do join(p) end
+    players.PlayerRemoving:Connect(function(p)
+        local f=S.fly[p]
+        if f then local h=shelf(p) if h then h.on=f.id h.at={Copter.pads[2].X,Copter.pads[2].Y,Copter.pads[2].Z,0} touch(p) end S.fly[p]=nil end
+    end)
+    return S
+end
+-- ===================================================================== the picture of one machine
+local LOOK={Glass={0x0E1418,Enum.Material.Glass,.42,.22},Dark={0x1A1C1F,Enum.Material.SmoothPlastic,0,.04},Metal={0x9AA1A8,Enum.Material.Metal,0,.14},
+    Seat={0x7A4A2A,Enum.Material.Leather,0,0},Trim={0x23262A,Enum.Material.Fabric,0,0},Rotor={0x17181A,Enum.Material.Metal,0,.05},Tail={0x17181A,Enum.Material.Metal,0,.05}}
+function Copter.visual(m,color,parent)
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local src=shelf and shelf:FindFirstChild(m.asset)
+    local ref=src and src:FindFirstChild("REF",true)
+    if not ref then return nil end
+    local k=.2/ref.Size.Y
+    local u={m=m,model=Instance.new("Model"),parts={},rel={},frames={},spin=0,rate=0,paint={}}
+    u.model.Name="Copter_"..m.id
+    for _,o in ipairs(src:GetDescendants()) do
+        if o:IsA("MeshPart") and o~=ref then
+            local p=o:Clone()
+            local look=LOOK[p.Name]
+            p.Size=o.Size*k p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.DoubleSided=true
+            if look then
+                p.Color=rgb(look[1]) p.Material=look[2] p.Transparency=look[3] p.Reflectance=look[4]
+                if p.Name=="Glass" and m.id=="nocturne" then p.Transparency=.06 p.Reflectance=.3 end
+            else p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2 u.paint[#u.paint+1]=p end
+            p.CastShadow=p.Name=="Paint"
+            p.Parent=u.model
+            u.parts[#u.parts+1]=p u.rel[#u.rel+1]=C((o.Position-ref.Position)*k)*o.CFrame.Rotation
+            if p.Name=="Tail" then u.tail=u.rel[#u.rel].Position end
+        end
+    end
+    -- solid for people while it stands
+    local hull=Instance.new("Part") hull.Name="Hull" hull.Size=V(m.radius*1.05,m.tall*.62,m.radius*2.6) hull.Transparency=1 hull.Anchored=true hull.CanTouch=false hull.CanQuery=false hull.CastShadow=false hull.Parent=u.model
+    u.hull=hull u.parts[#u.parts+1]=hull u.rel[#u.rel+1]=C(0,m.tall*.36,-m.radius*.35)
+    local lamp=Instance.new("PointLight") lamp.Color=Color3.fromRGB(255,238,214) lamp.Range=26 lamp.Brightness=0 lamp.Shadows=false lamp.Parent=hull u.lamp=lamp
+    local s=Instance.new("Sound") s.SoundId="rbxassetid://77500187730385" s.Looped=true s.RollOffMinDistance=46 s.RollOffMaxDistance=900 s.Volume=0 s.Parent=hull u.sound=s
+    function u.tint(n) u.color=n local q=Copter.colors[n] or Copter.colors[1] for _,p in ipairs(u.paint) do p.Color=rgb(q[2]) end end
+    function u.pose(cf)
+        u.cf=cf
+        local main=A(0,u.spin,0)
+        for i,p in ipairs(u.parts) do
+            local r=u.rel[i]
+            if p.Name=="Rotor" then r=main*r
+            elseif p.Name=="Tail" then local t=u.tail r=C(t)*A(u.spin*2.3,0,0)*C(-t)*r end
+            u.frames[i]=cf*r
+        end
+        workspace:BulkMoveTo(u.parts,u.frames,Enum.BulkMoveMode.FireCFrameChanged)
+    end
+    function u.engine(rate,dt) -- 0 stands, 1 full speed
+        u.rate+=(rate-u.rate)*min(1,dt*.9)
+        if u.rate<.01 and rate==0 then u.rate=0 end
+        u.spin=(u.spin+u.rate*24*dt)%(2*pi*100)
+        local on=u.rate>.03
+        if on~=s.IsPlaying then if on then s:Play() else s:Stop() end end
+        s.Volume=.55*u.rate s.PlaybackSpeed=.55+.5*u.rate
+        return on
+    end
+    u.tint(color or m.color) u.pose(C(0,-600,0)) u.model.Parent=parent
+    return u
+end
+-- a figure in the pilot's seat, made from the player's own character
+local SIT={RightHip={1.45,0,.08},LeftHip={1.45,0,-.08},RightKnee={-1.25,0,0},LeftKnee={-1.25,0,0},RightShoulder={.95,0,.1},LeftShoulder={.8,0,-.1},RightElbow={.45,0,0},LeftElbow={.55,0,0}}
+local function pilot(char,parent)
+    if not char then return nil end
+    local ok,m=pcall(function() local was=char.Archivable char.Archivable=true local q=char:Clone() char.Archivable=was return q end)
+    if not ok or not m then return nil end
+    for _,d in ipairs(m:GetDescendants()) do
+        if d:IsA("Tool") or d:IsA("BaseScript") or d:IsA("IKControl") or d:IsA("Sound") then d:Destroy()
+        elseif d:IsA("BasePart") then d.CanCollide=false d.CanTouch=false d.CanQuery=false d.Massless=true d.LocalTransparencyModifier=0 end
+    end
+    for _,d in ipairs(m:GetDescendants()) do
+        local s=d:IsA("Motor6D") and SIT[d.Name]
+        if s then pcall(function() d.C0=d.C0*A(s[1],s[2],s[3]) end) end
+    end
+    local root,h=m:FindFirstChild("HumanoidRootPart"),m:FindFirstChildOfClass("Humanoid")
+    if not root then m:Destroy() return nil end
+    if h then h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.PlatformStand=true end
+    root.Anchored=true m.Name="Pilot" m.Parent=parent
+    return m
+end
+-- ===================================================================== what is under and around a machine
+function Copter.world(R,skip)
+    local X=R.origin
+    local W={}
+    local rp=RaycastParams.new() rp.RespectCanCollide=true
+    function W.filter() rp.FilterDescendantsInstances=skip() end
+    -- height of the ground or roof below (x,z), looking down from y
+    function W.floor(x,y,z)
+        local best,water=-6,true
+        local hit=workspace:Raycast(V(x,y+5,z),V(0,-min(y+40,900),0),rp)
+        if hit then best=hit.Position.Y water=hit.Material==Enum.Material.Water or best<-3 end
+        if R.space then local h,kind=R.space.sample(x,z) if h>best and h<=y+5 then best=h water=kind=="water" end end
+        for _,b in ipairs(R.walls) do
+            if abs(x-X-b[1])<b[3]/2 and abs(z-b[2])<b[4]/2 and b[6]<=y+6 and b[6]>best then best=b[6] water=false end
+        end
+        if best<-3 then best=-6 water=true end
+        return best,water
+    end
+    -- first obstacle on the way: normal, or nil
+    function W.block(from,to,r,tall)
+        local d=to-from
+        if d.Magnitude<.001 then return nil end
+        for _,b in ipairs(R.walls) do
+            if to.Y<b[6]-1.5 and to.Y+tall>b[5] then
+                local dx,dz=to.X-X-b[1],to.Z-b[2]
+                local ox,oz=abs(dx)-b[3]/2-r,abs(dz)-b[4]/2-r
+                if ox<0 and oz<0 then
+                    if ox>oz then return V(dx<0 and -1 or 1,0,0),V(X+b[1]+(dx<0 and -1 or 1)*(b[3]/2+r+.05),to.Y,to.Z)
+                    else return V(0,0,dz<0 and -1 or 1),V(to.X,to.Y,b[2]+(dz<0 and -1 or 1)*(b[4]/2+r+.05)) end
+                end
+            end
+        end
+        local flat=V(d.X,0,d.Z)
+        if flat.Magnitude>.02 then
+            local mid=V(from.X,from.Y+tall*.45,from.Z)
+            local hit=workspace:Spherecast(mid,min(r*.62,5),flat+flat.Unit*r*.45,rp)
+            if hit and abs(hit.Normal.Y)<.7 then local n=V(hit.Normal.X,0,hit.Normal.Z) if n.Magnitude>.05 then return n.Unit,from end end
+        end
+        return nil
+    end
+    return W
+end
+-- The motion itself, free of pictures: s holds x,y,z,yaw,vx,vy,vz; stick x,y -1..1, lift -1..1. Returns "crash" or nil.
+function Copter.step(m,s,x,y,lift,dt,W)
+    s.turn=(s.turn or 0)+(x*m.turn-(s.turn or 0))*min(1,dt*3.2)
+    if s.ground and s.power<.9 then lift=0 end
+    if not s.ground then s.yaw+=s.turn*dt end
+    local fx,fz=sin(s.yaw),-cos(s.yaw)
+    local want=s.ground and 0 or y*(y<0 and m.top*.35 or m.top)
+    local k=min(1,dt*(abs(y)>.05 and .55 or .8)*m.grip)
+    s.vx+=(fx*want-s.vx)*k s.vz+=(fz*want-s.vz)*k
+    -- off the grid of the city it turns back softly by itself
+    s.vy+=(lift*m.climb-s.vy)*min(1,dt*2.4)
+    local from=V(s.x,s.y,s.z)
+    local floorY,water=W.floor(s.x,s.y,s.z)
+    local above=s.y-floorY
+    if s.vy<0 then s.vy=max(s.vy,-max(5,above*1.25)) end -- the last metres are always soft
+    if s.y>Copter.CEILING-60 and s.vy>0 then s.vy*=clamp((Copter.CEILING-s.y)/60,0,1) end
+    local to=V(s.x+s.vx*dt,s.y+s.vy*dt,s.z+s.vz*dt)
+    local n,safe=W.block(from,to,m.radius,m.tall)
+    if n then
+        local speed=-(s.vx*n.X+s.vz*n.Z)
+        if speed>62 then return "crash" end
+        if speed>0 then s.vx+=n.X*speed*1.35 s.vz+=n.Z*speed*1.35 s.bump=speed end
+        to=V(safe.X,to.Y,safe.Z)
+    end
+    floorY,water=W.floor(to.X,max(to.Y,s.y),to.Z)
+    local rest=water and floorY+5 or floorY+.05
+    if to.Y<=rest then
+        local flat=math.sqrt(s.vx^2+s.vz^2)
+        if not s.ground and (flat>95 or s.vy<-46) and not water then return "crash" end
+        to=V(to.X,rest,to.Z) s.vy=max(0,s.vy)
+        s.ground=not water and lift<=0
+        if s.ground then s.vx*=max(0,1-dt*5) s.vz*=max(0,1-dt*5) end
+    elseif to.Y>rest+.4 then s.ground=false end
+    s.x,s.y,s.z=to.X,to.Y,to.Z s.above=s.y-floorY s.water=water
+    if lift>0 and s.ground then s.ground=false end
+    local ahead=(s.vx*fx+s.vz*fz)/m.top
+    s.pitch=(s.pitch or 0)+(-ahead*.2-y*.1*(s.ground and 0 or 1)-(s.pitch or 0))*min(1,dt*2.6)
+    s.roll=(s.roll or 0)+((s.ground and 0 or -s.turn*(.07+.3*abs(ahead)))-(s.roll or 0))*min(1,dt*2.6)
+    return nil
+end
+-- ===================================================================== device
+function Copter.client(c)
+    local G,R,player,input=c.G,c.R,c.player,c.input
+    local X=R.origin
+    local players=game:GetService("Players")
+    local net,wire
+    local K={flying=nil,shown={},stands={}}
+    local folder=Instance.new("Folder") folder.Name="NYDCopters" folder.Parent=workspace
+    local W=Copter.world(R,function() local t={folder,player.Character} for _,p in ipairs(players:GetPlayers()) do if p.Character then t[#t+1]=p.Character end end return t end)
+    K.world=W
+    -- ---------- screen
+    local gui=Instance.new("ScreenGui") gui.Name="NYDCopter" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=60 gui.Enabled=false
+    local ink,mint,amber,white=rgb(0x10161D),rgb(0x7CF0A8),rgb(0xFFBD59),Color3.new(1,1,1)
+    local function box(p,ax,ay,x,y,w,h,color,alpha,round)
+        local f=Instance.new("Frame") f.AnchorPoint=Vector2.new(ax,ay) f.Position=UDim2.new(ax,x,ay,y) f.Size=UDim2.fromOffset(w,h) f.BackgroundColor3=color f.BackgroundTransparency=alpha f.BorderSizePixel=0
+        local u=Instance.new("UICorner") u.CornerRadius=round and UDim.new(.5,0) or UDim.new(0,14) u.Parent=f f.Parent=p return f
+    end
+    local function word(p,text,size,color,font)
+        local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Size=UDim2.fromScale(1,1) t.Text=text t.TextSize=size t.TextColor3=color or white t.Font=font or Enum.Font.GothamBold t.Parent=p return t
+    end
+    local function button(p,ax,ay,x,y,w,h,text,size,color,alpha)
+        local b=Instance.new("TextButton") b.AnchorPoint=Vector2.new(ax,ay) b.Position=UDim2.new(ax,x,ay,y) b.Size=UDim2.fromOffset(w,h) b.BackgroundColor3=color or ink b.BackgroundTransparency=alpha or .2 b.BorderSizePixel=0 b.AutoButtonColor=true
+        b.Text=text b.TextSize=size b.TextColor3=white b.Font=Enum.Font.GothamBold
+        local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,16) u.Parent=b b.Parent=p return b
+    end
+    local dash=box(gui,.5,1,0,-18,300,58,ink,.25) local dashText=word(dash,"",19)
+    local toast=box(gui,.5,0,0,64,430,40,ink,.2) local toastText=word(toast,"",15) toast.Visible=false
+    local limitText=Instance.new("UISizeConstraint") limitText.MaxSize=Vector2.new(600,60) limitText.Parent=toast
+    local pad=box(gui,0,1,34,-30,168,168,ink,.45,true) local nub=box(pad,.5,.5,0,0,66,66,white,.35,true)
+    local up=button(gui,1,1,-34,-128,104,88,"▲",30) local dn=button(gui,1,1,-34,-30,104,88,"▼",30)
+    local out=button(gui,1,1,-152,-30,116,64,"ВЫЙТИ",16,rgb(0x24303C),.1)
+    local keys=box(gui,0,1,24,-22,430,40,ink,.35) local keysText=word(keys,"W S вперёд и назад   •   A D поворот   •   ПРОБЕЛ вверх   •   CTRL вниз   •   F выйти",12,rgb(0xDCE4EA),Enum.Font.GothamMedium)
+    gui.Parent=player:WaitForChild("PlayerGui")
+    local toastTill=0
+    function K.say(text,seconds) toastText.Text=text toast.Visible=true toastTill=os.clock()+(seconds or 3.2) if not K.flying and c.ui then c.ui:message(text,seconds or 3.2,c.now()) end end
+    local stick,touch,held,lifts=Vector2.zero,nil,{},{}
+    local yawView,pitchView,viewAt=0,.24,-9
+    local lookTouch
+    local function setStick(pos)
+        local mid=pad.AbsolutePosition+pad.AbsoluteSize/2
+        local d=(Vector2.new(pos.X,pos.Y)-mid)/(pad.AbsoluteSize.X*.42)
+        if d.Magnitude>1 then d=d.Unit end
+        stick=Vector2.new(abs(d.X)<.12 and 0 or d.X,abs(d.Y)<.12 and 0 or -d.Y) nub.Position=UDim2.new(.5,d.X*50,.5,d.Y*50)
+    end
+    pad.Active=true
+    pad.InputBegan:Connect(function(io) if (io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1) and not touch then touch=io setStick(io.Position) end end)
+    for b,q in pairs({[up]=1,[dn]=-1}) do
+        b.InputBegan:Connect(function(io) if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then lifts[io]=q end end)
+    end
+    input.InputChanged:Connect(function(io)
+        if not K.flying then return end
+        if touch and (io==touch or touch.UserInputType==Enum.UserInputType.MouseButton1 and io.UserInputType==Enum.UserInputType.MouseMovement) then setStick(io.Position)
+        elseif lookTouch and (io==lookTouch.io or lookTouch.mouse and io.UserInputType==Enum.UserInputType.MouseMovement) then
+            local d=Vector2.new(io.Position.X,io.Position.Y)-lookTouch.at lookTouch.at+=d
+            yawView-=d.X*.006 pitchView=clamp(pitchView+d.Y*.004,-.35,1.1) viewAt=os.clock()
+        end
+    end)
+    input.InputBegan:Connect(function(io,used)
+        if not K.flying then return end
+        if io.KeyCode==Enum.KeyCode.F and not used then K.leave() end
+        if io.UserInputType==Enum.UserInputType.Keyboard then held[io.KeyCode]=true end
+        if not used and not lookTouch and (io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton2) then lookTouch={io=io,at=Vector2.new(io.Position.X,io.Position.Y),mouse=io.UserInputType==Enum.UserInputType.MouseButton2} end
+    end)
+    input.InputEnded:Connect(function(io)
+        held[io.KeyCode]=nil lifts[io]=nil
+        if io==touch then touch=nil stick=Vector2.zero nub.Position=UDim2.fromScale(.5,.5) end
+        if lookTouch and io==lookTouch.io then lookTouch=nil end
+    end)
+    local axes={x=0,y=0,l=0,r=0}
+    input.InputChanged:Connect(function(io)
+        local d=function(n) return abs(n)<.14 and 0 or n end
+        if io.KeyCode==Enum.KeyCode.Thumbstick1 then axes.x,axes.y=d(io.Position.X),d(io.Position.Y)
+        elseif io.KeyCode==Enum.KeyCode.ButtonL2 then axes.l=io.Position.Z elseif io.KeyCode==Enum.KeyCode.ButtonR2 then axes.r=io.Position.Z end
+    end)
+    local function controls()
+        local k=Enum.KeyCode
+        local x=stick.X+axes.x+((held[k.D] or held[k.Right]) and 1 or 0)-((held[k.A] or held[k.Left]) and 1 or 0)
+        local y=stick.Y+axes.y+((held[k.W] or held[k.Up]) and 1 or 0)-((held[k.S] or held[k.Down]) and 1 or 0)
+        local l=axes.r-axes.l+((held[k.Space] or held[k.E]) and 1 or 0)-((held[k.LeftControl] or held[k.Q]) and 1 or 0)
+        for _,q in pairs(lifts) do l+=q end
+        return clamp(x,-1,1),clamp(y,-1,1),clamp(l,-1,1)
+    end
+    K.controls=controls
+    function K.press(x,y,l) stick=Vector2.new(x,y) lifts.test=l~=0 and l or nil end -- for the test player
+    -- ---------- everybody's machines
+    local function hide(char,on)
+        if not char then return end
+        for _,d in ipairs(char:GetDescendants()) do if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier=on and 1 or 0 end end
+    end
+    local function drop(o) if o.u then o.u.model:Destroy() end if o.man then o.man:Destroy() end end
+    local function sync(p)
+        local q=Copter.read(p:GetAttribute("Copter"))
+        local o=K.shown[p]
+        if not q then if o then drop(o) K.shown[p]=nil end return end
+        if o and (o.id~=q.id or not o.u) then drop(o) o=nil end
+        if not o then o={id=q.id,m=q.m} K.shown[p]=o end
+        if not o.u then o.u=Copter.visual(q.m,q.color,folder) if not o.u then return end end
+        if o.u.color~=q.color then o.u.tint(q.color) end
+        if not p:GetAttribute("Flying") then
+            o.goal=nil o.at=C(q.x,q.y,q.z)*A(0,-q.yaw,0)
+            if not o.u.cf or (o.u.cf.Position-o.at.Position).Magnitude>.05 or o.u.rate>0 then o.u.pose(o.at) end
+        end
+        if p==player and not o.prompt then
+            local pr=Instance.new("ProximityPrompt") pr.Name="Fly" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Сесть за штурвал" pr.ObjectText=q.m.title pr.HoldDuration=.3 pr.MaxActivationDistance=17 pr.RequiresLineOfSight=false pr.Parent=o.u.hull
+            pr.Triggered:Connect(function() K.board() end) o.prompt=pr
+        end
+        o.u.hull.CanCollide=not p:GetAttribute("Flying")
+    end
+    K.sync=sync
+    local function flight(p) -- somebody took off or landed
+        local id=p:GetAttribute("Flying")
+        local o=K.shown[p]
+        hide(p.Character,id~=nil)
+        if not o then return end
+        if id then
+            if not o.man and o.u then o.man=pilot(p.Character,o.u.model) end
+            if o.u then o.u.hull.CanCollide=false end
+        else
+            if o.man then o.man:Destroy() o.man=nil end
+            sync(p)
+        end
+        if o.prompt then o.prompt.Enabled=id==nil end
+    end
+    local watched={}
+    local function watch(p)
+        if watched[p] then return end
+        watched[p]=true
+        p:GetAttributeChangedSignal("Copter"):Connect(function() sync(p) end)
+        p:GetAttributeChangedSignal("Flying"):Connect(function() flight(p) end)
+        p.CharacterAdded:Connect(function(ch) task.wait(.3) if p:GetAttribute("Flying") then hide(ch,true) end end)
+        sync(p) flight(p)
+    end
+    players.PlayerAdded:Connect(watch)
+    players.PlayerRemoving:Connect(function(p) watched[p]=nil if K.shown[p] then drop(K.shown[p]) K.shown[p]=nil end end)
+    task.defer(function() watch(player) for _,p in ipairs(players:GetPlayers()) do watch(p) end end)
+    local function seat(o) if o.man then o.man:PivotTo(o.u.cf*C(o.m.eye+V(0,-1.55,.55))) end end
+    player.CharacterAdded:Connect(function() task.defer(W.filter) end)
+    -- ---------- own flight
+    function K.board() if net and not K.flying and player:GetAttribute("OnFoot") then net:FireServer("board") end end
+    function K.start(id)
+        local q=Copter.read(player:GetAttribute("Copter"))
+        local o=K.shown[player]
+        if not q or not o or not o.u then if net then net:FireServer("land",q and q.x or 0,q and q.y or 0,q and q.z or 0,q and q.yaw or 0) end return end
+        K.flying={o=o,m=o.m,s={x=q.x,y=q.y,z=q.z,yaw=q.yaw,vx=0,vy=0,vz=0,ground=true,power=0},send=0,t=0}
+        yawView,pitchView=0,.24 stick=Vector2.zero table.clear(lifts) table.clear(held)
+        W.filter()
+        c.freeze(true) gui.Enabled=true
+        local isTouch=input.TouchEnabled
+        pad.Visible=isTouch up.Visible=isTouch dn.Visible=isTouch keys.Visible=not isTouch
+        local low=workspace.CurrentCamera.ViewportSize.Y<520 -- a phone: the stick stays below the purse
+        pad.Size=UDim2.fromOffset(low and 138 or 168,low and 138 or 168) pad.Position=UDim2.new(0,low and 26 or 34,1,low and -12 or -30)
+        for i,b in ipairs({dn,up}) do b.Size=UDim2.fromOffset(low and 92 or 104,low and 74 or 88) b.Position=UDim2.new(1,low and -24 or -34,1,low and -14-(i-1)*82 or -30-(i-1)*98) end
+        K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end -- no gun, crouch and photo buttons at the stick
+        K.say("ДВИГАТЕЛЬ ЗАПУЩЕН. ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ",4)
+    end
+    function K.finish()
+        if not K.flying then return end
+        K.flying=nil gui.Enabled=false touch=nil lookTouch=nil
+        for _,g in ipairs(K.put or {}) do g.Enabled=true end K.put=nil
+        workspace.CurrentCamera.FieldOfView=70
+        c.freeze(false)
+        if c.street then c.street.menu=false end
+    end
+    function K.leave()
+        local f=K.flying
+        if not f or f.sent then return end
+        local s=f.s
+        if not s.ground then K.say(s.water and "НА ВОДУ САДИТЬСЯ НЕЛЬЗЯ" or "СНАЧАЛА ПРИЗЕМЛИТЕСЬ") return end
+        if math.sqrt(s.vx^2+s.vz^2)>5 then K.say("ПОДОЖДИТЕ, ПОКА ВЕРТОЛЁТ ОСТАНОВИТСЯ") return end
+        f.sent=os.clock()
+        wire:FireServer(s.x,s.y,s.z,s.yaw,0,0) net:FireServer("land",s.x,s.y,s.z,s.yaw)
+    end
+    out.Activated:Connect(function() K.leave() end)
+    function K.crash()
+        local f=K.flying
+        if not f or f.sent then return end
+        f.sent=os.clock()
+        if G.boom then G.boom.fire(V(f.s.x,f.s.y+3,f.s.z),14,{car=true}) end
+        net:FireServer("crash")
+    end
+    local lastDash
+    function K.frame(dt) -- instead of the walk while he flies
+        local f=K.flying
+        if not f then return end
+        local s,o=f.s,f.o
+        f.t+=dt
+        if not player:GetAttribute("OnFoot") or f.sent and os.clock()-f.sent>4 then K.finish() return end
+        if f.t%2<dt then W.filter() end
+        local x,y,l=controls()
+        if f.sent then x,y,l=0,0,0 end
+        s.power=o.u.rate
+        if not f.sent then
+            local left=dt
+            while left>0 do
+                local h=min(left,1/40) left-=h
+                if Copter.step(f.m,s,x,y,l,h,W)=="crash" then K.crash() break end
+            end
+        end
+        if s.x<X-4300 or s.x>X+7500 or s.z<-2700 or s.z>5700 then -- the edge of the map turns him round
+            local home=math.atan2(X+1200-s.x,-(1700-s.z)) local d=(home-s.yaw+pi)%(2*pi)-pi s.yaw+=clamp(d,-dt*.9,dt*.9)
+            if f.t>(f.edge or 0) then f.edge=f.t+6 K.say("ДАЛЬШЕ ТОЛЬКО ОКЕАН. ПОВОРАЧИВАЕМ К ГОРОДУ") end
+        end
+        o.u.engine(1,dt)
+        local bob=s.ground and 0 or sin(f.t*1.7)*.12
+        o.u.pose(C(s.x,s.y+bob,s.z)*A(0,-s.yaw,0)*A(s.pitch or 0,0,s.roll or 0)) seat(o)
+        if s.bump then if s.bump>14 and f.t>(f.hit or 0) then f.hit=f.t+1.5 K.say("ОСТОРОЖНО, ЗДАНИЕ") end s.bump=nil end
+        -- camera: behind and above, a finger or the right mouse button looks round, then it swings back
+        if os.clock()-viewAt>2.4 and not lookTouch then yawView*=max(0,1-dt*2) pitchView+=(.24-pitchView)*min(1,dt*2) end
+        local cam=workspace.CurrentCamera
+        cam.CameraType=Enum.CameraType.Scriptable
+        local far=f.m.length*.92+12
+        f.camYaw=(f.camYaw or s.yaw)+(((s.yaw-(f.camYaw or s.yaw)+pi)%(2*pi))-pi)*min(1,dt*3.4)
+        local eye=V(s.x,s.y+f.m.tall*.55,s.z)
+        local dir=A(0,-f.camYaw+yawView,0)*A(-pitchView,0,0)
+        local at=eye+dir:VectorToWorldSpace(V(0,0,far))
+        local floorY=W.floor(at.X,at.Y+30,at.Z) if at.Y<floorY+3 then at=V(at.X,floorY+3,at.Z) end
+        cam.CFrame=CFrame.lookAt(at,eye+V(sin(s.yaw),0,-cos(s.yaw))*8) cam.Focus=C(eye)
+        cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)
+        if toast.Visible and os.clock()>toastTill then toast.Visible=false end
+        local text=string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     НА ЗЕМЛЕ" or s.water and "     ВОДА" or "")
+        if text~=lastDash then lastDash=text dashText.Text=text dashText.TextColor3=s.ground and mint or s.water and amber or white end
+        out.Visible=s.ground==true
+        f.send-=dt
+        if f.send<=0 and not f.sent then f.send=.1 wire:FireServer(s.x,s.y,s.z,s.yaw,s.pitch or 0,s.roll or 0) end
+    end
+    function K.tick(dt) -- every frame, on foot, in a car or in the air
+        if not K.shown[player] and player:GetAttribute("Copter") then sync(player) end
+        for p,o in pairs(K.shown) do
+            if not o.u then sync(p)
+            elseif not (p==player and K.flying) then
+                local up_=p:GetAttribute("Flying")~=nil
+                if up_ and o.goal then
+                    o.u.engine(1,dt)
+                    local goal=o.goal+(o.speed or Vector3.zero)*clamp(os.clock()-o.stamp,0,.3)
+                    o.at=o.at and (o.at.Position-goal.Position).Magnitude<160 and o.at:Lerp(goal,1-math.exp(-dt*7)) or goal
+                    o.u.pose(o.at) seat(o)
+                elseif o.u.rate>0 then o.u.engine(up_ and 1 or 0,dt) o.u.pose(o.at) end
+            end
+        end
+        K.shop(dt)
+    end
+    -- ---------- the showroom: three turning machines, a board and a panel for each
+    local shopGui=Instance.new("ScreenGui") shopGui.Name="NYDHeliShop" shopGui.ResetOnSpawn=false shopGui.IgnoreGuiInset=true shopGui.DisplayOrder=61 shopGui.Enabled=false shopGui.Parent=player.PlayerGui
+    local card=box(shopGui,1,.5,-22,0,330,336,ink,.08)
+    local scale=Instance.new("UIScale") scale.Parent=card
+    local function line(y,h,size,color,font) local t=word(card,"",size,color,font) t.Position=UDim2.fromOffset(20,y) t.Size=UDim2.fromOffset(290,h) t.TextXAlignment=Enum.TextXAlignment.Left t.TextWrapped=true return t end
+    local title,price,info,spec=line(16,30,24),line(48,24,19,amber),line(76,38,13,rgb(0xB9C4CE),Enum.Font.GothamMedium),line(116,22,13,white,Enum.Font.GothamMedium)
+    local tone=line(146,18,12,rgb(0xB9C4CE)) local swatches={}
+    for i,q in ipairs(Copter.colors) do
+        local b=button(card,0,0,20+((i-1)%8)*37,168,31,31,"",1,rgb(q[2]),0) local s=Instance.new("UIStroke") s.Thickness=2.5 s.Color=white s.Transparency=.8 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=b
+        swatches[i]=s b.Activated:Connect(function() K.pick(i) end)
+    end
+    local buy=button(card,0,0,20,216,290,52,"",17,rgb(0x2E8B57),0) local close=button(card,0,0,20,276,290,42,"ЗАКРЫТЬ",14,rgb(0x24303C),0)
+    local function dots(n) local s=tostring(n):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","") return "$"..s end
+    local function owned(id) for q in string.gmatch(player:GetAttribute("Copters") or "","[^,]+") do local a,b=string.match(q,"^(%a+):(%d+)$") if a==id then return tonumber(b) end end return nil end
+    K.owned=owned
+    local function redraw()
+        local m=K.view if not m then return end
+        local mine=owned(m.id)
+        title.Text=m.title price.Text=mine and "ВАШ ВЕРТОЛЁТ" or dots(m.price) info.Text=m.text
+        spec.Text=string.format("%d %s   •   %d км/ч",m.seats,m.seats<5 and "места" or "мест",m.top) tone.Text="ЦВЕТ:  "..Copter.colors[K.tone][1]
+        for i,s in ipairs(swatches) do s.Transparency=i==K.tone and 0 or .8 end
+        local cash=player:GetAttribute("Cash") or 0
+        local can=mine or cash>=m.price
+        buy.Text=mine and "ВЫВЕСТИ НА ПЛОЩАДКУ" or can and (K.sure and "ТОЧНО КУПИТЬ?" or "КУПИТЬ") or "НЕ ХВАТАЕТ "..dots(m.price-cash)
+        buy.BackgroundColor3=can and rgb(K.sure and 0xC96A1E or 0x2E8B57) or rgb(0x4A5058)
+        local vp=workspace.CurrentCamera.ViewportSize scale.Scale=clamp(vp.Y/430,.72,1.15)
+    end
+    function K.open(i)
+        local m=Copter.models[i]
+        if not m or K.flying then return end
+        K.view=m K.sure=false K.tone=owned(m.id) or m.color shopGui.Enabled=true redraw()
+    end
+    function K.close() K.view=nil shopGui.Enabled=false end
+    function K.pick(i) K.tone=i K.sure=false local s=K.view and K.stands[K.view.index] if s then s.tint(i) end redraw() end
+    function K.buy()
+        local m=K.view if not m or not net then return end
+        if not owned(m.id) then
+            if (player:GetAttribute("Cash") or 0)<m.price then return end
+            if not K.sure then K.sure=true redraw() return end
+        end
+        K.sure=false net:FireServer("buy",m.id,K.tone)
+    end
+    buy.Activated:Connect(function() K.buy() end) close.Activated:Connect(function() K.close() end)
+    local near=false
+    function K.shop(dt)
+        local char=player.Character local hrp=char and char:FindFirstChild("HumanoidRootPart")
+        local at=hrp and hrp.Position
+        local here=at and (at.X-X-6415)^2+(at.Z-2905)^2<520^2 and at.Y<300 or false
+        if here~=near then
+            near=here
+            if not here then for i,u in pairs(K.stands) do u.model:Destroy() end table.clear(K.stands) K.close() end
+        end
+        if not here then return end
+        for i,m in ipairs(Copter.models) do
+            local u=K.stands[i]
+            if not u then
+                u=Copter.visual(m,m.color,folder)
+                if u then
+                    K.stands[i]=u u.hull.CanCollide=true
+                    local pr=Instance.new("ProximityPrompt") pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Осмотреть и купить" pr.ObjectText=m.title.."  •  "..dots(m.price) pr.HoldDuration=.2 pr.MaxActivationDistance=20 pr.RequiresLineOfSight=false pr.Parent=u.hull
+                    pr.Triggered:Connect(function() K.open(i) end)
+                end
+            end
+            if u then local p=Copter.stands[i] u.pose(C(X+p.X,p.Y,p.Z)*A(0,os.clock()*.16+i,0)) end
+        end
+        if K.view then
+            local p=Copter.stands[K.view.index]
+            if not player:GetAttribute("OnFoot") or (at.X-X-p.X)^2+(at.Z-p.Z)^2>62^2 then K.close() end
+        end
+    end
+    player:GetAttributeChangedSignal("Copters"):Connect(redraw) player:GetAttributeChangedSignal("Cash"):Connect(redraw)
+    -- ---------- network
+    task.spawn(function()
+        local root=c.root
+        net,wire=root:WaitForChild("CopterNet",60),root:WaitForChild("CopterFly",60)
+        if not net or not wire then return end
+        K.net,K.wire=net,wire
+        net.OnClientEvent:Connect(function(op,a,b,d,e)
+            if op=="fly" then K.start(a)
+            elseif op=="note" then K.say(a,3.6)
+            elseif op=="bought" then K.close() K.say("ПОЗДРАВЛЯЕМ! "..byId[a].title.." ЖДЁТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",5) if c.mix then pcall(function() c.mix:chime() end) end
+            elseif op=="pad" then K.close() K.say(byId[a].title.." СТОИТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",4)
+            elseif op=="back" and K.flying then local s=K.flying.s s.x,s.y,s.z,s.yaw,s.vx,s.vy,s.vz=a,b,d,e,0,0,0
+            elseif op=="boom" and G.boom then G.boom.fire(a,14,{car=true}) end
+        end)
+        wire.OnClientEvent:Connect(function(uid,x,y,z,yaw,pitch,roll)
+            local p=players:GetPlayerByUserId(uid) local o=p and K.shown[p]
+            if not o then return end
+            local t=os.clock() local goal=C(x,y,z)*A(0,-yaw,0)*A(pitch,0,roll)
+            if o.goal and o.stamp and t-o.stamp>.02 then o.speed=(goal.Position-o.goal.Position)/max(.05,t-o.stamp) if o.speed.Magnitude>420 then o.speed=Vector3.zero end end
+            o.goal,o.stamp=goal,t
+        end)
+        player:GetAttributeChangedSignal("Flying"):Connect(function() if not player:GetAttribute("Flying") and K.flying then K.finish() end end)
+        net:FireServer("ready")
+    end)
+    return K
+end
+return Copter

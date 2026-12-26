@@ -503,6 +503,7 @@ function G.sourceFinish(p,e)
     elseif cat=="K" and role~="aerotrim" then p.Material=M.Plastic p.Reflectance=.03
     elseif cat=="P" then p.Reflectance=math.max(p.Reflectance,.24) end
 end
+local PANE={G=true,J=true,V=true}
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do
@@ -575,6 +576,10 @@ end
         if e.kind~="wheel" and e.kind~="helm" and not e.caliperCorner then p.DoubleSided=true end
     end
     if e.sourceKit then G.sourceFinish(p,e) end
+    -- R70: the import drops "double sided" from every sheet of every car. Seen from behind (a far door through the window, a rim,
+    -- a sill, a torn bonnet) such a sheet was not drawn at all and one looked straight through the car. Only panes stay as they are.
+    if p:IsA("MeshPart") and not PANE[e.cat] and not e.sourceInsert and not e.sourceLens and not e.sourceGauge
+        and not (e.sourceLamp and e.sourceLamp.kind=="lens") then p.DoubleSided=true end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -1572,6 +1577,10 @@ end
                 e.sourceKit=certified
 e.sourceOpaque=certified and(restoration and(e.sourceOpticMap or e.sourceCabinMap)or not restoration and not(e.sourceInsert or cat=="G"or e.sourceLens
 or e.sourceLamp and e.sourceLamp.kind=="lens"or(cat=="J"or cat=="V")and not e.sourceLamp))
+                if cat=="P" then kit.painted=true
+                elseif cat=="N" then -- R70: the dark lining lies exactly in the paint sheet: a hair inwards, or the two would flicker
+                    e.cf=CFrame.new(Vector3.new(0,1,0)+(e.cf.Position-Vector3.new(0,1,0))*.99)*e.cf.Rotation e.size*=.99
+                end
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
                     if kind=="panel" then e.panel=extra elseif kind=="door" then e.side=extra end

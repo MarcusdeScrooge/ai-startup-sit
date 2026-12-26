@@ -111,6 +111,7 @@ function Water.world(R,players,rootOf,tell)
         end end
     end
     river(-4664,-2932,-1572,4524)
+    river(4664,7652,1000,1500) river(4664,7652,3700,4200) river(6900,7652,1500,3700) -- around LIBERTY FIELD
     local b=R.beach
     if b then -- the land of the beach house stays dry: its ground is a solid slab down to -6.1, only its edges stand in the water
         local z0,z1,x1=up4(b[2]+4),math.floor((b[4]-4)/4)*4,up4(b[1]+272)
