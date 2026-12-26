@@ -4353,8 +4353,9 @@ local cash0=player:GetAttribute("Cash")
 local onFoot=player:GetAttribute("OnFoot")
 if not street.on then player:SetAttribute("OnFoot",true)frames(6)task.wait(.3)player.Character:PivotTo(CFrame.new(X-427,3.4,1121))end
 local ch=player.Character local hrp=ch.HumanoidRootPart local was=hrp.CFrame
+if street.menu then report("ARRIVAL a menu was open: map",G.life and G.life.isOpen and G.life.isOpen(),"phone",G.career and G.career.isOpen and G.career.isOpen(),"rise",G.rise and G.rise.playing)if G.life then G.life.close()end street.menu=false end
 local t0=os.clock()while not K.can()and os.clock()-t0<30 do frames(4)task.wait(.1)end
-report("ARRIVAL may start",K.can(),"foot",street.on,"menu",street.menu,"flat",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"opening",G.opening~=nil)
+report("ARRIVAL may start",K.can(),"foot",street.on,"menu",street.menu,"flat",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"opening",G.opening~=nil,"wanted",player:GetAttribute("Wanted"),"race",G.life and G.life.race~=nil,"job",G.life and G.life.job~=nil,"ready",G.trafficReady())
 assert(K.play(false),"does not start")
 local rs=RaycastParams.new()rs.FilterType=Enum.RaycastFilterType.Exclude
 local last,seen,waits,shotAt=nil,{},{},0
