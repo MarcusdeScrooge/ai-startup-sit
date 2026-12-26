@@ -1199,6 +1199,14 @@
     "assetId": "112163322135628",
     "type": "Image"
   },
+  "textures/r75_hole_glass.png": {
+    "assetId": "113749462923074",
+    "type": "Image"
+  },
+  "textures/r75_hole_metal.png": {
+    "assetId": "79151789635611",
+    "type": "Image"
+  },
   "textures/road_glow.png": {
     "assetId": "136118336452136",
     "type": "Image"
