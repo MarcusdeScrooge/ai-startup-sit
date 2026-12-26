@@ -1,12 +1,12 @@
 #!/bin/bash
 # Runs the game with the scripts of THIS checkout inside the real Roblox engine (Luau execution). The live game is not changed.
-# usage: PARTS="start,route start,arms,foot" bash tools/nyd/test.sh "label"
+# usage: NYD_NAME=igor PARTS="start,route start,arms,foot" bash tools/nyd/test.sh "label"
 #   space = parallel runs (3 at most), comma = one run; about 5 minutes is the limit of one run. Parts: guard("name" in tools/play/test.luau
 # needs: git push rights, gh signed in, node 22+, python3. Result: .tools/out.txt (raw log .tools/raw.txt)
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"; bash tools/nyd/setup.sh || exit 1
-NAME=${NYD_NAME:-astra}; REPO=${NYD_REPO:-MarcusdeScrooge/ai-startup-sit}; W="$R/.tools/probe"
+NAME=${NYD_NAME:?set NYD_NAME to your own short name (igor, kollega, astra): it names the probe branch, two people with one name overwrite each other}; REPO=${NYD_REPO:-MarcusdeScrooge/ai-startup-sit}; W="$R/.tools/probe"
 if [ ! -d "$W" ]; then
-  git fetch -q origin nyd/assets && git worktree add -q -f -B "nyd/probe-$NAME" "$W" origin/nyd/assets || exit 1
+  git worktree prune; git fetch -q origin +refs/heads/nyd/assets:refs/remotes/origin/nyd/assets && git worktree add -q -f -B "nyd/probe-$NAME" "$W" origin/nyd/assets || exit 1
   sed -i "s#branches: \['nyd/assets'\]#branches: ['nyd/probe-*']#" "$W/.github/workflows/probe.yml"
 fi
 rm -f "$W"/.github/probe/p_*.luau; mkdir -p "$W/.github/probe"
