@@ -618,9 +618,9 @@ if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
         local up=air and air[4] or 0
         local flat=self.ballistic
         if flat and flat.count>0 then
-            local lean=flat.bias*.38
+            local lean=flat.bias*.75
             local nose=(flat.wheel[1] and 1 or 0)+(flat.wheel[3] and 1 or 0)
-            frame=frame*C(0,-.045*flat.count,0)*A(.009*(flat.count-2*nose),0,lean)
+            frame=frame*C(0,-.055*flat.count,0)*A(.009*(flat.count-2*nose),0,lean)
         end
         local lost=self.lost
         if lost then frame=frame*C(0,-lost[1],0)*A(lost[2],0,lost[3]) end
@@ -660,7 +660,7 @@ if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
                 local z=r.z+(push and push.Z or (r.z<0 and 1 or -1)*bent*.774)
                 local punctured=flat and flat.wheel[i]
                 local shimmy=bent*.094*sin(spin)+(punctured and .046*sin(spin*1.04) or 0)
-                local upright=cf*C(push and s.track*r.side+push.X or (s.track-bent*.315)*r.side,s.rad+up-(punctured and .125 or 0)+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)
+                local upright=cf*C(push and s.track*r.side+push.X or (s.track-bent*.315)*r.side,s.rad+up-(punctured and .2 or 0)+(self.ride and self.ride[i] or 0),z)*A(0,toe,r.side*bent*.48+shimmy)
                 r.model:PivotTo(upright*A(-spin,0,0))
                 -- Same steering, camber and suspension as its wheel, without the rotor's rolling rotation.
                 if r.calipers then for _,k in ipairs(r.calipers) do

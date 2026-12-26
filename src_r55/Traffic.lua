@@ -1441,13 +1441,13 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         end
     end
     -- Bullets from the client: find the struck traffic car.
-    function flow:shot(part,pos,harm,dir)
+    function flow:shot(part,pos,harm,dir,normal)
         for _,a in ipairs(self.cars) do
             if a.obj and part:IsDescendantOf(a.obj) then
                 a.cool=math.max(a.cool,self.time+1.2)
                 a.guns=a.guns or {hp=a.cash and 160 or nil}
                 if a.cash then a.cash.hit=true end
-                local boom=G.carShot(a.obj,part,pos,a.guns,harm,dir)
+                local boom,what,out=G.carShot(a.obj,part,pos,a.guns,harm,dir,normal)
                 -- R67: a bullet that goes on through the glass or the door meets the driver
                 if dir and G.driverPool and a.kind~=9 and a.e and not a.spilled and not unavailable(a) then
                     local wheel=a.obj:GetAttribute("NYDDriverWheel") or V(-1.3,2.7,-1.7)
@@ -1461,12 +1461,12 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                         a.guns.driver=(a.guns.driver or 0)+(part:GetAttribute("Glass") and 1 or .55)*math.max(1,(harm or 1)*.8)
                         if a.guns.driver>=1 then
                             if not a.driverActor then G.driverPool:attach(a,a.obj,flow) end
-                            if a.driverActor and self:driverUnavailable(a,a.driverActor) then return true,boom,"driver" end
+                            if a.driverActor and self:driverUnavailable(a,a.driverActor) then return true,boom,"driver",what,out end
                         end
                     end
                 end
                 if boom then a.wreck=true a.wreckUntil=self.time+40 a.velocity=0 a.free=nil end
-                return true,boom
+                return true,boom,nil,what,out
             end
         end
         return false
@@ -1728,6 +1728,10 @@ pilotX,pilotZ=v.x,v.z
             local wasFar=ax and (ax-v.x)^2+(az-v.z)^2>fineRadius2 and not a.obj
             local skid=math.clamp((a.cool-self.time)/1.48,0,1)
 local target=(skid>.01 or obstruction(a))and 0 or a.goal or a.cruise
+            local flat=a.guns and a.guns.flat
+            if flat and a.kind~=9 then -- R75: on the rims it only crawls, and with two of them it soon gives up
+                local _,_,_,n=G.flatPose(flat) target=math.min(target,n>=2 and os.clock()-a.guns.flatAt>5 and 0 or 27-6*n)
+            end
             -- R55: a rival that was touched loses some speed; only a real crash stops him
             if a.kind==9 and skid>.01 and not a.wreck then target=(a.goal or 0)*(1-.4*skid) end
             if a.free then target=a.velocity end
@@ -1862,10 +1866,11 @@ if not side and not unavailable(a)and a.e and a.way~=0 and(a.curve or ahead(a)<1
                 local fresh=a.placed~=a.obj
 local moved=false
                 if fresh or dist<(G.quality>=3 and 300 or 115)^2 or (self.turn+(self.beat or 0))%2==0 then
-                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(a.slant or 0)+(lean and (lean.r+lean.p)*.5 or 0)
+                    local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(a.slant or 0)+(lean and (lean.r+lean.p)*.5 or 0)+(a.guns and a.guns.flatAt and a.guns.flatAt%1 or 0)
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
-                        local at=C(a.x,a.y+.055+(lean and lean.y or 0),a.z)*A(0,-a.yaw-(a.slant or 0),0)*A(math.atan(a.grade)+(lean and lean.p or 0),0,lean and lean.r or 0)
+                        local fp,fr,fy=0,0,0 if a.guns and a.guns.flat then fp,fr,fy=G.flatPose(a.guns.flat) end
+                        local at=C(a.x,a.y+.055+(lean and lean.y or 0)+fy,a.z)*A(0,-a.yaw-(a.slant or 0),0)*A(math.atan(a.grade)+(lean and lean.p or 0)+fp,0,(lean and lean.r or 0)+fr)
                         if dents[a.obj] or a.guns or a.hits or a.kind==9 and a.wreck then G.glideForget(a.obj) a.obj:PivotTo(at) else G.glide(a.obj,at) end
 a.driverFrame=at moved=true
                     end

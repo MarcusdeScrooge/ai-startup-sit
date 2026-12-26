@@ -553,7 +553,11 @@ function A.fire()
     if not hrp or not hum or hum.Health<=0 then return false end
     local now=os.clock()
     if t:GetAttribute("LoadingUntil") and not t:GetAttribute("Shells") then return false end
-    if now-street.shotAt<(t:GetAttribute("Rate") or .2) then return false end
+    -- R75: the next shot is due from the last DUE time, not from the frame in which that shot happened to be fired. Counting
+    -- from the frame lost up to a thirtieth of a second a shot: on a tablet every automatic fired ten a second, whatever its rate.
+    local rate=t:GetAttribute("Rate") or .2
+    local due=S.dueTool==t and S.dueShot==street.shotAt and S.due or street.shotAt+rate
+    if now<due-.002 then return false end
     if S.sprint then S.sprint=false S.noSprint=now+.5 S.raise=max(S.raise,now+.13) end
     if now<S.raise and street.shotAt~=0 then return false end
     local kind=t:GetAttribute("Kind")
@@ -576,7 +580,7 @@ function A.fire()
         if now>(A.clickAt or 0) then A.clickAt=now+.3 own(CLICK,.7,1.2) end
         A.reload() return false
     end
-    street.shotAt=now
+    street.shotAt=now S.due=(now-due<.036 and due or now)+rate S.dueTool=t S.dueShot=now
     local arc=t:GetAttribute("Arc")
     local muzzle=t:FindFirstChild("Muzzle",true)
     local origin=muzzle and muzzle.WorldPosition or hrp.Position+V3(0,1.5,0)
@@ -656,18 +660,23 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
         for uid,a in pairs(flow.remote or {}) do
             if a.obj and not a.boomed and own_.Instance:IsDescendantOf(a.obj) then remote:FireServer("carhit",uid,own_.Position) A.hitMark(1) return end
         end
-        local handled,boom,who=flow:shot(own_.Instance,own_.Position,harm,d)
+        local handled,boom,who,_,out=flow:shot(own_.Instance,own_.Position,harm,d,own_.Normal)
         if not handled then
             for _,cop in ipairs(street.cops) do
                 if cop.model and own_.Instance:IsDescendantOf(cop.model) then
                     cop.guns=cop.guns or {hp=20}
-                    boom=G.carShot(cop.model,own_.Instance,own_.Position,cop.guns,harm,d)
+                    boom,_,out=G.carShot(cop.model,own_.Instance,own_.Position,cop.guns,harm,d,own_.Normal)
                     if boom then A.killCop(cop) end
                     break
                 end
             end
         end
         if boom or who then A.hitMark(3) end
+        if out then -- R75: the bullet goes on behind the car
+            local q2=RaycastParams.new() q2.FilterDescendantsInstances={player.Character or bag,bag}
+            local on=workspace:Raycast(out+d*.4,d*70,q2)
+            streak(out,on and on.Position or out+d*70,function() if on then strike(true,on.Position,on.Normal,on.Instance) end end)
+        end
     end
 end
 -- R59: street cars, police cars and pedestrians live on this device only, so every device lets a blast act on its own ones.

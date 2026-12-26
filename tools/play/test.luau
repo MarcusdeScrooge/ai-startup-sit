@@ -6886,6 +6886,47 @@ do
     local g for _,q in ipairs(Gu.groups) do if (q.at-f*V(0,3,24)).Magnitude<2 then g=q end end assert(#g.men==6,"tide guards "..#g.men) local ys={} for i,m in ipairs(g.men) do ys[i]=string.format("%.1f",m.r.Position.Y) end report("BANK tide guards",table.concat(ys," "))
     player:SetAttribute("OnFoot",false) frames(4) report("BANKS PASS")
   end)
+  guard("bullets",function() -- R75: tyres, glass, holes that lie on the panel, a bullet that comes out again, the rate of fire at 30 frames
+    local V=Vector3.new local shelf={} player:SetAttribute("Wanted",0)
+    local ch=onFoot(V(R.origin-640+22,3.2,1460)) live_(1)
+    local seen={} local done=0 local t0=os.clock()
+    while done<5 and os.clock()-t0<40 do
+      local a for _,q in ipairs(flow.cars) do if q.obj and not q.wreck and q.kind~=9 and q.obj:GetAttribute("Kit") and not seen[q.obj:GetAttribute("Kit")] and G.rolling[q.obj] then a=q break end end
+      if not a then live_(.4) else
+        local kit=a.obj:GetAttribute("Kit") seen[kit]=true done+=1
+        for _,p in ipairs(a.obj:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.95 then p.CanQuery=true end end
+        local wheel=G.rolling[a.obj].list[1].part local glass,side,body for _,p in ipairs(a.obj:GetChildren()) do if p:IsA("BasePart") then local q=a.obj:GetPivot():PointToObjectSpace(p.Position) if p:GetAttribute("Glass") and p.Transparency<1 then if math.abs(q.X)<1.2 then glass=glass or p else side=side or p end elseif p:IsA("MeshPart") and p.Transparency<.5 and not G.tyreOf(a.obj,p) and p.Size.Magnitude>6 then body=p end end end
+        local cf=a.obj:GetPivot() local right=cf.RightVector
+        local _,boom,_,what=flow:shot(wheel,wheel.Position,1,-right,right) assert(what=="tyre" and a.guns.flat and not boom,"tyre of "..kit) local hp=a.guns.hp
+        frames(2) local p_,r_,y_=G.flatPose(a.guns.flat) local lean=a.obj:GetPivot() assert(y_<0 and (p_~=0 and r_~=0))
+        local out_ local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={a.obj} cf=a.obj:GetPivot()
+        local n,through,facing=0,0,0 for k=1,14 do local z=-3+k*.45 local from=cf*V(9,3.4+(k%3)*.35,z) local h=workspace:Raycast(from,-cf.RightVector*18,rp) if h and h.Instance.Transparency<1 then n+=1 local _,b2,_,w2,o2=flow:shot(h.Instance,h.Position,1.1,-cf.RightVector,h.Normal) if o2 then through+=1 assert((o2-h.Position).Magnitude>2) end if b2 then break end
+          for _,m in ipairs(h.Instance:GetChildren()) do if m.Name=="NYDImpact" then assert(m:IsA("BasePart") and m:FindFirstChildOfClass("Decal")) if (m.Position-h.Position).Magnitude<.1 then facing=math.max(facing,m.CFrame.LookVector:Dot(h.Normal)) end end end end end
+        local broken=0 for _,p in ipairs(a.obj:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Alpha0") then broken+=1 end end
+        local marks=0 for _,p in ipairs(a.obj:GetDescendants()) do if p.Name=="NYDImpact" then marks+=1 end end
+        report("BULLETS",kit,"shots",n,"came out",through,"holes",marks,"panes gone",broken,"hole against the panel",string.format("%.2f",facing),"hp",a.guns and a.guns.hp and string.format("%.1f",a.guns.hp),"windscreen",glass~=nil,"side",side~=nil)
+        assert(n==0 or marks>0 or broken>0 or a.wreck,"no holes") assert(facing==0 or facing>.97,"hole stands off the panel")
+        G.mendTraffic(a.obj) for _,p in ipairs(a.obj:GetDescendants()) do assert(p.Name~="NYDImpact","hole left on a mended car") end a.guns=nil
+      end
+    end
+    assert(done>=3,"too few cars") 
+    -- a car on the rims slows down
+    local a for _,q in ipairs(flow.cars) do if q.obj and not q.wreck and q.kind~=9 and q.velocity>12 then a=q break end end
+    if a then a.guns={hp=16,flat={[0]=true,[2]=true},flatAt=os.clock()} local v0=a.velocity live_(3) report("BULLETS two flat tyres: speed",math.floor(v0),"→",math.floor(a.velocity)) assert(a.velocity<=v0) if a.obj then detach_=nil end a.guns=nil end
+    -- the rate: a tablet with 30 frames and a phone with 60 fire alike
+    for _,k in ipairs({"smg","rifle","ak"}) do
+      local t=hold_(k) local rate=t:GetAttribute("Rate") local line={}
+      for _,fps in ipairs({30,60}) do
+        local real=os.clock local base_,ahead=real(),0
+        local sent=0 local shots0=AR.state.shotCount or 0
+        t:SetAttribute("Rounds",30) t:SetAttribute("LoadingUntil",nil) AR.state.raise=0 AR.state.shown=30 AR.state.shownAt=0
+        local n,last=0,street.shotAt local t1=os.clock() while os.clock()-t1<1.2 do local f0=os.clock() if AR.fire() then n+=1 end local spend=1/fps-(os.clock()-f0) if spend>0 then task.wait(spend) end if n%20==19 then t:SetAttribute("Rounds",30) AR.state.shownAt=0 end end
+        line[#line+1]=string.format("%d fps %.1f a second",fps,n/(os.clock()-t1))
+      end
+      report("BULLETS",k,"rate",string.format("%.1f a second wanted |",1/rate),table.concat(line,", "))
+    end
+    player:SetAttribute("Wanted",0) player:SetAttribute("OnFoot",false) frames(4) report("BULLETS PASS")
+  end)
   guard("rob",function()
     VIEW=Vector2.new(844,390) local S=AR.state player:SetAttribute("Wanted",0)
     local s=R.stores[1] local till=workspace:WaitForChild("MidtownRegisters"):WaitForChild("Till1") local t0=os.clock() while not till:GetAttribute("Staff") and os.clock()-t0<30 do task.wait(.5) end

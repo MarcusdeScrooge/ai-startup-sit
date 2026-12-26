@@ -948,19 +948,72 @@ function G.explodeCar(obj,o)
         G.boom.burn(root,root.CFrame:ToObjectSpace(frame*CFrame.new(0,2.6,-3.4)),18)
     end
 end
-function G.carShot(obj,part,pos,state,harm,dir)
-    if not obj or state.burnt then return false end
-    state.hp=(state.hp or 16)-(harm or 1)
-    if part:GetAttribute("Glass") and part.Transparency<1 then
-        part:SetAttribute("Alpha0",part.Transparency)
-        part.Transparency=1
-        local frame=obj:GetPivot()
-        G.shards(frame,frame:PointToObjectSpace(pos),Vector3.yAxis,Vector3.zero,Color3.fromRGB(190,220,235),.35,true)
+-- which wheel is this part (0 left front, 1 left rear, 2 right front, 3 right rear)?
+function G.tyreOf(obj,part)
+    local w=G.rolling and G.rolling[obj] if not w then return nil end
+    for _,k in ipairs(w.list) do if k.part==part then local h=k.hub.Position return (h.X<0 and 0 or 2)+(h.Z<0 and 0 or 1) end end
+end
+-- how a car with flat tyres stands: pitch, roll and how much lower
+function G.flatPose(flat)
+    local n,p,r=0,0,0
+    for k in pairs(flat) do n+=1 p+=(k%2==0) and -.013 or .013 r+=k<2 and .021 or -.021 end
+    return p,r,-.05*n,n
+end
+function G.tyreBurst(pos)
+    local a=Instance.new("Attachment") a.WorldPosition=pos a.Parent=workspace.Terrain
+    local s=Instance.new("Sound") s.SoundId="rbxassetid://TYRE_SOUND" s.Volume=1.15 s.RollOffMinDistance=16 s.RollOffMaxDistance=320 s.PlaybackSpeed=.94+math.random()*.12 s.Parent=a s:Play()
+    if (G.quality or 1)>=2 then
+        local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/smoke_main.dds" e.Rate=0 e.Lifetime=NumberRange.new(.3,.7) e.Speed=NumberRange.new(5,12) e.SpreadAngle=Vector2.new(70,70)
+        e.Size=NumberSequence.new(.35,1.5) e.Transparency=NumberSequence.new(.55,1) e.Color=ColorSequence.new(Color3.fromRGB(150,146,140)) e.Parent=a e:Emit(7)
     end
-    if dir and G.scar and part.Transparency<.95 and part:IsA("BasePart") then -- R67: the hole stays on the car
-        local marks=state.marks or {} state.marks=marks
-        if #marks>=((G.quality or 1)<=1 and 5 or 12) then local old=table.remove(marks,1) if old.Parent then old:Destroy() end end
-        marks[#marks+1]=G.scar(part,pos,-dir,part:GetAttribute("Glass")==true)
+    game:GetService("Debris"):AddItem(a,2.2)
+end
+local function breakPane(obj,part,pos,state)
+    part:SetAttribute("Alpha0",part.Transparency) part.Transparency=1
+    for _,c in ipairs(part:GetChildren()) do if c.Name=="NYDImpact" then c:Destroy() end end
+    local frame=obj:GetPivot()
+    G.shards(frame,frame:PointToObjectSpace(pos),Vector3.yAxis,Vector3.zero,Color3.fromRGB(190,220,235),.35,true)
+end
+-- one hole; glass cracks first: a side window falls out after two bullets, the windscreen (two layers) holds many, armour glass never breaks
+local function pierce(obj,part,pos,normal,state,harm)
+    local glass=part:GetAttribute("Glass")==true
+    if glass and part.Transparency>=1 then return end
+    if glass then
+        local kit=obj:GetAttribute("Kit") or ""
+        local at=obj:GetPivot():PointToObjectSpace(part.Position)
+        local hold=kit:sub(1,4)=="r73_" and 1e9 or math.abs(at.X)<1.2 and 7 or 1.8
+        local panes=state.panes or {} state.panes=panes
+        panes[part]=(panes[part] or 0)+harm
+        if panes[part]>=hold then breakPane(obj,part,pos,state) return true end
+    elseif part.Transparency>=.95 then return end
+    local marks=state.marks or {} state.marks=marks
+    if #marks>=((G.quality or 1)<=1 and 8 or 22) then local old=table.remove(marks,1) if old.Parent then old:Destroy() end end
+    marks[#marks+1]=G.scar(part,pos,normal,glass,glass and 1 or harm>1.4 and 1.25 or 1)
+end
+-- Returns: burnt out?, what was hit ("tyre","glass","body"), and where the bullet came out again, if it did.
+function G.carShot(obj,part,pos,state,harm,dir,normal)
+    if not obj or state.burnt then return false end
+    harm=harm or 1
+    local corner=G.tyreOf(obj,part)
+    if corner then
+        state.hp=(state.hp or 16)-harm*.2
+        local flat=state.flat or {} state.flat=flat
+        if not flat[corner] then flat[corner]=true state.flatAt=os.clock() G.tyreBurst(pos) end
+        return false,"tyre"
+    end
+    local glass=part:GetAttribute("Glass")==true and part.Transparency<1
+    state.hp=(state.hp or 16)-harm*(glass and .4 or 1)
+    local out
+    if dir and part:IsA("BasePart") then
+        pierce(obj,part,pos,normal or -dir,state,harm)
+        -- through the cabin and out on the other side: nearly always through glass, through sheet metal only with a rifle
+        if math.random()<(glass and .92 or math.clamp((harm-.75)*.7,0,.8)) then
+            local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={obj}
+            local far=workspace:Raycast(pos+dir*21,-dir*19.6,rp)
+            if far and (far.Position-pos).Magnitude>2.4 and not G.tyreOf(obj,far.Instance) then
+                pierce(obj,far.Instance,far.Position,far.Normal,state,harm) out=far.Position
+            end
+        end
     end
     if state.hp<=8 and not state.leaks and obj.PrimaryPart then
         state.leaks=true
@@ -971,9 +1024,9 @@ function G.carShot(obj,part,pos,state,harm,dir)
     if state.hp<=0 then
         state.burnt=true G.explodeCar(obj)
         if G.wave then task.delay(.3,G.wave,obj:GetPivot().Position+Vector3.new(0,2,0),9,15,true,1) end
-        return true
+        return true,"body",out
     end
-    return false
+    return false,glass and "glass" or "body",out
 end
 -- Pooled traffic bodies come back whole.
 function G.mendTraffic(obj)
@@ -1282,7 +1335,7 @@ function G.importSkin(rig,s,color,kit)
 end
 -- R55b: the wheels of every car in the street (traffic, police, rivals, other players) roll by the way the car really moved,
 -- and the front ones turn into the bend. Nothing has to tell it the speed: it compares the body's place with the frame before.
-local rolling=setmetatable({},{__mode="k"})
+local rolling=setmetatable({},{__mode="k"}) G.rolling=rolling
 function G.wheelsOf(m,parts,calipers)
     local hubs={}
     for _,q in ipairs(parts) do local h=hubs[q.corner] if not h or q.size.Magnitude>h.size.Magnitude then hubs[q.corner]=q end end
@@ -1998,24 +2051,19 @@ G.LAMP={L=true,J=true,R=true,V=true,A=true}
 -- Glow sprites in front of the lamps (one per corner): this is what reads as "lights on" from down the street.
 -- Resolve a server-confirmed impact against this client's actual moving skin.
 -- Only exterior parts are queried, for the duration of a synchronous cast.
-local function scar(p,point,normal,glass)
-    local anchor=Instance.new("Attachment")
-    anchor.Name="NYDImpact"
-    anchor.Position=p.CFrame:PointToObjectSpace(point+normal*.037)
-    anchor.Parent=p
-    local ui=Instance.new("BillboardGui")
-    ui.Name="Puncture" ui.Adornee=anchor ui.AlwaysOnTop=false ui.LightInfluence=.55
-    ui.Size=UDim2.fromScale(.46,.46) ui.MaxDistance=110 ui.Parent=anchor
-    local function disk(w,x,y,c)
-        local d=Instance.new("Frame") d.AnchorPoint=Vector2.new(.5,.5)
-        d.Position=UDim2.fromScale(x,y) d.Size=UDim2.fromScale(w,w)
-        d.BackgroundColor3=c d.BorderSizePixel=0 d.Parent=ui
-        local r=Instance.new("UICorner") r.CornerRadius=UDim.new(1,0) r.Parent=d
+-- R75: a flat picture on the panel itself, turned with it. Before, it was a round badge that always looked at the camera.
+local HOLE={metal="rbxassetid://79151789635611",glass="rbxassetid://113749462923074"}
+local function scar(p,point,normal,glass,size)
+    local w=(size or 1)*(glass and 1.7+math.random()*.7 or .33+math.random()*.08)
+    local q=Instance.new("Part") q.Name="NYDImpact" q.Anchored=true q.CanCollide=false q.CanTouch=false q.CanQuery=false q.CastShadow=false
+    q.Transparency=1 q.Size=Vector3.new(w,w,.012)
+    local up=math.abs(normal.Y)>.95 and Vector3.xAxis or Vector3.yAxis
+    q.CFrame=CFrame.lookAt(point+normal*.022,point+normal,up)*CFrame.Angles(0,0,math.random()*6.28)
+    for i=1,glass and 2 or 1 do
+        local d=Instance.new("Decal") d.Face=i==1 and Enum.NormalId.Front or Enum.NormalId.Back d.Texture=glass and HOLE.glass or HOLE.metal d.ZIndex=2 d.Parent=q
     end
-    disk(1,.5,.5,glass and Color3.fromRGB(180,212,220) or Color3.fromRGB(70,67,62))
-    disk(.78,.5,.54,Color3.fromRGB(184,183,170))
-    disk(.64,.5,.47,Color3.fromRGB(17,17,19))
-    return anchor
+    q.Parent=p
+    return q
 end
 G.scar=scar
 -- R67: a holed tank. Petrol drips along the way, makes a puddle under a standing car, and burns on a car that is nearly finished.
@@ -2135,7 +2183,7 @@ function G.patrolMark(rig,v,q,dir,kind,wheel)
             bend(skin.bones,frame,G.crushField(skin.meta,skin.dents,skin.roof or 0))
         end
     end
-    marks[#marks+1]=scar(p,hit.Position,hit.Normal,glass)
+    marks[#marks+1]=scar(p,hit.Position,hit.Normal,glass,glass and .8 or 1.15) G.glideForget(body)
     if G.effects~=false and (G.quality or 1)>=2 then
         local spark=Instance.new("ParticleEmitter")
         spark.Texture="rbxasset://textures/particles/sparkles_main.dds"

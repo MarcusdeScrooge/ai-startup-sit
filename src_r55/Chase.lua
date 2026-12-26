@@ -602,6 +602,7 @@ function Chase.new(c)
         local speed=cv.speed
         local tier=Force.tier(max(1,stars))
         local cap=min(tier.limit,max(168,(street.top or 230)*tier.share)+(cop.unit=="fast" and 18 or 0))
+        if cop.guns and cop.guns.flat then local n=0 for _ in pairs(cop.guns.flat) do n+=1 end cap*=max(.1,1-.28*n) end -- R75: shot tyres
         cop.cap=cap
         local want,lane=cap,min(half*.16,5)
         local close=false
@@ -1279,6 +1280,7 @@ function Chase.client(c)
         store=function(k) k.model.Parent=nil end,
         show=function(k,quiet)
             k.model.Parent=c.scene k.lit=nil k.doorsOpen=nil k.px=nil
+            if k.guns and not k.dead then k.guns=nil if G.mendTraffic then G.mendTraffic(k.model) end end -- a fresh car, not the shot one
             if G.trafficDoor then G.trafficDoor(k.model,"L",0) G.trafficDoor(k.model,"R",0) end
             if not quiet and not k.siren then k.siren=c.sound(1,8,.9,k.model.PrimaryPart or k.model:FindFirstChildWhichIsA("BasePart"),true) end
         end,
@@ -1317,9 +1319,11 @@ function Chase.client(c)
                     local fwd=V(sin(v.yaw),0,-cos(v.yaw))
                     pcall(G.wreckTraffic,k.model,d,fwd*v.speed*.4,clamp((v.hit and v.hit.force or .5),.2,1),V(v.x,v.y+2,v.z)+fwd*(v.hit and v.hit.f or 1)*7)
                 end
+                if k.guns and k.guns.flatAt~=k.flatSeen then k.flatSeen=k.guns.flatAt k.px=nil end
                 if k.px==nil or abs(v.x-k.px)+abs(v.z-k.pz)+abs(v.yaw-k.pw)+abs(v.y-k.py)>.004 then
                     k.px,k.py,k.pz,k.pw=v.x,v.y,v.z,v.yaw
-                    k.model:PivotTo(C(v.x,v.y+.055,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade),0,0))
+                    local fp,fr,fy=0,0,0 if k.guns and k.guns.flat then fp,fr,fy=G.flatPose(k.guns.flat) end
+                    k.model:PivotTo(C(v.x,v.y+.055+fy,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade)+fp,0,fr))
                 end
             end
             if block then for _,b in ipairs(block.cars) do
