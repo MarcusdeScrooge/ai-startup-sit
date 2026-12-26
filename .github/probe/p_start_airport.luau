@@ -4355,7 +4355,7 @@ D.step(R,Motors[1],car,0,0,false,1/120)
 peak=math.max(peak,car.y)
 grade=math.max(grade,math.abs(car.grade))
 jump=math.max(jump,math.abs(y-car.y))
-assert((car.x-px)*dir>speed/150 and car.serial==0 and car.y>-.6 and not car.airborne,"bridge contact at "..(car.x-X).." y "..car.y.." z "..car.z.." serial "..car.serial.." air "..tostring(car.airborne).." step "..(car.x-px))
+assert((car.x-px)*dir>speed/150 and car.serial==0 and car.y>-.6 and not car.airborne,"bridge contact at "..(car.x-X).." y "..car.y.." z "..car.z.." serial "..car.serial.." air "..tostring(car.airborne).." step "..(car.x-px).." wall "..(car.obstacle and string.format("%.0f %.0f half %.0f %.0f y %.1f..%.1f",car.obstacle.x-X,car.obstacle.z,car.obstacle.a,car.obstacle.b,car.obstacle.base,car.obstacle.top)or"-"))
 if j%240==0 then task.wait()end
 end
 report("FIELD crossing",speed,dir,car.x-X,peak,grade,jump)
