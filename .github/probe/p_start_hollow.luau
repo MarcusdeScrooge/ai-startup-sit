@@ -1,4 +1,4 @@
-local PART={start=true,swat=true}
+local PART={start=true,hollow=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4446,27 +4446,12 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("swat",function() 
-local V=Vector3.new local group=workspace:WaitForChild("MidtownPatrol")local W=_G.NYDWanted local pr=H.profile[me]assert(W and W.add,"wanted")
-me:SetAttribute("Wanted",0)task.wait(.1)W.add(me,1,"shots")assert(me:GetAttribute("Wanted")==1)for _=1,3 do W.add(me,1,"cop")end report("SWAT three officers down at once: stars",me:GetAttribute("Wanted"))assert(me:GetAttribute("Wanted")==2)
-for _=1,30 do W.add(me,1,"cop")end assert(me:GetAttribute("Wanted")==2,"stars fly")me:SetAttribute("Wanted",0)task.wait(.1)W.add(me,1,"robbery")W.add(me,9,"alarm")assert(me:GetAttribute("Wanted")==4,"alarm gives "..tostring(me:GetAttribute("Wanted")))me:SetAttribute("Wanted",0)
-local bank for _,q in ipairs(R.stores)do if q.kind=="trust"then bank=q end end assert(bank,"no big bank")
-local spots={{"trust hall, rifle",bank.frame,V(0,3.4,12),V(0,2,-34),4,true},{"trust corner, rifle",bank.frame,V(15,3.4,28),V(8,2,-34),4,true},{"trust hall, no weapon",bank.frame,V(3,3.4,10),V(0,2,-34),3,false},{"street, rifle",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),4,true},{"street, five stars",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),5,true}}
-for _,q in ipairs(spots)do
-me:SetAttribute("Wanted",0)task.wait(.4)local ch=onFoot((q[2]*CFrame.new(q[3])).Position)hold_(q[6]and "rifle"or nil)v.x,v.z=R.origin+1200,1100 v.speed=0 live_(1.2)me:SetAttribute("CarPos",V(R.origin+1200,0,1100))me:SetAttribute("Wanted",q[5])live_(.3)
-local march=marcher(ch)local first,shots,lines={},{},{}local con=group.ChildAdded:Connect(function(p)if p.Name=="Tracer"then local a=p.CFrame*V(0,0,p.Size.Z/2)local best,bd for _,m in ipairs(group:GetChildren())do local r=m:FindFirstChild("HumanoidRootPart")if r then local d=(r.Position-a).Magnitude if not bd or d<bd then best,bd=m,d end end end if best then shots[best]=(shots[best]or 0)+1 first[best]=first[best]or os.clock()end end end)
-local why={}_G.NYDCopTrace=function(a,vis,calm,can,fire,face,dist,hands,rel,aim,wait,sq,ray)if ray and not vis then local h=ray.Instance local n=h:GetFullName():sub(-40).." "..tostring(h.Size).." t"..h.Transparency why[n]=(why[n]or 0)+1 end local k=(vis and "v"or "-")..(calm and "c"or "-")..(can and "F"or "-")..(fire and "f"or "-")..(face and "l"or "-")..(hands and "h"or "t")..(aim and(aim>0 and "a"or "w")or "-")..(wait>0 and "r"or "-")..(Force_ and ""or "")why[k]=(why[k]or 0)+1 end
-local seen,idle,near={},{},{}local t0=os.clock()local stamp=0 local last={}local hp0=ch.Humanoid.Health
-while os.clock()-t0<16 do local dt=.1 task.wait(dt)if ch.Humanoid.Health<60 then ch.Humanoid.Health=100 end if os.clock()-t0>stamp and stamp<12 then stamp+=4 me:SetAttribute("PatrolAt",(q[2]*CFrame.new(q[4])).Position)me:SetAttribute("PatrolYaw",0)me:SetAttribute("PatrolTime",workspace:GetServerTimeNow())end march(dt)
-for _,m in ipairs(group:GetChildren())do local r=m:FindFirstChild("HumanoidRootPart")local h=m:FindFirstChildOfClass("Humanoid")if r and h and h.Health>0 then
-local rp=RaycastParams.new()rp.FilterDescendantsInstances={group}local d=ch.HumanoidRootPart.Position-m.Head.Position local hit=workspace:Raycast(m.Head.Position,d,rp)local eyes=(not hit or hit.Instance:IsDescendantOf(ch))and d.Magnitude<90
-near[m]=math.min(near[m]or 1e9,d.Magnitude)if eyes then seen[m]=seen[m]or os.clock()local moved=(r.Position-(last[m]or r.Position)).Magnitude if moved<.05 and not(first[m])then idle[m]=(idle[m]or 0)+dt end end last[m]=r.Position end end end
-con:Disconnect()local n,sum,worst,all,mute=0,0,0,0,0 for m,t in pairs(seen)do n+=1 if first[m]then local w=math.max(0,first[m]-t)sum+=w worst=math.max(worst,w)else mute+=1 end all+=shots[m]or 0 end local still=0 for _,v_ in pairs(idle)do still=math.max(still,v_)end local close=""for _,d in pairs(near)do close..=" "..math.floor(d)end
-report("SWAT",q[1],"officers with a free line",n,"never fired",mute,"first shot after",string.format("%.1f s, worst %.1f s",n>mute and sum/(n-mute)or -1,worst),"shots",all,"stood still before it",string.format("%.1f s",still),"nearest",close)
-local w_=""for k,c in pairs(why)do w_..=" "..k.."="..c end report("  states (visible calm canFire firing facing tool aim ready)",w_,"excluded",H.force.excluded(me),"stage",me:GetAttribute("InStore"),me:GetAttribute("InScene"))
-if q[6]then assert(n>=2 and n>mute,"nobody fires")assert(worst<4.2,"they stand and look for "..worst)end
-end
-me:SetAttribute("Wanted",0)hold_(nil)player:SetAttribute("OnFoot",false)live_(.5)report("SWAT PASS")
+guard("hollow",function() 
+local V=Vector3.new local bad=0
+local function look(name,cf,size)local rp=OverlapParams.new()rp.RespectCanCollide=false for _,p in ipairs(workspace:GetPartBoundsInBox(cf,size,rp))do if p.Name=="PatrolCover"then bad+=1 report("HOLLOW filled",name,"cover",p.Size,"at",cf:PointToObjectSpace(p.Position))end end end
+for i,q in ipairs(R.stores)do look((q.kind or "?").." "..(q.name or i),q.frame*CFrame.new(0,5,7),V(44,8,54))end
+look("tide bank",R.bank.frame*CFrame.new(0,8,38),V(64,12,72))
+report("HOLLOW filled rooms",bad)
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
