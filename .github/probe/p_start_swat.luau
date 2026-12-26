@@ -4474,7 +4474,7 @@ for _=1,30 do W.add(me,1,"cop")end assert(me:GetAttribute("Wanted")==2,"stars fl
 local bank for _,q in ipairs(R.stores)do if q.kind=="trust"then bank=q end end assert(bank,"no big bank")
 local spots={{"trust hall, rifle",bank.frame,V(0,3.4,12),V(0,2,-34),4,true},{"trust corner, rifle",bank.frame,V(15,3.4,28),V(8,2,-34),4,true},{"trust hall, no weapon",bank.frame,V(3,3.4,10),V(0,2,-34),3,false},{"street, rifle",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),4,true},{"street, five stars",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),5,true}}
 for _,q in ipairs(spots)do
-me:SetAttribute("Wanted",0)task.wait(.4)local ch=onFoot((q[2]*CFrame.new(q[3])).Position)hold_(q[6]and "rifle"or nil)v.x,v.z=R.origin+1200,1100 v.speed=0 live_(1.2)me:SetAttribute("CarPos",V(R.origin+1200,0,1100))me:SetAttribute("Wanted",q[5])live_(.3)
+me:SetAttribute("Wanted",0)task.wait(.4)local ch=onFoot((q[2]*CFrame.new(q[3])).Position)if q[6]then hold_("rifle")else ch.Humanoid:UnequipTools()for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=nil end end end v.x,v.z=R.origin+1200,1100 v.speed=0 live_(1.2)me:SetAttribute("CarPos",V(R.origin+1200,0,1100))me:SetAttribute("Wanted",q[5])live_(.3)
 local march=marcher(ch)local first,shots,lines={},{},{}local con=group.ChildAdded:Connect(function(p)if p.Name=="Tracer"then local a=p.CFrame*V(0,0,p.Size.Z/2)local best,bd for _,m in ipairs(group:GetChildren())do local r=m:FindFirstChild("HumanoidRootPart")if r then local d=(r.Position-a).Magnitude if not bd or d<bd then best,bd=m,d end end end if best then shots[best]=(shots[best]or 0)+1 first[best]=first[best]or os.clock()end end end)
 local why={}_G.NYDCopTrace=function(a,vis,calm,can,fire,face,dist,hands,rel,aim,wait,sq,ray)if ray and not vis then local h=ray.Instance local n=h:GetFullName():find("Walker")and "walker"or h:GetFullName():sub(-40).." "..tostring(h.Size).." t"..h.Transparency why[n]=(why[n]or 0)+1 end local k=(vis and "v"or "-")..(calm and "c"or "-")..(can and "F"or "-")..(fire and "f"or "-")..(face and "l"or "-")..(hands and "h"or "t")..(aim and(aim>0 and "a"or "w")or "-")..(wait>0 and "r"or "-")..(Force_ and ""or "")why[k]=(why[k]or 0)+1 end
 local seen,idle,near={},{},{}local t0=os.clock()local stamp=0 local last={}local hp0=ch.Humanoid.Health
@@ -4487,7 +4487,7 @@ report("SWAT",q[1],"officers with a free line",n,"never fired",mute,"first shot 
 local w_=""do local l={}for k,c in pairs(why)do l[#l+1]={k,c}end table.sort(l,function(a,b)return a[2]>b[2]end)for i=1,math.min(#l,7)do w_..=" "..l[i][1].."="..l[i][2]end end report("  states (visible calm canFire firing facing tool aim ready)",w_,"excluded",H.force.excluded(me),"stage",me:GetAttribute("InStore"),me:GetAttribute("InScene"))
 if q[6]then assert(n>=2 and n>mute,"nobody fires")assert(worst<4.2,"they stand and look for "..worst)end
 end
-me:SetAttribute("Wanted",0)hold_(nil)player:SetAttribute("OnFoot",false)live_(.5)report("SWAT PASS")
+me:SetAttribute("Wanted",0)player.Character.Humanoid:UnequipTools()player:SetAttribute("OnFoot",false)live_(.5)report("SWAT PASS")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
