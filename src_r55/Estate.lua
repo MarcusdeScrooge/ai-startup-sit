@@ -7,6 +7,7 @@ local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
 local M=Enum.Material
 local Villa=require(script.Parent:WaitForChild("Villa"))
+local Show=require(script.Parent:WaitForChild("Showroom"))
 Estate.Villa=Villa
 local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
@@ -45,7 +46,6 @@ function Estate.frame(R,d)
     return C(R.origin+(g[1]+g[3])/2,.16,(g[2]+g[4])/2)*A(0,pi/2,0)*C(0,0,18) -- the front looks at the avenue in the west
 end
 function Estate.dealerCurb(R,d) return Estate.curb(R,Estate.frame(R,d)*C(0,0,-112)) end
-Estate.stands={{-19,-20},{19,-20},{-52,-20},{52,-20},{-19,17},{19,17},{-52,17},{52,17}}
 function Estate.stock(Motors,class)
     local list={}
     for i,s in ipairs(Motors) do if not s.hidden and not s.auctionOnly and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
@@ -842,7 +842,7 @@ local function buildHall(R,Motors,d,auction)
         T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,mark,nil,{ghost=true,soft=true}),mark)
         local m=special and auctionCar or stock[#stock-(i-1)]
         if m then
-            local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
+            local p=part(at(x,1.2,-80)*A(0,x<0 and -.75 or .75,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
             if special then
                 local foot=at(x,0,-66)
                 part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
@@ -860,33 +860,49 @@ local function buildHall(R,Motors,d,auction)
     if lux then for _,q in ipairs({{-36,0},{0,-2},{36,0}}) do T.chandelier(at(q[1],H-4.4,q[2]),4.6,3) end
     elseif black then for i=0,5 do for j=0,2 do local c=at(-60+i*24,H-.8,-30+j*28) for k=0,5 do local a=k*pi/3 glow(c*C(math.sin(a)*5,0,math.cos(a)*5)*A(0,a,0),5.6,.16,.24,k%3==0 and S.mark or S.light) end end end
     else for i=-3,3 do part(at(i*20,H-1.2,0),1,1.6,D1,0x1F2125,M.Metal,{ghost=true}) end end
-    for _,q in ipairs({{-48,-20},{0,-24},{48,-20},{-48,22},{0,20},{48,22}}) do local g=part(at(q[1],H-1,q[2]),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true}) T.point(g,S.light,46,1.35) end
+    for _,q in ipairs({{-46,-24},{0,-20},{46,-24}}) do local g=part(at(q[1],H-1,q[2]),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true}) T.point(g,S.light,46,1.35) end
     -- back wall with the promise of the house, reception, a place to sit
     local wall=part(at(0,12.6,D1/2-.3),64,5,.3,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal,{ghost=true}) T.sign(wall,Enum.NormalId.Front,d.tag,S.text,S.font,2)
     if lux or black then for x=-66,66,12 do part(at(x,H/2,D1/2-.15),.35,H-1,.3,S.frame[1],S.frame[2],{ghost=true}) if black then glow(at(x+1,H/2,D1/2-.2),.16,H-2,.12,S.mark) end end end
-    if not put(T,"desk",at(0,.55,D1/2-7),1.1) then part(at(0,2.2,D1/2-7),18,3.4,3,S.frame[1],S.frame[2]) end
-    for _,q in ipairs({-1,1}) do if not put(T,lux and "sofaC" or "sofaD",at(q*(lux and 20 or 25),.55,D1/2-5.4),lux and 1.2 or .62) then T.sofa(at(q*22,.55,D1/2-4),9,0x3A3F46,M.Leather) end put(T,"tree1",at(q*12.6,.55,D1/2-3.6),1.1) end
-    -- stands with price boards
-    local boards={}
-    for k,pos in ipairs(Estate.stands) do
-        local m=stock[k]
-        if not m then break end
-        local s=Motors[m]
-        local c=at(pos[1],.55,pos[2])
-        local r=22
-        T.disc(c*C(0,.35,0),.7,r,lux and 0xFFFFFF or black and 0x0D0E11 or 0x33363B,lux and M.Marble or M.SmoothPlastic,{refl=.16}) T.disc(c*C(0,.12,0),.24,r+1.2,S.mark,M.Neon,{ghost=true,soft=true})
-        if lux then T.disc(c*C(0,.72,0),.06,r-1.4,GOLD,M.Metal,{ghost=true,soft=true,alpha=.7}) end
-        local p=part(c*C(0,.7,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m)
-        local front=c*C(pos[1]<0 and 9.8 or -9.8,0,-9)
-        part(front*C(0,1.3,0),.5,2.6,.5,S.frame[1],S.frame[2])
-        local b=part(front*C(0,3.1,0)*A(-.3,0,0),6.4,2.9,.25,0x0F1115,M.Metal) glow(front*C(0,1.72,-.36),6.4,.12,.12,S.mark)
-        T.sign(b,Enum.NormalId.Front,(s.title or s.name).." "..(s.series or "").."\n"..money(s.price).."\n"..s.kind,0xFFFFFF,Enum.Font.GothamBold)
-        local pr=T.prompt(b,"Купить  •  "..money(s.price),(s.title or s.name).." "..(s.series or ""),{dist=11,hold=.35})
-        boards[#boards+1]={part=b,prompt=pr,car=m}
+    -- R78: the row. Every car on its own place, all turned the same way; who wants one talks to a seller (module Showroom)
+    local n=math.min(#stock,8)
+    for k=1,n do
+        local s=Motors[stock[k]]
+        local c=at(0,.55,0)*Show.place(k,n)
+        part(c*C(0,.05,0),9.6,.1,20,lux and 0xFFFFFF or black and 0x0D0E11 or 0x3A3E44,lux and M.Marble or M.SmoothPlastic,{refl=.14,ghost=true,soft=true})
+        for _,q in ipairs({-1,1}) do glow(c*C(q*4.85,.08,0),.12,.08,20,lux and GOLD or S.light) end glow(c*C(0,.08,-10),9.8,.08,.16,S.mark)
+        -- a long lamp over each car
+        part(c*C(0,H-2.1,0),6.4,.5,17,0x17191D,M.Metal,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do local g=glow(c*C(q*2.1,H-2.4,0),.5,.14,16,S.light) if q==1 then T.point(g,S.light,24,.95) end end
+        local p=part(c*C(0,.1,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",stock[k])
+        part(c*C(0,2.4,0),7.2,4.6,17.4,0,nil,{alpha=1,soft=true}).CanQuery=false -- nobody walks through it
+        local front=base*C((k-(n+1)/2)*Show.STEP+5.7,.55,Show.DEPTH-9)
+        part(front*C(0,1,0),.3,2,.3,S.frame[1],S.frame[2],{ghost=true})
+        local b=part(front*C(0,2.3,0)*A(-.42,0,0),4.2,2,.16,0x0F1115,M.Metal,{ghost=true})
+        T.sign(b,Enum.NormalId.Front,(s.title or s.name).."\n"..(s.series or s.name).."\n"..money(s.price),0xFFFFFF,Enum.Font.GothamBold)
     end
+    -- the floor in front of it: a way from the door, two desks of the sellers, two corners to sit in
+    part(at(0,.57,-22),11,.05,47,lux and 0x6B1020 or black and 0x2A2D33 or 0x565B61,M.Carpet,{ghost=true,soft=true}) part(at(0,.57,Show.LANE),W1-4,.05,4.6,lux and 0x6B1020 or black and 0x2A2D33 or 0x565B61,M.Carpet,{ghost=true,soft=true})
+    for _,q in ipairs({-1,1}) do
+        local desk=at(q*36,.55,-16)
+        part(desk*C(0,1.5,0),12,3,3.2,black and 0x14161A or lux and 0xF3EEE5 or 0x4A3A2E,lux and M.Marble or M.Wood) part(desk*C(0,3.1,0),12.8,.25,4,S.frame[1],S.frame[2],{refl=.1}) glow(desk*C(0,.35,-1.66),11.6,.12,.08,S.mark)
+        part(desk*C(3.2,3.9,.2),2.6,1.5,.12,0x101216,M.Metal,{ghost=true}) part(desk*C(3.2,3.3,.2),.3,.5,.3,0x101216,M.Metal,{ghost=true}) part(desk*C(-3.4,3.28,-.4),1.2,.1,1.6,0xF4F5F6,nil,{ghost=true,soft=true})
+        T.sign(part(desk*C(0,1.7,-1.64),7,1.3,.06,black and 0x14161A or lux and 0xF3EEE5 or 0x4A3A2E,nil,{ghost=true,soft=true}),Enum.NormalId.Front,"ПРОДАЖА",S.mark,S.font)
+        part(at(q*58,.58,-31),20,.06,17,lux and 0xC9B48A or black and 0x24272C or 0x7A6E60,M.Fabric,{ghost=true,soft=true})
+        if not put(T,lux and "sofaC" or "sofaD",at(q*59,.55,-26),lux and 1.1 or .6) then T.sofa(at(q*59,.55,-26),9,0x3A3F46,M.Leather) end put(T,"coffee",at(q*59,.55,-34),1)
+        put(T,"tree1",at(q*67,.55,-41),1.1) put(T,"tree2",at(q*66,.55,41),1.2) put(T,"tree2",at(q*22,.55,42),1.2)
+        glow(at(q*(W1/2-.2),3.2,D1/4),.12,.16,D1/2-2,S.mark) glow(at(q*(W1/2-.2),H-3.4,D1/4),.12,.16,D1/2-2,S.light)
+        for i=0,4 do
+            local w=at(q*(W1/2-.35),10,6+i*8.4)
+            if q<0 then -- wheels on the wall
+                part(w,.6,5,5,0x141518,M.SmoothPlastic,{shape=Enum.PartType.Cylinder,ghost=true}) part(w*C(.32,0,0),.2,3.7,3.7,({0xC9CDD2,0x2A2C30,0xB98A3E,0x8D9298,0xE4E7EA})[i+1],M.Metal,{shape=Enum.PartType.Cylinder,ghost=true,refl=.12}) part(w*C(.46,0,0),.12,.9,.9,0x101114,M.Metal,{shape=Enum.PartType.Cylinder,ghost=true})
+                for j=0,4 do part(w*A(j*2*pi/5,0,0)*C(.45,1.05,0),.1,1.5,.42,0x1B1D21,M.Metal,{ghost=true,soft=true}) end
+            else for j=0,1 do part(w*C(0,j*4.4-2.2,0),.3,4,7.2,({{0xB3202A,0xE6B422},{0x15489A,0x1E7A4D},{0xE9EBEE,0x16181B},{0xD9631E,0x5A2E8C},{0x8FA6B8,0x6B1424}})[i+1][j+1],M.SmoothPlastic,{refl=.22,ghost=true}) end end
+        end
+    end
+    glow(at(0,3.2,D1/2-.2),W1-2,.16,.12,S.mark) glow(at(0,H-3.4,D1/2-.2),W1-2,.16,.12,S.light)
     model:SetAttribute("Parts",#model:GetDescendants())
     model.Parent=workspace
-    return {model=model,boards=boards}
+    return {model=model}
 end
 
 -- ===================================================================== server
@@ -1329,6 +1345,20 @@ function Estate.server(c)
         if f and at and owns(p,id) and (V(at.X,0,at.Z)-f.curb).Magnitude<40 then garage(p,id) end
     end
     function ops.home(p) garage(p,p:GetAttribute("Home") or "studio") end
+    function ops.dealer(p,id,what,motor) -- R78: what the visitor says to a seller of a showroom
+        local d,i for _,q in ipairs(R.dealers) do if q.id==id then d=q end end for k,m in ipairs(Motors) do if m.id==motor then i=k end end
+        local m=i and Motors[i] local root,pr=c.rootOf(p),profile[p]
+        if not d or not m or m.class~=d.class or m.auctionOnly or m.street or (m.price or 0)<=0 or not root or not pr or not p:GetAttribute("OnFoot") then return end
+        local at=Estate.frame(R,d):PointToObjectSpace(root.Position)
+        if math.abs(at.X)>78 or math.abs(at.Z)>56 or math.abs(at.Y)>24 then return end
+        local function say(r) net:FireClient(p,"dealer",r,m.id) end
+        if c.stars(p)>0 then say("stars") return end
+        if not Motors.sourceReady(m) then say("wait") return end
+        if what=="drive" then if owns(p,m.id) then local curb,yaw=Estate.dealerCurb(R,d) say("out") dispatch(p,i,curb,yaw) end return end
+        if what~="buy" then return end
+        if owns(p,m.id) then say("own") return end
+        local res=Economy.buy(p,m.id) say(res==true and "sold" or (res=="temporary" or res=="cash") and res or "fail")
+    end
     function ops.guestInvite(p,uid) guests.invite(p,uid) end
     function ops.guestAccept(p,token) guests.accept(p,token) end
     function ops.guestDecline(p,token) guests.decline(p,token) end
@@ -1453,25 +1483,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                local hall=buildHall(R,Motors,d,c.auction)
-                local curb,yaw=Estate.dealerCurb(R,d)
-                for _,b in ipairs(hall.boards) do
-                    local m=Motors[b.car]
-                    local name=(m.title or m.name).." "..(m.series or "")
-                    b.prompt.Triggered:Connect(function(p)
-                        local root=c.rootOf(p)
-                        local pr=profile[p]
-                        if not pr or not root or not p:GetAttribute("OnFoot") or (root.Position-b.part.Position).Magnitude>16 then return end
-                        if c.stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
-                        if not Motors.sourceReady(m) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
-                        if owns(p,m.id) then dispatch(p,b.car,curb,yaw) return end
-                        if not Economy.sure(p,m.id) then note(p,name.."  •  "..money(m.price).."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
-                        local res=Economy.buy(p,m.id)
-                        if res==true then note(p,"КУПЛЕНО: "..name.."  •  СТОИТ В ВАШЕМ ПАРКИНГЕ  •  ЕЩЁ РАЗ — ВЫЕХАТЬ СЕЙЧАС")
-                        elseif res=="temporary" then note(p,"СОХРАНЕНИЕ НЕДОСТУПНО  •  ПОКУПКА ОТМЕНЕНА")
-                        elseif res=="cash" then note(p,name.." СТОИТ "..money(m.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ") else note(p,"ПОКУПКА НЕ УДАЛАСЬ") end
-                    end)
-                end
+                buildHall(R,Motors,d,c.auction)
             end)
             if not ok then warn("[NYD] dealer "..d.id..": "..tostring(err)) end
             task.wait()
@@ -1765,7 +1777,7 @@ function Estate.client(c)
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
                         local car=p:GetAttribute("Car")
-                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
+                        if car then hall.cars[#hall.cars+1]={i=car,out=p:GetAttribute("Out")==true,cf=p.CFrame+V(0,.06,0),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
                         -- the hall stands in the car's world too: walls, stands, planters
                         if R.space and (p.CanCollide or p:GetAttribute("CarOnly")) then
                             if p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then
@@ -1811,7 +1823,10 @@ function Estate.client(c)
         else
             for _,h in ipairs(halls) do
                 local d=V(h.at.X-pos.X,0,h.at.Z-pos.Z).Magnitude
-                if d<(G.quality<=2 and 170 or 300) then for k,s in ipairs(h.cars) do if k<=budget then want[s.key]={i=s.i,cf=s.cf,spin=d<95 and street.on} end end end
+                if d<(G.quality<=2 and 170 or 300) then -- in the hall: the whole row, the nearest first; from the street what the quality allows
+                    local list={} for _,s in ipairs(h.cars) do list[#list+1]={s=s,d=s.auction and 0 or (s.out and d<62) and 1e4 or (s.cf.Position-pos).Magnitude} end table.sort(list,function(a,b) return a.d<b.d end)
+                    for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,8) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} end end
+                end
             end
         end
         -- the open garage of the beach house: the owner's two best cars, two show cars for everybody else
@@ -1921,7 +1936,7 @@ function Estate.client(c)
             if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
         end
     end
-    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) else guestEvent(op,a) end end)
+    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) elseif op=="dealer" then if G.showroom then G.showroom.result(a) end else guestEvent(op,a) end end)
     local lastRoom=player:GetAttribute("InApartment")
     player:GetAttributeChangedSignal("InApartment"):Connect(function()
         local room=player:GetAttribute("InApartment")

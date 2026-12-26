@@ -738,49 +738,29 @@ function Copter.client(c)
             W.high(out_ and root.Position or nil)
         end
     end
-    -- ---------- the showroom: three turning machines, a board and a panel for each
-    local shopGui=Instance.new("ScreenGui") shopGui.Name="NYDHeliShop" shopGui.ResetOnSpawn=false shopGui.IgnoreGuiInset=true shopGui.DisplayOrder=61 shopGui.Enabled=false shopGui.Parent=player.PlayerGui
-    local card=box(shopGui,1,.5,-22,0,330,336,ink,.08)
-    local scale=Instance.new("UIScale") scale.Parent=card
-    local function line(y,h,size,color,font) local t=word(card,"",size,color,font) t.Position=UDim2.fromOffset(20,y) t.Size=UDim2.fromOffset(290,h) t.TextXAlignment=Enum.TextXAlignment.Left t.TextWrapped=true return t end
-    local title,price,info,spec=line(16,30,24),line(48,24,19,amber),line(76,38,13,rgb(0xB9C4CE),Enum.Font.GothamMedium),line(116,22,13,white,Enum.Font.GothamMedium)
-    local tone=line(146,18,12,rgb(0xB9C4CE)) local swatches={}
-    for i,q in ipairs(Copter.colors) do
-        local b=button(card,0,0,20+((i-1)%8)*37,168,31,31,"",1,rgb(q[2]),0) local s=Instance.new("UIStroke") s.Thickness=2.5 s.Color=white s.Transparency=.8 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=b
-        swatches[i]=s b.Activated:Connect(function() K.pick(i) end)
-    end
-    local buy=button(card,0,0,20,216,290,52,"",17,rgb(0x2E8B57),0) local close=button(card,0,0,20,276,290,42,"ЗАКРЫТЬ",14,rgb(0x24303C),0)
-    local function dots(n) local s=tostring(n):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","") return "$"..s end
+    -- ---------- the showroom: three machines stand in a row, the sellers and the card are those of the car dealers (module Showroom)
+    local function dots(n) local s=tostring(n):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") return "$"..s end
     local function owned(id) for q in string.gmatch(player:GetAttribute("Copters") or "","[^,]+") do local a,b=string.match(q,"^(%a+):(%d+)$") if a==id then return tonumber(b) end end return nil end
     K.owned=owned
-    local function redraw()
-        local m=K.view if not m then return end
-        local mine=owned(m.id)
-        title.Text=m.title price.Text=mine and "ВАШ ВЕРТОЛЁТ" or dots(m.price) info.Text=m.text
-        spec.Text=string.format("%d %s   •   %d км/ч",m.seats,m.seats<5 and "места" or "мест",m.top) tone.Text="ЦВЕТ:  "..Copter.colors[K.tone][1]
-        for i,s in ipairs(swatches) do s.Transparency=i==K.tone and 0 or .8 end
-        local cash=player:GetAttribute("Cash") or 0
-        local can=mine or cash>=m.price
-        buy.Text=mine and "ВЫВЕСТИ НА ПЛОЩАДКУ" or can and (K.sure and "ТОЧНО КУПИТЬ?" or "КУПИТЬ") or "НЕ ХВАТАЕТ "..dots(m.price-cash)
-        buy.BackgroundColor3=can and rgb(K.sure and 0xC96A1E or 0x2E8B57) or rgb(0x4A5058)
-        local vp=workspace.CurrentCamera.ViewportSize scale.Scale=clamp(vp.Y/430,.72,1.15)
+    local floorAt=C(X+6415,.92,2905)*A(0,pi,0)
+    local tones={}
+    local hall={id="skyline",name="SKYLINE HELI",base=floorAt,W=222,D=113,lane=-25,near=330,pace=12.5,homes={V(-60,0,-6),V(60,0,-6),V(0,0,-52)},tie=0x1F6FA8,items={},colors=Copter.colors,
+        mineText="Эта уже ваша. Вывести на площадку?",mineWord="ВАШ ВЕРТОЛЁТ",takeText="ВЫВЕСТИ НА ПЛОЩАДКУ",after="Вертолёт ждёт перед салоном"}
+    for i,m in ipairs(Copter.models) do
+        local p=Copter.stands[i]
+        hall.items[i]={at=floorAt:ToObjectSpace(C(X+p.X,p.Y,p.Z)*A(0,pi+.42,0)),half=V(3.4+m.radius*.12,m.tall/2,m.length*.42),maker="SKYLINE",name=m.title,kind=m.seats..(m.seats<5 and " места" or " мест"),price=m.price,line=m.text..".",
+            bars={{"СКОРОСТЬ",m.top.." км/ч",m.top/290},{"НАБОР ВЫСОТЫ",string.format("%.0f м/с",m.climb*.28),m.climb/62},{"МАНЁВРЕННОСТЬ",string.format("%.1f",m.turn*7).." / 10",m.turn/1.43}}}
     end
-    function K.open(i)
-        local m=Copter.models[i]
-        if not m or K.flying then return end
-        K.view=m K.sure=false K.tone=owned(m.id) or m.color shopGui.Enabled=true redraw()
-    end
-    function K.close() K.view=nil shopGui.Enabled=false end
-    function K.pick(i) K.tone=i K.sure=false local s=K.view and K.stands[K.view.index] if s then s.tint(i) end redraw() end
-    function K.buy()
-        local m=K.view if not m or not net then return end
-        if not owned(m.id) then
-            if (player:GetAttribute("Cash") or 0)<m.price then return end
-            if not K.sure then K.sure=true redraw() return end
-        end
-        K.sure=false net:FireServer("buy",m.id,K.tone)
-    end
-    buy.Activated:Connect(function() K.buy() end) close.Activated:Connect(function() K.close() end)
+    function hall.mine(k) return owned(Copter.models[k].id)~=nil end
+    function hall.tone(k) return tones[k] or owned(Copter.models[k].id) or Copter.models[k].color end
+    function hall.paint(k,i) tones[k]=i K.tone=i local u=K.stands[k] if u then u.tint(i) end end
+    function hall.select(k) K.view=Copter.models[k] K.tone=hall.tone(k) end
+    function hall.closed() K.view=nil end
+    function hall.buy(k) if net then net:FireServer("buy",Copter.models[k].id,hall.tone(k)) end end
+    hall.take=hall.buy
+    K.hall=hall
+    function K.open(i) return G.showroom and G.showroom.open(hall,i) end
+    function K.close() if G.showroom and G.showroom.on and G.showroom.on.hall==hall then G.showroom.close() end end
     local near=false
     function K.shop(dt)
         local char=player.Character local hrp=char and char:FindFirstChild("HumanoidRootPart")
@@ -792,23 +772,12 @@ function Copter.client(c)
         end
         if not here then return end
         for i,m in ipairs(Copter.models) do
-            local u=K.stands[i]
-            if not u then
-                u=Copter.visual(m,m.color,folder,G)
-                if u then
-                    K.stands[i]=u u.hull.CanCollide=true
-                    local pr=Instance.new("ProximityPrompt") pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Осмотреть и купить" pr.ObjectText=m.title.."  •  "..dots(m.price) pr.HoldDuration=.2 pr.MaxActivationDistance=20 pr.RequiresLineOfSight=false pr.Parent=u.hull
-                    pr.Triggered:Connect(function() K.open(i) end)
-                end
+            if not K.stands[i] then
+                local u=Copter.visual(m,hall.tone(i),folder,G)
+                if u then K.stands[i]=u u.hull.CanCollide=true u.pose(floorAt*hall.items[i].at) end
             end
-            if u then local p=Copter.stands[i] u.pose(C(X+p.X,p.Y,p.Z)*A(0,os.clock()*.16+i,0)) end
-        end
-        if K.view then
-            local p=Copter.stands[K.view.index]
-            if not player:GetAttribute("OnFoot") or (at.X-X-p.X)^2+(at.Z-p.Z)^2>62^2 then K.close() end
         end
     end
-    player:GetAttributeChangedSignal("Copters"):Connect(redraw) player:GetAttributeChangedSignal("Cash"):Connect(redraw)
     -- ---------- network
     task.spawn(function()
         local root=c.root
@@ -817,8 +786,8 @@ function Copter.client(c)
         K.net,K.wire=net,wire
         net.OnClientEvent:Connect(function(op,a,b,d,e)
             if op=="fly" then K.start(a)
-            elseif op=="note" then K.say(a,3.6)
-            elseif op=="bought" then K.close() K.say("ПОЗДРАВЛЯЕМ! "..byId[a].title.." ЖДЁТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",5) if c.mix then pcall(function() c.mix:chime() end) end
+            elseif op=="note" then if G.showroom and G.showroom.on and G.showroom.on.hall==hall then G.showroom.result("fail",a) else K.say(a,3.6) end
+            elseif op=="bought" then if K.view then G.showroom.result("sold") else K.say("ПОЗДРАВЛЯЕМ! "..byId[a].title.." ЖДЁТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",5) end
             elseif op=="pad" then K.close() K.say(byId[a].title.." СТОИТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",4)
             elseif op=="back" and K.flying then local s=K.flying.s s.x,s.y,s.z,s.yaw,s.vx,s.vy,s.vz=a,b,d,e,0,0,0
             elseif op=="boom" and G.boom then G.boom.fire(a,14,{car=true}) end

@@ -41,6 +41,7 @@ slab(6415+s*224,18,2905,2,36,230,"Window")
 slab(6415+s*129,18,3019,192,36,1.4,"Window")
 end
 slab(6415,37,2905,452,2,232,"Roof")
+for _,s in ipairs({-1,1})do slab(6415+s*72,2.7,2909,16,3.6,3.4,"Rail")end
 slab(6340,45,2230,38,90,38,"Tower")
 for _,x in ipairs({4800,5040})do slab(x,20,2228,196,40,230,"Hangar")end
 end
@@ -212,6 +213,7 @@ p(0,3,-88,52,4.4,8,wood,M.Wood)
 p(0,5.4,-88,54,.5,10,0xF4F4F2,M.Marble)
 p(0,1.4,-83.8,52,.3,.3,ice,M.Neon)
 for _,s in ipairs({-1,1})do
+p(s*72,2.6,4,16,3.4,3.2,wood,M.Wood)p(s*72,4.45,4,17,.3,4.2,0xF4F4F2,M.Marble)p(s*72,1.3,5.7,15.4,.2,.12,ice,M.Neon)p(s*72,2.9,5.65,9,1.5,.06,ink,M.SmoothPlastic,{text="ПРОДАЖА",color=ice})
 for j=0,2 do
 local x=s*(78+j*17)
 p(x,2,78,12,2.2,6,0x23303B,M.Fabric)p(x,4.4,80.6,12,4.2,1.6,0x23303B,M.Fabric)

@@ -61,6 +61,21 @@ function Peds.prepare()
         m.PrimaryPart=m.HumanoidRootPart m.Name="Vince"
         local cast=Instance.new("Folder") cast.Name="NYDCast" m.Parent=cast cast.Parent=game:GetService("ReplicatedStorage")
     end)
+    task.spawn(function() -- R78: the sellers of the showrooms (module Showroom): dark suits, plain hair
+        local cast=Instance.new("Folder") cast.Name="NYDSellerCast" cast.Parent=game:GetService("ReplicatedStorage")
+        for i,q in ipairs({{0x20262F,0x1B2027,0xE0B08C,"376526888",1.02,1},{0x343A46,0x22262E,0xC99672,"48474294",.97,.92},{0x2B2A33,0x1E1D24,0x8A583F,"63690008",1.04,1}}) do
+            local d=Instance.new("HumanoidDescription") local coat,face=rgb(q[1]),rgb(q[3])
+            d.HeadColor=face d.TorsoColor=coat d.LeftArmColor=coat d.RightArmColor=coat d.LeftLegColor=rgb(q[2]) d.RightLegColor=d.LeftLegColor d.HeightScale=q[5] d.WidthScale=q[6] d.HairAccessory=q[4]
+            local ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
+            if not ok then d.HairAccessory="" ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end) end
+            d:Destroy()
+            if ok and m and m:FindFirstChild("HumanoidRootPart") then
+                for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=p.Name=="HumanoidRootPart" p.CanCollide=false p.CanTouch=false elseif p:IsA("LuaSourceContainer") then p:Destroy() end end
+                for _,n in ipairs({"LeftHand","RightHand"}) do local p=m:FindFirstChild(n) if p then p:SetAttribute("Skin",face) end end
+                m.PrimaryPart=m.HumanoidRootPart m.Name="Seller"..i m.Parent=cast
+            else warn("[NYD] showrooms: no figure "..i) end
+        end
+    end)
     for i=1,10 do
         local d=Instance.new("HumanoidDescription")
         local face=rgb(pick("",skin))

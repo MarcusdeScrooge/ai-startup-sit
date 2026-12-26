@@ -1748,6 +1748,7 @@ local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
 local M=Enum.Material
 local Villa=require(script.Parent:WaitForChild("Villa"))
+local Show=require(script.Parent:WaitForChild("Showroom"))
 Estate.Villa=Villa
 local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
@@ -1786,7 +1787,6 @@ function Estate.frame(R,d)
     return C(R.origin+(g[1]+g[3])/2,.16,(g[2]+g[4])/2)*A(0,pi/2,0)*C(0,0,18) -- the front looks at the avenue in the west
 end
 function Estate.dealerCurb(R,d) return Estate.curb(R,Estate.frame(R,d)*C(0,0,-112)) end
-Estate.stands={{-19,-20},{19,-20},{-52,-20},{52,-20},{-19,17},{19,17},{-52,17},{52,17}}
 function Estate.stock(Motors,class)
     local list={}
     for i,s in ipairs(Motors) do if not s.hidden and not s.auctionOnly and s.class==class and (s.price or 0)>0 then list[#list+1]=i end end
@@ -2583,7 +2583,7 @@ local function buildHall(R,Motors,d,auction)
         T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,mark,nil,{ghost=true,soft=true}),mark)
         local m=special and auctionCar or stock[#stock-(i-1)]
         if m then
-            local p=part(at(x,1.2,-80),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
+            local p=part(at(x,1.2,-80)*A(0,x<0 and -.75 or .75,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
             if special then
                 local foot=at(x,0,-66)
                 part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
@@ -2601,33 +2601,49 @@ local function buildHall(R,Motors,d,auction)
     if lux then for _,q in ipairs({{-36,0},{0,-2},{36,0}}) do T.chandelier(at(q[1],H-4.4,q[2]),4.6,3) end
     elseif black then for i=0,5 do for j=0,2 do local c=at(-60+i*24,H-.8,-30+j*28) for k=0,5 do local a=k*pi/3 glow(c*C(math.sin(a)*5,0,math.cos(a)*5)*A(0,a,0),5.6,.16,.24,k%3==0 and S.mark or S.light) end end end
     else for i=-3,3 do part(at(i*20,H-1.2,0),1,1.6,D1,0x1F2125,M.Metal,{ghost=true}) end end
-    for _,q in ipairs({{-48,-20},{0,-24},{48,-20},{-48,22},{0,20},{48,22}}) do local g=part(at(q[1],H-1,q[2]),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true}) T.point(g,S.light,46,1.35) end
+    for _,q in ipairs({{-46,-24},{0,-20},{46,-24}}) do local g=part(at(q[1],H-1,q[2]),.4,.2,.4,0xFFFFFF,M.Neon,{ghost=true,soft=true}) T.point(g,S.light,46,1.35) end
     -- back wall with the promise of the house, reception, a place to sit
     local wall=part(at(0,12.6,D1/2-.3),64,5,.3,black and 0x0B0C0E or lux and 0x17130E or 0x23262B,M.Metal,{ghost=true}) T.sign(wall,Enum.NormalId.Front,d.tag,S.text,S.font,2)
     if lux or black then for x=-66,66,12 do part(at(x,H/2,D1/2-.15),.35,H-1,.3,S.frame[1],S.frame[2],{ghost=true}) if black then glow(at(x+1,H/2,D1/2-.2),.16,H-2,.12,S.mark) end end end
-    if not put(T,"desk",at(0,.55,D1/2-7),1.1) then part(at(0,2.2,D1/2-7),18,3.4,3,S.frame[1],S.frame[2]) end
-    for _,q in ipairs({-1,1}) do if not put(T,lux and "sofaC" or "sofaD",at(q*(lux and 20 or 25),.55,D1/2-5.4),lux and 1.2 or .62) then T.sofa(at(q*22,.55,D1/2-4),9,0x3A3F46,M.Leather) end put(T,"tree1",at(q*12.6,.55,D1/2-3.6),1.1) end
-    -- stands with price boards
-    local boards={}
-    for k,pos in ipairs(Estate.stands) do
-        local m=stock[k]
-        if not m then break end
-        local s=Motors[m]
-        local c=at(pos[1],.55,pos[2])
-        local r=22
-        T.disc(c*C(0,.35,0),.7,r,lux and 0xFFFFFF or black and 0x0D0E11 or 0x33363B,lux and M.Marble or M.SmoothPlastic,{refl=.16}) T.disc(c*C(0,.12,0),.24,r+1.2,S.mark,M.Neon,{ghost=true,soft=true})
-        if lux then T.disc(c*C(0,.72,0),.06,r-1.4,GOLD,M.Metal,{ghost=true,soft=true,alpha=.7}) end
-        local p=part(c*C(0,.7,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m)
-        local front=c*C(pos[1]<0 and 9.8 or -9.8,0,-9)
-        part(front*C(0,1.3,0),.5,2.6,.5,S.frame[1],S.frame[2])
-        local b=part(front*C(0,3.1,0)*A(-.3,0,0),6.4,2.9,.25,0x0F1115,M.Metal) glow(front*C(0,1.72,-.36),6.4,.12,.12,S.mark)
-        T.sign(b,Enum.NormalId.Front,(s.title or s.name).." "..(s.series or "").."\n"..money(s.price).."\n"..s.kind,0xFFFFFF,Enum.Font.GothamBold)
-        local pr=T.prompt(b,"Купить  •  "..money(s.price),(s.title or s.name).." "..(s.series or ""),{dist=11,hold=.35})
-        boards[#boards+1]={part=b,prompt=pr,car=m}
+    -- R78: the row. Every car on its own place, all turned the same way; who wants one talks to a seller (module Showroom)
+    local n=math.min(#stock,8)
+    for k=1,n do
+        local s=Motors[stock[k]]
+        local c=at(0,.55,0)*Show.place(k,n)
+        part(c*C(0,.05,0),9.6,.1,20,lux and 0xFFFFFF or black and 0x0D0E11 or 0x3A3E44,lux and M.Marble or M.SmoothPlastic,{refl=.14,ghost=true,soft=true})
+        for _,q in ipairs({-1,1}) do glow(c*C(q*4.85,.08,0),.12,.08,20,lux and GOLD or S.light) end glow(c*C(0,.08,-10),9.8,.08,.16,S.mark)
+        -- a long lamp over each car
+        part(c*C(0,H-2.1,0),6.4,.5,17,0x17191D,M.Metal,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do local g=glow(c*C(q*2.1,H-2.4,0),.5,.14,16,S.light) if q==1 then T.point(g,S.light,24,.95) end end
+        local p=part(c*C(0,.1,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",stock[k])
+        part(c*C(0,2.4,0),7.2,4.6,17.4,0,nil,{alpha=1,soft=true}).CanQuery=false -- nobody walks through it
+        local front=base*C((k-(n+1)/2)*Show.STEP+5.7,.55,Show.DEPTH-9)
+        part(front*C(0,1,0),.3,2,.3,S.frame[1],S.frame[2],{ghost=true})
+        local b=part(front*C(0,2.3,0)*A(-.42,0,0),4.2,2,.16,0x0F1115,M.Metal,{ghost=true})
+        T.sign(b,Enum.NormalId.Front,(s.title or s.name).."\n"..(s.series or s.name).."\n"..money(s.price),0xFFFFFF,Enum.Font.GothamBold)
     end
+    -- the floor in front of it: a way from the door, two desks of the sellers, two corners to sit in
+    part(at(0,.57,-22),11,.05,47,lux and 0x6B1020 or black and 0x2A2D33 or 0x565B61,M.Carpet,{ghost=true,soft=true}) part(at(0,.57,Show.LANE),W1-4,.05,4.6,lux and 0x6B1020 or black and 0x2A2D33 or 0x565B61,M.Carpet,{ghost=true,soft=true})
+    for _,q in ipairs({-1,1}) do
+        local desk=at(q*36,.55,-16)
+        part(desk*C(0,1.5,0),12,3,3.2,black and 0x14161A or lux and 0xF3EEE5 or 0x4A3A2E,lux and M.Marble or M.Wood) part(desk*C(0,3.1,0),12.8,.25,4,S.frame[1],S.frame[2],{refl=.1}) glow(desk*C(0,.35,-1.66),11.6,.12,.08,S.mark)
+        part(desk*C(3.2,3.9,.2),2.6,1.5,.12,0x101216,M.Metal,{ghost=true}) part(desk*C(3.2,3.3,.2),.3,.5,.3,0x101216,M.Metal,{ghost=true}) part(desk*C(-3.4,3.28,-.4),1.2,.1,1.6,0xF4F5F6,nil,{ghost=true,soft=true})
+        T.sign(part(desk*C(0,1.7,-1.64),7,1.3,.06,black and 0x14161A or lux and 0xF3EEE5 or 0x4A3A2E,nil,{ghost=true,soft=true}),Enum.NormalId.Front,"ПРОДАЖА",S.mark,S.font)
+        part(at(q*58,.58,-31),20,.06,17,lux and 0xC9B48A or black and 0x24272C or 0x7A6E60,M.Fabric,{ghost=true,soft=true})
+        if not put(T,lux and "sofaC" or "sofaD",at(q*59,.55,-26),lux and 1.1 or .6) then T.sofa(at(q*59,.55,-26),9,0x3A3F46,M.Leather) end put(T,"coffee",at(q*59,.55,-34),1)
+        put(T,"tree1",at(q*67,.55,-41),1.1) put(T,"tree2",at(q*66,.55,41),1.2) put(T,"tree2",at(q*22,.55,42),1.2)
+        glow(at(q*(W1/2-.2),3.2,D1/4),.12,.16,D1/2-2,S.mark) glow(at(q*(W1/2-.2),H-3.4,D1/4),.12,.16,D1/2-2,S.light)
+        for i=0,4 do
+            local w=at(q*(W1/2-.35),10,6+i*8.4)
+            if q<0 then -- wheels on the wall
+                part(w,.6,5,5,0x141518,M.SmoothPlastic,{shape=Enum.PartType.Cylinder,ghost=true}) part(w*C(.32,0,0),.2,3.7,3.7,({0xC9CDD2,0x2A2C30,0xB98A3E,0x8D9298,0xE4E7EA})[i+1],M.Metal,{shape=Enum.PartType.Cylinder,ghost=true,refl=.12}) part(w*C(.46,0,0),.12,.9,.9,0x101114,M.Metal,{shape=Enum.PartType.Cylinder,ghost=true})
+                for j=0,4 do part(w*A(j*2*pi/5,0,0)*C(.45,1.05,0),.1,1.5,.42,0x1B1D21,M.Metal,{ghost=true,soft=true}) end
+            else for j=0,1 do part(w*C(0,j*4.4-2.2,0),.3,4,7.2,({{0xB3202A,0xE6B422},{0x15489A,0x1E7A4D},{0xE9EBEE,0x16181B},{0xD9631E,0x5A2E8C},{0x8FA6B8,0x6B1424}})[i+1][j+1],M.SmoothPlastic,{refl=.22,ghost=true}) end end
+        end
+    end
+    glow(at(0,3.2,D1/2-.2),W1-2,.16,.12,S.mark) glow(at(0,H-3.4,D1/2-.2),W1-2,.16,.12,S.light)
     model:SetAttribute("Parts",#model:GetDescendants())
     model.Parent=workspace
-    return {model=model,boards=boards}
+    return {model=model}
 end
 
 -- ===================================================================== server
@@ -3070,6 +3086,20 @@ function Estate.server(c)
         if f and at and owns(p,id) and (V(at.X,0,at.Z)-f.curb).Magnitude<40 then garage(p,id) end
     end
     function ops.home(p) garage(p,p:GetAttribute("Home") or "studio") end
+    function ops.dealer(p,id,what,motor) -- R78: what the visitor says to a seller of a showroom
+        local d,i for _,q in ipairs(R.dealers) do if q.id==id then d=q end end for k,m in ipairs(Motors) do if m.id==motor then i=k end end
+        local m=i and Motors[i] local root,pr=c.rootOf(p),profile[p]
+        if not d or not m or m.class~=d.class or m.auctionOnly or m.street or (m.price or 0)<=0 or not root or not pr or not p:GetAttribute("OnFoot") then return end
+        local at=Estate.frame(R,d):PointToObjectSpace(root.Position)
+        if math.abs(at.X)>78 or math.abs(at.Z)>56 or math.abs(at.Y)>24 then return end
+        local function say(r) net:FireClient(p,"dealer",r,m.id) end
+        if c.stars(p)>0 then say("stars") return end
+        if not Motors.sourceReady(m) then say("wait") return end
+        if what=="drive" then if owns(p,m.id) then local curb,yaw=Estate.dealerCurb(R,d) say("out") dispatch(p,i,curb,yaw) end return end
+        if what~="buy" then return end
+        if owns(p,m.id) then say("own") return end
+        local res=Economy.buy(p,m.id) say(res==true and "sold" or (res=="temporary" or res=="cash") and res or "fail")
+    end
     function ops.guestInvite(p,uid) guests.invite(p,uid) end
     function ops.guestAccept(p,token) guests.accept(p,token) end
     function ops.guestDecline(p,token) guests.decline(p,token) end
@@ -3194,25 +3224,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                local hall=buildHall(R,Motors,d,c.auction)
-                local curb,yaw=Estate.dealerCurb(R,d)
-                for _,b in ipairs(hall.boards) do
-                    local m=Motors[b.car]
-                    local name=(m.title or m.name).." "..(m.series or "")
-                    b.prompt.Triggered:Connect(function(p)
-                        local root=c.rootOf(p)
-                        local pr=profile[p]
-                        if not pr or not root or not p:GetAttribute("OnFoot") or (root.Position-b.part.Position).Magnitude>16 then return end
-                        if c.stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
-                        if not Motors.sourceReady(m) then note(p,"МОДЕЛЬ ЕЩЁ НЕ ЗАГРУЗИЛАСЬ  •  ПОПРОБУЙТЕ ПОЗЖЕ") return end
-                        if owns(p,m.id) then dispatch(p,b.car,curb,yaw) return end
-                        if not Economy.sure(p,m.id) then note(p,name.."  •  "..money(m.price).."  •  НАЖМИТЕ ЕЩЁ РАЗ, ЧТОБЫ КУПИТЬ") return end
-                        local res=Economy.buy(p,m.id)
-                        if res==true then note(p,"КУПЛЕНО: "..name.."  •  СТОИТ В ВАШЕМ ПАРКИНГЕ  •  ЕЩЁ РАЗ — ВЫЕХАТЬ СЕЙЧАС")
-                        elseif res=="temporary" then note(p,"СОХРАНЕНИЕ НЕДОСТУПНО  •  ПОКУПКА ОТМЕНЕНА")
-                        elseif res=="cash" then note(p,name.." СТОИТ "..money(m.price).."  •  НЕ ХВАТАЕТ ДЕНЕГ") else note(p,"ПОКУПКА НЕ УДАЛАСЬ") end
-                    end)
-                end
+                buildHall(R,Motors,d,c.auction)
             end)
             if not ok then warn("[NYD] dealer "..d.id..": "..tostring(err)) end
             task.wait()
@@ -3506,7 +3518,7 @@ function Estate.client(c)
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
                         local car=p:GetAttribute("Car")
-                        if car then hall.cars[#hall.cars+1]={i=car,cf=C(p.Position+V(0,.06,0)),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
+                        if car then hall.cars[#hall.cars+1]={i=car,out=p:GetAttribute("Out")==true,cf=p.CFrame+V(0,.06,0),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
                         -- the hall stands in the car's world too: walls, stands, planters
                         if R.space and (p.CanCollide or p:GetAttribute("CarOnly")) then
                             if p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then
@@ -3552,7 +3564,10 @@ function Estate.client(c)
         else
             for _,h in ipairs(halls) do
                 local d=V(h.at.X-pos.X,0,h.at.Z-pos.Z).Magnitude
-                if d<(G.quality<=2 and 170 or 300) then for k,s in ipairs(h.cars) do if k<=budget then want[s.key]={i=s.i,cf=s.cf,spin=d<95 and street.on} end end end
+                if d<(G.quality<=2 and 170 or 300) then -- in the hall: the whole row, the nearest first; from the street what the quality allows
+                    local list={} for _,s in ipairs(h.cars) do list[#list+1]={s=s,d=s.auction and 0 or (s.out and d<62) and 1e4 or (s.cf.Position-pos).Magnitude} end table.sort(list,function(a,b) return a.d<b.d end)
+                    for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,8) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} end end
+                end
             end
         end
         -- the open garage of the beach house: the owner's two best cars, two show cars for everybody else
@@ -3662,7 +3677,7 @@ function Estate.client(c)
             if s.spin and (G.quality>=2) then s.a+=dt*.22 s.m:PivotTo(s.cf*A(0,s.a,0)) end
         end
     end
-    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) else guestEvent(op,a) end end)
+    net.OnClientEvent:Connect(function(op,a) if op=="studio" then c.studio(a) elseif op=="showcase" then showcaseEvent(a) elseif op=="dealer" then if G.showroom then G.showroom.result(a) end else guestEvent(op,a) end end)
     local lastRoom=player:GetAttribute("InApartment")
     player:GetAttributeChangedSignal("InApartment"):Connect(function()
         local room=player:GetAttribute("InApartment")
@@ -15997,6 +16012,7 @@ slab(6415+s*224,18,2905,2,36,230,"Window")
 slab(6415+s*129,18,3019,192,36,1.4,"Window")
 end
 slab(6415,37,2905,452,2,232,"Roof")
+for _,s in ipairs({-1,1})do slab(6415+s*72,2.7,2909,16,3.6,3.4,"Rail")end
 slab(6340,45,2230,38,90,38,"Tower")
 for _,x in ipairs({4800,5040})do slab(x,20,2228,196,40,230,"Hangar")end
 end
@@ -16168,6 +16184,7 @@ p(0,3,-88,52,4.4,8,wood,M.Wood)
 p(0,5.4,-88,54,.5,10,0xF4F4F2,M.Marble)
 p(0,1.4,-83.8,52,.3,.3,ice,M.Neon)
 for _,s in ipairs({-1,1})do
+p(s*72,2.6,4,16,3.4,3.2,wood,M.Wood)p(s*72,4.45,4,17,.3,4.2,0xF4F4F2,M.Marble)p(s*72,1.3,5.7,15.4,.2,.12,ice,M.Neon)p(s*72,2.9,5.65,9,1.5,.06,ink,M.SmoothPlastic,{text="ПРОДАЖА",color=ice})
 for j=0,2 do
 local x=s*(78+j*17)
 p(x,2,78,12,2.2,6,0x23303B,M.Fabric)p(x,4.4,80.6,12,4.2,1.6,0x23303B,M.Fabric)
@@ -17199,49 +17216,29 @@ function Copter.client(c)
             W.high(out_ and root.Position or nil)
         end
     end
-    -- ---------- the showroom: three turning machines, a board and a panel for each
-    local shopGui=Instance.new("ScreenGui") shopGui.Name="NYDHeliShop" shopGui.ResetOnSpawn=false shopGui.IgnoreGuiInset=true shopGui.DisplayOrder=61 shopGui.Enabled=false shopGui.Parent=player.PlayerGui
-    local card=box(shopGui,1,.5,-22,0,330,336,ink,.08)
-    local scale=Instance.new("UIScale") scale.Parent=card
-    local function line(y,h,size,color,font) local t=word(card,"",size,color,font) t.Position=UDim2.fromOffset(20,y) t.Size=UDim2.fromOffset(290,h) t.TextXAlignment=Enum.TextXAlignment.Left t.TextWrapped=true return t end
-    local title,price,info,spec=line(16,30,24),line(48,24,19,amber),line(76,38,13,rgb(0xB9C4CE),Enum.Font.GothamMedium),line(116,22,13,white,Enum.Font.GothamMedium)
-    local tone=line(146,18,12,rgb(0xB9C4CE)) local swatches={}
-    for i,q in ipairs(Copter.colors) do
-        local b=button(card,0,0,20+((i-1)%8)*37,168,31,31,"",1,rgb(q[2]),0) local s=Instance.new("UIStroke") s.Thickness=2.5 s.Color=white s.Transparency=.8 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=b
-        swatches[i]=s b.Activated:Connect(function() K.pick(i) end)
-    end
-    local buy=button(card,0,0,20,216,290,52,"",17,rgb(0x2E8B57),0) local close=button(card,0,0,20,276,290,42,"ЗАКРЫТЬ",14,rgb(0x24303C),0)
-    local function dots(n) local s=tostring(n):reverse():gsub("(%d%d%d)","%1 "):reverse():gsub("^ ","") return "$"..s end
+    -- ---------- the showroom: three machines stand in a row, the sellers and the card are those of the car dealers (module Showroom)
+    local function dots(n) local s=tostring(n):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") return "$"..s end
     local function owned(id) for q in string.gmatch(player:GetAttribute("Copters") or "","[^,]+") do local a,b=string.match(q,"^(%a+):(%d+)$") if a==id then return tonumber(b) end end return nil end
     K.owned=owned
-    local function redraw()
-        local m=K.view if not m then return end
-        local mine=owned(m.id)
-        title.Text=m.title price.Text=mine and "ВАШ ВЕРТОЛЁТ" or dots(m.price) info.Text=m.text
-        spec.Text=string.format("%d %s   •   %d км/ч",m.seats,m.seats<5 and "места" or "мест",m.top) tone.Text="ЦВЕТ:  "..Copter.colors[K.tone][1]
-        for i,s in ipairs(swatches) do s.Transparency=i==K.tone and 0 or .8 end
-        local cash=player:GetAttribute("Cash") or 0
-        local can=mine or cash>=m.price
-        buy.Text=mine and "ВЫВЕСТИ НА ПЛОЩАДКУ" or can and (K.sure and "ТОЧНО КУПИТЬ?" or "КУПИТЬ") or "НЕ ХВАТАЕТ "..dots(m.price-cash)
-        buy.BackgroundColor3=can and rgb(K.sure and 0xC96A1E or 0x2E8B57) or rgb(0x4A5058)
-        local vp=workspace.CurrentCamera.ViewportSize scale.Scale=clamp(vp.Y/430,.72,1.15)
+    local floorAt=C(X+6415,.92,2905)*A(0,pi,0)
+    local tones={}
+    local hall={id="skyline",name="SKYLINE HELI",base=floorAt,W=222,D=113,lane=-25,near=330,pace=12.5,homes={V(-60,0,-6),V(60,0,-6),V(0,0,-52)},tie=0x1F6FA8,items={},colors=Copter.colors,
+        mineText="Эта уже ваша. Вывести на площадку?",mineWord="ВАШ ВЕРТОЛЁТ",takeText="ВЫВЕСТИ НА ПЛОЩАДКУ",after="Вертолёт ждёт перед салоном"}
+    for i,m in ipairs(Copter.models) do
+        local p=Copter.stands[i]
+        hall.items[i]={at=floorAt:ToObjectSpace(C(X+p.X,p.Y,p.Z)*A(0,pi+.42,0)),half=V(3.4+m.radius*.12,m.tall/2,m.length*.42),maker="SKYLINE",name=m.title,kind=m.seats..(m.seats<5 and " места" or " мест"),price=m.price,line=m.text..".",
+            bars={{"СКОРОСТЬ",m.top.." км/ч",m.top/290},{"НАБОР ВЫСОТЫ",string.format("%.0f м/с",m.climb*.28),m.climb/62},{"МАНЁВРЕННОСТЬ",string.format("%.1f",m.turn*7).." / 10",m.turn/1.43}}}
     end
-    function K.open(i)
-        local m=Copter.models[i]
-        if not m or K.flying then return end
-        K.view=m K.sure=false K.tone=owned(m.id) or m.color shopGui.Enabled=true redraw()
-    end
-    function K.close() K.view=nil shopGui.Enabled=false end
-    function K.pick(i) K.tone=i K.sure=false local s=K.view and K.stands[K.view.index] if s then s.tint(i) end redraw() end
-    function K.buy()
-        local m=K.view if not m or not net then return end
-        if not owned(m.id) then
-            if (player:GetAttribute("Cash") or 0)<m.price then return end
-            if not K.sure then K.sure=true redraw() return end
-        end
-        K.sure=false net:FireServer("buy",m.id,K.tone)
-    end
-    buy.Activated:Connect(function() K.buy() end) close.Activated:Connect(function() K.close() end)
+    function hall.mine(k) return owned(Copter.models[k].id)~=nil end
+    function hall.tone(k) return tones[k] or owned(Copter.models[k].id) or Copter.models[k].color end
+    function hall.paint(k,i) tones[k]=i K.tone=i local u=K.stands[k] if u then u.tint(i) end end
+    function hall.select(k) K.view=Copter.models[k] K.tone=hall.tone(k) end
+    function hall.closed() K.view=nil end
+    function hall.buy(k) if net then net:FireServer("buy",Copter.models[k].id,hall.tone(k)) end end
+    hall.take=hall.buy
+    K.hall=hall
+    function K.open(i) return G.showroom and G.showroom.open(hall,i) end
+    function K.close() if G.showroom and G.showroom.on and G.showroom.on.hall==hall then G.showroom.close() end end
     local near=false
     function K.shop(dt)
         local char=player.Character local hrp=char and char:FindFirstChild("HumanoidRootPart")
@@ -17253,23 +17250,12 @@ function Copter.client(c)
         end
         if not here then return end
         for i,m in ipairs(Copter.models) do
-            local u=K.stands[i]
-            if not u then
-                u=Copter.visual(m,m.color,folder,G)
-                if u then
-                    K.stands[i]=u u.hull.CanCollide=true
-                    local pr=Instance.new("ProximityPrompt") pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Осмотреть и купить" pr.ObjectText=m.title.."  •  "..dots(m.price) pr.HoldDuration=.2 pr.MaxActivationDistance=20 pr.RequiresLineOfSight=false pr.Parent=u.hull
-                    pr.Triggered:Connect(function() K.open(i) end)
-                end
+            if not K.stands[i] then
+                local u=Copter.visual(m,hall.tone(i),folder,G)
+                if u then K.stands[i]=u u.hull.CanCollide=true u.pose(floorAt*hall.items[i].at) end
             end
-            if u then local p=Copter.stands[i] u.pose(C(X+p.X,p.Y,p.Z)*A(0,os.clock()*.16+i,0)) end
-        end
-        if K.view then
-            local p=Copter.stands[K.view.index]
-            if not player:GetAttribute("OnFoot") or (at.X-X-p.X)^2+(at.Z-p.Z)^2>62^2 then K.close() end
         end
     end
-    player:GetAttributeChangedSignal("Copters"):Connect(redraw) player:GetAttributeChangedSignal("Cash"):Connect(redraw)
     -- ---------- network
     task.spawn(function()
         local root=c.root
@@ -17278,8 +17264,8 @@ function Copter.client(c)
         K.net,K.wire=net,wire
         net.OnClientEvent:Connect(function(op,a,b,d,e)
             if op=="fly" then K.start(a)
-            elseif op=="note" then K.say(a,3.6)
-            elseif op=="bought" then K.close() K.say("ПОЗДРАВЛЯЕМ! "..byId[a].title.." ЖДЁТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",5) if c.mix then pcall(function() c.mix:chime() end) end
+            elseif op=="note" then if G.showroom and G.showroom.on and G.showroom.on.hall==hall then G.showroom.result("fail",a) else K.say(a,3.6) end
+            elseif op=="bought" then if K.view then G.showroom.result("sold") else K.say("ПОЗДРАВЛЯЕМ! "..byId[a].title.." ЖДЁТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",5) end
             elseif op=="pad" then K.close() K.say(byId[a].title.." СТОИТ НА ПЛОЩАДКЕ ПЕРЕД САЛОНОМ",4)
             elseif op=="back" and K.flying then local s=K.flying.s s.x,s.y,s.z,s.yaw,s.vx,s.vy,s.vz=a,b,d,e,0,0,0
             elseif op=="boom" and G.boom then G.boom.fire(a,14,{car=true}) end
@@ -19214,6 +19200,287 @@ function Heist.client(c)
     return K
 end
 return Heist
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Showroom">
+        <Properties>
+          <string name="Name">Showroom</string>
+          <ProtectedString name="Source"><![CDATA[-- R78. Showrooms with people in them: cars and helicopters stand still in one row, a seller walks up to the visitor, tells what
+-- he is looking at and sells it. The hall itself is built by Estate (cars) and Airport (helicopters); money and ownership stay
+-- with the server (Estate ops.dealer, Copter S.buy). Everything here is only on the player's own device.
+local Show={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi,sin,cos,abs,min,max,clamp,floor=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.clamp,math.floor
+Show.STEP,Show.TURN,Show.DEPTH=16.6,.4,17 -- studs between two cars, how far each is turned, how deep in the hall the row stands
+Show.LANE=2.5 -- in front of the noses: the way of the sellers
+Show.HOMES={V(-36,.55,-11.5),V(36,.55,-11.5),V(-10,.55,-28)}
+function Show.place(k,n) return C((k-(n+1)/2)*Show.STEP,0,Show.DEPTH)*A(0,Show.TURN,0) end
+-- where a seller stands beside thing k: at its front corner, on the side away from the panel
+function Show.spot(at,half) return (at*C(-(half.X+1.9),0,-(half.Z-1.5))).Position end
+-- the way over the floor, in the hall's own measure: back to the lane, along it, up to the goal
+function Show.way(a,b,lane)
+    local t={} if (a-b).Magnitude<.2 then return t end
+    if abs(a.X-b.X)>1.2 then if abs(a.Z-lane)>.5 then t[#t+1]=V(a.X,a.Y,lane) end t[#t+1]=V(b.X,b.Y,lane) end
+    t[#t+1]=b return t
+end
+Show.WORDS={
+    hello={"Добрый день! Проходите, смотрите.","Здравствуйте. Что будем искать сегодня?","Рады видеть. Все машины на ходу."},
+    look={"Отличный выбор: %s.","%s. Документы готовы, ключи у меня.","%s. Можно забрать прямо сейчас."},
+    mine="Эта уже ваша. Подать ко входу?",cash="Чуть-чуть не хватает. Подождём вас.",sold="Поздравляю! Ключи и документы ваши.",
+    stars="С розыском не обслуживаем. Сначала оторвитесь от полиции.",temporary="Покупки сейчас не сохраняются. Зайдите чуть позже.",
+    wait="Машина ещё в пути, загружаем. Минуту.",fail="Не получилось оформить. Попробуем ещё раз?",out="Счастливого пути!",
+}
+-- c: G,R,player,street,freeze,Motors,Estate,net(),run,Atlas
+function Show.client(c)
+    local G,R,player,street=c.G,c.R,c.player,c.street
+    local K={halls={}}
+    local U,V2=UDim2.fromOffset,Vector2.new
+    local ink,line,paper,dim,amber,green=0x0C1118,0x2B3645,0xF4F8FC,0x9DB0C2,0xFFB03A,0x37B26B
+    local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+    local function money(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+    local function cash() return player:GetAttribute("Cash") or 0 end
+    -- ================================================================ the halls
+    for _,d in ipairs(R.dealers) do
+        local stock=c.Estate.stock(c.Motors,d.class) local n=min(#stock,8)
+        local h={id=d.id,name=d.name,base=c.Estate.frame(R,d),W=71,D=46,lane=Show.LANE,homes=Show.HOMES,near=150,items={}}
+        for k=1,n do local i=stock[k] local m=c.Motors[i]
+            h.items[k]={i=i,at=C(0,.65,0)*Show.place(k,n),half=V(3.7,2.3,8.7),maker=m.title or "",name=m.series or m.name,kind=(m.kind:gsub("%s*/%s*","  •  ")),price=m.price,
+                bars={{"СКОРОСТЬ",m.top.." км/ч",m.top/380},{"РАЗГОН",string.format("%.1f",clamp((m.accel or 40)/7.6,1,10)).." / 10",(m.accel or 40)/76},{"СЦЕПЛЕНИЕ",string.format("%.1f",clamp((m.grip or 1)*8,1,10)).." / 10",clamp((m.grip or 1)*.8,.1,1)}}}
+        end
+        function h.mine(k) return c.Motors[h.items[k].i].owned==true end
+        function h.buy(k) c.net():FireServer("dealer",d.id,"buy",c.Motors[h.items[k].i].id) end
+        function h.take(k) c.net():FireServer("dealer",d.id,"drive",c.Motors[h.items[k].i].id) end
+        h.takeText="ВЫЕХАТЬ СЕЙЧАС" h.after="Стоит в вашем паркинге"
+        K.halls[#K.halls+1]=h
+    end
+    function K.add(h) K.halls[#K.halls+1]=h end
+    function K.hall(id) for _,h in ipairs(K.halls) do if h.id==id then return h end end end
+    -- ================================================================ the sellers
+    local folder=Instance.new("Folder") folder.Name="NYDSellers" folder.Parent=workspace
+    local function source(i) local f=game:GetService("ReplicatedStorage"):FindFirstChild("NYDSellerCast") return f and f:FindFirstChild("Seller"..i) end
+    local POSE={ -- joints: x forward and up, z out to the side
+        rest={LeftShoulder={.42,-.42,.06},RightShoulder={.42,.42,-.06},LeftElbow={1.05,0,0},RightElbow={1.05,0,0}},
+        talk={LeftShoulder={.35,-.4,.06},RightShoulder={.75,.1,.12},LeftElbow={1,0,0},RightElbow={1.15,0,0}},
+        show={LeftShoulder={.4,-.4,.06},RightShoulder={.35,0,1.15},LeftElbow={1,0,0},RightElbow={.2,0,0}},
+        wave={LeftShoulder={.1,0,-.08},RightShoulder={2.7,0,.3},LeftElbow={.15,0,0},RightElbow={.35,0,0}},
+        walk={LeftShoulder={0,0,-.09},RightShoulder={0,0,.09},LeftElbow={.3,0,0},RightElbow={.3,0,0}},
+    }
+    local ARMS={"LeftShoulder","RightShoulder","LeftElbow","RightElbow"}
+    local function make(h,i)
+        local s={hall=h,i=i,home=h.homes[i],at=h.homes[i],yaw=0,step=0,pose="rest",arms={},way={},goal=nil}
+        for _,n in ipairs(ARMS) do s.arms[n]=table.clone(POSE.rest[n]) end
+        local p=Instance.new("Part") p.Name="Seller" p.Size=V(1,1,1) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Parent=folder s.part=p
+        local pr=Instance.new("ProximityPrompt") pr.Name="Talk" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Поговорить" pr.ObjectText="Продавец  •  "..h.name pr.HoldDuration=0 pr.MaxActivationDistance=10 pr.RequiresLineOfSight=false
+        pr.KeyboardKeyCode=Enum.KeyCode.E pr.GamepadKeyCode=Enum.KeyCode.ButtonY pr.Parent=p pr.Triggered:Connect(function() K.open(h,s.serve or h.closest or 1,s) end) s.prompt=pr
+        local g=Instance.new("BillboardGui") g.Size=U(270,46) g.StudsOffsetWorldSpace=V(0,4.3,0) g.MaxDistance=46 g.LightInfluence=0 g.Enabled=false g.Parent=p
+        local f=Instance.new("TextLabel") f.AnchorPoint=V2(.5,1) f.Position=UDim2.fromScale(.5,1) f.AutomaticSize=Enum.AutomaticSize.X f.Size=U(0,34) f.BackgroundColor3=rgb(ink) f.BackgroundTransparency=.14 f.BorderSizePixel=0 f.Font=Enum.Font.GothamBold f.TextSize=14 f.TextColor3=rgb(paper) f.Parent=g
+        local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,12) u.Parent=f local q=Instance.new("UIPadding") q.PaddingLeft=UDim.new(0,12) q.PaddingRight=UDim.new(0,12) q.Parent=f
+        s.bubble,s.words=g,f return s
+    end
+    local function say(s,text,t) s.words.Text=text s.bubble.Enabled=true s.quiet=os.clock()+(t or 4) end
+    local function dress(s) -- a dark suit: a white shirt front, a tie in the colour of the house, a badge
+        local torso for _,p in ipairs(s.rec.parts) do if p.Name=="UpperTorso" then torso=p end end if not torso then return end
+        s.torso=torso s.cloth={}
+        local function piece(x,y,z,w,h,d,color) local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Size=V(w,h,d) p.Color=rgb(color) p.Material=Enum.Material.SmoothPlastic p.Parent=s.rec.model s.cloth[#s.cloth+1]={p,C(x,y,z)} end
+        local z=-torso.Size.Z/2 local top=torso.Size.Y/2
+        piece(0,top-.5,z,.52,.98,.05,0xF4F5F6) piece(0,top-.52,z-.02,.15,.86,.05,s.hall.tie or 0x8C1D2C) piece(.55,top-.55,z,.3,.1,.05,0xD8B45A)
+    end
+    local function figure(s) -- the body comes when the hall is near and the people of the city are there
+        if s.rec or not G.driverPool or os.clock()<(s.tryAt or 0) then return end
+        s.tryAt=os.clock()+1.5 local src=source(s.i) if not src then return end
+        local ok,rec=pcall(function() return G.driverPool:figure(src) end) if ok and rec then s.rec=rec dress(s) rec.model.Name="Seller"..s.i rec.model.Parent=folder end
+    end
+    local function draw(s,dt,look)
+        local go=s.moving and 1 or 0
+        local want=POSE[s.moving and "walk" or s.pose] or POSE.rest
+        local e=1-math.exp(-dt*9) s.mix=(s.mix or 0)+(go-(s.mix or 0))*e
+        for _,n in ipairs(ARMS) do local a,b=s.arms[n],want[n] for j=1,3 do a[j]+=(b[j]-a[j])*e end end
+        s.part.CFrame=s.hall.base*C(s.at)*C(0,3.2,0)
+        if not s.rec then return end
+        local w,m,t=s.step,s.mix,os.clock()+s.i*1.7 local br=sin(t*1.6)*.02
+        local function arm(n,extra) local a=s.arms[n] return A(a[1]+(extra or 0)+br,a[2],a[3]) end
+        local wave=s.pose=="wave" and not s.moving and sin(t*9)*.2 or 0
+        G.driverPool:turn(s.rec,{Root=A(0,0,0),Waist=A(br-.03*m,m*sin(w)*.07+sin(t*.43)*.03*(1-m),0),Neck=A(-.02,(look or 0)+sin(t*.31)*.05,0),
+            LeftHip=A(m*sin(w)*.52,0,0),RightHip=A(-m*sin(w)*.52,0,0),LeftKnee=A(-m*max(0,-cos(w))*.75,0,0),RightKnee=A(-m*max(0,cos(w))*.75,0,0),LeftAnkle=A(0,0,0),RightAnkle=A(0,0,0),
+            LeftShoulder=arm("LeftShoulder",-m*sin(w)*.45),RightShoulder=arm("RightShoulder",m*sin(w)*.45)*A(0,0,wave),LeftElbow=arm("LeftElbow"),RightElbow=arm("RightElbow"),LeftWrist=A(0,0,0),RightWrist=A(0,0,0)})
+        G.driverPool:set(s.rec,s.hall.base*C(s.at)*A(0,s.yaw,0)*C(0,s.rec.lift-m*abs(cos(w))*.09,0))
+        for _,q in ipairs(s.cloth or {}) do q[1].CFrame=s.torso.CFrame*q[2] end
+    end
+    local function toward(s,goal) if s.goal and (s.goal-goal).Magnitude<.3 then return end s.goal=goal s.way=Show.way(s.at,goal,s.hall.lane) end
+    local function face(s,p,dt) -- p in the hall's own measure
+        local d=p-s.at if abs(d.X)+abs(d.Z)<.1 then return end
+        local w=math.atan2(-d.X,-d.Z) local q=(w-s.yaw+pi)%(2*pi)-pi s.yaw+=q*(1-math.exp(-dt*8))
+    end
+    local function walk(s,dt)
+        local left=(s.hall.pace or 9)*dt s.moving=#s.way>0
+        while left>0 and #s.way>0 do
+            local d=s.way[1]-s.at local l=d.Magnitude
+            if l<=left then s.at=s.way[1] table.remove(s.way,1) left-=l s.step+=l*.62 else s.at+=d*(left/l) s.step+=left*.62 face(s,s.way[1],dt) left=0 end
+        end
+    end
+    K.walk=walk
+    local function drop(h) for _,s in ipairs(h.crew or {}) do if s.rec then s.rec.model:Destroy() end s.part:Destroy() end h.crew=nil h.met=nil end
+    -- one visitor, one seller: he comes when the visitor stops at a car, and goes back when the visitor leaves
+    local function serve(h,p,dt,inside)
+        local best,bd
+        if inside then for k,q in ipairs(h.items) do local d=p-q.at.Position d=V(d.X,0,d.Z).Magnitude-q.half.Z if not bd or d<bd then best,bd=k,d end end end
+        h.closest=best if best and bd>7.5 then best=nil end
+        if best~=h.eye then h.eye=best h.eyeAt=os.clock() end
+        if inside and not h.met then h.met=true
+            local s,sd for _,q in ipairs(h.crew) do local d=(q.at-p).Magnitude if not sd or d<sd then s,sd=q,d end end
+            if s then s.pose="wave" s.poseTill=os.clock()+2.2 say(s,Show.WORDS.hello[math.random(#Show.WORDS.hello)]) end
+        elseif not inside and h.met and os.clock()-(h.left or 0)>20 then h.met=nil end
+        if inside then h.left=os.clock() end
+        local now_
+        for _,s in ipairs(h.crew) do if s.serve then now_=s end end
+        if best and os.clock()-h.eyeAt>.55 and (not now_ or now_.serve~=best) then
+            local s=now_
+            if not s then local sd for _,q in ipairs(h.crew) do local d=(q.at-Show.spot(h.items[best].at,h.items[best].half)).Magnitude if not sd or d<sd then s,sd=q,d end end end
+            if s then s.serve=best s.told=nil toward(s,Show.spot(h.items[best].at,h.items[best].half)*V(1,0,1)+V(0,s.home.Y,0)) end
+        elseif now_ and not K.on and (not inside or not best and os.clock()-(h.eyeAt or 0)>9) then now_.serve=nil now_.told=nil toward(now_,now_.home) end
+        for _,s in ipairs(h.crew) do
+            walk(s,dt)
+            local look=0
+            if not s.moving then
+                local near=inside and (p-s.at).Magnitude<30
+                if K.on and K.on.hall==h and K.on.seller==s and K.eye then face(s,h.base:PointToObjectSpace(K.eye),dt)
+                elseif near then face(s,p,dt) else face(s,s.at+V(0,0,-10),dt) end
+                if s.serve and not s.told and not K.on then s.told=true local q=h.items[s.serve]
+                    s.pose="show" s.poseTill=os.clock()+2.6 say(s,h.mine(s.serve) and (h.mineText or Show.WORDS.mine) or string.format(Show.WORDS.look[math.random(#Show.WORDS.look)],q.name),5) end
+            end
+            if s.poseTill and os.clock()>s.poseTill then s.poseTill=nil s.pose=s.serve and "talk" or "rest" elseif not s.poseTill and s.pose=="talk" and not s.serve then s.pose="rest" end
+            if s.quiet and os.clock()>s.quiet then s.quiet=nil s.bubble.Enabled=false end
+            draw(s,dt,look)
+        end
+    end
+    -- ================================================================ the conversation: the camera goes to the car, a card beside it
+    local gui=Instance.new("ScreenGui") gui.Name="NYDShowroom" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=62 gui.Enabled=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=player:WaitForChild("PlayerGui")
+    local base=Instance.new("Frame") base.BackgroundTransparency=1 base.Size=UDim2.fromScale(1,1) base.Parent=gui
+    local scale=Instance.new("UIScale") scale.Parent=base
+    local W,H,vert=1000,560,false
+    local mid,black=Enum.TextXAlignment.Center,Enum.Font.GothamBlack
+    local function box(parent,x,y,w,h,color,alpha,round,class)
+        local q=Instance.new(class or "Frame") q.BorderSizePixel=0 q.Position=U(x,y) q.Size=U(w,h) q.BackgroundColor3=rgb(color or ink) q.BackgroundTransparency=alpha or 0
+        if round then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,round) u.Parent=q end q.Parent=parent return q
+    end
+    local function text(parent,x,y,w,h,msg,size,color,align,font)
+        local t=box(parent,x,y,w,h,ink,1,nil,"TextLabel") t.Font=font or Enum.Font.GothamBold t.Text=msg t.TextSize=size t.TextColor3=rgb(color or paper) t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd return t
+    end
+    local function button(parent,x,y,w,h,msg,size,bg,fg,act)
+        local b=box(parent,x,y,w,h,bg or line,0,12,"TextButton") b.Font=black b.Text=msg b.TextSize=size b.TextColor3=rgb(fg or paper) b.Selectable=false b.Activated:Connect(function() act() end) return b
+    end
+    local function screen()
+        local s=workspace.CurrentCamera.ViewportSize vert=s.X<s.Y
+        local k=clamp(vert and s.X/460 or min(s.X/1000,s.Y/500),.55,1.5)
+        scale.Scale=k W,H=s.X/k,s.Y/k base.Size=UDim2.fromScale(1/k,1/k) K.size=s
+    end
+    local function paint_()
+        local o=K.on if not o then return end
+        screen() base:ClearAllChildren() scale=Instance.new("UIScale") scale.Scale=K.size.X/W scale.Parent=base
+        local h=o.hall local q=h.items[o.k] local mine=h.mine(o.k)
+        local cw=vert and W-20 or 372 local tones=h.colors and #h.colors or 0
+        local ch=394+(tones>0 and 58 or 0) if not vert then ch=min(ch,H-24) end
+        local p=box(base,vert and 10 or 20,vert and H-ch-16 or (H-ch)/2,cw,ch,ink,.07,20) p.Name="Card" p.Active=true
+        text(p,20,14,cw-90,18,h.name,13,amber,nil,black)
+        local x=button(p,cw-52,10,42,42,"",16,line,paper,function() K.close() end) x.Name="Close" c.Atlas.icon(x,"close",20,paper)
+        local word=text(p,20,34,cw-84,36,"«"..(o.words or "").."»",13,dim) word.TextWrapped=true word.TextTruncate=Enum.TextTruncate.None word.TextYAlignment=Enum.TextYAlignment.Top word.Name="Words"
+        text(p,20,74,cw-40,16,q.maker,13,dim) text(p,20,88,cw-40,32,q.name,26,paper,nil,black).Name="Title"
+        local kind=text(p,20,120,cw-40,18,q.kind,12,dim) kind.TextScaled=false
+        local y=146
+        for i,b in ipairs(q.bars) do
+            text(p,20,y,120,16,b[1],11,dim) text(p,cw-140,y,120,16,b[2],12,paper,Enum.TextXAlignment.Right)
+            local t=box(p,20,y+17,cw-40,5,line,0,3) box(t,0,0,(cw-40)*clamp(b[3],.04,1),5,amber,0,3) y+=30
+        end
+        y+=4
+        if tones>0 then
+            text(p,20,y,cw-40,14,"ЦВЕТ:  "..h.colors[h.tone(o.k)][1],11,dim).Name="Tone"
+            local w=(cw-40-7*(tones-1))/tones
+            for i,t in ipairs(h.colors) do local b=box(p,20+(i-1)*(w+7),y+18,w,30,t[2],0,8,"TextButton") b.Text="" b.Name="Tone"..i b.AutoButtonColor=false
+                local st=Instance.new("UIStroke") st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border st.Thickness=2.5 st.Color=Color3.new(1,1,1) st.Transparency=i==h.tone(o.k) and 0 or .85 st.Parent=b b.Activated:Connect(function() h.paint(o.k,i) o.sure=false paint_() end) end
+            y+=58
+        end
+        local by=ch-112 local can=mine or cash()>=q.price
+        text(p,20,by-32,cw-40,26,mine and "УЖЕ ВАША" or money(q.price),mine and 18 or 23,mine and 0x86E58C or paper,nil,black).Name="Price"
+        if mine and h.mineWord then p.Price.Text=h.mineWord end
+        local label=o.wait and "ОФОРМЛЯЕМ…" or mine and h.takeText or not can and "НЕ ХВАТАЕТ "..money(q.price-cash()) or o.sure and "ПОДТВЕРДИТЬ "..money(q.price) or "КУПИТЬ"
+        button(p,20,by,cw-40,48,label,17,o.wait and line or mine and amber or can and (o.sure and 0xE0701E or green) or line,mine and not o.wait and 0x14181F or can and paper or dim,function() K.press() end).Name="Buy"
+        button(p,20,by+56,52,42,"‹",24,line,paper,function() K.go(-1) end).Name="Prev" button(p,cw-72,by+56,52,42,"›",24,line,paper,function() K.go(1) end).Name="Next"
+        text(p,80,by+56,cw-160,42,o.k.." / "..#h.items,15,dim,mid,black)
+    end
+    K.redraw=function() if K.on then paint_() end end
+    local function view(o,dt) -- three quarters from the front, the car in the free part of the screen
+        local cam=workspace.CurrentCamera local s=cam.ViewportSize
+        if not K.size or abs(s.X-K.size.X)+abs(s.Y-K.size.Y)>2 then paint_() end
+        local q=o.hall.items[o.k] local at=o.hall.base*q.at
+        local fov,aspect=44,s.X/max(1,s.Y) local half=math.tan(math.rad(fov/2))
+        local freeW,freeH=vert and .94 or max(.35,1-400*(s.X/W)/s.X),vert and max(.35,1-420/H) or .72
+        local span=2*(q.half.Z*.72+q.half.X*.62)+3.6 local dist=max(span*1.1/(2*half*aspect*freeW),q.half.Y*2.6/(2*half*freeH))+q.half.Z*.55
+        local turn=.5+sin(os.clock()*.22)*.07
+        local target=(at*C(-1.6,q.half.Y*.86,0)).Position
+        local eye=(at*C(sin(turn)*dist-1.6,q.half.Y*.86+dist*.17,-cos(turn)*dist)).Position
+        local cf=CFrame.lookAt(eye,target)*C(vert and 0 or -(1-freeW)*dist*half*aspect,vert and -(1-freeH)*dist*half*.9 or 0,0)
+        K.cam=K.cam and K.cam:Lerp(cf,1-math.exp(-dt*5)) or cf K.eye=K.cam.Position
+        cam.CameraType=Enum.CameraType.Scriptable cam.FieldOfView=fov cam.CFrame=K.cam
+    end
+    function K.frame(dt) if K.on then view(K.on,dt) end end
+    local function ghost(on) local ch=player.Character for _,d in ipairs(ch and ch:GetDescendants() or {}) do if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier=on and 1 or 0 end end end
+    local function place(o) -- the seller goes to the car that is being shown
+        local s=o.seller if not s then return end local q=o.hall.items[o.k]
+        s.serve=o.k s.told=true toward(s,Show.spot(q.at,q.half)*V(1,0,1)+V(0,s.home.Y,0)) s.pose="show" s.poseTill=os.clock()+3.2 s.bubble.Enabled=false s.quiet=nil
+    end
+    local function greet(o) local q=o.hall.items[o.k] o.words=o.hall.mine(o.k) and (o.hall.mineText or Show.WORDS.mine) or q.line or string.format(Show.WORDS.look[(o.k-1)%#Show.WORDS.look+1],q.name) end
+    function K.open(h,k,s)
+        if type(h)=="string" then h=K.hall(h) end
+        if K.on or not h or not h.items[k] or not street.on or street.menu then return false end
+        K.on={hall=h,k=k,seller=s or h.crew and h.crew[1]} K.cam=nil
+        c.freeze(true) street.menu=true ghost(true) gui.Enabled=true
+        local _,hum=nil,player.Character and player.Character:FindFirstChildOfClass("Humanoid") K.on.health=hum and hum.Health
+        K.hidden={} for _,g in ipairs(gui.Parent:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled and g.Name~="TouchGui" then g.Enabled=false K.hidden[#K.hidden+1]=g end end
+        if h.select then h.select(k) end
+        place(K.on) greet(K.on) paint_() return true
+    end
+    function K.close()
+        local o=K.on if not o then return end
+        K.on=nil K.eye=nil gui.Enabled=false ghost(false) for _,g in ipairs(K.hidden or {}) do g.Enabled=true end K.hidden=nil
+        workspace.CurrentCamera.FieldOfView=70 c.freeze(false) street.menu=false if o.hall.closed then o.hall.closed() end
+    end
+    function K.go(d) local o=K.on if not o then return end o.k=(o.k-1+d)%#o.hall.items+1 o.sure=false o.wait=nil if o.hall.select then o.hall.select(o.k) end place(o) greet(o) paint_() end
+    function K.press()
+        local o=K.on if not o or o.wait then return end local h=o.hall
+        if h.mine(o.k) then o.wait=os.clock() h.take(o.k) paint_() return end
+        if cash()<h.items[o.k].price then o.words=Show.WORDS.cash paint_() return end
+        if not o.sure then o.sure=true paint_() return end
+        o.sure=false o.wait=os.clock() h.buy(o.k) paint_()
+    end
+    function K.result(what,text) -- the answer of the server
+        local o=K.on if what=="out" then K.close() return end if not o then return end
+        o.wait=nil o.words=text or Show.WORDS[what=="own" and "mine" or what] or Show.WORDS.fail
+        if what=="sold" then o.words=o.words.." "..(o.hall.after or "") if c.mix then pcall(function() c.mix:chime() end) end if o.seller then o.seller.pose="wave" o.seller.poseTill=os.clock()+2.4 end end
+        paint_()
+    end
+    player:GetAttributeChangedSignal("Cash"):Connect(function() K.redraw() end) player:GetAttributeChangedSignal("Owned"):Connect(function() K.redraw() end)
+    c.run.RenderStepped:Connect(function(dt) if K.on then G.safe("showroom view",view,K.on,min(dt,.1)) end end)
+    function K.tick(dt)
+        local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart") local walking=street.on and player:GetAttribute("OnFoot") and root
+        local pos=walking and root.Position or c.car and c.car()
+        if K.on then local o=K.on for _,g in ipairs(gui.Parent:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled and g.Name~="TouchGui" then g.Enabled=false if not table.find(K.hidden,g) then K.hidden[#K.hidden+1]=g end end end
+            local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+            if not walking or not hum or hum.Health<=0 or o.health and hum.Health<o.health-1 then K.close() elseif o.wait and os.clock()-o.wait>6 then K.result("fail") end end
+        for _,h in ipairs(K.halls) do
+            local p=pos and h.base:PointToObjectSpace(pos)
+            local d=p and V(p.X,0,p.Z).Magnitude or 1e9 local low=p and abs(p.Y)<60
+            if not h.crew then if low and d<h.near then h.crew={} for i=1,#h.homes do h.crew[i]=make(h,i) end end
+            elseif not low or d>h.near+70 then drop(h) end
+            if h.crew then
+                for _,s in ipairs(h.crew) do figure(s) end
+                serve(h,p,dt,walking and abs(p.X)<h.W and abs(p.Z)<h.D and abs(p.Y)<20 or false)
+            end
+        end
+    end
+    return K
+end
+return Show
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -26074,6 +26341,21 @@ function Peds.prepare()
         for _,n in ipairs({"LeftHand","RightHand"}) do local q=m:FindFirstChild(n) if q then q:SetAttribute("Skin",face) end end
         m.PrimaryPart=m.HumanoidRootPart m.Name="Vince"
         local cast=Instance.new("Folder") cast.Name="NYDCast" m.Parent=cast cast.Parent=game:GetService("ReplicatedStorage")
+    end)
+    task.spawn(function() -- R78: the sellers of the showrooms (module Showroom): dark suits, plain hair
+        local cast=Instance.new("Folder") cast.Name="NYDSellerCast" cast.Parent=game:GetService("ReplicatedStorage")
+        for i,q in ipairs({{0x20262F,0x1B2027,0xE0B08C,"376526888",1.02,1},{0x343A46,0x22262E,0xC99672,"48474294",.97,.92},{0x2B2A33,0x1E1D24,0x8A583F,"63690008",1.04,1}}) do
+            local d=Instance.new("HumanoidDescription") local coat,face=rgb(q[1]),rgb(q[3])
+            d.HeadColor=face d.TorsoColor=coat d.LeftArmColor=coat d.RightArmColor=coat d.LeftLegColor=rgb(q[2]) d.RightLegColor=d.LeftLegColor d.HeightScale=q[5] d.WidthScale=q[6] d.HairAccessory=q[4]
+            local ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
+            if not ok then d.HairAccessory="" ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end) end
+            d:Destroy()
+            if ok and m and m:FindFirstChild("HumanoidRootPart") then
+                for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=p.Name=="HumanoidRootPart" p.CanCollide=false p.CanTouch=false elseif p:IsA("LuaSourceContainer") then p:Destroy() end end
+                for _,n in ipairs({"LeftHand","RightHand"}) do local p=m:FindFirstChild(n) if p then p:SetAttribute("Skin",face) end end
+                m.PrimaryPart=m.HumanoidRootPart m.Name="Seller"..i m.Parent=cast
+            else warn("[NYD] showrooms: no figure "..i) end
+        end
     end)
     for i=1,10 do
         local d=Instance.new("HumanoidDescription")
@@ -34285,7 +34567,7 @@ function UI.create(G,player,input,R,palette,action)
                 local ch=player.Character
                 local p=ch and ch:FindFirstChild("HumanoidRootPart")
                 local air=player:GetAttribute("Flying")~=nil
-                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air) and not (G.story and G.story.playing) and not (G.rise and G.rise.playing)
+                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air) and not (G.story and G.story.playing) and not (G.rise and G.rise.playing) and not (G.showroom and G.showroom.on)
                 if pedestrian.Enabled then
                     local look=p.CFrame.LookVector
                     local eye=workspace.CurrentCamera.CFrame.LookVector
@@ -38621,7 +38903,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R77" versionTag.Parent=hud
+versionTag.Text="NYD R78" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -38693,7 +38975,7 @@ function ui.onLayout() pcall(G.placeExit) pcall(G.placeCash) end
 function G.placeCash()
     local vp=camera.ViewportSize
     if vp.X<2 then return end
-    wallet.Enabled=not garage and not (G.story and G.story.playing)
+    wallet.Enabled=not garage and not (G.story and G.story.playing) and not (G.showroom and G.showroom.on)
     local vert=vp.X/vp.Y<1.17
     local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
     local touch=input.TouchEnabled
@@ -39235,6 +39517,7 @@ local function render(delta)
     end
     if not (garage and G.studio) then G.safe("crowds",crowds,walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
     if G.heist then G.safe("heist",G.heist.tick,math.min(delta,.12),walker) end
+    if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) end
     G.safe("street",streetTick,math.min(delta,.06))
@@ -39525,6 +39808,8 @@ do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=pl
 do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.id=="kanzo" then kanzo={asset=m.asset,paint=palette[m.color]} end end
     return module("Story").client({G=G,R=R,player=player,street=street,flow=flow,light=light,mix=mix,kanzo=kanzo,freeze=G.freeze,done=function() local n=root:FindFirstChild("CareerNet") if n then n:FireServer("arrival") end end}) end)
     if ok then G.story=res else warn("[NYD] story: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)
+    if ok then G.showroom=res if G.copter then res.add(G.copter.hall) end else warn("[NYD] showrooms: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Heist").client({G=G,R=R,Atlas=module("Atlas"),player=player,street=street,input=input,store=root,parent=scene,mix=mix}) end) if ok then G.heist=res else warn("[NYD] heist: "..tostring(res)) end end
 G.moments=module("Moments").new({G=G,R=R,player=player,ui=ui,light=light,mix=mix,bank="rbxassetid://126947639420129",now=function() return now end,
     calm=function() return (player:GetAttribute("Wanted") or 0)==0 and not trial.active and not (G.life and G.life.race) end})
@@ -39728,6 +40013,13 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
 
 
 
