@@ -35,6 +35,7 @@ Career.who={
     nora={name="НОРА",role="скрипачка",color=0xC2436B,skin=0xF2CDAE,hair=0x1E1A22,coat=0x5A1E38,mark="bun"},
     agnes={name="АГНЕС",role="ELM BAKES",color=0xD98AA6,skin=0xC98B62,hair=0x5B3A26,coat=0xFFFFFF,mark="hat"},
     walter={name="УОЛТЕР",role="инженер на пенсии",color=0x4F8E9E,skin=0xE5B48E,hair=0xC4C8CC,coat=0x6B705C,mark="glasses"},
+    vince={name="ВИНС",role="старый друг",color=0x8A2F2B,skin=0xD9A684,hair=0x2A211C,coat=0x1C1D21,mark="none"},
     harry={name="ГАРРИ",role="рыбак",color=0x3E7FB8,skin=0xD9A27C,hair=0x8A6B4A,coat=0xD8A02E,mark="beard"},
 }
 -- ===================================================================== stories
@@ -118,6 +119,7 @@ Career.side={
 }
 Career.byId={first=Career.first} for _,m in ipairs(Career.side) do Career.byId[m.id]=m end
 Career.react={ -- one answer, once, to something that happens to everybody sooner or later
+    vince={"vince","Осмотрелся? Лифт внизу довезёт до паркинга, машина там. Город большой, начни с малого. Появится дело, напишу."},
     car={"theo","Новая машина! Заведи и просто послушай минуту. Я так делаю каждый раз, соседи привыкли."},
     home={"oscar","Вещи уже в пути, а цветок с подоконника я перевёз лично. Он ехал впереди и пристёгнутым."},
     goal={"oscar","Получилось: сначала строчка в телефоне, теперь настоящий ключ. Выбирайте следующую цель, свободные крючки у меня ещё есть."},
@@ -835,6 +837,7 @@ function Career.server(c)
         q.ui=false q.pushed=os.clock()
         badge(p)
         local t=table.clone(s) for k,x in pairs(t) do if type(x)=="table" then t[k]=table.clone(x) end end
+        t.arrival=s.welcome=="pending" and not s.seen.arrival or nil -- somebody new, who has not seen the arrival yet
         t.fade=nil t.seen=nil t.since=q.since and os.clock()-q.since or nil
         net:FireClient(p,"state",t)
     end
@@ -865,6 +868,11 @@ function Career.server(c)
         badge(p)
     end
     function ops.phone(_,_,q) q.opened=true end
+    function ops.arrival(p,s) -- he has seen the scene or skipped it: it never starts by itself again
+        if s.seen.arrival or s.welcome~="pending" then return end
+        s.seen.arrival=1 hold(p)
+        task.delay(24,function() local b=p.Parent and S[p] and book(p) if b then react(p,b,"vince") hold(p) end end)
+    end
     function ops.patrolDuty(p,_,_,on) patrol.duty(p,on) end
     function ops.patrolList(p) patrol.list(p) end
     function ops.patrolSelect(p,_,_,id) patrol.select(p,id) end

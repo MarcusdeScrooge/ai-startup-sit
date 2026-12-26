@@ -1691,7 +1691,7 @@ function Estate.client(c)
                 if pending==r then pending=nil end
                 return
             end
-            if ok and m then r.model=m stats.completed+=1 else
+            if ok and m then G.indoorGlass(m) r.model=m stats.completed+=1 else
                 stats.failed+=1
                 if not ok and not stats.warned then stats.warned=true warn("[NYD] Estate preview builder:",m) end
             end

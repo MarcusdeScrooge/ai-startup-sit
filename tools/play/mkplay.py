@@ -27,7 +27,7 @@ def only(t):  # tests that are not asked for are left out of the script
         if not skip: o.append(l)
         if skip and re0.match(r'  end\)\s*$',l): skip=False
     return '\n'.join(o)
-MODS=['Airport','Copter','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction']
+MODS=['Airport','Copter','Story','Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction']
 def modules():
     # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
     import subprocess,json,tempfile

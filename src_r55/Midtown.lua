@@ -2605,6 +2605,7 @@ function NY.build(G,R,folder,progress)
         if not ok or coroutine.status(job.co)=="dead" then job=nil end
     end
     local function finish() while job do work(math.huge) end end
+    function G.cityLeft() return #queue+#revisions+(job and 1 or 0) end -- R71: a scene waits until the place is built
     function G.pump()
         local t=os.clock()
         local time=#queue+#revisions>10 and .0026 or .0018

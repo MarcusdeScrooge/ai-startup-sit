@@ -44,6 +44,23 @@ function Peds.prepare()
     end
     local function rgb(c) return Color3.fromRGB(math.floor(c/65536),math.floor(c/256)%256,c%256) end
     local players=game:GetService("Players")
+    task.spawn(function() -- R71: Vince of the arrival: a black jacket, jeans, short hair
+        local d=Instance.new("HumanoidDescription")
+        local jacket,face=rgb(0x1C1D21),rgb(0xD9A684)
+        d.HeadColor=face d.TorsoColor=jacket d.LeftArmColor=jacket d.RightArmColor=jacket d.LeftLegColor=rgb(0x2C3A50) d.RightLegColor=d.LeftLegColor
+        d.HeightScale=1.03 d.WidthScale=1 d.HairAccessory="376526888"
+        local ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
+        if not ok then d.HairAccessory="" ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end) end
+        d:Destroy()
+        if not ok or not m or not m:FindFirstChild("HumanoidRootPart") then warn("[NYD] story: no figure for Vince") return end
+        for _,q in ipairs(m:GetDescendants()) do
+            if q:IsA("BasePart") then q.Anchored=q.Name=="HumanoidRootPart" q.CanCollide=false q.CanTouch=false
+            elseif q:IsA("LuaSourceContainer") then q:Destroy() end
+        end
+        for _,n in ipairs({"LeftHand","RightHand"}) do local q=m:FindFirstChild(n) if q then q:SetAttribute("Skin",face) end end
+        m.PrimaryPart=m.HumanoidRootPart m.Name="Vince"
+        local cast=Instance.new("Folder") cast.Name="NYDCast" m.Parent=cast cast.Parent=game:GetService("ReplicatedStorage")
+    end)
     for i=1,10 do
         local d=Instance.new("HumanoidDescription")
         local face=rgb(pick("",skin))
@@ -228,7 +245,7 @@ m:PivotTo(C(0,3000,0))m.Parent=workspace
 -- part of the figure, set on its attachment.
 for _,acc in ipairs(m:GetDescendants())do if acc:IsA("Accoutrement")then
 local handle=acc:FindFirstChild("Handle")
-if handle and handle:IsA("BasePart")then
+if handle and handle:IsA("BasePart")and not handle:FindFirstChildWhichIsA("BaseWrap")then
 local at,spot,body
 for _,k in ipairs(handle:GetChildren())do if not body and k:IsA("Attachment")then
 for p in pairs(connected)do local s=p~=handle and p:FindFirstChild(k.Name)if s and s:IsA("Attachment")then at=k spot=s body=p break end end
@@ -309,17 +326,13 @@ local off=(j.c1:Inverse()*next.c0).Position
 applyJoint(j,fromTo(off,at:PointToObjectSpace(target)))
 return child(cf,j)
 end
-local function arms(rec,angle,down)
-local j=rec.joints local pelvis=child(C(),j.Root)local torso=child(pelvis,j.Waist)
-local center=rec.at:PointToObjectSpace(rec.wheel)
-for _,side in ipairs({"Left","Right"})do
+-- one arm: the hand comes to `target` (in the frame of the root), the elbow bends down and out
+local function reach(rec,side,target,down)
+local j=rec.joints local torso=child(child(C(),j.Root),j.Waist)
 local sign=side=="Left"and -1 or 1
 local shoulder,elbow,wrist=j[side.."Shoulder"],j[side.."Elbow"],j[side.."Wrist"]
 local shoulderAt=(torso*shoulder.c0).Position
-local across=V(math.cos(angle),math.sin(angle),0)
-local desired=center+across*(rec.radius*.87*sign)+V(0,rec.radius*.22,.08)
-local rest=shoulderAt+V(sign*.15,-.82*rec.scale,-.25*rec.scale)
-local target=desired:Lerp(rest,down)
+if type(target)=="function"then target=target(shoulderAt)end
 local len1=(shoulder.c1:Inverse()*elbow.c0).Position.Magnitude
 local len2=(elbow.c1:Inverse()*wrist.c0).Position.Magnitude
 local wristTarget=target
@@ -337,6 +350,14 @@ local lower=aimJoint(upper,elbow,wrist,shoulderAt+direction*distance)
 applyJoint(wrist,A(-.08*(1-down),0,-sign*.10*(1-down)))
 wristTarget-=child(lower,wrist).Position-target
 end
+end
+local function arms(rec,angle,down)
+local center=rec.at:PointToObjectSpace(rec.wheel)
+for _,side in ipairs({"Left","Right"})do
+local sign=side=="Left"and -1 or 1
+local across=V(math.cos(angle),math.sin(angle),0)
+local desired=center+across*(rec.radius*.87*sign)+V(0,rec.radius*.22,.08)
+reach(rec,side,function(shoulderAt)return desired:Lerp(shoulderAt+V(sign*.15,-.82*rec.scale,-.25*rec.scale),down)end,down)
 end
 end
 local function seat(rec,a,obj)
@@ -547,6 +568,29 @@ if not rec then return end
 actors[rec.model]=nil rec.model:SetAttribute("Pedestrian",nil)rec.model:SetAttribute("NYDDriverId",nil)
 rec.model.Parent=nil neutral(rec)
 local bin=pool[rec.source]or{}pool[rec.source]=bin bin[#bin+1]=rec
+end
+-- R71: figures of a scene (module Story): the same people of plain parts, posed by hand
+function P:figure(source)
+local rec=rig(source)if not rec then return end
+local h=rec.model:FindFirstChildOfClass("Humanoid")
+rec.lift=h.HipHeight+rec.root.Size.Y*.5
+for _,p in ipairs(rec.parts)do
+local skin=p:GetAttribute("Skin")
+p.CastShadow=true
+if typeof(skin)=="Color3"then local b=rec.model:FindFirstChildOfClass("BodyColors")
+if b then local paint={}for _,q in ipairs(rec.parts)do paint[q]=q.Color end b:Destroy()for q,k in pairs(paint)do q.Color=k end end
+p.Color=skin end
+end
+return rec
+end
+function P:turn(rec,turns)retarget(rec,1)for name,turn in pairs(turns)do poseJoint(rec,name,turn)end end
+function P:reach(rec,side,target)reach(rec,side,target,0)end
+function P:set(rec,cf)poseFrames(rec)for i,p in ipairs(rec.parts)do p.CFrame=cf*rec.frames[i]end end
+function P:sit(rec,car,passenger) -- the driver, or the seat beside him
+local obj=car
+if passenger then obj={GetAttribute=function(_,n)local x=car:GetAttribute(n)if n=="NYDDriverWheel"then x=x or V(-1.3,2.7,-1.7)return V(-x.X,x.Y,x.Z)end return x end}end
+seat(rec,{},obj)
+if passenger then arms(rec,0,1)end
 end
 function P:clear()
 for i=#falls,1,-1 do hide(table.remove(falls,i))end

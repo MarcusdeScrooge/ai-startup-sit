@@ -504,7 +504,7 @@ function UI.create(G,player,input,R,palette,action)
                 local ch=player.Character
                 local p=ch and ch:FindFirstChild("HumanoidRootPart")
                 local air=player:GetAttribute("Flying")~=nil
-                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air)
+                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air) and not (G.story and G.story.playing) and not (G.rise and G.rise.playing)
                 if pedestrian.Enabled then
                     local look=p.CFrame.LookVector
                     local eye=workspace.CurrentCamera.CFrame.LookVector

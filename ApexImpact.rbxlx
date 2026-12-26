@@ -3696,7 +3696,7 @@ function Estate.client(c)
                 if pending==r then pending=nil end
                 return
             end
-            if ok and m then r.model=m stats.completed+=1 else
+            if ok and m then G.indoorGlass(m) r.model=m stats.completed+=1 else
                 stats.failed+=1
                 if not ok and not stats.warned then stats.warned=true warn("[NYD] Estate preview builder:",m) end
             end
@@ -7219,6 +7219,7 @@ Career.who={
     nora={name="НОРА",role="скрипачка",color=0xC2436B,skin=0xF2CDAE,hair=0x1E1A22,coat=0x5A1E38,mark="bun"},
     agnes={name="АГНЕС",role="ELM BAKES",color=0xD98AA6,skin=0xC98B62,hair=0x5B3A26,coat=0xFFFFFF,mark="hat"},
     walter={name="УОЛТЕР",role="инженер на пенсии",color=0x4F8E9E,skin=0xE5B48E,hair=0xC4C8CC,coat=0x6B705C,mark="glasses"},
+    vince={name="ВИНС",role="старый друг",color=0x8A2F2B,skin=0xD9A684,hair=0x2A211C,coat=0x1C1D21,mark="none"},
     harry={name="ГАРРИ",role="рыбак",color=0x3E7FB8,skin=0xD9A27C,hair=0x8A6B4A,coat=0xD8A02E,mark="beard"},
 }
 -- ===================================================================== stories
@@ -7302,6 +7303,7 @@ Career.side={
 }
 Career.byId={first=Career.first} for _,m in ipairs(Career.side) do Career.byId[m.id]=m end
 Career.react={ -- one answer, once, to something that happens to everybody sooner or later
+    vince={"vince","Осмотрелся? Лифт внизу довезёт до паркинга, машина там. Город большой, начни с малого. Появится дело, напишу."},
     car={"theo","Новая машина! Заведи и просто послушай минуту. Я так делаю каждый раз, соседи привыкли."},
     home={"oscar","Вещи уже в пути, а цветок с подоконника я перевёз лично. Он ехал впереди и пристёгнутым."},
     goal={"oscar","Получилось: сначала строчка в телефоне, теперь настоящий ключ. Выбирайте следующую цель, свободные крючки у меня ещё есть."},
@@ -8019,6 +8021,7 @@ function Career.server(c)
         q.ui=false q.pushed=os.clock()
         badge(p)
         local t=table.clone(s) for k,x in pairs(t) do if type(x)=="table" then t[k]=table.clone(x) end end
+        t.arrival=s.welcome=="pending" and not s.seen.arrival or nil -- somebody new, who has not seen the arrival yet
         t.fade=nil t.seen=nil t.since=q.since and os.clock()-q.since or nil
         net:FireClient(p,"state",t)
     end
@@ -8049,6 +8052,11 @@ function Career.server(c)
         badge(p)
     end
     function ops.phone(_,_,q) q.opened=true end
+    function ops.arrival(p,s) -- he has seen the scene or skipped it: it never starts by itself again
+        if s.seen.arrival or s.welcome~="pending" then return end
+        s.seen.arrival=1 hold(p)
+        task.delay(24,function() local b=p.Parent and S[p] and book(p) if b then react(p,b,"vince") hold(p) end end)
+    end
     function ops.patrolDuty(p,_,_,on) patrol.duty(p,on) end
     function ops.patrolList(p) patrol.list(p) end
     function ops.patrolSelect(p,_,_,id) patrol.select(p,id) end
@@ -10436,7 +10444,17 @@ function Phone.client(c)
             s.CanvasSize=UDim2.fromOffset(0,at) s.CanvasPosition=Vector2.new(0,math.max(0,at-(h-y)))
         else
             local rh=tall and 80 or 68
-            local s=scroll(p,0,y,w,h-y,#Career.side*rh)
+            local s=scroll(p,0,y,w,h-y,(#Career.side+1)*rh)
+            do -- R71: the first scene once more
+                local r=box(s,0,#Career.side*rh,w-12,rh-6,panel,0,14) r.Name="ArrivalAgain"
+                face(r,10,10,42,"vince")
+                text(r,64,8,w-190,18,"ПРИЛЁТ",14,paper,left,heavy)
+                para(r,64,27,w-190,rh-34,"ВИНС  •  Как всё началось. Полторы минуты.",11,dim)
+                button(r,w-116,10,94,42,"СМОТРЕТЬ",11,amber,ink,function()
+                    K.close()
+                    task.delay(.15,function() if not (G.story and G.story.play(false)) then ui:message("СЦЕНУ МОЖНО ПОСМОТРЕТЬ ПЕШКОМ, БЕЗ РОЗЫСКА И ЗАКАЗА",3,c.now()) end end)
+                end).Name="ArrivalPlay"
+            end
             for i,q in ipairs(Career.side) do
                 local done,here=st.side[q.id],st.run and st.run.id==q.id
                 local free=open()
@@ -16442,6 +16460,10 @@ end
 f.Parent=parent m.zones[name]=f
 end
 build("base")
+-- R71: for the arrival scene
+m.jet=jet
+function m.setClock(u)m.clock=math.floor(m.clock/210)*210+u m.next=0 m.announce=math.max(m.announce or 0,m.clock+30)end
+function m.flying()return m.fly and A.flight(X,m.clock)end
 local function zone(name,visible)
 if visible then
 if not m.zones[name]then build(name)return true end
@@ -17186,6 +17208,317 @@ function Copter.client(c)
     return K
 end
 return Copter
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Story">
+        <Properties>
+          <string name="Name">Story</string>
+          <ProtectedString name="Source"><![CDATA[-- R71 (Claude, kollega): "ПРИЛЁТ", the arrival. A plane over the river, the landing, Vince at the terminal, the bridge, the city
+-- from the car, the first home. Only the player himself sees it; the city goes on around the camera (G.photoFrame). It plays once
+-- for somebody new (the server says so) and again whenever he asks for it in the phone. Any error ends it and gives the game back.
+local Story={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local clamp,sin,cos,pi,min,max=math.clamp,math.sin,math.cos,math.pi,math.min,math.max
+local function smooth(k) k=clamp(k,0,1) return k*k*(3-2*k) end
+local function mixv(a,b,k) return a:Lerp(b,smooth(k)) end
+Story.HOUR=6.62 -- on the screen of the player only
+Story.PLACE={home=V(-427,0,1127.4),curb=V(5600,0,2540)}
+-- A drive: from, to (x,z), speed; the camera sits in the frame of the car (nose to -Z): eye a..b, look c..d
+Story.shots={
+    {id="river",len=9,at={3300,1500},title=2.2},
+    {id="landing",len=8.5,at={6050,1900},island=true,caption="LIBERTY FIELD   06:40"},
+    {id="curb",len=13,at={5600,2560},island=true,say={{5.2,"Шесть лет. А сумка всё та же."},{9,"Поехали. Город сам себя не покажет."}}},
+    {id="bridge",len=8,at={4150,2600},from={4420,2593.5},to={3780,2593.5},eye={V(9,6.4,27),V(6.5,5,20)},look={V(-2,5,-60),V(-3,6,-60)},say={{1.2,"Видишь башни у парка? Люди там садятся домой на вертолёте."}}},
+    {id="cabin",len=7,at={3400,2600},from={3700,2593.5},to={3170,2593.5},inside=true,say={{.8,"Начинали они не лучше тебя."}}},
+    {id="dealer",len=8,at={-1380,1250},from={-1392,960},to={-1392,1440},eye={V(9.5,3.2,-15),V(10.5,3.6,-9)},look={V(-9,4.6,9),V(-13,5,4)},mirror=true,say={{.6,"Хочешь честно: вози заказы и пассажиров. Платят немного, спишь спокойно."}}},
+    {id="times",len=8,at={-1380,1850},from={-1392,1560},to={-1392,2040},eye={V(5.5,3,19),V(4,3.4,16)},look={V(-5,13,-46),V(3,15,-46)},say={{.6,"Хочешь быстро: Тео гоняет на Таймс-сквер. Взнос маленький, гордость большая."}}},
+    {id="store",len=8,at={-640,1540},from={-629.5,1880},to={-629.5,1400},eye={V(9,2.8,-12),V(9.5,3.2,-4)},look={V(-10,4.6,3),V(-12,4.8,-1)},say={{.6,"А хочешь ещё быстрее, у меня есть одно занятие. Полиция его не любит."}}},
+    {id="towers",len=8.6,at={-620,40},from={-250,-6.5},to={-760,-6.5},eye={V(5,2.4,17),V(3.2,2.2,15)},look={V(-12,22,-60),V(-26,38,-60)},say={{.5,"Одна звезда, и тебя просто остановят."},{4.4,"Пять, и за тобой приедет броня. Не проверяй."}}},
+    {id="home",len=13.5,at={-440,1105},from={-560,1110.4},to={-436,1110.4},stop=true,say={{3.6,"Квартира моя, живи. Машина тоже моя, катайся."},{7,"Поцарапаешь, скажешь, что так и было."},{10.4,"Отдохни. Я напишу."}}},
+}
+Story.last=#Story.shots
+-- Where the car is after t seconds of its shot (R: the map). stop: it rolls up to the kerb.
+function Story.car(R,s,t)
+    if not s.from then return end
+    local a,b=V(R.origin+s.from[1],0,s.from[2]),V(R.origin+s.to[1],0,s.to[2])
+    local k,speed
+    local far=(b-a).Magnitude
+    if s.stop then
+        local T=3.6 local q=clamp(t/T,0,1) k=1-(1-q)^2 speed=far*2*(1-q)/T
+    else k=t/s.len speed=far/s.len end
+    local p=a:Lerp(b,k)
+    local y,slope=R.viaduct(p.X)
+    local d=(b-a).Unit
+    local dir=V(d.X,slope*(d.X>0 and 1 or d.X<0 and -1 or 0)*(math.abs(d.X)>.5 and 1 or 0),d.Z).Unit
+    return CFrame.lookAt(V(p.X,y,p.Z),V(p.X,y,p.Z)+dir),speed
+end
+-- The plane over the East River, southwards: the city stands on its right
+function Story.plane(R,t) return C(R.origin+3500,372-t*5,300+t*165)*A(0,pi,0)*A(-.02,0,sin(t*.5)*.035-.03) end
+function Story.camera(R,s,t,car,clock) -- camera frame and field of view of a shot
+    local k=t/s.len
+    if s.id=="river" then
+        local p=Story.plane(R,t)
+        local at=(p*C(mixv(V(-78,30,74),V(-58,20,46),k))).Position
+        return CFrame.lookAt(at,(p*C(mixv(V(40,-26,-60),V(64,-34,-84),k))).Position),62
+    elseif s.id=="landing" then
+        local at=V(R.origin+6080,5.2,1812)
+        local jet=clock and clock.Position or V(R.origin+6460,8,1755)
+        return CFrame.lookAt(at,jet+V(0,7,0)),clamp(20+42*(1-clamp((jet-at).Magnitude/900,0,1)),24,64)
+    elseif s.id=="curb" then
+        local o=V(R.origin,0,0)
+        if t<4.6 then return CFrame.lookAt(o+mixv(V(5565.5,5.3,2560.5),V(5567.5,5.1,2559),t/4.6),o+V(5590,4.6,2542)),52 end
+        if t<8.6 then return CFrame.lookAt(o+mixv(V(5592.2,4.9,2554.6),V(5590.8,4.9,2553.6),(t-4.6)/4),o+V(5584.3,4.1,2549.4)),44 end
+        return CFrame.lookAt(o+mixv(V(5566,3.4,2546),V(5568,3.8,2544.5),(t-8.6)/4.4),o+V(5585,4.6,2553)),52
+    elseif s.id=="home" and t>=4.2 then
+        local o=V(R.origin,0,0)
+        return CFrame.lookAt(o+mixv(V(-422.4,5,1113.6),V(-423.6,4.8,1115),(t-4.2)/9),o+V(-431.4,4.3,1121.9)),44
+    elseif s.id=="home" then
+        return CFrame.lookAt(V(R.origin-414,3.6,1119),(car*C(0,2.6,0)).Position),46
+    elseif s.inside then
+        return car*C(.05,4.05,4.3)*A(-.03,0,0)*A(0,sin(t*.4)*.03,0),66
+    end
+    local eye,look=mixv(s.eye[1],s.eye[2],k),mixv(s.look[1],s.look[2],k)
+    return CFrame.lookAt((car*C(eye)).Position,(car*C(look)).Position),58
+end
+-- ================================================================================================ on the device
+function Story.client(c)
+    local G,R,player,street,flow,light=c.G,c.R,c.player,c.street,c.flow,c.light
+    local K={playing=false,shots=Story.shots}
+    local X=R.origin
+    local pool=G.driverPool
+    local gui=Instance.new("ScreenGui") gui.Name="NYDStory" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=250 gui.Enabled=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    local paper,amber=Color3.fromRGB(245,250,252),Color3.fromRGB(254,172,69)
+    local function band(top) local b=Instance.new("Frame") b.BorderSizePixel=0 b.BackgroundColor3=Color3.new() b.AnchorPoint=Vector2.new(0,top and 0 or 1) b.Position=UDim2.fromScale(0,top and 0 or 1) b.Size=UDim2.fromScale(1,.1) b.ZIndex=2 b.Parent=gui return b end
+    band(true) band(false)
+    local function label(name,y,h,size,font,color,z)
+        local t=Instance.new("TextLabel") t.Name=name t.BackgroundTransparency=1 t.AnchorPoint=Vector2.new(.5,.5) t.Position=UDim2.fromScale(.5,y) t.Size=UDim2.fromScale(.86,h) t.Font=font t.TextScaled=true t.TextWrapped=true t.TextColor3=color
+        t.TextStrokeColor3=Color3.new() t.TextStrokeTransparency=.35 t.Text="" t.ZIndex=z or 3 t.Parent=gui
+        local m=Instance.new("UITextSizeConstraint") m.MaxTextSize=size m.MinTextSize=12 m.Parent=t
+        return t
+    end
+    local title=label("Title",.42,.16,74,Enum.Font.GothamBlack,paper) title.TextTransparency=1
+    local caption=label("Caption",.86,.05,22,Enum.Font.GothamBold,amber)
+    local who=label("Who",.765,.036,17,Enum.Font.GothamBlack,amber)
+    local words=label("Words",.832,.09,27,Enum.Font.GothamBold,paper)
+    local black=Instance.new("Frame") black.Name="Black" black.BorderSizePixel=0 black.BackgroundColor3=Color3.new() black.Size=UDim2.fromScale(1,1) black.ZIndex=4 black.Parent=gui
+    local skip=Instance.new("TextButton") skip.Name="Skip" skip.AnchorPoint=Vector2.new(1,0) skip.Position=UDim2.new(1,-22,0,46) skip.Size=UDim2.fromOffset(150,46) skip.BackgroundColor3=Color3.fromRGB(16,22,29) skip.BackgroundTransparency=.25 skip.BorderSizePixel=0
+    skip.Text="ПРОПУСТИТЬ" skip.TextSize=15 skip.Font=Enum.Font.GothamBold skip.TextColor3=paper skip.ZIndex=6 skip.Parent=gui
+    do local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,14) u.Parent=skip end
+    gui.Parent=player:WaitForChild("PlayerGui")
+    local run
+    -- ---------- the people of the scene: plain figures posed by hand
+    local function cast(o) -- Vince comes from the server's wardrobe; the hero is the player's own figure
+        o.set=Instance.new("Folder") o.set.Name="NYDStory" o.set.Parent=workspace
+        local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDCast")
+        local v=shelf and shelf:FindFirstChild("Vince")
+        o.vince=v and pool:figure(v)
+        local ch=player.Character
+        if ch then
+            local was=ch.Archivable ch.Archivable=true
+            local ok,copy=pcall(function() return ch:Clone() end) ch.Archivable=was
+            if ok and copy then
+                for _,d in ipairs(copy:GetDescendants()) do
+                    if d:IsA("Tool") or d:IsA("LuaSourceContainer") or d:IsA("BillboardGui") or d:IsA("Sound") or d:IsA("ForceField") then d:Destroy() elseif d:IsA("BasePart") then d.LocalTransparencyModifier=0 end
+                end
+                o.hero=pool:figure(copy) copy:Destroy()
+            end
+        end
+        if not o.hero and v then -- an avatar of another build (R6): somebody ordinary stands in for him
+            local people=game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople")
+            local any=people and people:GetChildren()[2] o.hero=any and pool:figure(any)
+        end
+        if o.hero then
+            local hand=o.hero.model:FindFirstChild("LeftHand")
+            local bag=Instance.new("Part") bag.Name="Bag" bag.Size=V(.75,1.15,2) bag.Color=Color3.fromRGB(74,58,44) bag.Material=Enum.Material.Fabric bag.Anchored=true bag.CanCollide=false bag.CanQuery=false bag.CanTouch=false
+            local m=Instance.new("SpecialMesh") m.MeshType=Enum.MeshType.Sphere m.Scale=V(1,1,1) m.Parent=bag bag.Parent=o.set o.bag,o.hand=bag,hand
+        end
+        for _,f in ipairs({o.vince,o.hero}) do if f then f.model.Parent=nil end end
+    end
+    local function lift(f) return f.lift end
+    -- pose: "stand", "walk" (n: phase), "wave", "shake" (n: point both hands meet at)
+    local function stand(o,f,cf,pose,n,t)
+        if not f then return end
+        if f.model.Parent~=o.set then f.model.Parent=o.set end
+        local w=pose=="walk" and n or 0
+        local go=pose=="walk" and 1 or 0
+        local breathe=sin(t*1.6)*.02
+        local bounce=go*math.abs(cos(w))*.09
+        pool:turn(f,{Root=A(0,0,0),Waist=A(breathe-.03*go,go*sin(w)*.07,0),Neck=A(-.02,0,0),
+            LeftHip=A(go*sin(w)*.52,0,0),RightHip=A(-go*sin(w)*.52,0,0),
+            LeftKnee=A(-go*max(0,-cos(w))*.75,0,0),RightKnee=A(-go*max(0,cos(w))*.75,0,0),LeftAnkle=A(0,0,0),RightAnkle=A(0,0,0),
+            LeftShoulder=A(-go*sin(w)*(f==o.hero and .12 or .45)+breathe,0,-.09),RightShoulder=A(pose=="wave" and 2.75 or go*sin(w)*.45+breathe,0,pose=="wave" and .25+sin(t*9)*.16 or .09),
+            LeftElbow=A(.12+.16*go,0,0),RightElbow=A(pose=="wave" and .25 or .12+.16*go,0,0),LeftWrist=A(0,0,0),RightWrist=A(0,0,0)})
+        local at=cf*C(0,lift(f)-bounce,0)
+        if pose=="shake" then pool:reach(f,"Right",at:PointToObjectSpace(n)) end
+        pool:set(f,at)
+        if f==o.hero and o.bag and o.hand then o.bag.CFrame=C(o.hand.Position)*cf.Rotation*C(0,-.72,0) o.bag.Parent=o.set end
+    end
+    local function away(f) if f and f.model.Parent then f.model.Parent=nil end end
+    local function hideAll(o) away(o.vince) away(o.hero) if o.bag then o.bag.Parent=nil end if o.car then o.car.Parent=nil end if o.keys then o.keys.Parent=nil end end
+    local function drive(o,cf) -- the car with both of them in it
+        if not o.car then return end
+        if o.car.Parent~=o.set then o.car.Parent=o.set end
+        o.car:PivotTo(cf)
+        for _,f in ipairs({o.vince,o.hero}) do if f then
+            if o.seated~=true then pool:sit(f,o.car,f==o.hero) end
+            if f.model.Parent~=o.set then f.model.Parent=o.set end
+            pool:set(f,cf*f.at)
+        end end
+        o.seated=true
+        if o.bag then o.bag.Parent=nil end
+    end
+    -- ---------- before a shot: the place it needs
+    local function prepare(o,s)
+        hideAll(o) o.seated=nil
+        K.at=V(X+s.at[1],0,s.at[2])
+        if s.id=="river" and not o.jet and G.airport.jet then o.jet=G.airport.jet(o.set,Story.plane(R,0),0x166480) end
+        if s.id~="river" and o.jet then for _,p in ipairs(o.set:GetChildren()) do if p:IsA("MeshPart") then p:Destroy() end end o.jet=nil end
+        if s.id=="landing" and G.airport.setClock then G.airport.setClock(185.2) end
+        if s.from or s.id=="curb" then
+            if not o.car then o.car=G.trafficModel3(c.kanzo.asset.."_v3",c.kanzo.paint) end
+        end
+    end
+    local function ready(o,s,waited)
+        if waited<.7 then return false end
+        if waited>9 then return true end
+        if G.cityLeft and G.cityLeft()>0 then return false end
+        if s.island then local z=G.airport.zones or {} if not z.field or not z.plaza or not z.green then return false end end
+        if (s.from or s.id=="curb") and not o.car then o.car=G.trafficModel3(c.kanzo.asset.."_v3",c.kanzo.paint) return o.car~=nil or waited>4 end
+        return true
+    end
+    local function clear(cf,ahead,side) -- nobody else on our piece of the lane, nor where the camera goes
+        local l,r=min(-7.5,(side or 0)-6),max(7.5,(side or 0)+6)
+        for _,a in ipairs(flow.cars) do if a.x and a.obj and a.kind~=9 then
+            local q=cf:PointToObjectSpace(V(a.x,cf.Position.Y,a.z))
+            if q.X>l and q.X<r and q.Z>-ahead and q.Z<34 then flow:take(a) end
+        end end
+    end
+    -- ---------- one frame of a shot
+    local function act(o,s,t,dt)
+        local cf,speed=Story.car(R,s,t)
+        local jet
+        if s.id=="river" then if o.jet then o.jet(Story.plane(R,t)) end
+        elseif s.id=="landing" then
+            jet=G.airport.flying and G.airport.flying()
+            if jet and not o.smoke and jet.Position.Y<.6 then
+                o.smoke=true
+                local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=V(4,.4,16) p.CFrame=C(jet.Position.X,.5,jet.Position.Z) p.Parent=o.set
+                local e=Instance.new("ParticleEmitter") e.Enabled=false e.Texture="rbxasset://textures/particles/smoke_main.dds" e.Color=ColorSequence.new(Color3.fromRGB(214,216,220)) e.Size=NumberSequence.new(4,17) e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.45),NumberSequenceKeypoint.new(1,1)}) e.Lifetime=NumberRange.new(1.4,2.4) e.Speed=NumberRange.new(4,11) e.SpreadAngle=Vector2.new(70,70) e.Parent=p e:Emit(46)
+            end
+        elseif s.id=="curb" then
+            local base=V(X,.14,0)
+            if o.car then o.car.Parent=o.set o.car:PivotTo(C(X+5586,.12,2562)*A(0,pi/2,0)) end
+            local vAt,hAt=base+V(5583.4,0,2550.7),base+V(5585.4,0,2548.2)
+            local face=CFrame.lookAt(vAt,V(hAt.X,vAt.Y,hAt.Z))
+            local from=base+V(5601,0,2524)
+            local walk=5 -- seconds on foot
+            if t<walk then
+                local p=from:Lerp(hAt,t/walk) local d=(hAt-from)
+                stand(o,o.hero,CFrame.lookAt(p,p+d),"walk",t*7.4,t)
+                stand(o,o.vince,CFrame.lookAt(vAt,V(p.X,vAt.Y,p.Z)),t>1 and t<3.6 and "wave" or "stand",nil,t)
+            else
+                local meet=(vAt+hAt)*.5+V(0,2.75+(t>5.5 and t<7.4 and sin(t*11)*.12 or 0),0)
+                local shake=t<8
+                stand(o,o.hero,CFrame.lookAt(hAt,V(vAt.X,hAt.Y,vAt.Z)),shake and "shake" or "stand",meet,t)
+                stand(o,o.vince,face,shake and "shake" or "stand",meet,t+.7)
+            end
+        elseif s.id=="home" and t>=4.2 then
+            if o.car then o.car.Parent=o.set o.car:PivotTo((Story.car(R,s,99))) end
+            local base=V(X,.34,0) local v0,h0=base+V(-434,0,1121.6),base+V(-428.8,0,1122.2)
+            o.seated=nil
+            local throw=t>5.2 and t<6.3
+            stand(o,o.vince,CFrame.lookAt(v0,V(h0.X,v0.Y,h0.Z)),t>4.9 and t<5.6 and "shake" or "stand",v0+V(1.7,3.4,1),t)
+            stand(o,o.hero,CFrame.lookAt(h0,V(v0.X,h0.Y,v0.Z)),t>5.6 and t<7 and "shake" or "stand",h0+V(-1.6,3,-.8),t)
+            if not o.keys then o.keys=Instance.new("Part") o.keys.Name="Keys" o.keys.Size=V(.16,.34,.08) o.keys.Color=Color3.fromRGB(230,190,96) o.keys.Material=Enum.Material.Metal o.keys.Anchored=true o.keys.CanCollide=false o.keys.CanQuery=false o.keys.CanTouch=false end
+            if throw then local k=clamp((t-5.2)/.75,0,1) o.keys.Parent=o.set o.keys.CFrame=C((v0+V(1.7,3.4,1)):Lerp(h0+V(-1.6,3,-.8),k)+V(0,sin(k*pi)*1.5,0))*A(t*13,t*7,0) else o.keys.Parent=nil end
+        elseif cf then drive(o,cf) clear(cf,s.stop and 60 or 90,s.eye and s.eye[1].X) end
+        local cam=workspace.CurrentCamera
+        cam.CameraType=Enum.CameraType.Scriptable
+        local at,fov=Story.camera(R,s,t,cf,jet)
+        cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov
+        K.car=cf and {x=cf.Position.X,y=cf.Position.Y,z=cf.Position.Z,speed=speed or 0,yaw=0} or nil
+        local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end
+        if line and t>line[1]+max(2.6,#line[2]*.034) and line~=s.say[#s.say] then line=nil end
+        who.Text=line and "ВИНС" or "" words.Text=line and line[2] or ""
+        caption.Text=s.caption and t>1 and t<6 and s.caption or ""
+        title.Text=s.title and "NEW YORK: NO RULES" or "" title.TextTransparency=s.title and 1-min(smooth((t-s.title)/1.4),smooth((s.len-.6-t)/1)) or 1 title.TextStrokeTransparency=.6+.4*title.TextTransparency
+        black.BackgroundTransparency=min(clamp(t/.55,0,1),clamp((s.len-t)/.4,0,1))
+    end
+    local hidden={}
+    local function stop(why)
+        local o=run
+        if not o then return end
+        run=nil K.playing=false K.at=nil K.car=nil
+        pcall(function() if light.filter==o.sky then light.filter=o.sky0 light.apply(true) end end)
+        pcall(function() for _,f in ipairs({o.vince,o.hero}) do if f then f.model:Destroy() end end if o.car then o.car:Destroy() end if o.keys then o.keys:Destroy() end if o.set then o.set:Destroy() end end)
+        gui.Enabled=false
+        for _,g in ipairs(hidden) do if g.Parent then g.Enabled=true end end table.clear(hidden)
+        workspace.CurrentCamera.FieldOfView=70
+        c.freeze(false) street.menu=false
+        if o.first then pcall(function() c.done() end) end
+        K.over=why or "end"
+    end
+    K.stop=stop
+    function K.can()
+        if run or not street.on or street.menu or G.opening or G.photo and G.photo.active or G.rise and G.rise.playing or G.copter and G.copter.flying then return false end
+        if player:GetAttribute("InParking") or player:GetAttribute("InStore") or (player:GetAttribute("Wanted") or 0)>0 or G.life and (G.life.race or G.life.job) then return false end
+        local ch=player.Character local h=ch and ch:FindFirstChildOfClass("Humanoid")
+        return h~=nil and h.Health>0 and ch:FindFirstChild("HumanoidRootPart")~=nil and (G.trafficReady==nil or G.trafficReady())
+    end
+    function K.play(first)
+        if not K.can() then return false end
+        local o={i=1,t=0,wait=0,all=0,first=first}
+        run=o K.playing=true K.over=nil
+        local ok,err=pcall(function()
+            c.freeze(true) street.menu=true
+            for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end
+            gui.Enabled=true black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
+            o.sky0=light.filter o.sky={hour=Story.HOUR} light.filter=o.sky light.apply(true)
+            cast(o) prepare(o,Story.shots[1])
+        end)
+        if not ok then warn("[NYD] story: "..tostring(err)) stop("error") return false end
+        return true
+    end
+    function K.skip() -- to the last shot; there: to the end
+        local o=run if not o then return end
+        if o.i>=Story.last then stop("skip") return end
+        o.i=Story.last o.t=0 o.wait=0 black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
+        local ok=pcall(prepare,o,Story.shots[o.i]) if not ok then stop("error") end
+    end
+    skip.Activated:Connect(function() K.skip() end)
+    function K.frame(dt)
+        local o=run if not o then return end
+        o.all+=dt
+        if not street.on or o.all>210 then stop("late") return end
+        local s=Story.shots[o.i]
+        local ok,err=pcall(function()
+            if o.wait then
+                black.BackgroundTransparency=0 o.wait+=dt
+                if o.wait>.05 then act(o,s,0,dt) black.BackgroundTransparency=0 who.Text="" words.Text="" end
+                if ready(o,s,o.wait) then o.wait=nil o.t=0 if s.id=="landing" and G.airport.setClock then G.airport.setClock(185.2) end o.smoke=nil end
+                return
+            end
+            o.t+=dt
+            if o.t>=s.len then
+                if o.i>=Story.last then stop("end") return end
+                o.i+=1 o.wait=0 black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
+                prepare(o,Story.shots[o.i])
+                return
+            end
+            act(o,s,o.t,dt)
+        end)
+        if not ok then warn("[NYD] story: "..tostring(err)) stop("error") end
+    end
+    function K.tick() -- every ordinary frame: is somebody new here
+        local st=G.career and G.career.state
+        if st and st.arrival and not K.shown and K.can() then K.shown=true K.play(true) end
+    end
+    player.CharacterRemoving:Connect(function() if run then stop("gone") end end)
+    K.now=function() return run end
+    return K
+end
+return Story
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -19093,6 +19426,45 @@ function G.sourceFinish(p,e)
     elseif cat=="P" then p.Reflectance=math.max(p.Reflectance,.24) end
 end
 local PANE={G=true,J=true,V=true}
+-- R70.1: these parts already carry both walls in the file (a front and a back sheet in the same place). Drawn from both sides
+-- they fight each other and the paint gets dark splinters, so they stay one-sided. Measured from the models: tools/cars/see/rule.py
+local SHEETS={
+ aervelto_v3="HI0 OLC0 OLI0 OLK0 OLP0 OLU0 ORC0 ORI0 ORK0 ORP0 ORU0 QBFC0 QBFK0 QBFL0 QBFP0 QBFU0 QBRK0 QBRP0 QBRR0 QBRU0 QHDK0 QHDP0 QTKK0 QTKP0 SC00 SE54 SI06 SK09 SK10 SP24 SR50 SU31 SX36 WFLK WFLM_010203 WFLM_0d1117 WFLM_161518 WFLM_737f8d WFLM_76401a WFLT WFRK WFRM_010203 WFRM_0d1117 WFRM_161518 WFRM_737f8d WFRM_76401a WFRT WRLK WRLM_010203 WRLM_0d1117 WRLM_161518 WRLM_737f8d WRLM_76401a WRLT WRRK WRRM_010203 WRRM_0d1117 WRRM_161518 WRRM_737f8d WRRM_76401a WRRT",
+ asti_v3="HI0 OLI0 OLP0 OLU0 ORI0 ORP0 ORU0 QBFL0 QBFP0 QBFU0 QBRA0 QBRR0 QBRU0 QTKP0 SA27 SE38 SI24 SP04 SR26 SU06 WFLM_9ea0a8 WFLT WFRM_9ea0a8 WFRT WRLM_9ea0a8 WRLT WRRM_9ea0a8 WRRT",
+ canyon_v3="HI0 OLI0 OLP0 OLU0 ORI0 ORP0 ORU0 QBFP0 QBFU0 QBRU0 SE34 SI23 SK35 SL32 SU02 SX00 WFLM WFLT WFRM_9ea0a8 WFRT WRLM WRLT WRRM WRRT",
+ challenger_v3="HI0 OLE0 OLI0 OLK0 OLX0 ORE0 ORK0 ORX0 QBFK0 QBFL0 QBRK0 QHDK0 QHDX0 QTKK0 QTKX0 SA38 SE03 SI08 SK11 SK12 SR51 SX33 WFLK WFLM_0c0c0c WFLM_550000 WFLM_5d5d5d WFRK WFRM_0c0c0c WFRM_550000 WFRM_5d5d5d WRLK WRLM_0c0c0c WRLM_5d5d5d WRRK WRRM_0c0c0c WRRM_550000 WRRM_5d5d5d",
+ civic_v3="HI0 OLK0 OLP0 ORK0 ORP0 QBFC0 QBFK0 QBFP0 QBRC0 QBRK0 QHDC0 QHDK0 QTKC0 QTKK0 SC00 SE50 SK08 SK09 SK10 SX33 WFLK WFLM WFLT WFRK WFRM WFRT WRLK WRLM WRRK WRRM",
+ coupe_v3="HI0 OLE0 OLI0 OLK0 OLP0 ORE0 ORI0 ORK0 ORP0 QBFA0 QBFE0 QBFK0 QBFL0 QBFP0 QBFU0 QBRK0 QBRU0 QTKK0 SA36 SE02 SI07 SK10 SL47 SR49 SU32 SX35 WFLK WFLM WFLT WFRK WFRM WFRT WRLK WRLM WRLT WRRK WRRM WRRT",
+ e46_v3="HI0 OLI0 OLK0 OLP0 ORC0 ORI0 ORK0 ORP0 QBFK0 QBFL0 QBRK0 QBRP0 QBRR0 QHDK0 QHDP0 QTKK0 QTKP0 SC00 SC47 SE49 SI05 SK08 SK09 SL42 SP23 SP24 SR44 WFLK WFLM_0f0f0f WFLM_727272 WFLM_a19e82 WFLT WFRK WFRM_0f0f0f WFRM_727272 WFRM_a19e82 WFRT WRLK WRLM_727272 WRLM_a19e82 WRLT WRRK WRRM_727272 WRRM_a19e82 WRRT",
+ eurovan_t3="OLK0 OLP0 ORK0 QBFA0 QBFK0 QBRK0 QHDK0 SE35 SK00 SK01 SX25 WFLK WFRK WRLK WRRK",
+ gclass_t3="OLC0 OLK0 ORC0 ORK0 QBFC0 QBFC139 QBFK0 QBRK0 QBRR0 QHDK0 QTKK0 SC00 SC51 SK05 SK06 SX33 WFLK WFLM_040404 WFLM_cccccc WFRK WFRM_040404 WFRM_cccccc WRLK WRLM_040404 WRLM_cccccc WRRK WRRM_040404 WRRM_cccccc",
+ gclass_v3="HI0 OLC0 OLI0 OLK0 OLU0 ORC0 ORE0 ORI0 ORK0 ORU0 QBFC0 QBFC144 QBFK0 QBRK0 QBRR0 QHDK0 QTKK0 SC00 SC56 SE05 SI09 SI10 SK13 SK14 SL50 SR52 SU35 SX39 WFLK WFLM_020202 WFLM_040404 WFLM_cccccc WFLM_ff0000 WFRK WFRM_020202 WFRM_040404 WFRM_cccccc WFRM_ff0000 WRLK WRLM_040404 WRLM_060606 WRLM_cccccc WRLM_ff0000 WRRK WRRM_040404 WRRM_060606 WRRM_cccccc WRRM_ff0000",
+ gourami_t3="OLC0 OLK0 ORC0 ORK0 QBFA0 QBFC0 QBFK0 QBFX0 QBRC0 SA33 SC01 SC02 SE47 SP21 SR35 WFLM_3b3b3b WRLM_3b3b3b WRRM_3b3b3b",
+ hai_v3="HI0 OLC0 OLE0 OLI0 OLK0 OLU0 ORC0 ORE0 ORI0 ORK0 ORU0 QBFC0 QBFE0 QBFK0 QBFU0 QBRC0 QBRK0 QBRR0 QBRU0 QHDK0 QTKK0 SC00 SC56 SE06 SI11 SI12 SK15 SK16 SR51 SU37 SX42 WFLK WFLM WFRK WFRM WRLK WRLM WRRK WRRM",
+ iron_v3="HI0 OLC0 OLP0 OLU0 OLX0 ORC0 ORP0 ORU0 ORX0 QBFC0 QBFC144 QBFP0 QBFU0 QBFX0 QBRC0 QBRP0 QBRU0 QBRX0 QHDP0 QTKC0 QTKP0 QTKX0 SC02 SI12 SI13 SP23 SP24 SU31 SX36 WFLK WFLM_6f7174 WFRK WFRM_6f7174 WRLK WRLM WRRK WRRM",
+ kaban_v3="HI0 OLC0 OLI0 OLK0 OLU0 ORC0 ORI0 ORK0 ORU0 QBFA0 QBFC0 QBFK0 QBFL0 QBRC0 QBRR0 QBRU0 QHDK0 QTKC0 QTKK0 SA39 SC00 SC54 SE07 SI09 SI10 SK13 SL49 SR51 SU34 SX38 WFLK WFLM WFRK WFRM WRLK WRLM WRRK WRRM",
+ kaveria_v3="HI0 OLC0 OLI0 OLK0 OLP0 OLU0 ORC0 ORI0 ORK0 ORP0 ORU0 QBFK0 QBFL0 QBFP0 QBFU0 QBRC0 QBRK0 QBRU0 QHDK0 QHDP0 QTKK0 QTKP0 SC00 SE04 SI06 SK09 SL47 SP23 SR49 SU30 SU31 SX36 WFLK WFLM_8d9196 WFLT WFRK WFRM_8d9196 WFRT WRLK WRLM_8d9196 WRLT WRRK WRRM_8d9196 WRRT",
+ kirir_v3="HI0 OLU0 ORU0 QBFU0 QBRA0 QBRR0 QBRU0 QTKP0 SA27 SE40 SR25 SU18 SX00 WFLM_9ea0a8 WFLT WFRM_9ea0a8 WFRT WRLM_9ea0a8 WRLT WRRM_9ea0a8 WRRT",
+ lb85_t3="OLU0 ORU0 QBFU0 QBRP0 QBRU0 SE38 SX22 WFLK WFLT WFRK WFRT WRLK WRLT WRRK WRRT",
+ lct_t3="QBFU0 SX20 WFLK WFRK WRLK WRLM WRLT WRRK WRRM WRRT",
+ maywald_v3="HI0 OLC0 OLI0 OLK0 OLU0 ORC0 ORI0 ORK0 ORU0 QBFC0 QBFC1 QBFC2 QBFC3 QBFK0 QBFL0 QBFU0 QBRC0 QBRK0 QBRU0 QHDC0 QHDK0 QTKC0 QTKK0 SC00 SC61 SE10 SI14 SI15 SI16 SK19 SL56 SR58 SU40 SX45 SX60 WFLK WFLM_0d0d0d WFLM_1b1c1f WFLM_414141 WFLM_c9ccd0 WFRK WFRM_0d0d0d WFRM_1b1c1f WFRM_414141 WFRM_c9ccd0 WRLK WRLM_1b1c1f WRLM_414141 WRLM_c9ccd0 WRRK WRRM_1b1c1f WRRM_414141 WRRM_c9ccd0",
+ phoenix_v3="HI0 OLI0 OLP0 OLU0 ORI0 ORP0 ORU0 QBFA0 QBFL0 QBFU0 QBRA0 QBRU0 QTKP0 SA25 SE39 SI03 SR28 SU01 SX00 WFLM WFLT WFRM WFRT WRLM_9ea0a8 WRLT WRRM_9ea0a8 WRRT",
+ porsche911_v3="HI0 OLC0 OLK0 ORC0 ORI0 ORK0 QBFC0 QBFK0 QBFL0 QBRC0 QBRK0 QBRR0 QHDC0 QHDK0 QTKC0 QTKK0 QTKX0 SC00 SI08 SK11 SL44 SR46 SX32 WFLK WFLM WFRK WFRM WRLK WRLM WRRK WRRM",
+ regent_v3="HI0 OLC0 OLI0 OLK0 OLP0 OLX0 ORC0 ORI0 ORK0 ORP0 ORX0 QBFC0 QBFK0 QBFL0 QBFX0 QBRC0 QBRK0 QBRP0 QBRR0 QHDC0 QHDK0 QHDX0 QTKC0 SC00 SC52 SE53 SI08 SK11 SL47 SP24 SR49 SX32 WFLK WFLM WFLT WFRK WFRM WFRT WRLK WRLM WRLT WRRK WRRM WRRT",
+ rod_v3="HI0 OLI0 OLP0 OLU0 ORI0 ORP0 ORU0 QBFU0 QBRP0 QBRU0 SE34 SI01 SK35 SL32 SP11 SU18 SX23 WFLK WFLM WFRK WFRM WRLK WRLM WRLT WRRK WRRM WRRT",
+ saba_v3="HI0 OLI0 OLP0 OLU0 ORP0 ORU0 QBFP0 QBFU0 QBRU0 SA25 SC39 SE37 SI08 SR26 SU02 SU03 SX00 WFLM_9ea0a8 WFLT WFRM_9ea0a8 WFRT WRLM_9ea0a8 WRLT WRRM_9ea0a8 WRRT",
+ serafina_v3="HI0 OLI0 OLK0 ORI0 ORK0 QBFC0 QBFK0 QBRC0 QBRK0 QBRR0 QHDC0 QHDK0 QTKC0 QTKK0 SC00 SI06 SK09 SK10 SK11 SR45 SX32 WFLK WFLM_000000 WFLM_040404 WFLM_6c0000 WFLM_9c9c9c WFRK WFRM_000000 WFRM_040404 WFRM_6c0000 WFRM_9c9c9c WRLK WRLM_000000 WRLM_040404 WRLM_6c0000 WRLM_9c9c9c WRRK WRRM_000000 WRRM_040404 WRRM_6c0000 WRRM_9c9c9c",
+ sonder_v3="HI0 OLC0 OLI0 OLK0 OLP0 ORC0 ORI0 ORK0 ORP0 QBFC0 QBFK0 QBFL0 QBFP0 QBRC0 QBRK0 QBRP0 QBRR0 QHDC0 QHDK0 QHDP0 QTKC0 QTKK0 QTKP0 SC00 SC53 SE07 SI09 SI10 SK13 SK14 SL48 SP30 SR50 SX35 WFLK WFLM_0d0d0d WFLM_414141 WFLM_8e1512 WFLM_a9adb3 WFLT WFRK WFRM_0d0d0d WFRM_414141 WFRM_8e1512 WFRM_a9adb3 WFRT WRLK WRLM_0d0d0d WRLM_414141 WRLM_8e1512 WRLM_a9adb3 WRLT WRRK WRRM_0d0d0d WRRM_414141 WRRM_8e1512 WRRM_a9adb3 WRRT",
+ spectra_v3="OLK0 OLP0 ORK0 ORP0 QBFK0 QBFP0 QBRK0 QHDK0 QTKK0 QTKP0 SK00 SK01 SK02 SP16 SP17 SR37 WFLK WFLM WFRK WFRM WRLK WRLM WRRK WRRM",
+ sprinter_t3="OLK0 OLP0 ORK0 ORP0 QBFC127 QBFK0 QBFL0 QBFX126 QBRK0 QBRP0 QBRR0 QHDK0 QHDP0 QTKK0 SC39 SE40 SK00 SK01 SL32 SP15 SR34 SX24 WFLK WFRK WRLK WRRK",
+ suprema_v3="OLC0 OLI0 OLK0 ORC0 ORI0 ORK0 QBFK0 QBFL0 QBRC0 QBRK0 QBRR0 QHDK0 QTKK0 SA31 SC00 SC50 SE52 SI04 SK07 SK08 SK09 SL44 SR47 SX30 WFLK WFRK WRLK WRRK",
+ torvane_v3="OLC0 OLK0 OLP0 ORC0 ORK0 ORP0 QBFK0 QBFP0 QBRC0 QBRK0 QBRP0 QHDK0 QTKK0 SA30 SC00 SE50 SK04 SK05 SL43 SP21 SP22 SR45 SX29 WFLK WFLM WFRK WFRM WRLK WRLM WRRK WRRM",
+ tozzo_v3="OLP0 OLU0 ORU0 QBFU0 QBRU0 SA31 SE37 SI01 SR36 SU03 WFLM_9ea0a8 WFLT WFRM_9ea0a8 WFRT WRLM WRLT WRRM WRRT",
+ valor_v3="HI0 OLC0 OLI0 OLK0 OLP0 ORC0 ORI0 ORK0 ORP0 QBFC0 QBFK0 QBFP0 QBRC0 QBRK0 QHDC0 QHDK0 QTKC0 QTKK0 SA36 SC00 SC01 SC50 SE52 SI09 SK12 SK13 SK14 SP28 SR48 SX35 WFLK WFLM_423633 WFLM_5e5e60 WFLM_dadbd6 WFRK WFRM_423633 WFRM_5e5e60 WFRM_dadbd6 WRLK WRLM WRRK WRRM",
+ vantor_v3="OLC0 OLK0 ORC0 ORK0 QBFC0 QBFK0 QBFP0 QBRC0 QBRK0 QBRP0 QHDK0 QTKK0 QTKP0 SC00 SC45 SK07 SK08 SL40 SX31 WFLK WFLM_0f0f0f WFLM_111111 WFLM_151515 WFLM_505050 WFLM_e0e0e0 WFRK WFRM_0f0f0f WFRM_111111 WFRM_151515 WFRM_171717 WFRM_e0e0e0 WRLK WRLM_0f0f0f WRLM_111111 WRLM_151515 WRLM_171717 WRLM_e0e0e0 WRRK WRRM_0f0f0f WRRM_111111 WRRM_151515 WRRM_505050 WRRM_e0e0e0",
+ wraith_v3="OLK0 OLP0 OLX0 ORK0 ORP0 ORX0 QBFC0 QBFK0 QBFX0 QBRK0 QBRP0 QBRR0 QBRX0 QHDK0 QHDX0 QTKK0 QTKX0 SC47 SE48 SK04 SP18 SR44 SX27 WFLK WFLM WFRK WFRM WRLK WRLM WRRK WRRM",
+ zhiga_v3="OLC0 OLK0 ORC0 ORK0 QBFA0 QBFC0 QBFK0 QBFL0 QBRA0 QBRC0 QBRK0 QHDK0 QTKK0 SC00 SE47 SI05 SK08 SK09 SK10 SU48 WFLK WFRK WRLK WRRK"}
+G.SHEETS=SHEETS
 local function dress(p,e,paint)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     for _,d in ipairs(p:GetChildren()) do
@@ -19167,7 +19539,7 @@ end
     if e.sourceKit then G.sourceFinish(p,e) end
     -- R70: the import drops "double sided" from every sheet of every car. Seen from behind (a far door through the window, a rim,
     -- a sill, a torn bonnet) such a sheet was not drawn at all and one looked straight through the car. Only panes stay as they are.
-    if p:IsA("MeshPart") and not PANE[e.cat] and not e.sourceInsert and not e.sourceLens and not e.sourceGauge
+    if p:IsA("MeshPart") and not PANE[e.cat] and not e.oneSided and not e.sourceInsert and not e.sourceLens and not e.sourceGauge
         and not (e.sourceLamp and e.sourceLamp.kind=="lens") then p.DoubleSided=true end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
@@ -19911,6 +20283,12 @@ function G.rollWheels(x,z,dt)
     if n>0 then workspace:BulkMoveTo(parts,cfs,Enum.BulkMoveMode.FireCFrameChanged) end
     return n
 end
+-- Under a roof there is no sky to reflect: the panes of a parked car took the colour of the lamps and looked like paper.
+function G.indoorGlass(m)
+    for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Glass") and not p:GetAttribute("NYDSourceKit") then
+        p.Material=Enum.Material.SmoothPlastic p.MaterialVariant="" p.Reflectance=.05 p.Color=Color3.fromRGB(10,13,17) p.Transparency=.34
+    end end
+end
 -- Traffic body from a light kit: one static model, scaled to the traffic car footprint.
 function G.trafficModel(name,paint,scale)
     -- Traffic stays on the rigid light kits: skinned traffic bodies could vanish when their bones were culled.
@@ -20166,9 +20544,11 @@ end
                 e.sourceKit=certified
 e.sourceOpaque=certified and(restoration and(e.sourceOpticMap or e.sourceCabinMap)or not restoration and not(e.sourceInsert or cat=="G"or e.sourceLens
 or e.sourceLamp and e.sourceLamp.kind=="lens"or(cat=="J"or cat=="V")and not e.sourceLamp))
-                if cat=="P" then kit.painted=true
-                elseif cat=="N" then -- R70: the dark lining lies exactly in the paint sheet: a hair inwards, or the two would flicker
-                    e.cf=CFrame.new(Vector3.new(0,1,0)+(e.cf.Position-Vector3.new(0,1,0))*.99)*e.cf.Rotation e.size*=.99
+                if cat=="P" then kit.painted=true end
+                local own=SHEETS[name]
+                if own then
+                    if type(own)=="string" then local set={} for w in string.gmatch(own,"%S+") do set[w]=true end SHEETS[name]=set own=set end
+                    e.oneSided=own[p.Name] or own[string.match(p.Name,"^[^_]+")]
                 end
                 if kind=="wheel" then table.insert(kit.wheels[extra],e)
                 else
@@ -20182,6 +20562,9 @@ or e.sourceLamp and e.sourceLamp.kind=="lens"or(cat=="J"or cat=="V")and not e.so
             end
         end
     end
+    -- R70.1: the dark lining is the back wall of the paint sheet, in the very same place. The paint is drawn from both sides now, so
+    -- the lining goes: it came through the paint as dark splinters.
+    if kit.painted and not certified and not meta.sourceAtlas then for i=#kit.body,1,-1 do if kit.body[i].cat=="N" then table.remove(kit.body,i) end end end
     -- Only enable a *complete* verified four-island source kit; old grouped calipers remain static.
     -- Explicit exporter names correspond to the same corner coding as the imported tyre meshes.
     if meta.sourceAtlas then
@@ -23858,6 +24241,23 @@ function Peds.prepare()
     end
     local function rgb(c) return Color3.fromRGB(math.floor(c/65536),math.floor(c/256)%256,c%256) end
     local players=game:GetService("Players")
+    task.spawn(function() -- R71: Vince of the arrival: a black jacket, jeans, short hair
+        local d=Instance.new("HumanoidDescription")
+        local jacket,face=rgb(0x1C1D21),rgb(0xD9A684)
+        d.HeadColor=face d.TorsoColor=jacket d.LeftArmColor=jacket d.RightArmColor=jacket d.LeftLegColor=rgb(0x2C3A50) d.RightLegColor=d.LeftLegColor
+        d.HeightScale=1.03 d.WidthScale=1 d.HairAccessory="376526888"
+        local ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
+        if not ok then d.HairAccessory="" ok,m=pcall(function() return players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end) end
+        d:Destroy()
+        if not ok or not m or not m:FindFirstChild("HumanoidRootPart") then warn("[NYD] story: no figure for Vince") return end
+        for _,q in ipairs(m:GetDescendants()) do
+            if q:IsA("BasePart") then q.Anchored=q.Name=="HumanoidRootPart" q.CanCollide=false q.CanTouch=false
+            elseif q:IsA("LuaSourceContainer") then q:Destroy() end
+        end
+        for _,n in ipairs({"LeftHand","RightHand"}) do local q=m:FindFirstChild(n) if q then q:SetAttribute("Skin",face) end end
+        m.PrimaryPart=m.HumanoidRootPart m.Name="Vince"
+        local cast=Instance.new("Folder") cast.Name="NYDCast" m.Parent=cast cast.Parent=game:GetService("ReplicatedStorage")
+    end)
     for i=1,10 do
         local d=Instance.new("HumanoidDescription")
         local face=rgb(pick("",skin))
@@ -24042,7 +24442,7 @@ m:PivotTo(C(0,3000,0))m.Parent=workspace
 -- part of the figure, set on its attachment.
 for _,acc in ipairs(m:GetDescendants())do if acc:IsA("Accoutrement")then
 local handle=acc:FindFirstChild("Handle")
-if handle and handle:IsA("BasePart")then
+if handle and handle:IsA("BasePart")and not handle:FindFirstChildWhichIsA("BaseWrap")then
 local at,spot,body
 for _,k in ipairs(handle:GetChildren())do if not body and k:IsA("Attachment")then
 for p in pairs(connected)do local s=p~=handle and p:FindFirstChild(k.Name)if s and s:IsA("Attachment")then at=k spot=s body=p break end end
@@ -24123,17 +24523,13 @@ local off=(j.c1:Inverse()*next.c0).Position
 applyJoint(j,fromTo(off,at:PointToObjectSpace(target)))
 return child(cf,j)
 end
-local function arms(rec,angle,down)
-local j=rec.joints local pelvis=child(C(),j.Root)local torso=child(pelvis,j.Waist)
-local center=rec.at:PointToObjectSpace(rec.wheel)
-for _,side in ipairs({"Left","Right"})do
+-- one arm: the hand comes to `target` (in the frame of the root), the elbow bends down and out
+local function reach(rec,side,target,down)
+local j=rec.joints local torso=child(child(C(),j.Root),j.Waist)
 local sign=side=="Left"and -1 or 1
 local shoulder,elbow,wrist=j[side.."Shoulder"],j[side.."Elbow"],j[side.."Wrist"]
 local shoulderAt=(torso*shoulder.c0).Position
-local across=V(math.cos(angle),math.sin(angle),0)
-local desired=center+across*(rec.radius*.87*sign)+V(0,rec.radius*.22,.08)
-local rest=shoulderAt+V(sign*.15,-.82*rec.scale,-.25*rec.scale)
-local target=desired:Lerp(rest,down)
+if type(target)=="function"then target=target(shoulderAt)end
 local len1=(shoulder.c1:Inverse()*elbow.c0).Position.Magnitude
 local len2=(elbow.c1:Inverse()*wrist.c0).Position.Magnitude
 local wristTarget=target
@@ -24151,6 +24547,14 @@ local lower=aimJoint(upper,elbow,wrist,shoulderAt+direction*distance)
 applyJoint(wrist,A(-.08*(1-down),0,-sign*.10*(1-down)))
 wristTarget-=child(lower,wrist).Position-target
 end
+end
+local function arms(rec,angle,down)
+local center=rec.at:PointToObjectSpace(rec.wheel)
+for _,side in ipairs({"Left","Right"})do
+local sign=side=="Left"and -1 or 1
+local across=V(math.cos(angle),math.sin(angle),0)
+local desired=center+across*(rec.radius*.87*sign)+V(0,rec.radius*.22,.08)
+reach(rec,side,function(shoulderAt)return desired:Lerp(shoulderAt+V(sign*.15,-.82*rec.scale,-.25*rec.scale),down)end,down)
 end
 end
 local function seat(rec,a,obj)
@@ -24361,6 +24765,29 @@ if not rec then return end
 actors[rec.model]=nil rec.model:SetAttribute("Pedestrian",nil)rec.model:SetAttribute("NYDDriverId",nil)
 rec.model.Parent=nil neutral(rec)
 local bin=pool[rec.source]or{}pool[rec.source]=bin bin[#bin+1]=rec
+end
+-- R71: figures of a scene (module Story): the same people of plain parts, posed by hand
+function P:figure(source)
+local rec=rig(source)if not rec then return end
+local h=rec.model:FindFirstChildOfClass("Humanoid")
+rec.lift=h.HipHeight+rec.root.Size.Y*.5
+for _,p in ipairs(rec.parts)do
+local skin=p:GetAttribute("Skin")
+p.CastShadow=true
+if typeof(skin)=="Color3"then local b=rec.model:FindFirstChildOfClass("BodyColors")
+if b then local paint={}for _,q in ipairs(rec.parts)do paint[q]=q.Color end b:Destroy()for q,k in pairs(paint)do q.Color=k end end
+p.Color=skin end
+end
+return rec
+end
+function P:turn(rec,turns)retarget(rec,1)for name,turn in pairs(turns)do poseJoint(rec,name,turn)end end
+function P:reach(rec,side,target)reach(rec,side,target,0)end
+function P:set(rec,cf)poseFrames(rec)for i,p in ipairs(rec.parts)do p.CFrame=cf*rec.frames[i]end end
+function P:sit(rec,car,passenger) -- the driver, or the seat beside him
+local obj=car
+if passenger then obj={GetAttribute=function(_,n)local x=car:GetAttribute(n)if n=="NYDDriverWheel"then x=x or V(-1.3,2.7,-1.7)return V(-x.X,x.Y,x.Z)end return x end}end
+seat(rec,{},obj)
+if passenger then arms(rec,0,1)end
 end
 function P:clear()
 for i=#falls,1,-1 do hide(table.remove(falls,i))end
@@ -28014,6 +28441,7 @@ function NY.build(G,R,folder,progress)
         if not ok or coroutine.status(job.co)=="dead" then job=nil end
     end
     local function finish() while job do work(math.huge) end end
+    function G.cityLeft() return #queue+#revisions+(job and 1 or 0) end -- R71: a scene waits until the place is built
     function G.pump()
         local t=os.clock()
         local time=#queue+#revisions>10 and .0026 or .0018
@@ -31979,7 +32407,7 @@ function UI.create(G,player,input,R,palette,action)
                 local ch=player.Character
                 local p=ch and ch:FindFirstChild("HumanoidRootPart")
                 local air=player:GetAttribute("Flying")~=nil
-                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air)
+                pedestrian.Enabled=p~=nil and (p.Position.Y<100 or air) and not (G.story and G.story.playing) and not (G.rise and G.rise.playing)
                 if pedestrian.Enabled then
                     local look=p.CFrame.LookVector
                     local eye=workspace.CurrentCamera.CFrame.LookVector
@@ -36340,7 +36768,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R70" versionTag.Parent=hud
+versionTag.Text="NYD R71" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -36412,7 +36840,7 @@ function ui.onLayout() pcall(G.placeExit) pcall(G.placeCash) end
 function G.placeCash()
     local vp=camera.ViewportSize
     if vp.X<2 then return end
-    wallet.Enabled=not garage
+    wallet.Enabled=not garage and not (G.story and G.story.playing)
     local vert=vp.X/vp.Y<1.17
     local f=math.min(vp.X/(vert and 680 or 1240),vp.Y/(vert and 1160 or 736))
     local touch=input.TouchEnabled
@@ -36934,6 +37362,10 @@ local function render(delta)
         if G.rise.playing then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.rise.frame(math.min(delta,.06)) return end
         G.rise.tick()
     end
+    if G.story then -- R71: the arrival
+        if G.story.playing then G.autoQualityStep(G.autoBudget,G.quality,false,delta) G.photoFrame(math.min(delta,.06)) G.story.frame(math.min(delta,.06)) return end
+        G.safe("story",G.story.tick)
+    end
     if G.life then G.safe("life",G.life.tick,math.min(delta,.1)) end
     if G.moments and not garage then
         local x,z,yaw=v.x,v.z,v.yaw
@@ -37214,10 +37646,11 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     now=now+dt
     local here=v
     if street.on then local _,hrp=character() if hrp then here=setmetatable({x=hrp.Position.X,z=hrp.Position.Z,speed=0},{__index=v}) end end
-    if G.rise and G.rise.at then here=setmetatable({x=G.rise.at.X,z=G.rise.at.Z,speed=0},{__index=v}) end
+    if G.story and G.story.at then here=setmetatable({x=G.story.at.X,z=G.story.at.Z,speed=0},{__index=v})
+    elseif G.rise and G.rise.at then here=setmetatable({x=G.rise.at.X,z=G.rise.at.Z,speed=0},{__index=v}) end
     crowds(here,dt,true)
     if here.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,here,dt) end
-    flow.footMode=true flow.realCar=v
+    flow.footMode=true flow.realCar=G.story and G.story.car or v
     flow:update(here,dt,false,D,index,palette[paint])
     flow.footMode=false flow.realCar=nil
     if G.pump then G.pump() end
@@ -37232,6 +37665,9 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
 end
 do local ok,res=pcall(function() return module("Copter").client({G=G,R=R,player=player,input=input,street=street,mix=mix,ui=ui,root=root,freeze=G.freeze,now=function() return now end}) end) if ok then G.copter=res else warn("[NYD] helicopters: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
+do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.id=="kanzo" then kanzo={asset=m.asset,paint=palette[m.color]} end end
+    return module("Story").client({G=G,R=R,player=player,street=street,flow=flow,light=light,mix=mix,kanzo=kanzo,freeze=G.freeze,done=function() local n=root:FindFirstChild("CareerNet") if n then n:FireServer("arrival") end end}) end)
+    if ok then G.story=res else warn("[NYD] story: "..tostring(res)) end end
 G.moments=module("Moments").new({G=G,R=R,player=player,ui=ui,light=light,mix=mix,bank="rbxassetid://126947639420129",now=function() return now end,
     calm=function() return (player:GetAttribute("Wanted") or 0)==0 and not trial.active and not (G.life and G.life.race) end})
 -- R55: quiet entrances (module Prompts): the prompt card, the thin ring at a door, the light over the goal, lamps at night.
@@ -37434,6 +37870,12 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
 
 
 

@@ -421,7 +421,17 @@ function Phone.client(c)
             s.CanvasSize=UDim2.fromOffset(0,at) s.CanvasPosition=Vector2.new(0,math.max(0,at-(h-y)))
         else
             local rh=tall and 80 or 68
-            local s=scroll(p,0,y,w,h-y,#Career.side*rh)
+            local s=scroll(p,0,y,w,h-y,(#Career.side+1)*rh)
+            do -- R71: the first scene once more
+                local r=box(s,0,#Career.side*rh,w-12,rh-6,panel,0,14) r.Name="ArrivalAgain"
+                face(r,10,10,42,"vince")
+                text(r,64,8,w-190,18,"ПРИЛЁТ",14,paper,left,heavy)
+                para(r,64,27,w-190,rh-34,"ВИНС  •  Как всё началось. Полторы минуты.",11,dim)
+                button(r,w-116,10,94,42,"СМОТРЕТЬ",11,amber,ink,function()
+                    K.close()
+                    task.delay(.15,function() if not (G.story and G.story.play(false)) then ui:message("СЦЕНУ МОЖНО ПОСМОТРЕТЬ ПЕШКОМ, БЕЗ РОЗЫСКА И ЗАКАЗА",3,c.now()) end end)
+                end).Name="ArrivalPlay"
+            end
             for i,q in ipairs(Career.side) do
                 local done,here=st.side[q.id],st.run and st.run.id==q.id
                 local free=open()

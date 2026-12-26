@@ -19,6 +19,7 @@ do
     if not best_ or d_>(far or 1e9) then return nil,d_ end
     return function() near(best_[3]) task.wait(.05) task.spawn(best_[2],me) end,d_,best_[1]
   end
+  if G.story then G.story.auto=G.story.playing or G.story.shown G.story.shown=true end -- the arrival of a new player would start in the middle of a test
   local function status(name) local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
     report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z)) end
   local function shown_() local n,l=0,{} if G.estate then for k,s in pairs(G.estate.shown) do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l) return n,table.concat(l," ") end
@@ -2936,6 +2937,66 @@ do
     local keep=pr.life.heli pr.life.heli="junk" S.show(me) assert(player:GetAttribute("Copter")==nil) pr.life.heli={own={sparrow=2},on="sparrow",at={0/0,1,2,3}} S.show(me) assert(player:GetAttribute("Copter")==nil) pr.life.heli=keep S.show(me)
     _G.DUMP=table.concat(pics,"\n") player:SetAttribute("OnFoot",false) report("COPTER PASS")
   end)
+  guard("arrival",function() -- R71: the scene of the arrival, shot by shot
+    local St=module("Story") local K=G.story assert(K,"no story module") local X=R.origin
+    local cam=workspace.CurrentCamera
+    if K.playing then report("ARRIVAL started by itself for a new player") K.stop("test") end
+    K.shown=true
+    local cash0=player:GetAttribute("Cash")
+    local onFoot=player:GetAttribute("OnFoot")
+    if not street.on then player:SetAttribute("OnFoot",true) frames(6) task.wait(.3) player.Character:PivotTo(CFrame.new(X-427,3.4,1121)) end
+    local ch=player.Character local hrp=ch.HumanoidRootPart local was=hrp.CFrame
+    if street.menu then report("ARRIVAL a menu was open: map",G.life and G.life.isOpen and G.life.isOpen(),"phone",G.career and G.career.isOpen and G.career.isOpen(),"rise",G.rise and G.rise.playing) if G.life then G.life.close() end street.menu=false end
+    local t0=os.clock() while not K.can() and os.clock()-t0<30 do frames(4) task.wait(.1) end
+    report("ARRIVAL may start",K.can(),"foot",street.on,"menu",street.menu,"flat",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"opening",G.opening~=nil,"wanted",player:GetAttribute("Wanted"),"race",G.life and G.life.race~=nil,"job",G.life and G.life.job~=nil,"ready",G.trafficReady())
+    local shot,pics=shooter()
+    assert(K.play(false),"does not start")
+    local rs=RaycastParams.new() rs.FilterType=Enum.RaycastFilterType.Exclude
+    local last,seen,waits,shotAt=nil,{},{},0
+    local n=0
+    while K.playing and n<4200 do
+      n+=1 local o=K.now() local i,wait=o.i,o.wait
+      frames(1,1/24) if wait then task.wait(.03) elseif n%3==0 then task.wait() end
+      if not K.playing then break end
+      o=K.now() local s=St.shots[o.i]
+      waits[s.id]=o.wait and math.max(waits[s.id] or 0,o.wait) or waits[s.id]
+      if not o.wait and o.t>.1 then
+        local q=seen[s.id] or {n=0,step=0,blocked=0,inside=0,low=99} seen[s.id]=q q.n+=1 q.left=math.max(q.left or 0,G.cityLeft())
+        local cf=cam.CFrame
+        if q.last and q.t and o.t-q.t<.1 then q.step=math.max(q.step,(cf.Position-q.last).Magnitude) end q.last=cf.Position q.t=o.t
+        q.low=math.min(q.low,cf.Position.Y)
+        for _,w in ipairs(R.walls) do if math.abs(cf.X-X-w[1])<w[3]/2 and math.abs(cf.Z-w[2])<w[4]/2 and cf.Y>w[5] and cf.Y<w[6] then q.inside+=1 end end
+        if q.n%8==0 then
+          local aim=s.from and not (s.id=="home" and o.t>=4.2) and o.car and o.car:GetPivot().Position+Vector3.new(0,2.6,0) or o.vince and o.vince.model.Parent and o.vince.model.Head.Position
+          if aim and not s.inside then rs.FilterDescendantsInstances={o.set,ch,flow.folder or o.set} local hit=workspace:Raycast(cf.Position,(aim-cf.Position)*.97,rs) if hit then q.blocked+=1 q.by=hit.Instance:GetFullName().." "..tostring(hit.Instance.Size) end
+            local v=cam:WorldToViewportPoint(aim) q.view=string.format("%.2f %.2f",v.X/cam.ViewportSize.X,v.Y/cam.ViewportSize.Y) end
+          if s.from and o.car then local near=99 for _,a in ipairs(flow.cars) do if a.x and a.obj then near=math.min(near,((a.x-o.car:GetPivot().X)^2+(a.z-o.car:GetPivot().Z)^2)^.5) end end q.near=math.min(q.near or 99,near) end
+        end
+        if s.id=="curb" and o.t>6 and o.t<7.4 and o.hero and o.vince then local a,b=o.hero.model.RightHand.Position,o.vince.model.RightHand.Position q.hands=math.max(q.hands or 0,(a-b).Magnitude) q.feet=string.format("%.2f %.2f",o.hero.model.LeftFoot.Position.Y-o.hero.model.LeftFoot.Size.Y/2,o.vince.model.LeftFoot.Position.Y-o.vince.model.LeftFoot.Size.Y/2) end
+        if s.id=="bridge" and o.hero then local c=o.car:GetPivot() q.seats=string.format("driver %s passenger %s",tostring(c:PointToObjectSpace(o.vince.model.Head.Position)),tostring(c:PointToObjectSpace(o.hero.model.Head.Position))) end
+        if s.id=="river" and o.t>4.4 and not q.pic then q.pic=true VIEW=Vector2.new(844,390) shot("phone_title") end
+        if s.id=="towers" and o.t>5 and not q.pic then q.pic=true shot("phone_words") VIEW=Vector2.new(1180,820) frames(1) shot("land_words") VIEW=Vector2.new(844,390) end
+        local words=player.PlayerGui.NYDStory.Words.Text if words~="" and words~=q.words then q.words=words q.lines=(q.lines or 0)+1 end
+      end
+    end
+    for _,s in ipairs(St.shots) do local q=seen[s.id] assert(q,"shot not shown "..s.id) report("SHOT",s.id,"frames",q.n,"waited",string.format("%.1f",waits[s.id] or 0),"step",string.format("%.2f",q.step),"low",string.format("%.1f",q.low),"in walls",q.inside,"blocked",q.blocked,q.by or "","view",q.view or "","traffic",q.near and math.floor(q.near) or "","hands",q.hands or "","feet",q.feet or "",q.seats or "","lines",q.lines or 0,"still to build",q.left) end
+    local function normal(why) frames(4) task.wait(.1) assert(not K.playing and not street.menu and not workspace:FindFirstChild("NYDStory") and not player.PlayerGui.NYDStory.Enabled and light.filter==nil and cam.CameraType==Enum.CameraType.Custom,"not back to normal after "..why)
+      assert((hrp.Position-was.Position).Magnitude<12,"the player was moved "..why) end
+    report("ARRIVAL over",K.over) assert(K.over=="end" and (seen.curb.hands or 9)<.9,"no handshake") normal("the whole scene")
+    for i=1,St.last do -- skipped at every shot
+      assert(K.play(false)) local o=K.now() o.i=i o.t=0 o.wait=nil frames(3) K.skip() assert(i==St.last or K.playing) if K.playing then frames(3) K.skip() end normal("skip "..i)
+    end
+    assert(K.play(false)) if G.quiet then G.quiet=true end St.shots[1].len=nil frames(3) task.wait(.1) for _=1,40 do frames(2) task.wait(.04) if not K.playing then break end end St.shots[1].len=9
+    report("ARRIVAL broken shot ends with",K.over) assert(K.over=="error") normal("an error")
+    _G.DUMP=table.concat(pics,"\n")
+    -- somebody new: the server remembers that he has seen it, Vince writes a little later
+    local st=G.career.state report("ARRIVAL new player: asked by the server",st and st.arrival,"started by itself in this test",K.auto,"welcome",st and st.welcome)
+    if st and st.arrival then
+      assert(K.play(true)) frames(3) K.skip() if K.playing then frames(2) K.skip() end normal("a new player's skip") wait_(1.6) assert(not G.career.state.arrival,"it would start again")
+      wait_(26) local got=false for _,l in ipairs(G.career.state.log) do if l=="r:vince" then got=true end end report("ARRIVAL message of Vince",got) assert(got)
+    end
+    assert(player:GetAttribute("Cash")==cash0) player:SetAttribute("OnFoot",onFoot) report("ARRIVAL PASS")
+  end)
   guard("cars70",function() -- R70: hats stay on heads, no car can be seen through, the cab has a whole interior
     local shelf=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     -- hats: the old place of an accessory against its attachment
@@ -2958,7 +3019,7 @@ do
     for _,e in ipairs({"taxi_t3","taxi90_t3","police_t3","corolla_t3","gourami_t3","chapman_t3","travel_t3","kiri_t3","wraith_v3","civic_v3","torvane_v3","maywald_v3","serafina_v3","r63_velaro_v3"}) do
       local kit=G.kit3(e) local m=kit and G.trafficModel3(e,0x346085,false)
       if m then names[#names+1]=e
-        for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p.Transparency<.02 then all+=1 if not p.DoubleSided then open+=1 report("one-sided",e,p.Name) end end end
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p.Transparency<.02 then all+=1 assert(not kit.painted or not string.find(p.Name,"^%a+N%d+_"),e.." still carries the dark lining "..p.Name) local own=G.SHEETS[e] own=type(own)=="table" and (own[p.Name] or own[string.match(p.Name,"^[^_]+")]) if own then assert(not p.DoubleSided,e.." two walls in one place "..p.Name) elseif not p.DoubleSided then open+=1 report("one-sided",e,p.Name) end end end
         m:Destroy() end
     end
     report("CARS70 bodies",#names,"sheets",all,"one-sided",open) assert(#names>=6 and open==0,"a car can be seen through")

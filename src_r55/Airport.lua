@@ -441,6 +441,10 @@ end
 f.Parent=parent m.zones[name]=f
 end
 build("base")
+-- R71: for the arrival scene
+m.jet=jet
+function m.setClock(u)m.clock=math.floor(m.clock/210)*210+u m.next=0 m.announce=math.max(m.announce or 0,m.clock+30)end
+function m.flying()return m.fly and A.flight(X,m.clock)end
 local function zone(name,visible)
 if visible then
 if not m.zones[name]then build(name)return true end
