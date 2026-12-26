@@ -1,4 +1,4 @@
-local PART={start=true,reflect=true,r67=true}
+local PART={start=true,wheels=true,calipers64=true,studio65=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4337,46 +4337,25 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("reflect",function() 
-local RS=REAL:GetService("ReflectionService")local want={}for w in("AIR ALL APPROVED ASSETS Acceleration ActionText Active Adornee AlphaMode AlwaysOnTop Ambient AnchorPoint Anchored Angle AnimationId ApplyStrokeMode Archivable AssemblyLinearVelocity AssetTypes Attachment0 Attachment1 Attack AudioSubType AutoButtonColor AutoRotate AutomaticCanvasSize AutomaticSize BANK BLOB BONUS BackgroundColor3 BackgroundTransparency BorderSizePixel BottomSurface BreakJointsOnDeath Brightness C0 CAR_SPOTS CASH CFrame CLIPS CRACK_A CRACK_B CROUCH CameraMaxZoomDistance CameraMinZoomDistance CameraMode CameraOffset CameraSubject CameraType CanBeDropped CanCollide CanQuery CanTouch CanvasPosition CanvasSize CastShadow ChainRoot ClearTextOnFocus ClipsDescendants ClockTime Color Color3 ColorShift_Bottom ColorShift_Top Contrast CornerRadius Cover CreatorName CurrentCamera CurveSize0 CurveSize1 DAMAGE Decay DecayTime Density DevEnableMouseLock DisplayDistanceType DisplayName DisplayOrder DoubleSided Drag DryLevel EmissionDirection Enabled EndEffector EnvironmentDiffuseScale EnvironmentSpecularScale EvaluateStateMachine ExposureCompensation FACADE_FINISH FACE FACES FADE FIT FLOOR FORGED FRAME_CASH FRAME_MAX Face FaceAccessory FaceCamera FarIntensity FieldOfView FilterDescendantsInstances FilterType FlipbookFramerate FlipbookLayout FlipbookMode FlipbookStartRandom Focus FocusDistance Font GLASS_DIR GRAVITY GRIDS GUEST_COOLDOWN GUEST_INVITE GUEST_MAX GUEST_PERMIT GainMakeup GamepadKeyCode GeographicLatitude Glare GlobalShadows Grip GroupTransparency Guns HALL HL HairAccessory HatAccessory Haze HeadColor Health HeightScale HighGain HipHeight HoldDuration INFO ITEMS IgnoreGuiInset Image ImageColor3 ImageRectOffset ImageRectSize ImageTransparency InFocusRadius IncludeOffSale Intensity IsKinematic KIND KeyboardKeyCode LAMP LEAVE LEVEL LOOKS LayoutOrder LeftArmColor LeftLegColor Level Lifetime LightColor LightDirection LightEmission LightInfluence LimitsEnabled LineHeight LineJoinMode LocalTransparencyModifier LockedToPart LoopRegion Looped LowGain MODES Massless Material MaterialVariant MaxActivationDistance MaxDistance MaxHealth MaxParts MaxPrice MaxSize MaxTextSize MeshType MidGain MinDuration MinLength MinTextSize ModelStreamingMode MoonAngularSize MouseBehavior MouseIconEnabled NAMES NECK NYDEconomy NYDWanted NYDWeapons Name NearIntensity ORDER ObjectText Offset OffsetStudsU OffsetStudsV OnInvoke OnServerInvoke Orientation OutdoorAmbient PAINT PAINT0 PARK PARTS PATROL_CASH PATROL_MAX POPBANK POWER Padding PaddingLeft PaddingRight Pants Parent Part0 Part1 PixelsPerStud PlaceholderColor3 PlaceholderText PlatformStand PlaybackRegion PlaybackRegionsEnabled PlaybackSpeed PlayerToHideFrom Pole Position PrimaryPart Priority RIVER ROUNDS Range Rate Ratio Reflectance Release RenderFidelity RequiresHandle RequiresLineOfSight RequiresNeck ResetOnSpawn RespectCanCollide RightArmColor RightLegColor RollOffMaxDistance RollOffMinDistance RotSpeed Rotation SCRATCH SLOT SLOTS STOCK STOCKSIGHT STOW Saturation Scale ScaleType ScrollBarImageColor3 ScrollBarThickness ScrollingDirection SearchKeyword Segments Selectable ShadowSoftness Shadows Shape Shirt Sit Size SizeConstraint SizingMode SkyboxDn SkyboxUp SmoothTime SortOrder SoundId Speed Spread SpreadAngle Squash StarCount StudsOffset StudsOffsetWorldSpace StudsPerTileU StudsPerTileV Style SunAngularSize TERRACE TEX TEXTURES TINT TITLE TWILL Target Text TextColor3 TextScaled TextSize TextStrokeTransparency TextTransparency TextTruncate TextWrapped TextXAlignment TextYAlignment Texture TextureID TextureId TextureLength TextureMode TextureSpeed Thickness Threshold TileSize TimePosition TintColor ToolTip TopSurface TorsoColor Transform Transparency TwistLimitsEnabled TwistLowerAngle TwistUpperAngle Type UIOffset UP UpperAngle UseCache V3 VISIBILITY VOICE Villa Visible Volume WALL WATCH WATCH_APPROVED WATCH_PLACES WEIGHT WHEELS WalkSpeed Water WaterColor WaterReflectance WaterTransparency WaterWaveSize WaterWaveSpeed Weight WetLevel Width0 Width1 WidthScale WorldPivot WorldPosition XP ZIndex ZIndexBehavior ZOffset"):gmatch("%S+")do want[w]=true end
-local function show_(t)if type(t)~="table"then return tostring(t)end local l={}for k,x in pairs(t)do l[#l+1]=tostring(k).."="..show_(x)end return "{"..table.concat(l,",").."}"end
-for _,p in ipairs(RS:GetPropertiesOfClass("MeshPart"))do if p.Name=="RenderFidelity"or p.Name=="DoubleSided"or p.Name=="TextureID"or p.Name=="MeshId"or p.Name=="Anchored"then report("REFLECT raw",show_(p))end end
-report("REFLECT filter",pcall(function()return#RS:GetPropertiesOfClass("MeshPart",{Security=SecurityCapabilities.new()}),#RS:GetPropertiesOfClass("MeshPart")end))
-local seen={}for _,c in ipairs(RS:GetClasses())do local ok,l=pcall(function()return RS:GetPropertiesOfClass(c.Name)end)if ok then for _,p in ipairs(l)do if want[p.Name]and p.Owner==c.Name then local w=p.Permits and p.Permits.Write if w==nil then seen[#seen+1]=c.Name.."."..p.Name end end end end end
-for i=1,math.min(#seen,120),8 do report("REFLECT closed",table.concat(seen," ; ",i,math.min(i+7,#seen)))end
-end)
-guard("r67",function() 
-G.effects=true G.quality=3 flow.quality=3 G.automatic=false player:SetAttribute("Wanted",0)
-local done=0
-for _,q in ipairs({{-640,1300},{810,1590},{0,1900}})do
-place({x=R.origin+q[1]+5,y=0,z=q[2],yaw=math.pi})v.speed=0 for _=1,8 do frames(20)task.wait(.2)end
-local bodies=0 for _,a in ipairs(flow.cars)do if a.obj then bodies+=1 end end
-report("street cars",bodies,"drivers with a body",G.driverPool:counts())
-for _,a in ipairs(flow.cars)do if a.driverActor and not a.wreck and done<4 then
-local wheel=a.obj:GetAttribute("NYDDriverWheel")local at=a.driverFrame*Vector3.new(wheel.X,wheel.Y+.7,wheel.Z+1.5)
-local dir=a.driverFrame:VectorToWorldSpace(Vector3.new(1,0,0))local from=at-dir*3.4
-local rec_=a.driverActor local v0=a.velocity local _,boom,who=flow:shot(a.obj.PrimaryPart,from,1.2,dir)if not who then _,boom,who=flow:shot(a.obj.PrimaryPart,from,1.2,dir)end
-local t=0 while t<5 do frames(3)t+=.1 local f=G.driverPool:bodies()local s=f[#f]and f[#f].spill if s and s.out and s.u>=1 then break end end
-local lo,hi=1e9,-1e9 local out=0 for _,p in ipairs(rec_:GetDescendants())do if p:IsA("BasePart")then lo=math.min(lo,p.Position.Y)hi=math.max(hi,p.Position.Y)local l=a.driverFrame:PointToObjectSpace(p.Position)out=math.max(out,math.abs(l.X))end end
-local root=rec_.PrimaryPart and a.driverFrame:PointToObjectSpace(rec_.PrimaryPart.Position)
-if hi>2.5 then local l={}for _,p in ipairs(rec_:GetDescendants())do if p:IsA("BasePart")and p.Position.Y>1.6 then local q=a.driverFrame:PointToObjectSpace(p.Position)l[#l+1]=string.format("%s/%s %.1f %.1f %.1f",p.Parent.Name,p.Name,q.X,q.Y,q.Z)end end report("HIGH",table.concat(l," ; "):sub(1,700))end
-report("driver",a.id,"was going",math.floor(v0),"hit",who,"on the road after",string.format("%.1f s",t),"body from",string.format("%.2f to %.2f",lo,hi),"beside the car",root and string.format("%.1f",root.X),"car now",math.floor(a.velocity),"in the world",rec_:IsDescendantOf(workspace),"holes",a.guns and a.guns.marks and#a.guns.marks)done+=1
-end end
-end
-assert(done>0,"no driver near the player")
-player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)player:SetAttribute("CarHealth",100)
-table.clear(chase.stats)
-for _,stars_ in ipairs({3,5})do
-command("reset")player:SetAttribute("CarHealth",100)chase.clear()place({x=R.origin-635,y=0,z=1100,yaw=math.pi})local low=100 local t0=chase.stats.window or 0
-for f=1,1100 do player:SetAttribute("Wanted",stars_)stick=0 rt=v.speed<62 and 1 or 0 lt=0
-local e,_,_=chase.net.locate(v.x,v.z)if v.z>3300 or v.failed or v.crashComplete then place({x=R.origin-635,y=0,z=1100,yaw=math.pi})v.failed=false v.crashComplete=false end
-frames(1,1/30,9e9)if f%3==0 then task.wait(.02)end low=math.min(low,player:GetAttribute("CarHealth")or 100)end
-local petrol=0 for _,p in ipairs(workspace:GetDescendants())do if p.Name=="Petrol"then petrol+=1 end end
-report("stars",stars_,"cars",#street.cops,"window shots",(chase.stats.window or 0)-t0,"car health",player:GetAttribute("CarHealth"),"lowest",low,"code",player:GetAttribute("PatrolDamage"),"holes on the car",rig.punctures and#rig.punctures,"tank",rig.tank,"petrol spots",petrol)
-end
-rt=0 G.tank(rig,v,20,.03)report("fire",rig.tankState and rig.tankState.fire.Rate)player:SetAttribute("CarHealth",100)player:SetAttribute("PatrolDamage",nil)frames(4)report("mended: tank",rig.tank,"code",player:GetAttribute("PatrolDamage"))
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("wheels",function()
+index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=true
+local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=12 then break end end
+G.quality=3 flow.quality=3 local seen=0
+for try=1,14 do
+local c=flow.cars[try*37%#flow.cars+1]place({x=c.x+26,y=0,z=c.z+10,yaw=0})v.speed=0 flow.protect=0
+for k=1,8 do frames(8)task.wait(.1)end
+seen=0 local objs=0 for _,a in ipairs(flow.cars)do if a.obj and a.obj.Parent then objs+=1 if a.velocity>5 and(a.x-v.x)^2+(a.z-v.z)^2<200^2 then seen+=1 end end end
+report("try",try,"bodies",objs,"near and moving",seen)if seen>=4 then break end
+end
+local old={}for _,a in ipairs(flow.cars)do if a.obj and(a.x-v.x)^2+(a.z-v.z)^2<200^2 then local L={}for _,p in ipairs(a.obj:GetChildren())do if p:IsA("BasePart")then L[p]=a.obj:GetPivot():ToObjectSpace(p.CFrame)end end old[a]={L=L,at=a.obj:GetPivot().Position,obj=a.obj}end end
+frames(12)local moving,rolled,body,far=0,0,0,0
+for a,o in pairs(old)do if a.obj==o.obj then local d=(a.obj:GetPivot().Position-o.at).Magnitude local turned,other=0,0
+for p,cf in pairs(o.L)do if p.Parent==a.obj then local c=a.obj:GetPivot():ToObjectSpace(p.CFrame)local r=select(2,(cf.Rotation:Inverse()*c.Rotation):ToAxisAngle())if math.abs(r)>.02 then turned+=1 if(c.Position-cf.Position).Magnitude>.6 then far+=1 end end end end
+if d>.5 then moving+=1 if turned>=4 then rolled+=1 else report("does not roll",a.obj:GetAttribute("Kit"),turned)end elseif turned>0 then body+=1 end end end
+local t=os.clock()local n=0 for i=1,200 do n=G.rollWheels(v.x,v.z,1/60)end
+report("street cars moving",moving,"wheels roll on",rolled,"standing but rolling",body,"parts away from their hub",far,"cost ms",string.format("%.3f",(os.clock()-t)*5))
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4619,6 +4598,253 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("calipers64",function()
+local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+local function close(a,b,tol)
+local d=a:ToObjectSpace(b)
+local _,ang=d.Rotation:ToAxisAngle()
+return d.Position.Magnitude<(tol or .01)and math.abs(ang)<(tol or .01)
+end
+local function partRotationChanged(a,b)
+local _,ang=a.Rotation:ToObjectSpace(b.Rotation):ToAxisAngle()
+return math.abs(ang)>.08
+end
+for _,id in ipairs({"r63_sirocco","r63_velaro","r64_vxr"})do
+local m,i for j,q in ipairs(Motors)do if q.id==id then m,i=q,j break end end
+assert(m and i and shelf:WaitForChild(m.asset.."_v3",60),id.." missing real source asset")
+local kit=assert(G.kit3(m.asset.."_v3"))
+local by,n,red={},0,0
+for _,e in ipairs(kit.body)do if e.caliperCorner then
+assert(e.kind=="shell"and e.cat=="C"and e.part:IsA("MeshPart")and e.part.MeshId~="",id.." not a real caliper")
+local name=e.part.Name assert(not by[name],"duplicate caliper")by[name]=e n+=1
+if name:match("_caliper$")then red+=1 end
+for _,d in ipairs(e.part:GetDescendants())do assert(not d:IsA("Bone"),"caliper must not be a body skin")end
+end end
+assert(red==4 and n==(id=="r63_velaro"and 4 or 8),id..": split source calipers/backings required")
+for _,corner in ipairs({"FL","FR","RL","RR"})do
+local found=false for _,e in pairs(by)do if e.caliperCorner==corner and e.part.Name:match("_caliper$")then found=true end end
+assert(found,id.." missing caliper "..corner)
+local rotor=false for _,e in ipairs(kit.wheels[corner])do
+if(e.cat=="C"and e.part.Name:match("_rotor$")or e.cat=="M"and e.part.Name:match("M_ffffff$"))and e.part.MeshId~=""then rotor=true end
+end assert(rotor,id.." missing metallic rotating source rotor "..corner)
+if id=="r63_velaro"then
+local ring=false for _,e in ipairs(kit.wheels[corner])do if e.cat=="C"and e.part.Name:match("_hubring$")and e.part.MeshId~=""then ring=true end end
+assert(ring,id.." missing original chrome hub ring "..corner)
+end
+end
+index=i cameraMode=1 G.softBody=true spawn()
+local prevState,prevAir,prevRide,prevFast=rig.state,rig.air,rig.ride,rig.fast
+rig.state=nil rig.air=nil rig.ride=nil rig.fast=false
+local base=CFrame.new(R.origin-640,130,1300)
+local function snapshot()
+local rims,stoppers={},{}
+for k,r in ipairs(rig.wheels)do
+assert(r.calipers and#r.calipers==(id=="r63_velaro"and 1 or 2),"caliper/backing not in actual player rig")
+local rotor for _,p in ipairs(r.model:GetDescendants())do
+if p:IsA("MeshPart")and(p.Name:match("_rotor$")or p.Name:match("M_ffffff$"))then rotor=p break end
+end assert(rotor,"no actual rotating source rotor")
+rims[k]=base:ToObjectSpace(rotor.CFrame)stoppers[k]={}
+for j,q in ipairs(r.calipers)do
+assert(q.part.Parent==rig.body and#q.rec.bones==0,"caliper has body bones")
+stoppers[k][j]=base:ToObjectSpace(q.part.CFrame)
+end
+end
+return rims,stoppers
+end
+rig:pose(base,0,0,0,0,0)local w0,c0=snapshot()
+rig:pose(base,0,0,0,1.3,0)local w1,c1=snapshot()
+for k,r in ipairs(rig.wheels)do
+for j=1,#c0[k]do assert(close(c0[k][j],c1[k][j]),id.." caliper/backing spun with wheel")end
+assert(partRotationChanged(w0[k],w1[k]),id.." wheel did not roll")
+end
+rig:pose(base,0,0,.32,1.3,0)local w2,c2=snapshot()
+for k,r in ipairs(rig.wheels)do
+for j=1,#c1[k]do
+if r.z<0 then assert(partRotationChanged(c1[k][j],c2[k][j]),id.." front caliper/backing did not steer")
+else assert(close(c1[k][j],c2[k][j]),id.." rear caliper/backing steered")end
+end
+end
+rig.ride={.16,-.08,.12,-.06}
+rig:pose(base,0,0,.32,1.3,0)local w3,c3=snapshot()
+for k,r in ipairs(rig.wheels)do
+local wdelta=w3[k].Position-w2[k].Position
+for j=1,#c2[k]do
+local cdelta=c3[k][j].Position-c2[k][j].Position
+assert((wdelta-cdelta).Magnitude<.01 and cdelta.Magnitude>.04,id.." wheel suspension did not carry caliper/backing")
+end
+end
+rig.state=prevState rig.air=prevAir rig.ride=prevRide rig.fast=prevFast
+local obj=assert(G.trafficModel3(m.asset.."_v3",0x8e3030,false))obj.Parent=workspace
+local trafficBase=CFrame.new(R.origin+6000,120,6000)
+local function tc(cf)
+local res={}
+for name,e in pairs(by)do
+local p=obj:FindFirstChild(name,true)
+assert(p and p:IsA("MeshPart"),"missing street caliper/backing")res[name]=cf:ToObjectSpace(p.CFrame)
+end
+return res
+end
+local function rotor(cf)
+local p for _,q in ipairs(obj:GetDescendants())do if q:IsA("MeshPart")and q.Name:match("^WFL[CM]_ffffff")and(q.Name:match("_rotor$")or q.Name:match("M_ffffff$"))then p=q break end end
+assert(p,"no street rotor mesh")return cf:ToObjectSpace(p.CFrame)
+end
+obj:PivotTo(trafficBase)local a0=tc(trafficBase)local rot0=rotor(trafficBase)
+G.rollWheels(trafficBase.X,trafficBase.Z,1/30)
+local b=trafficBase*CFrame.new(0,0,-2)obj:PivotTo(b)
+G.rollWheels(b.X,b.Z,1/30)local a1=tc(b)assert(partRotationChanged(rot0,rotor(b)),id.." street rotor did not roll")
+for c,q in pairs(a0)do assert(close(q,a1[c]),id.." street caliper spun")end
+local turn=b*CFrame.new(0,0,-2)*CFrame.Angles(0,.15,0)obj:PivotTo(turn)
+G.rollWheels(turn.X,turn.Z,1/15)local a2=tc(turn)
+for name,e in pairs(by)do
+if e.caliperCorner:sub(1,1)=="F"then assert(partRotationChanged(a1[name],a2[name]),id.." street front failed to steer")
+else assert(close(a1[name],a2[name]),id.." street rear moved with steering")end
+end
+obj:Destroy()
+report("calipers64",id,n,"real non-spinning caliper/backing parts; player roll/steer/suspension and street roll/steer PASS")
+end
+end)
+guard("studio65",function()
+local oq,oa,of,ol,ov=G.quality,G.automatic,G.effects,G.lampChoice,VIEW
+local oldFilter,oldTraffic,oldInspect=light.filter,flow.enabled,G.inspectPanels
+G.automatic=false G.effects=true G.lampChoice=true G.inspectPanels=nil flow.enabled=false
+local function stage()
+local n,neon,allLights,enabled,shadows=0,0,0,0,0
+local minDot=1
+for _,p in ipairs(bay:GetDescendants())do
+if p:IsA("BasePart")then n+=1 if p.Material==Enum.Material.Neon then neon+=1 end end
+if p:IsA("Light")then
+allLights+=1
+if p.Enabled then enabled+=1 if p.Shadows then shadows+=1 end end
+assert(p:IsA("SurfaceLight")and p.Face==Enum.NormalId.Bottom and p.Range<=27.01,"actual bounded broad light")
+local dir=p.Parent.CFrame:VectorToWorldSpace(Vector3.new(0,-1,0))
+local target=(studioFrame*Vector3.new(0,2,0)-p.Parent.Position).Unit
+minDot=math.min(minDot,dir:Dot(target))
+end
+end
+return n,neon,allLights,enabled,shadows,minDot
+end
+local function profile()
+return{lighting.ClockTime,lighting.GeographicLatitude,lighting.Brightness,lighting.Ambient,lighting.OutdoorAmbient,lighting.ColorShift_Top,lighting.EnvironmentDiffuseScale,lighting.EnvironmentSpecularScale,lighting.ShadowSoftness,lighting.ExposureCompensation,light.grade.TintColor,light.grade.Contrast,light.grade.Saturation,light.grade.Brightness,light.air.Color,light.air.Decay,light.air.Density,light.air.Glare,light.air.Haze,light.air.Offset,light.glow.Intensity,light.glow.Threshold,light.glow.Size,light.rays.Intensity}
+end
+local function equal(a,b,label)
+assert(#a==#b)
+for i,x in ipairs(a)do
+if typeof(x)=="number"then assert(math.abs(x-b[i])<.00002,label.." property "..i.." "..tostring(x).." vs "..tostring(b[i]))
+else assert(x==b[i],label.." property "..i)end
+end
+end
+local function check(q,label)
+local n,neon,lamp,enabled,shadow,dot=stage()
+report("STUDIO65 actual stage precheck",label,n,neon,lamp,enabled,shadow,dot)
+assert(n<=64 and n>30 and neon==0 and lamp==4 and enabled==(q>=3 and 4 or 2)and shadow==(q>=3 and 1 or 0)and dot>.92,"studio architecture/light budget or aim")
+assert(light.presentation and bay.Parent==workspace and not glow.Enabled and not rays.Enabled and not blur.Enabled)
+assert(math.abs(lighting.EnvironmentSpecularScale-1)<.001 and math.abs(lighting.EnvironmentDiffuseScale-.88)<.001 and light.air.Density==0 and light.air.Haze==0 and light.glow.Intensity==0 and light.rays.Intensity==0,"neutral studio profile")
+assert(not headlamps()and G.lampChoice==true,"studio lamp should be independent of city")
+report("STUDIO65",label,"parts/neon/lights/enabled/shadow",n,neon,lamp,enabled,shadow,"min lamp dot",dot,"brightness/exposure/specular/diffuse",lighting.Brightness,lighting.ExposureCompensation,lighting.EnvironmentSpecularScale,lighting.EnvironmentDiffuseScale,"air/haze/bloom",light.air.Density,light.air.Haze,light.glow.Intensity)
+end
+local function paintSnapshot()
+local out={}
+for _,k in ipairs(rig.skin.parts or{})do if k.e.cat=="P"then
+local p=k.part local a=p:FindFirstChildOfClass("SurfaceAppearance")
+local maps=a and Motors.sourceMaps(a)
+out[p]={p.Color,p.Material,p.MaterialVariant,p.Reflectance,p.Transparency,p.DoubleSided,maps and maps.col or "",maps and maps.n or "",maps and maps.r or "",maps and maps.m or ""}
+end end
+return out
+end
+local function paintParity(snap)
+local after=paintSnapshot()local n=0 for p,props in pairs(snap)do local a=assert(after[p])equal(props,a,"authored paint changed "..p.Name)n+=1 end assert(n>0)
+end
+local m,i for j,q in ipairs(Motors)do if q.id=="r64_vxr"then m,i=q,j break end end assert(m and i)
+local t=os.clock()+60 repeat task.wait(.25)until Motors.sourceReady(m)or os.clock()>t
+assert(Motors.sourceReady(m))index=i toGarage()assert(rig.skin.v3)
+local filters={{hour=12.4},{hour=1},{hour=16,rain=.8}}
+local stable
+for _,q in ipairs({1,2,3,4})do
+G.quality=q flow.quality=q prefs()atelier(false)
+local city={}
+for j,f in ipairs(filters)do light.filter=f light.apply(false)light.adapt(0)city[j]=profile()end
+atelier(true)
+local paint=paintSnapshot()
+for j,f in ipairs(filters)do
+light.filter=f light.apply(false)frames(4)check(q,"Q"..q.." condition"..j)
+local now=profile()if not stable then stable=now else equal(stable,now,"stable indoor day/weather")end
+paintParity(paint)
+end
+local total,worst=0,0
+for n=1,90 do local t0=os.clock()render(1/30)local d=(os.clock()-t0)*1000 total+=d worst=math.max(worst,d)if n%15==0 then task.wait()end end
+report("STUDIO65 render Q",q,total/90,worst,"frames",90)
+assert(G.studioLamp(true))frames(2)assert(headlamps())
+local lit=0 for _,k in ipairs(rig.skin.heads)do if k.e.sourceEmitter and k.part.Material==Enum.Material.Neon and k.part.Transparency==0 then lit+=1 end end
+assert(lit>0,"real authored emitter not lit")
+for _,l in ipairs(rig.lamps)do assert(l.Enabled,"actual headlamp disabled")end
+for _,b in ipairs(rig.cones or{})do assert(not b.Enabled,"fake beam filled studio")end
+if rig.glow then for _,a in ipairs({rig.glow.head,rig.glow.tail})do for _,g in ipairs(a)do assert(not g.gui.Enabled,"billboard halo covered actual optics")end end end
+assert(not G.studioLamp(false))frames(2)assert(not headlamps())
+command("studioinspect")assert(G.inspectPanels and not G.inspectPanels.cabin,"actual inspect open")
+command("inspectcabin")frames(2)assert(G.inspectPanels and G.inspectPanels.cabin,"actual cabin inspection opened")
+local ambient=assert(rig.studioCourtesy)
+assert(ambient:IsA("PointLight")and ambient.Parent:IsA("Attachment")and ambient.Parent.Parent==rig.body.PrimaryPart and not ambient.Shadows and ambient.Range<=6 and ambient.Enabled)
+command("inspectback")frames(2)assert(not ambient.Enabled and not G.inspectPanels)
+command("studioinspect")command("inspectcabin")frames(2)assert(ambient.Enabled)
+atelier(false)frames(1)
+assert(not ambient.Enabled and not G.inspectPanels,"cabin light or inspection leaked outside")
+local _,_,_,on=stage()assert(on==0 and bay.Parent==nil and not light.presentation and headlamps()and G.lampChoice==true)
+for j,f in ipairs(filters)do light.filter=f light.apply(false)light.adapt(0)equal(city[j],profile(),"exact restored city Q"..q.." condition"..j)end
+report("STUDIO65 actual authored lamp and city exact restore Q",q,lit,"cabin ambient",1)
+end
+atelier(true)
+local oldPreview=G.preview
+local function projected()
+local mn=Vector2.new(1e9,1e9)local mx=Vector2.new(-1e9,-1e9)
+local focal=VIEW.Y/(2*math.tan(math.rad(camera.FieldOfView)*.5))
+local n=0
+local function model(root)
+for _,p in ipairs(root:GetDescendants())do
+if p:IsA("BasePart")and p.Transparency<.99 and p.LocalTransparencyModifier<.99 then
+local hs=p.Size*.5
+for _,x in ipairs({-hs.X,hs.X})do for _,y in ipairs({-hs.Y,hs.Y})do for _,z in ipairs({-hs.Z,hs.Z})do
+local pt=camera.CFrame:PointToObjectSpace(p.CFrame*Vector3.new(x,y,z))
+assert(pt.Z<0,"actual studio model behind camera")
+local px=VIEW.X/2-pt.X/pt.Z*focal local py=VIEW.Y/2+pt.Y/pt.Z*focal
+mn=Vector2.new(math.min(mn.X,px),math.min(mn.Y,py))mx=Vector2.new(math.max(mx.X,px),math.max(mx.Y,py))n+=1
+end end end
+end
+end
+end
+model(rig.body)for _,w in ipairs(rig.wheels or{})do model(w.model)end
+assert(n>0)return mn,mx
+end
+for _,id in ipairs({"r63_sirocco","r63_velaro","r64_vxr"})do
+local ix for j,q in ipairs(Motors)do if q.id==id then ix=j break end end assert(ix)
+local deadline=os.clock()+60 repeat task.wait(.25)until Motors.sourceReady(Motors[ix])or os.clock()>deadline
+assert(Motors.sourceReady(Motors[ix]))index=ix assert(spawn()~=false and rig.skin.v3)frames(4)
+for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do
+VIEW=vp ui:layout(vp.X,vp.Y)
+local menu=ui.menuFrame
+assert(menu.Position.X.Offset>=0 and menu.Position.Y.Offset>=0 and(menu.Position.X.Offset+menu.Size.X.Offset)*ui.scale<=vp.X+.01 and(menu.Position.Y.Offset+menu.Size.Y.Offset)*ui.scale<=vp.Y+.01,"studio menu offscreen")
+local count,minSpace,minWidth=0,1e9,1e9
+local pad=math.clamp(math.min(vp.X,vp.Y)*.025,8,20)
+local x0,y0,x1,y1=pad,math.max(pad,math.min(vp.Y*.28,150*ui.scale)),vp.X-pad,vp.Y-pad
+if ui.portrait then y1=math.min(y1,menu.Position.Y.Offset*ui.scale-pad)
+else x0=math.max(x0,(menu.Position.X.Offset+menu.Size.X.Offset)*ui.scale+pad)end
+for _,angle in ipairs({-.79,0,math.pi/2,math.pi,math.pi*1.5})do
+for _,zoom in ipairs({.8,1.4})do
+orbit=angle orbitHold=now+100 elevation=angle==0 and 8.5 or 6.1 G.preview=zoom
+frames(18)
+local mn,mx=projected()
+local clearance=math.min(mn.X-x0,mn.Y-y0,x1-mx.X,y1-mx.Y)
+minSpace=math.min(minSpace,clearance)minWidth=math.min(minWidth,mx.X-mn.X)
+assert(clearance>=-1.0 and mx.X-mn.X>90,"actual source car clipped or too small "..id.." "..vp.X.." "..angle.." zoom "..zoom.." bounds "..tostring(mn).." "..tostring(mx).." safe "..x0.." "..y0.." "..x1.." "..y1)
+count+=1
+end
+end
+report("STUDIO65 actual source fit",id,vp.X,vp.Y,"poses",count,"min safe px",minSpace,"min width px",minWidth)
+end
+end
+G.preview=oldPreview
+atelier(false)G.quality,G.automatic,G.effects,G.lampChoice,VIEW=oq,oa,of,ol,ov flow.enabled=oldTraffic flow.quality=oq G.inspectPanels=oldInspect light.filter=oldFilter light.apply(true)prefs()
+report("STUDIO65 native stable indoor actual source materials/lights/scene and exact city restoration; CPU only, not GPU pixels or device FPS")
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end

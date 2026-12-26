@@ -1,4 +1,4 @@
-local PART={chase=true,quick=true,five=true}
+local PART={start=true,r63cars=true,sourceflat64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4580,63 +4580,148 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("chase",function()
-local Ch=module("Chase")local net=chase.net
-local okh,eh=pcall(function()local q=Instance.new("AudioSearchParams")q.SearchKeyword="car horn"q.AudioSubType=Enum.AudioSubType.SoundEffect local page=game:GetService("AssetService"):SearchAudioAsync(q):GetCurrentPage()for i=1,math.min(#page,7)do report("horn",page[i].Id,page[i].Title,page[i].Duration,page[i].Artist)end end)if not okh then report("horn search",tostring(eh):sub(1,120))end
-local tickCost,tickWorst,tickN=0,0,0 local real=chase.tick
-chase.tick=function(...)local t=os.clock()real(...)local d=os.clock()-t tickCost+=d tickN+=1 if d>tickWorst then tickWorst=d end end
-local function driveTo(route,pace,seconds,o)
-o=o or{}local wp,line,ls,lat,replan=1,nil,0,0,0 local T=0 local st={road=0,all=0,stuck=0,near=0,walls=0,first=nil,min=1e9,search=0}local t0=os.clock()local obs={}local lane,slow=3,999 local ft=0
-while T<seconds and not(o.til and o.til(T,st))do
-local dt=1/30 T+=dt
-local stop=o.stopAt and T>o.stopAt
-local g=route[wp]if(R.origin+g[1]-v.x)^2+(g[2]-v.z)^2<75^2 then wp=wp%#route+1 replan=0 end
-if T>=replan then replan=T+.4 g=route[wp]local e,t,dx,dz=net.locate(v.x,v.z)local gg,gt=net.locate(R.origin+g[1],g[2])
-local legs=Ch.route(net,e,t,(math.sin(v.yaw)*dx-math.cos(v.yaw)*dz)>=0 and 1 or -1,gg,gt,{back=60,beyond=60,uturn=9e5,reach=900})line=Ch.lay(net,legs,300)or line ls=Ch.project(line,v.x,v.z)
-local n=0 local d ls,d=Ch.project(line,v.x,v.z,ls,8)for _,a in ipairs(chase.near())do if(a.x-v.x)^2+(a.z-v.z)^2<160^2 then local s_,d_=Ch.project(line,a.x,a.z,ls,20)if s_>ls-24 and math.abs(d_)<30 then n+=1 obs[n]={s=s_,d=d_,v=a.velocity*math.cos(a.yaw-v.yaw),w=0,long=a.extra or 0}end end end
-lane,slow=Ch.lane(obs,n,ls,d,v.speed,3,pace,-12.5,12.5,false)end
-ls=Ch.project(line,v.x,v.z,ls,8)lat+=math.clamp(lane-lat,-.5,.5)
-local look_=math.clamp(8+v.speed*.26,12,60)local px,pz=Ch.point(line,ls+look_,lat)local a=D.turn(math.atan2(px-v.x,-(pz-v.z))-v.yaw)
-local target=stop and 0 or math.min(pace,slow,line.top[math.clamp(math.floor((ls+v.speed*.12)/9)+1,1,line.n)])
-local gas=math.clamp((target-v.speed)/6,-1,1)local most=math.min(math.abs(v.speed)*.067,2.01,122*spec.grip/math.max(1,math.abs(v.speed)))
-local steer=math.clamp(2*math.abs(v.speed)*math.sin(a)/math.max(8,look_)/math.max(.05,most),-1,1)
-if stop and math.abs(v.speed)<2 then gas=0 end
-if not stop then if ft<0 then ft+=dt gas=-1 steer=-steer elseif math.abs(v.speed)<3 then ft+=dt if ft>1 then ft=-1.3 end else ft=0 end end
-stick=steer rt=math.max(0,gas)lt=math.max(0,-gas)
-if v.failed or v.crashComplete or v.tumble then v.failed=false v.crashComplete=false v.tumble=nil v.inverted=false v.engine=0 v.temp=0 end
-frames(1,dt,9e9)if math.floor(T*30)%3==0 then local ahead=T-(os.clock()-t0)if ahead>0 then task.wait(math.min(ahead,.2))elseif math.floor(T*30)%15==0 then task.wait()end end
-if street.searching then st.search+=dt end
-if o.trace and T>=(st.tr or 0)then st.tr=T+3 local cp=player:GetAttribute("CarPos")local s_=""for _,k in ipairs(street.cops)do s_..=string.format(" %s d%d v%d w%d%s%s",k.role,k.far or 0,k.v.speed,k.want,k.out and " OUT"or "",k.leave and " LEAVE"or "")end
-local o_=""for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:FindFirstChild("HumanoidRootPart")then o_..=string.format(" %d/%d",(m.HumanoidRootPart.Position-Vector3.new(v.x,v.y,v.z)).Magnitude,m.Humanoid.Health)end end
-report(string.format("  T%d v%d stars %s from %s carpos off %s pinned %s |%s | officers%s",T,v.speed,tostring(player:GetAttribute("Wanted")),tostring(player:GetAttribute("SearchFrom")~=nil),cp and string.format("%d",(cp-Vector3.new(v.x,v.y,v.z)).Magnitude)or "-",tostring(chase.pinned),s_,o_))end
-for _,k in ipairs(street.cops)do if not k.out and not k.dead and k.line then local e,dd=R.near(k.v.x,k.v.z)st.all+=dt if e and dd<=e.curb then st.road+=dt end
-if k.back>0 or math.abs(k.v.speed)<3 and k.want>9 and not k.stop then st.stuck+=dt end
-if k.v.serial>(k.sr or 0)and k.v.hit.kind~="car"then st.walls+=1 end k.sr=k.v.serial
-local dq=math.sqrt((k.v.x-v.x)^2+(k.v.z-v.z)^2)st.min=math.min(st.min,dq)if dq<28 and not st.first then st.first=T end end end
-local m=1e9 for _,k in ipairs(street.cops)do m=math.min(m,(k.v.x-v.x)^2+(k.v.z-v.z)^2)end if m<60^2 then st.near+=dt end
+guard("sourceflat64",function()
+VIEW=Vector2.new(844,390)wait_(2)
+local W,Works=assert(G.works),module("Works")local pr=assert(H.profile[me])
+local ids={"r63_sirocco","r63_velaro"}
+local expected={r63_sirocco={asset=85508825399474,cal=0xfd1e00,rims=0x808387,upholstery=0x3d1e01,seats=1},r63_velaro={asset=94910244188112,cal=0xb4231b,rims=0x878a8c,upholstery=0x28282b,seats=2}}
+local roles={cal="caliper",rims="rim",upholstery="upholstery"}
+local colors={cal={[3]=Color3.fromRGB(224,170,18),[4]=Color3.fromRGB(24,74,170)},rims={[4]=Color3.fromRGB(150,108,62),[5]=Color3.fromRGB(206,210,216)},upholstery={[4]=Color3.fromRGB(107,49,59),[5]=Color3.fromRGB(74,93,110)}}
+local function parts(model)
+local out={}for _,p in ipairs(model:GetDescendants())do if p:IsA("MeshPart")then out[p.Name]=p end end return out
 end
-stick,rt,lt=0,0,0 return st,T
+local function carParts()
+local out=parts(rig.body)
+for _,w in ipairs(rig.wheels)do for n,p in pairs(parts(w.model))do out[n]=p end end return out
 end
-local loop={{-640,1850},{810,1850},{810,3370},{-1380,3370},{-1380,1100},{-640,1100}}local zig={{-640,1850},{170,1850},{170,2600},{810,2600},{810,1850},{1200,1850},{1200,1100},{810,1100},{170,1100},{-640,1100}}
-local function begin(stars,car)chase.clear()table.clear(chase.stats)player:SetAttribute("Wanted",0)wait_(.7)index=1 for i,m in ipairs(Motors)do if m.id==(car or "kanzo")then index=i end end spawn()place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})v.speed=50 flow.protect=flow.time+2 wait_(.3)H.profile[me].cash=50000 player:SetAttribute("Wanted",stars)tickCost,tickWorst,tickN=0,0,0 end
-local function line_(name,st,T)local s=chase.stats report(string.format("%-14s first %s near %2.0f%% road %5.1f%% stuck %4.1f%% walls %d traffic %d hits %d moved %d search %.0f s | tick %.2f ms worst %.0f | routes %d blocks %d spikes %d",name,st.first and string.format("%.1f",st.first)or "-",st.near/T*100,st.road/math.max(st.all,.01)*100,st.stuck/math.max(st.all,.01)*100,st.walls,s.traffic or 0,s.hits or 0,s.moved or 0,st.search,tickCost/math.max(1,tickN)*1000,tickWorst*1000,s.routes or 0,s.blocks or 0,s.spikes or 0))end
-local sets={slow={60,2},normal={110,2},fast={160,3},zigzag={130,3},five={150,5}}
-for _,n in ipairs({"slow","normal","fast","zigzag","five"})do if not(PART.quick)or PART[n]then local q=sets[n]begin(q[2])local st,T=driveTo(n=="zigzag"and zig or loop,q[1],n=="slow"and 28 or 34)line_(n.." "..q[2].."*",st,T)end end
-begin(2)local busted0=remote("Foot").got and remote("Foot").got.busted or 0
-local st,T=driveTo(loop,100,40,{trace=true,stopAt=13,til=function()return(remote("Foot").got and remote("Foot").got.busted or 0)>busted0 end})line_("stop 2*",st,T)
-do 
-local p=Instance.new("Part")p.Position=Vector3.new(v.x,200,v.z)p.Parent=workspace local y=p.Position.Y task.wait(1)report("physics runs",math.abs(p.Position.Y-y)>1)p:Destroy()
-for q=1,70 do for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:FindFirstChild("HumanoidRootPart")and m.Humanoid.Health>0 then m:PivotTo(CFrame.new(v.x+math.cos(v.yaw)*7,3.3,v.z+math.sin(v.yaw)*7))break end end frames(2)task.wait(.1)if(remote("Foot").got and remote("Foot").got.busted or 0)>busted0 then T=q*.1+13 break end end
+local function snap(list)
+local out={}
+for n,p in pairs(list)do
+local direct=p:FindFirstChildOfClass("SurfaceAppearance")local f=p:FindFirstChild("NYDFlatStockAppearance")
+local a=direct or f and f:FindFirstChildOfClass("SurfaceAppearance")
+out[n]={p=p,mesh=p.MeshId,tex=p.TextureID,color=p.Color,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,alpha=p.Transparency,sa=a,direct=direct~=nil,sig=a and assert(Motors.sourceMaps(a)),tint=a and a.Color,folder=f}
+end return out
 end
-report("arrested",(remote("Foot").got and remote("Foot").got.busted or 0)>busted0,"after",string.format("%.0f s",T-13),"deployed",chase.stats.deployed)wait_(1.5)
-player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false garage=false wait_(.5)
-begin(3)st,T=driveTo(loop,100,30,{trace=true,stopAt=12,til=function()return(chase.stats.deployed or 0)>0 and workspace:FindFirstChild("MidtownPatrol")and#workspace.MidtownPatrol:GetChildren()>2 end})
-local function officers()local n=0 for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")then n+=1 end end return n end local function out()local n=0 for _,k in ipairs(street.cops)do if k.out then n+=1 end end return n end
-report("crew outside",officers(),"cars standing",out())st,T=driveTo(loop,120,13,{trace=true})report("13 s after driving off: officers left",officers(),"cars standing",out(),"cars",#street.cops)
-begin(2)driveTo(loop,100,14)local range_=chase.range chase.range=function()return 0 end street.blind=true v.speed=0 local t0=os.clock()local from,cleared for q=1,460 do frames(3)task.wait(.1)if q%60==0 then local s_=""for _,k in ipairs(street.cops)do s_..=string.format(" %s d%d v%d w%d%s",k.role,k.far or 0,k.v.speed,k.want,k.out and " OUT"or "")end report("  ",q/10,"seconds",player:GetAttribute("Wanted"),street.searching,s_)end if not from and street.searching then from=os.clock()-t0 end if(player:GetAttribute("Wanted")or 0)==0 then cleared=os.clock()-t0 break end end
-report("lost: search begins after",from and string.format("%.0f s",from),"over after",cleared and string.format("%.0f s",cleared),"progress",string.format("%.2f",street.search),"cars left",#street.cops)player:SetAttribute("Wanted",0)wait_(1)
-chase.range=range_ street.blind=nil
-chase.tick=real
+local function sameMap(a,b,objects)
+assert(a.mesh==b.mesh and(not objects or a.p==b.p),"original source geometry replaced")
+assert((a.sa~=nil)==(b.sa~=nil)and(not objects or a.sa==b.sa),"original source map instance lost")
+if a.sa then assert(a.sig.col==b.sig.col and a.sig.n==b.sig.n and a.sig.r==b.sig.r and a.sig.m==b.sig.m and a.tint==b.tint,"original source native map or tint changed")end
+assert(a.material==b.material and a.variant==b.variant and a.reflect==b.reflect and a.alpha==b.alpha,"source base material/reflectance/opacity changed")
+end
+local function same(a,b,objects)sameMap(a,b,objects)assert(a.direct==b.direct and a.tex==b.tex and a.color==b.color,"unrelated or factory source appearance changed")end
+local function colorCheck(stock,paid,slot,opt,count,objects)
+local n=0 for name,a in pairs(stock)do local b=assert(paid[name],"source mesh disappeared")
+if name:match("_"..roles[slot].."$")then
+n+=1 sameMap(a,b,objects)
+assert(b.color==colors[slot][opt]and b.tex=="","requested native paint is not true color on uniform source role "..name)
+if a.sa then assert(a.direct and not b.direct and b.folder and b.sa.Parent==b.folder,"only original uniform source map not reversibly parked")end
+assert(not a.sig or a.sig.col and not(a.sig.n or a.sig.r or a.sig.m),"source role has a non-flat native PBR map")
+else same(a,b,objects)end
+end assert(n==count,"actual original source painted role count")
+end
+pr.cash=1600000 pr.daily=module("Career").day()
+for _,id in ipairs(ids)do pr.owned[id]=nil if pr.life.mods then pr.life.mods[id]=nil end assert(INVOKE("Shop","buy",id)==true and pr.owned[id],"actual owned source fixture")end
+player:SetAttribute("Wanted",0)
+if player:GetAttribute("InParking")~="studio"then G.estateNet:FireServer("home")local t=os.clock()repeat wait_(.2)until player:GetAttribute("InParking")=="studio"and street.on or os.clock()-t>8 end
+assert(player:GetAttribute("InParking")=="studio"and street.on and player:GetAttribute("OnFoot"),"actual home garage unavailable")
+for j,id in ipairs(ids)do
+local m for _,q in ipairs(Motors)do if q.id==id then m=q break end end assert(m and Motors.sourceReady(m))
+local proof=expected[id]local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local asset=assert(shelf:FindFirstChild(m.asset.."_v3"))
+assert(asset:GetAttribute("ImportedAssetId")==proof.asset and m.sourceAssetId==proof.asset,"exact approved source asset identity absent")
+asset:SetAttribute("ImportedAssetId",0)assert(not Motors.sourceReady(m),"wrong source asset identity did not fail closed")asset:SetAttribute("ImportedAssetId",proof.asset)assert(Motors.sourceReady(m),"approved source did not recover")
+local kit=assert(G.kit3(m.asset.."_v3"))local n=0
+local function checkKit(e)
+local role=e.part.Name:match("_(%a+)$")local slot=role=="caliper"and "cal"or role=="rim"and "rims"or role=="upholstery"and "upholstery"
+if slot then assert(e.sourceFlatTone==proof[slot],"source flat proof not on exact role "..e.part.Name)n+=1
+else assert(not e.sourceFlatTone,"unrelated/detailed source mesh calibrated")end
+end
+for _,e in ipairs(kit.body)do checkKit(e)end for _,list in pairs(kit.wheels)do for _,e in ipairs(list)do checkKit(e)end end assert(n==8+proof.seats,"incorrect calibrated source role count")
+wait_(.65)G.estateNet:FireServer("tune",id)local t0=os.clock()
+repeat wait_(.2)until player:GetAttribute("Studio")=="studio"and player:GetAttribute("WorkshopCar")==id and garage and not street.on or os.clock()-t0>8
+assert(player:GetAttribute("Studio")=="studio"and player:GetAttribute("WorkshopCar")==id and garage and not street.on and not player:GetAttribute("OnFoot")and spec.id==id and rig.kit==kit,"actual authorized source workshop unavailable")
+wait_(.65)command("works")frames(4)assert(W.open)wait_(.65)local T=W.test
+for _,q in ipairs({{"cal",4,3,4},{"rims",5,4,4},{"upholstery",5,4,proof.seats}})do
+local slot,opt,alt,count=q[1],q[2],q[3],q[4]assert(Works.fits(spec,slot))
+T.slot(slot)assert(T.pick(1))frames(4)local stock=snap(carParts())local money=pr.cash
+assert(T.pick(opt))frames(4)local paid=snap(carParts())colorCheck(stock,paid,slot,opt,count,true)
+assert(T.pick(alt))frames(4)colorCheck(stock,snap(carParts()),slot,alt,count,true)
+assert(T.pick(1))frames(4)local factory=snap(carParts())for name,a in pairs(stock)do same(a,assert(factory[name]),true)end
+assert(T.pick(opt))frames(4)local repeat_=snap(carParts())for name,a in pairs(paid)do same(a,assert(repeat_[name]),true)end
+assert(pr.cash==money,"preview charged")wait_(.65)assert(T.request(),"actual source color purchase request failed")
+local t=os.clock()repeat wait_(.15)until(W.mine(id)or{})[slot]==opt or os.clock()-t>4
+local qsave=pr.life.mods and pr.life.mods[id]
+assert((W.mine(id)or{})[slot]==opt and qsave and qsave.on[slot]==opt and qsave.own[slot..":"..opt]and pr.cash==money-Works.price(spec,slot,opt),"source real exact color purchase failed "..id.." "..slot)
+wait_(.65)local bought=snap(carParts())for name,a in pairs(paid)do same(a,assert(bought[name]),true)end
+local balance=pr.cash assert(T.pick(1))frames(4)wait_(.65)assert(T.request(),"factory restore selection did not send")
+local t=os.clock()repeat wait_(.15)until not(W.mine(id)or{})[slot]or os.clock()-t>4
+assert(not(W.mine(id)or{})[slot]and qsave.own[slot..":"..opt]and pr.cash==balance,"factory restore changed owned color entitlement or balance")
+local restored=snap(carParts())for name,a in pairs(stock)do same(a,assert(restored[name]),true)end wait_(.65)
+end
+W.close()frames(3)
+local q0=G.quality
+for _,q in ipairs({1,4})do
+G.quality=q local base=assert(G.trafficModel3(m.asset.."_v3",0xf2b30c,false,{}))base.Parent=workspace
+local painted=assert(G.trafficModel3(m.asset.."_v3",0xf2b30c,false,{cal=4}))painted.Parent=workspace
+colorCheck(snap(parts(base)),snap(parts(painted)),"cal",4,4,false)
+base:Destroy()painted:Destroy()
+end
+G.quality=q0 command("park")local t=os.clock()repeat wait_(.2)until player:GetAttribute("InParking")=="studio"and street.on or os.clock()-t>8
+assert(player:GetAttribute("InParking")=="studio"and street.on,"source parking return failed")
+report("SOURCEFLAT64",id,"4 real blue/yellow calipers, 4 true silver/bronze rims,",proof.seats,"true source upholstery groups; parked identical source atlas factory reset/real purchase, Q1/Q4 traffic; detailed source unchanged")
+end
+end)
+guard("r63cars",function()
+local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+assert(shelf,"R63: missing asset shelf")
+for _,id in ipairs({"r63_sirocco","r63_velaro"})do
+local m,i for j,q in ipairs(Motors)do if q.id==id then m,i=q,j break end end
+assert(m and m.sourceCabin and i,id..": no catalog entry")
+local name=m.asset.."_v3"
+assert(shelf:WaitForChild(name,60),id..": missing imported body")
+local kit=G.kit3(name)
+assert(kit and not kit.badScale and kit.meta.sourceAtlas,id..": wrong scale or missing real skin")
+local role,panels,doors={},{},{L=0,R=0};local interior,wheel,pictures=0,0,0
+for _,e in ipairs(kit.body)do
+assert(e.part.MeshId~="",id..": a procedural substitute")
+if e.panel then panels[e.panel]=true end
+if e.side then doors[e.side]+=1 end
+if e.cat=="I"then interior+=1 end
+if e.kind=="helm"then wheel+=1 end
+if e.part.TextureID~=""or e.part:FindFirstChildOfClass("SurfaceAppearance")then pictures+=1 end
+local r=e.part.Name:match("_(%l+)$")if r then role[r]=true end
+end
+for _,corner in ipairs({"FL","FR","RL","RR"})do
+assert(#kit.wheels[corner]>=2,id..": missing wheel "..corner)
+for _,e in ipairs(kit.wheels[corner])do
+assert(e.part.MeshId~="",id..": non-mesh wheel")
+local r=e.part.Name:match("_(%l+)$")if r then role[r]=true end
+end
+end
+assert(interior>=3 and wheel>0 and pictures>=4,id..": missing real cockpit or atlas")
+assert(doors.L>0 and doors.R>0 and panels.HD and panels.TK and panels.BF and panels.BR,id..": missing source panels")
+for _,r in ipairs({"upholstery","cabintrim","rim","caliper","aerotrim"})do assert(role[r],id..": missing "..r)end
+index=i cameraMode=1 G.softBody=true spawn()
+place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+flow.protect=flow.time+3 frames(5)
+assert(rig.kit==kit and rig.skin.v3 and rig.helm and not rig.cabin,id..": wrong actual player body")
+local count=0 for _,k in ipairs(rig.skin.parts)do if k.e.cat=="I"or k.e.kind=="helm"then count+=1 end end
+assert(count>=4,id..": source cockpit missing")
+cameraMode=3 setMode()frames(6)
+assert(rig.cabinView and rig.skin.inside,id..": source cockpit inaccessible")
+v.speed=80 v.steer=.3 frames(10)
+assert(v.x==v.x and v.z==v.z,id..": bad drive position")
+cameraMode=1 setMode()frames(3)
+local d=G.dentFromHit(kit.meta,{power=100,x=-.5,f=1,kind="wall"})
+local F=G.crushField(kit.meta,{d},0)
+local max=0 for _,a in ipairs(F)do for _,b in ipairs(a)do for _,q in ipairs(b)do max=math.max(max,q.d.Magnitude)end end end
+assert(max>.3,id..": inert crush field")
+assert(#rig.skin.bones>0,id..": no runtime deformable lattice")
+v.serial+=1 v.hit={force=1,power=100,x=-.5,f=1,kind="wall"}v.front=.9 v.damage[1]=.9 v.damage[2]=.8
+rig.skin:apply(v,D)
+local moved=0 for _,b in ipairs(rig.skin.bones)do if b.bone.Parent and b.bone.Transform.Position.Magnitude>.01 then moved+=1 end end
+assert(moved>0 and rig.skin.torn.BF and rig.skin.torn.HD,id..": no real bone transforms/panel detachment")
+report("r63 source car",id,"real interior",interior,"atlas parts",pictures,"import bones",kit.boned,"runtime moved",moved,"dent",max,"front panels detached")
+end
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
