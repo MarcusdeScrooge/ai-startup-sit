@@ -4247,6 +4247,7 @@ local p=q.Parent local at=p:IsA("Attachment")and p.WorldPosition or p.Position l
 if not best_ or d_>(far or 1e9)then return nil,d_ end
 return function()near(best_[3])task.wait(.05)task.spawn(best_[2],me)end,d_,best_[1]
 end
+if G.story then G.story.auto=G.story.playing or G.story.shown G.story.shown=true end 
 local function status(name)local ch=player.Character local p=ch and ch.HumanoidRootPart.Position
 report(name,"| foot",street.on,"limbo",G.limbo,"garage",garage,"room",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"nocar",player:GetAttribute("NoCar"),"at",p and string.format("%d %d %d",p.X-R.origin,p.Y,p.Z),"car",index,string.format("%d %d",v.x-R.origin,v.z))end
 local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.shown)do n+=1 l[#l+1]=k..":"..Motors[s.i].id end end table.sort(l)return n,table.concat(l," ")end
@@ -4349,6 +4350,7 @@ guard("arrival",function()
 local St=module("Story")local K=G.story assert(K,"no story module")local X=R.origin
 local cam=workspace.CurrentCamera
 if K.playing then report("ARRIVAL started by itself for a new player")K.stop("test")end
+K.shown=true
 local cash0=player:GetAttribute("Cash")
 local onFoot=player:GetAttribute("OnFoot")
 if not street.on then player:SetAttribute("OnFoot",true)frames(6)task.wait(.3)player.Character:PivotTo(CFrame.new(X-427,3.4,1121))end
