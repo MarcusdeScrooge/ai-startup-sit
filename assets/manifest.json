@@ -1211,6 +1211,70 @@
     "assetId": "79151789635611",
     "type": "Image"
   },
+  "textures/r76_icons.png": {
+    "assetId": "95412304926220",
+    "type": "Image"
+  },
+  "textures/r76_map_11.png": {
+    "assetId": "127429679792188",
+    "type": "Image"
+  },
+  "textures/r76_map_12.png": {
+    "assetId": "94856073368332",
+    "type": "Image"
+  },
+  "textures/r76_map_13.png": {
+    "assetId": "118084101761057",
+    "type": "Image"
+  },
+  "textures/r76_map_21.png": {
+    "assetId": "139797979117811",
+    "type": "Image"
+  },
+  "textures/r76_map_22.png": {
+    "assetId": "101490151606517",
+    "type": "Image"
+  },
+  "textures/r76_map_23.png": {
+    "assetId": "85846748531438",
+    "type": "Image"
+  },
+  "textures/r76_map_31.png": {
+    "assetId": "116407725075251",
+    "type": "Image"
+  },
+  "textures/r76_map_32.png": {
+    "assetId": "88572908060387",
+    "type": "Image"
+  },
+  "textures/r76_map_33.png": {
+    "assetId": "99173603486449",
+    "type": "Image"
+  },
+  "textures/r76_map_41.png": {
+    "assetId": "137938548586022",
+    "type": "Image"
+  },
+  "textures/r76_map_42.png": {
+    "assetId": "116848008253679",
+    "type": "Image"
+  },
+  "textures/r76_map_43.png": {
+    "assetId": "76694492369525",
+    "type": "Image"
+  },
+  "textures/r76_map_52.png": {
+    "assetId": "93349382480465",
+    "type": "Image"
+  },
+  "textures/r76_map_53.png": {
+    "assetId": "105922452093097",
+    "type": "Image"
+  },
+  "textures/r76_map_all.png": {
+    "assetId": "107659307256922",
+    "type": "Image"
+  },
   "textures/road_glow.png": {
     "assetId": "136118336452136",
     "type": "Image"
