@@ -1138,5 +1138,29 @@
   "models/r66_cab_source_v5.glb": {
     "assetId": "120182356533667",
     "type": "Model"
+  },
+  "audio/r68_load.wav": {
+    "assetId": "120498989241740",
+    "type": "Audio"
+  },
+  "audio/r68_rotor.wav": {
+    "assetId": "77500187730385",
+    "type": "Audio"
+  },
+  "models/r66_police_source_v5.glb": {
+    "assetId": "101543280139914",
+    "type": "Model"
+  },
+  "models/r68_air.glb": {
+    "assetId": "91848249559964",
+    "type": "Model"
+  },
+  "models/r68_tank.glb": {
+    "assetId": "107129880071659",
+    "type": "Model"
+  },
+  "models/r68_vest.glb": {
+    "assetId": "140471389148059",
+    "type": "Model"
   }
 }
