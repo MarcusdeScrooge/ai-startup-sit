@@ -1,4 +1,4 @@
-local PART={start=true,halls=true,careerA=true}
+local PART={start=true,ui=true,profile=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4311,20 +4311,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("halls",function()
-local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
-H.profile[me].cash=9e7
-if not street.on then G.estateNet:FireServer("home")wait_(1)end
-for _,d in ipairs(R.dealers)do
-local fr=module("Estate").frame(R,d)near((fr*CFrame.new(0,1,-60)).Position)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)wait_(2)
-report(d.id,"cars",shown_())wait_(2)report(d.id,"cars",(shown_()))
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
-local h=workspace:Raycast((fr*CFrame.new(0,4,-60)).Position,fr.LookVector*-1*80,rs)report("way in from the street: free for",h and math.floor(h.Distance)or "80+",h and h.Instance.Name,h and h.Instance.Parent.Name)
-player:SetAttribute("OnFoot",false)G.estateNet:FireServer("drive","kanzo")wait_(1.5)
-report("crash",v.serial)down[Enum.KeyCode.W]=true frames(60)down[Enum.KeyCode.W]=nil report("after 2 s: serial",v.serial,"speed",math.floor(v.speed))v.speed=0 wait_(.3)
-footAction()wait_(1)report("on foot again",street.on)
-end
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4363,29 +4349,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("careerA",function()
-VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car
-local function now_(what)local s=Q.book()report(what,"| step",s.step,"xp",s.xp,"level",player:GetAttribute("Level"),player:GetAttribute("Title"),"cash",Q.cash(),"letters",#s.log,"last",Q.log(),"unread",K.unread,"goal line",K.test.aim.Visible,"nav",G.life.nav and G.life.nav.name)end
-if Q.book().welcome=="pending"then remote("CareerNet"):FireServer("welcome","story")Q.till(function()return Q.book().welcome=="story"end,3)end
-assert(not Q.book().skip,"existing story regression failed to opt in")
-now_("arrival")local start=Q.cash()
-local want={}local function reached(k,what)local ok=Q.till(function()return Q.book().step>=k end,8)now_((ok and "ok "or "NOT ")..what)if not ok then note("STORY stuck at "..what)end end
-wait_(1)call("CareerNet","phone")K.open()frames(2)report("phone open",K.test.view()~=nil)reached(2,"phone")K.close()
-local go=press("паркинг")or press("Паркинг")if go then go()end reached(3,"lift")
-G.estateNet:FireServer("drive","kanzo")reached(4,"drive out")wait_(1)
-local p=Car.at(R,module("Life"),Car.first.steps[4])Q.car(p+Vector3.new(24,0,0))reached(5,"NIGHT OWL")
-local s=Q.book()local x0,c0,st0=s.xp,Q.cash(),s.step
-PlayersServer.PlayerRemoving:Fire(me)wait_(1)report("left: profile gone",H.profile[me]==nil)
-PlayersServer.PlayerAdded:Fire(me)Q.till(function()return H.profile[me]~=nil end,10)wait_(.5)remote("CareerNet"):FireServer("hello")G.estateNet:FireServer("ready")wait_(3)
-s=Q.book()report("came back: step",st0,"->",s.step,"xp",x0,"->",s.xp,"cash",c0,"->",Q.cash(),"room",player:GetAttribute("InApartment"),"letters",#s.log)if s.step~=st0 or s.xp<x0 or Q.cash()<c0 then note("REJOIN lost progress")end
-p=Car.at(R,module("Life"),Car.first.steps[5])Q.car(p)reached(6,"rolls for Theo")report("answer without the clock",table.find(Q.book().log,"first:5:late")~=nil)
-Q.car(p)wait_(.6)Q.race("race1",1,module("Life").tracks[1].length*2)reached(7,"race")report("won line",table.find(Q.book().log,"first:6:ok")~=nil)
-local w=Car.cards[1]Q.foot(Vector3.new(R.origin+w[2],w[3],w[4]))reached(8,"postcard")report("album",Q.book().cards.c1,"place found",Q.book().finds.river,"weather line",Q.log(),Q.book().log[#Q.book().log-1])
-p=Car.at(R,module("Life"),Car.first.steps[8])Q.foot(p)reached(9,"dealer")
-K.open()frames(2)K.test.page("wish")frames(2)remote("CareerNet"):FireServer("goal","nonsense")wait_(.6)report("nonsense goal",Q.book().goal)remote("CareerNet"):FireServer("goal","ironvale")reached(10,"goal")K.close()
-near(R.flats[1].door.Position)wait_(.3)local e=press("Войти",R.flats[1].title)if e then e()end reached(11,"home")wait_(1)now_("story over")report("money of the story with places, tasks and levels",Q.cash()-start,"titles",Q.book().titles.story,"side open",K.guiding()==false)
-for _,id in ipairs(Q.book().log)do local a,b=Car.line(id)if not a or not b or not Car.who[a]then note("LETTER without text "..id)end end
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4431,6 +4394,25 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
+guard("profile",function()
+if PART and PART.ab68 then R68_PAIR()end
+local P={}
+local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))P[name]=(P[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
+flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)ui.update=timed_("hud",ui.update)ui.sample=timed_("sample",ui.sample)
+mix.tick=timed_("audio",mix.tick)effects.tick=timed_("wreck",effects.tick)view=timed_("camera",view)streetTick=timed_("street",streetTick)applyDay=timed_("day",applyDay)rainfall=timed_("rain",rainfall)
+rig.pose=timed_("carpose",rig.pose)
+crowds=timed_("crowd",crowds)
+for _,q in ipairs({4,2,1})do
+G.quality=q flow.quality=q G.automatic=false
+for _,spot in ipairs({{-640+4.6,1300,"avenue"},{0+8,1900,"broadway"}})do
+place({x=R.origin+spot[1],y=0,z=spot[2],yaw=math.pi})frames(60)P={}worst,total,count=0,0,0
+down[Enum.KeyCode.W]=true frames(150,1/30,1)down[Enum.KeyCode.W]=nil
+local keys_={}for k in pairs(P)do keys_[#keys_+1]=k end table.sort(keys_,function(a,b)return P[a]>P[b]end)
+local line={}for i=1,math.min(#keys_,12)do line[i]=string.format("%s %.2f",keys_[i],P[keys_[i]]/count*1000)end
+report(string.format("quality %d %s: avg %.1f ms worst %.0f |",q,spot[3],total/count*1000,worst*1000),table.concat(line,", "))
+end
+end
+end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4449,6 +4431,40 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("ui",function()
+local L=G.life
+local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local buf={}
+local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
+local function walk(o,d)
+for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
+local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
+local isT=c:IsA("TextLabel")or c:IsA("TextButton")
+local p,s=c.Position,c.Size
+buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
+hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
+c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
+walk(c,d+1)end end
+end
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
+local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
+VIEW=vw[2]frames(5)G.placeExit()
+do local O=module("Opening").new(G,player)O.progress(.62)frames(2)walk(O.gui,300)flush(vw[1].."_opening")O.gui:Destroy()G.opening=nil end
+if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
+L.go(R.extra[3],true)shot(vw[1].."_drive")
+if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
+G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
+H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
+index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
+L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
+v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
+wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
+local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
+footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
+v.speed=0 wait_(.4)shot(vw[1].."_stand")G.photo.open()frames(30)shot(vw[1].."_photo")G.photo.state.frame=1 G.photo.layout()G.photo.bare(true)shot(vw[1].."_photobare")G.photo.close()frames(3)
+end end
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
