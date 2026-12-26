@@ -1,4 +1,4 @@
-local PART={chase=true,quick=true,five=true}
+local PART={start=true,stolen=true,save=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4301,6 +4301,22 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("save",function()
+local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
+wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
+local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
+report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
+local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
+H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
+local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
+task.wait(2)report("waits while the other server holds it",not done)
+d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
+report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
+H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
+d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
+d:SetAsync(k,{cash=1000,owned={"kanzo","ak","prism","tube","mod_ak_scope","mod_saiga_heavy"},gear={akoptic="mod_ak_scope"},life={guns={ak={on={muz="pbs",opt="nonsense"},own={pbs=true}}}}})H.profile[me]=nil H.loadWallet(me)do local q=H.profile[me]report("old weapons and parts paid back: cash",q.cash,"expected",1000+3200+12500+800+2400,"ak kept",q.owned.ak,"prism",q.owned.prism,"part kept",q.life.guns.ak.own.pbs)H.dirty[me]=true H.saveWallet(me)H.profile[me]=nil H.loadWallet(me)report("second visit: cash",H.profile[me].cash)end
+d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4627,63 +4643,13 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("chase",function()
-local Ch=module("Chase")local net=chase.net
-local okh,eh=pcall(function()local q=Instance.new("AudioSearchParams")q.SearchKeyword="car horn"q.AudioSubType=Enum.AudioSubType.SoundEffect local page=game:GetService("AssetService"):SearchAudioAsync(q):GetCurrentPage()for i=1,math.min(#page,7)do report("horn",page[i].Id,page[i].Title,page[i].Duration,page[i].Artist)end end)if not okh then report("horn search",tostring(eh):sub(1,120))end
-local tickCost,tickWorst,tickN=0,0,0 local real=chase.tick
-chase.tick=function(...)local t=os.clock()real(...)local d=os.clock()-t tickCost+=d tickN+=1 if d>tickWorst then tickWorst=d end end
-local function driveTo(route,pace,seconds,o)
-o=o or{}local wp,line,ls,lat,replan=1,nil,0,0,0 local T=0 local st={road=0,all=0,stuck=0,near=0,walls=0,first=nil,min=1e9,search=0}local t0=os.clock()local obs={}local lane,slow=3,999 local ft=0
-while T<seconds and not(o.til and o.til(T,st))do
-local dt=1/30 T+=dt
-local stop=o.stopAt and T>o.stopAt
-local g=route[wp]if(R.origin+g[1]-v.x)^2+(g[2]-v.z)^2<75^2 then wp=wp%#route+1 replan=0 end
-if T>=replan then replan=T+.4 g=route[wp]local e,t,dx,dz=net.locate(v.x,v.z)local gg,gt=net.locate(R.origin+g[1],g[2])
-local legs=Ch.route(net,e,t,(math.sin(v.yaw)*dx-math.cos(v.yaw)*dz)>=0 and 1 or -1,gg,gt,{back=60,beyond=60,uturn=9e5,reach=900})line=Ch.lay(net,legs,300)or line ls=Ch.project(line,v.x,v.z)
-local n=0 local d ls,d=Ch.project(line,v.x,v.z,ls,8)for _,a in ipairs(chase.near())do if(a.x-v.x)^2+(a.z-v.z)^2<160^2 then local s_,d_=Ch.project(line,a.x,a.z,ls,20)if s_>ls-24 and math.abs(d_)<30 then n+=1 obs[n]={s=s_,d=d_,v=a.velocity*math.cos(a.yaw-v.yaw),w=0,long=a.extra or 0}end end end
-lane,slow=Ch.lane(obs,n,ls,d,v.speed,3,pace,-12.5,12.5,false)end
-ls=Ch.project(line,v.x,v.z,ls,8)lat+=math.clamp(lane-lat,-.5,.5)
-local look_=math.clamp(8+v.speed*.26,12,60)local px,pz=Ch.point(line,ls+look_,lat)local a=D.turn(math.atan2(px-v.x,-(pz-v.z))-v.yaw)
-local target=stop and 0 or math.min(pace,slow,line.top[math.clamp(math.floor((ls+v.speed*.12)/9)+1,1,line.n)])
-local gas=math.clamp((target-v.speed)/6,-1,1)local most=math.min(math.abs(v.speed)*.067,2.01,122*spec.grip/math.max(1,math.abs(v.speed)))
-local steer=math.clamp(2*math.abs(v.speed)*math.sin(a)/math.max(8,look_)/math.max(.05,most),-1,1)
-if stop and math.abs(v.speed)<2 then gas=0 end
-if not stop then if ft<0 then ft+=dt gas=-1 steer=-steer elseif math.abs(v.speed)<3 then ft+=dt if ft>1 then ft=-1.3 end else ft=0 end end
-stick=steer rt=math.max(0,gas)lt=math.max(0,-gas)
-if v.failed or v.crashComplete or v.tumble then v.failed=false v.crashComplete=false v.tumble=nil v.inverted=false v.engine=0 v.temp=0 end
-frames(1,dt,9e9)if math.floor(T*30)%3==0 then local ahead=T-(os.clock()-t0)if ahead>0 then task.wait(math.min(ahead,.2))elseif math.floor(T*30)%15==0 then task.wait()end end
-if street.searching then st.search+=dt end
-if o.trace and T>=(st.tr or 0)then st.tr=T+3 local cp=player:GetAttribute("CarPos")local s_=""for _,k in ipairs(street.cops)do s_..=string.format(" %s d%d v%d w%d%s%s",k.role,k.far or 0,k.v.speed,k.want,k.out and " OUT"or "",k.leave and " LEAVE"or "")end
-local o_=""for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:FindFirstChild("HumanoidRootPart")then o_..=string.format(" %d/%d",(m.HumanoidRootPart.Position-Vector3.new(v.x,v.y,v.z)).Magnitude,m.Humanoid.Health)end end
-report(string.format("  T%d v%d stars %s from %s carpos off %s pinned %s |%s | officers%s",T,v.speed,tostring(player:GetAttribute("Wanted")),tostring(player:GetAttribute("SearchFrom")~=nil),cp and string.format("%d",(cp-Vector3.new(v.x,v.y,v.z)).Magnitude)or "-",tostring(chase.pinned),s_,o_))end
-for _,k in ipairs(street.cops)do if not k.out and not k.dead and k.line then local e,dd=R.near(k.v.x,k.v.z)st.all+=dt if e and dd<=e.curb then st.road+=dt end
-if k.back>0 or math.abs(k.v.speed)<3 and k.want>9 and not k.stop then st.stuck+=dt end
-if k.v.serial>(k.sr or 0)and k.v.hit.kind~="car"then st.walls+=1 end k.sr=k.v.serial
-local dq=math.sqrt((k.v.x-v.x)^2+(k.v.z-v.z)^2)st.min=math.min(st.min,dq)if dq<28 and not st.first then st.first=T end end end
-local m=1e9 for _,k in ipairs(street.cops)do m=math.min(m,(k.v.x-v.x)^2+(k.v.z-v.z)^2)end if m<60^2 then st.near+=dt end
+guard("stolen",function()
+for i,m in ipairs(Motors)do
+index=i spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 wait_(.5)
+footAction()wait_(.5)local out=street.on player:GetAttribute("OnFoot")
+if out then near(Vector3.new(v.x+6,v.y,v.z))wait_(.2)footAction()wait_(.4)end
+report("car",i,m.name,m.title,"kit",rig.kit and rig.kit.name or "NONE","got out",out,"back",not street.on)
 end
-stick,rt,lt=0,0,0 return st,T
-end
-local loop={{-640,1850},{810,1850},{810,3370},{-1380,3370},{-1380,1100},{-640,1100}}local zig={{-640,1850},{170,1850},{170,2600},{810,2600},{810,1850},{1200,1850},{1200,1100},{810,1100},{170,1100},{-640,1100}}
-local function begin(stars,car)chase.clear()table.clear(chase.stats)player:SetAttribute("Wanted",0)wait_(.7)index=1 for i,m in ipairs(Motors)do if m.id==(car or "kanzo")then index=i end end spawn()place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})v.speed=50 flow.protect=flow.time+2 wait_(.3)H.profile[me].cash=50000 player:SetAttribute("Wanted",stars)tickCost,tickWorst,tickN=0,0,0 end
-local function line_(name,st,T)local s=chase.stats report(string.format("%-14s first %s near %2.0f%% road %5.1f%% stuck %4.1f%% walls %d traffic %d hits %d moved %d search %.0f s | tick %.2f ms worst %.0f | routes %d blocks %d spikes %d",name,st.first and string.format("%.1f",st.first)or "-",st.near/T*100,st.road/math.max(st.all,.01)*100,st.stuck/math.max(st.all,.01)*100,st.walls,s.traffic or 0,s.hits or 0,s.moved or 0,st.search,tickCost/math.max(1,tickN)*1000,tickWorst*1000,s.routes or 0,s.blocks or 0,s.spikes or 0))end
-local sets={slow={60,2},normal={110,2},fast={160,3},zigzag={130,3},five={150,5}}
-for _,n in ipairs({"slow","normal","fast","zigzag","five"})do if not(PART.quick)or PART[n]then local q=sets[n]begin(q[2])local st,T=driveTo(n=="zigzag"and zig or loop,q[1],n=="slow"and 28 or 34)line_(n.." "..q[2].."*",st,T)end end
-begin(2)local busted0=remote("Foot").got and remote("Foot").got.busted or 0
-local st,T=driveTo(loop,100,40,{trace=true,stopAt=13,til=function()return(remote("Foot").got and remote("Foot").got.busted or 0)>busted0 end})line_("stop 2*",st,T)
-do 
-local p=Instance.new("Part")p.Position=Vector3.new(v.x,200,v.z)p.Parent=workspace local y=p.Position.Y task.wait(1)report("physics runs",math.abs(p.Position.Y-y)>1)p:Destroy()
-for q=1,70 do for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:FindFirstChild("HumanoidRootPart")and m.Humanoid.Health>0 then m:PivotTo(CFrame.new(v.x+math.cos(v.yaw)*7,3.3,v.z+math.sin(v.yaw)*7))break end end frames(2)task.wait(.1)if(remote("Foot").got and remote("Foot").got.busted or 0)>busted0 then T=q*.1+13 break end end
-end
-report("arrested",(remote("Foot").got and remote("Foot").got.busted or 0)>busted0,"after",string.format("%.0f s",T-13),"deployed",chase.stats.deployed)wait_(1.5)
-player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false garage=false wait_(.5)
-begin(3)st,T=driveTo(loop,100,30,{trace=true,stopAt=12,til=function()return(chase.stats.deployed or 0)>0 and workspace:FindFirstChild("MidtownPatrol")and#workspace.MidtownPatrol:GetChildren()>2 end})
-local function officers()local n=0 for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")then n+=1 end end return n end local function out()local n=0 for _,k in ipairs(street.cops)do if k.out then n+=1 end end return n end
-report("crew outside",officers(),"cars standing",out())st,T=driveTo(loop,120,13,{trace=true})report("13 s after driving off: officers left",officers(),"cars standing",out(),"cars",#street.cops)
-begin(2)driveTo(loop,100,14)local range_=chase.range chase.range=function()return 0 end street.blind=true v.speed=0 local t0=os.clock()local from,cleared for q=1,460 do frames(3)task.wait(.1)if q%60==0 then local s_=""for _,k in ipairs(street.cops)do s_..=string.format(" %s d%d v%d w%d%s",k.role,k.far or 0,k.v.speed,k.want,k.out and " OUT"or "")end report("  ",q/10,"seconds",player:GetAttribute("Wanted"),street.searching,s_)end if not from and street.searching then from=os.clock()-t0 end if(player:GetAttribute("Wanted")or 0)==0 then cleared=os.clock()-t0 break end end
-report("lost: search begins after",from and string.format("%.0f s",from),"over after",cleared and string.format("%.0f s",cleared),"progress",string.format("%.2f",street.search),"cars left",#street.cops)player:SetAttribute("Wanted",0)wait_(1)
-chase.range=range_ street.blind=nil
-chase.tick=real
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
