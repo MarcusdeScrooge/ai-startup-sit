@@ -1,4 +1,4 @@
-local PART={start=true,solid=true}
+local PART={start=true,storm=true,theft=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4347,29 +4347,30 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("solid",function() 
-index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
-for _,unit in ipairs({"patrol","heavy","swat"})do
-local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
-assert(k_,"no "..unit)
-for _,sp in ipairs({22,60,110})do for _,dead in ipairs({false,true})do
-flow.enabled=false
-for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
-k_.out=1e9 k_.dead=dead or nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=dead and math.pi/2 or math.pi k_.v.speed=0
-place({x=R.origin-640+13,y=0,z=1455,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi for i=1,6 do v.damage[i]=0 end
-local x0,z0=k_.v.x,k_.v.z local inside,through=0,false
-for q=1,75 do v.yaw=v.yaw if q<30 and v.speed<sp and v.serial==0 then v.speed=sp end rt=1 frames(1,1/30,9e9)
-local nx,nz,pen=D.meet(v,{x=k_.v.x,y=0,z=k_.v.z,yaw=k_.v.yaw,extra=k_.box.extra,half=k_.box.half})inside=math.max(inside,nx and pen or 0)
-local f=-(v.z-k_.v.z)if f<-9 and math.abs(v.x-k_.v.x)<3 then through=true end end
-rt=0
-report(string.format("SOLID %s %s at %d: car now %d km/h, police car moved %.1f, deepest overlap %.2f, health %s",unit,dead and "wreck"or "parked",sp,v.speed,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),inside,tostring(player:GetAttribute("CarHealth"))))
-assert(not through,"drove through a police car")assert(inside<4.2,"sank into a police car")
-end end
-k_.dead=nil k_.out=nil flow.enabled=true
+guard("storm",function() 
+local seen,bad,n,times={},0,0,{}local calls={}
+local function step(dt)n+=1 local t=os.clock()
+local ok,e=xpcall(render,function(e)return debug.traceback(tostring(e),2)end,dt)times[#times+1]=(os.clock()-t)*1000
+if not ok then bad+=1 local k=tostring(e):sub(1,420)if not seen[k]then seen[k]=n report("STORM ERROR frame",n,k:gsub("\n"," < "))end end end
+local rnd=Random.new(PART.seed and 7 or 3)local courts={}for _,g in ipairs(R.greens or{})do if g.kind=="court"or g.use=="court"then courts[#courts+1]=g end end report("courts",#courts,"greens",#(R.greens or{}))
+local cars={"kaban","kanzo","r64_vxr","r63_velaro","r63_sirocco"}
+for round=1,14 do
+index=1 for i,m in ipairs(Motors)do if m.id==cars[(round-1)%#cars+1]or m.asset==cars[(round-1)%#cars+1]then index=i end end spawn()
+local g=courts[round]local e=R.links[1+(round*7)%#R.links]
+if g and round<=5 and(g.x or g.cx)then place({x=g.x or g.cx,y=0,z=g.z or g.cz,yaw=rnd:NextNumber(0,6)})else local x,z=chase.net.at(chase.net.roads and chase.net.roads[1]or e,200)place({x=x or R.origin-635,y=0,z=z or 1300,yaw=rnd:NextNumber(0,6)})end
+if round>5 then local L={{-640,1300},{810,1590},{170,2750},{-1380,2000},{0,1900}}local q=L[round%5+1]place({x=R.origin+q[1]+5,y=0,z=q[2],yaw=math.pi*(round%2)})end
+player:SetAttribute("Wanted",5)player:SetAttribute("CarHealth",100)
+local s0=v.serial local hold,gas,st=0,1,0
+for f=1,360 do
+hold-=1/30 if hold<=0 then hold=rnd:NextNumber(.5,2)gas=rnd:NextNumber()<.3 and -1 or 1 st=rnd:NextNumber(-1,1)*(rnd:NextNumber()<.5 and .2 or 1)end
+stick=st rt=math.max(0,gas)lt=math.max(0,-gas)step(1/30)
+if f%60==0 then for _,a in ipairs(flow.cars)do if a.obj and not a.wreck and(a.x-v.x)^2+(a.z-v.z)^2<140^2 then local part=a.driverActor and a.driverActor.PrimaryPart or a.obj.PrimaryPart local ok,e=xpcall(function()G.gunned=true flow:shot(a.obj.PrimaryPart or part,part.Position,30)end,function(e)return debug.traceback(tostring(e),2)end)if not ok then local k=tostring(e):sub(1,300)if not seen[k]then seen[k]=n report("STORM SHOT ERROR",k)end end break end end end
+if v.crashComplete and f%40==0 then command("reset")player:SetAttribute("Wanted",5)end
+if f%6==0 then task.wait()end
 end
-player:SetAttribute("Wanted",0)chase.clear()
-report("SOLID PASS")
+report("round",round,spec.id or spec.name,"at",math.floor(v.x-R.origin),math.floor(v.z),"serial",v.serial,"cops",#street.cops,"errors so far",bad)
+end
+stick,rt,lt=0,0,0 table.sort(times)report("STORM frames",n,"failed",bad,"median ms",string.format("%.1f",times[#times//2]),"p95",string.format("%.1f",times[math.floor(#times*.95)]),"worst",string.format("%.1f",times[#times]))
 end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
@@ -4614,6 +4615,37 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("theft",function()
+local L=G.life if not L then report("no city life")return end
+index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
+local before=player:GetAttribute("Cash")
+local stolen=0
+for round_=1,3 do
+exitAction=footAction v.speed=0 footAction()wait_(1)
+report("on foot",street.on)
+local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
+if not a then report("no street car near")return end
+a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
+for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
+near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
+report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
+player:SetAttribute("Wanted",0)wait_(1)
+report("route to",L.nav and L.nav.name or "none")
+for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
+local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
+place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
+report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
+report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
+if round_==3 and L.action2 then
+H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
+report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
+else
+place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
+report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
+report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
+end
+end
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
