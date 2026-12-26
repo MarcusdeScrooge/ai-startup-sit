@@ -1059,6 +1059,14 @@
     "assetId": "102796490621446",
     "type": "Model"
   },
+  "models/r73_cash.glb": {
+    "assetId": "88635211915267",
+    "type": "Model"
+  },
+  "models/r73_swat.glb": {
+    "assetId": "116201699153782",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
