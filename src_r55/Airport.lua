@@ -2,6 +2,7 @@
 -- A.deck is the one plan of everything solid; the server makes the floor for people from it, the client the picture and the index
 -- of floors and walls for cars. Pictures are built in zones near the player: base (always), bridge, plaza, field, hall.
 local A={}
+local Liberty=require(script.Parent:WaitForChild("Liberty"))
 local C,V,T=CFrame.new,Vector3.new,CFrame.Angles
 local M=Enum.Material
 local white,ink,amber,ice,steel,glass,wood=0xE6ECEA,0x132839,0xFFBD49,0x9DEDF9,0x51677A,0x5395A4,0xAF7043
@@ -29,10 +30,9 @@ slab(4302,3,3166,3,6,1068,"Rail")
 slab(6898,3,2050+s*550+550,3,6,1100,"Rail")
 slab(5600+s*111,16,2510,198,32,1,"Window")
 slab(5600+s*210,16,2450,1,32,120,"Window")
-slab(5600+s*700,5,2390,980,10,1,"Fence")
 end
+Liberty.deck(emit)
 slab(5600,16,2390,420,32,1,"Window")
-slab(5600,33,2450,428,2,129,"Roof")
 -- SKYLINE HELI: a hall one can walk into, open to the pads in the middle of the glass front
 slab(6415,.4,2905,450,.8,230,"Hall")
 slab(6415,18,2791,450,36,2,"Rail")
@@ -68,6 +68,7 @@ end
 if zone=="base"then
 A.deck(R,function(k,cf,size)
 local ground=k=="Ground"or k=="Road"
+if k=="Hidden"or k=="High"then put(cf,size,ink,M.Metal,{shell=k,none=true})return end
 put(cf,size,k=="Hall"and 0xD9DCDD or k=="Ground"and 0x547C64 or k=="Road"and 0x39464F or k=="Window"and glass or k=="Fence"and steel or white,
 k=="Hall"and M.Marble or k=="Ground"and M.Grass or ground and M.Asphalt or k=="Window"and M.Glass or M.Concrete,{shell=k})
 end)
@@ -234,9 +235,6 @@ local function board(x,y,z,w,h,t,color)
 p(x,y,z,w,h,.28,ink,M.SmoothPlastic,{text=t,color=color or white})
 end
 p(0,.01,0,419,.16,119,0xCCCECB,M.Marble)
-p(0,22,76,351,1.3,36,ink)
-p(0,21,93,350,.28,.6,ice,M.Neon)
-board(0,28,62,143,10,"L I B E R T Y    F I E L D",ice)
 board(0,16,61,24,4,"ВХОД   ↑",amber)
 for x=-210,210,14 do
 if math.abs(x)>11 then p(x,16,60.9,.75,32,1,ink)end
@@ -249,13 +247,11 @@ p(x,.11,0,.08,.04,118,0x858C8F)
 end
 for z=-56,56,14 do p(0,.115,z,419,.05,.09,0x858C8F)end
 for _,x in ipairs({-161,-105,-49,49,105,161})do
-p(x,11,88,2,22,2,white)
-p(x,20.95,76,38,.22,.85,0xFFEDC4,M.Neon,{light=28})
 p(x,23,3,6,.45,6,white,M.Neon,{light=36})
 end
 for _,x in ipairs({-11.9,11.9})do p(x,7,60,1,14,2,ink)end
 p(0,22.9,60,24,17,1,glass,M.Glass,{shell="Window"})
-board(0,17,-52,93,19,"ВЫЛЕТЫ      /      ВЫХОДЫ\n08:40     АВРОРА     03     ПОСАДКА\n09:15     БРИЗ          01     ПО ПЛАНУ\n09:50     ОРИОН       02     ПО ПЛАНУ",amber)
+board(0,22,-52,93,13,"ВЫЛЕТЫ      /      ВЫХОДЫ\n08:40     АВРОРА     03     ПОСАДКА\n09:15     БРИЗ          01     ПО ПЛАНУ\n09:50     ОРИОН       02     ПО ПЛАНУ",amber)
 put(C(5600,13,2499)*T(0,pi,0),V(43,5,.3),ink,M.SmoothPlastic,{text="ТАКСИ    /    ВЫХОД   ↑",color=amber})
 board(-120,14,-15,75,6,"01    ВЫДАЧА БАГАЖА",ice)
 p(-120,1,0,116,2,23,steel)
@@ -304,7 +300,7 @@ for x=4660,6020,136 do lamp(x,3294,-1)end
 for _,x in ipairs({6200,6340,6490,6630})do lamp(x,3086,1)end
 -- trees: avenues, the park inside the ring, a green edge on the water
 local n=0
-local function tree(x,z,h)n+=1 if G.tree and(rich or n%2==0)then G.tree(f,C(R.origin+x,0,z),h or 24+(n*7)%11,n,1)end end
+local function tree(x,z,h)n+=1 if math.abs(x-Liberty.GATE.x)<24 and z<2600 or math.abs(x-5600)<48 and math.abs(z-3090)<44 then return end if G.tree and(rich or n%2==0)then G.tree(f,C(R.origin+x,0,z),h or 24+(n*7)%11,n,1)end end
 for x=4480,6040,60 do if math.abs(x-5600)>330 then tree(x,2548)end if math.abs(x-5600)>300 then tree(x,2662)end end
 for z=2690,3220,56 do tree(4650,z)tree(6030,z)end
 for x=4700,5980,64 do tree(x,3212)end
@@ -338,10 +334,13 @@ local function part(parent,cf,size,color,material,tag)
 local p=Instance.new("Part")
 p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
 p.Size=size p.CFrame=cf p.Color=rgb(color)p.Material=material
+if size.X*size.Y*size.Z<70 then p.CastShadow=false end
 if tag then
 if tag.shell=="Window"then p.Transparency=.63 end
+if tag.none or tag.clear then p.Transparency=1 end
 if tag.shell=="Fence"then p.Transparency=.73 end
 if tag.tank then p.Shape=Enum.PartType.Cylinder p.CFrame=cf*T(0,0,pi/2)end
+if tag.tankz then p.Shape=Enum.PartType.Cylinder p.Size=V(size.Z,size.X,size.Y)p.CFrame=cf*T(0,pi/2,0)end
 if tag.light then
 local l=Instance.new("PointLight",p)l.Color=p.Color l.Range=tag.light l.Brightness=1.65 l.Shadows=false
 end
@@ -411,19 +410,23 @@ local function build(name)
 local f=Instance.new("Folder")f.Name="Liberty_"..name
 local function put(cf,size,c,material,tag)
 local w=offset*cf
-local shell=tag and tag.shell
+local shell=tag and not tag.free and tag.shell
 if shell then
 local floor=shell=="Ground"or shell=="Road"or shell=="Hall"
-if shell~="Roof"then R.space.add(w,size,material,nil,nil,not floor)end
+if shell~="Roof"and shell~="High"then R.space.add(w,size,material,nil,nil,not floor)end
 end
+if tag and tag.none then return end
 local p=part(f,w,size,c,material,tag)
 if tag and tag.bag then m.bags[tag.bag+1]=p end
 if tag and tag.belt then m.tiles[tag.belt+1]=p end
 end
 if name=="heli"then A.heli(put)
 elseif name=="green"then A.green(G,R,f,put)
+elseif name=="post"then Liberty.checkpoint(put)
+elseif name=="front"then Liberty.terminal(put)
+elseif name=="life"then Liberty.field(put)
 elseif name=="hall"then
-A.hall(put)
+A.hall(put)Liberty.hall(put)
 local speaker=part(f,C(X+5600,20,2450),V(1,1,1),ink,M.Metal)
 m.pa=audio(speaker,125726191955006,false,245)
 m.announce=m.clock+2
@@ -431,6 +434,7 @@ else A.draw(R,name,put)end
 if name=="field"then
 m.a=jet(f,C(X+5350,.2,2190)*T(0,pi,0),0x197E8E)
 m.b=jet(f,C(X+5850,.2,2190)*T(0,pi,0),0xBD5037)
+if(G.quality or 2)>=2 then m.c=jet(f,C(X+5600,.2,2190)*T(0,pi,0),0xE0B23C)end
 m.fly=jet(f,A.flight(X,m.clock),0x166480)
 local hum=part(f,C(X+5520,1,2170),V(1,1,1),ink,M.Metal)
 audio(hum,98052388345900,true,700)
@@ -453,7 +457,7 @@ if not m.zones[name]then build(name)return true end
 elseif m.zones[name]then
 m.zones[name]:Destroy()m.zones[name]=nil
 if name=="hall"then m.pa=nil m.people={}m.tiles={}m.bags={}end
-if name=="field"then m.fly=nil m.a=nil m.b=nil end
+if name=="field"then m.fly=nil m.a=nil m.b=nil m.c=nil end
 end
 return false
 end
@@ -466,7 +470,7 @@ m.next=m.clock+.25
 local island=x>3430 and z>500 and z<4530
 local hall=island and(x-5600)^2+(z-2450)^2<850^2
 if zone("bridge",x>2750 and x<5100 and math.abs(z-2600)<1200)
-or zone("plaza",island)or zone("field",island)or zone("green",island)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2)then m.next=0 end
+or zone("post",x>3000 and z>500 and z<4530)or zone("plaza",island)or zone("front",island)or zone("field",island)or zone("green",island)or zone("life",island and(G.quality or 2)>=2)or zone("hall",hall)or zone("heli",island and(x-6415)^2+(z-2960)^2<700^2)then m.next=0 end
 end
 if m.fly then m.fly(A.flight(X,m.clock))end
 if not m.pa then return end

@@ -1388,6 +1388,7 @@ do
         Atelier.heist=require(store:WaitForChild("Heist")).server({R=R,store=store,players=Players,profile=profile,Force=Force,tide=require(script.Parent:WaitForChild("Teller")).door,
             json=function(t) return HttpService:JSONEncode(t) end,mark=Atelier.changed,spend=function(p,sum) return Economy.spend(p,sum,"black_market") end,
             add=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
+        Atelier.liberty=require(store:WaitForChild("Liberty")).server({R=R,store=store,players=Players,Guards=Atelier.guards})
     end)
     if not ok then warn("[NYD] guards: "..tostring(err)) end
 end

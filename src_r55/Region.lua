@@ -373,7 +373,7 @@ function R.world()
         if not (floor or wall) then return false end
         -- Traffic drives its lanes without collision, so nothing standing in a carriageway may stop the
         -- player either (props there are decoration): one rule for everybody, no invisible walls.
-        if wall and R.near then
+        if wall and barrier~="gate" and R.near then
             local e=R.near(p.X,p.Z)
             if e then
                 local ox,oz=p.X-e.a.x,p.Z-e.a.z
