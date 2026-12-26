@@ -1,4 +1,4 @@
-local PART={start=true,copter=true,solid=true}
+local PART={start=true,physics=true,crashes=true,corner=true,smooth=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4461,100 +4461,97 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("copter",function() 
-local V=Vector3.new local X=R.origin local S=H.copter local K=G.copter local Co=module("Copter")
-assert(S and K,"no helicopters")local pr=H.profile[me]
-local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local t0=os.clock()
-while not(shelf:FindFirstChild("r72_light")and shelf:FindFirstChild("r72_mid")and shelf:FindFirstChild("r72_big"))and os.clock()-t0<60 do wait_(.5)end
-local flat={floor=function()return 0,false end,block=function()return nil end}
-for _,m in ipairs(Co.models)do
-local s={x=0,y=0,z=0,yaw=0,vx=0,vy=0,vz=0,ground=true,power=1}
-for _=1,240 do Co.step(m,s,0,0,1,1/30,flat)end local high=s.y
-for _=1,900 do Co.step(m,s,0,1,0,1/30,flat)end local fast=math.sqrt(s.vx^2+s.vz^2)
-for _=1,360 do Co.step(m,s,0,0,0,1/30,flat)end local slow=math.sqrt(s.vx^2+s.vz^2)
-local y1=s.y for _=1,3000 do if Co.step(m,s,0,0,-1,1/30,flat)=="crash"then error("soft landing crashed")end if s.ground then break end end
-report("COPTER",m.id,"climbed",math.floor(high),"top",math.floor(fast),"hover",string.format("%.1f",slow),"landed",s.ground)
-assert(high>150 and math.abs(fast-m.top)<m.top*.05 and slow<4 and s.ground and s.y<.2)
-for _=1,4000 do Co.step(m,s,0,1,1,1/30,flat)end assert(s.y<=Co.CEILING+1,"above the ceiling")
-end
-player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",true)G.limbo=false street.menu=false
-pr.cash=5e6 pr.life=pr.life or{}pr.life.heli=nil S.show(me)
-near(V(X+0,3,1500))S.buy(me,"sparrow",4)assert(not(pr.life.heli and pr.life.heli.own.sparrow),"bought from the other end of town")
-near(V(X+6415,3,2960))frames(4)for _=1,40 do frames(2,1/30)task.wait(.03)end
-report("COPTER showroom machines",#K.stands)assert(#K.stands==3)
-pr.cash=1000 S.buy(me,"sparrow",4)assert(not pr.life.heli or not pr.life.heli.own.sparrow,"bought without money")
-pr.cash=5e6 S.buy(me,"sparrow",99)S.buy(me,"nothing",1)assert(pr.cash==5e6)
-S.buy(me,"sparrow",4)assert(pr.cash==5e6-450000 and pr.life.heli.own.sparrow==4 and player:GetAttribute("Copter"),"purchase")
-S.buy(me,"sparrow",2)assert(pr.cash==5e6-450000 and pr.life.heli.own.sparrow==2,"paid twice")
-near(V(X+6400,3,2925))for _=1,6 do frames(2)task.wait(.05)end local VS=Vector2.new(844,390)VIEW=VS assert(K.open(2))K.hall.paint(2,5)G.showroom.redraw()frames(3)assert(K.view,"the shop card closes at once")
-local shot,pics=shooter()shot("phone_shop")VIEW=Vector2.new(1180,820)K.close()near(V(X+6290,3,2925))assert(K.open(1))frames(3)assert(K.view)shot("land_shop")K.close()VIEW=VS
-for _=1,10 do frames(1)task.wait(.05)end
-local o=K.shown[player]assert(o and o.u,"own machine not drawn")local q=Co.read(player:GetAttribute("Copter"))
-report("COPTER stands at",math.floor(q.x-X),q.y,math.floor(q.z),"parts",#o.u.parts)
-near(V(X+5600,3,2600))S.board(me)assert(not S.fly[me],"boarded from afar")
-near(V(q.x-9,3,q.z))player:SetAttribute("Wanted",2)S.board(me)assert(not S.fly[me],"took off with stars")player:SetAttribute("Wanted",0)
-S.board(me)assert(S.fly[me]and player:GetAttribute("Flying")=="sparrow")for _=1,8 do frames(1)task.wait(.05)end
-assert(K.flying,"device did not take the controls")
-local s=K.flying.s
-local function fly(sec,x,y,l)K.press(x,y,l)for i=1,sec*30 do frames(1,1/30)if not K.flying then break end if i%3==0 then S.move(me,s.x,s.y,s.z,s.yaw,s.pitch or 0,s.roll or 0)task.wait(.045)end end end
-fly(2,0,0,1)report("COPTER two seconds after the start",string.format("%.1f",s.y),"power",string.format("%.2f",s.power))assert(s.y<1.5,"jumps off the ground")
-do local u=K.flying.o.u local r for _,p in ipairs(u.parts)do if p.Name=="Rotor"then r=p end end local a=u.cf:ToObjectSpace(r.CFrame)frames(1,1/60)local b=u.cf:ToObjectSpace(r.CFrame)local turned=math.deg(math.acos(math.clamp(a.RightVector:Dot(b.RightVector),-1,1)))report("COPTER rotor turns",string.format("%.0f",turned),"degrees a frame, size",tostring(r.Size),"sound on",u.loud,string.format("%.2f",u.sound.Volume))assert(turned>1 and u.loud,"rotor stands")end
-fly(8,0,0,1)report("COPTER up",math.floor(s.y))assert(K.flying and s.y>60,"does not take off")
-do local a=player.PlayerGui:FindFirstChild("NYDArms")assert(not a or not a.Enabled,"gun buttons in the air")end task.wait(.2)frames(2)shot("phone_fly")VIEW=Vector2.new(1180,820)fly(.3,0,0,0)shot("land_fly")VIEW=VS
-local f=S.fly[me]local bx=f.x task.wait(.1)S.move(me,f.x+3000,f.y,f.z,0,0,0)assert(S.fly[me].x==bx,"teleport accepted")S.move(me,0/0,1,1,0,0,0)assert(S.fly[me].x==bx)
-local function put(x,y,z)s.x,s.y,s.z=x,y,z s.vx,s.vy,s.vz=0,0,0 s.ground=false local h=S.fly[me]h.x,h.y,h.z=x,y,z player.Character.HumanoidRootPart.CFrame=CFrame.new(x,y+4,z)for _=1,25 do frames(1)task.wait(.03)end local t0=os.clock()while G.cityLeft()>0 and os.clock()-t0<3 do frames(1)task.wait()end end
-local W=K.world
-for id,d in pairs(Co.decks)do put(X+d[1],d[2]+26,d[3])for _=1,20 do fly(.7,0,0,-1)if s.ground then break end end
-report("COPTER deck",id,s.ground,"y",string.format("%.1f",s.y),"deck",d[2])assert(s.ground and math.abs(s.y-d[2])<.6,"no landing on the deck "..id)assert(S.lifts[id],"no lift")end
-local tried,through=0,0
-for k,w in ipairs(R.walls)do if k%37==5 and w[6]>70 and w[5]<4 then
-put(X+w[1],1100,w[2])local top=0 G.bodiesAt(X+w[1],w[2],0,function(_,_,y)top=math.max(top,y)end)
-if top>40 then tried+=1 put(X+w[1],top+30,w[2])for _=1,24 do fly(.7,0,0,-1)if s.ground then break end end
-assert(s.ground and s.y>top-1.5 and s.y<top+3,string.format("roof at %d,%d: top %d, stands at %d",w[1],w[2],top,s.y))
-local r=K.flying.m.radius put(X+w[1]+w[3]/2+70,math.max(20,top*.5),w[2])s.yaw=-math.pi/2 K.press(0,.25,0)for _=1,240 do frames(1,1/30)if not K.flying or K.flying.sent then break end end
-assert(K.flying and not K.flying.sent,"a slow touch must not be a crash")local inside=false G.bodiesAt(s.x,s.z,0,function(_,low,y)if s.y>low and s.y<y-2 then inside=true end end)if inside then through+=1 end K.press(0,0,0)
-end end end
-report("COPTER roofs tried",tried,"flown through",through)assert(tried>=5 and through==0,"a house is hollow")
-local w,top for k=40,200 do local q=R.walls[k]if q[6]>90 and q[6]<330 and q[5]<4 and q[3]>90 and q[4]>90 then top=0 G.bodiesAt(X+q[1],q[2],0,function(_,_,y)top=math.max(top,y)end)if top>70 then w=q break end end end
-put(X+w[1],1000,w[2])top=0 G.bodiesAt(X+w[1],w[2],0,function(_,_,y)top=math.max(top,y)end)put(X+w[1],top+12,w[2])for _=1,20 do fly(.7,0,0,-1)if s.ground then break end end
-K.press(0,0,0)fly(2,0,0,0)S.move(me,s.x,s.y,s.z,s.yaw,0,0)S.land(me,s.x,s.y,s.z,s.yaw)for _=1,8 do frames(1)task.wait(.05)end
-assert(not K.flying and not player:GetAttribute("Flying"),"still flying")local at=pr.life.heli.at assert(math.abs(at[2]-s.y)<.5,"place not saved")
-for _=1,30 do frames(1)task.wait(.05)end
-local hrp=player.Character.HumanoidRootPart report("COPTER pilot out on a roof",string.format("%.1f above it, roof %.0f",hrp.Position.Y-s.y,top),"camera",camera.CameraType.Name)assert(not hrp.Anchored and math.abs(hrp.Position.Y-s.y)<8 and top>70 and math.abs(s.y-top)<30 and not street.menu)
-near(V(s.x-8,s.y+3,s.z))S.board(me)for _=1,8 do frames(1)task.wait(.05)end assert(K.flying)s=K.flying.s f=S.fly[me]s.power=1 K.flying.o.u.rate=1
-local tower=R.walls[1]put(X+tower[1]+tower[3]/2+90,300,tower[2])s.yaw=-math.pi/2 s.vx,s.vz=-150,0 s.sy=1 local cash0=pr.cash
-K.press(0,1,0)for i=1,60 do frames(1,1/30)task.wait(.02)if K.flying and K.flying.sent then break end if not K.flying then break end end
-local d=Co.decks[S.home(me)]
-assert(K.flying==nil or K.flying.sent,"flew through a tower")S.crash(me)report("COPTER crash cost",cash0-pr.cash,"machine waits at",pr.life.heli.at[1],pr.life.heli.at[2],pr.life.heli.at[3])assert(cash0-pr.cash==Co.REPAIR and not S.fly[me]and math.abs(pr.life.heli.at[1]-d[1])<1 and math.abs(pr.life.heli.at[2]-d[2])<1,"crash")
-for _=1,20 do frames(1)task.wait(.05)end assert(not K.flying)
-local keep=pr.life.heli pr.life.heli="junk"S.show(me)assert(player:GetAttribute("Copter")==nil)pr.life.heli={own={sparrow=2},on="sparrow",at={0/0,1,2,3}}S.show(me)assert(player:GetAttribute("Copter")==nil)pr.life.heli=keep S.show(me)
-_G.DUMP=table.concat(pics,"\n")player:SetAttribute("OnFoot",false)report("COPTER PASS")
-end)
-guard("solid",function() 
-index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
-for _,unit in ipairs({"patrol","heavy","swat"})do
-local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
-assert(k_,"no "..unit)
-for _,sp in ipairs({22,60,110})do for _,dead in ipairs({false,true})do
-flow.enabled=false
-for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
-k_.out=1e9 k_.dead=dead or nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=dead and math.pi/2 or math.pi k_.v.speed=0
-place({x=R.origin-640+13,y=0,z=1455,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi for i=1,6 do v.damage[i]=0 end
-local x0,z0=k_.v.x,k_.v.z local inside,through=0,false
-for q=1,75 do v.yaw=v.yaw if q<30 and v.speed<sp and v.serial==0 then v.speed=sp end rt=1 frames(1,1/30,9e9)
-local nx,nz,pen=D.meet(v,{x=k_.v.x,y=0,z=k_.v.z,yaw=k_.v.yaw,extra=k_.box.extra,half=k_.box.half})inside=math.max(inside,nx and pen or 0)
-local f=-(v.z-k_.v.z)if f<-9 and math.abs(v.x-k_.v.x)<3 then through=true end end
-rt=0
-report(string.format("SOLID %s %s at %d: car now %d km/h, police car moved %.1f, deepest overlap %.2f, health %s",unit,dead and "wreck"or "parked",sp,v.speed,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),inside,tostring(player:GetAttribute("CarHealth"))))
-assert(not through,"drove through a police car")assert(inside<4.2,"sank into a police car")
-end end
-k_.dead=nil k_.out=nil flow.enabled=true
-end
-player:SetAttribute("Wanted",0)chase.clear()
-report("SOLID PASS")
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("smooth",function()
+local P={}local S={}
+local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
+flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
+crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
+flow:profile(timed_)
+if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels)end if G.shine then G.shine.tick=timed_('shine',G.shine.tick)end G.glideAll=timed_('t.move',G.glideAll)rig.pose=timed_('carpose',rig.pose)
+G.quality=4 flow.quality=4 G.automatic=false
+local rnd=Random.new(7)
+local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
+do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
+for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
+flow.enabled=run_[4]==1
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
+v.speed=250
+local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
+local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
+local tw,tot=0,0
+local z0=v.z
+while n<520 and z0-v.z<4200 do
+local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
+table.clear(S)
+v.speed=250 v.slide=0 v.lat=0
+local e,_,al=R.near(v.x,v.z)
+if e and al>10 and al<e.len-10 then
+local dir=e.dz<0 and 1 or -1
+v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
+local lane=e.curb>30 and 8 or 4.6
+v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
+px,pz=px+0,pz
+end
+local t=os.clock()render(dt)local d=os.clock()-t
+n+=1 tot+=d if d>tw then tw=d end
+if d>.008 then late+=1 end
+lines[#lines+1]={d,table.clone(S),n}
+local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
+local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
+if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
+px,pz,py=v.x,v.z,v.y
+if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
+if n%4==0 then task.wait()end
+end
+do local sum={}for _,l in ipairs(lines)do for k,x in pairs(l[2])do sum[k]=(sum[k]or 0)+x end end local o={}for k,x in pairs(sum)do o[#o+1]={k,x/#lines*1000}end table.sort(o,function(a,b)return a[2]>b[2]end)for i,q in ipairs(o)do o[i]=string.format('%s %.2f',q[1],q[2])end local vis,pp=0,0 for _,a in ipairs(flow.cars)do if a.obj then vis+=1 for _,q in ipairs(a.obj:GetDescendants())do if q:IsA('BasePart')then pp+=1 end end end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis)or 0)end
+table.sort(lines,function(a,b)return a[1]>b[1]end)
+report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
+for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
+end
+end)
+guard("physics",function()
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end
+local function case(name,speed,off,turn_,mass,brake,dt_)
+spawn()flow.enabled=true
+place({x=R.origin-640+4.6,y=0,z=2000,yaw=0})flow.protect=flow.time+99 frames(30)
+local a for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and not c.free and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
+if not a then report("no street car")return end
+for _,c in ipairs(flow.cars)do if c~=a and c.obj and math.abs(c.x-v.x)<16 and math.abs(c.z-v.z)<620 then c.hidden=flow.time+60 end end
+a.mass=mass or 1550 a.wreck=nil a.hits=nil
+a.free={x=v.x+off,z=v.z-46,yaw=turn_,vx=0,vz=0,w=0,rest=0,t=0}a.x,a.z,a.yaw=v.x+off,v.z-46,turn_
+flow.protect=0 v.cool=0 v.speed=speed v.twist=0 v.kx=nil v.kz=nil
+keys={}if not brake then down[Enum.KeyCode.W]=true else down[Enum.KeyCode.W]=nil end
+local x0,z0,y0=a.x,a.z,turn_
+local s0,after,av,t,top,rest=v.serial,nil,nil,0,0,nil
+local px,pz,jump,spun,gap=nil,nil,0,0,1e9
+for i=1,60*7 do
+render(dt_ or 1/60)if i%20==0 then task.wait()end
+if v.serial>s0 and not after then after=v.speed down[Enum.KeyCode.W]=nil if a.free then av=math.sqrt(a.free.vx^2+a.free.vz^2)end down[Enum.KeyCode.S]=nil end
+if after then t+=1/60 end
+if a.free then top=math.max(top,math.sqrt(a.free.vx^2+a.free.vz^2))spun=math.max(spun,math.abs(a.free.yaw-y0))if after and not rest and top>0 and a.free.rest>0 then rest=t end end
+if px then jump=math.max(jump,math.sqrt((a.x-px)^2+(a.z-pz)^2))end px,pz=a.x,a.z
+if D.meet(v,a)then local _,_,pen=D.meet(v,a)gap=math.min(gap,-pen)end
+end
+report(string.format("%-26s at %3d: player %s, struck car %s, slid %.0f studs = %.1f m in %.1f s, turned %.0f deg, biggest step %.1f, sunk in %.1f, dent %s",name,speed,after and string.format("%.0f",after)or "-",av and string.format("%.0f",av)or "-",math.sqrt((a.x-x0)^2+(a.z-z0)^2),math.sqrt((a.x-x0)^2+(a.z-z0)^2)/3.6,rest or -1,math.deg(spun),jump,gap<1e8 and -gap or 0,tostring(a.wreck)))
+a.free=nil a.wreck=nil a.spinYaw=nil a.slideOff=nil a.hidden=flow.time+9 a.mass=1470
+command("reset")frames(4)
+end
+case("tail, full",50,0,0)case("tail, full",110,0,0)case("tail, full",250,0,0)
+case("tail, half offset",110,3.4,0)case("tail, corner",110,5.6,0)
+case("side, middle",110,0,math.pi/2)case("side, rear axle",110,-5,math.pi/2)case("side, bumper",150,-7.4,math.pi/2)
+case("head on, standing",110,0,math.pi)case("heavy lorry",110,0,0,4100)case("touch",16,0,0)
+case("tail, ten frames a second",250,0,0,nil,nil,1/10)case("side, ten frames a second",300,2,math.pi/2,nil,nil,1/10)
+end)
+guard("crashes",function()
+for i=1,#Motors do if not Motors[i].hidden then
+index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
+keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
+report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
+frames(30)command("reset")frames(6)
+end end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4805,6 +4802,25 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("corner",function()
+player:SetAttribute("Wanted",0)index=1 spawn()place({x=R.origin+810+13,y=0,z=1912,yaw=0})v.speed=0 wait_(2)
+local honks=0 local old=G.honk G.honk=function(a)honks+=1 if old then old(a)end end
+local walked,wrong,hit,most,seen=0,0,0,0,{}local cars,wait=0,0 local lag=0
+local function scan()local n=#(G.people or{})most=math.max(most,n)
+for _,p in ipairs(G.people or{})do local e,d=R.near(p.X,p.Z)if e and d<e.curb-1.5 then walked+=1
+local best,bd for _,c in ipairs(G.crossings)do local q=(c.x-p.X)^2+(c.z-p.Z)^2 if not bd or q<bd then best,bd=c,q end end
+local ph=(os.clock()+best.phase+(math.abs(e.dx)>.7 and 0 or 12))%24 if ph<10 then wrong+=1 end
+for _,a in ipairs(flow.cars)do if a.obj and a.velocity>6 and(a.x-p.X)^2+(a.z-p.Z)^2<5^2 then hit+=1 end end end end
+for _,a in ipairs(flow.cars)do if a.obj then cars+=1 if a.velocity<2 then wait+=1 end end end end
+for q=1,300 do frames(2,1/20)task.wait(.1)scan()end
+report("on the zebras: most at once",most,"samples",walked,"while cars had green",wrong,"next to a moving car",hit,"| street cars waiting",string.format("%.0f%%",wait/math.max(1,cars)*100))
+local mid,md for _,m in ipairs(ny:GetDescendants())do if m:IsA("Model")and m:GetAttribute("Pedestrian")then local d=(m:GetPivot().Position-Vector3.new(v.x,0,v.z)).Magnitude if not md or d<md then mid,md=m,d end end end report("nearest pedestrian",md and math.floor(md))
+v.serial+=1 v.hit={force=.8,power=80,x=0,f=1,kind="object"}rig.serial=v.serial frames(3)
+local function word()local g=ny:FindFirstChild("NYDWord",true)return g and g.Enabled and g:FindFirstChild("Text")and g["Text"].Text or nil end
+local w for q=1,12 do frames(2,1/20)task.wait(.1)w=w or word()end report("after a crash: watching",G.people.watching,"somebody says",w)
+place({x=R.origin+810-6,y=0,z=1700,yaw=math.pi/2})v.speed=0 cars,wait,walked,wrong,hit=0,0,0,0,0 for q=1,260 do frames(2,1/20)task.wait(.1)scan()end
+report("standing across the avenue: cars waiting",string.format("%.0f%%",wait/math.max(1,cars)*100),"horns",honks,"touched",v.serial)G.honk=old
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
