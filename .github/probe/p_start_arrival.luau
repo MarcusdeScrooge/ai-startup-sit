@@ -4350,6 +4350,8 @@ local St=module("Story")local K=G.story assert(K,"no story module")local X=R.ori
 local cam=workspace.CurrentCamera
 if K.playing then report("ARRIVAL started by itself for a new player")K.stop("test")end
 local cash0=player:GetAttribute("Cash")
+local onFoot=player:GetAttribute("OnFoot")
+if not street.on then player:SetAttribute("OnFoot",true)frames(6)task.wait(.3)player.Character:PivotTo(CFrame.new(X-427,3.4,1121))end
 local ch=player.Character local hrp=ch.HumanoidRootPart local was=hrp.CFrame
 local t0=os.clock()while not K.can()and os.clock()-t0<30 do frames(4)task.wait(.1)end
 report("ARRIVAL may start",K.can(),"foot",street.on,"menu",street.menu,"flat",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"opening",G.opening~=nil)
@@ -4389,7 +4391,7 @@ assert(K.play(false))local o=K.now()o.i=i o.t=0 o.wait=nil frames(3)K.skip()asse
 end
 assert(K.play(false))St.shots[1].len=nil frames(3)task.wait(.1)for _=1,40 do frames(2)task.wait(.04)if not K.playing then break end end St.shots[1].len=9
 report("ARRIVAL broken shot ends with",K.over)assert(K.over=="error")normal("an error")
-assert(player:GetAttribute("Cash")==cash0)report("ARRIVAL PASS")
+assert(player:GetAttribute("Cash")==cash0)player:SetAttribute("OnFoot",onFoot)report("ARRIVAL PASS")
 end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
