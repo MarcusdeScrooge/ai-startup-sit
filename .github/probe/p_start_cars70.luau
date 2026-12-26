@@ -1,4 +1,4 @@
-local PART={start=true,sourcecabin65=true,sourceflat64=true}
+local PART={start=true,cars70=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4346,6 +4346,40 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
+guard("cars70",function() 
+local shelf=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+local far,worn,seen=0,0,0
+for _=1,60 do local n=G.driverPool:counts()if n>0 then break end frames(5)task.wait(.05)end
+for _,m in ipairs(G.driverPool.folder:GetChildren())do
+seen+=1 local head=m:FindFirstChild("Head")assert(head,"driver without a head")
+for _,p in ipairs(m:GetDescendants())do
+assert(not p:IsA("Accoutrement"),"an accessory is left on a driver")
+if p.Name=="Worn"then worn+=1 local d=(p.Position-head.Position).Magnitude far=math.max(far,d)report("worn item",m:GetAttribute("NYDDriverSource"),tostring(head.CFrame:PointToObjectSpace(p.Position)),"size",tostring(p.Size),"head",tostring(head.Size))end
+end
+end
+do local b=game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople")or REAL:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople")for _,m in ipairs(b and b:GetChildren()or{})do for _,acc in ipairs(m:GetDescendants())do if acc:IsA("Accoutrement")then local h,hd=acc:FindFirstChild("Handle"),m:FindFirstChild("Head")if h and hd then report("template item",m.Name,acc.Name,"stands",string.format("%.2f",(h.Position-hd.Position).Magnitude),"from the head")end end end end end
+report("CARS70 drivers",seen,"worn",worn,"farthest from the head",string.format("%.2f",far))
+for _=1,3 do frames(20)task.wait(.1)end
+for _,a in ipairs(flow.cars)do local m=a.driverActor if m then local head=m.Head for _,p in ipairs(m:GetDescendants())do if p.Name=="Worn"then worn+=1 far=math.max(far,(p.Position-head.Position).Magnitude)end end end end
+report("CARS70 after a drive: worn",worn,"farthest",string.format("%.2f",far))assert(far<1.7 and worn>0,"a hat flies")
+local open,all,names=0,0,{}
+for _,e in ipairs({"taxi_t3","taxi90_t3","police_t3","corolla_t3","gourami_t3","chapman_t3","travel_t3","kiri_t3","wraith_v3","civic_v3","torvane_v3","maywald_v3","serafina_v3","r63_velaro_v3"})do
+local kit=G.kit3(e)local m=kit and G.trafficModel3(e,0x346085,false)
+if m then names[#names+1]=e
+for _,p in ipairs(m:GetDescendants())do if p:IsA("MeshPart")and p.Transparency<.02 then all+=1 assert(not kit.painted or not string.find(p.Name,"^%a+N%d+_"),e.." still carries the dark lining "..p.Name)local own=G.SHEETS[e]own=type(own)=="table"and(own[p.Name]or own[string.match(p.Name,"^[^_]+")])if own then assert(not p.DoubleSided,e.." two walls in one place "..p.Name)elseif not p.DoubleSided then open+=1 report("one-sided",e,p.Name)end end end
+m:Destroy()end
+end
+report("CARS70 bodies",#names,"sheets",all,"one-sided",open)assert(#names>=6 and open==0,"a car can be seen through")
+local old,mode=index,cameraMode local n=0
+for i,m in ipairs(Motors)do if m.asset=="taxi"or m.asset=="police"or m.asset=="taxi90"or m.asset=="chapman"then
+index=i spawn()cameraMode=3 setMode()
+for _=1,40 do frames(4)if rig.cabin and rig.cabin.inside then break end task.wait(.1)end
+assert(not rig.sourcePanel and rig.cabin and rig.cabin.inside,m.asset.." has no whole cabin")
+local kept,gone=0,0 for _,k in ipairs(rig.skin.parts)do if k.e.cat=="X"then if k.part.LocalTransparencyModifier<.5 then kept+=1 else gone+=1 end end end
+n+=1 report("CARS70 seat",m.asset,"cabin parts",#rig.cabin.model:GetChildren(),"own livery kept",kept,"hidden",gone)
+end end
+assert(n>=3)index=old cameraMode=mode spawn()setMode()report("CARS70 PASS")
+end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4589,152 +4623,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("sourcecabin65",function()
-local oldQ,oldV,oldMode,oldIndex,oldSoft,oldVariants=G.quality,VIEW,cameraMode,index,G.softBody,G.carVariants
-local expected={r63_sirocco={eye=V(-1.33,3.55,-.35),panes=6},r63_velaro={eye=V(-1.22,3.65,-.35),panes=2},r64_vxr={eye=V(-1.38,3.30,-.20),panes=3}}
-local W=module("Works")local count=0
-for id,e in pairs(expected)do
-local motor,i for j,m in ipairs(Motors)do if m.id==id then motor,i=m,j break end end
-local t=os.clock()repeat task.wait(.25)until Motors.sourceReady(motor)or os.clock()-t>60
-assert(motor and Motors.sourceReady(motor),"actual donor missing "..id)
-local kit=assert(G.kit3(motor.asset.."_v3"))
-for q=1,4 do
-G.quality=q G.carVariants=q>=3 G.softBody=q>=3 index=i cameraMode=1 spawn()
-assert(rig.kit==kit and not rig.cabin and rig.helm,"actual donor not used in cockpit")
-local countI=0 for _,k in ipairs(rig.skin.parts)do if k.e.cat=="I"then assert(k.part:IsA("MeshPart")and k.part.MeshId~=""and k.part.Transparency<.5,"actual donor interior missing/transparent")countI+=1 end end
-assert(countI>0,"no actual donor interior parts")
-local body=rig.body.PrimaryPart.CFrame
-VIEW=Vector2.new(844,390)ui:layout(VIEW.X,VIEW.Y)cameraMode=3 setMode()view(1/30,body,body)
-local initialEye=body:PointToObjectSpace(camera.CFrame.Position)
-report("SOURCECABIN65 actual driver eye",id,q,tostring(initialEye),"roof max",kit.meta.dims.height,"near plane",camera.NearPlaneZ)
-assert((initialEye-e.eye).Magnitude<.02 and initialEye.Y<kit.meta.dims.height-.4,"actual driver eye above cabin/incorrect seat "..id)
-local glass={}local sides=0 local single={r63_sirocco={QTKG01_0d2058=true},r63_velaro={SG04_808080=true},r64_vxr={SG01_000000=true,ORG01_000000=true,OLG01_000000=true}}
-for _,k in ipairs(rig.skin.parts)do if k.e.sourceGlass then
-glass[#glass+1]={k=k,t=k.part.Transparency,c=k.part.Color}
-local double=single[id][k.part.Name]==true if k.part.DoubleSided then sides+=1 end
-assert(k.part.DoubleSided==double,"single source pane lost inside backface OR thick shell stacks alpha "..k.part.Name)
-end end assert(#glass==e.panes,"exact real window roles missing")
-report("SOURCECABIN65 native window sides",id,q,sides,#glass)
-for opt=1,4 do
-for _,g in ipairs(glass)do local p,k=g.k.part,g.k p.Transparency=g.t p.Color=g.c if opt>1 then W.dress(G,p,k.e,{glass=opt},motor.asset)end end
-local alpha=({1,.82,.60,.36})[opt]local visible=({.98,.9296,.868,.8008})[opt]
-rig.skin:camera(true)for _,g in ipairs(glass)do local p=g.k.part assert(math.abs(p.Transparency-g.t*alpha)<.001 and math.abs(p.Transparency+(1-p.Transparency)*p.LocalTransparencyModifier-visible)<.002,"inside tint not distinct/readable "..id..":"..opt)assert(p.DoubleSided==(single[id][p.Name]==true),"inside face mode changed")end
-rig.skin:camera(false)for _,g in ipairs(glass)do local p=g.k.part assert(p.LocalTransparencyModifier==0 and math.abs(p.Transparency-g.t*alpha)<.001,"outside tint lost")assert(p.DoubleSided==(single[id][p.Name]==true),"outside face mode changed")end
-end
-for _,g in ipairs(glass)do local p=g.k.part p.Transparency=g.t p.Color=g.c end
-for _,vp in ipairs({Vector2.new(844,390),Vector2.new(390,844)})do
-VIEW=vp ui:layout(vp.X,vp.Y)cameraMode=3 setMode()rig.skin:camera(true)view(1/30,body,body)
-local at=body:PointToObjectSpace(camera.CFrame.Position)assert((at-e.eye).Magnitude<.02,"first person camera not at measured genuine seat "..id.." "..tostring(at))
-for _,k in ipairs(rig.skin.parts)do if k.e.cat=="I"then assert(k.part.LocalTransparencyModifier==0,"genuine cockpit hidden")end end
-end
-place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})flow.protect=flow.time+5 v.speed=35 cameraMode=3 setMode()frames(6)
-assert(cameraMode==3 and rig.bodyCF and(rig.bodyCF:PointToObjectSpace(camera.CFrame.Position)-e.eye).Magnitude<.03,"moving real camera lost donor seat")
-cameraMode=1 setMode()rig.skin:camera(false)
-for _,g in ipairs(glass)do local p=g.k.part assert(p.LocalTransparencyModifier==0 and math.abs(p.Transparency-g.t)<.001,"stock outside reset wrong")end
-local shattered=glass[1].k.part shattered.Transparency=1 rig.skin:camera(true)assert(shattered.Transparency==1 and shattered.LocalTransparencyModifier==0,"broken window resurrected")
-rig.skin:camera(false)
-if id=="r63_velaro"then
-local gauge=assert(rig.body:FindFirstChild("SG05_808080"))assert(gauge.DoubleSided and not table.find(rig.skin.glass,gauge)and math.abs(gauge.Transparency-.93)<.001,"instrument lens not isolated from glass list")
-rig.skin:camera(true)assert(gauge.LocalTransparencyModifier==0,"instrument lens removed from view")rig.skin:camera(false)
-v.serial+=1 v.hit={force=1,power=100,x=-.5,f=1,kind="wall"}v.front=.9 v.damage[1]=.9 v.damage[2]=.9 v.damage[3]=.9
-rig.skin:apply(v,D)assert(math.abs(gauge.Transparency-.93)<.001 and not gauge:FindFirstChild("Cracks"),"actual player instrument lens shattered as windshield")
-end
-count+=1 report("SOURCECABIN65",id,"Q",q,"actual interior",countI,"windows",#glass,"measured eye",tostring(e.eye),"portrait/landscape+4 tint levels")
-end
-end
-G.quality=oldQ G.carVariants=oldVariants G.softBody=oldSoft index=oldIndex VIEW=oldV cameraMode=oldMode spawn()setMode()
-assert(count==12,"donor and quality coverage")report("SOURCECABIN65 PASS",count,"actual original interiors and measured eye, 4 distinct interior/outside tints, no lost glass or body")
-end)
-guard("sourceflat64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local W,Works=assert(G.works),module("Works")local pr=assert(H.profile[me])
-local ids={"r63_sirocco","r63_velaro"}
-local expected={r63_sirocco={asset=85508825399474,cal=0xfd1e00,rims=0x808387,upholstery=0x3d1e01,seats=1},r63_velaro={asset=94910244188112,cal=0xb4231b,rims=0x878a8c,upholstery=0x28282b,seats=2}}
-local roles={cal="caliper",rims="rim",upholstery="upholstery"}
-local colors={cal={[3]=Color3.fromRGB(224,170,18),[4]=Color3.fromRGB(24,74,170)},rims={[4]=Color3.fromRGB(150,108,62),[5]=Color3.fromRGB(206,210,216)},upholstery={[4]=Color3.fromRGB(107,49,59),[5]=Color3.fromRGB(74,93,110)}}
-local function parts(model)
-local out={}for _,p in ipairs(model:GetDescendants())do if p:IsA("MeshPart")then out[p.Name]=p end end return out
-end
-local function carParts()
-local out=parts(rig.body)
-for _,w in ipairs(rig.wheels)do for n,p in pairs(parts(w.model))do out[n]=p end end return out
-end
-local function snap(list)
-local out={}
-for n,p in pairs(list)do
-local direct=p:FindFirstChildOfClass("SurfaceAppearance")local f=p:FindFirstChild("NYDFlatStockAppearance")
-local a=direct or f and f:FindFirstChildOfClass("SurfaceAppearance")
-out[n]={p=p,mesh=p.MeshId,tex=p.TextureID,color=p.Color,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,alpha=p.Transparency,sa=a,direct=direct~=nil,sig=a and assert(Motors.sourceMaps(a)),tint=a and a.Color,folder=f}
-end return out
-end
-local function sameMap(a,b,objects)
-assert(a.mesh==b.mesh and(not objects or a.p==b.p),"original source geometry replaced")
-assert((a.sa~=nil)==(b.sa~=nil)and(not objects or a.sa==b.sa),"original source map instance lost")
-if a.sa then assert(a.sig.col==b.sig.col and a.sig.n==b.sig.n and a.sig.r==b.sig.r and a.sig.m==b.sig.m and a.tint==b.tint,"original source native map or tint changed")end
-assert(a.material==b.material and a.variant==b.variant and a.reflect==b.reflect and a.alpha==b.alpha,"source base material/reflectance/opacity changed")
-end
-local function same(a,b,objects)sameMap(a,b,objects)assert(a.direct==b.direct and a.tex==b.tex and a.color==b.color,"unrelated or factory source appearance changed")end
-local function colorCheck(stock,paid,slot,opt,count,objects)
-local n=0 for name,a in pairs(stock)do local b=assert(paid[name],"source mesh disappeared")
-if name:match("_"..roles[slot].."$")then
-n+=1 sameMap(a,b,objects)
-assert(b.color==colors[slot][opt]and b.tex=="","requested native paint is not true color on uniform source role "..name)
-if a.sa then assert(a.direct and not b.direct and b.folder and b.sa.Parent==b.folder,"only original uniform source map not reversibly parked")end
-assert(not a.sig or a.sig.col and not(a.sig.n or a.sig.r or a.sig.m),"source role has a non-flat native PBR map")
-else same(a,b,objects)end
-end assert(n==count,"actual original source painted role count")
-end
-pr.cash=1600000 pr.daily=module("Career").day()
-for _,id in ipairs(ids)do pr.owned[id]=nil if pr.life.mods then pr.life.mods[id]=nil end assert(INVOKE("Shop","buy",id)==true and pr.owned[id],"actual owned source fixture")end
-player:SetAttribute("Wanted",0)
-if player:GetAttribute("InParking")~="studio"then G.estateNet:FireServer("home")local t=os.clock()repeat wait_(.2)until player:GetAttribute("InParking")=="studio"and street.on or os.clock()-t>8 end
-assert(player:GetAttribute("InParking")=="studio"and street.on and player:GetAttribute("OnFoot"),"actual home garage unavailable")
-for j,id in ipairs(ids)do
-local m for _,q in ipairs(Motors)do if q.id==id then m=q break end end assert(m and Motors.sourceReady(m))
-local proof=expected[id]local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local asset=assert(shelf:FindFirstChild(m.asset.."_v3"))
-assert(asset:GetAttribute("ImportedAssetId")==proof.asset and m.sourceAssetId==proof.asset,"exact approved source asset identity absent")
-asset:SetAttribute("ImportedAssetId",0)assert(not Motors.sourceReady(m),"wrong source asset identity did not fail closed")asset:SetAttribute("ImportedAssetId",proof.asset)assert(Motors.sourceReady(m),"approved source did not recover")
-local kit=assert(G.kit3(m.asset.."_v3"))local n=0
-local function checkKit(e)
-local role=e.part.Name:match("_(%a+)$")local slot=role=="caliper"and "cal"or role=="rim"and "rims"or role=="upholstery"and "upholstery"
-if slot then assert(e.sourceFlatTone==proof[slot],"source flat proof not on exact role "..e.part.Name)n+=1
-else assert(not e.sourceFlatTone,"unrelated/detailed source mesh calibrated")end
-end
-for _,e in ipairs(kit.body)do checkKit(e)end for _,list in pairs(kit.wheels)do for _,e in ipairs(list)do checkKit(e)end end assert(n==8+proof.seats,"incorrect calibrated source role count")
-wait_(.65)G.estateNet:FireServer("tune",id)local t0=os.clock()
-repeat wait_(.2)until player:GetAttribute("Studio")=="studio"and player:GetAttribute("WorkshopCar")==id and garage and not street.on or os.clock()-t0>8
-assert(player:GetAttribute("Studio")=="studio"and player:GetAttribute("WorkshopCar")==id and garage and not street.on and not player:GetAttribute("OnFoot")and spec.id==id and rig.kit==kit,"actual authorized source workshop unavailable")
-wait_(.65)command("works")frames(4)assert(W.open)wait_(.65)local T=W.test
-for _,q in ipairs({{"cal",4,3,4},{"rims",5,4,4},{"upholstery",5,4,proof.seats}})do
-local slot,opt,alt,count=q[1],q[2],q[3],q[4]assert(Works.fits(spec,slot))
-T.slot(slot)assert(T.pick(1))frames(4)local stock=snap(carParts())local money=pr.cash
-assert(T.pick(opt))frames(4)local paid=snap(carParts())colorCheck(stock,paid,slot,opt,count,true)
-assert(T.pick(alt))frames(4)colorCheck(stock,snap(carParts()),slot,alt,count,true)
-assert(T.pick(1))frames(4)local factory=snap(carParts())for name,a in pairs(stock)do same(a,assert(factory[name]),true)end
-assert(T.pick(opt))frames(4)local repeat_=snap(carParts())for name,a in pairs(paid)do same(a,assert(repeat_[name]),true)end
-assert(pr.cash==money,"preview charged")wait_(.65)assert(T.request(),"actual source color purchase request failed")
-local t=os.clock()repeat wait_(.15)until(W.mine(id)or{})[slot]==opt or os.clock()-t>4
-local qsave=pr.life.mods and pr.life.mods[id]
-assert((W.mine(id)or{})[slot]==opt and qsave and qsave.on[slot]==opt and qsave.own[slot..":"..opt]and pr.cash==money-Works.price(spec,slot,opt),"source real exact color purchase failed "..id.." "..slot)
-wait_(.65)local bought=snap(carParts())for name,a in pairs(paid)do same(a,assert(bought[name]),true)end
-local balance=pr.cash assert(T.pick(1))frames(4)wait_(.65)assert(T.request(),"factory restore selection did not send")
-local t=os.clock()repeat wait_(.15)until not(W.mine(id)or{})[slot]or os.clock()-t>4
-assert(not(W.mine(id)or{})[slot]and qsave.own[slot..":"..opt]and pr.cash==balance,"factory restore changed owned color entitlement or balance")
-local restored=snap(carParts())for name,a in pairs(stock)do same(a,assert(restored[name]),true)end wait_(.65)
-end
-W.close()frames(3)
-local q0=G.quality
-for _,q in ipairs({1,4})do
-G.quality=q local base=assert(G.trafficModel3(m.asset.."_v3",0xf2b30c,false,{}))base.Parent=workspace
-local painted=assert(G.trafficModel3(m.asset.."_v3",0xf2b30c,false,{cal=4}))painted.Parent=workspace
-colorCheck(snap(parts(base)),snap(parts(painted)),"cal",4,4,false)
-base:Destroy()painted:Destroy()
-end
-G.quality=q0 command("park")local t=os.clock()repeat wait_(.2)until player:GetAttribute("InParking")=="studio"and street.on or os.clock()-t>8
-assert(player:GetAttribute("InParking")=="studio"and street.on,"source parking return failed")
-report("SOURCEFLAT64",id,"4 real blue/yellow calipers, 4 true silver/bronze rims,",proof.seats,"true source upholstery groups; parked identical source atlas factory reset/real purchase, Q1/Q4 traffic; detailed source unchanged")
-end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
