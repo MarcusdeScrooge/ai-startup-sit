@@ -5,23 +5,60 @@ local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local air={delay=5,arrivalJitter=6,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
 local tank={range=470,min=30,delay=20,arrivalJitter=5,warning=1.6,rest=7,spread=1,speed=45,
     lead=.23,direct=45,radius=14,near=25,edge=10,replace=90,hits=4}
+local tank2=setmetatable({delay=46,arrivalJitter=12,rest=11},{__index=tank})
+-- R73, the owner's ladder: 1 nobody shoots; 2 shotguns and pistols, no vests, ordinary cars; 3 big cars, vests, rifles;
+-- 4 SWAT in armoured trucks and the helicopter; 5 the army with two armoured carriers.
+-- gun: what is fired from the car windows; kit: what the officers on foot carry, by their number; look: how they are dressed
 Force.tiers={
     [0]={cars={},roles={},count=0},
-    {cars={"patrol"},roles={"tail"},count=2,limit=215,share=.80,soft=true,hint="1 звезда: остановитесь"},
-    {cars={"patrol","patrol"},roles={"pit","tail"},count=4,limit=238,share=.88,
+    {cars={"patrol"},roles={"tail"},count=2,limit=215,share=.80,soft=true,look="police",hint="1 звезда: остановитесь, стрелять не будут"},
+    {cars={"patrol","patrol"},roles={"pit","tail"},count=4,limit=238,share=.88,look="police",kit={"shotgun","pistol"},mercy=true,
         gun="pistol",rounds=2,extra=0,interval=.30,rest=3.25,jitter=.65,accuracy=.72,damage=3.1,body=6,range=104,foot=80,
-        hint="2 звезды: полиция открывает огонь"},
-    {cars={"patrol","fast","fast"},roles={"left","right","cut"},count=6,limit=262,share=.93,
+        hint="2 звезды: у полиции дробовики и пистолеты"},
+    {cars={"patrol","heavy","heavy"},roles={"heavy","left","cut"},count=6,limit=262,share=.93,look="armor",kit={"rifle","shotgun","rifle","pistol"},
         gun="rifle",rounds=3,extra=1,interval=.17,rest=2.65,jitter=.70,accuracy=.83,damage=2.2,body=7,range=126,foot=94,
-        hint="3 звезды: на дороге перехватчики"},
-    {cars={"patrol","fast","fast","heavy"},roles={"heavy","left","cut","right"},count=6,limit=276,share=.95,
+        hint="3 звезды: внедорожники, броня и автоматы"},
+    {cars={"patrol","heavy","swat","swat"},roles={"heavy","left","cut","right"},count=6,limit=276,share=.95,look="swat",kit={"rifle","rifle","shotgun"},
         gun="rifle",rounds=3,extra=1,interval=.17,rest=2.4,jitter=.6,accuracy=.86,damage=1.7,body=8,range=138,foot=96,
-        block=true,air=air,hint="4 звезды: в воздухе вертолёт"},
-    {cars={"patrol","fast","fast","heavy"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,
+        block=true,air=air,hint="4 звезды: спецназ SWAT и вертолёт"},
+    {cars={"army","army","swat","swat"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,look="army",kit={"rifle"},
         gun="rifle",rounds=3,extra=1,interval=.17,rest=1.85,jitter=.45,accuracy=.89,damage=2.3,body=8,range=146,foot=99,
-        block=true,air=air,tank=tank,hint="5 звёзд: выехала бронетехника"},
+        block=true,air=air,tank=tank,tank2=tank2,hint="5 звёзд: выехала армия"},
 }
-Force.assets={{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
+for n,r in ipairs(Force.tiers) do r.key=n end
+-- what changes with the weapon in the hands of one officer (the rest comes from the star)
+local ARMS={
+    pistol={gun="pistol",rounds=2,extra=1,interval=.28,rest=2.9,jitter=.6,range=104,foot=80,power=1},
+    -- strong at the door of the car, nearly harmless across the street
+    shotgun={gun="shotgun",rounds=1,extra=1,interval=.72,rest=2.7,jitter=.6,range=78,foot=66,power=2.6,near=24,far=74,least=.12},
+    rifle={gun="rifle",rounds=3,extra=1,interval=.17,range=126,foot=94,power=1},
+}
+local armed={}
+function Force.armed(n,gun) -- the rules of the star for somebody with this weapon
+    local r=Force.tier(n)
+    if not gun or not ARMS[gun] then return r end
+    local k=n..gun local t=armed[k]
+    if not t then
+        local a=ARMS[gun] t=setmetatable(table.clone(a),{__index=r})
+        if gun==r.gun then t.rounds,t.extra,t.interval,t.rest,t.jitter,t.range,t.foot=nil,nil,nil,nil,nil,nil,nil end
+        armed[k]=t
+    end
+    return t
+end
+function Force.pick(n,slot) local kit=Force.tier(n).kit return kit and kit[(slot-1)%#kit+1] or Force.tier(n).gun end
+function Force.power(r,d) -- buckshot spreads: full near the barrel, little far away
+    if not r.near then return r.power or 1 end
+    return r.power*math.clamp(1-(d-r.near)/(r.far-r.near),r.least,1)
+end
+-- how they look, what they can take
+Force.looks={
+    police={health=100},
+    armor={health=135,vest=0x22272E},
+    swat={health=175,vest=0x15171A,cloth=0x1A1D22,legs=0x1A1D22,helmet=0x121417,mask=0x101215,tag="SWAT"},
+    army={health=195,vest=0x4A4F36,cloth=0x565C40,legs=0x4B5138,helmet=0x434A31,mask=0x5A5F45,tag="АРМИЯ"},
+    guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
+}
+Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
 function Force.tier(n) return Force.tiers[n] or Force.tiers[0] end
 function Force.roster(cops,tier)
     local need=table.clone(tier.cars)
@@ -33,13 +70,13 @@ function Force.roster(cops,tier)
     end
     return need[1]
 end
-function Force.mayFire(n,foot,hands,calm,visible,d,blocked)
-    local r=Force.tier(n)
-    return r.gun~=nil and not blocked and visible and not calm and not (foot and hands and r.gun=="pistol")
+function Force.mayFire(n,foot,hands,calm,visible,d,blocked,gun)
+    local r=Force.armed(n,gun)
+    return r.gun~=nil and not blocked and visible and not calm and not (foot and hands and r.mercy)
         and d<(foot and r.foot or r.range)
 end
-function Force.accuracy(d,speed,car,n,settle,hurried)
-    local r=Force.tier(n)
+function Force.accuracy(d,speed,car,n,settle,hurried,gun)
+    local r=Force.armed(n,gun)
     if not r.gun then return 0 end
     local aim=r.accuracy-.0025*d-.0016*math.min(speed,150)-.12*math.max(0,1-settle/1.5)-(hurried and .12 or 0)
     return math.clamp(car and aim or aim*.62,.05,.92)
@@ -48,7 +85,7 @@ end
 -- without multiplying the sustained damage. A change of weapon cancels the burst.
 function Force.round(s,r,t,random,owner)
     if not r.gun then return false end
-    if s.gun~=r.gun then s.gun=r.gun s.at=t s.left=0 end
+    local key=r.key or r.gun if s.gun~=key then s.gun=key s.at=t s.left=0 end
     if t<s.at then return false end
     if s.left==0 or t>s.at+.7 then
         s.owner=owner s.left=r.rounds+(random()<.5 and r.extra or 0)
@@ -72,6 +109,7 @@ function Force.excluded(p)
         or p:GetAttribute("Studio") or (p:GetAttribute("ShopVisit") or 0)~=0 or p:GetAttribute("InScene")
         or p:GetAttribute("SearchFrom")~=nil
 end
+local function isTank(kind) return kind=="tank" or kind=="tank2" end
 local states=setmetatable({},{__mode="k"})
 local function state(p)
     local s=states[p]
@@ -87,7 +125,7 @@ function Force.trigger(p,a,t,hot,n)
     a.seen=t
     if not a.aimAt then a.aimStart=t a.aimAt=t+.74+math.random()*.36 a.sure=0 end
     if t<a.aimAt or t<a.fire or Force.excluded(p) then return false end
-    if not Force.round(state(p).fire,Force.tier(n),t,math.random,a) then return false end
+    if not Force.round(state(p).fire,Force.armed(n,a.gun),t,math.random,a) then return false end
     a.sure+=1
     return true
 end
@@ -154,7 +192,7 @@ function Force.window(p,from,n)
     local r=Force.tier(n)
     if not r.gun or typeof(from)~="Vector3" or not (from.Magnitude<1e6) or p:GetAttribute("OnFoot") then return end
     local s=state(p)
-    if t<(s.check or 0) or (s.fire.gun==r.gun and t<s.fire.at) then return end
+    if t<(s.check or 0) or (s.fire.gun==(r.key or r.gun) and t<s.fire.at) then return end
     s.check=t+.07
     local at=target(p,t)
     if not at then return end
@@ -207,10 +245,10 @@ function Force.rocket(p,k,a,b)
     if d.Magnitude<.001 then return end
     for _,u in ipairs(s.units or {}) do
         if not u.dead and not u.exit and u.pos then
-            local center=u.pos+V(0,u.kind=="tank" and 3.8 or 0,0)
+            local center=u.pos+V(0,isTank(u.kind) and 3.8 or 0,0)
             local length=math.clamp((center-a):Dot(d.Unit),0,d.Magnitude)
             local hit=a+d.Unit*length
-            if (hit-center).Magnitude<(u.kind=="tank" and 7 or 6) and length<nearest then
+            if (hit-center).Magnitude<(isTank(u.kind) and 7 or 6) and length<nearest then
                 nearest,unit,point=length,u,hit
             end
         end
@@ -220,7 +258,7 @@ function Force.rocket(p,k,a,b)
     if unit.hits>=unit.spec.hits then
         unit.dead=os.clock() unit.lock=nil
         s[unit.kind.."Ready"]=unit.dead+unit.spec.replace
-        if unit.kind=="tank" then s.crew=unit.pos end
+        if isTank(unit.kind) then s.crew=unit.pos end
         tell(p,"down",unit.kind)
     end
     return point
@@ -241,6 +279,7 @@ local function mayLeave(p,s,u,t,at,since,after,last)
     return not u.pos or e>last or Force.excluded(p) or hidden(p,s,at,u.pos) or (u.pos-at).Magnitude>(u.kind=="air" and 1400 or 750)
 end
 Force.mayLeave=mayLeave
+local function apart(s,u,point) for _,o in ipairs(s.units or {}) do if o~=u and o.pos and isTank(o.kind) and (o.pos-point).Magnitude<130 then return false end end return true end
 local function roadEntry(p,s,u,at)
     local net=Force.net
     local e,x,dx,dz=net.locate(at.X,at.Z)
@@ -251,7 +290,7 @@ local function roadEntry(p,s,u,at)
         local along=e.s0+x+distance*sign
         if e.road.closed or along>=0 and along<=e.road.len then
             local point,axis=road(net,e.road,along)
-            if hidden(p,s,at,point) then
+            if hidden(p,s,at,point) and apart(s,u,point) then
                 u.road=e.road u.x=along u.sign=-sign u.pos=point u.axis=-axis*sign
                 u.stop=distance-115 u.snap=true u.back=nil
                 return true
@@ -269,7 +308,7 @@ local function roadEntry(p,s,u,at)
                 local side=link.a==node and 1 or -1
                 local dist=math.min(240,link.len*.9)
                 local point,axis=road(net,r,start+dist*side)
-                if hidden(p,s,at,point) then
+                if hidden(p,s,at,point) and apart(s,u,point) then
                     u.road=r u.x=start+dist*side u.sign=-side u.pos=point u.axis=-axis*side
                     u.stop=dist u.snap=true u.back=nil
                     return true
@@ -297,12 +336,12 @@ local function moveTank(p,s,u,t,dt,at,h,active)
     end
     local muzzle=u.pos+V(0,6.6,0)
     if not active or dist<tank.min or dist>tank.range then
-        if u.lock then tell(p,"cancel") u.lock=nil end
+        if u.lock then tell(p,"cancel",u.kind) u.lock=nil end
     elseif u.lock then
         if t>=u.when then
             if clear(p,muzzle,u.lock+V(0,.4,0)) and clear(p,muzzle,at) then
                 Force.blast({p=p,force=true},u.lock)
-            else tell(p,"cancel") end
+            else tell(p,"cancel",u.kind) end
             u.lock=nil u.nextShot=t+tank.rest+math.random()*tank.spread
         end
     elseif t>=(u.nextShot or 0) then
@@ -310,7 +349,7 @@ local function moveTank(p,s,u,t,dt,at,h,active)
         local aim=Force.lock(at,s.velocity,h~=nil)
         if (aim-u.pos).Magnitude>=tank.min and clear(p,muzzle,at) and clear(p,muzzle,aim+V(0,.4,0)) then
             u.lock=aim u.when=t+tank.warning
-            tell(p,"lock",aim)
+            tell(p,"lock",{aim,u.kind})
         end
     end
 end
@@ -357,7 +396,7 @@ local function unitStep(p,s,u,t,dt,at,h,active)
         elseif mayLeave(p,s,u,t,at,u.dead,18,240) then return false end
     else
         if u.exit and (not u.pos or mayLeave(p,s,u,t,at,u.exit,3,120)) then return false end
-        if u.kind=="tank" then moveTank(p,s,u,t,dt,at,h,active)
+        if isTank(u.kind) then moveTank(p,s,u,t,dt,at,h,active)
         else moveAir(p,s,u,t,dt,at,h,active) end
     end
     if u.pos then
@@ -369,8 +408,8 @@ end
 function Force.step(p,t)
     local tier=Force.tier(p:GetAttribute("Wanted"))
     local s=states[p]
-    if not tier.gun and not (s and (s.tank or s.air)) then
-        if s then s.airArrival=nil s.tankArrival=nil s.at=nil s.sample=nil s.fire.gun=nil end
+    if not tier.gun and not (s and (s.tank or s.tank2 or s.air)) then
+        if s then s.airArrival=nil s.tankArrival=nil s.tank2Arrival=nil s.at=nil s.sample=nil s.fire.gun=nil end
         return
     end
     s=s or state(p)
@@ -386,9 +425,9 @@ function Force.step(p,t)
         end
     else at=s.at end
     if not at then return end
-    if not tier.air and not (s.air or s.tank) then s.airArrival=nil s.tankArrival=nil return s end
+    if not tier.air and not (s.air or s.tank or s.tank2) then s.airArrival=nil s.tankArrival=nil s.tank2Arrival=nil return s end
     s.units=s.units or {}
-    for _,kind in ipairs({"air","tank"}) do
+    for _,kind in ipairs({"air","tank","tank2"}) do
         local spec=tier[kind]
         local u=s[kind]
         if spec and not u and active then
@@ -404,7 +443,7 @@ function Force.step(p,t)
                 u.exit=nil
             elseif not u.exit then
                 u.exit=t
-                if kind=="tank" and u.sign then u.back=true u.sign=-u.sign end
+                if isTank(kind) and u.sign then u.back=true u.sign=-u.sign end
             end
         end
     end
@@ -460,13 +499,40 @@ function Force.equip(a,gun,store)
     local kit=Instance.new("Folder")
     if not require(store.Guns).dress(kit,handle,shelf,gun,{}) then kit:Destroy() return end
     local src=shelf:FindFirstChild("r68_vest")
-    if gun=="rifle" and src then
+    if a.vest and src then
         local v=mesh(src:FindFirstChild("Vest",true),src:FindFirstChild("REF",true))
         local body=a.m.UpperTorso
-        v.Anchored=false v.Massless=true v.CFrame=body.CFrame*C(0,-.17,0)
+        v.Color=rgb(math.floor(a.vest/65536)%256,math.floor(a.vest/256)%256,a.vest%256) v.Anchored=false v.Massless=true v.CFrame=body.CFrame*C(0,-.17,0)
         local weld=Instance.new("WeldConstraint",v) weld.Part0=body weld.Part1=v v.Parent=kit
     end
     kit.Name="Service" kit.Parent=a.m a.kit=kit
+end
+local function hx(n) return rgb(math.floor(n/65536)%256,math.floor(n/256)%256,n%256) end
+function Force.outfit(m,look) -- the same figure as a patrol officer, a man in a vest, SWAT or a soldier
+    local q=Force.looks[look] or Force.looks.police
+    local h=m:FindFirstChildOfClass("Humanoid") if h then h.MaxHealth=q.health h.Health=q.health end
+    m:SetAttribute("Look",look)
+    if not q.cloth then return q end
+    local cloth,legs=hx(q.cloth),hx(q.legs)
+    local b=m:FindFirstChildOfClass("BodyColors")
+    if b then b.TorsoColor3=cloth b.LeftArmColor3=cloth b.RightArmColor3=cloth b.LeftLegColor3=legs b.RightLegColor3=legs end
+    for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then
+        if p.Name:find("Leg") or p.Name:find("Foot") or p.Name=="LowerTorso" then p.Color=legs elseif p.Name:find("Arm") or p.Name=="UpperTorso" then p.Color=cloth elseif p.Name:find("Hand") then p.Color=rgb(28,29,32) end
+    end end
+    for _,p in ipairs(m:GetChildren()) do
+        if p.Name=="Cap" and q.helmet then local w=p:FindFirstChildOfClass("WeldConstraint") if w then w.Enabled=false end p.Size=V(1.46,.82,1.5) p.CFrame=m.Head.CFrame*C(0,.34,.02) p.Color=hx(q.helmet) p.Material=Enum.Material.SmoothPlastic
+            local s=p:FindFirstChildOfClass("SpecialMesh") or Instance.new("SpecialMesh") s.MeshType=Enum.MeshType.Sphere s.Scale=V(1.08,1.3,1.08) s.Parent=p if w then w.Enabled=true end
+        elseif p.Name=="Brim" and q.helmet then local w=p:FindFirstChildOfClass("WeldConstraint") if w then w.Enabled=false end p.Size=V(1.2,.3,.2) p.CFrame=m.Head.CFrame*C(0,.16,-.6) p.Color=rgb(24,30,34) p.Material=Enum.Material.Glass p.Reflectance=.25 if w then w.Enabled=true end
+        elseif (p.Name=="Cap" or p.Name=="Brim") then p.Color=hx(q.legs)
+        elseif p.Name=="Badge" and q.helmet then p.Transparency=1
+        elseif p.Name=="Tag" then local g=p:FindFirstChildOfClass("SurfaceGui") local t=g and g:FindFirstChildOfClass("TextLabel") if t then t.Text=q.tag end p.Color=legs end
+    end
+    if q.mask then
+        local p=Instance.new("Part") p.Name="Mask" p.Size=V(1.24,.52,1.24) p.Color=hx(q.mask) p.Material=Enum.Material.Fabric p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CFrame=m.Head.CFrame*C(0,-.34,0) p.Parent=m
+        local s=Instance.new("SpecialMesh") s.MeshType=Enum.MeshType.Head s.Scale=V(1.02,1,1.02) s.Parent=p
+        local w=Instance.new("WeldConstraint") w.Part0=m.Head w.Part1=p w.Parent=p
+    end
+    return q
 end
 function Force.gunner(src)
     if rs:FindFirstChild("R68Officer") then return end
@@ -479,14 +545,15 @@ local function sound(part,id,loop)
     s.Volume=loop and .47 or 1 s.Parent=part s:Play()
     return s
 end
-local function badge(p,face)
+local function badge(p,face,text)
     local g=Instance.new("SurfaceGui",p) g.Face=face g.MaxDistance=185
     local label=Instance.new("TextLabel",g)
     label.Size=UDim2.fromScale(.44,.22) label.Position=UDim2.fromScale(.28,.11)
-    label.Font=Enum.Font.GothamBlack label.TextScaled=true label.Text="ПОЛИЦИЯ"
-    label.TextColor3=rgb(255,255,255) label.BackgroundColor3=colors.Hull label.BorderSizePixel=0
+    label.Font=Enum.Font.GothamBlack label.TextScaled=true label.Text=text
+    label.TextColor3=rgb(226,226,204) label.BackgroundColor3=p.Color label.BorderSizePixel=0
 end
 local function visual(kind,parent)
+    if kind=="tank2" then kind="tank" end
     local shelf=rs:FindFirstChild("NYDAssets")
     local src=shelf and shelf:FindFirstChild("r68_"..kind)
     local ref=src and src:FindFirstChild("REF",true)
@@ -514,7 +581,7 @@ local function visual(kind,parent)
         local template=rs:FindFirstChild("R68Officer")
         if template then
             local m=template:Clone()
-            Force.equip({m=m},"rifle",rs.Apex)
+            Force.equip({m=m,vest=0x15171A},"rifle",rs.Apex)
             m.Sidearm.Transparency=1
             for _,p in ipairs(m:GetDescendants()) do
                 if p:IsA("BasePart") then p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true end
@@ -523,7 +590,8 @@ local function visual(kind,parent)
             m.Parent=u.model u.gunner=m
         end
     else
-        badge(u.Hull,Enum.NormalId.Right) badge(u.Hull,Enum.NormalId.Left)
+        for _,p in ipairs(u.parts) do if p.Name=="Hull" or p.Name=="Turret" then p.Color=rgb(76,83,56) elseif p.Name=="White" then p.Color=rgb(196,192,164) elseif p.Name=="Gun" or p.Name=="Sight" then p.Color=rgb(48,51,42) end end
+        badge(u.Hull,Enum.NormalId.Right,"АРМИЯ") badge(u.Hull,Enum.NormalId.Left,"АРМИЯ")
         -- Solid for people and bullets: three plain boxes inside the armour travel with it.
         for _,b in ipairs({{V(8.6,3.4,21.6),V(0,4.1,0)},{V(8.2,1.8,17.6),V(0,1.7,0)},{V(4.6,1.7,5.2),V(0,6.5,-2.6)}}) do
             local p=Instance.new("Part") p.Name="Armour" p.Size=b[1] p.Transparency=1 p.CastShadow=false p.Material=Enum.Material.Metal
@@ -550,8 +618,10 @@ end
 local function rotate(pivot,rotation) return C(pivot)*rotation*C(-pivot) end
 -- Participate in the same local obstacle list and impact solver as roadblocks.
 function Force.obstacle(street,things,D,v,foot)
-    local u=street.force and street.force.tank
-    if not u then return end
+    local f=street.force if not f then return end
+    for _,k in ipairs({"tank","tank2"}) do if f[k] then Force.obstacleOf(f[k],things,D,v,foot) end end
+end
+function Force.obstacleOf(u,things,D,v,foot)
     local pos=u.frame.Position
     local axis=u.frame.LookVector
     local box=u.box or {kind=0,mass=13800,extra=3,cool=0,wreck=true,velocity=0}
@@ -607,8 +677,9 @@ local function pose(u,dt,t)
 end
 function Force.client(G,street,chase,parent)
     local m={time=0}
-    local function cancel()
-        if m.warning then m.warning:Destroy() m.warning=nil end
+    m.warn={}
+    local function cancel(only)
+        for k,q in pairs(m.warn) do if not only or k==only then q:Destroy() m.warn[k]=nil end end
     end
     function m.event(op,data)
         if op=="move" then
@@ -619,21 +690,21 @@ function Force.client(G,street,chase,parent)
             if snap or not u.frame then u.frame=u.goal end
         elseif op=="drop" then
             if m[data] then m[data].model:Destroy() m[data]=nil end
-            if data=="tank" then cancel() end
+            if isTank(data) then cancel(data) end
         elseif op=="shot" then
             if street.windowShot then street.windowShot(table.unpack(data)) end
         elseif op=="blast" or op=="crash" then
             if op=="blast" then cancel() end
             if G.boom then G.boom.fire(data,14) end
         elseif op=="down" then
-            if data=="tank" then cancel() end
+            if isTank(data) then cancel(data) end
             local u=m[data]
             if u then u.down=true if G.boom then G.boom.burn(u.Hull,nil,17) end end
-        elseif op=="lock" then cancel() m.warning=ring(data,parent)
-        elseif op=="cancel" then cancel() end
+        elseif op=="lock" then cancel(data[2]) m.warn[data[2]]=ring(data[1],parent)
+        elseif op=="cancel" then cancel(data) end
     end
     function m.tick(dt,tx,tz,n)
-        if not m.air and not m.tank then return end
+        if not m.air and not m.tank and not m.tank2 then return end
         m.time+=dt
         local u=m.air
         if u then
@@ -644,6 +715,7 @@ function Force.client(G,street,chase,parent)
             end
         end
         if m.tank then pose(m.tank,dt,m.time) end
+        if m.tank2 then pose(m.tank2,dt,m.time) end
     end
     return m
 end

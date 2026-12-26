@@ -201,3 +201,8 @@ R66 RC2 — интеграция работы Dot. Салон, трафик, э�
 - [Helicopter](https://sketchfab.com/3d-models/91366449ce6842f784748a914e29d641) — irs1182. NOCTURNE.
 
 R72: модели вертолётов пересобраны из тех же источников, звуки винта и турбины синтезированы для игры.
+
+R73, по [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Изменены размер, цвета и деление на детали; надписи и знаки убраны.
+
+- [MD '84 Armored - Low poly model](https://sketchfab.com/3d-models/26e809cce40e4359a3199649f12ef295) — DanielZhabotinsky. Машина инкассаторов.
+- [Lenco Bearcat](https://sketchfab.com/3d-models/7bdbd0c9cdee45f7abbff2094d9049e6) — aeroux. Фургон SWAT.

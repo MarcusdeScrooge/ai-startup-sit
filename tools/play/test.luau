@@ -3234,9 +3234,9 @@ do
       local cf=m.tank.frame local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={m.tank.model}
       assert(solid==3 and open==0 and workspace:Raycast((cf*CFrame.new(30,4,0)).Position,cf.RightVector*-60,rp),"armoured car can be walked through") report("FORCE armour closed and solid") end
     report("FORCE visuals",#m.tank.parts,#m.air.parts,"gunner",m.air.gunner~=nil,"rotor",m.air.Rotor.Size,"gun",m.tank.Gun.Position-m.tank.Hull.Position)
-    m.event("lock",attrs.CarPos) local point=m.warning.Position
-    m.tick(.1,v.x+20,v.z,5) assert(point==m.warning.Position)
-    m.event("cancel")
+    m.event("lock",{attrs.CarPos,"tank"}) local point=m.warn.tank.Position
+    m.tick(.1,v.x+20,v.z,5) assert(point==m.warn.tank.Position)
+    m.event("lock",{attrs.CarPos,"tank2"}) m.event("cancel","tank2") assert(m.warn.tank and not m.warn.tank2,"one carrier cancels the other") m.event("cancel") assert(not m.warn.tank)
     for _,key in ipairs({"InApartment","InParking","InScene","InStore","Studio","ShopVisit","SearchFrom"}) do
       attrs[key]=1 assert(F.excluded(guest)) attrs[key]=nil
     end
@@ -3286,7 +3286,7 @@ do
     else report("FORCE no armoured car on this route") end
     guestTestOutbox[g2]=nil attrs.CarPos=save attrs.Wanted=0
     guestTestOutbox[guest]=nil
-    m.event("drop","tank") m.event("drop","air")
+    m.event("drop","tank") m.event("drop","tank2") m.event("drop","air")
     local shot,pics=shooter()
     -- ВЫЙТИ stays clear of the dial and of the button block on every screen
     local exit for _,b in ipairs(pg:GetDescendants()) do if b:IsA("TextButton") and b.Text:sub(1,10)=="ВЫЙТИ" then exit=b end end
@@ -3316,6 +3316,62 @@ do
     end
     _G.DUMP=table.concat(pics,"\n")
     report("FORCE PASS")
+  end)
+  guard("ladder",function() -- R73: what comes at every star, how the officers are dressed and armed, and that a standing police car is solid
+    local F=H.force local V=Vector3.new
+    local rs=game:GetService("ReplicatedStorage")
+    for _,n in ipairs({"r73_swat","r73_cash"}) do local a=rs.NYDAssets:FindFirstChild(n) assert(a and a:FindFirstChild("REF",true),n.." not loaded") end
+    -- weapons of the star
+    for n=1,5 do local t={} for i=1,6 do t[i]=tostring(F.pick(n,i)) end report("LADDER kit",n,table.concat(t," "),"cars",table.concat(F.tier(n).cars," ")) end
+    assert(F.pick(1,1)==nil and not F.mayFire(1,true,false,false,true,10,false,nil) and not F.mayFire(1,false,false,false,true,10,false,nil),"a one star cop shoots")
+    for i=1,6 do local a,b=F.pick(2,i),F.pick(5,i) assert(a=="shotgun" or a=="pistol") assert(b=="rifle") end
+    local sg=F.armed(2,"shotgun") assert(F.power(sg,10)>2.5 and F.power(sg,70)<.4 and not F.mayFire(2,true,false,false,true,70,false,"shotgun") and F.mayFire(2,true,false,false,true,40,false,"shotgun"))
+    -- one fire clock whatever they carry
+    local s,shots={},0 local r=Random.new(3) for k=0,1200 do for _,g in ipairs({"rifle","shotgun","pistol"}) do if F.round(s,F.armed(3,g),k/20,function() return r:NextNumber() end,g) then shots+=1 end end end
+    report("LADDER shots of a mixed squad in 60 s",shots) assert(shots>25 and shots<110)
+    -- clothes
+    local src=rs:FindFirstChild("R68Officer") assert(src,"no officer figure")
+    for _,look in ipairs({"police","armor","swat","army","guard"}) do
+      local m=src:Clone() m.Parent=workspace local q=F.outfit(m,look) local a={m=m,vest=q.vest} F.equip(a,"rifle",rs.Apex)
+      local vest=m:FindFirstChild("Vest",true) local tag=m:FindFirstChild("Tag") tag=tag and tag:FindFirstChildWhichIsA("TextLabel",true)
+      report("LADDER look",look,"health",m.Humanoid.Health,"vest",vest~=nil and tostring(vest.Color) or "none","text",tag and tag.Text,"mask",m:FindFirstChild("Mask")~=nil,"kit",a.kit~=nil,"cap",m:FindFirstChild("Cap") and tostring(m.Cap.Size))
+      assert(m.Humanoid.Health==q.health and (vest~=nil)==(q.vest~=nil) and a.kit) m:Destroy()
+    end
+    -- the cars
+    index=1 for i,m in ipairs(Motors) do if m.id=="kaban" then index=i end end spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+    for n=1,5 do
+      player:SetAttribute("Wanted",n) local seen,units,most={},{},0
+      for q=1,420 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/24,30)
+        local live=0 for _,k in ipairs(street.cops) do if not k.leave then live+=1 if not seen[k.unit] then seen[k.unit]=true
+          local box,size=k.model:GetBoundingBox() units[#units+1]=string.format("%s=%s %.1fx%.1fx%.1f lamps %d",k.unit,tostring(k.model:GetAttribute("Kit")),size.X,size.Y,size.Z,#k.lights) end end end most=math.max(most,live) end
+      report("LADDER cars",n,"most",most,table.concat(units," | "))
+      for _,u in ipairs(F.tier(n).cars) do assert(seen[u],"star "..n.." never sent "..u) end
+    end
+    player:SetAttribute("Wanted",0) chase.clear() report("LADDER PASS")
+  end)
+  guard("solid",function() -- R73: a standing police car (crew outside) and a wrecked one stop the suspect's car
+    index=1 for i,m in ipairs(Motors) do if m.id=="kaban" then index=i end end spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+    for _,unit in ipairs({"patrol","heavy","swat"}) do
+      local n=({patrol=3,heavy=3,swat=4})[unit] chase.clear() player:SetAttribute("Wanted",n) local k_
+      for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10) for _,k in ipairs(street.cops) do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
+      assert(k_,"no "..unit)
+      for _,sp in ipairs({22,60,110}) do for _,dead in ipairs({false,true}) do
+        flow.enabled=false
+        for _,k in ipairs(street.cops) do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
+        k_.out=1e9 k_.dead=dead or nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=dead and math.pi/2 or math.pi k_.v.speed=0
+        place({x=R.origin-640+13,y=0,z=1455,yaw=math.pi}) v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi for i=1,6 do v.damage[i]=0 end
+        local x0,z0=k_.v.x,k_.v.z local inside,through=0,false
+        for q=1,75 do v.yaw=v.yaw if q<30 and v.speed<sp and v.serial==0 then v.speed=sp end rt=1 frames(1,1/30,9e9)
+          local nx,nz,pen=D.meet(v,{x=k_.v.x,y=0,z=k_.v.z,yaw=k_.v.yaw,extra=k_.box.extra,half=k_.box.half}) inside=math.max(inside,nx and pen or 0)
+          local f=-(v.z-k_.v.z) if f<-9 and math.abs(v.x-k_.v.x)<3 then through=true end end
+        rt=0
+        report(string.format("SOLID %s %s at %d: car now %d km/h, police car moved %.1f, deepest overlap %.2f, health %s",unit,dead and "wreck" or "parked",sp,v.speed,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),inside,tostring(player:GetAttribute("CarHealth"))))
+        assert(not through,"drove through a police car") assert(inside<4.2,"sank into a police car")
+      end end
+      k_.dead=nil k_.out=nil flow.enabled=true
+    end
+    player:SetAttribute("Wanted",0) chase.clear()
+    report("SOLID PASS")
   end)
   guard("profile",function()
     if PART and PART.ab68 then R68_PAIR() end

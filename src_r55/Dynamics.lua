@@ -479,7 +479,7 @@ function D.meet(v,a,dx,dz)
     dx,dz=dx or 0,dz or 0
     if ox*ox+oz*oz>(HL+long+6+abs(dx)+abs(dz))^2 then return nil end
     local vs,vc,as,ac=sin(v.yaw),cos(v.yaw),sin(a.yaw),cos(a.yaw)
-    local wide=HW+((a.extra or 0)>0 and .5 or 0)
+    local wide=a.half or HW+((a.extra or 0)>0 and .5 or 0)
     local best,nx,nz,pen=-1e9,0,0,0
     local shallow,mx,mz
     local leave,apart=1e9,false

@@ -1305,6 +1305,46 @@ function G.wheelsOf(m,parts,calipers)
     end
     if #list>0 then rolling[m]={list=list,rad=math.max(parts[1].rad,.6),base=math.max(math.abs(rear-front),4),spin=0,steer=0} end
 end
+-- R73: the two trucks of one mesh per role (tools/trucks): the cash truck and the tactical truck of the police
+local TRUCK={
+    Paint={nil,Enum.Material.SmoothPlastic,0,.16},Bumper={0x1B1D21,Enum.Material.Metal,0,.06},Dark={0x121315,Enum.Material.SmoothPlastic,0,0},Gun={0x1A1C1F,Enum.Material.Metal,0,.04},
+    Glass={0x0E1620,Enum.Material.Glass,.2,.2},Chrome={0xB9BEC4,Enum.Material.Metal,0,.3},Lamp={0xF2F5FF,Enum.Material.SmoothPlastic,0,.1},Tail={0x8E1016,Enum.Material.SmoothPlastic,0,.1},
+    Blink={0xE8862A,Enum.Material.SmoothPlastic,0,.1},Tire={0x15171A,Enum.Material.SmoothPlastic,0,0},Rim={0x9AA0A6,Enum.Material.Metal,0,.14},
+}
+G.TRUCKS={cash={id="r73_cash",half=3.75,long=21.8,extra=5,seat=V(-1.75,5.1,-1.9),board={y=5.6,z=4.2,w=8.4,h=2.5}},swat={id="r73_swat",half=4.95,long=20,extra=4,seat=V(-1.9,5.2,-2.6),board={y=5.0,z=2.6,w=8.6,h=2.6}}}
+function G.truck(kind,paint,lines) -- lines: what is written on the sides
+    local T=G.TRUCKS[kind]
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+    local src=shelf and shelf:FindFirstChild(T.id)
+    local ref=src and src:FindFirstChild("REF",true)
+    if not ref then return nil end
+    local k=.2/ref.Size.Y
+    local m=G.root(nil,"Traffic") m:SetAttribute("Kit",T.id)
+    local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
+    local made={}
+    for _,o in ipairs(src:GetDescendants()) do if o:IsA("MeshPart") and o~=ref then
+        local role,corner=string.match(o.Name,"^(%a+)_?(%u*)$") local q=TRUCK[role] or TRUCK.Dark
+        local p=o:Clone() p.Anchored=true p.CanTouch=false p.CanCollide=role=="Paint" p.CanQuery=true p.DoubleSided=true p.Size=o.Size*k
+        p.Color=q[1] and G.color(q[1]) or G.color(paint) p.Material=q[2] p.Transparency=q[3] p.Reflectance=q[4] p.CastShadow=role=="Paint" or role=="Tire"
+        if role=="Paint" and G.carVariants then p.MaterialVariant="NYDCarPaint" elseif role=="Tire" and G.carVariants then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDRubber" end
+        if role=="Glass" then p:SetAttribute("Glass",true) elseif role=="Lamp" then p:SetAttribute("Lamp","L") elseif role=="Tail" then p:SetAttribute("Lamp","R") end
+        local cf=CFrame.new((o.Position-ref.Position)*k)*o.CFrame.Rotation
+        p.CFrame=origin*cf p.Parent=m
+        if corner and corner~="" then made[#made+1]={part=p,cf=cf,size=p.Size,corner=corner} end
+    end end
+    G.wheelsOf(m,made)
+    if lines then for _,s in ipairs({-1,1}) do
+        local b=T.board
+        local p=Instance.new("Part") p.Name="Board" p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Transparency=1 p.Size=V(b.w,b.h,.05)
+        p.CFrame=origin*CFrame.new(s*(T.half+.06),b.y,b.z)*CFrame.Angles(0,s*math.pi/2,0) p.Parent=m
+        local g=Instance.new("SurfaceGui") g.Face=Enum.NormalId.Back g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=44 g.LightInfluence=1 g.MaxDistance=260 g.Parent=p
+        for i,l in ipairs(lines) do
+            local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromScale(0,l.y) t.Size=UDim2.fromScale(1,l.h) t.Text=l.text t.TextScaled=true t.Font=l.font or Enum.Font.GothamBlack t.TextColor3=l.color or Color3.new(1,1,1) t.Parent=g
+        end
+    end end
+    m:SetAttribute("NYDDriverDims",V(T.half*2,8.6,T.long)) m:SetAttribute("NYDDriverWheel",T.seat) m:SetAttribute("NYDDriverRadius",.72) m:SetAttribute("NYDDriverSeatZ",T.seat.Z+1.7) m:SetAttribute("NYDDriverWheelMeasured",false)
+    return m
+end
 -- a spare street car waits far under the city instead of leaving the world: bringing a whole model back in costs a phone a frame
 local DEEP=CFrame.new(0,-380,0)
 function G.shelve(m,parent)

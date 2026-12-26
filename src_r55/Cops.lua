@@ -94,11 +94,11 @@ local function officer(players)
     local h=m.Humanoid h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
     h.WalkSpeed=10 h.BreakJointsOnDeath=false
     m.PrimaryPart=m.HumanoidRootPart
-    mount(m,m.Head,C(0,.54,0),V(1.31,.37,1.24),navy)
-    mount(m,m.Head,C(0,.4,-.64),V(1.24,.08,.56),dark)
-    mount(m,m.UpperTorso,C(.46,.22,-.54),V(.23,.29,.085),Color3.fromRGB(248,191,73))
-    mount(m,m.LowerTorso,C(),V(2.14,.28,1.13),dark)
-    local tag=mount(m,m.UpperTorso,C(0,.19,.53),V(1.64,.53,.08),dark)
+    mount(m,m.Head,C(0,.54,0),V(1.31,.37,1.24),navy).Name="Cap"
+    mount(m,m.Head,C(0,.4,-.64),V(1.24,.08,.56),dark).Name="Brim"
+    mount(m,m.UpperTorso,C(.46,.22,-.54),V(.23,.29,.085),Color3.fromRGB(248,191,73)).Name="Badge"
+    mount(m,m.LowerTorso,C(),V(2.14,.28,1.13),dark).Name="Belt"
+    local tag=mount(m,m.UpperTorso,C(0,.19,.53),V(1.64,.53,.08),dark) tag.Name="Tag"
     local gui=Instance.new("SurfaceGui",tag) gui.Face=Enum.NormalId.Back gui.MaxDistance=85
     local label=Instance.new("TextLabel",gui)
     label.Text="ПОЛИЦИЯ" label.TextScaled=true label.Font=Enum.Font.GothamBold
@@ -169,10 +169,11 @@ function Cops.start(store)
     local function deploy(p,s,at,t,slot)
         local m=prototype:Clone()
         m:SetAttribute("Target",p.UserId)
+        local look=Force.outfit(m,Force.tier(p:GetAttribute("Wanted") or 0).look) -- R73: a patrol officer, a vest, SWAT or the army
         m:PivotTo(C(at)) m.Parent=group
         local h,r=m.Humanoid,m.PrimaryPart
         r:SetNetworkOwner(nil)
-        local a={m=m,h=h,r=r,out=t,fire=t+1.2+math.random(),repath=0,slot=slot,arm=m:FindFirstChild("RightShoulder",true)}
+        local a={m=m,h=h,r=r,vest=look.vest,out=t,fire=t+1.2+math.random(),repath=0,slot=slot,arm=m:FindFirstChild("RightShoulder",true)}
         if a.arm and not a.arm:IsA("Motor6D") then a.arm=nil end   -- newer rigs: no writable shoulder joint
         if a.arm then a.rest=a.arm.C0 end
         local last=h.Health
@@ -272,7 +273,7 @@ function Cops.start(store)
         beam.Anchored=true beam.Material=Enum.Material.Neon
         debris:AddItem(beam,.085)
         local s=Instance.new("Sound",a.r)
-        s.SoundId=a.weapon=="rifle" and "rbxassetid://9113180776" or "rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
+        s.SoundId=a.weapon=="rifle" and "rbxassetid://9113180776" or a.weapon=="shotgun" and "rbxassetid://115097223835358" or "rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
         s:Play() debris:AddItem(s,4)
     end
     local function flank(a,target,t,s,filter)
@@ -345,7 +346,7 @@ function Cops.start(store)
         else s.quiet=s.still and t-s.still>.6 and s.still or nil end
         local calm=hands and s.quiet~=nil and t-s.quiet>.5
         local tier=Force.tier(stars)
-        local shoot=tier.gun and not (foot and hands and tier.gun=="pistol")
+        local shoot=tier.gun and not (foot and hands and tier.mercy)
         -- he drives off: back into the patrol car, which joins the chase again
         local gone=not foot and (s.pace or 0)>22
         local saw=false
@@ -372,7 +373,7 @@ function Cops.start(store)
             local homeRange=a.home and (target-a.home.Position).Magnitude or 0
             local receding=homeRange>(a.homeRange or homeRange)+.6
             a.homeRange=homeRange
-            if gone and a.home and receding and homeRange>(tier.gun=="rifle" and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist<62)) then a.leaving=nil end
+            if gone and a.home and receding and homeRange>(stars>=3 and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist<62)) then a.leaving=nil end
             if a.leaving then
                 -- run to the door; whoever has reached it (or is out of time) gets in
                 a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+2 if a.face then a.face.Enabled=false end
@@ -385,7 +386,8 @@ function Cops.start(store)
                 continue
             end
             local armed=tier.gun~=nil
-            Force.equip(a,tier.gun,store)
+            a.gun=armed and Force.pick(stars,a.slot) or nil
+            Force.equip(a,a.gun,store)
             local hurt=a.h.Health<55
             local flinch=t<(a.flinch or 0)
             a.h.WalkSpeed=flinch and 3 or (dist>28 and 16 or 10)*(hurt and (.58+.15*math.sin(9*t)) or 1)
@@ -425,7 +427,7 @@ function Cops.start(store)
                     a.dodge=t+.38
                 end
             end
-            local canFire=Cops.mayFire(stars,foot,hands,calm,visible,dist,flinch or t<(a.dodge or 0) or (not foot and (not s.park or stale)))
+            local canFire=Cops.mayFire(stars,foot,hands,calm,visible,dist,flinch or t<(a.dodge or 0) or (not foot and (not s.park or stale)),a.gun)
             local firing=canFire and t>=(a.reload or 0) and not (a.corner and t<(a.hide or 0))
             -- Stop walking for the aimed part of the burst. Face the actual
             -- suspect, not the next path waypoint. Release rotation on pursuit.
@@ -465,7 +467,7 @@ function Cops.start(store)
                     aim=s.park.CFrame*Cops.vehicleAim(a,s.park.CFrame:PointToObjectSpace(muzzle),t)
                 end
                 local chance=Cops.accuracy(dist,pace,not foot,stars,t-(a.aimStart or t),
-                    (foot and p:GetAttribute("Crouch")==true) or (not foot and hurt))
+                    (foot and p:GetAttribute("Crouch")==true) or (not foot and hurt),a.gun)
                 local accurate=math.random()<chance
                 if accurate then
                     local scale=.07+.002*dist
@@ -487,14 +489,15 @@ function Cops.start(store)
                 end
                 shot(a,muzzle,result and result.Position or aim)
                 a.rounds=(a.rounds or 0)+1
-                if a.rounds>=10 then a.rounds=0 a.reload=t+2.55 a.fire=a.reload a.burst=0 end
+                if a.rounds>=(a.gun=="shotgun" and 6 or a.gun=="rifle" and 24 or 12) then a.rounds=0 a.reload=t+2.55 a.fire=a.reload a.burst=0 end
+                local arm=Force.armed(stars,a.gun) local power=Force.power(arm,dist)
                 if accurate and hit then
                     if foot and hit:IsDescendantOf(char) then
-                        R.damagePlayer(p,human,tier.body,muzzle)
+                        R.damagePlayer(p,human,arm.body*power,muzzle)
                     elseif not foot and hit==s.park then
                         local q=s.park.CFrame:PointToObjectSpace(result.Position)
                         q=V(q.X/3.75,q.Y/2.3,q.Z/8)
-                        local health=Force.hit(p,q,s.park.CFrame:VectorToObjectSpace(direction.Unit),tier.damage)
+                        local health=Force.hit(p,q,s.park.CFrame:VectorToObjectSpace(direction.Unit),arm.damage*power)
                         if health==0 then cleanup(p) pcall(wanted.Invoke,wanted,"bust",p,"wasted") return end
                     end
                 end

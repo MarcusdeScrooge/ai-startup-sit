@@ -431,17 +431,17 @@ function Chase.new(c)
     local function spawnCop(unit)
         local at=spawnSpot()
         if not at then return false end
-        local heavy=unit=="heavy"
+        local heavy=unit=="heavy" or unit=="swat" or unit=="army"
         local cop
         for i,p in ipairs(pool) do if (p.unit or "patrol")==unit then cop=table.remove(pool,i) break end end
         if not cop then cop=c.make(unit) if not cop then return false end end
         cop.unit=unit cop.heavy=heavy cop.retire=nil cop.check=nil
         cop.v=D.start(at) cop.v.y=R.viaduct(at.x) cop.v.speed=65
-        cop.spec=heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
+        cop.spec=unit=="swat" and c.swatSpec or heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
         cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
         cop.box=cop.box or {cool=0,extra=0}
-        cop.box.mass=heavy and 2500 or 1750
+        cop.box.mass=unit=="swat" and 6200 or heavy and 2600 or 1750 cop.box.extra=unit=="swat" and 2.3 or 0 cop.box.half=unit=="swat" and 4.3 or nil cop.slide=nil cop.pushed=nil
         if c.show then c.show(cop) end
         cops[#cops+1]=cop
         M.stats.spawned=(M.stats.spawned or 0)+1
@@ -808,8 +808,15 @@ function Chase.new(c)
         if ox*ox+oz*oz<26^2 then
             local b=cop.box b.x,b.y,b.z,b.yaw,b.velocity=cv.x,cv.y,cv.z,cv.yaw,cv.speed
             local closing=sqrt((sin(cv.travel)*cv.speed-sin(v.travel)*v.speed)^2+(cos(cv.travel)*cv.speed-cos(v.travel)*v.speed)^2)
-            if v.cool<=0 and closing>19 and not Force.tier(street.stars).soft then
-                if D.contact(v,b,0,0) then
+            local truck=(b.mass or 0)>4000 -- six tons do not give way to a car, not even at walking pace
+            if (truck or v.cool<=0 and closing>19) and not Force.tier(street.stars).soft then
+                local struck=D.contact(v,b,0,0)
+                if truck and not struck then
+                    local o=b.out b.out=nil
+                    if o then D.setVelocity(cv,o.vx,o.vz) cv.twist=clamp(o.w,-1.2,1.2) end
+                    return
+                end
+                if struck then
                     local u,w=sin(cv.yaw),cos(cv.yaw)
                     D.impact(cv,max(8,closing*.7),clamp((ox*w+oz*u)/4,-1,1),clamp((ox*u-oz*w)/8,-1,1),"car")
                     local o=b.out b.out=nil
@@ -832,6 +839,38 @@ function Chase.new(c)
         end
     end
 
+    -- R73: a police car whose crew is outside, or a wrecked one, was never asked for a collision: one drove straight through it.
+    -- It is a heavy body that stands there: it stops the suspect, and a strong blow pushes it a little way.
+    local function standing(k,v,foot,dt)
+        local cv=k.v
+        local f=k.slide
+        if f then
+            cv.x+=f.vx*dt cv.z+=f.vz*dt cv.yaw+=f.w*dt
+            local sp=sqrt(f.vx^2+f.vz^2) local q=max(0,sp-58*dt)/max(sp,.01)
+            f.vx*=q f.vz*=q f.w*=max(0,1-3.4*dt)
+            if sp<1.2 then k.slide=nil end
+        end
+        if foot or abs(v.y-cv.y)>6 then return end
+        local ox,oz=v.x-cv.x,v.z-cv.z
+        if ox*ox+oz*oz>28^2 then return end
+        local b=k.box b.x,b.y,b.z,b.yaw,b.velocity,b.free=cv.x,cv.y,cv.z,cv.yaw,0,k.slide
+        local px,pz,ps=v.x,v.z,v.speed
+        if D.contact(v,b,0,0) then M.stats.hits=(M.stats.hits or 0)+1 end
+        local o=b.out b.out=nil b.free=nil
+        if not o and (px~=v.x or pz~=v.z) then
+            -- leaning on it at walking pace: it can be pushed aside slowly, a truck cannot
+            local pace=b.mass>4000 and 0 or b.mass>2000 and 4.5 or 7
+            local mx,mz=px-v.x,pz-v.z local far=sqrt(mx*mx+mz*mz)
+            if pace>0 and far<.6 and (k.pushed or 0)<22 then -- not for ever: behind it there may be a house
+                k.pushed=(k.pushed or 0)+far
+                cv.x+=mx cv.z+=mz v.x,v.z=px,pz v.speed=clamp(ps,-pace,pace)
+            end
+        elseif o then
+            local heavy_=1750/(k.box.mass or 1750)
+            k.slide={vx=clamp(o.vx,-60,60)*.62*min(1,heavy_+.25),vz=clamp(o.vz,-60,60)*.62*min(1,heavy_+.25),w=clamp(o.w,-1.6,1.6)}
+            cv.x+=o.x cv.z+=o.z
+        end
+    end
     -- ---------- sight and memory ----------
     -- A parked car among parked cars, another car or another colour than the one they are after: they have to come close.
     function M.range(v,foot)
@@ -1082,6 +1121,7 @@ function Chase.new(c)
         Force.obstacle(street,things,D,v,foot)
         if M.block then for _,b in ipairs(M.block.cars) do b.kind=0 b.wreck=true things[#things+1]=b end end
         for i,k in ipairs(cops) do
+            if k.dead or k.out then standing(k,v,foot,dt) end
             if k.dead then continue end
             local cv=k.v
             local d=sqrt((tx-cv.x)^2+(tz-cv.z)^2)
@@ -1136,6 +1176,26 @@ function Chase.client(c)
     local function make(kind)
         local model3=G.trafficModel3
         local heavy=kind=="heavy"
+        local army=kind=="army"
+        if kind=="swat" then
+            local m=G.truck and G.truck("swat",0x1C2127,{{text="S.W.A.T.",y=0,h=.66},{text="ОТРЯД ОСОБОГО НАЗНАЧЕНИЯ",y=.7,h=.24,font=Enum.Font.GothamBold,color=Color3.fromRGB(206,214,222)}})
+            if m then
+                local lights={}
+                for i=1,4 do
+                    local col=i<=2 and Color3.fromRGB(255,36,36) or Color3.fromRGB(40,90,255)
+                    local p=part(m,V(1.2,.42,.7),m:GetPivot()*C((i-2.5)*1.35,10.05,-3.7),col,Enum.Material.Neon,{Name="Lens"..i})
+                    local l=Instance.new("PointLight") l.Color=col l.Range=26 l.Brightness=0 l.Parent=p
+                    lights[i]={part=p,light=l,red=i<=2}
+                end
+                part(m,V(5.6,.2,1),m:GetPivot()*C(0,9.8,-3.7),Color3.fromRGB(18,18,20),Enum.Material.Metal)
+                m.Name="PoliceCar" return {model=m,lights=lights,serial=0}
+            end
+            heavy=true -- the truck has not arrived yet: a big car instead
+        end
+        if army and model3 then
+            local m=model3("gclass_t3",0x4B5238)
+            if m then for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") and p.Name:match("^S?Q?O?[A-Z]*C%d") then p.Color=Color3.fromRGB(52,56,42) p.Reflectance=.02 end end m.Name="PoliceCar" return {model=m,lights={},serial=0} end
+        end
         local m=heavy and model3 and model3("gclass_t3",0x15181F)
             or kind=="fast" and model3 and model3("police_t3",0x182941)
             or model3 and (model3("police97_t3",0xFFFFFF) or model3("police_t3",0x0F1113))
@@ -1195,6 +1255,7 @@ function Chase.client(c)
     M=Chase.new({R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
         spec=setmetatable({top=300,accel=50,grip=1.08},{__index=c.Motors[3]}),
         fastSpec=setmetatable({top=314,accel=64,grip=1.15},{__index=c.Motors[3]}),
+        swatSpec=setmetatable({top=262,accel=44,grip=1.02},{__index=c.Motors[5]}),
         heavySpec=setmetatable({top=292,accel=56,grip=1.04},{__index=c.Motors[5]}),
         sight=function(k) return street.visibleFrom(V(k.v.x,k.v.y+3.7,k.v.z),k.model) end,
         view=function() local f=workspace.CurrentCamera.CFrame return f.Position,f.LookVector end,
@@ -1242,7 +1303,7 @@ function Chase.client(c)
                 local v=k.v
                 lamps(k,(k.dead or k.leave) and -1 or phase)
                 if k.siren then
-                    local loud=(k.leave or k.quiet or k.out) and 0 or .9
+                    local loud=(k.leave or k.quiet or k.out or k.unit=="army") and 0 or .9
                     if k.siren.Volume~=loud then k.siren.Volume=loud end
                 end
                 if v.serial~=k.serial then
