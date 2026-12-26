@@ -1162,5 +1162,17 @@
   "models/r68_vest.glb": {
     "assetId": "140471389148059",
     "type": "Model"
+  },
+  "audio/r69_gate.wav": {
+    "assetId": "125726191955006",
+    "type": "Audio"
+  },
+  "audio/r69_jetwash.wav": {
+    "assetId": "98052388345900",
+    "type": "Audio"
+  },
+  "models/r69_jet.glb": {
+    "assetId": "136758512464517",
+    "type": "Model"
   }
 }
