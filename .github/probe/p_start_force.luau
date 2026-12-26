@@ -4444,8 +4444,10 @@ assert(u.dead)
 m.event("down",u.kind)
 end
 assert(F.crew(guest)and not F.crew(guest))
-attrs.Wanted=0 F.step(guest,t0+67)
-assert(#st.units==0)
+attrs.Wanted=0
+task.wait(.1)F.view(guest,(attrs.CarPos-st.tank.pos).Unit) 
+F.step(guest,t0+67)
+assert(#st.units==0,"wreck left behind")
 local sky=V(R.origin,2000,1600)
 F.view(guest,V(0,0,-1))task.wait(.1)F.view(guest,V(0,0,-1))
 local ahead,behind={kind="tank",pos=sky+V(0,0,-250)},{kind="tank",pos=sky+V(0,0,250)}
