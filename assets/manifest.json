@@ -79,6 +79,14 @@
     "assetId": "98052388345900",
     "type": "Audio"
   },
+  "audio/r72_heli_beat.wav": {
+    "assetId": "139082207160935",
+    "type": "Audio"
+  },
+  "audio/r72_heli_turbine.wav": {
+    "assetId": "73189333161462",
+    "type": "Audio"
+  },
   "audio/street_bank.wav": {
     "assetId": "126947639420129",
     "type": "Audio"
@@ -1037,6 +1045,18 @@
   },
   "models/r71_mid.glb": {
     "assetId": "71963288709144",
+    "type": "Model"
+  },
+  "models/r72_big.glb": {
+    "assetId": "132748759853928",
+    "type": "Model"
+  },
+  "models/r72_light.glb": {
+    "assetId": "97247192153531",
+    "type": "Model"
+  },
+  "models/r72_mid.glb": {
+    "assetId": "102796490621446",
     "type": "Model"
   },
   "models/rosso_v3.glb": {
