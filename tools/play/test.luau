@@ -2929,17 +2929,64 @@ do
         m.event("down",u.kind)
     end
     assert(F.crew(guest) and not F.crew(guest))
-    attrs.Wanted=0 F.step(guest,t0+67)
-    assert(#st.units==0)
+    attrs.Wanted=0
+    task.wait(.1) F.view(guest,(attrs.CarPos-st.tank.pos).Unit) -- he looks away from the wreck
+    F.step(guest,t0+67)
+    assert(#st.units==0,"wreck left behind")
+    -- R68 review: what leaves must not vanish in front of the player, the helicopter climbs, the armoured car backs away
+    local sky=V(R.origin,2000,1600)
+    F.view(guest,V(0,0,-1)) task.wait(.1) F.view(guest,V(0,0,-1))
+    local ahead,behind={kind="tank",pos=sky+V(0,0,-250)},{kind="tank",pos=sky+V(0,0,250)}
+    local state={view=V(0,0,-1)}
+    assert(not F.mayLeave(guest,state,ahead,40,sky,0,3,120),"vanished in view")
+    assert(F.mayLeave(guest,state,behind,40,sky,0,3,120) and F.mayLeave(guest,state,ahead,121,sky,0,3,120))
+    assert(not F.mayLeave(guest,state,behind,2,sky,0,3,120))
+    local g2={Character=player.Character,GetAttribute=guest.GetAttribute,SetAttribute=guest.SetAttribute}
+    guestTestOutbox[g2]={}
+    attrs.Wanted=5
+    local clockAt,base=t0+400,save
+    local prev,worstUp,worstFlat,worstMs,sum=nil,0,0,0,0
+    for i=0,900 do
+        local t=clockAt+i/10
+        attrs.CarPos=base+V(math.sin(i*.004)*900,0,math.cos(i*.004)*900-900) attrs.PatrolSample=t attrs.CarHealth=100
+        local c0=os.clock() local s2=F.step(g2,t) local ms=(os.clock()-c0)*1000 sum+=ms worstMs=math.max(worstMs,ms)
+        local a=s2 and s2.air
+        if a and a.pos then
+            if prev then worstUp=math.max(worstUp,a.pos.Y-prev.Y) worstFlat=math.max(worstFlat,V(a.pos.X-prev.X,0,a.pos.Z-prev.Z).Magnitude) end
+            prev=a.pos
+        end
+        if i%200==0 then task.wait() end
+    end
+    report("FORCE helicopter: most climb per 0.1 s",string.format("%.1f",worstUp),"flat",string.format("%.1f",worstFlat),"server step ms avg",string.format("%.2f worst %.1f",sum/901,worstMs))
+    assert(prev and worstUp<=9.6 and worstFlat<=16.6,"helicopter jumps")
+    local s2=F.step(g2,clockAt+90.1)
+    if s2.tank and s2.tank.pos then
+        local ax=s2.tank.axis
+        attrs.Wanted=3 F.step(g2,clockAt+90.2) F.step(g2,clockAt+90.3)
+        if s2.tank then assert(ax:Dot(s2.tank.axis)>.9,"turned on the spot") report("FORCE armoured car backs away") else report("FORCE armoured car left unseen") end
+    else report("FORCE no armoured car on this route") end
+    guestTestOutbox[g2]=nil attrs.CarPos=save attrs.Wanted=0
     guestTestOutbox[guest]=nil
     m.event("drop","tank") m.event("drop","air")
     local shot,pics=shooter()
-    for _,size in ipairs({Vector2.new(844,390),Vector2.new(1180,820)}) do
-      VIEW=size frames(6)
+    -- ВЫЙТИ stays clear of the dial and of the button block on every screen
+    local exit for _,b in ipairs(pg:GetDescendants()) do if b:IsA("TextButton") and b.Text:sub(1,10)=="ВЫЙТИ" then exit=b end end
+    assert(exit,"no exit button")
+    for _,q in ipairs({{844,390},{667,375},{568,320},{932,430},{1180,820},{1024,768},{390,844}}) do
+      VIEW=Vector2.new(q[1],q[2]) v.speed=0 frames(6)
+      local f,inset=ui.scale,58 pcall(function() local y=game:GetService("GuiService"):GetGuiInset().Y if type(y)=="number" then inset=y end end)
+      local x1=q[1]+exit.Position.X.Offset local x0=x1-exit.Size.X.Offset local y0=exit.Position.Y.Offset+inset local y1=y0+exit.Size.Y.Offset
+      local dx,dy=(ui.width-243)*f,(ui.height-451)*f
+      local clash=x1>dx and x0<dx+206*f and y1>dy and y0<dy+206*f
+      report("FORCE exit",q[1],q[2],"button",math.floor(x0),math.floor(y0),math.floor(x1),math.floor(y1),"dial",math.floor(dx),math.floor(dy),clash and "OVERLAP" or "clear")
+      assert(not clash and y1-y0>=29,"exit button")
+    end
+    for _,size in ipairs({Vector2.new(844,390),Vector2.new(568,320),Vector2.new(1180,820)}) do
+      VIEW=size v.speed=0 frames(6)
       for n=1,5 do
         ui:message(F.tier(n).hint,3,now)
         assert(ui.toastUntil==now+3)
-        if n==2 or n==5 then shot((size.X==844 and "phone" or "land").."_r68_"..n) end
+        if n==2 or n==5 then shot((size.X==844 and "phone" or size.X==568 and "small" or "land").."_r68_"..n) end
       end
       for _,label in ipairs(ui.gui:GetDescendants()) do
         if label:IsA("TextLabel") and label.Text==F.tier(5).hint then

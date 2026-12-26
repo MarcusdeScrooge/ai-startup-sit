@@ -234,6 +234,13 @@ local function hidden(p,s,at,pos)
     local d=pos-at
     return d.Magnitude>65 and (s.view and s.view:Dot(d.Unit)<.22 or not clear(p,at+V(0,6,0),pos+V(0,7,0)))
 end
+-- Special units and wrecks leave the map only where the player cannot see it. The last limit is for a player who never looks away.
+local function mayLeave(p,s,u,t,at,since,after,last)
+    local e=t-since
+    if e<after then return false end
+    return not u.pos or e>last or Force.excluded(p) or hidden(p,s,at,u.pos) or (u.pos-at).Magnitude>(u.kind=="air" and 1400 or 750)
+end
+Force.mayLeave=mayLeave
 local function roadEntry(p,s,u,at)
     local net=Force.net
     local e,x,dx,dz=net.locate(at.X,at.Z)
@@ -246,7 +253,7 @@ local function roadEntry(p,s,u,at)
             local point,axis=road(net,e.road,along)
             if hidden(p,s,at,point) then
                 u.road=e.road u.x=along u.sign=-sign u.pos=point u.axis=-axis*sign
-                u.stop=distance-115 u.snap=true
+                u.stop=distance-115 u.snap=true u.back=nil
                 return true
             end
         end
@@ -264,7 +271,7 @@ local function roadEntry(p,s,u,at)
                 local point,axis=road(net,r,start+dist*side)
                 if hidden(p,s,at,point) then
                     u.road=r u.x=start+dist*side u.sign=-side u.pos=point u.axis=-axis*side
-                    u.stop=dist u.snap=true
+                    u.stop=dist u.snap=true u.back=nil
                     return true
                 end
             end
@@ -285,7 +292,7 @@ local function moveTank(p,s,u,t,dt,at,h,active)
         if u.road.closed or nextX>=0 and nextX<=u.road.len then
             u.x=nextX u.stop-=step
             local point,axis=road(Force.net,u.road,u.x)
-            u.pos=point u.axis=axis*u.sign
+            u.pos=point u.axis=axis*u.sign*(u.back and -1 or 1)
         else u.stop=0 end
     end
     local muzzle=u.pos+V(0,6.6,0)
@@ -318,7 +325,9 @@ local function moveAir(p,s,u,t,dt,at,h,active)
     end
     if u.exit then goal=u.pos+u.axis*300 end
     local flat=V(goal.X-u.pos.X,0,goal.Z-u.pos.Z)
-    local nextPos=u.pos+flat*math.min(1,dt*165/math.max(.1,flat.Magnitude))
+    -- below the roofs ahead it slows down and climbs first
+    local pace=165*math.clamp(1-((u.roof or 0)-u.pos.Y)/130,.12,1)
+    local nextPos=u.pos+flat*math.min(1,dt*pace/math.max(.1,flat.Magnitude))
     if t>=(u.roofAt or 0) then
         -- One broad phase, only for the helicopter. Margin covers travel until next scan.
         u.roofAt=t+.4 u.roof=at.Y+109
@@ -328,7 +337,7 @@ local function moveAir(p,s,u,t,dt,at,h,active)
             end
         end
     end
-    u.pos=V(nextPos.X,math.max(u.roof,u.pos.Y-dt*58),nextPos.Z)
+    u.pos=V(nextPos.X,u.snap and u.roof or math.clamp(u.roof,u.pos.Y-dt*58,u.pos.Y+dt*95),nextPos.Z)
     if not u.exit then
         local d=at-u.pos
         u.axis=V(d.X,0,d.Z).Magnitude>1 and V(d.Z,0,-d.X).Unit or V(0,0,-1)
@@ -345,9 +354,9 @@ local function unitStep(p,s,u,t,dt,at,h,active)
             local hit=workspace:Raycast(u.pos,fall)
             u.pos+=fall
             if hit or u.pos.Y<0 or t-u.dead>8 then tell(p,"crash",hit and hit.Position or u.pos) return false end
-        elseif t-u.dead>18 then return false end
+        elseif mayLeave(p,s,u,t,at,u.dead,18,240) then return false end
     else
-        if u.exit and (not u.pos or t-u.exit>35 or t-u.exit>3 and hidden(p,s,at,u.pos)) then return false end
+        if u.exit and (not u.pos or mayLeave(p,s,u,t,at,u.exit,3,120)) then return false end
         if u.kind=="tank" then moveTank(p,s,u,t,dt,at,h,active)
         else moveAir(p,s,u,t,dt,at,h,active) end
     end
@@ -390,10 +399,12 @@ function Force.step(p,t)
             end
         elseif not spec then s[kind.."Arrival"]=nil end
         if u and not u.dead then
-            if spec then u.exit=nil
+            if spec then
+                if u.back then u.back=nil u.sign=-u.sign end
+                u.exit=nil
             elseif not u.exit then
                 u.exit=t
-                if kind=="tank" and u.sign then u.sign=-u.sign end
+                if kind=="tank" and u.sign then u.back=true u.sign=-u.sign end
             end
         end
     end

@@ -888,7 +888,7 @@ function Chase.new(c)
                 if not b.depart and c.spikes then c.spikes(nil) end
                 b.depart=b.depart or now
                 b.done=true
-                if not inView(b.x,b.z,700) or now-b.depart>=37 then M.unblock() blockAt=now+24 end
+                if not inView(b.x,b.z,700) or now-b.depart>=120 then M.unblock() blockAt=now+24 end
                 return
             end
             local dx,dz=v.x-b.x,v.z-b.z

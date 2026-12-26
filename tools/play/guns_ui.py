@@ -8,7 +8,7 @@ for l in open(HERE+'/raw.txt',encoding='utf-8'):
     if 'LOG GUI|' in l:
         _,pic,gui,js=l.split('LOG GUI|',1)[0:1]+l.split('LOG GUI|',1)[1].rstrip('\n').split('|',2)
         D.setdefault(pic,collections.OrderedDict()).setdefault(gui,[]).append(js)
-VW={'land':(1180,820),'phone':(844,390),'port':(390,844),'pc':(1280,720)}
+VW={'small':(568,320),'land':(1180,820),'phone':(844,390),'port':(390,844),'pc':(1280,720)}
 F={}
 def font(sz):
     sz=max(5,int(round(sz)))

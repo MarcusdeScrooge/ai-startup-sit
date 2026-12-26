@@ -352,6 +352,7 @@ function UI.create(G,player,input,R,palette,action)
         hint.Visible=not touch and not vert
         left.Position=U(33,H-155)
         pedals.Position=U(W-302,H-254)
+        if self.onLayout then self.onLayout() end
     end
     function ui:cameraAvailable()
         return gui.Enabled and hud.Visible and not garage.Visible and not overlay.Visible and not creditPanel

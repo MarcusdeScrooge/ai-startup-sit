@@ -1210,10 +1210,20 @@ function G.placeExit()
     if ui.hopOn and not vert then -- R58: right of the button of the suspension, in the same row
         exitButton.Size=UDim2.fromOffset(math.floor(math.min(150,124*f)),math.floor(math.max(30,39*f))) y+=2*f
     end
+    -- R68: low screens leave no room between the buttons and the speedometer: a lower button, and beside the dial if that is not enough
+    local right=22*f
+    if not on and not vert and input.TouchEnabled then
+        local room=vp.Y-451*f-(y+inset)-3
+        if room<exitButton.Size.Y.Offset then
+            if room>=30 then exitButton.Size=UDim2.fromOffset(exitButton.Size.X.Offset,math.floor(room))
+            else right=345*f end
+        end
+    end
     exitButton.Position=on and UDim2.new(1,-12,0,52-inset) or -- on foot: under the stars, the right side is free there
-         UDim2.new(1,-math.floor(22*f),0,math.floor(y))
+         UDim2.new(1,-math.floor(right),0,math.floor(y))
 end
 function ui.onHop() G.placeExit() end
+function ui.onLayout() pcall(G.placeExit) pcall(G.placeCash) end
 -- R53: the money stands right under the round map (above it where the map is in the lower corner), on every screen
 function G.placeCash()
     local vp=camera.ViewportSize
