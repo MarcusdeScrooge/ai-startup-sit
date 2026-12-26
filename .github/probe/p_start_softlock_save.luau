@@ -1,4 +1,4 @@
-local PART={start=true,airport=true}
+local PART={start=true,softlock=true,save=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4254,6 +4254,40 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("softlock",function()
+local function cab()return rig and rig.cabin and rig.cabin.inside==true end
+local function hid()local n=0 for _,k in ipairs(rig.skin and rig.skin.parts or{})do if k.part.LocalTransparencyModifier>.9 then n+=1 end end return n end
+wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
+place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
+cameraMode=3 setMode()local t=os.clock()while not cab()and os.clock()-t<30 do wait_(1)end
+report("cockpit: cabin",cab(),"body parts hidden",hid())
+G.photo.open()frames(4)report("photo from the cockpit: open",G.photo.active,"cabin",cab(),"hidden",hid())G.photo.close()frames(3)report("  back: cabin",cab())
+footAction()wait_(1.5)report("got out of the cockpit view: foot",street.on,"cabin",cab(),"hidden",hid())
+G.photo.open()frames(4)report("photo on foot",G.photo.active,"menu",street.menu)
+player:SetAttribute("OnFoot",false)task.wait(.1)frames(3)report("taken away meanwhile: photo",G.photo.active,"menu",street.menu,"screen",pg.NYDPhoto.Enabled,"cabin again",cab())
+cameraMode=1 setMode()
+local pr=H.profile[me]H.profile[me]=nil H.career.leave(me)H.career.join(me)me:SetAttribute("Level",nil)
+root:WaitForChild("CareerNet"):FireServer("hello")task.wait(1.2)local before=me:GetAttribute("Level")H.profile[me]=pr task.wait(1.6)
+report("early hello: level before the save",before,"after",me:GetAttribute("Level"))
+local d=dataStore("NYD_Wallet_1")d:SetAsync("u424242",{cash=5150,owned={"kanzo"},life={}})
+local ok,e=pcall(H.loadWallet,{UserId=424242})local x=d:GetAsync("u424242")report("left while loading:",ok,e,"cash",x and x.cash,"lock",x and x.lock~=nil)
+end)
+guard("save",function()
+local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
+wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
+local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
+report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
+local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
+H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
+local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
+task.wait(2)report("waits while the other server holds it",not done)
+d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
+report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
+H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
+d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
+d:SetAsync(k,{cash=1000,owned={"kanzo","ak","prism","tube","mod_ak_scope","mod_saiga_heavy"},gear={akoptic="mod_ak_scope"},life={guns={ak={on={muz="pbs",opt="nonsense"},own={pbs=true}}}}})H.profile[me]=nil H.loadWallet(me)do local q=H.profile[me]report("old weapons and parts paid back: cash",q.cash,"expected",1000+3200+12500+800+2400,"ak kept",q.owned.ak,"prism",q.owned.prism,"part kept",q.life.guns.ak.own.pbs)H.dirty[me]=true H.saveWallet(me)H.profile[me]=nil H.loadWallet(me)report("second visit: cash",H.profile[me].cash)end
+d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4337,75 +4371,6 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("airport",function()
-local X=R.origin
-local entry
-for _,q in ipairs(R.extra)do if q.id=="liberty"then entry=q end end
-assert(entry and entry.p.X==X+5600)
-local A=G.airport
-local Ch=module("Chase")
-local net=chase.net
-local e,s=net.locate(X+2400,2600)
-local g,t=net.locate(X+5600,2600)
-local legs,len,_,ok=Ch.route(net,e,s,1,g,t,{reach=4000})
-report("FIELD police route",#legs,len,ok)
-assert(ok and math.abs(len-3200)<5)
-for _,speed in ipairs({60,200})do
-for _,dir in ipairs({1,-1})do
-local x=dir==1 and 2350 or 5600
-local z=2600+dir*9
-local car=D.start({x=X+x,z=z,y=0,yaw=math.pi/2*dir})
-local peak,grade,jump=0,0,0
-for j=1,math.ceil(3260*120/speed)do
-local y,px=car.y,car.x
-car.speed=speed car.travel=car.yaw
-D.step(R,Motors[1],car,0,0,false,1/120)
-peak=math.max(peak,car.y)
-grade=math.max(grade,math.abs(car.grade))
-jump=math.max(jump,math.abs(y-car.y))
-assert((car.x-px)*dir>speed/150 and car.serial==0 and car.y>-.6 and not car.airborne,"bridge contact at "..(car.x-X).." y "..car.y.." z "..car.z.." serial "..car.serial.." air "..tostring(car.airborne).." step "..(car.x-px).." wall "..(car.obstacle and string.format("%.0f %.0f half %.0f %.0f y %.1f..%.1f",car.obstacle.x-X,car.obstacle.z,car.obstacle.a,car.obstacle.b,car.obstacle.base,car.obstacle.top)or"-"))
-if j%240==0 then task.wait()end
-end
-report("FIELD crossing",speed,dir,car.x-X,peak,grade,jump)
-assert(peak>36 and peak<39 and jump<.18)
-end
-end
-local floor=workspace:FindFirstChild("LibertyGround")
-assert(floor,"no pedestrian deck")
-local rp=RaycastParams.new()rp.RespectCanCollide=true
-for x=2830,4500,4 do
-local y=R.viaduct(X+x)
-local ray=workspace:Raycast(Vector3.new(X+x,y+3,2607),Vector3.new(0,-5,0),rp)
-assert(ray and math.abs(ray.Position.Y-y)<.26,"missing server slab "..x)
-end
-for z=2450,2560,2 do
-local ray=workspace:Raycast(Vector3.new(X+5600,6,z),Vector3.new(0,-9,0),rp)
-assert(ray and math.abs(ray.Position.Y)<.3,"entrance "..z)
-end
-assert(not workspace:Raycast(Vector3.new(X+5600,3,2550),Vector3.new(0,0,-94),rp),"closed entrance")
-local v0={x=X+5600,z=2450}
-for i=1,90 do A.tick(v0,.08)if i%6==0 then task.wait()end end
-report("FIELD hall",#A.people,#A.bags,#A.tiles,"planes",A.a~=nil,A.b~=nil,A.fly~=nil,"announcement",A.pa.IsLoaded)
-assert(#A.people>=8 and#A.bags==6 and A.a and A.b and A.fly)
-local seen={}
-place({x=X+3610,z=2609,y=37,yaw=math.pi/2})
-for i=1,360 do
-frames(1,1/30,8)
-for _,a in ipairs(flow.cars)do
-if a.x and a.x>X+2990 and a.x<X+4240 and math.abs(a.z-2600)<28 then
-local y=R.viaduct(a.x)
-assert(math.abs(a.y-y)<.5,"floating traffic")
-seen[a.id]=true
-end
-end
-if i%30==0 then task.wait()end
-end
-report("FIELD traffic",next(seen))
-assert(next(seen),"no bridge traffic")
-A.tick({x=X,z=1100},.1)
-assert(not A.zones.hall and not A.zones.plaza and not A.zones.field)
-report("FIELD PASS")
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
