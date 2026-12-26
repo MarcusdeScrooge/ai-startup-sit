@@ -1151,7 +1151,7 @@ for _,p in ipairs(Players:GetPlayers())do task.spawn(hooked,p)end
 Players.PlayerRemoving:Connect(function(p)Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 do
-local K={at={6,24,72,155,280},wait={0,5,18,40,80},sum=setmetatable({},{__mode="k"}),since=setmetatable({},{__mode="k"}),
+local K={at={6,24,72,155,280},wait={0,0,15,40,80},sum=setmetatable({},{__mode="k"}),since=setmetatable({},{__mode="k"}),
 cost={cop=14,runover=14,car=18,taser=8,shots=7,shop_shot=12,rocket=20,civil=7,truck=26,heli=36,armour=70,police_car=24}}
 Atelier.crime=K
 function K.keep(p,n,old) 
