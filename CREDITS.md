@@ -19,7 +19,7 @@ PORSTNER CARRO 30 (911 model), MERZEN GELÄNDE 63 (G63 model), DORRIS-DOYCE SILV
 plates are removed from the geometry and textures (tools/debadge.py) and replaced by the game's own names and plates. The authors are also credited in the
 game: garage > НАСТРОЙКИ > АВТОРЫ. Traffic uses the Taxi NYC 1980 and Gourami bodies. Brand names belong to their owners; no endorsement is implied.
 
-Sound recordings: BigSoundBank.com (CC0 1.0) — AC Cobra engine, Aston Martin acceleration, car engine revs, damaged muffler,
+Sound recordings: BigSoundBank.com (CC0 1.0) — crushed can, car doors and hood, sheet steel, metal barrier, filing cabinet, bucket, iron bar, breaking glass, exploding mirror, grinding gate (crash bank of R80), AC Cobra engine, Aston Martin acceleration, car engine revs, damaged muffler,
 screeching tires, sheet steel, filing cabinet, iron bar, grinding gate, glass burst, broken glass, mirror, chain, car doors.
 Engine loops and crash layers were cut and mixed from these recordings (assets/engine_bank.json, assets/fx_bank.json).
 
