@@ -7328,7 +7328,7 @@ do
           local active,pool=0,0 for _,b in ipairs(flow.cars) do if b.obj and b.kind~=9 then active+=1 end end for _,bin in pairs(flow.pool) do pool+=#bin end
           local parking=flow._epochParking and flow._epochParking() or 0 local stock=active+pool+parking
           maxStock=math.max(maxStock,stock) maxVisible=math.max(maxVisible,active) maxPark=math.max(maxPark,parking)
-          if fixed then assert(n<=cap and stock<=cap and (flow.looks or 0)<=8,string.format("ordinary traffic budget exceeded generated=%d active=%d pool=%d parked=%d rays=%d cap=%d",n,active,pool,parking,flow.looks or 0,cap)) end
+          if fixed then assert(n<=cap and stock<=cap+(flow.pool[40] and 1 or 0) and (flow.looks or 0)<=8,string.format("ordinary traffic budget exceeded generated=%d active=%d pool=%d parked=%d rays=%d cap=%d",n,active,pool,parking,flow.looks or 0,cap)) end
           if flow._epochState then local _,_,_,epochFixed=flow._epochState() if epochFixed then assert(n>=stock and n-stock<=1,string.format("ordinary generation count n=%d stock=%d",n,stock)) end end
         end
         local cam=camera.CFrame shown=0

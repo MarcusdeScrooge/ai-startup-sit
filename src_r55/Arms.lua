@@ -580,7 +580,7 @@ function A.fire()
         if now>(A.clickAt or 0) then A.clickAt=now+.3 own(CLICK,.7,1.2) end
         A.reload() return false
     end
-    street.shotAt=now S.due=(now-due<.036 and due or now)+rate S.dueTool=t S.dueShot=now
+    street.shotAt=now S.due=(now-due<.07 and due or now)+rate S.dueTool=t S.dueShot=now
     local arc=t:GetAttribute("Arc")
     local muzzle=t:FindFirstChild("Muzzle",true)
     local origin=muzzle and muzzle.WorldPosition or hrp.Position+V3(0,1.5,0)

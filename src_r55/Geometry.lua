@@ -961,7 +961,7 @@ function G.flatPose(flat)
 end
 function G.tyreBurst(pos)
     local a=Instance.new("Attachment") a.WorldPosition=pos a.Parent=workspace.Terrain
-    local s=Instance.new("Sound") s.SoundId="rbxassetid://TYRE_SOUND" s.Volume=1.15 s.RollOffMinDistance=16 s.RollOffMaxDistance=320 s.PlaybackSpeed=.94+math.random()*.12 s.Parent=a s:Play()
+    local s=Instance.new("Sound") s.SoundId="rbxassetid://138198394322179" s.Volume=1.15 s.RollOffMinDistance=16 s.RollOffMaxDistance=320 s.PlaybackSpeed=.94+math.random()*.12 s.Parent=a s:Play()
     if (G.quality or 1)>=2 then
         local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/smoke_main.dds" e.Rate=0 e.Lifetime=NumberRange.new(.3,.7) e.Speed=NumberRange.new(5,12) e.SpreadAngle=Vector2.new(70,70)
         e.Size=NumberSequence.new(.35,1.5) e.Transparency=NumberSequence.new(.55,1) e.Color=ColorSequence.new(Color3.fromRGB(150,146,140)) e.Parent=a e:Emit(7)
