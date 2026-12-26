@@ -4311,39 +4311,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("showroom",function() 
-local V=Vector3.new local Sh,K=module("Showroom"),G.showroom local E_=module("Estate")assert(Sh and K,"module missing")local pr=H.profile[me]
-local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and#G.estate.halls==3)and os.clock()-t0<60 do wait_(.5)end
-t0=os.clock()local cast repeat wait_(.5)cast=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDSellerCast")until cast and#cast:GetChildren()>=3 or os.clock()-t0>40 report("SHOWROOM figures ready",cast and#cast:GetChildren())
-VIEW=Vector2.new(844,390)local cash0,owned0=pr.cash,table.clone(pr.owned)player:SetAttribute("Wanted",0)
-for _,w in ipairs(Sh.way(V(-36,0,-11),V(20,0,12),2.5))do assert(w.Z>=2.5)end
-local shot,pics=shooter()
-for hi,d in ipairs(R.dealers)do
-local h=K.hall(d.id)local fr=h.base local ch=onFoot((fr*CFrame.new(0,4,-30)).Position)live_(2.5)assert(h.crew and#h.crew==3,"no sellers "..d.id)
-local rp=OverlapParams.new()rp.FilterDescendantsInstances={ch,K.hall(d.id).crew[1].part.Parent}rp.FilterType=Enum.RaycastFilterType.Exclude
-local bad={}for k,q in ipairs(h.items)do if k>1 then assert(math.abs((q.at.Position-h.items[k-1].at.Position).X-Sh.STEP)<.01)end
-for i,home in ipairs(h.homes)do local at=home for _,w in ipairs(Sh.way(home,Sh.spot(q.at,q.half)*V(1,0,1)+V(0,home.Y,0),h.lane))do local n=math.max(1,math.floor((w-at).Magnitude/1.5))for j=1,n do local p=at:Lerp(w,j/n)
-for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p+V(0,3,0)),V(1.6,3.6,1.6),rp))do if(o.CanCollide or o.Transparency<.5)and o.Size.Y>.4 then bad[o.Name.."@"..k.."/"..i.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)]=true end end end at=w end end end
-local list={}for n in pairs(bad)do list[#list+1]=n end report("SHOWROOM",d.id,"cars",#h.items,"in the way of sellers",#list,table.concat(list," | "):sub(1,500))
-t0=os.clock()while os.clock()-t0<30 do live_(.5)local n=0 for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id then n+=1 end end if n>=#h.items then break end end
-local n,yaws=0,{}for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id then n+=1 yaws[k]=s.m:GetPivot()end end live_(1)for k,c in pairs(yaws)do local s=G.estate.shown[k]if s then assert((s.m:GetPivot().Position-c.Position).Magnitude<.001 and s.m:GetPivot().LookVector:Dot(c.LookVector)>.99999,"a car turns")end end report("SHOWROOM",d.id,"drawn",n,"of",#h.items,"and outside; quality",G.quality)assert(n>=#h.items)
-for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id and not s.out then local best=9 for _,q in ipairs(h.items)do best=math.min(best,((fr*q.at).Position-s.cf.Position).Magnitude)end if best<9 then assert(best<.4,"car beside its place "..best)end end end
-local q=h.items[2]ch:PivotTo(fr*q.at*CFrame.new(3,3.4,-13))local s t0=os.clock()repeat live_(.2)s=nil for _,z in ipairs(h.crew)do if z.serve==2 and not z.moving then s=z end end until s or os.clock()-t0>14 assert(s,"nobody comes")report("SHOWROOM seller there after",string.format("%.1f s",os.clock()-t0),s.words.Text,"figure",s.rec~=nil,"to the visitor",math.floor((fr:PointToWorldSpace(s.at)-ch.HumanoidRootPart.Position).Magnitude))
-assert(s.rec,"no figure")local feet=1e9 for _,p in ipairs(s.rec.parts)do if p.Name:find("Foot")then feet=math.min(feet,p.Position.Y-p.Size.Y/2)end end report("SHOWROOM feet over the floor",string.format("%.2f",feet-(fr*CFrame.new(0,.55,0)).Position.Y))
-pr.cash=1000 H.economy.add(me,0,"test")live_(.3)assert(K.open(h,2,s)and K.on and street.menu)live_(1)assert(not K.open(h,1),"two cards")K.press()assert(not K.on.sure and not K.on.wait)if hi==1 then shot("phone_poor")end
-pr.cash=5e6 H.economy.add(me,0,"test")live_(.3)for k=1,#h.items do live_(.9)
-local eye=workspace.CurrentCamera.CFrame.Position local m=h.items[K.on.k]local rp2=RaycastParams.new()rp2.FilterDescendantsInstances={ch,s.part.Parent}local to=(fr*m.at*CFrame.new(0,3,-5)).Position local hit=workspace:Raycast(eye,to-eye,rp2)local own=hit and(hit.Position-(fr*m.at).Position).Magnitude<11 report("SHOWROOM view",d.id,K.on.k,m.name,"free",hit==nil or own,hit and not own and hit.Instance.Name.." "..tostring(hit.Instance.Size)or "")K.go(1)end
-if hi==3 then VIEW=Vector2.new(1180,820)live_(.6)shot("land_card")VIEW=Vector2.new(390,844)live_(.6)shot("port_card")VIEW=Vector2.new(844,390)live_(.5)end
-local id=Motors[h.items[K.on.k].i].id pr.owned[id]=nil local price=h.items[K.on.k].price K.press()assert(K.on.sure,"no second question")if hi==2 then live_(.3)shot("phone_sure")end K.press()t0=os.clock()repeat live_(.2)until not K.on or not K.on.wait or os.clock()-t0>6 report("SHOWROOM bought",id,pr.cash,K.on and K.on.words)assert(pr.owned[id]and pr.cash==5e6-price,"not bought")live_(.5)if hi==1 then shot("phone_sold")end
-assert(h.mine(K.on.k),"the device does not know it")K.press()t0=os.clock()repeat live_(.2)until not player:GetAttribute("OnFoot")or os.clock()-t0>6 assert(not player:GetAttribute("OnFoot")and player:GetAttribute("NYDOwnDriving")==id,"does not drive out")assert(not K.on and not street.menu)live_(1)
-local was=pr.cash G.estateNet:FireServer("dealer",d.id,"buy",Motors[h.items[1].i].id)live_(.6)assert(pr.cash==was,"bought from a car")onFoot((fr*CFrame.new(0,4,-200)).Position)live_(.5)G.estateNet:FireServer("dealer",d.id,"buy",Motors[h.items[1].i].id)live_(.6)assert(pr.cash==was,"bought from the street")
-end
-do local a,b=K.hall("auto"),K.hall("house")onFoot((a.base*CFrame.new(0,4,-20)).Position)live_(.6)local was=pr.cash G.estateNet:FireServer("dealer","auto","buy",Motors[b.items[8].i].id)live_(.6)G.estateNet:FireServer("dealer","house","buy",Motors[b.items[8].i].id)live_(.6)assert(pr.cash==was and not pr.owned[Motors[b.items[8].i].id],"another hall's car")end
-do local X=R.origin local h=K.hall("skyline")local ch=onFoot(V(X+6415,4,2975))for _=1,20 do live_(.3)if#G.copter.stands==3 and h.crew and h.crew[1].rec then break end end assert(#G.copter.stands==3 and h.crew and h.crew[1].rec,"no machines or sellers")
-ch:PivotTo(h.base*h.items[1].at*CFrame.new(6,3.4,-24))local s t0=os.clock()repeat live_(.2)s=nil for _,z in ipairs(h.crew)do if z.serve==1 and not z.moving then s=z end end until s or os.clock()-t0>20 assert(s,"nobody comes to the helicopter")report("SHOWROOM heli seller after",string.format("%.1f s",os.clock()-t0),s.words.Text)
-assert(K.open(h,1,s))live_(1.2)shot("phone_heli")h.paint(1,5)K.redraw()live_(.3)VIEW=Vector2.new(390,844)live_(.6)shot("port_heli")VIEW=Vector2.new(844,390)K.go(1)assert(G.copter.view.id=="meridian")K.close()assert(not G.copter.view and not street.menu)end
-pr.cash=cash0 pr.owned=owned0 player:SetAttribute("OnFoot",false)frames(4)_G.DUMP=table.concat(pics,"\n")report("SHOWROOM PASS")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4445,6 +4412,39 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("showroom",function() 
+local V=Vector3.new local Sh,K=module("Showroom"),G.showroom local E_=module("Estate")assert(Sh and K,"module missing")local pr=H.profile[me]
+local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and#G.estate.halls==3)and os.clock()-t0<60 do wait_(.5)end
+t0=os.clock()local cast repeat wait_(.5)cast=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDSellerCast")until cast and#cast:GetChildren()>=3 or os.clock()-t0>40 report("SHOWROOM figures ready",cast and#cast:GetChildren())
+VIEW=Vector2.new(844,390)local cash0,owned0=pr.cash,table.clone(pr.owned)player:SetAttribute("Wanted",0)
+for _,w in ipairs(Sh.way(V(-36,0,-11),V(20,0,12),2.5))do assert(w.Z>=2.5)end
+local shot,pics=shooter()
+for hi,d in ipairs(R.dealers)do
+local h=K.hall(d.id)local fr=h.base local ch=onFoot((fr*CFrame.new(0,4,-30)).Position)live_(2.5)assert(h.crew and#h.crew==3,"no sellers "..d.id)
+local rp=OverlapParams.new()rp.FilterDescendantsInstances={ch,K.hall(d.id).crew[1].part.Parent}rp.FilterType=Enum.RaycastFilterType.Exclude
+local bad={}for k,q in ipairs(h.items)do if k>1 then assert(math.abs((q.at.Position-h.items[k-1].at.Position).X-Sh.STEP)<.01)end
+for i,home in ipairs(h.homes)do local at=home for _,w in ipairs(Sh.way(home,Sh.spot(q.at,q.half)*V(1,0,1)+V(0,home.Y,0),h.lane))do local n=math.max(1,math.floor((w-at).Magnitude/1.5))for j=1,n do local p=at:Lerp(w,j/n)
+for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p+V(0,3,0)),V(1.6,3.6,1.6),rp))do if(o.CanCollide or o.Transparency<.5)and o.Size.Y>.4 then bad[o.Name.."@"..k.."/"..i.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)]=true end end end at=w end end end
+local list={}for n in pairs(bad)do list[#list+1]=n end report("SHOWROOM",d.id,"cars",#h.items,"in the way of sellers",#list,table.concat(list," | "):sub(1,500))
+t0=os.clock()while os.clock()-t0<30 do live_(.5)local n=0 for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id then n+=1 end end if n>=#h.items then break end end
+local n,yaws=0,{}for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id then n+=1 yaws[k]=s.m:GetPivot()end end live_(1)for k,c in pairs(yaws)do local s=G.estate.shown[k]if s then assert((s.m:GetPivot().Position-c.Position).Magnitude<.001 and s.m:GetPivot().LookVector:Dot(c.LookVector)>.99999,"a car turns")end end report("SHOWROOM",d.id,"drawn",n,"of",#h.items,"and outside; quality",G.quality)assert(n>=#h.items)
+for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id and not s.out then local best=9 for _,q in ipairs(h.items)do best=math.min(best,((fr*q.at).Position-s.cf.Position).Magnitude)end if best<9 then assert(best<.4,"car beside its place "..best)end end end
+local q=h.items[2]ch:PivotTo(fr*q.at*CFrame.new(3,3.4,-13))local s t0=os.clock()repeat live_(.2)s=nil for _,z in ipairs(h.crew)do if z.serve==2 and not z.moving then s=z end end until s or os.clock()-t0>14 assert(s,"nobody comes")report("SHOWROOM seller there after",string.format("%.1f s",os.clock()-t0),s.words.Text,"figure",s.rec~=nil,"to the visitor",math.floor((fr:PointToWorldSpace(s.at)-ch.HumanoidRootPart.Position).Magnitude))
+assert(s.rec,"no figure")local feet=1e9 for _,p in ipairs(s.rec.parts)do if p.Name:find("Foot")then feet=math.min(feet,p.Position.Y-p.Size.Y/2)end end report("SHOWROOM feet over the floor",string.format("%.2f",feet-(fr*CFrame.new(0,.55,0)).Position.Y))
+pr.cash=1000 H.economy.add(me,0,"test")live_(.3)assert(K.open(h,2,s)and K.on and street.menu)live_(1)assert(not K.open(h,1),"two cards")K.press()assert(not K.on.sure and not K.on.wait)if hi==1 then shot("phone_poor")end
+pr.cash=5e6 H.economy.add(me,0,"test")live_(.3)for k=1,#h.items do live_(.9)
+local eye=workspace.CurrentCamera.CFrame.Position local m=h.items[K.on.k]local rp2=RaycastParams.new()rp2.FilterDescendantsInstances={ch,s.part.Parent}local to=(fr*m.at*CFrame.new(0,3,-5)).Position local hit=workspace:Raycast(eye,to-eye,rp2)local own=hit and(hit.Position-(fr*m.at).Position).Magnitude<11 report("SHOWROOM view",d.id,K.on.k,m.name,"free",hit==nil or own,hit and not own and hit.Instance.Name.." "..tostring(hit.Instance.Size)or "")K.go(1)end
+if hi==3 then VIEW=Vector2.new(1180,820)live_(.6)shot("land_card")VIEW=Vector2.new(390,844)live_(.6)shot("port_card")VIEW=Vector2.new(844,390)live_(.5)end
+local id=Motors[h.items[K.on.k].i].id pr.owned[id]=nil local price=h.items[K.on.k].price K.press()assert(K.on.sure,"no second question")if hi==2 then live_(.3)shot("phone_sure")end K.press()t0=os.clock()repeat live_(.2)until not K.on or not K.on.wait or os.clock()-t0>6 report("SHOWROOM bought",id,pr.cash,K.on and K.on.words)assert(pr.owned[id]and pr.cash==5e6-price,"not bought")live_(.5)if hi==1 then shot("phone_sold")end
+assert(h.mine(K.on.k),"the device does not know it")K.press()t0=os.clock()repeat live_(.2)until not player:GetAttribute("OnFoot")or os.clock()-t0>6 assert(not player:GetAttribute("OnFoot")and player:GetAttribute("NYDOwnDriving")==id,"does not drive out")assert(not K.on and not street.menu)live_(1)
+local was=pr.cash G.estateNet:FireServer("dealer",d.id,"buy",Motors[h.items[1].i].id)live_(.6)assert(pr.cash==was,"bought from a car")onFoot((fr*CFrame.new(0,4,-200)).Position)live_(.5)G.estateNet:FireServer("dealer",d.id,"buy",Motors[h.items[1].i].id)live_(.6)assert(pr.cash==was,"bought from the street")
+end
+do local a,b=K.hall("auto"),K.hall("house")onFoot((a.base*CFrame.new(0,4,-20)).Position)live_(.6)local was=pr.cash G.estateNet:FireServer("dealer","auto","buy",Motors[b.items[8].i].id)live_(.6)G.estateNet:FireServer("dealer","house","buy",Motors[b.items[8].i].id)live_(.6)assert(pr.cash==was and not pr.owned[Motors[b.items[8].i].id],"another hall's car")end
+do local X=R.origin local h=K.hall("skyline")local ch=onFoot(V(X+6415,4,2975))for _=1,20 do live_(.3)if#G.copter.stands==3 and h.crew and h.crew[1].rec then break end end assert(#G.copter.stands==3 and h.crew and h.crew[1].rec,"no machines or sellers")
+ch:PivotTo(h.base*h.items[1].at*CFrame.new(6,3.4,-24))local s t0=os.clock()repeat live_(.2)s=nil for _,z in ipairs(h.crew)do if z.serve==1 and not z.moving then s=z end end until s or os.clock()-t0>20 assert(s,"nobody comes to the helicopter")report("SHOWROOM heli seller after",string.format("%.1f s",os.clock()-t0),s.words.Text)
+assert(K.open(h,1,s))live_(1.2)shot("phone_heli")h.paint(1,5)K.redraw()live_(.3)VIEW=Vector2.new(390,844)live_(.6)shot("port_heli")VIEW=Vector2.new(844,390)K.go(1)assert(G.copter.view.id=="meridian")K.close()assert(not G.copter.view and not street.menu)end
+pr.cash=cash0 pr.owned=owned0 player:SetAttribute("OnFoot",false)frames(4)_G.DUMP=table.concat(pics,"\n")report("SHOWROOM PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
