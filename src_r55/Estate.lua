@@ -1470,6 +1470,7 @@ function Estate.server(c)
                 away(p) walk(p,spot)
             end
             if rec.room.roof then rec.room.roof.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then up(p) end end) end
+            if f.house then for _,q in ipairs({rec.room.roof or false,rec.park.toRoof or false}) do if q then q.ActionText="Выйти к вертолёту" q.ObjectText="Площадка в саду" end end end
             if rec.park.toRoof then rec.park.toRoof.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then up(p) end end) end
             rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
         end)

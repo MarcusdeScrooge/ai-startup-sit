@@ -92,8 +92,8 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
-local CABIN_ASSETS={{"cab_maywald",82120367264157},{"cab_hai",115382362859169},{"cab_sonder",137380596249283},{"cab_kaban",133023391663966},{"cab_suprema",104390345244118},{"cab_kanzo",126414957301243},{"cab_braunhof",109207117560273},{"cab_rampart",75954849859210},{"cab_zuffen",74678218095487},{"cab_gelande",107230289063512},{"cab_sovereign",124167672017831},{"cab_miravo",105159388943537},{"cab_ironvale",101362072645443},
-    {"cab_kaveria",131657346432307},{"cab_vantor",108960579490829},{"cab_aervelto",134436681639729},{"cab_torvane",119886923106657},{"cab_valor",102502315488133},{"cab_serafina",136221828730305},{"cab_spectra",100228483083452},{"cab_regent",106591444572413}}
+local CABIN_ASSETS={{"cab_maywald",140693763028005},{"cab_hai",107095390712174},{"cab_sonder",77273146623242},{"cab_kaban",80660952078214},{"cab_suprema",102630712020487},{"cab_kanzo",103850460551305},{"cab_braunhof",129308342037862},{"cab_rampart",97940936982834},{"cab_zuffen",75717786333989},{"cab_gelande",93786606153640},{"cab_sovereign",81933101571267},{"cab_miravo",122681223585082},{"cab_ironvale",79036197554146},
+    {"cab_kaveria",119121786830178},{"cab_vantor",126750034288441},{"cab_aervelto",91034928836118},{"cab_torvane",86340743794456},{"cab_valor",81677122544853},{"cab_serafina",129866782473645},{"cab_spectra",131259769177797},{"cab_regent",129802658257154}}
 if VXR_ASSET_ID>0 then
     for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_velaro_v3" then
         table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break

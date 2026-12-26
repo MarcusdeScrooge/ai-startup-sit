@@ -519,8 +519,7 @@ function Cars.build(G,s,paint,Shell,CoachMesh,showroom)
                 if holder and holder:IsA("BasePart") then
                     local side=body.PrimaryPart.CFrame:PointToObjectSpace(holder.CFrame.Position).X<0 and "L" or "R"
                     local at=rig.skin.headPos[side] or Vector3.new((side=="L" and -1 or 1)*kit.meta.dims.width*.33,kit.meta.dims.height*.4,kit.meta.dims.front+.4)
-                    holder.CFrame=body.PrimaryPart.CFrame*CFrame.new(at+Vector3.new(0,0,-.35))*CFrame.Angles(-.1,0,0)
-                    l.Shadows=false l.Range=90 l.Brightness=3.2 l.Angle=70
+                    G.lampLight.aim(G,holder,body.PrimaryPart,at,kit.meta.dims.front) -- module Lamps
                 end
             end
         end

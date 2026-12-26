@@ -12,7 +12,11 @@ local function hex(n) return rgb(floor(n/65536)%256,floor(n/256)%256,n%256) end
 local turnY=A(0,pi,0)
 -- material, reflectance, transparency for each kind of mesh; the colour comes from the kit's own texture
 local LOOK={leather={"Leather",0},soft={"Fabric",0},fabric={"Fabric",0},glove={"Leather",0},dark={"Plastic",0},gloss={"SmoothPlastic",.07},wood={"SmoothPlastic",.06},
-    carbon={"SmoothPlastic",.08},metal={"Metal",.12},script={"Metal",.12},screen={"SmoothPlastic",.04},crystal={"Glass",.3,.25},mirror={"SmoothPlastic",.35},light={"Neon",0},star={"Neon",0},paint={"SmoothPlastic",.2}}
+    carbon={"SmoothPlastic",.08},metal={"Metal",.12},script={"Metal",.12},screen={"SmoothPlastic",.04},crystal={"Glass",.3,.25},mirror={"SmoothPlastic",.35},light={"Neon",0},star={"Neon",0},paint={"SmoothPlastic",.2},
+    -- R80: the windscreen as the driver sees it: a pane, its black border and a sun band that fades out in six steps
+    ws={"SmoothPlastic",.1,.90},frit={"SmoothPlastic",0},banda={"SmoothPlastic",.03,.50},bandb={"SmoothPlastic",.03,.60},bandc={"SmoothPlastic",.03,.70},bandd={"SmoothPlastic",.03,.79},bande={"SmoothPlastic",.03,.87},bandf={"SmoothPlastic",.03,.94}}
+local SCREEN={ws=true,frit=true,banda=true,bandb=true,bandc=true,bandd=true,bande=true,bandf=true}
+Cabin.DUST="rbxassetid://120119847086735" -- faint reflections, dust outside the wipers
 -- ================================================================================================ drawing on the faces
 local PX=460 -- pixels per stud on an instrument face
 local function box(p,x,y,w,h,col,tr,round,rot,name)
@@ -676,6 +680,7 @@ function Cabin:build()
             Works.cabinDress(p,e,self.mods)
         end
         if e.mat=="light" then self.glow=self.glow or {} table.insert(self.glow,p) elseif e.mat=="star" then self.stars=p end
+        if SCREEN[e.mat] then self.screen=self.screen or {} table.insert(self.screen,{p=p,t=p.Transparency}) end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})
         else table.insert(self.arms[e.group],{p=p,cf=e.cf}) end
@@ -692,7 +697,7 @@ function Cabin:build()
     end
     -- faces: thin invisible plates that carry the live pictures
     self.sets={} self.guis={}
-    for name,f in pairs(d.faces or {}) do
+    for name,f in pairs(d.faces or {}) do if name~="mirror" then -- R80: no rear-view mirror (it could never show a real picture)
         local p=Instance.new("Part") p.Name="Face_"..name plain(p) p.Transparency=1 p.Size=V(f.w,f.h,.01) p.Parent=m
         table.insert(self.static,p) table.insert(self.staticCF,frameOf(f)*C(0,0,-.005))
         local g=Instance.new("SurfaceGui") g.Name=name g.Face=Enum.NormalId.Back g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
@@ -703,11 +708,12 @@ function Cabin:build()
         elseif name=="screen" then self.sets.screen=Cabin.screen(g,w,h,d,d.screen)
         elseif name=="clock" then self.sets.clock=Cabin.clock(g,w,h,d.dial)
         elseif string.sub(name,1,6)=="mirror" then self.sets[name]=Cabin.mirror(g,w,h,name=="mirrorL" and -1 or name=="mirrorR" and 1 or 0) end
-    end
+    end end
     -- cracks of the windscreen on a clear plate just inside of it
     if d.ws then
         local p=Instance.new("Part") p.Name="Cracks" plain(p) p.Transparency=1 p.Size=V(d.ws.w,d.ws.h,.01) p.Parent=m
-        table.insert(self.static,p) table.insert(self.staticCF,frameOf(d.ws)) self.pane=p
+        table.insert(self.static,p) table.insert(self.staticCF,frameOf(d.ws)*C(0,0,.045)) self.pane=p
+        do local x=Instance.new("Decal") x.Name="Dust" x.Texture=Cabin.DUST x.Face=Enum.NormalId.Back x.Transparency=0 x.Parent=p self.dust=x end
     end
     -- two weak lamps without shadows: the day through the windscreen, and the glow of the instruments after dark
     local host=Instance.new("Part") host.Name="Light" plain(host) host.Transparency=1 host.Size=V(.1,.1,.1) host.Parent=m
@@ -727,10 +733,41 @@ function Cabin:keeps(e)
     for _,k in ipairs(self.d.hide or {}) do if k==code then return false end end
     return STAY[e.cat]==true or e.kind=="panel"
 end
+-- R80: the windows of the doors and of the back are seen from the inside too: a thin tint on the car's own panes. Glass as a
+-- material hides rain, smoke and light behind it, so inside the panes are plain see-through plates.
+local TINT={.93,.88,.82,.75}
+function Cabin:panes(inside)
+    local list=self.rig.skin and self.rig.skin.parts if not list then return end
+    if inside then
+        self.clear={}
+        local want=TINT[self.mods and self.mods.glass or 1] or .93
+        local ws=self.d.ws and frameOf(self.d.ws)
+        for _,k in ipairs(list) do
+            local p=k.part
+            if k.e.cat=="G" and not k.e.sourceGauge and not k.gone and p.Parent and p.Transparency<.98 then
+                -- the windscreen itself belongs to the cabin model
+                local at=ws and self.screen and ws:PointToObjectSpace(k.cf.Position)
+                if not (at and abs(at.Z)<.75 and abs(at.X)<1 and abs(at.Y)<1.2) then
+                    self.clear[#self.clear+1]={p=p,m=p.Material,v=p.MaterialVariant,r=p.Reflectance}
+                    self.hidden[p]=nil
+                    p.MaterialVariant="" p.Material=M.SmoothPlastic p.Reflectance=.04
+                    local l=clamp(1-(1-want)/max(.02,1-p.Transparency),0,1)
+                    self.clear[#self.clear].l=l p.LocalTransparencyModifier=l
+                end
+            end
+        end
+    elseif self.clear then
+        for _,q in ipairs(self.clear) do if q.p.Parent then q.p.LocalTransparencyModifier=0 q.p.Material=q.m q.p.MaterialVariant=q.v q.p.Reflectance=q.r end end
+        self.clear=nil
+    end
+end
 function Cabin:show(inside)
     if self.dead then return false end
     if inside and not self:build() then inside=false end
-    if inside==self.inside then return inside end
+    if inside==self.inside then
+        if inside then for _,q in ipairs(self.clear or {}) do if q.p.Parent then q.p.LocalTransparencyModifier=q.l end end end -- the body has just hidden all its glass again
+        return inside
+    end
     self.inside=inside
     local skin=self.rig.skin
     if skin and skin.parts then
@@ -742,6 +779,7 @@ function Cabin:show(inside)
             for p in pairs(self.hidden) do if p.Parent then p.LocalTransparencyModifier=0 end end
             table.clear(self.hidden)
         end
+        if not (skin.meta and skin.meta.glazing) then self:panes(inside) end
     end
     if self.model then self.model.Parent=inside and self.rig.body.Parent or nil end
     if inside then self.slow=9 self.clock=9 self:pose(self.rig.body.PrimaryPart.CFrame,self.steer or 0) self.yaw,self.sway,self.nod=0,0,0 end
@@ -828,8 +866,11 @@ function Cabin:tick(dt,v,inside,night,lock)
         -- a cracked windscreen shows from the inside as well
         local glass=self.rig.skin and self.rig.skin.dmg and self.rig.skin.dmg.glass[1]
         if self.pane and glass~=self.cracked then
-            self.cracked=glass self.pane:ClearAllChildren()
-            if glass==1 and G.CRACK_A then local x=Instance.new("Decal") x.Texture=G.CRACK_A x.Face=Enum.NormalId.Back x.Transparency=.15 x.Parent=self.pane end
+            self.cracked=glass local old=self.pane:FindFirstChild("Cracks") if old then old:Destroy() end
+            local gone=type(glass)=="number" and glass>=2 -- the whole pane has fallen out
+            for _,q in ipairs(self.screen or {}) do q.p.Transparency=gone and 1 or q.t end
+            if self.dust then self.dust.Transparency=gone and 1 or 0 end
+            if glass==1 and G.CRACK_A then local x=Instance.new("Decal") x.Name="Cracks" x.Texture=G.CRACK_A x.Face=Enum.NormalId.Back x.Transparency=.15 x.Parent=self.pane end
         end
     end
     if self.sets.screen then self.sets.screen(s) end
@@ -856,13 +897,14 @@ function Cabin:tick(dt,v,inside,night,lock)
         end
         local view={} for i=1,min(n,3) do view[i]=near[i] end
         table.sort(view,function(p,q) return p.d>q.d end)
-        for _,name in ipairs({"mirror","mirrorL","mirrorR"}) do local f=self.sets[name] if f then f(view,self.night) end end
+        for _,name in ipairs({"mirrorL","mirrorR"}) do local f=self.sets[name] if f then f(view,self.night) end end
     end
 end
 function Cabin:release()
     if self.dead then return end
     self.dead=true self.inside=false
     if self.model then self.model:Destroy() self.model=nil end
+    pcall(self.panes,self,false)
     table.clear(self.hidden)
 end
 return Cabin

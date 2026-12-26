@@ -97,7 +97,7 @@ function Radar.new(G,R,map,pins)
     M.count=0
     -- the way to the goal lies on the sheet
     local way={}
-    for i=1,10 do local f=frame(sheet,0,0,1,1,0xFFB03A,0,8) f.AnchorPoint=V2(.5,.5) f.Visible=false local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f way[i]=f end
+    for i=1,22 do local f=frame(sheet,0,0,1,1,0xFFB03A,0,8) f.AnchorPoint=V2(.5,.5) f.Visible=false local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f way[i]=f end
     -- on top: icons, rim, arrow; none of them grows with the map
     local top=frame(view,0,0,186,186,0,1,9)
     local CX,CY=93,88

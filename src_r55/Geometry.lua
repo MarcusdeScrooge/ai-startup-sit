@@ -1364,7 +1364,8 @@ local TRUCK={
     Glass={0x0E1620,Enum.Material.Glass,.2,.2},Chrome={0xB9BEC4,Enum.Material.Metal,0,.3},Lamp={0xF2F5FF,Enum.Material.SmoothPlastic,0,.1},Tail={0x8E1016,Enum.Material.SmoothPlastic,0,.1},
     Blink={0xE8862A,Enum.Material.SmoothPlastic,0,.1},Tire={0x15171A,Enum.Material.SmoothPlastic,0,0},Rim={0x9AA0A6,Enum.Material.Metal,0,.14},
 }
-G.TRUCKS={cash={id="r73_cash",half=3.75,long=21.8,extra=5,seat=V(-1.75,5.1,-1.9),board={y=5.6,z=4.2,w=8.4,h=2.5}},swat={id="r73_swat",half=4.95,long=20,extra=4,seat=V(-1.9,5.2,-2.6),board={y=5.0,z=2.6,w=8.6,h=2.6}}}
+local trucks=setmetatable({},{__mode="k"}) -- their lamps: G.trafficLamps
+G.TRUCKS={cash={id="r73_cash",turn=true,meta={dims={front=-9.9,rear=12,width=8.4,height=8.9},lamps={h={3.2,3.55,-9.35},t={3.4,3.5,11.1}}},half=3.75,long=21.8,extra=5,seat=V(-1.75,5.1,-1.9),board={y=5.6,z=4.2,w=8.4,h=2.5}},swat={id="r73_swat",meta={dims={front=-9.7,rear=10.4,width=12.4,height=10.3},lamps={h={3.6,5.05,-8.8},t={4.9,3.8,10.35}}},half=4.95,long=20,extra=4,seat=V(-1.9,5.2,-2.6),board={y=5.0,z=2.6,w=8.6,h=2.6}}}
 function G.truckReady(kind)
     local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild(G.TRUCKS[kind].id)
     return src~=nil and src:FindFirstChild("REF",true)~=nil and (not src:GetAttribute("Parts") or #src:GetDescendants()>=src:GetAttribute("Parts"))
@@ -1378,7 +1379,8 @@ function G.truck(kind,paint,lines) -- lines: what is written on the sides
     local k=.2/ref.Size.Y
     local m=G.root(nil,"Traffic") m:SetAttribute("Kit",T.id)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
-    local made={}
+    local made,lamps={},{}
+    trucks[m]={lamps=lamps,meta=T.meta}
     for _,o in ipairs(src:GetDescendants()) do if o:IsA("MeshPart") and o~=ref then
         local role,corner=string.match(o.Name,"^(%a+)_?(%u*)$") local q=TRUCK[role] or TRUCK.Dark
         local p=o:Clone() p.Anchored=true p.CanTouch=false p.CanCollide=role=="Paint" p.CanQuery=true p.DoubleSided=true p.Size=o.Size*k
@@ -1386,7 +1388,9 @@ function G.truck(kind,paint,lines) -- lines: what is written on the sides
         if role=="Paint" and G.carVariants then p.MaterialVariant="NYDCarPaint" elseif role=="Tire" and G.carVariants then p.Material=Enum.Material.Plastic p.MaterialVariant="NYDRubber" end
         if role=="Glass" then p:SetAttribute("Glass",true) elseif role=="Lamp" then p:SetAttribute("Lamp","L") elseif role=="Tail" then p:SetAttribute("Lamp","R") end
         local cf=CFrame.new((o.Position-ref.Position)*k)*o.CFrame.Rotation
+        if T.turn then cf=CFrame.Angles(0,math.pi,0)*cf corner=({FL="RR",FR="RL",RL="FR",RR="FL"})[corner] or corner end -- R80: this file looks backwards, the truck drove tail first
         p.CFrame=origin*cf p.Parent=m
+        if p:GetAttribute("Lamp") then lamps[#lamps+1]=p end
         if corner and corner~="" then made[#made+1]={part=p,cf=cf,size=p.Size,corner=corner} end
     end end
     G.wheelsOf(m,made)
@@ -2202,7 +2206,7 @@ function G.lampGlow(root,meta)
     local function sprite(at,color,size,list)
         local a=Instance.new("Attachment") a.Name="LampGlow" a.Position=at a.Parent=root
         local gui=Instance.new("BillboardGui")
-        gui.Size=UDim2.fromScale(size,size) gui.LightInfluence=0 gui.MaxDistance=420 gui.Enabled=false gui.Adornee=a
+        gui.Size=UDim2.fromScale(size,size) gui.LightInfluence=0 gui.MaxDistance=420 gui.Enabled=false gui.Adornee=a gui.StudsOffset=Vector3.new(0,0,.55) -- a little towards the eye: the edge of a wing does not cut it
         local img=Instance.new("ImageLabel")
         img.BackgroundTransparency=1 img.Size=UDim2.fromScale(1,1) img.Image="rbxassetid://112338912329081" img.ImageColor3=color
         img.ImageTransparency=.12 img.Parent=gui gui.Parent=a
@@ -2212,6 +2216,7 @@ function G.lampGlow(root,meta)
         sprite(Vector3.new(q*L.h[1],L.h[2],L.h[3]-.28),Color3.fromRGB(255,246,226),4.6,out.head)
         sprite(Vector3.new(q*L.t[1],L.t[2],L.t[3]+.22),Color3.fromRGB(255,40,36),2.8,out.tail)
     end
+    if G.lampLight then G.lampLight.glow(out,root) end -- module Lamps: its size and strength follow the angle it is seen at
     return out
 end
 function G.setGlow(glow,on,brake,brokenL,brokenR,brokenTL,brokenTR)
@@ -2219,8 +2224,8 @@ function G.setGlow(glow,on,brake,brokenL,brokenR,brokenTL,brokenTR)
     for i,s in ipairs(glow.head) do s.gui.Enabled=on and not (i==1 and brokenL or i==2 and brokenR) end
 for i,s in ipairs(glow.tail)do
 s.gui.Enabled=(on or brake and G.lightsOn==true)and not(i==1 and brokenTL or i==2 and brokenTR) 
-        s.gui.Size=UDim2.fromScale(brake and 4 or 2.4,brake and 4 or 2.4) s.img.ImageTransparency=brake and .05 or .35
     end
+    glow.braked=brake==true glow.h=nil
 end
 -- Invisible hull for people on foot: lower body and cabin of a parked car.
 function G.hull(frame,meta,parent)
@@ -2368,12 +2373,12 @@ local rest=rigid and p.HasSkinnedMesh
         if meta.glazing then
             -- Preserve distinct tint from the actual driver's eyes without an opaque road view.
             -- Roblox effective transparency = T + (1-T)*LocalTransparencyModifier.
-            -- Stock .98, light .9296, medium .868, dark .8008; outside uses original paid T.
+            -- Outside uses the original paid T.
             for _,k in ipairs(self.parts) do if k.e.cat=="G" and k.part.Parent then
                 local p,g=k.part,k.e.sourceGlass
                 if inside and g and p.Transparency<1 then
                     local ratio=math.clamp(p.Transparency/g.transparency,0,1)
-                    local visible=.70+.28*ratio
+                    local visible=.64+.26*ratio -- R80: stock .90, the pane has to be seen
                     p.LocalTransparencyModifier=math.clamp((visible-p.Transparency)/(1-p.Transparency),0,1)
                 elseif inside and k.e.sourceGauge then p.LocalTransparencyModifier=0
                 else p.LocalTransparencyModifier=inside and (g and 0 or 1) or 0 end
@@ -2803,6 +2808,15 @@ function G.trafficReset(obj)
 end
 function G.trafficLamps(obj,on,brake)
     local rec=G.trafficSkins[obj]
+    local truck=not rec and trucks[obj]
+    if truck then
+        for _,p in ipairs(truck.lamps) do if p.Parent==obj and not p:GetAttribute("Torn") then G.lamp(p,p:GetAttribute("Lamp"),on,brake) end end
+        if (G.quality or 2)>=2 then
+            truck.glow=truck.glow or G.lampGlow(obj.PrimaryPart,truck.meta) G.setGlow(truck.glow,on,brake)
+            if G.lampLight then G.lampLight.street(G,obj,truck,on,truck.meta) end
+        end
+        return
+    end
 if not rec then
 for _,p in ipairs(obj:GetChildren())do
 local cat=p:GetAttribute("Lamp")
@@ -2832,13 +2846,14 @@ end
     end
     if not rec.glow and (G.quality or 2)>=2 then rec.glow=G.lampGlow(obj.PrimaryPart,rec.meta) end
 G.setGlow(rec.glow,on,brake,not hl,not hr,not tl,not tr)
+if G.lampLight then G.lampLight.street(G,obj,rec,on and front~=nil and not rec.over,rec.meta)end
         local beam=rec.beam
 if front and on and(G.quality or 2)>=3 and not beam then
-            beam=Instance.new("SpotLight") beam.Face=Enum.NormalId.Back beam.Range=46 beam.Angle=74 beam.Brightness=2
+            beam=Instance.new("SpotLight") beam.Face=Enum.NormalId.Front beam.Range=56 beam.Angle=62 beam.Brightness=1.7
             beam.Color=Color3.fromRGB(255,240,214) beam.Shadows=false
             local holder=obj.PrimaryPart or front
             local a=Instance.new("Attachment") a.Name="Beam"
-            a.CFrame=holder.CFrame:ToObjectSpace(obj:GetPivot()*CFrame.new(0,rec.meta.dims.height*.32,rec.meta.dims.front-.2))
+            a.CFrame=holder.CFrame:ToObjectSpace(obj:GetPivot()*CFrame.new(0,rec.meta.dims.height*.32+1.1,rec.meta.dims.front-.6)*CFrame.Angles(-.04,0,0))
             a.Parent=holder beam.Parent=a
             rec.beam=beam
 elseif beam then beam.Enabled=front~=nil and on and(G.quality or 2)>=3 end

@@ -1,5 +1,6 @@
 local UI={}
 local Radar=require(script.Parent:WaitForChild("Radar"))
+local Atlas=require(script.Parent:WaitForChild("Atlas"))
 local dark,navy,glass=0x090D13,0x181E27,0x2A313C
 local fg,sub,ice,amber=0xF5FAFC,0xABBDCD,0xFFAE54,0xFF754B
 local FONT=Enum.Font
@@ -344,7 +345,7 @@ function UI.create(G,player,input,R,palette,action)
         controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
         hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
         head.Position=U((W-324)*.5,vert and 217 or 71)
-        banner.Position=U((W-378)/2,vert and 290 or 147)
+        if self.fitMessage then self:fitMessage() end
         map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
         counter.Position=U(W-243,touch and H-451 or H-238)
         performance.Position=U((W-420)*.5,vert and 193 or 44)
@@ -453,13 +454,25 @@ function UI.create(G,player,input,R,palette,action)
         if input.GamepadEnabled then note.Text="ПРАВЫЙ СТИК  ОСМОТР      A  ВЫЕХАТЬ      Y  КРАШ-ТЕСТ" end
         best.Text=timed and (record and "ЛУЧШЕЕ    "..clock(record) or "ЦЕЛЬ    "..clock(R.routes[route].target)) or ""
     end
+    -- R80: the strip is as wide as its words; what is too long for one line gets a second one instead of running out of it
+    local words=game:GetService("TextService")
+    function ui:fitMessage()
+        local W=self.width or 1280
+        local room=math.min(W-(self.portrait and 40 or 420),640)
+        local size=words:GetTextSize(toast.Text,18,toast.Font,Vector2.new(room-40,400))
+        local w,h=math.clamp(math.ceil(size.X)+44,220,room),math.max(50,math.ceil(size.Y)+26)
+        banner.Size=U(w,h) toast.Size=U(w-36,h) toast.Position=U(18,0)
+        banner.Position=U((W-w)/2,self.portrait and 290 or 147)
+    end
+    toast.TextWrapped=true
     function ui:message(text,seconds,now)
         toast.Text=text
+        self:fitMessage()
         banner.Visible=true
         self.toastUntil=now+seconds
     end
     local pins={} ui.pins=pins
-    for _,q in ipairs(R.extra or {}) do pins[#pins+1]={p=q.p,kind=q.kind,shop=q.shop,name=q.name} end
+    for _,q in ipairs(R.extra or {}) do if not Atlas.QUIET[q.kind] then pins[#pins+1]={p=q.p,kind=q.kind,shop=q.shop,name=q.name} end end
     radarMap=Radar.new(G,R,map,pins)
     ui.radar=radarMap
     local tapMap=base("TextButton",map,0,30,200,170,dark,1) tapMap.Text="" tapMap.ZIndex=6 tapMap.Selectable=false

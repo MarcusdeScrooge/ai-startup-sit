@@ -90,6 +90,7 @@ pcall(function()
     G.carVariants=service:FindFirstChild("NYDCarPaint")~=nil
     G.carbonVariants=service:FindFirstChild("NYDForged")~=nil and service:FindFirstChild("NYDTwill")~=nil
 end)
+G.lampLight=module("Lamps")
 do local Works=module("Works") G.lowerBy=Works.lower G.testWorks=Works G.tune=Works.tune G.beamColor=Works.beam
     function G.dressMods(p,e,m,asset)
         if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then
@@ -237,24 +238,12 @@ local function spawn()
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
-    -- R48: soft visible headlight beams after dark (a light shaft on the road ahead of each headlamp).
-    rig.cones={}
-    if G.quality>=2 then
-        for _,l in ipairs(rig.lamps or {}) do
-            if G.beamColor(G.mods) and l:IsA("Light") then l.Color=G.beamColor(G.mods) end
-            local holder=l.Parent
-            if l:IsA("SpotLight") and l.Face==Enum.NormalId.Front and holder and holder:IsA("BasePart") then
-                local a0=Instance.new("Attachment") a0.Position=Vector3.new(0,0,-.25) a0.Parent=holder
-                local a1=Instance.new("Attachment") a1.Position=Vector3.new(0,-.6,-26) a1.Parent=holder
-                local beam=Instance.new("Beam")
-                beam.Attachment0=a0 beam.Attachment1=a1 beam.Texture="rbxassetid://131751732554179"
-                beam.TextureMode=Enum.TextureMode.Stretch beam.FaceCamera=true beam.LightEmission=1 beam.LightInfluence=0
-                beam.Segments=1 beam.Brightness=1.3 beam.Width0=.8 beam.Width1=10 beam.Color=ColorSequence.new(G.beamColor(G.mods) or Color3.fromRGB(235,242,255))
-                beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.55),NumberSequenceKeypoint.new(.4,.8),NumberSequenceKeypoint.new(1,1)})
-                beam.Enabled=false beam.Parent=holder
-                rig.cones[#rig.cones+1]=beam
-            end
-        end
+    -- R80: the light on the road (module Lamps)
+    do
+        local meta=rig.skin and rig.skin.meta
+        if G.beamColor(G.mods) then for _,l in ipairs(rig.lamps or {}) do if l:IsA("Light") then l.Color=G.beamColor(G.mods) end end end
+        G.roadLight=G.roadLight or G.lampLight.new(G,R)
+        G.roadLight.fit(meta and meta.dims,meta and meta.lamps,G.beamColor(G.mods))
     end
     do
         local holder=car:FindFirstChildWhichIsA("BasePart",true)
@@ -389,18 +378,18 @@ do
     zone("ROOF",17,40,24,34,2) zone("TK",10,76,38,24,2) zone("BR",8,102,42,8,3)
     zone("W1",0,14,6,14,2) zone("W3",52,14,6,14,2) zone("W2",0,80,6,14,2) zone("W4",52,80,6,14,2)
     local list=Instance.new("Frame")
-    list.Name="List" list.BackgroundTransparency=1 list.Position=UDim2.fromOffset(66,0) list.Size=UDim2.fromOffset(238,170) list.Parent=holder
+    list.Name="List" list.BackgroundTransparency=1 list.Position=UDim2.fromOffset(66,0) list.Size=UDim2.fromOffset(302,170) list.Parent=holder
     local lay=Instance.new("UIListLayout") lay.Padding=UDim.new(0,2) lay.SortOrder=Enum.SortOrder.LayoutOrder lay.Parent=list
     local rows={}
     for i=1,8 do
         local r=Instance.new("Frame")
-        r.Name="Row"..i r.LayoutOrder=i r.Size=UDim2.fromOffset(236,19) r.BackgroundColor3=Color3.fromRGB(16,20,27) r.BackgroundTransparency=.18 r.BorderSizePixel=0 r.Visible=false
+        r.Name="Row"..i r.LayoutOrder=i r.Size=UDim2.fromOffset(300,19) r.BackgroundColor3=Color3.fromRGB(16,20,27) r.BackgroundTransparency=.18 r.BorderSizePixel=0 r.Visible=false
         local bar=Instance.new("Frame") bar.Name="Bar" bar.Size=UDim2.fromOffset(3,19) bar.BorderSizePixel=0 bar.Parent=r
         local a=Instance.new("TextLabel")
-        a.Name="Part" a.BackgroundTransparency=1 a.Position=UDim2.fromOffset(9,0) a.Size=UDim2.fromOffset(150,19)
+        a.Name="Part" a.BackgroundTransparency=1 a.Position=UDim2.fromOffset(9,0) a.Size=UDim2.fromOffset(172,19) a.TextTruncate=Enum.TextTruncate.AtEnd
         a.Font=Enum.Font.GothamMedium a.TextSize=13 a.TextXAlignment=Enum.TextXAlignment.Left a.TextColor3=Color3.fromRGB(236,240,245) a.Parent=r
         local b=Instance.new("TextLabel")
-        b.Name="State" b.BackgroundTransparency=1 b.Position=UDim2.fromOffset(130,0) b.Size=UDim2.fromOffset(100,19)
+        b.Name="State" b.BackgroundTransparency=1 b.Position=UDim2.fromOffset(182,0) b.Size=UDim2.fromOffset(112,19)
         b.Font=Enum.Font.GothamBold b.TextSize=12 b.TextXAlignment=Enum.TextXAlignment.Right b.Parent=r
         r.Parent=list rows[i]={frame=r,bar=bar,a=a,b=b}
     end
@@ -417,7 +406,7 @@ do
         small=vp.Y<600
         if small then
             holder.AnchorPoint=Vector2.new(.5,0) holder.Position=UDim2.new(.5,0,0,54)
-            uiScale.Scale=math.clamp(vp.Y/560,.6,1) car.Visible=false list.Position=UDim2.fromOffset(33,0) maxRows=4
+            uiScale.Scale=math.clamp(vp.Y/560,.6,1) car.Visible=false list.Position=UDim2.fromOffset(2,0) maxRows=4
         else
             holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,314)
             uiScale.Scale=math.clamp(vp.Y/720,.7,1.25) car.Visible=true list.Position=UDim2.fromOffset(66,0)
@@ -1733,6 +1722,10 @@ local function render(delta)
     -- Update parked/on-foot/photo effects too, without waiting for another damage serial.
     if rig and rig.skin and rig.skin.steam and (rig.skin.steamFx or (v.radiator or 0)>=.3 or v.ballistic and v.ballistic.motor>=2) then rig.skin:steam(v) end
     if rig and rig.plume then effects:smoke(rig,v) end
+    if G.roadLight then
+        if garage or G.limbo or G.blown or not car or not car.Parent then G.roadLight.hide() end
+        G.safe("lamps",G.lampLight.tick,G,math.min(delta,.1),workspace.CurrentCamera.CFrame.Position)
+    end
     if rig and v and not garage and not street.on then G.tank(rig,v,player:GetAttribute("CarHealth") or 100,math.min(delta,.1)) end
     if G.estate then G.safe("estate",G.estate.tick,math.min(delta,.1)) end
     if G.radio then G.safe("radio",G.radio.tick,math.min(delta,.1)) end
@@ -1919,7 +1912,8 @@ local function render(delta)
         local lit=headlamps()
         local bl,br=(v.damage and v.damage[1] or 0)>.62,(v.damage and v.damage[2] or 0)>.62
         local stop=v.brake and (abs(v.speed)>.6 or gas<-.05) or false -- R55: a parked car does not hold its brake lamps on
-        local state=(lit and 1 or 0)+(stop and 2 or 0)+(bl and 4 or 0)+(br and 8 or 0)+(inStudio and 16 or 0)
+        local state=(lit and 1 or 0)+(stop and 2 or 0)+(bl and 4 or 0)+(br and 8 or 0)+(inStudio and 16 or 0)+(G.quality>=4 and 32 or 0)
+        G.roadLight.tick(dt,roadFrame,lit and not garage and not v.tumble and not v.inverted and not v.airborne and not G.blown,not bl,not br,G.lightsOn==true)
         if rig.lampState~=state then
             rig.lampState=state rig.skin:lights(lit,stop)
             if not inStudio and rig.glow==nil and G.quality>=2 then rig.glow=G.lampGlow(rig.body.PrimaryPart,rig.skin.meta) or false end
@@ -1927,7 +1921,7 @@ local function render(delta)
             for i,l in ipairs(rig.lamps or {}) do
                 local broken=(i==1 and bl) or (i==2 and br)
                 l.Enabled=lit and not broken
-                if rig.cones and rig.cones[i] then rig.cones[i].Enabled=not inStudio and lit and not broken end
+                l.Shadows=G.quality>=4
             end
             ui:lamps(lit)
         end

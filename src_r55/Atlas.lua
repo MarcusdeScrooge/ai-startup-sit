@@ -25,6 +25,8 @@ Atlas.KINDS={
 }
 local BY={} for i,k in ipairs(Atlas.KINDS) do BY[k[1]]={key=k[1],title=k[2],icon=k[3],color=k[4],group=k[5],small=k[6],order=i} end
 Atlas.BY=BY
+-- R80: these stay in the city (a camera, signs at a crossing, a bench at the pier) but not on the maps: the owner found the dots confusing
+Atlas.QUIET={radar=true,drift=true,fish=true}
 local OTHER={story={"star",0xFFC24A},hide={"hide",0x86E58C},frame={"frame",0xE7EDF3},patrol={"patrol",0x74B6FF},guest={"guest",0x62DC92},mark={"mark",0xF06BFF},cash={"cash",0x9BE36C},card={"frame",0xE7EDF3},police={"police",0x74B6FF},car={"mycar",0xFFFFFF}}
 local SHOPS={market="market",coffee="coffee",burger="burger",gems="gems",pharmacy="pharmacy",fuel="fuel",bakery="bakery"}
 function Atlas.kind(s) return s.kind=="store" and (s.shop=="credit" or s.shop=="trust") and "bank" or s.kind end
@@ -162,7 +164,7 @@ function Atlas.open(c)
             i.rim.Color=rgb(i.s==M.chosen and 0xFFFFFF or i.s==L.nav and amber or i.mine and 0xFFE9A8 or 0x0B0F15)
         end
     end
-    for _,s in ipairs(c.spots) do
+    for _,s in ipairs(c.spots) do if not Atlas.QUIET[s.kind] or s==L.nav then
         local name,color,kind=Atlas.look(s)
         local x,y=px(s.p.X,s.p.Z)
         local b,face,rim=Atlas.sign(sheet,name,color,signSize,"TextButton")
@@ -172,7 +174,7 @@ function Atlas.open(c)
         if i.mine then local t=Atlas.sign(b,"check",0xFFD24A,ceil(signSize*.46)) t.Position=UDim2.fromScale(.9,.12) t.ZIndex=3 end
         M.icons[#M.icons+1]=i
         b.Activated:Connect(function() if M.moved then return end L.pick(s) end)
-    end
+    end end
     -- a goal that is no place of the list (a mission, a hiding place, a mark)
     do
         local b,face=Atlas.sign(sheet,"mark",0xF06BFF,signSize) b.Name="MapRoutePin" b.ZIndex=8 b.Visible=false
@@ -279,7 +281,7 @@ function Atlas.open(c)
         nearB.BackgroundColor3=rgb(L.mapFilter=="near" and amber or line) nearB.TextColor3=rgb(L.mapFilter=="near" and ink or paper)
         allB.BackgroundColor3=rgb(L.mapFilter=="all" and next(hidden)==nil and amber or line) allB.TextColor3=rgb(L.mapFilter=="all" and next(hidden)==nil and ink or paper)
         if L.mapFilter=="near" then
-            local t=sorted(table.clone(c.spots)) M.near={}
+            local t={} for _,s in ipairs(c.spots) do if not Atlas.QUIET[s.kind] then t[#t+1]=s end end sorted(t) M.near={}
             for i=1,min(12,#t) do M.near[t[i]]=true placeRow(t[i],y,x0,z0) y+=touch+5 end
         else
             local want=c.orders()

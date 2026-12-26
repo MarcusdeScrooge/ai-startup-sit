@@ -8,7 +8,7 @@ Convoy.FIRST,Convoy.NEXT={25,50},{95,165} -- seconds until a truck is on the roa
 Convoy.PAINT=0x27463F
 Convoy.LINES={{text="IRONSIDE",y=0,h=.6,color=Color3.fromRGB(240,226,188)},{text="ИНКАССАЦИЯ",y=.66,h=.3,font=Enum.Font.GothamBold,color=Color3.fromRGB(205,214,206)}}
 Convoy.POSTS={{-7,-3,"rifle"},{7,-2,"rifle"},{3.4,14.5,"pistol"}} -- three guards: three pistols, three vests, two M4A1 (a rifleman has his pistol on the belt)
-Convoy.REAR=V(0,3,13.4)
+Convoy.REAR=V(0,3,14.2)
 local function lerp(q) return q[1]+math.random()*(q[2]-q[1]) end
 function Convoy.split(total) -- three bags that are not alike
     local a=math.floor(total*(.28+math.random()*.1)) local b=math.floor(total*(.28+math.random()*.1))
@@ -155,11 +155,11 @@ function Convoy.client(c)
         if body then
             body:PivotTo(cf*C(0,.055,0)) body.Name="CashTruckBody"
             for _,p in ipairs(body:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false p.CanQuery=false end end
-            part(body,cf*C(0,4.9,9.95),V(6.3,5.6,.12),0x08090B,Enum.Material.SmoothPlastic)
+            part(body,cf*C(0,4.9,11.07),V(6.3,5.6,.12),0x08090B,Enum.Material.SmoothPlastic)
             for _,side in ipairs({-1,1}) do s.leaf[#s.leaf+1]={p=part(body,cf,V(3.2,5.7,.2),Convoy.PAINT,Enum.Material.SmoothPlastic,{Reflectance=.08}),side=side} end
             for i=1,3 do
-                local b=part(body,cf*C((i-2)*1.9,3.1,10.5),V(1.8,1.7,1.7),0x756748,Enum.Material.Fabric,{Shape=Enum.PartType.Ball,Transparency=1})
-                local tie=part(body,cf*C((i-2)*1.9,4.05,10.5),V(.6,.35,.6),0xC99857,Enum.Material.Fabric,{Transparency=1})
+                local b=part(body,cf*C((i-2)*1.9,3.1,11.5),V(1.8,1.7,1.7),0x756748,Enum.Material.Fabric,{Shape=Enum.PartType.Ball,Transparency=1})
+                local tie=part(body,cf*C((i-2)*1.9,4.05,11.5),V(.6,.35,.6),0xC99857,Enum.Material.Fabric,{Transparency=1})
                 s.bags[i]={b,tie}
             end
             body.Parent=c.parent
@@ -177,7 +177,7 @@ function Convoy.client(c)
         local stage=s.m:GetAttribute("Stage") local want=(stage=="open" or stage=="empty") and 1 or 0
         if s.open~=want or not s.set then
             s.set=true s.open+=math.clamp(want-s.open,-dt*1.6,dt*1.6)
-            for _,l in ipairs(s.leaf) do l.p.CFrame=s.cf*C(l.side*3.25,4.95,10.05)*A(0,l.side*1.95*s.open,0)*C(-l.side*1.6,0,0) end
+            for _,l in ipairs(s.leaf) do l.p.CFrame=s.cf*C(l.side*3.25,4.95,11.2)*A(0,l.side*1.95*s.open,0)*C(-l.side*1.6,0,0) end
         end
         local left=s.m:GetAttribute("Left") or 0
         for i,b in ipairs(s.bags) do local a=(want==1 and i>3-left) and 0 or 1 if b[1].Transparency~=a then b[1].Transparency=a b[2].Transparency=a end end
@@ -188,7 +188,7 @@ function Convoy.client(c)
         for _,s in pairs(M.drawn) do local d=(s.cf.Position-pos).Magnitude if d<bd then best,bd=s,d end end
         if not best then return end
         local stage=best.m:GetAttribute("Stage")
-        local door=best.cf*V(0,4,12)
+        local door=best.cf*V(0,4,13)
         if stage=="guards" then return "ИНКАССАТОРЫ","УБЕРИТЕ ОХРАНУ, ОСТАЛОСЬ:",tostring(best.m:GetAttribute("Guards") or 0),best.cf.Position
         elseif stage=="locked" then return "ВСКРОЙТЕ ДВЕРИ","СЗАДИ МАШИНЫ, УДЕРЖИВАЙТЕ КНОПКУ",nil,door
         elseif stage=="open" then return "ЗАБЕРИТЕ МЕШКИ","СТОЙТЕ У ДВЕРЕЙ, ОСТАЛОСЬ:",tostring(best.m:GetAttribute("Left") or 0),door end

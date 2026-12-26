@@ -252,11 +252,17 @@ function Life.client(c)
     local toast=box(base,0,0,560,58,ink,.12,16) toast.Visible=false
     local toastText=text(toast,10,0,540,58,"",19,paper,mid,Enum.Font.GothamBlack) toastText.TextWrapped=true
     local toastEnd=0
-    function L.say(msg,sec) toastText.Text=msg toast.Visible=true toastEnd=os.clock()+(sec or 3) end
+    local words=game:GetService("TextService")
+    function L.say(msg,sec) -- R80: as high as its text needs
+        toastText.Text=msg toast.Visible=true toastEnd=os.clock()+(sec or 3)
+        local h=max(58,math.ceil(words:GetTextSize(msg,19,toastText.Font,Vector2.new(536,400)).Y)+22)
+        toast.Size=U(560,h) toastText.Size=U(540,h)
+    end
     -- ---------- big map ----------
     local map
     local function open() return map~=nil end
     local function trace(x,z,tx,tz) -- the way along the streets, for the line on the map
+        if street.way then local ok,w=pcall(street.way,x,z,tx,tz) if ok and w then return w end end
         local pts={{x,z}}
         for _=1,8 do
             if (tx-x)^2+(tz-z)^2<130^2 then break end

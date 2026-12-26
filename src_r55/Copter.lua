@@ -24,7 +24,7 @@ Copter.CEILING=1500
 Copter.decks={
     studio={-427,203,1181,foot=188},loft={-1025,172,1184,foot=158},penthouse={-110,298,1178,foot=284},hudson={-2370,870,4064,foot=776},
     park432={1420,1060,663,foot=1045},chrysler={1640,632,3102,side={1640,3066}},empire={-71,680,4100,side={-71,4066}},
-    parktower={-1015,1205,245,foot=1190},beach={3384,8,1240,foot=-9,bridge={3334,1240}},
+    parktower={-1015,1205,245,foot=1190},beach={3150,.42,1409,garden=true}, -- R80: the pad in the garden; the platform in the sea is gone
 }
 Copter.DECK=66
 Copter.REPAIR=5000
@@ -68,6 +68,10 @@ function Copter.server(c)
     local function show(p)
         local h=shelf(p)
         if not h then return end
+        do -- R80: a machine left on the old platform in the sea waits in the garden now
+            local a,d=h.at,Copter.decks.beach
+            if type(a)=="table" and finite(a[1],9000) and finite(a[3],9000) and finite(a[2],1600) and (a[1]-3384)^2+(a[3]-1240)^2<42^2 and a[2]<14 then h.at={d[1],d[2]+.05,d[3],0} touch(p) end
+        end
         local own={}
         for id,color in pairs(h.own) do if byId[id] then own[#own+1]=id..":"..tostring(color) end end
         table.sort(own)
@@ -214,6 +218,19 @@ function Copter.server(c)
     S.lifts={}
     for id,d in pairs(Copter.decks) do
         local D=Copter.DECK local at=C(X+d[1],d[2],d[3]) local top=.8
+        local function prompt(at_,action,object,key,off)
+            local q=part(at_,1,1,1,0,nil,true) q.Transparency=1
+            local r=Instance.new("ProximityPrompt") r.Style=Enum.ProximityPromptStyle.Custom r.ActionText=action r.ObjectText=object r.KeyboardKeyCode=key r.HoldDuration=.2 r.MaxActivationDistance=11 r.RequiresLineOfSight=false r.UIOffset=Vector2.new(0,off or 0) r.Parent=q
+            return r
+        end
+        if d.garden then -- the pad is part of the garden (module Villa): only a post to call the machine to
+            local post=at*C(-29,0,8)
+            part(post*C(0,2,0),1.1,4,1.1,0x23282E,M.Metal) part(post*C(0,4.15,0),1.5,.3,1.5,0xE8B820,M.Metal,true)
+            local eye=part(post*C(-.58,3,0),.1,.7,.7,0x62F0A0,M.Neon,true) eye.Name="PadLamp"
+            S.lifts[id]=post*C(-4,3.4,0)
+            prompt(post*C(-1.5,3,0),"Поставить мой вертолёт","Площадка в саду",Enum.KeyCode.R).Triggered:Connect(function(p) if S.home(p)==id then S.swap(p) else tell(p,"note","ВАШ ВЕРТОЛЁТ ЖДЁТ У ВАШЕГО ДОМА") end end)
+            continue
+        end
         part(at*C(0,-.8,0),D,1.6,D,0x343A41,M.Concrete).Name="Helideck"
         for _,q in ipairs({-1,1}) do
             part(at*C(q*D/2,-.6,0),1,2.2,D+2,0xE8B820,M.Metal,true) part(at*C(0,-.6,q*D/2),D+2,2.2,1,0xE8B820,M.Metal,true)
@@ -232,10 +249,6 @@ function Copter.server(c)
             local h=d[2]-d.foot
             for _,a in ipairs({-1,1}) do for _,b in ipairs({-1,1}) do part(at*C(a*24,-1.6-h/2,b*20),2.6,h,2.6,0x39414A,M.Metal,true) beam(at*V(a*24,-2,b*20),at*V(-a*24*.2,-h,b*20),1) end end
         end
-        if d.bridge then
-            local a,b=V(X+d.bridge[1],d[2]-1,d.bridge[2]),(at*C(-D/2,-1,-D/2+8)).Position
-            part(CFrame.lookAt((a+b)*.5,b),9,1,(a-b).Magnitude+6,0x8A7A66,M.WoodPlanks) part(C(a)*C(-6,-2.6,0)*A(0,0,.42),13,1,10,0x8A7A66,M.WoodPlanks)
-        end
         -- the lift down
         local box=at*C(-D/2+6,0,-D/2+6)
         part(box*C(0,5,0),9,10,9,0x23282E,M.Metal) part(box*C(0,10.4,0),10,.8,10,0xE8B820,M.Metal)
@@ -243,11 +256,6 @@ function Copter.server(c)
         local call=part(box*C(0,9.3,4.7),6,1,.2,0x101317,M.SmoothPlastic,true)
         local g=Instance.new("SurfaceGui") g.Face=Enum.NormalId.Back g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40 g.LightInfluence=0 g.Parent=call
         local w=Instance.new("TextLabel") w.BackgroundTransparency=1 w.Size=UDim2.fromScale(1,1) w.Text="ЛИФТ  •  ДОМОЙ" w.TextScaled=true w.Font=Enum.Font.GothamBold w.TextColor3=Color3.new(1,1,1) w.Parent=g
-        local function prompt(at_,action,object,key,off)
-            local q=part(at_,1,1,1,0,nil,true) q.Transparency=1
-            local r=Instance.new("ProximityPrompt") r.Style=Enum.ProximityPromptStyle.Custom r.ActionText=action r.ObjectText=object r.KeyboardKeyCode=key r.HoldDuration=.2 r.MaxActivationDistance=11 r.RequiresLineOfSight=false r.UIOffset=Vector2.new(0,off or 0) r.Parent=q
-            return r
-        end
         S.lifts[id]=box*C(0,3.4,9)
         prompt(box*C(-1.5,4,5),"Спуститься",Copter.title and Copter.title(id) or "Лифт",Enum.KeyCode.E).Triggered:Connect(function(p) if not S.fly[p] and c.down then c.down(p,id) end end)
         prompt(box*C(1.5,4,5),"Поставить мой вертолёт","Площадка дома",Enum.KeyCode.R,76).Triggered:Connect(function(p) if S.home(p)==id then S.swap(p) else tell(p,"note","ВАШ ВЕРТОЛЁТ ЖДЁТ НА КРЫШЕ ВАШЕГО ДОМА") end end)

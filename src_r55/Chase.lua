@@ -180,6 +180,48 @@ function Chase.graph(R)
         end
         return n.x,n.z
     end
+    -- R80: the whole way as a line along the streets (map and radar): from the road next to the start to the road next to the goal
+    function net.way(px,pz,tx,tz)
+        local g,t=net.locate(tx,tz)
+        local e,s=net.locate(px,pz)
+        local out={}
+        local function put(x,z)
+            local l,k=out[#out],out[#out-1]
+            if l and abs(l[1]-x)+abs(l[2]-z)<3 then return end
+            if l and k then -- straight on: one long piece instead of two
+                local ax,az,bx,bz=l[1]-k[1],l[2]-k[2],x-l[1],z-l[2]
+                if ax*bx+az*bz>0 and abs(ax*bz-az*bx)<.012*sqrt((ax*ax+az*az)*(bx*bx+bz*bz)) then l[1],l[2]=x,z return end
+            end
+            out[#out+1]={x,z}
+        end
+        local function along(p,a,b)
+            if p.road.closed then
+                local d=b>a and 1 or -1 local k=a+d*45
+                while (b-k)*d>30 do local x,z=net.at(p.road,p.s0+k) put(x,z) k+=d*45 end
+            end
+            local x,z=net.at(p.road,p.s0+b) put(x,z)
+        end
+        local sx,sz,_,_,half=net.at(e.road,e.s0+s)
+        if (sx-px)^2+(sz-pz)^2>((half or 22)+8)^2 then put(px,pz) end -- from a house or a park: the way to the street first
+        put(sx,sz)
+        if e==g then along(e,s,t) else
+            local dist=net.tree(g,t)
+            local n=s+dist[e.a.id]<e.len-s+dist[e.b.id] and e.a or e.b
+            along(e,s,n==e.a and 0 or e.len)
+            for _=1,80 do
+                local q=net.follow(n,e,dist,g,t)
+                if not q then break end
+                local from=q.a==n and 0 or q.len
+                if q==g then along(q,from,t) break end
+                along(q,from,q.len-from)
+                e,n=q,q.a==n and q.b or q.a
+            end
+        end
+        local ex,ez=out[#out][1],out[#out][2]
+        if (ex-tx)^2+(ez-tz)^2>12^2 then put(tx,tz) end
+        if #out<2 then out={{px,pz},{tx,tz}} end
+        return out
+    end
     R.graph=net
     return net
 end
@@ -1279,7 +1321,7 @@ function Chase.client(c)
         burst=function() c.ui:message("ШИНА ПРОБИТА",2.6,M.time) if c.pop then c.pop() end end,
         store=function(k) k.model.Parent=nil end,
         show=function(k,quiet)
-            k.model.Parent=c.scene k.lit=nil k.doorsOpen=nil k.px=nil
+            k.model.Parent=c.scene k.lit=nil k.doorsOpen=nil k.px=nil k.heads=nil
             if k.guns and not k.dead then k.guns=nil if G.mendTraffic then G.mendTraffic(k.model) end end -- a fresh car, not the shot one
             if G.trafficDoor then G.trafficDoor(k.model,"L",0) G.trafficDoor(k.model,"R",0) end
             if not quiet and not k.siren then k.siren=c.sound(1,8,.9,k.model.PrimaryPart or k.model:FindFirstChildWhichIsA("BasePart"),true) end
@@ -1309,6 +1351,10 @@ function Chase.client(c)
             for _,k in ipairs(cops) do
                 local v=k.v
                 lamps(k,(k.dead or k.leave) and -1 or phase)
+                -- R80: at night they drive with their headlamps on like everybody else
+                local night,stop=G.lightsOn==true and not k.dead,v.brake==true and not k.dead
+                local heads=(night and 2 or 0)+(stop and 1 or 0)
+                if k.heads~=heads then k.heads=heads if G.trafficLamps then pcall(G.trafficLamps,k.model,night,stop) end end
                 if k.siren then
                     local loud=(k.leave or k.quiet or k.out or k.unit=="army") and 0 or .9
                     if k.siren.Volume~=loud then k.siren.Volume=loud end
@@ -1328,12 +1374,14 @@ function Chase.client(c)
             end
             if block then for _,b in ipairs(block.cars) do
                 lamps(b.cop,phase)
+                local night=G.lightsOn==true if b.cop.heads~=night then b.cop.heads=night if G.trafficLamps then pcall(G.trafficLamps,b.cop.model,night,false) end end
                 if not b.set or b.free and b.free.rest<.5 then b.set=true b.cop.model:PivotTo(C(b.x,.055,b.z)*A(0,-b.yaw,0)) end
             end end
         end})
     local tick=M.tick
     function M.tick(dt,v,tx,tz,foot,stars,time) M.time=time return tick(dt,v,tx,tz,foot,stars,time) end
     street.waypoint=M.net.corner
+    street.way=M.net.way
     street.clearCops=M.clear
     return M
 end

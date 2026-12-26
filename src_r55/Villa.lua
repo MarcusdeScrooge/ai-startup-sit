@@ -292,15 +292,11 @@ function Villa.build(K,f)
         part(t*C(0,1.9,0),.12,3.4,40,0x20262B,M.Fabric,{alpha=.45,soft=true}) part(t*C(0,3.6,0),.16,.3,40,0xF7F7F4,M.Fabric,{ghost=true,soft=true}) for _,q in ipairs({-1,1}) do T.disc(t*C(0,2,q*20),4,.4,DARK,M.Metal) end
         for _,q in ipairs({-1,1}) do part(t*C(q*52,5.5,0),.12,11,56,0x9AA4A8,M.DiamondPlate,{alpha=.8,soft=true}) for i=-1,1 do part(t*C(q*52,6,i*28),.4,12,.4,DARK,M.Metal) end end
         for _,q in ipairs({{-1,-1},{1,1}}) do local l=t*C(q[1]*30,0,q[2]*27) part(l*C(0,9,0),.5,18,.5,DARK,M.Metal) local b=glow(l*C(0,18,-q[2]*1.4),2.6,.4,1.8,0xF4FBFF) T.point(b,0xEAF6FF,46,1.3) end
-        local h=g(x0+214,0,z1-56)
+        local h=g(x0+214,0,z1-56) -- the same place as Copter.decks.beach
         T.disc(h*C(0,.16,0),.24,50,0x3A4046,M.Concrete) T.disc(h*C(0,.26,0),.1,44,0xF0B84A,M.SmoothPlastic,{ghost=true,soft=true}) T.disc(h*C(0,.3,0),.1,41.6,0x3A4046,M.Concrete,{ghost=true,soft=true})
         for _,q in ipairs({{-5.5,0,2.4,16},{5.5,0,2.4,16},{0,0,11,2.4}}) do part(h*C(q[1],.38,q[2]),q[3],.06,q[4],0xF7F7F4,M.SmoothPlastic,{ghost=true,soft=true}) end
         for i=0,7 do glow(h*A(0,i*pi/4,0)*C(0,.5,24),.7,.4,.7,0x6BFF9E) end
-        -- a small helicopter
-        local b=h*C(0,3.4,0)*A(0,2.5,0)
-        T.part(b,7.4,7,13,0x14181D,M.SmoothPlastic,{shape=Enum.PartType.Ball,refl=.12}) T.part(b*C(0,.5,-3.2),6.6,5.6,8,0x7FB8C8,M.Glass,{shape=Enum.PartType.Ball,alpha=.35,refl=.15}) part(b*C(0,.9,9.4)*A(.05,0,0),1.5,1.6,13,0x14181D,M.SmoothPlastic) part(b*C(0,3.1,15.4)*A(-.4,0,0),.4,5,2.2,0xC9A66A,M.Metal) part(b*C(0,.9,14.4),5.4,.25,1.6,0x14181D,M.Metal)
-        part(b*C(0,4,.4),1,1.8,1.6,DARK,M.Metal,{ghost=true}) for i=0,3 do part(b*C(0,4.9,.4)*A(0,.4+i*pi/2,0)*C(0,0,-9.4),.9,.1,18.4,0x23272C,M.Metal,{ghost=true}) end part(b*C(.7,3.2,15.6)*A(.5,0,0),.12,4.8,.4,0x23272C,M.Metal,{ghost=true})
-        for _,q in ipairs({-1,1}) do part(b*C(q*2.9,-3,0),.4,.4,12,0xC9D0D6,M.Metal) for _,z in ipairs({-3,3}) do part(b*C(q*2.7,-2,z)*A(0,0,q*.25),.3,2.4,.3,0xC9D0D6,M.Metal,{ghost=true}) end end
+        -- the owner's own machine stands here (Copter.decks.beach); R80: the model of boxes that used to take its place is gone
         local k=g(x0+128,0,z1-40)
         T.disc(k*C(0,.3,0),.6,18,0xD8D2C6,M.Marble) for i=0,5 do T.disc(k*A(0,i*pi/3,0)*C(0,5,-8),9.4,.8,WHITE,M.SmoothPlastic) end T.disc(k*C(0,9.9,0),.8,19,WHITE,M.SmoothPlastic) for i=0,5 do local r=k*C(0,11.2,0)*A(0,i*pi/3,0) part(r*C(0,.4,-4.6)*A(-.35,0,0),8,.3,10,0x8A6244,M.Wood,{ghost=true}) end
         T.sofa(k*C(0,.6,5),9,0xE9E3D6,M.Fabric) seat(T,k*C(-1.6,2.3,4.9)) seat(T,k*C(1.6,2.3,4.9)) T.disc(k*C(0,1.5,0),.3,4,0xA97C50,M.Wood) local kl=glow(k*C(0,9.3,0),1.4,.3,1.4,0xFFE2B4) T.point(kl,0xFFD9A0,24,1.2)
