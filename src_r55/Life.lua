@@ -255,8 +255,8 @@ function Life.client(c)
     local words=game:GetService("TextService")
     function L.say(msg,sec) -- R80: as high as its text needs
         toastText.Text=msg toast.Visible=true toastEnd=os.clock()+(sec or 3)
-        local h=max(58,math.ceil(words:GetTextSize(msg,19,toastText.Font,Vector2.new(536,400)).Y)+22)
-        toast.Size=U(560,h) toastText.Size=U(540,h)
+        local h=math.max(58,math.ceil(words:GetTextSize(msg,19,toastText.Font,Vector2.new(536,400)).Y)+22)
+        toast.Size=UDim2.fromOffset(560,h) toastText.Size=UDim2.fromOffset(540,h)
     end
     -- ---------- big map ----------
     local map

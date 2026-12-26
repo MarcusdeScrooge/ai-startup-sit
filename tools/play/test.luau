@@ -5208,14 +5208,14 @@ do
         ui:message(m,9,now) local b=nil for _,q in ipairs(ui.gui:GetDescendants()) do if q:IsA("TextLabel") and q.Text==m then b=q end end assert(b,"no message") local size=TS:GetTextSize(m,18,b.Font,Vector2.new(b.Size.X.Offset,900)) assert(size.Y<=b.Size.Y.Offset and b.Parent.Size.X.Offset<=ui.width,"text runs out: "..m) end
       v.front=.9 v.rear=.7 v.radiator=.9 v.engine=.6 v.corners={.95,.7,.97,.4} v.damage={.9,.8,.7,.7,.6,.6} v.jam={true,true} rig.skin.dmg.glass={2,2,1,1} rig.skin.dmg.airbag=true frames(20)
       local dg=pg:FindFirstChild("NYDDamage") local over=0 local rows=0 for _,r in ipairs(dg:GetDescendants()) do if r.Name:find("^Row%d") and r.Visible then rows+=1 local a,b=r.Part,r.State local wa=TS:GetTextSize(a.Text,a.TextSize,a.Font,Vector2.new(900,40)).X local wb=TS:GetTextSize(b.Text,b.TextSize,b.Font,Vector2.new(900,40)).X if a.Position.X.Offset+wa>r.Size.X.Offset-6-wb+1 then over+=1 report("TEXT80 overlap",a.Text,b.Text,math.floor(wa),math.floor(wb)) end end end
-      report("TEXT80",vp.X,vp.Y,"rows",rows,"overlapping",over) assert(over==0,"overlap") shot("damage-"..vp.X) end
+      report("TEXT80",vp.X,vp.Y,"rows",rows,"overlapping",over) assert(over==0,"overlap") shot((vp.X>1000 and "land" or vp.X>vp.Y and "phone" or "port").."_damage80") end
     VIEW=Vector2.new(1180,820) ui:layout(1180,820) index=1 spawn() place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi}) frames(4)
     local quiet=0 for _,p in ipairs(ui.pins) do if p.kind=="radar" or p.kind=="drift" or p.kind=="fish" then quiet+=1 end end report("MAPS80 dots on the small map",#ui.pins,"quiet ones",quiet) assert(quiet==0)
     -- the way runs along the streets
     local far,worst_,n=0,0,0 local list=R.extra for i=1,#list do local a,b=list[i],list[(i*17)%#list+1] if a~=b then local w=G.life.trace(a.p.X,a.p.Z,b.p.X,b.p.Z) n+=1 for k=1,#w-1 do local p,q=w[k],w[k+1] local len=math.sqrt((p[1]-q[1])^2+(p[2]-q[2])^2) local last=k==1 or k==#w-1 for t=0,8 do local x,z=p[1]+(q[1]-p[1])*t/8,p[2]+(q[2]-p[2])*t/8 local e,gap=R.near(x,z) if (not e or gap>40) and not last then far+=1 worst_=math.max(worst_,len) break end end end end end
     report("MAPS80 ways",n,"pieces across houses",far,string.format("longest %.0f",worst_)) 
     G.openMap() frames(10) task.wait(.3) frames(4) local names={} for _,q in ipairs(pg:GetDescendants()) do if q.Name:find("^MapIcon_radar") or q.Name:find("^MapIcon_drift") or q.Name=="MapKind_radar" or q.Name=="MapKind_drift" then names[#names+1]=q.Name end end assert(#names==0,"still there: "..table.concat(names," "))
-    for _,s in ipairs(R.extra) do if s.kind=="bank" then G.life.go(s,true) break end end frames(6) shot("map") if G.life.close then G.life.close() end frames(4) _G.DUMP=table.concat(pics,"\n") report("TEXT80 PASS")
+    for _,s in ipairs(R.extra) do if s.kind=="bank" then G.life.go(s,true) break end end frames(6) shot("land_map80") if G.life.close then G.life.close() end frames(4) _G.DUMP=table.concat(pics,"\n") report("TEXT80 PASS")
   end)
   guard("villa80",function() -- R80: the owner's helicopter in the garden of the beach house
     local Co=module("Copter") local S=H.copter local d=Co.decks.beach local site=workspace:FindFirstChild("NYDHelidecks") local sea,post=0,0 for _,p in ipairs(site:GetDescendants()) do if p:IsA("BasePart") then local x,z=p.Position.X-R.origin,p.Position.Z if (x-3384)^2+(z-1240)^2<60^2 then sea+=1 end if (x-d[1])^2+(z-d[3])^2<50^2 then post+=1 end end end
@@ -8052,7 +8052,7 @@ do
     local oldDaily,oldQuality=pr.daily,G.quality pr.daily=math.floor(os.time()/86400)
     index=1 spawn() G.placeExit() place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi}) wait_(1.5)
     local priorNav,priorManual=L.nav,L.manual local beforeFilter=L.mapFilter local before=pr.cash
-    local points=R.extra local count=#points assert(count>45,"expected real city places")
+    local points={} for _,s in ipairs(R.extra) do if not module("Atlas").QUIET[s.kind] then points[#points+1]=s end end local count=#points assert(count>45,"expected real city places")
     local groupCounts={} local by={}
     for _,s in ipairs(points) do by[s.id]=s groupCounts[s.group]=(groupCounts[s.group] or 0)+1 end
     local function rect(f)

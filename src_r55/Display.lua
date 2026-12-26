@@ -458,7 +458,7 @@ function UI.create(G,player,input,R,palette,action)
     local words=game:GetService("TextService")
     function ui:fitMessage()
         local W=self.width or 1280
-        local room=math.min(W-(self.portrait and 40 or 420),640)
+        local room=math.min(W-(self.portrait and 40 or 780),640) -- between the small map and the buttons
         local size=words:GetTextSize(toast.Text,18,toast.Font,Vector2.new(room-40,400))
         local w,h=math.clamp(math.ceil(size.X)+44,220,room),math.max(50,math.ceil(size.Y)+26)
         banner.Size=U(w,h) toast.Size=U(w-36,h) toast.Position=U(18,0)

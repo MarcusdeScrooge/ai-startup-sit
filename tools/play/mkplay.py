@@ -37,11 +37,13 @@ def modules():
         src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Copter","Guards","Convoy","Heist","Showroom","Liberty","Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise") else rdmod(m)}\nend)() end'''
     assert max(len(x) for x in src.values())<199000,{k:len(x) for k,x in src.items() if len(x)>150000}
     names=list(src); raw=''.join(src[n] for n in names).encode(); t=tempfile.NamedTemporaryFile().name; open(t+'.txt','wb').write(raw)
-    js="const z=require('zlib'),f=require('fs');const b=f.readFileSync(process.argv[1]+'.txt');f.writeFileSync(process.argv[1]+'.z',z.zstdCompressSync(b,{pledgedSrcSize:b.length,params:{[z.constants.ZSTD_c_compressionLevel]:12}}))"
+    js="const z=require('zlib'),f=require('fs');const b=f.readFileSync(process.argv[1]+'.txt');f.writeFileSync(process.argv[1]+'.z',z.zstdCompressSync(b,{pledgedSrcSize:b.length,params:{[z.constants.ZSTD_c_compressionLevel]:22,[z.constants.ZSTD_c_enableLongDistanceMatching]:1}}))"
     subprocess.run(['node','-e',js,t],check=True); import base64
-    z=base64.b64encode(open(t+'.z','rb').read()).decode()
+    # base 85 instead of base 64 (R80): a script may have 1 MB and the modules alone took 720 KB of it
+    zb=open(t+'.z','rb').read(); z=base64.b85encode(zb+b'\0'*(-len(zb)%4)).decode()
     for e in ('.txt','.z'): os.remove(t+e)
-    o='local MODS={}\ndo local E=REAL:GetService("EncodingService") local all=buffer.tostring(E:DecompressBuffer(E:Base64Decode(buffer.fromstring("'+z+'")),Enum.CompressionAlgorithm.Zstd)) local at=1\n'
+    o='local MODS={}\ndo local E=REAL:GetService("EncodingService") local function b85(s,size) local abc="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~" local rev=buffer.create(256) for i=1,85 do buffer.writeu8(rev,abc:byte(i),i-1) end local r,src=buffer.readu8,buffer.fromstring(s) local n=#s//5 local out=buffer.create(n*4) for i=0,n-1 do local k=i*5 buffer.writeu32(out,i*4,bit32.byteswap((((r(rev,r(src,k))*85+r(rev,r(src,k+1)))*85+r(rev,r(src,k+2)))*85+r(rev,r(src,k+3)))*85+r(rev,r(src,k+4)))) end local cut=buffer.create(size) buffer.copy(cut,0,out,0,size) return cut end\n'
+    o+='local all=buffer.tostring(E:DecompressBuffer(b85("'+z+'",'+str(len(zb))+'),Enum.CompressionAlgorithm.Zstd)) local at=1\n'
     o+='local box=Instance.new("Folder") box.Name="NYDTestModules" box.Parent=REAL:GetService("ServerStorage")\n'
     o+='for _,q in ipairs({'+','.join('{"%s",%d}'%(n,len(src[n].encode())) for n in names)+'}) do local m=Instance.new("ModuleScript") m.Name=q[1] m.Source=all:sub(at,at+q[2]-1) at+=q[2] m.Parent=box MODS[q[1]]=function(game,script,req) return require(m)(game,script,req,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) end end end\n'
     o+='''-- A server ModuleScript has one instance for both Server and MidtownService.
