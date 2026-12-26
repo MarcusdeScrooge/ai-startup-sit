@@ -25,7 +25,7 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 78, "Incomplete game scripts")
+    assert(count == 79, "Incomplete game scripts")
     -- R57: the car materials must travel in the file: a running game may not write their maps
     local shelf=place:GetService("MaterialService")
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
@@ -48,6 +48,7 @@ for _,k in ipairs({"Vector2","Vector3","CFrame","Color3","UDim2","Enum","Instanc
 end
 local function readModule(name)
     local src=sources[name]:gsub('local Cabin=require%b()',"local Cabin={}") -- the cockpit interiors are tested in the engine
+    src=src:gsub('local Force=require%b()',"local Force=R68")
     return luau.load(src, {environment=safe, injectGlobals=false, debugName=name})()
 end
 local R,D,cars = readModule("Region"),readModule("Dynamics"),readModule("Motors")
@@ -79,9 +80,11 @@ for _,entry in ipairs(R.places) do
     end
 end
 assert(place.ServerScriptService.Apex.Cops.ClassName=="ModuleScript")
+safe.R68=readModule("Force")
 local cops=readModule("Cops")
 assert(cops.count(0)==0 and cops.count(1)==2 and cops.count(2)==4 and cops.count(5)==6)
-assert(cops.chance(10)>cops.chance(80))
+assert(cops.accuracy(10,0,false,2,2,false)>cops.accuracy(80,0,false,2,2,false))
+assert(not cops.mayFire(1,true,false,false,true,10,false) and cops.mayFire(2,false,false,false,true,40,false))
 local a={}
 assert(not cops.contact(a,10,1,true,true,6) and not cops.contact(a,11,1,true,true,6))
 assert(not cops.contact(a,12,1,true,false,5) and not cops.contact(a,13,1,true,true,5))

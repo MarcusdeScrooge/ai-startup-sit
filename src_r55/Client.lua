@@ -1155,7 +1155,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R67" versionTag.Parent=hud
+versionTag.Text="NYD R68" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1297,6 +1297,7 @@ input.InputBegan:Connect(function(io,processed)
 end)
 if footRemote then
     footRemote.OnClientEvent:Connect(function(op,kind,fine,turn)
+        if op=="force" then if street.force then G.safe("forceEvent",street.force.event,kind,fine) end return end
         if op=="patrolImpact" then
             if not garage and rig and v and typeof(kind)=="Vector3" and typeof(fine)=="Vector3" and type(turn)=="table" then
                 D.patrolState(v,turn[1])
@@ -1386,58 +1387,7 @@ player:GetAttributeChangedSignal("Cash"):Connect(function()
     end
     lastCash=cash
 end)
--- Police helicopter from four stars: circles overhead with a searchlight and keeps the police on you.
-local heli
-local function heliTick(dt,tx,tz,n)
-    if n<4 or garage then
-        if heli then heli.model:Destroy() heli=nil end
-        return
-    end
-    if not heli then
-        local m=Instance.new("Model") m.Name="PoliceHeli"
-        local function hp(size,cf,color,mat,shape)
-            local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false
-            p.Size=size p.CFrame=cf p.Color=color p.Material=mat or Enum.Material.SmoothPlastic
-            if shape then p.Shape=shape end p.Parent=m return p
-        end
-        local body=hp(Vector3.new(6,5,12),CFrame.new(),Color3.fromRGB(20,24,40),Enum.Material.Metal)
-        hp(Vector3.new(5.6,3,4),CFrame.new(0,.6,-5.4),Color3.fromRGB(60,90,120),Enum.Material.Glass)
-        hp(Vector3.new(6.05,1,9),CFrame.new(0,-.4,.5),Color3.fromRGB(235,238,240))
-        hp(Vector3.new(1.2,1.2,12),CFrame.new(0,1,11),Color3.fromRGB(20,24,40),Enum.Material.Metal)
-        hp(Vector3.new(.3,4,2.4),CFrame.new(.7,2,16.4),Color3.fromRGB(20,24,40),Enum.Material.Metal)
-        for _,x in ipairs({-2.6,2.6}) do hp(Vector3.new(.3,.3,10),CFrame.new(x,-3.4,0),Color3.fromRGB(40,40,44),Enum.Material.Metal) end
-        local rotor=hp(Vector3.new(30,.2,1.2),CFrame.new(0,3.2,0),Color3.fromRGB(30,30,32),Enum.Material.Metal)
-        local rotor2=hp(Vector3.new(1.2,.2,30),CFrame.new(0,3.2,0),Color3.fromRGB(30,30,32),Enum.Material.Metal)
-        local tail=hp(Vector3.new(.2,5,.6),CFrame.new(1,2,16.6),Color3.fromRGB(30,30,32),Enum.Material.Metal)
-        local lampPart=hp(Vector3.new(1,1,1),CFrame.new(0,-2.8,-4),Color3.fromRGB(255,255,230),Enum.Material.Neon,Enum.PartType.Ball)
-        local spot=Instance.new("SpotLight") spot.Face=Enum.NormalId.Front spot.Angle=28 spot.Range=180 spot.Brightness=6 spot.Color=Color3.fromRGB(255,250,225) spot.Parent=lampPart
-        local beacon=hp(Vector3.new(.6,.6,.6),CFrame.new(0,-2.4,6),Color3.fromRGB(255,40,40),Enum.Material.Neon,Enum.PartType.Ball)
-        m.PrimaryPart=body
-        m.Parent=scene
-        local rel={}
-        for _,p in ipairs(m:GetChildren()) do rel[p]=p.CFrame end
-        heli={model=m,rel=rel,rotor=rotor,rotor2=rotor2,tail=tail,lamp=lampPart,beacon=beacon,angle=math.random()*6.28,spin=0,x=tx+120,z=tz}
-    end
-    heli.angle+=dt*.35
-    heli.spin+=dt*28
-    local height=v.y
-    if street.on then local _,r=character() if r then height=r.Position.Y end end
-    local gx,gz=tx+math.cos(heli.angle)*75,tz+math.sin(heli.angle)*75
-    heli.x+=(gx-heli.x)*math.min(1,dt*.8) heli.z+=(gz-heli.z)*math.min(1,dt*.8)
-    local frame=CFrame.lookAt(Vector3.new(heli.x,height+115,heli.z),Vector3.new(tx,height+115,tz))*CFrame.Angles(-.12,0,0)
-    for p,r in pairs(heli.rel) do
-        if p==heli.rotor or p==heli.rotor2 then p.CFrame=frame*r*CFrame.Angles(0,heli.spin,0)
-        elseif p==heli.tail then p.CFrame=frame*r*CFrame.Angles(heli.spin*1.6,0,0)
-        elseif p==heli.lamp then p.CFrame=CFrame.lookAt((frame*r).Position,Vector3.new(tx,height,tz))
-        else p.CFrame=frame*r end
-    end
-    heli.beacon.Transparency=math.floor(now*2)%2==0 and 0 or .8
-    street.heliSeen=(street.heliSeen or 0)+dt
-    if street.heliSeen>2 then
-        street.heliSeen=0
-        if chase.range(v,street.on)>100 and street.visibleFrom(frame.Position,heli.model) then chase.spot() end
-    end
-end
+street.force=module("Force").client(G,street,chase,scene)
 G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
@@ -1717,7 +1667,7 @@ local function streetTick(dt)
     if onFoot then local _,hrp=character() if hrp then tx,tz=hrp.Position.X,hrp.Position.Z end end
     street.top=spec and spec.top
     if not garage then chase.tick(dt,v,tx,tz,onFoot,clamp(player:GetAttribute("Wanted") or 0,0,5),now) elseif #street.cops>0 then chase.clear() end
-    heliTick(dt,tx,tz,street.stars or 0)
+    G.safe("force",street.force.tick,dt,tx,tz,street.stars or 0)
 end
 -- Headlights: automatic (dusk to dawn) until the driver presses the button; then on or off as chosen (R49).
 G.lampChoice=nil

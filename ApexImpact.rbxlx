@@ -5319,7 +5319,7 @@ function A.fire()
 end
 street.fire=A.fire
 -- R67: an officer fires from the window of his moving patrol car
-function street.windowShot(from,to) report("pistol",from) muzzleFlash(from) streak(from,to) end
+function street.windowShot(from,to,kind,dust) report(kind or "pistol",from) muzzleFlash(from) streak(from,to) if dust then impact(to) end end
 -- ===================================================================== what the server says about shots
 function A.hitMark(kind) -- 1 hit, 2 head, 3 kill, 4 kill by a head shot
     kind=kind==true and 1 or tonumber(kind) or 0
@@ -8206,6 +8206,7 @@ return Career
           <ProtectedString name="Source"><![CDATA[-- R55: the police behind the wheel. A road graph made from Region, routes on it, cars that follow a reference line with
 -- rounded corners and choose a lane on it, roles for a chase, road blocks, a search after losing sight, and the way they
 -- arrive and leave. The physics is that of the player's car (Dynamics); money, stars and arrests stay on the server.
+local Force=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Force"))
 local Chase={}
 local sin,cos,abs,sqrt,min,max,floor,clamp=math.sin,math.cos,math.abs,math.sqrt,math.min,math.max,math.floor,math.clamp
 local pi=math.pi
@@ -8575,9 +8576,6 @@ function Chase.new(c)
     local pool={}                              -- finished police cars waiting for the next chase
     local spawnAt,scanAt,seenAt,orderAt,sentAt,noteAt,turnOf=0,0,-99,0,-99,-99,0
     local stopped,dt_=0,0
-    local LIMIT={215,238,262,276,288}          -- never faster than this, whatever the suspect drives
-    local SHARE={.80,.88,.93,.95,.97}          -- and never quite as fast as his car on a long straight
-    local ROLES={{"tail"},{"pit","tail"},{"left","right","cut"},{"pit","left","cut","right"},{"heavy","left","cut","right"}}
     street.searching=false street.search=0
 
     local function release(cop)
@@ -8635,16 +8633,16 @@ function Chase.new(c)
         end
         return best,score
     end
-    local function spawnCop(stars)
+    local function spawnCop(unit)
         local at=spawnSpot()
         if not at then return false end
-        local heavy=stars>=5 and true or false
-        if heavy then for _,k in ipairs(cops) do if k.heavy and not k.out then heavy=false end end end
+        local heavy=unit=="heavy"
         local cop
-        for i,p in ipairs(pool) do if (p.heavy==true)==heavy then cop=table.remove(pool,i) break end end
-        if not cop then cop=c.make(heavy and "heavy" or "patrol") if not cop then return false end cop.heavy=heavy end
+        for i,p in ipairs(pool) do if (p.unit or "patrol")==unit then cop=table.remove(pool,i) break end end
+        if not cop then cop=c.make(unit) if not cop then return false end end
+        cop.unit=unit cop.heavy=heavy cop.retire=nil cop.check=nil
         cop.v=D.start(at) cop.v.speed=65
-        cop.spec=heavy and c.heavySpec or c.spec
+        cop.spec=heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
         cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
         cop.box=cop.box or {cool=0,extra=0}
@@ -8710,7 +8708,7 @@ function Chase.new(c)
         local list={}
         for _,k in ipairs(cops) do if not k.dead and not k.leave and not k.out then list[#list+1]=k end end
         table.sort(list,function(a,b) return (a.far or 1e9)<(b.far or 1e9) end)
-        local roles=ROLES[max(1,stars)]
+        local roles=Force.tier(max(1,stars)).roles
         local free={} for i=1,#roles do free[i]=roles[i] end
         -- the big car rams, the one farthest away cuts off; the rest take what is left, near ones first
         for _,k in ipairs(list) do k.next=nil end
@@ -8720,7 +8718,7 @@ function Chase.new(c)
             local i=table.find(free,"cut")
             if i then
                 local k=list[#list]
-                if (k.far or 0)>130 then give(k,i) end
+                if not k.next and (k.far or 0)>130 then give(k,i) end
             end
         end
         for _,k in ipairs(list) do if not k.next then
@@ -8807,7 +8805,8 @@ function Chase.new(c)
         local half=L.half[clamp(floor(s/STEP)+3,1,L.n)]
         local room=max(2,half-HALF)
         local speed=cv.speed
-        local cap=min(LIMIT[max(1,stars)],max(168,(street.top or 230)*SHARE[max(1,stars)]))
+        local tier=Force.tier(max(1,stars))
+        local cap=min(tier.limit,max(168,(street.top or 230)*tier.share)+(cop.unit=="fast" and 18 or 0))
         cop.cap=cap
         local want,lane=cap,min(half*.16,5)
         local close=false
@@ -8842,7 +8841,7 @@ function Chase.new(c)
                 -- in front of him: let him come, then slow him down
                 want=clamp(along-(gap>-60 and 14 or 26),18,cap)
                 lane=clamp(pd,-room,room) close=true
-                if stars<=1 then lane=clamp(pd>0 and pd-10 or pd+10,-room,room) want=max(want,along) end
+                if tier.soft then lane=clamp(pd>0 and pd-10 or pd+10,-room,room) want=max(want,along) end
             elseif along<-12 and gap<260 then
                 -- he comes towards us: slow down, keep to the right, turn behind him
                 want=max(38,min(cap,gap*.55)) lane=room*.62 close=true
@@ -8856,7 +8855,7 @@ function Chase.new(c)
                     -- one behind the other, each a little to its own side
                     local rank=0
                     for _,k in ipairs(cops) do if k~=cop and k.ps and not k.out and not k.leave and (k.role=="tail" or along<40) and k.ps-k.s>0 and k.ps-k.s<gap then rank+=1 end end
-                    back=(stars<=1 and 36 or 25)+min(rank,3)*19 side=stars<=1 and 0 or (rank%2==0 and 4 or -4)
+                    back=(tier.soft and 36 or 25)+min(rank,3)*19 side=tier.soft and 0 or (rank%2==0 and 4 or -4)
                 elseif role=="left" then back=-3 side=-9.4
                 elseif role=="right" then back=-3 side=9.4
                 elseif role=="heavy" then back=21 end
@@ -9014,7 +9013,7 @@ function Chase.new(c)
         if ox*ox+oz*oz<26^2 then
             local b=cop.box b.x,b.y,b.z,b.yaw,b.velocity=cv.x,cv.y,cv.z,cv.yaw,cv.speed
             local closing=sqrt((sin(cv.travel)*cv.speed-sin(v.travel)*v.speed)^2+(cos(cv.travel)*cv.speed-cos(v.travel)*v.speed)^2)
-            if v.cool<=0 and closing>19 then
+            if v.cool<=0 and closing>19 and not Force.tier(street.stars).soft then
                 if D.contact(v,b,0,0) then
                     local u,w=sin(cv.yaw),cos(cv.yaw)
                     D.impact(cv,max(8,closing*.7),clamp((ox*w+oz*u)/4,-1,1),clamp((ox*u-oz*w)/8,-1,1),"car")
@@ -9090,12 +9089,19 @@ function Chase.new(c)
     local function roadBlock(stars,v)
         local b=M.block
         if b then
+            if not Force.tier(stars).block then
+                if not b.depart and c.spikes then c.spikes(nil) end
+                b.depart=b.depart or now
+                b.done=true
+                if not inView(b.x,b.z,700) or now-b.depart>=37 then M.unblock() blockAt=now+24 end
+                return
+            end
             local dx,dz=v.x-b.x,v.z-b.z
             local along,side=dx*sin(b.yaw)-dz*cos(b.yaw),dx*cos(b.yaw)+dz*sin(b.yaw)
             -- the strip: 34 studs before the cars, everything but the gap
             -- A staffed checkpoint can engage a moving suspect. Send once
             -- from an actual stopped unit, within the server dispatch radius.
-            if stars>=4 and not b.staffed and not street.searching and along<0
+            if Force.tier(stars).block and not b.staffed and not street.searching and along<0
                 and dx*dx+dz*dz<148^2 and math.abs(v.y)<6 and c.say then
                 local unit=b.cars[1]
                 if unit then
@@ -9130,11 +9136,11 @@ function Chase.new(c)
                     flow:loosen(k)
                 end
             end
-            local over=stars<4 or street.searching or now-b.at>45 or along>110 or d2>820^2
+            local over=not Force.tier(stars).block or street.searching or now-b.at>45 or along>110 or d2>820^2
             if over and (d2>300^2 or now-b.at>70 or stars==0) and not inView(b.x,b.z,700) then M.unblock() blockAt=now+24 end
             return
         end
-        if stars<4 or street.searching or street.on or now<blockAt or know.speed<62 or #cops<2 then return end
+        if not Force.tier(stars).block or street.searching or street.on or now<blockAt or know.speed<62 or #cops<2 then return end
         blockAt=now+1.5
         local e,t,dx,dz=net.locate(v.x,v.z)
         local r=e.road
@@ -9199,6 +9205,12 @@ function Chase.new(c)
         dt_=dt
         if stars~=street.stars then
             if street.stars==0 and stars>0 then spawnAt=now+(c.first or 6) know.x,know.z,know.at,know.yaw,know.speed=tx,tz,now,v.yaw,v.speed seenAt=now end
+            if stars>street.stars then
+                if street.stars>0 then spawnAt=now+5 end
+                M.hints=M.hints or {}
+                if c.note and not M.hints[stars] then M.hints[stars]=true c.note(Force.tier(stars).hint) end
+            end
+            M.sampleAt=nil
             street.stars=stars orderAt=0
         end
         if stars==0 and #cops==0 and not M.block then
@@ -9235,28 +9247,24 @@ function Chase.new(c)
             know.piece=net.locate(know.x,know.z)
         end
         -- come and go
-        local want=stars==0 and 0 or min(stars,4)
+        local tier=Force.tier(stars)
+        local want=#tier.cars
+        local missing=Force.roster(cops,tier)
         local active=0
         for i=#cops,1,-1 do
             local k=cops[i]
             local d2=(k.v.x-tx)^2+(k.v.z-tz)^2
-            if stars==0 and not k.leave and not k.dead then
+            if k.retire and not k.leave and not k.dead then
                 k.leave=true k.goal=nil k.routeAt=0
                 if k.out then k.out=nil k.parked=nil if c.doors then c.doors(k,false) end end
                 k.gone=now+26
             end
             if k.lost or k.dead and d2>260^2 or d2>1100^2 or k.out and d2>560^2
-                or k.leave and (d2>230^2 and not inView(k.v.x,k.v.z,700) or now>(k.gone or 1e9) and d2>200^2) then drop(i)
+                or k.leave and (d2>230^2 and not inView(k.v.x,k.v.z,700)) then drop(i)
             elseif not k.leave and not k.dead then active+=1 end
         end
-        if active>want then
-            -- a star less: the one farthest away goes home
-            local far,fd=nil,-1
-            for _,k in ipairs(cops) do if not k.leave and not k.dead and not k.out and (k.far or 0)>fd then far,fd=k,k.far or 0 end end
-            if far then far.leave=true far.goal=nil far.routeAt=0 far.gone=now+26 end
-        end
-        if active<want and now>=spawnAt and (not searching or active==0) then
-            if spawnCop(stars) then spawnAt=now+(active==0 and 1.6 or 3.4) else spawnAt=now+.35 end
+        if missing and active<want and now>=spawnAt and (not searching or active==0) then
+            if spawnCop(missing) then spawnAt=now+1.85 else spawnAt=now+.35 end
         end
         -- whoever was left far behind takes the next street: he comes back into play ahead of the runaway, never in view
         if stars>0 and not searching and now>=(M.recallAt or 0) then
@@ -9266,7 +9274,7 @@ function Chase.new(c)
             end
         end
         if stars>0 and now>=orderAt then orderAt=now+.8 if not searching then orders(stars) end end
-        if not foot and (stars>=4 or M.block) then roadBlock(stars,v) end
+        if M.block or not foot and Force.tier(stars).block then roadBlock(stars,v) end
         if stars>0 then look(v,tx,tz,foot) end
         -- for the street traffic: who drives with a siren, and what stands in the way
         local sirens=street.sirens or {} street.sirens=sirens table.clear(sirens) flow.sirens=sirens
@@ -9276,6 +9284,7 @@ function Chase.new(c)
             b.x,b.z,b.yaw,b.velocity,b.wreck=k.v.x,k.v.z,k.v.yaw,k.v.speed,abs(k.v.speed)<4 and (k.out~=nil or k.dead==true)
             things[#things+1]=b
         end
+        Force.obstacle(street,things,D,v,foot)
         if M.block then for _,b in ipairs(M.block.cars) do b.kind=0 b.wreck=true things[#things+1]=b end end
         for i,k in ipairs(cops) do
             if k.dead then continue end
@@ -9291,20 +9300,9 @@ function Chase.new(c)
             else
                 if now>=k.thinkAt or not k.line then k.thinkAt=now+.115+.01*(i%3) think(k,stars,foot) end
                 drive(k,dt)
-                -- R67: from three stars on the crew shoots from the window: aimed bursts, two cars at a time at most
-                if c.windowFire and stars>=3 and not foot and not searching and not k.leave and not k.dead and d>13 and d<98 and abs(v.y-cv.y)<9 then
-                    if not k.shotAt then k.shotAt=now+1.4+rnd()*1.6 k.rounds=3
-                    elseif now>=k.shotAt then
-                        if (k.rounds or 0)==3 and ((M.volley or 0)>now or not c.sight(k)) then k.shotAt=now+.5
-                        else
-                            if k.rounds==3 then M.volley=now+(stars>=5 and .55 or 1.1) end
-                            k.rounds-=1
-                            c.windowFire(k,v,clamp(.80-.0045*d-.0016*abs(v.speed-cv.speed),.2,.75)>rnd())
-                            M.stats.window=(M.stats.window or 0)+1
-                            if k.rounds<=0 then k.rounds=3 k.shotAt=now+({9,9,3.8,3,2.4})[stars]+rnd()*1.6 else k.shotAt=now+.17 end
-                        end
-                    end
-                else k.shotAt=nil end
+                if not foot and not searching and not k.leave and not k.dead and abs(v.y-cv.y)<9 then
+                    Force.windowStep(M,k,c,tier,now,d)
+                end
                 if not k.lost then bodies(k,v,foot) end
                 if k.stop and abs(cv.speed)<3 and not searching and not k.leave and d<62 and (foot or stopped>1.1) then
                     k.out=now k.parked=true cv.speed=0
@@ -9314,7 +9312,7 @@ function Chase.new(c)
                     M.stats.stopped=M.stats.stopped or now
                 end
                 if not k.leave and not searching and abs(cv.speed)>12 then sirens[#sirens+1]=k end
-                if stars==1 and not foot and not searching and d<95 and now-noteAt>14 and abs(v.speed)>20 then
+                if tier.soft and not foot and not searching and d<95 and now-noteAt>14 and abs(v.speed)>20 then
                     noteAt=now if c.note then c.note("ПОЛИЦИЯ: ПРИМИТЕ ВПРАВО И ОСТАНОВИТЕСЬ") end
                 end
             end
@@ -9344,6 +9342,7 @@ function Chase.client(c)
         local model3=G.trafficModel3
         local heavy=kind=="heavy"
         local m=heavy and model3 and model3("gclass_t3",0x15181F)
+            or kind=="fast" and model3 and model3("police_t3",0x182941)
             or model3 and (model3("police97_t3",0xFFFFFF) or model3("police_t3",0x0F1113))
             or G.trafficModel and (G.trafficModel("challenger_skin",0x0E1014,1) or G.trafficModel("gourami_lod",0x15181F,.92))
         if not m then return nil end
@@ -9400,6 +9399,7 @@ function Chase.client(c)
     local M
     M=Chase.new({R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
         spec=setmetatable({top=300,accel=50,grip=1.08},{__index=c.Motors[3]}),
+        fastSpec=setmetatable({top=314,accel=64,grip=1.15},{__index=c.Motors[3]}),
         heavySpec=setmetatable({top=292,accel=56,grip=1.04},{__index=c.Motors[5]}),
         sight=function(k) return street.visibleFrom(V(k.v.x,k.v.y+3.7,k.v.z),k.model) end,
         view=function() local f=workspace.CurrentCamera.CFrame return f.Position,f.LookVector end,
@@ -9409,18 +9409,9 @@ function Chase.client(c)
             return true,clamp((workspace:GetServerTimeNow()-from)/max(1,player:GetAttribute("SearchTime") or 20),0,1)
         end,
         say=function(op,...) c.foot:FireServer(op,...) end,
-        windowFire=function(k,v,hits)
-            if not street.windowShot then return end
-            local cop=C(k.v.x,k.v.y,k.v.z)*A(0,-k.v.yaw,0) local car=C(v.x,v.y,v.z)*A(0,-v.yaw,0)
-            local rel=car:PointToObjectSpace(cop.Position) local own=cop:PointToObjectSpace(car.Position)
-            local from=cop*V(own.X<0 and -3.7 or 3.7,3.7,-1.7)
-            local broad=abs(rel.X)*1.7>abs(rel.Z) local side=rel.X<0 and -1 or 1
-            local r=function(a_,b_) return a_+math.random()*(b_-a_) end
-            local at=broad and V(side*3.7,r(.9,3.6),r(-6,6)) or V(r(-2.8,2.8),r(1,3.7),rel.Z<0 and -7.9 or 7.9)
-            if not hits then at+=V(r(-4,4),r(2.2,4),r(-4,4)) end
-            local to=car*at local d_=(to-from).Unit
-            street.windowShot(from,hits and to or to+d_*60)
-            if hits then c.foot:FireServer("windowshot",V(at.X/3.75,(at.Y-2.3)/2.3,at.Z/8),car:VectorToObjectSpace(d_)) end
+        windowFire=function(k)
+            local cf=C(k.v.x,k.v.y,k.v.z)*A(0,-k.v.yaw,0)
+            c.foot:FireServer("windowshot",cf*V(3.7,3.7,-1.7))
         end,
         note=function(text) c.ui:message(text,3,M and M.time or 0) end,
         burst=function() c.ui:message("ШИНА ПРОБИТА",2.6,M.time) if c.pop then c.pop() end end,
@@ -15313,6 +15304,644 @@ function A.client(c)
     return K
 end
 return A
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Force">
+        <Properties>
+          <string name="Name">Force</string>
+          <ProtectedString name="Source"><![CDATA[-- R68. Server owns shots, vehicle damage and the positions of special units.
+-- The local traffic simulation only supplies a candidate muzzle for a window shot.
+local Force={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local air={delay=5,arrivalJitter=6,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
+local tank={range=470,min=30,delay=20,arrivalJitter=5,warning=1.6,rest=7,spread=1,speed=45,
+    lead=.23,direct=45,radius=14,near=25,edge=10,replace=90,hits=4}
+Force.tiers={
+    [0]={cars={},roles={},count=0},
+    {cars={"patrol"},roles={"tail"},count=2,limit=215,share=.80,soft=true,hint="1 звезда: остановитесь"},
+    {cars={"patrol","patrol"},roles={"pit","tail"},count=4,limit=238,share=.88,
+        gun="pistol",rounds=2,extra=0,interval=.30,rest=3.25,jitter=.65,accuracy=.72,damage=3.1,body=6,range=104,foot=80,
+        hint="2 звезды: полиция открывает огонь"},
+    {cars={"patrol","fast","fast"},roles={"left","right","cut"},count=6,limit=262,share=.93,
+        gun="rifle",rounds=3,extra=1,interval=.17,rest=2.65,jitter=.70,accuracy=.83,damage=2.2,body=7,range=126,foot=94,
+        hint="3 звезды: на дороге перехватчики"},
+    {cars={"patrol","fast","fast","heavy"},roles={"heavy","left","cut","right"},count=6,limit=276,share=.95,
+        gun="rifle",rounds=3,extra=1,interval=.17,rest=2.4,jitter=.6,accuracy=.86,damage=1.7,body=8,range=138,foot=96,
+        block=true,air=air,hint="4 звезды: в воздухе вертолёт"},
+    {cars={"patrol","fast","fast","heavy"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,
+        gun="rifle",rounds=3,extra=1,interval=.17,rest=1.85,jitter=.45,accuracy=.89,damage=2.3,body=8,range=146,foot=99,
+        block=true,air=air,tank=tank,hint="5 звёзд: выехала бронетехника"},
+}
+Force.assets={{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
+function Force.tier(n) return Force.tiers[n] or Force.tiers[0] end
+function Force.roster(cops,tier)
+    local need=table.clone(tier.cars)
+    for _,k in ipairs(cops) do
+        if not k.leave and not k.dead then
+            local i=table.find(need,k.unit or "patrol")
+            if i then table.remove(need,i) else k.retire=true end
+        end
+    end
+    return need[1]
+end
+function Force.mayFire(n,foot,hands,calm,visible,d,blocked)
+    local r=Force.tier(n)
+    return r.gun~=nil and not blocked and visible and not calm and not (foot and hands and r.gun=="pistol")
+        and d<(foot and r.foot or r.range)
+end
+function Force.accuracy(d,speed,car,n,settle,hurried)
+    local r=Force.tier(n)
+    if not r.gun then return 0 end
+    local aim=r.accuracy-.0025*d-.0016*math.min(speed,150)-.12*math.max(0,1-settle/1.5)-(hurried and .12 or 0)
+    return math.clamp(car and aim or aim*.62,.05,.92)
+end
+-- One shared ground fire clock per suspect. More officers give wider coverage
+-- without multiplying the sustained damage. A change of weapon cancels the burst.
+function Force.round(s,r,t,random,owner)
+    if not r.gun then return false end
+    if s.gun~=r.gun then s.gun=r.gun s.at=t s.left=0 end
+    if t<s.at then return false end
+    if s.left==0 or t>s.at+.7 then
+        s.owner=owner s.left=r.rounds+(random()<.5 and r.extra or 0)
+    elseif owner~=s.owner then return false end
+    s.left-=1
+    s.at=t+(s.left==0 and r.rest+random()*r.jitter or r.interval)
+    return true
+end
+function Force.windowStep(m,k,c,r,t,d)
+    if not r.gun or d<=13 or d>=r.range or not c.windowFire then return end
+    -- A single candidate per sample for the entire convoy. The server
+    -- owns the only burst clock. Two random burst clocks drift out of phase.
+    if (m.sampleAt or 0)>t or (k.check or 0)>t then return end
+    if not c.sight(k) then k.check=t+.45 return end
+    m.sampleAt=t+.095
+    c.windowFire(k)
+    m.stats.windowSamples=(m.stats.windowSamples or 0)+1
+end
+function Force.excluded(p)
+    return p:GetAttribute("InApartment") or p:GetAttribute("InStore") or p:GetAttribute("InParking")
+        or p:GetAttribute("Studio") or (p:GetAttribute("ShopVisit") or 0)~=0 or p:GetAttribute("InScene")
+        or p:GetAttribute("SearchFrom")~=nil
+end
+local states=setmetatable({},{__mode="k"})
+local function state(p)
+    local s=states[p]
+    if not s then s={fire={}} states[p]=s end
+    return s
+end
+function Force.trigger(p,a,t,hot,n)
+    if a.aims~=hot then a.aims=hot if not a.arm then a.m:SetAttribute("Aim",hot or nil) end end
+    if not hot then
+        if t-(a.seen or 0)>.55 then a.aimAt=nil end
+        return false
+    end
+    a.seen=t
+    if not a.aimAt then a.aimStart=t a.aimAt=t+.74+math.random()*.36 a.sure=0 end
+    if t<a.aimAt or t<a.fire or Force.excluded(p) then return false end
+    if not Force.round(state(p).fire,Force.tier(n),t,math.random,a) then return false end
+    a.sure+=1
+    return true
+end
+function Force.view(p,look)
+    local s=state(p)
+    if os.clock()>=(s.nextView or 0) then s.view=look s.nextView=os.clock()+.08 end
+end
+local function target(p,t)
+    if Force.excluded(p) then return end
+    local char=p.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    local h=char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not h or h.Health<=0 then return end
+    if p:GetAttribute("OnFoot") then
+        if not char:FindFirstChildOfClass("Tool") and root.AssemblyLinearVelocity.Magnitude<3 then return end
+        return root.Position,h
+    end
+    local pos=p:GetAttribute("CarPos")
+    if not pos or p:GetAttribute("NoCar") or t-(p:GetAttribute("PatrolSample") or -100)>.95 then return end
+    return pos+V(0,2,0)
+end
+local function clear(p,a,b)
+    local rp=RaycastParams.new()
+    rp.FilterDescendantsInstances={p.Character,workspace:FindFirstChild("MidtownPatrol")}
+    rp.RespectCanCollide=true
+    return not workspace:Raycast(a,b-a,rp)
+end
+local function tell(p,op,data)
+    local remote=Force.remote
+    if remote then remote:FireClient(p,"force",op,data) end
+end
+function Force.hit(p,q,dir,damage)
+    local code,kind,wheel=Force.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
+    local hp=math.max(0,(p:GetAttribute("CarHealth") or 100)-damage)
+    p:SetAttribute("PatrolDamage",code)
+    p:SetAttribute("CarHealth",hp)
+    local remote=Force.remote
+    if remote then remote:FireClient(p,"patrolImpact",q,dir,{code,kind,wheel}) end
+    return hp
+end
+local function shoot(p,r,from,at,h,chance)
+    local hit=math.random()<chance
+    local point,q,dir
+    if hit and not h then
+        local car=C(at)*A(p:GetAttribute("PatrolGrade") or 0,-(p:GetAttribute("PatrolHeading") or 0),0)
+        local rel=car:PointToObjectSpace(from)
+        local offset=Force.vehicleAim({slot=math.random(0,4)},rel)
+        if rel.Y>math.max(math.abs(rel.X),math.abs(rel.Z)) then offset=V(offset.X*.8,2.25,offset.Z*.77) end
+        q=offset/V(3.75,2.3,8)
+        point=car*offset dir=car:VectorToObjectSpace((point-from).Unit)
+    elseif hit then point=at
+    else
+        local angle=math.random()*math.pi*2
+        point=at+V(math.cos(angle)*12,-(h and 2.8 or 1.94),math.sin(angle)*12)
+    end
+    if not clear(p,from,point) then return end
+    tell(p,"shot",{from,point,r.gun or "rifle",not hit})
+    if not hit then return end
+    if h then Force.region.damagePlayer(p,h,r.body,from)
+    elseif Force.hit(p,q,dir,r.damage)==0 then Force.bust(p,"wasted") end
+end
+function Force.window(p,from,n)
+    local t=os.clock()
+    local r=Force.tier(n)
+    if not r.gun or typeof(from)~="Vector3" or not (from.Magnitude<1e6) or p:GetAttribute("OnFoot") then return end
+    local s=state(p)
+    if t<(s.check or 0) or (s.fire.gun==r.gun and t<s.fire.at) then return end
+    s.check=t+.07
+    local at=target(p,t)
+    if not at then return end
+    local d=(from-at).Magnitude
+    if d<8 or d>r.range+10 or math.abs(from.Y-at.Y)>11 or not clear(p,from,at) then return end
+    if not Force.round(s.fire,r,t,math.random,"window") then return end
+    shoot(p,r,from,at,nil,Force.accuracy(d,s.speed or 0,true,n,2,false))
+end
+
+-- The lock and the blast share the exact same point, including overpasses.
+function Force.lock(at,velocity,foot)
+    return at+velocity*tank.lead-V(0,foot and 2.85 or 1.93,0)
+end
+function Force.shellDamage(distance)
+    if distance<=4 then return tank.direct end
+    if distance>tank.radius then return 0 end
+    return tank.near-(tank.near-tank.edge)*(distance-4)/(tank.radius-4)
+end
+function Force.detonate(f,pos)
+    local p=f.p
+    tell(p,"blast",pos)
+    if not Force.tier(p:GetAttribute("Wanted")).tank then return end
+    local at,h=target(p,os.clock())
+    if not at or not clear(p,pos+V(0,.5,0),at) then return end
+    local damage=Force.shellDamage((at-pos).Magnitude)
+    if damage<=0 then return end
+    if h then Force.region.damagePlayer(p,h,damage,pos)
+    elseif Force.hit(p,V(0,-.2,-1),V(0,0,1),damage)==0 then Force.bust(p,"wasted") end
+end
+function Force.airRound(u,t,random)
+    if t<(u.nextShot or 0) then return false end
+    u.untilTime=u.untilTime or t+air.duration
+    if t>=u.untilTime then
+        u.untilTime=nil u.nextShot=t+air.rest+random()*air.jitter
+        return false
+    end
+    u.nextShot=t+air.interval
+    return true
+end
+function Force.crew(p)
+    local s=states[p]
+    if s and s.crew then local pos=s.crew s.crew=nil return pos end
+end
+-- Sweep the actual server rocket segment, clipped at its first world hit.
+function Force.rocket(p,k,a,b)
+    if k~="rocket" or not states[p] then return end
+    local s=states[p]
+    local nearest,point,unit=math.huge
+    local d=b-a
+    if d.Magnitude<.001 then return end
+    for _,u in ipairs(s.units or {}) do
+        if not u.dead and not u.exit and u.pos then
+            local center=u.pos+V(0,u.kind=="tank" and 3.8 or 0,0)
+            local length=math.clamp((center-a):Dot(d.Unit),0,d.Magnitude)
+            local hit=a+d.Unit*length
+            if (hit-center).Magnitude<(u.kind=="tank" and 7 or 6) and length<nearest then
+                nearest,unit,point=length,u,hit
+            end
+        end
+    end
+    if not unit then return end
+    unit.hits=(unit.hits or 0)+1
+    if unit.hits>=unit.spec.hits then
+        unit.dead=os.clock() unit.lock=nil
+        s[unit.kind.."Ready"]=unit.dead+unit.spec.replace
+        if unit.kind=="tank" then s.crew=unit.pos end
+        tell(p,"down",unit.kind)
+    end
+    return point
+end
+local function road(net,r,x)
+    local px,pz,dx,dz=net.at(r,x)
+    local e,_,along=Force.region.near(px,pz)
+    return V(px,e and e.a.y+e.grade*along or 0,pz),V(dx,0,dz)
+end
+local function hidden(p,s,at,pos)
+    local d=pos-at
+    return d.Magnitude>65 and (s.view and s.view:Dot(d.Unit)<.22 or not clear(p,at+V(0,6,0),pos+V(0,7,0)))
+end
+local function roadEntry(p,s,u,at)
+    local net=Force.net
+    local e,x,dx,dz=net.locate(at.X,at.Z)
+    if not e then return end
+    local forward=s.speed>5 and s.velocity.Unit or s.view or V(dx,0,dz)
+    local sign=forward:Dot(V(dx,0,dz))<0 and -1 or 1
+    for _,distance in ipairs({480,590,365,670,250}) do
+        local along=e.s0+x+distance*sign
+        if e.road.closed or along>=0 and along<=e.road.len then
+            local point,axis=road(net,e.road,along)
+            if hidden(p,s,at,point) then
+                u.road=e.road u.x=along u.sign=-sign u.pos=point u.axis=-axis*sign
+                u.stop=distance-115 u.snap=true
+                return true
+            end
+        end
+    end
+    -- A straight unobstructed avenue can occupy the entire view. Use a
+    -- cross street at an intersection ahead, then roll into that intersection.
+    for _,node in ipairs(net.nodes) do
+        local offset=V(node.x-at.X,0,node.z-at.Z)
+        if offset.Magnitude<600 and offset:Dot(forward)>105 and offset:Dot(forward.Unit)>.85*offset.Magnitude then
+            for _,link in ipairs(node.links) do
+                local r=link.road
+                local start=link.s0+(link.a==node and 0 or link.len)
+                local side=link.a==node and 1 or -1
+                local dist=math.min(240,link.len*.9)
+                local point,axis=road(net,r,start+dist*side)
+                if hidden(p,s,at,point) then
+                    u.road=r u.x=start+dist*side u.sign=-side u.pos=point u.axis=-axis*side
+                    u.stop=dist u.snap=true
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+local function moveTank(p,s,u,t,dt,at,h,active)
+    if not u.pos or not u.exit and not u.lock and (u.pos-at).Magnitude>700 and hidden(p,s,at,u.pos) then
+        if t<(u.retry or 0) then return end
+        u.retry=t+.65
+        if not roadEntry(p,s,u,at) then return end
+    end
+    local dist=(u.pos-at).Magnitude
+    if not u.lock and (u.exit or u.stop>0 and dist>90) then
+        local step=math.min(tank.speed*dt,u.exit and math.huge or u.stop)
+        local nextX=u.x+u.sign*step
+        if u.road.closed or nextX>=0 and nextX<=u.road.len then
+            u.x=nextX u.stop-=step
+            local point,axis=road(Force.net,u.road,u.x)
+            u.pos=point u.axis=axis*u.sign
+        else u.stop=0 end
+    end
+    local muzzle=u.pos+V(0,6.6,0)
+    if not active or dist<tank.min or dist>tank.range then
+        if u.lock then tell(p,"cancel") u.lock=nil end
+    elseif u.lock then
+        if t>=u.when then
+            if clear(p,muzzle,u.lock+V(0,.4,0)) and clear(p,muzzle,at) then
+                Force.blast({p=p,force=true},u.lock)
+            else tell(p,"cancel") end
+            u.lock=nil u.nextShot=t+tank.rest+math.random()*tank.spread
+        end
+    elseif t>=(u.nextShot or 0) then
+        u.nextShot=t+.35
+        local aim=Force.lock(at,s.velocity,h~=nil)
+        if (aim-u.pos).Magnitude>=tank.min and clear(p,muzzle,at) and clear(p,muzzle,aim+V(0,.4,0)) then
+            u.lock=aim u.when=t+tank.warning
+            tell(p,"lock",aim)
+        end
+    end
+end
+local function moveAir(p,s,u,t,dt,at,h,active)
+    local angle=t*.32
+    local goal=at+V(math.sin(angle)*89,0,math.cos(angle)*89)
+    if not u.pos then
+        local eye=s.view or V(0,0,1)
+        local horizontal=V(eye.X,0,eye.Z)
+        u.pos=at-(horizontal.Magnitude>.01 and horizontal.Unit or V(0,0,1))*360+V(0,300,0)
+        u.snap=true
+    end
+    if u.exit then goal=u.pos+u.axis*300 end
+    local flat=V(goal.X-u.pos.X,0,goal.Z-u.pos.Z)
+    local nextPos=u.pos+flat*math.min(1,dt*165/math.max(.1,flat.Magnitude))
+    if t>=(u.roofAt or 0) then
+        -- One broad phase, only for the helicopter. Margin covers travel until next scan.
+        u.roofAt=t+.4 u.roof=at.Y+109
+        for _,part in ipairs(workspace:GetPartBoundsInBox(C(nextPos.X,530,nextPos.Z),V(540,980,540))) do
+            if part.CanCollide and part.Position.Y<930 then
+                u.roof=math.max(u.roof,part.Position.Y+part.Size.Y*.5+25)
+            end
+        end
+    end
+    u.pos=V(nextPos.X,math.max(u.roof,u.pos.Y-dt*58),nextPos.Z)
+    if not u.exit then
+        local d=at-u.pos
+        u.axis=V(d.X,0,d.Z).Magnitude>1 and V(d.Z,0,-d.X).Unit or V(0,0,-1)
+    end
+    if active and (at-u.pos).Magnitude<air.range and Force.airRound(u,t,math.random) then
+        local from=u.pos+CFrame.lookAt(Vector3.zero,u.axis):VectorToWorldSpace(V(4,0,0))
+        if clear(p,from,at) then shoot(p,air,from,at,h,air.accuracy) end
+    end
+end
+local function unitStep(p,s,u,t,dt,at,h,active)
+    if u.dead then
+        if u.kind=="air" then
+            local fall=V(0,-dt*(12+(t-u.dead)*54),0)
+            local hit=workspace:Raycast(u.pos,fall)
+            u.pos+=fall
+            if hit or u.pos.Y<0 or t-u.dead>8 then tell(p,"crash",hit and hit.Position or u.pos) return false end
+        elseif t-u.dead>18 then return false end
+    else
+        if u.exit and (not u.pos or t-u.exit>35 or t-u.exit>3 and hidden(p,s,at,u.pos)) then return false end
+        if u.kind=="tank" then moveTank(p,s,u,t,dt,at,h,active)
+        else moveAir(p,s,u,t,dt,at,h,active) end
+    end
+    if u.pos then
+        tell(p,"move",{u.kind,u.pos,u.axis,u.lock or at,u.snap==true,u.exit~=nil})
+        u.snap=nil
+    end
+    return true
+end
+function Force.step(p,t)
+    local tier=Force.tier(p:GetAttribute("Wanted"))
+    local s=states[p]
+    if not tier.gun and not (s and (s.tank or s.air)) then
+        if s then s.airArrival=nil s.tankArrival=nil s.at=nil s.sample=nil s.fire.gun=nil end
+        return
+    end
+    s=s or state(p)
+    local dt=math.clamp(t-(s.last or t),0,.22)
+    s.last=t
+    local at,h=target(p,t)
+    local active=at~=nil
+    if active then
+        if not s.sample or t-s.sample>=.25 then
+            local delta=(at-(s.at or at))/math.max(.25,t-(s.sample or t))
+            s.velocity=delta.Magnitude<380 and delta or Vector3.zero
+            s.speed=s.velocity.Magnitude s.at=at s.sample=t
+        end
+    else at=s.at end
+    if not at then return end
+    if not tier.air and not (s.air or s.tank) then s.airArrival=nil s.tankArrival=nil return s end
+    s.units=s.units or {}
+    for _,kind in ipairs({"air","tank"}) do
+        local spec=tier[kind]
+        local u=s[kind]
+        if spec and not u and active then
+            local key=kind.."Arrival"
+            s[key]=s[key] or t+spec.delay+math.random()*spec.arrivalJitter
+            if t>=math.max(s[key],s[kind.."Ready"] or 0) then
+                u={kind=kind,spec=spec} s[kind]=u table.insert(s.units,u)
+            end
+        elseif not spec then s[kind.."Arrival"]=nil end
+        if u and not u.dead then
+            if spec then u.exit=nil
+            elseif not u.exit then
+                u.exit=t
+                if kind=="tank" and u.sign then u.sign=-u.sign end
+            end
+        end
+    end
+    for i=#s.units,1,-1 do
+        local u=s.units[i]
+        if not unitStep(p,s,u,t,dt,at,h,active and not u.exit) then
+            tell(p,"drop",u.kind) s[u.kind]=nil table.remove(s.units,i)
+        end
+    end
+    return s
+end
+function Force.start(store,R,remote,bust,blast,cops)
+    Force.remote=remote Force.bust=bust Force.blast=blast Force.region=R
+    Force.vehicleHit=cops.vehicleHit Force.vehicleAim=cops.vehicleAim
+    Force.net=require(store:WaitForChild("Chase")).graph(R)
+    local players=game:GetService("Players")
+    players.PlayerRemoving:Connect(function(p) states[p]=nil end)
+    task.spawn(function()
+        while task.wait(.1) do
+            for _,p in ipairs(players:GetPlayers()) do
+                local ok,err=pcall(Force.step,p,os.clock())
+                if not ok then warn("Force",err) end
+            end
+        end
+    end)
+end
+
+
+-- Assets live in the existing shelf. Only the owner draws pursuing vehicles.
+local rs=game and game:GetService("ReplicatedStorage")
+local rgb=Color3.fromRGB
+local colors={Hull=rgb(37,61,97),Turret=rgb(37,61,97),White=rgb(231,237,240),
+    Glass=rgb(79,142,170),Rubber=rgb(22,25,32),Vest=rgb(55,68,85),Rotor=rgb(28,33,45),Tail=rgb(28,33,45)}
+local function mesh(src,ref)
+    local k=.2/ref.Size.Y
+    local p=src:Clone()
+    p.Size=src.Size*k p.Color=colors[p.Name] or rgb(65,77,93)
+    p.Material=p.Name=="Rubber" and Enum.Material.SmoothPlastic or p.Name=="Vest" and Enum.Material.Fabric or Enum.Material.Metal
+    if p.Name=="Glass" then p.Transparency=.46 end
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    return p,C((src.Position-ref.Position)*k)*src.CFrame.Rotation
+end
+function Force.equip(a,gun,store)
+    if a.weapon==gun and (a.kit or not gun) then return end
+    if a.kit then a.kit:Destroy() a.kit=nil end
+    a.weapon=gun
+    local handle=a.m.Sidearm
+    local old=handle:FindFirstChild("Muzzle") if old then old:Destroy() end
+    if not gun then return end
+    local shelf=rs:FindFirstChild("NYDAssets")
+    if not shelf then return end
+    local kit=Instance.new("Folder")
+    if not require(store.Guns).dress(kit,handle,shelf,gun,{}) then kit:Destroy() return end
+    local src=shelf:FindFirstChild("r68_vest")
+    if gun=="rifle" and src then
+        local v=mesh(src:FindFirstChild("Vest",true),src:FindFirstChild("REF",true))
+        local body=a.m.UpperTorso
+        v.Anchored=false v.Massless=true v.CFrame=body.CFrame*C(0,-.17,0)
+        local weld=Instance.new("WeldConstraint",v) weld.Part0=body weld.Part1=v v.Parent=kit
+    end
+    kit.Name="Service" kit.Parent=a.m a.kit=kit
+end
+function Force.gunner(src)
+    if rs:FindFirstChild("R68Officer") then return end
+    local m=src:Clone()
+    m.Name="R68Officer" m.HumanoidRootPart.Anchored=true m.Parent=rs
+end
+local function sound(part,id,loop)
+    local s=Instance.new("Sound")
+    s.SoundId="rbxassetid://"..id s.Looped=loop s.RollOffMaxDistance=820 s.RollOffMinDistance=105
+    s.Volume=loop and .47 or 1 s.Parent=part s:Play()
+    return s
+end
+local function badge(p,face)
+    local g=Instance.new("SurfaceGui",p) g.Face=face g.MaxDistance=185
+    local label=Instance.new("TextLabel",g)
+    label.Size=UDim2.fromScale(.44,.22) label.Position=UDim2.fromScale(.28,.11)
+    label.Font=Enum.Font.GothamBlack label.TextScaled=true label.Text="ПОЛИЦИЯ"
+    label.TextColor3=rgb(255,255,255) label.BackgroundColor3=colors.Hull label.BorderSizePixel=0
+end
+local function visual(kind,parent)
+    local shelf=rs:FindFirstChild("NYDAssets")
+    local src=shelf and shelf:FindFirstChild("r68_"..kind)
+    local ref=src and src:FindFirstChild("REF",true)
+    if not ref then return end
+    local u={model=Instance.new("Model"),parts={},frames={},rel={},spin=0,pitch=0,yaw=0}
+    u.model.Name="Patrol_"..kind
+    for _,obj in ipairs(src:GetDescendants()) do
+        if obj:IsA("MeshPart") and obj~=ref then
+            local p,cf=mesh(obj,ref)
+            p.CFrame=C(0,-500,0) p.Parent=u.model u[p.Name]=p
+            table.insert(u.parts,p) table.insert(u.rel,cf)
+        end
+    end
+    if kind=="air" then
+        local lamp=Instance.new("Attachment",u.Hull)
+        local spot=Instance.new("SpotLight",lamp)
+        spot.Range=60 spot.Angle=46 spot.Brightness=6 spot.Shadows=false
+        u.lamp=lamp u.spot=spot
+        -- Roblox lights have a short range. Light the unobstructed pool on the road too.
+        local base=Instance.new("Part") base.Anchored=true base.CanCollide=false base.CanTouch=false base.CanQuery=false
+        base.Transparency=1 base.Size=V(.2,.2,.2) base.Parent=u.model
+        local pool=spot:Clone() pool.Range=43 pool.Angle=65 pool.Brightness=5 pool.Parent=base
+        u.pool=pool
+        sound(u.Hull,77500187730385,true)
+        local template=rs:FindFirstChild("R68Officer")
+        if template then
+            local m=template:Clone()
+            Force.equip({m=m},"rifle",rs.Apex)
+            m.Sidearm.Transparency=1
+            for _,p in ipairs(m:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true end
+                if p:IsA("Motor6D") and p.Name=="RightShoulder" then u.shoulder=p u.rest=p.C0 end
+            end
+            m.Parent=u.model u.gunner=m
+        end
+    else
+        badge(u.Hull,Enum.NormalId.Right) badge(u.Hull,Enum.NormalId.Left)
+    end
+    u.model.Parent=parent
+    return u
+end
+local function ring(pos,parent)
+    local p=Instance.new("Part")
+    p.Name="Предупреждение" p.Size=V(28,.04,28) p.Transparency=1 p.Anchored=true
+    p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CFrame=C(pos+V(0,.08,0)) p.Parent=parent
+    local gui=Instance.new("SurfaceGui",p) gui.Face=Enum.NormalId.Top gui.CanvasSize=Vector2.new(256,256)
+    local disc=Instance.new("Frame",gui) disc.Position=UDim2.fromScale(.03,.03) disc.Size=UDim2.fromScale(.94,.94)
+    disc.BackgroundColor3=rgb(255,35,24) disc.BackgroundTransparency=.77
+    local corner=Instance.new("UICorner",disc) corner.CornerRadius=UDim.new(1,0)
+    local edge=Instance.new("UIStroke",disc) edge.Thickness=6 edge.Color=rgb(255,44,28)
+    sound(p,120498989241740,false)
+    game:GetService("Debris"):AddItem(p,2.1)
+    return p
+end
+local function rotate(pivot,rotation) return C(pivot)*rotation*C(-pivot) end
+-- Participate in the same local obstacle list and impact solver as roadblocks.
+function Force.obstacle(street,things,D,v,foot)
+    local u=street.force and street.force.tank
+    if not u or u.exit then return end
+    local pos=u.frame.Position
+    local axis=u.frame.LookVector
+    local box=u.box or {kind=0,mass=13800,extra=3,cool=0,wreck=true,velocity=0}
+    u.box=box
+    box.x,box.y,box.z,box.yaw=pos.X,pos.Y,pos.Z,math.atan2(axis.X,-axis.Z)
+    things[#things+1]=box
+    if not foot and math.abs(v.y-pos.Y)<6 and (pos.X-v.x)^2+(pos.Z-v.z)^2<26^2 then
+        D.contact(v,box,0,0)
+    end
+end
+local function pose(u,dt,t)
+    local tankUnit=u.Turret~=nil
+    local cf=u.frame:Lerp(u.goal,1-math.exp(-dt*15))
+    u.frame=cf
+    local tur,gun,rotor,tail
+    if tankUnit then
+        local aim=cf:PointToObjectSpace(u.aim)-V(0,6.52,-2.6)
+        local yaw=math.atan2(-aim.X,-aim.Z)
+        local delta=(yaw-u.yaw+math.pi)%(2*math.pi)-math.pi
+        u.yaw+=math.clamp(delta,-dt*2.7,dt*2.7)
+        u.pitch+=(math.clamp(math.atan2(aim.Y,math.max(1,Vector2.new(aim.X,aim.Z).Magnitude)),-.23,.43)-u.pitch)*math.min(1,dt*6)
+        tur=rotate(V(0,6.52,-2.6),A(0,u.yaw,0))
+        gun=tur*rotate(V(0,6.52,-3.59),A(u.pitch,0,0))
+    else
+        u.spin+=dt*(u.down and 6 or 31)
+        rotor=A(0,u.spin,0)
+        tail=rotate(V(-1.5,2.7,21.24),A(u.spin*1.6,0,0))
+        cf*=u.down and A(.35,u.spin*.6,.43) or A(-.07,0,.1)
+    end
+    for i,p in ipairs(u.parts) do
+        local rot=(p==u.Gun and gun) or ((p==u.Turret or p==u.Sight) and tur) or (p==u.Rotor and rotor) or (p==u.Tail and tail)
+        u.frames[i]=cf*(rot and rot*u.rel[i] or u.rel[i])
+    end
+    workspace:BulkMoveTo(u.parts,u.frames,Enum.BulkMoveMode.FireCFrameChanged)
+    if u.gunner then
+        local pivot=cf*C(2.84,-.58,.8)
+        local dir=pivot:PointToObjectSpace(u.aim)
+        u.gunner:PivotTo(pivot*A(0,-math.pi/2,0))
+        if u.shoulder then u.shoulder.C0=u.rest*A(1.48+math.atan2(dir.Y,math.max(1,dir.X)),0,0) end
+    end
+    if u.lamp and t>=(u.lightAt or 0) then
+        u.lightAt=t+.15
+        local clock=game:GetService("Lighting").ClockTime
+        local night=(clock>=18 or clock<6) and not u.down and not u.exit
+        u.spot.Enabled=night
+        u.pool.Enabled=night and u.clear==true
+        if night then
+            local from=cf*V(0,-4,-4)
+            u.lamp.CFrame=u.Hull.CFrame:ToObjectSpace(CFrame.lookAt(from,u.aim))
+            u.pool.Parent.CFrame=CFrame.lookAt(u.aim+(from-u.aim).Unit*32,u.aim)
+        end
+    end
+end
+function Force.client(G,street,chase,parent)
+    local m={time=0}
+    local function cancel()
+        if m.warning then m.warning:Destroy() m.warning=nil end
+    end
+    function m.event(op,data)
+        if op=="move" then
+            local kind,pos,axis,aim,snap,exit=table.unpack(data,1,6)
+            local u=m[kind] or visual(kind,parent)
+            if not u then return end
+            m[kind]=u u.goal=CFrame.lookAt(pos,pos+axis) u.aim=aim u.exit=exit
+            if snap or not u.frame then u.frame=u.goal end
+        elseif op=="drop" then
+            if m[data] then m[data].model:Destroy() m[data]=nil end
+            if data=="tank" then cancel() end
+        elseif op=="shot" then
+            if street.windowShot then street.windowShot(table.unpack(data)) end
+        elseif op=="blast" or op=="crash" then
+            if op=="blast" then cancel() end
+            if G.boom then G.boom.fire(data,14) end
+        elseif op=="down" then
+            if data=="tank" then cancel() end
+            local u=m[data]
+            if u then u.down=true if G.boom then G.boom.burn(u.Hull,nil,17) end end
+        elseif op=="lock" then cancel() m.warning=ring(data,parent)
+        elseif op=="cancel" then cancel() end
+    end
+    function m.tick(dt,tx,tz,n)
+        if not m.air and not m.tank then return end
+        m.time+=dt
+        local u=m.air
+        if u then
+            pose(u,dt,m.time)
+            if not u.down and not u.exit and Force.tier(n).air and m.time>=(m.lookAt or 0) then
+                m.lookAt=m.time+.5 u.clear=street.visibleFrom(u.frame.Position,u.model)
+                if u.clear and m.time>=(m.seenAt or 0) then chase.spot() m.seenAt=m.time+2 end
+            end
+        end
+        if m.tank then pose(m.tank,dt,m.time) end
+    end
+    return m
+end
+return Force
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -30068,10 +30697,8 @@ return UI
       <Item class="ModuleScript" referent="NYDCops"><Properties><string name="Name">Cops</string><ProtectedString name="Source">-- Server-side foot patrol. Camera samples affect spawn placement only.
 local Cops={}
 local V,C=Vector3.new,CFrame.new
-function Cops.count(stars) return math.clamp(stars*2,0,6) end
--- R55 (guns): how dangerous an officer is. Accuracy falls with distance and with the speed of the target.
-Cops.DAMAGE={6,9}
-function Cops.chance(distance,speed,crouch) return math.clamp((.5-distance*.0048)*(1-.55*math.min(speed or 0,22)/22)*(crouch and .8 or 1),.05,.46) end
+local Force=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Force"))
+function Cops.count(stars) return Force.tier(stars).count end
 -- Only server rays can advance these counters. LF, LR, RF, RR are bits 0..3;
 -- powertrain, general damage and glass hits have independent saturation limits.
 function Cops.vehicleHit(code,q,mid)
@@ -30094,31 +30721,8 @@ function Cops.vehicleHit(code,q,mid)
     return wheels+16*power+256*math.min(63,hull+1)+16384*glass,kind,wheel
 end
 
--- R67: shots from the window of a moving patrol car. Pursuit cars live on the player's device, so it reports the bullet that
--- struck his own car; the pace, the stars and the harm are decided here.
-local volley=setmetatable({},{__mode="k"})
-function Cops.window(p,q,dir,stars,store)
-    if typeof(q)~="Vector3" or typeof(dir)~="Vector3" or q~=q or dir~=dir or dir.Magnitude&lt;.5 or stars&lt;3 then return end
-    if p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") or p:GetAttribute("InParking") or p:GetAttribute("InApartment") or p:GetAttribute("SearchFrom") then return end
-    local t=os.clock() local w=volley[p]
-    if not w or t-w.t&gt;10 then w={t=t,n=0} volley[p]=w end
-    if w.n&gt;=16 then return end
-    w.n+=1
-    q=V(math.clamp(q.X,-1,1),math.clamp(q.Y,-1,1),math.clamp(q.Z,-1,1))
-    local code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
-    if kind=="tyre" and math.random()&lt;.6 then code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,V(q.X,.05,q.Z*.5),false) end
-    local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-(kind=="motor" and 3 or 2))
-    p:SetAttribute("PatrolDamage",code) p:SetAttribute("CarHealth",health)
-    local event=store:FindFirstChild("Foot")
-    if event then event:FireClient(p,"patrolImpact",q,dir.Unit,{code,kind,wheel}) end
-    return health
-end
-function Cops.accuracy(dist,speed,car,stars,settle,hurried)
-    if not car then return Cops.chance(dist,speed,hurried) end
-    return math.clamp(.89-.0038*dist-.0029*math.min(speed,150)+.035*(stars-3)
-        -.15*math.max(0,1-settle/1.5)-(hurried and .13 or 0),.20,.91)
-end
-
+Cops.window=Force.window
+Cops.accuracy=Force.accuracy
 -- Officers choose an exposed part of the near side. Even a well aimed round
 -- must actually reach the server hull before it can have any effect.
 function Cops.vehicleAim(a,rel,t)
@@ -30138,30 +30742,8 @@ function Cops.vehicleAim(a,rel,t)
     return V(x,y,z)
 end
 
-function Cops.mayFire(stars,foot,hands,calm,visible,dist,blocked)
-    if blocked or calm or not visible then return false end
-    if foot then return (stars&gt;=3 or stars==2 and not hands) and dist&lt;94 end
-    return stars&gt;=3 and dist&lt;126
-end
-function Cops.trigger(a,s,t,hot,stars)
-    if a.aims~=hot then a.aims=hot if not a.arm then a.m:SetAttribute("Aim",hot or nil) end end
-    if not hot then
-        if t-(a.seen or 0)&gt;.55 then a.aimAt=nil a.burst=0 a.turn=nil end
-        return false
-    end
-    a.seen=t
-    if not a.aimAt then a.aimStart=t a.aimAt=t+.74+math.random()*.36 a.sure=0 a.burst=0 end
-    if t&lt;a.aimAt or t&lt;a.fire then return false end
-    if (a.burst or 0)==0 then
-        local busy=0 for _,o in ipairs(s) do if o~=a and (o.turn or 0)&gt;t then busy+=1 end end
-        if busy&gt;=math.clamp(stars-1,1,3) then return false end
-        a.turn=t+1.1
-    end
-    a.burst=(a.burst or 0)+1 a.sure=(a.sure or 0)+1
-    a.fire=t+(a.burst==1 and .26 or 1.55+math.random()*.78)
-    if a.burst&gt;=2 then a.burst=0 end
-    return true
-end
+Cops.mayFire=Force.mayFire
+Cops.trigger=Force.trigger
 -- An arrest: the officer stands next to a suspect without a weapon who keeps still (at one star it is enough to be caught
 -- up with). `calm`: no weapon in the hand and not running.
 function Cops.contact(a,t,stars,onFoot,visible,distance,stopped,calm)
@@ -30215,7 +30797,7 @@ local function officer(players)
     local tag=mount(m,m.UpperTorso,C(0,.19,.53),V(1.64,.53,.08),dark)
     local gui=Instance.new("SurfaceGui",tag) gui.Face=Enum.NormalId.Back gui.MaxDistance=85
     local label=Instance.new("TextLabel",gui)
-    label.Text="POLICE" label.TextScaled=true label.Font=Enum.Font.GothamBold
+    label.Text="ПОЛИЦИЯ" label.TextScaled=true label.Font=Enum.Font.GothamBold
     label.BackgroundTransparency=1 label.Size=UDim2.fromScale(1,1) label.TextColor3=Color3.new(1,1,1)
     local pistol=mount(m,m.RightHand,C(0,-.2,-.39),V(.24,.28,1.15),dark)
     pistol.Name="Sidearm" pistol.Transparency=1
@@ -30241,7 +30823,7 @@ function Cops.start(store)
     local view=Instance.new("RemoteEvent") view.Name="PatrolView"
     view.OnServerEvent:Connect(function(p,look)
         if typeof(look)=="Vector3" and look.Magnitude&lt;1.01 and look.Magnitude&gt;.98 then
-            camera[p]={at=os.clock(),look=look}
+            Force.view(p,look) camera[p]={at=os.clock(),look=look}
         end
     end)
     view.Parent=store
@@ -30262,6 +30844,7 @@ function Cops.start(store)
         local ok,obj=pcall(officer,players)
         if ok then prototype=obj else warn("R15 patrol",obj) task.wait(7) end
     until prototype
+    Force.gunner(prototype)
     local function spawnAt(p,target,root)
         local sample=camera[p]
         local aim=sample and os.clock()-sample.at&lt;2 and sample.look or root.CFrame.LookVector
@@ -30385,8 +30968,7 @@ function Cops.start(store)
         beam.Anchored=true beam.Material=Enum.Material.Neon
         debris:AddItem(beam,.085)
         local s=Instance.new("Sound",a.r)
-        -- police service pistol: a recorded gunshot (R48)
-        s.SoundId="rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
+        s.SoundId=a.weapon=="rifle" and "rbxassetid://9113180776" or "rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
         s:Play() debris:AddItem(s,4)
     end
     local function flank(a,target,t,s,filter)
@@ -30458,8 +31040,8 @@ function Cops.start(store)
             if v.X*v.X+v.Z*v.Z&gt;9 or not hands then s.quiet=nil else s.quiet=s.quiet or t end
         else s.quiet=s.still and t-s.still&gt;.6 and s.still or nil end
         local calm=hands and s.quiet~=nil and t-s.quiet&gt;.5
-        -- with one or two stars nobody shoots at an unarmed man on foot: they run after him
-        local shoot=stars&gt;=3 or stars==2 and foot and not hands
+        local tier=Force.tier(stars)
+        local shoot=tier.gun and not (foot and hands and tier.gun=="pistol")
         -- he drives off: back into the patrol car, which joins the chase again
         local gone=not foot and (s.pace or 0)&gt;22
         local saw=false
@@ -30486,7 +31068,7 @@ function Cops.start(store)
             local homeRange=a.home and (target-a.home.Position).Magnitude or 0
             local receding=homeRange&gt;(a.homeRange or homeRange)+.6
             a.homeRange=homeRange
-            if gone and a.home and receding and homeRange&gt;(stars&gt;=3 and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist&lt;62)) then a.leaving=nil end
+            if gone and a.home and receding and homeRange&gt;(tier.gun=="rifle" and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist&lt;62)) then a.leaving=nil end
             if a.leaving then
                 -- run to the door; whoever has reached it (or is out of time) gets in
                 a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+2
@@ -30498,11 +31080,12 @@ function Cops.start(store)
                 else pursue(a,door,t,filter,s) end
                 continue
             end
-            local armed=stars&gt;=2
+            local armed=tier.gun~=nil
+            Force.equip(a,tier.gun,store)
             local hurt=a.h.Health&lt;55
             local flinch=t&lt;(a.flinch or 0)
             a.h.WalkSpeed=flinch and 3 or (dist&gt;28 and 16 or 10)*(hurt and (.58+.15*math.sin(9*t)) or 1)
-            a.m.Sidearm.Transparency=armed and 0 or 1
+            a.m.Sidearm.Transparency=armed and not a.kit and 0 or 1
             if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and not calm and t&gt;=(a.reload or 0) and 1.51 or 0,0,0) end) then a.arm=nil end
             if not armed and visible and dist&lt;42 and not a.called then
                 a.called=true
@@ -30559,7 +31142,7 @@ function Cops.start(store)
                 pursue(a,goal,t,filter,s)
             end
             local facing=dist&gt;.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)&gt;.42
-            if Cops.trigger(a,s,t,firing and facing,stars) then
+            if Cops.trigger(p,a,t,firing and facing,stars) then
                 local muzzle=a.m.Sidearm.CFrame*V(0,0,-.55)
                 local aim=target
                 local pace=foot and root.AssemblyLinearVelocity.Magnitude or (s.pace or 0)
@@ -30592,16 +31175,11 @@ function Cops.start(store)
                 if a.rounds&gt;=10 then a.rounds=0 a.reload=t+2.55 a.fire=a.reload a.burst=0 end
                 if accurate and hit then
                     if foot and hit:IsDescendantOf(char) then
-                        R.damagePlayer(p,human,math.random(Cops.DAMAGE[1],Cops.DAMAGE[2]),muzzle)
+                        R.damagePlayer(p,human,tier.body,muzzle)
                     elseif not foot and hit==s.park then
                         local q=s.park.CFrame:PointToObjectSpace(result.Position)
                         q=V(q.X/3.75,q.Y/2.3,q.Z/8)
-                        local code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
-                        local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-(kind=="motor" and 6 or 4))
-                        p:SetAttribute("PatrolDamage",code)
-                        p:SetAttribute("CarHealth",health)
-                        local event=store:FindFirstChild("Foot")
-                        if event then event:FireClient(p,"patrolImpact",q,s.park.CFrame:VectorToObjectSpace(direction.Unit),{code,kind,wheel}) end
+                        local health=Force.hit(p,q,s.park.CFrame:VectorToObjectSpace(direction.Unit),tier.damage)
                         if health==0 then cleanup(p) pcall(wanted.Invoke,wanted,"bust",p,"wasted") return end
                     end
                 end
@@ -30612,7 +31190,9 @@ function Cops.start(store)
         local stamp=p:GetAttribute("PatrolTime")
         if not stamp or typeof(arrived)~="Vector3" or workspace:GetServerTimeNow()-stamp&gt;6 or (arrived-target).Magnitude&gt;170 then stamp=nil end
         s.hidden=p:GetAttribute("SearchFrom")~=nil -- nobody comes on foot to a man whom nobody can find
-        local n=Cops.dispatch(s,stamp,t)
+        local crew=Force.crew(p)
+        local n=crew and 2 or Cops.dispatch(s,stamp,t)
+        if crew then arrived=crew end
         if n==2 then
             local vector=V(target.X-arrived.X,0,target.Z-arrived.Z)
             local yaw=p:GetAttribute("PatrolYaw")
@@ -31378,6 +31958,8 @@ if SIROCCO_ENGINE_ID>0 then
         table.insert(CAR_ASSETS,i,{"r65_sirocco_engine_v1",SIROCCO_ENGINE_ID}) break
     end end
 end
+local Force=require(store:WaitForChild("Force"))
+for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
@@ -31444,7 +32026,7 @@ task.spawn(function()
                 if d:IsA("MeshPart") then
                     -- R48: player cars and guns keep their full mesh at any distance (import leaves them Automatic,
                     -- which swaps in a coarse LOD a few car lengths away: the "soapy", cut-looking bodies)
-                    if not name:match("_t3$") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
+                    if not name:match("_t3$") and not name:match("^r68_") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
                     meshes=meshes+1
                     local n=0
                     for _,b in ipairs(d:GetDescendants()) do if b:IsA("Bone") then n=n+1 end end
@@ -32499,7 +33081,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         dollars=math.min(dollars,900-w.sum,math.floor((odo-w.odo)/5)-w.sum) w.odo2=odo
         if dollars>0 then w.sum+=dollars Economy.add(p,dollars,"driving") end
     elseif op=="deploy" and typeof(arg)=="Vector3" then Cops.deploy(p,arg,car0)
-    elseif op=="windowshot" then if require(script.Parent:WaitForChild("Cops")).window(p,arg,car0,stars(p),store)==0 then bust(p,"wasted") end
+    elseif op=="windowshot" then Force.window(p,arg,stars(p))
     elseif op=="runover" and typeof(arg)=="Instance" then Cops.runover(p,arg)
 
     end
@@ -32551,6 +33133,7 @@ function Atelier.carHit(p,uid,pos)
 end
 function Atelier.detonate(f,pos)
     if f.done then return end
+    if f.force then f.done=true Force.detonate(f,pos) return end
     f.done=true Atelier.air[f.id]=nil
     local p,w=f.p,f.w
     if not p.Parent then return end
@@ -32604,6 +33187,8 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
             task.wait(.033) t=os.clock()-f.t0
             local to=Atelier.shoot.arc(origin,f.v,w.drop,t) local d=to-at
             local hit=d.Magnitude>.01 and workspace:Raycast(at,d,params)
+            local contact=Force.rocket(p,k,at,hit and hit.Position or to)
+            if contact then Atelier.detonate(f,contact) return end
             way+=d.Magnitude
             if hit then at=hit.Position+hit.Normal*.16 break end
             at=to
@@ -32614,6 +33199,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
         Atelier.detonate(f,at)
     end)
 end
+Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitForChild("Cops")))
 -- R55: the device sends where it aims; what is hit, how often, how far, with which ammunition is decided here.
 Atelier.lastKind,Atelier.lastShot=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
 Atelier.bloom,Atelier.asked=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
@@ -34370,7 +34956,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R67" versionTag.Parent=hud
+versionTag.Text="NYD R68" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -34512,6 +35098,7 @@ input.InputBegan:Connect(function(io,processed)
 end)
 if footRemote then
     footRemote.OnClientEvent:Connect(function(op,kind,fine,turn)
+        if op=="force" then if street.force then G.safe("forceEvent",street.force.event,kind,fine) end return end
         if op=="patrolImpact" then
             if not garage and rig and v and typeof(kind)=="Vector3" and typeof(fine)=="Vector3" and type(turn)=="table" then
                 D.patrolState(v,turn[1])
@@ -34601,58 +35188,7 @@ player:GetAttributeChangedSignal("Cash"):Connect(function()
     end
     lastCash=cash
 end)
--- Police helicopter from four stars: circles overhead with a searchlight and keeps the police on you.
-local heli
-local function heliTick(dt,tx,tz,n)
-    if n<4 or garage then
-        if heli then heli.model:Destroy() heli=nil end
-        return
-    end
-    if not heli then
-        local m=Instance.new("Model") m.Name="PoliceHeli"
-        local function hp(size,cf,color,mat,shape)
-            local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false
-            p.Size=size p.CFrame=cf p.Color=color p.Material=mat or Enum.Material.SmoothPlastic
-            if shape then p.Shape=shape end p.Parent=m return p
-        end
-        local body=hp(Vector3.new(6,5,12),CFrame.new(),Color3.fromRGB(20,24,40),Enum.Material.Metal)
-        hp(Vector3.new(5.6,3,4),CFrame.new(0,.6,-5.4),Color3.fromRGB(60,90,120),Enum.Material.Glass)
-        hp(Vector3.new(6.05,1,9),CFrame.new(0,-.4,.5),Color3.fromRGB(235,238,240))
-        hp(Vector3.new(1.2,1.2,12),CFrame.new(0,1,11),Color3.fromRGB(20,24,40),Enum.Material.Metal)
-        hp(Vector3.new(.3,4,2.4),CFrame.new(.7,2,16.4),Color3.fromRGB(20,24,40),Enum.Material.Metal)
-        for _,x in ipairs({-2.6,2.6}) do hp(Vector3.new(.3,.3,10),CFrame.new(x,-3.4,0),Color3.fromRGB(40,40,44),Enum.Material.Metal) end
-        local rotor=hp(Vector3.new(30,.2,1.2),CFrame.new(0,3.2,0),Color3.fromRGB(30,30,32),Enum.Material.Metal)
-        local rotor2=hp(Vector3.new(1.2,.2,30),CFrame.new(0,3.2,0),Color3.fromRGB(30,30,32),Enum.Material.Metal)
-        local tail=hp(Vector3.new(.2,5,.6),CFrame.new(1,2,16.6),Color3.fromRGB(30,30,32),Enum.Material.Metal)
-        local lampPart=hp(Vector3.new(1,1,1),CFrame.new(0,-2.8,-4),Color3.fromRGB(255,255,230),Enum.Material.Neon,Enum.PartType.Ball)
-        local spot=Instance.new("SpotLight") spot.Face=Enum.NormalId.Front spot.Angle=28 spot.Range=180 spot.Brightness=6 spot.Color=Color3.fromRGB(255,250,225) spot.Parent=lampPart
-        local beacon=hp(Vector3.new(.6,.6,.6),CFrame.new(0,-2.4,6),Color3.fromRGB(255,40,40),Enum.Material.Neon,Enum.PartType.Ball)
-        m.PrimaryPart=body
-        m.Parent=scene
-        local rel={}
-        for _,p in ipairs(m:GetChildren()) do rel[p]=p.CFrame end
-        heli={model=m,rel=rel,rotor=rotor,rotor2=rotor2,tail=tail,lamp=lampPart,beacon=beacon,angle=math.random()*6.28,spin=0,x=tx+120,z=tz}
-    end
-    heli.angle+=dt*.35
-    heli.spin+=dt*28
-    local height=v.y
-    if street.on then local _,r=character() if r then height=r.Position.Y end end
-    local gx,gz=tx+math.cos(heli.angle)*75,tz+math.sin(heli.angle)*75
-    heli.x+=(gx-heli.x)*math.min(1,dt*.8) heli.z+=(gz-heli.z)*math.min(1,dt*.8)
-    local frame=CFrame.lookAt(Vector3.new(heli.x,height+115,heli.z),Vector3.new(tx,height+115,tz))*CFrame.Angles(-.12,0,0)
-    for p,r in pairs(heli.rel) do
-        if p==heli.rotor or p==heli.rotor2 then p.CFrame=frame*r*CFrame.Angles(0,heli.spin,0)
-        elseif p==heli.tail then p.CFrame=frame*r*CFrame.Angles(heli.spin*1.6,0,0)
-        elseif p==heli.lamp then p.CFrame=CFrame.lookAt((frame*r).Position,Vector3.new(tx,height,tz))
-        else p.CFrame=frame*r end
-    end
-    heli.beacon.Transparency=math.floor(now*2)%2==0 and 0 or .8
-    street.heliSeen=(street.heliSeen or 0)+dt
-    if street.heliSeen>2 then
-        street.heliSeen=0
-        if chase.range(v,street.on)>100 and street.visibleFrom(frame.Position,heli.model) then chase.spot() end
-    end
-end
+street.force=module("Force").client(G,street,chase,scene)
 G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
@@ -34932,7 +35468,7 @@ local function streetTick(dt)
     if onFoot then local _,hrp=character() if hrp then tx,tz=hrp.Position.X,hrp.Position.Z end end
     street.top=spec and spec.top
     if not garage then chase.tick(dt,v,tx,tz,onFoot,clamp(player:GetAttribute("Wanted") or 0,0,5),now) elseif #street.cops>0 then chase.clear() end
-    heliTick(dt,tx,tz,street.stars or 0)
+    G.safe("force",street.force.tick,dt,tx,tz,street.stars or 0)
 end
 -- Headlights: automatic (dusk to dawn) until the driver presses the button; then on or off as chosen (R49).
 G.lampChoice=nil
@@ -35496,6 +36032,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

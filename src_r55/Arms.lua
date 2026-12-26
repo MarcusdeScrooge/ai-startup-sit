@@ -620,7 +620,7 @@ function A.fire()
 end
 street.fire=A.fire
 -- R67: an officer fires from the window of his moving patrol car
-function street.windowShot(from,to) report("pistol",from) muzzleFlash(from) streak(from,to) end
+function street.windowShot(from,to,kind,dust) report(kind or "pistol",from) muzzleFlash(from) streak(from,to) if dust then impact(to) end end
 -- ===================================================================== what the server says about shots
 function A.hitMark(kind) -- 1 hit, 2 head, 3 kill, 4 kill by a head shot
     kind=kind==true and 1 or tonumber(kind) or 0

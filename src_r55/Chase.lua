@@ -1,6 +1,7 @@
 -- R55: the police behind the wheel. A road graph made from Region, routes on it, cars that follow a reference line with
 -- rounded corners and choose a lane on it, roles for a chase, road blocks, a search after losing sight, and the way they
 -- arrive and leave. The physics is that of the player's car (Dynamics); money, stars and arrests stay on the server.
+local Force=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Force"))
 local Chase={}
 local sin,cos,abs,sqrt,min,max,floor,clamp=math.sin,math.cos,math.abs,math.sqrt,math.min,math.max,math.floor,math.clamp
 local pi=math.pi
@@ -370,9 +371,6 @@ function Chase.new(c)
     local pool={}                              -- finished police cars waiting for the next chase
     local spawnAt,scanAt,seenAt,orderAt,sentAt,noteAt,turnOf=0,0,-99,0,-99,-99,0
     local stopped,dt_=0,0
-    local LIMIT={215,238,262,276,288}          -- never faster than this, whatever the suspect drives
-    local SHARE={.80,.88,.93,.95,.97}          -- and never quite as fast as his car on a long straight
-    local ROLES={{"tail"},{"pit","tail"},{"left","right","cut"},{"pit","left","cut","right"},{"heavy","left","cut","right"}}
     street.searching=false street.search=0
 
     local function release(cop)
@@ -430,16 +428,16 @@ function Chase.new(c)
         end
         return best,score
     end
-    local function spawnCop(stars)
+    local function spawnCop(unit)
         local at=spawnSpot()
         if not at then return false end
-        local heavy=stars>=5 and true or false
-        if heavy then for _,k in ipairs(cops) do if k.heavy and not k.out then heavy=false end end end
+        local heavy=unit=="heavy"
         local cop
-        for i,p in ipairs(pool) do if (p.heavy==true)==heavy then cop=table.remove(pool,i) break end end
-        if not cop then cop=c.make(heavy and "heavy" or "patrol") if not cop then return false end cop.heavy=heavy end
+        for i,p in ipairs(pool) do if (p.unit or "patrol")==unit then cop=table.remove(pool,i) break end end
+        if not cop then cop=c.make(unit) if not cop then return false end end
+        cop.unit=unit cop.heavy=heavy cop.retire=nil cop.check=nil
         cop.v=D.start(at) cop.v.speed=65
-        cop.spec=heavy and c.heavySpec or c.spec
+        cop.spec=heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
         cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
         cop.box=cop.box or {cool=0,extra=0}
@@ -505,7 +503,7 @@ function Chase.new(c)
         local list={}
         for _,k in ipairs(cops) do if not k.dead and not k.leave and not k.out then list[#list+1]=k end end
         table.sort(list,function(a,b) return (a.far or 1e9)<(b.far or 1e9) end)
-        local roles=ROLES[max(1,stars)]
+        local roles=Force.tier(max(1,stars)).roles
         local free={} for i=1,#roles do free[i]=roles[i] end
         -- the big car rams, the one farthest away cuts off; the rest take what is left, near ones first
         for _,k in ipairs(list) do k.next=nil end
@@ -515,7 +513,7 @@ function Chase.new(c)
             local i=table.find(free,"cut")
             if i then
                 local k=list[#list]
-                if (k.far or 0)>130 then give(k,i) end
+                if not k.next and (k.far or 0)>130 then give(k,i) end
             end
         end
         for _,k in ipairs(list) do if not k.next then
@@ -602,7 +600,8 @@ function Chase.new(c)
         local half=L.half[clamp(floor(s/STEP)+3,1,L.n)]
         local room=max(2,half-HALF)
         local speed=cv.speed
-        local cap=min(LIMIT[max(1,stars)],max(168,(street.top or 230)*SHARE[max(1,stars)]))
+        local tier=Force.tier(max(1,stars))
+        local cap=min(tier.limit,max(168,(street.top or 230)*tier.share)+(cop.unit=="fast" and 18 or 0))
         cop.cap=cap
         local want,lane=cap,min(half*.16,5)
         local close=false
@@ -637,7 +636,7 @@ function Chase.new(c)
                 -- in front of him: let him come, then slow him down
                 want=clamp(along-(gap>-60 and 14 or 26),18,cap)
                 lane=clamp(pd,-room,room) close=true
-                if stars<=1 then lane=clamp(pd>0 and pd-10 or pd+10,-room,room) want=max(want,along) end
+                if tier.soft then lane=clamp(pd>0 and pd-10 or pd+10,-room,room) want=max(want,along) end
             elseif along<-12 and gap<260 then
                 -- he comes towards us: slow down, keep to the right, turn behind him
                 want=max(38,min(cap,gap*.55)) lane=room*.62 close=true
@@ -651,7 +650,7 @@ function Chase.new(c)
                     -- one behind the other, each a little to its own side
                     local rank=0
                     for _,k in ipairs(cops) do if k~=cop and k.ps and not k.out and not k.leave and (k.role=="tail" or along<40) and k.ps-k.s>0 and k.ps-k.s<gap then rank+=1 end end
-                    back=(stars<=1 and 36 or 25)+min(rank,3)*19 side=stars<=1 and 0 or (rank%2==0 and 4 or -4)
+                    back=(tier.soft and 36 or 25)+min(rank,3)*19 side=tier.soft and 0 or (rank%2==0 and 4 or -4)
                 elseif role=="left" then back=-3 side=-9.4
                 elseif role=="right" then back=-3 side=9.4
                 elseif role=="heavy" then back=21 end
@@ -809,7 +808,7 @@ function Chase.new(c)
         if ox*ox+oz*oz<26^2 then
             local b=cop.box b.x,b.y,b.z,b.yaw,b.velocity=cv.x,cv.y,cv.z,cv.yaw,cv.speed
             local closing=sqrt((sin(cv.travel)*cv.speed-sin(v.travel)*v.speed)^2+(cos(cv.travel)*cv.speed-cos(v.travel)*v.speed)^2)
-            if v.cool<=0 and closing>19 then
+            if v.cool<=0 and closing>19 and not Force.tier(street.stars).soft then
                 if D.contact(v,b,0,0) then
                     local u,w=sin(cv.yaw),cos(cv.yaw)
                     D.impact(cv,max(8,closing*.7),clamp((ox*w+oz*u)/4,-1,1),clamp((ox*u-oz*w)/8,-1,1),"car")
@@ -885,12 +884,19 @@ function Chase.new(c)
     local function roadBlock(stars,v)
         local b=M.block
         if b then
+            if not Force.tier(stars).block then
+                if not b.depart and c.spikes then c.spikes(nil) end
+                b.depart=b.depart or now
+                b.done=true
+                if not inView(b.x,b.z,700) or now-b.depart>=37 then M.unblock() blockAt=now+24 end
+                return
+            end
             local dx,dz=v.x-b.x,v.z-b.z
             local along,side=dx*sin(b.yaw)-dz*cos(b.yaw),dx*cos(b.yaw)+dz*sin(b.yaw)
             -- the strip: 34 studs before the cars, everything but the gap
             -- A staffed checkpoint can engage a moving suspect. Send once
             -- from an actual stopped unit, within the server dispatch radius.
-            if stars>=4 and not b.staffed and not street.searching and along<0
+            if Force.tier(stars).block and not b.staffed and not street.searching and along<0
                 and dx*dx+dz*dz<148^2 and math.abs(v.y)<6 and c.say then
                 local unit=b.cars[1]
                 if unit then
@@ -925,11 +931,11 @@ function Chase.new(c)
                     flow:loosen(k)
                 end
             end
-            local over=stars<4 or street.searching or now-b.at>45 or along>110 or d2>820^2
+            local over=not Force.tier(stars).block or street.searching or now-b.at>45 or along>110 or d2>820^2
             if over and (d2>300^2 or now-b.at>70 or stars==0) and not inView(b.x,b.z,700) then M.unblock() blockAt=now+24 end
             return
         end
-        if stars<4 or street.searching or street.on or now<blockAt or know.speed<62 or #cops<2 then return end
+        if not Force.tier(stars).block or street.searching or street.on or now<blockAt or know.speed<62 or #cops<2 then return end
         blockAt=now+1.5
         local e,t,dx,dz=net.locate(v.x,v.z)
         local r=e.road
@@ -994,6 +1000,12 @@ function Chase.new(c)
         dt_=dt
         if stars~=street.stars then
             if street.stars==0 and stars>0 then spawnAt=now+(c.first or 6) know.x,know.z,know.at,know.yaw,know.speed=tx,tz,now,v.yaw,v.speed seenAt=now end
+            if stars>street.stars then
+                if street.stars>0 then spawnAt=now+5 end
+                M.hints=M.hints or {}
+                if c.note and not M.hints[stars] then M.hints[stars]=true c.note(Force.tier(stars).hint) end
+            end
+            M.sampleAt=nil
             street.stars=stars orderAt=0
         end
         if stars==0 and #cops==0 and not M.block then
@@ -1030,28 +1042,24 @@ function Chase.new(c)
             know.piece=net.locate(know.x,know.z)
         end
         -- come and go
-        local want=stars==0 and 0 or min(stars,4)
+        local tier=Force.tier(stars)
+        local want=#tier.cars
+        local missing=Force.roster(cops,tier)
         local active=0
         for i=#cops,1,-1 do
             local k=cops[i]
             local d2=(k.v.x-tx)^2+(k.v.z-tz)^2
-            if stars==0 and not k.leave and not k.dead then
+            if k.retire and not k.leave and not k.dead then
                 k.leave=true k.goal=nil k.routeAt=0
                 if k.out then k.out=nil k.parked=nil if c.doors then c.doors(k,false) end end
                 k.gone=now+26
             end
             if k.lost or k.dead and d2>260^2 or d2>1100^2 or k.out and d2>560^2
-                or k.leave and (d2>230^2 and not inView(k.v.x,k.v.z,700) or now>(k.gone or 1e9) and d2>200^2) then drop(i)
+                or k.leave and (d2>230^2 and not inView(k.v.x,k.v.z,700)) then drop(i)
             elseif not k.leave and not k.dead then active+=1 end
         end
-        if active>want then
-            -- a star less: the one farthest away goes home
-            local far,fd=nil,-1
-            for _,k in ipairs(cops) do if not k.leave and not k.dead and not k.out and (k.far or 0)>fd then far,fd=k,k.far or 0 end end
-            if far then far.leave=true far.goal=nil far.routeAt=0 far.gone=now+26 end
-        end
-        if active<want and now>=spawnAt and (not searching or active==0) then
-            if spawnCop(stars) then spawnAt=now+(active==0 and 1.6 or 3.4) else spawnAt=now+.35 end
+        if missing and active<want and now>=spawnAt and (not searching or active==0) then
+            if spawnCop(missing) then spawnAt=now+1.85 else spawnAt=now+.35 end
         end
         -- whoever was left far behind takes the next street: he comes back into play ahead of the runaway, never in view
         if stars>0 and not searching and now>=(M.recallAt or 0) then
@@ -1061,7 +1069,7 @@ function Chase.new(c)
             end
         end
         if stars>0 and now>=orderAt then orderAt=now+.8 if not searching then orders(stars) end end
-        if not foot and (stars>=4 or M.block) then roadBlock(stars,v) end
+        if M.block or not foot and Force.tier(stars).block then roadBlock(stars,v) end
         if stars>0 then look(v,tx,tz,foot) end
         -- for the street traffic: who drives with a siren, and what stands in the way
         local sirens=street.sirens or {} street.sirens=sirens table.clear(sirens) flow.sirens=sirens
@@ -1071,6 +1079,7 @@ function Chase.new(c)
             b.x,b.z,b.yaw,b.velocity,b.wreck=k.v.x,k.v.z,k.v.yaw,k.v.speed,abs(k.v.speed)<4 and (k.out~=nil or k.dead==true)
             things[#things+1]=b
         end
+        Force.obstacle(street,things,D,v,foot)
         if M.block then for _,b in ipairs(M.block.cars) do b.kind=0 b.wreck=true things[#things+1]=b end end
         for i,k in ipairs(cops) do
             if k.dead then continue end
@@ -1086,20 +1095,9 @@ function Chase.new(c)
             else
                 if now>=k.thinkAt or not k.line then k.thinkAt=now+.115+.01*(i%3) think(k,stars,foot) end
                 drive(k,dt)
-                -- R67: from three stars on the crew shoots from the window: aimed bursts, two cars at a time at most
-                if c.windowFire and stars>=3 and not foot and not searching and not k.leave and not k.dead and d>13 and d<98 and abs(v.y-cv.y)<9 then
-                    if not k.shotAt then k.shotAt=now+1.4+rnd()*1.6 k.rounds=3
-                    elseif now>=k.shotAt then
-                        if (k.rounds or 0)==3 and ((M.volley or 0)>now or not c.sight(k)) then k.shotAt=now+.5
-                        else
-                            if k.rounds==3 then M.volley=now+(stars>=5 and .55 or 1.1) end
-                            k.rounds-=1
-                            c.windowFire(k,v,clamp(.80-.0045*d-.0016*abs(v.speed-cv.speed),.2,.75)>rnd())
-                            M.stats.window=(M.stats.window or 0)+1
-                            if k.rounds<=0 then k.rounds=3 k.shotAt=now+({9,9,3.8,3,2.4})[stars]+rnd()*1.6 else k.shotAt=now+.17 end
-                        end
-                    end
-                else k.shotAt=nil end
+                if not foot and not searching and not k.leave and not k.dead and abs(v.y-cv.y)<9 then
+                    Force.windowStep(M,k,c,tier,now,d)
+                end
                 if not k.lost then bodies(k,v,foot) end
                 if k.stop and abs(cv.speed)<3 and not searching and not k.leave and d<62 and (foot or stopped>1.1) then
                     k.out=now k.parked=true cv.speed=0
@@ -1109,7 +1107,7 @@ function Chase.new(c)
                     M.stats.stopped=M.stats.stopped or now
                 end
                 if not k.leave and not searching and abs(cv.speed)>12 then sirens[#sirens+1]=k end
-                if stars==1 and not foot and not searching and d<95 and now-noteAt>14 and abs(v.speed)>20 then
+                if tier.soft and not foot and not searching and d<95 and now-noteAt>14 and abs(v.speed)>20 then
                     noteAt=now if c.note then c.note("ПОЛИЦИЯ: ПРИМИТЕ ВПРАВО И ОСТАНОВИТЕСЬ") end
                 end
             end
@@ -1139,6 +1137,7 @@ function Chase.client(c)
         local model3=G.trafficModel3
         local heavy=kind=="heavy"
         local m=heavy and model3 and model3("gclass_t3",0x15181F)
+            or kind=="fast" and model3 and model3("police_t3",0x182941)
             or model3 and (model3("police97_t3",0xFFFFFF) or model3("police_t3",0x0F1113))
             or G.trafficModel and (G.trafficModel("challenger_skin",0x0E1014,1) or G.trafficModel("gourami_lod",0x15181F,.92))
         if not m then return nil end
@@ -1195,6 +1194,7 @@ function Chase.client(c)
     local M
     M=Chase.new({R=c.R,D=c.D,flow=c.flow,street=street,label=c.label,look=c.look,first=6,make=make,clear=clear,spikes=spikes,
         spec=setmetatable({top=300,accel=50,grip=1.08},{__index=c.Motors[3]}),
+        fastSpec=setmetatable({top=314,accel=64,grip=1.15},{__index=c.Motors[3]}),
         heavySpec=setmetatable({top=292,accel=56,grip=1.04},{__index=c.Motors[5]}),
         sight=function(k) return street.visibleFrom(V(k.v.x,k.v.y+3.7,k.v.z),k.model) end,
         view=function() local f=workspace.CurrentCamera.CFrame return f.Position,f.LookVector end,
@@ -1204,18 +1204,9 @@ function Chase.client(c)
             return true,clamp((workspace:GetServerTimeNow()-from)/max(1,player:GetAttribute("SearchTime") or 20),0,1)
         end,
         say=function(op,...) c.foot:FireServer(op,...) end,
-        windowFire=function(k,v,hits)
-            if not street.windowShot then return end
-            local cop=C(k.v.x,k.v.y,k.v.z)*A(0,-k.v.yaw,0) local car=C(v.x,v.y,v.z)*A(0,-v.yaw,0)
-            local rel=car:PointToObjectSpace(cop.Position) local own=cop:PointToObjectSpace(car.Position)
-            local from=cop*V(own.X<0 and -3.7 or 3.7,3.7,-1.7)
-            local broad=abs(rel.X)*1.7>abs(rel.Z) local side=rel.X<0 and -1 or 1
-            local r=function(a_,b_) return a_+math.random()*(b_-a_) end
-            local at=broad and V(side*3.7,r(.9,3.6),r(-6,6)) or V(r(-2.8,2.8),r(1,3.7),rel.Z<0 and -7.9 or 7.9)
-            if not hits then at+=V(r(-4,4),r(2.2,4),r(-4,4)) end
-            local to=car*at local d_=(to-from).Unit
-            street.windowShot(from,hits and to or to+d_*60)
-            if hits then c.foot:FireServer("windowshot",V(at.X/3.75,(at.Y-2.3)/2.3,at.Z/8),car:VectorToObjectSpace(d_)) end
+        windowFire=function(k)
+            local cf=C(k.v.x,k.v.y,k.v.z)*A(0,-k.v.yaw,0)
+            c.foot:FireServer("windowshot",cf*V(3.7,3.7,-1.7))
         end,
         note=function(text) c.ui:message(text,3,M and M.time or 0) end,
         burst=function() c.ui:message("ШИНА ПРОБИТА",2.6,M.time) if c.pop then c.pop() end end,

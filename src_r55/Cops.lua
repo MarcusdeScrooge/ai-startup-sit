@@ -1,10 +1,8 @@
 -- Server-side foot patrol. Camera samples affect spawn placement only.
 local Cops={}
 local V,C=Vector3.new,CFrame.new
-function Cops.count(stars) return math.clamp(stars*2,0,6) end
--- R55 (guns): how dangerous an officer is. Accuracy falls with distance and with the speed of the target.
-Cops.DAMAGE={6,9}
-function Cops.chance(distance,speed,crouch) return math.clamp((.5-distance*.0048)*(1-.55*math.min(speed or 0,22)/22)*(crouch and .8 or 1),.05,.46) end
+local Force=require(game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("Force"))
+function Cops.count(stars) return Force.tier(stars).count end
 -- Only server rays can advance these counters. LF, LR, RF, RR are bits 0..3;
 -- powertrain, general damage and glass hits have independent saturation limits.
 function Cops.vehicleHit(code,q,mid)
@@ -27,31 +25,8 @@ function Cops.vehicleHit(code,q,mid)
     return wheels+16*power+256*math.min(63,hull+1)+16384*glass,kind,wheel
 end
 
--- R67: shots from the window of a moving patrol car. Pursuit cars live on the player's device, so it reports the bullet that
--- struck his own car; the pace, the stars and the harm are decided here.
-local volley=setmetatable({},{__mode="k"})
-function Cops.window(p,q,dir,stars,store)
-    if typeof(q)~="Vector3" or typeof(dir)~="Vector3" or q~=q or dir~=dir or dir.Magnitude<.5 or stars<3 then return end
-    if p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") or p:GetAttribute("InParking") or p:GetAttribute("InApartment") or p:GetAttribute("SearchFrom") then return end
-    local t=os.clock() local w=volley[p]
-    if not w or t-w.t>10 then w={t=t,n=0} volley[p]=w end
-    if w.n>=16 then return end
-    w.n+=1
-    q=V(math.clamp(q.X,-1,1),math.clamp(q.Y,-1,1),math.clamp(q.Z,-1,1))
-    local code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
-    if kind=="tyre" and math.random()<.6 then code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,V(q.X,.05,q.Z*.5),false) end
-    local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-(kind=="motor" and 3 or 2))
-    p:SetAttribute("PatrolDamage",code) p:SetAttribute("CarHealth",health)
-    local event=store:FindFirstChild("Foot")
-    if event then event:FireClient(p,"patrolImpact",q,dir.Unit,{code,kind,wheel}) end
-    return health
-end
-function Cops.accuracy(dist,speed,car,stars,settle,hurried)
-    if not car then return Cops.chance(dist,speed,hurried) end
-    return math.clamp(.89-.0038*dist-.0029*math.min(speed,150)+.035*(stars-3)
-        -.15*math.max(0,1-settle/1.5)-(hurried and .13 or 0),.20,.91)
-end
-
+Cops.window=Force.window
+Cops.accuracy=Force.accuracy
 -- Officers choose an exposed part of the near side. Even a well aimed round
 -- must actually reach the server hull before it can have any effect.
 function Cops.vehicleAim(a,rel,t)
@@ -71,30 +46,8 @@ function Cops.vehicleAim(a,rel,t)
     return V(x,y,z)
 end
 
-function Cops.mayFire(stars,foot,hands,calm,visible,dist,blocked)
-    if blocked or calm or not visible then return false end
-    if foot then return (stars>=3 or stars==2 and not hands) and dist<94 end
-    return stars>=3 and dist<126
-end
-function Cops.trigger(a,s,t,hot,stars)
-    if a.aims~=hot then a.aims=hot if not a.arm then a.m:SetAttribute("Aim",hot or nil) end end
-    if not hot then
-        if t-(a.seen or 0)>.55 then a.aimAt=nil a.burst=0 a.turn=nil end
-        return false
-    end
-    a.seen=t
-    if not a.aimAt then a.aimStart=t a.aimAt=t+.74+math.random()*.36 a.sure=0 a.burst=0 end
-    if t<a.aimAt or t<a.fire then return false end
-    if (a.burst or 0)==0 then
-        local busy=0 for _,o in ipairs(s) do if o~=a and (o.turn or 0)>t then busy+=1 end end
-        if busy>=math.clamp(stars-1,1,3) then return false end
-        a.turn=t+1.1
-    end
-    a.burst=(a.burst or 0)+1 a.sure=(a.sure or 0)+1
-    a.fire=t+(a.burst==1 and .26 or 1.55+math.random()*.78)
-    if a.burst>=2 then a.burst=0 end
-    return true
-end
+Cops.mayFire=Force.mayFire
+Cops.trigger=Force.trigger
 -- An arrest: the officer stands next to a suspect without a weapon who keeps still (at one star it is enough to be caught
 -- up with). `calm`: no weapon in the hand and not running.
 function Cops.contact(a,t,stars,onFoot,visible,distance,stopped,calm)
@@ -148,7 +101,7 @@ local function officer(players)
     local tag=mount(m,m.UpperTorso,C(0,.19,.53),V(1.64,.53,.08),dark)
     local gui=Instance.new("SurfaceGui",tag) gui.Face=Enum.NormalId.Back gui.MaxDistance=85
     local label=Instance.new("TextLabel",gui)
-    label.Text="POLICE" label.TextScaled=true label.Font=Enum.Font.GothamBold
+    label.Text="ПОЛИЦИЯ" label.TextScaled=true label.Font=Enum.Font.GothamBold
     label.BackgroundTransparency=1 label.Size=UDim2.fromScale(1,1) label.TextColor3=Color3.new(1,1,1)
     local pistol=mount(m,m.RightHand,C(0,-.2,-.39),V(.24,.28,1.15),dark)
     pistol.Name="Sidearm" pistol.Transparency=1
@@ -174,7 +127,7 @@ function Cops.start(store)
     local view=Instance.new("RemoteEvent") view.Name="PatrolView"
     view.OnServerEvent:Connect(function(p,look)
         if typeof(look)=="Vector3" and look.Magnitude<1.01 and look.Magnitude>.98 then
-            camera[p]={at=os.clock(),look=look}
+            Force.view(p,look) camera[p]={at=os.clock(),look=look}
         end
     end)
     view.Parent=store
@@ -195,6 +148,7 @@ function Cops.start(store)
         local ok,obj=pcall(officer,players)
         if ok then prototype=obj else warn("R15 patrol",obj) task.wait(7) end
     until prototype
+    Force.gunner(prototype)
     local function spawnAt(p,target,root)
         local sample=camera[p]
         local aim=sample and os.clock()-sample.at<2 and sample.look or root.CFrame.LookVector
@@ -318,8 +272,7 @@ function Cops.start(store)
         beam.Anchored=true beam.Material=Enum.Material.Neon
         debris:AddItem(beam,.085)
         local s=Instance.new("Sound",a.r)
-        -- police service pistol: a recorded gunshot (R48)
-        s.SoundId="rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
+        s.SoundId=a.weapon=="rifle" and "rbxassetid://9113180776" or "rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
         s:Play() debris:AddItem(s,4)
     end
     local function flank(a,target,t,s,filter)
@@ -391,8 +344,8 @@ function Cops.start(store)
             if v.X*v.X+v.Z*v.Z>9 or not hands then s.quiet=nil else s.quiet=s.quiet or t end
         else s.quiet=s.still and t-s.still>.6 and s.still or nil end
         local calm=hands and s.quiet~=nil and t-s.quiet>.5
-        -- with one or two stars nobody shoots at an unarmed man on foot: they run after him
-        local shoot=stars>=3 or stars==2 and foot and not hands
+        local tier=Force.tier(stars)
+        local shoot=tier.gun and not (foot and hands and tier.gun=="pistol")
         -- he drives off: back into the patrol car, which joins the chase again
         local gone=not foot and (s.pace or 0)>22
         local saw=false
@@ -419,7 +372,7 @@ function Cops.start(store)
             local homeRange=a.home and (target-a.home.Position).Magnitude or 0
             local receding=homeRange>(a.homeRange or homeRange)+.6
             a.homeRange=homeRange
-            if gone and a.home and receding and homeRange>(stars>=3 and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist<62)) then a.leaving=nil end
+            if gone and a.home and receding and homeRange>(tier.gun=="rifle" and 120 or 62) then a.leaving=a.leaving or t elseif a.leaving and (foot or (not gone and dist<62)) then a.leaving=nil end
             if a.leaving then
                 -- run to the door; whoever has reached it (or is out of time) gets in
                 a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+2
@@ -431,11 +384,12 @@ function Cops.start(store)
                 else pursue(a,door,t,filter,s) end
                 continue
             end
-            local armed=stars>=2
+            local armed=tier.gun~=nil
+            Force.equip(a,tier.gun,store)
             local hurt=a.h.Health<55
             local flinch=t<(a.flinch or 0)
             a.h.WalkSpeed=flinch and 3 or (dist>28 and 16 or 10)*(hurt and (.58+.15*math.sin(9*t)) or 1)
-            a.m.Sidearm.Transparency=armed and 0 or 1
+            a.m.Sidearm.Transparency=armed and not a.kit and 0 or 1
             if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and not calm and t>=(a.reload or 0) and 1.51 or 0,0,0) end) then a.arm=nil end
             if not armed and visible and dist<42 and not a.called then
                 a.called=true
@@ -492,7 +446,7 @@ function Cops.start(store)
                 pursue(a,goal,t,filter,s)
             end
             local facing=dist>.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)>.42
-            if Cops.trigger(a,s,t,firing and facing,stars) then
+            if Cops.trigger(p,a,t,firing and facing,stars) then
                 local muzzle=a.m.Sidearm.CFrame*V(0,0,-.55)
                 local aim=target
                 local pace=foot and root.AssemblyLinearVelocity.Magnitude or (s.pace or 0)
@@ -525,16 +479,11 @@ function Cops.start(store)
                 if a.rounds>=10 then a.rounds=0 a.reload=t+2.55 a.fire=a.reload a.burst=0 end
                 if accurate and hit then
                     if foot and hit:IsDescendantOf(char) then
-                        R.damagePlayer(p,human,math.random(Cops.DAMAGE[1],Cops.DAMAGE[2]),muzzle)
+                        R.damagePlayer(p,human,tier.body,muzzle)
                     elseif not foot and hit==s.park then
                         local q=s.park.CFrame:PointToObjectSpace(result.Position)
                         q=V(q.X/3.75,q.Y/2.3,q.Z/8)
-                        local code,kind,wheel=Cops.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
-                        local health=math.max(0,(p:GetAttribute("CarHealth") or 100)-(kind=="motor" and 6 or 4))
-                        p:SetAttribute("PatrolDamage",code)
-                        p:SetAttribute("CarHealth",health)
-                        local event=store:FindFirstChild("Foot")
-                        if event then event:FireClient(p,"patrolImpact",q,s.park.CFrame:VectorToObjectSpace(direction.Unit),{code,kind,wheel}) end
+                        local health=Force.hit(p,q,s.park.CFrame:VectorToObjectSpace(direction.Unit),tier.damage)
                         if health==0 then cleanup(p) pcall(wanted.Invoke,wanted,"bust",p,"wasted") return end
                     end
                 end
@@ -545,7 +494,9 @@ function Cops.start(store)
         local stamp=p:GetAttribute("PatrolTime")
         if not stamp or typeof(arrived)~="Vector3" or workspace:GetServerTimeNow()-stamp>6 or (arrived-target).Magnitude>170 then stamp=nil end
         s.hidden=p:GetAttribute("SearchFrom")~=nil -- nobody comes on foot to a man whom nobody can find
-        local n=Cops.dispatch(s,stamp,t)
+        local crew=Force.crew(p)
+        local n=crew and 2 or Cops.dispatch(s,stamp,t)
+        if crew then arrived=crew end
         if n==2 then
             local vector=V(target.X-arrived.X,0,target.Z-arrived.Z)
             local yaw=p:GetAttribute("PatrolYaw")

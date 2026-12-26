@@ -106,6 +106,8 @@ if SIROCCO_ENGINE_ID>0 then
         table.insert(CAR_ASSETS,i,{"r65_sirocco_engine_v1",SIROCCO_ENGINE_ID}) break
     end end
 end
+local Force=require(store:WaitForChild("Force"))
+for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
@@ -172,7 +174,7 @@ task.spawn(function()
                 if d:IsA("MeshPart") then
                     -- R48: player cars and guns keep their full mesh at any distance (import leaves them Automatic,
                     -- which swaps in a coarse LOD a few car lengths away: the "soapy", cut-looking bodies)
-                    if not name:match("_t3$") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
+                    if not name:match("_t3$") and not name:match("^r68_") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
                     meshes=meshes+1
                     local n=0
                     for _,b in ipairs(d:GetDescendants()) do if b:IsA("Bone") then n=n+1 end end
@@ -1227,7 +1229,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         dollars=math.min(dollars,900-w.sum,math.floor((odo-w.odo)/5)-w.sum) w.odo2=odo
         if dollars>0 then w.sum+=dollars Economy.add(p,dollars,"driving") end
     elseif op=="deploy" and typeof(arg)=="Vector3" then Cops.deploy(p,arg,car0)
-    elseif op=="windowshot" then if require(script.Parent:WaitForChild("Cops")).window(p,arg,car0,stars(p),store)==0 then bust(p,"wasted") end
+    elseif op=="windowshot" then Force.window(p,arg,stars(p))
     elseif op=="runover" and typeof(arg)=="Instance" then Cops.runover(p,arg)
 
     end
@@ -1279,6 +1281,7 @@ function Atelier.carHit(p,uid,pos)
 end
 function Atelier.detonate(f,pos)
     if f.done then return end
+    if f.force then f.done=true Force.detonate(f,pos) return end
     f.done=true Atelier.air[f.id]=nil
     local p,w=f.p,f.w
     if not p.Parent then return end
@@ -1332,6 +1335,8 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
             task.wait(.033) t=os.clock()-f.t0
             local to=Atelier.shoot.arc(origin,f.v,w.drop,t) local d=to-at
             local hit=d.Magnitude>.01 and workspace:Raycast(at,d,params)
+            local contact=Force.rocket(p,k,at,hit and hit.Position or to)
+            if contact then Atelier.detonate(f,contact) return end
             way+=d.Magnitude
             if hit then at=hit.Position+hit.Normal*.16 break end
             at=to
@@ -1342,6 +1347,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
         Atelier.detonate(f,at)
     end)
 end
+Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitForChild("Cops")))
 -- R55: the device sends where it aims; what is hit, how often, how far, with which ammunition is decided here.
 Atelier.lastKind,Atelier.lastShot=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
 Atelier.bloom,Atelier.asked=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})

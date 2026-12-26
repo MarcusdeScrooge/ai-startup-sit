@@ -2804,7 +2804,155 @@ do
     end
     rt=0 G.tank(rig,v,20,.03) report("fire",rig.tankState and rig.tankState.fire.Rate) player:SetAttribute("CarHealth",100) player:SetAttribute("PatrolDamage",nil) frames(4) report("mended: tank",rig.tank,"code",player:GetAttribute("PatrolDamage"))
   end)
+  guard("force",function()
+    local F=H.force
+    local V=Vector3.new
+    local rnd=Random.new(6801)
+    local function random() return rnd:NextNumber() end
+    local car
+    for i,m in ipairs(Motors) do if m.id=="kaban" then car=m index=i break end end
+    assert(car,"missing KABAN")
+    spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+    local r=F.tier(5).tank
+    local function shell(speed)
+        local at=V(10,2,20)
+        local vel=V(0,0,speed)
+        local lock=F.lock(at,vel,false)
+        return F.shellDamage((at+vel*r.warning-lock).Magnitude)
+    end
+    assert(shell(0)==45 and shell(100)==0 and F.shellDamage(14)==10 and F.shellDamage(15)==0)
+    assert(not F.mayFire(2,true,true,false,true,10,false) and not F.mayFire(2,false,false,false,false,10,false))
+    -- Fixed 50-stud line of sight, moving at 40 km/h. Ground + air +
+    -- dodgeable fixed-point shells, stock 100 health, no repairs or traffic.
+    local function trial(n,foot,limit)
+      local tier=F.tier(n)
+      local s,u={},{}
+      local nextShell=r.delay+random()*r.arrivalJitter+r.warning
+      local shots={pistol=0,rifle=0,air=0,tank=0}
+      local hp=100
+      local gun=F.mayFire(n,foot,false,false,true,50,false)
+      local aim=F.accuracy(50,40,not foot,n,2,false)
+      for k=0,limit*20-1 do
+        local t=k/20
+        if gun and F.round(s,tier,t,random,1) then
+          shots[tier.gun]+=1
+          if random()<aim then hp-=tier.damage end
+        end
+        if tier.air and t>=7 and F.airRound(u,t,random) then
+          shots.air+=1
+          if random()<tier.air.accuracy then hp-=tier.air.damage end
+        end
+        if tier.tank and t>=nextShell then
+          shots.tank+=1 hp-=shell(foot and 12 or 40)
+          nextShell=t+r.rest+random()*r.spread+r.warning
+        end
+        if limit>60 and hp<=0 then return t end
+      end
+      if limit>60 then error("no disable") end
+      return shots
+    end
+    for n=1,5 do
+      for _,foot in ipairs({true,false}) do
+        local q=trial(n,foot,60)
+        report("FORCE 60s",n,foot and "foot" or "car","pistol",q.pistol,"rifle",q.rifle,"air",q.air,"tank",q.tank)
+        assert((q.pistol>0)==(n==2) and (q.rifle>0)==(n>=3) and (q.air>0)==(n>=4) and (q.tank>0)==(n==5))
+      end
+    end
+    for n=2,5 do
+        local sum=0
+        for i=1,100 do sum+=trial(n,false,260) end
+        report("KABAN TTK",n,string.format("%.2fs",sum/100))
+        local expected=({0,120,70,50,35})[n]
+        assert(math.abs(sum/100-expected)<expected*.12)
+    end
+    local hit0,hit100=0,0
+    for j=1,100 do
+        local vel=V(math.sin(j),0,math.cos(j))*100
+        local at=V(j*25,2,8)
+        if F.shellDamage((F.lock(at,vel,false)-(at+vel*r.warning)).Magnitude)>0 then hit100+=1 end
+        if F.shellDamage((F.lock(at,Vector3.zero,false)-at).Magnitude)>0 then hit0+=1 end
+    end
+    report("FORCE tank stationary / 100 km/h",hit0,hit100)
+    assert(hit0>=95 and hit100<=25)
+    local attrs={Wanted=5,CarHealth=100,CarPos=V(v.x,0,v.z),PatrolSample=os.clock()}
+    local guest={Character=player.Character,GetAttribute=function(_,k) return attrs[k] end,SetAttribute=function(_,k,val) attrs[k]=val end}
+    guestTestOutbox[guest]={}
+    F.view(guest,V(0,0,-1))
+    -- Real server windows, cover, lock and explosion path. Keep the fixture
+    -- away from ambient traffic and its variable effects.
+    local save=attrs.CarPos
+    attrs.CarPos=V(R.origin,650,1600)
+    local muzzle=attrs.CarPos+V(0,4,50)
+    F.window(guest,muzzle,1) assert(#guestTestOutbox[guest]==0)
+    local cover=Instance.new("Part") cover.Anchored=true cover.Size=V(44,40,2)
+    cover.CFrame=CFrame.new(attrs.CarPos+V(0,0,22)) cover.Parent=workspace
+    F.window(guest,muzzle,2) assert(#guestTestOutbox[guest]==0)
+    cover:Destroy() task.wait(.11)
+    attrs.PatrolSample=os.clock()
+    F.window(guest,muzzle,2)
+    assert(guestTestOutbox[guest][1] and guestTestOutbox[guest][1][2]=="shot")
+    local count=#guestTestOutbox[guest]
+    F.window(guest,muzzle,2) assert(#guestTestOutbox[guest]==count)
+    attrs.CarHealth=100
+    F.blast({p=guest,force=true},attrs.CarPos)
+    assert(attrs.CarHealth==55,"direct hit")
+    attrs.InParking=true F.blast({p=guest,force=true},attrs.CarPos)
+    assert(attrs.CarHealth==55,"parking protection")
+    attrs.InParking=nil attrs.CarPos=save
+    report("FORCE server wall / rate / blast / parking PASS")
+    local st
+    local t0=os.clock()
+    for i=0,260 do
+        local t=t0+i/10 attrs.PatrolSample=t attrs.CarHealth=100
+        st=F.step(guest,t)
+        if i<50 then assert(not st.air) end
+        if i<200 then assert(not st.tank) end
+    end
+    assert(st.tank and st.tank.pos and st.air and st.air.pos,"unit arrival")
+    report("FORCE on graph",st.tank.pos,"air",st.air.pos)
+    local m=street.force
+    for _,a in ipairs(guestTestOutbox[guest]) do if a[2]=="move" then m.event("move",a[3]) end end
+    m.tick(.033,v.x,v.z,5)
+    assert(m.tank and m.tank.Gun and m.tank.Turret and m.air and m.air.Rotor and m.air.Tail,"imported meshes")
+    report("FORCE visuals",#m.tank.parts,#m.air.parts,"gunner",m.air.gunner~=nil,"rotor",m.air.Rotor.Size,"gun",m.tank.Gun.Position-m.tank.Hull.Position)
+    m.event("lock",attrs.CarPos) local point=m.warning.Position
+    m.tick(.1,v.x+20,v.z,5) assert(point==m.warning.Position)
+    m.event("cancel")
+    for _,key in ipairs({"InApartment","InParking","InScene","InStore","Studio","ShopVisit","SearchFrom"}) do
+      attrs[key]=1 assert(F.excluded(guest)) attrs[key]=nil
+    end
+    for _,u in ipairs({st.air,st.tank}) do
+        local a=u.pos+V(0,3,-10) local b=u.pos+V(0,3,10)
+        assert(not F.rocket(guest,"rifle",a,b))
+        for i=1,u.spec.hits do assert(not u.dead) assert(F.rocket(guest,"rocket",a,b)) end
+        assert(u.dead)
+        m.event("down",u.kind)
+    end
+    assert(F.crew(guest) and not F.crew(guest))
+    attrs.Wanted=0 F.step(guest,t0+67)
+    assert(#st.units==0)
+    guestTestOutbox[guest]=nil
+    m.event("drop","tank") m.event("drop","air")
+    local shot,pics=shooter()
+    for _,size in ipairs({Vector2.new(844,390),Vector2.new(1180,820)}) do
+      VIEW=size frames(6)
+      for n=1,5 do
+        ui:message(F.tier(n).hint,3,now)
+        assert(ui.toastUntil==now+3)
+        if n==2 or n==5 then shot((size.X==844 and "phone" or "land").."_r68_"..n) end
+      end
+      for _,label in ipairs(ui.gui:GetDescendants()) do
+        if label:IsA("TextLabel") and label.Text==F.tier(5).hint then
+          local b=label.Parent
+          report("FORCE toast",size,ui.w,ui.h,ui.scale,b.Position,b.Size)
+        end
+      end
+    end
+    _G.DUMP=table.concat(pics,"\n")
+    report("FORCE PASS")
+  end)
   guard("profile",function()
+    if PART and PART.ab68 then R68_PAIR() end
     local P={}
     local function timed_(name,f) return function(...) local t=os.clock() local r=table.pack(f(...)) P[name]=(P[name] or 0)+os.clock()-t return table.unpack(r,1,r.n) end end
     flow.update=timed_("traffic",flow.update) D.step=timed_("physics",D.step) show=timed_("stream",show) ui.update=timed_("hud",ui.update) ui.sample=timed_("sample",ui.sample)
@@ -9474,7 +9622,7 @@ do
   guard("patrol66",function()
     local patrol=require(REAL:GetService("ServerScriptService").Apex.Cops)
     local code,kind,wheel=patrol.vehicleHit(0,V(-1,-.45,-.63),false)
-    assert(kind=="tyre" and wheel==1 and not patrol.mayFire(2,false,false,false,true,20,false))
+    assert(kind=="tyre" and wheel==1 and patrol.mayFire(2,false,false,false,true,20,false))
     assert(not patrol.mayFire(4,false,false,true,true,15,false) and not patrol.mayFire(4,false,false,false,false,20,false))
     assert(patrol.mayFire(4,false,true,false,true,83,false))
     assert(patrol.accuracy(25,10,true,4,2,false)>patrol.accuracy(90,65,true,4,2,false))

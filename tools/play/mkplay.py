@@ -27,16 +27,16 @@ def only(t):  # tests that are not asked for are left out of the script
         if not skip: o.append(l)
         if skip and re0.match(r'  end\)\s*$',l): skip=False
     return '\n'.join(o)
-MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction']
+MODS=['Motors','Region','Dynamics','Geometry','Coachwork','CoachMesh','Peds','Venues','Midtown','Shell','Wreck','Scenery','Traffic','Mix','Display','Force','Cops','Teller','Life','Hustle','Shine','Villa','Estate','Radio','Guns','Boom','Boutique','Arms','Skies','Motion','Photo','Opening','Moments','Water','Prompts','Radar','CabinData','Cabin','Chase','Rivals','Career','Phone','Rise','Works','Auction']
 def modules():
     # the modules travel packed (zstd + base64) and become real ModuleScripts in the engine: a script may have 1 MB at most
-    import subprocess,json
+    import subprocess,json,tempfile
     src={}
     for m in MODS:
         if not os.path.exists(R+m+'.lua'): continue
-        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise") else rdmod(m)}\nend)() end'''
+        src[m]=f'''return function(game,script,require,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) return (function()\n{bridge(rdmod(m)).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Force","Cops","Teller","Peds","Hustle","Estate","Radio","Villa","Career","Works","Boutique","Auction") else rdmod(m).replace("workspace.CurrentCamera","_G.NYDCAM()") if m in ("Chase","Life","Shine","Skies","Motion","Photo","Opening","Moments","Prompts","Phone","Rise") else rdmod(m)}\nend)() end'''
     assert max(len(x) for x in src.values())<199000,{k:len(x) for k,x in src.items() if len(x)>150000}
-    names=list(src); raw=''.join(src[n] for n in names).encode(); t='/tmp/pack_%d'%os.getpid(); open(t+'.txt','wb').write(raw)
+    names=list(src); raw=''.join(src[n] for n in names).encode(); t=tempfile.NamedTemporaryFile().name; open(t+'.txt','wb').write(raw)
     js="const z=require('zlib'),f=require('fs');const b=f.readFileSync(process.argv[1]+'.txt');f.writeFileSync(process.argv[1]+'.z',z.zstdCompressSync(b,{pledgedSrcSize:b.length,params:{[z.constants.ZSTD_c_compressionLevel]:12}}))"
     subprocess.run(['node','-e',js,t],check=True); import base64
     z=base64.b64encode(open(t+'.z','rb').read()).decode()
@@ -44,8 +44,11 @@ def modules():
     o='local MODS={}\ndo local E=REAL:GetService("EncodingService") local all=buffer.tostring(E:DecompressBuffer(E:Base64Decode(buffer.fromstring("'+z+'")),Enum.CompressionAlgorithm.Zstd)) local at=1\n'
     o+='local box=Instance.new("Folder") box.Name="NYDTestModules" box.Parent=REAL:GetService("ServerStorage")\n'
     o+='for _,q in ipairs({'+','.join('{"%s",%d}'%(n,len(src[n].encode())) for n in names)+'}) do local m=Instance.new("ModuleScript") m.Name=q[1] m.Source=all:sub(at,at+q[2]-1) at+=q[2] m.Parent=box MODS[q[1]]=function(game,script,req) return require(m)(game,script,req,typeof,_G,SRV,FIRE,FIREALL,TRIG,BIND,BRIDGE,invokes) end end end\n'
-    o+='''local function requirer(g)
-  local cache={}
+    o+='''-- A server ModuleScript has one instance for both Server and MidtownService.
+local caches={}
+local function requirer(g)
+  local cache=caches[g] or {}
+  caches[g]=cache
   local function req(m)
     local n=m.Name
     if not MODS[n] then return require(m) end
@@ -68,6 +71,18 @@ def bridge(t):
     t=t.replace('shotEvent:Fire(','BRIDGE("NYD_Shot").Event:Fire(')
     return re.sub(r'([\w\.\[\]]+)\.Triggered:Connect\(',r'TRIG(\1):Connect(',t)
 srv=bridge(rd(R+'Server.lua')); mid=bridge(rd(R+'MidtownService.lua')); cli=rd(R+'Client.lua').replace('workspace.CurrentCamera','CAM()'); test=squeeze(only(open(D+'test.luau').read())).replace('CABIN_FAKE()','(function() '+squeeze(open(D+'cabin_fake.luau').read())+' end)()')
+if PARTS_ and 'ab68' in PARTS_:
+    import subprocess
+    # Pin the reviewed R67 sources, even when run after the PR has been merged.
+    def original(n,blob):
+        raw=subprocess.check_output(['git','cat-file','blob',blob],cwd=R)
+        return raw.decode()
+    old=original('Client','d6e7c1e52f85de01fa85f6ea5f6a233de44de9cc')
+    police=original('Chase','1c2e357e0e26e791f1c6a94e7ace0657a3ddf7e4')
+    init=old[old.index('local chase=module("Chase")'):old.index('local cashPop=')].replace('module("Chase")','(function()\n'+police+'\nend)()')
+    heli=old[old.index('-- Police helicopter from four stars'):old.index('G.onEnterCar=')]
+    ab=open(D+'r68profile.luau').read().replace("R67_CHASE_CLIENT()",init).replace("R67_HELI()",heli)
+    test=test.replace('R68_PAIR()',squeeze(ab.replace("workspace.CurrentCamera","CAM()")))
 if "BIND(wantedHook" not in srv: srv=srv.replace('local f=Wanted[op]','if type(p)=="table" then p=me end local f=Wanted[op]',1) # the stand-in player loses its metatable on the way through a BindableFunction
 TB='function(e) return debug.traceback(tostring(e),2) end'
 def scope(game,script,body,ok,err):
@@ -75,7 +90,7 @@ def scope(game,script,body,ok,err):
     return f'local {ok},{err}\ndo local game,script,require={game},{script},requirer({game})\n{ok},{err}=xpcall(function()\n{body}\nend,{TB}) end\n'
 part=sys.argv[2] if len(sys.argv)>2 else ''
 out='local PART='+('{'+','.join(x+'=true' for x in part.split(','))+'}' if part else 'nil')+'\n'+rd(D+'prelude.luau')+rd(D+'player.luau')+modules()+'phase="server"\n'
-out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate})','serverOK','serverErr')
+out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.Server',srv+'\nHOOK({force=Force,giveWeapon=giveWeapon,profile=profile,WEAPONS=WEAPONS,loadWallet=loadWallet,saveWallet=saveWallet,dirty=dirty,job=game.JobId,career=Atelier.career,auction=Atelier.auction,economy=Economy,boutique=Boutique,estate=Atelier.estate})','serverOK','serverErr')
 out+='print("SERVER",serverOK,serverErr and tostring(serverErr):sub(1,500),string.format("%.1fs",os.clock()-T0))\nphase="midtownservice"\n'
 out+=scope('ServerGame','REAL:GetService("ServerScriptService").Apex.MidtownService',mid,'mOK','mErr')
 out+='print("MIDTOWN SERVICE",mOK,mErr and tostring(mErr):sub(1,400))\n'
