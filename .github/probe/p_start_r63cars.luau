@@ -1,4 +1,4 @@
-local PART={start=true,r63cars=true,sourceflat64=true}
+local PART={start=true,r63cars=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4580,96 +4580,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("sourceflat64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local W,Works=assert(G.works),module("Works")local pr=assert(H.profile[me])
-local ids={"r63_sirocco","r63_velaro"}
-local expected={r63_sirocco={asset=85508825399474,cal=0xfd1e00,rims=0x808387,upholstery=0x3d1e01,seats=1},r63_velaro={asset=94910244188112,cal=0xb4231b,rims=0x878a8c,upholstery=0x28282b,seats=2}}
-local roles={cal="caliper",rims="rim",upholstery="upholstery"}
-local colors={cal={[3]=Color3.fromRGB(224,170,18),[4]=Color3.fromRGB(24,74,170)},rims={[4]=Color3.fromRGB(150,108,62),[5]=Color3.fromRGB(206,210,216)},upholstery={[4]=Color3.fromRGB(107,49,59),[5]=Color3.fromRGB(74,93,110)}}
-local function parts(model)
-local out={}for _,p in ipairs(model:GetDescendants())do if p:IsA("MeshPart")then out[p.Name]=p end end return out
-end
-local function carParts()
-local out=parts(rig.body)
-for _,w in ipairs(rig.wheels)do for n,p in pairs(parts(w.model))do out[n]=p end end return out
-end
-local function snap(list)
-local out={}
-for n,p in pairs(list)do
-local direct=p:FindFirstChildOfClass("SurfaceAppearance")local f=p:FindFirstChild("NYDFlatStockAppearance")
-local a=direct or f and f:FindFirstChildOfClass("SurfaceAppearance")
-out[n]={p=p,mesh=p.MeshId,tex=p.TextureID,color=p.Color,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,alpha=p.Transparency,sa=a,direct=direct~=nil,sig=a and assert(Motors.sourceMaps(a)),tint=a and a.Color,folder=f}
-end return out
-end
-local function sameMap(a,b,objects)
-assert(a.mesh==b.mesh and(not objects or a.p==b.p),"original source geometry replaced")
-assert((a.sa~=nil)==(b.sa~=nil)and(not objects or a.sa==b.sa),"original source map instance lost")
-if a.sa then assert(a.sig.col==b.sig.col and a.sig.n==b.sig.n and a.sig.r==b.sig.r and a.sig.m==b.sig.m and a.tint==b.tint,"original source native map or tint changed")end
-assert(a.material==b.material and a.variant==b.variant and a.reflect==b.reflect and a.alpha==b.alpha,"source base material/reflectance/opacity changed")
-end
-local function same(a,b,objects)sameMap(a,b,objects)assert(a.direct==b.direct and a.tex==b.tex and a.color==b.color,"unrelated or factory source appearance changed")end
-local function colorCheck(stock,paid,slot,opt,count,objects)
-local n=0 for name,a in pairs(stock)do local b=assert(paid[name],"source mesh disappeared")
-if name:match("_"..roles[slot].."$")then
-n+=1 sameMap(a,b,objects)
-assert(b.color==colors[slot][opt]and b.tex=="","requested native paint is not true color on uniform source role "..name)
-if a.sa then assert(a.direct and not b.direct and b.folder and b.sa.Parent==b.folder,"only original uniform source map not reversibly parked")end
-assert(not a.sig or a.sig.col and not(a.sig.n or a.sig.r or a.sig.m),"source role has a non-flat native PBR map")
-else same(a,b,objects)end
-end assert(n==count,"actual original source painted role count")
-end
-pr.cash=1600000 pr.daily=module("Career").day()
-for _,id in ipairs(ids)do pr.owned[id]=nil if pr.life.mods then pr.life.mods[id]=nil end assert(INVOKE("Shop","buy",id)==true and pr.owned[id],"actual owned source fixture")end
-player:SetAttribute("Wanted",0)
-if player:GetAttribute("InParking")~="studio"then G.estateNet:FireServer("home")local t=os.clock()repeat wait_(.2)until player:GetAttribute("InParking")=="studio"and street.on or os.clock()-t>8 end
-assert(player:GetAttribute("InParking")=="studio"and street.on and player:GetAttribute("OnFoot"),"actual home garage unavailable")
-for j,id in ipairs(ids)do
-local m for _,q in ipairs(Motors)do if q.id==id then m=q break end end assert(m and Motors.sourceReady(m))
-local proof=expected[id]local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local asset=assert(shelf:FindFirstChild(m.asset.."_v3"))
-assert(asset:GetAttribute("ImportedAssetId")==proof.asset and m.sourceAssetId==proof.asset,"exact approved source asset identity absent")
-asset:SetAttribute("ImportedAssetId",0)assert(not Motors.sourceReady(m),"wrong source asset identity did not fail closed")asset:SetAttribute("ImportedAssetId",proof.asset)assert(Motors.sourceReady(m),"approved source did not recover")
-local kit=assert(G.kit3(m.asset.."_v3"))local n=0
-local function checkKit(e)
-local role=e.part.Name:match("_(%a+)$")local slot=role=="caliper"and "cal"or role=="rim"and "rims"or role=="upholstery"and "upholstery"
-if slot then assert(e.sourceFlatTone==proof[slot],"source flat proof not on exact role "..e.part.Name)n+=1
-else assert(not e.sourceFlatTone,"unrelated/detailed source mesh calibrated")end
-end
-for _,e in ipairs(kit.body)do checkKit(e)end for _,list in pairs(kit.wheels)do for _,e in ipairs(list)do checkKit(e)end end assert(n==8+proof.seats,"incorrect calibrated source role count")
-wait_(.65)G.estateNet:FireServer("tune",id)local t0=os.clock()
-repeat wait_(.2)until player:GetAttribute("Studio")=="studio"and player:GetAttribute("WorkshopCar")==id and garage and not street.on or os.clock()-t0>8
-assert(player:GetAttribute("Studio")=="studio"and player:GetAttribute("WorkshopCar")==id and garage and not street.on and not player:GetAttribute("OnFoot")and spec.id==id and rig.kit==kit,"actual authorized source workshop unavailable")
-wait_(.65)command("works")frames(4)assert(W.open)wait_(.65)local T=W.test
-for _,q in ipairs({{"cal",4,3,4},{"rims",5,4,4},{"upholstery",5,4,proof.seats}})do
-local slot,opt,alt,count=q[1],q[2],q[3],q[4]assert(Works.fits(spec,slot))
-T.slot(slot)assert(T.pick(1))frames(4)local stock=snap(carParts())local money=pr.cash
-assert(T.pick(opt))frames(4)local paid=snap(carParts())colorCheck(stock,paid,slot,opt,count,true)
-assert(T.pick(alt))frames(4)colorCheck(stock,snap(carParts()),slot,alt,count,true)
-assert(T.pick(1))frames(4)local factory=snap(carParts())for name,a in pairs(stock)do same(a,assert(factory[name]),true)end
-assert(T.pick(opt))frames(4)local repeat_=snap(carParts())for name,a in pairs(paid)do same(a,assert(repeat_[name]),true)end
-assert(pr.cash==money,"preview charged")wait_(.65)assert(T.request(),"actual source color purchase request failed")
-local t=os.clock()repeat wait_(.15)until(W.mine(id)or{})[slot]==opt or os.clock()-t>4
-local qsave=pr.life.mods and pr.life.mods[id]
-assert((W.mine(id)or{})[slot]==opt and qsave and qsave.on[slot]==opt and qsave.own[slot..":"..opt]and pr.cash==money-Works.price(spec,slot,opt),"source real exact color purchase failed "..id.." "..slot)
-wait_(.65)local bought=snap(carParts())for name,a in pairs(paid)do same(a,assert(bought[name]),true)end
-local balance=pr.cash assert(T.pick(1))frames(4)wait_(.65)assert(T.request(),"factory restore selection did not send")
-local t=os.clock()repeat wait_(.15)until not(W.mine(id)or{})[slot]or os.clock()-t>4
-assert(not(W.mine(id)or{})[slot]and qsave.own[slot..":"..opt]and pr.cash==balance,"factory restore changed owned color entitlement or balance")
-local restored=snap(carParts())for name,a in pairs(stock)do same(a,assert(restored[name]),true)end wait_(.65)
-end
-W.close()frames(3)
-local q0=G.quality
-for _,q in ipairs({1,4})do
-G.quality=q local base=assert(G.trafficModel3(m.asset.."_v3",0xf2b30c,false,{}))base.Parent=workspace
-local painted=assert(G.trafficModel3(m.asset.."_v3",0xf2b30c,false,{cal=4}))painted.Parent=workspace
-colorCheck(snap(parts(base)),snap(parts(painted)),"cal",4,4,false)
-base:Destroy()painted:Destroy()
-end
-G.quality=q0 command("park")local t=os.clock()repeat wait_(.2)until player:GetAttribute("InParking")=="studio"and street.on or os.clock()-t>8
-assert(player:GetAttribute("InParking")=="studio"and street.on,"source parking return failed")
-report("SOURCEFLAT64",id,"4 real blue/yellow calipers, 4 true silver/bronze rims,",proof.seats,"true source upholstery groups; parked identical source atlas factory reset/real purchase, Q1/Q4 traffic; detailed source unchanged")
-end
-end)
 guard("r63cars",function()
 local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
 assert(shelf,"R63: missing asset shelf")
