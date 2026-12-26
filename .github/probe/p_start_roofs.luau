@@ -1,4 +1,4 @@
-local PART={start=true,arrival=true,ui=true}
+local PART={start=true,roofs=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4346,64 +4346,26 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("arrival",function() 
-local St=module("Story")local K=G.story assert(K,"no story module")local X=R.origin
-local cam=workspace.CurrentCamera
-if K.playing then report("ARRIVAL started by itself for a new player")K.stop("test")end
-K.shown=true
-local cash0=player:GetAttribute("Cash")
-local onFoot=player:GetAttribute("OnFoot")
-if not street.on then player:SetAttribute("OnFoot",true)frames(6)task.wait(.3)player.Character:PivotTo(CFrame.new(X-427,3.4,1121))end
-local ch=player.Character local hrp=ch.HumanoidRootPart local was=hrp.CFrame
-if street.menu then report("ARRIVAL a menu was open: map",G.life and G.life.isOpen and G.life.isOpen(),"phone",G.career and G.career.isOpen and G.career.isOpen(),"rise",G.rise and G.rise.playing)if G.life then G.life.close()end street.menu=false end
-local t0=os.clock()while not K.can()and os.clock()-t0<30 do frames(4)task.wait(.1)end
-report("ARRIVAL may start",K.can(),"foot",street.on,"menu",street.menu,"flat",player:GetAttribute("InApartment"),"park",player:GetAttribute("InParking"),"opening",G.opening~=nil,"wanted",player:GetAttribute("Wanted"),"race",G.life and G.life.race~=nil,"job",G.life and G.life.job~=nil,"ready",G.trafficReady())
-local shot,pics=shooter()
-assert(K.play(false),"does not start")
-local rs=RaycastParams.new()rs.FilterType=Enum.RaycastFilterType.Exclude
-local last,seen,waits,shotAt=nil,{},{},0
-local n=0
-while K.playing and n<4200 do
-n+=1 local o=K.now()local i,wait=o.i,o.wait
-frames(1,1/24)if wait then task.wait(.03)elseif n%3==0 then task.wait()end
-if not K.playing then break end
-o=K.now()local s=St.shots[o.i]
-waits[s.id]=o.wait and math.max(waits[s.id]or 0,o.wait)or waits[s.id]
-if not o.wait and o.t>.1 then
-local q=seen[s.id]or{n=0,step=0,blocked=0,inside=0,low=99}seen[s.id]=q q.n+=1 q.left=math.max(q.left or 0,G.cityLeft())
-local cf=cam.CFrame
-if q.last and q.t and o.t-q.t<.1 then q.step=math.max(q.step,(cf.Position-q.last).Magnitude)end q.last=cf.Position q.t=o.t
-q.low=math.min(q.low,cf.Position.Y)
-for _,w in ipairs(R.walls)do if math.abs(cf.X-X-w[1])<w[3]/2 and math.abs(cf.Z-w[2])<w[4]/2 and cf.Y>w[5]and cf.Y<w[6]then q.inside+=1 end end
-if q.n%8==0 then
-local aim=s.from and not(s.id=="home"and o.t>=4.2)and o.car and o.car:GetPivot().Position+Vector3.new(0,2.6,0)or o.vince and o.vince.model.Parent and o.vince.model.Head.Position
-if aim and not s.inside then rs.FilterDescendantsInstances={o.set,ch,flow.folder or o.set}local hit=workspace:Raycast(cf.Position,(aim-cf.Position)*.97,rs)if hit then q.blocked+=1 q.by=hit.Instance:GetFullName().." "..tostring(hit.Instance.Size)end
-local v=cam:WorldToViewportPoint(aim)q.view=string.format("%.2f %.2f",v.X/cam.ViewportSize.X,v.Y/cam.ViewportSize.Y)end
-if s.from and o.car then local near=99 for _,a in ipairs(flow.cars)do if a.x and a.obj then near=math.min(near,((a.x-o.car:GetPivot().X)^2+(a.z-o.car:GetPivot().Z)^2)^.5)end end q.near=math.min(q.near or 99,near)end
-end
-if s.id=="curb"and o.t>6 and o.t<7.4 and o.hero and o.vince then local a,b=o.hero.model.RightHand.Position,o.vince.model.RightHand.Position q.hands=math.max(q.hands or 0,(a-b).Magnitude)q.feet=string.format("%.2f %.2f",o.hero.model.LeftFoot.Position.Y-o.hero.model.LeftFoot.Size.Y/2,o.vince.model.LeftFoot.Position.Y-o.vince.model.LeftFoot.Size.Y/2)end
-if s.id=="bridge"and o.hero then local c=o.car:GetPivot()q.seats=string.format("driver %s passenger %s",tostring(c:PointToObjectSpace(o.vince.model.Head.Position)),tostring(c:PointToObjectSpace(o.hero.model.Head.Position)))end
-if s.id=="river"and o.t>4.4 and not q.pic then q.pic=true VIEW=Vector2.new(844,390)shot("phone_title")end
-if s.id=="towers"and o.t>5 and not q.pic then q.pic=true shot("phone_words")VIEW=Vector2.new(1180,820)frames(1)shot("land_words")VIEW=Vector2.new(844,390)end
-local words=player.PlayerGui.NYDStory.Words.Text if words~=""and words~=q.words then q.words=words q.lines=(q.lines or 0)+1 end
-end
-end
-for _,s in ipairs(St.shots)do local q=seen[s.id]assert(q,"shot not shown "..s.id)report("SHOT",s.id,"frames",q.n,"waited",string.format("%.1f",waits[s.id]or 0),"step",string.format("%.2f",q.step),"low",string.format("%.1f",q.low),"in walls",q.inside,"blocked",q.blocked,q.by or "","view",q.view or "","traffic",q.near and math.floor(q.near)or "","hands",q.hands or "","feet",q.feet or "",q.seats or "","lines",q.lines or 0,"still to build",q.left)end
-local function normal(why)frames(4)task.wait(.1)assert(not K.playing and not street.menu and not workspace:FindFirstChild("NYDStory")and not player.PlayerGui.NYDStory.Enabled and light.filter==nil and cam.CameraType==Enum.CameraType.Custom,"not back to normal after "..why)
-assert((hrp.Position-was.Position).Magnitude<12,"the player was moved "..why)end
-report("ARRIVAL over",K.over)assert(K.over=="end"and(seen.curb.hands or 9)<.9,"no handshake")normal("the whole scene")
-for i=1,St.last do 
-assert(K.play(false))local o=K.now()o.i=i o.t=0 o.wait=nil frames(3)K.skip()assert(i==St.last or K.playing)if K.playing then frames(3)K.skip()end normal("skip "..i)
-end
-assert(K.play(false))if G.quiet then G.quiet=true end St.shots[1].len=nil frames(3)task.wait(.1)for _=1,40 do frames(2)task.wait(.04)if not K.playing then break end end St.shots[1].len=9
-report("ARRIVAL broken shot ends with",K.over)assert(K.over=="error")normal("an error")
-_G.DUMP=table.concat(pics,"\n")
-local st=G.career.state report("ARRIVAL new player: asked by the server",st and st.arrival,"started by itself in this test",K.auto,"welcome",st and st.welcome)
-if st and st.arrival then
-assert(K.play(true))frames(3)K.skip()if K.playing then frames(2)K.skip()end normal("a new player's skip")wait_(1.6)assert(not G.career.state.arrival,"it would start again")
-wait_(26)local got=false for _,l in ipairs(G.career.state.log)do if l=="r:vince"then got=true end end report("ARRIVAL message of Vince",got)assert(got)
-end
-assert(player:GetAttribute("Cash")==cash0)player:SetAttribute("OnFoot",onFoot)report("ARRIVAL PASS")
+guard("roofs",function() 
+local X=R.origin local W=G.copter.world local miss,low,holes,open,seen={},0,0,0,0 local walls={}
+player:SetAttribute("OnFoot",true)frames(4)
+local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Exclude rp.FilterDescendantsInstances={player.Character}
+local done={}local extra={}
+for _,gx in ipairs({-2400,-1700,-1000,-240,490,1200,1550,2300})do for _,gz in ipairs({200,760,1270,1850,2220,2980,3760})do
+player.Character:PivotTo(CFrame.new(X+gx,400,gz))player.Character.HumanoidRootPart.Anchored=true
+frames(3)for _=1,30 do task.wait(.03)frames(1)end local t0=os.clock()while G.cityLeft()>0 and os.clock()-t0<4 do frames(1)task.wait()end
+for i,b in ipairs(R.walls)do if not done[i]and b[6]>30 and math.abs(b[1]-gx)<360 and math.abs(b[2]-gz)<330 then done[i]=true seen+=1
+local bad=0 for _,o in ipairs({{0,0},{.3,.3},{-.3,.3},{.3,-.3},{-.3,-.3}})do
+local hit=workspace:Raycast(Vector3.new(X+b[1]+o[1]*b[3],b[6]+60,b[2]+o[2]*b[4]),Vector3.new(0,-b[6]-50,0),rp)
+if not hit or hit.Position.Y<b[6]-12 then bad+=1 if hit then low=math.max(low,b[6]-hit.Position.Y)end end end
+if bad>0 then holes+=1 if#miss<40 then miss[#miss+1]=string.format("%d,%d %dx%d y%d-%d bad%d",b[1],b[2],b[3],b[4],b[5],b[6],bad)end end end end
+for _,p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(X+gx,330,gz),Vector3.new(700,560,640)))do
+local top=p.Position.Y+p.Size.Y/2 if p.Transparency<.5 and top>70 and p.Size.X>18 and p.Size.Z>18 and p.Size.Y>8 then
+local x,z=p.Position.X-X,p.Position.Z local covered=false for _,b in ipairs(R.walls)do if math.abs(x-b[1])<b[3]/2+2 and math.abs(z-b[2])<b[4]/2+2 and b[6]>=top-6 and b[5]<=p.Position.Y then covered=true break end end
+if not covered then local k=string.format("%s %d,%d top%d size %d %d %d col %s",p.Name,x,z,top,p.Size.X,p.Size.Y,p.Size.Z,tostring(p.CanCollide))if not extra[k]then extra[k]=true open+=1 end end end end
+end end
+report("ROOFS walls",#R.walls,"seen",seen,"with a hole on top",holes,"deepest",math.floor(low))for _,m in ipairs(miss)do report("ROOF",m)end
+local n=0 for k in pairs(extra)do n+=1 if n<=60 then report("BODY without a wall",k)end end report("BODIES",open)
 end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
@@ -4423,40 +4385,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("ui",function()
-local L=G.life
-local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local buf={}
-local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
-local function walk(o,d)
-for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
-local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
-local isT=c:IsA("TextLabel")or c:IsA("TextButton")
-local p,s=c.Position,c.Size
-buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
-hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
-c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
-walk(c,d+1)end end
-end
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
-local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
-VIEW=vw[2]frames(5)G.placeExit()
-do local O=module("Opening").new(G,player)O.progress(.62)frames(2)walk(O.gui,300)flush(vw[1].."_opening")O.gui:Destroy()G.opening=nil end
-if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
-L.go(R.extra[3],true)shot(vw[1].."_drive")
-if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
-G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
-H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
-index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
-L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
-v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
-wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
-local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
-footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
-v.speed=0 wait_(.4)shot(vw[1].."_stand")G.photo.open()frames(30)shot(vw[1].."_photo")G.photo.state.frame=1 G.photo.layout()G.photo.bare(true)shot(vw[1].."_photobare")G.photo.close()frames(3)
-end end
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
