@@ -459,12 +459,7 @@ function UI.create(G,player,input,R,palette,action)
         self.toastUntil=now+seconds
     end
     local pins={} ui.pins=pins
-    for _,poi in ipairs(R.points) do pins[#pins+1]=poi end
-    for _,s in ipairs(R.extra or {}) do
-        if s.kind~="home" and s.kind~="store" and s.kind~="arms" and s.kind~="style" and s.kind~="dealer" and s.kind~="bank" then
-            pins[#pins+1]={p=s.p,icon=s.icon,color=0x10161E,name=s.name,emoji=true}
-        end
-    end
+    for _,q in ipairs(R.extra or {}) do pins[#pins+1]={p=q.p,kind=q.kind,shop=q.shop,name=q.name} end
     radarMap=Radar.new(G,R,map,pins)
     ui.radar=radarMap
     local tapMap=base("TextButton",map,0,30,200,170,dark,1) tapMap.Text="" tapMap.ZIndex=6 tapMap.Selectable=false

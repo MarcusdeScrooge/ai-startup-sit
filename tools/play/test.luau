@@ -30,6 +30,7 @@ do
     local function node(c,dy) local n={} local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
       n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset-(dy or 0)} n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset} n.a={c.AnchorPoint.X,c.AnchorPoint.Y} n.r=c.Rotation n.b=hx(c.BackgroundColor3) n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
       if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset} end if st then if not (st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and (c:IsA("TextLabel") or c:IsA("TextButton"))) then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))} end end n.g=grad(c:FindFirstChildOfClass("UIGradient")) if c.ClipsDescendants then n.q=1 end
+      if c:IsA("ImageLabel") and c.ImageTransparency<.98 then local ro,rs_=c.ImageRectOffset,c.ImageRectSize n.m={(c.Image:gsub("%D","")),ro.X,ro.Y,rs_.X,rs_.Y,hx(c.ImageColor3),c.ImageTransparency} end
       if c:IsA("ViewportFrame") then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren()) do if q:IsA("BasePart") then z=math.max(z,q.Size.Magnitude) end end end
       if (c:IsA("TextLabel") or c:IsA("TextButton")) and c.Text~="" then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name} end
       local ch_={} for _,q in ipairs(c:GetChildren()) do if q:IsA("GuiObject") and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame") and c.CanvasPosition.Y or 0) end end if #ch_>0 then n.h=ch_ end return n end
@@ -6818,13 +6819,15 @@ do
   guard("cash",function() -- R74: the cash truck from the first sight to the last bag, and weapons from the ground
     local V=Vector3.new local S,K=H.convoy,G.convoy local Gu=H.guards assert(S and K and Gu,"module missing") local pr=H.profile[me]
     local t0=os.clock() while not (G.truckReady and G.truckReady("cash")) and os.clock()-t0<40 do task.wait(.5) end assert(G.truckReady("cash"),"truck not loaded")
+    if player:GetAttribute("OnFoot") then player:SetAttribute("OnFoot",false) frames(6) end
     index=1 for i,m in ipairs(Motors) do if m.id=="kaban" then index=i end end spawn() player:SetAttribute("Wanted",0) place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) frames(5)
     if player:GetAttribute("CashTruck")==nil then S.offer(me) end
     -- it comes into the traffic unseen and drives
     local first for q=1,1800 do frames(1,1/30,10) if q%6==0 then task.wait() end if K.car and not first then first=q report("CASH truck in traffic after",string.format("%.1f s",q/30),"distance",math.floor(math.sqrt((K.car.x-v.x)^2+(K.car.z-v.z)^2)),"drawn already",K.car.obj~=nil) assert(not K.car.obj,"appeared in sight") end if first and q>first+900 then break end end
     assert(first and K.car,"no truck in the traffic")
     local a=K.car local x0,z0=a.x,a.z local seen local far,tr=0,os.clock() while os.clock()-tr<34 and far<200^2 do frames(1,1/30) task.wait() if K.car~=a then break end far=math.max(far,(a.x-x0)^2+(a.z-z0)^2) end a=K.car assert(a) report("CASH driven in",string.format("%.0f s",os.clock()-tr),math.floor(math.sqrt(far)),"speed",math.floor(a.velocity),"why",a.why,"leader",a.lead~=nil,"extra",a.extra) x0,z0=a.x,a.z
-    for q=1,2400 do v.speed=0 place({x=a.x+math.cos(a.yaw)*14-math.sin(a.yaw)*30,y=0,z=a.z+math.sin(a.yaw)*14+math.cos(a.yaw)*30,yaw=a.yaw}) flow.protect=flow.time+3 frames(1,1/30,10) if q%6==0 then task.wait() end if a.obj then seen=seen or q if q>seen+200 then break end end end
+    for q=1,2400 do v.speed=0 place({x=a.x+math.cos(a.yaw)*16-math.sin(a.yaw)*46,y=0,z=a.z+math.sin(a.yaw)*16+math.cos(a.yaw)*46,yaw=a.yaw}) flow.protect=flow.time+3 flow.arrivalUntil=flow.time+1 frames(1,1/30,10) if q%6==0 then task.wait() end if a.obj then seen=seen or q if q>seen+200 then break end end end
+    if not (a.obj and a.cash) then report("CASH why",a.cash~=nil,"dist",math.floor(math.sqrt((a.x-v.x)^2+(a.z-v.z)^2)),"v",math.floor(v.x-R.origin),math.floor(v.z),"truck",math.floor(a.x-R.origin),math.floor(a.z),"enabled",flow.enabled,"closed",flow.closed,"test",flow.test,"preview",flow.preview,"foot",player:GetAttribute("OnFoot"),street.on,"apt",player:GetAttribute("InApartment"),"limbo",G.limbo,"ready",G.truckReady("cash"),"q",G.quality,"pool",flow.pool[40] and #flow.pool[40],"hidden",a.hidden,"K",K.car==a,"wreck",a.wreck,"drv",a.driverState) end
     assert(a.obj and a.cash,"truck never drawn") local box,size=a.obj:GetBoundingBox() local kit=a.obj:GetAttribute("Kit")
     report("CASH drawn",kit,string.format("%.1fx%.1fx%.1f",size.X,size.Y,size.Z),"driven",math.floor(math.sqrt((a.x-x0)^2+(a.z-z0)^2)),"speed",math.floor(a.velocity),"driver",a.driverActor~=nil) assert(kit=="r73_cash")
     local spare=0 for _,b in ipairs(flow.cars) do if b~=a and b.obj and b.obj:GetAttribute("Kit")=="r73_cash" then spare+=1 end end assert(spare==0,"another car took the truck's body")
@@ -7415,6 +7418,7 @@ do
     local function node(c) local n={} local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
       n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset} n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset} n.a={c.AnchorPoint.X,c.AnchorPoint.Y} n.r=c.Rotation n.b=hx(c.BackgroundColor3) n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
       if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset} end if st then if not (st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and (c:IsA("TextLabel") or c:IsA("TextButton"))) then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))} end end n.g=grad(c:FindFirstChildOfClass("UIGradient")) if c.ClipsDescendants then n.q=1 end
+      if c:IsA("ImageLabel") and c.ImageTransparency<.98 then local ro,rs_=c.ImageRectOffset,c.ImageRectSize n.m={(c.Image:gsub("%D","")),ro.X,ro.Y,rs_.X,rs_.Y,hx(c.ImageColor3),c.ImageTransparency} end
       if c:IsA("ViewportFrame") then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren()) do if q:IsA("BasePart") then z=math.max(z,q.Size.Magnitude) end end end
       if (c:IsA("TextLabel") or c:IsA("TextButton")) and c.Text~="" then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name} end
       local ch_={} for _,q in ipairs(c:GetChildren()) do if q:IsA("GuiObject") and q.Visible then ch_[#ch_+1]=node(q) end end if #ch_>0 then n.h=ch_ end return n end
@@ -7740,77 +7744,52 @@ do
       local t=os.clock() L.open() local build=os.clock()-t frames(3)
       local root=assert(g:FindFirstChild("CityMap",true),"city map not open")
       local function ui_(n) local f=assert(root:FindFirstChild(n,true),"missing "..n) return f end
-      local list=ui_("MapPlaces") local menu=ui_("MapFilters")
-      local function rows()
-        local a={} for _,r in ipairs(list:GetChildren()) do if r:IsA("TextButton") then
-          local id=r.Name:match("^MapRow_(.+)$") assert(id and by[id],"unknown map row")
-          a[#a+1]={s=by[id],r=r}
-        end end
-        table.sort(a,function(a_,b_) return a_.r.Position.Y.Offset<b_.r.Position.Y.Offset end) return a
-      end
-      local function check(group,active)
-        local a=rows() local set={} for _,r in ipairs(a) do
-          assert(not set[r.s.id],"duplicate map row") set[r.s.id]=true
-          if group~="all" and group~="near" then assert(r.s.group==group,"wrong category row") end
-        end
-        local expected=group=="all" and count or group=="near" and 12 or groupCounts[group]
-        assert(#a==expected,"incorrect map row count")
-        for _,s in ipairs(points) do
-          local pin=ui_("MapIcon_"..s.id)
-          assert(pin.Visible==(set[s.id]==true or s==active),"wrong pin visibility "..s.id)
-          assert(utf8.len(pin.Text)<=2,"map marker not compact")
-        end
-        local banner=root:FindFirstChild("MapOrderBanner",true)
-        if banner then assert(banner.Visible==(group=="all" or group=="УГОН"),"irrelevant criminal offer banner") end
-        return a
-      end
-      check("all")
-      local close=ui_("MapClose") local closeText=REAL:GetService("TextService"):GetTextSize(close.Text,close.TextSize,close.Font,Vector2.new(1000,1000))
-      assert(closeText.X<=close.Size.X.Offset-4,"close label too wide")
-      local buttons={close,ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
+      local At=module("Atlas") local list=ui_("MapPlaces")
+      local M_=L.mapObject() assert(M_,"no map object")
+      local function visible() local set={} for _,s in ipairs(points) do set[s.id]=ui_("MapIcon_"..s.id).Visible end return set end
+      local all=visible() for _,s in ipairs(points) do assert(all[s.id],"hidden at the start "..s.id) local pin=ui_("MapIcon_"..s.id) assert(pin.Text=="" and pin:FindFirstChild("Drawing"),"a sign with letters "..s.id) end
+      local buttons={ui_("MapClose"),ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
       for i=1,3 do buttons[#buttons+1]=ui_("MapZoom_"..i) end
       for i,b in ipairs(buttons) do
         local a=rect(b) bounded(a,b.Name) assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
         for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"map controls overlap "..b.Name.." "..buttons[j].Name) end
       end
-      L.toggleMapFilters() assert(menu.Visible and not list.Visible,"filter menu missing")
-      local fs={} for _,f in ipairs(menu:GetChildren()) do if f:IsA("TextButton") then fs[#fs+1]=f end end
-      assert(#fs==7,"missing category option")
-      for i,b in ipairs(fs) do local a=rect(b) bounded(a,b.Name)
-        assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small filter tap")
-        for j=i+1,#fs do assert(not overlap(a,rect(fs[j])),"filter buttons overlap") end
+      local kinds={} for _,s in ipairs(points) do local k=At.kind(s) assert(At.BY[k],"no sign for "..s.kind) kinds[k]=(kinds[k] or 0)+1 end
+      for k in pairs(kinds) do local a=rect(ui_("MapKind_"..k)) assert(a[4]-a[2]>=39.9,"small line "..k) end
+      shot(q[1]=="phone" and "phone_map" or q[1]=="tablet" and "land_map" or "port_map")
+      if q[1]=="tablet" then
+        L.pick(by.bank) M_.glide(by.bank.p.X,by.bank.p.Z,1.7) local t2=os.clock() while os.clock()-t2<1.6 do frames(1) task.wait() end shot("land_mapbank") L.pick(nil)
       end
-      if q[1]=="phone" then shot("mapfilter_menu_"..q[1]) end
-      for _,group in ipairs({"ДОМА","ПОДРАБОТКИ","УГОН","АКТИВНОСТИ","ГОРОД","МАГАЗИНЫ","all"}) do L.filterMap(group) assert(not menu.Visible and list.Visible,"filter menu not closed") check(group) end
-      L.filterMap("near") local nearRows=check("near")
-      local x,z=v.x,v.z
-      local expected=table.clone(points)
-      local function distance(s) return (s.p.X-x)^2+(s.p.Z-z)^2 end
+      L.filterMap("near") local near_=visible() local n=0 for _,on in pairs(near_) do if on then n+=1 end end assert(n==12,"nearest "..n)
+      local rows={} for _,r in ipairs(list:GetChildren()) do local id=r.Name:match("^MapRow_(.+)$") if id then rows[#rows+1]={r=r,s=by[id]} end end
+      table.sort(rows,function(a_,b_) return a_.r.Position.Y.Offset<b_.r.Position.Y.Offset end)
+      local x,z=v.x,v.z local expected=table.clone(points) local function distance(s) return (s.p.X-x)^2+(s.p.Z-z)^2 end
       table.sort(expected,function(a,b) local da,db=distance(a),distance(b) return da==db and a.id<b.id or da<db end)
-      for i,r in ipairs(nearRows) do if r.s~=expected[i] then report("MAPFILTER64 nearest diagnostic","row",i,"actual",r.s.id,"expected",expected[i].id,"v",x,z,"foot",player:GetAttribute("OnFoot"),"apartment",player:GetAttribute("InApartment"),"parking",player:GetAttribute("InParking")) end assert(r.s==expected[i],"nearest order mismatch") end
-      local b=rect(nearRows[1].r) assert(b[4]-b[2]>=39.9,"small list row")
-      if q[1]=="tablet" then shot("mapfilter_near_"..q[1]) end
-      local target=assert(by.bank) L.go(target,true) L.pick(target) L.filterMap("ПОДРАБОТКИ") check("ПОДРАБОТКИ",target)
-      assert(L.nav==target and L.manual and ui_("MapPlaceCard").Visible,"filtered active destination lost")
-      assert(ui_("MapIcon_"..target.id).ZIndex>ui_("MapIcon_taxi1").ZIndex,"active pin covered by ordinary pin")
+      assert(#rows==12) for i,r in ipairs(rows) do assert(r.s==expected[i],"nearest list order") assert(near_[r.s.id]) end
+      for _,group in ipairs({"ПОДРАБОТКИ","АКТИВНОСТИ"}) do L.filterMap(group) local vis=visible() for _,s in ipairs(points) do assert(vis[s.id]==(At.BY[At.kind(s)].group==group),"wrong sign in "..group.." "..s.id) end end
+      L.filterMap("invalid") assert(L.mapFilter=="АКТИВНОСТИ","invalid filter accepted")
+      local target=assert(by.bank) L.go(target,true) L.pick(target) frames(2)
+      assert(ui_("MapIcon_bank").Visible and ui_("MapPlaceCard").Visible and L.nav==target,"destination lost")
       local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute")) bounded(card,"MapPlaceCard") bounded(go,"MapRoute")
       assert(go[4]-go[2]>=39.9 and go[3]-go[1]>=39.9 and go[1]>=card[1] and go[2]>=card[2] and go[3]<=card[3]+.5 and go[4]<=card[4]+.5,"route target outside card/small")
-      for _,b2 in ipairs(buttons) do assert(not overlap(go,rect(b2)),"route action overlaps another control") end
-      if q[1]=="portrait" then shot("mapfilter_work_"..q[1]) end
-      L.go(nil) frames(3) check("ПОДРАБОТКИ")
-      local custom={kind="frame",name="ГОРОДСКОЙ КАДР",icon="📷",p=Vector3.new(R.origin+2930,0,365)}
-      L.go(custom,true) L.pick(custom) frames(3) assert(ui_("MapRoutePin").Visible and ui_("MapRoutePin").Text=="К","custom map endpoint hidden")
-      L.go(nil) frames(3) assert(not ui_("MapRoutePin").Visible,"custom pin not removed")
-      local homeGate=G.estate.homeGate() local homeRoute={kind="home",icon="🏠",name=homeGate.f.title,p=homeGate.p}
-      L.go(homeRoute,true) L.pick(homeRoute) assert(ui_("MapRoutePin").Visible,"actual home-command route with no flat metadata missing")
-      L.go(nil) frames(3)
-      L.filterMap("invalid") assert(L.mapFilter=="ПОДРАБОТКИ","invalid filter accepted")
-      L.filterMap("all") check("all")
-      local t0=os.clock() for _=1,6 do L.filterMap("near") check("near") L.filterMap("ПОДРАБОТКИ") check("ПОДРАБОТКИ") end
-      local switch=os.clock()-t0
+      for _,b2 in ipairs(buttons) do assert(not overlap(card,rect(b2)),"card covers "..b2.Name) end
+      local parts=0 for _,f in ipairs(ui_("MapSheet"):GetChildren()) do if f.Name=="MapWayPart" then parts+=1 end end assert(parts>=1,"no line to the goal")
+      if q[1]~="tablet" then shot(q[1]=="phone" and "phone_mapcard" or "port_mapcard") end
+      L.go(nil) M_.mark(R.origin+500,2000) frames(3) assert(L.nav and L.nav.kind=="mark" and ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="mark","mark not set") M_.mark(R.origin-500,2900) frames(2) assert(math.abs(L.nav.p.X-(R.origin-500))<.1) L.go(nil) frames(3) assert(not ui_("MapRoutePin").Visible,"mark not removed")
+      local custom={kind="frame",name="ГОРОДСКОЙ КАДР",icon="📷",p=Vector3.new(R.origin+2930,0,365)} L.go(custom,true) L.pick(custom) frames(3) assert(ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="frame","custom map endpoint hidden") L.go(nil)
+      local homeGate=G.estate.homeGate() local homeRoute={kind="home",icon="🏠",name=homeGate.f.title,p=homeGate.p} L.go(homeRoute,true) L.pick(homeRoute) assert(ui_("MapRoutePin").Visible,"home route without a flat") L.go(nil) frames(3)
+      M_.zoomBy(.1) local far=0 for _,i in ipairs(ui_("MapSheet"):GetChildren()) do if i:IsA("ImageLabel") and i.Visible and i.Name~="CityPicture" then far+=1 end end
+      M_.zoomBy(20) local close_=0 for _,i in ipairs(ui_("MapSheet"):GetChildren()) do if i:IsA("ImageLabel") and i.Visible and i.Name~="CityPicture" then close_+=1 end end
+      report("MAPFILTER64 tiles from afar",far,"near by",close_) assert(close_>=1 and close_<=6)
+      L.filterMap("all") for _=1,3 do L.filterMap("near") L.filterMap("ПОДРАБОТКИ") end
       L.close() assert(not root.Parent and not L.isOpen(),"map close leaked root")
-      L.open() local again=assert(g:FindFirstChild("CityMap",true)) assert(L.mapFilter=="ПОДРАБОТКИ" and again:FindFirstChild("MapRow_taxi1",true),"session filter not retained") L.close()
-      report("MAPFILTER64",q[1],"points",count,"nearest12 work",groupCounts["ПОДРАБОТКИ"],"40px targets no overlap, route pinned, category persists",string.format("build %.1fms 12 switches incl strict checks %.1fms",build*1000,switch*1000))
+      L.open() local again=assert(g:FindFirstChild("CityMap",true)) assert(L.mapFilter=="ПОДРАБОТКИ" and again:FindFirstChild("MapKind_taxi",true),"session filter not retained") L.close()
+      report("MAPFILTER64",q[1],"points",count,string.format("build %.1fms",build*1000))
+    end
+    do -- the small map in the corner, in the car and with two stars
+      ui.radar.noPlan=true place({x=R.origin-640+13,y=0,z=1500,yaw=2.4}) L.go(by.store5 or by.bank,true) player:SetAttribute("Wanted",2) for q=1,260 do v.speed=40 flow.protect=flow.time+3 frames(1,1/30,20) end
+      report("MAPFILTER64 police dots on the small map",#street.cops)
+      for _,q in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)}}) do VIEW=q[2] frames(8) shot(q[1].."_minimap") end L.go(nil) player:SetAttribute("Wanted",0) frames(3)
     end
     -- Real home dispatch: map from intentionally off-map apartment must use the actual exit.
     VIEW=Vector2.new(844,390) frames(3) player:SetAttribute("Wanted",0)
@@ -7820,7 +7799,7 @@ do
     L.mapFilter="near" L.open() frames(3) local mapRoot=assert(g:FindFirstChild("CityMap",true),"map at home missing")
     assert(mapRoot:FindFirstChild("MapExitHint",true).Visible,"indoor map exit hint absent")
     local list=assert(mapRoot:FindFirstChild("MapPlaces",true)) local actual={}
-    for _,r in ipairs(list:GetChildren()) do if r:IsA("TextButton") then actual[#actual+1]=r end end
+    for _,r in ipairs(list:GetChildren()) do if r:IsA("TextButton") and r.Name:find("^MapRow_") then actual[#actual+1]=r end end
     table.sort(actual,function(a,b) return a.Position.Y.Offset<b.Position.Y.Offset end)
     local expected=table.clone(points)
     local function d2(s) return (s.p.X-gate.p.X)^2+(s.p.Z-gate.p.Z)^2 end

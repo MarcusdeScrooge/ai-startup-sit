@@ -206,3 +206,5 @@ R73, по [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Измен�
 
 - [MD '84 Armored - Low poly model](https://sketchfab.com/3d-models/26e809cce40e4359a3199649f12ef295) — DanielZhabotinsky. Машина инкассаторов.
 - [Lenco Bearcat](https://sketchfab.com/3d-models/7bdbd0c9cdee45f7abbff2094d9049e6) — aeroux. Фургон SWAT.
+
+R76, значки карты: [Font Awesome Free](https://fontawesome.com/license/free) (CC BY 4.0) и [Game-icons.net](https://game-icons.net), авторы Delapouite, Lorc, Skoll и другие (CC BY 3.0). Перекрашены в белый и собраны на один лист. Картинка города нарисована своим скриптом по плану игры (`tools/map/draw.py`).

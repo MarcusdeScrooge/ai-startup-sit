@@ -102,7 +102,7 @@ function Life.spots(R)
     end
     for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Одежда и гардероб. Вход пешком" or "Коллекционные часы. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
-    for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6)) end
+    for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6),{shop=site.kind}) end
     local function wall(x,z,turn) return C(X+x,0,z)*A(0,turn*pi/2,0) end
     for i,w in ipairs({{-1983.2,1510,1,"VINNY’S GARAGE"},{1813.2,2250,-1,"ROCCO & SONS"},{-1351.2,2870,1,"DOUBLE L MOTORS"}}) do
         local f=wall(w[1],w[2],w[3])
@@ -253,9 +253,7 @@ function Life.client(c)
     local toastEnd=0
     function L.say(msg,sec) toastText.Text=msg toast.Visible=true toastEnd=os.clock()+(sec or 3) end
     -- ---------- big map ----------
-    local K=.2
     local map
-    local function place(x,z) return (x-R.origin+3100)*K,(z+1650)*K end
     local function open() return map~=nil end
     local function trace(x,z,tx,tz) -- the way along the streets, for the line on the map
         local pts={{x,z}}
@@ -283,309 +281,46 @@ function Life.client(c)
         return string.rep("★",n)..string.rep("☆",3-n)
     end
     L.isOpen=open
-    function L.close() if map then for _,x in ipairs(map.links) do x:Disconnect() end map.root:Destroy() map=nil street.menu=false end end
+    local Atlas=require(script.Parent:WaitForChild("Atlas"))
+    local function nothing() end L.pick=nothing
+    function L.close() if map then local m=map map=nil m.close() L.pick=nothing street.menu=false end end
+    -- Apartment and parking scenes are built away from the city: on the map one stands at the door of that building.
+    local roomKey,roomGate
+    local function mapWhere()
+        local id=player:GetAttribute("InParking") or player:GetAttribute("InApartment")
+        if id~=roomKey or id and not roomGate and G.estate then
+            roomKey,roomGate=id,nil
+            for _,g in ipairs(G.estate and G.estate.gates or {}) do if g.f.id==id then roomGate=g break end end
+        end
+        if roomGate then return roomGate.p.X,roomGate.p.Z,roomGate.yaw,true end
+        local x,z,yaw=where() return x,z,yaw,false
+    end
+    -- other players, one's own car while on foot, the cash truck, the police
+    local seen={}
+    local function others()
+        table.clear(seen)
+        for _,p in ipairs(game:GetService("Players"):GetPlayers()) do
+            if p~=player and not p:GetAttribute("InApartment") and not p:GetAttribute("InParking") then
+                local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart") local at=p:GetAttribute("OnFoot") and r and r.Position or p:GetAttribute("CarPos")
+                if typeof(at)=="Vector3" then seen[#seen+1]={key="p"..p.UserId,icon="friend",color=0x5CC8FF,name=p.DisplayName,x=at.X,z=at.Z} end
+            end
+        end
+        if player:GetAttribute("OnFoot") and not player:GetAttribute("NoCar") then local v=c.state() if v and v.x then seen[#seen+1]={key="car",icon="mycar",color=0xFFFFFF,x=v.x,z=v.z} end end
+        local cash_=G.convoy and G.convoy.pin if cash_ and cash_.p.Y> -100 then seen[#seen+1]={key="cash",icon="cash",color=0x9BE36C,x=cash_.p.X,z=cash_.p.Z} end
+        for i,k in ipairs(street.cops or {}) do if not k.dead and k.v then seen[#seen+1]={key="cop"..i,icon="police",color=0x6FA8FF,x=k.v.x,z=k.v.z} end end
+        return seen
+    end
     function L.open()
         if map then L.close() return end
         local _,_,_,garage,visiting=c.state()
         if garage or visiting or player:GetAttribute("InStore") then return end
-        local vert=W<H
-        map={links={},icons={}}
         if street.on then street.menu=true street.clearInput() end
-        local m=box(base,0,0,W,H,0x05080C,.18) m.Name="CityMap" m.Active=true map.root=m m.ZIndex=5
-        local pad=14
-        local listW=vert and W-2*pad or math.max(318,math.ceil(240/scale.Scale))
-        local viewW=vert and W-2*pad or W-listW-3*pad
-        local viewH=vert and math.floor(H*.52) or H-2*pad
-        local view=box(m,pad,pad,viewW,viewH,0x14324A,0,18) view.ClipsDescendants=true view.Active=true
-        local sheet=box(view,0,0,10300*K,6300*K,0x14324A,0)
-        local z=Instance.new("UIScale") z.Parent=sheet
-        local function rect(x0,z0,x1,z1,color,alpha,parent)
-            local a,b=place(R.origin+x0,z0)
-            return box(parent or sheet,a,b,(x1-x0)*K,(z1-z0)*K,color,alpha)
-        end
-        rect(-2940,-1570,2936,4520,0x202935)
-        rect(-1500,-1360,1290,-34,0x27513F)
-        for _,p in ipairs(R.piers) do rect(2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x3A4552) end
-        if R.beach then local b=R.beach rect(b[1],b[2],b[1]+290,b[4],0x35624A) rect(b[1]+284,b[2],b[3],b[4],0xC9B27C) end
-        rect(4300,1500,6900,3700,0x283D40) rect(4600,1680,6600,1830,0x70818A) rect(5390,2390,5810,2510,0x59CCD4) -- LIBERTY FIELD
-        local function road(e,w,color)
-            local x,y=place(e.a.x,e.a.z) local u,v=place(e.b.x,e.b.z)
-            local len=math.sqrt((u-x)^2+(v-y)^2)
-            local f=box(sheet,(x+u)/2,(y+v)/2,len+w*.6,w,color) f.AnchorPoint=Vector2.new(.5,.5)
-            f.Rotation=math.deg(math.atan2(v-y,u-x))
-        end
-        if G.quality>=2 then
-            for _,b in ipairs(R.walls) do if b[5]<4 and b[3]>30 and b[4]>30 then rect(b[1]-b[3]/2,b[2]-b[4]/2,b[1]+b[3]/2,b[2]+b[4]/2,b[6]>300 and 0x4A5C70 or b[6]>130 and 0x3C4B5C or 0x323F4E) end end
-        end
-        for i,g in ipairs(R.greens) do local use=R.greenUse(i) if use=="dealer" then rect(g[1],g[2],g[3],g[4],0x6B5630) elseif use~="parking" then rect(g[1],g[2],g[3],g[4],0x2C5C45) end end
-        for _,e in ipairs(R.edges) do road(e,e.k==4 and 7.5 or 8.5,0x8394A5) end
-        -- Apartment/parking scenes are deliberately built away from the city coordinates.
-        -- On this map only, anchor the player and route preview to that building's actual public exit.
-        local roomKey,roomGate
-        local function mapWhere()
-            local id=player:GetAttribute("InParking") or player:GetAttribute("InApartment")
-            if id~=roomKey or id and not roomGate and G.estate then
-                roomKey,roomGate=id,nil
-                for _,g in ipairs(G.estate and G.estate.gates or {}) do if g.f.id==id then roomGate=g break end end
-            end
-            if roomGate then return roomGate.p.X,roomGate.p.Z,roomGate.yaw,true end
-            local x,z,yaw=where() return x,z,yaw,false
-        end
-        local exitHint=text(view,pad,pad,math.min(math.max(240,math.ceil(160/scale.Scale)),viewW-2*pad-math.max(44,math.ceil(40/scale.Scale))),math.max(36,math.ceil(22/scale.Scale)),"У ВЫХОДА ИЗ ЗДАНИЯ",math.max(16,math.ceil(11/scale.Scale)),0xF4F8FC,nil,Enum.Font.GothamBlack)
-        exitHint.Name="MapExitHint" exitHint.ZIndex=9 exitHint.Visible=false
-        -- Compact text glyphs keep map markers readable on devices without the same emoji font.
-        local marks={home="Д",dealer="А",arms="О",style="СТ",bank="Б",store="М",shop="Г",fence="СК",race="ГН",radar="Р",drift="ДР",jump="П",fish="РБ",taxi="Т",parcel="ДО",frame="К",patrol="С",guest="ВГ"}
-        local function mark(s) return marks[s.kind] or "●" end
-        local function markSize(s) local n=utf8.len(mark(s)) or 1 return math.max(n>1 and 12 or 16,math.ceil((n>1 and 10 or 15)/scale.Scale)) end
-        local pinSize=math.max(30,math.ceil(27/scale.Scale))
-        local routePin=text(sheet,0,0,pinSize,pinSize,"",math.max(16,math.ceil(15/scale.Scale)),0xFFB03A,mid,Enum.Font.GothamBlack)
-        routePin.Name="MapRoutePin" routePin.AnchorPoint=Vector2.new(.5,.5) routePin.ZIndex=5
-        routePin.BackgroundColor3=rgb(ink) routePin.BackgroundTransparency=.05 routePin.Visible=false
-        local pinCorner=Instance.new("UICorner") pinCorner.CornerRadius=UDim.new(.5,0) pinCorner.Parent=routePin
-        local pinRim=Instance.new("UIStroke") pinRim.Color=rgb(0xFFB03A) pinRim.Thickness=2 pinRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border pinRim.Parent=routePin
-        local routeScale=Instance.new("UIScale") routeScale.Parent=routePin
-        local wayLines={}
-        local function route()
-            for _,f in ipairs(wayLines) do f:Destroy() end table.clear(wayLines)
-            routePin.Visible=false
-            if not L.nav then return end
-            if byId[L.nav.id]~=L.nav then
-                local px,py=place(L.nav.p.X,L.nav.p.Z)
-                routePin.Position=UDim2.fromOffset(px,py) routePin.Text=mark(L.nav) routePin.TextSize=markSize(L.nav) routePin.Visible=true
-            end
-            local x,zz=mapWhere()
-            local pts=trace(x,zz,L.nav.p.X,L.nav.p.Z)
-            for i=1,#pts-1 do
-                local x0,y0=place(pts[i][1],pts[i][2]) local x1,y1=place(pts[i+1][1],pts[i+1][2])
-                local len=math.sqrt((x1-x0)^2+(y1-y0)^2)
-                local f=box(sheet,(x0+x1)/2,(y0+y1)/2,len+5,5,0xFFB03A,0,3) f.AnchorPoint=Vector2.new(.5,.5) f.ZIndex=3
-                f.Rotation=math.deg(math.atan2(y1-y0,x1-x0)) wayLines[#wayLines+1]=f
-            end
-        end
-        local fit=math.min(viewW/(10300*K),viewH/(6300*K))
-        local zoom,ox,oy=math.max(fit,vert and .75 or .95),0,0
-        local you
-        local function apply()
-            zoom=math.clamp(zoom,fit,2.6)
-            local w,h=10300*K*zoom,6300*K*zoom
-            ox=w<=viewW and (viewW-w)/2 or math.clamp(ox,viewW-w,0)
-            oy=h<=viewH and (viewH-h)/2 or math.clamp(oy,viewH-h,0)
-            z.Scale=zoom sheet.Position=UDim2.fromOffset(ox,oy)
-            for _,i in ipairs(map.icons) do i.scale.Scale=1/zoom end
-            routeScale.Scale=1/zoom
-            if you then you.scale.Scale=1/zoom end
-        end
-        local function focus(x,zz) local a,b=place(x,zz) ox,oy=viewW/2-a*zoom,viewH/2-b*zoom apply() end
-        -- details of the chosen place
-        local touch=math.max(44,math.ceil(40/scale.Scale))
-        local titleSize=math.max(17,math.ceil(14/scale.Scale))
-        local smallSize=math.max(13,math.ceil(11/scale.Scale))
-        local cardW=math.min(viewW-2*pad,math.max(470,math.ceil(300/scale.Scale)))
-        local cardH=math.max(112,math.ceil(98/scale.Scale))
-        local goW=math.max(114,math.ceil(92/scale.Scale))
-        local card=box(view,pad,viewH-cardH-pad,cardW,cardH,ink,.06,16) card.Name="MapPlaceCard" card.ZIndex=9 card.Visible=false card.Active=true
-        local cardName=text(card,16,8,cardW-32,titleSize+8,"",titleSize,paper,nil,Enum.Font.GothamBlack)
-        local infoY=titleSize+18
-        local cardInfo=text(card,16,infoY,cardW-goW-44,cardH-infoY-8,"",smallSize,dim) cardInfo.TextWrapped=true cardInfo.TextYAlignment=Enum.TextYAlignment.Top cardInfo.TextTruncate=Enum.TextTruncate.None
-        local chosen,visibility
-        local cardGo=button(card,cardW-goW-12,math.max(infoY,cardH-touch-12),goW,touch,"МАРШРУТ",smallSize,0xFFB03A,0x14181F,function()
-            if L.job and L.job.phase=="ride" and chosen==L.jobNav then L.cancelJob()
-            elseif L.nav==chosen then L.go(nil) else L.go(chosen,true) end
-            L.pick(chosen)
-        end) cardGo.Name="MapRoute"
-        function L.pick(s)
-            chosen=s
-            card.Visible=s~=nil
-            if not s then return end
-            local x,zz=mapWhere()
-            local d=math.sqrt((s.p.X-x)^2+(s.p.Z-zz)^2)*.28
-            cardName.Text=mark(s).."  ·  "..(s.name or "МАРШРУТ")
-            local extra=""
-            if s.kind=="home" and s.flat then extra=owned(s.flat.id) and "ВАША. " or s.price>0 and "Цена "..cash(s.price)..". " or "Бесплатно. "
-            elseif s.kind=="home" then extra="ДОМОЙ. "
-            elseif s.kind=="guest" then extra="В ГОСТИ. "
-            elseif L.saved[s.kind] then extra=starsOf(s).."  " end
-            cardInfo.Text=string.format("%s%s  •  %d м",extra,s.desc or "",d)
-            cardGo.Text=L.job and L.job.phase=="ride" and s==L.jobNav and "ОТМЕНИТЬ" or L.nav==s and "УБРАТЬ" or "МАРШРУТ"
-            route() map.lastNav=L.nav if visibility then visibility() end
-        end
-        for _,s in ipairs(spots) do
-            local x,y=place(s.p.X,s.p.Z)
-            local iconSize=math.max(30,math.ceil(27/scale.Scale))
-            local b=box(sheet,x,y,iconSize,iconSize,0x0E141C,.05,99,"TextButton") b.AnchorPoint=Vector2.new(.5,.5) b.ZIndex=4
-            b.Name="MapIcon_"..s.id b.Text=mark(s) b.TextSize=markSize(s) b.Font=Enum.Font.GothamBold b.TextColor3=rgb(paper) b.Selectable=false
-            local st=Instance.new("UIStroke") st.Color=rgb(s.kind=="home" and owned(s.flat.id) and 0xFFD24A or s.color) st.Thickness=2 st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border st.Parent=b
-            local sc=Instance.new("UIScale") sc.Parent=b
-            map.icons[#map.icons+1]={b=b,scale=sc,s=s}
-            b.Activated:Connect(function() if not map or map.moved then return end L.pick(s) end)
-        end
-        do
-            local b=box(sheet,0,0,34,34,ink,1) b.AnchorPoint=Vector2.new(.5,.5) b.ZIndex=6
-            local see=Radar.fan(b,52,5) see.Position=UDim2.fromScale(.5,.5)
-            local t=Radar.arrow(b,36,0xFFFFFF,6) t.Position=UDim2.fromScale(.5,.5)
-            local sc=Instance.new("UIScale") sc.Parent=b
-            you={b=b,t=t,scale=sc,see=see}
-        end
-        -- Filter on demand, not in the frame loop: all original points remain in the catalog.
-        -- Nearby is a 12-place snapshot (distance sorted, stable id tie-break). The active route
-        -- is always visible even when the selected category excludes its destination.
-        local lx,ly=vert and pad or viewW+2*pad,vert and viewH+2*pad or pad
-        local sideH=H-ly-pad
-        local side=box(m,lx,ly,listW,sideH,ink,.05,18) side.Name="MapPanel"
-        local closeW=math.max(100,math.ceil(64/scale.Scale))
-        local gearW=touch
-        text(side,14,10,listW-closeW-gearW-44,touch,(listW-closeW-gearW-44)*scale.Scale>=145 and "КАРТА ГОРОДА" or "КАРТА",titleSize,paper,nil,Enum.Font.GothamBlack)
-        button(side,listW-closeW-10,10,closeW,touch,"ЗАКРЫТЬ",smallSize,line,paper,function() L.close() end).Name="MapClose"
-        button(side,listW-closeW-gearW-18,10,gearW,touch,"⚙",titleSize,line,paper,function() L.close() if G.estate then G.estate.settings() end end).Name="MapSettings"
-        local top=touch+18
-        local nearW=math.floor((listW-32)*.43)
-        local filterW=listW-nearW-32
-        local filterButton,nearButton,chooseFilter
-        filterButton=button(side,12,top,filterW,touch,"",smallSize,line,paper,function() L.toggleMapFilters() end)
-        filterButton.Name="MapCategory"
-        nearButton=button(side,20+filterW,top,nearW,touch,"РЯДОМ",smallSize,line,paper,function() chooseFilter(L.mapFilter=="near" and "all" or "near") end)
-        nearButton.Name="MapNearby"
-        top+=touch+8
-        local listTop=top
-        local wanted=L.orders() local orderBanner
-        if #wanted>0 then
-            local o=box(side,12,top,listW-24,58,0x2A1B12,0,12) o.Name="MapOrderBanner" orderBanner=o
-            text(o,12,5,listW-50,20,"СКУПЩИК ИЩЕТ  •  +60% К ЦЕНЕ",12,0xFFB66B,nil,Enum.Font.GothamBlack)
-            local names={} for _,i in ipairs(wanted) do names[#names+1]=(Motors[i].title or "").." "..(Motors[i].series or "") end
-            local t=text(o,12,24,listW-48,32,table.concat(names,"  •  "),12,paper) t.TextWrapped=true t.TextYAlignment=Enum.TextYAlignment.Top t.TextTruncate=Enum.TextTruncate.None
-            top+=66
-        end
-        local list=box(side,8,top,listW-16,sideH-top-10,ink,1,nil,"ScrollingFrame") list.Name="MapPlaces"
-        list.ScrollBarThickness=4 list.ScrollingDirection=Enum.ScrollingDirection.Y
-        local menu=box(side,8,top,listW-16,sideH-top-10,panel,0,12,"ScrollingFrame") menu.Name="MapFilters"
-        menu.Visible=false menu.ScrollBarThickness=4 menu.ScrollingDirection=Enum.ScrollingDirection.Y
-        local groups={"ДОМА","ПОДРАБОТКИ","УГОН","АКТИВНОСТИ","ГОРОД","МАГАЗИНЫ"}
-        local categories={{"all","ВСЕ МЕСТА"},{"ДОМА","ДОМА"},{"ПОДРАБОТКИ","РАБОТА"},{"УГОН","УГОН"},{"АКТИВНОСТИ","ДОСУГ"},{"ГОРОД","ГОРОД"},{"МАГАЗИНЫ","МАГАЗИНЫ"}}
-        local filters={}
-        local labels={near="РЯДОМ"} for _,f in ipairs(categories) do labels[f[1]]=f[2] end
-        local chosenSet={}
-        visibility=function()
-            for _,i in ipairs(map.icons) do
-                local active=i.s==L.nav
-                i.b.Visible=chosenSet[i.s] or active i.b.ZIndex=active and 5 or 4
-            end
-        end
-        local function closeFilters()
-            menu.Visible=false list.Visible=true
-        end
-        function map.toggleFilters()
-            menu.Visible=not menu.Visible list.Visible=not menu.Visible
-            if menu.Visible then menu.CanvasPosition=Vector2.zero end
-        end
-        local function refreshRows()
-            list:ClearAllChildren() list.CanvasPosition=Vector2.zero
-            table.clear(chosenSet)
-            local x0,z0=mapWhere()
-            local y=0
-            local rowH=touch
-            local function dist(s) return (s.p.X-x0)^2+(s.p.Z-z0)^2 end
-            local function row(s)
-                chosenSet[s]=true
-                local r=button(list,4,y,listW-34,rowH,"",smallSize,panel,paper,function() focus(s.p.X,s.p.Z) L.pick(s) end)
-                r.Name="MapRow_"..s.id
-                local iw=math.max(26,math.ceil(23/scale.Scale))
-                local dw=math.max(50,math.ceil(42/scale.Scale))
-                text(r,8,0,iw,rowH,mark(s),markSize(s),s.color,mid)
-                local nameX=iw+13 local rowW=listW-34
-                local nameW=math.max(8,rowW-nameX-dw-8)
-                local note=s.kind=="home" and (owned(s.flat.id) and "ваша" or s.price>0 and cash(s.price) or "бесплатно") or L.saved[s.kind] and starsOf(s) or s.group=="УГОН" and (s.kind=="shop" and "смена номеров" or "скупка") or s.kind=="taxi" and "такси" or s.kind=="parcel" and "доставка" or ""
-                local textH=note~="" and rowH/2 or rowH
-                text(r,nameX,0,nameW,textH,s.name,smallSize,paper)
-                if note~="" then text(r,nameX,textH,nameW,rowH-textH,note,smallSize-1,s.kind=="home" and owned(s.flat.id) and 0xFFD24A or dim) end
-                text(r,rowW-dw-4,0,dw,rowH,math.floor(math.sqrt(dist(s))*.28).." м",smallSize-1,dim,Enum.TextXAlignment.Right)
-                y+=rowH+4
-            end
-            local function heading(g)
-                text(list,12,y,listW-48,smallSize+12,g,smallSize,0xFFB03A,nil,Enum.Font.GothamBlack)
-                y+=smallSize+12
-            end
-            if L.mapFilter=="near" then
-                local nearest=table.clone(spots)
-                table.sort(nearest,function(a,b) local da,db=dist(a),dist(b) return da==db and a.id<b.id or da<db end)
-                heading("БЛИЖАЙШИЕ МЕСТА")
-                for i=1,math.min(12,#nearest) do row(nearest[i]) end
-            else
-                for _,group in ipairs(groups) do if L.mapFilter=="all" or L.mapFilter==group then
-                    heading(group)
-                    for _,s in ipairs(spots) do if s.group==group then row(s) end end
-                    y+=6
-                end end
-            end
-            list.CanvasSize=UDim2.fromOffset(0,y+8)
-            visibility()
-            if chosen and not chosenSet[chosen] and chosen~=L.nav then chosen=nil card.Visible=false end
-        end
-        chooseFilter=function(key)
-            if not labels[key] then return end
-            L.mapFilter=key
-            filterButton.Text=(key=="near" and labels.all or labels[key]).."  ▾"
-            filterButton.BackgroundColor3=rgb(key~="all" and key~="near" and 0xFFB03A or line)
-            filterButton.TextColor3=rgb(key~="all" and key~="near" and ink or paper)
-            nearButton.BackgroundColor3=rgb(key=="near" and 0xFFB03A or line)
-            nearButton.TextColor3=rgb(key=="near" and ink or paper)
-            local banner=orderBanner and (key=="all" or key=="УГОН")
-            if orderBanner then orderBanner.Visible=not not banner end
-            local at=listTop+(banner and 66 or 0)
-            for _,pane in ipairs({list,menu}) do pane.Position=UDim2.fromOffset(8,at) pane.Size=UDim2.fromOffset(listW-16,sideH-at-10) end
-            for k,b in pairs(filters) do b.BackgroundColor3=rgb(k==key and 0xFFB03A or line) b.TextColor3=rgb(k==key and ink or paper) end
-            closeFilters() refreshRows()
-        end
-        local menuW=listW-16 local tileW=math.floor((menuW-20)/2)
-        for i,f in ipairs(categories) do
-            local col=(i-1)%2 local ry=math.floor((i-1)/2)
-            local b=button(menu,6+col*(tileW+8),6+ry*(touch+8),tileW,touch,f[2],smallSize,line,paper,function() chooseFilter(f[1]) end)
-            b.Name="MapFilter_"..f[1] filters[f[1]]=b
-        end
-        menu.CanvasSize=UDim2.fromOffset(0,math.ceil(#categories/2)*(touch+8)+12)
-        chooseFilter(L.mapFilter)
-        map.filter=chooseFilter
-        local function zoomBy(k)
-            local cx,cy=(viewW/2-ox)/zoom,(viewH/2-oy)/zoom
-            zoom=math.clamp(zoom*k,fit,2.6) ox,oy=viewW/2-cx*zoom,viewH/2-cy*zoom apply()
-        end
-        for i,b in ipairs({{"+",function() zoomBy(1.35) end},{"–",function() zoomBy(1/1.35) end},{"◎",function() local x,zz=mapWhere() focus(x,zz) end}}) do
-            local q=button(view,viewW-touch-pad,pad+(i-1)*(touch+8),touch,touch,b[1],math.max(22,titleSize),ink,paper,b[2]) q.ZIndex=9 q.Name="MapZoom_"..i
-        end
-        local drag,from,start
-        map.links[#map.links+1]=view.InputBegan:Connect(function(io)
-            if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then
-                if drag and io.UserInputType==Enum.UserInputType.Touch then return end
-                drag=io from=Vector2.new(io.Position.X,io.Position.Y) start=Vector2.new(ox,oy) map.moved=false
-            end
-        end)
-        map.links[#map.links+1]=input.InputChanged:Connect(function(io)
-            if not drag then return end
-            if io==drag or drag.UserInputType==Enum.UserInputType.MouseButton1 and io.UserInputType==Enum.UserInputType.MouseMovement then
-                local d=(Vector2.new(io.Position.X,io.Position.Y)-from)/scale.Scale
-                if d.Magnitude>9 then map.moved=true end
-                ox,oy=start.X+d.X,start.Y+d.Y apply()
-            end
-        end)
-        map.links[#map.links+1]=input.InputEnded:Connect(function(io) if io==drag then drag=nil local mm=map task.delay(.08,function() mm.moved=false end) end end)
-        map.links[#map.links+1]=view.InputChanged:Connect(function(io) if io.UserInputType==Enum.UserInputType.MouseWheel then zoomBy(io.Position.Z>0 and 1.18 or 1/1.18) end end)
-        local pinch
-        map.links[#map.links+1]=input.TouchPinch:Connect(function(_,k,_,state)
-            if state==Enum.UserInputState.Begin then pinch=zoom elseif pinch then drag=nil zoomBy(pinch*k/zoom) end
-            if state==Enum.UserInputState.End then pinch=nil end
-        end)
-        function map.tick()
-            if L.nav~=map.lastNav then map.lastNav=L.nav visibility() route() end
-            local x,zz,yaw,inside=mapWhere()
-            local a,b=place(x,zz)
-            you.b.Position=UDim2.fromOffset(a,b) you.t.Rotation=math.deg(yaw)
-            exitHint.Visible=inside
-            local eye=not inside and street.on and workspace.CurrentCamera.CFrame.LookVector you.see.Visible=eye and true or false if eye then you.see.Rotation=math.deg(math.atan2(eye.X,-eye.Z)) end
-        end
-        map.tick() apply() local x,zz=mapWhere() focus(x,zz) route()
-        if L.nav then L.pick(L.nav) end
+        map=Atlas.open({G=G,R=R,L=L,Radar=Radar,box=box,text=text,button=button,base=base,W=W,H=H,scale=scale,spots=spots,byId=byId,player=player,street=street,input=input,
+            starsOf=starsOf,owned=owned,cash=cash,mapWhere=mapWhere,trace=trace,others=others,
+            orders=function() local t={} for _,i in ipairs(L.orders()) do t[#t+1]=(Motors[i].title or "").." "..(Motors[i].series or "") end return t end})
     end
     function L.filterMap(key) if map then map.filter(key) end end
-    function L.toggleMapFilters() if map then map.toggleFilters() end end
+    function L.mapObject() return map end
     function L.orders()
         local out={}
         for n in string.gmatch(workspace:GetAttribute("NYDOrders") or "","%d+") do local i=tonumber(n) if Motors[i] then out[#out+1]=i end end

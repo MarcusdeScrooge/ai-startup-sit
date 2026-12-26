@@ -10,6 +10,10 @@ for l in open(HERE+'/raw.txt',encoding='utf-8'):
         D.setdefault(pic,collections.OrderedDict()).setdefault(gui,[]).append(js)
 VW={'small':(568,320),'land':(1180,820),'phone':(844,390),'port':(390,844),'pc':(1280,720)}
 F={}
+IMG={}
+ROOT=os.environ.get('NYD_ROOT','/home/claude/ai-startup-sit')
+try: IDS=json.load(open(ROOT+'/tools/map/ids.json'))
+except OSError: IDS={}
 def font(sz):
     sz=max(5,int(round(sz)))
     if sz not in F: F[sz]=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',sz)
@@ -56,12 +60,27 @@ def render(pic,guis):
         l=Image.new('RGBA',(int(w)+1,int(h)+1),(0,0,0,0)); q=ImageDraw.Draw(l); c=(238,242,247,255)
         q.rectangle([w*.22,h*.36,w*.72,h*.56],fill=c); q.rectangle([w*.7,h*.41,w*.95,h*.47],fill=c); q.polygon([(w*.04,h*.4),(w*.24,h*.38),(w*.24,h*.55),(w*.06,h*.68)],fill=c); q.polygon([(w*.32,h*.55),(w*.4,h*.55),(w*.37,h*.82),(w*.29,h*.82)],fill=c); q.polygon([(w*.5,h*.55),(w*.58,h*.55),(w*.62,h*.84),(w*.54,h*.86)],fill=c)
         paste(np.array(l),int(x),int(y),clip)
+    def pic_(m,x,y,w,h,clip): # pictures of the game that lie on this computer (tools/map/ids.json: number -> file)
+        f=IDS.get(m[0])
+        if not f: return
+        q=IMG.get(f) or IMG.setdefault(f,Image.open(f).convert('RGBA'))
+        rx,ry,rw,rh=m[1],m[2],m[3] or q.width,m[4] or q.height
+        cx0,cy0=max(0,x,clip[0] if clip else 0),max(0,y,clip[1] if clip else 0); cx1,cy1=min(W,x+w,clip[2] if clip else W),min(H,y+h,clip[3] if clip else H)
+        if cx1-cx0<1 or cy1-cy0<1: return
+        iw,ih=int(math.ceil(cx1)-math.floor(cx0)),int(math.ceil(cy1)-math.floor(cy0))
+        b=(rx+(math.floor(cx0)-x)/w*rw,ry+(math.floor(cy0)-y)/h*rh,rx+(math.ceil(cx1)-x)/w*rw,ry+(math.ceil(cy1)-y)/h*rh)
+        z=max(1,(b[2]-b[0])/iw); src=q
+        if z>1.3:
+            k=IMG.get((f,int(z*4))) or IMG.setdefault((f,int(z*4)),q.resize((max(1,int(q.width/z)),max(1,int(q.height/z))),Image.BOX)); src=k; b=tuple(v*(k.width/q.width) for v in b)
+        t=np.array(src.transform((iw,ih),Image.EXTENT,b,Image.BILINEAR)).astype(float); c=col(m[5]); t[...,0]*=c[0]/255; t[...,1]*=c[1]/255; t[...,2]*=c[2]/255; t[...,3]*=1-m[6]
+        paste(t.astype('uint8'),int(math.floor(cx0)),int(math.floor(cy0)),clip)
     def draw(n,ox,oy,pw,ph,sc,clip,fade=0):
         k=sc*n['k']; p,s,a=n['p'],n['s'],n['a']; w=(s[0]*pw+s[1]*sc)*n['k']; h=(s[2]*ph+s[3]*sc)*n['k']
         x=ox+p[0]*pw+p[1]*sc-a[0]*w; y=oy+p[2]*ph+p[3]*sc-a[1]*h
         c=n.get('c'); r=(c[0]*min(w,h)+c[1]*k) if c else 0
         if w>.3 and h>.3 and (n['t']<.996 or n.get('e')): shape(w,h,r,x,y,n['b'],1-n['t'],n.get('e'),n.get('g'),n['r'],clip,k)
         if n.get('v'): gun(x,y,w,h,clip)
+        if n.get('m') and w>.5 and h>.5: pic_(n['m'],x,y,w,h,clip)
         t=n.get('x')
         if t and t[3]<.97:
             sz=t[1]*k*.93 or h*.6; f=font(sz); lines=[]

@@ -138,7 +138,7 @@ function Convoy.client(c)
     local me=player.UserId
     local remote,folder
     task.spawn(function() remote=c.store:WaitForChild("ConvoyNet",60) folder=workspace:WaitForChild("NYDConvoy",60) end)
-    local pin={p=V(0,-9e3,0),icon="$",color=0xFFB03A,name="ИНКАССАТОРЫ"}
+    local pin={p=V(0,-9e3,0),kind="cash",name="ИНКАССАТОРЫ"} M.pin=pin
     if c.ui and c.ui.pins then table.insert(c.ui.pins,pin) end
     local function part(parent,cf,size,color,material,o)
         local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false

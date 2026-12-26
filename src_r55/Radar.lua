@@ -44,60 +44,67 @@ function Radar.fan(parent,len,z)
     end
     return f
 end
+local Atlas=require(script.Parent:WaitForChild("Atlas"))
 local X0,Z0,X1,Z1=-3400,-1900,7300,4900
 local K=.2
 local TILE=800
 function Radar.new(G,R,map,pins)
     local M={}
-    local view=frame(map,7,7,186,186,0x17455C,.12) view.Name="View" view.ClipsDescendants=true
-    local sheet=frame(view,0,0,(X1-X0)*K,(Z1-Z0)*K,0x17455C,1) sheet.Name="Sheet"
+    local view=frame(map,7,7,186,186,Atlas.WATER,0) view.Name="View" view.ClipsDescendants=true
+    local sheet=frame(view,0,0,(X1-X0)*K,(Z1-Z0)*K,Atlas.WATER,1) sheet.Name="Sheet"
     local zoomer=Instance.new("UIScale") zoomer.Parent=sheet
     local origin=R.origin
     local function px(x,z) return (x-origin-X0)*K,(z-Z0)*K end
     local function rect(parent,x0,z0,x1,z1,color,z) return frame(parent,(x0-X0)*K,(z0-Z0)*K,(x1-x0)*K,(z1-z0)*K,color,0,z) end
-    -- ground, parks, beach, piers
-    rect(sheet,-2940,-1570,2936,4520,0x28323D,1)
-    rect(sheet,-1500,-1360,1290,-34,0x2E6347,2)
-    for _,l in ipairs({{772,-490,330,230},{538,-627,250,240}}) do local f=rect(sheet,l[1]-l[3],l[2]-l[4],l[1]+l[3],l[2]+l[4],0x1C526C,3) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f end
-    for i,g in ipairs(R.greens) do local use=R.greenUse(i) if use~="parking" then rect(sheet,g[1],g[2],g[3],g[4],use=="dealer" and 0x6B5630 or use=="court" and 0x3C5A66 or 0x2E6347,3) end end
-    for _,p in ipairs(R.piers) do rect(sheet,2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x4A5562,3) end
-    if R.beach then local b=R.beach rect(sheet,b[1],b[2],b[1]+290,b[4],0x35704F,3) rect(sheet,b[1]+284,b[2],b[3],b[4],0xC9B27C,3) end
-    rect(sheet,4300,1500,6900,3700,0x283D40,1) rect(sheet,4600,1680,6600,1830,0x70818A,2) rect(sheet,5390,2390,5810,2510,0x59CCD4,3) -- LIBERTY FIELD
-    -- tiles: only what lies near is shown
-    local tiles={}
-    local function tile(x,z,layer)
-        local i,j=math.floor((x-X0)/TILE),math.floor((z-Z0)/TILE)
-        local key=i*100+j
-        local t=tiles[key]
-        if not t then t={x=X0+(i+.5)*TILE,z=Z0+(j+.5)*TILE,on=false} for k=1,2 do local f=Instance.new("Frame") f.BackgroundTransparency=1 f.Size=UDim2.fromScale(1,1) f.ZIndex=k+3 f.Visible=false f.Parent=sheet t[k]=f end tiles[key]=t end
-        return t[layer]
-    end
-    local count=0
-    for _,b in ipairs(R.walls) do
-        if b[5]<4 and b[3]>26 and b[4]>26 then rect(tile(b[1],b[2],1),b[1]-b[3]/2,b[2]-b[4]/2,b[1]+b[3]/2,b[2]+b[4]/2,b[6]>300 and 0x51606F or b[6]>130 and 0x445261 or 0x3A4653) count+=1 end
-    end
-    for _,e in ipairs(R.edges) do
-        local w=e.curb*2*K
-        local n=math.max(1,math.ceil(e.len/TILE))
-        for i=1,n do
-            local s=(i-.5)/n*e.len
-            local x,z=e.a.x+e.dx*s,e.a.z+e.dz*s
-            local a,b=px(x,z)
-            local f=frame(tile(x-origin,z,2),a,b,e.len/n*K+(n>1 and 2 or w*.5),w,e.k==3 and 0xA9B4BE or 0x93A0AD) f.AnchorPoint=V2(.5,.5) f.Rotation=math.deg(math.atan2(e.dz,e.dx)) count+=1
+    -- R76: the picture of the city. Until it has arrived (or if it never does) the plain plan of frames takes its place.
+    local pic=Atlas.picture(sheet,K,X0,Z0,1)
+    local plan,tiles,count=nil,{},0
+    local born=os.clock()
+    local function plain()
+        plan=Instance.new("Folder") plan.Name="Plan" plan.Parent=sheet
+        local sheet=plan
+        -- ground, parks, beach, piers
+        rect(sheet,-2940,-1570,2936,4520,0x28323D,1)
+        rect(sheet,-1500,-1360,1290,-34,0x2E6347,2)
+        for _,l in ipairs({{772,-490,330,230},{538,-627,250,240}}) do local f=rect(sheet,l[1]-l[3],l[2]-l[4],l[1]+l[3],l[2]+l[4],0x1C526C,3) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f end
+        for i,g in ipairs(R.greens) do local use=R.greenUse(i) if use~="parking" then rect(sheet,g[1],g[2],g[3],g[4],use=="dealer" and 0x6B5630 or use=="court" and 0x3C5A66 or 0x2E6347,3) end end
+        for _,p in ipairs(R.piers) do rect(sheet,2936,p[1]-p[3]/2,2936+p[2],p[1]+p[3]/2,0x4A5562,3) end
+        if R.beach then local b=R.beach rect(sheet,b[1],b[2],b[1]+290,b[4],0x35704F,3) rect(sheet,b[1]+284,b[2],b[3],b[4],0xC9B27C,3) end
+        rect(sheet,4300,1500,6900,3700,0x283D40,1) rect(sheet,4600,1680,6600,1830,0x70818A,2) rect(sheet,5390,2390,5810,2510,0x59CCD4,3) -- LIBERTY FIELD
+        -- tiles: only what lies near is shown
+        local function tile(x,z,layer)
+            local i,j=math.floor((x-X0)/TILE),math.floor((z-Z0)/TILE)
+            local key=i*100+j
+            local t=tiles[key]
+            if not t then t={x=X0+(i+.5)*TILE,z=Z0+(j+.5)*TILE,on=false} for k=1,2 do local f=Instance.new("Frame") f.BackgroundTransparency=1 f.Size=UDim2.fromScale(1,1) f.ZIndex=k+3 f.Visible=false f.Parent=sheet t[k]=f end tiles[key]=t end
+            return t[layer]
         end
+        for _,b in ipairs(R.walls) do
+            if b[5]<4 and b[3]>26 and b[4]>26 then rect(tile(b[1],b[2],1),b[1]-b[3]/2,b[2]-b[4]/2,b[1]+b[3]/2,b[2]+b[4]/2,b[6]>300 and 0x51606F or b[6]>130 and 0x445261 or 0x3A4653) count+=1 end
+        end
+        for _,e in ipairs(R.edges) do
+            local w=e.curb*2*K
+            local n=math.max(1,math.ceil(e.len/TILE))
+            for i=1,n do
+                local s=(i-.5)/n*e.len
+                local x,z=e.a.x+e.dx*s,e.a.z+e.dz*s
+                local a,b=px(x,z)
+                local f=frame(tile(x-origin,z,2),a,b,e.len/n*K+(n>1 and 2 or w*.5),w,e.k==3 and 0xA9B4BE or 0x93A0AD) f.AnchorPoint=V2(.5,.5) f.Rotation=math.deg(math.atan2(e.dz,e.dx)) count+=1
+            end
+        end
+        return count
     end
-    M.count=count
+    M.count=0
     -- the way to the goal lies on the sheet
     local way={}
-    for i=1,10 do local f=frame(sheet,0,0,1,1,0xFFB03A,0,7) f.AnchorPoint=V2(.5,.5) f.Visible=false local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f way[i]=f end
+    for i=1,10 do local f=frame(sheet,0,0,1,1,0xFFB03A,0,8) f.AnchorPoint=V2(.5,.5) f.Visible=false local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f way[i]=f end
     -- on top: icons, rim, arrow; none of them grows with the map
     local top=frame(view,0,0,186,186,0,1,9)
     local CX,CY=93,88
     local L,Rr,T,B=12,174,32,143 -- where icons at the rim stand
-    local icons={}
+    local icons,dots={},{}
     for i=1,12 do
-        local f=frame(top,0,0,18,18,0x10161E,.05,2) f.AnchorPoint=V2(.5,.5) f.Visible=false local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f
-        local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Size=UDim2.fromScale(1,1) t.Font=Enum.Font.GothamBlack t.TextSize=12 t.ZIndex=2 t.Parent=f
+        local f,t=Atlas.sign(top,"home",0x10161E,20) f.ZIndex=2 f.Visible=false
         icons[i]={f=f,t=t}
     end
     local function badge(color,ink,draw)
@@ -150,6 +157,22 @@ function Radar.new(G,R,map,pins)
             end
         end
         local now=os.clock()
+        pic.near(zoom,x-origin-105/zoom,z-105/zoom,x-origin+105/zoom,z+105/zoom)
+        if pic.all.IsLoaded then if plan then plan:Destroy() plan=nil table.clear(tiles) end elseif not plan and now-born>7 and not M.noPlan then M.count=plain() lastX=nil end
+        -- the police: cars and men on foot, red and blue by turns
+        local n=0
+        local function cop(cx,cz,size)
+            local dx,dz=(cx-x)*zoom,(cz-z)*zoom
+            if n>=14 or math.abs(dx)>86 or dz< -58 or dz>62 then return end
+            n+=1 local d=dots[n]
+            if not d then d=frame(top,0,0,8,8,0xFFFFFF,0,3) d.AnchorPoint=V2(.5,.5) local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=d local k=Instance.new("UIStroke") k.Thickness=1.3 k.Color=rgb(0x0A0E14) k.Parent=d dots[n]=d end
+            d.Position=U(CX+dx,CY+dz) d.Size=U(size,size) d.BackgroundColor3=rgb((math.floor(now*3)+n)%2==0 and 0xFF4A44 or 0x4C8DFF) d.Visible=true
+        end
+        for _,k in ipairs(M.cops or {}) do if k.v and not k.dead then cop(k.v.x,k.v.z,10) end end
+        if now>(M.menAt or 0) then M.menAt=now+.4 M.men={} local f=workspace:FindFirstChild("MidtownPatrol")
+            for _,m in ipairs(f and (M.cops and #M.cops>0 or M.wanted and M.wanted()>0) and f:GetChildren() or {}) do local rt=m:FindFirstChild("HumanoidRootPart") if rt and m:FindFirstChildOfClass("Humanoid") and m.Humanoid.Health>0 and not m:GetAttribute("Guard") then M.men[#M.men+1]=rt end end end
+        for _,rt in ipairs(M.men or {}) do if rt.Parent then cop(rt.Position.X,rt.Position.Z,7) end end
+        for i=n+1,#dots do if dots[i].Visible then dots[i].Visible=false end end
         if routeTo~=nav or now>routeAt then routeTo=nav routeAt=now+.6 route(x,z,nav,scale) end
         -- the places in the picture, nearest first
         local list={}
@@ -171,7 +194,7 @@ function Radar.new(G,R,map,pins)
                 on=ix>8 and ix<178 and iy>26 and iy<149 and (e[1]>(17/zoom)^2)
                 if on then
                     o.f.Position=U(ix,iy)
-                    if o.p~=e[2] then o.p=e[2] o.t.Text=e[2].icon o.t.TextColor3=rgb(e[2].emoji and 0xFFFFFF or 0x10161E) o.f.BackgroundColor3=rgb(e[2].emoji and 0x10161E or e[2].color) end
+                    if o.p~=e[2] then o.p=e[2] local n,color=Atlas.look(e[2]) Atlas.setIcon(o.t,n) o.f.BackgroundColor3=rgb(color) end
                 end
             end
             if o.f.Visible~=on then o.f.Visible=on end
