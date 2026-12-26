@@ -1,4 +1,4 @@
-local PART={start=true,cars70=true,fix69=true}
+local PART={start=true,cars70=true,panel66=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4345,9 +4345,10 @@ for _,m in ipairs(G.driverPool.folder:GetChildren())do
 seen+=1 local head=m:FindFirstChild("Head")assert(head,"driver without a head")
 for _,p in ipairs(m:GetDescendants())do
 assert(not p:IsA("Accoutrement"),"an accessory is left on a driver")
-if p.Name=="Worn"then worn+=1 local d=(p.Position-head.Position).Magnitude far=math.max(far,d)end
+if p.Name=="Worn"then worn+=1 local d=(p.Position-head.Position).Magnitude far=math.max(far,d)report("worn item",m:GetAttribute("NYDDriverSource"),tostring(head.CFrame:PointToObjectSpace(p.Position)),"size",tostring(p.Size),"head",tostring(head.Size))end
 end
 end
+do local b=game:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople")or REAL:GetService("ReplicatedStorage"):FindFirstChild("MidtownPeople")for _,m in ipairs(b and b:GetChildren()or{})do for _,acc in ipairs(m:GetDescendants())do if acc:IsA("Accoutrement")then local h,hd=acc:FindFirstChild("Handle"),m:FindFirstChild("Head")if h and hd then report("template item",m.Name,acc.Name,"stands",string.format("%.2f",(h.Position-hd.Position).Magnitude),"from the head")end end end end end
 report("CARS70 drivers",seen,"worn",worn,"farthest from the head",string.format("%.2f",far))
 for _=1,3 do frames(20)task.wait(.1)end
 for _,a in ipairs(flow.cars)do local m=a.driverActor if m then local head=m.Head for _,p in ipairs(m:GetDescendants())do if p.Name=="Worn"then worn+=1 far=math.max(far,(p.Position-head.Position).Magnitude)end end end end
@@ -4369,43 +4370,6 @@ local kept,gone=0,0 for _,k in ipairs(rig.skin.parts)do if k.e.cat=="X"then if k
 n+=1 report("CARS70 seat",m.asset,"cabin parts",#rig.cabin.model:GetChildren(),"own livery kept",kept,"hidden",gone)
 end end
 assert(n>=3)index=old cameraMode=mode spawn()setMode()report("CARS70 PASS")
-end)
-guard("fix69",function() 
-local V=Vector3.new
-local a_ for _=1,40 do for _,a in ipairs(flow.cars)do if a.obj and not a.wreck then a_=a break end end if a_ then break end frames(5)task.wait(.05)end
-assert(a_,"no street car")local obj=a_.obj a_.wreck=true a_.wreckUntil=flow.time+60 a_.velocity=0
-local y0=obj:GetPivot().Position.Y local top=0
-G.explodeCar(obj,{power=1.1})
-for i=1,150 do G.boom.tick(1/30)task.wait(.03)top=math.max(top,obj:GetPivot().Position.Y-y0)if i==9 or i==20 then G.boom.throw(obj,{power=1,seed=.4})end end
-local rest=obj:GetPivot().Position.Y-y0
-report("FIX69 blast: flew",string.format("%.1f",top),"rests at",string.format("%.2f",rest))assert(top>2 and math.abs(rest)<.6,"wreck hangs in the air")
-for _=1,3 do G.boom.throw(obj,{power=.7,seed=.7})for i=1,60 do G.boom.tick(1/30)task.wait(.03)end end
-assert(math.abs(obj:GetPivot().Position.Y-y0)<.6,"wreck climbs or sinks")
-local at for i,m in ipairs(Motors)do if m.id=="sovereign"then at=i end end index=at spawn()place({x=R.origin-635,y=0,z=1300,yaw=0})frames(5)
-local function gap(i)local w=rig.wheels[i]local b=rig.body.PrimaryPart.CFrame return b:PointToObjectSpace(w.model:GetPivot().Position)end
-local clean={}for i=1,4 do clean[i]=gap(i)end
-v.damage[3]=.9 v.damage[1]=.7 v.serial+=1 rig:crush(v,D)frames(2)
-local moved=0 for i=1,4 do moved=math.max(moved,(gap(i)-clean[i]).Magnitude)end
-report("FIX69 wheels follow the body by up to",string.format("%.2f",moved))assert(moved>.25 and moved<2.6)
-for i,w in ipairs(rig.wheels)do local hub=V(w.side*spec.track,spec.rad,w.z)local to=V(D.shape(v,hub.X,hub.Y,hub.Z))assert(math.abs((hub.X+w.push.X)-to.X)<.9,"wheel "..i.." beside the arch")end
-v.corners[1]=1 v.serial+=1 rig:crush(v,D,function(m)m:Destroy()end)frames(2)assert(rig.lost and rig.lost[1]>.3,"corner without wheel stays up")
-local old=player:GetAttribute("Mods")player:SetAttribute("Mods",'{"kaban":{"trim":3,"rims":2,"low":3}}')
-for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end
-local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end
-G.stolen=nil spawn()local own=G.mods G.stolen=true spawn()local loot=G.mods report("FIX69 own mods",own~=nil,"stolen mods",loot~=nil)assert(own and not loot)
-G.stolen=nil player:SetAttribute("Mods",old)spawn()
-G.quality=2 flow.quality=2 place({x=R.origin-635,y=0,z=1300,yaw=0})flow.enabled=true
-local turns,worst,fast,sides=0,0,0,{}local last,nose={},0
-for i=1,30*70 do frames(1,1/30)if i%30==0 then task.wait()end
-for _,a in ipairs(flow.cars)do if a.obj and a.e and not a.curve and not a.free and a.kind~=9 then
-local l=last[a]if l and l.e==a.e then local side=math.abs(a.lane-l.lane)*30 if side>.05 then
-if not sides[a]then sides[a]=true turns+=1 end
-fast=math.max(fast,side)worst=math.max(worst,side/math.max(a.velocity,4))if side>2.5 then assert(math.abs(a.slant)>.3*math.atan2(side,math.max(a.velocity,5))and a.slant*(a.lane-l.lane)>0,"slides sideways without turning")nose=math.max(nose or 0,math.abs(a.slant))end
-else sides[a]=nil end end last[a]={lane=a.lane,e=a.e}
-else last[a]=nil end end
-end
-report("FIX69 lane changes",turns,"most sideways",string.format("%.1f",fast),"share of the speed",string.format("%.2f",worst),"nose turns up to",string.format("%.1f deg",math.deg(nose)))assert(turns>0 and worst<.45)
-report("FIX69 PASS")
 end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
@@ -4650,6 +4614,39 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("panel66",function()
+local old,mode,quality=index,cameraMode,G.quality
+local qty=0
+for i,m in ipairs(Motors)do
+if m.sourceCabin then
+index=i assert(G.sourceReady(m))spawn()
+local panel=assert(rig.sourcePanel,m.asset.." source dashboard not present")
+for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1024,768),Vector2.new(390,844)})do
+VIEW=vp ui:layout(vp.X,vp.Y)cameraMode=3 setMode()
+local count=#panel.faces assert(count>0)
+for q=1,4 do
+G.quality=q
+panel:tick(.1,{speed=128.1,rpm=.82,gear=4},true,false)
+assert(panel.state.digits=="128"and panel.state.gear=="4"and panel.state.light)
+local updates=0
+for _,f in ipairs(panel.faces)do
+assert(f.g.Enabled and not f.g.AlwaysOnTop and f.g.Adornee==f.part)
+local label=f.g:FindFirstChild("Speed",true)
+if label then assert(label.Text=="128")updates+=1 end
+end
+assert(updates>0)
+panel:tick(.1,{speed=-13,gear=1,rpm=.33,ballistic={count=1,motor=0,loss=.08}},false,false)
+assert(panel.state.gear=="R"and panel.state.warning=="TYRE"and panel.state.digits=="13")
+end
+cameraMode=1 setMode()assert(not panel.inside and count==#panel.faces)
+for _,f in ipairs(panel.faces)do assert(not f.g.Enabled)end
+end
+qty+=1
+end
+end
+assert(qty>=3,"not all source cars tested")
+report("R66 panels validated",qty)index=old cameraMode=mode G.quality=quality spawn()setMode()
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
