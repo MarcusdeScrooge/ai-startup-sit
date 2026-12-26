@@ -4350,13 +4350,15 @@ guard("roofs",function()
 local X=R.origin local W=G.copter.world local miss,low,holes,open,seen={},0,0,0,0 local walls={}
 player:SetAttribute("OnFoot",true)frames(4)
 local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Exclude rp.FilterDescendantsInstances={player.Character}
-local done={}local extra={}
+local done={}local extra={}local kinds={}
 for _,gx in ipairs({-2400,-1700,-1000,-240,490,1200,1550,2300})do for _,gz in ipairs({200,760,1270,1850,2220,2980,3760})do
 player.Character:PivotTo(CFrame.new(X+gx,400,gz))player.Character.HumanoidRootPart.Anchored=true
 frames(3)for _=1,30 do task.wait(.03)frames(1)end local t0=os.clock()while G.cityLeft()>0 and os.clock()-t0<4 do frames(1)task.wait()end
 for i,b in ipairs(R.walls)do if not done[i]and b[6]>30 and math.abs(b[1]-gx)<360 and math.abs(b[2]-gz)<330 then done[i]=true seen+=1
 local bad=0 for _,o in ipairs({{0,0},{.3,.3},{-.3,.3},{.3,-.3},{-.3,-.3}})do
 local hit=workspace:Raycast(Vector3.new(X+b[1]+o[1]*b[3],b[6]+60,b[2]+o[2]*b[4]),Vector3.new(0,-b[6]-50,0),rp)
+for _=1,6 do if hit and hit.Instance:IsA("BasePart")and hit.Instance.Transparency>.4 then local y=hit.Position.Y-.05 hit=workspace:Raycast(Vector3.new(hit.Position.X,y,hit.Position.Z),Vector3.new(0,-y-10,0),rp)end end
+if hit then local k=hit.Instance.ClassName.." "..hit.Instance.Name.." "..hit.Instance.Material.Name.." t"..hit.Instance.Transparency kinds[k]=(kinds[k]or 0)+1 end
 if not hit or hit.Position.Y<b[6]-12 then bad+=1 if hit then low=math.max(low,b[6]-hit.Position.Y)end end end
 if bad>0 then holes+=1 if#miss<40 then miss[#miss+1]=string.format("%d,%d %dx%d y%d-%d bad%d",b[1],b[2],b[3],b[4],b[5],b[6],bad)end end end end
 for _,p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(X+gx,330,gz),Vector3.new(700,560,640)))do
@@ -4364,6 +4366,7 @@ local top=p.Position.Y+p.Size.Y/2 if p.Transparency<.5 and top>70 and p.Size.X>1
 local x,z=p.Position.X-X,p.Position.Z local covered=false for _,b in ipairs(R.walls)do if math.abs(x-b[1])<b[3]/2+2 and math.abs(z-b[2])<b[4]/2+2 and b[6]>=top-6 and b[5]<=p.Position.Y then covered=true break end end
 if not covered then local k=string.format("%s %d,%d top%d size %d %d %d col %s",p.Name,x,z,top,p.Size.X,p.Size.Y,p.Size.Z,tostring(p.CanCollide))if not extra[k]then extra[k]=true open+=1 end end end end
 end end
+for k,n in pairs(kinds)do report("ROOF top",k,n)end
 report("ROOFS walls",#R.walls,"seen",seen,"with a hole on top",holes,"deepest",math.floor(low))for _,m in ipairs(miss)do report("ROOF",m)end
 local n=0 for k in pairs(extra)do n+=1 if n<=60 then report("BODY without a wall",k)end end report("BODIES",open)
 end)
