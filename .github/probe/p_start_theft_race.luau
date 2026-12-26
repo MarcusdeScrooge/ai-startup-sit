@@ -1,4 +1,4 @@
-local PART={start=true,traffic=true,softlock=true}
+local PART={start=true,theft=true,race=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4379,24 +4379,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("softlock",function()
-local function cab()return rig and rig.cabin and rig.cabin.inside==true end
-local function hid()local n=0 for _,k in ipairs(rig.skin and rig.skin.parts or{})do if k.part.LocalTransparencyModifier>.9 then n+=1 end end return n end
-wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
-place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
-cameraMode=3 setMode()local t=os.clock()while not cab()and os.clock()-t<30 do wait_(1)end
-report("cockpit: cabin",cab(),"body parts hidden",hid())
-G.photo.open()frames(4)report("photo from the cockpit: open",G.photo.active,"cabin",cab(),"hidden",hid())G.photo.close()frames(3)report("  back: cabin",cab())
-footAction()wait_(1.5)report("got out of the cockpit view: foot",street.on,"cabin",cab(),"hidden",hid())
-G.photo.open()frames(4)report("photo on foot",G.photo.active,"menu",street.menu)
-player:SetAttribute("OnFoot",false)task.wait(.1)frames(3)report("taken away meanwhile: photo",G.photo.active,"menu",street.menu,"screen",pg.NYDPhoto.Enabled,"cabin again",cab())
-cameraMode=1 setMode()
-local pr=H.profile[me]H.profile[me]=nil H.career.leave(me)H.career.join(me)me:SetAttribute("Level",nil)
-root:WaitForChild("CareerNet"):FireServer("hello")task.wait(1.2)local before=me:GetAttribute("Level")H.profile[me]=pr task.wait(1.6)
-report("early hello: level before the save",before,"after",me:GetAttribute("Level"))
-local d=dataStore("NYD_Wallet_1")d:SetAsync("u424242",{cash=5150,owned={"kanzo"},life={}})
-local ok,e=pcall(H.loadWallet,{UserId=424242})local x=d:GetAsync("u424242")report("left while loading:",ok,e,"cash",x and x.cash,"lock",x and x.lock~=nil)
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4481,11 +4463,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("traffic",function()
-place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
-local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
-report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4736,6 +4713,61 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("theft",function()
+local L=G.life if not L then report("no city life")return end
+index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
+local before=player:GetAttribute("Cash")
+local stolen=0
+for round_=1,3 do
+exitAction=footAction v.speed=0 footAction()wait_(1)
+report("on foot",street.on)
+local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
+if not a then report("no street car near")return end
+a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
+for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
+near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
+report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
+player:SetAttribute("Wanted",0)wait_(1)
+report("route to",L.nav and L.nav.name or "none")
+for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
+local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
+place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
+report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
+report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
+if round_==3 and L.action2 then
+H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
+report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
+else
+place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
+report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
+report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
+end
+end
+end)
+guard("race",function()
+local L=G.life if not L then report("no city life")return end
+H.profile[me].cash=20000
+for id=1,2 do
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+local s for _,q in ipairs(R.extra)do if q.id=="race"..id then s=q end end
+place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.6)
+report("at",s.name,"action",L.action~=nil)if L.action then L.action()end wait_(1)
+local r=L.race if not r then report("race not started")break end
+wait_(1)local t0=os.clock()while not r.go and os.clock()-t0<9 do wait_(.2)end
+report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
+report("rivals",r.field.cars[1].name,r.field.cars[2].name,r.field.cars[3].name,"level",r.t.level)
+local n=0 local sp=0 local pos=0 local top=0 local t1=os.clock()local contact0=v.serial local jump=0 local lastS=r.rivals[1].s
+while L.race==r and n<4200 do
+n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos)local want_=math.min(lim*.9,spec.top)sp+=math.clamp(want_-sp,-60/30,math.max(1,module("Rivals").pull(spec,sp))*.97/30)pos+=sp/30
+v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 frames(1,1/30,9e9)if v.serial>contact0 then contact0=v.serial jump+=1 v.front=0 v.crashComplete=false v.failed=false rig.serial=v.serial cameraMode=1 end
+top=math.max(top,r.rivals[1].velocity)
+local ahead=n/30-(os.clock()-t1)if ahead>0 then task.wait(math.min(.1,ahead))elseif n%15==0 then task.wait()end
+if n%450==0 then report("  place",r.place,"gap",r.gap and string.format("%.1f s",r.gap),"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total),"lanes",math.floor(r.rivals[1].lane),math.floor(r.rivals[2].lane),math.floor(r.rivals[3].lane))end
+end
+report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"touched",jump,"form",H.profile[me].life and H.profile[me].life.form and H.profile[me].life.form.n,"rivals left in traffic",(function()local k=0 for _,a in ipairs(flow.cars)do if a.kind==9 then k+=1 end end return k end)())
+wait_(1)report("cash",player:GetAttribute("Cash"))
+end
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
