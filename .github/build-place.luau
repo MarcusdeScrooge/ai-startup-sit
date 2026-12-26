@@ -56,7 +56,7 @@ assert(#cars >= 6 and #R.routes == 5)
 assert(place.ServerScriptService.Apex.MidtownService.ClassName=="Script")
 assert(place.ServerScriptService.Apex.Teller.ClassName=="ModuleScript")
 assert(place.ReplicatedStorage.Apex.Peds and place.ReplicatedStorage.Apex.Venues)
-assert(#R.stores==8 and #R.places==20 and #R.boutiques==2)
+assert(#R.stores==11 and #R.places==23 and #R.boutiques==2)
 for _,b in ipairs(R.boutiques) do assert(R.byLot[b.lot]==b and not table.find(R.stores,b)) end
 local function inCity(p)
     local x=p.x-R.origin
