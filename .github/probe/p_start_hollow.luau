@@ -2037,6 +2037,26 @@ p.Transparency=1 p.Anchored=true p.CanTouch=false p.CastShadow=false
 p.CFrame=cf*CFrame.new(0,h/2,0)
 p.Parent=workspace
 end
+local rooms={}
+local function room(f,x0,x1,z0,z1,top)
+local a,b=(f*CFrame.new(x0,0,z0)).Position,(f*CFrame.new(x1,0,z1)).Position
+rooms[#rooms+1]={math.min(a.X,b.X),math.min(a.Z,b.Z),math.max(a.X,b.X),math.max(a.Z,b.Z),top}
+end
+for _,s in ipairs(R.stores)do room(s.frame,-23.4,23.4,-14,34.4,12.4)end
+for _,s in ipairs(R.boutiques)do room(s.frame,-23.4,23.4,-14,34.4,12.4)end
+local function carve(x0,y0,z0,x1,y1,z1,out,from)
+if x1-x0<.4 or y1-y0<.4 or z1-z0<.4 then return end
+for i=from or 1,#rooms do local r=rooms[i]
+if x0<r[3]-.1 and x1>r[1]+.1 and z0<r[4]-.1 and z1>r[2]+.1 and y0<r[5]-.1 then
+local top=math.min(y1,r[5])
+if y1>r[5]then carve(x0,r[5],z0,x1,y1,z1,out,i+1)end
+carve(x0,y0,z0,r[1],top,z1,out,i+1)carve(r[3],y0,z0,x1,top,z1,out,i+1)
+carve(math.max(x0,r[1]),y0,z0,math.min(x1,r[3]),top,r[2],out,i+1)carve(math.max(x0,r[1]),y0,r[4],math.min(x1,r[3]),top,z1,out,i+1)
+return
+end
+end
+out[#out+1]={x0,y0,z0,x1,y1,z1}
+end
 local walls=0
 for _,b in ipairs(R.walls)do
 local x,z,w,d,y0,y1=R.origin+b[1],b[2],b[3],b[4],b[5],b[6]
@@ -2055,7 +2075,8 @@ pieces=cut
 end
 end
 for _,p in ipairs(pieces)do
-cover(CFrame.new(x,p[1],z),w,p[2]-p[1],d)walls+=1
+local out={}carve(x-w/2,p[1],z-d/2,x+w/2,p[2],z+d/2,out)
+for _,q in ipairs(out)do cover(CFrame.new((q[1]+q[4])/2,q[2],(q[3]+q[6])/2),q[4]-q[1],q[5]-q[2],q[6]-q[3])walls+=1 end
 end
 end
 local NY=require(store.Midtown)
@@ -4451,6 +4472,9 @@ local V=Vector3.new local bad=0
 local function look(name,cf,size)local rp=OverlapParams.new()rp.RespectCanCollide=false for _,p in ipairs(workspace:GetPartBoundsInBox(cf,size,rp))do if p.Name=="PatrolCover"then bad+=1 report("HOLLOW filled",name,"cover",p.Size,"at",cf:PointToObjectSpace(p.Position))end end end
 for i,q in ipairs(R.stores)do look((q.kind or "?").." "..(q.name or i),q.frame*CFrame.new(0,5,7),V(44,8,54))end
 look("tide bank",R.bank.frame*CFrame.new(0,8,38),V(64,12,72))
+local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={player.Character,workspace:FindFirstChild("MidtownPatrol")}
+local function walk(name,f,z0,z1)local a=(f*CFrame.new(0,3.6,z0)).Position local b=(f*CFrame.new(0,3.6,z1)).Position local hit=workspace:Blockcast(CFrame.new(a),V(2,4.4,2),b-a,rp)if hit then bad+=1 report("HOLLOW closed door",name,"at",f:PointToObjectSpace(hit.Position),hit.Instance:GetFullName():sub(-50),hit.Instance.Size)end end
+for i,q in ipairs(R.stores)do walk((q.kind or "?").." "..(q.name or i),q.frame,-16,12)end for i,q in ipairs(R.boutiques)do walk("boutique "..q.name,q.frame,-16,10)end walk("tide bank",R.bank.frame,-14,20)
 report("HOLLOW filled rooms",bad)
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
