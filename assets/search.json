@@ -1,16 +1,14 @@
 {
   "queries": [
-    "Rolex Submariner",
-    "Rolex GMT Master",
-    "Rolex Daytona",
-    "Richard Mille RM 011",
-    "Richard Mille RM055",
-    "Richard Mille watch",
-    "tonneau skeleton watch",
-    "tonneau chronograph rubber strap",
-    "luxury dive watch bracelet",
-    "panda chronograph steel bracelet"
+    "police helicopter",
+    "utility helicopter",
+    "helicopter low poly",
+    "armored vehicle turret",
+    "tank low poly",
+    "wheeled tank",
+    "armored personnel carrier",
+    "tactical vest"
   ],
-  "min": 1000,
-  "max": 900000
+  "min": 600,
+  "max": 45000
 }
