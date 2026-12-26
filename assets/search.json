@@ -1,14 +1,1 @@
-{
-  "queries": [
-    "police helicopter",
-    "utility helicopter",
-    "helicopter low poly",
-    "armored vehicle turret",
-    "tank low poly",
-    "wheeled tank",
-    "armored personnel carrier",
-    "tactical vest"
-  ],
-  "min": 600,
-  "max": 45000
-}
+{"queries":["low poly airliner","passenger jet","business jet low poly","regional jet","passenger airplane","private jet"],"min":500,"max":24000}
