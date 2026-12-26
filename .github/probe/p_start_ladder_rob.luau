@@ -1,4 +1,4 @@
-local PART={start=true,cops=true}
+local PART={start=true,ladder=true,rob=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4461,6 +4461,34 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
+guard("ladder",function() 
+local F=H.force local V=Vector3.new
+local rs=game:GetService("ReplicatedStorage")
+for _,n in ipairs({"r73_swat","r73_cash"})do local a=rs.NYDAssets:FindFirstChild(n)assert(a and a:FindFirstChild("REF",true),n.." not loaded")end
+for n=1,5 do local t={}for i=1,6 do t[i]=tostring(F.pick(n,i))end report("LADDER kit",n,table.concat(t," "),"cars",table.concat(F.tier(n).cars," "))end
+assert(F.pick(1,1)==nil and not F.mayFire(1,true,false,false,true,10,false,nil)and not F.mayFire(1,false,false,false,true,10,false,nil),"a one star cop shoots")
+for i=1,6 do local a,b=F.pick(2,i),F.pick(5,i)assert(a=="shotgun"or a=="pistol")assert(b=="rifle")end
+local sg=F.armed(2,"shotgun")assert(F.power(sg,10)>2.5 and F.power(sg,70)<.4 and not F.mayFire(2,true,false,false,true,70,false,"shotgun")and F.mayFire(2,true,false,false,true,40,false,"shotgun"))
+local s,shots={},0 local r=Random.new(3)for k=0,1200 do for _,g in ipairs({"rifle","shotgun","pistol"})do if F.round(s,F.armed(3,g),k/20,function()return r:NextNumber()end,g)then shots+=1 end end end
+report("LADDER shots of a mixed squad in 60 s",shots)assert(shots>25 and shots<110)
+local src=rs:FindFirstChild("R68Officer")assert(src,"no officer figure")
+for _,look in ipairs({"police","armor","swat","army","guard"})do
+local m=src:Clone()m.Parent=workspace local q=F.outfit(m,look)local a={m=m,vest=q.vest}F.equip(a,"rifle",rs.Apex)
+local vest=m:FindFirstChild("Vest",true)local tag=m:FindFirstChild("Tag")tag=tag and tag:FindFirstChildWhichIsA("TextLabel",true)
+report("LADDER look",look,"health",m.Humanoid.Health,"vest",vest~=nil and tostring(vest.Color)or "none","text",tag and tag.Text,"mask",m:FindFirstChild("Mask")~=nil,"kit",a.kit~=nil,"cap",m:FindFirstChild("Cap")and tostring(m.Cap.Size))
+assert(m.Humanoid.Health==q.health and(vest~=nil)==(q.vest~=nil)and a.kit)m:Destroy()
+end
+index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+for n=1,5 do
+player:SetAttribute("Wanted",n)local seen,units,most={},{},0
+for q=1,420 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/24,30)
+local live=0 for _,k in ipairs(street.cops)do if not k.leave then live+=1 if not seen[k.unit]then seen[k.unit]=true
+local box,size=k.model:GetBoundingBox()units[#units+1]=string.format("%s=%s %.1fx%.1fx%.1f lamps %d",k.unit,tostring(k.model:GetAttribute("Kit")),size.X,size.Y,size.Z,#k.lights)end end end most=math.max(most,live)end
+report("LADDER cars",n,"most",most,table.concat(units," | "))
+for _,u in ipairs(F.tier(n).cars)do assert(seen[u],"star "..n.." never sent "..u)end
+end
+player:SetAttribute("Wanted",0)chase.clear()report("LADDER PASS")
+end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4487,6 +4515,24 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("rob",function()
+VIEW=Vector2.new(844,390)local S=AR.state player:SetAttribute("Wanted",0)
+local s=R.stores[1]local till=workspace:WaitForChild("MidtownRegisters"):WaitForChild("Till1")local t0=os.clock()while not till:GetAttribute("Staff")and os.clock()-t0<30 do task.wait(.5)end
+local function stand()local ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")local r=H.profile[me].ammo.pistol if r then r.clip=17 AR.held():SetAttribute("Rounds",17)end AR.held():SetAttribute("LoadingUntil",nil)street.shotAt=os.clock()return ch end
+local function face(on)look((s.frame*CFrame.new(on and 0 or 0,4,on and 27 or -20)).Position)end
+local function state()return string.format("stage %d fear %.2f bag %d of %d pause %s | goal line «%s» «%s» %s | stars %d",till:GetAttribute("Stage"),till:GetAttribute("Fear"),till:GetAttribute("Bag"),till:GetAttribute("Total"),tostring(till:GetAttribute("Pause")),AR.goal.title.Text,AR.goal.sub.Text,AR.goal.far.Text,player:GetAttribute("Wanted")or 0)end
+local ch=stand()report("cashier",till:GetAttribute("Staff"),"in the shop with a pistol: started by itself?",till:GetAttribute("Stage"))
+local cash0=player:GetAttribute("Cash")face(true)local t1=os.clock()local first,alarm,done
+while os.clock()-t1<14 do frames(1,1/60)task.wait()if till:GetAttribute("Stage")>0 and not first then first=os.clock()-t1 end if till:GetAttribute("Stage")==2 and not alarm then alarm=os.clock()-t1 report("alarm:",state())assert(H.career.patrol.activeCount()==1,"genuine Teller alarm did not publish private case")end if first and till:GetAttribute("Stage")==0 then done=os.clock()-t1 break end end
+live_(.3)assert(H.career.patrol.activeCount()==0,"completed Teller case still active")report(string.format("aim → fear %.1f s, alarm %.1f s, finished %.1f s",first or -1,alarm or -1,done or -1),"cash +",player:GetAttribute("Cash")-cash0,"clerk hands",workspace.Clerk_1:GetAttribute("Hands"),"way out:",state())
+ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("outside:",state(),"nav",G.life and G.life.nav and G.life.nav.name)
+local spot=AR.job.spot if spot then ch:PivotTo(CFrame.new(spot+Vector3.new(3,3.2,3)))live_(.4)report("at the hiding place, seen:",state())local t2=os.clock()while player:GetAttribute("Getaway")and os.clock()-t2<16 do live_(.2)end report(string.format("clean after %.1f s",os.clock()-t2),"cash +",player:GetAttribute("Cash")-cash0,"stars",player:GetAttribute("Wanted"),"goal line",AR.goal.frame.Visible,"banner",AR.goal.banner.Text,AR.goal.bannerSub.Text)end
+report("second time at once",(function()ch=stand()face(true)live_(1)return till:GetAttribute("Stage")end)())
+s=R.stores[2]till=workspace.MidtownRegisters.Till2 ch=stand()face(true)live_(1.2)local f1=till:GetAttribute("Fear")face(false)live_(1.5)report("turned away in fear:",f1,"→",till:GetAttribute("Fear"),state())live_(3.4)report("given up",till:GetAttribute("Stage"),"cash",player:GetAttribute("Cash"))
+s=R.stores[5]till=workspace.MidtownRegisters.Till5 player:SetAttribute("Wanted",0)ch=stand()cash0=player:GetAttribute("Cash")face(true)live_(5)local b=till:GetAttribute("Bag")ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("walked out with a part of the money: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
+s=R.stores[7]till=workspace.MidtownRegisters.Till7 player:SetAttribute("Wanted",0)player:SetAttribute("Getaway",nil)live_(.3)ch=stand()cash0=player:GetAttribute("Cash")for q,fn in pairs(prompts)do if q.Name=="Robbery"and q.Parent==till then task.spawn(fn,me)end end face(true)live_(4)b=till:GetAttribute("Bag")player:SetAttribute("OnFoot",false)live_(.4)report("started by the button; gone in the middle: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
+player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)frames(4)
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -4712,13 +4758,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("cops",function()
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})player:SetAttribute("Wanted",4)
-local most,kit=0,""local shown=0
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)
-most=math.max(most,#street.cops)if street.cops[1]then kit=street.cops[1].model:GetAttribute("Kit")or "?"shown=0 for _,l in ipairs(street.cops[1].lights)do if l.part.Transparency<.5 then shown+=1 end end end end
-report("police cars chasing: most",most,"body",kit,"lights on",shown)player:SetAttribute("Wanted",0)frames(60)report("after the chase",#street.cops)
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
