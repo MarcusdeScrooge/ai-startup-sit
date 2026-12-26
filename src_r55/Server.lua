@@ -707,6 +707,7 @@ local function setStars(p,n)
     n=math.clamp(math.floor(n),0,5)
     local old=stars(p)
     p:SetAttribute("Wanted",n)
+    if Atelier.crime then Atelier.crime.keep(p,n,old) end
     if n>old then seenAt[p]=math.max(seenAt[p] or 0,os.clock()+SEARCH_GRACE) elseif n==0 then seenAt[p]=os.clock() end
 end
 local function rootOf(p) local c=p.Character return c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid") end
@@ -1089,6 +1090,7 @@ local function hooked(p)
     p:GetAttributeChangedSignal("Wanted"):Connect(function()
         local n=stars(p)
         if n>last then seenAt[p]=math.max(seenAt[p] or 0,os.clock()+SEARCH_GRACE) end
+        if n~=last and Atelier.crime then Atelier.crime.keep(p,n,last) end
         local patrol=Atelier.career and Atelier.career.patrol
         if patrol then if n>0 and last==0 then patrol.off(p) elseif n==0 and last>0 then patrol.clearTarget(p) end end
         last=n
@@ -1098,7 +1100,30 @@ Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
 Players.PlayerRemoving:Connect(function(p) Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
-function Wanted.add(p,n,reason) if typeof(p)=="Instance" and p:IsA("Player") then setStars(p,stars(p)+(tonumber(n) or 1)) seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p) end end
+-- R80: stars are earned. Deeds are added up; the next star comes when the sum has reached its level AND some time has passed since
+-- the last one. So one killed officer is not a star any more, and five stars are the end of a long fight, not of three shots.
+-- A robbery or an alarm still names its star at once (Wanted.add with another reason), but never more than four.
+do
+    local K={at={6,24,72,155,280},wait={0,0,15,40,80},sum=setmetatable({},{__mode="k"}),since=setmetatable({},{__mode="k"}),
+        cost={cop=14,runover=14,car=18,taser=8,shots=7,shop_shot=12,rocket=20,civil=7,truck=26,heli=36,armour=70,police_car=24}}
+    Atelier.crime=K
+    function K.keep(p,n,old) -- the sum follows the stars that somebody has set
+        if n==0 then K.sum[p]=0 elseif n>old then K.sum[p]=math.max(K.sum[p] or 0,K.at[n]) K.since[p]=os.clock() elseif n<old then K.sum[p]=math.min(K.sum[p] or 0,K.at[n]) end
+    end
+    function K.weigh(p)
+        local n=stars(p)
+        if n<5 and (K.sum[p] or 0)>=K.at[n+1] and os.clock()-(K.since[p] or -1e3)>=K.wait[n+1] then setStars(p,n+1) return true end
+    end
+    function K.add(p,reason,times) K.sum[p]=math.min(K.at[5]+80,(K.sum[p] or 0)+(K.cost[reason] or 5)*(times or 1)) K.weigh(p) end
+    task.spawn(function() while true do task.wait(.5) for _,p in ipairs(Players:GetPlayers()) do if stars(p)>0 then K.weigh(p) end end end end)
+end
+function Wanted.add(p,n,reason)
+    if typeof(p)~="Instance" or not p:IsA("Player") then return end
+    n=tonumber(n) or 1
+    if Atelier.crime.cost[reason] then Atelier.crime.add(p,reason,n)
+    else local goal=math.min(stars(p)+n,math.max(4,stars(p))) if goal>stars(p) then setStars(p,goal) end end
+    seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p)
+end
 function Wanted.get(p) return stars(p) end
 -- an officer costs a star; the guards of a bank or a cash truck only up to the level of their place
 function Wanted.fallen(p,m)
@@ -1277,7 +1302,7 @@ function Atelier.blow(v,by,kind) -- the car of player v goes up
     armsRemote:FireAllClients("carboom",v.UserId,carAt[v],carBearing[v] or 0)
     if by and by~=v then
         footRemote:FireClient(by,"note","ВЫ ВЗОРВАЛИ МАШИНУ ИГРОКА "..v.DisplayName)
-        Wanted.add(by,2,"car")
+        Wanted.add(by,1.4,"car")
     end
     task.delay(2.3,function()
         if not v.Parent then return end
@@ -1359,7 +1384,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
     local f={id=Atelier.serial,p=p,k=k,w=w,origin=origin,v=dir*w.arc+Vector3.new(0,k=="grenade" and 20 or w.drop*(w.zero or 0)/w.arc/2,0),params=params,t0=os.clock()}
     Atelier.air[f.id]=f
     armsRemote:FireAllClients("fly",p.UserId,f.id,k,origin,f.v,w.drop)
-    if stars(p)<2 then Wanted.add(p,2-stars(p),"shots") end
+    Wanted.add(p,1,"rocket")
     shotEvent:Fire(p,origin,nil,origin+dir*6)
     task.spawn(function()
         local at,way,t=origin,0,0
@@ -1380,6 +1405,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
     end)
 end
 Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitForChild("Cops")))
+Force.downed=function(p,kind) Wanted.add(p,1,kind=="air" and "heli" or "armour") end
 do
     local ok,err=pcall(function()
         Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
@@ -1466,7 +1492,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
     end
     local params=RaycastParams.new()
     params.FilterType=Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances={c}
+    params.FilterDescendantsInstances={c} params:AddToFilter(R.glass)
     local base=direction.Unit
     local eye=root.Position+Vector3.new(0,1.45,0)
     local occluded=workspace:Raycast(eye,origin-eye,params)
@@ -1509,7 +1535,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
                         victim.PlatformStand=false model:SetAttribute("Tased",nil)
                     end
                 end)
-                if model:GetAttribute("Police") and stars(p)<2 then Wanted.add(p,1,"taser") end
+                if model:GetAttribute("Police") then Wanted.add(p,1,"taser") end
             elseif victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) then
                 local head=part.Name=="Head"
                 model:SetAttribute("LastHit",dir*(spec.pellets>1 and .7 or 1))
@@ -1520,7 +1546,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         end
         batch[i]={hitPos,part~=nil,struck,math.floor(spec.damage/30*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)*100+.5)/100}
         if i==1 then
-            if stars(p)==0 then Wanted.add(p,1,"shots") end
+            Wanted.add(p,stars(p)==0 and 1 or .07,"shots")
             shotEvent:Fire(p,origin,part,hitPos)
         end
     end

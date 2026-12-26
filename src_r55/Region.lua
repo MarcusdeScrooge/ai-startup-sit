@@ -255,6 +255,7 @@ pinNY("Bryant District","MIDTOWN","Шестая авеню",-650,2790,180)
 R.bank={lot=24,frame=CFrame.new(R.origin+-668,0,1213)*CFrame.Angles(0,-math.pi/2,0)}
 R.stores={}
 R.byLot={}
+R.glass={} -- R80: shop windows (server parts): people do not walk through them, eyes and bullets do
 local function store(lot,x,z,side,street,name,label,tint,kind)
     local t=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,side*math.pi/2,0)
     local id=#R.stores+1

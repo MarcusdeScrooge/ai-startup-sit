@@ -15243,12 +15243,13 @@ return A
 -- The local traffic simulation only supplies a candidate muzzle for a window shot.
 local Force={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-local air={delay=5,arrivalJitter=6,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
-local tank={range=470,min=30,delay=20,arrivalJitter=5,warning=1.6,rest=7,spread=1,speed=45,
+local air={delay=26,arrivalJitter=10,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
+local tank={range=470,min=30,delay=80,arrivalJitter=15,warning=2.3,rest=9.5,spread=1,speed=45,
     lead=.23,direct=45,radius=14,near=25,edge=10,replace=90,hits=4}
-local tank2=setmetatable({delay=46,arrivalJitter=12,rest=11},{__index=tank})
+local tank2=setmetatable({delay=170,arrivalJitter=20,rest=13},{__index=tank})
 -- R73, the owner's ladder: 1 nobody shoots; 2 shotguns and pistols, no vests, ordinary cars; 3 big cars, vests, rifles;
 -- 4 SWAT in armoured trucks and the helicopter; 5 the army with two armoured carriers.
+-- R80: the armoured carriers come only after a long fight at five stars (80 s, the second after 170 s), the helicopter after 26 s.
 -- gun: what is fired from the car windows; kit: what the officers on foot carry, by their number; look: how they are dressed
 Force.tiers={
     [0]={cars={},roles={},count=0},
@@ -15262,7 +15263,7 @@ Force.tiers={
     {cars={"patrol","heavy","swat","swat"},roles={"heavy","left","cut","right"},count=6,limit=276,share=.95,look="swat",kit={"rifle","rifle","shotgun"},
         gun="rifle",rounds=3,extra=1,interval=.17,rest=2.4,jitter=.6,accuracy=.86,damage=1.7,body=8,range=138,foot=96,
         block=true,air=air,hint="4 звезды: спецназ SWAT и вертолёт"},
-    {cars={"army","army","swat","swat"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,look="army",kit={"rifle"},
+    {cars={"swat","army","swat","army"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,look="army",kit={"rifle"},
         gun="rifle",rounds=3,extra=1,interval=.17,rest=1.85,jitter=.45,accuracy=.89,damage=2.3,body=8,range=146,foot=99,
         block=true,air=air,tank=tank,tank2=tank2,hint="5 звёзд: выехала армия"},
 }
@@ -15365,9 +15366,9 @@ function Force.trigger(p,a,t,hot,n)
         return false
     end
     a.seen=t
-    if not a.aimAt then a.aimStart=t a.aimAt=t+.74+math.random()*.36 a.sure=0 end
+    if not a.aimAt then a.aimStart=t a.aimAt=t+((n or 0)>=4 and .38 or .6)+math.random()*.3 a.sure=0 end
     if t<a.aimAt or t<a.fire or Force.excluded(p) then return false end
-    if not Force.round(state(p).fire,Force.armed(n,a.gun),t,math.random,a) then return false end
+    a.clock=a.clock or {at=0,left=0} if not Force.round(a.clock,Force.armed(n,a.gun),t,math.random,a) then return false end
     a.sure+=1
     return true
 end
@@ -15391,7 +15392,7 @@ local function target(p,t)
 end
 local function clear(p,a,b)
     local rp=RaycastParams.new()
-    rp.FilterDescendantsInstances={p.Character,workspace:FindFirstChild("MidtownPatrol")}
+    rp.FilterDescendantsInstances={p.Character,workspace:FindFirstChild("MidtownPatrol")} if Force.region then rp:AddToFilter(Force.region.glass) end
     rp.RespectCanCollide=true
     return not workspace:Raycast(a,b-a,rp)
 end
@@ -15502,7 +15503,7 @@ function Force.rocket(p,k,a,b)
         unit.dead=os.clock() unit.lock=nil
         s[unit.kind.."Ready"]=unit.dead+unit.spec.replace
         if isTank(unit.kind) then s.crew=unit.pos end
-        tell(p,"down",unit.kind)
+        tell(p,"down",unit.kind) if Force.downed then pcall(Force.downed,p,unit.kind) end
     end
     return point
 end
@@ -17975,7 +17976,7 @@ function Guards.alarm(g,p,seconds)
     end
 end
 local function sees(a,p,at)
-    local rp=RaycastParams.new() rp.FilterDescendantsInstances={S.folder,p.Character} rp.RespectCanCollide=true
+    local rp=RaycastParams.new() rp.FilterDescendantsInstances={S.folder,p.Character} rp:AddToFilter(S.R.glass) rp.RespectCanCollide=true
     local from=a.m.Head.Position
     return not workspace:Raycast(from,at-from,rp)
 end
@@ -20266,6 +20267,7 @@ pinNY("Bryant District","MIDTOWN","Шестая авеню",-650,2790,180)
 R.bank={lot=24,frame=CFrame.new(R.origin+-668,0,1213)*CFrame.Angles(0,-math.pi/2,0)}
 R.stores={}
 R.byLot={}
+R.glass={} -- R80: shop windows (server parts): people do not walk through them, eyes and bullets do
 local function store(lot,x,z,side,street,name,label,tint,kind)
     local t=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,side*math.pi/2,0)
     local id=#R.stores+1
@@ -35181,7 +35183,7 @@ function Cops.start(store)
         m:PivotTo(C(at)) m.Parent=group
         local h,r=m.Humanoid,m.PrimaryPart
         r:SetNetworkOwner(nil)
-        local a={m=m,h=h,r=r,vest=look.vest,out=t,fire=t+1.2+math.random(),repath=0,slot=slot,arm=m:FindFirstChild("RightShoulder",true)}
+        local a={m=m,h=h,r=r,vest=look.vest,out=t,fire=t+.3+math.random()*.5,repath=0,slot=slot,arm=m:FindFirstChild("RightShoulder",true)}
         if a.arm and not a.arm:IsA("Motor6D") then a.arm=nil end   -- newer rigs: no writable shoulder joint
         if a.arm then a.rest=a.arm.C0 end
         local last=h.Health
@@ -35246,7 +35248,39 @@ function Cops.start(store)
         s.SoundId=a.weapon=="rifle" and "rbxassetid://9113180776" or a.weapon=="shotgun" and "rbxassetid://115097223835358" or "rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
         s:Play() debris:AddItem(s,4)
     end
+    -- R80: a place to fight from: a free line to the suspect, a floor under the feet, not on top of a colleague. In a hall as well
+    -- as in a street; kept for some seconds, given up as soon as something stands in the line.
+    local free=OverlapParams.new() free.RespectCanCollide=true free.FilterDescendantsInstances={group} free.FilterType=Enum.RaycastFilterType.Exclude
+    local function post(a,target,t,s,filter)
+        if a.post and t&lt;(a.postTill or 0) then return a.post end
+        local p=a.r.Position local best,score
+        local base=a.gun=="shotgun" and 8 or 12
+        for i=0,11 do
+            local ang=(i/12+a.slot*.137)*2*math.pi local d=base+(i*5+a.slot*4)%11
+            local q=V(target.X+math.cos(ang)*d,p.Y,target.Z+math.sin(ang)*d)
+            local cost=(q-p).Magnitude
+            for _,o in ipairs(s) do if o~=a and o.post and (o.post-q).Magnitude&lt;6 then cost+=22 end end
+            if not score or cost&lt;score then
+                local head=q+V(0,1.7,0) local hit=workspace:Raycast(head,target-head,filter)
+                if (not hit or (hit.Position-target).Magnitude&lt;3.2) and workspace:Raycast(q,V(0,-6,0),filter) and #workspace:GetPartBoundsInBox(C(q),V(2.6,3.6,2.6),free)==0 then best,score=q,cost end
+            end
+        end
+        a.post=best a.postTill=t+(best and 2.4+math.random()*1.8 or .6)
+        return best
+    end
+    local ORDERS={{"Стоять!","Руки на виду!"},{"Стоять! Полиция!","Брось оружие!"},{"Брось оружие!","На землю!"},{"SWAT! На пол!","Последнее предупреждение!"},{"Огонь на поражение!","Обходи слева!"}}
+    local function shout(a,stars)
+        if a.called then return end a.called=true
+        local list=ORDERS[math.clamp(stars,1,5)]
+        local bubble=Instance.new("BillboardGui") bubble.Name="Order" bubble.Size=UDim2.fromOffset(190,30) bubble.StudsOffset=V(0,2.2,0) bubble.MaxDistance=90 bubble.LightInfluence=0
+        local text=Instance.new("TextLabel",bubble)
+        text.AnchorPoint=Vector2.new(.5,0) text.Position=UDim2.fromScale(.5,0) text.Size=UDim2.fromScale(0,1) text.AutomaticSize=Enum.AutomaticSize.X text.BackgroundColor3=Color3.fromRGB(14,20,30)
+        text.BackgroundTransparency=.12 text.Text=list[1+a.slot%#list] text.TextSize=17 text.Font=Enum.Font.GothamBold text.TextColor3=Color3.new(1,1,1)
+        local pad=Instance.new("UIPadding",text) pad.PaddingLeft=UDim.new(0,10) pad.PaddingRight=UDim.new(0,10) Instance.new("UICorner",text).CornerRadius=UDim.new(0,9)
+        bubble.Parent=a.m.Head debris:AddItem(bubble,2.4)
+    end
     local function flank(a,target,t,s,filter)
+        local better=post(a,target,t,s,filter) if better then return better end
         local p=a.r.Position
         local axis=V(target.X-p.X,0,target.Z-p.Z)
         if axis.Magnitude&lt;.1 then return p end
@@ -35314,12 +35348,19 @@ function Cops.start(store)
             local v=root.AssemblyLinearVelocity
             if v.X*v.X+v.Z*v.Z&gt;9 or not hands then s.quiet=nil else s.quiet=s.quiet or t end
         else s.quiet=s.still and t-s.still&gt;.6 and s.still or nil end
-        local calm=hands and s.quiet~=nil and t-s.quiet&gt;.5
+        local calm=hands and s.quiet~=nil and t-s.quiet&gt;(stars&gt;=3 and 1.1 or .5) and stars&lt;4
+        if calm then s.calmAt=s.calmAt or t elseif not s.quiet then s.calmAt=nil end
+        if calm and stars&gt;=2 and s.calmAt and t-s.calmAt&gt;7 then -- nobody has reached him: enough of standing about
+            local close=false for _,a in ipairs(s) do if (a.r.Position-target).Magnitude&lt;9 then close=true end end
+            if not close then calm=false end
+        end
         local tier=Force.tier(stars)
+        local hot=0 for _,a in ipairs(s) do if a.eyes and t-a.eyes&lt;.7 then hot+=1 end end s.hot=hot
         local shoot=tier.gun and not (foot and hands and tier.mercy)
         -- he drives off: back into the patrol car, which joins the chase again
         local gone=not foot and (s.pace or 0)&gt;22
         local saw=false
+        local crowd=RaycastParams.new() do local list={} for _,m in ipairs(group:GetChildren()) do if m:IsA("Model") then list[#list+1]=m end end for _,g in ipairs(R.glass) do list[#list+1]=g end crowd.FilterDescendantsInstances=list end
         for i=#s,1,-1 do
             local a=s[i]
             local dist=(a.r.Position-target).Magnitude
@@ -35329,7 +35370,7 @@ function Cops.start(store)
                 continue
             end
             local filter=RaycastParams.new()
-            filter.FilterDescendantsInstances={a.m}
+            filter.FilterDescendantsInstances={a.m} filter:AddToFilter(R.glass)
             if (a.m:GetAttribute("Tased") or 0)&gt;t then
                 a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+.65 if a.face then a.face.Enabled=false end
                 a.m.Sidearm.Transparency=1
@@ -35337,9 +35378,9 @@ function Cops.start(store)
             end
             local from=a.m.Head.Position
             local delta=target-from
-            local ray=workspace:Raycast(from,delta,filter)
+            local ray=workspace:Raycast(from,delta,crowd) -- R80: a colleague in the line is not a wall: he is seen, but not shot through
             local visible=not stale and dist&lt;135 and (not ray or ray.Instance:IsDescendantOf(char) or (not foot and ray.Instance==s.park) )
-            saw=saw or visible
+            saw=saw or visible if visible then a.eyes=t end
             local homeRange=a.home and (target-a.home.Position).Magnitude or 0
             local receding=homeRange&gt;(a.homeRange or homeRange)+.6
             a.homeRange=homeRange
@@ -35362,16 +35403,8 @@ function Cops.start(store)
             local flinch=t&lt;(a.flinch or 0)
             a.h.WalkSpeed=flinch and 3 or (dist&gt;28 and 16 or 10)*(hurt and (.58+.15*math.sin(9*t)) or 1)
             a.m.Sidearm.Transparency=armed and not a.kit and 0 or 1
-            if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and not calm and t&gt;=(a.reload or 0) and 1.51 or 0,0,0) end) then a.arm=nil end
-            if not armed and visible and dist&lt;42 and not a.called then
-                a.called=true
-                local bubble=Instance.new("BillboardGui",a.m.Head)
-                bubble.Size=UDim2.fromOffset(115,28) bubble.StudsOffset=V(0,2,0)
-                local text=Instance.new("TextLabel",bubble)
-                text.Size=UDim2.fromScale(1,1) text.BackgroundColor3=Color3.fromRGB(31,43,61)
-                text.BackgroundTransparency=.15 text.Text="Стоять!" text.TextSize=19 text.Font=Enum.Font.GothamBold
-                text.TextColor3=Color3.new(1,1,1) debris:AddItem(bubble,2)
-            end
+            if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and t&gt;=(a.reload or 0) and 1.51 or 0,0,0) end) then a.arm=nil end
+            if visible and dist&lt;60 then shout(a,stars) end
             if Cops.contact(a,t,stars,foot,visible,dist,s.still and t-s.still&gt;.6,calm) then
                 cleanup(p) signal("bust",p) return
             end
@@ -35382,7 +35415,7 @@ function Cops.start(store)
             end
             -- behind the open door first, then round the flank; a suspect who gives up is approached and cuffed
             if armed and visible and shoot and not calm then
-                if a.home and t-a.out&lt;4.6 and dist&gt;13 and (a.r.Position-a.home.Position).Magnitude&lt;24 then goal=a.home*V(a.slot%2==0 and -5.6 or 5.6,1,.6)
+                if a.home and t-a.out&lt;2.2 and dist&gt;22 and (a.r.Position-a.home.Position).Magnitude&lt;24 then goal=a.home*V(a.slot%2==0 and -5.6 or 5.6,1,.6)
                 elseif dist&lt;57 then goal=flank(a,target,t,s,filter) end
             elseif calm and armed and dist&lt;16 then a.h.WalkSpeed=9
             elseif not hands or not foot then
@@ -35403,7 +35436,7 @@ function Cops.start(store)
             -- suspect, not the next path waypoint. Release rotation on pursuit.
             -- R69: they fire on the run. Only behind the open door of the patrol car does an officer stand still; everywhere
             -- else the legs keep going while a physical constraint turns the body to the suspect.
-            local stand=firing and a.home and t-a.out&lt;3.4 and (a.r.Position-goal).Magnitude&lt;2.4
+            local stand=firing and a.home and t-a.out&lt;2.2 and (a.r.Position-goal).Magnitude&lt;2.4
             local face=a.face
             if not face then
                 local at=Instance.new("Attachment") at.Name="Face" at.Parent=a.r
@@ -35429,6 +35462,7 @@ function Cops.start(store)
                 pursue(a,goal,t,filter,s)
             end
             local facing=dist&gt;.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)&gt;.42
+            if _G.NYDCopTrace then _G.NYDCopTrace(a,visible,calm,canFire,firing,facing,dist,hands,t-(a.reload or 0),a.aimAt and t-a.aimAt,t-a.fire,s,ray) end -- for the engine tests
             if Cops.trigger(p,a,t,firing and facing,stars) then
                 local muzzle=a.m.Sidearm.CFrame*V(0,0,-.55)
                 local aim=target
@@ -35437,7 +35471,7 @@ function Cops.start(store)
                     aim=s.park.CFrame*Cops.vehicleAim(a,s.park.CFrame:PointToObjectSpace(muzzle),t)
                 end
                 local chance=Cops.accuracy(dist,pace,not foot,stars,t-(a.aimStart or t),
-                    (foot and p:GetAttribute("Crouch")==true) or (not foot and hurt),a.gun)
+                    (foot and p:GetAttribute("Crouch")==true) or (not foot and hurt),a.gun)*math.clamp(1.15/math.max(1,s.hot or 1),.22,1)
                 local accurate=math.random()&lt;chance
                 if accurate then
                     local scale=.07+.002*dist
@@ -35455,7 +35489,7 @@ function Cops.start(store)
                 local hit=result and result.Instance
                 if hit and hit~=s.park and not hit:IsDescendantOf(char) then
                     local m=hit:FindFirstAncestorOfClass("Model")
-                    if m and m:FindFirstChildOfClass("Humanoid") then continue end
+                    if m and m:FindFirstChildOfClass("Humanoid") then a.postTill=0 a.fire=t+.12 continue end -- somebody is in the way: another place
                 end
                 shot(a,muzzle,result and result.Position or aim)
                 a.rounds=(a.rounds or 0)+1
@@ -35697,7 +35731,7 @@ function Teller.start(store)
         guide(0,6,35,48,12,1)
         for _,sign in ipairs({-1,1}) do
             guide(sign*23.5,6,7,1,12,58)
-            guide(sign*14,6,0,20,12,.8)
+            guide(sign*14,1,0,20,2.2,.8) local pane=guide(sign*14,7.1,0,20,9.8,.8) pane.Name="ShopGlass" R.glass[#R.glass+1]=pane
             guide(sign*19,3,16,6,6,25)
             if site.kind=="coffee" or site.kind=="burger" or site.kind=="bakery" then
                 for _,z in ipairs({15,24}) do guide(sign*12,1.7,z-.7,5.2,3.15,5.4) end
@@ -36023,6 +36057,28 @@ local function cover(cf,w,h,d)
     p.CFrame=cf*CFrame.new(0,h/2,0)
     p.Parent=workspace
 end
+-- R80: the rooms behind shop doors. A house that has one is built round it: above, behind, left and right. (The three bank branches
+-- of R74 stood inside solid blocks: nobody could walk in, and officers stopped at the door.)
+local rooms={}
+local function room(f,x0,x1,z0,z1,top)
+    local a,b=(f*CFrame.new(x0,0,z0)).Position,(f*CFrame.new(x1,0,z1)).Position
+    rooms[#rooms+1]={math.min(a.X,b.X),math.min(a.Z,b.Z),math.max(a.X,b.X),math.max(a.Z,b.Z),top}
+end
+for _,s in ipairs(R.stores) do room(s.frame,-23.4,23.4,-14,34.4,12.4) end
+for _,s in ipairs(R.boutiques) do room(s.frame,-23.4,23.4,-14,34.4,12.4) end
+local function carve(x0,y0,z0,x1,y1,z1,out,from)
+    if x1-x0&lt;.4 or y1-y0&lt;.4 or z1-z0&lt;.4 then return end
+    for i=from or 1,#rooms do local r=rooms[i]
+        if x0&lt;r[3]-.1 and x1&gt;r[1]+.1 and z0&lt;r[4]-.1 and z1&gt;r[2]+.1 and y0&lt;r[5]-.1 then
+            local top=math.min(y1,r[5])
+            if y1&gt;r[5] then carve(x0,r[5],z0,x1,y1,z1,out,i+1) end
+            carve(x0,y0,z0,r[1],top,z1,out,i+1) carve(r[3],y0,z0,x1,top,z1,out,i+1)
+            carve(math.max(x0,r[1]),y0,z0,math.min(x1,r[3]),top,r[2],out,i+1) carve(math.max(x0,r[1]),y0,r[4],math.min(x1,r[3]),top,z1,out,i+1)
+            return
+        end
+    end
+    out[#out+1]={x0,y0,z0,x1,y1,z1}
+end
 local walls=0
 for _,b in ipairs(R.walls) do
     local x,z,w,d,y0,y1=R.origin+b[1],b[2],b[3],b[4],b[5],b[6]
@@ -36042,7 +36098,8 @@ for _,b in ipairs(R.walls) do
     end
     for _,p in ipairs(pieces) do
         -- parts are limited to 2048 studs, towers are not that tall
-        cover(CFrame.new(x,p[1],z),w,p[2]-p[1],d) walls+=1
+        local out={} carve(x-w/2,p[1],z-d/2,x+w/2,p[2],z+d/2,out)
+        for _,q in ipairs(out) do cover(CFrame.new((q[1]+q[4])/2,q[2],(q[3]+q[6])/2),q[4]-q[1],q[5]-q[2],q[6]-q[3]) walls+=1 end
     end
 end
 local NY=require(store.Midtown)
@@ -36772,6 +36829,7 @@ local function setStars(p,n)
     n=math.clamp(math.floor(n),0,5)
     local old=stars(p)
     p:SetAttribute("Wanted",n)
+    if Atelier.crime then Atelier.crime.keep(p,n,old) end
     if n>old then seenAt[p]=math.max(seenAt[p] or 0,os.clock()+SEARCH_GRACE) elseif n==0 then seenAt[p]=os.clock() end
 end
 local function rootOf(p) local c=p.Character return c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid") end
@@ -37154,6 +37212,7 @@ local function hooked(p)
     p:GetAttributeChangedSignal("Wanted"):Connect(function()
         local n=stars(p)
         if n>last then seenAt[p]=math.max(seenAt[p] or 0,os.clock()+SEARCH_GRACE) end
+        if n~=last and Atelier.crime then Atelier.crime.keep(p,n,last) end
         local patrol=Atelier.career and Atelier.career.patrol
         if patrol then if n>0 and last==0 then patrol.off(p) elseif n==0 and last>0 then patrol.clearTarget(p) end end
         last=n
@@ -37163,7 +37222,30 @@ Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
 Players.PlayerRemoving:Connect(function(p) Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
-function Wanted.add(p,n,reason) if typeof(p)=="Instance" and p:IsA("Player") then setStars(p,stars(p)+(tonumber(n) or 1)) seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p) end end
+-- R80: stars are earned. Deeds are added up; the next star comes when the sum has reached its level AND some time has passed since
+-- the last one. So one killed officer is not a star any more, and five stars are the end of a long fight, not of three shots.
+-- A robbery or an alarm still names its star at once (Wanted.add with another reason), but never more than four.
+do
+    local K={at={6,24,72,155,280},wait={0,0,15,40,80},sum=setmetatable({},{__mode="k"}),since=setmetatable({},{__mode="k"}),
+        cost={cop=14,runover=14,car=18,taser=8,shots=7,shop_shot=12,rocket=20,civil=7,truck=26,heli=36,armour=70,police_car=24}}
+    Atelier.crime=K
+    function K.keep(p,n,old) -- the sum follows the stars that somebody has set
+        if n==0 then K.sum[p]=0 elseif n>old then K.sum[p]=math.max(K.sum[p] or 0,K.at[n]) K.since[p]=os.clock() elseif n<old then K.sum[p]=math.min(K.sum[p] or 0,K.at[n]) end
+    end
+    function K.weigh(p)
+        local n=stars(p)
+        if n<5 and (K.sum[p] or 0)>=K.at[n+1] and os.clock()-(K.since[p] or -1e3)>=K.wait[n+1] then setStars(p,n+1) return true end
+    end
+    function K.add(p,reason,times) K.sum[p]=math.min(K.at[5]+80,(K.sum[p] or 0)+(K.cost[reason] or 5)*(times or 1)) K.weigh(p) end
+    task.spawn(function() while true do task.wait(.5) for _,p in ipairs(Players:GetPlayers()) do if stars(p)>0 then K.weigh(p) end end end end)
+end
+function Wanted.add(p,n,reason)
+    if typeof(p)~="Instance" or not p:IsA("Player") then return end
+    n=tonumber(n) or 1
+    if Atelier.crime.cost[reason] then Atelier.crime.add(p,reason,n)
+    else local goal=math.min(stars(p)+n,math.max(4,stars(p))) if goal>stars(p) then setStars(p,goal) end end
+    seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p)
+end
 function Wanted.get(p) return stars(p) end
 -- an officer costs a star; the guards of a bank or a cash truck only up to the level of their place
 function Wanted.fallen(p,m)
@@ -37342,7 +37424,7 @@ function Atelier.blow(v,by,kind) -- the car of player v goes up
     armsRemote:FireAllClients("carboom",v.UserId,carAt[v],carBearing[v] or 0)
     if by and by~=v then
         footRemote:FireClient(by,"note","ВЫ ВЗОРВАЛИ МАШИНУ ИГРОКА "..v.DisplayName)
-        Wanted.add(by,2,"car")
+        Wanted.add(by,1.4,"car")
     end
     task.delay(2.3,function()
         if not v.Parent then return end
@@ -37424,7 +37506,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
     local f={id=Atelier.serial,p=p,k=k,w=w,origin=origin,v=dir*w.arc+Vector3.new(0,k=="grenade" and 20 or w.drop*(w.zero or 0)/w.arc/2,0),params=params,t0=os.clock()}
     Atelier.air[f.id]=f
     armsRemote:FireAllClients("fly",p.UserId,f.id,k,origin,f.v,w.drop)
-    if stars(p)<2 then Wanted.add(p,2-stars(p),"shots") end
+    Wanted.add(p,1,"rocket")
     shotEvent:Fire(p,origin,nil,origin+dir*6)
     task.spawn(function()
         local at,way,t=origin,0,0
@@ -37445,6 +37527,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
     end)
 end
 Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitForChild("Cops")))
+Force.downed=function(p,kind) Wanted.add(p,1,kind=="air" and "heli" or "armour") end
 do
     local ok,err=pcall(function()
         Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
@@ -37531,7 +37614,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
     end
     local params=RaycastParams.new()
     params.FilterType=Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances={c}
+    params.FilterDescendantsInstances={c} params:AddToFilter(R.glass)
     local base=direction.Unit
     local eye=root.Position+Vector3.new(0,1.45,0)
     local occluded=workspace:Raycast(eye,origin-eye,params)
@@ -37574,7 +37657,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
                         victim.PlatformStand=false model:SetAttribute("Tased",nil)
                     end
                 end)
-                if model:GetAttribute("Police") and stars(p)<2 then Wanted.add(p,1,"taser") end
+                if model:GetAttribute("Police") then Wanted.add(p,1,"taser") end
             elseif victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) then
                 local head=part.Name=="Head"
                 model:SetAttribute("LastHit",dir*(spec.pellets>1 and .7 or 1))
@@ -37585,7 +37668,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         end
         batch[i]={hitPos,part~=nil,struck,math.floor(spec.damage/30*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)*100+.5)/100}
         if i==1 then
-            if stars(p)==0 then Wanted.add(p,1,"shots") end
+            Wanted.add(p,stars(p)==0 and 1 or .07,"shots")
             shotEvent:Fire(p,origin,part,hitPos)
         end
     end
@@ -40329,6 +40412,10 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
 
 
 

@@ -95,7 +95,7 @@ function Guards.alarm(g,p,seconds)
     end
 end
 local function sees(a,p,at)
-    local rp=RaycastParams.new() rp.FilterDescendantsInstances={S.folder,p.Character} rp.RespectCanCollide=true
+    local rp=RaycastParams.new() rp.FilterDescendantsInstances={S.folder,p.Character} rp:AddToFilter(S.R.glass) rp.RespectCanCollide=true
     local from=a.m.Head.Position
     return not workspace:Raycast(from,at-from,rp)
 end

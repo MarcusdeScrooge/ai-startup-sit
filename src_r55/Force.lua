@@ -2,12 +2,13 @@
 -- The local traffic simulation only supplies a candidate muzzle for a window shot.
 local Force={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-local air={delay=5,arrivalJitter=6,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
-local tank={range=470,min=30,delay=20,arrivalJitter=5,warning=1.6,rest=7,spread=1,speed=45,
+local air={delay=26,arrivalJitter=10,range=510,accuracy=.4,damage=1.5,body=4,duration=1.5,interval=.18,rest=4,jitter=1,replace=120,hits=1}
+local tank={range=470,min=30,delay=80,arrivalJitter=15,warning=2.3,rest=9.5,spread=1,speed=45,
     lead=.23,direct=45,radius=14,near=25,edge=10,replace=90,hits=4}
-local tank2=setmetatable({delay=46,arrivalJitter=12,rest=11},{__index=tank})
+local tank2=setmetatable({delay=170,arrivalJitter=20,rest=13},{__index=tank})
 -- R73, the owner's ladder: 1 nobody shoots; 2 shotguns and pistols, no vests, ordinary cars; 3 big cars, vests, rifles;
 -- 4 SWAT in armoured trucks and the helicopter; 5 the army with two armoured carriers.
+-- R80: the armoured carriers come only after a long fight at five stars (80 s, the second after 170 s), the helicopter after 26 s.
 -- gun: what is fired from the car windows; kit: what the officers on foot carry, by their number; look: how they are dressed
 Force.tiers={
     [0]={cars={},roles={},count=0},
@@ -21,7 +22,7 @@ Force.tiers={
     {cars={"patrol","heavy","swat","swat"},roles={"heavy","left","cut","right"},count=6,limit=276,share=.95,look="swat",kit={"rifle","rifle","shotgun"},
         gun="rifle",rounds=3,extra=1,interval=.17,rest=2.4,jitter=.6,accuracy=.86,damage=1.7,body=8,range=138,foot=96,
         block=true,air=air,hint="4 звезды: спецназ SWAT и вертолёт"},
-    {cars={"army","army","swat","swat"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,look="army",kit={"rifle"},
+    {cars={"swat","army","swat","army"},roles={"heavy","left","cut","right"},count=6,limit=288,share=.97,look="army",kit={"rifle"},
         gun="rifle",rounds=3,extra=1,interval=.17,rest=1.85,jitter=.45,accuracy=.89,damage=2.3,body=8,range=146,foot=99,
         block=true,air=air,tank=tank,tank2=tank2,hint="5 звёзд: выехала армия"},
 }
@@ -124,9 +125,9 @@ function Force.trigger(p,a,t,hot,n)
         return false
     end
     a.seen=t
-    if not a.aimAt then a.aimStart=t a.aimAt=t+.74+math.random()*.36 a.sure=0 end
+    if not a.aimAt then a.aimStart=t a.aimAt=t+((n or 0)>=4 and .38 or .6)+math.random()*.3 a.sure=0 end
     if t<a.aimAt or t<a.fire or Force.excluded(p) then return false end
-    if not Force.round(state(p).fire,Force.armed(n,a.gun),t,math.random,a) then return false end
+    a.clock=a.clock or {at=0,left=0} if not Force.round(a.clock,Force.armed(n,a.gun),t,math.random,a) then return false end
     a.sure+=1
     return true
 end
@@ -150,7 +151,7 @@ local function target(p,t)
 end
 local function clear(p,a,b)
     local rp=RaycastParams.new()
-    rp.FilterDescendantsInstances={p.Character,workspace:FindFirstChild("MidtownPatrol")}
+    rp.FilterDescendantsInstances={p.Character,workspace:FindFirstChild("MidtownPatrol")} if Force.region then rp:AddToFilter(Force.region.glass) end
     rp.RespectCanCollide=true
     return not workspace:Raycast(a,b-a,rp)
 end
@@ -261,7 +262,7 @@ function Force.rocket(p,k,a,b)
         unit.dead=os.clock() unit.lock=nil
         s[unit.kind.."Ready"]=unit.dead+unit.spec.replace
         if isTank(unit.kind) then s.crew=unit.pos end
-        tell(p,"down",unit.kind)
+        tell(p,"down",unit.kind) if Force.downed then pcall(Force.downed,p,unit.kind) end
     end
     return point
 end

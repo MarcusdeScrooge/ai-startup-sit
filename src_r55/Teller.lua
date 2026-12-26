@@ -183,7 +183,7 @@ function Teller.start(store)
         guide(0,6,35,48,12,1)
         for _,sign in ipairs({-1,1}) do
             guide(sign*23.5,6,7,1,12,58)
-            guide(sign*14,6,0,20,12,.8)
+            guide(sign*14,1,0,20,2.2,.8) local pane=guide(sign*14,7.1,0,20,9.8,.8) pane.Name="ShopGlass" R.glass[#R.glass+1]=pane
             guide(sign*19,3,16,6,6,25)
             if site.kind=="coffee" or site.kind=="burger" or site.kind=="bakery" then
                 for _,z in ipairs({15,24}) do guide(sign*12,1.7,z-.7,5.2,3.15,5.4) end

@@ -217,7 +217,7 @@ function Cops.start(store)
         m:PivotTo(C(at)) m.Parent=group
         local h,r=m.Humanoid,m.PrimaryPart
         r:SetNetworkOwner(nil)
-        local a={m=m,h=h,r=r,vest=look.vest,out=t,fire=t+1.2+math.random(),repath=0,slot=slot,arm=m:FindFirstChild("RightShoulder",true)}
+        local a={m=m,h=h,r=r,vest=look.vest,out=t,fire=t+.3+math.random()*.5,repath=0,slot=slot,arm=m:FindFirstChild("RightShoulder",true)}
         if a.arm and not a.arm:IsA("Motor6D") then a.arm=nil end   -- newer rigs: no writable shoulder joint
         if a.arm then a.rest=a.arm.C0 end
         local last=h.Health
@@ -282,7 +282,44 @@ function Cops.start(store)
         s.SoundId=a.weapon=="rifle" and "rbxassetid://9113180776" or a.weapon=="shotgun" and "rbxassetid://115097223835358" or "rbxassetid://131047803039358" s.Volume=1.5 s.PlaybackSpeed=.97+math.random()*.06 s.RollOffMaxDistance=650 s.RollOffMinDistance=16
         s:Play() debris:AddItem(s,4)
     end
+    -- R80: a place to fight from: a free line to the suspect, a floor under the feet, not on top of a colleague. In a hall as well
+    -- as in a street; kept for some seconds, given up as soon as something stands in the line.
+    local free=OverlapParams.new() free.RespectCanCollide=true free.FilterDescendantsInstances={group} free.FilterType=Enum.RaycastFilterType.Exclude
+    local function post(a,target,t,s,filter)
+        if a.post and t<(a.postTill or 0) then return a.post end
+        local p=a.r.Position local best,score
+        local base=a.gun=="shotgun" and 8 or 12
+        for i=0,11 do
+            local ang=(i/12+a.slot*.137)*2*math.pi local d=base+(i*5+a.slot*4)%11
+            local q=V(target.X+math.cos(ang)*d,p.Y,target.Z+math.sin(ang)*d)
+            local cost=(q-p).Magnitude
+            local line=V(target.X-q.X,0,target.Z-q.Z) local len=line.Magnitude
+            for _,o in ipairs(s) do if o~=a then
+                if o.post and (o.post-q).Magnitude<6 then cost+=22 end
+                local w=V((o.post or o.r.Position).X-q.X,0,(o.post or o.r.Position).Z-q.Z) local along=w:Dot(line)/math.max(len,.1) -- a colleague between him and the suspect
+                if along>1 and along<len and (w-line.Unit*along).Magnitude<2.8 then cost+=26 end
+            end end
+            if not score or cost<score then
+                local head=q+V(0,1.7,0) local hit=workspace:Raycast(head,target-head,filter)
+                if (not hit or (hit.Position-target).Magnitude<3.2) and workspace:Raycast(q,V(0,-6,0),filter) and #workspace:GetPartBoundsInBox(C(q),V(2.6,3.6,2.6),free)==0 then best,score=q,cost end
+            end
+        end
+        a.post=best a.postTill=t+(best and 2.4+math.random()*1.8 or .6)
+        return best
+    end
+    local ORDERS={{"Стоять!","Руки на виду!"},{"Стоять! Полиция!","Брось оружие!"},{"Брось оружие!","На землю!"},{"SWAT! На пол!","Последнее предупреждение!"},{"Огонь на поражение!","Обходи слева!"}}
+    local function shout(a,stars)
+        if a.called then return end a.called=true
+        local list=ORDERS[math.clamp(stars,1,5)]
+        local bubble=Instance.new("BillboardGui") bubble.Name="Order" bubble.Size=UDim2.fromOffset(190,30) bubble.StudsOffset=V(0,2.2,0) bubble.MaxDistance=90 bubble.LightInfluence=0
+        local text=Instance.new("TextLabel",bubble)
+        text.AnchorPoint=Vector2.new(.5,0) text.Position=UDim2.fromScale(.5,0) text.Size=UDim2.fromScale(0,1) text.AutomaticSize=Enum.AutomaticSize.X text.BackgroundColor3=Color3.fromRGB(14,20,30)
+        text.BackgroundTransparency=.12 text.Text=list[1+a.slot%#list] text.TextSize=17 text.Font=Enum.Font.GothamBold text.TextColor3=Color3.new(1,1,1)
+        local pad=Instance.new("UIPadding",text) pad.PaddingLeft=UDim.new(0,10) pad.PaddingRight=UDim.new(0,10) Instance.new("UICorner",text).CornerRadius=UDim.new(0,9)
+        bubble.Parent=a.m.Head debris:AddItem(bubble,2.4)
+    end
     local function flank(a,target,t,s,filter)
+        local better=post(a,target,t,s,filter) if better then return better end
         local p=a.r.Position
         local axis=V(target.X-p.X,0,target.Z-p.Z)
         if axis.Magnitude<.1 then return p end
@@ -350,12 +387,19 @@ function Cops.start(store)
             local v=root.AssemblyLinearVelocity
             if v.X*v.X+v.Z*v.Z>9 or not hands then s.quiet=nil else s.quiet=s.quiet or t end
         else s.quiet=s.still and t-s.still>.6 and s.still or nil end
-        local calm=hands and s.quiet~=nil and t-s.quiet>.5
+        local calm=hands and s.quiet~=nil and t-s.quiet>(stars>=3 and 1.1 or .5) and stars<4
+        if calm then s.calmAt=s.calmAt or t elseif not s.quiet then s.calmAt=nil end
+        if calm and stars>=2 and s.calmAt and t-s.calmAt>7 then -- nobody has reached him: enough of standing about
+            local close=false for _,a in ipairs(s) do if (a.r.Position-target).Magnitude<9 then close=true end end
+            if not close then calm=false end
+        end
         local tier=Force.tier(stars)
+        local hot=0 for _,a in ipairs(s) do if a.eyes and t-a.eyes<.7 then hot+=1 end end s.hot=hot
         local shoot=tier.gun and not (foot and hands and tier.mercy)
         -- he drives off: back into the patrol car, which joins the chase again
         local gone=not foot and (s.pace or 0)>22
         local saw=false
+        local crowd=RaycastParams.new() do local list={} for _,m in ipairs(group:GetChildren()) do if m:IsA("Model") then list[#list+1]=m end end for _,g in ipairs(R.glass) do list[#list+1]=g end crowd.FilterDescendantsInstances=list end
         for i=#s,1,-1 do
             local a=s[i]
             local dist=(a.r.Position-target).Magnitude
@@ -365,7 +409,7 @@ function Cops.start(store)
                 continue
             end
             local filter=RaycastParams.new()
-            filter.FilterDescendantsInstances={a.m}
+            filter.FilterDescendantsInstances={a.m} filter:AddToFilter(R.glass)
             if (a.m:GetAttribute("Tased") or 0)>t then
                 a.h.AutoRotate=true a.since=nil a.burst=0 a.fire=t+.65 if a.face then a.face.Enabled=false end
                 a.m.Sidearm.Transparency=1
@@ -373,9 +417,9 @@ function Cops.start(store)
             end
             local from=a.m.Head.Position
             local delta=target-from
-            local ray=workspace:Raycast(from,delta,filter)
+            local ray=workspace:Raycast(from,delta,crowd) -- R80: a colleague in the line is not a wall: he is seen, but not shot through
             local visible=not stale and dist<135 and (not ray or ray.Instance:IsDescendantOf(char) or (not foot and ray.Instance==s.park) )
-            saw=saw or visible
+            saw=saw or visible if visible then a.eyes=t end
             local homeRange=a.home and (target-a.home.Position).Magnitude or 0
             local receding=homeRange>(a.homeRange or homeRange)+.6
             a.homeRange=homeRange
@@ -398,16 +442,8 @@ function Cops.start(store)
             local flinch=t<(a.flinch or 0)
             a.h.WalkSpeed=flinch and 3 or (dist>28 and 16 or 10)*(hurt and (.58+.15*math.sin(9*t)) or 1)
             a.m.Sidearm.Transparency=armed and not a.kit and 0 or 1
-            if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and not calm and t>=(a.reload or 0) and 1.51 or 0,0,0) end) then a.arm=nil end
-            if not armed and visible and dist<42 and not a.called then
-                a.called=true
-                local bubble=Instance.new("BillboardGui",a.m.Head)
-                bubble.Size=UDim2.fromOffset(115,28) bubble.StudsOffset=V(0,2,0)
-                local text=Instance.new("TextLabel",bubble)
-                text.Size=UDim2.fromScale(1,1) text.BackgroundColor3=Color3.fromRGB(31,43,61)
-                text.BackgroundTransparency=.15 text.Text="Стоять!" text.TextSize=19 text.Font=Enum.Font.GothamBold
-                text.TextColor3=Color3.new(1,1,1) debris:AddItem(bubble,2)
-            end
+            if a.arm and not pcall(function() a.arm.C0=a.rest*CFrame.Angles(flinch and -.58 or armed and visible and t>=(a.reload or 0) and 1.51 or 0,0,0) end) then a.arm=nil end
+            if visible and dist<60 then shout(a,stars) end
             if Cops.contact(a,t,stars,foot,visible,dist,s.still and t-s.still>.6,calm) then
                 cleanup(p) signal("bust",p) return
             end
@@ -418,7 +454,7 @@ function Cops.start(store)
             end
             -- behind the open door first, then round the flank; a suspect who gives up is approached and cuffed
             if armed and visible and shoot and not calm then
-                if a.home and t-a.out<4.6 and dist>13 and (a.r.Position-a.home.Position).Magnitude<24 then goal=a.home*V(a.slot%2==0 and -5.6 or 5.6,1,.6)
+                if a.home and t-a.out<2.2 and dist>22 and (a.r.Position-a.home.Position).Magnitude<24 then goal=a.home*V(a.slot%2==0 and -5.6 or 5.6,1,.6)
                 elseif dist<57 then goal=flank(a,target,t,s,filter) end
             elseif calm and armed and dist<16 then a.h.WalkSpeed=9
             elseif not hands or not foot then
@@ -439,7 +475,7 @@ function Cops.start(store)
             -- suspect, not the next path waypoint. Release rotation on pursuit.
             -- R69: they fire on the run. Only behind the open door of the patrol car does an officer stand still; everywhere
             -- else the legs keep going while a physical constraint turns the body to the suspect.
-            local stand=firing and a.home and t-a.out<3.4 and (a.r.Position-goal).Magnitude<2.4
+            local stand=firing and a.home and t-a.out<2.2 and (a.r.Position-goal).Magnitude<2.4
             local face=a.face
             if not face then
                 local at=Instance.new("Attachment") at.Name="Face" at.Parent=a.r
@@ -465,15 +501,21 @@ function Cops.start(store)
                 pursue(a,goal,t,filter,s)
             end
             local facing=dist>.1 and a.r.CFrame.LookVector:Dot((target-a.r.Position).Unit)>.42
+            if _G.NYDCopTrace then _G.NYDCopTrace(a,visible,calm,canFire,firing,facing,dist,hands,t-(a.reload or 0),a.aimAt and t-a.aimAt,t-a.fire,s,ray) end -- for the engine tests
+            -- a colleague in the line of fire: he steps aside first, the burst is not spent on it
+            if firing and facing and a.aimAt and t>=a.aimAt and t>=a.fire then
+                local at=from+delta.Unit*1.9-V(0,.3,0) local r=workspace:Raycast(at,target-at,filter) local m=r and not r.Instance:IsDescendantOf(char) and r.Instance:FindFirstAncestorOfClass("Model")
+                if m and m:FindFirstChildOfClass("Humanoid") then if t>=(a.shy or 0) then a.shy=t+1.2 a.postTill=0 end continue end
+            end
             if Cops.trigger(p,a,t,firing and facing,stars) then
-                local muzzle=a.m.Sidearm.CFrame*V(0,0,-.55)
+                local muzzle=from+delta.Unit*1.9-V(0,.3,0) -- from the shoulder: the arm itself is raised only on the devices
                 local aim=target
                 local pace=foot and root.AssemblyLinearVelocity.Magnitude or (s.pace or 0)
                 if not foot then
                     aim=s.park.CFrame*Cops.vehicleAim(a,s.park.CFrame:PointToObjectSpace(muzzle),t)
                 end
                 local chance=Cops.accuracy(dist,pace,not foot,stars,t-(a.aimStart or t),
-                    (foot and p:GetAttribute("Crouch")==true) or (not foot and hurt),a.gun)
+                    (foot and p:GetAttribute("Crouch")==true) or (not foot and hurt),a.gun)*math.clamp(1.15/math.max(1,s.hot or 1),.22,1)
                 local accurate=math.random()<chance
                 if accurate then
                     local scale=.07+.002*dist
@@ -486,12 +528,12 @@ function Cops.start(store)
                 -- A protruding weapon may not bypass cover. Never intentionally
                 -- fire through another officer or bystander.
                 local lip=workspace:Raycast(from,muzzle-from,filter)
-                if lip and lip.Instance~=s.park and not lip.Instance:IsDescendantOf(char) then continue end
+                if lip and lip.Instance~=s.park and lip.Instance~=a.box and not lip.Instance:IsDescendantOf(char) then continue end
                 local result=workspace:Raycast(muzzle,direction+direction.Unit*2,filter)
                 local hit=result and result.Instance
                 if hit and hit~=s.park and not hit:IsDescendantOf(char) then
                     local m=hit:FindFirstAncestorOfClass("Model")
-                    if m and m:FindFirstChildOfClass("Humanoid") then continue end
+                    if m and m:FindFirstChildOfClass("Humanoid") then a.postTill=0 a.fire=t+.12 continue end -- somebody is in the way: another place
                 end
                 shot(a,muzzle,result and result.Position or aim)
                 a.rounds=(a.rounds or 0)+1

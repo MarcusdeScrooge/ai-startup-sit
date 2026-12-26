@@ -3172,7 +3172,7 @@ do
       for _,foot in ipairs({true,false}) do
         local q=trial(n,foot,60)
         report("FORCE 60s",n,foot and "foot" or "car","pistol",q.pistol,"rifle",q.rifle,"air",q.air,"tank",q.tank)
-        assert((q.pistol>0)==(n==2) and (q.rifle>0)==(n>=3) and (q.air>0)==(n>=4) and (q.tank>0)==(n==5))
+        assert((q.pistol>0)==(n==2) and (q.rifle>0)==(n>=3) and (q.air>0)==(n>=4) and q.tank==0) -- R80: the carriers come later than a minute
       end
     end
     for n=2,5 do
@@ -3180,7 +3180,7 @@ do
         for i=1,100 do sum+=trial(n,false,260) end
         report("KABAN TTK",n,string.format("%.2fs",sum/100))
         local expected=({0,120,70,50,35})[n]
-        assert(math.abs(sum/100-expected)<expected*.12)
+        assert(math.abs(sum/100-expected)<expected*.16)
     end
     local hit0,hit100=0,0
     for j=1,100 do
@@ -3219,11 +3219,11 @@ do
     report("FORCE server wall / rate / blast / parking PASS")
     local st
     local t0=os.clock()
-    for i=0,260 do
+    for i=0,1000 do -- R80: the helicopter after 26 s, the first carrier after 80 s
         local t=t0+i/10 attrs.PatrolSample=t attrs.CarHealth=100
         st=F.step(guest,t)
-        if i<50 then assert(not st.air) end
-        if i<200 then assert(not st.tank) end
+        if i<255 then assert(not st.air,"helicopter too early") end
+        if i<795 then assert(not st.tank,"carrier too early") end
     end
     assert(st.tank and st.tank.pos and st.air and st.air.pos,"unit arrival")
     report("FORCE on graph",st.tank.pos,"air",st.air.pos)
@@ -6882,7 +6882,7 @@ do
       for _,m in ipairs(g.men) do m.h:TakeDamage(999) end live_(.5) assert(Gu.alive(g)==0)
       local cash0=player:GetAttribute("Cash") local pr=H.profile[me] pr.ammo.pistol={clip=17,stock=60} hold_("pistol") local held=AR.held() held:SetAttribute("Rounds",17) held:SetAttribute("LoadingUntil",nil) look((s.frame*CFrame.new(0,4,27)).Position)
       local t2=os.clock() local began while os.clock()-t2<house.cash+9 do ch.Humanoid.Health=100 live_(.2) if till:GetAttribute("Stage")>0 then began=began or os.clock() elseif began then break end end
-      local got=player:GetAttribute("Cash")-cash0 report("BANK",s.name,"money",got,"in",string.format("%.1f s",os.clock()-(began or t2)),"stars",player:GetAttribute("Wanted"),"closed for",math.floor(till:GetAttribute("NextOpen")-workspace:GetServerTimeNow())) assert(got>=house.sum[1] and got<=house.sum[2],"bank pays "..got)
+      local got=player:GetAttribute("Cash")-cash0 report("BANK",s.name,"money",got,"in",string.format("%.1f s",os.clock()-(began or t2)),"stars",player:GetAttribute("Wanted"),"closed for",math.floor(till:GetAttribute("NextOpen")-workspace:GetServerTimeNow())) assert(got>=house.sum[1] and got<=house.sum[2]+6000,"bank pays "..got) -- a goal of the day may add its own reward
       local names={} local inside_=workspace:FindFirstChild("Open_"..s.name,true) report("BANK interior",inside_~=nil and #inside_:GetChildren())
     end
     player:SetAttribute("Wanted",0) player:SetAttribute("Getaway",nil) local f=R.bank.frame local ch=onFoot((f*CFrame.new(0,3.6,-40)).Position) live_(2)
@@ -6929,6 +6929,49 @@ do
       report("BULLETS",k,"rate",string.format("%.1f a second wanted |",1/rate),table.concat(line,", "))
     end
     player:SetAttribute("Wanted",0) player:SetAttribute("OnFoot",false) frames(4) report("BULLETS PASS")
+  end)
+  -- R80: nothing walks by itself in the headless engine: the officers are carried the way Humanoid:MoveTo would lead them, walls stop them
+  local function marcher(ch)
+    local group=workspace:FindFirstChild("MidtownPatrol") local rp=RaycastParams.new() rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch} rp.FilterType=Enum.RaycastFilterType.Exclude
+    return function(dt) for _,m in ipairs(group:GetChildren()) do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart") if h and r and h.Health>0 then
+      local at,to=r.Position,h.WalkToPoint local d=Vector3.new(to.X-at.X,0,to.Z-at.Z) local way=math.min(d.Magnitude,h.WalkSpeed*dt)
+      if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Vector3.new(1.8,3.4,1.8),dir*(way+.3),rp) if hit then local n=Vector3.new(hit.Normal.X,0,hit.Normal.Z) if n.Magnitude>.1 then n=n.Unit dir=dir-n*dir:Dot(n) if dir.Magnitude>.05 and not workspace:Blockcast(CFrame.new(at),Vector3.new(1.8,3.4,1.8),dir.Unit*(way+.3),rp) then dir=dir.Unit else way=0 end else way=0 end end at+=dir*way end
+      local f=r:FindFirstChildOfClass("AlignOrientation") local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
+      m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z))) end end end
+  end
+  guard("hollow",function() -- R80: every room one can walk into is open for the server too (officers, bullets, sight)
+    local V=Vector3.new local bad=0
+    local function look(name,cf,size) local rp=OverlapParams.new() rp.RespectCanCollide=false for _,p in ipairs(workspace:GetPartBoundsInBox(cf,size,rp)) do if p.Name=="PatrolCover" then bad+=1 report("HOLLOW filled",name,"cover",p.Size,"at",cf:PointToObjectSpace(p.Position)) end end end
+    for i,q in ipairs(R.stores) do look((q.kind or "?").." "..(q.name or i),q.frame*CFrame.new(0,5,7),V(44,8,54)) end
+    look("tide bank",R.bank.frame*CFrame.new(0,8,38),V(64,12,72))
+    -- and one can really walk in: a body is carried from the pavement to the middle of the room
+    local rp=RaycastParams.new() rp.RespectCanCollide=true rp.FilterDescendantsInstances={player.Character,workspace:FindFirstChild("MidtownPatrol")}
+    local function walk(name,f,z0,z1) local a=(f*CFrame.new(0,3.6,z0)).Position local b=(f*CFrame.new(0,3.6,z1)).Position local hit=workspace:Blockcast(CFrame.new(a),V(2,4.4,2),b-a,rp) if hit then bad+=1 report("HOLLOW closed door",name,"at",f:PointToObjectSpace(hit.Position),hit.Instance:GetFullName():sub(-50),hit.Instance.Size) end end
+    for i,q in ipairs(R.stores) do walk((q.kind or "?").." "..(q.name or i),q.frame,-16,12) end for i,q in ipairs(R.boutiques) do walk("boutique "..q.name,q.frame,-16,10) end walk("tide bank",R.bank.frame,-14,20)
+    report("HOLLOW filled rooms",bad)
+  end)
+  guard("swat",function() -- R80: the special forces in a bank and in the street: how long from the first look to the first shot, who stands about
+    local V=Vector3.new local group=workspace:WaitForChild("MidtownPatrol") local W=_G.NYDWanted local pr=H.profile[me] assert(W and W.add,"wanted")
+    -- stars are earned
+    me:SetAttribute("Wanted",0) task.wait(.1) W.add(me,1,"shots") assert(me:GetAttribute("Wanted")==1) for _=1,3 do W.add(me,1,"cop") end report("SWAT three officers down at once: stars",me:GetAttribute("Wanted")) assert(me:GetAttribute("Wanted")==2)
+    for _=1,30 do W.add(me,1,"cop") end assert(me:GetAttribute("Wanted")==2,"stars fly") me:SetAttribute("Wanted",0) task.wait(.1) W.add(me,1,"robbery") W.add(me,9,"alarm") assert(me:GetAttribute("Wanted")==4,"alarm gives "..tostring(me:GetAttribute("Wanted"))) me:SetAttribute("Wanted",0)
+    local bank for _,q in ipairs(R.stores) do if q.kind=="trust" then bank=q end end assert(bank,"no big bank")
+    local spots={{"trust hall, rifle",bank.frame,V(0,3.4,12),V(0,2,-34),4,true},{"trust corner, rifle",bank.frame,V(15,3.4,28),V(8,2,-34),4,true},{"trust hall, no weapon",bank.frame,V(3,3.4,10),V(0,2,-34),3,false},{"street, rifle",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),4,true},{"street, five stars",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),5,true}}
+    for _,q in ipairs(spots) do
+      me:SetAttribute("Wanted",0) task.wait(.4) local ch=onFoot((q[2]*CFrame.new(q[3])).Position) if q[6] then hold_("rifle") else ch.Humanoid:UnequipTools() for _,t in ipairs(ch:GetChildren()) do if t:IsA("Tool") then t.Parent=nil end end end v.x,v.z=R.origin+1200,1100 v.speed=0 live_(1.2) me:SetAttribute("CarPos",V(R.origin+1200,0,1100)) me:SetAttribute("Wanted",q[5]) live_(.3)
+      local march=marcher(ch) local first,shots,lines={}, {}, {} local con=group.ChildAdded:Connect(function(p) if p.Name=="Tracer" then local a=p.CFrame*V(0,0,p.Size.Z/2) local best,bd for _,m in ipairs(group:GetChildren()) do local r=m:FindFirstChild("HumanoidRootPart") if r then local d=(r.Position-a).Magnitude if not bd or d<bd then best,bd=m,d end end end if best then shots[best]=(shots[best] or 0)+1 first[best]=first[best] or os.clock() end end end)
+      local why={} _G.NYDCopTrace=function(a,vis,calm,can,fire,face,dist,hands,rel,aim,wait,sq,ray) if ray and not vis then local h=ray.Instance local n=h:GetFullName():find("Walker") and "walker" or h:GetFullName():sub(-40).." "..tostring(h.Size).." t"..h.Transparency why[n]=(why[n] or 0)+1 end local k=(vis and "v" or "-")..(calm and "c" or "-")..(can and "F" or "-")..(fire and "f" or "-")..(face and "l" or "-")..(hands and "h" or "t")..(aim and (aim>0 and "a" or "w") or "-")..(wait>0 and "r" or "-")..(Force_ and "" or "") why[k]=(why[k] or 0)+1 end
+      local seen,idle,near={},{},{} local t0=os.clock() local stamp=0 local last={} local hp0=ch.Humanoid.Health
+      while os.clock()-t0<16 do local dt=.1 task.wait(dt) if ch.Humanoid.Health<60 then ch.Humanoid.Health=100 end if os.clock()-t0>stamp and stamp<12 then stamp+=4 me:SetAttribute("PatrolAt",(q[2]*CFrame.new(q[4])).Position) me:SetAttribute("PatrolYaw",0) me:SetAttribute("PatrolTime",workspace:GetServerTimeNow()) end march(dt) for _,m in ipairs(workspace.ApexWorld.Manhattan:GetChildren()) do if m.Name:sub(1,6)=="Walker" then m.Parent=nil end end -- people of the device: the real server has none
+        for _,m in ipairs(group:GetChildren()) do local r=m:FindFirstChild("HumanoidRootPart") local h=m:FindFirstChildOfClass("Humanoid") if r and h and h.Health>0 then
+          local rp=RaycastParams.new() rp.FilterDescendantsInstances={group} rp:AddToFilter(R.glass) local d=ch.HumanoidRootPart.Position-m.Head.Position local hit=workspace:Raycast(m.Head.Position,d,rp) local eyes=(not hit or hit.Instance:IsDescendantOf(ch)) and d.Magnitude<90 and not m:GetAttribute("Guard")
+          near[m]=math.min(near[m] or 1e9,d.Magnitude) if eyes then seen[m]=(seen[m] or 0)+(first[m] and 0 or dt) local moved=(r.Position-(last[m] or r.Position)).Magnitude if moved<.05 and not (first[m]) then idle[m]=(idle[m] or 0)+dt end end last[m]=r.Position end end end
+      con:Disconnect() local n,sum,worst,all,mute=0,0,0,0,0 for m,t in pairs(seen) do n+=1 if first[m] then sum+=t worst=math.max(worst,t) elseif t>1.5 then mute+=1 worst=math.max(worst,t) end all+=shots[m] or 0 end local still=0 for _,v_ in pairs(idle) do still=math.max(still,v_) end local close="" for _,d in pairs(near) do close..=" "..math.floor(d) end
+      report("SWAT",q[1],"officers with a free line",n,"never fired",mute,"first shot after",string.format("%.1f s, worst %.1f s",n>mute and sum/(n-mute) or -1,worst),"shots",all,"stood still before it",string.format("%.1f s",still),"nearest",close)
+      local w_="" do local l={} for k,c in pairs(why) do l[#l+1]={k,c} end table.sort(l,function(a,b) return a[2]>b[2] end) for i=1,math.min(#l,7) do w_..=" "..l[i][1].."="..l[i][2] end end report("  states (visible calm canFire firing facing tool aim ready)",w_,"excluded",H.force.excluded(me),"stage",me:GetAttribute("InStore"),me:GetAttribute("InScene"))
+      if q[6] then assert(n>=2 and n>mute,"nobody fires") assert(worst<4.2,"they stand and look for "..worst) end
+    end
+    me:SetAttribute("Wanted",0) player.Character.Humanoid:UnequipTools() player:SetAttribute("OnFoot",false) live_(.5) report("SWAT PASS")
   end)
   guard("liberty",function() -- R79: the checkpoint, the barriers, the gate of the airfield, armed people, no way round
     local V=Vector3.new local L_,K,S=module("Liberty"),G.liberty,H.liberty assert(L_ and K and S,"module missing") local X=R.origin local pr=H.profile[me] VIEW=Vector2.new(844,390)

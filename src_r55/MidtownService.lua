@@ -28,6 +28,28 @@ local function cover(cf,w,h,d)
     p.CFrame=cf*CFrame.new(0,h/2,0)
     p.Parent=workspace
 end
+-- R80: the rooms behind shop doors. A house that has one is built round it: above, behind, left and right. (The three bank branches
+-- of R74 stood inside solid blocks: nobody could walk in, and officers stopped at the door.)
+local rooms={}
+local function room(f,x0,x1,z0,z1,top)
+    local a,b=(f*CFrame.new(x0,0,z0)).Position,(f*CFrame.new(x1,0,z1)).Position
+    rooms[#rooms+1]={math.min(a.X,b.X),math.min(a.Z,b.Z),math.max(a.X,b.X),math.max(a.Z,b.Z),top}
+end
+for _,s in ipairs(R.stores) do room(s.frame,-23.4,23.4,-14,34.4,12.4) end
+for _,s in ipairs(R.boutiques) do room(s.frame,-23.4,23.4,-14,34.4,12.4) end
+local function carve(x0,y0,z0,x1,y1,z1,out,from)
+    if x1-x0<.4 or y1-y0<.4 or z1-z0<.4 then return end
+    for i=from or 1,#rooms do local r=rooms[i]
+        if x0<r[3]-.1 and x1>r[1]+.1 and z0<r[4]-.1 and z1>r[2]+.1 and y0<r[5]-.1 then
+            local top=math.min(y1,r[5])
+            if y1>r[5] then carve(x0,r[5],z0,x1,y1,z1,out,i+1) end
+            carve(x0,y0,z0,r[1],top,z1,out,i+1) carve(r[3],y0,z0,x1,top,z1,out,i+1)
+            carve(math.max(x0,r[1]),y0,z0,math.min(x1,r[3]),top,r[2],out,i+1) carve(math.max(x0,r[1]),y0,r[4],math.min(x1,r[3]),top,z1,out,i+1)
+            return
+        end
+    end
+    out[#out+1]={x0,y0,z0,x1,y1,z1}
+end
 local walls=0
 for _,b in ipairs(R.walls) do
     local x,z,w,d,y0,y1=R.origin+b[1],b[2],b[3],b[4],b[5],b[6]
@@ -47,7 +69,8 @@ for _,b in ipairs(R.walls) do
     end
     for _,p in ipairs(pieces) do
         -- parts are limited to 2048 studs, towers are not that tall
-        cover(CFrame.new(x,p[1],z),w,p[2]-p[1],d) walls+=1
+        local out={} carve(x-w/2,p[1],z-d/2,x+w/2,p[2],z+d/2,out)
+        for _,q in ipairs(out) do cover(CFrame.new((q[1]+q[4])/2,q[2],(q[3]+q[6])/2),q[4]-q[1],q[5]-q[2],q[6]-q[3]) walls+=1 end
     end
 end
 local NY=require(store.Midtown)
