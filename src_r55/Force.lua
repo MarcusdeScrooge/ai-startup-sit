@@ -56,6 +56,7 @@ Force.looks={
     armor={health=135,vest=0x22272E},
     swat={health=175,vest=0x15171A,cloth=0x1A1D22,legs=0x1A1D22,helmet=0x121417,mask=0x101215,tag="SWAT"},
     army={health=195,vest=0x4A4F36,cloth=0x565C40,legs=0x4B5138,helmet=0x434A31,mask=0x5A5F45,tag="АРМИЯ"},
+    dealer={health=100,cloth=0x2B2D33,legs=0x1C1E22,helmet=0x17181B,mask=0x17181B,tag=""},
     guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
 }
 Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}

@@ -702,7 +702,7 @@ local collisionAt,earnWindow={},{}
 local function stars(p) return math.clamp(p:GetAttribute("Wanted") or 0,0,5) end
 -- R55: after a new star witnesses report for some seconds where the suspect is; the search starts only after that
 local SEARCH_GRACE=12
-local function searchTime(n) return 14+7*n end
+local function searchTime(n,p) return (14+7*n)*(p and p:GetAttribute("Masked") and .66 or 1) end -- masked faces are looked for less long
 local function setStars(p,n)
     n=math.clamp(math.floor(n),0,5)
     local old=stars(p)
@@ -1110,7 +1110,7 @@ function Wanted.clear(p) setStars(p,0) return 0 end
 function Wanted.seen(p) if stars(p)>0 then seenAt[p]=math.max(seenAt[p] or 0,os.clock()) if p:GetAttribute("Lost") then p:SetAttribute("Lost",nil) end end return stars(p) end
 -- nobody sees him just now: another car, another colour or new plates help
 function Wanted.hidden(p) return stars(p)>0 and os.clock()-(seenAt[p] or 0)>2.5 end
-function Wanted.changed(p,share) if Wanted.hidden(p) then seenAt[p]-=searchTime(stars(p))*(share or .5) return true end return false end
+function Wanted.changed(p,share) if Wanted.hidden(p) then seenAt[p]-=searchTime(stars(p),p)*(share or .5) return true end return false end
 -- ServerStorage BindableFunction only: Teller's actual alarm lifecycle, never a client remote.
 function Wanted.patrolOpen(p,site,episode) local q=Atelier.career and Atelier.career.patrol if q then q.record(p,site,episode) end end
 function Wanted.patrolClose(p,site,episode) local q=Atelier.career and Atelier.career.patrol if q then q.close(p,site,episode) end end
@@ -1132,13 +1132,13 @@ task.spawn(function()
             local n=stars(p)
             local idle=os.clock()-(seenAt[p] or 0)
             if n>0 and idle>2.5 then
-                if idle>2.5+searchTime(n) then
+                if idle>2.5+searchTime(n,p) then
                     p:SetAttribute("SearchFrom",nil) p:SetAttribute("Lost",nil) setStars(p,0)
                     footRemote:FireClient(p,"note","ВЫ ОТОРВАЛИСЬ ОТ ПОЛИЦИИ")
                 else
                     local from=workspace:GetServerTimeNow()-(idle-2.5)
                     local old=p:GetAttribute("SearchFrom")
-                    if not old or math.abs(old-from)>.6 then p:SetAttribute("SearchTime",searchTime(n)) p:SetAttribute("SearchFrom",from) p:SetAttribute("Lost",from+searchTime(n)) end
+                    if not old or math.abs(old-from)>.6 then p:SetAttribute("SearchTime",searchTime(n,p)) p:SetAttribute("SearchFrom",from) p:SetAttribute("Lost",from+searchTime(n,p)) end
                 end
             elseif p:GetAttribute("SearchFrom") then p:SetAttribute("SearchFrom",nil) p:SetAttribute("Lost",nil) end
         end
@@ -1385,6 +1385,9 @@ do
         Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
         Atelier.convoy=require(store:WaitForChild("Convoy")).server({R=R,store=store,players=Players,Guards=Atelier.guards,teller=require(script.Parent:WaitForChild("Teller")),
             wallet=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
+        Atelier.heist=require(store:WaitForChild("Heist")).server({R=R,store=store,players=Players,profile=profile,Force=Force,tide=require(script.Parent:WaitForChild("Teller")).door,
+            json=function(t) return HttpService:JSONEncode(t) end,mark=Atelier.changed,spend=function(p,sum) return Economy.spend(p,sum,"black_market") end,
+            add=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
     end)
     if not ok then warn("[NYD] guards: "..tostring(err)) end
 end

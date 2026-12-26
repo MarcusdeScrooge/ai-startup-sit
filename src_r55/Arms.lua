@@ -1318,6 +1318,12 @@ function A.robTick()
             elseif stage==2 then mine=true line("ЗАБЕРИТЕ ДЕНЬГИ","ПОДОЙДИТЕ К МЕШКАМ, ОСТАЛОСЬ:",tostring(bank:GetAttribute("Left") or 0),(R.bank.frame*CF(0,3,64)).Position) end
         end
     end
+    if mine==nil and G.heist then
+        local at=street.on and pos or c.car() if at then
+            local a1,a2,far_,at_,part=G.heist.goal(at)
+            if a1 then mine=true job.door=nil line(a1,a2,far_,at_,part) end
+        end
+    end
     if mine==nil and G.convoy and pos and street.on then
         local a1,a2,far_,at_=G.convoy.goal(pos)
         if a1 then mine=true job.door=nil line(a1,a2,far_,at_) end

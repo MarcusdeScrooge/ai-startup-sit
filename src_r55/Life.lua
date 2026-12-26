@@ -77,7 +77,7 @@ function Life.value(m)
 end
 local KIND={ -- icon, colour, group
     airport={"✈",0x6CE1E6,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
-    home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
+    black={"◆",0xC9A2FF,"УГОН"},home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
     jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
 }
@@ -98,7 +98,7 @@ function Life.spots(R)
     for _,poi in ipairs(R.points) do
         if poi.icon=="О" then add("arms","arms","LIBERTY ARMS","Оружие и броня. Вход пешком",poi.p+V(0,0,-6))
         elseif poi.icon=="Т" and poi.name:find("ORVELLE",1,true) then add("style","style","ORVELLE","Одежда. Вход пешком",poi.p+V(0,0,-6))
-        elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Банк. Хранилище можно ограбить",poi.p) end
+        elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Дело для двоих. Начните у Тени на чёрном рынке",poi.p) end
     end
     for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Одежда и гардероб. Вход пешком" or "Коллекционные часы. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
@@ -108,6 +108,7 @@ function Life.spots(R)
         local f=wall(w[1],w[2],w[3])
         add("shop"..i,"shop",w[4],"Мастерская: новые номера за $"..Life.PLATES.." на угнанную машину. Заезжайте на машине",(f*C(0,0,-6)).Position,{front=f})
     end
+    add("black","black","ЧЁРНЫЙ РЫНОК","Тень и его фургон. Снаряжение и дело: TIDE BANK вдвоём",V(X-1980,0,3890))
     add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
     add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})

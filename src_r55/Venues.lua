@@ -350,7 +350,7 @@ function Venues.connect(G,R,player,folder,store,ui)
             if math.abs(rel.X)<36 and rel.Z>0 and rel.Z<81 and external then
                 if left>0 then status=string.format("TIDE   •   %02d:%02d",math.floor(left/60),left%60)
                 elseif (bank:GetAttribute("Stage") or 0)>0 then status=bank:GetAttribute("User")~=player.UserId and "Идёт ограбление" or nil
-                else status=R.holdUp(gun,true) and "TIDE   •   Панель справа от сейфа" or "TIDE   •   Достань заряженное оружие" end
+                elseif player:GetAttribute("Heist") and string.find(player:GetAttribute("Heist"),'"stage"',1,true) then status=nil else status="TIDE BANK берут вдвоём. Тень ждёт на чёрном рынке" end
             end
         end
         if os.clock()<expiry and amount==0 then status=notice end

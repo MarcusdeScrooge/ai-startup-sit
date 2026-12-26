@@ -154,6 +154,7 @@ function Story.client(c)
     end
     -- ---------- before a shot: the place it needs
     local function prepare(o,s)
+        if o.film then if o.film.hide then o.film.hide() end K.at=s.at K.car=nil return end
         hideAll(o) o.seated=nil
         K.at=V(X+s.at[1],0,s.at[2])
         if s.id=="river" and not o.jet and G.airport.jet then o.jet=G.airport.jet(o.set,Story.plane(R,0),0x166480) end
@@ -164,6 +165,7 @@ function Story.client(c)
         end
     end
     local function ready(o,s,waited)
+        if o.film then return waited>(s.wait or .45) and (waited>6 or not (G.cityLeft and G.cityLeft()>0)) end
         if waited<.7 then return false end
         if waited>9 then return true end
         if G.cityLeft and G.cityLeft()>0 then return false end
@@ -180,6 +182,15 @@ function Story.client(c)
     end
     -- ---------- one frame of a shot
     local function act(o,s,t,dt)
+        if o.film then -- R77: a scene of another module: its own camera, its own people
+            local k=clamp(t/s.len,0,1) o.film.frame(s,t,k)
+            local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable
+            local at,fov=s.cam(smooth(k)) cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=fov or 56
+            local line for _,q in ipairs(s.say or {}) do if t>=q[1] then line=q end end
+            who.Text=line and s.who or "" words.Text=line and line[2] or "" title.Text="" caption.Text=s.caption and t>1.2 and s.caption or ""
+            black.BackgroundTransparency=min(clamp(t/.35,0,1),clamp((s.len-t)/.3,0,1))
+            return
+        end
         local cf,speed=Story.car(R,s,t)
         local jet
         if s.id=="river" then if o.jet then o.jet(Story.plane(R,t)) end
@@ -234,7 +245,8 @@ function Story.client(c)
         local o=run
         if not o then return end
         run=nil K.playing=false K.at=nil K.car=nil
-        pcall(function() if light.filter==o.sky then light.filter=o.sky0 light.apply(true) end end)
+        pcall(function() if o.sky and light.filter==o.sky then light.filter=o.sky0 light.apply(true) end end)
+        if o.film then pcall(o.film.done,why) end
         pcall(function() for _,f in ipairs({o.vince,o.hero}) do if f then f.model:Destroy() end end if o.car then o.car:Destroy() end if o.keys then o.keys:Destroy() end if o.set then o.set:Destroy() end end)
         gui.Enabled=false
         for _,g in ipairs(hidden) do if g.Parent then g.Enabled=true end end table.clear(hidden)
@@ -264,8 +276,25 @@ function Story.client(c)
         if not ok then warn("[NYD] story: "..tostring(err)) stop("error") return false end
         return true
     end
+    -- list: shots with at (where the city has to be), len, cam(k), say, who, caption; o: start(folder), frame(shot,t,k), hide(), done(why)
+    function K.film(list,film)
+        local ch=player.Character local h=ch and ch:FindFirstChildOfClass("Humanoid")
+        if run or not street.on or not h or h.Health<=0 or G.opening or G.rise and G.rise.playing or G.photo and G.photo.active then pcall(film.done,"busy") return false end
+        local o={i=1,t=0,wait=0,all=0,film=film,list=list}
+        run=o K.playing=true K.over=nil
+        local ok,err=pcall(function()
+            c.freeze(true) street.menu=true
+            for _,g in ipairs(player.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled then g.Enabled=false hidden[#hidden+1]=g end end
+            gui.Enabled=true black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
+            o.set=Instance.new("Folder") o.set.Name="NYDStory" o.set.Parent=workspace film.start(o.set) prepare(o,list[1])
+        end)
+        if not ok then warn("[NYD] scene: "..tostring(err)) stop("error") return false end
+        return true
+    end
+    function K.stand(f,cf,pose,n,t) if run then stand(run,f,cf,pose,n,t) end end
     function K.skip() -- to the last shot; there: to the end
         local o=run if not o then return end
+        if o.film then stop("skip") return end
         if o.i>=Story.last then stop("skip") return end
         o.i=Story.last o.t=0 o.wait=0 black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
         local ok=pcall(prepare,o,Story.shots[o.i]) if not ok then stop("error") end
@@ -275,7 +304,8 @@ function Story.client(c)
         local o=run if not o then return end
         o.all+=dt
         if not street.on or o.all>210 then stop("late") return end
-        local s=Story.shots[o.i]
+        local list=o.list or Story.shots local last=#list
+        local s=list[o.i]
         local ok,err=pcall(function()
             if o.wait then
                 black.BackgroundTransparency=0 o.wait+=dt
@@ -285,9 +315,9 @@ function Story.client(c)
             end
             o.t+=dt
             if o.t>=s.len then
-                if o.i>=Story.last then stop("end") return end
+                if o.i>=last then stop("end") return end
                 o.i+=1 o.wait=0 black.BackgroundTransparency=0 who.Text="" words.Text="" caption.Text="" title.Text=""
-                prepare(o,Story.shots[o.i])
+                prepare(o,list[o.i])
                 return
             end
             act(o,s,o.t,dt)

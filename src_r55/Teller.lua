@@ -10,7 +10,7 @@ Teller.BANKS={
     credit={sum={5000,9000},cash=11,rest=600,posts={{-9,9,"pistol"},{9.5,17,"shotgun"}}},
     trust={sum={11000,18000},cash=16,rest=780,posts={{-7,5,"pistol"},{9.5,9,"rifle"},{-10,18,"shotgun"},{8,19,"rifle"}}},
 }
-Teller.VAULT={sum={35000,60000},posts={{-9,-6,"rifle"},{9,-6,"rifle"},{-12.5,20,"shotgun"},{12.5,27,"pistol"},{-12,47,"rifle"},{12.5,42,"rifle"}}}
+Teller.VAULT={posts={{-9,-6,"rifle"},{9,-6,"rifle"},{-12.5,20,"shotgun"},{12.5,27,"pistol"},{-12,47,"rifle"},{12.5,42,"rifle"}}}
 -- One step of a robbery. on: the weapon points at the cashier right now. Returns "alarm", "done" or "lost" when it happens.
 function Teller.step(job,dt,on)
     if on then job.idle=0 else job.idle=(job.idle or 0)+dt end
@@ -294,24 +294,8 @@ function Teller.start(store)
         end
     end)
 end
--- One vault per server. Time, custody and reward are all server-side: the lock is broken in DRILL seconds while the robber is
--- near (he may shoot back meanwhile), then he walks to the three bags.
-Teller.DRILL,Teller.LEAVE=30,9
-function Teller.vault()
-    local state={closed=0}
-    function state.begin(p,t)
-        if state.job or t<state.closed then return end
-        state.job={p=p,t=t,part=0,out=0,stage=1,left=3,taken={}}
-        return state.job
-    end
-    function state.cancel(job) if state.job==job then state.job=nil end end
-    function state.work(job,dt,near) -- "open" once, "lost" when he has been away for too long
-        if near then job.out=0 job.part=math.min(1,job.part+dt/Teller.DRILL) else job.out+=dt end
-        if job.part>=1 then job.stage=2 return "open" end
-        if job.out>Teller.LEAVE then return "lost" end
-    end
-    return state
-end
+-- The vault of TIDE BANK is a job for two (module Heist): here stand the hall, the door and the bags.
+Teller.door={closed=function() return 0 end,begin=function() end,alarm=function() end,open=function() end,bags=function() end,done=function() end}
 function Teller.bank(store,R,wallet,wanted,shots,remote)
     local f=R.bank.frame
     local bank=Instance.new("Model")
@@ -389,22 +373,20 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
     local panel=b(7.7,4.7,56.7,2.8,3.5,1.6,dark)
     local lamp=b(7.7,5.55,55.8,2.3,.45,.2,cyan,M.Neon,true)
     for i=-1,1 do for j=1,3 do b(7.7+i*.57,5-j*.45,55.8,.35,.29,.2,white,M.Metal,true) end end
-    local pad=Instance.new("ProximityPrompt",panel)
-    pad.ActionText="Взломать хранилище" pad.ObjectText="TIDE BANK" pad.HoldDuration=.3
-    pad.Style=Enum.ProximityPromptStyle.Custom pad.MaxActivationDistance=8 pad.RequiresLineOfSight=false pad.GamepadKeyCode=Enum.KeyCode.ButtonY
     local clock=sign(b(8,9,57,7,2,.61,dark),"LOCKED",white)
     local alarm=Instance.new("Sound",panel)
     alarm.SoundId="rbxasset://sounds/electronicpingshort.wav" alarm.Volume=.76 alarm.Looped=true alarm.RollOffMaxDistance=135
     local bags={}
-    for i=-1,1 do
-        local bag=b(i*3.5,1.5,64,3,2.83,2.5,0x756748,M.Fabric,true)
+    for i=0,5 do
+        local x,z=(i%3-1)*3.7,i<3 and 63.4 or 68.6
+        local bag=b(x,1.5,z,3,2.83,2.5,0x756748,M.Fabric,true)
         bag.Shape=Enum.PartType.Ball
-        local tie=b(i*3.5,2.87,64,1,.48,1,brass,M.Fabric,true)
+        local tie=b(x,2.87,z,1,.48,1,brass,M.Fabric,true)
         sign(bag,"$",white)
         table.insert(bags,{bag,tie})
     end
     bank.Parent=workspace
-    local state=Teller.vault()
+    local state={closed=0,left=6} -- closed: when the vault is full again; job: somebody is at it; open: the door is off
     local function now()return workspace:GetServerTimeNow() end
     local function root(p)
         if not p.Parent then return end
@@ -412,20 +394,12 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         local h=c and c:FindFirstChildOfClass("Humanoid")
         if p:GetAttribute("OnFoot") and h and h.Health>0 and not h.SeatPart then return c:FindFirstChild("HumanoidRootPart") end
     end
-    local function valid(p)
-        local r=root(p)
-        if not r or r.Anchored or (r.Position-panel.Position).Magnitude>8.6 then return false end
-        local q=f:PointToObjectSpace(r.Position)
-        local gun=p.Character:FindFirstChildWhichIsA("Tool")
-        return q.Z<57 and q.Y>0 and q.Y<10 and R.holdUp(gun,true) and p:GetAttribute("Cash")~=nil
-    end
     local citizens={}
     local threat,panic=nil,0
     local Guards=require(store:WaitForChild("Guards"))
     local posts={}
     for i,q in ipairs(Teller.VAULT.posts) do local at=f*V(q[1],3.4,q[2]) posts[i]={cf=CFrame.lookAt(at,f*V(q[1]*.4,3.4,q[2]<0 and -40 or -10)),gun=q[3]} end
     local group=Guards.group({at=f*V(0,3,24),posts=posts,reach=12,hear=46,cap=4,stars=2,near=260,warn=13,barrels=3,sight=95,respawn=420,tag="ОХРАНА"})
-    Teller.tide=group
     local function alert(p)
         threat=p panic=now()+14 if p then Guards.alarm(group,p) end
         bank:SetAttribute("PanicUntil",panic)
@@ -437,18 +411,18 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         local q=f:PointToObjectSpace(r.Position)
         if math.abs(q.X)<34 and q.Y>0 and q.Y<17 and q.Z>0 and q.Z<80 then alert(p) end
     end)
-    local function reset(job)
-        if job then pcall(wanted.Invoke,wanted,"patrolClose",job.p,"bank",job.t) end
-        for k,v in pairs({StartTime=0,User=0,Stage=0,Part=0,Left=0,Pause=false}) do bank:SetAttribute(k,v) end
+    local api=Teller.door
+    api.group=group
+    function api.closed() return math.max(0,state.closed-now()) end
+    function api.begin(job) state.job=job panic=now()+20 bank:SetAttribute("PanicUntil",panic) end
+    function api.alarm(job)
+        group.stars=job.kit and job.kit.jam and 0 or 2
+        for _,p in ipairs({job.a,job.b}) do if p and p.Parent then alert(p) Guards.alarm(group,p,90) end end
+        pcall(wanted.Invoke,wanted,"patrolOpen",job.a,"bank",job.born) job.case=true
     end
-    pad.Triggered:Connect(function(p)
-        local t=now()
-        if valid(p) and state.begin(p,t) then
-            bank:SetAttribute("StartTime",t) bank:SetAttribute("User",p.UserId) bank:SetAttribute("Stage",1) bank:SetAttribute("Part",0)
-            alert(p) pcall(wanted.Invoke,wanted,"add",p,math.max(0,3-(p:GetAttribute("Wanted") or 0)),"tide_alarm")
-            pcall(wanted.Invoke,wanted,"patrolOpen",p,"bank",t)
-        end
-    end)
+    function api.open() state.open=true state.left=6 state.closed=now()+900 bank:SetAttribute("NextOpen",state.closed) end
+    function api.bags(left) state.left=left end
+    function api.done() local job=state.job if job and job.case then pcall(wanted.Invoke,wanted,"patrolClose",job.a,"bank",job.born) end if job and not state.open then state.closed=math.max(state.closed,now()+120) bank:SetAttribute("NextOpen",state.closed) end state.job=nil state.open=nil group.stars=2 end
     task.spawn(function()
         local pool=game:GetService("ReplicatedStorage"):WaitForChild("MidtownPeople")
         repeat task.wait(.5) until #pool:GetChildren()>0
@@ -469,37 +443,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
     while bank.Parent do
         task.wait(.12)
         local t=now()
-        local job=state.job
-        if job then
-            local r=root(job.p)
-            local q=r and f:PointToObjectSpace(r.Position)
-            if not r then state.cancel(job) reset(job) if job.stage==2 then state.closed=t+900 end -- dead or gone
-            elseif job.stage==1 then
-                local near=(r.Position-panel.Position).Magnitude<24 and q.Z>30
-                local what=state.work(job,.12,near)
-                bank:SetAttribute("Part",math.floor(job.part*50)/50) bank:SetAttribute("Pause",not near) panic=math.max(panic,t+8)
-                if what=="lost" then state.cancel(job) reset(job) remote:FireClient(job.p,"say","ВЗЛОМ СОРВАН")
-                elseif what=="open" then
-                    state.closed=t+900 bank:SetAttribute("NextOpen",state.closed) job.sum=math.random(Teller.VAULT.sum[1],Teller.VAULT.sum[2]) job.limit=t+60 job.got=0
-                    bank:SetAttribute("Stage",2) bank:SetAttribute("Left",3) pad.Enabled=false
-                    pcall(wanted.Invoke,wanted,"add",job.p,1,"tide_vault")
-                end
-            else
-                for i=1,3 do
-                    if not job.taken[i] and t-(state.closed-900)>1.2 and V(q.X-(i-2)*3.5,0,q.Z-64).Magnitude<2.9 then
-                        job.taken[i]=true job.left-=1
-                        local sum=i==3 and job.sum-2*math.floor(job.sum/3) or math.floor(job.sum/3)
-                        local ok,balance=pcall(wallet.Invoke,wallet,"add",job.p,sum,"tide_vault")
-                        if ok and type(balance)=="number" then job.got+=sum remote:FireClient(job.p,"bag",sum,3-job.left) else warn("Vault credit unavailable") end
-                        bank:SetAttribute("Left",job.left)
-                    end
-                end
-                if job.left<=0 or t>job.limit or (q.Z<-8 and job.got>0) then
-                    if job.got>0 then local spot=Teller.hide(f*V(0,0,-6)) Teller.escape(job.p,job.got,spot) remote:FireClient(job.p,"paid",job.got,spot,"all") end
-                    bags.taken=job.taken state.cancel(job) reset(job)
-                end
-            end
-        end
+        if state.job and state.job.stage~="ride" then panic=math.max(panic,t+4) if bank:GetAttribute("PanicUntil")~=nil and (bank:GetAttribute("PanicUntil") or 0)<t+2 then bank:SetAttribute("PanicUntil",t+8) end end
         local hot=t<panic
         if down~=hot then
             down=hot
@@ -519,19 +463,17 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
                 end
             end
         end
-        local nextStep=math.clamp(step+((left>880 or occupied or state.job and state.job.stage==2) and .1 or -.1),0,1)
+        local nextStep=math.clamp(step+((state.open or occupied) and .1 or -.1),0,1)
         if nextStep~=step then
             step=nextStep
             door:PivotTo(shut+f.RightVector*(-12.5*step))
         end
         for i,pair in ipairs(bags) do
-            local gone=state.job and state.job.taken[i] or not state.job and bags.taken and bags.taken[i]
-            local alpha=gone and left>0 and 1 or 0
+            local alpha=left>0 and i>state.left and 1 or 0
             pair[1].Transparency=alpha pair[2].Transparency=alpha
             pair[1].SurfaceGui.Enabled=alpha==0
         end
-        pad.Enabled=left<=0 and not state.job
-        clock.Text=left>0 and string.format("%02d:%02d",math.floor(left/60),left%60) or state.job and "ALARM" or "LOCKED"
+        clock.Text=state.job and "ALARM" or left>0 and string.format("%02d:%02d",math.floor(left/60),left%60) or "LOCKED"
         lamp.Color=color(hot and math.floor(t*4)%2==0 and 0xEF4E34 or cyan)
     end
 end
