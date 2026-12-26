@@ -1,4 +1,5 @@
 local Flow={HORN="108639267891162"}
+local Roll=require(script.Parent:WaitForChild("Roll"))
 -- R61: identity belongs to the logical car, not to the borrowed body or the frame rate.
 local DRIVERS={
     calm={name="calm",speed=1,gap=0,headway=.45,passGap=48,patience=1.6,reaction="horn"},
@@ -672,7 +673,8 @@ a.driverFrame=nil
 if unavailable(a)then a.desired=a.lane a.goal=0 end
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
-        a.wreck=nil a.spinYaw=nil a.free=nil a.slideOff=nil a.lean=nil a.guns=nil a.brakeLit=nil a.placed=nil
+        a.wreck=nil a.spinYaw=nil a.free=nil a.slideOff=nil a.lean=nil a.guns=nil a.brakeLit=nil a.placed=nil a.roll=nil
+        local lamps=a.obj and G.trafficSkins and G.trafficSkins[a.obj] if lamps then lamps.over=nil end
         if a.obj and dents[a.obj] and dents[a.obj].dented then
             local rec=dents[a.obj]
             local skin=G.trafficBones and G.trafficBones[a.obj]
@@ -1508,6 +1510,23 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         f.x,f.z=f.x+(out.x or 0),f.z+(out.z or 0)
         a.x,a.z=f.x,f.z
         if kick>.2 then f.rest=0 f.pushed=self.time+.15 end
+        -- R80: shoved hard across its wheels it trips, lies down or rolls (module Roll); a long body needs a heavier blow
+        local body=a.roll
+        if body then
+            body.v=Vector3.new(out.vx,body.v.Y+math.min(6,kick*.06),out.vz) body.w=Vector3.new(body.w.X,-out.w,body.w.Z)
+            body.p=Vector3.new(f.x,body.p.Y,f.z) body.still=0 body.done=nil
+        else
+            local obj=a.obj or a.cop and a.cop.model
+            local across=out.vx*math.cos(f.yaw)+out.vz*math.sin(f.yaw)
+            local slide=math.abs(across)-((a.extra or 0)>0 and 24 or 0)
+            if obj and obj.Parent and slide>58 and kick>34 then
+                local rec=G.trafficSkins and G.trafficSkins[obj]
+                a.roll=Roll.new({x=f.x,y=a.y or 0,z=f.z,yaw=f.yaw,vx=out.vx,vz=out.vz,w=out.w,dims=rec and rec.meta and rec.meta.dims,
+                    trip=math.clamp((slide-44)/46,0,1)*.9,roll=(across<0 and -1 or 1)*math.clamp((slide-48)*.03,0,2.2),vy=math.clamp((slide-48)*.08,0,7)})
+                a.roll.yaw0=f.yaw a.lean=nil a.brakeLit=nil if rec then rec.over=true end
+                self.rolled=(self.rolled or 0)+1
+            end
+        end
         -- the body rocks on its springs away from the blow
         local l=a.lean or {p=0,r=0,y=0,vp=0,vr=0,vy=0} a.lean=l
         if out.nx then
@@ -1517,6 +1536,31 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
             l.vp=math.clamp(l.vp-(out.nx*s-out.nz*c)*k*.006,-.8,.8)
             l.vy=math.min(7,l.vy+k*.05)
         end
+    end
+    function flow:loosen_(a,out) loosen(self,a,out) end -- for the checks
+    -- R80: bullets in the cars of other players. Their health is the server's business, here only glass, holes and tyres
+    function flow:markRemote(a,part,pos,dir,normal,harm)
+        a.guns=a.guns or {} a.guns.hp=1e9
+        return G.carShot(a.obj,part,pos,a.guns,harm or 1,dir,normal)
+    end
+    local ray=RaycastParams.new() ray.FilterType=Enum.RaycastFilterType.Include
+    function flow:markFrom(a,q,dir) -- q and dir in the car's own frame, from the server
+        local cf=a.obj:GetPivot()
+        local at,way=cf*(q*Vector3.new(3.75,2.3,8)+Vector3.new(0,2,0)),cf:VectorToWorldSpace(dir)
+        ray.FilterDescendantsInstances={a.obj}
+        local hit=workspace:Raycast(at-way*7,way*13,ray)
+        if not hit then local mid=cf*Vector3.new(0,2.3,q.Z*5) local to=mid-at if to.Magnitude>.1 then hit=workspace:Raycast(at-to.Unit*4,to.Unit*10,ray) way=to.Unit end end
+        if hit then self:markRemote(a,hit.Instance,hit.Position,way,hit.Normal,1) end
+    end
+    -- a car that comes into sight late: the damage counted by the server so far
+    local function wounds(a,code)
+        if type(code)~="number" or code<=0 or not a.obj then return end
+        a.guns={hp=1e9}
+        for i=1,4 do if bit32.btest(code,bit32.lshift(1,i-1)) then a.guns.flat=a.guns.flat or {} a.guns.flat[i-1]=true a.guns.flatAt=0 end end
+        local left=math.floor(code/16384)
+        if left>=2 then for _,p in ipairs(a.obj:GetDescendants()) do
+            if left>=2 and p:IsA("BasePart") and p:GetAttribute("Glass") and p.Transparency<1 then left-=2 p:SetAttribute("Alpha0",p.Transparency) p.Transparency=1 end
+        end end
     end
     local function back(self,a)
         local f=a.free
@@ -1541,6 +1585,42 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                 local steps=math.max(1,math.ceil(dt*60-.2))
                 local h=dt/steps
                 local long=7.7+(a.extra or 0)
+                local body=a.roll
+                if body then
+                    steps=0 -- the sliding in the plane rests while the body is in the air or on its side
+                    if body.done then f.vx,f.vz,f.w=0,0,0
+                    else
+                        local space=R.space
+                        local function height(x,z,y)
+                            if not space then return body.ground end
+                            local g,kind=space.sample(x,z)
+                            if not kind or kind=="water" or g>y+2.8 then return body.ground end
+                            return g
+                        end
+                        local n=math.max(1,math.ceil(dt*110-.2))
+                        for _=1,n do Roll.step(body,dt/n,height,true) end
+                        body.ground=height(body.p.X,body.p.Z,body.p.Y)
+                        if space and space.push then
+                            local push,nx,nz,cx,cz=space.push(body.p.X,body.p.Z,body.ground,Roll.yaw(body,f.yaw),long)
+                            if push>0 and Roll.wall(body,push,nx,nz,cx,cz)>18 and self.onKnock then self.onKnock(body.p,.5) end
+                        end
+                        for _,q in ipairs(body.hits) do
+                            if q.fall>10 and self.time>(f.dent or 0) then
+                                f.dent=self.time+.36
+                                a.struck={x=0,f=1,power=math.clamp(q.fall/44,.15,1)}
+                                crumple(a,{x=q.at.X,z=q.at.Z},D)
+                                if self.onKnock then self.onKnock(q.at,math.clamp(q.fall/30,.2,1.2),"r",q.slip) end
+                            end
+                        end
+                        table.clear(body.hits)
+                        f.mx,f.mz=body.p.X-f.x,body.p.Z-f.z
+                        f.x,f.z,f.yaw=body.p.X,body.p.Z,Roll.yaw(body,f.yaw) f.vx,f.vz,f.w=body.v.X,body.v.Z,-body.w.Y
+                        a.wreck=true a.wreckUntil=self.time+26
+                        if Roll.up(body)>.86 and body.wheels>=3 and body.t>.3 and body.w.X^2+body.w.Z^2<.8 then
+                            a.roll=nil a.brakeLit=nil a.px=1e9 local rec=a.obj and G.trafficSkins and G.trafficSkins[a.obj] if rec then rec.over=nil end
+                        elseif body.still>.4 or body.t>6 then body.done=true f.vx,f.vz,f.w=0,0,0 end
+                    end
+                end
                 for _=1,steps do
                     local sp=math.sqrt(f.vx*f.vx+f.vz*f.vz)
                     local s,c=math.sin(f.yaw),math.cos(f.yaw)
@@ -1565,6 +1645,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                                 f.dent=self.time+.4
                                 a.struck={x=0,f=1,power=math.clamp(closing/130,.15,1)}
                                 crumple(a,{x=f.x-nx*8,z=f.z-nz*8},D)
+                                if self.onKnock then self.onKnock(Vector3.new(cx,a.y+2,cz),closing/115) end
                                 a.wreck=true a.wreckUntil=self.time+20
                             end
                         end
@@ -1588,10 +1669,12 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                                         b.cool=self.time+1.48
                                         b.struck={x=0,f=1,power=math.clamp(closing/130,.12,1)}
                                         crumple(b,a,D)
+                                        if self.onKnock then self.onKnock(Vector3.new(cx,a.y+2,cz),closing/115) end
                                         if closing>38 then b.wreck=true b.wreckUntil=self.time+20 end
                                     end
                                 end
                                 a.x,a.z=f.x,f.z
+                                if a.roll then a.roll.v=Vector3.new(f.vx,a.roll.v.Y,f.vz) a.roll.p=Vector3.new(f.x,a.roll.p.Y,f.z) end
                             end
                         end
                     end
@@ -1635,6 +1718,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         a.cool=self.time+1.48
         a.struck={x=0,f=1,power=math.clamp(push/150,.15,1)}
         if a.obj then crumple(a,cv,D) end
+        if self.onKnock and a.obj then self.onKnock(Vector3.new((a.x+cv.x)/2,a.y+2,(a.z+cv.z)/2),push/115) end
         if push>70 then a.wreck=true a.wreckUntil=self.time+14 end
     end
     -- a patrol car (heavier than it looks) pushes a street car aside; how hard the blow was
@@ -1865,7 +1949,13 @@ if not side and not unavailable(a)and a.e and a.way~=0 and(a.curve or ahead(a)<1
                 self.turn=((self.turn or 0)+1)%1048576
                 local fresh=a.placed~=a.obj
 local moved=false
-                if fresh or dist<(G.quality>=3 and 300 or 115)^2 or (self.turn+(self.beat or 0))%2==0 then
+                if a.roll then
+                    if fresh or not a.roll.done or not a.roll.set then
+                        a.roll.set=a.roll.done a.placed=a.obj a.px=1e9
+                        local at=Roll.frame(a.roll)*C(0,.055,0)
+                        G.glideForget(a.obj) a.obj:PivotTo(at) a.driverFrame=at moved=true
+                    end
+                elseif fresh or dist<(G.quality>=3 and 300 or 115)^2 or (self.turn+(self.beat or 0))%2==0 then
                     local px,py,pz,pw=a.x,a.y,a.z,a.yaw+(a.slant or 0)+(lean and (lean.r+lean.p)*.5 or 0)+(a.guns and a.guns.flatAt and a.guns.flatAt%1 or 0)
                     if fresh or math.abs(px-a.px)+math.abs(pz-a.pz)+math.abs(py-a.py)+math.abs(pw-a.pw)>.002 then
                         a.placed,a.px,a.py,a.pz,a.pw=a.obj,px,py,pz,pw
@@ -1880,10 +1970,12 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
         end
         if not self.test and not garage and self.time>self.send then
             self.send=self.time+.115
+            local tilt=v.tumble and not self.realCar and Roll.pack(v.tumble.frame,v.yaw) or nil -- R80: friends see how it rolls
             local damage=0
             for i=1,6 do damage=damage*4+math.floor(v.damage[i]*3+.5) end
             local car=self.realCar or v
-            net:FireServer(car.x,car.y,car.z,car.yaw,car.grade,index,paint,damage)
+            local at=tilt and v.tumble.frame.Position
+            net:FireServer(at and at.X or car.x,at and at.Y or car.y,at and at.Z or car.z,car.yaw,tilt and 0 or car.grade,index,paint,damage,tilt)
         end
         for uid,a in pairs(self.remote) do
             if a.boomed and self.time-a.boomed<14 and a.obj and a.obj.Parent and not self.test and not garage then -- R59: blown up, it burns where it stands
@@ -1893,7 +1985,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
             else
                 -- R55: nine positions a second are not enough at 250 km/h: between two messages the car goes on at its own speed
                 local ahead=math.clamp(self.time-a.stamp,0,.3)
-                local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*A(math.atan(a.grade),0,0)
+                local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*(a.tilt and Roll.unpack(a.tilt) or A(math.atan(a.grade),0,0))
                 local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
                 local worn=owner and tostring(owner:GetAttribute("Mods"))..(owner:GetAttribute("Stolen") and "*" or "")
                 if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
@@ -1917,6 +2009,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     end
                     a.obj.Parent=parent
                     a.last=goal
+                    a.guns=nil if owner then wounds(a,owner:GetAttribute("PatrolDamage")) end
                 end
                 a.last=a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
                 local y,pitch,roll,up if owner then y,pitch,roll,up=G.works.other(uid) end
@@ -1924,7 +2017,8 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     G.wheelGround(a.obj,a.last*C(0,up,0)) a.obj:PivotTo(a.last*C(0,y,0)*A(pitch,0,roll)) a.hops=true
                 else
                     if a.hops then a.hops=nil G.wheelGround(a.obj,nil) end
-                    a.obj:PivotTo(a.last)
+                    if a.guns and a.guns.flat and not a.tilt then local fp,fr,fy=G.flatPose(a.guns.flat) a.obj:PivotTo(a.last*C(0,fy,0)*A(fp,0,fr))
+                    else a.obj:PivotTo(a.last) end
                 end
             end
         end
@@ -1934,7 +2028,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
         return closePass,contact
     end
     function flow:profile(w) show=w("t.show",show) detach=w("t.detach",detach) plan=w("t.plan",plan) parking=w("t.park",parking) position=w("t.pos",position) end
-    net.OnClientEvent:Connect(function(uid,x,y,z,yaw,grade,kind,color,damage)
+    net.OnClientEvent:Connect(function(uid,x,y,z,yaw,grade,kind,color,damage,tilt)
         if uid==userId then return end
         local a=flow.remote[uid] or {}
         if a.boomed and a.obj then return end
@@ -1944,7 +2038,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
             a.vx,a.vy,a.vz,a.vw=(x-a.x)/gap,(y-a.y)/gap,(z-a.z)/gap,((yaw-a.yaw+math.pi)%(2*math.pi)-math.pi)/gap
         elseif gap>=.04 or not a.stamp then a.vx,a.vy,a.vz,a.vw=0,0,0,0 a.last=nil end
         a.x,a.y,a.z,a.yaw,a.grade,a.stamp,a.kind,a.color=x,y,z,yaw,grade,flow.time,kind,color
-        a.damage=damage or 0
+        a.damage=damage or 0 a.tilt=type(tilt)=="number" and tilt or nil
         flow.remote[uid]=a
     end)
     return flow

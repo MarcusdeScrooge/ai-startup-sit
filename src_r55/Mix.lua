@@ -141,7 +141,7 @@ function Mixer.create(parent)
     for i,b in ipairs(BANDS) do engine[i]=source("Engine "..b.name,ENGINE,true,{b.at,b.len},i==1 and 3 or 1,0,0,true) end
     warm(engine)
     local tire=source("Tyres",FX,true,CLIPS.tires_loop,-4,0,-2)
-    local scrape=source("Scrape",FX,true,CLIPS.scrape_loop,0,2,-1)
+    local scrape=source("Scrape","rbxassetid://90697422186291",true,{34.655,2.4},0,0,0) -- R80: the last piece of the crash bank
     local wind=source("Velocity",ENGINE,true,{7.8,4},-8,-2,-4)
     local road=source("Asphalt","rbxasset://sounds/action_falling.ogg",true,nil,2,-6,-12)
     local pool={}
@@ -203,23 +203,88 @@ function Mixer.create(parent)
         if pick.src.IsLoaded then pick.src:Play() end
     end
     mix.play=play
+    -- R80: the crashes. One bank of our own: twenty-four takes mixed from recordings (sheet steel, doors, crushed cans, broken panes,
+    -- a grinding gate) with a deep thump under them. By the force of the blow light, middle or heavy ones, glass and falling
+    -- pieces on top of them, and never the same take twice running. The older single recordings stay as a reserve while it loads.
+    local BANK="rbxassetid://90697422186291"
+    local TAKES={l={{.1,.666},{.986,.291},{1.497,.366},{2.084,.577}},m={{2.881,1.024},{4.125,1.175},{5.519,1.162},{6.901,1.114},{8.235,1.108}},
+        h={{9.563,2.203},{11.986,2.332},{14.539,1.9},{16.658,2.077},{18.956,2.163}},r={{21.338,1.344},{22.903,1.269},{24.392,1.506}},
+        g={{26.118,.919},{27.257,1.036},{28.513,1.041}},d={{29.774,1.334},{31.328,1.273},{32.821,1.614}},s={{34.655,2.4}}}
+    mix.TAKES=TAKES mix.log={}
+    local near,far,recent={},{},{}
+    local function voices(list,n,where)
+        for i=#list+1,n do
+            local s=Instance.new("Sound") s.Name="Crash "..i s.SoundId=BANK s.Volume=0 s.RollOffMode=Enum.RollOffMode.InverseTapered s.RollOffMinDistance=26 s.RollOffMaxDistance=520
+            local holder
+            if where then
+                holder=Instance.new("Part") holder.Name="NYDCrashSound" holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.CanTouch=false holder.CastShadow=false holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2)
+                holder.CFrame=CFrame.new(0,-300,0) holder.Parent=workspace s.Parent=holder
+            else s.Parent=parent end
+            list[i]={s=s,holder=holder,till=0}
+        end
+    end
+    voices(near,8) voices(far,5,true)
+    -- which take: anyone but the last two of its kind
+    local function choose(kind)
+        local list,was=TAKES[kind],recent[kind] or {}
+        local pick=1
+        for _=1,8 do pick=math.random(1,#list) if pick~=was[1] and (#list<4 or pick~=was[2]) then break end end
+        recent[kind]={pick,was[1]}
+        return list[pick],pick
+    end
+    -- kind, loudness, speed; at: a place in the world, nil = the driver's own car
+    local function crash(kind,volume,speed,at)
+        if mix.muted then return false end
+        local pool_=at and far or near
+        local t=os.clock()
+        local v=pool_[1] for _,q in ipairs(pool_) do if q.till<v.till then v=q end end
+        if not v.s.IsLoaded and not mix.testing then return false end
+        local clip,pick=choose(kind)
+        mix.log[#mix.log+1]=kind..pick if #mix.log>(mix.testing and 400 or 40) then table.remove(mix.log,1) end
+        if v.s.IsPlaying then v.s:Stop() end
+        if v.holder then v.holder.CFrame=CFrame.new(at) end
+        v.s.PlaybackRegion=NumberRange.new(clip[1],clip[1]+clip[2]) v.s.PlaybackRegionsEnabled=true
+        v.s.PlaybackSpeed=speed v.s.Volume=volume v.s.TimePosition=clip[1] v.s:Play()
+        v.till=t+clip[2]/speed
+        return true
+    end
+    mix.crash=crash
+    local function later(t,f) task.delay(t,function() if not mix.muted then f() end end) end
     function mix:patrolStrike(kind)
         if self.muted then return end
-        play(KNOCK,self.master*.39,1.12+math.random()*.11)
-        if kind=="glass" then play(GLASS,self.master*.32,1.09) end
+        if not crash("l",self.master*.5,1.1+math.random()*.2) then play(KNOCK,self.master*.39,1.12+math.random()*.11) end
+        if kind=="glass" and not crash("g",self.master*.6,1.05+math.random()*.1) then play(GLASS,self.master*.32,1.09) end
     end
-    function mix:hit(power)
-        local r=.94+math.random()*.1
-        if power>.58 then
-            play(CRASH,math.min(1.4,.85+power*.4),r)
-            play(CRUNCH,math.min(1,.45+power*.35),r*.95)
-            if power>.95 then play(GLASS,.35+.2*math.min(power,1.5),r) end
+    -- power 0..1.4; hit: what was hit (Dynamics.impact), it colours the sound
+    function mix:hit(power,hit)
+        local r=.93+math.random()*.13
+        local kind=hit and hit.kind
+        if kind=="pole" then r*=1.07 elseif kind=="object" then r*=.95 end
+        local ok
+        if kind=="roll" then ok=crash("r",math.clamp(.45+power*.8,.4,1.25),r) if power>.45 then later(.05,function() crash("m",.5,r*.9) end) end
+        elseif power>.55 then
+            ok=crash("h",math.min(1.5,.95+power*.45),r)
+            if ok then
+                later(.02+math.random()*.03,function() crash("m",.55,r*.86) end) -- the body gives way behind the bumper
+                if power>.7 or hit and hit.side then later(.05+math.random()*.05,function() crash("g",.4+.3*math.min(power,1.2),.95+math.random()*.12) end) end
+                later(.55+math.random()*.3,function() crash("d",.4+.25*math.min(power,1.2),.9+math.random()*.2) end)
+            end
         elseif power>.2 then
-            play(CRASH,.35+power*.8,r*1.04)
-            play(KNOCK,.4+power*.6,r)
-        else
-            play(KNOCK,.18+power*1.6,r*1.05)
-        end
+            ok=crash("m",.55+power*.95,r)
+            if ok and hit and hit.side and power>.36 then later(.05,function() crash("g",.4,1+math.random()*.1) end) end
+            if ok and power>.38 then later(.4+math.random()*.25,function() crash("d",.3,.95+math.random()*.2) end) end
+        else ok=crash("l",.3+power*2,r*1.03) end
+        if ok then return end
+        if power>.58 then play(CRASH,math.min(1.4,.85+power*.4),r) play(CRUNCH,math.min(1,.45+power*.35),r*.95) if power>.95 then play(GLASS,.35+.2*math.min(power,1.5),r) end
+        elseif power>.2 then play(CRASH,.35+power*.8,r*1.04) play(KNOCK,.4+power*.6,r)
+        else play(KNOCK,.18+power*1.6,r*1.05) end
+    end
+    -- somebody else's crash: heard from where it happens
+    function mix:knock(at,power,kind)
+        local r=.92+math.random()*.16
+        if power<.1 then return end
+        crash(kind or power>.62 and "h" or power>.22 and "m" or "l",math.clamp(.5+power*1.1,.4,1.6),r,at)
+        if power>.62 and kind~="r" then later(.06,function() crash("g",.8,r*1.04,at) end) end
     end
     -- A short two-note chime: a job accepted or paid.
     function mix:chime()

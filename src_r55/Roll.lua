@@ -17,7 +17,7 @@ function Roll.new(o)
     local f,r=(d.front or -7.8)-(o.extra or 0),(d.rear or 7.8)+(o.extra or 0)
     local c=clamp(h*.40,1.75,4)
     local big=((r-f)/15.5)^2
-    local b={c=c,h=h,ix=KX*big,iy=KY*big,iz=KZ*(hw/3.35)^2,t=0,still=0,n=0,trip=o.trip or 0,hits={},ground=o.y or 0,turned=0}
+    local b={c=c,h=h,wheels=0,ix=KX*big,iy=KY*big,iz=KZ*(hw/3.35)^2,t=0,still=0,n=0,trip=o.trip or 0,hits={},ground=o.y or 0,turned=0}
     local track,axle=o.track or hw*.8,o.axle or 4.6
     b.p=V(o.x,(o.y or 0)+c,o.z)
     b.r=CFrame.Angles(0,-o.yaw,0)
@@ -52,7 +52,7 @@ local live={}
 -- one small step. height(x,z,y): the ground there; hold: brakes on
 function Roll.step(b,h,height,hold)
     local r,p=b.r,b.p
-    local v,w=b.v-V(0,Roll.GRAVITY*h,0),b.w*(1-.18*h)
+    local v,w=b.v-V(0,Roll.GRAVITY*h,0),b.w*(1-.32*h)
     local X,Y,Z=r.XVector,r.YVector,r.ZVector
     local ix,iy,iz=1/b.ix,1/b.iy,1/b.iz
     local function turn(t) return X*(t:Dot(X)*ix)+Y*(t:Dot(Y)*iy)+Z*(t:Dot(Z)*iz) end
@@ -71,13 +71,13 @@ function Roll.step(b,h,height,hold)
                 n+=1 q.at=at live[n]=q
                 local u=v+w:Cross(at)
                 q.fall=-u.Y
-                local bounce=u.Y<-9 and (q.kind=="wheel" and .10 or .24) or 0
+                local bounce=u.Y<-9 and (q.kind=="wheel" and .08 or .17) or 0
                 q.want=max(-u.Y*bounce,min(max(0,deep-.05)*13,10))
                 q.mn=1/(1+turn(at:Cross(UP)):Cross(at).Y)
                 q.ma=1/(1+turn(at:Cross(along)):Cross(at):Dot(along))
                 q.mc=1/(1+turn(at:Cross(across)):Cross(at):Dot(across))
                 q.x,q.y,q.z=0,0,0
-                if q.kind=="wheel" and Y.Y>.25 then q.fa,q.fc=hold and .9 or .05,.92+b.trip else q.fa,q.fc=.46,.46+b.trip*.22 end
+                if q.kind=="wheel" and Y.Y>.25 then q.fa,q.fc=hold and .9 or .05,.92+b.trip else q.fa,q.fc=.58,.58+b.trip*.12 end
                 q.slip=sqrt(u.X*u.X+u.Z*u.Z)
             end
         end
@@ -110,10 +110,13 @@ function Roll.step(b,h,height,hold)
     b.v,b.w=v,w
     b.p=p+v*h
     if s>1e-5 then b.r=(CFrame.fromAxisAngle(w/s,s*h)*r):Orthonormalize() end
-    b.t+=h b.n=n
+    local wheels=0 for i=1,n do if live[i].kind=="wheel" then wheels+=1 end end
+    b.t+=h b.n=n b.wheels=wheels
     b.turned+=(w:Dot(look))*h
     b.trip=max(0,b.trip-h*.55)
-    if n>=3 and v.X*v.X+v.Z*v.Z<5 and s<.5 then b.still+=h else b.still=0 end
+    -- at rest; a body that only trembles against a wall counts as well
+    local slow=v.X*v.X+v.Z*v.Z
+    if n>=3 and slow<5 and s<.5 then b.still+=h elseif n>=2 and b.t>1.6 and slow<34 and s<1.5 then b.still+=h*.6 else b.still=max(0,b.still-h*2) end
     return b
 end
 -- a wall, a post, a parked car: push depth, normal and place of the touch (module Region: space.push)
@@ -132,29 +135,23 @@ function Roll.wall(b,push,nx,nz,cx,cz)
     b.v+=J b.w+=turn(at:Cross(J))
     return into
 end
--- it lies on its side or on its back: how to lay it on its wheels again. Returns the frame for k 0..1
+-- it lies on its side or on its back: a hand that lays it on its wheels again, over the side that is nearer. f(k), k from 0 to 1
 function Roll.lift(b)
-    local yaw=Roll.yaw(b,b.yaw0 or 0)
+    local yaw=Roll.yaw(b,b.yaw0)
     local r0=b.r
-    local r1=CFrame.Angles(0,-yaw,0)
-    -- over the side it is nearer to
+    local axis=V(sin(yaw),0,-cos(yaw))
+    local right=V(cos(yaw),0,sin(yaw))
     local up=r0.UpVector
-    local axis=r0.LookVector.Magnitude>0 and V(r0.LookVector.X,0,r0.LookVector.Z) or V(0,0,-1)
-    axis=axis.Magnitude>.2 and axis.Unit or V(sin(yaw),0,-cos(yaw))
-    local right=axis:Cross(UP)
     local angle=math.atan2(up:Dot(right),up.Y) -- how far it leans to the right
-    if abs(angle)<.05 then angle=.05 end
-    local x,z,g=b.p.X,b.p.Z,b.ground
-    local rest=CFrame.fromAxisAngle(axis,-angle)*r0 -- what is left of pitch and turn
+    local rest=CFrame.fromAxisAngle(axis,-angle)*r0 -- what remains of pitch and turn
+    local goal=CFrame.Angles(0,-yaw,0)
+    local x,z=b.p.X,b.p.Z
     return function(k,height)
         local e=k*k*(3-2*k)
-        local r=CFrame.fromAxisAngle(axis,angle*(1-e)):Inverse():Inverse()
-        local turnBack=CFrame.fromAxisAngle(axis,angle*(1-e))
-        local now=turnBack*rest:Lerp(r1,e)
-        r=now
-        local low=1e9 for _,q in ipairs(b.pts) do low=min(low,r:VectorToWorldSpace(q.p).Y) end
-        local ground=height and height(x,z,b.p.Y) or g
-        b.r=r.Rotation b.p=V(x,ground-low+.02,z)
+        local r=CFrame.fromAxisAngle(axis,angle*(1-e))*rest:Lerp(goal,e)
+        local low=1e9
+        for _,q in ipairs(b.pts) do low=min(low,r:VectorToWorldSpace(q.p).Y) end
+        b.r=r.Rotation b.p=V(x,(height and height(x,z,b.p.Y) or b.ground)-low+.02,z)
         b.v,b.w=Vector3.zero,Vector3.zero
         return Roll.frame(b)
     end,yaw

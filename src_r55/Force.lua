@@ -159,13 +159,20 @@ local function tell(p,op,data)
     local remote=Force.remote
     if remote then remote:FireClient(p,"force",op,data) end
 end
-function Force.hit(p,q,dir,damage)
+-- one bullet in the car of player p: what it struck is counted, his own device and everybody near draw it. by: who fired, his device
+-- has drawn it already
+function Force.mark(p,q,dir,by)
     local code,kind,wheel=Force.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
-    local hp=math.max(0,(p:GetAttribute("CarHealth") or 100)-damage)
     p:SetAttribute("PatrolDamage",code)
-    p:SetAttribute("CarHealth",hp)
     local remote=Force.remote
     if remote then remote:FireClient(p,"patrolImpact",q,dir,{code,kind,wheel}) end
+    if Force.spread then Force.spread(p,q,dir,by) end
+    return kind
+end
+function Force.hit(p,q,dir,damage)
+    local hp=math.max(0,(p:GetAttribute("CarHealth") or 100)-damage)
+    Force.mark(p,q,dir)
+    p:SetAttribute("CarHealth",hp)
     return hp
 end
 local function shoot(p,r,from,at,h,chance)

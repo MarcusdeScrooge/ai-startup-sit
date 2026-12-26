@@ -825,6 +825,7 @@ function Chase.new(c)
         for _=1,steps do
             if not D.step(R,cop.spec,cv,gas,steer,lock,dt/steps) then cop.lost=true return end
         end
+        cv.noLift=true -- a patrol car that lies on its back stays there
         if cv.failed and not cop.dead then cop.lost=cop.lost or not inView(cv.x,cv.z,500) end
     end
     local function bodies(cop,v,foot)
@@ -1366,16 +1367,17 @@ function Chase.client(c)
                     pcall(G.wreckTraffic,k.model,d,fwd*v.speed*.4,clamp((v.hit and v.hit.force or .5),.2,1),V(v.x,v.y+2,v.z)+fwd*(v.hit and v.hit.f or 1)*7)
                 end
                 if k.guns and k.guns.flatAt~=k.flatSeen then k.flatSeen=k.guns.flatAt k.px=nil end
+                if v.tumble and not v.tumble.dead then k.px=nil end -- R80: it rolls (Dynamics.rolling)
                 if k.px==nil or abs(v.x-k.px)+abs(v.z-k.pz)+abs(v.yaw-k.pw)+abs(v.y-k.py)>.004 then
                     k.px,k.py,k.pz,k.pw=v.x,v.y,v.z,v.yaw
                     local fp,fr,fy=0,0,0 if k.guns and k.guns.flat then fp,fr,fy=G.flatPose(k.guns.flat) end
-                    k.model:PivotTo(C(v.x,v.y+.055+fy,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade)+fp,0,fr))
+                    k.model:PivotTo(v.tumble and v.tumble.frame*C(0,.055,0) or C(v.x,v.y+.055+fy,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade)+fp,0,fr))
                 end
             end
             if block then for _,b in ipairs(block.cars) do
                 lamps(b.cop,phase)
                 local night=G.lightsOn==true if b.cop.heads~=night then b.cop.heads=night if G.trafficLamps then pcall(G.trafficLamps,b.cop.model,night,false) end end
-                if not b.set or b.free and b.free.rest<.5 then b.set=true b.cop.model:PivotTo(C(b.x,.055,b.z)*A(0,-b.yaw,0)) end
+                if not b.set or b.free and b.free.rest<.5 then b.set=true b.cop.model:PivotTo(b.roll and c.D.Roll.frame(b.roll)*C(0,.055,0) or C(b.x,.055,b.z)*A(0,-b.yaw,0)) end
             end end
         end})
     local tick=M.tick

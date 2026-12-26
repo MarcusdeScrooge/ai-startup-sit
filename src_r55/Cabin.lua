@@ -680,7 +680,7 @@ function Cabin:build()
             Works.cabinDress(p,e,self.mods)
         end
         if e.mat=="light" then self.glow=self.glow or {} table.insert(self.glow,p) elseif e.mat=="star" then self.stars=p end
-        if SCREEN[e.mat] then self.screen=self.screen or {} table.insert(self.screen,{p=p,t=p.Transparency}) end
+        if SCREEN[e.mat] then self.shield=self.shield or {} table.insert(self.shield,{p=p,t=p.Transparency}) end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})
         else table.insert(self.arms[e.group],{p=p,cf=e.cf}) end
@@ -746,7 +746,7 @@ function Cabin:panes(inside)
             local p=k.part
             if k.e.cat=="G" and not k.e.sourceGauge and not k.gone and p.Parent and p.Transparency<.98 then
                 -- the windscreen itself belongs to the cabin model
-                local at=ws and self.screen and ws:PointToObjectSpace(k.cf.Position)
+                local at=ws and self.shield and ws:PointToObjectSpace(k.cf.Position)
                 if not (at and abs(at.Z)<.75 and abs(at.X)<1 and abs(at.Y)<1.2) then
                     self.clear[#self.clear+1]={p=p,m=p.Material,v=p.MaterialVariant,r=p.Reflectance}
                     self.hidden[p]=nil
@@ -868,7 +868,7 @@ function Cabin:tick(dt,v,inside,night,lock)
         if self.pane and glass~=self.cracked then
             self.cracked=glass local old=self.pane:FindFirstChild("Cracks") if old then old:Destroy() end
             local gone=type(glass)=="number" and glass>=2 -- the whole pane has fallen out
-            for _,q in ipairs(self.screen or {}) do q.p.Transparency=gone and 1 or q.t end
+            for _,q in ipairs(self.shield or {}) do q.p.Transparency=gone and 1 or q.t end
             if self.dust then self.dust.Transparency=gone and 1 or 0 end
             if glass==1 and G.CRACK_A then local x=Instance.new("Decal") x.Name="Cracks" x.Texture=G.CRACK_A x.Face=Enum.NormalId.Back x.Transparency=.15 x.Parent=self.pane end
         end

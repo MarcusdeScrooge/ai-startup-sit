@@ -23,6 +23,23 @@ function FX.new(G,R,parent)
             end
         end
     end
+    -- R80: a body that rolls or grinds over the road: a burst of sparks and a puff of dust where it touches
+    local burst
+    function f:ground(at,power,slip)
+        if G.effects==false or (G.quality or 2)<1 then return end
+        if not burst then
+            local p=Instance.new("Part") p.Name="NYDGroundBurst" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Size=V(1.4,.2,1.4) p.Parent=workspace
+            local s=Instance.new("ParticleEmitter") s.Name="Sparks" s.Texture="rbxasset://textures/particles/sparkles_main.dds" s.Rate=0 s.Lifetime=NumberRange.new(.18,.55) s.Speed=NumberRange.new(14,34) s.SpreadAngle=Vector2.new(62,62)
+            s.Acceleration=V(0,-70,0) s.Drag=1.2 s.LightEmission=1 s.LightInfluence=0 s.Size=NumberSequence.new(.24,.04) s.Color=ColorSequence.new(Color3.fromRGB(255,226,160),Color3.fromRGB(255,120,30)) s.Parent=p
+            local d=Instance.new("ParticleEmitter") d.Name="Dust" d.Texture="rbxasset://textures/particles/smoke_main.dds" d.Rate=0 d.Lifetime=NumberRange.new(.5,1.2) d.Speed=NumberRange.new(3,9) d.SpreadAngle=Vector2.new(80,80) d.Rotation=NumberRange.new(0,360)
+            d.Acceleration=V(0,2,0) d.LightInfluence=1 d.Size=NumberSequence.new(1.6,6.5) d.Color=ColorSequence.new(Color3.fromRGB(150,146,138)) d.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.62),NumberSequenceKeypoint.new(1,1)}) d.Parent=p
+            burst={p=p,s=s,d=d}
+        end
+        local k=math.clamp(power/26,0,1.4)
+        burst.p.CFrame=C(at.X,at.Y+.1,at.Z)
+        local n=(G.quality or 2)*(3+7*k)*(slip>10 and 1 or .35) if n>=1 then burst.s:Emit(math.floor(n)) end
+        if k>.2 then burst.d:Emit(math.floor(1+(G.quality or 2)*k*1.6)) end
+    end
     function f:strike(rig,v,D)
         local hit=v.hit
         local frame=rig.body.PrimaryPart.CFrame

@@ -1393,6 +1393,13 @@ G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
 for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
+-- R80: crashes of others (street cars, patrol cars, a wreck that rolls over the road) are heard and seen where they happen
+flow.onKnock=function(at,power,kind,slip)
+    local d=(at-camera.CFrame.Position).Magnitude
+    if d>420 then return end
+    mix:knock(at,power,kind)
+    if kind=="r" and d<220 then effects:ground(at,power*26,slip or 0) end
+end
 flow.onHijack=function(a,obj)
     if not street.on then return end
     local _,hrp=character()
@@ -1834,6 +1841,7 @@ local function render(delta)
     local gas,turn,lock=inputs()
     if G.hold then gas,turn,lock=0,0,true end
     v.mass=spec.mass or 1550
+    v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
     if not garage then
@@ -1856,7 +1864,7 @@ local function render(delta)
     if not (garage and G.studio) then near,contact=G.safe("traffic",flow.update,flow,v,dt,garage,D,index,palette[paint]) near=near or 0 end
     if not garage then
         if v.serial>0 and rig.serial~=v.serial then
-            mix:hit(v.hit.force)
+            mix:hit(v.hit.force,v.hit)
             rig:pose(C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0),v.pitch,v.roll,v.steer,v.spin,v.bob)
             G.safe("strike",effects.strike,effects,rig,v,D) rig.serial=v.serial
             if v.crashComplete then
@@ -1880,14 +1888,19 @@ local function render(delta)
     adaptation=adaptation+((interior and 1 or 0)-adaptation)*(1-math.exp(-dt*5.2))
     light.adapt(adaptation)
     rig.ride=v.suspension
-    rig.fast=v.serial==0 and abs(v.speed)>14 and not garage and not v.tumble and not v.inverted
+    rig.fast=v.serial==0 and abs(v.speed)>14 and not garage and not v.tumble
     local cf=C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade),0,0)
     local roadFrame=cf
-    if v.tumble or v.inverted then
-        local angle=v.inverted and pi or v.tumble.angle*v.tumble.dir
-        local height=spec.eye*.57
-        local lift=math.abs(sin(angle))*spec.track+math.abs(cos(angle))*height
-        cf=cf*C(0,lift,0)*A(0,0,angle)*C(0,-height,0)
+    if v.tumble then -- R80: a real body that has lost its footing (module Roll)
+        local t=v.tumble
+        cf=t.frame*C(0,.027,0)
+        for _,k in ipairs(t.knocks) do
+            effects:ground(k.at,k.power,k.slip or 0)
+            if k.power>5 and now>(G.knockAt or 0) then G.knockAt=now+.12 mix.crash(k.power>13 and "r" or "l",math.clamp(k.power/24,.25,1.1),.88+math.random()*.2) end
+            if (k.slip or 0)>24 then v.scrape=.75 end
+        end
+        table.clear(t.knocks)
+        if t.down and not t.told then t.told=true ui:message("ПЕРЕВЕРНУЛИСЬ   •   ГАЗ ИЛИ РУЛЬ: ВСТАТЬ НА КОЛЁСА",2.8,now) end
     end
     if garage and G.studio then cf=studioFrame end
     if G.works then
@@ -1902,7 +1915,7 @@ local function render(delta)
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
         body=rig:pose(cf,v.pitch,v.roll,v.steer,v.spin,v.bob)
-        if v.tumble or v.inverted then rig.shadow:PivotTo(roadFrame) end
+        if v.tumble then rig.shadow:PivotTo(roadFrame) end
         rig.stand,rig.bodyCF=v,body
     end
     local inStudio=garage and G.studio
@@ -1913,7 +1926,7 @@ local function render(delta)
         local bl,br=(v.damage and v.damage[1] or 0)>.62,(v.damage and v.damage[2] or 0)>.62
         local stop=v.brake and (abs(v.speed)>.6 or gas<-.05) or false -- R55: a parked car does not hold its brake lamps on
         local state=(lit and 1 or 0)+(stop and 2 or 0)+(bl and 4 or 0)+(br and 8 or 0)+(inStudio and 16 or 0)+(G.quality>=4 and 32 or 0)
-        G.roadLight.tick(dt,roadFrame,lit and not garage and not v.tumble and not v.inverted and not v.airborne and not G.blown,not bl,not br,G.lightsOn==true)
+        G.roadLight.tick(dt,roadFrame,lit and not garage and not v.tumble and not v.airborne and not G.blown,not bl,not br,G.lightsOn==true)
         if rig.lampState~=state then
             rig.lampState=state rig.skin:lights(lit,stop)
             if not inStudio and rig.glow==nil and G.quality>=2 then rig.glow=G.lampGlow(rig.body.PrimaryPart,rig.skin.meta) or false end
@@ -1957,12 +1970,12 @@ local function render(delta)
         end
         G.debugModel:PivotTo(cf*C(0,6,0))
     end
-    view(dt,cf,body)
+    view(dt,v.tumble and cameraMode~=4 and roadFrame or cf,body)
     if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
     motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf)
     G.muted=mix.muted
     light.rainTick(camera,garage and G.studio or adaptation>.36)
-    v.scrape=math.max((v.scrape or 0)-dt*1.6,contact and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
+    v.scrape=math.max((v.scrape or 0)-dt*1.6,(contact or v.obstacle and math.abs(v.speed)>14) and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
     if rig and rig.skin and rig.skin.bay then
         G.bayUpdate(rig.skin.bay,v)
         if not rig.leaked and not garage and math.abs(v.speed)<2 and (v.front or 0)>.45 then

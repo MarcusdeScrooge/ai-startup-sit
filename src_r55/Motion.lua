@@ -67,9 +67,11 @@ function Motion.new(c)
         local acc=clamp((v.speed-m.speed)/dt/46,-1.5,1) m.speed=v.speed
         m.acc+=(acc-m.acc)*(1-exp(-dt*4))
         m.push+=(m.acc-m.push)*(1-exp(-dt*(m.acc>m.push and 2 or 2.6)))
-        m.rate+=(clamp(D.turn(v.yaw-m.yaw)/dt,-1.6,1.6)*min(1,abs(v.speed)/60)-m.rate)*(1-exp(-dt*3)) m.yaw=v.yaw
+        local yaw=v.tumble and v.tumble.look or v.yaw -- R80: while the car rolls the camera keeps its own direction
+        m.rate+=(clamp(D.turn(yaw-m.yaw)/dt,-1.6,1.6)*min(1,abs(v.speed)/60)*(v.tumble and 0 or 1)-m.rate)*(1-exp(-dt*3)) m.yaw=yaw
+        m.roll=(m.roll or 0)+((v.tumble and 1 or 0)-(m.roll or 0))*(1-exp(-dt*(v.tumble and 4 or 1.6)))
         m.vel+=(vel-m.vel)*(1-exp(-dt*(vel>m.vel and 1.2 or .8)))
-        m.look=D.turn(m.look+D.turn(v.yaw+D.turn(v.travel-v.yaw)*.25-m.look)*(1-exp(-dt*(10-3*min(1,k.look)*min(1,abs(v.speed)/160)))))
+        m.look=D.turn(m.look+D.turn(yaw+(v.tumble and 0 or D.turn(v.travel-v.yaw)*.25)-m.look)*(1-exp(-dt*(10-3*min(1,k.look)*min(1,abs(v.speed)/160)-6*m.roll))))
         m.pitch+=(math.atan(v.grade)-m.pitch)*(1-exp(-dt*5))
         m.y=clamp(m.y+(v.y-m.y)*(1-exp(-dt*12)),v.y-1.2,v.y+1.2)
         -- a hit: the picture hangs back for .15 s, then one soft swing (1.4 Hz), no rattling
@@ -95,9 +97,9 @@ function Motion.new(c)
         fov=min(90,fov+(far and .5 or 1)*k.fov*m.vel^1.5+k.pulse*m.pulse)
         local width=({.299,.25,.216})[G.distance]
         local range=far and 33.2-2*k.drop*m.vel or 7.72+7.34/(2*aspect*math.tan(math.rad(fov*.5))*width)
-        range=max(15.2,range+k.push*m.push)
+        range=max(15.2,range+k.push*m.push)+7*m.roll
         local extra=((spec.name=="GELANDE" or spec.name=="VAN" or spec.name=="BOX") and 1.65 or 0)+(spec.name=="NORD" and .47 or 0)
-        local height=(far and 12.7 or 5.84-1.05*k.drop*m.vel)+extra
+        local height=(far and 12.7 or 5.84-1.05*k.drop*m.vel)+extra+2.4*m.roll
         local frame=C(base+m.off)*A(0,-m.look,0)*A(m.pitch,0,0)
         local at=V(-m.rate*.7*k.look,height,range)+m.kick+sway
         local to=V(m.rate*4.2*k.look,1.08+.7*k.drop*m.vel,-31)+sway

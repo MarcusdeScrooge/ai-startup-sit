@@ -1,6 +1,8 @@
 -- Fixed-step planar vehicle with grade, steering rack, longitudinal drag,
 -- lateral grip relaxation and a separate body roll / heave response.
 local D={}
+local Roll=require(script.Parent:WaitForChild("Roll"))
+D.Roll=Roll
 local clamp,sin,cos,abs,min,max,sqrt=math.clamp,math.sin,math.cos,math.abs,math.min,math.max,math.sqrt
 local function mix(a,b,h) return a+(b-a)*clamp(h,0,1) end
 local function turn(a) return math.atan2(sin(a),cos(a)) end
@@ -181,9 +183,6 @@ function D.impact(v,power,x,f,object)
     v.serial=v.serial+1
     v.impact=clamp(power/105,.09,1)
     v.cool=.215
-    if lateral and power>150 and object~="bench" and not v.tumble and not v.inverted then
-        v.tumble={angle=0,omega=clamp((power-122)*.136,3.8,13),dir=x<0 and 1 or -1}
-    end
     v.hit={incident=v.speed,heading=v.travel,id=v.serial,power=power,x=x,f=f,side=lateral,kind=object,force=v.impact,
         zone=lateral and 2+lr or (f>0 and 0 or 4)+lr}
     local c=v.corners
@@ -271,6 +270,123 @@ function D.barrier(v)
     v.pitch=-.11*v.impact
     return true
 end
+-- R80: does the car lose its footing? After every blow: how fast is it shoved sideways, how hard was it stopped by the nose.
+-- The rest (does it only rock, lie down on its side, roll) is worked out by the body itself (module Roll).
+D.SIDE=54 -- studs a second across the body from which the tyres trip
+function D.tips(v,s,h)
+    local hit=v.hit
+    if not hit or v.crashComplete or v.airborne or hit.kind=="bench" or hit.kind=="landing" then return end
+    if v.tipSerial~=v.serial then v.tipSerial=v.serial v.tipTime=1.1 v.tipNose=not hit.side and hit.power or 0 end
+    if (v.tipTime or 0)<=0 then return end
+    local first=v.tipTime>1.09
+    v.tipTime-=h
+    local vx,vz=D.velocity(v)
+    local across=vx*cos(v.yaw)+vz*sin(v.yaw)
+    local slide=abs(across)
+    local side=across<0 and -1 or 1
+    if slide>(first and D.SIDE or D.SIDE+22) then
+        D.tumble(v,s,{vx=vx,vz=vz,trip=clamp((slide-42)/46,0,1)*.9,roll=side*clamp((slide-46)*.032,0,2.4),vy=clamp((slide-46)*.08,0,7)})
+    elseif first and v.tipNose>92 then
+        local k=v.tipNose-78
+        D.tumble(v,s,{vx=vx,vz=vz,pitch=(hit.f>0 and 1 or -1)*clamp(k*.055,.6,5.2),roll=-hit.x*clamp(k*.012,0,1),vy=clamp(k*.02,0,3)})
+    end
+end
+function D.tumble(v,s,o)
+    if v.tumble then return end
+    local d=v.dims
+    o.x,o.y,o.z,o.yaw,o.w,o.dims=v.x,v.y,v.z,v.yaw,clamp(v.twist or 0,-3.4,3.4),d
+    o.track,o.axle=s.track,s.axle
+    local b=Roll.new(o) b.yaw0=v.yaw
+    v.tumble={b=b,look=v.yaw,frame=Roll.frame(b),x=v.x,z=v.z,vx=b.v.X,vz=b.v.Z,w=o.w,wait=0,push=0,dent=0,knocks={}}
+    v.tipTime=0 v.inverted=nil
+end
+function D.rolling(R,s,v,gas,steering,h)
+    local t=v.tumble local b=t.b
+    v.cool=max(0,v.cool-h) v.impact=max(0,v.impact-h*2.65) v.brake=true v.slide=0 v.steer=mix(v.steer,0,h*6) v.throttle=0 v.rpm=mix(v.rpm,.12,h*4)
+    if t.dead then v.speed=0 return true end
+    v.pitch,v.roll,v.bob=mix(v.pitch,0,h*9),mix(v.roll,0,h*9),mix(v.bob,0,h*9)
+    for i=1,4 do v.suspension[i]=mix(v.suspension[i],b.wheels>0 and 0 or -.11,h*8) end
+    local space=R.space
+    local function height(x,z,y)
+        if not space then return b.ground end
+        local g,kind=space.sample(x,z)
+        if not kind or kind=="water" or g>y+2.8 then return b.ground end -- the edge of the quay, a bridge overhead
+        return g
+    end
+    if t.lift then
+        t.k=min(1,t.k+h/.95)
+        t.frame=t.lift(t.k,height)
+        v.x,v.z,v.y=b.p.X,b.p.Z,b.ground
+        v.speed=0 v.kx,v.kz=nil,nil v.twist=0
+        t.x,t.z,t.vx,t.vz,t.w=v.x,v.z,0,0,0
+        if t.k>=1 then D.upright(v,b) end
+        return true
+    end
+    -- another car has run into it meanwhile (D.contact changed the plane figures): the body takes that over
+    local cx,cz=D.velocity(v)
+    if abs(cx-t.vx)+abs(cz-t.vz)>.6 or abs((v.twist or 0)-t.w)>.05 then
+        local k=sqrt((cx-t.vx)^2+(cz-t.vz)^2)
+        b.v=V(cx,b.v.Y+min(6,k*.07),cz) b.w-=V(0,(v.twist or 0)-t.w,0) b.still=0
+    end
+    if v.x~=t.x or v.z~=t.z then b.p+=V(v.x-t.x,0,v.z-t.z) end
+    local px,pz=b.p.X,b.p.Z
+    Roll.step(b,h,height,true)
+    if space then
+        local _,kind=space.sample(b.p.X,b.p.Z)
+        if not kind or kind=="water" then b.p=V(px,b.p.Y,pz) b.v=V(b.v.X*-.2,b.v.Y,b.v.Z*-.2)
+        else b.ground=height(b.p.X,b.p.Z,b.p.Y) end
+        t.wall=(t.wall or 0)-h
+        if t.wall<=0 then
+            t.wall=1/60
+            local push,nx,nz,wx,wz=space.push(b.p.X,b.p.Z,b.ground,Roll.yaw(b,v.yaw),7.7)
+            if push>0 then
+                local into=Roll.wall(b,push,nx,nz,wx,wz)
+                if into>16 then t.knocks[#t.knocks+1]={at=V(wx-nx*3.3,b.p.Y,wz-nz*3.3),power=into,kind="body"} end
+            end
+        end
+    end
+    v.yaw=turn(Roll.yaw(b,v.yaw))
+    v.x,v.z,v.y=b.p.X,b.p.Z,b.ground
+    D.setVelocity(v,b.v.X,b.v.Z) v.twist=clamp(-b.w.Y,-3.4,3.4) v.grade=0
+    t.x,t.z,t.w=v.x,v.z,v.twist t.vx,t.vz=D.velocity(v)
+    t.frame=Roll.frame(b)
+    t.look=turn(t.look+turn((b.v.X*b.v.X+b.v.Z*b.v.Z>140 and math.atan2(b.v.X,-b.v.Z) or t.look)-t.look)*min(1,h*.55))
+    -- every hard touch of the ground is heard and leaves a dent; the roof comes down with it
+    t.dent=max(0,t.dent-h)
+    for _,q in ipairs(b.hits) do
+        t.knocks[#t.knocks+1]={at=q.at,power=q.fall,kind=q.kind,slip=q.slip}
+        if q.kind=="roof" then v.roofDamage=min(.85,(v.roofDamage or 0)+max(0,q.fall-5)*.016) end
+        if q.fall>12 and t.dent<=0 then
+            t.dent=.34
+            local x,z=clamp(q.body.X/3.3,-1,1),clamp(-q.body.Z/7.7,-1,1)
+            v.cool=0
+            D.impact(v,clamp(q.fall*2.1,10,74),x,abs(z)<.55 and z*.9 or z,"roll")
+            v.tipSerial=v.serial v.tipTime=0
+        end
+    end
+    table.clear(b.hits)
+    for i=#t.knocks,7,-1 do table.remove(t.knocks,1) end
+    local up=Roll.up(b)
+    if up>.86 and b.wheels>=3 and b.t>.3 and b.w.X*b.w.X+b.w.Z*b.w.Z<.8 then D.upright(v,b) return true end
+    if b.still>.3 or b.t>5.5 then
+        if up>.86 then D.upright(v,b) return true end
+        t.down=true
+        if v.noLift then t.dead=true v.failed=true return true end -- a patrol car stays on its back
+        t.wait+=h
+        if abs(gas)>.3 or abs(steering)>.3 then t.push+=h end
+        if t.wait>.45 and t.push>.15 or t.wait>1.7 then t.k=0 t.lift=Roll.lift(b) end
+    end
+    return true
+end
+-- back on its wheels: the driving model takes over with the same speed, turn and lean
+function D.upright(v,b)
+    local x,_,z=(CFrame.Angles(0,-Roll.yaw(b,v.yaw),0):Inverse()*b.r):ToEulerAnglesXYZ()
+    v.yaw=turn(Roll.yaw(b,v.yaw)) v.x,v.z,v.y=b.p.X,b.p.Z,b.ground
+    D.setVelocity(v,b.v.X,b.v.Z) v.twist=clamp(-b.w.Y,-3,3)
+    v.pitch,v.roll=clamp(x,-.09,.09),clamp(z,-.14,.14) v.pitchVel,v.rollVel,v.rollRate=0,0,0
+    v.dy=0 v.airborne=false v.grade=0 v.obstacle=nil v.gear=1 v.shift=0
+    v.tumble=nil v.tipTime=0
+end
 function D.step(R,s,v,gas,steering,lock,h)
     v.design=s v.mid=s.name=="VETRA" or s.name=="ORBIT"
     v.temp=clamp((v.temp or 0)+h*((v.radiator or 0)*math.abs(gas)*.047-.009),0,1)
@@ -278,24 +394,9 @@ function D.step(R,s,v,gas,steering,lock,h)
     if v.crashComplete or v.failed then
         gas=0 steering=0 lock=true
     end
-    if v.tumble then
-        local t=v.tumble
-        if t.stop then
-            t.angle=mix(t.angle,t.stop,h*10)
-        else
-            t.omega=t.omega-h*(2.3+1.6*abs(sin(t.angle*2)))
-            t.angle=t.angle+t.omega*h
-            if t.omega<=0 then t.stop=math.floor(t.angle/math.pi+.5)*math.pi end
-        end
-        if t.angle>=math.pi*2 or t.stop and abs(t.stop-t.angle)<.012 then
-            if t.angle>math.pi*.5 and t.angle<math.pi*1.5 then
-                v.inverted=true v.failed=true
-            end
-            v.tumble=nil
-            v.roofDamage=max(v.roofDamage or 0,clamp(t.angle/math.pi,0,1))
-        end
-        gas=0 lock=true
-    end
+    if v.tumble then return D.rolling(R,s,v,gas,steering,h) end
+    D.tips(v,s,h)
+    if v.tumble then return D.rolling(R,s,v,gas,steering,h) end
     local speed=abs(v.speed)
     local sign=v.speed<0 and -1 or 1
     v.cool=max(0,v.cool-h)

@@ -645,6 +645,7 @@ end
     -- a sill, a torn bonnet) such a sheet was not drawn at all and one looked straight through the car. Only panes stay as they are.
     if p:IsA("MeshPart") and not PANE[e.cat] and not e.oneSided and not e.sourceInsert and not e.sourceLens and not e.sourceGauge
         and not (e.sourceLamp and e.sourceLamp.kind=="lens") then p.DoubleSided=true end
+    if e.oneSided and not PANE[e.cat] then p:SetAttribute("OneSided",true) end
     p.CastShadow=e.cat~="G" and e.size.Magnitude>1.2
     p.Size=e.size
 end
@@ -1971,6 +1972,44 @@ local function unbend(list)
     for _,b in ipairs(list) do if b.bone.Parent then b.bone.Transform=CFrame.identity end end
 end
 G.bendBones,G.unbendBones=bend,unbend
+-- R80: doors are not bent with the body, they hang on hinges: beside a crushed wing a gap of half a stud opened before and
+-- behind them and one looked into the car, where many sheets are drawn from one side only. Now a door goes with its opening: the
+-- four corners are taken by the same field, the door follows them, a little shorter or lower if the opening was squeezed.
+local function fieldAt(meta,F,p)
+    local g=meta.grid
+    local function cell(list,v)
+        local n,i=#list,1
+        while i<n-1 and v>list[i+1] do i+=1 end
+        return i,math.clamp((v-list[i])/(list[i+1]-list[i]),0,1)
+    end
+    local i,u=cell(g.x,p.X) local j,v=cell(g.y,p.Y) local k,w=cell(g.z,p.Z)
+    local d=Vector3.zero
+    for a=0,1 do for b=0,1 do for c=0,1 do
+        d+=F[i+a][j+b][k+c].d*((a==0 and 1-u or u)*(b==0 and 1-v or v)*(c==0 and 1-w or w))
+    end end end
+    return d
+end
+function G.doorFit(meta,F,side)
+    local h=meta.doors and meta.doors[side]
+    if not h or not h.z1 or not h.y1 or #meta.grid.x<2 or #meta.grid.y<2 or #meta.grid.z<2 then return nil end
+    local top=h.y0+(h.y1-h.y0)*.62 -- the shoulder line; the window frame goes on from there
+    local P={Vector3.new(h.x,h.y0,h.z),Vector3.new(h.x,top,h.z),Vector3.new(h.x,h.y0,h.z1),Vector3.new(h.x,top,h.z1)}
+    local Q={} for i,p in ipairs(P) do Q[i]=p+fieldAt(meta,F,p) end
+    local along,up=(Q[3]+Q[4]-Q[1]-Q[2])*.5,(Q[2]+Q[4]-Q[1]-Q[3])*.5
+    if along.Magnitude<.5 or up.Magnitude<.3 then return nil end
+    local Z=along.Unit
+    local Y=(up-Z*up:Dot(Z)).Unit
+    local from,to=(P[1]+P[2]+P[3]+P[4])*.25,(Q[1]+Q[2]+Q[3]+Q[4])*.25
+    local size=Vector3.new(1,math.clamp(up.Magnitude/(top-h.y0),.8,1.08),math.clamp(along.Magnitude/(h.z1-h.z),.72,1.12))
+    return {cf=CFrame.fromMatrix(to,Y:Cross(Z),Y,Z),from=from,size=size,hinge=CFrame.fromMatrix(to,Y:Cross(Z),Y,Z)*CFrame.new((Vector3.new(h.x,0,h.z)-from)*size)}
+end
+-- a part of the door in its fitted place, and how big it is there
+function G.doorPart(fit,cf,size)
+    local at=fit.cf*CFrame.new((cf.Position-fit.from)*fit.size)*cf.Rotation
+    local k=fit.size
+    local function long(v) return Vector3.new(v.X*k.X,v.Y*k.Y,v.Z*k.Z).Magnitude end
+    return at,Vector3.new(size.X*long(cf.RightVector),size.Y*long(cf.UpVector),size.Z*long(cf.LookVector))
+end
 -- Lamps: headlights glow at night (and stay lit glass by day), tail lights dim red, bright when braking.
 -- R49: categories L (head lamp unit), J (clear front lens), R (tail lamp unit), V (red rear lens), A (indicator).
 -- A lit lamp drops its texture first: Neon shows the texture, and a dark reflector texture "glowed" black.
@@ -2416,9 +2455,13 @@ local rest=rigid and p.HasSkinnedMesh
         local hinge=CFrame.new(h.x,0,h.z)
         local frame=rig.body.PrimaryPart.CFrame
         local sag=CFrame.Angles(0,0,(side=="L" and 1 or -1)*self.hang[side]*.12)
+        local fit=self.fit and self.fit[side]
+        if fit then hinge=fit.hinge end
         for _,k in ipairs(self.doors[side]) do
             if k.part.Parent==rig.body then
-                k.part.CFrame=frame*hinge*CFrame.Angles(0,ang,0)*sag*hinge:Inverse()*k.cf
+                local rest=k.cf
+                if fit then local size rest,size=G.doorPart(fit,k.cf,k.size) if (k.part.Size-size).Magnitude>.004 then k.part.Size=size end end
+                k.part.CFrame=frame*hinge*CFrame.Angles(0,ang,0)*sag*hinge:Inverse()*rest
             end
         end
     end
@@ -2585,10 +2628,19 @@ local rest=rigid and p.HasSkinnedMesh
                 table.remove(self.dents)
             end
         end
-        if v.inverted or v.tumble then self.roof=math.max(self.roof,v.inverted and .85 or .45) end
+        self.roof=math.max(self.roof,v.roofDamage or 0) -- R80: as hard as it came down on it (Dynamics.rolling)
         local F=G.crushField(meta,self.dents,self.roof)
         if #self.bones>0 then bend(self.bones,frame,F) end
         local moved=#self.bones
+        -- through a crushed body one sees sheets from behind: from the first blow on all of them are drawn from both sides
+        if not self.bothSides then
+            self.bothSides=true
+            for _,k in ipairs(self.parts) do if k.e.oneSided and k.part.Parent and k.part:IsA("MeshPart") and not PANE[k.e.cat] then k.part.DoubleSided=true end end
+        end
+        if moved>0 and not meta.doorStatic then
+            self.fit=self.fit or {}
+            for _,side in ipairs({"L","R"}) do if #self.doors[side]>0 and not self.torn["D"..side] then self.fit[side]=G.doorFit(meta,F,side) self:poseDoor(side) end end
+        end
         local cracks={v.front,v.damage[3],v.damage[4],v.rear}
         local heading=frame.LookVector
         local velocity=heading*(v.speed or 0)
@@ -2721,7 +2773,7 @@ local rest=rigid and p.HasSkinnedMesh
         if e.panel then p:SetAttribute("Panel",e.panel) end
         if e.cat=="G" then p:SetAttribute("Glass",true) end
         if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
-        if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf}) end
+        if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf,size=e.size}) end
         if e.caliperCorner then calipers[#calipers+1]={part=p,cf=e.cf,corner=e.caliperCorner} end
         if e.cat=="G" and not e.sourceGauge then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
@@ -2770,6 +2822,14 @@ function G.trafficCrush(obj,d,hit)
     end
     local F=G.crushField(rec.meta,rec.dents,0)
     bend(rec.bones,obj:GetPivot(),F)
+    if not rec.bothSides then
+        rec.bothSides=true
+        for _,p in ipairs(obj:GetChildren()) do if p:IsA("MeshPart") and p:GetAttribute("OneSided") then p.DoubleSided=true end end
+    end
+    if #rec.bones>0 and not rec.meta.doorStatic then
+        rec.fit={L=G.doorFit(rec.meta,F,"L"),R=G.doorFit(rec.meta,F,"R")}
+        for _,side in ipairs({"L","R"}) do if rec.fit[side] then G.trafficDoor(obj,side,rec.angle and rec.angle[side] or 0) end end
+    end
     -- street glass: cracks first, then gone (R44)
     if d then
         local zones={math.max(d[1] or 0,d[2] or 0),d[3] or 0,d[4] or 0,math.max(d[5] or 0,d[6] or 0)}
@@ -2792,8 +2852,15 @@ function G.trafficDoor(obj,side,angle)
     local hinge=CFrame.new(h.x,0,h.z)
     local frame=obj:GetPivot()
     local a=side=="L" and -angle or angle
+    rec.angle=rec.angle or {} rec.angle[side]=angle
+    local fit=rec.fit and rec.fit[side]
+    if fit then hinge=fit.hinge end
     for _,k in ipairs(rec.doors[side]) do
-        if k.part.Parent==obj then k.part.CFrame=frame*hinge*CFrame.Angles(0,a,0)*hinge:Inverse()*k.cf end
+        if k.part.Parent==obj and not k.part:GetAttribute("Torn") then
+            local rest=k.cf
+            if fit then local size rest,size=G.doorPart(fit,k.cf,k.size) if (k.part.Size-size).Magnitude>.004 then k.part.Size=size end end
+            k.part.CFrame=frame*hinge*CFrame.Angles(0,a,0)*hinge:Inverse()*rest
+        end
     end
 end
 function G.trafficReset(obj)
@@ -2801,6 +2868,10 @@ function G.trafficReset(obj)
     if not rec then return end
     rec.dents={}
     unbend(rec.bones)
+    if rec.fit then
+        rec.fit=nil rec.angle=nil
+        for _,side in ipairs({"L","R"}) do for _,k in ipairs(rec.doors[side]) do if k.part.Parent==obj and k.size then k.part.Size=k.size k.part.CFrame=obj:GetPivot()*k.cf end end end
+    end
     for _,g in ipairs(rec.glass or {}) do
         g.cracked=false g.part.Transparency=g.t
         for _,d in ipairs(g.part:GetChildren()) do if d.Name=="Cracks" then d:Destroy() end end

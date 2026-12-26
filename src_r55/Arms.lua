@@ -658,7 +658,16 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
     -- Cars take bullets too: glass breaks and enough hits set them on fire.
     if own_ and own_.Instance then
         for uid,a in pairs(flow.remote or {}) do
-            if a.obj and not a.boomed and own_.Instance:IsDescendantOf(a.obj) then remote:FireServer("carhit",uid,own_.Position) A.hitMark(1) return end
+            if a.obj and not a.boomed and own_.Instance:IsDescendantOf(a.obj) then
+                -- R80: the car of another player: his glass cracks and falls out, tyres burst, holes stay (module Traffic: markRemote)
+                local cf=a.obj:GetPivot()
+                local q=(cf:PointToObjectSpace(own_.Position)-V3(0,2,0))/V3(3.75,2.3,8)
+                remote:FireServer("carhit",uid,own_.Position,q,cf:VectorToObjectSpace(d))
+                local _,_,out=flow:markRemote(a,own_.Instance,own_.Position,d,own_.Normal,harm)
+                A.hitMark(1)
+                if out then streak(out,out+d*40,function() end) end
+                return
+            end
         end
         local handled,boom,who,_,out=flow:shot(own_.Instance,own_.Position,harm,d,own_.Normal)
         if not handled then
@@ -788,6 +797,9 @@ function A.carBoom(uid,at,yaw)
 end
 if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,struck,far_)
     if op=="blast" then A.landed(uid,origin,hitPos,hit,struck)
+    elseif op=="carmark" then -- somebody else's bullet in the car of a player who is not me
+        local a=flow.remote and flow.remote[uid]
+        if a and a.obj and a.obj.Parent and not a.boomed and typeof(origin)=="Vector3" and typeof(hitPos)=="Vector3" then flow:markFrom(a,origin,hitPos) end
     elseif op=="fly" then A.fly(uid,origin,hitPos,hit,struck,far_)
     elseif op=="carboom" then A.carBoom(uid,origin,hitPos)
     elseif op=="mark" then A.hitMark(uid)

@@ -637,7 +637,7 @@ task.spawn(function()
         end
     end
 end)
-net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
+net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
     if x=="perf" then
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
@@ -666,6 +666,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
     last[p]=now
     if not (valid(x,14000) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
         and valid(index,80) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
+    if tilt~=nil and not (valid(tilt,16777215) and tilt>=0 and tilt%1==0) then tilt=nil end -- R80: how a rolling car lies, for the eyes only
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -13900 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
@@ -688,7 +689,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage)
             local c=peer:GetAttribute("OnFoot") and peer.Character
             local r=c and c:FindFirstChild("HumanoidRootPart")
             local at=r and r.Position or carAt[peer]
-            if not at or (at.X-x)^2+(at.Z-z)^2<900^2 then net:FireClient(peer,p.UserId,x,y,z,b,g,index,paint,damage) end
+            if not at or (at.X-x)^2+(at.Z-z)^2<900^2 then net:FireClient(peer,p.UserId,x,y,z,b,g,index,paint,damage,tilt) end
         end
     end
 end)
@@ -1322,7 +1323,9 @@ function Atelier.hurtCar(v,amount,by)
     if by then armsRemote:FireClient(by,"mark",left<=0 and 3 or 1) if stars(by)==0 then Wanted.add(by,1,"car") end end
 end
 -- a bullet of p struck the car of another player on p's device: the car must be near the line of the last shot
-function Atelier.carHit(p,uid,pos)
+-- R80: where in the body: q from -1 to 1 across, up and along (as the police's bullets, Force.hit), dir: its way in the car's own frame.
+-- The shooter's device sees the car where it is drawn and tells both; here they only choose the pane, tyre or panel.
+function Atelier.carHit(p,uid,pos,q,dir)
     local s=Atelier.shots[p]
     if not s or os.clock()-s.t>1.2 or s.left<=0 or type(uid)~="number" or typeof(pos)~="Vector3" then return end
     local v=Players:GetPlayerByUserId(uid)
@@ -1334,7 +1337,21 @@ function Atelier.carHit(p,uid,pos)
     end
     if not ok then return end
     s.left-=1
+    if typeof(q)=="Vector3" and typeof(dir)=="Vector3" and q.Magnitude<4 and dir.Magnitude>.5 and dir.Magnitude<1.5 and v:GetAttribute("OnFoot")~=true then
+        Force.mark(v,Vector3.new(math.clamp(q.X,-1,1),math.clamp(q.Y,-1,1),math.clamp(q.Z,-1,1)),dir.Unit,p)
+    end
     Atelier.hurtCar(v,s.w.damage*.22*Atelier.shoot.fade(s.k,s.w.range,math.max(0,ok)),p)
+end
+-- a bullet in the car of v is seen by everybody near: holes, cracked and fallen panes, flat tyres
+Force.spread=function(v,q,dir,by)
+    local at=carAt[v] if not at then return end
+    for _,peer in ipairs(Players:GetPlayers()) do
+        if peer~=v and peer~=by then
+            local r=peer.Character and peer.Character:FindFirstChild("HumanoidRootPart")
+            local pos=peer:GetAttribute("OnFoot") and r and r.Position or carAt[peer]
+            if pos and (pos-at).Magnitude<420 then armsRemote:FireClient(peer,"carmark",v.UserId,q,dir) end
+        end
+    end
 end
 function Atelier.detonate(f,pos)
     if f.done then return end
@@ -1438,7 +1455,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         return
     end
     if op=="boom" then Atelier.report(p,origin,direction) return end
-    if op=="carhit" then Atelier.carHit(p,origin,direction) return end
+    if op=="carhit" then Atelier.carHit(p,origin,direction,ads,requestTool) return end
     if op~="fire" and op~="reload" then return end
     local c=p.Character
     local root,h=rootOf(p)

@@ -25,7 +25,7 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 89, "Incomplete game scripts")
+    assert(count == 90, "Incomplete game scripts")
     -- R57: the car materials must travel in the file: a running game may not write their maps
     local shelf=place:GetService("MaterialService")
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
@@ -49,8 +49,10 @@ end
 local function readModule(name)
     local src=sources[name]:gsub('local Cabin=require%b()',"local Cabin={}") -- the cockpit interiors are tested in the engine
     src=src:gsub('local Force=require%b()',"local Force=R68")
+    src=src:gsub('local Roll=require%b()',"local Roll=ROLL")
     return luau.load(src, {environment=safe, injectGlobals=false, debugName=name})()
 end
+safe.ROLL=readModule("Roll")
 local R,D,cars = readModule("Region"),readModule("Dynamics"),readModule("Motors")
 assert(#cars >= 6 and #R.routes == 5)
 assert(place.ServerScriptService.Apex.MidtownService.ClassName=="Script")
