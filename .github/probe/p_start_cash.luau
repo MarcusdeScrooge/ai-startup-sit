@@ -4384,14 +4384,32 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
+report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+local AR=G.arms
+AR.view=function()return VIEW end
+local function onFoot(at)
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})player:SetAttribute("Wanted",0)player:SetAttribute("InApartment",false)player:SetAttribute("NoCar",false)
+local ch=player.Character ch.HumanoidRootPart.Anchored=false ch:PivotTo(CFrame.new(at))player:SetAttribute("OnFoot",true)street.menu=false frames(6)return ch
+end
+local function hold_(k)local ch=player.Character H.profile[me].owned[k]=true
+for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
+local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
+if not tool then H.giveWeapon(me,k)for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end end
+if tool then tool.Parent=ch end frames(2)AR.state.raise=0 return tool end
+local function look(at)local e=player.Character.HumanoidRootPart.Position+Vector3.new(0,1.95,0)for _=1,14 do local c=camera.CFrame local d=(at-c.Position).Unit street.yaw=math.atan2(-d.X,-d.Z)street.pitch=math.asin(d.Y)AR.state.pr=0 AR.state.yr=0 frames(1)end end
+local function dummy(at,police)local m=player.Character:Clone()for _,t in ipairs(m:GetDescendants())do if t:IsA("Tool")or t:IsA("IKControl")then t:Destroy()end end m.Name="TestTarget"m:SetAttribute("Police",police)m.HumanoidRootPart.Anchored=true m:PivotTo(CFrame.new(at))m.Parent=workspace:FindFirstChild("MidtownPatrol")or workspace return m end
+local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)task.wait()end end
+local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
+local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
+local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
 guard("cash",function() 
 local V=Vector3.new local S,K=H.convoy,G.convoy local Gu=H.guards assert(S and K and Gu,"module missing")local pr=H.profile[me]
 local t0=os.clock()while not(G.truckReady and G.truckReady("cash"))and os.clock()-t0<40 do task.wait(.5)end assert(G.truckReady("cash"),"truck not loaded")
 index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()player:SetAttribute("Wanted",0)place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})frames(5)
 if player:GetAttribute("CashTruck")==nil then S.offer(me)end
-local first for q=1,1800 do frames(1,1/30,10)if q%6==0 then task.wait()end if K.car and not first then first=q report("CASH truck in traffic after",string.format("%.1f s",q/30),"distance",math.floor(math.sqrt((K.car.x-v.x)^2+(K.car.z-v.z)^2)),"drawn already",K.car.obj~=nil)assert(not K.car.obj,"appeared in sight")end if first and q>first+240 then break end end
+local first for q=1,1800 do frames(1,1/30,10)if q%6==0 then task.wait()end if K.car and not first then first=q report("CASH truck in traffic after",string.format("%.1f s",q/30),"distance",math.floor(math.sqrt((K.car.x-v.x)^2+(K.car.z-v.z)^2)),"drawn already",K.car.obj~=nil)assert(not K.car.obj,"appeared in sight")end if first and q>first+900 then break end end
 assert(first and K.car,"no truck in the traffic")
-local a=K.car local x0,z0=a.x,a.z local seen
+local a=K.car local x0,z0=a.x,a.z local seen local far=0 for q=1,1400 do frames(1,1/30,10)if q%6==0 then task.wait()end if K.car~=a then break end far=math.max(far,(a.x-x0)^2+(a.z-z0)^2)end a=K.car assert(a)report("CASH driven in 47 s",math.floor(math.sqrt(far)),"speed",math.floor(a.velocity),"why",a.why,"leader",a.lead~=nil,"extra",a.extra)x0,z0=a.x,a.z
 for q=1,2400 do v.speed=0 place({x=a.x+math.cos(a.yaw)*14-math.sin(a.yaw)*30,y=0,z=a.z+math.sin(a.yaw)*14+math.cos(a.yaw)*30,yaw=a.yaw})flow.protect=flow.time+3 frames(1,1/30,10)if q%6==0 then task.wait()end if a.obj then seen=seen or q if q>seen+200 then break end end end
 assert(a.obj and a.cash,"truck never drawn")local box,size=a.obj:GetBoundingBox()local kit=a.obj:GetAttribute("Kit")
 report("CASH drawn",kit,string.format("%.1fx%.1fx%.1f",size.X,size.Y,size.Z),"driven",math.floor(math.sqrt((a.x-x0)^2+(a.z-z0)^2)),"speed",math.floor(a.velocity),"driver",a.driverActor~=nil)assert(kit=="r73_cash")
@@ -4422,24 +4440,6 @@ player:SetAttribute("CashTruck",77)S.ask={}assert(not S.hit(me,76,v.x,v.z,0)and 
 S.close(s)live_(.4)assert(next(K.drawn)==nil and#K.boxes==0,"truck left behind")
 player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)report("CASH PASS")
 end)
-report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-local AR=G.arms
-AR.view=function()return VIEW end
-local function onFoot(at)
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})player:SetAttribute("Wanted",0)player:SetAttribute("InApartment",false)player:SetAttribute("NoCar",false)
-local ch=player.Character ch.HumanoidRootPart.Anchored=false ch:PivotTo(CFrame.new(at))player:SetAttribute("OnFoot",true)street.menu=false frames(6)return ch
-end
-local function hold_(k)local ch=player.Character H.profile[me].owned[k]=true
-for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
-local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
-if not tool then H.giveWeapon(me,k)for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end end
-if tool then tool.Parent=ch end frames(2)AR.state.raise=0 return tool end
-local function look(at)local e=player.Character.HumanoidRootPart.Position+Vector3.new(0,1.95,0)for _=1,14 do local c=camera.CFrame local d=(at-c.Position).Unit street.yaw=math.atan2(-d.X,-d.Z)street.pitch=math.asin(d.Y)AR.state.pr=0 AR.state.yr=0 frames(1)end end
-local function dummy(at,police)local m=player.Character:Clone()for _,t in ipairs(m:GetDescendants())do if t:IsA("Tool")or t:IsA("IKControl")then t:Destroy()end end m.Name="TestTarget"m:SetAttribute("Police",police)m.HumanoidRootPart.Anchored=true m:PivotTo(CFrame.new(at))m.Parent=workspace:FindFirstChild("MidtownPatrol")or workspace return m end
-local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)task.wait()end end
-local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
-local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
-local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
