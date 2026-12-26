@@ -1312,6 +1312,10 @@ local TRUCK={
     Blink={0xE8862A,Enum.Material.SmoothPlastic,0,.1},Tire={0x15171A,Enum.Material.SmoothPlastic,0,0},Rim={0x9AA0A6,Enum.Material.Metal,0,.14},
 }
 G.TRUCKS={cash={id="r73_cash",half=3.75,long=21.8,extra=5,seat=V(-1.75,5.1,-1.9),board={y=5.6,z=4.2,w=8.4,h=2.5}},swat={id="r73_swat",half=4.95,long=20,extra=4,seat=V(-1.9,5.2,-2.6),board={y=5.0,z=2.6,w=8.6,h=2.6}}}
+function G.truckReady(kind)
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild(G.TRUCKS[kind].id)
+    return src~=nil and src:FindFirstChild("REF",true)~=nil and (not src:GetAttribute("Parts") or #src:GetDescendants()>=src:GetAttribute("Parts"))
+end
 function G.truck(kind,paint,lines) -- lines: what is written on the sides
     local T=G.TRUCKS[kind]
     local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")

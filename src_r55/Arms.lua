@@ -692,7 +692,7 @@ local function wave(origin,radius,force,mine,depth)
             if depth<4 then task.delay(.3+math.random()*.35,wave,at,9,15,mine,depth+1) end
         elseif near>.2 then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
     end
-    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {} hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil end) end end
+    for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 160 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil end) end end
     for _,cop in ipairs(street.cops) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) end) end end
     for _,m in ipairs(Peds.near and Peds.near(origin,radius+2) or {}) do
         local r=m.PrimaryPart
@@ -1308,6 +1308,10 @@ function A.robTick()
             if stage==1 then mine=true line(bank:GetAttribute("Pause") and "ВЕРНИТЕСЬ К ПАНЕЛИ" or "ВЗЛОМ ХРАНИЛИЩА",bank:GetAttribute("Pause") and "ВЗЛОМ ОСТАНОВЛЕН" or "МОЖНО ОТСТРЕЛИВАТЬСЯ, НЕ УХОДИТЕ ДАЛЕКО",floor(part*100).."%",bank:GetAttribute("Pause") and (R.bank.frame*CF(7.7,4.7,56)).Position or nil,part,bank:GetAttribute("Pause") and P.red or P.fg)
             elseif stage==2 then mine=true line("ЗАБЕРИТЕ ДЕНЬГИ","ПОДОЙДИТЕ К МЕШКАМ, ОСТАЛОСЬ:",tostring(bank:GetAttribute("Left") or 0),(R.bank.frame*CF(0,3,64)).Position) end
         end
+    end
+    if mine==nil and G.convoy and pos and street.on then
+        local a1,a2,far_,at_=G.convoy.goal(pos)
+        if a1 then mine=true job.door=nil line(a1,a2,far_,at_) end
     end
     if mine==nil and job.sum and job.spot then
         if player:GetAttribute("Getaway")==nil and now-job.t>1.5 then job.sum=nil job.spot=nil

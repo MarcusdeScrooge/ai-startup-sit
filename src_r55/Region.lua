@@ -271,6 +271,10 @@ store(80,782,1963,-1,810,"SAGE RX","Аптека",0x17796B,"pharmacy")
 store(15,-1410,2713,-1,-1380,"STACK HOUSE","Бургерная",0xBD492F,"burger")
 store(105,1228,1682,1,1200,"PARK PANTRY","Продукты",0x385836,"market")
 store(131,1812,2100,-1,1840,"ELM BAKES","Пекарня",0x85546B,"bakery")
+-- R74: bank branches. The bigger the house, the more money and the more guards (Teller.BANKS)
+store(39,-668,2713,-1,-640,"GARMENT SAVINGS","Банк",0x3A4A7A,"credit")
+store(106,1172,1963,-1,1200,"EASTSIDE CREDIT","Банк",0x2C5C4E,"credit")
+store(54,142,1970,-1,170,"FIFTH TRUST","Банк",0x5A3B2C,"trust")
 R.places[11].desc="Маркет 24/7   •   TIDE BANK в 82 м к северу"
 -- R63: walk-in boutiques are explicitly not robbery targets.
 R.boutiques={}

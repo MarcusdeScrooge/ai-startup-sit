@@ -107,13 +107,57 @@ local function officer(players)
     pistol.Name="Sidearm" pistol.Transparency=1
     return m
 end
+-- a body that walks, and falls like one: joints become ball sockets. For officers and for guards (module Guards).
+function Cops.rig(m,h,r)
+    local debris=game:GetService("Debris")
+    h.Died:Connect(function()
+        debris:AddItem(m,12)
+        -- Ragdoll: joints become ball sockets and the body takes the last hit's push. No blood.
+        pcall(function()
+            for _,j in ipairs(m:GetDescendants()) do
+                if j:IsA("Motor6D") and j.Part0 and j.Part1 then
+                    local a0=Instance.new("Attachment") a0.CFrame=j.C0 a0.Parent=j.Part0
+                    local a1=Instance.new("Attachment") a1.CFrame=j.C1 a1.Parent=j.Part1
+                    local b=Instance.new("BallSocketConstraint") b.Attachment0=a0 b.Attachment1=a1
+                    b.LimitsEnabled=true b.UpperAngle=55 b.TwistLimitsEnabled=true b.TwistLowerAngle=-40 b.TwistUpperAngle=40 b.Parent=j.Part0
+                    j.Enabled=false
+                end
+            end
+            local root=m:FindFirstChild("HumanoidRootPart")
+            if root then root.CanCollide=false end
+            for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p~=root then p.CanCollide=true end end
+            local push=m:GetAttribute("LastHit")
+            local torso=m:FindFirstChild("UpperTorso")
+            if torso and typeof(push)=="Vector3" then torso:ApplyImpulse(push*torso.AssemblyMass*28) end
+            h:ChangeState(Enum.HumanoidStateType.Physics)
+        end)
+    end)
+    local anim=h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)
+    local tracks,current={}
+    for i,id in ipairs({507777826,507767714}) do
+        local clip=Instance.new("Animation")
+        clip.AnimationId="rbxassetid://"..id
+        local ok,track=pcall(anim.LoadAnimation,anim,clip)
+        if ok then track.Looped=true tracks[i]=track end
+        clip:Destroy()
+    end
+    h.Running:Connect(function(speed)
+        local nextTrack=speed>1 and tracks[speed>12 and 2 or 1] or nil
+        if nextTrack~=current then
+            if current then current:Stop(.15) end
+            current=nextTrack
+            if current then current:Play(.14) end
+        end
+        if current then current:AdjustSpeed(math.clamp(speed/(speed>12 and 16 or 10),.5,1.3)) end
+    end)
+end
 function Cops.start(store)
     local R=require(store:WaitForChild("Region"))
     local players=game:GetService("Players")
     local storage=game:GetService("ServerStorage")
     local pathfinding=game:GetService("PathfindingService")
     local debris=game:GetService("Debris")
-    local group=Instance.new("Folder",workspace) group.Name="MidtownPatrol"
+    local group=workspace:FindFirstChild("MidtownPatrol") or Instance.new("Folder",workspace) group.Name="MidtownPatrol"
     local squads,camera={},{}
     local function clearCars(s)
         for _,vehicle in ipairs(s.cars) do vehicle:Destroy() end
@@ -186,46 +230,8 @@ function Cops.start(store)
             last=hp
         end)
         table.insert(s,a)
-        h.Died:Connect(function()
-            debris:AddItem(m,12)
-            -- Ragdoll: joints become ball sockets and the body takes the last hit's push. No blood.
-            pcall(function()
-                for _,j in ipairs(m:GetDescendants()) do
-                    if j:IsA("Motor6D") and j.Part0 and j.Part1 then
-                        local a0=Instance.new("Attachment") a0.CFrame=j.C0 a0.Parent=j.Part0
-                        local a1=Instance.new("Attachment") a1.CFrame=j.C1 a1.Parent=j.Part1
-                        local b=Instance.new("BallSocketConstraint") b.Attachment0=a0 b.Attachment1=a1
-                        b.LimitsEnabled=true b.UpperAngle=55 b.TwistLimitsEnabled=true b.TwistLowerAngle=-40 b.TwistUpperAngle=40 b.Parent=j.Part0
-                        j.Enabled=false
-                    end
-                end
-                local root=m:FindFirstChild("HumanoidRootPart")
-                if root then root.CanCollide=false end
-                for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p~=root then p.CanCollide=true end end
-                local push=m:GetAttribute("LastHit")
-                local torso=m:FindFirstChild("UpperTorso")
-                if torso and typeof(push)=="Vector3" then torso:ApplyImpulse(push*torso.AssemblyMass*28) end
-                h:ChangeState(Enum.HumanoidStateType.Physics)
-            end)
-        end)
-        local anim=h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)
-        local tracks,current={}
-        for i,id in ipairs({507777826,507767714}) do
-            local clip=Instance.new("Animation")
-            clip.AnimationId="rbxassetid://"..id
-            local ok,track=pcall(anim.LoadAnimation,anim,clip)
-            if ok then track.Looped=true tracks[i]=track end
-            clip:Destroy()
-        end
-        h.Running:Connect(function(speed)
-            local nextTrack=speed>1 and tracks[speed>12 and 2 or 1] or nil
-            if nextTrack~=current then
-                if current then current:Stop(.15) end
-                current=nextTrack
-                if current then current:Play(.14) end
-            end
-            if current then current:AdjustSpeed(math.clamp(speed/(speed>12 and 16 or 10),.5,1.3)) end
-        end)
+        Cops.rig(m,h,r)
+        h.Died:Connect(function() if Force.drop then Force.drop(a.weapon or "pistol",r.Position,a) end end)
     end
     local function pursue(a,target,t,filter,s)
         local origin=a.r.Position
@@ -354,7 +360,7 @@ function Cops.start(store)
             local a=s[i]
             local dist=(a.r.Position-target).Magnitude
             if not a.m.Parent or a.h.Health<=0 or dist>204 or i>count or a.r.Position.Y< -30 then
-                if a.h.Health>0 then a.m:Destroy() end
+                if a.h.Health>0 then a.m:Destroy() elseif Force.drop then Force.drop(a.weapon or "pistol",a.r.Position,a) end
                 table.remove(s,i)
                 continue
             end

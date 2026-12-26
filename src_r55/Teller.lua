@@ -5,6 +5,12 @@ local Teller={}
 local C,V=CFrame.new,Vector3.new
 local cooldown=300
 Teller.FEAR,Teller.CASH,Teller.PATIENCE,Teller.BONUS=2.2,5.5,4,.25
+-- R74, banks by size. sum: what lies in the till; cash: seconds until the bag is full; posts: guards (x,z in front of the counter, weapon)
+Teller.BANKS={
+    credit={sum={5000,9000},cash=11,rest=600,posts={{-9,9,"pistol"},{9.5,17,"shotgun"}}},
+    trust={sum={11000,18000},cash=16,rest=780,posts={{-7,5,"pistol"},{9.5,9,"rifle"},{-10,18,"shotgun"},{8,19,"rifle"}}},
+}
+Teller.VAULT={sum={35000,60000},posts={{-9,-6,"rifle"},{9,-6,"rifle"},{-12.5,20,"shotgun"},{12.5,27,"pistol"},{-12,47,"rifle"},{12.5,42,"rifle"}}}
 -- One step of a robbery. on: the weapon points at the cashier right now. Returns "alarm", "done" or "lost" when it happens.
 function Teller.step(job,dt,on)
     if on then job.idle=0 else job.idle=(job.idle or 0)+dt end
@@ -16,8 +22,8 @@ function Teller.step(job,dt,on)
     else
         if on then job.time=(job.time or 0)+dt end
         -- he counts notes, so the sum grows in visible steps
-        job.bag=math.floor(job.total*math.min(1,math.floor((job.time or 0)/.5)*.5/Teller.CASH))
-        if (job.time or 0)>=Teller.CASH then job.bag=job.total return "done" end
+        job.bag=math.floor(job.total*math.min(1,math.floor((job.time or 0)/.5)*.5/(job.cash or Teller.CASH)))
+        if (job.time or 0)>=(job.cash or Teller.CASH) then job.bag=job.total return "done" end
         if job.idle>Teller.PATIENCE then return "lost" end
     end
 end
@@ -34,6 +40,8 @@ function Teller.start(store)
     local limits={market={300,620},coffee={200,390},burger={285,480},gems={1100,1500},
         pharmacy={575,870},fuel={650,980},bakery={215,430}}
     local staff,alerted={},{}
+    local Guards=require(store:WaitForChild("Guards"))
+    local watch_={} -- till → its guards
     local jobs,busy,openAt,away={},{},{},{} -- player → robbery, till → robber, till → time, player → getaway
     local remote=Instance.new("RemoteEvent")
     remote.Name="ShopVisit"
@@ -71,8 +79,10 @@ function Teller.start(store)
         if type(id)~="number" or not R.stores[id] or jobs[p] or busy[id] or (openAt[id] or 0)>now() then return end
         local root,employee=activeRoot(p),staff[id]
         if not root or p:GetAttribute("OnFoot")~=true or type(p:GetAttribute("Cash"))~="number" or not employee or employee.Health<=0 or not inside(id,root) or not R.holdUp(gunOf(p),true) then return end
-        local range=limits[R.stores[id].kind]
-        local job={id=id,stage=1,fear=0,bag=0,total=math.random(range[1],range[2]),start=now()}
+        local house=Teller.BANKS[R.stores[id].kind]
+        local range=house and house.sum or limits[R.stores[id].kind]
+        local job={id=id,stage=1,fear=0,bag=0,total=math.random(range[1],range[2]),start=now(),house=house,cash=house and house.cash}
+        if watch_[id] then Guards.alarm(watch_[id],p) end
         jobs[p]=job busy[id]=p
         local counter=counters[id]
         counter:SetAttribute("Total",job.total) counter:SetAttribute("Robber",p.UserId) counter:SetAttribute("Stage",1) counter:SetAttribute("PanicUntil",now()+14)
@@ -89,7 +99,7 @@ function Teller.start(store)
     end
     Teller.escape=escape
     local function pay(p,job,part)
-        openAt[job.id]=now()+cooldown counters[job.id]:SetAttribute("NextOpen",openAt[job.id])
+        openAt[job.id]=now()+(job.house and job.house.rest or cooldown) counters[job.id]:SetAttribute("NextOpen",openAt[job.id])
         if job.bag<=0 then return end
         local ok,paid=pcall(Economy.add,p,job.bag,"robbery")
         if not ok or type(paid)~="number" then warn("Cash register credit failed",job.id) return end
@@ -112,7 +122,8 @@ function Teller.start(store)
                 local what=Teller.step(job,dt,threat(p,job.id,root))
                 if what=="alarm" then
                     counter:SetAttribute("Started",now())
-                    if (p:GetAttribute("Wanted") or 0)<1 then wanted:Invoke("add",p,1,"alarm") else wanted:Invoke("seen",p) end
+                    local least=job.house and 2 or 1
+                    if (p:GetAttribute("Wanted") or 0)<least then wanted:Invoke("add",p,least-(p:GetAttribute("Wanted") or 0),"alarm") else wanted:Invoke("seen",p) end
                     job.patrol=true pcall(wanted.Invoke,wanted,"patrolOpen",p,"store"..job.id,job.start)
                 end
                 if what=="done" then free(p) pay(p,job)
@@ -183,6 +194,12 @@ function Teller.start(store)
         counter.Name="Till"..id counter.CanCollide=false counter.CanQuery=false
         for _,k in ipairs({"Started","Robber","NextOpen","Stage","Fear","Bag","Total"}) do counter:SetAttribute(k,0) end
         counters[id]=counter
+        local house=Teller.BANKS[site.kind]
+        if house then
+            local posts={}
+            for i,q in ipairs(house.posts) do local at=site.frame*V(q[1],3.4,q[2]) posts[i]={cf=CFrame.lookAt(at,site.frame*V(q[1]*.3,3.4,-6)),gun=q[3]} end
+            watch_[id]=Guards.group({at=site.frame*V(0,3,14),posts=posts,reach=9,hear=34,cap=3,stars=2,near=210,warn=13,barrels=#posts>2 and 3 or 2,sight=70,respawn=260,tag="ОХРАНА"})
+        end
         -- A real server Humanoid lets NYD_Shot resolve the same cashier for every player.
         task.spawn(function()
             local bank=game:GetService("ReplicatedStorage"):WaitForChild("MidtownPeople")
@@ -279,7 +296,7 @@ function Teller.start(store)
 end
 -- One vault per server. Time, custody and reward are all server-side: the lock is broken in DRILL seconds while the robber is
 -- near (he may shoot back meanwhile), then he walks to the three bags.
-Teller.DRILL,Teller.LEAVE=14,8
+Teller.DRILL,Teller.LEAVE=30,9
 function Teller.vault()
     local state={closed=0}
     function state.begin(p,t)
@@ -403,10 +420,14 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         return q.Z<57 and q.Y>0 and q.Y<10 and R.holdUp(gun,true) and p:GetAttribute("Cash")~=nil
     end
     local citizens={}
-    local guard,threat,panic,nextShot=nil,nil,0,0
-    local warned,warned0=0,nil
+    local threat,panic=nil,0
+    local Guards=require(store:WaitForChild("Guards"))
+    local posts={}
+    for i,q in ipairs(Teller.VAULT.posts) do local at=f*V(q[1],3.4,q[2]) posts[i]={cf=CFrame.lookAt(at,f*V(q[1]*.4,3.4,q[2]<0 and -40 or -10)),gun=q[3]} end
+    local group=Guards.group({at=f*V(0,3,24),posts=posts,reach=12,hear=46,cap=4,stars=2,near=260,warn=13,barrels=3,sight=95,respawn=420,tag="ОХРАНА"})
+    Teller.tide=group
     local function alert(p)
-        threat=p panic=now()+14
+        threat=p panic=now()+14 if p then Guards.alarm(group,p) end
         bank:SetAttribute("PanicUntil",panic)
         if not alarm.IsPlaying then alarm:Play() end
     end
@@ -424,7 +445,7 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
         local t=now()
         if valid(p) and state.begin(p,t) then
             bank:SetAttribute("StartTime",t) bank:SetAttribute("User",p.UserId) bank:SetAttribute("Stage",1) bank:SetAttribute("Part",0)
-            alert(p) pcall(wanted.Invoke,wanted,"add",p,2,"tide_alarm")
+            alert(p) pcall(wanted.Invoke,wanted,"add",p,math.max(0,3-(p:GetAttribute("Wanted") or 0)),"tide_alarm")
             pcall(wanted.Invoke,wanted,"patrolOpen",p,"bank",t)
         end
     end)
@@ -443,23 +464,6 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
             table.insert(citizens,{m,cf})
         end
         for _,side in ipairs({-1,1}) do actor(side*21,28,side*1.57,0) end
-        while bank.Parent do
-            guard=actor(-12,48,0,4)
-            guard.Name="Tide Security"
-            local badge=Instance.new("BillboardGui",guard.Head)
-            badge.Size=UDim2.fromOffset(85,18) badge.StudsOffset=V(0,1.6,0) badge.MaxDistance=47
-            local tag=Instance.new("TextLabel",badge) tag.Size=UDim2.fromScale(1,1)
-            tag.Text="ОХРАНА" tag.TextColor3=color(cream) tag.BackgroundColor3=color(dark)
-            guard:SetAttribute("Guard",true) guard:SetAttribute("Aim",true) game:GetService("CollectionService"):AddTag(guard,"NYDActor")
-            local gun=Instance.new("Part")
-            gun.Size=V(.25,.33,1.26) gun.Color=color(dark) gun.CanCollide=false gun.CanQuery=false gun.Massless=true
-            gun.CFrame=guard.RightHand.CFrame*C(0,-.12,-.41) gun.Parent=guard
-            local weld=Instance.new("WeldConstraint",gun) weld.Part0=guard.RightHand weld.Part1=gun
-            repeat task.wait(.4) until guard.Humanoid.Health<=0
-            guard:PivotTo(guard:GetPivot()*C(0,-2.1,0)*CFrame.Angles(1.56,0,0))
-            task.wait(9) guard:Destroy() guard=nil
-            task.wait(90)
-        end
     end)
     local down,step=false,0
     while bank.Parent do
@@ -476,9 +480,9 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
                 bank:SetAttribute("Part",math.floor(job.part*50)/50) bank:SetAttribute("Pause",not near) panic=math.max(panic,t+8)
                 if what=="lost" then state.cancel(job) reset(job) remote:FireClient(job.p,"say","ВЗЛОМ СОРВАН")
                 elseif what=="open" then
-                    state.closed=t+900 bank:SetAttribute("NextOpen",state.closed) job.sum=math.random(15000,30000) job.limit=t+60 job.got=0
+                    state.closed=t+900 bank:SetAttribute("NextOpen",state.closed) job.sum=math.random(Teller.VAULT.sum[1],Teller.VAULT.sum[2]) job.limit=t+60 job.got=0
                     bank:SetAttribute("Stage",2) bank:SetAttribute("Left",3) pad.Enabled=false
-                    pcall(wanted.Invoke,wanted,"add",job.p,2,"tide_vault")
+                    pcall(wanted.Invoke,wanted,"add",job.p,1,"tide_vault")
                 end
             else
                 for i=1,3 do
@@ -502,27 +506,6 @@ function Teller.bank(store,R,wallet,wanted,shots,remote)
             if not hot then alarm:Stop() end
             for _,a in ipairs(citizens) do
                 a[1]:PivotTo(hot and a[2]*C(0,-2.1,0)*CFrame.Angles(-1.56,0,0) or a[2])
-            end
-        end
-        if hot and threat and t>=nextShot and guard and guard.Humanoid.Health>0 and (guard:GetAttribute("Tased") or 0)<=os.clock() then
-            nextShot=t+1.8
-            local r=root(threat)
-            if r and (r.Position-guard.Head.Position).Magnitude<68 then
-                local delta=r.Position-guard.Head.Position
-                local flat=V(delta.X,0,delta.Z)
-                local at=guard:GetPivot().Position
-                if flat.Magnitude>.1 then guard:PivotTo(CFrame.lookAt(at,at+flat)) end
-                local filter=RaycastParams.new() filter.FilterDescendantsInstances={guard}
-                local hit=workspace:Raycast(guard.Head.Position,delta+delta.Unit*2,filter)
-                if hit and hit.Instance:IsDescendantOf(threat.Character) then
-                    local snd=Instance.new("Sound",guard.RightHand)
-                    snd.SoundId="rbxassetid://126947639420129" snd.PlaybackRegionsEnabled=true
-                    snd.PlaybackRegion=NumberRange.new(0,.7) snd.RollOffMaxDistance=90 snd:Play()
-                    game:GetService("Debris"):AddItem(snd,1)
-                    warned=(t-(warned0 or -99)>6) and 0 or warned warned0=t warned+=1
-                    -- the first two shots go wide; a robber who keeps moving is harder to hit
-                    if warned>2 and math.random()<.42-.012*math.min(r.AssemblyLinearVelocity.Magnitude,20) then R.damagePlayer(threat,threat.Character.Humanoid,math.random(6,9),guard.Head.Position) end
-                end
             end
         end
         local left=math.ceil(state.closed-t)

@@ -714,6 +714,13 @@ local pilotClaim,builderThread
 local pilotX,pilotZ
     local function make(style,id)
         generated=generated+1
+        if style==40 then -- R74: the cash truck (module Convoy); one body, it does not count as a street car
+            generated-=1
+            local obj=G.truck and G.truck("cash",flow.cashPaint or 0x27463F,flow.cashLines) if not obj then return nil end
+            obj:SetAttribute("TrafficStyle",40) obj:SetAttribute("Solid",true) solid(obj,false) obj:SetAttribute("TrafficPaint",flow.cashPaint or 0x27463F)
+            for _,sign in ipairs({-1,1}) do local led=G.part(obj,C(sign*3.1,2.6,9.9),V(.5,.2,.12),0xFF9F37,M.Neon,nil,1) led.Name=sign==1 and "Right" or "Left" end
+            return obj
+        end
         local paint=style==8 and 0xF1F1E9 or style==9 and 0xA6B4BE or LIVERY[style] or colors[(style==2 or style==15) and 5 or id%4==0 and #colors-id%7 or id%#colors+1]
 local obj
 if quality==1 and style==2 and builderThread and coroutine.running()==builderThread and pilotClaim~=generation then
@@ -791,10 +798,11 @@ end
 for i=#list,1,-1 do if not list[i]:GetAttribute("NYDLowTaxiPilot")then return table.remove(list,i)end end
 end
 local obj=take(flow.pool[a.style],taxiDistance<pilotRange^2)
+        if not obj and a.style==40 then obj=make(40,a.id) if not obj then return false end end
         if not obj then
             if #want<6 then want[#want+1]=a.style end
             -- Never leave a car invisible: borrow any spare body rather than skipping it.
-for _,list in pairs(flow.pool)do if#list>0 then obj=take(list,false)if obj then break end end end
+for key,list in pairs(flow.pool)do if#list>0 and key~=40 then obj=take(list,false)if obj then break end end end
             if not obj then flow.short=true end -- not enough bodies: the street is shown less far
         end
         -- Retaining visible far bodies cannot grow the ordinary mesh pool beyond its budget.
@@ -810,6 +818,7 @@ a.driverVisualObj=obj a.driverVisualFlow=flow
             pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
             pr.Triggered:Connect(function()
                 for _,b in ipairs(flow.cars) do
+                    if b.obj==obj and b.cash then b.cash.hit=true return end
                     if b.obj==obj and not b.wreck and math.abs(b.velocity)<30 and flow.onHijack then flow.onHijack(b,obj) return end
                 end
             end)
@@ -1436,7 +1445,8 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         for _,a in ipairs(self.cars) do
             if a.obj and part:IsDescendantOf(a.obj) then
                 a.cool=math.max(a.cool,self.time+1.2)
-                a.guns=a.guns or {}
+                a.guns=a.guns or {hp=a.cash and 160 or nil}
+                if a.cash then a.cash.hit=true end
                 local boom=G.carShot(a.obj,part,pos,a.guns,harm,dir)
                 -- R67: a bullet that goes on through the glass or the door meets the driver
                 if dir and G.driverPool and a.kind~=9 and a.e and not a.spilled and not unavailable(a) then
@@ -1636,6 +1646,27 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         if closing>14 and a.cool<self.time+.6 then self:bump(a,cv,closing,D) end
         return closing
     end
+    -- R74: a street car nobody sees becomes the cash truck, and an ordinary car again afterwards
+    function flow:cash(v,paint,lines)
+        self.cashPaint,self.cashLines=paint,lines
+        if self.closed or not self.enabled or not (G.truckReady and G.truckReady("cash")) then return nil end
+        local best,score
+        for _,a in ipairs(self.cars) do
+            if a.kind~=9 and a.e and a.x and not a.obj and not a.curve and not a.pass and not a.round and not a.wreck and not a.free and not a.taxi and not unavailable(a) and a.extra==0 and not a.cash then
+                local d=math.sqrt((a.x-v.x)^2+(a.z-v.z)^2)
+                local q=math.abs(d-330) if d>150 and d<900 and (not score or q<score) then best,score=a,q end
+            end
+        end
+        if not best then return nil end
+        best.cash={style=best.style,extra=best.extra,mass=best.mass,cruise=best.cruise}
+        best.style,best.extra,best.mass,best.half=40,2.8,7200,4 best.cruise=math.min(best.cruise,42)
+        return best
+    end
+    function flow:uncash(a,v)
+        local q=a.cash if not q then return end
+        detach(a) a.cash=nil a.style,a.extra,a.mass,a.half,a.cruise=q.style,q.extra,q.mass,nil,q.cruise
+        a.hidden=nil if a.e and a.x then move(self,a,v,620) end
+    end
     function flow:take(a)
         detach(a)
         move(self,a,self.realCar or {x=a.x,z=a.z},620)
@@ -1790,6 +1821,7 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                         if a.out then loosen(self,a,a.out) end
                     end
                     if closing>0 then contact=true end
+                    if hit and a.cash and (v.hit.force or 0)>.12 then a.cash.hit=true end
                     if hit then
                         a.cool=self.time+1.48
                         a.spin=v.hit.x<0 and -1 or 1

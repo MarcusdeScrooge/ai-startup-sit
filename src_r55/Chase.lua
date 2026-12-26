@@ -803,6 +803,7 @@ function Chase.new(c)
             end
         end end
         if M.block then for _,b in ipairs(M.block.cars) do if (b.x-cv.x)^2+(b.z-cv.z)^2<20^2 then D.separate(cv,b) end end end
+        for _,b in ipairs(street.solid or {}) do if (b.x-cv.x)^2+(b.z-cv.z)^2<26^2 then D.separate(cv,b) end end
         if foot then return end
         local ox,oz=v.x-cv.x,v.z-cv.z
         if ox*ox+oz*oz<26^2 then
@@ -1119,6 +1120,10 @@ function Chase.new(c)
             things[#things+1]=b
         end
         Force.obstacle(street,things,D,v,foot)
+        for _,b in ipairs(street.solid or {}) do -- R74: a cash truck that was stopped
+            things[#things+1]=b
+            if not foot and abs(v.y-b.y)<6 and (b.x-v.x)^2+(b.z-v.z)^2<26^2 then D.contact(v,b,0,0) b.out=nil end
+        end
         if M.block then for _,b in ipairs(M.block.cars) do b.kind=0 b.wreck=true things[#things+1]=b end end
         for i,k in ipairs(cops) do
             if k.dead or k.out then standing(k,v,foot,dt) end

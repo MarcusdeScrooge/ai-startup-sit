@@ -68,7 +68,8 @@ local function interior(G,Peds,folder,s)
     local function b(x,y,z,w,h,d,c,mat,alpha)
         return G.part(m,s.frame*C(x,y,z),V(w,h,d),c,mat or M.SmoothPlastic,nil,alpha)
     end
-    local gem=s.kind=="gems"
+    local house=s.kind=="credit" or s.kind=="trust" -- R74: a bank branch
+    local gem=s.kind=="gems" or house
     local food=s.kind=="burger" or s.kind=="coffee" or s.kind=="bakery"
     local cool=s.kind=="pharmacy"
     local trim=gem and gold or food and 0x996543 or s.tint
@@ -77,7 +78,7 @@ local function interior(G,Peds,folder,s)
     b(0,14.7,17,47,.5,35,gem and ink or chalk)
     b(0,7.5,34.4,47,14,.62,s.tint,M.Concrete)
     for i=-6,6 do b(i*3.45,7.5,33.95,.36,13,.44,trim,M.Wood) end
-    lettering(G,b(0,10,33.25,28,4,.86,ink),s.name,gold)
+    lettering(G,b(0,house and 12.2 or 10,33.25,28,house and 3 or 4,.86,ink),s.name,gold)
     local goods=gem and {gold,0xBBD8F4,0xD9C6D9} or cool and {chalk,0x83BAB1,0x629FB5} or
         food and {0xCA884C,0xF2CB8D,0x966040} or {0xCF5443,0xDDB747,0x91AC6C,0x5886A3}
     for _,side in ipairs({-1,1}) do
@@ -103,6 +104,22 @@ local function interior(G,Peds,folder,s)
             b(side*17,7.31,-.61,1.26,4,.65,0xBEFFDE,M.Neon)
         end
         local x=side*20
+        if house then
+            -- deposit boxes behind a stone parapet, a bench, brass posts with a rope to the counter
+            b(x,4.5,16,5.8,8.5,24,0xD8CDB9,M.Marble)
+            b(x-side*2.95,.9,16,.3,1.8,24.2,ink,M.Marble) b(x-side*2.98,8.62,16,.5,.3,24.2,gold,M.Metal)
+            local rows=G.quality>=3 and 3 or 2
+            for i=1,G.quality>=2 and 8 or 4 do for k=1,rows do
+                local w=22/(G.quality>=2 and 8 or 4)
+                b(x-side*2.98,1.9+(k-.5)*6.4/rows,4.9+(i-.5)*w,.16,6.4/rows-.22,w-.22,(i+k)%2==0 and 0x8C9298 or 0x7B8187,M.Metal)
+                b(x-side*3.1,1.9+(k-.5)*6.4/rows,4.9+(i-.5)*w+w*.28,.14,.34,.34,gold,M.Metal)
+            end end
+            for i=0,2 do
+                b(side*5.4,1.75,8+i*5.2,.26,2.9,.26,gold,M.Metal) b(side*5.4,.42,8+i*5.2,1.1,.16,1.1,gold,M.Metal)
+                if i<2 then b(side*5.4,2.75,10.6+i*5.2,.17,.17,5.1,0x7A1F2B,M.Fabric) end
+            end
+            b(side*11.5,1.35,31.2,4.4,.5,2.2,s.tint,M.Fabric) b(side*11.5,.7,31.2,4,.9,1.8,ink,M.Metal)
+        else
         b(x,4.5,16,5.8,8.5,24,ink,M.Metal)
         for tier=1,3 do
             local y=.6+tier*2.15
@@ -132,6 +149,7 @@ local function interior(G,Peds,folder,s)
             local menu=b(13*side,6,33,12,4,.25,ink)
             lettering(G,menu,side==1 and "HOUSE SPECIAL   8" or "TODAY   /   06–22")
         end
+        end
         local light=b(side*10,14.19,16,1,.17,26,0xFFF2D4,M.Neon)
         if G.quality>=2 or side==1 then
             local l=Instance.new("PointLight") l.Range=31 l.Brightness=1.45
@@ -141,7 +159,17 @@ local function interior(G,Peds,folder,s)
     b(0,2.03,24,21,3.6,4,s.tint,gem and M.Glass or M.Wood)
     b(0,3.96,24,21.5,.33,4.5,trim,M.Marble)
     b(0,3.49,21.94,20.8,.13,.2,0xFFDEAB,M.Neon)
-    if gem then
+    if house then
+        -- glass in front of the cashier with an opening for him, and the round door of the strong room behind
+        for _,side in ipairs({-1,1}) do
+            b(side*6.6,6.5,23,8.2,4.7,.18,0x9FBFCB,M.Glass,.72) b(side*2.4,6.4,23,.22,5,.34,gold,M.Metal) b(side*10.7,6.4,23,.22,5,.34,gold,M.Metal)
+        end
+        b(0,9,23,21.6,.34,.5,gold,M.Metal)
+        for i,q in ipairs({{8.4,.7,0x5B636A},{7.2,1.1,0x9BA2A8},{5.2,1.4,0x7D858B},{1.5,1.9,gold}}) do
+            G.part(m,s.frame*C(0,5.4,33.4-q[2]/2)*A(0,math.pi/2,0),V(q[2],q[1],q[1]),q[3],M.Metal,Enum.PartType.Cylinder)
+        end
+        for i=0,3 do G.part(m,s.frame*C(0,5.4,31.35)*A(0,0,i*math.pi/4),V(4.6,.26,.26),gold,M.Metal) end
+    elseif gem then
         for _,side in ipairs({-1,1}) do
             b(6*side,4.89,24,6,1.54,3,0xB2CCDC,M.Glass,.74)
             for i=-1,1 do

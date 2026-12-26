@@ -187,6 +187,7 @@ local function shoot(p,r,from,at,h,chance)
     if h then Force.region.damagePlayer(p,h,r.body,from)
     elseif Force.hit(p,q,dir,r.damage)==0 then Force.bust(p,"wasted") end
 end
+Force.volley=shoot
 function Force.window(p,from,n)
     local t=os.clock()
     local r=Force.tier(n)

@@ -458,7 +458,7 @@ function UI.create(G,player,input,R,palette,action)
         banner.Visible=true
         self.toastUntil=now+seconds
     end
-    local pins={}
+    local pins={} ui.pins=pins
     for _,poi in ipairs(R.points) do pins[#pins+1]=poi end
     for _,s in ipairs(R.extra or {}) do
         if s.kind~="home" and s.kind~="store" and s.kind~="arms" and s.kind~="style" and s.kind~="dealer" and s.kind~="bank" then

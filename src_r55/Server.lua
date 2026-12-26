@@ -1024,6 +1024,25 @@ local function giveWeapon(p,kind)
     if c then for _,t in ipairs(c:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==kind then return end end end
     gun(kind,p).Parent=backpack
 end
+-- R74: a weapon from the ground. One's own kind gives its magazine, another one is carried until the next death.
+function Atelier.pick(p,kind)
+    local pr,w=profile[p],WEAPONS[kind]
+    if not pr or not w or w.melee then return false end
+    if kind~="pistol" and not pr.owned[kind] and not (pr.found and pr.found[kind]) then
+        pr.found=pr.found or {} pr.found[kind]=true pr.ammo[kind]={clip=w.mag,stock=w.mag}
+        giveWeapon(p,kind)
+        footRemote:FireClient(p,"note",w.title.." У ВАС, ПОКА ВЫ ЖИВЫ")
+        return true
+    end
+    local r=Atelier.rounds(pr,kind,Atelier.tune(pr,kind))
+    if r.stock>=w.limit then footRemote:FireClient(p,"note","ПАТРОНОВ УЖЕ ПОЛНО") return false end
+    r.stock=math.min(w.limit,r.stock+w.mag) Atelier.changed(p,pr)
+    for _,box in ipairs({p:FindFirstChild("Backpack") or false,p.Character or false}) do
+        if box then for _,t in ipairs(box:GetChildren()) do if t:IsA("Tool") and t:GetAttribute("Kind")==kind then Atelier.sync(t,r) end end end
+    end
+    footRemote:FireClient(p,"note","+"..w.mag.." ПАТРОНОВ: "..w.title)
+    return true
+end
 Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
@@ -1038,6 +1057,10 @@ local function arm(p,character)
     while p.Parent and p.Character==character and not profile[p] do task.wait(.1) end
     if not p.Parent or p.Character~=character then return end
     Atelier.style(profile[p],character,p)
+    if profile[p].found then -- R74: what was picked up from the ground is lost with the life
+        for k in pairs(profile[p].found) do if not profile[p].owned[k] then profile[p].ammo[k]=nil end end
+        profile[p].found=nil
+    end
     if backpack then
         for _,kind in ipairs(ORDER) do
             local pr=profile[p]
@@ -1077,6 +1100,12 @@ Players.PlayerRemoving:Connect(function(p) Atelier.showcaseParking[p]=nil Atelie
 local Wanted={}
 function Wanted.add(p,n,reason) if typeof(p)=="Instance" and p:IsA("Player") then setStars(p,stars(p)+(tonumber(n) or 1)) seenAt[p]=math.max(seenAt[p] or 0,os.clock()+5) return stars(p) end end
 function Wanted.get(p) return stars(p) end
+-- an officer costs a star; the guards of a bank or a cash truck only up to the level of their place
+function Wanted.fallen(p,m)
+    if not (m:GetAttribute("Police") or m.Parent and m.Parent.Name=="MidtownPatrol") then return end
+    if m:GetAttribute("Guard") and stars(p)>=(m:GetAttribute("Cap") or 4) then return end
+    Wanted.add(p,1,"cop")
+end
 function Wanted.clear(p) setStars(p,0) return 0 end
 function Wanted.seen(p) if stars(p)>0 then seenAt[p]=math.max(seenAt[p] or 0,os.clock()) if p:GetAttribute("Lost") then p:SetAttribute("Lost",nil) end end return stars(p) end
 -- nobody sees him just now: another car, another colour or new plates help
@@ -1305,7 +1334,7 @@ function Atelier.detonate(f,pos)
                 elseif not who then
                     m:SetAttribute("LastHit",diff/math.max(diff.Magnitude,.1))
                     h:TakeDamage(hurt) armsRemote:FireClient(p,"mark",h.Health<=0 and 3 or 1)
-                    if h.Health<=0 and m:GetAttribute("Police") then Wanted.add(p,1,"cop") end
+                    if h.Health<=0 then Wanted.fallen(p,m) end
                 end
             end
         end
@@ -1351,6 +1380,14 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
     end)
 end
 Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitForChild("Cops")))
+do
+    local ok,err=pcall(function()
+        Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
+        Atelier.convoy=require(store:WaitForChild("Convoy")).server({R=R,store=store,players=Players,Guards=Atelier.guards,teller=require(script.Parent:WaitForChild("Teller")),
+            wallet=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
+    end)
+    if not ok then warn("[NYD] guards: "..tostring(err)) end
+end
 -- R55: the device sends where it aims; what is hit, how often, how far, with which ammunition is decided here.
 Atelier.lastKind,Atelier.lastShot=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
 Atelier.bloom,Atelier.asked=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
@@ -1378,7 +1415,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
     local tool=c and c:FindFirstChildWhichIsA("Tool")
     local k=tool and tool:GetAttribute("Kind")
     if not (root and h and WEAPONS[k] and profile[p] and h.Health>0 and p:GetAttribute("OnFoot")) then return end
-    if tool~=requestTool or not (k=="pistol" or profile[p].owned[k]) then return end
+    if tool~=requestTool or not (k=="pistol" or profile[p].owned[k] or profile[p].found and profile[p].found[k]) then return end
     if op=="reload" then
         if p:GetAttribute("InStore") then return end
         local pr=profile[p]
@@ -1415,7 +1452,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
                         m.Parent:SetAttribute("LastHit",look*.8)
                         m:TakeDamage(spec.damage)
                         if spec.damage>=25 then m:ChangeState(Enum.HumanoidStateType.FallingDown) end
-                        if m.Health<=0 and m.Parent:GetAttribute("Police") then Wanted.add(p,1,"cop") end
+                        if m.Health<=0 then Wanted.fallen(p,m.Parent) end
                         armsRemote:FireAllClients("melee",p.UserId,r.Position,m.Health<=0)
                     end
                 end
@@ -1474,7 +1511,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
                 model:SetAttribute("LastHit",dir*(spec.pellets>1 and .7 or 1))
                 victim:TakeDamage(spec.damage*(head and 2.6 or 1)*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude))
                 struck=victim.Health<=0 and (head and 4 or 3) or head and 2 or 1
-                if victim.Health<=0 and (model:GetAttribute("Police") or model.Parent and model.Parent.Name=="MidtownPatrol") then Wanted.add(p,1,"cop") end
+                if victim.Health<=0 then Wanted.fallen(p,model) end
             end
         end
         batch[i]={hitPos,part~=nil,struck,math.floor(spec.damage/30*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude)*100+.5)/100}
