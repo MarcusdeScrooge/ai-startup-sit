@@ -1,4 +1,4 @@
-local PART={start=true,showroom=true}
+local PART={start=true,auction64=true,copter=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4394,6 +4394,75 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
+guard("copter",function() 
+local V=Vector3.new local X=R.origin local S=H.copter local K=G.copter local Co=module("Copter")
+assert(S and K,"no helicopters")local pr=H.profile[me]
+local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local t0=os.clock()
+while not(shelf:FindFirstChild("r72_light")and shelf:FindFirstChild("r72_mid")and shelf:FindFirstChild("r72_big"))and os.clock()-t0<60 do wait_(.5)end
+local flat={floor=function()return 0,false end,block=function()return nil end}
+for _,m in ipairs(Co.models)do
+local s={x=0,y=0,z=0,yaw=0,vx=0,vy=0,vz=0,ground=true,power=1}
+for _=1,240 do Co.step(m,s,0,0,1,1/30,flat)end local high=s.y
+for _=1,900 do Co.step(m,s,0,1,0,1/30,flat)end local fast=math.sqrt(s.vx^2+s.vz^2)
+for _=1,360 do Co.step(m,s,0,0,0,1/30,flat)end local slow=math.sqrt(s.vx^2+s.vz^2)
+local y1=s.y for _=1,3000 do if Co.step(m,s,0,0,-1,1/30,flat)=="crash"then error("soft landing crashed")end if s.ground then break end end
+report("COPTER",m.id,"climbed",math.floor(high),"top",math.floor(fast),"hover",string.format("%.1f",slow),"landed",s.ground)
+assert(high>150 and math.abs(fast-m.top)<m.top*.05 and slow<4 and s.ground and s.y<.2)
+for _=1,4000 do Co.step(m,s,0,1,1,1/30,flat)end assert(s.y<=Co.CEILING+1,"above the ceiling")
+end
+player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",true)G.limbo=false street.menu=false
+pr.cash=5e6 pr.life=pr.life or{}pr.life.heli=nil S.show(me)
+near(V(X+0,3,1500))S.buy(me,"sparrow",4)assert(not(pr.life.heli and pr.life.heli.own.sparrow),"bought from the other end of town")
+near(V(X+6415,3,2960))frames(4)for _=1,40 do frames(2,1/30)task.wait(.03)end
+report("COPTER showroom machines",#K.stands)assert(#K.stands==3)
+pr.cash=1000 S.buy(me,"sparrow",4)assert(not pr.life.heli or not pr.life.heli.own.sparrow,"bought without money")
+pr.cash=5e6 S.buy(me,"sparrow",99)S.buy(me,"nothing",1)assert(pr.cash==5e6)
+S.buy(me,"sparrow",4)assert(pr.cash==5e6-450000 and pr.life.heli.own.sparrow==4 and player:GetAttribute("Copter"),"purchase")
+S.buy(me,"sparrow",2)assert(pr.cash==5e6-450000 and pr.life.heli.own.sparrow==2,"paid twice")
+near(V(X+6400,3,2925))for _=1,6 do frames(2)task.wait(.05)end local VS=Vector2.new(844,390)VIEW=VS assert(K.open(2))K.hall.paint(2,5)G.showroom.redraw()frames(3)assert(K.view,"the shop card closes at once")
+local shot,pics=shooter()shot("phone_shop")VIEW=Vector2.new(1180,820)K.close()near(V(X+6290,3,2925))assert(K.open(1))frames(3)assert(K.view)shot("land_shop")K.close()VIEW=VS
+for _=1,10 do frames(1)task.wait(.05)end
+local o=K.shown[player]assert(o and o.u,"own machine not drawn")local q=Co.read(player:GetAttribute("Copter"))
+report("COPTER stands at",math.floor(q.x-X),q.y,math.floor(q.z),"parts",#o.u.parts)
+near(V(X+5600,3,2600))S.board(me)assert(not S.fly[me],"boarded from afar")
+near(V(q.x-9,3,q.z))player:SetAttribute("Wanted",2)S.board(me)assert(not S.fly[me],"took off with stars")player:SetAttribute("Wanted",0)
+S.board(me)assert(S.fly[me]and player:GetAttribute("Flying")=="sparrow")for _=1,8 do frames(1)task.wait(.05)end
+assert(K.flying,"device did not take the controls")
+local s=K.flying.s
+local function fly(sec,x,y,l)K.press(x,y,l)for i=1,sec*30 do frames(1,1/30)if not K.flying then break end if i%3==0 then S.move(me,s.x,s.y,s.z,s.yaw,s.pitch or 0,s.roll or 0)task.wait(.045)end end end
+fly(2,0,0,1)report("COPTER two seconds after the start",string.format("%.1f",s.y),"power",string.format("%.2f",s.power))assert(s.y<1.5,"jumps off the ground")
+do local u=K.flying.o.u local r for _,p in ipairs(u.parts)do if p.Name=="Rotor"then r=p end end local a=u.cf:ToObjectSpace(r.CFrame)frames(1,1/60)local b=u.cf:ToObjectSpace(r.CFrame)local turned=math.deg(math.acos(math.clamp(a.RightVector:Dot(b.RightVector),-1,1)))report("COPTER rotor turns",string.format("%.0f",turned),"degrees a frame, size",tostring(r.Size),"sound on",u.loud,string.format("%.2f",u.sound.Volume))assert(turned>1 and u.loud,"rotor stands")end
+fly(8,0,0,1)report("COPTER up",math.floor(s.y))assert(K.flying and s.y>60,"does not take off")
+do local a=player.PlayerGui:FindFirstChild("NYDArms")assert(not a or not a.Enabled,"gun buttons in the air")end task.wait(.2)frames(2)shot("phone_fly")VIEW=Vector2.new(1180,820)fly(.3,0,0,0)shot("land_fly")VIEW=VS
+local f=S.fly[me]local bx=f.x task.wait(.1)S.move(me,f.x+3000,f.y,f.z,0,0,0)assert(S.fly[me].x==bx,"teleport accepted")S.move(me,0/0,1,1,0,0,0)assert(S.fly[me].x==bx)
+local function put(x,y,z)s.x,s.y,s.z=x,y,z s.vx,s.vy,s.vz=0,0,0 s.ground=false local h=S.fly[me]h.x,h.y,h.z=x,y,z player.Character.HumanoidRootPart.CFrame=CFrame.new(x,y+4,z)for _=1,25 do frames(1)task.wait(.03)end local t0=os.clock()while G.cityLeft()>0 and os.clock()-t0<3 do frames(1)task.wait()end end
+local W=K.world
+for id,d in pairs(Co.decks)do put(X+d[1],d[2]+26,d[3])for _=1,20 do fly(.7,0,0,-1)if s.ground then break end end
+report("COPTER deck",id,s.ground,"y",string.format("%.1f",s.y),"deck",d[2])assert(s.ground and math.abs(s.y-d[2])<.6,"no landing on the deck "..id)assert(S.lifts[id],"no lift")end
+local tried,through=0,0
+for k,w in ipairs(R.walls)do if k%37==5 and w[6]>70 and w[5]<4 then
+put(X+w[1],1100,w[2])local top=0 G.bodiesAt(X+w[1],w[2],0,function(_,_,y)top=math.max(top,y)end)
+if top>40 then tried+=1 put(X+w[1],top+30,w[2])for _=1,24 do fly(.7,0,0,-1)if s.ground then break end end
+assert(s.ground and s.y>top-1.5 and s.y<top+3,string.format("roof at %d,%d: top %d, stands at %d",w[1],w[2],top,s.y))
+local r=K.flying.m.radius put(X+w[1]+w[3]/2+70,math.max(20,top*.5),w[2])s.yaw=-math.pi/2 K.press(0,.25,0)for _=1,240 do frames(1,1/30)if not K.flying or K.flying.sent then break end end
+assert(K.flying and not K.flying.sent,"a slow touch must not be a crash")local inside=false G.bodiesAt(s.x,s.z,0,function(_,low,y)if s.y>low and s.y<y-2 then inside=true end end)if inside then through+=1 end K.press(0,0,0)
+end end end
+report("COPTER roofs tried",tried,"flown through",through)assert(tried>=5 and through==0,"a house is hollow")
+local w,top for k=40,200 do local q=R.walls[k]if q[6]>90 and q[6]<330 and q[5]<4 and q[3]>90 and q[4]>90 then top=0 G.bodiesAt(X+q[1],q[2],0,function(_,_,y)top=math.max(top,y)end)if top>70 then w=q break end end end
+put(X+w[1],1000,w[2])top=0 G.bodiesAt(X+w[1],w[2],0,function(_,_,y)top=math.max(top,y)end)put(X+w[1],top+12,w[2])for _=1,20 do fly(.7,0,0,-1)if s.ground then break end end
+K.press(0,0,0)fly(2,0,0,0)S.move(me,s.x,s.y,s.z,s.yaw,0,0)S.land(me,s.x,s.y,s.z,s.yaw)for _=1,8 do frames(1)task.wait(.05)end
+assert(not K.flying and not player:GetAttribute("Flying"),"still flying")local at=pr.life.heli.at assert(math.abs(at[2]-s.y)<.5,"place not saved")
+for _=1,30 do frames(1)task.wait(.05)end
+local hrp=player.Character.HumanoidRootPart report("COPTER pilot out on a roof",string.format("%.1f above it, roof %.0f",hrp.Position.Y-s.y,top),"camera",camera.CameraType.Name)assert(not hrp.Anchored and math.abs(hrp.Position.Y-s.y)<8 and top>70 and math.abs(s.y-top)<30 and not street.menu)
+near(V(s.x-8,s.y+3,s.z))S.board(me)for _=1,8 do frames(1)task.wait(.05)end assert(K.flying)s=K.flying.s f=S.fly[me]s.power=1 K.flying.o.u.rate=1
+local tower=R.walls[1]put(X+tower[1]+tower[3]/2+90,300,tower[2])s.yaw=-math.pi/2 s.vx,s.vz=-150,0 s.sy=1 local cash0=pr.cash
+K.press(0,1,0)for i=1,60 do frames(1,1/30)task.wait(.02)if K.flying and K.flying.sent then break end if not K.flying then break end end
+local d=Co.decks[S.home(me)]
+assert(K.flying==nil or K.flying.sent,"flew through a tower")S.crash(me)report("COPTER crash cost",cash0-pr.cash,"machine waits at",pr.life.heli.at[1],pr.life.heli.at[2],pr.life.heli.at[3])assert(cash0-pr.cash==Co.REPAIR and not S.fly[me]and math.abs(pr.life.heli.at[1]-d[1])<1 and math.abs(pr.life.heli.at[2]-d[2])<1,"crash")
+for _=1,20 do frames(1)task.wait(.05)end assert(not K.flying)
+local keep=pr.life.heli pr.life.heli="junk"S.show(me)assert(player:GetAttribute("Copter")==nil)pr.life.heli={own={sparrow=2},on="sparrow",at={0/0,1,2,3}}S.show(me)assert(player:GetAttribute("Copter")==nil)pr.life.heli=keep S.show(me)
+_G.DUMP=table.concat(pics,"\n")player:SetAttribute("OnFoot",false)report("COPTER PASS")
+end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4412,43 +4481,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("showroom",function() 
-local V=Vector3.new local Sh,K=module("Showroom"),G.showroom local E_=module("Estate")assert(Sh and K,"module missing")local pr=H.profile[me]
-local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and#G.estate.halls==3)and os.clock()-t0<60 do wait_(.5)end
-t0=os.clock()local cast repeat wait_(.5)cast=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDSellerCast")until cast and#cast:GetChildren()>=3 or os.clock()-t0>40 report("SHOWROOM figures ready",cast and#cast:GetChildren())
-VIEW=Vector2.new(844,390)local cash0,owned0=pr.cash,table.clone(pr.owned)player:SetAttribute("Wanted",0)
-for _,w in ipairs(Sh.way(V(-36,0,-11),V(20,0,12),2.5))do assert(w.Z>=2.5)end
-local shot,pics=shooter()
-for hi,d in ipairs(R.dealers)do
-local h=K.hall(d.id)local fr=h.base local ch=onFoot((fr*CFrame.new(0,4,-30)).Position)live_(2.5)assert(h.crew and#h.crew==3,"no sellers "..d.id)
-local rp=OverlapParams.new()rp.FilterDescendantsInstances={ch,K.hall(d.id).crew[1].part.Parent}rp.FilterType=Enum.RaycastFilterType.Exclude
-local bad={}for k,q in ipairs(h.items)do if k>1 then assert(math.abs((q.at.Position-h.items[k-1].at.Position).X-Sh.STEP)<.01)end
-for i,home in ipairs(h.homes)do local at=home for _,w in ipairs(Sh.way(home,Sh.spot(q.at,q.half)*V(1,0,1)+V(0,home.Y,0),h.lane))do local n=math.max(1,math.floor((w-at).Magnitude/1.5))for j=1,n do local p=at:Lerp(w,j/n)
-for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p+V(0,3,0)),V(1.6,3.6,1.6),rp))do if(o.CanCollide or o.Transparency<.5)and o.Size.Y>.4 then bad[o.Name.."@"..k.."/"..i.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)]=true end end end at=w end end end
-local list={}for n in pairs(bad)do list[#list+1]=n end report("SHOWROOM",d.id,"cars",#h.items,"in the way of sellers",#list,table.concat(list," | "):sub(1,500))
-t0=os.clock()while os.clock()-t0<30 do live_(.5)local n=0 for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id then n+=1 end end if n>=#h.items then break end end
-local n,yaws=0,{}for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id then n+=1 yaws[k]=s.m:GetPivot()end end live_(1)for k,c in pairs(yaws)do local s=G.estate.shown[k]if s then assert((s.m:GetPivot().Position-c.Position).Magnitude<.001 and s.m:GetPivot().LookVector:Dot(c.LookVector)>.99999,"a car turns")end end report("SHOWROOM",d.id,"drawn",n,"of",#h.items,"and outside; quality",G.quality)assert(n>=#h.items)
-for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id and not s.out then local best=9 for _,q in ipairs(h.items)do best=math.min(best,((fr*q.at).Position-s.cf.Position).Magnitude)end if best<9 then assert(best<.4,"car beside its place "..best)end end end
-local q=h.items[2]ch:PivotTo(fr*q.at*CFrame.new(3,3.4,-13))local s t0=os.clock()repeat live_(.2)s=nil for _,z in ipairs(h.crew)do if z.serve==2 and not z.moving then s=z end end until s or os.clock()-t0>14 assert(s,"nobody comes")report("SHOWROOM seller there after",string.format("%.1f s",os.clock()-t0),s.words.Text,"figure",s.rec~=nil,"to the visitor",math.floor((fr:PointToWorldSpace(s.at)-ch.HumanoidRootPart.Position).Magnitude))
-assert(s.rec,"no figure")local feet=1e9 for _,p in ipairs(s.rec.parts)do if p.Name:find("Foot")then feet=math.min(feet,p.Position.Y-p.Size.Y/2)end end report("SHOWROOM feet over the floor",string.format("%.2f",feet-(fr*CFrame.new(0,.55,0)).Position.Y))
-pr.cash=1000 H.economy.add(me,0,"test")live_(.3)assert(K.open(h,2,s)and K.on and street.menu)live_(1)assert(not K.open(h,1),"two cards")K.press()assert(not K.on.sure and not K.on.wait)if hi==1 then shot("phone_poor")end
-pr.cash=5e6 H.economy.add(me,0,"test")live_(.3)for k=1,#h.items do live_(.4)for _=1,40 do K.frame(1/20)end
-local eye=workspace.CurrentCamera.CFrame.Position local m=h.items[K.on.k]local rp2=RaycastParams.new()rp2.FilterDescendantsInstances={ch,s.part.Parent}local to=(fr*m.at*CFrame.new(0,3,-5)).Position local hit=workspace:Raycast(eye,to-eye,rp2)local own=hit and(hit.Position-(fr*m.at).Position).Magnitude<11 report("SHOWROOM view",d.id,K.on.k,m.name,"free",hit==nil or own,hit and not own and hit.Instance.Name.." at "..tostring(fr:PointToObjectSpace(hit.Position)).." eye "..tostring(fr:PointToObjectSpace(eye)).." part "..tostring(fr:PointToObjectSpace(hit.Instance.Position))or "")K.go(1)end
-for _,vs in ipairs({V(844,390),V(1180,820),V(390,844)})do VIEW=Vector2.new(vs.X,vs.Y)live_(1.2)for _=1,80 do K.frame(1/20)end local cc=workspace.CurrentCamera local m=h.items[K.on.k]local half=math.tan(math.rad(cc.FieldOfView/2))local x0,x1,y0,y1=9,-9,9,-9
-local function mark(p)local q_=cc.CFrame:PointToObjectSpace(p)local nx,ny=q_.X/-q_.Z/half/(vs.X/vs.Y),q_.Y/-q_.Z/half x0,x1,y0,y1=math.min(x0,nx),math.max(x1,nx),math.min(y0,ny),math.max(y1,ny)end
-for _,a in ipairs({-1,1})do for _,b in ipairs({-1,1})do for _,y in ipairs({0,m.half.Y*2})do mark((fr*m.at*CFrame.new(a*m.half.X,y,b*m.half.Z)).Position)end end end local cx0,cx1=x0,x1 mark((fr*CFrame.new(s.at+V(0,0,0))).Position)mark((fr*CFrame.new(s.at+V(0,5.6,0))).Position)
-local card=pg.NYDShowroom:FindFirstChild("Card",true)local edge=card.AbsoluteSize.X>0 and(card.AbsolutePosition.X+card.AbsoluteSize.X)/vs.X*2-1 or nil report("SHOWROOM frame",d.id,vs.X.."x"..vs.Y,string.format("car %.2f..%.2f with seller %.2f..%.2f high %.2f..%.2f",cx0,cx1,x0,x1,y0,y1),"card edge",edge and string.format("%.2f",edge))end VIEW=Vector2.new(844,390)live_(.4)K.frame(.1)
-if hi==3 then VIEW=Vector2.new(1180,820)live_(.6)K.frame(.1)shot("land_card")VIEW=Vector2.new(390,844)live_(.6)K.frame(.1)shot("port_card")VIEW=Vector2.new(844,390)live_(.5)K.frame(.1)end
-local id=Motors[h.items[K.on.k].i].id pr.owned[id]=nil local price=h.items[K.on.k].price K.press()assert(K.on.sure,"no second question")if hi==2 then live_(.3)shot("phone_sure")end K.press()t0=os.clock()repeat live_(.2)until not K.on or not K.on.wait or os.clock()-t0>6 report("SHOWROOM bought",id,pr.cash,K.on and K.on.words)assert(pr.owned[id]and pr.cash>=5e6-price and pr.cash<5e6-price+9000,"not bought")live_(.5)if hi==1 then shot("phone_sold")end
-assert(h.mine(K.on.k),"the device does not know it")K.press()t0=os.clock()repeat live_(.2)until not player:GetAttribute("OnFoot")or os.clock()-t0>6 assert(not player:GetAttribute("OnFoot")and player:GetAttribute("NYDOwnDriving")==id,"does not drive out")assert(not K.on and not street.menu)live_(1)
-local was=pr.cash G.estateNet:FireServer("dealer",d.id,"buy",Motors[h.items[1].i].id)live_(.6)assert(pr.cash==was,"bought from a car")onFoot((fr*CFrame.new(0,4,-200)).Position)live_(.5)G.estateNet:FireServer("dealer",d.id,"buy",Motors[h.items[1].i].id)live_(.6)assert(pr.cash==was,"bought from the street")
-end
-do local a,b=K.hall("auto"),K.hall("house")onFoot((a.base*CFrame.new(0,4,-20)).Position)live_(.6)local was=pr.cash G.estateNet:FireServer("dealer","auto","buy",Motors[b.items[8].i].id)live_(.6)G.estateNet:FireServer("dealer","house","buy",Motors[b.items[8].i].id)live_(.6)assert(pr.cash==was and not pr.owned[Motors[b.items[8].i].id],"another hall's car")end
-do local X=R.origin local h=K.hall("skyline")local ch=onFoot(V(X+6415,4,2975))for _=1,20 do live_(.3)if#G.copter.stands==3 and h.crew and h.crew[1].rec then break end end assert(#G.copter.stands==3 and h.crew and h.crew[1].rec,"no machines or sellers")
-ch:PivotTo(h.base*h.items[1].at*CFrame.new(6,3.4,-24))local s t0=os.clock()repeat live_(.2)s=nil for _,z in ipairs(h.crew)do if z.serve==1 and not z.moving then s=z end end until s or os.clock()-t0>20 assert(s,"nobody comes to the helicopter")report("SHOWROOM heli seller after",string.format("%.1f s",os.clock()-t0),s.words.Text)
-assert(K.open(h,1,s))live_(1.2)shot("phone_heli")h.paint(1,5)K.redraw()live_(.3)VIEW=Vector2.new(390,844)live_(.6)K.frame(.1)shot("port_heli")VIEW=Vector2.new(844,390)K.go(1)assert(G.copter.view.id=="meridian")K.close()assert(not G.copter.view and not street.menu)end
-pr.cash=cash0 pr.owned=owned0 player:SetAttribute("OnFoot",false)frames(4)_G.DUMP=table.concat(pics,"\n")report("SHOWROOM PASS")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -4674,6 +4706,154 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("auction64",function()
+local A=module("Auction")local E=H.auction local pr=H.profile[me]
+assert(A and E and pr and not pr.readOnly,"auction/wallet unavailable")
+local t0=os.clock()
+repeat task.wait(.25)until E.board and E.prompt and G.auction and G.estate and os.clock()-t0<60 or os.clock()-t0>=60
+assert(E.board and E.prompt and G.auction and G.estate,"real auction board/client not built")
+local edition,i,base
+for k,m in ipairs(Motors)do if m.id==A.ID then edition,i=m,k elseif m.id=="r63_velaro"then base=m end end
+assert(edition and base and i==58 and Motors[59].id=="r64_vxr"and edition.auctionOnly and not edition.steal and edition.asset==base.asset and edition.sourceCabin and edition.price==A.RESERVE and edition.color==11,"edition source/identity mismatch")
+assert(Motors.sourceReady(edition),"actual approved source missing")
+for class=1,3 do for _,k in ipairs(module("Estate").stock(Motors,class))do assert(k~=i,"auction edition sold as ordinary dealer stock")end end
+pr.owned[A.ID]=nil pr.cash=500000 H.economy.add(me,0,"auction-test")frames(4)
+assert(edition.hidden and edition.owned==false,"unowned auction edition leaked into garage")
+assert(INVOKE("Shop","buy",A.ID)=="auction"and H.economy.buy(me,A.ID)=="auction"and pr.cash==500000 and not pr.owned[A.ID],"ordinary sale bypass")
+local l=A.newLot("test-lot",0,10,20)
+assert(not A.openLot(l,9)and A.openLot(l,10),"early state")
+assert(not A.accept(l,11,7,"one","bad",0,A.RESERVE),"wrong lot")
+assert(not A.accept(l,11,7,"one","test-lot",0,0/0)and not A.accept(l,11,7,"one","test-lot",0,A.RESERVE+.5),"nonfinite/fraction")
+assert(A.accept(l,11,7,"one","test-lot",0,A.RESERVE),"first bid")
+assert(not A.accept(l,12,7,"one","test-lot",1,A.RESERVE+A.STEP)and not A.accept(l,12,8,"two","test-lot",0,A.RESERVE+A.STEP),"self/stale bids")
+assert(A.accept(l,25,8,"two","test-lot",1,A.RESERVE+A.STEP)and l.ends==38,"second bid/extension")
+assert(A.accept(l,33,7,"one","test-lot",2,A.RESERVE+2*A.STEP)and l.ends==46,"second extension")
+assert(A.accept(l,41,8,"two","test-lot",3,A.RESERVE+3*A.STEP)and l.ends==46,"extension cap")
+assert(A.beginClose(l,46)and not A.accept(l,47,7,"one","test-lot",l.seq,A.nextPrice(l)),"late bid")
+assert(A.finish(l,"sold","sold",47)and not A.finish(l,"sold","sold",48),"duplicate finish")
+local function clone(t)if type(t)~="table"then return t end local q={}for k,v in pairs(t)do q[k]=clone(v)end return q end
+local function own(t,id)for _,v in ipairs(t.owned or{})do if v==id then return true end end return false end
+local function txn(mode,expected,stored,live,temporary)
+local p={UserId=7,Parent=true}
+local z={cash=400000,owned={kanzo=true},life={old={note="KEEP"}},gear={slot="KEEP"},ammo={pistol={clip=8,stock=20}},rev=3}
+local saved={cash=z.cash,owned={"kanzo"},life=clone(z.life),gear=clone(z.gear),ammo=clone(z.ammo),lock={id="job",t=1}}
+local writes,calls,readonly=0,0,false local wallets={}
+function wallets:UpdateAsync(_,fn)
+calls+=1
+if mode=="before"or mode=="unknown_before"then error("before")end
+if mode=="lost"then saved.lock.id="other"end
+if mode=="earned"and calls==1 then z.cash+=5000 z.rev+=1 end
+if mode=="conflict"then saved.owned[#saved.owned+1]=A.ID saved.life.auctionReceipts={[A.ID]={lot="other",amount=A.RESERVE}}end
+local next_=fn(clone(saved))
+if mode=="callback"then next_=fn(clone(saved))end
+if next_ then saved=clone(next_)writes+=1 end
+if mode=="after"and calls==1 or mode=="read_after"or mode=="unknown_after"then error("after")end
+return next_ and clone(saved)or nil
+end
+local ctx={profile={[p]=z},active=function(q)return q.Parent end,wallets=wallets,ready=function()return true end,
+sleep=function()end,now=function()return 100 end,jobId="job",dirty={},temporary=function()readonly=true end,publish=function()end,
+readLatest=function()if mode=="unknown_before"or mode=="unknown_after"then error("read failed")end return clone(saved)end}
+local result,granted=A.commitWallet(ctx,p,"test-token",A.RESERVE)
+assert(result==expected and saved.cash==stored and z.cash==live and readonly==temporary and(z.readOnly==true)==temporary,mode.." result/cash/readOnly")
+assert(not z.saving and not z.auctionTxn,mode.." stuck transaction lock")
+if expected=="ok"then
+assert(granted and z.owned[A.ID]and own(saved,A.ID)and saved.life.auctionReceipts[A.ID].lot=="test-token"and saved.life.auctionReceipts[A.ID].amount==A.RESERVE,mode.." missing receipt/owned")
+assert(saved.life.old.note=="KEEP"and saved.gear.slot=="KEEP"and saved.ammo.pistol.clip==8,mode.." damaged older wallet fields")
+local w,c=writes,calls local res,new=A.commitWallet(ctx,p,"test-token",A.RESERVE)
+assert(res=="ok"and not new and z.cash==live and writes==w and calls==c,"duplicate receipt charged")
+elseif saved.cash==110000 then assert(own(saved,A.ID)and saved.life.auctionReceipts[A.ID],"debit without ownership")end
+end
+txn("normal","ok",110000,110000,false)txn("earned","ok",110000,115000,false)
+txn("callback","ok",110000,110000,false)txn("before","save",400000,400000,false)
+txn("after","ok",110000,110000,false)txn("read_after","ok",110000,110000,false)
+txn("unknown_before","unknown",400000,400000,true)txn("unknown_after","unknown",110000,400000,true)
+txn("lost","ineligible",400000,400000,true)txn("conflict","ineligible",400000,400000,true)
+local d=dataStore("NYD_Wallet_1")local fake={UserId=7654321,Parent=false}
+local k="u"..fake.UserId local stored={cash=110000,owned={"kanzo",A.ID},life={auctionReceipts={[A.ID]={lot="committed",amount=A.RESERVE}}},lock={id=game.JobId,t=os.time()}}
+d:SetAsync(k,stored)
+local stale={cash=400000,owned={kanzo=true},life={},gear={},ammo={},saving=true,auctionTxn=true,rev=0}
+H.profile[fake]=stale H.dirty[fake]=true local done=false
+task.spawn(function()H.saveWallet(fake,true)done=true end)task.wait(.25)
+assert(not done,"queued save did not wait")stale.readOnly=true stale.saving=false stale.auctionTxn=nil
+t0=os.clock()repeat task.wait(.05)until done or os.clock()-t0>2
+local kept=d:GetAsync(k)assert(done and kept.cash==110000 and own(kept,A.ID)and kept.life.auctionReceipts[A.ID].lot=="committed","queued stale save overwrote committed auction")
+H.profile[fake]=nil H.dirty[fake]=nil d:RemoveAsync(k)
+pr.auctionTxn=true local before=pr.cash
+assert(H.economy.spend(me,1,"test")==false and H.economy.add(me,-1,"test")==false and H.economy.buy(me,"braunhof")=="busy","ordinary debit bypass during settlement")
+assert(H.economy.add(me,100,"test")==before+100,"positive earning blocked by auction")pr.auctionTxn=nil
+player:SetAttribute("OnFoot",true)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("InStore",false)player:SetAttribute("Wanted",0)
+near(E.board.Position)wait_(1)assert(street.on,"not actually on foot")
+remote("Foot"):FireServer("hijack",player.Character.HumanoidRootPart.Position,i)frames(4)
+assert(player:GetAttribute("OnFoot")==true and not pr.owned[A.ID],"forged edition hijack bypassed ownership")
+local q0=G.quality G.quality=1 local showcased
+t0=os.clock()
+repeat
+frames(3)task.wait(.2)
+for _,x in pairs(G.estate.shown)do if x.i==i and x.m and x.m.Parent then showcased=x.m end end
+until showcased or os.clock()-t0>=12
+assert(showcased and showcased:FindFirstChildWhichIsA("MeshPart",true),"auction source car not visible within low quality budget")G.quality=q0
+local oldClock=E.clock local t=workspace:GetServerTimeNow()+5 E.clock=function()return t end
+E.lot=nil E.step()assert(E.lot and E.lot.phase=="waiting","lot did not start")
+t=E.lot.opens+.01 E.step()assert(E.lot.phase=="open","lot did not open")
+local prompt=prompts[E.prompt]assert(prompt,"actual auction proximity prompt not wired")prompt(me)frames(4)task.wait(.2)
+assert(G.auction.isOpen()and street.menu,"explicit prompt did not open modal")
+for _,v2 in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844),Vector2.new(568,320)})do
+VIEW=v2 G.auction.layout()frames(3)
+local n=G.auction.nodes()
+assert(n.bid.Size.Y.Offset>=44 and n.close.Size.X.Offset>=44 and n.close.Size.Y.Offset>=44,"auction touch target too small")
+assert(n.card.Size.X.Offset<=v2.X and n.card.Size.Y.Offset<=v2.Y and n.card.AnchorPoint==Vector2.new(.5,.5)and n.card.Position==UDim2.fromScale(.5,.5),"auction modal offscreen")
+assert(n.status.Position.Y.Offset+n.status.Size.Y.Offset<=n.bid.Position.Y.Offset,"auction status overlaps bid")
+assert(n.price.Position.X.Offset+n.price.Size.X.Offset<=n.timer.Position.X.Offset-5 and n.priceHead.Position.X.Offset+n.priceHead.Size.X.Offset<=n.timerHead.Position.X.Offset-5,"price and countdown overlap")
+end
+VIEW=Vector2.new(844,390)G.auction.layout()frames(3)
+local lot=E.lot
+local function bad(token,seq,amount)
+t+=1 local seq0=lot.seq local c0=pr.cash
+remote("AuctionNet"):FireServer("bid",token,seq,amount)frames(2)task.wait(.05)
+assert(lot.seq==seq0 and pr.cash==c0,"forged bid changed lot/wallet")
+end
+bad("forged",0,A.RESERVE)bad(lot.token,99,A.RESERVE)bad(lot.token,0,0/0)bad(lot.token,0,A.RESERVE+.1)bad(lot.token,0,A.RESERVE+A.STEP)bad(lot.token,0,A.CAP+A.STEP)
+local original=pr.cash pr.cash=A.RESERVE-1 H.economy.add(me,0,"test")bad(lot.token,0,A.RESERVE)
+pr.cash=original H.economy.add(me,0,"test")pr.readOnly=true player:SetAttribute("WalletTemporary",true)bad(lot.token,0,A.RESERVE)pr.readOnly=nil player:SetAttribute("WalletTemporary",false)
+local asset=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"):FindFirstChild(edition.asset.."_v3")
+assert(asset,"no actual source asset to fail readiness test")local assetParent=asset.Parent asset.Parent=nil t+=1
+local okMissing,whyMissing=E.bid(me,lot.token,lot.seq,A.RESERVE)asset.Parent=assetParent
+assert(not okMissing and whyMissing=="loading"and pr.cash==original and not pr.owned[A.ID],"missing source accepted a bid")
+near(E.board.Position+Vector3.new(80,0,0))t+=1 local far=E.bid(me,lot.token,lot.seq,A.RESERVE)
+assert(not far and lot.leader==nil and pr.cash==original,"remote auction bid accepted out of range")
+near(E.board.Position)wait_(.2)
+t+=1 local c0=pr.cash
+E.open(me)frames(2)task.wait(.05)
+G.auction.bidTap()frames(2)assert(lot.leader==nil and pr.cash==c0,"first tap was a binding bid")
+G.auction.bidTap()frames(3)task.wait(.1)
+assert(lot.leader==me.UserId and lot.price==A.RESERVE and pr.cash==c0 and not pr.owned[A.ID],"valid bid/zero debit")
+pr.cash=A.RESERVE-1 H.economy.add(me,0,"test")t=lot.ends+1 E.step()
+assert(lot.phase=="unsold"and pr.cash==A.RESERVE-1 and not pr.owned[A.ID],"invalid leader was charged")
+t=lot.nextAt+1 E.step()lot=E.lot t=lot.opens+.01 E.step()
+pr.cash=500000 H.economy.add(me,0,"test")E.open(me)frames(2)task.wait(.05)t+=1
+assert(E.bid(me,lot.token,lot.seq,A.RESERVE))assert(pr.cash==500000,"departure bid debit")E.leave(me)
+assert(lot.phase=="unsold"and lot.reason=="left"and pr.cash==500000 and not pr.owned[A.ID],"leaving lost cash")
+t=lot.nextAt+1 E.step()lot=E.lot t=lot.opens+.01 E.step()E.open(me)t+=1
+assert(E.bid(me,lot.token,lot.seq,A.RESERVE))assert(pr.cash==500000 and not pr.owned[A.ID],"bid debit")
+t=lot.ends+1 E.step()
+assert(lot.phase=="sold"and pr.cash==500000-A.RESERVE and pr.owned[A.ID],"winner exact debit+owned")
+local saved=d:GetAsync("u"..me.UserId)
+assert(saved.cash==pr.cash and own(saved,A.ID)and saved.life.auctionReceipts[A.ID].lot==lot.token and saved.life.auctionReceipts[A.ID].amount==A.RESERVE,"durable exact winner receipt")
+local c1=pr.cash E.step()t+=1 bad(lot.token,lot.seq,A.nextPrice(lot))assert(pr.cash==c1 and H.economy.buy(me,A.ID)=="auction","late or direct purchase charged twice")
+G.auction.close()assert(not G.auction.isOpen()and not street.menu,"auction leaked modal freeze")E.clock=oldClock
+H.saveWallet(me,true)H.profile[me]=nil H.loadWallet(me)pr=H.profile[me]frames(5)
+assert(pr and pr.owned[A.ID]and pr.cash==c1 and pr.life.auctionReceipts[A.ID].lot==lot.token,"reload lost awarded edition/payment")
+assert(not edition.hidden and edition.owned,"owned edition not in normal garage")
+local garageList=G.estate.garage()assert(table.find(garageList,i),"owned auction car missing parking list")
+player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")player:SetAttribute("OnFoot",true)player:SetAttribute("Studio",false)
+G.estateNet:FireServer("tune",A.ID)wait_(1.5)
+assert(spec.id==A.ID and rig.kit and rig.kit.name==base.asset.."_v3"and rig.skin.v3 and G.works,"auction garage used fallback/wrong asset")
+local Works=module("Works")assert(Works.fits(spec,"cal")and Works.fits(spec,"upholstery"),"auction edition lost source workshop roles")
+local c2=pr.cash G.estateNet:FireServer("mod",A.ID,"cal",2)wait_(.8)
+assert(pr.cash==c2-Works.price(spec,"cal",2)and G.works.mine(A.ID).cal==2 and(not G.works.mine(base.id)or G.works.mine(base.id).cal~=2),"edition workshop touched base model mods")
+H.dirty[me]=true H.saveWallet(me)
+report("AUCTION64","2 bidder state machine, 10 wallet fault modes, queued-save unknown-race, direct sale rejection, 4 layouts, stale/late/invalid bids, no escrow, cancelled insufficient/left, durable one winner+reload and real edition tuning PASS")
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
