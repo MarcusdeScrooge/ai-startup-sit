@@ -2878,7 +2878,7 @@ do
     local V=Vector3.new local X=R.origin local S=H.copter local K=G.copter local Co=module("Copter")
     assert(S and K,"no helicopters") local pr=H.profile[me]
     local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") local t0=os.clock()
-    while not (shelf:FindFirstChild("r71_light") and shelf:FindFirstChild("r71_mid") and shelf:FindFirstChild("r71_big")) and os.clock()-t0<60 do wait_(.5) end
+    while not (shelf:FindFirstChild("r72_light") and shelf:FindFirstChild("r72_mid") and shelf:FindFirstChild("r72_big")) and os.clock()-t0<60 do wait_(.5) end
     -- physics and rules without pictures
     local flat={floor=function() return 0,false end,block=function() return nil end}
     for _,m in ipairs(Co.models) do
@@ -2913,29 +2913,74 @@ do
     assert(K.flying,"device did not take the controls")
     local s=K.flying.s
     local function fly(sec,x,y,l) K.press(x,y,l) for i=1,sec*30 do frames(1,1/30) if not K.flying then break end if i%3==0 then S.move(me,s.x,s.y,s.z,s.yaw,s.pitch or 0,s.roll or 0) task.wait(.045) end end end
-    fly(5,0,0,1) report("COPTER up",math.floor(s.y)) assert(K.flying and s.y>60,"does not take off")
+    fly(2,0,0,1) report("COPTER two seconds after the start",string.format("%.1f",s.y),"power",string.format("%.2f",s.power)) assert(s.y<1.5,"jumps off the ground")
+    do local u=K.flying.o.u local r for _,p in ipairs(u.parts) do if p.Name=="Rotor" then r=p end end local a=u.cf:ToObjectSpace(r.CFrame) frames(1,1/60) local b=u.cf:ToObjectSpace(r.CFrame) local turned=math.deg(math.acos(math.clamp(a.RightVector:Dot(b.RightVector),-1,1))) report("COPTER rotor turns",string.format("%.0f",turned),"degrees a frame, size",tostring(r.Size),"sound on",u.loud,string.format("%.2f",u.sound.Volume)) assert(turned>1 and u.loud,"rotor stands") end
+    fly(8,0,0,1) report("COPTER up",math.floor(s.y)) assert(K.flying and s.y>60,"does not take off")
     do local a=player.PlayerGui:FindFirstChild("NYDArms") assert(not a or not a.Enabled,"gun buttons in the air") end task.wait(.2) frames(2) shot("phone_fly") VIEW=Vector2.new(1180,820) fly(.3,0,0,0) shot("land_fly") VIEW=VS
     -- legal and illegal steps
     local f=S.fly[me] local bx=f.x task.wait(.1) S.move(me,f.x+3000,f.y,f.z,0,0,0) assert(S.fly[me].x==bx,"teleport accepted") S.move(me,0/0,1,1,0,0,0) assert(S.fly[me].x==bx)
     -- over the bridge to the city and onto a roof
-    fly(9,0,0,1) local goal for _,w in ipairs(R.walls) do if w[6]>120 and w[6]<330 and w[3]>90 and w[4]>90 and w[5]<4 then goal=goal or w end end
-    s.x,s.y,s.z=X+goal[1]+goal[3]/2+150,goal[6]+70,goal[2] s.vx,s.vy,s.vz=0,0,0 s.yaw=-math.pi/2 f=S.fly[me] f.x,f.y,f.z=s.x,s.y,s.z
-    local ms,n=0,0 K.press(0,.35,0) for i=1,30*14 do local c0=os.clock() frames(1,1/30) ms+=os.clock()-c0 n+=1 if i%3==0 then S.move(me,s.x,s.y,s.z,s.yaw,0,0) task.wait(.045) end if math.abs(s.x-X-goal[1])<14 then break end end
-    fly(3,0,0,0) report("COPTER over the roof",math.floor(s.x-X-goal[1]),"height above",math.floor(s.above or -1),"frame ms",string.format("%.1f",ms/n*1000))
-    for _=1,20 do fly(1,0,0,-1) if s.ground then break end end
-    report("COPTER on the roof",s.ground,"y",string.format("%.1f",s.y),"building",goal[6]) assert(s.ground and s.y>goal[6]-3 and s.y<goal[6]+60,"no landing on the roof")
+    local function put(x,y,z) s.x,s.y,s.z=x,y,z s.vx,s.vy,s.vz=0,0,0 s.ground=false local h=S.fly[me] h.x,h.y,h.z=x,y,z player.Character.HumanoidRootPart.CFrame=CFrame.new(x,y+4,z) for _=1,25 do frames(1) task.wait(.03) end local t0=os.clock() while G.cityLeft()>0 and os.clock()-t0<3 do frames(1) task.wait() end end
+    local W=K.world
+    -- every helideck
+    for id,d in pairs(Co.decks) do put(X+d[1],d[2]+26,d[3]) for _=1,20 do fly(.7,0,0,-1) if s.ground then break end end
+      report("COPTER deck",id,s.ground,"y",string.format("%.1f",s.y),"deck",d[2]) assert(s.ground and math.abs(s.y-d[2])<.6,"no landing on the deck "..id) assert(S.lifts[id],"no lift") end
+    -- ordinary roofs, and walls that cannot be flown through
+    local tried,through=0,0
+    for k,w in ipairs(R.walls) do if k%37==5 and w[6]>70 and w[5]<4 then
+      put(X+w[1],1100,w[2]) local top=0 G.bodiesAt(X+w[1],w[2],0,function(_,_,y) top=math.max(top,y) end)
+      if top>40 then tried+=1 put(X+w[1],top+30,w[2]) for _=1,24 do fly(.7,0,0,-1) if s.ground then break end end
+        assert(s.ground and s.y>top-1.5 and s.y<top+3,string.format("roof at %d,%d: top %d, stands at %d",w[1],w[2],top,s.y))
+        local r=K.flying.m.radius put(X+w[1]+w[3]/2+70,math.max(20,top*.5),w[2]) s.yaw=-math.pi/2 K.press(0,.25,0) for _=1,240 do frames(1,1/30) if not K.flying or K.flying.sent then break end end
+        assert(K.flying and not K.flying.sent,"a slow touch must not be a crash") local inside=false G.bodiesAt(s.x,s.z,0,function(_,low,y) if s.y>low and s.y<y-2 then inside=true end end) if inside then through+=1 end K.press(0,0,0)
+      end end end
+    report("COPTER roofs tried",tried,"flown through",through) assert(tried>=5 and through==0,"a house is hollow")
+    -- out on an ordinary roof: he stands on it
+    local w,top for k=40,200 do local q=R.walls[k] if q[6]>90 and q[6]<330 and q[5]<4 and q[3]>90 and q[4]>90 then top=0 G.bodiesAt(X+q[1],q[2],0,function(_,_,y) top=math.max(top,y) end) if top>70 then w=q break end end end
+    put(X+w[1],1000,w[2]) top=0 G.bodiesAt(X+w[1],w[2],0,function(_,_,y) top=math.max(top,y) end) put(X+w[1],top+12,w[2]) for _=1,20 do fly(.7,0,0,-1) if s.ground then break end end
     K.press(0,0,0) fly(2,0,0,0) S.move(me,s.x,s.y,s.z,s.yaw,0,0) S.land(me,s.x,s.y,s.z,s.yaw) for _=1,8 do frames(1) task.wait(.05) end
     assert(not K.flying and not player:GetAttribute("Flying"),"still flying") local at=pr.life.heli.at assert(math.abs(at[2]-s.y)<.5,"place not saved")
-    local hrp=player.Character.HumanoidRootPart report("COPTER pilot out",string.format("%.1f",hrp.Position.Y-s.y),"camera",camera.CameraType.Name) assert(not hrp.Anchored and math.abs(hrp.Position.Y-s.y)<8 and not street.menu)
+    for _=1,30 do frames(1) task.wait(.05) end
+    local hrp=player.Character.HumanoidRootPart report("COPTER pilot out on a roof",string.format("%.1f above it, roof %.0f",hrp.Position.Y-s.y,top),"camera",camera.CameraType.Name) assert(not hrp.Anchored and math.abs(hrp.Position.Y-s.y)<8 and top>70 and math.abs(s.y-top)<30 and not street.menu)
     -- a tower in the way
-    near(V(s.x-8,s.y+3,s.z)) S.board(me) for _=1,8 do frames(1) task.wait(.05) end assert(K.flying) s=K.flying.s f=S.fly[me]
-    local tower=R.walls[1] s.ground=false s.x,s.y,s.z,s.yaw=X+tower[1]+tower[3]/2+90,300,tower[2],-math.pi/2 s.vx,s.vz=-150,0 f.x,f.y,f.z=s.x,s.y,s.z local cash0=pr.cash
+    near(V(s.x-8,s.y+3,s.z)) S.board(me) for _=1,8 do frames(1) task.wait(.05) end assert(K.flying) s=K.flying.s f=S.fly[me] s.power=1 K.flying.o.u.rate=1
+    local tower=R.walls[1] put(X+tower[1]+tower[3]/2+90,300,tower[2]) s.yaw=-math.pi/2 s.vx,s.vz=-150,0 s.sy=1 local cash0=pr.cash
     K.press(0,1,0) for i=1,60 do frames(1,1/30) task.wait(.02) if K.flying and K.flying.sent then break end if not K.flying then break end end
-    assert(K.flying==nil or K.flying.sent,"flew through a tower") S.crash(me) report("COPTER crash cost",cash0-pr.cash) assert(cash0-pr.cash==Co.REPAIR and not S.fly[me] and pr.life.heli.at[3]>3000,"crash")
+    local d=Co.decks[S.home(me)]
+    assert(K.flying==nil or K.flying.sent,"flew through a tower") S.crash(me) report("COPTER crash cost",cash0-pr.cash,"machine waits at",pr.life.heli.at[1],pr.life.heli.at[2],pr.life.heli.at[3]) assert(cash0-pr.cash==Co.REPAIR and not S.fly[me] and math.abs(pr.life.heli.at[1]-d[1])<1 and math.abs(pr.life.heli.at[2]-d[2])<1,"crash")
     for _=1,20 do frames(1) task.wait(.05) end assert(not K.flying)
     -- an old save without helicopters, a broken one
     local keep=pr.life.heli pr.life.heli="junk" S.show(me) assert(player:GetAttribute("Copter")==nil) pr.life.heli={own={sparrow=2},on="sparrow",at={0/0,1,2,3}} S.show(me) assert(player:GetAttribute("Copter")==nil) pr.life.heli=keep S.show(me)
     _G.DUMP=table.concat(pics,"\n") player:SetAttribute("OnFoot",false) report("COPTER PASS")
+  end)
+  guard("roofs",function() -- R72: every house is closed on top and solid for a helicopter
+    local X=R.origin player:SetAttribute("OnFoot",true) frames(4)
+    local walls,open_,list,seen={},0,{},0 local alone,nalone={},0 local kinds={}
+    local done={}
+    for _,gx in ipairs({-2400,-1700,-1000,-240,490,1200,1550,2300}) do for _,gz in ipairs({200,760,1270,1850,2220,2980,3760}) do
+      player.Character:PivotTo(CFrame.new(X+gx,400,gz)) player.Character.HumanoidRootPart.Anchored=true
+      frames(3) for _=1,30 do task.wait(.03) frames(1) end local t0=os.clock() while G.cityLeft()>0 and os.clock()-t0<4 do frames(1) task.wait() end
+      local parts={} for _,p in ipairs(ny:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<.4 then local q=p.Position if math.abs(q.X-X-gx)<560 and math.abs(q.Z-gz)<560 then parts[#parts+1]=p end end end
+      local function top(x,z,h) -- the highest visible thing over the point, taller than h-14
+        local best=-1 local by for _,p in ipairs(parts) do local l=p.CFrame:PointToObjectSpace(Vector3.new(x,p.Position.Y,z)) if math.abs(l.X)<=p.Size.X/2+.1 and math.abs(l.Z)<=p.Size.Z/2+.1 then local y=p.Position.Y+(math.abs(p.CFrame.UpVector.Y)*p.Size.Y+math.abs(p.CFrame.RightVector.Y)*p.Size.X+math.abs(p.CFrame.LookVector.Y)*p.Size.Z)/2 if y>best then best=y by=p end end end return best,by end
+      for i,b in ipairs(R.walls) do if not done[i] and b[6]>30 and math.abs(b[1]-gx)<360 and math.abs(b[2]-gz)<330 then done[i]=true seen+=1
+        local bad,low=0,0 for _,o in ipairs({{0,0},{.36,.36},{-.36,.36},{.36,-.36},{-.36,-.36}}) do local y,by=top(X+b[1]+o[1]*b[3],b[2]+o[2]*b[4],b[6]) if by then local k=by.ClassName.." "..by.Name.." "..by.Material.Name kinds[k]=(kinds[k] or 0)+1 end if y<b[6]-14 then bad+=1 low=math.max(low,b[6]-y) end end
+        if bad>0 then open_+=1 list[#list+1]=string.format("%d,%d %dx%d y%d-%d bad%d lower by %d",b[1],b[2],b[3],b[4],b[5],b[6],bad,low) end end end
+      for _,p in ipairs(parts) do local y=p.Position.Y+p.Size.Y/2 if y>74 and p.Size.X>16 and p.Size.Z>16 and p.Size.Y>6 then
+          local x,z=p.Position.X-X,p.Position.Z local ok=false for _,b in ipairs(R.walls) do if math.abs(x-b[1])<b[3]/2+2 and math.abs(z-b[2])<b[4]/2+2 and b[6]>=y-8 then ok=true break end end
+          if not ok then local k=string.format("%s %s at %d,%d y%d-%d size %dx%d",p.ClassName,p.Name,x,z,p.Position.Y-p.Size.Y/2,y,p.Size.X,p.Size.Z) if not alone[k] then alone[k]=true nalone+=1 end end end end
+    end end
+    report("ROOFS walls",#R.walls,"seen",seen,"without a body on top",open_,"bodies without a wall",nalone) for k,n in pairs(kinds) do if n>8 then report("ROOF top",k,n) end end
+    for i=1,math.min(50,#list) do report("ROOF",list[i]) end local n=0 for k in pairs(alone) do n+=1 if n<=50 then report("BODY",k) end end
+  end)
+  guard("tops",function()
+    local X=R.origin player:SetAttribute("OnFoot",true) frames(4)
+    for _,f in ipairs(R.flats) do local q=f.mid.Position
+      player.Character:PivotTo(CFrame.new(q.X,q.Y+30,q.Z)) player.Character.HumanoidRootPart.Anchored=true frames(3) for _=1,40 do task.wait(.03) frames(1) end local t0=os.clock() while G.cityLeft()>0 and os.clock()-t0<4 do frames(1) task.wait() end
+      report("HOME",f.id,f.title,math.floor(q.X-X),math.floor(q.Y),math.floor(q.Z),"bw",f.bw,"bd",f.bd,"house",f.house~=nil,"door",math.floor(f.door.X-X),math.floor(f.door.Z))
+      local seen,l={},{} for i=-2,2 do for j=-2,2 do G.bodiesAt(q.X+i*f.bw*.24,q.Z+j*f.bd*.24,0,function(p,low,top) if not seen[p] and p.Size.X>20 and p.Size.Z>20 then seen[p]=true l[#l+1]={top,string.format("top %d low %d at %d,%d size %dx%d",top,low,p.Position.X-X,p.Position.Z,p.Size.X,p.Size.Z)} end end) end end
+      table.sort(l,function(a,b) return a[1]>b[1] end) for i=1,math.min(9,#l) do report("  ",l[i][2]) end
+    end
   end)
   guard("arrival",function() -- R71: the scene of the arrival, shot by shot
     local St=module("Story") local K=G.story assert(K,"no story module") local X=R.origin

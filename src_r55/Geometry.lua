@@ -50,6 +50,31 @@ function G.group(parent,name)
     obj.Parent=parent
     return obj
 end
+-- R72: the real bodies of the city as they are drawn (R.walls is an older list and knows other heights). A helicopter touches
+-- these, and somebody who stands on a roof stands on them.
+local bodies={} G.bodies=bodies
+local function body(p,cf,size)
+    local r=(size.X+size.Z)*.5
+    if size.X<7 or size.Z<7 or size.Y<1.2 or cf.Position.Y+size.Y*.5<14 or math.abs(cf.UpVector.Y)<.99 then return end
+    local q=cf.Position
+    for i=math.floor((q.X-r)/160),math.floor((q.X+r)/160) do for j=math.floor((q.Z-r)/160),math.floor((q.Z+r)/160) do
+        local k=i*4096+j local b=bodies[k] if not b then b={} bodies[k]=b end b[#b+1]=p
+    end end
+end
+-- every drawn body over the point (within pad studs of its sides): f(part, bottom, top, local x, local z)
+function G.bodiesAt(x,z,pad,f)
+    local b=bodies[math.floor(x/160)*4096+math.floor(z/160)]
+    if not b then return end
+    for i=#b,1,-1 do
+        local p=b[i]
+        if not p.Parent then b[i]=b[#b] b[#b]=nil
+        else
+            local cf,s=p.CFrame,p.Size
+            local l=cf:PointToObjectSpace(V(x,cf.Position.Y,z))
+            if math.abs(l.X)<=s.X*.5+pad and math.abs(l.Z)<=s.Z*.5+pad then f(p,cf.Position.Y-s.Y*.5,cf.Position.Y+s.Y*.5,l.X,l.Z) end
+        end
+    end
+end
 function G.part(parent,cf,size,color,material,shape,trans,reflect)
     if G.breathFor and os.clock()>G.breathTill and coroutine.running()==G.breathFor then coroutine.yield() end
     local solid=G.capture and G.capture.add(cf,size,material,shape,G.batch)
@@ -72,6 +97,7 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     if reflect then p.Reflectance=reflect end
     p.Parent=parent
     G.count=G.count+1
+    if G.capture and not (trans and trans>.4) and (not shape or shape=="W") then body(p,cf,size) end
     return p
 end
 function G.root(parent,name)

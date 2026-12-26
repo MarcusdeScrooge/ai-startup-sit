@@ -2216,6 +2216,7 @@ local function buildParking(f,tier)
     local call=part(lift*C(4.6,4,-.4),.7,1.4,.2,0x15181C,M.Metal,{ghost=true}) glow(call.CFrame*C(0,.2,-.12),.35,.35,.06,S.accent)
     local toFlat=T.prompt(doors,ocean and "Подняться в дом" or "Подняться в квартиру",f.title,{key=Enum.KeyCode.E,dist=10})
     local toStreet=T.prompt(call,"Выйти пешком на улицу","Лифт  •  1 этаж",{key=Enum.KeyCode.F,dist=10,offset=Vector2.new(0,76)})
+    local toRoof=T.prompt(tag,"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=13,offset=Vector2.new(0,-76)})
     -- name of the place over the lift
     local name=part(at(-L+.2,H-2.1,0)*A(0,-pi/2,0),34,2.2,.2,S.wall[1],S.wall[2],{ghost=true,alpha=1})
     T.sign(name,Enum.NormalId.Front,S.name,S.accent,tier>=4 and Enum.Font.Bodoni or Enum.Font.GothamBlack,2)
@@ -2364,7 +2365,7 @@ local function buildParking(f,tier)
     end
     model:SetAttribute("Flat",f.id)
     model.Parent=workspace
-    return {model=model,toFlat=toFlat,toStreet=toStreet,lift=lift,base=base}
+    return {model=model,toFlat=toFlat,toStreet=toStreet,toRoof=toRoof,lift=lift,base=base}
 end
 
 -- ===================================================================== street doors
@@ -2642,6 +2643,8 @@ local function buildFlat(f,tier)
     local tag=part(at(lx,10.2,19.55),6.4,.9,.12,0x101317,M.Metal,{ghost=true}) T.sign(tag,Enum.NormalId.Front,"ЛИФТ  •  ПАРКИНГ",0xFFFFFF)
     local down=T.prompt(lift,"Спуститься в паркинг","Ваши машины",{key=Enum.KeyCode.E,dist=9})
     local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
+    local top=part(at(lx,4.6,19.4),1,1,.2,0,nil,{ghost=true,alpha=1}) -- R72: the same lift goes up to the helideck
+    local roof=T.prompt(top,"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)})
     -- general light
     local spots=tier>=5 and {} or {{-18,-3},{0,2},{17,9},{22,-11},{-22,13}}
     for _,c in ipairs(spots) do local d=T.disc(at(c[1],H-.06,c[2]),.1,1.3,0xFFF0DA,M.Neon,{ghost=true,soft=true}) T.point(d,0xFFDDB4,28,({1,1.6,2.1,.95,2.4,.9})[tier]) end
@@ -2787,7 +2790,7 @@ local function buildFlat(f,tier)
             local sign=part(at(gate,12.7,gz-.3),11,1.1,.12,0x101317,M.Metal,{ghost=true}) T.sign(sign,Enum.NormalId.Back,"ТЕРРАСА",0xFFFFFF)
         end
     end
-    return {model=model,door=door,leave=leave,down=down,inside=at(-1,3.5,12),byLift=at(lx,3.5,14),furnish=furnish}
+    return {model=model,door=door,leave=leave,down=down,roof=roof,inside=at(-1,3.5,12),byLift=at(lx,3.5,14),furnish=furnish}
 end
 Estate.CAR_SPOTS=CAR_SPOTS
 
@@ -3062,6 +3065,10 @@ function Estate.server(c)
         elseif hold(p,cf) then p:SetAttribute("OnFoot",true) end
     end
     E.enter=enter
+    function E.fromRoof(p,id) -- the lift of the helideck: home if he lives here, else out into the street
+        local f=flats[id] if not f or not p:GetAttribute("OnFoot") then return end
+        if owns(p,id) then enter(p,id,f.house and "park" or "room") else away(p) walk(p,f.door*C(0,3.6,-7)) end
+    end
     -- the first arrival and every return after a death or an arrest: at home
     function E.arrive(p)
         if not ready[p] or not profile[p] then return end
@@ -3431,6 +3438,14 @@ function Estate.server(c)
                 guests.reset(p) p:SetAttribute("InParking",f.id) walk(p,bayside(f.id))
             end)
             rec.park.toFlat.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end)
+            local function up(p) -- R72: to the helideck of this house
+                local S=c.copter and c.copter() local spot=S and S.up(p,f.id)
+                if not spot then return end
+                if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                away(p) walk(p,spot)
+            end
+            if rec.room.roof then rec.room.roof.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then up(p) end end) end
+            if rec.park.toRoof then rec.park.toRoof.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then up(p) end end) end
             rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
         end)
         if not ok then warn("[NYD] house "..f.id..": "..tostring(err)) end
@@ -16531,16 +16546,26 @@ local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi,sin,cos,abs,min,max,clamp,floor=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.clamp,math.floor
 local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
 Copter.models={
-    {id="sparrow",asset="r71_light",title="SPARROW 2",price=450000,seats=2,top=180,climb=42,turn=1.35,grip=1.25,radius=6,tall=13.2,length=42,eye=V(-1.05,5.2,-6.6),color=4,
+    {id="sparrow",asset="r72_light",title="SPARROW 2",price=450000,seats=2,top=180,climb=42,turn=1.35,grip=1.25,radius=6,tall=13.2,length=42,eye=V(-1.05,5.2,-6.6),color=4,
         text="Лёгкий и вёрткий. Идеален для первых полётов"},
-    {id="meridian",asset="r71_mid",title="MERIDIAN 5",price=1100000,seats=5,top=230,climb=48,turn=1.05,grip=.95,radius=8,tall=12.2,length=44,eye=V(-1.15,5.6,-9.6),color=1,
+    {id="meridian",asset="r72_mid",title="MERIDIAN 5",price=1100000,seats=5,top=230,climb=48,turn=1.05,grip=.95,radius=8,tall=12.2,length=44,eye=V(-1.15,5.6,-9.6),color=1,
         text="Спокойный, с панорамной кабиной и дорогим салоном"},
-    {id="nocturne",asset="r71_big",title="NOCTURNE 7",price=2400000,seats=7,top=270,climb=56,turn=.95,grip=.85,radius=9,tall=22.4,length=58,eye=V(-1.6,6.4,-14.5),color=2,
+    {id="nocturne",asset="r72_big",title="NOCTURNE 7",price=2400000,seats=7,top=270,climb=56,turn=.95,grip=.85,radius=9,tall=22.4,length=58,eye=V(-1.6,6.4,-14.5),color=2,
         text="Самый быстрый. Тонированные стёкла, места для всей компании"},
 }
-Copter.assets={{"r71_light",74152613406928},{"r71_mid",71963288709144},{"r71_big",72576644040307}}
+Copter.assets={{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928}}
 Copter.colors={{"БЕЛЫЙ",0xE9EDF0},{"ЧЁРНЫЙ",0x121417},{"ГРАФИТ",0x4A5058},{"СИНИЙ",0x16457E},{"БОРДОВЫЙ",0x6E1420},{"ЗЕЛЁНЫЙ",0x1D4A38},{"ПЕСОЧНЫЙ",0xC2A878},{"ОРАНЖЕВЫЙ",0xD9691E}}
-Copter.CEILING=1200
+-- the second colour: stripe and nose, by the number of the first
+Copter.second={0x3A4048,0xB08D4F,0xE4E8EB,0xF0F2F4,0xD8C49A,0xD8C49A,0x4A3A2A,0x1A1C1F}
+Copter.CEILING=1500
+-- R72: helidecks on the houses that have flats. x, height of the deck, z; foot: the roof its legs stand on; side: a deck held by
+-- brackets beside a tower that ends in a needle
+Copter.decks={
+    studio={-427,203,1181,foot=188},loft={-1025,172,1184,foot=158},penthouse={-110,298,1178,foot=284},hudson={-2370,870,4064,foot=776},
+    park432={1420,1060,663,foot=1045},chrysler={1640,632,3102,side={1640,3066}},empire={-71,680,4100,side={-71,4066}},
+    parktower={-1015,1205,245,foot=1190},beach={3384,8,1240,foot=-9,bridge={3334,1240}},
+}
+Copter.DECK=66
 Copter.REPAIR=5000
 Copter.center=V(6415,0,2905)
 Copter.stands={V(6270,1.2,2890),V(6415,1.2,2890),V(6560,1.2,2890)}
@@ -16587,7 +16612,7 @@ function Copter.server(c)
         table.sort(own)
         p:SetAttribute("Copters",table.concat(own,","))
         local at=h.at
-        if h.on and h.own[h.on] and type(at)=="table" and finite(at[1],9000) and finite(at[2],1300) and finite(at[3],9000) and finite(at[4],100) then
+        if h.on and h.own[h.on] and type(at)=="table" and finite(at[1],9000) and finite(at[2],1600) and finite(at[3],9000) and finite(at[4],100) then
             p:SetAttribute("Copter",Copter.pack(h.on,h.own[h.on],X+at[1],at[2],at[3],at[4]))
         else p:SetAttribute("Copter",nil) end
     end
@@ -16609,6 +16634,24 @@ function Copter.server(c)
         local pad=freePad(p)
         h.on=id h.at={pad.X,pad.Y,pad.Z,0} touch(p) show(p)
         return true
+    end
+    function S.home(p) return Copter.decks[p:GetAttribute("Home") or "studio"] and (p:GetAttribute("Home") or "studio") or "studio" end
+    local function toHome(p,id) -- like the car in the car park: it waits on the roof of the house he lives in
+        local h=shelf(p) id=id or h and h.on
+        if not h or not id or not h.own[id] or S.fly[p] then return false end
+        local d=Copter.decks[S.home(p)]
+        h.on=id h.at={d[1],d[2]+.05,d[3]+(d.side and 0 or 4),0} touch(p) show(p)
+        return true
+    end
+    S.toHome=toHome
+    function S.swap(p) -- the next of his machines comes to the deck
+        local h=shelf(p) if not h then return end
+        local list={} for _,m in ipairs(Copter.models) do if h.own[m.id] then list[#list+1]=m.id end end
+        if #list==0 then tell(p,"note","ВЕРТОЛЁТ МОЖНО КУПИТЬ В SKYLINE HELI, В АЭРОПОРТУ") return end
+        local at=table.find(list,h.on or "") or 0
+        local q=Copter.read(p:GetAttribute("Copter")) local d=Copter.decks[S.home(p)]
+        local here=q and (q.x-X-d[1])^2+(q.z-d[3])^2<40^2
+        toHome(p,list[here and at%#list+1 or math.max(at,1)])
     end
     local function atCenter(p)
         local root=c.rootOf(p)
@@ -16682,7 +16725,7 @@ function Copter.server(c)
         local f=S.fly[p]
         if not f then return end
         S.fly[p]=nil p:SetAttribute("Flying",nil)
-        toPad(p,f.id)
+        toHome(p,f.id)
     end
     function S.crash(p)
         local f=S.fly[p]
@@ -16699,10 +16742,66 @@ function Copter.server(c)
         elseif op=="crash" then S.crash(p)
         elseif op=="ready" then show(p) end
     end)
+    -- ---------- the decks themselves: real parts, so that a machine, its pilot and his guests stand on them
+    local M=Enum.Material
+    local site=Instance.new("Folder") site.Name="NYDHelidecks" site.Parent=workspace
+    local function part(cf,x,y,z,h,mat,o)
+        local q=Instance.new("Part") q.Anchored=true q.Size=V(x,y,z) q.CFrame=cf q.Color=rgb(h) q.Material=mat or M.Metal q.TopSurface=Enum.SurfaceType.Smooth q.BottomSurface=Enum.SurfaceType.Smooth
+        if o then q.CanCollide=false q.CanQuery=false q.CastShadow=false end q.CanTouch=false q.Parent=site return q
+    end
+    local function beam(a,b,w,h) part(CFrame.lookAt((a+b)*.5,b),w,w,(a-b).Magnitude,h or 0x39414A,M.Metal,true) end
+    S.lifts={}
+    for id,d in pairs(Copter.decks) do
+        local D=Copter.DECK local at=C(X+d[1],d[2],d[3]) local top=.8
+        part(at*C(0,-.8,0),D,1.6,D,0x343A41,M.Concrete).Name="Helideck"
+        for _,q in ipairs({-1,1}) do
+            part(at*C(q*D/2,-.6,0),1,2.2,D+2,0xE8B820,M.Metal,true) part(at*C(0,-.6,q*D/2),D+2,2.2,1,0xE8B820,M.Metal,true)
+            part(at*C(q*(D/2+2.6),-2,0)*A(0,0,q*.5),5,.25,D,0x59636D,M.DiamondPlate,true)
+        end
+        -- circle and letter
+        for k=0,31 do local a=k*pi/16 part(at*A(0,a,0)*C(0,.03,-23),4.6,.08,1.2,0xF4F6F8,M.SmoothPlastic,true) end
+        for _,q in ipairs({-1,1}) do part(at*C(q*5.4,.03,0),2.4,.08,17,0xF4F6F8,M.SmoothPlastic,true) end part(at*C(0,.03,0),9,.08,2.4,0xF4F6F8,M.SmoothPlastic,true)
+        for k=0,7 do local a=k*pi/4 local p=part(at*A(0,a,0)*C(0,.25,-28),.8,.5,.8,0x62F0A0,M.Neon,true) if k%2==0 then local l=Instance.new("PointLight") l.Color=Color3.fromRGB(120,255,190) l.Range=16 l.Brightness=.8 l.Shadows=false l.Parent=p end end
+        if d.side then
+            for _,q in ipairs({-22,0,22}) do
+                beam(at*V(q,-2,D/2-4),V(X+d.side[1]+q*.8,d[2]-44,d.side[2]),2.4) beam(at*V(q,-2,-D/2),at*V(q,-2,D/2),1.8)
+            end
+            part(C(X+d[1],d[2]-1.8,(d[3]-D/2+d.side[2])/2-3),14,1,math.max(6,d[3]-D/2-d.side[2]+14),0x39414A,M.DiamondPlate)
+        else
+            local h=d[2]-d.foot
+            for _,a in ipairs({-1,1}) do for _,b in ipairs({-1,1}) do part(at*C(a*24,-1.6-h/2,b*20),2.6,h,2.6,0x39414A,M.Metal,true) beam(at*V(a*24,-2,b*20),at*V(-a*24*.2,-h,b*20),1) end end
+        end
+        if d.bridge then
+            local a,b=V(X+d.bridge[1],d[2]-1,d.bridge[2]),(at*C(-D/2,-1,-D/2+8)).Position
+            part(CFrame.lookAt((a+b)*.5,b),9,1,(a-b).Magnitude+6,0x8A7A66,M.WoodPlanks) part(C(a)*C(-6,-2.6,0)*A(0,0,.42),13,1,10,0x8A7A66,M.WoodPlanks)
+        end
+        -- the lift down
+        local box=at*C(-D/2+6,0,-D/2+6)
+        part(box*C(0,5,0),9,10,9,0x23282E,M.Metal) part(box*C(0,10.4,0),10,.8,10,0xE8B820,M.Metal)
+        for _,q in ipairs({-1,1}) do part(box*C(q*1.7,4.2,4.6),3.3,8.2,.25,0xC6CCD2,M.Metal,true) end
+        local call=part(box*C(0,9.3,4.7),6,1,.2,0x101317,M.SmoothPlastic,true)
+        local g=Instance.new("SurfaceGui") g.Face=Enum.NormalId.Back g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40 g.LightInfluence=0 g.Parent=call
+        local w=Instance.new("TextLabel") w.BackgroundTransparency=1 w.Size=UDim2.fromScale(1,1) w.Text="ЛИФТ  •  ДОМОЙ" w.TextScaled=true w.Font=Enum.Font.GothamBold w.TextColor3=Color3.new(1,1,1) w.Parent=g
+        local function prompt(at_,action,object,key,off)
+            local q=part(at_,1,1,1,0,nil,true) q.Transparency=1
+            local r=Instance.new("ProximityPrompt") r.Style=Enum.ProximityPromptStyle.Custom r.ActionText=action r.ObjectText=object r.KeyboardKeyCode=key r.HoldDuration=.2 r.MaxActivationDistance=11 r.RequiresLineOfSight=false r.UIOffset=Vector2.new(0,off or 0) r.Parent=q
+            return r
+        end
+        S.lifts[id]=box*C(0,3.4,9)
+        prompt(box*C(-1.5,4,5),"Спуститься",Copter.title and Copter.title(id) or "Лифт",Enum.KeyCode.E).Triggered:Connect(function(p) if not S.fly[p] and c.down then c.down(p,id) end end)
+        prompt(box*C(1.5,4,5),"Поставить мой вертолёт","Площадка дома",Enum.KeyCode.R,76).Triggered:Connect(function(p) if S.home(p)==id then S.swap(p) else tell(p,"note","ВАШ ВЕРТОЛЁТ ЖДЁТ НА КРЫШЕ ВАШЕГО ДОМА") end end)
+        -- a wind sock
+        local pole=at*C(D/2-4,0,-D/2+4) part(pole*C(0,6,0),.4,12,.4,0xD8DCE0,M.Metal,true) for k=0,2 do part(pole*C(1.4+k*1.7,11.4,0),1.7,1.7-k*.35,1.7-k*.35,k%2==0 and 0xE8642A or 0xF4F6F8,M.Fabric,true) end
+    end
+    function S.up(p,id) -- from the flat or the car park to the deck; Estate checks that he is there
+        local at=S.lifts[id] local root=c.rootOf(p)
+        if at and root then return at end
+    end
+    Copter.live=S
     wire.OnServerEvent:Connect(function(p,x,y,z,yaw,pitch,roll) S.move(p,x,y,z,yaw,pitch,roll) end)
     local function join(p)
         p.CharacterAdded:Connect(function() if S.fly[p] then S.cancel(p) end end)
-        task.spawn(function() for _=1,120 do if c.profile[p] or not p.Parent then break end task.wait(.5) end if p.Parent then show(p) end end)
+        task.spawn(function() for _=1,120 do if c.profile[p] or not p.Parent then break end task.wait(.5) end if p.Parent then if not toHome(p) then show(p) end end end)
     end
     players.PlayerAdded:Connect(join)
     for _,p in ipairs(players:GetPlayers()) do join(p) end
@@ -16715,7 +16814,7 @@ end
 -- ===================================================================== the picture of one machine
 local LOOK={Glass={0x0E1418,Enum.Material.Glass,.42,.22},Dark={0x1A1C1F,Enum.Material.SmoothPlastic,0,.04},Metal={0x9AA1A8,Enum.Material.Metal,0,.14},
     Seat={0x7A4A2A,Enum.Material.Leather,0,0},Trim={0x23262A,Enum.Material.Fabric,0,0},Rotor={0x17181A,Enum.Material.Metal,0,.05},Tail={0x17181A,Enum.Material.Metal,0,.05}}
-function Copter.visual(m,color,parent)
+function Copter.visual(m,color,parent,G)
     local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     local src=shelf and shelf:FindFirstChild(m.asset)
     local ref=src and src:FindFirstChild("REF",true)
@@ -16730,8 +16829,11 @@ function Copter.visual(m,color,parent)
             p.Size=o.Size*k p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.DoubleSided=true
             if look then
                 p.Color=rgb(look[1]) p.Material=look[2] p.Transparency=look[3] p.Reflectance=look[4]
-                if p.Name=="Glass" and m.id=="nocturne" then p.Transparency=.06 p.Reflectance=.3 end
-            else p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2 u.paint[#u.paint+1]=p end
+                if p.Name=="Glass" and m.id=="nocturne" then p.Transparency=.12 p.Reflectance=.24 end
+            else
+                p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2 u.paint[#u.paint+1]=p
+                if G and G.carVariants then p.MaterialVariant="NYDCarPaint" end
+            end
             p.CastShadow=p.Name=="Paint"
             p.Parent=u.model
             u.parts[#u.parts+1]=p u.rel[#u.rel+1]=C((o.Position-ref.Position)*k)*o.CFrame.Rotation
@@ -16741,27 +16843,62 @@ function Copter.visual(m,color,parent)
     -- solid for people while it stands
     local hull=Instance.new("Part") hull.Name="Hull" hull.Size=V(m.radius*1.05,m.tall*.62,m.radius*2.6) hull.Transparency=1 hull.Anchored=true hull.CanTouch=false hull.CanQuery=false hull.CastShadow=false hull.Parent=u.model
     u.hull=hull u.parts[#u.parts+1]=hull u.rel[#u.rel+1]=C(0,m.tall*.36,-m.radius*.35)
-    local lamp=Instance.new("PointLight") lamp.Color=Color3.fromRGB(255,238,214) lamp.Range=26 lamp.Brightness=0 lamp.Shadows=false lamp.Parent=hull u.lamp=lamp
-    local s=Instance.new("Sound") s.SoundId="rbxassetid://77500187730385" s.Looped=true s.RollOffMinDistance=46 s.RollOffMaxDistance=900 s.Volume=0 s.Parent=hull u.sound=s
-    function u.tint(n) u.color=n local q=Copter.colors[n] or Copter.colors[1] for _,p in ipairs(u.paint) do p.Color=rgb(q[2]) end end
+    -- lights: red on the left, green on the right, a white flash at the tail, a red beacon, a landing lamp under the nose
+    local lo,hi=V(0,0,0),V(0,0,0) for k,p in ipairs(u.parts) do if p.Name~="Rotor" and p~=hull then local r,h=u.rel[k].Position,p.Size*.5 lo=V(min(lo.X,r.X-h.X),0,min(lo.Z,r.Z-h.Z)) hi=V(max(hi.X,r.X+h.X),max(hi.Y,r.Y+h.Y),max(hi.Z,r.Z+h.Z)) end end
+    u.bulbs={}
+    local function bulb(at,color,kind,range)
+        local p=Instance.new("Part") p.Name="Bulb" p.Shape=Enum.PartType.Ball p.Size=V(.42,.42,.42) p.Color=color p.Material=Enum.Material.SmoothPlastic p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=u.model
+        local l=Instance.new("PointLight") l.Color=color l.Range=range l.Brightness=0 l.Shadows=false l.Parent=p
+        u.parts[#u.parts+1]=p u.rel[#u.rel+1]=C(at) u.bulbs[#u.bulbs+1]={p=p,l=l,kind=kind}
+    end
+    local wide=m.radius*.33
+    bulb(V(-wide-.1,m.tall*.36,-1),Color3.fromRGB(255,48,40),"side",9) bulb(V(wide+.1,m.tall*.36,-1),Color3.fromRGB(60,255,110),"side",9)
+    bulb(V(0,m.tall*.62,hi.Z-.5),Color3.fromRGB(255,255,255),"flash",24) bulb(V(0,m.tall*.2,2),Color3.fromRGB(255,40,32),"beacon",20)
+    local nose=Instance.new("Attachment") nose.CFrame=C(0,-m.tall*.12,lo.Z*.55)*A(-.55,0,0) nose.Parent=hull
+    local beam=Instance.new("SpotLight") beam.Angle=46 beam.Range=60 beam.Brightness=0 beam.Color=Color3.fromRGB(255,240,216) beam.Shadows=false beam.Parent=nose u.beam=beam
+    -- the turning disc, seen only when the blades are too fast for the eye
+    local reach=0 for k,p in ipairs(u.parts) do if p.Name=="Rotor" then reach=max(reach,p.Size.X*.5,p.Size.Z*.5) u.hub=u.rel[k].Position.Y+p.Size.Y*.25 end end
+    local disc=Instance.new("Part") disc.Name="Disc" disc.Shape=Enum.PartType.Cylinder disc.Size=V(.06,reach*2,reach*2) disc.Color=Color3.fromRGB(34,36,40) disc.Material=Enum.Material.SmoothPlastic disc.Transparency=1 disc.Anchored=true disc.CanCollide=false disc.CanQuery=false disc.CanTouch=false disc.CastShadow=false disc.Parent=u.model
+    u.parts[#u.parts+1]=disc u.rel[#u.rel+1]=C(0,u.hub or m.tall*.9,0)*A(0,0,pi/2) u.disc=disc
+    -- two voices: the beat of the blades, that carries over the city, and the whine of the turbine, heard close by
+    local function voice(id,near_,far)
+        local v=Instance.new("Sound") v.SoundId="rbxassetid://"..id v.Looped=true v.RollOffMode=Enum.RollOffMode.InverseTapered v.RollOffMinDistance=near_ v.RollOffMaxDistance=far v.Volume=0 v.Parent=hull return v
+    end
+    local beat,whine=voice(139082207160935,70,1100),voice(73189333161462,40,360) u.sound=beat u.whine=whine
+    function u.tint(n) u.color=n local q=Copter.colors[n] or Copter.colors[1]
+        local a=rgb(q[2]) local b=rgb(Copter.second[n] or 0xE4E8EB)
+        for _,p in ipairs(u.paint) do p.Color=p.Name=="Accent" and b or p.Name=="Belly" and a:Lerp(Color3.new(),.45) or a end end
     function u.pose(cf)
         u.cf=cf
         local main=A(0,u.spin,0)
         for i,p in ipairs(u.parts) do
             local r=u.rel[i]
             if p.Name=="Rotor" then r=main*r
-            elseif p.Name=="Tail" then local t=u.tail r=C(t)*A(u.spin*2.3,0,0)*C(-t)*r end
+            elseif p.Name=="Tail" then local t=u.tail r=C(t)*A(u.spin*1.7,0,0)*C(-t)*r end
             u.frames[i]=cf*r
         end
         workspace:BulkMoveTo(u.parts,u.frames,Enum.BulkMoveMode.FireCFrameChanged)
     end
-    function u.engine(rate,dt) -- 0 stands, 1 full speed
-        u.rate+=(rate-u.rate)*min(1,dt*.9)
-        if u.rate<.01 and rate==0 then u.rate=0 end
-        u.spin=(u.spin+u.rate*24*dt)%(2*pi*100)
-        local on=u.rate>.03
-        if on~=s.IsPlaying then if on then s:Play() else s:Stop() end end
-        s.Volume=.55*u.rate s.PlaybackSpeed=.55+.5*u.rate
+    function u.engine(rate,dt) -- 0 stands, 1 full speed; four seconds up, seven seconds down
+        u.rate=rate>u.rate and min(rate,u.rate+dt/4.2) or max(rate,u.rate-dt/7)
+        local k=u.rate
+        u.spin=(u.spin+(k*k*21+k*5)*dt)%(2*pi*200)
+        local on=k>.02
+        if on~=u.loud then u.loud=on for _,v in ipairs({beat,whine}) do if on then v:Play() else v:Stop() end end end
+        if on then
+            beat.Volume=1.15*clamp((k-.12)/.7,0,1) beat.PlaybackSpeed=.32+.68*k+.05*(u.load or 0)
+            whine.Volume=.42*min(1,k*1.6) whine.PlaybackSpeed=.35+.65*k
+        end
+        disc.Transparency=1-.2*clamp((k-.55)/.4,0,1)
+        u.blink=(u.blink or 0)+dt
+        local state=(on and 1 or 0)+(u.blink%1.2<.09 and 2 or 0)+(u.blink%1<.16 and 4 or 0)
+        if state~=u.state then u.state=state
+            for _,b in ipairs(u.bulbs) do
+                local lit=on and (b.kind=="side" or b.kind=="flash" and u.blink%1.2<.09 or b.kind=="beacon" and u.blink%1<.16)
+                b.p.Material=lit and Enum.Material.Neon or Enum.Material.SmoothPlastic b.l.Brightness=lit and (b.kind=="flash" and 3 or 1.4) or 0
+            end
+        end
+        beam.Brightness=on and (workspace:GetAttribute("NYDNight") or game:GetService("Lighting").ClockTime<6.6 or game:GetService("Lighting").ClockTime>18.3) and 4 or 0
         return on
     end
     u.tint(color or m.color) u.pose(C(0,-600,0)) u.model.Parent=parent
@@ -16788,58 +16925,80 @@ local function pilot(char,parent)
     return m
 end
 -- ===================================================================== what is under and around a machine
-function Copter.world(R,skip)
+function Copter.world(G,R,skip)
     local X=R.origin
     local W={}
     local rp=RaycastParams.new() rp.RespectCanCollide=true
-    function W.filter() rp.FilterDescendantsInstances=skip() end
+    function W.filter() -- the server's invisible walls are for people in the street: their heights are not those of the houses
+        local t=skip() if not W.covers then W.covers={} for _,p in ipairs(workspace:GetChildren()) do if p.Name=="PatrolCover" and p:IsA("BasePart") then W.covers[#W.covers+1]=p end end end
+        for _,p in ipairs(W.covers) do t[#t+1]=p end
+        rp.FilterDescendantsInstances=t
+    end
     -- height of the ground or roof below (x,z), looking down from y
     function W.floor(x,y,z)
         local best,water=-6,true
         local hit=workspace:Raycast(V(x,y+5,z),V(0,-min(y+40,900),0),rp)
         if hit then best=hit.Position.Y water=hit.Material==Enum.Material.Water or best<-3 end
         if R.space then local h,kind=R.space.sample(x,z) if h>best and h<=y+5 then best=h water=kind=="water" end end
-        for _,b in ipairs(R.walls) do
-            if abs(x-X-b[1])<b[3]/2 and abs(z-b[2])<b[4]/2 and b[6]<=y+6 and b[6]>best then best=b[6] water=false end
-        end
+        G.bodiesAt(x,z,0,function(_,_,top) if top<=y+6 and top>best then best=top water=false end end)
         if best<-3 then best=-6 water=true end
         return best,water
     end
-    -- first obstacle on the way: normal, or nil
+    -- first obstacle on the way: normal and the place beside it, or nil
     function W.block(from,to,r,tall)
         local d=to-from
         if d.Magnitude<.001 then return nil end
-        for _,b in ipairs(R.walls) do
-            if to.Y<b[6]-1.5 and to.Y+tall>b[5] then
-                local dx,dz=to.X-X-b[1],to.Z-b[2]
-                local ox,oz=abs(dx)-b[3]/2-r,abs(dz)-b[4]/2-r
-                if ox<0 and oz<0 then
-                    if ox>oz then return V(dx<0 and -1 or 1,0,0),V(X+b[1]+(dx<0 and -1 or 1)*(b[3]/2+r+.05),to.Y,to.Z)
-                    else return V(0,0,dz<0 and -1 or 1),V(to.X,to.Y,b[2]+(dz<0 and -1 or 1)*(b[4]/2+r+.05)) end
-                end
-            end
-        end
+        local n,safe
+        G.bodiesAt(to.X,to.Z,r,function(p,low,top,lx,lz)
+            if n or to.Y>top-1.5 or to.Y+tall<low then return end
+            local s,cf=p.Size,p.CFrame
+            local ox,oz=abs(lx)-s.X*.5-r,abs(lz)-s.Z*.5-r
+            if ox>oz then local q=lx<0 and -1 or 1 n=cf:VectorToWorldSpace(V(q,0,0)) local w=cf:PointToWorldSpace(V(q*(s.X*.5+r+.05),0,lz)) safe=V(w.X,to.Y,w.Z)
+            else local q=lz<0 and -1 or 1 n=cf:VectorToWorldSpace(V(0,0,q)) local w=cf:PointToWorldSpace(V(lx,0,q*(s.Z*.5+r+.05))) safe=V(w.X,to.Y,w.Z) end
+        end)
+        if n then return n,safe end
         local flat=V(d.X,0,d.Z)
         if flat.Magnitude>.02 then
             local mid=V(from.X,from.Y+tall*.45,from.Z)
             local hit=workspace:Spherecast(mid,min(r*.62,5),flat+flat.Unit*r*.45,rp)
-            if hit and abs(hit.Normal.Y)<.7 then local n=V(hit.Normal.X,0,hit.Normal.Z) if n.Magnitude>.05 then return n.Unit,from end end
+            if hit and abs(hit.Normal.Y)<.7 then local q=V(hit.Normal.X,0,hit.Normal.Z) if q.Magnitude>.05 then return q.Unit,from end end
         end
         return nil
+    end
+    -- On foot high above the street: the houses themselves carry him, and the old invisible walls (too high or too low) step aside.
+    local up,held,gone=false,{},{}
+    function W.high(at)
+        local on=at~=nil and at.Y>24
+        if not on and not up then return end
+        up=on
+        local keep={}
+        if on then
+            for i=-1,1 do for j=-1,1 do G.bodiesAt(at.X+i*26,at.Z+j*26,14,function(p,_,top) if top<at.Y+60 or true then keep[p]=true end end) end end
+            for p in pairs(keep) do if not held[p] and p.Parent then held[p]=p.CanCollide p.CanCollide=true end end
+            for _,p in ipairs(W.covers or {}) do local q=p.Position if abs(q.X-at.X)<p.Size.X*.5+70 and abs(q.Z-at.Z)<p.Size.Z*.5+70 and not gone[p] then gone[p]=true p.CanCollide=false end end
+        end
+        for p,was in pairs(held) do if not keep[p] then held[p]=nil if p.Parent then p.CanCollide=was end end end
+        for p in pairs(gone) do local q=p.Position if not on or abs(q.X-at.X)>p.Size.X*.5+90 or abs(q.Z-at.Z)>p.Size.Z*.5+90 then gone[p]=nil p.CanCollide=true end end
     end
     return W
 end
 -- The motion itself, free of pictures: s holds x,y,z,yaw,vx,vy,vz; stick x,y -1..1, lift -1..1. Returns "crash" or nil.
 function Copter.step(m,s,x,y,lift,dt,W)
-    s.turn=(s.turn or 0)+(x*m.turn-(s.turn or 0))*min(1,dt*3.2)
-    if s.ground and s.power<.9 then lift=0 end
-    if not s.ground then s.yaw+=s.turn*dt end
+    -- on the ground nothing happens until the rotor turns fast enough
+    if s.ground and s.power<.92 then lift=0 end
+    local ease=function(old,new,rate) return old+(new-old)*(1-math.exp(-dt*rate)) end
+    s.sx,s.sy=ease(s.sx or 0,s.ground and 0 or x,3.2),ease(s.sy or 0,s.ground and 0 or y,2.2) -- the stick has weight
+    local flat=math.sqrt(s.vx^2+s.vz^2)
+    s.turn=ease(s.turn or 0,s.sx*m.turn*(1-.38*min(1,flat/m.top)),4)
+    s.yaw+=s.turn*dt
     local fx,fz=sin(s.yaw),-cos(s.yaw)
-    local want=s.ground and 0 or y*(y<0 and m.top*.35 or m.top)
-    local k=min(1,dt*(abs(y)>.05 and .55 or .8)*m.grip)
-    s.vx+=(fx*want-s.vx)*k s.vz+=(fz*want-s.vz)*k
-    -- off the grid of the city it turns back softly by itself
-    s.vy+=(lift*m.climb-s.vy)*min(1,dt*2.4)
+    -- it goes where the disc leans: forward speed follows the nose, a turn carries it sideways a little
+    local f,q=s.vx*fx+s.vz*fz,s.vx*-fz+s.vz*fx
+    local want=s.ground and 0 or s.sy*(s.sy<0 and m.top*.32 or m.top)
+    f=ease(f,want,(abs(s.sy)>.08 and .42 or .5)*m.grip) q=ease(q,0,1.15*m.grip)
+    s.vx,s.vz=fx*f-fz*q,fz*f+fx*q
+    local near_=clamp((s.above or 0)/26,0,1) -- close to the ground everything is gentle
+    s.vy=ease(s.vy,lift*m.climb*(lift>0 and .22+.78*near_ or .75),lift~=0 and 1.15 or 1.9)
     local from=V(s.x,s.y,s.z)
     local floorY,water=W.floor(s.x,s.y,s.z)
     local above=s.y-floorY
@@ -16864,9 +17023,9 @@ function Copter.step(m,s,x,y,lift,dt,W)
     elseif to.Y>rest+.4 then s.ground=false end
     s.x,s.y,s.z=to.X,to.Y,to.Z s.above=s.y-floorY s.water=water
     if lift>0 and s.ground then s.ground=false end
-    local ahead=(s.vx*fx+s.vz*fz)/m.top
-    s.pitch=(s.pitch or 0)+(-ahead*.2-y*.1*(s.ground and 0 or 1)-(s.pitch or 0))*min(1,dt*2.6)
-    s.roll=(s.roll or 0)+((s.ground and 0 or -s.turn*(.07+.3*abs(ahead)))-(s.roll or 0))*min(1,dt*2.6)
+    local ahead=f/m.top
+    s.pitch=ease(s.pitch or 0,s.ground and 0 or -s.sy*.2-ahead*.07+clamp((f-want)/m.top,-1,1)*.05,2.4)
+    s.roll=ease(s.roll or 0,s.ground and 0 or -s.turn*(.1+.42*abs(ahead))+clamp(q/m.top,-1,1)*.3,2.4)
     return nil
 end
 -- ===================================================================== device
@@ -16877,7 +17036,7 @@ function Copter.client(c)
     local net,wire
     local K={flying=nil,shown={},stands={}}
     local folder=Instance.new("Folder") folder.Name="NYDCopters" folder.Parent=workspace
-    local W=Copter.world(R,function() local t={folder,player.Character} for _,p in ipairs(players:GetPlayers()) do if p.Character then t[#t+1]=p.Character end end return t end)
+    local W=Copter.world(G,R,function() local t={folder,player.Character} for _,p in ipairs(players:GetPlayers()) do if p.Character then t[#t+1]=p.Character end end return t end)
     K.world=W
     -- ---------- screen
     local gui=Instance.new("ScreenGui") gui.Name="NYDCopter" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=60 gui.Enabled=false
@@ -16962,10 +17121,12 @@ function Copter.client(c)
     local function sync(p)
         local q=Copter.read(p:GetAttribute("Copter"))
         local o=K.shown[p]
+        local mine=p~=player and Copter.read(player:GetAttribute("Copter"))
+        if q and mine and not p:GetAttribute("Flying") and (q.x-mine.x)^2+(q.z-mine.z)^2<34^2 and abs(q.y-mine.y)<30 then q=nil end
         if not q then if o then drop(o) K.shown[p]=nil end return end
         if o and (o.id~=q.id or not o.u) then drop(o) o=nil end
         if not o then o={id=q.id,m=q.m} K.shown[p]=o end
-        if not o.u then o.u=Copter.visual(q.m,q.color,folder) if not o.u then return end end
+        if not o.u then o.u=Copter.visual(q.m,q.color,folder,G) if not o.u then return end end
         if o.u.color~=q.color then o.u.tint(q.color) end
         if not p:GetAttribute("Flying") then
             o.goal=nil o.at=C(q.x,q.y,q.z)*A(0,-q.yaw,0)
@@ -17022,7 +17183,7 @@ function Copter.client(c)
         pad.Size=UDim2.fromOffset(low and 138 or 168,low and 138 or 168) pad.Position=UDim2.new(0,low and 26 or 34,1,low and -12 or -30)
         for i,b in ipairs({dn,up}) do b.Size=UDim2.fromOffset(low and 92 or 104,low and 74 or 88) b.Position=UDim2.new(1,low and -24 or -34,1,low and -14-(i-1)*82 or -30-(i-1)*98) end
         K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end -- no gun, crouch and photo buttons at the stick
-        K.say("ДВИГАТЕЛЬ ЗАПУЩЕН. ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ",4)
+        K.say("ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
     end
     function K.finish()
         if not K.flying then return end
@@ -17071,7 +17232,7 @@ function Copter.client(c)
             local home=math.atan2(X+1200-s.x,-(1700-s.z)) local d=(home-s.yaw+pi)%(2*pi)-pi s.yaw+=clamp(d,-dt*.9,dt*.9)
             if f.t>(f.edge or 0) then f.edge=f.t+6 K.say("ДАЛЬШЕ ТОЛЬКО ОКЕАН. ПОВОРАЧИВАЕМ К ГОРОДУ") end
         end
-        o.u.engine(1,dt)
+        o.u.load=l*.6 o.u.engine(f.sent and .4 or 1,dt)
         local bob=s.ground and 0 or sin(f.t*1.7)*.12
         o.u.pose(C(s.x,s.y+bob,s.z)*A(0,-s.yaw,0)*A(s.pitch or 0,0,s.roll or 0)) seat(o)
         if s.bump then if s.bump>14 and f.t>(f.hit or 0) then f.hit=f.t+1.5 K.say("ОСТОРОЖНО, ЗДАНИЕ") end s.bump=nil end
@@ -17088,7 +17249,7 @@ function Copter.client(c)
         cam.CFrame=CFrame.lookAt(at,eye+V(sin(s.yaw),0,-cos(s.yaw))*8) cam.Focus=C(eye)
         cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)
         if toast.Visible and os.clock()>toastTill then toast.Visible=false end
-        local text=string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     НА ЗЕМЛЕ" or s.water and "     ВОДА" or "")
+        local text=s.ground and s.power<.92 and string.format("РАСКРУТКА ВИНТА   %d%%",floor(s.power/.92*100)) or string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     ГОТОВ" or s.water and "     ВОДА" or "")
         if text~=lastDash then lastDash=text dashText.Text=text dashText.TextColor3=s.ground and mint or s.water and amber or white end
         out.Visible=s.ground==true
         f.send-=dt
@@ -17109,6 +17270,12 @@ function Copter.client(c)
             end
         end
         K.shop(dt)
+        K.climb=(K.climb or 0)-dt
+        if K.climb<=0 then K.climb=.25
+            local ch=player.Character local root=ch and ch:FindFirstChild("HumanoidRootPart")
+            local out_=root and player:GetAttribute("OnFoot") and not K.flying and not player:GetAttribute("InApartment") and not player:GetAttribute("InParking") and not player:GetAttribute("InStore") and not player:GetAttribute("Flying")
+            W.high(out_ and root.Position or nil)
+        end
     end
     -- ---------- the showroom: three turning machines, a board and a panel for each
     local shopGui=Instance.new("ScreenGui") shopGui.Name="NYDHeliShop" shopGui.ResetOnSpawn=false shopGui.IgnoreGuiInset=true shopGui.DisplayOrder=61 shopGui.Enabled=false shopGui.Parent=player.PlayerGui
@@ -17166,7 +17333,7 @@ function Copter.client(c)
         for i,m in ipairs(Copter.models) do
             local u=K.stands[i]
             if not u then
-                u=Copter.visual(m,m.color,folder)
+                u=Copter.visual(m,m.color,folder,G)
                 if u then
                     K.stands[i]=u u.hull.CanCollide=true
                     local pr=Instance.new("ProximityPrompt") pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Осмотреть и купить" pr.ObjectText=m.title.."  •  "..dots(m.price) pr.HoldDuration=.2 pr.MaxActivationDistance=20 pr.RequiresLineOfSight=false pr.Parent=u.hull
@@ -18972,6 +19139,31 @@ function G.group(parent,name)
     obj.Parent=parent
     return obj
 end
+-- R72: the real bodies of the city as they are drawn (R.walls is an older list and knows other heights). A helicopter touches
+-- these, and somebody who stands on a roof stands on them.
+local bodies={} G.bodies=bodies
+local function body(p,cf,size)
+    local r=(size.X+size.Z)*.5
+    if size.X<7 or size.Z<7 or size.Y<1.2 or cf.Position.Y+size.Y*.5<14 or math.abs(cf.UpVector.Y)<.99 then return end
+    local q=cf.Position
+    for i=math.floor((q.X-r)/160),math.floor((q.X+r)/160) do for j=math.floor((q.Z-r)/160),math.floor((q.Z+r)/160) do
+        local k=i*4096+j local b=bodies[k] if not b then b={} bodies[k]=b end b[#b+1]=p
+    end end
+end
+-- every drawn body over the point (within pad studs of its sides): f(part, bottom, top, local x, local z)
+function G.bodiesAt(x,z,pad,f)
+    local b=bodies[math.floor(x/160)*4096+math.floor(z/160)]
+    if not b then return end
+    for i=#b,1,-1 do
+        local p=b[i]
+        if not p.Parent then b[i]=b[#b] b[#b]=nil
+        else
+            local cf,s=p.CFrame,p.Size
+            local l=cf:PointToObjectSpace(V(x,cf.Position.Y,z))
+            if math.abs(l.X)<=s.X*.5+pad and math.abs(l.Z)<=s.Z*.5+pad then f(p,cf.Position.Y-s.Y*.5,cf.Position.Y+s.Y*.5,l.X,l.Z) end
+        end
+    end
+end
 function G.part(parent,cf,size,color,material,shape,trans,reflect)
     if G.breathFor and os.clock()>G.breathTill and coroutine.running()==G.breathFor then coroutine.yield() end
     local solid=G.capture and G.capture.add(cf,size,material,shape,G.batch)
@@ -18994,6 +19186,7 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     if reflect then p.Reflectance=reflect end
     p.Parent=parent
     G.count=G.count+1
+    if G.capture and not (trans and trans>.4) and (not shape or shape=="W") then body(p,cf,size) end
     return p
 end
 function G.root(parent,name)
@@ -35191,7 +35384,7 @@ do
     end)
     if not ok then warn("[NYD] auction: "..tostring(err)) end
     ok,err=pcall(function()
-        Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
+        Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,copter=function() return Atelier.copter end,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
             store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,players=function() return Players:GetPlayers() end,
             showcaseParking=function(p) return Atelier.showcaseParking[p],Atelier.showcaseIndex[p],carStamp[p] end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,
@@ -35592,7 +35785,8 @@ function _G.NYDArmsBuy(p,id)
 end
 end
 require(store:WaitForChild("Airport")).server(R)
-Atelier.copter=require(store:WaitForChild("Copter")).server({R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust})
+Atelier.copter=require(store:WaitForChild("Copter")).server({R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
+    down=function(p,id) if Atelier.estate then Atelier.estate.fromRoof(p,id) end end})
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
         </Properties>
@@ -36768,7 +36962,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R71" versionTag.Parent=hud
+versionTag.Text="NYD R72" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -37870,6 +38064,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

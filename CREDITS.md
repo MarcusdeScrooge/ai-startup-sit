@@ -199,3 +199,5 @@ R66 RC2 — интеграция работы Dot. Салон, трафик, э�
 - [Low Poly Helicopter](https://sketchfab.com/3d-models/7677d87826f449ebadb6cccba2af38ca) — Lopo3D. SPARROW 2.
 - [EC 135](https://sketchfab.com/3d-models/ec30f802c6ac43a8843948fbadb674d2) — GRIP420. MERIDIAN 5.
 - [Helicopter](https://sketchfab.com/3d-models/91366449ce6842f784748a914e29d641) — irs1182. NOCTURNE.
+
+R72: модели вертолётов пересобраны из тех же источников, звуки винта и турбины синтезированы для игры.

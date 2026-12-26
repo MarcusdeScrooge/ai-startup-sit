@@ -211,6 +211,7 @@ local function buildParking(f,tier)
     local call=part(lift*C(4.6,4,-.4),.7,1.4,.2,0x15181C,M.Metal,{ghost=true}) glow(call.CFrame*C(0,.2,-.12),.35,.35,.06,S.accent)
     local toFlat=T.prompt(doors,ocean and "Подняться в дом" or "Подняться в квартиру",f.title,{key=Enum.KeyCode.E,dist=10})
     local toStreet=T.prompt(call,"Выйти пешком на улицу","Лифт  •  1 этаж",{key=Enum.KeyCode.F,dist=10,offset=Vector2.new(0,76)})
+    local toRoof=T.prompt(tag,"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=13,offset=Vector2.new(0,-76)})
     -- name of the place over the lift
     local name=part(at(-L+.2,H-2.1,0)*A(0,-pi/2,0),34,2.2,.2,S.wall[1],S.wall[2],{ghost=true,alpha=1})
     T.sign(name,Enum.NormalId.Front,S.name,S.accent,tier>=4 and Enum.Font.Bodoni or Enum.Font.GothamBlack,2)
@@ -359,7 +360,7 @@ local function buildParking(f,tier)
     end
     model:SetAttribute("Flat",f.id)
     model.Parent=workspace
-    return {model=model,toFlat=toFlat,toStreet=toStreet,lift=lift,base=base}
+    return {model=model,toFlat=toFlat,toStreet=toStreet,toRoof=toRoof,lift=lift,base=base}
 end
 
 -- ===================================================================== street doors
@@ -637,6 +638,8 @@ local function buildFlat(f,tier)
     local tag=part(at(lx,10.2,19.55),6.4,.9,.12,0x101317,M.Metal,{ghost=true}) T.sign(tag,Enum.NormalId.Front,"ЛИФТ  •  ПАРКИНГ",0xFFFFFF)
     local down=T.prompt(lift,"Спуститься в паркинг","Ваши машины",{key=Enum.KeyCode.E,dist=9})
     local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
+    local top=part(at(lx,4.6,19.4),1,1,.2,0,nil,{ghost=true,alpha=1}) -- R72: the same lift goes up to the helideck
+    local roof=T.prompt(top,"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)})
     -- general light
     local spots=tier>=5 and {} or {{-18,-3},{0,2},{17,9},{22,-11},{-22,13}}
     for _,c in ipairs(spots) do local d=T.disc(at(c[1],H-.06,c[2]),.1,1.3,0xFFF0DA,M.Neon,{ghost=true,soft=true}) T.point(d,0xFFDDB4,28,({1,1.6,2.1,.95,2.4,.9})[tier]) end
@@ -782,7 +785,7 @@ local function buildFlat(f,tier)
             local sign=part(at(gate,12.7,gz-.3),11,1.1,.12,0x101317,M.Metal,{ghost=true}) T.sign(sign,Enum.NormalId.Back,"ТЕРРАСА",0xFFFFFF)
         end
     end
-    return {model=model,door=door,leave=leave,down=down,inside=at(-1,3.5,12),byLift=at(lx,3.5,14),furnish=furnish}
+    return {model=model,door=door,leave=leave,down=down,roof=roof,inside=at(-1,3.5,12),byLift=at(lx,3.5,14),furnish=furnish}
 end
 Estate.CAR_SPOTS=CAR_SPOTS
 
@@ -1057,6 +1060,10 @@ function Estate.server(c)
         elseif hold(p,cf) then p:SetAttribute("OnFoot",true) end
     end
     E.enter=enter
+    function E.fromRoof(p,id) -- the lift of the helideck: home if he lives here, else out into the street
+        local f=flats[id] if not f or not p:GetAttribute("OnFoot") then return end
+        if owns(p,id) then enter(p,id,f.house and "park" or "room") else away(p) walk(p,f.door*C(0,3.6,-7)) end
+    end
     -- the first arrival and every return after a death or an arrest: at home
     function E.arrive(p)
         if not ready[p] or not profile[p] then return end
@@ -1426,6 +1433,14 @@ function Estate.server(c)
                 guests.reset(p) p:SetAttribute("InParking",f.id) walk(p,bayside(f.id))
             end)
             rec.park.toFlat.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then p:SetAttribute("InParking",false) walk(p,rec.room.byLift) end end)
+            local function up(p) -- R72: to the helideck of this house
+                local S=c.copter and c.copter() local spot=S and S.up(p,f.id)
+                if not spot then return end
+                if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+                away(p) walk(p,spot)
+            end
+            if rec.room.roof then rec.room.roof.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then up(p) end end) end
+            if rec.park.toRoof then rec.park.toRoof.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then up(p) end end) end
             rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
         end)
         if not ok then warn("[NYD] house "..f.id..": "..tostring(err)) end

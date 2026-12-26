@@ -43,13 +43,17 @@ def mid(p,tex):
     return G
 def big(p,tex):
     G=collections.defaultdict(list)
-    for x in p:
+    for i,x in enumerate(p):
         T,N=x['T'],x['N'];c=sample(x,tex);l=comps(T)
         for q in set(l):
             k=l==q;V=T[k].reshape(-1,3);lo,hi=V.min(0),V.max(0);n=k.sum();col=c[k];mean=col.mean(0)
-            if lo[1]>=290 and lo[0]>-60 and hi[0]<230:G['Rotor'].append((T[k],N[k]));continue
-            if lo[0]>835 and hi[0]<930 and lo[2]>-60 and (hi[1]-lo[1]>90 or lo[2]>2 or hi[2]<-2) and n<700:G['Tail'].append((T[k],N[k]));continue
+            if lo[1]>=262 and hi[0]<480 and lo[0]>-310:G['Rotor'].append((T[k],N[k]));continue # hub, flybar and both blades
+            if lo[0]>760 and hi[2]-lo[2]<70 and hi[1]>120 and lo[1]>90 and n<700:G['Tail'].append((T[k],N[k]));continue
             if hi[1]<-20 :G['Dark'].append((T[k],N[k]));continue
+            if n==980:G['Accent'].append((T[k],N[k]));continue # the nose
+            side=abs(lo[2])>90 and abs(hi[2])>90 and lo[2]*hi[2]>0
+            if i<2 and n in(456,192,160,168,224,188) or mean.max()<.17 and n>=60 and hi[1]<165 and lo[1]>-35 and (side and hi[1]-lo[1]>40 or lo[0]<-160 and hi[1]-lo[1]>40):
+                G['Glass' if mean.max()<.17 or n in(160,168) else 'Dark'].append((T[k],N[k]));continue
             if n>=700 or n>=150 and mean.max()>.24:
                 g=col.max(1)<.16;w=np.zeros(k.sum(),bool)
                 if lo[1]>150:g[:]=False;g=col.max(1)<.05 # engine cowling has no windows
@@ -57,16 +61,39 @@ def big(p,tex):
             elif lo[1]>150 and n>=150:G['Paint'].append((T[k],N[k]))
             else:G['Metal' if mean.min()>.35 else 'Dark'].append((T[k],N[k]))
     return G
-SPEC={'light':(light,'r71_light',2.33,0),'mid':(mid,'r71_mid2',.60,0),'big':(big,'r71_big',.0475,1)}
+SPEC={'light':(light,'r71_light',2.33,2),'mid':(mid,'r71_mid2',.60,0),'big':(big,'r71_big',.0475,1)}
 def build(name,src):
     fn,f,k,turn=SPEC[name];p,t=load(f'{src}/{f}.glb');G={r:(np.concatenate([a for a,_ in v]),np.concatenate([b for _,b in v])) for r,v in fn(p,t).items() if sum(len(a) for a,_ in v)}
-    if turn: # nose along -X -> -Z
+    if turn==2:G={r:(T*[-1,1,-1],N*[-1,1,-1]) for r,(T,N) in G.items()} # nose along +Z
+    if turn==1: # nose along -X -> -Z
         M=np.array([[0,0,-1],[0,1,0],[1,0,0.]]);G={r:(T@M.T,N@M.T) for r,(T,N) in G.items()}
     lo=min(T[:,:,1].min() for T,_ in G.values());V=G['Rotor'][0].reshape(-1,3);top=V[V[:,1]>np.percentile(V[:,1],40)];c=(top.min(0)+top.max(0))/2
     if name=='big':c=np.array([0,0,0.])+[(V.min(0)[0]+V.max(0)[0])/2,0,(V.min(0)[2]+V.max(0)[2])/2]
     G={r:((T-[c[0],lo,c[2]])*k,N/(np.linalg.norm(N,axis=2,keepdims=True)+1e-9)) for r,(T,N) in G.items()}
     if 'Blade' in G:G.pop('Blade')
     return G
+def clip(T,N,d): # triangles where d(point)>=0 and where <0, cut exactly along d=0
+    a,b=[],[]
+    for t,n in zip(T,N):
+        v=d(t)
+        if (v>=0).all():a.append((t,n));continue
+        if (v<0).all():b.append((t,n));continue
+        for side,out in((1,a),(-1,b)):
+            P=[]
+            for i in range(3):
+                j=(i+1)%3
+                if v[i]*side>=0:P.append((t[i],n[i]))
+                if v[i]*v[j]<0:
+                    k=v[i]/(v[i]-v[j]);P.append((t[i]+(t[j]-t[i])*k,n[i]+(n[j]-n[i])*k))
+            for i in range(1,len(P)-1):out.append((np.stack([P[0][0],P[i][0],P[i+1][0]]),np.stack([P[0][1],P[i][1],P[i+1][1]])))
+    f=lambda q:(np.stack([x for x,_ in q]),np.stack([y for _,y in q])) if q else (np.zeros((0,3,3)),np.zeros((0,3,3)))
+    return f(a),f(b)
+STRIPE={'light':(3.4,.05,1.0),'mid':(4.0,.10,.8),'big':(5.6,.06,1.5)} # height at the rotor axis, rise towards the tail, width
+def stripe(G,name):
+    h,k,w=STRIPE[name];line=lambda t:t[:,1]-(h+k*t[:,2])
+    up,low=clip(*G['Paint'],line);band,low=clip(*low,lambda t:line(t)+w)
+    add=lambda r,q:G.__setitem__(r,q if r not in G else tuple(np.concatenate(z) for z in zip(G[r],q)))
+    G['Paint']=up;add('Accent',band);G['Belly']=low;return G
 def export(G,path):
     REF=np.array([[x,y,z] for x in(-.1,.1) for y in(-.1,.1) for z in(-.1,.1)]);F=[[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]]
     T=REF[F];n=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]);G=dict(G,REF=(T,np.repeat(n[:,None]/np.linalg.norm(n,axis=1)[:,None,None],3,1)))
@@ -83,12 +110,12 @@ def export(G,path):
     while len(b)%4:b.append(0)
     gl['buffers']=[dict(byteLength=len(b))];j=json.dumps(gl,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
     open(path,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(j)+len(b))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(b),b'BIN\0')+bytes(b))
-COL=dict(Paint=(.02,.12,.35),Accent=(.8,.8,.8),Glass=(.03,.05,.07),Dark=(.03,.03,.035),Metal=(.5,.5,.52),Seat=(.35,.18,.08),Trim=(.06,.06,.07),Rotor=(.05,.05,.055),Tail=(.05,.05,.055))
+COL=dict(Belly=(.012,.06,.2),Paint=(.02,.12,.35),Accent=(.8,.8,.8),Glass=(.03,.05,.07),Dark=(.03,.03,.035),Metal=(.5,.5,.52),Seat=(.35,.18,.08),Trim=(.06,.06,.07),Rotor=(.05,.05,.055),Tail=(.05,.05,.055))
 if __name__=='__main__':
     from glbv import view;import cv2
     src,out=sys.argv[1],sys.argv[2];rows=[]
     for n in SPEC:
-        G=build(n,src);export(G,f'{out}/r71_{n}.glb');A=np.concatenate([T.reshape(-1,3) for T,_ in G.values()]);print(n,{r:len(T) for r,(T,_) in G.items()},'size',A.min(0).round(1),A.max(0).round(1),'rotor y',G['Rotor'][0][:,:,1].max().round(1))
+        G=stripe(build(n,src),n);export(G,f'{out}/r72_{n}.glb');A=np.concatenate([T.reshape(-1,3) for T,_ in G.values()]);print(n,{r:len(T) for r,(T,_) in G.items()},'size',A.min(0).round(1),A.max(0).round(1),'rotor y',G['Rotor'][0][:,:,1].max().round(1))
         P=[dict(T=T,N=N,U=np.zeros((len(T),3,2)),c=[*COL[r],.5 if r=='Glass' and n!='big' else 1],tex=-1) for r,(T,N) in G.items()]
-        rows.append(np.hstack([view(P,[],y,q,480,300) for y,q in((35,14),(90,0),(215,14))]))
+        rows.append(np.hstack([view(P,[],y,q,480,300) for y,q in((35,14),(90,0),(215,14),(180,4))]))
     cv2.imwrite(out+'/check.png',np.vstack(rows))
