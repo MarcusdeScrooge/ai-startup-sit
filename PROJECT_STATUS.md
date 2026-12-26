@@ -640,3 +640,7 @@ Peds.route, Peds.crowd и Venues. Обычный шаг 4–6 студов/с, �
 Полиция: с трёх звёзд экипаж стреляет из окна (`c.windowFire` в Chase.lua, `Cops.window` на сервере). Дырки: `G.scar`. Бензин, лужа, огонь: `G.tank`.
 Проверки: `r67`, `storm` (каждый кадр под защитой), `reflect`.
 Точки возврата: `backup/r60-stable`, `backup/r66-astra`.
+
+## R67.1 · название, 26.12.2026
+
+Игра переименована: NEW YORK: NO RULES. Изменены заставка (`Opening.lua`) и метка версии. Проверки `start,ui` и `start,storm`: CLIENT true, 0 ошибок.
