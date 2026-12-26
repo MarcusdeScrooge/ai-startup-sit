@@ -18086,7 +18086,7 @@ local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local rs=game:GetService("ReplicatedStorage")
 local Force=require(rs:WaitForChild("Apex"):WaitForChild("Force"))
 local groups,loot={},{}
-local S -- what the server gave us: R,wanted,cops,give,players
+local S -- what the server gave us: R,store,wanted,cops,give,players
 Guards.groups=groups
 Guards.TITLE={pistol="Glock 17",rifle="M4A1",shotgun="Remington 870"}
 Guards.KEEP=75 -- a weapon on the ground is there for so long
@@ -18130,12 +18130,15 @@ local function man(g,post,i)
         last=hp
     end)
     S.cops.rig(m,h,r)
-    h.Died:Connect(function()
+    function a.fall() -- once, whoever notices it first
+        if a.dead then return end
         a.dead=true face:Destroy()
-        Guards.drop(a.gun,r.Position,a)
-        if a.spare then Guards.drop(a.spare,r.Position+V(1.6,0,1.2)) end
+        local at=r.Position
+        Guards.drop(a.first or a.gun,at,a)
+        if a.spare then Guards.drop(a.spare,at+V(1.6,0,1.2)) end
         if g.onDown then pcall(g.onDown,g,a) end
-    end)
+    end
+    h.Died:Connect(a.fall)
     return a
 end
 local function bubble(a,text,color)
@@ -18195,7 +18198,9 @@ local function step(g,a,t,foe,at,h)
     if flat.Magnitude>.5 then a.face.CFrame=CFrame.lookAt(Vector3.zero,flat) end
     if t<(a.react or 0) then return end
     -- a rifle at arm's length or with an empty magazine: the pistol comes out
-    local want=a.spare and dist<9 and a.spare or a.first or a.gun a.first=a.first or a.gun
+    a.first=a.first or a.gun
+    if a.spare then a.close=dist<(a.close and 13 or 8) end -- not to and fro at the border
+    local want=a.close and a.spare or a.first
     if want~=a.weapon then a.gun=want Force.equip(a,want,S.store) a.fire=t+.45 end
     local visible=dist<g.sight and sees(a,foe,at)
     if visible then g.foes[foe]=math.max(g.foes[foe] or 0,t+14) g.last=t if t>=(g.seenAt or 0) then g.seenAt=t+1 pcall(S.wanted.Invoke,S.wanted,"seen",foe) end end
@@ -18221,7 +18226,7 @@ local function step(g,a,t,foe,at,h)
     if t<a.aimAt or t<a.fire then return end
     local clock=g.clocks[(a.i-1)%(g.barrels or 1)+1] or {} g.clocks[(a.i-1)%(g.barrels or 1)+1]=clock
     if not Force.round(clock,rule,t,math.random,a) then return end
-    a.shots=(a.shots or 0)+1
+    a.shots=(a.shots or 0)+1 a.fired=(a.fired or 0)+1
     if a.shots>=(a.gun=="shotgun" and 6 or a.gun=="rifle" and 24 or 12) then a.shots=0 a.fire=t+2.3 end
     local pace=h and h.RootPart and h.RootPart.AssemblyLinearVelocity.Magnitude or not h and (g.pace or 0) or 0
     local power=Force.power(rule,dist)
@@ -18259,6 +18264,7 @@ function Guards.tick(g,t)
         return
     end
     if quiet and not close and not g.once then for _,a in ipairs(g.men) do if not a.dead then a.m:Destroy() end end g.men={} return end
+    for _,a in ipairs(g.men) do if a.h.Health<=0 and not a.dead then a.fall() end end
     if Guards.alive(g)==0 then
         if not g.cleared then g.cleared=true if g.onCleared then pcall(g.onCleared,g) end end
         if not g.once and t-(g.last or t)>g.respawn then g.men={} g.cleared=nil g.back=0 end
@@ -18297,12 +18303,15 @@ function Guards.drop(kind,pos,who)
     end)
     return rec
 end
-function Guards.start(o) -- o: R,store,wanted,shots,cops,give(p,kind)
+function Guards.start(o) -- o: R,store,cops,players,give(p,kind)
     S=o S.players=S.players or game:GetService("Players")
+    local storage=game:GetService("ServerStorage")
+    S.wanted=storage:WaitForChild("NYD_Wanted")
+    local shots=storage:WaitForChild("NYD_Shot")
     S.folder=workspace:FindFirstChild("MidtownPatrol") or Instance.new("Folder") S.folder.Name="MidtownPatrol" S.folder.Parent=workspace
     S.loot=Instance.new("Folder") S.loot.Name="NYDLoot" S.loot.Parent=workspace
     Force.drop=function(kind,pos,a) return Guards.drop(kind,pos,a) end
-    o.shots.Event:Connect(function(p,origin,part,hit)
+    shots.Event:Connect(function(p,origin,part,hit)
         if typeof(origin)~="Vector3" then return end
         for _,g in ipairs(groups) do
             local struck=false
@@ -26638,6 +26647,7 @@ local function interior(G,Peds,folder,s)
     end
     return shop
 end
+Venues.interior=interior
 function Venues.connect(G,R,player,folder,store,ui)
     local Peds=require(store:WaitForChild("Peds"))
     local user=game:GetService("UserInputService")
@@ -33792,7 +33802,7 @@ function Cops.start(store)
             local a=s[i]
             local dist=(a.r.Position-target).Magnitude
             if not a.m.Parent or a.h.Health&lt;=0 or dist&gt;204 or i&gt;count or a.r.Position.Y&lt; -30 then
-                if a.h.Health&gt;0 then a.m:Destroy() end
+                if a.h.Health&gt;0 then a.m:Destroy() elseif Force.drop then Force.drop(a.weapon or "pistol",a.r.Position,a) end
                 table.remove(s,i)
                 continue
             end
@@ -34180,7 +34190,7 @@ function Teller.start(store)
         if house then
             local posts={}
             for i,q in ipairs(house.posts) do local at=site.frame*V(q[1],3.4,q[2]) posts[i]={cf=CFrame.lookAt(at,site.frame*V(q[1]*.3,3.4,-6)),gun=q[3]} end
-            watch_[id]=Guards.group({at=site.frame*V(0,3,14),posts=posts,reach=9,hear=34,cap=3,stars=2,near=210,warn=13,barrels=#posts&gt;2 and 2 or 1,sight=70,respawn=260,tag="ОХРАНА"})
+            watch_[id]=Guards.group({at=site.frame*V(0,3,14),posts=posts,reach=9,hear=34,cap=3,stars=2,near=210,warn=13,barrels=#posts&gt;2 and 3 or 2,sight=70,respawn=260,tag="ОХРАНА"})
         end
         -- A real server Humanoid lets NYD_Shot resolve the same cashier for every player.
         task.spawn(function()
@@ -35973,7 +35983,7 @@ end
 Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitForChild("Cops")))
 do
     local ok,err=pcall(function()
-        Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,wanted=wantedHook,shots=shotEvent,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
+        Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
         Atelier.convoy=require(store:WaitForChild("Convoy")).server({R=R,store=store,players=Players,Guards=Atelier.guards,teller=require(script.Parent:WaitForChild("Teller")),
             wallet=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
     end)
@@ -38843,6 +38853,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

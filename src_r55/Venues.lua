@@ -260,6 +260,7 @@ local function interior(G,Peds,folder,s)
     end
     return shop
 end
+Venues.interior=interior
 function Venues.connect(G,R,player,folder,store,ui)
     local Peds=require(store:WaitForChild("Peds"))
     local user=game:GetService("UserInputService")
