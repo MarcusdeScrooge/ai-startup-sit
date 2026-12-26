@@ -91,6 +91,10 @@
     "assetId": "138198394322179",
     "type": "Audio"
   },
+  "audio/r80_crash.ogg": {
+    "assetId": "90697422186291",
+    "type": "Audio"
+  },
   "audio/street_bank.wav": {
     "assetId": "126947639420129",
     "type": "Audio"
@@ -1273,6 +1277,10 @@
   },
   "textures/r76_map_all.png": {
     "assetId": "107659307256922",
+    "type": "Image"
+  },
+  "textures/r80_pool.png": {
+    "assetId": "110059544742412",
     "type": "Image"
   },
   "textures/road_glow.png": {
