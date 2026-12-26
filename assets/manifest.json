@@ -1075,6 +1075,90 @@
     "assetId": "116201699153782",
     "type": "Model"
   },
+  "models/r80_cab_aervelto.glb": {
+    "assetId": "91034928836118",
+    "type": "Model"
+  },
+  "models/r80_cab_braunhof.glb": {
+    "assetId": "129308342037862",
+    "type": "Model"
+  },
+  "models/r80_cab_gelande.glb": {
+    "assetId": "93786606153640",
+    "type": "Model"
+  },
+  "models/r80_cab_hai.glb": {
+    "assetId": "107095390712174",
+    "type": "Model"
+  },
+  "models/r80_cab_ironvale.glb": {
+    "assetId": "79036197554146",
+    "type": "Model"
+  },
+  "models/r80_cab_kaban.glb": {
+    "assetId": "80660952078214",
+    "type": "Model"
+  },
+  "models/r80_cab_kanzo.glb": {
+    "assetId": "103850460551305",
+    "type": "Model"
+  },
+  "models/r80_cab_kaveria.glb": {
+    "assetId": "119121786830178",
+    "type": "Model"
+  },
+  "models/r80_cab_maywald.glb": {
+    "assetId": "140693763028005",
+    "type": "Model"
+  },
+  "models/r80_cab_miravo.glb": {
+    "assetId": "122681223585082",
+    "type": "Model"
+  },
+  "models/r80_cab_rampart.glb": {
+    "assetId": "97940936982834",
+    "type": "Model"
+  },
+  "models/r80_cab_regent.glb": {
+    "assetId": "129802658257154",
+    "type": "Model"
+  },
+  "models/r80_cab_serafina.glb": {
+    "assetId": "129866782473645",
+    "type": "Model"
+  },
+  "models/r80_cab_sonder.glb": {
+    "assetId": "77273146623242",
+    "type": "Model"
+  },
+  "models/r80_cab_sovereign.glb": {
+    "assetId": "81933101571267",
+    "type": "Model"
+  },
+  "models/r80_cab_spectra.glb": {
+    "assetId": "131259769177797",
+    "type": "Model"
+  },
+  "models/r80_cab_suprema.glb": {
+    "assetId": "102630712020487",
+    "type": "Model"
+  },
+  "models/r80_cab_torvane.glb": {
+    "assetId": "86340743794456",
+    "type": "Model"
+  },
+  "models/r80_cab_valor.glb": {
+    "assetId": "81677122544853",
+    "type": "Model"
+  },
+  "models/r80_cab_vantor.glb": {
+    "assetId": "126750034288441",
+    "type": "Model"
+  },
+  "models/r80_cab_zuffen.glb": {
+    "assetId": "75717786333989",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
@@ -1281,6 +1365,10 @@
   },
   "textures/r80_pool.png": {
     "assetId": "110059544742412",
+    "type": "Image"
+  },
+  "textures/r80_windscreen.png": {
+    "assetId": "120119847086735",
     "type": "Image"
   },
   "textures/road_glow.png": {
