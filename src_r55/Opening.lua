@@ -40,7 +40,7 @@ function Opening.new(G,player)
         local k=Instance.new("UITextSizeConstraint") k.MaxTextSize=size k.MinTextSize=9 k.Parent=t
         return t
     end
-    text(.235,.12,"NEW YORK DRIVE",Enum.Font.GothamBlack,72)
+    text(.235,.12,"NEW YORK: NO RULES",Enum.Font.GothamBlack,72)
     text(.325,.04,"М А Н Х Э Т Т Е Н",Enum.Font.GothamMedium,20,.18)
     local rail=box(root,.5,.95,.22,.004,rgb(255,255,255),8) rail.AnchorPoint=Vector2.new(.5,.5) rail.BackgroundTransparency=.82
     local fill=box(rail,0,0,0,1,rgb(255,214,142),9)

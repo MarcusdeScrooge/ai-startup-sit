@@ -1,4 +1,4 @@
--- NEW YORK DRIVE  |  Manhattan
+-- NEW YORK: NO RULES  |  Manhattan
 local Players=game:GetService("Players")
 local player=Players.LocalPlayer
 local input=game:GetService("UserInputService")
