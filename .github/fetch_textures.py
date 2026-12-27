@@ -23,6 +23,6 @@ for i in Q.get("get", []):
     try: z = zipfile.ZipFile(io.BytesIO(b))
     except Exception as e: print("no zip", i, len(b)); continue
     for n in z.namelist():
-        for k in ("Color", "NormalGL", "Roughness", "Displacement", "AmbientOcclusion"):
+        for k in ("Color", "NormalGL", "Displacement"):
             if n.endswith(f"_{k}.jpg"): open(f"{out}/{i}_{k}.jpg", "wb").write(z.read(n))
     print("got", i)
