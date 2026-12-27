@@ -1,92 +1,29 @@
 [
  {
-  "uid": "4b468dbe4b6d4ca994bc7066b90781e2",
-  "name": "w124",
-  "author": "San.Dro",
-  "title": "Mercedes-Benz E-class W124 (unfinished)",
+  "uid": "614c2f1660474178a1d4717b7492d1c7",
+  "name": "e46s",
+  "author": "ngon_3d",
+  "title": "BMW E46 MSport",
   "license": "CC BY 4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/4b468dbe4b6d4ca994bc7066b90781e2"
+  "source": "https://sketchfab.com/3d-models/614c2f1660474178a1d4717b7492d1c7"
  },
  {
-  "uid": "54a881bc475f4aa089974a22e018c1d8",
-  "name": "w300",
-  "author": "timmiethizz",
-  "title": "Mercedes w124 300ce",
+  "uid": "3f9a1520a68f4fcc933c5900794cd460",
+  "name": "e30m",
+  "author": "Ivan_Mudriakov",
+  "title": "LowPoly BMW E30 M3",
   "license": "CC BY 4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/54a881bc475f4aa089974a22e018c1d8"
+  "source": "https://sketchfab.com/3d-models/3f9a1520a68f4fcc933c5900794cd460"
  },
  {
-  "uid": "5584f655cba54a8b9c9455c61ad761d6",
-  "name": "w126",
-  "author": "turbopurr",
-  "title": "MB W126 sec",
+  "uid": "ffe1a3a1bcb34e0bb80f1aa41c9edb46",
+  "name": "e34s",
+  "author": "myedsu",
+  "title": "BMW E34 [stance style]",
   "license": "CC BY 4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/5584f655cba54a8b9c9455c61ad761d6"
- },
- {
-  "uid": "d9bfd8126e754164b48ded833c017bbf",
-  "name": "e46",
-  "author": "roh3d",
-  "title": "Low Poly Car - BMW E46 1998",
-  "license": "CC BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/d9bfd8126e754164b48ded833c017bbf"
- },
- {
-  "uid": "c65aa3b7687d4f5dbbabdfad0b7816bb",
-  "name": "e34",
-  "author": "UVZZZ",
-  "title": "BMW 525i e34 | Project Zomboid",
-  "license": "CC BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/c65aa3b7687d4f5dbbabdfad0b7816bb"
- },
- {
-  "uid": "66697669831b47cea7874fc8c4544e74",
-  "name": "v240",
-  "author": "robinmikart",
-  "title": "Volvo 240 styled sedan car downloadable",
-  "license": "CC BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/66697669831b47cea7874fc8c4544e74"
- },
- {
-  "uid": "c9f47e2e291241d2a490adab1d1ca921",
-  "name": "golf",
-  "author": "teofels",
-  "title": "VW Golf 2",
-  "license": "CC BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/c9f47e2e291241d2a490adab1d1ca921"
- },
- {
-  "uid": "badd01911fb84d1fb8ec146a9c5752d3",
-  "name": "taxi",
-  "author": "robinmikart",
-  "title": "Abandoned Mercedes Benz Moroccan Taxi",
-  "license": "CC BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/badd01911fb84d1fb8ec146a9c5752d3"
- },
- {
-  "uid": "776628e54c494c42b730282d58d09114",
-  "name": "e30",
-  "author": "ddiaz-design",
-  "title": "2017 Pandem BMW E30 V1.5 bodykit",
-  "license": "CC BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/776628e54c494c42b730282d58d09114"
- },
- {
-  "uid": "205671638afb4c4aa679fa4acc488915",
-  "name": "cls",
-  "author": "supercarmodels",
-  "title": "2008 Mercedes-Benz CLS 63 AMG (W219)",
-  "license": "CC BY 4.0",
-  "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "source": "https://sketchfab.com/3d-models/205671638afb4c4aa679fa4acc488915"
+  "source": "https://sketchfab.com/3d-models/ffe1a3a1bcb34e0bb80f1aa41c9edb46"
  }
 ]
