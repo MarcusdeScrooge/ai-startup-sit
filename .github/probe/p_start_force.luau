@@ -1,4 +1,4 @@
-local PART={start=true,smooth=true}
+local PART={start=true,force=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4640,56 +4640,198 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("smooth",function()
-local P={}local S={}
-local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
-flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
-crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
-flow:profile(timed_)
-if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels)end if G.shine then G.shine.tick=timed_('shine',G.shine.tick)end G.glideAll=timed_('t.move',G.glideAll)rig.pose=timed_('carpose',rig.pose)
-G.quality=4 flow.quality=4 G.automatic=false
-local rnd=Random.new(7)
-local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
-do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
-for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
-flow.enabled=run_[4]==1
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
-place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
-v.speed=250
-local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
-local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
-local tw,tot=0,0
-local z0=v.z
-while n<520 and z0-v.z<4200 do
-local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
-table.clear(S)
-v.speed=250 v.slide=0 v.lat=0
-local e,_,al=R.near(v.x,v.z)
-if e and al>10 and al<e.len-10 then
-local dir=e.dz<0 and 1 or -1
-v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
-local lane=e.curb>30 and 8 or 4.6
-v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
-px,pz=px+0,pz
+guard("force",function()
+local F=H.force
+local V=Vector3.new
+local rnd=Random.new(6801)
+local function random()return rnd:NextNumber()end
+local car
+for i,m in ipairs(Motors)do if m.id=="kaban"then car=m index=i break end end
+assert(car,"missing KABAN")
+spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+local r=F.tier(5).tank
+local function shell(speed)
+local at=V(10,2,20)
+local vel=V(0,0,speed)
+local lock=F.lock(at,vel,false)
+return F.shellDamage((at+vel*r.warning-lock).Magnitude)
 end
-local t=os.clock()render(dt)local d=os.clock()-t
-n+=1 tot+=d if d>tw then tw=d end
-if d>.008 then late+=1 end
-lines[#lines+1]={d,table.clone(S),n}
-local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
-local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
-if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
-px,pz,py=v.x,v.z,v.y
-if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
-if n%4==0 then task.wait()end
+assert(shell(0)==45 and shell(100)==0 and F.shellDamage(14)==10 and F.shellDamage(15)==0)
+assert(not F.mayFire(2,true,true,false,true,10,false)and not F.mayFire(2,false,false,false,false,10,false))
+local function trial(n,foot,limit)
+local tier=F.tier(n)
+local s,u={},{}
+local nextShell=r.delay+random()*r.arrivalJitter+r.warning
+local shots={pistol=0,rifle=0,air=0,tank=0}
+local hp=100
+local gun=F.mayFire(n,foot,false,false,true,50,false)
+local aim=F.accuracy(50,40,not foot,n,2,false)
+for k=0,limit*20-1 do
+local t=k/20
+if gun and F.round(s,tier,t,random,1)then
+shots[tier.gun]+=1
+if random()<aim then hp-=tier.damage end
 end
-do local sum={}for _,l in ipairs(lines)do for k,x in pairs(l[2])do sum[k]=(sum[k]or 0)+x end end local o={}for k,x in pairs(sum)do o[#o+1]={k,x/#lines*1000}end table.sort(o,function(a,b)return a[2]>b[2]end)for i,q in ipairs(o)do o[i]=string.format('%s %.2f',q[1],q[2])end local vis,pp=0,0 for _,a in ipairs(flow.cars)do if a.obj then vis+=1 for _,q in ipairs(a.obj:GetDescendants())do if q:IsA('BasePart')then pp+=1 end end end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis)or 0)end
-table.sort(lines,function(a,b)return a[1]>b[1]end)
-report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
-for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
+if tier.air and t>=7 and F.airRound(u,t,random)then
+shots.air+=1
+if random()<tier.air.accuracy then hp-=tier.air.damage end
 end
+if tier.tank and t>=nextShell then
+shots.tank+=1 hp-=shell(foot and 12 or 40)
+nextShell=t+r.rest+random()*r.spread+r.warning
+end
+if limit>60 and hp<=0 then return t end
+end
+if limit>60 then error("no disable")end
+return shots
+end
+for n=1,5 do
+for _,foot in ipairs({true,false})do
+local q=trial(n,foot,60)
+report("FORCE 60s",n,foot and "foot"or "car","pistol",q.pistol,"rifle",q.rifle,"air",q.air,"tank",q.tank)
+assert((q.pistol>0)==(n==2)and(q.rifle>0)==(n>=3)and(q.air>0)==(n>=4)and q.tank==0) 
+end
+end
+for n=2,5 do
+local sum=0
+for i=1,100 do sum+=trial(n,false,260)end
+report("KABAN TTK",n,string.format("%.2fs",sum/100))
+local expected=({0,120,70,50,35})[n]
+assert(math.abs(sum/100-expected)<expected*.16)
+end
+local hit0,hit100=0,0
+for j=1,100 do
+local vel=V(math.sin(j),0,math.cos(j))*100
+local at=V(j*25,2,8)
+if F.shellDamage((F.lock(at,vel,false)-(at+vel*r.warning)).Magnitude)>0 then hit100+=1 end
+if F.shellDamage((F.lock(at,Vector3.zero,false)-at).Magnitude)>0 then hit0+=1 end
+end
+report("FORCE tank stationary / 100 km/h",hit0,hit100)
+assert(hit0>=95 and hit100<=25)
+local attrs={Wanted=5,CarHealth=100,CarPos=V(v.x,0,v.z),PatrolSample=os.clock()}
+local guest={Character=player.Character,GetAttribute=function(_,k)return attrs[k]end,SetAttribute=function(_,k,val)attrs[k]=val end}
+guestTestOutbox[guest]={}
+F.view(guest,V(0,0,-1))
+local save=attrs.CarPos
+attrs.CarPos=V(R.origin,650,1600)
+local muzzle=attrs.CarPos+V(0,4,50)
+F.window(guest,muzzle,1)assert(#guestTestOutbox[guest]==0)
+local cover=Instance.new("Part")cover.Anchored=true cover.Size=V(44,40,2)
+cover.CFrame=CFrame.new(attrs.CarPos+V(0,0,22))cover.Parent=workspace
+F.window(guest,muzzle,2)assert(#guestTestOutbox[guest]==0)
+cover:Destroy()task.wait(.11)
+attrs.PatrolSample=os.clock()
+F.window(guest,muzzle,2)
+assert(guestTestOutbox[guest][1]and guestTestOutbox[guest][1][2]=="shot")
+local count=#guestTestOutbox[guest]
+F.window(guest,muzzle,2)assert(#guestTestOutbox[guest]==count)
+attrs.CarHealth=100
+F.blast({p=guest,force=true},attrs.CarPos)
+assert(attrs.CarHealth==55,"direct hit")
+attrs.InParking=true F.blast({p=guest,force=true},attrs.CarPos)
+assert(attrs.CarHealth==55,"parking protection")
+attrs.InParking=nil attrs.CarPos=save
+report("FORCE server wall / rate / blast / parking PASS")
+local st
+local t0=os.clock()
+for i=0,1000 do 
+local t=t0+i/10 attrs.PatrolSample=t attrs.CarHealth=100
+st=F.step(guest,t)
+if i<255 then assert(not st.air,"helicopter too early")end
+if i<795 then assert(not st.tank,"carrier too early")end
+end
+assert(st.tank and st.tank.pos and st.air and st.air.pos,"unit arrival")
+report("FORCE on graph",st.tank.pos,"air",st.air.pos)
+local m=street.force
+for _,a in ipairs(guestTestOutbox[guest])do if a[2]=="move"then m.event("move",a[3])end end
+m.tick(.033,v.x,v.z,5)
+assert(m.tank and m.tank.Gun and m.tank.Turret and m.air and m.air.Rotor and m.air.Tail,"imported meshes")
+do local solid,open=0,0 for _,p in ipairs(m.tank.model:GetDescendants())do if p:IsA("MeshPart")and not p.DoubleSided then open+=1 end if p.Name=="Armour"then solid+=1 assert(p.CanCollide and p.CanQuery)end end
+local cf=m.tank.frame local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={m.tank.model}
+assert(solid==3 and open==0 and workspace:Raycast((cf*CFrame.new(30,4,0)).Position,cf.RightVector*-60,rp),"armoured car can be walked through")report("FORCE armour closed and solid")end
+report("FORCE visuals",#m.tank.parts,#m.air.parts,"gunner",m.air.gunner~=nil,"rotor",m.air.Rotor.Size,"gun",m.tank.Gun.Position-m.tank.Hull.Position)
+m.event("lock",{attrs.CarPos,"tank"})local point=m.warn.tank.Position
+m.tick(.1,v.x+20,v.z,5)assert(point==m.warn.tank.Position)
+m.event("lock",{attrs.CarPos,"tank2"})m.event("cancel","tank2")assert(m.warn.tank and not m.warn.tank2,"one carrier cancels the other")m.event("cancel")assert(not m.warn.tank)
+for _,key in ipairs({"InApartment","InParking","InScene","InStore","Studio","ShopVisit","SearchFrom"})do
+attrs[key]=1 assert(F.excluded(guest))attrs[key]=nil
+end
+for _,u in ipairs({st.air,st.tank})do
+local a=u.pos+V(0,3,-10)local b=u.pos+V(0,3,10)
+assert(not F.rocket(guest,"rifle",a,b))
+for i=1,u.spec.hits do assert(not u.dead)assert(F.rocket(guest,"rocket",a,b))end
+assert(u.dead)
+m.event("down",u.kind)
+end
+assert(F.crew(guest)and not F.crew(guest))
+attrs.Wanted=0
+task.wait(.1)F.view(guest,(attrs.CarPos-st.tank.pos).Unit) 
+F.step(guest,t0+67)
+assert(#st.units==0,"wreck left behind")
+local sky=V(R.origin,2000,1600)
+F.view(guest,V(0,0,-1))task.wait(.1)F.view(guest,V(0,0,-1))
+local ahead,behind={kind="tank",pos=sky+V(0,0,-250)},{kind="tank",pos=sky+V(0,0,250)}
+local state={view=V(0,0,-1)}
+assert(not F.mayLeave(guest,state,ahead,40,sky,0,3,120),"vanished in view")
+assert(F.mayLeave(guest,state,behind,40,sky,0,3,120)and F.mayLeave(guest,state,ahead,121,sky,0,3,120))
+assert(not F.mayLeave(guest,state,behind,2,sky,0,3,120))
+local g2={Character=player.Character,GetAttribute=guest.GetAttribute,SetAttribute=guest.SetAttribute}
+guestTestOutbox[g2]={}
+attrs.Wanted=5
+local clockAt,base=t0+400,save
+local prev,worstUp,worstFlat,worstMs,sum=nil,0,0,0,0
+for i=0,900 do
+local t=clockAt+i/10
+attrs.CarPos=base+V(math.sin(i*.004)*900,0,math.cos(i*.004)*900-900)attrs.PatrolSample=t attrs.CarHealth=100
+local c0=os.clock()local s2=F.step(g2,t)local ms=(os.clock()-c0)*1000 sum+=ms worstMs=math.max(worstMs,ms)
+local a=s2 and s2.air
+if a and a.pos then
+if prev then worstUp=math.max(worstUp,a.pos.Y-prev.Y)worstFlat=math.max(worstFlat,V(a.pos.X-prev.X,0,a.pos.Z-prev.Z).Magnitude)end
+prev=a.pos
+end
+if i%200==0 then task.wait()end
+end
+report("FORCE helicopter: most climb per 0.1 s",string.format("%.1f",worstUp),"flat",string.format("%.1f",worstFlat),"server step ms avg",string.format("%.2f worst %.1f",sum/901,worstMs))
+assert(prev and worstUp<=9.6 and worstFlat<=16.6,"helicopter jumps")
+local s2=F.step(g2,clockAt+90.1)
+if s2.tank and s2.tank.pos then
+local ax=s2.tank.axis
+attrs.Wanted=3 F.step(g2,clockAt+90.2)F.step(g2,clockAt+90.3)
+if s2.tank then assert(ax:Dot(s2.tank.axis)>.9,"turned on the spot")report("FORCE armoured car backs away")else report("FORCE armoured car left unseen")end
+else report("FORCE no armoured car on this route")end
+guestTestOutbox[g2]=nil attrs.CarPos=save attrs.Wanted=0
+guestTestOutbox[guest]=nil
+m.event("drop","tank")m.event("drop","tank2")m.event("drop","air")
+local shot,pics=shooter()
+local exit for _,b in ipairs(pg:GetDescendants())do if b:IsA("TextButton")and b.Text:sub(1,10)=="ВЫЙТИ"then exit=b end end
+assert(exit,"no exit button")
+for _,q in ipairs({{844,390},{667,375},{568,320},{932,430},{1180,820},{1024,768},{390,844}})do
+VIEW=Vector2.new(q[1],q[2])v.speed=0 frames(6)
+local f,inset=ui.scale,58 pcall(function()local y=game:GetService("GuiService"):GetGuiInset().Y if type(y)=="number"then inset=y end end)
+local x1=q[1]+exit.Position.X.Offset local x0=x1-exit.Size.X.Offset local y0=exit.Position.Y.Offset+inset local y1=y0+exit.Size.Y.Offset
+local dx,dy=(ui.width-243)*f,(ui.height-451)*f
+local clash=x1>dx and x0<dx+206*f and y1>dy and y0<dy+206*f
+report("FORCE exit",q[1],q[2],"button",math.floor(x0),math.floor(y0),math.floor(x1),math.floor(y1),"dial",math.floor(dx),math.floor(dy),clash and "OVERLAP"or "clear")
+assert(not clash and y1-y0>=29,"exit button")
+end
+for _,size in ipairs({Vector2.new(844,390),Vector2.new(568,320),Vector2.new(1180,820)})do
+VIEW=size v.speed=0 frames(6)
+for n=1,5 do
+ui:message(F.tier(n).hint,3,now)
+assert(ui.toastUntil==now+3)
+if n==2 or n==5 then shot((size.X==844 and "phone"or size.X==568 and "small"or "land").."_r68_"..n)end
+end
+for _,label in ipairs(ui.gui:GetDescendants())do
+if label:IsA("TextLabel")and label.Text==F.tier(5).hint then
+local b=label.Parent
+report("FORCE toast",size,ui.w,ui.h,ui.scale,b.Position,b.Size)
+end
+end
+end
+_G.DUMP=table.concat(pics,"\n")
+report("FORCE PASS")
 end)
+report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
