@@ -535,6 +535,8 @@ function saveWallet(p,last)
     else dirty[p]=true end
 end
 local Economy={}
+Atelier.pace,Atelier.paceAt=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+Atelier.plates=require(store:WaitForChild("Works"))
 Atelier.HELP={taxi=true,parcel=true,race=true,fence=true,robbery=true,jump=true,radar=true,drift=true,fishing=true,cash_truck=true,luna=true}
 Atelier.FIRST=15000
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
@@ -711,6 +713,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
     if tilt~=nil and not (valid(tilt,16777215) and tilt>=0 and tilt%1==0) then tilt=nil end -- R80: how a rolling car lies, for the eyes only
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -14600 then return end
+    do local was=carAt[p] local pace=was and (Vector3.new(x,y,z)-was).Magnitude/math.clamp(now-(Atelier.paceAt[p] or now-1),.05,2) or 0 Atelier.pace[p]=pace<900 and pace or 0 Atelier.paceAt[p]=now end -- R98: how fast it goes
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     Atelier.showcaseIndex[p]=index
     if now-(carStamp[p] or 0)>.25 then
@@ -1371,7 +1374,12 @@ local function parked(v) return not carAt[v] or v:GetAttribute("NoCar") or v:Get
 Atelier.byId={} for _,m in ipairs(require(store:WaitForChild("Motors"))) do if m.id then Atelier.byId[m.id]=m end end
 function Atelier.driven(p) local id=Atelier.hustle and Atelier.hustle.model(p) or p:GetAttribute("NYDOwnDriving") return id and Atelier.byId[id] or nil end
 function Atelier.cannonCar(i) local m=type(i)=="number" and require(store.Motors)[i] return m and m.cannon==true or false end
-Force.share=function(p) local m=Atelier.driven(p) return m and m.armour or 1 end
+Force.share=function(p)
+    local m=Atelier.driven(p) local k=m and m.armour or 1
+    if m and m.id and not m.armour then local l=profile[p] and profile[p].life local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id] local on=type(q)=="table" and type(q.on)=="table" and q.on.armour -- R98: plates from the workshop
+        if type(on)=="number" and Atelier.plates.PLATES[m.id] then k=Atelier.plates.shield({armour=on}) end end
+    return k
+end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
     if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or by:GetAttribute("Peace") or v:GetAttribute("Peace")) then return end -- R90
@@ -1387,18 +1395,18 @@ function Atelier.carHit(p,uid,pos,q,dir)
     local s=Atelier.shots[p]
     if not s or os.clock()-s.t>1.2 or s.left<=0 or type(uid)~="number" or typeof(pos)~="Vector3" then return end
     local v=Players:GetPlayerByUserId(uid)
-    if not v or v==p or parked(v) then return end
+    if not v or v==p and not p:GetAttribute("OnFoot") or parked(v) then return end
     local car=carAt[v]+Vector3.new(0,2,0) local ok
     for _,d in ipairs(s.dirs) do
         local along=(car-s.origin):Dot(d)
-        if along>-9 and along<s.w.range and (s.origin+d*along-car).Magnitude<13 then ok=along break end
+        if along>-9 and along<s.w.range and (s.origin+d*along-car).Magnitude<13+math.min(34,(Atelier.pace[v] or 0)*.16) then ok=along break end
     end
     if not ok then return end
     s.left-=1
-    if typeof(q)=="Vector3" and typeof(dir)=="Vector3" and q.Magnitude<4 and dir.Magnitude>.5 and dir.Magnitude<1.5 and v:GetAttribute("OnFoot")~=true then
+    if typeof(q)=="Vector3" and typeof(dir)=="Vector3" and q.Magnitude<4 and dir.Magnitude>.5 and dir.Magnitude<1.5 then
         Force.mark(v,Vector3.new(math.clamp(q.X,-1,1),math.clamp(q.Y,-1,1),math.clamp(q.Z,-1,1)),dir.Unit,p)
     end
-    Atelier.hurtCar(v,s.w.damage*.22*Atelier.shoot.fade(s.k,s.w.range,math.max(0,ok)),p)
+    Atelier.hurtCar(v,s.w.damage*.22*Atelier.shoot.fade(s.k,s.w.range,math.max(0,ok)),v~=p and p or nil)
 end
 -- a bullet in the car of v is seen by everybody near: holes, cracked and fallen panes, flat tyres
 Force.spread=function(v,q,dir,by)
@@ -2065,5 +2073,5 @@ function _G.NYDArmsBuy(p,id)
 end
 end
 require(store:WaitForChild("Airport")).server(R)
-Atelier.copter=require(store:WaitForChild("Copter")).server({R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
+Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...) return Atelier.launch(...) end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
     down=function(p,id) if Atelier.estate then Atelier.estate.fromRoof(p,id) end end})

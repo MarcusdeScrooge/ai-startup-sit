@@ -15,7 +15,7 @@ Copter.models={
         text="Самый быстрый. Тонированные стёкла, места для всей компании"},
 }
 -- R91: the flying scooter of the special collection (module Perks). Not in the hall: it comes when it is called, wherever he stands
-Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
+Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,fast=1.6,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
 Copter.assets={{"r91_scooter",86576433161173},{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928}}
 Copter.colors={{"БЕЛЫЙ",0xE9EDF0},{"ЧЁРНЫЙ",0x121417},{"ГРАФИТ",0x4A5058},{"СИНИЙ",0x16457E},{"БОРДОВЫЙ",0x6E1420},{"ЗЕЛЁНЫЙ",0x1D4A38},{"ПЕСОЧНЫЙ",0xC2A878},{"ОРАНЖЕВЫЙ",0xD9691E}}
 -- the second colour: stripe and nose, by the number of the first
@@ -46,10 +46,14 @@ function Copter.read(s)
     if not byId[id] then return nil end
     return {id=id,m=byId[id],color=tonumber(color),x=tonumber(x),y=tonumber(y),z=tonumber(z),yaw=tonumber(yaw)}
 end
+-- R98: the rockets of the bike: four in the tubes, a new one every 2.2 seconds. The server fires them like every other rocket.
+Copter.ROCKET={title="РАКЕТА SKYBEE",damage=150,arc=520,drop=6,radius=13,range=900,zero=0}
+Copter.TUBES,Copter.RELOAD,Copter.PACE=4,2.2,.3
+function Copter.tubes(n,since) return min(Copter.TUBES,n+max(0,since)/Copter.RELOAD) end
 -- One step of a flight, checked: may it get from a to b in dt seconds?
 function Copter.legal(m,a,b,dt)
     local flat=math.sqrt((a.x-b.x)^2+(a.z-b.z)^2)
-    return flat<=m.top*1.12*dt+14 and abs(a.y-b.y)<=(m.climb*1.5+20)*dt+12
+    return flat<=m.top*(m.fast or 1)*1.12*dt+14 and abs(a.y-b.y)<=(m.climb*1.5+20)*dt+12
 end
 -- ===================================================================== server
 function Copter.server(c)
@@ -190,6 +194,19 @@ function Copter.server(c)
         show(p)
         release(p,C(x,y+3.4,z)*A(0,-yaw,0)*C(-f.m.radius-3.5,0,-4))
     end
+    function S.rocket(p,aim)
+        local f=S.fly[p]
+        if not f or not f.m.bike or not c.launch or typeof(aim)~="Vector3" or aim~=aim then return false end
+        local t=os.clock() local n=Copter.tubes(f.tubes or Copter.TUBES,t-(f.tubesAt or 0))
+        if n<1 or t-(f.shotAt or -9)<Copter.PACE-.1 then return false end
+        local from=V(f.x,f.y+2.6,f.z) local d=aim-from
+        if d.Magnitude<5 or d.Magnitude>2200 then return false end
+        f.tubes,f.tubesAt,f.shotAt=n-1,t,t
+        local params=RaycastParams.new() params.FilterDescendantsInstances={p.Character} params.RespectCanCollide=true
+        local dir=d.Unit local wall=workspace:Raycast(from,dir*9,params)
+        c.launch(p,nil,"rocket",Copter.ROCKET,wall and wall.Position-dir*.6 or from+dir*9,dir,params)
+        return true
+    end
     function S.cancel(p) -- leaves, dies: the machine goes home
         local f=S.fly[p]
         if not f then return end
@@ -224,6 +241,7 @@ function Copter.server(c)
         elseif op=="board" then S.board(p)
         elseif op=="land" then S.land(p,a,b,d,e)
         elseif op=="crash" then S.crash(p)
+        elseif op=="rocket" then S.rocket(p,a)
         elseif op=="ready" then show(p) end
     end)
     -- ---------- the decks themselves: real parts, so that a machine, its pilot and his guests stand on them
@@ -487,17 +505,18 @@ function Copter.world(G,R,skip)
 end
 -- The motion itself, free of pictures: s holds x,y,z,yaw,vx,vy,vz; stick x,y -1..1, lift -1..1. Returns "crash" or nil.
 function Copter.step(m,s,x,y,lift,dt,W)
+    local top=m.top*(s.fast or 1)
     -- on the ground nothing happens until the rotor turns fast enough
     if s.ground and s.power<.92 then lift=0 end
     local ease=function(old,new,rate) return old+(new-old)*(1-math.exp(-dt*rate)) end
     s.sx,s.sy=ease(s.sx or 0,s.ground and 0 or x,3.2),ease(s.sy or 0,s.ground and 0 or y,2.2) -- the stick has weight
     local flat=math.sqrt(s.vx^2+s.vz^2)
-    s.turn=ease(s.turn or 0,s.sx*m.turn*(1-.38*min(1,flat/m.top)),4)
+    s.turn=ease(s.turn or 0,s.sx*m.turn*(1-.38*min(1,flat/top)),4)
     s.yaw+=s.turn*dt
     local fx,fz=sin(s.yaw),-cos(s.yaw)
     -- it goes where the disc leans: forward speed follows the nose, a turn carries it sideways a little
     local f,q=s.vx*fx+s.vz*fz,s.vx*-fz+s.vz*fx
-    local want=s.ground and 0 or s.sy*(s.sy<0 and m.top*.32 or m.top)
+    local want=s.ground and 0 or s.sy*(s.sy<0 and top*.32 or top)
     f=ease(f,want,(abs(s.sy)>.08 and .42 or .5)*m.grip) q=ease(q,0,1.15*m.grip)
     s.vx,s.vz=fx*f-fz*q,fz*f+fx*q
     local near_=clamp((s.above or 0)/26,0,1) -- close to the ground everything is gentle
@@ -511,7 +530,7 @@ function Copter.step(m,s,x,y,lift,dt,W)
     local n,safe=W.block(from,to,m.radius,m.tall)
     if n then
         local speed=-(s.vx*n.X+s.vz*n.Z)
-        if speed>62 then return "crash" end
+        if speed>(m.bike and 118 or 62) then return "crash" end
         if speed>0 then s.vx+=n.X*speed*1.35 s.vz+=n.Z*speed*1.35 s.bump=speed end
         to=V(safe.X,to.Y,safe.Z)
     end
@@ -519,16 +538,16 @@ function Copter.step(m,s,x,y,lift,dt,W)
     local rest=water and floorY+5 or floorY+.05
     if to.Y<=rest then
         local flat=math.sqrt(s.vx^2+s.vz^2)
-        if not s.ground and (flat>95 or s.vy<-46) and not water then return "crash" end
+        if not s.ground and (flat>(m.bike and 210 or 95) or s.vy<(m.bike and -75 or -46)) and not water then return "crash" end
         to=V(to.X,rest,to.Z) s.vy=max(0,s.vy)
         s.ground=not water and lift<=0
         if s.ground then s.vx*=max(0,1-dt*5) s.vz*=max(0,1-dt*5) end
     elseif to.Y>rest+.4 then s.ground=false end
     s.x,s.y,s.z=to.X,to.Y,to.Z s.above=s.y-floorY s.water=water
     if lift>0 and s.ground then s.ground=false end
-    local ahead=f/m.top
-    s.pitch=ease(s.pitch or 0,s.ground and 0 or -s.sy*.2-ahead*.07+clamp((f-want)/m.top,-1,1)*.05,2.4)
-    s.roll=ease(s.roll or 0,s.ground and 0 or -s.turn*(.1+.42*abs(ahead))+clamp(q/m.top,-1,1)*.3,2.4)
+    local ahead=f/top
+    s.pitch=ease(s.pitch or 0,s.ground and 0 or -s.sy*.2-ahead*.07+clamp((f-want)/top,-1,1)*.05,2.4)
+    s.roll=ease(s.roll or 0,s.ground and 0 or -s.turn*(.1+.42*abs(ahead))+clamp(q/top,-1,1)*.3,2.4)
     return nil
 end
 -- ===================================================================== device
@@ -562,6 +581,11 @@ function Copter.client(c)
     local pad=box(gui,0,1,34,-30,168,168,ink,.45,true) local nub=box(pad,.5,.5,0,0,66,66,white,.35,true)
     local up=button(gui,1,1,-34,-128,104,88,"▲",30) local dn=button(gui,1,1,-34,-30,104,88,"▼",30)
     local out=button(gui,1,1,-152,-30,116,64,"ВЫЙТИ",16,rgb(0x24303C),.1)
+    -- R98: the bike: rockets and turbo, a ring on what the rocket will follow
+    local shoot=button(gui,1,1,-152,-108,116,110,"РАКЕТА",17,rgb(0xB23A2E),.05) local turbo=button(gui,1,1,-284,-30,116,72,"ТУРБО",17,rgb(0x2C6FB2),.1) shoot.Visible=false turbo.Visible=false
+    local pips={} for i=1,Copter.TUBES do local d=Instance.new("Frame") d.AnchorPoint=Vector2.new(.5,1) d.Position=UDim2.new(0,58+(i-(Copter.TUBES+1)/2)*20,1,-12) d.Size=UDim2.fromOffset(14,8) d.BackgroundColor3=white d.BorderSizePixel=0 d.Parent=shoot local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,3) u.Parent=d pips[i]=d end
+    local gas=Instance.new("Frame") gas.AnchorPoint=Vector2.new(0,1) gas.Position=UDim2.new(0,14,1,-10) gas.Size=UDim2.fromOffset(88,6) gas.BackgroundColor3=mint gas.BorderSizePixel=0 gas.Parent=turbo
+    local ring=Instance.new("Frame") ring.AnchorPoint=Vector2.new(.5,.5) ring.Size=UDim2.fromOffset(44,44) ring.BackgroundTransparency=1 ring.Visible=false ring.Parent=gui do local u=Instance.new("UICorner") u.CornerRadius=UDim.new(1,0) u.Parent=ring local e=Instance.new("UIStroke") e.Name="Edge" e.Thickness=2.5 e.Color=amber e.Parent=ring end
     local keys=box(gui,0,1,24,-22,430,40,ink,.35) local keysText=word(keys,"W S вперёд и назад   •   A D поворот   •   ПРОБЕЛ вверх   •   CTRL вниз   •   F выйти",12,rgb(0xDCE4EA),Enum.Font.GothamMedium)
     gui.Parent=player:WaitForChild("PlayerGui")
     local toastTill=0
@@ -599,6 +623,40 @@ function Copter.client(c)
         if io==touch then touch=nil stick=Vector2.zero nub.Position=UDim2.fromScale(.5,.5) end
         if lookTouch and io==lookTouch.io then lookTouch=nil end
     end)
+    local boosting,firing=nil,nil
+    turbo.InputBegan:Connect(function(io) if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then boosting=io end end)
+    shoot.InputBegan:Connect(function(io) if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then firing=io K.rocket() end end)
+    input.InputEnded:Connect(function(io) if io==boosting then boosting=nil end if io==firing then firing=nil end end)
+    input.InputBegan:Connect(function(io,used) if K.flying and not used and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonX) then firing=io K.rocket() end end)
+    -- what the rocket goes for: police, other players and their machines first, then any car, close to the middle of the picture; else the point one looks at
+    function K.aim()
+        local f=K.flying if not f then return end
+        local cam=workspace.CurrentCamera.CFrame local from=V(f.s.x,f.s.y+2.6,f.s.z)
+        local nose=A(0,-f.s.yaw,0).LookVector local look=(V(nose.X,0,nose.Z)+V(0,cam.LookVector.Y*.55+.02,0)).Unit
+        local best,bk
+        local function try(p,vel,wide,worth)
+            local d=p-from local l=d.Magnitude if l<16 or l>700 then return end
+            if vel then p+=vel*(l/Copter.ROCKET.arc) d=p-from end
+            local a=math.acos(clamp(d.Unit:Dot(look),-1,1)) if a<wide and (not bk or a*worth<bk) then best,bk=p,a*worth end
+        end
+        local street=c.street or {}
+        for _,k in ipairs(street.cops or {}) do if not k.dead and k.v then try(V(k.v.x,(k.v.y or 0)+2.2,k.v.z),k.v.speed and V(sin(k.v.yaw),0,-cos(k.v.yaw))*k.v.speed,.42,.5) end end
+        local force=street.force for _,n in ipairs({"tank","tank2","air"}) do local u=force and force[n] if u and not u.down and u.frame then try(u.frame.Position+V(0,n=="air" and 0 or 4,0),nil,.45,.45) end end
+        for p,o in pairs(K.shown) do if p~=player and o.goal and p:GetAttribute("Flying") then try(o.goal.Position+V(0,3,0),o.speed,.42,.4) end end
+        for _,a in pairs(c.flow and c.flow.remote or {}) do if a.obj and not a.boomed then try(V(a.x,a.y+2.2,a.z),V(a.vx or 0,0,a.vz or 0),.42,.4) end end
+        for _,a in ipairs(c.flow and c.flow.cars or {}) do if a.obj and not (a.guns and a.guns.burnt) and a.x then try(V(a.x,(a.y or 0)+2,a.z),V(sin(a.yaw or 0),0,-cos(a.yaw or 0))*(a.velocity or 0),.3,1) end end
+        if best then return best,true end
+        local rp=RaycastParams.new() rp.FilterDescendantsInstances={folder,player.Character} rp.RespectCanCollide=false
+        local hit=workspace:Raycast(from+look*10,look*680,rp) return hit and hit.Position or from+look*680,false
+    end
+    function K.tubes() local f=K.flying return f and Copter.tubes(f.tubes or Copter.TUBES,os.clock()-(f.tubesAt or 0)) or 0 end
+    function K.rocket()
+        local f=K.flying if not f or not f.m.bike or f.sent or f.s.ground then return false end
+        local t=os.clock() local n=K.tubes() if n<1 or t-(f.shotAt or -9)<Copter.PACE then return false end
+        local aim=K.aim() if not aim then return false end
+        f.tubes,f.tubesAt,f.shotAt=n-1,t,t f.kick=1 net:FireServer("rocket",aim) K.shots=(K.shots or 0)+1
+        return true
+    end
     local axes={x=0,y=0,l=0,r=0}
     input.InputChanged:Connect(function(io)
         local d=function(n) return abs(n)<.14 and 0 or n end
@@ -687,11 +745,11 @@ function Copter.client(c)
         pad.Size=UDim2.fromOffset(low and 138 or 168,low and 138 or 168) pad.Position=UDim2.new(0,low and 26 or 34,1,low and -12 or -30)
         for i,b in ipairs({dn,up}) do b.Size=UDim2.fromOffset(low and 92 or 104,low and 74 or 88) b.Position=UDim2.new(1,low and -24 or -34,1,low and -14-(i-1)*82 or -30-(i-1)*98) end
         K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end -- no gun, crouch and photo buttons at the stick
-        K.say(o.m.bike and "ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ" or "ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
+        keysText.Text=o.m.bike and "W S A D полёт   •   ПРОБЕЛ и CTRL высота   •   SHIFT турбо   •   ЛКМ ракета   •   F выйти" or keysText.Text K.say(o.m.bike and "ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ  •  РАКЕТЫ НАВОДЯТСЯ САМИ" or "ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
     end
     function K.finish()
         if not K.flying then return end
-        K.flying=nil gui.Enabled=false touch=nil lookTouch=nil
+        K.flying=nil gui.Enabled=false touch=nil lookTouch=nil boosting=nil firing=nil shoot.Visible=false turbo.Visible=false ring.Visible=false
         for _,g in ipairs(K.put or {}) do g.Enabled=true end K.put=nil
         workspace.CurrentCamera.FieldOfView=70
         c.freeze(false)
@@ -724,6 +782,14 @@ function Copter.client(c)
         if f.t%2<dt then W.filter() end
         local x,y,l=controls()
         if f.sent then x,y,l=0,0,0 end
+        if f.m.bike then -- turbo: three and a half seconds in the tank, six to fill it
+            local on=(boosting~=nil or held[Enum.KeyCode.LeftShift] or K.testTurbo) and not s.ground and (f.gas or 1)>(f.turbo and 0 or .12)
+            f.turbo=on f.gas=clamp((f.gas or 1)+(on and -dt/3.5 or dt/6),0,1) if on then y=1 end
+            s.fast=(s.fast or 1)+((on and f.m.fast or 1)-(s.fast or 1))*min(1,dt*(on and 3.2 or 1.4))
+            if firing then K.rocket() end
+            gas.Size=UDim2.fromOffset(floor(88*f.gas),6) local n=K.tubes() for i,d in ipairs(pips) do d.BackgroundTransparency=n>=i and 0 or .75 end
+            local aim,locked=K.aim() local p,seen=workspace.CurrentCamera:WorldToViewportPoint(aim) ring.Visible=seen and p.Z>0 and not s.ground ring.Position=UDim2.fromOffset(p.X,p.Y) ring.Edge.Color=locked and rgb(0xFF5640) or amber
+        end
         s.power=o.u.rate
         if not f.sent then
             local left=dt
@@ -751,7 +817,7 @@ function Copter.client(c)
         local at=eye+dir:VectorToWorldSpace(V(0,0,far))
         local floorY=W.floor(at.X,at.Y+30,at.Z) if at.Y<floorY+3 then at=V(at.X,floorY+3,at.Z) end
         cam.CFrame=CFrame.lookAt(at,eye+V(sin(s.yaw),0,-cos(s.yaw))*8) cam.Focus=C(eye)
-        cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)
+        cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)+(f.m.bike and 11*clamp((s.fast or 1)-1,0,.6)/.6 or 0) shoot.Visible=f.m.bike==true and not s.ground turbo.Visible=shoot.Visible and input.TouchEnabled if not f.m.bike then ring.Visible=false end
         if toast.Visible and os.clock()>toastTill then toast.Visible=false end
         local text=s.ground and s.power<.92 and string.format(f.m.bike and "ЗАПУСК ТУРБИНЫ   %d%%" or "РАСКРУТКА ВИНТА   %d%%",floor(s.power/.92*100)) or string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     ГОТОВ" or s.water and "     ВОДА" or "")
         if text~=lastDash then lastDash=text dashText.Text=text dashText.TextColor3=s.ground and mint or s.water and amber or white end

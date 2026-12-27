@@ -1204,7 +1204,7 @@ end
 -- R55: everything about weapons on foot (controls, aim, recoil, camera, pose, effects, HUD, robbery line) is module Arms.
 local Guns=module("Guns")
 module("Boom").client({G=G,camera=function() return camera end,sound=function(...) if street.oneShot then street.oneShot(...) end end,ignore=function() return {player.Character or vehicles,vehicles,scene} end}) -- R59: every explosion of the game
-local arms=module("Arms").client({Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
+local arms=module("Arms").client({ownFrame=function() local b=street.on and rig and rig.body and rig.body.PrimaryPart return b and b.CFrame end,Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
     character=character,camera=function() return camera end,car=function() return Vector3.new(v.x,v.y,v.z) end})
 G.arms=arms
 -- R59: the own car is blown up. The driver sees it for two seconds, then the server takes him out of it.
@@ -1442,6 +1442,11 @@ G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("
 local hijackMap={}
 for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly and not s.cabin then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 -- R80: crashes of others (street cars, patrol cars, a wreck that rolls over the road) are heard and seen where they happen
+flow.plated=function(a) -- R98: how long the side glass of another player's car holds
+    local who=a.uid and game:GetService("Players"):GetPlayerByUserId(a.uid) local m=Motors[a.kind or 0] local q=who and m and G.works and G.works.of(who,m.id) if not q then return 1 end
+    local _,h=module("Works").shield(q) return h
+end
+G.paneHold=function() local _,h=module("Works").shield(G.mods) return h>1 and h*2 or 2 end
 flow.onKnock=function(at,power,kind,slip)
     local d=(at-camera.CFrame.Position).Magnitude
     if d>420 then return end
@@ -2278,7 +2283,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     pcall(mix.tick,mix,spec,v,dt,false,true)
     mix.away=nil
 end
-do local ok,res=pcall(function() return module("Copter").client({G=G,R=R,player=player,input=input,street=street,mix=mix,ui=ui,root=root,freeze=G.freeze,now=function() return now end}) end) if ok then G.copter=res else warn("[NYD] helicopters: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Copter").client({flow=flow,G=G,R=R,player=player,input=input,street=street,mix=mix,ui=ui,root=root,freeze=G.freeze,now=function() return now end}) end) if ok then G.copter=res else warn("[NYD] helicopters: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Convoy").client({G=G,R=R,D=D,flow=flow,street=street,player=player,store=root,parent=scene,ui=ui,now=function() return now end}) end) if ok then G.convoy=res else warn("[NYD] cash truck: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
 do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.id=="kanzo" then kanzo={asset=m.asset,paint=palette[m.color]} end end

@@ -1636,7 +1636,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
     function flow:loosen_(a,out) loosen(self,a,out) end -- for the checks
     -- R80: bullets in the cars of other players. Their health is the server's business, here only glass, holes and tyres
     function flow:markRemote(a,part,pos,dir,normal,harm)
-        a.guns=a.guns or {} a.guns.hp=1e9
+        a.guns=a.guns or {} a.guns.hp=1e9 a.guns.hold=self.plated and self.plated(a) or 1
         return G.carShot(a.obj,part,pos,a.guns,harm or 1,dir,normal)
     end
     local ray=RaycastParams.new() ray.FilterType=Enum.RaycastFilterType.Include
@@ -2172,6 +2172,8 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 local ahead=math.clamp(self.time-a.stamp,0,.3)
                 local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*(a.tilt and Roll.unpack(a.tilt) or A(math.atan(a.grade),0,0))
                 local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
+                a.uid=uid
+                if a.obj and owner and self.time>(a.sickAt or 0) then a.sickAt=self.time+.7 G.sickCar(a.obj,owner:GetAttribute("CarHealth") or 100) end -- R98: it smokes and burns like a street car
                 local worn=owner and tostring(owner:GetAttribute("Mods"))..(owner:GetAttribute("Stolen") and "*" or "")
                 if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
                 if not a.obj then

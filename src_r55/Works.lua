@@ -13,6 +13,7 @@ Works.SLOTS={
     {id="exhaust",name="ВЫХЛОП",note="Громче голос, отстрелы с пламенем при сбросе газа",view=2.75,power=true,opts={{"ЗАВОДСКОЙ",0},{"СПОРТИВНЫЙ",6000},{"ПРЯМОТОК С ОТСТРЕЛАМИ",15000}}},
     {id="brake",name="ТОРМОЗА",note="Короче тормозной путь",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",5500},{"КАРБОН-КЕРАМИКА",18000}}},
     {id="tyre",name="ШИНЫ",note="Лучше держат в поворотах",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",4500},{"ПОЛУСЛИКИ",13000}}},
+    {id="armour",name="БРОНЯ",note="Пули, взрывы и тараны наносят меньше вреда. Машина становится тяжелее",view=-1.1,power=true,opts={{"БЕЗ БРОНИ",0},{"ПРОТИВООСКОЛЬЧАТАЯ",22000},{"КЛАСС B6",55000},{"КЛАСС B7  •  ПОЛНАЯ",120000}}},
     {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000},{"МАТОВЫЙ",12000},{"КЭНДИ",16000}}},
     {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
     {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
@@ -28,12 +29,17 @@ Works.SLOTS={
     {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
 }
 -- factors on the figures of the car; the gears grow with the top speed
-Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear={.145,.095,.05},exhaust={{1,1,0},{1.18,1.2,.2},{1.42,1.35,.55}},brake={1,1.13,1.28},tyre={1,1.045,1.09}}
+Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear={.145,.095,.05},exhaust={{1,1,0},{1.18,1.2,.2},{1.42,1.35,.55}},brake={1,1.13,1.28},tyre={1,1.045,1.09},
+    -- R98: armour: the share of harm that gets through, weight, pull, top speed, how many bullets a side window holds
+    armour={{1,1,1,1,1},{.72,1.05,.975,.99,2},{.5,1.11,.94,.97,4},{.34,1.19,.89,.94,12}}}
+-- saloons, estates and big off-roaders carry plates; light sports cars and convertibles do not
+Works.PLATES={sovereign=true,regent=true,gelande=true,ironvale=true,braunhof=true,rampart=true,miravo=true,kaban=true,maywald=true,sek=true,stamm=true,lord=true,funfer=true,evo30=true,treff=true,kanzo=true}
+function Works.shield(mods) local a=mods and Works.POWER.armour[mods.armour or 1] or Works.POWER.armour[1] return a[1],a[5] end
 function Works.tune(m,mods)
     if not m or not mods then return m end
     local P=Works.POWER
-    local e,g,x,b,t=mods.engine or 1,mods.gear or 1,mods.exhaust or 1,mods.brake or 1,mods.tyre or 1
-    if e==1 and g==1 and x==1 and b==1 and t==1 then return m end
+    local e,g,x,b,t,a=mods.engine or 1,mods.gear or 1,mods.exhaust or 1,mods.brake or 1,mods.tyre or 1,mods.armour or 1
+    if e==1 and g==1 and x==1 and b==1 and t==1 and a==1 then return m end
     local s=setmetatable({base=m},{__index=m})
     local k=P.engine[e] or P.engine[1]
     s.accel=math.min(m.accel*k[1],math.max(m.accel,126))
@@ -42,6 +48,7 @@ function Works.tune(m,mods)
     s.gears={} for i,v in ipairs(m.gears) do s.gears[i]=v*q end
     s.shift=P.gear[g] s.brake=P.brake[b] or 1 s.grip=m.grip*(P.tyre[t] or 1)
     local l=P.exhaust[x] or P.exhaust[1]
+    if a>1 then local q=P.armour[a] or P.armour[1] s.mass=math.floor((m.mass or 1550)*q[2]+.5) s.accel*=q[3] s.top=math.floor(s.top*q[4]+.5) end
     s.loud=l[1]*(1+.05*(e-1)) s.popsK=l[2]*(1+.06*(e-1)) s.popsAdd=l[3]+(e==5 and .15 or 0)
     return s
 end
@@ -50,11 +57,12 @@ function Works.beam(mods) return mods and (mods.light==2 and Color3.fromRGB(214,
 function Works.gain(m,slot,opt)
     local a=Works.tune(m,{[slot]=opt})
     if slot=="engine" then return opt>1 and string.format("+%d%% тяги   •   %d км/ч",math.floor((a.accel/m.accel-1)*100+.5),a.top) or m.top.." км/ч"
+    elseif slot=="armour" then return opt>1 and string.format("−%d%% урона   •   +%d%% веса",math.floor((1-Works.POWER.armour[opt][1])*100+.5),math.floor((Works.POWER.armour[opt][2]-1)*100+.5)) or ""
     elseif slot=="gear" then return string.format("%.2f с на передачу",Works.POWER.gear[opt])
     elseif slot=="brake" then return opt>1 and string.format("+%d%% к торможению",math.floor((Works.POWER.brake[opt]-1)*100+.5)) or ""
     elseif slot=="tyre" then return opt>1 and string.format("+%.0f%% к сцеплению",(Works.POWER.tyre[opt]-1)*100) or "" end
 end
-local GROUP={engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
+local GROUP={armour=1,engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
 local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s s.group=GROUP[s.id] end
 Works.slot=bySlot
 -- A precolored source UV atlas supports only truthful visible tones, not a new material.
@@ -144,6 +152,7 @@ function Works.fits(m,slot)
     if slot=="exhaust" then return m.id~="aervelto" end
     if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
     if slot=="rims" then local w=Works.WHEELS[m.asset] return w~=nil and w.rim~=nil end
+    if slot=="armour" then return Works.PLATES[m.id]==true end
     if slot=="air" then return m.air~=true and m.class==3 end
     return true
 end

@@ -4737,7 +4737,7 @@ local puffs=pool(8,function()
 end)
 local function impact(pos,normal,part)
     local o=puffs.take() o.p.CFrame=CF(pos) o.e:Emit(G.quality>1 and 14 or 6) o.d:Emit(G.quality>1 and 6 or 2)
-    if normal and part and part.Anchored and not part:FindFirstAncestorOfClass("Model") then
+    if normal and part and part.Anchored and part.Name~="CarHull" and part.Name~="Hull" and not part:FindFirstAncestorOfClass("Model") then
         local h=holes.take() h.t=os.clock()+14 h.p.CFrame=CFrame.lookAt(pos+normal*.015,pos+normal*2)*CA(0,pi/2,0)
     end
 end
@@ -4747,7 +4747,7 @@ local function strike(hit,pos,normal,part)
     impact(pos,normal,part)
     local m=part and part:IsA("BasePart") and part.Material
     local flesh=part and part.Parent and (part.Parent:FindFirstChildOfClass("Humanoid") or (part.Parent.Parent and part.Parent.Parent:FindFirstChildOfClass("Humanoid")))
-    local kind=flesh and "flesh" or m==Enum.Material.Glass and "glass" or (m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or part and part:IsA("MeshPart")) and "metal"
+    local kind=flesh and "flesh" or m==Enum.Material.Glass and "glass" or (m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or part and (part:IsA("MeshPart") or part.Name=="CarHull")) and "metal"
         or (m==Enum.Material.Wood or m==Enum.Material.WoodPlanks) and "wood" or "concrete"
     local list=STRIKE[kind]
     oneShot(list[math.random(#list)],pos,.75,.95+math.random()*.1,260)
@@ -5225,6 +5225,13 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
     end
     -- Cars take bullets too: glass breaks and enough hits set them on fire.
     if own_ and own_.Instance then
+        -- R98: my own car at the kerb. People bump into its hull, a box a little bigger than the body: the bullet stopped there, its hole
+        -- hung in the air and the car stayed whole. Now it goes on into the body like in any other car (the server counts the harm).
+        if own_.Instance.Name=="CarHull" and own_.Instance:GetAttribute("OwnCar") then
+            local cf=c.ownFrame and c.ownFrame()
+            if cf then remote:FireServer("carhit",player.UserId,own_.Position,(cf:PointToObjectSpace(own_.Position)-V3(0,2,0))/V3(3.75,2.3,8),cf:VectorToObjectSpace(d)) A.hitMark(1) end
+            return
+        end
         for uid,a in pairs(flow.remote or {}) do
             if a.obj and not a.boomed and own_.Instance:IsDescendantOf(a.obj) then
                 -- R80: the car of another player: his glass cracks and falls out, tyres burst, holes stay (module Traffic: markRemote)
@@ -12906,6 +12913,7 @@ Works.SLOTS={
     {id="exhaust",name="ВЫХЛОП",note="Громче голос, отстрелы с пламенем при сбросе газа",view=2.75,power=true,opts={{"ЗАВОДСКОЙ",0},{"СПОРТИВНЫЙ",6000},{"ПРЯМОТОК С ОТСТРЕЛАМИ",15000}}},
     {id="brake",name="ТОРМОЗА",note="Короче тормозной путь",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",5500},{"КАРБОН-КЕРАМИКА",18000}}},
     {id="tyre",name="ШИНЫ",note="Лучше держат в поворотах",view=-1.32,power=true,opts={{"ЗАВОДСКИЕ",0},{"СПОРТИВНЫЕ",4500},{"ПОЛУСЛИКИ",13000}}},
+    {id="armour",name="БРОНЯ",note="Пули, взрывы и тараны наносят меньше вреда. Машина становится тяжелее",view=-1.1,power=true,opts={{"БЕЗ БРОНИ",0},{"ПРОТИВООСКОЛЬЧАТАЯ",22000},{"КЛАСС B6",55000},{"КЛАСС B7  •  ПОЛНАЯ",120000}}},
     {id="finish",name="ПОКРЫТИЕ",note="Лак по всему кузову, цвет остаётся вашим",view=-.8,opts={{"ГЛЯНЕЦ",0},{"МЕТАЛЛИК",3500},{"САТИН",6500},{"ПЕРЛАМУТР",9000},{"МАТОВЫЙ",12000},{"КЭНДИ",16000}}},
     {id="hood",name="КАПОТ",note="Лёгкий капот, рисунок карбона под лаком",view=-.42,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",8000},{"КОВАНЫЙ КАРБОН",14000}}},
     {id="boot",name="КРЫШКА БАГАЖНИКА",note="Хорошо смотрится вместе с капотом",view=2.62,high=true,carbon=true,opts={{"В ЦВЕТ КУЗОВА",0},{"КАРБОН",6000},{"КОВАНЫЙ КАРБОН",11000}}},
@@ -12921,12 +12929,17 @@ Works.SLOTS={
     {id="air",name="АКТИВНАЯ ПОДВЕСКА",note="Машина прыгает и танцует: кнопка на экране или клавиша H",view=-1.2,opts={{"ЗАВОДСКАЯ",0},{"ПРЫГАЕТ И ТАНЦУЕТ",35000}}},
 }
 -- factors on the figures of the car; the gears grow with the top speed
-Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear={.145,.095,.05},exhaust={{1,1,0},{1.18,1.2,.2},{1.42,1.35,.55}},brake={1,1.13,1.28},tyre={1,1.045,1.09}}
+Works.POWER={engine={{1,1},{1.10,1.03},{1.23,1.07},{1.40,1.12},{1.74,1.21}},gear={.145,.095,.05},exhaust={{1,1,0},{1.18,1.2,.2},{1.42,1.35,.55}},brake={1,1.13,1.28},tyre={1,1.045,1.09},
+    -- R98: armour: the share of harm that gets through, weight, pull, top speed, how many bullets a side window holds
+    armour={{1,1,1,1,1},{.72,1.05,.975,.99,2},{.5,1.11,.94,.97,4},{.34,1.19,.89,.94,12}}}
+-- saloons, estates and big off-roaders carry plates; light sports cars and convertibles do not
+Works.PLATES={sovereign=true,regent=true,gelande=true,ironvale=true,braunhof=true,rampart=true,miravo=true,kaban=true,maywald=true,sek=true,stamm=true,lord=true,funfer=true,evo30=true,treff=true,kanzo=true}
+function Works.shield(mods) local a=mods and Works.POWER.armour[mods.armour or 1] or Works.POWER.armour[1] return a[1],a[5] end
 function Works.tune(m,mods)
     if not m or not mods then return m end
     local P=Works.POWER
-    local e,g,x,b,t=mods.engine or 1,mods.gear or 1,mods.exhaust or 1,mods.brake or 1,mods.tyre or 1
-    if e==1 and g==1 and x==1 and b==1 and t==1 then return m end
+    local e,g,x,b,t,a=mods.engine or 1,mods.gear or 1,mods.exhaust or 1,mods.brake or 1,mods.tyre or 1,mods.armour or 1
+    if e==1 and g==1 and x==1 and b==1 and t==1 and a==1 then return m end
     local s=setmetatable({base=m},{__index=m})
     local k=P.engine[e] or P.engine[1]
     s.accel=math.min(m.accel*k[1],math.max(m.accel,126))
@@ -12935,6 +12948,7 @@ function Works.tune(m,mods)
     s.gears={} for i,v in ipairs(m.gears) do s.gears[i]=v*q end
     s.shift=P.gear[g] s.brake=P.brake[b] or 1 s.grip=m.grip*(P.tyre[t] or 1)
     local l=P.exhaust[x] or P.exhaust[1]
+    if a>1 then local q=P.armour[a] or P.armour[1] s.mass=math.floor((m.mass or 1550)*q[2]+.5) s.accel*=q[3] s.top=math.floor(s.top*q[4]+.5) end
     s.loud=l[1]*(1+.05*(e-1)) s.popsK=l[2]*(1+.06*(e-1)) s.popsAdd=l[3]+(e==5 and .15 or 0)
     return s
 end
@@ -12943,11 +12957,12 @@ function Works.beam(mods) return mods and (mods.light==2 and Color3.fromRGB(214,
 function Works.gain(m,slot,opt)
     local a=Works.tune(m,{[slot]=opt})
     if slot=="engine" then return opt>1 and string.format("+%d%% тяги   •   %d км/ч",math.floor((a.accel/m.accel-1)*100+.5),a.top) or m.top.." км/ч"
+    elseif slot=="armour" then return opt>1 and string.format("−%d%% урона   •   +%d%% веса",math.floor((1-Works.POWER.armour[opt][1])*100+.5),math.floor((Works.POWER.armour[opt][2]-1)*100+.5)) or ""
     elseif slot=="gear" then return string.format("%.2f с на передачу",Works.POWER.gear[opt])
     elseif slot=="brake" then return opt>1 and string.format("+%d%% к торможению",math.floor((Works.POWER.brake[opt]-1)*100+.5)) or ""
     elseif slot=="tyre" then return opt>1 and string.format("+%.0f%% к сцеплению",(Works.POWER.tyre[opt]-1)*100) or "" end
 end
-local GROUP={engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
+local GROUP={armour=1,engine=1,gear=1,exhaust=1,finish=2,hood=2,boot=2,trim=2,chrome=2,glass=2,light=2,brake=3,tyre=3,rims=3,cal=3,low=3,air=3,upholstery=4,cabintrim=4}
 local bySlot={} for _,s in ipairs(Works.SLOTS) do bySlot[s.id]=s s.group=GROUP[s.id] end
 Works.slot=bySlot
 -- A precolored source UV atlas supports only truthful visible tones, not a new material.
@@ -13037,6 +13052,7 @@ function Works.fits(m,slot)
     if slot=="exhaust" then return m.id~="aervelto" end
     if slot=="cal" then local w=Works.WHEELS[m.asset] return w~=nil and w.cal~=nil end
     if slot=="rims" then local w=Works.WHEELS[m.asset] return w~=nil and w.rim~=nil end
+    if slot=="armour" then return Works.PLATES[m.id]==true end
     if slot=="air" then return m.air~=true and m.class==3 end
     return true
 end
@@ -15753,6 +15769,8 @@ end
 -- one bullet in the car of player p: what it struck is counted, his own device and everybody near draw it. by: who fired, his device
 -- has drawn it already
 function Force.mark(p,q,dir,by)
+    local share=Force.share and Force.share(p) or 1
+    if share<.8 and q.Y<-.25 and math.random()>share then q=V(q.X,-.1,q.Z) end -- R98: run-flat tyres: the bullet leaves a mark on the door instead
     local code,kind,wheel=Force.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
     p:SetAttribute("PatrolDamage",code)
     local remote=Force.remote
@@ -16662,7 +16680,7 @@ end
 end
 -- the car park is in use
 if G.trafficModel3 then
-local kinds={"civic_t3","e46_t3","challenger_t3","police97_t3","coupe_t3","gclass_t3","wraith_t3","kaveria_t3","miravo_t3"}
+local kinds={"corolla_t3","evo30_t3","funfer_t3","kiri_t3","sek_t3","gclass_t3","lord_t3","treff_t3","stamm_t3"}
 local paints={0xD8DBDD,0x1C1F23,0x5B636B,0x274566,0x6E1C22,0x8D9499}
 local k=0
 for row=1,2 do for i=0,14 do
@@ -16871,7 +16889,7 @@ Copter.models={
         text="Самый быстрый. Тонированные стёкла, места для всей компании"},
 }
 -- R91: the flying scooter of the special collection (module Perks). Not in the hall: it comes when it is called, wherever he stands
-Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
+Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,fast=1.6,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
 Copter.assets={{"r91_scooter",86576433161173},{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928}}
 Copter.colors={{"БЕЛЫЙ",0xE9EDF0},{"ЧЁРНЫЙ",0x121417},{"ГРАФИТ",0x4A5058},{"СИНИЙ",0x16457E},{"БОРДОВЫЙ",0x6E1420},{"ЗЕЛЁНЫЙ",0x1D4A38},{"ПЕСОЧНЫЙ",0xC2A878},{"ОРАНЖЕВЫЙ",0xD9691E}}
 -- the second colour: stripe and nose, by the number of the first
@@ -16902,10 +16920,14 @@ function Copter.read(s)
     if not byId[id] then return nil end
     return {id=id,m=byId[id],color=tonumber(color),x=tonumber(x),y=tonumber(y),z=tonumber(z),yaw=tonumber(yaw)}
 end
+-- R98: the rockets of the bike: four in the tubes, a new one every 2.2 seconds. The server fires them like every other rocket.
+Copter.ROCKET={title="РАКЕТА SKYBEE",damage=150,arc=520,drop=6,radius=13,range=900,zero=0}
+Copter.TUBES,Copter.RELOAD,Copter.PACE=4,2.2,.3
+function Copter.tubes(n,since) return min(Copter.TUBES,n+max(0,since)/Copter.RELOAD) end
 -- One step of a flight, checked: may it get from a to b in dt seconds?
 function Copter.legal(m,a,b,dt)
     local flat=math.sqrt((a.x-b.x)^2+(a.z-b.z)^2)
-    return flat<=m.top*1.12*dt+14 and abs(a.y-b.y)<=(m.climb*1.5+20)*dt+12
+    return flat<=m.top*(m.fast or 1)*1.12*dt+14 and abs(a.y-b.y)<=(m.climb*1.5+20)*dt+12
 end
 -- ===================================================================== server
 function Copter.server(c)
@@ -17046,6 +17068,19 @@ function Copter.server(c)
         show(p)
         release(p,C(x,y+3.4,z)*A(0,-yaw,0)*C(-f.m.radius-3.5,0,-4))
     end
+    function S.rocket(p,aim)
+        local f=S.fly[p]
+        if not f or not f.m.bike or not c.launch or typeof(aim)~="Vector3" or aim~=aim then return false end
+        local t=os.clock() local n=Copter.tubes(f.tubes or Copter.TUBES,t-(f.tubesAt or 0))
+        if n<1 or t-(f.shotAt or -9)<Copter.PACE-.1 then return false end
+        local from=V(f.x,f.y+2.6,f.z) local d=aim-from
+        if d.Magnitude<5 or d.Magnitude>2200 then return false end
+        f.tubes,f.tubesAt,f.shotAt=n-1,t,t
+        local params=RaycastParams.new() params.FilterDescendantsInstances={p.Character} params.RespectCanCollide=true
+        local dir=d.Unit local wall=workspace:Raycast(from,dir*9,params)
+        c.launch(p,nil,"rocket",Copter.ROCKET,wall and wall.Position-dir*.6 or from+dir*9,dir,params)
+        return true
+    end
     function S.cancel(p) -- leaves, dies: the machine goes home
         local f=S.fly[p]
         if not f then return end
@@ -17080,6 +17115,7 @@ function Copter.server(c)
         elseif op=="board" then S.board(p)
         elseif op=="land" then S.land(p,a,b,d,e)
         elseif op=="crash" then S.crash(p)
+        elseif op=="rocket" then S.rocket(p,a)
         elseif op=="ready" then show(p) end
     end)
     -- ---------- the decks themselves: real parts, so that a machine, its pilot and his guests stand on them
@@ -17343,17 +17379,18 @@ function Copter.world(G,R,skip)
 end
 -- The motion itself, free of pictures: s holds x,y,z,yaw,vx,vy,vz; stick x,y -1..1, lift -1..1. Returns "crash" or nil.
 function Copter.step(m,s,x,y,lift,dt,W)
+    local top=m.top*(s.fast or 1)
     -- on the ground nothing happens until the rotor turns fast enough
     if s.ground and s.power<.92 then lift=0 end
     local ease=function(old,new,rate) return old+(new-old)*(1-math.exp(-dt*rate)) end
     s.sx,s.sy=ease(s.sx or 0,s.ground and 0 or x,3.2),ease(s.sy or 0,s.ground and 0 or y,2.2) -- the stick has weight
     local flat=math.sqrt(s.vx^2+s.vz^2)
-    s.turn=ease(s.turn or 0,s.sx*m.turn*(1-.38*min(1,flat/m.top)),4)
+    s.turn=ease(s.turn or 0,s.sx*m.turn*(1-.38*min(1,flat/top)),4)
     s.yaw+=s.turn*dt
     local fx,fz=sin(s.yaw),-cos(s.yaw)
     -- it goes where the disc leans: forward speed follows the nose, a turn carries it sideways a little
     local f,q=s.vx*fx+s.vz*fz,s.vx*-fz+s.vz*fx
-    local want=s.ground and 0 or s.sy*(s.sy<0 and m.top*.32 or m.top)
+    local want=s.ground and 0 or s.sy*(s.sy<0 and top*.32 or top)
     f=ease(f,want,(abs(s.sy)>.08 and .42 or .5)*m.grip) q=ease(q,0,1.15*m.grip)
     s.vx,s.vz=fx*f-fz*q,fz*f+fx*q
     local near_=clamp((s.above or 0)/26,0,1) -- close to the ground everything is gentle
@@ -17367,7 +17404,7 @@ function Copter.step(m,s,x,y,lift,dt,W)
     local n,safe=W.block(from,to,m.radius,m.tall)
     if n then
         local speed=-(s.vx*n.X+s.vz*n.Z)
-        if speed>62 then return "crash" end
+        if speed>(m.bike and 118 or 62) then return "crash" end
         if speed>0 then s.vx+=n.X*speed*1.35 s.vz+=n.Z*speed*1.35 s.bump=speed end
         to=V(safe.X,to.Y,safe.Z)
     end
@@ -17375,16 +17412,16 @@ function Copter.step(m,s,x,y,lift,dt,W)
     local rest=water and floorY+5 or floorY+.05
     if to.Y<=rest then
         local flat=math.sqrt(s.vx^2+s.vz^2)
-        if not s.ground and (flat>95 or s.vy<-46) and not water then return "crash" end
+        if not s.ground and (flat>(m.bike and 210 or 95) or s.vy<(m.bike and -75 or -46)) and not water then return "crash" end
         to=V(to.X,rest,to.Z) s.vy=max(0,s.vy)
         s.ground=not water and lift<=0
         if s.ground then s.vx*=max(0,1-dt*5) s.vz*=max(0,1-dt*5) end
     elseif to.Y>rest+.4 then s.ground=false end
     s.x,s.y,s.z=to.X,to.Y,to.Z s.above=s.y-floorY s.water=water
     if lift>0 and s.ground then s.ground=false end
-    local ahead=f/m.top
-    s.pitch=ease(s.pitch or 0,s.ground and 0 or -s.sy*.2-ahead*.07+clamp((f-want)/m.top,-1,1)*.05,2.4)
-    s.roll=ease(s.roll or 0,s.ground and 0 or -s.turn*(.1+.42*abs(ahead))+clamp(q/m.top,-1,1)*.3,2.4)
+    local ahead=f/top
+    s.pitch=ease(s.pitch or 0,s.ground and 0 or -s.sy*.2-ahead*.07+clamp((f-want)/top,-1,1)*.05,2.4)
+    s.roll=ease(s.roll or 0,s.ground and 0 or -s.turn*(.1+.42*abs(ahead))+clamp(q/top,-1,1)*.3,2.4)
     return nil
 end
 -- ===================================================================== device
@@ -17418,6 +17455,11 @@ function Copter.client(c)
     local pad=box(gui,0,1,34,-30,168,168,ink,.45,true) local nub=box(pad,.5,.5,0,0,66,66,white,.35,true)
     local up=button(gui,1,1,-34,-128,104,88,"▲",30) local dn=button(gui,1,1,-34,-30,104,88,"▼",30)
     local out=button(gui,1,1,-152,-30,116,64,"ВЫЙТИ",16,rgb(0x24303C),.1)
+    -- R98: the bike: rockets and turbo, a ring on what the rocket will follow
+    local shoot=button(gui,1,1,-152,-108,116,110,"РАКЕТА",17,rgb(0xB23A2E),.05) local turbo=button(gui,1,1,-284,-30,116,72,"ТУРБО",17,rgb(0x2C6FB2),.1) shoot.Visible=false turbo.Visible=false
+    local pips={} for i=1,Copter.TUBES do local d=Instance.new("Frame") d.AnchorPoint=Vector2.new(.5,1) d.Position=UDim2.new(0,58+(i-(Copter.TUBES+1)/2)*20,1,-12) d.Size=UDim2.fromOffset(14,8) d.BackgroundColor3=white d.BorderSizePixel=0 d.Parent=shoot local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,3) u.Parent=d pips[i]=d end
+    local gas=Instance.new("Frame") gas.AnchorPoint=Vector2.new(0,1) gas.Position=UDim2.new(0,14,1,-10) gas.Size=UDim2.fromOffset(88,6) gas.BackgroundColor3=mint gas.BorderSizePixel=0 gas.Parent=turbo
+    local ring=Instance.new("Frame") ring.AnchorPoint=Vector2.new(.5,.5) ring.Size=UDim2.fromOffset(44,44) ring.BackgroundTransparency=1 ring.Visible=false ring.Parent=gui do local u=Instance.new("UICorner") u.CornerRadius=UDim.new(1,0) u.Parent=ring local e=Instance.new("UIStroke") e.Name="Edge" e.Thickness=2.5 e.Color=amber e.Parent=ring end
     local keys=box(gui,0,1,24,-22,430,40,ink,.35) local keysText=word(keys,"W S вперёд и назад   •   A D поворот   •   ПРОБЕЛ вверх   •   CTRL вниз   •   F выйти",12,rgb(0xDCE4EA),Enum.Font.GothamMedium)
     gui.Parent=player:WaitForChild("PlayerGui")
     local toastTill=0
@@ -17455,6 +17497,40 @@ function Copter.client(c)
         if io==touch then touch=nil stick=Vector2.zero nub.Position=UDim2.fromScale(.5,.5) end
         if lookTouch and io==lookTouch.io then lookTouch=nil end
     end)
+    local boosting,firing=nil,nil
+    turbo.InputBegan:Connect(function(io) if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then boosting=io end end)
+    shoot.InputBegan:Connect(function(io) if io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1 then firing=io K.rocket() end end)
+    input.InputEnded:Connect(function(io) if io==boosting then boosting=nil end if io==firing then firing=nil end end)
+    input.InputBegan:Connect(function(io,used) if K.flying and not used and (io.UserInputType==Enum.UserInputType.MouseButton1 or io.KeyCode==Enum.KeyCode.ButtonX) then firing=io K.rocket() end end)
+    -- what the rocket goes for: police, other players and their machines first, then any car, close to the middle of the picture; else the point one looks at
+    function K.aim()
+        local f=K.flying if not f then return end
+        local cam=workspace.CurrentCamera.CFrame local from=V(f.s.x,f.s.y+2.6,f.s.z)
+        local nose=A(0,-f.s.yaw,0).LookVector local look=(V(nose.X,0,nose.Z)+V(0,cam.LookVector.Y*.55+.02,0)).Unit
+        local best,bk
+        local function try(p,vel,wide,worth)
+            local d=p-from local l=d.Magnitude if l<16 or l>700 then return end
+            if vel then p+=vel*(l/Copter.ROCKET.arc) d=p-from end
+            local a=math.acos(clamp(d.Unit:Dot(look),-1,1)) if a<wide and (not bk or a*worth<bk) then best,bk=p,a*worth end
+        end
+        local street=c.street or {}
+        for _,k in ipairs(street.cops or {}) do if not k.dead and k.v then try(V(k.v.x,(k.v.y or 0)+2.2,k.v.z),k.v.speed and V(sin(k.v.yaw),0,-cos(k.v.yaw))*k.v.speed,.42,.5) end end
+        local force=street.force for _,n in ipairs({"tank","tank2","air"}) do local u=force and force[n] if u and not u.down and u.frame then try(u.frame.Position+V(0,n=="air" and 0 or 4,0),nil,.45,.45) end end
+        for p,o in pairs(K.shown) do if p~=player and o.goal and p:GetAttribute("Flying") then try(o.goal.Position+V(0,3,0),o.speed,.42,.4) end end
+        for _,a in pairs(c.flow and c.flow.remote or {}) do if a.obj and not a.boomed then try(V(a.x,a.y+2.2,a.z),V(a.vx or 0,0,a.vz or 0),.42,.4) end end
+        for _,a in ipairs(c.flow and c.flow.cars or {}) do if a.obj and not a.burnt and a.x then try(V(a.x,(a.y or 0)+2,a.z),V(sin(a.yaw or 0),0,-cos(a.yaw or 0))*(a.velocity or 0),.3,1) end end
+        if best then return best,true end
+        local rp=RaycastParams.new() rp.FilterDescendantsInstances={folder,player.Character} rp.RespectCanCollide=false
+        local hit=workspace:Raycast(from+look*10,look*680,rp) return hit and hit.Position or from+look*680,false
+    end
+    function K.tubes() local f=K.flying return f and Copter.tubes(f.tubes or Copter.TUBES,os.clock()-(f.tubesAt or 0)) or 0 end
+    function K.rocket()
+        local f=K.flying if not f or not f.m.bike or f.sent or f.s.ground then return false end
+        local t=os.clock() local n=K.tubes() if n<1 or t-(f.shotAt or -9)<Copter.PACE then return false end
+        local aim=K.aim() if not aim then return false end
+        f.tubes,f.tubesAt,f.shotAt=n-1,t,t f.kick=1 net:FireServer("rocket",aim) K.shots=(K.shots or 0)+1
+        return true
+    end
     local axes={x=0,y=0,l=0,r=0}
     input.InputChanged:Connect(function(io)
         local d=function(n) return abs(n)<.14 and 0 or n end
@@ -17543,11 +17619,11 @@ function Copter.client(c)
         pad.Size=UDim2.fromOffset(low and 138 or 168,low and 138 or 168) pad.Position=UDim2.new(0,low and 26 or 34,1,low and -12 or -30)
         for i,b in ipairs({dn,up}) do b.Size=UDim2.fromOffset(low and 92 or 104,low and 74 or 88) b.Position=UDim2.new(1,low and -24 or -34,1,low and -14-(i-1)*82 or -30-(i-1)*98) end
         K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end -- no gun, crouch and photo buttons at the stick
-        K.say(o.m.bike and "ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ" or "ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
+        keysText.Text=o.m.bike and "W S A D полёт   •   ПРОБЕЛ и CTRL высота   •   SHIFT турбо   •   ЛКМ ракета   •   F выйти" or keysText.Text K.say(o.m.bike and "ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ  •  РАКЕТЫ НАВОДЯТСЯ САМИ" or "ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
     end
     function K.finish()
         if not K.flying then return end
-        K.flying=nil gui.Enabled=false touch=nil lookTouch=nil
+        K.flying=nil gui.Enabled=false touch=nil lookTouch=nil boosting=nil firing=nil shoot.Visible=false turbo.Visible=false ring.Visible=false
         for _,g in ipairs(K.put or {}) do g.Enabled=true end K.put=nil
         workspace.CurrentCamera.FieldOfView=70
         c.freeze(false)
@@ -17580,6 +17656,14 @@ function Copter.client(c)
         if f.t%2<dt then W.filter() end
         local x,y,l=controls()
         if f.sent then x,y,l=0,0,0 end
+        if f.m.bike then -- turbo: three and a half seconds in the tank, six to fill it
+            local on=(boosting~=nil or held[Enum.KeyCode.LeftShift] or K.testTurbo) and not s.ground and (f.gas or 1)>(f.turbo and 0 or .12)
+            f.turbo=on f.gas=clamp((f.gas or 1)+(on and -dt/3.5 or dt/6),0,1) if on then y=1 end
+            s.fast=(s.fast or 1)+((on and f.m.fast or 1)-(s.fast or 1))*min(1,dt*(on and 3.2 or 1.4))
+            if firing then K.rocket() end
+            gas.Size=UDim2.fromOffset(floor(88*f.gas),6) local n=K.tubes() for i,d in ipairs(pips) do d.BackgroundTransparency=n>=i and 0 or .75 end
+            local aim,locked=K.aim() local p,seen=workspace.CurrentCamera:WorldToViewportPoint(aim) ring.Visible=seen and p.Z>0 and not s.ground ring.Position=UDim2.fromOffset(p.X,p.Y) ring.Edge.Color=locked and rgb(0xFF5640) or amber
+        end
         s.power=o.u.rate
         if not f.sent then
             local left=dt
@@ -17607,7 +17691,7 @@ function Copter.client(c)
         local at=eye+dir:VectorToWorldSpace(V(0,0,far))
         local floorY=W.floor(at.X,at.Y+30,at.Z) if at.Y<floorY+3 then at=V(at.X,floorY+3,at.Z) end
         cam.CFrame=CFrame.lookAt(at,eye+V(sin(s.yaw),0,-cos(s.yaw))*8) cam.Focus=C(eye)
-        cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)
+        cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)+(f.m.bike and 11*clamp((s.fast or 1)-1,0,.6)/.6 or 0) shoot.Visible=f.m.bike==true and not s.ground turbo.Visible=shoot.Visible and input.TouchEnabled if not f.m.bike then ring.Visible=false end
         if toast.Visible and os.clock()>toastTill then toast.Visible=false end
         local text=s.ground and s.power<.92 and string.format(f.m.bike and "ЗАПУСК ТУРБИНЫ   %d%%" or "РАСКРУТКА ВИНТА   %d%%",floor(s.power/.92*100)) or string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     ГОТОВ" or s.water and "     ВОДА" or "")
         if text~=lastDash then lastDash=text dashText.Text=text dashText.TextColor3=s.ground and mint or s.water and amber or white end
@@ -23362,7 +23446,7 @@ local floor,min,max,clamp=math.floor,math.min,math.max,math.clamp
 Perks.PASS={bolide=2133843877,scooter=2134264676,duplex=2134101573,fortress=2133692194,ramp=2134310396,minigun=2134045506,guard=2133959923} -- R96: created 28.12.2026 by .github/passes.py (branch nyd/assets)
 Perks.ITEMS={
     {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
-    {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД",text="Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
+    {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД С РАКЕТАМИ",text="Самонаводящиеся ракеты и турбо. Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
     {id="duplex",price=200,flat="duplex",title="ZENITH",kind="ДВУХЭТАЖНЫЕ АПАРТАМЕНТЫ",text="Зал высотой в два этажа, камин до потолка, спальня с ванной над городом, площадка для вертолёта",color=0x7FD0B0,image=101467157605354},
     {id="fortress",price=150,car="r91_fortress",title="FORTRESS",kind="БРОНИРОВАННЫЙ ВНЕДОРОЖНИК",text="Весит почти пять тонн. Две трети любого удара и выстрела остаются в броне",color=0x8E938A},
     {id="ramp",price=150,car="r91_ramp",title="KICKER",kind="МАШИНА-ТРАМПЛИН",text="Встречные машины и полиция взлетают по ней в воздух",color=0xE8493F},
@@ -23852,16 +23936,16 @@ Luna.TOWER={x=-3690,z=1080}
 Luna.SWING={x=-3700,z=1545,h=44}
 Luna.STRIP={x=-4440,start=2960,finish=1524,lane=10.5,wall=-4414}
 Luna.RAMPS={ -- x, z of the foot, turn, width, length, angle: the big jump, its landing, two kickers, the table
-    {x=-4010,z=2600,turn=0,w=30,l=62,a=.29},{x=-4010,z=2319,turn=2,w=36,l=74,a=.24},
+    {x=-4010,z=2600,turn=0,w=30,l=62,a=.29},{x=-4010,z=2349,turn=2,w=36,l=74,a=.24},
     {x=-4200,z=2700,turn=0,w=24,l=30,a=.2},{x=-4200,z=2576.6,turn=2,w=26,l=34,a=.17},
     {x=-3830,z=2640,turn=0,w=30,l=46,a=.2},{x=-3830,z=2469.8,turn=2,w=30,l=46,a=.2},
 }
 Luna.TABLE={x=-3830,z=2554.9,w=30,l=80.2,y=9.14} -- the flat top between the last two
-Luna.HOOP={x=-4010,z=2470,y=28}
+Luna.HOOP={x=-4010,z=2482,y=28}
 Luna.ASSETS={{"r97_wheel",71907364598521},{"r97_track1",114069024798604},{"r97_track2",95874192705873},{"r97_track3",121410036871702},{"r97_track4",70552450233050},{"r97_train",126277944727571},{"r97_tower",114609283091158},{"r97_swing",106665519075158},{"r97_gate",91413372717432},{"r97_kiosk",107098579769693},{"r97_lamp",77895589063631},{"r97_garland",78405072288855},{"r97_duck",80794566310411},{"r97_ring",101655665895800}}
 Luna.NAMES={coaster="LUNA EXPRESS",tower="СВОБОДНОЕ ПАДЕНИЕ",swing="ЦЕПОЧНАЯ КАРУСЕЛЬ",wheel="КОЛЕСО ОБОЗРЕНИЯ"}
 -- the ladder of the strip: beat one rival to meet the next. et: his time over 402 metres
-Luna.RIVALS={{name="ТИМ",car="civic_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="e46_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="challenger_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="kaveria_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="miravo_t3",paint=0xE2B65A,et=9.8,prize=14000}}
+Luna.RIVALS={{name="ТИМ",car="corolla_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="funfer_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="evo30_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="sek_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="bolide_t3",paint=0xE2B65A,et=9.8,prize=14000}}
 Luna.AGAIN=300
 -- ------------------------------------------------------------------------------------------------ the plan of the ground
 local function rampFrame(r) return C(r.x,0,r.z)*A(0,r.turn*pi/2,0) end
@@ -23883,9 +23967,10 @@ function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
         local f=rampFrame(r) local flat=r.l*cos(r.a)
         emit("Road",f*A(r.a,0,0)*C(0,-1.5,-r.l/2),V(r.w,3,r.l))
         local n=floor(flat/7) -- what stands under it: from the side and from behind it is a wall
-        for i=2,n do local z=(i-.5)*flat/n local top=(z-flat/n/2)*math.tan(r.a)-3.4 if top>1.3 then emit("Rail",f*C(0,top/2,-z),V(r.w-1,top,flat/n)) end end
-        emit("Rail",f*C(0,r.l*sin(r.a)/2-.9,-flat-.5),V(r.w-.6,max(1.5,r.l*sin(r.a)-1.8),.9))
+        for i=2,n do local z=(i-.5)*flat/n local top=(z-flat/n/2)*math.tan(r.a)-4.2 if top>1.3 then emit("Rail",f*C(0,top/2,-z),V(r.w-1,top,flat/n)) end end
+        local lip=max(1.3,r.l*sin(r.a)-3.6) emit("Rail",f*C(0,lip/2,-flat-.5),V(r.w-.6,lip,.9))
     end
+    emit("Rail",C(-4010,3.6,2478.5),V(34,7.2,96)) -- the row of containers one jumps over
     local t=Luna.TABLE emit("Road",C(t.x,t.y-1.02,t.z),V(t.w,2,t.l))
     -- people walk round the rides, not through them
     local w=Luna.WHEEL for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do emit("Rail",C(w.x+s*15,3,w.z+q*36),V(8,6,8)) end end
@@ -23973,7 +24058,7 @@ Luna.BOARD={coaster={-4060,8.2,1597,12},tower={-3690,2.5,1093,9},swing={-3700,2.
 -- ------------------------------------------------------------------------------------------------ the server
 -- c: R,store,players(),rootOf(p),profile,touch(p),earn(p,sum,reason),spend(p,sum),note(p,text),carAt,now()
 function Luna.server(c)
-    local X=c.R.origin local S={seat={},runs={},last={}}
+    local X=c.R.origin local S={seat={},runs={},last={},carAt=c.carAt}
     local clock=c.now or function() return workspace:GetServerTimeNow() end
     local ground=Instance.new("Folder") ground.Name="NYDLunaGround"
     Luna.deck(function(kind,cf,size)
@@ -24251,7 +24336,7 @@ function Park.client(c)
         local t=Luna.TABLE for _,s in ipairs({-1,1}) do part(f,O*C(t.x+s*(t.w/2+.4),t.y-.6,t.z),V(.8,2.6,t.l),0xE8486B) for d=-3,3 do part(f,O*C(t.x+s*(t.w/2-.6),t.y/2-1,t.z+d*12),V(.9,t.y,.9),0x8A909C,M.Metal) end end
         local h=Luna.HOOP raise("r97_ring",O*C(h.x,h.y-15.5,h.z),f,{skip=set("legs")}) for _,s in ipairs({-1,1}) do part(f,O*C(h.x+s*17.5,(h.y+6)/2,h.z),V(1.4,h.y+6,1.4),0x8A909C,M.Metal,{shadow=true}) part(f,O*C(h.x+s*15.6,h.y,h.z),V(4,1.2,1.2),0x8A909C,M.Metal) end
         K.flame={} for i=0,((G.quality or 2)>=3 and 9 or 5) do local a=i/((G.quality or 2)>=3 and 10 or 6)*2*pi local p=part(f,O*C(h.x+13.6*cos(a),h.y+13.6*sin(a),h.z),V(2.4,.4,.4),0,nil,{alpha=1}) local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/fire_main.dds" e.Rate=G.effects==false and 0 or 13 e.Lifetime=NumberRange.new(.4,.8) e.Speed=NumberRange.new(3,6) e.Size=NumberSequence.new(2.6,.3) e.LightEmission=1 e.LightInfluence=0 e.Acceleration=V(0,8,0) e.Color=ColorSequence.new(rgb(0xFFC46A),rgb(0xE0451C)) e.Transparency=NumberSequence.new(.25,1) e.Parent=p K.flame[#K.flame+1]=e end
-        if G.trafficModel3 then for i=0,6 do local ok,m=pcall(G.trafficModel3,({"taxi_t3","corolla_t3","taxi_t3","sprinter_t3","taxi_t3","corolla_t3","taxi_t3"})[i+1],({0xF2B30C,0x6E1C22,0xF2B30C,0xD8DBDD,0xF2B30C,0x274566,0xF2B30C})[i+1],false) if ok and m then m:PivotTo(O*C(-4010,.2,2416+i*17.4)*A(0,pi/2,0)) m.Parent=f if G.trafficCrush then pcall(G.trafficCrush,m,{.6*(i%2),.8,.4,0,.5,.3*(i%3)}) end end pause() end end
+        for i=0,5 do local z=2436+i*17 part(f,O*C(-4010+(i%2*2-1)*2,4.2,z)*A(0,.05*(i%3-1),0),V(34,8.4,8.6),({0x3E6B8C,0xB5452F,0x4B7A52,0xC98B2B,0x6A5A8C,0x8C8F94})[i+1],M.CorrodedMetal,{shadow=true}) for k=-3,3 do part(f,O*C(-4010+(i%2*2-1)*2+k*4.8,4.2,z)*A(0,.05*(i%3-1),0),V(.5,8,8.9),({0x335A76,0x9A3A28,0x3F6845,0xAD7724,0x594C78,0x7A7D82})[i+1],M.CorrodedMetal) end end pause()
         for i=0,41 do local a=i/42*2*pi local x,z=-4010+302*math.clamp(cos(a)*1.35,-1,1),2510+440*math.clamp(sin(a)*1.35,-1,1) for k=0,1 do local p=part(f,O*C(x,1+k*1.3,z)*A(0,a,pi/2),V(1.3,3.4,3.4),0x1C1D20,nil,{shape=Enum.PartType.Cylinder}) if k==1 and i%2==0 then p.Color=rgb(0xE8486B) end end end
         local g=part(f,O*C(-3960,14,2050),V(70,6,.7),0x1B1E33) text(g,N.Back,"СТАНТ-АРЕНА",0xFFC24A,Enum.Font.FredokaOne) text(g,N.Front,"СТАНТ-АРЕНА",0xFFC24A,Enum.Font.FredokaOne) for _,s in ipairs({-1,1}) do part(f,O*C(-3960+s*36,8.5,2050),V(1.2,17,1.2),0x8A909C,M.Metal) end
         pause()
@@ -24299,7 +24384,8 @@ function Park.client(c)
     end
     -- everybody who rides sits where his seat is
     local function riders(now)
-        for _,p in ipairs(Players:GetPlayers()) do
+        local all={player} for _,p in ipairs(Players:GetPlayers()) do if p~=player then all[#all+1]=p end end
+        for _,p in ipairs(all) do
             local q=p:GetAttribute("Luna") local ch=p.Character local r=ch and ch:FindFirstChild("HumanoidRootPart")
             if q and r then
                 local ride,seat=q:match("^(%a+):(%d+)$") if ride then
@@ -24369,7 +24455,10 @@ function Park.client(c)
     local function rival(on)
         if on and not drag.car and G.trafficModel3 then
             local r=Luna.RIVALS[min(#Luna.RIVALS,(player:GetAttribute("LunaStep") or 0)+1)] drag.r=r
-            local ok,m=pcall(G.trafficModel3,r.car,r.paint) if ok and m then drag.car=m m.Parent=top m:PivotTo(O*C(Luna.STRIP.x-drag.side*Luna.STRIP.lane,.12,Luna.STRIP.start+2)) end
+            local side=drag.side task.spawn(function() -- the model is built over a few frames
+                local ok,m=pcall(G.trafficModel3,r.car,r.paint) if not ok then warn("[NYD] luna rival: "..tostring(m)) return end if not m then return end
+                if drag.state=="off" or drag.car then m:Destroy() return end drag.car=m m:PivotTo(O*C(Luna.STRIP.x-side*Luna.STRIP.lane,.12,Luna.STRIP.start+2)) m.Parent=top
+            end)
         elseif not on and drag.car then drag.car:Destroy() drag.car=nil end
     end
     local LONG=Luna.STRIP.start-Luna.STRIP.finish
@@ -24928,6 +25017,7 @@ function R.testWall(v,D)
 end
 R.bounds={west=-4600,east=6900,north=-1570,south=4520}
 -- East River. A single layout feeds both the car index and server Humanoids.
+R.stunt={-4330,2060,-3690,2960} -- R97: the arena of LUNA SHORE
 R.piers={{-674,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
 -- R54: a spit of land with the beach house between two piers (module Villa): from x to x, from z to z beyond the quay
 R.beach={2936,1135,3336,1465}
@@ -25326,19 +25416,24 @@ function R.world()
         end
         if v.y-target>2.6 or v.airborne then
             -- R58: the springs may not throw the car up, only the road it left; after that it falls like a stone
-            if not v.airborne then v.dy=math.min(v.dy or 0,abs(v.speed)*max(0,v.grade or 0)*.6,26) end
+            -- R97: over the ramps of the arena a car really flies: all of its climb counts and it hangs in the air longer
+            local q=R.stunt local show=q and v.x-R.origin>q[1] and v.x-R.origin<q[3] and v.z>q[2] and v.z<q[4]
+            if not v.airborne then v.dy=show and math.min(abs(v.speed)*max(0,v.climb or 0),44) or math.min(v.dy or 0,abs(v.speed)*max(0,v.grade or 0)*.6,26) end
             v.airborne=true
-            v.dy=(v.dy or 0)-h*112
+            v.dy=(v.dy or 0)-h*(show and 62 or 112)
             v.y=v.y+v.dy*h
             if v.y<=target then
                 v.airborne=false
-                if v.dy< -34 then
-                    D.impact(v,-v.dy*.84,v.roll>0 and .72 or -.72,v.pitch>.04 and -1 or 1,"landing")
+                -- how hard: what the fall is steeper than the ground it meets (a landing ramp takes the blow away)
+                local hard=v.dy-abs(v.speed)*clamp((heights[1]+heights[3]-heights[2]-heights[4])/(4*s.axle),-.5,0)
+                if hard< -34 then
+                    D.impact(v,-hard*.84,v.roll>0 and .72 or -.72,v.pitch>.04 and -1 or 1,"landing")
                 end
                 v.dy=0 v.y=target v.bob=(v.bob or 0)-.12
             end
             return clamp(v.dy/max(60,abs(v.speed)),-.42,.3) -- the nose follows the flight
         end
+        v.climb=max(v.grade or 0,(v.climb or 0)-h*1.1) -- the slope it has just driven up
         v.dy=clamp((v.dy or 0)+((target-v.y)*345-(v.dy or 0)*32)*h,-70,70)
         v.y=max(target-.25,v.y+v.dy*h)
         v.camber=clamp((heights[3]+heights[4]-heights[1]-heights[2])/(4*s.track),-.32,.32)
@@ -27178,7 +27273,7 @@ local function pierce(obj,part,pos,normal,state,harm)
     if glass then
         local kit=obj:GetAttribute("Kit") or ""
         local at=obj:GetPivot():PointToObjectSpace(part.Position)
-        local hold=kit:sub(1,4)=="r73_" and 1e9 or math.abs(at.X)<1.2 and 7 or 1.8
+        local hold=kit:sub(1,4)=="r73_" and 1e9 or (math.abs(at.X)<1.2 and 7 or 1.8)*(state.hold or 1)
         local panes=state.panes or {} state.panes=panes
         panes[part]=(panes[part] or 0)+harm
         if panes[part]>=hold then breakPane(obj,part,pos,state) return true end
@@ -27224,6 +27319,18 @@ function G.carShot(obj,part,pos,state,harm,dir,normal)
         return true,"body",out
     end
     return false,glass and "glass" or "body",out
+end
+-- R98: the car of another player shows what the server knows about its health: smoke, then fire; whole again after a repair
+function G.sickCar(obj,health)
+    local root=obj.PrimaryPart if not root then return end
+    local at=root:FindFirstChild("Sick")
+    if health>=48 then if at then at:Destroy() end return end
+    if not at then
+        at=Instance.new("Attachment") at.Name="Sick" at.Position=Vector3.new(0,2.7,-5.6) at.Parent=root
+        emitter(at,"Smoke").Name="Smoke" emitter(at,"Fire").Name="Fire"
+    end
+    local k=(G.quality or 1)>=2 and 1 or .5
+    at.Smoke.Rate=(health<24 and 24 or 11)*k at.Fire.Rate=health<24 and 18*k or 0
 end
 -- Pooled traffic bodies come back whole.
 function G.mendTraffic(obj)
@@ -28406,13 +28513,13 @@ function G.patrolMark(rig,v,q,dir,kind,wheel)
         -- R81: the pane that is cracked or gone is another finished piece (module Dents), the body does not blink under fire
         local set=k.set
         k.shots=(k.shots or 0)+1
-        if set and set.zone~=1 and k.shots>=2 then
+        if set and set.zone~=1 and k.shots>=(G.paneHold and G.paneHold() or 2) then
             if skin.dmg then skin.dmg.glass[zone]=2 end
             G.turnTo(set,"gone",body) k.gone=true k.broken=true
             for _,d in ipairs(p:GetChildren()) do if d.Name=="NYDImpact" then d:Destroy() end end
             G.shards(frame,loc,normal,frame.LookVector*v.speed,p.Color,.19,true)
             return
-        elseif set and set.zone==1 and k.shots>=2 and set.cur=="whole" and G.turnTo(set,"cracked",body) then k.part=set.parts.cracked end
+        elseif set and set.zone==1 and k.shots>=(G.paneHold and G.paneHold() or 2) and set.cur=="whole" and G.turnTo(set,"cracked",body) then k.part=set.parts.cracked end
         if skin.dmg then skin.dmg.glass[zone]=math.max(1,skin.dmg.glass[zone] or 0) end
     end
     marks[#marks+1]=scar(p,hit.Position,hit.Normal,glass,glass and .8 or 1.15) G.glideForget(body)
@@ -28461,7 +28568,7 @@ function G.hull(frame,meta,parent)
     local out={}
     for i,s in ipairs({{d.width*.9,d.height*.5,(d.rear-d.front)*.97,d.height*.3},{d.width*.72,d.height*.42,(d.rear-d.front)*.48,d.height*.72}}) do
         local p=Instance.new("Part")
-        p.Name="CarHull" p.Anchored=true p.CanTouch=false p.Transparency=1 p.CastShadow=false p.Size=Vector3.new(s[1],s[2],s[3])
+        p.Name="CarHull" p:SetAttribute("OwnCar",true) p.Anchored=true p.CanTouch=false p.Transparency=1 p.CastShadow=false p.Size=Vector3.new(s[1],s[2],s[3])
         p.CFrame=frame*CFrame.new(0,s[4],(d.front+d.rear)/2+(i==2 and .6 or 0)) p.Parent=parent
         out[i]=p
     end
@@ -38502,7 +38609,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
     function flow:loosen_(a,out) loosen(self,a,out) end -- for the checks
     -- R80: bullets in the cars of other players. Their health is the server's business, here only glass, holes and tyres
     function flow:markRemote(a,part,pos,dir,normal,harm)
-        a.guns=a.guns or {} a.guns.hp=1e9
+        a.guns=a.guns or {} a.guns.hp=1e9 a.guns.hold=self.plated and self.plated(a) or 1
         return G.carShot(a.obj,part,pos,a.guns,harm or 1,dir,normal)
     end
     local ray=RaycastParams.new() ray.FilterType=Enum.RaycastFilterType.Include
@@ -39038,6 +39145,8 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                 local ahead=math.clamp(self.time-a.stamp,0,.3)
                 local goal=C(a.x+(a.vx or 0)*ahead,a.y+(a.vy or 0)*ahead+.055,a.z+(a.vz or 0)*ahead)*A(0,-a.yaw-(a.vw or 0)*ahead,0)*(a.tilt and Roll.unpack(a.tilt) or A(math.atan(a.grade),0,0))
                 local owner=G.works and game:GetService("Players"):GetPlayerByUserId(uid)
+                a.uid=uid
+                if a.obj and owner and self.time>(a.sickAt or 0) then a.sickAt=self.time+.7 G.sickCar(a.obj,owner:GetAttribute("CarHealth") or 100) end -- R98: it smokes and burns like a street car
                 local worn=owner and tostring(owner:GetAttribute("Mods"))..(owner:GetAttribute("Stolen") and "*" or "")
                 if a.obj and a.worn~=worn then a.obj:Destroy() a.obj=nil end
                 if not a.obj then
@@ -41954,6 +42063,8 @@ function saveWallet(p,last)
     else dirty[p]=true end
 end
 local Economy={}
+Atelier.pace,Atelier.paceAt=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
+Atelier.plates=require(store:WaitForChild("Works"))
 Atelier.HELP={taxi=true,parcel=true,race=true,fence=true,robbery=true,jump=true,radar=true,drift=true,fishing=true,cash_truck=true,luna=true}
 Atelier.FIRST=15000
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
@@ -42130,6 +42241,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
     if tilt~=nil and not (valid(tilt,16777215) and tilt>=0 and tilt%1==0) then tilt=nil end -- R80: how a rolling car lies, for the eyes only
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
     if y< -30 or z< -6400 or x< -14600 then return end
+    do local was=carAt[p] local pace=was and (Vector3.new(x,y,z)-was).Magnitude/math.clamp(now-(Atelier.paceAt[p] or now-1),.05,2) or 0 Atelier.pace[p]=pace<900 and pace or 0 Atelier.paceAt[p]=now end -- R98: how fast it goes
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     Atelier.showcaseIndex[p]=index
     if now-(carStamp[p] or 0)>.25 then
@@ -42699,7 +42811,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
         task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
     elseif op=="landed" then
         if p:GetAttribute("OnFoot") and root and root.Anchored then root.Anchored=false root.AssemblyLinearVelocity=Vector3.zero end
-    elseif op=="enter" then
+    elseif op=="enter" and not p:GetAttribute("Luna") then
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
         if not p:GetAttribute("OnFoot") or not root or not car or p:GetAttribute("NoCar") or p:GetAttribute("Ride") then return end
@@ -42790,7 +42902,12 @@ local function parked(v) return not carAt[v] or v:GetAttribute("NoCar") or v:Get
 Atelier.byId={} for _,m in ipairs(require(store:WaitForChild("Motors"))) do if m.id then Atelier.byId[m.id]=m end end
 function Atelier.driven(p) local id=Atelier.hustle and Atelier.hustle.model(p) or p:GetAttribute("NYDOwnDriving") return id and Atelier.byId[id] or nil end
 function Atelier.cannonCar(i) local m=type(i)=="number" and require(store.Motors)[i] return m and m.cannon==true or false end
-Force.share=function(p) local m=Atelier.driven(p) return m and m.armour or 1 end
+Force.share=function(p)
+    local m=Atelier.driven(p) local k=m and m.armour or 1
+    if m and m.id and not m.armour then local l=profile[p] and profile[p].life local q=type(l)=="table" and type(l.mods)=="table" and l.mods[m.id] local on=type(q)=="table" and type(q.on)=="table" and q.on.armour -- R98: plates from the workshop
+        if type(on)=="number" and Atelier.plates.PLATES[m.id] then k=Atelier.plates.shield({armour=on}) end end
+    return k
+end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
     if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or by:GetAttribute("Peace") or v:GetAttribute("Peace")) then return end -- R90
@@ -42806,18 +42923,18 @@ function Atelier.carHit(p,uid,pos,q,dir)
     local s=Atelier.shots[p]
     if not s or os.clock()-s.t>1.2 or s.left<=0 or type(uid)~="number" or typeof(pos)~="Vector3" then return end
     local v=Players:GetPlayerByUserId(uid)
-    if not v or v==p or parked(v) then return end
+    if not v or v==p and not p:GetAttribute("OnFoot") or parked(v) then return end
     local car=carAt[v]+Vector3.new(0,2,0) local ok
     for _,d in ipairs(s.dirs) do
         local along=(car-s.origin):Dot(d)
-        if along>-9 and along<s.w.range and (s.origin+d*along-car).Magnitude<13 then ok=along break end
+        if along>-9 and along<s.w.range and (s.origin+d*along-car).Magnitude<13+math.min(34,(Atelier.pace[v] or 0)*.16) then ok=along break end
     end
     if not ok then return end
     s.left-=1
-    if typeof(q)=="Vector3" and typeof(dir)=="Vector3" and q.Magnitude<4 and dir.Magnitude>.5 and dir.Magnitude<1.5 and v:GetAttribute("OnFoot")~=true then
+    if typeof(q)=="Vector3" and typeof(dir)=="Vector3" and q.Magnitude<4 and dir.Magnitude>.5 and dir.Magnitude<1.5 then
         Force.mark(v,Vector3.new(math.clamp(q.X,-1,1),math.clamp(q.Y,-1,1),math.clamp(q.Z,-1,1)),dir.Unit,p)
     end
-    Atelier.hurtCar(v,s.w.damage*.22*Atelier.shoot.fade(s.k,s.w.range,math.max(0,ok)),p)
+    Atelier.hurtCar(v,s.w.damage*.22*Atelier.shoot.fade(s.k,s.w.range,math.max(0,ok)),v~=p and p or nil)
 end
 -- a bullet in the car of v is seen by everybody near: holes, cracked and fallen panes, flat tyres
 Force.spread=function(v,q,dir,by)
@@ -43484,7 +43601,7 @@ function _G.NYDArmsBuy(p,id)
 end
 end
 require(store:WaitForChild("Airport")).server(R)
-Atelier.copter=require(store:WaitForChild("Copter")).server({R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
+Atelier.copter=require(store:WaitForChild("Copter")).server({launch=function(...) return Atelier.launch(...) end,R=R,store=store,profile=profile,dirty=dirty,Economy=Economy,saveWallet=saveWallet,rootOf=rootOf,stars=stars,bust=bust,
     down=function(p,id) if Atelier.estate then Atelier.estate.fromRoof(p,id) end end})
 ]]></ProtectedString>
           <bool name="Disabled">false</bool>
@@ -44709,7 +44826,7 @@ end
 -- R55: everything about weapons on foot (controls, aim, recoil, camera, pose, effects, HUD, robbery line) is module Arms.
 local Guns=module("Guns")
 module("Boom").client({G=G,camera=function() return camera end,sound=function(...) if street.oneShot then street.oneShot(...) end end,ignore=function() return {player.Character or vehicles,vehicles,scene} end}) -- R59: every explosion of the game
-local arms=module("Arms").client({Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
+local arms=module("Arms").client({ownFrame=function() local b=street.on and rig and rig.body and rig.body.PrimaryPart return b and b.CFrame end,Guns=Guns,G=G,R=R,ui=ui,player=player,input=input,run=run,street=street,flow=flow,Peds=Peds,ny=ny,scene=scene,root=root,remote=armsRemote,
     character=character,camera=function() return camera end,car=function() return Vector3.new(v.x,v.y,v.z) end})
 G.arms=arms
 -- R59: the own car is blown up. The driver sees it for two seconds, then the server takes him out of it.
@@ -44947,6 +45064,11 @@ G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("
 local hijackMap={}
 for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly and not s.cabin then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 -- R80: crashes of others (street cars, patrol cars, a wreck that rolls over the road) are heard and seen where they happen
+flow.plated=function(a) -- R98: how long the side glass of another player's car holds
+    local who=a.uid and game:GetService("Players"):GetPlayerByUserId(a.uid) local m=Motors[a.kind or 0] local q=who and m and G.works and G.works.of(who,m.id) if not q then return 1 end
+    local _,h=module("Works").shield(q) return h
+end
+G.paneHold=function() local _,h=module("Works").shield(G.mods) return h>1 and h*2 or 2 end
 flow.onKnock=function(at,power,kind,slip)
     local d=(at-camera.CFrame.Position).Magnitude
     if d>420 then return end
@@ -45783,7 +45905,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     pcall(mix.tick,mix,spec,v,dt,false,true)
     mix.away=nil
 end
-do local ok,res=pcall(function() return module("Copter").client({G=G,R=R,player=player,input=input,street=street,mix=mix,ui=ui,root=root,freeze=G.freeze,now=function() return now end}) end) if ok then G.copter=res else warn("[NYD] helicopters: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Copter").client({flow=flow,G=G,R=R,player=player,input=input,street=street,mix=mix,ui=ui,root=root,freeze=G.freeze,now=function() return now end}) end) if ok then G.copter=res else warn("[NYD] helicopters: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Convoy").client({G=G,R=R,D=D,flow=flow,street=street,player=player,store=root,parent=scene,ui=ui,now=function() return now end}) end) if ok then G.convoy=res else warn("[NYD] cash truck: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Rise").client({G=G,R=R,player=player,street=street,mix=mix,Motors=Motors,freeze=G.freeze}) end) if ok then G.rise=res else warn("[NYD] rise: "..tostring(res)) end end
 do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.id=="kanzo" then kanzo={asset=m.asset,paint=palette[m.color]} end end
@@ -46047,6 +46169,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

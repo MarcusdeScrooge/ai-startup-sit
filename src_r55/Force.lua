@@ -164,6 +164,8 @@ end
 -- one bullet in the car of player p: what it struck is counted, his own device and everybody near draw it. by: who fired, his device
 -- has drawn it already
 function Force.mark(p,q,dir,by)
+    local share=Force.share and Force.share(p) or 1
+    if share<.8 and q.Y<-.25 and math.random()>share then q=V(q.X,-.1,q.Z) end -- R98: run-flat tyres: the bullet leaves a mark on the door instead
     local code,kind,wheel=Force.vehicleHit(p:GetAttribute("PatrolDamage") or 0,q,p:GetAttribute("PatrolMid")==true)
     p:SetAttribute("PatrolDamage",code)
     local remote=Force.remote

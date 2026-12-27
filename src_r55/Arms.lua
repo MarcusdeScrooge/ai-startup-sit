@@ -198,7 +198,7 @@ local puffs=pool(8,function()
 end)
 local function impact(pos,normal,part)
     local o=puffs.take() o.p.CFrame=CF(pos) o.e:Emit(G.quality>1 and 14 or 6) o.d:Emit(G.quality>1 and 6 or 2)
-    if normal and part and part.Anchored and not part:FindFirstAncestorOfClass("Model") then
+    if normal and part and part.Anchored and part.Name~="CarHull" and part.Name~="Hull" and not part:FindFirstAncestorOfClass("Model") then
         local h=holes.take() h.t=os.clock()+14 h.p.CFrame=CFrame.lookAt(pos+normal*.015,pos+normal*2)*CA(0,pi/2,0)
     end
 end
@@ -208,7 +208,7 @@ local function strike(hit,pos,normal,part)
     impact(pos,normal,part)
     local m=part and part:IsA("BasePart") and part.Material
     local flesh=part and part.Parent and (part.Parent:FindFirstChildOfClass("Humanoid") or (part.Parent.Parent and part.Parent.Parent:FindFirstChildOfClass("Humanoid")))
-    local kind=flesh and "flesh" or m==Enum.Material.Glass and "glass" or (m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or part and part:IsA("MeshPart")) and "metal"
+    local kind=flesh and "flesh" or m==Enum.Material.Glass and "glass" or (m==Enum.Material.Metal or m==Enum.Material.DiamondPlate or m==Enum.Material.CorrodedMetal or part and (part:IsA("MeshPart") or part.Name=="CarHull")) and "metal"
         or (m==Enum.Material.Wood or m==Enum.Material.WoodPlanks) and "wood" or "concrete"
     local list=STRIKE[kind]
     oneShot(list[math.random(#list)],pos,.75,.95+math.random()*.1,260)
@@ -686,6 +686,13 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
     end
     -- Cars take bullets too: glass breaks and enough hits set them on fire.
     if own_ and own_.Instance then
+        -- R98: my own car at the kerb. People bump into its hull, a box a little bigger than the body: the bullet stopped there, its hole
+        -- hung in the air and the car stayed whole. Now it goes on into the body like in any other car (the server counts the harm).
+        if own_.Instance.Name=="CarHull" and own_.Instance:GetAttribute("OwnCar") then
+            local cf=c.ownFrame and c.ownFrame()
+            if cf then remote:FireServer("carhit",player.UserId,own_.Position,(cf:PointToObjectSpace(own_.Position)-V3(0,2,0))/V3(3.75,2.3,8),cf:VectorToObjectSpace(d)) A.hitMark(1) end
+            return
+        end
         for uid,a in pairs(flow.remote or {}) do
             if a.obj and not a.boomed and own_.Instance:IsDescendantOf(a.obj) then
                 -- R80: the car of another player: his glass cracks and falls out, tyres burst, holes stay (module Traffic: markRemote)

@@ -1049,7 +1049,7 @@ local function pierce(obj,part,pos,normal,state,harm)
     if glass then
         local kit=obj:GetAttribute("Kit") or ""
         local at=obj:GetPivot():PointToObjectSpace(part.Position)
-        local hold=kit:sub(1,4)=="r73_" and 1e9 or math.abs(at.X)<1.2 and 7 or 1.8
+        local hold=kit:sub(1,4)=="r73_" and 1e9 or (math.abs(at.X)<1.2 and 7 or 1.8)*(state.hold or 1)
         local panes=state.panes or {} state.panes=panes
         panes[part]=(panes[part] or 0)+harm
         if panes[part]>=hold then breakPane(obj,part,pos,state) return true end
@@ -1095,6 +1095,18 @@ function G.carShot(obj,part,pos,state,harm,dir,normal)
         return true,"body",out
     end
     return false,glass and "glass" or "body",out
+end
+-- R98: the car of another player shows what the server knows about its health: smoke, then fire; whole again after a repair
+function G.sickCar(obj,health)
+    local root=obj.PrimaryPart if not root then return end
+    local at=root:FindFirstChild("Sick")
+    if health>=48 then if at then at:Destroy() end return end
+    if not at then
+        at=Instance.new("Attachment") at.Name="Sick" at.Position=Vector3.new(0,2.7,-5.6) at.Parent=root
+        emitter(at,"Smoke").Name="Smoke" emitter(at,"Fire").Name="Fire"
+    end
+    local k=(G.quality or 1)>=2 and 1 or .5
+    at.Smoke.Rate=(health<24 and 24 or 11)*k at.Fire.Rate=health<24 and 18*k or 0
 end
 -- Pooled traffic bodies come back whole.
 function G.mendTraffic(obj)
@@ -2277,13 +2289,13 @@ function G.patrolMark(rig,v,q,dir,kind,wheel)
         -- R81: the pane that is cracked or gone is another finished piece (module Dents), the body does not blink under fire
         local set=k.set
         k.shots=(k.shots or 0)+1
-        if set and set.zone~=1 and k.shots>=2 then
+        if set and set.zone~=1 and k.shots>=(G.paneHold and G.paneHold() or 2) then
             if skin.dmg then skin.dmg.glass[zone]=2 end
             G.turnTo(set,"gone",body) k.gone=true k.broken=true
             for _,d in ipairs(p:GetChildren()) do if d.Name=="NYDImpact" then d:Destroy() end end
             G.shards(frame,loc,normal,frame.LookVector*v.speed,p.Color,.19,true)
             return
-        elseif set and set.zone==1 and k.shots>=2 and set.cur=="whole" and G.turnTo(set,"cracked",body) then k.part=set.parts.cracked end
+        elseif set and set.zone==1 and k.shots>=(G.paneHold and G.paneHold() or 2) and set.cur=="whole" and G.turnTo(set,"cracked",body) then k.part=set.parts.cracked end
         if skin.dmg then skin.dmg.glass[zone]=math.max(1,skin.dmg.glass[zone] or 0) end
     end
     marks[#marks+1]=scar(p,hit.Position,hit.Normal,glass,glass and .8 or 1.15) G.glideForget(body)
@@ -2332,7 +2344,7 @@ function G.hull(frame,meta,parent)
     local out={}
     for i,s in ipairs({{d.width*.9,d.height*.5,(d.rear-d.front)*.97,d.height*.3},{d.width*.72,d.height*.42,(d.rear-d.front)*.48,d.height*.72}}) do
         local p=Instance.new("Part")
-        p.Name="CarHull" p.Anchored=true p.CanTouch=false p.Transparency=1 p.CastShadow=false p.Size=Vector3.new(s[1],s[2],s[3])
+        p.Name="CarHull" p:SetAttribute("OwnCar",true) p.Anchored=true p.CanTouch=false p.Transparency=1 p.CastShadow=false p.Size=Vector3.new(s[1],s[2],s[3])
         p.CFrame=frame*CFrame.new(0,s[4],(d.front+d.rear)/2+(i==2 and .6 or 0)) p.Parent=parent
         out[i]=p
     end
