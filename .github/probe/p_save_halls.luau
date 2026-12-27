@@ -1,4 +1,4 @@
-local PART={streets=true,walk=true}
+local PART={save=true,halls=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4589,104 +4589,35 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("streets",function()
-local city=nil for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Street"then city=m.Parent break end end
-local spots={{"cross street",393,1850},{"avenue",170,2200},{"inner lots",500,900},{"plaza and court",-1230,1235},{"park road",300,0}}
-local out={}
-for _,q in ipairs({2,3,4})do
-G.quality=q flow.quality=q G.automatic=false
-for _,p in ipairs(spots)do
-place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
-local n,crown,neon,signs_=0,0,0,0
-for _,o in ipairs(city:GetDescendants())do if o:IsA("BasePart")and(o.Position.X-v.x)^2+(o.Position.Z-v.z)^2<230^2 then n+=1 if o.Material==Enum.Material.LeafyGrass then crown+=1 elseif o.Material==Enum.Material.Neon then neon+=1 end elseif o:IsA("SurfaceGui")and o.Parent:IsA("BasePart")and(o.Parent.Position-Vector3.new(v.x,10,v.z)).Magnitude<230 then signs_+=1 end end
-out[#out+1]=string.format("q%d %s: %d parts, leaves %d, burning %d, boards %d",q,p[1],n,crown,neon,signs_)
-end
-end
-for _,l in ipairs(out)do report(l)end
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay(true)for _=1,40 do show(v.x,v.z,false)end frames(4)
-local on,all_=0,0 for _,h in ipairs(G.lampHeads)do if h[1].Parent then all_+=1 if h[1].Material==Enum.Material.Neon then on+=1 end end end report("lamps at 22:00 burning",on,"of",all_)
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11.5*60)applyDay(true)for _=1,40 do show(v.x,v.z,false)end frames(4)
-on=0 for _,h in ipairs(G.lampHeads)do if h[1].Parent and h[1].Material==Enum.Material.Neon then on+=1 end end report("lamps at 11:30 burning",on)
-local o={}local function n_(x)return(string.format("%.3f",x):gsub("%.?0+$",""))end local function cf(c)local t={c:GetComponents()}for i=1,12 do t[i]=n_(t[i])end return table.concat(t," ")end
-G.quality=3 flow.quality=3
-for k,p in ipairs({{"",459,4250},spots[2],{"",300,0},spots[1]})do
-place({x=R.origin+p[2]+4.6,y=0,z=p[3],yaw=0})for _=1,7 do show(v.x,v.z,true)task.wait()end frames(3)for _=1,7 do show(v.x,v.z,true)end
-o[#o+1]="M S"..k
-for _,q in ipairs(city:GetDescendants())do if q:IsA("BasePart")and q.Transparency<.97 and not q:IsA("MeshPart")then local d=(Vector3.new(q.Position.X-v.x,0,q.Position.Z-v.z)).Magnitude if d<150+math.max(q.Size.X,q.Size.Z)/2 and q.Position.Y-q.Size.Y/2<60 then
-local kind=q:IsA("WedgePart")and "w"or q:IsA("Part")and(q.Shape==Enum.PartType.Cylinder and "c"or q.Shape==Enum.PartType.Ball and "b")or "p"
-o[#o+1]=table.concat({"P",kind,cf(q.CFrame),n_(q.Size.X),n_(q.Size.Y),n_(q.Size.Z),q.Color:ToHex(),q.Material.Name,n_(q.Transparency),n_(q.Reflectance),"-"}," ")end end end
-end
-_G.DUMP=table.concat(o,"\n")report("picture",#o,"lines")
+guard("save",function()
+local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
+wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
+local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
+report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
+local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
+H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
+local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
+task.wait(2)report("waits while the other server holds it",not done)
+d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
+report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
+H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
+d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
+d:SetAsync(k,{cash=1000,owned={"kanzo","ak","prism","tube","mod_ak_scope","mod_saiga_heavy"},gear={akoptic="mod_ak_scope"},life={guns={ak={on={muz="pbs",opt="nonsense"},own={pbs=true}}}}})H.profile[me]=nil H.loadWallet(me)do local q=H.profile[me]report("old weapons and parts paid back: cash",q.cash,"expected",1000+3200+12500+800+2400,"ak kept",q.owned.ak,"prism",q.owned.prism,"part kept",q.life.guns.ak.own.pbs)H.dirty[me]=true H.saveWallet(me)H.profile[me]=nil H.loadWallet(me)report("second visit: cash",H.profile[me].cash)end
+d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
 end)
-guard("walk",function()
-local t0=os.clock()local function done()for _,f in ipairs(R.flats)do local m=workspace:FindFirstChild("NYDApartment_"..f.id)if not m or not m:GetAttribute("Furnished")then return false end end return true end
-while not done()and os.clock()-t0<60 do wait_(.5)end while not G.estate do wait_(.2)end wait_(1)G.estate.keep=true G.estate.sight()wait_(1)
-local E_=module("Estate")local me_=player.Character
-local rs=RaycastParams.new()rs.FilterDescendantsInstances={me_}rs.RespectCanCollide=true rs.IgnoreWater=true
-local op=OverlapParams.new()op.FilterDescendantsInstances={me_}op.RespectCanCollide=true op.MaxParts=1
-local STEP=1.5 local BODY=Vector3.new(1.9,3.3,1.9)
-local function flood(start,limit,most)
-local nodes,order_={},{}
-local function key(i,j,y)return i..","..j..","..math.floor(y/1.4+.5)end
-local function floor(x,z,y)local h=workspace:Raycast(Vector3.new(x,y+4.9,z),Vector3.new(0,-45,0),rs)return h and h.Position.Y end
-local function free(x,z,y)return#workspace:GetPartBoundsInBox(CFrame.new(x,y+1.8+BODY.Y/2,z),BODY,op)==0 end
-local y0=floor(start.X,start.Z,start.Y-3)if not y0 then return nil end
-local first={i=0,j=0,y=y0,back={}}nodes[key(0,0,y0)]=first order_[1]=first
-local q=1
-while q<=#order_ and q<(most or 16000)do
-local a=order_[q]q+=1
-for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
-local i,j=a.i+d[1],a.j+d[2]local x,z=start.X+i*STEP,start.Z+j*STEP
-if limit(x,z)then
-local y=floor(x,z,a.y)
-if y and y-a.y<5 and free(x,z,y)then
-local k=key(i,j,y)local b=nodes[k]
-if not b then b={i=i,j=j,y=y,back={}}nodes[k]=b order_[#order_+1]=b end
-b.back[#b.back+1]=a
+guard("halls",function()
+local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
+H.profile[me].cash=9e7
+if not street.on then G.estateNet:FireServer("home")wait_(1)end
+for _,d in ipairs(R.dealers)do
+local fr=module("Estate").frame(R,d)near((fr*CFrame.new(0,1,-60)).Position)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)wait_(2)
+report(d.id,"cars",shown_())wait_(2)report(d.id,"cars",(shown_()))
+local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
+local h=workspace:Raycast((fr*CFrame.new(0,4,-60)).Position,fr.LookVector*-1*80,rs)report("way in from the street: free for",h and math.floor(h.Distance)or "80+",h and h.Instance.Name,h and h.Instance.Parent.Name)
+player:SetAttribute("OnFoot",false)G.estateNet:FireServer("drive","kanzo")wait_(1.5)
+report("crash",v.serial)down[Enum.KeyCode.W]=true frames(60)down[Enum.KeyCode.W]=nil report("after 2 s: serial",v.serial,"speed",math.floor(v.speed))v.speed=0 wait_(.3)
+footAction()wait_(1)report("on foot again",street.on)
 end
-end
-end
-if q%1500==0 then task.wait()end
-end
-local ok={[first]=true}local list={first}local n=1 while n<=#list do for _,b in ipairs(list[n].back)do if not ok[b]then ok[b]=true list[#list+1]=b end end n+=1 end
-return order_,ok,function(a)return Vector3.new(start.X+a.i*STEP,a.y,start.Z+a.j*STEP)end
-end
-local function reach(order_,at,p,r,flat)local best=1e9 for _,a in ipairs(order_)do local w=at(a)+Vector3.new(0,3.2,0)local d=(flat and Vector3.new(w.X-p.X,math.abs(w.Y-p.Y)>5 and 99 or 0,w.Z-p.Z)or w-p).Magnitude if d<best then best=d end end return best<=r,best end
-local function traps(order_,ok,at,base) 
-local t={}for _,a in ipairs(order_)do if not ok[a]then t[#t+1]=a end end
-local bad={}for _,a in ipairs(t)do bad[a.i..","..a.j]=a end local text={}
-for _,a in ipairs(t)do if bad[a.i..","..a.j]then local st={a}bad[a.i..","..a.j]=nil local n=0 local lo,hi=base:PointToObjectSpace(at(a)),base:PointToObjectSpace(at(a))while#st>0 do local b=table.remove(st)n+=1 local p=base:PointToObjectSpace(at(b))lo=lo:Min(p)hi=hi:Max(p)for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local k=(b.i+d[1])..","..(b.j+d[2])if bad[k]then st[#st+1]=bad[k]bad[k]=nil end end end text[#text+1]=string.format("%03d cells %.0f..%.0f,%.0f..%.0f,%.0f..%.0f",n,lo.X,hi.X,lo.Y,hi.Y,lo.Z,hi.Z)end end table.sort(text,function(a,b)return a>b end)if#t>0 then return#t,table.concat(text," ; ",1,math.min(6,#text))end
-for k=1,#t,math.max(1,math.floor(#t/4))do local p=base:PointToObjectSpace(at(t[k]))text[#text+1]=string.format("%.0f,%.0f,%.0f",p.X,p.Y,p.Z)end return#t,table.concat(text," ; ",1,math.min(5,#text))end
-for _,f in ipairs(R.flats)do
-local m=workspace:FindFirstChild("NYDApartment_"..f.id)
-if not f.house then
-local base=f.base local x1=f.wing and 80 or 32
-local start=(base*CFrame.new(-1,3.2,12)).Position
-local order_,ok,at=flood(start,function(x,z)local q=base:PointToObjectSpace(Vector3.new(x,base.Position.Y,z))return q.X>-33 and q.X<x1+1 and q.Z<20.5 and q.Z>-56 end)
-if not order_ then report("walk",f.id,"NO FLOOR")else
-local miss={}for q in pairs(prompts)do if q:IsDescendantOf(m)then local p=q.Parent.Position local r,d=reach(order_,at,p,6.9)if not r then miss[#miss+1]=q.ActionText..string.format(" %.1f",d)end end end
-local terr,wing,low=0,0,0 for _,a in ipairs(order_)do local q=base:PointToObjectSpace(at(a))if q.Z<-23 then terr+=1 if q.Y<-3 then low+=1 end end if q.X>34 and q.Z>-19 then wing+=1 end end
-local n,where=traps(order_,ok,at,base)
-report("walk",f.id,"cells",#order_,"terrace",terr,"of them on the pool floor",low,"wing",wing,"out of reach:",table.concat(miss," "),"| traps",n,where)
-end
-local pk=E_.room(f)local cf=pk*CFrame.new(-71,3.4,0)local o2,ok2,at2=flood(cf.Position,function(x,z)local q=pk:PointToObjectSpace(Vector3.new(x,pk.Position.Y,z))return math.abs(q.X)<79 and math.abs(q.Z)<39 end)
-if o2 then local pm=workspace:FindFirstChild("NYDParking_"..f.id)local miss={}for q in pairs(prompts)do if pm and q:IsDescendantOf(pm)then local r,d=reach(o2,at2,q.Parent.Position,6.9)if not r then miss[#miss+1]=q.ActionText end end end
-local far=0 for k=1,16 do local r=reach(o2,at2,(pk*E_.bay(k)*CFrame.new(0,3,-10.4)).Position,6.9)if not r then far+=1 end end local n,where=traps(o2,ok2,at2,pk)report("  park",f.id,"cells",#o2,"places out of reach",far,"prompts out of reach",table.concat(miss," "),"| traps",n,where)else report("  park",f.id,"NO FLOOR")end
-else
-local Vl=E_.Villa local base=f.base*CFrame.new(0,Vl.FLOOR,0)local L_=f.land
-local start=(f.base*CFrame.new(-10.6*4,3.8,9.4*4)).Position
-local order_,ok,at=flood(start,function(x,z)return x>L_[1]+15 and x<L_[3]-9 and z>L_[2]+2 and z<L_[4]-2 end,42000)
-if not order_ then report("walk beach NO FLOOR")else
-local miss={}for _,r in ipairs({{"living",-16,-15.2,0},{"hall",-10.3,-14,0},{"kitchen",-5.4,-15,0},{"club",-18.6,-3.9,0},{"guest",-12.2,-3.8,0},{"wc",-18.2,-8.7,0},{"entry",-6.3,-4.6,0},{"corridor",-2.6,-6.4,0},{"boiler",-3,-1.2,0},{"garage",2.9,-5,0},{"terrace",5,-8.6,0},{"lounge",-7,-11.4,1},{"master",3.6,-7.5,1},{"wardrobe",2.6,-12.2,1},{"bath",5,-11.7,1},{"bath2",4.6,-14.4,1},{"bed2",1,-17.4,1},{"bed3",-9.4,-17.6,1},{"study",-9.3,-8.9,1},{"closet",-9.4,-11,1},{"bath3",-11.5,-11.5,1},{"sundeck",-15.5,-9.5,1},{"spa",-17.2,-12.2,1.31},{"pool deck",-3,-21.5,0},{"beach",-3,-52,-.2},{"gate",0,8,0}})do
-local p=(base*CFrame.new(r[2]*4,r[4]*Vl.UP+3.2,-r[3]*4)).Position local r_,d=reach(order_,at,p,4.6,true)if not r_ then miss[#miss+1]=r[1]..string.format(" %.1f",d)end end
-for q in pairs(prompts)do if q:IsDescendantOf(m)and q.Parent.Name~="Door"then local r,d=reach(order_,at,q.Parent.Position,6.9)if not r then miss[#miss+1]=q.ActionText..string.format(" %.1f",d)end end end
-local pool_=0 for _,a in ipairs(order_)do if a.y<-4 and at(a).X<L_[1]+280 then pool_+=1 end end
-local n,where=traps(order_,ok,at,base)report("walk beach cells",#order_,"pool floor",pool_,"out of reach:",table.concat(miss," ; "),"| traps",n,where)
-end
-end
-task.wait()
-end
-G.estate.keep=nil
 end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
