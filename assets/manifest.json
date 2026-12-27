@@ -1871,6 +1871,42 @@
     "assetId": "112566814206276",
     "type": "Model"
   },
+  "models/r93b_ash.glb": {
+    "assetId": "90001667206781",
+    "type": "Model"
+  },
+  "models/r93b_ash_snow.glb": {
+    "assetId": "73384354582099",
+    "type": "Model"
+  },
+  "models/r93b_fir.glb": {
+    "assetId": "133182759998046",
+    "type": "Model"
+  },
+  "models/r93b_fir_snow.glb": {
+    "assetId": "131240150777619",
+    "type": "Model"
+  },
+  "models/r93b_linden.glb": {
+    "assetId": "99197996634894",
+    "type": "Model"
+  },
+  "models/r93b_linden_snow.glb": {
+    "assetId": "115720425977686",
+    "type": "Model"
+  },
+  "models/r93b_plane.glb": {
+    "assetId": "127630508431033",
+    "type": "Model"
+  },
+  "models/r93b_plane_snow.glb": {
+    "assetId": "98911516348377",
+    "type": "Model"
+  },
+  "models/r93b_xmas.glb": {
+    "assetId": "71878504788030",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
