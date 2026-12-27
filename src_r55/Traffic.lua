@@ -2168,7 +2168,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     for j=6,1,-1 do zones[j]=d%4/3 d=math.floor(d/4) end
                     if a.damage>0 then G.trafficCrush(a.obj,zones) end
                 end
-                a.last=a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
+                a.last=a.frame or a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
                 local y,pitch,roll,up if owner then y,pitch,roll,up=G.works.other(uid) end
                 if y then
                     G.wheelGround(a.obj,a.last*C(0,up,0)) a.obj:PivotTo(a.last*C(0,y,0)*A(pitch,0,roll)) a.hops=true

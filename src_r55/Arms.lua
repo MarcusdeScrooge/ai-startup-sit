@@ -519,7 +519,7 @@ local function aimRay(range)
     local look=view.LookVector
     local from=view.Position+look*max(0,(hrp.Position-view.Position):Dot(look)+.4)
     local q=A.aimParams if not q then q=RaycastParams.new() q.FilterType=Enum.RaycastFilterType.Exclude A.aimParams=q end
-    if A.aimFor~=ch then A.aimFor=ch q.FilterDescendantsInstances={ch,ny,bag,workspace:FindFirstChild("NYDBoom") or bag} end
+    if A.aimFor~=ch or A.aimCar~=(G.ride and G.ride.body) then A.aimFor=ch A.aimCar=G.ride and G.ride.body q.FilterDescendantsInstances={ch,ny,bag,workspace:FindFirstChild("NYDBoom") or bag,A.aimCar or bag} end -- R84: not the car one sits in
     local hit=workspace:Raycast(from,look*range,q)
     return hit and hit.Position or from+look*range,hit,from,look
 end
@@ -636,6 +636,26 @@ function A.hitMark(kind) -- 1 hit, 2 head, 3 kill, 4 kill by a head shot
     if kind==2 or kind==4 then own("rbxasset://sounds/electronicpingshort.wav",.5,2.1) end
     own(id,kind>=3 and .9 or .5,kind>=3 and .75 or 1.35)
 end
+-- a bullet in a car of this device: a street car or one of the police. Returns: was it the end of it, where the bullet came out
+function A.onCar(part,pos,normal,d,harm)
+    local handled,boom,who,_,out=flow:shot(part,pos,harm,d,normal)
+    if not handled then
+        for _,cop in ipairs(A.patrols()) do
+            if cop.model and part:IsDescendantOf(cop.model) then
+                cop.guns=cop.guns or {hp=20}
+                boom,_,out=G.carShot(cop.model,part,pos,cop.guns,harm,d,normal)
+                if boom then A.killCop(cop) remote:FireServer("copcar") end
+                break
+            end
+        end
+    end
+    return boom or who~=nil,out
+end
+-- every police car of this device, those of a road block too
+function A.patrols()
+    local list=street.block and street.block() if not list then return street.cops end
+    local all=table.clone(street.cops) for _,b in ipairs(list.cars) do all[#all+1]=b.cop end return all
+end
 -- Only traffic and pedestrians are decided on the device. Spread, walls and hits on people of the server come from the server.
 function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
     local delta=hitPos-origin
@@ -669,18 +689,9 @@ function street.confirm(origin,hitPos,hit,extra,quiet,params,kind,mine,harm)
                 return
             end
         end
-        local handled,boom,who,_,out=flow:shot(own_.Instance,own_.Position,harm,d,own_.Normal)
-        if not handled then
-            for _,cop in ipairs(street.cops) do
-                if cop.model and own_.Instance:IsDescendantOf(cop.model) then
-                    cop.guns=cop.guns or {hp=20}
-                    boom,_,out=G.carShot(cop.model,own_.Instance,own_.Position,cop.guns,harm,d,own_.Normal)
-                    if boom then A.killCop(cop) end
-                    break
-                end
-            end
-        end
-        if boom or who then A.hitMark(3) end
+        if G.ride and G.ride.shot(own_.Instance,own_.Position,harm,d,own_.Normal) then A.hitMark(1) return end -- R84: the street of my driver
+        local over,out=A.onCar(own_.Instance,own_.Position,own_.Normal,d,harm)
+        if over then A.hitMark(3) end
         if out then -- R75: the bullet goes on behind the car
             local q2=RaycastParams.new() q2.FilterDescendantsInstances={player.Character or bag,bag}
             local on=workspace:Raycast(out+d*.4,d*70,q2)
@@ -711,7 +722,8 @@ local function wave(origin,radius,force,mine,depth)
         elseif near>.2 then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
     end
     for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 160 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil end) end end
-    for _,cop in ipairs(street.cops) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) end) end end
+    for _,cop in ipairs(A.patrols()) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) if mine then remote:FireServer("copcar") end end) end end
+    if mine==true and depth==0 and G.ride then G.ride.wave(origin,radius,force) end
     for _,m in ipairs(Peds.near and Peds.near(origin,radius+2) or {}) do
         local r=m.PrimaryPart
         if r then
@@ -723,7 +735,7 @@ local function wave(origin,radius,force,mine,depth)
             end
         end
     end
-    if mine and kills>0 then A.hitMark(3) end
+    if mine==true and kills>0 then A.hitMark(3) end
 end
 A.wave=wave
 G.wave=wave
@@ -816,9 +828,11 @@ if remote then remote.OnClientEvent:Connect(function(op,uid,origin,hitPos,hit,st
         if struck and uid==player.UserId then A.hitMark(1) end
     elseif op=="volley" and typeof(origin)=="Vector3" and type(hitPos)=="table" then
         local mine=uid==player.UserId
+        local shift=not mine and G.ride and G.ride.shift(uid,origin) or nil -- R84: somebody shoots out of a car
+        if shift then origin+=shift hitPos=table.clone(hitPos) for i,e in ipairs(hitPos) do hitPos[i]={e[1]+shift,e[2],e[3],e[4]} end end
         local dist=(camera().CFrame.Position-origin).Magnitude
         if not mine and dist>700 then return end
-        local params if mine then params=RaycastParams.new() params.FilterDescendantsInstances=player.Character and {player.Character,ny,bag} or {ny,bag} end
+        local params if mine then params=RaycastParams.new() params.FilterDescendantsInstances=player.Character and {player.Character,ny,bag,G.ride and G.ride.body or bag} or {ny,bag} end
         local best=0
         for i,entry in ipairs(hitPos) do
             if mine then street.confirm(origin,entry[1],entry[2],i>1,hit,params,struck,true,entry[4]) best=max(best,entry[3]==true and 1 or tonumber(entry[3]) or 0)
@@ -1360,14 +1374,15 @@ function A.robTick()
 end
 -- ===================================================================== every frame
 local function starsTick(now)
-    local n=clamp(player:GetAttribute("Wanted") or 0,0,5)
+    local who=player if street.ride then who=Players:GetPlayerByUserId(street.ride.uid) or player end -- R84: they are after the driver
+    local n=clamp(who:GetAttribute("Wanted") or 0,0,5)
     put(starRow,"Visible",n>0)
     if n==0 then return end
-    local lost=player:GetAttribute("Lost")
+    local lost=who:GetAttribute("Lost")
     local dim=lost and now%.7<.32
     for i,t in ipairs(stars) do put(t,"TextTransparency",i>n and .78 or dim and .72 or 0) put(t,"TextColor3",i>n and rgb(P.sub) or rgb(P.amber)) end
     put(fadeBar,"Visible",type(lost)=="number")
-    if type(lost)=="number" then fadeFill.Size=UDim2.fromScale(clamp((lost-clockS())/(player:GetAttribute("SearchTime") or 10+n*4),0,1),1) end
+    if type(lost)=="number" then fadeFill.Size=UDim2.fromScale(clamp((lost-clockS())/(who:GetAttribute("SearchTime") or 10+n*4),0,1),1) end
 end
 local function press(p,on,color) put(p.s,"Scale",on and .93 or 1) put(p.b,"BackgroundTransparency",on and .08 or p.alpha) p.e.Color=rgb(color or P.fg) p.e.Transparency=color and .1 or .55 end
 function A.hudTick(dt,outside,held)
@@ -1520,10 +1535,11 @@ function A.tick(dt,outside)
         local narrow=clamp((A.w or 800)/(A.h or 400),.5,1)
         local head=hrp.Position+V3(0,1.95,0)
         local offset=rot*V3((1.95-.6*ads)*narrow,.45-.15*ads,(7.4-3.7*ads)*(1.25-.25*narrow))
+        if street.ride and not glass then head=hrp.Position+V3(0,2.5,0) offset=rot*V3(1.5*narrow,1.1-.6*ads,(12.5-6*ads)*(1.25-.25*narrow)) end -- R84: out of the window of a car
         if glass then offset=rot*V3(.05,-.1,-.4) end
         if fp then head=hrp.Position+V3(0,1.6,0) offset=V3(0,A.step_(dt),0) end
         local q=A.camParams if not q then q=RaycastParams.new() q.FilterType=Enum.RaycastFilterType.Exclude A.camParams=q end
-        if A.camFor~=ch or now>(A.camAt or 0) then A.camFor=ch A.camAt=now+1 q.FilterDescendantsInstances={ch,ny,bag,scene:FindFirstChild("PoliceCar") or ch,workspace:FindFirstChild("MidtownPatrol") or ch} end
+        if A.camFor~=ch or now>(A.camAt or 0) then A.camFor=ch A.camAt=now+1 q.FilterDescendantsInstances=street.ride and {ch,ny,bag,scene,workspace:FindFirstChild("MidtownPatrol") or ch,G.ride.body or ch} or {ch,ny,bag,scene:FindFirstChild("PoliceCar") or ch,workspace:FindFirstChild("MidtownPatrol") or ch} end
         local wall=not glass and not fp and workspace:Raycast(head,offset,q)
         local eye=wall and head+offset.Unit*max(.06,wall.Distance-.48) or head+offset
         local jolt=G.shake and S.fovKick or 0

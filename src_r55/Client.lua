@@ -1153,7 +1153,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R83" versionTag.Parent=hud
+versionTag.Text="NYD R84" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1294,10 +1294,13 @@ local function setFoot(on)
     end
 end
 local function footAction()
-    if street.on then footRemote:FireServer("enter")
+    if street.ride then G.ride.leave()
+    elseif street.on then footRemote:FireServer("enter")
     elseif not garage and not visiting and not trial.active and not trial.bench and math.abs(v.speed)<4 then footRemote:FireServer("exit") end
 end
 exitButton.Activated:Connect(footAction)
+street.dropButton=polish(chip("ВЫСАДИТЬ",-180,0,150,46,Color3.fromRGB(24,30,40))) street.dropButton.AnchorPoint=Vector2.new(1,0)
+street.dropButton.Activated:Connect(function() if G.ride then G.ride.drop() end end)
 input.InputBegan:Connect(function(io,processed)
     if processed or not ready or street.menu or player:GetAttribute("InStore") or player:GetAttribute("InApartment") then return end
     if io.KeyCode==Enum.KeyCode.H or io.KeyCode==Enum.KeyCode.DPadDown then footAction() end
@@ -1509,6 +1512,29 @@ function street.takeCop(k)
     G.sirenOn=true
     street.seize(at,model,pick,"police")
     ui:message((input.TouchEnabled and "УГНАНО  •  СИРЕНА: КНОПКА СПРАВА" or "УГНАНО  •  СИРЕНА: КЛАВИША H").."  •  ВСЕ УСТУПАЮТ",4,now)
+end
+street.block=function() return chase.block end
+-- R84: two in one car (module Ride)
+do local ok,res=pcall(function() return module("Ride").client({G=G,player=player,street=street,flow=flow,store=root,parent=scene,character=character,Motors=Motors,arms=arms,chase=chase,Chase=module("Chase"),sound=sound,
+    car=function() return v,rig end,index=function() return index end,
+    say=function(a,b) arms.say(a,b,3.6) if not street.on then ui:message(a,3.6,now) end end,
+    ask=function(uid,name,done) G.askRide(uid,name,done) end,
+    fade=function() if G.estate then G.estate.veil(true) task.delay(.35,function() G.estate.veil(false) end) end end,
+    landed=function() task.spawn(function() task.wait(.3) footRemote:FireServer("landed") end) end})
+end) if ok then G.ride=res else warn("[NYD] ride: "..tostring(res)) end end
+-- the question to the driver: two big buttons, half a minute
+function G.askRide(uid,name,done)
+    local gui=player:WaitForChild("PlayerGui") local old=gui:FindFirstChild("NYDRideAsk") if old then old:Destroy() end
+    local s=Instance.new("ScreenGui") s.Name="NYDRideAsk" s.ResetOnSpawn=false s.DisplayOrder=57 s.IgnoreGuiInset=true s.Parent=gui
+    local vp=camera.ViewportSize local k=math.clamp(math.min(vp.X/900,vp.Y/520),.62,1.2) if vp.X<vp.Y then k=math.clamp(vp.X/460,.62,1.2) end
+    local function round(o,r) local c=Instance.new("UICorner") c.CornerRadius=UDim.new(0,r*k) c.Parent=o end
+    local f=Instance.new("Frame") f.AnchorPoint=Vector2.new(.5,0) f.Position=UDim2.new(.5,0,0,(vp.X<vp.Y and 210 or 108)*k) f.Size=UDim2.fromOffset(420*k,122*k) f.BackgroundColor3=Color3.fromRGB(12,17,24) f.BackgroundTransparency=.06 f.BorderSizePixel=0 f.Parent=s round(f,16)
+    local function text(y,h,msg,size,color,font) local t=Instance.new("TextLabel") t.BackgroundTransparency=1 t.Position=UDim2.fromOffset(16*k,y*k) t.Size=UDim2.fromOffset(388*k,h*k) t.Font=font t.TextSize=size*k t.TextColor3=color t.Text=msg t.TextXAlignment=Enum.TextXAlignment.Center t.TextTruncate=Enum.TextTruncate.AtEnd t.Parent=f end
+    text(10,24,name.." хочет сесть к вам",19,Color3.fromRGB(244,248,252),Enum.Font.GothamBlack) text(35,18,"Он сможет стрелять из окна",14,Color3.fromRGB(157,176,194),Enum.Font.GothamMedium)
+    local function button(x,w,msg,bg,fg,yes) local b=Instance.new("TextButton") b.Position=UDim2.fromOffset(x*k,64*k) b.Size=UDim2.fromOffset(w*k,46*k) b.BackgroundColor3=bg b.BorderSizePixel=0 b.Font=Enum.Font.GothamBlack b.TextSize=17*k b.TextColor3=fg b.Text=msg b.Name=yes and "Yes" or "No" b.Selectable=false b.Parent=f round(b,12)
+        b.Activated:Connect(function() if s.Parent then s:Destroy() done(yes) end end) end
+    button(12,240,"ПУСТИТЬ",Color3.fromRGB(255,176,58),Color3.fromRGB(20,24,31),true) button(260,148,"НЕТ",Color3.fromRGB(43,54,69),Color3.fromRGB(244,248,252),false)
+    task.delay(26,function() if s.Parent then s:Destroy() end end)
 end
 -- R83: a parked car is locked. Its lock is picked by hand (module Lock)
 flow.onPick=function(p,obj)
@@ -1735,8 +1761,8 @@ local function streetTick(dt)
     if onFoot then
         local _,hrpRun=character()
         if hrpRun then
-            exitButton.Visible=outside and (hrpRun.Position-Vector3.new(v.x,v.y,v.z)).Magnitude<=16
-            for _,a in ipairs(flow.cars) do
+            exitButton.Visible=outside and (street.ride~=nil or (hrpRun.Position-Vector3.new(v.x,v.y,v.z)).Magnitude<=16)
+            for _,a in ipairs(street.ride and {} or flow.cars) do
                 if a.obj and not (a.hidden and flow.time<a.hidden) and (a.x-hrpRun.Position.X)^2+(a.z-hrpRun.Position.Z)^2<14^2 then runOver(hrpRun,a.x,a.z,a.yaw,a.velocity,a.y) end
             end
             for _,cop in ipairs(street.cops) do
@@ -1744,7 +1770,9 @@ local function streetTick(dt)
             end
         end
     end
-    exitButton.Text=onFoot and (touch and "В МАШИНУ" or "В МАШИНУ   H") or (touch and "ВЫЙТИ" or "ВЫЙТИ   H")
+    street.dropButton.Visible=not onFoot and not garage and not visiting and G.ride~=nil and G.ride.mates()>0 and math.abs(v.speed)<4
+    if street.dropButton.Visible then street.dropButton.Position=UDim2.new(exitButton.Position.X.Scale,exitButton.Position.X.Offset-exitButton.Size.X.Offset-8,0,exitButton.Position.Y.Offset) street.dropButton.Size=exitButton.Size street.dropButton.TextSize=exitButton.TextSize end
+    exitButton.Text=onFoot and not street.ride and (touch and "В МАШИНУ" or "В МАШИНУ   H") or (touch and "ВЫЙТИ" or "ВЫЙТИ   H")
     arms.tick(dt,outside)
     local health=player:GetAttribute("CarHealth") or 100
     local puncture=v.ballistic and v.ballistic.count>0
@@ -1785,7 +1813,7 @@ local function streetTick(dt)
     street.top=spec and spec.top
     if not garage then chase.tick(dt,v,tx,tz,onFoot,clamp(player:GetAttribute("Wanted") or 0,0,5),now) elseif #street.cops>0 then chase.clear() end
     street.sirenTick()
-    if outside then if now>(street.doorAt or 0) then street.doorAt=now+.2 street.copDoors(tx,tz) end
+    if outside and not street.ride then if now>(street.doorAt or 0) then street.doorAt=now+.2 street.copDoors(tx,tz) if G.ride then local _,r=character() G.ride.doors(r and r.Position) end end
     elseif street.copPrompt and street.copPrompt.Enabled then street.copPrompt.Enabled=false end
     G.safe("force",street.force.tick,dt,tx,tz,street.stars or 0)
 end
@@ -1884,6 +1912,7 @@ local function render(delta)
     if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
+    if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
@@ -1906,7 +1935,8 @@ local function render(delta)
         end
         -- R53: the engine of the parked car is heard only next to it, and not at all from the flat or the car park
         mix.away=(G.limbo or not hrp) and 0 or math.clamp(1-(hrp.Position-V(v.x,v.y,v.z)).Magnitude/70,0,1)
-        pcall(mix.tick,mix,spec,v,delta,cameraMode==3,true)
+        local s_,v_ if street.ride then s_,v_=G.ride.engine(math.min(delta,.1),v) end
+        pcall(mix.tick,mix,s_ or spec,v_ or v,delta,cameraMode==3 and not s_,s_==nil)
         mix.away=nil
         motion.tick(math.min(delta,.06),false,v,rig,nil)
         light.rainTick(camera,G.limbo and player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach")
@@ -2245,6 +2275,8 @@ spawn()
 ready=true
 G.stow()
 render(1/12)
+-- R84: a passenger is put into his seat before the camera of Roblox looks for him, or the picture trembles at speed
+run:BindToRenderStep("NYDRide",Enum.RenderPriority.Camera.Value-1,function(dt) if G.ride and street.ride then G.rideDone=true G.safe("ride",G.ride.tick,math.min(dt,.1)) end end)
 run:BindToRenderStep("NewYorkDrive",Enum.RenderPriority.Camera.Value+2,function(dt) render(dt) if G.boom then G.boom.tick(math.min(dt,.1)) end end)
 function G.saveLook() if G.stolen then return end if G.estateNet and spec and not spec.hidden then G.estateNet:FireServer("look",spec.id,paint,G.rims or 1) end end
 player:GetAttributeChangedSignal("NoCar"):Connect(function() if player:GetAttribute("NoCar") and not garage then G.stow() end end)

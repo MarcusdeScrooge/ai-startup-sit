@@ -1133,6 +1133,7 @@ do
 end
 function Wanted.add(p,n,reason)
     if typeof(p)~="Instance" or not p:IsA("Player") then return end
+    if Atelier.ride then p=Atelier.ride.driver(p) or p end -- R84: what a passenger does is on the account of the car
     n=tonumber(n) or 1
     if Atelier.crime.cost[reason] then Atelier.crime.add(p,reason,n)
     else local goal=math.min(stars(p)+n,math.max(4,stars(p))) if goal>stars(p) then setStars(p,goal) end end
@@ -1271,7 +1272,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
     elseif op=="enter" then
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
-        if not p:GetAttribute("OnFoot") or not root or not car or p:GetAttribute("NoCar") then return end
+        if not p:GetAttribute("OnFoot") or not root or not car or p:GetAttribute("NoCar") or p:GetAttribute("Ride") then return end
         if (root.Position-car).Magnitude>22 then return end
         toCar(p)
     elseif op=="seen" then Wanted.seen(p)
@@ -1279,7 +1280,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
         -- The auction edition is never a stealable roadside model; its shared base asset remains mapped normally.
         if type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].auctionOnly then return end
-        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or not root or not ((root.Position-arg).Magnitude<=20) then return end
+        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or p:GetAttribute("Ride") or not root or not ((root.Position-arg).Magnitude<=20) then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         p:SetAttribute("Stolen",type(car0)=="number" or nil)
         toCar(p)
@@ -1315,12 +1316,27 @@ end)
 -- ===== R59: rockets, grenades and the cars of players =====
 -- Street cars and pedestrians exist only on the devices, so the rocket is flown here (walls, officers) and on the device of
 -- the shooter (everything else). The device reports what it met ("boom"); the place must lie on the real flight.
+-- R84: passengers
+task.spawn(function() Atelier.ride=require(store:WaitForChild("Ride")).server({store=store,players=Players,rootOf=rootOf,carAt=carAt,carBearing=carBearing,Motors=require(store:WaitForChild("Motors")),stars=stars,setStars=setStars,
+    index=function(p) return Atelier.showcaseIndex[p] end,
+    spot=function(p,at,yaw,seat)
+        local ray=RaycastParams.new() ray.FilterDescendantsInstances={p.Character} ray.RespectCanCollide=true
+        local function probe(pos)
+            local ground=workspace:Raycast(pos+Vector3.new(0,3,0),Vector3.new(0,-8,0),ray)
+            if ground and ground.Normal.Y>.7 and math.abs(ground.Position.Y-at.Y)<2.5 then return ground.Position.Y end
+        end
+        local frame=CFrame.new(at)*CFrame.Angles(0,-yaw,0)
+        for _,x in ipairs(seat==2 and {-6.8,6.8,-9.5} or {6.8,-6.8,9.5}) do local pos=frame*Vector3.new(x,0,seat and seat>1 and 2.5 or 0) local y=probe(pos) if y then return CFrame.new(pos.X,y+3.45,pos.Z)*frame.Rotation end end
+    end}) end)
 Atelier.air,Atelier.calm,Atelier.serial,Atelier.shots={},setmetatable({},{__mode="k"}),0,setmetatable({},{__mode="k"})
 function Atelier.blow(v,by,kind) -- the car of player v goes up
     if (Atelier.calm[v] or 0)>os.clock() or not carAt[v] then return false end
     Atelier.calm[v]=os.clock()+16
     v:SetAttribute("CarHealth",0) v:SetAttribute("NYDOwnDriving",nil)
     armsRemote:FireAllClients("carboom",v.UserId,carAt[v],carBearing[v] or 0)
+    if Atelier.ride then -- R84: who rides along is thrown out, badly hurt
+        for _,q in pairs(table.clone(Atelier.ride.with[v] or {})) do Atelier.ride.leave(q,"blown") local _,h=rootOf(q) if h then R.damagePlayer(q,h,65) end end
+    end
     if by and by~=v then
         footRemote:FireClient(by,"note","ВЫ ВЗОРВАЛИ МАШИНУ ИГРОКА "..v.DisplayName)
         Wanted.add(by,1.4,"car")
@@ -1476,6 +1492,11 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
     end
     if op=="boom" then Atelier.report(p,origin,direction) return end
     if op=="carhit" then Atelier.carHit(p,origin,direction,ads,requestTool) return end
+    if op=="copcar" then -- a police car went up (they live on the devices): dear, but not more often than one can shoot
+        Atelier.copcar=Atelier.copcar or setmetatable({},{__mode="k"})
+        if os.clock()-(Atelier.copcar[p] or -9)>.7 then Atelier.copcar[p]=os.clock() Wanted.add(p,1,"police_car") end
+        return
+    end
     if op~="fire" and op~="reload" then return end
     local c=p.Character
     local root,h=rootOf(p)
@@ -1490,7 +1511,9 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
         return
     end
     if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or typeof(origin)~="Vector3" or typeof(direction)~="Vector3" then return end
-    if not ((origin-root.Position).Magnitude<=10 and direction.Magnitude>=.5 and direction.Magnitude<2) then return end
+    local host=Atelier.ride and Atelier.ride.driver(p) or nil -- R84: out of a moving car the shot starts where his device sees the car
+    local reach=10 if host then reach=26+math.min(150,(root.AssemblyLinearVelocity.Magnitude)*.6) end
+    if not ((origin-root.Position).Magnitude<=reach and direction.Magnitude>=.5 and direction.Magnitude<2) then return end
     local now=workspace:GetServerTimeNow()
     -- the long-run rate is exact; packets that arrive together because of the network may be up to .11 s early
     -- another weapon in the hand does not wait for the bolt of the last one, only for the draw
@@ -1531,8 +1554,8 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
     params.FilterType=Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances={c} params:AddToFilter(R.glass)
     local base=direction.Unit
-    local eye=root.Position+Vector3.new(0,1.45,0)
-    local occluded=workspace:Raycast(eye,origin-eye,params)
+    local eye=host and origin or root.Position+Vector3.new(0,1.45,0)
+    local occluded=not host and workspace:Raycast(eye,origin-eye,params)
     if occluded then origin=eye end
     if spec.arc then Atelier.launch(p,c,k,spec,origin,base,params) return end
     -- A target that walks is, on this side, already a step further than the shooter saw it. The shot is moved with it, but
@@ -1545,7 +1568,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
     end
     local bloom=Atelier.shoot.bloom(Atelier.bloom[p],math.max(0,gap+spec.rate),0) Atelier.bloom[p]=Atelier.shoot.bloom(bloom,0,1)
     local vel=root.AssemblyLinearVelocity
-    spec.spread=Atelier.shoot.cone(spec.spread,spec.pellets,ads==true,Vector3.new(vel.X,0,vel.Z).Magnitude,p:GetAttribute("Crouch")==true,bloom,spec.hip,spec.sharp,spec.rest,spec.hipk)
+    spec.spread=Atelier.shoot.cone(spec.spread,spec.pellets,ads==true,host and 7 or Vector3.new(vel.X,0,vel.Z).Magnitude,p:GetAttribute("Crouch")==true,bloom,spec.hip,spec.sharp,spec.rest,spec.hipk)
     local rng=Random.new()
     local batch={}
     local last={t=os.clock(),origin=origin,dirs={},left=spec.pellets,k=k,w=spec} Atelier.shots[p]=last

@@ -1,5 +1,5 @@
 do local MS=REAL:GetService("MaterialService") for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do if not MS:FindFirstChild(n) then local q=Instance.new("MaterialVariant") q.Name=n q.Parent=MS end end end
-do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Airport","Copter","Guards","Convoy","Atlas","Heist","Showroom","Liberty","Story","Force","Life","Hustle","Shine","Estate","Radio","Villa","Guns","Boom","Lamps","Roll","Posts","Dents","Lock","Boutique","Arms","Skies","Motion","Photo","Opening","Moments","Water","Prompts","Radar","Cabin","CabinData","Chase","Rivals","Career","Phone","Rise","Works","Auction"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
+do local r=REAL:GetService("ReplicatedStorage"):WaitForChild("Apex") for _,n in ipairs({"Airport","Copter","Guards","Convoy","Atlas","Heist","Showroom","Liberty","Story","Force","Life","Hustle","Shine","Estate","Radio","Villa","Guns","Boom","Lamps","Roll","Posts","Dents","Lock","Ride","Boutique","Arms","Skies","Motion","Photo","Opening","Moments","Water","Prompts","Radar","Cabin","CabinData","Chase","Rivals","Career","Phone","Rise","Works","Auction"}) do if not r:FindFirstChild(n) then local m=Instance.new("ModuleScript") m.Name=n m.Parent=r end end end
 -- ===================================================================== stand-in player
 phase="player"
 local Players=REAL:GetService("Players")
@@ -49,5 +49,5 @@ local typeof_=typeof
 local function typeof(x) if x==me or guestTestOutbox[x] then return "Instance" end return typeof_(x) end
 over.GetPropertyChangedSignal=function() return signal() end
 local PlayersServer=proxy(Players,{GetPlayers=allTestPlayers,GetPlayerFromCharacter=function(_,c) if c and c==over.Character then return me end for _,p in ipairs(guestTestPlayers) do if c and c==p.Character then return p end end end,
-  PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayerByUserId=function() return me end})
+  PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayerByUserId=function(_,id) for _,p in ipairs(guestTestPlayers) do if p.UserId==id and p.Parent then return p end end return me end})
 ServerGame=proxy(REAL,{GetService=function(_,n) if n=="DataStoreService" then return DS elseif n=="Players" then return PlayersServer end return REAL:GetService(n) end,BindToClose=function() end})
