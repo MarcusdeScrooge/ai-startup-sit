@@ -1,4 +1,4 @@
-local PART={start=true,mapfilter64=true,radar=true}
+local PART={home=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4662,45 +4662,41 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("radar",function()
-local L,M=G.life,ui.radar
-local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local buf={}
-local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.12)end end buf={}end
-local function walk(o,d)
-for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
-local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
-local isT=c:IsA("TextLabel")or c:IsA("TextButton")
-local p,q=c.Position,c.Size
-buf[#buf+1]=table.concat({d,string.format("%.3f,%.2f,%.3f,%.2f,%.3f,%.2f,%.3f,%.2f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,q.X.Scale,q.X.Offset,q.Y.Scale,q.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.1f",c.Rotation),
-hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
-c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
-walk(c,d+1)end end
+guard("home",function()
+VIEW=Vector2.new(844,390)wait_(2)
+local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end
+report("city built in",string.format("%.1f",os.clock()-t0))status("arrival")
+local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
+for _,f in ipairs(R.flats)do
+local m=workspace:FindFirstChild("NYDApartment_"..f.id)
+report("flat",f.id,m and#m:GetDescendants()or "NONE")
 end
-local function shot(name,only)frames(4)wait_(.3)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only or g.Name==only)then walk(g,g.DisplayOrder*100)end end flush(name)end
-local t0=os.clock()while not(G.estate and G.life)and os.clock()-t0<30 do wait_(.5)end
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=2.2})L.taught=true player:SetAttribute("Cash",23503)
-report("frames on the sheet",M.count)
-local s for _,q in ipairs(R.extra)do if q.id=="race2"then s=q end end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do
-VIEW=vw[2]frames(5)G.placeExit()
-place({x=R.origin-640+13,y=0,z=1700,yaw=2.2})L.go(s,true)v.speed=0 for _=1,60 do M.update(v.x,v.z,0,s.p,nil,G.estate.homeGate().p,.05)end report(vw[1],"in the car",not street.on,"arrow",string.format("%.0f",M.arrow.Rotation),"car",string.format("%.0f",math.deg(v.yaw)),"fan",M.fan.Visible)shot(vw[1].."_drive")
-L.open()L.pick(s)shot(vw[1].."_map","NYDLife")L.close()
-v.speed=0 wait_(.3)footAction()wait_(1)near(Vector3.new(R.origin+2905,0,1300))camera.CFrame=CFrame.lookAt(Vector3.new(R.origin+2905,8,1300),Vector3.new(R.origin+2960,4,1290))wait_(.8)M.turn(1.9,1.75)shot(vw[1].."_foot","NYDWalkingMap")near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)footAction()wait_(1.6)
-end
-do 
-local P=G.prompts VIEW=Vector2.new(844,390)v.speed=0 footAction()wait_(1)local f=R.flatBy.lot144 near((f.door*CFrame.new(0,0,-5)).Position)
-local r=player.Character.HumanoidRootPart.Position for q in pairs(prompts)do if q.Parent and q.Parent:IsA("BasePart")and(q.Parent.Position-r).Magnitude<7 then P.show(q,Enum.ProximityPromptInputType.Touch)end end
-local b=pg.NYDPrompt local sg=Instance.new("ScreenGui")sg.Name="CardShot"sg.DisplayOrder=1 sg.Parent=pg local h=Instance.new("Frame")h.BackgroundTransparency=1 h.Position=UDim2.fromOffset(300,130)h.Size=b.Size h.Parent=sg
-report("cards",P.count)P.rows[2].fill.Size=UDim2.fromScale(.4,1)for _,x in ipairs(P.rows)do x.b.Parent=h end shot("phone_card","CardShot")for _,x in ipairs(P.rows)do x.b.Parent=b end sg:Destroy()for q in pairs(P.live)do P.hide(q)end near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)footAction()wait_(1)end
-VIEW=Vector2.new(1180,820)
-for _,p in ipairs({{170,1850,0,.5},{170,1850,260,.5},{2800,1300,120,.3},{700,-60,80,1}})do
-for _=1,120 do M.update(R.origin+p[1],p[2],p[3],s.p,nil,G.estate.homeGate().p,.05)end
-local n,t=0,0 for _,f in ipairs(M.sheet:GetChildren())do if f:IsA("Frame")and f.BackgroundTransparency==1 and f.Visible then t+=1 n+=#f:GetChildren()end end
-local c0=os.clock()for q=1,200 do M.update(R.origin+p[1]+q*2,p[2],p[3],s.p,nil,G.estate.homeGate().p,.05)end
-report(string.format("at %d,%d with %d km/h: %.3f pixels a stud, tiles %d frames %d, route points %d, one update %.3f ms",p[1],p[2],p[3],M.zoom,t,n,M.way or 0,(os.clock()-c0)/200*1000))
-end
-L.go(nil)
+local p=player.Character.HumanoidRootPart.Position
+local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)report("floor under the player",hit and hit.Instance.Name,hit and hit.Distance)
+local go=press("паркинг")or press("Паркинг")report("lift",go~=nil)if go then go()end wait_(2)status("car park")report("cars",shown_())
+H.profile[me].owned.gelande=true H.profile[me].owned.spectra=true player:SetAttribute("Owned",'["kanzo","gelande","spectra"]')wait_(2)report("three cars",shown_())
+G.estateNet:FireServer("tune","spectra")wait_(1.5)status("studio")command("paint12")frames(3)command("rims")frames(3)command("paint10")frames(3)
+command("park")wait_(1.5)status("back in the car park")report("paints",player:GetAttribute("Paints"))
+G.estateNet:FireServer("drive","spectra")wait_(1.5)status("drive out")report("hit",v.serial,"speed",math.floor(v.speed),"paint",paint)
+down[Enum.KeyCode.W]=true frames(120)down[Enum.KeyCode.W]=nil status("after 4 s of gas")report("crash serial",v.serial)
+command("garage")frames(5)report("nav",G.life and G.life.nav and G.life.nav.name)command("garage")wait_(1.5)status("home at once")
+G.estateNet:FireServer("drive","kanzo")wait_(1.5)local g=G.estate.homeGate()place({x=g.p.X,y=0,z=g.p.Z,yaw=g.yaw})v.speed=0 wait_(1)
+local text,fn=G.estate.offer(v.x,v.z)report("gate offer",text,fn~=nil,"action",G.life.action~=nil)if G.life.action then G.life.action()end wait_(1.5)status("driven in")
+local up=press("квартир")or press("Квартир")report("lift up",up~=nil)if up then up()end wait_(1)status("flat")
+local out=press("Выйти",nil,60)or press("улиц",nil,60)report("door",out~=nil)if out then out()end wait_(1)status("street")
+H.profile[me].cash=9e7 for i,m in ipairs(Motors)do if not m.street then H.profile[me].owned[m.id]=true end end
+player:SetAttribute("Owned","["..(function()local t={}for i,m in ipairs(Motors)do if not m.street then t[#t+1]='"'..m.id..'"'end end return table.concat(t,",")end)().."]")
+for _,f in ipairs(R.flats)do if f.price>0 and not f.house then
+near(f.door.Position)wait_(.3)
+local q,d=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.3)end
+local e=press("Войти",f.title)if e then e()end wait_(1.6)
+local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
+report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)
+report("   park",player:GetAttribute("InParking"),"cars",(shown_()))G.estateNet:FireServer("drive","regent")wait_(1.2)status("   out")local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110)down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind)v.speed=0 wait_(.3)footAction()wait_(1)
+end end
+for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}})do player:SetAttribute("OnFoot",false)wait_(.5)place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0})wait_(1.5)local on,off,parts=0,0,0 for _,f in ipairs(R.flats)do for _,k in ipairs({"NYDApartment_","NYDParking_"})do local m=workspace:FindFirstChild(k..f.id)if m then on+=1 parts+=#m:GetDescendants()else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts)end
+status("end")
 end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
@@ -4811,105 +4807,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("mapfilter64",function()
-local L=assert(G.life)local pr=assert(H.profile[me])
-local oldDaily,oldQuality=pr.daily,G.quality pr.daily=math.floor(os.time()/86400)
-index=1 spawn()G.placeExit()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})wait_(1.5)
-local priorNav,priorManual=L.nav,L.manual local beforeFilter=L.mapFilter local before=pr.cash
-local points={}for _,s in ipairs(R.extra)do if not module("Atlas").QUIET[s.kind]then points[#points+1]=s end end local count=#points assert(count>45,"expected real city places")
-local groupCounts={}local by={}
-for _,s in ipairs(points)do by[s.id]=s groupCounts[s.group]=(groupCounts[s.group]or 0)+1 end
-local function rect(f)
-local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
-local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
-for _,n in ipairs(chain)do
-local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
-local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
-if ns then fw*=ns.Scale fh*=ns.Scale end
-x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
-if ns then ss*=ns.Scale end w,h=fw,fh
-end return{x,y,x+w,y+h}
-end
-local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
-local function bounded(a,why)
-local ok=a[1]>=-.5 and a[2]>=-.5 and a[3]<=VIEW.X+.5 and a[4]<=VIEW.Y+.5
-if not ok then report("MAPFILTER64 bounds diagnostic",why or "element",table.concat(a,","),"viewport",VIEW.X,VIEW.Y)end
-assert(ok,"map element outside screen "..tostring(why))
-end
-local shot,pics=shooter()
-local g=assert(pg:FindFirstChild("NYDLife"))
-for _,q in ipairs({{"phone",Vector2.new(844,390),1},{"tablet",Vector2.new(1180,820),4},{"portrait",Vector2.new(390,844),1}})do
-VIEW=q[2]G.quality=q[3]frames(4)if L.isOpen()then L.close()end L.go(nil)L.mapFilter="all"
-local t=os.clock()L.open()local build=os.clock()-t frames(3)
-local root=assert(g:FindFirstChild("CityMap",true),"city map not open")
-local function ui_(n)local f=assert(root:FindFirstChild(n,true),"missing "..n)return f end
-local At=module("Atlas")local list=ui_("MapPlaces")
-local M_=L.mapObject()assert(M_,"no map object")
-local function visible()local set={}for _,s in ipairs(points)do set[s.id]=ui_("MapIcon_"..s.id).Visible end return set end
-local all=visible()for _,s in ipairs(points)do assert(all[s.id],"hidden at the start "..s.id)local pin=ui_("MapIcon_"..s.id)assert(pin.Text==""and pin:FindFirstChild("Drawing"),"a sign with letters "..s.id)end
-local buttons={ui_("MapClose"),ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
-for i=1,3 do buttons[#buttons+1]=ui_("MapZoom_"..i)end
-for i,b in ipairs(buttons)do
-local a=rect(b)bounded(a,b.Name)assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
-for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"map controls overlap "..b.Name.." "..buttons[j].Name)end
-end
-local kinds={}for _,s in ipairs(points)do local k=At.kind(s)assert(At.BY[k],"no sign for "..s.kind)kinds[k]=(kinds[k]or 0)+1 end
-for k in pairs(kinds)do local a=rect(ui_("MapKind_"..k))assert(a[4]-a[2]>=39.9,"small line "..k)end
-shot(q[1]=="phone"and "phone_map"or q[1]=="tablet"and "land_map"or "port_map")
-if q[1]=="tablet"then
-L.pick(by.bank)M_.glide(by.bank.p.X,by.bank.p.Z,1.7)local t2=os.clock()while os.clock()-t2<1.6 do frames(1)task.wait()end shot("land_mapbank")L.pick(nil)
-end
-L.filterMap("near")local near_=visible()local n=0 for _,on in pairs(near_)do if on then n+=1 end end assert(n==12,"nearest "..n)
-local rows={}for _,r in ipairs(list:GetChildren())do local id=r.Name:match("^MapRow_(.+)$")if id then rows[#rows+1]={r=r,s=by[id]}end end
-table.sort(rows,function(a_,b_)return a_.r.Position.Y.Offset<b_.r.Position.Y.Offset end)
-local x,z=v.x,v.z local expected=table.clone(points)local function distance(s)return(s.p.X-x)^2+(s.p.Z-z)^2 end
-table.sort(expected,function(a,b)local da,db=distance(a),distance(b)return da==db and a.id<b.id or da<db end)
-assert(#rows==12)for i,r in ipairs(rows)do assert(r.s==expected[i],"nearest list order")assert(near_[r.s.id])end
-for _,group in ipairs({"ПОДРАБОТКИ","АКТИВНОСТИ"})do L.filterMap(group)local vis=visible()for _,s in ipairs(points)do assert(vis[s.id]==(At.BY[At.kind(s)].group==group),"wrong sign in "..group.." "..s.id)end end
-L.filterMap("invalid")assert(L.mapFilter=="АКТИВНОСТИ","invalid filter accepted")
-local target=assert(by.bank)L.go(target,true)L.pick(target)frames(2)
-assert(ui_("MapIcon_bank").Visible and ui_("MapPlaceCard").Visible and L.nav==target,"destination lost")
-local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute"))bounded(card,"MapPlaceCard")bounded(go,"MapRoute")
-assert(go[4]-go[2]>=39.9 and go[3]-go[1]>=39.9 and go[1]>=card[1]and go[2]>=card[2]and go[3]<=card[3]+.5 and go[4]<=card[4]+.5,"route target outside card/small")
-for _,b2 in ipairs(buttons)do assert(not overlap(card,rect(b2)),"card covers "..b2.Name)end
-local parts=0 for _,f in ipairs(ui_("MapSheet"):GetChildren())do if f.Name=="MapWayPart"then parts+=1 end end assert(parts>=1,"no line to the goal")
-if q[1]~="tablet"then shot(q[1]=="phone"and "phone_mapcard"or "port_mapcard")end
-L.go(nil)M_.mark(R.origin+500,2000)frames(3)assert(L.nav and L.nav.kind=="mark"and ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="mark","mark not set")M_.mark(R.origin-500,2900)frames(2)assert(math.abs(L.nav.p.X-(R.origin-500))<.1)L.go(nil)frames(3)assert(not ui_("MapRoutePin").Visible,"mark not removed")
-local custom={kind="frame",name="ГОРОДСКОЙ КАДР",icon="📷",p=Vector3.new(R.origin+2930,0,365)}L.go(custom,true)L.pick(custom)frames(3)assert(ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="frame","custom map endpoint hidden")L.go(nil)
-local homeGate=G.estate.homeGate()local homeRoute={kind="home",icon="🏠",name=homeGate.f.title,p=homeGate.p}L.go(homeRoute,true)L.pick(homeRoute)assert(ui_("MapRoutePin").Visible,"home route without a flat")L.go(nil)frames(3)
-M_.zoomBy(.1)local far=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then far+=1 end end
-M_.zoomBy(20)local close_=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then close_+=1 end end
-report("MAPFILTER64 tiles from afar",far,"near by",close_)assert(close_>=1 and close_<=6)
-L.filterMap("all")for _=1,3 do L.filterMap("near")L.filterMap("ПОДРАБОТКИ")end
-L.close()assert(not root.Parent and not L.isOpen(),"map close leaked root")
-L.open()local again=assert(g:FindFirstChild("CityMap",true))assert(L.mapFilter=="ПОДРАБОТКИ"and again:FindFirstChild("MapKind_taxi",true),"session filter not retained")L.close()
-report("MAPFILTER64",q[1],"points",count,string.format("build %.1fms",build*1000))
-end
-do 
-ui.radar.noPlan=true place({x=R.origin-640+13,y=0,z=1500,yaw=2.4})L.go(by.store5 or by.bank,true)player:SetAttribute("Wanted",2)for q=1,260 do v.speed=40 flow.protect=flow.time+3 frames(1,1/30,20)end
-report("MAPFILTER64 police dots on the small map",#street.cops)
-for _,q in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)}})do VIEW=q[2]frames(8)shot(q[1].."_minimap")end L.go(nil)player:SetAttribute("Wanted",0)frames(3)
-end
-VIEW=Vector2.new(844,390)frames(3)player:SetAttribute("Wanted",0)
-G.estateNet:FireServer("home")wait_(1.5)
-local room=player:GetAttribute("InApartment")assert(type(room)=="string","home arrival missing")
-local gate for _,g_ in ipairs(G.estate.gates)do if g_.f.id==room then gate=g_ break end end assert(gate,"actual home gate absent")
-L.mapFilter="near"L.open()frames(3)local mapRoot=assert(g:FindFirstChild("CityMap",true),"map at home missing")
-assert(mapRoot:FindFirstChild("MapExitHint",true).Visible,"indoor map exit hint absent")
-local list=assert(mapRoot:FindFirstChild("MapPlaces",true))local actual={}
-for _,r in ipairs(list:GetChildren())do if r:IsA("TextButton")and r.Name:find("^MapRow_")then actual[#actual+1]=r end end
-table.sort(actual,function(a,b)return a.Position.Y.Offset<b.Position.Y.Offset end)
-local expected=table.clone(points)
-local function d2(s)return(s.p.X-gate.p.X)^2+(s.p.Z-gate.p.Z)^2 end
-table.sort(expected,function(a,b)local da,db=d2(a),d2(b)return da==db and a.id<b.id or da<db end)
-assert(#actual==12,"home nearest count")
-for i,r in ipairs(actual)do assert(r.Name=="MapRow_"..expected[i].id,"indoor nearest from wrong coordinate")end
-report("MAPFILTER64 home exit anchor",room,expected[1].id)
-L.close()L.mapFilter=beforeFilter L.go(priorNav,priorManual)G.quality=oldQuality
-assert(pr.cash==before,"map modified wallet")pr.daily=oldDaily
-_G.DUMP=table.concat(pics,"\n")
-report("MAPFILTER64 PASS all groups, sorted nearest, pin visibility, active route, three sizes and cleanup")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
