@@ -1,4 +1,4 @@
-local PART={parkindex64=true,source63=true}
+local PART={orbitcamera=true,orbitmodal=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,102 +4627,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("parkindex64",function()
-wait_(2)
-local optimized=type(flow.parkingIndexCheck)=="function"
-local total=R.space and 6 or 0
-for i,g in ipairs(R.greens or{})do if R.greenUse(i)=="parking"then
-local L=math.max(g[3]-g[1],g[4]-g[2])
-for k=0,math.floor((L-12)/12)-1 do for _,row in ipairs({-1,1})do if(k*5+row+i*3)%4==0 then total+=1 end end end
-end end
-assert(total>100,"static parking fixture unavailable")
-local samples,visits,full=nil,0,0
-flow:profile(function(name,f)
-if name~="t.park"then return f end
-return function(v)
-local t=os.clock()f(v)local elapsed=(os.clock()-t)*1000
-if samples then
-samples[#samples+1]=elapsed full+=total
-if optimized then local n,k=flow:parkingVisits()assert(n==total,"parking index changed static slots")visits+=k else visits+=total end
-end
-end
-end)
-local oldQuality,oldAuto,oldEnabled=G.quality,G.automatic,flow.enabled
-G.automatic=false flow.enabled=true
-local maxActive,checks,sumCalls,sumVisits,sumFull,sumMs,sumHits,sumMisses=0,0,0,0,0,0,0,0
-local function verify(q,label,p)
-if not optimized then return end
-local n,k,active,relevant=flow:parkingIndexCheck(p or v,q)
-assert(n==total and k>=relevant and k<=n and active<=relevant,"parking invariant mismatch")
-checks+=1 maxActive=math.max(maxActive,active)
-report("PARKINDEX64 check",label,"quality",q,"total",n,"candidate visits",k,"active",active,"relevant",relevant)
-end
-local function waitPool(seconds)
-local t=os.clock()repeat
-local n=0 for _,b in pairs(flow.pool)do n+=#b end
-if n>12 then return end
-wait_(.2)
-until os.clock()-t>seconds
-end
-if optimized then
-local n,k=flow:parkingIndexCheck({x=math.huge,z=0},1)assert(k==n,"non-finite coordinate must use original scan")
-end
-local spots={{-640,1300,"sixth"},{170,1900,"fifth"},{-2010,2200,"west"},{1840,2600,"third"},{810,4200,"uptown"}}
-for _,q in ipairs({1,4,1})do
-G.quality=q flow.quality=q
-local a=spots[1]
-place({x=R.origin+a[1],y=0,z=a[2],yaw=0})frames(12)
-waitPool(8)flow.fill=flow.time+3 frames(30,1/30,5)
-verify(q,"spawn active")
-for _,p in ipairs(spots)do
-verify(q,"before teleport "..p[3],{x=R.origin+p[1],z=p[2]})
-place({x=R.origin+p[1],y=0,z=p[2],yaw=0})frames(15,1/30,5)
-verify(q,"after teleport "..p[3])
-samples={}visits,full=0,0
-local h0,m0,h1,m1=0,0,0,0
-if optimized then local _,_,h,m=flow:parkingVisits()h0,m0=h or 0,m or 0 end
-frames(150,1/30,10)
-if optimized then local _,_,h,m=flow:parkingVisits()h1,m1=h or 0,m or 0 end
-local values=samples samples=nil
-local sum=0 for _,t in ipairs(values)do sum+=t end table.sort(values)
-local n=#values assert(n>0,"parking profile did not collect samples")
-report("PARKINDEX64 timing",p[3],"q",q,"calls",n,"visits",visits,"full",full,
-string.format("mean %.5f ms median %.5f p95 %.5f peak %.5f",sum/n,values[math.ceil(n*.5)],values[math.ceil(n*.95)],values[n]))
-sumCalls+=n sumVisits+=visits sumFull+=full sumMs+=sum
-sumHits+=h1-h0 sumMisses+=m1-m0
-verify(q,"settled "..p[3])
-end
-end
-if optimized then assert(checks>=45 and maxActive>0,"active parked cars/index transitions not exercised")end
-report("PARKINDEX64 total","optimized",optimized,"slots",total,"calls",sumCalls,"visits",sumVisits,"old full visits",sumFull,
-string.format("mean %.5f ms visits saved %.1f%%",sumMs/sumCalls,100*(1-sumVisits/sumFull)),"checks",checks,"max active",maxActive,"cache hits",sumHits,"misses",sumMisses)
-G.quality=oldQuality flow.quality=oldQuality G.automatic=oldAuto flow.enabled=oldEnabled
-end)
-guard("source63",function()
-wait_(2)
-local pr=H.profile[me]assert(pr,"wallet unavailable")
-local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")assert(assets,"asset shelf missing")
-local count=0
-for i,m in ipairs(Motors)do if m.sourceCabin and not m.auctionOnly then
-count+=1
-local asset=assets:FindFirstChild(m.asset.."_v3")
-local readyBefore=Motors.sourceReady(m)local previousIndex,previousRig,previousSpec=index,rig,spec
-local before,owned=pr.cash,pr.owned[m.id]pr.cash=math.max(pr.cash,m.price+1000)local testCash=pr.cash
-pr.owned[m.id]=nil
-if asset then asset.Parent=nil end
-local ok,e=pcall(function()
-assert(not Motors.sourceReady(m),"missing model still marked ready")
-assert(INVOKE("Shop","buy",m.id)=="loading"and pr.cash==testCash and not pr.owned[m.id],"money spent on unavailable source model")
-index=i assert(spawn()==false and rig==previousRig and spec==previousSpec,"procedural fallback rendered for source model")
-end)
-if asset then asset.Parent=assets end
-index=previousIndex pr.cash=before pr.owned[m.id]=owned
-assert(ok,e)
-assert(Motors.sourceReady(m)==readyBefore,"readiness failed to recover after source restored")
-report(m.id,"unavailable source sale and fallback blocked")
-end end
-assert(count==3,"three approved source models must remain in catalogue")
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4730,6 +4634,112 @@ index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
+guard("orbitcamera",function()
+local oldView=VIEW
+local oldTraffic=flow.enabled flow.enabled=false
+local T,K=Enum.UserInputType,Enum.KeyCode
+local function pointer(typ,x,y,key)return{UserInputType=typ,KeyCode=key or K.Unknown,Position=Vector3.new(x,y,0)}end
+local function update(n)
+local cf=C(v.x,v.y,v.z)*A(0,-v.yaw,0)
+for i=1,n do view(1/30,cf,cf)end
+return camera.CFrame
+end
+local function az(cf)local d=cf.Position-Vector3.new(v.x,v.y,v.z)return math.atan2(d.X,d.Z)end
+local function angle(a,b)return math.abs(D.turn(a-b))end
+local function reset(mode)cameraMode=mode setMode()motion.sweepAt=nil update(3)end
+place({x=R.origin-640+13,y=0,z=1300,yaw=0})v.speed=0 v.travel=0 v.grade=0
+for n,size in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do
+VIEW=size ui:layout(size.X,size.Y)
+reset(n==2 and 2 or 1)
+local x,y=size.X*.5,size.Y*.52
+local h=math.min(size.X,size.Y)
+local free=Vector3.new(x,y,0)
+assert(canOrbit()and ui:cameraFree(free),"no free screen at "..tostring(size))
+local base=update(1)
+local px,py=(ui.width-302+170)*ui.scale,(ui.height-254+120)*ui.scale
+assert(not ui:cameraFree(Vector3.new(px,py,0)),"pedal hit box")
+local pedal=pointer(T.Touch,px,py)
+Input.InputBegan:Fire(pedal,false)pedal.Position+=Vector3.new(75,-40,0)Input.InputChanged:Fire(pedal,false)Input.InputEnded:Fire(pedal)
+assert(motion.orbit.goalYaw==0 and angle(az(update(8)),az(base))<.03,"pedal rotated camera")
+local finger=pointer(T.Touch,x,y)
+Input.InputBegan:Fire(finger,false)
+local other=pointer(T.Touch,px,py)Input.InputBegan:Fire(other,false)
+other.Position+=Vector3.new(-140,-65,0)Input.InputChanged:Fire(other,false)Input.InputEnded:Fire(other)
+assert(motion.orbit.drag==finger and motion.orbit.goalYaw==0,"another finger stole camera")
+finger.Position+=Vector3.new(h*.48,h*.12,0)Input.InputChanged:Fire(finger,true)
+local side=update(28)
+assert(angle(az(side),az(base))>.8 and motion.orbit.pitch>.1,"touch orbit/pitch missing")
+local carAt=Vector3.new(v.x,v.y+2.1,v.z)
+assert(side.LookVector:Dot((carAt-side.Position).Unit)>.92,"camera not looking at car")
+Input.InputEnded:Fire(finger)
+assert(not motion.orbit.drag and angle(az(update(90)),az(side))<.06,"parked angle not retained")
+reset(1)
+local click=pointer(T.MouseButton2,x,y)
+Input.InputBegan:Fire(click,false)Input.InputChanged:Fire(pointer(T.MouseMovement,x-h*.37,y),false)
+Input.InputEnded:Fire(click)
+assert(angle(az(update(28)),az(base))>.65,"mouse orbit missing")
+reset(1)
+local right=pointer(T.Gamepad1,.9,.42,K.Thumbstick2)Input.InputChanged:Fire(right,false)
+update(25)right.Position=Vector3.zero Input.InputChanged:Fire(right,false)
+assert(motion.orbit.yaw>.75 and motion.orbit.pitch>.05,"right stick orbit missing")
+v.speed=26 update(150)v.speed=0
+assert(math.abs(motion.orbit.yaw)<.03 and motion.orbit.w<.04,"chase did not return smoothly")
+reset(1)
+local touch=pointer(T.Touch,x,y)Input.InputBegan:Fire(touch,false)touch.Position+=Vector3.new(h*.5,0,0)Input.InputChanged:Fire(touch,false)Input.InputEnded:Fire(touch)
+update(25)
+local wall={}
+assert(R.space.add(C(v.x+8,v.y+5,v.z),Vector3.new(1,10,70),Enum.Material.Concrete,nil,wall),"wall setup")
+local raw=motion.chase(1/30,v,spec,false)
+local actual=update(2).Position
+R.space.clear(wall)
+assert(raw.X>v.x+10 and actual.X<v.x+8,"manual orbit crossed wall: "..tostring(actual))
+Input.WindowFocusReleased:Fire()
+assert(motion.orbit.drag==nil and motion.orbit.sx==0 and motion.orbit.goalYaw==0,"focus lost left stale input")
+reset(3)
+local ignored=pointer(T.Touch,x,y)Input.InputBegan:Fire(ignored,false)ignored.Position+=Vector3.new(90,60,0)Input.InputChanged:Fire(ignored,false)Input.InputEnded:Fire(ignored)
+assert(motion.orbit.goalYaw==0 and not motion.orbit.drag,"cabin intercepted orbit")
+report("orbitcamera",size.X,size.Y,"touch mouse stick wall pedal OK",string.format("yaw=%.1f pitch=%.1f",math.deg(angle(az(side),az(base))),math.deg(math.atan2(side.Position.Y-v.y,math.max(1,(side.Position-carAt).Magnitude)))))
+end
+reset(1)VIEW=oldView ui:layout(VIEW.X,VIEW.Y)flow.enabled=oldTraffic
+end)
+guard("orbitmodal",function()
+VIEW=Vector2.new(1180,820)ui:layout(VIEW.X,VIEW.Y)
+cameraMode=1 setMode()motion.sweepAt=nil v.speed=0
+assert(G.career and G.life and G.radio and G.estate,"modal modules not loaded")
+local T,K=Enum.UserInputType,Enum.KeyCode
+local function touch()return{UserInputType=T.Touch,KeyCode=K.Unknown,Position=Vector3.new(VIEW.X*.5,VIEW.Y*.52,0)}end
+local right={UserInputType=T.Gamepad1,KeyCode=K.Thumbstick2,Position=Vector3.new(.95,.3,0)}
+local function clear()
+assert(not motion.orbit.drag and motion.orbit.sx==0 and motion.orbit.sy==0 and motion.orbit.goalYaw==0,"modal left camera input captured")
+end
+local function begin()
+assert(canOrbit())
+local finger=touch()Input.InputBegan:Fire(finger,false)
+finger.Position+=Vector3.new(90,40,0)Input.InputChanged:Fire(finger,false)
+assert(motion.orbit.drag==finger and math.abs(motion.orbit.goalYaw)>.1,"free drag not captured")
+Input.InputChanged:Fire(right,false)assert(motion.orbit.sx>.1,"right stick not captured")
+return finger
+end
+local function exercise(name,open_,close_)
+local finger=begin()
+open_()assert(not canOrbit(),name.." did not block orbit")
+finger.Position+=Vector3.new(120,50,0)Input.InputChanged:Fire(finger,false)
+Input.InputChanged:Fire(right,false)clear()
+local blocked=touch()Input.InputBegan:Fire(blocked,false)blocked.Position+=Vector3.new(80,40,0)Input.InputChanged:Fire(blocked,false)clear()
+close_()assert(canOrbit(),name.." did not restore orbit")
+finger.Position+=Vector3.new(90,30,0)Input.InputChanged:Fire(finger,false)clear()
+Input.InputEnded:Fire(blocked)Input.InputEnded:Fire(finger)
+local fresh=begin()Input.InputEnded:Fire(fresh)motion.orbitCancel()
+report("orbitmodal",name,"blocked and resumed")
+end
+exercise("phone",function()G.career.open()end,G.career.close)
+exercise("radio",G.radio.toggle,G.radio.close)
+exercise("map",G.life.open,G.life.close)
+exercise("settings",G.estate.settings,G.estate.settings)
+exercise("purchase",function()G.purchase=true end,function()G.purchase=false end)
+exercise("garage",toGarage,function()launch(false)motion.sweepAt=nil end)
+cameraMode=1 setMode()
+end)
 for third=0,2 do guard("roads"..third,function()
 flow.enabled=false
 local bad,km,done,n={},0,0,0
