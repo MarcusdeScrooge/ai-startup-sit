@@ -1,4 +1,4 @@
-local PART={start=true,cops=true}
+local PART={start=true,cops81=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4590,6 +4590,23 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("cops81",function() 
+for i,m in ipairs(Motors)do if m.name=="SOVEREIGN"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+for _,unit in ipairs({"patrol","heavy","swat"})do
+local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
+for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
+if not k_ then report("COPS81 no",unit)continue end
+for _,sp in ipairs({40,100})do
+for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
+k_.out=1e9 k_.dead=nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=math.pi k_.v.speed=0
+spawn()place({x=R.origin-640+13,y=0,z=1470,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi v.yaw=math.pi flow.protect=flow.time+3
+local x0,z0=k_.v.x,k_.v.z local least,line=sp,{}
+for q=1,60 do if v.serial==0 and q<20 then v.speed=sp v.yaw=math.pi v.travel=math.pi end flow.protect=flow.time+3 rt=1 frames(1,1/30,9e9)least=math.min(least,v.speed)if q%6==0 and q<=36 then line[#line+1]=string.format("%d:%.0f/%.0f",q,v.speed,v.z-1470)end end rt=0
+report(string.format("COPS81 %s mass %d at %d: least speed %.0f, it moved %.1f studs, blows %d, hit %s | %s | failed %s frozen %s",unit,k_.box.mass or 0,sp,least,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),v.serial,v.hit and v.hit.kind.." "..math.floor(v.hit.power)or "-",table.concat(line," "),tostring(v.failed),tostring(v.crashComplete)))
+end
+end
+player:SetAttribute("Wanted",0)chase.clear()report("COPS81 PASS")
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4840,13 +4857,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("cops",function()
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})player:SetAttribute("Wanted",4)
-local most,kit=0,""local shown=0
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)
-most=math.max(most,#street.cops)if street.cops[1]then kit=street.cops[1].model:GetAttribute("Kit")or "?"shown=0 for _,l in ipairs(street.cops[1].lights)do if l.part.Transparency<.5 then shown+=1 end end end end
-report("police cars chasing: most",most,"body",kit,"lights on",shown)player:SetAttribute("Wanted",0)frames(60)report("after the chase",#street.cops)
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
