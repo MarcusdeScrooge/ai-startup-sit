@@ -1,4 +1,4 @@
-local PART={swat=true}
+local PART={armour89=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4698,27 +4698,30 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("swat",function() 
-local V=Vector3.new local group=workspace:WaitForChild("MidtownPatrol")local W=_G.NYDWanted local pr=H.profile[me]assert(W and W.add,"wanted")
-me:SetAttribute("Wanted",0)task.wait(.1)W.add(me,1,"shots")assert(me:GetAttribute("Wanted")==1)for _=1,3 do W.add(me,1,"cop")end report("SWAT three officers down at once: stars",me:GetAttribute("Wanted"))assert(me:GetAttribute("Wanted")==2)
-for _=1,30 do W.add(me,1,"cop")end assert(me:GetAttribute("Wanted")==2,"stars fly")me:SetAttribute("Wanted",0)task.wait(.1)W.add(me,1,"robbery")W.add(me,9,"alarm")assert(me:GetAttribute("Wanted")==4,"alarm gives "..tostring(me:GetAttribute("Wanted")))me:SetAttribute("Wanted",0)
-local bank for _,q in ipairs(R.stores)do if q.kind=="trust"then bank=q end end assert(bank,"no big bank")
-local spots={{"trust hall, rifle",bank.frame,V(0,3.4,12),V(0,2,-34),4,true},{"trust corner, rifle",bank.frame,V(15,3.4,28),V(8,2,-34),4,true},{"trust hall, no weapon",bank.frame,V(3,3.4,10),V(0,2,-34),3,false},{"street, rifle",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),4,true},{"street, five stars",CFrame.new(R.origin-640+26,0,1500),V(0,3.4,0),V(-22,2,40),5,true}}
-for _,q in ipairs(spots)do
-me:SetAttribute("Wanted",0)task.wait(.4)local ch=onFoot((q[2]*CFrame.new(q[3])).Position)if q[6]then hold_("rifle")else ch.Humanoid:UnequipTools()for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=nil end end end v.x,v.z=R.origin+1200,1100 v.speed=0 live_(1.2)me:SetAttribute("CarPos",V(R.origin+1200,0,1100))me:SetAttribute("Wanted",q[5])live_(.3)
-local march=marcher(ch)local first,shots,lines={},{},{}local con=group.ChildAdded:Connect(function(p)if p.Name=="Tracer"then local a=p.CFrame*V(0,0,p.Size.Z/2)local best,bd for _,m in ipairs(group:GetChildren())do local r=m:FindFirstChild("HumanoidRootPart")if r then local d=(r.Position-a).Magnitude if not bd or d<bd then best,bd=m,d end end end if best then shots[best]=(shots[best]or 0)+1 first[best]=first[best]or os.clock()end end end)
-local why={}_G.NYDCopTrace=function(a,vis,calm,can,fire,face,dist,hands,rel,aim,wait,sq,ray)if ray and not vis then local h=ray.Instance local n=h:GetFullName():find("Walker")and "walker"or h:GetFullName():sub(-40).." "..tostring(h.Size).." t"..h.Transparency why[n]=(why[n]or 0)+1 end local k=(vis and "v"or "-")..(calm and "c"or "-")..(can and "F"or "-")..(fire and "f"or "-")..(face and "l"or "-")..(hands and "h"or "t")..(aim and(aim>0 and "a"or "w")or "-")..(wait>0 and "r"or "-")..(Force_ and ""or "")why[k]=(why[k]or 0)+1 end
-local seen,idle,near={},{},{}local t0=os.clock()local stamp=0 local last={}local hp0=ch.Humanoid.Health
-while os.clock()-t0<16 do local dt=.1 task.wait(dt)if ch.Humanoid.Health<60 then ch.Humanoid.Health=100 end if os.clock()-t0>stamp and stamp<12 then stamp+=4 me:SetAttribute("PatrolAt",(q[2]*CFrame.new(q[4])).Position)me:SetAttribute("PatrolYaw",0)me:SetAttribute("PatrolTime",workspace:GetServerTimeNow())end march(dt)for _,m in ipairs(workspace.ApexWorld.Manhattan:GetChildren())do if m.Name:sub(1,6)=="Walker"then m.Parent=nil end end 
-for _,m in ipairs(group:GetChildren())do local r=m:FindFirstChild("HumanoidRootPart")local h=m:FindFirstChildOfClass("Humanoid")if r and h and h.Health>0 then
-local rp=RaycastParams.new()rp.FilterDescendantsInstances={group}rp:AddToFilter(R.glass)local d=ch.HumanoidRootPart.Position-m.Head.Position local hit=workspace:Raycast(m.Head.Position,d,rp)local eyes=(not hit or hit.Instance:IsDescendantOf(ch))and d.Magnitude<90 and not m:GetAttribute("Guard")
-near[m]=math.min(near[m]or 1e9,d.Magnitude)if eyes then seen[m]=(seen[m]or 0)+(first[m]and 0 or dt)local moved=(r.Position-(last[m]or r.Position)).Magnitude if moved<.05 and not(first[m])then idle[m]=(idle[m]or 0)+dt end end last[m]=r.Position end end end
-con:Disconnect()local n,sum,worst,all,mute=0,0,0,0,0 for m,t in pairs(seen)do n+=1 if first[m]then sum+=t worst=math.max(worst,t)elseif t>1.5 then mute+=1 worst=math.max(worst,t)end all+=shots[m]or 0 end local still=0 for _,v_ in pairs(idle)do still=math.max(still,v_)end local close=""for _,d in pairs(near)do close..=" "..math.floor(d)end
-report("SWAT",q[1],"officers with a free line",n,"never fired",mute,"first shot after",string.format("%.1f s, worst %.1f s",n>mute and sum/(n-mute)or -1,worst),"shots",all,"stood still before it",string.format("%.1f s",still),"nearest",close)
-local w_=""do local l={}for k,c in pairs(why)do l[#l+1]={k,c}end table.sort(l,function(a,b)return a[2]>b[2]end)for i=1,math.min(#l,7)do w_..=" "..l[i][1].."="..l[i][2]end end report("  states (visible calm canFire firing facing tool aim ready)",w_,"excluded",H.force.excluded(me),"stage",me:GetAttribute("InStore"),me:GetAttribute("InScene"))
-if q[6]then assert(n>=2 and n>mute,"nobody fires")assert(worst<4.2,"they stand and look for "..worst)end
-end
-me:SetAttribute("Wanted",0)player.Character.Humanoid:UnequipTools()player:SetAttribute("OnFoot",false)live_(.5)report("SWAT PASS")
+guard("armour89",function() 
+local V=Vector3.new local F,Ar=H.force,module("Armour")local C5=F.tiers[5].tank local delay0,jit0=C5.delay,C5.arrivalJitter C5.delay,C5.arrivalJitter=.2,0
+local btr for i,m in ipairs(Motors)do if m.id=="street_btr"then btr=i end end assert(btr)local t0=os.clock()while not G.kit3("btr_v3")and os.clock()-t0<60 do wait_(.5)end assert(G.kit3("btr_v3")and G.kit3("btr_t3"),"no body")
+local y,p=Ar.angles(V(0,6.52,-200))assert(math.abs(y)<.01 and math.abs(p)<.01)y=Ar.angles(V(200,6.5,-3))assert(math.abs(y+math.pi/2)<.03)y,p=Ar.angles(V(0,400,-200))assert(p==Ar.HIGH)
+local at0=V(R.origin-640+13,3,1500)onFoot(at0)live_(.5)local tool_=Instance.new("Tool")tool_.Name="Held"tool_.RequiresHandle=false tool_.Parent=player.Character local u,st local clock_=os.clock()for q=1,1500 do me:SetAttribute("SearchFrom",nil)me:SetAttribute("Wanted",5)player:SetAttribute("Wanted",5)clock_+=.1 st=F.step(me,clock_)if q%20==0 then live_(.05)end local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")if h then h.Health=h.MaxHealth end if st and st.tank and st.tank.pos then st.tank.stop=math.min(st.tank.stop,8)if q>60 then break end end end live_(.3)tool_:Destroy()
+local su=st and st.tank report("ARMOUR89 on the server",su~=nil,su and tostring(su.pos))assert(su and su.pos,"the army does not come")if not(street.force.tank and street.force.tank.frame)then street.force.event("move",{"tank",su.pos,su.axis,su.pos+su.axis*50,true,false})end u=street.force.tank
+report("ARMOUR89 carrier here",u~=nil,u and u.frame and tostring(u.frame.Position))assert(u,"no carrier")
+local function lie(pos,i,how)local before=me:GetAttribute("Stolen")footRemote:FireServer("hijack",pos,i,how)live_(.5)return me:GetAttribute("OnFoot")~=true end
+assert(not lie(player.Character.HumanoidRootPart.Position,btr,"tank"),"a carrier from afar")assert(not lie(player.Character.HumanoidRootPart.Position,btr,nil),"a carrier out of the air")
+local side=u.frame*V(7,3,2)onFoot(side)live_(.4)local hrp=player.Character.HumanoidRootPart hrp.CFrame=CFrame.new(u.frame*V(7,3,2))me:SetAttribute("Wanted",5)player:SetAttribute("Wanted",5)clock_+=.1 F.step(me,clock_)task.wait()report("ARMOUR89 state","exit",u.exit,"down",u.down,"hull",u.Hull~=nil,"place",tostring(u.frame:PointToObjectSpace(hrp.Position)),"same",street.force.tank==u)if street.force.tank~=u then street.force.event("move",{"tank",su.pos,su.axis,su.pos+su.axis*50,true,false})u=street.force.tank end u.exit=nil street.copDoors(hrp.Position.X,hrp.Position.Z)local pr=street.copPrompt
+report("ARMOUR89 prompt",pr and pr.Enabled,pr and pr.ObjectText,pr and pr.HoldDuration)assert(pr and pr.Enabled and pr.ObjectText:find("БТР"),"no prompt")
+C5.delay,C5.arrivalJitter=delay0,jit0 local where=u.frame.Position street.takeCop(street.copBest)live_(1)report("ARMOUR89 taken",Motors[index].id,"foot",street.on,"server foot",me:GetAttribute("OnFoot"),"hot",H.atelier.hustle and H.atelier.hustle.model(me),"their carrier",street.force.tank~=nil,"kit",rig.kit and rig.kit.name)
+assert(index==btr and not street.on and me:GetAttribute("OnFoot")~=true and street.force.tank==nil and rig.kit.name=="btr_v3"and H.atelier.hustle.model(me)=="street_btr"and F.step(me,clock_+.2).tank==nil)assert((V(v.x,0,v.z)-where*V(1,0,1)).Magnitude<12,"thrown away")
+me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)chase.clear()live_(.4)
+local K=G.cannon assert(K and#K.parts==3,"turret "..tostring(K and#K.parts))place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 live_(1.5)local body=rig.body.PrimaryPart.CFrame local gun for _,q in ipairs(K.parts)do if q.gun then gun=q.p end end
+local l=body:PointToObjectSpace(gun.Position)report("ARMOUR89 gun ahead",tostring(l),"yaw",K.yaw,"ready",K.ready(),"button",ui.hopOn)assert(l.Z<-5 and math.abs(l.X)<1.6 and l.Y>5.8 and l.Y<8,"gun off its place")assert(ui.hopOn)
+local dirs=0 local foe=dummy((body*CFrame.new(0,3,-70)).Position,true)local hum=foe:FindFirstChildOfClass("Humanoid")hum.MaxHealth=1000 hum.Health=1000 K.aim=foe.HumanoidRootPart.Position local ok=K.fire()assert(ok and not K.fire(),"fires twice")live_(1.6)
+report("ARMOUR89 shell",hum.Health,"button text while loading",K.ready())assert(hum.Health<900,"the shell did nothing")local h1=hum.Health footRemote:FireServer("cannon",foe.HumanoidRootPart.Position)live_(.2)for _=1,5 do footRemote:FireServer("cannon",foe.HumanoidRootPart.Position)live_(.1)end live_(1.2)local h2=hum.Health report("ARMOUR89 a quick finger",h1,"->",h2)assert(h1-h2<230,"no loading time")foe:Destroy()
+footRemote:FireServer("cannon",V(0/0,1,1))footRemote:FireServer("cannon",V(1e9,1,1))live_(.3)
+me:SetAttribute("CarHealth",100)F.hit(me,V(0,0,1),V(0,0,-1),10)local left=me:GetAttribute("CarHealth")report("ARMOUR89 armour",left)assert(left>97.5 and left<99.5)
+cameraMode=3 setMode()live_(.5)local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)report("ARMOUR89 eye",tostring(eye))assert(eye.Y>7)cameraMode=1 setMode()
+for _=1,240 do v.throttle=1 frames(1,1/60)end report("ARMOUR89 speed",math.floor(v.speed))
+for i,m in ipairs(Motors)do if m.id=="street_corolla"then index=i end end spawn()live_(.4)assert(#K.parts==0 and not K.fire(),"a gun on a saloon")
+me:SetAttribute("CarHealth",100)report("ARMOUR89 PASS")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
