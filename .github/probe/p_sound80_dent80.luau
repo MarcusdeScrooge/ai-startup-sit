@@ -1,4 +1,4 @@
-local PART={jump=true,physics=true}
+local PART={sound80=true,dent80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,75 +4673,33 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("jump",function()
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()flow.enabled=false
-local all={}
-local function run_(x,z,yaw,speed)
-place({x=R.origin+x,y=0,z=z,yaw=yaw})v.cool=0 v.dy=0 v.airborne=false show(v.x,v.z,false)
-do local y=R.space.sample(v.x,v.z)if not y then return end v.y=y end
-local t0,y0,peak,far,dy0,n=nil,0,0,0,0,0
-local ph,pd=v.y,0
-v.speed=speed
-for i=1,300 do
-if i%60==0 then show(v.x,v.z,false)task.wait()end
-local was=v.airborne
-local dyb=v.dy or 0
-if not D.step(R,spec,v,1,0,false,1/120)then break end
-if v.speed>speed then v.speed=speed end
-if v.airborne and not was then t0=i y0=v.y peak=0 far=0 dy0=v.dy n+=1 pd=dyb ph=v.x end
-if v.airborne then peak=math.max(peak,v.y-y0)far+=math.abs(v.speed)/120 end
-if was and not v.airborne and t0 then all[#all+1]={(i-t0)/120,peak,far,dy0,y0-v.y,x,math.floor(v.x-R.origin),math.floor(v.z),speed,v.serial}t0=nil end
-if v.failed or v.crashComplete then break end
-if math.abs(v.speed)<8 and i>200 then break end
-end
-end
-local g={1e9,1e9,-1e9,-1e9}
-for _,e in ipairs(R.edges)do if e.name=="CENTRAL PARK"or e.name=="CENTRAL PARK W"or e.name=="CENTRAL PARK S"then
-for _,p in ipairs({e.a,e.b})do g[1]=math.min(g[1],p.x-R.origin)g[2]=math.min(g[2],p.z)g[3]=math.max(g[3],p.x-R.origin)g[4]=math.max(g[4],p.z)end end end
-if g[1]>1e8 then g={-1400,-2300,300,-60}end
-report("park",g[1],g[2],g[3],g[4])
-local n=0
-for x=g[1],g[3],140 do for z=g[2],g[4],150 do
-show(R.origin+x,z,false)if n%8==0 then task.wait()end
-if R.space.sample(R.origin+x,z)then for k=0,3 do n+=1 run_(x,z,k*math.pi/2+.4,k%2==0 and 210 or 130)end end
-end end
-table.sort(all,function(a,b)return a[1]>b[1]end)
-report("jumps",#all,"in runs",n)
-for i=1,math.min(14,#all)do local a=all[i]report(string.format("air %.2f s, up %.1f, flew %.0f, start dy %.0f, drop %.1f at %d,%d speed %d hits %d",a[1],a[2],a[3],a[4],a[5],a[7],a[8],a[9],a[10]))end
-flow.enabled=true
+guard("sound80",function() 
+local s for _,q in ipairs(game:GetService("SoundService"):GetDescendants())do if q:IsA("Sound")and q.Name:find("^Crash ")then s=q end end if not s then for _,q in ipairs(REAL:GetDescendants())do if q:IsA("Sound")and q.Name=="Crash 1"then s=q end end end
+assert(s,"no crash voices")local t0=os.clock()pcall(function()REAL:GetService("ContentProvider"):PreloadAsync({s})end)while not s.IsLoaded and os.clock()-t0<25 do task.wait(.5)end report("SOUND80 bank loaded",s.IsLoaded,string.format("%.1f s long",s.TimeLength))
+mix.testing=true mix.muted=false table.clear(mix.log)for k=1,30 do mix:hit(.1+k%14*.1,{kind=k%5==0 and "pole"or "traffic",side=k%3==0})end task.wait(1.4)local again,last=0,{}local kinds={}for _,l in ipairs(mix.log)do local a=l:sub(1,1)if last[a]==l then again+=1 end last[a]=l kinds[l]=true end local n=0 for _ in pairs(kinds)do n+=1 end
+report("SOUND80 log",#mix.log,table.concat(mix.log," "))report("SOUND80 different takes",n,"the same twice running",again)assert(n>=14 and again==0)mix.testing=nil for _,l in ipairs(mix.TAKES.h)do assert(l[1]+l[2]<=(s.TimeLength>1 and s.TimeLength+.05 or 99),"take outside of the bank")end report("SOUND80 PASS")
 end)
-guard("physics",function()
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end
-local function case(name,speed,off,turn_,mass,brake,dt_)
-spawn()flow.enabled=true
-place({x=R.origin-640+4.6,y=0,z=2000,yaw=0})flow.protect=flow.time+99 frames(30)
-local a for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and not c.free and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
-if not a then report("no street car")return end
-for _,c in ipairs(flow.cars)do if c~=a and c.obj and math.abs(c.x-v.x)<16 and math.abs(c.z-v.z)<620 then c.hidden=flow.time+60 end end
-a.mass=mass or 1550 a.wreck=nil a.hits=nil
-a.free={x=v.x+off,z=v.z-46,yaw=turn_,vx=0,vz=0,w=0,rest=0,t=0}a.x,a.z,a.yaw=v.x+off,v.z-46,turn_
-flow.protect=0 v.cool=0 v.speed=speed v.twist=0 v.kx=nil v.kz=nil
-keys={}if not brake then down[Enum.KeyCode.W]=true else down[Enum.KeyCode.W]=nil end
-local x0,z0,y0=a.x,a.z,turn_
-local s0,after,av,t,top,rest=v.serial,nil,nil,0,0,nil
-local px,pz,jump,spun,gap=nil,nil,0,0,1e9
-for i=1,60*7 do
-render(dt_ or 1/60)if i%20==0 then task.wait()end
-if v.serial>s0 and not after then after=v.speed down[Enum.KeyCode.W]=nil if a.free then av=math.sqrt(a.free.vx^2+a.free.vz^2)end down[Enum.KeyCode.S]=nil end
-if after then t+=1/60 end
-if a.free then top=math.max(top,math.sqrt(a.free.vx^2+a.free.vz^2))spun=math.max(spun,math.abs(a.free.yaw-y0))if after and not rest and top>0 and a.free.rest>0 then rest=t end end
-if px then jump=math.max(jump,math.sqrt((a.x-px)^2+(a.z-pz)^2))end px,pz=a.x,a.z
-if D.meet(v,a)then local _,_,pen=D.meet(v,a)gap=math.min(gap,-pen)end
-end
-report(string.format("%-26s at %3d: player %s, struck car %s, slid %.0f studs = %.1f m in %.1f s, turned %.0f deg, biggest step %.1f, sunk in %.1f, dent %s",name,speed,after and string.format("%.0f",after)or "-",av and string.format("%.0f",av)or "-",math.sqrt((a.x-x0)^2+(a.z-z0)^2),math.sqrt((a.x-x0)^2+(a.z-z0)^2)/3.6,rest or -1,math.deg(spun),jump,gap<1e8 and -gap or 0,tostring(a.wreck)))
-a.free=nil a.wreck=nil a.spinYaw=nil a.slideOff=nil a.hidden=flow.time+9 a.mass=1470
-command("reset")frames(4)
-end
-case("tail, full",50,0,0)case("tail, full",110,0,0)case("tail, full",250,0,0)
-case("tail, half offset",110,3.4,0)case("tail, corner",110,5.6,0)
-case("side, middle",110,0,math.pi/2)case("side, rear axle",110,-5,math.pi/2)case("side, bumper",150,-7.4,math.pi/2)
-case("head on, standing",110,0,math.pi)case("heavy lorry",110,0,0,4100)case("touch",16,0,0)
-case("tail, ten frames a second",250,0,0,nil,nil,1/10)case("side, ten frames a second",300,2,math.pi/2,nil,nil,1/10)
+guard("dent80",function() 
+local bad,n,none=0,0,0
+for i=1,#Motors do if not Motors[i].hidden and G.sourceReady(Motors[i])then
+index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})flow.protect=flow.time+9 v.speed=0 frames(2)local meta=rig.skin.meta if not meta or not meta.grid then continue end n+=1 local why=""
+for _,hit in ipairs({{110,-.4,1},{95,1,.1},{120,.3,-1}})do v.cool=0 D.impact(v,hit[1],hit[2],hit[3],"object")v.tipSerial=v.serial frames(2)v.tumble=nil end
+local frame=rig.body.PrimaryPart.CFrame local F=G.crushField(meta,rig.skin.dents,rig.skin.roof)
+for _,side in ipairs({"L","R"})do local fit=rig.skin.fit and rig.skin.fit[side]local h=meta.doors and meta.doors[side]local list=rig.skin.doors[side]
+if#list>0 and not rig.skin.torn["D"..side]and#rig.skin.bones>0 and not meta.doorStatic then
+if not fit then none+=1 why..=" no fit "..side else
+for _,k in ipairs(list)do if k.part.Parent==rig.body then local r=k.part.Size/k.size if r.X<.6 or r.Y<.6 or r.Z<.6 or r.X>1.3 or r.Y>1.3 or r.Z>1.3 then why..=string.format(" size %s %.2f %.2f %.2f",k.part.Name,r.X,r.Y,r.Z)break end end end
+if(rig.skin.hang[side]or 0)<.02 then local worst=0 for _,z in ipairs({h.z,h.z1})do local p=Vector3.new(h.x,h.y0+(h.y1-h.y0)*.4,z)local q=G.doorPart(fit,CFrame.new(p),Vector3.one).Position
+local g=meta.grid local best,bd for a,x in ipairs(g.x)do for b,y in ipairs(g.y)do for c,zz in ipairs(g.z)do local d=(Vector3.new(x,y,zz)-p).Magnitude if not bd or d<bd then best,bd={a,b,c},d end end end end local near=F[best[1]][best[2]][best[3]].d worst=math.max(worst,((q-p)-near).Magnitude)end if worst>1.5 then why..=string.format(" %s off %.1f",side,worst)end end
+end end end
+for _,k in ipairs(rig.skin.parts)do if k.part.Parent and k.part:IsA("MeshPart")and k.e.cat~="G"and k.e.cat~="J"and k.e.cat~="V"and not k.part.DoubleSided and not k.part:GetAttribute("OneSided")and not k.e.sourceLens and not k.e.sourceGauge and not k.e.sourceInsert and not(k.e.sourceLamp and k.e.sourceLamp.kind=="lens")then why..=" one side "..k.part.Name break end end
+if why~=""then bad+=1 report("DENT80",Motors[i].name,why)end
+if i%5==0 then task.wait()end
+end end
+report("DENT80 cars",n,"with a fault",bad)
+local sizes=0 for _,name in ipairs({"taxi_t3","corolla_t3","police_t3","gclass_t3"})do local m=G.trafficModel3(name,0x335577)if m then m.Parent=workspace local rec=G.trafficSkins[m]local before={}for _,s in ipairs({"L","R"})do for _,k in ipairs(rec.doors[s])do before[k.part]={k.part.Size,m:GetPivot():ToObjectSpace(k.part.CFrame)}end end
+G.trafficCrush(m,{.9,.6,.3,.2,0,0},{power=120,x=-.4,f=1,side=false,kind="traffic"})local moved=0 for p,b in pairs(before)do if(m:GetPivot():ToObjectSpace(p.CFrame).Position-b[2].Position).Magnitude>.02 then moved+=1 end end G.trafficDoor(m,"L",.6)G.trafficDoor(m,"L",0)G.trafficReset(m)for p,b in pairs(before)do if(p.Size-b[1]).Magnitude>.01 or(m:GetPivot():ToObjectSpace(p.CFrame).Position-b[2].Position).Magnitude>.02 then sizes+=1 end end report("DENT80 street body",name,"door parts moved",moved,"not restored",sizes)m:Destroy()end end
+assert(bad==0 and sizes==0,"dents")report("DENT80 PASS")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
