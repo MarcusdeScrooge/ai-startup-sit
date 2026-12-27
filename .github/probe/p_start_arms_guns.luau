@@ -1,4 +1,4 @@
-local PART={start=true,softlock=true,mapfilter64=true}
+local PART={start=true,arms=true,guns=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4391,24 +4391,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("softlock",function()
-local function cab()return rig and rig.cabin and rig.cabin.inside==true end
-local function hid()local n=0 for _,k in ipairs(rig.skin and rig.skin.parts or{})do if k.part.LocalTransparencyModifier>.9 then n+=1 end end return n end
-wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
-place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
-cameraMode=3 setMode()local t=os.clock()while not cab()and os.clock()-t<30 do wait_(1)end
-report("cockpit: cabin",cab(),"body parts hidden",hid())
-G.photo.open()frames(4)report("photo from the cockpit: open",G.photo.active,"cabin",cab(),"hidden",hid())G.photo.close()frames(3)report("  back: cabin",cab())
-footAction()wait_(1.5)report("got out of the cockpit view: foot",street.on,"cabin",cab(),"hidden",hid())
-G.photo.open()frames(4)report("photo on foot",G.photo.active,"menu",street.menu)
-player:SetAttribute("OnFoot",false)task.wait(.1)frames(3)report("taken away meanwhile: photo",G.photo.active,"menu",street.menu,"screen",pg.NYDPhoto.Enabled,"cabin again",cab())
-cameraMode=1 setMode()
-local pr=H.profile[me]H.profile[me]=nil H.career.leave(me)H.career.join(me)me:SetAttribute("Level",nil)
-root:WaitForChild("CareerNet"):FireServer("hello")task.wait(1.2)local before=me:GetAttribute("Level")H.profile[me]=pr task.wait(1.6)
-report("early hello: level before the save",before,"after",me:GetAttribute("Level"))
-local d=dataStore("NYD_Wallet_1")d:SetAsync("u424242",{cash=5150,owned={"kanzo"},life={}})
-local ok,e=pcall(H.loadWallet,{UserId=424242})local x=d:GetAsync("u424242")report("left while loading:",ok,e,"cash",x and x.cash,"lock",x and x.lock~=nil)
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4510,6 +4492,75 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("arms",function()
+VIEW=Vector2.new(844,390)local S=AR.state
+local base=Vector3.new(R.origin-640+22,3.2,1460)local ch=onFoot(base)local hrp=ch.HumanoidRootPart
+AR.setMode("touch")live_(.3)
+local rs=RaycastParams.new()rs.FilterDescendantsInstances={ch}
+local bad={}
+for _,k in ipairs(module("Arms").ORDER)do
+local w=H.WEAPONS[k]local t=hold_(k)
+if not t then bad[#bad+1]=k.." no tool"continue end
+player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 local far=w.melee and 5 or 20 local d=dummy(base+Vector3.new(0,0,far),true)d.Humanoid.MaxHealth=1e5 d.Humanoid.Health=1e5
+t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)t:SetAttribute("LoadingUntil",nil)
+if not w.melee then local r=H.profile[me].ammo[k]if r then r.clip=w.mag r.stock=w.reserve t:SetAttribute("Rounds",w.mag)t:SetAttribute("Stock",w.reserve)end end
+AR.lookUp()look(d.HumanoidRootPart.Position)street.shotAt=0 S.shown=nil
+local n0=armsRemote.sent.fire or 0 local clip0=t:GetAttribute("Rounds")or 0 local hp0=d.Humanoid.Health local peak=0
+local r=AR.rect.fire local o=finger(r.x,r.y)local t0=os.clock()while os.clock()-t0<1 do frames(1,1/60)peak=math.max(peak,S.pr)task.wait()end up(o)
+local sent=(armsRemote.sent.fire or 0)-n0 local used=w.melee and sent or clip0-(t:GetAttribute("Rounds")or 0)live_(.35)local dealt=hp0-d.Humanoid.Health local settled=S.pr
+local expect=math.min(w.mag or 99,math.floor(1/(w.rate*((w.auto or w.shells)and 1 or 1.2)+((w.auto or w.shells)and 0 or .05)))+1)
+local re="-"
+if not w.melee and k~="taser"then
+if(t:GetAttribute("Rounds")or 0)>=t:GetAttribute("Mag")then t:SetAttribute("Rounds",0)H.profile[me].ammo[k].clip=0 end
+street.reloadAt=0 AR.reload()task.wait(.05)local began=t:GetAttribute("LoadingUntil")~=nil frames(1)local ringOn=S.loadPart~=nil
+if w.reload<2 then live_(w.reload+.25)re=(began and "starts"or "NO")..(ringOn and " ring"or " NORING").." → "..tostring(t:GetAttribute("Rounds")).."/"..w.mag else t.Parent=bp task.wait(.05)re=(began and "starts"or "NO").." cancelled by switch: "..tostring(t:GetAttribute("LoadingUntil")==nil)t.Parent=ch frames(2)end
+end
+street.aiming=true live_(.45)local fov=camera.FieldOfView local ads=S.ads street.aiming=false live_(.1)
+report(string.format("%-9s sent %d used %d (about %d) damage %.0f kick %.1f° → %.2f° | reload %s | aim %.2f fov %.0f",k,sent,used,expect,dealt,math.deg(peak),math.deg(settled),re,ads,fov))
+if used<1 or used>expect+2 then bad[#bad+1]=k.." rate"end if not w.taser and not w.arc and dealt<=0 then bad[#bad+1]=k.." no damage"end
+d:Destroy()t.Parent=bp frames(1)
+end
+report("weapons with a problem",#bad,table.concat(bad,", "))
+player:SetAttribute("Wanted",0)
+hold_("rifle")live_(.2)local yaw0=street.yaw
+local f=AR.rect.fire local a=finger(f.x,f.y)local b=finger(520,150)slide(b,560,150)slide(b,600,160)local y1=street.yaw slide(a,f.x+5,f.y)slide(a,f.x+45,f.y)local y2=street.yaw
+report(string.format("two fingers: look finger turns %.1f°, the finger on FIRE turns %.1f°, firing %s",math.deg((y1-yaw0+math.pi)%(2*math.pi)-math.pi),math.deg((y2-y1+math.pi)%(2*math.pi)-math.pi),tostring(street.firing)))
+up(b)report("look finger up: still firing",street.firing)up(a,true)frames(1)report("fire finger lost without an event: firing",street.firing)
+a=finger(f.x,f.y)Input.WindowFocusReleased:Fire()report("application left: firing",street.firing,"touches",next(AR.touches)==nil and 0 or "LEFT")
+a=finger(f.x,f.y)street.menu=true frames(2)report("menu open: firing",street.firing or street.scripted)street.menu=false up(a)frames(2)
+a=finger(f.x,f.y)player:SetAttribute("OnFoot",false)frames(2)report("into the car: firing",street.firing,"touches",next(AR.touches)==nil and 0 or "LEFT","camera scripted",street.scripted)player:SetAttribute("OnFoot",true)frames(4)hold_("rifle")live_(.2)
+local r=AR.rect.aim a=finger(r.x,r.y)up(a)local on=street.aiming a=finger(r.x,r.y)up(a)report("aim button toggles",on,"→",street.aiming)
+r=AR.rect.crouch a=finger(r.x,r.y)up(a)live_(.5)report("crouch",S.crouch,"attribute",player:GetAttribute("Crouch"),"speed",ch.Humanoid.WalkSpeed,"hip",string.format("%.2f of %.2f",ch.Humanoid.HipHeight,S.hip))a=finger(r.x,r.y)up(a)live_(.3)
+r=AR.rect.card local t=AR.held()t:SetAttribute("Rounds",3)H.profile[me].ammo.rifle.clip=3 street.reloadAt=0 a=finger(r.x,r.y)up(a)task.wait(.05)report("tap on the card reloads",t:GetAttribute("LoadingUntil")~=nil)
+a=finger(r.x,r.y)live_(.4)report("card held: strip",AR.strip~=nil,"tiles",AR.strip and#AR.strip.tiles,"fits",AR.strip and string.format("%.0f %.0f of %d %d",AR.strip.tiles[#AR.strip.tiles].x+AR.strip.tiles[#AR.strip.tiles].w,AR.strip.tiles[#AR.strip.tiles].y+AR.strip.tiles[#AR.strip.tiles].h,AR.w,AR.h))up(a)AR.closeStrip()
+a=finger(100,300)slide(a,102,225)report("stick pushed far: touch role",AR.touches[a]and AR.touches[a].kind)up(a)
+t:SetAttribute("LoadingUntil",nil)
+local function assist(wall,mode)AR.setMode(mode or "touch")local d=dummy(base+Vector3.new(0,0,45),true)local w if wall then w=Instance.new("Part")w.Anchored=true w.Size=Vector3.new(20,14,1)w.Position=base+Vector3.new(0,4,25)w.Parent=workspace end
+look(d.HumanoidRootPart.Position+Vector3.new(0,.7,0))street.yaw+=math.rad(2.6)AR.lookUp()street.aiming=true frames(1)local slow=AR.slow local y=street.yaw local n=0 for q=1,60 do frames(1,1/60)if q%6==0 then AR.lookUp()end end
+local g=math.deg(street.yaw-y)street.aiming=false d:Destroy()if w then w:Destroy()end AR.setMode("touch")return string.format("slow %.2f, pulled %.2f° in 1 s",slow or 1,g)end
+report("aim assist, touch:",assist())report("behind a wall:",assist(true))report("mouse:",assist(false,"mouse"))AR.set.assist=0 report("switched off:",assist())AR.set.assist=1
+look(base+Vector3.new(0,2,60))for _,q in ipairs({{"front",0,30},{"right",-30,0},{"behind",0,-30},{"left",30,0}})do local h0=ch.Humanoid.Health R.damagePlayer(player,ch.Humanoid,1,base+Vector3.new(q[2],1,q[3]))frames(2)report("hit from",q[1],"arc",string.format("%.0f°",(AR.arc.f.Rotation+180)%360-180),"health",h0,"→",ch.Humanoid.Health)task.wait(1.6)end ch.Humanoid.Health=100
+local d=dummy(base+Vector3.new(0,0,30),true)d.Humanoid.MaxHealth=1e5 d.Humanoid.Health=1e5 local function lost()local x=1e5-d.Humanoid.Health d.Humanoid.Health=1e5 return x end
+t=hold_("rifle")live_(.3)lost()local dir=Vector3.new(0,0,1)local org=hrp.Position+Vector3.new(0,1,0)local function full()local q=H.profile[me].ammo.rifle q.clip=30 q.stock=120 t:SetAttribute("LoadingUntil",nil)t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)task.wait(.3)end
+full()for _=1,40 do armsRemote:FireServer("fire",org,dir,true,t)end task.wait(.05)report("40 shots in one moment: rounds used",30-H.profile[me].ammo.rifle.clip)
+full()lost()armsRemote:FireServer("fire",org+Vector3.new(0,0,25),dir,true,t)task.wait(.05)report("origin 25 studs away: damage",lost())
+full()armsRemote:FireServer("fire",org,Vector3.new(1,0,0),true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("aim 90° aside with a claimed target: damage",lost())
+local wl=Instance.new("Part")wl.Anchored=true wl.Size=Vector3.new(20,14,1)wl.Position=base+Vector3.new(0,4,15)wl.Parent=workspace full()armsRemote:FireServer("fire",org,dir,true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("through a wall: damage",lost())wl:Destroy()
+full()armsRemote:FireServer("fire",org,Vector3.new(0/0,0,1),true,t)armsRemote:FireServer("fire",org,dir,true,bp:FindFirstChildWhichIsA("Tool"))armsRemote:FireServer("prefs",1e9)armsRemote:FireServer("prefs","x")armsRemote:FireServer("fire")task.wait(.05)report("not a number, foreign tool, rubbish: damage",lost())
+H.profile[me].owned.rifle=nil full()armsRemote:FireServer("fire",org,dir,true,t)task.wait(.05)report("weapon not owned: damage",lost())H.profile[me].owned.rifle=true
+full()armsRemote:FireServer("fire",org,(d.HumanoidRootPart.Position+Vector3.new(1.0,0,0)-org).Unit,true,t,d.HumanoidRootPart,Vector3.zero)task.wait(.05)report("honest shot: damage",lost())do local q=RaycastParams.new()q.FilterDescendantsInstances={ch}local to=d.HumanoidRootPart.Position-org local h=workspace:Raycast(org,to*1.2,q)report("dummy",d.HumanoidRootPart.Position-org,d.Humanoid.Health,h and h.Instance:GetFullName(),h and h.Distance)end
+d:Destroy()player:SetAttribute("Wanted",0)
+AR.crouch(true)local cop=dummy(base+Vector3.new(4,0,20),true)cop:SetAttribute("Aim",true)AR.lookUp()for _=1,40 do AR.gestures(1/60)end
+local function deg(m,p,j)local q=m:FindFirstChild(p)q=q and q:FindFirstChild(j)return q and string.format("%.0f°",math.deg((q.Transform:ToEulerAnglesXYZ())))or "none"end
+report("crouch: hip",deg(ch,"LeftUpperLeg","LeftHip"),"knee",deg(ch,"LeftLowerLeg","LeftKnee"),"officer aims, arm",deg(cop,"RightUpperArm","RightShoulder"))AR.crouch(false)for _=1,60 do AR.gestures(1/60)end report("stands again: hip",deg(ch,"LeftUpperLeg","LeftHip"))cop:Destroy()
+hold_("ak")local q=H.profile[me].ammo.ak q.clip=30 AR.held():SetAttribute("LoadingUntil",nil)local function cost(n)local t=os.clock()for k=1,n do AR.tick(1/60,true)AR.gestures(1/60)if k%20==0 then task.wait()t+=0 end end return(os.clock()-t)/n*1000 end
+local t0,sum,n_=0,0,0 for k=1,300 do if k%6==0 then task.wait()end t0=os.clock()AR.tick(1/60,true)AR.gestures(1/60)sum+=os.clock()-t0 n_+=1 end local calm=sum/n_*1000 street.mouseFire=true sum,n_=0,0 for k=1,300 do if k%3==0 then task.wait()end t0=os.clock()AR.tick(1/60,true)sum+=os.clock()-t0 n_+=1 end street.mouseFire=false
+report(string.format("module Arms per frame: %.2f ms, while firing %.2f ms",calm,sum/n_*1000))player:SetAttribute("Wanted",0)
+do local ped for _,m in ipairs(ny:GetDescendants())do if m:IsA("Humanoid")and m.Parent:FindFirstChild("HumanoidRootPart")then ped=m.Parent break end end
+if ped then local at=ped.HumanoidRootPart.Position local from=at+Vector3.new(0,0,-9)S.marks=0 armsRemote.OnClientEvent:Fire("volley",me.UserId,from,{{at+Vector3.new(0,0,9),false,false}},false,"pistol")frames(2)report("a shot at a pedestrian: kill mark",S.marks>0 and S.markKind)end end
+local n=0 for _,m in ipairs(ny:GetDescendants())do if m:IsA("Humanoid")then n+=1 end end report("pedestrians in the scene",n)
+if player:GetAttribute("OnFoot")then player:SetAttribute("OnFoot",false)frames(4)end
+end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
@@ -4518,104 +4569,49 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("mapfilter64",function()
-local L=assert(G.life)local pr=assert(H.profile[me])
-local oldDaily,oldQuality=pr.daily,G.quality pr.daily=math.floor(os.time()/86400)
-index=1 spawn()G.placeExit()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})wait_(1.5)
-local priorNav,priorManual=L.nav,L.manual local beforeFilter=L.mapFilter local before=pr.cash
-local points={}for _,s in ipairs(R.extra)do if not module("Atlas").QUIET[s.kind]then points[#points+1]=s end end local count=#points assert(count>45,"expected real city places")
-local groupCounts={}local by={}
-for _,s in ipairs(points)do by[s.id]=s groupCounts[s.group]=(groupCounts[s.group]or 0)+1 end
-local function rect(f)
-local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
-local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
-for _,n in ipairs(chain)do
-local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
-local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
-if ns then fw*=ns.Scale fh*=ns.Scale end
-x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
-if ns then ss*=ns.Scale end w,h=fw,fh
-end return{x,y,x+w,y+h}
+guard("guns",function()
+local GN=module("Guns")local S=AR.state local shelf=REAL:GetService("ReplicatedStorage").NYDAssets local pr=H.profile[me]
+local base=Vector3.new(R.origin-640+22,3.2,1460)local ch=onFoot(base)local hrp=ch.HumanoidRootPart
+local bad={}for kind,f in pairs(GN.FIT)do local l=GN.pieces(shelf,kind,{})if not l then bad[#bad+1]=kind.." NO MESHES"else
+local lo,hi=1e9,-1e9 for _,q in ipairs(l)do lo=math.min(lo,q.cf.Z-q.size.Z/2)hi=math.max(hi,q.cf.Z+q.size.Z/2)end
+if math.abs(lo-(GN.INFO[kind].muz[3]))>.25 and kind~="grenade"and kind~="rocket"and kind~="taser"then bad[#bad+1]=string.format("%s front %.2f muzzle %.2f",kind,lo,GN.INFO[kind].muz[3])end
+for slot,ids in pairs(f)do for _,id in ipairs(ids)do local n=0 for _,q in ipairs(GN.pieces(shelf,kind,{[slot]=id}))do if q.id==id then n+=1 end end if n==0 and slot~="met"and slot~="fur"and id~="ext"then bad[#bad+1]=kind.." "..id.." EMPTY"end end end end end
+local a=GN.pieces(shelf,"ak",{muz="pbs",opt="pso",mag="drum",und="vgrip",side="light",met="gold",fur="waln"})local h=GN.hand(shelf,"handR",CFrame.new())local h2=GN.hand(shelf,"handL",CFrame.new())
+report("weapons with a problem",#bad,table.concat(bad,", "),"| dressed AK pieces",#a,"hands",#h,#h2)
+for _,q in ipairs({a[1],h[1]})do report("piece",q.src.Name,q.cf.Position,q.size,q.mat.Name,q.src.TextureID)end
+AR.setMode("mouse")if AR.set.fp==0 then AR.view_()end
+for _,k in ipairs(module("Arms").ORDER)do
+local t=hold_(k)if not t then report("no tool",k)continue end
+look(base+Vector3.new(0,2,200))live_(.4)local V0=AR.vmMuzzle and camera.CFrame:PointToObjectSpace(AR.vmMuzzle)local hipz=V0 street.aiming=true live_(.5)V0=AR.vmMuzzle and camera.CFrame:PointToObjectSpace(AR.vmMuzzle)
+local fov=camera.FieldOfView local mk,gl=t:GetAttribute("Mark"),S.scoped street.shotAt=0 street.fire()frames(2)t:SetAttribute("LoadingUntil",nil)street.reloadAt=0 street.aiming=false AR.reload()live_(.5)t:SetAttribute("LoadingUntil",nil)
+report(string.format("%-9s %-16s fit [%s] parts %d hip %s ads %s fov %.0f scope %s hidden %s",k,t:GetAttribute("Title"),t:GetAttribute("Fit")or "",AR.vm and#AR.vm.r.parts or 0,hipz and string.format("%.2f %.2f %.2f",hipz.X,hipz.Y,hipz.Z)or "-",V0 and string.format("%.2f %.2f %.2f",V0.X,V0.Y,V0.Z)or "-",fov,tostring(gl),tostring(S.hid)))
 end
-local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
-local function bounded(a,why)
-local ok=a[1]>=-.5 and a[2]>=-.5 and a[3]<=VIEW.X+.5 and a[4]<=VIEW.Y+.5
-if not ok then report("MAPFILTER64 bounds diagnostic",why or "element",table.concat(a,","),"viewport",VIEW.X,VIEW.Y)end
-assert(ok,"map element outside screen "..tostring(why))
-end
-local shot,pics=shooter()
-local g=assert(pg:FindFirstChild("NYDLife"))
-for _,q in ipairs({{"phone",Vector2.new(844,390),1},{"tablet",Vector2.new(1180,820),4},{"portrait",Vector2.new(390,844),1}})do
-VIEW=q[2]G.quality=q[3]frames(4)if L.isOpen()then L.close()end L.go(nil)L.mapFilter="all"
-local t=os.clock()L.open()local build=os.clock()-t frames(3)
-local root=assert(g:FindFirstChild("CityMap",true),"city map not open")
-local function ui_(n)local f=assert(root:FindFirstChild(n,true),"missing "..n)return f end
-local At=module("Atlas")local list=ui_("MapPlaces")
-local M_=L.mapObject()assert(M_,"no map object")
-local function visible()local set={}for _,s in ipairs(points)do set[s.id]=ui_("MapIcon_"..s.id).Visible end return set end
-local all=visible()for _,s in ipairs(points)do assert(all[s.id],"hidden at the start "..s.id)local pin=ui_("MapIcon_"..s.id)assert(pin.Text==""and pin:FindFirstChild("Drawing"),"a sign with letters "..s.id)end
-local buttons={ui_("MapClose"),ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
-for i=1,3 do buttons[#buttons+1]=ui_("MapZoom_"..i)end
-for i,b in ipairs(buttons)do
-local a=rect(b)bounded(a,b.Name)assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
-for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"map controls overlap "..b.Name.." "..buttons[j].Name)end
-end
-local kinds={}for _,s in ipairs(points)do local k=At.kind(s)assert(At.BY[k],"no sign for "..s.kind)kinds[k]=(kinds[k]or 0)+1 end
-for k in pairs(kinds)do local a=rect(ui_("MapKind_"..k))assert(a[4]-a[2]>=39.9,"small line "..k)end
-shot(q[1]=="phone"and "phone_map"or q[1]=="tablet"and "land_map"or "port_map")
-if q[1]=="tablet"then
-L.pick(by.bank)M_.glide(by.bank.p.X,by.bank.p.Z,1.7)local t2=os.clock()while os.clock()-t2<1.6 do frames(1)task.wait()end shot("land_mapbank")L.pick(nil)
-end
-L.filterMap("near")local near_=visible()local n=0 for _,on in pairs(near_)do if on then n+=1 end end assert(n==12,"nearest "..n)
-local rows={}for _,r in ipairs(list:GetChildren())do local id=r.Name:match("^MapRow_(.+)$")if id then rows[#rows+1]={r=r,s=by[id]}end end
-table.sort(rows,function(a_,b_)return a_.r.Position.Y.Offset<b_.r.Position.Y.Offset end)
-local x,z=v.x,v.z local expected=table.clone(points)local function distance(s)return(s.p.X-x)^2+(s.p.Z-z)^2 end
-table.sort(expected,function(a,b)local da,db=distance(a),distance(b)return da==db and a.id<b.id or da<db end)
-assert(#rows==12)for i,r in ipairs(rows)do assert(r.s==expected[i],"nearest list order")assert(near_[r.s.id])end
-for _,group in ipairs({"ПОДРАБОТКИ","АКТИВНОСТИ"})do L.filterMap(group)local vis=visible()for _,s in ipairs(points)do assert(vis[s.id]==(At.BY[At.kind(s)].group==group),"wrong sign in "..group.." "..s.id)end end
-L.filterMap("invalid")assert(L.mapFilter=="АКТИВНОСТИ","invalid filter accepted")
-local target=assert(by.bank)L.go(target,true)L.pick(target)frames(2)
-assert(ui_("MapIcon_bank").Visible and ui_("MapPlaceCard").Visible and L.nav==target,"destination lost")
-local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute"))bounded(card,"MapPlaceCard")bounded(go,"MapRoute")
-assert(go[4]-go[2]>=39.9 and go[3]-go[1]>=39.9 and go[1]>=card[1]and go[2]>=card[2]and go[3]<=card[3]+.5 and go[4]<=card[4]+.5,"route target outside card/small")
-for _,b2 in ipairs(buttons)do assert(not overlap(card,rect(b2)),"card covers "..b2.Name)end
-local parts=0 for _,f in ipairs(ui_("MapSheet"):GetChildren())do if f.Name=="MapWayPart"then parts+=1 end end assert(parts>=1,"no line to the goal")
-if q[1]~="tablet"then shot(q[1]=="phone"and "phone_mapcard"or "port_mapcard")end
-L.go(nil)M_.mark(R.origin+500,2000)frames(3)assert(L.nav and L.nav.kind=="mark"and ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="mark","mark not set")M_.mark(R.origin-500,2900)frames(2)assert(math.abs(L.nav.p.X-(R.origin-500))<.1)L.go(nil)frames(3)assert(not ui_("MapRoutePin").Visible,"mark not removed")
-local custom={kind="frame",name="ГОРОДСКОЙ КАДР",icon="📷",p=Vector3.new(R.origin+2930,0,365)}L.go(custom,true)L.pick(custom)frames(3)assert(ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="frame","custom map endpoint hidden")L.go(nil)
-local homeGate=G.estate.homeGate()local homeRoute={kind="home",icon="🏠",name=homeGate.f.title,p=homeGate.p}L.go(homeRoute,true)L.pick(homeRoute)assert(ui_("MapRoutePin").Visible,"home route without a flat")L.go(nil)frames(3)
-M_.zoomBy(.1)local far=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then far+=1 end end
-M_.zoomBy(20)local close_=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then close_+=1 end end
-report("MAPFILTER64 tiles from afar",far,"near by",close_)assert(close_>=1 and close_<=6)
-L.filterMap("all")for _=1,3 do L.filterMap("near")L.filterMap("ПОДРАБОТКИ")end
-L.close()assert(not root.Parent and not L.isOpen(),"map close leaked root")
-L.open()local again=assert(g:FindFirstChild("CityMap",true))assert(L.mapFilter=="ПОДРАБОТКИ"and again:FindFirstChild("MapKind_taxi",true),"session filter not retained")L.close()
-report("MAPFILTER64",q[1],"points",count,string.format("build %.1fms",build*1000))
-end
-do 
-ui.radar.noPlan=true place({x=R.origin-640+13,y=0,z=1500,yaw=2.4})L.go(by.store5 or by.bank,true)player:SetAttribute("Wanted",2)for q=1,260 do v.speed=40 flow.protect=flow.time+3 frames(1,1/30,20)end
-report("MAPFILTER64 police dots on the small map",#street.cops)
-for _,q in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)}})do VIEW=q[2]frames(8)shot(q[1].."_minimap")end L.go(nil)player:SetAttribute("Wanted",0)frames(3)
-end
-VIEW=Vector2.new(844,390)frames(3)player:SetAttribute("Wanted",0)
-G.estateNet:FireServer("home")wait_(1.5)
-local room=player:GetAttribute("InApartment")assert(type(room)=="string","home arrival missing")
-local gate for _,g_ in ipairs(G.estate.gates)do if g_.f.id==room then gate=g_ break end end assert(gate,"actual home gate absent")
-L.mapFilter="near"L.open()frames(3)local mapRoot=assert(g:FindFirstChild("CityMap",true),"map at home missing")
-assert(mapRoot:FindFirstChild("MapExitHint",true).Visible,"indoor map exit hint absent")
-local list=assert(mapRoot:FindFirstChild("MapPlaces",true))local actual={}
-for _,r in ipairs(list:GetChildren())do if r:IsA("TextButton")and r.Name:find("^MapRow_")then actual[#actual+1]=r end end
-table.sort(actual,function(a,b)return a.Position.Y.Offset<b.Position.Y.Offset end)
-local expected=table.clone(points)
-local function d2(s)return(s.p.X-gate.p.X)^2+(s.p.Z-gate.p.Z)^2 end
-table.sort(expected,function(a,b)local da,db=d2(a),d2(b)return da==db and a.id<b.id or da<db end)
-assert(#actual==12,"home nearest count")
-for i,r in ipairs(actual)do assert(r.Name=="MapRow_"..expected[i].id,"indoor nearest from wrong coordinate")end
-report("MAPFILTER64 home exit anchor",room,expected[1].id)
-L.close()L.mapFilter=beforeFilter L.go(priorNav,priorManual)G.quality=oldQuality
-assert(pr.cash==before,"map modified wallet")pr.daily=oldDaily
-_G.DUMP=table.concat(pics,"\n")
-report("MAPFILTER64 PASS all groups, sorted nearest, pin visibility, active route, three sizes and cleanup")
+AR.view_()frames(2)report("back to third person: hands",AR.vmMuzzle,"hidden",ch.Head.LocalTransparencyModifier)
+player:SetAttribute("Wanted",0)
+for _,q in ipairs({{"pistol",20},{"pistol",90},{"pistol",180},{"pistol",260},{"pistol",400},{"rifle",100},{"rifle",600},{"rifle",1300},{"tigr",1500},{"polar",2500},{"shotgun",20},{"shotgun",120}})do
+local t=hold_(q[1])local w=H.WEAPONS[q[1]]local got,shots=0,0
+local at=base+Vector3.new(0,500,q[2])ch:PivotTo(CFrame.new(base+Vector3.new(0,500,0)))hrp.Anchored=true local d=dummy(at,true)d.HumanoidRootPart.Anchored=true d.Humanoid.MaxHealth=1e6 d.Humanoid.Health=1e6
+for n=1,6 do pr.ammo[q[1]].clip=w.mag t:SetAttribute("LoadingUntil",nil)t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)task.wait(w.rate+.05)local o=hrp.Position+Vector3.new(0,1.45,0)local h0=d.Humanoid.Health armsRemote:FireServer("fire",o,(d.HumanoidRootPart.Position-o).Unit,true,t,nil,nil,true)task.wait(.03)got+=h0-d.Humanoid.Health if h0>d.Humanoid.Health then shots+=1 end end
+report(string.format("%-8s at %4d studs (%3d m): hits %d of 6, damage per hit %.1f of %d",q[1],q[2],q[2]*.28,shots,shots>0 and got/shots or 0,w.damage))d:Destroy()end
+ch:PivotTo(CFrame.new(base))hrp.Anchored=false player:SetAttribute("Wanted",0)live_(.3)
+local function kinds()local n=0 for _,a in ipairs(flow.cars)do if a.guns and a.guns.burnt then n+=1 end end return n end
+local target for _=1,200 do frames(2,1/30)for _,a in ipairs(flow.cars)do if a.obj and not a.wreck then local d=(a.obj:GetPivot().Position-hrp.Position)if d.Magnitude>30 and d.Magnitude<130 then local r=RaycastParams.new()r.FilterDescendantsInstances={ch,ny,a.obj}if not workspace:Raycast(hrp.Position+Vector3.new(0,1.5,0),d-Vector3.new(0,0,0),r)then target=a break end end end end if target then break end end
+if target then
+local t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)target.velocity=0 target.cruise=0 target.goal=0 target.desired=target.lane
+live_(1.4)local n0=kinds()look(target.obj:GetPivot().Position+Vector3.new(0,2,0))street.shotAt=0 report("rocket fired",street.fire(),"distance",math.floor((target.obj:GetPivot().Position-hrp.Position).Magnitude))
+local t0=os.clock()local first repeat live_(.05)if kinds()>n0 and not first then first=os.clock()-t0 end until os.clock()-t0>2.5
+local tilt=target.obj:GetPivot().UpVector.Y report("street cars blown up",kinds()-n0,first and string.format("after %.2f s",first)or "NEVER","target burnt",target.guns and target.guns.burnt,"rockets left in the air",next(AR.air)~=nil,"stars",player:GetAttribute("Wanted"),"lies with tilt",string.format("%.2f",tilt))
+else report("NO TARGET CAR")end
+player:SetAttribute("Wanted",0)ch.Humanoid.Health=100
+local P_=module("Peds")local ped for q=0,40 do frames(2,1/30)for _,m in ipairs(P_.near(hrp.Position,150))do ped=m break end if ped then break end end
+if ped then local at=ped.PrimaryPart.Position local n=#P_.near(at,16)AR.landed(me.UserId,at-Vector3.new(0,2,0),20,9001,"rocket")frames(3)report("people near the blast",n,"still standing",#P_.near(at,16))else report("no pedestrian near")end
+local t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("LoadingUntil",nil)player:SetAttribute("CarHealth",100)local hits={}local con=armsRemote.OnClientEvent:Connect(function(op,u,at)if op=="blast"then hits[#hits+1]=at end end)
+armsRemote:FireServer("fire",hrp.Position+Vector3.new(0,1.4,0),Vector3.new(0,1,.2).Unit,true,t)task.wait(.1)local id=0 for q in pairs(AR.air)do id=math.max(id,q)end armsRemote:FireServer("boom",id,hrp.Position+Vector3.new(80,0,0))task.wait(.1)report("report away from the flight accepted",#hits>0)
+live_(1.5)player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 ch:PivotTo(CFrame.new(v.x+45,4,v.z))live_(.3)t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)look(Vector3.new(v.x,v.y+2,v.z))street.shotAt=0 report("at the own parked car",street.fire())live_(1.2)report("car health",player:GetAttribute("CarHealth"),"boom thrown",G.boom.tossed[1])live_(2)report("afterwards: NoCar",player:GetAttribute("NoCar"),"health",player:GetAttribute("CarHealth"),"own health",math.floor(ch.Humanoid.Health))
+player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(10)task.wait(.2)report("driving again",street.on==false)
+do local AS=REAL:GetService("AssetService")for n,id in pairs(module("Boom").TEX)do local ok,e=pcall(function()local im=AS:CreateEditableImageAsync(Content.fromUri(id))local z=im.Size im:Destroy()return z end)report("picture",n,ok,tostring(e):sub(1,90))end end
+local B=G.boom player:SetAttribute("OnFoot",false)local t1=os.clock()for q=1,20 do B.fire(Vector3.new(v.x+20,1,v.z),14,{car=true})end local c1=(os.clock()-t1)/20 t1=os.clock()for q=1,200 do B.tick(1/60)end report(string.format("one explosion %.2f ms, a frame with 20 of them %.3f ms",c1*1000,(os.clock()-t1)/200*1000))
+local g1=workspace:Raycast(Vector3.new(v.x,6,v.z),Vector3.new(0,-20,0))report("ground under the scorch",g1 and g1.Instance:GetFullName(),g1 and g1.Position.Y)
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
