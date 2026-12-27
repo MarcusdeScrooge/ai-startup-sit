@@ -1,4 +1,4 @@
-local PART={solid=true,sides=true}
+local PART={tailcurve64=true,roundoncoming64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4672,44 +4672,204 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("solid",function() 
-index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
-for _,unit in ipairs({"patrol","heavy","swat"})do
-local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
-assert(k_,"no "..unit)
-for _,sp in ipairs({22,60,110})do for _,dead in ipairs({false,true})do
-flow.enabled=false
-for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
-k_.out=1e9 k_.dead=dead or nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=dead and math.pi/2 or math.pi k_.v.speed=0
-place({x=R.origin-640+13,y=0,z=1455,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi for i=1,6 do v.damage[i]=0 end
-local x0,z0=k_.v.x,k_.v.z local inside,through=0,false
-for q=1,75 do v.yaw=v.yaw if q<30 and v.speed<sp and v.serial==0 then v.speed=sp end rt=1 frames(1,1/30,9e9)
-local nx,nz,pen=D.meet(v,{x=k_.v.x,y=0,z=k_.v.z,yaw=k_.v.yaw,extra=k_.box.extra,half=k_.box.half})inside=math.max(inside,nx and pen or 0)
-local f=-(v.z-k_.v.z)if f<-9 and math.abs(v.x-k_.v.x)<3 then through=true end end
-rt=0
-report(string.format("SOLID %s %s at %d: car now %d km/h, police car moved %.1f, deepest overlap %.2f, health %s",unit,dead and "wreck"or "parked",sp,v.speed,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),inside,tostring(player:GetAttribute("CarHealth"))))
-assert(not through,"drove through a police car")assert(inside<4.2,"sank into a police car")
-end end
-k_.dead=nil k_.out=nil flow.enabled=true
-end
-player:SetAttribute("Wanted",0)chase.clear()
-report("SOLID PASS")
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("sides",function()
-player:SetAttribute("InApartment",false)player:SetAttribute("OnFoot",true)G.limbo=false
-local f=R.flatBy.parktower local m=f.mid.Position
-for _,d in ipairs({{"south",2,63},{"north",0,63},{"west",1,66.5},{"east",3,66.5}})do
-local face=CFrame.new(m.X,0,m.Z)*CFrame.Angles(0,d[2]*math.pi/2,0)
-near((face*CFrame.new(0,0,-d[3]-20)).Position)for _=1,30 do frames(3)task.wait(.08)end
-for _,x in ipairs({-40,-20,0,20,40})do
-local cf=face*CFrame.new(x,7,-d[3])local L={}
-for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(player.Character)and not p:FindFirstAncestorWhichIsA("Model"):FindFirstChildOfClass("Humanoid")and(p.Position-cf.Position).Magnitude<60+p.Size.Magnitude/2 then
-for _,z in ipairs({2,5,9,14,22,34,50})do local o=p.CFrame:PointToObjectSpace((cf*CFrame.new(0,0,-z)).Position)if math.abs(o.X)<p.Size.X/2+6 and math.abs(o.Y)<p.Size.Y/2+3 and math.abs(o.Z)<p.Size.Z/2 and p.Size.Y>1 or math.abs(o.X)<p.Size.X/2 and math.abs(o.Y)<p.Size.Y/2 and math.abs(o.Z)<p.Size.Z/2 then L[#L+1]=z..":"..p.Parent.Name.." "..p.Material.Name..string.format(" %.0fx%.0fx%.0f",p.Size.X,p.Size.Y,p.Size.Z)break end end end end
-local q=(face*CFrame.new(x,0,-d[3]-20)).Position local e,dist=R.near(q.X,q.Z)table.sort(L)report("SIDE",d[1],x,"road",dist and math.floor(dist),#L,table.concat(L," ; ",1,math.min(5,#L)))
+guard("tailcurve64",function()
+local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
+local oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot=flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode
+local n=graph.nodes[21]assert(math.abs(n.x-R.origin+640)<1 and math.abs(n.z)<1,"actual Central Park graph node changed")
+local west,east,south for _,m in ipairs(n.arms)do if m.road.closed and m.out<0 then west=m elseif m.road.closed then east=m else south=m end end assert(west and east and south)
+local a,b for _,q in ipairs(oldCars)do if q.id==18 then a=q elseif q.id==179 then b=q end end
+assert(a and b and a.extra==0,"actual recorded standard logical car IDs absent")
+local playerPose={x=R.origin-600,y=0,z=20,yaw=math.pi/2,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
+local oldAuto,oldSend,oldEnabled,oldClosed,oldProtect,oldFillAt,oldReach=G.automatic,flow.send,flow.enabled,flow.closed,flow.protect,flow.fillAt,flow.reach
+G.automatic=false flow.send=flow.time+10000 flow.enabled=true flow.closed=false flow.protect=0 flow.fillAt=flow.time+10000
+flow.test=true flow.preview=false flow.footMode=false G.people={}flow.things={}flow.sirens={}
+flow:update(v,1/30,false,D,index,palette[paint])flow.test=false flow.reach=1 flow.short=nil
+local function stage(occupied)
+for _,q in ipairs(graph.nodes)do table.clear(q.inside)end flow.cars=occupied and{a,b}or{a}flow.planAt=0
+drop(a,south.e,-south.out,south.e.len-36)a.from,a.to,a.node,a.way,a.on=south,east,n,1,false a.lanes={4.6,13}a.lane=4.6 a.desired=4.6 a.velocity=0 a.goal=0 a.blink=0 a.stuck=0 a.wreck=nil a.free=nil a.cool=0
+local c=path(a)local ux,uz=R.origin-624,20 local best,bestu=1e9,0
+for i=1,c.n-1 do local dx,dz=c.x[i+1]-c.x[i],c.z[i+1]-c.z[i]local u=math.clamp(((ux-c.x[i])*dx+(uz-c.z[i])*dz)/math.max(.0001,dx*dx+dz*dz),0,1)local x,z=c.x[i]+dx*u,c.z[i]+dz*u local d=(x-ux)^2+(z-uz)^2 if d<best then best,bestu=d,c.s[i]+(c.s[i+1]-c.s[i])*u end end
+a.curve=c a.u=bestu a.pass=nil position(a)
+assert(math.sqrt(best)<.5 and c.len-a.u<7 and c.len-a.u>5 and c.lane==19,"actual historical trap geometry changed")
+assert(show(a,true)and a.obj and a.obj.Parent,"actual turning body unavailable")
+if occupied then
+drop(b,east.e,east.out,35)b.lanes={8,19}b.lane=8 b.desired=8 b.velocity=0 b.goal=0 b.cool=0 b.wreck=true b.wreckUntil=flow.time+1000 b.nextShift=flow.time+1000 b.blink=0 position(b)
+assert(math.abs(b.x-R.origin+605)<1 and math.abs(b.z-8)<1,"actual alternate lane blocker unavailable")
+assert(show(b,true)and b.obj and b.obj.Parent and b.wreck,"actual stationary wreck body unavailable")
+end
+flow.short=nil flow.reach=1
+return c,bestu
+end
+local c,u=stage(true)local beforeX,beforeZ=a.x,a.z local bx,bz,blockBody,turnBody=b.x,b.z,b.obj,a.obj
+assert(not D.meet(playerPose,a)and not D.meet(b,a),"actual initial fixture already intersects")
+for i=1,240 do
+flow:update(playerPose,1/30,false,D,index,palette[paint])
+local bp,pp=D.meet(b,a)~=nil,D.meet(playerPose,a)~=nil
+if i<=2 or i%60==0 or a.curve~=c or bp or pp then report("TAILCURVE64 blocked trace",i,"b attached/wreck",b.obj==blockBody,b.wreck,"b speed",b.velocity,"b movement",math.sqrt((b.x-bx)^2+(b.z-bz)^2),"a same curve",a.curve==c,"a moved",math.sqrt((a.x-beforeX)^2+(a.z-beforeZ)^2),"SAT",bp,pp)end
+assert(b.obj==blockBody and b.obj.Parent and b.wreck and math.abs(b.velocity)<.001 and math.sqrt((b.x-bx)^2+(b.z-bz)^2)<.01,"fixture actual blocker did not remain stationary/rendered")
+assert(a.obj==turnBody and a.curve==c and not c.moved and not pp and not bp,"occupied legal alternative was taken or overlapped")
+assert(math.abs(playerPose.x-R.origin+600)<.001 and math.abs(playerPose.z-20)<.001,"stationary player pose was pushed")
+if i%60==0 then task.wait()end
+end
+assert(math.sqrt((a.x-beforeX)^2+(a.z-beforeZ)^2)<.1,"blocked car forced movement while both lanes occupied")
+report("TAILCURVE64 blocked alternate","eight seconds",a.u,"remaining",c.len-a.u,"same source path",a.curve==c,"same actual wreck body",b.obj==blockBody,"no actual collision")
+detach(b)settle(b)
+c,u=stage(false)local stale={n=graph.nodes[1],e=a.e,sign=a.sign,lane=a.lane,c=c,out=c.out}
+a.pass=stale a.stuck=3 plan(flow,playerPose,D)
+assert(a.curve==c and a.pass==stale and not n.inside[a],"stale reservation mutated into new right of way")settle(a)
+local longCar for _,q in ipairs(oldCars)do if q~=a and q~=b and(q.extra or 0)>0 then longCar=q break end end assert(longCar,"real long traffic fixture unavailable")
+c,u=stage(false)flow.cars={a,longCar}
+drop(longCar,east.e,east.out,60)longCar.lanes={8,19}longCar.lane=8 longCar.desired=8 longCar.velocity=0 longCar.goal=0 position(longCar)
+a.stuck=3 plan(flow,playerPose,D)assert(a.curve==c and not c.moved,"nearby long vehicle gap was certified with standard dimensions")settle(longCar)
+report("TAILCURVE64 conservative stale reserve and long vehicle denied",longCar.id,longCar.extra)
+c,u=stage(false)local movedAt,exitAt,firstMove=nil,nil,nil local maxStep,maxYaw,hitCount=0,0,0 local continuation local maxUpdate,selectUpdate=0,0
+for i=1,450 do
+local ox,oz,ow,ov=a.x,a.z,a.yaw,a.velocity
+local started=os.clock()flow:update(playerPose,1/30,false,D,index,palette[paint])local ms=(os.clock()-started)*1000 maxUpdate=math.max(maxUpdate,ms)
+local step=math.sqrt((a.x-ox)^2+(a.z-oz)^2)maxStep=math.max(maxStep,step)
+local w=math.abs((a.yaw-ow+math.pi)%(2*math.pi)-math.pi)maxYaw=math.max(maxYaw,w)
+assert(step<=math.max(ov,a.velocity)/30+.12,"actual continuation teleported position")
+assert(w<.18,"actual continuation jumped yaw")
+if D.meet(playerPose,a)then hitCount+=1 end assert(hitCount==0,"actual parked player collided with continuation")
+assert(a.obj==turnBody and a.obj.Parent,"actual turning body replaced or detached")
+assert(math.abs(playerPose.x-R.origin+600)<.001 and math.abs(playerPose.z-20)<.001,"stationary player pose was pushed")
+if a.velocity>.5 then firstMove=firstMove or i/30 end
+if a.curve and a.curve~=c then
+if not movedAt then
+movedAt=i/30 continuation=a.curve selectUpdate=ms
+assert(continuation.moved and continuation.lane==8 and math.abs(continuation.out-c.out-12)<.001 and a.pass and a.pass.c==continuation and n.inside[a],"actual lane continuation or right-of-way invalid")
+assert(step<.06 and w<.04,"assignment changed the exact current pose")
+report("TAILCURVE64 selected",movedAt,"old length",c.len,"new length",continuation.len,"out",c.out,continuation.out,"same progress",u,a.u,"step",step,"yaw step",w)
+assert(a.goal>.5,"certified stationary clear turn still has zero goal")
+local playerX,playerZ,playerYaw=playerPose.x,playerPose.z,playerPose.yaw
+playerPose.speed=1 plan(flow,playerPose,D)assert(a.goal<.1,"moving player incorrectly waived straight limiter")playerPose.speed=0
+local current={x=a.x,z=a.z,y=0,yaw=a.yaw,extra=.5}local changed=false
+for j=2,#continuation.x do
+if continuation.s[j]>continuation.len+9 then break end
+if continuation.s[j]-a.u>=16 then
+local pose={x=continuation.x[j],z=continuation.z[j],y=0,yaw=continuation.yaw[j]}
+if not D.meet(pose,current)then
+local firstHit=nil
+for k=2,#continuation.x do if continuation.s[k]>=a.u and continuation.s[k]<=continuation.len+9 and D.meet(pose,{x=continuation.x[k],z=continuation.z[k],y=0,yaw=continuation.yaw[k],extra=.5})then firstHit=continuation.s[k]-a.u break end end
+if firstHit and firstHit<5 then
+playerPose.x,playerPose.z,playerPose.yaw=pose.x,pose.z,pose.yaw plan(flow,playerPose,D)
+assert(a.goal<.1,"new actual future-path blocker did not stop the continuation")
+report("TAILCURVE64 live blocker",pose.x-R.origin,pose.z,"future hit",firstHit,"goal",a.goal)changed=true break
 end
 end
+end
+end
+assert(changed,"actual future path revalidation fixture unavailable")
+playerPose.x,playerPose.z,playerPose.yaw=playerX,playerZ,playerYaw plan(flow,playerPose,D)
+assert(a.goal>.5,"restored safe stationary player still held certified continuation")flow.planAt=0
+report("TAILCURVE64 stationary trajectory rechecked, moving/new blocker stopped, clear resumed",a.goal)
+end
+end
+if not a.curve then exitAt=i/30 break end
+if i%60==0 then task.wait()end
+end
+assert(movedAt and firstMove and exitAt and exitAt<12 and a.e==east.e and a.sign==east.out and math.abs(a.lane-8)<.001,"actual parked-player trap still held or exited wrong authored lane")
+report("TAILCURVE64 safe clear","first movement",firstMove,"exit time",exitAt,"max step",maxStep,"max yaw rad/step",maxYaw,"actual collision SAT frames",hitCount,"lane",a.lane,"edge",a.e.id,"inclusive selection update ms",selectUpdate,"max update ms",maxUpdate)
+local passed=false
+for i=1,120 do
+local ox,oz,ov=a.x,a.z,a.velocity flow:update(playerPose,1/30,false,D,index,palette[paint])
+assert(a.obj==turnBody and a.obj.Parent and not D.meet(playerPose,a),"actual post-curve lane pass collided or lost body")
+assert(math.abs(playerPose.x-R.origin+600)<.001 and math.abs(playerPose.z-20)<.001,"stationary player pushed after curve exit")
+assert(math.sqrt((a.x-ox)^2+(a.z-oz)^2)<=math.max(ov,a.velocity)/30+.12,"post-curve lane pass teleported")
+if a.x>R.origin-584 then passed=true report("TAILCURVE64 actual parked player passed",i/30,a.x-R.origin,a.z,"lane",a.lane)break end
+if i%30==0 then task.wait()end
+end
+assert(passed,"actual cleared turn did not drive past the parked player")
+local mover for _,q in ipairs(oldCars)do if q~=a and q~=b and q.extra==0 then mover=q break end end assert(mover,"actual standard moving logical actor unavailable")
+local first=1 while continuation.s[first]<u-.00001 do first+=1 end
+for _,q in ipairs({{west,-west.out,43,70,"forward"},{east,east.out,37,-70,"reverse"}})do
+c,u=stage(false)flow.cars={a,mover}
+local arm,sign,dist,speed=q[1],q[2],q[3],q[4]drop(mover,arm.e,sign,sign==arm.out and dist or arm.e.len-dist)
+mover.lanes={8,19}mover.lane=19 mover.desired=19 mover.velocity=speed mover.goal=speed mover.cool=0 mover.wreck=nil position(mover)
+assert(show(mover,true)and mover.obj and mover.obj.Parent,"actual moving body unavailable")
+local point,swept=false,false local dx,dz=math.sin(mover.yaw)*speed*.6,-math.cos(mover.yaw)*speed*.6
+for i=first,#continuation.x do
+if continuation.s[i]>continuation.len+9 then break end
+local probe={x=continuation.x[i],z=continuation.z[i],y=0,yaw=continuation.yaw[i],extra=.5}
+local pose={x=mover.x,z=mover.z,y=0,yaw=mover.yaw}
+if D.meet(pose,probe)then point=true end
+for _=1,4 do pose.x+=dx pose.z+=dz if D.meet(pose,probe)then point=true end if D.meet(pose,probe,-dx,-dz)then swept=true end end
+end
+assert(not point and swept,"actual between-point crossing fixture no longer represents sampled collision")
+a.stuck=3 plan(flow,playerPose,D)
+assert(a.curve==c and not c.moved,"actual swept moving blocker accepted")
+report("TAILCURVE64 swept moving denial",q[5],"actual edge",arm.e.id,"id",mover.id,"position",mover.x-R.origin,mover.z,"speed",speed,"point",point,"swept",swept)
+detach(mover)settle(mover)
+end
+detach(a)settle(a)flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode=oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot
+G.automatic,flow.send,flow.enabled,flow.closed,flow.protect,flow.fillAt,flow.reach=oldAuto,oldSend,oldEnabled,oldClosed,oldProtect,oldFillAt,oldReach
+report("TAILCURVE64 PASS actual last-six-stud turn, stationary rendered occupied alternative waits, safe source continuation, forward/reverse swept denial, no teleport/contact, right-of-way maintained")
+end)
+guard("roundoncoming64",function()
+local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
+local e=graph.edges[57]assert(not e.road.closed and math.abs(e.len-870.084317)<.01 and e.a.id==9 and e.b.id==47,"actual 3 Ave source edge changed")
+local oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect=flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect
+local a,b for _,q in ipairs(oldCars)do if q.id==95 then a=q elseif q.id==79 then b=q end end
+assert(a and b,"actual recorded logical actor IDs missing")
+local oldAuto,oldSend,oldFillAt=G.automatic,flow.send,flow.fillAt
+G.automatic=false G.quality=4 flow.quality=4 G.range=3 flow.reach=1 flow.short=nil flow.enabled=true flow.test=true flow.preview=false flow.footMode=false flow.closed=false flow.protect=0 flow.fillAt=flow.time+10000 flow.send=flow.time+10000
+flow:update(v,1/30,false,D,index,palette[paint])flow.test=false G.people={}flow.things={}flow.sirens={}
+local observer={x=R.origin+1835.4,z=4060,y=0,yaw=math.pi,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
+local last={}G._routeDiagRadius=500 G._routePlanDiag=function(q,d)last[q.id]=d end
+local function stage(q,sign,z,lane,desired,speed,round)
+local u=z-e.a.z drop(q,e,sign,sign>0 and u or e.len-u)
+q.lanes={4.6,13}q.lane=lane q.desired=desired q.way=0 q.on=true q.blink=0 q.nextShift=flow.time+1000 q.velocity=speed q.goal=speed q.cool=0 q.wreck=nil q.free=nil q.round=round and flow.time+round or nil q.roundHold=nil position(q)
+assert(show(q,true)and q.obj and q.obj.Parent,"actual Q4 traffic body unavailable")return q.obj
+end
+local function reset(cars)
+detach(a)detach(b)settle(a)settle(b)for _,n in ipairs(graph.nodes)do table.clear(n.inside)end
+flow.cars=cars flow.short=nil flow.reach=1 flow.planAt=0 table.clear(last)
+end
+local function verify(label,player,ab,bb,N)
+assert(not D.meet(a,b)and not D.meet(b,a),"actual initial safe fixture already overlaps")
+local minGap,minNormal,maxBrake,holds,emergency,passed=1e9,1e9,0,0,0,false local px,pz=player.x,player.z
+for i=1,N do
+local va,vb,x,z,bx,bz=a.velocity,b.velocity,a.x,a.z,b.x,b.z
+flow:update(player,1/30,false,D,index,palette[paint])
+assert(a.obj==ab and b.obj==bb and ab.Parent and bb.Parent,"actual bodies detached during reconstruction")
+local f=(a.x-b.x)*math.sin(b.yaw)-(a.z-b.z)*math.cos(b.yaw)local r=(a.x-b.x)*math.cos(b.yaw)+(a.z-b.z)*math.sin(b.yaw)
+local sat=D.meet(a,b)~=nil or D.meet(b,a)~=nil local touch=(math.abs(f)<13.2 and math.abs(r)<5.8 and math.abs(math.cos(a.yaw-b.yaw))>.9)or(a.x-b.x)^2+(a.z-b.z)^2<6.6^2
+assert(not sat and not touch,"actual oncoming/round physical contact: "..label)
+assert(not D.meet(player,a)and not D.meet(player,b)and math.abs(player.x-px)<.001 and math.abs(player.z-pz)<.001,"stationary player contacted or displaced")
+if math.abs(r)<6.8 then minGap=math.min(minGap,math.abs(f))end minNormal=math.min(minNormal,a.velocity)
+local brake=math.max((va-a.velocity)*30,(vb-b.velocity)*30)maxBrake=math.max(maxBrake,brake)
+assert(brake<66.01,"oncoming correction exceeded existing physical brake")
+assert(math.sqrt((a.x-x)^2+(a.z-z)^2)<=math.max(va,a.velocity)/30+.3 and math.sqrt((b.x-bx)^2+(b.z-bz)^2)<=math.max(vb,b.velocity)/30+.3,"actual oncoming correction teleported bodies")
+if b.roundHold then holds+=1 end if a.emergencyBrake or b.emergencyBrake then emergency+=1 end
+if a.z<b.z-16 and math.abs(a.x-b.x)>6.8 then passed=true end
+if i<=2 or i%15==0 then report("ROUNDONCOMING64 trace",label,i/30,"f/r",f,r,"v/goal",a.velocity,a.goal,b.velocity,b.goal,"lanes",a.lane,a.desired,b.lane,b.desired,"round/hold",b.round~=nil,b.roundHold,"brake",a.emergencyBrake,b.emergencyBrake)end
+if i%30==0 then task.wait()end
+end
+report("ROUNDONCOMING64 safe",label,"min gap while sharing corridor",minGap,"min normal speed",minNormal,"max brake",maxBrake,"round hold frames",holds,"emergency frames",emergency,"passed",passed,"final lane",b.lane,"round",b.round~=nil)
+return minNormal,emergency,passed
+end
+reset({a,b})
+local ab=stage(a,-1,4090,4.6,4.6,39,nil)local bb=stage(b,1,4042,-1.6,-5.6,0,3)
+report("ROUNDONCOMING64 initial","actual IDs",a.id,b.id,"edge",e.id,"extras",a.extra,b.extra,"lanes",a.lane,b.lane,b.desired,"gap",a.z-b.z)
+local slow,emergency=verify("actual parked-player intrusion",observer,ab,bb,120)
+assert(slow<15 and emergency>0,"actual oncoming vehicle did not brake for intruding round")
+for _,intent in ipairs({false,true})do
+reset({a,b})stage(a,-1,4090,4.6,4.6,39,nil)stage(b,1,4042,4.6,intent and -5.6 or 4.6,0,intent and 3 or nil)
+plan(flow,observer,D)assert(a.goal>30 and not a.emergencyBrake,"ordinary separated opposite lanes were slowed")
+report("ROUNDONCOMING64 separated control",intent and "intent only"or "ordinary",a.goal,a.emergencyBrake)
+end
+reset({a,b})ab=stage(a,-1,4095,4.6,4.6,39,nil)bb=stage(b,1,4042,-1.6,-5.6,0,1)
+local clear={x=R.origin+1780,z=4000,y=0,yaw=0,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
+b.round=flow.time-.1 plan(flow,clear,D)
+assert(b.round and b.desired>=4.6 and b.lane<0,"expired actual negative detour lost recovery round or failed to choose ordinary lane")
+report("ROUNDONCOMING64 recovery starts",b.lane,b.desired,b.round~=nil,"normal goal",a.goal)
+flow.planAt=0 local _,_,passed=verify("actual clear recovery",clear,ab,bb,240)
+assert(b.lane>=4.5 and not b.round and passed,"actual negative lane recovery failed to clear opposing lane and let normal traffic pass")
+G._routePlanDiag=nil G._routeDiagRadius=nil
+detach(a)detach(b)settle(a)settle(b)
+flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect=oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect flow.quality=oldQ G.automatic,flow.send,flow.fillAt=oldAuto,oldSend,oldFillAt
+report("ROUNDONCOMING64 PASS actual oncoming/active round safe brake, ordinary opposite untouched, safe negative round recovery and pass")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
