@@ -1,4 +1,4 @@
-local PART={start=true,garage=true}
+local PART={start=true,parceljobs=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4630,17 +4630,172 @@ end
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
-guard("garage",function()
-frames(3)VIEW=Vector2.new(844,390)toGarage()frames(20)
-local names={}
-for i=1,#Motors do if not Motors[i].hidden then index=i paint=Motors[i].color spawn()frames(6)names[#names+1]=Motors[i].name..(rig.kit and rig.kit.v3 and ""or "(NO KIT)")end end
-report("garage cars",table.concat(names,", "))
-for _,k in ipairs({"paint3","rims","soft","soft","effects","effects","stats","stats","zoom","traffic","traffic","bay","bay","tune","credits","credits","tune"})do command(k)frames(2)end
-end)
 index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
+guard("parceljobs",function()
+local pr=H.profile[me]assert(pr and G.life,"profile/life missing")
+local L,LF=G.life,module("Life")
+local lifeNet,drivers=remote("LifeNet"),remote("Drivers")
+local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+local career=H.career assert(career and career.book,"career missing")career.leave(me)
+local stats=career.book(me).stats local initialParcels=tonumber(stats.parcel)or 0
+local econ=_G.NYDEconomy local originalAdd=econ.add local writes={}
+econ.add=function(p,amount,reason)
+if p==me or p and p.UserId==me.UserId then writes[#writes+1]={amount=amount,reason=reason}end
+return originalAdd(p,amount,reason)
+end
+local function jobWrites(n,first,second)
+local got={}for _,r in ipairs(writes)do if r.reason=="parcel"or r.reason=="taxi"then got[#got+1]=r assert(r.reason=="parcel","unexpected taxi payment")end end
+assert(#got==n and(not first or got[1].amount==first)and(not second or got[2].amount==second),"unexpected job settlement count/amount")
+end
+pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+player:SetAttribute("Wanted",0)player:SetAttribute("InApartment",false)player:SetAttribute("InParking","studio")
+player:SetAttribute("Studio",false)player:SetAttribute("InStore",false)player:SetAttribute("ShopVisit",0)
+player:SetAttribute("OnFoot",true)player:SetAttribute("NoCar",true)player:SetAttribute("CarHealth",100)G.limbo=false
+G.estateNet:FireServer("drive","kanzo")
+local t=os.clock()while player:GetAttribute("NYDOwnDriving")~="kanzo"and os.clock()-t<5 do wait_(.2)end
+assert(player:GetAttribute("NYDOwnDriving")=="kanzo"and not player:GetAttribute("OnFoot"),"real estate dispatch did not certify owned car")
+G.limbo=false wait_(.5)flow.enabled=false flow.protect=flow.time+200 trial.active=false trial.bench=false
+local stops,by,taxis={},{},{}
+local all=LF.spots(R)
+for _,s in ipairs(all)do
+if s.kind=="taxi"then taxis[#taxis+1]=s end
+if s.kind=="parcel"then
+stops[#stops+1]=s by[s.id]=s local e,d,u=R.near(s.p.X,s.p.Z)
+assert(e and e.k==4 and d<e.curb and u>90 and e.len-u>90,"unsafe delivery stop "..s.id)
+local count=0 for _,q in ipairs(all)do if q~=s then local d=(q.p-s.p).Magnitude assert(d>=89.9,"delivery marker overlaps "..q.id)if q.kind==s.kind and d>=630 and d<=2850 then count+=1 end end end
+assert(count>=2,"not enough destinations")
+end
+end
+assert(#stops>=6 and#taxis>=6,"not enough stores/taxis")
+local pick=stops[1]local taxi=taxis[1]
+local function send(op,...)lifeNet:FireServer(op,...)task.wait(.2)end
+local function pose(p,n)
+for _=1,n or 1 do drivers:FireServer(p.X,p.Y,p.Z,0,0,index,paint,0)task.wait(.125)end
+end
+local function put(p)place({x=p.X,y=p.Y,z=p.Z,yaw=0})v.speed=0 flow.protect=flow.time+200 pose(p,8)end
+local function uiAction()
+task.wait(.14)G.life.tick(.1)assert(L.action,"expected parcel interaction unavailable")L.action()task.wait(.2)
+end
+local function offer(s,viaUI)
+put(s.p)if viaUI then uiAction()else send("parcelOffer",s.id)end
+assert(L.job and L.job.kind=="parcel"and L.job.phase=="offer"and L.job.pick==s.id and by[L.job.drop],"valid parcel offer missing")
+assert(L.job.fare>=600 and L.job.fare<=1725 and L.job.bonus>=75 and L.job.bonus<=175,"unreasonable parcel price")
+assert(not L.jobTicket,"invented passenger for parcel")
+pose(s.p,8)return L.job
+end
+local function accept(j,s,viaUI)
+if viaUI then uiAction()else send("parcelAccept",j.id)end
+assert(L.job and L.job.kind=="parcel"and L.job.phase=="ride"and L.nav==by[j.drop]and not L.jobTicket,"cargo route missing or extra passenger")pose(s.p,4)
+end
+local before=pr.cash put(pick.p)
+pr.readOnly=true player:SetAttribute("WalletTemporary",true)send("parcelOffer",pick.id)assert(not L.job and pr.cash==before,"read-only cargo offer accepted")
+pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+send("taxiOffer",pick.id)send("parcelOffer",taxi.id)assert(not L.job and pr.cash==before,"cross-kind pickup ID accepted")
+send("parcelOffer",stops[2].id)assert(not L.job,"remote parcel pickup accepted")
+local savedNav=taxis[2]L.go(savedNav,true)
+local j=offer(pick,true)
+send("taxiAccept",j.id)send("parcelAccept",j.id+999)assert(L.job.phase=="offer","cross-kind/stale accept advanced parcel")
+send("taxiOffer",taxi.id)assert(L.job.id==j.id and L.job.kind=="parcel","parallel taxi offer")
+send("taxiCancel",j.id)assert(L.job.id==j.id,"cross-kind cancel removed parcel")
+local shot,pics=shooter()
+local uiLife=pg:FindFirstChild("NYDLife")assert(uiLife,"Life gui missing")
+for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}})do
+VIEW=q[2]frames(5)task.wait(.15)G.life.tick(.1)
+local a=uiLife:FindFirstChild("PlaceAction",true)local b=uiLife:FindFirstChild("PlaceSecondary",true)local c=uiLife:FindFirstChild("NavigationChip",true)
+assert(a and b and c and a.Visible and b.Visible and c.Visible,"offer UI absent "..q[1])
+assert(a.Text:find("📦",1,true)and a.Text:find("+ до",1,true)and c:FindFirstChild("NavigationText").Text:find("📦",1,true),"parcel offer/bonus/destination label missing")
+local base=a.Parent local sc=base:FindFirstChildOfClass("UIScale").Scale
+local cancel=c:FindFirstChild("NavigationCancel")assert(cancel and cancel.Visible,"cancel target missing")
+local function rect(f)
+local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
+local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+for _,n in ipairs(chain)do
+local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
+if ns then fw*=ns.Scale fh*=ns.Scale end
+x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+if ns then ss*=ns.Scale end w,h=fw,fh
+end return{x,y,x+w,y+h}
+end
+local function overlap(a_,b_)return math.min(a_[3],b_[3])-math.max(a_[1],b_[1])>1 and math.min(a_[4],b_[4])-math.max(a_[2],b_[2])>1 end
+for _,f in ipairs({a,b,c,cancel})do
+local z=rect(f)assert(z[1]>=0 and z[2]>=0 and z[3]<=VIEW.X+1 and z[4]<=VIEW.Y+1,"parcel UI beyond screen "..q[1])
+end
+assert(not overlap(rect(a),rect(b)),"offer buttons overlap")
+assert(a.Size.Y.Offset*sc>=40-.01 and b.Size.Y.Offset*sc>=36-.01 and cancel.Size.Y.Offset*sc>=36-.01 and cancel.Size.X.Offset*sc>=36-.01,"small physical parcel targets "..q[1])
+local hud=pg:FindFirstChild("NewYorkDrive")assert(hud,"missing driving HUD")
+local controls={left=true,right=true,brake=true,gas=true,lock=true,view=true,reset=true,garage=true,music=true,lamps=true,map=true,hop=true}
+local tested=0
+for _,f in ipairs(hud:GetDescendants())do
+if f:IsA("TextButton")and controls[f.Name]then
+local shown=true local n=f while n and n:IsA("GuiObject")do if not n.Visible then shown=false break end n=n.Parent end
+if shown then
+tested+=1 local z=rect(f)
+assert(not overlap(rect(a),z)and not overlap(rect(b),z)and not overlap(rect(c),z),"parcel overlaps driving control "..q[1]..":"..f.Name)
+end
+end
+end
+assert(tested>=10,"expected visible driving buttons")
+report("parceljobs UI",q[1],a.Text,b.Text,math.floor(a.Size.Y.Offset*sc),math.floor(b.Size.Y.Offset*sc),math.floor(cancel.Size.Y.Offset*sc),"controls",tested)
+shot("parcel_"..q[1].."_offer")
+end
+send("parcelCancel",j.id)jobWrites(0)assert(not L.job and pr.cash==before and not L.jobTicket and L.nav==savedNav,"cancel charged or altered route")
+put(taxi.p)send("taxiOffer",taxi.id)assert(not L.job,"shared cancel cooldown ignored")task.wait(4.2)
+put(taxi.p)send("taxiOffer",taxi.id)assert(L.job and L.job.kind=="taxi","taxi no longer available")
+local taxiJob=L.job send("parcelOffer",pick.id)send("parcelAccept",taxiJob.id)send("parcelCancel",taxiJob.id)send("parcelFinish",taxiJob.id)
+assert(L.job.id==taxiJob.id and L.job.kind=="taxi"and L.job.phase=="offer"and pr.cash==before,"cross-kind operation advanced taxi")
+send("taxiCancel",taxiJob.id)task.wait(4.2)
+j=offer(pick)accept(j,pick)
+local drop=by[j.drop]send("parcelFinish",j.id)send("taxiFinish",j.id)assert(L.job and pr.cash==before,"remote finish paid")
+pose(drop.p,2)task.wait(.25)jobWrites(0)assert(not L.job and pr.cash==before,"parcel teleport paid")task.wait(4.2)
+pr.life=pr.life or{}local originalLife=pr.life local wardrobe=pr.life.boutique
+pr.life.race=pr.life.race or{}pr.life.race.race1=2 pr.life.legacyParcelMarker="KEEP"
+local function leg(a,b)
+local n=math.max(1,math.ceil((a-b).Magnitude/10))
+for k=1,n do pose(a:Lerp(b,k/n),1)end
+end
+local function drive(start,goal)
+if math.abs(start.X-goal.X)>35 then
+local cross=1850 local best=math.huge
+for _,z in ipairs({1100,1850,2600,4250})do local d=math.abs(z-start.Z)+math.abs(z-goal.Z)if d<best then best=d cross=z end end
+local a=Vector3.new(start.X,0,cross)local b=Vector3.new(goal.X,0,cross)
+leg(start,a)leg(a,b)leg(b,goal)
+else leg(start,goal)end
+pose(goal,10)v.x,v.y,v.z=goal.X,goal.Y,goal.Z v.speed=0
+end
+j=offer(pick,true)accept(j,pick,true)drop=by[j.drop]
+pose(pick.p,20)assert(L.job and L.job.id==j.id and L.nav==drop,"stationary pause lost delivery")
+for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}})do VIEW=q[2]frames(4)task.wait(.14)G.life.tick(.1)shot("parcel_"..q[1].."_ride")end
+drive(pick.p,drop.p)
+local fare,bonus=j.fare,j.bonus local balance=pr.cash uiAction()
+jobWrites(1,fare+bonus)
+assert(not L.job and pr.cash>=balance+fare+bonus and stats.parcel==initialParcels+1,"careful delivery failed quoted fare + bonus or reputation: "..tostring(pr.cash-balance).." expected minimum "..(fare+bonus))
+assert(L.nav==savedNav,"previous navigation not restored")
+local paid=pr.cash send("parcelFinish",j.id)send("taxiFinish",j.id)jobWrites(1,fare+bonus)assert(pr.cash==paid,"duplicate/cross-kind paid cargo")
+put(taxi.p)send("taxiOffer",taxi.id)assert(not L.job,"shared paid cooldown ignored")task.wait(12.2)
+local j2=offer(pick)accept(j2,pick)local drop2=by[j2.drop]
+player:SetAttribute("CarHealth",95)pose(pick.p,4)player:SetAttribute("CarHealth",100)
+drive(pick.p,drop2.p)balance=pr.cash send("parcelFinish",j2.id)
+jobWrites(2,fare+bonus,j2.fare)
+assert(not L.job and pr.cash>=balance+j2.fare and stats.parcel==initialParcels+2,"rough cargo did not retain full base fare or reputation")
+local final=pr.cash
+assert(pr.life==originalLife and pr.life.boutique==wardrobe and pr.life.race.race1==2 and pr.life.legacyParcelMarker=="KEEP","old save changed")
+H.dirty[me]=true H.saveWallet(me)
+local data=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+assert(data and data.life and data.life.race.race1==2 and data.life.legacyParcelMarker=="KEEP"and data.cash==final and data.life.career.stats.parcel==initialParcels+2,"wallet/job stats or old save not saved")
+if wardrobe then
+local function same(a,b)if type(a)~=type(b)then return false end if type(a)~="table"then return a==b end
+for k,v in pairs(a)do if not same(v,b[k])then return false end end for k in pairs(b)do if a[k]==nil then return false end end return true end
+assert(same(data.life.boutique,wardrobe),"boutique ownership changed while saving cargo fare")
+end
+for _,r in ipairs(writes)do assert(r.reason=="parcel"or r.reason=="level"or r.reason=="driving","unexpected wallet mutation "..tostring(r.reason)..":"..tostring(r.amount))end
+econ.add=originalAdd pr.daily=oldDaily career.join(me)
+report("parceljobs PASS",#stops,"gentle",fare,bonus,"rough base",j2.fare,"cross-kind duplicate shared cooldown cancel read-only teleport old save route restore")
+_G.DUMP=table.concat(pics,"\n")
+end)
 for third=0,2 do guard("roads"..third,function()
 flow.enabled=false
 local bad,km,done,n={},0,0,0

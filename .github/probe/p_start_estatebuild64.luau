@@ -1,4 +1,4 @@
-local PART={start=true,workshop64=true}
+local PART={start=true,estatebuild64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,101 +4627,137 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("workshop64",function()
+guard("estatebuild64",function()
 VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.3)end
-local W,Works=G.works,module("Works")local pr=H.profile[me]local ids={"hai","r63_sirocco","r63_velaro"}
-assert(W and pr,"workshop unavailable")
-local optimized=type(Works.previewRig)=="function"
-local have={}for _,m in ipairs(Motors)do have[m.id]=m end
-for _,id in ipairs(ids)do assert(have[id],"missing actual catalogue car "..id)pr.owned[id]=true end
-pr.cash=500000 player:SetAttribute("Cash",pr.cash)
-player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode({"studio","kanzo",ids[1],ids[2],ids[3]}))
-G.quality=1 flow.quality=1 G.automatic=false
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
-local function snapshot()
-local found={}
-local function remember(key,p)
-if not p:IsA("MeshPart")then return end
-local sa=p:FindFirstChildOfClass("SurfaceAppearance")
-local a={Color=p.Color,Material=p.Material,MaterialVariant=p.MaterialVariant,Reflectance=p.Reflectance,Transparency=p.Transparency,
-LocalTransparencyModifier=p.LocalTransparencyModifier,TextureID=p.TextureID,MeshId=p.MeshId,Size=p.Size,Surface=sa~=nil}
-if sa then
-a.Tint=sa.Color
-for _,k in ipairs({"ColorMap","NormalMap","MetalnessMap","RoughnessMap"})do local ok,v=pcall(function()return sa[k]end)if ok then a[k]=v end end
-end
-assert(not found[key],"duplicate snapshot key "..key)found[key]=a
-end
-for _,k in ipairs(rig.skin.parts or{})do
-if k.e.cat=="P"or k.e.cat=="K"or k.e.cat=="C"or k.e.cat=="G"or k.e.cat=="I"then remember("body:"..k.part.Name,k.part)end
-end
-for i,w in ipairs(rig.wheels or{})do for j,p in ipairs(w.model:GetDescendants())do
-if p:IsA("MeshPart")then remember("wheel:"..i..":"..j..":"..p.Name,p)end
-end end
-if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static or{})do
-if p.Name:match("^C_leather_")or p.Name:match("^C_soft_")or p.Name:match("^C_fabric_")or p.Name:match("^C_wood_")or p.Name:match("^C_carbon_")then remember("cabin:"..p.Name,p)end
-end end
-return found
-end
-local function parity(a,b,label)
-local n=0 for name,x in pairs(a)do
-local y=b[name]assert(y,label..": part missing "..name)
-for k,v in pairs(x)do assert(y[k]==v,label..": "..name.." "..k.." differs")end
-for k,v in pairs(y)do assert(x[k]==v,label..": "..name.." "..k.." extra")end
-n+=1
-end
-for name in pairs(b)do assert(a[name],label..": extra part "..name)end
-return n
-end
-local function metric(ts)table.sort(ts)local sum=0 for _,t in ipairs(ts)do sum+=t end return string.format("mean %.3f ms median %.3f worst %.3f",sum/#ts,ts[math.ceil(#ts/2)],ts[#ts])end
-local T=W.test
+local E=G.estate local W=G.works local pr=H.profile[me]
+assert(E and W and pr,"estate unavailable")
+local async=E.previewStats~=nil
+local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}local set={"studio"}local count=0
+local kits={}
 for _,id in ipairs(ids)do
-G.estateNet:FireServer("tune",id)wait_(1.5)
-assert(spec.id==id and rig.kit and rig.kit.v3,"actual source vehicle did not enter studio "..id)
-command("works")frames(3)assert(W.open,"workshop did not open")
-local cargo=pr.cash local raw=player:GetAttribute("Mods")
-local slots={{"finish",2,3},{"rims",3,4},{"cal",2,4},{"chrome",2,3},{"glass",2,3},{"trim",4,5},{"upholstery",3,4},{"cabintrim",2,3}}
-for _,q in ipairs(slots)do
-local slot,a,b=q[1],q[2],q[3]
-if Works.fits(spec,slot)then
-T.slot(slot)frames(5)
-if(slot=="upholstery"or slot=="cabintrim")and id=="hai"then
-local until_=os.clock()+15
-while not(rig.cabin and rig.cabin.inside)and os.clock()<until_ do wait_(.25)frames(4)end
-assert(rig.cabin and rig.cabin.inside,"real legacy cabin unavailable")
+local m
+for _,x in ipairs(Motors)do if x.id==id then m=x break end end
+assert(m and Motors.sourceReady(m),"real catalogue source unavailable "..id)
+kits[m.asset.."_v3"]=true pr.owned[id]=true set[#set+1]=id count+=1
 end
-local original=rig local initialSpec=spec local born=rig.body.PrimaryPart
-local ts={}local first,n=nil,0
-for i,opt in ipairs({a,b,a,b,a})do
-local t=os.clock()T.pick(opt)ts[#ts+1]=(os.clock()-t)*1000
-if rig==original then n+=1 end
-frames(3)
-assert(spec.accel==initialSpec.accel and spec.top==initialSpec.top,"cosmetic preview changed drivetrain")
-if i==1 then first=snapshot()elseif i==3 or i==5 then parity(first,snapshot(),"cumulative "..id.." "..slot)end
+local previousDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+local career=H.career if career then career.leave(me)end
+local economy=_G.NYDEconomy assert(economy and economy.add,"economy instrumentation unavailable")
+local originalAdd=economy.add local mutations={}
+economy.add=function(p,amount,reason)
+if p==me or p and p.UserId==me.UserId then mutations[#mutations+1]=tostring(reason)..":"..tostring(amount)end
+return originalAdd(p,amount,reason)
 end
-if optimized then assert(n==5 and rig.body.PrimaryPart==born,"cosmetic preview rebuilt actual rig "..id.." "..slot)else assert(n==0,"baseline unexpectedly reused")end
-local direct=snapshot()
-spawn()frames(3) 
-local parts=parity(direct,snapshot(),"full-rebuild parity "..id.." "..slot)
-report("WORKSHOP64",id,slot,"reused",n,"matching parts",parts,metric(ts))
+local function copy(t)
+if type(t)~="table"then return t end local out={}for k,v in pairs(t)do out[k]=copy(v)end return out
+end
+local function equal(a,b)
+if type(a)~=type(b)then return false end
+if type(a)~="table"then return a==b end
+for k,v in pairs(a)do if not equal(v,b[k])then return false end end
+for k in pairs(b)do if a[k]==nil then return false end end return true
+end
+local originalMods=player:GetAttribute("Mods")local cash=pr.cash local oldLifeMods=pr.life and pr.life.mods
+local savedMods=copy(oldLifeMods)
+player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode(set))
+G.quality=1 flow.quality=1 G.automatic=false
+local oldTick,oldBuild=E.tick,G.trafficModel3
+local tickThread=nil local times={}local builds,synchronous,background=0,0,0
+local paused,armPause=false,false
+E.tick=function(dt)
+tickThread=coroutine.running()local t=os.clock()local n=async and E.previewStats.promoted or 0
+oldTick(dt)times[#times+1]=(os.clock()-t)*1000 tickThread=nil
+if async then assert(E.previewStats.promoted-n<=1,"more than one parking promotion per tick")end
+end
+G.trafficModel3=function(name,paint,driver,mods,slice)
+if driver==false and kits[name]then
+builds+=1 if coroutine.running()==tickThread then synchronous+=1 else background+=1 end
+if async and armPause and slice then
+armPause=false local n=0 local original=slice
+slice=function()
+n+=1
+if n==3 then paused=true task.wait(.6)end 
+return original()
 end
 end
-assert(pr.cash==cargo and player:GetAttribute("Mods")==raw,"preview changed wallet or save")
-T.slot("engine")T.pick(1)frames(2)local r=rig local stock=spec.accel
-T.pick(2)frames(3)assert(rig~=r and spec.accel>stock,"engine did not rebuild/tune")T.pick(1)frames(2)
-T.slot("trim")T.pick(4)frames(3)r=rig T.pick(2)frames(3)assert(rig~=r,"carbon must rebuild")r=rig T.pick(4)frames(3)assert(rig~=r,"carbon rollback must rebuild")
-T.slot("upholstery")T.pick(4)T.buy()wait_(.8)
-assert(W.mine(id).upholstery==4 and pr.cash==cargo-Works.price(spec,"upholstery",4),"purchase or save failed")
-T.pick(3)frames(3)W.close()frames(4)
-assert(not G.workshopCabin and G.mods.upholstery==4,"preview leaked after closing")
-command("works")frames(3)T.slot("upholstery")frames(4)
-local installed=snapshot()T.pick(4)frames(3)parity(installed,snapshot(),"saved installation "..id)
-W.close()command("park")wait_(1.4)
 end
-H.dirty[me]=true H.saveWallet(me)
-local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-for _,id in ipairs(ids)do assert(d.life.mods[id].on.upholstery==4,"saved appearance missing "..id)end
-report("WORKSHOP64","all real source/legacy cosmetic states matched full rebuild; physics/carbon fallback and saved rollback passed",optimized)
+return oldBuild(name,paint,driver,mods,slice)
+end
+local function bays()
+local found={}local n=0 local holders={}
+for key,s in pairs(E.shown)do if key:sub(1,3)=="bay"then
+local id=Motors[s.i].id
+assert(not found[id]and s.m.Parent==workspace,"duplicate or hidden parking model "..id)
+assert(s.holder and s.holder.Parent==workspace and not holders[s.holder],"missing/duplicate parking holder "..id)
+local p=0 for _,q in ipairs(s.holder:GetChildren())do if q:IsA("ProximityPrompt")then p+=1 end end
+assert(p==2,"parking actions missing "..id)
+found[id]=s holders[s.holder]=true n+=1
+end end
+local h=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="NYDMyCar"then h+=1 end end
+assert(h==n,"stale visible parking holder "..h.."/"..n)
+return found,n
+end
+local function waitFor(fn,timeout,label)
+local t=os.clock()repeat if fn()then return end wait_(.2)until os.clock()-t>timeout
+assert(fn(),label)
+end
+local function tint(s)
+for _,p in ipairs(s.m:GetDescendants())do if p:IsA("MeshPart")and p.Name:match("_upholstery$")then
+local a=p:FindFirstChildOfClass("SurfaceAppearance")return a and a.Color or p.Color
+end end
+error("actual upholstery source missing")
+end
+local ok,err=xpcall(function()
+local go=press("паркинг")or press("Паркинг")assert(go,"no real parking prompt")local fillAt=os.clock()go()
+waitFor(function()local _,n=bays()return n==count end,18,"parking did not fill five real cars")
+report("ESTATE64 first fill wall seconds",string.format("%.3f",os.clock()-fillAt))
+local initial=bays()local beforeBuild=builds local oldTint=tint(initial.r63_sirocco)
+local Http=REAL:GetService("HttpService")
+local function dress(opt)
+player:SetAttribute("Mods",Http:JSONEncode({r63_sirocco={upholstery=opt}}))
+end
+local swapAt=os.clock()dress(4)
+waitFor(function()local s=bays()return s.r63_sirocco and s.r63_sirocco.m~=initial.r63_sirocco.m and tint(s.r63_sirocco)~=oldTint end,10,"actual modified car not refreshed")
+report("ESTATE64 target swap wall seconds",string.format("%.3f",os.clock()-swapAt))
+wait_(2.4)local changed=bays()local changedTint=tint(changed.r63_sirocco)local retained=0
+for _,id in ipairs(ids)do if id~="r63_sirocco"and initial[id].m==changed[id].m then retained+=1 end end
+if async then assert(retained==4 and builds-beforeBuild==1,"unrelated parked models rebuilt")end
+report("ESTATE64 one changed car","unrelated retained",retained,"new model builds",builds-beforeBuild)
+local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
+local root=player.Character.HumanoidRootPart local cf=root.CFrame
+local c0=async and E.previewStats.canceled or 0
+armPause=async dress(3)
+if async then
+waitFor(function()return paused end,5,"background build did not reach actual slice")
+local mid=bays()
+assert(mid.r63_sirocco.m==changed.r63_sirocco.m and mid.r63_sirocco.holder==changed.r63_sirocco.holder,"old visible car/holder lost before swap")
+end
+player:SetAttribute("InParking",false)player:SetAttribute("InApartment",false)
+near(Vector3.new(R.origin-4200,0,-1700))
+wait_(1.5)
+local _,n=bays()assert(n==0,"teleport left stale parking preview")
+if async then assert(E.previewStats.canceled>c0,"outdated actual build was not canceled")end
+local reenterAt=os.clock()root.CFrame=cf player:SetAttribute("InApartment",room)player:SetAttribute("InParking",park)
+waitFor(function()local _,q=bays()return q==count end,18,"return did not fill parking")
+report("ESTATE64 reenter wall seconds",string.format("%.3f",os.clock()-reenterAt))
+local final=bays()
+assert(tint(final.r63_sirocco)~=changedTint,"stale car returned")
+local tune=press("Тюнинг","SIROCCO")assert(tune,"actual source tuning prompt lost")tune()
+wait_(1.5)assert(player:GetAttribute("WorkshopCar")=="r63_sirocco"and garage,"parking action targeted wrong car")
+command("park")wait_(1)
+assert(pr.cash==cash and#mutations==0,"preview changed wallet: "..cash.." -> "..pr.cash.." mutations "..table.concat(mutations,","))
+assert((pr.life and pr.life.mods)==oldLifeMods and equal(pr.life and pr.life.mods,savedMods),"preview changed persistent modification data")
+end,function(e)return debug.traceback(tostring(e),2)end)
+E.tick=oldTick G.trafficModel3=oldBuild player:SetAttribute("Mods",originalMods)
+economy.add=originalAdd pr.daily=previousDaily if career then career.join(me)end
+assert(ok,err)
+local sum,slow=0,0 for _,t in ipairs(times)do sum+=t if t>8 then slow+=1 end end table.sort(times)
+report("ESTATE64",async,"builds",builds,"synchronous",synchronous,"background",background,"ticks",#times,
+string.format("mean %.3f ms p95 %.3f peak %.3f | >8ms %d",sum/#times,times[math.max(1,math.ceil(#times*.95))],times[#times],slow))
+if async then
+local s=E.previewStats assert(synchronous==0 and s.maxPromotions<=1 and s.canceled>0,"build was not isolated from frame")
+report("ESTATE64 async workload","started",s.started,"completed",s.completed,"promoted",s.promoted,"canceled",s.canceled,"slice yields",s.slices,"failed",s.failed)
+end
 end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)

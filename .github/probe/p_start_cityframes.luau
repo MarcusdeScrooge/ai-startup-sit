@@ -1,4 +1,4 @@
-local PART={start=true,works63=true}
+local PART={start=true,cityframes=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,105 +4627,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("works63",function()
-VIEW=Vector2.new(844,390)wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.3)end
-local W,Works=G.works,module("Works")local pr=H.profile[me]local ids={"hai","maywald"}
-local imported={}
-for _,m in ipairs(Motors)do if not m.hidden and m.workshop and not m.auctionOnly and not m.fixedLivery then ids[#ids+1]=m.id imported[m.id]=true end end
-assert(#ids==4 and imported.r63_sirocco and imported.r63_velaro,"two approved source models must be present")
-for _,id in ipairs(ids)do pr.owned[id]=true end
-pr.cash=500000 player:SetAttribute("Cash",pr.cash)player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode(ids))
-local raw=player:GetAttribute("Mods")G.estateNet:FireServer("mod","hai","upholstery",4)wait_(.4)assert(pr.cash==500000 and player:GetAttribute("Mods")==raw,"outside studio sale")
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
-G.estateNet:FireServer("tune","hai")wait_(1.5)assert(spec.id=="hai"and player:GetAttribute("WorkshopCar")=="hai","wrong workshop car")
-command("works")frames(2)assert(W.open and Works.fits(spec,"upholstery")and Works.fits(spec,"cabintrim"),"legacy cabin is missing")
-local T=W.test
-local function swatches()
-local found={}
-if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static)do if p.Name:match("^C_leather_")or p.Name:match("^C_soft_")or p.Name:match("^C_fabric_")then found[p.Name]={color=p.Color,tex=p.TextureID,mat=p.Material}end end end
-return found
-end
-T.slot("upholstery")frames(8)local initial=swatches()assert(next(initial),"actual detailed cabin unavailable")local c0=pr.cash
-T.pick(4)frames(8)local changed=swatches()local n=0
-for k,b in pairs(initial)do local a=changed[k]assert(a and a.tex==b.tex and a.mat==b.mat,"lost source texture or material")if a.color~=b.color then n+=1 end end
-assert(n>0 and pr.cash==c0 and player:GetAttribute("Mods")==raw and G.workshopCabin,"preview not local or visible")
-report("legacy interior tinted parts",n)
-T.buy()wait_(1)local price=Works.price(spec,"upholstery",4)assert(pr.cash==c0-price and W.mine("hai").upholstery==4,"incorrect purchase")
-local balance=pr.cash
-G.estateNet:FireServer("tune","maywald")
-G.estateNet:FireServer("mod","maywald","upholstery",3)G.estateNet:FireServer("mod","hai","upholstery",99)G.estateNet:FireServer("mod","hai","upholstery",2.5)wait_(.8)
-assert(pr.cash==balance and not W.mine("maywald")and player:GetAttribute("WorkshopCar")=="hai","invalid or wrong-car purchase / tune")
-pr.readOnly=true player:SetAttribute("WalletTemporary",true)T.pick(2)assert(T.request()==false,"readonly UI allowed a transaction")T.buy()wait_(.6)
-assert(pr.cash==balance and W.mine("hai").upholstery==4,"readonly workshop changed save")
-pr.readOnly=nil player:SetAttribute("WalletTemporary",false)
-T.pick(1)T.buy()wait_(.6)T.pick(4)T.buy()wait_(.6)assert(pr.cash==balance and W.mine("hai").upholstery==4,"reinstall paid item")
-T.pick(3)frames(4)W.close()frames(5)assert(not G.workshopCabin and G.mods.upholstery==4,"unpaid preview leaked on close")
-command("works")frames(3)T.slot("cabintrim")pr.cash=10 player:SetAttribute("Cash",10)T.pick(3)assert(T.request()==false,"short wallet UI sent a purchase")T.buy()wait_(.7)assert(pr.cash==10 and not W.mine("hai").cabintrim,"overdraw")
-local shot,pics=shooter()
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]frames(3)T.slot("upholstery")T.pick(4)frames(4)shot(vw[1].."_interior")T.slot("trim")T.pick(5)frames(6)shot(vw[1].."_aero")end
-W.close()H.dirty[me]=true H.saveWallet(me)local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-assert(d.life.mods.hai.on.upholstery==4 and d.life.mods.hai.own["upholstery:4"],"not saved")
-command("park")wait_(1.3)
-local modes={{"upholstery",4},{"cabintrim",3},{"rims",4},{"cal",4},{"trim",4},{"hood",2},{"boot",2}}
-local roleFor={upholstery="upholstery",cabintrim="cabintrim",rims="rim",cal="caliper",trim="aerotrim"}
-local function snapshot(slot)
-local found={}
-local function remember(p)
-local direct=p:FindFirstChildOfClass("SurfaceAppearance")local parked=p:FindFirstChild("NYDFlatStockAppearance")
-local a=direct or parked and parked:FindFirstChildOfClass("SurfaceAppearance")
-local maps=a and Motors.sourceMaps(a)or{}
-found[p.Name]={color=p.Color,tex=p.TextureID,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,
-sa=a~=nil,object=a,direct=direct~=nil,parked=parked,tint=a and a.Color or nil,maps=maps}
-end
-for _,k in ipairs(rig.skin.parts or{})do
-if slot=="hood"and k.e.panel=="HD"and k.e.cat=="P"or slot=="boot"and k.e.panel=="TK"and k.e.cat=="P"
-or roleFor[slot]and k.part.Name:match("_"..roleFor[slot].."$")then remember(k.part)end
-end
-if slot=="rims"then for _,w in ipairs(rig.wheels or{})do for _,q in ipairs(w.model:GetDescendants())do
-if q:IsA("MeshPart")and q.Name:match("_rim$")then remember(q)end
-end end end
-return found
-end
-pr.cash=500000 player:SetAttribute("Cash",pr.cash)
-for _,id in ipairs(ids)do
-if imported[id]then
-G.estateNet:FireServer("tune",id)wait_(1.5)
-assert(rig.kit and rig.kit.name==id.."_v3"and spec.id==id,"missing imported source kit "..id)command("works")frames(3)
-assert(W.open and player:GetAttribute("WorkshopCar")==id,"new workshop unavailable "..id)
-for _,q in ipairs(modes)do
-local slot,opt=q[1],q[2]assert(Works.fits(spec,slot),"advertised upgrade missing "..id.." "..slot)
-T.slot(slot)T.pick(1)frames(5)local before=snapshot(slot)assert(next(before),"no real part "..id.." "..slot)local balance=pr.cash
-T.pick(opt)frames(5)local after=snapshot(slot)local n=0
-for name,b in pairs(before)do
-local a=after[name]assert(a,"real geometry disappeared "..name)
-if slot~="hood"and slot~="boot"then
-local flat=slot=="rims"or slot=="cal"or slot=="upholstery"
-if flat then
-assert(a.tex==""and a.sa==b.sa and a.object==b.object and not a.direct and(not b.sa or b.direct and a.parked and a.object.Parent==a.parked),"uniform original source swatch was not preserved/reversibly parked "..name)
-else assert(a.tex==b.tex and a.sa==b.sa and a.object==b.object,"source atlas disappeared "..name)end
-for key,value in pairs(b.maps)do assert(a.maps[key]==value,"source map lost "..name.." "..key)end
-if slot=="upholstery"or slot=="cabintrim"then assert(a.material==b.material,"source upholstery material changed "..name)end
-end
-if a.color~=b.color or a.tint~=b.tint or a.variant~=b.variant or a.reflect~=b.reflect then n+=1 end
-end
-assert(n>0 and pr.cash==balance,"real upgrade preview did not change / spent cash "..id.." "..slot)
-report(id,slot,"actual rendered source roles changed",n)
-if slot=="upholstery"then
-T.buy()wait_(.7)
-assert(W.mine(id).upholstery==opt and pr.cash==balance-Works.price(spec,slot,opt),"new vehicle real purchase failed "..id)
-local bought=snapshot(slot)
-for name,a in pairs(after)do local b=bought[name]assert(b and a.color==b.color and a.tint==b.tint,"purchase did not keep preview "..name)end
-shot(id.."_interior")
-elseif slot=="trim"then shot(id.."_aero")end
-end
-W.close()command("park")wait_(1.4)
-end
-end
-H.dirty[me]=true H.saveWallet(me)
-local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-assert(saved.life.mods.r63_sirocco.on.upholstery==4 and saved.life.mods.r63_velaro.on.upholstery==4,"new vehicle upgrades not persisted")
-_G.DUMP=table.concat(pics,"\n")report("R63 garage checks",#pics,"pictures")
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4733,6 +4634,111 @@ index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
+guard("cityframes",function()
+local C=module("Career")local P,K=G.photo,G.career local pr=H.profile[me]local career=H.career
+assert(P and K and pr and career and#C.frames==6,"city frame modules missing")
+local cnet,drivers=remote("CareerNet"),remote("Drivers")
+local s=career.book(me)local oldLife=pr.life local wardrobe=pr.life.boutique
+s.frames=nil pr.life.legacyFrameMarker="KEEP"pr.life.race=pr.life.race or{}pr.life.race.race1=2
+career.pulse(me)assert(s.frames and C.frameCount(s.frames.seen)==0 and C.frameCount(s.frames.today)==0,"legacy album defaults")
+local oldDaily=pr.daily pr.daily=C.day()local econ=_G.NYDEconomy local orig=econ.add local pays={}
+econ.add=function(p,a,r)if(p==me or p and p.UserId==me.UserId)and r=="frame"then pays[#pays+1]=a end return orig(p,a,r)end
+local function paid(n)assert(#pays==n,"wrong city frame payout count: "..#pays.." expected "..n)for _,v in ipairs(pays)do assert(v==C.FRAME_CASH,"wrong frame payout")end end
+pr.readOnly=false player:SetAttribute("WalletTemporary",false)player:SetAttribute("Wanted",0)
+player:SetAttribute("InApartment",false)player:SetAttribute("InStore",false)player:SetAttribute("ShopVisit",0)player:SetAttribute("Studio",false)
+local function dispatch()
+player:SetAttribute("InParking","studio")player:SetAttribute("OnFoot",true)player:SetAttribute("NoCar",true)
+G.estateNet:FireServer("drive","kanzo")local t=os.clock()
+while player:GetAttribute("NYDOwnDriving")~="kanzo"and os.clock()-t<5 do wait_(.2)end
+assert(player:GetAttribute("NYDOwnDriving")=="kanzo"and not player:GetAttribute("OnFoot"),"owned photo car unavailable")
+G.limbo=false wait_(.5)
+end
+dispatch()flow.enabled=false flow.protect=flow.time+600 trial.active=false trial.bench=false
+local function send(op,...)cnet:FireServer(op,...)task.wait(.2)end
+local function pose(p,n)
+for _=1,n or 1 do drivers:FireServer(p.X,p.Y,p.Z,0,0,index,paint,0)task.wait(.125)end
+end
+local function point(i)return C.framePoint(R,i)end
+for i,site in ipairs(C.frames)do local at=point(i)
+assert(C.frameAt(R,at,site.foot==true)==i,"bad photo viewpoint "..i)
+if not site.foot then local e,d=R.near(at.X,at.Z)assert(e and e.k==4 and d<e.curb,"street photo point not on safe curb")
+else assert(not C.frameAt(R,at,false),"pedestrian-only viewpoint permits cars")end
+end
+local function putCar(at)
+place({x=at.X,y=at.Y,z=at.Z,yaw=0})v.speed=0 G.limbo=false flow.protect=flow.time+600
+pose(at,16) 
+end
+local function putFoot(at)
+local ch=player.Character local h=ch:FindFirstChild("HumanoidRootPart")ch:PivotTo(CFrame.new(at+Vector3.new(0,3,0)))
+h.AssemblyLinearVelocity=Vector3.zero wait_(1.5)h.AssemblyLinearVelocity=Vector3.zero
+end
+local function open(expect)
+assert(P.open(),"ordinary photo mode unavailable "..tostring(P.why()))task.wait(.55)
+if expect then assert(P.frameTicket and P.frameSerial,"verified photo token missing")else assert(not P.frameTicket,"unexpected paid photo token")end
+return P.frameSerial,P.frameTicket
+end
+local function shut(already)
+if not already then P.shoot()end local t=os.clock()repeat task.wait(.2)until not P.busy or os.clock()-t>15
+assert(not P.busy,"native photo callback never finished")P.close()task.wait(.2)
+end
+putCar(point(1)+Vector3.new(0,0,420))open(false)P.close()paid(0)
+send("frameShutter",1,99999)paid(0)
+putCar(point(1))pr.readOnly=true player:SetAttribute("WalletTemporary",true)open(false)P.close()paid(0)
+pr.readOnly=false player:SetAttribute("WalletTemporary",false)
+putCar(point(1))player:SetAttribute("NYDOwnDriving",nil)open(false)P.close()paid(0)dispatch()
+putCar(point(1))local nonce,token=open(true)P.close()send("frameShutter",nonce,token)paid(0)
+putCar(point(1))nonce,token=open(true)pose(point(2),3)send("frameShutter",nonce,token)P.close()paid(0)
+putCar(point(1))nonce,token=open(true)player:SetAttribute("Wanted",2)send("frameShutter",nonce,token)P.close()player:SetAttribute("Wanted",0)paid(0)
+putCar(point(1))nonce,token=open(true)send("frameShutter",nonce,token+999)paid(0)
+task.wait(3.1)shut()paid(1)assert(s.frames.seen[C.frames[1].id]and s.frames.today[C.frames[1].id],"normal owned-car shutter missing stamp")
+send("frameShutter",nonce,token)paid(1)
+putCar(point(1))nonce,token=open(true)send("frameShutter",nonce,token)P.close()paid(1)
+putCar(point(2))assert(P.open(),"quick shutter photo mode unavailable")P.shoot()
+assert(P.framePending or P.frameSent,"quick shutter lost the explicit frame action")shut(true)paid(2)
+v.speed=0 footAction()wait_(1.5)assert(player:GetAttribute("OnFoot")and street.on,"foot photo setup failed")
+putFoot(point(5))nonce,token=open(true)shut()paid(3)
+assert(C.frameCount(s.frames.today)==3 and C.frameCount(s.frames.seen)==3,"daily cap/collection count")
+putFoot(point(6))nonce,token=open(true)shut()paid(3)
+assert(C.frameCount(s.frames.today)==3 and C.frameCount(s.frames.seen)==4 and s.frames.seen[C.frames[6].id],"new photo after daily cap should still add lifetime stamp")
+local shot,pics=shooter()
+local function rect(f)
+local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
+local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+for _,n in ipairs(chain)do
+local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
+if ns then fw*=ns.Scale fh*=ns.Scale end
+x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+if ns then ss*=ns.Scale end w,h=fw,fh
+end return{x,y,x+w,y+h}
+end
+local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}})do
+VIEW=q[2]frames(5)task.wait(.55)if K.isOpen()then K.close()end K.open("album")K.test.page("album","frames")
+local root=K.test.view()and K.test.view().box assert(root,"frame album not open "..q[1])
+local card=root:FindFirstChild("CityFrameCard",true)local route=root:FindFirstChild("CityFrameRoute",true)local daily=root:FindFirstChild("CityFrameDaily",true)local list=root:FindFirstChild("CityFrameList",true)
+assert(card and route and daily and list,"city album elements missing "..q[1])
+local a,b=rect(card),rect(route)assert(b[1]>=a[1]and b[2]>=a[2]and b[3]<=a[3]+1 and b[4]<=a[4]+1 and b[4]-b[2]>=36-.1,"small/off-card route button")
+assert(not overlap(b,rect(daily)),"route and daily amount overlap "..q[1])
+assert(daily.Text:find("1,050",1,true)or daily.Text:find("1 050",1,true)or daily.Text:find("1050",1,true),"daily bonus amount not shown")
+local count=0 for _,site in ipairs(C.frames)do local row=list:FindFirstChild("CityFrame_"..site.id)assert(row and row:IsA("TextButton")," missing city frame row")count+=1 end
+assert(count==6,"album row count")
+for _,f in ipairs({card,route,daily,list})do local z=rect(f)assert(z[1]>=-.5 and z[2]>=-.5 and z[3]<=VIEW.X+.5 and z[4]<=VIEW.Y+.5,"album control beyond screen "..q[1])end
+report("cityframes UI",q[1],"route pixels",math.floor(b[4]-b[2]),"six rows",daily.Text)shot("cityframes_"..q[1],true)K.close()
+end
+s.frames.day=C.day()-1 career.pulse(me)
+assert(C.frameCount(s.frames.today)==0 and C.frameCount(s.frames.seen)==4,"day roll lost permanent album")
+putFoot(point(5))nonce,token=open(true)send("frameShutter",nonce,token)P.close()paid(4)
+assert(C.frameCount(s.frames.today)==1 and C.frameCount(s.frames.seen)==4,"next day repeat reward missing")
+H.dirty[me]=true H.saveWallet(me)
+local data=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+assert(pr.life==oldLife and pr.life.boutique==wardrobe and data and data.life and data.life.legacyFrameMarker=="KEEP"and data.life.race.race1==2 and data.cash==pr.cash and C.frameCount(data.life.career.frames.seen)==4 and C.frameCount(data.life.career.frames.today)==1,"journal/old-save/wallet persistence")
+putFoot(point(6))nonce,token=open(true)local h=player.Character:FindFirstChildOfClass("Humanoid")h.Health=0
+send("frameShutter",nonce,token)paid(4)if P.active then P.close()end
+econ.add=orig pr.daily=oldDaily
+report("cityframes PASS",#C.frames,"three paid today + cap-free stamp + next day",#pays,"owned and foot native shutter, cancel stale moved wanted readonly dead wrong token old save")
+_G.DUMP=table.concat(pics,"\n")
+end)
 for third=0,2 do guard("roads"..third,function()
 flow.enabled=false
 local bad,km,done,n={},0,0,0
