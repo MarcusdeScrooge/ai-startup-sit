@@ -1583,6 +1583,22 @@
     "assetId": "85743566591654",
     "type": "Model"
   },
+  "models/r85_minigun.glb": {
+    "assetId": "97751721573547",
+    "type": "Model"
+  },
+  "models/r85_molotov.glb": {
+    "assetId": "89326820264720",
+    "type": "Model"
+  },
+  "models/r85_obrez.glb": {
+    "assetId": "86101219918633",
+    "type": "Model"
+  },
+  "models/r85_uzi.glb": {
+    "assetId": "111263971210473",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
