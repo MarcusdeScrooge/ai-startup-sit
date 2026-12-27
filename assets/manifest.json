@@ -1619,6 +1619,10 @@
     "assetId": "106568262096221",
     "type": "Model"
   },
+  "models/r87b_wear.glb": {
+    "assetId": "95197593769464",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
@@ -1831,6 +1835,50 @@
     "assetId": "120119847086735",
     "type": "Image"
   },
+  "textures/r87_look_1_1.png": {
+    "assetId": "121830025860509",
+    "type": "Image"
+  },
+  "textures/r87_look_1_2.png": {
+    "assetId": "128130907731187",
+    "type": "Image"
+  },
+  "textures/r87_look_1_3.png": {
+    "assetId": "103431012643364",
+    "type": "Image"
+  },
+  "textures/r87_look_1_4.png": {
+    "assetId": "81936460414274",
+    "type": "Image"
+  },
+  "textures/r87_look_1_5.png": {
+    "assetId": "109036623625898",
+    "type": "Image"
+  },
+  "textures/r87_look_1_6.png": {
+    "assetId": "71208045949174",
+    "type": "Image"
+  },
+  "textures/r87_look_1_7.png": {
+    "assetId": "138806520710593",
+    "type": "Image"
+  },
+  "textures/r87_look_2_1.png": {
+    "assetId": "85766668678142",
+    "type": "Image"
+  },
+  "textures/r87_look_2_2.png": {
+    "assetId": "93480787744183",
+    "type": "Image"
+  },
+  "textures/r87_look_2_3.png": {
+    "assetId": "70660813461126",
+    "type": "Image"
+  },
+  "textures/r87_look_2_4.png": {
+    "assetId": "81569455896405",
+    "type": "Image"
+  },
   "textures/r87_orv_1_1.png": {
     "assetId": "112806742188530",
     "type": "Image"
@@ -1857,6 +1905,82 @@
   },
   "textures/r87_orv_2_3.png": {
     "assetId": "102784824275662",
+    "type": "Image"
+  },
+  "textures/r87_relic_ivory.png": {
+    "assetId": "71235982658522",
+    "type": "Image"
+  },
+  "textures/r87_relic_jacket.png": {
+    "assetId": "86727358786661",
+    "type": "Image"
+  },
+  "textures/r87_relic_jeans.png": {
+    "assetId": "101724284126310",
+    "type": "Image"
+  },
+  "textures/r87_relic_knit.png": {
+    "assetId": "80787026568986",
+    "type": "Image"
+  },
+  "textures/r87_relic_scarlet.png": {
+    "assetId": "75600946098564",
+    "type": "Image"
+  },
+  "textures/r87_relic_trouser.png": {
+    "assetId": "74875885529885",
+    "type": "Image"
+  },
+  "textures/r87_relic_wash.png": {
+    "assetId": "126356621415932",
+    "type": "Image"
+  },
+  "textures/r87_w_cavalier_bezel.png": {
+    "assetId": "136902492867534",
+    "type": "Image"
+  },
+  "textures/r87_w_frost_bezel.png": {
+    "assetId": "118828190536495",
+    "type": "Image"
+  },
+  "textures/r87_w_frost_dial.png": {
+    "assetId": "125125762945695",
+    "type": "Image"
+  },
+  "textures/r87_w_gmt_gold_bezel.png": {
+    "assetId": "92006763104019",
+    "type": "Image"
+  },
+  "textures/r87_w_gmt_gold_dial.png": {
+    "assetId": "75894704947135",
+    "type": "Image"
+  },
+  "textures/r87_w_gmt_night_bezel.png": {
+    "assetId": "120777828050409",
+    "type": "Image"
+  },
+  "textures/r87_w_gmt_night_dial.png": {
+    "assetId": "71147630363330",
+    "type": "Image"
+  },
+  "textures/r87_w_marine_black_bezel.png": {
+    "assetId": "77714604925699",
+    "type": "Image"
+  },
+  "textures/r87_w_marine_gold_bezel.png": {
+    "assetId": "125700739898036",
+    "type": "Image"
+  },
+  "textures/r87_w_marine_royal_bezel.png": {
+    "assetId": "121603986141102",
+    "type": "Image"
+  },
+  "textures/r87_w_vertige_bezel.png": {
+    "assetId": "130235215828532",
+    "type": "Image"
+  },
+  "textures/r87_w_vertige_dial.png": {
+    "assetId": "107975349724357",
     "type": "Image"
   },
   "textures/road_glow.png": {
