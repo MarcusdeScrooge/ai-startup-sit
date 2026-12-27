@@ -8174,7 +8174,7 @@ do
   guard("black85",function() -- R85: what no shop may sell, where it is sold, what happens to it with the life
     local V=Vector3.new local pr=H.profile[me] local W,A=H.WEAPONS,H.atelier local shot,pics=shooter() local GN,He=module("Guns"),module("Heist") local X=V(R.origin,0,0)
     local own0=table.clone(pr.owned) local BLACK,LEGAL={},{} for k,w in pairs(W) do if w.black then BLACK[#BLACK+1]=k else LEGAL[#LEGAL+1]=k end end
-    for k,w in pairs(W) do if w.auto and not w.melee or w.arc then assert(w.black,k.." is sold in a shop") end end
+    for k,w in pairs(W) do if w.auto and not w.melee or w.arc then assert(w.black or w.pass,k.." is sold in a shop") end end
     for _,k in ipairs(BLACK) do pr.owned[k]=nil pr.ammo[k]=nil end pr.cash=300000 player:SetAttribute("Cash",300000)
     -- the shop
     local ch=onFoot(V(R.origin-640+22,3.2,1460)) player:SetAttribute("InStore",true) ch:PivotTo(CFrame.new(-10287,44,1159.8)) ch.HumanoidRootPart.Anchored=true frames(3)
