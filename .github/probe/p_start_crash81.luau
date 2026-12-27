@@ -3213,7 +3213,7 @@ end
 if not(garage and G.studio)and cameraMode~=3 and cameraMode~=5 and R.space then
 local from=cf*V(0,3.8,0)
 pos=R.space.clip(from,pos)
-local free=garage and 1 or flow:sight(from,pos,v,street.cops)
+local free=garage and 1 or flow:sight(from,pos,v,G.patrols and G.patrols())
 G.viewFree=G.viewFree or 1
 G.viewFree+=(free-G.viewFree)*(1-math.exp(-dt*(free<G.viewFree and 9 or 2.2)))
 if G.viewFree<.985 then pos=from:Lerp(pos,G.viewFree)end
@@ -3507,6 +3507,7 @@ mix:knock(at,power,kind)
 if kind=="r"and d<220 then effects:ground(at,power*26,slip or 0)end
 end
 if R.space then module("Posts").install(G,R,{knock=function(...)flow.onKnock(...)end,eye=function()return camera.CFrame end})end 
+G.patrols=function()return street.cops end
 flow.onHijack=function(a,obj)
 if not street.on then return end
 local _,hrp=character()
