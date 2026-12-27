@@ -20,7 +20,7 @@ def inner(c,info,margin=.30):
         under=top-.10-m*.4
         return (x<wide-m)&(y<under)&(y>c.floor+.04)&(z>float(O.zlo(0))+.02)&(z<(far or back))
     return f
-ENCLOSED={'bastion':lambda c,q:(np.abs(q[:,0])<c.W(c.zf)+.2)&(q[:,1]>c.floor-.2)&(q[:,2]>c.zf-2.2)&(q[:,2]<c.ez+4.4),'eurovan':lambda c,q:(np.abs(q[:,0])<3.25)&(q[:,1]>c.floor-.1)&(q[:,1]<c.yd+.6)&(q[:,2]>-6.36)&(q[:,2]<c.ez-.45),'kirir':lambda c,q:(np.abs(q[:,0])<c.W(c.zf)-.05)&(q[:,1]>c.floor-.2)&(q[:,1]<c.yd+.1)&(q[:,2]>c.zf-1.9)&(q[:,2]<c.ez)}
+ENCLOSED={'bolide':lambda c,q:(np.abs(q[:,0])<c.W(c.zf)-.02)&(q[:,1]>c.floor-.2)&(q[:,1]<c.yd+.24)&(q[:,2]>c.zf-1.5)&(q[:,2]<c.ez),'bastion':lambda c,q:(np.abs(q[:,0])<c.W(c.zf)+.2)&(q[:,1]>c.floor-.2)&(q[:,2]>c.zf-2.2)&(q[:,2]<c.ez+4.4),'eurovan':lambda c,q:(np.abs(q[:,0])<3.25)&(q[:,1]>c.floor-.1)&(q[:,1]<c.yd+.6)&(q[:,2]>-6.36)&(q[:,2]<c.ez-.45),'kirir':lambda c,q:(np.abs(q[:,0])<c.W(c.zf)-.05)&(q[:,1]>c.floor-.2)&(q[:,1]<c.yd+.1)&(q[:,2]>c.zf-1.9)&(q[:,2]<c.ez)}
 _HULL={}
 def enclosed(car,p,n):
     """no way out to the sky from either side of the face: a leftover of the old inside, not the skin"""

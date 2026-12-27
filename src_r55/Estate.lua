@@ -837,13 +837,23 @@ local function buildHall(R,Motors,d,auction)
     local stock=Estate.stock(Motors,d.class)
     local auctionCar
     if auction and d.id=="apex" then for i,m in ipairs(Motors) do if m.auctionOnly then auctionCar=i break end end end
+    local paid=({apex={"bolide"},house={"fortress","ramp"}})[d.id] or {} -- R91: cars of the special collection outside, module Perks
     for i,x in ipairs({-42,42}) do
         local special=auctionCar and i==2
         local mark=special and 0xD6B05E or S.mark
         T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,mark,nil,{ghost=true,soft=true}),mark)
-        local m=special and auctionCar or stock[#stock-(i-1)]
+        local m=special and auctionCar or stock[#stock-(i-1)] local perk=nil
+        if paid[i] then for k,s in ipairs(Motors) do if s.robux==paid[i] then m,perk=k,s break end end end
         if m then
             local p=part(at(x,1.2,-80)*A(0,x<0 and -.75 or .75,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
+            if perk then
+                local foot=at(x,0,-66)
+                part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
+                local board=part(foot*C(0,3.3,0)*A(-.15,0,0),7.8,3.2,.35,0x10141A,M.Metal,{name="NYDPerkBoard"}) board:SetAttribute("Perk",perk.robux)
+                glow(foot*C(0,1.8,-.25),7.8,.14,.12,0xFFC94A)
+                T.sign(board,Enum.NormalId.Front,"ОСОБАЯ КОЛЛЕКЦИЯ\n"..perk.series,0xFFD479,Enum.Font.GothamBold)
+                T.prompt(board,"Посмотреть",perk.series,{hold=.2})
+            end
             if special then
                 local foot=at(x,0,-66)
                 part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
@@ -1781,7 +1791,7 @@ function Estate.client(c)
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
                         local car=p:GetAttribute("Car")
-                        if car then hall.cars[#hall.cars+1]={i=car,out=p:GetAttribute("Out")==true,cf=p.CFrame+V(0,.06,0),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
+                        if car then hall.cars[#hall.cars+1]={i=car,out=p:GetAttribute("Out")==true,cf=p.CFrame+V(0,.06,0),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true and not Motors[car].robux} end
                         -- the hall stands in the car's world too: walls, stands, planters
                         if R.space and (p.CanCollide or p:GetAttribute("CarOnly")) then
                             if p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then

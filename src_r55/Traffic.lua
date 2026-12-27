@@ -1600,6 +1600,13 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         if kick>.2 then f.rest=0 f.pushed=self.time+.15 end
         -- R80: shoved hard across its wheels it trips, lies down or rolls (module Roll); a long body needs a heavier blow
         local body=a.roll
+        if out.lift then -- R91: thrown up by a ramp
+            local obj=a.obj or a.cop and a.cop.model local rec=G.trafficSkins and G.trafficSkins[obj] local dims=a.dims or rec and rec.meta and rec.meta.dims
+            if body then body.v=Vector3.new(out.vx,math.max(body.v.Y,out.lift),out.vz) body.still=0 body.done=nil body.fly=true
+            elseif obj and obj.Parent then a.roll=Roll.new({x=f.x,y=a.y or 0,z=f.z,yaw=f.yaw,vx=out.vx,vz=out.vz,w=out.w,dims=dims,trip=.4,roll=out.roll,vy=out.lift}) a.roll.fly=true a.roll.yaw0=f.yaw a.brakeLit=nil if rec then rec.over=true end self.rolled=(self.rolled or 0)+1 end
+            a.lean=nil if self.onKnock then self.onKnock(Vector3.new(f.x,(a.y or 0)+2.5,f.z),.85) end
+            return
+        end
         if body then
             body.v=Vector3.new(out.vx,body.v.Y+math.min(2.5,kick*.03),out.vz) body.w=Vector3.new(body.w.X,-out.w,body.w.Z)
             body.p=Vector3.new(f.x,body.p.Y,f.z) body.still=0 body.done=nil
@@ -2070,7 +2077,7 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                     if dist<reach*reach and dx*dx+dz*dz<64^2 then
                         a.out=nil
                         hit,closing=D.contact(v,a,dx,dz)
-                        if a.out then loosen(self,a,a.out) end
+                        if a.out then local up=a.out.lift loosen(self,a,a.out) if up and a.kind~=9 then a.wreck=true a.wreckUntil=self.time+20 a.cool=self.time+1.48 end end
                     end
                     if closing>0 then contact=true end
                     if hit and a.cash and (v.hit.force or 0)>.12 then a.cash.hit=true end

@@ -14,7 +14,9 @@ Copter.models={
     {id="nocturne",asset="r72_big",title="NOCTURNE 7",price=2400000,seats=7,top=270,climb=56,turn=.95,grip=.85,radius=9,tall=22.4,length=58,eye=V(-1.6,6.4,-14.5),color=2,
         text="Самый быстрый. Тонированные стёкла, места для всей компании"},
 }
-Copter.assets={{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928}}
+-- R91: the flying scooter of the special collection (module Perks). Not in the hall: it comes when it is called, wherever he stands
+Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
+Copter.assets={{"r91_scooter",86576433161173},{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928}}
 Copter.colors={{"БЕЛЫЙ",0xE9EDF0},{"ЧЁРНЫЙ",0x121417},{"ГРАФИТ",0x4A5058},{"СИНИЙ",0x16457E},{"БОРДОВЫЙ",0x6E1420},{"ЗЕЛЁНЫЙ",0x1D4A38},{"ПЕСОЧНЫЙ",0xC2A878},{"ОРАНЖЕВЫЙ",0xD9691E}}
 -- the second colour: stripe and nose, by the number of the first
 Copter.second={0x3A4048,0xB08D4F,0xE4E8EB,0xF0F2F4,0xD8C49A,0xD8C49A,0x4A3A2A,0x1A1C1F}
@@ -32,6 +34,7 @@ Copter.center=V(6415,0,2905)
 Copter.stands={V(6270,1.2,2890),V(6415,1.2,2890),V(6560,1.2,2890)}
 Copter.pads={V(6261,.35,3160),V(6415,.35,3160),V(6569,.35,3160),V(6261,.2,3330),V(6415,.2,3330),V(6569,.2,3330)}
 local byId={} for i,m in ipairs(Copter.models) do byId[m.id]=m m.index=i end
+byId[Copter.BIKE.id]=Copter.BIKE
 Copter.byId=byId
 local function finite(n,limit) return type(n)=="number" and n==n and abs(n)<=limit end
 -- "sparrow;4;x;y;z;yaw"
@@ -150,7 +153,7 @@ function Copter.server(c)
         local root,hum=c.rootOf(p)
         if S.fly[p] or not o or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true then return end
         if (root.Position-V(o.x,o.y+4,o.z)).Magnitude>26 then return end
-        if c.stars(p)>0 then tell(p,"note","С РОЗЫСКОМ НЕ ВЗЛЕТЕТЬ. СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+        if c.stars(p)>(o.m.bike and 2 or 0) then tell(p,"note","С РОЗЫСКОМ НЕ ВЗЛЕТЕТЬ. СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         pcall(function() hum:UnequipTools() end)
         S.fly[p]={m=o.m,id=o.id,color=o.color,x=o.x,y=o.y,z=o.z,yaw=o.yaw,t=os.clock(),bad=0}
         root.Anchored=true root.CFrame=C(o.x,o.y+4,o.z)
@@ -190,14 +193,29 @@ function Copter.server(c)
         local f=S.fly[p]
         if not f then return end
         S.fly[p]=nil p:SetAttribute("Flying",nil)
-        toHome(p,f.id)
+        if f.m.bike then S.stow(p) else toHome(p,f.id) end
+    end
+    function S.stow(p) -- the scooter goes away; his helicopter, if there is one, waits at home again
+        local h=shelf(p) if not h then return end h.own[Copter.BIKE.id]=nil h.at=nil h.on=nil for _,m in ipairs(Copter.models) do if h.own[m.id] then h.on=m.id end end
+        if not (h.on and toHome(p,h.on)) then touch(p) show(p) end
+    end
+    function S.call(p) -- the scooter lands in front of him
+        local root,hum=c.rootOf(p) if S.fly[p] or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true then return tell(p,"note","ВЫЙДИТЕ НА УЛИЦУ") end
+        for _,k in ipairs({"InApartment","InParking","InStore","InScene","Studio","Ride"}) do if p:GetAttribute(k) then return tell(p,"note","ВЫЙДИТЕ НА УЛИЦУ") end end
+        local h=shelf(p) if not h then return end
+        local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Exclude rp.FilterDescendantsInstances={p.Character} rp.RespectCanCollide=true
+        local yaw=select(2,root.CFrame:ToOrientation()) local best
+        for k=0,7 do local a=yaw+k*pi/4*(k%2==0 and 1 or -1) local d=V(-sin(a),0,-cos(a)) local hit=workspace:Raycast(root.Position,d*11,rp) if not hit then best=root.Position+d*7.5 break end end
+        best=best or root.Position local y=root.Position.Y-3
+        h.own[Copter.BIKE.id]=1 h.on=Copter.BIKE.id h.at={best.X-X,y+.05,best.Z,-yaw} show(p) tell(p,"note","SKYBEE ЖДЁТ РЯДОМ С ВАМИ")
+        return best
     end
     function S.crash(p)
         local f=S.fly[p]
         if not f then return end
         for _,q in ipairs(players:GetPlayers()) do if q~=p then net:FireClient(q,"boom",V(f.x,f.y,f.z)) end end
         S.cancel(p)
-        c.Economy.spend(p,min(Copter.REPAIR,c.Economy.get(p)),"copter_repair")
+        c.Economy.spend(p,min(f.m.bike and 500 or Copter.REPAIR,c.Economy.get(p)),"copter_repair")
         c.bust(p,"blown")
     end
     net.OnServerEvent:Connect(function(p,op,a,b,d,e)
@@ -270,7 +288,7 @@ function Copter.server(c)
     wire.OnServerEvent:Connect(function(p,x,y,z,yaw,pitch,roll) S.move(p,x,y,z,yaw,pitch,roll) end)
     local function join(p)
         p.CharacterAdded:Connect(function() if S.fly[p] then S.cancel(p) end end)
-        task.spawn(function() for _=1,120 do if c.profile[p] or not p.Parent then break end task.wait(.5) end if p.Parent then if not toHome(p) then show(p) end end end)
+        task.spawn(function() for _=1,120 do if c.profile[p] or not p.Parent then break end task.wait(.5) end if p.Parent then local h=shelf(p) if h and h.own[Copter.BIKE.id] then S.stow(p) elseif not toHome(p) then show(p) end end end)
     end
     players.PlayerAdded:Connect(join)
     for _,p in ipairs(players:GetPlayers()) do join(p) end
@@ -294,16 +312,17 @@ function Copter.visual(m,color,parent,G)
     for _,o in ipairs(src:GetDescendants()) do
         if o:IsA("MeshPart") and o~=ref then
             local p=o:Clone()
-            local look=LOOK[p.Name]
+            local look=not m.bike and LOOK[p.Name]
             p.Size=o.Size*k p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.DoubleSided=true
             if look then
                 p.Color=rgb(look[1]) p.Material=look[2] p.Transparency=look[3] p.Reflectance=look[4]
                 if p.Name=="Glass" and m.id=="nocturne" then p.Transparency=.12 p.Reflectance=.24 end
+            elseif m.bike then p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Reflectance=.06
             else
                 p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2 u.paint[#u.paint+1]=p
                 if G and G.carVariants then p.MaterialVariant="NYDCarPaint" end
             end
-            p.CastShadow=p.Name=="Paint"
+            p.CastShadow=m.bike or p.Name=="Paint"
             p.Parent=u.model
             u.parts[#u.parts+1]=p u.rel[#u.rel+1]=C((o.Position-ref.Position)*k)*o.CFrame.Rotation
             if p.Name=="Tail" then u.tail=u.rel[#u.rel].Position end
@@ -312,9 +331,20 @@ function Copter.visual(m,color,parent,G)
     -- solid for people while it stands
     local hull=Instance.new("Part") hull.Name="Hull" hull.Size=V(m.radius*1.05,m.tall*.62,m.radius*2.6) hull.Transparency=1 hull.Anchored=true hull.CanTouch=false hull.CanQuery=false hull.CastShadow=false hull.Parent=u.model
     u.hull=hull u.parts[#u.parts+1]=hull u.rel[#u.rel+1]=C(0,m.tall*.36,-m.radius*.35)
+    u.bulbs={} local beam,disc
+    if m.bike then -- a lamp in front, two jets behind
+        local nose=Instance.new("Attachment") nose.CFrame=C(0,1.6,-3)*A(-.1,0,0) nose.Parent=hull
+        beam=Instance.new("SpotLight") beam.Angle=54 beam.Range=60 beam.Brightness=0 beam.Color=Color3.fromRGB(255,240,216) beam.Shadows=false beam.Parent=nose u.beam=beam
+        u.jets={}
+        for _,q in ipairs({-1,1}) do
+            local p=Instance.new("Part") p.Name="Jet" p.Shape=Enum.PartType.Cylinder p.Size=V(.5,.62,.62) p.Color=Color3.fromRGB(120,200,255) p.Material=Enum.Material.Neon p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=u.model
+            u.parts[#u.parts+1]=p u.rel[#u.rel+1]=C(q*1.27,.86,4.62)*A(0,pi/2,0)
+            local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/fire_main.dds" e.LightEmission=1 e.LightInfluence=0 e.Color=ColorSequence.new(Color3.fromRGB(150,215,255),Color3.fromRGB(255,140,60)) e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.75),NumberSequenceKeypoint.new(1,.1)}) e.Transparency=NumberSequence.new(.25,1) e.Lifetime=NumberRange.new(.12,.22) e.Speed=NumberRange.new(16,24) e.SpreadAngle=Vector2.new(5,5) e.EmissionDirection=Enum.NormalId.Left e.Rate=0 e.Parent=p
+            u.jets[#u.jets+1]={p=p,e=e}
+        end
+    else
     -- lights: red on the left, green on the right, a white flash at the tail, a red beacon, a landing lamp under the nose
     local lo,hi=V(0,0,0),V(0,0,0) for k,p in ipairs(u.parts) do if p.Name~="Rotor" and p~=hull then local r,h=u.rel[k].Position,p.Size*.5 lo=V(min(lo.X,r.X-h.X),0,min(lo.Z,r.Z-h.Z)) hi=V(max(hi.X,r.X+h.X),max(hi.Y,r.Y+h.Y),max(hi.Z,r.Z+h.Z)) end end
-    u.bulbs={}
     local function bulb(at,color,kind,range)
         local p=Instance.new("Part") p.Name="Bulb" p.Shape=Enum.PartType.Ball p.Size=V(.42,.42,.42) p.Color=color p.Material=Enum.Material.SmoothPlastic p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=u.model
         local l=Instance.new("PointLight") l.Color=color l.Range=range l.Brightness=0 l.Shadows=false l.Parent=p
@@ -324,11 +354,12 @@ function Copter.visual(m,color,parent,G)
     bulb(V(-wide-.1,m.tall*.36,-1),Color3.fromRGB(255,48,40),"side",9) bulb(V(wide+.1,m.tall*.36,-1),Color3.fromRGB(60,255,110),"side",9)
     bulb(V(0,m.tall*.62,hi.Z-.5),Color3.fromRGB(255,255,255),"flash",24) bulb(V(0,m.tall*.2,2),Color3.fromRGB(255,40,32),"beacon",20)
     local nose=Instance.new("Attachment") nose.CFrame=C(0,-m.tall*.12,lo.Z*.55)*A(-.55,0,0) nose.Parent=hull
-    local beam=Instance.new("SpotLight") beam.Angle=46 beam.Range=60 beam.Brightness=0 beam.Color=Color3.fromRGB(255,240,216) beam.Shadows=false beam.Parent=nose u.beam=beam
+    beam=Instance.new("SpotLight") beam.Angle=46 beam.Range=60 beam.Brightness=0 beam.Color=Color3.fromRGB(255,240,216) beam.Shadows=false beam.Parent=nose u.beam=beam
     -- the turning disc, seen only when the blades are too fast for the eye
     local reach=0 for k,p in ipairs(u.parts) do if p.Name=="Rotor" then reach=max(reach,p.Size.X*.5,p.Size.Z*.5) u.hub=u.rel[k].Position.Y+p.Size.Y*.25 end end
-    local disc=Instance.new("Part") disc.Name="Disc" disc.Shape=Enum.PartType.Cylinder disc.Size=V(.06,reach*2,reach*2) disc.Color=Color3.fromRGB(34,36,40) disc.Material=Enum.Material.SmoothPlastic disc.Transparency=1 disc.Anchored=true disc.CanCollide=false disc.CanQuery=false disc.CanTouch=false disc.CastShadow=false disc.Parent=u.model
+    disc=Instance.new("Part") disc.Name="Disc" disc.Shape=Enum.PartType.Cylinder disc.Size=V(.06,reach*2,reach*2) disc.Color=Color3.fromRGB(34,36,40) disc.Material=Enum.Material.SmoothPlastic disc.Transparency=1 disc.Anchored=true disc.CanCollide=false disc.CanQuery=false disc.CanTouch=false disc.CastShadow=false disc.Parent=u.model
     u.parts[#u.parts+1]=disc u.rel[#u.rel+1]=C(0,u.hub or m.tall*.9,0)*A(0,0,pi/2) u.disc=disc
+    end
     -- two voices: the beat of the blades, that carries over the city, and the whine of the turbine, heard close by
     local function voice(id,near_,far)
         local v=Instance.new("Sound") v.SoundId="rbxassetid://"..id v.Looped=true v.RollOffMode=Enum.RollOffMode.InverseTapered v.RollOffMinDistance=near_ v.RollOffMaxDistance=far v.Volume=0 v.Parent=hull return v
@@ -349,16 +380,17 @@ function Copter.visual(m,color,parent,G)
         workspace:BulkMoveTo(u.parts,u.frames,Enum.BulkMoveMode.FireCFrameChanged)
     end
     function u.engine(rate,dt) -- 0 stands, 1 full speed; four seconds up, seven seconds down
-        u.rate=rate>u.rate and min(rate,u.rate+dt/4.2) or max(rate,u.rate-dt/7)
+        u.rate=rate>u.rate and min(rate,u.rate+dt/(m.spool or 4.2)) or max(rate,u.rate-dt/(m.bike and 1.4 or 7))
         local k=u.rate
         u.spin=(u.spin+(k*k*21+k*5)*dt)%(2*pi*200)
         local on=k>.02
         if on~=u.loud then u.loud=on for _,v in ipairs({beat,whine}) do if on then v:Play() else v:Stop() end end end
         if on then
-            beat.Volume=1.15*clamp((k-.12)/.7,0,1) beat.PlaybackSpeed=.32+.68*k+.05*(u.load or 0)
-            whine.Volume=.42*min(1,k*1.6) whine.PlaybackSpeed=.35+.65*k
+            beat.Volume=(m.bike and 0 or 1.15)*clamp((k-.12)/.7,0,1) beat.PlaybackSpeed=.32+.68*k+.05*(u.load or 0)
+            whine.Volume=(m.bike and .55 or .42)*min(1,k*1.6) whine.PlaybackSpeed=m.bike and .5+.55*k+.18*abs(u.load or 0)+(u.push or 0)*.25 or .35+.65*k
         end
-        disc.Transparency=1-.2*clamp((k-.55)/.4,0,1)
+        if disc then disc.Transparency=1-.2*clamp((k-.55)/.4,0,1) end
+        if u.jets then for _,j in ipairs(u.jets) do j.p.Transparency=1-.75*k j.e.Rate=k>.1 and 40+50*(u.push or 0) or 0 end end
         u.blink=(u.blink or 0)+dt
         local state=(on and 1 or 0)+(u.blink%1.2<.09 and 2 or 0)+(u.blink%1<.16 and 4 or 0)
         if state~=u.state then u.state=state
@@ -375,7 +407,8 @@ function Copter.visual(m,color,parent,G)
 end
 -- a figure in the pilot's seat, made from the player's own character
 local SIT={RightHip={1.45,0,.08},LeftHip={1.45,0,-.08},RightKnee={-1.25,0,0},LeftKnee={-1.25,0,0},RightShoulder={.95,0,.1},LeftShoulder={.8,0,-.1},RightElbow={.45,0,0},LeftElbow={.55,0,0}}
-local function pilot(char,parent)
+local RIDE={RightHip={.85,0,.3},LeftHip={.85,0,-.3},RightKnee={-.72,0,0},LeftKnee={-.72,0,0},RightShoulder={1.36,0,.05},LeftShoulder={1.36,0,-.05},RightElbow={.06,0,0},LeftElbow={.06,0,0},Waist={-.5,0,0},Neck={.36,0,0}} -- R91: on the scooter
+local function pilot(char,parent,bike)
     if not char then return nil end
     local ok,m=pcall(function() local was=char.Archivable char.Archivable=true local q=char:Clone() char.Archivable=was return q end)
     if not ok or not m then return nil end
@@ -384,7 +417,7 @@ local function pilot(char,parent)
         elseif d:IsA("BasePart") then d.CanCollide=false d.CanTouch=false d.CanQuery=false d.Massless=true d.LocalTransparencyModifier=0 end
     end
     for _,d in ipairs(m:GetDescendants()) do
-        local s=d:IsA("Motor6D") and SIT[d.Name]
+        local s=d:IsA("Motor6D") and (bike and RIDE or SIT)[d.Name]
         if s then pcall(function() d.C0=d.C0*A(s[1],s[2],s[3]) end) end
     end
     local root,h=m:FindFirstChild("HumanoidRootPart"),m:FindFirstChildOfClass("Humanoid")
@@ -602,19 +635,20 @@ function Copter.client(c)
             if not o.u.cf or (o.u.cf.Position-o.at.Position).Magnitude>.05 or o.u.rate>0 then o.u.pose(o.at) end
         end
         if p==player and not o.prompt then
-            local pr=Instance.new("ProximityPrompt") pr.Name="Fly" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Сесть за штурвал" pr.ObjectText=q.m.title pr.HoldDuration=.3 pr.MaxActivationDistance=17 pr.RequiresLineOfSight=false pr.Parent=o.u.hull
+            local pr=Instance.new("ProximityPrompt") pr.Name="Fly" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText=q.m.bike and "Сесть на мопед" or "Сесть за штурвал" pr.ObjectText=q.m.title pr.HoldDuration=.3 pr.MaxActivationDistance=17 pr.RequiresLineOfSight=false pr.Parent=o.u.hull
             pr.Triggered:Connect(function() K.board() end) o.prompt=pr
         end
         o.u.hull.CanCollide=not p:GetAttribute("Flying")
     end
     K.sync=sync
+    function K.picture(id) local m=byId[id] local u=m and Copter.visual(m,m.color,nil,G) if not u then return nil end u.pose(C()) u.hull:Destroy() for _,j in ipairs(u.jets or {}) do j.p:Destroy() end return u.model end -- for a shop window
     local function flight(p) -- somebody took off or landed
         local id=p:GetAttribute("Flying")
         local o=K.shown[p]
         hide(p.Character,id~=nil)
         if not o then return end
         if id then
-            if not o.man and o.u then o.man=pilot(p.Character,o.u.model) end
+            if not o.man and o.u then o.man=pilot(p.Character,o.u.model,o.m and o.m.bike) end
             if o.u then o.u.hull.CanCollide=false end
         else
             if o.man then o.man:Destroy() o.man=nil end
@@ -634,7 +668,7 @@ function Copter.client(c)
     players.PlayerAdded:Connect(watch)
     players.PlayerRemoving:Connect(function(p) watched[p]=nil if K.shown[p] then drop(K.shown[p]) K.shown[p]=nil end end)
     task.defer(function() watch(player) for _,p in ipairs(players:GetPlayers()) do watch(p) end end)
-    local function seat(o) if o.man then o.man:PivotTo(o.u.cf*C(o.m.eye+V(0,-1.55,.55))) end end
+    local function seat(o) if o.man then o.man:PivotTo(o.u.cf*C(o.m.bike and V(0,4.55,.55) or o.m.eye+V(0,-1.55,.55))) end end
     player.CharacterAdded:Connect(function() task.defer(W.filter) end)
     -- ---------- own flight
     function K.board() if net and not K.flying and player:GetAttribute("OnFoot") then net:FireServer("board") end end
@@ -652,7 +686,7 @@ function Copter.client(c)
         pad.Size=UDim2.fromOffset(low and 138 or 168,low and 138 or 168) pad.Position=UDim2.new(0,low and 26 or 34,1,low and -12 or -30)
         for i,b in ipairs({dn,up}) do b.Size=UDim2.fromOffset(low and 92 or 104,low and 74 or 88) b.Position=UDim2.new(1,low and -24 or -34,1,low and -14-(i-1)*82 or -30-(i-1)*98) end
         K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end -- no gun, crouch and photo buttons at the stick
-        K.say("ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
+        K.say(o.m.bike and "ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ" or "ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
     end
     function K.finish()
         if not K.flying then return end
@@ -667,7 +701,7 @@ function Copter.client(c)
         if not f or f.sent then return end
         local s=f.s
         if not s.ground then K.say(s.water and "НА ВОДУ САДИТЬСЯ НЕЛЬЗЯ" or "СНАЧАЛА ПРИЗЕМЛИТЕСЬ") return end
-        if math.sqrt(s.vx^2+s.vz^2)>5 then K.say("ПОДОЖДИТЕ, ПОКА ВЕРТОЛЁТ ОСТАНОВИТСЯ") return end
+        if math.sqrt(s.vx^2+s.vz^2)>5 then K.say("СНАЧАЛА ОСТАНОВИТЕСЬ") return end
         f.sent=os.clock()
         wire:FireServer(s.x,s.y,s.z,s.yaw,0,0) net:FireServer("land",s.x,s.y,s.z,s.yaw)
     end
@@ -701,7 +735,7 @@ function Copter.client(c)
             local home=math.atan2(X+1200-s.x,-(1700-s.z)) local d=(home-s.yaw+pi)%(2*pi)-pi s.yaw+=clamp(d,-dt*.9,dt*.9)
             if f.t>(f.edge or 0) then f.edge=f.t+6 K.say("ДАЛЬШЕ ТОЛЬКО ОКЕАН. ПОВОРАЧИВАЕМ К ГОРОДУ") end
         end
-        o.u.load=l*.6 o.u.engine(f.sent and .4 or 1,dt)
+        o.u.load=l*.6 o.u.push=clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1) o.u.engine(f.sent and .4 or 1,dt)
         local bob=s.ground and 0 or sin(f.t*1.7)*.12
         o.u.pose(C(s.x,s.y+bob,s.z)*A(0,-s.yaw,0)*A(s.pitch or 0,0,s.roll or 0)) seat(o)
         if s.bump then if s.bump>14 and f.t>(f.hit or 0) then f.hit=f.t+1.5 K.say("ОСТОРОЖНО, ЗДАНИЕ") end s.bump=nil end
@@ -718,7 +752,7 @@ function Copter.client(c)
         cam.CFrame=CFrame.lookAt(at,eye+V(sin(s.yaw),0,-cos(s.yaw))*8) cam.Focus=C(eye)
         cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)
         if toast.Visible and os.clock()>toastTill then toast.Visible=false end
-        local text=s.ground and s.power<.92 and string.format("РАСКРУТКА ВИНТА   %d%%",floor(s.power/.92*100)) or string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     ГОТОВ" or s.water and "     ВОДА" or "")
+        local text=s.ground and s.power<.92 and string.format(f.m.bike and "ЗАПУСК ТУРБИНЫ   %d%%" or "РАСКРУТКА ВИНТА   %d%%",floor(s.power/.92*100)) or string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     ГОТОВ" or s.water and "     ВОДА" or "")
         if text~=lastDash then lastDash=text dashText.Text=text dashText.TextColor3=s.ground and mint or s.water and amber or white end
         out.Visible=s.ground==true
         f.send-=dt

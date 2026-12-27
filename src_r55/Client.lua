@@ -1153,7 +1153,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R90" versionTag.Parent=hud
+versionTag.Text="NYD R91" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1931,6 +1931,7 @@ local function render(delta)
     if not (garage and G.studio) then G.safe("crowds",crowds,walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
     if G.heist then G.safe("heist",G.heist.tick,math.min(delta,.12),walker) end
     if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end
+    if G.perks then G.safe("perks",G.perks.tick,math.min(delta,.1)) end
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
@@ -2007,7 +2008,7 @@ local function render(delta)
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
     if G.hold then gas,turn,lock=0,0,true end
-    v.mass=spec.mass or 1550
+    v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
     v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
@@ -2242,6 +2243,7 @@ do local ok,res=pcall(function() local wall return module("Liberty").client({G=G
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Market").client({G=G,R=R,player=player,street=street,Motors=Motors,Estate=module("Estate"),Works=module("Works"),palette=palette,freeze=G.freeze,car=function() return v end,
     garage=function() return G.estate and G.estate.garage() or {} end,look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,chime=function() mix:chime() end}) end) if ok then G.market=res else warn("[NYD] market: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Perks").client({G=G,player=player,street=street,Motors=Motors,palette=palette,freeze=G.freeze,message=function(t) ui:message(t,4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.perks=res else warn("[NYD] perks: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Gang").client({G=G,R=R,player=player,street=street,chime=function() mix:chime() end,
     say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,os.clock()) end end}) end) if ok then G.gangs=res else warn("[NYD] gangs: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Armour").client({G=G,street=street,camera=camera,player=player,foot=footRemote,car=function() return v,rig,spec end,garage=function() return garage end}) end) if ok then G.cannon=res else warn("[NYD] cannon: "..tostring(res)) end end

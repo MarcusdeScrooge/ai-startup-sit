@@ -94,8 +94,8 @@ function Guards.alarm(g,p,seconds)
         if g.onAlarm then pcall(g.onAlarm,g,p) end
     end
 end
-local function sees(a,p,at)
-    local rp=RaycastParams.new() rp.FilterDescendantsInstances={S.folder,p.Character} rp:AddToFilter(S.R.glass) rp.RespectCanCollide=true
+local function sees(a,p,at,owner)
+    local rp=RaycastParams.new() rp.FilterDescendantsInstances={S.folder,typeof(p)=="Instance" and p:IsA("Model") and p or p.Character} rp:AddToFilter(S.R.glass) if owner and owner.Character then rp:AddToFilter(owner.Character) end rp.RespectCanCollide=true
     local from=a.m.Head.Position
     return not workspace:Raycast(from,at-from,rp)
 end
@@ -109,7 +109,7 @@ local function step(g,a,t,foe,at,h)
     if not foe then
         a.sight=nil a.aimAt=nil arm(false)
         local d=V(a.post.X-here.X,0,a.post.Z-here.Z)
-        if d.Magnitude>2 then a.h.WalkSpeed=9 a.h:MoveTo(a.post.Position) a.face.CFrame=CFrame.lookAt(Vector3.zero,d)
+        if d.Magnitude>(g.escort and 2.6 or 2) then a.h.WalkSpeed=g.escort and math.clamp(d.Magnitude*2.4,8,27) or 9 a.h:MoveTo(a.post.Position) a.face.CFrame=CFrame.lookAt(Vector3.zero,d)
         else a.face.CFrame=a.post.Rotation end
         return
     end
@@ -121,8 +121,8 @@ local function step(g,a,t,foe,at,h)
     if a.spare then a.close=dist<(a.close and 13 or 8) end -- not to and fro at the border
     local want=a.close and a.spare or a.first
     if want~=a.weapon then a.gun=want Force.equip(a,want,S.store) a.fire=t+.45 end
-    local visible=dist<g.sight and sees(a,foe,at)
-    if visible then g.foes[foe]=math.max(g.foes[foe] or 0,t+14) g.last=t if t>=(g.seenAt or 0) then g.seenAt=t+1 pcall(S.wanted.Invoke,S.wanted,"seen",foe) end end
+    local visible=dist<g.sight and sees(a,foe,at,g.escort)
+    if visible and not g.escort then g.foes[foe]=math.max(g.foes[foe] or 0,t+14) g.last=t if t>=(g.seenAt or 0) then g.seenAt=t+1 pcall(S.wanted.Invoke,S.wanted,"seen",foe) end end
     -- a step aside every second or two, never away from the post
     if t>=a.goalAt then
         a.goalAt=t+.9+math.random()*1.3 a.way=(a.way or (a.i%2==0 and 1 or -1))*(math.random()<.6 and -1 or 1)
@@ -149,10 +149,50 @@ local function step(g,a,t,foe,at,h)
     if a.shots>=(a.gun=="shotgun" and 6 or a.gun=="rifle" and 24 or 12) then a.shots=0 a.fire=t+2.3 end
     local pace=h and h.RootPart and h.RootPart.AssemblyLinearVelocity.Magnitude or not h and (g.pace or 0) or 0
     local power=Force.power(rule,dist)
+    if g.escort and typeof(foe)=="Instance" and foe:IsA("Model") then -- R91: a bodyguard fires at somebody who is no player
+        local from=a.m.Sidearm.CFrame*V(0,0,-.8) local hit=h and math.random()<Force.accuracy(dist,pace,false,3,t-(a.aimStart or t),false,a.gun)*.9 local to=hit and at or at+V(math.random()*6-3,math.random()*3-2.4,math.random()*6-3)
+        if Force.remote then for _,q in ipairs(S.players:GetPlayers()) do local w=Guards.place(q) if w and (w-here).Magnitude<320 then Force.remote:FireClient(q,"force","shot",{from,to,a.gun,true}) end end end
+        if hit then foe:SetAttribute("LastHit",(at-from).Unit) h:TakeDamage(({rifle=17,pistol=15,shotgun=30})[a.gun] or 15) end
+        return
+    end
     local r={gun=a.gun,body=(rule.body or 7)*power,damage=(rule.damage or 2)*power}
     Force.volley(foe,r,a.m.Sidearm.CFrame*V(0,0,-.8),at,h,Force.accuracy(dist,pace,not h,3,t-(a.aimStart or t),foe:GetAttribute("Crouch")==true,a.gun))
 end
+-- R91: two men who walk beside a player: on foot they are there, in a car, at home and in the air they are not. They answer whoever
+-- fights him: policemen as long as he is wanted, guards that he has angered, a player who has hit him
+Guards.STAY=360
+function Guards.escort(p)
+    for _,g in ipairs(groups) do if g.escort==p then return nil end end
+    local g=Guards.group({at=V(0,-500,0),posts={{cf=C(),gun="rifle",look="body"},{cf=C(),gun="pistol",look="body"}},reach=10,hear=0,cap=0,stars=0,near=1e9,sight=95,once=true,tag="",look="body"})
+    g.escort=p g.till=os.clock()+Guards.STAY g.life={240,240} return g
+end
+function Guards.escorted(p) for _,g in ipairs(groups) do if g.escort==p then return g end end end
+local function walk(g,t)
+    local p=g.escort local root,h=rootOf(p)
+    if not p.Parent or t>g.till then Guards.remove(g) if p.Parent and S.say then S.say(p,"СМЕНА ОХРАНЫ ЗАКОНЧИЛАСЬ") end return end
+    local out=root and h and h.Health>0 and p:GetAttribute("OnFoot")==true for _,k in ipairs({"InApartment","InParking","InStore","InScene","Studio","Flying"}) do if p:GetAttribute(k) then out=false end end
+    for i,a in pairs(g.men) do if a.h.Health<=0 and not a.dead then a.fall() end g.life[i]=a.dead and 0 or a.h.Health end
+    if not out then for _,a in pairs(g.men) do if not a.dead then a.m:Destroy() end end g.men={} g.wait=t+1 return end
+    if g.life[1]<=0 and g.life[2]<=0 then Guards.remove(g) if S.say then S.say(p,"ОХРАНА ПОГИБЛА") end return end
+    if t<(g.wait or 0) then return end
+    local look=V(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z) look=look.Magnitude>.1 and look.Unit or V(0,0,-1)
+    local mid=CFrame.lookAt(root.Position,root.Position+look) g.at=root.Position
+    if #g.men==0 then if not rs:FindFirstChild("R68Officer") then return end for i,post in ipairs(g.posts) do post.cf=mid*C(i==1 and -4.4 or 4.4,.2,3.6) local a=man(g,post,i) if not a then g.men={} return end a.h.MaxHealth=240 a.h.Health=math.max(1,g.life[i]) if g.life[i]<=0 then a.dead=true a.m:Destroy() end g.men[i]=a end end
+    -- who is against him
+    local foe,at,hum,best,many=nil,nil,nil,80,0 local wanted=(p:GetAttribute("Wanted") or 0)>0
+    local function consider(m,hh,pos,who) local d=(pos-g.at).Magnitude if d<80 then many+=1 if d<best then best,foe,at,hum=d,who or m,pos,hh end end end
+    if wanted then for _,m in ipairs(S.folder:GetChildren()) do if m:GetAttribute("Police") and not m:GetAttribute("Guard") then local hh,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart") if hh and r and hh.Health>0 then consider(m,hh,r.Position) end end end end
+    for _,o in ipairs(groups) do if o~=g and not o.escort and (o.foes[p] or 0)>t then for _,a in ipairs(o.men) do if not a.dead and a.h.Health>0 then consider(a.m,a.h,a.r.Position) end end end end
+    local enemy=S.against and S.against(p) if enemy then local pos,hh=Guards.place(enemy) if pos and hh then consider(nil,hh,pos,enemy) end end
+    for i,a in ipairs(g.men) do if not a.dead then
+        a.post=mid*C(i==1 and -4.4 or 4.4,0,3.6) local off=a.r.Position-a.post.Position
+        if off.Magnitude>46 or math.abs(off.Y)>13 then a.r.CFrame=a.post a.r.AssemblyLinearVelocity=Vector3.zero end
+        if many>0 and foe and t>(a.wearAt or 0) then a.wearAt=t+1.6 a.h:TakeDamage(math.min(many,4)*4.5) end -- they are shot at as well
+        step(g,a,t,foe,at,hum)
+    end end
+end
 function Guards.tick(g,t)
+    if g.escort then return walk(g,t) end
     local close,foe,at,h,best=false,nil,nil,nil,1e9
     for _,p in ipairs(S.players:GetPlayers()) do
         local pos,hum=Guards.place(p)
@@ -232,7 +272,7 @@ function Guards.start(o) -- o: R,store,cops,players,give(p,kind)
     Force.drop=function(kind,pos,a) return Guards.drop(kind,pos,a) end
     shots.Event:Connect(function(p,origin,part,hit)
         if typeof(origin)~="Vector3" then return end
-        for _,g in ipairs(groups) do
+        for _,g in ipairs(groups) do if g.escort==p then continue end
             local struck=false
             if part then for _,a in ipairs(g.men) do if part:IsDescendantOf(a.m) then struck=true break end end end
             if struck or #g.men>0 and Guards.alive(g)>0 and ((origin-g.at).Magnitude<g.hear or typeof(hit)=="Vector3" and (hit-g.at).Magnitude<18) then Guards.alarm(g,p) end

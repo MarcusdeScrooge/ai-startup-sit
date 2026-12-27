@@ -2588,13 +2588,23 @@ local function buildHall(R,Motors,d,auction)
     local stock=Estate.stock(Motors,d.class)
     local auctionCar
     if auction and d.id=="apex" then for i,m in ipairs(Motors) do if m.auctionOnly then auctionCar=i break end end end
+    local paid=({apex={"bolide"},house={"fortress","ramp"}})[d.id] or {} -- R91: cars of the special collection outside, module Perks
     for i,x in ipairs({-42,42}) do
         local special=auctionCar and i==2
         local mark=special and 0xD6B05E or S.mark
         T.disc(at(x,.6,-80),1.2,22,lux and 0xF3EEE5 or 0x1B1D21,M.Marble,{refl=.1}) T.night(T.disc(at(x,.3,-80),.4,23,mark,nil,{ghost=true,soft=true}),mark)
-        local m=special and auctionCar or stock[#stock-(i-1)]
+        local m=special and auctionCar or stock[#stock-(i-1)] local perk=nil
+        if paid[i] then for k,s in ipairs(Motors) do if s.robux==paid[i] then m,perk=k,s break end end end
         if m then
             local p=part(at(x,1.2,-80)*A(0,x<0 and -.75 or .75,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",m) p:SetAttribute("Out",true)
+            if perk then
+                local foot=at(x,0,-66)
+                part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
+                local board=part(foot*C(0,3.3,0)*A(-.15,0,0),7.8,3.2,.35,0x10141A,M.Metal,{name="NYDPerkBoard"}) board:SetAttribute("Perk",perk.robux)
+                glow(foot*C(0,1.8,-.25),7.8,.14,.12,0xFFC94A)
+                T.sign(board,Enum.NormalId.Front,"ОСОБАЯ КОЛЛЕКЦИЯ\n"..perk.series,0xFFD479,Enum.Font.GothamBold)
+                T.prompt(board,"Посмотреть",perk.series,{hold=.2})
+            end
             if special then
                 local foot=at(x,0,-66)
                 part(foot*C(0,1.35,0),.55,2.7,.55,S.frame[1],M.Metal)
@@ -3532,7 +3542,7 @@ function Estate.client(c)
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
                         local car=p:GetAttribute("Car")
-                        if car then hall.cars[#hall.cars+1]={i=car,out=p:GetAttribute("Out")==true,cf=p.CFrame+V(0,.06,0),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true} end
+                        if car then hall.cars[#hall.cars+1]={i=car,out=p:GetAttribute("Out")==true,cf=p.CFrame+V(0,.06,0),key=d.id..#hall.cars,order=#hall.cars+1,auction=Motors[car] and Motors[car].auctionOnly==true and not Motors[car].robux} end
                         -- the hall stands in the car's world too: walls, stands, planters
                         if R.space and (p.CanCollide or p:GetAttribute("CarOnly")) then
                             if p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then
@@ -4486,11 +4496,11 @@ return Villa
 local Arms={}
 local V3,V2,CF,CA=Vector3.new,Vector2.new,CFrame.new,CFrame.Angles
 local clamp,floor,abs,min,max,sin,cos,exp,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.sin,math.cos,math.exp,math.pi
-Arms.ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","molotov","grenade","six","rocket","baton","chainsaw"}
+Arms.ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
 Arms.THROWN={grenade=true,molotov=true}
-Arms.PITCH={uzi=1.16,obrez=.84,ar15=1.05}
+Arms.PITCH={minigun=1.22,uzi=1.16,obrez=.84,ar15=1.05}
 -- keys 1..6: sidearms, automatics, shotguns, long range and heavy, explosives, melee
-Arms.SLOT={uzi=2,ar15=2,obrez=3,molotov=5,pistol=1,makarov=1,m1911=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,grenade=5,six=5,rocket=5,baton=6,chainsaw=6}
+Arms.SLOT={uzi=2,ar15=2,obrez=3,molotov=5,pistol=1,makarov=1,m1911=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,minigun=4,grenade=5,six=5,rocket=5,baton=6,chainsaw=6}
 Arms.WALK,Arms.RUN,Arms.SPRINT,Arms.AIM,Arms.CROUCH=16,15,23,9,8
 -- Half angle (radians, as a ratio) of the cone a shot can leave in. bloom 0..1 grows with every shot in a row.
 -- sharp: what is left of the cone behind the sight, rest: on a bipod while crouching, hipk: with a laser from the hip.
@@ -4505,7 +4515,7 @@ function Arms.bloom(b,dt,shots) return clamp((b or 0)*exp(-(dt or 0)*5.5)+(shots
 -- R59: real distances (1 stud = 28 cm). Full damage to the first number, the share of the third number at the second one,
 -- and nothing at the end of the range: a pistol is dangerous to about 25 m, a scratch at 50 m, harmless at 75 m.
 Arms.FADE={uzi={80,185,.36},obrez={17,62,.2},ar15={320,900,.6},pistol={88,180,.35},makarov={70,150,.32},m1911={88,180,.36},snub={110,230,.4},smg={130,290,.42},thompson={115,260,.4},shotgun={36,105,.26},saiga={32,95,.25},
-    rifle={320,900,.6},ak={300,850,.6},tigr={900,2000,.72},polar={1300,2700,.78},belt={420,1200,.6}}
+    rifle={320,900,.6},ak={300,850,.6},tigr={900,2000,.72},polar={1300,2700,.78},belt={420,1200,.6},minigun={420,1200,.6}}
 function Arms.fade(kind,range,d)
     local f=Arms.FADE[kind]
     if not f or d<=f[1] then return 1 end
@@ -4625,7 +4635,7 @@ function A.slot(n)
 end
 -- ===================================================================== sounds: a few voices per clip are kept and used again
 local SHOT={uzi=98923718149875,obrez=115097223835358,ar15=9113180776,molotov=132176641904643,pistol=131047803039358,m1911=3102797479,makarov=800000246,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
-    saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,taser=9114277338,snub=120771468205926,
+    saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,minigun=104304755498180,taser=9114277338,snub=120771468205926,
     six=86519281078679,rocket=2853035419,grenade=132176641904643}
 local BOOM={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
 local STRIKE={concrete={85805517776968,91269662967532,78578946566141,131554175554758},glass={93748663519982,116374735080767},metal={7842407959,7842407284},
@@ -5399,8 +5409,10 @@ function A.hands(t,view,dt)
     local bob=V3(cos(walk)*.028*pace,sin(walk*2)*.018*pace,0)*loose+V3(sin(now*.9)*.0035,sin(now*1.3)*.005,0)*loose
     local hip=kind=="rocket" and V3(.56,-.64,-.85) or v.long and V3(.42,-.52,-1) or V3(.40,-.42,-1.08)
     local aim=V3(kind=="rocket" and .10 or 0,-v.sight,v.long and -1 or -1.35)
+    if kind=="minigun" then hip,aim=V3(.85,-1.5,-1.1),V3(.35,-1.6,-1.3) end -- R91: carried at the belt, the barrels turn in the view
     local pos=hip:Lerp(aim,a)+bob+V3(-S.sx*.35*loose,S.sy*.3*loose,0)
     local rot=CA(S.sy*.55*loose,.05*(1-a)+S.sx*.7*loose,-S.sx*.6*loose)
+    if kind=="minigun" then rot*=CA(.12+.02*a,.12-.06*a,0) end
     local k=S.kick
     pos+=V3(0,k*.012,k*(v.long and .10 or .07)*(1-.35*a)) rot*=CA(k*(v.long and .03 or .085)*(1-.55*a),0,sin(S.burst*2.1)*k*.02)
     if S.run>.01 then pos+=V3(-.10,-.13,.12)*S.run rot*=CA(-.18*S.run,.72*S.run,.22*S.run) end
@@ -5433,6 +5445,10 @@ function A.hands(t,view,dt)
     end
     if kind=="rocket" and not part and magOf(t)<=0 then by={R=CF(0,-40,0)} end
     if Arms.THROWN[kind] and magOf(t)<=0 then pos+=V3(0,-1.4,0) end
+    if kind=="minigun" then -- R91: six barrels run up to speed in a moment and run down slowly
+        S.turn=(S.turn or 0)+(((now-street.shotAt<.12) and 26 or 0)-(S.turn or 0))*(1-exp(-dt*((now-street.shotAt<.12) and 9 or 1.6))) S.angle=((S.angle or 0)+S.turn*dt)%(2*pi)
+        by=by or {} by.S=CF(0,.342,0)*CA(0,0,S.angle)*CF(0,-.342,0)
+    end
     local base_=view*CF(pos)*rot
     Guns.put(v.r,base_,by)
     if v.watchCF then
@@ -5924,7 +5940,7 @@ function A.hudTick(dt,outside,held)
     put(pads.view.b,"Visible",touch and street.on and not street.menu and not A.strip and (outside or player:GetAttribute("InApartment")==true)) if pads.view.b.Visible then press(pads.view,set.fp==1,set.fp==1 and P.amber or nil) end
     if pads.crouch.b.Visible then press(pads.crouch,S.crouch,S.crouch and P.amber or nil) put(crouchIcon,"Rotation",S.crouch and 180 or 0) end
     -- crosshair
-    local sighted=held~=nil and street.on and not S.scoped and not (S.fp and S.ads>.55 and not held:GetAttribute("Melee"))
+    local sighted=held~=nil and street.on and not S.scoped and not (S.fp and S.ads>.55 and not held:GetAttribute("Melee") and held:GetAttribute("Kind")~="minigun")
     local mk=S.fp and S.ads>.8 and held and not S.scoped and held:GetAttribute("Mark") or nil
     put(glow,"Visible",mk~=nil) if mk then put(glowRing,"Visible",mk=="holo") end
     put(cross,"Visible",sighted) 
@@ -7038,6 +7054,7 @@ return {
  funfer={eye={-1.34,4.156,0.125},hide={},hub={-1.34,2.916,-1.6245},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.1807,3.1598,-1.2934},elbow={-2.16,2.536,-0.1545}},{side="R",wrist={-0.4993,3.1598,-1.2934},elbow={-0.52,2.536,-0.1545}}},faces={panel={p={-1.34,3.1573,-2.0607},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.02,3.1588,-2.0697},x={1,0,0},y={0,0.9847,-0.1741},z={0,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-3.1151,3.541,-1.4402},x={0.984,0,-0.1782},y={-0.0087,0.9988,-0.0479},z={0.178,0.0487,0.9828},w=0.396,h=0.271},mirrorR={p={3.0813,3.5102,-1.4026},x={0.9667,0,0.2558},y={0.0085,0.9994,-0.0321},z={-0.2557,0.0332,0.9662},w=0.347,h=0.271}},ws={p={0,3.9974,-1.9624},x={1,0,0},y={0,0.5313,0.8472},z={0,-0.8472,0.5313},w=4.551,h=2.41},dial="classic",tubes={},screen="radio",kit="cab_funfer"},
  sek={eye={-1.34,4.254,0.167},hide={},hub={-1.34,3.0139,-1.5825},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.259,3.2731,-1.258},elbow={-2.16,2.6339,-0.1125}},{side="R",wrist={-0.421,3.2731,-1.258},elbow={-0.52,2.6339,-0.1125}}},faces={panel={p={-1.34,3.2552,-2.0187},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.04,3.2446,-2.0277},x={1,0,0.0001},y={0,0.9847,-0.1741},z={-0.0001,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-3.1694,3.6979,-1.2712},x={0.9812,0,-0.1932},y={-0.009,0.9989,-0.0459},z={0.193,0.0468,0.9801},w=0.516,h=0.271},mirrorR={p={3.166,3.6971,-1.272},x={0.9644,0,0.2643},y={0.008,0.9995,-0.0291},z={-0.2642,0.0302,0.964},w=0.516,h=0.271}},ws={p={0,4.0932,-1.9272},x={1,0,0},y={0,0.5344,0.8452},z={0,-0.8452,0.5344},w=4.68,h=2.433},dial="classic",tubes={},screen="radio",kit="cab_sek"},
  evo30={eye={-1.34,4.129,0.211},hide={},hub={-1.34,2.8886,-1.539},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.1807,3.1324,-1.208},elbow={-2.16,2.5086,-0.069}},{side="R",wrist={-0.4993,3.1324,-1.208},elbow={-0.52,2.5086,-0.069}}},faces={panel={p={-1.34,3.1299,-1.9753},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.02,3.1147,-1.9842},x={1,0,0},y={0,0.9847,-0.1741},z={0,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-2.8576,3.4321,-1.282},x={0.9866,0,-0.1631},y={-0.0093,0.9984,-0.0565},z={0.1628,0.0573,0.985},w=0.458,h=0.293},mirrorR={p={2.8256,3.4311,-1.289},x={0.9672,0,0.2541},y={0.0093,0.9993,-0.0354},z={-0.2539,0.0366,0.9665},w=0.412,h=0.293}},ws={p={0,3.9444,-1.8258},x={1,0,0},y={0,0.5445,0.8388},z={0,-0.8388,0.5445},w=4.182,h=2.316},dial="race",tubes={},screen="radio",kit="cab_evo30"},
+ bolide={eye={-1.34,2.879,-1.239},hide={},hub={-1.34,1.6393,-2.9888},axis={0,0.2924,0.9563},arms={{side="L",wrist={-2.1318,1.8371,-2.631},elbow={-2.16,1.2593,-1.5188}},{side="R",wrist={-0.5482,1.8371,-2.631},elbow={-0.52,1.2593,-1.5188}}},faces={panel={p={-1.34,1.8606,-3.425},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.44,h=0.56},screen={p={-0.0007,1.681,-3.3031},x={0.9929,0,0.1191},y={0.034,0.9584,-0.2834},z={-0.1142,0.2855,0.9516},w=0.74,h=0.7},mirrorL={p={-3.1232,2.3162,-1.8837},x={0.9773,0,-0.2116},y={-0.0111,0.9986,-0.0511},z={0.2114,0.0523,0.976},w=0.495,h=0.564},mirrorR={p={3.1202,2.3152,-1.9214},x={0.9619,0,0.2734},y={0.0086,0.9995,-0.0304},z={-0.2732,0.0316,0.9614},w=0.495,h=0.564}},ws={p={0,2.7235,-3.5038},x={1,0,0},y={0,0.342,0.9397},z={0,-0.9397,0.342},w=4.385,h=2.51},dial="hyper",tubes={{-0.5,-0.02,0.2},{0,0.03,0.27},{0.5,-0.02,0.2}},amb=6283424,screen="portrait",kit="cab_bolide"},
  -- R82: every car from the street has a cabin of its own (tools/cabin/street.py), by the name of its body
  cars={
   bastion={eye={-1.4,7.223,-1.395},hide={},hub={-1.4,5.9827,-3.1447},axis={0,0.4384,0.8988},arms={{side="L",wrist={-2.3483,6.2641,-2.8369},elbow={-2.22,5.6027,-1.6747}},{side="R",wrist={-0.4517,6.2641,-2.8369},elbow={-0.58,5.6027,-1.6747}}},faces={panel={p={-1.4,6.224,-3.5809},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.14,h=0.42},screen={p={0.0193,6.6035,-3.5538},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.36},mirrorL={p={-3.9869,6.6785,-2.3569},x={0.9696,0,-0.2448},y={-0.0104,0.9991,-0.0412},z={0.2446,0.0425,0.9687},w=0.471,h=0.677},mirrorR={p={3.9849,6.673,-2.3574},x={0.9583,0,0.2857},y={0.0081,0.9996,-0.027},z={-0.2856,0.0282,0.9579},w=0.372,h=0.677}},ws={p={0,6.8588,-3.4362},x={1,0,0},y={0,0.7892,0.6142},z={0,-0.6142,0.7892},w=5.896,h=0.881},dial="classic",tubes={},screen="panel",kit="cab_bastion"},
@@ -10404,11 +10421,14 @@ function Phone.client(c)
         local n,have,need=Career.level(st.xp)
         local a=box(p,0,0,w,78,panel,0,16)
         local b=box(a,12,12,54,54,amber,0,99) text(b,0,0,54,54,tostring(n),24,ink,mid,heavy)
-        text(a,80,11,w-92-128,20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
-        button(a,w-134,7,124,28,"РЫНОК МАШИН",11,0xC2281F,0xFFF6DE,function() K.close() if G.market then G.market.open("buy") end end).Name="CarMarket" -- R90
+        local wide=w>430 text(a,80,11,w-92-(wide and 232 or 0),20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
+        local function site(p_,x,y_,ww,hh,label,name_,bg,fg,fn) button(p_,x,y_,ww,hh,label,11,bg,fg,function() K.close() fn() end).Name=name_ end
+        local row=wide and a or p local x0,y0,ww,hh=w-234,7,110,28 if not wide then x0,y0,ww,hh=0,86,(w-8)/2,38 end
+        site(row,x0,y0,ww,hh,"РЫНОК МАШИН","CarMarket",0xC2281F,0xFFF6DE,function() if G.market then G.market.open("buy") end end) -- R89
+        site(row,x0+ww+(wide and 4 or 8),y0,ww,hh,"КОЛЛЕКЦИЯ","Collection",0xFFC94A,0x14171B,function() if G.perks then G.perks.open() end end) -- R91
         bar(a,80,38,w-96,8,need>0 and have/need or 1)
         text(a,80,50,w-96,18,need>0 and spaced(have).." / "..spaced(need).."   •   за уровень "..(n+1)..": "..cash(Career.gift(n+1)) or "Высший уровень. Дальше только небо.",12,dim)
-        local y=88
+        local y=wide and 88 or 132
         local g=box(p,0,y,w,62,panel,0,16)
         local name,price,kind if st.goal then name,price,kind=wish(st.goal) end
         if not name and c.Rise then local up=c.Rise.next(R,player) if up then name,price,kind=up.title,up.price,"СЛЕДУЮЩИЙ ДОМ" end end
@@ -13774,6 +13794,7 @@ Guns.INFO={
  ak={muz={0,0.345,-2.26},fore={0,0.34,-1.06},opt={0,0.48,-0.36},under={0,0.27,-1.06},side={0.072,0.36,-1.11},sight=0.52,magbox={-0.056,-0.368,-0.809,0.056,0.34,-0.362}},
  tigr={muz={0,0.218,-2.58},fore={0,0.2,-1.22},opt={0,0.275,-0.42},under={0,0.15,-1.32},side={0.043,0.23,-1.37},sight=0.36,magbox={-0.039,-0.172,-0.684,0.038,0.105,-0.409}},
  polar={muz={0,0.28,-3.01},fore={0,0.17,-1.31},opt={0,0.365,-0.54},under={0,0.11,-1.56},side={0.077,0.2,-1.51},sight=0.55,magbox={-0.077,-0.192,-0.696,0.077,0.21,-0.327}},
+ minigun={muz={0,0.33,-4.08},fore={0,-0.05,-1.5},sight=0.98},
  belt={muz={0,0.38,-2.87},fore={0,0.28,-1.17},opt={0,0.535,-0.42},under={0,0.24,-1.87},side={0.045,0.32,-1.37},sight=0.6,magbox={-0.425,-0.334,-0.895,0.414,0.171,-0.57}},
  six={muz={0,0.23,-1.925},fore={0,-0.1,-1.31},opt={0,0.485,-0.65},side={0.082,0.26,-1.35},sight=0.53},
  rocket={muz={0,0.42,-0.72},fore={0,0.12,0.52},opt={0,0.59,0.35},sight=0.69},
@@ -13784,7 +13805,7 @@ Guns.INFO={
 }
 Guns.INFO.ar15=Guns.INFO.rifle
 Guns.MODEL={ar15="rifle"} -- R85: sold under another name, the same meshes
-Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_taser",136732321044504},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
+Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_taser",136732321044504},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_minigun",105955757843155},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
 -- ===================================================================== sections and what fits where
 Guns.SLOTS={{"muz","ДУЛО"},{"opt","ПРИЦЕЛ"},{"mag","МАГАЗИН"},{"und","РУКОЯТЬ"},{"side","ЛАЗЕР И ФОНАРЬ"},{"met","МЕТАЛЛ"},{"fur","НАКЛАДКИ"}}
 Guns.STOCK={muz="Без насадки",opt="Открытый прицел",mag="Штатный магазин",und="Без рукояти",side="Ничего",met="Заводское покрытие",fur="Заводские накладки"}
@@ -13842,7 +13863,7 @@ Guns.FIT={
  belt={muz={"silA","dtk","fh"},opt={"reflex","dot","holo","acog","pso"},mag={"ext"},und={"bipod","vgrip","stub"},side={"peq","light"}},
  six={opt={"reflex","dot","holo"},side={"peq","light"}},
  rocket={opt={"pso"}},
- taser={},grenade={},molotov={},
+ minigun={},taser={},grenade={},molotov={},
  uzi={muz={"silP","silS","comp"},opt={"rmr"},mag={"pext"}},obrez={},
 }
 Guns.FIT.ar15=table.clone(Guns.FIT.rifle)
@@ -13850,12 +13871,12 @@ Guns.FIT.ar15=table.clone(Guns.FIT.rifle)
 Guns.ROUNDS={pistol={pext=33},makarov={pext=12},m1911={pext=11},smg={ext=40},thompson={ext=40,drumR=50},shotgun={tube=9},saiga={ext=8,drum=20},rifle={ext=40,drum=60},ak={ext=45,drum=75},tigr={ext=15},polar={ext=8},belt={ext=200},uzi={pext=50},ar15={ext=30,drum=60}}
 Guns.STOCKSIGHT={polar={glass="mil",zoom=10,sharp=.44,aim=1.25}}
 for kind,f in pairs(Guns.FIT) do
-    if kind~="taser" and kind~="grenade" and kind~="molotov" then
+    if kind~="taser" and kind~="minigun" and kind~="grenade" and kind~="molotov" then
         local m={} for i,r in ipairs(MET) do m[i]=r[1] end f.met=m
         if kind~="snub" then local q={} for i,r in ipairs(FUR) do q[i]=r[1] end f.fur=q end
     end
 end
-Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,six=1.5,rocket=1.5}
+Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,minigun=1.9,six=1.5,rocket=1.5}
 function Guns.price(kind,id) local p=P[id] return p and floor(p.p*(Guns.WEIGHT[kind] or 1)/50+.5)*50 or 0 end
 function Guns.fits(kind,slot,id) local f=Guns.FIT[kind] f=f and f[slot] return f~=nil and table.find(f,id)~=nil end
 function Guns.slotOf(kind,id) for slot,list in pairs(Guns.FIT[kind] or {}) do if table.find(list,id) then return slot end end end
@@ -13933,7 +13954,7 @@ local function read(shelf,name)
 end
 Guns.read=read
 -- colours of the sources that look wrong next to the others: ammunition box, warhead, launcher
-Guns.TINT={belt={M=0x47523A},rocket={R=0x5B6238},six={poly=0x84725A}}
+Guns.TINT={minigun={S=0x6A6E75},belt={M=0x47523A},rocket={R=0x5B6238},six={poly=0x84725A}}
 local function rgb(n) return Color3.fromRGB(floor(n/65536),floor(n/256)%256,n%256) end
 local function lum(n) return (floor(n/65536)*.3+floor(n/256)%256*.59+n%256*.11)/255 end
 -- every piece of the weapon with its parts: {src,cf,size,color,mat,alpha,shine,group}
@@ -14014,7 +14035,7 @@ function Guns.put(r,cf,by) -- by: extra movement of a group (magazine, hands)
 end
 function Guns.drop(r) if r then for _,p in ipairs(r.parts) do p:Destroy() end end end
 -- ===================================================================== the bench of the gun store: the weapon lies in front of the player
-local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Шокер",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
+local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Шокер",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",minigun="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
 function Guns.bench(c)
 local G,player,camera,shop=c.G,c.player,c.camera,c.shop
 local Text=c.Shoot -- module Arms: fall of the damage
@@ -15489,6 +15510,7 @@ Force.looks={
     army={health=195,vest=0x4A4F36,cloth=0x565C40,legs=0x4B5138,helmet=0x434A31,mask=0x5A5F45,tag="АРМИЯ"},
     dealer={health=100,cloth=0x2B2D33,legs=0x1C1E22,helmet=0x17181B,mask=0x17181B,tag=""},
     thug={health=105,cloth=0x6B2A26,legs=0x23262C,mask=0x1B1D21,plain=true,tag=""}, -- R90: people of the districts
+    body={health=240,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,tag=""}, -- R91: a bodyguard in a dark suit
     guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
 }
 Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
@@ -15972,9 +15994,17 @@ function Force.outfit(m,look) -- the same figure as a patrol officer, a man in a
         if p.Name=="Cap" and q.helmet then local w=p:FindFirstChildOfClass("WeldConstraint") if w then w.Enabled=false end p.Size=V(1.46,.82,1.5) p.CFrame=m.Head.CFrame*C(0,.34,.02) p.Color=hx(q.helmet) p.Material=Enum.Material.SmoothPlastic
             local s=p:FindFirstChildOfClass("SpecialMesh") or Instance.new("SpecialMesh") s.MeshType=Enum.MeshType.Sphere s.Scale=V(1.08,1.3,1.08) s.Parent=p if w then w.Enabled=true end
         elseif p.Name=="Brim" and q.helmet then local w=p:FindFirstChildOfClass("WeldConstraint") if w then w.Enabled=false end p.Size=V(1.2,.3,.2) p.CFrame=m.Head.CFrame*C(0,.16,-.6) p.Color=rgb(24,30,34) p.Material=Enum.Material.Glass p.Reflectance=.25 if w then w.Enabled=true end
+        elseif (p.Name=="Cap" or p.Name=="Brim") and q.suit then p.Transparency=1
         elseif (p.Name=="Cap" or p.Name=="Brim") then p.Color=hx(q.legs)
         elseif p.Name=="Badge" and (q.helmet or q.plain) then p.Transparency=1
         elseif p.Name=="Tag" then local g=p:FindFirstChildOfClass("SurfaceGui") local t=g and g:FindFirstChildOfClass("TextLabel") if t then t.Text=q.tag end p.Color=legs end
+    end
+    if q.suit and m:FindFirstChild("UpperTorso") and m:FindFirstChild("Head") then -- R91: white shirt, tie, lapels, dark glasses
+        local function bit(to,x,y,z,w,h,d,color,turn,mat) local p=Instance.new("Part") p.Name="Suit" p.Size=V(w,h,d) p.Color=hx(color) p.Material=mat or Enum.Material.Fabric p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+            p.CFrame=to.CFrame*C(x,y,z)*A(0,0,turn or 0) p.Parent=m local j=Instance.new("WeldConstraint") j.Part0=to j.Part1=p j.Parent=p end
+        local u,h_=m.UpperTorso,m.Head local z,top=-u.Size.Z/2,u.Size.Y/2
+        bit(u,0,top-.46,z-.005,.44,.9,.03,0xF2F3F5) bit(u,0,top-.5,z-.025,.13,.86,.03,0x5E1220) for _,s in ipairs({-1,1}) do bit(u,s*.23,top-.5,z-.03,.2,1.04,.05,0x111317,s*.26) end bit(u,.52,top-.42,z-.012,.3,.07,.03,0xF2F3F5)
+        local e=-math.min(h_.Size.Z,1.2)/2 bit(h_,0,.14,e-.05,1.04,.07,.05,0x0B0C0E,0,Enum.Material.SmoothPlastic) for _,s in ipairs({-1,1}) do bit(h_,s*.26,.09,e-.05,.42,.24,.06,0x0B0C0E,0,Enum.Material.Glass) bit(h_,s*.6,.14,e+.32,.04,.07,.74,0x0B0C0E,0,Enum.Material.SmoothPlastic) end
     end
     if q.mask then
         local p=Instance.new("Part") p.Name="Mask" p.Size=V(1.24,.52,1.24) p.Color=hx(q.mask) p.Material=Enum.Material.Fabric p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CFrame=m.Head.CFrame*C(0,-.34,0) p.Parent=m
@@ -16702,7 +16732,9 @@ Copter.models={
     {id="nocturne",asset="r72_big",title="NOCTURNE 7",price=2400000,seats=7,top=270,climb=56,turn=.95,grip=.85,radius=9,tall=22.4,length=58,eye=V(-1.6,6.4,-14.5),color=2,
         text="Самый быстрый. Тонированные стёкла, места для всей компании"},
 }
-Copter.assets={{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928}}
+-- R91: the flying scooter of the special collection (module Perks). Not in the hall: it comes when it is called, wherever he stands
+Copter.BIKE={id="skybee",asset="r91_scooter",bike=true,title="SKYBEE",price=0,seats=1,top=215,climb=60,turn=2.2,grip=2.1,radius=2.6,tall=5.2,length=12,eye=V(0,6.15,-.35),color=1,spool=.8,text="Летающий мопед"}
+Copter.assets={{"r91_scooter",86576433161173},{"r72_light",97247192153531},{"r72_mid",102796490621446},{"r72_big",132748759853928}}
 Copter.colors={{"БЕЛЫЙ",0xE9EDF0},{"ЧЁРНЫЙ",0x121417},{"ГРАФИТ",0x4A5058},{"СИНИЙ",0x16457E},{"БОРДОВЫЙ",0x6E1420},{"ЗЕЛЁНЫЙ",0x1D4A38},{"ПЕСОЧНЫЙ",0xC2A878},{"ОРАНЖЕВЫЙ",0xD9691E}}
 -- the second colour: stripe and nose, by the number of the first
 Copter.second={0x3A4048,0xB08D4F,0xE4E8EB,0xF0F2F4,0xD8C49A,0xD8C49A,0x4A3A2A,0x1A1C1F}
@@ -16720,6 +16752,7 @@ Copter.center=V(6415,0,2905)
 Copter.stands={V(6270,1.2,2890),V(6415,1.2,2890),V(6560,1.2,2890)}
 Copter.pads={V(6261,.35,3160),V(6415,.35,3160),V(6569,.35,3160),V(6261,.2,3330),V(6415,.2,3330),V(6569,.2,3330)}
 local byId={} for i,m in ipairs(Copter.models) do byId[m.id]=m m.index=i end
+byId[Copter.BIKE.id]=Copter.BIKE
 Copter.byId=byId
 local function finite(n,limit) return type(n)=="number" and n==n and abs(n)<=limit end
 -- "sparrow;4;x;y;z;yaw"
@@ -16838,7 +16871,7 @@ function Copter.server(c)
         local root,hum=c.rootOf(p)
         if S.fly[p] or not o or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true then return end
         if (root.Position-V(o.x,o.y+4,o.z)).Magnitude>26 then return end
-        if c.stars(p)>0 then tell(p,"note","С РОЗЫСКОМ НЕ ВЗЛЕТЕТЬ. СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+        if c.stars(p)>(o.m.bike and 2 or 0) then tell(p,"note","С РОЗЫСКОМ НЕ ВЗЛЕТЕТЬ. СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         pcall(function() hum:UnequipTools() end)
         S.fly[p]={m=o.m,id=o.id,color=o.color,x=o.x,y=o.y,z=o.z,yaw=o.yaw,t=os.clock(),bad=0}
         root.Anchored=true root.CFrame=C(o.x,o.y+4,o.z)
@@ -16878,14 +16911,29 @@ function Copter.server(c)
         local f=S.fly[p]
         if not f then return end
         S.fly[p]=nil p:SetAttribute("Flying",nil)
-        toHome(p,f.id)
+        if f.m.bike then S.stow(p) else toHome(p,f.id) end
+    end
+    function S.stow(p) -- the scooter goes away; his helicopter, if there is one, waits at home again
+        local h=shelf(p) if not h then return end h.own[Copter.BIKE.id]=nil h.at=nil h.on=nil for _,m in ipairs(Copter.models) do if h.own[m.id] then h.on=m.id end end
+        if not (h.on and toHome(p,h.on)) then touch(p) show(p) end
+    end
+    function S.call(p) -- the scooter lands in front of him
+        local root,hum=c.rootOf(p) if S.fly[p] or not root or not hum or hum.Health<=0 or p:GetAttribute("OnFoot")~=true then return tell(p,"note","ВЫЙДИТЕ НА УЛИЦУ") end
+        for _,k in ipairs({"InApartment","InParking","InStore","InScene","Studio","Ride"}) do if p:GetAttribute(k) then return tell(p,"note","ВЫЙДИТЕ НА УЛИЦУ") end end
+        local h=shelf(p) if not h then return end
+        local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Exclude rp.FilterDescendantsInstances={p.Character} rp.RespectCanCollide=true
+        local yaw=select(2,root.CFrame:ToOrientation()) local best
+        for k=0,7 do local a=yaw+k*pi/4*(k%2==0 and 1 or -1) local d=V(-sin(a),0,-cos(a)) local hit=workspace:Raycast(root.Position,d*11,rp) if not hit then best=root.Position+d*7.5 break end end
+        best=best or root.Position local y=root.Position.Y-3
+        h.own[Copter.BIKE.id]=1 h.on=Copter.BIKE.id h.at={best.X-X,y+.05,best.Z,-yaw} show(p) tell(p,"note","SKYBEE ЖДЁТ РЯДОМ С ВАМИ")
+        return best
     end
     function S.crash(p)
         local f=S.fly[p]
         if not f then return end
         for _,q in ipairs(players:GetPlayers()) do if q~=p then net:FireClient(q,"boom",V(f.x,f.y,f.z)) end end
         S.cancel(p)
-        c.Economy.spend(p,min(Copter.REPAIR,c.Economy.get(p)),"copter_repair")
+        c.Economy.spend(p,min(f.m.bike and 500 or Copter.REPAIR,c.Economy.get(p)),"copter_repair")
         c.bust(p,"blown")
     end
     net.OnServerEvent:Connect(function(p,op,a,b,d,e)
@@ -16958,7 +17006,7 @@ function Copter.server(c)
     wire.OnServerEvent:Connect(function(p,x,y,z,yaw,pitch,roll) S.move(p,x,y,z,yaw,pitch,roll) end)
     local function join(p)
         p.CharacterAdded:Connect(function() if S.fly[p] then S.cancel(p) end end)
-        task.spawn(function() for _=1,120 do if c.profile[p] or not p.Parent then break end task.wait(.5) end if p.Parent then if not toHome(p) then show(p) end end end)
+        task.spawn(function() for _=1,120 do if c.profile[p] or not p.Parent then break end task.wait(.5) end if p.Parent then local h=shelf(p) if h and h.own[Copter.BIKE.id] then S.stow(p) elseif not toHome(p) then show(p) end end end)
     end
     players.PlayerAdded:Connect(join)
     for _,p in ipairs(players:GetPlayers()) do join(p) end
@@ -16982,16 +17030,17 @@ function Copter.visual(m,color,parent,G)
     for _,o in ipairs(src:GetDescendants()) do
         if o:IsA("MeshPart") and o~=ref then
             local p=o:Clone()
-            local look=LOOK[p.Name]
+            local look=not m.bike and LOOK[p.Name]
             p.Size=o.Size*k p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.DoubleSided=true
             if look then
                 p.Color=rgb(look[1]) p.Material=look[2] p.Transparency=look[3] p.Reflectance=look[4]
                 if p.Name=="Glass" and m.id=="nocturne" then p.Transparency=.12 p.Reflectance=.24 end
+            elseif m.bike then p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Reflectance=.06
             else
                 p.Material=Enum.Material.SmoothPlastic p.Reflectance=.2 u.paint[#u.paint+1]=p
                 if G and G.carVariants then p.MaterialVariant="NYDCarPaint" end
             end
-            p.CastShadow=p.Name=="Paint"
+            p.CastShadow=m.bike or p.Name=="Paint"
             p.Parent=u.model
             u.parts[#u.parts+1]=p u.rel[#u.rel+1]=C((o.Position-ref.Position)*k)*o.CFrame.Rotation
             if p.Name=="Tail" then u.tail=u.rel[#u.rel].Position end
@@ -17000,9 +17049,20 @@ function Copter.visual(m,color,parent,G)
     -- solid for people while it stands
     local hull=Instance.new("Part") hull.Name="Hull" hull.Size=V(m.radius*1.05,m.tall*.62,m.radius*2.6) hull.Transparency=1 hull.Anchored=true hull.CanTouch=false hull.CanQuery=false hull.CastShadow=false hull.Parent=u.model
     u.hull=hull u.parts[#u.parts+1]=hull u.rel[#u.rel+1]=C(0,m.tall*.36,-m.radius*.35)
+    u.bulbs={} local beam,disc
+    if m.bike then -- a lamp in front, two jets behind
+        local nose=Instance.new("Attachment") nose.CFrame=C(0,1.6,-3)*A(-.1,0,0) nose.Parent=hull
+        beam=Instance.new("SpotLight") beam.Angle=54 beam.Range=60 beam.Brightness=0 beam.Color=Color3.fromRGB(255,240,216) beam.Shadows=false beam.Parent=nose u.beam=beam
+        u.jets={}
+        for _,q in ipairs({-1,1}) do
+            local p=Instance.new("Part") p.Name="Jet" p.Shape=Enum.PartType.Cylinder p.Size=V(.5,.62,.62) p.Color=Color3.fromRGB(120,200,255) p.Material=Enum.Material.Neon p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=u.model
+            u.parts[#u.parts+1]=p u.rel[#u.rel+1]=C(q*1.27,.86,4.62)*A(0,pi/2,0)
+            local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/fire_main.dds" e.LightEmission=1 e.LightInfluence=0 e.Color=ColorSequence.new(Color3.fromRGB(150,215,255),Color3.fromRGB(255,140,60)) e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.75),NumberSequenceKeypoint.new(1,.1)}) e.Transparency=NumberSequence.new(.25,1) e.Lifetime=NumberRange.new(.12,.22) e.Speed=NumberRange.new(16,24) e.SpreadAngle=Vector2.new(5,5) e.EmissionDirection=Enum.NormalId.Left e.Rate=0 e.Parent=p
+            u.jets[#u.jets+1]={p=p,e=e}
+        end
+    else
     -- lights: red on the left, green on the right, a white flash at the tail, a red beacon, a landing lamp under the nose
     local lo,hi=V(0,0,0),V(0,0,0) for k,p in ipairs(u.parts) do if p.Name~="Rotor" and p~=hull then local r,h=u.rel[k].Position,p.Size*.5 lo=V(min(lo.X,r.X-h.X),0,min(lo.Z,r.Z-h.Z)) hi=V(max(hi.X,r.X+h.X),max(hi.Y,r.Y+h.Y),max(hi.Z,r.Z+h.Z)) end end
-    u.bulbs={}
     local function bulb(at,color,kind,range)
         local p=Instance.new("Part") p.Name="Bulb" p.Shape=Enum.PartType.Ball p.Size=V(.42,.42,.42) p.Color=color p.Material=Enum.Material.SmoothPlastic p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Parent=u.model
         local l=Instance.new("PointLight") l.Color=color l.Range=range l.Brightness=0 l.Shadows=false l.Parent=p
@@ -17012,11 +17072,12 @@ function Copter.visual(m,color,parent,G)
     bulb(V(-wide-.1,m.tall*.36,-1),Color3.fromRGB(255,48,40),"side",9) bulb(V(wide+.1,m.tall*.36,-1),Color3.fromRGB(60,255,110),"side",9)
     bulb(V(0,m.tall*.62,hi.Z-.5),Color3.fromRGB(255,255,255),"flash",24) bulb(V(0,m.tall*.2,2),Color3.fromRGB(255,40,32),"beacon",20)
     local nose=Instance.new("Attachment") nose.CFrame=C(0,-m.tall*.12,lo.Z*.55)*A(-.55,0,0) nose.Parent=hull
-    local beam=Instance.new("SpotLight") beam.Angle=46 beam.Range=60 beam.Brightness=0 beam.Color=Color3.fromRGB(255,240,216) beam.Shadows=false beam.Parent=nose u.beam=beam
+    beam=Instance.new("SpotLight") beam.Angle=46 beam.Range=60 beam.Brightness=0 beam.Color=Color3.fromRGB(255,240,216) beam.Shadows=false beam.Parent=nose u.beam=beam
     -- the turning disc, seen only when the blades are too fast for the eye
     local reach=0 for k,p in ipairs(u.parts) do if p.Name=="Rotor" then reach=max(reach,p.Size.X*.5,p.Size.Z*.5) u.hub=u.rel[k].Position.Y+p.Size.Y*.25 end end
-    local disc=Instance.new("Part") disc.Name="Disc" disc.Shape=Enum.PartType.Cylinder disc.Size=V(.06,reach*2,reach*2) disc.Color=Color3.fromRGB(34,36,40) disc.Material=Enum.Material.SmoothPlastic disc.Transparency=1 disc.Anchored=true disc.CanCollide=false disc.CanQuery=false disc.CanTouch=false disc.CastShadow=false disc.Parent=u.model
+    disc=Instance.new("Part") disc.Name="Disc" disc.Shape=Enum.PartType.Cylinder disc.Size=V(.06,reach*2,reach*2) disc.Color=Color3.fromRGB(34,36,40) disc.Material=Enum.Material.SmoothPlastic disc.Transparency=1 disc.Anchored=true disc.CanCollide=false disc.CanQuery=false disc.CanTouch=false disc.CastShadow=false disc.Parent=u.model
     u.parts[#u.parts+1]=disc u.rel[#u.rel+1]=C(0,u.hub or m.tall*.9,0)*A(0,0,pi/2) u.disc=disc
+    end
     -- two voices: the beat of the blades, that carries over the city, and the whine of the turbine, heard close by
     local function voice(id,near_,far)
         local v=Instance.new("Sound") v.SoundId="rbxassetid://"..id v.Looped=true v.RollOffMode=Enum.RollOffMode.InverseTapered v.RollOffMinDistance=near_ v.RollOffMaxDistance=far v.Volume=0 v.Parent=hull return v
@@ -17037,16 +17098,17 @@ function Copter.visual(m,color,parent,G)
         workspace:BulkMoveTo(u.parts,u.frames,Enum.BulkMoveMode.FireCFrameChanged)
     end
     function u.engine(rate,dt) -- 0 stands, 1 full speed; four seconds up, seven seconds down
-        u.rate=rate>u.rate and min(rate,u.rate+dt/4.2) or max(rate,u.rate-dt/7)
+        u.rate=rate>u.rate and min(rate,u.rate+dt/(m.spool or 4.2)) or max(rate,u.rate-dt/(m.bike and 1.4 or 7))
         local k=u.rate
         u.spin=(u.spin+(k*k*21+k*5)*dt)%(2*pi*200)
         local on=k>.02
         if on~=u.loud then u.loud=on for _,v in ipairs({beat,whine}) do if on then v:Play() else v:Stop() end end end
         if on then
-            beat.Volume=1.15*clamp((k-.12)/.7,0,1) beat.PlaybackSpeed=.32+.68*k+.05*(u.load or 0)
-            whine.Volume=.42*min(1,k*1.6) whine.PlaybackSpeed=.35+.65*k
+            beat.Volume=(m.bike and 0 or 1.15)*clamp((k-.12)/.7,0,1) beat.PlaybackSpeed=.32+.68*k+.05*(u.load or 0)
+            whine.Volume=(m.bike and .55 or .42)*min(1,k*1.6) whine.PlaybackSpeed=m.bike and .5+.55*k+.18*abs(u.load or 0)+(u.push or 0)*.25 or .35+.65*k
         end
-        disc.Transparency=1-.2*clamp((k-.55)/.4,0,1)
+        if disc then disc.Transparency=1-.2*clamp((k-.55)/.4,0,1) end
+        if u.jets then for _,j in ipairs(u.jets) do j.p.Transparency=1-.75*k j.e.Rate=k>.1 and 40+50*(u.push or 0) or 0 end end
         u.blink=(u.blink or 0)+dt
         local state=(on and 1 or 0)+(u.blink%1.2<.09 and 2 or 0)+(u.blink%1<.16 and 4 or 0)
         if state~=u.state then u.state=state
@@ -17063,7 +17125,8 @@ function Copter.visual(m,color,parent,G)
 end
 -- a figure in the pilot's seat, made from the player's own character
 local SIT={RightHip={1.45,0,.08},LeftHip={1.45,0,-.08},RightKnee={-1.25,0,0},LeftKnee={-1.25,0,0},RightShoulder={.95,0,.1},LeftShoulder={.8,0,-.1},RightElbow={.45,0,0},LeftElbow={.55,0,0}}
-local function pilot(char,parent)
+local RIDE={RightHip={.85,0,.3},LeftHip={.85,0,-.3},RightKnee={-.72,0,0},LeftKnee={-.72,0,0},RightShoulder={1.36,0,.05},LeftShoulder={1.36,0,-.05},RightElbow={.06,0,0},LeftElbow={.06,0,0},Waist={-.5,0,0},Neck={.36,0,0}} -- R91: on the scooter
+local function pilot(char,parent,bike)
     if not char then return nil end
     local ok,m=pcall(function() local was=char.Archivable char.Archivable=true local q=char:Clone() char.Archivable=was return q end)
     if not ok or not m then return nil end
@@ -17072,7 +17135,7 @@ local function pilot(char,parent)
         elseif d:IsA("BasePart") then d.CanCollide=false d.CanTouch=false d.CanQuery=false d.Massless=true d.LocalTransparencyModifier=0 end
     end
     for _,d in ipairs(m:GetDescendants()) do
-        local s=d:IsA("Motor6D") and SIT[d.Name]
+        local s=d:IsA("Motor6D") and (bike and RIDE or SIT)[d.Name]
         if s then pcall(function() d.C0=d.C0*A(s[1],s[2],s[3]) end) end
     end
     local root,h=m:FindFirstChild("HumanoidRootPart"),m:FindFirstChildOfClass("Humanoid")
@@ -17290,19 +17353,20 @@ function Copter.client(c)
             if not o.u.cf or (o.u.cf.Position-o.at.Position).Magnitude>.05 or o.u.rate>0 then o.u.pose(o.at) end
         end
         if p==player and not o.prompt then
-            local pr=Instance.new("ProximityPrompt") pr.Name="Fly" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Сесть за штурвал" pr.ObjectText=q.m.title pr.HoldDuration=.3 pr.MaxActivationDistance=17 pr.RequiresLineOfSight=false pr.Parent=o.u.hull
+            local pr=Instance.new("ProximityPrompt") pr.Name="Fly" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText=q.m.bike and "Сесть на мопед" or "Сесть за штурвал" pr.ObjectText=q.m.title pr.HoldDuration=.3 pr.MaxActivationDistance=17 pr.RequiresLineOfSight=false pr.Parent=o.u.hull
             pr.Triggered:Connect(function() K.board() end) o.prompt=pr
         end
         o.u.hull.CanCollide=not p:GetAttribute("Flying")
     end
     K.sync=sync
+    function K.picture(id) local m=byId[id] local u=m and Copter.visual(m,m.color,nil,G) if not u then return nil end u.pose(C()) u.hull:Destroy() for _,j in ipairs(u.jets or {}) do j.p:Destroy() end return u.model end -- for a shop window
     local function flight(p) -- somebody took off or landed
         local id=p:GetAttribute("Flying")
         local o=K.shown[p]
         hide(p.Character,id~=nil)
         if not o then return end
         if id then
-            if not o.man and o.u then o.man=pilot(p.Character,o.u.model) end
+            if not o.man and o.u then o.man=pilot(p.Character,o.u.model,o.m and o.m.bike) end
             if o.u then o.u.hull.CanCollide=false end
         else
             if o.man then o.man:Destroy() o.man=nil end
@@ -17322,7 +17386,7 @@ function Copter.client(c)
     players.PlayerAdded:Connect(watch)
     players.PlayerRemoving:Connect(function(p) watched[p]=nil if K.shown[p] then drop(K.shown[p]) K.shown[p]=nil end end)
     task.defer(function() watch(player) for _,p in ipairs(players:GetPlayers()) do watch(p) end end)
-    local function seat(o) if o.man then o.man:PivotTo(o.u.cf*C(o.m.eye+V(0,-1.55,.55))) end end
+    local function seat(o) if o.man then o.man:PivotTo(o.u.cf*C(o.m.bike and V(0,4.55,.55) or o.m.eye+V(0,-1.55,.55))) end end
     player.CharacterAdded:Connect(function() task.defer(W.filter) end)
     -- ---------- own flight
     function K.board() if net and not K.flying and player:GetAttribute("OnFoot") then net:FireServer("board") end end
@@ -17340,7 +17404,7 @@ function Copter.client(c)
         pad.Size=UDim2.fromOffset(low and 138 or 168,low and 138 or 168) pad.Position=UDim2.new(0,low and 26 or 34,1,low and -12 or -30)
         for i,b in ipairs({dn,up}) do b.Size=UDim2.fromOffset(low and 92 or 104,low and 74 or 88) b.Position=UDim2.new(1,low and -24 or -34,1,low and -14-(i-1)*82 or -30-(i-1)*98) end
         K.put={} for _,n in ipairs({"NYDArms","NYDPhotoButton"}) do local g=player.PlayerGui:FindFirstChild(n) if g and g.Enabled then g.Enabled=false K.put[#K.put+1]=g end end -- no gun, crouch and photo buttons at the stick
-        K.say("ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
+        K.say(o.m.bike and "ДЕРЖИТЕ ВВЕРХ, ЧТОБЫ ВЗЛЕТЕТЬ" or "ВИНТ РАСКРУЧИВАЕТСЯ. ПОТОМ ДЕРЖИТЕ ВВЕРХ",4)
     end
     function K.finish()
         if not K.flying then return end
@@ -17355,7 +17419,7 @@ function Copter.client(c)
         if not f or f.sent then return end
         local s=f.s
         if not s.ground then K.say(s.water and "НА ВОДУ САДИТЬСЯ НЕЛЬЗЯ" or "СНАЧАЛА ПРИЗЕМЛИТЕСЬ") return end
-        if math.sqrt(s.vx^2+s.vz^2)>5 then K.say("ПОДОЖДИТЕ, ПОКА ВЕРТОЛЁТ ОСТАНОВИТСЯ") return end
+        if math.sqrt(s.vx^2+s.vz^2)>5 then K.say("СНАЧАЛА ОСТАНОВИТЕСЬ") return end
         f.sent=os.clock()
         wire:FireServer(s.x,s.y,s.z,s.yaw,0,0) net:FireServer("land",s.x,s.y,s.z,s.yaw)
     end
@@ -17389,7 +17453,7 @@ function Copter.client(c)
             local home=math.atan2(X+1200-s.x,-(1700-s.z)) local d=(home-s.yaw+pi)%(2*pi)-pi s.yaw+=clamp(d,-dt*.9,dt*.9)
             if f.t>(f.edge or 0) then f.edge=f.t+6 K.say("ДАЛЬШЕ ТОЛЬКО ОКЕАН. ПОВОРАЧИВАЕМ К ГОРОДУ") end
         end
-        o.u.load=l*.6 o.u.engine(f.sent and .4 or 1,dt)
+        o.u.load=l*.6 o.u.push=clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1) o.u.engine(f.sent and .4 or 1,dt)
         local bob=s.ground and 0 or sin(f.t*1.7)*.12
         o.u.pose(C(s.x,s.y+bob,s.z)*A(0,-s.yaw,0)*A(s.pitch or 0,0,s.roll or 0)) seat(o)
         if s.bump then if s.bump>14 and f.t>(f.hit or 0) then f.hit=f.t+1.5 K.say("ОСТОРОЖНО, ЗДАНИЕ") end s.bump=nil end
@@ -17406,7 +17470,7 @@ function Copter.client(c)
         cam.CFrame=CFrame.lookAt(at,eye+V(sin(s.yaw),0,-cos(s.yaw))*8) cam.Focus=C(eye)
         cam.FieldOfView=70+9*clamp(math.sqrt(s.vx^2+s.vz^2)/f.m.top,0,1)
         if toast.Visible and os.clock()>toastTill then toast.Visible=false end
-        local text=s.ground and s.power<.92 and string.format("РАСКРУТКА ВИНТА   %d%%",floor(s.power/.92*100)) or string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     ГОТОВ" or s.water and "     ВОДА" or "")
+        local text=s.ground and s.power<.92 and string.format(f.m.bike and "ЗАПУСК ТУРБИНЫ   %d%%" or "РАСКРУТКА ВИНТА   %d%%",floor(s.power/.92*100)) or string.format("%d КМ/Ч     ВЫСОТА %d М%s",floor(math.sqrt(s.vx^2+s.vz^2)+.5),floor(max(0,s.above or 0)*.28+.5),s.ground and "     ГОТОВ" or s.water and "     ВОДА" or "")
         if text~=lastDash then lastDash=text dashText.Text=text dashText.TextColor3=s.ground and mint or s.water and amber or white end
         out.Visible=s.ground==true
         f.send-=dt
@@ -18188,8 +18252,8 @@ function Guards.alarm(g,p,seconds)
         if g.onAlarm then pcall(g.onAlarm,g,p) end
     end
 end
-local function sees(a,p,at)
-    local rp=RaycastParams.new() rp.FilterDescendantsInstances={S.folder,p.Character} rp:AddToFilter(S.R.glass) rp.RespectCanCollide=true
+local function sees(a,p,at,owner)
+    local rp=RaycastParams.new() rp.FilterDescendantsInstances={S.folder,typeof(p)=="Instance" and p:IsA("Model") and p or p.Character} rp:AddToFilter(S.R.glass) if owner and owner.Character then rp:AddToFilter(owner.Character) end rp.RespectCanCollide=true
     local from=a.m.Head.Position
     return not workspace:Raycast(from,at-from,rp)
 end
@@ -18203,7 +18267,7 @@ local function step(g,a,t,foe,at,h)
     if not foe then
         a.sight=nil a.aimAt=nil arm(false)
         local d=V(a.post.X-here.X,0,a.post.Z-here.Z)
-        if d.Magnitude>2 then a.h.WalkSpeed=9 a.h:MoveTo(a.post.Position) a.face.CFrame=CFrame.lookAt(Vector3.zero,d)
+        if d.Magnitude>(g.escort and 2.6 or 2) then a.h.WalkSpeed=g.escort and math.clamp(d.Magnitude*2.4,8,27) or 9 a.h:MoveTo(a.post.Position) a.face.CFrame=CFrame.lookAt(Vector3.zero,d)
         else a.face.CFrame=a.post.Rotation end
         return
     end
@@ -18215,8 +18279,8 @@ local function step(g,a,t,foe,at,h)
     if a.spare then a.close=dist<(a.close and 13 or 8) end -- not to and fro at the border
     local want=a.close and a.spare or a.first
     if want~=a.weapon then a.gun=want Force.equip(a,want,S.store) a.fire=t+.45 end
-    local visible=dist<g.sight and sees(a,foe,at)
-    if visible then g.foes[foe]=math.max(g.foes[foe] or 0,t+14) g.last=t if t>=(g.seenAt or 0) then g.seenAt=t+1 pcall(S.wanted.Invoke,S.wanted,"seen",foe) end end
+    local visible=dist<g.sight and sees(a,foe,at,g.escort)
+    if visible and not g.escort then g.foes[foe]=math.max(g.foes[foe] or 0,t+14) g.last=t if t>=(g.seenAt or 0) then g.seenAt=t+1 pcall(S.wanted.Invoke,S.wanted,"seen",foe) end end
     -- a step aside every second or two, never away from the post
     if t>=a.goalAt then
         a.goalAt=t+.9+math.random()*1.3 a.way=(a.way or (a.i%2==0 and 1 or -1))*(math.random()<.6 and -1 or 1)
@@ -18243,10 +18307,50 @@ local function step(g,a,t,foe,at,h)
     if a.shots>=(a.gun=="shotgun" and 6 or a.gun=="rifle" and 24 or 12) then a.shots=0 a.fire=t+2.3 end
     local pace=h and h.RootPart and h.RootPart.AssemblyLinearVelocity.Magnitude or not h and (g.pace or 0) or 0
     local power=Force.power(rule,dist)
+    if g.escort and typeof(foe)=="Instance" and foe:IsA("Model") then -- R91: a bodyguard fires at somebody who is no player
+        local from=a.m.Sidearm.CFrame*V(0,0,-.8) local hit=h and math.random()<Force.accuracy(dist,pace,false,3,t-(a.aimStart or t),false,a.gun)*.9 local to=hit and at or at+V(math.random()*6-3,math.random()*3-2.4,math.random()*6-3)
+        if Force.remote then for _,q in ipairs(S.players:GetPlayers()) do local w=Guards.place(q) if w and (w-here).Magnitude<320 then Force.remote:FireClient(q,"force","shot",{from,to,a.gun,true}) end end end
+        if hit then foe:SetAttribute("LastHit",(at-from).Unit) h:TakeDamage(({rifle=17,pistol=15,shotgun=30})[a.gun] or 15) end
+        return
+    end
     local r={gun=a.gun,body=(rule.body or 7)*power,damage=(rule.damage or 2)*power}
     Force.volley(foe,r,a.m.Sidearm.CFrame*V(0,0,-.8),at,h,Force.accuracy(dist,pace,not h,3,t-(a.aimStart or t),foe:GetAttribute("Crouch")==true,a.gun))
 end
+-- R91: two men who walk beside a player: on foot they are there, in a car, at home and in the air they are not. They answer whoever
+-- fights him: policemen as long as he is wanted, guards that he has angered, a player who has hit him
+Guards.STAY=360
+function Guards.escort(p)
+    for _,g in ipairs(groups) do if g.escort==p then return nil end end
+    local g=Guards.group({at=V(0,-500,0),posts={{cf=C(),gun="rifle",look="body"},{cf=C(),gun="pistol",look="body"}},reach=10,hear=0,cap=0,stars=0,near=1e9,sight=95,once=true,tag="",look="body"})
+    g.escort=p g.till=os.clock()+Guards.STAY g.life={240,240} return g
+end
+function Guards.escorted(p) for _,g in ipairs(groups) do if g.escort==p then return g end end end
+local function walk(g,t)
+    local p=g.escort local root,h=rootOf(p)
+    if not p.Parent or t>g.till then Guards.remove(g) if p.Parent and S.say then S.say(p,"СМЕНА ОХРАНЫ ЗАКОНЧИЛАСЬ") end return end
+    local out=root and h and h.Health>0 and p:GetAttribute("OnFoot")==true for _,k in ipairs({"InApartment","InParking","InStore","InScene","Studio","Flying"}) do if p:GetAttribute(k) then out=false end end
+    for i,a in pairs(g.men) do if a.h.Health<=0 and not a.dead then a.fall() end g.life[i]=a.dead and 0 or a.h.Health end
+    if not out then for _,a in pairs(g.men) do if not a.dead then a.m:Destroy() end end g.men={} g.wait=t+1 return end
+    if g.life[1]<=0 and g.life[2]<=0 then Guards.remove(g) if S.say then S.say(p,"ОХРАНА ПОГИБЛА") end return end
+    if t<(g.wait or 0) then return end
+    local look=V(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z) look=look.Magnitude>.1 and look.Unit or V(0,0,-1)
+    local mid=CFrame.lookAt(root.Position,root.Position+look) g.at=root.Position
+    if #g.men==0 then if not rs:FindFirstChild("R68Officer") then return end for i,post in ipairs(g.posts) do post.cf=mid*C(i==1 and -4.4 or 4.4,.2,3.6) local a=man(g,post,i) if not a then g.men={} return end a.h.MaxHealth=240 a.h.Health=math.max(1,g.life[i]) if g.life[i]<=0 then a.dead=true a.m:Destroy() end g.men[i]=a end end
+    -- who is against him
+    local foe,at,hum,best,many=nil,nil,nil,80,0 local wanted=(p:GetAttribute("Wanted") or 0)>0
+    local function consider(m,hh,pos,who) local d=(pos-g.at).Magnitude if d<80 then many+=1 if d<best then best,foe,at,hum=d,who or m,pos,hh end end end
+    if wanted then for _,m in ipairs(S.folder:GetChildren()) do if m:GetAttribute("Police") and not m:GetAttribute("Guard") then local hh,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart") if hh and r and hh.Health>0 then consider(m,hh,r.Position) end end end end
+    for _,o in ipairs(groups) do if o~=g and not o.escort and (o.foes[p] or 0)>t then for _,a in ipairs(o.men) do if not a.dead and a.h.Health>0 then consider(a.m,a.h,a.r.Position) end end end end
+    local enemy=S.against and S.against(p) if enemy then local pos,hh=Guards.place(enemy) if pos and hh then consider(nil,hh,pos,enemy) end end
+    for i,a in ipairs(g.men) do if not a.dead then
+        a.post=mid*C(i==1 and -4.4 or 4.4,0,3.6) local off=a.r.Position-a.post.Position
+        if off.Magnitude>46 or math.abs(off.Y)>13 then a.r.CFrame=a.post a.r.AssemblyLinearVelocity=Vector3.zero end
+        if many>0 and foe and t>(a.wearAt or 0) then a.wearAt=t+1.6 a.h:TakeDamage(math.min(many,4)*4.5) end -- they are shot at as well
+        step(g,a,t,foe,at,hum)
+    end end
+end
 function Guards.tick(g,t)
+    if g.escort then return walk(g,t) end
     local close,foe,at,h,best=false,nil,nil,nil,1e9
     for _,p in ipairs(S.players:GetPlayers()) do
         local pos,hum=Guards.place(p)
@@ -18326,7 +18430,7 @@ function Guards.start(o) -- o: R,store,cops,players,give(p,kind)
     Force.drop=function(kind,pos,a) return Guards.drop(kind,pos,a) end
     shots.Event:Connect(function(p,origin,part,hit)
         if typeof(origin)~="Vector3" then return end
-        for _,g in ipairs(groups) do
+        for _,g in ipairs(groups) do if g.escort==p then continue end
             local struck=false
             if part then for _,a in ipairs(g.men) do if part:IsDescendantOf(a.m) then struck=true break end end end
             if struck or #g.men>0 and Guards.alive(g)>0 and ((origin-g.at).Magnitude<g.hear or typeof(hit)=="Vector3" and (hit-g.at).Magnitude<18) then Guards.alarm(g,p) end
@@ -19058,6 +19162,7 @@ function Heist.server(c)
         local van=Instance.new("Part") van.Name="Armour" van.Size=V(7.4,8.4,19) van.CFrame=C(market+V(9.5,4.3,-3)) van.Transparency=1 van.Anchored=true van.CanTouch=false van.Material=Enum.Material.Metal van.Parent=root
         local talk=point("Market",market+V(0,3.4,0),"Чёрный рынок","Тень",0,11)
         talk.Triggered:Connect(function(p) show(p) remote:FireClient(p,"market") end)
+        local big=point("Minigun",market+V(9.5,2.6,9.4),"Миниган","Ящик Тени",0,9) big.Parent:SetAttribute("Perk","minigun") -- R91
         local go=point("Enter",f*V(0,3.6,2),"Начать ограбление","TIDE BANK",1,14) go.Triggered:Connect(function(p) M.enter(p) end)
         local h=point("Hack",M.panel,"Взломать замок","Решётка хранилища",0,8) h.Triggered:Connect(function(p) local s=M.of[p] if not s or s.stage~="work" then say(p,"НУЖЕН НАПАРНИК И СНАРЯЖЕНИЕ","Ищите Тень на чёрном рынке") return end if not Heist.next(s.hack,s.drill) then say(p,s.hack>=3 and "ВСЕ ЗАМКИ СНЯТЫ" or "СНАЧАЛА БУР","Дверь должна поддаться") return end remote:FireClient(p,"hack",s.hack+1) end)
         local d=point("Drill",M.lock,"Плавить дверь","Хранилище",0,8) d.Triggered:Connect(function(p) local s=M.of[p] if not s or s.stage~="work" then return end if s.drill>=Heist.limit(s.hack)-.001 then say(p,"СНАЧАЛА ЗАМОК НА ПАНЕЛИ") return end if s.user and s.user~=p then say(p,"БУР ЗАНЯТ") return end remote:FireClient(p,"drill") end)
@@ -19418,11 +19523,13 @@ function Heist.client(c)
         elseif not near and van then van:Destroy() van=nil end
         if van and K.vanSpot~=at then K.vanSpot=at van:PivotTo(C(at+V(0,.06,0))*A(0,K.state.stage=="run" and .35 or 0,0)) end
         if not van then K.vanSpot=nil end
+        -- R91: the open case behind the van, the minigun lies in it
+        if near and K.state.stage~="run" and not K.crate and G.perks and G.perks.crate then K.crate=G.perks.crate(C(world(Heist.MARKET)+V(9.5,0,9.4))) elseif (not near or K.state.stage=="run") and K.crate then K.crate:Destroy() K.crate=nil end
         -- presses belong to those who are in it
         local root=workspace:FindFirstChild("NYDHeist")
         if root and os.clock()>(K.promptAt or 0) then K.promptAt=os.clock()+.4
             local s=K.state for _,q in ipairs(root:GetChildren()) do local p=q:FindFirstChildOfClass("ProximityPrompt") if p then
-                local on=q.Name=="Market" or q.Name=="Enter" and s.stage=="ride" or q.Name=="Hack" and (s.stage=="work" and Heist.next(s.hack or 0,s.drill or 0) or not s.stage) or q.Name=="Drill" and s.stage=="work" and not Heist.next(s.hack or 0,s.drill or 0)
+                local on=q.Name=="Market" or q.Name=="Minigun" or q.Name=="Enter" and s.stage=="ride" or q.Name=="Hack" and (s.stage=="work" and Heist.next(s.hack or 0,s.drill or 0) or not s.stage) or q.Name=="Drill" and s.stage=="work" and not Heist.next(s.hack or 0,s.drill or 0)
                 on=on and not K.game and not shop if p.Enabled~=(on and true or false) then p.Enabled=on and true or false end end end end
     end
     return K
@@ -20308,7 +20415,7 @@ function Roll.step(b,h,height,hold)
     end
     local s=w.Magnitude
     if s>7 then w=w*(7/s) s=7 end
-    if v.Y>11 then v=V(v.X,11,v.Z) end -- a ton and a half does not fly
+    local most=b.fly and 72 or 11 if v.Y>most then v=V(v.X,most,v.Z) end -- a ton and a half does not fly
     b.v,b.w=v,w
     b.p=p+v*h
     if s>1e-5 then b.r=(CFrame.fromAxisAngle(w/s,s*h)*r):Orthonormalize() end
@@ -22872,6 +22979,163 @@ return Gang
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Perks">
+        <Properties>
+          <string name="Name">Perks</string>
+          <ProtectedString name="Source"><![CDATA[-- R91. The special collection for Robux: game passes, so that what is bought stays for ever and nothing has to be saved. The numbers of
+-- the passes stand in PASS; 0 = not on sale yet (the owner of the place has everything already and can look at it).
+local Perks={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local floor,min,max,clamp=math.floor,math.min,math.max,math.clamp
+Perks.PASS={bolide=0,fortress=0,ramp=0,scooter=0,minigun=0,guard=0}
+Perks.ITEMS={
+    {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
+    {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД",text="Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
+    {id="fortress",price=150,car="r91_fortress",title="FORTRESS",kind="БРОНИРОВАННЫЙ ВНЕДОРОЖНИК",text="Весит почти пять тонн. Две трети любого удара и выстрела остаются в броне",color=0x8E938A},
+    {id="ramp",price=150,car="r91_ramp",title="KICKER",kind="МАШИНА-ТРАМПЛИН",text="Встречные машины и полиция взлетают по ней в воздух",color=0xE8493F},
+    {id="minigun",price=150,gun="minigun",title="МИНИГАН",kind="ОРУЖИЕ",text="Шесть стволов, 1200 выстрелов в минуту. Не изымают после гибели",color=0x7C93B8},
+    {id="guard",price=100,title="ЧАСТНАЯ ОХРАНА",kind="ДВА ТЕЛОХРАНИТЕЛЯ",text="Приезжают по вызову, ходят рядом и отвечают на огонь",color=0x43C071},
+}
+Perks.byId={} for _,q in ipairs(Perks.ITEMS) do Perks.byId[q.id]=q end
+local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+-- ===================================================================== server
+-- c: store,players(),profile,touch(p),publish(p),owner(p),give(p,item) after a purchase,note(p,text),calls={scooter=function(p),guard=function(p)},service (tests)
+function Perks.server(c)
+    local S={own=setmetatable({},{__mode="k"}),ready=setmetatable({},{__mode="k"})}
+    local Market=c.service or game:GetService("MarketplaceService")
+    function S.has(p,id) return S.own[p]~=nil and S.own[p][id]==true end
+    local function show(p) local t={} for _,q in ipairs(Perks.ITEMS) do if S.has(p,q.id) then t[#t+1]=q.id end end p:SetAttribute("Perks",table.concat(t,",")) end
+    -- cars of the collection stand in the garage as long as the pass is his; a car somebody no longer owns is not left there
+    local function apply(p)
+        local pr=c.profile[p] if not pr then return false end
+        for _,q in ipairs(Perks.ITEMS) do if q.car then local want=S.has(p,q.id) or nil if (pr.owned[q.car]==true or nil)~=want then pr.owned[q.car]=want end end if q.gun and c.gun then c.gun(p,q.gun,S.has(p,q.id)) end end
+        c.publish(p) return true
+    end
+    S.apply=apply
+    function S.check(p) -- asks Roblox what he has bought
+        local own=S.own[p] or {} S.own[p]=own
+        for _,q in ipairs(Perks.ITEMS) do
+            if c.owner(p) then own[q.id]=true
+            elseif Perks.PASS[q.id]>0 and not own[q.id] then local known=false for _=1,3 do local ok,yes=pcall(Market.UserOwnsGamePassAsync,Market,p.UserId,Perks.PASS[q.id]) if ok then own[q.id]=yes==true or nil known=true break end task.wait(1.5) end
+                if not known then local pr=c.profile[p] if pr and pr.owned[q.car or q.gun or ""] then own[q.id]=true end end end -- Roblox does not answer: he keeps what he had
+        end
+        show(p) S.ready[p]=apply(p)
+    end
+    function S.bought(p,pass,yes)
+        if not yes then return end
+        for _,q in ipairs(Perks.ITEMS) do if Perks.PASS[q.id]==pass and pass>0 then S.own[p]=S.own[p] or {} S.own[p][q.id]=true show(p) apply(p) if S.net then S.net:FireClient(p,"bought",q.id) end end end
+    end
+    local clock=setmetatable({},{__mode="k"})
+    function S.call(p,id) -- the scooter and the guards come when they are called
+        if type(id)~="string" or not c.calls[id] then return end if not S.has(p,id) then c.note(p,"ЭТО ИЗ ОСОБОЙ КОЛЛЕКЦИИ") return end
+        local t=os.clock() if t-(clock[p] or -9)<1.5 then return end clock[p]=t return c.calls[id](p)
+    end
+    if c.store then
+        local net=Instance.new("RemoteEvent") net.Name="PerksNet" net.Parent=c.store S.net=net
+        net.OnServerEvent:Connect(function(p,op,a) if op=="call" then S.call(p,a) elseif op=="ready" then show(p) end end)
+        Market.PromptGamePassPurchaseFinished:Connect(S.bought)
+        task.spawn(function() while true do for _,p in ipairs(c.players()) do if not S.ready[p] and c.profile[p] then S.ready[p]=true task.spawn(S.check,p) end end task.wait(1) end end)
+    end
+    return S
+end
+-- ===================================================================== client
+-- c: G,player,street,Motors,palette,freeze(on),message(text)
+function Perks.client(c)
+    local K={acts={}} local G,player,street,Motors=c.G,c.player,c.street,c.Motors local store=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
+    local index={} for i,m in ipairs(Motors) do if m.id then index[m.id]=i end end
+    local bold,heavy,plain=Enum.Font.GothamBold,Enum.Font.GothamBlack,Enum.Font.GothamMedium
+    local gui,view,shows=nil,nil,{} local net
+    function K.has(id) for q in string.gmatch(player:GetAttribute("Perks") or "","[^,]+") do if q==id then return true end end return false end
+    local function box(p,n,x,y,w,h,color,class,r) local f=Instance.new(class or "Frame") f.Name=n f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h) f.BackgroundColor3=rgb(color or 0) if not color then f.BackgroundTransparency=1 end
+        if r then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,r) u.Parent=f end if f:IsA("TextButton") then f.Selectable=false f.Text="" end f.Parent=p return f end
+    local function write(p,n,s,x,y,w,h,color,size,font,wrap) local t=box(p,n,x,y,w,h,nil,"TextLabel") t.Text=s t.TextColor3=rgb(color) t.TextSize=size t.Font=font or plain t.TextXAlignment=Enum.TextXAlignment.Left if wrap then t.TextWrapped=true t.TextYAlignment=Enum.TextYAlignment.Top else t.TextTruncate=Enum.TextTruncate.AtEnd end return t end
+    -- ---------- the picture of a thing
+    local function model(q)
+        if q.car then local m=Motors[index[q.car]] return G.trafficModel3 and (G.trafficModel3(m.asset.."_v3",c.palette[m.color] or 0x888888,false) or G.trafficModel3(m.asset.."_t3",c.palette[m.color] or 0x888888,false)),46,1.9 end
+        if q.id=="scooter" and G.copter then local u=G.copter.picture and G.copter.picture("skybee") return u,16,2.3 end
+        if q.gun then return K.gun(q.gun),4.6,.3 end
+        if q.id=="guard" then -- the two men
+            local src=game:GetService("ReplicatedStorage"):FindFirstChild("R68Officer") if not src then return nil end local Force=require(store:WaitForChild("Force")) local w=Instance.new("WorldModel")
+            for i=1,2 do local o=src:Clone() Force.outfit(o,"body") for _,d in ipairs(o:GetDescendants()) do if d:IsA("BaseScript") or d:IsA("BillboardGui") then d:Destroy() elseif d:IsA("BasePart") then d.Anchored=true end end o:PivotTo(C(i==1 and -1.9 or 1.9,0,i==1 and 0 or -.5)*A(0,i==1 and -.22 or .22,0)) local g=o:FindFirstChild("Sidearm") if g then g.Transparency=1 end o.Parent=w end
+            return w,14,.4,true
+        end
+    end
+    function K.gun(kind) -- a weapon as a model that stands still, nose to -Z
+        local Guns=require(store:WaitForChild("Guns")) local list=Guns.pieces(game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"),kind,{}) if not list then return nil end
+        local m=Instance.new("Model") m.Name="Weapon" local r=Guns.spawn(list,m) for i,p in ipairs(r.parts) do p.CFrame=C(0,0,2.1)*r.rel[i] end m.WorldPivot=C() return m
+    end
+    function K.crate(cf) -- the case at the black market
+        local m=Instance.new("Model") m.Name="PerkCrate"
+        local function part(x,y,z,sx,sy,sz,color,mat,rx) local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Material=mat or Enum.Material.WoodPlanks p.Color=rgb(color) p.Size=V(sx,sy,sz) p.CFrame=cf*C(x,y,z)*A(rx or 0,0,0) p.Parent=m return p end
+        part(0,.95,0,6.6,.2,2.6,0x3E4636) for _,s in ipairs({-1,1}) do part(0,1.15,s*1.25,6.6,1.5,.16,0x47503E) part(s*3.24,1.15,0,.16,1.5,2.6,0x47503E) part(s*2.2,1.15,1.27,.35,1.56,.2,0x24282C,Enum.Material.Metal) part(s*2.2,1.15,-1.27,.35,1.56,.2,0x24282C,Enum.Material.Metal) part(s*2.6,.2,0,.5,.4,2.5,0x5B4A35) end
+        part(0,2.75,1.95,6.6,.16,2.6,0x47503E,nil,1.15) part(0,1.25,0,6.3,.5,2.3,0x15171A,Enum.Material.Fabric)
+        local g=K.gun("minigun") if g then g:PivotTo(cf*C(0,1.75,0)*A(0,math.pi/2,0)*A(0,0,.15)) g.Parent=m end
+        m.Parent=c.parent or workspace return m
+    end
+    local function show(p,x,y,w,h,q)
+        local f=box(p,"Preview",x,y,w,h,0x222A34,"ViewportFrame",12) f.Ambient=rgb(0xB8BEC6) f.LightColor=rgb(0xFFF4E4) f.LightDirection=V(-.5,-1,-.7)
+        local g=Instance.new("UIGradient") g.Rotation=90 g.Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(.45,.48,.52)) g.Parent=f
+        local cam=Instance.new("Camera") cam.FieldOfView=26 cam.Parent=f f.CurrentCamera=cam
+        local o={f=f,cam=cam,a=-.8+#shows*.5,k=w/h} shows[#shows+1]=o
+        task.spawn(function()
+            local ok,m,far,mid,still=pcall(model,q) if not f.Parent then if ok and typeof(m)=="Instance" then m:Destroy() end return end
+            if not ok or not m then write(f,"Sign",q.id=="guard" and "◆  ◆" or q.title,0,h/2-20,w,40,q.color,30,heavy).TextXAlignment=Enum.TextXAlignment.Center return end
+            for _,d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") and d.Size.Magnitude>30 or d:IsA("Light") or d:IsA("ParticleEmitter") or d:IsA("Sound") then d:Destroy() end end
+            if m:IsA("Model") then if not far then local cf,s=m:GetBoundingBox() m:PivotTo(cf:Inverse()*m:GetPivot()) far=s.Magnitude*2.5 mid=0 else m:PivotTo(C()) end end
+            m.Parent=f o.m=m o.far=far o.mid=mid if still then o.still=true o.a=.35 end
+        end)
+    end
+    local function press(q)
+        local pass=Perks.PASS[q.id]
+        if K.has(q.id) then
+            if q.car then K.note="Машина в вашем гараже. Выберите её в паркинге" elseif q.gun then K.note="Миниган у вас. Возьмите его в списке оружия"
+            else K.close() if net then net:FireServer("call",q.id) end return end
+            K.draw() return
+        end
+        if pass==0 then K.note="Скоро в продаже" K.draw() return end
+        pcall(function() game:GetService("MarketplaceService"):PromptGamePassPurchase(player,pass) end)
+    end
+    K.press=press
+    function K.draw()
+        if not K.on then return end
+        if not gui then gui=Instance.new("ScreenGui") gui.Name="NYDPerks" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=63 gui.Parent=player:WaitForChild("PlayerGui") end
+        local old=view and view:FindFirstChild("List",true) local at=old and old.CanvasPosition if view then view:Destroy() end shows={}
+        local vp=workspace.CurrentCamera.ViewportSize local inset=game:GetService("GuiService"):GetGuiInset().Y local tall=vp.X<vp.Y local k=tall and clamp(vp.X/390,.8,1.5) or clamp(min(vp.X/844,(vp.Y-inset)/354),.8,1.6)
+        local W,H=vp.X/k,(vp.Y-inset)/k
+        view=box(gui,"Shop",0,0,vp.X,vp.Y,0x0B0F14) view.BackgroundTransparency=.12 view.Active=true
+        local page=box(view,"Page",0,inset,W,H) local s=Instance.new("UIScale") s.Scale=k s.Parent=page
+        write(page,"Title","ОСОБАЯ КОЛЛЕКЦИЯ",16,5,W-90,28,0xFFD479,20,heavy) write(page,"Note",K.note or "Покупается один раз и остаётся навсегда",16,31,W-90,20,K.note and 0xFFD479 or 0x9AA6B2,13)
+        local x=box(page,"Close",W-56,8,42,38,0x222A34,"TextButton",12) x.Text="✕" x.TextSize=17 x.Font=heavy x.TextColor3=rgb(0xFFFFFF) x.Activated:Connect(function() K.close() end)
+        local cw,ch=tall and W-32 or min(268,(W-32)/2.7),tall and 252 or H-66 local list=box(page,"List",16,56,W-32,H-62,nil,"ScrollingFrame") list.ScrollBarThickness=4 list.ScrollBarImageColor3=rgb(0x55616E) list.ScrollingDirection=tall and Enum.ScrollingDirection.Y or Enum.ScrollingDirection.X
+        list.CanvasSize=tall and UDim2.fromOffset(0,(#Perks.ITEMS*(ch+10))*k) or UDim2.fromOffset((#Perks.ITEMS*(cw+10))*k,0)
+        for i,q in ipairs(Perks.ITEMS) do
+            local a=box(list,"Card_"..q.id,tall and 2 or (i-1)*(cw+10)+2,(tall and (i-1)*(ch+10) or 0)+2,cw-4,ch-(tall and 0 or 8)-4,0x161D26,nil,16) local e=Instance.new("UIStroke") e.Color=rgb(q.color) e.Transparency=K.focus==q.id and 0 or .55 e.Thickness=K.focus==q.id and 2.5 or 1.4 e.Parent=a
+            local cw=cw-4 local ph=ch-(tall and 0 or 8)-150 show(a,8,8,cw-16,ph,q)
+            write(a,"Kind",q.kind,14,ph+10,cw-28,18,q.color,11,heavy) write(a,"Name",q.title,14,ph+26,cw-28,26,0xF3F6F9,18,heavy) write(a,"Text",q.text,14,ph+51,cw-28,46,0xA9B4BF,12,plain,true)
+            local mine=K.has(q.id) local pass=Perks.PASS[q.id] local label=mine and (q.car and "В ГАРАЖЕ" or q.gun and "У ВАС" or q.id=="scooter" and "ВЫЗВАТЬ СЮДА" or "ВЫЗВАТЬ ОХРАНУ") or pass==0 and "СКОРО  •  "..q.price.." R$" or "КУПИТЬ ЗА "..q.price.." R$"
+            local b=box(a,"Buy_"..q.id,10,ph+98,cw-20,40,mine and 0x2C3742 or pass==0 and 0x2C3742 or 0xFFC94A,"TextButton",12) b.Text=label b.TextSize=14 b.Font=heavy b.TextColor3=rgb((mine or pass==0) and 0xF3F6F9 or 0x14171B)
+            local fn=function() press(q) end K.acts[q.id]=fn b.Activated:Connect(fn)
+        end
+        local to=at if not to and K.focus then for i,q in ipairs(Perks.ITEMS) do if q.id==K.focus then to=tall and Vector2.new(0,(i-1)*(ch+10)*k) or Vector2.new((i-1)*(cw+10)*k,0) end end end
+        if to then list.CanvasPosition=to task.defer(function() if list.Parent then list.CanvasPosition=to end end) end -- again when the page has its size
+    end
+    function K.open(id) if K.on or street.menu then return false end K.on=true K.focus=id K.note=nil c.freeze(true) street.menu=true K.draw() return true end
+    function K.close() if not K.on then return end K.on=nil if view then view:Destroy() view=nil end if gui then gui:Destroy() gui=nil end shows={} street.menu=false c.freeze(false) end
+    function K.tick(dt)
+        for _,o in ipairs(shows) do if o.m and o.f.Parent then if not o.still then o.a+=dt*.4 end local r=o.far*(o.k<1.3 and 1.18 or 1) o.cam.CFrame=CFrame.lookAt(V(math.sin(o.a)*r,r*.24+o.mid,-math.cos(o.a)*r),V(0,o.mid,0)) end end
+    end
+    player:GetAttributeChangedSignal("Perks"):Connect(function() if K.on then K.draw() end end)
+    game:GetService("ProximityPromptService").PromptTriggered:Connect(function(q) local h=q.Parent local id=h and h:GetAttribute("Perk") if id and Perks.byId[id] then K.open(id) end end)
+    task.spawn(function()
+        net=store:WaitForChild("PerksNet",90) if not net then return end K.net=net net:FireServer("ready")
+        net.OnClientEvent:Connect(function(op,id) if op=="bought" then local q=Perks.byId[id] K.note=q.title.." теперь ваш!" if K.on then K.draw() else c.message(q.title.."  •  ТЕПЕРЬ ВАШ") end if c.chime then c.chime() end end end)
+    end)
+    return K
+end
+return Perks
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -23072,6 +23336,15 @@ for _,q in ipairs({
         gears=big and {24,44,66,88,108,128} or {30,58,88,118,150,178},rad=big and 1.789 or 1.999,track=big and 3.761 or 3.25,axle=big and 6.904 or 6.352,belly=1.2,eye=big and 8.1 or 7.2,seat=big and -5.6 or -1.4,spokes=5,accent=0x8E938A}) do if q[k]==nil then q[k]=v end end
     table.insert(M,like(3,q))
 end
+-- R91: the special collection (module Perks): only for Robux, never in a hall for dollars, never on the market. robux: the key in Perks.ITEMS
+for _,q in ipairs({
+    {3,{name="ZEPHYR",title="BORVEAU",series="ZEPHYR X1",kind="8.0 W16   /   AWD   /   7 DCT",robux="bolide",color=4,asset="bolide",id="r91_bolide",price=2900000,mass=1240,class=2,cabin="bolide",
+        top=468,accel=92,grip=1.34,slide=.92,red=7300,tone=.86,gears={82,142,208,278,348,410,468},rad=1.278,track=2.848,axle=5.002,belly=.3,eye=3.2,seat=.1,spokes=5,accent=0xC9A24A}},
+    {3,{name="FORTRESS",title="BASTION",series="FORTRESS",kind="6.6 V8 ДИЗЕЛЬ   /   AWD   /   10 AT",robux="fortress",color=2,cabin="bastion",asset="bastion",id="r91_fortress",price=1400000,mass=4900,class=3,armour=.35,
+        top=214,accel=40,grip=1.0,slide=.9,red=4200,tone=.62,gears={32,62,94,128,170,214},rad=1.999,track=3.25,axle=6.352,belly=1.2,eye=7.2,seat=-1.4,spokes=5,accent=0x8E938A}},
+    {3,{name="KICKER",title="GARAGE 9",series="KICKER",kind="МАШИНА-ТРАМПЛИН   /   RWD",robux="ramp",color=5,asset="ramp",id="r91_ramp",price=900000,mass=2300,class=2,ramp=true,hatch=true,open=true,
+        top=286,accel=62,grip=1.16,slide=1.05,red=7000,tone=1.05,gears={56,98,146,194,240,286},rad=1.084,track=2.792,axle=5.29,belly=.3,eye=3.4,seat=2.4,spokes=8,accent=0x2A2C30}},
+}) do local e=q[2] e.auctionOnly=true e.hidden=false e.steal=false e.rim=1 table.insert(M,like(q[1],e)) end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.
@@ -24453,8 +24726,19 @@ end
 -- the driven car v meets a: both get the motion that follows from their weights; a.out carries that of the other car.
 -- ram: weight of a car that must not be dented (a patrol car pushing through traffic)
 function D.contact(v,a,dx,dz,ram)
+    local r=a.roll if r and r.p and r.p.Y-(r.ground or 0)>(r.c or 2)+2.6 then return false,0 end -- R91: it flies overhead
     local nx,nz,pen,cx,cz=D.meet(v,a,dx,dz)
     if not nx then return false,0 end
+    if v.ramp and not ram then -- R91: the car with a ramp: who meets its front, goes up into the air over it
+        local s,c=sin(v.yaw),cos(v.yaw) local ox,oz=cx-v.x,cz-v.z local ahead,off=ox*s-oz*c,ox*c+oz*s
+        local ux,uz=D.velocity(v) local B=D.body(a) local meet=(ux-B.vx)*s-(uz-B.vz)*c
+        if ahead>2.4 and abs(off)<4.6 and meet>24 then
+            local light=clamp(1700/B.m,.3,1.15)
+            a.out={vx=B.vx*.45+ux*.38,vz=B.vz*.45+uz*.38,w=clamp(off*.45,-2.4,2.4),x=0,z=0,nx=nx,nz=nz,cx=cx,cz=cz,lift=clamp(26+meet*.34,30,66)*light^.5,roll=(off>=0 and 1 or -1)*(1.1+abs(off)*.45)}
+            D.setVelocity(v,ux*.965,uz*.965) v.flips=(v.flips or 0)+1
+            return false,meet -- no blow for the car itself
+        end
+    end
     if pen>4 then -- far inside or already behind it: back to the moment of the touch
         v.x,v.z=v.x-nx*(pen-.5),v.z-nz*(pen-.5)
         nx,nz,pen,cx,cz=D.meet(v,a)
@@ -26127,6 +26411,10 @@ police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-
  bastion_t3={grid={x={-4.354,-0.029,4.295},y={0.000,4.233,8.465},z={-10.383,-6.965,-3.547,-0.129,3.289,6.707,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.621,9.78},{1.365,2.621,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.07,3.94,10.01}},steer={c={-1.4,5.9827,-3.1447},n={0,0.4384,0.8988},r=0.76}},
  btr_v3={grid={x={-4.621,-2.311,0.000,2.311,4.621},y={0.000,2.111,4.223,6.334},z={-11.878,-9.787,-7.696,-5.605,-3.514,-1.424,0.667,2.758,4.849,6.940,9.031,11.122}},doors={L={x=-4.38,z=-4.578,z1=2.292,y0=0.984,y1=5.84},R={x=4.38,z=-4.578,z1=2.292,y0=0.984,y1=5.84}},exhaust={},dims={front=-11.83,rear=11.07,width=9.14,height=6.28,axle=6.904,rad=1.789,track=3.761},lamps={h={3.49,4.63,-9.80},t={2.75,4.50,10.98}}},
  btr_t3={grid={x={-4.616,0.000,4.616},y={0.000,3.797,7.595},z={-13.391,-9.308,-5.225,-1.141,2.942,7.025,11.109}},doors={L={x=-4.375,z=-4.573,z1=2.747,y0=0.983,y1=7.012},R={x=4.375,z=-4.573,z1=2.747,y0=0.983,y1=7.012}},exhaust={},dims={front=-11.83,rear=11.07,width=9.14,height=6.28,axle=6.904,rad=1.789,track=3.761},lamps={h={3.49,4.63,-9.79},t={2.75,4.50,10.96}}},
+ bolide_v3={grid={x={-3.562,-1.781,-0.000,1.781,3.562},y={0.000,1.331,2.662,3.993},z={-8.597,-7.042,-5.487,-3.933,-2.378,-0.824,0.731,2.285,3.840,5.394,6.949,8.503}},doors={L={x=-3.465,z=-3.341,z1=1.759,y0=0.703,y1=3.655},R={x=3.465,z=-3.341,z1=1.759,y0=0.703,y1=3.655}},exhaust={{-1.196,0.867,8.15},{1.196,0.867,8.15}},dims={front=-8.55,rear=8.45,width=7.02,height=3.93,axle=5.002,rad=1.278,track=2.848},lamps={h={2.86,2.26,-7.12},t={1.58,2.14,7.34}},steer={c={-1.34,1.6393,-2.9888},n={0,0.2924,0.9563},r=0.6}},
+ bolide_t3={grid={x={-3.565,-0.000,3.565},y={0.000,2.001,4.002},z={-8.597,-5.746,-2.895,-0.045,2.806,5.656,8.507}},doors={L={x=-3.457,z=-3.341,z1=1.759,y0=0.703,y1=3.655},R={x=3.458,z=-3.341,z1=1.759,y0=0.703,y1=3.655}},exhaust={{-1.196,0.867,8.15},{1.196,0.867,8.15}},dims={front=-8.55,rear=8.45,width=7.02,height=3.93,axle=5.002,rad=1.278,track=2.848},lamps={h={2.86,2.26,-6.88},t={1.66,2.26,7.30}},steer={c={-1.34,1.6393,-2.9888},n={0,0.2924,0.9563},r=0.6}},
+ ramp_v3={grid={x={-3.533,-1.767,-0.000,1.767,3.533},y={0.000,1.424,2.848,4.272},z={-9.157,-7.657,-6.157,-4.657,-3.157,-1.657,-0.157,1.343,2.843,4.343,5.843,7.343}},doors={L={x=-3.432,z=-3.881,z1=1.039,y0=0.596,y1=3.925},R={x=3.432,z=-3.881,z1=1.039,y0=0.596,y1=3.925}},exhaust={},dims={front=-9.11,rear=7.29,width=6.97,height=4.22,axle=5.29,rad=1.084,track=2.792},lamps={h={2.51,1.77,-9.11},t={2.00,2.16,7.29}}},
+ ramp_t3={grid={x={-3.533,-0.000,3.533},y={0.000,2.136,4.272},z={-9.157,-6.407,-3.657,-0.907,1.843,4.593,7.343}},doors={L={x=-3.432,z=-3.881,z1=1.039,y0=0.596,y1=3.925},R={x=3.432,z=-3.881,z1=1.039,y0=0.596,y1=3.925}},exhaust={},dims={front=-9.11,rear=7.29,width=6.97,height=4.22,axle=5.29,rad=1.084,track=2.792},lamps={h={2.51,1.77,-9.11},t={2.00,2.16,7.29}}},
 }
 -- ===== Car bodies v3: one joint lattice per car; every skinned MeshPart carries its own Bones (children of the
 -- part, the documented way skinned meshes find their joints). A crash moves the joints through a crush field, so
@@ -36680,6 +36968,13 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         if kick>.2 then f.rest=0 f.pushed=self.time+.15 end
         -- R80: shoved hard across its wheels it trips, lies down or rolls (module Roll); a long body needs a heavier blow
         local body=a.roll
+        if out.lift then -- R91: thrown up by a ramp
+            local obj=a.obj or a.cop and a.cop.model local rec=G.trafficSkins and G.trafficSkins[obj] local dims=a.dims or rec and rec.meta and rec.meta.dims
+            if body then body.v=Vector3.new(out.vx,math.max(body.v.Y,out.lift),out.vz) body.still=0 body.done=nil body.fly=true
+            elseif obj and obj.Parent then a.roll=Roll.new({x=f.x,y=a.y or 0,z=f.z,yaw=f.yaw,vx=out.vx,vz=out.vz,w=out.w,dims=dims,trip=.4,roll=out.roll,vy=out.lift}) a.roll.fly=true a.roll.yaw0=f.yaw a.brakeLit=nil if rec then rec.over=true end self.rolled=(self.rolled or 0)+1 end
+            a.lean=nil if self.onKnock then self.onKnock(Vector3.new(f.x,(a.y or 0)+2.5,f.z),.85) end
+            return
+        end
         if body then
             body.v=Vector3.new(out.vx,body.v.Y+math.min(2.5,kick*.03),out.vz) body.w=Vector3.new(body.w.X,-out.w,body.w.Z)
             body.p=Vector3.new(f.x,body.p.Y,f.z) body.still=0 body.done=nil
@@ -37150,7 +37445,7 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                     if dist<reach*reach and dx*dx+dz*dz<64^2 then
                         a.out=nil
                         hit,closing=D.contact(v,a,dx,dz)
-                        if a.out then loosen(self,a,a.out) end
+                        if a.out then local up=a.out.lift loosen(self,a,a.out) if up and a.kind~=9 then a.wreck=true a.wreckUntil=self.time+20 a.cool=self.time+1.48 end end
                     end
                     if closing>0 then contact=true end
                     if hit and a.cash and (v.hit.force or 0)>.12 then a.cash.hit=true end
@@ -39712,6 +40007,9 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
     -- R89: the armoured car of the squad and the army, the carrier (its light body carries a fixed turret)
     {"bastion_v3",104429350578300},{"bastion_t3",100206898831469},{"btr_v3",94746701368135},{"btr_t3",112963829106408},
+    -- R91: whole and light bodies
+    {"bolide_v3",84413552283449},{"bolide_t3",118621280822007},
+    {"ramp_v3",75685831042695},{"ramp_t3",128941276401834},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -39724,6 +40022,7 @@ local CABIN_ASSETS={
     {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
     {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
     {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_bastion",100310749874872},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
+    {"cab_bolide",87163132401822},
     {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
@@ -39898,6 +40197,7 @@ local WEAPONS={
     ak={title="АК-74",damage=37,rate=.078,mag=30,reserve=120,reload=2.6,spread=.0066,auto=true,range=1400,speed=3240,zero=360,kick=.0135,price=12500,black=true},
     tigr={title="СВД",damage=78,rate=.42,mag=10,reserve=40,reload=2.8,spread=.0016,range=2600,speed=2990,zero=900,kick=.034,price=16000,hip=.035},
     polar={title="AWM",damage=165,rate=1.25,mag=5,reserve=25,reload=2.6,spread=.0008,range=3400,speed=3290,zero=1500,kick=.048,price=24000,hip=.045},
+    minigun={title="Миниган",damage=30,rate=.05,mag=250,reserve=500,reload=7.4,spread=.017,auto=true,range=1500,speed=2970,zero=240,kick=.006,price=0,pass="minigun"}, -- R91: module Perks
     belt={title="ПКМ",damage=44,rate=.076,mag=100,reserve=200,reload=6.9,spread=.0095,auto=true,range=1900,speed=2970,zero=360,kick=.017,price=26000,black=true},
     grenade={title="Граната Ф-1",damage=125,rate=.9,mag=1,reserve=3,reload=1.05,spread=.02,range=150,kick=.006,price=800,arc=68,radius=15,drop=71,black=true},
     six={title="Milkor MGL",damage=115,rate=.5,mag=6,reserve=12,reload=5.8,spread=.012,range=700,kick=.044,price=39000,arc=230,radius=13,drop=36,zero=100,black=true},
@@ -39911,7 +40211,7 @@ local WEAPONS={
     baton={title="Дубинка",asset="gun_baton",melee=true,damage=40,rate=.55,range=7.5,price=300},
     chainsaw={title="Бензопила",asset="gun_chainsaw",melee=true,damage=20,rate=.12,auto=true,range=7,price=4000},
 }
-local ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","molotov","grenade","six","rocket","baton","chainsaw"}
+local ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
 local Atelier={}
 Atelier.showcaseParking=setmetatable({},{__mode="k"})
 Atelier.showcaseIndex=setmetatable({},{__mode="k"})
@@ -39920,8 +40220,8 @@ do
 local A=Atelier
 local Guns=A.Guns
 for _,i in ipairs(Boutique.ITEMS) do if i.gear then PRICES[i.id]=i.price end end -- PALISADE: the shop itself is module Boutique
-A.limits={molotov=12,grenade=12,rocket=8,six=24,belt=400}
-A.cost={molotov=60,obrez=8,grenade=110,rocket=430,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3}
+A.limits={molotov=12,grenade=12,rocket=8,six=24,belt=400,minigun=1000}
+A.cost={molotov=60,obrez=8,grenade=110,rocket=430,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3,minigun=2}
 A.ext={}
 for kind,w in pairs(WEAPONS) do
     if w.price then PRICES[kind]=w.price end
@@ -39945,7 +40245,7 @@ function A.tune(pr,k)
     local w=table.clone(WEAPONS[k])
     if w.melee then return w end
     Guns.tune(w,k,Guns.clean(k,A.fitOf(pr,k).on))
-    w.heat=({uzi=.032,ar15=.03,ak=.047,belt=.032,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
+    w.heat=({uzi=.032,ar15=.03,ak=.047,belt=.032,minigun=.012,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
     w.cool=.24
     return w
 end
@@ -40634,7 +40934,8 @@ local function gun(kind,p)
     if not p then return t end
     return Atelier.bind(t,p,kind)
 end
-local function giveWeapon(p,kind)
+local giveWeapon function Atelier.giveWeapon(p,k) return giveWeapon(p,k) end
+function giveWeapon(p,kind)
     local backpack=p:FindFirstChild("Backpack")
     local c=p.Character
     if not backpack then return end
@@ -41114,7 +41415,8 @@ Force.downed=function(p,kind) Wanted.add(p,1,kind=="air" and "heli" or "armour")
 do
     local ok,err=pcall(function()
         for k,w in pairs(WEAPONS) do if not w.melee and not w.pass then require(store:WaitForChild("Guards")).TITLE[k]=w.title end end
-        Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
+        Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick,say=function(p,text) footRemote:FireClient(p,"note",text) end,
+            against=function(p) local k=Atelier.gang and Atelier.gang.last[p] return k and os.clock()-k.t<15 and k.p.Parent and k.p or nil end})
         Atelier.convoy=require(store:WaitForChild("Convoy")).server({R=R,store=store,players=Players,Guards=Atelier.guards,teller=require(script.Parent:WaitForChild("Teller")),
             wallet=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
         Atelier.heist=require(store:WaitForChild("Heist")).server({R=R,store=store,players=Players,profile=profile,Force=Force,tide=require(script.Parent:WaitForChild("Teller")).door,
@@ -41335,6 +41637,17 @@ do
             end})
     end)
     if not ok then warn("[NYD] estate: "..tostring(err)) end
+    -- R91: the special collection for Robux
+    ok,err=pcall(function() Atelier.perks=require(store:WaitForChild("Perks")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile,publish=publish,
+        owner=function(p) return p.UserId==game.CreatorId or profile[p]~=nil and profile[p].boss==true end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
+        gun=function(p,k,on) local pr=profile[p] if on and not pr.owned[k] then pr.owned[k]=true local bag=p:FindFirstChild("Backpack") if bag and p.Character and p:GetAttribute("OnFoot") then pcall(Atelier.giveWeapon,p,k) end elseif not on and pr.owned[k] then pr.owned[k]=nil pr.ammo[k]=nil end end,
+        calls={scooter=function(p) return Atelier.copter and Atelier.copter.call(p) end,
+            guard=function(p) if p:GetAttribute("OnFoot")~=true then footRemote:FireClient(p,"note","ВЫЙДИТЕ ИЗ МАШИНЫ, ОХРАНА ПОДОЙДЁТ") return end
+                if Atelier.guards.escorted(p) then footRemote:FireClient(p,"note","ОХРАНА УЖЕ РЯДОМ") return end
+                local t=os.clock() Atelier.bodyAt=Atelier.bodyAt or setmetatable({},{__mode="k"}) if t-(Atelier.bodyAt[p] or -999)<150 then footRemote:FireClient(p,"note","НОВАЯ СМЕНА ВЫЕДЕТ ЧЕРЕЗ "..math.ceil(150-t+Atelier.bodyAt[p]).." С") return end
+                Atelier.bodyAt[p]=t footRemote:FireClient(p,"note","ОХРАНА НА МЕСТЕ") return Atelier.guards.escort(p) end}})
+    end)
+    if not ok then warn("[NYD] perks: "..tostring(err)) end
     -- R90: cars from hand to hand
     ok,err=pcall(function()
         local Market,EstateM=require(store:WaitForChild("Market")),require(store:WaitForChild("Estate")) local yard for _,d in ipairs(R.dealers) do if d.id=="yard" then yard=EstateM.frame(R,d) end end
@@ -41549,7 +41862,7 @@ local function pack(pr,k,w,full)
     return n,n*w.cost
 end
 local function owns(pr,k) return k=="pistol" or pr.owned[k]==true end
-local function sells(mode,k) return (mode=="black")==(WEAPONS[k].black==true) and not WEAPONS[k].pass end
+local function sells(mode,k,pr) if WEAPONS[k].pass then return mode=="black" and pr~=nil and pr.owned[k]==true end return (mode=="black")==(WEAPONS[k].black==true) end -- R91: for a paid weapon only its cartridges
 function _G.NYDCatalog(p)
     local pr=profile[p] local mode=location(p)
     if not mode or not pr then return end
@@ -41558,7 +41871,7 @@ function _G.NYDCatalog(p)
         table.insert(out.items,{id=a.id,title=a.title,price=a.price,group="Снаряжение",supply=true,armor=a.armor})
     end
     for _,k in ipairs(ORDER) do
-        if not sells(mode,k) then continue end
+        if not sells(mode,k,pr) then continue end
         local w=A.tune(pr,k)
         local e={id=k,title=w.title,price=w.price or 0,owned=owns(pr,k),mods={},damage=w.damage,mag=w.mag,rate=w.rate,reload=w.reload,
             range=w.range,kick=w.kick,spread=w.spread,pellets=w.pellets,shells=w.shells,group=w.arc and "Спецсерия" or w.melee and "Ближний бой" or w.auto and "Автоматическое" or "Оружие"}
@@ -41603,7 +41916,7 @@ function _G.NYDArmsBuy(p,id)
         end
     end
     local op,k=id:match("^(%a+)_(%w+)$")
-    if (op=="pack" or op=="fill") and WEAPONS[k] and not WEAPONS[k].melee and owns(pr,k) and sells(mode,k) then
+    if (op=="pack" or op=="fill") and WEAPONS[k] and not WEAPONS[k].melee and owns(pr,k) and sells(mode,k,pr) then
         local w=A.tune(pr,k) local n,cost=pack(pr,k,w,op=="fill")
         if n<1 then return "full" end
         if not Economy.spend(p,cost,id) then return "cash" end
@@ -42813,7 +43126,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R90" versionTag.Parent=hud
+versionTag.Text="NYD R91" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -43591,6 +43904,7 @@ local function render(delta)
     if not (garage and G.studio) then G.safe("crowds",crowds,walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
     if G.heist then G.safe("heist",G.heist.tick,math.min(delta,.12),walker) end
     if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end
+    if G.perks then G.safe("perks",G.perks.tick,math.min(delta,.1)) end
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
@@ -43667,7 +43981,7 @@ local function render(delta)
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
     if G.hold then gas,turn,lock=0,0,true end
-    v.mass=spec.mass or 1550
+    v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
     v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
     if cameraMode==4 and not v.crashComplete and math.abs(gas)>.06 then cameraMode=1 setMode() end
     if cameraMode==4 then gas,turn,lock=0,0,true end
@@ -43902,6 +44216,7 @@ do local ok,res=pcall(function() local wall return module("Liberty").client({G=G
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Market").client({G=G,R=R,player=player,street=street,Motors=Motors,Estate=module("Estate"),Works=module("Works"),palette=palette,freeze=G.freeze,car=function() return v end,
     garage=function() return G.estate and G.estate.garage() or {} end,look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,chime=function() mix:chime() end}) end) if ok then G.market=res else warn("[NYD] market: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Perks").client({G=G,player=player,street=street,Motors=Motors,palette=palette,freeze=G.freeze,message=function(t) ui:message(t,4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.perks=res else warn("[NYD] perks: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Gang").client({G=G,R=R,player=player,street=street,chime=function() mix:chime() end,
     say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,os.clock()) end end}) end) if ok then G.gangs=res else warn("[NYD] gangs: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Armour").client({G=G,street=street,camera=camera,player=player,foot=footRemote,car=function() return v,rig,spec end,garage=function() return garage end}) end) if ok then G.cannon=res else warn("[NYD] cannon: "..tostring(res)) end end
@@ -44113,6 +44428,15 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
+
+
 
 
 

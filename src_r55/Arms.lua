@@ -4,11 +4,11 @@
 local Arms={}
 local V3,V2,CF,CA=Vector3.new,Vector2.new,CFrame.new,CFrame.Angles
 local clamp,floor,abs,min,max,sin,cos,exp,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.sin,math.cos,math.exp,math.pi
-Arms.ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","molotov","grenade","six","rocket","baton","chainsaw"}
+Arms.ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
 Arms.THROWN={grenade=true,molotov=true}
-Arms.PITCH={uzi=1.16,obrez=.84,ar15=1.05}
+Arms.PITCH={minigun=1.22,uzi=1.16,obrez=.84,ar15=1.05}
 -- keys 1..6: sidearms, automatics, shotguns, long range and heavy, explosives, melee
-Arms.SLOT={uzi=2,ar15=2,obrez=3,molotov=5,pistol=1,makarov=1,m1911=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,grenade=5,six=5,rocket=5,baton=6,chainsaw=6}
+Arms.SLOT={uzi=2,ar15=2,obrez=3,molotov=5,pistol=1,makarov=1,m1911=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,minigun=4,grenade=5,six=5,rocket=5,baton=6,chainsaw=6}
 Arms.WALK,Arms.RUN,Arms.SPRINT,Arms.AIM,Arms.CROUCH=16,15,23,9,8
 -- Half angle (radians, as a ratio) of the cone a shot can leave in. bloom 0..1 grows with every shot in a row.
 -- sharp: what is left of the cone behind the sight, rest: on a bipod while crouching, hipk: with a laser from the hip.
@@ -23,7 +23,7 @@ function Arms.bloom(b,dt,shots) return clamp((b or 0)*exp(-(dt or 0)*5.5)+(shots
 -- R59: real distances (1 stud = 28 cm). Full damage to the first number, the share of the third number at the second one,
 -- and nothing at the end of the range: a pistol is dangerous to about 25 m, a scratch at 50 m, harmless at 75 m.
 Arms.FADE={uzi={80,185,.36},obrez={17,62,.2},ar15={320,900,.6},pistol={88,180,.35},makarov={70,150,.32},m1911={88,180,.36},snub={110,230,.4},smg={130,290,.42},thompson={115,260,.4},shotgun={36,105,.26},saiga={32,95,.25},
-    rifle={320,900,.6},ak={300,850,.6},tigr={900,2000,.72},polar={1300,2700,.78},belt={420,1200,.6}}
+    rifle={320,900,.6},ak={300,850,.6},tigr={900,2000,.72},polar={1300,2700,.78},belt={420,1200,.6},minigun={420,1200,.6}}
 function Arms.fade(kind,range,d)
     local f=Arms.FADE[kind]
     if not f or d<=f[1] then return 1 end
@@ -143,7 +143,7 @@ function A.slot(n)
 end
 -- ===================================================================== sounds: a few voices per clip are kept and used again
 local SHOT={uzi=98923718149875,obrez=115097223835358,ar15=9113180776,molotov=132176641904643,pistol=131047803039358,m1911=3102797479,makarov=800000246,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
-    saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,taser=9114277338,snub=120771468205926,
+    saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,minigun=104304755498180,taser=9114277338,snub=120771468205926,
     six=86519281078679,rocket=2853035419,grenade=132176641904643}
 local BOOM={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
 local STRIKE={concrete={85805517776968,91269662967532,78578946566141,131554175554758},glass={93748663519982,116374735080767},metal={7842407959,7842407284},
@@ -917,8 +917,10 @@ function A.hands(t,view,dt)
     local bob=V3(cos(walk)*.028*pace,sin(walk*2)*.018*pace,0)*loose+V3(sin(now*.9)*.0035,sin(now*1.3)*.005,0)*loose
     local hip=kind=="rocket" and V3(.56,-.64,-.85) or v.long and V3(.42,-.52,-1) or V3(.40,-.42,-1.08)
     local aim=V3(kind=="rocket" and .10 or 0,-v.sight,v.long and -1 or -1.35)
+    if kind=="minigun" then hip,aim=V3(.85,-1.5,-1.1),V3(.35,-1.6,-1.3) end -- R91: carried at the belt, the barrels turn in the view
     local pos=hip:Lerp(aim,a)+bob+V3(-S.sx*.35*loose,S.sy*.3*loose,0)
     local rot=CA(S.sy*.55*loose,.05*(1-a)+S.sx*.7*loose,-S.sx*.6*loose)
+    if kind=="minigun" then rot*=CA(.12+.02*a,.12-.06*a,0) end
     local k=S.kick
     pos+=V3(0,k*.012,k*(v.long and .10 or .07)*(1-.35*a)) rot*=CA(k*(v.long and .03 or .085)*(1-.55*a),0,sin(S.burst*2.1)*k*.02)
     if S.run>.01 then pos+=V3(-.10,-.13,.12)*S.run rot*=CA(-.18*S.run,.72*S.run,.22*S.run) end
@@ -951,6 +953,10 @@ function A.hands(t,view,dt)
     end
     if kind=="rocket" and not part and magOf(t)<=0 then by={R=CF(0,-40,0)} end
     if Arms.THROWN[kind] and magOf(t)<=0 then pos+=V3(0,-1.4,0) end
+    if kind=="minigun" then -- R91: six barrels run up to speed in a moment and run down slowly
+        S.turn=(S.turn or 0)+(((now-street.shotAt<.12) and 26 or 0)-(S.turn or 0))*(1-exp(-dt*((now-street.shotAt<.12) and 9 or 1.6))) S.angle=((S.angle or 0)+S.turn*dt)%(2*pi)
+        by=by or {} by.S=CF(0,.342,0)*CA(0,0,S.angle)*CF(0,-.342,0)
+    end
     local base_=view*CF(pos)*rot
     Guns.put(v.r,base_,by)
     if v.watchCF then
@@ -1442,7 +1448,7 @@ function A.hudTick(dt,outside,held)
     put(pads.view.b,"Visible",touch and street.on and not street.menu and not A.strip and (outside or player:GetAttribute("InApartment")==true)) if pads.view.b.Visible then press(pads.view,set.fp==1,set.fp==1 and P.amber or nil) end
     if pads.crouch.b.Visible then press(pads.crouch,S.crouch,S.crouch and P.amber or nil) put(crouchIcon,"Rotation",S.crouch and 180 or 0) end
     -- crosshair
-    local sighted=held~=nil and street.on and not S.scoped and not (S.fp and S.ads>.55 and not held:GetAttribute("Melee"))
+    local sighted=held~=nil and street.on and not S.scoped and not (S.fp and S.ads>.55 and not held:GetAttribute("Melee") and held:GetAttribute("Kind")~="minigun")
     local mk=S.fp and S.ads>.8 and held and not S.scoped and held:GetAttribute("Mark") or nil
     put(glow,"Visible",mk~=nil) if mk then put(glowRing,"Visible",mk=="holo") end
     put(cross,"Visible",sighted) 

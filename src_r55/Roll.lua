@@ -115,7 +115,7 @@ function Roll.step(b,h,height,hold)
     end
     local s=w.Magnitude
     if s>7 then w=w*(7/s) s=7 end
-    if v.Y>11 then v=V(v.X,11,v.Z) end -- a ton and a half does not fly
+    local most=b.fly and 72 or 11 if v.Y>most then v=V(v.X,most,v.Z) end -- a ton and a half does not fly
     b.v,b.w=v,w
     b.p=p+v*h
     if s>1e-5 then b.r=(CFrame.fromAxisAngle(w/s,s*h)*r):Orthonormalize() end

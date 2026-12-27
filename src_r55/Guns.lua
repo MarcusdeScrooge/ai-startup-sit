@@ -18,6 +18,7 @@ Guns.INFO={
  ak={muz={0,0.345,-2.26},fore={0,0.34,-1.06},opt={0,0.48,-0.36},under={0,0.27,-1.06},side={0.072,0.36,-1.11},sight=0.52,magbox={-0.056,-0.368,-0.809,0.056,0.34,-0.362}},
  tigr={muz={0,0.218,-2.58},fore={0,0.2,-1.22},opt={0,0.275,-0.42},under={0,0.15,-1.32},side={0.043,0.23,-1.37},sight=0.36,magbox={-0.039,-0.172,-0.684,0.038,0.105,-0.409}},
  polar={muz={0,0.28,-3.01},fore={0,0.17,-1.31},opt={0,0.365,-0.54},under={0,0.11,-1.56},side={0.077,0.2,-1.51},sight=0.55,magbox={-0.077,-0.192,-0.696,0.077,0.21,-0.327}},
+ minigun={muz={0,0.33,-4.08},fore={0,-0.05,-1.5},sight=0.98},
  belt={muz={0,0.38,-2.87},fore={0,0.28,-1.17},opt={0,0.535,-0.42},under={0,0.24,-1.87},side={0.045,0.32,-1.37},sight=0.6,magbox={-0.425,-0.334,-0.895,0.414,0.171,-0.57}},
  six={muz={0,0.23,-1.925},fore={0,-0.1,-1.31},opt={0,0.485,-0.65},side={0.082,0.26,-1.35},sight=0.53},
  rocket={muz={0,0.42,-0.72},fore={0,0.12,0.52},opt={0,0.59,0.35},sight=0.69},
@@ -28,7 +29,7 @@ Guns.INFO={
 }
 Guns.INFO.ar15=Guns.INFO.rifle
 Guns.MODEL={ar15="rifle"} -- R85: sold under another name, the same meshes
-Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_taser",136732321044504},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
+Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_taser",136732321044504},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_minigun",105955757843155},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
 -- ===================================================================== sections and what fits where
 Guns.SLOTS={{"muz","ДУЛО"},{"opt","ПРИЦЕЛ"},{"mag","МАГАЗИН"},{"und","РУКОЯТЬ"},{"side","ЛАЗЕР И ФОНАРЬ"},{"met","МЕТАЛЛ"},{"fur","НАКЛАДКИ"}}
 Guns.STOCK={muz="Без насадки",opt="Открытый прицел",mag="Штатный магазин",und="Без рукояти",side="Ничего",met="Заводское покрытие",fur="Заводские накладки"}
@@ -86,7 +87,7 @@ Guns.FIT={
  belt={muz={"silA","dtk","fh"},opt={"reflex","dot","holo","acog","pso"},mag={"ext"},und={"bipod","vgrip","stub"},side={"peq","light"}},
  six={opt={"reflex","dot","holo"},side={"peq","light"}},
  rocket={opt={"pso"}},
- taser={},grenade={},molotov={},
+ minigun={},taser={},grenade={},molotov={},
  uzi={muz={"silP","silS","comp"},opt={"rmr"},mag={"pext"}},obrez={},
 }
 Guns.FIT.ar15=table.clone(Guns.FIT.rifle)
@@ -94,12 +95,12 @@ Guns.FIT.ar15=table.clone(Guns.FIT.rifle)
 Guns.ROUNDS={pistol={pext=33},makarov={pext=12},m1911={pext=11},smg={ext=40},thompson={ext=40,drumR=50},shotgun={tube=9},saiga={ext=8,drum=20},rifle={ext=40,drum=60},ak={ext=45,drum=75},tigr={ext=15},polar={ext=8},belt={ext=200},uzi={pext=50},ar15={ext=30,drum=60}}
 Guns.STOCKSIGHT={polar={glass="mil",zoom=10,sharp=.44,aim=1.25}}
 for kind,f in pairs(Guns.FIT) do
-    if kind~="taser" and kind~="grenade" and kind~="molotov" then
+    if kind~="taser" and kind~="minigun" and kind~="grenade" and kind~="molotov" then
         local m={} for i,r in ipairs(MET) do m[i]=r[1] end f.met=m
         if kind~="snub" then local q={} for i,r in ipairs(FUR) do q[i]=r[1] end f.fur=q end
     end
 end
-Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,six=1.5,rocket=1.5}
+Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,minigun=1.9,six=1.5,rocket=1.5}
 function Guns.price(kind,id) local p=P[id] return p and floor(p.p*(Guns.WEIGHT[kind] or 1)/50+.5)*50 or 0 end
 function Guns.fits(kind,slot,id) local f=Guns.FIT[kind] f=f and f[slot] return f~=nil and table.find(f,id)~=nil end
 function Guns.slotOf(kind,id) for slot,list in pairs(Guns.FIT[kind] or {}) do if table.find(list,id) then return slot end end end
@@ -177,7 +178,7 @@ local function read(shelf,name)
 end
 Guns.read=read
 -- colours of the sources that look wrong next to the others: ammunition box, warhead, launcher
-Guns.TINT={belt={M=0x47523A},rocket={R=0x5B6238},six={poly=0x84725A}}
+Guns.TINT={minigun={S=0x6A6E75},belt={M=0x47523A},rocket={R=0x5B6238},six={poly=0x84725A}}
 local function rgb(n) return Color3.fromRGB(floor(n/65536),floor(n/256)%256,n%256) end
 local function lum(n) return (floor(n/65536)*.3+floor(n/256)%256*.59+n%256*.11)/255 end
 -- every piece of the weapon with its parts: {src,cf,size,color,mat,alpha,shine,group}
@@ -258,7 +259,7 @@ function Guns.put(r,cf,by) -- by: extra movement of a group (magazine, hands)
 end
 function Guns.drop(r) if r then for _,p in ipairs(r.parts) do p:Destroy() end end end
 -- ===================================================================== the bench of the gun store: the weapon lies in front of the player
-local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Шокер",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
+local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Шокер",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",minigun="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
 function Guns.bench(c)
 local G,player,camera,shop=c.G,c.player,c.camera,c.shop
 local Text=c.Shoot -- module Arms: fall of the damage

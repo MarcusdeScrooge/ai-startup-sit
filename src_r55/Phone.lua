@@ -298,11 +298,14 @@ function Phone.client(c)
         local n,have,need=Career.level(st.xp)
         local a=box(p,0,0,w,78,panel,0,16)
         local b=box(a,12,12,54,54,amber,0,99) text(b,0,0,54,54,tostring(n),24,ink,mid,heavy)
-        text(a,80,11,w-92-128,20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
-        button(a,w-134,7,124,28,"РЫНОК МАШИН",11,0xC2281F,0xFFF6DE,function() K.close() if G.market then G.market.open("buy") end end).Name="CarMarket" -- R90
+        local wide=w>430 text(a,80,11,w-92-(wide and 232 or 0),20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
+        local function site(p_,x,y_,ww,hh,label,name_,bg,fg,fn) button(p_,x,y_,ww,hh,label,11,bg,fg,function() K.close() fn() end).Name=name_ end
+        local row=wide and a or p local x0,y0,ww,hh=w-234,7,110,28 if not wide then x0,y0,ww,hh=0,86,(w-8)/2,38 end
+        site(row,x0,y0,ww,hh,"РЫНОК МАШИН","CarMarket",0xC2281F,0xFFF6DE,function() if G.market then G.market.open("buy") end end) -- R89
+        site(row,x0+ww+(wide and 4 or 8),y0,ww,hh,"КОЛЛЕКЦИЯ","Collection",0xFFC94A,0x14171B,function() if G.perks then G.perks.open() end end) -- R91
         bar(a,80,38,w-96,8,need>0 and have/need or 1)
         text(a,80,50,w-96,18,need>0 and spaced(have).." / "..spaced(need).."   •   за уровень "..(n+1)..": "..cash(Career.gift(n+1)) or "Высший уровень. Дальше только небо.",12,dim)
-        local y=88
+        local y=wide and 88 or 132
         local g=box(p,0,y,w,62,panel,0,16)
         local name,price,kind if st.goal then name,price,kind=wish(st.goal) end
         if not name and c.Rise then local up=c.Rise.next(R,player) if up then name,price,kind=up.title,up.price,"СЛЕДУЮЩИЙ ДОМ" end end

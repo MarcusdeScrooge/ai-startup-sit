@@ -195,6 +195,15 @@ for _,q in ipairs({
         gears=big and {24,44,66,88,108,128} or {30,58,88,118,150,178},rad=big and 1.789 or 1.999,track=big and 3.761 or 3.25,axle=big and 6.904 or 6.352,belly=1.2,eye=big and 8.1 or 7.2,seat=big and -5.6 or -1.4,spokes=5,accent=0x8E938A}) do if q[k]==nil then q[k]=v end end
     table.insert(M,like(3,q))
 end
+-- R91: the special collection (module Perks): only for Robux, never in a hall for dollars, never on the market. robux: the key in Perks.ITEMS
+for _,q in ipairs({
+    {3,{name="ZEPHYR",title="BORVEAU",series="ZEPHYR X1",kind="8.0 W16   /   AWD   /   7 DCT",robux="bolide",color=4,asset="bolide",id="r91_bolide",price=2900000,mass=1240,class=2,cabin="bolide",
+        top=468,accel=92,grip=1.34,slide=.92,red=7300,tone=.86,gears={82,142,208,278,348,410,468},rad=1.278,track=2.848,axle=5.002,belly=.3,eye=3.2,seat=.1,spokes=5,accent=0xC9A24A}},
+    {3,{name="FORTRESS",title="BASTION",series="FORTRESS",kind="6.6 V8 ДИЗЕЛЬ   /   AWD   /   10 AT",robux="fortress",color=2,cabin="bastion",asset="bastion",id="r91_fortress",price=1400000,mass=4900,class=3,armour=.35,
+        top=214,accel=40,grip=1.0,slide=.9,red=4200,tone=.62,gears={32,62,94,128,170,214},rad=1.999,track=3.25,axle=6.352,belly=1.2,eye=7.2,seat=-1.4,spokes=5,accent=0x8E938A}},
+    {3,{name="KICKER",title="GARAGE 9",series="KICKER",kind="МАШИНА-ТРАМПЛИН   /   RWD",robux="ramp",color=5,asset="ramp",id="r91_ramp",price=900000,mass=2300,class=2,ramp=true,hatch=true,open=true,
+        top=286,accel=62,grip=1.16,slide=1.05,red=7000,tone=1.05,gears={56,98,146,194,240,286},rad=1.084,track=2.792,axle=5.29,belly=.3,eye=3.4,seat=2.4,spokes=8,accent=0x2A2C30}},
+}) do local e=q[2] e.auctionOnly=true e.hidden=false e.steal=false e.rim=1 table.insert(M,like(q[1],e)) end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.

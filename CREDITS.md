@@ -246,3 +246,9 @@ R89, броневик BASTION (спецназ и армия; модель с Ske
 R90, лагеря районов (модели с Sketchfab, CC BY 4.0; упрощены и перекрашены; остальное в лагере сделано для игры):
 - «Barricade Sandbags LOD0», fertator99, https://sketchfab.com/3d-models/18d348bd76004edd9a1c39155970382d
 - «Rusty Burn Barrel», artem.velet, https://sketchfab.com/3d-models/501f399b21c844948d374607eca0b623
+
+R91, особая коллекция (модели с Sketchfab, CC BY 4.0; знаки и наклейки убраны, перекрашены, подготовлены салоны и облегчённые тела, у минигана отделены стволы):
+- ZEPHYR X1: «Bugatti Bolide Free 3D | Low Poly - Low Details», SLBofficial, https://sketchfab.com/3d-models/5269c8cbb5b1467a971c30ad0f562df2
+- KICKER: «Ramp Car - Optimized Version», mitya-petrov, https://sketchfab.com/3d-models/3cda8be403fd465f93feffff0cb2552f
+- SKYBEE: «flying scooter hoverbike», efforya, https://sketchfab.com/3d-models/6f9b7aa7142f4313b3d863a343040e51
+- FORTRESS: та же модель, что у BASTION (tamminen); миниган: TastyTony (см. раздел R85)

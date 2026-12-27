@@ -59,6 +59,7 @@ Force.looks={
     army={health=195,vest=0x4A4F36,cloth=0x565C40,legs=0x4B5138,helmet=0x434A31,mask=0x5A5F45,tag="АРМИЯ"},
     dealer={health=100,cloth=0x2B2D33,legs=0x1C1E22,helmet=0x17181B,mask=0x17181B,tag=""},
     thug={health=105,cloth=0x6B2A26,legs=0x23262C,mask=0x1B1D21,plain=true,tag=""}, -- R90: people of the districts
+    body={health=240,cloth=0x1C1F25,legs=0x15171B,plain=true,suit=true,tag=""}, -- R91: a bodyguard in a dark suit
     guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
 }
 Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
@@ -542,9 +543,17 @@ function Force.outfit(m,look) -- the same figure as a patrol officer, a man in a
         if p.Name=="Cap" and q.helmet then local w=p:FindFirstChildOfClass("WeldConstraint") if w then w.Enabled=false end p.Size=V(1.46,.82,1.5) p.CFrame=m.Head.CFrame*C(0,.34,.02) p.Color=hx(q.helmet) p.Material=Enum.Material.SmoothPlastic
             local s=p:FindFirstChildOfClass("SpecialMesh") or Instance.new("SpecialMesh") s.MeshType=Enum.MeshType.Sphere s.Scale=V(1.08,1.3,1.08) s.Parent=p if w then w.Enabled=true end
         elseif p.Name=="Brim" and q.helmet then local w=p:FindFirstChildOfClass("WeldConstraint") if w then w.Enabled=false end p.Size=V(1.2,.3,.2) p.CFrame=m.Head.CFrame*C(0,.16,-.6) p.Color=rgb(24,30,34) p.Material=Enum.Material.Glass p.Reflectance=.25 if w then w.Enabled=true end
+        elseif (p.Name=="Cap" or p.Name=="Brim") and q.suit then p.Transparency=1
         elseif (p.Name=="Cap" or p.Name=="Brim") then p.Color=hx(q.legs)
         elseif p.Name=="Badge" and (q.helmet or q.plain) then p.Transparency=1
         elseif p.Name=="Tag" then local g=p:FindFirstChildOfClass("SurfaceGui") local t=g and g:FindFirstChildOfClass("TextLabel") if t then t.Text=q.tag end p.Color=legs end
+    end
+    if q.suit and m:FindFirstChild("UpperTorso") and m:FindFirstChild("Head") then -- R91: white shirt, tie, lapels, dark glasses
+        local function bit(to,x,y,z,w,h,d,color,turn,mat) local p=Instance.new("Part") p.Name="Suit" p.Size=V(w,h,d) p.Color=hx(color) p.Material=mat or Enum.Material.Fabric p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+            p.CFrame=to.CFrame*C(x,y,z)*A(0,0,turn or 0) p.Parent=m local j=Instance.new("WeldConstraint") j.Part0=to j.Part1=p j.Parent=p end
+        local u,h_=m.UpperTorso,m.Head local z,top=-u.Size.Z/2,u.Size.Y/2
+        bit(u,0,top-.46,z-.005,.44,.9,.03,0xF2F3F5) bit(u,0,top-.5,z-.025,.13,.86,.03,0x5E1220) for _,s in ipairs({-1,1}) do bit(u,s*.23,top-.5,z-.03,.2,1.04,.05,0x111317,s*.26) end bit(u,.52,top-.42,z-.012,.3,.07,.03,0xF2F3F5)
+        local e=-math.min(h_.Size.Z,1.2)/2 bit(h_,0,.14,e-.05,1.04,.07,.05,0x0B0C0E,0,Enum.Material.SmoothPlastic) for _,s in ipairs({-1,1}) do bit(h_,s*.26,.09,e-.05,.42,.24,.06,0x0B0C0E,0,Enum.Material.Glass) bit(h_,s*.6,.14,e+.32,.04,.07,.74,0x0B0C0E,0,Enum.Material.SmoothPlastic) end
     end
     if q.mask then
         local p=Instance.new("Part") p.Name="Mask" p.Size=V(1.24,.52,1.24) p.Color=hx(q.mask) p.Material=Enum.Material.Fabric p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CFrame=m.Head.CFrame*C(0,-.34,0) p.Parent=m

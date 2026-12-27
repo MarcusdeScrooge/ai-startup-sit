@@ -29,6 +29,12 @@ def lamp46(v, f): c = v[f].mean(1); return np.where(c[:, 1] > 2.22, 'X', 'R')
 def wheels8(v, f): l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); c = ((lo+hi)/2)[l]; return np.where(np.abs(c[:, 2]) > 4.4, 'T', 'K') # the outer axles turn, the two in the middle stand
 @geo
 def steel8(v, f): l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); c = ((lo+hi)/2)[l]; d = (hi-lo)[l]; eye = (d.max(1) < .4) & (np.abs(c[:, 0]) > 3.2) & (c[:, 2] > 9); w = (d[:, 1] < 3.9) & (np.abs(c[:, 0]) > 2.4) & (c[:, 1] < 3.2) & (d[:, 2] < 3.9); return np.where(eye, 'L', np.where(w & (np.abs(c[:, 2]) > 4.4), 'M', 'K'))
+@geo
+def slash91(v, f): # an X of two strokes: the long one stays
+    l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); d = np.linalg.norm(hi-lo, axis=1)[l]; print('  strokes', np.round(np.linalg.norm(hi-lo, axis=1), 2)); return np.where(d > .22, 'L', 'Z')
+@geo
+def plates91(v, f): # flat sheets take the paint, tubes stay dark
+    l, T = prep6.comps(v, f); lo, hi = prep6.boxes(l, T); c = ((lo+hi)/2)[l]; inside = (np.abs(c[:, 0]-.07) < .62) & (hi[l, 1] < .80) & (lo[l, 2] > -.85) & (hi[l, 2] < .2); return np.where(inside, 'K', 'P')
 CAR = dict(
  e34=dict(src='/home/claude/work/cars88b/cand/e34s.glb', flip=True, rules=[(r'bmw_logo', 'K', '13171e'), (r'number_texture|body_print|mirror_int|tree|bbs_tex|blt|disk_brake|\|\.00[12]$|\|material_47', None), (r'\|tire', 'T'), (r'\|disk_paint', 'M', 'c2c5c9'), (r'\|disk', 'M', '9a9ea4'), (r'front lights\|Material\.003', 'K'), (r'front lights\|Material\.001', 'J'), (r'front lights', 'L', LMP), (r'signal_lights', lamp34), (r'headlight\|headlight', 'J'), (r'\|(mirror|body_chrome)', 'C', CHR), (r'\|material$', 'G'), (r'body_paint', 'P'), (r'body_focus', 'U', '0c0d0f')]),
  e46=dict(src='/home/claude/work/cars88b/cand/e46s.glb', flip=True, rules=[(r'Plane001|Material_(620|571|149)$|^(Object_22|Object_34)\|Glass_Clear', None), (r'Material_(199|431)', 'K', '13171e'), (r'Material_(259|247)', 'T'), (r'rim.*Aluminium', 'M', 'b0b4b9'), (r'rim', 'M', '1b1c1f'), (r'brakedisc', 'M', '8d9196'), (r'Red_Anodized', 'M', '2a2c30'), (r'^Object_(142|136|120|113)\|car_|\|material$', 'G'), (r'Material_186', lamp46), (r'Material_187', 'K', '1c1d20'), (r'^Object_26\|Glass_Clear', 'J'), (r'^Object_26\|(Alum|Glass_Green)', 'L', LMP), (r'^Object_56\|Glass_Smoked', 'J'), (r'^Object_56\|Alum', 'L', LMP), (r'Mirror|Aluminium', 'C', CHR), (r'^Object_44', 'U', '0c0d0f'), (r'Carpaint', 'P')]),
@@ -45,6 +51,10 @@ CAR = dict(
  btr=dict(add=[(k, q*2.75-.3, q*2.75+.3, y, y+.3, -11.42, -10.4) for q in (-1, 1) for k, y in (('R', 4.35), ('A', 4.72))], src='/home/claude/assets-wt/assets/upload/models/r68_tank.glb', cut=[('K', (-9, 9, 5.7, 20, -5, -4))], rules=[(r'REF', None), (r'Rubber', wheels8, '08080a'), (r'Steel', steel8, '3a3d3a'), (r'Turret|Gun|Sight', None), (r'Hull|White', 'P')]),
  # the corner lamps of the old saloon are part of its black trim: loose pieces inside these boxes
  golf=dict(cut=[('K', (-.05, .05, 1.3, 1.7, -1.7, -1.)), ('K', (-.05, .05, .6, .8, 1.8, 2.))], rules=[(r'diskphong1SG|diskstandardSurface[12]SG', 'M', 'b9bdc2'), (r'diskphongE1SG', 'T'), (r'initialShading', 'K', '1c1d20'), (r'lambert2SG', 'K', BLK), (r'lambert[45]SG', 'K', '26282c'), (r'phong1SG', 'G'), (r'phong4SG', 'P'), (r'phong5SG', 'R', RED), (r'phong6SG', 'X', 'd9dbde'), (r'phong7SG', 'A', AMB), (r'^.*phongE1SG', 'L', LMP)]),
+ # R91: the hypercar for the top hall (SLBofficial, CC BY). Its lamps lose the short stroke, so that no maker's sign is left
+ bolide=dict(src='/home/claude/work/cars91/cand/raw_bolide.glb', rules=[(r'Material\.002', slash91), (r'Material\.001', 'P'), (r'Material\.003', 'K', '17191d'), (r'Material\.00[45]', 'U', '0e0f11'), (r'Material\.006', 'T'), (r'Material\.00[78]', None), (r'Material\.009', 'M', 'b8924a'), (r'Material\.01[03]', 'R', RED), (r'Material\.011', 'G'), (r'Material\.012', 'I', '1d1e22')]),
+ # R91: the ramp on wheels (mitya-petrov, CC BY)
+ ramp=dict(add=[(k, .065+q*.52-.075, .065+q*.52+.075, .45, .53, -1.915, -1.86) for q in (-1, 1) for k in ('R',)]+[('L', .065+q*x-.06, .065+q*x+.06, .945, 1.03, -.99, -.90) for q in (-1, 1) for x in (.09, .25)], src='/home/claude/work/cars91/cand/raw_ramp.glb', rules=[(r'^W[FR][LR].*Tire', 'T'), (r'^W[FR][LR]', 'M', 'a9adb2'), (r'^Body_frame', 'K', '1b1d20'), (r'^Volante', 'K', '2a2c30'), (r'Dashboard', 'K', '3a5560'), (r'^Body\|(Body2|Body)$', plates91), (r'^Body', 'K', '22242a')]),
 )
 def cutplane(T, N, ax, at):
     """triangles (n,3,3) with their normals cut along coordinate ax = at"""

@@ -9,6 +9,8 @@ def hexc(h): h = h if isinstance(h, str) else '%06x' % h; return np.array([int(h
 def rot(ax, a):
     ax = unit(ax); c, s = math.cos(a), math.sin(a); x, y, z = ax; return np.array([[c+x*x*(1-c), x*y*(1-c)-z*s, x*z*(1-c)+y*s], [y*x*(1-c)+z*s, c+y*y*(1-c), y*z*(1-c)-x*s], [z*x*(1-c)-y*s, z*y*(1-c)+x*s, c+z*z*(1-c)]])
 RX = lambda a: rot((1, 0, 0), a); RY = lambda a: rot((0, 1, 0), a); RZ = lambda a: rot((0, 0, 1), a)
+DESPOT = int(__import__('os').environ.get('DESPOT', 0)) # R91: small dark spots on a strongly curved dashboard (its own facets shade it) go
+
 class Frame:
     """place with axes: x right, y up, z towards the viewer"""
     def __init__(s, p=(0, 0, 0), R=None): s.p = np.asarray(p, float); s.R = np.eye(3) if R is None else np.asarray(R, float)
@@ -154,7 +156,7 @@ class Kit:
                 if q.any(): ao[q] = sc.ao(ps[q], ns[q], rays, 1.5)
             for c in charts:
                 X, Y, w, h = c['rect']; a = ao[c['ai']:c['ai']+c['aw']*c['ah']].reshape(c['ah'], c['aw'], 2)
-                a = cv2.GaussianBlur(a, (0, 0), 1.1, borderType=cv2.BORDER_REPLICATE) if min(a.shape[:2]) > 5 else a; a = cv2.resize(a, (w, h), interpolation=cv2.INTER_LINEAR)
+                a = np.dstack([cv2.morphologyEx(np.ascontiguousarray(a[..., 0]), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (DESPOT,)*2)), cv2.morphologyEx(np.ascontiguousarray(a[..., 1]), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (DESPOT,)*2))]) if DESPOT and min(a.shape[:2]) > DESPOT*.8 else a; a = cv2.GaussianBlur(a, (0, 0), 1.1, borderType=cv2.BORDER_REPLICATE) if min(a.shape[:2]) > 5 else a; a = cv2.resize(a, (w, h), interpolation=cv2.INTER_LINEAR)
                 P, N = samplechart(c, w, h); col = paint(c, P, N, w, h); k = c['p']['ao']; occ = 1-np.clip(a[..., 0]*1.35, 0, 1); sky = a[..., 1]; sh = .30+.52*occ+.55*sky*occ; sh = 1+(np.clip(sh, .26, 1.16)-1)*k
                 rgb = np.clip(col*sh[..., None], 0, 1); img[Y:Y+h, X:X+w] = rgb; img[Y:Y+h, X+w] = rgb[:, -1]; img[Y+h, X:X+w] = rgb[-1]; img[Y+h, X+w] = rgb[-1, -1]
                 if X: img[Y:Y+h, X-1] = rgb[:, 0]

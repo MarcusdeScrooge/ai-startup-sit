@@ -710,8 +710,19 @@ end
 -- the driven car v meets a: both get the motion that follows from their weights; a.out carries that of the other car.
 -- ram: weight of a car that must not be dented (a patrol car pushing through traffic)
 function D.contact(v,a,dx,dz,ram)
+    local r=a.roll if r and r.p and r.p.Y-(r.ground or 0)>(r.c or 2)+2.6 then return false,0 end -- R91: it flies overhead
     local nx,nz,pen,cx,cz=D.meet(v,a,dx,dz)
     if not nx then return false,0 end
+    if v.ramp and not ram then -- R91: the car with a ramp: who meets its front, goes up into the air over it
+        local s,c=sin(v.yaw),cos(v.yaw) local ox,oz=cx-v.x,cz-v.z local ahead,off=ox*s-oz*c,ox*c+oz*s
+        local ux,uz=D.velocity(v) local B=D.body(a) local meet=(ux-B.vx)*s-(uz-B.vz)*c
+        if ahead>2.4 and abs(off)<4.6 and meet>24 then
+            local light=clamp(1700/B.m,.3,1.15)
+            a.out={vx=B.vx*.45+ux*.38,vz=B.vz*.45+uz*.38,w=clamp(off*.45,-2.4,2.4),x=0,z=0,nx=nx,nz=nz,cx=cx,cz=cz,lift=clamp(26+meet*.34,30,66)*light^.5,roll=(off>=0 and 1 or -1)*(1.1+abs(off)*.45)}
+            D.setVelocity(v,ux*.965,uz*.965) v.flips=(v.flips or 0)+1
+            return false,meet -- no blow for the car itself
+        end
+    end
     if pen>4 then -- far inside or already behind it: back to the moment of the touch
         v.x,v.z=v.x-nx*(pen-.5),v.z-nz*(pen-.5)
         nx,nz,pen,cx,cz=D.meet(v,a)

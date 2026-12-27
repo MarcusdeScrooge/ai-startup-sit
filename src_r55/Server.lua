@@ -100,6 +100,9 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
     -- R89: the armoured car of the squad and the army, the carrier (its light body carries a fixed turret)
     {"bastion_v3",104429350578300},{"bastion_t3",100206898831469},{"btr_v3",94746701368135},{"btr_t3",112963829106408},
+    -- R91: whole and light bodies
+    {"bolide_v3",84413552283449},{"bolide_t3",118621280822007},
+    {"ramp_v3",75685831042695},{"ramp_t3",128941276401834},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -112,6 +115,7 @@ local CABIN_ASSETS={
     {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
     {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
     {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_bastion",100310749874872},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
+    {"cab_bolide",87163132401822},
     {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
@@ -286,6 +290,7 @@ local WEAPONS={
     ak={title="АК-74",damage=37,rate=.078,mag=30,reserve=120,reload=2.6,spread=.0066,auto=true,range=1400,speed=3240,zero=360,kick=.0135,price=12500,black=true},
     tigr={title="СВД",damage=78,rate=.42,mag=10,reserve=40,reload=2.8,spread=.0016,range=2600,speed=2990,zero=900,kick=.034,price=16000,hip=.035},
     polar={title="AWM",damage=165,rate=1.25,mag=5,reserve=25,reload=2.6,spread=.0008,range=3400,speed=3290,zero=1500,kick=.048,price=24000,hip=.045},
+    minigun={title="Миниган",damage=30,rate=.05,mag=250,reserve=500,reload=7.4,spread=.017,auto=true,range=1500,speed=2970,zero=240,kick=.006,price=0,pass="minigun"}, -- R91: module Perks
     belt={title="ПКМ",damage=44,rate=.076,mag=100,reserve=200,reload=6.9,spread=.0095,auto=true,range=1900,speed=2970,zero=360,kick=.017,price=26000,black=true},
     grenade={title="Граната Ф-1",damage=125,rate=.9,mag=1,reserve=3,reload=1.05,spread=.02,range=150,kick=.006,price=800,arc=68,radius=15,drop=71,black=true},
     six={title="Milkor MGL",damage=115,rate=.5,mag=6,reserve=12,reload=5.8,spread=.012,range=700,kick=.044,price=39000,arc=230,radius=13,drop=36,zero=100,black=true},
@@ -299,7 +304,7 @@ local WEAPONS={
     baton={title="Дубинка",asset="gun_baton",melee=true,damage=40,rate=.55,range=7.5,price=300},
     chainsaw={title="Бензопила",asset="gun_chainsaw",melee=true,damage=20,rate=.12,auto=true,range=7,price=4000},
 }
-local ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","molotov","grenade","six","rocket","baton","chainsaw"}
+local ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","minigun","molotov","grenade","six","rocket","baton","chainsaw"}
 local Atelier={}
 Atelier.showcaseParking=setmetatable({},{__mode="k"})
 Atelier.showcaseIndex=setmetatable({},{__mode="k"})
@@ -308,8 +313,8 @@ do
 local A=Atelier
 local Guns=A.Guns
 for _,i in ipairs(Boutique.ITEMS) do if i.gear then PRICES[i.id]=i.price end end -- PALISADE: the shop itself is module Boutique
-A.limits={molotov=12,grenade=12,rocket=8,six=24,belt=400}
-A.cost={molotov=60,obrez=8,grenade=110,rocket=430,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3}
+A.limits={molotov=12,grenade=12,rocket=8,six=24,belt=400,minigun=1000}
+A.cost={molotov=60,obrez=8,grenade=110,rocket=430,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3,minigun=2}
 A.ext={}
 for kind,w in pairs(WEAPONS) do
     if w.price then PRICES[kind]=w.price end
@@ -333,7 +338,7 @@ function A.tune(pr,k)
     local w=table.clone(WEAPONS[k])
     if w.melee then return w end
     Guns.tune(w,k,Guns.clean(k,A.fitOf(pr,k).on))
-    w.heat=({uzi=.032,ar15=.03,ak=.047,belt=.032,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
+    w.heat=({uzi=.032,ar15=.03,ak=.047,belt=.032,minigun=.012,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
     w.cool=.24
     return w
 end
@@ -1022,7 +1027,8 @@ local function gun(kind,p)
     if not p then return t end
     return Atelier.bind(t,p,kind)
 end
-local function giveWeapon(p,kind)
+local giveWeapon function Atelier.giveWeapon(p,k) return giveWeapon(p,k) end
+function giveWeapon(p,kind)
     local backpack=p:FindFirstChild("Backpack")
     local c=p.Character
     if not backpack then return end
@@ -1502,7 +1508,8 @@ Force.downed=function(p,kind) Wanted.add(p,1,kind=="air" and "heli" or "armour")
 do
     local ok,err=pcall(function()
         for k,w in pairs(WEAPONS) do if not w.melee and not w.pass then require(store:WaitForChild("Guards")).TITLE[k]=w.title end end
-        Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
+        Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick,say=function(p,text) footRemote:FireClient(p,"note",text) end,
+            against=function(p) local k=Atelier.gang and Atelier.gang.last[p] return k and os.clock()-k.t<15 and k.p.Parent and k.p or nil end})
         Atelier.convoy=require(store:WaitForChild("Convoy")).server({R=R,store=store,players=Players,Guards=Atelier.guards,teller=require(script.Parent:WaitForChild("Teller")),
             wallet=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
         Atelier.heist=require(store:WaitForChild("Heist")).server({R=R,store=store,players=Players,profile=profile,Force=Force,tide=require(script.Parent:WaitForChild("Teller")).door,
@@ -1723,6 +1730,17 @@ do
             end})
     end)
     if not ok then warn("[NYD] estate: "..tostring(err)) end
+    -- R91: the special collection for Robux
+    ok,err=pcall(function() Atelier.perks=require(store:WaitForChild("Perks")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile,publish=publish,
+        owner=function(p) return p.UserId==game.CreatorId or profile[p]~=nil and profile[p].boss==true end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
+        gun=function(p,k,on) local pr=profile[p] if on and not pr.owned[k] then pr.owned[k]=true local bag=p:FindFirstChild("Backpack") if bag and p.Character and p:GetAttribute("OnFoot") then pcall(Atelier.giveWeapon,p,k) end elseif not on and pr.owned[k] then pr.owned[k]=nil pr.ammo[k]=nil end end,
+        calls={scooter=function(p) return Atelier.copter and Atelier.copter.call(p) end,
+            guard=function(p) if p:GetAttribute("OnFoot")~=true then footRemote:FireClient(p,"note","ВЫЙДИТЕ ИЗ МАШИНЫ, ОХРАНА ПОДОЙДЁТ") return end
+                if Atelier.guards.escorted(p) then footRemote:FireClient(p,"note","ОХРАНА УЖЕ РЯДОМ") return end
+                local t=os.clock() Atelier.bodyAt=Atelier.bodyAt or setmetatable({},{__mode="k"}) if t-(Atelier.bodyAt[p] or -999)<150 then footRemote:FireClient(p,"note","НОВАЯ СМЕНА ВЫЕДЕТ ЧЕРЕЗ "..math.ceil(150-t+Atelier.bodyAt[p]).." С") return end
+                Atelier.bodyAt[p]=t footRemote:FireClient(p,"note","ОХРАНА НА МЕСТЕ") return Atelier.guards.escort(p) end}})
+    end)
+    if not ok then warn("[NYD] perks: "..tostring(err)) end
     -- R90: cars from hand to hand
     ok,err=pcall(function()
         local Market,EstateM=require(store:WaitForChild("Market")),require(store:WaitForChild("Estate")) local yard for _,d in ipairs(R.dealers) do if d.id=="yard" then yard=EstateM.frame(R,d) end end
@@ -1937,7 +1955,7 @@ local function pack(pr,k,w,full)
     return n,n*w.cost
 end
 local function owns(pr,k) return k=="pistol" or pr.owned[k]==true end
-local function sells(mode,k) return (mode=="black")==(WEAPONS[k].black==true) and not WEAPONS[k].pass end
+local function sells(mode,k,pr) if WEAPONS[k].pass then return mode=="black" and pr~=nil and pr.owned[k]==true end return (mode=="black")==(WEAPONS[k].black==true) end -- R91: for a paid weapon only its cartridges
 function _G.NYDCatalog(p)
     local pr=profile[p] local mode=location(p)
     if not mode or not pr then return end
@@ -1946,7 +1964,7 @@ function _G.NYDCatalog(p)
         table.insert(out.items,{id=a.id,title=a.title,price=a.price,group="Снаряжение",supply=true,armor=a.armor})
     end
     for _,k in ipairs(ORDER) do
-        if not sells(mode,k) then continue end
+        if not sells(mode,k,pr) then continue end
         local w=A.tune(pr,k)
         local e={id=k,title=w.title,price=w.price or 0,owned=owns(pr,k),mods={},damage=w.damage,mag=w.mag,rate=w.rate,reload=w.reload,
             range=w.range,kick=w.kick,spread=w.spread,pellets=w.pellets,shells=w.shells,group=w.arc and "Спецсерия" or w.melee and "Ближний бой" or w.auto and "Автоматическое" or "Оружие"}
@@ -1991,7 +2009,7 @@ function _G.NYDArmsBuy(p,id)
         end
     end
     local op,k=id:match("^(%a+)_(%w+)$")
-    if (op=="pack" or op=="fill") and WEAPONS[k] and not WEAPONS[k].melee and owns(pr,k) and sells(mode,k) then
+    if (op=="pack" or op=="fill") and WEAPONS[k] and not WEAPONS[k].melee and owns(pr,k) and sells(mode,k,pr) then
         local w=A.tune(pr,k) local n,cost=pack(pr,k,w,op=="fill")
         if n<1 then return "full" end
         if not Economy.spend(p,cost,id) then return "cash" end

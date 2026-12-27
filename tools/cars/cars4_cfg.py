@@ -154,3 +154,7 @@ for n in ('w124','w126','v240','taxi','golf','e46','e34','e30'): CARS[n]['lod']=
 cars3_cfg.CARS['bastion']=dict(length=20.4,classify=_keep,auto_trim=False,waist=5.4); CARS['bastion']=dict(src=OLD%'bastion',tris=26000,wheel=1700,doors=4,tips='hidden',lod=dict(tris=11000,wheel=700))
 for n,L,w in (('btr',22.9,5.6),('btrt',22.9*24.4/22.9,5.6)):
     cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=16000,wheel=900,tips='hidden',noproc=True,doors=2,lod=dict(tris=8000,wheel=400))
+# R91: the hypercar and the ramp
+for n,L,w in (('bolide',17.0,2.5),('ramp',16.4,2.2)):
+    cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=30000 if n=='bolide' else 20000,wheel=1700,doors=2,tips='hidden',lod=dict(tris=11000,wheel=700))
+CARS['ramp']['noproc']=True

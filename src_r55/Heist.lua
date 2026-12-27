@@ -270,6 +270,7 @@ function Heist.server(c)
         local van=Instance.new("Part") van.Name="Armour" van.Size=V(7.4,8.4,19) van.CFrame=C(market+V(9.5,4.3,-3)) van.Transparency=1 van.Anchored=true van.CanTouch=false van.Material=Enum.Material.Metal van.Parent=root
         local talk=point("Market",market+V(0,3.4,0),"Чёрный рынок","Тень",0,11)
         talk.Triggered:Connect(function(p) show(p) remote:FireClient(p,"market") end)
+        local big=point("Minigun",market+V(9.5,2.6,9.4),"Миниган","Ящик Тени",0,9) big.Parent:SetAttribute("Perk","minigun") -- R91
         local go=point("Enter",f*V(0,3.6,2),"Начать ограбление","TIDE BANK",1,14) go.Triggered:Connect(function(p) M.enter(p) end)
         local h=point("Hack",M.panel,"Взломать замок","Решётка хранилища",0,8) h.Triggered:Connect(function(p) local s=M.of[p] if not s or s.stage~="work" then say(p,"НУЖЕН НАПАРНИК И СНАРЯЖЕНИЕ","Ищите Тень на чёрном рынке") return end if not Heist.next(s.hack,s.drill) then say(p,s.hack>=3 and "ВСЕ ЗАМКИ СНЯТЫ" or "СНАЧАЛА БУР","Дверь должна поддаться") return end remote:FireClient(p,"hack",s.hack+1) end)
         local d=point("Drill",M.lock,"Плавить дверь","Хранилище",0,8) d.Triggered:Connect(function(p) local s=M.of[p] if not s or s.stage~="work" then return end if s.drill>=Heist.limit(s.hack)-.001 then say(p,"СНАЧАЛА ЗАМОК НА ПАНЕЛИ") return end if s.user and s.user~=p then say(p,"БУР ЗАНЯТ") return end remote:FireClient(p,"drill") end)
@@ -630,11 +631,13 @@ function Heist.client(c)
         elseif not near and van then van:Destroy() van=nil end
         if van and K.vanSpot~=at then K.vanSpot=at van:PivotTo(C(at+V(0,.06,0))*A(0,K.state.stage=="run" and .35 or 0,0)) end
         if not van then K.vanSpot=nil end
+        -- R91: the open case behind the van, the minigun lies in it
+        if near and K.state.stage~="run" and not K.crate and G.perks and G.perks.crate then K.crate=G.perks.crate(C(world(Heist.MARKET)+V(9.5,0,9.4))) elseif (not near or K.state.stage=="run") and K.crate then K.crate:Destroy() K.crate=nil end
         -- presses belong to those who are in it
         local root=workspace:FindFirstChild("NYDHeist")
         if root and os.clock()>(K.promptAt or 0) then K.promptAt=os.clock()+.4
             local s=K.state for _,q in ipairs(root:GetChildren()) do local p=q:FindFirstChildOfClass("ProximityPrompt") if p then
-                local on=q.Name=="Market" or q.Name=="Enter" and s.stage=="ride" or q.Name=="Hack" and (s.stage=="work" and Heist.next(s.hack or 0,s.drill or 0) or not s.stage) or q.Name=="Drill" and s.stage=="work" and not Heist.next(s.hack or 0,s.drill or 0)
+                local on=q.Name=="Market" or q.Name=="Minigun" or q.Name=="Enter" and s.stage=="ride" or q.Name=="Hack" and (s.stage=="work" and Heist.next(s.hack or 0,s.drill or 0) or not s.stage) or q.Name=="Drill" and s.stage=="work" and not Heist.next(s.hack or 0,s.drill or 0)
                 on=on and not K.game and not shop if p.Enabled~=(on and true or false) then p.Enabled=on and true or false end end end end
     end
     return K
