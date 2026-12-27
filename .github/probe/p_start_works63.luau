@@ -1,4 +1,4 @@
-local PART={cops=true}
+local PART={start=true,works63=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,6 +4627,105 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
+guard("works63",function()
+VIEW=Vector2.new(844,390)wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.3)end
+local W,Works=G.works,module("Works")local pr=H.profile[me]local ids={"hai","maywald"}
+local imported={}
+for _,m in ipairs(Motors)do if not m.hidden and m.workshop and not m.auctionOnly and not m.fixedLivery then ids[#ids+1]=m.id imported[m.id]=true end end
+assert(#ids==4 and imported.r63_sirocco and imported.r63_velaro,"two approved source models must be present")
+for _,id in ipairs(ids)do pr.owned[id]=true end
+pr.cash=500000 player:SetAttribute("Cash",pr.cash)player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode(ids))
+local raw=player:GetAttribute("Mods")G.estateNet:FireServer("mod","hai","upholstery",4)wait_(.4)assert(pr.cash==500000 and player:GetAttribute("Mods")==raw,"outside studio sale")
+local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
+G.estateNet:FireServer("tune","hai")wait_(1.5)assert(spec.id=="hai"and player:GetAttribute("WorkshopCar")=="hai","wrong workshop car")
+command("works")frames(2)assert(W.open and Works.fits(spec,"upholstery")and Works.fits(spec,"cabintrim"),"legacy cabin is missing")
+local T=W.test
+local function swatches()
+local found={}
+if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static)do if p.Name:match("^C_leather_")or p.Name:match("^C_soft_")or p.Name:match("^C_fabric_")then found[p.Name]={color=p.Color,tex=p.TextureID,mat=p.Material}end end end
+return found
+end
+T.slot("upholstery")frames(8)local initial=swatches()assert(next(initial),"actual detailed cabin unavailable")local c0=pr.cash
+T.pick(4)frames(8)local changed=swatches()local n=0
+for k,b in pairs(initial)do local a=changed[k]assert(a and a.tex==b.tex and a.mat==b.mat,"lost source texture or material")if a.color~=b.color then n+=1 end end
+assert(n>0 and pr.cash==c0 and player:GetAttribute("Mods")==raw and G.workshopCabin,"preview not local or visible")
+report("legacy interior tinted parts",n)
+T.buy()wait_(1)local price=Works.price(spec,"upholstery",4)assert(pr.cash==c0-price and W.mine("hai").upholstery==4,"incorrect purchase")
+local balance=pr.cash
+G.estateNet:FireServer("tune","maywald")
+G.estateNet:FireServer("mod","maywald","upholstery",3)G.estateNet:FireServer("mod","hai","upholstery",99)G.estateNet:FireServer("mod","hai","upholstery",2.5)wait_(.8)
+assert(pr.cash==balance and not W.mine("maywald")and player:GetAttribute("WorkshopCar")=="hai","invalid or wrong-car purchase / tune")
+pr.readOnly=true player:SetAttribute("WalletTemporary",true)T.pick(2)assert(T.request()==false,"readonly UI allowed a transaction")T.buy()wait_(.6)
+assert(pr.cash==balance and W.mine("hai").upholstery==4,"readonly workshop changed save")
+pr.readOnly=nil player:SetAttribute("WalletTemporary",false)
+T.pick(1)T.buy()wait_(.6)T.pick(4)T.buy()wait_(.6)assert(pr.cash==balance and W.mine("hai").upholstery==4,"reinstall paid item")
+T.pick(3)frames(4)W.close()frames(5)assert(not G.workshopCabin and G.mods.upholstery==4,"unpaid preview leaked on close")
+command("works")frames(3)T.slot("cabintrim")pr.cash=10 player:SetAttribute("Cash",10)T.pick(3)assert(T.request()==false,"short wallet UI sent a purchase")T.buy()wait_(.7)assert(pr.cash==10 and not W.mine("hai").cabintrim,"overdraw")
+local shot,pics=shooter()
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]frames(3)T.slot("upholstery")T.pick(4)frames(4)shot(vw[1].."_interior")T.slot("trim")T.pick(5)frames(6)shot(vw[1].."_aero")end
+W.close()H.dirty[me]=true H.saveWallet(me)local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+assert(d.life.mods.hai.on.upholstery==4 and d.life.mods.hai.own["upholstery:4"],"not saved")
+command("park")wait_(1.3)
+local modes={{"upholstery",4},{"cabintrim",3},{"rims",4},{"cal",4},{"trim",4},{"hood",2},{"boot",2}}
+local roleFor={upholstery="upholstery",cabintrim="cabintrim",rims="rim",cal="caliper",trim="aerotrim"}
+local function snapshot(slot)
+local found={}
+local function remember(p)
+local direct=p:FindFirstChildOfClass("SurfaceAppearance")local parked=p:FindFirstChild("NYDFlatStockAppearance")
+local a=direct or parked and parked:FindFirstChildOfClass("SurfaceAppearance")
+local maps=a and Motors.sourceMaps(a)or{}
+found[p.Name]={color=p.Color,tex=p.TextureID,material=p.Material,variant=p.MaterialVariant,reflect=p.Reflectance,
+sa=a~=nil,object=a,direct=direct~=nil,parked=parked,tint=a and a.Color or nil,maps=maps}
+end
+for _,k in ipairs(rig.skin.parts or{})do
+if slot=="hood"and k.e.panel=="HD"and k.e.cat=="P"or slot=="boot"and k.e.panel=="TK"and k.e.cat=="P"
+or roleFor[slot]and k.part.Name:match("_"..roleFor[slot].."$")then remember(k.part)end
+end
+if slot=="rims"then for _,w in ipairs(rig.wheels or{})do for _,q in ipairs(w.model:GetDescendants())do
+if q:IsA("MeshPart")and q.Name:match("_rim$")then remember(q)end
+end end end
+return found
+end
+pr.cash=500000 player:SetAttribute("Cash",pr.cash)
+for _,id in ipairs(ids)do
+if imported[id]then
+G.estateNet:FireServer("tune",id)wait_(1.5)
+assert(rig.kit and rig.kit.name==id.."_v3"and spec.id==id,"missing imported source kit "..id)command("works")frames(3)
+assert(W.open and player:GetAttribute("WorkshopCar")==id,"new workshop unavailable "..id)
+for _,q in ipairs(modes)do
+local slot,opt=q[1],q[2]assert(Works.fits(spec,slot),"advertised upgrade missing "..id.." "..slot)
+T.slot(slot)T.pick(1)frames(5)local before=snapshot(slot)assert(next(before),"no real part "..id.." "..slot)local balance=pr.cash
+T.pick(opt)frames(5)local after=snapshot(slot)local n=0
+for name,b in pairs(before)do
+local a=after[name]assert(a,"real geometry disappeared "..name)
+if slot~="hood"and slot~="boot"then
+local flat=slot=="rims"or slot=="cal"or slot=="upholstery"
+if flat then
+assert(a.tex==""and a.sa==b.sa and a.object==b.object and not a.direct and(not b.sa or b.direct and a.parked and a.object.Parent==a.parked),"uniform original source swatch was not preserved/reversibly parked "..name)
+else assert(a.tex==b.tex and a.sa==b.sa and a.object==b.object,"source atlas disappeared "..name)end
+for key,value in pairs(b.maps)do assert(a.maps[key]==value,"source map lost "..name.." "..key)end
+if slot=="upholstery"or slot=="cabintrim"then assert(a.material==b.material,"source upholstery material changed "..name)end
+end
+if a.color~=b.color or a.tint~=b.tint or a.variant~=b.variant or a.reflect~=b.reflect then n+=1 end
+end
+assert(n>0 and pr.cash==balance,"real upgrade preview did not change / spent cash "..id.." "..slot)
+report(id,slot,"actual rendered source roles changed",n)
+if slot=="upholstery"then
+T.buy()wait_(.7)
+assert(W.mine(id).upholstery==opt and pr.cash==balance-Works.price(spec,slot,opt),"new vehicle real purchase failed "..id)
+local bought=snapshot(slot)
+for name,a in pairs(after)do local b=bought[name]assert(b and a.color==b.color and a.tint==b.tint,"purchase did not keep preview "..name)end
+shot(id.."_interior")
+elseif slot=="trim"then shot(id.."_aero")end
+end
+W.close()command("park")wait_(1.4)
+end
+end
+H.dirty[me]=true H.saveWallet(me)
+local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+assert(saved.life.mods.r63_sirocco.on.upholstery==4 and saved.life.mods.r63_velaro.on.upholstery==4,"new vehicle upgrades not persisted")
+_G.DUMP=table.concat(pics,"\n")report("R63 garage checks",#pics,"pictures")
+end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4923,13 +5022,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("cops",function()
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})player:SetAttribute("Wanted",4)
-local most,kit=0,""local shown=0
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)
-most=math.max(most,#street.cops)if street.cops[1]then kit=street.cops[1].model:GetAttribute("Kit")or "?"shown=0 for _,l in ipairs(street.cops[1].lights)do if l.part.Transparency<.5 then shown+=1 end end end end
-report("police cars chasing: most",most,"body",kit,"lights on",shown)player:SetAttribute("Wanted",0)frames(60)report("after the chase",#street.cops)
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
