@@ -4700,7 +4700,7 @@ local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled an
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
 guard("profile96",function() 
-wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","r91_fortress")wait_(3)
+wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","r91_fortress")wait_(9)
 local q0,a0=G.quality,G.automatic G.automatic=false G.quality=4 flow.quality=4 cameraMode=1 setMode()
 place({x=R.origin+4.6,y=0,z=1700,yaw=0})v.speed=0 wait_(3)
 local b=rig.body local f=b.PrimaryPart and b.PrimaryPart.CFrame or b:GetPivot()report("PROFILE96 car",b.Name,rig.skin and rig.skin.asset)
@@ -4713,6 +4713,10 @@ local l={}for k,d in pairs(cost)do l[#l+1]={k,d/n*1000,most[k]*1000,calls[k]/n}e
 local kinds={}local shade,parts,mesh,lights,lit,emit,moving,un,decal,tall=0,0,0,0,0,0,0,0,0,0 for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")then parts+=1 if p.Transparency<1 then if p.CastShadow then shade+=1 end if p:IsA("MeshPart")then mesh+=1 end end if not p.Anchored then un+=1 end elseif p:IsA("Light")then lights+=1 if p.Enabled then lit+=1 if p.Shadows then tall+=1 end end elseif p:IsA("ParticleEmitter")then emit+=1 elseif p:IsA("Decal")then decal+=1 end end
 report("PROFILE96 world parts",parts,"seen mesh",mesh,"with a shadow",shade,"loose",un,"lights",lights,"lit",lit,"with shadows",tall,"emitters",emit,"decals",decal)
 for _,m in ipairs(workspace:GetChildren())do kinds[#kinds+1]={m.Name,#m:GetDescendants()}end table.sort(kinds,function(a,c)return a[2]>c[2]end)for i=1,14 do report("PROFILE96 tree",kinds[i][1],kinds[i][2])end
+local function deep(root,label,top)local t={}for _,m in ipairs(root:GetChildren())do local e=t[m.Name]or{0,0,0,0,0}t[m.Name]=e e[1]+=1 local first=m:IsA("BasePart")and m or m:FindFirstChildWhichIsA("BasePart",true)for _,p in ipairs(m:GetDescendants())do if p:IsA("BasePart")then e[2]+=1 if p.CastShadow and p.Transparency<1 then e[3]+=1 end if p.Position.Y<-20 then e[4]+=1 end if p.Transparency>=1 then e[5]+=1 end end end end
+local l={}for k,e in pairs(t)do l[#l+1]={k,e}end table.sort(l,function(x,y)return x[2][2]>y[2][2]end)for i=1,math.min(top,#l)do local e=l[i][2]report("PROFILE96 "..label,l[i][1],"models",e[1],"parts",e[2],"shadow",e[3],"under the road",e[4],"unseen",e[5])end end
+deep(workspace.Cars,"cars",22)deep(workspace.ApexWorld,"world",26)
+local small={0,0,0,0,0}for _,p in ipairs(workspace.ApexWorld:GetDescendants())do if p:IsA("BasePart")and p.CastShadow and p.Transparency<1 then local m=math.max(p.Size.X,p.Size.Y,p.Size.Z)local k=m<2 and 1 or m<5 and 2 or m<12 and 3 or m<40 and 4 or 5 small[k]+=1 end end report("PROFILE96 shadow by size <2",small[1],"<5",small[2],"<12",small[3],"<40",small[4],"more",small[5])
 G.safe=safe0 G.automatic,G.quality=a0,q0 flow.quality=q0 report("PROFILE96 PASS")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
