@@ -301,10 +301,10 @@ R.flats={}
 R.flatBy={}
 local function flat(key,id,title,price,x,z,turn,bw,bd,y,door,o)
     local mid=CFrame.new(R.origin+x,y,z)*CFrame.Angles(0,turn*math.pi/2,0)
-    local wide=o and o.wing and 113.5 or 66
+    local wide=o and (o.wide or o.wing and 113.5) or 66
     local shift=o and o.wing and -24 or 0
     local f={key=key,id=id,title=title,price=price,bw=bw,bd=bd,y=y,wide=wide,mid=mid,
-        base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate} -- gate: the car park, where the road is near
+        base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate,room=o and o.room,tall=o and o.tall or 15,perk=o and o.perk} -- gate: the car park, where the road is near
     R.flats[#R.flats+1]=f R.flatBy[key]=f
 end
 local function at(x,z,turn) return CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,turn*math.pi/2,0) end
@@ -316,14 +316,22 @@ flat("park432","park432","PARK 432",350000,1420,663,0,98,98,914,at(1420,611.6,0)
 flat("chrysler","chrysler","CHROME SPIRE",420000,1640,3024,0,92.36,74.8,450,at(1640,2960,0),{gate=at(1719.6,3024,3),look="dark"})
 flat("empire","empire","EMPIRE RESIDENCE",600000,-71,4010,0,135,109,596,at(-71,3918.8,0),{wing=true,gate=at(41.6,4010,3),look="oak"})
 flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,at(-1016,320,2),{wing=true,gate=at(-950,320,2),look="white"})
+-- R92: homes whose light is computed beforehand (tools/rooms, module Rooms): room = the name of the room, tall = its height, perk = of the special collection
+flat("lot72","brick","BRICK & BEAM",75000,885,813,1,126,94,104,at(836.4,813,1),{room="room_brick",look="concrete"})
+flat("lot58","kyoto","KYOTO RESIDENCE",220000,250,2128,1,142,104,186,at(196.4,2128,1),{room="room_kyoto",look="oak"})
+flat("lot31","duplex","ZENITH DUPLEX",0,-715,1978,-1,142,94,230,at(-666.4,1978,-1),{room="room_duplex",tall=31,wide=62,look="oak",perk="duplex"})
+-- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
+R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}
+R.flatBy.lot148=R.aurora
 -- Rooms that live inside other buildings: x0,y0,z0,x1,y1,z1. Walls (server) and towers (client) leave them open.
 R.hollows={{-10287-23,38,1164-15,-10287+23,55,1164+15}}
-for _,f in ipairs(R.flats) do
+local open_=table.clone(R.flats) open_[#open_+1]=R.aurora
+for _,f in ipairs(open_) do
     local half=f.mid.LookVector
     local cx,cz=f.mid.Position.X,f.mid.Position.Z
     local w,d=f.bw/2,f.bd/2
     if math.abs(half.X)>.5 then w,d=d,w end
-    R.hollows[#R.hollows+1]={cx-w-2,f.y-1.6,cz-d-2,cx+w+2,f.y+16.6,cz+d+2}
+    R.hollows[#R.hollows+1]={cx-w-2,f.y-1.6,cz-d-2,cx+w+2,f.y+f.tall+1.6,cz+d+2}
 end
 for _,site in ipairs(R.salons) do
     local p,q=site.room.Position,site.inner local w,d=q[1]/2+2,q[3]/2+2
@@ -344,7 +352,9 @@ do
         desc="Дом на берегу за своим забором: бассейн, пляж, гараж под домом. Калитка на набережной"}
     R.flatBy.beach=R.flats[#R.flats]
 end
+pinNY("AURORA","МИДТАУН   /   ВСТРЕЧИ","Ресторан в башне   •   столики у окна, аквариум, рояль",593,1108,180) -- R92
 for _,f in ipairs(R.flats) do poi(0,f.door.Position,"Д",0x71DAEF,f.title) end
+poi(148,R.aurora.door.Position,"К",0xFFD479,"AURORA • Ресторан")
 poi(145,Vector3.new(R.origin-887,0,1127.4),"О",0xFF956F,"LIBERTY ARMS")
 poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"PALISADE • Одежда")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")

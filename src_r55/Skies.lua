@@ -92,7 +92,7 @@ function Skies.new(G,player)
     end
     function S.adapt(k) -- the eye in a tunnel
         adapted=k
-        if S.presentation or S.roomOn then return end
+        if S.presentation or S.roomOn or S.viewOn then return end
         lighting.ExposureCompensation=day.exposure+.33*k
         rays.Intensity=day.rays*(1-k)
     end
@@ -124,7 +124,7 @@ function Skies.new(G,player)
         glow.Intensity=.35 glow.Threshold=1.5 glow.Size=20 rays.Intensity=0
         if clouds then clouds.Cover=0 clouds.Density=0 end
     end
-    if player then player:GetAttributeChangedSignal("InStore"):Connect(function() S.apply(true) end) end
+    if player then for _,k in ipairs({"InStore","InApartment","InParking"}) do player:GetAttributeChangedSignal(k):Connect(function() S.apply(true) end) end end
     function S.setStudio(on)
         on=on==true
         if S.presentation==on then return end
@@ -168,6 +168,9 @@ function Skies.new(G,player)
         end
         day.exposure=t.exp day.rays=t.rays
         local room=not S.presentation and player and player:GetAttribute("InStore") and player:GetAttribute("Room") or nil
+        -- R92: a painted room with the living city behind its glass: the city keeps its hour, only what lies under a roof is lit evenly
+        local home=player and player:GetAttribute("InApartment") local view=not S.presentation and (room and S.views and S.views[room] or home and not player:GetAttribute("InParking") and not player:GetAttribute("InStore") and S.views and S.views[home]) or nil
+        if view then room=nil end
         if S.presentation then
             if not S.studioApplied then studioLook() S.studioApplied=true end
         elseif room then -- R86
@@ -183,6 +186,12 @@ function Skies.new(G,player)
             air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
             glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
             if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
+            S.viewOn=view and true or nil
+            if view then
+                lighting.Ambient=Color3.fromRGB(222,222,224) lighting.OutdoorAmbient=Color3.new(max(t.out.R*1.2,.42),max(t.out.G*1.2,.42),max(t.out.B*1.2,.44)) lighting.EnvironmentDiffuseScale=0 lighting.EnvironmentSpecularScale=.35
+                lighting.Brightness=t.bri*.6 lighting.ColorShift_Top=Color3.new() lighting.ExposureCompensation=0
+                grade.TintColor=Color3.new(1,1,1) grade.Contrast=0 grade.Saturation=0 grade.Brightness=0 glow.Intensity=min(t.bloom,.35) glow.Threshold=1.5
+            end
         end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
         local lamps=h>=18.55 or h<6.15

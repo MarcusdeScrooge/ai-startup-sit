@@ -1730,6 +1730,10 @@ do
             end})
     end)
     if not ok then warn("[NYD] estate: "..tostring(err)) end
+    -- R92: AURORA, the restaurant in the tower
+    ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
+        seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
+    if not ok then warn("[NYD] aurora: "..tostring(err)) end
     -- R91: the special collection for Robux
     ok,err=pcall(function() Atelier.perks=require(store:WaitForChild("Perks")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile,publish=publish,
         owner=function(p) return p.UserId==game.CreatorId or profile[p]~=nil and profile[p].boss==true end,note=function(p,text) footRemote:FireClient(p,"note",text) end,

@@ -7511,11 +7511,17 @@ do
     K.asked={id="x",n=2,c=1,who="Соперник",till=os.clock()+9} for _,q in ipairs({{"phone",844,390},{"port",390,844}}) do VIEW=Vector2.new(q[2],q[3]) K.card() live_(.2) shot(q[1].."_gang_ask") end K.asked=nil K.card() VIEW=Vector2.new(844,390)
     S_.call(me,"leave") S_.free(z,"test") S_.gone(mate) table.remove(guestTestPlayers,table.find(guestTestPlayers,mate)) guestTestOutbox[mate]=nil H.profile[mate]=nil bag2:Destroy() gch:Destroy() pr.cash=cash0 pr.life.gang=life0 player:SetAttribute("OnFoot",false) frames(4) _G.DUMP=table.concat(pics,"\n") report("GANG90 PASS")
   end)
-  guard("lots92",function() -- a list of houses that could take a flat or a restaurant (prints only)
-    local X=R.origin local used={} for _,f in ipairs(R.flats) do used[#used+1]={f.mid.Position.X-X,f.mid.Position.Z} end
-    for i,w in ipairs(R.walls) do local h=w[6]-w[5] if w[5]<4 and w[3]>=78 and w[4]>=78 and w[6]>=90 then report("LOT",i,string.format("%.1f %.1f %.1f %.1f %.1f %.1f",w[1],w[2],w[3],w[4],w[5],w[6])) end end
-    for i,g in ipairs(R.greens) do report("GREEN",i,string.format("%.0f %.0f %.0f %.0f",g[1],g[2],g[3],g[4]),R.greenUse(i)) end
-    for i,e in ipairs(R.edges) do report("EDGE",i,string.format("%.0f %.0f %.0f %.0f %.1f",e.a.x-X,e.a.z,e.b.x-X,e.b.z,e.curb or 0)) end
+  guard("lots92",function() -- which green lots have a straight open way to a road (prints only)
+    local X=R.origin
+    for i,g in ipairs(R.greens) do if R.greenUse(i)=="park" then
+      local cx,cz=(g[1]+g[3])/2,(g[2]+g[4])/2 local out={}
+      for _,q in ipairs({{"N",0,-1,(g[4]-g[2])/2},{"S",0,1,(g[4]-g[2])/2},{"W",-1,0,(g[3]-g[1])/2},{"E",1,0,(g[3]-g[1])/2}}) do
+        local stop,road for d=q[4]+2,360,4 do local x,z=cx+q[2]*d,cz+q[3]*d
+          for _,w in ipairs(R.walls) do if w[5]<8 and math.abs(x-w[1])<w[3]/2+7 and math.abs(z-w[2])<w[4]/2+7 then stop=stop or d end end
+          for _,e in ipairs(R.edges) do local ax,az,bx,bz=e.a.x-X,e.a.z,e.b.x-X,e.b.z local L=math.max(1,(bx-ax)^2+(bz-az)^2) local t=math.clamp(((x-ax)*(bx-ax)+(z-az)*(bz-az))/L,0,1) if math.sqrt((ax+t*(bx-ax)-x)^2+(az+t*(bz-az)-z)^2)<(e.curb or 20) then road=road or d end end
+          if stop or road then break end end
+        out[#out+1]=q[1].." "..(stop and "wall "..math.floor(stop) or road and "ROAD "..math.floor(road) or "far") end
+      report("WAY",i,string.format("%.0f %.0f size %.0f x %.0f",cx,cz,g[3]-g[1],g[4]-g[2]),table.concat(out,", ")) end end
   end)
   guard("perks91",function() -- R91: the special collection: who has bought what, the shop, ramp car, scooter, minigun, bodyguards
     local V=Vector3.new local X=R.origin local P=module("Perks") local pr=H.profile[me] local Co=module("Copter")

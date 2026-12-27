@@ -321,7 +321,7 @@ function NY.build(G,R,folder,progress)
         local f=R.flatBy[key]
         local foot=cf.Position.Y
         if not f or f.y<foot+4 or f.y>foot+h-20 then return P(folder,cf*C(0,h/2,0),w,h,d,paint,mat,refl) end
-        local y0,y1=f.y-foot-1.1,f.y-foot+16.2
+        local y0,y1=f.y-foot-1.1,f.y-foot+(f.tall or 15)+1.2
         local low=P(folder,cf*C(0,y0/2,0),w,y0,d,paint,mat,refl)
         local top=P(folder,cf*C(0,(y1+h)/2,0),w,h-y1,d,paint,mat,refl)
         local side=(f.bw-f.wide)/2
@@ -343,7 +343,7 @@ function NY.build(G,R,folder,progress)
     end
     local function openBand(key,foot)
         local f=R.flatBy[key]
-        return f and {f.y-foot-1.1,f.y-foot+16.2}
+        return f and {f.y-foot-1.1,f.y-foot+(f.tall or 15)+1.2}
     end
     local function panel(m,t,w,h,txt,bg,fg)
         local p=P(m,t,w,h,.26,bg or 0x132A31,steel)

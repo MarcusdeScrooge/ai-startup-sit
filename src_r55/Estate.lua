@@ -14,7 +14,7 @@ local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
 local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 Estate.hex=hex
-Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7}
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6}
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
 local W,D=156,76 -- car park, studs
 Estate.size={W=W,D=D}
@@ -570,6 +570,24 @@ CAR_SPOTS.park432={{x=21,z=-4}}
 CAR_SPOTS.chrysler={{x=21,z=-4}}
 Estate.TERRACE=30
 -- The shell stands from the first second (players start inside); furniture follows when the kit has arrived.
+-- R92: a home that comes whole from tools/rooms, light and all. Same answer as buildFlat: doors, lift, places to sit
+local function buildSuite(f,tier)
+    local Rooms=require(script.Parent:WaitForChild("Rooms")) local base,H=f.base,f.tall or 15 local W0=f.wide-2
+    local model=Instance.new("Model") model.Name="NYDApartment_"..f.id model.Parent=workspace local T=tools(model)
+    local room=Rooms.raise(f.room,base,{parent=model}) room:SetAttribute("Suite",true)
+    -- behind the painted walls stand real ones: they keep the sun and the sky out
+    for _,q in ipairs({{0,H+.9,0,W0+3,1,43},{0,-.95,0,W0+3,.9,43},{0,H/2,21.4,W0+3,H+2,.8},{-W0/2-1.4,H/2,0,.8,H+2,43},{W0/2+1.4,H/2,0,.8,H+2,43}}) do local p=T.part(base*C(q[1],q[2],q[3]),q[4],q[5],q[6],0x2A2826,M.Concrete) p.CastShadow=true end
+    local function at(key,dx) local cf=Rooms.mark(f.room,base,key) assert(cf,"no place "..key) return cf*C(dx or 0,0,0) end
+    local function spot(key,dx) return T.part(at(key,dx),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) end
+    local lift,door=spot("lift"),spot("out")
+    local down=T.prompt(lift,"Спуститься в паркинг","Ваши машины",{key=Enum.KeyCode.E,dist=9})
+    local roof=T.prompt(spot("lift",.6),"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)})
+    local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
+    for i=1,16 do for _,k in ipairs({"seat","stool"}) do local cf=Rooms.mark(f.room,base,k..i) if cf then seat(T,cf) end end end
+    local function eye(key) local cf=Rooms.mark(f.room,base,key) return cf and C(cf.Position)*(base-base.Position) end
+    return {model=model,door=door,leave=leave,down=down,roof=roof,inside=eye("in"),byLift=eye("bylift"),furnish=function() end}
+end
+Estate.suite=buildSuite
 local function buildFlat(f,tier)
     local S=HOME[tier]
     local rich=tier>=4
@@ -1131,8 +1149,8 @@ function Estate.server(c)
         local rec=flats[id] local root,h=living(p,true) -- sitting on the actual living-room furniture is a valid visit
         if not rec or rec.data.house or not root then return end
         local f=rec.data local q=f.base:PointToObjectSpace(root.Position)
-        local zmin=rec.tier>=3 and -21-Estate.TERRACE or -21
-        if q.X>=-33 and q.X<=(f.wing and 81 or 33) and q.Y>=-1 and q.Y<=16 and q.Z>=zmin and q.Z<=21 then return root,h end
+        local zmin=rec.tier>=3 and not f.room and -21-Estate.TERRACE or -21
+        if q.X>=-33 and q.X<=(f.wing and 81 or 33) and q.Y>=-1 and q.Y<=(f.tall or 15)+1 and q.Z>=zmin and q.Z<=21 then return root,h end
     end
     local function hostHome(p)
         local id=p:GetAttribute("Home") local root,h=inRoom(p,id)
@@ -1439,7 +1457,7 @@ function Estate.server(c)
             local rec={id=f.id,data=f,tier=tier}
             rec.park=buildParking(f,tier)
             if f.house then rec.room=Villa.build({tools=tools,put=put,seat=seat,money=money},f) rec.portal={door=rec.room.door,gate=f.gate}
-            else rec.room=buildFlat(f,tier) rec.portal=buildPortal(f,tier,f.price) end
+            else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=buildPortal(f,tier,f.price) end
             rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate)
             flats[f.id]=rec
             local title=f.title..(f.price>0 and "  •  "..money(f.price) or "")
@@ -1451,10 +1469,11 @@ function Estate.server(c)
                 local handled=guests.enter(p,f.id) if handled then return end
                 if guests.isGuest(p) then note(p,"СНАЧАЛА ЗАВЕРШИТЕ ВИЗИТ") return end
                 if owns(p,f.id) then life(p).home=f.id c.touch(p) share(p)
-                else note(p,"ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
+                else note(p,f.perk and "ПРОСМОТР  •  "..f.title.."  •  ОСОБАЯ КОЛЛЕКЦИЯ" or "ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
                 if f.house then walk(p,rec.room.porch) return end
                 p:SetAttribute("InApartment",f.id) p:SetAttribute("InParking",false) walk(p,rec.room.inside)
             end)
+            if f.perk then local buy=c.prompt(rec.portal.door,"Особая коллекция",f.title,Enum.KeyCode.F,.2,Vector2.new(0,76)) buy:SetAttribute("Perk",f.perk) end
             if f.price>0 then
                 local buy=c.prompt(rec.portal.door,"Купить",title,Enum.KeyCode.F,1,Vector2.new(0,76))
                 buy.Triggered:Connect(function(p)

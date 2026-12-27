@@ -26,7 +26,8 @@ Copter.CEILING=1500
 Copter.decks={
     studio={-427,203,1181,foot=188},loft={-1025,172,1184,foot=158},penthouse={-110,298,1178,foot=284},hudson={-2370,870,4064,foot=776},
     park432={1420,1060,663,foot=1045},chrysler={1640,632,3102,side={1640,3066}},empire={-71,680,4100,side={-71,4066}},
-    parktower={-1015,1205,245,foot=1190},beach={3150,.42,1409,garden=true}, -- R80: the pad in the garden; the platform in the sea is gone
+    parktower={-1015,1205,245,foot=1190},beach={3150,.42,1409,garden=true},
+    brick={885,162,813,foot=146},kyoto={250,246,2128,foot=230},duplex={-715,302,1978,foot=286}, -- R92 -- R80: the pad in the garden; the platform in the sea is gone
 }
 Copter.DECK=66
 Copter.REPAIR=5000

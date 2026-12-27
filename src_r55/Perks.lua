@@ -3,10 +3,11 @@
 local Perks={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,clamp=math.floor,math.min,math.max,math.clamp
-Perks.PASS={bolide=0,fortress=0,ramp=0,scooter=0,minigun=0,guard=0}
+Perks.PASS={bolide=0,fortress=0,ramp=0,scooter=0,minigun=0,guard=0,duplex=0}
 Perks.ITEMS={
     {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
     {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД",text="Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
+    {id="duplex",price=200,flat="duplex",title="ZENITH",kind="ДВУХЭТАЖНЫЕ АПАРТАМЕНТЫ",text="Зал высотой в два этажа, камин до потолка, спальня с ванной над городом, площадка для вертолёта",color=0x7FD0B0},
     {id="fortress",price=150,car="r91_fortress",title="FORTRESS",kind="БРОНИРОВАННЫЙ ВНЕДОРОЖНИК",text="Весит почти пять тонн. Две трети любого удара и выстрела остаются в броне",color=0x8E938A},
     {id="ramp",price=150,car="r91_ramp",title="KICKER",kind="МАШИНА-ТРАМПЛИН",text="Встречные машины и полиция взлетают по ней в воздух",color=0xE8493F},
     {id="minigun",price=150,gun="minigun",title="МИНИГАН",kind="ОРУЖИЕ",text="Шесть стволов, 1200 выстрелов в минуту. Не изымают после гибели",color=0x7C93B8},
@@ -22,9 +23,10 @@ function Perks.server(c)
     function S.has(p,id) return S.own[p]~=nil and S.own[p][id]==true end
     local function show(p) local t={} for _,q in ipairs(Perks.ITEMS) do if S.has(p,q.id) then t[#t+1]=q.id end end p:SetAttribute("Perks",table.concat(t,",")) end
     -- cars of the collection stand in the garage as long as the pass is his; a car somebody no longer owns is not left there
+    local function want_(p,q) return S.has(p,q.id) or nil end
     local function apply(p)
         local pr=c.profile[p] if not pr then return false end
-        for _,q in ipairs(Perks.ITEMS) do if q.car then local want=S.has(p,q.id) or nil if (pr.owned[q.car]==true or nil)~=want then pr.owned[q.car]=want end end if q.gun and c.gun then c.gun(p,q.gun,S.has(p,q.id)) end end
+        for _,q in ipairs(Perks.ITEMS) do if q.car then local want=S.has(p,q.id) or nil if (pr.owned[q.car]==true or nil)~=want then pr.owned[q.car]=want end end if q.flat and (pr.owned[q.flat]==true or nil)~=want_(p,q) then pr.owned[q.flat]=want_(p,q) end if q.gun and c.gun then c.gun(p,q.gun,S.has(p,q.id)) end end
         c.publish(p) return true
     end
     S.apply=apply
@@ -33,7 +35,7 @@ function Perks.server(c)
         for _,q in ipairs(Perks.ITEMS) do
             if c.owner(p) then own[q.id]=true
             elseif Perks.PASS[q.id]>0 and not own[q.id] then local known=false for _=1,3 do local ok,yes=pcall(Market.UserOwnsGamePassAsync,Market,p.UserId,Perks.PASS[q.id]) if ok then own[q.id]=yes==true or nil known=true break end task.wait(1.5) end
-                if not known then local pr=c.profile[p] if pr and pr.owned[q.car or q.gun or ""] then own[q.id]=true end end end -- Roblox does not answer: he keeps what he had
+                if not known then local pr=c.profile[p] if pr and pr.owned[q.car or q.gun or q.flat or ""] then own[q.id]=true end end end -- Roblox does not answer: he keeps what he had
         end
         show(p) S.ready[p]=apply(p)
     end
@@ -104,7 +106,7 @@ function Perks.client(c)
     local function press(q)
         local pass=Perks.PASS[q.id]
         if K.has(q.id) then
-            if q.car then K.note="Машина в вашем гараже. Выберите её в паркинге" elseif q.gun then K.note="Миниган у вас. Возьмите его в списке оружия"
+            if q.car then K.note="Машина в вашем гараже. Выберите её в паркинге" elseif q.gun then K.note="Миниган у вас. Возьмите его в списке оружия" elseif q.flat then K.note="Это ваш дом. Вход с Шестой авеню, знак «Д» на карте"
             else K.close() if net then net:FireServer("call",q.id) end return end
             K.draw() return
         end
@@ -128,7 +130,7 @@ function Perks.client(c)
             local a=box(list,"Card_"..q.id,tall and 2 or (i-1)*(cw+10)+2,(tall and (i-1)*(ch+10) or 0)+2,cw-4,ch-(tall and 0 or 8)-4,0x161D26,nil,16) local e=Instance.new("UIStroke") e.Color=rgb(q.color) e.Transparency=K.focus==q.id and 0 or .55 e.Thickness=K.focus==q.id and 2.5 or 1.4 e.Parent=a
             local cw=cw-4 local ph=ch-(tall and 0 or 8)-150 show(a,8,8,cw-16,ph,q)
             write(a,"Kind",q.kind,14,ph+10,cw-28,18,q.color,11,heavy) write(a,"Name",q.title,14,ph+26,cw-28,26,0xF3F6F9,18,heavy) write(a,"Text",q.text,14,ph+51,cw-28,46,0xA9B4BF,12,plain,true)
-            local mine=K.has(q.id) local pass=Perks.PASS[q.id] local label=mine and (q.car and "В ГАРАЖЕ" or q.gun and "У ВАС" or q.id=="scooter" and "ВЫЗВАТЬ СЮДА" or "ВЫЗВАТЬ ОХРАНУ") or pass==0 and "СКОРО  •  "..q.price.." R$" or "КУПИТЬ ЗА "..q.price.." R$"
+            local mine=K.has(q.id) local pass=Perks.PASS[q.id] local label=mine and (q.car and "В ГАРАЖЕ" or (q.gun or q.flat) and "У ВАС" or q.id=="scooter" and "ВЫЗВАТЬ СЮДА" or "ВЫЗВАТЬ ОХРАНУ") or pass==0 and "СКОРО  •  "..q.price.." R$" or "КУПИТЬ ЗА "..q.price.." R$"
             local b=box(a,"Buy_"..q.id,10,ph+98,cw-20,40,mine and 0x2C3742 or pass==0 and 0x2C3742 or 0xFFC94A,"TextButton",12) b.Text=label b.TextSize=14 b.Font=heavy b.TextColor3=rgb((mine or pass==0) and 0xF3F6F9 or 0x14171B)
             local fn=function() press(q) end K.acts[q.id]=fn b.Activated:Connect(fn)
         end
@@ -141,7 +143,7 @@ function Perks.client(c)
         for _,o in ipairs(shows) do if o.m and o.f.Parent then if not o.still then o.a+=dt*.4 end local r=o.far*(o.k<1.3 and 1.18 or 1) o.cam.CFrame=CFrame.lookAt(V(math.sin(o.a)*r,r*.24+o.mid,-math.cos(o.a)*r),V(0,o.mid,0)) end end
     end
     player:GetAttributeChangedSignal("Perks"):Connect(function() if K.on then K.draw() end end)
-    game:GetService("ProximityPromptService").PromptTriggered:Connect(function(q) local h=q.Parent local id=h and h:GetAttribute("Perk") if id and Perks.byId[id] then K.open(id) end end)
+    game:GetService("ProximityPromptService").PromptTriggered:Connect(function(q) local h=q.Parent local id=q:GetAttribute("Perk") or h and h:GetAttribute("Perk") if id and Perks.byId[id] then K.open(id) end end)
     task.spawn(function()
         net=store:WaitForChild("PerksNet",90) if not net then return end K.net=net net:FireServer("ready")
         net.OnClientEvent:Connect(function(op,id) if op=="bought" then local q=Perks.byId[id] K.note=q.title.." теперь ваш!" if K.on then K.draw() else c.message(q.title.."  •  ТЕПЕРЬ ВАШ") end if c.chime then c.chime() end end end)

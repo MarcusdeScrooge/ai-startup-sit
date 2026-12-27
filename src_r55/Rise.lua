@@ -9,7 +9,7 @@ local function money(n) return "$"..(tostring(math.floor(n)):reverse():gsub("(%d
 Rise.money=money
 function Rise.ladder(R) -- the homes from the cheapest to the dearest
     if Rise.list then return Rise.list end
-    local t={} for _,f in ipairs(R.flats) do t[#t+1]=f end
+    local t={} for _,f in ipairs(R.flats) do if not f.perk then t[#t+1]=f end end
     table.sort(t,function(a,b) return a.price<b.price end)
     for i,f in ipairs(t) do t[f.id]=i end
     Rise.list=t
