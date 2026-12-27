@@ -1159,6 +1159,18 @@
     "assetId": "75717786333989",
     "type": "Model"
   },
+  "models/r82_civic_v3.glb": {
+    "assetId": "82862205562321",
+    "type": "Model"
+  },
+  "models/r82_illinois_t3.glb": {
+    "assetId": "101484760155374",
+    "type": "Model"
+  },
+  "models/r82_taxi_t3.glb": {
+    "assetId": "106885601951009",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
