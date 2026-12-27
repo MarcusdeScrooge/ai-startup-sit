@@ -270,7 +270,7 @@ function UI.create(G,player,input,R,palette,action)
             "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk  •  jkazulyblanco  •  vicent091036  •  zhe_kan  •  SDC PERFORMANCE  •  pranav27  •  MAX HORDIN  •  jkazulyblanco  •  vicent091036  •  teofels  •  robinmikart  •  San.Dro  •  ngon_3d  •  myedsu  •  turbopurr  •  Ivan_Mudriakov  •  tamminen  •  aeroux  •  kuwalol93  •  MirzaArrafiERV_45  •  Lopo3D  •  GRIP420  •  irs1182  •  Crimexix",
             "",
             "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
-            "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4  •  choppar  •  AndreiVNK  •  artsandmaterials  •  eireni",
+            "fertator99  •  artem.velet  •  dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4  •  choppar  •  AndreiVNK  •  artsandmaterials  •  eireni",
             "",
             "ГОРОД",
             "DanielZhabotinsky — дома центра и таунхаусы",

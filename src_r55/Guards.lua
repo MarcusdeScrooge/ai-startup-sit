@@ -72,7 +72,7 @@ end
 -- last fight), warn (a drawn weapon that near is a threat), tag, look, once (never come back)
 function Guards.group(o)
     local g=o g.men={} g.foes={} g.clocks={} g.fresh=0
-    g.reach=g.reach or 16 g.hear=g.hear or 70 g.cap=g.cap or 4 g.stars=g.stars or 2 g.respawn=g.respawn or 150 g.near=g.near or 300
+    g.reach=g.reach or 16 g.hear=g.hear or 70 g.cap=g.cap or 4 g.stars=g.stars or 2 g.respawn=g.respawn or 150 g.near=g.near or 300 g.sight=g.sight or 110
     groups[#groups+1]=g
     return g
 end

@@ -309,11 +309,12 @@ function Life.client(c)
         for _,p in ipairs(game:GetService("Players"):GetPlayers()) do
             if p~=player and not p:GetAttribute("InApartment") and not p:GetAttribute("InParking") then
                 local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart") local at=p:GetAttribute("OnFoot") and r and r.Position or p:GetAttribute("CarPos")
-                if typeof(at)=="Vector3" then seen[#seen+1]={key="p"..p.UserId,icon="friend",color=0x5CC8FF,name=p.DisplayName,x=at.X,z=at.Z} end
+                if typeof(at)=="Vector3" then seen[#seen+1]={key="p"..p.UserId,icon="friend",color=p:GetAttribute("GangC") and G.gangs and G.gangs.color(p:GetAttribute("GangC")) or 0x5CC8FF,name=p.DisplayName,x=at.X,z=at.Z} end
             end
         end
         if player:GetAttribute("OnFoot") and not player:GetAttribute("NoCar") then local v=c.state() if v and v.x then seen[#seen+1]={key="car",icon="mycar",color=0xFFFFFF,x=v.x,z=v.z} end end
         local cash_=G.convoy and G.convoy.pin if cash_ and cash_.p.Y> -100 then seen[#seen+1]={key="cash",icon="cash",color=0x9BE36C,x=cash_.p.X,z=cash_.p.Z} end
+        if G.gangs then G.gangs.pins(seen) end
         for i,k in ipairs(street.cops or {}) do if not k.dead and k.v then seen[#seen+1]={key="cop"..i,icon="police",color=0x6FA8FF,x=k.v.x,z=k.v.z} end end
         return seen
     end

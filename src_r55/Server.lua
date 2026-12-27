@@ -1081,6 +1081,7 @@ local function arm(p,character)
             -- R85: what was in his hand lies where he fell, and somebody else may take it
             local t=character:FindFirstChildWhichIsA("Tool") local k=t and t:GetAttribute("Kind") local r=character:FindFirstChild("HumanoidRootPart")
             if r and k and k~="pistol" and WEAPONS[k] and not WEAPONS[k].melee and not WEAPONS[k].pass and Atelier.guards and not p:GetAttribute("Ride") then pcall(Atelier.guards.drop,k,r.Position) end
+            if Atelier.gang then pcall(Atelier.gang.fell,p) end
             bust(p,"wasted")
         end)
     end
@@ -1109,7 +1110,7 @@ local function hooked(p)
 end
 Players.PlayerAdded:Connect(hooked)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(hooked,p) end
-Players.PlayerRemoving:Connect(function(p) Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
+Players.PlayerRemoving:Connect(function(p) if Atelier.gang then Atelier.gang.gone(p) end Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil carAt[p]=nil carBearing[p]=nil carStamp[p]=nil seenAt[p]=nil shotAt[p]=nil bustAt[p]=nil collisionAt[p]=nil earnWindow[p]=nil end)
 local Wanted={}
 -- R80: stars are earned. Deeds are added up; the next star comes when the sum has reached its level AND some time has passed since
 -- the last one. So one killed officer is not a star any more, and five stars are the end of a long fight, not of three shots.
@@ -1360,9 +1361,10 @@ function Atelier.cannonCar(i) local m=type(i)=="number" and require(store.Motors
 Force.share=function(p) local m=Atelier.driven(p) return m and m.armour or 1 end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
+    if by and by~=v and Atelier.gang and (Atelier.gang.mates(by,v) or by:GetAttribute("Peace") or v:GetAttribute("Peace")) then return end -- R90
     amount*=Force.share(v)
     local left=math.max(0,(v:GetAttribute("CarHealth") or 100)-amount)
-    if left<=0 then Atelier.blow(v,by) else v:SetAttribute("CarHealth",left) end
+    if left<=0 then if by and by~=v and Atelier.gang then Atelier.gang.last[v]={p=by,t=os.clock()} pcall(Atelier.gang.fell,v) end Atelier.blow(v,by) else v:SetAttribute("CarHealth",left) end
     if by then armsRemote:FireClient(by,"mark",left<=0 and 3 or 1) if stars(by)==0 then Wanted.add(by,1,"car") end end
 end
 -- a bullet of p struck the car of another player on p's device: the car must be near the line of the last shot
@@ -1410,6 +1412,7 @@ function Atelier.blaze(p,pos,w,params)
                     local block=workspace:Raycast(pos+Vector3.new(0,2,0),r.Position-pos-Vector3.new(0,2,0),params)
                     if d.Magnitude<=w.radius*.85 and (who==p or not block or block.Instance:IsDescendantOf(m)) then
                         if who==p then R.damagePlayer(p,h,5,pos)
+                        elseif who then if Atelier.gang then Atelier.gang.strike(p,who,h,9,pos) end
                         elseif not who then
                             m:SetAttribute("LastHit",d.Magnitude>.1 and d.Unit*.4 or Vector3.new(0,0,.4))
                             h:TakeDamage(i==1 and w.damage or 11) if i==1 or h.Health<=0 then armsRemote:FireClient(p,"mark",h.Health<=0 and 3 or 1) end
@@ -1443,7 +1446,8 @@ function Atelier.detonate(f,pos)
             local block=workspace:Raycast(pos,diff,f.params)
             if diff.Magnitude<w.radius and (who==p or not block or block.Instance:IsDescendantOf(m)) then
                 local hurt=w.damage*(1-(diff.Magnitude/w.radius)^2)
-                if who==p then R.damagePlayer(p,h,math.min(90,hurt*.7),pos) -- too close to one's own blast; other players on foot are safe
+                if who==p then R.damagePlayer(p,h,math.min(90,hurt*.7),pos) -- too close to one's own blast
+                elseif who then if Atelier.gang and Atelier.gang.strike(p,who,h,hurt,pos) then armsRemote:FireClient(p,"mark",h.Health<=0 and 3 or 1) end
                 elseif not who then
                     m:SetAttribute("LastHit",diff/math.max(diff.Magnitude,.1))
                     h:TakeDamage(hurt) armsRemote:FireClient(p,"mark",h.Health<=0 and 3 or 1)
@@ -1505,6 +1509,10 @@ do
             json=function(t) return HttpService:JSONEncode(t) end,mark=Atelier.changed,spend=function(p,sum) return Economy.spend(p,sum,"black_market") end,
             add=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
         Atelier.liberty=require(store:WaitForChild("Liberty")).server({R=R,store=store,players=Players,Guards=Atelier.guards})
+        Atelier.gang=require(store:WaitForChild("Gang")).server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=profile,Economy=Economy,Guards=Atelier.guards,place=Atelier.guards.place,
+            touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,wanted=function(p,n,why) Wanted.add(p,n,why) end,
+            mates=function(p,q) local ride=Atelier.ride return ride~=nil and (ride.driver(p)==q or ride.driver(q)==p) end,hurt=function(p,h,damage,from) R.damagePlayer(p,h,damage,from) end,
+            event=function(p,kind) if Atelier.career then pcall(Atelier.career.event,p,kind) end end})
     end)
     if not ok then warn("[NYD] guards: "..tostring(err)) end
 end
@@ -1570,12 +1578,14 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
             local m=model and model:FindFirstChildOfClass("Humanoid")
             if not m or checked[m] then continue end
             checked[m]=true
-            if m:IsA("Humanoid") and m.Health>0 and m.Parent~=c and not Players:GetPlayerFromCharacter(m.Parent) then
+            if m:IsA("Humanoid") and m.Health>0 and m.Parent~=c then
+                local who=Players:GetPlayerFromCharacter(m.Parent)
                 local r=m.Parent:FindFirstChild("HumanoidRootPart")
                 if r then
                     local d=r.Position-root.Position
                     local wall=workspace:Raycast(root.Position,d,ray) -- not through walls
                     if d.Magnitude<spec.range and d.Magnitude>.1 and look:Dot(Vector3.new(d.X,0,d.Z).Unit)>.45 and (not wall or wall.Instance:IsDescendantOf(m.Parent)) then
+                        if who then if Atelier.gang and Atelier.gang.strike(p,who,m,spec.damage,root.Position) then armsRemote:FireAllClients("melee",p.UserId,r.Position,m.Health<=0) end continue end
                         m.Parent:SetAttribute("LastHit",look*.8)
                         m:TakeDamage(spec.damage)
                         if spec.damage>=25 then m:ChangeState(Enum.HumanoidStateType.FallingDown) end
@@ -1600,7 +1610,7 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
     if typeof(target)=="Instance" and target:IsA("BasePart") and target.Name=="HumanoidRootPart" and typeof(offset)=="Vector3" and offset.Magnitude<4.5 and target:IsDescendantOf(workspace) then
         local m=target.Parent local th=m and m:FindFirstChildOfClass("Humanoid")
         local want=target.Position+offset-origin local along=want:Dot(base)
-        if th and th.Health>0 and not Players:GetPlayerFromCharacter(m) and along>0 and want.Magnitude<=spec.range
+        if th and th.Health>0 and along>0 and want.Magnitude<=spec.range
             and (want-base*along).Magnitude<=1.2+math.min(target.AssemblyLinearVelocity.Magnitude,24)*.3 then base=want.Unit end
     end
     local bloom=Atelier.shoot.bloom(Atelier.bloom[p],math.max(0,gap+spec.rate),0) Atelier.bloom[p]=Atelier.shoot.bloom(bloom,0,1)
@@ -1633,6 +1643,9 @@ armsRemote.OnServerEvent:Connect(function(p,op,origin,direction,ads,requestTool,
                     end
                 end)
                 if model:GetAttribute("Police") then Wanted.add(p,1,"taser") end
+            elseif victim and victim.Health>0 and Players:GetPlayerFromCharacter(model) then -- R90: another player
+                local head=part.Name=="Head"
+                if not spec.taser and Atelier.gang and Atelier.gang.strike(p,Players:GetPlayerFromCharacter(model),victim,spec.damage*(head and 1.8 or 1)*Atelier.shoot.fade(k,spec.range,(hitPos-origin).Magnitude),origin) then struck=victim.Health<=0 and (head and 4 or 3) or head and 2 or 1 end
             elseif victim and victim.Health>0 and not Players:GetPlayerFromCharacter(model) then
                 local head=part.Name=="Head"
                 model:SetAttribute("LastHit",dir*(spec.pellets>1 and .7 or 1))

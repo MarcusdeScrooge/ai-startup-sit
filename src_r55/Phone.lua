@@ -241,7 +241,7 @@ function Phone.client(c)
         K.patrolNav,K.patrolPrevious,K.patrolManual,K.patrolStoryKey,K.patrolStorySpot=nil,nil,nil,nil,nil
     end
     -- ===================================================================== the phone itself
-    local view,page,sub=nil,"today",{today="earn",stories="letters",album="places",levels="homes",people="list"}
+    local view,page,sub=nil,"today",{today="earn",stories="letters",album="places",levels="homes",people="gang"}
     local draw
     local function readStories()
         K.unread=0 dot.Visible=false
@@ -500,8 +500,13 @@ function Phone.client(c)
         s.CanvasPosition=Vector2.new(0,K.at or 0)
     end
     function pages.people(p,w,h)
-        tabs(p,w,"people",{{"list","ЛЮДИ"},{"patrol","ДЕЖУРСТВО"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
+        tabs(p,w,"people",{{"gang","БАНДА"},{"list","ЛЮДИ"},{"patrol","СЛУЖБА"},{"guests","ГОСТИ"},{"showcase","АВТО"}},50)
         p=box(p,0,56,w,h-56,ink,1) h-=56
+        if sub.people=="gang" then
+            if G.gangs then G.gangs.page(p,w,h,{box=box,text=text,para=para,button=button,scroll=scroll,tall=tall,left=left,mid=mid,heavy=heavy,draw=function() if view and page=="people" and sub.people=="gang" then draw() end end,close=function() K.close() end,
+                colors={panel=panel,line=line,ink=ink,paper=paper,dim=dim,mint=mint,amber=amber}}) end
+            return
+        end
         if sub.people=="showcase" then
             local E=G.estate local st=E and E.showcaseState or {rows={}} local detail=st.detail
             local card=box(p,0,0,w,112,st.showing and 0x15291F or panel,0,16) card.Name="ShowcaseCard"

@@ -58,6 +58,7 @@ Force.looks={
     swat={health=175,vest=0x15171A,cloth=0x1A1D22,legs=0x1A1D22,helmet=0x121417,mask=0x101215,tag="SWAT"},
     army={health=195,vest=0x4A4F36,cloth=0x565C40,legs=0x4B5138,helmet=0x434A31,mask=0x5A5F45,tag="АРМИЯ"},
     dealer={health=100,cloth=0x2B2D33,legs=0x1C1E22,helmet=0x17181B,mask=0x17181B,tag=""},
+    thug={health=105,cloth=0x6B2A26,legs=0x23262C,mask=0x1B1D21,plain=true,tag=""}, -- R90: people of the districts
     guard={health=130,vest=0x1C2A44,cloth=0x55606B,legs=0x23272D,helmet=nil,tag="ОХРАНА"},
 }
 Force.assets={{"r73_swat",116201699153782},{"r73_cash",88635211915267},{"r68_air",91848249559964},{"r68_tank",107129880071659},{"r68_vest",140471389148059}}
@@ -542,7 +543,7 @@ function Force.outfit(m,look) -- the same figure as a patrol officer, a man in a
             local s=p:FindFirstChildOfClass("SpecialMesh") or Instance.new("SpecialMesh") s.MeshType=Enum.MeshType.Sphere s.Scale=V(1.08,1.3,1.08) s.Parent=p if w then w.Enabled=true end
         elseif p.Name=="Brim" and q.helmet then local w=p:FindFirstChildOfClass("WeldConstraint") if w then w.Enabled=false end p.Size=V(1.2,.3,.2) p.CFrame=m.Head.CFrame*C(0,.16,-.6) p.Color=rgb(24,30,34) p.Material=Enum.Material.Glass p.Reflectance=.25 if w then w.Enabled=true end
         elseif (p.Name=="Cap" or p.Name=="Brim") then p.Color=hx(q.legs)
-        elseif p.Name=="Badge" and q.helmet then p.Transparency=1
+        elseif p.Name=="Badge" and (q.helmet or q.plain) then p.Transparency=1
         elseif p.Name=="Tag" then local g=p:FindFirstChildOfClass("SurfaceGui") local t=g and g:FindFirstChildOfClass("TextLabel") if t then t.Text=q.tag end p.Color=legs end
     end
     if q.mask then

@@ -1378,6 +1378,7 @@ function A.robTick()
             end
         end
     end
+    if mine==nil and G.gangs and pos and street.on then local a1,a2,far_,at_,part,col=G.gangs.goal(pos) if a1 then mine=true line(a1,a2,far_,at_,part,col) end end -- R90: the district one stands in
     if mine==nil then line(nil) end
 end
 -- ===================================================================== every frame

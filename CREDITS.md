@@ -242,3 +242,7 @@ R88, старые машины (модели с Sketchfab, CC BY 4.0; знаки
 
 R89, броневик BASTION (спецназ и армия; модель с Sketchfab, CC BY 4.0; знаки убраны, крыша и двери подготовлены, перекрашен):
 - «SISU GTP 4x4 Armored Vehicle», tamminen, https://sketchfab.com/3d-models/ed875358ba4d458d9761ada7821497b7
+
+R90, лагеря районов (модели с Sketchfab, CC BY 4.0; упрощены и перекрашены; остальное в лагере сделано для игры):
+- «Barricade Sandbags LOD0», fertator99, https://sketchfab.com/3d-models/18d348bd76004edd9a1c39155970382d
+- «Rusty Burn Barrel», artem.velet, https://sketchfab.com/3d-models/501f399b21c844948d374607eca0b623
