@@ -1911,6 +1911,62 @@
     "assetId": "114194178688054",
     "type": "Model"
   },
+  "models/r97_duck.glb": {
+    "assetId": "80794566310411",
+    "type": "Model"
+  },
+  "models/r97_garland.glb": {
+    "assetId": "78405072288855",
+    "type": "Model"
+  },
+  "models/r97_gate.glb": {
+    "assetId": "91413372717432",
+    "type": "Model"
+  },
+  "models/r97_kiosk.glb": {
+    "assetId": "107098579769693",
+    "type": "Model"
+  },
+  "models/r97_lamp.glb": {
+    "assetId": "77895589063631",
+    "type": "Model"
+  },
+  "models/r97_ring.glb": {
+    "assetId": "101655665895800",
+    "type": "Model"
+  },
+  "models/r97_swing.glb": {
+    "assetId": "106665519075158",
+    "type": "Model"
+  },
+  "models/r97_tower.glb": {
+    "assetId": "114609283091158",
+    "type": "Model"
+  },
+  "models/r97_track1.glb": {
+    "assetId": "114069024798604",
+    "type": "Model"
+  },
+  "models/r97_track2.glb": {
+    "assetId": "95874192705873",
+    "type": "Model"
+  },
+  "models/r97_track3.glb": {
+    "assetId": "121410036871702",
+    "type": "Model"
+  },
+  "models/r97_track4.glb": {
+    "assetId": "70552450233050",
+    "type": "Model"
+  },
+  "models/r97_train.glb": {
+    "assetId": "126277944727571",
+    "type": "Model"
+  },
+  "models/r97_wheel.glb": {
+    "assetId": "71907364598521",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
