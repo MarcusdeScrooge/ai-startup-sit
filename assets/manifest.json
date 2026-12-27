@@ -1771,6 +1771,26 @@
     "assetId": "101126838245152",
     "type": "Model"
   },
+  "models/r91_bolide_t3.glb": {
+    "assetId": "118621280822007",
+    "type": "Model"
+  },
+  "models/r91_bolide_v3.glb": {
+    "assetId": "84413552283449",
+    "type": "Model"
+  },
+  "models/r91_cab_bolide.glb": {
+    "assetId": "87163132401822",
+    "type": "Model"
+  },
+  "models/r91_ramp_t3.glb": {
+    "assetId": "128941276401834",
+    "type": "Model"
+  },
+  "models/r91_ramp_v3.glb": {
+    "assetId": "75685831042695",
+    "type": "Model"
+  },
   "models/r91_scooter.glb": {
     "assetId": "86576433161173",
     "type": "Model"
