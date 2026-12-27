@@ -4624,7 +4624,10 @@ assert(Motors[index].police and not street.on and rig.bar and#rig.bar==4 and yes
 command("hop")frames(12)assert(street.wail==nil and not G.sirenOn,"the siren does not stop")command("hop")frames(3)assert(street.wail,"the siren does not start")
 G.sirenOn=false player:SetAttribute("Wanted",0)chase.clear()frames(3)
 end
-for i,m in ipairs(Motors)do if m.id=="street_police97"then index=i end end spawn()G.sirenOn=true place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})local most=0 for q=1,420 do v.speed=70 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 v.failed=false v.crashComplete=false if v.z>3900 then v.z=1300 end frames(1,1/30,10)local c_=0 for _,a in ipairs(flow.cars)do if a.sirenNear then c_+=1 end end most=math.max(most,c_)end
+for i,m in ipairs(Motors)do if m.id=="street_police97"then index=i end end spawn()G.sirenOn=true place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})local most,seen_=0,0
+for q=1,40 do frames(15,1/30,10)local best,bd for _,a in ipairs(flow.cars)do if a.e and a.obj and not a.curve and a.velocity>8 then local d=(a.x-v.x)^2+(a.z-v.z)^2 if not bd or d<bd then best,bd=a,d end end end
+if best then seen_+=1 for _=1,14 do local fx,fz=math.sin(best.yaw),-math.cos(best.yaw)v.x,v.z,v.y=best.x-fx*45+fz*9,best.z-fz*45-fx*9,best.y v.yaw,v.travel,v.speed=best.yaw,best.yaw,60 v.failed=false v.crashComplete=false frames(1,1/30,10)if best.sirenNear then most+=1 end end end if most>20 then break end end
+report("POLICE83 followed",seen_,"sirens",flow.sirens and#flow.sirens,"speed",math.floor(v.speed))
 report("POLICE83 cars that hear it",most)assert(most>0,"nobody hears the siren")G.sirenOn=false frames(3)report("POLICE83 PASS")
 end)
 local function marcher(ch)
