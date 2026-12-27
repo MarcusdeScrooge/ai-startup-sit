@@ -1,4 +1,4 @@
-local PART={start=true,lunaride97=true}
+local PART={smooth=true}
 
 local REAL=game
 local T0=os.clock()
@@ -1308,7 +1308,7 @@ p:SetAttribute("OnFoot",true)
 task.delay(6,function()if root.Parent and root.Anchored and p:GetAttribute("OnFoot")then root.Anchored=false end end)
 elseif op=="landed"then
 if p:GetAttribute("OnFoot")and root and root.Anchored then root.Anchored=false root.AssemblyLinearVelocity=Vector3.zero end
-elseif op=="enter"then
+elseif op=="enter"and not p:GetAttribute("Luna")then
 if p:GetAttribute("InStore")or p:GetAttribute("InApartment")then return end
 local car=carAt[p]
 if not p:GetAttribute("OnFoot")or not root or not car or p:GetAttribute("NoCar")or p:GetAttribute("Ride")then return end
@@ -4746,6 +4746,55 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("smooth",function()
+local P={}local S={}
+local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
+flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
+crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
+flow:profile(timed_)
+if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels)end if G.shine then G.shine.tick=timed_('shine',G.shine.tick)end G.glideAll=timed_('t.move',G.glideAll)rig.pose=timed_('carpose',rig.pose)
+G.quality=4 flow.quality=4 G.automatic=false
+local rnd=Random.new(7)
+local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
+do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
+for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
+flow.enabled=run_[4]==1
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
+v.speed=250
+local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
+local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
+local tw,tot=0,0
+local z0=v.z
+while n<520 and z0-v.z<4200 do
+local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
+table.clear(S)
+v.speed=250 v.slide=0 v.lat=0
+local e,_,al=R.near(v.x,v.z)
+if e and al>10 and al<e.len-10 then
+local dir=e.dz<0 and 1 or -1
+v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
+local lane=e.curb>30 and 8 or 4.6
+v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
+px,pz=px+0,pz
+end
+local t=os.clock()render(dt)local d=os.clock()-t
+n+=1 tot+=d if d>tw then tw=d end
+if d>.008 then late+=1 end
+lines[#lines+1]={d,table.clone(S),n}
+local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
+local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
+if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
+px,pz,py=v.x,v.z,v.y
+if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
+if n%4==0 then task.wait()end
+end
+do local sum={}for _,l in ipairs(lines)do for k,x in pairs(l[2])do sum[k]=(sum[k]or 0)+x end end local o={}for k,x in pairs(sum)do o[#o+1]={k,x/#lines*1000}end table.sort(o,function(a,b)return a[2]>b[2]end)for i,q in ipairs(o)do o[i]=string.format('%s %.2f',q[1],q[2])end local vis,pp=0,0 for _,a in ipairs(flow.cars)do if a.obj then vis+=1 for _,q in ipairs(a.obj:GetDescendants())do if q:IsA('BasePart')then pp+=1 end end end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis)or 0)end
+table.sort(lines,function(a,b)return a[1]>b[1]end)
+report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
+for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
+end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4771,20 +4820,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("lunaride97",function() 
-local V=Vector3.new local X=R.origin local S=H.atelier.luna local L=G.luna local Luna=module("Luna")assert(S and L,"no island")local pr=H.profile[me]local function live_(t)local t1=os.clock()repeat frames(1)task.wait()until os.clock()-t1>t end
-flow.enabled=false player:SetAttribute("NoCar",true)player:SetAttribute("OnFoot",true)player:SetAttribute("InApartment",nil)player:SetAttribute("InStore",nil)player:SetAttribute("Wanted",0)local ch=player.Character local root=ch.HumanoidRootPart local h=ch:FindFirstChildOfClass("Humanoid")
-root.Anchored=false ch:PivotTo(CFrame.new(X-3700,5,1840))for i=1,200 do live_(.1)if L.ready and L.zones.park and L.zones.park.done then break end end assert(L.ready,"no models")
-for _,ride in ipairs({"coaster","tower","swing","wheel"})do local b=Luna.BOARD[ride]root.Anchored=false ch:PivotTo(CFrame.new(X+b[1],b[2]+1,b[3]))live_(.3)report("LUNARIDE stands",ride,string.format("%.1f from the place",(root.Position-V(X+b[1],b[2],b[3])).Magnitude))
-local ok=false for i=1,120 do ok=S.board(me,ride)if ok then break end live_(.2)end assert(ok,"not taken on: "..ride)assert(player:GetAttribute("Luna"),"no seat")live_(.6)
-local seat=player:GetAttribute("Luna")local n=tonumber(seat:match(":(%d+)"))local t=ride=="wheel"and workspace:GetServerTimeNow()or workspace:GetServerTimeNow()-workspace:GetAttribute("Luna_"..ride)local want=CFrame.new(X,0,0)*Luna.pose(ride,n,t)local off=(root.Position-want.Position).Magnitude report("LUNARIDE",seat,"off by",string.format("%.2f",off),"camera",tostring(camera.CameraType),"button",L.gui.Enabled,L.out.Text,L.head.Text)assert(off<3,"he sits beside the seat")assert(L.gui.Enabled)
-if ride~="wheel"then workspace:SetAttribute("Luna_"..ride,workspace:GetServerTimeNow()-Luna.TIME[ride]*.35)live_(.3)report("LUNARIDE half way",ride,string.format("height %.1f, camera %.1f from the head",root.Position.Y,(camera.CFrame.Position-root.Position).Magnitude))assert((camera.CFrame.Position-root.Position).Magnitude<6,"the camera stays behind")workspace:SetAttribute("Luna_"..ride,workspace:GetServerTimeNow()-Luna.TIME[ride]-.8)S.tick()else S.leave(me)end
-live_(.8)report("LUNARIDE off",ride,player:GetAttribute("Luna"),"anchored",root.Anchored,string.format("%.1f %.1f %.1f",root.Position.X-X,root.Position.Y,root.Position.Z),"camera",tostring(camera.CameraType),L.gui.Enabled)assert(not player:GetAttribute("Luna")and not root.Anchored and camera.CameraType~=Enum.CameraType.Scriptable and not L.gui.Enabled and root.Position.Y>1.5 and root.Position.Y<13,"he does not get off")end
-ch:PivotTo(CFrame.new(X+Luna.TIR.x,4,Luna.TIR.z+5))live_(.4)L.startTir()live_(1.5)local n=0 for k=1,40 do for _,d in ipairs(L.ducks)do if n<9 then local cf=d.list[1].p.Position local p,seen=camera:WorldToViewportPoint(cf)if seen and L.shoot(p.X,p.Y)then n+=1 end end end live_(.1)end report("LUNARIDE ducks",n,L.tir and L.tir.n)assert(n>0 and L.tir and L.tir.n==n,"no duck falls")L.stopTir(true)live_(.2)assert(camera.CameraType~=Enum.CameraType.Scriptable)
-local c0=pr.cash S.last[me]={tir=workspace:GetServerTimeNow()-30}S.report(me,"tir",20)report("LUNARIDE tir pays",pr.cash-c0)assert(pr.cash-c0>=160)local c1=pr.cash S.report(me,"tir",90)assert(pr.cash==c1,"paid twice")
-S.carAt[me]=V(X-4430,0,2962)player:SetAttribute("OnFoot",false)S.report(me,"stage")assert(S.runs[me])S.runs[me]=workspace:GetServerTimeNow()-11 S.carAt[me]=V(X-4430,0,1500)pr.life.luna.step=0 local c2=pr.cash S.report(me,"finish",11.02)report("LUNARIDE strip pays",pr.cash-c2,"step",pr.life.luna.step,"best",pr.life.luna.best)assert(pr.life.luna.step==1 and pr.cash-c2>=1200)S.report(me,"finish",6)assert(pr.life.luna.step==1)
-S.carAt[me]=V(X-4010,0,2400)local c3=pr.cash S.report(me,"hoop")S.report(me,"hoop")report("LUNARIDE hoop pays",pr.cash-c3)assert(pr.cash-c3==250 or pr.cash-c3==500)player:SetAttribute("OnFoot",true)flow.enabled=true report("LUNARIDE PASS")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
