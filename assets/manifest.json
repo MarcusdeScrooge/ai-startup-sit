@@ -1599,6 +1599,14 @@
     "assetId": "111263971210473",
     "type": "Model"
   },
+  "models/r86_front_arms.glb": {
+    "assetId": "138666777704678",
+    "type": "Model"
+  },
+  "models/r86_room_arms.glb": {
+    "assetId": "89295980269896",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
