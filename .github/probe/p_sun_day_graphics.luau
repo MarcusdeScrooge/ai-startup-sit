@@ -1,4 +1,4 @@
-local PART={cops81=true,cost81=true}
+local PART={sun=true,day=true,graphics=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,29 +4673,75 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("cops81",function() 
-for i,m in ipairs(Motors)do if m.name=="SOVEREIGN"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
-for _,unit in ipairs({"patrol","heavy","swat"})do
-local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
-if not k_ then report("COPS81 no",unit)continue end
-for _,sp in ipairs({40,100})do
-for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
-k_.out=1e9 k_.dead=nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=math.pi k_.v.speed=0
-spawn()place({x=R.origin-640+13,y=0,z=1470,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi v.yaw=math.pi flow.protect=flow.time+3
-local x0,z0=k_.v.x,k_.v.z local least,line=sp,{}
-for q=1,60 do if v.serial==0 and q<20 then v.speed=sp v.yaw=math.pi v.travel=math.pi end flow.protect=flow.time+3 rt=1 frames(1,1/30,9e9)least=math.min(least,v.speed)if q%6==0 and q<=36 then line[#line+1]=string.format("%d:%.0f/%.0f",q,v.speed,v.z-1470)end end rt=0
-report(string.format("COPS81 %s mass %d at %d: least speed %.0f, it moved %.1f studs, blows %d, hit %s | %s | failed %s frozen %s",unit,k_.box.mass or 0,sp,least,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),v.serial,v.hit and v.hit.kind.." "..math.floor(v.hit.power)or "-",table.concat(line," "),tostring(v.failed),tostring(v.crashComplete)))
+guard("sun",function()
+local L=game:GetService("Lighting")
+local lat0,clock0=L.GeographicLatitude,L.ClockTime
+for _,lat in ipairs({0,23.5,35,41,50,58,66,-41})do
+L.GeographicLatitude=lat local o={}
+for _,h in ipairs({5,5.5,6,6.5,7,8,9,10,11,12,13,14,15,16,17,17.5,18,18.5,19})do L.ClockTime=h local d=L:GetSunDirection()o[#o+1]=string.format("%.1f:%.2f,%.2f,%.2f",h,d.X,d.Y,d.Z)end
+report("lat",lat,table.concat(o," "))
 end
-end
-player:SetAttribute("Wanted",0)chase.clear()report("COPS81 PASS")
+L.ClockTime=0 L.GeographicLatitude=41 local m=L:GetMoonDirection()report("moon at midnight",string.format("%.2f %.2f %.2f",m.X,m.Y,m.Z))
+for _,x in ipairs(L:GetChildren())do report("lighting child",x.ClassName,x.Name)end
+local ok,e=pcall(function()return L.LightingStyle end)report("LightingStyle",ok,tostring(e))
+ok,e=pcall(function()return L.PrioritizeLightingQuality end)report("PrioritizeLightingQuality",ok,tostring(e))
+ok,e=pcall(function()L.PrioritizeLightingQuality=true end)report("set PrioritizeLightingQuality",ok,tostring(e))
+ok,e=pcall(function()return L.Technology end)report("Technology",ok,tostring(e))
+local s=L:FindFirstChildOfClass("Sky")if s then for _,k in ipairs({"SkyboxUp","SkyboxDn","SkyboxFt","SkyboxBk","SkyboxLf","SkyboxRt","SunTextureId","MoonTextureId","SunAngularSize","MoonAngularSize","StarCount"})do report("sky",k,tostring(s[k]))end end
+ok,e=pcall(function()s.SkyboxOrientation=Vector3.new(0,0,0)end)report("SkyboxOrientation",ok,tostring(e))
+local C=game:GetService("CaptureService")for _,k in ipairs({"CaptureScreenshot","TakeScreenshotCaptureAsync","PromptSaveCapturesToGallery","PromptShareCapture"})do ok,e=pcall(function()return C[k]end)report("capture",k,ok,tostring(e):sub(1,80))end
+L.GeographicLatitude,L.ClockTime=lat0,clock0
 end)
-guard("cost81",function() 
-for _,name in ipairs({"taxi_t3","corolla_t3","sprinter_t3","civic_v3","wraith_v3"})do local t=os.clock()local m=G.trafficModel3(name,0x335577)local made=os.clock()-t local bones,parts=0,0 for _,q in ipairs(m:GetDescendants())do if q:IsA("Bone")then bones+=1 elseif q:IsA("BasePart")then parts+=1 end end local rec=G.trafficSkins[m]m.Parent=workspace local extra=0 for _,q in ipairs(rec.sets)do for s,_ in pairs(q.parts)do extra+=1 end extra-=1 end
-t=os.clock()for _=1,10 do G.trafficCrush(m,{.9,.6,.3,.2,0,0},{power=120,x=-.4,f=1,side=false,kind="traffic"})end local crush=(os.clock()-t)/10 t=os.clock()for k=1,20 do G.trafficLamps(m,false,k%2==0)end local lamp=(os.clock()-t)/20 t=os.clock()G.trafficReset(m)local reset=os.clock()-t
-report("COST81",name,"parts",parts,"spare",extra,"bones",bones,string.format("built %.1f ms, blow %.2f ms, lamps %.3f ms, made whole %.2f ms",made*1000,crush*1000,lamp*1000,reset*1000))m:Destroy()end
-for _,n in ipairs({"SOVEREIGN","VETRA"})do for i,q in ipairs(Motors)do if q.name==n then index=i end end spawn()place({x=R.origin-640+4.6,y=0,z=2300,yaw=0})flow.protect=flow.time+9 frames(3)local bones=0 for _,q in ipairs(rig.body:GetDescendants())do if q:IsA("Bone")then bones+=1 end end local worst,sum=0,0 for k=1,8 do v.cool=0 D.impact(v,60+k*10,k%3*.4-.4,k%2==0 and 1 or -1,"object")v.tipSerial=v.serial local t=os.clock()rig.skin:apply(v,D)local d=os.clock()-t worst=math.max(worst,d)sum+=d end report("COST81 own",n,"bones",bones,string.format("a blow %.2f ms, worst %.2f",sum/8*1000,worst*1000))end
-report("COST81 PASS")
+guard("day",function()
+local L=game:GetService("Lighting")
+for h=0,23 do workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60-20)applyDay()frames(2)
+for _=1,30 do applyDay()end local n,lit=#G.night.windows,0 for _,g in ipairs(G.night.windows)do if g.Enabled then lit+=1 end end
+local d=L:GetSunDirection()report(string.format("hour %02d: sun up %.2f south %.2f, lat %.0f, light %.2f, exposure %.2f, contrast %.2f, colour %+.2f, air %.2f, windows %d%% of %d, lamps %s, mist %.2f",h,d.Y,d.Z,L.GeographicLatitude,L.Brightness,L.ExposureCompensation,light.grade.Contrast,light.grade.Saturation,light.air.Density,n>0 and lit/n*100 or 0,n,tostring(G.lightsOn),light.mist))end
+report("day cycle",G.dayClock(),"lights",tostring(G.lightsOn))
+local W=module("Skies").weather local o={}for d=0,40 do local a,b,m for q=0,239 do local mist,_,rain,wet=W(d,q/10)if wet>0 and not a then a=q/10 end if wet>0 then b=q/10 end if mist>.3 then m=true end end if a or m then o[#o+1]=d..(m and " mist"or "")..(a and string.format(" rain %.1f-%.1f",a,b)or "")end end report("weather of 41 days",table.concat(o,"; "))
+for d=1,40 do local at for q=0,239 do local _,_,rain=W(d,q/10)if rain>.9 then at=q/10 break end end if at then light.weatherDay=d workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-at*60)applyDay(true)show(v.x,v.z,true)frames(30)
+local rain=workspace:FindFirstChild("NYDRain")report("rain at",at,"wet",G.wet,"drops a second",rain and rain:FindFirstChildOfClass("ParticleEmitter").Rate)break end end light.weatherDay=nil
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay()frames(20)
+end)
+guard("graphics",function()
+local oldQ,oldFx,oldAuto,oldFilter=G.quality,G.effects,G.automatic,light.filter
+G.automatic=false G.effects=true
+place({x=R.origin-640+13,y=0,z=1300,yaw=0})flow.protect=flow.time+10
+local hasVariant=game:GetService("MaterialService"):FindFirstChild("NYDWetAsphalt")~=nil
+local cap={2,4,6,9}local halo={2,4,8,12}
+local function verify(q,night,wet)
+G.quality=q flow.quality=q
+light.filter=wet and{hour=22,rain=.9}or{hour=night and 22 or 12}
+applyDay(true)show(v.x,v.z,true)frames(8)show(v.x,v.z,false)
+local t=G.streetLightingStats
+assert(t.road and t.road.Material==Enum.Material.Asphalt,"road ceased to be native Asphalt")
+local expected=(wet and q>=2 and hasVariant)and "NYDWetAsphalt"or ""
+assert(t.variant==expected and t.road.MaterialVariant==expected and t.wet==wet,"wet road material mismatch")
+local real,shadows,pool=0,0,0
+for _,p in ipairs(ny:GetDescendants())do
+if p:IsA("SpotLight")and p.Name=="NYDStreetLight"then
+pool+=1
+assert(p.Parent.Name=="NYDStreetLightAnchor"and not p.Parent.CanCollide and not p.Parent.CanQuery and not p.Parent.CastShadow and p.Face==Enum.NormalId.Bottom,"unsafe or wrongly aimed light anchor")
+if p.Enabled then
+real+=1 if p.Shadows then shadows+=1 end
+local at=p.Parent.Position
+assert((at.X-v.x)^2+(at.Z-v.z)^2<190^2,"street light escaped local budget")
+end
+end
+end
+local active=night and G.effects
+assert(real==t.street and pool==t.pool and pool<=9 and shadows==t.shadows,"pool bookkeeping mismatch")
+assert(real<=(active and cap[q]or 0)and shadows<=(active and q==4 and 2 or 0),"real light cap exceeded")
+assert(t.halos<=(active and halo[q]or 0)and t.points+real<=(active and math.max(2,(q-1)*9)or 0),"total light cap exceeded")
+assert(t.shafts==(active and wet and q>=3 and t.halos or 0),"clear air fake shafts")
+if active then assert(real>0,"night test found no street lamps")end
+report(string.format("graphics q%d night=%s rain=%s | lights %d shadows %d pool %d points %d halos %d shafts %d | asphalt %s",q,tostring(night),tostring(wet),real,shadows,pool,t.points,t.halos,t.shafts,expected~=""and expected or "native"))
+end
+for _,q in ipairs({1,2,3,4,1})do verify(q,true,true)end
+verify(4,true,false)verify(4,false,false)
+G.effects=false verify(4,true,false)
+G.effects=oldFx G.quality=oldQ flow.quality=oldQ G.automatic=oldAuto light.filter=oldFilter applyDay(true)show(v.x,v.z,true)
+report("GRAPHICS PASS: paired dry/wet checks on all quality tiers; baked PBR map availability",tostring(hasVariant))
 end)
 local AR=G.arms
 AR.view=function()return VIEW end

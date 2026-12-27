@@ -1,4 +1,4 @@
-local PART={inside82=true}
+local PART={pvp80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,33 +4673,20 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("inside82",function() 
-VIEW=Vector2.new(1180,820)local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local t=os.clock()local function got()local n=0 for _,c in ipairs(shelf:GetChildren())do if c.Name:sub(1,4)=="cab_"then n+=1 end end return n end
-repeat task.wait(1)until got()>=55 or os.clock()-t>50 report("INSIDE82 cabins on the shelf",got(),string.format("after %.0f s",os.clock()-t))
-local function seen(p)return p:IsDescendantOf(workspace)and p.Transparency<1 and p.LocalTransparencyModifier<1 end
-local bad,rows,slow,most,lone=0,0,0,0,{}local shared={}
-for i,m in ipairs(Motors)do if(m.street or not m.hidden)and m.asset and not m.sourceCabin and not m.hatch and G.sourceReady(m)then 
-index=i cameraMode=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 flow.protect=flow.time+3 frames(4)task.wait()
-local why=""local kit=rig.kit if not kit or not kit.v3 then report("INSIDE82 no kit",m.id)continue end rows+=1
-local have,plain_={},0 for _,k in ipairs(rig.skin.parts)do local n=k.e.part.Name local q=n:match("^(SI)6%d_")or n:match("^(HI)%d_")or n:match("^(OLI)%d_")or n:match("^(ORI)%d_")if q and seen(k.part)then local pic=""pcall(function()pic=k.part.TextureID end)if pic~=""then have[q]=(have[q]or 0)+1 else plain_+=1 end end end
-for _,q in ipairs({"SI","HI"})do if not have[q]then why..=" no "..q end end if m.asset~="lct"and not(have.OLI and have.ORI)and not(kit.meta.doors==nil)then why..=" door cards "..(have.OLI and 1 or 0).."+"..(have.ORI and 1 or 0)end
-local st=kit.meta.steer if not st then why..=" no wheel place"end
-local h=rig.skin.helm and rig.skin.helm[1]if h and st then local at=rig.body.PrimaryPart.CFrame:PointToObjectSpace(h.part.Position)local off=(at-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude if off>.35 then why..=string.format(" wheel %.2f off",off)end else why..=" wheel does not turn"end
-cameraMode=3 t=os.clock()setMode()local build=(os.clock()-t)*1000 frames(4)local c=rig.cabin
-if not c or not c.model or not c.inside then why..=" no cabin"else
-local want="cab_"..(m.cabin or m.street and m.asset or m.id)if not c.d.kit or(m.street and c.d.kit~=want)then why..=" cabin of "..tostring(c.d.kit)end if m.street and not m.cabin then shared[c.d.kit]=(shared[c.d.kit]or 0)+1 end
-local wheel,parts,own=0,0,0 for _,q in ipairs(c.turning)do if seen(q.p)then wheel+=1 end end for _,q in ipairs(c.model:GetDescendants())do if q:IsA("BasePart")then parts+=1 end end
-for _,k in ipairs(rig.skin.parts)do if seen(k.part)and(k.e.cat=="I"or k.e.cat=="N"or k.e.kind=="helm")then own+=1 end end
-if wheel==0 then why..=" no wheel inside"end if own>0 then why..=" "..own.." pieces of the light inside in the eye"end if parts<18 then why..=" only "..parts.." parts"end if st and(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude>.6 then why..=string.format(" two places of the wheel %.2f",(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude)end
-local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)if(eye-c.eyeAt).Magnitude>.45 then why..=string.format(" eye %.2f off",(eye-c.eyeAt).Magnitude)end most=math.max(most,parts)
-end
-slow=math.max(slow,build)cameraMode=1 setMode()frames(2)local lost=0 for _,k in ipairs(rig.skin.parts)do if k.e.part.Name:find("^SI6")and not seen(k.part)then lost+=1 end end if lost>0 then why..=" inside does not come back"end
-if why~=""then bad+=1 report("INSIDE82",m.id,why)end
-end end
-for k,n in pairs(shared)do if n>1 then lone[#lone+1]=k end end report("INSIDE82 cars",rows,"with a fault",bad,"cabins used twice",table.concat(lone," "),"parts at most",most,string.format("built in %.1f ms at most",slow))
-local kits,noin,off,pieces=0,{},0,{}for name,kit in pairs(G.kits or{})do if name:find("_t3$")or name:find("_v3$")then kits+=1 local n=0 for _,e in ipairs(kit.body or{})do if e.part and e.part.Name:find("^SI6")then n+=1 end end if n==0 then noin[#noin+1]=name end end end
-report("INSIDE82 kits",kits,"without an inside",#noin,table.concat(noin," "))
-assert(rows>40 and bad==0,"inside")report("INSIDE82 PASS")
+guard("pvp80",function() 
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})player:SetAttribute("OnFoot",true)frames(4)local X=R.origin
+local net=remote("Drivers")local uid=777001 local x,z=X-640+40,1440 local function send(tilt,y)net.OnClientEvent:Fire(uid,x,y or 0,z,.4,0,3,0x9A1C1C,0,tilt)end
+send()for _=1,40 do send()frames(1)task.wait(.03)if flow.remote[uid]and flow.remote[uid].obj then break end end local a=flow.remote[uid]assert(a and a.obj,"no car of the other player")for _=1,12 do send()frames(1)task.wait(.05)end
+local cf=a.obj:GetPivot()local rp=RaycastParams.new()rp.FilterDescendantsInstances={player.Character}remote("ArmsNet").sent.carhit=nil
+local pane,from,mid for _,p in ipairs(a.obj:GetDescendants())do if p:IsA("BasePart")and p:GetAttribute("Glass")and p.Transparency<1 and math.abs(cf:PointToObjectSpace(p.Position).X)>1.6 then
+local r=cf:PointToObjectSpace(p.Position)for _,o in ipairs({0,.3,-.3})do local m=cf*(r+Vector3.new(0,o*p.Size.Y,0))local f=m+cf:VectorToWorldSpace(Vector3.new(r.X>0 and 1 or -1,.18,0).Unit)*13 local h=workspace:Raycast(f,(m-f)*1.5,rp)if h and h.Instance==p then pane,from,mid=p,f,h.Position break end end if pane then break end end end assert(pane,"no window to shoot at")
+local broke=0 for k=1,12 do street.confirm(from,mid+(mid-from).Unit*6,true,false,true,rp,"ak47",true,1.5)if pane.Transparency>=1 or(pane.Position-mid).Magnitude>30 then broke=k break end end task.wait(.1)
+report("PVP80 pane fell out after",broke,"bullets, told the server",remote("ArmsNet").sent.carhit)assert(broke>0 and(remote("ArmsNet").sent.carhit or 0)>=broke,"glass of another player's car holds")
+local other for _,p in ipairs(a.obj:GetDescendants())do if p:IsA("BasePart")and p:GetAttribute("Glass")and p.Transparency<1 and math.abs(cf:PointToObjectSpace(p.Position).Y)<15 then other=p break end end if other then local r=cf:PointToObjectSpace(other.Position)local q=(r-Vector3.new(0,2,0))/Vector3.new(3.75,2.3,8)local marks=#(a.guns.marks or{})for _=1,4 do remote("ArmsNet").OnClientEvent:Fire("carmark",uid,q,-Vector3.new(r.X,.3,r.Z).Unit)end task.wait(.1)report("PVP80 a third player's bullets: marks",#(a.guns.marks or{})-marks,"pane",other.Transparency)assert(#(a.guns.marks or{})~=marks or other.Transparency>=1 or(cf:PointToObjectSpace(other.Position)-r).Magnitude>30,"others' bullets leave nothing")end
+local tilt=D.Roll.pack(CFrame.Angles(0,-.4,0)*CFrame.Angles(0,0,2.6),.4)for _=1,30 do send(tilt,4)frames(1)task.wait(.04)end report("PVP80 rolled car up vector",string.format("%.2f (want %.2f)",a.obj:GetPivot().UpVector.Y,math.cos(2.6)))assert(math.abs(a.obj:GetPivot().UpVector.Y-math.cos(2.6))<.12)
+player:SetAttribute("OnFoot",false)frames(3)
+local F=H.force and H.force.mark and H.force or _G.NYDForce assert(F and F.mark,"no server marks")me:SetAttribute("PatrolDamage",nil)frames(3)local g0=table.clone(rig.skin.dmg.glass)for _=1,3 do F.mark(me,Vector3.new(0,.6,-.42),Vector3.new(0,-.35,.94).Unit)end task.wait(.3)frames(3)report("PVP80 own windscreen",rig.skin.dmg.glass[1],"counted",math.floor((me:GetAttribute("PatrolDamage")or 0)/16384))assert((rig.skin.dmg.glass[1]or 0)>=1,"own glass whole")me:SetAttribute("PatrolDamage",nil)
+report("PVP80 PASS")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
