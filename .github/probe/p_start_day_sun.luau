@@ -1,4 +1,4 @@
-local PART={start=true,foot=true,todayearning64=true}
+local PART={start=true,day=true,sun=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4661,31 +4661,35 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("foot",function()
-local ORDER=module("Arms").ORDER
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
-local ch=player.Character
-if not ch then report("no character: foot skipped")return end
-ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
-report("on foot",street.on)
-local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
-local shots={}
-for _,k in ipairs(ORDER)do
-H.profile[me].owned[k]=true
-local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
-local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
-if tool then
-for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
-tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
-armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
-street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
-else note("no tool "..k)end
+guard("sun",function()
+local L=game:GetService("Lighting")
+local lat0,clock0=L.GeographicLatitude,L.ClockTime
+for _,lat in ipairs({0,23.5,35,41,50,58,66,-41})do
+L.GeographicLatitude=lat local o={}
+for _,h in ipairs({5,5.5,6,6.5,7,8,9,10,11,12,13,14,15,16,17,17.5,18,18.5,19})do L.ClockTime=h local d=L:GetSunDirection()o[#o+1]=string.format("%.1f:%.2f,%.2f,%.2f",h,d.X,d.Y,d.Z)end
+report("lat",lat,table.concat(o," "))
 end
-report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
-for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
-player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
-player:SetAttribute("OnFoot",false)frames(10)
-report("back in the car",street.on)
+L.ClockTime=0 L.GeographicLatitude=41 local m=L:GetMoonDirection()report("moon at midnight",string.format("%.2f %.2f %.2f",m.X,m.Y,m.Z))
+for _,x in ipairs(L:GetChildren())do report("lighting child",x.ClassName,x.Name)end
+local ok,e=pcall(function()return L.LightingStyle end)report("LightingStyle",ok,tostring(e))
+ok,e=pcall(function()return L.PrioritizeLightingQuality end)report("PrioritizeLightingQuality",ok,tostring(e))
+ok,e=pcall(function()L.PrioritizeLightingQuality=true end)report("set PrioritizeLightingQuality",ok,tostring(e))
+ok,e=pcall(function()return L.Technology end)report("Technology",ok,tostring(e))
+local s=L:FindFirstChildOfClass("Sky")if s then for _,k in ipairs({"SkyboxUp","SkyboxDn","SkyboxFt","SkyboxBk","SkyboxLf","SkyboxRt","SunTextureId","MoonTextureId","SunAngularSize","MoonAngularSize","StarCount"})do report("sky",k,tostring(s[k]))end end
+ok,e=pcall(function()s.SkyboxOrientation=Vector3.new(0,0,0)end)report("SkyboxOrientation",ok,tostring(e))
+local C=game:GetService("CaptureService")for _,k in ipairs({"CaptureScreenshot","TakeScreenshotCaptureAsync","PromptSaveCapturesToGallery","PromptShareCapture"})do ok,e=pcall(function()return C[k]end)report("capture",k,ok,tostring(e):sub(1,80))end
+L.GeographicLatitude,L.ClockTime=lat0,clock0
+end)
+guard("day",function()
+local L=game:GetService("Lighting")
+for h=0,23 do workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60-20)applyDay()frames(2)
+for _=1,30 do applyDay()end local n,lit=#G.night.windows,0 for _,g in ipairs(G.night.windows)do if g.Enabled then lit+=1 end end
+local d=L:GetSunDirection()report(string.format("hour %02d: sun up %.2f south %.2f, lat %.0f, light %.2f, exposure %.2f, contrast %.2f, colour %+.2f, air %.2f, windows %d%% of %d, lamps %s, mist %.2f",h,d.Y,d.Z,L.GeographicLatitude,L.Brightness,L.ExposureCompensation,light.grade.Contrast,light.grade.Saturation,light.air.Density,n>0 and lit/n*100 or 0,n,tostring(G.lightsOn),light.mist))end
+report("day cycle",G.dayClock(),"lights",tostring(G.lightsOn))
+local W=module("Skies").weather local o={}for d=0,40 do local a,b,m for q=0,239 do local mist,_,rain,wet=W(d,q/10)if wet>0 and not a then a=q/10 end if wet>0 then b=q/10 end if mist>.3 then m=true end end if a or m then o[#o+1]=d..(m and " mist"or "")..(a and string.format(" rain %.1f-%.1f",a,b)or "")end end report("weather of 41 days",table.concat(o,"; "))
+for d=1,40 do local at for q=0,239 do local _,_,rain=W(d,q/10)if rain>.9 then at=q/10 break end end if at then light.weatherDay=d workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-at*60)applyDay(true)show(v.x,v.z,true)frames(30)
+local rain=workspace:FindFirstChild("NYDRain")report("rain at",at,"wet",G.wet,"drops a second",rain and rain:FindFirstChildOfClass("ParticleEmitter").Rate)break end end light.weatherDay=nil
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay()frames(20)
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4712,108 +4716,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("todayearning64",function()
-local K,L,C,ctl=assert(G.career),assert(G.life),module("Career"),assert(H.career)
-assert(K.todayTab and K.openEarning and L.filterMap,"Today/map real entry points missing")
-local pr=H.profile[me]local s=ctl.book(me)local oldDaily=pr.daily pr.daily=C.day()
-local oldFinds,oldBeen=s.finds,s.been local finds,been={},{}for _,w in ipairs(C.places)do finds[w[1]]=1 been[w[1]]=1 end
-s.finds,s.been=finds,been
-s.welcome=nil s.skip=true s.step=#C.first.steps+1 s.run=nil s.day=C.day()s.days=3 s.prog={2,4,0}s.paid={0,1,0}
-local goal for _,f in ipairs(R.flats)do if f.price>0 and not pr.owned[f.id]then goal=f.id break end end s.goal=goal
-local before=pr.cash local oldProgress=table.clone(s.prog)local oldPaid=table.clone(s.paid)
-local oldFrame=table.clone(s.frames.seen)local oldCount=s.patrol.count local oldDuty=K.patrol.duty
-local oldNav,oldManual=L.nav,L.manual local oldFilter=L.mapFilter local oldJob,oldJobNav=L.job,L.jobNav
-local oldFoot,oldApartment,oldNoCar,oldParking=player:GetAttribute("OnFoot"),player:GetAttribute("InApartment"),player:GetAttribute("NoCar"),player:GetAttribute("InParking")
-local oldView,oldLimbo=VIEW,G.limbo
-local function sync()ctl.poke(me,true)task.wait(.2)end
-local function openToday(default)
-if K.isOpen()then K.close()end if L.isOpen()then L.close()end
-if default then K.open()else K.open("today")end task.wait(.12)
-return assert(K.test.view()and K.test.view().box,"actual Today phone did not open")
-end
-local function root()return assert(K.test.view()and K.test.view().box)end
-local function named(r,n)local o=assert(r:FindFirstChild(n,true),"missing "..n)return o end
-local function rect(f)
-local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
-local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
-for _,n in ipairs(chain)do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
-local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
-x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
-if ns then ss*=ns.Scale end w,h=fw,fh
-end return{x,y,x+w,y+h}
-end
-local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
-local function bound(a,why)assert(a[1]>=-.6 and a[2]>=-.6 and a[3]<=VIEW.X+.6 and a[4]<=VIEW.Y+.6,"Today outside screen "..why)end
-local function same(t,u)for k,v in pairs(t)do assert(u[k]==v,"state changed "..tostring(k))end for k,v in pairs(u)do assert(t[k]==v,"state added "..tostring(k))end end
-local function hasText(f,msg)for _,v in ipairs(f:GetDescendants())do if v:IsA("TextLabel")and v.Text==msg then return true end end return false end
-local shot,pics=shooter()
-sync()K.unread=2
-for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}})do
-VIEW=q[2]frames(4)local r=openToday(true)
-assert(r:FindFirstChild("TodayEarn_work",true)and not r:FindFirstChild("TodayDailyTasks",true),"Returning Today didn't default to free earnings")
-assert(K.unread==2 and r:FindFirstChild("StoriesUnread",true),"opening Today silently cleared unread letters")
-local buttons={named(r,"TodayTab_earn"),named(r,"TodayTab_daily"),named(r,"TodayEarn_work"),named(r,"TodayEarn_frames"),named(r,"TodayEarn_patrol"),named(r,"TodayEarn_leisure"),named(r,"GoalSelect")}
-local min=1e9
-for i,f in ipairs(buttons)do local a=rect(f)bound(a,q[1]..":"..f.Name)min=math.min(min,a[4]-a[2]);assert(a[4]-a[2]>=35.8 and a[3]-a[1]>=36,"small Today target");for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"Today target overlap "..f.Name)end end
-local service=REAL:GetService("TextService")
-for i=1,2 do local b=buttons[i]local z=service:GetTextSize(b.Text,b.TextSize,b.Font,Vector2.new(10000,10000));assert(z.X<=b.Size.X.Offset+1,"Today tab label clipped "..q[1]..":"..b.Text)end
-for i=3,6 do for _,t in ipairs(buttons[i]:GetChildren())do if t:IsA("TextLabel")then
-local dims=service:GetTextSize(t.Text,t.TextSize,t.Font,Vector2.new(t.TextWrapped and t.Size.X.Offset or 10000,10000))
-assert(dims.X<=t.Size.X.Offset+2 and dims.Y<=t.Size.Y.Offset+2,"earning card copy clipped "..q[1]..":"..t.Text)
-end end end
-report("Today earnings",q[1],"seven targets",math.floor(min),"no overlap; actual free cards visible")shot("today_earn_"..q[1],true)
-K.todayTab("daily")r=root()
-local daily=named(r,"TodayDailyTasks")local footer=named(r,"TodayDailyFooter")
-assert(not r:FindFirstChild("TodayEarn_work",true),"daily page retained hidden earning cards")
-bound(rect(daily),q[1]..":daily viewport")local tasks=C.tasks(s.day)
-for i,t in ipairs(tasks)do
-local row=named(r,"TodayDaily_"..i)local amount=s.paid[i]==1 and "ГОТОВО"or "$"..tostring(t.cash):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
-assert(hasText(row,t.text)and hasText(row,amount),"existing daily task/reward text missing "..i)
-assert(row.Position.Y.Offset+row.Size.Y.Offset<=daily.CanvasSize.Y.Offset,"daily row not reachable")
-end
-assert(footer.Position.Y.Offset+footer.Size.Y.Offset<=daily.CanvasSize.Y.Offset and footer.Text:find("Новые через",1,true),"daily footer/reset not reachable")
-local max=math.max(0,daily.CanvasSize.Y.Offset-daily.Size.Y.Offset)
-if max>5 then daily.CanvasPosition=Vector2.new(0,max)task.wait(.08)local where=daily.CanvasPosition.Y K.todayTab("daily")daily=named(root(),"TodayDailyTasks")assert(math.abs(daily.CanvasPosition.Y-where)<2,"daily scroll position lost on redraw")end
-report("Today daily",q[1],"3 original tasks, amount/progress/reset, scroll",max)shot("today_daily_"..q[1],true)
-K.todayTab("earn")K.close()
-end
-local points=R.extra local by={}for _,p in ipairs(points)do by[p.id]=p end
-local guardGui=pg:FindFirstChild("NYDLife")
-local function mapRoot()return assert(guardGui:FindFirstChild("CityMap",true),"map shortcut did not open real map")end
-local target=assert(by.taxi2)
-L.job={id=9901,kind="taxi",phase="ride",pick="taxi1",drop="taxi2",fare=1337}L.jobNav=target L.go(target,false)
-local r=openToday(false)K.todayTab("earn")K.openEarning("work")
-assert(not K.isOpen()and L.isOpen()and L.mapFilter=="ПОДРАБОТКИ"and L.nav==target and L.job.id==9901,"work map lost active paid route")
-local map=mapRoot()assert(map:FindFirstChild("MapRow_taxi1",true)and map:FindFirstChild("MapIcon_taxi2",true).Visible and not map:FindFirstChild("MapRow_race1",true),"work map category not actual")
-L.close()L.job,L.jobNav=oldJob,oldJobNav L.go(nil)
-local custom={kind="frame",name="MANUAL FRAME",icon="📷",p=Vector3.new(R.origin+2930,0,365)}L.go(custom,true)
-openToday(false)K.todayTab("earn")K.openEarning("leisure")
-assert(not K.isOpen()and L.isOpen()and L.mapFilter=="АКТИВНОСТИ"and L.nav==custom,"leisure map overwrote existing custom route")
-map=mapRoot()assert(map:FindFirstChild("MapRow_race1",true)and not map:FindFirstChild("MapRow_taxi1",true)and map:FindFirstChild("MapRoutePin",true).Visible,"leisure map/category/custom pin missing")
-L.close()
-openToday(false)K.todayTab("earn")K.openEarning("frames")r=root()
-assert(r:FindFirstChild("CityFrameCard",true)and r:FindFirstChild("CityFrameRoute",true)and r:FindFirstChild("CityFrameList",true),"Frames shortcut did not open actual album")
-local framesCount=0 for _,v in ipairs(r:FindFirstChild("CityFrameList",true):GetChildren())do if v:IsA("TextButton")then framesCount+=1 end end
-assert(framesCount==#C.frames,"real Frames album entries missing")same(oldFrame,s.frames.seen)K.close()
-openToday(false)K.todayTab("earn")K.openEarning("patrol")task.wait(.2)r=root()
-assert(r:FindFirstChild("PatrolCard",true)and r:FindFirstChild("PatrolDuty",true)and K.patrol.duty==oldDuty and s.patrol.count==oldCount,"patrol shortcut automatically enlisted/paid")K.close()
-openToday(false)K.openWish()r=root()assert(hasText(r,"НА ЧТО КОПИМ"),"savings goal removed")K.close()
-assert(K.unread==2,"shortcuts cleared unrelated correspondence")K.open("stories")assert(K.unread==0,"opening actual correspondence did not clear badge")K.close()
-assert(pr.cash==before and s.goal==goal,"Today changed wallet or goal")same(oldProgress,s.prog)same(oldPaid,s.paid)
-report("Today actual shortcuts","work category, paid route, leisure category/custom pin, Frames, patrol duty unchanged, goal, unread preserved, zero cash/progress changes")
-s.welcome="free"s.step=1 s.skip=true sync()r=openToday(true)
-assert(r:FindFirstChild("TodayEarn_work",true)and not r:FindFirstChild("Welcome_free",true),"fresh free mode not earning default")K.close()
-s.welcome="pending"s.skip=true sync()r=openToday(true)assert(r:FindFirstChild("Welcome_free",true)and not r:FindFirstChild("TodayEarn_work",true),"pending first-session choice overwritten")K.close()
-player:SetAttribute("OnFoot",true)player:SetAttribute("InApartment","studio")player:SetAttribute("NoCar",true)player:SetAttribute("InParking",false)
-s.welcome="story"s.step=4 s.skip=nil sync()r=openToday(true)
-assert(not r:FindFirstChild("TodayEarn_work",true)and hasText(r,"ПЕРВЫЕ СУТКИ   4 / "..#C.first.steps),"explicit active story no longer opens guide")K.close()
-s.welcome=nil s.step=#C.first.steps+1 s.skip=true s.finds,s.been=oldFinds,oldBeen pr.daily=oldDaily
-L.mapFilter=oldFilter L.job,L.jobNav=oldJob,oldJobNav L.go(oldNav,oldManual)
-player:SetAttribute("OnFoot",oldFoot)player:SetAttribute("InApartment",oldApartment)player:SetAttribute("NoCar",oldNoCar)player:SetAttribute("InParking",oldParking)
-G.limbo=oldLimbo VIEW=oldView frames(4)
-_G.DUMP=table.concat(pics,"\n")
-report("todayearning64 PASS","3 layouts, all original daily tasks, real shortcuts, returning/fresh/active story, no rewards/route override/schema change")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
