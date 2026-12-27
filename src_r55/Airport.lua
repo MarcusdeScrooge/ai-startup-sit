@@ -317,7 +317,7 @@ end
 end
 -- the car park is in use
 if G.trafficModel3 then
-local kinds={"civic_t3","e46_t3","challenger_t3","police97_t3","coupe_t3","gclass_t3","wraith_t3","kaveria_t3","miravo_t3"}
+local kinds={"corolla_t3","evo30_t3","funfer_t3","kiri_t3","sek_t3","gclass_t3","lord_t3","treff_t3","stamm_t3"}
 local paints={0xD8DBDD,0x1C1F23,0x5B636B,0x274566,0x6E1C22,0x8D9499}
 local k=0
 for row=1,2 do for i=0,14 do

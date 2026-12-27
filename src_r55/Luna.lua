@@ -1,0 +1,235 @@
+-- R97. LUNA SHORE: an island in the Hudson west of 42nd Street with an amusement park, a stunt arena and a drag strip.
+-- Luna.deck is the one plan of everything solid (like Airport): the server makes the floor for people from it, the client the picture
+-- and the index of floors and walls for cars. The far silhouettes (wheel, coaster, tower, gate) stand always, all the rest is built
+-- when somebody comes near. The rides need no network: where every seat is follows from the clock of the server (Luna.pose), and
+-- every device puts the riders there by itself. Models: tools/luna.
+local Luna={}
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local M=Enum.Material
+local pi,sin,cos,abs,min,max,floor=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor
+local Data=require(script.Parent:WaitForChild("LunaData"))
+Luna.LAND={-4520,860,-3400,3120} -- from the zero point of the city
+Luna.GATE=1850 -- the street that runs on over the water
+Luna.WHEEL={x=-3560,y=84,z=1330,r=70,period=110,n=16}
+Luna.COASTER={x=-4060,z=1290}
+Luna.TOWER={x=-3690,z=1080}
+Luna.SWING={x=-3700,z=1545,h=44}
+Luna.STRIP={x=-4440,start=2960,finish=1524,lane=10.5,wall=-4414}
+Luna.RAMPS={ -- x, z of the foot, turn, width, length, angle: the big jump, its landing, two kickers, the table
+    {x=-4010,z=2600,turn=0,w=30,l=62,a=.29},{x=-4010,z=2349,turn=2,w=36,l=74,a=.24},
+    {x=-4200,z=2700,turn=0,w=24,l=30,a=.2},{x=-4200,z=2576.6,turn=2,w=26,l=34,a=.17},
+    {x=-3830,z=2640,turn=0,w=30,l=46,a=.2},{x=-3830,z=2469.8,turn=2,w=30,l=46,a=.2},
+}
+Luna.TABLE={x=-3830,z=2554.9,w=30,l=80.2,y=9.14} -- the flat top between the last two
+Luna.HOOP={x=-4010,z=2482,y=28}
+Luna.ASSETS={{"r97_wheel",71907364598521},{"r97_track1",114069024798604},{"r97_track2",95874192705873},{"r97_track3",121410036871702},{"r97_track4",70552450233050},{"r97_train",126277944727571},{"r97_tower",114609283091158},{"r97_swing",106665519075158},{"r97_gate",91413372717432},{"r97_kiosk",107098579769693},{"r97_lamp",77895589063631},{"r97_garland",78405072288855},{"r97_duck",80794566310411},{"r97_ring",101655665895800}}
+Luna.NAMES={coaster="LUNA EXPRESS",tower="СВОБОДНОЕ ПАДЕНИЕ",swing="ЦЕПОЧНАЯ КАРУСЕЛЬ",wheel="КОЛЕСО ОБОЗРЕНИЯ"}
+-- the ladder of the strip: beat one rival to meet the next. et: his time over 402 metres
+Luna.RIVALS={{name="ТИМ",car="corolla_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="funfer_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="evo30_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="sek_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="bolide_t3",paint=0xE2B65A,et=9.8,prize=14000}}
+Luna.AGAIN=300
+-- ------------------------------------------------------------------------------------------------ the plan of the ground
+local function rampFrame(r) return C(r.x,0,r.z)*A(0,r.turn*pi/2,0) end
+function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
+    local L=Luna.LAND
+    for i=0,1 do for j=0,1 do emit("Ground",C(L[1]+280+i*560,-4,L[2]+565+j*1130),V(560,8,1130)) end end
+    for i=0,1 do emit("Road",C(-3048-i*236,-1,Luna.GATE),V(236,2,64)) end -- the causeway
+    for _,s in ipairs({-1,1}) do emit("Rail",C(-3168,1.6,Luna.GATE+s*31.4),V(464,3.4,1.2)) end
+    emit("Road",C(-3890,-.94,Luna.GATE),V(980,2,46)) -- the avenue
+    emit("Road",C(Luna.STRIP.x,-.92,1930),V(46,2,2100)) -- the strip
+    emit("Road",C(-4386,-.95,1955),V(28,2,2110)) emit("Road",C(-4414,-.96,2996),V(84,2,50)) emit("Road",C(-4414,-.96,916),V(84,2,60)) -- and the way back
+    emit("Road",C(-4010,-.95,2510),V(620,2,900)) emit("Road",C(-3960,-.955,1965),V(70,2,200)) -- the arena and its gate
+    emit("Road",C(-3530,-.95,1950),V(150,2,120)) -- the car park
+    emit("Sand",C(-3530,-.6,2560),V(240,1.4,1060))
+    emit("Rail",C(-3960,1.5,L[2]+1),V(1120,4,2)) emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
+    emit("Rail",C(L[3]-1,1.5,1340),V(2,4,956)) emit("Rail",C(L[3]-1,1.5,1985),V(2,4,206))
+    emit("Rail",C(Luna.STRIP.wall,1.4,1958),V(1.4,3,1930))
+    for _,r in ipairs(Luna.RAMPS) do
+        local f=rampFrame(r) local flat=r.l*cos(r.a)
+        emit("Road",f*A(r.a,0,0)*C(0,-1.5,-r.l/2),V(r.w,3,r.l))
+        local n=floor(flat/7) -- what stands under it: from the side and from behind it is a wall
+        for i=2,n do local z=(i-.5)*flat/n local top=(z-flat/n/2)*math.tan(r.a)-4.2 if top>1.3 then emit("Rail",f*C(0,top/2,-z),V(r.w-1,top,flat/n)) end end
+        local lip=max(1.3,r.l*sin(r.a)-3.6) emit("Rail",f*C(0,lip/2,-flat-.5),V(r.w-.6,lip,.9))
+    end
+    emit("Rail",C(-4010,3.6,2478.5),V(34,7.2,96)) -- the row of containers one jumps over
+    local t=Luna.TABLE emit("Road",C(t.x,t.y-1.02,t.z),V(t.w,2,t.l))
+    -- people walk round the rides, not through them
+    local w=Luna.WHEEL for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do emit("Rail",C(w.x+s*15,3,w.z+q*36),V(8,6,8)) end end
+    emit("Rail",C(Luna.TOWER.x,5,Luna.TOWER.z),V(8,10,8)) emit("Rail",C(Luna.SWING.x,8,Luna.SWING.z),V(8,16,8))
+    for _,s in ipairs({-1,1}) do emit("Rail",C(-3424,15,Luna.GATE+s*38),V(12,30,12)) end
+    for i=1,#Data.POSTS,2 do emit("Rail",C(Luna.COASTER.x+Data.POSTS[i],3.5,Luna.COASTER.z+Data.POSTS[i+1]),V(3.1,7,3.1)) end
+    for i,k in ipairs(Luna.KIOSKS) do emit("Rail",C(k.x,6,k.z),V(16,12,10)) end
+    emit("Rail",C(Luna.TIR.x,7,Luna.TIR.z-9),V(38,14,16))
+    -- platforms where one gets on: walked on by people, too high for a car
+    local s=Luna.COASTER emit("Step",C(s.x-14,3.6,s.z+309),V(64,7.2,12)) for i=1,6 do emit("Step",C(s.x+18+i*1.8,3.6-i*.55,s.z+309),V(1.8,max(.6,7.2-i*1.1),12)) end
+    emit("Step",C(w.x,1.6,w.z),V(12,3.2,24)) for i=1,3 do emit("Step",C(w.x+6+i*1.4,1.6-i*.45,w.z),V(1.4,3.2-i*.9,14)) end
+end
+Luna.KIOSKS={
+    {x=-3500,z=1800,name="ХОТ-ДОГИ",tint=0xE8486B,item="Хот-дог",cost=12},{x=-3530,z=1800,name="ЛИМОНАД",tint=0xF2B632,item="Лимонад",cost=8},
+    {x=-3560,z=1800,name="СЛАДКАЯ ВАТА",tint=0xE07BC0,item="Сладкая вата",cost=10},{x=-3620,z=1800,name="МОРОЖЕНОЕ",tint=0x3FA7D6,item="Мороженое",cost=10},
+    {x=-3650,z=1800,name="ПОПКОРН",tint=0xE8486B,item="Попкорн",cost=9},{x=-3780,z=1800,name="ПИЦЦА",tint=0x3E9B5F,item="Кусок пиццы",cost=14},{x=-3810,z=1800,name="ВАФЛИ",tint=0xF2B632,item="Вафля",cost=11},
+}
+Luna.TIR={x=-3880,z=1802}
+-- ------------------------------------------------------------------------------------------------ where the seats are
+local NP=#Data.P/3
+local STEP=2607/NP
+do local s=0 for i=1,NP do local j=i%NP local a,b=(i-1)*3,j*3 s+=(V(Data.P[a+1],Data.P[a+2],Data.P[a+3])-V(Data.P[b+1],Data.P[b+2],Data.P[b+3])).Magnitude end STEP=s/NP end
+Luna.LENGTH=STEP*NP
+Luna.TIME={coaster=Data.T[#Data.T],tower=36,swing=64}
+Luna.WAIT=7 -- between the first passenger and the start
+Luna.SEATS={coaster=16,tower=12,swing=16,wheel=64}
+local function track(s) -- a frame on the rails at the distance s, looking along them
+    local u=(s/STEP)%NP local i=floor(u) local f=u-i
+    local function p(k) k=(k%NP)*3 return V(Data.P[k+1],Data.P[k+2],Data.P[k+3]) end
+    local function q(k) k=(k%NP)*3 return V(Data.U[k+1],Data.U[k+2],Data.U[k+3]) end
+    local a,b,c,d=p(i-1),p(i),p(i+1),p(i+2)
+    local at=.5*(2*b+(c-a)*f+(2*a-5*b+4*c-d)*f*f+(3*b-a-3*c+d)*f*f*f)
+    local dir=.5*((c-a)+2*(2*a-5*b+4*c-d)*f+3*(3*b-a-3*c+d)*f*f)
+    return CFrame.lookAt(at,at+dir,q(i):Lerp(q(i+1),f))
+end
+Luna.track=track
+local function ran(t) -- how far the train has come t seconds after the start
+    local T=Data.T
+    if t<=0 or t>=T[#T] then return 0 end
+    local lo,hi=1,#T while hi-lo>1 do local m=floor((lo+hi)/2) if T[m]<=t then lo=m else hi=m end end
+    return (lo-1+(t-T[lo])/max(T[hi]-T[lo],1e-3))*STEP
+end
+Luna.ran=ran
+local function towerY(t)
+    if t<=0 or t>=36 then return 4.4 end
+    local function up(k,a,b) k=math.clamp(k,0,1) return a+(b-a)*k*k*(3-2*k) end
+    if t<15 then return up(t/15,4.4,127) elseif t<18.4 then return 127
+    elseif t<19.7 then local q=t-18.4 return 127-47.5*q*q elseif t<20.4 then local q=(t-19.7)/.7 return 46.7-(123.5*.7)*q+(123.5*.7*.5)*q*q
+    elseif t<21.4 then return 3.5+up((t-20.4)/1,0,.9) elseif t<27 then return up((t-21.4)/5.6,4.4,74)
+    elseif t<28 then local q=t-27 return 74-42*q*q elseif t<28.66 then local q=(t-28)/.66 return 32-(84*.66)*q+(84*.66*.5)*q*q
+    else return up((t-28.66)/2,4.28,4.4) end
+end
+Luna.towerY=towerY
+local function spin(t) -- the chain ride: angle, speed
+    if t<=0 or t>=64 then return 0,0 end
+    local W=1.12 local k=min(t,64-t,10)/10 local w=W*k*k*(3-2*k)
+    local function sum(q) q=math.clamp(q,0,10) local u=q/10 return W*10*(u^3-u^4/2) end
+    local a=t<=10 and sum(t) or t<=54 and sum(10)+W*(t-10) or sum(10)*2+W*44-sum(64-t)
+    return a,w
+end
+Luna.spin=spin
+function Luna.gondola(i,now) local w=Luna.WHEEL local a=(now%(w.period))/w.period*2*pi+(i-1)*2*pi/w.n return C(w.x,w.y+w.r*sin(a),w.z+w.r*cos(a)),a end
+function Luna.car(k,t) return C(Luna.COASTER.x,0,Luna.COASTER.z)*track(ran(t)-(k-1)*9.3) end
+function Luna.lift(t) -- the roof with the chains stands low while one gets on, then it climbs the mast
+    local k=t>0 and t<64 and math.clamp(min(t,64-t)/8,0,1) or 0 return 24.6+14.8*k*k*(3-2*k)
+end
+function Luna.chair(i,t)
+    local s=Luna.SWING local a,w=spin(t) local tilt=math.atan(w*w*.72) local q=a+(i-1)*pi/8
+    return C(s.x,Luna.lift(t),s.z)*A(0,-q,0)*C(19.4,0,0)*A(0,0,tilt)*A(0,pi,0)
+end
+-- the root of a sitting man, from the zero point of the city. t: seconds since the start of the ride (the wheel: the clock itself)
+function Luna.pose(ride,seat,t)
+    if ride=="wheel" then
+        local g=floor((seat-1)/4)+1 local k=(seat-1)%4 local at=Luna.gondola(g,t)
+        return at*A(0,k*pi/2+pi/4,0)*C(0,-5.6,2.75) -- the back to the rim, the face to the friends
+    elseif ride=="coaster" then
+        local car=floor((seat-1)/4)+1 local k=(seat-1)%4 return Luna.car(car,t)*C(k%2==0 and -1.02 or 1.02,4.15,k<2 and -1.5 or 2.1)
+    elseif ride=="tower" then
+        local a=(seat-1)*pi/6 return C(Luna.TOWER.x,towerY(t)+1.6,Luna.TOWER.z)*A(0,-a,0)*C(8.95,0,0)*A(0,-pi/2,0)
+    else return Luna.chair(seat,t)*C(0,-18.2,-.05) end
+end
+Luna.EXITS={coaster=C(-4076,10.4,1601),tower=C(-3690,3.4,1112),swing=C(-3700,3.4,1602),wheel=C(-3538,3.4,1330)*A(0,-pi/2,0)}
+Luna.BOARD={coaster={-4060,8.2,1597,12},tower={-3690,2.5,1093,9},swing={-3700,2.5,1576,11},wheel={-3560,4,1338,10}}
+
+-- ------------------------------------------------------------------------------------------------ the server
+-- c: R,store,players(),rootOf(p),profile,touch(p),earn(p,sum,reason),spend(p,sum),note(p,text),carAt,now()
+function Luna.server(c)
+    local X=c.R.origin local S={seat={},runs={},last={},carAt=c.carAt}
+    local clock=c.now or function() return workspace:GetServerTimeNow() end
+    local ground=Instance.new("Folder") ground.Name="NYDLunaGround"
+    Luna.deck(function(kind,cf,size)
+        local p=Instance.new("Part") p.Name="LS_"..kind p.Size=size p.CFrame=C(X,0,0)*cf p.Anchored=true p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Parent=ground
+    end)
+    ground.Parent=workspace S.ground=ground
+    local function spot(x,y,z,name,action,object,reach,o)
+        local p=Instance.new("Part") p.Name=name p.Size=V(1,1,1) p.CFrame=C(X+x,y,z) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Parent=ground
+        local q=Instance.new("ProximityPrompt") q.Name=name q.ActionText=action q.ObjectText=object q.MaxActivationDistance=reach q.HoldDuration=.2 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom
+        if o and o.key then q.KeyboardKeyCode=o.key q.UIOffset=o.offset end q.Parent=p return q,p
+    end
+    local net=Instance.new("RemoteEvent") net.Name="LunaNet" net.Parent=c.store S.net=net
+    local function state(p) local pr=c.profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end if type(pr.life.luna)~="table" then pr.life.luna={step=0} end return pr.life.luna end
+    S.state=state
+    local function near(p,x,z,far) local r=c.rootOf(p) return r and (r.Position.X-X-x)^2+(r.Position.Z-z)^2<far*far end
+    -- ===== rides
+    local function dep(ride) return ride~="wheel" and workspace:GetAttribute("Luna_"..ride) or nil end
+    local function free(ride,from,to) local used={} for _,q in pairs(S.seat) do if q[1]==ride then used[q[2]]=true end end for i=from,to do if not used[i] then return i end end end
+    function S.leave(p,quiet)
+        local q=S.seat[p] if not q then return end S.seat[p]=nil p:SetAttribute("Luna",nil)
+        local ch=p.Character local r=ch and ch:FindFirstChild("HumanoidRootPart") local h=ch and ch:FindFirstChildOfClass("Humanoid")
+        if h then h.Sit=false end
+        if r then r.CFrame=C(X,0,0)*Luna.EXITS[q[1]]*C(math.random()*6-3,0,0) task.delay(.25,function() if r.Parent and not S.seat[p] then r.Anchored=false end end) end
+    end
+    function S.board(p,ride)
+        if S.seat[p] then return false end
+        local r,h=c.rootOf(p) if not r or not h or h.Health<=0 or p:GetAttribute("OnFoot")~=true or p:GetAttribute("InStore") or p:GetAttribute("InApartment") or r.Anchored then return false end
+        local b=Luna.BOARD[ride] if (r.Position-V(X+b[1],b[2],b[3])).Magnitude>b[4]+14 then return false end
+        if (p:GetAttribute("Wanted") or 0)>0 then c.note(p,"С РОЗЫСКОМ НЕ КАТАЮТ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return false end
+        local now=clock() local seat
+        if ride=="wheel" then
+            local best,low=1,2 for i=1,Luna.WHEEL.n do local _,a=Luna.gondola(i,now+.4) if sin(a)<low and free("wheel",i*4-3,i*4) then best,low=i,sin(a) end end
+            if low>-.7 then c.note(p,"СЕЙЧАС ПОДЪЕДЕТ СВОБОДНАЯ КАБИНА") return false end seat=free("wheel",best*4-3,best*4)
+        else
+            local t=dep(ride) t=t and now-t
+            if t and t>-.6 and t<Luna.TIME[ride]+1.5 then c.note(p,Luna.NAMES[ride].."  •  ВЕРНЁТСЯ ЧЕРЕЗ "..math.ceil(Luna.TIME[ride]+1.5-t).." С") return false end
+            seat=free(ride,1,Luna.SEATS[ride]) if not seat then c.note(p,"ВСЕ МЕСТА ЗАНЯТЫ") return false end
+            if not t or t>=0 then workspace:SetAttribute("Luna_"..ride,now+Luna.WAIT) end
+        end
+        S.seat[p]={ride,seat} h:UnequipTools() r.AssemblyLinearVelocity=Vector3.zero r.Anchored=true p:SetAttribute("Luna",ride..":"..seat)
+        c.touch(p) return true
+    end
+    function S.tick()
+        local now=clock()
+        for p,q in pairs(S.seat) do
+            local ch=p.Character local r=ch and ch:FindFirstChild("HumanoidRootPart")
+            if not p.Parent or not r then S.seat[p]=nil if p.Parent then p:SetAttribute("Luna",nil) end
+            elseif q[1]~="wheel" then local t=dep(q[1]) if not t or now-t>Luna.TIME[q[1]]+.4 then S.leave(p) end end
+        end
+        for _,ride in ipairs({"coaster","tower","swing"}) do local t=dep(ride) if t and now-t>Luna.TIME[ride]+1 then workspace:SetAttribute("Luna_"..ride,nil) end end
+    end
+    for ride,b in pairs(Luna.BOARD) do spot(b[1],b[2],b[3],"LunaRide_"..ride,"Прокатиться",Luna.NAMES[ride],b[4]).Triggered:Connect(function(p) S.board(p,ride) end) end
+    -- ===== the stalls
+    for i,k in ipairs(Luna.KIOSKS) do
+        spot(k.x,3.4,k.z+7.6,"LunaFood_"..i,k.item.."  •  $"..k.cost,k.name,8).Triggered:Connect(function(p)
+            local r,h=c.rootOf(p) if not h or h.Health<=0 or not near(p,k.x,k.z+7,16) then return end
+            if h.Health>=h.MaxHealth then c.note(p,"ВЫ СЫТЫ И ЗДОРОВЫ  •  ОСТАВЬТЕ НА ПОТОМ") return end
+            if not c.spend(p,k.cost) then c.note(p,"НЕ ХВАТАЕТ ДЕНЕГ") return end
+            h.Health=min(h.MaxHealth,h.Health+45) c.note(p,k.item:upper().."  •  ЗДОРОВЬЕ +45")
+        end)
+    end
+    spot(Luna.TIR.x,3.4,Luna.TIR.z+4,"LunaTir","Стрелять по уткам","ТИР  •  30 секунд, бесплатно",9).Triggered:Connect(function(p) if near(p,Luna.TIR.x,Luna.TIR.z+4,18) and not S.seat[p] then S.last[p]=S.last[p] or {} S.last[p].tir=clock() net:FireClient(p,"tir") end end)
+    -- ===== what the devices report: a score of the gallery, a flight through the hoop, a run on the strip
+    local function pay(p,sum,text) c.earn(p,sum,"luna") net:FireClient(p,"won",sum,text) end
+    function S.report(p,what,a)
+        local st=state(p) if not st then return end
+        local now=clock() local l=S.last[p] or {} S.last[p]=l
+        if what=="leave" then S.leave(p) return
+        elseif what=="tir" then
+            if type(a)~="number" or a~=a or a%1~=0 or a<0 or a>90 or not l.tir or now-l.tir<24 or now-l.tir>70 or now-(l.tirPaid or 0)<40 then return end
+            l.tir=nil l.tirPaid=now local best=a>(st.tir or 0) if best then st.tir=a end
+            if a>0 then pay(p,min(a,45)*8,"ТИР  •  "..a.." УТОК"..(best and "  •  ВАШ РЕКОРД" or "")) end c.touch(p)
+        elseif what=="hoop" then
+            local at=c.carAt[p] local h=Luna.HOOP if not at or p:GetAttribute("OnFoot") or (at.X-X-h.x)^2+(at.Z-h.z)^2>170^2 or now-(l.hoop or 0)<30 then return end
+            l.hoop=now st.hoops=(st.hoops or 0)+1 pay(p,250,"СКВОЗЬ КОЛЬЦО") c.touch(p)
+        elseif what=="stage" then -- the lights are green for him
+            local at=c.carAt[p] local s=Luna.STRIP if at and not p:GetAttribute("OnFoot") and abs(at.X-X-s.x)<26 and abs(at.Z-s.start)<40 then S.runs[p]=now else S.runs[p]=nil end
+        elseif what=="finish" then
+            local from=S.runs[p] S.runs[p]=nil local at=c.carAt[p] local s=Luna.STRIP
+            if not from or not at or type(a)~="number" or a~=a or a<5.5 or a>60 or abs(now-from-a)>1.3 or abs(at.X-X-s.x)>30 or at.Z>s.finish+190 or at.Z<s.finish-260 then return end
+            local best=a<(st.best or 99) if best then st.best=floor(a*1000+.5)/1000 end
+            local step=min(#Luna.RIVALS,(st.step or 0)+1) local rival=Luna.RIVALS[step]
+            if a<rival.et then
+                if (st.step or 0)<step then st.step=step pay(p,rival.prize,"ПОБЕДА НАД: "..rival.name) else pay(p,Luna.AGAIN,"ПОБЕДА  •  "..string.format("%.2f",a).." С") end
+            else net:FireClient(p,"won",0,rival.name.." БЫСТРЕЕ НА "..string.format("%.2f",a-rival.et).." С") end
+            c.touch(p) S.tell(p)
+        end
+    end
+    function S.tell(p) local st=state(p) if st then p:SetAttribute("LunaStep",st.step or 0) p:SetAttribute("LunaBest",st.best) end end
+    net.OnServerEvent:Connect(function(p,what,a) if what=="hello" then S.tell(p) return end S.report(p,what,a) end)
+    if not c.still then task.spawn(function() while true do task.wait(.4) local ok,err=pcall(S.tick) if not ok then warn("[NYD] luna: "..tostring(err)) task.wait(5) end end end) end
+    return S
+end
+return Luna

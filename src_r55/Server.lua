@@ -135,6 +135,7 @@ end
 local Force=require(store:WaitForChild("Force"))
 for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
+for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
 for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
@@ -534,7 +535,7 @@ function saveWallet(p,last)
     else dirty[p]=true end
 end
 local Economy={}
-Atelier.HELP={taxi=true,parcel=true,race=true,fence=true,robbery=true,jump=true,radar=true,drift=true,fishing=true,cash_truck=true}
+Atelier.HELP={taxi=true,parcel=true,race=true,fence=true,robbery=true,jump=true,radar=true,drift=true,fishing=true,cash_truck=true,luna=true}
 Atelier.FIRST=15000
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
 function Economy.add(p,amount,reason)
@@ -705,11 +706,11 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
     local now=os.clock()
     if now-(last[p] or -1)<.09 then return end
     last[p]=now
-    if not (valid(x,14000) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
+    if not (valid(x,14700) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
         and valid(index,80) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     if tilt~=nil and not (valid(tilt,16777215) and tilt>=0 and tilt%1==0) then tilt=nil end -- R80: how a rolling car lies, for the eyes only
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
-    if y< -30 or z< -6400 or x< -13900 then return end
+    if y< -30 or z< -6400 or x< -14600 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     Atelier.showcaseIndex[p]=index
     if now-(carStamp[p] or 0)>.25 then
@@ -1279,7 +1280,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
         task.delay(6,function() if root.Parent and root.Anchored and p:GetAttribute("OnFoot") then root.Anchored=false end end)
     elseif op=="landed" then
         if p:GetAttribute("OnFoot") and root and root.Anchored then root.Anchored=false root.AssemblyLinearVelocity=Vector3.zero end
-    elseif op=="enter" then
+    elseif op=="enter" and not p:GetAttribute("Luna") then
         if p:GetAttribute("InStore") or p:GetAttribute("InApartment") then return end
         local car=carAt[p]
         if not p:GetAttribute("OnFoot") or not root or not car or p:GetAttribute("NoCar") or p:GetAttribute("Ride") then return end
@@ -1737,6 +1738,10 @@ do
     end)
     if not ok then warn("[NYD] estate: "..tostring(err)) end
     -- R92: AURORA, the restaurant in the tower
+    ok,err=pcall(function() Atelier.luna=require(store:WaitForChild("Luna")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt,
+        touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum) return Economy.spend(p,sum,"luna") end,
+        note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
+    if not ok then warn("[NYD] luna: "..tostring(err)) end
     ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
     if not ok then warn("[NYD] aurora: "..tostring(err)) end

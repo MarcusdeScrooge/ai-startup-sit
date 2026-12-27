@@ -110,7 +110,7 @@ function Water.world(R,players,rootOf,tell)
             T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),M.Water)
         end end
     end
-    river(-4664,-2932,-1572,4524)
+    river(-4664,-2932,-1572,4524) river(-6200,-4664,-200,4200) -- R97: round LUNA SHORE
     river(4664,7652,1000,1500) river(4664,7652,3700,4200) river(6900,7652,1500,3700) -- around LIBERTY FIELD
     local b=R.beach
     if b then -- the land of the beach house stays dry: its ground is a solid slab down to -6.1, only its edges stand in the water
@@ -139,7 +139,7 @@ function Water.world(R,players,rootOf,tell)
                 if inside and wet[p]>=6 then
                     wet[p]=nil
                     root.AssemblyLinearVelocity=Vector3.zero
-                    root.CFrame=C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
+                    root.CFrame=x<-3330 and pos.Z>820 and pos.Z<3160 and C(X-3450,4,math.clamp(pos.Z,2100,2900)) or C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
                     tell(p,"ВАС ВЫТАЩИЛИ НА НАБЕРЕЖНУЮ")
                 end
             end

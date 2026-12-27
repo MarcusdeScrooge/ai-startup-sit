@@ -18,7 +18,7 @@ Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
     {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
-    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
+    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","LUNA SHORE","star",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
     {"taxi","Такси","taxi",0xFFD04A,"ПОДРАБОТКИ",true},{"parcel","Посылки","parcel",0x5FD3C6,"ПОДРАБОТКИ",true},
     {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},{"fish","Рыбалка","fish",0x8CC4FF,"АКТИВНОСТИ",true},
@@ -68,6 +68,20 @@ function Atlas.picture(sheet,K,x0,z0,z)
     end
     return P
 end
+-- R97: LUNA SHORE lies west of the picture: drawn with frames in the colours of the map
+Atlas.WEST=1650
+function Atlas.shore(sheet,K,x0,z0,z)
+    local layer=Instance.new("Frame") layer.Name="LunaShore" layer.BackgroundTransparency=1 layer.Size=UDim2.fromScale(1,1) layer.ZIndex=z layer.Parent=sheet
+    local function f(ax,az,bx,bz,color,round,order,turn)
+        local i=Instance.new("Frame") i.BorderSizePixel=0 i.AnchorPoint=V2(.5,.5) i.Position=U(((ax+bx)/2-x0)*K,((az+bz)/2-z0)*K) i.Size=U((bx-ax)*K,(bz-az)*K) i.BackgroundColor3=rgb(color) i.ZIndex=z+(order or 0) i.Rotation=turn or 0
+        if round then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,round*K) u.Parent=i end i.Parent=layer return i
+    end
+    f(-4545,835,-3375,3145,0xD9C9A0,90) f(-4520,860,-3400,3120,0x86B878,70) f(-3650,2030,-3412,3090,0xE6D3A0,40,1)
+    f(-3410,1826,-2930,1874,0xF7F8F9,nil,1) f(-4400,1827,-3400,1873,0xF7F8F9,10,1) f(-4320,2060,-3700,2960,0xC9CDD4,30,1) f(-4463,880,-4417,2980,0x9AA3AF,8,1) f(-4400,900,-4372,3010,0xE4E7EA,8,1)
+    local w=f(-3632,1258,-3488,1402,0xF4B6D0,80,2) f(-3622,1268,-3498,1392,0x86B878,70,3) f(-3568,1258,-3552,1402,0xE8486B,nil,4) f(-3632,1322,-3488,1338,0xE8486B,nil,4)
+    for i=0,3 do f(-4030,2240+i*120,-3990,2300+i*120,0xFFC24A,6,2) end
+    return layer
+end
 -- a round sign with a drawing
 function Atlas.sign(parent,name,color,size,class)
     local b=Instance.new(class or "Frame") b.BorderSizePixel=0 b.AnchorPoint=V2(.5,.5) b.Size=U(size,size) b.BackgroundColor3=rgb(color)
@@ -103,10 +117,10 @@ function Atlas.open(c)
     local view=box(root,0,0,W,viewH,Atlas.WATER,0) view.Name="MapView" view.ClipsDescendants=true view.Active=true
     local sheet=box(view,0,0,Atlas.W*K,Atlas.H*K,Atlas.WATER,1) sheet.Name="MapSheet"
     local zoomer=Instance.new("UIScale") zoomer.Parent=sheet
-    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2
+    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2 Atlas.shore(sheet,K,Atlas.X0,Atlas.Z0,1)
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"LUNA SHORE",-3960,1500},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t
@@ -119,15 +133,15 @@ function Atlas.open(c)
     local zoom,ox,oy=1,0,0
     local goal -- {x,y,zoom}: the camera of the map glides there
     local fit=min(seeW/(6150*K),viewH/(6250*K))*.98
-    local far=min(seeW/(Atlas.W*K),viewH/(Atlas.H*K))
+    local west=Atlas.WEST local far=min(seeW/((Atlas.W+west)*K),viewH/(Atlas.H*K))
     fit=min(fit,far*1.9)
     local least,most=far*.96,2.7
     local flat,lastZoom=nil,nil
     local function apply()
         zoom=clamp(zoom,least,most)
         local w,h=Atlas.W*K*zoom,Atlas.H*K*zoom
-        local m=40
-        ox=w<=seeW and (seeW-w)/2 or clamp(ox,seeW-w-m,m) oy=h<=viewH and (viewH-h)/2 or clamp(oy,viewH-h-m,m)
+        local m=40 local e=west*K*zoom
+        ox=w+e<=seeW and (seeW-w-e)/2+e or clamp(ox,seeW-w-m,m+e) oy=h<=viewH and (viewH-h)/2 or clamp(oy,viewH-h-m,m)
         zoomer.Scale=zoom sheet.Position=U(ox,oy)
         local s=zoom*K
         pic.near(s*q,-ox/s+Atlas.X0,-oy/s+Atlas.Z0,(W-ox)/s+Atlas.X0,(viewH-oy)/s+Atlas.Z0)
@@ -395,7 +409,7 @@ function Atlas.open(c)
     function M.tick()
         local now=os.clock() local dt=clamp(now-clock,0,.1) clock=now
         if M.tap and now>M.tap.t then local p=M.tap M.tap=nil
-            local X=p.x-R.origin if X>Atlas.X0 and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0 and p.z<Atlas.Z0+Atlas.H then M.mark(p.x,p.z) end
+            local X=p.x-R.origin if X>Atlas.X0-Atlas.WEST and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0 and p.z<Atlas.Z0+Atlas.H then M.mark(p.x,p.z) end
         end
         if L.nav~=M.lastNav then M.lastNav=L.nav route() M.refresh() end
         if goal then

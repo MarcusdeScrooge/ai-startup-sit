@@ -178,7 +178,7 @@ function Life.value(m)
 end
 local KIND={ -- icon, colour, group
     food={"🍽",0xFFD479,"ГОРОД"},
-    airport={"✈",0x6CE1E6,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
+    airport={"✈",0x6CE1E6,"ГОРОД"},park={"🎡",0xFF7FB0,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
     black={"◆",0xC9A2FF,"УГОН"},home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
     jump={"🪂",0x7FE3FF,"АКТИВНОСТИ"},fish={"🎣",0x8FD0FF,"АКТИВНОСТИ"},taxi={"🚕",0xFFD476,"ПОДРАБОТКИ"},parcel={"📦",0x80DFD5,"ПОДРАБОТКИ"},
@@ -212,6 +212,9 @@ function Life.spots(R)
         add("shop"..i,"shop",w[4],"Мастерская: новые номера за $"..Life.PLATES.." на угнанную машину. Заезжайте на машине",(f*C(0,0,-6)).Position,{front=f})
     end
     add("black","black","ЧЁРНЫЙ РЫНОК","Тень и его фургон. Снаряжение и дело: TIDE BANK вдвоём",V(X-1980,0,3890))
+    add("luna","park","LUNA SHORE","Остров-парк: колесо обозрения, горки, башня, тир. По 42-й улице на запад",V(X-3470,0,1850))
+    add("arena","park","СТАНТ-АРЕНА","Трамплины и горящее кольцо: $250 за пролёт",V(X-3960,0,2090))
+    add("strip","park","ДРАГ 402 МЕТРА","Пять соперников по очереди: от $1,200 до $14,000. Встаньте на линию старта",V(X-4440,0,2975))
     add("liberty","airport","Аэропорт","LIBERTY FIELD  ·  Высадка у терминала",V(X+5600,0,2588))
     add("skyline","heli","SKYLINE HELI","Салон вертолётов в аэропорту. Вход пешком",V(X+6415,0,3075))
     add("fence1","fence","ПОРТ • ПИРС 36","Скупка угнанных машин. Без розыска и лучше с новыми номерами",V(X+3010,0,1990),{pier=true})
@@ -11985,7 +11988,7 @@ function Radar.new(G,R,map,pins)
     local function px(x,z) return (x-origin-X0)*K,(z-Z0)*K end
     local function rect(parent,x0,z0,x1,z1,color,z) return frame(parent,(x0-X0)*K,(z0-Z0)*K,(x1-x0)*K,(z1-z0)*K,color,0,z) end
     -- R76: the picture of the city. Until it has arrived (or if it never does) the plain plan of frames takes its place.
-    local pic=Atlas.picture(sheet,K,X0,Z0,1)
+    local pic=Atlas.picture(sheet,K,X0,Z0,1) Atlas.shore(sheet,K,X0,Z0,1)
     local plan,tiles,count=nil,{},0
     local born=os.clock()
     local function plain()
@@ -12626,7 +12629,7 @@ function Water.world(R,players,rootOf,tell)
             T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),M.Water)
         end end
     end
-    river(-4664,-2932,-1572,4524)
+    river(-4664,-2932,-1572,4524) river(-6200,-4664,-200,4200) -- R97: round LUNA SHORE
     river(4664,7652,1000,1500) river(4664,7652,3700,4200) river(6900,7652,1500,3700) -- around LIBERTY FIELD
     local b=R.beach
     if b then -- the land of the beach house stays dry: its ground is a solid slab down to -6.1, only its edges stand in the water
@@ -12655,7 +12658,7 @@ function Water.world(R,players,rootOf,tell)
                 if inside and wet[p]>=6 then
                     wet[p]=nil
                     root.AssemblyLinearVelocity=Vector3.zero
-                    root.CFrame=C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
+                    root.CFrame=x<-3330 and pos.Z>820 and pos.Z<3160 and C(X-3450,4,math.clamp(pos.Z,2100,2900)) or C(X+(x>0 and 2912 or -2912),4,math.clamp(pos.Z,-1500,4440))
                     tell(p,"ВАС ВЫТАЩИЛИ НА НАБЕРЕЖНУЮ")
                 end
             end
@@ -18614,7 +18617,7 @@ Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
     {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
-    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
+    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"park","LUNA SHORE","star",0xFF7FB0,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
     {"taxi","Такси","taxi",0xFFD04A,"ПОДРАБОТКИ",true},{"parcel","Посылки","parcel",0x5FD3C6,"ПОДРАБОТКИ",true},
     {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},{"fish","Рыбалка","fish",0x8CC4FF,"АКТИВНОСТИ",true},
@@ -18664,6 +18667,20 @@ function Atlas.picture(sheet,K,x0,z0,z)
     end
     return P
 end
+-- R97: LUNA SHORE lies west of the picture: drawn with frames in the colours of the map
+Atlas.WEST=1650
+function Atlas.shore(sheet,K,x0,z0,z)
+    local layer=Instance.new("Frame") layer.Name="LunaShore" layer.BackgroundTransparency=1 layer.Size=UDim2.fromScale(1,1) layer.ZIndex=z layer.Parent=sheet
+    local function f(ax,az,bx,bz,color,round,order,turn)
+        local i=Instance.new("Frame") i.BorderSizePixel=0 i.AnchorPoint=V2(.5,.5) i.Position=U(((ax+bx)/2-x0)*K,((az+bz)/2-z0)*K) i.Size=U((bx-ax)*K,(bz-az)*K) i.BackgroundColor3=rgb(color) i.ZIndex=z+(order or 0) i.Rotation=turn or 0
+        if round then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,round*K) u.Parent=i end i.Parent=layer return i
+    end
+    f(-4545,835,-3375,3145,0xD9C9A0,90) f(-4520,860,-3400,3120,0x86B878,70) f(-3650,2030,-3412,3090,0xE6D3A0,40,1)
+    f(-3410,1826,-2930,1874,0xF7F8F9,nil,1) f(-4400,1827,-3400,1873,0xF7F8F9,10,1) f(-4320,2060,-3700,2960,0xC9CDD4,30,1) f(-4463,880,-4417,2980,0x9AA3AF,8,1) f(-4400,900,-4372,3010,0xE4E7EA,8,1)
+    local w=f(-3632,1258,-3488,1402,0xF4B6D0,80,2) f(-3622,1268,-3498,1392,0x86B878,70,3) f(-3568,1258,-3552,1402,0xE8486B,nil,4) f(-3632,1322,-3488,1338,0xE8486B,nil,4)
+    for i=0,3 do f(-4030,2240+i*120,-3990,2300+i*120,0xFFC24A,6,2) end
+    return layer
+end
 -- a round sign with a drawing
 function Atlas.sign(parent,name,color,size,class)
     local b=Instance.new(class or "Frame") b.BorderSizePixel=0 b.AnchorPoint=V2(.5,.5) b.Size=U(size,size) b.BackgroundColor3=rgb(color)
@@ -18699,10 +18716,10 @@ function Atlas.open(c)
     local view=box(root,0,0,W,viewH,Atlas.WATER,0) view.Name="MapView" view.ClipsDescendants=true view.Active=true
     local sheet=box(view,0,0,Atlas.W*K,Atlas.H*K,Atlas.WATER,1) sheet.Name="MapSheet"
     local zoomer=Instance.new("UIScale") zoomer.Parent=sheet
-    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2
+    local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2 Atlas.shore(sheet,K,Atlas.X0,Atlas.Z0,1)
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"LUNA SHORE",-3960,1500},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t
@@ -18715,15 +18732,15 @@ function Atlas.open(c)
     local zoom,ox,oy=1,0,0
     local goal -- {x,y,zoom}: the camera of the map glides there
     local fit=min(seeW/(6150*K),viewH/(6250*K))*.98
-    local far=min(seeW/(Atlas.W*K),viewH/(Atlas.H*K))
+    local west=Atlas.WEST local far=min(seeW/((Atlas.W+west)*K),viewH/(Atlas.H*K))
     fit=min(fit,far*1.9)
     local least,most=far*.96,2.7
     local flat,lastZoom=nil,nil
     local function apply()
         zoom=clamp(zoom,least,most)
         local w,h=Atlas.W*K*zoom,Atlas.H*K*zoom
-        local m=40
-        ox=w<=seeW and (seeW-w)/2 or clamp(ox,seeW-w-m,m) oy=h<=viewH and (viewH-h)/2 or clamp(oy,viewH-h-m,m)
+        local m=40 local e=west*K*zoom
+        ox=w+e<=seeW and (seeW-w-e)/2+e or clamp(ox,seeW-w-m,m+e) oy=h<=viewH and (viewH-h)/2 or clamp(oy,viewH-h-m,m)
         zoomer.Scale=zoom sheet.Position=U(ox,oy)
         local s=zoom*K
         pic.near(s*q,-ox/s+Atlas.X0,-oy/s+Atlas.Z0,(W-ox)/s+Atlas.X0,(viewH-oy)/s+Atlas.Z0)
@@ -18991,7 +19008,7 @@ function Atlas.open(c)
     function M.tick()
         local now=os.clock() local dt=clamp(now-clock,0,.1) clock=now
         if M.tap and now>M.tap.t then local p=M.tap M.tap=nil
-            local X=p.x-R.origin if X>Atlas.X0 and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0 and p.z<Atlas.Z0+Atlas.H then M.mark(p.x,p.z) end
+            local X=p.x-R.origin if X>Atlas.X0-Atlas.WEST and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0 and p.z<Atlas.Z0+Atlas.H then M.mark(p.x,p.z) end
         end
         if L.nav~=M.lastNav then M.lastNav=L.nav route() M.refresh() end
         if goal then
@@ -23814,6 +23831,620 @@ return Winter
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Luna">
+        <Properties>
+          <string name="Name">Luna</string>
+          <ProtectedString name="Source"><![CDATA[-- R97. LUNA SHORE: an island in the Hudson west of 42nd Street with an amusement park, a stunt arena and a drag strip.
+-- Luna.deck is the one plan of everything solid (like Airport): the server makes the floor for people from it, the client the picture
+-- and the index of floors and walls for cars. The far silhouettes (wheel, coaster, tower, gate) stand always, all the rest is built
+-- when somebody comes near. The rides need no network: where every seat is follows from the clock of the server (Luna.pose), and
+-- every device puts the riders there by itself. Models: tools/luna.
+local Luna={}
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local M=Enum.Material
+local pi,sin,cos,abs,min,max,floor=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor
+local Data=require(script.Parent:WaitForChild("LunaData"))
+Luna.LAND={-4520,860,-3400,3120} -- from the zero point of the city
+Luna.GATE=1850 -- the street that runs on over the water
+Luna.WHEEL={x=-3560,y=84,z=1330,r=70,period=110,n=16}
+Luna.COASTER={x=-4060,z=1290}
+Luna.TOWER={x=-3690,z=1080}
+Luna.SWING={x=-3700,z=1545,h=44}
+Luna.STRIP={x=-4440,start=2960,finish=1524,lane=10.5,wall=-4414}
+Luna.RAMPS={ -- x, z of the foot, turn, width, length, angle: the big jump, its landing, two kickers, the table
+    {x=-4010,z=2600,turn=0,w=30,l=62,a=.29},{x=-4010,z=2319,turn=2,w=36,l=74,a=.24},
+    {x=-4200,z=2700,turn=0,w=24,l=30,a=.2},{x=-4200,z=2576.6,turn=2,w=26,l=34,a=.17},
+    {x=-3830,z=2640,turn=0,w=30,l=46,a=.2},{x=-3830,z=2469.8,turn=2,w=30,l=46,a=.2},
+}
+Luna.TABLE={x=-3830,z=2554.9,w=30,l=80.2,y=9.14} -- the flat top between the last two
+Luna.HOOP={x=-4010,z=2470,y=28}
+Luna.ASSETS={{"r97_wheel",71907364598521},{"r97_track1",114069024798604},{"r97_track2",95874192705873},{"r97_track3",121410036871702},{"r97_track4",70552450233050},{"r97_train",126277944727571},{"r97_tower",114609283091158},{"r97_swing",106665519075158},{"r97_gate",91413372717432},{"r97_kiosk",107098579769693},{"r97_lamp",77895589063631},{"r97_garland",78405072288855},{"r97_duck",80794566310411},{"r97_ring",101655665895800}}
+Luna.NAMES={coaster="LUNA EXPRESS",tower="СВОБОДНОЕ ПАДЕНИЕ",swing="ЦЕПОЧНАЯ КАРУСЕЛЬ",wheel="КОЛЕСО ОБОЗРЕНИЯ"}
+-- the ladder of the strip: beat one rival to meet the next. et: his time over 402 metres
+Luna.RIVALS={{name="ТИМ",car="civic_t3",paint=0xD8DBDD,et=16.2,prize=1200},{name="МЭЙ",car="e46_t3",paint=0x274566,et=13.9,prize=2500},{name="РЭЙ",car="challenger_t3",paint=0xB3261E,et=12.2,prize=4500},{name="НИКО",car="kaveria_t3",paint=0x1C1F23,et=10.9,prize=8000},{name="ВЕРА",car="miravo_t3",paint=0xE2B65A,et=9.8,prize=14000}}
+Luna.AGAIN=300
+-- ------------------------------------------------------------------------------------------------ the plan of the ground
+local function rampFrame(r) return C(r.x,0,r.z)*A(0,r.turn*pi/2,0) end
+function Luna.deck(emit) -- kinds: Ground, Road (asphalt), Sand, Rail (a wall)
+    local L=Luna.LAND
+    for i=0,1 do for j=0,1 do emit("Ground",C(L[1]+280+i*560,-4,L[2]+565+j*1130),V(560,8,1130)) end end
+    for i=0,1 do emit("Road",C(-3048-i*236,-1,Luna.GATE),V(236,2,64)) end -- the causeway
+    for _,s in ipairs({-1,1}) do emit("Rail",C(-3168,1.6,Luna.GATE+s*31.4),V(464,3.4,1.2)) end
+    emit("Road",C(-3890,-.94,Luna.GATE),V(980,2,46)) -- the avenue
+    emit("Road",C(Luna.STRIP.x,-.92,1930),V(46,2,2100)) -- the strip
+    emit("Road",C(-4386,-.95,1955),V(28,2,2110)) emit("Road",C(-4414,-.96,2996),V(84,2,50)) emit("Road",C(-4414,-.96,916),V(84,2,60)) -- and the way back
+    emit("Road",C(-4010,-.95,2510),V(620,2,900)) emit("Road",C(-3960,-.955,1965),V(70,2,200)) -- the arena and its gate
+    emit("Road",C(-3530,-.95,1950),V(150,2,120)) -- the car park
+    emit("Sand",C(-3530,-.6,2560),V(240,1.4,1060))
+    emit("Rail",C(-3960,1.5,L[2]+1),V(1120,4,2)) emit("Rail",C(-3960,1.5,L[4]-1),V(1120,4,2)) emit("Rail",C(L[1]+1,1.5,1990),V(2,4,2258))
+    emit("Rail",C(L[3]-1,1.5,1340),V(2,4,956)) emit("Rail",C(L[3]-1,1.5,1985),V(2,4,206))
+    emit("Rail",C(Luna.STRIP.wall,1.4,1958),V(1.4,3,1930))
+    for _,r in ipairs(Luna.RAMPS) do
+        local f=rampFrame(r) local flat=r.l*cos(r.a)
+        emit("Road",f*A(r.a,0,0)*C(0,-1.5,-r.l/2),V(r.w,3,r.l))
+        local n=floor(flat/7) -- what stands under it: from the side and from behind it is a wall
+        for i=2,n do local z=(i-.5)*flat/n local top=(z-flat/n/2)*math.tan(r.a)-3.4 if top>1.3 then emit("Rail",f*C(0,top/2,-z),V(r.w-1,top,flat/n)) end end
+        emit("Rail",f*C(0,r.l*sin(r.a)/2-.9,-flat-.5),V(r.w-.6,max(1.5,r.l*sin(r.a)-1.8),.9))
+    end
+    local t=Luna.TABLE emit("Road",C(t.x,t.y-1.02,t.z),V(t.w,2,t.l))
+    -- people walk round the rides, not through them
+    local w=Luna.WHEEL for _,s in ipairs({-1,1}) do for _,q in ipairs({-1,1}) do emit("Rail",C(w.x+s*15,3,w.z+q*36),V(8,6,8)) end end
+    emit("Rail",C(Luna.TOWER.x,5,Luna.TOWER.z),V(8,10,8)) emit("Rail",C(Luna.SWING.x,8,Luna.SWING.z),V(8,16,8))
+    for _,s in ipairs({-1,1}) do emit("Rail",C(-3424,15,Luna.GATE+s*38),V(12,30,12)) end
+    for i=1,#Data.POSTS,2 do emit("Rail",C(Luna.COASTER.x+Data.POSTS[i],3.5,Luna.COASTER.z+Data.POSTS[i+1]),V(3.1,7,3.1)) end
+    for i,k in ipairs(Luna.KIOSKS) do emit("Rail",C(k.x,6,k.z),V(16,12,10)) end
+    emit("Rail",C(Luna.TIR.x,7,Luna.TIR.z-9),V(38,14,16))
+    -- platforms where one gets on: walked on by people, too high for a car
+    local s=Luna.COASTER emit("Step",C(s.x-14,3.6,s.z+309),V(64,7.2,12)) for i=1,6 do emit("Step",C(s.x+18+i*1.8,3.6-i*.55,s.z+309),V(1.8,max(.6,7.2-i*1.1),12)) end
+    emit("Step",C(w.x,1.6,w.z),V(12,3.2,24)) for i=1,3 do emit("Step",C(w.x+6+i*1.4,1.6-i*.45,w.z),V(1.4,3.2-i*.9,14)) end
+end
+Luna.KIOSKS={
+    {x=-3500,z=1800,name="ХОТ-ДОГИ",tint=0xE8486B,item="Хот-дог",cost=12},{x=-3530,z=1800,name="ЛИМОНАД",tint=0xF2B632,item="Лимонад",cost=8},
+    {x=-3560,z=1800,name="СЛАДКАЯ ВАТА",tint=0xE07BC0,item="Сладкая вата",cost=10},{x=-3620,z=1800,name="МОРОЖЕНОЕ",tint=0x3FA7D6,item="Мороженое",cost=10},
+    {x=-3650,z=1800,name="ПОПКОРН",tint=0xE8486B,item="Попкорн",cost=9},{x=-3780,z=1800,name="ПИЦЦА",tint=0x3E9B5F,item="Кусок пиццы",cost=14},{x=-3810,z=1800,name="ВАФЛИ",tint=0xF2B632,item="Вафля",cost=11},
+}
+Luna.TIR={x=-3880,z=1802}
+-- ------------------------------------------------------------------------------------------------ where the seats are
+local NP=#Data.P/3
+local STEP=2607/NP
+do local s=0 for i=1,NP do local j=i%NP local a,b=(i-1)*3,j*3 s+=(V(Data.P[a+1],Data.P[a+2],Data.P[a+3])-V(Data.P[b+1],Data.P[b+2],Data.P[b+3])).Magnitude end STEP=s/NP end
+Luna.LENGTH=STEP*NP
+Luna.TIME={coaster=Data.T[#Data.T],tower=36,swing=64}
+Luna.WAIT=7 -- between the first passenger and the start
+Luna.SEATS={coaster=16,tower=12,swing=16,wheel=64}
+local function track(s) -- a frame on the rails at the distance s, looking along them
+    local u=(s/STEP)%NP local i=floor(u) local f=u-i
+    local function p(k) k=(k%NP)*3 return V(Data.P[k+1],Data.P[k+2],Data.P[k+3]) end
+    local function q(k) k=(k%NP)*3 return V(Data.U[k+1],Data.U[k+2],Data.U[k+3]) end
+    local a,b,c,d=p(i-1),p(i),p(i+1),p(i+2)
+    local at=.5*(2*b+(c-a)*f+(2*a-5*b+4*c-d)*f*f+(3*b-a-3*c+d)*f*f*f)
+    local dir=.5*((c-a)+2*(2*a-5*b+4*c-d)*f+3*(3*b-a-3*c+d)*f*f)
+    return CFrame.lookAt(at,at+dir,q(i):Lerp(q(i+1),f))
+end
+Luna.track=track
+local function ran(t) -- how far the train has come t seconds after the start
+    local T=Data.T
+    if t<=0 or t>=T[#T] then return 0 end
+    local lo,hi=1,#T while hi-lo>1 do local m=floor((lo+hi)/2) if T[m]<=t then lo=m else hi=m end end
+    return (lo-1+(t-T[lo])/max(T[hi]-T[lo],1e-3))*STEP
+end
+Luna.ran=ran
+local function towerY(t)
+    if t<=0 or t>=36 then return 4.4 end
+    local function up(k,a,b) k=math.clamp(k,0,1) return a+(b-a)*k*k*(3-2*k) end
+    if t<15 then return up(t/15,4.4,127) elseif t<18.4 then return 127
+    elseif t<19.7 then local q=t-18.4 return 127-47.5*q*q elseif t<20.4 then local q=(t-19.7)/.7 return 46.7-(123.5*.7)*q+(123.5*.7*.5)*q*q
+    elseif t<21.4 then return 3.5+up((t-20.4)/1,0,.9) elseif t<27 then return up((t-21.4)/5.6,4.4,74)
+    elseif t<28 then local q=t-27 return 74-42*q*q elseif t<28.66 then local q=(t-28)/.66 return 32-(84*.66)*q+(84*.66*.5)*q*q
+    else return up((t-28.66)/2,4.28,4.4) end
+end
+Luna.towerY=towerY
+local function spin(t) -- the chain ride: angle, speed
+    if t<=0 or t>=64 then return 0,0 end
+    local W=1.12 local k=min(t,64-t,10)/10 local w=W*k*k*(3-2*k)
+    local function sum(q) q=math.clamp(q,0,10) local u=q/10 return W*10*(u^3-u^4/2) end
+    local a=t<=10 and sum(t) or t<=54 and sum(10)+W*(t-10) or sum(10)*2+W*44-sum(64-t)
+    return a,w
+end
+Luna.spin=spin
+function Luna.gondola(i,now) local w=Luna.WHEEL local a=(now%(w.period))/w.period*2*pi+(i-1)*2*pi/w.n return C(w.x,w.y+w.r*sin(a),w.z+w.r*cos(a)),a end
+function Luna.car(k,t) return C(Luna.COASTER.x,0,Luna.COASTER.z)*track(ran(t)-(k-1)*9.3) end
+function Luna.lift(t) -- the roof with the chains stands low while one gets on, then it climbs the mast
+    local k=t>0 and t<64 and math.clamp(min(t,64-t)/8,0,1) or 0 return 24.6+14.8*k*k*(3-2*k)
+end
+function Luna.chair(i,t)
+    local s=Luna.SWING local a,w=spin(t) local tilt=math.atan(w*w*.72) local q=a+(i-1)*pi/8
+    return C(s.x,Luna.lift(t),s.z)*A(0,-q,0)*C(19.4,0,0)*A(0,0,tilt)*A(0,pi,0)
+end
+-- the root of a sitting man, from the zero point of the city. t: seconds since the start of the ride (the wheel: the clock itself)
+function Luna.pose(ride,seat,t)
+    if ride=="wheel" then
+        local g=floor((seat-1)/4)+1 local k=(seat-1)%4 local at=Luna.gondola(g,t)
+        return at*A(0,k*pi/2+pi/4,0)*C(0,-5.6,2.75) -- the back to the rim, the face to the friends
+    elseif ride=="coaster" then
+        local car=floor((seat-1)/4)+1 local k=(seat-1)%4 return Luna.car(car,t)*C(k%2==0 and -1.02 or 1.02,4.15,k<2 and -1.5 or 2.1)
+    elseif ride=="tower" then
+        local a=(seat-1)*pi/6 return C(Luna.TOWER.x,towerY(t)+1.6,Luna.TOWER.z)*A(0,-a,0)*C(8.95,0,0)*A(0,-pi/2,0)
+    else return Luna.chair(seat,t)*C(0,-18.2,-.05) end
+end
+Luna.EXITS={coaster=C(-4076,10.4,1601),tower=C(-3690,3.4,1112),swing=C(-3700,3.4,1602),wheel=C(-3538,3.4,1330)*A(0,-pi/2,0)}
+Luna.BOARD={coaster={-4060,8.2,1597,12},tower={-3690,2.5,1093,9},swing={-3700,2.5,1576,11},wheel={-3560,4,1338,10}}
+
+-- ------------------------------------------------------------------------------------------------ the server
+-- c: R,store,players(),rootOf(p),profile,touch(p),earn(p,sum,reason),spend(p,sum),note(p,text),carAt,now()
+function Luna.server(c)
+    local X=c.R.origin local S={seat={},runs={},last={}}
+    local clock=c.now or function() return workspace:GetServerTimeNow() end
+    local ground=Instance.new("Folder") ground.Name="NYDLunaGround"
+    Luna.deck(function(kind,cf,size)
+        local p=Instance.new("Part") p.Name="LS_"..kind p.Size=size p.CFrame=C(X,0,0)*cf p.Anchored=true p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Parent=ground
+    end)
+    ground.Parent=workspace S.ground=ground
+    local function spot(x,y,z,name,action,object,reach,o)
+        local p=Instance.new("Part") p.Name=name p.Size=V(1,1,1) p.CFrame=C(X+x,y,z) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Parent=ground
+        local q=Instance.new("ProximityPrompt") q.Name=name q.ActionText=action q.ObjectText=object q.MaxActivationDistance=reach q.HoldDuration=.2 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom
+        if o and o.key then q.KeyboardKeyCode=o.key q.UIOffset=o.offset end q.Parent=p return q,p
+    end
+    local net=Instance.new("RemoteEvent") net.Name="LunaNet" net.Parent=c.store S.net=net
+    local function state(p) local pr=c.profile[p] if not pr then return end if type(pr.life)~="table" then pr.life={} end if type(pr.life.luna)~="table" then pr.life.luna={step=0} end return pr.life.luna end
+    S.state=state
+    local function near(p,x,z,far) local r=c.rootOf(p) return r and (r.Position.X-X-x)^2+(r.Position.Z-z)^2<far*far end
+    -- ===== rides
+    local function dep(ride) return ride~="wheel" and workspace:GetAttribute("Luna_"..ride) or nil end
+    local function free(ride,from,to) local used={} for _,q in pairs(S.seat) do if q[1]==ride then used[q[2]]=true end end for i=from,to do if not used[i] then return i end end end
+    function S.leave(p,quiet)
+        local q=S.seat[p] if not q then return end S.seat[p]=nil p:SetAttribute("Luna",nil)
+        local ch=p.Character local r=ch and ch:FindFirstChild("HumanoidRootPart") local h=ch and ch:FindFirstChildOfClass("Humanoid")
+        if h then h.Sit=false end
+        if r then r.CFrame=C(X,0,0)*Luna.EXITS[q[1]]*C(math.random()*6-3,0,0) task.delay(.25,function() if r.Parent and not S.seat[p] then r.Anchored=false end end) end
+    end
+    function S.board(p,ride)
+        if S.seat[p] then return false end
+        local r,h=c.rootOf(p) if not r or not h or h.Health<=0 or p:GetAttribute("OnFoot")~=true or p:GetAttribute("InStore") or p:GetAttribute("InApartment") or r.Anchored then return false end
+        local b=Luna.BOARD[ride] if (r.Position-V(X+b[1],b[2],b[3])).Magnitude>b[4]+14 then return false end
+        if (p:GetAttribute("Wanted") or 0)>0 then c.note(p,"С РОЗЫСКОМ НЕ КАТАЮТ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return false end
+        local now=clock() local seat
+        if ride=="wheel" then
+            local best,low=1,2 for i=1,Luna.WHEEL.n do local _,a=Luna.gondola(i,now+.4) if sin(a)<low and free("wheel",i*4-3,i*4) then best,low=i,sin(a) end end
+            if low>-.7 then c.note(p,"СЕЙЧАС ПОДЪЕДЕТ СВОБОДНАЯ КАБИНА") return false end seat=free("wheel",best*4-3,best*4)
+        else
+            local t=dep(ride) t=t and now-t
+            if t and t>-.6 and t<Luna.TIME[ride]+1.5 then c.note(p,Luna.NAMES[ride].."  •  ВЕРНЁТСЯ ЧЕРЕЗ "..math.ceil(Luna.TIME[ride]+1.5-t).." С") return false end
+            seat=free(ride,1,Luna.SEATS[ride]) if not seat then c.note(p,"ВСЕ МЕСТА ЗАНЯТЫ") return false end
+            if not t or t>=0 then workspace:SetAttribute("Luna_"..ride,now+Luna.WAIT) end
+        end
+        S.seat[p]={ride,seat} h:UnequipTools() r.AssemblyLinearVelocity=Vector3.zero r.Anchored=true p:SetAttribute("Luna",ride..":"..seat)
+        c.touch(p) return true
+    end
+    function S.tick()
+        local now=clock()
+        for p,q in pairs(S.seat) do
+            local ch=p.Character local r=ch and ch:FindFirstChild("HumanoidRootPart")
+            if not p.Parent or not r then S.seat[p]=nil if p.Parent then p:SetAttribute("Luna",nil) end
+            elseif q[1]~="wheel" then local t=dep(q[1]) if not t or now-t>Luna.TIME[q[1]]+.4 then S.leave(p) end end
+        end
+        for _,ride in ipairs({"coaster","tower","swing"}) do local t=dep(ride) if t and now-t>Luna.TIME[ride]+1 then workspace:SetAttribute("Luna_"..ride,nil) end end
+    end
+    for ride,b in pairs(Luna.BOARD) do spot(b[1],b[2],b[3],"LunaRide_"..ride,"Прокатиться",Luna.NAMES[ride],b[4]).Triggered:Connect(function(p) S.board(p,ride) end) end
+    -- ===== the stalls
+    for i,k in ipairs(Luna.KIOSKS) do
+        spot(k.x,3.4,k.z+7.6,"LunaFood_"..i,k.item.."  •  $"..k.cost,k.name,8).Triggered:Connect(function(p)
+            local r,h=c.rootOf(p) if not h or h.Health<=0 or not near(p,k.x,k.z+7,16) then return end
+            if h.Health>=h.MaxHealth then c.note(p,"ВЫ СЫТЫ И ЗДОРОВЫ  •  ОСТАВЬТЕ НА ПОТОМ") return end
+            if not c.spend(p,k.cost) then c.note(p,"НЕ ХВАТАЕТ ДЕНЕГ") return end
+            h.Health=min(h.MaxHealth,h.Health+45) c.note(p,k.item:upper().."  •  ЗДОРОВЬЕ +45")
+        end)
+    end
+    spot(Luna.TIR.x,3.4,Luna.TIR.z+4,"LunaTir","Стрелять по уткам","ТИР  •  30 секунд, бесплатно",9).Triggered:Connect(function(p) if near(p,Luna.TIR.x,Luna.TIR.z+4,18) and not S.seat[p] then S.last[p]=S.last[p] or {} S.last[p].tir=clock() net:FireClient(p,"tir") end end)
+    -- ===== what the devices report: a score of the gallery, a flight through the hoop, a run on the strip
+    local function pay(p,sum,text) c.earn(p,sum,"luna") net:FireClient(p,"won",sum,text) end
+    function S.report(p,what,a)
+        local st=state(p) if not st then return end
+        local now=clock() local l=S.last[p] or {} S.last[p]=l
+        if what=="leave" then S.leave(p) return
+        elseif what=="tir" then
+            if type(a)~="number" or a~=a or a%1~=0 or a<0 or a>90 or not l.tir or now-l.tir<24 or now-l.tir>70 or now-(l.tirPaid or 0)<40 then return end
+            l.tir=nil l.tirPaid=now local best=a>(st.tir or 0) if best then st.tir=a end
+            if a>0 then pay(p,min(a,45)*8,"ТИР  •  "..a.." УТОК"..(best and "  •  ВАШ РЕКОРД" or "")) end c.touch(p)
+        elseif what=="hoop" then
+            local at=c.carAt[p] local h=Luna.HOOP if not at or p:GetAttribute("OnFoot") or (at.X-X-h.x)^2+(at.Z-h.z)^2>170^2 or now-(l.hoop or 0)<30 then return end
+            l.hoop=now st.hoops=(st.hoops or 0)+1 pay(p,250,"СКВОЗЬ КОЛЬЦО") c.touch(p)
+        elseif what=="stage" then -- the lights are green for him
+            local at=c.carAt[p] local s=Luna.STRIP if at and not p:GetAttribute("OnFoot") and abs(at.X-X-s.x)<26 and abs(at.Z-s.start)<40 then S.runs[p]=now else S.runs[p]=nil end
+        elseif what=="finish" then
+            local from=S.runs[p] S.runs[p]=nil local at=c.carAt[p] local s=Luna.STRIP
+            if not from or not at or type(a)~="number" or a~=a or a<5.5 or a>60 or abs(now-from-a)>1.3 or abs(at.X-X-s.x)>30 or at.Z>s.finish+190 or at.Z<s.finish-260 then return end
+            local best=a<(st.best or 99) if best then st.best=floor(a*1000+.5)/1000 end
+            local step=min(#Luna.RIVALS,(st.step or 0)+1) local rival=Luna.RIVALS[step]
+            if a<rival.et then
+                if (st.step or 0)<step then st.step=step pay(p,rival.prize,"ПОБЕДА НАД: "..rival.name) else pay(p,Luna.AGAIN,"ПОБЕДА  •  "..string.format("%.2f",a).." С") end
+            else net:FireClient(p,"won",0,rival.name.." БЫСТРЕЕ НА "..string.format("%.2f",a-rival.et).." С") end
+            c.touch(p) S.tell(p)
+        end
+    end
+    function S.tell(p) local st=state(p) if st then p:SetAttribute("LunaStep",st.step or 0) p:SetAttribute("LunaBest",st.best) end end
+    net.OnServerEvent:Connect(function(p,what,a) if what=="hello" then S.tell(p) return end S.report(p,what,a) end)
+    if not c.still then task.spawn(function() while true do task.wait(.4) local ok,err=pcall(S.tick) if not ok then warn("[NYD] luna: "..tostring(err)) task.wait(5) end end end) end
+    return S
+end
+return Luna
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_LunaData">
+        <Properties>
+          <string name="Name">LunaData</string>
+          <ProtectedString name="Source"><![CDATA[-- made by tools/luna/coaster.py: the path of the coaster every four studs (x,y,z), the way up there, the second of the ride at each point
+return {
+P={1.98,7,300.02,5.98,7,300.04,9.98,7,300.08,13.98,7,300.13,17.97,7,300.18,21.97,7,300.24,25.97,7,300.31,29.97,7,300.37,33.97,7,300.42,37.97,7,300.46,41.97,7,300.49,45.97,7,300.49,49.96,7,300.48,53.96,7,300.43,57.96,7,300.36,61.96,7,300.27,65.96,7,300.14,69.95,7,300.01,73.95,7,299.87,77.95,6.99,299.74,81.94,6.99,299.64,85.94,6.98,299.55,89.94,6.98,299.46,93.94,6.97,299.38,97.93,6.96,299.28,101.93,6.95,299.17,105.93,6.95,299.03,109.92,6.94,298.85,113.92,6.93,298.63,117.91,6.93,298.36,121.89,6.93,298.03,125.87,6.93,297.63,129.84,6.93,297.14,133.79,6.94,296.56,137.73,6.95,295.86,141.65,6.96,295.05,145.53,6.98,294.1,149.38,6.99,293.03,153.2,7.01,291.83,156.98,7.02,290.53,160.73,7.03,289.14,164.45,7.04,287.66,168.13,7.04,286.1,171.77,7.04,284.46,175.38,7.04,282.72,178.93,7.05,280.89,182.44,7.06,278.97,185.89,7.09,276.94,189.27,7.12,274.82,192.58,7.17,272.58,195.82,7.23,270.22,198.96,7.32,267.75,202,7.42,265.16,204.92,7.56,262.43,207.72,7.72,259.58,210.36,7.9,256.59,212.85,8.1,253.46,215.15,8.32,250.2,217.28,8.53,246.82,219.23,8.74,243.34,221.02,8.96,239.77,222.66,9.19,236.13,224.17,9.43,232.43,225.55,9.68,228.69,226.82,9.95,224.91,228,10.25,221.1,229.09,10.58,217.26,230.1,10.95,213.41,231.04,11.35,209.55,231.93,11.79,205.67,232.77,12.28,201.79,233.56,12.82,197.91,234.31,13.43,194.03,235.03,14.09,190.15,235.71,14.83,186.28,236.33,15.64,182.42,236.88,16.52,178.55,237.34,17.47,174.7,237.7,18.47,170.84,237.99,19.53,167,238.2,20.64,163.16,238.34,21.79,159.33,238.43,22.97,155.51,238.46,24.18,151.7,238.46,25.41,147.9,238.43,26.66,144.1,238.38,27.93,140.31,238.31,29.2,136.52,238.23,30.48,132.73,238.16,31.75,128.94,238.09,33.03,125.15,238.04,34.29,121.35,238.01,35.54,117.56,238,36.78,113.75,238.02,38.01,109.95,238.04,39.23,106.14,238.07,40.45,102.33,238.1,41.68,98.53,238.12,42.91,94.72,238.13,44.15,90.92,238.14,45.39,87.12,238.14,46.64,83.32,238.14,47.88,79.52,238.13,49.13,75.72,238.13,50.38,71.92,238.11,51.64,68.13,238.1,52.89,64.33,238.09,54.13,60.53,238.07,55.38,56.73,238.06,56.62,52.93,238.04,57.86,49.12,238.03,59.09,45.32,238.02,60.32,41.52,238.01,61.54,37.71,238.01,62.76,33.9,238,63.97,30.09,238.01,65.18,26.27,238.01,66.38,22.46,238.02,67.59,18.65,238.03,68.8,14.84,238.04,70,11.02,238.05,71.21,7.21,238.06,72.42,3.4,238.08,73.62,-0.41,238.09,74.82,-4.23,238.1,76.01,-8.05,238.12,77.21,-11.86,238.13,78.39,-15.68,238.13,79.57,-19.5,238.14,80.75,-23.32,238.14,81.92,-27.15,238.14,83.07,-30.98,238.14,84.22,-34.81,238.13,85.35,-38.64,238.11,86.47,-42.48,238.08,87.57,-46.33,238.05,88.65,-50.18,238.02,89.71,-54.03,238,90.75,-57.89,238.01,91.76,-61.76,238.03,92.76,-65.63,238.08,93.73,-69.51,238.15,94.67,-73.4,238.2,95.58,-77.29,238.24,96.44,-81.2,238.22,97.26,-85.11,238.12,98.03,-89.04,237.92,98.74,-92.97,237.59,99.39,-96.9,237.12,99.99,-100.82,236.49,100.53,-104.74,235.75,101,-108.63,234.9,101.42,-112.52,233.97,101.78,-116.39,232.98,102.08,-120.26,231.91,102.32,-124.1,230.75,102.51,-127.92,229.48,102.65,-131.71,228.1,102.75,-135.46,226.57,102.81,-139.16,224.88,102.83,-142.78,223.02,102.81,-146.32,220.95,102.75,-149.74,218.68,102.67,-153.03,216.19,102.57,-156.16,213.51,102.48,-159.12,210.64,102.4,-161.91,207.62,102.35,-164.53,204.48,102.3,-166.99,201.22,102.26,-169.32,197.87,102.19,-171.51,194.45,102.07,-173.56,190.95,101.9,-175.49,187.38,101.65,-177.28,183.77,101.29,-178.95,180.11,100.83,-180.5,176.41,100.24,-181.91,172.7,99.49,-183.18,168.97,98.59,-184.31,165.24,97.52,-185.28,161.52,96.29,-186.1,157.82,94.92,-186.74,154.15,93.43,-187.21,150.49,91.84,-187.54,146.87,90.16,-187.73,143.27,88.42,-187.81,139.7,86.62,-187.8,136.15,84.77,-187.71,132.63,82.88,-187.55,129.14,80.95,-187.33,125.67,78.99,-187.06,122.21,76.99,-186.75,118.78,74.97,-186.41,115.37,72.91,-186.05,111.97,70.84,-185.66,108.59,68.74,-185.27,105.23,66.62,-184.86,101.88,64.46,-184.46,98.56,62.27,-184.04,95.28,60.03,-183.6,92.04,57.73,-183.13,88.86,55.36,-182.62,85.73,52.93,-182.07,82.65,50.46,-181.48,79.6,47.94,-180.86,76.58,45.4,-180.21,73.59,42.84,-179.54,70.6,40.27,-178.84,67.63,37.7,-178.13,64.64,35.14,-177.4,61.65,32.6,-176.66,58.63,30.09,-175.91,55.57,27.62,-175.16,52.46,25.22,-174.4,49.28,22.91,-173.65,46.03,20.71,-172.91,42.69,18.63,-172.18,39.27,16.7,-171.45,35.77,14.91,-170.71,32.19,13.29,-169.97,28.54,11.84,-169.22,24.81,10.61,-168.46,21.01,9.61,-167.71,17.16,8.83,-166.97,13.27,8.23,-166.26,9.36,7.78,-165.57,5.43,7.43,-164.9,1.49,7.17,-164.26,-2.45,6.97,-163.65,-6.4,6.85,-163.05,-10.36,6.8,-162.47,-14.32,6.81,-161.91,-18.28,6.87,-161.35,-22.24,6.98,-160.81,-26.2,7.13,-160.27,-30.16,7.31,-159.73,-34.11,7.53,-159.2,-38.07,7.78,-158.67,-42.02,8.05,-158.15,-45.98,8.36,-157.63,-49.93,8.7,-157.11,-53.87,9.09,-156.59,-57.81,9.52,-156.07,-61.75,10.04,-155.55,-65.65,10.71,-155.03,-69.49,11.71,-154.52,-73.1,13.34,-154.04,-76.11,15.9,-153.62,-78.27,19.23,-153.29,-79.78,22.92,-152.99,-80.97,26.73,-152.68,-81.83,30.61,-152.33,-82.18,34.58,-151.97,-81.89,38.54,-151.61,-80.96,42.41,-151.25,-79.52,46.12,-150.9,-77.72,49.67,-150.54,-75.65,53.07,-150.18,-73.32,56.3,-149.8,-70.68,59.27,-149.4,-67.66,61.85,-148.99,-64.27,63.91,-148.56,-60.57,65.33,-148.13,-56.66,66.03,-147.69,-52.7,65.98,-147.24,-48.81,65.16,-146.8,-45.15,63.64,-146.37,-41.81,61.48,-145.94,-38.86,58.82,-145.53,-36.28,55.8,-145.14,-33.99,52.54,-144.76,-31.97,49.11,-144.4,-30.22,45.53,-144.05,-28.85,41.79,-143.69,-28.01,37.91,-143.33,-27.83,33.93,-142.97,-28.27,29.98,-142.6,-29.15,26.1,-142.24,-30.29,22.28,-141.87,-31.75,18.59,-141.5,-33.94,15.28,-141.13,-37.13,12.93,-140.78,-40.85,11.52,-140.48,-44.75,10.67,-140.23,-48.7,10.08,-140.02,-52.67,9.62,-139.83,-56.64,9.23,-139.64,-60.62,8.89,-139.47,-64.61,8.58,-139.29,-68.59,8.3,-139.12,-72.58,8.05,-138.94,-76.57,7.82,-138.76,-80.56,7.61,-138.57,-84.55,7.43,-138.38,-88.54,7.27,-138.18,-92.53,7.14,-137.96,-96.52,7.03,-137.73,-100.51,6.95,-137.49,-104.5,6.89,-137.23,-108.49,6.88,-136.94,-112.47,6.9,-136.64,-116.46,6.97,-136.3,-120.44,7.08,-135.96,-124.42,7.24,-135.61,-128.4,7.46,-135.27,-132.38,7.73,-134.94,-136.35,8.04,-134.63,-140.32,8.41,-134.31,-144.28,8.83,-133.98,-148.24,9.3,-133.62,-152.18,9.82,-133.21,-156.11,10.39,-132.74,-160.03,11.01,-132.2,-163.92,11.67,-131.57,-167.79,12.37,-130.84,-171.62,13.12,-129.98,-175.42,13.9,-129,-179.17,14.71,-127.88,-182.87,15.56,-126.63,-186.52,16.45,-125.27,-190.13,17.39,-123.81,-193.68,18.39,-122.28,-197.2,19.43,-120.68,-200.67,20.52,-119.03,-204.1,21.64,-117.3,-207.49,22.79,-115.51,-210.82,23.97,-113.65,-214.11,25.16,-111.71,-217.35,26.35,-109.69,-220.53,27.55,-107.58,-223.64,28.75,-105.38,-226.68,29.93,-103.07,-229.64,31.1,-100.65,-232.51,32.23,-98.1,-235.27,33.33,-95.42,-237.91,34.38,-92.61,-240.4,35.37,-89.65,-242.75,36.3,-86.55,-244.94,37.18,-83.32,-246.99,38.01,-79.99,-248.89,38.8,-76.56,-250.66,39.55,-73.05,-252.3,40.26,-69.48,-253.81,40.93,-65.84,-255.2,41.57,-62.14,-256.47,42.18,-58.4,-257.62,42.75,-54.61,-258.64,43.28,-50.78,-259.53,43.78,-46.91,-260.29,44.24,-43.02,-260.91,44.66,-39.09,-261.38,45.03,-35.14,-261.7,45.36,-31.16,-261.85,45.65,-27.18,-261.82,45.87,-23.19,-261.6,46.04,-19.2,-261.22,46.16,-15.22,-260.66,46.22,-11.26,-259.96,46.23,-7.32,-259.11,46.19,-3.42,-258.12,46.11,0.46,-257,45.99,4.29,-255.75,45.82,8.09,-254.38,45.62,11.84,-252.87,45.38,15.54,-251.24,45.1,19.17,-249.47,44.78,22.74,-247.56,44.41,26.24,-245.5,44,29.64,-243.28,43.55,32.93,-240.89,43.05,36.1,-238.32,42.49,39.12,-235.57,41.88,41.95,-232.65,41.21,44.6,-229.58,40.49,47.05,-226.37,39.71,49.3,-223.04,38.9,51.37,-219.63,38.05,53.27,-216.14,37.17,55.02,-212.59,36.27,56.62,-208.98,35.35,58.08,-205.33,34.42,59.41,-201.64,33.47,60.61,-197.91,32.52,61.7,-194.15,31.55,62.66,-190.36,30.59,63.5,-186.55,29.62,64.23,-182.71,28.66,64.83,-178.86,27.69,65.3,-175,26.72,65.63,-171.13,25.73,65.78,-167.26,24.7,65.75,-163.42,23.62,65.51,-159.61,22.5,65.08,-155.83,21.35,64.46,-152.08,20.18,63.69,-148.36,19.02,62.79,-144.67,17.87,61.78,-140.99,16.75,60.67,-137.33,15.67,59.49,-133.67,14.65,58.26,-130,13.69,56.97,-126.32,12.82,55.66,-122.63,12.05,54.34,-118.92,11.39,53.01,-115.18,10.86,51.7,-111.41,10.48,50.42,-107.61,10.29,49.17,-103.8,10.3,47.96,-100,10.55,46.76,-96.22,11.03,45.56,-92.47,11.73,44.34,-88.78,12.63,43.11,-85.13,13.68,41.86,-81.51,14.86,40.62,-77.93,16.12,39.37,-74.37,17.44,38.12,-70.82,18.8,36.88,-67.26,20.15,35.64,-63.7,21.49,34.42,-60.11,22.77,33.21,-56.49,23.97,32.01,-52.82,25.07,30.84,-49.11,26.01,29.7,-45.35,26.78,28.58,-41.53,27.32,27.51,-37.68,27.61,26.48,-33.81,27.62,25.48,-29.94,27.37,24.51,-26.09,26.86,23.57,-22.27,26.14,22.64,-18.47,25.24,21.74,-14.71,24.2,20.87,-10.98,23.06,20.03,-7.26,21.83,19.22,-3.54,20.56,18.46,0.17,19.25,17.73,3.89,17.96,17.05,7.63,16.68,16.43,11.39,15.47,15.86,15.2,14.34,15.36,19.05,13.34,14.93,22.94,12.5,14.58,26.88,11.86,14.32,30.85,11.46,14.16,34.85,11.33,14.08,38.84,11.46,14.08,42.82,11.83,14.14,46.78,12.41,14.25,50.7,13.16,14.42,54.59,14.05,14.64,58.45,15.06,14.93,62.28,16.16,15.3,66.08,17.32,15.75,69.85,18.52,16.29,73.61,19.75,16.94,77.33,20.97,17.71,81.04,22.16,18.61,84.73,23.3,19.67,88.39,24.35,20.89,92.01,25.29,22.31,95.58,26.06,23.94,99.07,26.67,25.77,102.49,27.11,27.81,105.81,27.4,30.01,109.04,27.57,32.37,112.18,27.66,34.84,115.23,27.66,37.43,118.18,27.61,40.12,121.05,27.49,42.91,123.81,27.32,45.8,126.46,27.11,48.78,129,26.86,51.86,131.41,26.57,55.04,133.66,26.24,58.33,135.73,25.88,61.73,137.57,25.49,65.25,139.15,25.07,68.9,140.39,24.62,72.68,141.22,24.12,76.56,141.61,23.58,80.5,141.55,22.97,84.44,141.1,22.3,88.36,140.31,21.58,92.21,139.24,20.82,95.99,137.94,20.05,99.69,136.44,19.29,103.31,134.75,18.53,106.86,132.91,17.8,110.33,130.92,17.1,113.73,128.78,16.44,117.04,126.51,15.83,120.28,124.09,15.3,123.42,121.54,14.85,126.46,118.83,14.5,129.39,115.98,14.28,132.17,112.96,14.23,134.79,109.76,14.36,137.19,106.41,14.69,139.35,102.94,15.2,141.25,99.36,15.87,142.91,95.72,16.64,144.36,92.02,17.5,145.63,88.29,18.41,146.75,84.54,19.35,147.75,80.76,20.28,148.66,76.96,21.21,149.49,73.14,22.09,150.27,69.3,22.93,151.01,65.44,23.7,151.74,61.57,24.38,152.46,57.68,24.95,153.19,53.78,25.38,153.96,49.87,25.66,154.76,45.96,25.77,155.6,42.06,25.68,156.48,38.18,25.4,157.38,34.31,24.93,158.28,30.46,24.31,159.17,26.63,23.55,160.03,22.82,22.69,160.88,19.02,21.74,161.71,15.24,20.73,162.52,11.46,19.68,163.3,7.68,18.62,164.06,3.9,17.55,164.79,0.11,16.5,165.5,-3.7,15.48,166.19,-7.53,14.53,166.84,-11.38,13.65,167.47,-15.26,12.87,168.06,-19.16,12.22,168.62,-23.09,11.71,169.13,-27.05,11.37,169.6,-31.02,11.2,170,-35.01,11.21,170.33,-39,11.39,170.58,-42.98,11.71,170.74,-46.95,12.16,170.83,-50.91,12.71,170.87,-54.86,13.35,170.85,-58.79,14.06,170.81,-62.72,14.82,170.74,-66.64,15.61,170.66,-70.55,16.42,170.59,-74.47,17.24,170.53,-78.38,18.04,170.5,-82.31,18.81,170.51,-86.24,19.53,170.58,-90.18,20.19,170.71,-94.13,20.77,170.92,-98.09,21.25,171.22,-102.06,21.61,171.61,-106.02,21.86,172.09,-109.98,22.01,172.63,-113.93,22.07,173.22,-117.88,22.05,173.85,-121.82,21.96,174.5,-125.76,21.82,175.19,-129.69,21.64,175.91,-133.61,21.41,176.67,-137.52,21.14,177.48,-141.41,20.84,178.33,-145.29,20.52,179.25,-149.15,20.17,180.23,-152.99,19.8,181.28,-156.81,19.42,182.41,-160.59,19.03,183.64,-164.35,18.63,184.97,-168.05,18.24,186.41,-171.71,17.85,187.98,-175.3,17.48,189.7,-178.82,17.12,191.57,-182.26,16.78,193.58,-185.62,16.44,195.72,-188.9,16.1,197.98,-192.1,15.76,200.35,-195.22,15.42,202.82,-198.27,15.07,205.39,-201.23,14.71,208.06,-204.09,14.35,210.83,-206.85,13.99,213.7,-209.49,13.62,216.67,-212,13.25,219.77,-214.33,12.87,222.99,-216.46,12.48,226.36,-218.31,12.09,229.88,-219.81,11.69,233.56,-220.84,11.29,237.4,-221.32,10.9,241.34,-221.19,10.52,245.32,-220.51,10.18,249.24,-219.35,9.86,253.05,-217.82,9.56,256.73,-215.99,9.29,260.28,-213.93,9.04,263.69,-211.67,8.81,266.98,-209.24,8.58,270.15,-206.67,8.38,273.2,-203.95,8.18,276.13,-201.11,7.99,278.94,-198.13,7.82,281.6,-195.02,7.66,284.11,-191.77,7.5,286.44,-188.37,7.37,288.54,-184.83,7.26,290.38,-181.15,7.17,291.95,-177.38,7.1,293.28,-173.54,7.05,294.38,-169.65,7.02,295.31,-165.72,7,296.08,-161.78,6.98,296.72,-157.82,6.98,297.27,-153.85,6.98,297.73,-149.87,6.99,298.14,-145.88,6.99,298.5,-141.9,7,298.83,-137.91,7,299.16,-133.93,7,299.49,-129.94,7,299.82,-125.96,6.99,300.13,-121.97,6.99,300.4,-117.97,6.98,300.61,-113.98,6.98,300.75,-109.98,6.97,300.81,-105.98,6.97,300.81,-101.98,6.97,300.76,-97.98,6.98,300.68,-93.99,6.98,300.57,-89.99,6.99,300.44,-85.99,6.99,300.32,-81.99,6.99,300.21,-78,7,300.12,-74,7,300.06,-70,7,300.02,-66,7,300.01,-62,7,300,-58,7,300,-54,7,300,-50.01,7,300,-46.01,7,300,-42.01,7,300,-38.01,7,300,-34.01,7,300,-30.01,7,300,-26.01,7,300,-22.01,7,300,-18.01,7,300,-14.02,7,300,-10.02,7,300,-6.02,7,300,-2.02,7,300.01},
+U={-0,1,0.001,-0,1,0.001,-0,1,0.001,-0,1,0.001,-0,1,0,0,1,-0.001,0,1,-0.003,0,1,-0.004,0,1,-0.006,0,1,-0.008,0,1,-0.009,-0,1,-0.01,-0,1,-0.011,-0,1,-0.011,-0,1,-0.009,-0,1,-0.008,-0,1,-0.005,0,1,-0.003,0.001,1,-0.001,0.001,1,0,0.001,1,0,0.002,1,-0.001,0.002,1,-0.004,0.002,1,-0.007,0.002,1,-0.011,0.001,1,-0.015,0.001,1,-0.02,0,1,-0.025,-0.001,1,-0.03,-0.002,0.999,-0.036,-0.004,0.999,-0.041,-0.006,0.999,-0.046,-0.008,0.999,-0.051,-0.011,0.998,-0.056,-0.014,0.998,-0.059,-0.017,0.998,-0.06,-0.02,0.998,-0.06,-0.022,0.998,-0.059,-0.023,0.998,-0.057,-0.022,0.998,-0.055,-0.022,0.998,-0.053,-0.022,0.998,-0.052,-0.023,0.998,-0.052,-0.025,0.998,-0.052,-0.027,0.998,-0.052,-0.031,0.998,-0.053,-0.036,0.998,-0.054,-0.041,0.998,-0.055,-0.048,0.997,-0.055,-0.056,0.997,-0.055,-0.064,0.996,-0.054,-0.073,0.996,-0.052,-0.083,0.995,-0.049,-0.094,0.995,-0.044,-0.103,0.994,-0.037,-0.111,0.993,-0.03,-0.115,0.993,-0.022,-0.117,0.993,-0.015,-0.117,0.993,-0.007,-0.115,0.993,0,-0.111,0.994,0.008,-0.107,0.994,0.017,-0.102,0.994,0.026,-0.096,0.995,0.036,-0.09,0.995,0.046,-0.084,0.995,0.057,-0.078,0.995,0.068,-0.072,0.994,0.08,-0.068,0.993,0.092,-0.064,0.992,0.105,-0.062,0.991,0.119,-0.062,0.989,0.134,-0.064,0.987,0.15,-0.066,0.984,0.167,-0.069,0.98,0.184,-0.072,0.977,0.203,-0.073,0.973,0.221,-0.072,0.969,0.238,-0.069,0.965,0.253,-0.064,0.962,0.267,-0.057,0.959,0.279,-0.049,0.956,0.289,-0.041,0.954,0.298,-0.032,0.952,0.305,-0.024,0.95,0.311,-0.016,0.949,0.315,-0.009,0.948,0.317,-0.003,0.948,0.319,0.003,0.948,0.319,0.007,0.948,0.319,0.009,0.948,0.317,0.01,0.949,0.314,0.01,0.95,0.311,0.009,0.951,0.308,0.006,0.952,0.306,0.004,0.952,0.306,0.001,0.952,0.306,-0.001,0.952,0.307,-0.002,0.951,0.309,-0.003,0.951,0.31,-0.003,0.95,0.311,-0.003,0.95,0.312,-0.003,0.95,0.312,-0.002,0.95,0.313,-0.001,0.95,0.313,-0.001,0.95,0.313,0,0.95,0.312,0.001,0.95,0.312,0.001,0.95,0.311,0.001,0.951,0.31,0.002,0.951,0.309,0.002,0.951,0.308,0.002,0.952,0.306,0.002,0.952,0.305,0.002,0.953,0.303,0.002,0.953,0.302,0.002,0.953,0.302,0.001,0.953,0.302,0.001,0.953,0.302,0.001,0.953,0.302,0,0.953,0.302,-0,0.953,0.301,-0.001,0.954,0.301,-0.001,0.954,0.3,-0.001,0.954,0.3,-0.002,0.954,0.299,-0.002,0.955,0.297,-0.002,0.955,0.296,-0.002,0.956,0.295,-0.003,0.956,0.293,-0.003,0.957,0.29,-0.002,0.958,0.288,-0.002,0.959,0.285,-0.001,0.96,0.282,0.001,0.961,0.277,0.002,0.962,0.273,0.004,0.964,0.268,0.005,0.965,0.262,0.005,0.966,0.257,0.004,0.968,0.252,0,0.969,0.246,-0.005,0.971,0.239,-0.012,0.973,0.231,-0.019,0.975,0.221,-0.026,0.977,0.21,-0.032,0.98,0.199,-0.037,0.982,0.186,-0.039,0.984,0.173,-0.039,0.986,0.161,-0.037,0.988,0.148,-0.033,0.99,0.135,-0.029,0.992,0.12,-0.025,0.994,0.105,-0.023,0.996,0.09,-0.023,0.997,0.076,-0.026,0.998,0.064,-0.03,0.998,0.053,-0.036,0.998,0.045,-0.043,0.998,0.038,-0.051,0.998,0.033,-0.06,0.998,0.029,-0.067,0.997,0.027,-0.073,0.997,0.027,-0.076,0.997,0.029,-0.076,0.997,0.033,-0.071,0.997,0.039,-0.064,0.997,0.045,-0.057,0.997,0.049,-0.052,0.997,0.051,-0.052,0.997,0.05,-0.057,0.997,0.048,-0.067,0.997,0.045,-0.083,0.996,0.043,-0.104,0.994,0.042,-0.131,0.99,0.045,-0.162,0.985,0.051,-0.198,0.978,0.061,-0.238,0.968,0.076,-0.28,0.955,0.096,-0.319,0.94,0.119,-0.353,0.925,0.144,-0.379,0.91,0.169,-0.399,0.897,0.191,-0.413,0.887,0.209,-0.424,0.879,0.221,-0.433,0.872,0.228,-0.441,0.868,0.229,-0.449,0.864,0.228,-0.457,0.861,0.222,-0.465,0.859,0.214,-0.473,0.857,0.205,-0.481,0.855,0.195,-0.488,0.852,0.187,-0.494,0.849,0.185,-0.499,0.845,0.193,-0.5,0.839,0.215,-0.498,0.83,0.253,-0.493,0.815,0.306,-0.485,0.793,0.369,-0.475,0.767,0.431,-0.467,0.742,0.482,-0.463,0.722,0.514,-0.466,0.712,0.525,-0.478,0.712,0.514,-0.497,0.719,0.486,-0.521,0.729,0.444,-0.545,0.74,0.394,-0.566,0.75,0.341,-0.584,0.759,0.287,-0.597,0.767,0.237,-0.603,0.775,0.19,-0.604,0.783,0.149,-0.598,0.793,0.114,-0.584,0.807,0.086,-0.563,0.824,0.066,-0.535,0.843,0.051,-0.503,0.864,0.042,-0.467,0.883,0.036,-0.43,0.903,0.029,-0.387,0.922,0.019,-0.34,0.941,0.004,-0.287,0.958,-0.015,-0.235,0.971,-0.037,-0.186,0.981,-0.059,-0.147,0.986,-0.078,-0.116,0.989,-0.092,-0.094,0.99,-0.101,-0.074,0.992,-0.104,-0.056,0.993,-0.102,-0.036,0.995,-0.097,-0.018,0.996,-0.089,-0.002,0.997,-0.079,0.012,0.998,-0.069,0.024,0.998,-0.06,0.035,0.998,-0.051,0.044,0.998,-0.044,0.053,0.998,-0.037,0.062,0.998,-0.031,0.071,0.997,-0.026,0.08,0.997,-0.021,0.089,0.996,-0.017,0.101,0.995,-0.014,0.119,0.993,-0.011,0.149,0.989,-0.01,0.209,0.978,-0.01,0.331,0.944,-0.015,0.531,0.847,-0.027,0.749,0.662,-0.039,0.884,0.465,-0.041,0.939,0.341,-0.033,0.966,0.259,-0.024,0.988,0.155,-0.02,1,0.01,-0.021,0.988,-0.152,-0.027,0.955,-0.296,-0.032,0.914,-0.405,-0.033,0.875,-0.483,-0.031,0.834,-0.55,-0.026,0.781,-0.624,-0.02,0.701,-0.713,-0.016,0.588,-0.809,-0.012,0.441,-0.897,-0.01,0.269,-0.963,-0.006,0.082,-0.997,-0.001,-0.111,-0.994,0.004,-0.297,-0.955,0.008,-0.467,-0.884,0.012,-0.61,-0.792,0.015,-0.717,-0.696,0.02,-0.792,-0.611,0.025,-0.842,-0.539,0.032,-0.881,-0.471,0.038,-0.92,-0.389,0.042,-0.961,-0.274,0.042,-0.992,-0.125,0.037,-0.999,0.035,0.031,-0.985,0.168,0.026,-0.967,0.256,0.024,-0.944,0.329,0.021,-0.886,0.463,0.01,-0.726,0.688,-0.014,-0.48,0.876,-0.04,-0.288,0.956,-0.053,-0.183,0.982,-0.055,-0.133,0.99,-0.051,-0.108,0.993,-0.042,-0.093,0.995,-0.031,-0.083,0.996,-0.017,-0.074,0.997,-0.002,-0.066,0.998,0.013,-0.059,0.998,0.028,-0.052,0.998,0.043,-0.046,0.997,0.056,-0.039,0.997,0.07,-0.032,0.996,0.082,-0.025,0.995,0.093,-0.018,0.995,0.102,-0.01,0.994,0.105,-0.001,0.995,0.103,0.008,0.996,0.094,0.017,0.997,0.079,0.028,0.998,0.061,0.039,0.998,0.043,0.051,0.998,0.032,0.063,0.997,0.032,0.077,0.996,0.047,0.092,0.993,0.078,0.108,0.987,0.122,0.125,0.976,0.177,0.143,0.961,0.237,0.163,0.94,0.299,0.184,0.916,0.357,0.207,0.89,0.407,0.231,0.865,0.445,0.256,0.845,0.47,0.281,0.831,0.479,0.306,0.826,0.472,0.329,0.83,0.451,0.347,0.839,0.418,0.362,0.851,0.379,0.375,0.863,0.339,0.385,0.872,0.303,0.396,0.876,0.276,0.407,0.876,0.259,0.421,0.872,0.252,0.436,0.864,0.253,0.453,0.853,0.26,0.472,0.839,0.272,0.492,0.822,0.287,0.513,0.803,0.302,0.535,0.783,0.317,0.557,0.762,0.329,0.579,0.742,0.336,0.6,0.726,0.336,0.617,0.716,0.327,0.629,0.714,0.307,0.634,0.722,0.278,0.63,0.738,0.241,0.617,0.76,0.201,0.596,0.787,0.16,0.57,0.813,0.122,0.54,0.837,0.087,0.511,0.858,0.058,0.484,0.874,0.035,0.462,0.887,0.016,0.443,0.896,0.002,0.43,0.903,-0.009,0.421,0.907,-0.017,0.417,0.909,-0.023,0.415,0.909,-0.029,0.416,0.909,-0.034,0.418,0.908,-0.039,0.419,0.907,-0.045,0.417,0.908,-0.052,0.411,0.91,-0.058,0.402,0.913,-0.063,0.39,0.918,-0.067,0.376,0.924,-0.068,0.363,0.929,-0.069,0.353,0.933,-0.069,0.346,0.936,-0.07,0.344,0.936,-0.071,0.347,0.935,-0.075,0.356,0.931,-0.082,0.37,0.924,-0.092,0.389,0.915,-0.107,0.412,0.902,-0.127,0.437,0.887,-0.152,0.461,0.868,-0.183,0.482,0.849,-0.218,0.496,0.83,-0.255,0.501,0.814,-0.293,0.497,0.804,-0.326,0.486,0.8,-0.353,0.469,0.802,-0.371,0.449,0.808,-0.381,0.429,0.818,-0.384,0.409,0.829,-0.381,0.391,0.84,-0.377,0.375,0.849,-0.372,0.361,0.856,-0.37,0.348,0.861,-0.371,0.337,0.863,-0.377,0.327,0.861,-0.389,0.316,0.856,-0.409,0.305,0.846,-0.437,0.292,0.831,-0.474,0.276,0.81,-0.518,0.255,0.784,-0.565,0.231,0.758,-0.611,0.203,0.735,-0.647,0.174,0.722,-0.67,0.148,0.723,-0.675,0.129,0.738,-0.663,0.119,0.765,-0.633,0.119,0.801,-0.587,0.125,0.839,-0.53,0.136,0.875,-0.465,0.149,0.907,-0.395,0.16,0.932,-0.324,0.169,0.952,-0.255,0.173,0.966,-0.19,0.171,0.977,-0.131,0.162,0.984,-0.08,0.144,0.989,-0.039,0.116,0.993,-0.009,0.079,0.997,0.011,0.031,0.999,0.022,-0.025,0.999,0.027,-0.086,0.996,0.03,-0.145,0.989,0.033,-0.198,0.979,0.039,-0.241,0.969,0.05,-0.272,0.96,0.065,-0.293,0.952,0.085,-0.304,0.946,0.11,-0.305,0.942,0.14,-0.296,0.939,0.177,-0.278,0.935,0.22,-0.248,0.93,0.272,-0.207,0.92,0.332,-0.155,0.904,0.399,-0.097,0.879,0.466,-0.037,0.851,0.524,0.02,0.826,0.563,0.07,0.815,0.575,0.114,0.824,0.556,0.155,0.849,0.506,0.194,0.881,0.432,0.23,0.909,0.349,0.262,0.926,0.271,0.289,0.934,0.21,0.311,0.935,0.169,0.329,0.933,0.147,0.342,0.929,0.139,0.35,0.926,0.141,0.351,0.925,0.147,0.346,0.925,0.156,0.334,0.928,0.166,0.313,0.934,0.174,0.284,0.942,0.181,0.245,0.952,0.185,0.196,0.963,0.186,0.137,0.973,0.184,0.071,0.981,0.179,0.002,0.985,0.174,-0.062,0.983,0.171,-0.12,0.978,0.172,-0.17,0.969,0.179,-0.211,0.958,0.193,-0.246,0.945,0.214,-0.276,0.93,0.242,-0.3,0.913,0.276,-0.321,0.893,0.315,-0.338,0.87,0.359,-0.353,0.843,0.406,-0.366,0.813,0.454,-0.378,0.78,0.498,-0.39,0.75,0.535,-0.401,0.726,0.559,-0.41,0.713,0.568,-0.415,0.716,0.561,-0.413,0.735,0.539,-0.401,0.764,0.505,-0.381,0.799,0.465,-0.356,0.832,0.425,-0.332,0.859,0.39,-0.311,0.878,0.363,-0.299,0.889,0.346,-0.297,0.893,0.338,-0.305,0.89,0.339,-0.326,0.88,0.346,-0.357,0.863,0.357,-0.4,0.839,0.368,-0.453,0.808,0.376,-0.515,0.771,0.375,-0.58,0.731,0.36,-0.646,0.691,0.326,-0.703,0.658,0.271,-0.745,0.637,0.201,-0.765,0.631,0.125,-0.765,0.642,0.055,-0.746,0.666,0,-0.715,0.698,-0.039,-0.677,0.733,-0.066,-0.636,0.767,-0.083,-0.596,0.797,-0.095,-0.559,0.822,-0.106,-0.527,0.842,-0.118,-0.499,0.856,-0.134,-0.476,0.866,-0.154,-0.455,0.872,-0.179,-0.435,0.876,-0.21,-0.413,0.877,-0.246,-0.385,0.877,-0.289,-0.348,0.875,-0.335,-0.299,0.874,-0.384,-0.237,0.872,-0.428,-0.168,0.871,-0.462,-0.097,0.872,-0.48,-0.032,0.876,-0.48,0.026,0.885,-0.464,0.074,0.898,-0.434,0.113,0.912,-0.394,0.143,0.927,-0.346,0.164,0.942,-0.293,0.177,0.955,-0.237,0.182,0.967,-0.18,0.18,0.976,-0.124,0.17,0.983,-0.072,0.154,0.988,-0.026,0.13,0.991,0.012,0.099,0.994,0.04,0.061,0.997,0.057,0.016,0.998,0.063,-0.034,0.998,0.06,-0.084,0.995,0.051,-0.131,0.991,0.038,-0.171,0.985,0.025,-0.205,0.979,0.013,-0.231,0.973,0.003,-0.251,0.968,-0.006,-0.265,0.964,-0.012,-0.273,0.962,-0.018,-0.276,0.961,-0.024,-0.275,0.961,-0.031,-0.268,0.963,-0.038,-0.257,0.965,-0.047,-0.241,0.969,-0.057,-0.219,0.973,-0.069,-0.192,0.978,-0.083,-0.159,0.982,-0.099,-0.121,0.986,-0.115,-0.077,0.988,-0.13,-0.032,0.989,-0.143,0.012,0.989,-0.15,0.054,0.987,-0.15,0.091,0.986,-0.143,0.122,0.984,-0.128,0.148,0.983,-0.107,0.169,0.982,-0.081,0.184,0.982,-0.051,0.195,0.981,-0.018,0.201,0.98,0.017,0.202,0.978,0.052,0.2,0.976,0.087,0.195,0.974,0.12,0.186,0.971,0.149,0.174,0.969,0.173,0.16,0.969,0.19,0.142,0.97,0.198,0.121,0.973,0.196,0.097,0.978,0.187,0.072,0.983,0.172,0.047,0.987,0.154,0.026,0.99,0.137,0.007,0.992,0.125,-0.008,0.993,0.118,-0.02,0.993,0.118,-0.029,0.992,0.124,-0.036,0.99,0.135,-0.04,0.988,0.149,-0.041,0.985,0.167,-0.04,0.982,0.187,-0.036,0.977,0.209,-0.029,0.972,0.233,-0.018,0.966,0.258,-0.004,0.959,0.282,0.013,0.952,0.305,0.033,0.946,0.323,0.055,0.94,0.337,0.077,0.936,0.344,0.099,0.933,0.346,0.116,0.932,0.344,0.131,0.931,0.34,0.143,0.931,0.337,0.156,0.929,0.335,0.171,0.926,0.337,0.191,0.92,0.343,0.218,0.91,0.353,0.252,0.896,0.367,0.296,0.875,0.383,0.35,0.847,0.4,0.412,0.812,0.413,0.482,0.771,0.416,0.557,0.725,0.404,0.632,0.681,0.369,0.701,0.644,0.305,0.755,0.621,0.21,0.784,0.614,0.094,0.781,0.624,-0.023,0.752,0.648,-0.124,0.706,0.68,-0.198,0.654,0.715,-0.248,0.601,0.749,-0.279,0.552,0.778,-0.299,0.51,0.802,-0.313,0.475,0.817,-0.326,0.449,0.826,-0.341,0.43,0.827,-0.362,0.415,0.823,-0.388,0.401,0.815,-0.418,0.383,0.806,-0.452,0.357,0.799,-0.485,0.319,0.797,-0.512,0.273,0.804,-0.529,0.223,0.819,-0.529,0.176,0.841,-0.512,0.135,0.867,-0.48,0.1,0.895,-0.435,0.073,0.921,-0.383,0.051,0.944,-0.326,0.035,0.962,-0.27,0.023,0.976,-0.217,0.015,0.985,-0.17,0.01,0.991,-0.132,0.008,0.994,-0.106,0.007,0.996,-0.093,0.008,0.996,-0.093,0.01,0.995,-0.103,0.01,0.993,-0.119,0.01,0.991,-0.135,0.008,0.989,-0.147,0.005,0.989,-0.15,0.001,0.99,-0.143,-0.001,0.992,-0.127,-0.002,0.995,-0.104,-0.003,0.997,-0.075,-0.002,0.999,-0.046,-0.002,1,-0.018,-0.001,1,0.006,-0,1,0.024,0,0.999,0.035,0,0.999,0.04,0,0.999,0.038,0,0.999,0.033,-0,1,0.026,-0,1,0.019,-0,1,0.012,-0,1,0.007,-0,1,0.004,-0,1,0.002,-0,1,0.001,0,1,0,-0,1,0,-0,1,0,-0,1,0,-0,1,0,-0,1,0,-0,1,0,-0,1,0.001,-0,1,0.001},
+T={0,1.07,1.51,1.85,2.14,2.4,2.67,2.94,3.2,3.47,3.74,4,4.27,4.54,4.8,5.07,5.34,5.6,5.87,6.14,6.4,6.67,6.94,7.2,7.47,7.74,8,8.27,8.54,8.8,9.07,9.34,9.6,9.87,10.14,10.4,10.67,10.94,11.2,11.47,11.74,12,12.27,12.54,12.8,13.07,13.34,13.6,13.87,14.13,14.4,14.67,14.93,15.2,15.47,15.73,16,16.27,16.53,16.8,17.07,17.32,17.55,17.79,18.02,18.26,18.49,18.73,18.96,19.2,19.43,19.67,19.9,20.14,20.38,20.61,20.85,21.08,21.32,21.55,21.79,22.02,22.26,22.49,22.73,22.96,23.2,23.43,23.67,23.9,24.14,24.37,24.61,24.84,25.08,25.32,25.55,25.79,26.02,26.26,26.49,26.73,26.96,27.2,27.43,27.67,27.9,28.14,28.37,28.61,28.84,29.08,29.31,29.55,29.78,30.02,30.25,30.49,30.73,30.96,31.2,31.43,31.67,31.9,32.14,32.37,32.61,32.84,33.08,33.31,33.55,33.78,34.02,34.25,34.49,34.72,34.96,35.19,35.43,35.67,35.9,36.14,36.37,36.61,36.84,37.08,37.31,37.55,37.78,38.02,38.25,38.49,38.73,38.99,39.26,39.54,39.83,40.11,40.4,40.69,40.97,41.26,41.54,41.82,42.1,42.37,42.64,42.91,43.17,43.44,43.7,43.96,44.21,44.46,44.69,44.92,45.13,45.33,45.52,45.69,45.85,46,46.14,46.27,46.39,46.51,46.62,46.72,46.82,46.92,47.01,47.1,47.19,47.27,47.35,47.43,47.51,47.58,47.66,47.73,47.8,47.86,47.93,47.99,48.06,48.12,48.18,48.24,48.3,48.35,48.41,48.46,48.52,48.57,48.63,48.68,48.73,48.78,48.83,48.88,48.93,48.98,49.03,49.08,49.13,49.18,49.23,49.28,49.32,49.37,49.42,49.47,49.52,49.57,49.62,49.67,49.72,49.77,49.82,49.87,49.92,49.97,50.03,50.08,50.13,50.18,50.24,50.29,50.34,50.4,50.46,50.52,50.58,50.65,50.72,50.79,50.86,50.94,51.03,51.11,51.21,51.31,51.41,51.52,51.63,51.73,51.84,51.94,52.03,52.12,52.2,52.28,52.36,52.43,52.5,52.57,52.64,52.7,52.76,52.82,52.87,52.93,52.98,53.04,53.09,53.15,53.2,53.26,53.31,53.37,53.42,53.48,53.53,53.59,53.64,53.7,53.75,53.81,53.86,53.92,53.97,54.03,54.08,54.14,54.2,54.25,54.31,54.37,54.42,54.48,54.54,54.6,54.65,54.71,54.77,54.83,54.89,54.95,55.02,55.08,55.14,55.21,55.27,55.34,55.4,55.47,55.54,55.61,55.68,55.75,55.82,55.89,55.97,56.05,56.13,56.2,56.29,56.37,56.45,56.54,56.62,56.71,56.8,56.89,56.99,57.08,57.17,57.27,57.37,57.47,57.57,57.67,57.77,57.88,57.98,58.09,58.19,58.3,58.41,58.51,58.62,58.73,58.84,58.94,59.05,59.15,59.26,59.36,59.47,59.57,59.67,59.77,59.87,59.97,60.07,60.16,60.26,60.35,60.44,60.53,60.62,60.71,60.79,60.88,60.96,61.04,61.12,61.21,61.28,61.36,61.44,61.52,61.59,61.67,61.74,61.81,61.89,61.96,62.03,62.1,62.17,62.23,62.3,62.37,62.44,62.5,62.57,62.63,62.7,62.77,62.84,62.9,62.97,63.04,63.11,63.18,63.26,63.33,63.41,63.48,63.56,63.64,63.73,63.81,63.9,63.98,64.07,64.16,64.25,64.33,64.42,64.51,64.59,64.67,64.76,64.84,64.92,64.99,65.07,65.15,65.22,65.29,65.37,65.44,65.51,65.58,65.65,65.73,65.8,65.87,65.95,66.02,66.1,66.18,66.26,66.34,66.43,66.51,66.6,66.69,66.78,66.87,66.97,67.07,67.16,67.26,67.36,67.46,67.56,67.66,67.76,67.86,67.95,68.05,68.15,68.25,68.34,68.44,68.54,68.63,68.72,68.82,68.91,69,69.09,69.18,69.26,69.35,69.44,69.52,69.6,69.69,69.77,69.85,69.93,70.02,70.1,70.18,70.26,70.34,70.43,70.51,70.6,70.69,70.78,70.87,70.96,71.06,71.16,71.26,71.36,71.47,71.57,71.68,71.79,71.89,72,72.11,72.21,72.32,72.42,72.52,72.62,72.71,72.81,72.9,72.99,73.08,73.17,73.25,73.34,73.42,73.5,73.59,73.67,73.75,73.84,73.92,74.01,74.09,74.18,74.27,74.36,74.45,74.54,74.63,74.73,74.83,74.93,75.03,75.13,75.24,75.35,75.46,75.57,75.67,75.78,75.89,76,76.11,76.22,76.33,76.44,76.55,76.65,76.76,76.87,76.97,77.07,77.18,77.28,77.38,77.48,77.58,77.68,77.78,77.88,77.97,78.07,78.17,78.26,78.36,78.45,78.55,78.64,78.73,78.83,78.92,79.01,79.1,79.19,79.28,79.37,79.46,79.55,79.64,79.73,79.82,79.91,79.99,80.08,80.17,80.26,80.35,80.43,80.52,80.61,80.7,80.79,80.87,80.96,81.05,81.14,81.23,81.32,81.41,81.5,81.59,81.68,81.77,81.86,81.95,82.04,82.13,82.22,82.31,82.4,82.49,82.59,82.68,82.77,82.86,82.96,83.05,83.14,83.24,83.33,83.42,83.52,83.61,83.71,83.81,83.92,84.03,84.14,84.27,84.4,84.55,84.71,84.9,85.11,85.4,86.08},
+POSTS={22,300.2,66,300.2,109.9,298.9,153.3,292,192.7,272.7,221.3,239.7,233.7,197.5,238.5,154.7,238,112.9,238.1,71.1,226.7,71.1,249.6,71.1,238,29.3,223.3,29.3,252.7,29.3,238.1,-12.7,220.2,-12.7,256,-12.6,238,-54.7,217.1,-54.6,258.9,-54.9,237.7,-97.3,214.6,-95.2,260.8,-99.5,226.7,-139.2,204.7,-129.6,248.7,-148.9,198,-171.6,185.4,-151.4,210.7,-191.9,158.8,-187.2,157.3,-165.1,160.4,-209.3,120.1,-186.9,123.1,-169.7,117.1,-204.1,83.9,-182.9,89.2,-172.5,78.7,-193.3,50.8,-173.8,9.7,-165.3,-34.3,-159.1,-78.1,-153.5,-32,-141.1,-76.4,-138.9,-120.5,-136.1,-164.5,-132.8,-205.2,-118,-239.6,-93.4,-258.8,-54.6,-261.7,-11.1,-246.7,30.1,-213.6,57.6,-171.7,67.5,-130.5,57.5,-88.1,43,-49,28.3,-8.2,18.8,34.8,13.6,78.3,16.5,116.1,36.4,142.3,71.9,132.3,114.1,99.4,144.2,57.3,153.2,16,162.5,-26.8,170,-71.1,170.4,-114,172.9,-156.8,181.7,-195.7,201.9,-222.9,236.8,-205.1,277.1,-165.9,297.1,-122,300.8,-78,300,-34,300}}
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_LunaPark">
+        <Properties>
+          <string name="Name">LunaPark</string>
+          <ProtectedString name="Source"><![CDATA[-- R97. LUNA SHORE on the player's device: the picture of the island, the moving rides, the games. The plan and the seats are in Luna.
+local Park={}
+local Luna=require(script.Parent:WaitForChild("Luna"))
+local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
+local M=Enum.Material
+local pi,sin,cos,abs,min,max,floor=math.pi,math.sin,math.cos,math.abs,math.min,math.max,math.floor
+local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+local MATS={neon=M.Neon,smooth=M.SmoothPlastic,metal=M.SmoothPlastic,wood=M.WoodPlanks,fabric=M.Fabric}
+-- ------------------------------------------------------------------------------------------------ models of tools/luna
+local kits={}
+local function kit(name)
+    if kits[name] then return kits[name] end
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") local m=shelf and shelf:FindFirstChild(name) if not m then return end
+    local want=m:GetAttribute("MeshParts") local n,ref=0,nil
+    for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") then n+=1 if p.Name=="REF" then ref=p end end end
+    if not ref or type(want)~="number" or n<want then return end
+    local k=.2/ref.Size.X local inv=ref.CFrame:Inverse() local turn=A(0,pi,0) local out={}
+    for _,p in ipairs(m:GetDescendants()) do if p:IsA("MeshPart") and p~=ref then
+        local what,hex,mat=p.Name:match("^(.-)__(%x+)__(%a+)")
+        if what then local r=inv*p.CFrame out[#out+1]={part=p,name=what,color=rgb(tonumber(hex,16)),mat=mat,cf=turn*C(r.Position*k)*r.Rotation,size=p.Size*k} end
+    end end
+    kits[name]=out return out
+end
+Park.kit=kit
+local function clone(e,cf,parent,color,shadow)
+    local p=e.part:Clone() for _,d in ipairs(p:GetChildren()) do d:Destroy() end
+    p.Name=e.name p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=shadow==true
+    p.TextureID="" p.Color=color or e.color p.Material=MATS[e.mat] or M.SmoothPlastic if e.mat=="metal" then p.Reflectance=.06 end
+    p.Size=e.size p.CFrame=cf*e.cf p.Parent=parent return p
+end
+-- all pieces of a model; only/skip: names; tint: {name=colour}. Answers a list {part, place in the model}
+local function raise(name,cf,parent,o)
+    o=o or {} local list={}
+    for _,e in ipairs(kit(name) or {}) do
+        if (not o.only or o.only[e.name]) and not (o.skip and o.skip[e.name]) then list[#list+1]={p=clone(e,cf,parent,o.tint and o.tint[e.name] and rgb(o.tint[e.name]),o.shadow),cf=e.cf,name=e.name} end
+    end
+    return list
+end
+local function set(s) local t={} for w in s:gmatch("%S+") do t[w]=true end return t end
+-- ------------------------------------------------------------------------------------------------ plain parts
+local function part(parent,cf,size,color,material,o)
+    local p=Instance.new(o and o.wedge and "WedgePart" or "Part")
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=o~=nil and o.shadow==true
+    p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+    p.Size=size p.CFrame=cf p.Color=rgb(color) p.Material=material or M.SmoothPlastic
+    if o then if o.shape then p.Shape=o.shape end if o.alpha then p.Transparency=o.alpha end if o.name then p.Name=o.name end
+        if o.light then local l=Instance.new("PointLight") l.Color=rgb(o.tone or color) l.Range=o.light l.Brightness=o.power or 1.1 l.Shadows=false l.Parent=p end end
+    p.Parent=parent return p
+end
+local function text(p,face,words,color,font,o)
+    local g=Instance.new("SurfaceGui") g.Face=face g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=o and o.ppu or 24 g.LightInfluence=0 g.MaxDistance=o and o.far or 460 g.Parent=p
+    local l=Instance.new("TextLabel") l.Name="Words" l.BackgroundTransparency=1 l.Size=UDim2.fromScale(.94,.86) l.Position=UDim2.fromScale(.03,.07) l.Font=font or Enum.Font.GothamBlack l.TextScaled=true l.TextColor3=rgb(color) l.Text=words l.Parent=g
+    return l
+end
+local N=Enum.NormalId
+-- c: G,R,player,street,Peds,net,say(text,seconds),chime(),freeze(on),car() -> v,night() -> is it dark
+function Park.client(c)
+    local G,R,player,street=c.G,c.R,c.player,c.street
+    local X=R.origin local O=C(X,0,0)
+    local K={zones={},base=nil,active=false,riders={}}
+    local top=Instance.new("Folder") top.Name="NYDLuna" top.Parent=workspace K.top=top
+    local mine=function() return player:GetAttribute("Luna") end
+    local Players=game:GetService("Players")
+    local clock=c.now or function() return workspace:GetServerTimeNow() end
+    local function rich() return (G.quality or 2)>=3 end
+    -- ===== the ground: solid for cars at once, its look too
+    local LOOK={Ground={0x6F8F62,M.Grass},Road={0x3A3E44,M.Asphalt},Sand={0xD9C49A,M.Sand},Rail={0xB9B6AC,M.Concrete},Step={0xB98A5A,M.WoodPlanks}}
+    local base=Instance.new("Folder") base.Name="NYDLunaBase" base.Parent=top K.base=base
+    Luna.deck(function(kind,cf,size)
+        local floor_=kind=="Ground" or kind=="Road" or kind=="Sand"
+        local w=O*cf local q=LOOK[kind]
+        if kind~="Step" then R.space.add(w,size,floor_ and q[2] or M.Concrete,nil,nil,not floor_) end
+        local low=kind=="Rail" and (size.Y>5.9 or size.X==size.Z or size.Y<5 and size.X<34 and size.X>20 and size.Z<9) -- the hearts of posts, stalls and ramps are only felt
+        if low then return end
+        local color=q[1] if G.winter then if kind=="Ground" then color=0xD6DEE6 elseif kind=="Sand" then color=0xCFC8B8 end end
+        part(base,w,size,color,G.winter and kind=="Ground" and M.Snow or q[2]).Name="LS_"..kind
+    end)
+    part(base,O*C(-4300,-16.4,1990),V(2900,4,4200),0x16323B) -- the dark bed of the river
+    -- the causeway: white lines, lamps
+    for x=-2950,-3390,-40 do part(base,O*C(x,.03,Luna.GATE),V(20,.05,.5),0xF5C265) end
+    for _,s in ipairs({-1,1}) do part(base,O*C(-3168,.03,Luna.GATE+s*28),V(464,.05,.5),0xD5D4C9) part(base,O*C(-3168,-7,Luna.GATE+s*20),V(464,8,5),0x6F7478,M.Concrete) end
+    for x=-3010,-3380,-92 do for _,s in ipairs({-1,1}) do
+        part(base,O*C(x,9.5,Luna.GATE+s*33),V(.6,19,.6),0x2B2F48,M.Metal) part(base,O*C(x,19,Luna.GATE+s*30),V(.5,.4,6.4),0x2B2F48,M.Metal)
+        part(base,O*C(x,18.7,Luna.GATE+s*27.6),V(1,.3,2.4),0xFFE3A8,M.Neon,{light=s==1 and 34 or nil,name="NYDLunaLamp"})
+    end end
+    -- ===== far silhouettes: as soon as the models have come
+    local wheel,cars,ring_,canopy,chairs
+    local function silhouettes()
+        local w=Luna.WHEEL local at=O*C(w.x,0,w.z)
+        raise("r97_wheel",at,base,{only=set("legs"),shadow=true})
+        wheel={rim=raise("r97_wheel",at*C(0,w.y,0),base,{only=set("rim led ledb")}),tubs={}}
+        for i=1,w.n do wheel.tubs[i]=raise("r97_wheel",at,base,{only=(G.quality or 2)>=2 and set("tub trim roof frame seat") or set("tub roof"),tint={tub=({0xF2F4F6,0x3FA7D6,0xE8486B,0xFFC24A})[(i-1)%4+1],roof=({0xE8486B,0xF2F4F6,0x2B2F48,0x3FA7D6})[(i-1)%4+1]}}) end
+        local q=O*C(Luna.COASTER.x,0,Luna.COASTER.z) for i=1,4 do raise("r97_track"..i,q,base,{shadow=rich()}) end
+        cars={} for i=1,4 do cars[i]=raise("r97_train",q,base,{skip=i>1 and set("nose lamp") or nil,shadow=true}) end
+        local t=O*C(Luna.TOWER.x,0,Luna.TOWER.z) raise("r97_tower",t,base,{only=set("mast neon"),shadow=true}) ring_=raise("r97_tower",t,base,{only=set("ring seat pad"),shadow=true})
+        local s=O*C(Luna.SWING.x,0,Luna.SWING.z) raise("r97_swing",s,base,{only=set("mast gold"),shadow=true}) canopy=raise("r97_swing",s,base,{only=set("canA canB bulb"),shadow=true})
+        chairs={} for i=1,16 do chairs[i]=raise("r97_swing",s,base,{only=set("chair chain"),tint={chair=({0x3FA7D6,0xE8486B,0xFFC24A,0x7A5CFF})[(i-1)%4+1]}}) end
+        raise("r97_gate",O*C(-3424,0,Luna.GATE)*A(0,pi/2,0),base,{shadow=true})
+        for _,k in ipairs({-1,1}) do local b=part(base,O*C(-3424+k*2.3,36,Luna.GATE),V(.6,8,46),0x1B1E33) text(b,k>0 and N.Right or N.Left,"LUNA SHORE",0xFFE08A,Enum.Font.FredokaOne,{ppu=20,far=1500}) part(base,O*C(-3424+k*2.4,31.6,Luna.GATE),V(.5,.5,46),0xFF4FA3,M.Neon) end
+        K.ready=true
+    end
+    -- ===== the park near by
+    local function lampPost(f,x,z,lit) raise("r97_lamp",O*C(x,0,z),f) if lit then part(f,O*C(x,14.4,z),V(.3,.3,.3),0xFFE9BE,nil,{alpha=1,light=30,power=1.2}) end end
+    local BUILD={}
+    local function pause() c.breathe() end
+    function BUILD.park(f)
+        local paving=G.winter and 0xC9CDD2 or 0xC9BFAE
+        part(f,O*C(-3780,.05,1802),V(740,.14,50),paving,M.Pavement) part(f,O*C(-3560,.06,1480),V(110,.12,600),paving,M.Pavement) part(f,O*C(-3700,.07,1420),V(190,.12,440),paving,M.Pavement)
+        part(f,O*C(-4060,.05,1690),V(330,.14,190),paving,M.Pavement) part(f,O*C(-3780,.05,1897),V(740,.14,46),paving,M.Pavement)
+        for x=-3440,-4370,-40 do part(f,O*C(x,.09,Luna.GATE),V(20,.05,.5),0xF5C265) end
+        pause()
+        for i,k in ipairs(Luna.KIOSKS) do
+            raise("r97_kiosk",O*C(k.x,0,k.z),f,{tint={aw1=k.tint},shadow=true})
+            local b=part(f,O*C(k.x,15,k.z+3.4),V(15,3.6,.5),0x1B1E33) text(b,N.Back,k.name,0xFFF4E2,Enum.Font.FredokaOne) part(f,O*C(k.x,13,k.z+3.4),V(15,.3,.6),k.tint,M.Neon)
+            part(f,O*C(k.x,10.6,k.z),V(.4,.4,.4),0xFFE3A8,nil,{alpha=1,light=22,power=1.2}) pause()
+        end
+        -- the shooting gallery: a dark room with three shelves; the ducks are moved by the game
+        local t=O*C(Luna.TIR.x,0,Luna.TIR.z)
+        part(f,t*C(0,7,-17),V(38,14,.6),0x20264A) for _,s in ipairs({-1,1}) do part(f,t*C(s*19,7,-8.5),V(.6,14,17.5),0xE8486B,nil,{shadow=true}) end part(f,t*C(0,14.2,-7),V(40,.6,22),0xE8486B,nil,{shadow=true})
+        for j=0,9 do part(f,t*C(-18+j*4,12.9,4.2),V(4,2.2,.3),j%2==0 and 0xFFFFFF or 0xE8486B,M.Fabric) end
+        part(f,t*C(0,2.1,1),V(38,4.2,1.6),0x9A6236,M.WoodPlanks,{shadow=true}) part(f,t*C(0,4.3,1),V(39,.3,2.6),0xF7EFE2)
+        for i=1,3 do part(f,t*C(0,1.6+i*2.5,-9-i*1.8),V(36,.9,.5),({0x3FA7D6,0x2E86C1,0x1F618D})[i]) end
+        local b=part(f,t*C(0,17,3.2),V(24,4.4,.6),0x1B1E33) text(b,N.Back,"ТИР",0xFFD23F,Enum.Font.FredokaOne) part(f,t*C(0,12,-6),V(.4,.4,.4),0xFFF1D6,nil,{alpha=1,light=34,power=1.6})
+        K.ducks={} for i=1,15 do K.ducks[i]={list=raise("r97_duck",t*C(0,-40,0),f),row=(i-1)%3+1,k=floor((i-1)/3),down=0} end pause()
+        -- signs of the rides
+        for _,q in ipairs({{"coaster",-4030,1612,"LUNA EXPRESS",0xE8486B},{"tower",-3665,1112,"СВОБОДНОЕ ПАДЕНИЕ",0x7A5CFF},{"swing",-3675,1596,"ЦЕПОЧКА",0xFFC24A},{"wheel",-3530,1368,"КОЛЕСО",0x3FA7D6}}) do
+            local cf=O*C(q[2],0,q[3]) part(f,cf*C(0,4,0),V(.5,8,.5),0x2B2F48,M.Metal) local s=part(f,cf*C(0,8.4,0),V(15,3.2,.4),0x1B1E33) text(s,N.Back,q[4],0xFFF4E2,Enum.Font.FredokaOne) text(s,N.Front,q[4],0xFFF4E2,Enum.Font.FredokaOne) part(f,cf*C(0,6.6,0),V(15,.25,.5),q[5],M.Neon)
+        end
+        -- lamps with garlands between them, on both sides of the avenue
+        for _,z in ipairs({1822,1878}) do for i=0,13 do
+            local x=-3470-i*40 lampPost(f,x,z,i%3==1 and (rich() or i%6==1)) if i<13 then raise("r97_garland",O*C(x-20,13.2,z),f,(G.quality or 2)<2 and {only=set("wire b1")} or nil) end
+            if i%4==3 then pause() end
+        end end
+        for _,q in ipairs({{-3612,1300},{-3612,1420},{-3500,1470},{-3500,1200},{-3760,1500},{-3640,1160},{-4130,1640},{-3990,1640}}) do lampPost(f,q[1],q[2],true) end
+        -- the station of the coaster
+        local s=Luna.COASTER local st=O*C(s.x-14,0,s.z+306)
+        for i=-2,2 do part(f,st*C(i*15,10,8),V(.8,20,.8),0xF4F6F8) part(f,st*C(i*15,10,-14),V(.8,20,.8),0xF4F6F8) end part(f,st*C(0,20.2,-3),V(70,.6,28),0xE8486B,nil,{shadow=true}) part(f,st*C(0,19.6,11.2),V(70,1.6,.3),0xFFE3A8,M.Neon)
+        for i=-2,1 do part(f,st*C(i*15+7.5,9.4,8.4),V(14.6,.3,.3),0xC9D0D8,M.Metal) end part(f,st*C(0,18.4,2),V(.4,.4,.4),0xFFF1D6,nil,{alpha=1,light=44,power=1.4})
+        local w=Luna.WHEEL for _,q in ipairs({-1,1}) do part(f,O*C(w.x,4.7,w.z+q*12),V(12,.3,.3),0xC9D0D8,M.Metal) end part(f,O*C(w.x+15,6,w.z-40),V(8,12,8),0xF6E9D2,nil,{shadow=true}) part(f,O*C(w.x+15,12.6,w.z-40),V(9.6,1.2,9.6),0x3FA7D6)
+        pause()
+        -- benches, tubs, trees
+        for i=0,8 do local x=-3490-i*62 for _,z in ipairs({1829,1871}) do part(f,O*C(x,1.6,z),V(8,.4,2.2),0x9A6236,M.WoodPlanks) part(f,O*C(x,.8,z),V(6,1.6,1),0x2B2F48,M.Metal) end end
+        if G.tree then local n=0 for _,q in ipairs({{-3440,1000},{-3440,1090},{-3450,1180},{-3440,1500},{-3440,1590},{-3450,1690},{-3600,900},{-3700,910},{-3800,900},{-3900,900},{-4000,910},{-4100,900},{-4200,905},{-4300,900},{-4340,1000},{-4345,1700},{-3800,1010},{-3790,1700},{-4180,1740},{-4240,1745},{-4300,1740}}) do n+=1 if rich() or n%2==0 then G.tree(f,O*C(q[1],0,q[2]),24+n%4*3,n*13) end if n%5==0 then pause() end end end
+        -- guests: they stand at the stalls and look up at the wheel
+        K.guests={} for i,q in ipairs({{-3500,1812,pi,"idle"},{-3533,1813,pi+.2,"phone"},{-3556,1811,pi,"talk"},{-3623,1812,pi,"idle"},{-3655,1813,pi-.2,"phone"},{-3590,1440,.4,"idle"},{-3585,1444,2.4,"talk"},{-3720,1590,0,"phone"},{-3876,1812,pi,"idle"},{-4050,1620,0,"talk"}}) do
+            if i<=(({3,5,8,10})[G.quality or 2]) then local ok,a=pcall(c.Peds.actor,f,90+i,O*C(q[1],.1,q[2])*A(0,q[3]+pi,0),q[4]) if ok and a then K.guests[#K.guests+1]=a end pause() end
+        end
+        -- music over the avenue
+        local m=part(f,O*C(-3700,16,1850),V(1,1,1),0,nil,{alpha=1}) local snd=Instance.new("Sound") snd.Name="LunaMusic" local list={122920514853213,125586394550795,140486290054589,133998356068434} snd.SoundId="rbxassetid://"..string.format("%d",list[floor(os.time()/300)%#list+1])
+        snd.Volume=G.muted and 0 or .3 snd.RollOffMode=Enum.RollOffMode.InverseTapered snd.RollOffMinDistance=90 snd.RollOffMaxDistance=520 snd.Looped=true snd.Parent=m pcall(function() snd:Play() end) K.music=snd
+    end
+    function BUILD.south(f) -- the arena, the strip, the beach
+        local function line(x,z,w,d,color) part(f,O*C(x,.11,z),V(w,.05,d),color or 0xF4F6F8) end
+        -- arena: edges, arrows before the ramps, stripes on them, burnt cars between them, tyres round the edge
+        for _,s in ipairs({-1,1}) do line(-4010+s*306,2510,1,880,0xF5C265) end line(-4010,2064,612,1,0xF5C265) line(-4010,2956,612,1,0xF5C265)
+        for i,r in ipairs(Luna.RAMPS) do
+            local g=O*C(r.x,0,r.z)*A(0,r.turn*pi/2,0) local flat=r.l*cos(r.a)
+            for k=0,3 do local d=(k+.5)*r.l/4 for _,s in ipairs({-1,1}) do part(f,g*A(r.a,0,0)*C(s*r.w*.22,.04,-d)*A(0,s*.62,0),V(1.6,.08,r.w*.46),k%2==0 and 0xFFC24A or 0xF4F6F8) end end
+            for _,s in ipairs({-1,1}) do part(f,g*A(r.a,0,0)*C(s*(r.w/2+.4),-.6,-r.l/2),V(.8,2.6,r.l),0xE8486B,nil,{shadow=true}) for d=8,flat,14 do local h=d*math.tan(r.a) if h>3 then part(f,g*C(s*(r.w/2-.6),h/2-1.4,-d),V(.9,h,.9),0x8A909C,M.Metal) end end end
+            if r.turn==0 then for k=1,4 do for _,s in ipairs({-1,1}) do part(f,g*C(s*2.4,.12,6+k*14)*A(0,-s*.7,0),V(1.2,.05,7),0xFFC24A) end end end
+            pause()
+        end
+        local t=Luna.TABLE for _,s in ipairs({-1,1}) do part(f,O*C(t.x+s*(t.w/2+.4),t.y-.6,t.z),V(.8,2.6,t.l),0xE8486B) for d=-3,3 do part(f,O*C(t.x+s*(t.w/2-.6),t.y/2-1,t.z+d*12),V(.9,t.y,.9),0x8A909C,M.Metal) end end
+        local h=Luna.HOOP raise("r97_ring",O*C(h.x,h.y-15.5,h.z),f,{skip=set("legs")}) for _,s in ipairs({-1,1}) do part(f,O*C(h.x+s*17.5,(h.y+6)/2,h.z),V(1.4,h.y+6,1.4),0x8A909C,M.Metal,{shadow=true}) part(f,O*C(h.x+s*15.6,h.y,h.z),V(4,1.2,1.2),0x8A909C,M.Metal) end
+        K.flame={} for i=0,((G.quality or 2)>=3 and 9 or 5) do local a=i/((G.quality or 2)>=3 and 10 or 6)*2*pi local p=part(f,O*C(h.x+13.6*cos(a),h.y+13.6*sin(a),h.z),V(2.4,.4,.4),0,nil,{alpha=1}) local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/fire_main.dds" e.Rate=G.effects==false and 0 or 13 e.Lifetime=NumberRange.new(.4,.8) e.Speed=NumberRange.new(3,6) e.Size=NumberSequence.new(2.6,.3) e.LightEmission=1 e.LightInfluence=0 e.Acceleration=V(0,8,0) e.Color=ColorSequence.new(rgb(0xFFC46A),rgb(0xE0451C)) e.Transparency=NumberSequence.new(.25,1) e.Parent=p K.flame[#K.flame+1]=e end
+        if G.trafficModel3 then for i=0,6 do local ok,m=pcall(G.trafficModel3,({"taxi_t3","corolla_t3","taxi_t3","sprinter_t3","taxi_t3","corolla_t3","taxi_t3"})[i+1],({0xF2B30C,0x6E1C22,0xF2B30C,0xD8DBDD,0xF2B30C,0x274566,0xF2B30C})[i+1],false) if ok and m then m:PivotTo(O*C(-4010,.2,2416+i*17.4)*A(0,pi/2,0)) m.Parent=f if G.trafficCrush then pcall(G.trafficCrush,m,{.6*(i%2),.8,.4,0,.5,.3*(i%3)}) end end pause() end end
+        for i=0,41 do local a=i/42*2*pi local x,z=-4010+302*math.clamp(cos(a)*1.35,-1,1),2510+440*math.clamp(sin(a)*1.35,-1,1) for k=0,1 do local p=part(f,O*C(x,1+k*1.3,z)*A(0,a,pi/2),V(1.3,3.4,3.4),0x1C1D20,nil,{shape=Enum.PartType.Cylinder}) if k==1 and i%2==0 then p.Color=rgb(0xE8486B) end end end
+        local g=part(f,O*C(-3960,14,2050),V(70,6,.7),0x1B1E33) text(g,N.Back,"СТАНТ-АРЕНА",0xFFC24A,Enum.Font.FredokaOne) text(g,N.Front,"СТАНТ-АРЕНА",0xFFC24A,Enum.Font.FredokaOne) for _,s in ipairs({-1,1}) do part(f,O*C(-3960+s*36,8.5,2050),V(1.2,17,1.2),0x8A909C,M.Metal) end
+        pause()
+        -- the strip: two lanes, the lights, the gate at the end, stands
+        local s=Luna.STRIP line(s.x,1930,.6,2060,0xF5C265) for _,q in ipairs({-1,1}) do line(s.x+q*21,1930,.6,2060) end
+        for k=0,1 do for i=0,10 do line(s.x-20+i*4+(k*2),s.start-10-k*2,2,2,0xF4F6F8) end for i=0,10 do line(s.x-20+i*4+(k*2),s.finish-k*2,2,2,0xF4F6F8) end end
+        for _,z in ipairs({s.start+4,s.finish}) do for _,q in ipairs({-1,1}) do part(f,O*C(s.x+q*24,11,z),V(1.4,22,1.4),0x8A909C,M.Metal,{shadow=true}) end part(f,O*C(s.x,21,z),V(50,5,1.2),0x1B1E33) part(f,O*C(s.x,18.2,z),V(50,.4,1.4),z==s.finish and 0xE8486B or 0x35C46A,M.Neon) end
+        local a=part(f,O*C(s.x,21,s.start+4.8),V(46,4.4,.2),0x1B1E33) text(a,N.Back,"402 МЕТРА  •  СТАРТ",0xFFF4E2) local b=part(f,O*C(s.x,21,s.finish+.8),V(46,4.4,.2),0x1B1E33) K.board=text(b,N.Back,"ФИНИШ",0xFFD23F)
+        K.lamps={} for side=-1,1,2 do for i=1,4 do local p=part(f,O*C(s.x+side*1.3,9.4-i*1.7,s.start-26)*A(0,pi/2,0),V(.7,1.4,1.4),0x2A2C30,nil,{shape=Enum.PartType.Cylinder}) K.lamps[#K.lamps+1]={p=p,i=i} end end part(f,O*C(s.x,4.6,s.start-26.4),V(.7,9.2,.6),0x1C1D20,M.Metal) part(f,O*C(s.x,5.2,s.start-26.5),V(4.6,7.6,.3),0x1C1D20)
+        for k=0,3 do for j=0,2 do part(f,O*C(-4474-j*3.2,1.4+j*1.9,s.start-60-k*46),V(3.2,.5,42),0x9A6236,M.WoodPlanks) part(f,O*C(-4474-j*3.2,.7+j*.9,s.start-60-k*46),V(.6,1.4+j*1.9,40),0x8A909C,M.Metal) end end
+        pause()
+        -- the beach towards the city
+        for i=0,11 do local x,z=-3440-(i%3)*48,2110+i*82 if not G.winter then part(f,O*C(x,4.4,z),V(.3,8.8,.3),0xF7EFE2) for k=0,7 do local q=k*pi/4 part(f,O*C(x,8.6,z)*A(0,q,0)*C(0,0,2.6)*A(.32,0,0),V(4.3,.12,5.4),k%2==0 and ({0xE8486B,0x3FA7D6,0xFFC24A})[i%3+1] or 0xFFFFFF,M.Fabric) end end
+            for _,s_ in ipairs({-1,1}) do part(f,O*C(x+s_*3.4,.9,z+3)*A(0,.12*s_,0),V(2.6,.35,6.6),0xF7EFE2,M.WoodPlanks) part(f,O*C(x+s_*3.4,1.9,z+6.6)*A(-.7,.12*s_,0),V(2.6,.3,2.6),0xF7EFE2,M.WoodPlanks) end if i%4==3 then pause() end end
+        for i=0,5 do lampPost(f,-3650,2130+i*170,i%2==0) end for _,z in ipairs({2080,2960}) do lampPost(f,-4330,z,true) lampPost(f,-3690,z,true) end
+        if G.tree then for i=0,9 do G.tree(f,O*C(-3664,0,2170+i*88),25+i%3*3,i*17+5) if i%4==3 then pause() end end end
+        for i=0,8 do line(-3590+i*15,1950,.4,40) end
+    end
+    local function zone(name,on)
+        local z=K.zones[name]
+        if on and not z then
+            local f=Instance.new("Folder") f.Name="NYDLuna_"..name K.zones[name]={f=f} f.Parent=top
+            task.spawn(function() local ok,err=pcall(BUILD[name],f) if not ok and f.Parent then warn("[NYD] luna "..name..": "..tostring(err)) end if K.zones[name] and K.zones[name].f==f then K.zones[name].done=true end end)
+        elseif not on and z and z.done then
+            z.f:Destroy() K.zones[name]=nil if name=="park" then K.ducks=nil K.guests=nil K.music=nil else K.lamps=nil K.board=nil K.flame=nil end
+        end
+    end
+    -- ===== moving parts
+    local parts,frames={},{}
+    local function push(list,cf) for _,q in ipairs(list) do parts[#parts+1]=q.p frames[#frames+1]=cf*q.cf end end
+    local function since(ride,now) local t=workspace:GetAttribute("Luna_"..ride) return t and now-t or 0 end
+    local slow,hue=0,0
+    local function rides(now,far2,frame)
+        table.clear(parts) table.clear(frames)
+        if wheel and (far2<900^2 or frame%3==0) then
+            local w=Luna.WHEEL local _,a=Luna.gondola(1,now)
+            push(wheel.rim,O*C(w.x,w.y,w.z)*A(-a,0,0)) for i,t in ipairs(wheel.tubs) do push(t,O*(Luna.gondola(i,now))) end
+        end
+        if far2<1500^2 then
+            local t=since("coaster",now) if t~=K.wasC or t>0 then K.wasC=t for i=1,4 do push(cars[i],O*Luna.car(i,t)) end end
+            t=since("tower",now) local y=Luna.towerY(t) if y~=K.wasT then K.wasT=y push(ring_,O*C(Luna.TOWER.x,y,Luna.TOWER.z)) end
+            t=since("swing",now) if t~=K.wasS then K.wasS=t local q=Luna.spin(t) push(canopy,O*C(Luna.SWING.x,Luna.lift(t)+.6,Luna.SWING.z)*A(0,-q,0)) for i=1,16 do push(chairs[i],O*Luna.chair(i,t)) end end
+        end
+        if #parts>0 then workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged) end
+    end
+    -- everybody who rides sits where his seat is
+    local function riders(now)
+        for _,p in ipairs(Players:GetPlayers()) do
+            local q=p:GetAttribute("Luna") local ch=p.Character local r=ch and ch:FindFirstChild("HumanoidRootPart")
+            if q and r then
+                local ride,seat=q:match("^(%a+):(%d+)$") if ride then
+                    local t=ride=="wheel" and now or since(ride,now) r.CFrame=O*Luna.pose(ride,tonumber(seat),t)
+                    local h=ch:FindFirstChildOfClass("Humanoid") if h and not h.Sit then h.Sit=true end
+                end
+            end
+        end
+    end
+    -- ===== the screen: one line of words and two buttons
+    local gui=Instance.new("ScreenGui") gui.Name="NYDLunaUi" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=44 gui.Enabled=false gui.Parent=player:WaitForChild("PlayerGui")
+    local scale=Instance.new("UIScale") scale.Parent=gui
+    local function chip(w,h,y,anchor,color) local b=Instance.new("TextButton") b.AutoButtonColor=true b.BorderSizePixel=0 b.BackgroundColor3=rgb(color) b.AnchorPoint=Vector2.new(.5,anchor) b.Size=UDim2.fromOffset(w,h) b.Position=UDim2.new(.5,0,anchor,y) b.Font=Enum.Font.GothamBlack b.TextSize=17 b.TextColor3=rgb(0xFFFFFF) b.Parent=gui local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,14) u.Parent=b return b end
+    local out=chip(170,54,-34,1,0xE8486B) out.Text="СОЙТИ" out.Position=UDim2.new(.5,94,1,-34)
+    local view=chip(170,54,-34,1,0x2B2F48) view.Text="ВИД" view.Position=UDim2.new(.5,-94,1,-34)
+    local head=chip(420,46,70,0,0x14161F) head.AutoButtonColor=false head.Active=false head.TextSize=18
+    K.gui,K.out,K.view,K.head=gui,out,view,head
+    out.Activated:Connect(function() if mine() then c.net:FireServer("leave") elseif K.tir then K.stopTir(true) end end)
+    local first=true view.Activated:Connect(function() first=not first end)
+    -- the eyes of a passenger of the coaster
+    local looking=false
+    local function eyes(now)
+        local q=mine() local cam=workspace.CurrentCamera
+        local ride,seat if q then ride,seat=q:match("^(%a+):(%d+)$") end
+        if ride and ride~="wheel" and first and since(ride,now)>-Luna.WAIT-1 then
+            local f=O*Luna.pose(ride,tonumber(seat),since(ride,now))
+            if not looking then looking=true cam.CameraType=Enum.CameraType.Scriptable K.fov=cam.FieldOfView end
+            local ch=player.Character for _,p in ipairs(ch and ch:GetDescendants() or {}) do if p:IsA("BasePart") and (p.Name=="Head" or p.Parent:IsA("Accoutrement")) then p.LocalTransparencyModifier=1 end end
+            local at=f*C(0,1.9,-.5)*A(ride=="tower" and -.18 or -.1,0,0) cam.CFrame=at cam.Focus=at*C(0,0,-30) cam.FieldOfView=80
+        elseif looking then
+            looking=false cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=70 local ch=player.Character local h=ch and ch:FindFirstChildOfClass("Humanoid") if h then cam.CameraSubject=h end
+            for _,p in ipairs(ch and ch:GetDescendants() or {}) do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end
+        end
+        return ride
+    end
+    -- ===== the shooting gallery: thirty seconds, one taps on the ducks
+    local function duckAt(d,now)
+        local q=O*C(Luna.TIR.x,0,Luna.TIR.z) local way=d.row==2 and -1 or 1 local u=((d.k*7.6+now*(4.2+d.row*1.5))%38)-19
+        local fall=d.down>0 and min(1,(now-d.down)*6) or 0 if d.down>0 and now-d.down>1.7 then d.down=0 fall=0 end
+        return q*C(u*way,3.9+d.row*2.5,-8.6-d.row*1.8)*A(-fall*1.5,way>0 and 0 or pi,0)*C(0,.5,0),abs(u)<16.5 and fall==0
+    end
+    function K.startTir()
+        if K.tir or mine() or not K.ducks then return end
+        K.tir={t0=clock(),n=0,shots=0} for _,d in ipairs(K.ducks) do d.down=0 end c.freeze(true)
+        local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable
+    end
+    function K.stopTir(quit)
+        local t=K.tir if not t then return end K.tir=nil c.freeze(false)
+        if not quit then c.net:FireServer("tir",t.n) end
+    end
+    function K.shoot(x,y) -- a tap on the screen
+        local t=K.tir if not t or clock()-t.t0<1.2 then return end
+        local cam=workspace.CurrentCamera local best,near=nil,nil local now=clock() t.shots+=1
+        for _,d in ipairs(K.ducks or {}) do local cf,alive=duckAt(d,now) if alive then local p,seen=cam:WorldToViewportPoint(cf.Position) local r=cam.ViewportSize.Y*.052 local e=(p.X-x)^2+(p.Y-y)^2 if seen and e<r*r and (not near or e<near) then best,near=d,e end end end
+        if best then best.down=now t.n+=1 c.chime() end
+        return best~=nil
+    end
+    game:GetService("UserInputService").InputBegan:Connect(function(io,done)
+        if K.tir and not done and (io.UserInputType==Enum.UserInputType.Touch or io.UserInputType==Enum.UserInputType.MouseButton1) then
+            local y=0 pcall(function() y=game:GetService("GuiService"):GetGuiInset().Y end) K.shoot(io.Position.X,io.Position.Y+(type(y)=="number" and y or 0))
+        end
+    end)
+    -- ===== the strip: stop at the line, wait for the green light, drive
+    local drag={state="off"}
+    K.drag=drag
+    local function lights(n,red) for _,l in ipairs(K.lamps or {}) do local on=red and l.i==4 or not red and (n==4 and l.i==4 or n<4 and l.i==n) l.p.Material=on and M.Neon or M.SmoothPlastic l.p.Color=rgb(on and (red and 0xFF3B30 or l.i==4 and 0x35E06A or 0xFFB02E) or 0x2A2C30) end end
+    local function rival(on)
+        if on and not drag.car and G.trafficModel3 then
+            local r=Luna.RIVALS[min(#Luna.RIVALS,(player:GetAttribute("LunaStep") or 0)+1)] drag.r=r
+            local ok,m=pcall(G.trafficModel3,r.car,r.paint) if ok and m then drag.car=m m.Parent=top m:PivotTo(O*C(Luna.STRIP.x-drag.side*Luna.STRIP.lane,.12,Luna.STRIP.start+2)) end
+        elseif not on and drag.car then drag.car:Destroy() drag.car=nil end
+    end
+    local LONG=Luna.STRIP.start-Luna.STRIP.finish
+    function K.way(et,t) -- a car that needs et seconds for the strip: how far it is after t. speeds up less and less
+        local k=et*.55 local full=et-k*(1-math.exp(-et/k)) return LONG*(t-k*(1-math.exp(-t/k)))/full
+    end
+    local function strip(now)
+        local v=c.car() local s=Luna.STRIP
+        local x,z=v and v.x-X-s.x or 1e6,v and v.z or 0
+        local inside=v and not street.on and abs(x)<23
+        if drag.state=="off" then
+            if inside and abs(z-s.start-4)<26 and abs(math.atan2(sin(v.yaw),cos(v.yaw)))<.4 then
+                if not drag.hint then drag.hint=now c.say("СТАНЬТЕ У ЛИНИИ И ОСТАНОВИТЕСЬ  •  402 МЕТРА",4) end
+                if abs(v.speed)<2 then drag.still=drag.still or now if now-drag.still>.9 and (not drag.last or now-drag.last>6) then drag.side=x>=0 and 1 or -1 drag.state="ready" drag.t=now+1.4 drag.z=z rival(true) end else drag.still=nil end
+            else drag.hint=nil drag.still=nil end
+        elseif drag.state=="ready" then
+            local q=now-drag.t lights(q<0 and 0 or min(4,1+floor(q/.55)))
+            if not inside or abs(z-drag.z)>3.2 then drag.state="off" drag.last=now lights(4,true) rival(false) c.say("ФАЛЬСТАРТ  •  ЖДИТЕ ЗЕЛЁНЫЙ",3) return end
+            if q>=1.65 then drag.state="run" drag.t=now drag.moved=nil c.net:FireServer("stage") c.chime() end
+        elseif drag.state=="run" then
+            local t=now-drag.t if not drag.moved and abs(z-drag.z)>1 then drag.moved=t end
+            local far=drag.car and K.way(drag.r.et,max(0,t-.2)) or 0
+            if drag.car then drag.car:PivotTo(O*C(s.x-drag.side*s.lane,.12,max(s.finish-430,s.start+2-far))) end
+            if not drag.done and z<=s.finish and inside then drag.done=t drag.speed=abs(v.speed) c.net:FireServer("finish",t)
+                if K.board then K.board.Text=string.format("%.2f С   •   %d КМ/Ч",t,drag.speed) end c.say(string.format("%.2f С  •  %d КМ/Ч  •  РЕАКЦИЯ %.2f",t,drag.speed,drag.moved or 0),6) end
+            if t>40 or (drag.done and t>drag.done+3.5 and (not drag.r or t>drag.r.et+2.5)) or street.on or not inside and not drag.done then drag.state="off" drag.last=now drag.done=nil drag.still=nil lights(0) rival(false) end
+        end
+    end
+    -- through the burning hoop: the way of the car since the last frame crosses its plane
+    local lastZ,hoopAt=nil,-99
+    local function hoop(now)
+        local v=c.car() if not v or street.on then lastZ=nil return end
+        local h=Luna.HOOP local z=v.z local y=(v.tumble and v.tumble.b and v.tumble.b.p.Y or v.y or 0)+2
+        if lastZ and (lastZ-h.z)*(z-h.z)<=0 and lastZ~=z and abs(z-lastZ)<60 and (v.x-X-h.x)^2+(y-h.y)^2<13^2 and now-hoopAt>3 then hoopAt=now c.net:FireServer("hoop") K.hoops=(K.hoops or 0)+1 end
+        lastZ=z
+    end
+    c.net.OnClientEvent:Connect(function(what,a,b)
+        if what=="tir" then K.startTir() elseif what=="won" then c.say((b or "")..(a and a>0 and "  •  +$"..a or ""),5) c.chime() end
+    end)
+    c.net:FireServer("hello")
+    -- ===== every frame
+    local frame,nextLook,salute=0,0,nil
+    function K.tick(at,dt)
+        frame+=1 local now=clock() local x,z=at.X-X,at.Z
+        local dx,dz=max(0,Luna.LAND[1]-x,x-Luna.LAND[3]),max(0,Luna.LAND[2]-z,z-Luna.LAND[4]) local far2=dx*dx+dz*dz
+        if not K.ready then if frame%30==0 then local all=true for _,a in ipairs(Luna.ASSETS) do if not kit(a[1]) then all=false break end end if all then silhouettes() end end
+        elseif far2<2600^2 then rides(now,far2,frame) riders(now) end
+        if frame%15==0 and K.ready then
+            zone("park",far2<(K.zones.park and 760 or 620)^2 and z<2300) zone("south",far2<(K.zones.south and 760 or 620)^2 and z>1500)
+            K.active=far2<700^2
+            hue=(hue+.02)%1 if far2<2600^2 and frame%30==0 then for _,q in ipairs(wheel.rim) do if q.name=="led" then q.p.Color=Color3.fromHSV(hue,.62,1) elseif q.name=="ledb" then q.p.Color=Color3.fromHSV((hue+.45)%1,.55,1) end end end
+            if K.music then local v=G.muted and 0 or .3 if K.music.Volume~=v then K.music.Volume=v end end
+            local h=G.light and G.light.hour and G.light.hour() -- a salute over the water every evening
+            if h and h>=21 and h<21.35 and far2<2600^2 then if not salute and G.rise and G.rise.salute then salute=true G.rise.salute({mid=O*C(-3350,0,1500),y=40}) task.delay(3,function() G.rise.salute({mid=O*C(-3340,0,2100),y=60}) end) end elseif h and h>22 then salute=nil end
+        end
+        local ride=eyes(now)
+        if K.ducks and (K.tir or far2<1 and frame%2==0) then
+            table.clear(parts) table.clear(frames) for _,d in ipairs(K.ducks) do push(d.list,(duckAt(d,now))) end if #parts>0 then workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged) end
+        end
+        if K.tir then
+            local left=30-(now-K.tir.t0) local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable cam.CFrame=CFrame.lookAt((O*C(Luna.TIR.x,8.6,Luna.TIR.z+10)).Position,(O*C(Luna.TIR.x,8.2,Luna.TIR.z-10)).Position) cam.FieldOfView=70
+            head.Text="УТКИ: "..K.tir.n.."     "..max(0,math.ceil(left)).." С" if left<=0 or not K.ducks then K.stopTir(false) end
+        elseif ride then
+            local t=ride~="wheel" and since(ride,now) or 1 head.Text=t<0 and "ПОЕХАЛИ ЧЕРЕЗ "..math.ceil(-t) or ""
+        end
+        local show=(ride or K.tir)~=nil if gui.Enabled~=show then gui.Enabled=show end
+        if show then local s=workspace.CurrentCamera.ViewportSize scale.Scale=math.clamp(min(s.X/900,s.Y/520),.6,1.25) view.Visible=ride~=nil and ride~="wheel" out.Text=K.tir and "ЗАКОНЧИТЬ" or "СОЙТИ" out.Position=UDim2.new(.5,view.Visible and 94 or 0,1,-34) head.Visible=head.Text~="" end
+        if far2<1 then strip(now) hoop(now) elseif drag.state~="off" then drag.state="off" rival(false) end
+    end
+    return K
+end
+return Park
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -24235,6 +24866,9 @@ do
     road(6080,2600,6080,3260,"ВОСТОЧНЫЙ ВЪЕЗД")
     for i=city+1,#R.links do R.links[i].airport=true end
 end
+do -- R97: 42nd Street runs on west over the causeway to LUNA SHORE (module Luna draws it)
+    road(-2760,1850,-4400,1850,"LUNA SHORE",22) local e=R.links[#R.links] e.airport=true e.luna=true
+end
 -- height and slope of the bridge at a world x
 function R.viaduct(x)
     local d=x-R.origin-2850
@@ -24292,7 +24926,7 @@ function R.testWall(v,D)
     D.barrier(v)
     v.x+=o.X v.z+=o.Z
 end
-R.bounds={west=-2940,east=6900,north=-1570,south=4520}
+R.bounds={west=-4600,east=6900,north=-1570,south=4520}
 -- East River. A single layout feeds both the car index and server Humanoids.
 R.piers={{-674,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
 -- R54: a spit of land with the beach house between two piers (module Villa): from x to x, from z to z beyond the quay
@@ -24369,6 +25003,7 @@ local function boutique(lot,x,z,side,key,name,deep,inner)
 end
 boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
+pinNY("Luna Shore","ГУДЗОН","Остров-парк: колесо, горки, стант-арена и драг-полоса",-3470,1850,270)
 R.salons[3]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
@@ -33136,10 +33771,13 @@ function NY.build(G,R,folder,progress)
                 ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
                 if i==1 then continue end
                 local rail=C(X+i*2936,0,z)
-                P(folder,rail*C(0,1.3,0),5,3.8,1523,0x656665,stone)
-                P(folder,rail*C(0,4.35,0),1.35,.47,1523,charcoal,steel)
+                -- R97: a gap of 68 studs where 42nd Street leaves for LUNA SHORE
+                for _,q in ipairs(i==-1 and abs(z-1850)<761 and {{z-761.5,1816},{1884,z+761.5}} or {{z-761.5,z+761.5}}) do
+                    local r=C(X+i*2936,0,(q[1]+q[2])/2) P(folder,r*C(0,1.3,0),5,3.8,q[2]-q[1],0x656665,stone) P(folder,r*C(0,4.35,0),1.35,.47,q[2]-q[1],charcoal,steel)
+                end
                 for k=-7,7 do
                     local f=rail*C(-i*9,0,100*k)
+                    if i==-1 and abs(z+100*k-1850)<46 then continue end
                     G.post(function()
                     P(folder,f*C(0,8,0),.55,16,.55,charcoal,steel)
                     head(P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow),16)
@@ -33157,7 +33795,7 @@ function NY.build(G,R,folder,progress)
     end
     for _,side in ipairs({-1,1}) do
         for i=0,29 do
-            local away=side==1 and -1460+202*i>1300 and -1460+202*i<3900 and 3080 or 0 -- R70: LIBERTY FIELD lies there now, the far bank stands behind it
+            local away=side==1 and -1460+202*i>1300 and -1460+202*i<3900 and 3080 or side==-1 and -1460+202*i>200 and -1460+202*i<3900 and 1900 or 0 -- R70: LIBERTY FIELD lies there now, the far bank stands behind it
             local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
             local h=90+(i*137+side*41)%327
             local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
@@ -33350,7 +33988,7 @@ function NY.build(G,R,folder,progress)
     for _,side in ipairs({-1,1}) do
         for i=0,21 do
             local z=-1290+i*260
-            if side==1 and (i==17 or i==20) then z+=79 end
+            if side==1 and (i==17 or i==20) then z+=79 end if side==-1 and i==12 then z-=100 end -- R97: the way to LUNA SHORE
             local f=C(X+side*2896,0,z)*A(0,-side*pi/2,0)
             P(folder,f*C(0,.15,9),72,.57,19,0x94816B,M.WoodPlanks)
             P(folder,f*C(0,1.15,10),49,2.3,9,0xBEB7A4,stone)
@@ -40916,6 +41554,7 @@ end
 local Force=require(store:WaitForChild("Force"))
 for _,a in ipairs(Force.assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 CAR_ASSETS[#CAR_ASSETS+1]={"r69_jet",136758512464517}
+for _,a in ipairs(require(store:WaitForChild("Luna")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end -- R97
 for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
@@ -41315,7 +41954,7 @@ function saveWallet(p,last)
     else dirty[p]=true end
 end
 local Economy={}
-Atelier.HELP={taxi=true,parcel=true,race=true,fence=true,robbery=true,jump=true,radar=true,drift=true,fishing=true,cash_truck=true}
+Atelier.HELP={taxi=true,parcel=true,race=true,fence=true,robbery=true,jump=true,radar=true,drift=true,fishing=true,cash_truck=true,luna=true}
 Atelier.FIRST=15000
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
 function Economy.add(p,amount,reason)
@@ -41486,11 +42125,11 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
     local now=os.clock()
     if now-(last[p] or -1)<.09 then return end
     last[p]=now
-    if not (valid(x,14000) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
+    if not (valid(x,14700) and valid(damage,4095) and damage>=0 and damage%1==0 and valid(y,600) and valid(z,14500) and valid(b,6.4) and valid(g,.35)
         and valid(index,80) and index>=1 and index%1==0 and valid(paint,16777215) and paint>=0 and paint%1==0) then return end
     if tilt~=nil and not (valid(tilt,16777215) and tilt>=0 and tilt%1==0) then tilt=nil end -- R80: how a rolling car lies, for the eyes only
     -- This relay carries cosmetic transforms only. Off-road coordinates are valid.
-    if y< -30 or z< -6400 or x< -13900 then return end
+    if y< -30 or z< -6400 or x< -14600 then return end
     carAt[p]=Vector3.new(x,y,z) carBearing[p]=b damageAt[p]=damage
     Atelier.showcaseIndex[p]=index
     if now-(carStamp[p] or 0)>.25 then
@@ -42518,6 +43157,10 @@ do
     end)
     if not ok then warn("[NYD] estate: "..tostring(err)) end
     -- R92: AURORA, the restaurant in the tower
+    ok,err=pcall(function() Atelier.luna=require(store:WaitForChild("Luna")).server({R=R,store=store,players=function() return Players:GetPlayers() end,rootOf=rootOf,profile=profile,carAt=carAt,
+        touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,earn=function(p,sum,why) return Economy.add(p,sum,why) end,spend=function(p,sum) return Economy.spend(p,sum,"luna") end,
+        note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
+    if not ok then warn("[NYD] luna: "..tostring(err)) end
     ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
     if not ok then warn("[NYD] aurora: "..tostring(err)) end
@@ -44837,6 +45480,7 @@ local function render(delta)
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
+    if G.luna then G.safe("luna",G.luna.tick,camera.CFrame.Position,math.min(delta,.1)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
     hullTick(street.on and not garage and not G.limbo)
@@ -45152,6 +45796,8 @@ do local ok,res=pcall(function() return module("Market").client({G=G,R=R,player=
 task.spawn(function() for _=1,400 do if G.treeKit(G.winter) then return end task.wait(.6) end end) -- R93
 if G.winter then local ok,res=pcall(function() return module("Winter").client({G=G,R=R,player=player,street=street,store=root,button=function() return exitButton end,say=function(t) ui:message(t,4,now) end,chime=function() mix:chime() end}) end) if ok then G.snow=res else warn("[NYD] winter: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Aurora").client({G=G,player=player,mix=mix}) end) if ok then G.aurora=res else warn("[NYD] aurora: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("LunaPark").client({G=G,R=R,player=player,street=street,Peds=module("Peds"),net=root:WaitForChild("LunaNet",40),freeze=G.freeze,car=function() return not garage and not visiting and not G.limbo and v or nil end,
+    breathe=function() task.wait() end,say=function(t,s) ui:message(t,s or 4,now) end,chime=function() mix:chime() end}) end) if ok then G.luna=res else warn("[NYD] luna: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Perks").client({G=G,player=player,street=street,Motors=Motors,palette=palette,freeze=G.freeze,message=function(t) ui:message(t,4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.perks=res else warn("[NYD] perks: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Gang").client({G=G,R=R,player=player,street=street,chime=function() mix:chime() end,
     say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,os.clock()) end end}) end) if ok then G.gangs=res else warn("[NYD] gangs: "..tostring(res)) end end
@@ -45401,6 +46047,10 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
 
 
 

@@ -25,7 +25,7 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 103, "Incomplete game scripts")
+    assert(count == 106, "Incomplete game scripts")
     -- R57: the car materials must travel in the file: a running game may not write their maps
     local shelf=place:GetService("MaterialService")
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
@@ -58,7 +58,7 @@ assert(#cars >= 6 and #R.routes == 5)
 assert(place.ServerScriptService.Apex.MidtownService.ClassName=="Script")
 assert(place.ServerScriptService.Apex.Teller.ClassName=="ModuleScript")
 assert(place.ReplicatedStorage.Apex.Peds and place.ReplicatedStorage.Apex.Venues)
-assert(#R.stores==11 and #R.places==24 and #R.boutiques==2)
+assert(#R.stores==11 and #R.places==25 and #R.boutiques==2)
 for _,b in ipairs(R.boutiques) do assert(R.byLot[b.lot]==b and not table.find(R.stores,b)) end
 local function inCity(p)
     local x=p.x-R.origin

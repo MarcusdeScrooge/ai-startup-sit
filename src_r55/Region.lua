@@ -160,6 +160,9 @@ do
     road(6080,2600,6080,3260,"ВОСТОЧНЫЙ ВЪЕЗД")
     for i=city+1,#R.links do R.links[i].airport=true end
 end
+do -- R97: 42nd Street runs on west over the causeway to LUNA SHORE (module Luna draws it)
+    road(-2760,1850,-4400,1850,"LUNA SHORE",22) local e=R.links[#R.links] e.airport=true e.luna=true
+end
 -- height and slope of the bridge at a world x
 function R.viaduct(x)
     local d=x-R.origin-2850
@@ -217,8 +220,9 @@ function R.testWall(v,D)
     D.barrier(v)
     v.x+=o.X v.z+=o.Z
 end
-R.bounds={west=-2940,east=6900,north=-1570,south=4520}
+R.bounds={west=-4600,east=6900,north=-1570,south=4520}
 -- East River. A single layout feeds both the car index and server Humanoids.
+R.stunt={-4330,2060,-3690,2960} -- R97: the arena of LUNA SHORE
 R.piers={{-674,102,38,"YORKVILLE"},{628,124,44,"SUTTON"},{1990,152,52,"MIDTOWN"},{3108,110,40,"MURRAY"},{3945,131,46,"BELLEVUE"}}
 -- R54: a spit of land with the beach house between two piers (module Villa): from x to x, from z to z beyond the quay
 R.beach={2936,1135,3336,1465}
@@ -294,6 +298,7 @@ local function boutique(lot,x,z,side,key,name,deep,inner)
 end
 boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
 boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
+pinNY("Luna Shore","ГУДЗОН","Остров-парк: колесо, горки, стант-арена и драг-полоса",-3470,1850,270)
 R.salons[3]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
@@ -616,19 +621,24 @@ function R.world()
         end
         if v.y-target>2.6 or v.airborne then
             -- R58: the springs may not throw the car up, only the road it left; after that it falls like a stone
-            if not v.airborne then v.dy=math.min(v.dy or 0,abs(v.speed)*max(0,v.grade or 0)*.6,26) end
+            -- R97: over the ramps of the arena a car really flies: all of its climb counts and it hangs in the air longer
+            local q=R.stunt local show=q and v.x-R.origin>q[1] and v.x-R.origin<q[3] and v.z>q[2] and v.z<q[4]
+            if not v.airborne then v.dy=show and math.min(abs(v.speed)*max(0,v.climb or 0),44) or math.min(v.dy or 0,abs(v.speed)*max(0,v.grade or 0)*.6,26) end
             v.airborne=true
-            v.dy=(v.dy or 0)-h*112
+            v.dy=(v.dy or 0)-h*(show and 62 or 112)
             v.y=v.y+v.dy*h
             if v.y<=target then
                 v.airborne=false
-                if v.dy< -34 then
-                    D.impact(v,-v.dy*.84,v.roll>0 and .72 or -.72,v.pitch>.04 and -1 or 1,"landing")
+                -- how hard: what the fall is steeper than the ground it meets (a landing ramp takes the blow away)
+                local hard=v.dy-abs(v.speed)*clamp((heights[1]+heights[3]-heights[2]-heights[4])/(4*s.axle),-.5,0)
+                if hard< -34 then
+                    D.impact(v,-hard*.84,v.roll>0 and .72 or -.72,v.pitch>.04 and -1 or 1,"landing")
                 end
                 v.dy=0 v.y=target v.bob=(v.bob or 0)-.12
             end
             return clamp(v.dy/max(60,abs(v.speed)),-.42,.3) -- the nose follows the flight
         end
+        v.climb=max(v.grade or 0,(v.climb or 0)-h*1.1) -- the slope it has just driven up
         v.dy=clamp((v.dy or 0)+((target-v.y)*345-(v.dy or 0)*32)*h,-70,70)
         v.y=max(target-.25,v.y+v.dy*h)
         v.camber=clamp((heights[3]+heights[4]-heights[1]-heights[2])/(4*s.track),-.32,.32)

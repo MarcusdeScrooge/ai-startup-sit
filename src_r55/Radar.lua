@@ -57,7 +57,7 @@ function Radar.new(G,R,map,pins)
     local function px(x,z) return (x-origin-X0)*K,(z-Z0)*K end
     local function rect(parent,x0,z0,x1,z1,color,z) return frame(parent,(x0-X0)*K,(z0-Z0)*K,(x1-x0)*K,(z1-z0)*K,color,0,z) end
     -- R76: the picture of the city. Until it has arrived (or if it never does) the plain plan of frames takes its place.
-    local pic=Atlas.picture(sheet,K,X0,Z0,1)
+    local pic=Atlas.picture(sheet,K,X0,Z0,1) Atlas.shore(sheet,K,X0,Z0,1)
     local plan,tiles,count=nil,{},0
     local born=os.clock()
     local function plain()

@@ -634,10 +634,13 @@ function NY.build(G,R,folder,progress)
                 ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
                 if i==1 then continue end
                 local rail=C(X+i*2936,0,z)
-                P(folder,rail*C(0,1.3,0),5,3.8,1523,0x656665,stone)
-                P(folder,rail*C(0,4.35,0),1.35,.47,1523,charcoal,steel)
+                -- R97: a gap of 68 studs where 42nd Street leaves for LUNA SHORE
+                for _,q in ipairs(i==-1 and abs(z-1850)<761 and {{z-761.5,1816},{1884,z+761.5}} or {{z-761.5,z+761.5}}) do
+                    local r=C(X+i*2936,0,(q[1]+q[2])/2) P(folder,r*C(0,1.3,0),5,3.8,q[2]-q[1],0x656665,stone) P(folder,r*C(0,4.35,0),1.35,.47,q[2]-q[1],charcoal,steel)
+                end
                 for k=-7,7 do
                     local f=rail*C(-i*9,0,100*k)
+                    if i==-1 and abs(z+100*k-1850)<46 then continue end
                     G.post(function()
                     P(folder,f*C(0,8,0),.55,16,.55,charcoal,steel)
                     head(P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow),16)
@@ -655,7 +658,7 @@ function NY.build(G,R,folder,progress)
     end
     for _,side in ipairs({-1,1}) do
         for i=0,29 do
-            local away=side==1 and -1460+202*i>1300 and -1460+202*i<3900 and 3080 or 0 -- R70: LIBERTY FIELD lies there now, the far bank stands behind it
+            local away=side==1 and -1460+202*i>1300 and -1460+202*i<3900 and 3080 or side==-1 and -1460+202*i>200 and -1460+202*i<3900 and 1900 or 0 -- R70: LIBERTY FIELD lies there now, the far bank stands behind it
             local f=C(X+side*(4360+away+130*sin(i*8)),0,-1460+202*i)
             local h=90+(i*137+side*41)%327
             local skyline=P(folder,f*C(0,h/2-9,0),164,h,161,0x647783,stone)
@@ -848,7 +851,7 @@ function NY.build(G,R,folder,progress)
     for _,side in ipairs({-1,1}) do
         for i=0,21 do
             local z=-1290+i*260
-            if side==1 and (i==17 or i==20) then z+=79 end
+            if side==1 and (i==17 or i==20) then z+=79 end if side==-1 and i==12 then z-=100 end -- R97: the way to LUNA SHORE
             local f=C(X+side*2896,0,z)*A(0,-side*pi/2,0)
             P(folder,f*C(0,.15,9),72,.57,19,0x94816B,M.WoodPlanks)
             P(folder,f*C(0,1.15,10),49,2.3,9,0xBEB7A4,stone)
