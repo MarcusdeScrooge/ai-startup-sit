@@ -1,4 +1,4 @@
-local PART={start=true,police83=true,loot=true}
+local PART={start=true,ride84=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4721,28 +4721,53 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("police83",function() 
-local at0=Vector3.new(R.origin-640+13,3,1500)
-for _,want in ipairs({"patrol","fast","heavy"})do
-onFoot(at0)chase.clear()local n=({patrol=2,fast=4,heavy=4})[want]player:SetAttribute("Wanted",n)local k_
-local unit=want
-for q=1,900 do flow.protect=flow.time+3 player:SetAttribute("Wanted",n)frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave and not k.dead then k_=k end end if k_ then break end end
-if not k_ then report("POLICE83 no",want)continue end
-k_.v.x,k_.v.z,k_.v.y,k_.v.speed,k_.v.yaw=at0.X+6,at0.Z,0,0,math.pi k_.out=nil k_.line=nil k_.goal=nil near(at0)street.doorAt=0 frames(3)k_.v.x,k_.v.z,k_.v.speed=at0.X+6,at0.Z,0 street.copDoors(at0.X,at0.Z)
-local pr=street.copPrompt report("POLICE83",want,"kit",k_.model:GetAttribute("Kit"),"prompt",pr and pr.Enabled,pr and pr.ObjectText,"lamps",#k_.lights)assert(pr and pr.Enabled,"no prompt")
-local count=#street.cops street.takeCop(street.copBest)frames(5)wait_(.6)
-local yes=0 for _=1,24 do frames(1,1/30,10)for _,l in ipairs(rig.bar or{})do if l.light.Brightness>0 then yes+=1 break end end end
-local meIn=false for _,s in ipairs(flow.sirens or{})do if s.v==v then meIn=true end end
-report("POLICE83 taken",Motors[index].id,"foot",street.on,"cops",count,"->",#street.cops,"stars",player:GetAttribute("Wanted"),"bar",rig.bar and#rig.bar,"flashes",yes,"wails",street.wail~=nil,"in the list",meIn,"button",spec.police,"cabin",rig.cabin~=nil and rig.cabin.d.kit)
-assert(Motors[index].police and not street.on and rig.bar and#rig.bar==4 and yes>4 and meIn and rig.cabin,"not a police car")
-command("hop")frames(12)assert(street.wail==nil and not G.sirenOn,"the siren does not stop")command("hop")frames(3)assert(street.wail,"the siren does not start")
-G.sirenOn=false player:SetAttribute("Wanted",0)chase.clear()frames(3)
-end
-for i,m in ipairs(Motors)do if m.id=="street_police97"then index=i end end spawn()G.sirenOn=true place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})local most,seen_=0,0
-for q=1,40 do frames(15,1/30,10)local best,bd for _,a in ipairs(flow.cars)do if a.e and a.obj and not a.curve and a.velocity>8 then local d=(a.x-v.x)^2+(a.z-v.z)^2 if not bd or d<bd then best,bd=a,d end end end
-if best then seen_+=1 for _=1,14 do local fx,fz=math.sin(best.yaw),-math.cos(best.yaw)v.x,v.z,v.y=best.x-fx*45+fz*9,best.z-fz*45-fx*9,best.y v.yaw,v.travel,v.speed=best.yaw,best.yaw,60 v.failed=false v.crashComplete=false frames(1,1/30,10)if best.sirenNear then most+=1 end end end if most>20 then break end end
-report("POLICE83 followed",seen_,"sirens",flow.sirens and#flow.sirens,"speed",math.floor(v.speed))
-report("POLICE83 cars that hear it",most)assert(most>0,"nobody hears the siren")G.sirenOn=false frames(3)report("POLICE83 PASS")
+guard("ride84",function() 
+local Ri=module("Ride")local V=Vector3.new local rnd=Random.new(5)
+local worst,turn,size=0,0,0 for _=1,60 do local items={}local f=CFrame.new(-10040+rnd:NextNumber(-900,900),rnd:NextNumber(0,60),rnd:NextNumber(-900,4000))*CFrame.fromOrientation(rnd:NextNumber(-.2,.2),rnd:NextNumber(-3,3),rnd:NextNumber(-.2,.2))
+for i=1,26 do items[i]={id=i,kit=rnd:NextInteger(1,58),color=rnd:NextInteger(0,16777215),cf=f*CFrame.new(rnd:NextNumber(-230,230),rnd:NextNumber(-6,6),rnd:NextNumber(-230,230))*CFrame.fromOrientation(0,rnd:NextNumber(-3,3),0),flags=rnd:NextInteger(0,255),tyres=rnd:NextInteger(0,15)}end
+local b=Ri.pack(70000,123456.789,f,190,items)size=buffer.len(b)local s=Ri.unpack(b)assert(s and#s.items==26 and s.time==123456.789 and s.serial==70000%65536)worst=math.max(worst,(s.frame.Position-f.Position).Magnitude)for i,q in ipairs(s.items)do local w=items[i]assert(q.id==w.id and q.kit==w.kit and q.color==w.color and q.flags==w.flags and q.tyres==w.tyres)worst=math.max(worst,(q.cf.Position-w.cf.Position).Magnitude)turn=math.max(turn,math.acos(math.clamp(q.cf.LookVector:Dot(w.cf.LookVector),-1,1)))end end
+report("RIDE84 packet",size,"bytes, off by",string.format("%.3f studs, %.2f degrees",worst,math.deg(turn)))assert(size<=880 and worst<.05 and turn<.06)assert(Ri.unpack(buffer.create(5))==nil)
+do local clock,track=Ri.clock(),Ri.track()local sent={}local t=0 while t<20 do sent[#sent+1]={at=t+.06+rnd:NextNumber(0,.05)+(rnd:NextNumber()<.04 and .1 or 0),t=t}t+=1/12 if rnd:NextNumber()<.05 then t+=1/12 end end table.sort(sent,function(a,b)return a.at<b.at end)
+local function place_(t)return CFrame.new(math.sin(t*.4)*300,0,-150*t)*CFrame.Angles(0,math.sin(t*.4)*.6,0)end local i,last,big,behind=1,nil,0,0 for k=1,1100 do local now=1000+k/60 while sent[i]and 1000+sent[i].at<=now do clock.heard(sent[i].t+50,1000+sent[i].at)track.add(sent[i].t+50,place_(sent[i].t))i+=1 end local c_=clock.now(now)if c_ and k>90 then local p=track.at(c_-Ri.DELAY).Position if last then local step=(p-last).Magnitude big=math.max(big,math.abs(step-193/60*1))end last=p behind=math.max(behind,(p-place_(now-1000).Position).Magnitude)end end
+report("RIDE84 uneven steps at most",string.format("%.2f studs, behind the real car %.0f studs",big,behind))assert(big<2.6,"it stumbles")end
+local S=H.atelier.ride local K=G.ride assert(S and K,"module missing")local Players=REAL:GetService("Players")local bag2=Instance.new("Folder")bag2.Name="RideMate"bag2.Parent=workspace
+local gch=Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15)gch.Name="RideMateR15"gch.Parent=workspace
+local mate=proxy(bag2,{UserId=7654324,Name="Mate",DisplayName="Напарник",Character=gch,Parent=Players,IsA=function(_,c)return c=="Player"or c=="Instance"end,IsFriendsWith=function()return false end})guestTestPlayers[#guestTestPlayers+1]=mate guestTestOutbox[mate]={}
+H.profile[mate]={cash=5000,owned={studio=true},life={},gear={},ammo={},rev=0}
+local function got(name,op)local n=0 for _,a in ipairs(guestTestOutbox[mate])do if a.remote==name and a[1]==op then n+=1 end end return n end
+local X=R.origin-640+13
+local carAt={x=X,y=0,z=1500,yaw=math.pi}for i,m in ipairs(Motors)do if m.name=="SOVEREIGN"then carAt.i=i end end
+mate:SetAttribute("OnFoot",false)mate:SetAttribute("NoCar",false)mate:SetAttribute("Wanted",2)for _,k in ipairs({"InApartment","InParking","Studio","InStore"})do mate:SetAttribute(k,false)end
+local function drive_()for _,f in ipairs(handlers.Drivers)do f(mate,carAt.x,carAt.y,carAt.z,carAt.yaw,0,carAt.i,0x203040,0)end remote("Drivers").OnClientEvent:Fire(mate.UserId,carAt.x,carAt.y,carAt.z,carAt.yaw,0,carAt.i,0x203040,0)end
+player:SetAttribute("RideSeat",nil)onFoot(V(X+7,3.2,1500))hold_("ak")for _=1,12 do drive_()frames(2)task.wait(.11)end
+local a=flow.remote[mate.UserId]assert(a and a.obj,"his car is not here")street.doorAt=0 frames(3)local pr=a.obj.PrimaryPart:FindFirstChild("RideAlong")report("RIDE84 prompt",pr and pr.Enabled,pr and pr.ObjectText)assert(pr and pr.Enabled,"no prompt")
+S.sit(me,mate)assert(S.driver(me)==mate and player:GetAttribute("Ride")==mate.UserId,"not seated")frames(3)task.wait(.2)frames(3)assert(street.ride and street.ride.uid==mate.UserId,"the device does not know")assert(flow.closed,"my own street still drives")
+local kits={}for i,n in ipairs(K.kits)do kits[n]=i end local serial=0 local z0=1500 local t0=os.clock()local wreck=false
+local function packet()serial+=1 local t=os.clock()-t0 local z=z0+60*t carAt.z=z local f=CFrame.new(X,.03,z)*CFrame.Angles(0,-math.pi,0)
+local list={{id=5,kit=kits.taxi_t3,color=0xF2B30C,cf=f*CFrame.new(9,0,-26),flags=0,tyres=0},{id=6,kit=kits.corolla_t3,color=0x335577,cf=f*CFrame.new(-9,0,22),flags=32,tyres=0},{id=9,kit=kits.police97_t3,color=0xFFFFFF,cf=f*CFrame.new(3,0,34),flags=wreck and 7 or 4+16+128,tyres=0}}
+K.heard(Ri.pack(serial,t+500,f,60,list),os.clock())end
+for _=1,40 do packet()drive_()for _=1,3 do frames(1,1/30)end task.wait(.03)end
+local n=0 for _,o in pairs(K.bodies)do if o.obj then n+=1 end end local ghost_=K.bodies[9]report("RIDE84 bodies",n,"kits",K.bodies[5]and K.bodies[5].obj:GetAttribute("Kit"),ghost_ and ghost_.obj and ghost_.obj.Name)assert(n==3 and ghost_.obj.Name=="PoliceCar","his street is not shown")
+local hrp=player.Character.HumanoidRootPart local rel=a.obj:GetPivot():PointToObjectSpace(hrp.Position)local mine_,o1,o2=0,Ri.place(Motors[carAt.i],G.trafficSkins[a.obj].meta,1)report("RIDE84 I sit at",string.format("%.1f %.1f %.1f",rel.X,rel.Y,rel.Z),"window",tostring(o2),"armed",AR.held()~=nil)assert((rel-o2).Magnitude<1.2,"not at the window")
+local up=0 for _,c_ in ipairs(flow.cars)do if c_.obj then up+=1 end end assert(up==0,"two streets at once")
+local cf=ghost_.obj:GetPivot()local from=hrp.Position+V(0,1.3,0)local rp=RaycastParams.new()rp.FilterDescendantsInstances={player.Character,a.obj}local at_=cf*V(0,2.2,-7)local h_=workspace:Raycast(from,(at_-from)*1.4,rp)report("RIDE84 ray meets",h_ and h_.Instance:GetFullName():sub(-40))guestTestOutbox[mate]={}
+for _=1,3 do street.confirm(from,h_ and h_.Position or at_,true,false,true,rp,"ak",true,1)end task.wait(.2)report("RIDE84 hits told",got("RideNet","hit"),"blasts",got("RideNet","blast"))assert(got("RideNet","hit")==3,"he does not hear of it")
+G.wave(cf.Position+V(4,1,0),20,30,true,0)task.wait(.2)assert(got("RideNet","blast")==1,"the blast is not told")
+player:SetAttribute("Wanted",0)local s0=mate:GetAttribute("Wanted")H.atelier.crime.sum[mate]=0 for _=1,3 do for _,f in ipairs(handlers.ArmsNet)do f(me,"copcar")end task.wait(.8)end report("RIDE84 stars me",player:GetAttribute("Wanted"),"driver",s0,"->",mate:GetAttribute("Wanted"),"sum",H.atelier.crime.sum[mate])assert((player:GetAttribute("Wanted")or 0)==0 and H.atelier.crime.sum[mate]>=40,"the driver is not blamed")
+wreck=true for _=1,14 do packet()drive_()frames(3,1/30)task.wait(.03)end report("RIDE84 the patrol car burns",ghost_.burnt)assert(ghost_.burnt,"it does not burn here")
+local shot,pics=shooter()VIEW=Vector2.new(844,390)frames(3)G.placeExit()frames(3)shot("phone_ride")VIEW=Vector2.new(1180,820)frames(2)G.placeExit()frames(2)shot("land_ride")report("RIDE84 engine",(select(1,G.ride.engine(.03,v))or{}).name,string.format("%.2f",select(2,G.ride.engine(.03,v)).rpm))
+report("RIDE84 button",exitButton.Visible,exitButton.Text)assert(exitButton.Visible and exitButton.Text:find("ВЫЙТИ"))
+footAction()task.wait(.3)frames(4)report("RIDE84 out",player:GetAttribute("Ride"),street.ride,"at",tostring(player.Character.HumanoidRootPart.Position),"car z",math.floor(carAt.z))assert(not street.ride and not S.driver(me)and not flow.closed and next(K.bodies)==nil,"still inside")assert((player.Character.HumanoidRootPart.Position-V(carAt.x,3,carAt.z)).Magnitude<16,"left behind")
+guestTestOutbox[mate]={}player:SetAttribute("OnFoot",false)player:SetAttribute("Wanted",0)index=carAt.i spawn()place({x=X,y=0,z=1300,yaw=math.pi})v.speed=0 frames(6)wait_(1.2)
+mate:SetAttribute("Wanted",3)mate:SetAttribute("OnFoot",true)gch.HumanoidRootPart.Anchored=false gch:PivotTo(CFrame.new(X+7,3.2,v.z))task.wait(.2)for _,f in ipairs(handlers.RideNet)do f(mate,"ask",me.UserId)end task.wait(.3)frames(3)local box_=pg:FindFirstChild("NYDRideAsk")report("RIDE84 question",box_~=nil)assert(box_,"nobody asks me")VIEW=Vector2.new(844,390)ui:layout(844,390)frames(3)G.placeExit()frames(2)shot("phone_ask")VIEW=Vector2.new(1180,820)ui:layout(1180,820)frames(2)
+for _,f in ipairs(handlers.RideNet)do f(me,"answer",mate.UserId,true)end task.wait(.3)frames(3)box_:Destroy()assert(S.driver(mate)==me,"he does not sit")report("RIDE84 stars: mine",player:GetAttribute("Wanted"),"his",mate:GetAttribute("Wanted"))assert(player:GetAttribute("Wanted")==3 and mate:GetAttribute("Wanted")==0)
+local cop for q=1,1500 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=X v.failed=false flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if(k.v.x-v.x)^2+(k.v.z-v.z)^2<200^2 and not k.dead then cop=k end end if cop then break end end assert(cop,"no police")
+local b=K.packet local s=b and Ri.unpack(b)report("RIDE84 I tell him of",s and#s.items,"bodies in",b and buffer.len(b),"bytes, streams",got("RideStream",b))assert(s and#s.items>0)
+local rel2=rig.body.PrimaryPart.CFrame:PointToObjectSpace(gch.HumanoidRootPart.Position)report("RIDE84 he sits at",string.format("%.1f %.1f %.1f",rel2.X,rel2.Y,rel2.Z))assert(rel2.Magnitude<8,"he hangs behind the car")v.speed=0 frames(3)report("RIDE84 can send him out",street.dropButton.Visible)assert(street.dropButton.Visible)
+local id local s2 for _=1,40 do v.speed=0 frames(2,1/30,10)task.wait(.03)s2=Ri.unpack(K.packet)for _,q in ipairs(s2.items)do if(q.cf.Position-cop.model:GetPivot().Position).Magnitude<6 and Ri.has(q.flags,4)then id=q.id end end if id then break end end assert(id,"the patrol car is not in the packet")
+local hits=0 for _=1,60 do K.struck(id,V(0,2,-7.5),V(0,0,1),2,mate.UserId)hits+=1 if cop.dead then break end end report("RIDE84 his bullets",hits,"the patrol car is done",cop.dead)assert(cop.dead,"it cannot be destroyed")task.wait(.3)report("RIDE84 he hears of it",got("RideNet","done"))assert(got("RideNet","done")>=1)
+player:SetAttribute("OnFoot",true)S.tick()task.wait(.2)assert(not S.driver(mate)and got("RideNet","out")==1,"he stays in an empty car")_G.DUMP=table.concat(pics,"\n")
+mate:SetAttribute("OnFoot",true)table.remove(guestTestPlayers)player:SetAttribute("Wanted",0)chase.clear()report("RIDE84 PASS")
 end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
