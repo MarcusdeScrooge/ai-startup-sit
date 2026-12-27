@@ -184,6 +184,17 @@ do
             top=q[9],accel=q[10],grip=q[11],slide=q[12],red=q[13],tone=q[14],gears=q[15],rad=q[16],track=q[17],axle=q[18],rim=1,belly=q[19],eye=q[20],seat=q[21],spokes=q[22],accent=q[23],steal=q[7]>=20000}))
     end
 end
+-- R89: the armoured car of the squad and of the army, the carrier with its gun. armour: the share of a blow that gets through
+for _,q in ipairs({
+    {id="street_swat",title="S.W.A.T.",series="BASTION",paint=0x15181D,fence=21000,asset="bastion",squad="swat",police=true,mass=5600,armour=.35},
+    {id="street_bastion",title="ARMY",series="BASTION",paint=0x4B5238,fence=22000,asset="bastion",squad="army",police=true,mass=5600,armour=.35},
+    {id="street_btr",title="ARMY",series="CARRIER 8X8",paint=0x4C5338,fence=26000,asset="btr",cannon=true,hatch=true,squad="army",police=true,mass=12800,armour=.18},
+}) do
+    local big=q.asset=="btr"
+    for k,v in pairs({name=big and "CARRIER" or "BASTION",kind="МАШИНА С УЛИЦЫ",street=true,hidden=true,steal=false,price=0,color=1,top=big and 128 or 178,accel=big and 22 or 30,grip=.96,slide=.9,red=big and 3200 or 3900,tone=.62,
+        gears=big and {24,44,66,88,108,128} or {30,58,88,118,150,178},rad=big and 1.789 or 1.999,track=big and 3.761 or 3.25,axle=big and 6.904 or 6.352,belly=1.2,eye=big and 8.1 or 7.2,seat=big and -5.6 or -1.4,spokes=5,accent=0x8E938A}) do if q[k]==nil then q[k]=v end end
+    table.insert(M,like(3,q))
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.

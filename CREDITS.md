@@ -239,3 +239,6 @@ R88, старые машины (модели с Sketchfab, CC BY 4.0; знаки
 - FUNFER 34: «BMW E34 [stance style]», myedsu, https://sketchfab.com/3d-models/ffe1a3a1bcb34e0bb80f1aa41c9edb46
 - SEK 560: «MB W126 sec», turbopurr, https://sketchfab.com/3d-models/5584f655cba54a8b9c9455c61ad761d6
 - EVO 30 SPORT: «LowPoly BMW E30 M3», Ivan_Mudriakov, https://sketchfab.com/3d-models/3f9a1520a68f4fcc933c5900794cd460
+
+R89, броневик BASTION (спецназ и армия; модель с Sketchfab, CC BY 4.0; знаки убраны, крыша и двери подготовлены, перекрашен):
+- «SISU GTP 4x4 Armored Vehicle», tamminen, https://sketchfab.com/3d-models/ed875358ba4d458d9761ada7821497b7

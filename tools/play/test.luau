@@ -5239,7 +5239,7 @@ do
     repeat task.wait(1) until got()>=55 or os.clock()-t>50 report("INSIDE82 cabins on the shelf",got(),string.format("after %.0f s",os.clock()-t))
     local function seen(p) return p:IsDescendantOf(workspace) and p.Transparency<1 and p.LocalTransparencyModifier<1 end
     local bad,rows,slow,most,lone=0,0,0,0,{} local shared={}
-    for i,m in ipairs(Motors) do if (m.street or not m.hidden) and m.asset and not m.sourceCabin and G.sourceReady(m) then
+    for i,m in ipairs(Motors) do if (m.street or not m.hidden) and m.asset and not m.sourceCabin and not m.hatch and G.sourceReady(m) then -- R89: the carrier has a hatch, no cabin
       index=i cameraMode=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 flow.protect=flow.time+3 frames(4) task.wait()
       local why="" local kit=rig.kit if not kit or not kit.v3 then report("INSIDE82 no kit",m.id) continue end rows+=1
       -- from outside: seats and dash, wheel, two door cards, all with their picture
@@ -5704,8 +5704,8 @@ do
   end)
   guard("police83",function() -- R83: a police car is taken by somebody on foot; the bar and the siren work, the street gives way
     local at0=Vector3.new(R.origin-640+13,3,1500)
-    for _,want in ipairs({"patrol","fast","heavy"}) do
-      onFoot(at0) chase.clear() local n=({patrol=2,fast=4,heavy=4})[want] player:SetAttribute("Wanted",n) local k_
+    for _,want in ipairs({"patrol","fast","heavy","swat","army"}) do -- R89: the armoured cars too
+      onFoot(at0) chase.clear() local n=({patrol=2,fast=4,heavy=4,swat=4,army=5})[want] local quiet=want=="army" player:SetAttribute("Wanted",n) local k_
       local unit=want
       -- the car is put there by hand: what is tested is the taking, not the way to the place
       for q=1,900 do flow.protect=flow.time+3 player:SetAttribute("Wanted",n) frames(1,1/30,10) for _,k in ipairs(street.cops) do if k.unit==unit and not k.leave and not k.dead then k_=k end end if k_ then break end end
@@ -5716,7 +5716,9 @@ do
       local yes=0 for _=1,24 do frames(1,1/30,10) for _,l in ipairs(rig.bar or {}) do if l.light.Brightness>0 then yes+=1 break end end end
       local meIn=false for _,s in ipairs(flow.sirens or {}) do if s.v==v then meIn=true end end
       report("POLICE83 taken",Motors[index].id,"foot",street.on,"cops",count,"->",#street.cops,"stars",player:GetAttribute("Wanted"),"bar",rig.bar and #rig.bar,"flashes",yes,"wails",street.wail~=nil,"in the list",meIn,"button",spec.police,"cabin",rig.cabin~=nil and rig.cabin.d.kit)
-      assert(Motors[index].police and not street.on and rig.bar and #rig.bar==4 and yes>4 and meIn and rig.cabin,"not a police car")
+      assert(Motors[index].police and not street.on and rig.cabin,"not a police car") if want=="swat" or want=="army" then assert(rig.kit.name=="bastion_v3" and Motors[index].squad==want,"another body") local b=0 for _,p in ipairs(rig.body:GetChildren()) do if p.Name=="Board" then b+=1 end end assert(b==2,"boards "..b) end
+      if quiet then assert(not rig.bar and yes==0 and street.wail==nil and not ui.hopOn,"the army has a siren") player:SetAttribute("Wanted",0) chase.clear() frames(3) continue end
+      assert(rig.bar and #rig.bar==4 and yes>4 and meIn,"no bar or siren")
       command("hop") frames(12) assert(street.wail==nil and not G.sirenOn,"the siren does not stop") command("hop") frames(3) assert(street.wail,"the siren does not start")
       G.sirenOn=false player:SetAttribute("Wanted",0) chase.clear() frames(3)
     end
@@ -7342,6 +7344,105 @@ do
     -- a stolen one is the same car
     for _,id in ipairs(ids) do local o=Instance.new("Model") o:SetAttribute("Kit",id.."_t3") local i=G.kindOf(o,1) assert(Motors[i].id==id,"stolen "..id.." is "..tostring(Motors[i].id)) o:Destroy() end
     player:SetAttribute("OnFoot",false) frames(4) report("CARS88 PASS")
+  end)
+  guard("armour89",function() -- R89: the carrier of the army: taken on foot, its turret looks where the camera looks, the server fires its gun, armour, lies
+    local V=Vector3.new local F,Ar=H.force,module("Armour") local C5=F.tiers[5].tank local delay0,jit0=C5.delay,C5.arrivalJitter C5.delay,C5.arrivalJitter=.2,0
+    local btr for i,m in ipairs(Motors) do if m.id=="street_btr" then btr=i end end assert(btr) local t0=os.clock() while not G.kit3("btr_v3") and os.clock()-t0<60 do wait_(.5) end assert(G.kit3("btr_v3") and G.kit3("btr_t3"),"no body")
+    -- angles: ahead, right, behind, up
+    local y,p=Ar.angles(V(0,6.52,-200)) assert(math.abs(y)<.01 and math.abs(p)<.01) y=Ar.angles(V(200,6.5,-3)) assert(math.abs(y+math.pi/2)<.03) y,p=Ar.angles(V(0,400,-200)) assert(p==Ar.HIGH)
+    -- the army comes for a man on foot
+    local at0=V(R.origin-640+13,3,1500) onFoot(at0) live_(.5) local tool_=Instance.new("Tool") tool_.Name="Held" tool_.RequiresHandle=false tool_.Parent=player.Character local u,st local clock_=os.clock() for q=1,1500 do me:SetAttribute("SearchFrom",nil) me:SetAttribute("Wanted",5) player:SetAttribute("Wanted",5) clock_+=.1 st=F.step(me,clock_) if q%20==0 then live_(.05) end local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid") if h then h.Health=h.MaxHealth end if st and st.tank and st.tank.pos then st.tank.stop=math.min(st.tank.stop,8) if q>60 then break end end end live_(.3) tool_:Destroy()
+    local su=st and st.tank report("ARMOUR89 on the server",su~=nil,su and tostring(su.pos)) assert(su and su.pos,"the army does not come") if not (street.force.tank and street.force.tank.frame) then street.force.event("move",{"tank",su.pos,su.axis,su.pos+su.axis*50,true,false}) end u=street.force.tank
+    report("ARMOUR89 carrier here",u~=nil,u and u.frame and tostring(u.frame.Position)) assert(u,"no carrier")
+    local function lie(pos,i,how) local before=me:GetAttribute("Stolen") footRemote:FireServer("hijack",pos,i,how) live_(.5) return me:GetAttribute("OnFoot")~=true end
+    assert(not lie(player.Character.HumanoidRootPart.Position,btr,"tank"),"a carrier from afar") assert(not lie(player.Character.HumanoidRootPart.Position,btr,nil),"a carrier out of the air")
+    -- beside it
+    local side=u.frame*V(7,3,2) onFoot(side) live_(.4) local hrp=player.Character.HumanoidRootPart hrp.CFrame=CFrame.new(u.frame*V(7,3,2)) me:SetAttribute("Wanted",5) player:SetAttribute("Wanted",5) clock_+=.1 F.step(me,clock_) task.wait() report("ARMOUR89 state","exit",u.exit,"down",u.down,"hull",u.Hull~=nil,"place",tostring(u.frame:PointToObjectSpace(hrp.Position)),"same",street.force.tank==u) if street.force.tank~=u then street.force.event("move",{"tank",su.pos,su.axis,su.pos+su.axis*50,true,false}) u=street.force.tank end u.exit=nil street.copDoors(hrp.Position.X,hrp.Position.Z) local pr=street.copPrompt
+    report("ARMOUR89 prompt",pr and pr.Enabled,pr and pr.ObjectText,pr and pr.HoldDuration) assert(pr and pr.Enabled and pr.ObjectText:find("БТР"),"no prompt")
+    C5.delay,C5.arrivalJitter=delay0,jit0 local where=u.frame.Position street.takeCop(street.copBest) live_(1) report("ARMOUR89 taken",Motors[index].id,"foot",street.on,"server foot",me:GetAttribute("OnFoot"),"hot",H.atelier.hustle and H.atelier.hustle.model(me),"their carrier",street.force.tank~=nil,"kit",rig.kit and rig.kit.name)
+    assert(index==btr and not street.on and me:GetAttribute("OnFoot")~=true and street.force.tank==nil and rig.kit.name=="btr_v3" and H.atelier.hustle.model(me)=="street_btr" and F.step(me,clock_+.2).tank==nil) assert((V(v.x,0,v.z)-where*V(1,0,1)).Magnitude<12,"thrown away")
+    me:SetAttribute("Wanted",0) player:SetAttribute("Wanted",0) chase.clear() live_(.4)
+    -- the turret
+    local K=G.cannon assert(K and #K.parts==3,"turret "..tostring(K and #K.parts)) place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 live_(1.5) local body=rig.body.PrimaryPart.CFrame local gun for _,q in ipairs(K.parts) do if q.gun then gun=q.p end end
+    local l=body:PointToObjectSpace(gun.Position) report("ARMOUR89 gun ahead",tostring(l),"yaw",K.yaw,"ready",K.ready(),"button",ui.hopOn) assert(l.Z<-5 and math.abs(l.X)<1.6 and l.Y>5.8 and l.Y<8,"gun off its place") assert(ui.hopOn)
+    -- the shell: flies, lands, wounds, waits for the next
+    local dirs=0 local foe=dummy((body*CFrame.new(0,3,-70)).Position,true) local hum=foe:FindFirstChildOfClass("Humanoid") hum.MaxHealth=1000 hum.Health=1000 K.aim=foe.HumanoidRootPart.Position local ok=K.fire() assert(ok and not K.fire(),"fires twice") live_(1.6)
+    report("ARMOUR89 shell",hum.Health,"button text while loading",K.ready()) assert(hum.Health<900,"the shell did nothing") local h1=hum.Health footRemote:FireServer("cannon",foe.HumanoidRootPart.Position) live_(.2) for _=1,5 do footRemote:FireServer("cannon",foe.HumanoidRootPart.Position) live_(.1) end live_(1.2) local h2=hum.Health report("ARMOUR89 a quick finger",h1,"->",h2) assert(h1-h2<230,"no loading time") foe:Destroy()
+    footRemote:FireServer("cannon",V(0/0,1,1)) footRemote:FireServer("cannon",V(1e9,1,1)) live_(.3)
+    -- armour: a round that takes ten from a car takes less than two from it; police bullets as well
+    me:SetAttribute("CarHealth",100) F.hit(me,V(0,0,1),V(0,0,-1),10) local left=me:GetAttribute("CarHealth") report("ARMOUR89 armour",left) assert(left>97.5 and left<99.5)
+    -- first person: over the hull, not inside of it
+    cameraMode=3 setMode() live_(.5) local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position) report("ARMOUR89 eye",tostring(eye)) assert(eye.Y>7) cameraMode=1 setMode()
+    -- drives, and an ordinary car has no gun
+    for _=1,240 do v.throttle=1 frames(1,1/60) end report("ARMOUR89 speed",math.floor(v.speed))
+    for i,m in ipairs(Motors) do if m.id=="street_corolla" then index=i end end spawn() live_(.4) assert(#K.parts==0 and not K.fire(),"a gun on a saloon")
+    me:SetAttribute("CarHealth",100) report("ARMOUR89 PASS")
+  end)
+  guard("market90",function() -- R90: cars from hand to hand: two servers and one shelf, one buyer only, lost offers, lies, the site, the stands, selling from the car
+    local V=Vector3.new local Mk,Wk=module("Market"),module("Works") local pr=H.profile[me]
+    -- ---- the rules, without the game: two servers over one pair of shelves
+    local sale,sold=Mk.shelf(),Mk.shelf() local clock_=1700000000 local broken=false local function guardShelf(x) return setmetatable({},{__index=function(_,k) return function(_,...) if broken then error("shelf is silent") end return x[k](x,...) end end}) end
+    local profile,notes={},{} local function person(id,cash,cars) local at={} local p={UserId=id,Name="P"..id,DisplayName="Игрок"..id} function p:GetAttribute(k) return at[k] end function p:SetAttribute(k,x) at[k]=x end local own={} for _,c in ipairs(cars) do own[c]=true end profile[p]={cash=cash,owned=own,life={}} notes[p]={} return p end
+    local Eco={add=function(p,n) profile[p].cash+=n return profile[p].cash end} Eco.spend=function(p,n) if profile[p].cash<n then return false end profile[p].cash-=n return true end
+    local stars_={} local all_={} local function server_() return Mk.server({Motors=Motors,Works=Wk,Economy=Eco,profile=profile,publish=function() end,save=function() end,touch=function() end,guest=function() return false end,stars=function(p) return stars_[p] or 0 end,rootOf=function() end,
+        players=function() return all_ end,note=function(p,x) table.insert(notes[p],x) end,sale=guardShelf(sale),sold=guardShelf(sold),now=function() return clock_ end,rnd=Random.new(90)}) end
+    local S1,S2=server_(),server_() local a,b,c_=person(11,1000,{"lord","kaban","suprema","ironvale","treff"}),person(22,60000,{}),person(33,60000,{})
+    local function money() local n=0 for _,x in pairs(profile) do n+=x.cash end return n end
+    profile[a].life.mods={lord={on={engine=2,glass=2},own={["engine:2"]=true}}} profile[a].life.paint={lord={7,1}} S1.refresh() S2.refresh()
+    assert(#S1.npc>=3 and #S1.npc<=6) for _,r in ipairs(S1.npc) do local m for _,q in ipairs(Motors) do if q.id==r.i then m=q end end local w=Mk.worth(m,r.m,Wk) assert(r.p/w>=.6 and r.p/w<=.81 and Mk.chance(r.p,w)<=.016,"a machine for money") end
+    local lord for _,q in ipairs(Motors) do if q.id=="lord" then lord=q end end local w=Mk.worth(lord,{engine=2,glass=2},Wk) assert(w>lord.price) local lo,hi=Mk.limits(w)
+    assert(not S1.call(a,"sell","lord",hi+500).ok and not S1.call(a,"sell","lord",lo-500).ok and not S1.call(a,"sell","kanzo",500).ok and not S1.call(a,"sell","r64_velaro_notte",90000).ok and not S1.call(a,"sell","puck",5000).ok and not S1.call(a,"sell","lord",0/0).ok) stars_[a]=2 assert(not S1.call(a,"sell","lord",hi).ok) stars_[a]=nil
+    broken=true local r=S1.call(a,"sell","lord",hi) assert(not r.ok and profile[a].owned.lord and #profile[a].life.market==0 and profile[a].life.mods.lord.on.engine==2,"the car is lost with the shelf") broken=false
+    local before=money() r=S1.call(a,"sell","lord",hi) report("MARKET90 sell",r.ok,r.why,hi,"of",w) assert(r.ok and not profile[a].owned.lord and #r.mine==1 and profile[a].life.mods.lord==nil)
+    S2.refresh() local key for _,q in ipairs(S2.list) do if q.i=="lord" then key=q.k end end assert(key,"not seen on the other server") assert(not S1.call(a,"buy",key,hi).ok,"bought from himself") assert(not S2.call(b,"buy",key,hi-100).ok,"another price")
+    -- two buyers in the same moment
+    local r1,r2 task.spawn(function() r1=S2.call(b,"buy",key,hi) end) task.spawn(function() r2=S1.call(c_,"buy",key,hi) end) wait_(.3) report("MARKET90 two at once",r1 and r1.ok,r2 and r2.ok,r2 and r2.why) assert((r1.ok and 1 or 0)+(r2.ok and 1 or 0)==1,"sold twice")
+    local buyer=r1.ok and b or c_ assert(profile[buyer].owned.lord and profile[buyer].cash==60000-hi and profile[buyer].life.mods.lord.on.engine==2 and profile[buyer].life.paint.lord[1]==7)
+    S1.check(a) local fee=math.floor(hi*(1-Mk.FEE)) assert(profile[a].cash==1000+fee and #profile[a].life.market==0,"not paid "..profile[a].cash) S1.check(a) S1.check(a) assert(profile[a].cash==1000+fee,"paid twice") assert(money()==before-(hi-fee)) report("MARKET90 paid",notes[a][1])
+    -- at most three, taking back, an offer that got lost, somebody bought while he takes back
+    local function price(id) for _,q in ipairs(Motors) do if q.id==id then return Mk.round(q.price*.8) end end end
+    assert(S1.call(a,"sell","kaban",price("kaban")).ok and S1.call(a,"sell","suprema",price("suprema")).ok and S1.call(a,"sell","ironvale",price("ironvale")).ok and not S1.call(a,"sell","treff",price("treff")).ok,"more than three") local L=profile[a].life.market
+    r=S1.call(a,"cancel",L[1].k) assert(r.ok and profile[a].owned.kaban and #L==2) assert(not S1.call(b,"cancel",L[1].k).ok,"somebody else took it back")
+    profile[b].cash=1e6 S2.refresh() assert(S2.call(b,"buy",L[1].k,L[1].p).ok) local c0=profile[a].cash r=S1.call(a,"cancel",L[1].k) assert(profile[a].cash>c0 and not profile[a].owned.suprema and #L==1,"car and money")
+    sale.d[L[1].k]=nil for _=1,3 do S1.check(a) end assert(profile[a].owned.ironvale and #L==0,"a lost offer took the car") broken=true S1.check(a) broken=false
+    -- the city buys what is cheap
+    r=S1.call(a,"sell","treff",Mk.round(18500*.3)) assert(r.ok) c0=profile[a].cash S1.check(a,60) report("MARKET90 the city bought",profile[a].cash-c0,notes[a][#notes[a]]) assert(profile[a].cash>c0)
+    -- rubbish on the shelf
+    for i,x in ipairs({{i="lord",p=1,u=5,t=1},{i="nothing",p=5000,u=5,t=1},{i="lord",p=0/0,u=5,t=1},{i="street_btr",p=5000,u=5,t=1},"text",{i="kanzo",p=500,u=5,t=1},{i="lord",p=9000,u=5,t=1,m={engine=99,wings=3,glass="2"},n=string.rep("x",400),c=1e9}}) do sale:SetAsync("bad"..i,x,1,clock_+i) end S1.refresh() local n=0 for _,q in ipairs(S1.list) do if q.k:find("bad") then n+=1 assert(q.k=="bad7" and q.m==nil and #q.n<=24 and q.c<=18) end end assert(n==1,"rubbish "..n)
+    local id=S1.npc[1] c0=profile[c_].cash local q_=S1.call(c_,"buy",id.k,id.p) assert(q_.ok==(c0>=id.p) or not q_.ok) report("MARKET90 rules PASS")
+    -- ---- in the game
+    local M_=H.atelier.market assert(M_,"no market on the server") if not M_.at then M_.refresh() end local t0=os.clock() while not (workspace:FindFirstChild("NYDHall_yard") and G.market and #G.estate.halls==#R.dealers) and os.clock()-t0<60 do wait_(.5) end
+    report("MARKET90 shelf",M_.alone and "own" or "shared","down",M_.failed,"list",#M_.list,"city",#M_.npc) local E_=module("Estate") local d_ for _,d in ipairs(R.dealers) do if d.id=="yard" then d_=d end end local fr=E_.frame(R,d_)
+    local cash0,owned0,market0=pr.cash,table.clone(pr.owned),pr.life.market pr.life.market=nil pr.cash=500000 pr.owned.treff=true H.economy.add(me,0,"test") onFoot((fr*CFrame.new(-20,4,-30)).Position) live_(2)
+    do local lab=workspace.NYDHall_yard.Lot1:FindFirstChild("Text",true) local t1=os.clock() while lab.Text:find("СВОБОДНО") and os.clock()-t1<20 do live_(.5) end report("MARKET90 the board filled itself after",os.clock()-t1) end
+    local text_=workspace.NYDHall_yard.Lot1:FindFirstChild("Text",true).Text report("MARKET90 board",(text_:gsub("\n"," | "))) assert(not text_:find("СВОБОДНО"),"empty board")
+    t0=os.clock() local lots repeat live_(.5) lots=0 for k in pairs(G.estate.shown) do if k:sub(1,3)=="lot" then lots+=1 end end until lots>=6 or os.clock()-t0>40 report("MARKET90 cars on the stands",lots,"quality",G.quality) assert(lots>=5)
+    -- ways between the stands stay free
+    local rp=OverlapParams.new() rp.FilterDescendantsInstances={player.Character} rp.FilterType=Enum.RaycastFilterType.Exclude for _,x in ipairs({-22,22}) do for z=-70,-22,2 do for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(x,3.2,z),V(4,5,3),rp)) do assert(not (o.CanCollide and o.Size.Y>.5),"way shut by "..o.Name.." "..tostring(fr:PointToObjectSpace(o.Position))) end end end
+    -- the site at three sizes
+    local shot,pics=shooter() local K=G.market
+    for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}}) do VIEW=Vector2.new(q[2],q[3]) live_(.3) for _,tab in ipairs({"buy","sell","mine"}) do assert(K.open(tab),"does not open") live_(1) local g=pg:FindFirstChild("NYDMarket") assert(g and (g:FindFirstChild("Card",true)~=nil)==(#K.rows()>0)) if #K.rows()>0 then local o=K.preview() for _=1,20 do if o.car then break end live_(.3) o=K.preview() end assert(o and o.car and o.car.Parent==o.f and #o.car:GetDescendants()>20,"no car in the picture") end 
+        local page=g.Site.Page for _,o in ipairs(page:GetDescendants()) do if o:IsA("TextButton") and o.Visible and not o:FindFirstAncestor("List") then local p0,z0=o.AbsolutePosition,o.AbsoluteSize assert(p0.X>=page.AbsolutePosition.X-2 and p0.X+z0.X<=page.AbsolutePosition.X+page.AbsoluteSize.X+2 and p0.Y+z0.Y<=page.AbsolutePosition.Y+page.AbsoluteSize.Y+2,q[1].." "..tab.." out of the page: "..o.Name) for _,u in ipairs(page:GetDescendants()) do if u~=o and u:IsA("TextButton") and u.Visible and not u:FindFirstAncestor("List") then local p1,z1=u.AbsolutePosition,u.AbsoluteSize assert(p0.X+z0.X<=p1.X+1 or p1.X+z1.X<=p0.X+1 or p0.Y+z0.Y<=p1.Y+1 or p1.Y+z1.Y<=p0.Y+1,q[1].." "..tab..": "..o.Name.." over "..u.Name) end end end end
+        shot(q[1].."_market_"..tab) K.close() live_(.1) assert(not pg:FindFirstChild("NYDMarket") and not street.menu) end end
+    VIEW=Vector2.new(844,390)
+    -- the prompts of the yard open the site
+    for _,q in ipairs({{"Посмотреть",Mk.STANDS},{"Открыть сайт",1}}) do onFoot((fr*CFrame.new(q[2]==1 and -19 or -36.6,3.4,q[2]==1 and -18 or -64)).Position) live_(.5) local f,far=press(q[1],nil,14) assert(f,"no prompt "..q[1].." "..tostring(far)) f() live_(1) assert(K.on and K.tab=="buy","the prompt does not open the site: "..q[1]) K.close() live_(.2) end
+    -- sell a car of the garage on the site, take it back
+    assert(K.open("sell","treff")) live_(.8) local function act() assert(pg.NYDMarket:FindFirstChild("Action",true)) K.acts.Action() end report("MARKET90 button",pg.NYDMarket:FindFirstChild("Action",true).Text) act() live_(.1) act() live_(1.4) report("MARKET90 after",K.notice,K.tab,"owned",pr.owned.treff,"lines",#(pr.life.market or {})) assert(not pr.owned.treff and #pr.life.market==1 and K.tab=="mine") local mine_=pr.life.market[1].k
+    act() live_(.1) act() live_(1.4) assert(pr.owned.treff and #pr.life.market==0,"not given back: "..K.notice) K.close()
+    -- buy from the city
+    local offer for _,q in ipairs(M_.npc) do if not pr.owned[q.i] then offer=q break end end assert(offer) c0=pr.cash assert(K.open("buy",offer.k)) live_(.8) act() live_(.1) act() live_(1.4) report("MARKET90 bought",offer.i,offer.p,K.notice) assert(pr.owned[offer.i] and pr.cash==c0-offer.p) K.close()
+    -- from the car on the green place
+    player:SetAttribute("OnFoot",false) me:SetAttribute("OnFoot",false) for i,m in ipairs(Motors) do if m.id=="treff" then index=i end end spawn() local p0=(fr*CFrame.new(Mk.PAD.x,0,Mk.PAD.z)).Position H.atelier.estate.leaveAt=H.atelier.estate.leaveAt me:SetAttribute("NYDOwnDriving","treff") player:SetAttribute("NYDOwnDriving","treff") place({x=p0.X,y=0,z=p0.Z,yaw=math.pi/2}) v.speed=0 live_(1) me:SetAttribute("CarPos",p0)
+    local b_=pg:FindFirstChild("NYDSellHere") report("MARKET90 sell here",b_~=nil,"car",v.x-R.origin,v.z) assert(b_,"no button in the car") K.acts.Sell() live_(1) assert(K.on and K.tab=="sell" and K.pick.sell=="treff") act() live_(.1) act() live_(1.6) report("MARKET90 sold from the car",K.notice,"foot",me:GetAttribute("OnFoot"),"own",pr.owned.treff) 
+    assert(not pr.owned.treff and me:GetAttribute("OnFoot")==true and me:GetAttribute("NYDOwnDriving")==nil) K.close() live_(.5) assert(not pg:FindFirstChild("NYDSellHere"))
+    M_.call(me,"cancel",pr.life.market[1].k) pr.cash=cash0 pr.owned=owned0 pr.life.market=market0 H.economy.add(me,0,"test") player:SetAttribute("OnFoot",false) frames(4) _G.DUMP=table.concat(pics,"\n") report("MARKET90 PASS")
+  end)
+  guard("found89",function() -- R89: two names that were used before they existed: a bullet in a parked car, the lift of a roof whose flat is not mine
+    onFoot(Vector3.new(R.origin-427,3.4,1100)) live_(3) local p for _,q in ipairs(flow:bays()) do if q.car and q.car.Parent and not q.body and (not p or (q.x-v.x)^2+(q.z-v.z)^2<(p.x-v.x)^2+(p.z-v.z)^2) then p=q end end assert(p,"no parked car")
+    local pane,panes for _,q in ipairs(p.car:GetDescendants()) do if q:IsA("BasePart") and q:GetAttribute("Glass") and q.Transparency<1 then pane=pane or q end end assert(pane,"no glass")
+    local cf=p.car:GetPivot() local boom,what for i=1,3 do local ok,b,_,w=flow:shot(pane,pane.Position,1,(cf.Position-pane.Position).Unit,(pane.Position-cf.Position).Unit) assert(ok,"the bullet did nothing") boom,what=b,w end report("FOUND89 glass",pane.Name,pane.Transparency,"boom",boom,what,"body",p.body~=nil) assert(p.body and (pane.Transparency>=1 or pane.Parent==nil or what),"the glass is whole")
+    local E_=H.atelier.estate me:SetAttribute("InApartment",false) E_.fromRoof(me,"empire") live_(1.2) local at=player.Character.HumanoidRootPart.Position report("FOUND89 out of the lift",at.X-R.origin,at.Y,at.Z) assert(at.Y<20 and at.Y>0 and (at-R.flatBy.empire.door.Position).Magnitude<30,"not at the door") report("FOUND89 PASS")
   end)
   guard("heist",function() -- R77: TIDE BANK for two, from the seller to the halves
     local V=Vector3.new local S,K=H.heist,G.heist local He=module("Heist") assert(S and K,"module missing") local pr=H.profile[me]

@@ -11,7 +11,7 @@ Yard.W,Yard.D=61,46
 Yard.DANCER=C(-52,.15,-88)
 local RED,CREAM,TEAL,YELLOW,INK=0xC2281F,0xF3E9D2,0x2C7A78,0xFFC83A,0x23262B
 -- everything collidable here also stands in the cars' world: the client adds it from the parts (Estate.client, halls)
-function Yard.build(R,Motors,d,Estate,Show,tools)
+function Yard.build(R,Motors,d,Estate,Show,tools,Market)
     local model=Instance.new("Model") model.Name="NYDHall_"..d.id model:SetAttribute("Dealer",d.id) model:SetAttribute("Open",true)
     local T=tools(model) local part,glow=T.part,T.glow local Out=T.outside()
     local base=Estate.frame(R,d)
@@ -21,8 +21,8 @@ function Yard.build(R,Motors,d,Estate,Show,tools)
     part(at(0,.13,-18),123,.08,178,0x3A3D41,M.Asphalt,flat)
     for _,q in ipairs({-1,1}) do
         part(at(q*62,.45,-18),1.2,.9,181,0xB9B2A6,M.Concrete)
-        part(at(q*30,.19,-94),14,.03,.5,0xE9E6DC,nil,flat) part(at(q*30,.19,-78),14,.03,.5,0xE9E6DC,nil,flat)
-        part(at(q*30,.19,-86),.6,.03,9,0xE9E6DC,nil,flat) for _,s in ipairs({-1,1}) do part(at(q*30+s*1.3,.19,-86-q*3.2)*A(0,s*q*.75,0),.6,.03,4,0xE9E6DC,nil,flat) end
+        if q<0 or not Market then part(at(q*30,.19,-94),14,.03,.5,0xE9E6DC,nil,flat) part(at(q*30,.19,-78),14,.03,.5,0xE9E6DC,nil,flat)
+        part(at(q*30,.19,-86),.6,.03,9,0xE9E6DC,nil,flat) for _,s in ipairs({-1,1}) do part(at(q*30+s*1.3,.19,-86-q*3.2)*A(0,s*q*.75,0),.6,.03,4,0xE9E6DC,nil,flat) end end
     end
     part(at(0,.45,72.4),124,.9,1.2,0xB9B2A6,M.Concrete)
     -- fence: mesh on posts at the sides and behind, a ranch rail with two gates along the avenue
@@ -78,6 +78,21 @@ function Yard.build(R,Motors,d,Estate,Show,tools)
     T.sign(part(S*C(0,1.2,-.62),62,6.2,.1,RED,nil,flat),Enum.NormalId.Front,"UNCLE MO",0xFFF6DE,Enum.Font.LuckiestGuy,2) T.sign(part(S*C(0,-3.2,-.62),56,2.1,.1,RED,nil,flat),Enum.NormalId.Front,"USED CARS  •  ДЁШЕВО И НА ХОДУ",YELLOW,Enum.Font.GothamBlack,1.8)
     for i=0,21 do local x=-32.6+i*3.1 for _,y in ipairs({-5.1,5.1}) do T.ball(S*C(x,y,-.45),.55,0xFFE9B0,M.Neon,flat) end end for _,x in ipairs({-33.4,33.4}) do for i=-1,1 do T.ball(S*C(x,i*3,-.45),.55,0xFFE9B0,M.Neon,flat) end end
     Out.face(part(S*C(0,0,-.8),60,7,.05,0,nil,{alpha=1,ghost=true,soft=true}),Enum.NormalId.Front,0xFFC890,40,1.5,120)
+    -- R90: the stands of the players' own cars (module Market): bays, boards that the server writes, a screen with the site, the place to drive in
+    for k=1,Market and Market.STANDS or 0 do
+        local c=at(0,Yard.FLOOR,0)*Market.stand(k)
+        for _,q in ipairs({-1,1}) do part(c*C(q*4.5,.05,0),.3,.03,18.4,YELLOW,nil,flat) end part(c*C(0,.05,9.2),9.3,.03,.3,YELLOW,nil,flat)
+        local b=c*C(0,0,-11.4) for _,q in ipairs({-1,1}) do part(b*C(q*1.6,1.2,.25)*A(.12,0,0),.2,2.4,.2,0x8A6242,M.Wood,{ghost=true}) end
+        local w=part(b*C(0,2.5,0)*A(-.2,0,0),4.8,2.5,.18,CREAM,M.SmoothPlastic,{ghost=true,name="Lot"..k}) T.sign(w,Enum.NormalId.Front,"МЕСТО СВОБОДНО",INK,Enum.Font.GothamBlack,1.05).Name="Text"
+        local q=T.prompt(w,"Посмотреть","Машина с рук",{hold=.2}) q.Name="Look" q.MaxActivationDistance=9
+    end
+    if Market then
+        local t=at(-19,Yard.FLOOR,-14) part(t*C(0,1.6,0),2.2,3.2,1.2,INK,M.Metal) local s=part(t*C(0,4.2,0)*A(-.12,0,0),4.6,2.9,.3,0x14171B,M.Metal,{ghost=true,name="Terminal"}) T.sign(s,Enum.NormalId.Front,"UNCLE-MO.CITY\nкупить  •  продать",YELLOW,Enum.Font.GothamBlack,1.7)
+        T.prompt(s,"Открыть сайт","Рынок машин с рук",{hold=.2}).Name="Look"
+        local x,z=Market.PAD.x,Market.PAD.z part(at(x,.2,z),19,.03,15,0x2F5D3A,nil,flat) for _,q in ipairs({-1,1}) do part(at(x+q*9.6,.21,z),.5,.03,15.4,YELLOW,nil,flat) part(at(x,.21,z+q*7.6),19.6,.03,.5,YELLOW,nil,flat) end
+        local g=part(at(x,.215,z),17,.02,9,0x2F5D3A,nil,flat) T.sign(g,Enum.NormalId.Top,"ПРОДАТЬ\nМАШИНУ",0xFFF6DE,Enum.Font.GothamBlack,1.1)
+        local p=at(x+11.6,Yard.FLOOR,z) part(p*C(0,3.4,0),.45,6.8,.45,TEAL,M.Metal) local b=part(p*C(0,7.6,0),7,3,.3,RED,M.Metal,{ghost=true}) for _,f in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do T.sign(b,f,"ПРОДАЙ СВОЮ\nЗДЕСЬ",0xFFF6DE,Enum.Font.GothamBlack,1.4) end
+    end
     -- the pole at the avenue: an arrow full of bulbs that points into the yard
     local P=at(52,Yard.FLOOR,-101)
     for _,q in ipairs({-1,1}) do part(P*C(q*3.2,11,0),.9,22,.9,TEAL,M.Metal) end part(P*C(0,.7,0),10,1.3,3.4,0xB9B2A6,M.Concrete)

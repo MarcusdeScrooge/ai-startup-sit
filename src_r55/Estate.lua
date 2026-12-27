@@ -1064,6 +1064,10 @@ function Estate.server(c)
         task.delay(.35,function() if root.Parent and p:GetAttribute("OnFoot") then root.Anchored=false end end)
     end
     local function bayside(id) return flats[id].park.base*C(-W/2+7,3.4,0)*A(0,-pi/2,0) end -- before the lift, looking along the rows
+    local function away(p,skipGuest)
+        if guests and not skipGuest then guests.reset(p) end
+        p:SetAttribute("GuestVisit",false) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
+    end
     local function enter(p,id,where)
         local f=flats[id]
         if not f then return end
@@ -1076,10 +1080,12 @@ function Estate.server(c)
         if p:GetAttribute("OnFoot") then walk(p,cf)
         elseif hold(p,cf) then p:SetAttribute("OnFoot",true) end
     end
-    E.enter=enter
+    E.enter=enter E.share=share
+    -- R90: the player stands beside, his car is no longer his (module Market)
+    function E.leaveAt(p,cf) local root,h=c.rootOf(p) if not root or not h or h.Health<=0 then return false end away(p) p:SetAttribute("NoCar",true) p:SetAttribute("NYDOwnDriving",nil) if p:GetAttribute("OnFoot") then walk(p,cf) elseif hold(p,cf) then p:SetAttribute("OnFoot",true) else return false end return true end
     function E.fromRoof(p,id) -- the lift of the helideck: home if he lives here, else out into the street
         local f=flats[id] if not f or not p:GetAttribute("OnFoot") then return end
-        if owns(p,id) then enter(p,id,f.house and "park" or "room") else away(p) walk(p,f.door*C(0,3.6,-7)) end
+        if owns(p,id) then enter(p,id,f.data.house and "park" or "room") else away(p) walk(p,f.data.door*C(0,3.6,-7)) end
     end
     -- the first arrival and every return after a death or an arrest: at home
     function E.arrive(p)
@@ -1093,10 +1099,6 @@ function Estate.server(c)
             if not p.Parent or root and root.Position.Y>-100 then break end
             p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
         end
-    end
-    local function away(p,skipGuest)
-        if guests and not skipGuest then guests.reset(p) end
-        p:SetAttribute("GuestVisit",false) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
     end
     local function physicalSeat(root,h)
         -- SeatPart can outlive the actual native SeatWeld/Occupant after a manual stand.
@@ -1485,7 +1487,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                if d.open then Yard.build(R,Motors,d,Estate,Show,tools) else buildHall(R,Motors,d,c.auction) end
+                if d.open then Yard.build(R,Motors,d,Estate,Show,tools,c.Market) else buildHall(R,Motors,d,c.auction) end
             end)
             if not ok then warn("[NYD] dealer "..d.id..": "..tostring(err)) end
             task.wait()
@@ -1674,8 +1676,8 @@ function Estate.client(c)
     end
     local function wantAppearance(w)
         local motor=Motors[w.i]
-        local mods=w.mine and G.works and G.works.mine(motor.id) or nil
-        local paint=w.mine and (E.look(motor.id)) or motor.color or 1
+        local mods=w.mods or w.mine and G.works and G.works.mine(motor.id) or nil
+        local paint=w.paint or w.mine and (E.look(motor.id)) or motor.color or 1
         return {i=w.i,cf=w.cf,spin=w.spin,mine=w.mine,paint=paint,mods=mods,worn=wornKey(mods)}
     end
     local function cancelPending()
@@ -1774,7 +1776,7 @@ function Estate.client(c)
             if model then
                 local t0=os.clock()
                 while #model:GetDescendants()<(model:GetAttribute("Parts") or 1) and os.clock()-t0<20 do task.wait(.2) end
-                local hall={model=model,at=model:GetPivot().Position,cars={}}
+                local hall={model=model,at=model:GetPivot().Position,cars={},open=d.open}
                 hall.at=Estate.frame(R,d).Position
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
@@ -1827,7 +1829,9 @@ function Estate.client(c)
                 local d=V(h.at.X-pos.X,0,h.at.Z-pos.Z).Magnitude
                 if d<(G.quality<=2 and 170 or 300) then -- in the hall: the whole row, the nearest first; from the street what the quality allows
                     local list={} for _,s in ipairs(h.cars) do list[#list+1]={s=s,d=s.auction and 0 or (s.out and d<62) and 1e4 or (s.cf.Position-pos).Magnitude} end table.sort(list,function(a,b) return a.d<b.d end)
-                    for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,8) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} end end
+                    local used=0 for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,8) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} used+=1 end end
+                    -- R90: cars of the players on the yard, nearest first, one or two less on weak devices
+                    if h.open and G.market then local own={} for _,s in ipairs(G.market.stands()) do own[#own+1]={s=s,d=(s.cf.Position-pos).Magnitude} end table.sort(own,function(a,b) return a.d<b.d end) for k,q in ipairs(own) do if k<=(G.quality<=1 and 3 or 6) then want[q.s.key]={i=q.s.i,cf=q.s.cf,paint=q.s.paint,mods=q.s.mods} end end end
                 end
             end
         end

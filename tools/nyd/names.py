@@ -22,6 +22,7 @@ for f in sorted(glob.glob('src_r55/*.lua')):
     for m in re.finditer(r'(?m)^local\s+(?:function\s+)?([\w, ]+)',s):
         for w in re.findall(r'\w+',m[1]): first.setdefault(w,m.start())
     early=set()
+    for m in re.finditer(r'(?m)^[ \t]+local\s+function\s+(\w+)',s): first.setdefault(m[1],m.start()) # R89: inside a function too (Estate `away`: two calls stood above it)
     for w,at in first.items():
         head=s[:at]
         if re.search(r'\blocal\s+(?:function\s+)?[\w,\s]*\b%s\b|\bfor\s[\w\s,]*\b%s\b|function\s*[\w.:]*\s*\([^)]*\b%s\b[^)]*\)'%(w,w,w),head): continue

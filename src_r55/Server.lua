@@ -98,6 +98,8 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"funfer_v3",113503418837218},{"funfer_t3",72727572776793},
     {"sek_v3",112311425013659},{"sek_t3",72488774990353},
     {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
+    -- R89: the armoured car of the squad and the army, the carrier (its light body carries a fixed turret)
+    {"bastion_v3",104429350578300},{"bastion_t3",100206898831469},{"btr_v3",94746701368135},{"btr_t3",112963829106408},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -109,7 +111,7 @@ local CABIN_ASSETS={
     {"cab_sw80",116342543198599},{"cab_urban",117231627414468},{"cab_lb85",139407524184433},{"cab_cq89",96499182587575},{"cab_taxi90",133701872060480},{"cab_alamo",135141247728650},{"cab_carter",122046481481182},
     {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
     {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
-    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
+    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_bastion",100310749874872},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
     {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
@@ -1275,13 +1277,17 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
         -- The auction edition is never a stealable roadside model; its shared base asset remains mapped normally.
         if type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].auctionOnly then return end
-        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or p:GetAttribute("Ride") or not root or not ((root.Position-arg).Magnitude<=20) then return end
+        local tank=how=="tank" or how=="tank2" -- R89: a carrier of the army is long
+        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or p:GetAttribute("Ride") or not root or not ((root.Position-arg).Magnitude<=(tank and 26 or 20)) then return end
+        if tank then if not Force.take(p,how,root.Position) then return end how="police" end
+        if Atelier.cannonCar(car0) and not tank then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         p:SetAttribute("Stolen",type(car0)=="number" or nil)
         toCar(p)
         Wanted.changed(p,.5)
         if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0,how) else Atelier.hustle.drop(p) end end
         if how=="police" then Wanted.add(p,1,"police_car") end
+    elseif op=="cannon" and typeof(arg)=="Vector3" then if Atelier.armour then Atelier.armour.fire(p,arg) end -- R89
     elseif op=="alarm" and typeof(arg)=="Vector3" then -- R83: the last pick broke in the lock of a parked car
         if not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>30 then return end
         Atelier.alarmAt=Atelier.alarmAt or setmetatable({},{__mode="k"})
@@ -1347,8 +1353,14 @@ function Atelier.blow(v,by,kind) -- the car of player v goes up
     return true
 end
 local function parked(v) return not carAt[v] or v:GetAttribute("NoCar") or v:GetAttribute("Studio") or v:GetAttribute("InParking") or (v:GetAttribute("ShopVisit") or 0)~=0 or (Atelier.calm[v] or 0)>os.clock() end
+-- R89: what the player drives, by his stolen car or his own
+Atelier.byId={} for _,m in ipairs(require(store:WaitForChild("Motors"))) do if m.id then Atelier.byId[m.id]=m end end
+function Atelier.driven(p) local id=Atelier.hustle and Atelier.hustle.model(p) or p:GetAttribute("NYDOwnDriving") return id and Atelier.byId[id] or nil end
+function Atelier.cannonCar(i) local m=type(i)=="number" and require(store.Motors)[i] return m and m.cannon==true or false end
+Force.share=function(p) local m=Atelier.driven(p) return m and m.armour or 1 end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
+    amount*=Force.share(v)
     local left=math.max(0,(v:GetAttribute("CarHealth") or 100)-amount)
     if left<=0 then Atelier.blow(v,by) else v:SetAttribute("CarHealth",left) end
     if by then armsRemote:FireClient(by,"mark",left<=0 and 3 or 1) if stars(by)==0 then Wanted.add(by,1,"car") end end
@@ -1480,6 +1492,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
         Atelier.detonate(f,at)
     end)
 end
+Atelier.armour=require(store:WaitForChild("Armour")).server({rootOf=rootOf,carAt=carAt,motor=Atelier.driven,launch=Atelier.launch})
 Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitForChild("Cops")))
 Force.downed=function(p,kind) Wanted.add(p,1,kind=="air" and "heli" or "armour") end
 do
@@ -1685,7 +1698,7 @@ do
     if not ok then warn("[NYD] auction: "..tostring(err)) end
     ok,err=pcall(function()
         Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,copter=function() return Atelier.copter end,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
-            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,players=function() return Players:GetPlayers() end,
+            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,Market=require(store:WaitForChild("Market")),players=function() return Players:GetPlayers() end,
             showcaseParking=function(p) return Atelier.showcaseParking[p],Atelier.showcaseIndex[p],carStamp[p] end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
@@ -1697,6 +1710,19 @@ do
             end})
     end)
     if not ok then warn("[NYD] estate: "..tostring(err)) end
+    -- R90: cars from hand to hand
+    ok,err=pcall(function()
+        local Market,EstateM=require(store:WaitForChild("Market")),require(store:WaitForChild("Estate")) local yard for _,d in ipairs(R.dealers) do if d.id=="yard" then yard=EstateM.frame(R,d) end end
+        local hall_ local board=function() hall_=hall_ or workspace:FindFirstChild("NYDHall_yard") Market.boards(hall_,workspace:GetAttribute("NYDMarket"),Atelier.byId,EstateM.money) end
+        Atelier.market=Market.server({changed=board,store=store,Motors=require(store:WaitForChild("Motors")),Works=require(store:WaitForChild("Works")),Economy=Economy,PRICES=PRICES,profile=profile,publish=publish,
+            save=function(p) task.spawn(saveWallet,p) end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
+            guest=function(p) return Atelier.estate and Atelier.estate.guests and Atelier.estate.guests.isGuest(p) or false end,stars=stars,rootOf=rootOf,players=function() return Players:GetPlayers() end,
+            share=function(p) if Atelier.estate and Atelier.estate.share then Atelier.estate.share(p) end end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
+            step=function(p) local at=carAt[p] if not at or not Atelier.estate then return false end local q=yard:PointToObjectSpace(at) if math.abs(q.X)>66 or q.Z<-122 or q.Z>76 then return false end
+                return Atelier.estate.leaveAt(p,yard*CFrame.new(Market.PAD.x-13.5,3.4,Market.PAD.z+4)*CFrame.Angles(0,math.pi,0)) end})
+        task.spawn(function() for _=1,120 do board() if hall_ then return end task.wait(1.5) end end)
+    end)
+    if not ok then warn("[NYD] market: "..tostring(err)) end
     ok,err=pcall(function() require(store:WaitForChild("Radio")).server({store=store,profile=profile,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end}) end)
     if not ok then warn("[NYD] radio: "..tostring(err)) end
 end

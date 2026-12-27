@@ -170,7 +170,7 @@ function Force.mark(p,q,dir,by)
     return kind
 end
 function Force.hit(p,q,dir,damage)
-    local hp=math.max(0,(p:GetAttribute("CarHealth") or 100)-damage)
+    local hp=math.max(0,(p:GetAttribute("CarHealth") or 100)-damage*(Force.share and Force.share(p) or 1)) -- R89: armour
     Force.mark(p,q,dir)
     p:SetAttribute("CarHealth",hp)
     return hp
@@ -240,6 +240,14 @@ function Force.airRound(u,t,random)
         return false
     end
     u.nextShot=t+air.interval
+    return true
+end
+-- R89: a carrier that stands beside somebody on foot is taken away from the army; the next one needs its time
+function Force.take(p,kind,at)
+    local s=states[p] local u=s and isTank(kind) and s[kind]
+    if not u or u.dead or u.exit or not u.pos or typeof(at)~="Vector3" or (u.pos-at).Magnitude>26 then return false end
+    for i,q in ipairs(s.units) do if q==u then table.remove(s.units,i) break end end
+    s[kind]=nil s[kind.."Ready"]=os.clock()+150 tell(p,"drop",kind)
     return true
 end
 function Force.crew(p)

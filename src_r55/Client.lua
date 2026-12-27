@@ -844,7 +844,7 @@ command=function(key)
     elseif key=="garage" then if trial.bench or not G.estate then toGarage() else G.estate.home() end
     elseif key=="music" then if G.radio then G.radio.toggle() end
     elseif key=="settings" then if G.estate then G.estate.settings() end
-    elseif key=="hop" then if spec.police then G.sirenOn=not G.sirenOn elseif G.works then G.works.cycle(spec,v.speed) end
+    elseif key=="hop" then if spec.cannon then if G.cannon then G.cannon.fire() end elseif spec.police then G.sirenOn=not G.sirenOn elseif G.works then G.works.cycle(spec,v.speed) end
     elseif key=="map" then if G.openMap then G.openMap() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
@@ -1153,7 +1153,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R88" versionTag.Parent=hud
+versionTag.Text="NYD R89" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1386,7 +1386,7 @@ function street.visibleFrom(from,observer)
     return workspace:Raycast(from,target-from,params)==nil
 end
 -- R55: the police behind the wheel live in module Chase (roads, roles, search, road blocks)
-local chase=module("Chase").client({G=G,R=R,D=D,Motors=Motors,flow=flow,street=street,player=player,ui=ui,scene=scene,ny=ny,vehicles=vehicles,sound=sound,foot=footRemote,
+local chase=module("Chase").client({armour=module("Armour"),G=G,R=R,D=D,Motors=Motors,flow=flow,street=street,player=player,ui=ui,scene=scene,ny=ny,vehicles=vehicles,sound=sound,foot=footRemote,
     look=function() return index*100+(tonumber(paint) or 0) end})
 if ui.radar then ui.radar.cops=street.cops ui.radar.wanted=function() return player:GetAttribute("Wanted") or 0 end end
 local cashPop=Instance.new("TextLabel")
@@ -1457,7 +1457,8 @@ function G.badge()
         if spec.doors and k.e.side and k.e.cat=="P" then k.part.Color=Color3.fromRGB(236,238,240)
         elseif spec.army and k.e.cat=="C" then k.part.Color=Color3.fromRGB(52,56,42) k.part.Reflectance=.02 end
     end
-    rig.bar=module("Chase").bar(rig.body,kit.name,rig.body.PrimaryPart.CFrame)
+    rig.bar=spec.squad~="army" and not spec.cannon and module("Chase").bar(rig.body,kit.name,rig.body.PrimaryPart.CFrame) or nil
+    if spec.squad then module("Armour").boards(rig.body,rig.body.PrimaryPart.CFrame,spec.squad) end
     rig.barLit=nil
     if G.glideForget then G.glideForget(rig.body) end
 end
@@ -1484,6 +1485,15 @@ function street.copDoors(x,z)
         local ok,far=chase.takable(k,x,z)
         if ok and street.copCar(k) and (not bd or far<bd) then best,bd=k,far end
     end end
+    -- R89: the carriers of the army; they are long, so what counts is the way to their side
+    for _,n in ipairs({"tank","tank2"}) do
+        local u=street.force and street.force[n]
+        if u and not u.down and not u.exit and u.frame and u.Hull then
+            local p=u.frame:PointToObjectSpace(Vector3.new(x,u.frame.Position.Y,z)) local dx,dz=math.max(0,abs(p.X)-4.4),math.max(0,abs(p.Z)-11)
+            local far=dx*dx+dz*dz
+            if far<10^2 and (not bd or far<bd) then best,bd=u,far u.tank=n end
+        end
+    end
     local pr=street.copPrompt
     if not best then if pr and pr.Enabled then pr.Enabled=false end street.copBest=nil return end
     if not pr or not pr.Parent then
@@ -1492,29 +1502,41 @@ function street.copDoors(x,z)
         pr.Triggered:Connect(function() if street.copBest then street.takeCop(street.copBest) end end)
         street.copPrompt=pr
     end
-    if pr.Parent~=best.model.PrimaryPart then pr.Parent=best.model.PrimaryPart end
-    pr.ObjectText=best.unit=="army" and "Машина армии" or "Полицейская машина"
+    local at=best.tank and best.Hull or best.model.PrimaryPart
+    if pr.Parent~=at then pr.Parent=at end
+    pr.MaxActivationDistance=best.tank and 18 or best.unit=="army" and 13 or best.unit=="swat" and 13 or 11 pr.HoldDuration=best.tank and 1.8 or .8
+    pr.ObjectText=best.tank and "БТР армии" or best.unit=="army" and "Броневик армии" or best.unit=="swat" and "Броневик спецназа" or "Полицейская машина"
     street.copBest=best
     if not pr.Enabled then pr.Enabled=true end
 end
 -- which car of the list it is
 function street.copCar(k)
     local kit=k.model:GetAttribute("Kit") or ""
-    local want=k.unit=="army" and "street_garmy" or kit:find("^gclass") and "street_gpolice" or kit=="police97_t3" and "street_police97" or kit=="police_t3" and "street_police" or nil
+    local want=k.tank and "street_btr" or kit:find("^bastion") and (k.unit=="army" and "street_bastion" or "street_swat") or k.unit=="army" and "street_garmy" or kit:find("^gclass") and "street_gpolice" or kit=="police97_t3" and "street_police97" or kit=="police_t3" and "street_police" or nil
     if not want then return end
     for i,m in ipairs(Motors) do if m.id==want then return i end end
 end
 function street.takeCop(k)
     local _,hrp=character()
     if not street.on or street.menu or not hrp then return end
+    if k.tank then -- R89: the server owns the carriers and gives one away only to somebody who stands beside it
+        local pick,u,n=street.copCar(k),k,k.tank if not pick or street.force[n]~=u or u.down or not u.frame then return end
+        local p,l=u.frame.Position,u.frame.LookVector if (p-hrp.Position).Magnitude>24 then return end
+        if street.copPrompt then street.copPrompt.Enabled=false street.copPrompt.Parent=nil end street.copBest=nil
+        local stub=Instance.new("Model") street.force.event("drop",n)
+        street.seize({x=p.X,y=p.Y,z=p.Z,yaw=math.atan2(l.X,-l.Z)},stub,pick,n) stub:Destroy()
+        ui:message(input.TouchEnabled and "БТР ВАШ  •  ОГОНЬ: КНОПКА СПРАВА" or "БТР ВАШ  •  ОГОНЬ: КЛАВИША H",4.5,now)
+        return
+    end
     local ok,far=chase.takable(k,hrp.Position.X,hrp.Position.Z)
     local pick=ok and far<16^2 and street.copCar(k)
     if not pick then return end
     local model=k.model
     if street.copPrompt then street.copPrompt.Enabled=false street.copPrompt.Parent=nil end street.copBest=nil
     local at=chase.steal(k) if not at then return end
-    G.sirenOn=true
+    G.sirenOn=k.unit~="army"
     street.seize(at,model,pick,"police")
+    if k.unit=="army" then ui:message("БРОНЕВИК ВАШ  •  ПУЛИ ЕГО ПОЧТИ НЕ БЕРУТ",4,now) return end
     ui:message((input.TouchEnabled and "УГНАНО  •  СИРЕНА: КНОПКА СПРАВА" or "УГНАНО  •  СИРЕНА: КЛАВИША H").."  •  ВСЕ УСТУПАЮТ",4,now)
 end
 street.block=function() return chase.block end
@@ -1909,6 +1931,8 @@ local function render(delta)
     if not (garage and G.studio) then G.safe("crowds",crowds,walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
     if G.heist then G.safe("heist",G.heist.tick,math.min(delta,.12),walker) end
     if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end
+    if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
+    if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
@@ -2023,7 +2047,7 @@ local function render(delta)
         end
         if G.career then score=score+G.career.chain(v,dt,contact,trial.active or trial.bench) end -- R55: the chain of good driving
         ui:update(v,spec,trial,score,now,dt)
-        ui:hopButton(spec.police or G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
+        ui:hopButton(spec.cannon or spec.police and spec.squad~="army" or not spec.street and G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.cannon and (G.cannon and G.cannon.ready() and "ОГОНЬ ИЗ ПУШКИ" or "ЗАРЯЖАЕТСЯ…") or spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
         if damageUi then damageUi(v,rig.skin,now) end
     end
     effects:tick(dt)
@@ -2215,6 +2239,9 @@ do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.i
     if ok then G.story=res else warn("[NYD] story: "..tostring(res)) end end
 do local ok,res=pcall(function() local wall return module("Liberty").client({G=G,R=R,player=player,street=street,parent=scene,mix=mix,store=root,car=function() return v end,cars=function() return flow.cars end,say=function(text) ui:message(text,3.4,now) end,
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Market").client({G=G,R=R,player=player,street=street,Motors=Motors,Estate=module("Estate"),Works=module("Works"),palette=palette,freeze=G.freeze,car=function() return v end,
+    garage=function() return G.estate and G.estate.garage() or {} end,look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,chime=function() mix:chime() end}) end) if ok then G.market=res else warn("[NYD] market: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Armour").client({G=G,street=street,camera=camera,player=player,foot=footRemote,car=function() return v,rig,spec end,garage=function() return garage end}) end) if ok then G.cannon=res else warn("[NYD] cannon: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Yard").client({G=G,R=R,Estate=module("Estate")}) end) if ok and res.frame then G.yard=res elseif not ok then warn("[NYD] yard: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Yard=module("Yard"),Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)
     if ok then G.showroom=res if G.copter then res.add(G.copter.hall) end else warn("[NYD] showrooms: "..tostring(res)) end end

@@ -479,11 +479,11 @@ function Chase.new(c)
         if not cop then cop=c.make(unit) if not cop then return false end end
         cop.unit=unit cop.heavy=heavy cop.retire=nil cop.check=nil
         cop.v=D.start(at) cop.v.y=R.viaduct(at.x) cop.v.speed=65
-        cop.spec=unit=="swat" and c.swatSpec or heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
+        cop.spec=(unit=="swat" or unit=="army") and c.swatSpec or heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
         cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
         cop.box=cop.box or {cool=0,extra=0}
-        cop.box.mass=unit=="swat" and 6200 or heavy and 2600 or 1750 cop.box.extra=unit=="swat" and 2.3 or 0 cop.box.half=unit=="swat" and 4.3 or nil cop.slide=nil cop.pushed=nil
+        local big=unit=="swat" or unit=="army" cop.box.mass=big and 5600 or heavy and 2600 or 1750 cop.box.extra=big and 2 or 0 cop.box.half=big and 4.1 or nil cop.slide=nil cop.pushed=nil
         if c.show then c.show(cop) end
         cops[#cops+1]=cop
         M.stats.spawned=(M.stats.spawned or 0)+1
@@ -1247,7 +1247,7 @@ end
 
 -- R83: the working light bar, right where the body has its own; the same for theirs and for one that was stolen
 local BAR={police97_t3={w=3.4,y=5.12,z=1.15,h=.36,d=1.05},police_t3={w=4.15,y=5.34,z=1.40,h=.42,d=1.15},gclass_t3={w=4.7,y=6.99,z=.82,h=.34,d=1.05}}
-BAR.gclass_v3=BAR.gclass_t3
+BAR.gclass_v3=BAR.gclass_t3 BAR.bastion_t3={w=4.4,y=8.06,z=-2,h=.42,d=1.15} BAR.bastion_v3=BAR.bastion_t3
 function Chase.bar(m,kit,frame)
     local b=BAR[kit] if not b then return nil end
     local C,V=CFrame.new,Vector3.new
@@ -1296,25 +1296,18 @@ function Chase.client(c)
         local model3=G.trafficModel3
         local heavy=kind=="heavy"
         local army=kind=="army"
-        if kind=="swat" then
-            local m=G.truck and G.truck("swat",0x1C2127,{{text="S.W.A.T.",y=0,h=.66},{text="ОТРЯД ОСОБОГО НАЗНАЧЕНИЯ",y=.7,h=.24,font=Enum.Font.GothamBold,color=Color3.fromRGB(206,214,222)}})
+        if (army or kind=="swat") and model3 then -- R89: one armoured car for both, one can drive it away
+            local m=model3("bastion_t3",army and 0x4B5238 or 0x15181D)
             if m then
-                local lights={}
-                for i=1,4 do
-                    local col=i<=2 and Color3.fromRGB(255,36,36) or Color3.fromRGB(40,90,255)
-                    local p=part(m,V(1.2,.42,.7),m:GetPivot()*C((i-2.5)*1.35,10.05,-3.7),col,Enum.Material.Neon,{Name="Lens"..i})
-                    local l=Instance.new("PointLight") l.Color=col l.Range=26 l.Brightness=0 l.Parent=p
-                    lights[i]={part=p,light=l,red=i<=2}
-                end
-                part(m,V(5.6,.2,1),m:GetPivot()*C(0,9.8,-3.7),Color3.fromRGB(18,18,20),Enum.Material.Metal)
-                m.Name="PoliceCar" return {model=m,lights=lights,serial=0}
+                c.armour.boards(m,m:GetPivot(),army and "army" or "swat") m.Name="PoliceCar"
+                return {model=m,lights=army and {} or Chase.bar(m,"bastion_t3",m:GetPivot()),serial=0}
             end
-            heavy=true -- the truck has not arrived yet: a big car instead
         end
         if army and model3 then
             local m=model3("gclass_t3",0x4B5238)
             if m then for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") and p.Name:match("^S?Q?O?[A-Z]*C%d") then p.Color=Color3.fromRGB(52,56,42) p.Reflectance=.02 end end m.Name="PoliceCar" return {model=m,lights={},serial=0} end
         end
+        if kind=="swat" then heavy=true end -- the armoured car has not arrived yet: a big car instead
         local m=heavy and model3 and model3("gclass_t3",0x15181F)
             or kind=="fast" and model3 and model3("police_t3",0x182941)
             or model3 and (model3("police97_t3",0xFFFFFF) or model3("police_t3",0x0F1113))

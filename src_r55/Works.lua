@@ -85,7 +85,7 @@ end
 -- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
 local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
     boot={maywald=true,hai=true,sonder=true,suprema=true,vantor=true,torvane=true,miravo=true}}
-local PLAIN={ironvale=true,valor=true,kaban=true} -- classics keep their metal
+local PLAIN={ironvale=true,valor=true,kaban=true,puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true} -- classics keep their metal
 -- which meshes of a wheel are the rim and which the brake caliper (measured on the models; names carry the colour)
 Works.WHEELS={
  civic={rim={["cccccc"]=true}},
@@ -117,10 +117,14 @@ Works.WHEELS={
  sonder={rim={["a9adb3"]=true},cal={["8e1512"]=true}},
  kaban={rim={["b9bdc3"]=true}},
  suprema={rim={["4d5156"]=true,["2a2d32"]=true},cal={["a01412"]=true}},
+ -- R88
+ puck={rim={["c9ccd0"]=true}},kasten={rim={["9a9ea4"]=true}},stamm={rim={["a4a8ad"]=true}},lord={rim={["b4b9bf"]=true}},
+ treff={rim={["b0b4b9"]=true},cal={["2a2c30"]=true}},funfer={rim={["a7abb1"]=true}},sek={rim={["c9ccd1"]=true}},evo30={rim={["a9adb3"]=true}},
 }
 -- Measured from the existing detailed cabin catalog: never sell a tint for a missing mesh.
-local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
-local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
+local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,
+    puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true}
+local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,stamm=true,lord=true,funfer=true,sek=true}
 local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
 -- Exact existing imported metal groups (source GLB/atlas reviewed); never recolour the fixed brake backings.
 -- The Sirocco group contains bright exhaust outer tips and dark inner tubes in one source atlas.

@@ -2814,6 +2814,10 @@ function Estate.server(c)
         task.delay(.35,function() if root.Parent and p:GetAttribute("OnFoot") then root.Anchored=false end end)
     end
     local function bayside(id) return flats[id].park.base*C(-W/2+7,3.4,0)*A(0,-pi/2,0) end -- before the lift, looking along the rows
+    local function away(p,skipGuest)
+        if guests and not skipGuest then guests.reset(p) end
+        p:SetAttribute("GuestVisit",false) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
+    end
     local function enter(p,id,where)
         local f=flats[id]
         if not f then return end
@@ -2826,10 +2830,12 @@ function Estate.server(c)
         if p:GetAttribute("OnFoot") then walk(p,cf)
         elseif hold(p,cf) then p:SetAttribute("OnFoot",true) end
     end
-    E.enter=enter
+    E.enter=enter E.share=share
+    -- R90: the player stands beside, his car is no longer his (module Market)
+    function E.leaveAt(p,cf) local root,h=c.rootOf(p) if not root or not h or h.Health<=0 then return false end away(p) p:SetAttribute("NoCar",true) p:SetAttribute("NYDOwnDriving",nil) if p:GetAttribute("OnFoot") then walk(p,cf) elseif hold(p,cf) then p:SetAttribute("OnFoot",true) else return false end return true end
     function E.fromRoof(p,id) -- the lift of the helideck: home if he lives here, else out into the street
         local f=flats[id] if not f or not p:GetAttribute("OnFoot") then return end
-        if owns(p,id) then enter(p,id,f.house and "park" or "room") else away(p) walk(p,f.door*C(0,3.6,-7)) end
+        if owns(p,id) then enter(p,id,f.data.house and "park" or "room") else away(p) walk(p,f.data.door*C(0,3.6,-7)) end
     end
     -- the first arrival and every return after a death or an arrest: at home
     function E.arrive(p)
@@ -2843,10 +2849,6 @@ function Estate.server(c)
             if not p.Parent or root and root.Position.Y>-100 then break end
             p:SetAttribute("OnFoot",false) -- the parking of the avatar won the race: once more
         end
-    end
-    local function away(p,skipGuest)
-        if guests and not skipGuest then guests.reset(p) end
-        p:SetAttribute("GuestVisit",false) p:SetAttribute("InApartment",false) p:SetAttribute("InParking",false) p:SetAttribute("InStore",false) p:SetAttribute("Studio",false) p:SetAttribute("WorkshopCar",nil)
     end
     local function physicalSeat(root,h)
         -- SeatPart can outlive the actual native SeatWeld/Occupant after a manual stand.
@@ -3235,7 +3237,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                if d.open then Yard.build(R,Motors,d,Estate,Show,tools) else buildHall(R,Motors,d,c.auction) end
+                if d.open then Yard.build(R,Motors,d,Estate,Show,tools,c.Market) else buildHall(R,Motors,d,c.auction) end
             end)
             if not ok then warn("[NYD] dealer "..d.id..": "..tostring(err)) end
             task.wait()
@@ -3424,8 +3426,8 @@ function Estate.client(c)
     end
     local function wantAppearance(w)
         local motor=Motors[w.i]
-        local mods=w.mine and G.works and G.works.mine(motor.id) or nil
-        local paint=w.mine and (E.look(motor.id)) or motor.color or 1
+        local mods=w.mods or w.mine and G.works and G.works.mine(motor.id) or nil
+        local paint=w.paint or w.mine and (E.look(motor.id)) or motor.color or 1
         return {i=w.i,cf=w.cf,spin=w.spin,mine=w.mine,paint=paint,mods=mods,worn=wornKey(mods)}
     end
     local function cancelPending()
@@ -3524,7 +3526,7 @@ function Estate.client(c)
             if model then
                 local t0=os.clock()
                 while #model:GetDescendants()<(model:GetAttribute("Parts") or 1) and os.clock()-t0<20 do task.wait(.2) end
-                local hall={model=model,at=model:GetPivot().Position,cars={}}
+                local hall={model=model,at=model:GetPivot().Position,cars={},open=d.open}
                 hall.at=Estate.frame(R,d).Position
                 for _,p in ipairs(model:GetDescendants()) do
                     if p:IsA("BasePart") then
@@ -3577,7 +3579,9 @@ function Estate.client(c)
                 local d=V(h.at.X-pos.X,0,h.at.Z-pos.Z).Magnitude
                 if d<(G.quality<=2 and 170 or 300) then -- in the hall: the whole row, the nearest first; from the street what the quality allows
                     local list={} for _,s in ipairs(h.cars) do list[#list+1]={s=s,d=s.auction and 0 or (s.out and d<62) and 1e4 or (s.cf.Position-pos).Magnitude} end table.sort(list,function(a,b) return a.d<b.d end)
-                    for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,8) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} end end
+                    local used=0 for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,8) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} used+=1 end end
+                    -- R90: cars of the players on the yard, nearest first, one or two less on weak devices
+                    if h.open and G.market then local own={} for _,s in ipairs(G.market.stands()) do own[#own+1]={s=s,d=(s.cf.Position-pos).Magnitude} end table.sort(own,function(a,b) return a.d<b.d end) for k,q in ipairs(own) do if k<=(G.quality<=1 and 3 or 6) then want[q.s.key]={i=q.s.i,cf=q.s.cf,paint=q.s.paint,mods=q.s.mods} end end end
                 end
             end
         end
@@ -7034,6 +7038,7 @@ return {
  evo30={eye={-1.34,4.129,0.211},hide={},hub={-1.34,2.8886,-1.539},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.1807,3.1324,-1.208},elbow={-2.16,2.5086,-0.069}},{side="R",wrist={-0.4993,3.1324,-1.208},elbow={-0.52,2.5086,-0.069}}},faces={panel={p={-1.34,3.1299,-1.9753},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.02,3.1147,-1.9842},x={1,0,0},y={0,0.9847,-0.1741},z={0,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-2.8576,3.4321,-1.282},x={0.9866,0,-0.1631},y={-0.0093,0.9984,-0.0565},z={0.1628,0.0573,0.985},w=0.458,h=0.293},mirrorR={p={2.8256,3.4311,-1.289},x={0.9672,0,0.2541},y={0.0093,0.9993,-0.0354},z={-0.2539,0.0366,0.9665},w=0.412,h=0.293}},ws={p={0,3.9444,-1.8258},x={1,0,0},y={0,0.5445,0.8388},z={0,-0.8388,0.5445},w=4.182,h=2.316},dial="race",tubes={},screen="radio",kit="cab_evo30"},
  -- R82: every car from the street has a cabin of its own (tools/cabin/street.py), by the name of its body
  cars={
+  bastion={eye={-1.4,7.223,-1.395},hide={},hub={-1.4,5.9827,-3.1447},axis={0,0.4384,0.8988},arms={{side="L",wrist={-2.3483,6.2641,-2.8369},elbow={-2.22,5.6027,-1.6747}},{side="R",wrist={-0.4517,6.2641,-2.8369},elbow={-0.58,5.6027,-1.6747}}},faces={panel={p={-1.4,6.224,-3.5809},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.14,h=0.42},screen={p={0.0193,6.6035,-3.5538},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.36},mirrorL={p={-3.9869,6.6785,-2.3569},x={0.9696,0,-0.2448},y={-0.0104,0.9991,-0.0412},z={0.2446,0.0425,0.9687},w=0.471,h=0.677},mirrorR={p={3.9849,6.673,-2.3574},x={0.9583,0,0.2857},y={0.0081,0.9996,-0.027},z={-0.2856,0.0282,0.9579},w=0.372,h=0.677}},ws={p={0,6.8588,-3.4362},x={1,0,0},y={0,0.7892,0.6142},z={0,-0.6142,0.7892},w=5.896,h=0.881},dial="classic",tubes={},screen="panel",kit="cab_bastion"},
   taxi={eye={-1.38,4.278,0.536},hide={},hub={-1.38,3.0381,-1.2135},axis={0,0.4067,0.9135},arms={{side="L",wrist={-2.2501,3.2933,-0.8893},elbow={-2.2,2.6581,0.2565}},{side="R",wrist={-0.5099,3.2933,-0.8893},elbow={-0.56,2.6581,0.2565}}},faces={panel={p={-1.38,3.2593,-1.6497},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.56,h=0.5},screen={p={-0.0007,3.5823,-1.6226},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.38},mirrorL={p={-3.2771,3.6508,-1.4302},x={0.9864,0,-0.1643},y={-0.0072,0.999,-0.0431},z={0.1641,0.0437,0.9855},w=0.594,h=0.354},mirrorR={p={3.2732,3.6501,-1.431},x={0.9691,0,0.2467},y={0.0075,0.9995,-0.0294},z={-0.2466,0.0304,0.9686},w=0.594,h=0.354}},ws={p={0,4.0918,-1.6892},x={1,0,0},y={0,0.5305,0.8477},z={0,-0.8477,0.5305},w=4.735,h=2.545},dial="suv",tubes={{-0.62,-0.02,0.15},{-0.26,0,0.235},{0.26,0,0.235},{0.62,-0.02,0.15}},screen="panel",kit="cab_taxi"},
   corolla={eye={-1.34,4.362,-0.377},hide={},hub={-1.34,3.1222,-2.1265},axis={0,0.4067,0.9135},arms={{side="L",wrist={-2.2101,3.3774,-1.8023},elbow={-2.16,2.7422,-0.6565}},{side="R",wrist={-0.4699,3.3774,-1.8023},elbow={-0.52,2.7422,-0.6565}}},faces={panel={p={-1.34,3.3635,-2.5627},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={-0.0007,3.6489,-2.5356},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.86,h=0.36},mirrorL={p={-3.2665,3.6428,-2.3135},x={0.9868,0,-0.1622},y={-0.0078,0.9989,-0.0472},z={0.162,0.0478,0.9856},w=0.644,h=0.338},mirrorR={p={3.2626,3.6421,-2.3143},x={0.9699,0,0.2435},y={0.0082,0.9994,-0.0325},z={-0.2434,0.0335,0.9693},w=0.644,h=0.338}},ws={p={0,4.0404,-2.842},x={1,0,0},y={0,0.378,0.9258},z={0,-0.9258,0.378},w=4.606,h=2.988},dial="suv",tubes={},screen="panel",kit="cab_corolla"},
   sprinter={eye={-1.45,5.725,-2.601},hide={},hub={-1.45,4.425,-4.2206},axis={0,0.5592,0.829},arms={{side="L",wrist={-2.3983,4.7465,-3.955},elbow={-2.27,4.105,-2.8806}},{side="R",wrist={-0.5017,4.7465,-3.955},elbow={-0.63,4.105,-2.8806}}},faces={panel={p={-1.45,4.7262,-4.6568},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={-0.0007,4.4946,-4.6297},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.36},mirrorL={p={-3.1619,4.3313,-4.2294},x={0.9887,0,-0.1497},y={-0.0132,0.9961,-0.0875},z={0.1491,0.0885,0.9849},w=0.495,h=0.677},mirrorR={p={3.1573,4.3298,-4.2302},x={0.9695,0,0.2452},y={0.0141,0.9983,-0.0559},z={-0.2448,0.0577,0.9678},w=0.495,h=0.677}},ws={p={0,5.2274,-4.8399},x={1,0,0},y={0,0.7162,0.6979},z={0,-0.6979,0.7162},w=4.606,h=2.467},dial="hatch",tubes={},screen="panel",kit="cab_sprinter"},
@@ -8610,11 +8615,11 @@ function Chase.new(c)
         if not cop then cop=c.make(unit) if not cop then return false end end
         cop.unit=unit cop.heavy=heavy cop.retire=nil cop.check=nil
         cop.v=D.start(at) cop.v.y=R.viaduct(at.x) cop.v.speed=65
-        cop.spec=unit=="swat" and c.swatSpec or heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
+        cop.spec=(unit=="swat" or unit=="army") and c.swatSpec or heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
         cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
         cop.box=cop.box or {cool=0,extra=0}
-        cop.box.mass=unit=="swat" and 6200 or heavy and 2600 or 1750 cop.box.extra=unit=="swat" and 2.3 or 0 cop.box.half=unit=="swat" and 4.3 or nil cop.slide=nil cop.pushed=nil
+        local big=unit=="swat" or unit=="army" cop.box.mass=big and 5600 or heavy and 2600 or 1750 cop.box.extra=big and 2 or 0 cop.box.half=big and 4.1 or nil cop.slide=nil cop.pushed=nil
         if c.show then c.show(cop) end
         cops[#cops+1]=cop
         M.stats.spawned=(M.stats.spawned or 0)+1
@@ -9378,7 +9383,7 @@ end
 
 -- R83: the working light bar, right where the body has its own; the same for theirs and for one that was stolen
 local BAR={police97_t3={w=3.4,y=5.12,z=1.15,h=.36,d=1.05},police_t3={w=4.15,y=5.34,z=1.40,h=.42,d=1.15},gclass_t3={w=4.7,y=6.99,z=.82,h=.34,d=1.05}}
-BAR.gclass_v3=BAR.gclass_t3
+BAR.gclass_v3=BAR.gclass_t3 BAR.bastion_t3={w=4.4,y=8.06,z=-2,h=.42,d=1.15} BAR.bastion_v3=BAR.bastion_t3
 function Chase.bar(m,kit,frame)
     local b=BAR[kit] if not b then return nil end
     local C,V=CFrame.new,Vector3.new
@@ -9427,25 +9432,18 @@ function Chase.client(c)
         local model3=G.trafficModel3
         local heavy=kind=="heavy"
         local army=kind=="army"
-        if kind=="swat" then
-            local m=G.truck and G.truck("swat",0x1C2127,{{text="S.W.A.T.",y=0,h=.66},{text="ОТРЯД ОСОБОГО НАЗНАЧЕНИЯ",y=.7,h=.24,font=Enum.Font.GothamBold,color=Color3.fromRGB(206,214,222)}})
+        if (army or kind=="swat") and model3 then -- R89: one armoured car for both, one can drive it away
+            local m=model3("bastion_t3",army and 0x4B5238 or 0x15181D)
             if m then
-                local lights={}
-                for i=1,4 do
-                    local col=i<=2 and Color3.fromRGB(255,36,36) or Color3.fromRGB(40,90,255)
-                    local p=part(m,V(1.2,.42,.7),m:GetPivot()*C((i-2.5)*1.35,10.05,-3.7),col,Enum.Material.Neon,{Name="Lens"..i})
-                    local l=Instance.new("PointLight") l.Color=col l.Range=26 l.Brightness=0 l.Parent=p
-                    lights[i]={part=p,light=l,red=i<=2}
-                end
-                part(m,V(5.6,.2,1),m:GetPivot()*C(0,9.8,-3.7),Color3.fromRGB(18,18,20),Enum.Material.Metal)
-                m.Name="PoliceCar" return {model=m,lights=lights,serial=0}
+                c.armour.boards(m,m:GetPivot(),army and "army" or "swat") m.Name="PoliceCar"
+                return {model=m,lights=army and {} or Chase.bar(m,"bastion_t3",m:GetPivot()),serial=0}
             end
-            heavy=true -- the truck has not arrived yet: a big car instead
         end
         if army and model3 then
             local m=model3("gclass_t3",0x4B5238)
             if m then for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") and p.Name:match("^S?Q?O?[A-Z]*C%d") then p.Color=Color3.fromRGB(52,56,42) p.Reflectance=.02 end end m.Name="PoliceCar" return {model=m,lights={},serial=0} end
         end
+        if kind=="swat" then heavy=true end -- the armoured car has not arrived yet: a big car instead
         local m=heavy and model3 and model3("gclass_t3",0x15181F)
             or kind=="fast" and model3 and model3("police_t3",0x182941)
             or model3 and (model3("police97_t3",0xFFFFFF) or model3("police_t3",0x0F1113))
@@ -10404,7 +10402,8 @@ function Phone.client(c)
         local n,have,need=Career.level(st.xp)
         local a=box(p,0,0,w,78,panel,0,16)
         local b=box(a,12,12,54,54,amber,0,99) text(b,0,0,54,54,tostring(n),24,ink,mid,heavy)
-        text(a,80,11,w-92,20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
+        text(a,80,11,w-92-128,20,player:GetAttribute("Title") or Career.titleOf(n),16,paper,left,heavy)
+        button(a,w-134,7,124,28,"РЫНОК МАШИН",11,0xC2281F,0xFFF6DE,function() K.close() if G.market then G.market.open("buy") end end).Name="CarMarket" -- R90
         bar(a,80,38,w-96,8,need>0 and have/need or 1)
         text(a,80,50,w-96,18,need>0 and spaced(have).." / "..spaced(need).."   •   за уровень "..(n+1)..": "..cash(Career.gift(n+1)) or "Высший уровень. Дальше только небо.",12,dim)
         local y=88
@@ -12644,7 +12643,7 @@ function Rise.client(c)
     local tints={0xFFD27A,0xFF7A6B,0x8FE0C0,0x9FC8FF,0xFFFFFF}
     function K.salute(f)
         if G.effects==false then return end
-        local p=Instance.new("Part") p.Name="NYDSalute" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=V(1,1,1) p.CFrame=C(f.mid.Position.X,f.y+(f.house and 60 or 120),f.mid.Position.Z) p.Parent=workspace
+        local p=Instance.new("Part") p.Name="NYDSalute" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=V(1,1,1) p.CFrame=C(f.mid.Position.X,(f.y or 0)+(f.house and 60 or 120),f.mid.Position.Z) p.Parent=workspace
         task.spawn(function()
             for i=1,12 do
                 local a=Instance.new("Attachment") a.Position=V(sin(i*2.4)*46,((i*37)%50)-10,cos(i*2.4)*46) a.Parent=p
@@ -12832,7 +12831,7 @@ end
 -- carbon only where the model has the panel along its real seam: a torn edge would spoil the whole idea
 local CARBON={hood={maywald=true,hai=true,sonder=true,suprema=true,gelande=true,vantor=true,torvane=true,kaveria=true,kanzo=true,miravo=true},
     boot={maywald=true,hai=true,sonder=true,suprema=true,vantor=true,torvane=true,miravo=true}}
-local PLAIN={ironvale=true,valor=true,kaban=true} -- classics keep their metal
+local PLAIN={ironvale=true,valor=true,kaban=true,puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true} -- classics keep their metal
 -- which meshes of a wheel are the rim and which the brake caliper (measured on the models; names carry the colour)
 Works.WHEELS={
  civic={rim={["cccccc"]=true}},
@@ -12864,10 +12863,14 @@ Works.WHEELS={
  sonder={rim={["a9adb3"]=true},cal={["8e1512"]=true}},
  kaban={rim={["b9bdc3"]=true}},
  suprema={rim={["4d5156"]=true,["2a2d32"]=true},cal={["a01412"]=true}},
+ -- R88
+ puck={rim={["c9ccd0"]=true}},kasten={rim={["9a9ea4"]=true}},stamm={rim={["a4a8ad"]=true}},lord={rim={["b4b9bf"]=true}},
+ treff={rim={["b0b4b9"]=true},cal={["2a2c30"]=true}},funfer={rim={["a7abb1"]=true}},sek={rim={["c9ccd1"]=true}},evo30={rim={["a9adb3"]=true}},
 }
 -- Measured from the existing detailed cabin catalog: never sell a tint for a missing mesh.
-local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
-local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true}
+local LEGACY_UPHOLSTERY={regent=true,sovereign=true,spectra=true,vantor=true,gelande=true,torvane=true,zuffen=true,kaveria=true,miravo=true,rampart=true,ironvale=true,valor=true,kanzo=true,braunhof=true,aervelto=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,
+    puck=true,kasten=true,stamm=true,lord=true,treff=true,funfer=true,sek=true,evo30=true}
+local LEGACY_TRIM={regent=true,sovereign=true,spectra=true,gelande=true,torvane=true,miravo=true,ironvale=true,braunhof=true,serafina=true,maywald=true,hai=true,sonder=true,kaban=true,suprema=true,stamm=true,lord=true,funfer=true,sek=true}
 local ROLE_FOR_SLOT={hood="hood",boot="boot",trim="aerotrim",rims="rim",cal="caliper",upholstery="upholstery",cabintrim="cabintrim"}
 -- Exact existing imported metal groups (source GLB/atlas reviewed); never recolour the fixed brake backings.
 -- The Sirocco group contains bright exhaust outer tips and dark inner tubes in one source atlas.
@@ -15590,7 +15593,7 @@ function Force.mark(p,q,dir,by)
     return kind
 end
 function Force.hit(p,q,dir,damage)
-    local hp=math.max(0,(p:GetAttribute("CarHealth") or 100)-damage)
+    local hp=math.max(0,(p:GetAttribute("CarHealth") or 100)-damage*(Force.share and Force.share(p) or 1)) -- R89: armour
     Force.mark(p,q,dir)
     p:SetAttribute("CarHealth",hp)
     return hp
@@ -15660,6 +15663,14 @@ function Force.airRound(u,t,random)
         return false
     end
     u.nextShot=t+air.interval
+    return true
+end
+-- R89: a carrier that stands beside somebody on foot is taken away from the army; the next one needs its time
+function Force.take(p,kind,at)
+    local s=states[p] local u=s and isTank(kind) and s[kind]
+    if not u or u.dead or u.exit or not u.pos or typeof(at)~="Vector3" or (u.pos-at).Magnitude>26 then return false end
+    for i,q in ipairs(s.units) do if q==u then table.remove(s.units,i) break end end
+    s[kind]=nil s[kind.."Ready"]=os.clock()+150 tell(p,"drop",kind)
     return true
 end
 function Force.crew(p)
@@ -21714,7 +21725,7 @@ Yard.W,Yard.D=61,46
 Yard.DANCER=C(-52,.15,-88)
 local RED,CREAM,TEAL,YELLOW,INK=0xC2281F,0xF3E9D2,0x2C7A78,0xFFC83A,0x23262B
 -- everything collidable here also stands in the cars' world: the client adds it from the parts (Estate.client, halls)
-function Yard.build(R,Motors,d,Estate,Show,tools)
+function Yard.build(R,Motors,d,Estate,Show,tools,Market)
     local model=Instance.new("Model") model.Name="NYDHall_"..d.id model:SetAttribute("Dealer",d.id) model:SetAttribute("Open",true)
     local T=tools(model) local part,glow=T.part,T.glow local Out=T.outside()
     local base=Estate.frame(R,d)
@@ -21724,8 +21735,8 @@ function Yard.build(R,Motors,d,Estate,Show,tools)
     part(at(0,.13,-18),123,.08,178,0x3A3D41,M.Asphalt,flat)
     for _,q in ipairs({-1,1}) do
         part(at(q*62,.45,-18),1.2,.9,181,0xB9B2A6,M.Concrete)
-        part(at(q*30,.19,-94),14,.03,.5,0xE9E6DC,nil,flat) part(at(q*30,.19,-78),14,.03,.5,0xE9E6DC,nil,flat)
-        part(at(q*30,.19,-86),.6,.03,9,0xE9E6DC,nil,flat) for _,s in ipairs({-1,1}) do part(at(q*30+s*1.3,.19,-86-q*3.2)*A(0,s*q*.75,0),.6,.03,4,0xE9E6DC,nil,flat) end
+        if q<0 or not Market then part(at(q*30,.19,-94),14,.03,.5,0xE9E6DC,nil,flat) part(at(q*30,.19,-78),14,.03,.5,0xE9E6DC,nil,flat)
+        part(at(q*30,.19,-86),.6,.03,9,0xE9E6DC,nil,flat) for _,s in ipairs({-1,1}) do part(at(q*30+s*1.3,.19,-86-q*3.2)*A(0,s*q*.75,0),.6,.03,4,0xE9E6DC,nil,flat) end end
     end
     part(at(0,.45,72.4),124,.9,1.2,0xB9B2A6,M.Concrete)
     -- fence: mesh on posts at the sides and behind, a ranch rail with two gates along the avenue
@@ -21781,6 +21792,21 @@ function Yard.build(R,Motors,d,Estate,Show,tools)
     T.sign(part(S*C(0,1.2,-.62),62,6.2,.1,RED,nil,flat),Enum.NormalId.Front,"UNCLE MO",0xFFF6DE,Enum.Font.LuckiestGuy,2) T.sign(part(S*C(0,-3.2,-.62),56,2.1,.1,RED,nil,flat),Enum.NormalId.Front,"USED CARS  •  ДЁШЕВО И НА ХОДУ",YELLOW,Enum.Font.GothamBlack,1.8)
     for i=0,21 do local x=-32.6+i*3.1 for _,y in ipairs({-5.1,5.1}) do T.ball(S*C(x,y,-.45),.55,0xFFE9B0,M.Neon,flat) end end for _,x in ipairs({-33.4,33.4}) do for i=-1,1 do T.ball(S*C(x,i*3,-.45),.55,0xFFE9B0,M.Neon,flat) end end
     Out.face(part(S*C(0,0,-.8),60,7,.05,0,nil,{alpha=1,ghost=true,soft=true}),Enum.NormalId.Front,0xFFC890,40,1.5,120)
+    -- R90: the stands of the players' own cars (module Market): bays, boards that the server writes, a screen with the site, the place to drive in
+    for k=1,Market and Market.STANDS or 0 do
+        local c=at(0,Yard.FLOOR,0)*Market.stand(k)
+        for _,q in ipairs({-1,1}) do part(c*C(q*4.5,.05,0),.3,.03,18.4,YELLOW,nil,flat) end part(c*C(0,.05,9.2),9.3,.03,.3,YELLOW,nil,flat)
+        local b=c*C(0,0,-11.4) for _,q in ipairs({-1,1}) do part(b*C(q*1.6,1.2,.25)*A(.12,0,0),.2,2.4,.2,0x8A6242,M.Wood,{ghost=true}) end
+        local w=part(b*C(0,2.5,0)*A(-.2,0,0),4.8,2.5,.18,CREAM,M.SmoothPlastic,{ghost=true,name="Lot"..k}) T.sign(w,Enum.NormalId.Front,"МЕСТО СВОБОДНО",INK,Enum.Font.GothamBlack,1.05).Name="Text"
+        local q=T.prompt(w,"Посмотреть","Машина с рук",{hold=.2}) q.Name="Look" q.MaxActivationDistance=9
+    end
+    if Market then
+        local t=at(-19,Yard.FLOOR,-14) part(t*C(0,1.6,0),2.2,3.2,1.2,INK,M.Metal) local s=part(t*C(0,4.2,0)*A(-.12,0,0),4.6,2.9,.3,0x14171B,M.Metal,{ghost=true,name="Terminal"}) T.sign(s,Enum.NormalId.Front,"UNCLE-MO.CITY\nкупить  •  продать",YELLOW,Enum.Font.GothamBlack,1.7)
+        T.prompt(s,"Открыть сайт","Рынок машин с рук",{hold=.2}).Name="Look"
+        local x,z=Market.PAD.x,Market.PAD.z part(at(x,.2,z),19,.03,15,0x2F5D3A,nil,flat) for _,q in ipairs({-1,1}) do part(at(x+q*9.6,.21,z),.5,.03,15.4,YELLOW,nil,flat) part(at(x,.21,z+q*7.6),19.6,.03,.5,YELLOW,nil,flat) end
+        local g=part(at(x,.215,z),17,.02,9,0x2F5D3A,nil,flat) T.sign(g,Enum.NormalId.Top,"ПРОДАТЬ\nМАШИНУ",0xFFF6DE,Enum.Font.GothamBlack,1.1)
+        local p=at(x+11.6,Yard.FLOOR,z) part(p*C(0,3.4,0),.45,6.8,.45,TEAL,M.Metal) local b=part(p*C(0,7.6,0),7,3,.3,RED,M.Metal,{ghost=true}) for _,f in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do T.sign(b,f,"ПРОДАЙ СВОЮ\nЗДЕСЬ",0xFFF6DE,Enum.Font.GothamBlack,1.4) end
+    end
     -- the pole at the avenue: an arrow full of bulbs that points into the yard
     local P=at(52,Yard.FLOOR,-101)
     for _,q in ipairs({-1,1}) do part(P*C(q*3.2,11,0),.9,22,.9,TEAL,M.Metal) end part(P*C(0,.7,0),10,1.3,3.4,0xB9B2A6,M.Concrete)
@@ -21865,6 +21891,578 @@ function Yard.client(c)
     K.drop=drop return K
 end
 return Yard
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Armour">
+        <Properties>
+          <string name="Name">Armour</string>
+          <ProtectedString name="Source"><![CDATA[-- R89. What one can take from the special squad and the army: the armoured car (kit "bastion") and the carrier with eight wheels
+-- (kit "btr"). The turret of the own carrier follows the look of the camera; its gun is fired by the server like every other rocket
+-- (Server: Atelier.launch), the device only sends the point it aims at.
+local Armour={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi,abs,min,max,clamp=math.pi,math.abs,math.min,math.max,math.clamp
+-- the shell: heavy, nearly flat, slow to load
+Armour.GUN={title="ПУШКА БТР",damage=210,arc=640,drop=11,radius=15,range=620,zero=0,rest=2.2}
+Armour.REACH=520
+Armour.PIVOT=V(0,6.52,-3.06) -- of the turret in the car's own frame (the file of R68 stands .46 further back)
+Armour.TRUNNION=V(0,6.52,-4.05)
+Armour.MUZZLE=9.4 -- from the trunnion to the end of the barrel
+Armour.LOW,Armour.HIGH=-.16,.55
+-- the boards on the sides: what is written, where (frame: the car, nose to -Z)
+local BOARD={swat={text="S.W.A.T.",color=Color3.fromRGB(236,240,244)},army={text="АРМИЯ",color=Color3.fromRGB(226,226,204)}}
+function Armour.boards(model,frame,kind)
+    local b=BOARD[kind] if not b then return end
+    for _,q in ipairs({-1,1}) do
+        local p=Instance.new("Part") p.Name="Board" p.Size=V(.04,1.05,4.1) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+        p.CFrame=frame*C(q*3.8,5.05,7.1) p.Parent=model
+        local g=Instance.new("SurfaceGui") g.Face=q<0 and Enum.NormalId.Left or Enum.NormalId.Right g.LightInfluence=.9 g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud=40 g.Parent=p
+        local t=Instance.new("TextLabel") t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBlack t.TextScaled=true t.Text=b.text t.TextColor3=b.color t.Parent=g
+    end
+end
+-- how much of a blow reaches the crew: 1 for ordinary cars
+function Armour.share(m) return m and m.armour or 1 end
+-- turn and lift of the gun towards a point given in the car's frame
+function Armour.angles(p)
+    local d=p-Armour.TRUNNION*V(1,1,0)-V(0,0,Armour.PIVOT.Z)
+    return math.atan2(-d.X,-d.Z),clamp(math.atan2(d.Y,max(1,math.sqrt(d.X*d.X+d.Z*d.Z))),Armour.LOW,Armour.HIGH)
+end
+-- ===================================================================== server
+-- c: rootOf,carAt,motor(p) -> entry of Motors of the car the player drives, launch(p,c,k,w,origin,dir,params), stars
+function Armour.server(c)
+    local S={} local last=setmetatable({},{__mode="k"})
+    function S.fire(p,aim)
+        if typeof(aim)~="Vector3" or aim~=aim or p:GetAttribute("OnFoot") or p:GetAttribute("InParking") or p:GetAttribute("InApartment") then return false end
+        local m,at=c.motor(p),c.carAt[p]
+        if not m or not m.cannon or not at then return false end
+        local t=os.clock() if t-(last[p] or -9)<Armour.GUN.rest-.15 then return false end
+        local from=at+V(0,Armour.TRUNNION.Y,0) local d=aim-from
+        if d.Magnitude<4 or d.Magnitude>Armour.REACH*2 then return false end
+        local flat=V(d.X,0,d.Z) if flat.Magnitude<.5 then return false end
+        local lift=clamp(math.atan2(d.Y,flat.Magnitude),Armour.LOW-.06,Armour.HIGH+.06)
+        local dir=(flat.Unit*math.cos(lift)+V(0,math.sin(lift),0)).Unit
+        last[p]=t
+        local params=RaycastParams.new() params.FilterDescendantsInstances={p.Character} params.RespectCanCollide=true
+        local wall=workspace:Raycast(from,dir*Armour.MUZZLE,params) -- the barrel in a wall: the shell goes off right there
+        c.launch(p,nil,"rocket",Armour.GUN,wall and wall.Position-dir*.6 or from+dir*Armour.MUZZLE,dir,params)
+        return true
+    end
+    game:GetService("Players").PlayerRemoving:Connect(function(p) last[p]=nil end)
+    return S
+end
+-- ===================================================================== client
+-- c: G,street,camera,player,foot (remote),sound,car() -> v,rig,spec, garage(), say(text,t)
+function Armour.client(c)
+    local K={yaw=0,pitch=0,at=-9,recoil=0,parts={}} local G,street=c.G,c.street
+    local store=game:GetService("ReplicatedStorage")
+    local ring,dot
+    local function mark()
+        if ring then return end
+        local g=Instance.new("ScreenGui") g.Name="NYDCannon" g.ResetOnSpawn=false g.IgnoreGuiInset=true g.DisplayOrder=4 g.Parent=c.player:WaitForChild("PlayerGui")
+        ring=Instance.new("Frame") ring.AnchorPoint=Vector2.new(.5,.5) ring.Size=UDim2.fromOffset(38,38) ring.BackgroundTransparency=1 ring.Parent=g
+        local u=Instance.new("UICorner") u.CornerRadius=UDim.new(1,0) u.Parent=ring local s=Instance.new("UIStroke") s.Name="Edge" s.Thickness=2.5 s.Color=Color3.fromRGB(255,214,120) s.Parent=ring
+        dot=Instance.new("Frame") dot.AnchorPoint=Vector2.new(.5,.5) dot.Position=UDim2.fromScale(.5,.5) dot.Size=UDim2.fromOffset(5,5) dot.BackgroundColor3=Color3.fromRGB(255,214,120) dot.BorderSizePixel=0 dot.Parent=ring local r=u:Clone() r.Parent=dot
+        K.gui=g
+    end
+    local function strip() for _,q in ipairs(K.parts) do q.p:Destroy() end table.clear(K.parts) K.on=nil if K.gui then K.gui:Destroy() K.gui=nil ring=nil end end
+    local function build(rig,spec)
+        local shelf=store:FindFirstChild("NYDAssets") local src=shelf and shelf:FindFirstChild("r68_tank") local ref=src and src:FindFirstChild("REF",true) if not ref then return end
+        strip() local k=.2/ref.Size.Y local paint=G.color(spec.paint)
+        for _,o in ipairs(src:GetDescendants()) do if o:IsA("MeshPart") and (o.Name=="Turret" or o.Name=="Gun" or o.Name=="Sight") then
+            local p=o:Clone() p.Size=o.Size*k p.Color=o.Name=="Turret" and paint or Color3.fromRGB(48,51,42) p.Material=Enum.Material.Metal p.Reflectance=.02
+            p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.DoubleSided=true p.Parent=rig.body
+            K.parts[#K.parts+1]={p=p,cf=C((o.Position-ref.Position)*k+V(0,0,-.46))*o.CFrame.Rotation,gun=o.Name=="Gun"}
+        end end
+        K.on=rig.body if G.glideForget then G.glideForget(rig.body) end
+        return #K.parts>0
+    end
+    -- where the look ends: a police vehicle close to the line of sight wins, then whatever stands in the way, then the open distance
+    function K.look(v,body)
+        local cam=c.camera.CFrame local look=cam.LookVector
+        local flat=V(look.X,0,look.Z) flat=flat.Magnitude>.05 and flat.Unit or body.LookVector
+        local lift=clamp(math.asin(clamp(look.Y,-1,1))+.17,Armour.LOW,Armour.HIGH) local dir=(flat+V(0,math.tan(lift),0)).Unit
+        local from=body*Armour.TRUNNION local best,bk
+        local function try(p,wide) local d=p-from local l=d.Magnitude if l<12 or l>330 then return end local a=math.acos(clamp(V(d.X,0,d.Z).Unit:Dot(flat),-1,1)) if a<(wide or .16) and (not bk or a*l^.5<bk) then best,bk=p,a*l^.5 end end
+        for _,k in ipairs(street.cops or {}) do if not k.dead and k.v then try(V(k.v.x,(k.v.y or 0)+2.4,k.v.z)+(k.v.speed and V(math.sin(k.v.yaw),0,-math.cos(k.v.yaw))*(k.v.speed*.28*((V(k.v.x,0,k.v.z)-V(from.X,0,from.Z)).Magnitude/640)) or V(0,0,0))) end end
+        local f=street.force for _,n in ipairs({"tank","tank2","air"}) do local u=f and f[n] if u and not u.down and u.frame then try(u.frame.Position+V(0,n=="air" and 0 or 4,0),n=="air" and .3) end end
+        if best then return best,true end
+        local ray=RaycastParams.new() ray.FilterDescendantsInstances={K.on,c.player.Character,street.vehicles} ray.RespectCanCollide=false
+        local hit=workspace:Raycast(from+dir*Armour.MUZZLE,dir*Armour.REACH,ray)
+        return hit and hit.Position or from+dir*Armour.REACH,false
+    end
+    function K.ready() return os.clock()-K.at>=Armour.GUN.rest end
+    function K.fire()
+        if not K.on or not K.aim or not K.ready() then return false end
+        K.at=os.clock() K.recoil=1 c.foot:FireServer("cannon",K.aim)
+        return true
+    end
+    function K.tick(dt)
+        local v,rig,spec=c.car() local live=spec and spec.cannon and rig and rig.body and rig.body.PrimaryPart and not c.garage() and not c.player:GetAttribute("OnFoot")
+        if not live then if K.on then strip() end return end
+        if K.on~=rig.body and not build(rig,spec) then return end
+        local body=rig.body.PrimaryPart.CFrame
+        local aim,locked=K.look(v,body) K.aim,K.locked=aim,locked
+        local yaw,pitch=Armour.angles(body:PointToObjectSpace(aim))
+        local d=(yaw-K.yaw+pi)%(2*pi)-pi K.yaw+=clamp(d,-dt*2.6,dt*2.6) K.pitch+=(pitch-K.pitch)*(1-math.exp(-dt*7)) K.recoil*=math.exp(-dt*5)
+        local tur=C(Armour.PIVOT)*A(0,K.yaw,0)*C(-Armour.PIVOT) local gun=tur*C(Armour.TRUNNION)*A(K.pitch,0,0)*C(-Armour.TRUNNION)*C(0,0,K.recoil*1.3)
+        for _,q in ipairs(K.parts) do q.p.CFrame=body*(q.gun and gun or tur)*q.cf end
+        mark() local s,seen=c.camera:WorldToViewportPoint(aim) ring.Visible=seen and s.Z>0 ring.Position=UDim2.fromOffset(s.X,s.Y)
+        local ok=K.ready() local col=locked and Color3.fromRGB(255,86,64) or Color3.fromRGB(255,214,120) ring.Edge.Color=col dot.BackgroundColor3=col ring.Edge.Transparency=ok and 0 or .6 dot.Visible=ok
+    end
+    K.strip=strip
+    return K
+end
+return Armour
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Market">
+        <Properties>
+          <string name="Name">Market</string>
+          <ProtectedString name="Source"><![CDATA[-- R90. Cars from hand to hand. A player puts a car of his garage up for sale on the site of UNCLE MO, asks his own price and goes on
+-- playing: the car stands on the yard for everybody, on every server, until somebody buys it. The people of the city sell and buy too,
+-- so the yard is never empty and an honest price always finds somebody.
+-- Safety: the sold car leaves the wallet and becomes a line in pr.life.market in the same save. The shared shelf (MemoryStore) only holds
+-- the offer; if it loses one, the seller gets the car back. A sale is claimed by one atomic update, the money is paid by the seller's own
+-- server when it sees the claim. Nothing is ever paid twice: line and money change in one save.
+local Market={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local floor,min,max,clamp,abs=math.floor,math.min,math.max,math.clamp,math.abs
+Market.MAX=3 Market.DAYS=30 Market.FEE=.05
+Market.LOW,Market.HIGH=.2,.85 -- the least and the most one may ask, as a share of what the car is worth
+Market.STANDS=6
+function Market.round(n) return floor(n/100+.5)*100 end
+-- what a car with its upgrades is worth: the price of the showroom and half of what the upgrades cost
+function Market.worth(m,mods,Works)
+    local sum=m.price or 0
+    if Works and type(mods)=="table" then for slot,opt in pairs(mods) do local ok,p=pcall(Works.price,m,slot,opt) if ok and type(p)=="number" then sum+=p*.5 end end end
+    return sum
+end
+function Market.limits(worth) return max(500,Market.round(worth*Market.LOW)),Market.round(worth*Market.HIGH) end
+-- how likely somebody of the city buys within a minute at this price; nobody pays more than three fifths
+function Market.chance(price,worth)
+    local r=price/max(1,worth)
+    return r<=.3 and .16 or r<=.4 and .09 or r<=.5 and .045 or r<=.6 and .016 or 0
+end
+function Market.when(price,worth) -- in words for the seller
+    local c=Market.chance(price,worth)
+    return c>=.15 and "Горожане заберут за несколько минут" or c>=.08 and "Горожане купят минут за десять" or c>=.04 and "Горожане купят примерно за полчаса" or c>0 and "Горожане могут купить, но не скоро" or "За такую цену купит только игрок"
+end
+-- where the stands are, in the frame of the yard: a second row looking at the avenue, two ways between the pairs
+Market.AT={-50.3,-36.6,-6.9,6.9,36.6,50.3}
+function Market.stand(k) return C(Market.AT[k],0,-49)*A(0,.4,0) end
+Market.PAD={x=30,z=-86,w=12,d=9} -- here one drives in to sell
+-- the words on the boards of the stands: written by the server and once more by every device
+function Market.boards(hall,json,byId,money)
+    if not hall then return end local ok,t=pcall(function() return game:GetService("HttpService"):JSONDecode(json or "[]") end) if not ok or type(t)~="table" then return end
+    for k=1,Market.STANDS do
+        local r,p=t[k],hall:FindFirstChild("Lot"..k) local m=type(r)=="table" and byId[r.i] or nil local label=p and p:FindFirstChild("Text",true) local q=p and p:FindFirstChild("Look")
+        if label then label.Text=m and (m.title or m.name).." "..(m.series or "").."\n"..money(r.p).."\n"..tostring(r.n) or "МЕСТО СВОБОДНО" end
+        if q then q.ObjectText=m and (m.series or m.name).."  •  "..money(r.p) or "Рынок машин с рук" end
+    end
+end
+-- a shelf with the few calls of a sorted map, inside of this server: tests, and the days when the real one does not answer
+function Market.shelf()
+    local S={d={}}
+    function S:SetAsync(k,v,_,sort) S.d[k]={value=v,sort=sort or 0} return true end
+    function S:GetAsync(k) local r=S.d[k] return r and r.value or nil end
+    function S:RemoveAsync(k) S.d[k]=nil end
+    function S:UpdateAsync(k,fn,_) local r=S.d[k] local v,s=fn(r and r.value or nil,r and r.sort or nil) if v==nil then return nil end S.d[k]={value=v,sort=s or r and r.sort or 0} return v end
+    function S:GetRangeAsync(_,n) local t={} for k,r in pairs(S.d) do t[#t+1]={key=k,value=r.value,sortKey=r.sort} end table.sort(t,function(a,b) return a.sortKey>b.sortKey end) while #t>n do table.remove(t) end return t end
+    return S
+end
+-- ===================================================================== server
+-- c: Motors,Works,Economy,PRICES,profile,publish(p),save(p),touch(p),guest(p),stars(p),rootOf(p),step(p) (puts the player on foot beside his
+-- car),share(p),career, store (folder), players(); sale,sold: shelves for tests; now(),rnd for tests
+function Market.server(c)
+    local S={list={},npc={},served=0} local Motors=c.Motors local now=c.now or os.time local rnd=c.rnd or Random.new()
+    local Http=game:GetService("HttpService")
+    local byId={} for i,m in ipairs(Motors) do if m.id then byId[m.id]={i=i,m=m} end end
+    local EXP=Market.DAYS*86400
+    local sale,sold=c.sale,c.sold
+    if not sale then
+        local ok,a,b=pcall(function() local M=game:GetService("MemoryStoreService") return M:GetSortedMap("NYDMarket1"),M:GetSortedMap("NYDSold1") end)
+        if ok then sale,sold=a,b else sale,sold=Market.shelf(),Market.shelf() S.alone=true end
+    end
+    S.sale,S.sold=sale,sold
+    local function life(p) local pr=c.profile[p] if not pr then return end pr.life=type(pr.life)=="table" and pr.life or {} return pr.life,pr end
+    local function lines(p) local l=life(p) if not l then return {} end l.market=type(l.market)=="table" and l.market or {} return l.market end
+    local function sellable(id) local e=byId[id] local m=e and e.m return m and not m.street and not m.hidden and not m.auctionOnly and not m.robux and (m.price or 0)>0 and e or nil end
+    S.sellable=sellable
+    local function clean(mods,m) -- only steps that exist and fit
+        local out for slot,opt in pairs(type(mods)=="table" and mods or {}) do
+            if type(slot)=="string" and type(opt)=="number" and opt>1 and opt%1==0 and c.Works.fits(m,slot) and c.Works.options(m,slot)[opt] then out=out or {} out[slot]=opt end end
+        return out
+    end
+    local function valid(r) -- what comes from the shared shelf is checked like everything from outside
+        if type(r)~="table" or type(r.i)~="string" or type(r.p)~="number" or type(r.u)~="number" or r.p~=r.p then return end
+        local e=sellable(r.i) if not e then return end
+        local mods=clean(r.m,e.m) local worth=Market.worth(e.m,mods,c.Works) local lo,hi=Market.limits(worth)
+        if r.p<lo-1 or r.p>hi+1 then return end
+        return {i=r.i,p=floor(r.p),u=r.u,n=type(r.n)=="string" and r.n:sub(1,24) or "Игрок",t=tonumber(r.t) or 0,c=clamp(floor(tonumber(r.c) or 1),1,18),m=mods,sold=r.sold,by=r.by}
+    end
+    S.valid=valid
+    local function owns(pr,id) return pr.owned[id]==true end
+    local function writable(p) local pr=c.profile[p] return pr~=nil and not pr.readOnly and not pr.auctionTxn end
+    -- ---------- the people of the city: always a few cars on the yard
+    local NAMES={"Рита","Сэл","Агнес","Уолтер","Нора","Гарри","Ида","Тони","Мэй","Диего","Ольга","Фрэнк","Кора","Луис"}
+    local seq=0
+    local function local_()
+        local t=now() for k=#S.npc,1,-1 do local r=S.npc[k] if t-r.t>r.life then table.remove(S.npc,k) end end
+        local real=0 for _,r in ipairs(S.list) do real+=1 end
+        local want=max(3,Market.STANDS-real) local tries=0
+        while #S.npc<want and tries<60 do
+            tries+=1 local pool={} for id in pairs(byId) do local e=sellable(id) if e and e.m.price<=145000 then pool[#pool+1]=id end end table.sort(pool)
+            if #pool==0 then break end
+            local id=pool[rnd:NextInteger(1,#pool)] local twice=0 for _,r in ipairs(S.npc) do if r.i==id then twice+=1 end end
+            if twice==0 then
+                local m=byId[id].m local mods if rnd:NextNumber()<.4 then for _,slot in ipairs({"rims","glass","exhaust","engine","brake","finish"}) do local ok,o=pcall(c.Works.options,m,slot) if ok and type(o)=="table" and #o>1 and c.Works.fits(m,slot) and rnd:NextNumber()<.45 then mods=mods or {} mods[slot]=rnd:NextInteger(2,#o) end end end
+                mods=clean(mods,m) seq+=1
+                S.npc[#S.npc+1]={k="npc_"..seq,i=id,p=Market.round(Market.worth(m,mods,c.Works)*(.62+rnd:NextNumber()*.18)),u=0,n=NAMES[rnd:NextInteger(1,#NAMES)],t=t-rnd:NextInteger(0,900),c=rnd:NextInteger(1,12),m=mods,life=rnd:NextInteger(1500,3600)}
+            end
+        end
+    end
+    -- ---------- the offers of all servers
+    local shown -- last text for the yard
+    local function yard()
+        local out,taken={},{} S.place=S.place or {}
+        local all={} for _,r in ipairs(S.list) do all[#all+1]=r end table.sort(all,function(a,b) return a.t>b.t end) for _,r in ipairs(S.npc) do all[#all+1]=r end
+        local live={} for _,r in ipairs(all) do live[r.k]=r end
+        for k=1,Market.STANDS do local r=S.place[k] and live[S.place[k]] if r then taken[r.k]=true else S.place[k]=nil end end -- a car keeps its stand
+        local n=1 for k=1,Market.STANDS do if not S.place[k] then while all[n] and taken[all[n].k] do n+=1 end local r=all[n] if r then S.place[k]=r.k taken[r.k]=true end end end
+        for k=1,Market.STANDS do local r=S.place[k] and live[S.place[k]] out[k]=r and {k=r.k,i=r.i,p=r.p,n=r.n,c=r.c,m=r.m} or false end
+        local s=Http:JSONEncode(out) if s~=shown then shown=s workspace:SetAttribute("NYDMarket",s) if c.changed then task.spawn(c.changed) end end
+    end
+    function S.refresh()
+        local ok,rows=pcall(function() return sale:GetRangeAsync(Enum.SortDirection.Descending,120) end)
+        if ok and type(rows)=="table" then
+            local t={} for _,q in ipairs(rows) do local r=valid(q.value) if r and not r.sold then r.k=q.key t[#t+1]=r end end
+            S.list=t S.at=now() S.failed=nil
+        else S.failed=true end
+        local_() yard()
+    end
+    local function find(k) for _,l in ipairs({S.list,S.npc}) do for i,r in ipairs(l) do if r.k==k then return r,l,i end end end end
+    local function drop(k) local _,l,i=find(k) if l then table.remove(l,i) end end
+    local function face(p,ok,why,extra) local t=S.view(p) t.ok,t.why=ok,why for k,v in pairs(extra or {}) do t[k]=v end return t end
+    -- what one player sees on the site
+    function S.view(p)
+        local mine={} for _,q in ipairs(lines(p)) do mine[#mine+1]={k=q.k,i=q.i,p=q.p,t=q.t,m=q.m,c=q.c} end
+        local all={} for _,r in ipairs(S.list) do if #all<70 then all[#all+1]={k=r.k,i=r.i,p=r.p,n=r.n,t=r.t,c=r.c,m=r.m,me=r.u==p.UserId or nil} end end
+        for _,r in ipairs(S.npc) do all[#all+1]={k=r.k,i=r.i,p=r.p,n=r.n,t=r.t,c=r.c,m=r.m,city=true} end
+        return {all=all,mine=mine,max=Market.MAX,now=now(),down=S.failed}
+    end
+    local function takeCar(l,pr,id) -- out of the garage, with its upgrades and its colour
+        local m=byId[id].m local q=type(l.mods)=="table" and l.mods[id] local on=q and clean(q.on,m) or nil
+        local paint=type(l.paint)=="table" and type(l.paint[id])=="table" and l.paint[id][1] or m.color or 1
+        return on,paint,function() pr.owned[id]=nil if type(l.mods)=="table" then l.mods[id]=nil end if type(l.paint)=="table" then l.paint[id]=nil end if l.car==id then l.car="kanzo" end end
+    end
+    local function giveCar(l,pr,id,mods,paint)
+        local m=byId[id].m pr.owned[id]=true
+        mods=clean(mods,m) l.mods=type(l.mods)=="table" and l.mods or {} l.mods[id]=nil
+        if mods then local own={} for slot,opt in pairs(mods) do own[slot..":"..opt]=true end l.mods[id]={on=table.clone(mods),own=own} end
+        l.paint=type(l.paint)=="table" and l.paint or {} l.paint[id]={clamp(floor(tonumber(paint) or 1),1,18),1}
+    end
+    local function settle(p) c.touch(p) if c.share then c.share(p) end c.publish(p) c.save(p) end
+    local ops={}
+    function ops.list(p) if not S.at or now()-S.at>20 then S.refresh() end return face(p,true) end
+    function ops.sell(p,id,price)
+        local l,pr=life(p) local e=type(id)=="string" and sellable(id)
+        if not l or not e or type(price)~="number" or price~=price then return face(p,false,"Так не получится") end
+        if not writable(p) then return face(p,false,"Покупки сейчас не сохраняются. Зайдите чуть позже") end
+        if c.guest(p) then return face(p,false,"В гостях продать машину нельзя") end
+        if c.stars(p)>0 then return face(p,false,"Сначала оторвитесь от полиции") end
+        if not owns(pr,id) then return face(p,false,"Этой машины у вас нет") end
+        local list=lines(p) if #list>=Market.MAX then return face(p,false,"Больше трёх объявлений сразу нельзя") end
+        local mods,paint,out=takeCar(l,pr,id) local worth=Market.worth(e.m,mods,c.Works) local lo,hi=Market.limits(worth)
+        price=Market.round(price) if price<lo or price>hi then return face(p,false,"Цена может быть от $"..lo.." до $"..hi) end
+        if p:GetAttribute("NYDOwnDriving")==id then if not (c.step and c.step(p)) then return face(p,false,"Сначала поставьте эту машину в паркинг") end end
+        local t=now() l.marketN=(tonumber(l.marketN) or 0)+1 local key=p.UserId.."_"..t.."_"..l.marketN
+        out() list[#list+1]={k=key,i=id,p=price,t=t,m=mods,c=paint} settle(p)
+        local rec={i=id,p=price,u=p.UserId,n=(p.DisplayName or p.Name):sub(1,24),t=t,c=paint,m=mods}
+        local ok=pcall(function() sale:SetAsync(key,rec,EXP,t) end)
+        if not ok then -- the shelf does not answer: everything back
+            for i,q in ipairs(list) do if q.k==key then table.remove(list,i) break end end giveCar(l,pr,id,mods,paint) settle(p)
+            return face(p,false,"Сайт не отвечает. Машина осталась у вас")
+        end
+        rec.k=key table.insert(S.list,1,rec) yard()
+        if c.career then pcall(c.career,p,"market",id) end
+        return face(p,true,"Объявление на сайте. Машина стоит на площадке",{done="sell"})
+    end
+    -- one buyer only: the claim is a single atomic update
+    local function claim(key,price,who,name)
+        local got=false
+        local ok,r=pcall(function() return sale:UpdateAsync(key,function(old,sort) got=false if type(old)~="table" or old.sold or price and old.p~=price then return nil end old.sold=who old.by=name old.st=now() got=true return old,sort end,EXP) end)
+        return ok and got and type(r)=="table" and r.sold==who and r or nil,ok
+    end
+    local function remember(key,r) -- the seller reads it from here; the offer itself goes, unless this failed
+        local ok=pcall(function() sold:SetAsync(key,{p=r.p,by=r.by,t=now()},EXP,now()) end)
+        if ok then pcall(function() sale:RemoveAsync(key) end) end
+    end
+    function ops.cancel(p,key)
+        local l,pr=life(p) if not l or not writable(p) then return face(p,false,"Не сейчас") end
+        for i,q in ipairs(lines(p)) do if q.k==key then
+            local r,answered=claim(key,nil,p.UserId,"") local gone=false
+            if not r then
+                if not answered then return face(p,false,"Сайт не отвечает. Попробуйте ещё раз") end
+                local ok,x=pcall(function() return sale:GetAsync(key) end) local ok2,y=pcall(function() return sold:GetAsync(key) end)
+                if not ok or not ok2 then return face(p,false,"Сайт не отвечает. Попробуйте ещё раз") end
+                if y or type(x)=="table" and x.sold then S.check(p) return face(p,true,"Её только что купили. Деньги у вас") end
+                gone=true -- the offer has run out: the car simply comes home
+            end
+            table.remove(lines(p),i) local had=owns(pr,q.i)
+            if had then c.Economy.add(p,floor(q.p*.5),"used_car") else giveCar(l,pr,q.i,q.m,q.c) end settle(p)
+            if not gone then pcall(function() sale:RemoveAsync(key) end) end
+            drop(key) yard() return face(p,true,had and "Такая у вас уже есть. Дядюшка Мо забрал эту за полцены" or "Машина снова в вашем паркинге",{done="cancel"})
+        end end
+        return face(p,false,"Такого объявления нет")
+    end
+    function ops.buy(p,key,price)
+        local l,pr=life(p) local r=type(key)=="string" and find(key)
+        if not l or not writable(p) then return face(p,false,"Покупки сейчас не сохраняются. Зайдите чуть позже") end
+        if c.guest(p) then return face(p,false,"В гостях покупать нельзя") end
+        if not r then return face(p,false,"Эту машину уже купили") end
+        if r.u==p.UserId then return face(p,false,"Это ваша машина") end
+        if price~=r.p then return face(p,false,"Цена изменилась. Посмотрите ещё раз") end
+        if owns(pr,r.i) then return face(p,false,"Такая машина у вас уже есть") end
+        if pr.cash<r.p then return face(p,false,"Не хватает $"..(r.p-pr.cash)) end
+        if r.u~=0 then
+            local got,answered=claim(key,r.p,p.UserId,(p.DisplayName or p.Name):sub(1,24))
+            if not got then if answered then drop(key) yard() end return face(p,false,answered and "Эту машину уже купили" or "Сайт не отвечает. Деньги у вас") end
+            if c.profile[p]~=pr or not writable(p) or pr.cash<r.p or owns(pr,r.i) then -- something changed while the shelf was thinking
+                pcall(function() sale:UpdateAsync(key,function(old,sort) if type(old)=="table" and old.sold==p.UserId then old.sold=nil old.by=nil return old,sort end return nil end,EXP) end)
+                return face(p,false,"Не получилось. Деньги у вас")
+            end
+            c.Economy.spend(p,r.p,"used_car") giveCar(l,pr,r.i,r.m,r.c) settle(p) remember(key,got)
+            for _,q in ipairs(c.players()) do if q.UserId==r.u then task.spawn(S.check,q) end end
+        else c.Economy.spend(p,r.p,"used_car") giveCar(l,pr,r.i,r.m,r.c) settle(p) end
+        drop(key) S.served+=1 if r.u==0 then local_() end yard()
+        if c.career then pcall(c.career,p,"buy",r.i) end
+        return face(p,true,"Поздравляем! Машина в вашем паркинге",{done="buy",car=r.i})
+    end
+    -- ---------- the seller's side: what became of my offers
+    local missing=setmetatable({},{__mode="k"}) local checking=setmetatable({},{__mode="k"})
+    function S.check(p,minutes)
+        if checking[p] or not writable(p) then return end
+        checking[p]=true
+        local ok,err=pcall(function()
+            local l,pr=life(p) missing[p]=missing[p] or {} local lost=missing[p]
+            for _,q in ipairs(table.clone(lines(p))) do
+                local e=byId[q.i] local ok1,y=pcall(function() return sold:GetAsync(q.k) end) local ok2,x=pcall(function() return sale:GetAsync(q.k) end)
+                if not e then for i,z in ipairs(lines(p)) do if z==q then table.remove(lines(p),i) break end end
+                elseif ok1 and ok2 and c.profile[p]==pr and writable(p) then
+                    local by=y and (y.by or "") or type(x)=="table" and x.sold and (x.by or "")
+                    if not by and type(x)=="table" then
+                        lost[q.k]=nil local worth=Market.worth(e.m,q.m,c.Works) local ch=Market.chance(q.p,worth)
+                        if ch>0 and rnd:NextNumber()<1-(1-ch)^max(0,minutes or .75) then local r=claim(q.k,q.p,-1,NAMES[rnd:NextInteger(1,#NAMES)]) if r then by=r.by remember(q.k,r) drop(q.k) yard() end end
+                    end
+                    if by then
+                        for i,z in ipairs(lines(p)) do if z.k==q.k then
+                            table.remove(lines(p),i) local sum=floor(q.p*(1-Market.FEE)) c.Economy.add(p,sum,"used_car") settle(p)
+                            c.note(p,"ПРОДАНО  •  "..(e.m.title or e.m.name).." "..(e.m.series or "").."  •  +$"..sum..(by~="" and "  •  "..by or ""),q)
+                            pcall(function() sold:RemoveAsync(q.k) end) break
+                        end end
+                    elseif not x then
+                        lost[q.k]=(lost[q.k] or 0)+1
+                        if lost[q.k]>=3 then for i,z in ipairs(lines(p)) do if z.k==q.k then table.remove(lines(p),i) if owns(pr,q.i) then c.Economy.add(p,floor(q.p*.5),"used_car") else giveCar(l,pr,q.i,q.m,q.c) end settle(p) lost[q.k]=nil c.note(p,"ОБЪЯВЛЕНИЕ СНЯТО  •  "..(e.m.series or e.m.name).." СНОВА У ВАС") break end end end
+                    end
+                end
+            end
+        end)
+        checking[p]=nil if not ok then warn("[NYD] market check: "..tostring(err)) end
+    end
+    function S.call(p,op,a,b)
+        S.busy=S.busy or setmetatable({},{__mode="k"})
+        if type(op)~="string" or not ops[op] then return end
+        if op~="list" and S.busy[p] then return face(p,false,"Секунду…") end
+        if op~="list" then S.busy[p]=true end
+        local ok,r=pcall(ops[op],p,a,b) if op~="list" then S.busy[p]=nil end
+        if not ok then warn("[NYD] market "..op..": "..tostring(r)) return face(p,false,"Не получилось. Попробуйте ещё раз") end
+        return r
+    end
+    if c.store then
+        local f=Instance.new("RemoteFunction") f.Name="MarketNet" f.OnServerInvoke=S.call f.Parent=c.store
+        task.spawn(function()
+            task.wait(8) local seen=setmetatable({},{__mode="k"}) local n=0
+            while true do
+                pcall(S.refresh) n+=1 if c.changed then pcall(c.changed) end
+                for _,p in ipairs(c.players()) do local l=life(p) if l and type(l.market)=="table" and #l.market>0 then
+                    if not seen[p] then seen[p]=true local oldest=now() for _,q in ipairs(l.market) do oldest=min(oldest,tonumber(l.marketAt) or q.t or now()) end S.check(p,clamp((now()-oldest)/60*.25,0,120)) else S.check(p) end
+                    l.marketAt=now()
+                elseif l then seen[p]=true end end
+                task.wait(45)
+            end
+        end)
+    end
+    return S
+end
+-- ===================================================================== client: the site and the stands
+-- c: G,R,player,street,Motors,Estate,Works,palette,garage() -> indices of own cars,look(id) -> paint,mods(id),freeze(on),car() -> v,spec,frame
+function Market.client(c)
+    local K={acts={},data=nil,tab="buy",pick={},notice="",price={}} local G,R,player,street,Motors=c.G,c.R,c.player,c.street,c.Motors
+    local store=game:GetService("ReplicatedStorage"):WaitForChild("Apex") local Http=game:GetService("HttpService") local Text=game:GetService("TextService")
+    local index={} for i,m in ipairs(Motors) do if m.id then index[m.id]=i end end
+    local T={bar=0x23272D,page=0xF4F0E5,panel=0xFFFFFF,on=0xFFF0C2,line=0xDDD6C5,ink=0x1D2126,sub=0x6F747C,red=0xC2281F,yellow=0xFFC83A,green=0x2E8B57,view=0xDCE3E6}
+    local bold,heavy,plain=Enum.Font.GothamBold,Enum.Font.GothamBlack,Enum.Font.GothamMedium
+    local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+    local function cash(n) return "$"..tostring(floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+    local function plural(n,a,b,d) local x,y=n%10,n%100 return n.." "..(x==1 and y~=11 and a or x>1 and x<5 and (y<12 or y>14) and b or d) end
+    local function name(m) return (m.title or m.name) end
+    local function count(t) local n=0 for _ in pairs(t or {}) do n+=1 end return n end
+    local gui,view,orbit
+    local net=function() return store:FindFirstChild("MarketNet") end
+    -- ---------- building blocks
+    local function box(p,n,x,y,w,h,color,class,r) local f=Instance.new(class or "Frame") f.Name=n f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h) f.BackgroundColor3=rgb(color or T.panel) if not color then f.BackgroundTransparency=1 end
+        if r then local u=Instance.new("UICorner") u.CornerRadius=UDim.new(0,r) u.Parent=f end if f:IsA("TextButton") then f.AutoButtonColor=true f.Selectable=false f.Text="" end f.Parent=p return f end
+    local function write(p,n,s,x,y,w,h,color,size,font,align) local t=box(p,n,x,y,w,h,nil,"TextLabel") t.Text=s t.TextColor3=rgb(color or T.ink) t.TextSize=size or 14 t.Font=font or plain t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd return t end
+    local function button(p,n,s,x,y,w,h,bg,fg,size,fn) local b=box(p,n,x,y,w,h,bg,"TextButton",9) b.Text=s b.TextColor3=rgb(fg) b.TextSize=size or 14 b.Font=heavy if fn then K.acts[n]=fn b.Activated:Connect(fn) end return b end
+    -- ---------- words with the server
+    local function call(op,a,b)
+        if K.busy then return end K.busy=op K.draw()
+        task.spawn(function()
+            local n=net() local ok,r=pcall(function() return n and n:InvokeServer(op,a,b) end)
+            K.busy=nil
+            if ok and type(r)=="table" then K.data=r K.sure=nil K.notice=r.why or "" K.good=r.ok if r.done=="sell" then K.tab="mine" K.pick.mine=nil elseif r.done=="cancel" then K.tab="mine" end if r.done and c.chime then pcall(c.chime) end
+            else K.notice="Сайт не отвечает. Попробуйте ещё раз" K.good=false end
+            if K.on then K.draw() end
+        end)
+    end
+    K.call=call
+    -- ---------- what stands in the lists
+    local function rows()
+        local out={} local d=K.data or {}
+        if K.tab=="buy" then for _,r in ipairs(d.all or {}) do if index[r.i] then out[#out+1]=r end end
+            table.sort(out,function(a,b) if (a.city or false)~=(b.city or false) then return not a.city end if a.t~=b.t then return a.t>b.t end return a.k<b.k end)
+        elseif K.tab=="mine" then for _,r in ipairs(d.mine or {}) do if index[r.i] then out[#out+1]=r end end
+        else for _,i in ipairs(c.garage()) do local m=Motors[i] if (m.price or 0)>0 and not m.auctionOnly and not m.robux then out[#out+1]={k=m.id,i=m.id,c=c.look(m.id),m=c.mods(m.id),own=true} end end end
+        return out
+    end
+    K.rows=rows function K.preview() return orbit end
+    local function worth(r) return Market.worth(Motors[index[r.i]],r.m,c.Works) end
+    -- ---------- the picture of a car
+    local function show(p,x,y,w,h,r)
+        local f=box(p,"Preview",x,y,w,h,T.view,"ViewportFrame",10) f.Ambient=rgb(0xC4C8CC) f.LightColor=rgb(0xFFF6E8) f.LightDirection=V(-.5,-1,-.7) f.ClipsDescendants=true
+        local cam=Instance.new("Camera") cam.FieldOfView=28 cam.Parent=f f.CurrentCamera=cam
+        local key=r.k..tostring(r.c)..count(r.m) local m=Motors[index[r.i]]
+        orbit={f=f,cam=cam,w=w,h=h,a=orbit and orbit.key==key and orbit.a or -.75,key=key}
+        local mine=orbit
+        task.spawn(function()
+            local ok,car=pcall(function() return G.trafficModel3 and (G.trafficModel3(m.asset.."_v3",c.palette[r.c or 1] or c.palette[m.color or 1] or 0xDDDDDD,false,r.m) or G.trafficModel3(m.asset.."_t3",c.palette[r.c or 1] or 0xDDDDDD,false)) end)
+            if not ok or not car then if f.Parent then write(f,"Wait","Фото загружается…",0,h/2-10,w,20,T.sub,13,plain,Enum.TextXAlignment.Center) end return end
+            if not f.Parent or orbit~=mine then car:Destroy() return end
+            for _,q in ipairs(car:GetDescendants()) do if q:IsA("BasePart") and q.Size.Magnitude>30 or q:IsA("Light") or q:IsA("ParticleEmitter") then q:Destroy() end end
+            car:PivotTo(C()) car.Parent=f mine.car=car
+        end)
+        return f
+    end
+    -- ---------- the page
+    function K.draw()
+        if not K.on then return end
+        if not gui then gui=Instance.new("ScreenGui") gui.Name="NYDMarket" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=62 gui.Parent=player:WaitForChild("PlayerGui") end
+        local keep=view and view:FindFirstChild("List",true) keep=keep and K.listTab==K.tab and keep.CanvasPosition or nil K.listTab=K.tab
+        if view then view:Destroy() end
+        local vp=workspace.CurrentCamera.ViewportSize local inset=game:GetService("GuiService"):GetGuiInset().Y local tall=vp.X<vp.Y
+        local k=tall and clamp(vp.X/390,.8,1.5) or clamp(min(vp.X/844,(vp.Y-inset)/354),.8,1.45)
+        local W,H=min(vp.X/k,tall and 520 or 1060),min((vp.Y-inset)/k,tall and 900 or 600)
+        view=box(gui,"Site",0,0,vp.X,vp.Y,0x0A0D11) view.BackgroundTransparency=.35 view.Active=true
+        local page=box(view,"Page",(vp.X-W*k)/2,inset+((vp.Y-inset)-H*k)/2,W,H,T.page) local s=Instance.new("UIScale") s.Scale=k s.Parent=page page.ClipsDescendants=true
+        -- the browser and the head of the site
+        local bar=box(page,"Browser",0,0,W,32,T.bar) for i,h in ipairs({0xFF5F57,0xFEBC2E,0x28C840}) do box(bar,"Dot"..i,10+(i-1)*14,11,10,10,h,nil,5) end
+        local url=box(bar,"Address",60,5,W-60-54,22,0x3A3F47,nil,11) write(url,"Url","uncle-mo.city/"..({buy="cars",sell="sell",mine="my"})[K.tab],12,0,W-140,22,0xDCE1E7,12)
+        button(bar,"Close","✕",W-46,1,44,30,T.bar,0xFFFFFF,15,function() K.close() end)
+        local head=box(page,"Head",0,32,W,tall and 78 or 42,T.red) local logo=write(head,"Logo","UNCLE MO",12,0,150,tall and 38 or 42,0xFFF6DE,tall and 24 or 25) logo.Font=Enum.Font.LuckiestGuy
+        write(head,"Cash",cash(player:GetAttribute("Cash") or 0),W-122,0,110,tall and 38 or 42,T.yellow,15,heavy,Enum.TextXAlignment.Right)
+        local d=K.data or {} local nb,nm=0,#(d.mine or {}) for _ in ipairs(d.all or {}) do nb+=1 end
+        local tabs={{"buy","КУПИТЬ"..(nb>0 and " · "..nb or "")},{"sell","ПРОДАТЬ СВОЮ"},{"mine","МОИ"..(nm>0 and " · "..nm or "")}}
+        local tx,ty,tw=tall and 10 or 168,tall and 39 or 5,tall and (W-32)/3 or min(150,(W-168-134)/3-6)
+        for i,t in ipairs(tabs) do local on=K.tab==t[1] button(head,"Tab_"..t[1],t[2],tx+(i-1)*(tw+6),ty,tw,32,on and T.yellow or 0x9E1F18,on and T.ink or 0xFFE6DF,tall and 11 or 12,function() if K.busy then return end K.tab=t[1] K.sure=nil K.notice="" K.draw() end) end
+        local top=32+(tall and 78 or 42) local list=rows() local sel for _,r in ipairs(list) do if r.k==K.pick[K.tab] then sel=r end end if not sel then sel=list[1] K.pick[K.tab]=sel and sel.k end
+        -- list and card
+        local lx,ly,lw,lh,cx,cy,cw,ch if tall then cx,cy,cw,ch=10,top+8,W-20,min(330,H*.46) lx,ly,lw,lh=10,cy+ch+8,W-20,H-(cy+ch+8)-8 else lw=min(430,W*.47) lx,ly,lh=10,top+8,H-top-16 cx,cy,cw,ch=lx+lw+10,ly,W-lw-30,lh end
+        local sc=box(page,"List",lx,ly,lw,lh,nil,"ScrollingFrame") sc.ScrollBarThickness=5 sc.ScrollBarImageColor3=rgb(T.sub) sc.ScrollingDirection=Enum.ScrollingDirection.Y
+        for n,r in ipairs(list) do
+            local m=Motors[index[r.i]] local on=r==sel local w=worth(r)
+            local b=box(sc,"Row_"..r.k,0,(n-1)*56,lw-10,50,on and T.on or T.panel,"TextButton",9) local e=Instance.new("UIStroke") e.Color=rgb(on and T.yellow or T.line) e.Thickness=on and 2 or 1 e.Parent=b
+            local dot=box(b,"Paint",11,17,16,16,c.palette[r.c or 1] or 0xCCCCCC,nil,8) local u=Instance.new("UIStroke") u.Color=rgb(T.sub) u.Transparency=.4 u.Parent=dot
+            write(b,"Name",name(m).." "..(m.series or ""),36,6,lw-36-122,20,T.ink,14,bold)
+            local tune=count(r.m) local sub=r.own and "В вашем гараже" or r.city and "Продаёт "..r.n or r.me and "Ваше объявление" or r.n and "Игрок "..r.n or "Стоит на площадке" write(b,"Seller",sub..(tune>0 and "  •  "..plural(tune,"улучшение","улучшения","улучшений") or ""),36,26,lw-36-122,16,r.n and not r.city and T.green or T.sub,12)
+            write(b,"Price",r.own and cash(w) or cash(r.p),lw-10-114,6,104,20,r.own and T.sub or T.red,r.own and 13 or 16,heavy,Enum.TextXAlignment.Right)
+            write(b,"Off",r.own and "новая с тюнингом" or "−"..max(0,floor((1-r.p/w)*100+.5)).."% от новой",lw-10-124,27,114,15,r.own and T.sub or T.green,11,bold,Enum.TextXAlignment.Right)
+            b.Activated:Connect(function() if K.busy then return end K.pick[K.tab]=r.k K.sure=nil K.notice="" K.draw() end)
+        end
+        sc.CanvasSize=UDim2.fromOffset(0,#list*56*k) if keep then sc.CanvasPosition=keep end
+        if #list==0 then local t=write(sc,"Empty",K.busy=="list" and "Загружаем объявления…" or K.tab=="buy" and "Сейчас продавать никто не хочет. Загляните позже" or K.tab=="mine" and "Объявлений нет. Выставьте машину на вкладке «Продать свою»" or "Продать можно купленную машину. Бесплатную первую дядюшка Мо не берёт",6,20,lw-20,60,T.sub,14,plain,Enum.TextXAlignment.Center) t.TextWrapped=true t.TextTruncate=Enum.TextTruncate.None end
+        local card=box(page,"Card",cx,cy,cw,ch,T.panel,nil,12) local st=Instance.new("UIStroke") st.Color=rgb(T.line) st.Parent=card orbit=sel and orbit or nil
+        if not sel then card:Destroy() if not tall then sc.Size=UDim2.fromOffset(W-20,lh) local e=sc:FindFirstChild("Empty") if e then e.Size=UDim2.fromOffset(W-40,60) end end return end
+        local m=Motors[index[sel.i]] local w=worth(sel) local by=ch-54 local info=K.tab=="sell" and 92 or 46 local ph=max(70,by-info-8-8)
+        show(card,8,8,cw-16,ph,sel)
+        write(card,"Title",name(m).." "..(m.series or ""),12,ph+12,cw-24-104,20,T.ink,16,heavy) if not sel.own then write(card,"PriceBig",cash(sel.p),cw-12-104,ph+12,104,20,T.red,17,heavy,Enum.TextXAlignment.Right) end
+        local note=write(card,"Notice",K.notice~="" and K.notice or m.top.." км/ч  •  "..(m.kind:gsub("%s*/%s*","  •  ")),12,ph+32,cw-24,18,K.notice~="" and (K.good and T.green or T.red) or T.sub,12,K.notice~="" and bold or plain)
+        if K.busy then note.Text="Секунду…" note.TextColor3=rgb(T.sub) end
+        if K.tab=="buy" then
+            local short=(player:GetAttribute("Cash") or 0)<sel.p local have=m.owned==true
+            local s_=sel.me and "ЭТО ВАША МАШИНА" or have and "ТАКАЯ У ВАС УЖЕ ЕСТЬ" or short and "НЕ ХВАТАЕТ "..cash(sel.p-(player:GetAttribute("Cash") or 0)) or K.sure==sel.k and "ДА, КУПИТЬ ЗА "..cash(sel.p) or "КУПИТЬ ЗА "..cash(sel.p)
+            local off=sel.me or have or short local b=button(card,"Action",s_,10,by,cw-20,44,off and T.line or T.red,off and T.sub or 0xFFFFFF,15,function() if off or K.busy then return end if K.sure~=sel.k then K.sure=sel.k K.draw() return end call("buy",sel.k,sel.p) end) b.AutoButtonColor=not off
+        elseif K.tab=="mine" then
+            button(card,"Action",K.sure==sel.k and "ДА, СНЯТЬ С ПРОДАЖИ" or "СНЯТЬ С ПРОДАЖИ",10,by,cw-20,44,T.ink,0xFFFFFF,15,function() if K.busy then return end if K.sure~=sel.k then K.sure=sel.k K.draw() return end call("cancel",sel.k) end)
+            if K.notice=="" and not K.busy then note.Text="Придёт "..cash(sel.p*(1-Market.FEE)).."  •  "..Market.when(sel.p,w) end
+        else
+            local lo,hi=Market.limits(w) local price=clamp(K.price[sel.i] or Market.round(w*.45),lo,hi) K.price[sel.i]=price
+            if K.notice=="" and not K.busy then note.Text=Market.when(price,w) note.TextColor3=rgb(Market.chance(price,w)>0 and T.green or T.sub) note.Font=bold end
+            local y=ph+53 local function set(p) if K.busy then return end K.price[sel.i]=clamp(Market.round(p),lo,hi) K.sure=nil K.notice="" K.draw() end
+            local q=(cw-20-3*6)/3.9 for i,o in ipairs({{"БЫСТРО",.3},{"ЧЕСТНО",.45},{"ДОРОГО",.7}}) do local v=clamp(Market.round(w*o[2]),lo,hi) local on=v==price button(card,"Preset"..i,o[1],10+(i-1)*(q+6),y,q,34,on and T.yellow or T.page,T.ink,11,function() set(v) end) end
+            local rx=10+3*(q+6) local rw=cw-10-rx local half=(rw-6)/2 button(card,"Less","−",rx,y,half,34,T.page,T.ink,20,function() set(price-max(100,w*.05)) end) button(card,"More","+",rx+half+6,y,half,34,T.page,T.ink,18,function() set(price+max(100,w*.05)) end)
+            local full=#(d.mine or {})>=(d.max or Market.MAX)
+            button(card,"Action",full and "БОЛЬШЕ "..Market.MAX.." МАШИН СРАЗУ НЕЛЬЗЯ" or (K.sure==sel.k and "ДА, ВЫСТАВИТЬ ЗА " or "ВЫСТАВИТЬ ЗА ")..cash(price),10,by,cw-20,44,full and T.line or T.red,full and T.sub or 0xFFFFFF,15,function() if full or K.busy then return end if K.sure~=sel.k then K.sure=sel.k K.draw() return end call("sell",sel.i,price) end)
+        end
+    end
+    function K.open(tab,key)
+        if K.on or street.menu then return false end
+        K.on=true K.tab=tab or "buy" K.notice="" K.sure=nil K.good=nil if key then K.pick[K.tab]=key end
+        c.freeze(true) street.menu=true
+        call("list") return true
+    end
+    function K.close()
+        if not K.on then return end
+        K.on=nil if view then view:Destroy() view=nil end if gui then gui:Destroy() gui=nil end orbit=nil street.menu=false c.freeze(false)
+    end
+    player:GetAttributeChangedSignal("Cash"):Connect(function() if K.on and not K.busy then K.draw() end end)
+    -- ---------- the yard: cars of the offers on their stands, prompts, the place to drive in
+    local d for _,q in ipairs(R.dealers) do if q.id=="yard" then d=q end end if not d then return K end
+    local base=c.Estate.frame(R,d) K.lots={}
+    local function read() local ok,t=pcall(function() return Http:JSONDecode(workspace:GetAttribute("NYDMarket") or "[]") end) K.lots=ok and type(t)=="table" and t or {} K.cars=nil if K.yard then K.write() end end
+    local byId={} for id,i in pairs(index) do byId[id]=Motors[i] end function K.write() Market.boards(K.yard,workspace:GetAttribute("NYDMarket"),byId,c.Estate.money) end
+    workspace:GetAttributeChangedSignal("NYDMarket"):Connect(read) read()
+    function K.stands() -- for module Estate: what to draw where
+        if K.cars then return K.cars end
+        local t={} for k=1,Market.STANDS do local r=K.lots[k] if type(r)=="table" and index[r.i] then t[#t+1]={key="lot"..k.."_"..r.k,i=index[r.i],cf=base*Market.stand(k)*C(0,.25,0),paint=r.c,mods=r.m or {}} end end K.cars=t return t
+    end
+    task.spawn(function()
+        local yard=workspace:WaitForChild("NYDHall_yard",180) if not yard then return end K.yard=yard K.write()
+        for k=1,Market.STANDS do local p=yard:WaitForChild("Lot"..k,20) local q=p and p:WaitForChild("Look",10) if q then q.Triggered:Connect(function() local r=K.lots[k] K.open("buy",type(r)=="table" and r.k or nil) end) end end
+        local s=yard:WaitForChild("Terminal",20) local q=s and s:WaitForChild("Look",10) if q then q.Triggered:Connect(function() K.open("buy") end) end
+    end)
+    local offer
+    local function mark(on,id)
+        if not on then if offer then offer:Destroy() offer=nil end return end
+        if offer then return end
+        offer=Instance.new("ScreenGui") offer.Name="NYDSellHere" offer.ResetOnSpawn=false offer.IgnoreGuiInset=true offer.DisplayOrder=30 offer.Parent=player:WaitForChild("PlayerGui")
+        local vp=workspace.CurrentCamera.ViewportSize local k=clamp(min(vp.X/844,vp.Y/390),.8,1.4) if vp.X<vp.Y then k=clamp(vp.X/390,.8,1.4) end
+        local b=button(offer,"Sell","ПРОДАТЬ ЭТУ МАШИНУ",0,0,270*k,50*k,T.red,0xFFFFFF,17*k,function() mark(false) K.open("sell",id) end) b.AnchorPoint=Vector2.new(.5,0) b.Position=UDim2.new(.5,0,0,(vp.X<vp.Y and 250 or 92)*k)
+        local e=Instance.new("UIStroke") e.Color=rgb(T.yellow) e.Thickness=2.5 e.ApplyStrokeMode=Enum.ApplyStrokeMode.Border e.Parent=b
+    end
+    function K.tick(dt)
+        if orbit and orbit.f.Parent then orbit.a+=dt*.35 local r=orbit.w/orbit.h<1.25 and 47 or 38 orbit.cam.CFrame=CFrame.lookAt(V(math.sin(orbit.a)*r,r*.26,-math.cos(orbit.a)*r),V(0,1.9,0)) end
+        if K.on then local ch=player.Character local h=ch and ch:FindFirstChildOfClass("Humanoid") if player:GetAttribute("OnFoot") and h and h.Health<=0 then K.close() end return end
+        local id=player:GetAttribute("NYDOwnDriving") local v=c.car() local on=false
+        if id and index[id] and not player:GetAttribute("OnFoot") and not street.menu and v and (v.speed and abs(v.speed)<9) and (Motors[index[id]].price or 0)>0 and not Motors[index[id]].auctionOnly and not Motors[index[id]].robux then
+            local p=base:PointToObjectSpace(V(v.x,base.Position.Y,v.z)) on=abs(p.X-Market.PAD.x)<Market.PAD.w and abs(p.Z-Market.PAD.z)<Market.PAD.d
+        end
+        if on~=(offer~=nil) then mark(on,id) end
+    end
+    return K
+end
+return Market
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -22056,6 +22654,17 @@ do
         table.insert(M,like(q[2],{name=string.upper(q[1]),title=q[3],series=q[4],kind=q[5],color=q[6],asset=q[1],id=q[1],price=q[7],mass=q[8],class=4,
             top=q[9],accel=q[10],grip=q[11],slide=q[12],red=q[13],tone=q[14],gears=q[15],rad=q[16],track=q[17],axle=q[18],rim=1,belly=q[19],eye=q[20],seat=q[21],spokes=q[22],accent=q[23],steal=q[7]>=20000}))
     end
+end
+-- R89: the armoured car of the squad and of the army, the carrier with its gun. armour: the share of a blow that gets through
+for _,q in ipairs({
+    {id="street_swat",title="S.W.A.T.",series="BASTION",paint=0x15181D,fence=21000,asset="bastion",squad="swat",police=true,mass=5600,armour=.35},
+    {id="street_bastion",title="ARMY",series="BASTION",paint=0x4B5238,fence=22000,asset="bastion",squad="army",police=true,mass=5600,armour=.35},
+    {id="street_btr",title="ARMY",series="CARRIER 8X8",paint=0x4C5338,fence=26000,asset="btr",cannon=true,hatch=true,squad="army",police=true,mass=12800,armour=.18},
+}) do
+    local big=q.asset=="btr"
+    for k,v in pairs({name=big and "CARRIER" or "BASTION",kind="МАШИНА С УЛИЦЫ",street=true,hidden=true,steal=false,price=0,color=1,top=big and 128 or 178,accel=big and 22 or 30,grip=.96,slide=.9,red=big and 3200 or 3900,tone=.62,
+        gears=big and {24,44,66,88,108,128} or {30,58,88,118,150,178},rad=big and 1.789 or 1.999,track=big and 3.761 or 3.25,axle=big and 6.904 or 6.352,belly=1.2,eye=big and 8.1 or 7.2,seat=big and -5.6 or -1.4,spokes=5,accent=0x8E938A}) do if q[k]==nil then q[k]=v end end
+    table.insert(M,like(3,q))
 end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
@@ -25108,8 +25717,8 @@ police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-
  sek_t3={grid={x={-3.623,0.000,3.623},y={0.000,2.542,5.084},z={-8.415,-5.430,-2.446,0.538,3.522,6.507,9.491}},doors={L={x=-3.27,z=-3.514,z1=1.826,y0=0.655,y1=4.678},R={x=3.269,z=-3.514,z1=1.826,y0=0.655,y1=4.678}},exhaust={{-1.111,1.037,9.14},{1.111,1.037,9.14}},dims={front=-8.36,rear=9.44,width=7.15,height=5.03,axle=5.062,rad=1.191,track=2.646},lamps={h={2.30,2.33,-7.24},t={2.10,2.49,9.24}},steer={c={-1.34,3.0139,-1.5825},n={0,0.3907,0.9205},r=0.73}},
  evo30_v3={grid={x={-3.216,-1.619,-0.023,1.573,3.169},y={0.000,1.653,3.305,4.958},z={-7.435,-6.008,-4.581,-3.153,-1.726,-0.299,1.128,2.556,3.983,5.410,6.837,8.265}},doors={L={x=-2.998,z=-3.197,z1=1.483,y0=0.606,y1=4.566},R={x=2.952,z=-3.197,z1=1.483,y0=0.606,y1=4.566}},exhaust={{-1.09,0.877,7.91},{1.09,0.877,7.91}},dims={front=-7.39,rear=8.21,width=6.28,height=4.91,axle=4.63,rad=1.102,track=2.596},lamps={h={1.89,1.94,-6.85},t={1.94,2.32,7.91}},steer={c={-1.34,2.8886,-1.539},n={0,0.3907,0.9205},r=0.65}},
  evo30_t3={grid={x={-3.216,-0.023,3.169},y={0.000,2.479,4.958},z={-7.435,-4.819,-2.202,0.415,3.031,5.648,8.265}},doors={L={x=-2.998,z=-3.197,z1=1.483,y0=0.606,y1=4.566},R={x=2.952,z=-3.197,z1=1.483,y0=0.606,y1=4.566}},exhaust={{-1.09,0.866,7.91},{1.09,0.866,7.91}},dims={front=-7.39,rear=8.21,width=6.28,height=4.91,axle=4.63,rad=1.102,track=2.596},lamps={h={1.89,1.94,-6.85},t={1.85,2.34,7.91}},steer={c={-1.34,2.8886,-1.539},n={0,0.3907,0.9205},r=0.65}},
- bastion_v3={grid={x={-4.357,-2.193,-0.029,2.134,4.298},y={0.000,2.822,5.644,8.465},z={-10.375,-8.511,-6.647,-4.784,-2.920,-1.056,0.807,2.671,4.534,6.398,8.262,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.652,9.78},{1.365,2.652,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.11,3.92,10.01}}},
- bastion_t3={grid={x={-4.354,-0.029,4.295},y={0.000,4.233,8.465},z={-10.383,-6.965,-3.547,-0.129,3.289,6.707,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.621,9.78},{1.365,2.621,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.07,3.94,10.01}}},
+ bastion_v3={grid={x={-4.357,-2.193,-0.029,2.134,4.298},y={0.000,2.822,5.644,8.465},z={-10.375,-8.511,-6.647,-4.784,-2.920,-1.056,0.807,2.671,4.534,6.398,8.262,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.652,9.78},{1.365,2.652,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.11,3.92,10.01}},steer={c={-1.4,5.9827,-3.1447},n={0,0.4384,0.8988},r=0.76}},
+ bastion_t3={grid={x={-4.354,-0.029,4.295},y={0.000,4.233,8.465},z={-10.383,-6.965,-3.547,-0.129,3.289,6.707,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.621,9.78},{1.365,2.621,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.07,3.94,10.01}},steer={c={-1.4,5.9827,-3.1447},n={0,0.4384,0.8988},r=0.76}},
  btr_v3={grid={x={-4.621,-2.311,0.000,2.311,4.621},y={0.000,2.111,4.223,6.334},z={-11.878,-9.787,-7.696,-5.605,-3.514,-1.424,0.667,2.758,4.849,6.940,9.031,11.122}},doors={L={x=-4.38,z=-4.578,z1=2.292,y0=0.984,y1=5.84},R={x=4.38,z=-4.578,z1=2.292,y0=0.984,y1=5.84}},exhaust={},dims={front=-11.83,rear=11.07,width=9.14,height=6.28,axle=6.904,rad=1.789,track=3.761},lamps={h={3.49,4.63,-9.80},t={2.75,4.50,10.98}}},
  btr_t3={grid={x={-4.616,0.000,4.616},y={0.000,3.797,7.595},z={-13.391,-9.308,-5.225,-1.141,2.942,7.025,11.109}},doors={L={x=-4.375,z=-4.573,z1=2.747,y0=0.983,y1=7.012},R={x=4.375,z=-4.573,z1=2.747,y0=0.983,y1=7.012}},exhaust={},dims={front=-11.83,rear=11.07,width=9.14,height=6.28,axle=6.904,rad=1.789,track=3.761},lamps={h={3.49,4.63,-9.79},t={2.75,4.50,10.96}}},
 }
@@ -35586,6 +36195,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         end
     end
     -- Bullets from the client: find the struck traffic car.
+    local bodyOf -- R89: shots at parked cars called it before it existed
     function flow:shot(part,pos,harm,dir,normal)
         for _,a in ipairs(self.cars) do
             if a.obj and part:IsDescendantOf(a.obj) then
@@ -35722,7 +36332,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         a.cool=math.min(a.cool,self.time+.2)
     end
     -- police cars across the road: not part of the traffic, but as movable
-    local function bodyOf(p)
+    function bodyOf(p)
         return p.body or {x=p.x,y=p.y or .08,z=p.z,yaw=p.yaw,velocity=0,kind=0,lane=0,cool=0,wreck=true,obj=p.car,id=0,extra=0,dims=measure(p.car),mass=weigh(p.car) or 1500,parked=p}
     end
     -- R81: a parked car is a car and not a wall: it is shoved away by its weight, dented, and stays where it was pushed to
@@ -36221,7 +36831,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     a.worn=worn
                     -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
                     local M3=G.motors and G.motors[a.kind]
-                    a.obj=(G.trafficModel3 and M3 and M3.asset and (G.trafficModel3(M3.asset.."_v3",a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
+                    a.obj=(G.trafficModel3 and M3 and M3.asset and (not M3.cannon and G.trafficModel3(M3.asset.."_v3",a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
                     a.hurt=a.damage>0 a.worst=0
                     a.obj.Parent=parent
                     a.last=goal
@@ -36317,6 +36927,7 @@ VOICE.r64_velaro_notte=VOICE.r63_velaro
 -- R88: the old cars of the yard
 VOICE.puck={"i4",.93,.85,1,0,-1,"hard",.2} VOICE.kasten={"i4",.8,.78,2,1,-4,"hard",.08} VOICE.stamm={"i4",.76,.76,2,1,-5,"hard",.05} VOICE.lord={"i6",.9,.82,1,0,-3,"hard",.1}
 VOICE.treff={"i6",.98,.92,1,1,0,"hard",.25} VOICE.funfer={"i6",.93,.94,2,1,0,"hard",.3} VOICE.sek={"us8",.92,.88,3,0,-4,"deep",.15} VOICE.evo30={"i4",1.02,1,0,2,2,"hard",.6}
+VOICE.street_swat={"de8",.72,1,4,-1,-6,"deep",.1,turbo=.6} VOICE.street_bastion=VOICE.street_swat VOICE.street_btr={"de8",.6,1.1,5,-1,-8,"deep",.05,turbo=.8} -- R89
 VOICE.street_gpolice=VOICE.gelande VOICE.street_garmy=VOICE.gelande -- R83
 VOICE.street_police={"us8",.96,.9,2,0,-2,"deep",.2} VOICE.street_police97={"us8",.99,.92,2,1,-1,"deep",.2}
 Mixer.VOICE=VOICE
@@ -38693,6 +39304,8 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"funfer_v3",113503418837218},{"funfer_t3",72727572776793},
     {"sek_v3",112311425013659},{"sek_t3",72488774990353},
     {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
+    -- R89: the armoured car of the squad and the army, the carrier (its light body carries a fixed turret)
+    {"bastion_v3",104429350578300},{"bastion_t3",100206898831469},{"btr_v3",94746701368135},{"btr_t3",112963829106408},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -38704,7 +39317,7 @@ local CABIN_ASSETS={
     {"cab_sw80",116342543198599},{"cab_urban",117231627414468},{"cab_lb85",139407524184433},{"cab_cq89",96499182587575},{"cab_taxi90",133701872060480},{"cab_alamo",135141247728650},{"cab_carter",122046481481182},
     {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
     {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
-    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
+    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_bastion",100310749874872},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
     {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
@@ -39870,13 +40483,17 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
     elseif op=="hijack" and typeof(arg)=="Vector3" then
         -- The auction edition is never a stealable roadside model; its shared base asset remains mapped normally.
         if type(car0)=="number" and Atelier.motors and Atelier.motors[car0] and Atelier.motors[car0].auctionOnly then return end
-        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or p:GetAttribute("Ride") or not root or not ((root.Position-arg).Magnitude<=20) then return end
+        local tank=how=="tank" or how=="tank2" -- R89: a carrier of the army is long
+        if p:GetAttribute("InStore") or p:GetAttribute("InApartment") or not p:GetAttribute("OnFoot") or p:GetAttribute("Ride") or not root or not ((root.Position-arg).Magnitude<=(tank and 26 or 20)) then return end
+        if tank then if not Force.take(p,how,root.Position) then return end how="police" end
+        if Atelier.cannonCar(car0) and not tank then return end
         carAt[p]=arg carStamp[p]=os.clock() p:SetAttribute("CarPos",arg) p:SetAttribute("NoCar",false) p:SetAttribute("NYDOwnDriving",nil)
         p:SetAttribute("Stolen",type(car0)=="number" or nil)
         toCar(p)
         Wanted.changed(p,.5)
         if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0,how) else Atelier.hustle.drop(p) end end
         if how=="police" then Wanted.add(p,1,"police_car") end
+    elseif op=="cannon" and typeof(arg)=="Vector3" then if Atelier.armour then Atelier.armour.fire(p,arg) end -- R89
     elseif op=="alarm" and typeof(arg)=="Vector3" then -- R83: the last pick broke in the lock of a parked car
         if not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>30 then return end
         Atelier.alarmAt=Atelier.alarmAt or setmetatable({},{__mode="k"})
@@ -39942,8 +40559,14 @@ function Atelier.blow(v,by,kind) -- the car of player v goes up
     return true
 end
 local function parked(v) return not carAt[v] or v:GetAttribute("NoCar") or v:GetAttribute("Studio") or v:GetAttribute("InParking") or (v:GetAttribute("ShopVisit") or 0)~=0 or (Atelier.calm[v] or 0)>os.clock() end
+-- R89: what the player drives, by his stolen car or his own
+Atelier.byId={} for _,m in ipairs(require(store:WaitForChild("Motors"))) do if m.id then Atelier.byId[m.id]=m end end
+function Atelier.driven(p) local id=Atelier.hustle and Atelier.hustle.model(p) or p:GetAttribute("NYDOwnDriving") return id and Atelier.byId[id] or nil end
+function Atelier.cannonCar(i) local m=type(i)=="number" and require(store.Motors)[i] return m and m.cannon==true or false end
+Force.share=function(p) local m=Atelier.driven(p) return m and m.armour or 1 end
 function Atelier.hurtCar(v,amount,by)
     if parked(v) or amount<=0 then return end
+    amount*=Force.share(v)
     local left=math.max(0,(v:GetAttribute("CarHealth") or 100)-amount)
     if left<=0 then Atelier.blow(v,by) else v:SetAttribute("CarHealth",left) end
     if by then armsRemote:FireClient(by,"mark",left<=0 and 3 or 1) if stars(by)==0 then Wanted.add(by,1,"car") end end
@@ -40075,6 +40698,7 @@ function Atelier.launch(p,c,k,w,origin,dir,params)
         Atelier.detonate(f,at)
     end)
 end
+Atelier.armour=require(store:WaitForChild("Armour")).server({rootOf=rootOf,carAt=carAt,motor=Atelier.driven,launch=Atelier.launch})
 Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitForChild("Cops")))
 Force.downed=function(p,kind) Wanted.add(p,1,kind=="air" and "heli" or "armour") end
 do
@@ -40280,7 +40904,7 @@ do
     if not ok then warn("[NYD] auction: "..tostring(err)) end
     ok,err=pcall(function()
         Atelier.estate=require(store:WaitForChild("Estate")).server({R=R,copter=function() return Atelier.copter end,Motors=require(store:WaitForChild("Motors")),Economy=Economy,PRICES=PRICES,profile=profile,
-            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,players=function() return Players:GetPlayers() end,
+            store=store,foot=footRemote,stars=stars,rootOf=rootOf,toCar=toCar,carAt=carAt,auction=Atelier.auction,Market=require(store:WaitForChild("Market")),players=function() return Players:GetPlayers() end,
             showcaseParking=function(p) return Atelier.showcaseParking[p],Atelier.showcaseIndex[p],carStamp[p] end,
             hustle=function() return Atelier.hustle end,career=Atelier.career,
             touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
@@ -40292,6 +40916,19 @@ do
             end})
     end)
     if not ok then warn("[NYD] estate: "..tostring(err)) end
+    -- R90: cars from hand to hand
+    ok,err=pcall(function()
+        local Market,EstateM=require(store:WaitForChild("Market")),require(store:WaitForChild("Estate")) local yard for _,d in ipairs(R.dealers) do if d.id=="yard" then yard=EstateM.frame(R,d) end end
+        local hall_ local board=function() hall_=hall_ or workspace:FindFirstChild("NYDHall_yard") Market.boards(hall_,workspace:GetAttribute("NYDMarket"),Atelier.byId,EstateM.money) end
+        Atelier.market=Market.server({changed=board,store=store,Motors=require(store:WaitForChild("Motors")),Works=require(store:WaitForChild("Works")),Economy=Economy,PRICES=PRICES,profile=profile,publish=publish,
+            save=function(p) task.spawn(saveWallet,p) end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,
+            guest=function(p) return Atelier.estate and Atelier.estate.guests and Atelier.estate.guests.isGuest(p) or false end,stars=stars,rootOf=rootOf,players=function() return Players:GetPlayers() end,
+            share=function(p) if Atelier.estate and Atelier.estate.share then Atelier.estate.share(p) end end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
+            step=function(p) local at=carAt[p] if not at or not Atelier.estate then return false end local q=yard:PointToObjectSpace(at) if math.abs(q.X)>66 or q.Z<-122 or q.Z>76 then return false end
+                return Atelier.estate.leaveAt(p,yard*CFrame.new(Market.PAD.x-13.5,3.4,Market.PAD.z+4)*CFrame.Angles(0,math.pi,0)) end})
+        task.spawn(function() for _=1,120 do board() if hall_ then return end task.wait(1.5) end end)
+    end)
+    if not ok then warn("[NYD] market: "..tostring(err)) end
     ok,err=pcall(function() require(store:WaitForChild("Radio")).server({store=store,profile=profile,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end}) end)
     if not ok then warn("[NYD] radio: "..tostring(err)) end
 end
@@ -41448,7 +42085,7 @@ command=function(key)
     elseif key=="garage" then if trial.bench or not G.estate then toGarage() else G.estate.home() end
     elseif key=="music" then if G.radio then G.radio.toggle() end
     elseif key=="settings" then if G.estate then G.estate.settings() end
-    elseif key=="hop" then if spec.police then G.sirenOn=not G.sirenOn elseif G.works then G.works.cycle(spec,v.speed) end
+    elseif key=="hop" then if spec.cannon then if G.cannon then G.cannon.fire() end elseif spec.police then G.sirenOn=not G.sirenOn elseif G.works then G.works.cycle(spec,v.speed) end
     elseif key=="map" then if G.openMap then G.openMap() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
@@ -41757,7 +42394,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R88" versionTag.Parent=hud
+versionTag.Text="NYD R89" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -41990,7 +42627,7 @@ function street.visibleFrom(from,observer)
     return workspace:Raycast(from,target-from,params)==nil
 end
 -- R55: the police behind the wheel live in module Chase (roads, roles, search, road blocks)
-local chase=module("Chase").client({G=G,R=R,D=D,Motors=Motors,flow=flow,street=street,player=player,ui=ui,scene=scene,ny=ny,vehicles=vehicles,sound=sound,foot=footRemote,
+local chase=module("Chase").client({armour=module("Armour"),G=G,R=R,D=D,Motors=Motors,flow=flow,street=street,player=player,ui=ui,scene=scene,ny=ny,vehicles=vehicles,sound=sound,foot=footRemote,
     look=function() return index*100+(tonumber(paint) or 0) end})
 if ui.radar then ui.radar.cops=street.cops ui.radar.wanted=function() return player:GetAttribute("Wanted") or 0 end end
 local cashPop=Instance.new("TextLabel")
@@ -42061,7 +42698,8 @@ function G.badge()
         if spec.doors and k.e.side and k.e.cat=="P" then k.part.Color=Color3.fromRGB(236,238,240)
         elseif spec.army and k.e.cat=="C" then k.part.Color=Color3.fromRGB(52,56,42) k.part.Reflectance=.02 end
     end
-    rig.bar=module("Chase").bar(rig.body,kit.name,rig.body.PrimaryPart.CFrame)
+    rig.bar=spec.squad~="army" and not spec.cannon and module("Chase").bar(rig.body,kit.name,rig.body.PrimaryPart.CFrame) or nil
+    if spec.squad then module("Armour").boards(rig.body,rig.body.PrimaryPart.CFrame,spec.squad) end
     rig.barLit=nil
     if G.glideForget then G.glideForget(rig.body) end
 end
@@ -42088,6 +42726,15 @@ function street.copDoors(x,z)
         local ok,far=chase.takable(k,x,z)
         if ok and street.copCar(k) and (not bd or far<bd) then best,bd=k,far end
     end end
+    -- R89: the carriers of the army; they are long, so what counts is the way to their side
+    for _,n in ipairs({"tank","tank2"}) do
+        local u=street.force and street.force[n]
+        if u and not u.down and not u.exit and u.frame and u.Hull then
+            local p=u.frame:PointToObjectSpace(Vector3.new(x,u.frame.Position.Y,z)) local dx,dz=math.max(0,abs(p.X)-4.4),math.max(0,abs(p.Z)-11)
+            local far=dx*dx+dz*dz
+            if far<10^2 and (not bd or far<bd) then best,bd=u,far u.tank=n end
+        end
+    end
     local pr=street.copPrompt
     if not best then if pr and pr.Enabled then pr.Enabled=false end street.copBest=nil return end
     if not pr or not pr.Parent then
@@ -42096,29 +42743,41 @@ function street.copDoors(x,z)
         pr.Triggered:Connect(function() if street.copBest then street.takeCop(street.copBest) end end)
         street.copPrompt=pr
     end
-    if pr.Parent~=best.model.PrimaryPart then pr.Parent=best.model.PrimaryPart end
-    pr.ObjectText=best.unit=="army" and "Машина армии" or "Полицейская машина"
+    local at=best.tank and best.Hull or best.model.PrimaryPart
+    if pr.Parent~=at then pr.Parent=at end
+    pr.MaxActivationDistance=best.tank and 18 or best.unit=="army" and 13 or best.unit=="swat" and 13 or 11 pr.HoldDuration=best.tank and 1.8 or .8
+    pr.ObjectText=best.tank and "БТР армии" or best.unit=="army" and "Броневик армии" or best.unit=="swat" and "Броневик спецназа" or "Полицейская машина"
     street.copBest=best
     if not pr.Enabled then pr.Enabled=true end
 end
 -- which car of the list it is
 function street.copCar(k)
     local kit=k.model:GetAttribute("Kit") or ""
-    local want=k.unit=="army" and "street_garmy" or kit:find("^gclass") and "street_gpolice" or kit=="police97_t3" and "street_police97" or kit=="police_t3" and "street_police" or nil
+    local want=k.tank and "street_btr" or kit:find("^bastion") and (k.unit=="army" and "street_bastion" or "street_swat") or k.unit=="army" and "street_garmy" or kit:find("^gclass") and "street_gpolice" or kit=="police97_t3" and "street_police97" or kit=="police_t3" and "street_police" or nil
     if not want then return end
     for i,m in ipairs(Motors) do if m.id==want then return i end end
 end
 function street.takeCop(k)
     local _,hrp=character()
     if not street.on or street.menu or not hrp then return end
+    if k.tank then -- R89: the server owns the carriers and gives one away only to somebody who stands beside it
+        local pick,u,n=street.copCar(k),k,k.tank if not pick or street.force[n]~=u or u.down or not u.frame then return end
+        local p,l=u.frame.Position,u.frame.LookVector if (p-hrp.Position).Magnitude>24 then return end
+        if street.copPrompt then street.copPrompt.Enabled=false street.copPrompt.Parent=nil end street.copBest=nil
+        local stub=Instance.new("Model") street.force.event("drop",n)
+        street.seize({x=p.X,y=p.Y,z=p.Z,yaw=math.atan2(l.X,-l.Z)},stub,pick,n) stub:Destroy()
+        ui:message(input.TouchEnabled and "БТР ВАШ  •  ОГОНЬ: КНОПКА СПРАВА" or "БТР ВАШ  •  ОГОНЬ: КЛАВИША H",4.5,now)
+        return
+    end
     local ok,far=chase.takable(k,hrp.Position.X,hrp.Position.Z)
     local pick=ok and far<16^2 and street.copCar(k)
     if not pick then return end
     local model=k.model
     if street.copPrompt then street.copPrompt.Enabled=false street.copPrompt.Parent=nil end street.copBest=nil
     local at=chase.steal(k) if not at then return end
-    G.sirenOn=true
+    G.sirenOn=k.unit~="army"
     street.seize(at,model,pick,"police")
+    if k.unit=="army" then ui:message("БРОНЕВИК ВАШ  •  ПУЛИ ЕГО ПОЧТИ НЕ БЕРУТ",4,now) return end
     ui:message((input.TouchEnabled and "УГНАНО  •  СИРЕНА: КНОПКА СПРАВА" or "УГНАНО  •  СИРЕНА: КЛАВИША H").."  •  ВСЕ УСТУПАЮТ",4,now)
 end
 street.block=function() return chase.block end
@@ -42513,6 +43172,8 @@ local function render(delta)
     if not (garage and G.studio) then G.safe("crowds",crowds,walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
     if G.heist then G.safe("heist",G.heist.tick,math.min(delta,.12),walker) end
     if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end
+    if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
+    if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
@@ -42627,7 +43288,7 @@ local function render(delta)
         end
         if G.career then score=score+G.career.chain(v,dt,contact,trial.active or trial.bench) end -- R55: the chain of good driving
         ui:update(v,spec,trial,score,now,dt)
-        ui:hopButton(spec.police or G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
+        ui:hopButton(spec.cannon or spec.police and spec.squad~="army" or not spec.street and G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.cannon and (G.cannon and G.cannon.ready() and "ОГОНЬ ИЗ ПУШКИ" or "ЗАРЯЖАЕТСЯ…") or spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
         if damageUi then damageUi(v,rig.skin,now) end
     end
     effects:tick(dt)
@@ -42819,6 +43480,9 @@ do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.i
     if ok then G.story=res else warn("[NYD] story: "..tostring(res)) end end
 do local ok,res=pcall(function() local wall return module("Liberty").client({G=G,R=R,player=player,street=street,parent=scene,mix=mix,store=root,car=function() return v end,cars=function() return flow.cars end,say=function(text) ui:message(text,3.4,now) end,
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Market").client({G=G,R=R,player=player,street=street,Motors=Motors,Estate=module("Estate"),Works=module("Works"),palette=palette,freeze=G.freeze,car=function() return v end,
+    garage=function() return G.estate and G.estate.garage() or {} end,look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,chime=function() mix:chime() end}) end) if ok then G.market=res else warn("[NYD] market: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Armour").client({G=G,street=street,camera=camera,player=player,foot=footRemote,car=function() return v,rig,spec end,garage=function() return garage end}) end) if ok then G.cannon=res else warn("[NYD] cannon: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Yard").client({G=G,R=R,Estate=module("Estate")}) end) if ok and res.frame then G.yard=res elseif not ok then warn("[NYD] yard: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Yard=module("Yard"),Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)
     if ok then G.showroom=res if G.copter then res.add(G.copter.hall) end else warn("[NYD] showrooms: "..tostring(res)) end end
@@ -43027,6 +43691,26 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

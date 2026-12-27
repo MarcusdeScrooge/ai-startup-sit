@@ -1521,6 +1521,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         end
     end
     -- Bullets from the client: find the struck traffic car.
+    local bodyOf -- R89: shots at parked cars called it before it existed
     function flow:shot(part,pos,harm,dir,normal)
         for _,a in ipairs(self.cars) do
             if a.obj and part:IsDescendantOf(a.obj) then
@@ -1657,7 +1658,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         a.cool=math.min(a.cool,self.time+.2)
     end
     -- police cars across the road: not part of the traffic, but as movable
-    local function bodyOf(p)
+    function bodyOf(p)
         return p.body or {x=p.x,y=p.y or .08,z=p.z,yaw=p.yaw,velocity=0,kind=0,lane=0,cool=0,wreck=true,obj=p.car,id=0,extra=0,dims=measure(p.car),mass=weigh(p.car) or 1500,parked=p}
     end
     -- R81: a parked car is a car and not a wall: it is shoved away by its weight, dented, and stays where it was pushed to
@@ -2156,7 +2157,7 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     a.worn=worn
                     -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
                     local M3=G.motors and G.motors[a.kind]
-                    a.obj=(G.trafficModel3 and M3 and M3.asset and (G.trafficModel3(M3.asset.."_v3",a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
+                    a.obj=(G.trafficModel3 and M3 and M3.asset and (not M3.cannon and G.trafficModel3(M3.asset.."_v3",a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
                     a.hurt=a.damage>0 a.worst=0
                     a.obj.Parent=parent
                     a.last=goal

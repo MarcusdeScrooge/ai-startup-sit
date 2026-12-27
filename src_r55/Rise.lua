@@ -115,7 +115,7 @@ function Rise.client(c)
     local tints={0xFFD27A,0xFF7A6B,0x8FE0C0,0x9FC8FF,0xFFFFFF}
     function K.salute(f)
         if G.effects==false then return end
-        local p=Instance.new("Part") p.Name="NYDSalute" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=V(1,1,1) p.CFrame=C(f.mid.Position.X,f.y+(f.house and 60 or 120),f.mid.Position.Z) p.Parent=workspace
+        local p=Instance.new("Part") p.Name="NYDSalute" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Transparency=1 p.Size=V(1,1,1) p.CFrame=C(f.mid.Position.X,(f.y or 0)+(f.house and 60 or 120),f.mid.Position.Z) p.Parent=workspace
         task.spawn(function()
             for i=1,12 do
                 local a=Instance.new("Attachment") a.Position=V(sin(i*2.4)*46,((i*37)%50)-10,cos(i*2.4)*46) a.Parent=p
