@@ -1,4 +1,4 @@
-local PART={careerA=true,careerB=true}
+local PART={works=true,workshop64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,66 +4627,135 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("careerA",function()
-VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car
-local function now_(what)local s=Q.book()report(what,"| step",s.step,"xp",s.xp,"level",player:GetAttribute("Level"),player:GetAttribute("Title"),"cash",Q.cash(),"letters",#s.log,"last",Q.log(),"unread",K.unread,"goal line",K.test.aim.Visible,"nav",G.life.nav and G.life.nav.name)end
-if Q.book().welcome=="pending"then remote("CareerNet"):FireServer("welcome","story")Q.till(function()return Q.book().welcome=="story"end,3)end
-assert(not Q.book().skip,"existing story regression failed to opt in")
-now_("arrival")local start=Q.cash()
-local want={}local function reached(k,what)local ok=Q.till(function()return Q.book().step>=k end,8)now_((ok and "ok "or "NOT ")..what)if not ok then note("STORY stuck at "..what)end end
-wait_(1)call("CareerNet","phone")K.open()frames(2)report("phone open",K.test.view()~=nil)reached(2,"phone")K.close()
-local go=press("паркинг")or press("Паркинг")if go then go()end reached(3,"lift")
-G.estateNet:FireServer("drive","kanzo")reached(4,"drive out")wait_(1)
-local p=Car.at(R,module("Life"),Car.first.steps[4])Q.car(p+Vector3.new(24,0,0))reached(5,"NIGHT OWL")
-local s=Q.book()local x0,c0,st0=s.xp,Q.cash(),s.step
-PlayersServer.PlayerRemoving:Fire(me)wait_(1)report("left: profile gone",H.profile[me]==nil)
-PlayersServer.PlayerAdded:Fire(me)Q.till(function()return H.profile[me]~=nil end,10)wait_(.5)remote("CareerNet"):FireServer("hello")G.estateNet:FireServer("ready")wait_(3)
-s=Q.book()report("came back: step",st0,"->",s.step,"xp",x0,"->",s.xp,"cash",c0,"->",Q.cash(),"room",player:GetAttribute("InApartment"),"letters",#s.log)if s.step~=st0 or s.xp<x0 or Q.cash()<c0 then note("REJOIN lost progress")end
-p=Car.at(R,module("Life"),Car.first.steps[5])Q.car(p)reached(6,"rolls for Theo")report("answer without the clock",table.find(Q.book().log,"first:5:late")~=nil)
-Q.car(p)wait_(.6)Q.race("race1",1,module("Life").tracks[1].length*2)reached(7,"race")report("won line",table.find(Q.book().log,"first:6:ok")~=nil)
-local w=Car.cards[1]Q.foot(Vector3.new(R.origin+w[2],w[3],w[4]))reached(8,"postcard")report("album",Q.book().cards.c1,"place found",Q.book().finds.river,"weather line",Q.log(),Q.book().log[#Q.book().log-1])
-p=Car.at(R,module("Life"),Car.first.steps[8])Q.foot(p)reached(9,"dealer")
-K.open()frames(2)K.test.page("wish")frames(2)remote("CareerNet"):FireServer("goal","nonsense")wait_(.6)report("nonsense goal",Q.book().goal)remote("CareerNet"):FireServer("goal","ironvale")reached(10,"goal")K.close()
-near(R.flats[1].door.Position)wait_(.3)local e=press("Войти",R.flats[1].title)if e then e()end reached(11,"home")wait_(1)now_("story over")report("money of the story with places, tasks and levels",Q.cash()-start,"titles",Q.book().titles.story,"side open",K.guiding()==false)
-for _,id in ipairs(Q.book().log)do local a,b=Car.line(id)if not a or not b or not Car.who[a]then note("LETTER without text "..id)end end
+guard("works",function()
+report("material variants",G.carVariants,G.carbonVariants)do local MS=REAL:GetService("MaterialService")local l={}for _,q in ipairs(MS:GetChildren())do local ok,c=pcall(function()return tostring(q.StudsPerTile).."/"..q.BaseMaterial.Name end)l[#l+1]=q.Name..":"..tostring(c)end report("in the service",table.concat(l," "))for _,k in ipairs({"ColorMap","MetalnessMap","RoughnessMap","StudsPerTile","BaseMaterial"})do local ok,e=pcall(function()local q=Instance.new("MaterialVariant")if k=="BaseMaterial"then q[k]=Enum.Material.Metal elseif k=="StudsPerTile"then q[k]=3 else q[k]="rbxassetid://78788706059130"end q.Parent=MS end)report("  ",k,ok,e)end end
+VIEW=Vector2.new(844,390)wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end
+local Works=module("Works")local W=G.works local pr=H.profile[me]pr.cash=400000 for _,id in ipairs({"maywald","hai","sonder","kaban","suprema"})do pr.owned[id]=true end player:SetAttribute("Cash",400000)player:SetAttribute("Owned",'["kanzo","maywald","hai","sonder","kaban","suprema"]')
+G.estateNet:FireServer("modlist","maywald")G.estateNet:FireServer("mod","maywald","hood",3)wait_(1)report("outside the studio nothing is sold",pr.cash==400000,player:GetAttribute("Mods"))
+local function variants()local n={}for _,k in ipairs(rig.skin.parts)do local q=k.part.MaterialVariant if q=="NYDForged"or q=="NYDTwill"then local z=q..":"..tostring(k.e.panel)n[z]=(n[z]or 0)+1 end end local l={}for k,x in pairs(n)do l[#l+1]=k.."="..x end table.sort(l)return table.concat(l," ")end
+local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
+for _,id in ipairs({"hai","maywald","kaban","sonder","suprema"})do
+G.estateNet:FireServer("tune",id)wait_(1.6)report(id,"studio",garage,"kit",rig.kit and rig.kit.name,"slots")command("works")frames(3)
+local T=W.test local names={}for _,x in ipairs(T.slots())do names[#names+1]=x.id..":"..table.concat((function()local q={}for i=1,#x.opts do q[i]=Works.price(spec,x.id,i)end return q end)(),"/")end report("  ",W.open,table.concat(names,"  "))
+for i,x in ipairs(T.slots())do T.go(i)for o=1,#x.opts do T.pick(o)frames(2)end end
+if id=="hai"or id=="maywald"then
+local c0=pr.cash T.slot("hood")T.pick(3)frames(2)report("   preview hood",variants())T.buy()wait_(.8)report("   bought hood",c0-pr.cash,player:GetAttribute("Mods"))
+T.slot("trim")T.pick(2)T.buy()wait_(.8)report("   trim",variants())T.slot("chrome")T.pick(2)T.buy()wait_(.8)T.slot("rims")T.pick(4)T.buy()wait_(.8)T.slot("low")T.pick(3)T.buy()wait_(.8)
+local c1=pr.cash T.slot("hood")T.pick(1)T.buy()wait_(.8)report("   taken off for free",c1==pr.cash,variants())T.pick(3)T.buy()wait_(.8)report("   put back for free",c1==pr.cash,variants(),"low",rig.low)
+pr.cash=10 player:SetAttribute("Cash",10)T.slot("finish")T.pick(4)T.buy()wait_(.8)report("   no money: nothing",pr.cash==10,(player:GetAttribute("Mods"):find("finish"))==nil)pr.cash=300000 player:SetAttribute("Cash",300000)
+end
+if id=="sonder"then T.slot("air")T.pick(2)frames(20)report("   active suspension shown in the studio",rig.air~=nil,W.hop.mode)T.buy()wait_(.8)end
+W.close()frames(4)report("   closed",W.open,"menu back",ui.menuFrame:FindFirstChild("works").Visible,"hop",W.hop.mode)
+command("park")wait_(1.6)
+end
+local before=player:GetAttribute("Mods")G.estateNet:FireServer("tune","kaban")wait_(1.5)
+for _,x in ipairs({{"kaban","hood",3},{"kaban","air",2},{"kaban","rims",99},{"kaban","rims",1.5},{"kaban","rims","2"},{"spectra","rims",2},{"kaban","nothing",2},{5,5,5},{"kaban",{},2}})do G.estateNet:FireServer("mod",x[1],x[2],x[3])wait_(.6)end report("wrong orders change nothing",before==player:GetAttribute("Mods"),"cash",pr.cash)
+command("park")wait_(1.5)report("cars in the park",shown_())local with=0 for _,s in pairs(G.estate.shown)do for _,q in ipairs(s.m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then with+=1 end end end report("forged parts on the parked cars",with)
+H.dirty[me]=true H.saveWallet(me)local d=dataStore("NYD_Wallet_1")report("saved",REAL:GetService("HttpService"):JSONEncode(d:GetAsync("u"..me.UserId).life.mods or{}))
+G.estateNet:FireServer("drive","maywald")wait_(1.8)report("in the street",spec.id,variants(),"button",W.can(spec))flow.enabled=false
+for mode=1,2 do command("hop")local lo,hi,wl,wh,pi_,ro=1e9,-1e9,1e9,-1e9,0,0 for i=1,240 do frames(1)local b,w=rig.body.PrimaryPart.CFrame,rig.wheels[1].model:GetPivot().Y lo=math.min(lo,b.Y)hi=math.max(hi,b.Y)wl=math.min(wl,w)wh=math.max(wh,w)local x,_,z=b:ToOrientation()pi_=math.max(pi_,math.abs(x))ro=math.max(ro,math.abs(z))end wait_(.4)
+report("mode",mode,"Hop",player:GetAttribute("Hop"),string.format("body %.2f wheels %.2f pitch %.1f roll %.1f",hi-lo,wh-wl,math.deg(pi_),math.deg(ro)),"crash",v.serial)end
+v.speed=80 frames(20)wait_(.4)report("fast: calm again",W.hop.mode,rig.air==nil,player:GetAttribute("Hop"))v.speed=0 command("hop")frames(5)command("hop")frames(5)command("hop")frames(30)report("switched off",W.hop.mode,rig.air==nil)
+G.estate.home()G.estate.home()wait_(1.8)status("home")G.estateNet:FireServer("drive","kanzo")wait_(1.6)report("plain car has no button",W.can(spec)==false)G.estateNet:FireServer("hop",1)wait_(.4)report("server says no",player:GetAttribute("Hop"))flow.enabled=true
+local m=G.trafficModel3("maywald_v3",0x101010,nil,W.mine("maywald"))m.Parent=workspace local at=CFrame.new(v.x+12,.055,v.z)local n=0 for _,q in ipairs(m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then n+=1 end end
+local tyre for _,q in ipairs(m:GetChildren())do if q.Name:find("WFLT")then tyre=q end end local a,b=1e9,-1e9 for i=1,60 do local y,p1,r1,up=Works.pose(1,i/30,1)G.wheelGround(m,at*CFrame.new(0,up,0))m:PivotTo(at*CFrame.new(0,y,0)*CFrame.Angles(p1,0,r1))G.rollWheels(v.x,v.z,1/30)a=math.min(a,tyre.Position.Y)b=math.max(b,tyre.Position.Y)if i%20==0 then task.wait()end end
+report("other player's car: forged",n,string.format("tyre moves %.2f",b-a))m:Destroy()
 end)
-guard("careerB",function()
-VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local net_=remote("CareerNet")local Lf=module("Life")
-local pr=H.profile[me]pr.life={radar={},home="studio"}local s=Q.book()report("old save: step",s.step,"xp",s.xp,"level",(Car.level(s.xp)))
-pr.life.career={xp=0/0,step=-4,log=7,run={id="nope",step="x"},prog="?",paid={1},goal={},title=5,finds=false}s=Q.book()report("damaged save: step",s.step,"xp",s.xp,"run",s.run,"goal",s.goal,"prog",#s.prog,"paid",#s.paid)if s.xp~=0 or s.step~=1 or s.run then note("DAMAGED save not mended")end
-s.step=5 net_:FireServer("take","medal")wait_(.7)report("story taken too early",s.run~=nil)net_:FireServer("skip",true)wait_(.7)report("skipped",s.skip)wait_(.5)
-Q.car(Vector3.new(R.origin-640,0,3000))wait_(1.5)s.day=Car.day()local x0,c0=s.xp,Q.cash()
-local bad={0/0,1/0,-5,"x",{},true,1e99,false}for i=1,100 do for _,op in ipairs({"chain","goal","title","take","drop","skip","hello","phone","give",5,{}})do net_:FireServer(op,bad[i%#bad+1],bad[(i+3)%#bad+1])end if i%10==0 then wait_(.2)end end
-for i=1,100 do net_:FireServer("chain",1e9,1e9)footRemote:FireServer("earn",4000)if i%10==0 then wait_(.3)end end wait_(1)
-report("nonsense: xp gained",s.xp-x0,"cash gained",Q.cash()-c0,"title",s.title,"goal",s.goal,"skip",s.skip)if s.xp-x0>60 or Q.cash()-c0>400 then note("CHEAT pays")end s.skip=true
-local dn for k=0,4 do if Car.tasks(k)[1].kind=="near"then dn=k+20000-20000%5 end end if Car.tasks(dn)[1].kind~="near"then for k=dn,dn+5 do if Car.tasks(k)[1].kind=="near"then dn=k end end end Car.day=function()return dn end
-index=1 spawn()place({x=R.origin-640+4.6,y=0,z=3900,yaw=0})flow.enabled=false wait_(.6)x0=s.xp local r0=score
-for n=1,460 do v.speed=110 v.yaw=0 v.travel=0 v.slide=n<200 and .6 or 0 v.x=R.origin-640+4.6 flow.protect=flow.time+3 if n%50==0 and n<260 then K.near()end render(1/30)if n%10==0 then task.wait(.32)end if n==150 then local a,b,_,f=K.line()report("chain shows",a,b,f and string.format("%.2f",f))end if n==385 then report("chain banked",K.line())end end
-flow.enabled=true wait_(1)report("chain: xp",s.xp-x0,"best",s.stats.chain,"points",math.floor(score-r0),"near today",s.prog[1])
-place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0 for n=1,60 do if n==2 or n==4 or n==6 then K.near()end if n<3 then v.speed=105 end render(1/30)end report("after a real crash, serial",v.serial,K.line())command("reset")frames(4)
-s.finds.stage=1 player:SetAttribute("Wanted",0)
-for _,m in ipairs(Car.side)do
-local at=Car.stand(R,Lf,m.at).Position local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}local fl=workspace:Raycast(at+Vector3.new(0,5,0),Vector3.new(0,-12,0),rs)
-Q.foot(at+Vector3.new(3,0,0))wait_(.8)local text=K.offer(at.X+3,at.Z,3,v)local actor=false for _,q in ipairs(K.test.cast)do if q.story and q.story.id==m.id then actor=q.model~=nil end end
-net_:FireServer("take",m.id)Q.till(function()return s.run~=nil end,3)
-if not s.run then note("STORY not taken "..m.id)else
-local c1,x1=Q.cash(),s.xp
-for k,step in ipairs(m.steps)do
-local to=Car.at(R,Lf,step)
-if step.kind=="go"then
-if step.hours then workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)Q.foot(to)wait_(1.5)report("   at noon",s.run and s.run.step)workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-6*60)end
-if step.car then Q.car(to)wait_(1.5)report("   wrong car: still on",s.run and s.run.step)pr.life.car=step.car end
-if step.foot then Q.foot(to)else Q.car(to)end
-elseif step.event=="race"then Q.car(to)wait_(.6)Q.race(step.id,2,Lf.tracks[3].length)report("   second place: still on",s.run and s.run.step)wait_(6)Q.car(to)wait_(.4)Q.race(step.id,1,Lf.tracks[3].length)
-elseif step.event=="radar"then Q.car(to)wait_(.8)G.lifeNet:FireServer("radar",step.id,180)wait_(.6)report("   too slow: still on",s.run and s.run.step)G.lifeNet:FireServer("radar",step.id,214)
-elseif step.event=="fish"then Q.foot(to)wait_(.8)for q=1,step.need do local bite=false local cn=G.lifeNet.OnClientEvent:Connect(function(op)if op=="bite"then bite=true end end)G.lifeNet:FireServer("cast",step.spot)Q.till(function()return bite end,10)cn:Disconnect()G.lifeNet:FireServer("hook")wait_(2.2)end end
-Q.till(function()return not s.run or s.run.step>k end,5)
+guard("workshop64",function()
+VIEW=Vector2.new(844,390)wait_(2)
+local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.3)end
+local W,Works=G.works,module("Works")local pr=H.profile[me]local ids={"hai","r63_sirocco","r63_velaro"}
+assert(W and pr,"workshop unavailable")
+local optimized=type(Works.previewRig)=="function"
+local have={}for _,m in ipairs(Motors)do have[m.id]=m end
+for _,id in ipairs(ids)do assert(have[id],"missing actual catalogue car "..id)pr.owned[id]=true end
+pr.cash=500000 player:SetAttribute("Cash",pr.cash)
+player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode({"studio","kanzo",ids[1],ids[2],ids[3]}))
+G.quality=1 flow.quality=1 G.automatic=false
+local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
+local function snapshot()
+local found={}
+local function remember(key,p)
+if not p:IsA("MeshPart")then return end
+local sa=p:FindFirstChildOfClass("SurfaceAppearance")
+local a={Color=p.Color,Material=p.Material,MaterialVariant=p.MaterialVariant,Reflectance=p.Reflectance,Transparency=p.Transparency,
+LocalTransparencyModifier=p.LocalTransparencyModifier,TextureID=p.TextureID,MeshId=p.MeshId,Size=p.Size,Surface=sa~=nil}
+if sa then
+a.Tint=sa.Color
+for _,k in ipairs({"ColorMap","NormalMap","MetalnessMap","RoughnessMap"})do local ok,v=pcall(function()return sa[k]end)if ok then a[k]=v end end
 end
-report("story",m.id,s.side[m.id]and "done"or "NOT DONE","offer",text,"person",actor,"floor",fl and string.format("%.1f %s",fl.Position.Y,fl.Instance.Name),"cash",Q.cash()-c1,"xp",s.xp-x1,"last",Q.log())
-if not s.side[m.id]then note("STORY not finished "..m.id)s.run=nil end
+assert(not found[key],"duplicate snapshot key "..key)found[key]=a
+end
+for _,k in ipairs(rig.skin.parts or{})do
+if k.e.cat=="P"or k.e.cat=="K"or k.e.cat=="C"or k.e.cat=="G"or k.e.cat=="I"then remember("body:"..k.part.Name,k.part)end
+end
+for i,w in ipairs(rig.wheels or{})do for j,p in ipairs(w.model:GetDescendants())do
+if p:IsA("MeshPart")then remember("wheel:"..i..":"..j..":"..p.Name,p)end
+end end
+if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static or{})do
+if p.Name:match("^C_leather_")or p.Name:match("^C_soft_")or p.Name:match("^C_fabric_")or p.Name:match("^C_wood_")or p.Name:match("^C_carbon_")then remember("cabin:"..p.Name,p)end
+end end
+return found
+end
+local function parity(a,b,label)
+local n=0 for name,x in pairs(a)do
+local y=b[name]assert(y,label..": part missing "..name)
+for k,v in pairs(x)do assert(y[k]==v,label..": "..name.." "..k.." differs")end
+for k,v in pairs(y)do assert(x[k]==v,label..": "..name.." "..k.." extra")end
+n+=1
+end
+for name in pairs(b)do assert(a[name],label..": extra part "..name)end
+return n
+end
+local function metric(ts)table.sort(ts)local sum=0 for _,t in ipairs(ts)do sum+=t end return string.format("mean %.3f ms median %.3f worst %.3f",sum/#ts,ts[math.ceil(#ts/2)],ts[#ts])end
+local T=W.test
+for _,id in ipairs(ids)do
+G.estateNet:FireServer("tune",id)wait_(1.5)
+assert(spec.id==id and rig.kit and rig.kit.v3,"actual source vehicle did not enter studio "..id)
+command("works")frames(3)assert(W.open,"workshop did not open")
+local cargo=pr.cash local raw=player:GetAttribute("Mods")
+local slots={{"finish",2,3},{"rims",3,4},{"cal",2,4},{"chrome",2,3},{"glass",2,3},{"trim",4,5},{"upholstery",3,4},{"cabintrim",2,3}}
+for _,q in ipairs(slots)do
+local slot,a,b=q[1],q[2],q[3]
+if Works.fits(spec,slot)then
+T.slot(slot)frames(5)
+if(slot=="upholstery"or slot=="cabintrim")and id=="hai"then
+local until_=os.clock()+15
+while not(rig.cabin and rig.cabin.inside)and os.clock()<until_ do wait_(.25)frames(4)end
+assert(rig.cabin and rig.cabin.inside,"real legacy cabin unavailable")
+end
+local original=rig local initialSpec=spec local born=rig.body.PrimaryPart
+local ts={}local first,n=nil,0
+for i,opt in ipairs({a,b,a,b,a})do
+local t=os.clock()T.pick(opt)ts[#ts+1]=(os.clock()-t)*1000
+if rig==original then n+=1 end
+frames(3)
+assert(spec.accel==initialSpec.accel and spec.top==initialSpec.top,"cosmetic preview changed drivetrain")
+if i==1 then first=snapshot()elseif i==3 or i==5 then parity(first,snapshot(),"cumulative "..id.." "..slot)end
+end
+if optimized then assert(n==5 and rig.body.PrimaryPart==born,"cosmetic preview rebuilt actual rig "..id.." "..slot)else assert(n==0,"baseline unexpectedly reused")end
+local direct=snapshot()
+spawn()frames(3) 
+local parts=parity(direct,snapshot(),"full-rebuild parity "..id.." "..slot)
+report("WORKSHOP64",id,slot,"reused",n,"matching parts",parts,metric(ts))
 end
 end
-report("title of the city",s.titles.city,"theo",s.titles.theo,"level",player:GetAttribute("Level"))
+assert(pr.cash==cargo and player:GetAttribute("Mods")==raw,"preview changed wallet or save")
+T.slot("engine")T.pick(1)frames(2)local r=rig local stock=spec.accel
+T.pick(2)frames(3)assert(rig~=r and spec.accel>stock,"engine did not rebuild/tune")T.pick(1)frames(2)
+T.slot("trim")T.pick(4)frames(3)r=rig T.pick(2)frames(3)assert(rig~=r,"carbon must rebuild")r=rig T.pick(4)frames(3)assert(rig~=r,"carbon rollback must rebuild")
+T.slot("upholstery")T.pick(4)T.buy()wait_(.8)
+assert(W.mine(id).upholstery==4 and pr.cash==cargo-Works.price(spec,"upholstery",4),"purchase or save failed")
+T.pick(3)frames(3)W.close()frames(4)
+assert(not G.workshopCabin and G.mods.upholstery==4,"preview leaked after closing")
+command("works")frames(3)T.slot("upholstery")frames(4)
+local installed=snapshot()T.pick(4)frames(3)parity(installed,snapshot(),"saved installation "..id)
+W.close()command("park")wait_(1.4)
+end
+H.dirty[me]=true H.saveWallet(me)
+local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+for _,id in ipairs(ids)do assert(d.life.mods[id].on.upholstery==4,"saved appearance missing "..id)end
+report("WORKSHOP64","all real source/legacy cosmetic states matched full rebuild; physics/carbon fallback and saved rollback passed",optimized)
 end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)

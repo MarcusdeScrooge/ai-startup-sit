@@ -1,4 +1,4 @@
-local PART={start=true,music=true,softlock=true}
+local PART={careerC=true,owner=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4589,39 +4589,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("music",function()
-local t0=os.clock()while not G.radio and os.clock()-t0<20 do wait_(.5)end
-local M=G.radio report("radio",M~=nil)if not M then return end
-H.profile[me].owned.spectra=true G.estateNet:FireServer("home")wait_(1)
-player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(1.5)status("in the car")
-for _,vw in ipairs({Vector2.new(844,390),Vector2.new(390,844),Vector2.new(1280,720)})do VIEW=vw frames(3)command("music")frames(2)for _,t in ipairs({"radio","aux","fav"})do M.setTab(t)frames(1)end command("music")frames(2)end
-VIEW=Vector2.new(844,390)command("music")frames(2)
-for _,s in ipairs(module("Radio").stations)do M.tune(s)local t=os.clock()repeat wait_(.3)until M.sound.IsLoaded or os.clock()-t>6 local st=M.state()report(s.id,"track",st.title,"loaded",st.loaded,"length",math.floor(M.sound.TimeLength),string.format("after %.1f s",os.clock()-t))end
-M.setTab("aux")M.find("night city drive")local t=os.clock()repeat wait_(.3)until M.state().results>0 or os.clock()-t>12 local st=M.state()report("search",st.results,st.state,M.results[1]and M.results[1][2],M.results[1]and M.results[1][3])
-if M.results[1]then M.play(M.results,1)wait_(1.5)report("aux plays",M.state().title,M.state().loaded)end
-M.find("1842801942")wait_(1)report("by number",M.state().title)
-local r=invokes.RadioNet(me,"fav",1842801942,"Rock","APM")report("favourites",#r)invokes.RadioNet(me,"fav",1842801942)
-M.pause()wait_(1.5)report("paused, volume",string.format("%.2f",M.sound.Volume))M.pause()wait_(1.5)report("again",string.format("%.2f",M.sound.Volume))
-v.speed=0 footAction()wait_(2)report("on foot",street.on,"volume",string.format("%.2f",M.sound.Volume),"playing",M.sound.IsPlaying)
-end)
-guard("softlock",function()
-local function cab()return rig and rig.cabin and rig.cabin.inside==true end
-local function hid()local n=0 for _,k in ipairs(rig.skin and rig.skin.parts or{})do if k.part.LocalTransparencyModifier>.9 then n+=1 end end return n end
-wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
-place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
-cameraMode=3 setMode()local t=os.clock()while not cab()and os.clock()-t<30 do wait_(1)end
-report("cockpit: cabin",cab(),"body parts hidden",hid())
-G.photo.open()frames(4)report("photo from the cockpit: open",G.photo.active,"cabin",cab(),"hidden",hid())G.photo.close()frames(3)report("  back: cabin",cab())
-footAction()wait_(1.5)report("got out of the cockpit view: foot",street.on,"cabin",cab(),"hidden",hid())
-G.photo.open()frames(4)report("photo on foot",G.photo.active,"menu",street.menu)
-player:SetAttribute("OnFoot",false)task.wait(.1)frames(3)report("taken away meanwhile: photo",G.photo.active,"menu",street.menu,"screen",pg.NYDPhoto.Enabled,"cabin again",cab())
-cameraMode=1 setMode()
-local pr=H.profile[me]H.profile[me]=nil H.career.leave(me)H.career.join(me)me:SetAttribute("Level",nil)
-root:WaitForChild("CareerNet"):FireServer("hello")task.wait(1.2)local before=me:GetAttribute("Level")H.profile[me]=pr task.wait(1.6)
-report("early hello: level before the save",before,"after",me:GetAttribute("Level"))
-local d=dataStore("NYD_Wallet_1")d:SetAsync("u424242",{cash=5150,owned={"kanzo"},life={}})
-local ok,e=pcall(H.loadWallet,{UserId=424242})local x=d:GetAsync("u424242")report("left while loading:",ok,e,"cash",x and x.cash,"lock",x and x.lock~=nil)
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4660,6 +4627,39 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
+guard("careerC",function()
+VIEW=Vector2.new(844,390)wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()s.skip=true
+local d0=Car.day()for d=0,8 do Car.day=function()return d0+d+(d>=5 and 3 or 0)end wait_(.7)
+local list=Car.tasks(Car.day())local before,x0=Q.cash(),s.xp
+for i,t in ipairs(list)do
+for n=1,t.need+3 do if s.paid[i]==0 then
+if t.kind=="visit"then for _,id in ipairs(t.places)do local w=Car.places[Car.placeBy[id]]Q.car(Vector3.new(R.origin+w[3],0,w[4]))wait_(.9)end
+elseif t.kind=="walk"then break elseif t.kind=="km"or t.kind=="near"or t.kind=="chain"then break
+else Q.S.event(me,t.kind,"race"..(n%4+1),1,200)end end end
+end
+report("day",d,list[1].kind,list[2].kind,list[3].kind,"| progress",table.concat(s.prog,"/"),"paid",table.concat(s.paid,"/"),"series",s.days,"cash",Q.cash()-before,"xp",s.xp-x0)
+end
+local list=Car.tasks(Car.day())for i=1,3 do s.prog[i]=0 s.paid[i]=0 end s.been={}local days=s.days local c0=Q.cash()
+for i,t in ipairs(list)do s.prog[i]=t.need-1 end s.been={}Q.S.poke(me)wait_(.5)report("all three: series",days,"->",s.days,"cash",Q.cash()-c0)c0=Q.cash()Q.S.poke(me)wait_(.5)report("again",Q.cash()-c0)
+local missing={}for i,w in ipairs(Car.places)do local e,_,al=R.near(R.origin+w[3],w[4])local px,pz=R.origin+w[3],w[4]local how="far from a road"if e then local cx,cz=e.a.x+e.dx*al,e.a.z+e.dz*al if(cx-px)^2+(cz-pz)^2<w[5]^2 then px,pz=cx,cz how=nil end end Q.car(Vector3.new(px,0,pz))wait_(1.1)if not s.finds[w[1]]or how then missing[#missing+1]=w[1].." "..tostring(how).." found "..tostring(s.finds[w[1]])end end report("places",#Car.places,"problems",#missing,table.concat(missing," ; "))
+local bad={}local op=OverlapParams.new()op.FilterDescendantsInstances={player.Character}op.RespectCanCollide=true local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}rs.RespectCanCollide=true
+for i,w in ipairs(Car.cards)do local p=Vector3.new(R.origin+w[2],w[3],w[4])Q.foot(p)wait_(.7)local fl=workspace:Raycast(p+Vector3.new(0,5,0),Vector3.new(0,-11,0),rs)local parts=workspace:GetPartBoundsInBox(CFrame.new(p+Vector3.new(0,3.6,0)),Vector3.new(2.4,4.4,2.4),op)
+local wall=""for _,q in ipairs(R.walls)do if math.abs(w[2]-q[1])<q[3]/2+1 and math.abs(w[4]-q[2])<q[4]/2+1 and w[3]<q[6]and w[3]>=q[5]-1 then wall="in a wall"end end
+local free=0 for a_=0,7 do local g=a_/8*math.pi*2 if not workspace:Raycast(p+Vector3.new(0,3,0),Vector3.new(math.cos(g)*14,0,math.sin(g)*14),rs)then free+=1 end end
+if not s.cards["c"..i]or not fl or#parts>0 or wall~=""or free<2 then bad[#bad+1]=string.format("%d %s got %s floor %s inside %d %s %s free %d",i,w[1],tostring(s.cards["c"..i]),fl and string.format("%.1f",fl.Position.Y)or "none",#parts,parts[1]and parts[1].Name or "",wall,free)end end report("postcards",#Car.cards,"problems",#bad,table.concat(bad," ; "))
+wait_(1)report("titles",s.titles.guide,s.titles.post,"last letters",Q.log(),"level",player:GetAttribute("Level"),"cash",Q.cash())
+for _,q in ipairs(Car.side)do local at=Car.stand(R,module("Life"),q.at).Position local parts=workspace:GetPartBoundsInBox(CFrame.new(at+Vector3.new(0,3.4,0)),Vector3.new(2,4.4,2),op)if#parts>0 and not parts[1]:FindFirstAncestor("NYDPeople")then report("person inside something",q.id,parts[1].Name)end end
+s.xp=0 local x=0 for n=1,49 do x+=Car.need(n)end report("reputation for level 50",x,"level at one less",(Car.level(x-1)),"at it",(Car.level(x)),"far beyond",(Car.level(x*3)))
+local c1=Q.cash()local sum=0 for n=2,50 do sum+=Car.gift(n)end Q.S.give(me,x)wait_(.6)report("level now",player:GetAttribute("Level"),player:GetAttribute("Title"),"paid",Q.cash()-c1,"expected",sum,"locked colour 18",K.locked(18))c1=Q.cash()Q.S.give(me,5000)wait_(.5)report("beyond the top paid",Q.cash()-c1)
+G.estateNet:FireServer("look","kanzo",18,1)wait_(.5)report("reward colour kept",player:GetAttribute("Paints"))s.xp=0 G.estateNet:FireServer("look","kanzo",18,1)wait_(.5)report("reward colour refused at level 1",player:GetAttribute("Paints"))
+Q.car(Vector3.new(R.origin-640,0,2225))wait_(1)local t=os.clock()for i=1,600 do K.tick(1/60,v)end report(string.format("phone tick %.4f ms",(os.clock()-t)/600*1000))t=os.clock()for i=1,200 do Q.S.pulse(me)end report(string.format("server pulse %.4f ms per player",(os.clock()-t)/200*1000))
+end)
+guard("owner",function()
+wait_(1)report("ordinary player starts with",H.profile[me].cash)local id=over.UserId
+over.UserId=3555868066 H.profile[me]=nil H.loadWallet(me)report("owner",me.UserId,"cash",H.profile[me].cash,"shown",player:GetAttribute("Cash"),"has maywald",H.profile[me].owned.maywald)
+H.profile[me].cash=123 H.dirty[me]=true H.saveWallet(me,true)H.profile[me]=nil H.loadWallet(me)report("spent, came back",H.profile[me].cash)
+H.profile[me].cash=5e7 H.dirty[me]=true H.saveWallet(me,true)H.profile[me]=nil H.loadWallet(me)report("more is kept",H.profile[me].cash)over.UserId=id
+end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
