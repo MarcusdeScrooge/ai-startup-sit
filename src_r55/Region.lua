@@ -181,6 +181,8 @@ R.dealers={
     {id="auto",lot=8,name="BROADWAY AUTO",tag="ПЕРВАЯ СЕРЬЁЗНАЯ МАШИНА",desc="Автосалон: машины до $110,000. Вход пешком",class=1,tier=1},
     {id="apex",lot=12,name="APEX MOTORSPORT",tag="СПОРТКАРЫ И СУПЕРКАРЫ",desc="Спорткары и суперкары. Коллекционный аукцион на площадке APEX. Вход пешком",class=2,tier=2},
     {id="house",lot=20,name="ALDERMONT HOUSE",tag="ЛЮКС И БОЛЬШИЕ ВНЕДОРОЖНИКИ",desc="Автосалон: люкс и большие внедорожники. Вход пешком",class=3,tier=3},
+    -- R88: an open yard with old cheap cars, the nearest one to the first flat (module Yard)
+    {id="yard",lot=67,name="UNCLE MO",tag="ДЁШЕВО И НА ХОДУ",desc="Площадка старых машин: от $9,000. Вход пешком",class=4,tier=4,open=true},
 }
 function R.greenUse(i)
     local g=R.greens[i]

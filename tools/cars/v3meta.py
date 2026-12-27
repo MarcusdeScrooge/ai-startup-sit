@@ -24,6 +24,7 @@ KITS=[('civic_v3','civic'),('e46_v3','bmw_e46gtr'),('challenger_v3','demon'),('p
       ('coupe_v3','sportcoupe'),('iron_v3','ironvale69'),('lt80_t3','fairheaven80_lod'),('sw80_t3','wagon80_lod'),('urban_t3','urban10_lod'),('lb85_t3','lightbody85_lod'),('cq89_t3','conquer89_lod'),
       ('vantor_v3','rrs23'),('kaveria_v3','kaveria'),('regent_v3','ghostk'),('spectra_v3','goblin12'),('aervelto_v3','aervelto'),('serafina_v3','six6c'),('valor_v3','valore'),('torvane_v3','urusk'),('maywald_v3','maywald'),('hai_v3','hai'),('sonder_v3','sonder'),('kaban_v3','kaban'),('suprema_v3','suprema'),
       ('saba_v3','saba95'),('phoenix_v3','phoenix71'),('asti_v3','asti89'),('tozzo_v3','tozzo98'),('kirir_v3','kiri94r'),('rod_v3','rod33'),('canyon_v3','canyon75'),('zhiga_v3','zhiga07'),('alamo_t3','alamo78_lod'),('carter_t3','carter98_lod'),('illinois_t3','illinois90_lod'),('murphy_t3','murphy92_lod'),('kiri_t3','kiri94_lod'),('sialia_t3','sialia68_lod'),('trinity_t3','trinity03_lod'),('negot_t3','negot80_lod'),('chapman_t3','chapman73_lod'),('ace_t3','ace11_lod'),('taxi90_t3','illtaxi90_lod'),('police97_t3','murphy97_lod'),('ambul_t3','shvanamb_lod'),('travel_t3','shvantrav_lod'),('lct_t3','lct95_lod')]
+if len(sys.argv)>1: KITS=[tuple(a.split('=')) for a in sys.argv[1:]]   # kit=source ...: only these, put into Geometry.lua in place
 def num(x,d=3): return ('%.*f'%(d,x)).rstrip('0').rstrip('.') if d!=3 else '%.3f'%x
 out=['G.V3={']
 for kit,src in KITS:
@@ -39,5 +40,12 @@ for kit,src in KITS:
     print(kit,lamps)
     out.append(f" {kit}={{{grid},{doors},{ex},{dims}{lamps}{steer}}},")
 out.append('}')
-open('/home/claude/out_cars/v3meta.lua','w').write('\n'.join(out)+'\n')
+if len(sys.argv)>1:
+    import re; p='/home/claude/ai-startup-sit/src_r55/Geometry.lua'; g=open(p).read()
+    for (kit,_),l in zip(KITS,out[1:-1]):
+        m=re.search(r'^ ?%s=\{.*$'%kit,g,re.M); st=re.search(r',steer=\{.*?r=[\d.]+\}',m[0]) if m else None
+        if m: g=g.replace(m[0],l if not st or 'steer=' in l else l[:-2]+st[0]+'},')
+        else: i=g.index('G.V3={'); k=g.index('\n}\n',i)+1; g=g[:k]+l+'\n'+g[k:]
+    open(p,'w').write(g)
+else: open('/home/claude/out_cars/v3meta.lua','w').write('\n'.join(out)+'\n')
 print('\n'.join(o[:160] for o in out))

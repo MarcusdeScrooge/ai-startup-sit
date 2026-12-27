@@ -229,3 +229,13 @@ R87, вещи в залах бутиков (модели с Sketchfab, CC BY 4.0
 - «Free Sunglasses Set (LowPoly)», berkgedik, https://sketchfab.com/3d-models/2fd738be560d4d07b83bc4a3ab97c0c9
 - «Black Metal Vintage Restaurant Chair», artsandmaterials, https://sketchfab.com/3d-models/e2184c439089442c89788390446e8584
 - «Midcentury Harvey Probber Armchair», eireni, https://sketchfab.com/3d-models/e54f711755a54b119b364fe6fcbfd821
+
+R88, старые машины (модели с Sketchfab, CC BY 4.0; знаки и номера убраны, части разрезаны, упрощены, перекрашены, марки свои):
+- PUCK GT: «VW Golf 2», teofels, https://sketchfab.com/3d-models/c9f47e2e291241d2a490adab1d1ca921
+- KASTEN 24: «Volvo 240 styled sedan car downloadable», robinmikart, https://sketchfab.com/3d-models/66697669831b47cea7874fc8c4544e74
+- STAMM 230: «Abandoned Mercedes Benz Moroccan Taxi», robinmikart, https://sketchfab.com/3d-models/badd01911fb84d1fb8ec146a9c5752d3
+- LORD 320: «Mercedes-Benz E-class W124 (unfinished)», San.Dro, https://sketchfab.com/3d-models/4b468dbe4b6d4ca994bc7066b90781e2
+- TREFF 46: «BMW E46 MSport», ngon_3d, https://sketchfab.com/3d-models/614c2f1660474178a1d4717b7492d1c7
+- FUNFER 34: «BMW E34 [stance style]», myedsu, https://sketchfab.com/3d-models/ffe1a3a1bcb34e0bb80f1aa41c9edb46
+- SEK 560: «MB W126 sec», turbopurr, https://sketchfab.com/3d-models/5584f655cba54a8b9c9455c61ad761d6
+- EVO 30 SPORT: «LowPoly BMW E30 M3», Ivan_Mudriakov, https://sketchfab.com/3d-models/3f9a1520a68f4fcc933c5900794cd460

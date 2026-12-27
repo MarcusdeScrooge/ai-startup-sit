@@ -89,6 +89,15 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     -- Restore two previously uploaded, genuinely rigid LOW LOD bodies from the local
     -- credited manifest. The existing Traffic.model legacy lookup/fallback is unchanged.
     {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
+    -- R88: old cheap cars of the yard UNCLE MO, whole and light bodies
+    {"puck_v3",84645062368667},{"puck_t3",70998231222529},
+    {"kasten_v3",100771786350352},{"kasten_t3",118507241477369},
+    {"stamm_v3",126099077597107},{"stamm_t3",132530776949418},
+    {"lord_v3",75949447459073},{"lord_t3",134333636298854},
+    {"treff_v3",134132042869070},{"treff_t3",133793338969762},
+    {"funfer_v3",113503418837218},{"funfer_t3",72727572776793},
+    {"sek_v3",112311425013659},{"sek_t3",72488774990353},
+    {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -100,7 +109,8 @@ local CABIN_ASSETS={
     {"cab_sw80",116342543198599},{"cab_urban",117231627414468},{"cab_lb85",139407524184433},{"cab_cq89",96499182587575},{"cab_taxi90",133701872060480},{"cab_alamo",135141247728650},{"cab_carter",122046481481182},
     {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
     {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
-    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_zhiga",125367391851866},
+    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
+    {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
 if VXR_ASSET_ID>0 then

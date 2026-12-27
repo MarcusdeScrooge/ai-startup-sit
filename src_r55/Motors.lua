@@ -165,6 +165,25 @@ for _,q in ipairs({{id="street_gpolice",title="MERZEN",series="POLICE 63",paint=
     q.class=nil
     table.insert(M,q)
 end
+-- R88: old cheap cars of the yard UNCLE MO (class 4), the first steps of the price ladder. Bodies are people's own free models (CREDITS.md),
+-- the makers are ours. They also drive in the streets. Append only.
+do
+    local list={
+        -- id, base profile, title, series, engine, colour, price, mass, top, accel, grip, slide, red, tone, gears, rad, track, axle, belly, eye, seat, spokes, accent
+        {"puck",1,"VOLKEN","PUCK GT 1.8","1.8 I4   /   FWD   /   5 MT",1,9000,980,198,37,.96,1.1,6600,1.16,{42,72,106,142,198},1.103,2.537,4.491,.5,3.9,.7,8,0xB3261E},
+        {"kasten",3,"NORDVALL","KASTEN 24","2.3 I4   /   RWD   /   4 MT",12,11500,1290,186,34,.93,1.24,5800,.92,{44,82,128,186},1.138,2.454,4.726,.55,4.1,.7,8,0x5E8A6A},
+        {"stamm",3,"MERZEN","STAMM 230","2.3 I4   /   RWD   /   4 MT",10,13500,1360,184,34,.92,1.22,5400,.88,{42,80,126,184},1.135,2.538,5.046,.55,4.0,.7,8,0xC9B48A},
+        {"lord",3,"MERZEN","LORD 320","3.2 I6   /   RWD   /   5 AT",6,16500,1480,232,42,.98,1.12,6400,.9,{52,92,138,186,232},1.139,2.781,4.92,.5,3.9,.6,5,0xA08C6C},
+        {"treff",2,"BAVARO","TREFF 46","2.8 I6   /   RWD   /   5 MT",2,18500,1430,236,43,1.01,1.14,6700,1.0,{48,82,124,176,236},1.189,2.775,5.0,.48,3.8,.6,5,0x5C8AC8},
+        {"funfer",2,"BAVARO","FUNFER 34","3.4 I6   /   RWD   /   5 MT",11,21000,1560,242,45,1.0,1.16,6500,.95,{50,86,130,184,242},1.168,2.694,5.031,.48,3.8,.6,10,0x8E867A},
+        {"sek",3,"MERZEN","SEK 560","5.6 V8   /   RWD   /   4 AT",7,23500,1750,246,45,.97,1.18,5600,.76,{64,118,180,246},1.191,2.646,5.062,.5,3.9,.6,5,0xB08C4C},
+        {"evo30",2,"BAVARO","EVO 30 SPORT","2.5 I4   /   RWD   /   5 MT",5,26000,1200,248,48,1.06,1.2,7400,1.1,{54,92,138,190,248},1.102,2.596,4.63,.48,3.7,.6,8,0xC8362E},
+    }
+    for _,q in ipairs(list) do
+        table.insert(M,like(q[2],{name=string.upper(q[1]),title=q[3],series=q[4],kind=q[5],color=q[6],asset=q[1],id=q[1],price=q[7],mass=q[8],class=4,
+            top=q[9],accel=q[10],grip=q[11],slide=q[12],red=q[13],tone=q[14],gears=q[15],rad=q[16],track=q[17],axle=q[18],rim=1,belly=q[19],eye=q[20],seat=q[21],spokes=q[22],accent=q[23],steal=q[7]>=20000}))
+    end
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.

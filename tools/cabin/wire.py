@@ -14,6 +14,7 @@ def lua(x):
     if isinstance(x,list): return '{'+','.join(lua(v) for v in x)+'}'
     return '{'+','.join('%s=%s'%(k,lua(v)) for k,v in x.items() if v is not None)+'}'
 def id_of(name): r=MAN.get('models/'+name+'.glb'); return int(r['assetId']) if r else None
+W=[] if __name__!='__main__' else W
 if 'numbers' in W:
     p=G+'Server.lua'; s=open(p).read(); miss=[]
     for c,f in bodies.BODY.items():

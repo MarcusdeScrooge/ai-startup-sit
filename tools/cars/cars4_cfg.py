@@ -132,3 +132,25 @@ _B=lambda w,y0,y1,z0,z1:(-w/2,w/2,y0,y1,z0,z1)
 for n,q in dict(maywald=dict(hood=['gls_hood'],boot=['gls_tailgate']),hai=dict(hood=['p084_'],boot=['p023_','p033_']),sonder=dict(hood=['sw222_hood'],boot=['sw222_trunk']),
   suprema=dict(hood=[_B(6.6,2.1,3.3,-7.2,-1.5)],boot=[_B(4.4,2.6,3.5,5.6,7.7)]),gclass_c=dict(hood=['AMG_hood']),rrs23=dict(hood=[_B(6.7,3.5,4.5,-8.0,-2.5)],boot=[_B(5.6,2.7,4.6,7.8,9.0)]),
   urusk=dict(hood=[_B(6.0,2.9,4.1,-8.4,-3.4)],boot=[_B(4.8,2.4,4.4,6.9,8.6)]),kaveria=dict(hood=['Bonnet']),civic=dict(hood=[_B(5.3,2.0,3.2,-7.4,-3.1)]),sportcoupe=dict(hood=['hood_car-body'],boot=['trunk_car-body'])).items(): CARS[n]['carbon']=q
+
+# R88: old cheap cars (prep88.py cleans the sources). length in studs = 3.57 per metre
+OLD='/home/claude/work/cars88/clean/%s.glb'
+ALLOY=dict(rin=.66,n=8,w0=.15,w1=.13,dish=.05,concave=.10,col='b9bdc3',cal=None)
+for n,L,w in (('w124',16.9,2.75),('w126',17.8,2.7),('v240',17.3,2.8),('taxi',17.0,2.75),('golf',14.6,2.75),('e46',16.2,2.7),('e34',17.0,2.7),('e30',15.6,2.7)):
+    cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=26000,wheel=1700)
+CARS['w124'].update(doors=2,make=dict(rin=.68,n=5,w0=.20,w1=.26,dish=.04,concave=.10,col='b4b9bf',cal=None),emblem=dict(mark='merzen',front=(0,2.35,.50),rear=(0,2.75,.34),caps=.30),badge=dict(num='MZ 0300'))
+CARS['w126'].update(doors=2,emblem=dict(mark='merzen',front=(0,2.62,.56),rear=(0,2.75,.30),caps=.30))
+CARS['v240'].update(doors=4,emblem=dict(mark='nordvall',front=(0,2.3,.46),rear=(0,3.05,.26),caps=.28))
+CARS['taxi'].update(doors=4,emblem=dict(mark='merzen',front=(0,3.0,.26),rear=(0,3.0,.32),caps=None))
+for n in ('w124','w126','v240','taxi','golf','e46','e34','e30'): CARS[n]['tips']='hidden'
+CARS['w124'].update(exhaust_src=r'Exhaust')
+CARS['golf'].update(doors=2,make=dict(STEEL,rin=.64),emblem=dict(mark='volken',front=(0,2.1,.46),rear=(0,2.6,.34),caps=.30))
+CARS['e34'].update(doors=4,make=dict(rin=.70,n=10,w0=.10,w1=.09,dish=.05,concave=.12,col='a7abb1',cal=None),exhaust_src=None,emblem=dict(mark='bavaro',front=(-.04,2.65,.26,dict(z=-7.49)),rear=(-.04,3.145,.27),caps=.28))
+CARS['e46'].update(doors=4,emblem=dict(mark='bavaro',front=(0,2.66,.24,dict(z=-6.975)),rear=(0,3.44,.23),caps=.28))
+CARS['e30'].update(doors=2,emblem=dict(mark='bavaro',front=(0,2.75,.23,dict(z=-6.865)),rear=(0,2.985,.22),caps=.26))
+CARS['w126']['emblem'].update(front=(0,2.62,.78,dict(plane=-7.92,base=True)))
+for n in ('w124','w126','v240','taxi','golf','e46','e34','e30'): CARS[n]['lod']=dict(tris=9500,wheel=560)
+# R89: the armoured car
+cars3_cfg.CARS['bastion']=dict(length=20.4,classify=_keep,auto_trim=False,waist=5.4); CARS['bastion']=dict(src=OLD%'bastion',tris=26000,wheel=1700,doors=4,tips='hidden',lod=dict(tris=11000,wheel=700))
+for n,L,w in (('btr',22.9,5.6),('btrt',22.9*24.4/22.9,5.6)):
+    cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=16000,wheel=900,tips='hidden',noproc=True,doors=2,lod=dict(tris=8000,wheel=400))

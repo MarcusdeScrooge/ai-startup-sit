@@ -83,7 +83,7 @@ def sheet(cars,vs,info=None,W=560,H=350,SS=2,cols=None):
     if cols: fl=[i for r in rows for i in r]; fl+=[np.zeros_like(fl[0])]*(-len(fl)%cols); rows=[fl[i:i+cols] for i in range(0,len(fl),cols)]
     return np.vstack([np.hstack(r) for r in rows])
 ID={'kanzo':'civic','ironvale':'ironvale69','braunhof':'bmw_e46gtr','rampart':'demon','miravo':'sportcoupe','zuffen':'porsche911','gelande':'gclass_c','sovereign':'rr_wraith','vantor':'rrs23','regent':'ghostk','serafina':'six6c','valor':'valore','torvane':'urusk','kaveria':'kaveria','aervelto':'aervelto','spectra':'goblin12'}
-COL={'spectra':'2F7A2A','regent':'1D4A8C','vantor':'F1F1EE','gelande':'17191C','torvane':'123A2A','sovereign':'B9BEC6','serafina':'C4161C','valor':'F08A12','aervelto':'D8B213','zuffen':'E9E9E6','kaveria':'2A5BC0','ironvale':'5E1226','braunhof':'3C6FB0','rampart':'D8481C','miravo':'9A1B22','kanzo':'C9CDD2'}
+COL={'w124':'8A1F2B','w126':'23303E','v240':'8C9A7A','taxi':'C9B48A','golf':'B3261E','spectra':'2F7A2A','regent':'1D4A8C','vantor':'F1F1EE','gelande':'17191C','torvane':'123A2A','sovereign':'B9BEC6','serafina':'C4161C','valor':'F08A12','aervelto':'D8B213','zuffen':'E9E9E6','kaveria':'2A5BC0','ironvale':'5E1226','braunhof':'3C6FB0','rampart':'D8481C','miravo':'9A1B22','kanzo':'C9CDD2'}
 def info(m,d='/home/claude/cars3'): return json.load(open(f'{d}/{m}_info.json'))
 if __name__=='__main__':
     out,ids,vs=sys.argv[1:4]; d=sys.argv[4] if len(sys.argv)>4 else '/home/claude/cars3'; W,H=map(int,(sys.argv[5] if len(sys.argv)>5 else '560x350').split('x')); cols=int(sys.argv[6]) if len(sys.argv)>6 else None

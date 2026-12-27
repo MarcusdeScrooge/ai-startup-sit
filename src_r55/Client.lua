@@ -1153,7 +1153,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R87" versionTag.Parent=hud
+versionTag.Text="NYD R88" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1909,6 +1909,7 @@ local function render(delta)
     if not (garage and G.studio) then G.safe("crowds",crowds,walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
     if G.heist then G.safe("heist",G.heist.tick,math.min(delta,.12),walker) end
     if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end
+    if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
@@ -2214,7 +2215,8 @@ do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.i
     if ok then G.story=res else warn("[NYD] story: "..tostring(res)) end end
 do local ok,res=pcall(function() local wall return module("Liberty").client({G=G,R=R,player=player,street=street,parent=scene,mix=mix,store=root,car=function() return v end,cars=function() return flow.cars end,say=function(text) ui:message(text,3.4,now) end,
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
-do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)
+do local ok,res=pcall(function() return module("Yard").client({G=G,R=R,Estate=module("Estate")}) end) if ok and res.frame then G.yard=res elseif not ok then warn("[NYD] yard: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Yard=module("Yard"),Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)
     if ok then G.showroom=res if G.copter then res.add(G.copter.hall) end else warn("[NYD] showrooms: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Heist").client({G=G,R=R,Atlas=module("Atlas"),player=player,street=street,input=input,store=root,parent=scene,mix=mix}) end) if ok then G.heist=res else warn("[NYD] heist: "..tostring(res)) end end
 G.moments=module("Moments").new({G=G,R=R,player=player,ui=ui,light=light,mix=mix,bank="rbxassetid://126947639420129",now=function() return now end,

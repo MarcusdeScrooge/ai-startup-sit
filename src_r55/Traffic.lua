@@ -23,9 +23,11 @@ local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x3
 local STREET={[0]="corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3","corolla_t3","eurovan_t3","gourami_t3",[10]="lt80_t3",[11]="sw80_t3",[12]="urban_t3",[13]="lb85_t3",[14]="cq89_t3",
     -- R52: fifteen more bodies
     [15]="taxi90_t3",[16]="alamo_t3",[17]="carter_t3",[18]="illinois_t3",[19]="murphy_t3",[20]="kiri_t3",[21]="sialia_t3",[22]="trinity_t3",[23]="negot_t3",[24]="chapman_t3",[25]="ace_t3",
-    [26]="ambul_t3",[27]="travel_t3",[28]="lct_t3"}
+    [26]="ambul_t3",[27]="travel_t3",[28]="lct_t3",
+    -- R88: the old cars of the yard UNCLE MO
+    [29]="puck_t3",[30]="kasten_t3",[31]="stamm_t3",[32]="lord_t3",[33]="treff_t3",[34]="funfer_t3",[35]="sek_t3",[36]="evo30_t3"}
 -- order in which the street is filled: cabs often (it is New York), then as many different bodies as possible
-local STYLES={0,17,2,20,12,28,23,15,4,22,10,16,19,2,25,11,27,3,18,14,15,21,1,13,24,26,5,2,6,17}
+local STYLES={0,30,2,33,12,28,31,15,4,34,10,16,29,2,22,11,27,3,32,14,15,21,1,35,20,26,17,2,6,25,23,36,19,2,18,30,13,15,24,31}
 local LIGHT={0,2,12,17,15,22,20,10,25} -- weak phones: fewer different bodies, less memory
 local LIVERY={[26]=0xF4F4F0,[28]=0xEDEDE8}
 local LONG={[26]=1.6,[27]=1.4,[28]=2.6}

@@ -20,7 +20,7 @@ def inner(c,info,margin=.30):
         under=top-.10-m*.4
         return (x<wide-m)&(y<under)&(y>c.floor+.04)&(z>float(O.zlo(0))+.02)&(z<(far or back))
     return f
-ENCLOSED={'eurovan':lambda c,q:(np.abs(q[:,0])<3.25)&(q[:,1]>c.floor-.1)&(q[:,1]<c.yd+.6)&(q[:,2]>-6.36)&(q[:,2]<c.ez-.45),'kirir':lambda c,q:(np.abs(q[:,0])<c.W(c.zf)-.05)&(q[:,1]>c.floor-.2)&(q[:,1]<c.yd+.1)&(q[:,2]>c.zf-1.9)&(q[:,2]<c.ez)}
+ENCLOSED={'bastion':lambda c,q:(np.abs(q[:,0])<c.W(c.zf)+.2)&(q[:,1]>c.floor-.2)&(q[:,2]>c.zf-2.2)&(q[:,2]<c.ez+4.4),'eurovan':lambda c,q:(np.abs(q[:,0])<3.25)&(q[:,1]>c.floor-.1)&(q[:,1]<c.yd+.6)&(q[:,2]>-6.36)&(q[:,2]<c.ez-.45),'kirir':lambda c,q:(np.abs(q[:,0])<c.W(c.zf)-.05)&(q[:,1]>c.floor-.2)&(q[:,1]<c.yd+.1)&(q[:,2]>c.zf-1.9)&(q[:,2]<c.ez)}
 _HULL={}
 def enclosed(car,p,n):
     """no way out to the sky from either side of the face: a leftover of the old inside, not the skin"""
@@ -59,6 +59,9 @@ def fit(car,verbose=True):
         if info.get('shelf') and cat in 'KXCI' and k in 'SQ': # the old shelf under the back window
             z0,z1,ys=info['shelf']; kill=kill|((np.abs(cen[:,0])<c.W(c.ez)-.15)&(cen[:,1]>ys-.35)&(cen[:,1]<ys+.45)&(cen[:,2]>z0-.3)&(cen[:,2]<z1)&ins(cen,.1,z1))
         if car=='eurovan' and cat=='P' and k=='S': kill=kill|((np.abs(cen[:,0])<3.0)&(cen[:,1]>4.9)&(cen[:,1]<7.0)&(cen[:,2]>-5.8)&(cen[:,2]<-4.4)) # splinters of the old frame in front of the lining
+        if car=='bastion' and cat in 'PKNXU': kill=kill|(ins(cen,-.35)&(cen[:,1]<c.yd-.1))|((cen[:,1]>c.ey-.2)&(np.abs(cen[:,0])<2.95)&(cen[:,2]>c.O.z1-.2)&(cen[:,2]<c.ez+4.2)&(cen[:,1]<7.62))
+        if car=='puck' and cat=='P' and k=='S': kill=kill|(ins(cen,-.1)&(cen[:,1]<c.yd-.2)) # the painted tunnel
+        if car in bodies.R88 and nm.split('_')[-1] in ('1b2f55','cfd4d9','101215','14202e','15181d','121418','55585e'): continue # the marks of the maker stay
         if car in ENCLOSED and cat in 'PKXC' and k in 'SQO':
             zone=ENCLOSED[car](c,cen)&~kill
             if zone.any():
@@ -139,6 +142,7 @@ if __name__=='__main__':
     seats={}; F=OUT+'seats.json'
     if os.path.exists(F): seats=json.load(open(F))
     for car in (list(bodies.BODY) if sys.argv[1]=='all' else sys.argv[1].split(',')):
+        if ':' in car: car,e=car.split(':'); bodies.BODY[car]=bodies.CARS+bodies.OLD[car]+'_'+e+'.glb' # puck:t3 = the light body of the street
         try: seats[os.path.basename(bodies.BODY[car])[:-4]]=fit(car)[1]
         except Exception as e:
             import traceback; print('FAILED',car,repr(e)[:200]); print(traceback.format_exc()[-600:])

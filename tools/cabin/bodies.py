@@ -2,6 +2,7 @@
 import sys, json, numpy as np
 sys.path.insert(0, '/home/claude/tools'); import gltf
 OLD={'kanzo':'civic','ironvale':'iron','braunhof':'e46','rampart':'challenger','miravo':'coupe','zuffen':'porsche911','gelande':'gclass','sovereign':'wraith','vantor':'vantor','regent':'regent','serafina':'serafina','valor':'valor','torvane':'torvane','kaveria':'kaveria','aervelto':'aervelto','spectra':'spectra','hai':'hai','kaban':'kaban','maywald':'maywald','sonder':'sonder','suprema':'suprema'}
+R88=('puck','kasten','stamm','lord','treff','funfer','sek','evo30'); OLD.update({c:c for c in R88+('bastion',)}) # the old cheap ones
 STREET='taxi corolla sprinter eurovan gourami police lt80 sw80 urban lb85 cq89 taxi90 alamo carter illinois murphy kiri sialia trinity negot chapman ace ambul travel lct police97 saba phoenix asti tozzo kirir rod canyon zhiga gclass'.split()
 CARS='/home/claude/work/cars/'
 def path(car):

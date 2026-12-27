@@ -37,6 +37,9 @@ local VOICE={
 }
 -- Auction finish is the same open-top car and has the same engine, not another voice.
 VOICE.r64_velaro_notte=VOICE.r63_velaro
+-- R88: the old cars of the yard
+VOICE.puck={"i4",.93,.85,1,0,-1,"hard",.2} VOICE.kasten={"i4",.8,.78,2,1,-4,"hard",.08} VOICE.stamm={"i4",.76,.76,2,1,-5,"hard",.05} VOICE.lord={"i6",.9,.82,1,0,-3,"hard",.1}
+VOICE.treff={"i6",.98,.92,1,1,0,"hard",.25} VOICE.funfer={"i6",.93,.94,2,1,0,"hard",.3} VOICE.sek={"us8",.92,.88,3,0,-4,"deep",.15} VOICE.evo30={"i4",1.02,1,0,2,2,"hard",.6}
 VOICE.street_gpolice=VOICE.gelande VOICE.street_garmy=VOICE.gelande -- R83
 VOICE.street_police={"us8",.96,.9,2,0,-2,"deep",.2} VOICE.street_police97={"us8",.99,.92,2,1,-1,"deep",.2}
 Mixer.VOICE=VOICE

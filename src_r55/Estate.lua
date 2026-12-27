@@ -8,6 +8,7 @@ local pi=math.pi
 local M=Enum.Material
 local Villa=require(script.Parent:WaitForChild("Villa"))
 local Show=require(script.Parent:WaitForChild("Showroom"))
+local Yard=require(script.Parent:WaitForChild("Yard"))
 Estate.Villa=Villa
 local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
@@ -1484,7 +1485,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                buildHall(R,Motors,d,c.auction)
+                if d.open then Yard.build(R,Motors,d,Estate,Show,tools) else buildHall(R,Motors,d,c.auction) end
             end)
             if not ok then warn("[NYD] dealer "..d.id..": "..tostring(err)) end
             task.wait()

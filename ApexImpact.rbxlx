@@ -1758,6 +1758,7 @@ local pi=math.pi
 local M=Enum.Material
 local Villa=require(script.Parent:WaitForChild("Villa"))
 local Show=require(script.Parent:WaitForChild("Showroom"))
+local Yard=require(script.Parent:WaitForChild("Yard"))
 Estate.Villa=Villa
 local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
@@ -3234,7 +3235,7 @@ function Estate.server(c)
         end
         for _,d in ipairs(R.dealers) do
             local ok,err=pcall(function()
-                buildHall(R,Motors,d,c.auction)
+                if d.open then Yard.build(R,Motors,d,Estate,Show,tools) else buildHall(R,Motors,d,c.auction) end
             end)
             if not ok then warn("[NYD] dealer "..d.id..": "..tostring(err)) end
             task.wait()
@@ -7023,6 +7024,14 @@ return {
  sonder={eye={-1.4,4.297,-0.461},hide={},hub={-1.4,3.0565,-2.2113},axis={0,0.4226,0.9063},arms={{side="L",wrist={-2.2701,3.3174,-1.8915},elbow={-2.22,2.6765,-0.7413}},{side="R",wrist={-0.5299,3.3174,-1.8915},elbow={-0.58,2.6765,-0.7413}}},faces={panel={p={-1.4,3.2978,-2.6475},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.14,h=0.42},screen={p={0.1191,3.6973,-2.6154},x={0.9874,-0,0.158},y={0.0201,0.9919,-0.1257},z={-0.1567,0.1273,0.9794},w=1.4,h=0.38},clock={p={0,3.2834,-2.6493},x={1,0,0},y={0,0.9893,-0.1457},z={-0,0.1457,0.9893},w=0.25,h=0.25},mirror={p={-0.0109,4.2338,-1.7977},x={0.9072,-0,0.4206},y={0.0122,0.9996,-0.0263},z={-0.4205,0.029,0.9069},w=0.906,h=0.24},mirrorL={p={-3.3551,3.7853,-1.5537},x={0.9759,0,-0.2184},y={-0.01,0.9989,-0.0448},z={0.2182,0.0459,0.9748},w=0.486,h=0.338},mirrorR={p={3.3607,3.7695,-1.5594},x={0.9611,-0,0.2763},y={0.008,0.9996,-0.0279},z={-0.2762,0.029,0.9607},w=0.49,h=0.316}},ws={p={0,4.0327,-2.3902},x={1,0,0},y={0,0.5118,0.8591},z={0,-0.8591,0.5118},w=4.551,h=1.932},dial="ev2",tubes={},amb=16760952,screen="wide",kit="cab_sonder"},
  kaban={eye={-1.42,4.427,0.101},hide={},hub={-1.42,3.1875,-1.6492},axis={0,0.4067,0.9135},arms={{side="L",wrist={-2.3096,3.4465,-1.3267},elbow={-2.24,2.8075,-0.1792}},{side="R",wrist={-0.5304,3.4465,-1.3267},elbow={-0.6,2.8075,-0.1792}}},faces={panel={p={-1.42,3.4288,-2.0854},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.5,h=0.48},screen={p={0.2999,3.3558,-2.094},x={1,0,0.0018},y={0.0003,0.9893,-0.1457},z={-0.0018,0.1457,0.9893},w=0.62,h=0.17},mirror={p={-0.0108,4.5337,-1.2855},x={0.9098,-0,0.415},y={-0.0088,0.9998,0.0193},z={-0.4149,-0.0213,0.9096},w=0.906,h=0.24},mirrorL={p={-3.3228,3.6665,-1.4866},x={0.9829,0,-0.184},y={-0.0104,0.9984,-0.0556},z={0.1837,0.0566,0.9813},w=0.52,h=0.293},mirrorR={p={3.3191,3.6655,-1.4885},x={0.9656,-0,0.26},y={0.0094,0.9993,-0.035},z={-0.2598,0.0362,0.965},w=0.52,h=0.293}},ws={p={0,4.2172,-2.0729},x={1,0,0},y={0,0.5246,0.8513},z={0,-0.8513,0.5246},w=4.882,h=2.411},dial="classic",tubes={{-0.52,0,0.19},{0,0,0.26},{0.52,0,0.19}},screen="radio",kit="cab_kaban"},
  suprema={eye={-1.24,3.842,1.077},hide={},hub={-1.24,2.6024,-0.6732},axis={0,0.3746,0.9272},arms={{side="L",wrist={-2.071,2.8384,-0.3372},elbow={-2.06,2.2224,0.7968}},{side="R",wrist={-0.409,2.8384,-0.3372},elbow={-0.42,2.2224,0.7968}}},faces={panel={p={-1.24,2.8437,-1.1094},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={-0.0007,3.2231,-1.0823},x={0.9929,-0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=1.02,h=0.36},mirror={p={-0.0106,3.8401,-0.1595},x={0.9123,-0,0.4095},y={0.0044,0.9999,-0.0098},z={-0.4095,0.0108,0.9122},w=0.906,h=0.24},mirrorL={p={-3.0723,3.2938,-0.0624},x={0.9805,0,-0.1967},y={-0.0092,0.9989,-0.046},z={0.1965,0.0469,0.9794},w=0.457,h=0.281},mirrorR={p={3.0776,3.2847,-0.0851},x={0.9648,-0,0.2629},y={0.0082,0.9995,-0.0299},z={-0.2628,0.031,0.9644},w=0.421,h=0.293}},ws={p={0,3.6009,-0.9605},x={1,0,0},y={0,0.4382,0.8989},z={0,-0.8989,0.4382},w=4.293,h=2.294},dial="sport",tubes={},amb=16765500,screen="panel",kit="cab_suprema"},
+ puck={eye={-1.34,4.18,0.067},hide={},hub={-1.34,2.9403,-1.6832},axis={0,0.4067,0.9135},arms={{side="L",wrist={-2.259,3.2051,-1.3632},elbow={-2.16,2.5603,-0.2132}},{side="R",wrist={-0.421,3.2051,-1.3632},elbow={-0.52,2.5603,-0.2132}}},faces={panel={p={-1.34,3.1816,-2.1194},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.05,3.1583,-2.1283},x={1,0,0.0001},y={0,0.9847,-0.1741},z={-0.0001,0.1741,0.9847},w=0.86,h=0.36},mirrorL={p={-3.0051,3.7875,-1.6206},x={0.9855,0,-0.1695},y={-0.0058,0.9994,-0.0336},z={0.1694,0.0341,0.985},w=0.421,h=0.293},mirrorR={p={3.001,3.787,-1.6215},x={0.9672,0,0.2538},y={0.006,0.9997,-0.0228},z={-0.2538,0.0236,0.967},w=0.421,h=0.293}},ws={p={0,4.0361,-2.0628},x={1,0,0},y={0,0.5381,0.8429},z={0,-0.8429,0.5381},w=4.403,h=2.524},dial="classic",tubes={},screen="radio",kit="cab_puck"},
+ kasten={eye={-1.34,4.257,0.007},hide={},hub={-1.34,3.017,-1.7433},axis={0,0.4695,0.8829},arms={{side="L",wrist={-2.259,3.3035,-1.4426},elbow={-2.16,2.637,-0.2733}},{side="R",wrist={-0.421,3.3035,-1.4426},elbow={-0.52,2.637,-0.2733}}},faces={panel={p={-1.34,3.2583,-2.1795},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.4,h=0.4},screen={p={0.12,3.2428,-2.1883},x={1,0,0.0004},y={0.0001,0.9893,-0.1457},z={-0.0004,0.1457,0.9893},w=0.62,h=0.17},mirrorL={p={-2.9203,3.6442,-1.3539},x={0.9839,0,-0.1786},y={-0.0096,0.9986,-0.0528},z={0.1783,0.0537,0.9825},w=0.396,h=0.226},mirrorR={p={2.9463,3.6432,-1.3521},x={0.9651,0,0.262},y={0.0087,0.9994,-0.0322},z={-0.2619,0.0334,0.9645},w=0.396,h=0.226}},ws={p={0,4.2398,-1.884},x={1,0,0},y={0,0.6502,0.7598},z={0,-0.7598,0.6502},w=4.495,h=2.2},dial="classic",tubes={},screen="radio",kit="cab_kasten"},
+ stamm={eye={-1.34,4.085,-0.177},hide={},hub={-1.34,2.845,-1.9272},axis={0,0.4695,0.8829},arms={{side="L",wrist={-2.259,3.1314,-1.6265},elbow={-2.16,2.465,-0.4572}},{side="R",wrist={-0.421,3.1314,-1.6265},elbow={-0.52,2.465,-0.4572}}},faces={panel={p={-1.34,3.0862,-2.3634},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.36,h=0.48},screen={p={0.12,3.0708,-2.3722},x={1,0,0.0004},y={0.0001,0.9893,-0.1457},z={-0.0004,0.1457,0.9893},w=0.62,h=0.17},mirrorL={p={-3.0053,3.3159,-1.7786},x={0.9878,0,-0.156},y={-0.0086,0.9985,-0.0547},z={0.1558,0.0554,0.9862},w=0.495,h=0.361},mirrorR={p={3.0009,3.345,-1.7807},x={0.9693,0,0.2458},y={0.0089,0.9993,-0.035},z={-0.2456,0.0361,0.9687},w=0.495,h=0.316}},ws={p={0,4.0621,-2.074},x={1,0,0},y={0,0.6265,0.7794},z={0,-0.7794,0.6265},w=4.661,h=2.154},dial="classic",tubes={{-0.52,0,0.18},{-0.06,0,0.21},{0.42,0,0.18}},screen="radio",kit="cab_stamm"},
+ lord={eye={-1.34,4.29,0.22},hide={},hub={-1.34,3.0496,-1.5304},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.2101,3.2991,-1.2018},elbow={-2.16,2.6696,-0.0604}},{side="R",wrist={-0.4699,3.2991,-1.2018},elbow={-0.52,2.6696,-0.0604}}},faces={panel={p={-1.34,3.2909,-1.9666},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.04,3.1802,-1.9756},x={1,0,0.0001},y={0,0.9847,-0.1741},z={-0.0001,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-3.0726,3.4303,-1.8507},x={0.9884,0,-0.152},y={-0.0088,0.9983,-0.0569},z={0.1517,0.0576,0.9867},w=0.471,h=0.248},mirrorR={p={3.0683,3.4294,-1.8515},x={0.9705,0,0.2413},y={0.0095,0.9992,-0.0383},z={-0.2411,0.0395,0.9697},w=0.471,h=0.248}},ws={p={0,4.0301,-2.0546},x={1,0,0},y={0,0.4783,0.8782},z={0,-0.8782,0.4783},w=4.606,h=2.737},dial="classic",tubes={},screen="radio",kit="cab_lord"},
+ treff={eye={-1.34,4.175,0.64},hide={},hub={-1.34,2.9354,-1.1097},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.1807,3.1792,-0.7787},elbow={-2.16,2.5554,0.3603}},{side="R",wrist={-0.4993,3.1792,-0.7787},elbow={-0.52,2.5554,0.3603}}},faces={panel={p={-1.34,3.1767,-1.5459},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.02,3.0139,-1.5549},x={1,0,0},y={0,0.9847,-0.1741},z={0,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-3.1526,3.5329,-1.2588},x={0.9878,0,-0.1556},y={-0.0069,0.999,-0.0436},z={0.1554,0.0442,0.9869},w=0.57,h=0.271},mirrorR={p={3.1484,3.5322,-1.2602},x={0.9704,0,0.2414},y={0.0075,0.9995,-0.0302},z={-0.2413,0.0312,0.9699},w=0.57,h=0.271}},ws={p={0,3.8837,-1.6777},x={1,0,0},y={0,0.4762,0.8793},z={0,-0.8793,0.4762},w=4.772,h=2.833},dial="sport",tubes={},screen="radio",kit="cab_treff"},
+ funfer={eye={-1.34,4.156,0.125},hide={},hub={-1.34,2.916,-1.6245},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.1807,3.1598,-1.2934},elbow={-2.16,2.536,-0.1545}},{side="R",wrist={-0.4993,3.1598,-1.2934},elbow={-0.52,2.536,-0.1545}}},faces={panel={p={-1.34,3.1573,-2.0607},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.02,3.1588,-2.0697},x={1,0,0},y={0,0.9847,-0.1741},z={0,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-3.1151,3.541,-1.4402},x={0.984,0,-0.1782},y={-0.0087,0.9988,-0.0479},z={0.178,0.0487,0.9828},w=0.396,h=0.271},mirrorR={p={3.0813,3.5102,-1.4026},x={0.9667,0,0.2558},y={0.0085,0.9994,-0.0321},z={-0.2557,0.0332,0.9662},w=0.347,h=0.271}},ws={p={0,3.9974,-1.9624},x={1,0,0},y={0,0.5313,0.8472},z={0,-0.8472,0.5313},w=4.551,h=2.41},dial="classic",tubes={},screen="radio",kit="cab_funfer"},
+ sek={eye={-1.34,4.254,0.167},hide={},hub={-1.34,3.0139,-1.5825},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.259,3.2731,-1.258},elbow={-2.16,2.6339,-0.1125}},{side="R",wrist={-0.421,3.2731,-1.258},elbow={-0.52,2.6339,-0.1125}}},faces={panel={p={-1.34,3.2552,-2.0187},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.04,3.2446,-2.0277},x={1,0,0.0001},y={0,0.9847,-0.1741},z={-0.0001,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-3.1694,3.6979,-1.2712},x={0.9812,0,-0.1932},y={-0.009,0.9989,-0.0459},z={0.193,0.0468,0.9801},w=0.516,h=0.271},mirrorR={p={3.166,3.6971,-1.272},x={0.9644,0,0.2643},y={0.008,0.9995,-0.0291},z={-0.2642,0.0302,0.964},w=0.516,h=0.271}},ws={p={0,4.0932,-1.9272},x={1,0,0},y={0,0.5344,0.8452},z={0,-0.8452,0.5344},w=4.68,h=2.433},dial="classic",tubes={},screen="radio",kit="cab_sek"},
+ evo30={eye={-1.34,4.129,0.211},hide={},hub={-1.34,2.8886,-1.539},axis={0,0.3907,0.9205},arms={{side="L",wrist={-2.1807,3.1324,-1.208},elbow={-2.16,2.5086,-0.069}},{side="R",wrist={-0.4993,3.1324,-1.208},elbow={-0.52,2.5086,-0.069}}},faces={panel={p={-1.34,3.1299,-1.9753},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={0.02,3.1147,-1.9842},x={1,0,0},y={0,0.9847,-0.1741},z={0,0.1741,0.9847},w=1.1,h=0.36},mirrorL={p={-2.8576,3.4321,-1.282},x={0.9866,0,-0.1631},y={-0.0093,0.9984,-0.0565},z={0.1628,0.0573,0.985},w=0.458,h=0.293},mirrorR={p={2.8256,3.4311,-1.289},x={0.9672,0,0.2541},y={0.0093,0.9993,-0.0354},z={-0.2539,0.0366,0.9665},w=0.412,h=0.293}},ws={p={0,3.9444,-1.8258},x={1,0,0},y={0,0.5445,0.8388},z={0,-0.8388,0.5445},w=4.182,h=2.316},dial="race",tubes={},screen="radio",kit="cab_evo30"},
  -- R82: every car from the street has a cabin of its own (tools/cabin/street.py), by the name of its body
  cars={
   taxi={eye={-1.38,4.278,0.536},hide={},hub={-1.38,3.0381,-1.2135},axis={0,0.4067,0.9135},arms={{side="L",wrist={-2.2501,3.2933,-0.8893},elbow={-2.2,2.6581,0.2565}},{side="R",wrist={-0.5099,3.2933,-0.8893},elbow={-0.56,2.6581,0.2565}}},faces={panel={p={-1.38,3.2593,-1.6497},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.56,h=0.5},screen={p={-0.0007,3.5823,-1.6226},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.38},mirrorL={p={-3.2771,3.6508,-1.4302},x={0.9864,0,-0.1643},y={-0.0072,0.999,-0.0431},z={0.1641,0.0437,0.9855},w=0.594,h=0.354},mirrorR={p={3.2732,3.6501,-1.431},x={0.9691,0,0.2467},y={0.0075,0.9995,-0.0294},z={-0.2466,0.0304,0.9686},w=0.594,h=0.354}},ws={p={0,4.0918,-1.6892},x={1,0,0},y={0,0.5305,0.8477},z={0,-0.8477,0.5305},w=4.735,h=2.545},dial="suv",tubes={{-0.62,-0.02,0.15},{-0.26,0,0.235},{0.26,0,0.235},{0.62,-0.02,0.15}},screen="panel",kit="cab_taxi"},
@@ -7129,12 +7138,12 @@ Career.first={id="first",who="oscar",title="ПЕРВЫЕ СУТКИ",xp=300,rewa
         late={"theo","Отличный заезд! Скажу честно: на третьем повороте я испугался. Реванш всегда в силе."}},
     {kind="card",card=1,at={2962,628},name="ПИРС SUTTON",goal="Пройти пешком до конца пирса SUTTON, найти открытку",cash=1500,xp=80,
         say={{"rita","Теперь выдохни. Съезди на пирс SUTTON, оставь машину и дойди пешком до самого конца. Там лучший вид на Ист-Ривер. И, говорят, кто-то оставляет открытки."}}},
-    {kind="go",spot="dealer_auto",r=78,foot=true,name="BROADWAY AUTO",goal="Зайти пешком в автосалон BROADWAY AUTO",cash=1000,xp=80,
+    {kind="go",spot="dealer_yard",r=78,foot=true,name="UNCLE MO",goal="Зайти пешком на площадку старых машин UNCLE MO",cash=1000,xp=80,
         say={{"rita",{dawn="Застать рассвет на пирсе — это надо уметь. Солнце тут встаёт прямо из воды и сразу берётся за работу. Береги открытку, она не последняя.",
                 day="Днём с пирса видно всё, даже то, что хотелось забыть дома. Береги открытку, она не последняя.",
                 dusk="Солнце садится за спиной, а горят окна на том берегу. Каждый вечер бесплатно. Береги открытку, она не последняя.",
                 night="Ночью река чёрная, и город в ней помещается дважды. Береги открытку, она не последняя."}},
-            {"theo","Кстати, о мечтах. В салоне BROADWAY AUTO новые машины. Смотреть можно бесплатно, я проверял раз сорок."}}},
+            {"theo","Кстати, о мечтах. На Шестой авеню у дядюшки Мо стоят старые машины за небольшие деньги, все на ходу. Смотреть можно бесплатно, я проверял раз сорок."}}},
     {kind="goal",goal="Выбрать в телефоне, на что копить",cash=500,xp=60,
         say={{"theo","Ну что, какая? Отметь её в телефоне, на странице «Сегодня». Проверено: с целью копится быстрее, а лишний кофе покупается реже."}}},
     {kind="home",goal="Вернуться домой: кнопка «ДОМОЙ»",cash=5000,xp=150,
@@ -19415,7 +19424,7 @@ local pi,sin,cos,abs,min,max,clamp,floor=math.pi,math.sin,math.cos,math.abs,math
 Show.STEP,Show.TURN,Show.DEPTH=16.6,.4,17 -- studs between two cars, how far each is turned, how deep in the hall the row stands
 Show.LANE=2.5 -- in front of the noses: the way of the sellers
 Show.HOMES={V(-36,.55,-11.5),V(36,.55,-11.5),V(-10,.55,-28)}
-function Show.place(k,n) return C((k-(n+1)/2)*Show.STEP,0,Show.DEPTH)*A(0,Show.TURN,0) end
+function Show.place(k,n,step) return C((k-(n+1)/2)*(step or Show.STEP),0,Show.DEPTH)*A(0,Show.TURN,0) end
 -- where a seller stands beside thing k: at its front corner, on the side away from the panel
 function Show.spot(at,half) return (at*C(-(half.X+1.9),0,-(half.Z-1.5))).Position end
 -- the way over the floor, in the hall's own measure: back to the lane, along it, up to the goal
@@ -19443,9 +19452,9 @@ function Show.client(c)
     -- ================================================================ the halls
     for _,d in ipairs(R.dealers) do
         local stock=c.Estate.stock(c.Motors,d.class) local n=min(#stock,8)
-        local h={id=d.id,name=d.name,base=c.Estate.frame(R,d),W=71,D=46,lane=Show.LANE,homes=Show.HOMES,near=150,items={}}
+        local h={id=d.id,name=d.name,base=c.Estate.frame(R,d),W=d.open and c.Yard.W or 71,D=46,lane=Show.LANE,homes=d.open and c.Yard.HOMES or Show.HOMES,near=150,items={}}
         for k=1,n do local i=stock[k] local m=c.Motors[i]
-            h.items[k]={i=i,at=C(0,.65,0)*Show.place(k,n),half=V(3.7,2.3,8.7),maker=m.title or "",name=m.series or m.name,kind=(m.kind:gsub("%s*/%s*","  •  ")),price=m.price,
+            h.items[k]={i=i,at=C(0,(d.open and c.Yard.FLOOR or .55)+.1,0)*Show.place(k,n,d.open and c.Yard.STEP),half=V(3.7,2.3,8.7),maker=m.title or "",name=m.series or m.name,kind=(m.kind:gsub("%s*/%s*","  •  ")),price=m.price,
                 bars={{"СКОРОСТЬ",m.top.." км/ч",m.top/380},{"РАЗГОН",string.format("%.1f",clamp((m.accel or 40)/7.6,1,10)).." / 10",(m.accel or 40)/76},{"СЦЕПЛЕНИЕ",string.format("%.1f",clamp((m.grip or 1)*8,1,10)).." / 10",clamp((m.grip or 1)*.8,.1,1)}}}
         end
         function h.mine(k) return c.Motors[h.items[k].i].owned==true end
@@ -21689,6 +21698,176 @@ return {
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Yard">
+        <Properties>
+          <string name="Name">Yard</string>
+          <ProtectedString name="Source"><![CDATA[-- R88. UNCLE MO: the yard with old cheap cars on Sixth Avenue, two minutes from the first flat. The stock stands under a light roof and is
+-- sold by the same sellers as in the three showrooms (module Showroom, Estate ops.dealer); this module only builds the place and moves the
+-- dancing tube man on the player's own device. Frame: x along the avenue, -z towards the avenue, y=.15 is the top of the slab.
+local Yard={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local M=Enum.Material
+local pi,sin,cos,abs,floor=math.pi,math.sin,math.cos,math.abs,math.floor
+Yard.STEP,Yard.FLOOR=14.2,.15
+Yard.HOMES={V(-40,.15,-11.5),V(40,.15,-11.5),V(-10,.15,-30)}
+Yard.W,Yard.D=61,46
+Yard.DANCER=C(-52,.15,-88)
+local RED,CREAM,TEAL,YELLOW,INK=0xC2281F,0xF3E9D2,0x2C7A78,0xFFC83A,0x23262B
+-- everything collidable here also stands in the cars' world: the client adds it from the parts (Estate.client, halls)
+function Yard.build(R,Motors,d,Estate,Show,tools)
+    local model=Instance.new("Model") model.Name="NYDHall_"..d.id model:SetAttribute("Dealer",d.id) model:SetAttribute("Open",true)
+    local T=tools(model) local part,glow=T.part,T.glow local Out=T.outside()
+    local base=Estate.frame(R,d)
+    local function at(x,y,z) return base*C(x,y,z) end
+    local flat={ghost=true,soft=true}
+    -- ground: asphalt, white bays, arrows of the two ways through
+    part(at(0,.13,-18),123,.08,178,0x3A3D41,M.Asphalt,flat)
+    for _,q in ipairs({-1,1}) do
+        part(at(q*62,.45,-18),1.2,.9,181,0xB9B2A6,M.Concrete)
+        part(at(q*30,.19,-94),14,.03,.5,0xE9E6DC,nil,flat) part(at(q*30,.19,-78),14,.03,.5,0xE9E6DC,nil,flat)
+        part(at(q*30,.19,-86),.6,.03,9,0xE9E6DC,nil,flat) for _,s in ipairs({-1,1}) do part(at(q*30+s*1.3,.19,-86-q*3.2)*A(0,s*q*.75,0),.6,.03,4,0xE9E6DC,nil,flat) end
+    end
+    part(at(0,.45,72.4),124,.9,1.2,0xB9B2A6,M.Concrete)
+    -- fence: mesh on posts at the sides and behind, a ranch rail with two gates along the avenue
+    local function mesh(a,b) -- from point to point
+        local l=(b-a).Magnitude local n=math.max(1,floor(l/13+.5)) local mid=CFrame.lookAt((a+b)/2,b)
+        for i=0,n do local p=a:Lerp(b,i/n) part(base*C(p.X,4.1,p.Z),.32,7.6,.32,0x8C9094,M.Metal) end
+        local f=base*mid
+        part(f*C(0,4.2,0),.1,6.6,l,0xA6ACB0,M.DiamondPlate,{alpha=.74,soft=true}) part(f*C(0,7.7,0),.24,.24,l,0x9AA0A4,M.Metal,flat)
+    end
+    mesh(V(-61.4,0,-62),V(-61.4,0,72)) mesh(V(61.4,0,-62),V(61.4,0,72)) mesh(V(-61.4,0,72),V(61.4,0,72))
+    local function rail(x0,x1,z0,z1)
+        local l=math.sqrt((x1-x0)^2+(z1-z0)^2) local n=math.max(1,floor(l/8+.5)) local f=CFrame.lookAt(V((x0+x1)/2,0,(z0+z1)/2),V(x1,0,z1))
+        for i=0,n do part(at(x0+(x1-x0)*i/n,1.6,z0+(z1-z0)*i/n),.55,3,.55,CREAM,M.Wood) end
+        for _,y in ipairs({1.5,2.7}) do part(base*f*C(0,y,0),.22,.5,l,CREAM,M.Wood) end
+    end
+    rail(-61,-41,-108,-108) rail(-19,19,-108,-108) rail(41,61,-108,-108) rail(-61.2,-61.2,-108,-63) rail(61.2,61.2,-108,-63)
+    -- the light roof over the row
+    local n=math.min(#Estate.stock(Motors,d.class),8)
+    for i=-2,2 do
+        local x=i*29.2
+        part(at(x,6.6,30.5),.9,13,.9,TEAL,M.Metal) part(at(x,12.6,17.5)*A(-.075,0,0),.55,.8,27,TEAL,M.Metal,{ghost=true})
+        part(at(x,10.6,26.6)*A(.86,0,0),.4,.4,8,TEAL,M.Metal,{ghost=true}) part(at(x,.7,30.5),1.8,1.1,1.8,0xB9B2A6,M.Concrete)
+    end
+    part(at(0,13.3,17.5)*A(-.075,0,0),121,.35,30,0xE4DECF,M.CorrodedMetal) part(at(0,13.05,17.5)*A(-.075,0,0),119,.1,29,0xF2ECDD,M.SmoothPlastic,flat)
+    part(at(0,14.2,2.4),122,2.2,.7,RED,M.Metal,{ghost=true}) part(at(0,15.5,2.4),122.4,.4,.9,CREAM,M.Metal,flat) part(at(0,12.95,2.4),122.4,.4,.9,CREAM,M.Metal,flat)
+    T.sign(part(at(0,14.2,2),70,1.7,.1,RED,nil,{ghost=true,soft=true}),Enum.NormalId.Front,"КРЕПКИЕ  •  НЕДОРОГИЕ  •  НА ХОДУ",0xFFF4D8,Enum.Font.GothamBlack,1.4)
+    for i=0,40 do local x=-60+i*3 if abs(x)>37 then T.ball(at(x,14.2,1.9),.5,0xFFE2A0,M.Neon,flat) end end
+    for k=1,n do
+        local s=Motors[Estate.stock(Motors,d.class)[k]] local spot=Show.place(k,n,Yard.STEP) local c=at(0,Yard.FLOOR,0)*spot
+        for _,q in ipairs({-1,1}) do part(c*C(q*4.6,.05,0),.3,.03,19,0xF1EEE4,nil,flat) end part(c*C(0,.05,9.6),9.5,.03,.3,0xF1EEE4,nil,flat)
+        local lamp=part(at(spot.X,12.1,15),1.1,.35,11,0x2B2E33,M.Metal,flat) glow(at(spot.X,11.88,15),.7,.08,10.4,0xFFF1D6) if k%2==0 then T.point(lamp,0xFFEFD2,30,1.15) end
+        local p=part(c*C(0,.1,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",Estate.stock(Motors,d.class)[k])
+        part(c*C(0,2.4,0),7,4.6,16.6,0,nil,{alpha=1,soft=true}).CanQuery=false
+        -- a painted board on two legs with the price
+        local b=at((k-(n+1)/2)*Yard.STEP+5.1,Yard.FLOOR,Show.DEPTH-9)
+        for _,q in ipairs({-1,1}) do part(b*C(q*1.3,1.1,.25)*A(.12,0,0),.2,2.2,.2,0x8A6242,M.Wood,{ghost=true}) end
+        local w=part(b*C(0,2.2,0)*A(-.2,0,0),3.9,2.2,.18,YELLOW,M.SmoothPlastic,{ghost=true}) T.sign(w,Enum.NormalId.Front,(s.title or s.name).."\n"..(s.series or s.name).."\n"..Estate.money(s.price),INK,Enum.Font.GothamBlack,1.05)
+    end
+    -- the office: a trailer house with a porch and the big sign on its roof
+    local o=at(0,Yard.FLOOR,50)
+    part(o*C(0,.9,0),54,1.8,17,0x6E6A62,M.Concrete) part(o*C(0,7,0),52,10.4,15,CREAM,M.WoodPlanks) part(o*C(0,12.6,0),55,.9,18,0x4B4F55,M.Metal) part(o*C(0,2.6,-7.6),52.2,1.6,.2,TEAL,M.WoodPlanks,{ghost=true})
+    part(o*C(0,11.6,-7.7),52.2,.9,.3,TEAL,M.WoodPlanks,{ghost=true})
+    for _,x in ipairs({-19,-9.5,9.5,19}) do
+        part(o*C(x,7.6,-7.55),6.6,4.6,.3,0x3B2F26,M.Wood,{ghost=true}) local g=glow(o*C(x,7.6,-7.74),5.8,3.8,.06,0xFFE0A6) g.Material=M.Glass g.Transparency=.1 g.Color=Color3.fromRGB(150,176,190)
+        local w=Out.glow(o*C(x,7.6,-7.79),5.7,3.7,.03,0xFFD890) w.Transparency=.25 part(o*C(x,7.6,-7.84),.2,3.9,.05,CREAM,nil,flat) part(o*C(x,7.6,-7.84),5.9,.2,.05,CREAM,nil,flat)
+    end
+    part(o*C(0,6,-7.6),4.6,8.4,.3,RED,M.Wood) part(o*C(1.7,5.8,-7.85),.3,.3,.3,0xD8B45A,M.Metal,flat) T.sign(part(o*C(0,8.4,-7.8),2.8,1.2,.06,CREAM,nil,flat),Enum.NormalId.Front,"ОФИС",INK,Enum.Font.GothamBlack,1.1)
+    part(o*C(0,1.2,-10.5),14,1.2,5,0x8A6242,M.WoodPlanks) for i=0,1 do part(o*C(0,.6-i*.35,-13.6-i*1.2),7,.6,1.4,0x8A6242,M.WoodPlanks) end
+    part(o*C(0,11.2,-10.8)*A(.16,0,0),15,.3,6.4,RED,M.Fabric,{ghost=true}) for _,q in ipairs({-1,1}) do part(o*C(q*6.6,6.4,-12.6),.35,9.4,.35,CREAM,M.Wood) end
+    local L=Out.point(part(o*C(0,10.4,-10.5),.8,.3,.8,0xFFF1D6,nil,flat),0xFFE2B0,22,1.4)
+    local S=o*C(0,20.2,-4) for _,x in ipairs({-26,-9,9,26}) do part(S*C(x,-3.6,1),.6,7.4,.6,0x3A3D42,M.Metal,{ghost=true}) end
+    part(S,66,9.6,1.1,RED,M.Metal,{ghost=true}) part(S*C(0,0,.1),67.6,11,.9,YELLOW,M.Metal,{ghost=true})
+    T.sign(part(S*C(0,1.2,-.62),62,6.2,.1,RED,nil,flat),Enum.NormalId.Front,"UNCLE MO",0xFFF6DE,Enum.Font.LuckiestGuy,2) T.sign(part(S*C(0,-3.2,-.62),56,2.1,.1,RED,nil,flat),Enum.NormalId.Front,"USED CARS  •  ДЁШЕВО И НА ХОДУ",YELLOW,Enum.Font.GothamBlack,1.8)
+    for i=0,21 do local x=-32.6+i*3.1 for _,y in ipairs({-5.1,5.1}) do T.ball(S*C(x,y,-.45),.55,0xFFE9B0,M.Neon,flat) end end for _,x in ipairs({-33.4,33.4}) do for i=-1,1 do T.ball(S*C(x,i*3,-.45),.55,0xFFE9B0,M.Neon,flat) end end
+    Out.face(part(S*C(0,0,-.8),60,7,.05,0,nil,{alpha=1,ghost=true,soft=true}),Enum.NormalId.Front,0xFFC890,40,1.5,120)
+    -- the pole at the avenue: an arrow full of bulbs that points into the yard
+    local P=at(52,Yard.FLOOR,-101)
+    for _,q in ipairs({-1,1}) do part(P*C(q*3.2,11,0),.9,22,.9,TEAL,M.Metal) end part(P*C(0,.7,0),10,1.3,3.4,0xB9B2A6,M.Concrete)
+    part(P*C(0,20.5,0),17,7.4,1.5,RED,M.Metal,{ghost=true}) part(P*C(0,13.8,0),13,4,1.2,CREAM,M.Metal,{ghost=true})
+    for _,f in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do local z=f==Enum.NormalId.Front and -1 or 1
+        T.sign(part(P*C(0,20.5,z*.8),15.6,6.4,.08,RED,nil,flat),f,"UNCLE\nMO",0xFFF6DE,Enum.Font.LuckiestGuy,2) T.sign(part(P*C(0,13.8,z*.66),12.2,3.4,.08,CREAM,nil,flat),f,"МАШИНЫ\nОТ $9,000",INK,Enum.Font.GothamBlack,1.25)
+        for i=0,5 do for _,y in ipairs({17.1,23.9}) do T.ball(P*C(-7.6+i*3.04,y,z*.8),.5,0xFFE9B0,M.Neon,flat) end end
+    end
+    part(P*C(-10.6,20.5,0)*A(0,0,pi/4),6,6,1.3,YELLOW,M.Metal,{ghost=true}) part(P*C(0,25.2,0)*A(0,0,pi/4),2.6,2.6,.9,YELLOW,M.Neon,flat) part(P*C(0,25.2,0),2.6,2.6,.9,YELLOW,M.Neon,flat)
+    -- one car up on a ramp, the best of the yard
+    local best=Estate.stock(Motors,d.class) best=best[#best]
+    if best then
+        local r=at(8,Yard.FLOOR,-86)*A(0,.95,0)
+        for _,q in ipairs({-1,1}) do part(r*C(q*2.6,2.2,0)*A(.2,0,0),1.7,.4,18.6,0x5A5F66,M.DiamondPlate) part(r*C(q*2.6,1.9,-7.6),.6,3.9,.6,TEAL,M.Metal) part(r*C(q*2.6,1.1,-2.4),.6,2.2,.6,TEAL,M.Metal) end part(r*C(0,1.4,-7.6),5.4,.4,.4,TEAL,M.Metal)
+        local p=part(r*C(0,2.42,0)*A(.2,0,0),.4,.1,.4,0,nil,{alpha=1,ghost=true,soft=true}) p:SetAttribute("Car",best) p:SetAttribute("Out",true)
+    end
+    -- poles with flags on a line
+    local poles={V(-58,17,-104),V(-58,17,-52),V(58,17,-52),V(58,17,-104)}
+    for _,p in ipairs(poles) do part(at(p.X,p.Y/2,p.Z),.5,p.Y,.5,0xD9D4C6,M.Metal) T.ball(at(p.X,p.Y+.3,p.Z),1,YELLOW,M.Metal,{ghost=true}) end
+    poles[5],poles[6]=V(-30,15.9,2.2),V(30,15.9,2.2) -- the edge of the roof
+    local COL={RED,0xF6F2E6,0x2B63A8,YELLOW} local k_=0
+    for _,q in ipairs({{1,5},{2,5},{3,6},{4,6},{1,2},{3,4},{1,4}}) do
+        local a,b=poles[q[1]]-V(0,.4,0),poles[q[2]]-V(0,.4,0) local len=(b-a).Magnitude local n_=floor(len/4.4) local last=a
+        for i=1,n_ do
+            local t=i/n_ local p=a:Lerp(b,t)-V(0,sin(t*pi)*len*.05,0)
+            part(base*CFrame.lookAt((last+p)/2,p),.09,.09,(p-last).Magnitude,0x2B2E33,nil,flat)
+            if i<n_ then k_+=1 part(base*CFrame.lookAt(p,V(b.X,p.Y,b.Z))*C(0,-.95,0),.07,1.7,1.3,COL[k_%4+1],M.Fabric,flat) end
+            last=p
+        end
+    end
+    -- light after dark
+    for _,q in ipairs({{-59,-34},{59,-34},{-59,-98},{40,-104}}) do
+        part(at(q[1],10,q[2]),.55,20,.55,0x3A3D42,M.Metal) local h=part(at(q[1]-(q[1]>0 and 2 or -2),19.8,q[2]),4,.4,1.6,0x2B2E33,M.Metal,{ghost=true})
+        local g=Out.glow(at(q[1]-(q[1]>0 and 2.4 or -2.4),19.55,q[2]),2.8,.1,1.2,0xFFF0D0) Out.point(g,0xFFE9C6,44,1.5)
+    end
+    -- the things a yard is full of
+    local function tyres(x,z,n_,yaw) for i=0,n_-1 do T.disc(at(x+(i%2)*.15,Yard.FLOOR+.45+i*.86,z)*A(0,yaw+i,0),.8,2.5,0x17181A,M.SmoothPlastic) end end
+    tyres(-57,38,5,0) tyres(-54.2,39,4,1) tyres(-56.6,41.4,3,2) tyres(56.6,36,4,1) tyres(54,37.6,3,0)
+    for i,q in ipairs({{-44,41},{-41.4,42},{-42.6,44.6}}) do T.disc(at(q[1],Yard.FLOOR+1.7,q[2]),3.4,2.3,i==2 and 0x2B63A8 or 0xA8352B,M.CorrodedMetal) for _,y in ipairs({1.1,2.3}) do T.disc(at(q[1],Yard.FLOOR+y,q[2]),.16,2.42,INK,M.Metal,flat) end end
+    for _,q in ipairs({{42,42,.2},{46.6,43.4,-.3}}) do part(at(q[1],Yard.FLOOR+1.3,q[2])*A(0,q[3],0),3.6,2.6,3.2,0x9A7347,M.WoodPlanks) end part(at(44,Yard.FLOOR+3.8,42.8)*A(0,.5,0),3,2.4,2.8,0x9A7347,M.WoodPlanks)
+    T.sign(part(at(0,4.6,71.6),46,4,.1,CREAM,M.WoodPlanks,flat),Enum.NormalId.Front,"СМЕНИЛ КОЛЁСА — СМЕНИЛ ЖИЗНЬ",RED,Enum.Font.GothamBlack,1)
+    -- foot of the tube man: the fan; the man himself is drawn by the client
+    local f=base*Yard.DANCER T.disc(f*C(0,.8,0),1.6,3.4,INK,M.Metal) T.disc(f*C(0,1.7,0),.2,2.8,0x8C9094,M.DiamondPlate,flat)
+    model:SetAttribute("Parts",#model:GetDescendants())
+    model.Parent=workspace
+    return {model=model}
+end
+-- ===================================================================== client: the tube man
+function Yard.client(c)
+    local K={} local G,R=c.G,c.R local d for _,q in ipairs(R.dealers) do if q.id=="yard" then d=q end end if not d then return K end
+    local foot=c.Estate.frame(R,d)*Yard.DANCER local home=foot.Position local folder,body,arms,face
+    local function piece(kind,x,y,z,color) local p=Instance.new("Part") p.Shape=kind p.Size=V(x,y,z) p.Color=color p.Material=M.Fabric p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth p.Parent=folder return p end
+    local red,yel=Color3.fromRGB(214,48,38),Color3.fromRGB(255,205,64)
+    local function make()
+        folder=Instance.new("Folder") folder.Name="NYDTubeMan" folder.Parent=workspace body,arms={},{}
+        for i=1,9 do body[i]=piece(Enum.PartType.Cylinder,2,2.5-i*.05,2.5-i*.05,i==9 and yel or red) end
+        for i=1,6 do arms[i]=piece(Enum.PartType.Cylinder,1.9,1,1,red) end
+        for i=1,6 do arms[6+i]=piece(Enum.PartType.Block,.16,1.5,.3,i%2==0 and yel or red) end
+        face={piece(Enum.PartType.Ball,.5,.5,.5,Color3.new(.06,.06,.07)),piece(Enum.PartType.Ball,.5,.5,.5,Color3.new(.06,.06,.07)),piece(Enum.PartType.Block,1.1,.22,.2,Color3.new(.06,.06,.07))}
+    end
+    local function drop() if folder then folder:Destroy() end folder,body,arms,face=nil,nil,nil,nil end
+    local function between(p,a,b,extra) local d_=b-a local l=d_.Magnitude if l<.01 then return end p.Size=V(l+(extra or .5),p.Size.Y,p.Size.Z) p.CFrame=CFrame.lookAt((a+b)/2,b)*A(0,pi/2,0) end
+    function K.frame(t,eye) -- t: seconds; the man is there only for who is near
+        local far=(eye-home).Magnitude
+        if far>(folder and 330 or 290) or (G.quality or 2)<=1 and far>150 then if folder then drop() end return end
+        if not folder then make() end
+        -- a wave runs up the hose, now and then the air fails and he bends over
+        local slump=math.max(0,sin(t*.9)*sin(t*.37)-.35)*1.5 local p,tilt,side=foot*V(0,1.7,0),0,0 local pts={p} local frames={}
+        for i=1,9 do
+            local k=i/9
+            tilt+=(sin(t*3.1-i*.75)*.2+slump*.34)*k side+=sin(t*2.3-i*.6+1)*.17*k
+            local f=foot.Rotation*A(tilt,0,side) p=p+f.UpVector*1.8 pts[i+1]=p frames[i]=f
+        end
+        for i=1,9 do between(body[i],pts[i],pts[i+1],.55) end
+        for s=1,2 do local q=s==1 and -1 or 1 local a=pts[8]+frames[8].RightVector*q*1 local f=frames[8]
+            for j=1,3 do local w=sin(t*5.2+j*.9+s*2)*.8 local b=a+(f.RightVector*q*(1.1+.2*j)+f.UpVector*(w+.9-slump*1.6)+f.LookVector*sin(t*4+j+s)*.7)*.95 between(arms[(s-1)*3+j],a,b,.35) a=b end
+        end
+        local top,f=pts[10],frames[9] for i=1,6 do arms[6+i].CFrame=C(top)*f*A(sin(t*7+i)*.5,0,(i-3.5)*.32+sin(t*6+i*2)*.25)*C(0,.8,0) end
+        local h=C((pts[9]+pts[10])/2)*f face[1].CFrame=h*C(-.45,.35,-1.02) face[2].CFrame=h*C(.45,.35,-1.02) face[3].CFrame=h*C(0,-.3,-1.04)
+        K.pts=pts
+    end
+    K.drop=drop return K
+end
+return Yard
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -21858,6 +22037,25 @@ for _,q in ipairs({{id="street_gpolice",title="MERZEN",series="POLICE 63",paint=
     for i,m in ipairs(M) do if m.id=="gelande" then for k,v in pairs(m) do if q[k]==nil then q[k]=v end end end end
     q.class=nil
     table.insert(M,q)
+end
+-- R88: old cheap cars of the yard UNCLE MO (class 4), the first steps of the price ladder. Bodies are people's own free models (CREDITS.md),
+-- the makers are ours. They also drive in the streets. Append only.
+do
+    local list={
+        -- id, base profile, title, series, engine, colour, price, mass, top, accel, grip, slide, red, tone, gears, rad, track, axle, belly, eye, seat, spokes, accent
+        {"puck",1,"VOLKEN","PUCK GT 1.8","1.8 I4   /   FWD   /   5 MT",1,9000,980,198,37,.96,1.1,6600,1.16,{42,72,106,142,198},1.103,2.537,4.491,.5,3.9,.7,8,0xB3261E},
+        {"kasten",3,"NORDVALL","KASTEN 24","2.3 I4   /   RWD   /   4 MT",12,11500,1290,186,34,.93,1.24,5800,.92,{44,82,128,186},1.138,2.454,4.726,.55,4.1,.7,8,0x5E8A6A},
+        {"stamm",3,"MERZEN","STAMM 230","2.3 I4   /   RWD   /   4 MT",10,13500,1360,184,34,.92,1.22,5400,.88,{42,80,126,184},1.135,2.538,5.046,.55,4.0,.7,8,0xC9B48A},
+        {"lord",3,"MERZEN","LORD 320","3.2 I6   /   RWD   /   5 AT",6,16500,1480,232,42,.98,1.12,6400,.9,{52,92,138,186,232},1.139,2.781,4.92,.5,3.9,.6,5,0xA08C6C},
+        {"treff",2,"BAVARO","TREFF 46","2.8 I6   /   RWD   /   5 MT",2,18500,1430,236,43,1.01,1.14,6700,1.0,{48,82,124,176,236},1.189,2.775,5.0,.48,3.8,.6,5,0x5C8AC8},
+        {"funfer",2,"BAVARO","FUNFER 34","3.4 I6   /   RWD   /   5 MT",11,21000,1560,242,45,1.0,1.16,6500,.95,{50,86,130,184,242},1.168,2.694,5.031,.48,3.8,.6,10,0x8E867A},
+        {"sek",3,"MERZEN","SEK 560","5.6 V8   /   RWD   /   4 AT",7,23500,1750,246,45,.97,1.18,5600,.76,{64,118,180,246},1.191,2.646,5.062,.5,3.9,.6,5,0xB08C4C},
+        {"evo30",2,"BAVARO","EVO 30 SPORT","2.5 I4   /   RWD   /   5 MT",5,26000,1200,248,48,1.06,1.2,7400,1.1,{54,92,138,190,248},1.102,2.596,4.63,.48,3.7,.6,8,0xC8362E},
+    }
+    for _,q in ipairs(list) do
+        table.insert(M,like(q[2],{name=string.upper(q[1]),title=q[3],series=q[4],kind=q[5],color=q[6],asset=q[1],id=q[1],price=q[7],mass=q[8],class=4,
+            top=q[9],accel=q[10],grip=q[11],slide=q[12],red=q[13],tone=q[14],gears=q[15],rad=q[16],track=q[17],axle=q[18],rim=1,belly=q[19],eye=q[20],seat=q[21],spokes=q[22],accent=q[23],steal=q[7]>=20000}))
+    end
 end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
@@ -22092,6 +22290,8 @@ R.dealers={
     {id="auto",lot=8,name="BROADWAY AUTO",tag="ПЕРВАЯ СЕРЬЁЗНАЯ МАШИНА",desc="Автосалон: машины до $110,000. Вход пешком",class=1,tier=1},
     {id="apex",lot=12,name="APEX MOTORSPORT",tag="СПОРТКАРЫ И СУПЕРКАРЫ",desc="Спорткары и суперкары. Коллекционный аукцион на площадке APEX. Вход пешком",class=2,tier=2},
     {id="house",lot=20,name="ALDERMONT HOUSE",tag="ЛЮКС И БОЛЬШИЕ ВНЕДОРОЖНИКИ",desc="Автосалон: люкс и большие внедорожники. Вход пешком",class=3,tier=3},
+    -- R88: an open yard with old cheap cars, the nearest one to the first flat (module Yard)
+    {id="yard",lot=67,name="UNCLE MO",tag="ДЁШЕВО И НА ХОДУ",desc="Площадка старых машин: от $9,000. Вход пешком",class=4,tier=4,open=true},
 }
 function R.greenUse(i)
     local g=R.greens[i]
@@ -24892,6 +25092,26 @@ police_t3={grid={x={-3.680,0.000,3.680},y={0.000,2.813,5.626},z={-8.890,-5.840,-
  ambul_t3={grid={x={-4.403,-0.002,4.399},y={0.000,4.215,8.430},z={-8.359,-5.242,-2.125,0.991,4.108,7.225,10.341}},doors={L={x=-4.348,z=-4.122,z1=1.458,y0=0.713,y1=7.793},R={x=4.344,z=-4.122,z1=1.458,y0=0.713,y1=7.793}},exhaust={{-1.288,1.828,9.579},{1.288,1.828,9.579}},dims={front=-8.31,rear=10.29,width=8.7,height=8.38,axle=5.808,rad=1.297,track=3.067},lamps={h={2.45,3.32,-8.12},t={2.87,4.26,9.70}},steer={c={-1.6,4.9232,-5.0607},n={0,0.5592,0.829},r=0.76}},
  travel_t3={grid={x={-4.177,-0.004,4.169},y={0.000,3.724,7.447},z={-8.320,-5.270,-2.220,0.830,3.880,6.930,9.980}},doors={L={x=-4.122,z=-3.906,z1=1.554,y0=0.676,y1=6.882},R={x=4.114,z=-3.906,z1=1.554,y0=0.676,y1=6.882}},exhaust={{-1.26,2.354,9.63},{1.26,2.354,9.63}},dims={front=-8.27,rear=9.93,width=8.25,height=7.4,axle=5.504,rad=1.229,track=3.0},lamps={h={2.32,3.15,-7.70},t={2.65,3.08,9.21}},steer={c={-1.5,4.707,-4.7412},n={0,0.5592,0.829},r=0.76}},
  lct_t3={grid={x={-4.464,0.030,4.524},y={0.000,4.876,9.752},z={-9.912,-6.478,-3.045,0.388,3.822,7.255,10.688}},doors={L={x=-3.685,z=-4.112,z1=2.038,y0=0.666,y1=9.021},R={x=3.71,z=-4.112,z1=2.038,y0=0.666,y1=9.021}},exhaust={{-1.303,1.886,10.292},{1.303,1.886,10.292}},dims={front=-9.86,rear=10.64,width=8.89,height=9.7,axle=5.686,rad=1.211,track=3.102},lamps={h={2.63,2.84,-9.11},t={2.59,2.04,10.19}},steer={c={-1.55,4.6187,-8.4495},n={0,0.5592,0.829},r=0.76}},
+ puck_v3={grid={x={-3.392,-1.696,0.000,1.696,3.392},y={0.000,1.715,3.430,5.145},z={-7.514,-6.177,-4.841,-3.504,-2.168,-0.832,0.505,1.841,3.177,4.514,5.850,7.186}},doors={L={x=-3.011,z=-3.057,z1=1.323,y0=0.607,y1=4.743},R={x=3.011,z=-3.057,z1=1.323,y0=0.607,y1=4.743}},exhaust={{-1.066,1.186,6.639},{1.066,1.186,6.639}},dims={front=-7.46,rear=7.14,width=6.68,height=5.1,axle=4.491,rad=1.103,track=2.537},lamps={h={1.75,2.30,-7.13},t={2.39,2.97,6.80}},steer={c={-1.34,2.9403,-1.6832},n={0,0.4067,0.9135},r=0.73}},
+ puck_t3={grid={x={-3.392,0.000,3.392},y={0.000,2.573,5.145},z={-7.514,-5.064,-2.614,-0.164,2.286,4.736,7.186}},doors={L={x=-3.011,z=-3.057,z1=1.323,y0=0.607,y1=4.743},R={x=3.011,z=-3.057,z1=1.323,y0=0.607,y1=4.743}},exhaust={{-1.066,1.186,6.639},{1.066,1.186,6.639}},dims={front=-7.46,rear=7.14,width=6.68,height=5.1,axle=4.491,rad=1.103,track=2.537},lamps={h={1.74,2.29,-7.13},t={2.39,2.97,6.80}},steer={c={-1.34,2.9403,-1.6832},n={0,0.4067,0.9135},r=0.73}},
+ kasten_v3={grid={x={-3.282,-1.635,0.012,1.659,3.306},y={0.000,1.770,3.540,5.310},z={-8.248,-6.666,-5.084,-3.502,-1.920,-0.339,1.243,2.825,4.407,5.989,7.571,9.152}},doors={L={x=-3.041,z=-3.247,z1=0.992,y0=0.626,y1=4.892},R={x=3.065,z=-3.247,z1=0.992,y0=0.626,y1=4.892}},exhaust={{-1.031,1.618,8.614},{1.031,1.618,8.614}},dims={front=-8.2,rear=9.1,width=6.49,height=5.26,axle=4.726,rad=1.138,track=2.454},lamps={h={2.01,2.46,-7.66},t={1.88,2.40,8.86}},steer={c={-1.34,3.017,-1.7433},n={0,0.4695,0.8829},r=0.73}},
+ kasten_t3={grid={x={-3.282,0.012,3.306},y={0.000,2.655,5.310},z={-8.248,-5.348,-2.448,0.452,3.352,6.252,9.152}},doors={L={x=-3.041,z=-3.247,z1=0.992,y0=0.626,y1=4.892},R={x=3.065,z=-3.247,z1=0.992,y0=0.626,y1=4.892}},exhaust={{-1.031,1.597,8.614},{1.031,1.597,8.614}},dims={front=-8.2,rear=9.1,width=6.49,height=5.26,axle=4.726,rad=1.138,track=2.454},lamps={h={2.01,2.46,-7.66},t={1.88,2.39,8.86}},steer={c={-1.34,3.017,-1.7433},n={0,0.4695,0.8829},r=0.73}},
+ stamm_v3={grid={x={-3.439,-1.718,0.003,1.724,3.445},y={0.000,1.715,3.430,5.145},z={-7.797,-6.243,-4.688,-3.133,-1.579,-0.024,1.530,3.085,4.639,6.194,7.748,9.303}},doors={L={x=-3.082,z=-3.571,z1=0.595,y0=0.624,y1=4.734},R={x=3.083,z=-3.571,z1=0.595,y0=0.624,y1=4.734}},exhaust={{-1.066,1.254,8.95},{1.066,1.254,8.95}},dims={front=-7.75,rear=9.25,width=6.78,height=5.09,axle=5.046,rad=1.135,track=2.538},lamps={h={1.92,2.28,-7.44},t={2.37,2.29,9.16}},steer={c={-1.34,2.845,-1.9272},n={0,0.4695,0.8829},r=0.73}},
+ stamm_t3={grid={x={-3.440,0.003,3.447},y={0.000,2.572,5.145},z={-7.794,-4.945,-2.095,0.754,3.604,6.453,9.303}},doors={L={x=-3.082,z=-3.571,z1=0.595,y0=0.624,y1=4.734},R={x=3.083,z=-3.571,z1=0.595,y0=0.624,y1=4.734}},exhaust={{-1.066,1.235,8.95},{1.066,1.235,8.95}},dims={front=-7.75,rear=9.25,width=6.78,height=5.09,axle=5.046,rad=1.135,track=2.538},lamps={h={1.92,2.28,-7.44},t={2.36,2.29,9.16}},steer={c={-1.34,2.845,-1.9272},n={0,0.4695,0.8829},r=0.73}},
+ lord_v3={grid={x={-3.468,-1.733,0.001,1.735,3.469},y={0.000,1.687,3.373,5.060},z={-7.944,-6.399,-4.854,-3.308,-1.763,-0.217,1.328,2.874,4.419,5.965,7.510,9.056}},doors={L={x=-3.133,z=-3.439,z1=1.631,y0=0.626,y1=4.659},R={x=3.135,z=-3.439,z1=1.631,y0=0.626,y1=4.659}},exhaust={{-1.168,1.1,8.71},{1.168,1.1,8.71}},dims={front=-7.89,rear=9.01,width=6.84,height=5.01,axle=4.92,rad=1.139,track=2.781},lamps={h={2.09,2.34,-7.23},t={2.26,2.43,8.82}},steer={c={-1.34,3.0496,-1.5304},n={0,0.3907,0.9205},r=0.68}},
+ lord_t3={grid={x={-3.468,0.001,3.469},y={0.000,2.530,5.060},z={-7.944,-5.111,-2.278,0.556,3.389,6.222,9.056}},doors={L={x=-3.133,z=-3.439,z1=1.631,y0=0.626,y1=4.659},R={x=3.135,z=-3.439,z1=1.631,y0=0.626,y1=4.659}},exhaust={{-1.168,1.1,8.71},{1.168,1.1,8.71}},dims={front=-7.89,rear=9.01,width=6.84,height=5.01,axle=4.92,rad=1.139,track=2.781},lamps={h={2.09,2.35,-7.28},t={2.13,2.44,8.81}},steer={c={-1.34,3.0496,-1.5304},n={0,0.3907,0.9205},r=0.68}},
+ treff_v3={grid={x={-3.641,-1.820,0.001,1.822,3.643},y={0.000,1.678,3.356,5.033},z={-7.666,-6.184,-4.703,-3.221,-1.739,-0.257,1.225,2.707,4.188,5.670,7.152,8.634}},doors={L={x=-3.048,z=-3.454,z1=0.515,y0=0.654,y1=4.631},R={x=3.053,z=-3.454,z1=0.515,y0=0.654,y1=4.631}},exhaust={{-1.165,1.199,8.28},{1.165,1.199,8.28}},dims={front=-7.62,rear=8.58,width=7.18,height=4.98,axle=5.0,rad=1.189,track=2.775},lamps={h={2.00,2.13,-7.07},t={2.09,2.78,8.19}},steer={c={-1.34,2.9354,-1.1097},n={0,0.3907,0.9205},r=0.65}},
+ treff_t3={grid={x={-3.641,0.001,3.643},y={0.000,2.517,5.033},z={-7.666,-4.950,-2.233,0.483,3.200,5.916,8.633}},doors={L={x=-3.047,z=-3.454,z1=0.515,y0=0.654,y1=4.631},R={x=3.051,z=-3.454,z1=0.515,y0=0.654,y1=4.631}},exhaust={{-1.165,1.199,8.28},{1.165,1.199,8.28}},dims={front=-7.62,rear=8.58,width=7.18,height=4.98,axle=5.0,rad=1.189,track=2.775},lamps={h={2.00,2.14,-7.20},t={2.08,2.81,8.19}},steer={c={-1.34,2.9354,-1.1097},n={0,0.3907,0.9205},r=0.65}},
+ funfer_v3={grid={x={-3.450,-1.737,-0.025,1.687,3.399},y={0.000,1.728,3.456,5.183},z={-8.057,-6.503,-4.948,-3.394,-1.839,-0.285,1.270,2.825,4.379,5.934,7.488,9.043}},doors={L={x=-3.096,z=-3.513,z1=0.652,y0=0.642,y1=4.771},R={x=3.13,z=-3.513,z1=0.652,y0=0.642,y1=4.771}},exhaust={{-1.131,0.994,8.69},{1.131,0.994,8.69}},dims={front=-8.01,rear=8.99,width=6.75,height=5.13,axle=5.031,rad=1.168,track=2.694},lamps={h={1.80,2.03,-7.54},t={2.14,2.52,8.64}},steer={c={-1.34,2.916,-1.6245},n={0,0.3907,0.9205},r=0.65}},
+ funfer_t3={grid={x={-3.447,-0.024,3.399},y={0.000,2.592,5.183},z={-8.057,-5.207,-2.357,0.493,3.343,6.193,9.043}},doors={L={x=-3.096,z=-3.513,z1=0.652,y0=0.642,y1=4.771},R={x=3.13,z=-3.513,z1=0.652,y0=0.642,y1=4.771}},exhaust={{-1.131,0.995,8.69},{1.131,0.995,8.69}},dims={front=-8.01,rear=8.99,width=6.75,height=5.13,axle=5.031,rad=1.168,track=2.694},lamps={h={1.81,1.99,-7.54},t={2.11,2.53,8.64}},steer={c={-1.34,2.916,-1.6245},n={0,0.3907,0.9205},r=0.65}},
+ sek_v3={grid={x={-3.623,-1.812,0.000,1.812,3.623},y={0.000,1.695,3.389,5.084},z={-8.415,-6.787,-5.159,-3.531,-1.904,-0.276,1.352,2.980,4.608,6.235,7.863,9.491}},doors={L={x=-3.269,z=-3.514,z1=1.826,y0=0.655,y1=4.678},R={x=3.269,z=-3.514,z1=1.826,y0=0.655,y1=4.678}},exhaust={{-1.111,1.037,9.14},{1.111,1.037,9.14}},dims={front=-8.36,rear=9.44,width=7.15,height=5.03,axle=5.062,rad=1.191,track=2.646},lamps={h={2.39,2.37,-7.23},t={2.12,2.49,9.24}},steer={c={-1.34,3.0139,-1.5825},n={0,0.3907,0.9205},r=0.73}},
+ sek_t3={grid={x={-3.623,0.000,3.623},y={0.000,2.542,5.084},z={-8.415,-5.430,-2.446,0.538,3.522,6.507,9.491}},doors={L={x=-3.27,z=-3.514,z1=1.826,y0=0.655,y1=4.678},R={x=3.269,z=-3.514,z1=1.826,y0=0.655,y1=4.678}},exhaust={{-1.111,1.037,9.14},{1.111,1.037,9.14}},dims={front=-8.36,rear=9.44,width=7.15,height=5.03,axle=5.062,rad=1.191,track=2.646},lamps={h={2.30,2.33,-7.24},t={2.10,2.49,9.24}},steer={c={-1.34,3.0139,-1.5825},n={0,0.3907,0.9205},r=0.73}},
+ evo30_v3={grid={x={-3.216,-1.619,-0.023,1.573,3.169},y={0.000,1.653,3.305,4.958},z={-7.435,-6.008,-4.581,-3.153,-1.726,-0.299,1.128,2.556,3.983,5.410,6.837,8.265}},doors={L={x=-2.998,z=-3.197,z1=1.483,y0=0.606,y1=4.566},R={x=2.952,z=-3.197,z1=1.483,y0=0.606,y1=4.566}},exhaust={{-1.09,0.877,7.91},{1.09,0.877,7.91}},dims={front=-7.39,rear=8.21,width=6.28,height=4.91,axle=4.63,rad=1.102,track=2.596},lamps={h={1.89,1.94,-6.85},t={1.94,2.32,7.91}},steer={c={-1.34,2.8886,-1.539},n={0,0.3907,0.9205},r=0.65}},
+ evo30_t3={grid={x={-3.216,-0.023,3.169},y={0.000,2.479,4.958},z={-7.435,-4.819,-2.202,0.415,3.031,5.648,8.265}},doors={L={x=-2.998,z=-3.197,z1=1.483,y0=0.606,y1=4.566},R={x=2.952,z=-3.197,z1=1.483,y0=0.606,y1=4.566}},exhaust={{-1.09,0.866,7.91},{1.09,0.866,7.91}},dims={front=-7.39,rear=8.21,width=6.28,height=4.91,axle=4.63,rad=1.102,track=2.596},lamps={h={1.89,1.94,-6.85},t={1.85,2.34,7.91}},steer={c={-1.34,2.8886,-1.539},n={0,0.3907,0.9205},r=0.65}},
+ bastion_v3={grid={x={-4.357,-2.193,-0.029,2.134,4.298},y={0.000,2.822,5.644,8.465},z={-10.375,-8.511,-6.647,-4.784,-2.920,-1.056,0.807,2.671,4.534,6.398,8.262,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.652,9.78},{1.365,2.652,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.11,3.92,10.01}}},
+ bastion_t3={grid={x={-4.354,-0.029,4.295},y={0.000,4.233,8.465},z={-10.383,-6.965,-3.547,-0.129,3.289,6.707,10.125}},doors={L={x=-3.759,z=-3.753,z1=1.245,y0=1.099,y1=7.812},R={x=3.7,z=-3.753,z1=1.245,y0=1.099,y1=7.812}},exhaust={{-1.365,2.621,9.78},{1.365,2.621,9.78}},dims={front=-10.32,rear=10.08,width=8.56,height=8.4,axle=6.352,rad=1.999,track=3.25},lamps={h={2.90,5.09,-9.30},t={3.07,3.94,10.01}}},
+ btr_v3={grid={x={-4.621,-2.311,0.000,2.311,4.621},y={0.000,2.111,4.223,6.334},z={-11.878,-9.787,-7.696,-5.605,-3.514,-1.424,0.667,2.758,4.849,6.940,9.031,11.122}},doors={L={x=-4.38,z=-4.578,z1=2.292,y0=0.984,y1=5.84},R={x=4.38,z=-4.578,z1=2.292,y0=0.984,y1=5.84}},exhaust={},dims={front=-11.83,rear=11.07,width=9.14,height=6.28,axle=6.904,rad=1.789,track=3.761},lamps={h={3.49,4.63,-9.80},t={2.75,4.50,10.98}}},
+ btr_t3={grid={x={-4.616,0.000,4.616},y={0.000,3.797,7.595},z={-13.391,-9.308,-5.225,-1.141,2.942,7.025,11.109}},doors={L={x=-4.375,z=-4.573,z1=2.747,y0=0.983,y1=7.012},R={x=4.375,z=-4.573,z1=2.747,y0=0.983,y1=7.012}},exhaust={},dims={front=-11.83,rear=11.07,width=9.14,height=6.28,axle=6.904,rad=1.789,track=3.761},lamps={h={3.49,4.63,-9.79},t={2.75,4.50,10.96}}},
 }
 -- ===== Car bodies v3: one joint lattice per car; every skinned MeshPart carries its own Bones (children of the
 -- part, the documented way skinned meshes find their joints). A crash moves the joints through a crush field, so
@@ -33868,9 +34088,11 @@ local colors={0xE8D9C6,0x346085,0xB04036,0x718493,0xFFB520,0x273A45,0xCED5DC,0x3
 local STREET={[0]="corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3","corolla_t3","eurovan_t3","gourami_t3",[10]="lt80_t3",[11]="sw80_t3",[12]="urban_t3",[13]="lb85_t3",[14]="cq89_t3",
     -- R52: fifteen more bodies
     [15]="taxi90_t3",[16]="alamo_t3",[17]="carter_t3",[18]="illinois_t3",[19]="murphy_t3",[20]="kiri_t3",[21]="sialia_t3",[22]="trinity_t3",[23]="negot_t3",[24]="chapman_t3",[25]="ace_t3",
-    [26]="ambul_t3",[27]="travel_t3",[28]="lct_t3"}
+    [26]="ambul_t3",[27]="travel_t3",[28]="lct_t3",
+    -- R88: the old cars of the yard UNCLE MO
+    [29]="puck_t3",[30]="kasten_t3",[31]="stamm_t3",[32]="lord_t3",[33]="treff_t3",[34]="funfer_t3",[35]="sek_t3",[36]="evo30_t3"}
 -- order in which the street is filled: cabs often (it is New York), then as many different bodies as possible
-local STYLES={0,17,2,20,12,28,23,15,4,22,10,16,19,2,25,11,27,3,18,14,15,21,1,13,24,26,5,2,6,17}
+local STYLES={0,30,2,33,12,28,31,15,4,34,10,16,29,2,22,11,27,3,32,14,15,21,1,35,20,26,17,2,6,25,23,36,19,2,18,30,13,15,24,31}
 local LIGHT={0,2,12,17,15,22,20,10,25} -- weak phones: fewer different bodies, less memory
 local LIVERY={[26]=0xF4F4F0,[28]=0xEDEDE8}
 local LONG={[26]=1.6,[27]=1.4,[28]=2.6}
@@ -36092,6 +36314,9 @@ local VOICE={
 }
 -- Auction finish is the same open-top car and has the same engine, not another voice.
 VOICE.r64_velaro_notte=VOICE.r63_velaro
+-- R88: the old cars of the yard
+VOICE.puck={"i4",.93,.85,1,0,-1,"hard",.2} VOICE.kasten={"i4",.8,.78,2,1,-4,"hard",.08} VOICE.stamm={"i4",.76,.76,2,1,-5,"hard",.05} VOICE.lord={"i6",.9,.82,1,0,-3,"hard",.1}
+VOICE.treff={"i6",.98,.92,1,1,0,"hard",.25} VOICE.funfer={"i6",.93,.94,2,1,0,"hard",.3} VOICE.sek={"us8",.92,.88,3,0,-4,"deep",.15} VOICE.evo30={"i4",1.02,1,0,2,2,"hard",.6}
 VOICE.street_gpolice=VOICE.gelande VOICE.street_garmy=VOICE.gelande -- R83
 VOICE.street_police={"us8",.96,.9,2,0,-2,"deep",.2} VOICE.street_police97={"us8",.99,.92,2,1,-1,"deep",.2}
 Mixer.VOICE=VOICE
@@ -36876,19 +37101,19 @@ function UI.create(G,player,input,R,palette,action)
             "Модели взяты из открытых источников по лицензиям Creative Commons Attribution 4.0 (CC BY 4.0) и CC0 и переделаны для игры: упрощены, разрезаны на детали, знаки марок сняты, добавлены свои названия и номера. Авторы моделей не связаны с игрой и не одобряли её.",
             "",
             "МАШИНЫ",
-            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk  •  jkazulyblanco  •  vicent091036",
+            "tiedtke  •  movartD  •  BlackSnow02  •  chiwei2333  •  ehabjundi5  •  armoredwave  •  haoliu95  •  Max-7215  •  evan.hiltz  •  Fishboe  •  mmcworks  •  TimBorozdin  •  DanielZhabotinsky  •  tiunov.se  •  kaleemullah550  •  fiendishfarlander76  •  kurojishi  •  ollitei  •  SeedOfLilith  •  maxhordin  •  yudhamfr  •  kirikom9000  •  ZapupaNekra  •  lbrtwlk  •  jkazulyblanco  •  vicent091036  •  zhe_kan  •  SDC PERFORMANCE  •  pranav27  •  MAX HORDIN  •  jkazulyblanco  •  vicent091036  •  teofels  •  robinmikart  •  San.Dro  •  ngon_3d  •  myedsu  •  turbopurr  •  Ivan_Mudriakov  •  tamminen  •  aeroux  •  kuwalol93  •  MirzaArrafiERV_45  •  Lopo3D  •  GRIP420  •  irs1182  •  Crimexix",
             "",
             "МЕБЕЛЬ И ИНТЕРЬЕРЫ",
-            "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4",
+            "dylanheyes  •  5th-Dimension  •  undereality  •  klava88  •  snowvy  •  farhad.Guli  •  3dhdscan  •  Nathanson  •  AllQuad  •  CGlads  •  sundowndesign  •  boglarka4  •  choppar  •  AndreiVNK  •  artsandmaterials  •  eireni",
             "",
             "ГОРОД",
             "DanielZhabotinsky — дома центра и таунхаусы",
             "",
             "СНАРЯЖЕНИЕ",
-            "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129",
+            "TastyTony  •  dsamuta  •  MoxAlehin  •  Rotuma  •  kommanderkarl  •  haoliu95  •  FJH  •  WillyG99  •  ForevereQ  •  R4fsan_  •  evan4129  •  javadbayat  •  DU1701  •  HYQQM  •  erhanmatur  •  OakKlein  •  pedrobelthori  •  valterjherson1  •  GoldbergR  •  naprimerjenya  •  makivic  •  RedRogueXIII  •  notcplkerry  •  dorbekdaw  •  maxsamodelok06  •  mikesaz  •  txyrm70  •  HenR1  •  thisisruslan",
             "",
             "ОДЕЖДА И ЧАСЫ",
-            "Víctor Hernández и pistolgripmedia (CC BY 4.0), ambientCG (CC0). Детали оптимизированы для игры; отдельная лицензия брендов не заявлена.",
+            "Víctor Hernández, pistolgripmedia, Jerovdl, Teliri, shimtimultimedia, oluwaphemi, Muntasir-Tusher, thesidekick, berkgedik (CC BY 4.0), ambientCG (CC0). Детали оптимизированы для игры; отдельная лицензия брендов не заявлена.",
             "",
             "ЗВУКИ",
             "BigSoundBank (CC0), библиотека звуков Roblox",
@@ -38459,6 +38684,15 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     -- Restore two previously uploaded, genuinely rigid LOW LOD bodies from the local
     -- credited manifest. The existing Traffic.model legacy lookup/fallback is unchanged.
     {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
+    -- R88: old cheap cars of the yard UNCLE MO, whole and light bodies
+    {"puck_v3",84645062368667},{"puck_t3",70998231222529},
+    {"kasten_v3",100771786350352},{"kasten_t3",118507241477369},
+    {"stamm_v3",126099077597107},{"stamm_t3",132530776949418},
+    {"lord_v3",75949447459073},{"lord_t3",134333636298854},
+    {"treff_v3",134132042869070},{"treff_t3",133793338969762},
+    {"funfer_v3",113503418837218},{"funfer_t3",72727572776793},
+    {"sek_v3",112311425013659},{"sek_t3",72488774990353},
+    {"evo30_v3",118981452664983},{"evo30_t3",128916967974115},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
@@ -38470,7 +38704,8 @@ local CABIN_ASSETS={
     {"cab_sw80",116342543198599},{"cab_urban",117231627414468},{"cab_lb85",139407524184433},{"cab_cq89",96499182587575},{"cab_taxi90",133701872060480},{"cab_alamo",135141247728650},{"cab_carter",122046481481182},
     {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
     {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
-    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_zhiga",125367391851866},
+    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_puck",94946794031702},{"cab_kasten",112042969162574},{"cab_stamm",112736892149945},{"cab_lord",96901247509524},{"cab_treff",117954197443720},{"cab_funfer",123170913039840},{"cab_sek",90330539896830},{"cab_evo30",133353168102389},
+    {"cab_zhiga",125367391851866},
 }
 for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
 if VXR_ASSET_ID>0 then
@@ -41522,7 +41757,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R87" versionTag.Parent=hud
+versionTag.Text="NYD R88" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -42278,6 +42513,7 @@ local function render(delta)
     if not (garage and G.studio) then G.safe("crowds",crowds,walker,math.min(delta,.12),not (garage or visiting or trial.bench)) end
     if G.heist then G.safe("heist",G.heist.tick,math.min(delta,.12),walker) end
     if G.showroom then G.safe("showroom",G.showroom.tick,math.min(delta,.1)) end
+    if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
@@ -42583,7 +42819,8 @@ do local ok,res=pcall(function() local kanzo for _,m in ipairs(Motors) do if m.i
     if ok then G.story=res else warn("[NYD] story: "..tostring(res)) end end
 do local ok,res=pcall(function() local wall return module("Liberty").client({G=G,R=R,player=player,street=street,parent=scene,mix=mix,store=root,car=function() return v end,cars=function() return flow.cars end,say=function(text) ui:message(text,3.4,now) end,
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
-do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)
+do local ok,res=pcall(function() return module("Yard").client({G=G,R=R,Estate=module("Estate")}) end) if ok and res.frame then G.yard=res elseif not ok then warn("[NYD] yard: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Showroom").client({G=G,R=R,Yard=module("Yard"),Atlas=module("Atlas"),Estate=module("Estate"),Motors=Motors,player=player,street=street,run=run,mix=mix,freeze=G.freeze,car=function() return Vector3.new(v.x,v.y or 0,v.z) end,net=function() return G.estateNet end}) end)
     if ok then G.showroom=res if G.copter then res.add(G.copter.hall) end else warn("[NYD] showrooms: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Heist").client({G=G,R=R,Atlas=module("Atlas"),player=player,street=street,input=input,store=root,parent=scene,mix=mix}) end) if ok then G.heist=res else warn("[NYD] heist: "..tostring(res)) end end
 G.moments=module("Moments").new({G=G,R=R,player=player,ui=ui,light=light,mix=mix,bank="rbxassetid://126947639420129",now=function() return now end,
@@ -42790,6 +43027,13 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
 
 
 

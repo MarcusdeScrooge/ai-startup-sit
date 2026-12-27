@@ -17,6 +17,7 @@ def get(car):
     G=(m['tc']==ord('G')).astype(np.uint8); top=m['top']
     if car=='serafina':   # R82: its side glass touches the windscreen: only the pane itself counts
         import rt; T=[p['v'][p['f']] for p in sect.bodies.load(car) if p['name'].startswith('SG36')]; S=rt.Scene(np.concatenate(T)); X_,Z_=np.meshgrid(xs,zs,indexing='ij'); i_,t_,_=S.trace(np.stack([X_.ravel(),np.full(X_.size,9.),Z_.ravel()],1),np.tile([0,-1.,0],(X_.size,1))); G&=((i_>=0).reshape(X_.shape)&(np.abs((9.-t_).reshape(X_.shape)-top)<.06)).astype(np.uint8)
+    if car=='bastion': G=cv2.morphologyEx(G,cv2.MORPH_CLOSE,np.ones((61,1),np.uint8)) # R89: a screen of two panes
     # windscreen: the glass blob crossing x=0 nearest to the front
     c0=np.argmin(np.abs(xs)); n,lab=cv2.connectedComponents(cv2.morphologyEx(G,cv2.MORPH_OPEN,np.ones((3,3),np.uint8)),connectivity=4)
     best=None
