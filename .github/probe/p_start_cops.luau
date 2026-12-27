@@ -1,4 +1,4 @@
-local PART={start=true,foot=true}
+local PART={start=true,cops=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4641,32 +4641,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("foot",function()
-local ORDER=module("Arms").ORDER
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
-local ch=player.Character
-if not ch then report("no character: foot skipped")return end
-ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
-report("on foot",street.on)
-local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
-local shots={}
-for _,k in ipairs(ORDER)do
-H.profile[me].owned[k]=true
-local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
-local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
-if tool then
-for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
-tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
-armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
-street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
-else note("no tool "..k)end
-end
-report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
-for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
-player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
-player:SetAttribute("OnFoot",false)frames(10)
-report("back in the car",street.on)
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4917,6 +4891,13 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("cops",function()
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})player:SetAttribute("Wanted",4)
+local most,kit=0,""local shown=0
+for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)
+most=math.max(most,#street.cops)if street.cops[1]then kit=street.cops[1].model:GetAttribute("Kit")or "?"shown=0 for _,l in ipairs(street.cops[1].lights)do if l.part.Transparency<.5 then shown+=1 end end end end
+report("police cars chasing: most",most,"body",kit,"lights on",shown)player:SetAttribute("Wanted",0)frames(60)report("after the chase",#street.cops)
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
