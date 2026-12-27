@@ -1,4 +1,4 @@
-local PART={sound80=true,dent80=true}
+local PART={crash81=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,33 +4673,61 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("sound80",function() 
-local s for _,q in ipairs(game:GetService("SoundService"):GetDescendants())do if q:IsA("Sound")and q.Name:find("^Crash ")then s=q end end if not s then for _,q in ipairs(REAL:GetDescendants())do if q:IsA("Sound")and q.Name=="Crash 1"then s=q end end end
-assert(s,"no crash voices")local t0=os.clock()pcall(function()REAL:GetService("ContentProvider"):PreloadAsync({s})end)while not s.IsLoaded and os.clock()-t0<25 do task.wait(.5)end report("SOUND80 bank loaded",s.IsLoaded,string.format("%.1f s long",s.TimeLength))
-mix.testing=true mix.muted=false table.clear(mix.log)for k=1,30 do mix:hit(.1+k%14*.1,{kind=k%5==0 and "pole"or "traffic",side=k%3==0})end task.wait(1.4)local again,last=0,{}local kinds={}for _,l in ipairs(mix.log)do local a=l:sub(1,1)if last[a]==l then again+=1 end last[a]=l kinds[l]=true end local n=0 for _ in pairs(kinds)do n+=1 end
-report("SOUND80 log",#mix.log,table.concat(mix.log," "))report("SOUND80 different takes",n,"the same twice running",again)assert(n>=14 and again==0)mix.testing=nil for _,l in ipairs(mix.TAKES.h)do assert(l[1]+l[2]<=(s.TimeLength>1 and s.TimeLength+.05 or 99),"take outside of the bank")end report("SOUND80 PASS")
-end)
-guard("dent80",function() 
-local bad,n,none=0,0,0
-for i=1,#Motors do if not Motors[i].hidden and G.sourceReady(Motors[i])then
-index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})flow.protect=flow.time+9 v.speed=0 frames(2)local meta=rig.skin.meta if not meta or not meta.grid then continue end n+=1 local why=""
-for _,hit in ipairs({{110,-.4,1},{95,1,.1},{120,.3,-1}})do v.cool=0 D.impact(v,hit[1],hit[2],hit[3],"object")v.tipSerial=v.serial frames(2)v.tumble=nil end
-local frame=rig.body.PrimaryPart.CFrame local F=G.crushField(meta,rig.skin.dents,rig.skin.roof)
-for _,side in ipairs({"L","R"})do local fit=rig.skin.fit and rig.skin.fit[side]local h=meta.doors and meta.doors[side]local list=rig.skin.doors[side]
-if#list>0 and not rig.skin.torn["D"..side]and#rig.skin.bones>0 and not meta.doorStatic then
-if not fit then none+=1 why..=" no fit "..side else
-for _,k in ipairs(list)do if k.part.Parent==rig.body then local r=k.part.Size/k.size if r.X<.6 or r.Y<.6 or r.Z<.6 or r.X>1.3 or r.Y>1.3 or r.Z>1.3 then why..=string.format(" size %s %.2f %.2f %.2f",k.part.Name,r.X,r.Y,r.Z)break end end end
-if(rig.skin.hang[side]or 0)<.02 then local worst=0 for _,z in ipairs({h.z,h.z1})do local p=Vector3.new(h.x,h.y0+(h.y1-h.y0)*.4,z)local q=G.doorPart(fit,CFrame.new(p),Vector3.one).Position
-local g=meta.grid local best,bd for a,x in ipairs(g.x)do for b,y in ipairs(g.y)do for c,zz in ipairs(g.z)do local d=(Vector3.new(x,y,zz)-p).Magnitude if not bd or d<bd then best,bd={a,b,c},d end end end end local near=F[best[1]][best[2]][best[3]].d worst=math.max(worst,((q-p)-near).Magnitude)end if worst>1.5 then why..=string.format(" %s off %.1f",side,worst)end end
-end end end
-for _,k in ipairs(rig.skin.parts)do if k.part.Parent and k.part:IsA("MeshPart")and k.e.cat~="G"and k.e.cat~="J"and k.e.cat~="V"and not k.part.DoubleSided and not k.part:GetAttribute("OneSided")and not k.e.sourceLens and not k.e.sourceGauge and not k.e.sourceInsert and not(k.e.sourceLamp and k.e.sourceLamp.kind=="lens")then why..=" one side "..k.part.Name break end end
-if why~=""then bad+=1 report("DENT80",Motors[i].name,why)end
-if i%5==0 then task.wait()end
+guard("crash81",function() 
+local X=R.origin local function pick(name)for i,m in ipairs(Motors)do if m.name==name then return i end end end
+local PROPS={"Color","Material","MaterialVariant","Transparency","Reflectance","DoubleSided","Size","CastShadow","LocalTransparencyModifier"}
+local function watch(list) 
+local w={n=0,what={},c={}}
+local function note(p,k)w.n+=1 w.what[k]=(w.what[k]or 0)+1 w.first=w.first or(p.Name.." "..k)end
+for _,p in ipairs(list)do if p:IsA("MeshPart")then for _,k in ipairs(PROPS)do w.c[#w.c+1]=p:GetPropertyChangedSignal(k):Connect(function()note(p,k)end)end
+w.c[#w.c+1]=p.ChildAdded:Connect(function(c)note(p,"+"..c.ClassName)end)w.c[#w.c+1]=p.AncestryChanged:Connect(function()note(p,"parent")end)end end
+function w.stop()task.wait()for _,c in ipairs(w.c)do c:Disconnect()end local o={}for k,n in pairs(w.what)do o[#o+1]=k.." "..n end return w.n,table.concat(o,", ").." "..(w.first or "")end
+return w end
+local function straight(speed,x,z,yaw)place({x=x,y=0,z=z,yaw=yaw})flow.protect=flow.time+30 v.kx=nil v.kz=nil v.twist=0 v.speed=0 keys={}down={}frames(3)v.speed=speed v.travel=v.yaw v.cool=0 end
+for _,name in ipairs({"SOVEREIGN","VETRA","GELANDE","ORBIT"})do for _,speed in ipairs({50,100,190})do
+index=pick(name)spawn()straight(0,X-640+4,1500,math.pi/2)local w=watch(rig.body:GetDescendants())local bones=0
+v.speed=speed local tilt,high,hop,s0,t,gone=0,0,0,v.serial,0,nil
+for i=1,150 do frames(1,1/60)if v.serial>s0 then t+=1 local b=rig.bodyCF tilt=math.max(tilt,math.abs(b.LookVector.Y))high=math.max(high,b.Position.Y)hop=math.max(hop,v.hop and v.hop.a or 0)end if v.tumble then gone=true end end
+local n,what=w.stop()
+report("CRASH81 wall",name,speed,"force",v.hit and math.floor(v.hit.power),v.hit and v.hit.kind,string.format("nose down %.1f deg, body up to %.2f, tail jumped %.1f deg, shorter by %.2f, wheels lost %d, failed %s, left speed %.0f, dents %d, looks changed %d %s",math.deg(math.asin(math.min(1,tilt))),high,math.deg(hop),v.cutF or 0,v.limp,tostring(v.failed),v.speed,#rig.skin.dents,n,what))
+assert(v.serial>s0,"no crash")assert(not gone and tilt<.26,"it stood on its nose")assert(n==0,"a piece of the body changed its look: "..what)
+local moved=0 for _,b in ipairs(rig.skin.bones)do if b.bone.Transform.Position.Magnitude>.2 then moved+=1 end end do local g=rig.skin.meta.grid local F=rig.skin.field local off=0 for k=1,#rig.skin.bones,37 do local b=rig.skin.bones[k]local rest=Vector3.new(g.x[b.ix],g.y[b.iy],g.z[b.iz])local at=rig.body:GetPivot():PointToObjectSpace(b.bone.TransformedWorldCFrame.Position)if at.Y>-40 then off=math.max(off,(at-rest-F[b.ix][b.iy][b.iz].d).Magnitude)end end assert(off<.03,"a joint stands beside its place by "..off)end assert(speed<60 or moved>20,"the sheet did not bend")
 end end
-report("DENT80 cars",n,"with a fault",bad)
-local sizes=0 for _,name in ipairs({"taxi_t3","corolla_t3","police_t3","gclass_t3"})do local m=G.trafficModel3(name,0x335577)if m then m.Parent=workspace local rec=G.trafficSkins[m]local before={}for _,s in ipairs({"L","R"})do for _,k in ipairs(rec.doors[s])do before[k.part]={k.part.Size,m:GetPivot():ToObjectSpace(k.part.CFrame)}end end
-G.trafficCrush(m,{.9,.6,.3,.2,0,0},{power=120,x=-.4,f=1,side=false,kind="traffic"})local moved=0 for p,b in pairs(before)do if(m:GetPivot():ToObjectSpace(p.CFrame).Position-b[2].Position).Magnitude>.02 then moved+=1 end end G.trafficDoor(m,"L",.6)G.trafficDoor(m,"L",0)G.trafficReset(m)for p,b in pairs(before)do if(p.Size-b[1]).Magnitude>.01 or(m:GetPivot():ToObjectSpace(p.CFrame).Position-b[2].Position).Magnitude>.02 then sizes+=1 end end report("DENT80 street body",name,"door parts moved",moved,"not restored",sizes)m:Destroy()end end
-assert(bad==0 and sizes==0,"dents")report("DENT80 PASS")
+index=pick("SOVEREIGN")spawn()straight(80,X-640+4.6,2300,0)local w=watch(rig.body:GetDescendants())light.filter={hour=22}applyDay(true)local seen={}for i=1,200 do keys={}down={}if i%40<15 then down[Enum.KeyCode.S]=true else down[Enum.KeyCode.W]=true end flow.protect=flow.time+9 frames(1,1/60)for _,q in ipairs(rig.skin.sets)do if q.kind=="lamp"then seen[q.cur]=true end end if i==100 then light.filter={hour=12}applyDay(true)end end down={}
+local n,what=w.stop()report("CRASH81 lamps shown",seen.off,seen.on,seen.brake,"looks changed",n,what)assert(seen.off and seen.on and seen.brake and n==0,"lamps")
+for _,q in ipairs(rig.skin.sets)do local p=q.parts[q.cur]local at=rig.body:GetPivot():ToObjectSpace(p.CFrame).Position assert((at-q.cf.Position).Magnitude<.05,"a lamp lies beside its place "..p.Name)for s,o in pairs(q.parts)do if s~=q.cur then assert((o.Position-p.Position).Magnitude>50,"a spare lamp is in the picture")end end end
+light.filter=nil applyDay(true)
+for _,q in ipairs({{"SOVEREIGN","taxi_t3",1840},{"VETRA","ambul_t3",2600},{"SOVEREIGN","corolla_t3",1240},{"VETRA","corolla_t3",1240},{"MAYWALD","kiri_t3",1250}})do
+index=pick(q[1])spawn()straight(0,X-640+4.6,2000,0)flow.enabled=true flow.protect=flow.time+99 frames(20)
+local a for _=1,80 do for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and not c.free and c.kind~=9 then a=c break end end if a then break end frames(6,1/30)task.wait(.05)end assert(a,"no street car")
+for _,c in ipairs(flow.cars)do if c~=a and c.obj then c.hidden=flow.time+60 end end
+local dims=a.dims assert(dims,"no measures of the street car")a.mass=q[3]a.wreck=nil a.hits=nil a.free={x=v.x,z=v.z-40,yaw=0,vx=0,vz=0,w=0,rest=0,t=0}a.x,a.z,a.yaw=v.x,v.z-40,0
+local w=watch(a.obj:GetDescendants())flow.protect=0 v.cool=0 v.speed=100 local s0=v.serial local mine,his
+for i=1,60 do local was=v.speed frames(1,1/60)if v.serial>s0 and not mine then mine=v.speed his=a.free and math.sqrt(a.free.vx^2+a.free.vz^2)or 0 break end end
+local before,after=100*spec.mass,(mine or 0)*spec.mass+(his or 0)*q[3]local nose=(-rig.skin.meta.dims.front)+(dims.rear)local z0=a.z frames(150,1/60)local n,what=w.stop()
+report("CRASH81 weight",q[1],spec.mass,"into",q[2],q[3],string.format("at 100: goes on with %.0f, the other gets %.0f, momentum kept %.2f, pushed %.0f studs, looks changed %d %s",mine or -1,his or -1,after/before,math.abs(a.z-z0),n,what))
+assert(mine and math.abs(after/before-1)<.09,"momentum")assert(n==0,"looks of the street car changed "..what)a.free=nil a.wreck=nil a.hidden=flow.time+9 frames(3)
+end
+report("CRASH81 heavy goes on, light stops: see above")
+index=pick("SOVEREIGN")spawn()local post,heads=nil,0 straight(0,X-640+4.6,1500,0)frames(20)
+R.space.each(function(o)if o.post and not o.off and o.a<1 and o.b<1 then heads+=1 local d=(o.x-v.x)^2+(o.z-v.z)^2 if not post or d<post.d then post={o=o,d=d}end end end)assert(post,"no posts")report("CRASH81 posts that can fall",heads)
+do local o=post.o local best for _,yaw in ipairs({0,math.pi/2,math.pi,-math.pi/2})do local free=true for k=1,9 do local px,pz=o.x-math.sin(yaw)*k*7,o.z+math.cos(yaw)*k*7 if R.space.push(px,pz,0,yaw,7.7)>0 and k>1 then free=false end end if free then best=yaw break end end assert(best,"no way to the post")
+local top=o.post[1]local up0=top.CFrame straight(0,o.x-math.sin(best)*50,o.z+math.cos(best)*50,best)local s0=v.serial v.speed=95 v.travel=v.yaw local tilt=0 for i=1,100 do frames(1,1/60)tilt=math.max(tilt,math.abs(rig.bodyCF.LookVector.Y))end
+report("CRASH81 post",#o.post,"parts, speed after",math.floor(v.speed),"hit",v.serial>s0 and math.floor(v.hit.power),v.hit and v.hit.kind,"down",G.postsDown(),string.format("post up vector %.2f, car nose %.2f",top.CFrame.UpVector.Y,tilt))assert(o.off and G.postsDown()>=1 and v.speed>40 and v.speed<95 and tilt<.2,"post")
+frames(60,1/30)assert(math.abs(top.CFrame.UpVector.Y)<.5,"the post did not fall")frames(420,1/30)report("CRASH81 post later","there",top.Parent~=nil,"seen through",top.Transparency,"down",G.postsDown())assert(top.Parent==nil or top.Transparency>.9 or not o.off,"it still lies there")place({x=X-640+4.6,y=0,z=2900,yaw=0})flow.protect=flow.time+9 frames(20,1/30)
+report("CRASH81 post stands again",not o.off or top.Parent==nil,(top.CFrame.Position-up0.Position).Magnitude,G.postsDown())assert(G.postsDown()==0)end
+do local g for i,q in ipairs(R.greens)do if R.greenUse(i)=="parking"then g=q break end end assert(g,"no car park")index=pick("SOVEREIGN")spawn()local cx,cz=X+(g[1]+g[3])/2,(g[2]+g[4])/2 straight(0,cx,cz,0)flow.protect=flow.time+99 local box for _=1,60 do frames(20,1/30)task.wait(.05)box=nil R.space.each(function(o)if o.parked and not o.off and(o.x-cx)^2+(o.z-cz)^2<160^2 and(not box or(o.x-cx)^2+(o.z-cz)^2<(box.x-cx)^2+(box.z-cz)^2)then box=o end end)if box then break end end assert(box,"no parked car stands there")
+local yaw=math.atan2(box.v,box.u)local bx,bz=box.x,box.z local best for _,y in ipairs({yaw,yaw+math.pi,yaw+math.pi/2,yaw-math.pi/2})do local free=true for k=3,6 do if R.space.push(bx-math.sin(y)*k*7,bz+math.cos(y)*k*7,0,y,7.7)>0 then free=false end end if free then best=y break end end assert(best,"no way to the parked car")
+straight(0,bx-math.sin(best)*34,bz+math.cos(best)*34,best)flow.protect=0 local s0=v.serial v.speed=80 v.travel=v.yaw local after for i=1,150 do frames(1,1/60)if v.serial>s0 and not after then after=v.speed end end local k=flow.loose and flow.loose[#flow.loose]
+report("CRASH81 parked car",k and k.parked and "gave way"or "stood like a wall","my speed after",after and math.floor(after),"it moved",k and string.format("%.1f studs, mass %d, rests %.1f s",math.sqrt((k.x-bx)^2+(k.z-bz)^2),k.mass,k.free and k.free.rest or 0),"old place free",box.off==true)assert(k and k.parked and after and after>25 and(k.x-bx)^2+(k.z-bz)^2>9 and box.off,"parked car")
+local at=k.obj:GetPivot().Position assert(math.abs(at.X-k.x)+math.abs(at.Z-k.z)<1.5,"the model is somewhere else")place({x=X-640+4.6,y=0,z=2900,yaw=0})flow.protect=flow.time+9 frames(60,1/30)task.wait(.2)frames(20,1/30)assert(k.gone and not k.parked.body,"the pushed car was not put away")end
+for _,name in ipairs({"SOVEREIGN","VETRA","GELANDE"})do for _,s in ipairs({84,110,140})do index=pick(name)spawn()local e do for _,q in ipairs(R.edges)do if q.k==4 and q.len>500 and(not e or q.curb>e.curb)then e=q end end end local yaw=math.atan2(e.dx,-e.dz)place({x=e.a.x+e.dx*250,y=0,z=e.a.z+e.dz*250,yaw=yaw})flow.protect=flow.time+9 flow.enabled=false frames(3)v.speed=0 v.cool=0 D.impact(v,80,-1,.1,"traffic")D.setVelocity(v,math.cos(yaw)*s,math.sin(yaw)*s)local x0,z0=v.x,v.z local rolls,high,nose,t=false,0,0,0
+for k=1,300 do frames(1,1/60)if v.tumble then rolls=true local f=v.tumble.frame high=math.max(high,v.tumble.b.p.Y)nose=math.max(nose,math.abs(f.LookVector.Y))t=k/60 elseif rolls then break end end
+report("CRASH81 roll",name,s,"rolled",rolls,string.format("middle up to %.1f (rest %.1f), nose %.2f, %.1f s, moved %.0f",high,rig.skin.meta.dims.height*.4,nose,t,math.sqrt((v.x-x0)^2+(v.z-z0)^2)))assert(high<6.5 and nose<.2,"it flies")end end flow.enabled=true
+do index=1 spawn()straight(0,X-640+13,1450,math.pi)local net=remote("Drivers")local x,z=X-640+40,1440 local function send(d)net.OnClientEvent:Fire(777002,x,0,z,.4,0,3,0x9A1C1C,d)end for _=1,40 do send(0)frames(1)task.wait(.03)if flow.remote[777002]and flow.remote[777002].obj then break end end local a=flow.remote[777002]assert(a and a.obj,"no car of the other player")local obj=a.obj local w=watch(obj:GetDescendants())for _=1,8 do send(3*4^5+2*4^4)frames(1)task.wait(.05)end local n,what=w.stop()local rec=G.trafficSkins[obj]
+report("CRASH81 other player",a.obj==obj and "same car"or "built anew","dents",rec and#rec.dents,"looks changed",n,what)assert(a.obj==obj and rec and#rec.dents>=1 and n==0,"other player's car")end
+do local list={}R.space.each(function(o)if not o.kind and not o.post and o.a<1.1 and o.b<1.1 and o.top-o.base>6 and not o.wood and not o.parked then local k=string.format("%.2f x %.2f x %.1f",o.a*2,o.b*2,o.top-o.base)local q=list[k]or{n=0,x=o.x-X,z=o.z}list[k]=q q.n+=1 end end)local out={}for k,q in pairs(list)do out[#out+1]={k=k,q=q}end table.sort(out,function(a,b)return a.q.n>b.q.n end)for i=1,math.min(24,#out)do report("CRASH81 thin",out[i].k,out[i].q.n,"at",math.floor(out[i].q.x),math.floor(out[i].q.z))end end
+report("CRASH81 PASS")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end

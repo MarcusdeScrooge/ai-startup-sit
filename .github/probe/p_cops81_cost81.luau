@@ -1,4 +1,4 @@
-local PART={truck80=true,roll80=true}
+local PART={cops81=true,cost81=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,36 +4673,29 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("truck80",function() 
-local t0=os.clock()while not(G.truckReady("cash")and G.truckReady("swat"))and os.clock()-t0<60 do task.wait(.5)end
-for _,kind in ipairs({"cash","swat"})do local m=G.truck(kind,0x27463F)assert(m,"no truck")local pv=m:GetPivot()local z={}local wide={}
-for _,p in ipairs(m:GetChildren())do if p:IsA("BasePart")then local r=pv:PointToObjectSpace(p.Position)local s=p.Size if p.Name=="Tail"then z.tail=r.Z elseif p.Name=="Bumper"then z.bumper=r.Z elseif p.Name=="Glass"then z.glass=r.Z elseif p.Name:find("^Tire_")then z[p.Name]=r.Z wide[p.Name]=s.X elseif p.Name=="Paint"then z.a,z.b=r.Z-s.Z/2,r.Z+s.Z/2 end end end
-report("TRUCK80",kind,"tail",string.format("%.1f",z.tail),"glass",string.format("%.1f",z.glass),"body",string.format("%.1f..%.1f",z.a,z.b),"tyres",string.format("FL %.1f x%.1f RL %.1f x%.1f FR %.1f RR %.1f",z.Tire_FL,wide.Tire_FL,z.Tire_RL,wide.Tire_RL,z.Tire_FR,z.Tire_RR))
-assert(z.tail>0,"tail lamps in front")m:Destroy()end
-local a=nil for _=1,40 do place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})flow.protect=flow.time+3 frames(6)task.wait(.1)if G.cityLeft()==0 then break end end
-local K=G.convoy a=flow:cash(v,module("Convoy").PAINT,module("Convoy").LINES)if a then for _=1,900 do v.speed=0 place({x=a.x-math.sin(a.yaw)*60,y=0,z=a.z+math.cos(a.yaw)*60,yaw=a.yaw})flow.protect=flow.time+3 flow.arrivalUntil=flow.time+1 frames(1,1/30,10)if a.obj and a.velocity>8 then break end end end
-if a and a.obj then local tail for _,p in ipairs(a.obj:GetChildren())do if p.Name=="Tail"then tail=p end end local back=(tail.Position-a.obj:GetPivot().Position)local d=back.X*math.sin(a.yaw)-back.Z*math.cos(a.yaw)report("TRUCK80 drives",math.floor(a.velocity),"tail lamps along the way",string.format("%.1f",d))assert(d<0,"drives backwards")else report("TRUCK80 not seen driving")end
-report("TRUCK80 PASS")
+guard("cops81",function() 
+for i,m in ipairs(Motors)do if m.name=="SOVEREIGN"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+for _,unit in ipairs({"patrol","heavy","swat"})do
+local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
+for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
+if not k_ then report("COPS81 no",unit)continue end
+for _,sp in ipairs({40,100})do
+for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
+k_.out=1e9 k_.dead=nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=math.pi k_.v.speed=0
+spawn()place({x=R.origin-640+13,y=0,z=1470,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi v.yaw=math.pi flow.protect=flow.time+3
+local x0,z0=k_.v.x,k_.v.z local least,line=sp,{}
+for q=1,60 do if v.serial==0 and q<20 then v.speed=sp v.yaw=math.pi v.travel=math.pi end flow.protect=flow.time+3 rt=1 frames(1,1/30,9e9)least=math.min(least,v.speed)if q%6==0 and q<=36 then line[#line+1]=string.format("%d:%.0f/%.0f",q,v.speed,v.z-1470)end end rt=0
+report(string.format("COPS81 %s mass %d at %d: least speed %.0f, it moved %.1f studs, blows %d, hit %s | %s | failed %s frozen %s",unit,k_.box.mass or 0,sp,least,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),v.serial,v.hit and v.hit.kind.." "..math.floor(v.hit.power)or "-",table.concat(line," "),tostring(v.failed),tostring(v.crashComplete)))
+end
+end
+player:SetAttribute("Wanted",0)chase.clear()report("COPS81 PASS")
 end)
-guard("roll80",function() 
-local wide=0 for _,r in ipairs({{70,0},{90,0},{115,0},{-95,0},{60,-120},{0,14,true},{150,20}})do for _,i in ipairs({1,2,5})do
-index=i spawn()local e do for _,q in ipairs(R.edges)do if q.k==4 and q.len>500 and(not e or q.curb>e.curb)then e=q end end end
-local yaw=math.atan2(e.dx,-e.dz)place({x=e.a.x+e.dx*250,y=0,z=e.a.z+e.dz*250,yaw=yaw})flow.protect=flow.time+9 flow.enabled=false frames(2)keys={}v.speed=0 v.dims=rig.skin.meta.dims
-if r[3]then v.speed=150 v.travel=v.yaw D.impact(v,150,.2,1,"object")v.speed=-6 frames(1)else
-v.speed=-r[2]v.travel=v.yaw v.cool=0 D.impact(v,110,r[1]<0 and 1 or -1,.1,"traffic")D.setVelocity(v,math.sin(yaw)*-r[2]+math.cos(yaw)*r[1],-math.cos(yaw)*-r[2]+math.sin(yaw)*r[1])frames(1)end
-local began=v.tumble~=nil local high,low,t,down,tilt=0,9,0,nil,0 local x0,z0=v.x,v.z local jump,px,pz=0,v.x,v.z local up1
-for k=1,420 do frames(1,1/30)t=k/30 local cf=v.tumble and v.tumble.frame if cf then high=math.max(high,cf.Position.Y)up1=cf.UpVector.Y tilt=math.max(tilt,math.acos(math.clamp(up1,-1,1)))if v.tumble.down and not down then down=t end end
-jump=math.max(jump,math.sqrt((v.x-px)^2+(v.z-pz)^2))px,pz=v.x,v.z assert(v.x==v.x and camera.CFrame.Position.Magnitude<1e6,"not a number")
-if v.tumble then began=true elseif k>50 then break end end
-report("ROLL80",Motors[i].name,string.format("side %d along %d%s",r[1],r[2],r[3]and " nose"or ""),"rolls",began,string.format("leaned %d deg, up to %.1f, lay at %s, on wheels after %.1f s, moved %.0f, longest step %.1f",math.deg(tilt),high,down and string.format("%.1f",down)or "-",t,math.sqrt((v.x-x0)^2+(v.z-z0)^2),jump),"roof",string.format("%.2f",v.roofDamage or 0),"failed",v.failed)
-assert(not v.tumble,"it never came back on its wheels")if tilt>1.2 then wide+=1 end
-down={}v.speed=0 local d0=v.distance keys={}for _=1,60 do D.step(R,spec,v,1,0,false,1/60)end local x1,z1=v.x,v.z if v.distance<d0+4 then v.speed=0 for _=1,90 do D.step(R,spec,v,-1,.4,false,1/60)end end if not v.failed then assert(v.distance>d0+4,"does not drive on")end frames(1)
-end end assert(wide>=8,"hardly ever rolls")flow.enabled=true
-index=2 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})local open_={near=function()return nil end}local tipped,slid=0,0 for k=1,900 do if k%90==1 then v.speed=60+k%271 v.hit=nil end D.step(open_,spec,v,1,math.sin(k*.05)>0 and 1 or -1,k%60<30,1/60)slid=math.max(slid,v.slide)if v.tumble then tipped+=1 v.tumble=nil end end report("ROLL80 tipped while drifting on an open field",tipped,"slide up to",string.format("%.2f",slid))assert(tipped==0)place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})
-place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})wait_(6)local rolled,back,done=0,0,0 for round=1,6 do local a local seen=0 for _,b in ipairs(flow.cars)do if b.obj and b.kind~=9 and not b.roll and not b.wreck and not b.free and b.extra==0 then seen+=1 if(b.x-v.x)^2+(b.z-v.z)^2<330^2 then a=a or b end end end report("ROLL80 street round",round,"cars",seen,"chosen",a~=nil)
-if a then local c,s=math.cos(a.yaw),math.sin(a.yaw)local k=({80,100,130})[round%3+1]a.out=nil flow:loosen_(a,{vx=c*k,vz=s*k,w=.8,nx=c,nz=s})if a.roll then rolled+=1 local hi=0 for q=1,240 do flow.protect=flow.time+3 frames(1,1/30)if a.roll then hi=math.max(hi,a.obj:GetPivot().Position.Y)if a.roll.done then break end else break end end if a.roll and a.roll.done then done+=1 else back+=1 end report("ROLL80 street car",k,"up to",string.format("%.1f",hi),a.roll and "lies"or "on its wheels","wreck",a.wreck==true)end end end
-report("ROLL80 street cars rolled",rolled,"back on wheels",back,"stay down",done)assert(rolled>=2)
-report("ROLL80 PASS")
+guard("cost81",function() 
+for _,name in ipairs({"taxi_t3","corolla_t3","sprinter_t3","civic_v3","wraith_v3"})do local t=os.clock()local m=G.trafficModel3(name,0x335577)local made=os.clock()-t local bones,parts=0,0 for _,q in ipairs(m:GetDescendants())do if q:IsA("Bone")then bones+=1 elseif q:IsA("BasePart")then parts+=1 end end local rec=G.trafficSkins[m]m.Parent=workspace local extra=0 for _,q in ipairs(rec.sets)do for s,_ in pairs(q.parts)do extra+=1 end extra-=1 end
+t=os.clock()for _=1,10 do G.trafficCrush(m,{.9,.6,.3,.2,0,0},{power=120,x=-.4,f=1,side=false,kind="traffic"})end local crush=(os.clock()-t)/10 t=os.clock()for k=1,20 do G.trafficLamps(m,false,k%2==0)end local lamp=(os.clock()-t)/20 t=os.clock()G.trafficReset(m)local reset=os.clock()-t
+report("COST81",name,"parts",parts,"spare",extra,"bones",bones,string.format("built %.1f ms, blow %.2f ms, lamps %.3f ms, made whole %.2f ms",made*1000,crush*1000,lamp*1000,reset*1000))m:Destroy()end
+for _,n in ipairs({"SOVEREIGN","VETRA"})do for i,q in ipairs(Motors)do if q.name==n then index=i end end spawn()place({x=R.origin-640+4.6,y=0,z=2300,yaw=0})flow.protect=flow.time+9 frames(3)local bones=0 for _,q in ipairs(rig.body:GetDescendants())do if q:IsA("Bone")then bones+=1 end end local worst,sum=0,0 for k=1,8 do v.cool=0 D.impact(v,60+k*10,k%3*.4-.4,k%2==0 and 1 or -1,"object")v.tipSerial=v.serial local t=os.clock()rig.skin:apply(v,D)local d=os.clock()-t worst=math.max(worst,d)sum+=d end report("COST81 own",n,"bones",bones,string.format("a blow %.2f ms, worst %.2f",sum/8*1000,worst*1000))end
+report("COST81 PASS")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end

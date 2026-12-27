@@ -1,4 +1,4 @@
-local PART={text80=true,villa80=true}
+local PART={inside82=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,30 +4673,33 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("text80",function() 
-local TS=game:GetService("TextService")local shot,pics=shooter()
-for _,vp in ipairs({Vector2.new(1180,820),Vector2.new(844,390),Vector2.new(390,844)})do VIEW=vp ui:layout(vp.X,vp.Y)index=3 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})v.speed=0
-for _,m in ipairs({"УДАР","СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ, ПОТОМ ВОЗВРАЩАЙТЕСЬ ЗА ДЕНЬГАМИ: ХРАНИЛИЩЕ ЗАКРОЕТСЯ ЧЕРЕЗ МИНУТУ","ПЕРЕВЕРНУЛИСЬ   •   ГАЗ ИЛИ РУЛЬ: ВСТАТЬ НА КОЛЁСА"})do
-ui:message(m,9,now)local b=nil for _,q in ipairs(ui.gui:GetDescendants())do if q:IsA("TextLabel")and q.Text==m then b=q end end assert(b,"no message")local size=TS:GetTextSize(m,18,b.Font,Vector2.new(b.Size.X.Offset,900))assert(size.Y<=b.Size.Y.Offset and b.Parent.Size.X.Offset<=ui.width,"text runs out: "..m)end
-v.front=.9 v.rear=.7 v.radiator=.9 v.engine=.6 v.corners={.95,.7,.97,.4}v.damage={.9,.8,.7,.7,.6,.6}v.jam={true,true}rig.skin.dmg.glass={2,2,1,1}rig.skin.dmg.airbag=true frames(20)
-local dg=pg:FindFirstChild("NYDDamage")local over=0 local rows=0 for _,r in ipairs(dg:GetDescendants())do if r.Name:find("^Row%d")and r.Visible then rows+=1 local a,b=r.Part,r.State local wa=TS:GetTextSize(a.Text,a.TextSize,a.Font,Vector2.new(900,40)).X local wb=TS:GetTextSize(b.Text,b.TextSize,b.Font,Vector2.new(900,40)).X if a.Position.X.Offset+wa>r.Size.X.Offset-6-wb+1 then over+=1 report("TEXT80 overlap",a.Text,b.Text,math.floor(wa),math.floor(wb))end end end
-report("TEXT80",vp.X,vp.Y,"rows",rows,"overlapping",over)assert(over==0,"overlap")shot((vp.X>1000 and "land"or vp.X>vp.Y and "phone"or "port").."_damage80")end
-VIEW=Vector2.new(1180,820)ui:layout(1180,820)index=1 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})frames(4)
-local quiet=0 for _,p in ipairs(ui.pins)do if p.kind=="radar"or p.kind=="drift"or p.kind=="fish"then quiet+=1 end end report("MAPS80 dots on the small map",#ui.pins,"quiet ones",quiet)assert(quiet==0)
-local far,worst_,n=0,0,0 local list=R.extra for i=1,#list do local a,b=list[i],list[(i*17)%#list+1]if a~=b then local w=G.life.trace(a.p.X,a.p.Z,b.p.X,b.p.Z)n+=1 for k=1,#w-1 do local p,q=w[k],w[k+1]local len=math.sqrt((p[1]-q[1])^2+(p[2]-q[2])^2)local last=k==1 or k==#w-1 for t=0,8 do local x,z=p[1]+(q[1]-p[1])*t/8,p[2]+(q[2]-p[2])*t/8 local e,gap=R.near(x,z)if(not e or gap>40)and not last then far+=1 worst_=math.max(worst_,len)break end end end end end
-report("MAPS80 ways",n,"pieces across houses",far,string.format("longest %.0f",worst_))
-G.openMap()frames(10)task.wait(.3)frames(4)local names={}for _,q in ipairs(pg:GetDescendants())do if q.Name:find("^MapIcon_radar")or q.Name:find("^MapIcon_drift")or q.Name=="MapKind_radar"or q.Name=="MapKind_drift"then names[#names+1]=q.Name end end assert(#names==0,"still there: "..table.concat(names," "))
-for _,s in ipairs(R.extra)do if s.kind=="bank"then G.life.go(s,true)break end end frames(6)shot("land_map80")if G.life.close then G.life.close()end frames(4)_G.DUMP=table.concat(pics,"\n")report("TEXT80 PASS")
-end)
-guard("villa80",function() 
-local Co=module("Copter")local S=H.copter local d=Co.decks.beach local site=workspace:FindFirstChild("NYDHelidecks")local sea,post=0,0 for _,p in ipairs(site:GetDescendants())do if p:IsA("BasePart")then local x,z=p.Position.X-R.origin,p.Position.Z if(x-3384)^2+(z-1240)^2<60^2 then sea+=1 end if(x-d[1])^2+(z-d[3])^2<50^2 then post+=1 end end end
-report("VILLA80 parts left in the sea",sea,"post in the garden",post)assert(sea==0 and post>=3)
-local pr=H.profile[me]pr.life=pr.life or{}local keep=pr.life.heli pr.life.heli={own={sparrow=2},on="sparrow",at={3384,8.05,1244,0}}S.show(me)local q=Co.read(player:GetAttribute("Copter"))assert(math.abs(q.x-R.origin-d[1])<1 and math.abs(q.z-d[3])<1 and q.y<2,"the machine still hangs over the sea")
-player:SetAttribute("OnFoot",true)frames(3)player.Character:PivotTo(CFrame.new(R.origin+d[1]-40,4,d[3]))player.Character.HumanoidRootPart.Anchored=true frames(3)for _=1,50 do task.wait(.05)frames(1)end
-local rp=OverlapParams.new()rp.RespectCanCollide=false local things={}for _,p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(R.origin+d[1],8,d[3]),Vector3.new(44,12,44),rp))do if p.Transparency<.9 and not p:FindFirstAncestor("NYDCopters")and p.Position.Y+p.Size.Y/2>3 then things[#things+1]=p.Name..":"..(p.Parent and p.Parent.Name or "?")end end
-report("VILLA80 things over the pad",#things,table.concat(things," "):sub(1,300))
-local hit=workspace:Raycast(Vector3.new(R.origin+d[1]+12,20,d[3]+12),Vector3.new(0,-40,0))report("VILLA80 ground under it",hit and hit.Instance.Name,hit and string.format("%.2f",hit.Position.Y))
-pr.life.heli=keep S.show(me)player.Character.HumanoidRootPart.Anchored=false player:SetAttribute("OnFoot",false)frames(3)report("VILLA80 PASS")
+guard("inside82",function() 
+VIEW=Vector2.new(1180,820)local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local t=os.clock()local function got()local n=0 for _,c in ipairs(shelf:GetChildren())do if c.Name:sub(1,4)=="cab_"then n+=1 end end return n end
+repeat task.wait(1)until got()>=55 or os.clock()-t>50 report("INSIDE82 cabins on the shelf",got(),string.format("after %.0f s",os.clock()-t))
+local function seen(p)return p:IsDescendantOf(workspace)and p.Transparency<1 and p.LocalTransparencyModifier<1 end
+local bad,rows,slow,most,lone=0,0,0,0,{}local shared={}
+for i,m in ipairs(Motors)do if(m.street or not m.hidden)and m.asset and not m.sourceCabin and not m.hatch and G.sourceReady(m)then 
+index=i cameraMode=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 flow.protect=flow.time+3 frames(4)task.wait()
+local why=""local kit=rig.kit if not kit or not kit.v3 then report("INSIDE82 no kit",m.id)continue end rows+=1
+local have,plain_={},0 for _,k in ipairs(rig.skin.parts)do local n=k.e.part.Name local q=n:match("^(SI)6%d_")or n:match("^(HI)%d_")or n:match("^(OLI)%d_")or n:match("^(ORI)%d_")if q and seen(k.part)then local pic=""pcall(function()pic=k.part.TextureID end)if pic~=""then have[q]=(have[q]or 0)+1 else plain_+=1 end end end
+for _,q in ipairs({"SI","HI"})do if not have[q]then why..=" no "..q end end if m.asset~="lct"and not(have.OLI and have.ORI)and not(kit.meta.doors==nil)then why..=" door cards "..(have.OLI and 1 or 0).."+"..(have.ORI and 1 or 0)end
+local st=kit.meta.steer if not st then why..=" no wheel place"end
+local h=rig.skin.helm and rig.skin.helm[1]if h and st then local at=rig.body.PrimaryPart.CFrame:PointToObjectSpace(h.part.Position)local off=(at-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude if off>.35 then why..=string.format(" wheel %.2f off",off)end else why..=" wheel does not turn"end
+cameraMode=3 t=os.clock()setMode()local build=(os.clock()-t)*1000 frames(4)local c=rig.cabin
+if not c or not c.model or not c.inside then why..=" no cabin"else
+local want="cab_"..(m.cabin or m.street and m.asset or m.id)if not c.d.kit or(m.street and c.d.kit~=want)then why..=" cabin of "..tostring(c.d.kit)end if m.street and not m.cabin then shared[c.d.kit]=(shared[c.d.kit]or 0)+1 end
+local wheel,parts,own=0,0,0 for _,q in ipairs(c.turning)do if seen(q.p)then wheel+=1 end end for _,q in ipairs(c.model:GetDescendants())do if q:IsA("BasePart")then parts+=1 end end
+for _,k in ipairs(rig.skin.parts)do if seen(k.part)and(k.e.cat=="I"or k.e.cat=="N"or k.e.kind=="helm")then own+=1 end end
+if wheel==0 then why..=" no wheel inside"end if own>0 then why..=" "..own.." pieces of the light inside in the eye"end if parts<18 then why..=" only "..parts.." parts"end if st and(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude>.6 then why..=string.format(" two places of the wheel %.2f",(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude)end
+local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)if(eye-c.eyeAt).Magnitude>.45 then why..=string.format(" eye %.2f off",(eye-c.eyeAt).Magnitude)end most=math.max(most,parts)
+end
+slow=math.max(slow,build)cameraMode=1 setMode()frames(2)local lost=0 for _,k in ipairs(rig.skin.parts)do if k.e.part.Name:find("^SI6")and not seen(k.part)then lost+=1 end end if lost>0 then why..=" inside does not come back"end
+if why~=""then bad+=1 report("INSIDE82",m.id,why)end
+end end
+for k,n in pairs(shared)do if n>1 then lone[#lone+1]=k end end report("INSIDE82 cars",rows,"with a fault",bad,"cabins used twice",table.concat(lone," "),"parts at most",most,string.format("built in %.1f ms at most",slow))
+local kits,noin,off,pieces=0,{},0,{}for name,kit in pairs(G.kits or{})do if name:find("_t3$")or name:find("_v3$")then kits+=1 local n=0 for _,e in ipairs(kit.body or{})do if e.part and e.part.Name:find("^SI6")then n+=1 end end if n==0 then noin[#noin+1]=name end end end
+report("INSIDE82 kits",kits,"without an inside",#noin,table.concat(noin," "))
+assert(rows>40 and bad==0,"inside")report("INSIDE82 PASS")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
