@@ -1,4 +1,4 @@
-local PART={start=true,theft=true}
+local PART={start=true,pvp80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4641,6 +4641,21 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("pvp80",function() 
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})player:SetAttribute("OnFoot",true)frames(4)local X=R.origin
+local net=remote("Drivers")local uid=777001 local x,z=X-640+40,1440 local function send(tilt,y)net.OnClientEvent:Fire(uid,x,y or 0,z,.4,0,3,0x9A1C1C,0,tilt)end
+send()for _=1,40 do send()frames(1)task.wait(.03)if flow.remote[uid]and flow.remote[uid].obj then break end end local a=flow.remote[uid]assert(a and a.obj,"no car of the other player")for _=1,12 do send()frames(1)task.wait(.05)end
+local cf=a.obj:GetPivot()local rp=RaycastParams.new()rp.FilterDescendantsInstances={player.Character}remote("ArmsNet").sent.carhit=nil
+local pane,from,mid for _,p in ipairs(a.obj:GetDescendants())do if p:IsA("BasePart")and p:GetAttribute("Glass")and p.Transparency<1 and math.abs(cf:PointToObjectSpace(p.Position).X)>1.6 then
+local r=cf:PointToObjectSpace(p.Position)for _,o in ipairs({0,.3,-.3})do local m=cf*(r+Vector3.new(0,o*p.Size.Y,0))local f=m+cf:VectorToWorldSpace(Vector3.new(r.X>0 and 1 or -1,.18,0).Unit)*13 local h=workspace:Raycast(f,(m-f)*1.5,rp)if h and h.Instance==p then pane,from,mid=p,f,h.Position break end end if pane then break end end end assert(pane,"no window to shoot at")
+local broke=0 for k=1,12 do street.confirm(from,mid+(mid-from).Unit*6,true,false,true,rp,"ak47",true,1.5)if pane.Transparency>=1 or(pane.Position-mid).Magnitude>30 then broke=k break end end task.wait(.1)
+report("PVP80 pane fell out after",broke,"bullets, told the server",remote("ArmsNet").sent.carhit)assert(broke>0 and(remote("ArmsNet").sent.carhit or 0)>=broke,"glass of another player's car holds")
+local other for _,p in ipairs(a.obj:GetDescendants())do if p:IsA("BasePart")and p:GetAttribute("Glass")and p.Transparency<1 and math.abs(cf:PointToObjectSpace(p.Position).Y)<15 then other=p break end end if other then local r=cf:PointToObjectSpace(other.Position)local q=(r-Vector3.new(0,2,0))/Vector3.new(3.75,2.3,8)local marks=#(a.guns.marks or{})for _=1,4 do remote("ArmsNet").OnClientEvent:Fire("carmark",uid,q,-Vector3.new(r.X,.3,r.Z).Unit)end task.wait(.1)report("PVP80 a third player's bullets: marks",#(a.guns.marks or{})-marks,"pane",other.Transparency)assert(#(a.guns.marks or{})~=marks or other.Transparency>=1 or(cf:PointToObjectSpace(other.Position)-r).Magnitude>30,"others' bullets leave nothing")end
+local tilt=D.Roll.pack(CFrame.Angles(0,-.4,0)*CFrame.Angles(0,0,2.6),.4)for _=1,30 do send(tilt,4)frames(1)task.wait(.04)end report("PVP80 rolled car up vector",string.format("%.2f (want %.2f)",a.obj:GetPivot().UpVector.Y,math.cos(2.6)))assert(math.abs(a.obj:GetPivot().UpVector.Y-math.cos(2.6))<.12)
+player:SetAttribute("OnFoot",false)frames(3)
+local F=H.force and H.force.mark and H.force or _G.NYDForce assert(F and F.mark,"no server marks")me:SetAttribute("PatrolDamage",nil)frames(3)local g0=table.clone(rig.skin.dmg.glass)for _=1,3 do F.mark(me,Vector3.new(0,.6,-.42),Vector3.new(0,-.35,.94).Unit)end task.wait(.3)frames(3)report("PVP80 own windscreen",rig.skin.dmg.glass[1],"counted",math.floor((me:GetAttribute("PatrolDamage")or 0)/16384))assert((rig.skin.dmg.glass[1]or 0)>=1,"own glass whole")me:SetAttribute("PatrolDamage",nil)
+report("PVP80 PASS")
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4891,37 +4906,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("theft",function()
-local L=G.life if not L then report("no city life")return end
-index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
-local before=player:GetAttribute("Cash")
-local stolen=0
-for round_=1,3 do
-exitAction=footAction v.speed=0 footAction()wait_(1)
-report("on foot",street.on)
-local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
-if not a then report("no street car near")return end
-a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
-for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
-near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
-report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
-player:SetAttribute("Wanted",0)wait_(1)
-report("route to",L.nav and L.nav.name or "none")
-for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
-local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
-place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
-report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
-report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
-if round_==3 and L.action2 then
-H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
-report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
-else
-place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
-report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
-report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
-end
-end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
