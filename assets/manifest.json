@@ -1799,6 +1799,10 @@
     "assetId": "86576433161173",
     "type": "Model"
   },
+  "models/r92_front_aurora.glb": {
+    "assetId": "128378510647933",
+    "type": "Model"
+  },
   "models/r92_house_cedar.glb": {
     "assetId": "82329294883390",
     "type": "Model"
@@ -1819,8 +1823,16 @@
     "assetId": "79201459385087",
     "type": "Model"
   },
+  "models/r92_room_duplex.glb": {
+    "assetId": "131671444460966",
+    "type": "Model"
+  },
   "models/r92_room_kyoto.glb": {
     "assetId": "106733982928037",
+    "type": "Model"
+  },
+  "models/r92_room_manor.glb": {
+    "assetId": "87929719958154",
     "type": "Model"
   },
   "models/rosso_v3.glb": {
