@@ -1619,6 +1619,30 @@
     "assetId": "106568262096221",
     "type": "Model"
   },
+  "models/r87b_front_palisade.glb": {
+    "assetId": "85531981426739",
+    "type": "Model"
+  },
+  "models/r87b_front_relic.glb": {
+    "assetId": "87316224843453",
+    "type": "Model"
+  },
+  "models/r87b_front_time.glb": {
+    "assetId": "93933914794506",
+    "type": "Model"
+  },
+  "models/r87b_room_palisade.glb": {
+    "assetId": "126012732236761",
+    "type": "Model"
+  },
+  "models/r87b_room_relic.glb": {
+    "assetId": "100411464408920",
+    "type": "Model"
+  },
+  "models/r87b_room_time.glb": {
+    "assetId": "106668282408717",
+    "type": "Model"
+  },
   "models/r87b_wear.glb": {
     "assetId": "95197593769464",
     "type": "Model"
