@@ -1,4 +1,4 @@
-local PART={start=true,roll80=true}
+local PART={start=true,race=true,showroom=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4475,26 +4475,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("roll80",function() 
-local wide=0 for _,r in ipairs({{70,0},{90,0},{115,0},{-95,0},{60,-120},{0,14,true},{150,20}})do for _,i in ipairs({1,2,5})do
-index=i spawn()local e do for _,q in ipairs(R.edges)do if q.k==4 and q.len>500 and(not e or q.curb>e.curb)then e=q end end end
-local yaw=math.atan2(e.dx,-e.dz)place({x=e.a.x+e.dx*250,y=0,z=e.a.z+e.dz*250,yaw=yaw})flow.protect=flow.time+9 flow.enabled=false frames(2)keys={}v.speed=0 v.dims=rig.skin.meta.dims
-if r[3]then v.speed=150 v.travel=v.yaw D.impact(v,150,.2,1,"object")v.speed=-6 frames(1)else
-v.speed=-r[2]v.travel=v.yaw v.cool=0 D.impact(v,110,r[1]<0 and 1 or -1,.1,"traffic")D.setVelocity(v,math.sin(yaw)*-r[2]+math.cos(yaw)*r[1],-math.cos(yaw)*-r[2]+math.sin(yaw)*r[1])frames(1)end
-local began=v.tumble~=nil local high,low,t,down,tilt=0,9,0,nil,0 local x0,z0=v.x,v.z local jump,px,pz=0,v.x,v.z local up1
-for k=1,420 do frames(1,1/30)t=k/30 local cf=v.tumble and v.tumble.frame if cf then high=math.max(high,cf.Position.Y)up1=cf.UpVector.Y tilt=math.max(tilt,math.acos(math.clamp(up1,-1,1)))if v.tumble.down and not down then down=t end end
-jump=math.max(jump,math.sqrt((v.x-px)^2+(v.z-pz)^2))px,pz=v.x,v.z assert(v.x==v.x and camera.CFrame.Position.Magnitude<1e6,"not a number")
-if v.tumble then began=true elseif k>50 then break end end
-report("ROLL80",Motors[i].name,string.format("side %d along %d%s",r[1],r[2],r[3]and " nose"or ""),"rolls",began,string.format("leaned %d deg, up to %.1f, lay at %s, on wheels after %.1f s, moved %.0f, longest step %.1f",math.deg(tilt),high,down and string.format("%.1f",down)or "-",t,math.sqrt((v.x-x0)^2+(v.z-z0)^2),jump),"roof",string.format("%.2f",v.roofDamage or 0),"failed",v.failed)
-assert(not v.tumble,"it never came back on its wheels")if tilt>1.2 then wide+=1 end
-down={}v.speed=0 local d0=v.distance keys={}for _=1,60 do D.step(R,spec,v,1,0,false,1/60)end local x1,z1=v.x,v.z if v.distance<d0+4 then v.speed=0 for _=1,90 do D.step(R,spec,v,-1,.4,false,1/60)end end if not v.failed then assert(v.distance>d0+4,"does not drive on")end frames(1)
-end end assert(wide>=8,"hardly ever rolls")flow.enabled=true
-index=2 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})local open_={near=function()return nil end}local tipped,slid=0,0 for k=1,900 do if k%90==1 then v.speed=60+k%271 v.hit=nil end D.step(open_,spec,v,1,math.sin(k*.05)>0 and 1 or -1,k%60<30,1/60)slid=math.max(slid,v.slide)if v.tumble then tipped+=1 v.tumble=nil end end report("ROLL80 tipped while drifting on an open field",tipped,"slide up to",string.format("%.2f",slid))assert(tipped==0)place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})
-place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})wait_(6)local rolled,back,done=0,0,0 for round=1,6 do local a local seen=0 for _,b in ipairs(flow.cars)do if b.obj and b.kind~=9 and not b.roll and not b.wreck and not b.free and b.extra==0 then seen+=1 if(b.x-v.x)^2+(b.z-v.z)^2<330^2 then a=a or b end end end report("ROLL80 street round",round,"cars",seen,"chosen",a~=nil)
-if a then local c,s=math.cos(a.yaw),math.sin(a.yaw)local k=({80,100,130})[round%3+1]a.out=nil flow:loosen_(a,{vx=c*k,vz=s*k,w=.8,nx=c,nz=s})if a.roll then rolled+=1 local hi=0 for q=1,240 do flow.protect=flow.time+3 frames(1,1/30)if a.roll then hi=math.max(hi,a.obj:GetPivot().Position.Y)if a.roll.done then break end else break end end if a.roll and a.roll.done then done+=1 else back+=1 end report("ROLL80 street car",k,"up to",string.format("%.1f",hi),a.roll and "lies"or "on its wheels","wreck",a.wreck==true)end end end
-report("ROLL80 street cars rolled",rolled,"back on wheels",back,"stay down",done)assert(rolled>=2)
-report("ROLL80 PASS")
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4520,6 +4500,43 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("showroom",function() 
+local V=Vector3.new local Sh,K=module("Showroom"),G.showroom local E_=module("Estate")assert(Sh and K,"module missing")local pr=H.profile[me]
+local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and#G.estate.halls==3)and os.clock()-t0<60 do wait_(.5)end
+t0=os.clock()local cast repeat wait_(.5)cast=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDSellerCast")until cast and#cast:GetChildren()>=3 or os.clock()-t0>40 report("SHOWROOM figures ready",cast and#cast:GetChildren())
+VIEW=Vector2.new(844,390)local cash0,owned0=pr.cash,table.clone(pr.owned)player:SetAttribute("Wanted",0)
+for _,w in ipairs(Sh.way(V(-36,0,-11),V(20,0,12),2.5))do assert(w.Z>=2.5)end
+local shot,pics=shooter()
+for hi,d in ipairs(R.dealers)do
+local h=K.hall(d.id)local fr=h.base local ch=onFoot((fr*CFrame.new(0,4,-30)).Position)live_(2.5)assert(h.crew and#h.crew==3,"no sellers "..d.id)
+local rp=OverlapParams.new()rp.FilterDescendantsInstances={ch,K.hall(d.id).crew[1].part.Parent}rp.FilterType=Enum.RaycastFilterType.Exclude
+local bad={}for k,q in ipairs(h.items)do if k>1 then assert(math.abs((q.at.Position-h.items[k-1].at.Position).X-Sh.STEP)<.01)end
+for i,home in ipairs(h.homes)do local at=home for _,w in ipairs(Sh.way(home,Sh.spot(q.at,q.half)*V(1,0,1)+V(0,home.Y,0),h.lane))do local n=math.max(1,math.floor((w-at).Magnitude/1.5))for j=1,n do local p=at:Lerp(w,j/n)
+for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p+V(0,3,0)),V(1.6,3.6,1.6),rp))do if(o.CanCollide or o.Transparency<.5)and o.Size.Y>.4 then bad[o.Name.."@"..k.."/"..i.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)]=true end end end at=w end end end
+local list={}for n in pairs(bad)do list[#list+1]=n end report("SHOWROOM",d.id,"cars",#h.items,"in the way of sellers",#list,table.concat(list," | "):sub(1,500))
+t0=os.clock()while os.clock()-t0<30 do live_(.5)local n=0 for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id then n+=1 end end if n>=#h.items then break end end
+local n,yaws=0,{}for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id then n+=1 yaws[k]=s.m:GetPivot()end end live_(1)for k,c in pairs(yaws)do local s=G.estate.shown[k]if s then assert((s.m:GetPivot().Position-c.Position).Magnitude<.001 and s.m:GetPivot().LookVector:Dot(c.LookVector)>.99999,"a car turns")end end report("SHOWROOM",d.id,"drawn",n,"of",#h.items,"and outside; quality",G.quality)assert(n>=#h.items)
+for k,s in pairs(G.estate.shown)do if k:sub(1,#d.id)==d.id and not s.out then local best=9 for _,q in ipairs(h.items)do best=math.min(best,((fr*q.at).Position-s.cf.Position).Magnitude)end if best<9 then assert(best<.4,"car beside its place "..best)end end end
+local q=h.items[2]ch:PivotTo(fr*q.at*CFrame.new(3,3.4,-13))local s t0=os.clock()repeat live_(.2)s=nil for _,z in ipairs(h.crew)do if z.serve==2 and not z.moving then s=z end end until s or os.clock()-t0>14 assert(s,"nobody comes")report("SHOWROOM seller there after",string.format("%.1f s",os.clock()-t0),s.words.Text,"figure",s.rec~=nil,"to the visitor",math.floor((fr:PointToWorldSpace(s.at)-ch.HumanoidRootPart.Position).Magnitude))
+assert(s.rec,"no figure")local feet=1e9 for _,p in ipairs(s.rec.parts)do if p.Name:find("Foot")then feet=math.min(feet,p.Position.Y-p.Size.Y/2)end end report("SHOWROOM feet over the floor",string.format("%.2f",feet-(fr*CFrame.new(0,.55,0)).Position.Y))
+pr.cash=1000 H.economy.add(me,0,"test")live_(.3)assert(K.open(h,2,s)and K.on and street.menu)live_(1)assert(not K.open(h,1),"two cards")K.press()assert(not K.on.sure and not K.on.wait)if hi==1 then shot("phone_poor")end
+pr.cash=5e6 H.economy.add(me,0,"test")live_(.3)for k=1,#h.items do live_(.4)for _=1,40 do K.frame(1/20)end
+local eye=workspace.CurrentCamera.CFrame.Position local m=h.items[K.on.k]local rp2=RaycastParams.new()rp2.FilterDescendantsInstances={ch,s.part.Parent}local to=(fr*m.at*CFrame.new(0,3,-5)).Position local hit=workspace:Raycast(eye,to-eye,rp2)local own=hit and(hit.Position-(fr*m.at).Position).Magnitude<11 report("SHOWROOM view",d.id,K.on.k,m.name,"free",hit==nil or own,hit and not own and hit.Instance.Name.." at "..tostring(fr:PointToObjectSpace(hit.Position)).." eye "..tostring(fr:PointToObjectSpace(eye)).." part "..tostring(fr:PointToObjectSpace(hit.Instance.Position))or "")K.go(1)end
+for _,vs in ipairs({V(844,390),V(1180,820),V(390,844)})do VIEW=Vector2.new(vs.X,vs.Y)live_(1.2)for _=1,80 do K.frame(1/20)end local cc=workspace.CurrentCamera local m=h.items[K.on.k]local half=math.tan(math.rad(cc.FieldOfView/2))local x0,x1,y0,y1=9,-9,9,-9
+local function mark(p)local q_=cc.CFrame:PointToObjectSpace(p)local nx,ny=q_.X/-q_.Z/half/(vs.X/vs.Y),q_.Y/-q_.Z/half x0,x1,y0,y1=math.min(x0,nx),math.max(x1,nx),math.min(y0,ny),math.max(y1,ny)end
+for _,a in ipairs({-1,1})do for _,b in ipairs({-1,1})do for _,y in ipairs({0,m.half.Y*2})do mark((fr*m.at*CFrame.new(a*m.half.X,y,b*m.half.Z)).Position)end end end local cx0,cx1=x0,x1 mark((fr*CFrame.new(s.at+V(0,0,0))).Position)mark((fr*CFrame.new(s.at+V(0,5.6,0))).Position)
+local card=pg.NYDShowroom:FindFirstChild("Card",true)local edge=card.AbsoluteSize.X>0 and(card.AbsolutePosition.X+card.AbsoluteSize.X)/vs.X*2-1 or nil report("SHOWROOM frame",d.id,vs.X.."x"..vs.Y,string.format("car %.2f..%.2f with seller %.2f..%.2f high %.2f..%.2f",cx0,cx1,x0,x1,y0,y1),"card edge",edge and string.format("%.2f",edge))end VIEW=Vector2.new(844,390)live_(.4)K.frame(.1)
+if hi==3 then VIEW=Vector2.new(1180,820)live_(.6)K.frame(.1)shot("land_card")VIEW=Vector2.new(390,844)live_(.6)K.frame(.1)shot("port_card")VIEW=Vector2.new(844,390)live_(.5)K.frame(.1)end
+local id=Motors[h.items[K.on.k].i].id pr.owned[id]=nil local price=h.items[K.on.k].price K.press()assert(K.on.sure,"no second question")if hi==2 then live_(.3)shot("phone_sure")end K.press()t0=os.clock()repeat live_(.2)until not K.on or not K.on.wait or os.clock()-t0>6 report("SHOWROOM bought",id,pr.cash,K.on and K.on.words)assert(pr.owned[id]and pr.cash>=5e6-price and pr.cash<5e6-price+9000,"not bought")live_(.5)if hi==1 then shot("phone_sold")end
+assert(h.mine(K.on.k),"the device does not know it")K.press()t0=os.clock()repeat live_(.2)until not player:GetAttribute("OnFoot")or os.clock()-t0>6 assert(not player:GetAttribute("OnFoot")and player:GetAttribute("NYDOwnDriving")==id,"does not drive out")assert(not K.on and not street.menu)live_(1)
+local was=pr.cash G.estateNet:FireServer("dealer",d.id,"buy",Motors[h.items[1].i].id)live_(.6)assert(pr.cash==was,"bought from a car")onFoot((fr*CFrame.new(0,4,-200)).Position)live_(.5)G.estateNet:FireServer("dealer",d.id,"buy",Motors[h.items[1].i].id)live_(.6)assert(pr.cash==was,"bought from the street")
+end
+do local a,b=K.hall("auto"),K.hall("house")onFoot((a.base*CFrame.new(0,4,-20)).Position)live_(.6)local was=pr.cash G.estateNet:FireServer("dealer","auto","buy",Motors[b.items[8].i].id)live_(.6)G.estateNet:FireServer("dealer","house","buy",Motors[b.items[8].i].id)live_(.6)assert(pr.cash==was and not pr.owned[Motors[b.items[8].i].id],"another hall's car")end
+do local X=R.origin local h=K.hall("skyline")local ch=onFoot(V(X+6415,4,2975))for _=1,20 do live_(.3)if#G.copter.stands==3 and h.crew and h.crew[1].rec then break end end assert(#G.copter.stands==3 and h.crew and h.crew[1].rec,"no machines or sellers")
+ch:PivotTo(h.base*h.items[1].at*CFrame.new(6,3.4,-24))local s t0=os.clock()repeat live_(.2)s=nil for _,z in ipairs(h.crew)do if z.serve==1 and not z.moving then s=z end end until s or os.clock()-t0>20 assert(s,"nobody comes to the helicopter")report("SHOWROOM heli seller after",string.format("%.1f s",os.clock()-t0),s.words.Text)
+assert(K.open(h,1,s))live_(1.2)shot("phone_heli")h.paint(1,5)K.redraw()live_(.3)VIEW=Vector2.new(390,844)live_(.6)K.frame(.1)shot("port_heli")VIEW=Vector2.new(844,390)K.go(1)assert(G.copter.view.id=="meridian")K.close()assert(not G.copter.view and not street.menu)end
+pr.cash=cash0 pr.owned=owned0 player:SetAttribute("OnFoot",false)frames(4)_G.DUMP=table.concat(pics,"\n")report("SHOWROOM PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -4745,6 +4762,30 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("race",function()
+local L=G.life if not L then report("no city life")return end
+H.profile[me].cash=20000
+for id=1,2 do
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+local s for _,q in ipairs(R.extra)do if q.id=="race"..id then s=q end end
+place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.6)
+report("at",s.name,"action",L.action~=nil)if L.action then L.action()end wait_(1)
+local r=L.race if not r then report("race not started")break end
+wait_(1)local t0=os.clock()while not r.go and os.clock()-t0<9 do wait_(.2)end
+report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
+report("rivals",r.field.cars[1].name,r.field.cars[2].name,r.field.cars[3].name,"level",r.t.level)
+local n=0 local sp=0 local pos=0 local top=0 local t1=os.clock()local contact0=v.serial local jump=0 local lastS=r.rivals[1].s
+while L.race==r and n<4200 do
+n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos)local want_=math.min(lim*.9,spec.top)sp+=math.clamp(want_-sp,-60/30,math.max(1,module("Rivals").pull(spec,sp))*.97/30)pos+=sp/30
+v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 frames(1,1/30,9e9)if v.serial>contact0 then contact0=v.serial jump+=1 v.front=0 v.crashComplete=false v.failed=false rig.serial=v.serial cameraMode=1 end
+top=math.max(top,r.rivals[1].velocity)
+local ahead=n/30-(os.clock()-t1)if ahead>0 then task.wait(math.min(.1,ahead))elseif n%15==0 then task.wait()end
+if n%450==0 then report("  place",r.place,"gap",r.gap and string.format("%.1f s",r.gap),"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total),"lanes",math.floor(r.rivals[1].lane),math.floor(r.rivals[2].lane),math.floor(r.rivals[3].lane))end
+end
+report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"touched",jump,"form",H.profile[me].life and H.profile[me].life.form and H.profile[me].life.form.n,"rivals left in traffic",(function()local k=0 for _,a in ipairs(flow.cars)do if a.kind==9 then k+=1 end end return k end)())
+wait_(1)report("cash",player:GetAttribute("Cash"))
+end
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
