@@ -1,4 +1,4 @@
-local PART={works=true,workshop64=true}
+local PART={worksui=true,careerui=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,135 +4627,31 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("works",function()
-report("material variants",G.carVariants,G.carbonVariants)do local MS=REAL:GetService("MaterialService")local l={}for _,q in ipairs(MS:GetChildren())do local ok,c=pcall(function()return tostring(q.StudsPerTile).."/"..q.BaseMaterial.Name end)l[#l+1]=q.Name..":"..tostring(c)end report("in the service",table.concat(l," "))for _,k in ipairs({"ColorMap","MetalnessMap","RoughnessMap","StudsPerTile","BaseMaterial"})do local ok,e=pcall(function()local q=Instance.new("MaterialVariant")if k=="BaseMaterial"then q[k]=Enum.Material.Metal elseif k=="StudsPerTile"then q[k]=3 else q[k]="rbxassetid://78788706059130"end q.Parent=MS end)report("  ",k,ok,e)end end
-VIEW=Vector2.new(844,390)wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end
-local Works=module("Works")local W=G.works local pr=H.profile[me]pr.cash=400000 for _,id in ipairs({"maywald","hai","sonder","kaban","suprema"})do pr.owned[id]=true end player:SetAttribute("Cash",400000)player:SetAttribute("Owned",'["kanzo","maywald","hai","sonder","kaban","suprema"]')
-G.estateNet:FireServer("modlist","maywald")G.estateNet:FireServer("mod","maywald","hood",3)wait_(1)report("outside the studio nothing is sold",pr.cash==400000,player:GetAttribute("Mods"))
-local function variants()local n={}for _,k in ipairs(rig.skin.parts)do local q=k.part.MaterialVariant if q=="NYDForged"or q=="NYDTwill"then local z=q..":"..tostring(k.e.panel)n[z]=(n[z]or 0)+1 end end local l={}for k,x in pairs(n)do l[#l+1]=k.."="..x end table.sort(l)return table.concat(l," ")end
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
-for _,id in ipairs({"hai","maywald","kaban","sonder","suprema"})do
-G.estateNet:FireServer("tune",id)wait_(1.6)report(id,"studio",garage,"kit",rig.kit and rig.kit.name,"slots")command("works")frames(3)
-local T=W.test local names={}for _,x in ipairs(T.slots())do names[#names+1]=x.id..":"..table.concat((function()local q={}for i=1,#x.opts do q[i]=Works.price(spec,x.id,i)end return q end)(),"/")end report("  ",W.open,table.concat(names,"  "))
-for i,x in ipairs(T.slots())do T.go(i)for o=1,#x.opts do T.pick(o)frames(2)end end
-if id=="hai"or id=="maywald"then
-local c0=pr.cash T.slot("hood")T.pick(3)frames(2)report("   preview hood",variants())T.buy()wait_(.8)report("   bought hood",c0-pr.cash,player:GetAttribute("Mods"))
-T.slot("trim")T.pick(2)T.buy()wait_(.8)report("   trim",variants())T.slot("chrome")T.pick(2)T.buy()wait_(.8)T.slot("rims")T.pick(4)T.buy()wait_(.8)T.slot("low")T.pick(3)T.buy()wait_(.8)
-local c1=pr.cash T.slot("hood")T.pick(1)T.buy()wait_(.8)report("   taken off for free",c1==pr.cash,variants())T.pick(3)T.buy()wait_(.8)report("   put back for free",c1==pr.cash,variants(),"low",rig.low)
-pr.cash=10 player:SetAttribute("Cash",10)T.slot("finish")T.pick(4)T.buy()wait_(.8)report("   no money: nothing",pr.cash==10,(player:GetAttribute("Mods"):find("finish"))==nil)pr.cash=300000 player:SetAttribute("Cash",300000)
-end
-if id=="sonder"then T.slot("air")T.pick(2)frames(20)report("   active suspension shown in the studio",rig.air~=nil,W.hop.mode)T.buy()wait_(.8)end
-W.close()frames(4)report("   closed",W.open,"menu back",ui.menuFrame:FindFirstChild("works").Visible,"hop",W.hop.mode)
-command("park")wait_(1.6)
-end
-local before=player:GetAttribute("Mods")G.estateNet:FireServer("tune","kaban")wait_(1.5)
-for _,x in ipairs({{"kaban","hood",3},{"kaban","air",2},{"kaban","rims",99},{"kaban","rims",1.5},{"kaban","rims","2"},{"spectra","rims",2},{"kaban","nothing",2},{5,5,5},{"kaban",{},2}})do G.estateNet:FireServer("mod",x[1],x[2],x[3])wait_(.6)end report("wrong orders change nothing",before==player:GetAttribute("Mods"),"cash",pr.cash)
-command("park")wait_(1.5)report("cars in the park",shown_())local with=0 for _,s in pairs(G.estate.shown)do for _,q in ipairs(s.m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then with+=1 end end end report("forged parts on the parked cars",with)
-H.dirty[me]=true H.saveWallet(me)local d=dataStore("NYD_Wallet_1")report("saved",REAL:GetService("HttpService"):JSONEncode(d:GetAsync("u"..me.UserId).life.mods or{}))
-G.estateNet:FireServer("drive","maywald")wait_(1.8)report("in the street",spec.id,variants(),"button",W.can(spec))flow.enabled=false
-for mode=1,2 do command("hop")local lo,hi,wl,wh,pi_,ro=1e9,-1e9,1e9,-1e9,0,0 for i=1,240 do frames(1)local b,w=rig.body.PrimaryPart.CFrame,rig.wheels[1].model:GetPivot().Y lo=math.min(lo,b.Y)hi=math.max(hi,b.Y)wl=math.min(wl,w)wh=math.max(wh,w)local x,_,z=b:ToOrientation()pi_=math.max(pi_,math.abs(x))ro=math.max(ro,math.abs(z))end wait_(.4)
-report("mode",mode,"Hop",player:GetAttribute("Hop"),string.format("body %.2f wheels %.2f pitch %.1f roll %.1f",hi-lo,wh-wl,math.deg(pi_),math.deg(ro)),"crash",v.serial)end
-v.speed=80 frames(20)wait_(.4)report("fast: calm again",W.hop.mode,rig.air==nil,player:GetAttribute("Hop"))v.speed=0 command("hop")frames(5)command("hop")frames(5)command("hop")frames(30)report("switched off",W.hop.mode,rig.air==nil)
-G.estate.home()G.estate.home()wait_(1.8)status("home")G.estateNet:FireServer("drive","kanzo")wait_(1.6)report("plain car has no button",W.can(spec)==false)G.estateNet:FireServer("hop",1)wait_(.4)report("server says no",player:GetAttribute("Hop"))flow.enabled=true
-local m=G.trafficModel3("maywald_v3",0x101010,nil,W.mine("maywald"))m.Parent=workspace local at=CFrame.new(v.x+12,.055,v.z)local n=0 for _,q in ipairs(m:GetChildren())do if q:IsA("BasePart")and q.MaterialVariant=="NYDForged"then n+=1 end end
-local tyre for _,q in ipairs(m:GetChildren())do if q.Name:find("WFLT")then tyre=q end end local a,b=1e9,-1e9 for i=1,60 do local y,p1,r1,up=Works.pose(1,i/30,1)G.wheelGround(m,at*CFrame.new(0,up,0))m:PivotTo(at*CFrame.new(0,y,0)*CFrame.Angles(p1,0,r1))G.rollWheels(v.x,v.z,1/30)a=math.min(a,tyre.Position.Y)b=math.max(b,tyre.Position.Y)if i%20==0 then task.wait()end end
-report("other player's car: forged",n,string.format("tyre moves %.2f",b-a))m:Destroy()
+guard("worksui",function()
+wait_(2)local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end local shot,pics=shooter()local pr=H.profile[me]pr.cash=93000 pr.owned.hai=true pr.owned.maywald=true player:SetAttribute("Cash",93000)player:SetAttribute("Owned",'["kanzo","hai","maywald"]')
+local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)G.estateNet:FireServer("tune","hai")wait_(1.6)
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]frames(4)shot(vw[1].."_menu")command("works")frames(3)local T=G.works.test T.slot("engine")T.pick(5)frames(2)shot(vw[1].."_engine")T.slot("finish")T.pick(5)frames(2)shot(vw[1].."_hood")T.slot("rims")T.pick(4)frames(2)shot(vw[1].."_rims")G.works.close()frames(2)end
+G.estateNet:FireServer("drive","maywald")wait_(1.8)for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do VIEW=vw[2]command("hop")frames(6)shot(vw[1].."_drive")end
+_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
 end)
-guard("workshop64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.3)end
-local W,Works=G.works,module("Works")local pr=H.profile[me]local ids={"hai","r63_sirocco","r63_velaro"}
-assert(W and pr,"workshop unavailable")
-local optimized=type(Works.previewRig)=="function"
-local have={}for _,m in ipairs(Motors)do have[m.id]=m end
-for _,id in ipairs(ids)do assert(have[id],"missing actual catalogue car "..id)pr.owned[id]=true end
-pr.cash=500000 player:SetAttribute("Cash",pr.cash)
-player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode({"studio","kanzo",ids[1],ids[2],ids[3]}))
-G.quality=1 flow.quality=1 G.automatic=false
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
-local function snapshot()
-local found={}
-local function remember(key,p)
-if not p:IsA("MeshPart")then return end
-local sa=p:FindFirstChildOfClass("SurfaceAppearance")
-local a={Color=p.Color,Material=p.Material,MaterialVariant=p.MaterialVariant,Reflectance=p.Reflectance,Transparency=p.Transparency,
-LocalTransparencyModifier=p.LocalTransparencyModifier,TextureID=p.TextureID,MeshId=p.MeshId,Size=p.Size,Surface=sa~=nil}
-if sa then
-a.Tint=sa.Color
-for _,k in ipairs({"ColorMap","NormalMap","MetalnessMap","RoughnessMap"})do local ok,v=pcall(function()return sa[k]end)if ok then a[k]=v end end
-end
-assert(not found[key],"duplicate snapshot key "..key)found[key]=a
-end
-for _,k in ipairs(rig.skin.parts or{})do
-if k.e.cat=="P"or k.e.cat=="K"or k.e.cat=="C"or k.e.cat=="G"or k.e.cat=="I"then remember("body:"..k.part.Name,k.part)end
-end
-for i,w in ipairs(rig.wheels or{})do for j,p in ipairs(w.model:GetDescendants())do
-if p:IsA("MeshPart")then remember("wheel:"..i..":"..j..":"..p.Name,p)end
+guard("careerui",function()
+wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()local L=G.life L.taught=true
+local shot,pics=shooter()
+s.welcome=nil 
+s.xp=2210 s.days=3 s.stats={km=148,races=9,wins=4,chain=8640,radar=231}s.goal=nil H.profile[me].cash=93503 player:SetAttribute("Cash",93503)player:SetAttribute("Owned",'["kanzo","miravo","studio","loft"]')player:SetAttribute("Home","loft")
+for i,w in ipairs(Car.places)do if i%3==1 then s.finds[w[1]]=1 end end for i=1,7 do s.cards["c"..i]=1 end s.prog={7,1,2}s.paid={0,0,0}s.day=Car.day()
+s.log={"first:4:1","first:5:1","first:5:ok","first:6:1","first:6:late","first:7:1","first:8:1:dusk","first:8:2","r:cards5","r:jump"}Q.S.poke(me,true)wait_(1.2)
+local T=K.test local function calm()for i=#T.queue,1,-1 do T.queue[i]=nil end for q=1,400 do if not T.note()and not T.glory()then break end K.tick(.1,v)end end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do if not(PART and(PART.land or PART.phone or PART.port))or PART[vw[1]]then
+VIEW=vw[2]G.arms.view=function()return VIEW end s.step=11 s.run=nil s.skip=nil s.side={medal=1,cake=1}Q.S.poke(me,true)
+Q.car(Vector3.new(R.origin-640+4.6,0,1700))frames(5)G.placeExit()G.placeCash()wait_(.8)calm()
+K.tell({kind="find",title="ОТКРЫТО: "..Car.places[1][2],text=Car.places[1][6],cash=250,mark="◆",color=0xFFAE54})remote("CareerNet").OnClientEvent:Fire("xp",60,s.xp+60)for q=1,4 do K.near()end K.near()for q=1,4 do K.tick(.1,v)end ui:update(v,spec,trial,score,now,1/30)G.life.tick(.1)K.tick(.1,v)shot(vw[1].."_chain")
+calm()K.tell({kind="msg",who="rita",title="РИТА  •  NIGHT OWL",text=(select(2,Car.line("first:7:1"))),color=Car.who.rita.color})for q=1,6 do K.tick(.1,v)end shot(vw[1].."_letter")calm()remote("CareerNet").OnClientEvent:Fire("level",8,2500,7)wait_(.1)remote("CareerNet").OnClientEvent:Fire("xp",250,2600)for q=1,9 do K.tick(.1,v)end shot(vw[1].."_level")calm()
+K.unread=0 for _,pn in ipairs({{"today"},{"wish"},{"stories","letters"},{"stories","city"},{"album","places"},{"album","cards"},{"people"},{"levels","homes"},{"levels","titles"}})do if not T.view()then K.open(pn[1])end T.page(pn[1],pn[2])frames(1)shot(vw[1].."_"..pn[1]..(pn[2]and "_"..pn[2]or ""),true)end K.close()
+s.step=5 Q.S.poke(me,true)wait_(.8)K.open("stories")frames(1)shot(vw[1].."_story",true)K.close()calm()
+Q.foot(Vector3.new(R.origin-640+24,0,1700))wait_(.8)calm()s.step=9 K.unread=2 Q.S.poke(me,true)wait_(.8)G.placeCash()K.tell({kind="msg",who="theo",title="ТЕО  •  гонщик",text=(select(2,Car.line("first:9:1"))),color=Car.who.theo.color})for q=1,6 do K.tick(.1,v)end wait_(.3)shot(vw[1].."_foot")calm()
 end end
-if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static or{})do
-if p.Name:match("^C_leather_")or p.Name:match("^C_soft_")or p.Name:match("^C_fabric_")or p.Name:match("^C_wood_")or p.Name:match("^C_carbon_")then remember("cabin:"..p.Name,p)end
-end end
-return found
-end
-local function parity(a,b,label)
-local n=0 for name,x in pairs(a)do
-local y=b[name]assert(y,label..": part missing "..name)
-for k,v in pairs(x)do assert(y[k]==v,label..": "..name.." "..k.." differs")end
-for k,v in pairs(y)do assert(x[k]==v,label..": "..name.." "..k.." extra")end
-n+=1
-end
-for name in pairs(b)do assert(a[name],label..": extra part "..name)end
-return n
-end
-local function metric(ts)table.sort(ts)local sum=0 for _,t in ipairs(ts)do sum+=t end return string.format("mean %.3f ms median %.3f worst %.3f",sum/#ts,ts[math.ceil(#ts/2)],ts[#ts])end
-local T=W.test
-for _,id in ipairs(ids)do
-G.estateNet:FireServer("tune",id)wait_(1.5)
-assert(spec.id==id and rig.kit and rig.kit.v3,"actual source vehicle did not enter studio "..id)
-command("works")frames(3)assert(W.open,"workshop did not open")
-local cargo=pr.cash local raw=player:GetAttribute("Mods")
-local slots={{"finish",2,3},{"rims",3,4},{"cal",2,4},{"chrome",2,3},{"glass",2,3},{"trim",4,5},{"upholstery",3,4},{"cabintrim",2,3}}
-for _,q in ipairs(slots)do
-local slot,a,b=q[1],q[2],q[3]
-if Works.fits(spec,slot)then
-T.slot(slot)frames(5)
-if(slot=="upholstery"or slot=="cabintrim")and id=="hai"then
-local until_=os.clock()+15
-while not(rig.cabin and rig.cabin.inside)and os.clock()<until_ do wait_(.25)frames(4)end
-assert(rig.cabin and rig.cabin.inside,"real legacy cabin unavailable")
-end
-local original=rig local initialSpec=spec local born=rig.body.PrimaryPart
-local ts={}local first,n=nil,0
-for i,opt in ipairs({a,b,a,b,a})do
-local t=os.clock()T.pick(opt)ts[#ts+1]=(os.clock()-t)*1000
-if rig==original then n+=1 end
-frames(3)
-assert(spec.accel==initialSpec.accel and spec.top==initialSpec.top,"cosmetic preview changed drivetrain")
-if i==1 then first=snapshot()elseif i==3 or i==5 then parity(first,snapshot(),"cumulative "..id.." "..slot)end
-end
-if optimized then assert(n==5 and rig.body.PrimaryPart==born,"cosmetic preview rebuilt actual rig "..id.." "..slot)else assert(n==0,"baseline unexpectedly reused")end
-local direct=snapshot()
-spawn()frames(3) 
-local parts=parity(direct,snapshot(),"full-rebuild parity "..id.." "..slot)
-report("WORKSHOP64",id,slot,"reused",n,"matching parts",parts,metric(ts))
-end
-end
-assert(pr.cash==cargo and player:GetAttribute("Mods")==raw,"preview changed wallet or save")
-T.slot("engine")T.pick(1)frames(2)local r=rig local stock=spec.accel
-T.pick(2)frames(3)assert(rig~=r and spec.accel>stock,"engine did not rebuild/tune")T.pick(1)frames(2)
-T.slot("trim")T.pick(4)frames(3)r=rig T.pick(2)frames(3)assert(rig~=r,"carbon must rebuild")r=rig T.pick(4)frames(3)assert(rig~=r,"carbon rollback must rebuild")
-T.slot("upholstery")T.pick(4)T.buy()wait_(.8)
-assert(W.mine(id).upholstery==4 and pr.cash==cargo-Works.price(spec,"upholstery",4),"purchase or save failed")
-T.pick(3)frames(3)W.close()frames(4)
-assert(not G.workshopCabin and G.mods.upholstery==4,"preview leaked after closing")
-command("works")frames(3)T.slot("upholstery")frames(4)
-local installed=snapshot()T.pick(4)frames(3)parity(installed,snapshot(),"saved installation "..id)
-W.close()command("park")wait_(1.4)
-end
-H.dirty[me]=true H.saveWallet(me)
-local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-for _,id in ipairs(ids)do assert(d.life.mods[id].on.upholstery==4,"saved appearance missing "..id)end
-report("WORKSHOP64","all real source/legacy cosmetic states matched full rebuild; physics/carbon fallback and saved rollback passed",optimized)
+_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
 end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)

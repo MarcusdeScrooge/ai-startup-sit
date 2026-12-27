@@ -1,4 +1,4 @@
-local PART={leakgarage64=true,estatebuild64=true}
+local PART={parkindex64=true,source63=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,229 +4627,101 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("leakgarage64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local E,W,Works=G.estate,G.works,module("Works")local pr=H.profile[me]
-assert(E and W and E.previewStats and pr,"real garage/estate unavailable")
-local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}
-local owned={"studio"}
-for _,id in ipairs(ids)do
-local m for _,q in ipairs(Motors)do if q.id==id then m=q break end end
-assert(m and Motors.sourceReady(m),"real model unavailable "..id)pr.owned[id]=true owned[#owned+1]=id
-end
-assert(me.UserId==1234567,"stand-in only; do not touch live wallet")
-local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)local career=H.career if career then career.leave(me)end
-local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
-econ.add=function(p,a,r)if p==me or p and p.UserId==me.UserId then writes[#writes+1]=tostring(r)..":"..tostring(a)end return origAdd(p,a,r)end
-local http=REAL:GetService("HttpService")local cash=pr.cash local rawMods=player:GetAttribute("Mods")
-local lifeMods=pr.life and pr.life.mods
-local function clone(t)if type(t)~="table"then return t end local o={}for k,v in pairs(t)do o[k]=clone(v)end return o end
-local function equal(a,b)if type(a)~=type(b)then return false elseif type(a)~="table"then return a==b end for k,v in pairs(a)do if not equal(v,b[k])then return false end end for k in pairs(b)do if a[k]==nil then return false end end return true end
-local savedMods=clone(lifeMods)
-player:SetAttribute("Owned",http:JSONEncode(owned))G.quality=1 flow.quality=1 G.automatic=false flow.enabled=false
-local function waitFor(fn,timeout,label)local t=os.clock()repeat if fn()then return end wait_(.2)until os.clock()-t>timeout assert(fn(),label)end
-local function destroyed(m,label)assert(m and m.Parent==nil and#m:GetDescendants()==0,label.." old instance retained/unparented clone")end
-local function driverCount()local n=0 for _,m in ipairs(vehicles:GetChildren())do if m:IsA("Model")and m.Name=="Driver"then n+=1 end end return n end
-local function bays()
-local out,n,holders={},0,{}
-for key,s in pairs(E.shown)do if key:sub(1,3)=="bay"then
-local id=Motors[s.i].id assert(not out[id]and s.m.Parent==workspace and s.holder and s.holder.Parent==workspace and not holders[s.holder],"duplicate/stale bay")
-out[id]=s holders[s.holder]=true n+=1
+guard("parkindex64",function()
+wait_(2)
+local optimized=type(flow.parkingIndexCheck)=="function"
+local total=R.space and 6 or 0
+for i,g in ipairs(R.greens or{})do if R.greenUse(i)=="parking"then
+local L=math.max(g[3]-g[1],g[4]-g[2])
+for k=0,math.floor((L-12)/12)-1 do for _,row in ipairs({-1,1})do if(k*5+row+i*3)%4==0 then total+=1 end end end
 end end
-local h=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="NYDMyCar"then h+=1 end end
-assert(h==n,"orphaned bay holders "..h.."/"..n)
-return out,n
+assert(total>100,"static parking fixture unavailable")
+local samples,visits,full=nil,0,0
+flow:profile(function(name,f)
+if name~="t.park"then return f end
+return function(v)
+local t=os.clock()f(v)local elapsed=(os.clock()-t)*1000
+if samples then
+samples[#samples+1]=elapsed full+=total
+if optimized then local n,k=flow:parkingVisits()assert(n==total,"parking index changed static slots")visits+=k else visits+=total end
 end
-local function heap(label)
-local removed=0 for p in pairs(prompts)do if not p.Parent then prompts[p]=nil removed+=1 end end
-local ok,h=pcall(gcinfo)local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
-report("LEAKGARAGE64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","pruned dead test prompts",removed)
 end
-local oldRoot,oldBuild=G.root,G.trafficModel3 local capture,threads={},{}local armed,paused=false,false
-G.root=function(parent,name)
-local m=oldRoot(parent,name)
-if threads[coroutine.running()]and name=="Traffic"then capture[#capture+1]=m end
-return m
-end
-G.trafficModel3=function(name,paint,driver,mods,slice)
-local th=coroutine.running()local scoped=armed and driver==false and type(slice)=="function"and name=="r63_sirocco_v3"
-if scoped then
-armed=false threads[th]=true local original=slice local n=0
-slice=function()n+=1 if n==3 then paused=true task.wait(.6)end return original()end
-end
-local ok,m=pcall(oldBuild,name,paint,driver,mods,slice)
-if scoped then threads[th]=nil end if not ok then error(m)end return m
-end
-local ok,err=xpcall(function()
-local go=press("паркинг")or press("Паркинг")assert(go,"real parking prompt unavailable")go()
-waitFor(function()local _,n=bays()return n==#ids end,18,"five real parked cars unavailable")
-heap("warm")local stockCount,uiCount
-for cycle=1,5 do
-G.estateNet:FireServer("tune","r63_sirocco")waitFor(function()return garage and spec.id=="r63_sirocco"and player:GetAttribute("WorkshopCar")=="r63_sirocco"end,7,"did not enter actual studio")
-wait_(.3)assert(driverCount()==1,"duplicate current rig before preview")
-local baseline=#car:GetDescendants()local guiN=#pg:FindFirstChild("NewYorkDrive"):GetDescendants()
-if stockCount then assert(baseline==stockCount,"same stock garage rig grew")assert(guiN==uiCount,"same garage UI grew")else stockCount,uiCount=baseline,guiN end
-command("works")frames(3)assert(W.open,"workshop failed to open")
-for _,q in ipairs({{"finish",2,3},{"rims",3,4},{"cal",2,4},{"upholstery",3,4}})do
-assert(Works.fits(spec,q[1]))W.test.slot(q[1])frames(3)local prior=car local n=#prior:GetDescendants()
-for _,opt in ipairs({q[2],q[3],q[2],q[3],q[2]})do W.test.pick(opt)frames(2)assert(car==prior and#car:GetDescendants()==n,"cosmetic click cloned/grows same real rig "..q[1])end
-end
-W.test.slot("engine")W.test.pick(1)frames(2)local previous=car W.test.pick(2)frames(2)
-assert(car~=previous,"physical option failed to rebuild")destroyed(previous,"physical rebuild")
-previous=car W.close()frames(3)assert(not W.open and not G.workshopCabin and G.workshopCapture==nil and G.workshopCaptureThread==nil,"preview state retained")
-destroyed(previous,"close preview")assert(driverCount()==1,"duplicate current rig after preview")
-G.estateNet:FireServer("back")waitFor(function()local _,n=bays()return not garage and n==#ids end,18,"return to five bays failed")
-local before=bays()local beforeCancel=E.previewStats.canceled
-local char=player.Character local root=char.HumanoidRootPart local cf=root.CFrame local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
-capture={}armed=true paused=false player:SetAttribute("Mods",http:JSONEncode({r63_sirocco={upholstery=cycle%2==0 and 4 or 3}}))
-waitFor(function()return paused and#capture==1 end,5,"did not pause actual background clone")
-local canceledRoot=capture[1]assert(canceledRoot.Parent==nil and#canceledRoot:GetDescendants()>0,"actual partial clone not captured")
-player:SetAttribute("InParking",false)player:SetAttribute("InApartment",false)near(Vector3.new(R.origin-4200,0,-1700))
-waitFor(function()local _,n=bays()return n==0 and E.previewStats.canceled>beforeCancel and#canceledRoot:GetDescendants()==0 end,6,"old garage/background clone survived teleport")
-destroyed(canceledRoot,"canceled partial background")
-for _,s in pairs(before)do destroyed(s.m,"old parked model")destroyed(s.holder,"old parking holder")end
-capture={}before=nil canceledRoot=nil
-player:SetAttribute("Mods",rawMods)root.CFrame=cf player:SetAttribute("InApartment",room)player:SetAttribute("InParking",park)
-waitFor(function()local _,n=bays()return n==#ids end,18,"reenter real bays failed")
-assert(pr.cash==cash and#writes==0 and(pr.life and pr.life.mods)==lifeMods and equal(pr.life and pr.life.mods,savedMods),"preview wrote wallet or persistent upgrade")
-report("LEAKGARAGE64 cycle",cycle,"stock descendants",baseline,"garage UI descendants",guiN,"bays",#ids,"actual canceled partial roots",1,"current driver",driverCount())heap(cycle)
-end
-report("LEAKGARAGE64 PASS","5 real studio/park cycles, 100 cosmetic clicks, 5 physical rebuilds, 5 canceled partial clones, 25 destroyed old bays/holders, invariant scoped counts, no wallet/save mods")
-end,function(e)return debug.traceback(tostring(e),2)end)
-G.root=oldRoot G.trafficModel3=oldBuild econ.add=origAdd pr.daily=oldDaily if career then career.join(me)end
-assert(ok,err)
 end)
-guard("estatebuild64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local E=G.estate local W=G.works local pr=H.profile[me]
-assert(E and W and pr,"estate unavailable")
-local async=E.previewStats~=nil
-local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}local set={"studio"}local count=0
-local kits={}
-for _,id in ipairs(ids)do
-local m
-for _,x in ipairs(Motors)do if x.id==id then m=x break end end
-assert(m and Motors.sourceReady(m),"real catalogue source unavailable "..id)
-kits[m.asset.."_v3"]=true pr.owned[id]=true set[#set+1]=id count+=1
+local oldQuality,oldAuto,oldEnabled=G.quality,G.automatic,flow.enabled
+G.automatic=false flow.enabled=true
+local maxActive,checks,sumCalls,sumVisits,sumFull,sumMs,sumHits,sumMisses=0,0,0,0,0,0,0,0
+local function verify(q,label,p)
+if not optimized then return end
+local n,k,active,relevant=flow:parkingIndexCheck(p or v,q)
+assert(n==total and k>=relevant and k<=n and active<=relevant,"parking invariant mismatch")
+checks+=1 maxActive=math.max(maxActive,active)
+report("PARKINDEX64 check",label,"quality",q,"total",n,"candidate visits",k,"active",active,"relevant",relevant)
 end
-local previousDaily=pr.daily pr.daily=math.floor(os.time()/86400)
-local career=H.career if career then career.leave(me)end
-local economy=_G.NYDEconomy assert(economy and economy.add,"economy instrumentation unavailable")
-local originalAdd=economy.add local mutations={}
-economy.add=function(p,amount,reason)
-if p==me or p and p.UserId==me.UserId then mutations[#mutations+1]=tostring(reason)..":"..tostring(amount)end
-return originalAdd(p,amount,reason)
+local function waitPool(seconds)
+local t=os.clock()repeat
+local n=0 for _,b in pairs(flow.pool)do n+=#b end
+if n>12 then return end
+wait_(.2)
+until os.clock()-t>seconds
 end
-local function copy(t)
-if type(t)~="table"then return t end local out={}for k,v in pairs(t)do out[k]=copy(v)end return out
+if optimized then
+local n,k=flow:parkingIndexCheck({x=math.huge,z=0},1)assert(k==n,"non-finite coordinate must use original scan")
 end
-local function equal(a,b)
-if type(a)~=type(b)then return false end
-if type(a)~="table"then return a==b end
-for k,v in pairs(a)do if not equal(v,b[k])then return false end end
-for k in pairs(b)do if a[k]==nil then return false end end return true
-end
-local originalMods=player:GetAttribute("Mods")local cash=pr.cash local oldLifeMods=pr.life and pr.life.mods
-local savedMods=copy(oldLifeMods)
-player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode(set))
-G.quality=1 flow.quality=1 G.automatic=false
-local oldTick,oldBuild=E.tick,G.trafficModel3
-local tickThread=nil local times={}local builds,synchronous,background=0,0,0
-local paused,armPause=false,false
-E.tick=function(dt)
-tickThread=coroutine.running()local t=os.clock()local n=async and E.previewStats.promoted or 0
-oldTick(dt)times[#times+1]=(os.clock()-t)*1000 tickThread=nil
-if async then assert(E.previewStats.promoted-n<=1,"more than one parking promotion per tick")end
-end
-G.trafficModel3=function(name,paint,driver,mods,slice)
-if driver==false and kits[name]then
-builds+=1 if coroutine.running()==tickThread then synchronous+=1 else background+=1 end
-if async and armPause and slice then
-armPause=false local n=0 local original=slice
-slice=function()
-n+=1
-if n==3 then paused=true task.wait(.6)end 
-return original()
+local spots={{-640,1300,"sixth"},{170,1900,"fifth"},{-2010,2200,"west"},{1840,2600,"third"},{810,4200,"uptown"}}
+for _,q in ipairs({1,4,1})do
+G.quality=q flow.quality=q
+local a=spots[1]
+place({x=R.origin+a[1],y=0,z=a[2],yaw=0})frames(12)
+waitPool(8)flow.fill=flow.time+3 frames(30,1/30,5)
+verify(q,"spawn active")
+for _,p in ipairs(spots)do
+verify(q,"before teleport "..p[3],{x=R.origin+p[1],z=p[2]})
+place({x=R.origin+p[1],y=0,z=p[2],yaw=0})frames(15,1/30,5)
+verify(q,"after teleport "..p[3])
+samples={}visits,full=0,0
+local h0,m0,h1,m1=0,0,0,0
+if optimized then local _,_,h,m=flow:parkingVisits()h0,m0=h or 0,m or 0 end
+frames(150,1/30,10)
+if optimized then local _,_,h,m=flow:parkingVisits()h1,m1=h or 0,m or 0 end
+local values=samples samples=nil
+local sum=0 for _,t in ipairs(values)do sum+=t end table.sort(values)
+local n=#values assert(n>0,"parking profile did not collect samples")
+report("PARKINDEX64 timing",p[3],"q",q,"calls",n,"visits",visits,"full",full,
+string.format("mean %.5f ms median %.5f p95 %.5f peak %.5f",sum/n,values[math.ceil(n*.5)],values[math.ceil(n*.95)],values[n]))
+sumCalls+=n sumVisits+=visits sumFull+=full sumMs+=sum
+sumHits+=h1-h0 sumMisses+=m1-m0
+verify(q,"settled "..p[3])
 end
 end
-end
-return oldBuild(name,paint,driver,mods,slice)
-end
-local function bays()
-local found={}local n=0 local holders={}
-for key,s in pairs(E.shown)do if key:sub(1,3)=="bay"then
-local id=Motors[s.i].id
-assert(not found[id]and s.m.Parent==workspace,"duplicate or hidden parking model "..id)
-assert(s.holder and s.holder.Parent==workspace and not holders[s.holder],"missing/duplicate parking holder "..id)
-local p=0 for _,q in ipairs(s.holder:GetChildren())do if q:IsA("ProximityPrompt")then p+=1 end end
-assert(p==2,"parking actions missing "..id)
-found[id]=s holders[s.holder]=true n+=1
+if optimized then assert(checks>=45 and maxActive>0,"active parked cars/index transitions not exercised")end
+report("PARKINDEX64 total","optimized",optimized,"slots",total,"calls",sumCalls,"visits",sumVisits,"old full visits",sumFull,
+string.format("mean %.5f ms visits saved %.1f%%",sumMs/sumCalls,100*(1-sumVisits/sumFull)),"checks",checks,"max active",maxActive,"cache hits",sumHits,"misses",sumMisses)
+G.quality=oldQuality flow.quality=oldQuality G.automatic=oldAuto flow.enabled=oldEnabled
+end)
+guard("source63",function()
+wait_(2)
+local pr=H.profile[me]assert(pr,"wallet unavailable")
+local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")assert(assets,"asset shelf missing")
+local count=0
+for i,m in ipairs(Motors)do if m.sourceCabin and not m.auctionOnly then
+count+=1
+local asset=assets:FindFirstChild(m.asset.."_v3")
+local readyBefore=Motors.sourceReady(m)local previousIndex,previousRig,previousSpec=index,rig,spec
+local before,owned=pr.cash,pr.owned[m.id]pr.cash=math.max(pr.cash,m.price+1000)local testCash=pr.cash
+pr.owned[m.id]=nil
+if asset then asset.Parent=nil end
+local ok,e=pcall(function()
+assert(not Motors.sourceReady(m),"missing model still marked ready")
+assert(INVOKE("Shop","buy",m.id)=="loading"and pr.cash==testCash and not pr.owned[m.id],"money spent on unavailable source model")
+index=i assert(spawn()==false and rig==previousRig and spec==previousSpec,"procedural fallback rendered for source model")
+end)
+if asset then asset.Parent=assets end
+index=previousIndex pr.cash=before pr.owned[m.id]=owned
+assert(ok,e)
+assert(Motors.sourceReady(m)==readyBefore,"readiness failed to recover after source restored")
+report(m.id,"unavailable source sale and fallback blocked")
 end end
-local h=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="NYDMyCar"then h+=1 end end
-assert(h==n,"stale visible parking holder "..h.."/"..n)
-return found,n
-end
-local function waitFor(fn,timeout,label)
-local t=os.clock()repeat if fn()then return end wait_(.2)until os.clock()-t>timeout
-assert(fn(),label)
-end
-local function tint(s)
-for _,p in ipairs(s.m:GetDescendants())do if p:IsA("MeshPart")and p.Name:match("_upholstery$")then
-local a=p:FindFirstChildOfClass("SurfaceAppearance")return a and a.Color or p.Color
-end end
-error("actual upholstery source missing")
-end
-local ok,err=xpcall(function()
-local go=press("паркинг")or press("Паркинг")assert(go,"no real parking prompt")local fillAt=os.clock()go()
-waitFor(function()local _,n=bays()return n==count end,18,"parking did not fill five real cars")
-report("ESTATE64 first fill wall seconds",string.format("%.3f",os.clock()-fillAt))
-local initial=bays()local beforeBuild=builds local oldTint=tint(initial.r63_sirocco)
-local Http=REAL:GetService("HttpService")
-local function dress(opt)
-player:SetAttribute("Mods",Http:JSONEncode({r63_sirocco={upholstery=opt}}))
-end
-local swapAt=os.clock()dress(4)
-waitFor(function()local s=bays()return s.r63_sirocco and s.r63_sirocco.m~=initial.r63_sirocco.m and tint(s.r63_sirocco)~=oldTint end,10,"actual modified car not refreshed")
-report("ESTATE64 target swap wall seconds",string.format("%.3f",os.clock()-swapAt))
-wait_(2.4)local changed=bays()local changedTint=tint(changed.r63_sirocco)local retained=0
-for _,id in ipairs(ids)do if id~="r63_sirocco"and initial[id].m==changed[id].m then retained+=1 end end
-if async then assert(retained==4 and builds-beforeBuild==1,"unrelated parked models rebuilt")end
-report("ESTATE64 one changed car","unrelated retained",retained,"new model builds",builds-beforeBuild)
-local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
-local root=player.Character.HumanoidRootPart local cf=root.CFrame
-local c0=async and E.previewStats.canceled or 0
-armPause=async dress(3)
-if async then
-waitFor(function()return paused end,5,"background build did not reach actual slice")
-local mid=bays()
-assert(mid.r63_sirocco.m==changed.r63_sirocco.m and mid.r63_sirocco.holder==changed.r63_sirocco.holder,"old visible car/holder lost before swap")
-end
-player:SetAttribute("InParking",false)player:SetAttribute("InApartment",false)
-near(Vector3.new(R.origin-4200,0,-1700))
-wait_(1.5)
-local _,n=bays()assert(n==0,"teleport left stale parking preview")
-if async then assert(E.previewStats.canceled>c0,"outdated actual build was not canceled")end
-local reenterAt=os.clock()root.CFrame=cf player:SetAttribute("InApartment",room)player:SetAttribute("InParking",park)
-waitFor(function()local _,q=bays()return q==count end,18,"return did not fill parking")
-report("ESTATE64 reenter wall seconds",string.format("%.3f",os.clock()-reenterAt))
-local final=bays()
-assert(tint(final.r63_sirocco)~=changedTint,"stale car returned")
-local tune=press("Тюнинг","SIROCCO")assert(tune,"actual source tuning prompt lost")tune()
-wait_(1.5)assert(player:GetAttribute("WorkshopCar")=="r63_sirocco"and garage,"parking action targeted wrong car")
-command("park")wait_(1)
-assert(pr.cash==cash and#mutations==0,"preview changed wallet: "..cash.." -> "..pr.cash.." mutations "..table.concat(mutations,","))
-assert((pr.life and pr.life.mods)==oldLifeMods and equal(pr.life and pr.life.mods,savedMods),"preview changed persistent modification data")
-end,function(e)return debug.traceback(tostring(e),2)end)
-E.tick=oldTick G.trafficModel3=oldBuild player:SetAttribute("Mods",originalMods)
-economy.add=originalAdd pr.daily=previousDaily if career then career.join(me)end
-assert(ok,err)
-local sum,slow=0,0 for _,t in ipairs(times)do sum+=t if t>8 then slow+=1 end end table.sort(times)
-report("ESTATE64",async,"builds",builds,"synchronous",synchronous,"background",background,"ticks",#times,
-string.format("mean %.3f ms p95 %.3f peak %.3f | >8ms %d",sum/#times,times[math.max(1,math.ceil(#times*.95))],times[#times],slow))
-if async then
-local s=E.previewStats assert(synchronous==0 and s.maxPromotions<=1 and s.canceled>0,"build was not isolated from frame")
-report("ESTATE64 async workload","started",s.started,"completed",s.completed,"promoted",s.promoted,"canceled",s.canceled,"slice yields",s.slices,"failed",s.failed)
-end
+assert(count==3,"three approved source models must remain in catalogue")
 end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
