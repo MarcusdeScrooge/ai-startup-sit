@@ -1,4 +1,4 @@
-local PART={start=true,police83=true}
+local PART={lock83=true,start=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4658,28 +4658,32 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("police83",function() 
-local at0=Vector3.new(R.origin-640+13,3,1500)
-for _,want in ipairs({"patrol","fast","heavy"})do
-onFoot(at0)chase.clear()local n=({patrol=2,fast=4,heavy=4})[want]player:SetAttribute("Wanted",n)local k_
-local unit=want
-for q=1,900 do flow.protect=flow.time+3 player:SetAttribute("Wanted",n)frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave and not k.dead then k_=k end end if k_ then break end end
-if not k_ then report("POLICE83 no",want)continue end
-k_.v.x,k_.v.z,k_.v.y,k_.v.speed,k_.v.yaw=at0.X+6,at0.Z,0,0,math.pi k_.out=nil k_.line=nil k_.goal=nil near(at0)street.doorAt=0 frames(3)k_.v.x,k_.v.z,k_.v.speed=at0.X+6,at0.Z,0 street.copDoors(at0.X,at0.Z)
-local pr=street.copPrompt report("POLICE83",want,"kit",k_.model:GetAttribute("Kit"),"prompt",pr and pr.Enabled,pr and pr.ObjectText,"lamps",#k_.lights)assert(pr and pr.Enabled,"no prompt")
-local count=#street.cops street.takeCop(street.copBest)frames(5)wait_(.6)
-local yes=0 for _=1,24 do frames(1,1/30,10)for _,l in ipairs(rig.bar or{})do if l.light.Brightness>0 then yes+=1 break end end end
-local meIn=false for _,s in ipairs(flow.sirens or{})do if s.v==v then meIn=true end end
-report("POLICE83 taken",Motors[index].id,"foot",street.on,"cops",count,"->",#street.cops,"stars",player:GetAttribute("Wanted"),"bar",rig.bar and#rig.bar,"flashes",yes,"wails",street.wail~=nil,"in the list",meIn,"button",spec.police,"cabin",rig.cabin~=nil and rig.cabin.d.kit)
-assert(Motors[index].police and not street.on and rig.bar and#rig.bar==4 and yes>4 and meIn and rig.cabin,"not a police car")
-command("hop")frames(12)assert(street.wail==nil and not G.sirenOn,"the siren does not stop")command("hop")frames(3)assert(street.wail,"the siren does not start")
-G.sirenOn=false player:SetAttribute("Wanted",0)chase.clear()frames(3)
+guard("lock83",function() 
+local Lock=module("Lock")
+for level=1,3 do local won,sum,picks,worst=0,0,0,0
+for n=1,200 do local rnd=Random.new(n*7+level)local L=Lock.new(level,function()return rnd:NextNumber()end)local t=0
+while not L.over and t<120 do
+local best,free=0,-1
+local function try(a)for _=1,12 do L.step(1/60,a,false)end local rest=(L.stage-1)*90/L.q.stages local st=L.stage local br=L.broken for _=1,120 do L.step(1/60,a,true)if L.over or L.stage~=st or L.strain or L.broken~=br then break end end t+=.87 local f=(L.turn-rest)/(90/L.q.stages)for _=1,9 do if not L.over then L.step(1/60,a,false)end end t+=.15 return f,L.over~=nil or L.stage~=st end
+local done=false for a=-75,75,25 do local f,ok=try(a)if ok then done=true break end if f>free then best,free=a,f end if free>.35 and f<free then break end end
+if not done and not L.over then local step=12 while step>=2 and not L.over do local moved=false for _,d in ipairs({step,-step})do local a=math.clamp(best+d+(rnd:NextNumber()-.5)*2,-90,90)local f,ok=try(a)if ok then moved=true step=0 break end if f>free+.01 then best,free=a,f moved=true break end end if not moved then step/=2 end end end
 end
-for i,m in ipairs(Motors)do if m.id=="street_police97"then index=i end end spawn()G.sirenOn=true place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})local most,seen_=0,0
-for q=1,40 do frames(15,1/30,10)local best,bd for _,a in ipairs(flow.cars)do if a.e and a.obj and not a.curve and a.velocity>8 then local d=(a.x-v.x)^2+(a.z-v.z)^2 if not bd or d<bd then best,bd=a,d end end end
-if best then seen_+=1 for _=1,14 do local fx,fz=math.sin(best.yaw),-math.cos(best.yaw)v.x,v.z,v.y=best.x-fx*45+fz*9,best.z-fz*45-fx*9,best.y v.yaw,v.travel,v.speed=best.yaw,best.yaw,60 v.failed=false v.crashComplete=false frames(1,1/30,10)if best.sirenNear then most+=1 end end end if most>20 then break end end
-report("POLICE83 followed",seen_,"sirens",flow.sirens and#flow.sirens,"speed",math.floor(v.speed))
-report("POLICE83 cars that hear it",most)assert(most>0,"nobody hears the siren")G.sirenOn=false frames(3)report("POLICE83 PASS")
+if L.over=="open"then won+=1 sum+=t end picks+=L.broken worst=math.max(worst,t)end
+report("LOCK83 level",level,"opened",won/2 .."%","seconds",string.format("%.0f",sum/math.max(1,won)),"picks broken",picks/200,"longest",math.floor(worst))assert(won>=120,"too hard")end
+local P_ local function stand(skip)for i,p in ipairs(flow:bays())do if p~=skip then onFoot(Vector3.new(p.x+5,3.2,p.z))player:SetAttribute("Wanted",0)flow.fill=flow.time+9 frames(30)wait_(1.2)if p.car then local o=p.car.PrimaryPart:FindFirstChild("Hijack")return p,o end end if i%6==0 then local n,big=0,0 for _,bin in pairs(flow.pool)do n+=#bin big=math.max(big,#bin)end report("LOCK83 waiting: spare bodies",n,"in one kind",big,"quality",G.quality,"away",p.away)end if i>40 then break end end end
+local p1,bay=stand()assert(p1 and bay,"no parked car to open")local obj=p1.car report("LOCK83 car",obj:GetAttribute("Kit"),"prompt",bay.Enabled,bay.ActionText,bay.ObjectText,"bays",#flow:bays())
+assert(bay.Enabled,"prompt is off")
+flow.onPick_=flow.onPick flow.onPick=function(p,o)P_=p flow.onPick_(p,o)end bay:InputHoldBegin()task.wait(.7)bay:InputHoldEnd()frames(4)
+report("LOCK83 opened by the prompt",G.lock.game~=nil)
+if not G.lock.game then flow:pickFor(obj)frames(3)end 
+local g=G.lock.game assert(g,"no lock on the screen")report("LOCK83 level",g.L.q.name,"gui",pg:FindFirstChild("NYDLock")~=nil,"menu",street.menu)
+for _,s in ipairs({{844,390},{1180,820},{390,844}})do VIEW=Vector2.new(s[1],s[2])g.place()local a,b=g.turnButton.AbsolutePosition,g.turnButton.AbsoluteSize local c_,d=g.lock.AbsolutePosition,g.lock.AbsoluteSize report("LOCK83 screen",s[1],s[2],string.format("button %.0f %.0f %.0f lock %.0f %.0f %.0f",a.X,a.Y,b.X,c_.X,c_.Y,d.X))end VIEW=Vector2.new(1180,820)
+local cars0=index for _=1,400 do if not G.lock.game then break end g.want=g.L.goal if math.abs(g.L.pick-g.L.goal)<2 then g.force=true g.hold=true else g.force=false end G.lock.tick(1/30)end frames(6)wait_(1)
+report("LOCK83 stolen",Motors[index].name,Motors[index].id,"on foot",street.on,"stars",player:GetAttribute("Wanted"),"hot",G.life and G.life.hot~=nil,"bay empty",P_ and P_.car==nil,"menu",street.menu)
+assert(not G.lock.game and Motors[index].id and(player:GetAttribute("Wanted")or 0)==0,"not quiet")
+local p2,o2=stand(p1)assert(p2 and o2,"no second car")flow:pickFor(p2.car)g=G.lock.game assert(g,"no second lock")for _=1,900 do if not G.lock.game then break end g.want=g.L.goal>0 and -88 or 88 g.force=math.abs(g.L.pick-g.want)<2 g.hold=g.force and true or nil G.lock.tick(1/30)end frames(12)wait_(1.2)
+report("LOCK83 alarm: broken",g.L.broken,"stars",player:GetAttribute("Wanted"),"hoots",p2.hoot~=nil,"blinks",p2.blink~=nil)assert(g.L.over=="lost"and(player:GetAttribute("Wanted")or 0)>=1 and p2.hoot,"no alarm")
+flow.onPick=flow.onPick_ player:SetAttribute("Wanted",0)report("LOCK83 PASS")
 end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude

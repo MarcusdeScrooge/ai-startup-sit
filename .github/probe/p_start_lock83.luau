@@ -4670,7 +4670,7 @@ if not done and not L.over then local step=12 while step>=2 and not L.over do lo
 end
 if L.over=="open"then won+=1 sum+=t end picks+=L.broken worst=math.max(worst,t)end
 report("LOCK83 level",level,"opened",won/2 .."%","seconds",string.format("%.0f",sum/math.max(1,won)),"picks broken",picks/200,"longest",math.floor(worst))assert(won>=120,"too hard")end
-local P_ local function stand(skip)for i,p in ipairs(flow:bays())do if p~=skip then onFoot(Vector3.new(p.x+5,3.2,p.z))player:SetAttribute("Wanted",0)flow.fill=flow.time+9 frames(30)wait_(1.2)if p.car then local o=p.car.PrimaryPart:FindFirstChild("Hijack")return p,o end end if i>24 then break end end end
+local P_ local function stand(skip)for i,p in ipairs(flow:bays())do if p~=skip then onFoot(Vector3.new(p.x+5,3.2,p.z))player:SetAttribute("Wanted",0)flow.fill=flow.time+9 frames(30)wait_(1.2)if p.car then local o=p.car.PrimaryPart:FindFirstChild("Hijack")return p,o end end if i%6==0 then local n,big=0,0 for _,bin in pairs(flow.pool)do n+=#bin big=math.max(big,#bin)end report("LOCK83 waiting: spare bodies",n,"in one kind",big,"quality",G.quality,"away",p.away)end if i>40 then break end end end
 local p1,bay=stand()assert(p1 and bay,"no parked car to open")local obj=p1.car report("LOCK83 car",obj:GetAttribute("Kit"),"prompt",bay.Enabled,bay.ActionText,bay.ObjectText,"bays",#flow:bays())
 assert(bay.Enabled,"prompt is off")
 flow.onPick_=flow.onPick flow.onPick=function(p,o)P_=p flow.onPick_(p,o)end bay:InputHoldBegin()task.wait(.7)bay:InputHoldEnd()frames(4)
