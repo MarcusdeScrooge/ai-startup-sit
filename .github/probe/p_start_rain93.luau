@@ -1,4 +1,4 @@
-local PART={start=true,soak96=true}
+local PART={start=true,rain93=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4763,12 +4763,28 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("soak96",function() 
-index=1 spawn()wait_(3)flow.enabled=true local function count()local t,all={},0 for _,m in ipairs(workspace:GetChildren())do local n=#m:GetDescendants()+1 local k=m.Name t[k]=(t[k]or 0)+n all+=n end local g=#player.PlayerGui:GetDescendants()t["*gui"]=g t["*nil world"]=#game:GetService("ReplicatedStorage"):GetDescendants()t["*sound"]=#game:GetService("SoundService"):GetDescendants()t["*light"]=#game:GetService("Lighting"):GetDescendants()return t,all end
-local first,last=nil,nil local ROADS={{4.6,3300,0},{-640+4.6,3300,0},{170+4.6,3300,0},{810+4.6,3300,0}}
-for lap=1,8 do local q=ROADS[(lap-1)%4+1]place({x=R.origin+q[1],y=0,z=q[2],yaw=q[3]})v.speed=0 local t0=os.clock()for i=1,900 do flow.protect=lap%2==0 and 0 or flow.time+9 v.speed=math.max(v.speed or 0,lap%2==0 and 60 or 110)render(1/30)if i%3==0 then task.wait()end end
-local t,all=count()if lap==2 then first=t end last=t report("SOAK96 lap",lap,"instances",all,"lua kb",math.floor(gcinfo()),"ms a frame",string.format("%.2f",(os.clock()-t0)/900*1000),"cars",#flow.cars,"failed",v.failed)if v.failed then v.failed=nil spawn()end end
-local d={}for k,n in pairs(last)do local g=n-(first[k]or 0)if math.abs(g)>30 then d[#d+1]={k,g,n}end end table.sort(d,function(a,b)return a[2]>b[2]end)for i=1,math.min(20,#d)do report("SOAK96 grew",d[i][1],d[i][2],"now",d[i][3])end report("SOAK96 PASS")
+guard("rain93",function() 
+wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
+place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
+local q0,a0,w0=G.quality,G.automatic,G.winter G.automatic=false G.quality=4 flow.quality=4 G.winter=nil G.light.filter={hour=13}G.light.apply(true)
+cameraMode=3 setMode()local t=os.clock()while not(rig.cabin and rig.cabin.inside)and os.clock()-t<30 do wait_(1)end
+assert(rig.cabin and rig.cabin.inside,"no cabin")
+local cabin=rig.cabin
+frames(4)assert(not cabin.drops,"drops on a dry day")
+G.light.filter={hour=13,rain=1}G.light.apply(true)assert(G.light.rain==1,"no rain")
+local low,high,lo,hi=9,-9,9,-9
+for i=1,130 do v.speed=60 frames(1,1/30)task.wait(1/30)
+if cabin.drops then local a=cabin.blades[1].p local r=cabin.pane.CFrame:ToObjectSpace(a.CFrame)local _,_,z=r:ToOrientation()z=math.deg(z)low,high=math.min(low,z),math.max(high,z)if i>60 then lo,hi=math.min(lo,cabin.drops.Transparency),math.max(hi,cabin.drops.Transparency)end
+local w=cabin.pane.Size.X for _,k in ipairs(cabin.blades)do local b=k.p for _,e in ipairs({-1,1})do local p=cabin.pane.CFrame:PointToObjectSpace((b.CFrame*CFrame.new(e*b.Size.X/2,0,0)).Position)assert(math.abs(p.X)<w*.56 and p.Y>-cabin.pane.Size.Y*.56 and p.Y<cabin.pane.Size.Y*.5,string.format("a blade leaves the glass %.2f %.2f",p.X/w,p.Y/cabin.pane.Size.Y))end end end end
+assert(cabin.drops,"no drops in the rain")report("RAIN93 blades from",string.format("%.0f to %.0f",low,high),"drops transparency",string.format("%.2f..%.2f",lo,hi))
+assert(low<8 and high>80,"the wipers do not sweep")assert(lo<.4 and hi>.7,"drops are not wiped")
+local host,rings=workspace:FindFirstChild("NYDRain"),workspace:FindFirstChild("NYDRings")assert(host and rings,"no rain outside")report("RAIN93 rings",rings.Position.Y-v.y,"rain ahead",math.floor((host.Position-camera.CFrame.Position).Magnitude))
+G.light.filter={hour=13}G.light.apply(true)for i=1,200 do frames(1,1/30)if not cabin.drops then break end task.wait(1/30)end assert(not cabin.drops,"drops stay on a dry day")
+G.light.filter=nil G.light.apply(true)cameraMode=1 setMode()frames(3)
+local s,q,at={},4,{}local clock=0 for i=1,900 do clock+=.1 local n=G.autoQualityStep(s,q,true,.1)if n~=q then at[#at+1]=string.format("%.0f",clock)q=n end end
+report("RAIN93 weak phone",table.concat(at," "),"slim",G.slim)assert(q==1 and tonumber(at[#at])<25 and G.slim,"a weak phone waits too long")G.slim=nil
+v.speed=0 footAction()wait_(2)if not street.on then player:SetAttribute("OnFoot",true)street.on=true end if street.on then G.automatic=true G.quality=3 G.autoFoot={}for i=1,90 do frames(1,.1)end report("RAIN93 on foot",G.quality)assert(G.quality<3,"who walks never gets a lighter picture")end
+G.automatic,G.quality,G.winter=a0,q0,w0 flow.quality=q0 G.slim=nil report("RAIN93 PASS")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
