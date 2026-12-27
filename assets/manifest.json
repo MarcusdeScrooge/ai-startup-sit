@@ -1159,6 +1159,26 @@
     "assetId": "75717786333989",
     "type": "Model"
   },
+  "models/r82_ace_t3.glb": {
+    "assetId": "137199708812648",
+    "type": "Model"
+  },
+  "models/r82_aervelto_v3.glb": {
+    "assetId": "71115197709801",
+    "type": "Model"
+  },
+  "models/r82_alamo_t3.glb": {
+    "assetId": "105975530190104",
+    "type": "Model"
+  },
+  "models/r82_ambul_t3.glb": {
+    "assetId": "106487982449059",
+    "type": "Model"
+  },
+  "models/r82_asti_v3.glb": {
+    "assetId": "131159107768452",
+    "type": "Model"
+  },
   "models/r82_cab_ace.glb": {
     "assetId": "117717188400454",
     "type": "Model"
@@ -1359,16 +1379,208 @@
     "assetId": "134874937682043",
     "type": "Model"
   },
+  "models/r82_canyon_v3.glb": {
+    "assetId": "108605313459166",
+    "type": "Model"
+  },
+  "models/r82_carter_t3.glb": {
+    "assetId": "116643469162594",
+    "type": "Model"
+  },
+  "models/r82_challenger_v3.glb": {
+    "assetId": "116080640027209",
+    "type": "Model"
+  },
+  "models/r82_chapman_t3.glb": {
+    "assetId": "70504027396228",
+    "type": "Model"
+  },
   "models/r82_civic_v3.glb": {
     "assetId": "82862205562321",
+    "type": "Model"
+  },
+  "models/r82_corolla_t3.glb": {
+    "assetId": "110781600757080",
+    "type": "Model"
+  },
+  "models/r82_coupe_v3.glb": {
+    "assetId": "116432893882800",
+    "type": "Model"
+  },
+  "models/r82_cq89_t3.glb": {
+    "assetId": "75301856154489",
+    "type": "Model"
+  },
+  "models/r82_e46_v3.glb": {
+    "assetId": "112321609286530",
+    "type": "Model"
+  },
+  "models/r82_eurovan_t3.glb": {
+    "assetId": "74704063704278",
+    "type": "Model"
+  },
+  "models/r82_gclass_t3.glb": {
+    "assetId": "71737591111715",
+    "type": "Model"
+  },
+  "models/r82_gclass_v3.glb": {
+    "assetId": "91623044413628",
+    "type": "Model"
+  },
+  "models/r82_gourami_t3.glb": {
+    "assetId": "108773174079810",
+    "type": "Model"
+  },
+  "models/r82_hai_v3.glb": {
+    "assetId": "108089482077953",
     "type": "Model"
   },
   "models/r82_illinois_t3.glb": {
     "assetId": "101484760155374",
     "type": "Model"
   },
+  "models/r82_iron_v3.glb": {
+    "assetId": "116642714159329",
+    "type": "Model"
+  },
+  "models/r82_kaban_v3.glb": {
+    "assetId": "116432433960074",
+    "type": "Model"
+  },
+  "models/r82_kaveria_v3.glb": {
+    "assetId": "77624891592646",
+    "type": "Model"
+  },
+  "models/r82_kiri_t3.glb": {
+    "assetId": "102941475789177",
+    "type": "Model"
+  },
+  "models/r82_kirir_v3.glb": {
+    "assetId": "121849561342820",
+    "type": "Model"
+  },
+  "models/r82_lb85_t3.glb": {
+    "assetId": "108991830147542",
+    "type": "Model"
+  },
+  "models/r82_lct_t3.glb": {
+    "assetId": "117777501079158",
+    "type": "Model"
+  },
+  "models/r82_lt80_t3.glb": {
+    "assetId": "122388115410516",
+    "type": "Model"
+  },
+  "models/r82_maywald_v3.glb": {
+    "assetId": "86630857656368",
+    "type": "Model"
+  },
+  "models/r82_murphy_t3.glb": {
+    "assetId": "71843190566749",
+    "type": "Model"
+  },
+  "models/r82_negot_t3.glb": {
+    "assetId": "123425639811103",
+    "type": "Model"
+  },
+  "models/r82_phoenix_v3.glb": {
+    "assetId": "113487691575890",
+    "type": "Model"
+  },
+  "models/r82_police97_t3.glb": {
+    "assetId": "121996684561384",
+    "type": "Model"
+  },
+  "models/r82_police_t3.glb": {
+    "assetId": "102330280007088",
+    "type": "Model"
+  },
+  "models/r82_porsche911_v3.glb": {
+    "assetId": "85252807530005",
+    "type": "Model"
+  },
+  "models/r82_regent_v3.glb": {
+    "assetId": "83704358779874",
+    "type": "Model"
+  },
+  "models/r82_rod_v3.glb": {
+    "assetId": "117950255861779",
+    "type": "Model"
+  },
+  "models/r82_saba_v3.glb": {
+    "assetId": "120765398698151",
+    "type": "Model"
+  },
+  "models/r82_serafina_v3.glb": {
+    "assetId": "133954658790542",
+    "type": "Model"
+  },
+  "models/r82_sialia_t3.glb": {
+    "assetId": "126072590388824",
+    "type": "Model"
+  },
+  "models/r82_sonder_v3.glb": {
+    "assetId": "99176009620482",
+    "type": "Model"
+  },
+  "models/r82_spectra_v3.glb": {
+    "assetId": "132545998687340",
+    "type": "Model"
+  },
+  "models/r82_sprinter_t3.glb": {
+    "assetId": "89368736876977",
+    "type": "Model"
+  },
+  "models/r82_suprema_v3.glb": {
+    "assetId": "77628996995264",
+    "type": "Model"
+  },
+  "models/r82_sw80_t3.glb": {
+    "assetId": "76960100584512",
+    "type": "Model"
+  },
+  "models/r82_taxi90_t3.glb": {
+    "assetId": "80135179598850",
+    "type": "Model"
+  },
   "models/r82_taxi_t3.glb": {
     "assetId": "106885601951009",
+    "type": "Model"
+  },
+  "models/r82_torvane_v3.glb": {
+    "assetId": "81590591234816",
+    "type": "Model"
+  },
+  "models/r82_tozzo_v3.glb": {
+    "assetId": "92949623586598",
+    "type": "Model"
+  },
+  "models/r82_travel_t3.glb": {
+    "assetId": "138879300286997",
+    "type": "Model"
+  },
+  "models/r82_trinity_t3.glb": {
+    "assetId": "115256508783002",
+    "type": "Model"
+  },
+  "models/r82_urban_t3.glb": {
+    "assetId": "100658772454668",
+    "type": "Model"
+  },
+  "models/r82_valor_v3.glb": {
+    "assetId": "95349300600807",
+    "type": "Model"
+  },
+  "models/r82_vantor_v3.glb": {
+    "assetId": "117793267087778",
+    "type": "Model"
+  },
+  "models/r82_wraith_v3.glb": {
+    "assetId": "133667030597481",
+    "type": "Model"
+  },
+  "models/r82_zhiga_v3.glb": {
+    "assetId": "85743566591654",
     "type": "Model"
   },
   "models/rosso_v3.glb": {
