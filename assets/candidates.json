@@ -1,1 +1,56 @@
-[{"uid": "0207306d542548b496df9336dae94679", "name": "r81_pounder", "author": "bunnyuwuj", "title": "ARX POUNDER", "license": "CC BY 4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/", "source": "https://sketchfab.com/3d-models/0207306d542548b496df9336dae94679"}, {"uid": "ed875358ba4d458d9761ada7821497b7", "name": "r81_scout", "author": "tamminen", "title": "SISU GTP 4x4 Armored Vehicle", "license": "CC BY 4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/", "source": "https://sketchfab.com/3d-models/ed875358ba4d458d9761ada7821497b7"}]
+[
+ {
+  "uid": "833e1c5fb1c4414c83c531bacfa1cffb",
+  "name": "r85_uzi",
+  "author": "TastyTony",
+  "title": "Low-Poly Micro Uzi",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/833e1c5fb1c4414c83c531bacfa1cffb"
+ },
+ {
+  "uid": "907aa49d5ae94bfc952d37f686f26ad1",
+  "name": "r85_obrez",
+  "author": "HenR1",
+  "title": "Sawed-Off Dirty / Double Barrel",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/907aa49d5ae94bfc952d37f686f26ad1"
+ },
+ {
+  "uid": "d74308827c8948c1a0fcf1208b174f14",
+  "name": "r85_obrez2",
+  "author": "Ashe52",
+  "title": "Extremely Sawed Off Shotgun",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/d74308827c8948c1a0fcf1208b174f14"
+ },
+ {
+  "uid": "eed0c95de51b4895a48c5729582732cc",
+  "name": "r85_minigun",
+  "author": "TastyTony",
+  "title": "Low-Poly M134 Minigun",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/eed0c95de51b4895a48c5729582732cc"
+ },
+ {
+  "uid": "d78c0bfaf7e2448cbd98a485ab079ad2",
+  "name": "r85_molotov",
+  "author": "thisisruslan",
+  "title": "Molotov Cocktail",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/d78c0bfaf7e2448cbd98a485ab079ad2"
+ },
+ {
+  "uid": "617d754683114b6a8244ececbd03365e",
+  "name": "r85_c4",
+  "author": "Maha_Knox",
+  "title": "C4 Explosive",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/617d754683114b6a8244ececbd03365e"
+ }
+]
