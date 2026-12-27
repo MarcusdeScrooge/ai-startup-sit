@@ -1,1 +1,54 @@
-{"create":false,"passes":[]}
+{
+ "create": true,
+ "passes": [
+  {
+   "id": "bolide",
+   "name": "Гиперкар ZEPHYR X1",
+   "price": 200,
+   "description": "Самая быстрая машина города: 468 км/ч и полный привод. Остаётся навсегда, цвет выбираете сами.",
+   "image": "assets/passes/bolide.png"
+  },
+  {
+   "id": "scooter",
+   "name": "Летающий мопед SKYBEE",
+   "price": 200,
+   "description": "Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу. Навсегда.",
+   "image": "assets/passes/scooter.png"
+  },
+  {
+   "id": "duplex",
+   "name": "Апартаменты ZENITH DUPLEX",
+   "price": 200,
+   "description": "Двухэтажные апартаменты в башне: зал высотой в два этажа, камин, спальня с ванной над городом, паркинг и площадка для вертолёта. Навсегда.",
+   "image": "assets/passes/duplex.png"
+  },
+  {
+   "id": "fortress",
+   "name": "Броневик FORTRESS",
+   "price": 150,
+   "description": "Бронированный внедорожник почти в пять тонн. Две трети любого удара остаются в броне. Навсегда.",
+   "image": "assets/passes/fortress.png"
+  },
+  {
+   "id": "ramp",
+   "name": "Машина-трамплин KICKER",
+   "price": 150,
+   "description": "Встречные машины и полиция взлетают по ней в воздух. Навсегда.",
+   "image": "assets/passes/ramp.png"
+  },
+  {
+   "id": "minigun",
+   "name": "Миниган",
+   "price": 150,
+   "description": "Шесть стволов, 1200 выстрелов в минуту. Не изымают после гибели. Навсегда.",
+   "image": "assets/passes/minigun.png"
+  },
+  {
+   "id": "guard",
+   "name": "Частная охрана",
+   "price": 100,
+   "description": "Два телохранителя приезжают по вызову, ходят рядом и отвечают на огонь. Навсегда.",
+   "image": "assets/passes/guard.png"
+  }
+ ]
+}
