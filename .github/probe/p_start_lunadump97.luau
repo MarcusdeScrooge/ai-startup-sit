@@ -4776,7 +4776,7 @@ local L=G.luna local X=R.origin place({x=X-3700,y=0,z=1900,yaw=0})flow.enabled=f
 if G.LUNAT then for k,q in pairs(G.LUNAT)do workspace:SetAttribute("Luna_"..k,workspace:GetServerTimeNow()-q)end frames(3)end
 local buf,n={},0 local function flush()if#buf>0 then print("[PLAY] LD "..table.concat(buf,"|"))buf={}end end
 for _,p in ipairs(L.top:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 then local a,b,c,q=p.CFrame:ToAxisAngle()local x=p.CFrame local r={x:GetComponents()}for i=1,3 do r[i]=string.format("%.1f",r[i]-(i==1 and X or 0))end for i=4,12 do r[i]=string.format("%.2f",r[i])end
-buf[#buf+1]=table.concat({p:IsA("MeshPart")and p.MeshId:match("%d+")or p.ClassName=="Part"and p.Shape.Name:sub(1,1)or "W",p.Name:sub(1,8),table.concat(r,","),string.format("%.2f,%.2f,%.2f",p.Size.X,p.Size.Y,p.Size.Z),p.Color:ToHex()},";")n+=1 if#buf>=30 then flush()if n%600==0 then task.wait()end end end end flush()report("LUNADUMP",n)
+buf[#buf+1]=table.concat({p:IsA("MeshPart")and p.MeshId:match("%d+")or p.ClassName=="Part"and p.Shape.Name:sub(1,1)or "W",p.Name:sub(1,8),table.concat(r,","),string.format("%.2f,%.2f,%.2f",p.Size.X,p.Size.Y,p.Size.Z),p.Color:ToHex()},";")n+=1 if#buf>=2 then flush()if n%600==0 then task.wait()end end end end flush()report("LUNADUMP",n)
 for _,m in ipairs(L.kitNames or{})do report("LUNAMESH",m)end
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
