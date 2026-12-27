@@ -1,4 +1,4 @@
-local PART={rain93=true}
+local PART={reflect=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4672,6 +4672,15 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
+guard("reflect",function() 
+local RS=REAL:GetService("ReflectionService")local want={}for w in("OffsetStudsU OffsetStudsV StudsPerTileU StudsPerTileV SpreadAngle Squash AspectRatio DominantAxis LightEmission LightInfluence EmissionDirection AIR ALL APPROVED ASSETS Acceleration ActionText Active Adornee AlphaMode AlwaysOnTop Ambient AnchorPoint Anchored Angle AnimationId ApplyStrokeMode Archivable AssemblyLinearVelocity AssetTypes Attachment0 Attachment1 Attack AudioSubType AutoButtonColor AutoRotate AutomaticCanvasSize AutomaticSize BANK BLOB BONUS BackgroundColor3 BackgroundTransparency BorderSizePixel BottomSurface BreakJointsOnDeath Brightness C0 CAR_SPOTS CASH CFrame CLIPS CRACK_A CRACK_B CROUCH CameraMaxZoomDistance CameraMinZoomDistance CameraMode CameraOffset CameraSubject CameraType CanBeDropped CanCollide CanQuery CanTouch CanvasPosition CanvasSize CastShadow ChainRoot ClearTextOnFocus ClipsDescendants ClockTime Color Color3 ColorShift_Bottom ColorShift_Top Contrast CornerRadius Cover CreatorName CurrentCamera CurveSize0 CurveSize1 DAMAGE Decay DecayTime Density DevEnableMouseLock DisplayDistanceType DisplayName DisplayOrder DoubleSided Drag DryLevel EmissionDirection Enabled EndEffector EnvironmentDiffuseScale EnvironmentSpecularScale EvaluateStateMachine ExposureCompensation FACADE_FINISH FACE FACES FADE FIT FLOOR FORGED FRAME_CASH FRAME_MAX Face FaceAccessory FaceCamera FarIntensity FieldOfView FilterDescendantsInstances FilterType FlipbookFramerate FlipbookLayout FlipbookMode FlipbookStartRandom Focus FocusDistance Font GLASS_DIR GRAVITY GRIDS GUEST_COOLDOWN GUEST_INVITE GUEST_MAX GUEST_PERMIT GainMakeup GamepadKeyCode GeographicLatitude Glare GlobalShadows Grip GroupTransparency Guns HALL HL HairAccessory HatAccessory Haze HeadColor Health HeightScale HighGain HipHeight HoldDuration INFO ITEMS IgnoreGuiInset Image ImageColor3 ImageRectOffset ImageRectSize ImageTransparency InFocusRadius IncludeOffSale Intensity IsKinematic KIND KeyboardKeyCode LAMP LEAVE LEVEL LOOKS LayoutOrder LeftArmColor LeftLegColor Level Lifetime LightColor LightDirection LightEmission LightInfluence LimitsEnabled LineHeight LineJoinMode LocalTransparencyModifier LockedToPart LoopRegion Looped LowGain MODES Massless Material MaterialVariant MaxActivationDistance MaxDistance MaxHealth MaxParts MaxPrice MaxSize MaxTextSize MeshType MidGain MinDuration MinLength MinTextSize ModelStreamingMode MoonAngularSize MouseBehavior MouseIconEnabled NAMES NECK NYDEconomy NYDWanted NYDWeapons Name NearIntensity ORDER ObjectText Offset OffsetStudsU OffsetStudsV OnInvoke OnServerInvoke Orientation OutdoorAmbient PAINT PAINT0 PARK PARTS PATROL_CASH PATROL_MAX POPBANK POWER Padding PaddingLeft PaddingRight Pants Parent Part0 Part1 PixelsPerStud PlaceholderColor3 PlaceholderText PlatformStand PlaybackRegion PlaybackRegionsEnabled PlaybackSpeed PlayerToHideFrom Pole Position PrimaryPart Priority RIVER ROUNDS Range Rate Ratio Reflectance Release RenderFidelity RequiresHandle RequiresLineOfSight RequiresNeck ResetOnSpawn RespectCanCollide RightArmColor RightLegColor RollOffMaxDistance RollOffMinDistance RotSpeed Rotation SCRATCH SLOT SLOTS STOCK STOCKSIGHT STOW Saturation Scale ScaleType ScrollBarImageColor3 ScrollBarThickness ScrollingDirection SearchKeyword Segments Selectable ShadowSoftness Shadows Shape Shirt Sit Size SizeConstraint SizingMode SkyboxDn SkyboxUp SmoothTime SortOrder SoundId Speed Spread SpreadAngle Squash StarCount StudsOffset StudsOffsetWorldSpace StudsPerTileU StudsPerTileV Style SunAngularSize TERRACE TEX TEXTURES TINT TITLE TWILL Target Text TextColor3 TextScaled TextSize TextStrokeTransparency TextTransparency TextTruncate TextWrapped TextXAlignment TextYAlignment Texture TextureID TextureId TextureLength TextureMode TextureSpeed Thickness Threshold TileSize TimePosition TintColor ToolTip TopSurface TorsoColor Transform Transparency TwistLimitsEnabled TwistLowerAngle TwistUpperAngle Type UIOffset UP UpperAngle UseCache V3 VISIBILITY VOICE Villa Visible Volume WALL WATCH WATCH_APPROVED WATCH_PLACES WEIGHT WHEELS WalkSpeed Water WaterColor WaterReflectance WaterTransparency WaterWaveSize WaterWaveSpeed Weight WetLevel Width0 Width1 WidthScale WorldPivot WorldPosition XP ZIndex ZIndexBehavior ZOffset"):gmatch("%S+")do want[w]=true end
+local function show_(t)if type(t)~="table"then return tostring(t)end local l={}for k,x in pairs(t)do l[#l+1]=tostring(k).."="..show_(x)end return "{"..table.concat(l,",").."}"end
+for _,p in ipairs(RS:GetPropertiesOfClass("MeshPart"))do if p.Name=="RenderFidelity"or p.Name=="DoubleSided"or p.Name=="TextureID"or p.Name=="MeshId"or p.Name=="Anchored"then report("REFLECT raw",show_(p))end end
+for _,p in ipairs(RS:GetPropertiesOfClass("SurfaceAppearance"))do if p.Name=="AlphaMode"or p.Name=="Color"or p.Name=="ColorMap"then report("REFLECT surface",show_(p))end end
+report("REFLECT filter",pcall(function()return#RS:GetPropertiesOfClass("MeshPart",{Security=SecurityCapabilities.new()}),#RS:GetPropertiesOfClass("MeshPart")end))
+local seen={}for _,c in ipairs(RS:GetClasses())do local ok,l=pcall(function()return RS:GetPropertiesOfClass(c.Name)end)if ok then for _,p in ipairs(l)do if want[p.Name]and p.Owner==c.Name then local w=p.Permits and p.Permits.Write if w==nil then seen[#seen+1]=c.Name.."."..p.Name end end end end end
+for i=1,math.min(#seen,120),8 do report("REFLECT closed",table.concat(seen," ; ",i,math.min(i+7,#seen)))end
+end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4698,29 +4707,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("rain93",function() 
-wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
-place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
-local q0,a0,w0=G.quality,G.automatic,G.winter G.automatic=false G.quality=4 flow.quality=4 G.winter=nil G.light.filter={hour=13}G.light.apply(true)
-cameraMode=3 setMode()local t=os.clock()while not(rig.cabin and rig.cabin.inside)and os.clock()-t<30 do wait_(1)end
-assert(rig.cabin and rig.cabin.inside,"no cabin")
-local cabin=rig.cabin
-frames(4)assert(not cabin.drops,"drops on a dry day")
-G.light.filter={hour=13,rain=1}G.light.apply(true)assert(G.light.rain==1,"no rain")
-local low,high,lo,hi=9,-9,9,-9
-for i=1,130 do v.speed=60 frames(1,1/30)task.wait(1/30)
-if cabin.drops then local a=cabin.blades[1].p local r=cabin.pane.CFrame:ToObjectSpace(a.CFrame)local _,_,z=r:ToOrientation()z=math.deg(z)low,high=math.min(low,z),math.max(high,z)if i>60 then lo,hi=math.min(lo,cabin.drops.Transparency),math.max(hi,cabin.drops.Transparency)end
-local w=cabin.pane.Size.X for _,k in ipairs(cabin.blades)do local b=k.p for _,e in ipairs({-1,1})do local p=cabin.pane.CFrame:PointToObjectSpace((b.CFrame*CFrame.new(e*b.Size.X/2,0,0)).Position)assert(math.abs(p.X)<w*.56 and p.Y>-cabin.pane.Size.Y*.56 and p.Y<cabin.pane.Size.Y*.5,string.format("a blade leaves the glass %.2f %.2f",p.X/w,p.Y/cabin.pane.Size.Y))end end end end
-assert(cabin.drops,"no drops in the rain")report("RAIN93 blades from",string.format("%.0f to %.0f",low,high),"drops transparency",string.format("%.2f..%.2f",lo,hi))
-assert(low<8 and high>80,"the wipers do not sweep")assert(lo<.4 and hi>.7,"drops are not wiped")
-local host,rings=workspace:FindFirstChild("NYDRain"),workspace:FindFirstChild("NYDRings")assert(host and rings,"no rain outside")report("RAIN93 rings",rings.Position.Y-v.y,"rain ahead",math.floor((host.Position-camera.CFrame.Position).Magnitude))
-G.light.filter={hour=13}G.light.apply(true)for i=1,200 do frames(1,1/30)if not cabin.drops then break end task.wait(1/30)end assert(not cabin.drops,"drops stay on a dry day")
-G.light.filter=nil G.light.apply(true)cameraMode=1 setMode()frames(3)
-local s,q,at={},4,{}local clock=0 for i=1,900 do clock+=.1 local n=G.autoQualityStep(s,q,true,.1)if n~=q then at[#at+1]=string.format("%.0f",clock)q=n end end
-report("RAIN93 weak phone",table.concat(at," "),"slim",G.slim)assert(q==1 and tonumber(at[#at])<25 and G.slim,"a weak phone waits too long")G.slim=nil
-v.speed=0 footAction()wait_(2)if not street.on then player:SetAttribute("OnFoot",true)street.on=true end if street.on then G.automatic=true G.quality=3 G.autoFoot={}for i=1,90 do frames(1,.1)end report("RAIN93 on foot",G.quality)assert(G.quality<3,"who walks never gets a lighter picture")end
-G.automatic,G.quality,G.winter=a0,q0,w0 flow.quality=q0 G.slim=nil report("RAIN93 PASS")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
