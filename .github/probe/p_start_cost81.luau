@@ -1,4 +1,4 @@
-local PART={start=true,save=true}
+local PART={start=true,cost81=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4403,22 +4403,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("save",function()
-local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
-wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
-local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
-report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
-local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
-H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
-local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
-task.wait(2)report("waits while the other server holds it",not done)
-d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
-report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
-H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
-d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
-d:SetAsync(k,{cash=1000,owned={"kanzo","ak","prism","tube","mod_ak_scope","mod_saiga_heavy"},gear={akoptic="mod_ak_scope"},life={guns={ak={on={muz="pbs",opt="nonsense"},own={pbs=true}}}}})H.profile[me]=nil H.loadWallet(me)do local q=H.profile[me]report("old weapons and parts paid back: cash",q.cash,"expected",1000+3200+12500+800+2400,"ak kept",q.owned.ak,"prism",q.owned.prism,"part kept",q.life.guns.ak.own.pbs)H.dirty[me]=true H.saveWallet(me)H.profile[me]=nil H.loadWallet(me)report("second visit: cash",H.profile[me].cash)end
-d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4503,6 +4487,13 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("cost81",function() 
+for _,name in ipairs({"taxi_t3","corolla_t3","sprinter_t3","civic_v3","wraith_v3"})do local t=os.clock()local m=G.trafficModel3(name,0x335577)local made=os.clock()-t local bones,parts=0,0 for _,q in ipairs(m:GetDescendants())do if q:IsA("Bone")then bones+=1 elseif q:IsA("BasePart")then parts+=1 end end local rec=G.trafficSkins[m]m.Parent=workspace local extra=0 for _,q in ipairs(rec.sets)do for s,_ in pairs(q.parts)do extra+=1 end extra-=1 end
+t=os.clock()for _=1,10 do G.trafficCrush(m,{.9,.6,.3,.2,0,0},{power=120,x=-.4,f=1,side=false,kind="traffic"})end local crush=(os.clock()-t)/10 t=os.clock()for k=1,20 do G.trafficLamps(m,false,k%2==0)end local lamp=(os.clock()-t)/20 t=os.clock()G.trafficReset(m)local reset=os.clock()-t
+report("COST81",name,"parts",parts,"spare",extra,"bones",bones,string.format("built %.1f ms, blow %.2f ms, lamps %.3f ms, made whole %.2f ms",made*1000,crush*1000,lamp*1000,reset*1000))m:Destroy()end
+for _,n in ipairs({"SOVEREIGN","VETRA"})do for i,q in ipairs(Motors)do if q.name==n then index=i end end spawn()place({x=R.origin-640+4.6,y=0,z=2300,yaw=0})flow.protect=flow.time+9 frames(3)local bones=0 for _,q in ipairs(rig.body:GetDescendants())do if q:IsA("Bone")then bones+=1 end end local worst,sum=0,0 for k=1,8 do v.cool=0 D.impact(v,60+k*10,k%3*.4-.4,k%2==0 and 1 or -1,"object")v.tipSerial=v.serial local t=os.clock()rig.skin:apply(v,D)local d=os.clock()-t worst=math.max(worst,d)sum+=d end report("COST81 own",n,"bones",bones,string.format("a blow %.2f ms, worst %.2f",sum/8*1000,worst*1000))end
+report("COST81 PASS")
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)

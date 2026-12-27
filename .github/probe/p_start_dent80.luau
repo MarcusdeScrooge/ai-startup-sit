@@ -1,4 +1,4 @@
-local PART={start=true,softlock=true}
+local PART={start=true,dent80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4403,24 +4403,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("softlock",function()
-local function cab()return rig and rig.cabin and rig.cabin.inside==true end
-local function hid()local n=0 for _,k in ipairs(rig.skin and rig.skin.parts or{})do if k.part.LocalTransparencyModifier>.9 then n+=1 end end return n end
-wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
-place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
-cameraMode=3 setMode()local t=os.clock()while not cab()and os.clock()-t<30 do wait_(1)end
-report("cockpit: cabin",cab(),"body parts hidden",hid())
-G.photo.open()frames(4)report("photo from the cockpit: open",G.photo.active,"cabin",cab(),"hidden",hid())G.photo.close()frames(3)report("  back: cabin",cab())
-footAction()wait_(1.5)report("got out of the cockpit view: foot",street.on,"cabin",cab(),"hidden",hid())
-G.photo.open()frames(4)report("photo on foot",G.photo.active,"menu",street.menu)
-player:SetAttribute("OnFoot",false)task.wait(.1)frames(3)report("taken away meanwhile: photo",G.photo.active,"menu",street.menu,"screen",pg.NYDPhoto.Enabled,"cabin again",cab())
-cameraMode=1 setMode()
-local pr=H.profile[me]H.profile[me]=nil H.career.leave(me)H.career.join(me)me:SetAttribute("Level",nil)
-root:WaitForChild("CareerNet"):FireServer("hello")task.wait(1.2)local before=me:GetAttribute("Level")H.profile[me]=pr task.wait(1.6)
-report("early hello: level before the save",before,"after",me:GetAttribute("Level"))
-local d=dataStore("NYD_Wallet_1")d:SetAsync("u424242",{cash=5150,owned={"kanzo"},life={}})
-local ok,e=pcall(H.loadWallet,{UserId=424242})local x=d:GetAsync("u424242")report("left while loading:",ok,e,"cash",x and x.cash,"lock",x and x.lock~=nil)
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4505,6 +4487,28 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("dent80",function() 
+local bad,n,none=0,0,0
+for i=1,#Motors do if not Motors[i].hidden and G.sourceReady(Motors[i])then
+index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})flow.protect=flow.time+9 v.speed=0 frames(2)local meta=rig.skin.meta if not meta or not meta.grid then continue end n+=1 local why=""
+for _,hit in ipairs({{110,-.4,1},{95,1,.1},{120,.3,-1}})do v.cool=0 D.impact(v,hit[1],hit[2],hit[3],"object")v.tipSerial=v.serial frames(2)v.tumble=nil end
+local frame=rig.body.PrimaryPart.CFrame local F=G.crushField(meta,rig.skin.dents,rig.skin.roof)
+for _,side in ipairs({"L","R"})do local fit=rig.skin.fit and rig.skin.fit[side]local h=meta.doors and meta.doors[side]local list=rig.skin.doors[side]
+if#list>0 and not rig.skin.torn["D"..side]and#rig.skin.bones>0 and not meta.doorStatic then
+if not fit then none+=1 why..=" no fit "..side else
+for _,k in ipairs(list)do if k.part.Parent==rig.body then local r=k.part.Size/k.size if r.X<.6 or r.Y<.6 or r.Z<.6 or r.X>1.3 or r.Y>1.3 or r.Z>1.3 then why..=string.format(" size %s %.2f %.2f %.2f",k.part.Name,r.X,r.Y,r.Z)break end end end
+if(rig.skin.hang[side]or 0)<.02 then local worst=0 for _,z in ipairs({h.z,h.z1})do local p=Vector3.new(h.x,h.y0+(h.y1-h.y0)*.4,z)local q=G.doorPart(fit,CFrame.new(p),Vector3.one).Position
+local g=meta.grid local best,bd for a,x in ipairs(g.x)do for b,y in ipairs(g.y)do for c,zz in ipairs(g.z)do local d=(Vector3.new(x,y,zz)-p).Magnitude if not bd or d<bd then best,bd={a,b,c},d end end end end local near=F[best[1]][best[2]][best[3]].d worst=math.max(worst,((q-p)-near).Magnitude)end if worst>1.5 then why..=string.format(" %s off %.1f",side,worst)end end
+end end end
+for _,k in ipairs(rig.skin.parts)do if k.part.Parent and k.part:IsA("MeshPart")and k.e.cat~="G"and k.e.cat~="J"and k.e.cat~="V"and not k.part.DoubleSided and not k.part:GetAttribute("OneSided")and not k.e.sourceLens and not k.e.sourceGauge and not k.e.sourceInsert and not(k.e.sourceLamp and k.e.sourceLamp.kind=="lens")then why..=" one side "..k.part.Name break end end
+if why~=""then bad+=1 report("DENT80",Motors[i].name,why)end
+if i%5==0 then task.wait()end
+end end
+report("DENT80 cars",n,"with a fault",bad)
+local sizes=0 for _,name in ipairs({"taxi_t3","corolla_t3","police_t3","gclass_t3"})do local m=G.trafficModel3(name,0x335577)if m then m.Parent=workspace local rec=G.trafficSkins[m]local before={}for _,s in ipairs({"L","R"})do for _,k in ipairs(rec.doors[s])do before[k.part]={k.part.Size,m:GetPivot():ToObjectSpace(k.part.CFrame)}end end
+G.trafficCrush(m,{.9,.6,.3,.2,0,0},{power=120,x=-.4,f=1,side=false,kind="traffic"})local moved=0 for p,b in pairs(before)do if(m:GetPivot():ToObjectSpace(p.CFrame).Position-b[2].Position).Magnitude>.02 then moved+=1 end end G.trafficDoor(m,"L",.6)G.trafficDoor(m,"L",0)G.trafficReset(m)for p,b in pairs(before)do if(p.Size-b[1]).Magnitude>.01 or(m:GetPivot():ToObjectSpace(p.CFrame).Position-b[2].Position).Magnitude>.02 then sizes+=1 end end report("DENT80 street body",name,"door parts moved",moved,"not restored",sizes)m:Destroy()end end
+assert(bad==0 and sizes==0,"dents")report("DENT80 PASS")
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
