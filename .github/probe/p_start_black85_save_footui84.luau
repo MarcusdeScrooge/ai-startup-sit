@@ -1,4 +1,4 @@
-local PART={start=true,boutiquepreview64=true,boutiquelod=true,facadefinish=true,leakui64=true}
+local PART={start=true,black85=true,save=true,footui84=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4471,6 +4471,22 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("save",function()
+local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
+wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
+local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
+report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
+local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
+H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
+local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
+task.wait(2)report("waits while the other server holds it",not done)
+d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
+report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
+H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
+d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
+d:SetAsync(k,{cash=1000,owned={"kanzo","ak","prism","tube","mod_ak_scope","mod_saiga_heavy"},gear={akoptic="mod_ak_scope"},life={guns={ak={on={muz="pbs",opt="nonsense"},own={pbs=true}}}}})H.profile[me]=nil H.loadWallet(me)do local q=H.profile[me]report("old weapons and parts paid back: cash",q.cash,"expected",1000+3200+12500+800+2400,"ak kept",q.owned.ak,"prism",q.owned.prism,"part kept",q.life.guns.ak.own.pbs)H.dirty[me]=true H.saveWallet(me)H.profile[me]=nil H.loadWallet(me)report("second visit: cash",H.profile[me].cash)end
+d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4572,272 +4588,10 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("leakui64",function()
-local B=module("Boutique")local pr=H.profile[me]local E=H.auction
-assert(me.UserId==1234567 and pr and E,"stand-in/wallet/auction unavailable")
-local t0=os.clock()
-repeat task.wait(.25)until E.board and E.prompt and G.auction and G.boutique and G.career and B.watchData("cavalier",true)and B.watchData("vertige",true)or os.clock()-t0>40
-assert(E.board and E.prompt and G.auction and G.boutique and G.career,"actual UI modules/board missing")
-assert(B.watchData("cavalier",true)and B.watchData("vertige",true),"actual approved watch sources missing")
-local state=B.state(pr)state.owned.cavalier=true state.owned.vertige=true state.equipped.watch=nil
-local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
-local C=module("Career")local journal=H.career.book(me)
-journal.day=C.day()journal.paid={1,1,1}journal.step=#C.first.steps+1 journal.skip=true journal.run=nil
-for _,p in ipairs(C.places)do journal.finds[p[1]]=1 end journal.titles.guide=true
-local cash=pr.cash local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
-econ.add=function(p,a,r)if p==me or p and p.UserId==me.UserId then writes[#writes+1]={a,r}end return origAdd(p,a,r)end
-G.automatic=false flow.enabled=false G.quality=1 flow.quality=1 flow.protect=flow.time+500
-local time=R.boutiques[2]local at=(time.room*CFrame.new(0,3.2,-5)).Position
-local ch=onFoot(at)player:SetAttribute("Room","time")player:SetAttribute("InStore",false)player:SetAttribute("InParking",false)player:SetAttribute("Wanted",0)
-assert(invokes.BoutiqueNet,"actual remote bridge missing")local f=function(...)local was=player:GetAttribute("InStore")player:SetAttribute("InStore",true)local r=table.pack(invokes.BoutiqueNet(...))player:SetAttribute("InStore",was)return table.unpack(r,1,r.n)end
-local model=workspace:FindFirstChild("NYDBoutiques"):FindFirstChild("Boutique_time")local prompt=model:FindFirstChild("BoutiqueCounter",true)
-assert(prompt and prompts[prompt],"actual boutique prompt missing")
-local function pause()task.wait(.27)frames(3)end
-local function destroyed(m,label)assert(m and not m.Parent and#m:GetDescendants()==0,label.." old clone/gui retained")end
-local function descendants(name)local g=pg:FindFirstChild(name)assert(g,"missing "..name)return#g:GetDescendants()end
-local function signalCount()
-local n=0 for _,s in pairs(Input)do if type(s)=="table"and type(s.list)=="table"then n+=#s.list end end
-for _,name in ipairs({"CareerNet","AuctionNet","BoutiqueOpen","EstateNet","LifeNet","Foot"})do n+=#remote(name).OnClientEvent.list end return n
-end
-local function countWrist()local n=0 for _,m in ipairs(ch:GetChildren())do if m.Name=="NYDWristwatch"then n+=1 end end return n end
-local function heap(label)
-for p in pairs(prompts)do if not p.Parent then prompts[p]=nil end end
-local ok,h=pcall(gcinfo)local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
-report("LEAKUI64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","observable input/remote connections",signalCount())
-end
-local function pose(p)ch.HumanoidRootPart.Anchored=false ch:PivotTo(CFrame.new(p))frames(6)pause()end
-local function closeAll()if G.auction.isOpen()then G.auction.close()end if G.career.isOpen()then G.career.close()end if G.radio.isOpen()then G.radio.close()end if G.life.isOpen()then G.life.close()end if G.estate.panel then G.estate.settings()end G.boutique.close()end
-local ok,err=xpcall(function()
-local expectedGui,expectedCount
-for cycle=1,6 do
-pose(at)
-for _,id in ipairs({"cavalier","vertige"})do
-pause()local before=ch:FindFirstChild("NYDWristwatch")
-assert(type(f(me,"equip","time",id))=="table","equip existing source failed")
-local worn=ch:FindFirstChild("NYDWristwatch")assert(worn and worn:GetAttribute("BoutiqueItem")==id and countWrist()==1,"one real world watch expected")
-if before and before~=worn then destroyed(before,"changed wrist")end
-pause()assert(type(f(me,"equip","time",id))=="table"and ch:FindFirstChild("NYDWristwatch")==worn,"same watch recloned")
-local meshes=0 for _,p in ipairs(worn:GetDescendants())do if p:IsA("MeshPart")then meshes+=1 end end assert(meshes==#B.watchData(id,true),"world watch mesh count changed")
-pause()assert(type(f(me,"remove","time",id))=="table"and countWrist()==0,"wrist still worn")destroyed(worn,"removed actual wrist")
-end
-player:SetAttribute("InStore",true)prompts[prompt](me)pause()local gui=pg:FindFirstChild("NYDBoutique")assert(gui,"actual boutique modal not opened")
-local previous
-for _,id in ipairs({"cavalier","vertige","cavalier","vertige"})do
-assert(G.boutique.select(id),"actual macro selection failed")frames(2)
-local world=gui:FindFirstChildWhichIsA("WorldModel",true)local w=world and world:FindFirstChild("NYDWristwatch")
-assert(w and#w:GetDescendants()>0,"actual macro source missing")
-if previous then destroyed(previous,"old macro")end previous=w
-end
-G.boutique.close()pause()player:SetAttribute("InStore",false)destroyed(gui,"closed boutique")destroyed(previous,"last macro")assert(not pg:FindFirstChild("NYDBoutique"),"duplicate closed boutique")
-G.career.open("album")frames(2)local view=G.career.test.view()assert(view and view.root,"phone not open")
-G.career.test.page("album","frames")frames(3)G.career.test.page("people","patrol")frames(3)
-G.career.close()pause()destroyed(view.root,"closed phone")
-G.life.open()frames(3)assert(G.life.isOpen(),"map not open")G.life.close()frames(2)
-G.estate.settings()frames(2)local panel=G.estate.panel assert(panel,"settings not open")G.estate.settings()frames(2)destroyed(panel,"closed settings")
-pose(E.board.Position+Vector3.new(0,3,0))assert(prompts[E.prompt],"auction prompt not wired")prompts[E.prompt](me)pause()
-assert(G.auction.isOpen()and street.menu and G.auctionOpen,"auction did not open")
-local ag=pg:FindFirstChild("NYDAuction")local ac=G.auction.nodes().card local n=#ag:GetDescendants()
-G.auction.close()pause()assert(not G.auction.isOpen()and not G.auctionOpen and not street.menu and not ag.Enabled and ac.Parent,"auction modal retained freeze or duplicated")
-local g={}
-for _,name in ipairs({"NYDPhone","NYDLife","NYDRadio","NYDEstate","NYDAuction"})do g[name]=descendants(name)end
-local connections=signalCount()
-if expectedGui then for k,v in pairs(g)do assert(v==expectedGui[k],"closed scope grew "..k..":"..v.." vs "..expectedGui[k])end assert(connections==expectedCount,"observable input/remote listeners grew")
-else expectedGui=g expectedCount=connections end
-report("LEAKUI64 cycle",cycle,"closed GUI descendants",g.NYDPhone,g.NYDLife,g.NYDRadio,g.NYDEstate,g.NYDAuction,"observable listeners",connections,"auction nodes",n,"wrist",countWrist())heap(cycle)
-end
-closeAll()
-player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)G.limbo=false setFoot(false)
-for j,m in ipairs(Motors)do if m.id=="r63_sirocco"then index=j break end end
-assert(Motors[index].id=="r63_sirocco"and spawn()~=false,"actual source rig unavailable for camera loops")launch(false)frames(4)
-for _=1,5 do command("view")frames(2)end 
-local initial=car local driverParts=#car:GetDescendants()local oldMode=cameraMode
-for _=1,20 do local mode=cameraMode command("view")frames(2)assert(cameraMode~=mode,"camera did not cycle")end
-assert(cameraMode==oldMode and car==initial and#car:GetDescendants()==driverParts,"camera mode cycling grew/rebuilt source rig")
-local radioN=descendants("NYDRadio")
-for _=1,6 do G.radio.toggle()frames(2)assert(G.radio.isOpen(),"radio menu not open in car")G.radio.close()frames(2)assert(not G.radio.isOpen()and descendants("NYDRadio")==radioN,"radio closed UI grew")end
-v.speed=0 assert(G.photo.open(),"photo mode warmup unavailable")frames(2)G.photo.close()frames(3)
-local photoN=#pg:FindFirstChild("NYDPhoto"):GetDescendants()
-for _=1,5 do
-v.speed=0 assert(G.photo.open(),"actual photo mode unavailable")frames(2)G.photo.close()frames(3)
-assert(not G.photo.active and not G.photoOn and#pg:FindFirstChild("NYDPhoto"):GetDescendants()==photoN,"photo mode retained state or duplicated UI")
-end
-for _,w in ipairs(writes)do assert(w[2]~="auction"and w[2]~="patrol"and w[2]~="frame"and w[2]~="taxi"and w[2]~="parcel"and not tostring(w[2]):find("boutique",1,true),"view/equip cycle mutated task/auction/shop cash")end
-report("LEAKUI64 PASS","6 cycles actual two wrist models, 24 macro views, phone/patrol/album/map/radio/settings/auction, 20 camera views and 5 photo open/close; scoped counts stable; no requested economy writes; ambient wallet delta",pr.cash-cash,"ambient writes",#writes)
-end,function(e)return debug.traceback(tostring(e),2)end)
-closeAll()econ.add=origAdd pr.daily=oldDaily assert(ok,err)
-end)
-guard("boutiquelod",function()
-local B=module("Boutique")assert(G.boutique and G.boutique.visibility,"production visibility controller not initialized")
-local time=os.clock()repeat if B.watchData("cavalier",true)and B.watchData("vertige",true)then break end task.wait(.25)until os.clock()-time>20
-assert(B.watchData("cavalier",true)and B.watchData("vertige",true),"real reviewed world mesh sources unavailable")
-local base=Vector3.new(14000,500,14000)
-local fixture=Instance.new("Folder")fixture.Name="NYDBoutiqueLODTest"fixture.Parent=workspace
-local function wearer(name,id)
-local char=Instance.new("Model")char.Name=name char.Parent=fixture
-local root=Instance.new("Part")root.Name="HumanoidRootPart"root.Anchored=true root.Size=Vector3.new(1,2,1)root.CFrame=CFrame.new(base)root.Parent=char
-local group=B.watch(char,id,root.CFrame,1,1,root,true)assert(group,"real actual wrist fixture missing")
-return{Character=char},group
-end
-local owner,own=wearer("Owner","cavalier")local other,remote=wearer("Remote","vertige")
-local folder=Instance.new("Folder")folder.Name="SyntheticShowroom"folder.Parent=fixture
-local timeShop=Instance.new("Model")timeShop.Name="Boutique_time"timeShop.Parent=folder
-local display=B.watch(timeShop,"cavalier",CFrame.new(base),1.32,1.32,nil,true)
-local preview=Instance.new("WorldModel")preview.Parent=fixture
-local macro=B.watch(preview,"vertige",CFrame.new(base),1,1)assert(display and macro,"actual display/macro missing")
-local function parts(g)local t={}for _,p in ipairs(g:GetChildren())do if p:IsA("MeshPart")then t[#t+1]=p end end return t end
-local localParts,remoteParts,displayParts,macroParts=parts(own),parts(remote),parts(display),parts(macro)
-assert(#remoteParts==#B.watchData("vertige",true)and#displayParts==#B.watchData("cavalier",true),"not actual world mesh data")
-local remembered={}
-for _,g in ipairs({own,remote,display,macro})do for _,p in ipairs(parts(g))do remembered[p]={p.Parent,p.Transparency,p.MeshId,p.Anchored,p.CanCollide,p.CastShadow}end end
-remoteParts[1].LocalTransparencyModifier=.25 localParts[1].LocalTransparencyModifier=.37 macroParts[1].LocalTransparencyModifier=.42
-local tracker=B.newVisibility(owner,function()return{owner,other}end,function()return folder end)
-local function origin(n)return base+Vector3.new(n,0,0)end
-local function expect(t,hidden,first)
-for i,p in ipairs(t)do assert(math.abs(p.LocalTransparencyModifier-(hidden and 1 or i==1 and first or 0))<.001,"LOD visibility mismatch "..p.Name.." got "..p.LocalTransparencyModifier)end
-end
-for q=1,4 do
-local radius,window=B.VISIBILITY.wrist[q],B.VISIBILITY.display[q]
-tracker.tick(origin(radius*1.3),q)expect(remoteParts,true,.25)expect(displayParts,false,0)
-tracker.tick(origin(radius*1.06),q)expect(remoteParts,true,.25) 
-tracker.tick(origin(radius*.95),q)expect(remoteParts,false,.25)
-tracker.tick(origin(radius*1.06),q)expect(remoteParts,false,.25) 
-tracker.tick(origin(window*1.3),q)expect(remoteParts,true,.25)expect(displayParts,true,0)
-tracker.tick(origin(window*1.06),q)expect(displayParts,true,0)
-tracker.tick(origin(window*.95),q)expect(displayParts,false,0)
-tracker.tick(base,q)expect(remoteParts,false,.25)expect(displayParts,false,0)
-expect(localParts,false,.37)expect(macroParts,false,.42)
-end
-tracker.tick(origin(900),1)expect(remoteParts,true,.25)expect(displayParts,true,0)
-local late=remoteParts[2]:Clone()late.LocalTransparencyModifier=.18 late.Parent=remote task.wait(.08)
-assert(late.LocalTransparencyModifier==1,"late replicated real mesh visible while hidden")
-late.Parent=nil task.wait(.08)assert(math.abs(late.LocalTransparencyModifier-.18)<.001,"detached surviving mesh lost its prior modifier")
-late.Parent=remote task.wait(.08)assert(late.LocalTransparencyModifier==1,"reattached mesh missed active cull")
-tracker.tick(base,1)assert(math.abs(late.LocalTransparencyModifier-.18)<.001,"late mesh original visibility not restored")late:Destroy()
-tracker.tick(origin(900),1)other.Character=nil tracker.tick(origin(900),1)expect(remoteParts,false,.25)
-local removed=display display.Parent=fixture task.wait(.08)expect(displayParts,false,0)
-display.Parent=timeShop other.Character=remote.Parent task.wait(.08)tracker.tick(origin(900),1)expect(remoteParts,true,.25)expect(displayParts,true,0)
-tracker.stop()expect(remoteParts,false,.25)expect(displayParts,false,0)expect(localParts,false,.37)expect(macroParts,false,.42)
-for p,r in pairs(remembered)do assert(p.Parent==r[1]and p.Transparency==r[2]and p.MeshId==r[3]and p.Anchored==r[4]and p.CanCollide==r[5]and p.CastShadow==r[6],"render LOD mutated server/mesh state")end
-fixture:Destroy()
-report("boutiquelod","four quality levels, hysteresis, own/macro visible, late/removed/respawn, preserved meshes",#remoteParts,#displayParts)
-end)
-guard("facadefinish",function()
-local NY=module("Midtown")local B=module("Boutique")
-local city=workspace:FindFirstChild("ApexWorld"):FindFirstChild("Manhattan")assert(city,"real Midtown folder missing")
-local signage,cornices,glass,arcades,masonry,ordinary={},{},{},{},{},{}
-local store=R.stores[1]assert(store,"missing ordinary storefront")
-for _,v in ipairs(city:GetDescendants())do
-if v:IsA("TextLabel")then
-for _,site in ipairs(R.boutiques)do if v.Text==site.name then signage[site.lot]=(signage[site.lot]or 0)+1 end end
-if v.Text==store.name or v.Text=="T I D E   /   M I D T O W N"then ordinary[v.Text]=true end
-elseif v:IsA("BasePart")and v.Name:find("^BoutiquePodium_")then cornices[v.Name]=v
-elseif v:IsA("Texture")then
-if v.Name=="NYDAvenueGlass"then glass[#glass+1]=v
-elseif v.Name=="NYDArcadeGlaze"then arcades[#arcades+1]=v
-elseif v.Parent and v.Parent:IsA("BasePart")and v.Parent.Name:find("^Avenue_")and v.Parent.Material~=Enum.Material.Glass then masonry[#masonry+1]=v end
-end
-end
-assert(ordinary[store.name]and ordinary["T I D E   /   M I D T O W N"],"ordinary store/bank signage changed")
-assert(#glass>0 and#arcades>0 and#masonry>0,"actual avenue material/atlas samples missing")
-local count=0 for _ in pairs(cornices)do count+=1 end assert(count==2,"one replacement cornice per boutique")
-for _,site in ipairs(R.boutiques)do
-local _,_,_,w,d=table.unpack(NY.patrolLots[site.lot])
-local q=NY.boutiqueCornice(site,w)local p=cornices[q.name]assert(p,"actual cornice missing")
-assert((p.Size-q.size).Magnitude<.01 and(p.Position-(site.frame*q.cf).Position).Magnitude<.02 and p.Material==q.mat and math.abs(p.Reflectance-q.reflect)<.001 and p.Anchored,"cornice geometry/material mismatch")
-assert(not p:FindFirstChildOfClass("SurfaceGui")and not p:FindFirstChildWhichIsA("Light"),"duplicate branding or new light")
-local params=OverlapParams.new()params.FilterType=Enum.RaycastFilterType.Include params.FilterDescendantsInstances={p}
-assert(#workspace:GetPartBoundsInBox(site.frame*CFrame.new(0,4,0),Vector3.new(9,8,7),params)==0,"cornice obstructs entry")
-end
-local function materialChecks()
-for _,t in ipairs(glass)do assert(t.Parent and t.Parent.Material==Enum.Material.Glass and t.Texture=="rbxassetid://78487523748071"and t.Transparency>=.139 and t.Transparency<=.261,"glass-only authored atlas/material changed")end
-for _,t in ipairs(arcades)do assert(t.Parent and t.Parent.Material==Enum.Material.Glass and t.Texture=="rbxassetid://78487523748071"and math.abs(t.Transparency-.14)<.001 and t.StudsPerTileV==128,"ordinary arcade atlas changed beyond finish")end
-for _,t in ipairs(masonry)do assert(t.Parent and t.Parent.Material~=Enum.Material.Glass and t.Name~="NYDAvenueGlass"and t.Transparency>=.039 and t.Transparency<=.181,"masonry transparency altered")end
-end
-local old,automatic=G.quality,G.automatic G.automatic=false
-for q=1,4 do G.quality=q frames(2)materialChecks()for _,p in pairs(cornices)do assert(p.Parent and p.Anchored,"quality changed static cornice")end end
-G.quality,G.automatic=old,automatic
-for _,r in ipairs({0,.5,1})do assert(math.abs(NY.facadeTextureTransparency(r,false)-(.04+r*.14))<.0001 and NY.facadeTextureTransparency(r,true)>NY.facadeTextureTransparency(r,false),"existing masonry preserved, real glass substrate blend")end
-report("facadefinish","actual one sign/shop, two cornices/no entrance collision, unchanged ordinary store/bank",#glass,"avenue glass",#arcades,"arcades",#masonry,"masonry","four quality levels")
-end)
-guard("boutiquepreview64",function()
-local B=module("Boutique")local gp=assert(G.boutique)local P=REAL:GetService("Players")
-local folder=assert(workspace:FindFirstChild("NYDBoutiques"))local ch=player.Character
-local function fit(points,cf,aspect)
-assert(#points>0 and cf,"no real preview geometry")
-local ty=math.tan(math.rad(35/2))local tx=ty*aspect local lo,hi=math.huge,-math.huge
-for _,p in ipairs(points)do local q=cf:PointToObjectSpace(p)local d=-q.Z
-assert(d>0 and math.abs(q.X)/(d*tx)<.805 and math.abs(q.Y)/(d*ty)<.805,"camera corner clipped")
-local y=q.Y/(d*ty)lo=math.min(lo,y)hi=math.max(hi,y)
-end
-return hi-lo
-end
-local dims={Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}
-local function aspect(vp)
-local portrait=vp.X<vp.Y*1.10 or vp.X<500
-return((portrait and .93*.96 or .545*.82)*vp.X)/math.max(1,(portrait and .52 or .82)*.86*vp.Y-151)
-end
-for _,sc in ipairs({{.9,.75},{1,1},{1.1,1.05}})do
-local d=Instance.new("HumanoidDescription")d.HeightScale=sc[1]d.WidthScale=sc[2]d.DepthScale=sc[2]
-local rig=P:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)d:Destroy()rig:PivotTo(CFrame.new())
-local top=B.previewPoints(rig,"shirt",false)local lower=B.previewPoints(rig,"pants",false)local full=B.previewPoints(rig,"shirt",true)
-assert(#top>=56 and#lower>=48 and#full>#top and#full>#lower,"R15 body regions incomplete")
-local unrelated=rig.Head:Clone()unrelated.Name="UnrelatedPreviewExtent"unrelated:ClearAllChildren()unrelated.CFrame=CFrame.new(0,0,50)unrelated.Parent=rig
-local unaffected=B.previewPoints(rig,"shirt",false)assert(#unaffected==#top,"unrelated extent included")
-for k,p in ipairs(top)do assert((unaffected[k]-p).Magnitude<.001,"unrelated extent changed focus")end
-unrelated:Destroy()
-for _,vp in ipairs(dims)do local a=aspect(vp)
-for step=0,11 do local angle=math.pi+step*math.pi/6
-for _,points in ipairs({top,lower,full})do fit(points,B.previewCamera(points,angle,a),a)end
-end
-end
-rig:Destroy()
-end
-local t=os.clock()repeat task.wait(.25)until(B.watchData("cavalier")and B.watchData("vertige")and B.available(B.byID.relic_knit)and B.available(B.byID.relic_jeans))or os.clock()-t>35
-assert(B.watchData("cavalier")and B.watchData("vertige"),"reviewed actual watches unavailable")
-local pr=H.profile[me]local cash=pr.cash local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
-local career=pr.life and pr.life.career local oldFinds,oldBeen
-if career then oldFinds,oldBeen=career.finds,career.been local finds,been={},{}for _,w in ipairs(module("Career").places)do finds[w[1]]=1 been[w[1]]=1 end career.finds,career.been=finds,been end
-local count=0
-for _,vp in ipairs(dims)do
-VIEW=vp frames(4)
-for _,site in ipairs(R.boutiques)do
-ch=onFoot((site.room*CFrame.new(0,3.2,-5)).Position)player:SetAttribute("Room",site.boutique)player:SetAttribute("InStore",true)player:SetAttribute("Wanted",0)
-local mdl=assert(folder:FindFirstChild("Boutique_"..site.boutique))local prompt=assert(mdl:FindFirstChild("BoutiqueCounter",true))
-prompts[prompt](me)task.wait(.5)frames(4)
-local ui=assert(pg:FindFirstChild("NYDBoutique"),"real preview screen unavailable")local shell=ui:FindFirstChild("Boutique")
-for _,id in ipairs(site.boutique=="relic"and{"relic_knit","relic_jeans"}or{"cavalier","vertige"})do
-assert(gp.select(id),"actual product not found "..id)task.wait(.12)frames(2)
-shell=assert(ui:FindFirstChild("Boutique"))
-local view=assert(shell:FindFirstChild("Preview"))local ctl=assert(shell:FindFirstChild("PreviewControls"))local a=aspect(vp)
-if view.AbsoluteSize.X>4 and view.AbsoluteSize.Y>4 then
-a=view.AbsoluteSize.X/view.AbsoluteSize.Y
-assert(view.AbsolutePosition.Y+view.AbsoluteSize.Y<=ctl.AbsolutePosition.Y+1,"camera controls obscure product")
-assert(ctl.AbsolutePosition.Y+ctl.AbsoluteSize.Y<=shell.Description.AbsolutePosition.Y+1,"camera controls overlap description")
-end
-local l,r=assert(ctl:FindFirstChild("RotateLeft")),assert(ctl:FindFirstChild("RotateRight"))
-assert(l.Size.Y.Offset>=40 and r.Size.Y.Offset>=40,"orbit targets too small")
-local model=assert(view:FindFirstChildWhichIsA("WorldModel"):FindFirstChildWhichIsA("Model"))local cam=assert(view.CurrentCamera)
-local item=B.byID[id]local points=B.previewPoints(model,item.slot,false)
-if item.slot=="watch"then assert(#points==#B.watchData(id)*8,"actual macro source incomplete")
-else local cls=item.slot=="shirt"and "Shirt"or "Pants"local worn=assert(model:FindFirstChildOfClass(cls))assert(worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"preview substituted garment")end
-local fill=fit(points,cam.CFrame,a)
-for step=1,12 do gp.orbit(math.pi/6)fit(points,cam.CFrame,a)end
-if item.slot~="watch"then
-local toggle=assert(ctl:FindFirstChild("PreviewMode"))assert(toggle.Size.Y.Offset>=40,"full look target too small")
-gp.previewMode()local full=B.previewPoints(model,item.slot,true)fit(full,cam.CFrame,a)
-local distant=fit(points,cam.CFrame,a)assert(fill>distant*1.1,"garment focus did not improve visibility")
-gp.previewMode()fit(points,cam.CFrame,a)
-report("BOUTIQUEPREVIEW64 detail ratio",id,tostring(vp),string.format("%.2f",fill/distant))
-else assert(not ctl:FindFirstChild("PreviewMode"),"unnecessary watch look toggle")end
-count+=1
-end
-gp.close()assert(not street.menu,"preview close did not restore input")
-end
-end
-assert(H.profile[me].cash==cash,"preview charged wallet")
-pr.daily=oldDaily if career then career.finds,career.been=oldFinds,oldBeen end
-VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(4)
-report("BOUTIQUEPREVIEW64 PASS",count,"real catalogue previews; 3 R15 body sizes, 12 orbit angles, 3 layouts, two actual macro watches, product-only framing, full-look switch; no wallet changes")
+guard("footui84",function() 
+local shot,pics=shooter()
+for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}})do VIEW=Vector2.new(q[2],q[3])player:SetAttribute("OnFoot",false)street.on=true frames(2)street.on=false ui:layout(q[2],q[3])frames(6)onFoot(Vector3.new(R.origin-640+30,3,1500))hold_("ak")frames(20)wait_(.4)player:SetAttribute("Wanted",3)frames(6)shot(q[1].."_foot")player:SetAttribute("Wanted",0)end
+_G.DUMP=table.concat(pics,"\n")report("pictures",#pics)
 end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
@@ -4847,6 +4601,41 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("black85",function() 
+local V=Vector3.new local pr=H.profile[me]local W,A=H.WEAPONS,H.atelier local shot,pics=shooter()local GN,He=module("Guns"),module("Heist")local X=V(R.origin,0,0)
+local own0=table.clone(pr.owned)local BLACK,LEGAL={},{}for k,w in pairs(W)do if w.black then BLACK[#BLACK+1]=k else LEGAL[#LEGAL+1]=k end end
+for k,w in pairs(W)do if w.auto and not w.melee or w.arc then assert(w.black,k.." is sold in a shop")end end
+for _,k in ipairs(BLACK)do pr.owned[k]=nil pr.ammo[k]=nil end pr.cash=300000 player:SetAttribute("Cash",300000)
+local ch=onFoot(V(R.origin-640+22,3.2,1460))player:SetAttribute("InStore",true)ch:PivotTo(CFrame.new(-10287,44,1159.8))ch.HumanoidRootPart.Anchored=true frames(3)
+G.openCatalog()frames(2)local B=G.bench assert(B.on,"no bench in the shop")for _,it in ipairs(B.state().data.items)do assert(not it.kind or not W[it.kind].black,"on the shelf: "..tostring(it.kind))end
+local c0=pr.cash B.ask("ak")task.wait(.3)B.ask("rocket")task.wait(.3)assert(pr.cash==c0 and not pr.owned.ak and not pr.owned.rocket,"the shop sold an automatic")pr.owned.ar15=nil c0=pr.cash B.ask("ar15")local c9=pr.cash task.wait(.3)report("BLACK85 AR-15 paid",c0-c9,"owned",pr.owned.ar15)assert(pr.owned.ar15 and c9==c0-W.ar15.price,"AR-15 was not sold")
+VIEW=Vector2.new(844,390)frames(2)B.pick(1)for i,it in ipairs(B.state().data.items)do if it.kind=="ar15"then B.pick(i)end end shot("phone_shop")local hint for _,q in ipairs(pg.NYDBenchUi:GetDescendants())do if q:IsA("TextLabel")and q.Text=="НА КАРТЕ ›"then hint=q.Parent end end assert(hint,"no word about the black market")
+B.close()G.life.black()frames(2)report("BLACK85 way to the market",G.life.nav and G.life.nav.name,"bench",B.on)assert(G.life.nav and G.life.nav.kind=="black"and not B.on)G.life.go(nil)
+player:SetAttribute("InStore",false)ch.HumanoidRootPart.Anchored=false
+local market=X+He.MARKET ch=onFoot(market+V(-4,3.4,2))live_(1)for _,vw in ipairs({{"phone",844,390},{"port",390,844},{"land",1180,820}})do VIEW=Vector2.new(vw[2],vw[3])frames(3)G.heist.market()frames(2)shot(vw[1].."_market")end
+VIEW=Vector2.new(844,390)frames(2)G.heist.market()frames(2)local go for _,q in ipairs(pg:GetDescendants())do if q.Name=="Guns"and q:IsA("TextButton")then go=q end end assert(go,"no button for weapons")G.heist.close()G.openCatalog()frames(3)assert(B.on and B.state().data.mode=="black","market sells no weapons")
+local idx={}for i,it in ipairs(B.state().data.items)do assert(it.kind and W[it.kind].black,"legal at the van "..tostring(it.id))idx[it.kind]=i end for _,k in ipairs(BLACK)do assert(idx[k],k.." missing at the van")end
+local spent=0 for _,k in ipairs({"uzi","obrez","molotov","ak","grenade"})do local c1=pr.cash B.ask(k)task.wait(.25)assert(pr.owned[k]and c1-pr.cash==W[k].price,k)spent+=c1-pr.cash end
+do local c1=pr.cash B.ask("fill_molotov")task.wait(.25)assert(pr.ammo.molotov.stock==W.molotov.limit)B.ask("fit_uzi_muz_silS")task.wait(.25)B.ask("fit_uzi_mag_pext")task.wait(.25)report("BLACK85 paid for five",spent,"bottles and parts",c1-pr.cash,"uzi",B.state().data.items[idx.uzi].fit,B.state().data.items[idx.uzi].mag)assert(B.state().data.items[idx.uzi].mag==50)end
+c0=pr.cash B.ask("polar")task.wait(.25)assert(pr.cash==c0,"legal rifle bought at the van")
+for _,k in ipairs({"uzi","obrez","molotov"})do B.go(1)B.pick(idx[k])for _=1,40 do B.frame(1/30)end assert(B.state().rig and#B.state().rig.parts>=2,"no picture of "..k)shot("phone_"..k)end
+VIEW=Vector2.new(390,844)frames(2)B.pick(idx.belt)shot("port_belt")VIEW=Vector2.new(844,390)frames(2)B.close()
+ch=onFoot(V(R.origin-640+22,3.2,1500))player:SetAttribute("Wanted",0)flow.protect=flow.time+30 for _,k in ipairs({"uzi","obrez","ar15"})do
+local d=dummy(V(R.origin-640+22,3.2,1500+(k=="obrez"and 7 or 24)),false)local t=hold_(k)assert(t and t:FindFirstChild("Muzzle",true),k.." has no model")t:SetAttribute("LoadingUntil",nil)street.aiming=true live_(.5)look(d.HumanoidRootPart.Position)local h=d.Humanoid local n0=h.Health local r0=pr.ammo[k].clip
+for _=1,k=="uzi"and 14 or 2 do street.shotAt=0 AR.state.due=0 look(d.HumanoidRootPart.Position)street.fire()live_((W[k].rate or .1)+.05)end report("BLACK85",k,"damage",math.floor(n0-h.Health),"rounds",r0-pr.ammo[k].clip,"long",t:GetAttribute("Long"))assert(h.Health<n0,k.." does nothing")assert(pr.ammo[k].clip<r0)street.aiming=false d:Destroy()end
+if AR.set.fp==0 then AR.view_()end for _,k in ipairs({"uzi","obrez","molotov"})do hold_(k)live_(.4)assert(AR.vm and AR.vm.kind==k and#AR.vm.r.parts>3,"first person "..k)end if AR.set.fp==1 then AR.view_()end
+player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 local t=hold_("molotov")pr.ammo.molotov.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)live_(.4)
+local d=dummy(ch.HumanoidRootPart.Position+V(0,0,34),false)look(d.HumanoidRootPart.Position-V(0,2,0))local seen local con=armsRemote.OnClientEvent:Connect(function(op,_,at,_,_,kind)if op=="blast"then seen={at,kind,os.clock()}end end)
+street.shotAt=0 AR.state.due=0 assert(street.fire(),"the bottle stays in the hand")local t0=os.clock()while not seen and os.clock()-t0<5 do live_(.1)end assert(seen and seen[2]=="molotov","no fire")live_(.3)local pool=workspace.NYDBoom:FindFirstChild("Pool")assert(pool and pool.Fire.Rate>0,"nothing burns")
+H.atelier.blaze(me,d.HumanoidRootPart.Position-V(0,2.8,0),A.tune(pr,"molotov"),RaycastParams.new())live_(4.2)report("BLACK85 fire after",string.format("%.1f",seen[3]-t0),"s, distance to the man",math.floor((seen[1]-d.HumanoidRootPart.Position).Magnitude),"his health after four seconds",math.floor(d.Humanoid.Health))assert(d.Humanoid.Health<=0,"stands in the fire unhurt")
+d:Destroy()con:Disconnect()local car for _,a in ipairs(flow.cars)do if a.obj and not a.cash and not a.wreck and(not car or(a.obj:GetPivot().Position-ch.HumanoidRootPart.Position).Magnitude<(car.obj:GetPivot().Position-ch.HumanoidRootPart.Position).Magnitude)then car=a end end
+if car then car.guns=nil car.velocity=0 car.cruise=0 local at=car.obj:GetPivot().Position AR.landed(me.UserId,at+V(0,.3,0),9.5,777123,"molotov")local t1=os.clock()while not(car.guns and car.guns.burnt)and os.clock()-t1<9 do car.velocity=0 car.goal=0 live_(.1)end report("BLACK85 a car in the puddle goes up after",string.format("%.1f s",os.clock()-t1),"burnt",car.guns and car.guns.burnt)assert(car.guns and car.guns.burnt and os.clock()-t1>.8)end
+assert(H.pick(me,"rifle")and pr.found.rifle)local n0=#workspace.NYDLoot:GetChildren()H.guards.drop("obrez",ch.HumanoidRootPart.Position)assert(#workspace.NYDLoot:GetChildren()==n0+1,"no obrez on the ground")
+local gone=A.seize(me)table.sort(gone)report("BLACK85 taken",table.concat(gone,", "))assert(#gone==6)for _,k in ipairs(BLACK)do assert(not pr.owned[k]and not pr.ammo[k]and not(pr.found and pr.found[k]),k)end assert(pr.owned.ar15 and pr.life.guns.uzi.own.silS,"more was taken than forbidden")assert(#A.seize(me)==0)
+remote("Foot").OnClientEvent:Fire("busted","wasted",1200,nil,{"АК-74","РПГ-7"})frames(3)local text for _,q in ipairs(pg:GetDescendants())do if q:IsA("TextLabel")and q.Text:find("ИЗЪЯТО",1,true)then text=q.Text end end report("BLACK85 words",text and text:gsub("\n"," / "))assert(text)shot("phone_dead",nil)
+local E=H.economy local life0=pr.life.help pr.life.help=700 local c1=pr.cash E.add(me,500,"taxi")assert(pr.cash==c1+1000 and pr.life.help==200)E.add(me,500,"race")assert(pr.cash==c1+1700 and pr.life.help==0)E.add(me,500,"race")E.add(me,300,"story")assert(pr.cash==c1+2500)pr.life.help=life0
+pr.owned=own0 _G.DUMP=table.concat(pics,"\n")live_(1)report("BLACK85 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)

@@ -1,4 +1,4 @@
-local PART={start=true,boutiques87=true}
+local PART={start=true,rooms86=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4580,38 +4580,20 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("boutiques87",function() 
-local V=Vector3.new local B,Ro=assert(H.boutique,"no server module"),module("Rooms")local X=V(R.origin,0,0)local pr=H.profile[me]local f=invokes.BoutiqueNet
-player:SetAttribute("Wanted",0)player:SetAttribute("InStore",false)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)
-local t0=os.clock()while(B.texturesPending>0 or not B.wearSource()or not B.watchData("frost")or not B.watchData("marine_gold",true))and os.clock()-t0<120 do task.wait(.5)end
-local miss={}for _,i in ipairs(B.ITEMS)do if not B.available(i)then miss[#miss+1]=i.id end end report("BOUTIQUES87 goods",#B.ITEMS,"ready after",math.floor(os.clock()-t0),"s, missing",#miss,table.concat(miss," "))
-local own0,gear0,box0,cash0=table.clone(pr.owned),table.clone(pr.gear),pr.life.boutique,pr.cash local shot,pics=shooter()
-for _,site in ipairs(R.salons)do local key=site.boutique
-local m=workspace.NYDBoutiques:FindFirstChild("Boutique_"..key)assert(m,"no shop "..key)local function q_(n)local q=m:FindFirstChild(n.."Spot")return q and q:FindFirstChildOfClass("ProximityPrompt"),q end
-local fr,rm=Ro.DATA["front_"..key],Ro.DATA["room_"..key]assert(fr and rm,"no data "..key)
-local op=OverlapParams.new()op.FilterDescendantsInstances={m,player.Character}local seen={}for _,p in ipairs(workspace:GetPartBoundsInBox(site.front*CFrame.new(0,6.5,1.4),V(key=="palisade"and 25 or 110,11,4.6),op))do if p.Transparency<.95 and not p.Name:find("Boutique")then seen[p.Name..(p.Parent and "/"..p.Parent.Name or "")]=(seen[p.Name..(p.Parent and "/"..p.Parent.Name or "")]or 0)+1 end end
-local list={}for k,n in pairs(seen)do list[#list+1]=k.." x"..n end report("BOUTIQUES87",key,"in the front:",table.concat(list,", "))
-local out=Ro.mark("front_"..key,site.front,"out")local ch=onFoot(out.Position)live_(.6)
-local enter,door=q_("BoutiqueDoor")assert((door.Position-ch.HumanoidRootPart.Position).Magnitude<13,"door too far "..(door.Position-ch.HumanoidRootPart.Position).Magnitude)assert(math.abs(ch.HumanoidRootPart.Position.Y-out.Position.Y)<2.5,"no floor at the door")
-player:SetAttribute("Wanted",2)prompts[enter](me)assert(not player:GetAttribute("InStore"),"wanted people are let in")player:SetAttribute("Wanted",0)
-prompts[enter](me)live_(.4)assert(player:GetAttribute("InStore")==true and player:GetAttribute("Room")==key and B.inside(player,site),"not in the room "..key)
-ch=player.Character local at=ch.HumanoidRootPart.Position local rp=RaycastParams.new()rp.FilterDescendantsInstances={ch}rp.RespectCanCollide=true local floor=workspace:Raycast(at,V(0,-8,0),rp)assert(floor and floor.Distance<4,"no floor in "..key)
-local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true for _,q in ipairs({V(0,3.2,9),V(4.2,3.2,-5),V(-4.2,3.2,-5),V(0,3.2,-5.6)})do local hits=workspace:GetPartBoundsInBox(site.room*CFrame.new(q),V(1.8,4.6,1.8),o)assert(#hits==0,"way blocked in "..key.." at "..tostring(q).." by "..(hits[1]and hits[1]:GetFullName()or ""))end
-for _,d in ipairs({V(1,0,0),V(-1,0,0),V(0,0,1),V(0,0,-1)})do local w=workspace:Raycast((site.room*CFrame.new(0,5.4,-5.4)).Position,site.room:VectorToWorldSpace(d)*60,rp)assert(w and w.Distance<26,"hole in the wall of "..key)end
-local clerk,t=nil,os.clock()while not clerk and os.clock()-t<30 do clerk=m:FindFirstChild("Продавец")task.wait(.2)end assert(clerk,"nobody behind the counter "..key)
-local figs=0 t=os.clock()while figs<#(B.LOOKS[key]or{})and os.clock()-t<40 do figs=0 for _,w in ipairs(m:GetChildren())do if w.Name:find("^Lookbook_")then figs+=1 end end task.wait(.3)end assert(figs==#(B.LOOKS[key]or{}),"figures "..figs)
-ch:PivotTo(site.room*CFrame.new(0,3.2,-5.4))live_(.3)local count,spent=0,0 pr.cash=2000000 player:SetAttribute("Cash",2000000)task.wait(.4)
-local shopItems={}for _,i in ipairs(B.ITEMS)do if i.shop==key then shopItems[#shopItems+1]=i if i.gear then pr.owned[i.id]=nil if pr.gear[i.gear]==i.id then pr.gear[i.gear]=nil end else local s=B.state(pr)s.owned[i.id]=nil if s.equipped[i.slot]==i.id then s.equipped[i.slot]=nil end end end end
-for _,vw in ipairs({V(844,390),V(390,844)})do VIEW=Vector2.new(vw.X,vw.Y)frames(2)prompts[(q_("BoutiqueCounter"))](me)task.wait(.4)frames(2)local ui=pg:FindFirstChild("NYDBoutique")assert(ui,"no catalogue "..key)shot((vw.X>vw.Y and "phone_"or "port_")..key)G.boutique.close()frames(2)task.wait(.35)end
-local C0=pr.cash for _,i in ipairs(shopItems)do task.wait(.25)local a,token=f(me,"buy",key,i.id)assert(a=="confirm"and token,"no question before paying "..i.id.." "..tostring(a))task.wait(.25)local b=f(me,"buy",key,i.id,token)assert(type(b)=="table"and B.has(pr,i)and B.worn(pr,i),"not bought "..i.id.." "..tostring(b))spent+=i.price count+=1
-local c=player.Character if i.slot=="shirt"or i.slot=="pants"then local x=c:FindFirstChildOfClass(i.slot=="shirt"and "Shirt"or "Pants")assert(x and x[(i.slot=="shirt"and "Shirt"or "Pants").."Template"]=="rbxassetid://"..B.TEXTURES[i.id],"not on the body "..i.id)
-elseif i.slot=="watch"then local w=c:FindFirstChild("NYDWristwatch")assert(w and w:GetAttribute("BoutiqueItem")==i.id,"no watch on the wrist "..i.id)local pic=false for _,q in ipairs(w:GetChildren())do if q:IsA("MeshPart")and q.TextureID=="rbxassetid://"..B.DIALS[i.id][1]then pic=true end end assert(pic,"dial of another watch "..i.id)
-else local bag=c:FindFirstChild("NYDStyle")local n,base=0,c:FindFirstChild(i.slot=="chain"and "UpperTorso"or "Head")for _,q in ipairs(bag:GetChildren())do if(q.Position-base.Position).Magnitude<base.Size.Magnitude then n+=1 end end assert(n>=2,"nothing worn "..i.id.." "..n)end end
-assert(C0-pr.cash==spent,"paid "..(C0-pr.cash).." for "..spent)report("BOUTIQUES87",key,"bought and worn",count,"for",spent,"figures",figs,"clerk",clerk:FindFirstChildOfClass("Shirt")and clerk:FindFirstChildOfClass("Shirt").ShirtTemplate or "own suit")
-ch:PivotTo(site.room*CFrame.new(0,3.2,site.inner[3]/2-4))live_(.2)prompts[(q_("BoutiqueOut"))](me)live_(.5)assert(not player:GetAttribute("InStore"),"no way out")local p=player.Character.HumanoidRootPart.Position assert((p-out.Position).Magnitude<4,"left somewhere else")assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck at the door of "..key)
-end
-assert(B.state(pr).equipped.shirt==nil and pr.gear.style1=="look_1_4"and B.dressed(pr,"shirt")=="look_1_4")B.put(pr,B.byID.relic_jacket,true)assert(pr.gear.style1==nil and B.dressed(pr,"shirt")=="relic_jacket"and pr.owned.look_1_4)
-pr.owned,pr.gear,pr.life.boutique,pr.cash=own0,gear0,box0,cash0 player:SetAttribute("Cash",cash0)H.atelier.style(pr,player.Character,me)_G.DUMP=table.concat(pics,"\n")live_(1)report("BOUTIQUES87 PASS")
+guard("rooms86",function() 
+local V=Vector3.new local Ro=module("Rooms")local L=REAL:GetService("Lighting")local X=V(R.origin,0,0)
+local t0=os.clock()local function baked(n)for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Room_"..n then return m,m:GetAttribute("Baked")end end end
+for _,a in ipairs(Ro.ASSETS)do local m,n while os.clock()-t0<150 do m,n=baked(a[1])if n then break end task.wait(1)end assert(m,"room not raised "..a[1])report("ROOMS86",a[1],"meshes",n,"after",math.floor(os.clock()-t0),"s")assert(n,"picture did not come "..a[1])
+local lo,hi=V(1e9,1e9,1e9),V(-1e9,-1e9,-1e9)local tex=0 for _,p in ipairs(m:GetChildren())do if p.Name=="Baked"then for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do local q=p.CFrame*(p.Size/2*V(sx,sy,sz))lo=lo:Min(q)hi=hi:Max(q)end end end if p.TextureID~=""then tex+=1 end end if p.Name=="Solid"then assert(p.Transparency==1)end end
+report("ROOMS86",a[1],"from",tostring(lo-X),"to",tostring(hi-X),"textures",tex)assert(tex==n,"a mesh without its picture")end
+player:SetAttribute("Wanted",0)local store=workspace.NYDGunStore local door=store:FindFirstChild("ArmsDoor")local ch=onFoot(door.Position+V(0,-1.6,-3))live_(1)
+local function go(name)local q=store:FindFirstChild(name):FindFirstChildOfClass("ProximityPrompt")assert((q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude<=q.MaxActivationDistance,name.." too far: "..(q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude)for p,fn in pairs(prompts)do if p==q then task.spawn(fn,me)end end live_(.6)end
+local amb,sun=L.Ambient,L.Brightness go("ArmsDoor")assert(player:GetAttribute("InStore")==true and player:GetAttribute("Room")=="arms","the door does not open")
+local at=ch.HumanoidRootPart.Position local rp=RaycastParams.new()rp.FilterDescendantsInstances={ch}rp.RespectCanCollide=true local floor=workspace:Raycast(at,V(0,-8,0),rp)report("ROOMS86 inside",tostring(at-X),"floor",floor and floor.Distance,"ambient",tostring(L.Ambient),"sun",L.Brightness)assert(floor and floor.Distance<4,"no floor")assert(L.Brightness==0 and L.Ambient.R>.8,"the room has the light of the street")
+for _,q in ipairs({V(0,3.2,8.6),V(0,3.2,-2.2),V(-14,3.2,3),V(-15.5,3.2,-3),V(15,3.2,-6),V(8,3.2,2)})do local c=CFrame.new(-10287,40,1164)*q local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(c),V(1.6,4.6,1.6),o)==0,"something solid at "..tostring(q))end
+ch:PivotTo(CFrame.new(-10287+3,43.2,1164-2.4))live_(.4)go("ArmsTerminal")live_(.4)assert(G.bench.on,"no catalogue")G.bench.close()live_(.2)
+ch:PivotTo(CFrame.new(-10287,43.2,1164+9.5))live_(.3)go("ArmsOut")assert(not player:GetAttribute("InStore"))live_(.4)report("ROOMS86 street again: sun",L.Brightness,"was",sun)assert(L.Brightness>0 or sun==0)
+local p=ch.HumanoidRootPart.Position local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck in the shop front")report("ROOMS86 PASS")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
