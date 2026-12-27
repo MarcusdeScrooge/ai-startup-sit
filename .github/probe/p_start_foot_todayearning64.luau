@@ -1,4 +1,4 @@
-local PART={start=true,gunsui=true,entrances=true}
+local PART={start=true,foot=true,todayearning64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4661,30 +4661,31 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("entrances",function()
-local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and G.estate)and os.clock()-t0<60 do wait_(.5)end wait_(1)
-player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("OnFoot",true)G.limbo=false
-local function hits(cf,size,own)
-local L={}local reach=size.Magnitude/2
-for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(own or player.Character)and not p:IsDescendantOf(player.Character)and not p:IsA("Terrain")and p.CastShadow~=nil then
-local r=cf:ToObjectSpace(p.CFrame)if r.Position.Magnitude<reach+p.Size.Magnitude/2 then
-local h=p.Size/2 local x=math.abs(r.RightVector.X)*h.X+math.abs(r.UpVector.X)*h.Y+math.abs(r.LookVector.X)*h.Z local y=math.abs(r.RightVector.Y)*h.X+math.abs(r.UpVector.Y)*h.Y+math.abs(r.LookVector.Y)*h.Z local z=math.abs(r.RightVector.Z)*h.X+math.abs(r.UpVector.Z)*h.Y+math.abs(r.LookVector.Z)*h.Z
-if math.abs(r.X)<size.X/2+x and math.abs(r.Y)<size.Y/2+y and math.abs(r.Z)<size.Z/2+z then
-local pr=p.Parent L[#L+1]={string.format("%s/%s %s %.1fx%.1fx%.1f front %.1f x %.0f..%.0f y %.0f..%.0f %s",pr and pr.Name or "?",p.Name,p.Material.Name,p.Size.X,p.Size.Y,p.Size.Z,-(r.Z-z-size.Z/2),r.X-x,r.X+x,r.Y-y+size.Y/2,r.Y+y+size.Y/2,p.CanCollide and "SOLID"or ""),r.Z-z}
-end end end end
-table.sort(L,function(a,b)return a[2]<b[2]end)return L
+guard("foot",function()
+local ORDER=module("Arms").ORDER
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
+local ch=player.Character
+if not ch then report("no character: foot skipped")return end
+ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
+report("on foot",street.on)
+local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
+local shots={}
+for _,k in ipairs(ORDER)do
+H.profile[me].owned[k]=true
+local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
+local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
+if tool then
+for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
+tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
+armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
+street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
+else note("no tool "..k)end
 end
-for _,f in ipairs(R.flats)do
-near((f.door*CFrame.new(0,0,-14)).Position)for _=1,30 do frames(3)task.wait(.08)end
-local own=workspace:FindFirstChild("NYDPortal_"..f.id)
-for _,w in ipairs({{"door",f.door,14},{"gate",module("Estate").gate(f),15}})do
-local L=hits(w[2]*CFrame.new(0,6.5,-5.4),Vector3.new(w[3],11.5,9),own)
-local far={}for z=10,40,3 do local at=(w[2]*CFrame.new(0,8,-z)).Position for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and p.Size.Y>16 and p.Size.Magnitude>40 then local o=p.CFrame:PointToObjectSpace(at)if math.abs(o.X)<p.Size.X/2 and math.abs(o.Y)<p.Size.Y/2 and math.abs(o.Z)<p.Size.Z/2 then far[#far+1]=z break end end end end report("WAY",f.id,w[1],#far==0 and "open for 40 studs"or "BLOCKED at "..far[1])
-report("ENTRANCE",f.id,w[1],"foreign parts",#L)for i=1,math.min(#L,9)do report("   ",L[i][1])end
-end
-end
-for _,f in ipairs(R.flats)do local p=(f.door*CFrame.new(0,0,-14)).Position local e,d=R.near(p.X,p.Z)report("kerb",f.id,"14 studs out: distance to the road axis",d and math.floor(d),"half width",e and math.floor(e.w or 0),"kerb",e and e.curb)
-local rp=RaycastParams.new()rp.FilterDescendantsInstances={player.Character}for _,y in ipairs({1.5,3,5})do local h=workspace:Raycast((f.door*CFrame.new(1.5,y,-14)).Position,f.door.LookVector*-14,rp)report("   to the leaf at",y,h and string.format("%.1f",h.Distance),h and h.Instance:GetFullName())end end
+report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
+for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
+player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
+player:SetAttribute("OnFoot",false)frames(10)
+report("back in the car",street.on)
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4711,34 +4712,107 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("gunsui",function()
-local HS=REAL:GetService("HttpService")local S=AR.state _G.NYDINSET=58
-local tg=Instance.new("ScreenGui")tg.IgnoreGuiInset=true tg.Name="TouchGui"local tf=Instance.new("Frame")tf.Name="TouchControlFrame"tf.BackgroundTransparency=1 tf.Size=UDim2.fromScale(1,1)tf.Parent=tg local jb=Instance.new("ImageButton")jb.Name="JumpButton"jb.BackgroundTransparency=1 jb.Size=UDim2.fromOffset(70,70)jb.Parent=tf tg.Parent=pg
-local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end local q,any={},false for _,p in ipairs(g.Color.Keypoints)do q[#q+1]={math.floor(p.Time*1000)/1000,hx(p.Value)}any=any or hx(p.Value)~="ffffff"end return{g.Rotation,k,any and q or nil}end
-local function node(c)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
-n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
-if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
-if c:IsA("ImageLabel")and c.ImageTransparency<.98 then local ro,rs_=c.ImageRectOffset,c.ImageRectSize n.m={(c.Image:gsub("%D","")),ro.X,ro.Y,rs_.X,rs_.Y,hx(c.ImageColor3),c.ImageTransparency}end
-if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
-if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
-local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q)end end if#ch_>0 then n.h=ch_ end return n end
-local shot,pics=shooter()
-for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do
-ui.toastUntil=0 VIEW=vw[2]player:SetAttribute("OnFoot",false)frames(3)local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))AR.setMode("touch")AR.jumpDone=nil G.placeExit()G.placeCash()if G.life then G.life.go(nil)end player:SetAttribute("Armor",60)ch.Humanoid.Health=100
-hold_("pistol")live_(.5)shot(vw[1].."_1pistol")
-local d=dummy(Vector3.new(R.origin-640+22,3.2,1500),true)hold_("rifle")look(d.HumanoidRootPart.Position)street.aiming=true live_(.6)S.bloom=.5 AR.hitMark(2)frames(2)shot(vw[1].."_2aim")street.aiming=false
-local t=AR.held()local r=H.profile[me].ammo.rifle r.clip=6 r.stock=90 t:SetAttribute("Rounds",6)t:SetAttribute("Stock",90)street.reloadAt=0 AR.reload()live_(1.5)shot(vw[1].."_3reload")t:SetAttribute("LoadingUntil",nil)
-ch.Humanoid.Health=24 player:SetAttribute("Armor",0)R.damagePlayer(player,ch.Humanoid,2,ch.HumanoidRootPart.Position+Vector3.new(-30,0,8))live_(.12)shot(vw[1].."_4hurt")ch.Humanoid.Health=100 live_(1.6)
-hold_("shotgun")player:SetAttribute("Wanted",3)live_(.3)shot(vw[1].."_5stars")player:SetAttribute("Wanted",0)d:Destroy()
-for _,k in ipairs(module("Arms").ORDER)do H.profile[me].owned[k]=true H.giveWeapon(me,k)end AR.openStrip()live_(.2)shot(vw[1].."_7strip")AR.closeStrip()
-hold_("polar")look(ch.HumanoidRootPart.Position+Vector3.new(0,2,90))street.aiming=true live_(.8)shot(vw[1].."_8scope")street.aiming=false live_(.3)
-G.estate.settings()frames(2)shot(vw[1].."_9settings")G.estate.settings()
-local id=({phone=3,land=4,port=8})[vw[1]]local s=R.stores[id]local till=workspace.MidtownRegisters["Till"..id]ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")player:SetAttribute("Wanted",0)look((s.frame*CFrame.new(0,4,27)).Position)local t0=os.clock()while os.clock()-t0<9 and(till:GetAttribute("Bag")or 0)<=0 do live_(.2)end live_(1.2)shot(vw[1].."_6robbery")live_(4)shot(vw[1].."_6way")player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)
+guard("todayearning64",function()
+local K,L,C,ctl=assert(G.career),assert(G.life),module("Career"),assert(H.career)
+assert(K.todayTab and K.openEarning and L.filterMap,"Today/map real entry points missing")
+local pr=H.profile[me]local s=ctl.book(me)local oldDaily=pr.daily pr.daily=C.day()
+local oldFinds,oldBeen=s.finds,s.been local finds,been={},{}for _,w in ipairs(C.places)do finds[w[1]]=1 been[w[1]]=1 end
+s.finds,s.been=finds,been
+s.welcome=nil s.skip=true s.step=#C.first.steps+1 s.run=nil s.day=C.day()s.days=3 s.prog={2,4,0}s.paid={0,1,0}
+local goal for _,f in ipairs(R.flats)do if f.price>0 and not pr.owned[f.id]then goal=f.id break end end s.goal=goal
+local before=pr.cash local oldProgress=table.clone(s.prog)local oldPaid=table.clone(s.paid)
+local oldFrame=table.clone(s.frames.seen)local oldCount=s.patrol.count local oldDuty=K.patrol.duty
+local oldNav,oldManual=L.nav,L.manual local oldFilter=L.mapFilter local oldJob,oldJobNav=L.job,L.jobNav
+local oldFoot,oldApartment,oldNoCar,oldParking=player:GetAttribute("OnFoot"),player:GetAttribute("InApartment"),player:GetAttribute("NoCar"),player:GetAttribute("InParking")
+local oldView,oldLimbo=VIEW,G.limbo
+local function sync()ctl.poke(me,true)task.wait(.2)end
+local function openToday(default)
+if K.isOpen()then K.close()end if L.isOpen()then L.close()end
+if default then K.open()else K.open("today")end task.wait(.12)
+return assert(K.test.view()and K.test.view().box,"actual Today phone did not open")
 end
-VIEW=Vector2.new(1280,720)_G.NYDINSET=58 onFoot(Vector3.new(R.origin-640+22,3.2,1460))G.placeExit()G.placeCash()hold_("ak")AR.setMode("mouse")player:SetAttribute("Armor",60)player:SetAttribute("Wanted",2)street.aiming=true live_(.6)shot("pc_1")street.aiming=false player:SetAttribute("Wanted",0)AR.setMode("touch")_G.NYDINSET=0
-tg:Destroy()VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(3)
-_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
+local function root()return assert(K.test.view()and K.test.view().box)end
+local function named(r,n)local o=assert(r:FindFirstChild(n,true),"missing "..n)return o end
+local function rect(f)
+local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
+local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+for _,n in ipairs(chain)do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
+x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+if ns then ss*=ns.Scale end w,h=fw,fh
+end return{x,y,x+w,y+h}
+end
+local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+local function bound(a,why)assert(a[1]>=-.6 and a[2]>=-.6 and a[3]<=VIEW.X+.6 and a[4]<=VIEW.Y+.6,"Today outside screen "..why)end
+local function same(t,u)for k,v in pairs(t)do assert(u[k]==v,"state changed "..tostring(k))end for k,v in pairs(u)do assert(t[k]==v,"state added "..tostring(k))end end
+local function hasText(f,msg)for _,v in ipairs(f:GetDescendants())do if v:IsA("TextLabel")and v.Text==msg then return true end end return false end
+local shot,pics=shooter()
+sync()K.unread=2
+for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}})do
+VIEW=q[2]frames(4)local r=openToday(true)
+assert(r:FindFirstChild("TodayEarn_work",true)and not r:FindFirstChild("TodayDailyTasks",true),"Returning Today didn't default to free earnings")
+assert(K.unread==2 and r:FindFirstChild("StoriesUnread",true),"opening Today silently cleared unread letters")
+local buttons={named(r,"TodayTab_earn"),named(r,"TodayTab_daily"),named(r,"TodayEarn_work"),named(r,"TodayEarn_frames"),named(r,"TodayEarn_patrol"),named(r,"TodayEarn_leisure"),named(r,"GoalSelect")}
+local min=1e9
+for i,f in ipairs(buttons)do local a=rect(f)bound(a,q[1]..":"..f.Name)min=math.min(min,a[4]-a[2]);assert(a[4]-a[2]>=35.8 and a[3]-a[1]>=36,"small Today target");for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"Today target overlap "..f.Name)end end
+local service=REAL:GetService("TextService")
+for i=1,2 do local b=buttons[i]local z=service:GetTextSize(b.Text,b.TextSize,b.Font,Vector2.new(10000,10000));assert(z.X<=b.Size.X.Offset+1,"Today tab label clipped "..q[1]..":"..b.Text)end
+for i=3,6 do for _,t in ipairs(buttons[i]:GetChildren())do if t:IsA("TextLabel")then
+local dims=service:GetTextSize(t.Text,t.TextSize,t.Font,Vector2.new(t.TextWrapped and t.Size.X.Offset or 10000,10000))
+assert(dims.X<=t.Size.X.Offset+2 and dims.Y<=t.Size.Y.Offset+2,"earning card copy clipped "..q[1]..":"..t.Text)
+end end end
+report("Today earnings",q[1],"seven targets",math.floor(min),"no overlap; actual free cards visible")shot("today_earn_"..q[1],true)
+K.todayTab("daily")r=root()
+local daily=named(r,"TodayDailyTasks")local footer=named(r,"TodayDailyFooter")
+assert(not r:FindFirstChild("TodayEarn_work",true),"daily page retained hidden earning cards")
+bound(rect(daily),q[1]..":daily viewport")local tasks=C.tasks(s.day)
+for i,t in ipairs(tasks)do
+local row=named(r,"TodayDaily_"..i)local amount=s.paid[i]==1 and "ГОТОВО"or "$"..tostring(t.cash):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+assert(hasText(row,t.text)and hasText(row,amount),"existing daily task/reward text missing "..i)
+assert(row.Position.Y.Offset+row.Size.Y.Offset<=daily.CanvasSize.Y.Offset,"daily row not reachable")
+end
+assert(footer.Position.Y.Offset+footer.Size.Y.Offset<=daily.CanvasSize.Y.Offset and footer.Text:find("Новые через",1,true),"daily footer/reset not reachable")
+local max=math.max(0,daily.CanvasSize.Y.Offset-daily.Size.Y.Offset)
+if max>5 then daily.CanvasPosition=Vector2.new(0,max)task.wait(.08)local where=daily.CanvasPosition.Y K.todayTab("daily")daily=named(root(),"TodayDailyTasks")assert(math.abs(daily.CanvasPosition.Y-where)<2,"daily scroll position lost on redraw")end
+report("Today daily",q[1],"3 original tasks, amount/progress/reset, scroll",max)shot("today_daily_"..q[1],true)
+K.todayTab("earn")K.close()
+end
+local points=R.extra local by={}for _,p in ipairs(points)do by[p.id]=p end
+local guardGui=pg:FindFirstChild("NYDLife")
+local function mapRoot()return assert(guardGui:FindFirstChild("CityMap",true),"map shortcut did not open real map")end
+local target=assert(by.taxi2)
+L.job={id=9901,kind="taxi",phase="ride",pick="taxi1",drop="taxi2",fare=1337}L.jobNav=target L.go(target,false)
+local r=openToday(false)K.todayTab("earn")K.openEarning("work")
+assert(not K.isOpen()and L.isOpen()and L.mapFilter=="ПОДРАБОТКИ"and L.nav==target and L.job.id==9901,"work map lost active paid route")
+local map=mapRoot()assert(map:FindFirstChild("MapRow_taxi1",true)and map:FindFirstChild("MapIcon_taxi2",true).Visible and not map:FindFirstChild("MapRow_race1",true),"work map category not actual")
+L.close()L.job,L.jobNav=oldJob,oldJobNav L.go(nil)
+local custom={kind="frame",name="MANUAL FRAME",icon="📷",p=Vector3.new(R.origin+2930,0,365)}L.go(custom,true)
+openToday(false)K.todayTab("earn")K.openEarning("leisure")
+assert(not K.isOpen()and L.isOpen()and L.mapFilter=="АКТИВНОСТИ"and L.nav==custom,"leisure map overwrote existing custom route")
+map=mapRoot()assert(map:FindFirstChild("MapRow_race1",true)and not map:FindFirstChild("MapRow_taxi1",true)and map:FindFirstChild("MapRoutePin",true).Visible,"leisure map/category/custom pin missing")
+L.close()
+openToday(false)K.todayTab("earn")K.openEarning("frames")r=root()
+assert(r:FindFirstChild("CityFrameCard",true)and r:FindFirstChild("CityFrameRoute",true)and r:FindFirstChild("CityFrameList",true),"Frames shortcut did not open actual album")
+local framesCount=0 for _,v in ipairs(r:FindFirstChild("CityFrameList",true):GetChildren())do if v:IsA("TextButton")then framesCount+=1 end end
+assert(framesCount==#C.frames,"real Frames album entries missing")same(oldFrame,s.frames.seen)K.close()
+openToday(false)K.todayTab("earn")K.openEarning("patrol")task.wait(.2)r=root()
+assert(r:FindFirstChild("PatrolCard",true)and r:FindFirstChild("PatrolDuty",true)and K.patrol.duty==oldDuty and s.patrol.count==oldCount,"patrol shortcut automatically enlisted/paid")K.close()
+openToday(false)K.openWish()r=root()assert(hasText(r,"НА ЧТО КОПИМ"),"savings goal removed")K.close()
+assert(K.unread==2,"shortcuts cleared unrelated correspondence")K.open("stories")assert(K.unread==0,"opening actual correspondence did not clear badge")K.close()
+assert(pr.cash==before and s.goal==goal,"Today changed wallet or goal")same(oldProgress,s.prog)same(oldPaid,s.paid)
+report("Today actual shortcuts","work category, paid route, leisure category/custom pin, Frames, patrol duty unchanged, goal, unread preserved, zero cash/progress changes")
+s.welcome="free"s.step=1 s.skip=true sync()r=openToday(true)
+assert(r:FindFirstChild("TodayEarn_work",true)and not r:FindFirstChild("Welcome_free",true),"fresh free mode not earning default")K.close()
+s.welcome="pending"s.skip=true sync()r=openToday(true)assert(r:FindFirstChild("Welcome_free",true)and not r:FindFirstChild("TodayEarn_work",true),"pending first-session choice overwritten")K.close()
+player:SetAttribute("OnFoot",true)player:SetAttribute("InApartment","studio")player:SetAttribute("NoCar",true)player:SetAttribute("InParking",false)
+s.welcome="story"s.step=4 s.skip=nil sync()r=openToday(true)
+assert(not r:FindFirstChild("TodayEarn_work",true)and hasText(r,"ПЕРВЫЕ СУТКИ   4 / "..#C.first.steps),"explicit active story no longer opens guide")K.close()
+s.welcome=nil s.step=#C.first.steps+1 s.skip=true s.finds,s.been=oldFinds,oldBeen pr.daily=oldDaily
+L.mapFilter=oldFilter L.job,L.jobNav=oldJob,oldJobNav L.go(oldNav,oldManual)
+player:SetAttribute("OnFoot",oldFoot)player:SetAttribute("InApartment",oldApartment)player:SetAttribute("NoCar",oldNoCar)player:SetAttribute("InParking",oldParking)
+G.limbo=oldLimbo VIEW=oldView frames(4)
+_G.DUMP=table.concat(pics,"\n")
+report("todayearning64 PASS","3 layouts, all original daily tasks, real shortcuts, returning/fresh/active story, no rewards/route override/schema change")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
