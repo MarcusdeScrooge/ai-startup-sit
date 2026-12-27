@@ -1,4 +1,4 @@
-local PART={start=true,smooth=true}
+local PART={start=true,softlock=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4403,6 +4403,24 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("softlock",function()
+local function cab()return rig and rig.cabin and rig.cabin.inside==true end
+local function hid()local n=0 for _,k in ipairs(rig.skin and rig.skin.parts or{})do if k.part.LocalTransparencyModifier>.9 then n+=1 end end return n end
+wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
+place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
+cameraMode=3 setMode()local t=os.clock()while not cab()and os.clock()-t<30 do wait_(1)end
+report("cockpit: cabin",cab(),"body parts hidden",hid())
+G.photo.open()frames(4)report("photo from the cockpit: open",G.photo.active,"cabin",cab(),"hidden",hid())G.photo.close()frames(3)report("  back: cabin",cab())
+footAction()wait_(1.5)report("got out of the cockpit view: foot",street.on,"cabin",cab(),"hidden",hid())
+G.photo.open()frames(4)report("photo on foot",G.photo.active,"menu",street.menu)
+player:SetAttribute("OnFoot",false)task.wait(.1)frames(3)report("taken away meanwhile: photo",G.photo.active,"menu",street.menu,"screen",pg.NYDPhoto.Enabled,"cabin again",cab())
+cameraMode=1 setMode()
+local pr=H.profile[me]H.profile[me]=nil H.career.leave(me)H.career.join(me)me:SetAttribute("Level",nil)
+root:WaitForChild("CareerNet"):FireServer("hello")task.wait(1.2)local before=me:GetAttribute("Level")H.profile[me]=pr task.wait(1.6)
+report("early hello: level before the save",before,"after",me:GetAttribute("Level"))
+local d=dataStore("NYD_Wallet_1")d:SetAsync("u424242",{cash=5150,owned={"kanzo"},life={}})
+local ok,e=pcall(H.loadWallet,{UserId=424242})local x=d:GetAsync("u424242")report("left while loading:",ok,e,"cash",x and x.cash,"lock",x and x.lock~=nil)
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4487,55 +4505,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("smooth",function()
-local P={}local S={}
-local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
-flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
-crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
-flow:profile(timed_)
-if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels)end if G.shine then G.shine.tick=timed_('shine',G.shine.tick)end G.glideAll=timed_('t.move',G.glideAll)rig.pose=timed_('carpose',rig.pose)
-G.quality=4 flow.quality=4 G.automatic=false
-local rnd=Random.new(7)
-local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
-do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
-for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
-flow.enabled=run_[4]==1
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
-place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
-v.speed=250
-local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
-local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
-local tw,tot=0,0
-local z0=v.z
-while n<520 and z0-v.z<4200 do
-local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
-table.clear(S)
-v.speed=250 v.slide=0 v.lat=0
-local e,_,al=R.near(v.x,v.z)
-if e and al>10 and al<e.len-10 then
-local dir=e.dz<0 and 1 or -1
-v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
-local lane=e.curb>30 and 8 or 4.6
-v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
-px,pz=px+0,pz
-end
-local t=os.clock()render(dt)local d=os.clock()-t
-n+=1 tot+=d if d>tw then tw=d end
-if d>.008 then late+=1 end
-lines[#lines+1]={d,table.clone(S),n}
-local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
-local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
-if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
-px,pz,py=v.x,v.z,v.y
-if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
-if n%4==0 then task.wait()end
-end
-do local sum={}for _,l in ipairs(lines)do for k,x in pairs(l[2])do sum[k]=(sum[k]or 0)+x end end local o={}for k,x in pairs(sum)do o[#o+1]={k,x/#lines*1000}end table.sort(o,function(a,b)return a[2]>b[2]end)for i,q in ipairs(o)do o[i]=string.format('%s %.2f',q[1],q[2])end local vis,pp=0,0 for _,a in ipairs(flow.cars)do if a.obj then vis+=1 for _,q in ipairs(a.obj:GetDescendants())do if q:IsA('BasePart')then pp+=1 end end end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis)or 0)end
-table.sort(lines,function(a,b)return a[1]>b[1]end)
-report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
-for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
-end
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)

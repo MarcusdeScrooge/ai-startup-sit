@@ -1,4 +1,4 @@
-local PART={start=true,race=true}
+local PART={start=true,save=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4403,6 +4403,22 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("save",function()
+local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
+wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
+local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
+report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
+local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
+H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
+local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
+task.wait(2)report("waits while the other server holds it",not done)
+d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
+report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
+H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
+d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
+d:SetAsync(k,{cash=1000,owned={"kanzo","ak","prism","tube","mod_ak_scope","mod_saiga_heavy"},gear={akoptic="mod_ak_scope"},life={guns={ak={on={muz="pbs",opt="nonsense"},own={pbs=true}}}}})H.profile[me]=nil H.loadWallet(me)do local q=H.profile[me]report("old weapons and parts paid back: cash",q.cash,"expected",1000+3200+12500+800+2400,"ak kept",q.owned.ak,"prism",q.owned.prism,"part kept",q.life.guns.ak.own.pbs)H.dirty[me]=true H.saveWallet(me)H.profile[me]=nil H.loadWallet(me)report("second visit: cash",H.profile[me].cash)end
+d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4737,30 +4753,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("race",function()
-local L=G.life if not L then report("no city life")return end
-H.profile[me].cash=20000
-for id=1,2 do
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
-local s for _,q in ipairs(R.extra)do if q.id=="race"..id then s=q end end
-place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.6)
-report("at",s.name,"action",L.action~=nil)if L.action then L.action()end wait_(1)
-local r=L.race if not r then report("race not started")break end
-wait_(1)local t0=os.clock()while not r.go and os.clock()-t0<9 do wait_(.2)end
-report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
-report("rivals",r.field.cars[1].name,r.field.cars[2].name,r.field.cars[3].name,"level",r.t.level)
-local n=0 local sp=0 local pos=0 local top=0 local t1=os.clock()local contact0=v.serial local jump=0 local lastS=r.rivals[1].s
-while L.race==r and n<4200 do
-n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos)local want_=math.min(lim*.9,spec.top)sp+=math.clamp(want_-sp,-60/30,math.max(1,module("Rivals").pull(spec,sp))*.97/30)pos+=sp/30
-v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 frames(1,1/30,9e9)if v.serial>contact0 then contact0=v.serial jump+=1 v.front=0 v.crashComplete=false v.failed=false rig.serial=v.serial cameraMode=1 end
-top=math.max(top,r.rivals[1].velocity)
-local ahead=n/30-(os.clock()-t1)if ahead>0 then task.wait(math.min(.1,ahead))elseif n%15==0 then task.wait()end
-if n%450==0 then report("  place",r.place,"gap",r.gap and string.format("%.1f s",r.gap),"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total),"lanes",math.floor(r.rivals[1].lane),math.floor(r.rivals[2].lane),math.floor(r.rivals[3].lane))end
-end
-report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"touched",jump,"form",H.profile[me].life and H.profile[me].life.form and H.profile[me].life.form.n,"rivals left in traffic",(function()local k=0 for _,a in ipairs(flow.cars)do if a.kind==9 then k+=1 end end return k end)())
-wait_(1)report("cash",player:GetAttribute("Cash"))
-end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
