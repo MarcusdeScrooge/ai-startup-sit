@@ -558,7 +558,7 @@ function NY.build(G,R,folder,progress)
             local item=items[i]
             if not item[1].Parent then
                 items[i]=items[#items] items[#items]=nil
-            elseif cap>0 then
+            elseif cap>0 and not item.off then
                 local p=item[2]
                 local d=(p.X-x)^2+(p.Z-z)^2
                 local score=d*(item.chosen and .86 or 1)
@@ -638,8 +638,10 @@ function NY.build(G,R,folder,progress)
                 P(folder,rail*C(0,4.35,0),1.35,.47,1523,charcoal,steel)
                 for k=-7,7 do
                     local f=rail*C(-i*9,0,100*k)
+                    G.post(function()
                     P(folder,f*C(0,8,0),.55,16,.55,charcoal,steel)
                     head(P(folder,f*C(0,16,0),2.5,2.1,2.5,0xFFDEAA,glow),16)
+                    end)
                     P(folder,f*C(i*9,2,0),3,5.1,3,0x918D84,stone)
                 end
             end
@@ -676,11 +678,13 @@ function NY.build(G,R,folder,progress)
     local function harbor()
         local iron,wood,teal=0x30414B,0x9E7150,0x195761
         local function beacon(m,f)
+            G.post(function()
             P(m,f*C(0,7.5,0),.48,15,.48,iron,steel)
             P(m,f*C(0,1.3,0),1.06,2.6,1.06,iron,steel)
             P(m,f*C(0,15,0),2.6,.4,2.6,iron,steel)
             local bulb=head(P(m,f*C(0,13.89,0),1.56,1.91,1.56,0xFFDEAA,glow),13.89)
             lamp(bulb,30,1.26)
+            end)
         end
         local function seat(m,f,q)
             for _,i in ipairs({1,-1}) do
@@ -1184,8 +1188,10 @@ function NY.build(G,R,folder,progress)
             P(folder,p*C(0,-.34,0),166,.76,134,0x4A4D50,M.Asphalt,.06)
             for _,side in ipairs({-1,1}) do
                 for j=-5,5 do P(folder,p*C(14*j,.081,side*46),.28,.034,29,0xD4C9AD) end
+                G.post(function()
                 P(folder,p*C(76*side,5,side*57),.47,10,.47,charcoal,steel)
                 panel(folder,p*C(76*side,10,side*57)*A(0,side*pi/2,0),6,6,"P",0x184971)
+                end)
             end
         end
     end
@@ -1662,8 +1668,10 @@ function NY.build(G,R,folder,progress)
     P(folder,plaza*C(0,.39,0),138,.3,62,0x64838C,M.Glass,.22)
     for j=-4,4 do
         local f=plaza*C(j*37,0,-36)
+        G.post(function()
         P(folder,f*C(0,18,0),.74,36,.74,brass,steel)
         P(folder,f*C(6,31,0),12,8,.25,({0xA65945,0x566C8C,0xD3AF63})[j%3+1],M.Fabric)
+        end)
     end
     panel(folder,plaza*C(0,18,-61)*A(0,pi,0),130,9,"ROCKEFELLER   PLAZA",charcoal,0xFFDEA0)
     -- Bronze rings, fan of water, linden alleys and fluted limestone on the plaza
@@ -2031,11 +2039,14 @@ function NY.build(G,R,folder,progress)
             G.crossings[#G.crossings+1]={x=X+x,z=z>0 and 445 or 0,phase=phase}
             for _,direction in ipairs({-1,1}) do
                 local t=C(X+x+direction*20,0,(z>0 and 445 or 0)+direction*34.6)*A(0,direction*pi/2,0)
+                G.post(function()
                 P(folder,t*C(0,10,0),.5,20,.5,charcoal,steel)
                 P(folder,t*C(0,19,0),2.35,5.9,2,0xCF882E,steel)
                 local row={phase=phase} signals[#signals+1]=row
                 for k=1,3 do row[k]=G.part(folder,t*C(0,22.2-1.6*k,0)*A(0,pi/2,0),V(2.2,1.11,1.11),charcoal,steel,Enum.PartType.Cylinder) end
+                end)
             end
+            G.post(function()
             P(folder,t*C(0,12,0),.56,24,.56,charcoal,steel)
             P(folder,t*C(-11,23,0),22,.54,.56,charcoal,steel)
             for _,a in ipairs({0,pi}) do
@@ -2046,6 +2057,7 @@ function NY.build(G,R,folder,progress)
                 local signal={phase=phase+12} signals[#signals+1]=signal
                 for k=1,3 do signal[k]=G.part(folder,t*C(j,23.1-1.6*k,0)*A(0,pi/2,0),V(1.7,1.15,1.15),k==3 and 0x54F8AB or charcoal,k==3 and glow or steel,Enum.PartType.Cylinder) end
             end
+            end)
         end
     end
     for _,x in ipairs({-640,170,810}) do
@@ -2065,6 +2077,7 @@ function NY.build(G,R,folder,progress)
                 local n=math.floor(span/3.9)
                 for stripe=-n,n do P(folder,arm*C(stripe*3.9*(span-1.6)/(n*3.9),.064,away+6),2.1,.04,8,0xD9D4C9) end
                 local t=arm*C(span+2,0,away+2)
+                G.post(function()
                 P(folder,t*C(0,10,0),.55,20,.55,0x444953,steel)
                 P(folder,t*C(-9,20,0),18,.44,.47,0x535A5C,steel)
                 local f=t*C(-17,16.9,0)
@@ -2072,6 +2085,7 @@ function NY.build(G,R,folder,progress)
                 local row={phase=((i+j)*3+12*((k+1)%2))%24}
                 for n=1,3 do row[n]=P(folder,f*C(0,(2-n)*1.96,-.76),1.37,1.41,.4,charcoal,steel) end
                 signals[#signals+1]=row
+                end)
             end
         end
     end
@@ -2082,10 +2096,12 @@ function NY.build(G,R,folder,progress)
                 detail(m,f*C(0,0,7),j)
                 if j%2==0 then puddle(m,f*C(-8,.069,-22)) end
             end
+            G.post(function()
             P(m,f*C(0,13,0),.48,26,.48,0x42404A,steel)
             G.line(m,f*V(0,23,0),f*V(-5,27,0),.48,charcoal,steel)
             P(m,f*C(-6,27,0),4.3,.52,1.38,charcoal,steel)
             head(P(m,f*C(-6,26.67,0),3.7,.26,1.23,0xFFE0AF,glow),26.67)
+            end)
             if j%3==0 then
                 local b=f*C(5,0,-13)
                 P(m,b*C(0,13,0),10,.62,22,charcoal,steel)
@@ -2210,10 +2226,12 @@ function NY.build(G,R,folder,progress)
                     for along=-h/2+42,h/2-42,85 do
                         local pole=t*C(side*(curb+1.9),0,along)
                         if offRoad(pole.Position,1.2) then
+                            G.post(function()
                             P(m,pole*C(0,13,0),.55,26,.55,0x50545A,steel)
                             P(m,pole*C(0,.8,0),1.3,1.6,1.3,0x50545A,steel)
                             P(m,pole*C(-side*4,26,0),9,.35,.51,charcoal,steel)
                             head(P(m,pole*C(-side*7,25.7,0),3,.25,.86,0xFFE5AD,glow),25.7)
+                            end)
                         end
                     end
                 end
@@ -2431,8 +2449,10 @@ function NY.build(G,R,folder,progress)
                 end
                 for _,c in ipairs({{-1,-1},{1,1}}) do
                     local pole=f*C(c[1]*(L/2-3),0,c[2]*(Wd/2-1.5))
+                    G.post(function()
                     P(m,pole*C(0,10,0),.5,20,.5,0x50545A,steel)
                     head(P(m,pole*C(0,20,-c[2]*2),1,.3,4.4,0xFFEACD,glow),20)
+                    end)
                 end
                 panel(m,f*C(-L/2+3,8,Wd/2-1),5,5,"P",0x184971)
             end)

@@ -131,6 +131,8 @@ function D.start(point)
         suspension={0,0,0,0},damping={0,0,0,0},damage={0,0,0,0,0,0},corners={0,0,0,0},serial=0,worst=0,heat=0,
         toe=0,drag=0,shake=0,twist=0,limp=0,rollRate=0}
 end
+-- R81: how deep a blow folds the sheet, in studs (the same law as in Geometry, which bends the body)
+function D.depth(power,most) return (most or 2.75)*(1-math.exp(-max(0,power-8)/60)) end
 -- Local contact patch. +x is right, +f is the nose. Six irreversible
 -- deformation fields, plus the four unsprung masses in LF, LR, RF, RR order.
 function D.impact(v,power,x,f,object)
@@ -168,6 +170,14 @@ function D.impact(v,power,x,f,object)
         crush(2+lr,.115+.34*abs(x))
         crush(5-lr,.078*(1-abs(x)))
     end
+    -- R81: the car gets shorter by what is folded, and during the blow it goes on by just that much (v.sink): the bumper stays at
+    -- the wall, the rest of the car moves up to it. Before, a gap opened between a crushed nose and what it had hit.
+    if not lateral and object~="roll" and object~="landing" then
+        local key,most=f>0 and "cutF" or "cutR",f>0 and 2.75 or 2.1
+        local was=v[key] or 0
+        local now=max(was,D.depth(power,most)*(object=="pole" and .5 or 1-.45*abs(x)))
+        v[key]=now v.sunk=now-was
+    else v.sunk=0 end
     v.peaks=v.peaks or {0,0,0,0,0,0}
     local row=lateral and 2 or f>0 and 0 or 4
     v.peaks[row+lr]=max(v.peaks[row+lr],power)
@@ -187,6 +197,8 @@ function D.impact(v,power,x,f,object)
         zone=lateral and 2+lr or (f>0 and 0 or 4)+lr}
     local c=v.corners
     local sideBias=(x<0 and -1 or 1)
+    -- R81: a wheel is torn off only by a really hard blow, and one blow never takes more than one
+    local fields,most,lead={},0,0
     for i=1,4 do
         local side=i<=2 and 1 or 2
         local front=i%2==1
@@ -199,8 +211,10 @@ function D.impact(v,power,x,f,object)
             local axleWeight=clamp(1-abs(x)*(side==lr and 0 or 1.65),0,1)
             field=field+axleWeight*(pole and abs(x) or 1)*energy*(abs(x)*.27+(power>=120 and .24 or 0))
         end
-        c[i]=max(c[i],clamp(field,0,1))
+        fields[i]=clamp(field,0,1)
+        if fields[i]>most and c[i]<.92 then most,lead=fields[i],i end
     end
+    for i=1,4 do c[i]=max(c[i],i==lead and power>=175 and object~="roll" and fields[i] or min(.88,fields[i])) end
     v.limp=0
     for i=1,4 do if c[i]>=.92 then v.limp=v.limp+1 end end
     v.failed=v.failed or v.engine>=.995 or v.limp>=2 or (power>=195 and object~="traffic" and not lateral)
@@ -270,25 +284,57 @@ function D.barrier(v)
     v.pitch=-.11*v.impact
     return true
 end
--- R80: does the car lose its footing? After every blow: how fast is it shoved sideways, how hard was it stopped by the nose.
--- The rest (does it only rock, lie down on its side, roll) is worked out by the body itself (module Roll).
-D.SIDE=54 -- studs a second across the body from which the tyres trip
+-- R80/R81: does the car lose its footing? A car turns over its SIDE, never over its bonnet: it must be shoved sideways so fast
+-- that the tyres trip it, or slide sideways into soft ground or over a kerb. A blow on the nose or the tail only makes the
+-- far end jump up for a moment (D.jolt) and fall back. The rest (rocks, lies down, rolls) is worked out by the body itself (Roll).
+D.SIDE=74 -- studs a second across the body from which the tyres trip on asphalt
+D.TRIP=47 -- the same where the wheels dig in: grass, earth, a kerb
+local function digs(v,side) -- the wheels on the leading side stand on something else than the road, or against a step
+    local p,h=v.patch,v.contacts if not p or not h then return false end
+    local a,b=side>0 and 3 or 1,side>0 and 4 or 2
+    local c,d=side>0 and 1 or 3,side>0 and 2 or 4
+    if (p[a]=="grass" or p[a]=="dirt") or (p[b]=="grass" or p[b]=="dirt") then return true end
+    return abs((h[a]+h[b]-h[c]-h[d])*.5)>.17
+end
+function D.jolt(v,dv,f,s) -- f>0: hit on the nose, the tail comes up
+    local k=clamp(dv*.0105,0,1.9)
+    if k<.25 or v.tumble or v.airborne then return end
+    local q=v.hop
+    if q and q.f==f and q.w>k then return end
+    v.hop={f=f,a=q and q.f==f and q.a or 0,w=k,axle=s and s.axle or 4.6}
+end
+local function hop(v,h)
+    local q=v.hop if not q then return end
+    q.w-=9.8*h q.a+=q.w*h
+    if q.a<=0 then
+        if q.w<-.5 then v.dy=(v.dy or 0)-2.4 v.bob=(v.bob or 0)-.05 end -- it drops on its springs
+        v.hop=nil
+    elseif q.a>.13 then q.a=.13 q.w=min(q.w,0) end
+end
+-- the frame of the whole car (wheels too) while one end is off the ground: it turns about the axle that stays down
+function D.hopped(v,cf)
+    local q=v.hop if not q or q.a<=0 then return cf end
+    local z=q.f>0 and -q.axle or q.axle
+    return cf*CFrame.new(0,0,z)*CFrame.Angles(q.f>0 and -q.a or q.a,0,0)*CFrame.new(0,0,-z)
+end
 function D.tips(v,s,h)
     local hit=v.hit
     if not hit or v.crashComplete or v.airborne or hit.kind=="bench" or hit.kind=="landing" then return end
-    if v.tipSerial~=v.serial then v.tipSerial=v.serial v.tipTime=1.1 v.tipNose=not hit.side and hit.power or 0 end
+    if v.tipSerial~=v.serial then
+        v.tipSerial=v.serial v.tipTime=1.1
+        if not hit.side and hit.kind~="roll" then D.jolt(v,hit.power*(hit.kind=="traffic" and .8 or 1),hit.f>0 and 1 or -1,s) end
+    end
     if (v.tipTime or 0)<=0 then return end
-    local first=v.tipTime>1.09
     v.tipTime-=h
     local vx,vz=D.velocity(v)
     local across=vx*cos(v.yaw)+vz*sin(v.yaw)
     local slide=abs(across)
+    if slide<D.TRIP then return end
     local side=across<0 and -1 or 1
-    if slide>(first and D.SIDE or D.SIDE+22) then
-        D.tumble(v,s,{vx=vx,vz=vz,trip=clamp((slide-42)/46,0,1)*.9,roll=side*clamp((slide-46)*.032,0,2.4),vy=clamp((slide-46)*.08,0,7)})
-    elseif first and v.tipNose>92 then
-        local k=v.tipNose-78
-        D.tumble(v,s,{vx=vx,vz=vz,pitch=(hit.f>0 and 1 or -1)*clamp(k*.055,.6,5.2),roll=-hit.x*clamp(k*.012,0,1),vy=clamp(k*.02,0,3)})
+    local soft=digs(v,side)
+    if slide>D.SIDE or soft then
+        local e=slide-(soft and D.TRIP or D.SIDE)
+        D.tumble(v,s,{vx=vx,vz=vz,trip=.9,roll=side*clamp(2.2+e*.04,2.2,4.6),vy=clamp(e*.03,0,2)})
     end
 end
 function D.tumble(v,s,o)
@@ -298,7 +344,7 @@ function D.tumble(v,s,o)
     o.track,o.axle=s.track,s.axle
     local b=Roll.new(o) b.yaw0=v.yaw
     v.tumble={b=b,look=v.yaw,frame=Roll.frame(b),x=v.x,z=v.z,vx=b.v.X,vz=b.v.Z,w=o.w,wait=0,push=0,dent=0,knocks={}}
-    v.tipTime=0 v.inverted=nil
+    v.tipTime=0 v.inverted=nil v.hop=nil v.sink=nil
 end
 function D.rolling(R,s,v,gas,steering,h)
     local t=v.tumble local b=t.b
@@ -326,7 +372,7 @@ function D.rolling(R,s,v,gas,steering,h)
     local cx,cz=D.velocity(v)
     if abs(cx-t.vx)+abs(cz-t.vz)>.6 or abs((v.twist or 0)-t.w)>.05 then
         local k=sqrt((cx-t.vx)^2+(cz-t.vz)^2)
-        b.v=V(cx,b.v.Y+min(6,k*.07),cz) b.w-=V(0,(v.twist or 0)-t.w,0) b.still=0
+        b.v=V(cx,b.v.Y+min(2.5,k*.03),cz) b.w-=V(0,(v.twist or 0)-t.w,0) b.still=0
     end
     if v.x~=t.x or v.z~=t.z then b.p+=V(v.x-t.x,0,v.z-t.z) end
     local px,pz=b.p.X,b.p.Z
@@ -397,6 +443,13 @@ function D.step(R,s,v,gas,steering,lock,h)
     if v.tumble then return D.rolling(R,s,v,gas,steering,h) end
     D.tips(v,s,h)
     if v.tumble then return D.rolling(R,s,v,gas,steering,h) end
+    hop(v,h)
+    local q=v.sink
+    if q then
+        local d=min(q.left,max(.6,q.left)*h*22) q.left-=d
+        v.x+=q.x*d v.z+=q.z*d
+        if q.left<.03 then v.sink=nil end
+    end
     local speed=abs(v.speed)
     local sign=v.speed<0 and -1 or 1
     v.cool=max(0,v.cool-h)
@@ -536,6 +589,14 @@ end
 -- km/h is the speed in studs per second, so weight, grip and stopping distances can be taken from real life.
 D.GRAVITY=35.3
 local HW,HL=3.4,7.7
+-- half width and half length of a car as it is now, and how far the middle of that box lies in front of the middle of the car
+local function box(a,other)
+    local d=a.dims
+    if not d then return a.half or HW+(other and (a.extra or 0)>0 and .5 or 0),HL+(a.extra or 0),0 end
+    local f,r=-d.front-(a.cutF or 0),d.rear-(a.cutR or 0)
+    return d.width*.47,(f+r)*.5,(f-r)*.5
+end
+D.box=box
 local K2=((HW*2)^2+(HL*2)^2)/12 -- squared radius of gyration: a car turns about its middle like a box of its size
 function D.velocity(v)
     return sin(v.travel)*v.speed+(v.kx or 0),-cos(v.travel)*v.speed+(v.kz or 0)
@@ -575,12 +636,13 @@ function D.trafficCorridor(a,b,lx,lz,ax,az,bx,bz,margin)
 end
 function D.meet(v,a,dx,dz)
     if abs(a.y-v.y)>5 then return nil end
-    local ox,oz=a.x-v.x,a.z-v.z
-    local long=HL+(a.extra or 0)
+    local vs,vc,as,ac=sin(v.yaw),cos(v.yaw),sin(a.yaw),cos(a.yaw)
+    local HW,HL,vm=box(v)
+    local wide,long,am=box(a,true)
+    local X,Z,x2,z2=v.x+vs*vm,v.z-vc*vm,a.x+as*am,a.z-ac*am
+    local ox,oz=x2-X,z2-Z
     dx,dz=dx or 0,dz or 0
     if ox*ox+oz*oz>(HL+long+6+abs(dx)+abs(dz))^2 then return nil end
-    local vs,vc,as,ac=sin(v.yaw),cos(v.yaw),sin(a.yaw),cos(a.yaw)
-    local wide=a.half or HW+((a.extra or 0)>0 and .5 or 0)
     local best,nx,nz,pen=-1e9,0,0,0
     local shallow,mx,mz
     local leave,apart=1e9,false
@@ -609,14 +671,14 @@ function D.meet(v,a,dx,dz)
     local cx,cz,n=0,0,0
     for i=0,3 do
         local p,q=i%2==0 and 1 or -1,i<2 and 1 or -1
-        local x,z=v.x+vc*HW*p+vs*HL*q,v.z+vs*HW*p-vc*HL*q
-        local rx,rz=x-a.x,z-a.z
+        local x,z=X+vc*HW*p+vs*HL*q,Z+vs*HW*p-vc*HL*q
+        local rx,rz=x-x2,z-z2
         if abs(rx*ac+rz*as)<wide+.45 and abs(rx*as-rz*ac)<long+.45 then cx,cz,n=cx+x,cz+z,n+1 end
-        x,z=a.x+ac*wide*p+as*long*q,a.z+as*wide*p-ac*long*q
-        rx,rz=x-v.x,z-v.z
+        x,z=x2+ac*wide*p+as*long*q,z2+as*wide*p-ac*long*q
+        rx,rz=x-X,z-Z
         if abs(rx*vc+rz*vs)<HW+.45 and abs(rx*vs-rz*vc)<HL+.45 then cx,cz,n=cx+x,cz+z,n+1 end
     end
-    if n>0 then cx,cz=cx/n,cz/n else local t=HL/(HL+long) cx,cz=v.x+ox*t,v.z+oz*t end
+    if n>0 then cx,cz=cx/n,cz/n else local t=HL/(HL+long) cx,cz=X+ox*t,Z+oz*t end
     return nx,nz,pen,cx,cz
 end
 -- one blow between two bodies {x,z,vx,vz,w,m,i}: momentum is kept, little of the closing speed comes back
@@ -665,19 +727,18 @@ function D.contact(v,a,dx,dz,ram)
     if closing>0 then
         local s,c=sin(v.yaw),cos(v.yaw)
         local ox,oz=cx-v.x,cz-v.z
-        local px,pz=clamp((ox*c+oz*s)/HW,-1,1),clamp((ox*s-oz*c)/HL,-1,1)
+        local wide,long,mid=box(v)
+        local px,pz=clamp((ox*c+oz*s)/wide,-1,1),clamp((ox*s-oz*c-mid)/long,-1,1)
         local side=abs(nx*c+nz*s)>abs(nx*s-nz*c)
         local lever=side and pz or px
         local power=(.81*closing+.06*abs(rub))*2*B.m/(B.m+(v.mass or 1550))/(1+.24*lever*lever)
         local hit=not ram and closing>7 and D.impact(v,power,side and (px<0 and -1 or 1) or px,side and clamp(pz,-.56,.56) or (pz>0 and 1 or -1),"traffic")
+        if hit then v.sink={x=nx,z=nz,left=min(3.6,(v.sunk or 0)*(side and .4 or 1.7)+(side and D.depth(power,1.6) or 0))} end
         if closing>4 or a.free then
             D.setVelocity(v,A.vx,A.vz)
             v.twist=clamp(A.w,-3.4,3.4)
-            -- a car that is run down at a crazy speed is shoved, not shot: above 70 the gain is cut to four tenths
-            local gx,gz=B.vx-bvx,B.vz-bvz
-            local gain=sqrt(gx*gx+gz*gz)
-            local k=gain>70 and (70+(gain-70)*.4)/gain or 1
-            a.out={vx=bvx+gx*k,vz=bvz+gz*k,w=clamp(B.w,-4.2,4.2),x=nx*(pen+.03)*(1-share),z=nz*(pen+.03)*(1-share),nx=nx,nz=nz,cx=cx,cz=cz}
+            -- R81: what the one car loses the other one gets, to the last kilogram: a heavy car ploughs on, a light one bounces off
+            a.out={vx=B.vx,vz=B.vz,w=clamp(B.w,-4.2,4.2),x=nx*(pen+.03)*(1-share),z=nz*(pen+.03)*(1-share),nx=nx,nz=nz,cx=cx,cz=cz}
         else
             -- a touch at walking pace: the driven car simply does not get further
             local vx,vz=D.velocity(v)

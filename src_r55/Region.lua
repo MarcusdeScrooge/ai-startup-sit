@@ -399,8 +399,10 @@ function R.world()
                 if owner then table.insert(owner,{bucket,o}) end
             end
         end
+        if wall then W.last=o end
         return wall==true
     end
+    function W.each(f) local seen={} for _,b in pairs(bins) do for o in pairs(b) do if not seen[o] then seen[o]=true f(o) end end end end
     function W.clear(list)
         for _,entry in ipairs(list) do entry[1][entry[2]]=nil end
     end
@@ -434,7 +436,7 @@ function R.world()
                     local height=W.sample(point.X,point.Z)
                     if height>point.Y-.38 then return a:Lerp(b,math.max(.08,(i-2)/32)) end
                 end
-                if not o.kind and o.top>point.Y-.3 and o.base<point.Y+.3 then
+                if not o.kind and not o.off and o.top>point.Y-.3 and o.base<point.Y+.3 then
                     local x,z=localXY(o,point.X,point.Z)
                     if abs(x)<o.a+.5 and abs(z)<o.b+.5 then return a:Lerp(b,math.max(.08,(i-2)/32)) end
                 end
@@ -443,11 +445,16 @@ function R.world()
         return b
     end
     -- R58: a street car that slides after a crash is stopped by walls, posts and parked cars: depth and normal of the contact
-    function W.push(x,z,y,yaw,long)
+    -- R81: a lamp post, a signal, a flag pole stands on bolts that shear off: a fast car knocks it over and drives on, a little
+    -- slower and with a dent, instead of stopping like at a cliff. Trees and houses do not give way. (Module Posts lets it fall.)
+    W.SNAP=36
+    local function thin(o) return o.post and not o.off and o.a<1.1 and o.b<1.1 end
+    local function snap(o,vx,vz) o.off=true if W.onSnap then W.onSnap(o,vx,vz) end end
+    function W.push(x,z,y,yaw,long,vx,vz)
         local sn,cs=sin(yaw),cos(yaw)
-        local push,wx,wz,at=0,0,0,0
+        local push,wx,wz,at,by=0,0,0,0,nil
         for o in pairs(bins[bin(x,z)] or empty) do
-            if not o.kind and o.top>y+.94 and o.base<y+3.65 then
+            if not o.kind and not o.off and o.top>y+.94 and o.base<y+3.65 then
                 local lx,lz=localXY(o,x,z)
                 if abs(lx)<o.a+long+3 and abs(lz)<o.b+long+3 then
                     for j=-1,1 do
@@ -455,22 +462,23 @@ function R.world()
                         local a,b=lx+(sn*o.u-cs*o.v)*t,lz-(cs*o.u+sn*o.v)*t
                         local dx,dz=a-clamp(a,-o.a,o.a),b-clamp(b,-o.b,o.b)
                         local l=sqrt(dx*dx+dz*dz)
-                        if l>.00001 and 3.45-l>push then push,wx,wz,at=3.45-l,(dx*o.u-dz*o.v)/l,(dx*o.v+dz*o.u)/l,t end
+                        if l>.00001 and 3.45-l>push then push,wx,wz,at,by=3.45-l,(dx*o.u-dz*o.v)/l,(dx*o.v+dz*o.u)/l,t,o end
                     end
                 end
             end
         end
-        return push,wx,wz,x+sn*at,z-cs*at
+        if by and vx and thin(by) and vx*vx+vz*vz>W.SNAP^2 then snap(by,vx,vz) return 0,0,0,x,z end
+        return push,wx,wz,x+sn*at,z-cs*at,by
     end
     function W.resolve(v,D,h,x0,z0,s)
         local sn,cs=sin(v.yaw),cos(v.yaw)
         local push,wx,wz,at,hit=0,0,0,0,nil
         for o in pairs(bins[bin(v.x,v.z)] or empty) do
-            if not o.kind and o.top>v.y+.94 and o.base<v.y+3.65 then
+            if not o.kind and not o.off and not (o.parked and v.shoves) and o.top>v.y+.94 and o.base<v.y+3.65 then
                 local x,z=localXY(o,v.x,v.z)
                 if abs(x)<o.a+10 and abs(z)<o.b+10 then
                     for j=-1,1 do
-                        local t=j*(s.axle-.09-(j>0 and v.front or v.rear)*.75)
+                        local t=j==0 and 0 or v.dims and j*((j>0 and -v.dims.front-(v.cutF or 0) or v.dims.rear-(v.cutR or 0))-3.5) or j*(s.axle-.09-(j>0 and v.front or v.rear)*.75)
                         local a=x+(sn*o.u-cs*o.v)*t
                         local b=z-(cs*o.u+sn*o.v)*t
                         local dx,dz=a-clamp(a,-o.a,o.a),b-clamp(b,-o.b,o.b)
@@ -490,6 +498,19 @@ function R.world()
                         end
                     end
                 end
+            end
+        end
+        if hit and thin(hit) then
+            local vx,vz=sin(v.travel)*v.speed+(v.kx or 0),-cos(v.travel)*v.speed+(v.kz or 0)
+            local pace=sqrt(vx*vx+vz*vz)
+            if pace>W.SNAP and -(vx*wx+vz*wz)>W.SNAP*.35 then
+                local heavy=1550/(v.mass or 1550)
+                local lost=clamp(pace*.15,8,26)*heavy
+                local x,z=(hit.x-v.x)*cs+(hit.z-v.z)*sn,(hit.x-v.x)*sn-(hit.z-v.z)*cs
+                local side=abs(z)<5.2
+                D.impact(v,min(62,9+pace*.42),side and (x<0 and -1 or 1) or clamp(x/3.7,-1,1),side and clamp(z/7.7,-.56,.56) or (z>0 and 1 or -1),"pole")
+                v.speed*=max(0,1-lost/pace)
+                snap(hit,vx,vz) hit=nil
             end
         end
         if hit then
@@ -517,6 +538,7 @@ function R.world()
                     elseif abs(nose)>.58 then power=power*(.66+.34*coverage) end
                     if D.impact(v,power,side,patch,narrow and "pole" or "object") then
                         v.hit.coverage=coverage
+                        if (v.sunk or 0)>.05 then v.sink={x=-wx,z=-wz,left=v.sunk} end
                         v.hit.tree=hit.wood and narrow
                     end
                     v.contactPeak=normal
@@ -563,7 +585,7 @@ function R.world()
             -- R58: the springs may not throw the car up, only the road it left; after that it falls like a stone
             if not v.airborne then v.dy=math.min(v.dy or 0,abs(v.speed)*max(0,v.grade or 0)*.6,26) end
             v.airborne=true
-            v.dy=(v.dy or 0)-h*150
+            v.dy=(v.dy or 0)-h*112
             v.y=v.y+v.dy*h
             if v.y<=target then
                 v.airborne=false

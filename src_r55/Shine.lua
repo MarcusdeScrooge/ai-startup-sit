@@ -71,7 +71,7 @@ function Shine.new(G,R)
                 for _,h in ipairs(G.lampHeads) do
                     local q=h[2]
                     local d=(q.X-p.X)^2+(q.Z-p.Z)^2
-                    if d<110^2 then
+                    if d<110^2 and not h.off then
                         if #near<4 then near[#near+1]={q,d} else
                             local w=1 for i=2,4 do if near[i][2]>near[w][2] then w=i end end
                             if d<near[w][2] then near[w]={q,d} end

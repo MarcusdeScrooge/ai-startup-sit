@@ -170,6 +170,17 @@ function Flow.new(G,R,parent,net,userId,graph)
     local flow={quality=G.quality,time=0,cars={},pool={},remote={},enabled=true,send=0,looks=0}
     flow.lineAt=G.lineAt
     local roam,clear,looking,move
+    local mendCar,seat,solid -- R81: a dented body made whole again; a parked car put where it has been pushed to
+    -- R81: what a street car weighs is the weight of the body one sees (module Motors), not a number drawn for its driver
+    local weight
+    local function weigh(obj)
+        if not weight then
+            weight={}
+            for _,m in ipairs(G.motors or {}) do if m.asset and m.mass and not weight[m.asset] then weight[m.asset]=m.mass end end
+        end
+        return weight[(string.gsub(obj:GetAttribute("Kit") or "","_[tv]3$",""))]
+    end
+    local function measure(obj) local rec=G.trafficSkins and G.trafficSkins[obj] return rec and rec.meta and rec.meta.dims end
     -- A bounded ring of very recent sound events; read only on the 10 Hz planning tick.
     local alerts,alertSerial={},0
     G.trafficAlert=function(at)
@@ -250,7 +261,8 @@ end
         local made=0
         for _,i in ipairs(candidates) do
             local p=parked[i]
-            local dist=(v.x-p.x)^2+(v.z-p.z)^2
+            local b=p.body
+            local dist=(v.x-(b and b.x or p.x))^2+(v.z-(b and b.z or p.z))^2
             if dist<range and not p.car and made<1 and (flow.time<(flow.fill or 0) or dist>range*.8 or looking(flow,p,dist)==false) then
                 local n,most=0,nil
                 for style,bin in pairs(flow.pool) do
@@ -262,13 +274,21 @@ end
                     p.car=table.remove(flow.pool[most])
                     activeParking[i]=true parkingRevision+=1
                     p.car:PivotTo(C(p.x,p.y or .08,p.z)*A(0,-p.yaw,0))
+                    if G.trafficLamps and p.car:GetAttribute("Kit") then G.trafficLamps(p.car,false,false) end
                     G.fetch(p.car,parent)
+                    if p.box then p.box.off=nil end
                 end
             elseif p.car and dist>range*1.3 then
+                if p.solid then p.solid=nil solid(p.car,false) end
                 G.shelve(p.car,parent)
+                if b then b.gone=true p.body=nil if p.temp then R.space.clear(p.temp) p.temp=nil end mendCar(p.car,true) end
+                if p.box then p.box.off=true end
                 local key=p.car:GetAttribute("TrafficStyle") or 0
                 local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=p.car
                 p.car=nil activeParking[i]=nil parkingRevision+=1
+            elseif p.car then -- somebody on foot cannot walk through it
+                local near=flow.footMode==true and dist<90^2
+                if near~=(p.solid==true) then p.solid=near or nil solid(p.car,near) end
 end
         end
     end
@@ -277,7 +297,7 @@ end
             local x,z=R.origin-863+(j+.5)*13,874+(j%2==1 and 58 or -58)
             local yaw=j%2*pi
             parked[#parked+1]={x=x,z=z,yaw=yaw}
-            R.space.add(C(x,2,z)*A(0,yaw,0),V(6.4,4,15),M.Metal)
+            if R.space.add(C(x,2,z)*A(0,yaw,0),V(6.4,4,15),M.Metal) then local o=R.space.last o.parked=true o.off=true parked[#parked].box=o end
         end
     end
     -- parked cars in the courtyard car parks (R49)
@@ -293,7 +313,8 @@ end
                         local x,z=(g[1]+g[3])/2+(long and a or b),(g[2]+g[4])/2+(long and b or a)
                         local yaw=(long and (row>0 and pi or 0) or (row>0 and -pi/2 or pi/2))
                         parked[#parked+1]={x=R.origin+x,z=z,yaw=yaw,y=.2}
-                        if R.space then R.space.add(C(R.origin+x,2,z)*A(0,-yaw,0),V(6.4,4,15),M.Metal) end
+                        -- R81: the box counts only while a car really stands there, and a car that is hit gives way (flow:nudge)
+                        if R.space and R.space.add(C(R.origin+x,2,z)*A(0,-yaw,0),V(6.4,4,15),M.Metal) then local o=R.space.last o.parked=true o.off=true parked[#parked].box=o end
                     end
                 end
             end
@@ -553,7 +574,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
     end
     -- R52: bodies are solid and can be hit by bullets only while the player walks near them. Forty moving meshes per car in
     -- the collision world cost several milliseconds each time a car entered the street, for nothing while driving.
-    local function solid(obj,on)
+    function solid(obj,on)
         if (obj:GetAttribute("Solid")==true)==on then return end
         obj:SetAttribute("Solid",on)
         for _,p in ipairs(obj:GetDescendants()) do
@@ -566,6 +587,19 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
     end
     -- Struck traffic cars keep their dents while visible; pooled models are straightened before reuse.
     local dents={}
+    function mendCar(obj,damaged)
+        local rec=dents[obj]
+        if rec and rec.dented then
+            local skin=G.trafficBones and G.trafficBones[obj]
+            if skin then for _,b in ipairs(skin.bones) do b.bone.Transform=CFrame.new() end end
+            if G.trafficReset then G.trafficReset(obj) end
+            local pivot=obj:GetPivot()
+            for p,cf in pairs(rec.rest) do if p.Parent then p.CFrame=pivot*cf end end
+        end
+        dents[obj]=nil
+        if damaged then G.mendTraffic(obj) end
+        G.glideForget(obj)
+    end
     local function crumple(a,v,D)
         local obj=a.obj
         if not obj then return end
@@ -573,9 +607,9 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
         local pivot=obj:GetPivot()
         if not rec then
             rec={dmg={0,0,0,0,0,0},rest={}}
-            for _,p in ipairs(obj:GetDescendants()) do
+            if not (G.trafficSkins and G.trafficSkins[obj]) then for _,p in ipairs(obj:GetDescendants()) do
                 if p:IsA("BasePart") and p~=obj.PrimaryPart then rec.rest[p]=pivot:Inverse()*p.CFrame end
-            end
+            end end
             dents[obj]=rec
         end
         local u,w=math.sin(a.yaw),math.cos(a.yaw)
@@ -583,6 +617,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
         local x,z=ox*w+oz*u,ox*u-oz*w
         local amount=math.clamp((a.struck.power or .5)*1.25,.15,1)
         local d=rec.dmg
+        if math.abs(z)>math.abs(x)*1.7 then local k=z>0 and "cutF" or "cutR" a[k]=math.max(a[k] or 0,D.depth(math.clamp(a.struck.power or .5,0,1.4)*120,z>0 and 2.75 or 2.1)*(1-.45*math.min(1,math.abs(x)/3.4))) end
         local function add(i,k) d[i]=math.min(1,math.max(d[i],amount*k)) end
         if math.abs(z)>math.abs(x)*1.7 then
             local i=z>0 and 1 or 5
@@ -674,21 +709,12 @@ if unavailable(a)then a.desired=a.lane a.goal=0 end
         local damaged=a.guns~=nil or a.obj and dents[a.obj]~=nil
         a.hits=nil a.struck=nil a.spin=nil a.lastVel=nil a.wreckUntil=nil
         a.wreck=nil a.spinYaw=nil a.free=nil a.slideOff=nil a.lean=nil a.guns=nil a.brakeLit=nil a.placed=nil a.roll=nil
+        a.cutF=nil a.cutR=nil a.dims=nil
         local lamps=a.obj and G.trafficSkins and G.trafficSkins[a.obj] if lamps then lamps.over=nil end
-        if a.obj and dents[a.obj] and dents[a.obj].dented then
-            local rec=dents[a.obj]
-            local skin=G.trafficBones and G.trafficBones[a.obj]
-            if skin then for _,b in ipairs(skin.bones) do b.bone.Transform=CFrame.new() end end
-            if G.trafficReset then G.trafficReset(a.obj) end
-            local pivot=a.obj:GetPivot()
-            for p,cf in pairs(rec.rest) do if p.Parent then p.CFrame=pivot*cf end end
-            dents[a.obj]=nil
-        end
         if a.obj then
-            if damaged then G.mendTraffic(a.obj) end
+            G.shelve(a.obj,parent) -- first out of sight, then straightened
+            mendCar(a.obj,damaged)
             if a.spilled and G.trafficDoor then G.trafficDoor(a.obj,"L",0) G.trafficDoor(a.obj,"R",0) end
-            G.glideForget(a.obj)
-            G.shelve(a.obj,parent)
             if a.solid then solid(a.solid,false) a.solid=nil end
             local key=a.obj:GetAttribute("TrafficStyle") or a.style
             local bin=flow.pool[key] or {} flow.pool[key]=bin bin[#bin+1]=a.obj
@@ -720,7 +746,7 @@ local pilotX,pilotZ
             generated-=1
             local obj=G.truck and G.truck("cash",flow.cashPaint or 0x27463F,flow.cashLines) if not obj then return nil end
             obj:SetAttribute("TrafficStyle",40) obj:SetAttribute("Solid",true) solid(obj,false) obj:SetAttribute("TrafficPaint",flow.cashPaint or 0x27463F)
-            for _,sign in ipairs({-1,1}) do local led=G.part(obj,C(sign*3.1,2.6,9.9),V(.5,.2,.12),0xFF9F37,M.Neon,nil,1) led.Name=sign==1 and "Right" or "Left" end
+            for _,sign in ipairs({-1,1}) do local led=G.part(obj,C(sign*3.1,2.6,9.9),V(.5,.2,.12),0xFF9F37,M.Neon,nil,1) led.Name=sign==1 and "Right" or "Left" G.blinker(obj,led.Name,false) end
             return obj
         end
         local paint=style==8 and 0xF1F1E9 or style==9 and 0xA6B4BE or LIVERY[style] or colors[(style==2 or style==15) and 5 or id%4==0 and #colors-id%7 or id%#colors+1]
@@ -750,7 +776,7 @@ if not obj then obj=model(G,style,paint)end
         for _,sign in ipairs({-1,1}) do
             local at=meta and C(sign*meta.dims.width*.4,meta.dims.height*.36,meta.dims.rear-.25) or C(sign*2.59,1.93,7.61+(style==8 and 9.7 or style==9 and 4.5 or 0))
             local led=G.part(obj,at,V(.42,.14,.12),0xFF9F37,M.Neon,nil,1)
-            led.Name=sign==1 and "Right" or "Left"
+            led.Name=sign==1 and "Right" or "Left" G.blinker(obj,led.Name,false)
         end
         return obj
     end
@@ -811,6 +837,8 @@ for key,list in pairs(flow.pool)do if#list>0 and key~=40 then obj=take(list,fals
         if not obj and urgent and generated<limit() then obj=make(a.style,a.id) end
         if not obj then return false end
         a.obj=obj
+        a.dims=measure(obj)
+        if not a.cash and a.kind~=9 then a.mass=weigh(obj) or a.mass end
         G.fetch(obj,parent)
 a.driverVisualObj=obj a.driverVisualFlow=flow
         if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack") then
@@ -1471,6 +1499,15 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                 return true,boom,nil,what,out
             end
         end
+        for i in pairs(activeParking) do -- R81: the cars at the kerb as well
+            local p=parked[i]
+            if p.car and part:IsDescendantOf(p.car) then
+                p.body=bodyOf(p)
+                local k=p.body k.guns=k.guns or {}
+                local boom,what,out=G.carShot(p.car,part,pos,k.guns,harm,dir,normal)
+                return true,boom,nil,what,out
+            end
+        end
         return false
     end
     -- R52: a rival in a street race. It drives the line of the track; hits, dents, lamps and sound are those of the street cars.
@@ -1483,7 +1520,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         solid(obj,false)
         for _,sign in ipairs({-1,1}) do
             local led=G.part(obj,C(sign*2.5,1.9,7.6),V(.42,.14,.12),0xFF9F37,M.Neon,nil,1)
-            led.Name=sign==1 and "Right" or "Left"
+            led.Name=sign==1 and "Right" or "Left" G.blinker(obj,led.Name,false)
         end
         obj.Parent=parent
         a.obj=obj a.body=obj
@@ -1513,16 +1550,17 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         -- R80: shoved hard across its wheels it trips, lies down or rolls (module Roll); a long body needs a heavier blow
         local body=a.roll
         if body then
-            body.v=Vector3.new(out.vx,body.v.Y+math.min(6,kick*.06),out.vz) body.w=Vector3.new(body.w.X,-out.w,body.w.Z)
+            body.v=Vector3.new(out.vx,body.v.Y+math.min(2.5,kick*.03),out.vz) body.w=Vector3.new(body.w.X,-out.w,body.w.Z)
             body.p=Vector3.new(f.x,body.p.Y,f.z) body.still=0 body.done=nil
         else
             local obj=a.obj or a.cop and a.cop.model
             local across=out.vx*math.cos(f.yaw)+out.vz*math.sin(f.yaw)
-            local slide=math.abs(across)-((a.extra or 0)>0 and 24 or 0)
-            if obj and obj.Parent and slide>58 and kick>34 then
-                local rec=G.trafficSkins and G.trafficSkins[obj]
-                a.roll=Roll.new({x=f.x,y=a.y or 0,z=f.z,yaw=f.yaw,vx=out.vx,vz=out.vz,w=out.w,dims=rec and rec.meta and rec.meta.dims,
-                    trip=math.clamp((slide-44)/46,0,1)*.9,roll=(across<0 and -1 or 1)*math.clamp((slide-48)*.03,0,2.2),vy=math.clamp((slide-48)*.08,0,7)})
+            local rec=G.trafficSkins and G.trafficSkins[obj]
+            local dims=a.dims or rec and rec.meta and rec.meta.dims
+            local e=math.abs(across)-74*(dims and math.clamp(dims.width/dims.height/1.35,.72,1.12) or 1) -- a tall van goes over sooner than a low saloon
+            if obj and obj.Parent and e>0 and kick>34 then
+                a.roll=Roll.new({x=f.x,y=a.y or 0,z=f.z,yaw=f.yaw,vx=out.vx,vz=out.vz,w=out.w,dims=dims,
+                    trip=.9,roll=(across<0 and -1 or 1)*math.clamp(2.2+e*.04,2.2,4.6),vy=math.clamp(e*.03,0,2)})
                 a.roll.yaw0=f.yaw a.lean=nil a.brakeLit=nil if rec then rec.over=true end
                 self.rolled=(self.rolled or 0)+1
             end
@@ -1559,7 +1597,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         for i=1,4 do if bit32.btest(code,bit32.lshift(1,i-1)) then a.guns.flat=a.guns.flat or {} a.guns.flat[i-1]=true a.guns.flatAt=0 end end
         local left=math.floor(code/16384)
         if left>=2 then for _,p in ipairs(a.obj:GetDescendants()) do
-            if left>=2 and p:IsA("BasePart") and p:GetAttribute("Glass") and p.Transparency<1 then left-=2 p:SetAttribute("Alpha0",p.Transparency) p.Transparency=1 end
+            if left>=2 and p:IsA("BasePart") and p:GetAttribute("Glass") and p.Transparency<1 then left-=2 if not (G.paneAway and G.paneAway(a.obj,p)) then p:SetAttribute("Alpha0",p.Transparency) p.Transparency=1 end end
         end end
     end
     local function back(self,a)
@@ -1569,6 +1607,77 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         a.cool=math.min(a.cool,self.time+.2)
     end
     -- police cars across the road: not part of the traffic, but as movable
+    local function bodyOf(p)
+        return p.body or {x=p.x,y=p.y or .08,z=p.z,yaw=p.yaw,velocity=0,kind=0,lane=0,cool=0,wreck=true,obj=p.car,id=0,extra=0,dims=measure(p.car),mass=weigh(p.car) or 1500,parked=p}
+    end
+    -- R81: a parked car is a car and not a wall: it is shoved away by its weight, dented, and stays where it was pushed to
+    function flow:nudge(v,D,dx,dz)
+        local met=false
+        for i in pairs(activeParking) do
+            local p=parked[i]
+            local k=p.body
+            local x,z=k and k.x or p.x,k and k.z or p.z
+            if p.car and (x-v.x)^2+(z-v.z)^2<(24+math.abs(dx)+math.abs(dz))^2 then
+                k=k or bodyOf(p)
+                k.out=nil
+                local struck,closing=D.contact(v,k,dx,dz)
+                if closing>0 then met=true end
+                if k.out then
+                    p.body=k
+                    if p.box then p.box.off=true end
+                    if p.temp then R.space.clear(p.temp) p.temp=nil end
+                    self:loosen(k)
+                    if struck then k.struck={x=v.hit.x,f=v.hit.f or 1,power=v.hit.force or .5,side=v.hit.side} crumple(k,v,D) end
+                end
+            end
+        end
+        return met
+    end
+    function seat(k)
+        local p=k.parked
+        local obj=p.car
+        if not obj or p.body~=k then k.gone=true return end
+        local f,l=k.free,k.lean
+        if f and f.rest>.6 and k.wreck then
+            if not p.temp and not k.roll then
+                p.temp={}
+                if R.space and R.space.add(C(k.x,k.y+2,k.z)*A(0,-k.yaw,0),V(6.4,4,15),M.Metal,nil,p.temp) then R.space.last.parked=true end
+            end
+            if not l and k.set then return end
+            k.set=true
+        else k.set=nil end
+        if R.space then local y,kind=R.space.sample(k.x,k.z) if kind and kind~="water" and math.abs(y-k.y)<2.5 then k.y=y end end
+        obj:PivotTo(k.roll and Roll.frame(k.roll)*C(0,.055,0) or C(k.x,k.y+.055+(l and l.y or 0),k.z)*A(0,-k.yaw,0)*A(l and l.p or 0,0,l and l.r or 0))
+    end
+    -- how much of the way from the car to its camera is free of other cars that stand or crawl there (1: all of it)
+    function flow:sight(from,to,v,cops)
+        local best=1
+        local function test(b,x,y,z,yaw,speed)
+            if (x-from.X)^2+(z-from.Z)^2>46^2 or math.abs(speed-math.abs(v.speed))>26 then return end
+            local d=b.dims
+            local tall=d and d.height or b.extra and b.extra>0 and 8.6 or 5.2
+            local w,l=(d and d.width*.5 or b.half or 3.5)+.5,(d and (d.rear-d.front)*.5 or 7.7+(b.extra or 0))+.6
+            local s,c=math.sin(yaw),math.cos(yaw)
+            local ax,az,bx,bz=from.X-x,from.Z-z,to.X-x,to.Z-z
+            local p={ax*c+az*s,from.Y-y,ax*s-az*c}
+            local q={bx*c+bz*s,to.Y-y,bx*s-bz*c}
+            local lo,hi={-w,-1,-l},{w,tall+.7,l}
+            local t0,t1=0,1
+            for i=1,3 do
+                local e=q[i]-p[i]
+                if math.abs(e)<1e-4 then if p[i]<lo[i] or p[i]>hi[i] then return end
+                else
+                    local a,o=(lo[i]-p[i])/e,(hi[i]-p[i])/e if a>o then a,o=o,a end
+                    t0,t1=math.max(t0,a),math.min(t1,o) if t0>=t1 then return end
+                end
+            end
+            if t0>.12 then best=math.min(best,math.max(.3,t0-.02)) end
+        end
+        for _,a in ipairs(self.cars) do if a.obj then test(a,a.x,a.y,a.z,a.yaw,math.abs(a.velocity or 0)) end end
+        for i in pairs(activeParking) do local p=parked[i] local k=p.body if p.car then test(k or {dims=measure(p.car)},k and k.x or p.x,k and k.y or p.y or 0,k and k.z or p.z,k and k.yaw or p.yaw,0) end end
+        for _,k in ipairs(cops or {}) do local b=k.box if b and k.model and b.x then test(b,b.x,b.y or 0,b.z,b.yaw or 0,k.v and math.abs(k.v.speed) or 0) end end
+        return best
+    end
     function flow:loosen(k) if k.out then loosen(self,k,k.out) k.out=nil self.loose=self.loose or {} if not k.listed then k.listed=true table.insert(self.loose,k) end end end
     local function drift(self,dt,D,cars,lanes)
         for _,a in ipairs(cars) do
@@ -1584,7 +1693,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                 f.t+=dt f.mx=0 f.mz=0
                 local steps=math.max(1,math.ceil(dt*60-.2))
                 local h=dt/steps
-                local long=7.7+(a.extra or 0)
+                local long=a.dims and (a.dims.rear-a.dims.front)*.5 or 7.7+(a.extra or 0)
                 local body=a.roll
                 if body then
                     steps=0 -- the sliding in the plane rests while the body is in the air or on its side
@@ -1601,10 +1710,11 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                         for _=1,n do Roll.step(body,dt/n,height,true) end
                         body.ground=height(body.p.X,body.p.Z,body.p.Y)
                         if space and space.push then
-                            local push,nx,nz,cx,cz=space.push(body.p.X,body.p.Z,body.ground,Roll.yaw(body,f.yaw),long)
+                            local push,nx,nz,cx,cz=space.push(body.p.X,body.p.Z,body.ground,Roll.yaw(body,f.yaw),long,body.v.X,body.v.Z)
                             if push>0 and Roll.wall(body,push,nx,nz,cx,cz)>18 and self.onKnock then self.onKnock(body.p,.5) end
                         end
                         for _,q in ipairs(body.hits) do
+                            if q.kind=="roof" and q.fall>5 and G.trafficRoof and a.obj then G.trafficRoof(a.obj,(q.fall-5)*.007) end
                             if q.fall>10 and self.time>(f.dent or 0) then
                                 f.dent=self.time+.36
                                 a.struck={x=0,f=1,power=math.clamp(q.fall/44,.15,1)}
@@ -1626,14 +1736,14 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
                     local s,c=math.sin(f.yaw),math.cos(f.yaw)
                     if sp>.01 then
                         local across=math.abs(f.vx*c+f.vz*s)/sp
-                        local less=math.max(0,sp-h*(sp<16 and (f.pushed or 0)>self.time and 10+20*across or 32+12*across))
+                        local less=math.max(0,sp-h*(sp<16 and (f.pushed or 0)>self.time and 10+20*across or (a.wreck and 44 or 34)+12*across))
                         f.vx,f.vz=f.vx*less/sp,f.vz*less/sp
                     end
                     f.w-=math.clamp(f.w,-5.6*h,5.6*h)
                     f.x+=f.vx*h f.z+=f.vz*h f.yaw+=f.w*h
                     f.mx+=f.vx*h f.mz+=f.vz*h
                     if sp>2 and R.space and R.space.push then
-                        local push,nx,nz,cx,cz=R.space.push(f.x,f.z,a.y,f.yaw,long)
+                        local push,nx,nz,cx,cz=R.space.push(f.x,f.z,a.y,f.yaw,long,f.vx,f.vz)
                         if push>0 then
                             f.x+=nx*push f.z+=nz*push
                             local m=a.mass or 1550
@@ -1709,7 +1819,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         drift(self,dt,D,self.cars,true)
         if self.loose then
             drift(self,dt,D,self.loose,false)
-            for i=#self.loose,1,-1 do if self.loose[i].gone then table.remove(self.loose,i) end end
+            for i=#self.loose,1,-1 do local k=self.loose[i] if k.parked then seat(k) end if k.gone then table.remove(self.loose,i) end end
         end
     end
     -- R55: a police car has run into a street car: it is shoved aside, dented, and stands for a while if the blow was hard
@@ -1759,7 +1869,7 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         if quality~=G.quality then
             for _,a in ipairs(self.cars) do detach(a) end
 if G.driverPool then G.driverPool:clear()end
-            for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end end
+            for _,p in ipairs(parked) do if p.car then p.car:Destroy() p.car=nil end if p.body then p.body.gone=true p.body=nil end if p.temp then R.space.clear(p.temp) p.temp=nil end p.solid=nil if p.box then p.box.off=true end end
             table.clear(activeParking) parkingRevision+=1
             for _,bin in pairs(self.pool) do for _,obj in ipairs(bin) do obj:Destroy() end end
             self.pool={} generated=0 generation+=1 quality=G.quality self.fill=self.time+4
@@ -1795,6 +1905,10 @@ pilotX,pilotZ=v.x,v.z
         local px,pz=self.px or v.x,self.pz or v.z
         self.px,self.pz=v.x,v.z
         self.spent=0
+        v.shoves=not self.footMode and not self.realCar -- the driven car moves parked cars itself (Region leaves their boxes out)
+        if not garage and not self.test and v.shoves and self.time>(self.protect or 0) and (v.x-px)^2+(v.z-pz)^2<64^2 then
+            if self:nudge(v,D,px-v.x,pz-v.z) then contact=true end
+        end
         -- after a jump of the camera (teleport, leaving the garage) the street fills at once
         if (v.x-px)^2+(v.z-pz)^2>160^2 or garage or self.closed or not self.enabled or self.time<4 then
             self.fill=self.time+1.4 self.arrivalUntil=self.time+1.4
@@ -1927,8 +2041,8 @@ if look==false then on=true elseif look and not unavailable(a)then move(self,a,v
                 local flash=self.time<a.blink and math.floor(self.time*3.8)%2==1
                 local side=flash and (a.desired>a.lane and 1 or a.desired<a.lane and -1) or nil
 if not side and not unavailable(a)and a.e and a.way~=0 and(a.curve or ahead(a)<125)and math.floor(self.time*3)%2==1 then side=a.way end
-                a.obj.Right.Transparency=side==1 and 0 or 1
-                a.obj.Left.Transparency=side==-1 and 0 or 1
+                if dents[a.obj] then side=nil end
+                G.blinker(a.obj,"Right",side==1) G.blinker(a.obj,"Left",side==-1)
                 -- Brake lights: bright red while the car is slowing down or stopped.
                 local braking=a.velocity<(a.lastVel or a.velocity)-.05 or a.velocity<3
                 a.lastVel=a.velocity
@@ -1994,22 +2108,18 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
                     -- Other players: their real garage car (index 1-4), not a traffic body picked by number.
                     local M3=G.motors and G.motors[a.kind]
                     a.obj=(G.trafficModel3 and M3 and M3.asset and (G.trafficModel3(M3.asset.."_v3",a.color,nil,G.works and G.works.of(owner,M3.id)) or G.trafficModel3(M3.asset.."_t3",a.color))) or model(G,a.kind,a.color)
-                    if a.damage>0 then
-                        local d=a.damage
-                        local zones={}
-                        for j=6,1,-1 do zones[j]=d%4/3 d=math.floor(d/4) end
-                        for _,p in ipairs(a.obj:GetChildren()) do
-                            if p:IsA("BasePart") and p~=a.obj.PrimaryPart then
-                                local pt=p.Position
-                                local adj=V(D.shape({damage=zones},pt.X,pt.Y,pt.Z))-pt
-                                p.CFrame=p.CFrame+adj
-                                if p.Size.Z>10 then p.Size=V(p.Size.X,p.Size.Y,p.Size.Z-2*(zones[1]+zones[6])) end
-                            end
-                        end
-                    end
+                    a.hurt=a.damage>0 a.worst=0
                     a.obj.Parent=parent
                     a.last=goal
                     a.guns=nil if owner then wounds(a,owner:GetAttribute("PatrolDamage")) end
+                end
+                if a.hurt and G.trafficCrush then
+                    a.hurt=nil
+                    if a.damage<(a.worst or 0) then G.trafficReset(a.obj) end
+                    a.worst=a.damage
+                    local d,zones=a.damage,{}
+                    for j=6,1,-1 do zones[j]=d%4/3 d=math.floor(d/4) end
+                    if a.damage>0 then G.trafficCrush(a.obj,zones) end
                 end
                 a.last=a.last and a.last:Lerp(goal,math.min(1,dt*13)) or goal
                 local y,pitch,roll,up if owner then y,pitch,roll,up=G.works.other(uid) end
@@ -2032,7 +2142,8 @@ if G.driverPool and a.driverFrame then G.driverPool:pose(a,a.driverFrame,dt,G.qu
         if uid==userId then return end
         local a=flow.remote[uid] or {}
         if a.boomed and a.obj then return end
-        if a.obj and (kind~=a.kind or color~=a.color or damage~=a.damage) then a.obj:Destroy() a.obj=nil end
+        if a.obj and (kind~=a.kind or color~=a.color) then a.obj:Destroy() a.obj=nil end
+        if a.obj and damage~=a.damage then a.hurt=true end -- R81: bent where it stands; before, the whole car was built anew and blinked
         local gap=a.stamp and flow.time-a.stamp or 0
         if gap>.04 and gap<.6 and (x-a.x)^2+(z-a.z)^2<120^2 then
             a.vx,a.vy,a.vz,a.vw=(x-a.x)/gap,(y-a.y)/gap,(z-a.z)/gap,((yaw-a.yaw+math.pi)%(2*math.pi)-math.pi)/gap

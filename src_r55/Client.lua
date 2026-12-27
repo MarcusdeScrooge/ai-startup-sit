@@ -7,6 +7,7 @@ local lighting=game:GetService("Lighting")
 local root=game:GetService("ReplicatedStorage"):WaitForChild("Apex")
 local function module(name) return require(root:WaitForChild(name)) end
 local G=module("Geometry")
+module("Dents").install(G) -- R81: crushed bodies, lamps and panes
 local Shell=module("Shell")
 G.auto=input.TouchEnabled and 2 or 3
 G.quality=G.auto
@@ -1097,7 +1098,13 @@ local function view(dt,cf,body)
         pos,target,fov=motion.chase(dt,v,spec,cameraMode==2) -- R55: module Motion
     end
     if not (garage and G.studio) and cameraMode~=3 and cameraMode~=5 and R.space then
-        pos=R.space.clip(cf*V(0,3.8,0),pos)
+        local from=cf*V(0,3.8,0)
+        pos=R.space.clip(from,pos)
+        -- R81: a van that stands right behind the car hid it from the camera
+        local free=garage and 1 or flow:sight(from,pos,v,G.patrols and G.patrols())
+        G.viewFree=G.viewFree or 1
+        G.viewFree+=(free-G.viewFree)*(1-math.exp(-dt*(free<G.viewFree and 9 or 2.2)))
+        if G.viewFree<.985 then pos=from:Lerp(pos,G.viewFree) end
     end
     camera.CFrame=CFrame.lookAt(pos,target,up or V(0,1,0))
     camera.Focus=C(target)
@@ -1400,6 +1407,8 @@ flow.onKnock=function(at,power,kind,slip)
     mix:knock(at,power,kind)
     if kind=="r" and d<220 then effects:ground(at,power*26,slip or 0) end
 end
+if R.space then module("Posts").install(G,R,{knock=function(...) flow.onKnock(...) end,eye=function() return camera.CFrame end}) end -- R81: lamp posts and signals give way
+G.patrols=function() return street.cops end
 flow.onHijack=function(a,obj)
     if not street.on then return end
     local _,hrp=character()
@@ -1787,6 +1796,7 @@ local function render(delta)
         G.safe("traffic",flow.update,flow,walker,math.min(delta,.06),false,D,index,palette[paint])
         flow.footMode=false flow.realCar=nil
         if G.pump then G.pump() end
+        if G.posts then G.safe("posts",G.posts,math.min(delta,.06)) end
         if G.shine and rig and rig.skin then G.shine.tick(math.min(delta,.06),rig.bodyCF,rig.skin.meta and rig.skin.meta.dims,flow.cars,true) end
         if hrp and os.clock()>=(G.shopTick or 0) then
             G.shopTick=os.clock()+.18
@@ -1859,6 +1869,7 @@ local function render(delta)
         if now>=nextDetail then local lead=math.clamp(v.speed,0,330)*.7 show(v.x,v.z,false,v.x+sin(v.travel)*lead,v.z-cos(v.travel)*lead) nextDetail=now+.117 end
     end
     if G.pump then G.pump() end
+    if G.posts then G.safe("posts",G.posts,dt) end
     if garage and not G.studio and now>=nextDetail then show(v.x,v.z) nextDetail=now+.16 end
     local near,contact=0,false
     if not (garage and G.studio) then near,contact=G.safe("traffic",flow.update,flow,v,dt,garage,D,index,palette[paint]) near=near or 0 end
@@ -1888,7 +1899,7 @@ local function render(delta)
     adaptation=adaptation+((interior and 1 or 0)-adaptation)*(1-math.exp(-dt*5.2))
     light.adapt(adaptation)
     rig.ride=v.suspension
-    rig.fast=v.serial==0 and abs(v.speed)>14 and not garage and not v.tumble
+    rig.fast=abs(v.speed)>14 and not garage and not v.tumble and not (rig.skin and rig.skin.swinging)
     local cf=C(v.x,v.y+.027,v.z)*A(0,-v.yaw,0)*A(math.atan(v.grade),0,0)
     local roadFrame=cf
     if v.tumble then -- R80: a real body that has lost its footing (module Roll)
@@ -1902,6 +1913,7 @@ local function render(delta)
         table.clear(t.knocks)
         if t.down and not t.told then t.told=true ui:message("ПЕРЕВЕРНУЛИСЬ   •   ГАЗ ИЛИ РУЛЬ: ВСТАТЬ НА КОЛЁСА",2.8,now) end
     end
+    if v.hop and not v.tumble then cf=D.hopped(v,cf) end -- R81: after a blow on the nose the tail jumps up and falls back
     if garage and G.studio then cf=studioFrame end
     if G.works then
         local was=rig.air
@@ -1915,7 +1927,7 @@ local function render(delta)
     local body=rig.bodyCF
     if not garage or not body or rig.stand~=v then
         body=rig:pose(cf,v.pitch,v.roll,v.steer,v.spin,v.bob)
-        if v.tumble then rig.shadow:PivotTo(roadFrame) end
+        if v.tumble or v.hop then rig.shadow:PivotTo(roadFrame) end
         rig.stand,rig.bodyCF=v,body
     end
     local inStudio=garage and G.studio
@@ -2053,6 +2065,7 @@ function G.photoFrame(dt) -- the city goes on around the player who takes pictur
     flow:update(here,dt,false,D,index,palette[paint])
     flow.footMode=false flow.realCar=nil
     if G.pump then G.pump() end
+    if G.posts then G.safe("posts",G.posts,dt) end
     if os.clock()>=(G.shopTick or 0) then G.shopTick=os.clock()+.18 show(here.x,here.z,false) end
     G.photo.tick(dt)
     if G.shine and rig and rig.skin then G.shine.tick(dt,rig.bodyCF,rig.skin.meta and rig.skin.meta.dims,flow.cars,not G.limbo) end

@@ -17,4 +17,14 @@ for f in sorted(glob.glob('src_r55/*.lua')):
     bad={u for u in used if u not in decl and u not in known and u not in kw}
     bad-=OK.get(n,set())
     if bad: fail=1; print('UNKNOWN NAMES in',f,sorted(bad))
+    # used above the line where the file declares it (then it is a global that is empty): R81, the camera asked for `street`
+    first={}
+    for m in re.finditer(r'(?m)^local\s+(?:function\s+)?([\w, ]+)',s):
+        for w in re.findall(r'\w+',m[1]): first.setdefault(w,m.start())
+    early=set()
+    for w,at in first.items():
+        head=s[:at]
+        if re.search(r'\blocal\s+(?:function\s+)?[\w,\s]*\b%s\b|\bfor\s[\w\s,]*\b%s\b|function\s*[\w.:]*\s*\([^)]*\b%s\b[^)]*\)'%(w,w,w),head): continue
+        if re.search(r'(?<![\w.:"])%s\s*[\(\.\[:]'%w,head): early.add(w)
+    if early: fail=1; print('USED BEFORE ITS LOCAL in',f,sorted(early))
 sys.exit(fail)

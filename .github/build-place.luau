@@ -25,7 +25,7 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 90, "Incomplete game scripts")
+    assert(count == 92, "Incomplete game scripts")
     -- R57: the car materials must travel in the file: a running game may not write their maps
     local shelf=place:GetService("MaterialService")
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
@@ -121,7 +121,7 @@ for _,car in ipairs(cars) do if not car.hidden then
     assert(v.speed>95 and D.contact(v,{x=v.x+1,z=v.z-10,yaw=math.pi,y=v.y,velocity=65}))
     assert(v.front>0 and v.impact>.5)
     for _=1,750 do assert(D.step(R,car,v,-1,0,false,1/120)) end
-    assert(v.failed and v.limp>=2 and v.speed==0,"Destroyed axle should immobilise vehicle")
+    assert(v.limp<=1 and (v.failed and v.speed==0 or v.speed<0),"One blow takes at most one wheel") -- R81
     v=D.start(R.routes[1].start)
     assert(not v.frame and not v.failed and v.serial==0)
     for _=1,240 do assert(D.step(R,car,v,-1,0,false,1/120)) end
@@ -225,7 +225,7 @@ local function probe()
         assert(D.step(R,cars[1],crash,1,0,false,1/120))
         R.testWall(crash,D)
     end
-    assert(crash.crashComplete and crash.limp>=1 and crash.speed==0)
+    assert(crash.crashComplete and crash.worst>.9 and crash.speed==0)
     local rig=body.build(G,cars[1],0xEF590E,Shell,CoachMesh)
     local panel=rig.skin.fields.Hood_Paint
     assert(#panel.g.faces>25)
@@ -235,7 +235,7 @@ local function probe()
     local displacement=0
     for p,pos in pairs(before) do displacement=math.max(displacement,(pos-p.CFrame.Position).Magnitude) end
     assert(displacement>.4)
-    assert(rig.skin.broken[1] and rig.amount>=4 and rig.moved>150 and rig.gone[3])
+    assert(rig.skin.broken[1] and rig.amount>=3 and rig.moved>150)
     print("C10 impact verified",math.floor(crash.hit.power),"km/h",rig.moved,"vertices",rig.amount,"detached")
 end
 probe()

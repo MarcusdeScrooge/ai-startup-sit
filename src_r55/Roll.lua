@@ -2,15 +2,18 @@
 -- formula, floated a little above the road and was dead on its roof. Here it has weight, a centre of gravity and two dozen
 -- points that touch the ground: tyres that bite sideways, sills, corners, roof. Whether it only rocks, falls on its side or rolls
 -- three times follows from the blow. The same body serves the driven car, street cars and patrol cars.
+-- R81, after the owner's recording: a free body in space stood on its nose, hung in the air and leaned on its tail against a
+-- house. A real car weighs a ton and a half and is long: it turns over its SIDE, never over its bonnet, and hardly leaves the
+-- ground. So the long axis stays level (only roll and turn are free), gravity is that of a heavy thing, metal does not bounce.
 local Roll={}
 local V,C=Vector3.new,CFrame.new
 local clamp,max,min,abs,sqrt,sin,cos=math.clamp,math.max,math.min,math.abs,math.sqrt,math.sin,math.cos
 local UP=V(0,1,0)
-Roll.GRAVITY=58 -- 3.6 studs are a metre: real weight would be 35, a little more looks crisper
+Roll.GRAVITY=92 -- 3.6 studs are a metre: real weight would be 35; the camera is far away and people jump at 196, so it looked like the moon
 -- squared radii of gyration of a car of 15.5 x 6.7 studs: about the cross axis, the upright axis and the long axis
 local KX,KY,KZ=20,21.5,5
 -- o: x,y,z,yaw (wheels on the ground), vx,vz,vy, w (turn to the right +), dims {width,height,front,rear}, track, axle, extra (long bodies)
--- kick: roll (right side down +), pitch (nose down +); trip: how much more the tyres bite sideways
+-- kick: roll (right side down +); trip: how much more the tyres bite sideways
 function Roll.new(o)
     local d=o.dims or {}
     local hw,h=(d.width or 6.7)*.5,d.height or 4.9
@@ -24,7 +27,7 @@ function Roll.new(o)
     if o.tilt then b.r=b.r*o.tilt end
     b.v=V(o.vx or 0,o.vy or 0,o.vz or 0)
     local look,right=b.r.LookVector,b.r.RightVector
-    b.w=UP*-(o.w or 0)+look*(o.roll or 0)-right*(o.pitch or 0)
+    b.w=UP*-(o.w or 0)+look*(o.roll or 0)
     local pts={}
     local function put(x,y,z,kind) pts[#pts+1]={p=V(x,y-c,z),kind=kind,x=0,y=0,z=0} end
     for _,q in ipairs({-1,1}) do
@@ -52,14 +55,19 @@ local live={}
 -- one small step. height(x,z,y): the ground there; hold: brakes on
 function Roll.step(b,h,height,hold)
     local r,p=b.r,b.p
-    local v,w=b.v-V(0,Roll.GRAVITY*h,0),b.w*(1-.32*h)
+    local v,w=b.v-V(0,Roll.GRAVITY*h,0),b.w*(1-.45*h)
     local X,Y,Z=r.XVector,r.YVector,r.ZVector
     local ix,iy,iz=1/b.ix,1/b.iy,1/b.iz
-    local function turn(t) return X*(t:Dot(X)*ix)+Y*(t:Dot(Y)*iy)+Z*(t:Dot(Z)*iz) end
     local look=r.LookVector
     local flat=sqrt(look.X*look.X+look.Z*look.Z)
     local along=flat>.3 and V(look.X/flat,0,look.Z/flat) or V(1,0,0)
     local across=V(-along.Z,0,along.X)
+    w-=across*w:Dot(across)
+    local function turn(t) -- no blow lifts the nose or the tail
+        t-=across*t:Dot(across)
+        t=X*(t:Dot(X)*ix)+Y*(t:Dot(Y)*iy)+Z*(t:Dot(Z)*iz)
+        return t-across*t:Dot(across)
+    end
     local n=0
     for _,q in ipairs(b.pts) do
         local at=r:VectorToWorldSpace(q.p)
@@ -71,13 +79,13 @@ function Roll.step(b,h,height,hold)
                 n+=1 q.at=at live[n]=q
                 local u=v+w:Cross(at)
                 q.fall=-u.Y
-                local bounce=u.Y<-9 and (q.kind=="wheel" and .08 or .17) or 0
+                local bounce=u.Y<-14 and (q.kind=="wheel" and .05 or .08) or 0
                 q.want=max(-u.Y*bounce,min(max(0,deep-.05)*13,10))
                 q.mn=1/(1+turn(at:Cross(UP)):Cross(at).Y)
                 q.ma=1/(1+turn(at:Cross(along)):Cross(at):Dot(along))
                 q.mc=1/(1+turn(at:Cross(across)):Cross(at):Dot(across))
                 q.x,q.y,q.z=0,0,0
-                if q.kind=="wheel" and Y.Y>.25 then q.fa,q.fc=hold and .9 or .05,.92+b.trip else q.fa,q.fc=.58,.58+b.trip*.12 end
+                if q.kind=="wheel" and Y.Y>.25 then q.fa,q.fc=hold and .42 or .03,.46+b.trip else q.fa,q.fc=.40,.46 end
                 q.slip=sqrt(u.X*u.X+u.Z*u.Z)
             end
         end
@@ -106,14 +114,17 @@ function Roll.step(b,h,height,hold)
         end
     end
     local s=w.Magnitude
-    if s>8.5 then w=w*(8.5/s) s=8.5 end
+    if s>7 then w=w*(7/s) s=7 end
+    if v.Y>11 then v=V(v.X,11,v.Z) end -- a ton and a half does not fly
     b.v,b.w=v,w
     b.p=p+v*h
     if s>1e-5 then b.r=(CFrame.fromAxisAngle(w/s,s*h)*r):Orthonormalize() end
+    local tilt=b.r.LookVector.Y -- what is left of nose up or down sinks away
+    if abs(tilt)>.0005 then b.r=(CFrame.fromAxisAngle(across,-math.asin(clamp(tilt,-1,1))*min(1,h*10))*b.r):Orthonormalize() end
     local wheels=0 for i=1,n do if live[i].kind=="wheel" then wheels+=1 end end
     b.t+=h b.n=n b.wheels=wheels
     b.turned+=(w:Dot(look))*h
-    b.trip=max(0,b.trip-h*.55)
+    b.trip=max(0,b.trip-h*3)
     -- at rest; a body that only trembles against a wall counts as well
     local slow=v.X*v.X+v.Z*v.Z
     if n>=3 and slow<5 and s<.5 then b.still+=h elseif n>=2 and b.t>1.6 and slow<34 and s<1.5 then b.still+=h*.6 else b.still=max(0,b.still-h*2) end

@@ -597,7 +597,7 @@ if not rig.sourcePanel then rig.cabin=Cabin.new(G,rig,s,color)end
     -- Snapshot local poses for mechanical components outside the curved skin.
     local function remember(group,name)
         for _,p in ipairs(group:GetChildren()) do
-            if p:IsA("BasePart") and p~=group.PrimaryPart and not (rig.kitParts and rig.kitParts[p]) then
+            if p:IsA("BasePart") and p~=group.PrimaryPart and not (rig.kitParts and rig.kitParts[p]) and not (kit and p.Transparency>=1) then
                 table.insert(rig.details,{part=p,cf=p.CFrame,size=p.Size,key=name})
             end
         end
@@ -683,7 +683,8 @@ if self.sourcePanel then self.sourcePanel:show(bare)end
         if self.serial==v.serial then return end
         self.serial,self.state=v.serial,v
         local frame=self.body.PrimaryPart.CFrame
-        local function shaped(p) return V(D.shape(v,p.X,p.Y,p.Z)) end
+        -- R81: wheels and fittings go where the sheet metal went (module Dents)
+        local function shaped(p) local f=self.skin.field if f then return p+G.fieldAt(self.skin.meta,f,p) end return V(D.shape(v,p.X,p.Y,p.Z)) end
         local function throw(model,center,kind,key)
             model.Parent=nil
             if release then release(model,center,kind,key) end
@@ -725,7 +726,7 @@ if self.sourcePanel then self.sourcePanel:show(bare)end
         for _,w in ipairs(self.wheels) do
             local hub=V(w.side*s.track,s.rad,w.z)
             local d=shaped(hub)-hub
-            w.push=V(math.clamp(d.X,-1.5,1.5),0,math.clamp(d.Z,-1.3,1.3))
+            w.push=V(math.clamp(d.X*.8,-1.5,1.5),0,math.clamp(d.Z,-1.6,1.6))
         end
         for i,w in ipairs(self.wheels) do
             if not self.gone[i] and v.corners[i]>=.92 then
@@ -733,7 +734,7 @@ if self.sourcePanel then self.sourcePanel:show(bare)end
                 self.amount=self.amount+1
                 -- With no modeled suspension upright behind a torn wheel, do not leave a floating caliper.
                 if w.calipers then for _,k in ipairs(w.calipers) do
-                    if k.part.Parent then k.part.Transparency=1 k.part.CanQuery=false end
+                    if k.part.Parent then k.part.CFrame=k.part.CFrame-V(0,70,0) k.part.CanQuery=false end
                 end end
                 throw(w.model,V(),"wheel",i)
             end

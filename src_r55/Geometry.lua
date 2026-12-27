@@ -98,7 +98,19 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     p.Parent=parent
     G.count=G.count+1
     if G.capture and not (trans and trans>.4) and (not shape or shape=="W") then body(p,cf,size) end
+    local post=G.postList
+    if post and G.postCo==coroutine.running() then
+        post[#post+1]=p
+        if solid and G.capture.last then G.capture.last.post=post end
+    end
     return p
+end
+-- R81: everything built inside f is one post (pole, arm, lamp, signs): a car that hits it hard knocks it over as one thing
+function G.post(f)
+    local list,co=G.postList,G.postCo
+    G.postList,G.postCo={},coroutine.running()
+    f()
+    G.postList,G.postCo=list,co
 end
 function G.root(parent,name)
     local m=G.group(parent,name)
@@ -729,12 +741,11 @@ flyPose(p,s,CFrame.new(pos)*rot)
     end
     if next(flying)==nil and flyConn then flyConn:Disconnect() flyConn=nil end
 end
-local function fling(p,frame,velocity,push,life)
+local function fling(p,frame,velocity,push,life,ground)
     p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
     p.Parent=debrisFolder()
     local pos=p.CFrame.Position
-    local ground=frame.Position.Y-1.5
-    pcall(function()
+    if not ground then ground=frame.Position.Y-1.5 pcall(function()
         local params=RaycastParams.new()
         params.FilterType=Enum.RaycastFilterType.Include
         local list={}
@@ -743,7 +754,7 @@ local function fling(p,frame,velocity,push,life)
         params.FilterDescendantsInstances=list
         local hit=workspace:Raycast(pos+Vector3.new(0,4,0),Vector3.new(0,-80,0),params)
         if hit then ground=hit.Position.Y end
-    end)
+    end) end
     local s=p.Size
     flying[p]={v=velocity+push,w=Vector3.new(math.random()-.5,math.random()-.5,math.random()-.5)*12,
         ground=ground,half=math.min(s.X,s.Y,s.Z)/2,die=os.clock()+life}
@@ -810,6 +821,9 @@ function G.shards(frame,at,normal,velocity,paint,power,glassy)
     local q=G.quality or 3
     local count=math.floor(math.clamp((4+power*26)*({.25,.5,1,1.4})[q],2,40))
     if liveDebris>140 then count=math.min(count,4) end
+    local spot=frame*at
+    local ground=G.debrisSurface and G.debrisSurface(spot.X,spot.Z) or nil
+    if ground and (ground<spot.Y-30 or ground>spot.Y+3) then ground=nil end
     for i=1,count do
         local glass=glassy and i%3==0
         local p=Instance.new(i%4==0 and "WedgePart" or "Part")
@@ -823,7 +837,7 @@ function G.shards(frame,at,normal,velocity,paint,power,glassy)
         local dir=(frame:VectorToWorldSpace(normal)+frame:VectorToWorldSpace(spread)*.6).Unit
         liveDebris=liveDebris+1
         task.delay(7,function() liveDebris=liveDebris-1 end)
-        fling(p,frame,velocity*.55,dir*(12+math.random()*28)*(.5+power),6+math.random()*3)
+        fling(p,frame,velocity*.55,dir*(12+math.random()*28)*(.5+power),6+math.random()*3,ground)
     end
 end
 local function emitter(parent,kind)
@@ -856,63 +870,12 @@ function G.wreckTraffic(obj,d,velocity,power,at)
     if not obj or not obj.Parent or not workspace then return end
     local frame=obj:GetPivot()
     local ch={front=math.max(d[1],d[2]),rear=math.max(d[5],d[6]),left=d[3],right=d[4]}
+    -- R81: nothing is torn off any more: behind a bumper or a bonnet there is no second wall, one looked into an empty box
     local paint,glassy=nil,false
-local panels={}
-local tornLamp=false
     for _,p in ipairs(obj:GetChildren()) do
         if p:IsA("BasePart") then
-            local panel=p:GetAttribute("Panel")
-            if panel then
-                paint=paint or p.Color
-                local rule=TEAR[panel]
-                if rule and ch[rule[1]] >= rule[2]*.8 and not p:GetAttribute("Torn") then
-                    p:SetAttribute("Torn",true)
-if p:GetAttribute("Lamp")then tornLamp=true end
-                    local out=p.CFrame.Position-frame.Position
-                    out=Vector3.new(out.X,0,out.Z)
-                    local push=(out.Magnitude>.1 and out.Unit or frame.LookVector)*(10+power*24)+Vector3.new(0,panel=="HD" and 17 or 7,0)
-                    if p:IsA("MeshPart") and obj:GetAttribute("Kit") then
-                        -- Real bodies: the bumper/hood itself flies off (a copy; the pooled car gets it back when mended).
-                        local alpha=p.Transparency
-                        p:SetAttribute("PanelAlpha",alpha) p:SetAttribute("PanelSolid",p.CanCollide) p:SetAttribute("PanelQuery",p.CanQuery)
-                        local c=p:Clone()
-                        -- A certified skinned source panel retains its independently cloned, last
-                        -- deformed skeleton; removing it can make the original mesh disappear.
-if c.HasSkinnedMesh then
-                            -- Native Clone does not reliably copy Bone.Transform. Snapshot the
-                            -- original named joints once so this actual flying sheet keeps its dents.
-                            local pose={}
-                            for _,b in ipairs(p:GetDescendants()) do if b:IsA("Bone") then pose[b.Name]=b end end
-                            for _,b in ipairs(c:GetDescendants()) do if b:IsA("Bone") then
-                                local src=pose[b.Name]
-                                if src then b.CFrame=src.CFrame b.Transform=src.Transform end
-                            end end
-                        else
-                            for _,b in ipairs(c:GetDescendants()) do if b:IsA("Bone") then b:Destroy() end end
-                        end
-if c:GetAttribute("NYDSourceOpaque")then c.DoubleSided=true end
-                        p.Transparency=1 p.CanCollide=false p.CanQuery=false
-local group=panels[panel]
-if not group then group={parts={},center=Vector3.zero}panels[panel]=group end
-group.parts[#group.parts+1]=c
-group.center+=out
-                    else
-                        panelChunks(p,frame,velocity,push,12)
-                    end
-                end
-            elseif p:GetAttribute("Glass") then glassy=true end
+            if p:GetAttribute("Panel") then paint=paint or p.Color elseif p:GetAttribute("Glass") then glassy=true end
         end
-end
-for code,group in pairs(panels)do
-local out=group.center/#group.parts
-local push=(out.Magnitude>.1 and out.Unit or frame.LookVector)*(10+power*24)+Vector3.new(0,code=="HD"and 17 or 7,0)
-flingPanel(group.parts,frame,velocity,push,12)
-end
-if tornLamp and G.trafficLamps then
-local rec=G.trafficSkins and G.trafficSkins[obj]
-local on=G.lightsOn==true
-if rec and rec.on~=nil then on=rec.on end
-G.trafficLamps(obj,on,rec and rec.brake==true or false)
     end
     local rel=frame:PointToObjectSpace(at)
     local normal=Vector3.new(rel.X,.3,rel.Z)
@@ -970,7 +933,7 @@ function G.tyreBurst(pos)
     game:GetService("Debris"):AddItem(a,2.2)
 end
 local function breakPane(obj,part,pos,state)
-    part:SetAttribute("Alpha0",part.Transparency) part.Transparency=1
+    if not (G.paneAway and G.paneAway(obj,part)) then part:SetAttribute("Alpha0",part.Transparency) part.Transparency=1 end
     for _,c in ipairs(part:GetChildren()) do if c.Name=="NYDImpact" then c:Destroy() end end
     local frame=obj:GetPivot()
     G.shards(frame,frame:PointToObjectSpace(pos),Vector3.yAxis,Vector3.zero,Color3.fromRGB(190,220,235),.35,true)
@@ -1413,9 +1376,23 @@ function G.shelve(m,parent)
     local w=rolling[m] if w then w.deep=true w.last=nil end
     local pr=m.PrimaryPart and m.PrimaryPart:FindFirstChild("Hijack") if pr then pr.Enabled=false end
     m:PivotTo(DEEP)
+    local rec=G.trafficSkins and G.trafficSkins[m] if rec and rec.sets then G.tuck(rec.sets,m) end
     if m.Parent~=parent then m.Parent=parent end
 end
 function G.fetch(m,parent) local w=rolling[m] if w then w.deep=nil w.last=nil end if m.Parent~=parent then m.Parent=parent end end
+-- the wheels move with their arches when the body is crushed: f(place of the hub) -> how far; nil puts them back
+function G.wheelPush(m,f)
+    local w=rolling[m] if not w then return end
+    local frame=m:GetPivot()
+    for _,q in ipairs(w.list) do
+        q.home=q.home or q.hub
+        q.hub=f and CFrame.new(q.home.Position+f(q.home.Position)) or q.home
+        if q.part.Parent==m then
+            local yaw=CFrame.Angles(0,q.front and w.steer or 0,0)
+            q.part.CFrame=frame*q.hub*(q.fixed and yaw or yaw*CFrame.Angles(-w.spin,0,0))*q.rel
+        end
+    end
+end
 function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w.ground=cf end end
 -- R58: Model:PivotTo touches every part one by one and tells everybody about it; a street of twenty cars cost more than
 -- anything else in a frame. A whole car is now moved with one BulkMoveTo from a list of parts and their places in the car. The
@@ -1423,12 +1400,24 @@ function G.wheelGround(m,cf) local w=rolling[m] if w and (cf or w.ground) then w
 local lists=setmetatable({},{__mode="k"})
 local moveParts,moveTo,moveN={},{},0
 function G.glideForget(m) lists[m]=nil end
+-- one piece of the car takes the place of another (a lit lamp that of the dark one); a or b may be nil
+function G.glideSwap(m,a,b,rel)
+    local l=lists[m] if not l then return end
+    if a then for i,p in ipairs(l.parts) do if p==a then
+        if b then l.parts[i]=b else table.remove(l.parts,i) table.remove(l.rel,i) l.cfs=nil end
+        return
+    end end end
+    if b and rel then l.parts[#l.parts+1]=b l.rel[#l.parts]=rel l.cfs=nil end
+end
 function G.glide(m,cf,now)
     local l=lists[m]
     if not l then
         l={parts={},rel={}}
         local inv=m:GetPivot():Inverse()
-        for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then l.parts[#l.parts+1]=p l.rel[#l.parts]=inv*p.CFrame end end
+        for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then
+            local at=inv*p.CFrame
+            if at.Position.Magnitude<44 then l.parts[#l.parts+1]=p l.rel[#l.parts]=at end -- the spare lamps wait below (module Dents)
+        end end
         lists[m]=l
     end
     local rel=l.rel
@@ -1866,116 +1855,45 @@ local function partBones(p,e,origin,grid,cell,k,buildSlice)
             b.Name=string.format("J%02d%02d%02d",ix-1,iy-1,iz-1)
             b.CFrame=inverse*CFrame.new(r)
             b.Parent=p
-            list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz}
+            list[#list+1]={bone=b,ix=ix,iy=iy,iz=iz,plain=true}
             -- Even one large mesh can exceed the existing per-part background frame budget.
             if slice and #list%24==0 and slice()==false then return nil,true end
         end end end
     end
     return list
 end
--- Crush field on the lattice: each dent pushes joints along its direction with a soft fall-off sideways and into the
--- car; creases fold the sheet; the roof can sag; the cabin keeps its shape. Returns per-joint {d=move, w=turn}.
-function G.crushField(meta,dents,roof)
-    local gx,gy,gz=meta.grid.x,meta.grid.y,meta.grid.z
-    local W,H=meta.dims.width/2,meta.dims.height
-    local exp,sin,clamp,abs,max=math.exp,math.sin,math.clamp,math.abs,math.max
-    local Dx,Dy,Dz={},{},{}
-    local nx,ny,nz=#gx,#gy,#gz
-    local function idx(i,j,k) return ((i-1)*ny+(j-1))*nz+k end
-    for i=1,nx do local x=gx[i] for j=1,ny do local y=gy[j] for k=1,nz do local z=gz[k]
-        local dx,dy,dz=0,0,0
-        for _,t in ipairs(dents) do
-            local qx,qy,qz=x-t.p.X,y-t.p.Y,z-t.p.Z
-            local along=qx*t.n.X+qy*t.n.Y+qz*t.n.Z
-            if along>-1 then
-                local lat2=qx*qx+qy*qy+qz*qz-along*along
-                local w=exp(-lat2/(t.r*t.r))*exp(-max(along,0)/(t.r*.9+t.depth*.5))
-                if w>.002 then
-                    local s=t.depth*w
-                    dx=dx+t.n.X*s dy=dy+t.n.Y*s dz=dz+t.n.Z*s
-                    -- sheet metal folds: ridges across the push direction, strongest in the upper half (bonnet, boot, roof)
-                    dy=dy+sin(along*2.3+x*1.7)*s*.2*clamp((y-.4)/1.5,0,1)
-                    dx=dx+sin(along*1.9+z*1.3)*s*.07
-                end
-            end
-        end
-        if roof>0 then
-            local top=clamp((y-H*.62)/(H*.38),0,1)
-            dy=dy-roof*1.7*top*(1-.25*abs(x)/W)
-        end
-        local m=math.sqrt(dx*dx+dy*dy+dz*dz)
-        local lim=(abs(z)<2.4 and y<H*.7) and 1.15 or 4
-        if m>lim then local s=lim/m dx,dy,dz=dx*s,dy*s,dz*s end
-        if y+dy<.12 then dy=.12-y end
-        local n=idx(i,j,k) Dx[n],Dy[n],Dz[n]=dx,dy,dz
-    end end end
-    local out={}
-    local function grad(D,i,j,k,axis)
-        local a,b,h
-        if axis==1 then
-            local i0,i1=math.max(1,i-1),math.min(nx,i+1) a,b,h=D[idx(i0,j,k)],D[idx(i1,j,k)],gx[i1]-gx[i0]
-        elseif axis==2 then
-            local j0,j1=math.max(1,j-1),math.min(ny,j+1) a,b,h=D[idx(i,j0,k)],D[idx(i,j1,k)],gy[j1]-gy[j0]
-        else
-            local k0,k1=math.max(1,k-1),math.min(nz,k+1) a,b,h=D[idx(i,j,k0)],D[idx(i,j,k1)],gz[k1]-gz[k0]
-        end
-        if math.abs(h)<1e-6 then return 0 end
-        return (b-a)/h
-    end
-    for i=1,nx do out[i]={} for j=1,ny do out[i][j]={} for k=1,nz do
-        local n=idx(i,j,k)
-        local wx=.5*(grad(Dz,i,j,k,2)-grad(Dy,i,j,k,3))
-        local wy=.5*(grad(Dx,i,j,k,3)-grad(Dz,i,j,k,1))
-        local wz=.5*(grad(Dy,i,j,k,1)-grad(Dx,i,j,k,2))
-        local w=Vector3.new(wx,wy,wz)
-        if w.Magnitude>.55 then w=w.Unit*.55 end
-        out[i][j][k]={d=Vector3.new(Dx[n],Dy[n],Dz[n]),w=w}
-    end end end
-    return out
-end
--- A hit from the physics (Dynamics v.hit) as a dent: where it landed, which way it pushed, how deep and how wide.
-function G.dentFromHit(meta,h)
-    local W,H,front,rear=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
-    local power=h.power or 40
-    local pole=h.kind=="pole"
-    local depth=math.clamp((power-6)/34,0,3.2)*(pole and 1.25 or 1)
-    local r=pole and 1.5 or math.clamp(2.3+power/70,2.3,4.4)
-    local x,f=h.x or 0,h.f or 1
-    if #meta.grid.x>3 then
-        -- R49: a player's lattice is twice as fine as a street car's, so the same dent looked like a scratch on it. Wider
-        -- and deeper: the whole corner folds in, as on the cars it hits.
-        depth=math.min(depth*1.45,4.2) r=pole and 2.1 or r*1.42
-    else depth=math.min(depth*1.2,3.8) r=r*1.35 end
-    if h.side then
-        local s=x<0 and -1 or 1
-        return {p=Vector3.new(s*W,H*.42,f*(rear-front)*.5),n=Vector3.new(-s,0,0),depth=depth*.8,r=r}
-    elseif f>0 then
-        return {p=Vector3.new(x*W*.85,H*.38,front),n=Vector3.new(-x*.25,0,1).Unit,depth=depth,r=r}
-    else
-        return {p=Vector3.new(x*W*.85,H*.38,rear),n=Vector3.new(-x*.25,0,-1).Unit,depth=depth,r=r}
-    end
-end
+local IDENTITY=CFrame.identity
 local function bend(list,frame,F)
     for _,b in ipairs(list) do
         local row=F[b.ix] and F[b.ix][b.iy] and F[b.ix][b.iy][b.iz]
-        if row and b.bone.Parent and not b.frozen then
+        if row and b.plain then
+            -- R81: the joints made here stand square to the car, so all joints at one place of the lattice get the same turn: it is
+            -- worked out once, and a joint the blow does not reach is not touched (a blow cost up to 50 ms, now a tenth of it)
+            local cf=row.cf
+            if cf==nil then
+                local ang=row.w.Magnitude
+                cf=(row.d.Magnitude>.012 or ang>.004) and (ang>1e-4 and CFrame.new(row.d)*CFrame.fromAxisAngle(row.w/ang,ang) or CFrame.new(row.d)) or false
+                row.cf=cf
+            end
+            if cf then b.bone.Transform=cf b.bent=true elseif b.bent then b.bone.Transform=IDENTITY b.bent=nil end
+        elseif row and b.bone.Parent then
             local W=b.bone.WorldCFrame
             local dw=frame:VectorToWorldSpace(row.d)
             local ww=frame:VectorToWorldSpace(row.w)
             local ang=ww.Magnitude
-            local rot=ang>1e-4 and CFrame.fromAxisAngle(ww/ang,ang) or CFrame.identity
-            b.bone.Transform=W:Inverse()*(CFrame.new(W.Position+dw)*rot*W.Rotation)
+            local rot=ang>1e-4 and CFrame.fromAxisAngle(ww/ang,ang) or IDENTITY
+            b.bone.Transform=W:Inverse()*(CFrame.new(W.Position+dw)*rot*W.Rotation) b.bent=true
         end
     end
 end
 local function unbend(list)
-    for _,b in ipairs(list) do if b.bone.Parent then b.bone.Transform=CFrame.identity end end
+    for _,b in ipairs(list) do if b.bent then b.bone.Transform=IDENTITY b.bent=nil end end
 end
 G.bendBones,G.unbendBones=bend,unbend
 -- R80: doors are not bent with the body, they hang on hinges: beside a crushed wing a gap of half a stud opened before and
 -- behind them and one looked into the car, where many sheets are drawn from one side only. Now a door goes with its opening: the
 -- four corners are taken by the same field, the door follows them, a little shorter or lower if the opening was squeezed.
-local function fieldAt(meta,F,p)
+local function fieldAt(meta,F,p) -- also G.fieldAt
     local g=meta.grid
     local function cell(list,v)
         local n,i=#list,1
@@ -1989,6 +1907,7 @@ local function fieldAt(meta,F,p)
     end end end
     return d
 end
+G.fieldAt=fieldAt
 function G.doorFit(meta,F,side)
     local h=meta.doors and meta.doors[side]
     if not h or not h.z1 or not h.y1 or #meta.grid.x<2 or #meta.grid.y<2 or #meta.grid.z<2 then return nil end
@@ -2000,7 +1919,7 @@ function G.doorFit(meta,F,side)
     local Z=along.Unit
     local Y=(up-Z*up:Dot(Z)).Unit
     local from,to=(P[1]+P[2]+P[3]+P[4])*.25,(Q[1]+Q[2]+Q[3]+Q[4])*.25
-    local size=Vector3.new(1,math.clamp(up.Magnitude/(top-h.y0),.8,1.08),math.clamp(along.Magnitude/(h.z1-h.z),.72,1.12))
+    local size=Vector3.new(1,1,1) -- R81: the door keeps its size (a new size is a new picture: it blinked)
     return {cf=CFrame.fromMatrix(to,Y:Cross(Z),Y,Z),from=from,size=size,hinge=CFrame.fromMatrix(to,Y:Cross(Z),Y,Z)*CFrame.new((Vector3.new(h.x,0,h.z)-from)*size)}
 end
 -- a part of the door in its fitted place, and how big it is there
@@ -2209,22 +2128,17 @@ function G.patrolMark(rig,v,q,dir,kind,wheel)
     if #marks>=((G.quality or 1)<=1 and 7 or 16) then table.remove(marks,1):Destroy() end
     if glass then
         local zone=math.abs(normal.X)>.65 and (loc.X<0 and 2 or 3) or (loc.Z<0 and 1 or 4)
-        local state=k.cracked and 2 or 1
-        if skin.dmg then skin.dmg.glass[zone]=math.max(state,skin.dmg.glass[zone] or 0) end
-        if state==2 then
-            p.Transparency=1 k.broken=true
-            for _,d in ipairs(p:GetChildren()) do if d.Name=="Cracks" or d.Name=="NYDImpact" then d:Destroy() end end
+        -- R81: the pane that is cracked or gone is another finished piece (module Dents), the body does not blink under fire
+        local set=k.set
+        k.shots=(k.shots or 0)+1
+        if set and set.zone~=1 and k.shots>=2 then
+            if skin.dmg then skin.dmg.glass[zone]=2 end
+            G.turnTo(set,"gone",body) k.gone=true k.broken=true
+            for _,d in ipairs(p:GetChildren()) do if d.Name=="NYDImpact" then d:Destroy() end end
             G.shards(frame,loc,normal,frame.LookVector*v.speed,p.Color,.19,true)
             return
-        end
-        k.cracked=true
-        G.damageOverlay(p,k.cf,normal,(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false)
-    elseif k~=true and skin.dents and skin.bones and #skin.bones>0 and skin.meta and skin.meta.grid then
-        -- Small local folds, never evict a larger crash dent.
-        if #skin.dents<10 then
-            table.insert(skin.dents,{p=loc,n=-normal,r=1.48,depth=.145})
-            bend(skin.bones,frame,G.crushField(skin.meta,skin.dents,skin.roof or 0))
-        end
+        elseif set and set.zone==1 and k.shots>=2 and set.cur=="whole" and G.turnTo(set,"cracked",body) then k.part=set.parts.cracked end
+        if skin.dmg then skin.dmg.glass[zone]=math.max(1,skin.dmg.glass[zone] or 0) end
     end
     marks[#marks+1]=scar(p,hit.Position,hit.Normal,glass,glass and .8 or 1.15) G.glideForget(body)
     if G.effects~=false and (G.quality or 1)>=2 then
@@ -2333,7 +2247,7 @@ function G.importSkin3(rig,s,color,kit)
     local skin={alive=true,fields={},broken={},glass={},inside=false,status="SKIN3",model=s.series.." / "..kit.name,
         engineHigh=detailed~=nil,loaded=0,total=#body,pbr=0,hi=0,lod=0,v3=true,meta=meta,dents={},roof=0,torn={},doors={L={},R={}},bones={},
         heads={},tails={},open={L=0,R=0},hang={L=0,R=0}}
-    skin.parts={}
+    skin.parts={} skin.sets={} skin.inner={} -- R81: lamps and panes with their finished looks; joints of what lies behind the paint
     rig.kitParts={}
     local nb=0
     for _,e in ipairs(body) do
@@ -2370,8 +2284,16 @@ local rest=rigid and p.HasSkinnedMesh
         if e.kind=="door" then table.insert(skin.doors[e.side],rec) end
         if e.kind=="helm" then skin.helm=skin.helm or {} table.insert(skin.helm,rec) end
         table.insert(skin.parts,rec)
-        for _,b in ipairs(list) do table.insert(skin.bones,b) end
+        for _,b in ipairs(list) do table.insert(G.INNER and G.INNER[e.cat] and skin.inner or skin.bones,b) end
         rig.kitParts[p]=true
+        local set
+        if G.lampSet and e.cat~="A" and G.LAMP[e.cat] then set=G.lampSet(p,e,list,rig.body)
+        elseif G.paneSet and e.cat=="G" and not e.sourceGauge then set=G.paneSet(p,e,list,rig.body,e.kind~="door") end
+        if set then
+            set.rec=rec rec.set=set skin.sets[#skin.sets+1]=set
+            for _,b in ipairs(set.bones) do skin.bones[#skin.bones+1]=b end
+            for _,q in pairs(set.parts) do rig.kitParts[q]=true if set.kind=="pane" and q~=p then table.insert(skin.glass,q) end end
+        end
         skin.loaded=skin.loaded+1
     end
     skin.hi=skin.loaded skin.paint=meta.livery and G.color(meta.livery) or color
@@ -2458,7 +2380,7 @@ local rest=rigid and p.HasSkinnedMesh
         local fit=self.fit and self.fit[side]
         if fit then hinge=fit.hinge end
         for _,k in ipairs(self.doors[side]) do
-            if k.part.Parent==rig.body then
+            if k.part.Parent==rig.body and not k.gone then
                 local rest=k.cf
                 if fit then local size rest,size=G.doorPart(fit,k.cf,k.size) if (k.part.Size-size).Magnitude>.004 then k.part.Size=size end end
                 k.part.CFrame=frame*hinge*CFrame.Angles(0,ang,0)*sag*hinge:Inverse()*rest
@@ -2485,60 +2407,6 @@ local rest=rigid and p.HasSkinnedMesh
             go(0,1.05,.32) task.wait(.75) go(1.05,0,.38)
             self.swinging=false
         end)
-    end
-    -- Hanging and popped panels (R44): before a panel tears away it hangs on its mounts. The bonnet pops open on its
-    -- rear hinge, the boot lid on its front edge, a bumper drops at the struck end and pulls forward.
-    function skin:hangPanels(v,frame)
-        local hit=v.hit
-        local function pose(code,amount,rot)
-            local b=self.panelBox[code]
-            if not b or self.torn[code] then return end
-            amount=math.max(amount,self.dmg.hangP[code] or 0)
-            if amount<=.01 then return end
-            self.dmg.hangP[code]=amount
-            local pivot,turn
-            if code=="HD" then pivot=Vector3.new(0,b.hi.Y,b.hi.Z) turn=CFrame.Angles(amount*.62,0,0)
-            elseif code=="TK" then pivot=Vector3.new(0,b.hi.Y,b.lo.Z) turn=CFrame.Angles(-amount*.55,0,0)
-            else
-                self.dmg.hangSide=self.dmg.hangSide or {}
-                local left=self.dmg.hangSide[code]
-                if left==nil then left=(hit and hit.x or 0)<0 self.dmg.hangSide[code]=left end
-                local ex=left and b.hi.X or b.lo.X
-                pivot=Vector3.new(ex,(b.lo.Y+b.hi.Y)/2,code=="BF" and b.lo.Z or b.hi.Z)
-                turn=CFrame.new(0,0,(code=="BF" and -1 or 1)*amount*.22)*CFrame.Angles(0,(left and -1 or 1)*amount*.05,(left and 1 or -1)*amount*.17)
-            end
-            local P=CFrame.new(pivot)
-            for _,k in ipairs(b.list) do
-                if not k.gone and k.part.Parent then
-                    if k.e.sourceOpaque and not k.part.DoubleSided then k.part.DoubleSided=true end
-                    k.part.CFrame=frame*P*turn*P:Inverse()*k.cf
-                end
-            end
-        end
-        local f,r=v.front or 0,v.rear or 0
-        pose("HD",math.clamp((f-.3)/.3,0,1))
-        pose("BF",math.clamp((f-.16)/.24,0,1))
-        pose("TK",math.clamp((r-.3)/.3,0,1))
-        pose("BR",math.clamp((r-.16)/.24,0,1))
-    end
-    -- Scratches: painted parts near the dent get a scrape overlay (the paint colour shows through it).
-    function skin:scars(v,frame)
-        local hit=v.hit
-        if not hit or not G.SCRATCH or (hit.power or 0)<22 or self.scarSerial==v.serial then return end
-        self.scarSerial=v.serial
-        local d=self.lastDent
-        if not d then return end
-        for _,k in ipairs(self.parts) do
-            -- panels and doors only: a shell piece spans the whole car and would be scuffed end to end
-            if k.e.cat=="P" and k.e.kind~="shell" and not k.scarred and k.part.Parent and not k.gone then
-                local c,h=k.cf.Position,k.size*.5
-                local q=Vector3.new(math.clamp(d.p.X,c.X-h.X,c.X+h.X),math.clamp(d.p.Y,c.Y-h.Y,c.Y+h.Y),math.clamp(d.p.Z,c.Z-h.Z,c.Z+h.Z))
-                if (q-d.p).Magnitude<d.r*.8 then
-                    k.scarred=true self.dmg.scratched=self.dmg.scratched+1
-                    G.damageOverlay(k.part,k.cf,-d.n,G.SCRATCH,true)
-                end
-            end
-        end
     end
     -- Radiator leak: thin, light-reactive vapor rather than an overbright solid white cloud.
     function skin:steam(v)
@@ -2601,7 +2469,8 @@ local rest=rigid and p.HasSkinnedMesh
             bag.Size=full*.15
             local mesh=Instance.new("SpecialMesh") mesh.MeshType=Enum.MeshType.Sphere mesh.Parent=bag
             bag.CFrame=frame*cf
-            bag.Parent=root
+            bag.Parent=debrisFolder() -- R81: a new piece in the model of the body made the whole body blink
+            task.spawn(function() while bag.Parent and root.PrimaryPart and root.Parent do bag.CFrame=root.PrimaryPart.CFrame*cf task.wait() end if bag.Parent then bag:Destroy() end end)
             pcall(function()
                 local TS=game:GetService("TweenService")
                 local t=TS:Create(bag,TweenInfo.new(.07,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=full})
@@ -2615,123 +2484,8 @@ local rest=rigid and p.HasSkinnedMesh
         end
     end
     -- Crash ------------------------------------------------------------------------------------------------------
-    function skin:apply(v,D)
-        self.struck=true
-        local frame=rig.body.PrimaryPart.CFrame
-        if v.hit and self.lastHit~=v.serial then
-            self.lastHit=v.serial
-            local dent=G.dentFromHit(meta,v.hit)
-            self.lastDent=dent
-            table.insert(self.dents,dent)
-            if #self.dents>10 then
-                table.sort(self.dents,function(a,b) return a.depth>b.depth end)
-                table.remove(self.dents)
-            end
-        end
-        self.roof=math.max(self.roof,v.roofDamage or 0) -- R80: as hard as it came down on it (Dynamics.rolling)
-        local F=G.crushField(meta,self.dents,self.roof)
-        if #self.bones>0 then bend(self.bones,frame,F) end
-        local moved=#self.bones
-        -- through a crushed body one sees sheets from behind: from the first blow on all of them are drawn from both sides
-        if not self.bothSides then
-            self.bothSides=true
-            for _,k in ipairs(self.parts) do if k.e.oneSided and k.part.Parent and k.part:IsA("MeshPart") and not PANE[k.e.cat] then k.part.DoubleSided=true end end
-        end
-        if moved>0 and not meta.doorStatic then
-            self.fit=self.fit or {}
-            for _,side in ipairs({"L","R"}) do if #self.doors[side]>0 and not self.torn["D"..side] then self.fit[side]=G.doorFit(meta,F,side) self:poseDoor(side) end end
-        end
-        local cracks={v.front,v.damage[3],v.damage[4],v.rear}
-        local heading=frame.LookVector
-        local velocity=heading*(v.speed or 0)
-        local power=math.clamp((v.hit and v.hit.force or .4),0,1.5)
-        local shattered=false
-        self:hangPanels(v,frame)
-        self:scars(v,frame)
-local panels={}
-        for _,k in ipairs(self.parts) do
-            local p=k.part
-            if p.Parent and not k.gone then
-                local c=k.cf.Position
-                if k.e.cat=="G" and not k.e.sourceGauge then
-                    local mid=math.abs(c.X)<meta.dims.width*.14
-                    local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
-                    local limit=zone==1 and .7 or .5
-                    if cracks[zone]>limit and p.Transparency<1 then
-                        p.Transparency=1 shattered=true
-                        self.dmg.glass[zone]=2
-                        G.shards(frame,c,Vector3.new(0,.4,c.Z<0 and -1 or 1),velocity,self.paint,.6,true)
-                    elseif cracks[zone]>limit*.42 and not k.cracked and p.Transparency<1 then
-                        -- cracked first (spider web over the pane), shattered only by a heavier hit
-                        k.cracked=true
-                        self.dmg.glass[zone]=math.max(self.dmg.glass[zone] or 0,1)
-                        G.damageOverlay(p,k.cf,G.GLASS_DIR[zone],(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false)
-                    end
-                elseif k.e.panel then
-                    local rule=TEAR[k.e.panel]
-                    if rule and channel(v,rule[1])>rule[2] then
-                        k.gone=true
-                        local out=frame:VectorToWorldSpace(Vector3.new(c.X,0,c.Z))
-                        -- Freeze the actual detached sheet at the moment of separation. Its
-                        -- lattice follows the flying panel, never the surviving car's later dents.
-                        for _,b in ipairs(k.bones) do b.frozen=true end
-                        if k.e.sourceOpaque then p.DoubleSided=true end
-local group=panels[k.e.panel]
-if not group then group={parts={},center=Vector3.zero}panels[k.e.panel]=group end
-group.parts[#group.parts+1]=p group.center+=out
-                        if not self.torn[k.e.panel] then
-                            self.torn[k.e.panel]=true
-                            G.shards(frame,c,Vector3.new(c.X>0 and 1 or c.X<0 and -1 or 0,.3,c.Z<0 and -1 or 1),velocity,self.paint,power,false)
-                        end
-                    end
-                end
-            end
-        end
-        -- Doors: a side hit springs the door on its hinge; a heavy one tears it away.
-for code,group in pairs(panels)do
-local out=group.center/#group.parts out=out.Magnitude>.1 and out.Unit or heading
-local lift=code=="HD"and Vector3.new(0,18,0)or Vector3.new(0,7,0)
-flingPanel(group.parts,frame,velocity*.6,out*(10+power*22)+lift,20)
-end
-        for idx,side in ipairs({"L","R"}) do
-            local dmg=v.damage[side=="L" and 3 or 4] or 0
-            if #self.doors[side]>0 and not self.torn["D"..side] then
-                if dmg>.88 and (v.hit and v.hit.side and (v.hit.power or 0)>95) then
-                    self.torn["D"..side]=true
-local parts={}
-                    for _,k in ipairs(self.doors[side]) do
-                        k.gone=true
-if k.e.cat=="G"then
-G.shards(frame,k.cf.Position,Vector3.new(side=="L"and -1 or 1,.3,0),velocity,self.paint,.5,true)
-k.part:Destroy()
-elseif k.part.Parent then
-                            for _,b in ipairs(k.bones) do b.frozen=true end
-                            if k.e.sourceOpaque then k.part.DoubleSided=true end
-parts[#parts+1]=k.part
-                    end
-end
-flingPanel(parts,frame,velocity*.5,frame:VectorToWorldSpace(Vector3.new(side=="L"and -1 or 1,.35,.2))*(16+power*20),20)
-                elseif dmg>.55 then
-                    self.hang[side]=math.max(self.hang[side],math.clamp((dmg-.55)*1.4,.12,.48))
-                    self:poseDoor(side)
-                end
-            end
-        end
-        self:steam(v)
-        self:airbags(v,frame)
-        if v.hit and self.burst~=v.serial then
-            self.burst=v.serial
-            local h=v.hit
-            local at=h.side and Vector3.new((h.x or 0)<0 and -3.2 or 3.2,2,0) or Vector3.new((h.x or 0)*2.5,1.8,(h.f or 1)>0 and self.front+.5 or -self.front-.5)
-            local normal=h.side and Vector3.new(at.X>0 and 1 or -1,.35,0) or Vector3.new(0,.35,at.Z<0 and -1 or 1)
-            G.shards(frame,at,normal,velocity,self.paint,power,shattered)
-        end
-        return moved
-    end
-    function skin:lights(on,brake)
-        for _,k in ipairs(self.heads) do if k.part.Parent and not k.gone then G.lamp(k.part,k.e.cat,on,false) end end
-        for _,k in ipairs(self.tails) do if k.part.Parent and not k.gone then G.lamp(k.part,k.e.cat,on,brake) end end
-    end
+    function skin:apply(v,D) return G.ownCrash(self,rig,v,D) end -- R81: module Dents
+    function skin:lights(on,brake) G.ownLamps(self,rig,on,brake) end
     function skin:release() self.alive=false end
     function skin:polish() self.lod=0 end
     return skin
@@ -2749,7 +2503,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
     local color=G.color(paint)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
-    local rec={bones={},meta=kit.meta,dents={},lamps={},doors={L={},R={}},glass={}}
+    local rec={bones={},inner={},meta=kit.meta,dents={},sets={},doors={L={},R={}}}
     local calipers={}
     for _,e in ipairs(kit.body) do
         if buildSlice then
@@ -2768,17 +2522,20 @@ local rest=rigid and p.HasSkinnedMesh
             if not rest then for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then d:Destroy() end end end
             list={}
         end
-        for _,b in ipairs(list) do table.insert(rec.bones,b) end
+        for _,b in ipairs(list) do table.insert(G.INNER and G.INNER[e.cat] and rec.inner or rec.bones,b) end
         p.CastShadow=e.cat=="P" or e.cat=="K" or e.cat=="X"
         if e.panel then p:SetAttribute("Panel",e.panel) end
         if e.cat=="G" then p:SetAttribute("Glass",true) end
-        if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) table.insert(rec.lamps,p) end
+        if G.LAMP[e.cat] and e.cat~="A" then p:SetAttribute("Lamp",e.cat) end
         if e.kind=="door" then table.insert(rec.doors[e.side],{part=p,cf=e.cf,size=e.size}) end
         if e.caliperCorner then calipers[#calipers+1]={part=p,cf=e.cf,corner=e.caliperCorner} end
-        if e.cat=="G" and not e.sourceGauge then table.insert(rec.glass,{part=p,cf=e.cf,t=p.Transparency}) end
         p.CanQuery=true
         p.CanCollide=e.cat=="P" or e.cat=="K" or e.cat=="X"
 p.Parent=m
+        local set
+        if G.lampSet and G.LAMP[e.cat] and e.cat~="A" then set=G.lampSet(p,e,list,m)
+        elseif G.paneSet and e.cat=="G" and not e.sourceGauge then set=G.paneSet(p,e,list,m) end
+        if set then rec.sets[#rec.sets+1]=set for _,b in ipairs(set.bones) do rec.bones[#rec.bones+1]=b end if e.kind=="door" then local l=rec.doors[e.side] l[#l].set=set end end
     end
     local made={}
     for corner,list in pairs(kit.wheels) do
@@ -2813,37 +2570,6 @@ m:SetAttribute("NYDDriverWheelMeasured",exact)
     return m
 end
 -- R67: MeshPart.RenderFidelity has no write permission for scripts of a live game (an error every frame); level of detail is left to the engine.
-function G.trafficCrush(obj,d,hit)
-    local rec=G.trafficSkins[obj]
-    if not rec then return false end
-    if hit then
-        table.insert(rec.dents,G.dentFromHit(rec.meta,hit))
-        if #rec.dents>6 then table.remove(rec.dents,1) end
-    end
-    local F=G.crushField(rec.meta,rec.dents,0)
-    bend(rec.bones,obj:GetPivot(),F)
-    if not rec.bothSides then
-        rec.bothSides=true
-        for _,p in ipairs(obj:GetChildren()) do if p:IsA("MeshPart") and p:GetAttribute("OneSided") then p.DoubleSided=true end end
-    end
-    if #rec.bones>0 and not rec.meta.doorStatic then
-        rec.fit={L=G.doorFit(rec.meta,F,"L"),R=G.doorFit(rec.meta,F,"R")}
-        for _,side in ipairs({"L","R"}) do if rec.fit[side] then G.trafficDoor(obj,side,rec.angle and rec.angle[side] or 0) end end
-    end
-    -- street glass: cracks first, then gone (R44)
-    if d then
-        local zones={math.max(d[1] or 0,d[2] or 0),d[3] or 0,d[4] or 0,math.max(d[5] or 0,d[6] or 0)}
-        for _,g in ipairs(rec.glass) do
-            local c=g.cf.Position
-            local mid=math.abs(c.X)<rec.meta.dims.width*.14
-            local zone=(mid and c.Z<-.4) and 1 or (mid and c.Z>.4) and 4 or (c.X<0 and 2 or 3)
-            local a=zones[zone]
-            if a>.62 and g.part.Transparency<1 then g.part.Transparency=1
-            elseif a>.28 and not g.cracked then g.cracked=true G.damageOverlay(g.part,g.cf,G.GLASS_DIR[zone],(zone==1 or zone==4) and G.CRACK_A or G.CRACK_B,false) end
-        end
-    end
-    return true
-end
 -- Swing a street car's front doors (police getting out, a driver pulled out of the car).
 function G.trafficDoor(obj,side,angle)
     local rec=G.trafficSkins[obj]
@@ -2856,25 +2582,11 @@ function G.trafficDoor(obj,side,angle)
     local fit=rec.fit and rec.fit[side]
     if fit then hinge=fit.hinge end
     for _,k in ipairs(rec.doors[side]) do
-        if k.part.Parent==obj and not k.part:GetAttribute("Torn") then
+        if k.part.Parent==obj and not (k.set and k.set.cur=="gone") then
             local rest=k.cf
             if fit then local size rest,size=G.doorPart(fit,k.cf,k.size) if (k.part.Size-size).Magnitude>.004 then k.part.Size=size end end
             k.part.CFrame=frame*hinge*CFrame.Angles(0,a,0)*hinge:Inverse()*rest
         end
-    end
-end
-function G.trafficReset(obj)
-    local rec=G.trafficSkins[obj]
-    if not rec then return end
-    rec.dents={}
-    unbend(rec.bones)
-    if rec.fit then
-        rec.fit=nil rec.angle=nil
-        for _,side in ipairs({"L","R"}) do for _,k in ipairs(rec.doors[side]) do if k.part.Parent==obj and k.size then k.part.Size=k.size k.part.CFrame=obj:GetPivot()*k.cf end end end
-    end
-    for _,g in ipairs(rec.glass or {}) do
-        g.cracked=false g.part.Transparency=g.t
-        for _,d in ipairs(g.part:GetChildren()) do if d.Name=="Cracks" then d:Destroy() end end
     end
 end
 function G.trafficLamps(obj,on,brake)
@@ -2895,39 +2607,21 @@ if cat and not p:GetAttribute("Torn")then G.lamp(p,cat,on,brake)end
 end
 return
 end
-rec.on=on==true rec.brake=brake==true
-    local front
-local hl,hr,tl,tr=false,false,false,false
-local pivot=obj:GetPivot()
-    for _,p in ipairs(rec.lamps) do
-        local cat=p:GetAttribute("Lamp")
-if p.Parent==obj and not p:GetAttribute("Torn")then
-            G.lamp(p,cat,on,brake)
-if p.Transparency<.999 then
-local cf=pivot:ToObjectSpace(p.CFrame)
-local size=p.Size
-local half=.5*(math.abs(cf.RightVector.X)*size.X+math.abs(cf.UpVector.X)*size.Y+math.abs(cf.LookVector.X)*size.Z)
-local l,r=cf.X-half<-.05,cf.X+half>.05
-if cat=="L"or cat=="J"then
-hl=hl or l hr=hr or r
-if not front or p.Size.Magnitude>front.Size.Magnitude then front=p end
-elseif cat=="R"or cat=="V"then tl=tl or l tr=tr or r end
-end
-        end
-    end
+    local hl,hr,tl,tr=G.lampSets(obj,rec,on,brake)
+    local front=hl or hr
     if not rec.glow and (G.quality or 2)>=2 then rec.glow=G.lampGlow(obj.PrimaryPart,rec.meta) end
 G.setGlow(rec.glow,on,brake,not hl,not hr,not tl,not tr)
-if G.lampLight then G.lampLight.street(G,obj,rec,on and front~=nil and not rec.over,rec.meta)end
+if G.lampLight then G.lampLight.street(G,obj,rec,on and front and not rec.over,rec.meta)end
         local beam=rec.beam
 if front and on and(G.quality or 2)>=3 and not beam then
             beam=Instance.new("SpotLight") beam.Face=Enum.NormalId.Front beam.Range=56 beam.Angle=62 beam.Brightness=1.7
             beam.Color=Color3.fromRGB(255,240,214) beam.Shadows=false
-            local holder=obj.PrimaryPart or front
+            local holder=obj.PrimaryPart
             local a=Instance.new("Attachment") a.Name="Beam"
             a.CFrame=holder.CFrame:ToObjectSpace(obj:GetPivot()*CFrame.new(0,rec.meta.dims.height*.32+1.1,rec.meta.dims.front-.6)*CFrame.Angles(-.04,0,0))
             a.Parent=holder beam.Parent=a
             rec.beam=beam
-elseif beam then beam.Enabled=front~=nil and on and(G.quality or 2)>=3 end
+elseif beam then beam.Enabled=front and on and(G.quality or 2)>=3 end
 end
 
 return G
