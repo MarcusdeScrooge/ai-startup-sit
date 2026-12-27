@@ -1,4 +1,4 @@
-local PART={cars88=true}
+local PART={found89=true,gang90=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4698,27 +4698,67 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("cars88",function() 
-local V=Vector3.new local ids={"puck","kasten","stamm","lord","treff","funfer","sek","evo30"}local d_ for _,d in ipairs(R.dealers)do if d.id=="yard"then d_=d end end assert(d_ and d_.open)
-local E_,Y=module("Estate"),module("Yard")local stock=E_.stock(Motors,d_.class)assert(#stock==8,"stock "..#stock)local last=0 local value=module("Life").value
-for k,i in ipairs(stock)do local m=Motors[i]assert(m.id==ids[k],m.id)assert(m.price>last and m.price<=26000)last=m.price report("CARS88",m.title,m.series,m.price,"stolen",value(m),"top",m.top)assert(value(m)<m.price*.75,"cheaper to steal than sense")end
-local cheap=1e9 for i,m in ipairs(Motors)do if not m.hidden and not m.street and(m.price or 0)>0 then cheap=math.min(cheap,m.price)end end assert(cheap==9000)
-local t0=os.clock()while not(G.kit3("evo30_v3")and G.kit3("evo30_t3"))and os.clock()-t0<60 do wait_(.5)end
-for _,id in ipairs(ids)do
-local a,b=G.kit3(id.."_v3"),G.kit3(id.."_t3")assert(a and b,"no body "..id)local m=G.trafficModel3(id.."_t3",0x1265E0)assert(m,"no street car "..id)local n,paint,glass,tris=0,0,0,0
-for _,p in ipairs(m:GetDescendants())do if p:IsA("BasePart")then n+=1 if p:GetAttribute("Glass")or p.Transparency>.2 and p.Transparency<1 then glass+=1 end end end
-local ext=G.V3[id.."_t3"].dims report("CARS88 street",id,"parts",n,"glass",glass,string.format("%.1f x %.1f x %.1f",ext.width,ext.height,ext.rear-ext.front))assert(n>12 and glass>=1 and ext.rear-ext.front>14 and ext.rear-ext.front<19 and ext.height>4.5 and ext.height<6)m:Destroy()
+guard("found89",function() 
+onFoot(Vector3.new(R.origin-427,3.4,1100))live_(3)local p for _,q in ipairs(flow:bays())do if q.car and q.car.Parent and not q.body and(not p or(q.x-v.x)^2+(q.z-v.z)^2<(p.x-v.x)^2+(p.z-v.z)^2)then p=q end end assert(p,"no parked car")
+local pane,panes for _,q in ipairs(p.car:GetDescendants())do if q:IsA("BasePart")and q:GetAttribute("Glass")and q.Transparency<1 then pane=pane or q end end assert(pane,"no glass")
+local cf=p.car:GetPivot()local boom,what for i=1,3 do local ok,b,_,w=flow:shot(pane,pane.Position,1,(cf.Position-pane.Position).Unit,(pane.Position-cf.Position).Unit)assert(ok,"the bullet did nothing")boom,what=b,w end report("FOUND89 glass",pane.Name,pane.Transparency,"boom",boom,what,"body",p.body~=nil)assert(p.body and(pane.Transparency>=1 or pane.Parent==nil or what),"the glass is whole")
+local E_=H.atelier.estate me:SetAttribute("InApartment",false)E_.fromRoof(me,"empire")live_(1.2)local at=player.Character.HumanoidRootPart.Position report("FOUND89 out of the lift",at.X-R.origin,at.Y,at.Z)assert(at.Y<20 and at.Y>0 and(at-R.flatBy.empire.door.Position).Magnitude<30,"not at the door")report("FOUND89 PASS")
+end)
+guard("gang90",function() 
+local Gn=module("Gang")local V=Vector3.new local pr=H.profile[me]
+local t_=1000 local profile,sent={},{}local all_={}local place_={}
+local function person(id)local at={Level=5,OnFoot=true}local p={UserId=id,Name="P"..id,DisplayName="Игрок"..id,Parent=true}function p:GetAttribute(k)return at[k]end function p:SetAttribute(k,x)at[k]=x end profile[p]={cash=0,life={}}all_[#all_+1]=p sent[p]={}return p end
+local guards={group=function(o)o.n=#o.posts o.men=table.create(#o.posts,1)return o end,alive=function(g)return g.n end,remove=function(g)g.gone=true end,alarm=function(g,p)g.angry=p end}
+local hurt_={}local stars_=0
+local S=Gn.server({R=R,players=function()return all_ end,profile=profile,touch=function()end,Economy={add=function(p,n)assert(n==n and n>0)profile[p].cash+=n return profile[p].cash end},Guards=guards,place=function(p)return place_[p]end,wanted=function()stars_+=1 end,hurt=function(p,h,d)hurt_[p]=(hurt_[p]or 0)+d h.Health-=d end,now=function()return t_ end,rnd=Random.new(5)})
+local function go(n,dt)for _=1,n do t_+=dt or 1 S.tick(dt or 1)end end
+local a,b,c_,d=person(1),person(2),person(3),person(4)go(1)
+assert(not S.call(a,"make",99,1).ok and not S.call(a,"make","1",1).ok and not S.call(a,"make",0/0,1).ok and S.call(a,"nonsense")==nil and S.call(a,5)==nil)t_+=1
+assert(S.call(a,"make",1,2).ok)t_+=1 assert(not S.call(a,"make",2,2).ok,"two gangs")assert(not S.call(b,"make",1,3).ok,"same name twice")t_+=1 local id=S.of[a].id
+assert(S.call(b,"join",id).ok and S.of[b]==S.of[a])t_+=1 assert(not S.call(b,"kick",1).ok and not S.call(b,"close",true).ok,"not the boss")t_+=1 assert(S.call(a,"close",true).ok)assert(not S.call(c_,"join",id).ok,"closed")t_+=1
+assert(S.call(a,"ask",3).ok)t_+=1 assert(not S.call(a,"ask",3).ok,"asked twice")assert(S.call(c_,"join",id).ok)t_+=1 assert(S.call(a,"kick",3).ok and not S.of[c_])t_+=1 assert(not S.call(c_,"join",id).ok)t_+=1
+assert(#S.call(a,"view").members==2 and profile[b].life.gang.id==id)assert(S.call(c_,"make",3,4).ok)t_+=1
+all_[1]=table.remove(all_)all_[#all_+1]=nil a.Parent=nil S.gone(a)assert(S.of[b].boss==2,"nobody leads")a.Parent=true S.known[a]=nil all_={a,b,c_,d}go(1)assert(S.of[a]==S.of[b]and#S.here(S.of[a])==2,"did not come back")
+local z=S.zones[1]local mid=z.at.Position place_[a]=mid+V(3,3,0)go(60)assert(z.owner==nil and z.p==0 and z.guard.angry==a,"taken over the heads of the locals")z.guard.n=0
+local n=0 while z.owner==nil and n<100 do go(1)n+=1 end report("GANG90 one takes it in",n,"s")assert(z.owner==S.of[a]and n>=36 and n<=41 and profile[a].cash==600)
+place_[c_]=mid go(120)assert(z.owner==S.of[a],"taken from under the owner")place_[a]=nil z.next=1e9 n=0 while z.owner==S.of[a]and n<100 do go(1)n+=1 end assert(z.owner==S.of[c_]and n<=41,"the stranger cannot take it")
+place_[c_]=nil place_[a]=mid place_[b]=mid go(80)n=0 z.next=1e9 while z.owner~=S.of[a]and n<100 do go(1)n+=1 end report("GANG90 two take it back in",n,"s")assert(n<34)
+z.next=1e9 z.cash=0 profile[a].cash=0 profile[b].cash=0 go(60)assert(math.abs(z.cash-Gn.RATE)<3)go(40*60)assert(z.cash==Gn.TILL)place_[c_]=mid S.fetch(c_,z)assert(profile[c_].cash<=600 and z.cash==Gn.TILL,"a stranger took the till")place_[c_]=nil assert(S.fetch(a,z)==1200 and profile[b].cash==1200 and z.cash==0)assert(S.fetch(a,z)==nil)
+z.next=t_ go(1)assert(z.raid and z.raid.g.n==4)S.fetch(a,z)go(3)z.raid.g.n=0 go(1)assert(z.raid==nil and z.owner and profile[a].cash==1700)z.next=t_ go(2)go(Gn.RAID[3]+2)assert(z.owner==nil and z.guard,"the raid lost")z.guard.n=0 z.next=1e9 go(60)assert(z.owner==S.of[a])z.next=1e9 a.Parent=nil b.Parent=nil S.gone(a)S.gone(b)all_={c_,d}go(200)assert(z.owner==nil,"dead souls hold a district")
+a.Parent=true b.Parent=true S.known[a]=nil S.known[b]=nil all_={a,b,c_,d}go(400)
+local function body()return{Health=100}end place_={}assert(not S.strike(a,b,body(),30),"his own")assert(S.strike(a,c_,body(),30)and math.abs(hurt_[c_]-30*Gn.HURT)<.01)c_:SetAttribute("InApartment",true)assert(not S.strike(a,c_,body(),30))c_:SetAttribute("InApartment",nil)
+assert(not S.call(c_,"peace",true).ok,"peace in the middle of a fight")t_+=40 assert(S.call(c_,"peace",true).ok and not S.strike(a,c_,body(),30)and not S.strike(c_,a,body(),30))t_+=1 S.call(c_,"peace",false)d:SetAttribute("Level",1)S.since[d]=t_ assert(not S.strike(a,d,body(),30),"a newcomer")assert(S.strike(d,a,body(),30)and S.strike(a,d,body(),30),"who began")
+profile[a].cash=0 S.strike(a,c_,body(),30)S.fell(c_)assert(profile[a].cash==200 and a:GetAttribute("Bounty")==300)S.strike(a,c_,body(),30)S.fell(c_)assert(profile[a].cash==200,"paid twice for one man")S.strike(d,a,body(),30)profile[d].cash=0 S.fell(a)assert(profile[d].cash==500 and a:GetAttribute("Bounty")==nil)S.fell(a)assert(profile[d].cash==500)report("GANG90 rules PASS")
+local S_=H.atelier.gang assert(S_,"no gangs on the server")local t0=os.clock()while not(workspace:FindFirstChild("NYDTurf")and G.gangs)and os.clock()-t0<40 do wait_(.5)end local folder=workspace:WaitForChild("NYDTurf",5)assert(folder and#folder:GetChildren()==#Gn.ZONES)
+for _,z in ipairs(S_.zones)do
+local at=z.at.Position onFoot((z.at*CFrame.new(0,3.4,-16)).Position)live_(2.2)local rp=OverlapParams.new()rp.FilterDescendantsInstances={folder,player.Character}rp.FilterType=Enum.RaycastFilterType.Exclude
+for _,p in ipairs(workspace:GetPartBoundsInBox(z.at*CFrame.new(0,6,0),V(31,10,31),rp))do assert(not(p.CanCollide and p.Transparency<.9 and p.Size.Y>.8 and p.Position.Y>1.2)or p:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("Humanoid"),z.def.id.." camp stands in "..p:GetFullName().." "..tostring(z.at:PointToObjectSpace(p.Position)).." "..tostring(p.Size))end
+local ray=RaycastParams.new()ray.FilterDescendantsInstances={player.Character}ray.FilterType=Enum.RaycastFilterType.Exclude local floor_=workspace:Raycast(at+V(0,12,0),V(0,-20,0),ray)assert(floor_ and math.abs(floor_.Position.Y-.5)<.6,z.def.id.." hangs at "..tostring(floor_ and floor_.Position.Y))
+do local m=folder["NYDTurf_"..z.def.id].Room_camp local t1=os.clock()while not m:GetAttribute("Baked")and os.clock()-t1<30 do wait_(.5)end assert((m:GetAttribute("Baked")or 0)>=3,"no picture of the camp")local wall_=folder["NYDTurf_"..z.def.id].Wall
+local gap for _,q in ipairs(m:GetChildren())do if q.Name=="Baked"then local b=(z.at:ToObjectSpace(q.CFrame)).Position gap=(gap or "")..string.format("%.1f %.1f %.1f / ",b.X,b.Y,b.Z)end end if z==S_.zones[1]then report("GANG90 meshes",gap)end
+for _,x in ipairs({{-3.4,-1.5},{4.6,-6.6},{-8.4,-6.4}})do local n=0 for _,o in ipairs(workspace:GetPartBoundsInBox(z.at*CFrame.new(x[1],3.2,x[2]),V(2.4,4.6,2.4)))do if o.Name=="Solid"then n+=1 end end assert(n==0,"a local stands in a thing")end end
+local g=R.greens[z.def.lot]local mid=CFrame.new(R.origin+(g[1]+g[3])/2,0,(g[2]+g[4])/2)*CFrame.Angles(0,z.def.way,0)local shut for x=20,150,6 do for _,p in ipairs(workspace:GetPartBoundsInBox(mid*CFrame.new(0,4,-x),V(7,4,6),rp))do if p.CanCollide and p.Transparency<.9 and p.Size.Y>1.4 and not p:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("Humanoid")then shut=(shut or "")..p.Name.."@"..x.." "end end end
+report("GANG90 camp",z.def.name,"way",shut or "open","locals",H.atelier.guards.alive(z.guard),"of",#z.guard.posts)assert(H.atelier.guards.alive(z.guard)==3,"no locals")
 end
-local fr=E_.frame(R,d_)local ch=onFoot((fr*CFrame.new(0,4,-60)).Position)live_(2)local rp=OverlapParams.new()rp.FilterDescendantsInstances={ch}rp.FilterType=Enum.RaycastFilterType.Exclude
-local yard=workspace:WaitForChild("NYDHall_yard",30)assert(yard)report("CARS88 parts of the yard",#yard:GetDescendants())
-local function free(a,b,size)local bad local n=math.ceil((b-a).Magnitude/2)for j=0,n do local p=a:Lerp(b,j/n)for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p),size,rp))do if o.CanCollide and o.Size.Y>.5 and not o:IsA("Terrain")then bad=o.Name.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)end end end return bad end
-for _,q in ipairs({-1,1})do local bad=free(V(q*30,3.2,-116),V(q*30,3.2,-100),V(17,5,2))assert(not bad,"gate shut: "..tostring(bad))bad=free(V(q*30,3.2,-100),V(q*24,3.2,-6),V(3,5,3))assert(not bad,"way shut: "..tostring(bad))end
-local lamps=0 for _,l in ipairs(yard:GetDescendants())do if l:IsA("Light")then lamps+=1 end end assert(lamps<=14,"lamps "..lamps)
-local y=G.yard assert(y)local home=(fr*Y.DANCER).Position local eye=home+V(40,10,0)y.frame(0,eye)local man=workspace:FindFirstChild("NYDTubeMan")assert(man)local top0,top1,wide=1e9,0,0
-for i=0,600 do y.frame(i/20,eye)assert((y.pts[1]-home).Magnitude<2.2)for k=2,10 do assert(y.pts[k].Y>home.Y+.4,"under the ground")wide=math.max(wide,((y.pts[k]-home)*V(1,0,1)).Magnitude)end top0,top1=math.min(top0,y.pts[10].Y-home.Y),math.max(top1,y.pts[10].Y-home.Y)end
-report("CARS88 tube man",string.format("top %.1f..%.1f, leans %.1f",top0,top1,wide),"parts",#man:GetChildren())assert(top1>14 and top0<13 and wide<15)y.frame(31,home+V(600,0,0))assert(not workspace:FindFirstChild("NYDTubeMan"))
-for _,id in ipairs(ids)do local o=Instance.new("Model")o:SetAttribute("Kit",id.."_t3")local i=G.kindOf(o,1)assert(Motors[i].id==id,"stolen "..id.." is "..tostring(Motors[i].id))o:Destroy()end
-player:SetAttribute("OnFoot",false)frames(4)report("CARS88 PASS")
+local z=S_.zones[1]local cash0,life0=pr.cash,pr.life.gang pr.life.gang=nil me:SetAttribute("Level",9)player:SetAttribute("Level",9)
+local shot,pics=shooter()VIEW=Vector2.new(844,390)local K=G.gangs onFoot((z.at*CFrame.new(0,3.4,-14)).Position)hold_("pistol")live_(1)local a1,a2=K.goal(player.Character.HumanoidRootPart.Position)report("GANG90 line",a1,a2)assert(a1:find(z.def.name)and a2:find("БАНДУ"))shot("phone_turf_line")
+G.career.open("people")G.career.test.page("people","gang")live_(1)
+for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}})do VIEW=Vector2.new(q[2],q[3])live_(.4)if G.career.isOpen()then G.career.close()end G.career.open("people")G.career.test.page("people","gang")live_(.8)shot(q[1].."_gang_none")end
+K.ask("make",3,5)live_(1.2)assert(S_.of[me]and player:GetAttribute("Gang"),"not made: "..tostring(K.notice))
+local bag2=Instance.new("Folder")bag2.Name="GangMate"bag2.Parent=workspace local Players=REAL:GetService("Players")local gch=Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15)gch.Name="GangMateR15"gch.Parent=workspace
+local mate=proxy(bag2,{UserId=7654325,Name="Mate",DisplayName="Соперник",Character=gch,Parent=Players,IsA=function(_,c)return c=="Player"or c=="Instance"end})guestTestPlayers[#guestTestPlayers+1]=mate guestTestOutbox[mate]={}H.profile[mate]={cash=5000,owned={studio=true},life={},gear={},ammo={},rev=0}mate:SetAttribute("OnFoot",true)mate:SetAttribute("Level",9)
+for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}})do VIEW=Vector2.new(q[2],q[3])live_(.4)G.career.close()G.career.open("people")G.career.test.page("people","gang")K.stale()live_(1)shot(q[1].."_gang_mine")local view_=G.career.test.view().root
+for _,o in ipairs(view_:GetDescendants())do if o:IsA("TextButton")and o.Visible and(o.Name:find("^Gang")or o.Name:find("^Turf")or o.Name=="PeaceToggle")and not o:FindFirstAncestor("GangList")then local p0,s0=o.AbsolutePosition,o.AbsoluteSize for _,u in ipairs(view_:GetDescendants())do if u~=o and u:IsA("TextButton")and u.Visible and not u:FindFirstAncestor("GangList")then local p1,s1=u.AbsolutePosition,u.AbsoluteSize assert(p0.X+s0.X<=p1.X+1 or p1.X+s1.X<=p0.X+1 or p0.Y+s0.Y<=p1.Y+1 or p1.Y+s1.Y<=p0.Y+1,q[1]..": "..o.Name.." over "..u.Name)end end end end end
+G.career.close()VIEW=Vector2.new(844,390)
+onFoot((z.at*CFrame.new(0,3.4,-30)).Position)local from=player.Character.HumanoidRootPart.Position gch:PivotTo(CFrame.new(from+V(0,0,-16)))for _,p in ipairs(gch:GetDescendants())do if p:IsA("BasePart")then p.Anchored=p.Name=="HumanoidRootPart"end end live_(.6)local h=gch:FindFirstChildOfClass("Humanoid")h.Health=100
+local function fire()hold_("pistol")local r=pr.ammo and pr.ammo.pistol if r then r.clip=17 AR.held():SetAttribute("Rounds",17)end AR.held():SetAttribute("LoadingUntil",nil)look(gch.UpperTorso.Position)for _=1,4 do AR.fire()live_(.35)end end
+S_.known[mate]=true S_.since[mate]=-1e6 S_.since[me]=-1e6 fire()local left=h.Health report("GANG90 rival after four shots",left)assert(left<100 and left>0,"the bullets do nothing "..left)
+assert(S_.call(mate,"join",S_.of[me].id).ok)h.Health=100 fire()report("GANG90 one of us after four shots",h.Health)assert(h.Health==100,"friendly fire")
+live_(.6)local pl=0 for _ in pairs(K.plates)do pl+=1 end report("GANG90 plates",pl)assert(pl==1,"no name over the head")local pins={}K.pins(pins)assert(#pins==5)
+for _,m in ipairs(z.guard.men)do local hh=m.m and m.m:FindFirstChildOfClass("Humanoid")or m:IsA("Model")and m:FindFirstChildOfClass("Humanoid")if hh then hh.Health=0 end end me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)onFoot((z.at*CFrame.new(0,3.4,-8)).Position)live_(1.5)a1,a2=K.goal(player.Character.HumanoidRootPart.Position)report("GANG90 line",a1,a2)for _=1,45 do if z.owner then break end S_.tick(1)end live_(.6)report("GANG90 taken",z.owner==S_.of[me],z.text.Text,z.paint[1].Color)assert(z.owner==S_.of[me]and z.text.Text=="БЕТОННЫЕ ТИГРЫ")shot("phone_turf_taken")
+z.cash=1000 local c0=pr.cash S_.fetch(me,z)report("GANG90 till",pr.cash-c0)assert(pr.cash-c0==500)live_(.3)
+K.asked={id="x",n=2,c=1,who="Соперник",till=os.clock()+9}for _,q in ipairs({{"phone",844,390},{"port",390,844}})do VIEW=Vector2.new(q[2],q[3])K.card()live_(.2)shot(q[1].."_gang_ask")end K.asked=nil K.card()VIEW=Vector2.new(844,390)
+S_.call(me,"leave")S_.free(z,"test")S_.gone(mate)table.remove(guestTestPlayers,table.find(guestTestPlayers,mate))guestTestOutbox[mate]=nil H.profile[mate]=nil bag2:Destroy()gch:Destroy()pr.cash=cash0 pr.life.gang=life0 player:SetAttribute("OnFoot",false)frames(4)_G.DUMP=table.concat(pics,"\n")report("GANG90 PASS")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
