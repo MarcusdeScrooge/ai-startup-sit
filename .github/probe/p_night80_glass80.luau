@@ -1,4 +1,4 @@
-local PART={roundmerge64=true,farfollowdiag64=true}
+local PART={night80=true,glass80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,145 +4673,53 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("roundmerge64",function()
-local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
-local e=graph.edges[41]assert(not e.road.closed and math.abs(e.len-770)<.01 and e.a.id==34 and e.b.id==12,"actual 5 Ave source edge changed")
-local oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect=flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect
-local a,b,c for _,q in ipairs(oldCars)do if q.id==133 then a=q elseif q.id==207 then b=q elseif q.id==144 then c=q end end
-assert(a and b and c,"actual recorded logical actor IDs missing")
-local oldAuto,oldSend,oldFillAt=G.automatic,flow.send,flow.fillAt
-G.automatic=false G.quality=1 flow.quality=1 G.range=3 flow.reach=1 flow.short=nil flow.enabled=true flow.test=true flow.preview=false flow.footMode=false flow.closed=false flow.protect=0 flow.fillAt=flow.time+10000 flow.send=flow.time+10000
-flow:update(v,1/30,false,D,index,palette[paint])flow.test=false G.people={}flow.things={}flow.sirens={}
-local observer={x=R.origin+174.6,z=3250,y=0,yaw=math.pi,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
-local last={}G._routeDiagRadius=500 G._routePlanDiag=function(q,d)last[q.id]=d end
-local function stage(q,sign,left,lane,desired,speed,round)
-drop(q,e,sign,sign>0 and e.len-left or e.len-left)
-if sign>0 then q.s=e.s0+e.len-left else q.s=e.s0+left end
-q.lanes={4.6,13}q.lane=lane q.desired=desired q.way=0 q.on=true q.blink=0 q.nextShift=flow.time+1000 q.velocity=speed q.goal=speed q.cool=0 q.wreck=nil q.free=nil q.round=round and flow.time+3 or nil q.roundHold=nil position(q)
-assert(show(q,true)and q.obj and q.obj.Parent,"actual Q1 traffic body unavailable")
-return q.obj
+guard("night80",function() 
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-23*60)applyDay(true)flow.protect=flow.time+9 local bad=0
+G.quality=3 flow.quality=3
+for i=1,#Motors do if not Motors[i].hidden and G.sourceReady(Motors[i])then
+index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})v.speed=0 cameraMode=1 setMode()flow.protect=flow.time+5 frames(4)
+local host,list=G.roadLight.parts()local on=0 local why=""
+if not host then why="no light"else
+for _,l in ipairs(list)do for _,s in ipairs({l.near,l.far})do if s.q.Enabled then on+=1 end
+local a,b=s.a.WorldCFrame,s.b.WorldCFrame local dir=(b.Position-a.Position).Unit
+if math.abs(a.UpVector.Y)>.02 or math.abs(a.UpVector:Dot(dir))>.12 then why..=" not flat"end
+if a.Position.Y<.03 or a.Position.Y>1 or b.Position.Y<.03 or b.Position.Y>1.3 then why..=string.format(" height %.2f %.2f",a.Position.Y,b.Position.Y)end
+local rel=host.CFrame:PointToObjectSpace(a.Position)if rel.X*l.side<.8 or rel.Z>rig.skin.meta.dims.front-.2 then why..=string.format(" at %.1f %.1f",rel.X,rel.Z)end
+end end
 end
-local function reset(cars)
-for _,q in ipairs({a,b,c})do detach(q)settle(q)end
-for _,n in ipairs(graph.nodes)do table.clear(n.inside)end flow.cars=cars flow.short=nil flow.reach=1 flow.planAt=0 table.clear(last)
-end
-local function run(label,detour,other,body,otherBody,N)
-assert(not D.meet(detour,other)and not D.meet(other,detour),"actual pre-contact bodies already overlap")
-local satHits,touches,holds,resumes,maxSide,minLat=0,0,0,0,0,1e9
-for i=1,N do
-local oldLane=detour.lane flow:update(observer,1/30,false,D,index,palette[paint])
-assert(detour.obj==body and other.obj==otherBody and body.Parent and otherBody.Parent,"actual bodies detached during reconstruction")
-local f=(detour.x-other.x)*math.sin(other.yaw)-(detour.z-other.z)*math.cos(other.yaw)local r=(detour.x-other.x)*math.cos(other.yaw)+(detour.z-other.z)*math.sin(other.yaw)
-local sat=D.meet(detour,other)~=nil or D.meet(other,detour)~=nil local touch=(math.abs(f)<13.2 and math.abs(r)<5.8 and math.abs(math.cos(detour.yaw-other.yaw))>.9)or(detour.x-other.x)^2+(detour.z-other.z)^2<6.6^2
-if sat then satHits+=1 end if touch then touches+=1 end
-assert(not sat and not touch,"actual detour lane-change body contact: "..label)
-local side=math.abs(detour.lane-oldLane)maxSide=math.max(maxSide,side)minLat=math.min(minLat,math.abs(r))
-if detour.round and detour.roundHold then holds+=1 assert(side<.00001,"detour moved laterally while adjacent corridor held")elseif detour.round and side>.01 then resumes+=1 end
-if i<=2 or i%15==0 then report("ROUNDMERGE64 trace",label,i/30,"f/r",f,r,"v/goal",detour.velocity,detour.goal,other.velocity,other.goal,"lanes",detour.lane,detour.desired,other.lane,other.desired,"round/hold",detour.round~=nil,detour.roundHold,"SAT/touch",sat,touch)end
-if i%15==0 then task.wait()end
-end
-assert(holds>0,"actual occupied desired corridor never held")
-report("ROUNDMERGE64 safe",label,"actual SAT",satHits,"strict touch",touches,"hold frames",holds,"resume frames",resumes,"min lateral",minLat,"max side step",maxSide)
-end
-reset({a,b})
-local ab=stage(a,-1,764,4.6,13,4,true)local bb=stage(b,-1,769,13,13,2,false)
-report("ROUNDMERGE64 initial same direction",a.id,b.id,e.id,"extras",a.extra,b.extra,"lanes",a.lane,a.desired,b.lane)
-run("same direction 133/207",a,b,ab,bb,90)
-reset({a,c})
-ab=stage(a,1,210,4.6,4.6,34,false)local cb=stage(c,-1,585,4.6,-13,22,true)
-report("ROUNDMERGE64 initial opposing",a.id,c.id,e.id,"extras",a.extra,c.extra,"lanes",a.lane,c.lane,c.desired,"pos",a.x-R.origin,a.z,c.x-R.origin,c.z)
-run("opposing negative 144/133",c,a,cb,ab,75)
-reset({a})ab=stage(a,-1,540,4.6,13,4,true)local before=a.lane
-for i=1,20 do flow:update(observer,1/30,false,D,index,palette[paint])assert(a.obj==ab and not a.roundHold,"empty actual desired lane falsely held")end
-assert(a.lane>before+.5,"empty detour did not progress laterally")
-report("ROUNDMERGE64 clear lane",before,a.lane,"same actual body",a.obj==ab)
-reset({a})ab=stage(a,-1,500,4.6,13,0,true)before=a.lane
-local parked={x=a.x+.4,z=a.z-22,y=0,yaw=a.yaw,speed=0,serial=0,side=0,twist=0,mass=1500,damage={0,0,0,0,0,0}}
-local px,pz=parked.x,parked.z assert(not D.meet(parked,a),"actual initial offcenter player overlaps")
-for i=1,60 do
-flow:update(parked,1/30,false,D,index,palette[paint])
-assert(a.obj==ab and not a.roundHold and not D.meet(parked,a),"clear target held by own current-lane obstruction or actual collision")
-assert(math.abs(parked.x-px)<.001 and math.abs(parked.z-pz)<.001,"stationary offcenter player was displaced")
-if i%15==0 then task.wait()end
-end
-assert(a.lane>before+2,"offcenter current-lane obstruction prevented safe lateral departure")
-report("ROUNDMERGE64 offcenter current blocker",before,a.lane,"actual player unchanged/SAT0")
-reset({a,b})stage(a,-1,764,4.6,13,4,false)stage(b,-1,769,13,13,2,false)
-plan(flow,observer,D)assert(not a.roundHold and not b.roundHold,"ordinary lane change treated as active obstruction detour")
-report("ROUNDMERGE64 ordinary lane control",a.roundHold,b.roundHold)
-G._routePlanDiag=nil G._routeDiagRadius=nil
-for _,q in ipairs({a,b,c})do detach(q)settle(q)end
-flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect=oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect flow.quality=oldQ G.automatic,flow.send,flow.fillAt=oldAuto,oldSend,oldFillAt
-report("ROUNDMERGE64 PASS actual same-direction and opposing negative round collision avoidance, clear target and offcenter obstruction progress, ordinary lane unchanged")
+local spots=0 for _,l in ipairs(rig.lamps)do if l.Parent and l.Enabled then local r=rig.body.PrimaryPart.CFrame:PointToObjectSpace(l.Parent.Position)spots+=1 if r.Z>rig.skin.meta.dims.front-.3 then why..=" lamp inside the nose"end end end
+if on~=4 or spots~=2 or why~=""then bad+=1 report("LIGHT80",Motors[i].name,"patches",on,"lamps",spots,why)end
+if i%6==0 then task.wait()end
+end end
+report("LIGHT80 cars with a fault",bad)assert(bad==0,"lights")
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})frames(3)local _,list=G.roadLight.parts()local function n()local k=0 for _,l in ipairs(list)do if l.near.q.Enabled then k+=1 end if l.far.q.Enabled then k+=1 end end return k end
+v.damage[1]=.8 frames(3)assert(n()==2 and not list[1].near.q.Enabled,"a broken lamp still shines")v.damage[1]=0 frames(2)command("lamps")frames(3)assert(n()==0,"off")command("lamps")frames(3)assert(n()==4)G.lampChoice=nil
+v.tumble=nil D.tumble(v,spec,{vx=70,vz=0,trip=.9,roll=1.5,vy=4})frames(3)assert(n()==0,"light of a rolling car")place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})frames(3)assert(n()==4)
+local t0=os.clock()for _=1,400 do G.roadLight.tick(1/60,CFrame.new(v.x,.03,v.z)*CFrame.Angles(0,-v.yaw,0),true,true,true,true)end report("LIGHT80 one frame of light costs",string.format("%.3f ms",(os.clock()-t0)/400*1000))
+wait_(4)local cars,pools,glow,wrong=0,0,0,0 for _,a in ipairs(flow.cars)do local rec=a.obj and G.trafficSkins[a.obj]if rec then cars+=1 if rec.pool and rec.pool.q.Enabled then pools+=1 local w=rec.pool.a.WorldCFrame if math.abs(w.UpVector.Y)>.1 or w.Position.Y>a.y+1.2 or a.obj:GetPivot():PointToObjectSpace(rec.pool.b.WorldPosition).Z>-40 then wrong+=1 end end if rec.glow and rec.glow.head[1].gui.Enabled then glow+=1 end end end
+report("LIGHT80 street cars",cars,"with light on the road",pools,"with glare",glow,"wrong",wrong)assert(cars>4 and pools>cars*.6 and wrong==0,"street lights")
+local g=rig.glow if g then local eye=rig.body.PrimaryPart.CFrame*Vector3.new(0,2,-40)g.h=nil G.lampLight.tick(G,1,eye)local f=g.head[1].img.ImageTransparency g.h=nil G.lampLight.tick(G,1,rig.body.PrimaryPart.CFrame*Vector3.new(0,6,30))local b=g.head[1].img.ImageTransparency report("LIGHT80 glare from the front",string.format("%.2f",f),"from behind",string.format("%.2f",b))assert(f<.3 and b>.97)end
+G.quality=1 frames(3)wait_(1)G.quality=2 frames(3)
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)applyDay(true)frames(4)assert(n()==0,"light at noon")report("LIGHT80 PASS")
 end)
-guard("farfollowdiag64",function()
-local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
-local e=graph.edges[9]assert(e.road.closed and e.a.id==9 and e.b.id==10,"actual measured ring edge changed")
-local oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect=flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect
-local a,b
-for _,q in ipairs(oldCars)do if q.id==256 then a=q elseif q.id==118 then b=q end end
-assert(a and b,"actual measured logical IDs missing")
-local oldAuto=G.automatic G.automatic=false
-G.quality=4 flow.quality=4 G.range=3 flow.reach=1 flow.short=nil flow.enabled=true flow.test=true flow.preview=false flow.footMode=false flow.closed=false flow.protect=0 flow.fillAt=flow.time+10000
-local oldSend=flow.send flow.send=flow.time+10000 
-flow:update(v,1/30,false,D,index,palette[paint])flow.test=false
-flow.cars={a,b}G.people={}flow.things={}flow.sirens={}
-for _,n in ipairs(graph.nodes)do table.clear(n.inside)end
-local observer={x=R.origin+1835.4,z=4060,y=0,yaw=math.pi,speed=0,serial=0}
-for _,q in ipairs(flow.cars)do
-local left=q==a and 205 or 235
-drop(q,e,1,e.len-left)q.lanes={8,19}q.lane=8 q.desired=8 q.way=0 q.on=true q.blink=0 q.nextShift=flow.time+10000
-q.cruise=(q==a and 25.6669 or 39.06)/.62 q.velocity=q==a and 25.6669 or 39.06 q.goal=q.velocity position(q)
-assert(show(q,true)and q.obj and q.obj.Parent,"actual pooled traffic body unavailable")
-end
-flow.short=nil flow.reach=1 flow.planAt=0
-local function dist(q)return math.sqrt((q.x-observer.x)^2+(q.z-observer.z)^2)end
-local farA,farB=dist(a),dist(b)local retain=(215+4*109)*(.7+.15*3)*1.12
-assert(farA>800 and farB>800 and farA<retain and farB<retain,"fixture not in measured far-visible band")
-local last={}G._routeDiagRadius=1200 G._routePlanDiag=function(q,d)last[q.id]=d end
-plan(flow,observer)
-report("FARFOLLOW64 initial","actual IDs",a.id,b.id,"distances",farA,farB,"retention",retain,"gap",a.s-b.s,"goals",a.goal,b.goal,"planned",last[a.id]~=nil,last[b.id]~=nil,"planner radius",flow.planRadius)
-assert(last[a.id]and last[b.id]and last[b.id].leader==a.id and b.goal<39.06 and flow.planRadius>=farA+129 and flow.planRadius<=retain+166,"far actual visible follower/leader excluded from bounded normal planner")
-local minGap=1e9 local timeMin=0 local touch=false local bothFrames=0 local total,peak=0,0
-for i=1,90 do
-local t=os.clock()flow:update(observer,1/30,false,D,index,paint)local ms=(os.clock()-t)*1000 total+=ms peak=math.max(peak,ms)
-if i<=2 or i%15==0 then report("FARFOLLOW64 render trace",i,"attached",a.obj~=nil,b.obj~=nil,"distances",dist(a),dist(b),"reach",flow.reach,"q",G.quality)end
-if a.obj and b.obj and a.e==b.e and a.sign==b.sign then
-bothFrames+=1 local f=(a.x-b.x)*math.sin(b.yaw)-(a.z-b.z)*math.cos(b.yaw)local r=(a.x-b.x)*math.cos(b.yaw)+(a.z-b.z)*math.sin(b.yaw)
-if math.abs(f)<minGap then minGap=math.abs(f)timeMin=i/30 end
-if math.abs(f)<13.2 and math.abs(r)<5.8 then touch=true end
-if i==1 or i%15==0 then report("FARFOLLOW64 sample",i/30,"distances",dist(a),dist(b),"separation",f,r,"v/goal",a.velocity,a.goal,b.velocity,b.goal,"planned leader",last[a.id]~=nil,"follower",last[b.id]~=nil,"follower front",last[b.id]and last[b.id].leader)end
-end
-if i%15==0 then task.wait()end
-end
-report("FARFOLLOW64 candidate","both visible frames",bothFrames,"min gap",minGap,"time",timeMin,"touch",touch,"inclusive update mean/peak ms",total/90,peak)
-assert(bothFrames>20,"actual visible traffic stress not exercised")
-assert(not touch and minGap>=13.2,"actual outer rendered same-lane follower touched leader")
-G.range=5 flow.reach=1 flow.short=nil flow.planAt=0
-local e2=graph.edges[10]assert(e2.road.closed,"actual adjacent ring edge missing")
-detach(b)settle(a)settle(b)
-local foundA,foundB=nil,nil
-for u=20,e2.len-30,5 do
-drop(a,e2,1,u)a.lanes={8,19}a.lane=8 a.desired=8 position(a)
-local d=dist(a)
-if not foundA and d>1010 and d<1048 then foundA=u end
-if foundA and u>foundA+35 and d>1070 and d<1120 then foundB=u break end
-end
-assert(foundA and foundB,"actual adjacent high-range neighbour fixture unavailable")
-drop(a,e2,1,foundA)drop(b,e2,1,foundB)
-for _,q in ipairs({a,b})do q.lanes={8,19}q.lane=8 q.desired=8 q.way=0 q.on=true q.blink=0 q.nextShift=flow.time+10000 q.velocity=22 q.goal=22 position(q)end
-assert(show(a,true)and a.obj and not b.obj,"actual attached/invisible neighbour setup")flow.short=nil flow.reach=1 table.clear(last)
-plan(flow,observer)assert(last[a.id]and last[b.id]and flow.planRadius>990 and flow.planRadius<=((215+4*109)*(.7+.15*5)*1.12+166),"actual high-range invisible safety neighbour excluded or unbounded")
-local x,z=b.x,b.z b.refresh=flow.time+100 flow:update(observer,1/30,false,D,index,paint)
-local stepped=math.sqrt((b.x-x)^2+(b.z-z)^2)assert(stepped>.1 and not b.obj,"planned outer invisible neighbour still used coarse stale position")
-report("FARFOLLOW64 high range",dist(a),dist(b),"planner radius",flow.planRadius,"unrendered actual neighbour per-step movement",stepped)
-for _,q in ipairs({1,2})do G.quality=q G.range=3 table.clear(last)plan(flow,observer)assert(flow.planRadius==800 and not last[a.id]and not last[b.id],"LOW/MEDIUM default planner changed")end
-G.quality=4 G.range=3 table.clear(last)plan(flow,observer)assert(flow.planRadius==800 and not last[a.id]and not last[b.id],"stale attached outside full current band expanded planner unbounded")
-report("FARFOLLOW64 LOW/MEDIUM/default and stale far cap exact 800")
-G._routePlanDiag=nil G._routeDiagRadius=nil
-detach(a)detach(b)settle(a)settle(b)
-flow.cars,G.people,flow.things,flow.sirens,flow.enabled,flow.test,flow.preview,flow.footMode,G.range,G.quality,flow.reach,flow.closed,flow.protect=oldCars,oldPeople,oldThings,oldSirens,oldEnabled,oldTest,oldPreview,oldFoot,oldRange,oldQ,oldReach,oldClosed,oldProtect flow.quality=oldQ flow.send=oldSend G.automatic=oldAuto
-report("FARFOLLOW64 PASS actual far-visible same-lane follow, high-range fine neighbour, exact LOW/MEDIUM default radius, bounded stranded model")
+guard("glass80",function() 
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)applyDay(true)local n,bad,late=0,0,0
+for i=1,#Motors do if(Motors[i].street or not Motors[i].hidden)and G.sourceReady(Motors[i])and not Motors[i].sourceCabin then
+index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})v.speed=0 flow.protect=flow.time+5 frames(2)local before={}for _,k in ipairs(rig.skin.parts)do before[k.part]={k.part.Material,k.part.Transparency,k.part.Reflectance}end
+cameraMode=3 setMode()local t=os.clock()while not(rig.cabin and rig.cabin.inside)and os.clock()-t<25 do rig.cabin.again=0 frames(2)task.wait(.2)end
+local c=rig.cabin if not c or not c.inside then late+=1 report("GLASS80 no cabin",Motors[i].name)cameraMode=1 setMode()continue end
+frames(3)n+=1 local why=""local s=c.shield or{}
+if#s~=8 then why..=" screen parts "..#s end if c.guis.mirror or c.model:FindFirstChild("Face_mirror")then why..=" mirror"end
+local ws for _,q in ipairs(s)do if q.p.Name:find("^C_ws_")then ws=q.p end end
+if ws then local body=rig.body.PrimaryPart.CFrame local r=body:PointToObjectSpace(ws.Position)local e=c.eyeAt if r.Z>e.Z-.4 or r.Z<e.Z-7 or ws.Size.X<2.6 or math.abs(r.X)>.5 then why..=string.format(" pane at %.1f %.1f %.1f size %.1f",r.X,r.Y,r.Z,ws.Size.X)end if math.abs(ws.Transparency-.9)>.01 then why..=" pane too thick"end else why..=" no pane"end
+if not(c.dust and c.dust.Texture:find("120119847086735"))then why..=" no dust"end
+local side,solid=0,0 for _,q in ipairs(c.clear or{})do side+=1 local real=1-(1-q.p.Transparency)*(1-q.p.LocalTransparencyModifier)if real<.7 or real>.97 then solid+=1 end end if side<2 then why..=" windows "..side end if solid>0 then why..=" solid windows "..solid end
+rig:camera(true)frames(1)for _,q in ipairs(c.clear or{})do if math.abs(q.p.LocalTransparencyModifier-q.l)>.002 then why..=" window lost"break end end
+if rig.skin.dmg then rig.skin.dmg.glass[1]=2 c.slow=9 c.clock=9 frames(3)if ws and ws.Transparency<1 then why..=" pane stays after it is gone"end rig.skin.dmg.glass[1]=0 c.slow=9 c.clock=9 frames(3)if ws and ws.Transparency==1 then why..=" pane does not come back"end end
+cameraMode=1 setMode()frames(2)for _,k in ipairs(rig.skin.parts)do local b=before[k.part]if b and k.part.Parent and(k.part.Material~=b[1]or math.abs(k.part.Transparency-b[2])>.001 or k.part.LocalTransparencyModifier~=0)then why..=" outside changed: "..k.part.Name break end end
+if why~=""then bad+=1 report("GLASS80",Motors[i].name,why)end
+end end
+report("GLASS80 cockpits",n,"with a fault",bad,"not loaded",late)assert(n>8 and bad==0,"glass")report("GLASS80 PASS")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
