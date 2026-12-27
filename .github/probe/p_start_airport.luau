@@ -1,4 +1,4 @@
-local PART={rise=true,entrances=true}
+local PART={start=true,airport=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4745,57 +4745,76 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
+guard("airport",function()
+local X=R.origin
+local entry
+for _,q in ipairs(R.extra)do if q.id=="liberty"then entry=q end end
+assert(entry and entry.p.X==X+5600)
+local A=G.airport
+local Ch=module("Chase")
+local net=chase.net
+local e,s=net.locate(X+2400,2600)
+local g,t=net.locate(X+5600,2600)
+local legs,len,_,ok=Ch.route(net,e,s,1,g,t,{reach=4000})
+report("FIELD police route",#legs,len,ok)
+assert(ok and math.abs(len-3200)<5)
+for _,speed in ipairs({60,200})do
+for _,dir in ipairs({1,-1})do
+local x=dir==1 and 2350 or 5600
+local z=2600+dir*9
+local car=D.start({x=X+x,z=z,y=0,yaw=math.pi/2*dir})
+local peak,grade,jump=0,0,0
+for j=1,math.ceil(3260*120/speed)do
+local y,px=car.y,car.x
+car.speed=speed car.travel=car.yaw
+D.step(R,Motors[1],car,0,0,false,1/120)
+peak=math.max(peak,car.y)
+grade=math.max(grade,math.abs(car.grade))
+jump=math.max(jump,math.abs(y-car.y))
+assert((car.x-px)*dir>speed/150 and car.serial==0 and car.y>-.6 and not car.airborne,"bridge contact at "..(car.x-X).." y "..car.y.." z "..car.z.." serial "..car.serial.." air "..tostring(car.airborne).." step "..(car.x-px).." wall "..(car.obstacle and string.format("%.0f %.0f half %.0f %.0f y %.1f..%.1f",car.obstacle.x-X,car.obstacle.z,car.obstacle.a,car.obstacle.b,car.obstacle.base,car.obstacle.top)or"-"))
+if j%240==0 then task.wait()end
+end
+report("FIELD crossing",speed,dir,car.x-X,peak,grade,jump)
+assert(peak>36 and peak<39 and jump<.18)
+end
+end
+local floor=workspace:FindFirstChild("LibertyGround")
+assert(floor,"no pedestrian deck")
+local rp=RaycastParams.new()rp.RespectCanCollide=true
+for x=2830,4500,4 do
+local y=R.viaduct(X+x)
+local ray=workspace:Raycast(Vector3.new(X+x,y+3,2607),Vector3.new(0,-5,0),rp)
+assert(ray and math.abs(ray.Position.Y-y)<.26,"missing server slab "..x)
+end
+for z=2450,2560,2 do
+local ray=workspace:Raycast(Vector3.new(X+5600,6,z),Vector3.new(0,-9,0),rp)
+assert(ray and math.abs(ray.Position.Y)<.3,"entrance "..z)
+end
+assert(not workspace:Raycast(Vector3.new(X+5600,3,2550),Vector3.new(0,0,-94),rp),"closed entrance")
+local v0={x=X+5600,z=2450}
+for i=1,90 do A.tick(v0,.08)if i%6==0 then task.wait()end end
+report("FIELD hall",#A.people,#A.bags,#A.tiles,"planes",A.a~=nil,A.b~=nil,A.fly~=nil,"announcement",A.pa.IsLoaded)
+assert(#A.people>=8 and#A.bags==6 and A.a and A.b and A.fly)
+local seen={}
+place({x=X+3610,z=2609,y=37,yaw=math.pi/2})
+for i=1,360 do
+frames(1,1/30,8)
+for _,a in ipairs(flow.cars)do
+if a.x and a.x>X+2990 and a.x<X+4240 and math.abs(a.z-2600)<28 then
+local y=R.viaduct(a.x)
+assert(math.abs(a.y-y)<.5,"floating traffic")
+seen[a.id]=true
+end
+end
+if i%30==0 then task.wait()end
+end
+report("FIELD traffic",next(seen))
+assert(next(seen),"no bridge traffic")
+A.tick({x=X,z=1100},.1)
+assert(not A.zones.hall and not A.zones.plaza and not A.zones.field)
+report("FIELD PASS")
+end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("rise",function()
-local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and G.estate and G.rise and G.career and G.career.state)and os.clock()-t0<60 do wait_(.5)end wait_(1)
-local Rise=module("Rise")local L=Rise.ladder(R)report("rungs",#L,"mine",Rise.rung(R,player),"next",Rise.next(R,player)and Rise.next(R,player).title,"walls",#(G.fame or{}),"Owned",player:GetAttribute("Owned"))
-player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("OnFoot",true)player:SetAttribute("NoCar",false)G.limbo=false wait_(.3)
-for _,f in ipairs(L)do
-near((f.door*CFrame.new(0,0,-12)).Position)for _=1,16 do frames(3)task.wait(.06)end
-local pts={}for k=0,40 do pts[#pts+1]=Rise.path(f,k/40).Position end
-local lo,hi=pts[1],pts[1]for _,q in ipairs(pts)do lo=lo:Min(q)hi=hi:Max(q)end
-local bad={}for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(player.Character)and not(p.Parent and p.Parent.Name:find("Walker"))then local r=p.Size.Magnitude/2+1 local c=p.Position if c.X+r>lo.X and c.X-r<hi.X and c.Y+r>lo.Y and c.Y-r<hi.Y and c.Z+r>lo.Z and c.Z-r<hi.Z then
-for n,q in ipairs(pts)do local o=p.CFrame:PointToObjectSpace(q)if math.abs(o.X)<p.Size.X/2+.6 and math.abs(o.Y)<p.Size.Y/2+.6 and math.abs(o.Z)<p.Size.Z/2+.6 then bad[#bad+1]=string.format("k%.2f in %s %s %.0fx%.0fx%.0f",(n-1)/40,p.Parent and p.Parent.Name or "?",p.Name,p.Size.X,p.Size.Y,p.Size.Z)break end end end end end
-report("flight",f.id,"inside something",#bad,table.concat(bad," ; ",1,math.min(3,#bad)))
-end
-local pr=H.profile[me]pr.cash=2000000 local f=R.flatBy.lot144 near((f.door*CFrame.new(0,0,-5)).Position)wait_(.3)
-local buy=press("Купить",f.title)wait_(1.5)if buy then buy()wait_(.3)buy()end wait_(1.3)
-report("bought",pr.owned.loft,"flight planned",G.rise.want~=nil or G.rise.playing,"salute",workspace:FindFirstChild("NYDSalute")~=nil)
-local n0=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n0+=1 end end
-local t=os.clock()while not G.rise.playing and os.clock()-t<6 do wait_(.1)end
-local n1=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n1+=1 end end
-report("flight runs",G.rise.playing,"screens before",n0,"during",n1,"menu",street.menu)local ys={}t=0 while G.rise.playing and t<14 do frames(6)t+=.2 if math.floor(t*10)%20==0 then ys[#ys+1]=math.floor(_G.NYDCAM().CFrame.Position.Y)end end
-local n2=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n2+=1 end end
-report("flight over after",string.format("%.1f",t),"heights",table.concat(ys," "),"screens after",n2,"menu",street.menu,"rung",Rise.rung(R,player),"wants more",G.rise.want~=nil)
-report("again",G.rise.play(f))frames(20)player:SetAttribute("OnFoot",false)wait_(.5)report("in the car: playing",G.rise.playing,"menu",street.menu)player:SetAttribute("OnFoot",true)wait_(.4)
-frames(60)local W=G.rise.test.walls for i,w in ipairs(W)do report("wall",i,w.f.Visible,w.a.Text,"|",w.name.Text,"|",w.home.Text,"|",w.car.Text)end
-for _,vw in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do VIEW=vw wait_(.5)G.career.open("levels")frames(3)local box_=G.career.test.view()report("page",vw.X,box_~=nil,"error none")G.career.close()frames(2)end
-end)
-guard("entrances",function()
-local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and G.estate)and os.clock()-t0<60 do wait_(.5)end wait_(1)
-player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("OnFoot",true)G.limbo=false
-local function hits(cf,size,own)
-local L={}local reach=size.Magnitude/2
-for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(own or player.Character)and not p:IsDescendantOf(player.Character)and not p:IsA("Terrain")and p.CastShadow~=nil then
-local r=cf:ToObjectSpace(p.CFrame)if r.Position.Magnitude<reach+p.Size.Magnitude/2 then
-local h=p.Size/2 local x=math.abs(r.RightVector.X)*h.X+math.abs(r.UpVector.X)*h.Y+math.abs(r.LookVector.X)*h.Z local y=math.abs(r.RightVector.Y)*h.X+math.abs(r.UpVector.Y)*h.Y+math.abs(r.LookVector.Y)*h.Z local z=math.abs(r.RightVector.Z)*h.X+math.abs(r.UpVector.Z)*h.Y+math.abs(r.LookVector.Z)*h.Z
-if math.abs(r.X)<size.X/2+x and math.abs(r.Y)<size.Y/2+y and math.abs(r.Z)<size.Z/2+z then
-local pr=p.Parent L[#L+1]={string.format("%s/%s %s %.1fx%.1fx%.1f front %.1f x %.0f..%.0f y %.0f..%.0f %s",pr and pr.Name or "?",p.Name,p.Material.Name,p.Size.X,p.Size.Y,p.Size.Z,-(r.Z-z-size.Z/2),r.X-x,r.X+x,r.Y-y+size.Y/2,r.Y+y+size.Y/2,p.CanCollide and "SOLID"or ""),r.Z-z}
-end end end end
-table.sort(L,function(a,b)return a[2]<b[2]end)return L
-end
-for _,f in ipairs(R.flats)do
-near((f.door*CFrame.new(0,0,-14)).Position)for _=1,30 do frames(3)task.wait(.08)end
-local own=workspace:FindFirstChild("NYDPortal_"..f.id)
-for _,w in ipairs({{"door",f.door,14},{"gate",module("Estate").gate(f),15}})do
-local L=hits(w[2]*CFrame.new(0,6.5,-5.4),Vector3.new(w[3],11.5,9),own)
-local far={}for z=10,40,3 do local at=(w[2]*CFrame.new(0,8,-z)).Position for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and p.Size.Y>16 and p.Size.Magnitude>40 then local o=p.CFrame:PointToObjectSpace(at)if math.abs(o.X)<p.Size.X/2 and math.abs(o.Y)<p.Size.Y/2 and math.abs(o.Z)<p.Size.Z/2 then far[#far+1]=z break end end end end report("WAY",f.id,w[1],#far==0 and "open for 40 studs"or "BLOCKED at "..far[1])
-report("ENTRANCE",f.id,w[1],"foreign parts",#L)for i=1,math.min(#L,9)do report("   ",L[i][1])end
-end
-end
-for _,f in ipairs(R.flats)do local p=(f.door*CFrame.new(0,0,-14)).Position local e,d=R.near(p.X,p.Z)report("kerb",f.id,"14 studs out: distance to the road axis",d and math.floor(d),"half width",e and math.floor(e.w or 0),"kerb",e and e.curb)
-local rp=RaycastParams.new()rp.FilterDescendantsInstances={player.Character}for _,y in ipairs({1.5,3,5})do local h=workspace:Raycast((f.door*CFrame.new(1.5,y,-14)).Position,f.door.LookVector*-14,rp)report("   to the leaf at",y,h and string.format("%.1f",h.Distance),h and h.Instance:GetFullName())end end
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
