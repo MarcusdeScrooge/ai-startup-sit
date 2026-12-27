@@ -1,4 +1,4 @@
-local PART={start=true,boutiquepreview64=true,boutiqueavatar64=true,boutiquelod=true,facadefinish=true}
+local PART={start=true,home=true,entrances=true,rob=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4471,6 +4471,42 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("home",function()
+VIEW=Vector2.new(844,390)wait_(2)
+local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end
+report("city built in",string.format("%.1f",os.clock()-t0))status("arrival")
+local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
+for _,f in ipairs(R.flats)do
+local m=workspace:FindFirstChild("NYDApartment_"..f.id)
+report("flat",f.id,m and#m:GetDescendants()or "NONE")
+end
+local p=player.Character.HumanoidRootPart.Position
+local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)report("floor under the player",hit and hit.Instance.Name,hit and hit.Distance)
+local go=press("паркинг")or press("Паркинг")report("lift",go~=nil)if go then go()end wait_(2)status("car park")report("cars",shown_())
+H.profile[me].owned.gelande=true H.profile[me].owned.spectra=true player:SetAttribute("Owned",'["kanzo","gelande","spectra"]')wait_(2)report("three cars",shown_())
+G.estateNet:FireServer("tune","spectra")wait_(1.5)status("studio")command("paint12")frames(3)command("rims")frames(3)command("paint10")frames(3)
+command("park")wait_(1.5)status("back in the car park")report("paints",player:GetAttribute("Paints"))
+G.estateNet:FireServer("drive","spectra")wait_(1.5)status("drive out")report("hit",v.serial,"speed",math.floor(v.speed),"paint",paint)
+down[Enum.KeyCode.W]=true frames(120)down[Enum.KeyCode.W]=nil status("after 4 s of gas")report("crash serial",v.serial)
+command("garage")frames(5)report("nav",G.life and G.life.nav and G.life.nav.name)command("garage")wait_(1.5)status("home at once")
+G.estateNet:FireServer("drive","kanzo")wait_(1.5)local g=G.estate.homeGate()place({x=g.p.X,y=0,z=g.p.Z,yaw=g.yaw})v.speed=0 wait_(1)
+local text,fn=G.estate.offer(v.x,v.z)report("gate offer",text,fn~=nil,"action",G.life.action~=nil)if G.life.action then G.life.action()end wait_(1.5)status("driven in")
+local up=press("квартир")or press("Квартир")report("lift up",up~=nil)if up then up()end wait_(1)status("flat")
+local out=press("Выйти",nil,60)or press("улиц",nil,60)report("door",out~=nil)if out then out()end wait_(1)status("street")
+H.profile[me].cash=9e7 for i,m in ipairs(Motors)do if not m.street then H.profile[me].owned[m.id]=true end end
+player:SetAttribute("Owned","["..(function()local t={}for i,m in ipairs(Motors)do if not m.street then t[#t+1]='"'..m.id..'"'end end return table.concat(t,",")end)().."]")
+for _,f in ipairs(R.flats)do if f.price>0 and not f.house then
+near(f.door.Position)wait_(.3)
+local q,d=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.3)end
+local e=press("Войти",f.title)if e then e()end wait_(1.6)
+local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
+report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)
+report("   park",player:GetAttribute("InParking"),"cars",(shown_()))G.estateNet:FireServer("drive","regent")wait_(1.2)status("   out")local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110)down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind)v.speed=0 wait_(.3)footAction()wait_(1)
+end end
+for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}})do player:SetAttribute("OnFoot",false)wait_(.5)place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0})wait_(1.5)local on,off,parts=0,0,0 for _,f in ipairs(R.flats)do for _,k in ipairs({"NYDApartment_","NYDParking_"})do local m=workspace:FindFirstChild(k..f.id)if m then on+=1 parts+=#m:GetDescendants()else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts)end
+status("end")
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4555,6 +4591,31 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("entrances",function()
+local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and G.estate)and os.clock()-t0<60 do wait_(.5)end wait_(1)
+player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("OnFoot",true)G.limbo=false
+local function hits(cf,size,own)
+local L={}local reach=size.Magnitude/2
+for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(own or player.Character)and not p:IsDescendantOf(player.Character)and not p:IsA("Terrain")and p.CastShadow~=nil then
+local r=cf:ToObjectSpace(p.CFrame)if r.Position.Magnitude<reach+p.Size.Magnitude/2 then
+local h=p.Size/2 local x=math.abs(r.RightVector.X)*h.X+math.abs(r.UpVector.X)*h.Y+math.abs(r.LookVector.X)*h.Z local y=math.abs(r.RightVector.Y)*h.X+math.abs(r.UpVector.Y)*h.Y+math.abs(r.LookVector.Y)*h.Z local z=math.abs(r.RightVector.Z)*h.X+math.abs(r.UpVector.Z)*h.Y+math.abs(r.LookVector.Z)*h.Z
+if math.abs(r.X)<size.X/2+x and math.abs(r.Y)<size.Y/2+y and math.abs(r.Z)<size.Z/2+z then
+local pr=p.Parent L[#L+1]={string.format("%s/%s %s %.1fx%.1fx%.1f front %.1f x %.0f..%.0f y %.0f..%.0f %s",pr and pr.Name or "?",p.Name,p.Material.Name,p.Size.X,p.Size.Y,p.Size.Z,-(r.Z-z-size.Z/2),r.X-x,r.X+x,r.Y-y+size.Y/2,r.Y+y+size.Y/2,p.CanCollide and "SOLID"or ""),r.Z-z}
+end end end end
+table.sort(L,function(a,b)return a[2]<b[2]end)return L
+end
+for _,f in ipairs(R.flats)do
+near((f.door*CFrame.new(0,0,-14)).Position)for _=1,30 do frames(3)task.wait(.08)end
+local own=workspace:FindFirstChild("NYDPortal_"..f.id)
+for _,w in ipairs({{"door",f.door,14},{"gate",module("Estate").gate(f),15}})do
+local L=hits(w[2]*CFrame.new(0,6.5,-5.4),Vector3.new(w[3],11.5,9),own)
+local far={}for z=10,40,3 do local at=(w[2]*CFrame.new(0,8,-z)).Position for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and p.Size.Y>16 and p.Size.Magnitude>40 then local o=p.CFrame:PointToObjectSpace(at)if math.abs(o.X)<p.Size.X/2 and math.abs(o.Y)<p.Size.Y/2 and math.abs(o.Z)<p.Size.Z/2 then far[#far+1]=z break end end end end report("WAY",f.id,w[1],#far==0 and "open for 40 studs"or "BLOCKED at "..far[1])
+report("ENTRANCE",f.id,w[1],"foreign parts",#L)for i=1,math.min(#L,9)do report("   ",L[i][1])end
+end
+end
+for _,f in ipairs(R.flats)do local p=(f.door*CFrame.new(0,0,-14)).Position local e,d=R.near(p.X,p.Z)report("kerb",f.id,"14 studs out: distance to the road axis",d and math.floor(d),"half width",e and math.floor(e.w or 0),"kerb",e and e.curb)
+local rp=RaycastParams.new()rp.FilterDescendantsInstances={player.Character}for _,y in ipairs({1.5,3,5})do local h=workspace:Raycast((f.door*CFrame.new(1.5,y,-14)).Position,f.door.LookVector*-14,rp)report("   to the leaf at",y,h and string.format("%.1f",h.Distance),h and h.Instance:GetFullName())end end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4572,217 +4633,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("boutiquelod",function()
-local B=module("Boutique")assert(G.boutique and G.boutique.visibility,"production visibility controller not initialized")
-local time=os.clock()repeat if B.watchData("cavalier",true)and B.watchData("vertige",true)then break end task.wait(.25)until os.clock()-time>20
-assert(B.watchData("cavalier",true)and B.watchData("vertige",true),"real reviewed world mesh sources unavailable")
-local base=Vector3.new(14000,500,14000)
-local fixture=Instance.new("Folder")fixture.Name="NYDBoutiqueLODTest"fixture.Parent=workspace
-local function wearer(name,id)
-local char=Instance.new("Model")char.Name=name char.Parent=fixture
-local root=Instance.new("Part")root.Name="HumanoidRootPart"root.Anchored=true root.Size=Vector3.new(1,2,1)root.CFrame=CFrame.new(base)root.Parent=char
-local group=B.watch(char,id,root.CFrame,1,1,root,true)assert(group,"real actual wrist fixture missing")
-return{Character=char},group
-end
-local owner,own=wearer("Owner","cavalier")local other,remote=wearer("Remote","vertige")
-local folder=Instance.new("Folder")folder.Name="SyntheticShowroom"folder.Parent=fixture
-local timeShop=Instance.new("Model")timeShop.Name="Boutique_time"timeShop.Parent=folder
-local display=B.watch(timeShop,"cavalier",CFrame.new(base),1.32,1.32,nil,true)
-local preview=Instance.new("WorldModel")preview.Parent=fixture
-local macro=B.watch(preview,"vertige",CFrame.new(base),1,1)assert(display and macro,"actual display/macro missing")
-local function parts(g)local t={}for _,p in ipairs(g:GetChildren())do if p:IsA("MeshPart")then t[#t+1]=p end end return t end
-local localParts,remoteParts,displayParts,macroParts=parts(own),parts(remote),parts(display),parts(macro)
-assert(#remoteParts==#B.watchData("vertige",true)and#displayParts==#B.watchData("cavalier",true),"not actual world mesh data")
-local remembered={}
-for _,g in ipairs({own,remote,display,macro})do for _,p in ipairs(parts(g))do remembered[p]={p.Parent,p.Transparency,p.MeshId,p.Anchored,p.CanCollide,p.CastShadow}end end
-remoteParts[1].LocalTransparencyModifier=.25 localParts[1].LocalTransparencyModifier=.37 macroParts[1].LocalTransparencyModifier=.42
-local tracker=B.newVisibility(owner,function()return{owner,other}end,function()return folder end)
-local function origin(n)return base+Vector3.new(n,0,0)end
-local function expect(t,hidden,first)
-for i,p in ipairs(t)do assert(math.abs(p.LocalTransparencyModifier-(hidden and 1 or i==1 and first or 0))<.001,"LOD visibility mismatch "..p.Name.." got "..p.LocalTransparencyModifier)end
-end
-for q=1,4 do
-local radius,window=B.VISIBILITY.wrist[q],B.VISIBILITY.display[q]
-tracker.tick(origin(radius*1.3),q)expect(remoteParts,true,.25)expect(displayParts,false,0)
-tracker.tick(origin(radius*1.06),q)expect(remoteParts,true,.25) 
-tracker.tick(origin(radius*.95),q)expect(remoteParts,false,.25)
-tracker.tick(origin(radius*1.06),q)expect(remoteParts,false,.25) 
-tracker.tick(origin(window*1.3),q)expect(remoteParts,true,.25)expect(displayParts,true,0)
-tracker.tick(origin(window*1.06),q)expect(displayParts,true,0)
-tracker.tick(origin(window*.95),q)expect(displayParts,false,0)
-tracker.tick(base,q)expect(remoteParts,false,.25)expect(displayParts,false,0)
-expect(localParts,false,.37)expect(macroParts,false,.42)
-end
-tracker.tick(origin(900),1)expect(remoteParts,true,.25)expect(displayParts,true,0)
-local late=remoteParts[2]:Clone()late.LocalTransparencyModifier=.18 late.Parent=remote task.wait(.08)
-assert(late.LocalTransparencyModifier==1,"late replicated real mesh visible while hidden")
-late.Parent=nil task.wait(.08)assert(math.abs(late.LocalTransparencyModifier-.18)<.001,"detached surviving mesh lost its prior modifier")
-late.Parent=remote task.wait(.08)assert(late.LocalTransparencyModifier==1,"reattached mesh missed active cull")
-tracker.tick(base,1)assert(math.abs(late.LocalTransparencyModifier-.18)<.001,"late mesh original visibility not restored")late:Destroy()
-tracker.tick(origin(900),1)other.Character=nil tracker.tick(origin(900),1)expect(remoteParts,false,.25)
-local removed=display display.Parent=fixture task.wait(.08)expect(displayParts,false,0)
-display.Parent=timeShop other.Character=remote.Parent task.wait(.08)tracker.tick(origin(900),1)expect(remoteParts,true,.25)expect(displayParts,true,0)
-tracker.stop()expect(remoteParts,false,.25)expect(displayParts,false,0)expect(localParts,false,.37)expect(macroParts,false,.42)
-for p,r in pairs(remembered)do assert(p.Parent==r[1]and p.Transparency==r[2]and p.MeshId==r[3]and p.Anchored==r[4]and p.CanCollide==r[5]and p.CastShadow==r[6],"render LOD mutated server/mesh state")end
-fixture:Destroy()
-report("boutiquelod","four quality levels, hysteresis, own/macro visible, late/removed/respawn, preserved meshes",#remoteParts,#displayParts)
-end)
-guard("facadefinish",function()
-local NY=module("Midtown")local B=module("Boutique")
-local city=workspace:FindFirstChild("ApexWorld"):FindFirstChild("Manhattan")assert(city,"real Midtown folder missing")
-local signage,cornices,glass,arcades,masonry,ordinary={},{},{},{},{},{}
-local store=R.stores[1]assert(store,"missing ordinary storefront")
-for _,v in ipairs(city:GetDescendants())do
-if v:IsA("TextLabel")then
-for _,site in ipairs(R.boutiques)do if v.Text==site.name then signage[site.lot]=(signage[site.lot]or 0)+1 end end
-if v.Text==store.name or v.Text=="T I D E   /   M I D T O W N"then ordinary[v.Text]=true end
-elseif v:IsA("BasePart")and v.Name:find("^BoutiquePodium_")then cornices[v.Name]=v
-elseif v:IsA("Texture")then
-if v.Name=="NYDAvenueGlass"then glass[#glass+1]=v
-elseif v.Name=="NYDArcadeGlaze"then arcades[#arcades+1]=v
-elseif v.Parent and v.Parent:IsA("BasePart")and v.Parent.Name:find("^Avenue_")and v.Parent.Material~=Enum.Material.Glass then masonry[#masonry+1]=v end
-end
-end
-assert(ordinary[store.name]and ordinary["T I D E   /   M I D T O W N"],"ordinary store/bank signage changed")
-assert(#glass>0 and#arcades>0 and#masonry>0,"actual avenue material/atlas samples missing")
-local count=0 for _ in pairs(cornices)do count+=1 end assert(count==2,"one replacement cornice per boutique")
-for _,site in ipairs(R.boutiques)do
-assert(signage[site.lot]==1,"duplicate/missing real custom street sign "..site.name.." count="..tostring(signage[site.lot]))
-local _,_,_,w,d=table.unpack(NY.patrolLots[site.lot])
-local q=NY.boutiqueCornice(site,w)local p=cornices[q.name]assert(p,"actual cornice missing")
-assert((p.Size-q.size).Magnitude<.01 and(p.Position-(site.frame*q.cf).Position).Magnitude<.02 and p.Material==q.mat and math.abs(p.Reflectance-q.reflect)<.001 and p.Anchored,"cornice geometry/material mismatch")
-assert(not p:FindFirstChildOfClass("SurfaceGui")and not p:FindFirstChildWhichIsA("Light"),"duplicate branding or new light")
-local params=OverlapParams.new()params.FilterType=Enum.RaycastFilterType.Include params.FilterDescendantsInstances={p}
-assert(#workspace:GetPartBoundsInBox(site.frame*CFrame.new(0,4,0),Vector3.new(9,8,7),params)==0,"cornice obstructs entry")
-end
-local function materialChecks()
-for _,t in ipairs(glass)do assert(t.Parent and t.Parent.Material==Enum.Material.Glass and t.Texture=="rbxassetid://78487523748071"and t.Transparency>=.139 and t.Transparency<=.261,"glass-only authored atlas/material changed")end
-for _,t in ipairs(arcades)do assert(t.Parent and t.Parent.Material==Enum.Material.Glass and t.Texture=="rbxassetid://78487523748071"and math.abs(t.Transparency-.14)<.001 and t.StudsPerTileV==128,"ordinary arcade atlas changed beyond finish")end
-for _,t in ipairs(masonry)do assert(t.Parent and t.Parent.Material~=Enum.Material.Glass and t.Name~="NYDAvenueGlass"and t.Transparency>=.039 and t.Transparency<=.181,"masonry transparency altered")end
-end
-local old,automatic=G.quality,G.automatic G.automatic=false
-for q=1,4 do G.quality=q frames(2)materialChecks()for _,p in pairs(cornices)do assert(p.Parent and p.Anchored,"quality changed static cornice")end end
-G.quality,G.automatic=old,automatic
-for _,r in ipairs({0,.5,1})do assert(math.abs(NY.facadeTextureTransparency(r,false)-(.04+r*.14))<.0001 and NY.facadeTextureTransparency(r,true)>NY.facadeTextureTransparency(r,false),"existing masonry preserved, real glass substrate blend")end
-report("facadefinish","actual one sign/shop, two cornices/no entrance collision, unchanged ordinary store/bank",#glass,"avenue glass",#arcades,"arcades",#masonry,"masonry","four quality levels")
-end)
-guard("boutiquepreview64",function()
-local B=module("Boutique")local gp=assert(G.boutique)local P=REAL:GetService("Players")
-local folder=assert(workspace:FindFirstChild("NYDBoutiques"))local ch=player.Character
-local function fit(points,cf,aspect)
-assert(#points>0 and cf,"no real preview geometry")
-local ty=math.tan(math.rad(35/2))local tx=ty*aspect local lo,hi=math.huge,-math.huge
-for _,p in ipairs(points)do local q=cf:PointToObjectSpace(p)local d=-q.Z
-assert(d>0 and math.abs(q.X)/(d*tx)<.805 and math.abs(q.Y)/(d*ty)<.805,"camera corner clipped")
-local y=q.Y/(d*ty)lo=math.min(lo,y)hi=math.max(hi,y)
-end
-return hi-lo
-end
-local dims={Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}
-local function aspect(vp)
-local portrait=vp.X<vp.Y*1.10 or vp.X<500
-return((portrait and .93*.96 or .545*.82)*vp.X)/math.max(1,(portrait and .52 or .82)*.86*vp.Y-151)
-end
-for _,sc in ipairs({{.9,.75},{1,1},{1.1,1.05}})do
-local d=Instance.new("HumanoidDescription")d.HeightScale=sc[1]d.WidthScale=sc[2]d.DepthScale=sc[2]
-local rig=P:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)d:Destroy()rig:PivotTo(CFrame.new())
-local top=B.previewPoints(rig,"shirt",false)local lower=B.previewPoints(rig,"pants",false)local full=B.previewPoints(rig,"shirt",true)
-assert(#top>=56 and#lower>=48 and#full>#top and#full>#lower,"R15 body regions incomplete")
-local unrelated=rig.Head:Clone()unrelated.Name="UnrelatedPreviewExtent"unrelated:ClearAllChildren()unrelated.CFrame=CFrame.new(0,0,50)unrelated.Parent=rig
-local unaffected=B.previewPoints(rig,"shirt",false)assert(#unaffected==#top,"unrelated extent included")
-for k,p in ipairs(top)do assert((unaffected[k]-p).Magnitude<.001,"unrelated extent changed focus")end
-unrelated:Destroy()
-for _,vp in ipairs(dims)do local a=aspect(vp)
-for step=0,11 do local angle=math.pi+step*math.pi/6
-for _,points in ipairs({top,lower,full})do fit(points,B.previewCamera(points,angle,a),a)end
-end
-end
-rig:Destroy()
-end
-local t=os.clock()repeat task.wait(.25)until(B.watchData("cavalier")and B.watchData("vertige")and B.available(B.byID.relic_knit)and B.available(B.byID.relic_jeans))or os.clock()-t>35
-assert(B.watchData("cavalier")and B.watchData("vertige"),"reviewed actual watches unavailable")
-local pr=H.profile[me]local cash=pr.cash local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
-local career=pr.life and pr.life.career local oldFinds,oldBeen
-if career then oldFinds,oldBeen=career.finds,career.been local finds,been={},{}for _,w in ipairs(module("Career").places)do finds[w[1]]=1 been[w[1]]=1 end career.finds,career.been=finds,been end
-local count=0
-for _,vp in ipairs(dims)do
-VIEW=vp frames(4)
-for _,site in ipairs(R.boutiques)do
-ch=onFoot((site.room*CFrame.new(0,3.2,-5)).Position)player:SetAttribute("Room",site.boutique)player:SetAttribute("InStore",true)player:SetAttribute("Wanted",0)
-local mdl=assert(folder:FindFirstChild("Boutique_"..site.boutique))local prompt=assert(mdl:FindFirstChild("BoutiqueCounter",true))
-prompts[prompt](me)task.wait(.5)frames(4)
-local ui=assert(pg:FindFirstChild("NYDBoutique"),"real preview screen unavailable")local shell=ui:FindFirstChild("Boutique")
-for _,id in ipairs(site.boutique=="relic"and{"relic_knit","relic_jeans"}or{"cavalier","vertige"})do
-assert(gp.select(id),"actual product not found "..id)task.wait(.12)frames(2)
-shell=assert(ui:FindFirstChild("Boutique"))
-local view=assert(shell:FindFirstChild("Preview"))local ctl=assert(shell:FindFirstChild("PreviewControls"))local a=aspect(vp)
-if view.AbsoluteSize.X>4 and view.AbsoluteSize.Y>4 then
-a=view.AbsoluteSize.X/view.AbsoluteSize.Y
-assert(view.AbsolutePosition.Y+view.AbsoluteSize.Y<=ctl.AbsolutePosition.Y+1,"camera controls obscure product")
-assert(ctl.AbsolutePosition.Y+ctl.AbsoluteSize.Y<=shell.Description.AbsolutePosition.Y+1,"camera controls overlap description")
-end
-local l,r=assert(ctl:FindFirstChild("RotateLeft")),assert(ctl:FindFirstChild("RotateRight"))
-assert(l.Size.Y.Offset>=40 and r.Size.Y.Offset>=40,"orbit targets too small")
-local model=assert(view:FindFirstChildWhichIsA("WorldModel"):FindFirstChildWhichIsA("Model"))local cam=assert(view.CurrentCamera)
-local item=B.byID[id]local points=B.previewPoints(model,item.slot,false)
-if item.slot=="watch"then assert(#points==#B.watchData(id)*8,"actual macro source incomplete")
-else local cls=item.slot=="shirt"and "Shirt"or "Pants"local worn=assert(model:FindFirstChildOfClass(cls))assert(worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"preview substituted garment")end
-local fill=fit(points,cam.CFrame,a)
-for step=1,12 do gp.orbit(math.pi/6)fit(points,cam.CFrame,a)end
-if item.slot~="watch"then
-local toggle=assert(ctl:FindFirstChild("PreviewMode"))assert(toggle.Size.Y.Offset>=40,"full look target too small")
-gp.previewMode()local full=B.previewPoints(model,item.slot,true)fit(full,cam.CFrame,a)
-local distant=fit(points,cam.CFrame,a)assert(fill>distant*1.1,"garment focus did not improve visibility")
-gp.previewMode()fit(points,cam.CFrame,a)
-report("BOUTIQUEPREVIEW64 detail ratio",id,tostring(vp),string.format("%.2f",fill/distant))
-else assert(not ctl:FindFirstChild("PreviewMode"),"unnecessary watch look toggle")end
-count+=1
-end
-gp.close()assert(not street.menu,"preview close did not restore input")
-end
-end
-assert(H.profile[me].cash==cash,"preview charged wallet")
-pr.daily=oldDaily if career then career.finds,career.been=oldFinds,oldBeen end
-VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(4)
-report("BOUTIQUEPREVIEW64 PASS",count,"real catalogue previews; 3 R15 body sizes, 12 orbit angles, 3 layouts, two actual macro watches, product-only framing, full-look switch; no wallet changes")
-end)
-guard("boutiqueavatar64",function()
-local B=assert(H.boutique,"actual server Boutique test hook missing")local P=REAL:GetService("Players")
-local ids={"cavalier","vertige","relic_knit","relic_jeans","relic_ivory","relic_trouser"}
-local function ready()if B.texturesPending~=0 then return false end for _,id in ipairs(ids)do if not B.available(B.byID[id])then return false end end return true end
-local t=os.clock()repeat task.wait(.25)until ready()or os.clock()-t>40
-for _,id in ipairs(ids)do assert(B.available(B.byID[id]),"actual reviewed asset unavailable "..id.." pending="..tostring(B.texturesPending).." preload="..tostring(B.loadedTextures[id]))end
-local done=0
-for _,sc in ipairs({{.9,.75,.9},{1,1,1},{1.1,1.05,.8}})do
-local d=Instance.new("HumanoidDescription")d.HeightScale=sc[1]d.WidthScale=sc[2]d.DepthScale=sc[3]
-local rig=P:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)d:Destroy()
-rig.Parent=workspace rig:PivotTo(CFrame.new(0,20000,0))for _,p in ipairs(rig:GetDescendants())do if p:IsA("BasePart")then p.Anchored=true end end
-local shirt=rig:FindFirstChildOfClass("Shirt")or Instance.new("Shirt")shirt.ShirtTemplate="rbxassetid://"..B.TEXTURES.relic_ivory shirt.Color3=Color3.fromRGB(180,170,160)shirt.Parent=rig
-local pants=rig:FindFirstChildOfClass("Pants")or Instance.new("Pants")pants.PantsTemplate="rbxassetid://"..B.TEXTURES.relic_trouser pants.Parent=rig
-local wrist=rig:FindFirstChild("LeftLowerArm")assert(wrist,"scaled R15 forearm missing")
-local pr={life={boutique={owned={relic_knit=true,relic_jeans=true,cavalier=true,vertige=true},equipped={shirt="relic_knit",pants="relic_jeans",watch="cavalier"}}}}
-for _,id in ipairs({"cavalier","vertige"})do
-B.state(pr).equipped.watch=id B.apply(pr,rig)
-assert(shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_knit and shirt.Color3==Color3.new(1,1,1)and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_jeans,"reviewed actual UV garment not applied to scaled avatar")
-local watch=assert(rig:FindFirstChild("NYDWristwatch"))local list,meta=B.watchData(id,true)local actual={}
-local scale=math.clamp(math.max(wrist.Size.X/meta.x,wrist.Size.Z/meta.z)*1.045,.04,12)
-assert(meta.x*scale>=wrist.Size.X and meta.z*scale>=wrist.Size.Z,"source measured aperture too narrow")
-local base=wrist.CFrame*CFrame.new(0,-wrist.Size.Y*.37,0)
-for _,q in ipairs(watch:GetChildren())do if q:IsA("MeshPart")then
-local weld=q:FindFirstChildWhichIsA("WeldConstraint")assert(weld and weld.Enabled and weld.Part0==wrist and weld.Part1==q and not q.Anchored and not q.CanCollide,"world watch not attached to real forearm")
-local found=false for k,src in ipairs(list)do if not actual[k]and src.src.MeshId==q.MeshId and(q.Size-src.size*scale).Magnitude<.01 and(q.Position-(base*CFrame.new(src.cf.Position*scale)*src.cf.Rotation).Position).Magnitude<.015 then actual[k]=true found=true break end end
-assert(found,"actual source wrist mesh misplaced or substituted")
-end end
-for k=1,#list do assert(actual[k],"source wrist mesh missing")end
-B.apply(pr,rig)assert(rig:FindFirstChild("NYDWristwatch")==watch,"unchanged scaled watch churned")done+=1
-report("BOUTIQUEAVATAR64",id,tostring(wrist.Size),string.format("%.3f",scale),#list)
-end
-B.state(pr).equipped={}B.apply(pr,rig)
-assert(not rig:FindFirstChild("NYDWristwatch")and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_ivory and shirt.Color3==Color3.fromRGB(180,170,160)and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_trouser,"original actual avatar appearance not restored")
-rig:Destroy()
-end
-report("BOUTIQUEAVATAR64 PASS",done,"actual world watch fits/mesh identity/welds, original clothes restored across three R15 proportions; no rendered-pixel claim")
-end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
@@ -4791,6 +4641,24 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("rob",function()
+VIEW=Vector2.new(844,390)local S=AR.state player:SetAttribute("Wanted",0)
+local s=R.stores[1]local till=workspace:WaitForChild("MidtownRegisters"):WaitForChild("Till1")local t0=os.clock()while not till:GetAttribute("Staff")and os.clock()-t0<30 do task.wait(.5)end
+local function stand()local ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")local r=H.profile[me].ammo.pistol if r then r.clip=17 AR.held():SetAttribute("Rounds",17)end AR.held():SetAttribute("LoadingUntil",nil)street.shotAt=os.clock()return ch end
+local function face(on)look((s.frame*CFrame.new(on and 0 or 0,4,on and 27 or -20)).Position)end
+local function state()return string.format("stage %d fear %.2f bag %d of %d pause %s | goal line «%s» «%s» %s | stars %d",till:GetAttribute("Stage"),till:GetAttribute("Fear"),till:GetAttribute("Bag"),till:GetAttribute("Total"),tostring(till:GetAttribute("Pause")),AR.goal.title.Text,AR.goal.sub.Text,AR.goal.far.Text,player:GetAttribute("Wanted")or 0)end
+local ch=stand()report("cashier",till:GetAttribute("Staff"),"in the shop with a pistol: started by itself?",till:GetAttribute("Stage"))
+local cash0=player:GetAttribute("Cash")face(true)local t1=os.clock()local first,alarm,done
+while os.clock()-t1<14 do frames(1,1/60)task.wait()if till:GetAttribute("Stage")>0 and not first then first=os.clock()-t1 end if till:GetAttribute("Stage")==2 and not alarm then alarm=os.clock()-t1 report("alarm:",state())assert(H.career.patrol.activeCount()==1,"genuine Teller alarm did not publish private case")end if first and till:GetAttribute("Stage")==0 then done=os.clock()-t1 break end end
+live_(.3)assert(H.career.patrol.activeCount()==0,"completed Teller case still active")report(string.format("aim → fear %.1f s, alarm %.1f s, finished %.1f s",first or -1,alarm or -1,done or -1),"cash +",player:GetAttribute("Cash")-cash0,"clerk hands",workspace.Clerk_1:GetAttribute("Hands"),"way out:",state())
+ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("outside:",state(),"nav",G.life and G.life.nav and G.life.nav.name)
+local spot=AR.job.spot if spot then ch:PivotTo(CFrame.new(spot+Vector3.new(3,3.2,3)))live_(.4)report("at the hiding place, seen:",state())local t2=os.clock()while player:GetAttribute("Getaway")and os.clock()-t2<16 do live_(.2)end report(string.format("clean after %.1f s",os.clock()-t2),"cash +",player:GetAttribute("Cash")-cash0,"stars",player:GetAttribute("Wanted"),"goal line",AR.goal.frame.Visible,"banner",AR.goal.banner.Text,AR.goal.bannerSub.Text)end
+report("second time at once",(function()ch=stand()face(true)live_(1)return till:GetAttribute("Stage")end)())
+s=R.stores[2]till=workspace.MidtownRegisters.Till2 ch=stand()face(true)live_(1.2)local f1=till:GetAttribute("Fear")face(false)live_(1.5)report("turned away in fear:",f1,"→",till:GetAttribute("Fear"),state())live_(3.4)report("given up",till:GetAttribute("Stage"),"cash",player:GetAttribute("Cash"))
+s=R.stores[5]till=workspace.MidtownRegisters.Till5 player:SetAttribute("Wanted",0)ch=stand()cash0=player:GetAttribute("Cash")face(true)live_(5)local b=till:GetAttribute("Bag")ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("walked out with a part of the money: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
+s=R.stores[7]till=workspace.MidtownRegisters.Till7 player:SetAttribute("Wanted",0)player:SetAttribute("Getaway",nil)live_(.3)ch=stand()cash0=player:GetAttribute("Cash")for q,fn in pairs(prompts)do if q.Name=="Robbery"and q.Parent==till then task.spawn(fn,me)end end face(true)live_(4)b=till:GetAttribute("Bag")player:SetAttribute("OnFoot",false)live_(.4)report("started by the button; gone in the middle: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
+player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)frames(4)
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
