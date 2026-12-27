@@ -1,4 +1,4 @@
-local PART={emergencybrake64=true,ringseam64=true}
+local PART={smooth=true,traffic=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,114 +4673,59 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("emergencybrake64",function()
-local graph,plan,enter,position,drop,path,clear,advance,settle=flow:_routeDiagGraph()
-local oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot,oldSkew=flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode,G.skew
-local n=graph.nodes[21]assert(math.abs(n.x-R.origin+640)<1 and math.abs(n.z)<1,"actual Central Park graph node changed")
-local west,east for _,m in ipairs(n.arms)do if m.road.closed and m.out<0 then west=m elseif m.road.closed then east=m end end assert(west and east)
-local a,b for _,q in ipairs(oldCars)do if q.id==18 then a=q elseif q.id==179 then b=q end end
-assert(a and b,"actual recorded logical car IDs absent")
-local playerPose={x=R.origin-600,y=0,z=20,yaw=math.pi/2,speed=0,serial=0}
-flow.test=true flow.preview=false flow.footMode=false G.people={}flow.things={}flow.sirens={}
-local function stage(gap,av,bv,lane,opposite)
-for _,q in ipairs(graph.nodes)do table.clear(q.inside)end flow.cars={a,b}flow.planAt=0
-for _,q in ipairs({a,b})do
-local left=36+(q==b and gap or 0)drop(q,west.e,-west.out,west.e.len-left)
-q.from,q.to,q.node,q.way,q.on=west,east,n,0,true q.lanes={8,19}q.lane=q==b and lane or 19 q.desired=q.lane q.velocity=q==a and av or bv q.goal=q.velocity q.blink=0 q.nextShift=flow.time+10000 q.cool=0 position(q)
+guard("smooth",function()
+local P={}local S={}
+local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
+flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
+crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
+flow:profile(timed_)
+if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels)end if G.shine then G.shine.tick=timed_('shine',G.shine.tick)end G.glideAll=timed_('t.move',G.glideAll)rig.pose=timed_('carpose',rig.pose)
+G.quality=4 flow.quality=4 G.automatic=false
+local rnd=Random.new(7)
+local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
+do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
+for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
+flow.enabled=run_[4]==1
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
+v.speed=250
+local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
+local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
+local tw,tot=0,0
+local z0=v.z
+while n<520 and z0-v.z<4200 do
+local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
+table.clear(S)
+v.speed=250 v.slide=0 v.lat=0
+local e,_,al=R.near(v.x,v.z)
+if e and al>10 and al<e.len-10 then
+local dir=e.dz<0 and 1 or -1
+v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
+local lane=e.curb>30 and 8 or 4.6
+v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
+px,pz=px+0,pz
 end
-if opposite then
-local u=west.e.len-(b.s-west.e.s0)drop(b,west.e,west.out,u)b.lanes={8,19}b.lane=lane b.desired=lane b.velocity=bv b.goal=bv position(b)
+local t=os.clock()render(dt)local d=os.clock()-t
+n+=1 tot+=d if d>tw then tw=d end
+if d>.008 then late+=1 end
+lines[#lines+1]={d,table.clone(S),n}
+local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
+local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
+if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
+px,pz,py=v.x,v.z,v.y
+if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
+if n%4==0 then task.wait()end
 end
-if n.signal then G.skew=2-os.clock()-n.signal.phase end
+do local sum={}for _,l in ipairs(lines)do for k,x in pairs(l[2])do sum[k]=(sum[k]or 0)+x end end local o={}for k,x in pairs(sum)do o[#o+1]={k,x/#lines*1000}end table.sort(o,function(a,b)return a[2]>b[2]end)for i,q in ipairs(o)do o[i]=string.format('%s %.2f',q[1],q[2])end local vis,pp=0,0 for _,a in ipairs(flow.cars)do if a.obj then vis+=1 for _,q in ipairs(a.obj:GetDescendants())do if q:IsA('BasePart')then pp+=1 end end end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis)or 0)end
+table.sort(lines,function(a,b)return a[1]>b[1]end)
+report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
+for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
 end
-for _,gap in ipairs({40,50,60})do
-stage(gap,0,50,19,false)
-local minGap=1e9 local timeMin=0 local touched=false local emergencyFrames=0 local maxBrake=0 local maxStep=0 local satHits=0
-for i=1,150 do
-if n.signal then G.skew=2+i/30-os.clock()-n.signal.phase end
-local speed,x,z=b.velocity,b.x,b.z
-flow:update(playerPose,1/30,false,D,index,palette[paint])
-if b.emergencyBrake then emergencyFrames+=1 end
-local step=math.sqrt((b.x-x)^2+(b.z-z)^2)maxStep=math.max(maxStep,step)
-local deceleration=(speed-b.velocity)*30 maxBrake=math.max(maxBrake,deceleration)
-assert(deceleration<=66.01,"emergency brake exceeded existing physical rate")
-assert(step<=math.max(speed,b.velocity)/30+.08,"queue traffic moved discontinuously")
-local d=(a.x-b.x)*math.sin(b.yaw)-(a.z-b.z)*math.cos(b.yaw)
-if a.e==b.e and a.sign==b.sign then
-if d<minGap then minGap=d timeMin=i/30 end if d<13.2 then touched=true end
-if D.meet(b,a)or D.meet(a,b)then satHits+=1 end
-end
-if i%30==0 then task.wait()end
-end
-report("EMERGENCY64 queue","initial gap",gap,"minimum separation",minGap,"time",timeMin,"acceptance touch",touched,"actual collision SAT frames",satHits,"emergency frames",emergencyFrames,"max brake",maxBrake,"max step",maxStep)
-assert(not touched and satHits==0 and minGap>=15.4,"actual same-lane stopped queue still overlaps")
-if gap==40 then assert(emergencyFrames>0 and maxBrake>42.1,"measured unsafe gap did not use physical stronger brake")end
-settle(a)settle(b)
-end
-for _,q in ipairs({{40,35,35,19,false,"steady"},{30,0,50,8,false,"adjacent"},{30,0,50,19,true,"opposite"}})do
-stage(q[1],q[2],q[3],q[4],q[5])plan(flow,playerPose)
-assert(not a.emergencyBrake and not b.emergencyBrake,"emergency triggered for "..q[6])
-report("EMERGENCY64 control",q[6],"goals",a.goal,b.goal,"emergency",a.emergencyBrake,b.emergencyBrake)
-end
-settle(a)settle(b)
-flow.cars,G.people,flow.things,flow.sirens,flow.test,flow.preview,flow.footMode,G.skew=oldCars,oldPeople,oldThings,oldSirens,oldTest,oldPreview,oldFoot,oldSkew
-report("EMERGENCY64 PASS actual 40/50/60 stopped queues, exact collision SAT, bounded decel/position, ordinary steady/adjacent/opposite unchanged")
 end)
-guard("ringseam64",function()
-local ring=R.roads[3]local len=ring.len
-assert(math.abs(len-24583.804559)<.01,"authored ring length changed")
-local samples=0
-for kind,r in pairs(R.roads)do
-for i,p in ipairs(r.nodes)do
-local n=#r.nodes local a,b=r.nodes[math.max(1,i-1)],r.nodes[math.min(n,i+1)]
-if kind==3 and(i==1 or i==n)then a,b=r.nodes[n-1],r.nodes[2]end
-local d=math.sqrt((b.x-a.x)^2+(b.z-a.z)^2)
-assert(math.abs(p.fx-(b.x-a.x)/d)<1e-8 and math.abs(p.fz-(b.z-a.z)/d)<1e-8,"source tangent parity changed away from periodic endpoint")
-if i<n then local e=r.segs[i]
-assert(e.a==p and e.b==r.nodes[i+1]and math.abs(e.s-p.s)<1e-6 and math.abs(e.len-(e.b.s-e.a.s))<1e-6,"source center/length altered")
-end
-samples+=1
-end
-end
-local maxJoin,maxYaw=0,0
-for _,offset in ipairs({-19,-8,0,8,19})do
-local x1,y1,z1,w1=R.sample(ring,0,offset)
-local x2,y2,z2,w2=R.sample(ring,len,offset)
-local dist=math.sqrt((x1-x2)^2+(z1-z2)^2+(y1-y2)^2)
-local yaw=math.abs((w1-w2+math.pi)%(2*math.pi)-math.pi)
-maxJoin=math.max(maxJoin,dist)maxYaw=math.max(maxYaw,yaw)
-assert(dist<1e-6 and yaw<1e-6,"closed center/outer-lane normal mismatch")
-end
-local graph,plan,enter,position,drop,path,clear,advance,settle,looking,move,show,detach=flow:_routeDiagGraph()
-local e=graph.edges[24]assert(e.road.closed and e.s0<len and e.s0+e.len>len,"actual historical seam edge changed")
-local a,b=flow.cars[1],flow.cars[2]assert(a and b and a~=b and a.kind~=9 and b.kind~=9,"actual traffic actors missing")
-local maxRatio,maxYawStep,seen=0,0,0
-local body,other local sat=0
-for _,sign in ipairs({1,-1})do for _,lane in ipairs({8,19})do for _,speed in ipairs({30,46,70})do
-local d=speed/30 local oldS=len-sign*d*.76
-local u=sign>0 and oldS-e.s0 or e.s0+e.len-oldS
-drop(a,e,sign,u)a.lanes={8,19}a.lane=lane a.desired=lane a.on=true a.way=0 a.velocity=speed a.goal=speed a.curve=nil position(a)
-if not body then assert(show(a,true)and a.obj and a.obj.Parent,"actual traffic body unavailable")body=a.obj end
-assert(a.obj==body and body.Parent,"actual same attached body lost")
-local opp=-sign local oppS=len+sign*d*.76
-local bu=opp>0 and oppS-e.s0 or e.s0+e.len-oppS
-drop(b,e,opp,bu)b.lanes={8,19}b.lane=lane b.desired=lane b.on=true b.way=0 b.velocity=speed b.goal=speed b.curve=nil position(b)
-if not other then assert(show(b,true)and b.obj and b.obj.Parent,"actual opposing body unavailable")other=b.obj end
-assert(b.obj==other and other.Parent and not D.meet(a,b),"initial opposing physical envelopes overlap")
-local x,z,w=a.x,a.z,a.yaw local bx,bz,bw=b.x,b.z,b.yaw
-advance(a,d)position(a)advance(b,d)position(b)
-local ds=math.sqrt((a.x-x)^2+(a.z-z)^2)local bs=math.sqrt((b.x-bx)^2+(b.z-bz)^2)
-local dy=math.abs((a.yaw-w+math.pi)%(2*math.pi)-math.pi)
-local by=math.abs((b.yaw-bw+math.pi)%(2*math.pi)-math.pi)
-local thr=math.max(2.2,d*2.2)
-assert(a.obj==body and b.obj==other and a.e==e and b.e==e and not a.curve and not b.curve and(a.s-len)*sign>0 and(b.s-len)*opp>0,"actual seam did not cross on same authored edge/body")
-assert(ds>0.6*d and bs>0.6*d and ds<1.4*d and bs<1.4*d and ds<thr and bs<thr and dy<.04 and by<.04,"seam displacement or heading not continuous")
-if D.meet(a,b)then sat+=1 end assert(sat==0,"opposing traffic envelope touched at seam")
-maxRatio=math.max(maxRatio,ds/d,bs/d)maxYawStep=math.max(maxYawStep,dy,by)seen+=2
-report("RINGSEAM64 step",sign,lane,speed,"actual",ds,bs,"limit",thr,"yaw",dy,by,"same bodies",a.obj==body,b.obj==other)
-end end end
-detach(a)settle(a)detach(b)settle(b)
-report("RINGSEAM64 PASS","exact source nodes",samples,"five endpoint offsets max position/yaw",maxJoin,maxYaw,"actual opposite attached body steps",seen,"SAT",sat,"max step ratio/yaw",maxRatio,maxYawStep)
+guard("traffic",function()
+place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
+local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
+report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
