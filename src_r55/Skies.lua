@@ -6,19 +6,19 @@ local Skies={}
 -- h: hour, lat: the sun's track (23.5 = straight along the cross streets, 70 = low in the south), bri/sun: sunlight,
 -- amb/out/eds: shade, exp/tint/con/sat: film, air/dec/den/glare/haze/off: atmosphere, cov/cden/ccol: clouds
 Skies.LOOKS={
-{h=0,    lat=52, bri=.85, amb=0x2C2A30,out=0x484C5C,eds=.45,sun=0x9AA3BC,soft=.3, exp=.40, tint=0xFFF6EA,con=.11,sat=.06, air=0x4A4C5C,dec=0x1E2230,den=.300,glare=0,  haze=1.25,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
-{h=4.4,  lat=48, bri=.85, amb=0x2C2A30,out=0x484C5C,eds=.45,sun=0x9AA3BC,soft=.3, exp=.40, tint=0xFFF6EA,con=.11,sat=.06, air=0x4A4C5C,dec=0x1E2230,den=.300,glare=0,  haze=1.25,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
-{h=5.45, lat=34, bri=1.0, amb=0x3E4258,out=0x6A7492,eds=.40,sun=0x8E8AB0,soft=.45,exp=.34, tint=0xF8F3FA,con=.07,sat=.11, air=0xA99CBC,dec=0x5C6690,den=.330,glare=0,  haze=1.70,off=.12, bloom=.44,thr=1.10,size=28,rays=.02, cov=.45,cden=.40,ccol=0xD8A8AE},
-{h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x787E94,eds=.30,sun=0xFFBE7C,soft=.30,exp=.72, tint=0xFFF5E6,con=.09,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.345,glare=.55,haze=2.00,off=.10, bloom=.40,thr=1.45,size=30,rays=.11, cov=.46,cden=.36,ccol=0xFFD9BA},
-{h=8.3,  lat=48, bri=1.9,amb=0x5E5D5F,out=0x929AA8,eds=.27,sun=0xFFD99C,soft=.24,exp=.50, tint=0xFFFAF0,con=.09,sat=.14, air=0xE2DACE,dec=0x98A2B2,den=.310,glare=.25,haze=1.45,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.50,cden=.34,ccol=0xFFF4E6},
-{h=12.4, lat=70, bri=2.45,amb=0x626160,out=0x969DA9,eds=.27,sun=0xFFE2B0,soft=.20,exp=.42, tint=0xFFFBF3,con=.10,sat=.16, air=0xCBD8E4,dec=0x86A0C0,den=.290,glare=.10,haze=1.15,off=.16, bloom=.28,thr=1.95,size=26,rays=.03, cov=.54,cden=.34,ccol=0xFFFCF5},
-{h=15.0, lat=60, bri=2.1,amb=0x605E5D,out=0x929AA6,eds=.27,sun=0xFFD892,soft=.22,exp=.47, tint=0xFFF9EC,con=.10,sat=.17, air=0xDCD6CA,dec=0x8F9AB0,den=.305,glare=.20,haze=1.35,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.52,cden=.35,ccol=0xFFF3E0},
-{h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x747A90,eds=.28,sun=0xFFC070,soft=.28,exp=.80, tint=0xFFF1D0,con=.11,sat=.17, air=0xF4C594,dec=0x9088A4,den=.340,glare=.70,haze=1.95,off=.10, bloom=.42,thr=1.40,size=32,rays=.13, cov=.46,cden=.36,ccol=0xFFDCB0},
-{h=17.75,lat=23.5,bri=1.05,amb=0x4E4A58,out=0x6E708C,eds=.30,sun=0xFFA050,soft=.36,exp=.80,tint=0xFFEFD0,con=.10,sat=.16, air=0xF0A886,dec=0x77709C,den=.350,glare=.95,haze=2.20,off=.08, bloom=.48,thr=1.25,size=34,rays=.16, cov=.50,cden=.36,ccol=0xFFBE90},
-{h=18.4, lat=26, bri=.95, amb=0x454462,out=0x787A9C,eds=.36,sun=0xC98A90,soft=.45,exp=.48, tint=0xFBF0F4,con=.09,sat=.15, air=0xC898AA,dec=0x5F6292,den=.335,glare=.2, haze=1.85,off=.10, bloom=.50,thr=1.12,size=32,rays=.04, cov=.50,cden=.38,ccol=0xE0949C},
-{h=19.2, lat=34, bri=.90, amb=0x3C3A46,out=0x6A7088,eds=.42,sun=0x7482B8,soft=.45,exp=.44, tint=0xFFF5EC,con=.10,sat=.10, air=0x8A869C,dec=0x383C54,den=.315,glare=0,  haze=1.50,off=.11, bloom=.42,thr=1.05,size=30,rays=0,   cov=.44,cden=.40,ccol=0x8F8898},
-{h=20.3, lat=46, bri=.85, amb=0x2C2A30,out=0x484C5C,eds=.45,sun=0x9AA3BC,soft=.3, exp=.40, tint=0xFFF6EA,con=.11,sat=.06, air=0x4A4C5C,dec=0x1E2230,den=.300,glare=0,  haze=1.25,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
-{h=24,   lat=52, bri=.85, amb=0x2C2A30,out=0x484C5C,eds=.45,sun=0x9AA3BC,soft=.3, exp=.40, tint=0xFFF6EA,con=.11,sat=.06, air=0x4A4C5C,dec=0x1E2230,den=.300,glare=0,  haze=1.25,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
+{h=0,    lat=52, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
+{h=4.4,  lat=48, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
+{h=5.45, lat=34, bri=1.2, amb=0x55597A,out=0x858FB4,eds=.55,sun=0x8E8AB0,soft=.45,exp=.66, tint=0xF8F3FA,con=.04,sat=.11, air=0xA99CBC,dec=0x5C6690,den=.330,glare=0,  haze=1.70,off=.12, bloom=.44,thr=1.10,size=28,rays=.02, cov=.45,cden=.40,ccol=0xD8A8AE},
+{h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x8890A8,eds=.38,sun=0xFFCB98,soft=.30,exp=.8, tint=0xFFF5E6,con=.055,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.325,glare=.55,haze=1.75,off=.10, bloom=.40,thr=1.45,size=30,rays=.11, cov=.46,cden=.36,ccol=0xFFD9BA},
+{h=8.3,  lat=48, bri=1.9,amb=0x5E5D5F,out=0x9CA5B4,eds=.33,sun=0xFFE2B8,soft=.24,exp=.54, tint=0xFFFAF0,con=.06,sat=.14, air=0xE2DACE,dec=0x98A2B2,den=.295,glare=.25,haze=1.25,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.50,cden=.34,ccol=0xFFF4E6},
+{h=12.4, lat=70, bri=2.45,amb=0x626160,out=0xA2AABA,eds=.34,sun=0xFFECCE,soft=.20,exp=.46, tint=0xFFFBF3,con=.06,sat=.16, air=0xCBD8E4,dec=0x86A0C0,den=.27,glare=.10,haze=1,off=.16, bloom=.28,thr=1.95,size=26,rays=.03, cov=.54,cden=.34,ccol=0xFFFCF5},
+{h=15.0, lat=60, bri=2.1,amb=0x605E5D,out=0x9EA6B4,eds=.33,sun=0xFFE6BC,soft=.22,exp=.5, tint=0xFFF9EC,con=.06,sat=.17, air=0xDCD6CA,dec=0x8F9AB0,den=.285,glare=.20,haze=1.15,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.52,cden=.35,ccol=0xFFF3E0},
+{h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x868CA6,eds=.36,sun=0xFFCB92,soft=.28,exp=.8, tint=0xFFF1D0,con=.055,sat=.17, air=0xF2CDA8,dec=0x8790B4,den=.315,glare=.55,haze=1.65,off=.10, bloom=.42,thr=1.40,size=32,rays=.13, cov=.46,cden=.36,ccol=0xFFDCB0},
+{h=17.75,lat=23.5,bri=1.15,amb=0x5A5872,out=0x8A8FB6,eds=.42,sun=0xFFB27A,soft=.36,exp=.88,tint=0xFFEFD0,con=.04,sat=.16, air=0xE8B09C,dec=0x6C73A8,den=.315,glare=.6,haze=1.7,off=.08, bloom=.48,thr=1.25,size=34,rays=.16, cov=.50,cden=.36,ccol=0xFFBE90},
+{h=18.4, lat=26, bri=1.2, amb=0x565A7E,out=0x8B94BE,eds=.52,sun=0xC8A2B4,soft=.45,exp=.8, tint=0xFBF0F4,con=.035,sat=.15, air=0xB79AB8,dec=0x585F96,den=.305,glare=.2, haze=1.5,off=.10, bloom=.50,thr=1.12,size=32,rays=.04, cov=.50,cden=.38,ccol=0xE0949C},
+{h=19.2, lat=34, bri=1.3, amb=0x505572,out=0x838EB6,eds=.58,sun=0x98A4D2,soft=.45,exp=.76, tint=0xFFF5EC,con=.03,sat=.10, air=0x858AAE,dec=0x3E456A,den=.295,glare=0,  haze=1.3,off=.11, bloom=.42,thr=1.05,size=30,rays=0,   cov=.44,cden=.40,ccol=0x8F8898},
+{h=20.3, lat=46, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
+{h=24,   lat=52, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
 }
 -- Sky pictures (uploads; the four sides are one picture, so the box has no seams). Without them only the floor of the
 -- default box is replaced: its deep blue shone back from the lower half of every dark car.
@@ -147,7 +147,7 @@ function Skies.new(G,player)
         local t=Skies.at(h)
         if over>0 then
             t.bri*=1-.62*over t.sun=t.sun:Lerp(grey(t.sun,.45,.03),over) t.soft+=(.75-t.soft)*over
-            t.out=t.out:Lerp(grey(t.out,1.04,.035),over) t.exp+=.14*over t.sat-=.03*over t.con+=.02*over
+            t.out=t.out:Lerp(grey(t.out,1.04,.035),over) t.exp+=.14*over t.sat-=.03*over t.con+=.005*over
             t.air=t.air:Lerp(grey(t.air,.80,.03),over) t.dec=t.dec:Lerp(grey(t.dec,.80,.05),over)
             t.den+=.05*over t.haze+=.7*over t.glare*=1-over t.rays*=1-over
             t.cov+=(.88-t.cov)*over t.cden+=(.72-t.cden)*over t.ccol=t.ccol:Lerp(grey(t.ccol,.66,.03),over)
@@ -184,7 +184,7 @@ function Skies.new(G,player)
             lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
             lighting.EnvironmentDiffuseScale=t.eds lighting.EnvironmentSpecularScale=outdoorSpecular lighting.ShadowSoftness=t.soft
             S.adapt(adapted)
-            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=F and F.bri or 0
+            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=(F and F.bri or 0)+.016+.016*(1-daylight) -- R96: black keeps a trace of light, a phone in the sun shows it as black anyway
             air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
             glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
             if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
@@ -196,13 +196,13 @@ function Skies.new(G,player)
             end
         end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
-        local lamps=h>=18.55 or h<6.15
-        local mode=(h>=19.55 or h<5.35) and 8 or (h>=18.2 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1
+        local lamps=h>=17.72 or h<6.15
+        local mode=(h>=19.55 or h<5.35) and 8 or (h>=17.6 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1
         if force or lamps~=day.lights then day.lights=lamps G.lightsOn=lamps end
         if G.night then
             if force then G.night.set(false) end
             -- windows come on one by one through the evening and go out one by one before the morning
-            if G.night.evening then G.night.evening(h>12 and smooth(17.6,20.2,h) or 1-smooth(4.4,6.6,h)) end
+            if G.night.evening then G.night.evening(h>12 and smooth(17.0,19.0,h) or 1-smooth(4.4,6.6,h)) end
         end
         if force or mode~=day.mode then day.mode=mode G.mode=mode end
     end
@@ -222,11 +222,11 @@ function Skies.new(G,player)
             if loud>0 and not S.sound.IsPlaying then S.sound:Play() elseif loud<=0 and S.sound.IsPlaying and S.sound.Volume<.004 then S.sound:Stop() end
         end
         local n=(S.rain>.02 and not covered and G.effects) and ({0,90,170,260})[G.quality or 2]*S.rain or 0
-        local snow=((S.snow or 0)>.02 and not covered and G.effects) and ({22,70,130,210})[G.quality or 2]*S.snow or 0
+        local snow=((S.snow or 0)>.02 and not covered and G.effects) and ({30,90,170,270})[G.quality or 2]*S.snow or 0
         if snow>0 and not flakes then
             sky=Instance.new("Part") sky.Name="NYDSnow" sky.Anchored=true sky.CanCollide=false sky.CanQuery=false sky.CanTouch=false sky.CastShadow=false sky.Transparency=1 sky.Size=Vector3.new(96,1,96) sky.Parent=workspace
             flakes=Instance.new("ParticleEmitter") flakes.Texture=S.FLAKE flakes.EmissionDirection=Enum.NormalId.Bottom flakes.Speed=NumberRange.new(8,12) flakes.Lifetime=NumberRange.new(3,4) flakes.SpreadAngle=Vector2.new(16,16)
-            flakes.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.24,.10),NumberSequenceKeypoint.new(1,.24,.10)}) flakes.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.6),NumberSequenceKeypoint.new(.15,.08),NumberSequenceKeypoint.new(.9,.1),NumberSequenceKeypoint.new(1,1)})
+            flakes.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.13,.05),NumberSequenceKeypoint.new(1,.13,.05)}) flakes.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.6),NumberSequenceKeypoint.new(.15,.08),NumberSequenceKeypoint.new(.9,.1),NumberSequenceKeypoint.new(1,1)})
             flakes.Acceleration=Vector3.new(1.3,0,.8) flakes.LightInfluence=1 flakes.LightEmission=.12 flakes.Color=ColorSequence.new(Color3.fromRGB(248,251,255)) flakes.Parent=sky
         end
         if flakes then flakes.Rate=snow local cf=camera.CFrame local lead=(G.wetcab or 0)>0 and 58 or 26 sky.CFrame=CFrame.new(cf.Position+Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)*lead+Vector3.new(0,24,0)) end

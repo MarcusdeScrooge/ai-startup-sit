@@ -3,7 +3,7 @@
 local Perks={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,clamp=math.floor,math.min,math.max,math.clamp
-Perks.PASS={bolide=0,fortress=0,ramp=0,scooter=0,minigun=0,guard=0,duplex=0}
+Perks.PASS={bolide=2133843877,scooter=2134264676,duplex=2134101573,fortress=2133692194,ramp=2134310396,minigun=2134045506,guard=2133959923} -- R96: created 28.12.2026 by .github/passes.py (branch nyd/assets)
 Perks.ITEMS={
     {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
     {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД",text="Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},

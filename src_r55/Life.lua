@@ -441,10 +441,14 @@ function Life.client(c)
     local function hotPanel()
         local h=L.hot
         local v,spec,index,garage=c.state()
-        hotBox.Visible=h~=nil and not garage and not L.race and not open()
-        if not h then return end
+        hotBox.Visible=h~=nil and not garage and not L.race and not open() and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") -- R96: not in the living room
+        if not h then G.hotLow=nil return end
         -- on foot the round map is not scaled: keep clear of it on small screens
-        if W>H then hotBox.Position=UDim2.fromOffset(street.on and math.max(204,146/scale.Scale) or 204,92) end
+        if W>H then -- R96: where there is room (a tablet) it stands under the money; beside the map it covered the messages in the middle
+            local low=H>=800 and not street.on
+            hotBox.Position=low and UDim2.fromOffset(24,L.hotY or 318) or UDim2.fromOffset(street.on and math.max(204,146/scale.Scale) or 204,92)
+            G.hotLow=low
+        else G.hotLow=nil end
         local m=Motors[h.i]
         local star=player:GetAttribute("Wanted") or 0
         hotName.Text=(m.title or m.name).." "..(m.series or "").."   •   "..h.plate

@@ -380,7 +380,7 @@ local dims=obj:GetAttribute("NYDDriverDims")or V(7,4.7,16)
 local wheel=obj:GetAttribute("NYDDriverWheel")or V(-1.3,2.7,-1.7)
 local radius=obj:GetAttribute("NYDDriverRadius")or .64
 local seatZ=obj:GetAttribute("NYDDriverSeatZ")or wheel.Z+1.55
-local s=math.clamp(dims.Y*.19,.68,1.0)
+local s=math.clamp(math.min(dims.Y*.19,(dims.X*.5-math.abs(wheel.X)-.28)/1.95),.6,1.0) -- R96: the shoulder of a big man stuck out through the door
 retarget(rec,s)
 local rootY=math.max(.65,math.min(wheel.Y-.92*s,dims.Y-2.40*s))
 local j=rec.joints

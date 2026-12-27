@@ -1264,7 +1264,7 @@ function Chase.bar(m,kit,frame)
     for i=1,4 do
         local col=i<=2 and Color3.fromRGB(255,36,36) or Color3.fromRGB(40,90,255)
         local p=put(V(b.w/4-.1,b.h,b.d),at*C((i-2.5)*b.w/4,0,0),col,Enum.Material.Neon,"Lens"..i)
-        local l=Instance.new("PointLight") l.Color=col l.Range=24 l.Brightness=0 l.Parent=p
+        local l=Instance.new("PointLight") l.Color=i<=2 and Color3.fromRGB(255,120,104) or Color3.fromRGB(120,158,255) l.Range=21 l.Brightness=0 l.Parent=p
         p.Transparency=.72
         lights[i]={part=p,light=l,red=i<=2}
     end
@@ -1276,7 +1276,7 @@ function Chase.beat(now) local b=floor(now*10)%8 return (b==0 or b==2) and 1 or 
 function Chase.flash(lights,p)
     for _,l in ipairs(lights) do
         local on=p==(l.red and 1 or 2)
-        l.part.Transparency=on and 0 or p==-1 and .8 or .72 l.light.Brightness=on and 3.4 or 0
+        l.part.Transparency=on and 0 or p==-1 and .8 or .72 l.light.Brightness=on and 1.25 or 0 -- R96: a glow that sweeps the street, not a blue carpet on it
     end
 end
 -- ===================================================================== on the player's device: bodies, lamps, sound

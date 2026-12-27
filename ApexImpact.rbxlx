@@ -6833,7 +6833,7 @@ function Cabin:build()
         if SCREEN[e.mat] then self.shield=self.shield or {} table.insert(self.shield,{p=p,t=p.Transparency}) end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})
-        else table.insert(self.arms[e.group],{p=p,cf=e.cf}) end
+        else table.insert(self.arms[e.group],{p=p,cf=e.cf}) p.Material=M.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 end -- R96: woven patterns became white spots on the sleeves
         p.Parent=m
     end
     -- arms: at rest they lie between the wrist on the rim and the elbow; keep every mesh in the arm's own frame
@@ -6976,8 +6976,10 @@ function Cabin:pose(frame,steer)
     local turn=P*CFrame.fromAxisAngle(self.axis,-steer*3.17)*P:Inverse()
     local world=frame*turn
     for _,k in ipairs(self.turning) do k.p.CFrame=world*k.cf end
+    -- R96: the hands slide along the rim and never cross in front of the eyes: the wheel turns half a circle, they at most fifty degrees
+    local swing=-steer*3.17 local grip=P*CFrame.fromAxisAngle(self.axis,.87*math.tanh(swing/.87))*P:Inverse()
     for _,a in ipairs(self.arm) do
-        local w=turn*a.wrist
+        local w=grip*a.wrist
         local f=frame*CFrame.lookAt(w,a.elbow)
         for _,k in ipairs(a.parts) do k.p.CFrame=f*k.cf end
     end
@@ -6993,7 +6995,7 @@ function Cabin:camera(dt,body,v,portrait)
     local t=os.clock()
     local shake=live*(min(.05,(v.impact or 0)*.05)+.0035*min(1,abs(v.speed or 0)/250)^2)
     local at=self.eyeAt+V(-self.sway+math.sin(t*61)*shake,math.cos(t*73)*shake-abs(self.nod)*.2,-self.nod+(portrait and .16 or 0))
-    local cf=body*C(at)*A(0,-self.yaw,0)*A(-math.rad(portrait and 6 or 5),0,0)
+    local cf=body*C(at)*A(0,-self.yaw,0)*A(-math.rad(portrait and 7 or 7),0,0)
     return cf.Position,(cf*C(0,0,-40)).Position,cf.UpVector,portrait and 90 or 71
 end
 -- numbers for the faces, at most twenty times a second and only in the cockpit view
@@ -7129,7 +7131,7 @@ return {
  bolide={eye={-1.34,2.879,-1.239},hide={},hub={-1.34,1.6393,-2.9888},axis={0,0.2924,0.9563},arms={{side="L",wrist={-2.1318,1.8371,-2.631},elbow={-2.16,1.2593,-1.5188}},{side="R",wrist={-0.5482,1.8371,-2.631},elbow={-0.52,1.2593,-1.5188}}},faces={panel={p={-1.34,1.8606,-3.425},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.44,h=0.56},screen={p={-0.0007,1.681,-3.3031},x={0.9929,0,0.1191},y={0.034,0.9584,-0.2834},z={-0.1142,0.2855,0.9516},w=0.74,h=0.7},mirrorL={p={-3.1232,2.3162,-1.8837},x={0.9773,0,-0.2116},y={-0.0111,0.9986,-0.0511},z={0.2114,0.0523,0.976},w=0.495,h=0.564},mirrorR={p={3.1202,2.3152,-1.9214},x={0.9619,0,0.2734},y={0.0086,0.9995,-0.0304},z={-0.2732,0.0316,0.9614},w=0.495,h=0.564}},ws={p={0,2.7235,-3.5038},x={1,0,0},y={0,0.342,0.9397},z={0,-0.9397,0.342},w=4.385,h=2.51},dial="hyper",tubes={{-0.5,-0.02,0.2},{0,0.03,0.27},{0.5,-0.02,0.2}},amb=6283424,screen="portrait",kit="cab_bolide"},
  -- R82: every car from the street has a cabin of its own (tools/cabin/street.py), by the name of its body
  cars={
-  bastion={eye={-1.4,7.223,-1.395},hide={},hub={-1.4,5.9827,-3.1447},axis={0,0.4384,0.8988},arms={{side="L",wrist={-2.3483,6.2641,-2.8369},elbow={-2.22,5.6027,-1.6747}},{side="R",wrist={-0.4517,6.2641,-2.8369},elbow={-0.58,5.6027,-1.6747}}},faces={panel={p={-1.4,6.224,-3.5809},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.14,h=0.42},screen={p={0.0193,6.6035,-3.5538},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.36},mirrorL={p={-3.9869,6.6785,-2.3569},x={0.9696,0,-0.2448},y={-0.0104,0.9991,-0.0412},z={0.2446,0.0425,0.9687},w=0.471,h=0.677},mirrorR={p={3.9849,6.673,-2.3574},x={0.9583,0,0.2857},y={0.0081,0.9996,-0.027},z={-0.2856,0.0282,0.9579},w=0.372,h=0.677}},ws={p={0,6.8588,-3.4362},x={1,0,0},y={0,0.7892,0.6142},z={0,-0.6142,0.7892},w=5.896,h=0.881},dial="classic",tubes={},screen="panel",kit="cab_bastion"},
+  bastion={eye={-1.4,6.88,-2.1},hide={},hub={-1.4,5.9827,-3.1447},axis={0,0.4384,0.8988},arms={{side="L",wrist={-2.3483,6.2641,-2.8369},elbow={-2.22,5.6027,-1.6747}},{side="R",wrist={-0.4517,6.2641,-2.8369},elbow={-0.58,5.6027,-1.6747}}},faces={panel={p={-1.4,6.224,-3.5809},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.14,h=0.42},screen={p={0.0193,6.6035,-3.5538},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.36},mirrorL={p={-3.9869,6.6785,-2.3569},x={0.9696,0,-0.2448},y={-0.0104,0.9991,-0.0412},z={0.2446,0.0425,0.9687},w=0.471,h=0.677},mirrorR={p={3.9849,6.673,-2.3574},x={0.9583,0,0.2857},y={0.0081,0.9996,-0.027},z={-0.2856,0.0282,0.9579},w=0.372,h=0.677}},ws={p={0,6.8588,-3.4362},x={1,0,0},y={0,0.7892,0.6142},z={0,-0.6142,0.7892},w=5.896,h=0.881},dial="classic",tubes={},screen="panel",kit="cab_bastion"},
   taxi={eye={-1.38,4.278,0.536},hide={},hub={-1.38,3.0381,-1.2135},axis={0,0.4067,0.9135},arms={{side="L",wrist={-2.2501,3.2933,-0.8893},elbow={-2.2,2.6581,0.2565}},{side="R",wrist={-0.5099,3.2933,-0.8893},elbow={-0.56,2.6581,0.2565}}},faces={panel={p={-1.38,3.2593,-1.6497},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.56,h=0.5},screen={p={-0.0007,3.5823,-1.6226},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.38},mirrorL={p={-3.2771,3.6508,-1.4302},x={0.9864,0,-0.1643},y={-0.0072,0.999,-0.0431},z={0.1641,0.0437,0.9855},w=0.594,h=0.354},mirrorR={p={3.2732,3.6501,-1.431},x={0.9691,0,0.2467},y={0.0075,0.9995,-0.0294},z={-0.2466,0.0304,0.9686},w=0.594,h=0.354}},ws={p={0,4.0918,-1.6892},x={1,0,0},y={0,0.5305,0.8477},z={0,-0.8477,0.5305},w=4.735,h=2.545},dial="suv",tubes={{-0.62,-0.02,0.15},{-0.26,0,0.235},{0.26,0,0.235},{0.62,-0.02,0.15}},screen="panel",kit="cab_taxi"},
   corolla={eye={-1.34,4.362,-0.377},hide={},hub={-1.34,3.1222,-2.1265},axis={0,0.4067,0.9135},arms={{side="L",wrist={-2.2101,3.3774,-1.8023},elbow={-2.16,2.7422,-0.6565}},{side="R",wrist={-0.4699,3.3774,-1.8023},elbow={-0.52,2.7422,-0.6565}}},faces={panel={p={-1.34,3.3635,-2.5627},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={-0.0007,3.6489,-2.5356},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.86,h=0.36},mirrorL={p={-3.2665,3.6428,-2.3135},x={0.9868,0,-0.1622},y={-0.0078,0.9989,-0.0472},z={0.162,0.0478,0.9856},w=0.644,h=0.338},mirrorR={p={3.2626,3.6421,-2.3143},x={0.9699,0,0.2435},y={0.0082,0.9994,-0.0325},z={-0.2434,0.0335,0.9693},w=0.644,h=0.338}},ws={p={0,4.0404,-2.842},x={1,0,0},y={0,0.378,0.9258},z={0,-0.9258,0.378},w=4.606,h=2.988},dial="suv",tubes={},screen="panel",kit="cab_corolla"},
   sprinter={eye={-1.45,5.725,-2.601},hide={},hub={-1.45,4.425,-4.2206},axis={0,0.5592,0.829},arms={{side="L",wrist={-2.3983,4.7465,-3.955},elbow={-2.27,4.105,-2.8806}},{side="R",wrist={-0.5017,4.7465,-3.955},elbow={-0.63,4.105,-2.8806}}},faces={panel={p={-1.45,4.7262,-4.6568},x={1,0,0},y={0,0.9468,-0.3219},z={0,0.3219,0.9468},w=1.16,h=0.44},screen={p={-0.0007,4.4946,-4.6297},x={0.9929,0,0.1191},y={0.0153,0.9918,-0.1271},z={-0.1182,0.128,0.9847},w=0.92,h=0.36},mirrorL={p={-3.1619,4.3313,-4.2294},x={0.9887,0,-0.1497},y={-0.0132,0.9961,-0.0875},z={0.1491,0.0885,0.9849},w=0.495,h=0.677},mirrorR={p={3.1573,4.3298,-4.2302},x={0.9695,0,0.2452},y={0.0141,0.9983,-0.0559},z={-0.2448,0.0577,0.9678},w=0.495,h=0.677}},ws={p={0,5.2274,-4.8399},x={1,0,0},y={0,0.7162,0.6979},z={0,-0.6979,0.7162},w=4.606,h=2.467},dial="hatch",tubes={},screen="panel",kit="cab_sprinter"},
@@ -12239,19 +12241,19 @@ local Skies={}
 -- h: hour, lat: the sun's track (23.5 = straight along the cross streets, 70 = low in the south), bri/sun: sunlight,
 -- amb/out/eds: shade, exp/tint/con/sat: film, air/dec/den/glare/haze/off: atmosphere, cov/cden/ccol: clouds
 Skies.LOOKS={
-{h=0,    lat=52, bri=.85, amb=0x2C2A30,out=0x484C5C,eds=.45,sun=0x9AA3BC,soft=.3, exp=.40, tint=0xFFF6EA,con=.11,sat=.06, air=0x4A4C5C,dec=0x1E2230,den=.300,glare=0,  haze=1.25,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
-{h=4.4,  lat=48, bri=.85, amb=0x2C2A30,out=0x484C5C,eds=.45,sun=0x9AA3BC,soft=.3, exp=.40, tint=0xFFF6EA,con=.11,sat=.06, air=0x4A4C5C,dec=0x1E2230,den=.300,glare=0,  haze=1.25,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
-{h=5.45, lat=34, bri=1.0, amb=0x3E4258,out=0x6A7492,eds=.40,sun=0x8E8AB0,soft=.45,exp=.34, tint=0xF8F3FA,con=.07,sat=.11, air=0xA99CBC,dec=0x5C6690,den=.330,glare=0,  haze=1.70,off=.12, bloom=.44,thr=1.10,size=28,rays=.02, cov=.45,cden=.40,ccol=0xD8A8AE},
-{h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x787E94,eds=.30,sun=0xFFBE7C,soft=.30,exp=.72, tint=0xFFF5E6,con=.09,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.345,glare=.55,haze=2.00,off=.10, bloom=.40,thr=1.45,size=30,rays=.11, cov=.46,cden=.36,ccol=0xFFD9BA},
-{h=8.3,  lat=48, bri=1.9,amb=0x5E5D5F,out=0x929AA8,eds=.27,sun=0xFFD99C,soft=.24,exp=.50, tint=0xFFFAF0,con=.09,sat=.14, air=0xE2DACE,dec=0x98A2B2,den=.310,glare=.25,haze=1.45,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.50,cden=.34,ccol=0xFFF4E6},
-{h=12.4, lat=70, bri=2.45,amb=0x626160,out=0x969DA9,eds=.27,sun=0xFFE2B0,soft=.20,exp=.42, tint=0xFFFBF3,con=.10,sat=.16, air=0xCBD8E4,dec=0x86A0C0,den=.290,glare=.10,haze=1.15,off=.16, bloom=.28,thr=1.95,size=26,rays=.03, cov=.54,cden=.34,ccol=0xFFFCF5},
-{h=15.0, lat=60, bri=2.1,amb=0x605E5D,out=0x929AA6,eds=.27,sun=0xFFD892,soft=.22,exp=.47, tint=0xFFF9EC,con=.10,sat=.17, air=0xDCD6CA,dec=0x8F9AB0,den=.305,glare=.20,haze=1.35,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.52,cden=.35,ccol=0xFFF3E0},
-{h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x747A90,eds=.28,sun=0xFFC070,soft=.28,exp=.80, tint=0xFFF1D0,con=.11,sat=.17, air=0xF4C594,dec=0x9088A4,den=.340,glare=.70,haze=1.95,off=.10, bloom=.42,thr=1.40,size=32,rays=.13, cov=.46,cden=.36,ccol=0xFFDCB0},
-{h=17.75,lat=23.5,bri=1.05,amb=0x4E4A58,out=0x6E708C,eds=.30,sun=0xFFA050,soft=.36,exp=.80,tint=0xFFEFD0,con=.10,sat=.16, air=0xF0A886,dec=0x77709C,den=.350,glare=.95,haze=2.20,off=.08, bloom=.48,thr=1.25,size=34,rays=.16, cov=.50,cden=.36,ccol=0xFFBE90},
-{h=18.4, lat=26, bri=.95, amb=0x454462,out=0x787A9C,eds=.36,sun=0xC98A90,soft=.45,exp=.48, tint=0xFBF0F4,con=.09,sat=.15, air=0xC898AA,dec=0x5F6292,den=.335,glare=.2, haze=1.85,off=.10, bloom=.50,thr=1.12,size=32,rays=.04, cov=.50,cden=.38,ccol=0xE0949C},
-{h=19.2, lat=34, bri=.90, amb=0x3C3A46,out=0x6A7088,eds=.42,sun=0x7482B8,soft=.45,exp=.44, tint=0xFFF5EC,con=.10,sat=.10, air=0x8A869C,dec=0x383C54,den=.315,glare=0,  haze=1.50,off=.11, bloom=.42,thr=1.05,size=30,rays=0,   cov=.44,cden=.40,ccol=0x8F8898},
-{h=20.3, lat=46, bri=.85, amb=0x2C2A30,out=0x484C5C,eds=.45,sun=0x9AA3BC,soft=.3, exp=.40, tint=0xFFF6EA,con=.11,sat=.06, air=0x4A4C5C,dec=0x1E2230,den=.300,glare=0,  haze=1.25,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
-{h=24,   lat=52, bri=.85, amb=0x2C2A30,out=0x484C5C,eds=.45,sun=0x9AA3BC,soft=.3, exp=.40, tint=0xFFF6EA,con=.11,sat=.06, air=0x4A4C5C,dec=0x1E2230,den=.300,glare=0,  haze=1.25,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
+{h=0,    lat=52, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
+{h=4.4,  lat=48, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
+{h=5.45, lat=34, bri=1.2, amb=0x55597A,out=0x858FB4,eds=.55,sun=0x8E8AB0,soft=.45,exp=.66, tint=0xF8F3FA,con=.04,sat=.11, air=0xA99CBC,dec=0x5C6690,den=.330,glare=0,  haze=1.70,off=.12, bloom=.44,thr=1.10,size=28,rays=.02, cov=.45,cden=.40,ccol=0xD8A8AE},
+{h=6.5,  lat=26, bri=1.15,amb=0x55525A,out=0x8890A8,eds=.38,sun=0xFFCB98,soft=.30,exp=.8, tint=0xFFF5E6,con=.055,sat=.15, air=0xF0C8A6,dec=0x8E8CA8,den=.325,glare=.55,haze=1.75,off=.10, bloom=.40,thr=1.45,size=30,rays=.11, cov=.46,cden=.36,ccol=0xFFD9BA},
+{h=8.3,  lat=48, bri=1.9,amb=0x5E5D5F,out=0x9CA5B4,eds=.33,sun=0xFFE2B8,soft=.24,exp=.54, tint=0xFFFAF0,con=.06,sat=.14, air=0xE2DACE,dec=0x98A2B2,den=.295,glare=.25,haze=1.25,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.50,cden=.34,ccol=0xFFF4E6},
+{h=12.4, lat=70, bri=2.45,amb=0x626160,out=0xA2AABA,eds=.34,sun=0xFFECCE,soft=.20,exp=.46, tint=0xFFFBF3,con=.06,sat=.16, air=0xCBD8E4,dec=0x86A0C0,den=.27,glare=.10,haze=1,off=.16, bloom=.28,thr=1.95,size=26,rays=.03, cov=.54,cden=.34,ccol=0xFFFCF5},
+{h=15.0, lat=60, bri=2.1,amb=0x605E5D,out=0x9EA6B4,eds=.33,sun=0xFFE6BC,soft=.22,exp=.5, tint=0xFFF9EC,con=.06,sat=.17, air=0xDCD6CA,dec=0x8F9AB0,den=.285,glare=.20,haze=1.15,off=.14, bloom=.32,thr=1.80,size=28,rays=.05, cov=.52,cden=.35,ccol=0xFFF3E0},
+{h=16.8, lat=27, bri=1.2,amb=0x565258,out=0x868CA6,eds=.36,sun=0xFFCB92,soft=.28,exp=.8, tint=0xFFF1D0,con=.055,sat=.17, air=0xF2CDA8,dec=0x8790B4,den=.315,glare=.55,haze=1.65,off=.10, bloom=.42,thr=1.40,size=32,rays=.13, cov=.46,cden=.36,ccol=0xFFDCB0},
+{h=17.75,lat=23.5,bri=1.15,amb=0x5A5872,out=0x8A8FB6,eds=.42,sun=0xFFB27A,soft=.36,exp=.88,tint=0xFFEFD0,con=.04,sat=.16, air=0xE8B09C,dec=0x6C73A8,den=.315,glare=.6,haze=1.7,off=.08, bloom=.48,thr=1.25,size=34,rays=.16, cov=.50,cden=.36,ccol=0xFFBE90},
+{h=18.4, lat=26, bri=1.2, amb=0x565A7E,out=0x8B94BE,eds=.52,sun=0xC8A2B4,soft=.45,exp=.8, tint=0xFBF0F4,con=.035,sat=.15, air=0xB79AB8,dec=0x585F96,den=.305,glare=.2, haze=1.5,off=.10, bloom=.50,thr=1.12,size=32,rays=.04, cov=.50,cden=.38,ccol=0xE0949C},
+{h=19.2, lat=34, bri=1.3, amb=0x505572,out=0x838EB6,eds=.58,sun=0x98A4D2,soft=.45,exp=.76, tint=0xFFF5EC,con=.03,sat=.10, air=0x858AAE,dec=0x3E456A,den=.295,glare=0,  haze=1.3,off=.11, bloom=.42,thr=1.05,size=30,rays=0,   cov=.44,cden=.40,ccol=0x8F8898},
+{h=20.3, lat=46, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
+{h=24,   lat=52, bri=1.35, amb=0x4C4F62,out=0x7D88AC,eds=.62,sun=0xA9B6DC,soft=.3, exp=.74, tint=0xFFF6EA,con=.03,sat=.1, air=0x4A4C5C,dec=0x1E2230,den=.29,glare=0,  haze=1.2,off=.10, bloom=.34,thr=1.18,size=28,rays=0,   cov=.38,cden=.42,ccol=0x4A4C5A},
 }
 -- Sky pictures (uploads; the four sides are one picture, so the box has no seams). Without them only the floor of the
 -- default box is replaced: its deep blue shone back from the lower half of every dark car.
@@ -12380,7 +12382,7 @@ function Skies.new(G,player)
         local t=Skies.at(h)
         if over>0 then
             t.bri*=1-.62*over t.sun=t.sun:Lerp(grey(t.sun,.45,.03),over) t.soft+=(.75-t.soft)*over
-            t.out=t.out:Lerp(grey(t.out,1.04,.035),over) t.exp+=.14*over t.sat-=.03*over t.con+=.02*over
+            t.out=t.out:Lerp(grey(t.out,1.04,.035),over) t.exp+=.14*over t.sat-=.03*over t.con+=.005*over
             t.air=t.air:Lerp(grey(t.air,.80,.03),over) t.dec=t.dec:Lerp(grey(t.dec,.80,.05),over)
             t.den+=.05*over t.haze+=.7*over t.glare*=1-over t.rays*=1-over
             t.cov+=(.88-t.cov)*over t.cden+=(.72-t.cden)*over t.ccol=t.ccol:Lerp(grey(t.ccol,.66,.03),over)
@@ -12417,7 +12419,7 @@ function Skies.new(G,player)
             lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun
             lighting.EnvironmentDiffuseScale=t.eds lighting.EnvironmentSpecularScale=outdoorSpecular lighting.ShadowSoftness=t.soft
             S.adapt(adapted)
-            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=F and F.bri or 0
+            grade.TintColor=t.tint grade.Contrast=t.con grade.Saturation=max(-1,t.sat) grade.Brightness=(F and F.bri or 0)+.016+.016*(1-daylight) -- R96: black keeps a trace of light, a phone in the sun shows it as black anyway
             air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
             glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
             if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
@@ -12429,13 +12431,13 @@ function Skies.new(G,player)
             end
         end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
-        local lamps=h>=18.55 or h<6.15
-        local mode=(h>=19.55 or h<5.35) and 8 or (h>=18.2 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1
+        local lamps=h>=17.72 or h<6.15
+        local mode=(h>=19.55 or h<5.35) and 8 or (h>=17.6 and 7) or (h<6.15 and 3) or (h<10 and 4) or (h<16.6 and 2) or 1
         if force or lamps~=day.lights then day.lights=lamps G.lightsOn=lamps end
         if G.night then
             if force then G.night.set(false) end
             -- windows come on one by one through the evening and go out one by one before the morning
-            if G.night.evening then G.night.evening(h>12 and smooth(17.6,20.2,h) or 1-smooth(4.4,6.6,h)) end
+            if G.night.evening then G.night.evening(h>12 and smooth(17.0,19.0,h) or 1-smooth(4.4,6.6,h)) end
         end
         if force or mode~=day.mode then day.mode=mode G.mode=mode end
     end
@@ -12455,11 +12457,11 @@ function Skies.new(G,player)
             if loud>0 and not S.sound.IsPlaying then S.sound:Play() elseif loud<=0 and S.sound.IsPlaying and S.sound.Volume<.004 then S.sound:Stop() end
         end
         local n=(S.rain>.02 and not covered and G.effects) and ({0,90,170,260})[G.quality or 2]*S.rain or 0
-        local snow=((S.snow or 0)>.02 and not covered and G.effects) and ({22,70,130,210})[G.quality or 2]*S.snow or 0
+        local snow=((S.snow or 0)>.02 and not covered and G.effects) and ({30,90,170,270})[G.quality or 2]*S.snow or 0
         if snow>0 and not flakes then
             sky=Instance.new("Part") sky.Name="NYDSnow" sky.Anchored=true sky.CanCollide=false sky.CanQuery=false sky.CanTouch=false sky.CastShadow=false sky.Transparency=1 sky.Size=Vector3.new(96,1,96) sky.Parent=workspace
             flakes=Instance.new("ParticleEmitter") flakes.Texture=S.FLAKE flakes.EmissionDirection=Enum.NormalId.Bottom flakes.Speed=NumberRange.new(8,12) flakes.Lifetime=NumberRange.new(3,4) flakes.SpreadAngle=Vector2.new(16,16)
-            flakes.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.24,.10),NumberSequenceKeypoint.new(1,.24,.10)}) flakes.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.6),NumberSequenceKeypoint.new(.15,.08),NumberSequenceKeypoint.new(.9,.1),NumberSequenceKeypoint.new(1,1)})
+            flakes.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.13,.05),NumberSequenceKeypoint.new(1,.13,.05)}) flakes.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.6),NumberSequenceKeypoint.new(.15,.08),NumberSequenceKeypoint.new(.9,.1),NumberSequenceKeypoint.new(1,1)})
             flakes.Acceleration=Vector3.new(1.3,0,.8) flakes.LightInfluence=1 flakes.LightEmission=.12 flakes.Color=ColorSequence.new(Color3.fromRGB(248,251,255)) flakes.Parent=sky
         end
         if flakes then flakes.Rate=snow local cf=camera.CFrame local lead=(G.wetcab or 0)>0 and 58 or 26 sky.CFrame=CFrame.new(cf.Position+Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)*lead+Vector3.new(0,24,0)) end
@@ -23152,7 +23154,7 @@ return Gang
 local Perks={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,clamp=math.floor,math.min,math.max,math.clamp
-Perks.PASS={bolide=0,fortress=0,ramp=0,scooter=0,minigun=0,guard=0,duplex=0}
+Perks.PASS={bolide=2133843877,scooter=2134264676,duplex=2134101573,fortress=2133692194,ramp=2134310396,minigun=2134045506,guard=2133959923} -- R96: created 28.12.2026 by .github/passes.py (branch nyd/assets)
 Perks.ITEMS={
     {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
     {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД",text="Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
@@ -25400,7 +25402,10 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     end
     p.Color=col(color)
     p.Material=material or smooth
-    p.CastShadow=not (p.Material==M.Neon or trans or size.X*size.Y*size.Z<.14)
+    do -- R96: a strip on a wall, a bin, a step throw no shadow worth its price: 25 thousand pieces of the street went into the shadow map
+        local a,b,c=size.X,size.Y,size.Z if a>b then a,b=b,a end if b>c then b,c=c,b end if a>b then a,b=b,a end
+        p.CastShadow=not (p.Material==M.Neon or trans) and (b>=2.6 and b*c>=26 or b<1.5 and c>=14 and c<34 and p.Material==M.Metal and size.Y==c)
+    end
     if trans then p.Transparency=trans end
     if reflect then p.Reflectance=reflect end
     p.Parent=parent
@@ -26801,6 +26806,17 @@ function G.glide(m,cf,now)
         workspace:BulkMoveTo(l.parts,cfs,Enum.BulkMoveMode.FireCFrameChanged)
         return
     end
+    -- R96: what is far away or behind the camera is set in its place every second or third frame: nobody sees it, and the street
+    -- costs a phone a third less
+    local e=G.lodEye
+    if e then
+        local dx,dz=cf.X-e.x,cf.Z-e.z local d=dx*dx+dz*dz
+        local k=d>400^2 and 3 or d>240^2 and 2 or 1 if d>50^2 and dx*e.lx+dz*e.lz<-.2*math.sqrt(d) then k=3 end
+        if k>1 then
+            l.seed=l.seed or (math.floor(math.abs(cf.X*7+cf.Z*13))%6) if (e.n+l.seed)%k~=0 and l.at and (l.at.X-cf.X)^2+(l.at.Z-cf.Z)^2<20^2 then return end
+        end
+        l.at=cf.Position
+    end
     local n=moveN
     for i,p in ipairs(l.parts) do n+=1 moveParts[n]=p moveTo[n]=cf*rel[i] end
     moveN=n
@@ -27862,8 +27878,8 @@ local rest=rigid and p.HasSkinnedMesh
         for i,cf in ipairs(spots) do
             local bag=Instance.new("Part")
             bag.Name="Airbag" bag.Anchored=true bag.CanCollide=false bag.CanQuery=false bag.CanTouch=false bag.CastShadow=false
-            bag.Material=Enum.Material.Fabric bag.Color=Color3.fromRGB(238,236,230)
-            local full=i==1 and Vector3.new(1.7,1.5,1.05) or Vector3.new(2.2,1.6,1.3)
+            bag.Material=Enum.Material.SmoothPlastic bag.Color=Color3.fromRGB(236,235,231)
+            local full=i==1 and Vector3.new(1.35,1.25,.8) or Vector3.new(1.9,1.4,1.05)
             bag.Size=full*.15
             local mesh=Instance.new("SpecialMesh") mesh.MeshType=Enum.MeshType.Sphere mesh.Parent=bag
             bag.CFrame=frame*cf
@@ -27873,11 +27889,11 @@ local rest=rigid and p.HasSkinnedMesh
                 local TS=game:GetService("TweenService")
                 local t=TS:Create(bag,TweenInfo.new(.07,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=full})
                 t:Play()
-                task.delay(2.6,function()
-                    if bag.Parent then TS:Create(bag,TweenInfo.new(1.4),{Size=full*Vector3.new(.85,.6,.45)}):Play() end
+                -- R96: like a real one: full for a moment, limp within a second, out of the way of the eyes after two
+                task.delay(.4,function()
+                    if bag.Parent then TS:Create(bag,TweenInfo.new(.8,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=full*Vector3.new(.7,.42,.3)}):Play() end
                 end)
-                -- a spent bag hangs limp, then is out of the way of the cockpit camera
-                task.delay(7,function() if bag.Parent then bag:Destroy() end end)
+                task.delay(i==1 and 2 or 5,function() if bag.Parent then bag:Destroy() end end)
             end)
         end
     end
@@ -42905,7 +42921,7 @@ local function spawn()
         fire.Texture="rbxasset://textures/particles/fire_main.dds"
         fire.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,G.color(0x9FC8FF)),ColorSequenceKeypoint.new(.25,G.color(0xFFB347)),ColorSequenceKeypoint.new(1,G.color(0xFF4A12))})
         fire.LightEmission=1
-        fire.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.5),NumberSequenceKeypoint.new(.25,1.05),NumberSequenceKeypoint.new(1,.15)})
+        fire.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.3),NumberSequenceKeypoint.new(.25,.62),NumberSequenceKeypoint.new(1,.1)})
         fire.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.6,.3),NumberSequenceKeypoint.new(1,1)})
         fire.Lifetime=NumberRange.new(.1,.2)
         fire.Speed=NumberRange.new(10,17)
@@ -42916,7 +42932,7 @@ local function spawn()
         fire.Rate=0
         fire.Parent=at
         local glow=Instance.new("PointLight")
-        glow.Color=G.color(0xFF8A2A) glow.Range=10 glow.Brightness=0 glow.Parent=at
+        glow.Color=G.color(0xFFA050) glow.Range=6 glow.Brightness=0 glow.Parent=at
         table.insert(rig.flames,{fire=fire,glow=glow})
     end
     rig.seenPops=mix.pops
@@ -44019,9 +44035,10 @@ function street.seize(at,obj,pick,how)
     local nearest=math.huge
     local actual=G.color(obj:GetAttribute("TrafficPaint") or palette[Motors[pick].color])
     for i,hex in ipairs(palette) do
-        if i>12 then break end
         local col=G.color(hex)
-        local d=(col.R-actual.R)^2+(col.G-actual.G)^2+(col.B-actual.B)^2
+        -- R96: a blue car became a green one: compare what the eye compares, the tint before the lightness
+        local h1,s1,v1=col:ToHSV() local h2,s2,v2=actual:ToHSV() local a1,a2=h1*2*math.pi,h2*2*math.pi local c1,c2=s1*v1,s2*v2
+        local d=((math.cos(a1)*c1-math.cos(a2)*c2)^2+(math.sin(a1)*c1-math.sin(a2)*c2)^2)*2.4+(v1-v2)^2*.55
         if d<nearest then nearest=d paint=i end
     end
     G.limbo=false
@@ -44516,6 +44533,7 @@ local function render(delta)
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
+    do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
     if G.woods then G.safe("woods",G.woods,camera.CFrame.Position,os.clock()) end
     if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
@@ -44749,8 +44767,8 @@ local function render(delta)
         if mix.pops~=rig.seenPops then
             rig.seenPops=mix.pops
             if G.effects~=false then
-                for _,f in ipairs(rig.flames) do f.fire:Emit(9) f.glow.Brightness=8 end
-                rig.flameUntil=now+.08
+                for _,f in ipairs(rig.flames) do f.fire:Emit(4) f.glow.Brightness=1.1 end -- R96: a pop, not a searchlight on the road
+                rig.flameUntil=now+.05
             end
         elseif rig.flameUntil and now>rig.flameUntil then
             for _,f in ipairs(rig.flames) do f.glow.Brightness=0 end
@@ -45051,6 +45069,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 

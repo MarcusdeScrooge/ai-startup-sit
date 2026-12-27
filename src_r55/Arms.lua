@@ -175,9 +175,15 @@ local function ghost(size,color,mat,shape)
 end
 local streaks=pool(24,function() return {p=ghost(V3(.07,.07,5),rgb(0xFFD696))} end)
 local flashes=pool(5,function()
-    local p=ghost(V3(.5,.5,.5),rgb(0xFFD08A),nil,Enum.PartType.Ball)
-    local l=Instance.new("PointLight") l.Color=rgb(0xFFBE6E) l.Range=15 l.Brightness=0 l.Shadows=false l.Parent=p
-    return {p=p,l=l,t=0}
+    -- R96: a star of burning powder and a breath of smoke (own pictures, tools/fx); before it was a glowing ball as big as a head
+    local p=ghost(V3(.05,.05,.05),rgb(0xFFD08A),Enum.Material.SmoothPlastic) p.Transparency=1
+    local l=Instance.new("PointLight") l.Color=rgb(0xFFC98A) l.Range=11 l.Brightness=0 l.Shadows=false l.Parent=p
+    local e=Instance.new("ParticleEmitter") e.Name="Star" e.Texture="rbxassetid://124552061464027" e.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 e.FlipbookMode=Enum.ParticleFlipbookMode.Random e.FlipbookStartRandom=true
+    e.Rate=0 e.Speed=NumberRange.new(0) e.Lifetime=NumberRange.new(.035,.055) e.Rotation=NumberRange.new(0,360) e.LightEmission=1 e.LightInfluence=0 e.Brightness=2.2 e.LockedToPart=true e.Parent=p
+    local s=Instance.new("ParticleEmitter") s.Name="Breath" s.Texture="rbxassetid://126272360167807" s.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 s.FlipbookMode=Enum.ParticleFlipbookMode.Random s.FlipbookStartRandom=true
+    s.Rate=0 s.Speed=NumberRange.new(1,3) s.SpreadAngle=V2(50,50) s.Lifetime=NumberRange.new(.35,.8) s.Rotation=NumberRange.new(0,360) s.RotSpeed=NumberRange.new(-40,40) s.LightInfluence=1 s.Acceleration=V3(0,1.6,0)
+    s.Color=ColorSequence.new(rgb(0xC9C5BE)) s.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.25),NumberSequenceKeypoint.new(1,1.5)}) s.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.62),NumberSequenceKeypoint.new(1,1)}) s.Parent=p
+    return {p=p,l=l,e=e,s=s,t=0}
 end)
 local shells=pool(12,function() return {p=ghost(V3(.16,.07,.07),rgb(0xD2A04C),Enum.Material.Metal,Enum.PartType.Cylinder),t=0,v=V3()} end)
 local holes=pool(24,function() return {p=ghost(V3(.04,.22,.22),rgb(0x161618),Enum.Material.SmoothPlastic,Enum.PartType.Cylinder),t=0} end)
@@ -185,8 +191,8 @@ local puffs=pool(8,function()
     local a=ghost(V3(.2,.2,.2),Color3.new()) a.Transparency=1
     local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/sparkles_main.dds"
     e.Color=ColorSequence.new(Color3.fromRGB(255,220,160),Color3.fromRGB(150,150,150)) e.Size=NumberSequence.new(.35,0) e.Lifetime=NumberRange.new(.15,.4)
-    e.Speed=NumberRange.new(10,26) e.SpreadAngle=V2(70,70) e.LightEmission=.8 e.Rate=0 e.Parent=a
-    local d=e:Clone() d.Texture="rbxasset://textures/particles/smoke_main.dds" d.LightEmission=0 d.Color=ColorSequence.new(Color3.fromRGB(170,165,155))
+    e.Speed=NumberRange.new(10,26) e.SpreadAngle=V2(70,70) e.LightEmission=.8 e.Rate=0 e.Texture="rbxassetid://121864608191738" e.Orientation=Enum.ParticleOrientation.VelocityParallel e.LightInfluence=0 e.Acceleration=V3(0,-40,0) e.Drag=1.4 e.Parent=a
+    local d=e:Clone() d.Texture="rbxassetid://126272360167807" d.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 d.FlipbookMode=Enum.ParticleFlipbookMode.Random d.FlipbookStartRandom=true d.Orientation=Enum.ParticleOrientation.FacingCamera d.LightInfluence=1 d.Acceleration=V3(0,1,0) d.Rotation=NumberRange.new(0,360) d.LightEmission=0 d.Color=ColorSequence.new(Color3.fromRGB(170,165,155))
     d.Size=NumberSequence.new(.6,2.2) d.Lifetime=NumberRange.new(.6,1.1) d.Speed=NumberRange.new(2,5) d.Transparency=NumberSequence.new(.4,1) d.Parent=a
     return {p=a,e=e,d=d}
 end)
@@ -218,8 +224,9 @@ local function streak(from,to,done)
 end
 local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,(.96+math.random()*.08)*(Arms.PITCH[kind] or 1),(kind=="tigr" or kind=="polar") and 1400 or 800) end
 local function muzzleFlash(at,big)
-    local f=flashes.take() local s=(big and .85 or .5)*(.8+math.random()*.5)
-    f.p.Size=V3(s,s,s) f.p.CFrame=CF(at) f.p.Transparency=.1 f.l.Brightness=big and 7 or 4.5 f.t=os.clock()+.045
+    local f=flashes.take() local s=(big and 2.1 or 1.25)*(.8+math.random()*.45)
+    f.p.CFrame=CF(at) f.e.Size=NumberSequence.new(s,s*.7) f.e:Emit(1) f.l.Brightness=big and 2 or 1.3 f.t=os.clock()+.045
+    f.n=(f.n or 0)+1 if G.effects~=false and (big or f.n%3==1) then f.s:Emit(1) end
 end
 local function fxTick(dt)
     local now=os.clock()
@@ -228,7 +235,7 @@ local function fxTick(dt)
         if o.at>=o.len then live[o]=nil o.p.CFrame=FAR local d=o.done o.done=nil if d then d() end
         else local at=o.from+o.dir*o.at o.p.CFrame=CFrame.lookAt(at,at+o.dir) end
     end
-    for _,f in ipairs(flashes.list) do if f.t>0 and now>f.t then f.t=0 f.p.CFrame=FAR f.l.Brightness=0 end end
+    for _,f in ipairs(flashes.list) do if f.t>0 and now>f.t then f.t=0 f.l.Brightness=0 end end
     for _,s in ipairs(shells.list) do
         if s.t>0 then
             if now>s.t then s.t=0 s.p.CFrame=FAR

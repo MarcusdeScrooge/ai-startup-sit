@@ -238,6 +238,7 @@ local function spawn()
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
     rig=Cars.build(G,spec,spec.police and spec.paint or palette[paint],Shell,module("CoachMesh"),garage)
+    rig.paintHex=spec.police and spec.paint or palette[paint]
     if spec.police and G.badge then G.safe("police rig",G.badge) end -- R83: light bar, white doors
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
@@ -326,7 +327,7 @@ local function spawn()
         fire.Texture="rbxasset://textures/particles/fire_main.dds"
         fire.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,G.color(0x9FC8FF)),ColorSequenceKeypoint.new(.25,G.color(0xFFB347)),ColorSequenceKeypoint.new(1,G.color(0xFF4A12))})
         fire.LightEmission=1
-        fire.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.5),NumberSequenceKeypoint.new(.25,1.05),NumberSequenceKeypoint.new(1,.15)})
+        fire.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.3),NumberSequenceKeypoint.new(.25,.62),NumberSequenceKeypoint.new(1,.1)})
         fire.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.6,.3),NumberSequenceKeypoint.new(1,1)})
         fire.Lifetime=NumberRange.new(.1,.2)
         fire.Speed=NumberRange.new(10,17)
@@ -337,7 +338,7 @@ local function spawn()
         fire.Rate=0
         fire.Parent=at
         local glow=Instance.new("PointLight")
-        glow.Color=G.color(0xFF8A2A) glow.Range=10 glow.Brightness=0 glow.Parent=at
+        glow.Color=G.color(0xFFA050) glow.Range=6 glow.Brightness=0 glow.Parent=at
         table.insert(rig.flames,{fire=fire,glow=glow})
     end
     rig.seenPops=mix.pops
@@ -412,9 +413,9 @@ do
             holder.AnchorPoint=Vector2.new(.5,0) holder.Position=UDim2.new(.5,0,0,54)
             uiScale.Scale=math.clamp(vp.Y/560,.6,1) car.Visible=false list.Position=UDim2.fromOffset(2,0) maxRows=4
         else
-            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,314)
+            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,G.hotLow and 330+math.floor(140*s) or 314)
             uiScale.Scale=math.clamp(vp.Y/720,.7,1.25) car.Visible=true list.Position=UDim2.fromOffset(66,0)
-            maxRows=math.clamp(math.floor((524*s-314-8)/(21*uiScale.Scale)),0,8)
+            maxRows=math.clamp(math.floor((524*s-(G.hotLow and 330+140*s or 314)-8)/(21*uiScale.Scale)),0,8)
         end
     end
     damageUi=function(v,skin,now)
@@ -469,6 +470,7 @@ do
         local sig={} for _,e in ipairs(out) do sig[#sig+1]=e[1]..e[2] end sig=table.concat(sig,"|")
         if sig~=lastSig then lastSig=sig shownAt=now end
         gui.Enabled=#out>0 and maxRows>0 and (not small or now-shownAt<7)
+        list.Visible=small or now-shownAt<6 or math.abs(v.speed or 0)<2 -- R96: the words fold away while driving, the little car stays
         for i,r in ipairs(rows) do
             local e=i<=maxRows and out[i] or nil
             r.frame.Visible=e~=nil
@@ -1440,9 +1442,10 @@ function street.seize(at,obj,pick,how)
     local nearest=math.huge
     local actual=G.color(obj:GetAttribute("TrafficPaint") or palette[Motors[pick].color])
     for i,hex in ipairs(palette) do
-        if i>12 then break end
         local col=G.color(hex)
-        local d=(col.R-actual.R)^2+(col.G-actual.G)^2+(col.B-actual.B)^2
+        -- R96: a blue car became a green one: compare what the eye compares, the tint before the lightness
+        local h1,s1,v1=col:ToHSV() local h2,s2,v2=actual:ToHSV() local a1,a2=h1*2*math.pi,h2*2*math.pi local c1,c2=s1*v1,s2*v2
+        local d=((math.cos(a1)*c1-math.cos(a2)*c2)^2+(math.sin(a1)*c1-math.sin(a2)*c2)^2)*2.4+(v1-v2)^2*.55
         if d<nearest then nearest=d paint=i end
     end
     G.limbo=false
@@ -1937,6 +1940,7 @@ local function render(delta)
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
+    do local e=G.lodEye or {n=0} local q=camera.CFrame e.x,e.z,e.lx,e.lz,e.n=q.X,q.Z,q.LookVector.X,q.LookVector.Z,(e.n+1)%600 G.lodEye=e end
     if G.woods then G.safe("woods",G.woods,camera.CFrame.Position,os.clock()) end
     if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
@@ -2170,8 +2174,8 @@ local function render(delta)
         if mix.pops~=rig.seenPops then
             rig.seenPops=mix.pops
             if G.effects~=false then
-                for _,f in ipairs(rig.flames) do f.fire:Emit(9) f.glow.Brightness=8 end
-                rig.flameUntil=now+.08
+                for _,f in ipairs(rig.flames) do f.fire:Emit(4) f.glow.Brightness=1.1 end -- R96: a pop, not a searchlight on the road
+                rig.flameUntil=now+.05
             end
         elseif rig.flameUntil and now>rig.flameUntil then
             for _,f in ipairs(rig.flames) do f.glow.Brightness=0 end

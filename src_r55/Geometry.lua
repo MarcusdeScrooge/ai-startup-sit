@@ -104,7 +104,10 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     end
     p.Color=col(color)
     p.Material=material or smooth
-    p.CastShadow=not (p.Material==M.Neon or trans or size.X*size.Y*size.Z<.14)
+    do -- R96: a strip on a wall, a bin, a step throw no shadow worth its price: 25 thousand pieces of the street went into the shadow map
+        local a,b,c=size.X,size.Y,size.Z if a>b then a,b=b,a end if b>c then b,c=c,b end if a>b then a,b=b,a end
+        p.CastShadow=not (p.Material==M.Neon or trans or p.Material==M.Asphalt) and (b>=2.6 and b*c>=26 and (a>=1.2 or a==size.Y and size.Y>0 and cf.Position.Y>3 or b*c>320) or b<1.5 and c>=14 and c<34 and p.Material==M.Metal and size.Y==c)
+    end
     if trans then p.Transparency=trans end
     if reflect then p.Reflectance=reflect end
     p.Parent=parent
@@ -1505,6 +1508,17 @@ function G.glide(m,cf,now)
         workspace:BulkMoveTo(l.parts,cfs,Enum.BulkMoveMode.FireCFrameChanged)
         return
     end
+    -- R96: what is far away or behind the camera is set in its place every second or third frame: nobody sees it, and the street
+    -- costs a phone a third less
+    local e=G.lodEye
+    if e then
+        local dx,dz=cf.X-e.x,cf.Z-e.z local d=dx*dx+dz*dz
+        local k=d>400^2 and 3 or d>240^2 and 2 or 1 if d>50^2 and dx*e.lx+dz*e.lz<-.2*math.sqrt(d) then k=3 end
+        if k>1 then
+            l.seed=l.seed or (math.floor(math.abs(cf.X*7+cf.Z*13))%6) if (e.n+l.seed)%k~=0 and l.at and (l.at.X-cf.X)^2+(l.at.Z-cf.Z)^2<20^2 then return end
+        end
+        l.at=cf.Position
+    end
     local n=moveN
     for i,p in ipairs(l.parts) do n+=1 moveParts[n]=p moveTo[n]=cf*rel[i] end
     moveN=n
@@ -2566,8 +2580,8 @@ local rest=rigid and p.HasSkinnedMesh
         for i,cf in ipairs(spots) do
             local bag=Instance.new("Part")
             bag.Name="Airbag" bag.Anchored=true bag.CanCollide=false bag.CanQuery=false bag.CanTouch=false bag.CastShadow=false
-            bag.Material=Enum.Material.Fabric bag.Color=Color3.fromRGB(238,236,230)
-            local full=i==1 and Vector3.new(1.7,1.5,1.05) or Vector3.new(2.2,1.6,1.3)
+            bag.Material=Enum.Material.SmoothPlastic bag.Color=Color3.fromRGB(236,235,231)
+            local full=i==1 and Vector3.new(1.35,1.25,.8) or Vector3.new(1.9,1.4,1.05)
             bag.Size=full*.15
             local mesh=Instance.new("SpecialMesh") mesh.MeshType=Enum.MeshType.Sphere mesh.Parent=bag
             bag.CFrame=frame*cf
@@ -2577,11 +2591,11 @@ local rest=rigid and p.HasSkinnedMesh
                 local TS=game:GetService("TweenService")
                 local t=TS:Create(bag,TweenInfo.new(.07,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=full})
                 t:Play()
-                task.delay(2.6,function()
-                    if bag.Parent then TS:Create(bag,TweenInfo.new(1.4),{Size=full*Vector3.new(.85,.6,.45)}):Play() end
+                -- R96: like a real one: full for a moment, limp within a second, out of the way of the eyes after two
+                task.delay(.4,function()
+                    if bag.Parent then TS:Create(bag,TweenInfo.new(.8,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=full*Vector3.new(.7,.42,.3)}):Play() end
                 end)
-                -- a spent bag hangs limp, then is out of the way of the cockpit camera
-                task.delay(7,function() if bag.Parent then bag:Destroy() end end)
+                task.delay(i==1 and 2 or 5,function() if bag.Parent then bag:Destroy() end end)
             end)
         end
     end

@@ -665,7 +665,7 @@ function Cabin:build()
         if SCREEN[e.mat] then self.shield=self.shield or {} table.insert(self.shield,{p=p,t=p.Transparency}) end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})
-        else table.insert(self.arms[e.group],{p=p,cf=e.cf}) end
+        else table.insert(self.arms[e.group],{p=p,cf=e.cf}) p.Material=M.SmoothPlastic p.MaterialVariant="" p.Reflectance=0 end -- R96: woven patterns became white spots on the sleeves
         p.Parent=m
     end
     -- arms: at rest they lie between the wrist on the rim and the elbow; keep every mesh in the arm's own frame
@@ -808,8 +808,10 @@ function Cabin:pose(frame,steer)
     local turn=P*CFrame.fromAxisAngle(self.axis,-steer*3.17)*P:Inverse()
     local world=frame*turn
     for _,k in ipairs(self.turning) do k.p.CFrame=world*k.cf end
+    -- R96: the hands slide along the rim and never cross in front of the eyes: the wheel turns half a circle, they at most fifty degrees
+    local swing=-steer*3.17 local grip=P*CFrame.fromAxisAngle(self.axis,.87*math.tanh(swing/.87))*P:Inverse()
     for _,a in ipairs(self.arm) do
-        local w=turn*a.wrist
+        local w=grip*a.wrist
         local f=frame*CFrame.lookAt(w,a.elbow)
         for _,k in ipairs(a.parts) do k.p.CFrame=f*k.cf end
     end
@@ -825,7 +827,7 @@ function Cabin:camera(dt,body,v,portrait)
     local t=os.clock()
     local shake=live*(min(.05,(v.impact or 0)*.05)+.0035*min(1,abs(v.speed or 0)/250)^2)
     local at=self.eyeAt+V(-self.sway+math.sin(t*61)*shake,math.cos(t*73)*shake-abs(self.nod)*.2,-self.nod+(portrait and .16 or 0))
-    local cf=body*C(at)*A(0,-self.yaw,0)*A(-math.rad(portrait and 6 or 5),0,0)
+    local cf=body*C(at)*A(0,-self.yaw,0)*A(-math.rad(portrait and 7 or 7),0,0)
     return cf.Position,(cf*C(0,0,-40)).Position,cf.UpVector,portrait and 90 or 71
 end
 -- numbers for the faces, at most twenty times a second and only in the cockpit view

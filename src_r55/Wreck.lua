@@ -40,6 +40,27 @@ function FX.new(G,R,parent)
         local n=(G.quality or 2)*(3+7*k)*(slip>10 and 1 or .35) if n>=1 then burst.s:Emit(math.floor(n)) end
         if k>.2 then burst.d:Emit(math.floor(1+(G.quality or 2)*k*1.6)) end
     end
+    local shower
+    function f:blow(at,hit,v)
+        if G.effects==false then return end
+        local q=G.quality or 2 local k=math.clamp(hit.force or .5,.1,1.3)
+        if not shower then
+            local p=Instance.new("Part") p.Name="NYDBlow" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Size=V(2.2,1,1.2) p.Parent=workspace
+            local function emitter(name,id) local e=Instance.new("ParticleEmitter") e.Name=name e.Texture="rbxassetid://"..id e.Rate=0 e.Parent=p return e end
+            local s=emitter("Sparks","121864608191738") s.Orientation=Enum.ParticleOrientation.VelocityParallel s.EmissionDirection=Enum.NormalId.Front s.SpreadAngle=Vector2.new(62,48) s.Lifetime=NumberRange.new(.22,.85) s.Acceleration=V(0,-58,0) s.Drag=1.1
+            s.LightEmission=1 s.LightInfluence=0 s.Brightness=2.4 s.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.42,.2),NumberSequenceKeypoint.new(1,.10)})
+            local t=emitter("Star","124552061464027") t.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 t.FlipbookMode=Enum.ParticleFlipbookMode.Random t.FlipbookStartRandom=true t.Speed=NumberRange.new(0) t.Lifetime=NumberRange.new(.05,.09) t.Rotation=NumberRange.new(0,360) t.LightEmission=1 t.LightInfluence=0
+            local d=emitter("Dust","126272360167807") d.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 d.FlipbookMode=Enum.ParticleFlipbookMode.Random d.FlipbookStartRandom=true d.EmissionDirection=Enum.NormalId.Front d.SpreadAngle=Vector2.new(75,40) d.Lifetime=NumberRange.new(.8,2) d.Drag=2.2 d.Acceleration=V(0,1.4,0)
+            d.Rotation=NumberRange.new(0,360) d.RotSpeed=NumberRange.new(-30,30) d.LightInfluence=1 d.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.2),NumberSequenceKeypoint.new(1,7)}) d.Color=ColorSequence.new(Color3.fromRGB(178,174,166)) d.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.45),NumberSequenceKeypoint.new(.4,.68),NumberSequenceKeypoint.new(1,1)})
+            shower={p=p,s=s,t=t,d=d}
+        end
+        local heading=hit.heading or v.yaw or 0
+        shower.p.CFrame=C(at)*A(0,-heading,0)*A(.32,0,0)
+        local pace=math.clamp(math.abs(hit.incident or v.speed or 0),8,150)
+        shower.s.Speed=NumberRange.new(8+pace*.16,22+pace*.5) shower.d.Speed=NumberRange.new(4,10+pace*.12)
+        shower.s:Emit(math.floor((5+9*q)*k)) shower.d:Emit(math.floor((1+q)*k*1.4))
+        if k>.25 then shower.t.Size=NumberSequence.new(1.6+k*2.6,.6) shower.t:Emit(1) end
+    end
     function f:strike(rig,v,D)
         local hit=v.hit
         local frame=rig.body.PrimaryPart.CFrame
@@ -62,15 +83,15 @@ function FX.new(G,R,parent)
         end
         rig:crush(v,D,fling)
         local contact=V(D.shape(v,hit.x*3.48,1.36,-hit.f*7.9))
-        for j=1,math.floor((G.effects==false and 0 or 6+G.quality*4)*hit.force) do
+        for j=1,math.floor((G.effects==false and 0 or 3+G.quality*2)*hit.force) do -- chips of paint and glass
             local m=G.root(nil,"Flake")
-            local spark=j%3~=2
-            local scale=spark and V(.052,.049,rand(.48,1.7)) or V(.12,.21,.34)
             local cf=frame*C(contact)*A(rand(-2,2),rand(-2,2),0)
             m.PrimaryPart.CFrame=cf
-            G.part(m,cf,scale,spark and 0xFFB741 or 0xB4D3D7,spark and Enum.Material.Neon or Enum.Material.Metal,"W")
-            fling(m,V(),spark and "spark" or "glass")
+            local glass=j%2==0 G.part(m,cf,glass and V(.10,.19,.30) or V(.07,rand(.2,.5),rand(.3,.8)),glass and 0xB4D3D7 or rig.paintHex or 0x2A2D31,Enum.Material.SmoothPlastic,"W")
+            fling(m,V(),"glass")
         end
+        -- R96: the blow itself: a shower of sparks along the way of the car, a flash of metal, dust that rolls away
+        self:blow((frame*C(contact)).Position,hit,v)
         if not rig.skin.fields.Hood_Paint and hit.side and (rig.scuffs or 0)<6 then
             rig.scuffs=(rig.scuffs or 0)+1
             for k=1,3 do
