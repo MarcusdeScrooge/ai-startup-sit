@@ -179,7 +179,7 @@ function Winter.client(c)
     local shown,hour,last,clock_=false,nil,nil,0
     function K.tick(dt)
         local at=workspace.CurrentCamera.CFrame.Position local d=(at-foot.Position).Magnitude
-        local near=d<(({620,900,1300,1700})[G.quality or 2]) and not G.limbo
+        local near=d<(({420,620,800,1000})[G.quality or 2]) and not G.limbo
         if near~=shown then shown=near model.Parent=near and workspace or nil end
         for id,f in pairs(balls) do f.t+=dt f.at+=f.v*dt f.v-=V(0,Winter.DROP*dt,0) f.p.CFrame=C(f.at) if f.t>4.4 then balls[id]=nil f.p.CFrame=C(0,-500,0) free[#free+1]=f.p end end
         if K.patches then for i=#K.patches,1,-1 do local q=K.patches[i] q.t+=dt q.f.BackgroundTransparency=.12+.88*math.clamp((q.t-.35)/1.1,0,1) q.f.Position+=UDim2.fromScale(0,dt*.05) if q.t>1.5 then q.f:Destroy() table.remove(K.patches,i) end end end

@@ -2822,7 +2822,7 @@ function NY.build(G,R,folder,progress)
             if item[1].Enabled~=show then item[1].Enabled=show end
         end
         local weather=G.light
-        local haze=q>=3 and weather~=nil and math.max(weather.rain or 0,weather.mist or 0,(weather.snow or 0)*.7)>.35
+        local haze=q>=3 and weather~=nil and math.max(weather.rain or 0,weather.mist or 0)>.35
         for _,item in ipairs(heads) do
             local show=visible[item]==true
             if show or item[3] then cone(item,show,haze==true) end

@@ -276,14 +276,42 @@ function G.treeKit(winter) -- answers true when all of them are here
     task.spawn(function() local n=0 for _,w in ipairs(waiting) do if w[1].Parent then local m=w[1].Parent w[1]:Destroy() G.shoot(m,w[2],w[3],w[4],w[5]) n+=1 if n%12==0 then task.wait() end end end table.clear(waiting) G.grown=n end)
     return true
 end
+-- R95: leaves are holes in a picture, and a phone pays for each of them. The city stands with the light meshes; only the trees round
+-- the camera are exchanged for the full ones, they alone throw a shadow (the frame log of R93 showed 60 -> 45 frames).
+local grove,free,bush={},{},nil
+local NEAR={0,8,15,24}
+local function dress(p,k,lod,h,t,id) local s=TREES[k][lod] p.Size=V(s[4],s[5],s[6])*h p.CFrame=t*CFrame.Angles(0,id*2.39,0)*C(-s[1]*h,s[2]*h,-s[3]*h) end -- the import turns a model by half a turn
 function G.shoot(m,t,h,id,q)
     local k=h<14 and (G.winter and "fir" or "linden") or (id%7==3 or G.winter and id%5==1) and "fir" or LEAFY[1+id%#LEAFY]
-    local lod=(q or 1)>=2 and 1 or 2 local s=TREES[k][lod]
     h*=k=="fir" and (h<14 and 1.05 or .98) or h<14 and 1.12 or .92+.08*math.sin(id*7)
-    local p=shoots[k][lod]:Clone()
-    p.Size=V(s[4],s[5],s[6])*h p.CFrame=t*CFrame.Angles(0,id*2.39,0)*C(-s[1]*h,s[2]*h,-s[3]*h) -- the import turns a model by half a turn
-    p.CastShadow=(G.quality or 2)>=2 and h>10 p.Parent=m G.count+=1
+    local p=shoots[k][2]:Clone() dress(p,k,2,h,t,id)
+    p.CastShadow=false p.Parent=m G.count+=1
+    grove[#grove+1]={p=p,k=k,h=h,t=t,id=id,x=t.Position.X,z=t.Position.Z}
     return p
+end
+local function back(e) if e.near then e.near.CFrame=C(0,-900,0) table.insert(free[e.k],e.near) e.near=nil if e.p.Parent then e.p.Transparency=0 end end end
+local woodAt,choice=0,{}
+function G.woods(at,now) -- every frame; works five times a second
+    if not shoots or now<woodAt then return end woodAt=now+.2
+    local most=NEAR[G.quality or 2] or 8
+    table.clear(choice)
+    for i=#grove,1,-1 do
+        local e=grove[i]
+        if not e.p.Parent then back(e) grove[i]=grove[#grove] grove[#grove]=nil
+        else
+            local d=(e.x-at.X)^2+(e.z-at.Z)^2 local r=(34+e.h*2.9)*(e.near and 1.14 or 1)
+            if d<r*r and math.abs(e.p.Position.Y-at.Y)<170 then e.d=d/(r*r) choice[#choice+1]=e elseif e.near then back(e) end
+        end
+    end
+    if #choice>most then table.sort(choice,function(a,b) return a.d<b.d end) for i=most+1,#choice do back(choice[i]) end end
+    for i=1,math.min(most,#choice) do local e=choice[i]
+        if not e.near then
+            free[e.k]=free[e.k] or {} local p=table.remove(free[e.k])
+            if not p then p=shoots[e.k][1]:Clone() if not bush then bush=Instance.new("Folder") bush.Name="NYDWood" bush.Parent=workspace end p.Parent=bush end
+            dress(p,e.k,1,e.h,e.t,e.id) p.CastShadow=e.h>12 e.near=p e.p.Transparency=1
+        end
+    end
+    G.woodNear,G.woodAll=math.min(most,#choice),#grove
 end
 function G.tree(m,t,h,id,q)
     if shoots then return G.shoot(m,t,h,id,q) end

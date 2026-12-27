@@ -7559,6 +7559,10 @@ do
     while os.clock()-t1<25 do frames(6,1/20) task.wait(.1) end
     for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("MeshPart") and p.Name=="Tree" then count+=1 elseif p:IsA("BasePart") then if p.Material==Enum.Material.LeafyGrass and p:IsA("Part") and p.Shape==Enum.PartType.Ball then ballsOf+=1 elseif p.Material==Enum.Material.Snow then snow+=1 elseif p.Material==Enum.Material.Grass then grass+=1 if grass<9 then report("WINTER93 grass",p:GetFullName(),tostring(p.Size)) end end end end
     report("WINTER93 trees",count,"old round crowns left",ballsOf,"snow",snow,"grass",grass) report("WINTER93 exchanged",G.grown) assert(count>12 and snow>0 and ballsOf<count,"the city has not changed")
+    -- R95: full trees only round the camera
+    do local q0=G.quality local one for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("MeshPart") and p.Name=="Tree" and p.Size.Y>20 and p.Transparency==0 and not p:FindFirstAncestor("NYDWood") then one=p break end end assert(one,"no light tree")
+      local clock_=os.clock()+100 for _,q in ipairs({4,3,2,1}) do G.quality=q clock_+=1 G.woods(one.Position,clock_) local full,shade=0,0 for _,p in ipairs(workspace.NYDWood:GetChildren()) do if p.Position.Y>-500 then full+=1 end end report("WINTER93 trees near the camera",G.woodNear,"of",G.woodAll,"level",q,"full ones",full) assert(full==G.woodNear and full<=({0,8,15,24})[q] and (q==1)==(full==0) and (one.Transparency==1)==(q>1),"wrong trees near the camera") end
+      G.quality=4 clock_+=1 G.woods(one.Position,clock_) clock_+=1 G.woods(one.Position+V(0,0,1200),clock_) assert(one.Transparency==0,"a tree is gone after one has passed") G.quality=q0 end
     -- the present
     local pr=H.profile[me] pr.life.gift=nil local day=os.time({year=2026,month=12,day=27,hour=12}) local cash=pr.cash
     assert(S.gift(me,day)==2500 and S.gift(me,day)=="late" and pr.cash==cash+2500,"first present") assert(S.gift(me,day+86400)==5000 and S.gift(me,day+3*86400)==2500,"the row of days")
