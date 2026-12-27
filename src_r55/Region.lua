@@ -453,6 +453,14 @@ function R.world()
         end
         return height,kind
     end
+    -- R96: the box in which a point stands (a car that leaves a garage door stands in the house for a moment)
+    function W.inside(p)
+        for o in pairs(bins[bin(p.X,p.Z)] or empty) do
+            if not o.kind and not o.off and o.top>p.Y-.3 and o.base<p.Y+.3 then
+                local x,z=localXY(o,p.X,p.Z) if abs(x)<o.a+.5 and abs(z)<o.b+.5 then return o end
+            end
+        end
+    end
     function W.clip(a,b)
         for i=1,32 do
             local point=a:Lerp(b,i/32)

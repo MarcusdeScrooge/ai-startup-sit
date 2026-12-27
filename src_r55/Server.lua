@@ -49,6 +49,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"civic_v3",82862205562321},{"e46_v3",112321609286530},{"challenger_v3",116080640027209},{"porsche911_v3",85252807530005},
     {"gclass_v3",91623044413628},{"wraith_v3",133667030597481},
     {"taxi_t3",106885601951009,76538950066650},{"corolla_t3",110781600757080},{"gourami_t3",108773174079810},{"gclass_t3",71737591111715},
+    {"r96_panes",114194178688054}, -- R96: thin slabs instead of the panes without thickness (Geometry kit3)
     {"sprinter_t3",89368736876977},{"eurovan_t3",74704063704278},{"police_t3",102330280007088,124277218124135},
     {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",94910244188112}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
@@ -660,6 +661,7 @@ task.spawn(function()
     end
 end)
 local perfQueue={}
+local serverPace=60 game:GetService("RunService").Heartbeat:Connect(function(dt) serverPace+=(1/math.max(dt,.004)-serverPace)*.01 end) -- R96: is the server itself in time
 task.spawn(function()
     while true do
         task.wait(60)
@@ -681,7 +683,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,n=#Players:GetPlayers(),part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end
@@ -1234,9 +1236,11 @@ task.spawn(function()
 end)
 local Cops={}
 -- Test the driver door, passenger door and rear clearance in car-local space.
-function Atelier.exitPoint(car,yaw,clear)
+function Atelier.exitPoint(car,yaw,clear,first)
     local frame=CFrame.new(car)*CFrame.Angles(0,-yaw,0)
-    for _,offset in ipairs({Vector3.new(-6.8,0,0),Vector3.new(6.8,0,0),Vector3.new(0,0,11.8)}) do
+    local ways={Vector3.new(-6.8,0,0),Vector3.new(6.8,0,0),Vector3.new(0,0,11.8)}
+    if first==2 or first==3 then table.insert(ways,1,table.remove(ways,first)) end -- R96: the street traffic lives on the player's device
+    for _,offset in ipairs(ways) do
         local pos=frame*offset
         local floor=clear(pos)
         if floor then return CFrame.new(pos.X,floor+3.45,pos.Z)*frame.Rotation end
@@ -1257,7 +1261,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
             if not ground or ground.Normal.Y<.7 or math.abs(ground.Position.Y-car.Y)>2 then return end
             local cf=CFrame.new(ground.Position+Vector3.new(0,3.15,0))
             if #workspace:GetPartBoundsInBox(cf,Vector3.new(3,5.6,3),near)==0 then return ground.Position.Y end
-        end)
+        end,arg)
         if not spot then
             footRemote:FireClient(p,"note","НЕТ МЕСТА ДЛЯ ВЫХОДА  •  ПЕРЕСТАВЬТЕ МАШИНУ")
             return

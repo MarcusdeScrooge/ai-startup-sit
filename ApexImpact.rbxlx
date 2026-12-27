@@ -542,10 +542,14 @@ function Life.client(c)
     local function hotPanel()
         local h=L.hot
         local v,spec,index,garage=c.state()
-        hotBox.Visible=h~=nil and not garage and not L.race and not open()
-        if not h then return end
+        hotBox.Visible=h~=nil and not garage and not L.race and not open() and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") -- R96: not in the living room
+        if not h then G.hotLow=nil return end
         -- on foot the round map is not scaled: keep clear of it on small screens
-        if W>H then hotBox.Position=UDim2.fromOffset(street.on and math.max(204,146/scale.Scale) or 204,92) end
+        if W>H then -- R96: where there is room (a tablet) it stands under the money; beside the map it covered the messages in the middle
+            local low=H>=800 and not street.on
+            hotBox.Position=low and UDim2.fromOffset(24,L.hotY or 318) or UDim2.fromOffset(street.on and math.max(204,146/scale.Scale) or 204,92)
+            G.hotLow=low
+        else G.hotLow=nil end
         local m=Motors[h.i]
         local star=player:GetAttribute("Wanted") or 0
         hotName.Text=(m.title or m.name).." "..(m.series or "").."   •   "..h.plate
@@ -4707,9 +4711,15 @@ local function ghost(size,color,mat,shape)
 end
 local streaks=pool(24,function() return {p=ghost(V3(.07,.07,5),rgb(0xFFD696))} end)
 local flashes=pool(5,function()
-    local p=ghost(V3(.5,.5,.5),rgb(0xFFD08A),nil,Enum.PartType.Ball)
-    local l=Instance.new("PointLight") l.Color=rgb(0xFFBE6E) l.Range=15 l.Brightness=0 l.Shadows=false l.Parent=p
-    return {p=p,l=l,t=0}
+    -- R96: a star of burning powder and a breath of smoke (own pictures, tools/fx); before it was a glowing ball as big as a head
+    local p=ghost(V3(.05,.05,.05),rgb(0xFFD08A),Enum.Material.SmoothPlastic) p.Transparency=1
+    local l=Instance.new("PointLight") l.Color=rgb(0xFFC98A) l.Range=11 l.Brightness=0 l.Shadows=false l.Parent=p
+    local e=Instance.new("ParticleEmitter") e.Name="Star" e.Texture="rbxassetid://124552061464027" e.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 e.FlipbookMode=Enum.ParticleFlipbookMode.Random e.FlipbookStartRandom=true
+    e.Rate=0 e.Speed=NumberRange.new(0) e.Lifetime=NumberRange.new(.035,.055) e.Rotation=NumberRange.new(0,360) e.LightEmission=1 e.LightInfluence=0 e.Brightness=2.2 e.LockedToPart=true e.Parent=p
+    local s=Instance.new("ParticleEmitter") s.Name="Breath" s.Texture="rbxassetid://126272360167807" s.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 s.FlipbookMode=Enum.ParticleFlipbookMode.Random s.FlipbookStartRandom=true
+    s.Rate=0 s.Speed=NumberRange.new(1,3) s.SpreadAngle=V2(50,50) s.Lifetime=NumberRange.new(.35,.8) s.Rotation=NumberRange.new(0,360) s.RotSpeed=NumberRange.new(-40,40) s.LightInfluence=1 s.Acceleration=V3(0,1.6,0)
+    s.Color=ColorSequence.new(rgb(0xC9C5BE)) s.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.25),NumberSequenceKeypoint.new(1,1.5)}) s.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.62),NumberSequenceKeypoint.new(1,1)}) s.Parent=p
+    return {p=p,l=l,e=e,s=s,t=0}
 end)
 local shells=pool(12,function() return {p=ghost(V3(.16,.07,.07),rgb(0xD2A04C),Enum.Material.Metal,Enum.PartType.Cylinder),t=0,v=V3()} end)
 local holes=pool(24,function() return {p=ghost(V3(.04,.22,.22),rgb(0x161618),Enum.Material.SmoothPlastic,Enum.PartType.Cylinder),t=0} end)
@@ -4717,8 +4727,8 @@ local puffs=pool(8,function()
     local a=ghost(V3(.2,.2,.2),Color3.new()) a.Transparency=1
     local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/sparkles_main.dds"
     e.Color=ColorSequence.new(Color3.fromRGB(255,220,160),Color3.fromRGB(150,150,150)) e.Size=NumberSequence.new(.35,0) e.Lifetime=NumberRange.new(.15,.4)
-    e.Speed=NumberRange.new(10,26) e.SpreadAngle=V2(70,70) e.LightEmission=.8 e.Rate=0 e.Parent=a
-    local d=e:Clone() d.Texture="rbxasset://textures/particles/smoke_main.dds" d.LightEmission=0 d.Color=ColorSequence.new(Color3.fromRGB(170,165,155))
+    e.Speed=NumberRange.new(10,26) e.SpreadAngle=V2(70,70) e.LightEmission=.8 e.Rate=0 e.Texture="rbxassetid://121864608191738" e.Orientation=Enum.ParticleOrientation.VelocityParallel e.LightInfluence=0 e.Acceleration=V3(0,-40,0) e.Drag=1.4 e.Parent=a
+    local d=e:Clone() d.Texture="rbxassetid://126272360167807" d.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 d.FlipbookMode=Enum.ParticleFlipbookMode.Random d.FlipbookStartRandom=true d.Orientation=Enum.ParticleOrientation.FacingCamera d.LightInfluence=1 d.Acceleration=V3(0,1,0) d.Rotation=NumberRange.new(0,360) d.LightEmission=0 d.Color=ColorSequence.new(Color3.fromRGB(170,165,155))
     d.Size=NumberSequence.new(.6,2.2) d.Lifetime=NumberRange.new(.6,1.1) d.Speed=NumberRange.new(2,5) d.Transparency=NumberSequence.new(.4,1) d.Parent=a
     return {p=a,e=e,d=d}
 end)
@@ -4750,8 +4760,9 @@ local function streak(from,to,done)
 end
 local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,(.96+math.random()*.08)*(Arms.PITCH[kind] or 1),(kind=="tigr" or kind=="polar") and 1400 or 800) end
 local function muzzleFlash(at,big)
-    local f=flashes.take() local s=(big and .85 or .5)*(.8+math.random()*.5)
-    f.p.Size=V3(s,s,s) f.p.CFrame=CF(at) f.p.Transparency=.1 f.l.Brightness=big and 7 or 4.5 f.t=os.clock()+.045
+    local f=flashes.take() local s=(big and 2.1 or 1.25)*(.8+math.random()*.45)
+    f.p.CFrame=CF(at) f.e.Size=NumberSequence.new(s,s*.7) f.e:Emit(1) f.l.Brightness=big and 2 or 1.3 f.t=os.clock()+.045
+    f.n=(f.n or 0)+1 if G.effects~=false and (big or f.n%3==1) then f.s:Emit(1) end
 end
 local function fxTick(dt)
     local now=os.clock()
@@ -4760,7 +4771,7 @@ local function fxTick(dt)
         if o.at>=o.len then live[o]=nil o.p.CFrame=FAR local d=o.done o.done=nil if d then d() end
         else local at=o.from+o.dir*o.at o.p.CFrame=CFrame.lookAt(at,at+o.dir) end
     end
-    for _,f in ipairs(flashes.list) do if f.t>0 and now>f.t then f.t=0 f.p.CFrame=FAR f.l.Brightness=0 end end
+    for _,f in ipairs(flashes.list) do if f.t>0 and now>f.t then f.t=0 f.l.Brightness=0 end end
     for _,s in ipairs(shells.list) do
         if s.t>0 then
             if now>s.t then s.t=0 s.p.CFrame=FAR
@@ -9493,7 +9504,7 @@ function Chase.bar(m,kit,frame)
     for i=1,4 do
         local col=i<=2 and Color3.fromRGB(255,36,36) or Color3.fromRGB(40,90,255)
         local p=put(V(b.w/4-.1,b.h,b.d),at*C((i-2.5)*b.w/4,0,0),col,Enum.Material.Neon,"Lens"..i)
-        local l=Instance.new("PointLight") l.Color=col l.Range=24 l.Brightness=0 l.Parent=p
+        local l=Instance.new("PointLight") l.Color=i<=2 and Color3.fromRGB(255,120,104) or Color3.fromRGB(120,158,255) l.Range=21 l.Brightness=0 l.Parent=p
         p.Transparency=.72
         lights[i]={part=p,light=l,red=i<=2}
     end
@@ -9505,7 +9516,7 @@ function Chase.beat(now) local b=floor(now*10)%8 return (b==0 or b==2) and 1 or 
 function Chase.flash(lights,p)
     for _,l in ipairs(lights) do
         local on=p==(l.red and 1 or 2)
-        l.part.Transparency=on and 0 or p==-1 and .8 or .72 l.light.Brightness=on and 3.4 or 0
+        l.part.Transparency=on and 0 or p==-1 and .8 or .72 l.light.Brightness=on and 1.25 or 0 -- R96: a glow that sweeps the street, not a blue carpet on it
     end
 end
 -- ===================================================================== on the player's device: bodies, lamps, sound
@@ -14601,6 +14612,7 @@ function B.watch(parent,id,base,width,depth,attach,world)
             p.TextureID=pic and "rbxassetid://"..pic or ""
             if pic then p.Color=Color3.new(1,1,1) p.Material=M.SmoothPlastic else p.Color=rgb(tone) if name:find("metal",1,true) then p.Material=M.Metal p.Reflectance=.12 end end
         end
+        if name:find("glass",1,true) then p.Transparency=1 end -- R96: the crystal lay on the dial as a grey disc (a preview window and a wrist draw no clear glass)
         p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
         if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
         p.Parent=group
@@ -14647,6 +14659,18 @@ local function layers(character,old,shirt,pants)
         end
     end
 end
+-- R96: arms, legs and chests of many avatars carry a picture of their own (sleeves, patterns) that Roblox draws over every shirt, and a
+-- T-shirt print lies on the chest: a bought hoodie was hidden under them. While it is worn they step back; taken off, they return.
+local LIMBS={shirt={"UpperTorso","LowerTorso","LeftUpperArm","LeftLowerArm","RightUpperArm","RightLowerArm"},pants={"LeftUpperLeg","LeftLowerLeg","RightUpperLeg","RightLowerLeg"}}
+local function bare(character,slot,on)
+    local function own(p,property)
+        local key="NYDOwn"..property
+        if on then if p[property]~="" then p:SetAttribute(key,p[property]) p[property]="" end
+        elseif p:GetAttribute(key) then if p[property]=="" then p[property]=p:GetAttribute(key) end p:SetAttribute(key,nil) end
+    end
+    for _,name in ipairs(LIMBS[slot] or {}) do local p=character:FindFirstChild(name) if p and p:IsA("MeshPart") then pcall(own,p,"TextureID") end end
+    if slot=="shirt" then for _,q in ipairs(character:GetChildren()) do if q:IsA("ShirtGraphic") then pcall(own,q,"Graphic") end end end
+end
 local function textile(character,slot,id)
     local class=slot=="shirt" and "Shirt" or "Pants"
     local property=class.."Template"
@@ -14654,6 +14678,7 @@ local function textile(character,slot,id)
     local tex=id and B.TEXTURES[id]
     if not tex or tex<=0 then return end
     if not obj then obj=Instance.new(class) obj.Name="NYD_"..class obj.Parent=character end
+    bare(character,slot,true)
     local uri="rbxassetid://"..tex
     if obj[property]~=uri then obj[property]=uri end
     if obj.Color3~=Color3.new(1,1,1) then obj.Color3=Color3.new(1,1,1) end
@@ -14672,6 +14697,7 @@ function B.apply(pr,c,p,appearance)
         if not old[slot] or appearance and obj and obj[prop]~=(tex and "rbxassetid://"..tex) then
             old[slot]={template=obj and obj[prop] or nil,color=obj and obj.Color3 or nil,had=obj~=nil}
         end
+        if not (tex and tex>0) then bare(c,slot,false) end
         if tex and tex>0 then textile(c,slot,id)
         elseif old[slot].had then
             if not obj then obj=Instance.new(class) obj.Parent=c end
@@ -20329,7 +20355,8 @@ function Lamps.new(G,R)
             return .11+min(up,.5)
         end
         local ln,lf=lift(NEAR[1],0,NEAR[2],dy[3]),lift(FAR[1],dy[1],reach,yn)
-        local strong=(night and 1 or .34)
+        if not night then hide() return end -- R96: by day the patch lay on the road like brown smoke
+        local strong=1
         if self.color~=color or power~=strong then
             self.color=color power=strong
             for _,l in ipairs(list) do for _,s in ipairs({l.near,l.far}) do s.q.Color=ColorSequence.new(color) s.q.Transparency=fade(s.p[7]*power,s.p[8]) end end
@@ -20617,7 +20644,7 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
     end
     local function place(q)
         local e=1-(1-math.min(1,q.t/.45))^2
-        local f=C(q.foot+q.dir*(q.slip*e))*CFrame.fromAxisAngle(q.axis,q.a)*C(-q.foot)
+        local f=C(q.foot+q.dir*(q.slip*e)+(q.push or V()))*CFrame.fromAxisAngle(q.axis,q.a)*C(-q.foot)
         for _,k in ipairs(q.parts) do if k.p.Parent then k.p.CFrame=f*k.cf end end
     end
     -- how far it can lean before an end touches the ground
@@ -20648,6 +20675,12 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
         if #parts==0 then return end
         local pace=math.sqrt(vx*vx+vz*vz)
         q.dir=pace>.1 and V(vx/pace,0,vz/pace) or V(0,0,-1)
+        -- R96: it topples forward and to its own side of the car, never along the roof of the one that hit it
+        local car=o.car and o.car()
+        if car then
+            local s=q.dir.X*(b.z-car.z)-q.dir.Z*(b.x-car.x)
+            q.dir=(CFrame.Angles(0,(s>=0 and -1 or 1)*1.05,0)*q.dir).Unit
+        end
         q.axis=UP:Cross(q.dir)
         q.foot=V(b.x,b.base,b.z)
         q.w=.7+math.min(1.1,pace*.007) q.slip=math.min(5.5,pace*.036)
@@ -20667,8 +20700,24 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
         end
         q.o.off=nil lamps(q,false)
     end
+    -- a post that lies in the way of the car is shoved aside by its bumper
+    local function shove(q,car,dt)
+        if q.gone or q.a<.9 then return end
+        local tall=q.tall if not tall then tall=0 for _,k in ipairs(q.parts) do tall=math.max(tall,k.cf.Position.Y+k.p.Size.Y*.5-q.foot.Y) end q.tall=tall end
+        local foot=q.foot+q.dir*q.slip+(q.push or V())
+        local t=math.clamp((car.x-foot.X)*q.dir.X+(car.z-foot.Z)*q.dir.Z,0,tall)
+        local dx,dz=foot.X+q.dir.X*t-car.x,foot.Z+q.dir.Z*t-car.z
+        local s,c=math.sin(car.yaw),math.cos(car.yaw)
+        local side,long=dx*c+dz*s,dx*s-dz*c
+        local a,b=4.3-math.abs(side),8.6-math.abs(long)
+        if a<=0 or b<=0 then return end
+        local way=V(-q.dir.Z,0,q.dir.X) if way.X*dx+way.Z*dz<0 then way=-way end
+        q.push=(q.push or V())+way*math.min(a,b,dt*(16+math.abs(car.speed or 0)*.6))
+        place(q)
+    end
     function G.posts(dt)
         if #list==0 then return end
+        local car=o.car and o.car()
         local eye=o.eye()
         for i=#list,1,-1 do
             local q=list[i]
@@ -20676,6 +20725,7 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
             for _,k in ipairs(q.parts) do if k.p.Parent then alive=true break end end
             if not alive then table.remove(list,i) continue end -- the block was taken down; it is built anew with a new post
             q.t+=dt
+            if car then shove(q,car,dt) end
             local d=q.foot-eye.Position
             local flat=math.sqrt(d.X*d.X+d.Z*d.Z)
             if q.still and (flat>420 or q.gone and flat>150 and d:Dot(eye.LookVector)<0) then stand(q) table.remove(list,i) continue end
@@ -20720,7 +20770,7 @@ return Posts
 -- flicker at every blow and at every touch of the brakes. So nothing here changes the look of a piece that is in the street: a lamp
 -- that is off, lit or braking, a pane that is whole or cracked are finished pieces made beforehand which change places (the spare
 -- ones wait far below the car), and a blow only moves joints.
--- The body stays closed: nothing is torn off it. The end that was hit is pressed flat, the bonnet rises in a fold, the wings go
+-- The body stays closed: nothing is torn off it but a door (R96: it goes with its lining and leaves the real cabin open). The end that was hit is pressed flat, the bonnet rises in a fold, the wings go
 -- out, the wheels move with their arches, the cell in the middle keeps its shape. Same formulas as tools/cars/crush/f3.py.
 local Dents={}
 local V=Vector3.new
@@ -20731,7 +20781,7 @@ local function noise(i) local _,f=math.modf(sin(i*12.9898+4.1)*43758.5453) retur
 local function join(a,b) return max(a,b)+.3*min(a,b) end
 function Dents.install(G)
     -- how deep a blow folds the sheet, in studs (the same law in Dynamics.depth, which shortens the car by it)
-    function G.dentDepth(power,most) return (most or 2.75)*(1-exp(-max(0,power-8)/60)) end
+    function G.dentDepth(power,most) return (most or 2.75)*(1-exp(-max(0,power-6)/46)) end
     -- a blow of the physics (Dynamics v.hit) as a dent
     function G.dentFromHit(meta,h)
         local W,H,front,rear=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
@@ -20739,7 +20789,7 @@ function Dents.install(G)
         if h.kind=="roll" or h.kind=="landing" then power*=.5 end
         if h.side then
             local s,z=x<0 and -1 or 1,-f*(rear-front)*.5
-            return {kind="side",x=s,z=z,depth=G.dentDepth(power,1.9),p=V(s*W,H*.42,z),n=V(-s,0,0),r=3}
+            return {kind="side",x=s,z=z,depth=G.dentDepth(power,2.4),p=V(s*W,H*.42,z),n=V(-s,0,0),r=3}
         end
         local nose,pole,a=f>0,h.kind=="pole",abs(x)
         local t={kind=nose and "nose" or "tail",pole=pole,depth=G.dentDepth(power,nose and 2.75 or 2.1)*(pole and 1.12 or 1),r=3.4}
@@ -20798,11 +20848,21 @@ function Dents.install(G)
             end
             nose[i],tail[i]=min(a,3.3),min(b,3.3) worstN,worstT=max(worstN,nose[i]),max(worstT,tail[i])
         end
+        -- R96: a blow on one corner also pushes the whole end aside, like a real frame that bends
+        local bendN,bendT=0,0
+        for _,t in ipairs(dents) do if t.kind=="nose" then bendN-=t.x*t.depth*.34 elseif t.kind=="tail" then bendT-=t.x*t.depth*.30 end end
+        bendN,bendT=clamp(bendN,-.75,.75),clamp(bendT,-.65,.65)
+        local tiltN,tiltT=0,0 -- and the struck corner sinks: the grille and the bumper sit crooked
+        for _,t in ipairs(dents) do if t.kind~="side" then
+            local q=t.depth*(t.x~=0 and -t.x*.5 or (math.floor(t.depth*97)%2==1 and .16 or -.16))
+            if t.kind=="nose" then tiltN+=q else tiltT+=q end
+        end end
+        tiltN,tiltT=clamp(tiltN,-.6,.6),clamp(tiltT,-.6,.6)
         local left,right={},{}
         for k=1,nz do
             local a,b=0,0
             for _,t in ipairs(dents) do if t.kind=="side" then
-                local e=t.depth*exp(-((gz[k]-t.z)/(deep and 4.4 or 2.9))^2)
+                local e=t.depth*exp(-((gz[k]-t.z)/(deep and 4 or 2.5))^2)
                 if t.x<0 then a=join(a,e) else b=join(b,e) end
             end end
             left[k],right[k]=min(a,2.4),min(b,2.4)
@@ -20816,19 +20876,19 @@ function Dents.install(G)
                 for k=1,nz do local z=gz[k]
                     local dx,dy,dz=0,0,0
                     local j1,j2,j3=noise(n*3),noise(n*3+1),noise(n*3+2)
-                    local function ending(a,f,face,L)
+                    local function ending(a,f,face,L,bend,tilt)
                         if a<=0 then return end
                         local far=max(0,(z-face)*-f)
                         local g=clamp(1-far/L,0,1)^1.2
                         local q=sin(math.pi*clamp(far/(L*.92),0,1))
                         local full=clamp(a,0,1)
                         dz-=f*(a*g*hy+more*full*g)
-                        dy+=a*q*top*.36*(1-.45*(x/W)^2)-more*full*top*(q+g)*.8
-                        dx+=s*a*q*.085*out*(1-.5*top)
-                        if far<L then local m=a*clamp(g*2,0,1) dx+=j1*.10*m dy+=j2*.13*m dz+=j3*.10*m end
+                        dy+=a*q^1.5*top*.66*(1-.45*(x/W)^2)-a*g*(1-top)*.20+tilt*x/W*g-more*full*top*(q+g)*.8
+                        dx+=s*a*q*.20*out*(1-.5*top)+bend*g
+                        if far<L then local m=a*clamp(g*2,0,1) dx+=j1*.17*m dy+=j2*.22*m+j1*top*q*.20*m dz+=j3*.24*m end
                     end
-                    ending(deep and worstN or nose[i],-1,F,5.9)
-                    ending(deep and worstT or tail[i],1,B,6)
+                    ending(deep and worstN or nose[i],-1,F,5.9,bendN,tiltN)
+                    ending(deep and worstT or tail[i],1,B,6,bendT,tiltT)
                     for sd=-1,1,2 do
                         local a=sd<0 and left[k] or right[k]
                         if a>0 then
@@ -20981,6 +21041,101 @@ function Dents.install(G)
             end
         end
     end
+    ------------------------------------------------------------------------------------------------------------------------
+    -- R96: what flies off. Doors are pieces of their own, so a hard blow into one really tears it away: its copy with glass and
+    -- lining tumbles over the road, the door itself waits under the car until the repair. Bumper skin, grille, lamp shells, a
+    -- mirror, a sill are made on the spot in the paint of the car.
+    local A=CFrame.Angles
+    local C=CFrame.new
+    local thrown=0
+    local function piece(size,cf,color,material,class)
+        local p=Instance.new(class or "Part") p.Size=size p.CFrame=cf p.Color=color p.Material=material or Enum.Material.SmoothPlastic p.CastShadow=false
+        p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+        return p
+    end
+    local rnd=math.random
+    local function spin(k) return V(rnd()-.5,rnd()-.5,rnd()-.5)*(k or 9) end
+    local LIFE=16
+    local function throw(parts,at,size,vel,push,lay,turn)
+        if thrown>14 then for _,p in ipairs(parts) do p:Destroy() end return end
+        thrown+=1 task.delay(LIFE,function() thrown-=1 end)
+        G.throw(parts,at,size,vel,push,LIFE,lay,turn)
+    end
+    local DARK,STEEL=Color3.fromRGB(24,25,28),Color3.fromRGB(118,121,126)
+    -- frame: the car, t: the dent, power: 0..160
+    function G.loosen(frame,meta,t,paint,velocity,power)
+        if not workspace or G.effects==false or (G.quality or 2)<1 or power<30 then return end
+        local W,H,F,B=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
+        local q=G.quality or 2
+        local strong=clamp((power-30)/70,0,1)
+        if t.kind=="side" then
+            local s=t.x
+            local out=frame:VectorToWorldSpace(V(s,.55,.1))
+            if power>48 then -- a sill strip and the mirror of that side
+                local at=frame*C(s*(W+.2),H*.16,t.z)
+                throw({piece(V(.12,.34,4.6),at,DARK),piece(V(.06,.12,4.5),at*C(s*.08,.14,0),paint)},at,V(.2,.4,4.6),velocity*.6,out*(8+14*strong),A(0,0,math.pi/2),spin(7))
+            end
+            if q>=2 then
+                local at=frame*C(s*(W+.45),H*.62,-1.9)
+                throw({piece(V(.86,.52,.34),at,paint),piece(V(.76,.42,.06),at*C(0,0,.19),Color3.fromRGB(196,208,216),Enum.Material.Glass),piece(V(.4,.16,.2),at*C(-s*.55,-.2,0),DARK)},at,V(1,.6,.5),velocity*.7,out*(12+18*strong),A(math.pi/2,0,0),spin(14))
+            end
+            return
+        end
+        local nose=t.kind=="nose"
+        local f=nose and -1 or 1
+        local z=nose and F or B
+        local out=frame:VectorToWorldSpace(V(t.x*.5,.55,f))
+        local x=t.x*W*.4
+        if power>44 then -- the bumper skin with its foam: three folds
+            local at=frame*C(x,H*.2,z+f*.35)
+            local w=W*(.55+.3*rnd()) local parts={}
+            for i=-1,1 do
+                local k=at*C(i*w*.92,0,-f*abs(i)*w*.16)*A(rnd()*.3-.15,-f*i*.34,rnd()*.24-.12)
+                parts[#parts+1]=piece(V(w,.74,.12),k,paint)
+                parts[#parts+1]=piece(V(w*.94,.5,.16),k*C(0,-.02,-f*.13),DARK)
+            end
+            throw(parts,at,V(w*2.8,.8,1.2),velocity*(nose and .62 or .3),out*(7+13*strong),A(f*math.pi/2,0,0),spin(6))
+        end
+        if power>62 and nose then -- the grille with a bent slat
+            local at=frame*C(x*.3,H*.38,z-.3)
+            local parts={piece(V(2.5,.66,.12),at,DARK)}
+            for i=-1,1 do parts[#parts+1]=piece(V(2.4,.06,.1),at*C(0,i*.2,-.1)*A(0,0,(rnd()-.5)*.16),STEEL,Enum.Material.Metal) end
+            throw(parts,at,V(2.5,.7,.3),velocity*.7,out*(10+16*strong),A(math.pi/2,0,0),spin(12))
+        end
+        if q>=2 then -- a lamp shell of the struck corner
+            local s=t.x==0 and (rnd()<.5 and -1 or 1) or (t.x<0 and -1 or 1)
+            local at=frame*C(s*W*.68,H*.4,z+f*.2)
+            throw({piece(V(1.05,.5,.42),at,DARK),piece(V(.9,.4,.1),at*C(0,0,f*.24),nose and Color3.fromRGB(214,224,230) or Color3.fromRGB(150,18,20),Enum.Material.Glass)},at,V(1.1,.5,.6),velocity*.75,out*(13+18*strong)+frame:VectorToWorldSpace(V(s*8,0,0)),A(math.pi/2,0,0),spin(15))
+        end
+        if power>58 and not nose then -- the end pipe
+            local at=frame*C(W*.42,.5,z+.3)
+            local p=piece(V(2.6,.3,.3),at*A(0,math.pi/2,0),STEEL,Enum.Material.Metal) p.Shape=Enum.PartType.Cylinder
+            throw({p},at,V(.4,.4,2.6),velocity*.4,out*(8+12*strong),nil,spin(8))
+        end
+    end
+    -- a blow into the side: 0 the door holds, "hang" it springs open, "off" it flies. t: the new dent with all blows added up
+    local function doorState(meta,t,power,old)
+        if not t or t.kind~="side" or meta.doorStatic or not meta.doors then return nil end
+        local side=t.x<0 and "L" or "R" local h=meta.doors[side]
+        if not h or t.z<min(h.z,h.z1)-1.2 or t.z>max(h.z,h.z1)+1.2 then return nil end
+        if power>66 or old and power>34 then return side,"off" end
+        if power>30 then return side,"hang",clamp(.16+(power-30)*.012,.16,.55) end
+    end
+    local function doorFlies(list,frame,meta,side,velocity,host)
+        local h=meta.doors[side] local s=side=="L" and -1 or 1
+        if not workspace or G.effects==false then return end
+        local parts={}
+        local n=0 for _,k in ipairs(list) do if k.part.Parent==host and k.part.Transparency<.98 then n+=1 end end
+        for _,k in ipairs(list) do
+            local p=k.part
+            if p.Parent==host and p.Transparency<.98 and (n<26 or p.Size.Magnitude>.7) and (frame:PointToObjectSpace(p.Position)).Y>-20 then
+                local c=p:Clone() c.Anchored=true c.CastShadow=false for _,d in ipairs(c:GetChildren()) do if not d:IsA("SurfaceAppearance") then d:Destroy() end end
+                parts[#parts+1]=c
+            end
+        end
+        local at=frame*C(s*meta.dims.width/2,(h.y0+h.y1)*.5,(h.z+h.z1)*.5)
+        throw(parts,at,V(.5,h.y1-h.y0,abs(h.z1-h.z)),velocity*.7,frame:VectorToWorldSpace(V(s*14,13,4)),A(0,0,s*math.pi/2),frame:VectorToWorldSpace(V(1.5,2.5*s,-s*4)))
+    end
     -- the driven car
     function G.ownCrash(skin,rig,v,D)
         skin.struck=true
@@ -20989,7 +21144,26 @@ function Dents.install(G)
         local frame=body.PrimaryPart.CFrame
         if v.hit and skin.lastHit~=v.serial then
             skin.lastHit=v.serial
-            skin.lastDent=G.addDent(skin.dents,G.dentFromHit(meta,v.hit))
+            local fresh=G.dentFromHit(meta,v.hit)
+            skin.lastDent=G.addDent(skin.dents,fresh)
+            local power=v.hit.power or 40
+            local vel=frame.LookVector*(v.speed or 0)
+            local side,what,angle=doorState(meta,fresh,power,skin.hang[fresh.x<0 and "L" or "R"]>.2)
+            if side and #skin.doors[side]>0 and not skin.torn["D"..side] then
+                if what=="off" then doorFlies(skin.doors[side],frame,meta,side,vel,body) skin.torn["D"..side]=true skin.hang[side]=0
+                else skin.hang[side]=max(skin.hang[side],angle) end
+            end
+            G.loosen(frame,meta,fresh,skin.paint,vel,power)
+            if fresh.kind=="nose" and skin.lastDent.depth>1.05 and G.leak and (skin.leaks or 0)<4 then -- what ran out of the radiator and the sump stays on the road where the car stops
+                skin.leaks=(skin.leaks or 0)+1
+                task.spawn(function()
+                    for _=1,24 do
+                        task.wait(.5)
+                        if not skin.alive or not body.PrimaryPart then return end
+                        if abs(v.speed or 0)<2.5 then G.leak(body.PrimaryPart.CFrame,meta.dims.front,"coolant") if skin.lastDent.depth>1.9 then G.leak(body.PrimaryPart.CFrame,meta.dims.front+1.6,"oil") end return end
+                    end
+                end)
+            end
         end
         skin.roof=max(skin.roof,min(.3,(v.roofDamage or 0)*.36))
         local F,I=G.crushField(meta,skin.dents,skin.roof),G.crushField(meta,skin.dents,skin.roof,true)
@@ -21034,7 +21208,21 @@ function Dents.install(G)
         local rec=G.trafficSkins[obj]
         if not rec then return false end
         local meta=rec.meta
-        if hit then G.addDent(rec.dents,G.dentFromHit(meta,hit)) elseif d then rec.dents=G.dentsOf(meta,d) end
+        if hit then
+            local fresh=G.dentFromHit(meta,hit)
+            G.addDent(rec.dents,fresh)
+            local near=G.lodEye and (G.lodEye.x-obj:GetPivot().X)^2+(G.lodEye.z-obj:GetPivot().Z)^2<150^2
+            if near then
+                local pivot=obj:GetPivot() local vel=hit.vel or V()
+                rec.lost=rec.lost or {} rec.sprung=rec.sprung or {}
+                local side,what,angle=doorState(meta,fresh,hit.power or 40,(rec.sprung[fresh.x<0 and "L" or "R"] or 0)>.2)
+                if side and not rec.lost[side] then
+                    if what=="off" then doorFlies(rec.doors[side],pivot,meta,side,vel,obj) rec.lost[side]=true
+                    else rec.sprung[side]=max(rec.sprung[side] or 0,angle) rec.angle=rec.angle or {} rec.angle[side]=max(rec.angle[side] or 0,angle) end
+                end
+                G.loosen(pivot,meta,fresh,rec.paint or Color3.fromRGB(150,152,156),vel,hit.power or 40)
+            end
+        elseif d then rec.dents=G.dentsOf(meta,d) end
         local roof=rec.roof or 0
         local F,I=G.crushField(meta,rec.dents,roof),G.crushField(meta,rec.dents,roof,true)
         local frame=obj:GetPivot()
@@ -21072,7 +21260,7 @@ function Dents.install(G)
             G.unbendBones(rec.bones) G.unbendBones(rec.inner)
             G.wheelPush(obj,nil)
         end
-        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil
+        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil
         for _,side in ipairs({"L","R"}) do for _,k in ipairs(rec.doors[side]) do if k.part.Parent==obj then k.part.CFrame=frame*k.cf end end end
         for _,set in ipairs(rec.sets) do
             set.dead=nil
@@ -24340,6 +24528,14 @@ function R.world()
         end
         return height,kind
     end
+    -- R96: the box in which a point stands (a car that leaves a garage door stands in the house for a moment)
+    function W.inside(p)
+        for o in pairs(bins[bin(p.X,p.Z)] or empty) do
+            if not o.kind and not o.off and o.top>p.Y-.3 and o.base<p.Y+.3 then
+                local x,z=localXY(o,p.X,p.Z) if abs(x)<o.a+.5 and abs(z)<o.b+.5 then return o end
+            end
+        end
+    end
     function W.clip(a,b)
         for i=1,32 do
             local point=a:Lerp(b,i/32)
@@ -24658,7 +24854,7 @@ function D.start(point)
         toe=0,drag=0,shake=0,twist=0,limp=0,rollRate=0}
 end
 -- R81: how deep a blow folds the sheet, in studs (the same law as in Geometry, which bends the body)
-function D.depth(power,most) return (most or 2.75)*(1-math.exp(-max(0,power-8)/60)) end
+function D.depth(power,most) return (most or 2.75)*(1-math.exp(-max(0,power-6)/46)) end
 -- Local contact patch. +x is right, +f is the nose. Six irreversible
 -- deformation fields, plus the four unsprung masses in LF, LR, RF, RR order.
 function D.impact(v,power,x,f,object)
@@ -25382,6 +25578,7 @@ function G.bodiesAt(x,z,pad,f)
         end
     end
 end
+local WINTER_GROUND={[M.Pavement]=true,[M.Concrete]=true,[M.Cobblestone]=true,[M.Slate]=true,[M.Sand]=true,[M.Ground]=true,[M.Limestone]=true,[M.Brick]=true}
 function G.part(parent,cf,size,color,material,shape,trans,reflect)
     if G.breathFor and os.clock()>G.breathTill and coroutine.running()==G.breathFor then coroutine.yield() end
     local solid=G.capture and G.capture.add(cf,size,material,shape,G.batch)
@@ -25398,13 +25595,17 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     p.Size=size
     p.CFrame=cf
     if G.winter then -- R93: snow lies on the lawns and the hedges (the wheels feel the ground as before: capture took the real one)
-        if material==M.Grass then color,material=0xD6DEE6,M.Snow elseif material==M.LeafyGrass then color=col(color):Lerp(Color3.fromRGB(232,239,246),.55) end
+        if material==M.Grass then color,material=0xD6DEE6,M.Snow elseif material==M.LeafyGrass then color=col(color):Lerp(Color3.fromRGB(232,239,246),.55)
+        elseif size.Y<=1.4 and size.X*size.Z>150 and cf.Position.Y<2.4 and cf.UpVector.Y>.95 and not trans then -- R96: a breath of snow on pavements, squares and lots, salt on the roads: brown earth in December looked poor
+            if material==M.Asphalt then color=col(color):Lerp(Color3.fromRGB(150,157,166),.13)
+            elseif WINTER_GROUND[material] then color=col(color):Lerp(Color3.fromRGB(222,229,238),.46) end
+        end
     end
     p.Color=col(color)
     p.Material=material or smooth
     do -- R96: a strip on a wall, a bin, a step throw no shadow worth its price: 25 thousand pieces of the street went into the shadow map
         local a,b,c=size.X,size.Y,size.Z if a>b then a,b=b,a end if b>c then b,c=c,b end if a>b then a,b=b,a end
-        p.CastShadow=not (p.Material==M.Neon or trans) and (b>=2.6 and b*c>=26 or b<1.5 and c>=14 and c<34 and p.Material==M.Metal and size.Y==c)
+        p.CastShadow=not (p.Material==M.Neon or trans or p.Material==M.Asphalt) and (b>=2.6 and b*c>=26 and (a>=1.2 or a==size.Y and size.Y>0 and cf.Position.Y>3 or b*c>320) or b<1.5 and c>=14 and c<34 and p.Material==M.Metal and size.Y==c)
     end
     if trans then p.Transparency=trans end
     if reflect then p.Reflectance=reflect end
@@ -26109,8 +26310,8 @@ pos=Vector3.new(pos.X,s.ground+support,pos.Z)
                 else
                     local k=math.max(0,1-dt*5)
                     s.v=Vector3.new(s.v.X*k,0,s.v.Z*k) s.w=s.w*k
-                    local _,yaw=rot:ToOrientation()
-                    rot=rot:Lerp(CFrame.Angles(0,yaw,0),math.min(1,dt*8))
+                    local _,yaw=(s.lay and rot*s.lay:Inverse() or rot):ToOrientation()
+                    rot=rot:Lerp(s.lay and CFrame.Angles(0,yaw,0)*s.lay or CFrame.Angles(0,yaw,0),math.min(1,dt*(s.lay and 5 or 8)))
 if s.panelSize then pos=Vector3.new(pos.X,s.ground+panelSupport(s,rot),pos.Z)end
 if s.v.Magnitude<.4 then flyPose(p,s,CFrame.new(pos)*rot)flying[p]=nil continue end
                 end
@@ -26161,6 +26362,24 @@ s.members[#s.members+1]={part=p,localCF=localCF,size=size}
 s.radius=math.max(s.radius,localCF.Position.Magnitude+size.Magnitude/2)
 if Debris then Debris:AddItem(p,life)end
 end end
+end
+-- R96: a door, a bumper, a wing mirror that comes off as one thing. at,size: its box; lay: how it comes to rest
+function G.throw(parts,at,size,velocity,push,life,lay,spin)
+    if not workspace or #parts==0 then return end
+    local lead=Instance.new("Part")
+    lead.Name="NYDThrown" lead.Size=size lead.CFrame=at lead.Transparency=1 lead.CastShadow=false lead.Anchored=true lead.CanCollide=false lead.CanTouch=false lead.CanQuery=false
+    fling(lead,at,velocity,push,life,at.Position.Y-3)
+    local s=flying[lead]
+    s.panelSize=Vector3.new(.05,.05,.05) s.radius=size.Magnitude/2 s.surface=G.debrisSurface s.lay=lay s.members={}
+    if spin then s.w=spin end
+    panelGround(s,at.Position)
+    for _,p in ipairs(parts) do
+        local k=at:ToObjectSpace(p.CFrame)
+        p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Parent=lead.Parent
+        s.members[#s.members+1]={part=p,localCF=k,size=p.Size}
+        if Debris then Debris:AddItem(p,life) end
+    end
+    return lead
 end
 -- Torn panels: the skinned shell piece cannot leave its skeleton (it would hang in the air), so it is hidden
 -- and replaced by real painted sheet-metal pieces with the panel's size, colour and finish.
@@ -26215,8 +26434,8 @@ function G.shards(frame,at,normal,velocity,paint,power,glassy)
         p.CFrame=frame*CFrame.new(at+spread*.4)*CFrame.Angles(math.random()*6,math.random()*6,math.random()*6)
         local dir=(frame:VectorToWorldSpace(normal)+frame:VectorToWorldSpace(spread)*.6).Unit
         liveDebris=liveDebris+1
-        task.delay(7,function() liveDebris=liveDebris-1 end)
-        fling(p,frame,velocity*.55,dir*(12+math.random()*28)*(.5+power),6+math.random()*3,ground)
+        task.delay(14,function() liveDebris=liveDebris-1 end)
+        fling(p,frame,velocity*.55,dir*(12+math.random()*28)*(.5+power),11+math.random()*5,ground) -- R96: the glass stays on the road longer
     end
 end
 local function emitter(parent,kind)
@@ -26421,10 +26640,10 @@ function G.leak(frame,front,kind)
     local p=Instance.new("Part")
     p.Name="Leak" p.Shape=Enum.PartType.Cylinder p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
     p.Material=Enum.Material.Glass p.Reflectance=.25 p.Transparency=.25
-    p.Color=kind=="coolant" and Color3.fromRGB(60,200,120) or Color3.fromRGB(14,12,10)
+    p.Color=kind=="coolant" and Color3.fromRGB(38,74,56) or Color3.fromRGB(14,12,10)
     local at=frame*CFrame.new(math.random()-.5,0,front+3.4)
-    local ground=at.Position.Y-(frame.Position.Y-frame.Position.Y)
-    p.CFrame=CFrame.new(at.X,frame.Position.Y+.04,at.Z)*CFrame.Angles(0,0,math.pi/2)
+    local ground=G.debrisSurface and G.debrisSurface(at.X,at.Z) or frame.Position.Y
+    p.CFrame=CFrame.new(at.X,ground+.035,at.Z)*CFrame.Angles(0,0,math.pi/2)
     p.Size=Vector3.new(.02,.4,.4)
     p.Parent=debrisFolder()
     task.spawn(function()
@@ -27166,7 +27385,14 @@ or e.sourceLamp and e.sourceLamp.kind=="lens"or(cat=="J"or cat=="V")and not e.so
                     for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then n=n+1 end end
                     kit.bones=kit.bones+n kit.skinned=kit.skinned+1
                     if n>0 then kit.boned=kit.boned+1 end
-                    table.insert(kit.body,e)
+                    -- R96: a piece without any thickness that hangs on bones: the engine keeps parts at least .001 thick and stretches such
+                    -- a sheet up to a thousand times across; the side panes of the FORTRESS stood out like wings. Its twin is a thin slab.
+                    local flat=n>0 and math.min(p.MeshSize.X,p.MeshSize.Y,p.MeshSize.Z)<.0008
+                    if flat then
+                        local fix=shelf:FindFirstChild("r96_panes") fix=fix and fix:FindFirstChild(name.."__"..p.Name,true)
+                        if fix and fix:IsA("MeshPart") then e.part=fix e.size=fix.Size*k e.rigid=true else e=nil end
+                    end
+                    if e then table.insert(kit.body,e) end
                 end
             end
         end
@@ -27675,7 +27901,7 @@ function G.importSkin3(rig,s,color,kit)
         end
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil -- R81: doors never had a skeleton in any of the files
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil or e.rigid -- R81: doors never had a skeleton in any of the files
         -- A skinned source surface still needs its true named rest lattice in rigid mode.
         -- Retain the renderer's skeleton, not a deformation record. Never expand this to the legacy fleet.
 local rest=rigid and p.HasSkinnedMesh
@@ -27790,6 +28016,7 @@ local rest=rigid and p.HasSkinnedMesh
         local ang=side=="L" and -a or a
         local hinge=CFrame.new(h.x,0,h.z)
         local frame=rig.body.PrimaryPart.CFrame
+        if self.torn["D"..side] then frame=frame*CFrame.new(0,-70,0) end -- R96: it lies on the road (its copy); the door itself waits under the car
         local sag=CFrame.Angles(0,0,(side=="L" and 1 or -1)*self.hang[side]*.12)
         local fit=self.fit and self.fit[side]
         if fit then hinge=fit.hinge end
@@ -27917,7 +28144,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
     local color=G.color(paint)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
-    local rec={bones={},inner={},meta=kit.meta,dents={},sets={},doors={L={},R={}}}
+    local rec={bones={},inner={},meta=kit.meta,dents={},sets={},doors={L={},R={}},paint=kit.meta.livery and G.color(kit.meta.livery) or color}
     local calipers={}
     for _,e in ipairs(kit.body) do
         if buildSlice then
@@ -27927,7 +28154,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
         dress3(p,e,color)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil -- R81: doors never had a skeleton in any of the files
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil or e.rigid -- R81: doors never had a skeleton in any of the files
 local rest=rigid and p.HasSkinnedMesh
         local list,canceled
         if not rigid or rest then list,canceled=partBones(p,e,origin,kit.meta.grid,cell,kit.scale,buildSlice) else list={} end
@@ -27991,6 +28218,7 @@ function G.trafficDoor(obj,side,angle)
     if not h or not obj.PrimaryPart or rec.meta.doorStatic then return end
     local hinge=CFrame.new(h.x,0,h.z)
     local frame=obj:GetPivot()
+    if rec.lost and rec.lost[side] then frame=frame*CFrame.new(0,-70,0) end
     local a=side=="L" and -angle or angle
     rec.angle=rec.angle or {} rec.angle[side]=angle
     local fit=rec.fit and rec.fit[side]
@@ -30967,7 +31195,7 @@ local dims=obj:GetAttribute("NYDDriverDims")or V(7,4.7,16)
 local wheel=obj:GetAttribute("NYDDriverWheel")or V(-1.3,2.7,-1.7)
 local radius=obj:GetAttribute("NYDDriverRadius")or .64
 local seatZ=obj:GetAttribute("NYDDriverSeatZ")or wheel.Z+1.55
-local s=math.clamp(dims.Y*.19,.68,1.0)
+local s=math.clamp(math.min(dims.Y*.19,(dims.X*.5-math.abs(wheel.X)-.28)/1.95),.6,1.0) -- R96: the shoulder of a big man stuck out through the door
 retarget(rec,s)
 local rootY=math.max(.65,math.min(wheel.Y-.92*s,dims.Y-2.40*s))
 local j=rec.joints
@@ -35508,6 +35736,27 @@ function FX.new(G,R,parent)
         local n=(G.quality or 2)*(3+7*k)*(slip>10 and 1 or .35) if n>=1 then burst.s:Emit(math.floor(n)) end
         if k>.2 then burst.d:Emit(math.floor(1+(G.quality or 2)*k*1.6)) end
     end
+    local shower
+    function f:blow(at,hit,v)
+        if G.effects==false then return end
+        local q=G.quality or 2 local k=math.clamp(hit.force or .5,.1,1.3)
+        if not shower then
+            local p=Instance.new("Part") p.Name="NYDBlow" p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Transparency=1 p.Size=V(2.2,1,1.2) p.Parent=workspace
+            local function emitter(name,id) local e=Instance.new("ParticleEmitter") e.Name=name e.Texture="rbxassetid://"..id e.Rate=0 e.Parent=p return e end
+            local s=emitter("Sparks","121864608191738") s.Orientation=Enum.ParticleOrientation.VelocityParallel s.EmissionDirection=Enum.NormalId.Front s.SpreadAngle=Vector2.new(62,48) s.Lifetime=NumberRange.new(.22,.85) s.Acceleration=V(0,-58,0) s.Drag=1.1
+            s.LightEmission=1 s.LightInfluence=0 s.Brightness=2.4 s.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.42,.2),NumberSequenceKeypoint.new(1,.10)})
+            local t=emitter("Star","124552061464027") t.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 t.FlipbookMode=Enum.ParticleFlipbookMode.Random t.FlipbookStartRandom=true t.Speed=NumberRange.new(0) t.Lifetime=NumberRange.new(.05,.09) t.Rotation=NumberRange.new(0,360) t.LightEmission=1 t.LightInfluence=0
+            local d=emitter("Dust","126272360167807") d.FlipbookLayout=Enum.ParticleFlipbookLayout.Grid2x2 d.FlipbookMode=Enum.ParticleFlipbookMode.Random d.FlipbookStartRandom=true d.EmissionDirection=Enum.NormalId.Front d.SpreadAngle=Vector2.new(75,40) d.Lifetime=NumberRange.new(.8,2) d.Drag=2.2 d.Acceleration=V(0,1.4,0)
+            d.Rotation=NumberRange.new(0,360) d.RotSpeed=NumberRange.new(-30,30) d.LightInfluence=1 d.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.2),NumberSequenceKeypoint.new(1,7)}) d.Color=ColorSequence.new(Color3.fromRGB(178,174,166)) d.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.45),NumberSequenceKeypoint.new(.4,.68),NumberSequenceKeypoint.new(1,1)})
+            shower={p=p,s=s,t=t,d=d}
+        end
+        local heading=hit.heading or v.yaw or 0
+        shower.p.CFrame=C(at)*A(0,-heading,0)*A(.32,0,0)
+        local pace=math.clamp(math.abs(hit.incident or v.speed or 0),8,150)
+        shower.s.Speed=NumberRange.new(8+pace*.16,22+pace*.5) shower.d.Speed=NumberRange.new(4,10+pace*.12)
+        shower.s:Emit(math.floor((5+9*q)*k)) shower.d:Emit(math.floor((1+q)*k*1.4))
+        if k>.25 then shower.t.Size=NumberSequence.new(1.6+k*2.6,.6) shower.t:Emit(1) end
+    end
     function f:strike(rig,v,D)
         local hit=v.hit
         local frame=rig.body.PrimaryPart.CFrame
@@ -35530,15 +35779,15 @@ function FX.new(G,R,parent)
         end
         rig:crush(v,D,fling)
         local contact=V(D.shape(v,hit.x*3.48,1.36,-hit.f*7.9))
-        for j=1,math.floor((G.effects==false and 0 or 6+G.quality*4)*hit.force) do
+        for j=1,math.floor((G.effects==false and 0 or 3+G.quality*2)*hit.force) do -- chips of paint and glass
             local m=G.root(nil,"Flake")
-            local spark=j%3~=2
-            local scale=spark and V(.052,.049,rand(.48,1.7)) or V(.12,.21,.34)
             local cf=frame*C(contact)*A(rand(-2,2),rand(-2,2),0)
             m.PrimaryPart.CFrame=cf
-            G.part(m,cf,scale,spark and 0xFFB741 or 0xB4D3D7,spark and Enum.Material.Neon or Enum.Material.Metal,"W")
-            fling(m,V(),spark and "spark" or "glass")
+            local glass=j%2==0 G.part(m,cf,glass and V(.10,.19,.30) or V(.07,rand(.2,.5),rand(.3,.8)),glass and 0xB4D3D7 or rig.paintHex or 0x2A2D31,Enum.Material.SmoothPlastic,"W")
+            fling(m,V(),"glass")
         end
+        -- R96: the blow itself: a shower of sparks along the way of the car, a flash of metal, dust that rolls away
+        self:blow((frame*C(contact)).Position,hit,v)
         if not rig.skin.fields.Hood_Paint and hit.side and (rig.scuffs or 0)<6 then
             rig.scuffs=(rig.scuffs or 0)+1
             for k=1,3 do
@@ -36666,7 +36915,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
             add(i,1-bias*.6) add(i+1,.4+bias*.6)
         else add(x<0 and 3 or 4,1) end
         if G.trafficCrush and G.trafficCrush(obj,d,{power=math.clamp((a.struck.power or .5),0,1.4)*120,x=math.clamp(x/3.4,-1,1),
-            f=math.abs(z)>math.abs(x)*1.7 and (z>0 and -1 or 1) or math.clamp(-z/8,-.56,.56),side=math.abs(z)<=math.abs(x)*1.7,kind="traffic"}) then
+            f=math.abs(z)>math.abs(x)*1.7 and (z>0 and -1 or 1) or math.clamp(-z/8,-.56,.56),side=math.abs(z)<=math.abs(x)*1.7,kind="traffic",vel=Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*(a.velocity or 0)}) then
             rec.dented=true
             G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
             return
@@ -37714,6 +37963,20 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         for i in pairs(activeParking) do local p=parked[i] local k=p.body if p.car then test(k or {dims=measure(p.car)},k and k.x or p.x,k and k.y or p.y or 0,k and k.z or p.z,k and k.yaw or p.yaw,0) end end
         for _,k in ipairs(cops or {}) do local b=k.box if b and k.model and b.x then test(b,b.x,b.y or 0,b.z,b.yaw or 0,k.v and math.abs(k.v.speed) or 0) end end
         return best
+    end
+    -- R96: does a car stand on this spot of the road (a man who steps out must not land inside it)
+    function flow:taken(p,room,cops)
+        local function over(b,x,z,yaw)
+            if (x-p.X)^2+(z-p.Z)^2>34^2 then return false end
+            local d=b.dims
+            local w,l=(d and d.width*.5 or b.half or 3.5)+room,(d and (d.rear-d.front)*.5 or 7.7+(b.extra or 0))+room
+            local s,c=math.sin(yaw),math.cos(yaw) local ax,az=p.X-x,p.Z-z
+            return math.abs(ax*c+az*s)<w and math.abs(ax*s-az*c)<l
+        end
+        for _,a in ipairs(self.cars) do if a.obj and over(a,a.x,a.z,a.yaw) then return true end end
+        for i in pairs(activeParking) do local q=parked[i] local k=q and q.body if q and q.car and over(k or {dims=measure(q.car)},k and k.x or q.x,k and k.z or q.z,k and k.yaw or q.yaw) then return true end end
+        for _,k in ipairs(cops or {}) do local b=k.box if b and k.model and b.x and over(b,b.x,b.z,b.yaw or 0) then return true end end
+        return false
     end
     function flow:loosen(k) if k.out then loosen(self,k,k.out) k.out=nil self.loose=self.loose or {} if not k.listed then k.listed=true table.insert(self.loose,k) end end end
     local function drift(self,dt,D,cars,lanes)
@@ -40567,6 +40830,7 @@ local CAR_ASSETS={ -- loaded in this order: player cars first, then the light tr
     {"civic_v3",82862205562321},{"e46_v3",112321609286530},{"challenger_v3",116080640027209},{"porsche911_v3",85252807530005},
     {"gclass_v3",91623044413628},{"wraith_v3",133667030597481},
     {"taxi_t3",106885601951009,76538950066650},{"corolla_t3",110781600757080},{"gourami_t3",108773174079810},{"gclass_t3",71737591111715},
+    {"r96_panes",114194178688054}, -- R96: thin slabs instead of the panes without thickness (Geometry kit3)
     {"sprinter_t3",89368736876977},{"eurovan_t3",74704063704278},{"police_t3",102330280007088,124277218124135},
     {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",94910244188112}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
@@ -41178,6 +41442,7 @@ task.spawn(function()
     end
 end)
 local perfQueue={}
+local serverPace=60 game:GetService("RunService").Heartbeat:Connect(function(dt) serverPace+=(1/math.max(dt,.004)-serverPace)*.01 end) -- R96: is the server itself in time
 task.spawn(function()
     while true do
         task.wait(60)
@@ -41199,7 +41464,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,n=#Players:GetPlayers(),part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,x=type(y.x)=="number" and y.x==y.x and math.clamp(y.x,-20000,20000) or 0,z=type(y.z)=="number" and y.z==y.z and math.clamp(y.z,-20000,20000) or 0,n=#Players:GetPlayers(),sv=math.floor(serverPace*10)/10,part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui","ping","kin","kout","cpu","gpu","draw","shad","tri","beat"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end
@@ -41752,9 +42017,11 @@ task.spawn(function()
 end)
 local Cops={}
 -- Test the driver door, passenger door and rear clearance in car-local space.
-function Atelier.exitPoint(car,yaw,clear)
+function Atelier.exitPoint(car,yaw,clear,first)
     local frame=CFrame.new(car)*CFrame.Angles(0,-yaw,0)
-    for _,offset in ipairs({Vector3.new(-6.8,0,0),Vector3.new(6.8,0,0),Vector3.new(0,0,11.8)}) do
+    local ways={Vector3.new(-6.8,0,0),Vector3.new(6.8,0,0),Vector3.new(0,0,11.8)}
+    if first==2 or first==3 then table.insert(ways,1,table.remove(ways,first)) end -- R96: the street traffic lives on the player's device
+    for _,offset in ipairs(ways) do
         local pos=frame*offset
         local floor=clear(pos)
         if floor then return CFrame.new(pos.X,floor+3.45,pos.Z)*frame.Rotation end
@@ -41775,7 +42042,7 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
             if not ground or ground.Normal.Y<.7 or math.abs(ground.Position.Y-car.Y)>2 then return end
             local cf=CFrame.new(ground.Position+Vector3.new(0,3.15,0))
             if #workspace:GetPartBoundsInBox(cf,Vector3.new(3,5.6,3),near)==0 then return ground.Position.Y end
-        end)
+        end,arg)
         if not spot then
             footRemote:FireClient(p,"note","НЕТ МЕСТА ДЛЯ ВЫХОДА  •  ПЕРЕСТАВЬТЕ МАШИНУ")
             return
@@ -42833,6 +43100,7 @@ local function spawn()
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
     rig=Cars.build(G,spec,spec.police and spec.paint or palette[paint],Shell,module("CoachMesh"),garage)
+    rig.paintHex=spec.police and spec.paint or palette[paint]
     if spec.police and G.badge then G.safe("police rig",G.badge) end -- R83: light bar, white doors
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
@@ -43007,9 +43275,9 @@ do
             holder.AnchorPoint=Vector2.new(.5,0) holder.Position=UDim2.new(.5,0,0,54)
             uiScale.Scale=math.clamp(vp.Y/560,.6,1) car.Visible=false list.Position=UDim2.fromOffset(2,0) maxRows=4
         else
-            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,314)
+            holder.AnchorPoint=Vector2.new(0,0) holder.Position=UDim2.new(0,24,0,G.hotLow and 330+math.floor(140*s) or 314)
             uiScale.Scale=math.clamp(vp.Y/720,.7,1.25) car.Visible=true list.Position=UDim2.fromOffset(66,0)
-            maxRows=math.clamp(math.floor((524*s-314-8)/(21*uiScale.Scale)),0,8)
+            maxRows=math.clamp(math.floor((524*s-(G.hotLow and 330+140*s or 314)-8)/(21*uiScale.Scale)),0,8)
         end
     end
     damageUi=function(v,skin,now)
@@ -43064,6 +43332,7 @@ do
         local sig={} for _,e in ipairs(out) do sig[#sig+1]=e[1]..e[2] end sig=table.concat(sig,"|")
         if sig~=lastSig then lastSig=sig shownAt=now end
         gui.Enabled=#out>0 and maxRows>0 and (not small or now-shownAt<7)
+        list.Visible=small or now-shownAt<6 or math.abs(v.speed or 0)<2 -- R96: the words fold away while driving, the little car stays
         for i,r in ipairs(rows) do
             local e=i<=maxRows and out[i] or nil
             r.frame.Visible=e~=nil
@@ -43697,6 +43966,31 @@ local function view(dt,cf,body)
     end
     if not (garage and G.studio) and cameraMode~=3 and cameraMode~=5 and R.space then
         local from=cf*V(0,3.8,0)
+        -- R96: with its back to a wall the camera used to creep into the car or into the house (a black or brown screen).
+        -- Now it starts from the open air and looks for a side with room: to the left, to the right, from above, from the front.
+        if R.space.inside(from) then for i=1,6 do local q=from+cf.LookVector*(i*4) if not R.space.inside(q) then from=q break end end end
+        local want=(pos-from).Magnitude
+        local free=(R.space.clip(from,pos)-from).Magnitude
+        if not garage and cameraMode<=2 then
+            local way=G.camWay or {yaw=0,lift=0,ty=0,tl=0,at=0} G.camWay=way
+            if now>=way.at then
+                way.at=now+.2 way.ty,way.tl=0,0
+                if free<min(want*.6,12) then
+                    local best=free
+                    for _,o in ipairs({{.7,.1},{-.7,.1},{1.35,.15},{-1.35,.15},{0,.9},{2.4,.2},{-2.4,.2},{0,1.25}}) do
+                        local q=from+(A(0,o[1],0)*(pos-from).Unit+V(0,o[2],0)).Unit*want
+                        local d=(R.space.clip(from,q)-from).Magnitude
+                        if d>best+2 then best,way.ty,way.tl=d,o[1],o[2] if d>min(want*.8,16) then break end end
+                    end
+                end
+            end
+            local k=1-math.exp(-dt*(way.ty==0 and way.tl==0 and 3 or 9))
+            way.yaw+=(way.ty-way.yaw)*k way.lift+=(way.tl-way.lift)*k
+            if abs(way.yaw)+way.lift>.01 then
+                pos=from+(A(0,way.yaw,0)*(pos-from).Unit+V(0,way.lift,0)).Unit*want
+                target=target:Lerp(from,min(1,(abs(way.yaw)+way.lift)*1.2))
+            end
+        end
         pos=R.space.clip(from,pos)
         -- R81: a van that stands right behind the car hid it from the camera
         local free=garage and 1 or flow:sight(from,pos,v,G.patrols and G.patrols())
@@ -43893,7 +44187,11 @@ end
 local function footAction()
     if street.ride then G.ride.leave()
     elseif street.on then footRemote:FireServer("enter")
-    elseif not garage and not visiting and not trial.active and not trial.bench and math.abs(v.speed)<4 then footRemote:FireServer("exit") end
+    elseif not garage and not visiting and not trial.active and not trial.bench and math.abs(v.speed)<4 then
+        -- R96: the server does not see the street traffic: tell it which door is free
+        local side for i,o in ipairs({V(-6.8,0,0),V(6.8,0,0),V(0,0,11.8)}) do if not side and not flow:taken(C(v.x,v.y,v.z)*A(0,-v.yaw,0)*o,1.6,G.patrols and G.patrols()) then side=i end end
+        footRemote:FireServer("exit",side)
+    end
 end
 exitButton.Activated:Connect(footAction)
 street.dropButton=polish(chip("ВЫСАДИТЬ",-180,0,150,46,Color3.fromRGB(24,30,40))) street.dropButton.AnchorPoint=Vector2.new(1,0)
@@ -44012,7 +44310,7 @@ flow.onKnock=function(at,power,kind,slip)
     mix:knock(at,power,kind)
     if kind=="r" and d<220 then effects:ground(at,power*26,slip or 0) end
 end
-if R.space then module("Posts").install(G,R,{knock=function(...) flow.onKnock(...) end,eye=function() return camera.CFrame end}) end -- R81: lamp posts and signals give way
+if R.space then module("Posts").install(G,R,{knock=function(...) flow.onKnock(...) end,eye=function() return camera.CFrame end,car=function() return not garage and not street.on and v or nil end}) end -- R81: lamp posts and signals give way
 G.patrols=function() return street.cops end
 flow.onHijack=function(a,obj)
     if not street.on then return end
@@ -45027,6 +45325,12 @@ task.spawn(function()
                 pcall(function() part[k]=math.floor(game:GetService("Stats"):GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag[tag])) end)
             end
             local cam=workspace.CurrentCamera
+            -- R96: the way to the server and what the device is busy with: ping, traffic of the net, processor, picture, drawing calls
+            pcall(function() part.ping=math.floor(player:GetNetworkPing()*1000) end)
+            local stats=game:GetService("Stats")
+            for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10},gpu={"RenderGPUFrameTime",10},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
+                pcall(function() local x=stats[q[1]] if type(x)=="number" and x==x then part[k]=math.floor(x*q[2]) end end)
+            end
             pcall(function()
                 channel:FireServer("perf",{fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
                     q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
@@ -45034,6 +45338,34 @@ task.spawn(function()
             end)
         end
         frames={}
+    end
+end)
+-- R96: lamps of helidecks, shops, flats and banks far from the camera are put out: the engine sorts through every lit lamp of the
+-- world for each picture. A lamp comes back when one gets near; lamps that somebody else has switched off stay off.
+task.spawn(function()
+    local shelves,turn={},0
+    local out=setmetatable({},{__mode="k"})
+    while true do
+        task.wait(.35)
+        turn+=1
+        local eye=camera.CFrame.Position
+        local tops=workspace:GetChildren()
+        if turn%3==0 or turn<40 then -- one shelf at a time is looked through anew
+            local list={} for _,m in ipairs(tops) do if (m:IsA("Model") or m:IsA("Folder")) and (m.Name:sub(1,3)=="NYD" or m.Name=="TideBank") then list[#list+1]=m end end
+            local m=list[turn%math.max(1,#list)+1]
+            if m then local l={} for _,p in ipairs(m:GetDescendants()) do if p:IsA("Light") then l[#l+1]=p end end shelves[m]=#l>0 and l or nil end
+        end
+        for m,l in pairs(shelves) do
+            if not m.Parent then shelves[m]=nil continue end
+            for _,p in ipairs(l) do
+                local host=p.Parent local at=host and (host:IsA("BasePart") and host.Position or host:IsA("Attachment") and host.WorldPosition)
+                if at then
+                    local far=(at-eye).Magnitude>p.Range*2+(G.quality==1 and 90 or 190)
+                    if far then if p.Enabled then p.Enabled=false out[p]=true end
+                    elseif out[p] then out[p]=nil p.Enabled=true end
+                end
+            end
+        end
     end
 end)
 -- Skyline at night: red aviation lights blink slowly on top of the tall towers.
@@ -45069,6 +45401,8 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
 
 
 

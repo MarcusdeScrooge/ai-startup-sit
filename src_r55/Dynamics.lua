@@ -132,7 +132,7 @@ function D.start(point)
         toe=0,drag=0,shake=0,twist=0,limp=0,rollRate=0}
 end
 -- R81: how deep a blow folds the sheet, in studs (the same law as in Geometry, which bends the body)
-function D.depth(power,most) return (most or 2.75)*(1-math.exp(-max(0,power-8)/60)) end
+function D.depth(power,most) return (most or 2.75)*(1-math.exp(-max(0,power-6)/46)) end
 -- Local contact patch. +x is right, +f is the nose. Six irreversible
 -- deformation fields, plus the four unsprung masses in LF, LR, RF, RR order.
 function D.impact(v,power,x,f,object)

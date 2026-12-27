@@ -7577,6 +7577,47 @@ do
     task.wait(.5) assert(not S.throw(me,V(0,.1,-1)),"a snowball in the middle of the city")
     G.snow.midnight() report("WINTER93 snowfall",G.light.snow,workspace:FindFirstChild("NYDSnow")~=nil,"rain",G.light.rain) assert(G.light.rain==0,"rain in winter") report("WINTER93 PASS")
   end)
+  guard("loose96",function() -- R96: doors that fly off, pieces of the body, sparks; a camera with its back to a wall; posts fall aside
+    local X=R.origin local function pick(name) for i,m in ipairs(Motors) do if m.name==name then return i end end end
+    local function straight(speed,x,z,yaw) place({x=x,y=0,z=z,yaw=yaw}) flow.protect=flow.time+30 v.kx=nil v.kz=nil v.twist=0 v.speed=0 keys={} down={} frames(3) v.speed=speed v.travel=v.yaw v.cool=0 end
+    local function count() local n=0 local f=workspace:FindFirstChild("NYDDebris") for _,p in ipairs(f and f:GetChildren() or {}) do if p.Name=="NYDThrown" then n+=1 end end return n end
+    for _,q in ipairs({{"SOVEREIGN",50,1},{"SOVEREIGN",90,1},{"VETRA",90,-1},{"VETRA",70,0},{"SEK",100,0},{"FORTRESS",110,0}}) do
+      local i=pick(q[1]) if not i then for j,m in ipairs(Motors) do if m.name:find(q[1]) or m.id:find(q[1]:lower()) then i=j end end end if not i then report("LOOSE96 no",q[1]) continue end
+      index=i spawn() straight(0,X-640+4.6,2100,0) flow.enabled=false frames(10,1/60) local before=count() local s0=v.serial
+      if q[3]==0 then straight(0,X-640+4,1500,math.pi/2) v.speed=q[2] for i=1,120 do frames(1,1/60) if v.serial>s0 then break end end
+      else D.impact(v,q[2],q[3],.05,"traffic",true) end
+      frames(6,1/60) local sk=rig.skin local h=v.hit
+      report("LOOSE96",q[1],q[2],"power",h and math.floor(h.power),"side",h and h.side,"force",h and h.force,"dents",#sk.dents,"deepest",sk.lastDent and string.format("%.2f",sk.lastDent.depth),"thrown",count()-before,"torn L",sk.torn.DL,"R",sk.torn.DR,"hang",sk.hang.L,sk.hang.R)
+      assert(#sk.dents>0,"no dent") frames(200,1/60)
+      for _,p in ipairs(workspace.NYDDebris:GetChildren()) do if p.Name=="NYDThrown" then local g=G.debrisSurface and G.debrisSurface(p.Position.X,p.Position.Z) or 0 assert(p.Position.Y>g-1 and p.Position.Y<g+4,"a piece hangs or sinks "..tostring(p.Position.Y-g)) end end
+      task.wait(.2) for _,p in ipairs(workspace.NYDDebris:GetChildren()) do p:Destroy() end
+    end
+    -- a street car
+    index=pick("SOVEREIGN") spawn() straight(0,X-640+4.6,2000,0) flow.enabled=true flow.protect=flow.time+99 frames(20) local a for _=1,80 do for _,c in ipairs(flow.cars) do if c.obj and c.extra==0 and not c.wreck and G.trafficSkins[c.obj] and not G.trafficSkins[c.obj].meta.doorStatic and #G.trafficSkins[c.obj].doors.L>0 then a=c break end end if a then break end frames(6,1/30) task.wait(.05) end assert(a,"no street car")
+    G.lodEye={x=a.x,z=a.z,lx=0,lz=-1,n=0} local rec=G.trafficSkins[a.obj] local d={0,0,.8,0,0,0} G.trafficCrush(a.obj,d,{power=90,x=-1,f=.1,side=true,kind="traffic",vel=V(0,0,-30)}) report("LOOSE96 street car lost",rec.lost and rec.lost.L,"thrown",count()) assert(rec.lost and rec.lost.L,"the door of the street car held")
+    local k=rec.doors.L[1] assert(a.obj:GetPivot():PointToObjectSpace(k.part.Position).Y<-50,"its door is still there") G.trafficReset(a.obj) assert(a.obj:GetPivot():PointToObjectSpace(k.part.Position).Y>-2,"the door did not come back")
+    -- camera: the back to a wall
+    flow.enabled=false cameraMode=1 setMode() local least=99 for _,z in ipairs({1500,1700,1900,2300,2900,3300}) do for _,yaw in ipairs({math.pi/2,-math.pi/2}) do place({x=X-640+(yaw>0 and 24 or -24),y=0,z=z,yaw=yaw}) v.speed=0 frames(120,1/60) local at=camera.CFrame.Position local d=(at-V(v.x,v.y+3.8,v.z)).Magnitude least=math.min(least,d) report("LOOSE96 camera",z,string.format("%.1f",yaw),string.format("from the car %.1f, height %.1f, turned %.2f, lift %.2f",d,at.Y,G.camWay and G.camWay.yaw or 0,G.camWay and G.camWay.lift or 0),"inside a house",R.space.inside(at)~=nil) assert(R.space.inside(at)==nil or d>8,"the camera is in the wall") end end
+    assert(least>7,"the camera creeps into the car "..least) report("LOOSE96 PASS")
+    flow.enabled=true
+  end)
+  guard("wing96",function()
+    local shelf=game:GetService("ReplicatedStorage").NYDAssets local fx=shelf:FindFirstChild("r96_panes") report("WING96 fix",fx~=nil,shelf:FindFirstChild("bastion_v3")~=nil) if fx then for _,d in ipairs(fx:GetDescendants()) do report("WING96 fix part",d.Name,d.ClassName) end end
+    do local k=G.kit3("bastion_v3") for _,e in ipairs(k and k.body or {}) do if e.part.Name:find("SG") then report("WING96 kit",e.part.Name,e.rigid,e.part.MeshSize.X<.0008) end end end
+    for i,m in ipairs(Motors) do if m.id=="r91_fortress" then index=i end end spawn() wait_(6) place({x=R.origin+4.6,y=0,z=1700,yaw=0}) v.speed=0 wait_(2)
+    local b=rig.body local f=b.PrimaryPart.CFrame report("WING96",#b:GetDescendants(),rig.kit and rig.kit.name,"static",rig.skin.meta.doorStatic)
+    local n=0 for _,p in ipairs(b:GetDescendants()) do if p:IsA("BasePart") and p.Transparency<1 then local r=f:ToObjectSpace(p.CFrame) if r.Y>4.6 and r.Y<9 and (p.Material==Enum.Material.Glass or p.Transparency>0 or p:GetAttribute("Glass") or math.abs(r.X)>2.6) then n+=1 local x,y,z=r:ToOrientation()
+      report("WING96",p.Name,p.ClassName,p.Material.Name,string.format("tr %.2f at %.2f %.2f %.2f size %.2f %.2f %.2f mesh %s rot %.0f %.0f %.0f bones %d",p.Transparency,r.X,r.Y,r.Z,p.Size.X,p.Size.Y,p.Size.Z,p:IsA("MeshPart") and string.format("%.2f %.2f %.2f",p.MeshSize.X,p.MeshSize.Y,p.MeshSize.Z) or "-",math.deg(x),math.deg(y),math.deg(z),#p:GetChildren()),p:GetAttribute("Glass"),p.Color:ToHex()) end end end
+local flat=0
+    report("WING96 PASS",n,flat)
+  end)
+  guard("soak96",function() -- does something pile up while one drives for a long time
+    index=1 spawn() wait_(3) flow.enabled=true local function count() local t,all={},0 for _,m in ipairs(workspace:GetChildren()) do local n=#m:GetDescendants()+1 local k=m.Name t[k]=(t[k] or 0)+n all+=n end local g=#player.PlayerGui:GetDescendants() t["*gui"]=g t["*nil world"]=#game:GetService("ReplicatedStorage"):GetDescendants() t["*sound"]=#game:GetService("SoundService"):GetDescendants() t["*light"]=#game:GetService("Lighting"):GetDescendants() return t,all end
+    local first,last=nil,nil local ROADS={{4.6,3300,0},{-640+4.6,3300,0},{170+4.6,3300,0},{810+4.6,3300,0}}
+    for lap=1,8 do local q=ROADS[(lap-1)%4+1] place({x=R.origin+q[1],y=0,z=q[2],yaw=q[3]}) v.speed=0 local t0=os.clock() for i=1,900 do flow.protect=lap%2==0 and 0 or flow.time+9 v.speed=math.max(v.speed or 0,lap%2==0 and 60 or 110) render(1/30) if i%3==0 then task.wait() end end
+      local t,all=count() if lap==2 then first=t end last=t report("SOAK96 lap",lap,"instances",all,"lua kb",math.floor(gcinfo()),"ms a frame",string.format("%.2f",(os.clock()-t0)/900*1000),"cars",#flow.cars,"failed",v.failed) if v.failed then v.failed=nil spawn() end end
+    local d={} for k,n in pairs(last) do local g=n-(first[k] or 0) if math.abs(g)>30 then d[#d+1]={k,g,n} end end table.sort(d,function(a,b) return a[2]>b[2] end) for i=1,math.min(20,#d) do report("SOAK96 grew",d[i][1],d[i][2],"now",d[i][3]) end report("SOAK96 PASS")
+  end)
   guard("profile96",function() -- where a frame goes: every named function of the frame, on a fast drive through the city
     wait_(1) player:SetAttribute("InParking","studio") player:SetAttribute("InApartment","studio") G.estateNet:FireServer("drive","kanzo") wait_(3) for i,m in ipairs(Motors) do if m.id=="r91_fortress" then index=i end end spawn() wait_(6)
     local q0,a0=G.quality,G.automatic G.automatic=false G.quality=4 flow.quality=4 cameraMode=1 setMode()

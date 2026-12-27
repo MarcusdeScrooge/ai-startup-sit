@@ -3,7 +3,7 @@
 import sys; sys.path[:0]=['/home/claude/work','/home/claude/work/crash80','/home/claude/work/crash81']
 import numpy as np,cv2,holes,lab,fit,eng,f2
 sm=f2.sm; hash3=f2.hash3
-def depth(power,most=2.75): return most*(1-np.exp(-max(0,power-8)/60))
+def depth(power,most=2.75): return most*(1-np.exp(-max(0,power-6)/46))
 def crush(R,dents,dm,roof=0,deep=0,block=False): # block: boxes behind the paint with few corners move back as one piece
     W,H,F,B=dm['width']/2,dm['height'],dm['front'],dm['rear']; x,y,z=R[:,0],R[:,1],R[:,2]; n=len(R); D=np.zeros_like(R)
     ids=np.arange(n); jit=np.stack([hash3(ids*3+k) for k in (0,1,2)],1)
@@ -16,16 +16,17 @@ def crush(R,dents,dm,roof=0,deep=0,block=False): # block: boxes behind the paint
             w=np.exp(-(u/1.35)**2)+.30*np.exp(-(u/3.1)**2) if t.get('pole') else 1-sm((np.abs(u)/W-t['half'])/.9)*.86
             e[t['kind']]=join(e[t['kind']],d*w)
         else:
-            k='L' if t['x']<0 else 'R'; e[k]=join(e[k],d*np.exp(-((z-t['z'])/(4.4 if block else 2.9))**2))
+            k='L' if t['x']<0 else 'R'; e[k]=join(e[k],d*np.exp(-((z-t['z'])/(4.0 if block else 2.5))**2))
     if block:
         for k in ('nose','tail'): e[k]=np.full(n,e[k].max())
     for k,f,end,L in (('nose',-1,F,5.9),('tail',1,B,6.0)):
         a=np.minimum(e[k],3.3); s=np.maximum(0,(z-end)*-f); g=np.clip(1-s/L,0,1)**1.2
         hy=1-.22*sm((y-.62*H)/(.3*H))-.10*sm((.2*H-y)/(.2*H)); top=sm((y-.40*H)/(.22*H)); q=np.sin(np.pi*np.clip(s/(L*.92),0,1))
         D[:,2]+=-f*(a*g*hy+deep*np.clip(a,0,1)*g)
-        D[:,1]+=a*q*top*.36*(1-.45*(x/W)**2)-deep*np.clip(a,0,1)*top*(q+g)*.8
-        D[:,0]+=np.sign(x)*a*q*.085*sm((np.abs(x)/W-.5)/.4)*(1-.5*top)
-        D+=jit*np.array([.10,.13,.10])*(a*np.clip(g*2,0,1)*(s<L))[:,None]
+        bend=np.clip(sum(-t['x']*t['depth']*(.34 if k=='nose' else .30) for t in dents if t['kind']==k),-(.75 if k=='nose' else .65),.75 if k=='nose' else .65); D[:,0]+=bend*g; tilt=np.clip(sum(t['depth']*(-t['x']*.5 if t['x'] else (.16 if int(t['depth']*97)%2 else -.16)) for t in dents if t['kind']==k),-.6,.6); D[:,1]+=tilt*x/W*g
+        D[:,1]+=a*q**1.5*top*.66*(1-.45*(x/W)**2)-a*g*(1-top)*.20-deep*np.clip(a,0,1)*top*(q+g)*.8
+        D[:,0]+=np.sign(x)*a*q*.20*sm((np.abs(x)/W-.5)/.4)*(1-.5*top)
+        m=a*np.clip(g*2,0,1)*(s<L); D+=jit*np.array([.17,.22,.24])*m[:,None]; D[:,1]+=jit[:,0]*top*q*.20*m
     for k,sd in (('L',-1),('R',1)):
         a=np.minimum(e[k],2.4); i=np.clip((sd*x/W+.35)/1.35,0,1)**1.3; wy=.72+.28*np.exp(-((y-.42*H)/(.3*H))**2)-.55*sm((y-.66*H)/(.3*H))
         m=a*i*wy; D[:,0]-=sd*(m+deep*np.clip(a,0,1)*i); D[:,1]+=.16*m*sm((y-.5*H)/(.4*H)); D+=jit*np.array([.05,.09,.12])*m[:,None]
@@ -64,7 +65,7 @@ class Car(f2.Car):
         return out
 def nose(power,x=0,half=.9,**k): return dict(kind='nose',depth=depth(power)*(1.12 if k.get('pole') else 1),x=x,half=half,**k)
 def tail(power,x=0,half=.9,**k): return dict(kind='tail',depth=depth(power,2.1),x=x,half=half,**k)
-def side(power,sd,z,**k): return dict(kind='side',depth=depth(power,1.9),x=sd,z=z,**k)
+def side(power,sd,z,**k): return dict(kind='side',depth=depth(power,2.4),x=sd,z=z,**k)
 CASES=[('nose 60',[nose(60)],0,205),('nose 160',[nose(160)],0,150),('corner 120',[nose(120,-.65,.35)],0,212),('pole 90',[nose(90,.1,pole=True)],0,195),('side 120',[side(120,-1,-.6)],0,245),('tail 140',[tail(140)],0,-30),('roof .45',[],.45,205),('all',[nose(130),tail(80),side(90,1,1.5)],.2,140)]
 def sheet(names,out,W=430,H=290,cases=CASES,pitch=14,engine=True):
     rows=[]

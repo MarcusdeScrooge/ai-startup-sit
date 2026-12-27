@@ -687,7 +687,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
             add(i,1-bias*.6) add(i+1,.4+bias*.6)
         else add(x<0 and 3 or 4,1) end
         if G.trafficCrush and G.trafficCrush(obj,d,{power=math.clamp((a.struck.power or .5),0,1.4)*120,x=math.clamp(x/3.4,-1,1),
-            f=math.abs(z)>math.abs(x)*1.7 and (z>0 and -1 or 1) or math.clamp(-z/8,-.56,.56),side=math.abs(z)<=math.abs(x)*1.7,kind="traffic"}) then
+            f=math.abs(z)>math.abs(x)*1.7 and (z>0 and -1 or 1) or math.clamp(-z/8,-.56,.56),side=math.abs(z)<=math.abs(x)*1.7,kind="traffic",vel=Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*(a.velocity or 0)}) then
             rec.dented=true
             G.wreckTraffic(obj,d,Vector3.new(math.sin(a.yaw),0,-math.cos(a.yaw))*a.velocity*.5,amount,Vector3.new((v.x+a.x)/2,a.y+2.2,(v.z+a.z)/2))
             return
@@ -1735,6 +1735,20 @@ if b.kind~=0 and a.e and b.e==a.e and b.sign~=a.sign and not b.curve and not a.f
         for i in pairs(activeParking) do local p=parked[i] local k=p.body if p.car then test(k or {dims=measure(p.car)},k and k.x or p.x,k and k.y or p.y or 0,k and k.z or p.z,k and k.yaw or p.yaw,0) end end
         for _,k in ipairs(cops or {}) do local b=k.box if b and k.model and b.x then test(b,b.x,b.y or 0,b.z,b.yaw or 0,k.v and math.abs(k.v.speed) or 0) end end
         return best
+    end
+    -- R96: does a car stand on this spot of the road (a man who steps out must not land inside it)
+    function flow:taken(p,room,cops)
+        local function over(b,x,z,yaw)
+            if (x-p.X)^2+(z-p.Z)^2>34^2 then return false end
+            local d=b.dims
+            local w,l=(d and d.width*.5 or b.half or 3.5)+room,(d and (d.rear-d.front)*.5 or 7.7+(b.extra or 0))+room
+            local s,c=math.sin(yaw),math.cos(yaw) local ax,az=p.X-x,p.Z-z
+            return math.abs(ax*c+az*s)<w and math.abs(ax*s-az*c)<l
+        end
+        for _,a in ipairs(self.cars) do if a.obj and over(a,a.x,a.z,a.yaw) then return true end end
+        for i in pairs(activeParking) do local q=parked[i] local k=q and q.body if q and q.car and over(k or {dims=measure(q.car)},k and k.x or q.x,k and k.z or q.z,k and k.yaw or q.yaw) then return true end end
+        for _,k in ipairs(cops or {}) do local b=k.box if b and k.model and b.x and over(b,b.x,b.z,b.yaw or 0) then return true end end
+        return false
     end
     function flow:loosen(k) if k.out then loosen(self,k,k.out) k.out=nil self.loose=self.loose or {} if not k.listed then k.listed=true table.insert(self.loose,k) end end end
     local function drift(self,dt,D,cars,lanes)

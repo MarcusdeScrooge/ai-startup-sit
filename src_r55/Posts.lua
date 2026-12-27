@@ -18,7 +18,7 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
     end
     local function place(q)
         local e=1-(1-math.min(1,q.t/.45))^2
-        local f=C(q.foot+q.dir*(q.slip*e))*CFrame.fromAxisAngle(q.axis,q.a)*C(-q.foot)
+        local f=C(q.foot+q.dir*(q.slip*e)+(q.push or V()))*CFrame.fromAxisAngle(q.axis,q.a)*C(-q.foot)
         for _,k in ipairs(q.parts) do if k.p.Parent then k.p.CFrame=f*k.cf end end
     end
     -- how far it can lean before an end touches the ground
@@ -49,6 +49,12 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
         if #parts==0 then return end
         local pace=math.sqrt(vx*vx+vz*vz)
         q.dir=pace>.1 and V(vx/pace,0,vz/pace) or V(0,0,-1)
+        -- R96: it topples forward and to its own side of the car, never along the roof of the one that hit it
+        local car=o.car and o.car()
+        if car then
+            local s=q.dir.X*(b.z-car.z)-q.dir.Z*(b.x-car.x)
+            q.dir=(CFrame.Angles(0,(s>=0 and -1 or 1)*1.05,0)*q.dir).Unit
+        end
         q.axis=UP:Cross(q.dir)
         q.foot=V(b.x,b.base,b.z)
         q.w=.7+math.min(1.1,pace*.007) q.slip=math.min(5.5,pace*.036)
@@ -68,8 +74,24 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
         end
         q.o.off=nil lamps(q,false)
     end
+    -- a post that lies in the way of the car is shoved aside by its bumper
+    local function shove(q,car,dt)
+        if q.gone or q.a<.9 then return end
+        local tall=q.tall if not tall then tall=0 for _,k in ipairs(q.parts) do tall=math.max(tall,k.cf.Position.Y+k.p.Size.Y*.5-q.foot.Y) end q.tall=tall end
+        local foot=q.foot+q.dir*q.slip+(q.push or V())
+        local t=math.clamp((car.x-foot.X)*q.dir.X+(car.z-foot.Z)*q.dir.Z,0,tall)
+        local dx,dz=foot.X+q.dir.X*t-car.x,foot.Z+q.dir.Z*t-car.z
+        local s,c=math.sin(car.yaw),math.cos(car.yaw)
+        local side,long=dx*c+dz*s,dx*s-dz*c
+        local a,b=4.3-math.abs(side),8.6-math.abs(long)
+        if a<=0 or b<=0 then return end
+        local way=V(-q.dir.Z,0,q.dir.X) if way.X*dx+way.Z*dz<0 then way=-way end
+        q.push=(q.push or V())+way*math.min(a,b,dt*(16+math.abs(car.speed or 0)*.6))
+        place(q)
+    end
     function G.posts(dt)
         if #list==0 then return end
+        local car=o.car and o.car()
         local eye=o.eye()
         for i=#list,1,-1 do
             local q=list[i]
@@ -77,6 +99,7 @@ function Posts.install(G,R,o) -- o: knock(at,power,kind), eye() -> camera CFrame
             for _,k in ipairs(q.parts) do if k.p.Parent then alive=true break end end
             if not alive then table.remove(list,i) continue end -- the block was taken down; it is built anew with a new post
             q.t+=dt
+            if car then shove(q,car,dt) end
             local d=q.foot-eye.Position
             local flat=math.sqrt(d.X*d.X+d.Z*d.Z)
             if q.still and (flat>420 or q.gone and flat>150 and d:Dot(eye.LookVector)<0) then stand(q) table.remove(list,i) continue end

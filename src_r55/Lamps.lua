@@ -83,7 +83,8 @@ function Lamps.new(G,R)
             return .11+min(up,.5)
         end
         local ln,lf=lift(NEAR[1],0,NEAR[2],dy[3]),lift(FAR[1],dy[1],reach,yn)
-        local strong=(night and 1 or .34)
+        if not night then hide() return end -- R96: by day the patch lay on the road like brown smoke
+        local strong=1
         if self.color~=color or power~=strong then
             self.color=color power=strong
             for _,l in ipairs(list) do for _,s in ipairs({l.near,l.far}) do s.q.Color=ColorSequence.new(color) s.q.Transparency=fade(s.p[7]*power,s.p[8]) end end

@@ -84,6 +84,7 @@ function G.bodiesAt(x,z,pad,f)
         end
     end
 end
+local WINTER_GROUND={[M.Pavement]=true,[M.Concrete]=true,[M.Cobblestone]=true,[M.Slate]=true,[M.Sand]=true,[M.Ground]=true,[M.Limestone]=true,[M.Brick]=true}
 function G.part(parent,cf,size,color,material,shape,trans,reflect)
     if G.breathFor and os.clock()>G.breathTill and coroutine.running()==G.breathFor then coroutine.yield() end
     local solid=G.capture and G.capture.add(cf,size,material,shape,G.batch)
@@ -100,7 +101,11 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     p.Size=size
     p.CFrame=cf
     if G.winter then -- R93: snow lies on the lawns and the hedges (the wheels feel the ground as before: capture took the real one)
-        if material==M.Grass then color,material=0xD6DEE6,M.Snow elseif material==M.LeafyGrass then color=col(color):Lerp(Color3.fromRGB(232,239,246),.55) end
+        if material==M.Grass then color,material=0xD6DEE6,M.Snow elseif material==M.LeafyGrass then color=col(color):Lerp(Color3.fromRGB(232,239,246),.55)
+        elseif size.Y<=1.4 and size.X*size.Z>150 and cf.Position.Y<2.4 and cf.UpVector.Y>.95 and not trans then -- R96: a breath of snow on pavements, squares and lots, salt on the roads: brown earth in December looked poor
+            if material==M.Asphalt then color=col(color):Lerp(Color3.fromRGB(150,157,166),.13)
+            elseif WINTER_GROUND[material] then color=col(color):Lerp(Color3.fromRGB(222,229,238),.46) end
+        end
     end
     p.Color=col(color)
     p.Material=material or smooth
@@ -811,8 +816,8 @@ pos=Vector3.new(pos.X,s.ground+support,pos.Z)
                 else
                     local k=math.max(0,1-dt*5)
                     s.v=Vector3.new(s.v.X*k,0,s.v.Z*k) s.w=s.w*k
-                    local _,yaw=rot:ToOrientation()
-                    rot=rot:Lerp(CFrame.Angles(0,yaw,0),math.min(1,dt*8))
+                    local _,yaw=(s.lay and rot*s.lay:Inverse() or rot):ToOrientation()
+                    rot=rot:Lerp(s.lay and CFrame.Angles(0,yaw,0)*s.lay or CFrame.Angles(0,yaw,0),math.min(1,dt*(s.lay and 5 or 8)))
 if s.panelSize then pos=Vector3.new(pos.X,s.ground+panelSupport(s,rot),pos.Z)end
 if s.v.Magnitude<.4 then flyPose(p,s,CFrame.new(pos)*rot)flying[p]=nil continue end
                 end
@@ -863,6 +868,24 @@ s.members[#s.members+1]={part=p,localCF=localCF,size=size}
 s.radius=math.max(s.radius,localCF.Position.Magnitude+size.Magnitude/2)
 if Debris then Debris:AddItem(p,life)end
 end end
+end
+-- R96: a door, a bumper, a wing mirror that comes off as one thing. at,size: its box; lay: how it comes to rest
+function G.throw(parts,at,size,velocity,push,life,lay,spin)
+    if not workspace or #parts==0 then return end
+    local lead=Instance.new("Part")
+    lead.Name="NYDThrown" lead.Size=size lead.CFrame=at lead.Transparency=1 lead.CastShadow=false lead.Anchored=true lead.CanCollide=false lead.CanTouch=false lead.CanQuery=false
+    fling(lead,at,velocity,push,life,at.Position.Y-3)
+    local s=flying[lead]
+    s.panelSize=Vector3.new(.05,.05,.05) s.radius=size.Magnitude/2 s.surface=G.debrisSurface s.lay=lay s.members={}
+    if spin then s.w=spin end
+    panelGround(s,at.Position)
+    for _,p in ipairs(parts) do
+        local k=at:ToObjectSpace(p.CFrame)
+        p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Parent=lead.Parent
+        s.members[#s.members+1]={part=p,localCF=k,size=p.Size}
+        if Debris then Debris:AddItem(p,life) end
+    end
+    return lead
 end
 -- Torn panels: the skinned shell piece cannot leave its skeleton (it would hang in the air), so it is hidden
 -- and replaced by real painted sheet-metal pieces with the panel's size, colour and finish.
@@ -917,8 +940,8 @@ function G.shards(frame,at,normal,velocity,paint,power,glassy)
         p.CFrame=frame*CFrame.new(at+spread*.4)*CFrame.Angles(math.random()*6,math.random()*6,math.random()*6)
         local dir=(frame:VectorToWorldSpace(normal)+frame:VectorToWorldSpace(spread)*.6).Unit
         liveDebris=liveDebris+1
-        task.delay(7,function() liveDebris=liveDebris-1 end)
-        fling(p,frame,velocity*.55,dir*(12+math.random()*28)*(.5+power),6+math.random()*3,ground)
+        task.delay(14,function() liveDebris=liveDebris-1 end)
+        fling(p,frame,velocity*.55,dir*(12+math.random()*28)*(.5+power),11+math.random()*5,ground) -- R96: the glass stays on the road longer
     end
 end
 local function emitter(parent,kind)
@@ -1123,10 +1146,10 @@ function G.leak(frame,front,kind)
     local p=Instance.new("Part")
     p.Name="Leak" p.Shape=Enum.PartType.Cylinder p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
     p.Material=Enum.Material.Glass p.Reflectance=.25 p.Transparency=.25
-    p.Color=kind=="coolant" and Color3.fromRGB(60,200,120) or Color3.fromRGB(14,12,10)
+    p.Color=kind=="coolant" and Color3.fromRGB(38,74,56) or Color3.fromRGB(14,12,10)
     local at=frame*CFrame.new(math.random()-.5,0,front+3.4)
-    local ground=at.Position.Y-(frame.Position.Y-frame.Position.Y)
-    p.CFrame=CFrame.new(at.X,frame.Position.Y+.04,at.Z)*CFrame.Angles(0,0,math.pi/2)
+    local ground=G.debrisSurface and G.debrisSurface(at.X,at.Z) or frame.Position.Y
+    p.CFrame=CFrame.new(at.X,ground+.035,at.Z)*CFrame.Angles(0,0,math.pi/2)
     p.Size=Vector3.new(.02,.4,.4)
     p.Parent=debrisFolder()
     task.spawn(function()
@@ -1868,7 +1891,14 @@ or e.sourceLamp and e.sourceLamp.kind=="lens"or(cat=="J"or cat=="V")and not e.so
                     for _,d in ipairs(p:GetDescendants()) do if d:IsA("Bone") then n=n+1 end end
                     kit.bones=kit.bones+n kit.skinned=kit.skinned+1
                     if n>0 then kit.boned=kit.boned+1 end
-                    table.insert(kit.body,e)
+                    -- R96: a piece without any thickness that hangs on bones: the engine keeps parts at least .001 thick and stretches such
+                    -- a sheet up to a thousand times across; the side panes of the FORTRESS stood out like wings. Its twin is a thin slab.
+                    local flat=(n>0 or p.HasSkinnedMesh) and math.min(p.MeshSize.X,p.MeshSize.Y,p.MeshSize.Z)<.0008
+                    if flat then
+                        local fix=shelf:FindFirstChild("r96_panes") fix=fix and fix:FindFirstChild(name.."__"..p.Name,true)
+                        if fix and fix:IsA("MeshPart") then e.part=fix e.size=fix.Size*k e.rigid=true else e=nil end
+                    end
+                    if e then table.insert(kit.body,e) end
                 end
             end
         end
@@ -2377,7 +2407,7 @@ function G.importSkin3(rig,s,color,kit)
         end
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil -- R81: doors never had a skeleton in any of the files
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil or e.rigid -- R81: doors never had a skeleton in any of the files
         -- A skinned source surface still needs its true named rest lattice in rigid mode.
         -- Retain the renderer's skeleton, not a deformation record. Never expand this to the legacy fleet.
 local rest=rigid and p.HasSkinnedMesh
@@ -2492,6 +2522,7 @@ local rest=rigid and p.HasSkinnedMesh
         local ang=side=="L" and -a or a
         local hinge=CFrame.new(h.x,0,h.z)
         local frame=rig.body.PrimaryPart.CFrame
+        if self.torn["D"..side] then frame=frame*CFrame.new(0,-70,0) end -- R96: it lies on the road (its copy); the door itself waits under the car
         local sag=CFrame.Angles(0,0,(side=="L" and 1 or -1)*self.hang[side]*.12)
         local fit=self.fit and self.fit[side]
         if fit then hinge=fit.hinge end
@@ -2619,7 +2650,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
     local color=G.color(paint)
     local origin=m.PrimaryPart and m.PrimaryPart.CFrame or CFrame.identity
     local cell=cellSize(kit.meta.grid)
-    local rec={bones={},inner={},meta=kit.meta,dents={},sets={},doors={L={},R={}}}
+    local rec={bones={},inner={},meta=kit.meta,dents={},sets={},doors={L={},R={}},paint=kit.meta.livery and G.color(kit.meta.livery) or color}
     local calipers={}
     for _,e in ipairs(kit.body) do
         if buildSlice then
@@ -2629,7 +2660,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
         dress3(p,e,color)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil -- R81: doors never had a skeleton in any of the files
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil or e.rigid -- R81: doors never had a skeleton in any of the files
 local rest=rigid and p.HasSkinnedMesh
         local list,canceled
         if not rigid or rest then list,canceled=partBones(p,e,origin,kit.meta.grid,cell,kit.scale,buildSlice) else list={} end
@@ -2693,6 +2724,7 @@ function G.trafficDoor(obj,side,angle)
     if not h or not obj.PrimaryPart or rec.meta.doorStatic then return end
     local hinge=CFrame.new(h.x,0,h.z)
     local frame=obj:GetPivot()
+    if rec.lost and rec.lost[side] then frame=frame*CFrame.new(0,-70,0) end
     local a=side=="L" and -angle or angle
     rec.angle=rec.angle or {} rec.angle[side]=angle
     local fit=rec.fit and rec.fit[side]

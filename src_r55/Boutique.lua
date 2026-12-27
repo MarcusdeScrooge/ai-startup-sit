@@ -180,6 +180,7 @@ function B.watch(parent,id,base,width,depth,attach,world)
             p.TextureID=pic and "rbxassetid://"..pic or ""
             if pic then p.Color=Color3.new(1,1,1) p.Material=M.SmoothPlastic else p.Color=rgb(tone) if name:find("metal",1,true) then p.Material=M.Metal p.Reflectance=.12 end end
         end
+        if name:find("glass",1,true) then p.Transparency=1 end -- R96: the crystal lay on the dial as a grey disc (a preview window and a wrist draw no clear glass)
         p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
         if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
         p.Parent=group
@@ -226,6 +227,18 @@ local function layers(character,old,shirt,pants)
         end
     end
 end
+-- R96: arms, legs and chests of many avatars carry a picture of their own (sleeves, patterns) that Roblox draws over every shirt, and a
+-- T-shirt print lies on the chest: a bought hoodie was hidden under them. While it is worn they step back; taken off, they return.
+local LIMBS={shirt={"UpperTorso","LowerTorso","LeftUpperArm","LeftLowerArm","RightUpperArm","RightLowerArm"},pants={"LeftUpperLeg","LeftLowerLeg","RightUpperLeg","RightLowerLeg"}}
+local function bare(character,slot,on)
+    local function own(p,property)
+        local key="NYDOwn"..property
+        if on then if p[property]~="" then p:SetAttribute(key,p[property]) p[property]="" end
+        elseif p:GetAttribute(key) then if p[property]=="" then p[property]=p:GetAttribute(key) end p:SetAttribute(key,nil) end
+    end
+    for _,name in ipairs(LIMBS[slot] or {}) do local p=character:FindFirstChild(name) if p and p:IsA("MeshPart") then pcall(own,p,"TextureID") end end
+    if slot=="shirt" then for _,q in ipairs(character:GetChildren()) do if q:IsA("ShirtGraphic") then pcall(own,q,"Graphic") end end end
+end
 local function textile(character,slot,id)
     local class=slot=="shirt" and "Shirt" or "Pants"
     local property=class.."Template"
@@ -233,6 +246,7 @@ local function textile(character,slot,id)
     local tex=id and B.TEXTURES[id]
     if not tex or tex<=0 then return end
     if not obj then obj=Instance.new(class) obj.Name="NYD_"..class obj.Parent=character end
+    bare(character,slot,true)
     local uri="rbxassetid://"..tex
     if obj[property]~=uri then obj[property]=uri end
     if obj.Color3~=Color3.new(1,1,1) then obj.Color3=Color3.new(1,1,1) end
@@ -251,6 +265,7 @@ function B.apply(pr,c,p,appearance)
         if not old[slot] or appearance and obj and obj[prop]~=(tex and "rbxassetid://"..tex) then
             old[slot]={template=obj and obj[prop] or nil,color=obj and obj.Color3 or nil,had=obj~=nil}
         end
+        if not (tex and tex>0) then bare(c,slot,false) end
         if tex and tex>0 then textile(c,slot,id)
         elseif old[slot].had then
             if not obj then obj=Instance.new(class) obj.Parent=c end

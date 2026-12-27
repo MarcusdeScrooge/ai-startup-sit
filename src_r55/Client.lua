@@ -1104,6 +1104,31 @@ local function view(dt,cf,body)
     end
     if not (garage and G.studio) and cameraMode~=3 and cameraMode~=5 and R.space then
         local from=cf*V(0,3.8,0)
+        -- R96: with its back to a wall the camera used to creep into the car or into the house (a black or brown screen).
+        -- Now it starts from the open air and looks for a side with room: to the left, to the right, from above, from the front.
+        if R.space.inside(from) then for i=1,6 do local q=from+cf.LookVector*(i*4) if not R.space.inside(q) then from=q break end end end
+        local want=(pos-from).Magnitude
+        local free=(R.space.clip(from,pos)-from).Magnitude
+        if not garage and cameraMode<=2 then
+            local way=G.camWay or {yaw=0,lift=0,ty=0,tl=0,at=0} G.camWay=way
+            if now>=way.at then
+                way.at=now+.2 way.ty,way.tl=0,0
+                if free<min(want*.6,12) then
+                    local best=free
+                    for _,o in ipairs({{.7,.1},{-.7,.1},{1.35,.15},{-1.35,.15},{0,.9},{2.4,.2},{-2.4,.2},{0,1.25}}) do
+                        local q=from+(A(0,o[1],0)*(pos-from).Unit+V(0,o[2],0)).Unit*want
+                        local d=(R.space.clip(from,q)-from).Magnitude
+                        if d>best+2 then best,way.ty,way.tl=d,o[1],o[2] if d>min(want*.8,16) then break end end
+                    end
+                end
+            end
+            local k=1-math.exp(-dt*(way.ty==0 and way.tl==0 and 3 or 9))
+            way.yaw+=(way.ty-way.yaw)*k way.lift+=(way.tl-way.lift)*k
+            if abs(way.yaw)+way.lift>.01 then
+                pos=from+(A(0,way.yaw,0)*(pos-from).Unit+V(0,way.lift,0)).Unit*want
+                target=target:Lerp(from,min(1,(abs(way.yaw)+way.lift)*1.2))
+            end
+        end
         pos=R.space.clip(from,pos)
         -- R81: a van that stands right behind the car hid it from the camera
         local free=garage and 1 or flow:sight(from,pos,v,G.patrols and G.patrols())
@@ -1300,7 +1325,11 @@ end
 local function footAction()
     if street.ride then G.ride.leave()
     elseif street.on then footRemote:FireServer("enter")
-    elseif not garage and not visiting and not trial.active and not trial.bench and math.abs(v.speed)<4 then footRemote:FireServer("exit") end
+    elseif not garage and not visiting and not trial.active and not trial.bench and math.abs(v.speed)<4 then
+        -- R96: the server does not see the street traffic: tell it which door is free
+        local side for i,o in ipairs({V(-6.8,0,0),V(6.8,0,0),V(0,0,11.8)}) do if not side and not flow:taken(C(v.x,v.y,v.z)*A(0,-v.yaw,0)*o,1.6,G.patrols and G.patrols()) then side=i end end
+        footRemote:FireServer("exit",side)
+    end
 end
 exitButton.Activated:Connect(footAction)
 street.dropButton=polish(chip("ВЫСАДИТЬ",-180,0,150,46,Color3.fromRGB(24,30,40))) street.dropButton.AnchorPoint=Vector2.new(1,0)
@@ -1419,7 +1448,7 @@ flow.onKnock=function(at,power,kind,slip)
     mix:knock(at,power,kind)
     if kind=="r" and d<220 then effects:ground(at,power*26,slip or 0) end
 end
-if R.space then module("Posts").install(G,R,{knock=function(...) flow.onKnock(...) end,eye=function() return camera.CFrame end}) end -- R81: lamp posts and signals give way
+if R.space then module("Posts").install(G,R,{knock=function(...) flow.onKnock(...) end,eye=function() return camera.CFrame end,car=function() return not garage and not street.on and v or nil end}) end -- R81: lamp posts and signals give way
 G.patrols=function() return street.cops end
 flow.onHijack=function(a,obj)
     if not street.on then return end
@@ -2434,6 +2463,12 @@ task.spawn(function()
                 pcall(function() part[k]=math.floor(game:GetService("Stats"):GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag[tag])) end)
             end
             local cam=workspace.CurrentCamera
+            -- R96: the way to the server and what the device is busy with: ping, traffic of the net, processor, picture, drawing calls
+            pcall(function() part.ping=math.floor(player:GetNetworkPing()*1000) end)
+            local stats=game:GetService("Stats")
+            for k,q in pairs({kin={"DataReceiveKbps",1},kout={"DataSendKbps",1},cpu={"RenderCPUFrameTime",10},gpu={"RenderGPUFrameTime",10},draw={"SceneDrawcallCount",1},shad={"ShadowsDrawcallCount",1},tri={"SceneTriangleCount",.001},beat={"HeartbeatTime",10000}}) do
+                pcall(function() local x=stats[q[1]] if type(x)=="number" and x==x then part[k]=math.floor(x*q[2]) end end)
+            end
             pcall(function()
                 channel:FireServer("perf",{fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
                     q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
@@ -2441,6 +2476,34 @@ task.spawn(function()
             end)
         end
         frames={}
+    end
+end)
+-- R96: lamps of helidecks, shops, flats and banks far from the camera are put out: the engine sorts through every lit lamp of the
+-- world for each picture. A lamp comes back when one gets near; lamps that somebody else has switched off stay off.
+task.spawn(function()
+    local shelves,turn={},0
+    local out=setmetatable({},{__mode="k"})
+    while true do
+        task.wait(.35)
+        turn+=1
+        local eye=camera.CFrame.Position
+        local tops=workspace:GetChildren()
+        if turn%3==0 or turn<40 then -- one shelf at a time is looked through anew
+            local list={} for _,m in ipairs(tops) do if (m:IsA("Model") or m:IsA("Folder")) and (m.Name:sub(1,3)=="NYD" or m.Name=="TideBank") then list[#list+1]=m end end
+            local m=list[turn%math.max(1,#list)+1]
+            if m then local l={} for _,p in ipairs(m:GetDescendants()) do if p:IsA("Light") then l[#l+1]=p end end shelves[m]=#l>0 and l or nil end
+        end
+        for m,l in pairs(shelves) do
+            if not m.Parent then shelves[m]=nil continue end
+            for _,p in ipairs(l) do
+                local host=p.Parent local at=host and (host:IsA("BasePart") and host.Position or host:IsA("Attachment") and host.WorldPosition)
+                if at then
+                    local far=(at-eye).Magnitude>p.Range*2+(G.quality==1 and 90 or 190)
+                    if far then if p.Enabled then p.Enabled=false out[p]=true end
+                    elseif out[p] then out[p]=nil p.Enabled=true end
+                end
+            end
+        end
     end
 end)
 -- Skyline at night: red aviation lights blink slowly on top of the tall towers.

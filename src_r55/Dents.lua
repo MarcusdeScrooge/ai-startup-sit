@@ -4,7 +4,7 @@
 -- flicker at every blow and at every touch of the brakes. So nothing here changes the look of a piece that is in the street: a lamp
 -- that is off, lit or braking, a pane that is whole or cracked are finished pieces made beforehand which change places (the spare
 -- ones wait far below the car), and a blow only moves joints.
--- The body stays closed: nothing is torn off it. The end that was hit is pressed flat, the bonnet rises in a fold, the wings go
+-- The body stays closed: nothing is torn off it but a door (R96: it goes with its lining and leaves the real cabin open). The end that was hit is pressed flat, the bonnet rises in a fold, the wings go
 -- out, the wheels move with their arches, the cell in the middle keeps its shape. Same formulas as tools/cars/crush/f3.py.
 local Dents={}
 local V=Vector3.new
@@ -15,7 +15,7 @@ local function noise(i) local _,f=math.modf(sin(i*12.9898+4.1)*43758.5453) retur
 local function join(a,b) return max(a,b)+.3*min(a,b) end
 function Dents.install(G)
     -- how deep a blow folds the sheet, in studs (the same law in Dynamics.depth, which shortens the car by it)
-    function G.dentDepth(power,most) return (most or 2.75)*(1-exp(-max(0,power-8)/60)) end
+    function G.dentDepth(power,most) return (most or 2.75)*(1-exp(-max(0,power-6)/46)) end
     -- a blow of the physics (Dynamics v.hit) as a dent
     function G.dentFromHit(meta,h)
         local W,H,front,rear=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
@@ -23,7 +23,7 @@ function Dents.install(G)
         if h.kind=="roll" or h.kind=="landing" then power*=.5 end
         if h.side then
             local s,z=x<0 and -1 or 1,-f*(rear-front)*.5
-            return {kind="side",x=s,z=z,depth=G.dentDepth(power,1.9),p=V(s*W,H*.42,z),n=V(-s,0,0),r=3}
+            return {kind="side",x=s,z=z,depth=G.dentDepth(power,2.4),p=V(s*W,H*.42,z),n=V(-s,0,0),r=3}
         end
         local nose,pole,a=f>0,h.kind=="pole",abs(x)
         local t={kind=nose and "nose" or "tail",pole=pole,depth=G.dentDepth(power,nose and 2.75 or 2.1)*(pole and 1.12 or 1),r=3.4}
@@ -82,11 +82,21 @@ function Dents.install(G)
             end
             nose[i],tail[i]=min(a,3.3),min(b,3.3) worstN,worstT=max(worstN,nose[i]),max(worstT,tail[i])
         end
+        -- R96: a blow on one corner also pushes the whole end aside, like a real frame that bends
+        local bendN,bendT=0,0
+        for _,t in ipairs(dents) do if t.kind=="nose" then bendN-=t.x*t.depth*.34 elseif t.kind=="tail" then bendT-=t.x*t.depth*.30 end end
+        bendN,bendT=clamp(bendN,-.75,.75),clamp(bendT,-.65,.65)
+        local tiltN,tiltT=0,0 -- and the struck corner sinks: the grille and the bumper sit crooked
+        for _,t in ipairs(dents) do if t.kind~="side" then
+            local q=t.depth*(t.x~=0 and -t.x*.5 or (math.floor(t.depth*97)%2==1 and .16 or -.16))
+            if t.kind=="nose" then tiltN+=q else tiltT+=q end
+        end end
+        tiltN,tiltT=clamp(tiltN,-.6,.6),clamp(tiltT,-.6,.6)
         local left,right={},{}
         for k=1,nz do
             local a,b=0,0
             for _,t in ipairs(dents) do if t.kind=="side" then
-                local e=t.depth*exp(-((gz[k]-t.z)/(deep and 4.4 or 2.9))^2)
+                local e=t.depth*exp(-((gz[k]-t.z)/(deep and 4 or 2.5))^2)
                 if t.x<0 then a=join(a,e) else b=join(b,e) end
             end end
             left[k],right[k]=min(a,2.4),min(b,2.4)
@@ -100,19 +110,19 @@ function Dents.install(G)
                 for k=1,nz do local z=gz[k]
                     local dx,dy,dz=0,0,0
                     local j1,j2,j3=noise(n*3),noise(n*3+1),noise(n*3+2)
-                    local function ending(a,f,face,L)
+                    local function ending(a,f,face,L,bend,tilt)
                         if a<=0 then return end
                         local far=max(0,(z-face)*-f)
                         local g=clamp(1-far/L,0,1)^1.2
                         local q=sin(math.pi*clamp(far/(L*.92),0,1))
                         local full=clamp(a,0,1)
                         dz-=f*(a*g*hy+more*full*g)
-                        dy+=a*q*top*.36*(1-.45*(x/W)^2)-more*full*top*(q+g)*.8
-                        dx+=s*a*q*.085*out*(1-.5*top)
-                        if far<L then local m=a*clamp(g*2,0,1) dx+=j1*.10*m dy+=j2*.13*m dz+=j3*.10*m end
+                        dy+=a*q^1.5*top*.66*(1-.45*(x/W)^2)-a*g*(1-top)*.20+tilt*x/W*g-more*full*top*(q+g)*.8
+                        dx+=s*a*q*.20*out*(1-.5*top)+bend*g
+                        if far<L then local m=a*clamp(g*2,0,1) dx+=j1*.17*m dy+=j2*.22*m+j1*top*q*.20*m dz+=j3*.24*m end
                     end
-                    ending(deep and worstN or nose[i],-1,F,5.9)
-                    ending(deep and worstT or tail[i],1,B,6)
+                    ending(deep and worstN or nose[i],-1,F,5.9,bendN,tiltN)
+                    ending(deep and worstT or tail[i],1,B,6,bendT,tiltT)
                     for sd=-1,1,2 do
                         local a=sd<0 and left[k] or right[k]
                         if a>0 then
@@ -265,6 +275,101 @@ function Dents.install(G)
             end
         end
     end
+    ------------------------------------------------------------------------------------------------------------------------
+    -- R96: what flies off. Doors are pieces of their own, so a hard blow into one really tears it away: its copy with glass and
+    -- lining tumbles over the road, the door itself waits under the car until the repair. Bumper skin, grille, lamp shells, a
+    -- mirror, a sill are made on the spot in the paint of the car.
+    local A=CFrame.Angles
+    local C=CFrame.new
+    local thrown=0
+    local function piece(size,cf,color,material,class)
+        local p=Instance.new(class or "Part") p.Size=size p.CFrame=cf p.Color=color p.Material=material or Enum.Material.SmoothPlastic p.CastShadow=false
+        p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+        return p
+    end
+    local rnd=math.random
+    local function spin(k) return V(rnd()-.5,rnd()-.5,rnd()-.5)*(k or 9) end
+    local LIFE=16
+    local function throw(parts,at,size,vel,push,lay,turn)
+        if thrown>14 then for _,p in ipairs(parts) do p:Destroy() end return end
+        thrown+=1 task.delay(LIFE,function() thrown-=1 end)
+        G.throw(parts,at,size,vel,push,LIFE,lay,turn)
+    end
+    local DARK,STEEL=Color3.fromRGB(24,25,28),Color3.fromRGB(118,121,126)
+    -- frame: the car, t: the dent, power: 0..160
+    function G.loosen(frame,meta,t,paint,velocity,power)
+        if not workspace or G.effects==false or (G.quality or 2)<1 or power<30 then return end
+        local W,H,F,B=meta.dims.width/2,meta.dims.height,meta.dims.front,meta.dims.rear
+        local q=G.quality or 2
+        local strong=clamp((power-30)/70,0,1)
+        if t.kind=="side" then
+            local s=t.x
+            local out=frame:VectorToWorldSpace(V(s,.55,.1))
+            if power>48 then -- a sill strip and the mirror of that side
+                local at=frame*C(s*(W+.2),H*.16,t.z)
+                throw({piece(V(.12,.34,4.6),at,DARK),piece(V(.06,.12,4.5),at*C(s*.08,.14,0),paint)},at,V(.2,.4,4.6),velocity*.6,out*(8+14*strong),A(0,0,math.pi/2),spin(7))
+            end
+            if q>=2 then
+                local at=frame*C(s*(W+.45),H*.62,-1.9)
+                throw({piece(V(.86,.52,.34),at,paint),piece(V(.76,.42,.06),at*C(0,0,.19),Color3.fromRGB(196,208,216),Enum.Material.Glass),piece(V(.4,.16,.2),at*C(-s*.55,-.2,0),DARK)},at,V(1,.6,.5),velocity*.7,out*(12+18*strong),A(math.pi/2,0,0),spin(14))
+            end
+            return
+        end
+        local nose=t.kind=="nose"
+        local f=nose and -1 or 1
+        local z=nose and F or B
+        local out=frame:VectorToWorldSpace(V(t.x*.5,.55,f))
+        local x=t.x*W*.4
+        if power>44 then -- the bumper skin with its foam: three folds
+            local at=frame*C(x,H*.2,z+f*.35)
+            local w=W*(.55+.3*rnd()) local parts={}
+            for i=-1,1 do
+                local k=at*C(i*w*.92,0,-f*abs(i)*w*.16)*A(rnd()*.3-.15,-f*i*.34,rnd()*.24-.12)
+                parts[#parts+1]=piece(V(w,.74,.12),k,paint)
+                parts[#parts+1]=piece(V(w*.94,.5,.16),k*C(0,-.02,-f*.13),DARK)
+            end
+            throw(parts,at,V(w*2.8,.8,1.2),velocity*(nose and .62 or .3),out*(7+13*strong),A(f*math.pi/2,0,0),spin(6))
+        end
+        if power>62 and nose then -- the grille with a bent slat
+            local at=frame*C(x*.3,H*.38,z-.3)
+            local parts={piece(V(2.5,.66,.12),at,DARK)}
+            for i=-1,1 do parts[#parts+1]=piece(V(2.4,.06,.1),at*C(0,i*.2,-.1)*A(0,0,(rnd()-.5)*.16),STEEL,Enum.Material.Metal) end
+            throw(parts,at,V(2.5,.7,.3),velocity*.7,out*(10+16*strong),A(math.pi/2,0,0),spin(12))
+        end
+        if q>=2 then -- a lamp shell of the struck corner
+            local s=t.x==0 and (rnd()<.5 and -1 or 1) or (t.x<0 and -1 or 1)
+            local at=frame*C(s*W*.68,H*.4,z+f*.2)
+            throw({piece(V(1.05,.5,.42),at,DARK),piece(V(.9,.4,.1),at*C(0,0,f*.24),nose and Color3.fromRGB(214,224,230) or Color3.fromRGB(150,18,20),Enum.Material.Glass)},at,V(1.1,.5,.6),velocity*.75,out*(13+18*strong)+frame:VectorToWorldSpace(V(s*8,0,0)),A(math.pi/2,0,0),spin(15))
+        end
+        if power>58 and not nose then -- the end pipe
+            local at=frame*C(W*.42,.5,z+.3)
+            local p=piece(V(2.6,.3,.3),at*A(0,math.pi/2,0),STEEL,Enum.Material.Metal) p.Shape=Enum.PartType.Cylinder
+            throw({p},at,V(.4,.4,2.6),velocity*.4,out*(8+12*strong),nil,spin(8))
+        end
+    end
+    -- a blow into the side: 0 the door holds, "hang" it springs open, "off" it flies. t: the new dent with all blows added up
+    local function doorState(meta,t,power,old)
+        if not t or t.kind~="side" or meta.doorStatic or not meta.doors then return nil end
+        local side=t.x<0 and "L" or "R" local h=meta.doors[side]
+        if not h or t.z<min(h.z,h.z1)-1.2 or t.z>max(h.z,h.z1)+1.2 then return nil end
+        if power>66 or old and power>34 then return side,"off" end
+        if power>30 then return side,"hang",clamp(.16+(power-30)*.012,.16,.55) end
+    end
+    local function doorFlies(list,frame,meta,side,velocity,host)
+        local h=meta.doors[side] local s=side=="L" and -1 or 1
+        if not workspace or G.effects==false then return end
+        local parts={}
+        local n=0 for _,k in ipairs(list) do if k.part.Parent==host and k.part.Transparency<.98 then n+=1 end end
+        for _,k in ipairs(list) do
+            local p=k.part
+            if p.Parent==host and p.Transparency<.98 and (n<26 or p.Size.Magnitude>.7) and (frame:PointToObjectSpace(p.Position)).Y>-20 then
+                local c=p:Clone() c.Anchored=true c.CastShadow=false for _,d in ipairs(c:GetChildren()) do if not d:IsA("SurfaceAppearance") then d:Destroy() end end
+                parts[#parts+1]=c
+            end
+        end
+        local at=frame*C(s*meta.dims.width/2,(h.y0+h.y1)*.5,(h.z+h.z1)*.5)
+        throw(parts,at,V(.5,h.y1-h.y0,abs(h.z1-h.z)),velocity*.7,frame:VectorToWorldSpace(V(s*14,13,4)),A(0,0,s*math.pi/2),frame:VectorToWorldSpace(V(1.5,2.5*s,-s*4)))
+    end
     -- the driven car
     function G.ownCrash(skin,rig,v,D)
         skin.struck=true
@@ -273,7 +378,26 @@ function Dents.install(G)
         local frame=body.PrimaryPart.CFrame
         if v.hit and skin.lastHit~=v.serial then
             skin.lastHit=v.serial
-            skin.lastDent=G.addDent(skin.dents,G.dentFromHit(meta,v.hit))
+            local fresh=G.dentFromHit(meta,v.hit)
+            skin.lastDent=G.addDent(skin.dents,fresh)
+            local power=v.hit.power or 40
+            local vel=frame.LookVector*(v.speed or 0)
+            local side,what,angle=doorState(meta,fresh,power,skin.hang[fresh.x<0 and "L" or "R"]>.2)
+            if side and #skin.doors[side]>0 and not skin.torn["D"..side] then
+                if what=="off" then doorFlies(skin.doors[side],frame,meta,side,vel,body) skin.torn["D"..side]=true skin.hang[side]=0
+                else skin.hang[side]=max(skin.hang[side],angle) end
+            end
+            G.loosen(frame,meta,fresh,skin.paint,vel,power)
+            if fresh.kind=="nose" and skin.lastDent.depth>1.05 and G.leak and (skin.leaks or 0)<4 then -- what ran out of the radiator and the sump stays on the road where the car stops
+                skin.leaks=(skin.leaks or 0)+1
+                task.spawn(function()
+                    for _=1,24 do
+                        task.wait(.5)
+                        if not skin.alive or not body.PrimaryPart then return end
+                        if abs(v.speed or 0)<2.5 then G.leak(body.PrimaryPart.CFrame,meta.dims.front,"coolant") if skin.lastDent.depth>1.9 then G.leak(body.PrimaryPart.CFrame,meta.dims.front+1.6,"oil") end return end
+                    end
+                end)
+            end
         end
         skin.roof=max(skin.roof,min(.3,(v.roofDamage or 0)*.36))
         local F,I=G.crushField(meta,skin.dents,skin.roof),G.crushField(meta,skin.dents,skin.roof,true)
@@ -318,7 +442,21 @@ function Dents.install(G)
         local rec=G.trafficSkins[obj]
         if not rec then return false end
         local meta=rec.meta
-        if hit then G.addDent(rec.dents,G.dentFromHit(meta,hit)) elseif d then rec.dents=G.dentsOf(meta,d) end
+        if hit then
+            local fresh=G.dentFromHit(meta,hit)
+            G.addDent(rec.dents,fresh)
+            local near=G.lodEye and (G.lodEye.x-obj:GetPivot().X)^2+(G.lodEye.z-obj:GetPivot().Z)^2<150^2
+            if near then
+                local pivot=obj:GetPivot() local vel=hit.vel or V()
+                rec.lost=rec.lost or {} rec.sprung=rec.sprung or {}
+                local side,what,angle=doorState(meta,fresh,hit.power or 40,(rec.sprung[fresh.x<0 and "L" or "R"] or 0)>.2)
+                if side and not rec.lost[side] then
+                    if what=="off" then doorFlies(rec.doors[side],pivot,meta,side,vel,obj) rec.lost[side]=true
+                    else rec.sprung[side]=max(rec.sprung[side] or 0,angle) rec.angle=rec.angle or {} rec.angle[side]=max(rec.angle[side] or 0,angle) end
+                end
+                G.loosen(pivot,meta,fresh,rec.paint or Color3.fromRGB(150,152,156),vel,hit.power or 40)
+            end
+        elseif d then rec.dents=G.dentsOf(meta,d) end
         local roof=rec.roof or 0
         local F,I=G.crushField(meta,rec.dents,roof),G.crushField(meta,rec.dents,roof,true)
         local frame=obj:GetPivot()
@@ -356,7 +494,7 @@ function Dents.install(G)
             G.unbendBones(rec.bones) G.unbendBones(rec.inner)
             G.wheelPush(obj,nil)
         end
-        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil
+        rec.dents={} rec.roof=nil rec.bent=nil rec.fit=nil rec.angle=nil rec.lost=nil rec.sprung=nil
         for _,side in ipairs({"L","R"}) do for _,k in ipairs(rec.doors[side]) do if k.part.Parent==obj then k.part.CFrame=frame*k.cf end end end
         for _,set in ipairs(rec.sets) do
             set.dead=nil
