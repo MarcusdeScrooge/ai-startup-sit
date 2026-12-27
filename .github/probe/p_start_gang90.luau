@@ -4657,7 +4657,7 @@ local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled an
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
 guard("gang90",function() 
-local Gn=module("Gang")local V=Vector3.new
+local Gn=module("Gang")local V=Vector3.new local pr=H.profile[me]
 local t_=1000 local profile,sent={},{}local all_={}local place_={}
 local function person(id)local at={Level=5,OnFoot=true}local p={UserId=id,Name="P"..id,DisplayName="Игрок"..id,Parent=true}function p:GetAttribute(k)return at[k]end function p:SetAttribute(k,x)at[k]=x end profile[p]={cash=0,life={}}all_[#all_+1]=p sent[p]={}return p end
 local guards={group=function(o)o.n=#o.posts o.men=table.create(#o.posts,1)return o end,alive=function(g)return g.n end,remove=function(g)g.gone=true end,alarm=function(g,p)g.angry=p end}
