@@ -1,4 +1,4 @@
-local PART={boutiques87=true}
+local PART={map=true,mapfilter64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4698,38 +4698,126 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("boutiques87",function() 
-local V=Vector3.new local B,Ro=assert(H.boutique,"no server module"),module("Rooms")local X=V(R.origin,0,0)local pr=H.profile[me]local f=invokes.BoutiqueNet
-player:SetAttribute("Wanted",0)player:SetAttribute("InStore",false)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)
-local t0=os.clock()while(B.texturesPending>0 or not B.wearSource()or not B.watchData("frost")or not B.watchData("marine_gold",true))and os.clock()-t0<120 do task.wait(.5)end
-local miss={}for _,i in ipairs(B.ITEMS)do if not B.available(i)then miss[#miss+1]=i.id end end report("BOUTIQUES87 goods",#B.ITEMS,"ready after",math.floor(os.clock()-t0),"s, missing",#miss,table.concat(miss," "))
-local own0,gear0,box0,cash0=table.clone(pr.owned),table.clone(pr.gear),pr.life.boutique,pr.cash local shot,pics=shooter()
-for _,site in ipairs(R.salons)do local key=site.boutique
-local m=workspace.NYDBoutiques:FindFirstChild("Boutique_"..key)assert(m,"no shop "..key)local function q_(n)local q=m:FindFirstChild(n.."Spot")return q and q:FindFirstChildOfClass("ProximityPrompt"),q end
-local fr,rm=Ro.DATA["front_"..key],Ro.DATA["room_"..key]assert(fr and rm,"no data "..key)
-local op=OverlapParams.new()op.FilterDescendantsInstances={m,player.Character}local seen={}for _,p in ipairs(workspace:GetPartBoundsInBox(site.front*CFrame.new(0,6.5,1.4),V(key=="palisade"and 25 or 110,11,4.6),op))do if p.Transparency<.95 and not p.Name:find("Boutique")then seen[p.Name..(p.Parent and "/"..p.Parent.Name or "")]=(seen[p.Name..(p.Parent and "/"..p.Parent.Name or "")]or 0)+1 end end
-local list={}for k,n in pairs(seen)do list[#list+1]=k.." x"..n end report("BOUTIQUES87",key,"in the front:",table.concat(list,", "))
-local out=Ro.mark("front_"..key,site.front,"out")local ch=onFoot(out.Position)live_(.6)
-local enter,door=q_("BoutiqueDoor")assert((door.Position-ch.HumanoidRootPart.Position).Magnitude<13,"door too far "..(door.Position-ch.HumanoidRootPart.Position).Magnitude)assert(math.abs(ch.HumanoidRootPart.Position.Y-out.Position.Y)<2.5,"no floor at the door")
-player:SetAttribute("Wanted",2)prompts[enter](me)assert(not player:GetAttribute("InStore"),"wanted people are let in")player:SetAttribute("Wanted",0)
-prompts[enter](me)live_(.4)assert(player:GetAttribute("InStore")==true and player:GetAttribute("Room")==key and B.inside(player,site),"not in the room "..key)
-ch=player.Character local at=ch.HumanoidRootPart.Position local rp=RaycastParams.new()rp.FilterDescendantsInstances={ch}rp.RespectCanCollide=true local floor=workspace:Raycast(at,V(0,-8,0),rp)assert(floor and floor.Distance<4,"no floor in "..key)
-local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true for _,q in ipairs({V(0,3.2,9),V(4.2,3.2,-5),V(-4.2,3.2,-5),V(0,3.2,-5.6)})do local hits=workspace:GetPartBoundsInBox(site.room*CFrame.new(q),V(1.8,4.6,1.8),o)assert(#hits==0,"way blocked in "..key.." at "..tostring(q).." by "..(hits[1]and hits[1]:GetFullName()or ""))end
-for _,d in ipairs({V(1,0,0),V(-1,0,0),V(0,0,1),V(0,0,-1)})do local w=workspace:Raycast((site.room*CFrame.new(0,5.4,-5.4)).Position,site.room:VectorToWorldSpace(d)*60,rp)assert(w and w.Distance<26,"hole in the wall of "..key)end
-local clerk,t=nil,os.clock()while not clerk and os.clock()-t<30 do clerk=m:FindFirstChild("Продавец")task.wait(.2)end assert(clerk,"nobody behind the counter "..key)
-local figs=0 t=os.clock()while figs<#(B.LOOKS[key]or{})and os.clock()-t<40 do figs=0 for _,w in ipairs(m:GetChildren())do if w.Name:find("^Lookbook_")then figs+=1 end end task.wait(.3)end assert(figs==#(B.LOOKS[key]or{}),"figures "..figs)
-ch:PivotTo(site.room*CFrame.new(0,3.2,-5.4))live_(.3)local count,spent=0,0 pr.cash=2000000 player:SetAttribute("Cash",2000000)task.wait(.4)
-local shopItems={}for _,i in ipairs(B.ITEMS)do if i.shop==key then shopItems[#shopItems+1]=i if i.gear then pr.owned[i.id]=nil if pr.gear[i.gear]==i.id then pr.gear[i.gear]=nil end else local s=B.state(pr)s.owned[i.id]=nil if s.equipped[i.slot]==i.id then s.equipped[i.slot]=nil end end end end
-for _,vw in ipairs({V(844,390),V(390,844)})do VIEW=Vector2.new(vw.X,vw.Y)frames(2)prompts[(q_("BoutiqueCounter"))](me)task.wait(.4)frames(2)local ui=pg:FindFirstChild("NYDBoutique")assert(ui,"no catalogue "..key)shot((vw.X>vw.Y and "phone_"or "port_")..key)G.boutique.close()frames(2)task.wait(.35)end
-local C0=pr.cash for _,i in ipairs(shopItems)do task.wait(.25)local a,token=f(me,"buy",key,i.id)assert(a=="confirm"and token,"no question before paying "..i.id.." "..tostring(a))task.wait(.25)local b=f(me,"buy",key,i.id,token)assert(type(b)=="table"and B.has(pr,i)and B.worn(pr,i),"not bought "..i.id.." "..tostring(b))spent+=i.price count+=1
-local c=player.Character if i.slot=="shirt"or i.slot=="pants"then local x=c:FindFirstChildOfClass(i.slot=="shirt"and "Shirt"or "Pants")assert(x and x[(i.slot=="shirt"and "Shirt"or "Pants").."Template"]=="rbxassetid://"..B.TEXTURES[i.id],"not on the body "..i.id)
-elseif i.slot=="watch"then local w=c:FindFirstChild("NYDWristwatch")assert(w and w:GetAttribute("BoutiqueItem")==i.id,"no watch on the wrist "..i.id)local pic=false for _,q in ipairs(w:GetChildren())do if q:IsA("MeshPart")and q.TextureID=="rbxassetid://"..B.DIALS[i.id][1]then pic=true end end assert(pic,"dial of another watch "..i.id)
-else local bag=c:FindFirstChild("NYDStyle")local n,base=0,c:FindFirstChild(i.slot=="chain"and "UpperTorso"or "Head")for _,q in ipairs(bag:GetChildren())do if(q.Position-base.Position).Magnitude<base.Size.Magnitude then n+=1 end end assert(n>=2,"nothing worn "..i.id.." "..n)end end
-assert(C0-pr.cash==spent,"paid "..(C0-pr.cash).." for "..spent)report("BOUTIQUES87",key,"bought and worn",count,"for",spent,"figures",figs,"clerk",clerk:FindFirstChildOfClass("Shirt")and clerk:FindFirstChildOfClass("Shirt").ShirtTemplate or "own suit")
-ch:PivotTo(site.room*CFrame.new(0,3.2,site.inner[3]/2-4))live_(.2)prompts[(q_("BoutiqueOut"))](me)live_(.5)assert(not player:GetAttribute("InStore"),"no way out")local p=player.Character.HumanoidRootPart.Position assert((p-out.Position).Magnitude<4,"left somewhere else")assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck at the door of "..key)
+guard("mapfilter64",function()
+local L=assert(G.life)local pr=assert(H.profile[me])
+local oldDaily,oldQuality=pr.daily,G.quality pr.daily=math.floor(os.time()/86400)
+index=1 spawn()G.placeExit()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})wait_(1.5)
+local priorNav,priorManual=L.nav,L.manual local beforeFilter=L.mapFilter local before=pr.cash
+local points={}for _,s in ipairs(R.extra)do if not module("Atlas").QUIET[s.kind]then points[#points+1]=s end end local count=#points assert(count>45,"expected real city places")
+local groupCounts={}local by={}
+for _,s in ipairs(points)do by[s.id]=s groupCounts[s.group]=(groupCounts[s.group]or 0)+1 end
+local function rect(f)
+local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
+local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+for _,n in ipairs(chain)do
+local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
+if ns then fw*=ns.Scale fh*=ns.Scale end
+x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+if ns then ss*=ns.Scale end w,h=fw,fh
+end return{x,y,x+w,y+h}
 end
-assert(B.state(pr).equipped.shirt==nil and pr.gear.style1=="look_1_4"and B.dressed(pr,"shirt")=="look_1_4")B.put(pr,B.byID.relic_jacket,true)assert(pr.gear.style1==nil and B.dressed(pr,"shirt")=="relic_jacket"and pr.owned.look_1_4)
-pr.owned,pr.gear,pr.life.boutique,pr.cash=own0,gear0,box0,cash0 player:SetAttribute("Cash",cash0)H.atelier.style(pr,player.Character,me)_G.DUMP=table.concat(pics,"\n")live_(1)report("BOUTIQUES87 PASS")
+local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+local function bounded(a,why)
+local ok=a[1]>=-.5 and a[2]>=-.5 and a[3]<=VIEW.X+.5 and a[4]<=VIEW.Y+.5
+if not ok then report("MAPFILTER64 bounds diagnostic",why or "element",table.concat(a,","),"viewport",VIEW.X,VIEW.Y)end
+assert(ok,"map element outside screen "..tostring(why))
+end
+local shot,pics=shooter()
+local g=assert(pg:FindFirstChild("NYDLife"))
+for _,q in ipairs({{"phone",Vector2.new(844,390),1},{"tablet",Vector2.new(1180,820),4},{"portrait",Vector2.new(390,844),1}})do
+VIEW=q[2]G.quality=q[3]frames(4)if L.isOpen()then L.close()end L.go(nil)L.mapFilter="all"
+local t=os.clock()L.open()local build=os.clock()-t frames(3)
+local root=assert(g:FindFirstChild("CityMap",true),"city map not open")
+local function ui_(n)local f=assert(root:FindFirstChild(n,true),"missing "..n)return f end
+local At=module("Atlas")local list=ui_("MapPlaces")
+local M_=L.mapObject()assert(M_,"no map object")
+local function visible()local set={}for _,s in ipairs(points)do set[s.id]=ui_("MapIcon_"..s.id).Visible end return set end
+local all=visible()for _,s in ipairs(points)do assert(all[s.id],"hidden at the start "..s.id)local pin=ui_("MapIcon_"..s.id)assert(pin.Text==""and pin:FindFirstChild("Drawing"),"a sign with letters "..s.id)end
+local buttons={ui_("MapClose"),ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
+for i=1,3 do buttons[#buttons+1]=ui_("MapZoom_"..i)end
+for i,b in ipairs(buttons)do
+local a=rect(b)bounded(a,b.Name)assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
+for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"map controls overlap "..b.Name.." "..buttons[j].Name)end
+end
+local kinds={}for _,s in ipairs(points)do local k=At.kind(s)assert(At.BY[k],"no sign for "..s.kind)kinds[k]=(kinds[k]or 0)+1 end
+for k in pairs(kinds)do local a=rect(ui_("MapKind_"..k))assert(a[4]-a[2]>=39.9,"small line "..k)end
+shot(q[1]=="phone"and "phone_map"or q[1]=="tablet"and "land_map"or "port_map")
+if q[1]=="tablet"then
+L.pick(by.bank)M_.glide(by.bank.p.X,by.bank.p.Z,1.7)local t2=os.clock()while os.clock()-t2<1.6 do frames(1)task.wait()end shot("land_mapbank")L.pick(nil)
+end
+L.filterMap("near")local near_=visible()local n=0 for _,on in pairs(near_)do if on then n+=1 end end assert(n==12,"nearest "..n)
+local rows={}for _,r in ipairs(list:GetChildren())do local id=r.Name:match("^MapRow_(.+)$")if id then rows[#rows+1]={r=r,s=by[id]}end end
+table.sort(rows,function(a_,b_)return a_.r.Position.Y.Offset<b_.r.Position.Y.Offset end)
+local x,z=v.x,v.z local expected=table.clone(points)local function distance(s)return(s.p.X-x)^2+(s.p.Z-z)^2 end
+table.sort(expected,function(a,b)local da,db=distance(a),distance(b)return da==db and a.id<b.id or da<db end)
+assert(#rows==12)for i,r in ipairs(rows)do assert(r.s==expected[i],"nearest list order")assert(near_[r.s.id])end
+for _,group in ipairs({"ПОДРАБОТКИ","АКТИВНОСТИ"})do L.filterMap(group)local vis=visible()for _,s in ipairs(points)do assert(vis[s.id]==(At.BY[At.kind(s)].group==group),"wrong sign in "..group.." "..s.id)end end
+L.filterMap("invalid")assert(L.mapFilter=="АКТИВНОСТИ","invalid filter accepted")
+local target=assert(by.bank)L.go(target,true)L.pick(target)frames(2)
+assert(ui_("MapIcon_bank").Visible and ui_("MapPlaceCard").Visible and L.nav==target,"destination lost")
+local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute"))bounded(card,"MapPlaceCard")bounded(go,"MapRoute")
+assert(go[4]-go[2]>=39.9 and go[3]-go[1]>=39.9 and go[1]>=card[1]and go[2]>=card[2]and go[3]<=card[3]+.5 and go[4]<=card[4]+.5,"route target outside card/small")
+for _,b2 in ipairs(buttons)do assert(not overlap(card,rect(b2)),"card covers "..b2.Name)end
+local parts=0 for _,f in ipairs(ui_("MapSheet"):GetChildren())do if f.Name=="MapWayPart"then parts+=1 end end assert(parts>=1,"no line to the goal")
+if q[1]~="tablet"then shot(q[1]=="phone"and "phone_mapcard"or "port_mapcard")end
+L.go(nil)M_.mark(R.origin+500,2000)frames(3)assert(L.nav and L.nav.kind=="mark"and ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="mark","mark not set")M_.mark(R.origin-500,2900)frames(2)assert(math.abs(L.nav.p.X-(R.origin-500))<.1)L.go(nil)frames(3)assert(not ui_("MapRoutePin").Visible,"mark not removed")
+local custom={kind="frame",name="ГОРОДСКОЙ КАДР",icon="📷",p=Vector3.new(R.origin+2930,0,365)}L.go(custom,true)L.pick(custom)frames(3)assert(ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="frame","custom map endpoint hidden")L.go(nil)
+local homeGate=G.estate.homeGate()local homeRoute={kind="home",icon="🏠",name=homeGate.f.title,p=homeGate.p}L.go(homeRoute,true)L.pick(homeRoute)assert(ui_("MapRoutePin").Visible,"home route without a flat")L.go(nil)frames(3)
+M_.zoomBy(.1)local far=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then far+=1 end end
+M_.zoomBy(20)local close_=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then close_+=1 end end
+report("MAPFILTER64 tiles from afar",far,"near by",close_)assert(close_>=1 and close_<=6)
+L.filterMap("all")for _=1,3 do L.filterMap("near")L.filterMap("ПОДРАБОТКИ")end
+L.close()assert(not root.Parent and not L.isOpen(),"map close leaked root")
+L.open()local again=assert(g:FindFirstChild("CityMap",true))assert(L.mapFilter=="ПОДРАБОТКИ"and again:FindFirstChild("MapKind_taxi",true),"session filter not retained")L.close()
+report("MAPFILTER64",q[1],"points",count,string.format("build %.1fms",build*1000))
+end
+do 
+ui.radar.noPlan=true place({x=R.origin-640+13,y=0,z=1500,yaw=2.4})L.go(by.store5 or by.bank,true)player:SetAttribute("Wanted",2)for q=1,260 do v.speed=40 flow.protect=flow.time+3 frames(1,1/30,20)end
+report("MAPFILTER64 police dots on the small map",#street.cops)
+for _,q in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)}})do VIEW=q[2]frames(8)shot(q[1].."_minimap")end L.go(nil)player:SetAttribute("Wanted",0)frames(3)
+end
+VIEW=Vector2.new(844,390)frames(3)player:SetAttribute("Wanted",0)
+G.estateNet:FireServer("home")wait_(1.5)
+local room=player:GetAttribute("InApartment")assert(type(room)=="string","home arrival missing")
+local gate for _,g_ in ipairs(G.estate.gates)do if g_.f.id==room then gate=g_ break end end assert(gate,"actual home gate absent")
+L.mapFilter="near"L.open()frames(3)local mapRoot=assert(g:FindFirstChild("CityMap",true),"map at home missing")
+assert(mapRoot:FindFirstChild("MapExitHint",true).Visible,"indoor map exit hint absent")
+local list=assert(mapRoot:FindFirstChild("MapPlaces",true))local actual={}
+for _,r in ipairs(list:GetChildren())do if r:IsA("TextButton")and r.Name:find("^MapRow_")then actual[#actual+1]=r end end
+table.sort(actual,function(a,b)return a.Position.Y.Offset<b.Position.Y.Offset end)
+local expected=table.clone(points)
+local function d2(s)return(s.p.X-gate.p.X)^2+(s.p.Z-gate.p.Z)^2 end
+table.sort(expected,function(a,b)local da,db=d2(a),d2(b)return da==db and a.id<b.id or da<db end)
+assert(#actual==12,"home nearest count")
+for i,r in ipairs(actual)do assert(r.Name=="MapRow_"..expected[i].id,"indoor nearest from wrong coordinate")end
+report("MAPFILTER64 home exit anchor",room,expected[1].id)
+L.close()L.mapFilter=beforeFilter L.go(priorNav,priorManual)G.quality=oldQuality
+assert(pr.cash==before,"map modified wallet")pr.daily=oldDaily
+_G.DUMP=table.concat(pics,"\n")
+report("MAPFILTER64 PASS all groups, sorted nearest, pin visibility, active route, three sizes and cleanup")
+end)
+guard("map",function()
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(1)
+local L=G.life if not L then report("no city life")return end
+local n=0 for _,s in ipairs(R.extra)do n+=1 end
+local function frameCount()local g=pg:FindFirstChild("NYDLife")return g and#g:GetDescendants()or -1 end
+for _,view_ in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do
+VIEW=view_ frames(3)local t=os.clock()L.open()local d=os.clock()-t frames(3)
+local worst_=0
+for _,s in ipairs(R.extra)do if not s.desc then report('NO DESC',s.kind,s.name)end local a=os.clock()L.pick(s)worst_=math.max(worst_,os.clock()-a)end
+L.go(R.extra[1],true)L.pick(R.extra[1])frames(4)L.go(R.extra[12],true)frames(4)
+report("map",view_,"opened in",string.format("%.0f ms, %d objects, pick %.1f ms",d*1000,frameCount(),worst_*1000))L.close()frames(2)L.go(nil)
+end
+VIEW=Vector2.new(844,390)frames(3)
+report("places",n,"orders",#L.orders())
+local bad={}for _,s in ipairs(R.extra)do if s.kind=="shop"or s.kind=="fence"or s.kind=="race"then
+place({x=s.p.X,y=0,z=s.p.Z,yaw=0})flow.protect=flow.time+5 frames(8)local d=math.sqrt((v.x-s.p.X)^2+(v.z-s.p.Z)^2)if d>4 or math.abs(v.y)>1.5 then bad[#bad+1]=string.format("%s moved %.1f y %.1f",s.id,d,v.y)end end end
+report("drive-in places blocked",#bad,table.concat(bad," ; "))
+local s for _,q in ipairs(R.extra)do if q.id=="fence1"then s=q end end
+place({x=R.origin+2775,y=0,z=1990,yaw=math.pi/2})flow.protect=flow.time+9 local serial=v.serial
+for q=1,140 do flow.protect=flow.time+9 if v.speed<60 then v.speed=60 end frames(1,1/30,10)if v.x>s.p.X then break end end
+report("onto the pier: reached x",math.floor(v.x-R.origin),"target",math.floor(s.p.X-R.origin),"crashes",v.serial-serial,"y",string.format("%.1f",v.y))
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 

@@ -1,4 +1,4 @@
-local PART={rooms86=true}
+local PART={ui=true,shine=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4698,20 +4698,56 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("rooms86",function() 
-local V=Vector3.new local Ro=module("Rooms")local L=REAL:GetService("Lighting")local X=V(R.origin,0,0)
-local t0=os.clock()local function baked(n)for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Room_"..n then return m,m:GetAttribute("Baked")end end end
-for _,a in ipairs(Ro.ASSETS)do local m,n while os.clock()-t0<150 do m,n=baked(a[1])if n then break end task.wait(1)end assert(m,"room not raised "..a[1])report("ROOMS86",a[1],"meshes",n,"after",math.floor(os.clock()-t0),"s")assert(n,"picture did not come "..a[1])
-local lo,hi=V(1e9,1e9,1e9),V(-1e9,-1e9,-1e9)local tex=0 for _,p in ipairs(m:GetChildren())do if p.Name=="Baked"then for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do local q=p.CFrame*(p.Size/2*V(sx,sy,sz))lo=lo:Min(q)hi=hi:Max(q)end end end if p.TextureID~=""then tex+=1 end end if p.Name=="Solid"then assert(p.Transparency==1)end end
-report("ROOMS86",a[1],"from",tostring(lo-X),"to",tostring(hi-X),"textures",tex)assert(tex==n,"a mesh without its picture")end
-player:SetAttribute("Wanted",0)local store=workspace.NYDGunStore local door=store:FindFirstChild("ArmsDoor")local ch=onFoot(door.Position+V(0,-1.6,-3))live_(1)
-local function go(name)local q=store:FindFirstChild(name):FindFirstChildOfClass("ProximityPrompt")assert((q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude<=q.MaxActivationDistance,name.." too far: "..(q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude)for p,fn in pairs(prompts)do if p==q then task.spawn(fn,me)end end live_(.6)end
-local amb,sun=L.Ambient,L.Brightness go("ArmsDoor")assert(player:GetAttribute("InStore")==true and player:GetAttribute("Room")=="arms","the door does not open")
-local at=ch.HumanoidRootPart.Position local rp=RaycastParams.new()rp.FilterDescendantsInstances={ch}rp.RespectCanCollide=true local floor=workspace:Raycast(at,V(0,-8,0),rp)report("ROOMS86 inside",tostring(at-X),"floor",floor and floor.Distance,"ambient",tostring(L.Ambient),"sun",L.Brightness)assert(floor and floor.Distance<4,"no floor")assert(L.Brightness==0 and L.Ambient.R>.8,"the room has the light of the street")
-for _,q in ipairs({V(0,3.2,8.6),V(0,3.2,-2.2),V(-14,3.2,3),V(-15.5,3.2,-3),V(15,3.2,-6),V(8,3.2,2)})do local c=CFrame.new(-10287,40,1164)*q local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(c),V(1.6,4.6,1.6),o)==0,"something solid at "..tostring(q))end
-ch:PivotTo(CFrame.new(-10287+3,43.2,1164-2.4))live_(.4)go("ArmsTerminal")live_(.4)assert(G.bench.on,"no catalogue")G.bench.close()live_(.2)
-ch:PivotTo(CFrame.new(-10287,43.2,1164+9.5))live_(.3)go("ArmsOut")assert(not player:GetAttribute("InStore"))live_(.4)report("ROOMS86 street again: sun",L.Brightness,"was",sun)assert(L.Brightness>0 or sun==0)
-local p=ch.HumanoidRootPart.Position local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck in the shop front")report("ROOMS86 PASS")
+guard("ui",function()
+local L=G.life
+local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
+local buf={}
+local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
+local function walk(o,d)
+for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
+local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
+local isT=c:IsA("TextLabel")or c:IsA("TextButton")
+local p,s=c.Position,c.Size
+buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
+hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
+c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
+walk(c,d+1)end end
+end
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
+local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
+VIEW=vw[2]frames(5)G.placeExit()
+do local O=module("Opening").new(G,player)O.progress(.62)frames(2)walk(O.gui,300)flush(vw[1].."_opening")O.gui:Destroy()G.opening=nil end
+if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
+L.go(R.extra[3],true)shot(vw[1].."_drive")
+if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
+G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
+H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
+index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
+L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
+v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
+wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
+local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
+footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
+v.speed=0 wait_(.4)shot(vw[1].."_stand")G.photo.open()frames(30)shot(vw[1].."_photo")G.photo.state.frame=1 G.photo.layout()G.photo.bare(true)shot(vw[1].."_photobare")G.photo.close()frames(3)
+end end
+end)
+guard("shine",function()
+index=1 for i,m in ipairs(Motors)do if m.name=="SABA"then index=i end end spawn()
+report("kit",rig.kit and rig.kit.name)
+for _,h in ipairs({8,12.6,16,17.35,22})do
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60)applyDay(true)
+local seen,most,far_=0,0,0
+local cost=0
+place({x=R.origin-640+4.6,y=0,z=900,yaw=math.pi})G.quality=4 flow.quality=4 frames(20)
+for q=1,240 do
+v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+4.6 flow.protect=flow.time+3 frames(1,1/60,30)
+local n,f=0,0 for i,b in ipairs(workspace.NYDShine:GetChildren())do if b:IsA("Beam")and b.Enabled then n+=1 end end
+if n>0 then seen+=1 end most=math.max(most,n)
+local t=os.clock()G.shine.tick(1/60,rig.bodyCF,rig.skin.meta.dims,flow.cars,true)cost+=os.clock()-t
+end
+report(string.format("hour %.1f sun %.2f free %s: glints in %d of 240 frames, most at once %d, %.2f ms a frame, brightness %.2f",h,G.shine.sun.Y,tostring(G.shine.free),seen,most,cost/240*1000,lighting.Brightness))
+end
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
