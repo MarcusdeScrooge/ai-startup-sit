@@ -4735,7 +4735,8 @@ for i,m in ipairs(Motors)do if m.id=="r91_fortress"then index=i end end spawn()w
 local b=rig.body local f=b.PrimaryPart.CFrame report("WING96",#b:GetDescendants(),rig.kit and rig.kit.name,"static",rig.skin.meta.doorStatic)
 local n=0 for _,p in ipairs(b:GetDescendants())do if p:IsA("BasePart")and p.Transparency<1 then local r=f:ToObjectSpace(p.CFrame)if r.Y>4.6 and r.Y<9 and(p.Material==Enum.Material.Glass or p.Transparency>0 or p:GetAttribute("Glass")or math.abs(r.X)>2.6)then n+=1 local x,y,z=r:ToOrientation()
 report("WING96",p.Name,p.ClassName,p.Material.Name,string.format("tr %.2f at %.2f %.2f %.2f size %.2f %.2f %.2f mesh %s rot %.0f %.0f %.0f bones %d",p.Transparency,r.X,r.Y,r.Z,p.Size.X,p.Size.Y,p.Size.Z,p:IsA("MeshPart")and string.format("%.2f %.2f %.2f",p.MeshSize.X,p.MeshSize.Y,p.MeshSize.Z)or "-",math.deg(x),math.deg(y),math.deg(z),#p:GetChildren()),p:GetAttribute("Glass"),p.Color:ToHex())end end end
-report("WING96 PASS",n)
+local seen,flat={},0 for _,root in ipairs({game:GetService("ReplicatedStorage"),game:GetService("Workspace")})do for _,p in ipairs(root:GetDescendants())do if p:IsA("MeshPart")and not seen[p.MeshId]then local m,z=p.MeshSize,p.Size local k=math.min(m.X,m.Y,m.Z)if k<.03 then seen[p.MeshId]=true local r=math.max(z.X/m.X,z.Y/m.Y,z.Z/m.Z)flat+=1 if r>1.3 or r~=r or p.HasSkinnedMesh then report("WING96 flat",p:GetFullName():sub(-60),string.format("mesh %.6f %.4f %.4f size %.6f %.4f %.4f times %.2f skinned %s",m.X,m.Y,m.Z,z.X,z.Y,z.Z,r,tostring(p.HasSkinnedMesh)))end end end end end
+report("WING96 PASS",n,flat)
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
