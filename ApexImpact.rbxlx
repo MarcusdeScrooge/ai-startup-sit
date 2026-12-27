@@ -41137,7 +41137,7 @@ local errStore
 pcall(function() errStore=game:GetService("DataStoreService"):GetDataStore("NYDErrors_1") end)
 local errQueue,errSeen,errBudget={},{},{}
 local function logError(side,msg)
-    msg=tostring(msg):sub(1,420)
+    msg=tostring(msg):gsub("Players%.[^%.]+%.","Players.*."):sub(1,420) -- R96: the path of a script on a device carries the name of the player; the log keeps none
     local key=side..msg:sub(1,160)
     if errSeen[key] then errSeen[key]+=1 return end
     errSeen[key]=1
@@ -45051,6 +45051,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
