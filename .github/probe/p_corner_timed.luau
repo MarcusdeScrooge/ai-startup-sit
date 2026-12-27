@@ -1,4 +1,4 @@
-local PART={spots=true,footreal=true}
+local PART={corner=true,timed=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4923,72 +4923,24 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("spots",function()
-local L=G.life if not L then report("no city life")return end
-index=1 spawn()player:SetAttribute("Wanted",0)
-local cash0=player:GetAttribute("Cash")
-for _,s in ipairs(R.extra)do
-if s.kind=="radar"then
-local a,b=s.cross and 1 or 0,s.cross and 0 or 1
-place({x=s.p.X-a*90,y=0,z=s.p.Z-b*90,yaw=s.cross and math.pi/2 or math.pi})flow.protect=flow.time+9 wait_(.4)flow.protect=flow.time+9
-for q=1,24 do v.speed=250 v.yaw=s.cross and math.pi/2 or math.pi v.travel=v.yaw v.x=s.p.X+a*(-90+q*8)v.z=s.p.Z+b*(-90+q*8)flow.protect=flow.time+9 frames(1)end wait_(.6)
-elseif s.kind=="drift"then
-place({x=s.p.X,y=0,z=s.p.Z,yaw=0})flow.protect=flow.time+30 wait_(.4)
-for q=1,150 do v.x,v.z=s.p.X,s.p.Z v.speed=90 v.slide=.9 flow.protect=flow.time+9 G.life.tick(1/30)if q%20==0 then task.wait()end end
-v.slide=0 v.speed=0 wait_(2)
-end
-end
-wait_(1)
-local n1,n2=0,0 for _,k in pairs(L.saved.radar)do n1+=k end for _,k in pairs(L.saved.drift)do n2+=k end
-report("radar stars",n1,"drift stars",n2,"cash",cash0,"->",player:GetAttribute("Cash"))
-local s for _,q in ipairs(R.extra)do if q.kind=="fish"then s=q break end end
-place({x=s.p.X-30,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1)footAction()wait_(1)near(s.p+Vector3.new(0,1,0))wait_(.6)
-report("at the pier on foot",street.on,"action",L.action~=nil)
-for k=1,3 do
-if L.action then L.action()end
-local got=me and H and nil
-local t=os.clock()while os.clock()-t<11 do wait_(.2)if string.find(pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton",true).Text or "","x")then end if L.biting and L.biting()then break end end
-local before=player:GetAttribute("Cash")if L.action then L.action()end wait_(.8)report("fish",k,"cash",before,"->",player:GetAttribute("Cash"))
-wait_(1.6)
-end
-for id=1,2 do
-local j for _,q in ipairs(R.extra)do if q.id=="jump"..id then j=q end end
-near(j.door.Position+Vector3.new(0,1,0))wait_(.3)
-for prompt,f in pairs(prompts)do if prompt.ActionText=="Подняться наверх"and prompt.ObjectText==j.name then f(me)end end wait_(.5)
-local c=player.Character local hrp=c.HumanoidRootPart
-report(j.name,"on the platform y",math.floor(hrp.Position.Y),"jump",L.jump)
-wait_(6.5)hrp.CFrame=j.platform*CFrame.new(0,-20,-40)hrp.AssemblyLinearVelocity=Vector3.new(0,-90,0)wait_(.2)
-report("can open",L.canOpen)if L.action then L.action()end
-frames(10)report("chute",workspace:FindFirstChild("NYDChute")~=nil,"fall speed",math.floor(hrp.AssemblyLinearVelocity.Y))
-hrp.CFrame=CFrame.new(j.target+Vector3.new(5,3,3))hrp.AssemblyLinearVelocity=Vector3.zero wait_(1)
-local cash1=player:GetAttribute("Cash")report("landed: chute gone",workspace:FindFirstChild("NYDChute")==nil,"cash",cash1)
-wait_(8.5)
-end
-end)
-guard("footreal",function()
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 wait_(.8)
-local ch=player.Character
-footAction()wait_(1)report("left the car:",street.on,player:GetAttribute("OnFoot"),"at",math.floor((ch:GetPivot().Position-Vector3.new(v.x,v.y,v.z)).Magnitude),"studs")
-local pr=H.profile[me]pr.cash=700000 local had={}for id in pairs(pr.owned)do had[id]=true end
-local names={}
-for prompt in pairs(prompts)do names[#names+1]=(prompt.ActionText or "").."/"..(prompt.ObjectText or "")end table.sort(names)
-report("prompts",#names,table.concat(names," ; "):sub(1,1500))
-local tried=0
-for prompt,f in pairs(prompts)do
-local at=prompt.Parent and(prompt.Parent:IsA("Attachment")and prompt.Parent.WorldPosition or prompt.Parent:IsA("BasePart")and prompt.Parent.Position)
-if at then
-near(at+Vector3.new(2,0,2))tried+=1
-local ok,e=pcall(function()task.spawn(f,me)end)if not ok then note("PROMPT "..prompt.ActionText.." "..tostring(e))end
-wait_(.25)
-if string.find(prompt.ObjectText or "","%$")or string.find(prompt.ActionText or "","Купить")then pcall(function()task.spawn(f,me)end)wait_(.2)end
-end
-if os.clock()-T0>170 then report("prompt time limit")break end
-end
-local got={}for id in pairs(pr.owned)do if not had[id]then got[#got+1]=id end end table.sort(got)
-report("bought",#got,table.concat(got," "))
-report("prompts used",tried,"apartment",player:GetAttribute("InApartment"),"store",player:GetAttribute("InStore"),"cash",player:GetAttribute("Cash"))
-player:SetAttribute("InApartment",false)player:SetAttribute("InStore",false)
-near(Vector3.new(v.x+6,v.y,v.z))wait_(.4)footAction()wait_(.6)report("back:",street.on)
+guard("corner",function()
+player:SetAttribute("Wanted",0)index=1 spawn()place({x=R.origin+810+13,y=0,z=1912,yaw=0})v.speed=0 wait_(2)
+local honks=0 local old=G.honk G.honk=function(a)honks+=1 if old then old(a)end end
+local walked,wrong,hit,most,seen=0,0,0,0,{}local cars,wait=0,0 local lag=0
+local function scan()local n=#(G.people or{})most=math.max(most,n)
+for _,p in ipairs(G.people or{})do local e,d=R.near(p.X,p.Z)if e and d<e.curb-1.5 then walked+=1
+local best,bd for _,c in ipairs(G.crossings)do local q=(c.x-p.X)^2+(c.z-p.Z)^2 if not bd or q<bd then best,bd=c,q end end
+local ph=(os.clock()+best.phase+(math.abs(e.dx)>.7 and 0 or 12))%24 if ph<10 then wrong+=1 end
+for _,a in ipairs(flow.cars)do if a.obj and a.velocity>6 and(a.x-p.X)^2+(a.z-p.Z)^2<5^2 then hit+=1 end end end end
+for _,a in ipairs(flow.cars)do if a.obj then cars+=1 if a.velocity<2 then wait+=1 end end end end
+for q=1,300 do frames(2,1/20)task.wait(.1)scan()end
+report("on the zebras: most at once",most,"samples",walked,"while cars had green",wrong,"next to a moving car",hit,"| street cars waiting",string.format("%.0f%%",wait/math.max(1,cars)*100))
+local mid,md for _,m in ipairs(ny:GetDescendants())do if m:IsA("Model")and m:GetAttribute("Pedestrian")then local d=(m:GetPivot().Position-Vector3.new(v.x,0,v.z)).Magnitude if not md or d<md then mid,md=m,d end end end report("nearest pedestrian",md and math.floor(md))
+v.serial+=1 v.hit={force=.8,power=80,x=0,f=1,kind="object"}rig.serial=v.serial frames(3)
+local function word()local g=ny:FindFirstChild("NYDWord",true)return g and g.Enabled and g:FindFirstChild("Text")and g["Text"].Text or nil end
+local w for q=1,12 do frames(2,1/20)task.wait(.1)w=w or word()end report("after a crash: watching",G.people.watching,"somebody says",w)
+place({x=R.origin+810-6,y=0,z=1700,yaw=math.pi/2})v.speed=0 cars,wait,walked,wrong,hit=0,0,0,0,0 for q=1,260 do frames(2,1/20)task.wait(.1)scan()end
+report("standing across the avenue: cars waiting",string.format("%.0f%%",wait/math.max(1,cars)*100),"horns",honks,"touched",v.serial)G.honk=old
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))

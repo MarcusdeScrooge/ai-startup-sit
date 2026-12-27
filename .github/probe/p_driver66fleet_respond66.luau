@@ -1,4 +1,4 @@
-local PART={stolen=true,panel66=true}
+local PART={driver66fleet=true,respond66=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4923,46 +4923,126 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("stolen",function()
-for i,m in ipairs(Motors)do
-index=i spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 wait_(.5)
-footAction()wait_(.5)local out=street.on player:GetAttribute("OnFoot")
-if out then near(Vector3.new(v.x+6,v.y,v.z))wait_(.2)footAction()wait_(.4)end
-report("car",i,m.name,m.title,"kit",rig.kit and rig.kit.name or "NONE","got out",out,"back",not street.on)
+guard("driver66fleet",function()
+local pool=assert(G.driverPool,"actual traffic driver pool unavailable")
+local shelf=assert(REAL:GetService("ReplicatedStorage"):WaitForChild("MidtownPeople",60))
+local deadline=os.clock()+50 while#shelf:GetChildren()<3 and os.clock()<deadline do task.wait(.2)end
+assert(#shelf:GetChildren()>=3,"actual R15 wardrobe unavailable")
+local street={"corolla_t3","gourami_t3","taxi_t3","gclass_t3","sprinter_t3","eurovan_t3","lt80_t3","sw80_t3","urban_t3","lb85_t3","cq89_t3","taxi90_t3","alamo_t3","carter_t3","illinois_t3","murphy_t3","kiri_t3","sialia_t3","trinity_t3","negot_t3","chapman_t3","ace_t3","ambul_t3","travel_t3","lct_t3"}
+local fancy={"civic_v3","e46_v3","challenger_v3","porsche911_v3","wraith_v3","gclass_v3","coupe_v3","iron_v3","saba_v3","phoenix_v3","asti_v3","tozzo_v3","kirir_v3","rod_v3","canyon_v3","zhiga_v3","sonder_v3","kaban_v3","maywald_v3","hai_v3","suprema_v3"}
+local light={"corolla_t3","taxi_t3","urban_t3","carter_t3","taxi90_t3","trinity_t3","kiri_t3","lt80_t3","ace_t3"}
+local oldQ,oldAuto,oldEnabled=G.quality,G.automatic,flow.enabled G.automatic=false flow.enabled=false
+local done,actualMeshes,actualClothes,measuredWheel,misses,maxHand,minRoof,minFeet=0,0,0,0,{},0,1e9,1e9
+local function named(m,cls)
+local out={}for _,p in ipairs(m:GetDescendants())do if p:IsA(cls)then out[#out+1]=p end end return out
+end
+local function test(q,n,serial,legacy)
+local car=legacy and G.trafficModel(n,0xF2B30C,.84)or G.trafficModel3(n,0xF2B30C)
+if not car then misses[#misses+1]=q..":"..n.." source unavailable"report("DRIVER66 FLEET MISSING",q,n)return end
+local at=CFrame.new(R.origin-640+13,60,1300)car:PivotTo(at)car.Parent=vehicles
+local kit=assert(car:GetAttribute("Kit"))assert(kit==n,"wrong actual source car")
+local a={id=serial,kind=1,driverEpoch=1,driverState="alive",x=at.Position.X,z=at.Position.Z,driverFrame=at}
+assert(pool:attach(a,car,flow),"actual R15 attach failed "..n)
+local actor=assert(a.driverActor)local source=assert(shelf:FindFirstChild(actor:GetAttribute("NYDDriverSource")))
+local dims=assert(car:GetAttribute("NYDDriverDims"))local wheel=assert(actor:GetAttribute("NYDDriverWheel"))local radius=assert(car:GetAttribute("NYDDriverRadius"))
+local measured=actor:GetAttribute("NYDDriverWheelMeasured")
+if measured then
+local k=assert(G.kit3(n))local exact=k.meta.steer and Vector3.new(table.unpack(k.meta.steer.c))
+if not exact then for _,e in ipairs(k.body)do if e.kind=="helm"then exact=e.cf.Position break end end end
+assert(exact and(exact-wheel).Magnitude<.015,"measured wheel not real source metadata/role "..n)
+measuredWheel+=1
+end
+task.wait(.10)
+local f=car:GetPivot()local head=f:PointToObjectSpace(actor.Head.Position)
+local roof=dims.Y-head.Y-actor.Head.Size.Y*.5 minRoof=math.min(minRoof,roof)
+local handErrors={}local feet=1e9
+for _,side in ipairs({"Left","Right"})do
+local p=assert(actor:FindFirstChild(side.."Hand"))local hand=f:PointToObjectSpace(p.Position)
+local err=(hand-(wheel+Vector3.new((side=="Left"and -1 or 1)*radius*.87,radius*.22,.08))).Magnitude
+handErrors[#handErrors+1]=err maxHand=math.max(maxHand,err)
+local foot=assert(actor:FindFirstChild(side.."Foot"))feet=math.min(feet,f:PointToObjectSpace(foot.Position).Y-foot.Size.Y*.5)
+end
+minFeet=math.min(minFeet,feet)
+local count=0 for _,p in ipairs(actor:GetChildren())do if p:IsA("MeshPart")then local match=source:FindFirstChild(p.Name)assert(match and match:IsA("MeshPart")and match.MeshId==p.MeshId,"actual source body role replaced")count+=1 end end
+assert(count>=14,"not actual R15 mesh body "..n)
+local function garments(m)
+local out={}for _,p in ipairs(m:GetDescendants())do
+local id=p:IsA("Shirt")and p.ShirtTemplate or p:IsA("Pants")and p.PantsTemplate
+if id and id~=""then out[#out+1]=p.ClassName..":"..(id:match("^rbxassetid://(%d+)$")or id:match("[?&]id=(%d+)")or id)end
+end table.sort(out)return out
+end
+local aa,bb=garments(actor),garments(source)
+local clothes=#aa assert(clothes==2 and#bb==2 and table.concat(aa,";")==table.concat(bb,";"),"actual source clothes lost "..n)
+local roots=(actor.PrimaryPart.Position-(f*actor:GetAttribute("NYDDriverSeat")).Position).Magnitude
+local joints=#named(actor,"Motor6D")+#named(actor,"AnimationConstraint")
+local issue={}
+for _,p in ipairs(actor:GetDescendants())do if p:IsA("BasePart")and(p.CanCollide or p.CanTouch or p.CastShadow or not p.Anchored)then issue[#issue+1]="avatar visual policy:"..p.Name end end
+if roof<-.08 or head.Y<1.5 or head.X>-.35 or math.abs(head.X)>dims.X*.48 then issue[#issue+1]="head/roof/lateral"end
+if math.max(handErrors[1],handErrors[2])>.45 then issue[#issue+1]="wheel reach"end
+if feet<-.18 then issue[#issue+1]="foot below car"end
+if roots>.045 or joints<14 then issue[#issue+1]="native root/joints"end
+for _,j in ipairs(actor:GetDescendants())do
+if j:IsA("AnimationConstraint")then
+local delta=(j.Attachment0.WorldCFrame*j.Transform):ToObjectSpace(j.Attachment1.WorldCFrame)local _,ang=delta.Rotation:ToAxisAngle()
+if delta.Position.Magnitude>.025 or math.abs(ang)>.025 or j.Enabled then issue[#issue+1]="real source joint:"..j.Name end
+elseif j:IsA("Motor6D")and j.Part0 and j.Part1 then
+local delta=(j.Part0.CFrame*j.C0):ToObjectSpace(j.Part1.CFrame*j.C1)local _,ang=delta.Rotation:ToAxisAngle()
+if delta.Position.Magnitude>.025 or math.abs(ang)>.025 or j.Enabled then issue[#issue+1]="real source legacy joint:"..j.Name end
+end
+end
+report("DRIVER66 FLEET",q,n,"measured wheel",measured,"head",head,"roof",roof,"hands",handErrors[1],handErrors[2],"feet",feet,"root",roots,"actual joints",joints,"source",source.Name,"issues",#issue,table.concat(issue,","))
+if#issue>0 then misses[#misses+1]=q..":"..n..":"..table.concat(issue,",")end
+actualMeshes+=count actualClothes+=clothes done+=1
+pool:release(a)car:Destroy()
+end
+local n=0
+for q=1,4 do
+pool:clear()G.quality=q flow.quality=q
+if q==1 then for _,kit in ipairs({"taxi_lod","gourami_lod"})do n+=1 test(q,kit,n,true)end
+elseif q==2 then for _,kit in ipairs(light)do n+=1 test(q,kit,n,false)end
+else for _,list in ipairs({street,fancy})do for _,kit in ipairs(list)do n+=1 test(q,kit,n,false)end end end
+end
+pool:clear()G.quality,flow.quality,G.automatic,flow.enabled=oldQ,oldQ,oldAuto,oldEnabled
+report("DRIVER66 FLEET TOTAL",done,"of",n,"actual R15 body mesh instances",actualMeshes,"actual source clothes",actualClothes,"measured real wheel roles",measuredWheel,"max hand error",maxHand,"min roof clearance",minRoof,"min feet above floor",minFeet,"issues",#misses,table.concat(misses," | "):sub(1,1400))
+assert(n==103 and done==n and#misses==0,"driver visual fleet has unmet source/fit cases")
+end)
+guard("respond66",function()
+assert(me.UserId==1234567,"only test actor")
+local ch=assert(player.Character)local hr=assert(ch:FindFirstChild("HumanoidRootPart"))
+hr.Anchored=true hr.CFrame=CFrame.new(0,-121,0)
+local x,z=R.origin-640+12,1300
+local old=index
+for i,m in ipairs(Motors)do if m.asset=="r63_velaro"then index=i break end end
+garage=false spawn()place({x=x,y=0,z=z,yaw=math.pi})
+player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)
+for _,k in ipairs({"Studio","InStore","InApartment","InParking"})do player:SetAttribute(k,false)end
+player:SetAttribute("Wanted",4)player:SetAttribute("CarHealth",100)
+local hits=0 local witness=remote("Foot").OnClientEvent:Connect(function(op,q,dir,data)
+if op=="patrolImpact"then
+hits+=1
+report("RC2 impact",data[2],data[3],data[1],tostring(q))
 end
 end)
-guard("panel66",function()
-local old,mode,quality=index,cameraMode,G.quality
-local qty=0
-for i,m in ipairs(Motors)do
-if m.sourceCabin then
-index=i assert(G.sourceReady(m))spawn()
-local panel=assert(rig.sourcePanel,m.asset.." source dashboard not present")
-for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1024,768),Vector2.new(390,844)})do
-VIEW=vp ui:layout(vp.X,vp.Y)cameraMode=3 setMode()
-local count=#panel.faces assert(count>0)
-for q=1,4 do
-G.quality=q
-panel:tick(.1,{speed=128.1,rpm=.82,gear=4},true,false)
-assert(panel.state.digits=="128"and panel.state.gear=="4"and panel.state.light)
-local updates=0
-for _,f in ipairs(panel.faces)do
-assert(f.g.Enabled and not f.g.AlwaysOnTop and f.g.Adornee==f.part)
-local label=f.g:FindFirstChild("Speed",true)
-if label then assert(label.Text=="128")updates+=1 end
+local units=0
+local function step(i)
+local zz=z+math.sin(i*.155)*11
+remote("Drivers"):FireServer(x,0,zz,math.pi,0,index,1,0)
+task.wait(.155)
+local n=0
+for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")and m:GetAttribute("Target")==1234567 then n+=1 end end
+units=math.max(units,n)
 end
-assert(updates>0)
-panel:tick(.1,{speed=-13,gear=1,rpm=.33,ballistic={count=1,motor=0,loss=.08}},false,false)
-assert(panel.state.gear=="R"and panel.state.warning=="TYRE"and panel.state.digits=="13")
-end
-cameraMode=1 setMode()assert(not panel.inside and count==#panel.faces)
-for _,f in ipairs(panel.faces)do assert(not f.g.Enabled)end
-end
-qty+=1
-end
-end
-assert(qty>=3,"not all source cars tested")
-report("R66 panels validated",qty)index=old cameraMode=mode G.quality=quality spawn()setMode()
+step(0)step(1)
+remote("Foot"):FireServer("deploy",V(x-29,0,z+8),math.pi)
+for i=2,92 do step(i)if hits>=4 then break end end
+report("RC2 patrol sample",units,hits,player:GetAttribute("CarHealth"),player:GetAttribute("PatrolSample"),player:GetAttribute("Wanted"),rig.punctures and#rig.punctures)
+assert(units>0 and hits>0 and hits<22,"expected actual police shots")
+assert(player:GetAttribute("CarHealth")<100 and v.ballistic and v.ballistic.hits==hits,"server hit not reflected in physics")
+assert(rig.punctures and#rig.punctures>0,"server hit not rendered")
+player:SetAttribute("Wanted",0)task.wait(.55)
+remote("Foot"):FireServer("repair")task.wait(.35)
+assert(player:GetAttribute("CarHealth")==100 and not player:GetAttribute("PatrolDamage"),"repair residue")
+witness:Disconnect()index=old spawn()
 end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
