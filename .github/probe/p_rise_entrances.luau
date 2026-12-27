@@ -1,4 +1,4 @@
-local PART={start=true,homes92=true}
+local PART={rise=true,entrances=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4653,6 +4653,56 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("rise",function()
+local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and G.estate and G.rise and G.career and G.career.state)and os.clock()-t0<60 do wait_(.5)end wait_(1)
+local Rise=module("Rise")local L=Rise.ladder(R)report("rungs",#L,"mine",Rise.rung(R,player),"next",Rise.next(R,player)and Rise.next(R,player).title,"walls",#(G.fame or{}),"Owned",player:GetAttribute("Owned"))
+player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("OnFoot",true)player:SetAttribute("NoCar",false)G.limbo=false wait_(.3)
+for _,f in ipairs(L)do
+near((f.door*CFrame.new(0,0,-12)).Position)for _=1,16 do frames(3)task.wait(.06)end
+local pts={}for k=0,40 do pts[#pts+1]=Rise.path(f,k/40).Position end
+local lo,hi=pts[1],pts[1]for _,q in ipairs(pts)do lo=lo:Min(q)hi=hi:Max(q)end
+local bad={}for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(player.Character)and not(p.Parent and p.Parent.Name:find("Walker"))then local r=p.Size.Magnitude/2+1 local c=p.Position if c.X+r>lo.X and c.X-r<hi.X and c.Y+r>lo.Y and c.Y-r<hi.Y and c.Z+r>lo.Z and c.Z-r<hi.Z then
+for n,q in ipairs(pts)do local o=p.CFrame:PointToObjectSpace(q)if math.abs(o.X)<p.Size.X/2+.6 and math.abs(o.Y)<p.Size.Y/2+.6 and math.abs(o.Z)<p.Size.Z/2+.6 then bad[#bad+1]=string.format("k%.2f in %s %s %.0fx%.0fx%.0f",(n-1)/40,p.Parent and p.Parent.Name or "?",p.Name,p.Size.X,p.Size.Y,p.Size.Z)break end end end end end
+report("flight",f.id,"inside something",#bad,table.concat(bad," ; ",1,math.min(3,#bad)))
+end
+local pr=H.profile[me]pr.cash=2000000 local f=R.flatBy.lot144 near((f.door*CFrame.new(0,0,-5)).Position)wait_(.3)
+local buy=press("Купить",f.title)wait_(1.5)if buy then buy()wait_(.3)buy()end wait_(1.3)
+report("bought",pr.owned.loft,"flight planned",G.rise.want~=nil or G.rise.playing,"salute",workspace:FindFirstChild("NYDSalute")~=nil)
+local n0=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n0+=1 end end
+local t=os.clock()while not G.rise.playing and os.clock()-t<6 do wait_(.1)end
+local n1=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n1+=1 end end
+report("flight runs",G.rise.playing,"screens before",n0,"during",n1,"menu",street.menu)local ys={}t=0 while G.rise.playing and t<14 do frames(6)t+=.2 if math.floor(t*10)%20==0 then ys[#ys+1]=math.floor(_G.NYDCAM().CFrame.Position.Y)end end
+local n2=0 for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then n2+=1 end end
+report("flight over after",string.format("%.1f",t),"heights",table.concat(ys," "),"screens after",n2,"menu",street.menu,"rung",Rise.rung(R,player),"wants more",G.rise.want~=nil)
+report("again",G.rise.play(f))frames(20)player:SetAttribute("OnFoot",false)wait_(.5)report("in the car: playing",G.rise.playing,"menu",street.menu)player:SetAttribute("OnFoot",true)wait_(.4)
+frames(60)local W=G.rise.test.walls for i,w in ipairs(W)do report("wall",i,w.f.Visible,w.a.Text,"|",w.name.Text,"|",w.home.Text,"|",w.car.Text)end
+for _,vw in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do VIEW=vw wait_(.5)G.career.open("levels")frames(3)local box_=G.career.test.view()report("page",vw.X,box_~=nil,"error none")G.career.close()frames(2)end
+end)
+guard("entrances",function()
+local t0=os.clock()while not(workspace:FindFirstChild("NYDHall_house")and G.estate)and os.clock()-t0<60 do wait_(.5)end wait_(1)
+player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("OnFoot",true)G.limbo=false
+local function hits(cf,size,own)
+local L={}local reach=size.Magnitude/2
+for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(own or player.Character)and not p:IsDescendantOf(player.Character)and not p:IsA("Terrain")and p.CastShadow~=nil then
+local r=cf:ToObjectSpace(p.CFrame)if r.Position.Magnitude<reach+p.Size.Magnitude/2 then
+local h=p.Size/2 local x=math.abs(r.RightVector.X)*h.X+math.abs(r.UpVector.X)*h.Y+math.abs(r.LookVector.X)*h.Z local y=math.abs(r.RightVector.Y)*h.X+math.abs(r.UpVector.Y)*h.Y+math.abs(r.LookVector.Y)*h.Z local z=math.abs(r.RightVector.Z)*h.X+math.abs(r.UpVector.Z)*h.Y+math.abs(r.LookVector.Z)*h.Z
+if math.abs(r.X)<size.X/2+x and math.abs(r.Y)<size.Y/2+y and math.abs(r.Z)<size.Z/2+z then
+local pr=p.Parent L[#L+1]={string.format("%s/%s %s %.1fx%.1fx%.1f front %.1f x %.0f..%.0f y %.0f..%.0f %s",pr and pr.Name or "?",p.Name,p.Material.Name,p.Size.X,p.Size.Y,p.Size.Z,-(r.Z-z-size.Z/2),r.X-x,r.X+x,r.Y-y+size.Y/2,r.Y+y+size.Y/2,p.CanCollide and "SOLID"or ""),r.Z-z}
+end end end end
+table.sort(L,function(a,b)return a[2]<b[2]end)return L
+end
+for _,f in ipairs(R.flats)do
+near((f.door*CFrame.new(0,0,-14)).Position)for _=1,30 do frames(3)task.wait(.08)end
+local own=workspace:FindFirstChild("NYDPortal_"..f.id)
+for _,w in ipairs({{"door",f.door,14},{"gate",module("Estate").gate(f),15}})do
+local L=hits(w[2]*CFrame.new(0,6.5,-5.4),Vector3.new(w[3],11.5,9),own)
+local far={}for z=10,40,3 do local at=(w[2]*CFrame.new(0,8,-z)).Position for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and p.Size.Y>16 and p.Size.Magnitude>40 then local o=p.CFrame:PointToObjectSpace(at)if math.abs(o.X)<p.Size.X/2 and math.abs(o.Y)<p.Size.Y/2 and math.abs(o.Z)<p.Size.Z/2 then far[#far+1]=z break end end end end report("WAY",f.id,w[1],#far==0 and "open for 40 studs"or "BLOCKED at "..far[1])
+report("ENTRANCE",f.id,w[1],"foreign parts",#L)for i=1,math.min(#L,9)do report("   ",L[i][1])end
+end
+end
+for _,f in ipairs(R.flats)do local p=(f.door*CFrame.new(0,0,-14)).Position local e,d=R.near(p.X,p.Z)report("kerb",f.id,"14 studs out: distance to the road axis",d and math.floor(d),"half width",e and math.floor(e.w or 0),"kerb",e and e.curb)
+local rp=RaycastParams.new()rp.FilterDescendantsInstances={player.Character}for _,y in ipairs({1.5,3,5})do local h=workspace:Raycast((f.door*CFrame.new(1.5,y,-14)).Position,f.door.LookVector*-14,rp)report("   to the leaf at",y,h and string.format("%.1f",h.Distance),h and h.Instance:GetFullName())end end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4678,39 +4728,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("homes92",function() 
-local V=Vector3.new local X=R.origin local pr=H.profile[me]local Rooms=module("Rooms")local E=H.estate or H.atelier.estate local S=H.atelier.aurora local t0=os.clock()
-while not(workspace:FindFirstChild("NYDHall_house")and G.estate)and os.clock()-t0<60 do wait_(.5)end wait_(1)
-local ids={"brick","kyoto","duplex","cedar","manor"}local function flat(id)return R.flatBy[({brick="lot72",kyoto="lot58",duplex="lot31"})[id]or id]end
-local function solidIn(cf,size,skip)local n=0 local first for _,p in ipairs(workspace:GetPartBoundsInBox(cf,size))do if p.CanCollide and not p:IsDescendantOf(player.Character)and not p:IsA("Seat")then n+=1 first=first or p:GetFullName()end end return n,first end
-for _,id in ipairs(ids)do local f=flat(id)assert(f and f.id==id,"no home "..id)
-player:SetAttribute("OnFoot",true)G.limbo=false player:SetAttribute("InApartment",id)player:SetAttribute("InParking",false)player.Character:PivotTo(CFrame.new(Rooms.mark(f.room,f.base,"in").Position))live_(1.5)
-local model=workspace:FindFirstChild("NYDApartment_"..id)local room=model and model:FindFirstChild("Room_"..f.room)assert(room,"not built "..id)
-local ch=player.Character player:SetAttribute("OnFoot",true)me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)G.limbo=false
-local at=Rooms.mark(f.room,f.base,"in")local hits,what=solidIn(CFrame.new(at.Position),V(2.6,4.6,2.6))assert(hits==0,id..": he arrives inside of "..tostring(what))local hits2,what2=solidIn(CFrame.new(Rooms.mark(f.room,f.base,"bylift").Position),V(2.6,4.6,2.6))assert(hits2==0,id..": from the lift into "..tostring(what2))
-player:SetAttribute("InApartment",id)player:SetAttribute("InParking",false)ch:PivotTo(CFrame.new(at.Position))live_(1.6)local t1=os.clock()while(room:GetAttribute("Baked")or 0)==0 and os.clock()-t1<60 do wait_(.5)end
-local rp=RaycastParams.new()rp.FilterDescendantsInstances={ch}local floor_=workspace:Raycast(ch.HumanoidRootPart.Position,V(0,-8,0),rp)local seats=0 for _,p in ipairs(model:GetDescendants())do if p:IsA("Seat")then seats+=1 end end
-local L=game:GetService("Lighting")report("HOMES92",id,"baked",room:GetAttribute("Baked"),"stands",ch.HumanoidRootPart.Position.Y-f.base.Position.Y,"floor",floor_ and floor_.Instance.Name,"seats",seats,"roof",model:FindFirstChild("ProximityPrompt",true)~=nil,"ambient",math.floor(L.Ambient.R*255+.5),math.floor(L.OutdoorAmbient.R*255+.5),"hour",string.format("%.1f",L.ClockTime))assert((room:GetAttribute("Baked")or 0)>=4 and floor_ and seats>=4)assert(L.Ambient.R>.8,"the room is lit like the street")
-do local w_,d_=(f.wide-2)/2,(f.villa and 16 or 20)local open_,seen,queue={},{},{}local function key(a,b)return a*1000+b end local n,all=0,0
-for a=math.ceil((-w_+1.4)/2),math.floor((w_-1.4)/2)do for b=math.ceil((-d_+1.6)/2),math.floor((d_-1.6)/2)do local hit=solidIn(f.base*CFrame.new(a*2,2.6,b*2),V(1.7,3.4,1.7))if hit==0 then open_[key(a,b)]={a,b}n+=1 end end end
-local q=f.base:PointToObjectSpace(at.Position)local s0=key(math.floor(q.X/2+.5),math.floor(q.Z/2+.5))assert(open_[s0],"the door is shut in")queue={open_[s0]}seen[s0]=true local glass,k=0,1 while queue[k]do local c0=queue[k]k+=1 all+=1 if c0[2]*2<-d_+5 then glass+=1 end for _,o in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local e=key(c0[1]+o[1],c0[2]+o[2])if open_[e]and not seen[e]then seen[e]=true queue[#queue+1]=open_[e]end end end
-local ql=f.base:PointToObjectSpace(Rooms.mark(f.room,f.base,"bylift").Position)local lift=seen[key(math.floor(ql.X/2+.5),math.floor(ql.Z/2+.5))]report("HOMES92",id,"free cells",n,"reached",all,"at the glass",glass,"the lift",lift)assert(all>n*.8 and glass>=6 and lift,"part of the home cannot be reached")end
-player:SetAttribute("InApartment",false)live_(.3)assert(L.Ambient.R<.8 or not(player:GetAttribute("InApartment")),"the light of the room stays outside")
-local out=(f.door*CFrame.new(0,3.6,-7))ch:PivotTo(out)for _=1,20 do frames(3)task.wait(.05)end local n3,w3=solidIn(out,V(2.6,4.6,2.6))assert(n3==0,id..": outside he stands in "..tostring(w3))
-if f.villa then 
-local yard=workspace:FindFirstChild("NYDPortal_"..id)assert(yard and yard:FindFirstChild("Room_"..f.outer),"no house")local t2=os.clock()while(yard["Room_"..f.outer]:GetAttribute("Baked")or 0)==0 and os.clock()-t2<40 do wait_(.5)end live_(1.5)
-local p,yaw=module("Estate").curb(R,f.gate)player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)index=1 spawn()place({x=p.X,y=0,z=p.Z,yaw=yaw})v.speed=0 v.cool=0 flow.enabled=false frames(6)local s0=v.serial down={}down[Enum.KeyCode.W]=true local x0,z0=v.x,v.z local far=0 for i=1,150 do frames(1,1/30)far=math.sqrt((v.x-x0)^2+(v.z-z0)^2)if far>85 then break end end down={}flow.enabled=true
-report("HOMES92",id,"drives out",math.floor(far),"studs, blows",v.serial-s0,"baked outside",yard["Room_"..f.outer]:GetAttribute("Baked"))assert(far>60 and v.serial==s0,"the way out is blocked")
-place({x=(f.base*CFrame.new(0,0,60)).Position.X-12,y=0,z=(f.base*CFrame.new(0,0,60)).Position.Z,yaw=math.atan2(-f.base.ZVector.X,f.base.ZVector.Z)})player:SetAttribute("OnFoot",true)live_(.3)
-end end
-local P=module("Perks")assert(P.byId.duplex and P.byId.duplex.flat=="duplex")local tt=os.clock()while not H.atelier.perks.has(me,"duplex")and os.clock()-tt<20 do pr.boss=true H.atelier.perks.check(me)wait_(.5)end assert(pr.owned.duplex,"the owner does not have it")for _,f in ipairs(module("Rise").ladder(R))do assert(f.id~="duplex","on the ladder")end
-assert(S,"no restaurant")local d=R.aurora local ch=player.Character local function at_(cf)ch:PivotTo(cf)for _=1,10 do frames(2)task.wait(.05)end end local door=S.model:FindFirstChild("AuroraDoor")assert(door)report("HOMES92 aurora seats",S.seats)assert(S.seats>=40)
-player:SetAttribute("InStore",false)player:SetAttribute("OnFoot",true)at_(door.CFrame*CFrame.new(0,0,4))me:SetAttribute("Wanted",2)player:SetAttribute("Wanted",2)assert(not S.enter(me),"with stars into a restaurant")me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)
-assert(S.enter(me))live_(1.6)assert(S.here(me)and ch.HumanoidRootPart.Position.Y>170)local room=S.model:FindFirstChild("Room_room_aurora")or G.aurora.room local t3=os.clock()while(room:GetAttribute("Baked")or 0)==0 and os.clock()-t3<60 do wait_(.5)end report("HOMES92 aurora baked",room:GetAttribute("Baked"),"ambient",math.floor(game:GetService("Lighting").Ambient.R*255+.5),"jazz",game:GetService("SoundService"):FindFirstChild("AuroraJazz")~=nil)assert(room.Parent and game:GetService("Lighting").Ambient.R>.8)
-local c0=pr.cash pr.cash=5000 local bar=Rooms.mark(d.room,d.base,"bar").Position at_(CFrame.new(bar+V(0,0,-6)))local h=ch:FindFirstChildOfClass("Humanoid")h.Health=40 assert(S.dine(me)==true and pr.cash==5000-module("Aurora").DINNER and h.Health==h.MaxHealth)assert(S.dine(me)=="full"and pr.cash==5000-150)h.Health=50 S.tick()S.tick()assert(h.Health>51,"wounds do not heal")assert(S.treat(me)=="alone")
-S.leave(me)live_(.8)assert(not S.here(me)and ch.HumanoidRootPart.Position.Y<12 and not game:GetService("SoundService"):FindFirstChild("AuroraJazz"))local n4,w4=solidIn(CFrame.new(ch.HumanoidRootPart.Position),V(2.4,4.4,2.4))report("HOMES92 aurora out at",ch.HumanoidRootPart.Position.Y,w4)pr.cash=c0
-local shot,pics=shooter()VIEW=Vector2.new(844,390)assert(G.perks.open("duplex"))live_(1)shot("phone_duplex")G.perks.close()_G.DUMP=table.concat(pics,"\n")player:SetAttribute("OnFoot",false)report("HOMES92 PASS")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
