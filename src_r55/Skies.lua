@@ -92,7 +92,7 @@ function Skies.new(G,player)
     end
     function S.adapt(k) -- the eye in a tunnel
         adapted=k
-        if S.presentation then return end
+        if S.presentation or S.roomOn then return end
         lighting.ExposureCompensation=day.exposure+.33*k
         rays.Intensity=day.rays*(1-k)
     end
@@ -111,6 +111,20 @@ function Skies.new(G,player)
         glow.Intensity=0 glow.Threshold=2.2 glow.Size=24 rays.Intensity=0
         if clouds then clouds.Cover=0 clouds.Density=0 end
     end
+    -- R86. A room of module Rooms carries its light in the textures: one even light shows them as they were computed; the few
+    -- real lamps of the room only give people and weapons their shape.
+    local function roomLook()
+        S.blurWas=blur.Enabled blur.Enabled=false
+        lighting.ClockTime=12.4 lighting.GeographicLatitude=70 lighting.Brightness=0
+        lighting.Ambient=Color3.fromRGB(226,226,228) lighting.OutdoorAmbient=Color3.fromRGB(226,226,228)
+        lighting.ColorShift_Top=Color3.new() lighting.EnvironmentDiffuseScale=0 lighting.EnvironmentSpecularScale=.35 lighting.ShadowSoftness=.4
+        lighting.ExposureCompensation=0
+        grade.TintColor=Color3.new(1,1,1) grade.Contrast=0 grade.Saturation=0 grade.Brightness=0
+        air.Density=0 air.Haze=0 air.Glare=0 air.Offset=0
+        glow.Intensity=.35 glow.Threshold=1.5 glow.Size=20 rays.Intensity=0
+        if clouds then clouds.Cover=0 clouds.Density=0 end
+    end
+    if player then player:GetAttributeChangedSignal("InStore"):Connect(function() S.apply(true) end) end
     function S.setStudio(on)
         on=on==true
         if S.presentation==on then return end
@@ -153,9 +167,13 @@ function Skies.new(G,player)
             if F.tint then t.tint=Color3.new(t.tint.R*F.tint.R,t.tint.G*F.tint.G,t.tint.B*F.tint.B) end
         end
         day.exposure=t.exp day.rays=t.rays
+        local room=not S.presentation and player and player:GetAttribute("InStore") and player:GetAttribute("Room") or nil
         if S.presentation then
             if not S.studioApplied then studioLook() S.studioApplied=true end
+        elseif room then -- R86
+            if S.roomOn~=room then S.roomOn=room roomLook() end
         else
+            if S.roomOn then S.roomOn=nil blur.Enabled=S.blurWas~=false end
             lighting.ClockTime=h
             lighting.GeographicLatitude=t.lat
             lighting.Brightness=t.bri lighting.Ambient=t.amb lighting.OutdoorAmbient=t.out lighting.ColorShift_Top=t.sun

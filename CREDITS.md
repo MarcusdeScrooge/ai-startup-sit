@@ -214,3 +214,5 @@ R85, оружие чёрного рынка, по [CC BY 4.0](https://creativeco
 - [Low-Poly Micro Uzi](https://sketchfab.com/3d-models/833e1c5fb1c4414c83c531bacfa1cffb) и [Low-Poly M134 Minigun](https://sketchfab.com/3d-models/eed0c95de51b4895a48c5729582732cc) — TastyTony.
 - [Sawed-Off Dirty / Double Barrel](https://sketchfab.com/3d-models/907aa49d5ae94bfc952d37f686f26ad1) — HenR1.
 - [Molotov Cocktail](https://sketchfab.com/3d-models/d78c0bfaf7e2448cbd98a485ab079ad2) — thisisruslan.
+
+R86, материалы залов: [ambientCG](https://ambientcg.com) (CC0). Шрифты вывесок: Google Fonts (OFL).

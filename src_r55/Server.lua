@@ -102,6 +102,7 @@ local CABIN_ASSETS={
     {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
     {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_zhiga",125367391851866},
 }
+for i,a in ipairs(require(store:WaitForChild("Rooms")).ASSETS) do table.insert(CABIN_ASSETS,i,a) end -- R86: rooms with painted light
 if VXR_ASSET_ID>0 then
     for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_velaro_v3" then
         table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
@@ -1830,53 +1831,22 @@ do
             end
         end)
     end
-    -- Street front: steel door, red neon sign, barred window.
-    part(doorCF*CFrame.new(0,5.2,0),Vector3.new(7.6,10.4,.6),rgb(28,28,30),M.Metal)
-    local door=part(doorCF*CFrame.new(0,5,-.35),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
-    local neon=part(doorCF*CFrame.new(0,12.3,-.7),Vector3.new(14,2,.3),rgb(20,10,10),M.Metal,{ghost=true})
-    sign(neon,Enum.NormalId.Front,"LIBERTY ARMS",rgb(255,70,60))
-    local glow=Instance.new("PointLight") glow.Color=rgb(255,150,110) glow.Range=12 glow.Brightness=.8 glow.Enabled=false glow.Parent=neon game:GetService("CollectionService"):AddTag(glow,"NYDNight") -- after dark only
-    for _,x in ipairs({-8,8}) do
-        part(doorCF*CFrame.new(x,5,-.4),Vector3.new(5,6,.2),rgb(150,180,200),M.Glass,{alpha=.5,ghost=true})
-        for k=-2,2 do part(doorCF*CFrame.new(x+k,5,-.6),Vector3.new(.15,6.2,.15),rgb(30,30,32),M.Metal,{ghost=true}) end
-    end
+    -- R86: the front in the street and the shop itself are models with their light painted in (module Rooms, tools/rooms/liberty.py)
+    local Rooms=require(store:WaitForChild("Rooms"))
+    local frontCF=doorCF*CFrame.Angles(0,math.pi,0)
+    Rooms.raise("front_arms",frontCF,{parent=model}) Rooms.raise("room_arms",base,{parent=model})
+    local function spotAt(cf,name) local p=part(cf,Vector3.new(1,1,1),rgb(0,0,0),nil,{alpha=1,ghost=true}) p.Name=name return p end
+    local door=spotAt(Rooms.mark("front_arms",frontCF,"door"),"ArmsDoor")
     local enter=prompt(door,"Войти","LIBERTY ARMS  •  оружие и броня")
-    -- Interior 40 x 26, 13 high: concrete floor, brick walls, pegboard, glass counter, fluorescent strips.
-    local W,D,H=40,26,13
-    part(at(0,-.5,0),Vector3.new(W,1,D),rgb(120,118,112),M.Concrete)
-    part(at(0,H+.5,0),Vector3.new(W,1,D),rgb(60,60,62),M.Metal)
-    part(at(0,H/2,D/2+.5),Vector3.new(W,H,1),rgb(120,64,50),M.Brick)
-    part(at(0,H/2,-D/2-.5),Vector3.new(W,H,1),rgb(120,64,50),M.Brick)
-    part(at(-W/2-.5,H/2,0),Vector3.new(1,H,D),rgb(110,60,48),M.Brick)
-    part(at(W/2+.5,H/2,0),Vector3.new(1,H,D),rgb(110,60,48),M.Brick)
-    part(at(0,7,-D/2+.2),Vector3.new(W-6,9,.3),rgb(214,196,160),M.Wood) -- pegboard behind the counter
-    for _,x in ipairs({-12,0,12}) do
-        local strip=part(at(x,H-.15,0),Vector3.new(1,.25,D-4),rgb(235,245,255),M.Neon,{ghost=true})
-        local l=Instance.new("SurfaceLight") l.Face=Enum.NormalId.Bottom l.Range=18 l.Brightness=1.6 l.Color=rgb(235,245,255) l.Parent=strip
-    end
-    -- Counter with glass top, clerk behind it.
-    part(at(0,1.8,-5),Vector3.new(W-8,3.6,3),rgb(36,36,40),M.Metal)
-    part(at(0,3.75,-5),Vector3.new(W-7.6,.3,3.4),rgb(170,200,220),M.Glass,{alpha=.4})
-    part(at(14,2.2,4),Vector3.new(6,.3,6),rgb(40,40,44),M.Metal)
-    task.spawn(function()
-        local ok,clerk=pcall(function()
-            local d=Instance.new("HumanoidDescription")
-            d.HeadColor=rgb(214,170,130) d.TorsoColor=rgb(60,70,50) d.LeftArmColor=rgb(60,70,50) d.RightArmColor=rgb(60,70,50)
-            d.LeftLegColor=rgb(40,40,44) d.RightLegColor=rgb(40,40,44)
-            return Players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)
-        end)
-        if ok and clerk then
-            clerk.Name="Продавец"
-            clerk:PivotTo(at(0,3.1,-9)*CFrame.Angles(0,math.pi,0))
-            local h=clerk:FindFirstChildOfClass("Humanoid")
-            h.DisplayName="Продавец" h.MaxHealth=math.huge h.Health=math.huge
-            clerk.HumanoidRootPart.Anchored=true
-            clerk.Parent=model
-        end
+    task.spawn(function() -- the man behind the counter: one of the dressed figures of module Peds
+        local cast=game:GetService("ReplicatedStorage"):WaitForChild("NYDSellerCast",120) local src=cast and cast:WaitForChild("Seller3",60)
+        if not src then return end
+        local clerk=src:Clone() clerk.Name="Продавец" local h=clerk:FindFirstChildOfClass("Humanoid") if not h then return end
+        h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.MaxHealth=1e9 h.Health=1e9 clerk.HumanoidRootPart.Anchored=true
+        clerk:PivotTo(Rooms.mark("room_arms",base,"clerk")) clerk.Parent=model
+        local idle=Instance.new("Animation") idle.AnimationId="rbxassetid://507766666" local an=h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)
+        local ok,tr=pcall(an.LoadAnimation,an,idle) if ok then tr.Looped=true tr:Play() end
     end)
-    -- Goods: wall racks show every gun; counter displays sell them.
-    -- Wall racks: two rows of real models, handguns and melee on top, long guns below.
-    local rows={{"pistol","m1911","makarov","snub","taser","grenade","baton","chainsaw"},{"smg","thompson","shotgun","saiga","rifle","ak","tigr"},{"polar","belt","rocket","six"}}
     local function waitShelf()
         local f=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
         local t0=os.clock()
@@ -1884,20 +1854,6 @@ do
     end
     task.spawn(function()
     waitShelf()
-    for r,list in ipairs(rows) do
-        for i,kind in ipairs(list) do
-            local show=gun(kind)
-            local m=Instance.new("Model") m.Name="Rack_"..kind
-            for _,p in ipairs(show:GetChildren()) do
-                if p:IsA("BasePart") then p.Anchored=true p.CanCollide=false p.Parent=m end
-            end
-            m.PrimaryPart=m:FindFirstChild("Handle")
-            m.Parent=model
-            local x=(i-(#list+1)/2)*(r==1 and 3.65 or r==3 and 6.3 or 4.7)
-            if m.PrimaryPart then m:PivotTo(at(x,r==1 and 10.85 or r==3 and 5.26 or 8.25,-D/2+.9)*CFrame.Angles(0,math.pi/2,0)) end
-            show:Destroy()
-        end
-    end
     -- Everyone already in game swaps any stand-in weapons for the real models.
     for _,p in ipairs(Players:GetPlayers()) do
         for _,holder in ipairs({p:FindFirstChild("Backpack"),p.Character}) do
@@ -1919,13 +1875,10 @@ do
     end
     end)
     -- One catalogue at the counter: the clerk's terminal opens the shop window on the client.
-    local terminal=part(at(0,4.6,-4.2),Vector3.new(2.4,1.4,.25),rgb(20,22,26),M.Metal)
-    local screen=Instance.new("SurfaceGui") screen.Face=Enum.NormalId.Front screen.LightInfluence=0 screen.Brightness=1.6
-    local st=Instance.new("TextLabel") st.Size=UDim2.fromScale(1,1) st.BackgroundColor3=rgb(30,60,40) st.TextScaled=true st.Font=Enum.Font.GothamBold
-    st.TextColor3=rgb(160,255,180) st.Text="КАТАЛОГ\nОРУЖИЯ" st.Parent=screen screen.Parent=terminal
-    local cat=prompt(terminal,"Открыть каталог","LIBERTY ARMS")
+    local terminal=spotAt(Rooms.mark("room_arms",base,"terminal"),"ArmsTerminal")
+    local cat=prompt(terminal,"Открыть каталог","LIBERTY ARMS") cat.MaxActivationDistance=16 cat.HoldDuration=0
     cat.Triggered:Connect(function(p) if p:GetAttribute("InStore") then armsRemote:FireClient(p,"catalog") end end)
-    local inner=part(at(0,5,D/2-.15),Vector3.new(6,10,.3),rgb(60,62,66),M.DiamondPlate)
+    local inner=spotAt(Rooms.mark("room_arms",base,"out"),"ArmsOut")
     local leave=prompt(inner,"Выйти на улицу","LIBERTY ARMS")
     enter.Triggered:Connect(function(p)
         if not p:GetAttribute("OnFoot") then return end
@@ -1934,8 +1887,8 @@ do
         if stars(p)>0 then note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         local human=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
         if human then human:UnequipTools() end
-        p:SetAttribute("InStore",true)
-        move(p,at(0,3.5,D/2-4)*CFrame.Angles(0,0,0))
+        p:SetAttribute("Room","arms") p:SetAttribute("InStore",true)
+        move(p,Rooms.mark("room_arms",base,"in"))
     end)
     leave.Triggered:Connect(function(p)
         if not p:GetAttribute("InStore") then return end
@@ -2008,7 +1961,7 @@ local aid={{id="vest",title="Лёгкая защита • 50",price=280,armor=5
 local function location(p)
     local r,h=rootOf(p)
     if not r or not h or h.Health<=0 or not p:GetAttribute("OnFoot") then return end
-    if p:GetAttribute("InStore") and (r.Position-Vector3.new(-10287,44,1159.8)).Magnitude<=13 then return "arms",h end
+    if p:GetAttribute("InStore") and (r.Position-Vector3.new(-10287,43.4,1161)).Magnitude<=18 then return "arms",h end
     if (r.Position-Vector3.new(-10256,4,1126)).Magnitude<=11 then return "look",h end
     local dark=A.heist and A.heist.at if dark and (r.Position-dark).Magnitude<=26 then return "black",h end -- R85: the man at the van
 end

@@ -7989,6 +7989,22 @@ do
     B.close() report("closed: menu",street.menu,"camera",camera.CameraType.Name) VIEW=Vector2.new(844,390) player:SetAttribute("InStore",false) ch.HumanoidRootPart.Anchored=false player:SetAttribute("OnFoot",false) frames(3)
     _G.DUMP=table.concat(pics,"\n") report("pictures",#pics,#_G.DUMP)
   end)
+  guard("rooms86",function() -- R86: rooms with painted light: shape, light, way in and out
+    local V=Vector3.new local Ro=module("Rooms") local L=REAL:GetService("Lighting") local X=V(R.origin,0,0)
+    local t0=os.clock() local function baked(n) for _,m in ipairs(workspace:GetDescendants()) do if m:IsA("Model") and m.Name=="Room_"..n then return m,m:GetAttribute("Baked") end end end
+    for _,a in ipairs(Ro.ASSETS) do local m,n while os.clock()-t0<150 do m,n=baked(a[1]) if n then break end task.wait(1) end assert(m,"room not raised "..a[1]) report("ROOMS86",a[1],"meshes",n,"after",math.floor(os.clock()-t0),"s") assert(n,"picture did not come "..a[1])
+      local lo,hi=V(1e9,1e9,1e9),V(-1e9,-1e9,-1e9) local tex=0 for _,p in ipairs(m:GetChildren()) do if p.Name=="Baked" then for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do local q=p.CFrame*(p.Size/2*V(sx,sy,sz)) lo=lo:Min(q) hi=hi:Max(q) end end end if p.TextureID~="" then tex+=1 end end if p.Name=="Solid" then assert(p.Transparency==1) end end
+      report("ROOMS86",a[1],"from",tostring(lo-X),"to",tostring(hi-X),"textures",tex) assert(tex==n,"a mesh without its picture") end
+    -- the gun shop: in by the door, to the counter, out again
+    player:SetAttribute("Wanted",0) local store=workspace.NYDGunStore local door=store:FindFirstChild("ArmsDoor") local ch=onFoot(door.Position+V(0,-1.6,-3)) live_(1)
+    local function go(name) local q=store:FindFirstChild(name):FindFirstChildOfClass("ProximityPrompt") assert((q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude<=q.MaxActivationDistance,name.." too far: "..(q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude) for p,fn in pairs(prompts) do if p==q then task.spawn(fn,me) end end live_(.6) end
+    local amb,sun=L.Ambient,L.Brightness go("ArmsDoor") assert(player:GetAttribute("InStore")==true and player:GetAttribute("Room")=="arms","the door does not open")
+    local at=ch.HumanoidRootPart.Position local rp=RaycastParams.new() rp.FilterDescendantsInstances={ch} rp.RespectCanCollide=true local floor=workspace:Raycast(at,V(0,-8,0),rp) report("ROOMS86 inside",tostring(at-X),"floor",floor and floor.Distance,"ambient",tostring(L.Ambient),"sun",L.Brightness) assert(floor and floor.Distance<4,"no floor") assert(L.Brightness==0 and L.Ambient.R>.8,"the room has the light of the street")
+    for _,q in ipairs({V(0,3.2,8.6),V(0,3.2,-2.2),V(-14,3.2,3),V(-15.5,3.2,-3),V(15,3.2,-6),V(8,3.2,2)}) do local c=CFrame.new(-10287,40,1164)*q local o=OverlapParams.new() o.FilterDescendantsInstances={ch} o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(c),V(1.6,4.6,1.6),o)==0,"something solid at "..tostring(q)) end
+    ch:PivotTo(CFrame.new(-10287+3,43.2,1164-2.4)) live_(.4) go("ArmsTerminal") live_(.4) assert(G.bench.on,"no catalogue") G.bench.close() live_(.2)
+    ch:PivotTo(CFrame.new(-10287,43.2,1164+9.5)) live_(.3) go("ArmsOut") assert(not player:GetAttribute("InStore")) live_(.4) report("ROOMS86 street again: sun",L.Brightness,"was",sun) assert(L.Brightness>0 or sun==0)
+    local p=ch.HumanoidRootPart.Position local o=OverlapParams.new() o.FilterDescendantsInstances={ch} o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck in the shop front") report("ROOMS86 PASS")
+  end)
   guard("black85",function() -- R85: what no shop may sell, where it is sold, what happens to it with the life
     local V=Vector3.new local pr=H.profile[me] local W,A=H.WEAPONS,H.atelier local shot,pics=shooter() local GN,He=module("Guns"),module("Heist") local X=V(R.origin,0,0)
     local own0=table.clone(pr.owned) local BLACK,LEGAL={},{} for k,w in pairs(W) do if w.black then BLACK[#BLACK+1]=k else LEGAL[#LEGAL+1]=k end end
@@ -7997,7 +8013,7 @@ do
     -- the shop
     local ch=onFoot(V(R.origin-640+22,3.2,1460)) player:SetAttribute("InStore",true) ch:PivotTo(CFrame.new(-10287,44,1159.8)) ch.HumanoidRootPart.Anchored=true frames(3)
     G.openCatalog() frames(2) local B=G.bench assert(B.on,"no bench in the shop") for _,it in ipairs(B.state().data.items) do assert(not it.kind or not W[it.kind].black,"on the shelf: "..tostring(it.kind)) end
-    local c0=pr.cash B.ask("ak") task.wait(.3) B.ask("rocket") task.wait(.3) assert(pr.cash==c0 and not pr.owned.ak and not pr.owned.rocket,"the shop sold an automatic") B.ask("ar15") task.wait(.3) assert(pr.owned.ar15 and pr.cash==c0-W.ar15.price)
+    local c0=pr.cash B.ask("ak") task.wait(.3) B.ask("rocket") task.wait(.3) assert(pr.cash==c0 and not pr.owned.ak and not pr.owned.rocket,"the shop sold an automatic") pr.owned.ar15=nil c0=pr.cash B.ask("ar15") local c9=pr.cash task.wait(.3) report("BLACK85 AR-15 paid",c0-c9,"owned",pr.owned.ar15) assert(pr.owned.ar15 and c9==c0-W.ar15.price,"AR-15 was not sold")
     VIEW=Vector2.new(844,390) frames(2) B.pick(1) for i,it in ipairs(B.state().data.items) do if it.kind=="ar15" then B.pick(i) end end shot("phone_shop") local hint for _,q in ipairs(pg.NYDBenchUi:GetDescendants()) do if q:IsA("TextLabel") and q.Text=="НА КАРТЕ ›" then hint=q.Parent end end assert(hint,"no word about the black market")
     B.close() G.life.black() frames(2) report("BLACK85 way to the market",G.life.nav and G.life.nav.name,"bench",B.on) assert(G.life.nav and G.life.nav.kind=="black" and not B.on) G.life.go(nil)
     player:SetAttribute("InStore",false) ch.HumanoidRootPart.Anchored=false

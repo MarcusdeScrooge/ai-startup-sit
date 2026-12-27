@@ -1,0 +1,51 @@
+-- R86. Rooms and shop fronts whose light is painted into them (tools/rooms: light is computed there, lamp by lamp, and lies in
+-- the textures). In the game such a room is lit by one even light, see Skies.lua, so it looks as computed on every device and
+-- costs a phone nothing. The server raises the solid boxes at once; the picture comes when its model has arrived.
+local Rooms={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local Data=require(script.Parent:WaitForChild("RoomsData"))
+Rooms.DATA=Data
+Rooms.ASSETS={} for name,d in pairs(Data) do if (d.asset or 0)>0 then Rooms.ASSETS[#Rooms.ASSETS+1]={name,d.asset} end end
+table.sort(Rooms.ASSETS,function(a,b) return a[1]>b[1] end)
+local TURN=A(0,math.pi,0) -- the importer turns the content of a file half a turn
+local function rgb(h) return Color3.fromHex(h) end
+local function frame(e) local r=e.r return CFrame.new(e.p[1],e.p[2],e.p[3],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9]) end
+local function part(parent,cf,size,name)
+    local p=Instance.new("Part") p.Name=name p.Anchored=true p.CanTouch=false p.CastShadow=false p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+    p.Size=size p.CFrame=cf p.Parent=parent return p
+end
+function Rooms.mark(name,cf,key) local m=Data[name] and Data[name].marks[key] return m and cf*C(m[1],m[2],m[3])*A(0,m[4] or 0,0) end
+-- the meshes of the model, set where the room stands
+function Rooms.dress(model,source,cf)
+    local ref=source:FindFirstChild("REF",true) if not ref or ref.Size.Y<=0 then return 0 end
+    local k,n=.2/ref.Size.Y,0
+    for _,q in ipairs(source:GetDescendants()) do if q:IsA("MeshPart") and q~=ref and not q.Name:find("REF",1,true) then
+        local rel=ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone()
+        p.Size=q.Size*k p.CFrame=cf*TURN*C(rel.Position*k)*rel.Rotation p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
+        p.Material=Enum.Material.SmoothPlastic p.Color=Color3.new(1,1,1) p.Reflectance=0 p.Name="Baked" p.Parent=model n+=1
+    end end
+    return n
+end
+-- server: o.parent, o.ready(model) when the picture is there
+function Rooms.raise(name,cf,o)
+    o=o or {} local d=Data[name] assert(d,"no room "..tostring(name))
+    local m=Instance.new("Model") m.Name="Room_"..name m:SetAttribute("Room",name) m.Parent=o.parent or workspace
+    local solid={}
+    for _,s in ipairs(d.solids) do local p=part(m,cf*frame(s),V(s.s[1],s.s[2],s.s[3]),"Solid") p.Color=Color3.fromRGB(44,42,40) p.Material=Enum.Material.SmoothPlastic solid[#solid+1]=p end
+    for _,s in ipairs(d.glass) do local p=part(m,cf*frame(s),V(s.s[1],s.s[2],s.s[3]),"Pane") p.CanCollide=false p.CanQuery=false p.Color=rgb(s.c) p.Material=Enum.Material.Glass p.Transparency=s.a p.Reflectance=.04 end
+    for _,s in ipairs(d.neon) do local p=part(m,cf*frame(s),V(s.s[1],s.s[2],s.s[3]),"Strip") p.CanCollide=false p.CanQuery=false p.Color=rgb(s.c) p.Material=Enum.Material.Neon end
+    for _,s in ipairs(d.live) do
+        local p=part(m,cf*C(s.p[1],s.p[2],s.p[3]),V(.2,.2,.2),"Lamp") p.Transparency=1 p.CanCollide=false p.CanQuery=false
+        local l=Instance.new("PointLight") l.Color=rgb(s.c) l.Range=s.r l.Brightness=s.b l.Shadows=false l.Parent=p
+        if s.night then l.Enabled=false game:GetService("CollectionService"):AddTag(l,"NYDNight") end
+    end
+    if (d.asset or 0)>0 then task.spawn(function()
+        local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60) local source=shelf and shelf:WaitForChild(name,900)
+        if not source or not m.Parent then return end
+        task.wait() local n=Rooms.dress(m,source,cf)
+        if n>0 then for _,p in ipairs(solid) do p.Transparency=1 end m:SetAttribute("Baked",n) end
+        if o.ready then o.ready(m) end
+    end) end
+    return m
+end
+return Rooms
