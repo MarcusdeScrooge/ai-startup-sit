@@ -1647,6 +1647,102 @@
     "assetId": "95197593769464",
     "type": "Model"
   },
+  "models/r88_cab_evo30.glb": {
+    "assetId": "133353168102389",
+    "type": "Model"
+  },
+  "models/r88_cab_funfer.glb": {
+    "assetId": "123170913039840",
+    "type": "Model"
+  },
+  "models/r88_cab_kasten.glb": {
+    "assetId": "112042969162574",
+    "type": "Model"
+  },
+  "models/r88_cab_lord.glb": {
+    "assetId": "96901247509524",
+    "type": "Model"
+  },
+  "models/r88_cab_puck.glb": {
+    "assetId": "94946794031702",
+    "type": "Model"
+  },
+  "models/r88_cab_sek.glb": {
+    "assetId": "90330539896830",
+    "type": "Model"
+  },
+  "models/r88_cab_stamm.glb": {
+    "assetId": "112736892149945",
+    "type": "Model"
+  },
+  "models/r88_cab_treff.glb": {
+    "assetId": "117954197443720",
+    "type": "Model"
+  },
+  "models/r88_evo30_t3.glb": {
+    "assetId": "128916967974115",
+    "type": "Model"
+  },
+  "models/r88_evo30_v3.glb": {
+    "assetId": "118981452664983",
+    "type": "Model"
+  },
+  "models/r88_funfer_t3.glb": {
+    "assetId": "72727572776793",
+    "type": "Model"
+  },
+  "models/r88_funfer_v3.glb": {
+    "assetId": "113503418837218",
+    "type": "Model"
+  },
+  "models/r88_kasten_t3.glb": {
+    "assetId": "118507241477369",
+    "type": "Model"
+  },
+  "models/r88_kasten_v3.glb": {
+    "assetId": "100771786350352",
+    "type": "Model"
+  },
+  "models/r88_lord_t3.glb": {
+    "assetId": "134333636298854",
+    "type": "Model"
+  },
+  "models/r88_lord_v3.glb": {
+    "assetId": "75949447459073",
+    "type": "Model"
+  },
+  "models/r88_puck_t3.glb": {
+    "assetId": "70998231222529",
+    "type": "Model"
+  },
+  "models/r88_puck_v3.glb": {
+    "assetId": "84645062368667",
+    "type": "Model"
+  },
+  "models/r88_sek_t3.glb": {
+    "assetId": "72488774990353",
+    "type": "Model"
+  },
+  "models/r88_sek_v3.glb": {
+    "assetId": "112311425013659",
+    "type": "Model"
+  },
+  "models/r88_stamm_t3.glb": {
+    "assetId": "132530776949418",
+    "type": "Model"
+  },
+  "models/r88_stamm_v3.glb": {
+    "assetId": "126099077597107",
+    "type": "Model"
+  },
+  "models/r88_treff_t3.glb": {
+    "assetId": "133793338969762",
+    "type": "Model"
+  },
+  "models/r88_treff_v3.glb": {
+    "assetId": "134132042869070",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
