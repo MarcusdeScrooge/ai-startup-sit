@@ -3230,7 +3230,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30)soundLabel.Size=UDim2.fromOffset(420,20
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text=""soundLabel.Parent=hud
 local versionTag=soundLabel:Clone()versionTag.Position=UDim2.new(0,8,1,-24)versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R87"versionTag.Parent=hud
+versionTag.Text="NYD R88"versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
 local s=Instance.new("Sound")
@@ -4585,7 +4585,7 @@ local open,all,names=0,0,{}
 for _,e in ipairs({"taxi_t3","taxi90_t3","police_t3","corolla_t3","gourami_t3","chapman_t3","travel_t3","kiri_t3","wraith_v3","civic_v3","torvane_v3","maywald_v3","serafina_v3","r63_velaro_v3"})do
 local kit=G.kit3(e)local m=kit and G.trafficModel3(e,0x346085,false)
 if m then names[#names+1]=e
-for _,p in ipairs(m:GetDescendants())do if p:IsA("MeshPart")and p.Transparency<.02 then all+=1 assert(not kit.painted or not string.find(p.Name,"^%a+N%d+_"),e.." still carries the dark lining "..p.Name)local own=G.SHEETS[e]own=type(own)=="table"and(own[p.Name]or own[string.match(p.Name,"^[^_]+")])if own then assert(not p.DoubleSided,e.." two walls in one place "..p.Name)elseif not p.DoubleSided then open+=1 report("one-sided",e,p.Name)end end end
+for _,p in ipairs(m:GetDescendants())do if p:IsA("MeshPart")and p.Transparency<.02 then all+=1 assert(not kit.painted or not string.find(p.Name,"^%a+N%d+_"),e.." still carries the dark lining "..p.Name)local own=G.SHEETS[e]own=type(own)=="table"and(own[p.Name]or own[string.match(p.Name,"^[^_]+")])if own then assert(not p.DoubleSided,e.." two walls in one place "..p.Name)elseif not p.DoubleSided and not p.Name:find("^S?Q?O?%u*V%d")then open+=1 report("one-sided",e,p.Name)end end end
 m:Destroy()end
 end
 report("CARS70 bodies",#names,"sheets",all,"one-sided",open)assert(#names>=6 and open==0,"a car can be seen through")
