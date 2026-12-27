@@ -1,4 +1,4 @@
-local PART={map=true}
+local PART={start=true,traffic=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4746,6 +4746,11 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("traffic",function()
+place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
+local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
+report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4771,28 +4776,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("map",function()
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(1)
-local L=G.life if not L then report("no city life")return end
-local n=0 for _,s in ipairs(R.extra)do n+=1 end
-local function frameCount()local g=pg:FindFirstChild("NYDLife")return g and#g:GetDescendants()or -1 end
-for _,view_ in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do
-VIEW=view_ frames(3)local t=os.clock()L.open()local d=os.clock()-t frames(3)
-local worst_=0
-for _,s in ipairs(R.extra)do if not s.desc then report('NO DESC',s.kind,s.name)end local a=os.clock()L.pick(s)worst_=math.max(worst_,os.clock()-a)end
-L.go(R.extra[1],true)L.pick(R.extra[1])frames(4)L.go(R.extra[12],true)frames(4)
-report("map",view_,"opened in",string.format("%.0f ms, %d objects, pick %.1f ms",d*1000,frameCount(),worst_*1000))L.close()frames(2)L.go(nil)
-end
-VIEW=Vector2.new(844,390)frames(3)
-report("places",n,"orders",#L.orders())
-local bad={}for _,s in ipairs(R.extra)do if s.kind=="shop"or s.kind=="fence"or s.kind=="race"then
-place({x=s.p.X,y=0,z=s.p.Z,yaw=0})flow.protect=flow.time+5 frames(8)local d=math.sqrt((v.x-s.p.X)^2+(v.z-s.p.Z)^2)if d>4 or math.abs(v.y)>1.5 then bad[#bad+1]=string.format("%s moved %.1f y %.1f",s.id,d,v.y)end end end
-report("drive-in places blocked",#bad,table.concat(bad," ; "))
-local s for _,q in ipairs(R.extra)do if q.id=="fence1"then s=q end end
-place({x=R.origin+2775,y=0,z=1990,yaw=math.pi/2})flow.protect=flow.time+9 local serial=v.serial
-for q=1,140 do flow.protect=flow.time+9 if v.speed<60 then v.speed=60 end frames(1,1/30,10)if v.x>s.p.X then break end end
-report("onto the pier: reached x",math.floor(v.x-R.origin),"target",math.floor(s.p.X-R.origin),"crashes",v.serial-serial,"y",string.format("%.1f",v.y))
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
