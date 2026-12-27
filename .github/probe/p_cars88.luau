@@ -1,4 +1,4 @@
-local PART={start=true,workshop64=true}
+local PART={cars88=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,102 +4627,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("workshop64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.3)end
-local W,Works=G.works,module("Works")local pr=H.profile[me]local ids={"hai","r63_sirocco","r63_velaro"}
-assert(W and pr,"workshop unavailable")
-local optimized=type(Works.previewRig)=="function"
-local have={}for _,m in ipairs(Motors)do have[m.id]=m end
-for _,id in ipairs(ids)do assert(have[id],"missing actual catalogue car "..id)pr.owned[id]=true end
-pr.cash=500000 player:SetAttribute("Cash",pr.cash)
-player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode({"studio","kanzo",ids[1],ids[2],ids[3]}))
-G.quality=1 flow.quality=1 G.automatic=false
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
-local function snapshot()
-local found={}
-local function remember(key,p)
-if not p:IsA("MeshPart")then return end
-local sa=p:FindFirstChildOfClass("SurfaceAppearance")
-local a={Color=p.Color,Material=p.Material,MaterialVariant=p.MaterialVariant,Reflectance=p.Reflectance,Transparency=p.Transparency,
-LocalTransparencyModifier=p.LocalTransparencyModifier,TextureID=p.TextureID,MeshId=p.MeshId,Size=p.Size,Surface=sa~=nil}
-if sa then
-a.Tint=sa.Color
-for _,k in ipairs({"ColorMap","NormalMap","MetalnessMap","RoughnessMap"})do local ok,v=pcall(function()return sa[k]end)if ok then a[k]=v end end
-end
-assert(not found[key],"duplicate snapshot key "..key)found[key]=a
-end
-for _,k in ipairs(rig.skin.parts or{})do
-if k.e.cat=="P"or k.e.cat=="K"or k.e.cat=="C"or k.e.cat=="G"or k.e.cat=="I"then remember("body:"..k.part.Name,k.part)end
-end
-for i,w in ipairs(rig.wheels or{})do for j,p in ipairs(w.model:GetDescendants())do
-if p:IsA("MeshPart")then remember("wheel:"..i..":"..j..":"..p.Name,p)end
-end end
-if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static or{})do
-if p.Name:match("^C_leather_")or p.Name:match("^C_soft_")or p.Name:match("^C_fabric_")or p.Name:match("^C_wood_")or p.Name:match("^C_carbon_")then remember("cabin:"..p.Name,p)end
-end end
-return found
-end
-local function parity(a,b,label)
-local n=0 for name,x in pairs(a)do
-local y=b[name]assert(y,label..": part missing "..name)
-for k,v in pairs(x)do assert(y[k]==v,label..": "..name.." "..k.." differs")end
-for k,v in pairs(y)do assert(x[k]==v,label..": "..name.." "..k.." extra")end
-n+=1
-end
-for name in pairs(b)do assert(a[name],label..": extra part "..name)end
-return n
-end
-local function metric(ts)table.sort(ts)local sum=0 for _,t in ipairs(ts)do sum+=t end return string.format("mean %.3f ms median %.3f worst %.3f",sum/#ts,ts[math.ceil(#ts/2)],ts[#ts])end
-local T=W.test
-for _,id in ipairs(ids)do
-G.estateNet:FireServer("tune",id)wait_(1.5)
-assert(spec.id==id and rig.kit and rig.kit.v3,"actual source vehicle did not enter studio "..id)
-command("works")frames(3)assert(W.open,"workshop did not open")
-local cargo=pr.cash local raw=player:GetAttribute("Mods")
-local slots={{"finish",2,3},{"rims",3,4},{"cal",2,4},{"chrome",2,3},{"glass",2,3},{"trim",4,5},{"upholstery",3,4},{"cabintrim",2,3}}
-for _,q in ipairs(slots)do
-local slot,a,b=q[1],q[2],q[3]
-if Works.fits(spec,slot)then
-T.slot(slot)frames(5)
-if(slot=="upholstery"or slot=="cabintrim")and id=="hai"then
-local until_=os.clock()+15
-while not(rig.cabin and rig.cabin.inside)and os.clock()<until_ do wait_(.25)frames(4)end
-assert(rig.cabin and rig.cabin.inside,"real legacy cabin unavailable")
-end
-local original=rig local initialSpec=spec local born=rig.body.PrimaryPart
-local ts={}local first,n=nil,0
-for i,opt in ipairs({a,b,a,b,a})do
-local t=os.clock()T.pick(opt)ts[#ts+1]=(os.clock()-t)*1000
-if rig==original then n+=1 end
-frames(3)
-assert(spec.accel==initialSpec.accel and spec.top==initialSpec.top,"cosmetic preview changed drivetrain")
-if i==1 then first=snapshot()elseif i==3 or i==5 then parity(first,snapshot(),"cumulative "..id.." "..slot)end
-end
-if optimized then assert(n==5 and rig.body.PrimaryPart==born,"cosmetic preview rebuilt actual rig "..id.." "..slot)else assert(n==0,"baseline unexpectedly reused")end
-local direct=snapshot()
-spawn()frames(3) 
-local parts=parity(direct,snapshot(),"full-rebuild parity "..id.." "..slot)
-report("WORKSHOP64",id,slot,"reused",n,"matching parts",parts,metric(ts))
-end
-end
-assert(pr.cash==cargo and player:GetAttribute("Mods")==raw,"preview changed wallet or save")
-T.slot("engine")T.pick(1)frames(2)local r=rig local stock=spec.accel
-T.pick(2)frames(3)assert(rig~=r and spec.accel>stock,"engine did not rebuild/tune")T.pick(1)frames(2)
-T.slot("trim")T.pick(4)frames(3)r=rig T.pick(2)frames(3)assert(rig~=r,"carbon must rebuild")r=rig T.pick(4)frames(3)assert(rig~=r,"carbon rollback must rebuild")
-T.slot("upholstery")T.pick(4)T.buy()wait_(.8)
-assert(W.mine(id).upholstery==4 and pr.cash==cargo-Works.price(spec,"upholstery",4),"purchase or save failed")
-T.pick(3)frames(3)W.close()frames(4)
-assert(not G.workshopCabin and G.mods.upholstery==4,"preview leaked after closing")
-command("works")frames(3)T.slot("upholstery")frames(4)
-local installed=snapshot()T.pick(4)frames(3)parity(installed,snapshot(),"saved installation "..id)
-W.close()command("park")wait_(1.4)
-end
-H.dirty[me]=true H.saveWallet(me)
-local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-for _,id in ipairs(ids)do assert(d.life.mods[id].on.upholstery==4,"saved appearance missing "..id)end
-report("WORKSHOP64","all real source/legacy cosmetic states matched full rebuild; physics/carbon fallback and saved rollback passed",optimized)
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4794,6 +4698,28 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("cars88",function() 
+local V=Vector3.new local ids={"puck","kasten","stamm","lord","treff","funfer","sek","evo30"}local d_ for _,d in ipairs(R.dealers)do if d.id=="yard"then d_=d end end assert(d_ and d_.open)
+local E_,Y=module("Estate"),module("Yard")local stock=E_.stock(Motors,d_.class)assert(#stock==8,"stock "..#stock)local last=0 local value=module("Life").value
+for k,i in ipairs(stock)do local m=Motors[i]assert(m.id==ids[k],m.id)assert(m.price>last and m.price<=26000)last=m.price report("CARS88",m.title,m.series,m.price,"stolen",value(m),"top",m.top)assert(value(m)<m.price*.75,"cheaper to steal than sense")end
+local cheap=1e9 for i,m in ipairs(Motors)do if not m.hidden and not m.street and(m.price or 0)>0 then cheap=math.min(cheap,m.price)end end assert(cheap==9000)
+local t0=os.clock()while not(G.kit3("evo30_v3")and G.kit3("evo30_t3"))and os.clock()-t0<60 do wait_(.5)end
+for _,id in ipairs(ids)do
+local a,b=G.kit3(id.."_v3"),G.kit3(id.."_t3")assert(a and b,"no body "..id)local m=G.trafficModel3(id.."_t3",0x1265E0)assert(m,"no street car "..id)local n,paint,glass,tris=0,0,0,0
+for _,p in ipairs(m:GetDescendants())do if p:IsA("BasePart")then n+=1 if p:GetAttribute("Glass")or p.Transparency>.2 and p.Transparency<1 then glass+=1 end end end
+local ext=G.V3[id.."_t3"].dims report("CARS88 street",id,"parts",n,"glass",glass,string.format("%.1f x %.1f x %.1f",ext.width,ext.height,ext.rear-ext.front))assert(n>12 and glass>=1 and ext.rear-ext.front>14 and ext.rear-ext.front<19 and ext.height>4.5 and ext.height<6)m:Destroy()
+end
+local fr=E_.frame(R,d_)local ch=onFoot((fr*CFrame.new(0,4,-60)).Position)live_(2)local rp=OverlapParams.new()rp.FilterDescendantsInstances={ch}rp.FilterType=Enum.RaycastFilterType.Exclude
+local yard=workspace:WaitForChild("NYDHall_yard",30)assert(yard)report("CARS88 parts of the yard",#yard:GetDescendants())
+local function free(a,b,size)local bad local n=math.ceil((b-a).Magnitude/2)for j=0,n do local p=a:Lerp(b,j/n)for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p),size,rp))do if o.CanCollide and o.Size.Y>.5 and not o:IsA("Terrain")then bad=o.Name.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)end end end return bad end
+for _,q in ipairs({-1,1})do local bad=free(V(q*30,3.2,-116),V(q*30,3.2,-100),V(17,5,2))assert(not bad,"gate shut: "..tostring(bad))bad=free(V(q*30,3.2,-100),V(q*24,3.2,-6),V(3,5,3))assert(not bad,"way shut: "..tostring(bad))end
+local lamps=0 for _,l in ipairs(yard:GetDescendants())do if l:IsA("Light")then lamps+=1 end end assert(lamps<=14,"lamps "..lamps)
+local y=G.yard assert(y)local home=(fr*Y.DANCER).Position local eye=home+V(40,10,0)y.frame(0,eye)local man=workspace:FindFirstChild("NYDTubeMan")assert(man)local top0,top1,wide=1e9,0,0
+for i=0,600 do y.frame(i/20,eye)assert((y.pts[1]-home).Magnitude<2.2)for k=2,10 do assert(y.pts[k].Y>home.Y+.4,"under the ground")wide=math.max(wide,((y.pts[k]-home)*V(1,0,1)).Magnitude)end top0,top1=math.min(top0,y.pts[10].Y-home.Y),math.max(top1,y.pts[10].Y-home.Y)end
+report("CARS88 tube man",string.format("top %.1f..%.1f, leans %.1f",top0,top1,wide),"parts",#man:GetChildren())assert(top1>14 and top0<13 and wide<15)y.frame(31,home+V(600,0,0))assert(not workspace:FindFirstChild("NYDTubeMan"))
+for _,id in ipairs(ids)do local o=Instance.new("Model")o:SetAttribute("Kit",id.."_t3")local i=G.kindOf(o,1)assert(Motors[i].id==id,"stolen "..id.." is "..tostring(Motors[i].id))o:Destroy()end
+player:SetAttribute("OnFoot",false)frames(4)report("CARS88 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)

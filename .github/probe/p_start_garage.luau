@@ -1,4 +1,4 @@
-local PART={start=true,leakgarage64=true}
+local PART={start=true,garage=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,101 +4627,16 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("leakgarage64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local E,W,Works=G.estate,G.works,module("Works")local pr=H.profile[me]
-assert(E and W and E.previewStats and pr,"real garage/estate unavailable")
-local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}
-local owned={"studio"}
-for _,id in ipairs(ids)do
-local m for _,q in ipairs(Motors)do if q.id==id then m=q break end end
-assert(m and Motors.sourceReady(m),"real model unavailable "..id)pr.owned[id]=true owned[#owned+1]=id
-end
-assert(me.UserId==1234567,"stand-in only; do not touch live wallet")
-local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)local career=H.career if career then career.leave(me)end
-local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
-econ.add=function(p,a,r)if p==me or p and p.UserId==me.UserId then writes[#writes+1]=tostring(r)..":"..tostring(a)end return origAdd(p,a,r)end
-local http=REAL:GetService("HttpService")local cash=pr.cash local rawMods=player:GetAttribute("Mods")
-local lifeMods=pr.life and pr.life.mods
-local function clone(t)if type(t)~="table"then return t end local o={}for k,v in pairs(t)do o[k]=clone(v)end return o end
-local function equal(a,b)if type(a)~=type(b)then return false elseif type(a)~="table"then return a==b end for k,v in pairs(a)do if not equal(v,b[k])then return false end end for k in pairs(b)do if a[k]==nil then return false end end return true end
-local savedMods=clone(lifeMods)
-player:SetAttribute("Owned",http:JSONEncode(owned))G.quality=1 flow.quality=1 G.automatic=false flow.enabled=false
-local function waitFor(fn,timeout,label)local t=os.clock()repeat if fn()then return end wait_(.2)until os.clock()-t>timeout assert(fn(),label)end
-local function destroyed(m,label)assert(m and m.Parent==nil and#m:GetDescendants()==0,label.." old instance retained/unparented clone")end
-local function driverCount()local n=0 for _,m in ipairs(vehicles:GetChildren())do if m:IsA("Model")and m.Name=="Driver"then n+=1 end end return n end
-local function bays()
-local out,n,holders={},0,{}
-for key,s in pairs(E.shown)do if key:sub(1,3)=="bay"then
-local id=Motors[s.i].id assert(not out[id]and s.m.Parent==workspace and s.holder and s.holder.Parent==workspace and not holders[s.holder],"duplicate/stale bay")
-out[id]=s holders[s.holder]=true n+=1
-end end
-local h=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="NYDMyCar"then h+=1 end end
-assert(h==n,"orphaned bay holders "..h.."/"..n)
-return out,n
-end
-local function heap(label)
-local removed=0 for p in pairs(prompts)do if not p.Parent then prompts[p]=nil removed+=1 end end
-local ok,h=pcall(gcinfo)local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
-report("LEAKGARAGE64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","pruned dead test prompts",removed)
-end
-local oldRoot,oldBuild=G.root,G.trafficModel3 local capture,threads={},{}local armed,paused=false,false
-G.root=function(parent,name)
-local m=oldRoot(parent,name)
-if threads[coroutine.running()]and name=="Traffic"then capture[#capture+1]=m end
-return m
-end
-G.trafficModel3=function(name,paint,driver,mods,slice)
-local th=coroutine.running()local scoped=armed and driver==false and type(slice)=="function"and name=="r63_sirocco_v3"
-if scoped then
-armed=false threads[th]=true local original=slice local n=0
-slice=function()n+=1 if n==3 then paused=true task.wait(.6)end return original()end
-end
-local ok,m=pcall(oldBuild,name,paint,driver,mods,slice)
-if scoped then threads[th]=nil end if not ok then error(m)end return m
-end
-local ok,err=xpcall(function()
-local go=press("паркинг")or press("Паркинг")assert(go,"real parking prompt unavailable")go()
-waitFor(function()local _,n=bays()return n==#ids end,18,"five real parked cars unavailable")
-heap("warm")local stockCount,uiCount local uiSeen={}
-for cycle=1,5 do
-G.estateNet:FireServer("tune","r63_sirocco")waitFor(function()return garage and spec.id=="r63_sirocco"and player:GetAttribute("WorkshopCar")=="r63_sirocco"end,7,"did not enter actual studio")
-wait_(.3)assert(driverCount()==1,"duplicate current rig before preview")
-local baseline=#car:GetDescendants()local guiN=0 for _,q in ipairs(pg:FindFirstChild("NewYorkDrive"):GetDescendants())do if not q:FindFirstAncestor("Sheet")then guiN+=1 end end
-if stockCount then assert(baseline==stockCount,"same stock garage rig grew")if guiN~=uiCount then local l={}for _,q in ipairs(pg:FindFirstChild("NewYorkDrive"):GetDescendants())do if not uiSeen[q]then l[#l+1]=q:GetFullName():sub(-70)end end report("LEAK64 new in the garage UI",guiN-uiCount,table.concat(l," | "):sub(1,600))end assert(guiN==uiCount,"same garage UI grew")else stockCount,uiCount=baseline,guiN for _,q in ipairs(pg:FindFirstChild("NewYorkDrive"):GetDescendants())do uiSeen[q]=true end end
-command("works")frames(3)assert(W.open,"workshop failed to open")
-for _,q in ipairs({{"finish",2,3},{"rims",3,4},{"cal",2,4},{"upholstery",3,4}})do
-assert(Works.fits(spec,q[1]))W.test.slot(q[1])frames(3)local prior=car local n=#prior:GetDescendants()
-for _,opt in ipairs({q[2],q[3],q[2],q[3],q[2]})do W.test.pick(opt)frames(2)assert(car==prior and#car:GetDescendants()==n,"cosmetic click cloned/grows same real rig "..q[1])end
-end
-W.test.slot("engine")W.test.pick(1)frames(2)local previous=car W.test.pick(2)frames(2)
-assert(car~=previous,"physical option failed to rebuild")destroyed(previous,"physical rebuild")
-previous=car W.close()frames(3)assert(not W.open and not G.workshopCabin and G.workshopCapture==nil and G.workshopCaptureThread==nil,"preview state retained")
-destroyed(previous,"close preview")assert(driverCount()==1,"duplicate current rig after preview")
-G.estateNet:FireServer("back")waitFor(function()local _,n=bays()return not garage and n==#ids end,18,"return to five bays failed")
-local before=bays()local beforeCancel=E.previewStats.canceled
-local char=player.Character local root=char.HumanoidRootPart local cf=root.CFrame local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
-capture={}armed=true paused=false player:SetAttribute("Mods",http:JSONEncode({r63_sirocco={upholstery=cycle%2==0 and 4 or 3}}))
-waitFor(function()return paused and#capture==1 end,5,"did not pause actual background clone")
-local canceledRoot=capture[1]assert(canceledRoot.Parent==nil and#canceledRoot:GetDescendants()>0,"actual partial clone not captured")
-player:SetAttribute("InParking",false)player:SetAttribute("InApartment",false)near(Vector3.new(R.origin-4200,0,-1700))
-waitFor(function()local _,n=bays()return n==0 and E.previewStats.canceled>beforeCancel and#canceledRoot:GetDescendants()==0 end,6,"old garage/background clone survived teleport")
-destroyed(canceledRoot,"canceled partial background")
-for _,s in pairs(before)do destroyed(s.m,"old parked model")destroyed(s.holder,"old parking holder")end
-capture={}before=nil canceledRoot=nil
-player:SetAttribute("Mods",rawMods)root.CFrame=cf player:SetAttribute("InApartment",room)player:SetAttribute("InParking",park)
-waitFor(function()local _,n=bays()return n==#ids end,18,"reenter real bays failed")
-assert(pr.cash==cash and#writes==0 and(pr.life and pr.life.mods)==lifeMods and equal(pr.life and pr.life.mods,savedMods),"preview wrote wallet or persistent upgrade")
-report("LEAKGARAGE64 cycle",cycle,"stock descendants",baseline,"garage UI descendants",guiN,"bays",#ids,"actual canceled partial roots",1,"current driver",driverCount())heap(cycle)
-end
-report("LEAKGARAGE64 PASS","5 real studio/park cycles, 100 cosmetic clicks, 5 physical rebuilds, 5 canceled partial clones, 25 destroyed old bays/holders, invariant scoped counts, no wallet/save mods")
-end,function(e)return debug.traceback(tostring(e),2)end)
-G.root=oldRoot G.trafficModel3=oldBuild econ.add=origAdd pr.daily=oldDaily if career then career.join(me)end
-assert(ok,err)
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
+guard("garage",function()
+frames(3)VIEW=Vector2.new(844,390)toGarage()frames(20)
+local names={}
+for i=1,#Motors do if not Motors[i].hidden then index=i paint=Motors[i].color spawn()frames(6)names[#names+1]=Motors[i].name..(rig.kit and rig.kit.v3 and ""or "(NO KIT)")end end
+report("garage cars",table.concat(names,", "))
+for _,k in ipairs({"paint3","rims","soft","soft","effects","effects","stats","stats","zoom","traffic","traffic","bay","bay","tune","credits","credits","tune"})do command(k)frames(2)end
+end)
 index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0

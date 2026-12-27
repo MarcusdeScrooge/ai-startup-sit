@@ -1,4 +1,4 @@
-local PART={inside82=true}
+local PART={start=true,winter93=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,34 +4673,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("inside82",function() 
-VIEW=Vector2.new(1180,820)local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local t=os.clock()local function got()local n=0 for _,c in ipairs(shelf:GetChildren())do if c.Name:sub(1,4)=="cab_"then n+=1 end end return n end
-repeat task.wait(1)until got()>=55 or os.clock()-t>50 report("INSIDE82 cabins on the shelf",got(),string.format("after %.0f s",os.clock()-t))
-local function seen(p)return p:IsDescendantOf(workspace)and p.Transparency<1 and p.LocalTransparencyModifier<1 end
-local bad,rows,slow,most,lone=0,0,0,0,{}local shared={}
-for i,m in ipairs(Motors)do if(m.street or not m.hidden)and m.asset and not m.sourceCabin and not m.hatch and G.sourceReady(m)then 
-index=i cameraMode=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 flow.protect=flow.time+3 frames(4)task.wait()
-local why=""local kit=rig.kit if not kit or not kit.v3 then report("INSIDE82 no kit",m.id)continue end rows+=1
-local have,plain_={},0 for _,k in ipairs(rig.skin.parts)do local n=k.e.part.Name local q=n:match("^(SI)6%d_")or n:match("^(HI)%d_")or n:match("^(OLI)%d_")or n:match("^(ORI)%d_")if q and seen(k.part)then local pic=""pcall(function()pic=k.part.TextureID end)if pic~=""then have[q]=(have[q]or 0)+1 else plain_+=1 end end end
-for _,q in ipairs({"SI","HI"})do if not have[q]then why..=" no "..q end end if m.asset~="lct"and not(have.OLI and have.ORI)and not(kit.meta.doors==nil)then why..=" door cards "..(have.OLI and 1 or 0).."+"..(have.ORI and 1 or 0)end
-local st=kit.meta.steer if not st then why..=" no wheel place"end
-local h=rig.skin.helm and rig.skin.helm[1]if h and st then local at=rig.body.PrimaryPart.CFrame:PointToObjectSpace(h.part.Position)local off=(at-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude if off>.35 then why..=string.format(" wheel %.2f off",off)end else why..=" wheel does not turn"end
-cameraMode=3 t=os.clock()setMode()local build=(os.clock()-t)*1000 frames(4)local c=rig.cabin
-if not c or not c.model or not c.inside then why..=" no cabin"else
-local want="cab_"..(m.cabin or m.street and m.asset or m.id)if not c.d.kit or(m.street and c.d.kit~=want)then why..=" cabin of "..tostring(c.d.kit)end if m.street and not m.cabin then shared[c.d.kit]=(shared[c.d.kit]or 0)+1 end
-local wheel,parts,own=0,0,0 for _,q in ipairs(c.turning)do if seen(q.p)then wheel+=1 end end for _,q in ipairs(c.model:GetDescendants())do if q:IsA("BasePart")then parts+=1 end end
-for _,k in ipairs(rig.skin.parts)do if seen(k.part)and(k.e.cat=="I"or k.e.cat=="N"or k.e.kind=="helm")then own+=1 end end
-if wheel==0 then why..=" no wheel inside"end if own>0 then why..=" "..own.." pieces of the light inside in the eye"end if parts<18 then why..=" only "..parts.." parts"end if st and(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude>.6 then why..=string.format(" two places of the wheel %.2f",(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude)end
-local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)if(eye-c.eyeAt).Magnitude>.45 then why..=string.format(" eye %.2f off",(eye-c.eyeAt).Magnitude)end most=math.max(most,parts)
-end
-slow=math.max(slow,build)cameraMode=1 setMode()frames(2)local lost=0 for _,k in ipairs(rig.skin.parts)do if k.e.part.Name:find("^SI6")and not seen(k.part)then lost+=1 end end if lost>0 then why..=" inside does not come back"end
-if why~=""then bad+=1 report("INSIDE82",m.id,why)end
-end end
-for k,n in pairs(shared)do if n>1 then lone[#lone+1]=k end end report("INSIDE82 cars",rows,"with a fault",bad,"cabins used twice",table.concat(lone," "),"parts at most",most,string.format("built in %.1f ms at most",slow))
-local kits,noin,off,pieces=0,{},0,{}for name,kit in pairs(G.kits or{})do if name:find("_t3$")or name:find("_v3$")then kits+=1 local n=0 for _,e in ipairs(kit.body or{})do if e.part and e.part.Name:find("^SI6")then n+=1 end end if n==0 then noin[#noin+1]=name end end end
-report("INSIDE82 kits",kits,"without an inside",#noin,table.concat(noin," "))
-assert(rows>40 and bad==0,"inside")report("INSIDE82 PASS")
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4726,6 +4698,37 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("winter93",function() 
+local V=Vector3.new local W=module("Winter")local S=H.atelier.winter local ch=player.Character local t0=os.clock()
+assert(W.weeks(os.time({year=2026,month=12,day=27,hour=12}))and W.weeks(os.time({year=2027,month=1,day=14,hour=12}))and not W.weeks(os.time({year=2027,month=1,day=16,hour=12}))and not W.weeks(os.time({year=2026,month=7,day=4,hour=12})),"wrong weeks")
+report("WINTER93 season",G.winter,S~=nil,G.snow~=nil)assert(G.winter and S and G.snow,"no winter")
+local shelf=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
+while not G.treeKit(true)and os.clock()-t0<70 do wait_(1)end
+local src=shelf:FindFirstChild("r93_plane_snow")for _,p in ipairs(src and src:GetDescendants()or{})do if p:IsA("MeshPart")then local sa=p:FindFirstChildOfClass("SurfaceAppearance")local a,b,c=p.CFrame:ToOrientation()report("WINTER93 import",p.Name,tostring(p.Size),tostring(p.Position),string.format("%.2f %.2f %.2f",a,b,c),sa and sa.AlphaMode.Name or "no surface",p.TextureID,p.RenderFidelity.Name,p.DoubleSided)end end
+while not G.snow.ready and os.clock()-t0<90 do wait_(1)end assert(G.snow.ready,"no big tree")
+assert(G.treeKit(true),"the trees have not come")
+do local m=Instance.new("Model")m.Parent=workspace for _,h in ipairs({8,30})do for id=0,8 do local p=G.shoot(m,CFrame.new(0,0,0),h,id,3)local sa=p:FindFirstChildOfClass("SurfaceAppearance")assert(sa and sa.AlphaMode==Enum.AlphaMode.Transparency,"white cards instead of leaves")local low=p.Position.Y-p.Size.Y/2 assert(low<0 and low>-h*.08 and p.Position.Y+p.Size.Y/2>h*.85 and p.Position.Y+p.Size.Y/2<h*1.4,string.format("a tree of %d stands from %.1f to %.1f",h,low,p.Position.Y+p.Size.Y/2))end end m:Destroy()local sa=G.snow.tree:FindFirstChildOfClass("SurfaceAppearance")assert(sa and sa.AlphaMode==Enum.AlphaMode.Transparency,"the big tree is not cut out")end
+local foot=W.tree(R)local star=G.snow.star assert(math.abs(foot:PointToObjectSpace(star.Position).Y-(1.0258*W.TALL+W.RISE))<.1 and G.snow.tree.Position.Y-G.snow.tree.Size.Y/2>.8,"the tree stands in the ground")report("WINTER93 star",tostring(foot:PointToObjectSpace(star.Position)),"tree",tostring(foot:PointToObjectSpace(G.snow.tree.Position)))
+local x=shelf:FindFirstChild("r93_xmas")for _,p in ipairs(x:GetDescendants())do if p:IsA("MeshPart")then report("WINTER93 xmas import",p.Name,tostring(p.Size),tostring(p.Position))end end
+local function at_(cf)ch:PivotTo(cf)for _=1,10 do frames(2)task.wait(.05)end end
+player:SetAttribute("InParking",nil)player:SetAttribute("InApartment",nil)footAction()wait_(1.5)if not street.on then footAction()wait_(1.5)end report("WINTER93 on foot",street.on)
+at_(foot*CFrame.new(-25,3.5,23))local r=ch.HumanoidRootPart
+local count,ballsOf,snow,grass=0,0,0,0 local t1=os.clock()
+while os.clock()-t1<25 do frames(6,1/20)task.wait(.1)end
+for _,p in ipairs(workspace:GetDescendants())do if p:IsA("MeshPart")and p.Name=="Tree"then count+=1 elseif p:IsA("BasePart")then if p.Material==Enum.Material.LeafyGrass and p:IsA("Part")and p.Shape==Enum.PartType.Ball then ballsOf+=1 elseif p.Material==Enum.Material.Snow then snow+=1 elseif p.Material==Enum.Material.Grass then grass+=1 if grass<9 then report("WINTER93 grass",p:GetFullName(),tostring(p.Size))end end end end
+report("WINTER93 trees",count,"old round crowns left",ballsOf,"snow",snow,"grass",grass)report("WINTER93 exchanged",G.grown)assert(count>12 and snow>0 and ballsOf<count,"the city has not changed")
+local pr=H.profile[me]pr.life.gift=nil local day=os.time({year=2026,month=12,day=27,hour=12})local cash=pr.cash
+assert(S.gift(me,day)==2500 and S.gift(me,day)=="late"and pr.cash==cash+2500,"first present")assert(S.gift(me,day+86400)==5000 and S.gift(me,day+3*86400)==2500,"the row of days")
+assert(S.gift(me,os.time({year=2027,month=1,day=1,hour=12}))==20270,"New Year")for i=2,9 do S.gift(me,os.time({year=2027,month=1,day=i,hour=12}))end assert(pr.life.gift.n==9,"row "..pr.life.gift.n)
+at_(foot*CFrame.new(0,3.5,70))assert(S.gift(me,day)=="far","a present from afar")pr.life.gift=nil pr.cash=cash
+for i=1,8 do frames(2,1/20)task.wait(.05)end report("WINTER93 button",G.snow.button.Visible,tostring(G.snow.button.Position),tostring(G.snow.button.Size))assert(G.snow.button.Visible,"no button at the tree")
+local id=S.throw(me,V(0,.1,-1))assert(type(id)=="number"and S.throw(me,V(0,.1,-1))==false,"no pause between throws")assert(not S.throw(me,V(0,0,0)),"empty direction")
+local t2=os.clock()while S.balls[id]and os.clock()-t2<6 do task.wait(.05)frames(1,1/20)end assert(not S.balls[id],"a snowball flies for ever")report("WINTER93 snowball",string.format("%.1f s",os.clock()-t2))
+G.snow.splash()assert(#G.snow.patches==7)for i=1,40 do frames(1,1/20)end assert(#G.snow.patches==0,"snow stays on the screen")
+at_(foot*CFrame.new(0,3.5,420))for i=1,8 do frames(2,1/20)task.wait(.05)end assert(not G.snow.button.Visible,"the button is there far from the tree")
+task.wait(.5)assert(not S.throw(me,V(0,.1,-1)),"a snowball in the middle of the city")
+G.snow.midnight()report("WINTER93 snowfall",G.light.snow,workspace:FindFirstChild("NYDSnow")~=nil,"rain",G.light.rain)assert(G.light.rain==0,"rain in winter")report("WINTER93 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
