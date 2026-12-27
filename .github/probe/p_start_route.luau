@@ -1,4 +1,4 @@
-local PART={start=true,cash=true,truck80=true,route=true}
+local PART={start=true,route=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4475,17 +4475,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("truck80",function() 
-local t0=os.clock()while not(G.truckReady("cash")and G.truckReady("swat"))and os.clock()-t0<60 do task.wait(.5)end
-for _,kind in ipairs({"cash","swat"})do local m=G.truck(kind,0x27463F)assert(m,"no truck")local pv=m:GetPivot()local z={}local wide={}
-for _,p in ipairs(m:GetChildren())do if p:IsA("BasePart")then local r=pv:PointToObjectSpace(p.Position)local s=p.Size if p.Name=="Tail"then z.tail=r.Z elseif p.Name=="Bumper"then z.bumper=r.Z elseif p.Name=="Glass"then z.glass=r.Z elseif p.Name:find("^Tire_")then z[p.Name]=r.Z wide[p.Name]=s.X elseif p.Name=="Paint"then z.a,z.b=r.Z-s.Z/2,r.Z+s.Z/2 end end end
-report("TRUCK80",kind,"tail",string.format("%.1f",z.tail),"glass",string.format("%.1f",z.glass),"body",string.format("%.1f..%.1f",z.a,z.b),"tyres",string.format("FL %.1f x%.1f RL %.1f x%.1f FR %.1f RR %.1f",z.Tire_FL,wide.Tire_FL,z.Tire_RL,wide.Tire_RL,z.Tire_FR,z.Tire_RR))
-assert(z.tail>0,"tail lamps in front")m:Destroy()end
-local a=nil for _=1,40 do place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})flow.protect=flow.time+3 frames(6)task.wait(.1)if G.cityLeft()==0 then break end end
-local K=G.convoy a=flow:cash(v,module("Convoy").PAINT,module("Convoy").LINES)if a then for _=1,900 do v.speed=0 place({x=a.x-math.sin(a.yaw)*60,y=0,z=a.z+math.cos(a.yaw)*60,yaw=a.yaw})flow.protect=flow.time+3 flow.arrivalUntil=flow.time+1 frames(1,1/30,10)if a.obj and a.velocity>8 then break end end end
-if a and a.obj then local tail for _,p in ipairs(a.obj:GetChildren())do if p.Name=="Tail"then tail=p end end local back=(tail.Position-a.obj:GetPivot().Position)local d=back.X*math.sin(a.yaw)-back.Z*math.cos(a.yaw)report("TRUCK80 drives",math.floor(a.velocity),"tail lamps along the way",string.format("%.1f",d))assert(d<0,"drives backwards")else report("TRUCK80 not seen driving")end
-report("TRUCK80 PASS")
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4503,47 +4492,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("cash",function() 
-local V=Vector3.new local S,K=H.convoy,G.convoy local Gu=H.guards assert(S and K and Gu,"module missing")local pr=H.profile[me]
-local t0=os.clock()while not(G.truckReady and G.truckReady("cash"))and os.clock()-t0<40 do task.wait(.5)end assert(G.truckReady("cash"),"truck not loaded")
-if player:GetAttribute("OnFoot")then player:SetAttribute("OnFoot",false)frames(6)end
-index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()player:SetAttribute("Wanted",0)place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})frames(5)
-if player:GetAttribute("CashTruck")==nil then S.offer(me)end
-local first for q=1,1800 do frames(1,1/30,10)if q%6==0 then task.wait()end if K.car and not first then first=q report("CASH truck in traffic after",string.format("%.1f s",q/30),"distance",math.floor(math.sqrt((K.car.x-v.x)^2+(K.car.z-v.z)^2)),"drawn already",K.car.obj~=nil)assert(not K.car.obj,"appeared in sight")end if first and q>first+900 then break end end
-assert(first and K.car,"no truck in the traffic")
-local a=K.car local x0,z0=a.x,a.z local seen local far,tr=0,os.clock()while os.clock()-tr<34 and far<200^2 do frames(1,1/30)task.wait()if K.car~=a then break end far=math.max(far,(a.x-x0)^2+(a.z-z0)^2)end a=K.car assert(a)report("CASH driven in",string.format("%.0f s",os.clock()-tr),math.floor(math.sqrt(far)),"speed",math.floor(a.velocity),"why",a.why,"leader",a.lead~=nil,"extra",a.extra)x0,z0=a.x,a.z
-for q=1,2400 do v.speed=0 place({x=a.x+math.cos(a.yaw)*16-math.sin(a.yaw)*46,y=0,z=a.z+math.sin(a.yaw)*16+math.cos(a.yaw)*46,yaw=a.yaw})flow.protect=flow.time+3 flow.arrivalUntil=flow.time+1 frames(1,1/30,10)if q%6==0 then task.wait()end if a.obj then seen=seen or q if q>seen+200 then break end end end
-if not(a.obj and a.cash)then report("CASH why",a.cash~=nil,"dist",math.floor(math.sqrt((a.x-v.x)^2+(a.z-v.z)^2)),"v",math.floor(v.x-R.origin),math.floor(v.z),"truck",math.floor(a.x-R.origin),math.floor(a.z),"enabled",flow.enabled,"closed",flow.closed,"test",flow.test,"preview",flow.preview,"foot",player:GetAttribute("OnFoot"),street.on,"apt",player:GetAttribute("InApartment"),"limbo",G.limbo,"ready",G.truckReady("cash"),"q",G.quality,"pool",flow.pool[40]and#flow.pool[40],"hidden",a.hidden,"K",K.car==a,"wreck",a.wreck,"drv",a.driverState)end
-assert(a.obj and a.cash,"truck never drawn")local box,size=a.obj:GetBoundingBox()local kit=a.obj:GetAttribute("Kit")
-report("CASH drawn",kit,string.format("%.1fx%.1fx%.1f",size.X,size.Y,size.Z),"driven",math.floor(math.sqrt((a.x-x0)^2+(a.z-z0)^2)),"speed",math.floor(a.velocity),"driver",a.driverActor~=nil)assert(kit=="r73_cash")
-local spare=0 for _,b in ipairs(flow.cars)do if b~=a and b.obj and b.obj:GetAttribute("Kit")=="r73_cash"then spare+=1 end end assert(spare==0,"another car took the truck's body")
-player:SetAttribute("Wanted",0)pr.owned.rifle=true local cash0=player:GetAttribute("Cash")
-local ch=onFoot(V(a.x+math.cos(a.yaw)*26,3.6,a.z+math.sin(a.yaw)*26))local t9=os.clock()while not a.obj and os.clock()-t9<12 do ch:PivotTo(CFrame.new(a.x+math.cos(a.yaw)*26,3.6,a.z+math.sin(a.yaw)*26))live_(.2)end assert(a.obj,"gone when one steps out")
-local hitPart for _,p in ipairs(a.obj:GetChildren())do if p:IsA("BasePart")and p.Name=="Paint"then hitPart=p end end
-assert(flow:shot(hitPart,hitPart.Position,1,V(1,0,0)))assert(a.cash.hit)
-local t1=os.clock()while#S.scenes==0 and os.clock()-t1<8 do live_(.2)ch.Humanoid.Health=100 end
-local s=S.scenes[1]assert(s,"the server did not take the truck over")report("CASH stopped after",string.format("%.1f s",os.clock()-t1),"stars",player:GetAttribute("Wanted"),"bags",table.concat(s.bags," "),"sum",s.bags[1]+s.bags[2]+s.bags[3])
-assert(player:GetAttribute("Wanted")>=2 and player:GetAttribute("CashTruck")==nil)
-live_(.5)local d for _,q in pairs(K.drawn)do d=q end assert(d and d.body and not a.cash and K.car==nil,"no body on the device")assert((d.cf.Position-s.cf.Position).Magnitude<.1)
-assert(#s.group.men==3,"three guards")local guns={}for i,m in ipairs(s.group.men)do guns[i]=m.gun.."+"..tostring(m.spare)assert(m.vest and m.kit)assert((m.r.Position-s.cf.Position).Magnitude<30)end report("CASH guards",table.concat(guns," "),"health",s.group.men[1].h.Health)
-ch:PivotTo(CFrame.new(s.cf*V(24,3.6,-3)))hold_("rifle")ch.Humanoid.MaxHealth=100 ch.Humanoid.Health=100 local low,t2=100,os.clock()while os.clock()-t2<9 do live_(.2)low=math.min(low,ch.Humanoid.Health)if ch.Humanoid.Health<40 then ch.Humanoid.Health=100 end end
-for i,m in ipairs(s.group.men)do local q=s.cf:PointToObjectSpace(m.r.Position)report("CASH guard",i,m.gun,"fired",m.fired,"at",math.floor(q.X),math.floor(q.Y),math.floor(q.Z),"foe",(s.group.foes[me]or 0)>os.clock(),"place",Gu.place(me)~=nil,"clocks",#s.group.clocks)end
-report("CASH nine seconds in front of three guards: lowest health",math.floor(low),"goal line",AR.goal.title.Text,AR.goal.sub.Text,AR.goal.far.Text)assert(low<100,"the guards do not shoot")
-assert(not s.prompt.Enabled,"doors open with guards alive")
-local kinds={}for _,m in ipairs(s.group.men)do m.h:TakeDamage(999)end local t3=os.clock()while s.stage=="guards"and os.clock()-t3<6 do live_(.2)end assert(s.stage=="locked"and s.prompt.Enabled,"door stays shut")
-for _,l in ipairs(workspace.NYDLoot:GetChildren())do kinds[#kinds+1]=l.Name end table.sort(kinds)report("CASH on the ground",table.concat(kinds," "))assert(#kinds>=5)
-pr.owned.rifle=nil pr.found=nil for _,box_ in ipairs({ch,player.Backpack})do for _,t in ipairs(box_:GetChildren())do if t:IsA("Tool")and t:GetAttribute("Kind")=="rifle"then t:Destroy()end end end
-assert(H.pick(me,"rifle")and pr.found.rifle and not pr.owned.rifle)local tool for _,t in ipairs(player.Backpack:GetChildren())do if t:GetAttribute("Kind")=="rifle"then tool=t end end assert(tool and tool:GetAttribute("Rounds")==30,"no rifle in the bag")
-local st0=pr.ammo.pistol and pr.ammo.pistol.stock or 0 pr.ammo.pistol={clip=17,stock=10}assert(H.pick(me,"pistol")and pr.ammo.pistol.stock==27)pr.ammo.pistol.stock=1e4 assert(not H.pick(me,"pistol"))
-ch:PivotTo(CFrame.new(s.cf*V(0,3.6,13.4)))live_(.3)report("CASH line",AR.goal.title.Text,AR.goal.sub.Text)
-local before=player:GetAttribute("Cash")for q,fn in pairs(prompts)do if q==s.prompt then task.spawn(fn,me)end end live_(.4)assert(s.stage=="open","door does not open")
-local t4=os.clock()while s.left>0 and os.clock()-t4<8 do ch.Humanoid.Health=100 live_(.2)end live_(.5)
-report("CASH bags taken in",string.format("%.1f s",os.clock()-t4),"cash +",player:GetAttribute("Cash")-before,"stars",player:GetAttribute("Wanted"),"getaway",player:GetAttribute("Getaway"),"leaf",d.open)
-assert(s.left==0 and player:GetAttribute("Cash")-before==s.bags[1]+s.bags[2]+s.bags[3]and player:GetAttribute("Getaway"),"wrong sum")
-player:SetAttribute("CashTruck",77)S.ask={}assert(not S.hit(me,76,v.x,v.z,0)and not S.hit(me,77,ch.HumanoidRootPart.Position.X+900,ch.HumanoidRootPart.Position.Z,0))S.ask={}assert(not S.hit(me,77,0/0,1,0))player:SetAttribute("CashTruck",nil)
-S.close(s)live_(.4)assert(next(K.drawn)==nil and#K.boxes==0,"truck left behind")
-player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)report("CASH PASS")
-end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
