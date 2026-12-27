@@ -1,4 +1,4 @@
-local PART={start=true,garage=true,cameras=true}
+local PART={patrolpilot=true,lamps=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4630,17 +4630,165 @@ end
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
-guard("garage",function()
-frames(3)VIEW=Vector2.new(844,390)toGarage()frames(20)
-local names={}
-for i=1,#Motors do if not Motors[i].hidden then index=i paint=Motors[i].color spawn()frames(6)names[#names+1]=Motors[i].name..(rig.kit and rig.kit.v3 and ""or "(NO KIT)")end end
-report("garage cars",table.concat(names,", "))
-for _,k in ipairs({"paint3","rims","soft","soft","effects","effects","stats","stats","zoom","traffic","traffic","bay","bay","tune","credits","credits","tune"})do command(k)frames(2)end
-end)
 index=1 Motors[1].owned=true spawn()
 guard("start",function()launch(false)frames(30)report("in the city at",math.floor(v.x-R.origin),math.floor(v.z))end)
 report(string.format("start: avg %.1f ms worst %.0f ms",total/math.max(count,1)*1000,worst*1000))worst,total,count=0,0,0
 guard("cameras",function()for i=1,6 do command("view")frames(8)end command("inspect")frames(8)command("inspect")frames(4)cameraMode=1 setMode()end)
+guard("patrolpilot",function()
+local C=module("Career")local K=G.career local pr=H.profile[me]local prod=H.career.patrol
+assert(K and pr and prod,"production patrol controller absent")
+local net=remote("CareerNet")local function send(op,...)net:FireServer(op,...)task.wait(.25)end
+local function noIdentity(state)
+for _,case in ipairs(state.cases or{})do
+assert(type(case.id)=="number"and type(case.site)=="string"and C.patrolSite(R,case.site),"non-public patrol payload")
+for k in pairs(case)do assert(k=="id"or k=="site","private field in dispatch payload: "..k)end
+end
+end
+pr.readOnly=false player:SetAttribute("WalletTemporary",false)player:SetAttribute("Wanted",0)player:SetAttribute("Getaway",nil)
+player:SetAttribute("InApartment",false)player:SetAttribute("InStore",false)player:SetAttribute("ShopVisit",0)player:SetAttribute("Studio",false)
+player:SetAttribute("InParking","studio")player:SetAttribute("OnFoot",true)player:SetAttribute("NoCar",true)
+G.estateNet:FireServer("drive","kanzo")local t=os.clock()while player:GetAttribute("NYDOwnDriving")~="kanzo"and os.clock()-t<5 do wait_(.2)end
+assert(player:GetAttribute("NYDOwnDriving")=="kanzo","patrol approach own car missing")G.limbo=false wait_(.6)
+flow.enabled=false flow.protect=flow.time+500 trial.active=false trial.bench=false
+v.speed=0 footAction()wait_(1.5)assert(street.on and player:GetAttribute("OnFoot"),"patrol on-foot mode missing")
+local ownRoot=player.Character:FindFirstChild("HumanoidRootPart")local ownHum=player.Character:FindFirstChildOfClass("Humanoid")ownHum:UnequipTools()
+local site=C.patrolSite(R,"store1")player.Character:PivotTo(site.frame*CFrame.new(0,3,-6))ownRoot.AssemblyLinearVelocity=Vector3.zero wait_(1)
+local econ=_G.NYDEconomy local orig=econ.add local productionPays=0
+econ.add=function(p,a,r)if(p==me or p and p.UserId==me.UserId)and r=="patrol"then productionPays+=1 end return orig(p,a,r)end
+local legacy=H.career.book(me)local wardrobe=pr.life.boutique pr.life.legacyPatrolMarker="KEEP"
+legacy.patrol=nil 
+send("patrolDuty",true)assert(K.patrol.duty and K.patrol.count==0,"optional duty failed or old-save default missing")
+noIdentity(K.patrol)
+send("patrolRecord","store1",999)send("patrolOpen","store1",999)send("patrolSelect",999)send("patrolReport",999)
+assert(prod.activeCount()==0 and productionPays==0 and K.patrol.duty,"forged public incident/payout accepted")
+local shot,pics=shooter()
+local function rect(f)
+local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
+local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+for _,n in ipairs(chain)do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
+x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+if ns then ss*=ns.Scale end w,h=fw,fh
+end return{x,y,x+w,y+h}
+end
+local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+local uiState={duty=true,count=1,cases={{id=501,site="store1"},{id=502,site="bank"}}}
+for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}})do
+VIEW=q[2]frames(5)task.wait(.2)if K.isOpen()then K.close()end K.open("people")K.test.page("people","patrol")task.wait(.35)
+net.OnClientEvent:Fire("patrolState",uiState)task.wait(.08)
+local root=K.test.view()and K.test.view().box assert(root,"patrol phone page not open")
+local title=root:FindFirstChild("PatrolTitle",true)local card=root:FindFirstChild("PatrolCard",true)local duty=root:FindFirstChild("PatrolDuty",true)local daily=root:FindFirstChild("PatrolDaily",true)local list=root:FindFirstChild("PatrolCases",true)
+local route=root:FindFirstChild("PatrolSelect_501",true)local route2=root:FindFirstChild("PatrolSelect_502",true)
+assert(title and card and duty and daily and list and route and route2,"patrol responsive controls missing "..q[1])
+local dutyRect,titleRect,dailyRect=rect(duty),rect(title),rect(daily)
+local gap=math.min(dutyRect[1]-titleRect[3],dutyRect[1]-dailyRect[3])
+assert(not overlap(dutyRect,dailyRect)and not overlap(dutyRect,titleRect)and gap>=8,"patrol duty/title/daily overlap "..q[1].." gap="..gap)
+for _,f in ipairs({card,title,duty,daily,list,route,route2})do local z=rect(f)assert(z[1]>=-.6 and z[2]>=-.6 and z[3]<=VIEW.X+.6 and z[4]<=VIEW.Y+.6,"patrol control out of bounds "..q[1])end
+local r,d=rect(route),rect(duty)assert(r[4]-r[2]>=36-.2 and d[4]-d[2]>=36-.2,"small patrol touch targets")
+assert(not overlap(rect(route),rect(route2)),"dispatch rows overlap")
+report("patrol UI",q[1],"duty",math.floor(d[4]-d[2]),"route",math.floor(r[4]-r[2]),"gap",string.format("%.1f",gap),"fixed scenes",2)shot("patrol_"..q[1],true)K.close()
+end
+local prior={kind="story",name="PREVIOUS MANUAL",icon="◆",p=C.framePoint(R,2)}G.life.go(prior,true)
+K.patrolRoutePending=501 net.OnClientEvent:Fire("patrolState",{duty=true,count=1,selected=501,cases=uiState.cases})task.wait(.12)
+assert(K.patrolNav and G.life.nav==K.patrolNav,"fixed patrol route not selected")
+task.wait(.15)G.life.tick(.1)local action=pg.NYDLife:FindFirstChild("PlaceAction",true)
+assert(G.life.action and action and action.Visible and action.Text:find("ПЕРЕДАТЬ СИГНАЛ",1,true),"nearby patrol report prompt missing")
+assert(action.Size.Y.Offset*action.Parent:FindFirstChildOfClass("UIScale").Scale>=40-.1,"small patrol scene touch target")
+net.OnClientEvent:Fire("patrolState",{duty=true,count=1,cases={}})task.wait(.12)assert(G.life.nav==prior,"cancelled case did not restore existing navigation")
+K.patrolRoutePending=501 net.OnClientEvent:Fire("patrolState",{duty=true,count=1,selected=501,cases=uiState.cases})task.wait(.12)
+local newer={kind="story",name="NEW MANUAL",icon="◆",p=C.framePoint(R,3)}G.life.go(newer,true)
+net.OnClientEvent:Fire("patrolState",{duty=true,count=1,cases={}})task.wait(.12)assert(G.life.nav==newer,"case close replaced later manual route")
+local existingJob=G.life.job local tripNav=G.life.jobNav G.life.job={kind="taxi",phase="ride",id=900,pick="taxi1",drop="taxi2",fare=1000}G.life.jobNav=newer
+K.patrolRoutePending=501 net.OnClientEvent:Fire("patrolState",{duty=true,count=1,selected=501,cases=uiState.cases})task.wait(.3)
+assert(G.life.nav==newer,"patrol overrode paid job route")G.life.job=existingJob G.life.jobNav=tripNav
+send("patrolDuty",false)assert(not K.patrol.duty and productionPays==0,"off-duty flow failed")
+player:SetAttribute("Wanted",2)player.Character:PivotTo(site.frame*CFrame.new(0,3,14))ownRoot.AssemblyLinearVelocity=Vector3.zero task.wait(.15)
+local epoch=workspace:GetServerTimeNow()local hook=BRIDGE("NYD_Wanted")
+hook:Invoke("patrolOpen",me,"store1",epoch)task.wait(.2)
+assert(prod.activeCount()==1,"trusted server alarm failed to register")
+send("patrolDuty",true)assert(not K.patrol.duty and#K.patrol.cases==0,"wanted subject could query its own case")
+hook:Invoke("patrolClose",me,"store1",epoch)hook:Invoke("patrolOpen",me,"store1",epoch)
+assert(prod.activeCount()==0,"closing/late duplicate server alarm reopened case")
+player:SetAttribute("Wanted",0)assert(productionPays==0,"one-player production fixture incorrectly paid")
+legacy.patrol={day=C.day(),count=3}H.dirty[me]=true H.saveWallet(me)
+local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
+assert(saved and saved.life and saved.life.legacyPatrolMarker=="KEEP"and saved.life.career.patrol.day==C.day()and saved.life.career.patrol.count==3 and pr.life.boutique==wardrobe,"old wallet/patrol cap persistence")
+for key in pairs(saved.life.career.patrol)do assert(key=="day"or key=="count","private case in persisted patrol data")end
+econ.add=orig
+local fixture=Instance.new("Folder")fixture.Name="NYDPatrolPilotTest"fixture.Parent=workspace
+player.Character:PivotTo(CFrame.new(R.origin,3,-1000))
+local profiles,accounts,states={},{},{}local now,day=10,999 local gains,seen=0,0
+local function actor(id,wanted,cf)
+local m=Instance.new("Model")m.Name="Fixture_"..id m.Parent=fixture
+local r=Instance.new("Part")r.Name="HumanoidRootPart"r.Size=Vector3.new(2,2,1)r.CanCollide=false r.CanQuery=false r.CanTouch=false r.Anchored=false r.CFrame=cf r.Parent=m m.PrimaryPart=r
+local h=Instance.new("Humanoid")h.RequiresNeck=false h.Parent=m h.Health=100
+local p={UserId=id,Parent=true,Character=m,attrs={OnFoot=true,Wanted=wanted,NoCar=true},root=r,hum=h}
+function p:GetAttribute(k)return self.attrs[k]end function p:SetAttribute(k,v)self.attrs[k]=v end
+profiles[p]={cash=1000}accounts[p]={day=day,count=0}return p
+end
+local function move(p,cf)p.Character:PivotTo(cf)p.root.AssemblyLinearVelocity=Vector3.zero end
+local function public(key)return C.patrolSite(R,key)end
+local function spot(p,key,inside_)
+local s=public(key)move(p,s.frame*CFrame.new(0,3,inside_ and 14 or -6))
+end
+local obs=actor(101,0,site.frame*CFrame.new(0,3,-6))local other=actor(102,0,site.frame*CFrame.new(0,3,-6))
+local target=actor(201,2,site.frame*CFrame.new(0,3,14))local alias=actor(201,0,site.frame*CFrame.new(0,3,-6))
+local function visible(p,q,a,b)
+local params=RaycastParams.new()params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={p.Character,q.Character}params.RespectCanCollide=true
+local from=a.Position+Vector3.new(0,1,0)local way=b.Position+Vector3.new(0,1,0)-from
+return way.Magnitude<.1 or not workspace:Raycast(from,way,params)
+end
+local ctl=C.patrol({R=R,profile=profiles,clock=function()return now end,day=function()return day end,
+rootOf=function(p)return p.root,p.hum end,stars=function(p)return p:GetAttribute("Wanted")or 0 end,ownedCar=function()return false end,
+account=function(p)local a=accounts[p]if a and a.day~=day then a.day=day a.count=0 end return a end,
+visible=visible,send=function(p,data)states[p]=data noIdentity(data)end,
+add=function(p,amount,reason)assert(reason=="patrol"and amount==300 and p==obs,"invalid observer payout")profiles[p].cash+=amount gains+=1 return profiles[p].cash end,
+mark=function()end,seen=function(p)seen+=1 _G.NYDWanted.seen(p)end})
+assert(visible(obs,target,obs.root,target.root),"actual real shop central public scene is occluded")
+spot(obs,"bank",false)spot(target,"bank",true)assert(visible(obs,target,obs.root,target.root),"actual public bank hall not visible")spot(obs,"store1",false)spot(target,"store1",true)
+local function active(p)ctl.list(p)local s=states[p]return s and s.cases[1]and s.cases[1].id end
+local function choose(p,id)ctl.select(p,id)return states[p]and states[p].selected end
+local function reportCase(p,id)now+=1.1 ctl.report(p,id)end
+local function record(q,key)now+=1 ctl.record(q,key,now);return now end
+local function duty(p)ctl.duty(p,true)assert(states[p]and states[p].duty,"fixture duty rejected")end
+target:SetAttribute("Wanted",0)record(target,"store1")assert(ctl.activeCount()==0,"innocent case registered")target:SetAttribute("Wanted",2)
+record(target,"unknown")assert(ctl.activeCount()==0,"invented site registered")
+local e=record(target,"store1")assert(not active(obs),"off-duty public case leaked")duty(obs)duty(other)duty(alias)
+local id=assert(active(obs))assert(active(other)==id and not active(alias),"case identity privacy/self-account filter")
+reportCase(obs,id)assert(gains==0,"unselected case paid")assert(choose(obs,id)==id and choose(other,id)==id,"valid multi-observer selection")
+obs:SetAttribute("Wanted",1)reportCase(obs,id)assert(gains==0,"wanted observer paid")obs:SetAttribute("Wanted",0)duty(obs)choose(obs,id)
+local tool=Instance.new("Tool")tool.Name="HeldItemFixture"tool.Parent=obs.Character reportCase(obs,id)assert(gains==0,"armed observer paid")tool:Destroy()duty(obs)choose(obs,id)
+profiles[obs].readOnly=true reportCase(obs,id)assert(gains==0,"read-only observer paid")profiles[obs].readOnly=false duty(obs)choose(obs,id)
+obs:SetAttribute("InApartment","studio")reportCase(obs,id)assert(gains==0,"private observer paid")obs:SetAttribute("InApartment",false)duty(obs)choose(obs,id)
+move(obs,site.frame*CFrame.new(0,3,-100))reportCase(obs,id)assert(gains==0,"remote observer paid")spot(obs,"store1",false)
+local block=Instance.new("Part")block.Name="PatrolVisibilityFixture"block.Anchored=true block.CanCollide=true block.Size=Vector3.new(8,8,1)block.CFrame=site.frame*CFrame.new(0,4,4)block.Parent=workspace
+assert(not visible(obs,target,obs.root,target.root),"engine ray failed to see actual obstruction")reportCase(obs,id)assert(gains==0 and seen==0,"occluded scene paid or refreshed wanted")block:Destroy()
+target:SetAttribute("Lost",123)reportCase(obs,id)
+assert(gains==1 and seen==1 and profiles[obs].cash==1300 and profiles[target].cash==1000 and target:GetAttribute("Wanted")==2 and target:GetAttribute("Lost")==nil,"actual visible report failed or altered suspect wallet/stars")
+reportCase(other,id)reportCase(obs,id)assert(gains==1 and seen==1,"parallel/duplicate report paid")
+ctl.record(target,"store1",e)assert(ctl.activeCount()==0,"trusted replay reopened consumed incident")
+record(target,"store1")assert(not active(obs)and active(other),"same observer/target farm")ctl.clearTarget(target)
+for n=1,3 do
+local q=actor(201+n,2,site.frame*CFrame.new(0,3,14))record(q,"store1")local k=assert(active(obs))assert(choose(obs,k)==k)reportCase(obs,k)
+end
+assert(gains==4 and accounts[obs].count==4 and profiles[obs].cash==2200 and seen==4,"durable daily report cap")
+local q5=actor(205,2,site.frame*CFrame.new(0,3,14))record(q5,"store1")assert(not active(obs),"daily-cap case offered")ctl.clearTarget(q5)
+day+=1 record(target,"store1")id=assert(active(obs))choose(obs,id)reportCase(obs,id)assert(gains==5 and accounts[obs].count==1,"next day/pair reset")
+record(q5,"store1")id=assert(active(obs))choose(obs,id)move(q5,site.frame*CFrame.new(0,3,100))reportCase(obs,id)assert(gains==5 and ctl.activeCount()==0,"escaped target paid")spot(q5,"store1",true)
+record(q5,"store1")id=assert(active(obs))choose(obs,id)q5:SetAttribute("Wanted",0)ctl.tick(obs)assert(not states[obs].selected,"cleared wanted left stale route")reportCase(obs,id)assert(gains==5,"cleared wanted paid")q5:SetAttribute("Wanted",2)
+record(q5,"store1")id=assert(active(obs))choose(obs,id)now+=91 reportCase(obs,id)assert(gains==5,"expired case paid")
+record(q5,"store1")id=assert(active(obs))choose(obs,id)q5.Parent=false reportCase(obs,id)assert(gains==5,"disconnected target paid")q5.Parent=true
+record(q5,"store1")id=assert(active(obs))choose(obs,id)q5.hum.Health=0 reportCase(obs,id)assert(gains==5,"dead target paid")
+ctl.duty(obs,false)assert(not states[obs].duty and#states[obs].cases==0,"off duty leaks cases")
+for p,r in pairs(profiles)do assert(r.cash==(p==obs and 2500 or 1000),"suspect/other observer wallet altered")end
+assert(seen==5 and gains==5,"seen refresh not exactly once per settled report")
+fixture:Destroy()
+report("patrolpilot PASS","real venue LOS+obstruction, independent engine actors, visible report once, actual existing wanted seen, no new stars/debit, private site-only, cap/pair/expiry/dead/wanted/remote/readonly/save/route",gains,seen)
+_G.DUMP=table.concat(pics,"\n")
+end)
+guard("lamps",function()
+command("lamps")frames(3)local a=headlamps()command("lamps")frames(3)report("lamp button",a,headlamps())G.lampChoice=nil
+end)
 for third=0,2 do guard("roads"..third,function()
 flow.enabled=false
 local bad,km,done,n={},0,0,0
