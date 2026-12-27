@@ -1807,6 +1807,14 @@
     "assetId": "78842234234742",
     "type": "Model"
   },
+  "models/r92_room_aurora.glb": {
+    "assetId": "127012903868987",
+    "type": "Model"
+  },
+  "models/r92_room_brick.glb": {
+    "assetId": "131549973204569",
+    "type": "Model"
+  },
   "models/r92_room_cedar.glb": {
     "assetId": "79201459385087",
     "type": "Model"
