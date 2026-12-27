@@ -1799,6 +1799,22 @@
     "assetId": "86576433161173",
     "type": "Model"
   },
+  "models/r92_house_cedar.glb": {
+    "assetId": "82329294883390",
+    "type": "Model"
+  },
+  "models/r92_house_manor.glb": {
+    "assetId": "78842234234742",
+    "type": "Model"
+  },
+  "models/r92_room_cedar.glb": {
+    "assetId": "79201459385087",
+    "type": "Model"
+  },
+  "models/r92_room_kyoto.glb": {
+    "assetId": "106733982928037",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
