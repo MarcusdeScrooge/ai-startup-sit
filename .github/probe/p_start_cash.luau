@@ -1,4 +1,4 @@
-local PART={start=true,smooth=true}
+local PART={start=true,cash=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4661,55 +4661,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("smooth",function()
-local P={}local S={}
-local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
-flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
-crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
-flow:profile(timed_)
-if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels)end if G.shine then G.shine.tick=timed_('shine',G.shine.tick)end G.glideAll=timed_('t.move',G.glideAll)rig.pose=timed_('carpose',rig.pose)
-G.quality=4 flow.quality=4 G.automatic=false
-local rnd=Random.new(7)
-local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
-do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
-for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
-flow.enabled=run_[4]==1
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
-place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
-v.speed=250
-local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
-local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
-local tw,tot=0,0
-local z0=v.z
-while n<520 and z0-v.z<4200 do
-local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
-table.clear(S)
-v.speed=250 v.slide=0 v.lat=0
-local e,_,al=R.near(v.x,v.z)
-if e and al>10 and al<e.len-10 then
-local dir=e.dz<0 and 1 or -1
-v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
-local lane=e.curb>30 and 8 or 4.6
-v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
-px,pz=px+0,pz
-end
-local t=os.clock()render(dt)local d=os.clock()-t
-n+=1 tot+=d if d>tw then tw=d end
-if d>.008 then late+=1 end
-lines[#lines+1]={d,table.clone(S),n}
-local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
-local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
-if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
-px,pz,py=v.x,v.z,v.y
-if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
-if n%4==0 then task.wait()end
-end
-do local sum={}for _,l in ipairs(lines)do for k,x in pairs(l[2])do sum[k]=(sum[k]or 0)+x end end local o={}for k,x in pairs(sum)do o[#o+1]={k,x/#lines*1000}end table.sort(o,function(a,b)return a[2]>b[2]end)for i,q in ipairs(o)do o[i]=string.format('%s %.2f',q[1],q[2])end local vis,pp=0,0 for _,a in ipairs(flow.cars)do if a.obj then vis+=1 for _,q in ipairs(a.obj:GetDescendants())do if q:IsA('BasePart')then pp+=1 end end end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis)or 0)end
-table.sort(lines,function(a,b)return a[1]>b[1]end)
-report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
-for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
-end
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4727,6 +4678,47 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("cash",function() 
+local V=Vector3.new local S,K=H.convoy,G.convoy local Gu=H.guards assert(S and K and Gu,"module missing")local pr=H.profile[me]if pr.life then pr.life.help=0 end
+local t0=os.clock()while not(G.truckReady and G.truckReady("cash"))and os.clock()-t0<40 do task.wait(.5)end assert(G.truckReady("cash"),"truck not loaded")
+if player:GetAttribute("OnFoot")then player:SetAttribute("OnFoot",false)frames(6)end
+index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()player:SetAttribute("Wanted",0)place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})frames(5)
+if player:GetAttribute("CashTruck")==nil then S.offer(me)end
+local first for q=1,1800 do frames(1,1/30,10)if q%6==0 then task.wait()end if K.car and not first then first=q report("CASH truck in traffic after",string.format("%.1f s",q/30),"distance",math.floor(math.sqrt((K.car.x-v.x)^2+(K.car.z-v.z)^2)),"drawn already",K.car.obj~=nil)assert(not K.car.obj,"appeared in sight")end if first and q>first+900 then break end end
+assert(first and K.car,"no truck in the traffic")
+local a=K.car local x0,z0=a.x,a.z local seen local far,tr=0,os.clock()while os.clock()-tr<34 and far<200^2 do frames(1,1/30)task.wait()if K.car~=a then break end far=math.max(far,(a.x-x0)^2+(a.z-z0)^2)end a=K.car assert(a)report("CASH driven in",string.format("%.0f s",os.clock()-tr),math.floor(math.sqrt(far)),"speed",math.floor(a.velocity),"why",a.why,"leader",a.lead~=nil,"extra",a.extra)x0,z0=a.x,a.z
+for q=1,2400 do v.speed=0 place({x=a.x+math.cos(a.yaw)*16-math.sin(a.yaw)*46,y=0,z=a.z+math.sin(a.yaw)*16+math.cos(a.yaw)*46,yaw=a.yaw})flow.protect=flow.time+3 flow.arrivalUntil=flow.time+1 frames(1,1/30,10)if q%6==0 then task.wait()end if a.obj then seen=seen or q if q>seen+200 then break end end end
+if not(a.obj and a.cash)then report("CASH why",a.cash~=nil,"dist",math.floor(math.sqrt((a.x-v.x)^2+(a.z-v.z)^2)),"v",math.floor(v.x-R.origin),math.floor(v.z),"truck",math.floor(a.x-R.origin),math.floor(a.z),"enabled",flow.enabled,"closed",flow.closed,"test",flow.test,"preview",flow.preview,"foot",player:GetAttribute("OnFoot"),street.on,"apt",player:GetAttribute("InApartment"),"limbo",G.limbo,"ready",G.truckReady("cash"),"q",G.quality,"pool",flow.pool[40]and#flow.pool[40],"hidden",a.hidden,"K",K.car==a,"wreck",a.wreck,"drv",a.driverState)end
+assert(a.obj and a.cash,"truck never drawn")local box,size=a.obj:GetBoundingBox()local kit=a.obj:GetAttribute("Kit")
+report("CASH drawn",kit,string.format("%.1fx%.1fx%.1f",size.X,size.Y,size.Z),"driven",math.floor(math.sqrt((a.x-x0)^2+(a.z-z0)^2)),"speed",math.floor(a.velocity),"driver",a.driverActor~=nil)assert(kit=="r73_cash")
+local spare=0 for _,b in ipairs(flow.cars)do if b~=a and b.obj and b.obj:GetAttribute("Kit")=="r73_cash"then spare+=1 end end assert(spare==0,"another car took the truck's body")
+player:SetAttribute("Wanted",0)pr.owned.rifle=true local cash0=player:GetAttribute("Cash")
+local ch=onFoot(V(a.x+math.cos(a.yaw)*26,3.6,a.z+math.sin(a.yaw)*26))local t9=os.clock()while not a.obj and os.clock()-t9<12 do ch:PivotTo(CFrame.new(a.x+math.cos(a.yaw)*26,3.6,a.z+math.sin(a.yaw)*26))live_(.2)end assert(a.obj,"gone when one steps out")
+local hitPart for _,p in ipairs(a.obj:GetChildren())do if p:IsA("BasePart")and p.Name=="Paint"then hitPart=p end end
+assert(flow:shot(hitPart,hitPart.Position,1,V(1,0,0)))assert(a.cash.hit)
+local t1=os.clock()while#S.scenes==0 and os.clock()-t1<8 do live_(.2)ch.Humanoid.Health=100 end
+local s=S.scenes[1]assert(s,"the server did not take the truck over")report("CASH stopped after",string.format("%.1f s",os.clock()-t1),"stars",player:GetAttribute("Wanted"),"bags",table.concat(s.bags," "),"sum",s.bags[1]+s.bags[2]+s.bags[3])
+assert(player:GetAttribute("Wanted")>=2 and player:GetAttribute("CashTruck")==nil)
+live_(.5)local d for _,q in pairs(K.drawn)do d=q end assert(d and d.body and not a.cash and K.car==nil,"no body on the device")assert((d.cf.Position-s.cf.Position).Magnitude<.1)
+assert(#s.group.men==3,"three guards")local guns={}for i,m in ipairs(s.group.men)do guns[i]=m.gun.."+"..tostring(m.spare)assert(m.vest and m.kit)assert((m.r.Position-s.cf.Position).Magnitude<30)end report("CASH guards",table.concat(guns," "),"health",s.group.men[1].h.Health)
+ch:PivotTo(CFrame.new(s.cf*V(24,3.6,-3)))hold_("rifle")ch.Humanoid.MaxHealth=100 ch.Humanoid.Health=100 local low,t2=100,os.clock()while os.clock()-t2<9 do live_(.2)low=math.min(low,ch.Humanoid.Health)if ch.Humanoid.Health<40 then ch.Humanoid.Health=100 end end
+for i,m in ipairs(s.group.men)do local q=s.cf:PointToObjectSpace(m.r.Position)report("CASH guard",i,m.gun,"fired",m.fired,"at",math.floor(q.X),math.floor(q.Y),math.floor(q.Z),"foe",(s.group.foes[me]or 0)>os.clock(),"place",Gu.place(me)~=nil,"clocks",#s.group.clocks)end
+report("CASH nine seconds in front of three guards: lowest health",math.floor(low),"goal line",AR.goal.title.Text,AR.goal.sub.Text,AR.goal.far.Text)assert(low<100,"the guards do not shoot")
+assert(not s.prompt.Enabled,"doors open with guards alive")
+local kinds={}for _,m in ipairs(s.group.men)do m.h:TakeDamage(999)end local t3=os.clock()while s.stage=="guards"and os.clock()-t3<6 do live_(.2)end assert(s.stage=="locked"and s.prompt.Enabled,"door stays shut")
+for _,l in ipairs(workspace.NYDLoot:GetChildren())do kinds[#kinds+1]=l.Name end table.sort(kinds)report("CASH on the ground",table.concat(kinds," "))assert(#kinds>=5)
+pr.owned.rifle=nil pr.found=nil for _,box_ in ipairs({ch,player.Backpack})do for _,t in ipairs(box_:GetChildren())do if t:IsA("Tool")and t:GetAttribute("Kind")=="rifle"then t:Destroy()end end end
+assert(H.pick(me,"rifle")and pr.found.rifle and not pr.owned.rifle)local tool for _,t in ipairs(player.Backpack:GetChildren())do if t:GetAttribute("Kind")=="rifle"then tool=t end end assert(tool and tool:GetAttribute("Rounds")==30,"no rifle in the bag")
+local st0=pr.ammo.pistol and pr.ammo.pistol.stock or 0 pr.ammo.pistol={clip=17,stock=10}assert(H.pick(me,"pistol")and pr.ammo.pistol.stock==27)pr.ammo.pistol.stock=1e4 assert(not H.pick(me,"pistol"))
+ch:PivotTo(CFrame.new(s.cf*V(0,3.6,13.4)))live_(.3)report("CASH line",AR.goal.title.Text,AR.goal.sub.Text)
+local before=player:GetAttribute("Cash")for q,fn in pairs(prompts)do if q==s.prompt then task.spawn(fn,me)end end live_(.4)assert(s.stage=="open","door does not open")
+local t4=os.clock()while s.left>0 and os.clock()-t4<8 do ch.Humanoid.Health=100 live_(.2)end live_(.5)
+report("CASH bags taken in",string.format("%.1f s",os.clock()-t4),"cash +",player:GetAttribute("Cash")-before,"stars",player:GetAttribute("Wanted"),"getaway",player:GetAttribute("Getaway"),"leaf",d.open)
+assert(s.left==0 and player:GetAttribute("Cash")-before==s.bags[1]+s.bags[2]+s.bags[3]and player:GetAttribute("Getaway"),"wrong sum")
+player:SetAttribute("CashTruck",77)S.ask={}assert(not S.hit(me,76,v.x,v.z,0)and not S.hit(me,77,ch.HumanoidRootPart.Position.X+900,ch.HumanoidRootPart.Position.Z,0))S.ask={}assert(not S.hit(me,77,0/0,1,0))player:SetAttribute("CashTruck",nil)
+S.close(s)live_(.4)assert(next(K.drawn)==nil and#K.boxes==0,"truck left behind")
+player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)report("CASH PASS")
+end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
