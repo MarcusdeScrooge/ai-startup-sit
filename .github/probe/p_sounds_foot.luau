@@ -1,4 +1,4 @@
-local PART={crashes=true}
+local PART={sounds=true,foot=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,13 +4673,37 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("crashes",function()
-for i=1,#Motors do if not Motors[i].hidden then
-index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
-keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
-report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
-frames(30)command("reset")frames(6)
-end end
+guard("sounds",function()
+local AS=game:GetService("AssetService")
+for _,q in ipairs({"tugboat horn","ship horn harbor","heavy rain street","rain steady loop SFX","whoosh by fast airy"})do
+local ok,e=pcall(function()local ask=Instance.new("AudioSearchParams")ask.SearchKeyword=q ask.AudioSubType=Enum.AudioSubType.SoundEffect local o={}for i,t in ipairs(AS:SearchAudioAsync(ask):GetCurrentPage())do if i<=7 then local s=Instance.new("Sound")s.SoundId="rbxassetid://"..t.Id s.Parent=workspace s.Volume=0 s:Play()local t0=os.clock()repeat task.wait(.1)until s.IsLoaded or os.clock()-t0>3 o[#o+1]=t.Id.." "..tostring(t.Title):sub(1,40).." "..tostring(t.Duration).." "..tostring(s.IsLoaded)s:Destroy()end end return table.concat(o," | ")end)report(q,ok,e)
+end
+end)
+guard("foot",function()
+local ORDER=module("Arms").ORDER
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(5)
+local ch=player.Character
+if not ch then report("no character: foot skipped")return end
+ch:PivotTo(CFrame.new(v.x+7,4,v.z))player:SetAttribute("OnFoot",true)frames(20)
+report("on foot",street.on)
+local hull=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="CarHull"then hull+=1 end end
+local shots={}
+for _,k in ipairs(ORDER)do
+H.profile[me].owned[k]=true
+local ok,e=pcall(H.giveWeapon,me,k)if not ok then note("giveWeapon "..k.." "..tostring(e))end
+local tool for _,t in ipairs(bp:GetChildren())do if t:GetAttribute("Kind")==k then tool=t end end
+if tool then
+for _,t in ipairs(ch:GetChildren())do if t:IsA("Tool")then t.Parent=bp end end
+tool.Parent=ch frames(3)street.shotAt=0 street.fire()frames(2)
+armsRemote.OnClientEvent:Fire("volley",me.UserId,ch.Head.Position,{{ch.Head.Position+Vector3.new(40,0,0),true,false}},false,k)
+street.aiming=true frames(3)street.aiming=false tool.Parent=bp frames(1)shots[#shots+1]=k
+else note("no tool "..k)end
+end
+report("weapons handled",#shots,"of",#ORDER,"car hull parts",hull,"fire messages",armsRemote.sent and armsRemote.sent.fire)
+for i=1,30 do ch:PivotTo(CFrame.new(R.origin-640+22,4,1200+i*20))frames(3)end
+player:SetAttribute("Wanted",3)frames(90)player:SetAttribute("Wanted",0)frames(10)
+player:SetAttribute("OnFoot",false)frames(10)
+report("back in the car",street.on)
 end)
 local AR=G.arms
 AR.view=function()return VIEW end

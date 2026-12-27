@@ -1,4 +1,4 @@
-local PART={sun=true,day=true,graphics=true}
+local PART={motion=true,photo=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,75 +4673,77 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("sun",function()
-local L=game:GetService("Lighting")
-local lat0,clock0=L.GeographicLatitude,L.ClockTime
-for _,lat in ipairs({0,23.5,35,41,50,58,66,-41})do
-L.GeographicLatitude=lat local o={}
-for _,h in ipairs({5,5.5,6,6.5,7,8,9,10,11,12,13,14,15,16,17,17.5,18,18.5,19})do L.ClockTime=h local d=L:GetSunDirection()o[#o+1]=string.format("%.1f:%.2f,%.2f,%.2f",h,d.X,d.Y,d.Z)end
-report("lat",lat,table.concat(o," "))
+guard("motion",function()
+VIEW=Vector2.new(1180,820)frames(4)
+index=1 spawn()place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})
+local keep=G.motion
+for q=0,2 do
+G.motion=q G.shake=q>0
+local f={x=0,y=0,z=0,yaw=0,travel=0,speed=0,grade=0,serial=0,pitch=0,roll=0,surface="road",hit={force=.8,x=.3,f=1}}
+motion.reset(f)
+local t,dt=0,1/60 local last,lp local hi,n,rate,lo_,hi_,tilt,swing=0,0,0,1e9,0,0,0 local buf={}local size={}local before
+while t<26 do
+t+=dt
+f.speed=t<8 and 250*t/8 or t<14 and 250 or t<17 and 250*(17-t)/3 or t<21 and 90 or t<22 and 90 or 0
+if t>17 and t<19 then f.yaw+=.55*dt f.travel=f.yaw end
+if t>=22 and f.serial==0 then f.serial=1 before=lp end
+f.x+=math.sin(f.travel)*f.speed*dt f.z-=math.cos(f.travel)*f.speed*dt
+local p,to,fov=motion.chase(dt,f,spec,false)
+local cf=CFrame.lookAt(p,to)local rel=p-Vector3.new(f.x,0,f.z)
+lo_=math.min(lo_,fov)hi_=math.max(hi_,fov)if last then rate=math.max(rate,math.abs(fov-last)/dt)end last=fov
+tilt=math.max(tilt,math.abs(cf.RightVector.Y))
+if t>22 and t<24 then swing=math.max(swing,(rel-before).Magnitude)end if t<22 then lp=rel end
+if t>10 and t<14 then buf[#buf+1]=rel end
+if math.abs(t-.1)<dt/2 or math.abs(t-13.9)<dt/2 then size[#size+1]=string.format("%.3f",6.2/(2*(cf:PointToObjectSpace(Vector3.new(f.x,1,f.z)).Z*-1)*math.tan(math.rad(fov/2))))size[#size+1]=string.format("height %.2f",p.Y)end
 end
-L.ClockTime=0 L.GeographicLatitude=41 local m=L:GetMoonDirection()report("moon at midnight",string.format("%.2f %.2f %.2f",m.X,m.Y,m.Z))
-for _,x in ipairs(L:GetChildren())do report("lighting child",x.ClassName,x.Name)end
-local ok,e=pcall(function()return L.LightingStyle end)report("LightingStyle",ok,tostring(e))
-ok,e=pcall(function()return L.PrioritizeLightingQuality end)report("PrioritizeLightingQuality",ok,tostring(e))
-ok,e=pcall(function()L.PrioritizeLightingQuality=true end)report("set PrioritizeLightingQuality",ok,tostring(e))
-ok,e=pcall(function()return L.Technology end)report("Technology",ok,tostring(e))
-local s=L:FindFirstChildOfClass("Sky")if s then for _,k in ipairs({"SkyboxUp","SkyboxDn","SkyboxFt","SkyboxBk","SkyboxLf","SkyboxRt","SunTextureId","MoonTextureId","SunAngularSize","MoonAngularSize","StarCount"})do report("sky",k,tostring(s[k]))end end
-ok,e=pcall(function()s.SkyboxOrientation=Vector3.new(0,0,0)end)report("SkyboxOrientation",ok,tostring(e))
-local C=game:GetService("CaptureService")for _,k in ipairs({"CaptureScreenshot","TakeScreenshotCaptureAsync","PromptSaveCapturesToGallery","PromptShareCapture"})do ok,e=pcall(function()return C[k]end)report("capture",k,ok,tostring(e):sub(1,80))end
-L.GeographicLatitude,L.ClockTime=lat0,clock0
+local w=10 for i=1+w,#buf-w do local m=Vector3.zero for k=-w,w do m+=buf[i+k]end m/=2*w+1 hi+=(buf[i]-m).Magnitude^2 n+=1 end
+report(string.format("level %s: view %.1f..%.1f deg, fastest change %.1f deg/s, tilt of the horizon %.4f, trembling above 3 Hz %.4f studs, crash swing %.2f studs, car on screen %s",motion.names[q],lo_,hi_,rate,tilt,math.sqrt(hi/n),swing,table.concat(size," / ")))
+end
+G.motion=keep
+place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})motion.sweep()frames(20)report("first look runs",motion.sweepAt~=nil)for _=1,8 do frames(30)end report("ended by itself",motion.sweepAt==nil)
+local t0,n=os.clock(),0 local tick0=motion.tick local spent=0 motion.tick=function(...)local t=os.clock()tick0(...)spent+=os.clock()-t n+=1 end
+for q=1,240 do flow.protect=flow.time+3 v.speed=230 v.yaw=0 v.travel=0 v.x=R.origin-640+4.6 frames(1,1/60,30)end motion.tick=tick0
+local lines_,edges_=0,0 for _,o in ipairs(pg.NYDSpeed:GetChildren())do if o.Name=="Air"then lines_+=1 end end
+report("at 230: edges on",pg.NYDSpeed.Enabled,"streaks",lines_,"shade",string.format("%.2f",motion.shade or 0),string.format("cost %.3f ms a frame",spent/n*1000))motion.near()frames(30)
+v.speed=0 for _=1,10 do frames(30)end report("standing: edges on",pg.NYDSpeed.Enabled)
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-11*60)applyDay(true)
+place({x=R.origin-640+4.6,y=0,z=2900,yaw=0})task.wait(12.5)frames(4)report("pigeons",G.moments.state)if G.moments.at then local a=G.moments.at for q=1,200 do v.speed=60 v.yaw=0 v.travel=0 flow.protect=flow.time+3 frames(1,1/60,20)if G.moments.state=="fly"then break end end report("pigeons",G.moments.state,"flights",G.moments.flights)for _=1,8 do frames(30)end report("after",G.moments.state)end
+report("steam emitters",G.steams and#G.steams)
 end)
-guard("day",function()
-local L=game:GetService("Lighting")
-for h=0,23 do workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-h*60-20)applyDay()frames(2)
-for _=1,30 do applyDay()end local n,lit=#G.night.windows,0 for _,g in ipairs(G.night.windows)do if g.Enabled then lit+=1 end end
-local d=L:GetSunDirection()report(string.format("hour %02d: sun up %.2f south %.2f, lat %.0f, light %.2f, exposure %.2f, contrast %.2f, colour %+.2f, air %.2f, windows %d%% of %d, lamps %s, mist %.2f",h,d.Y,d.Z,L.GeographicLatitude,L.Brightness,L.ExposureCompensation,light.grade.Contrast,light.grade.Saturation,light.air.Density,n>0 and lit/n*100 or 0,n,tostring(G.lightsOn),light.mist))end
-report("day cycle",G.dayClock(),"lights",tostring(G.lightsOn))
-local W=module("Skies").weather local o={}for d=0,40 do local a,b,m for q=0,239 do local mist,_,rain,wet=W(d,q/10)if wet>0 and not a then a=q/10 end if wet>0 then b=q/10 end if mist>.3 then m=true end end if a or m then o[#o+1]=d..(m and " mist"or "")..(a and string.format(" rain %.1f-%.1f",a,b)or "")end end report("weather of 41 days",table.concat(o,"; "))
-for d=1,40 do local at for q=0,239 do local _,_,rain=W(d,q/10)if rain>.9 then at=q/10 break end end if at then light.weatherDay=d workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-at*60)applyDay(true)show(v.x,v.z,true)frames(30)
-local rain=workspace:FindFirstChild("NYDRain")report("rain at",at,"wet",G.wet,"drops a second",rain and rain:FindFirstChildOfClass("ParticleEmitter").Rate)break end end light.weatherDay=nil
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-22*60)applyDay()frames(20)
-end)
-guard("graphics",function()
-local oldQ,oldFx,oldAuto,oldFilter=G.quality,G.effects,G.automatic,light.filter
-G.automatic=false G.effects=true
-place({x=R.origin-640+13,y=0,z=1300,yaw=0})flow.protect=flow.time+10
-local hasVariant=game:GetService("MaterialService"):FindFirstChild("NYDWetAsphalt")~=nil
-local cap={2,4,6,9}local halo={2,4,8,12}
-local function verify(q,night,wet)
-G.quality=q flow.quality=q
-light.filter=wet and{hour=22,rain=.9}or{hour=night and 22 or 12}
-applyDay(true)show(v.x,v.z,true)frames(8)show(v.x,v.z,false)
-local t=G.streetLightingStats
-assert(t.road and t.road.Material==Enum.Material.Asphalt,"road ceased to be native Asphalt")
-local expected=(wet and q>=2 and hasVariant)and "NYDWetAsphalt"or ""
-assert(t.variant==expected and t.road.MaterialVariant==expected and t.wet==wet,"wet road material mismatch")
-local real,shadows,pool=0,0,0
-for _,p in ipairs(ny:GetDescendants())do
-if p:IsA("SpotLight")and p.Name=="NYDStreetLight"then
-pool+=1
-assert(p.Parent.Name=="NYDStreetLightAnchor"and not p.Parent.CanCollide and not p.Parent.CanQuery and not p.Parent.CastShadow and p.Face==Enum.NormalId.Bottom,"unsafe or wrongly aimed light anchor")
-if p.Enabled then
-real+=1 if p.Shadows then shadows+=1 end
-local at=p.Parent.Position
-assert((at.X-v.x)^2+(at.Z-v.z)^2<190^2,"street light escaped local budget")
+guard("photo",function()
+local P_=G.photo
+local function snap()local o={}for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Name~="NYDPhoto"and g.Name~="NYDPhotoButton"then o[g.Name]=g.Enabled end end return o end
+local function diff(a,b)local o={}for k,x in pairs(a)do if b[k]~=x then o[#o+1]=k end end return#o==0 and "same"or table.concat(o,",")end
+local rnd=Random.new(3)
+local function try(name)
+local why=P_.why()local before=snap()local ok=P_.open()if not ok then report(name,"did not open",why)return end
+frames(6)local on={}for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then on[#on+1]=g.Name end end
+local bad,far,low,n=0,0,0,0 local op=OverlapParams.new()local skip={player.Character,vehicles}op.FilterDescendantsInstances=skip op.RespectCanCollide=true
+local rp=RaycastParams.new()rp.FilterDescendantsInstances=skip rp.RespectCanCollide=true
+local first
+for q=1,160 do
+local s=P_.state s.yaw=rnd:NextNumber(-3.1,3.1)s.pitch=rnd:NextNumber(-1.35,.62)s.dist=rnd:NextNumber(3.2,60)s.off=rnd:NextUnitVector()*rnd:NextNumber(0,34)
+frames(4,1/10)local p,focus,at=P_.place({yaw=s.yaw,pitch=s.pitch,dist=s.dist,off=s.off})n+=1
+if#workspace:GetPartBoundsInRadius(p,.25,op)>0 then bad+=1 first=first or tostring(p-at)end
+if(p-at).Magnitude>60.6 then far+=1 end
+if workspace:Raycast(at,focus-at,rp)or(p-focus).Magnitude>.8 and workspace:Raycast(focus,(p-focus)*.99,rp)then low+=1 end
 end
+for i=1,#module("Photo").LOOKS do light.filter=module("Photo").LOOKS[i][2]applyDay(true)frames(3)end
+P_.state.frame=1 P_.layout()P_.state.frame=2 P_.layout()P_.state.soft=.6 frames(6)report("   focus",light.blur.Enabled,string.format("%.1f",light.blur.FocusDistance))
+P_.shoot()local t0=os.clock()repeat wait_(.3)until not P_.busy or os.clock()-t0>15 report("   shutter took",string.format("%.1f s",os.clock()-t0),"text",pg.NYDPhoto.Frame:FindFirstChildOfClass("Frame")and ""or "")
+frames(4)P_.close()frames(3)report(name,"| visible in photo mode:",table.concat(on," "),"| states",n,"in walls",bad,first or "","too far",far,"behind walls",low,"| screens after:",diff(before,snap()),"filter",light.filter,"blur",light.blur.Enabled,"camera",tostring(camera.CameraType),"prompts",game:GetService("ProximityPromptService").Enabled,"menu",street.menu)
 end
-end
-local active=night and G.effects
-assert(real==t.street and pool==t.pool and pool<=9 and shadows==t.shadows,"pool bookkeeping mismatch")
-assert(real<=(active and cap[q]or 0)and shadows<=(active and q==4 and 2 or 0),"real light cap exceeded")
-assert(t.halos<=(active and halo[q]or 0)and t.points+real<=(active and math.max(2,(q-1)*9)or 0),"total light cap exceeded")
-assert(t.shafts==(active and wet and q>=3 and t.halos or 0),"clear air fake shafts")
-if active then assert(real>0,"night test found no street lamps")end
-report(string.format("graphics q%d night=%s rain=%s | lights %d shadows %d pool %d points %d halos %d shafts %d | asphalt %s",q,tostring(night),tostring(wet),real,shadows,pool,t.points,t.halos,t.shafts,expected~=""and expected or "native"))
-end
-for _,q in ipairs({1,2,3,4,1})do verify(q,true,true)end
-verify(4,true,false)verify(4,false,false)
-G.effects=false verify(4,true,false)
-G.effects=oldFx G.quality=oldQ flow.quality=oldQ G.automatic=oldAuto light.filter=oldFilter applyDay(true)show(v.x,v.z,true)
-report("GRAPHICS PASS: paired dry/wet checks on all quality tiers; baked PBR map availability",tostring(hasVariant))
+VIEW=Vector2.new(1180,820)wait_(1)
+G.estateNet:FireServer("home")wait_(2)local pr0=press("квартир")or press("Квартир")if pr0 then pr0()end wait_(1.5)status("home")try("flat")
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)status("park")try("car park")
+player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(1.5)v.speed=0 frames(5)
+for _,q in ipairs({{-640+4.6,2400},{170+4.6,1850},{-1380+8,2100}})do place({x=R.origin+q[1],y=0,z=q[2],yaw=0})v.speed=0 wait_(.6)try("car at "..q[1])end
+v.speed=120 local ok=P_.open()frames(5)local x0,z0=v.x,v.z frames(20)report("while driving: open",ok,"stands",v.x==x0 and v.z==z0)P_.close()report("goes on with",math.floor(v.speed))v.speed=0
+player:SetAttribute("Wanted",2)frames(2)report("wanted:",P_.open(),P_.why())player:SetAttribute("Wanted",0)
+P_.open()frames(4)player:SetAttribute("Wanted",1)frames(3)report("closed by the police",not P_.active)player:SetAttribute("Wanted",0)frames(3)
+trial.active=true report("race:",P_.open(),P_.why())trial.active=false
+v.speed=0 wait_(.5)footAction()wait_(1.5)report("on foot",street.on)try("street")
+report("button on foot",pg.NYDPhotoButton.Photo.Visible,tostring(pg.NYDPhotoButton.Photo.Position))footAction()wait_(1)
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
