@@ -1,4 +1,4 @@
-local PART={start=true,race=true}
+local PART={start=true,police83=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4607,6 +4607,26 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("police83",function() 
+local at0=Vector3.new(R.origin-640+13,3,1500)
+for _,want in ipairs({"patrol","fast","heavy"})do
+onFoot(at0)chase.clear()local n=({patrol=2,fast=4,heavy=4})[want]player:SetAttribute("Wanted",n)local k_
+local unit=want
+for q=1,900 do flow.protect=flow.time+3 player:SetAttribute("Wanted",n)frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave and not k.dead then k_=k end end if k_ then break end end
+if not k_ then report("POLICE83 no",want)continue end
+k_.v.x,k_.v.z,k_.v.y,k_.v.speed,k_.v.yaw=at0.X+6,at0.Z,0,0,math.pi k_.out=nil k_.line=nil k_.goal=nil near(at0)street.doorAt=0 frames(3)k_.v.x,k_.v.z,k_.v.speed=at0.X+6,at0.Z,0 street.copDoors(at0.X,at0.Z)
+local pr=street.copPrompt report("POLICE83",want,"kit",k_.model:GetAttribute("Kit"),"prompt",pr and pr.Enabled,pr and pr.ObjectText,"lamps",#k_.lights)assert(pr and pr.Enabled,"no prompt")
+local count=#street.cops street.takeCop(street.copBest)frames(5)wait_(.6)
+local yes=0 for _=1,24 do frames(1,1/30,10)for _,l in ipairs(rig.bar or{})do if l.light.Brightness>0 then yes+=1 break end end end
+local meIn=false for _,s in ipairs(flow.sirens or{})do if s.v==v then meIn=true end end
+report("POLICE83 taken",Motors[index].id,"foot",street.on,"cops",count,"->",#street.cops,"stars",player:GetAttribute("Wanted"),"bar",rig.bar and#rig.bar,"flashes",yes,"wails",street.wail~=nil,"in the list",meIn,"button",spec.police,"cabin",rig.cabin~=nil and rig.cabin.d.kit)
+assert(Motors[index].police and not street.on and rig.bar and#rig.bar==4 and yes>4 and meIn and rig.cabin,"not a police car")
+command("hop")frames(12)assert(street.wail==nil and not G.sirenOn,"the siren does not stop")command("hop")frames(3)assert(street.wail,"the siren does not start")
+G.sirenOn=false player:SetAttribute("Wanted",0)chase.clear()frames(3)
+end
+for i,m in ipairs(Motors)do if m.id=="street_police97"then index=i end end spawn()G.sirenOn=true place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})local most=0 for q=1,420 do v.speed=70 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 v.failed=false v.crashComplete=false if v.z>3900 then v.z=1300 end frames(1,1/30,10)local c_=0 for _,a in ipairs(flow.cars)do if a.sirenNear then c_+=1 end end most=math.max(most,c_)end
+report("POLICE83 cars that hear it",most)assert(most>0,"nobody hears the siren")G.sirenOn=false frames(3)report("POLICE83 PASS")
+end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
@@ -4840,30 +4860,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("race",function()
-local L=G.life if not L then report("no city life")return end
-H.profile[me].cash=20000
-for id=1,2 do
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
-local s for _,q in ipairs(R.extra)do if q.id=="race"..id then s=q end end
-place({x=s.p.X,y=0,z=s.p.Z,yaw=s.yaw})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.6)
-report("at",s.name,"action",L.action~=nil)if L.action then L.action()end wait_(1)
-local r=L.race if not r then report("race not started")break end
-wait_(1)local t0=os.clock()while not r.go and os.clock()-t0<9 do wait_(.2)end
-report("go",r.go,"rivals at",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"gates",#trial.gates)
-report("rivals",r.field.cars[1].name,r.field.cars[2].name,r.field.cars[3].name,"level",r.t.level)
-local n=0 local sp=0 local pos=0 local top=0 local t1=os.clock()local contact0=v.serial local jump=0 local lastS=r.rivals[1].s
-while L.race==r and n<4200 do
-n+=1 local x,z,yaw,lim=module("Life").at(r.path,pos)local want_=math.min(lim*.9,spec.top)sp+=math.clamp(want_-sp,-60/30,math.max(1,module("Rivals").pull(spec,sp))*.97/30)pos+=sp/30
-v.x,v.z,v.yaw,v.travel,v.speed=x,z,yaw,yaw,sp v.slide=0 v.y=0 frames(1,1/30,9e9)if v.serial>contact0 then contact0=v.serial jump+=1 v.front=0 v.crashComplete=false v.failed=false rig.serial=v.serial cameraMode=1 end
-top=math.max(top,r.rivals[1].velocity)
-local ahead=n/30-(os.clock()-t1)if ahead>0 then task.wait(math.min(.1,ahead))elseif n%15==0 then task.wait()end
-if n%450==0 then report("  place",r.place,"gap",r.gap and string.format("%.1f s",r.gap),"player",math.floor(r.s),"rivals",math.floor(r.rivals[1].s),math.floor(r.rivals[2].s),math.floor(r.rivals[3].s),"of",math.floor(r.total),"lanes",math.floor(r.rivals[1].lane),math.floor(r.rivals[2].lane),math.floor(r.rivals[3].lane))end
-end
-report("finished after",string.format("%.0f s of driving",n/30),"race over",L.race==nil,"place",r.place,"fastest rival",math.floor(top),"touched",jump,"form",H.profile[me].life and H.profile[me].life.form and H.profile[me].life.form.n,"rivals left in traffic",(function()local k=0 for _,a in ipairs(flow.cars)do if a.kind==9 then k+=1 end end return k end)())
-wait_(1)report("cash",player:GetAttribute("Cash"))
-end
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
