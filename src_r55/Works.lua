@@ -243,7 +243,10 @@ end
 function Works.cabinDress(p,e,m)
     if not m or e.group~="C" then return end
     if e.mat=="leather" or e.mat=="soft" or e.mat=="fabric" then tone(p,UP[m.upholstery or 1])
-    elseif e.mat=="wood" or e.mat=="carbon" then tone(p,CT[m.cabintrim or 1]) end
+    elseif e.mat=="wood" or e.mat=="carbon" then
+        if e.mat=="carbon" and (m.cabintrim or 1)~=1 then p.MaterialVariant="" p.Reflectance=.08 end -- R94: tinted carbon looks the same on the fitting stand and after the purchase (Cabin:build)
+        tone(p,CT[m.cabintrim or 1])
+    end
 end
 local function aero(G,p,opt)
     if opt==2 or opt==3 then carbon(G,p,opt)

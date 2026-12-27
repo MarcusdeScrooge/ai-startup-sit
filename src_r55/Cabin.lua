@@ -656,7 +656,7 @@ function Cabin:build()
                 p.MaterialVariant="NYDTwill" p.Reflectance=.065
             elseif e.mat=="dark" then p.MaterialVariant="NYDTrim" end
         end
-        if e.mat=="carbon" and (not self.mods or (self.mods.cabintrim or 1)==1) then trim(G,p,string.gsub(d.kit,"^cab_","")) end
+        if e.mat=="carbon" then trim(G,p,string.gsub(d.kit,"^cab_","")) end
         if self.workshopRecords then
             local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
         end

@@ -825,7 +825,7 @@ command=function(key)
         elseif key=="soft" then G.softBody=G.softBody==false and true or false spawn() prefs()
         elseif key=="range" or key=="density" then G[key]=G[key]%5+1 save()
         elseif key=="distance" then G[key]=G[key]%3+1 save()
-        elseif key=="tune" then G.tune=not G.tune
+        elseif key=="tune" then G.moreSettings=G.moreSettings==false -- R94: this was the name of the tuning function: the button broke every next car
         elseif key=="stats" then ui:meter()
         elseif key=="credits" then ui:credits() return
         elseif key=="sense" then flow.sense=(flow.sense or 2)%3+1
@@ -1155,7 +1155,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R93" versionTag.Parent=hud
+versionTag.Text="NYD R94" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")

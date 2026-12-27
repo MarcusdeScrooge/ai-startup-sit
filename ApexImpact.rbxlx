@@ -6824,7 +6824,7 @@ function Cabin:build()
                 p.MaterialVariant="NYDTwill" p.Reflectance=.065
             elseif e.mat=="dark" then p.MaterialVariant="NYDTrim" end
         end
-        if e.mat=="carbon" and (not self.mods or (self.mods.cabintrim or 1)==1) then trim(G,p,string.gsub(d.kit,"^cab_","")) end
+        if e.mat=="carbon" then trim(G,p,string.gsub(d.kit,"^cab_","")) end
         if self.workshopRecords then
             local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
         end
@@ -13120,7 +13120,10 @@ end
 function Works.cabinDress(p,e,m)
     if not m or e.group~="C" then return end
     if e.mat=="leather" or e.mat=="soft" or e.mat=="fabric" then tone(p,UP[m.upholstery or 1])
-    elseif e.mat=="wood" or e.mat=="carbon" then tone(p,CT[m.cabintrim or 1]) end
+    elseif e.mat=="wood" or e.mat=="carbon" then
+        if e.mat=="carbon" and (m.cabintrim or 1)~=1 then p.MaterialVariant="" p.Reflectance=.08 end -- R94: tinted carbon looks the same on the fitting stand and after the purchase (Cabin:build)
+        tone(p,CT[m.cabintrim or 1])
+    end
 end
 local function aero(G,p,opt)
     if opt==2 or opt==3 then carbon(G,p,opt)
@@ -35049,7 +35052,7 @@ function NY.build(G,R,folder,progress)
             if item[1].Enabled~=show then item[1].Enabled=show end
         end
         local weather=G.light
-        local haze=q>=3 and weather~=nil and math.max(weather.rain or 0,weather.mist or 0)>.35
+        local haze=q>=3 and weather~=nil and math.max(weather.rain or 0,weather.mist or 0,(weather.snow or 0)*.7)>.35
         for _,item in ipairs(heads) do
             local show=visible[item]==true
             if show or item[3] then cone(item,show,haze==true) end
@@ -38364,7 +38367,7 @@ function Mixer.create(parent)
     -- R80: the crashes. One bank of our own: twenty-four takes mixed from recordings (sheet steel, doors, crushed cans, broken panes,
     -- a grinding gate) with a deep thump under them. By the force of the blow light, middle or heavy ones, glass and falling
     -- pieces on top of them, and never the same take twice running. The older single recordings stay as a reserve while it loads.
-    local BANK="rbxassetid://90697422186291"
+    local CRASHES="rbxassetid://90697422186291"
     local TAKES={l={{.1,.666},{.986,.291},{1.497,.366},{2.084,.577}},m={{2.881,1.024},{4.125,1.175},{5.519,1.162},{6.901,1.114},{8.235,1.108}},
         h={{9.563,2.203},{11.986,2.332},{14.539,1.9},{16.658,2.077},{18.956,2.163}},r={{21.338,1.344},{22.903,1.269},{24.392,1.506}},
         g={{26.118,.919},{27.257,1.036},{28.513,1.041}},d={{29.774,1.334},{31.328,1.273},{32.821,1.614}},s={{34.655,2.4}}}
@@ -38372,7 +38375,7 @@ function Mixer.create(parent)
     local near,far,recent={},{},{}
     local function voices(list,n,where)
         for i=#list+1,n do
-            local s=Instance.new("Sound") s.Name="Crash "..i s.SoundId=BANK s.Volume=0 s.RollOffMode=Enum.RollOffMode.InverseTapered s.RollOffMinDistance=26 s.RollOffMaxDistance=520
+            local s=Instance.new("Sound") s.Name="Crash "..i s.SoundId=CRASHES s.Volume=0 s.RollOffMode=Enum.RollOffMode.InverseTapered s.RollOffMinDistance=26 s.RollOffMaxDistance=520
             local holder
             if where then
                 holder=Instance.new("Part") holder.Name="NYDCrashSound" holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.CanTouch=false holder.CastShadow=false holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2)
@@ -39150,7 +39153,7 @@ function UI.create(G,player,input,R,palette,action)
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
         if G.dayClock then time.Text=G.dayClock() end
         auto.Text=G.automatic and "АВТО   ✓" or "АВТО"
-        extra.Visible=G.tune or false
+        extra.Visible=G.moreSettings~=false
         switches.effects.Text=G.effects and "ЭФФЕКТЫ  +" or "ЭФФЕКТЫ  –"
         switches.shake.Text=({[0]="КАМЕРА СПОКОЙНО",[1]="КАМЕРА ОБЫЧНО",[2]="КАМЕРА ЯРКО"})[G.motion or 1]
         switches.distance.Text=({"КАМЕРА   СПОРТ","КАМЕРА   СТАНДАРТ","КАМЕРА   ОБЗОР"})[G.distance]
@@ -43373,7 +43376,7 @@ command=function(key)
         elseif key=="soft" then G.softBody=G.softBody==false and true or false spawn() prefs()
         elseif key=="range" or key=="density" then G[key]=G[key]%5+1 save()
         elseif key=="distance" then G[key]=G[key]%3+1 save()
-        elseif key=="tune" then G.tune=not G.tune
+        elseif key=="tune" then G.moreSettings=G.moreSettings==false -- R94: this was the name of the tuning function: the button broke every next car
         elseif key=="stats" then ui:meter()
         elseif key=="credits" then ui:credits() return
         elseif key=="sense" then flow.sense=(flow.sense or 2)%3+1
@@ -43703,7 +43706,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R93" versionTag.Parent=hud
+versionTag.Text="NYD R94" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -45019,6 +45022,9 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
 
 
 

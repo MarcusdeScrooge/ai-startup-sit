@@ -440,7 +440,7 @@ function UI.create(G,player,input,R,palette,action)
         sense.Text="РУЛЬ   "..({"64%","85%","100%"})[flow.sense or 2]
         if G.dayClock then time.Text=G.dayClock() end
         auto.Text=G.automatic and "АВТО   ✓" or "АВТО"
-        extra.Visible=G.tune or false
+        extra.Visible=G.moreSettings~=false
         switches.effects.Text=G.effects and "ЭФФЕКТЫ  +" or "ЭФФЕКТЫ  –"
         switches.shake.Text=({[0]="КАМЕРА СПОКОЙНО",[1]="КАМЕРА ОБЫЧНО",[2]="КАМЕРА ЯРКО"})[G.motion or 1]
         switches.distance.Text=({"КАМЕРА   СПОРТ","КАМЕРА   СТАНДАРТ","КАМЕРА   ОБЗОР"})[G.distance]

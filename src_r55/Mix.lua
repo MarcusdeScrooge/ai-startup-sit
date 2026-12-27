@@ -212,7 +212,7 @@ function Mixer.create(parent)
     -- R80: the crashes. One bank of our own: twenty-four takes mixed from recordings (sheet steel, doors, crushed cans, broken panes,
     -- a grinding gate) with a deep thump under them. By the force of the blow light, middle or heavy ones, glass and falling
     -- pieces on top of them, and never the same take twice running. The older single recordings stay as a reserve while it loads.
-    local BANK="rbxassetid://90697422186291"
+    local CRASHES="rbxassetid://90697422186291"
     local TAKES={l={{.1,.666},{.986,.291},{1.497,.366},{2.084,.577}},m={{2.881,1.024},{4.125,1.175},{5.519,1.162},{6.901,1.114},{8.235,1.108}},
         h={{9.563,2.203},{11.986,2.332},{14.539,1.9},{16.658,2.077},{18.956,2.163}},r={{21.338,1.344},{22.903,1.269},{24.392,1.506}},
         g={{26.118,.919},{27.257,1.036},{28.513,1.041}},d={{29.774,1.334},{31.328,1.273},{32.821,1.614}},s={{34.655,2.4}}}
@@ -220,7 +220,7 @@ function Mixer.create(parent)
     local near,far,recent={},{},{}
     local function voices(list,n,where)
         for i=#list+1,n do
-            local s=Instance.new("Sound") s.Name="Crash "..i s.SoundId=BANK s.Volume=0 s.RollOffMode=Enum.RollOffMode.InverseTapered s.RollOffMinDistance=26 s.RollOffMaxDistance=520
+            local s=Instance.new("Sound") s.Name="Crash "..i s.SoundId=CRASHES s.Volume=0 s.RollOffMode=Enum.RollOffMode.InverseTapered s.RollOffMinDistance=26 s.RollOffMaxDistance=520
             local holder
             if where then
                 holder=Instance.new("Part") holder.Name="NYDCrashSound" holder.Anchored=true holder.CanCollide=false holder.CanQuery=false holder.CanTouch=false holder.CastShadow=false holder.Transparency=1 holder.Size=Vector3.new(.2,.2,.2)
