@@ -1,4 +1,4 @@
-local PART={start=true,career=true,atlas=true}
+local PART={start=true,career=true}
 
 local REAL=game
 local T0=os.clock()
