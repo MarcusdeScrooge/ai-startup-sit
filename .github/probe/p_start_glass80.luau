@@ -1,4 +1,4 @@
-local PART={start=true,workshop64=true}
+local PART={start=true,glass80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,102 +4627,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("workshop64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.3)end
-local W,Works=G.works,module("Works")local pr=H.profile[me]local ids={"hai","r63_sirocco","r63_velaro"}
-assert(W and pr,"workshop unavailable")
-local optimized=type(Works.previewRig)=="function"
-local have={}for _,m in ipairs(Motors)do have[m.id]=m end
-for _,id in ipairs(ids)do assert(have[id],"missing actual catalogue car "..id)pr.owned[id]=true end
-pr.cash=500000 player:SetAttribute("Cash",pr.cash)
-player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode({"studio","kanzo",ids[1],ids[2],ids[3]}))
-G.quality=1 flow.quality=1 G.automatic=false
-local go=press("паркинг")or press("Паркинг")if go then go()end wait_(2)
-local function snapshot()
-local found={}
-local function remember(key,p)
-if not p:IsA("MeshPart")then return end
-local sa=p:FindFirstChildOfClass("SurfaceAppearance")
-local a={Color=p.Color,Material=p.Material,MaterialVariant=p.MaterialVariant,Reflectance=p.Reflectance,Transparency=p.Transparency,
-LocalTransparencyModifier=p.LocalTransparencyModifier,TextureID=p.TextureID,MeshId=p.MeshId,Size=p.Size,Surface=sa~=nil}
-if sa then
-a.Tint=sa.Color
-for _,k in ipairs({"ColorMap","NormalMap","MetalnessMap","RoughnessMap"})do local ok,v=pcall(function()return sa[k]end)if ok then a[k]=v end end
-end
-assert(not found[key],"duplicate snapshot key "..key)found[key]=a
-end
-for _,k in ipairs(rig.skin.parts or{})do
-if k.e.cat=="P"or k.e.cat=="K"or k.e.cat=="C"or k.e.cat=="G"or k.e.cat=="I"then remember("body:"..k.part.Name,k.part)end
-end
-for i,w in ipairs(rig.wheels or{})do for j,p in ipairs(w.model:GetDescendants())do
-if p:IsA("MeshPart")then remember("wheel:"..i..":"..j..":"..p.Name,p)end
-end end
-if rig.cabin and rig.cabin.inside then for _,p in ipairs(rig.cabin.static or{})do
-if p.Name:match("^C_leather_")or p.Name:match("^C_soft_")or p.Name:match("^C_fabric_")or p.Name:match("^C_wood_")or p.Name:match("^C_carbon_")then remember("cabin:"..p.Name,p)end
-end end
-return found
-end
-local function parity(a,b,label)
-local n=0 for name,x in pairs(a)do
-local y=b[name]assert(y,label..": part missing "..name)
-for k,v in pairs(x)do assert(y[k]==v,label..": "..name.." "..k.." differs")end
-for k,v in pairs(y)do assert(x[k]==v,label..": "..name.." "..k.." extra")end
-n+=1
-end
-for name in pairs(b)do assert(a[name],label..": extra part "..name)end
-return n
-end
-local function metric(ts)table.sort(ts)local sum=0 for _,t in ipairs(ts)do sum+=t end return string.format("mean %.3f ms median %.3f worst %.3f",sum/#ts,ts[math.ceil(#ts/2)],ts[#ts])end
-local T=W.test
-for _,id in ipairs(ids)do
-G.estateNet:FireServer("tune",id)wait_(1.5)
-assert(spec.id==id and rig.kit and rig.kit.v3,"actual source vehicle did not enter studio "..id)
-command("works")frames(3)assert(W.open,"workshop did not open")
-local cargo=pr.cash local raw=player:GetAttribute("Mods")
-local slots={{"finish",2,3},{"rims",3,4},{"cal",2,4},{"chrome",2,3},{"glass",2,3},{"trim",4,5},{"upholstery",3,4},{"cabintrim",2,3}}
-for _,q in ipairs(slots)do
-local slot,a,b=q[1],q[2],q[3]
-if Works.fits(spec,slot)then
-T.slot(slot)frames(5)
-if(slot=="upholstery"or slot=="cabintrim")and id=="hai"then
-local until_=os.clock()+15
-while not(rig.cabin and rig.cabin.inside)and os.clock()<until_ do wait_(.25)frames(4)end
-assert(rig.cabin and rig.cabin.inside,"real legacy cabin unavailable")
-end
-local original=rig local initialSpec=spec local born=rig.body.PrimaryPart
-local ts={}local first,n=nil,0
-for i,opt in ipairs({a,b,a,b,a})do
-local t=os.clock()T.pick(opt)ts[#ts+1]=(os.clock()-t)*1000
-if rig==original then n+=1 end
-frames(3)
-assert(spec.accel==initialSpec.accel and spec.top==initialSpec.top,"cosmetic preview changed drivetrain")
-if i==1 then first=snapshot()elseif i==3 or i==5 then parity(first,snapshot(),"cumulative "..id.." "..slot)end
-end
-if optimized then assert(n==5 and rig.body.PrimaryPart==born,"cosmetic preview rebuilt actual rig "..id.." "..slot)else assert(n==0,"baseline unexpectedly reused")end
-local direct=snapshot()
-spawn()frames(3) 
-local parts=parity(direct,snapshot(),"full-rebuild parity "..id.." "..slot)
-report("WORKSHOP64",id,slot,"reused",n,"matching parts",parts,metric(ts))
-end
-end
-assert(pr.cash==cargo and player:GetAttribute("Mods")==raw,"preview changed wallet or save")
-T.slot("engine")T.pick(1)frames(2)local r=rig local stock=spec.accel
-T.pick(2)frames(3)assert(rig~=r and spec.accel>stock,"engine did not rebuild/tune")T.pick(1)frames(2)
-T.slot("trim")T.pick(4)frames(3)r=rig T.pick(2)frames(3)assert(rig~=r,"carbon must rebuild")r=rig T.pick(4)frames(3)assert(rig~=r,"carbon rollback must rebuild")
-T.slot("upholstery")T.pick(4)T.buy()wait_(.8)
-assert(W.mine(id).upholstery==4 and pr.cash==cargo-Works.price(spec,"upholstery",4),"purchase or save failed")
-T.pick(3)frames(3)W.close()frames(4)
-assert(not G.workshopCabin and G.mods.upholstery==4,"preview leaked after closing")
-command("works")frames(3)T.slot("upholstery")frames(4)
-local installed=snapshot()T.pick(4)frames(3)parity(installed,snapshot(),"saved installation "..id)
-W.close()command("park")wait_(1.4)
-end
-H.dirty[me]=true H.saveWallet(me)
-local d=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-for _,id in ipairs(ids)do assert(d.life.mods[id].on.upholstery==4,"saved appearance missing "..id)end
-report("WORKSHOP64","all real source/legacy cosmetic states matched full rebuild; physics/carbon fallback and saved rollback passed",optimized)
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4769,6 +4673,25 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("glass80",function() 
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)applyDay(true)local n,bad,late=0,0,0
+for i=1,#Motors do if(Motors[i].street or not Motors[i].hidden)and G.sourceReady(Motors[i])and not Motors[i].sourceCabin then
+index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})v.speed=0 flow.protect=flow.time+5 frames(2)local before={}for _,k in ipairs(rig.skin.parts)do before[k.part]={k.part.Material,k.part.Transparency,k.part.Reflectance}end
+cameraMode=3 setMode()local t=os.clock()while not(rig.cabin and rig.cabin.inside)and os.clock()-t<25 do if rig.cabin then rig.cabin.again=0 end frames(2)task.wait(.2)end
+local c=rig.cabin if not c or not c.inside then late+=1 report("GLASS80 no cabin",Motors[i].name)cameraMode=1 setMode()continue end
+frames(3)n+=1 local why=""local s=c.shield or{}
+if#s~=8 then why..=" screen parts "..#s end if c.guis.mirror or c.model:FindFirstChild("Face_mirror")then why..=" mirror"end
+local ws for _,q in ipairs(s)do if q.p.Name:find("^C_ws_")then ws=q.p end end
+if ws then local body=rig.body.PrimaryPart.CFrame local r=body:PointToObjectSpace(ws.Position)local e=c.eyeAt if r.Z>e.Z-.4 or r.Z<e.Z-7 or ws.Size.X<2.6 or math.abs(r.X)>.5 then why..=string.format(" pane at %.1f %.1f %.1f size %.1f",r.X,r.Y,r.Z,ws.Size.X)end if math.abs(ws.Transparency-.9)>.01 then why..=" pane too thick"end else why..=" no pane"end
+if not(c.dust and c.dust.Texture:find("120119847086735"))then why..=" no dust"end
+local side,solid=0,0 for _,q in ipairs(c.clear or{})do side+=1 local real=1-(1-q.p.Transparency)*(1-q.p.LocalTransparencyModifier)if real<.7 or real>.97 then solid+=1 end end if side<2 then why..=" windows "..side end if solid>0 then why..=" solid windows "..solid end
+rig:camera(true)frames(1)for _,q in ipairs(c.clear or{})do if math.abs(q.p.LocalTransparencyModifier-q.l)>.002 then why..=" window lost"break end end
+if rig.skin.dmg then rig.skin.dmg.glass[1]=2 c.slow=9 c.clock=9 frames(3)if ws and ws.Transparency<1 then why..=" pane stays after it is gone"end rig.skin.dmg.glass[1]=0 c.slow=9 c.clock=9 frames(3)if ws and ws.Transparency==1 then why..=" pane does not come back"end end
+cameraMode=1 setMode()frames(2)for _,k in ipairs(rig.skin.parts)do local b=before[k.part]if b and k.part.Parent and(k.part.Material~=b[1]or math.abs(k.part.Transparency-b[2])>.001 or k.part.LocalTransparencyModifier~=0)then why..=" outside changed: "..k.part.Name break end end
+if why~=""then bad+=1 report("GLASS80",Motors[i].name,why)end
+end end
+report("GLASS80 cockpits",n,"with a fault",bad,"not loaded",late)assert(n>8 and bad==0,"glass")report("GLASS80 PASS")
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)

@@ -1,4 +1,4 @@
-local PART={start=true,audio65=true}
+local PART={start=true,leakgarage64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,6 +4627,98 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
+guard("leakgarage64",function()
+VIEW=Vector2.new(844,390)wait_(2)
+local E,W,Works=G.estate,G.works,module("Works")local pr=H.profile[me]
+assert(E and W and E.previewStats and pr,"real garage/estate unavailable")
+local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}
+local owned={"studio"}
+for _,id in ipairs(ids)do
+local m for _,q in ipairs(Motors)do if q.id==id then m=q break end end
+assert(m and Motors.sourceReady(m),"real model unavailable "..id)pr.owned[id]=true owned[#owned+1]=id
+end
+assert(me.UserId==1234567,"stand-in only; do not touch live wallet")
+local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)local career=H.career if career then career.leave(me)end
+local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
+econ.add=function(p,a,r)if p==me or p and p.UserId==me.UserId then writes[#writes+1]=tostring(r)..":"..tostring(a)end return origAdd(p,a,r)end
+local http=REAL:GetService("HttpService")local cash=pr.cash local rawMods=player:GetAttribute("Mods")
+local lifeMods=pr.life and pr.life.mods
+local function clone(t)if type(t)~="table"then return t end local o={}for k,v in pairs(t)do o[k]=clone(v)end return o end
+local function equal(a,b)if type(a)~=type(b)then return false elseif type(a)~="table"then return a==b end for k,v in pairs(a)do if not equal(v,b[k])then return false end end for k in pairs(b)do if a[k]==nil then return false end end return true end
+local savedMods=clone(lifeMods)
+player:SetAttribute("Owned",http:JSONEncode(owned))G.quality=1 flow.quality=1 G.automatic=false flow.enabled=false
+local function waitFor(fn,timeout,label)local t=os.clock()repeat if fn()then return end wait_(.2)until os.clock()-t>timeout assert(fn(),label)end
+local function destroyed(m,label)assert(m and m.Parent==nil and#m:GetDescendants()==0,label.." old instance retained/unparented clone")end
+local function driverCount()local n=0 for _,m in ipairs(vehicles:GetChildren())do if m:IsA("Model")and m.Name=="Driver"then n+=1 end end return n end
+local function bays()
+local out,n,holders={},0,{}
+for key,s in pairs(E.shown)do if key:sub(1,3)=="bay"then
+local id=Motors[s.i].id assert(not out[id]and s.m.Parent==workspace and s.holder and s.holder.Parent==workspace and not holders[s.holder],"duplicate/stale bay")
+out[id]=s holders[s.holder]=true n+=1
+end end
+local h=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="NYDMyCar"then h+=1 end end
+assert(h==n,"orphaned bay holders "..h.."/"..n)
+return out,n
+end
+local function heap(label)
+local removed=0 for p in pairs(prompts)do if not p.Parent then prompts[p]=nil removed+=1 end end
+local ok,h=pcall(gcinfo)local ok2,m=pcall(function()return REAL:GetService("Stats"):GetTotalMemoryUsageMb()end)
+report("LEAKGARAGE64 heap",label,"Lua KiB",ok and h or "n/a","engine total MB",ok2 and m or "n/a","pruned dead test prompts",removed)
+end
+local oldRoot,oldBuild=G.root,G.trafficModel3 local capture,threads={},{}local armed,paused=false,false
+G.root=function(parent,name)
+local m=oldRoot(parent,name)
+if threads[coroutine.running()]and name=="Traffic"then capture[#capture+1]=m end
+return m
+end
+G.trafficModel3=function(name,paint,driver,mods,slice)
+local th=coroutine.running()local scoped=armed and driver==false and type(slice)=="function"and name=="r63_sirocco_v3"
+if scoped then
+armed=false threads[th]=true local original=slice local n=0
+slice=function()n+=1 if n==3 then paused=true task.wait(.6)end return original()end
+end
+local ok,m=pcall(oldBuild,name,paint,driver,mods,slice)
+if scoped then threads[th]=nil end if not ok then error(m)end return m
+end
+local ok,err=xpcall(function()
+local go=press("паркинг")or press("Паркинг")assert(go,"real parking prompt unavailable")go()
+waitFor(function()local _,n=bays()return n==#ids end,18,"five real parked cars unavailable")
+heap("warm")local stockCount,uiCount local uiSeen={}
+for cycle=1,5 do
+G.estateNet:FireServer("tune","r63_sirocco")waitFor(function()return garage and spec.id=="r63_sirocco"and player:GetAttribute("WorkshopCar")=="r63_sirocco"end,7,"did not enter actual studio")
+wait_(.3)assert(driverCount()==1,"duplicate current rig before preview")
+local baseline=#car:GetDescendants()local guiN=#pg:FindFirstChild("NewYorkDrive"):GetDescendants()
+if stockCount then assert(baseline==stockCount,"same stock garage rig grew")if guiN~=uiCount then local l={}for _,q in ipairs(pg:FindFirstChild("NewYorkDrive"):GetDescendants())do if not uiSeen[q]then l[#l+1]=q:GetFullName():sub(-70)end end report("LEAK64 new in the garage UI",guiN-uiCount,table.concat(l," | "):sub(1,600))end assert(guiN==uiCount,"same garage UI grew")else stockCount,uiCount=baseline,guiN for _,q in ipairs(pg:FindFirstChild("NewYorkDrive"):GetDescendants())do uiSeen[q]=true end end
+command("works")frames(3)assert(W.open,"workshop failed to open")
+for _,q in ipairs({{"finish",2,3},{"rims",3,4},{"cal",2,4},{"upholstery",3,4}})do
+assert(Works.fits(spec,q[1]))W.test.slot(q[1])frames(3)local prior=car local n=#prior:GetDescendants()
+for _,opt in ipairs({q[2],q[3],q[2],q[3],q[2]})do W.test.pick(opt)frames(2)assert(car==prior and#car:GetDescendants()==n,"cosmetic click cloned/grows same real rig "..q[1])end
+end
+W.test.slot("engine")W.test.pick(1)frames(2)local previous=car W.test.pick(2)frames(2)
+assert(car~=previous,"physical option failed to rebuild")destroyed(previous,"physical rebuild")
+previous=car W.close()frames(3)assert(not W.open and not G.workshopCabin and G.workshopCapture==nil and G.workshopCaptureThread==nil,"preview state retained")
+destroyed(previous,"close preview")assert(driverCount()==1,"duplicate current rig after preview")
+G.estateNet:FireServer("back")waitFor(function()local _,n=bays()return not garage and n==#ids end,18,"return to five bays failed")
+local before=bays()local beforeCancel=E.previewStats.canceled
+local char=player.Character local root=char.HumanoidRootPart local cf=root.CFrame local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
+capture={}armed=true paused=false player:SetAttribute("Mods",http:JSONEncode({r63_sirocco={upholstery=cycle%2==0 and 4 or 3}}))
+waitFor(function()return paused and#capture==1 end,5,"did not pause actual background clone")
+local canceledRoot=capture[1]assert(canceledRoot.Parent==nil and#canceledRoot:GetDescendants()>0,"actual partial clone not captured")
+player:SetAttribute("InParking",false)player:SetAttribute("InApartment",false)near(Vector3.new(R.origin-4200,0,-1700))
+waitFor(function()local _,n=bays()return n==0 and E.previewStats.canceled>beforeCancel and#canceledRoot:GetDescendants()==0 end,6,"old garage/background clone survived teleport")
+destroyed(canceledRoot,"canceled partial background")
+for _,s in pairs(before)do destroyed(s.m,"old parked model")destroyed(s.holder,"old parking holder")end
+capture={}before=nil canceledRoot=nil
+player:SetAttribute("Mods",rawMods)root.CFrame=cf player:SetAttribute("InApartment",room)player:SetAttribute("InParking",park)
+waitFor(function()local _,n=bays()return n==#ids end,18,"reenter real bays failed")
+assert(pr.cash==cash and#writes==0 and(pr.life and pr.life.mods)==lifeMods and equal(pr.life and pr.life.mods,savedMods),"preview wrote wallet or persistent upgrade")
+report("LEAKGARAGE64 cycle",cycle,"stock descendants",baseline,"garage UI descendants",guiN,"bays",#ids,"actual canceled partial roots",1,"current driver",driverCount())heap(cycle)
+end
+report("LEAKGARAGE64 PASS","5 real studio/park cycles, 100 cosmetic clicks, 5 physical rebuilds, 5 canceled partial clones, 25 destroyed old bays/holders, invariant scoped counts, no wallet/save mods")
+end,function(e)return debug.traceback(tostring(e),2)end)
+G.root=oldRoot G.trafficModel3=oldBuild econ.add=origAdd pr.daily=oldDaily if career then career.join(me)end
+assert(ok,err)
+end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4673,191 +4765,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("audio65",function()
-local Mix=G.testMix
-local ids={"r63_sirocco","r63_velaro","r64_velaro_notte","r64_vxr"}
-local kinds={"v12","race8","race8","de8"}
-local cyl={10,8,8,8}
-local bankIDs={v12=78601633196685,race8=88944425700616,de8=138042907194021}
-local knownRows={}
-for i,id in ipairs(ids)do
-for _,m in ipairs(Motors)do if m.id==id then knownRows[i]=m break end end
-local m=assert(knownRows[i],"missing actual motor "..id)local voice=Mix.voice(m)
-assert(voice[1]==kinds[i]and voice.cyl==cyl[i],"AUDIO65 family "..id)
-assert(Mix.BANK[kinds[i]].id==bankIDs[kinds[i]],"unexpected new source audio asset")
-local expected=m.red*cyl[i]/120
-assert(math.abs(Mix.fallbackFrequency(m,voice,1)-expected)<1e-6,"wrong full-load firing-frequency target")
-assert(math.abs(voice.loopRatio-(i==1 and 5/6 or 1))<1e-6,"wrong source loop pitch correction")
-assert((voice.openRoof==true)==(i==2 or i==3),"open-top acoustic identity")
-assert((voice.turbo~=nil)==(i==4),"mistaken induction")
-report("AUDIO65 source",m.id,voice[1],voice.cyl,voice.loopRatio,expected,voice.openRoof or false,voice.turbo or 0)
-end
-assert(Mix.voice(knownRows[2])==Mix.voice(knownRows[3]),"auction paint must not change motor")
-for _,m in ipairs(Motors)do if m.street and m.kind~="МАШИНА С УЛИЦЫ"then
-assert(Mix.voice(m)==Mix.VOICE[string.sub(m.id,8)],"documented renamed street motor lost its engine family")
-end end
-local blendChecks=0
-for _,kind in ipairs({"v12","race8","de8"})do
-local rows=Mix.BANK[kind]
-for i=1,#rows do
-local low,hi,b=Mix.bandBlend(rows,rows[i][3])
-local at=low==i and math.cos(b*math.pi/2)or hi==i and math.sin(b*math.pi/2)or 0
-assert(math.abs(at-1)<1e-5,"anchor silent")
-end
-for j=0,1200 do
-local r=850+(9500-850)*j/1200 local lo,hi,b=Mix.bandBlend(rows,r)
-assert(lo>=1 and hi<=#rows and hi-lo<=1 and b>=0 and b<=1)
-if lo~=hi then assert(r>=rows[lo][3]and r<=rows[hi][3],"not nearest source loops")end
-local a,d=math.cos(b*math.pi/2),math.sin(b*math.pi/2)
-assert(math.abs(a*a+d*d-1)<1e-6,"RPM blend energy hole")
-blendChecks+=1
-end
-end
-local ss=REAL:GetService("SoundService")
-local folder=Instance.new("Folder")folder.Name="R65AudioProbe"folder.Parent=ss
-local oldQuality=G.quality
-local function run()
-local probe=Mix.create(folder)
-local sets={}
-for _,kind in ipairs({"v12","race8","de8"})do sets[kind]=assert(probe.setOf(kind))end
-local generic={}for _,name in ipairs({"idle","low","mid","high","top"})do generic[#generic+1]=assert(folder:FindFirstChild("Engine "..name))end
-local preload={}
-for _,s in ipairs(generic)do preload[#preload+1]=s end
-for _,set in pairs(sets)do for _,c in ipairs(set)do preload[#preload+1]=c.src end end
-local preloadDone=false task.spawn(function()pcall(function()REAL:GetService("ContentProvider"):PreloadAsync(preload)end)preloadDone=true end)
-for _=1,80 do if preloadDone then break end task.wait(.1)end
-task.wait()
-for _,kind in ipairs({"v12","race8","de8"})do
-local count,regions=0,0
-for i,c in ipairs(sets[kind])do
-assert(c.src.SoundId=="rbxassetid://"..string.format("%.0f",bankIDs[kind]),"bank ID")
-if c.src.IsLoaded then count+=1 end
-if c.regionReady then
-local r=Mix.BANK[kind][i]
-assert(c.src.PlaybackRegionsEnabled and math.abs(c.src.PlaybackRegion.Min-r[1])<.03 and math.abs(c.src.PlaybackRegion.Max-r[1]-r[2])<.035,"actual source clip region")
-assert(c.src.Looped and math.abs(c.src.LoopRegion.Min-r[1])<.03 and math.abs(c.src.LoopRegion.Max-r[1]-r[2])<.035,"actual loop range")
-regions+=1
-end
-assert(c.src.Volume==0 and not c.src.IsPlaying,"an unselected engine was started by loading")
-end
-report("AUDIO65 native bank",kind,"loaded",count,"valid regions",regions,"of",#sets[kind])
-end
-local genericLoaded=0
-for _,s in ipairs(generic)do if s.IsLoaded then genericLoaded+=1 end end
-report("AUDIO65 native fallback loaded",genericLoaded,"of",#generic)
-local state={rpm=.70,throttle=1,shift=0,speed=0,slide=0,failed=false,scrape=0}
-local function tick(m,inside,dt)
-probe.master=.9 probe.turn=nil
-probe:tick(m,state,dt or 0,inside,false)
-end
-local function sounding()
-local sounds={}
-if probe.mode=="fallback"then for _,s in ipairs(generic)do sounds[#sounds+1]=s end
-else for _,c in ipairs(assert(sets[probe.mode],"unexpected bank "..tostring(probe.mode)))do sounds[#sounds+1]=c.src end end
-local power,count,best=0,0,nil
-for _,s in ipairs(sounds)do
-power+=s.Volume^2
-if s.Volume>.002 then count+=1 if not best or s.Volume>best.Volume then best=s end end
-end
-assert(best and count<=2 and power>0,"audible source control missing or more than two RPM loops")
-for kind,set in pairs(sets)do if kind~=probe.mode then
-for _,c in ipairs(set)do assert(c.src.Volume==0 and not c.src.IsPlaying,"stale prior vehicle bank "..kind)end
-end end
-if probe.mode~="fallback"then for _,s in ipairs(generic)do assert(s.Volume==0 and not s.IsPlaying,"fallback overlaps primary bank")end end
-return math.sqrt(power),best
-end
-local steps,modes,switches=0,{},0
-local function sweep(m,q)
-local voice=Mix.voice(m)
-G.quality=q
-local beforeMode=probe.mode
-local low=math.huge local high=0
-for j=0,50 do
-state.rpm=.11+.89*j/50 tick(m,false,0)
-local level,sound=sounding()
-assert(level>.4 and level<5,"unexpected null/oversized engine control energy")
-low=math.min(low,level)high=math.max(high,level)
-if probe.mode~="fallback"then
-for _,c in ipairs(sets[probe.mode])do if c.src.Volume>.002 then
-local want=math.clamp(math.max(850,state.rpm*m.red)/c.rpm*voice.loopRatio,.5,2.6)
-assert(math.abs(c.src.PlaybackSpeed-want)<.0002,"actual loaded sound pitch mismatch")
-end end
-else
-local bandF={48,95,135,185,232}
-for k,s in ipairs(generic)do if s.Volume>.002 then
-local want=math.clamp(Mix.fallbackFrequency(m,voice,state.rpm)/bandF[k],.55,3.2)
-assert(math.abs(s.PlaybackSpeed-want)<.0002,"actual fallback source pitch mismatch")
-end end
-end
-steps+=1
-end
-state.rpm=.75 tick(m,false,0)
-local stock,sound=sounding()local exterior=sound:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
-tick(m,true,0)local _,inside=sounding()local interior=inside:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
-assert(math.abs(exterior-interior-(voice.openRoof and 2.5 or 9))<.001,"closed cabin and open roof acoustic distinction")
-tick(G.tune(m,{exhaust=3}),false,0)
-local tuned,exhaust=sounding()local tunedHigh=exhaust:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
-tick(m,false,0)
-assert(math.abs(tuned/stock-1.42)<.01 and math.abs(tunedHigh-exterior-2.1)<.01,"paid exhaust did not raise actual engine volume/presence")
-switches+=1 modes[probe.mode]=(modes[probe.mode]or 0)+1
-report("AUDIO65 sweep",m.id,"Q"..q,probe.mode,string.format("power %.3f..%.3f high db %.1f->%.1f tune x%.3f +%.1f dB",low,high,exterior,interior,tuned/stock,tunedHigh-exterior))
-end
-for q=1,4 do for _,m in ipairs(knownRows)do sweep(m,q)end end
-local boost={}
-state.rpm=.8
-for _,fps in ipairs({30,60,120})do
-tick(knownRows[4],false,0)probe.boost=0
-for _=1,fps do tick(knownRows[4],false,1/fps)end
-local turbine=assert(folder:FindFirstChild("Turbine"))
-assert(turbine.Volume>.05 and turbine.PlaybackSpeed>1,"real twin turbo controls")
-boost[#boost+1]=probe.boost
-end
-assert(math.max(table.unpack(boost))-math.min(table.unpack(boost))<1e-6,"frame-rate dependent turbo response")
-local turbine=folder:FindFirstChild("Turbine")
-tick(knownRows[2],false,0)
-assert(turbine.Volume==0 and not turbine.IsPlaying and probe.boost==0,"old turbo retained by NA motor")
-for _,set in pairs(sets)do for _,c in ipairs(set)do c.src.SoundId=""c.regionReady=false end end
-for q=1,4 do for _,m in ipairs(knownRows)do
-sweep(m,q)assert(probe.mode=="fallback","forced missing source failed to choose fallback")
-end end
-tick(knownRows[4],false,0)
-local n=probe.pops probe:pop(4,"deep",.7,true)
-tick(knownRows[2],false,0)task.wait(.7)
-assert(probe.pops==n,"delayed shots from another vehicle survived switch")
-tick(knownRows[4],false,0)n=probe.pops probe:pop(4,"deep",.7,true)
-state=table.clone(state)tick(knownRows[4],false,0)task.wait(.7)
-assert(probe.pops==n,"delayed shots survived same-model state replacement")
-tick(knownRows[4],false,0)n=probe.pops probe:pop(4,"deep",.7,true)
-state.failed=true tick(knownRows[4],false,1)
-task.wait(.7)
-assert(probe.pops==n and probe.master==0 and turbine.Volume==0,"failed engine kept sending exhaust/boost")
-state.failed=false tick(knownRows[2],false,0)
-probe.muted=true probe:pop(1,"hard",.5)tick(knownRows[2],false,1)task.wait(.15)
-assert(probe.master==0,"mute didn't silence engine")
-for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")and s.Name:find("Exhaust ",1,true)then assert(not s.IsPlaying,"mute leaked an exhaust clip")end end
-local beforeClips=0
-for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")and s.Name:find("Exhaust ",1,true)then beforeClips+=1 end end
-probe:pop(4,"deep",.5,true)probe.muted=false tick(knownRows[2],false,0)task.wait(.7)
-local afterClips=0
-for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")and s.Name:find("Exhaust ",1,true)then
-afterClips+=1 assert(not s.IsPlaying,"queued muted crackle audible after unmute")
-end end
-assert(beforeClips==afterClips,"queued muted crackle created extra sounds")
-probe.muted=false
-local nSound=0 for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")then nSound+=1 end end
-local begin=os.clock()
-for _=1,60 do for _,m in ipairs(knownRows)do tick(m,false,0)sounding()end end
-local cost=(os.clock()-begin)*1000/240
-local after=0 for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")then after+=1 end end
-assert(nSound==after,"new Sound leak during repeats")
-report("AUDIO65 PASS loops and controls",blendChecks,"RPM blend checks",steps,"native sample-property sweep steps",switches,"model+quality runs",string.format("boost30,60,120 %.6f %.6f %.6f",boost[1],boost[2],boost[3]),"sounds",nSound,after,string.format("isolated repeat w checks %.3f ms",cost))
-for kind,num in pairs(modes)do report("AUDIO65 seen mode",kind,num)end
-report("AUDIO65 NOTE actual audio output/sound fidelity not measured by this headless probe")
-end
-local ok,err=xpcall(run,debug.traceback)
-folder:Destroy()G.quality=oldQuality
-assert(ok,err)
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
