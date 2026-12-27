@@ -26,3 +26,6 @@ for i in Q.get("get", []):
         for k in ("Color", "NormalGL", "Displacement"):
             if n.endswith(f"_{k}.jpg"): open(f"{out}/{i}_{k}.jpg", "wb").write(z.read(n))
     print("got", i)
+for f in Q.get("files", []):
+    b = get(f["url"])
+    if b: open(f"{out}/{f['name']}", "wb").write(b); print("file", f["name"], len(b))
