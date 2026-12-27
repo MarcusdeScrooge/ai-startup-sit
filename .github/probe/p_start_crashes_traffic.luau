@@ -1,4 +1,4 @@
-local PART={start=true,physics=true,truck80=true,glass80=true}
+local PART={start=true,crashes=true,traffic=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4475,68 +4475,18 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("physics",function()
-index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end
-local function case(name,speed,off,turn_,mass,brake,dt_)
-spawn()flow.enabled=true
-place({x=R.origin-640+4.6,y=0,z=2000,yaw=0})flow.protect=flow.time+99 frames(30)
-local a for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and not c.free and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
-if not a then report("no street car")return end
-for _,c in ipairs(flow.cars)do if c~=a and c.obj and math.abs(c.x-v.x)<16 and math.abs(c.z-v.z)<620 then c.hidden=flow.time+60 end end
-a.mass=mass or 1550 a.wreck=nil a.hits=nil
-a.free={x=v.x+off,z=v.z-46,yaw=turn_,vx=0,vz=0,w=0,rest=0,t=0}a.x,a.z,a.yaw=v.x+off,v.z-46,turn_
-flow.protect=0 v.cool=0 v.speed=speed v.twist=0 v.kx=nil v.kz=nil
-keys={}if not brake then down[Enum.KeyCode.W]=true else down[Enum.KeyCode.W]=nil end
-local x0,z0,y0=a.x,a.z,turn_
-local s0,after,av,t,top,rest=v.serial,nil,nil,0,0,nil
-local px,pz,jump,spun,gap=nil,nil,0,0,1e9
-for i=1,60*7 do
-render(dt_ or 1/60)if i%20==0 then task.wait()end
-if v.serial>s0 and not after then after=v.speed down[Enum.KeyCode.W]=nil if a.free then av=math.sqrt(a.free.vx^2+a.free.vz^2)end down[Enum.KeyCode.S]=nil end
-if after then t+=1/60 end
-if a.free then top=math.max(top,math.sqrt(a.free.vx^2+a.free.vz^2))spun=math.max(spun,math.abs(a.free.yaw-y0))if after and not rest and top>0 and a.free.rest>0 then rest=t end end
-if px then jump=math.max(jump,math.sqrt((a.x-px)^2+(a.z-pz)^2))end px,pz=a.x,a.z
-if D.meet(v,a)then local _,_,pen=D.meet(v,a)gap=math.min(gap,-pen)end
-end
-report(string.format("%-26s at %3d: player %s, struck car %s, slid %.0f studs = %.1f m in %.1f s, turned %.0f deg, biggest step %.1f, sunk in %.1f, dent %s",name,speed,after and string.format("%.0f",after)or "-",av and string.format("%.0f",av)or "-",math.sqrt((a.x-x0)^2+(a.z-z0)^2),math.sqrt((a.x-x0)^2+(a.z-z0)^2)/3.6,rest or -1,math.deg(spun),jump,gap<1e8 and -gap or 0,tostring(a.wreck)))
-a.free=nil a.wreck=nil a.spinYaw=nil a.slideOff=nil a.hidden=flow.time+9 a.mass=1470
-command("reset")frames(4)
-end
-case("tail, full",50,0,0)case("tail, full",110,0,0)case("tail, full",250,0,0)
-case("tail, half offset",110,3.4,0)case("tail, corner",110,5.6,0)
-case("side, middle",110,0,math.pi/2)case("side, rear axle",110,-5,math.pi/2)case("side, bumper",150,-7.4,math.pi/2)
-case("head on, standing",110,0,math.pi)case("heavy lorry",110,0,0,4100)case("touch",16,0,0)
-case("tail, ten frames a second",250,0,0,nil,nil,1/10)case("side, ten frames a second",300,2,math.pi/2,nil,nil,1/10)
+guard("traffic",function()
+place({x=R.origin-640+4.6,y=0,z=1300,yaw=math.pi})frames(120)
+local near=0 for _,a in ipairs(flow.cars)do if a.obj then near+=1 end end
+report("traffic cars around",near,string.format("avg %.1f ms worst %.0f ms",total/count*1000,worst*1000))
 end)
-guard("glass80",function() 
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)applyDay(true)local n,bad,late=0,0,0
-for i=1,#Motors do if not Motors[i].hidden and G.sourceReady(Motors[i])and not Motors[i].sourceCabin then
-index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})v.speed=0 flow.protect=flow.time+5 frames(2)local before={}for _,k in ipairs(rig.skin.parts)do before[k.part]={k.part.Material,k.part.Transparency,k.part.Reflectance}end
-cameraMode=3 setMode()local t=os.clock()while not(rig.cabin and rig.cabin.inside)and os.clock()-t<25 do rig.cabin.again=0 frames(2)task.wait(.2)end
-local c=rig.cabin if not c or not c.inside then late+=1 report("GLASS80 no cabin",Motors[i].name)cameraMode=1 setMode()continue end
-frames(3)n+=1 local why=""local s=c.shield or{}
-if#s~=8 then why..=" screen parts "..#s end if c.guis.mirror or c.model:FindFirstChild("Face_mirror")then why..=" mirror"end
-local ws for _,q in ipairs(s)do if q.p.Name:find("^C_ws_")then ws=q.p end end
-if ws then local body=rig.body.PrimaryPart.CFrame local r=body:PointToObjectSpace(ws.Position)local e=c.eyeAt if r.Z>e.Z-.4 or r.Z<e.Z-7 or ws.Size.X<2.6 or math.abs(r.X)>.5 then why..=string.format(" pane at %.1f %.1f %.1f size %.1f",r.X,r.Y,r.Z,ws.Size.X)end if math.abs(ws.Transparency-.9)>.01 then why..=" pane too thick"end else why..=" no pane"end
-if not(c.dust and c.dust.Texture:find("120119847086735"))then why..=" no dust"end
-local side,solid=0,0 for _,q in ipairs(c.clear or{})do side+=1 local real=1-(1-q.p.Transparency)*(1-q.p.LocalTransparencyModifier)if real<.7 or real>.97 then solid+=1 end end if side<2 then why..=" windows "..side end if solid>0 then why..=" solid windows "..solid end
-rig:camera(true)frames(1)for _,q in ipairs(c.clear or{})do if math.abs(q.p.LocalTransparencyModifier-q.l)>.002 then why..=" window lost"break end end
-if rig.skin.dmg then rig.skin.dmg.glass[1]=2 c.slow=9 c.clock=9 frames(3)if ws and ws.Transparency<1 then why..=" pane stays after it is gone"end rig.skin.dmg.glass[1]=0 c.slow=9 c.clock=9 frames(3)if ws and ws.Transparency==1 then why..=" pane does not come back"end end
-cameraMode=1 setMode()frames(2)for _,k in ipairs(rig.skin.parts)do local b=before[k.part]if b and k.part.Parent and(k.part.Material~=b[1]or math.abs(k.part.Transparency-b[2])>.001 or k.part.LocalTransparencyModifier~=0)then why..=" outside changed: "..k.part.Name break end end
-if why~=""then bad+=1 report("GLASS80",Motors[i].name,why)end
+guard("crashes",function()
+for i=1,#Motors do if not Motors[i].hidden then
+index=i spawn()place({x=R.origin-640,y=0,z=1500,yaw=math.pi/2})v.speed=105 v.cool=0 flow.protect=0
+keys={}down[Enum.KeyCode.W]=true frames(70)down[Enum.KeyCode.W]=nil
+report(Motors[i].name,"crash serial",v.serial,string.format("front %.2f",v.front or 0),"x",math.floor(v.x-R.origin),"hit",v.hit and v.hit.kind or "-")
+frames(30)command("reset")frames(6)
 end end
-report("GLASS80 cockpits",n,"with a fault",bad,"not loaded",late)assert(n>8 and bad==0,"glass")report("GLASS80 PASS")
-end)
-guard("truck80",function() 
-local t0=os.clock()while not(G.truckReady("cash")and G.truckReady("swat"))and os.clock()-t0<60 do task.wait(.5)end
-for _,kind in ipairs({"cash","swat"})do local m=G.truck(kind,0x27463F)assert(m,"no truck")local pv=m:GetPivot()local z={}local wide={}
-for _,p in ipairs(m:GetChildren())do if p:IsA("BasePart")then local r=pv:PointToObjectSpace(p.Position)local s=p.Size if p.Name=="Tail"then z.tail=r.Z elseif p.Name=="Bumper"then z.bumper=r.Z elseif p.Name=="Glass"then z.glass=r.Z elseif p.Name:find("^Tire_")then z[p.Name]=r.Z wide[p.Name]=s.X elseif p.Name=="Paint"then z.a,z.b=r.Z-s.Z/2,r.Z+s.Z/2 end end end
-report("TRUCK80",kind,"tail",string.format("%.1f",z.tail),"glass",string.format("%.1f",z.glass),"body",string.format("%.1f..%.1f",z.a,z.b),"tyres",string.format("FL %.1f x%.1f RL %.1f x%.1f FR %.1f RR %.1f",z.Tire_FL,wide.Tire_FL,z.Tire_RL,wide.Tire_RL,z.Tire_FR,z.Tire_RR))
-assert(z.tail>0,"tail lamps in front")m:Destroy()end
-local a=nil for _=1,40 do place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})flow.protect=flow.time+3 frames(6)task.wait(.1)if G.cityLeft()==0 then break end end
-local K=G.convoy a=flow:cash(v,module("Convoy").PAINT,module("Convoy").LINES)if a then for _=1,900 do v.speed=0 place({x=a.x-math.sin(a.yaw)*60,y=0,z=a.z+math.cos(a.yaw)*60,yaw=a.yaw})flow.protect=flow.time+3 flow.arrivalUntil=flow.time+1 frames(1,1/30,10)if a.obj and a.velocity>8 then break end end end
-if a and a.obj then local tail for _,p in ipairs(a.obj:GetChildren())do if p.Name=="Tail"then tail=p end end local back=(tail.Position-a.obj:GetPivot().Position)local d=back.X*math.sin(a.yaw)-back.Z*math.cos(a.yaw)report("TRUCK80 drives",math.floor(a.velocity),"tail lamps along the way",string.format("%.1f",d))assert(d<0,"drives backwards")else report("TRUCK80 not seen driving")end
-report("TRUCK80 PASS")
 end)
 local AR=G.arms
 AR.view=function()return VIEW end

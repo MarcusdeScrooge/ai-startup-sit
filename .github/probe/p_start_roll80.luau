@@ -1,4 +1,4 @@
-local PART={start=true,corner=true,bullets=true,cops=true}
+local PART={start=true,roll80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4475,6 +4475,26 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("roll80",function() 
+local wide=0 for _,r in ipairs({{70,0},{90,0},{115,0},{-95,0},{60,-120},{0,14,true},{150,20}})do for _,i in ipairs({1,2,5})do
+index=i spawn()local e do for _,q in ipairs(R.edges)do if q.k==4 and q.len>500 and(not e or q.curb>e.curb)then e=q end end end
+local yaw=math.atan2(e.dx,-e.dz)place({x=e.a.x+e.dx*250,y=0,z=e.a.z+e.dz*250,yaw=yaw})flow.protect=flow.time+9 flow.enabled=false frames(2)keys={}v.speed=0 v.dims=rig.skin.meta.dims
+if r[3]then v.speed=150 v.travel=v.yaw D.impact(v,150,.2,1,"object")v.speed=-6 frames(1)else
+v.speed=-r[2]v.travel=v.yaw v.cool=0 D.impact(v,110,r[1]<0 and 1 or -1,.1,"traffic")D.setVelocity(v,math.sin(yaw)*-r[2]+math.cos(yaw)*r[1],-math.cos(yaw)*-r[2]+math.sin(yaw)*r[1])frames(1)end
+local began=v.tumble~=nil local high,low,t,down,tilt=0,9,0,nil,0 local x0,z0=v.x,v.z local jump,px,pz=0,v.x,v.z local up1
+for k=1,420 do frames(1,1/30)t=k/30 local cf=v.tumble and v.tumble.frame if cf then high=math.max(high,cf.Position.Y)up1=cf.UpVector.Y tilt=math.max(tilt,math.acos(math.clamp(up1,-1,1)))if v.tumble.down and not down then down=t end end
+jump=math.max(jump,math.sqrt((v.x-px)^2+(v.z-pz)^2))px,pz=v.x,v.z assert(v.x==v.x and camera.CFrame.Position.Magnitude<1e6,"not a number")
+if v.tumble then began=true elseif k>50 then break end end
+report("ROLL80",Motors[i].name,string.format("side %d along %d%s",r[1],r[2],r[3]and " nose"or ""),"rolls",began,string.format("leaned %d deg, up to %.1f, lay at %s, on wheels after %.1f s, moved %.0f, longest step %.1f",math.deg(tilt),high,down and string.format("%.1f",down)or "-",t,math.sqrt((v.x-x0)^2+(v.z-z0)^2),jump),"roof",string.format("%.2f",v.roofDamage or 0),"failed",v.failed)
+assert(not v.tumble,"it never came back on its wheels")if tilt>1.2 then wide+=1 end
+down={}v.speed=0 local d0=v.distance keys={}for _=1,60 do D.step(R,spec,v,1,0,false,1/60)end local x1,z1=v.x,v.z if v.distance<d0+4 then v.speed=0 for _=1,90 do D.step(R,spec,v,-1,.4,false,1/60)end end if not v.failed then assert(v.distance>d0+4,"does not drive on")end frames(1)
+end end assert(wide>=8,"hardly ever rolls")flow.enabled=true
+index=2 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})local open_={near=function()return nil end}local tipped,slid=0,0 for k=1,900 do if k%90==1 then v.speed=60+k%271 v.hit=nil end D.step(open_,spec,v,1,math.sin(k*.05)>0 and 1 or -1,k%60<30,1/60)slid=math.max(slid,v.slide)if v.tumble then tipped+=1 v.tumble=nil end end report("ROLL80 tipped while drifting on an open field",tipped,"slide up to",string.format("%.2f",slid))assert(tipped==0)place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})
+place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})wait_(6)local rolled,back,done=0,0,0 for round=1,6 do local a local seen=0 for _,b in ipairs(flow.cars)do if b.obj and b.kind~=9 and not b.roll and not b.wreck and not b.free and b.extra==0 then seen+=1 if(b.x-v.x)^2+(b.z-v.z)^2<330^2 then a=a or b end end end report("ROLL80 street round",round,"cars",seen,"chosen",a~=nil)
+if a then local c,s=math.cos(a.yaw),math.sin(a.yaw)local k=({80,100,130})[round%3+1]a.out=nil flow:loosen_(a,{vx=c*k,vz=s*k,w=.8,nx=c,nz=s})if a.roll then rolled+=1 local hi=0 for q=1,240 do flow.protect=flow.time+3 frames(1,1/30)if a.roll then hi=math.max(hi,a.obj:GetPivot().Position.Y)if a.roll.done then break end else break end end if a.roll and a.roll.done then done+=1 else back+=1 end report("ROLL80 street car",k,"up to",string.format("%.1f",hi),a.roll and "lies"or "on its wheels","wreck",a.wreck==true)end end end
+report("ROLL80 street cars rolled",rolled,"back on wheels",back,"stay down",done)assert(rolled>=2)
+report("ROLL80 PASS")
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4492,45 +4512,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("bullets",function() 
-local V=Vector3.new local shelf={}player:SetAttribute("Wanted",0)
-local ch=onFoot(V(R.origin-640+22,3.2,1460))live_(1)
-local seen={}local done=0 local t0=os.clock()
-while done<5 and os.clock()-t0<40 do
-local a for _,q in ipairs(flow.cars)do if q.obj and not q.wreck and q.kind~=9 and q.obj:GetAttribute("Kit")and not seen[q.obj:GetAttribute("Kit")]and G.rolling[q.obj]then a=q break end end
-if not a then live_(.4)else
-local kit=a.obj:GetAttribute("Kit")seen[kit]=true done+=1
-for _,p in ipairs(a.obj:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 then p.CanQuery=true end end
-local wheel=G.rolling[a.obj].list[1].part local glass,side,body for _,p in ipairs(a.obj:GetChildren())do if p:IsA("BasePart")then local q=a.obj:GetPivot():PointToObjectSpace(p.Position)if p:GetAttribute("Glass")and p.Transparency<1 then if math.abs(q.X)<1.2 then glass=glass or p else side=side or p end elseif p:IsA("MeshPart")and p.Transparency<.5 and not G.tyreOf(a.obj,p)and p.Size.Magnitude>6 then body=p end end end
-local cf=a.obj:GetPivot()local right=cf.RightVector
-local _,boom,_,what=flow:shot(wheel,wheel.Position,1,-right,right)assert(what=="tyre"and a.guns.flat and not boom,"tyre of "..kit)local hp=a.guns.hp
-frames(2)local p_,r_,y_=G.flatPose(a.guns.flat)local lean=a.obj:GetPivot()assert(y_<0 and(p_~=0 and r_~=0))
-local out_ local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={a.obj}cf=a.obj:GetPivot()
-local n,through,facing=0,0,0 for k=1,14 do local z=-3+k*.45 local from=cf*V(9,3.4+(k%3)*.35,z)local h=workspace:Raycast(from,-cf.RightVector*18,rp)if h and h.Instance.Transparency<1 then n+=1 local _,b2,_,w2,o2=flow:shot(h.Instance,h.Position,1.1,-cf.RightVector,h.Normal)if o2 then through+=1 assert((o2-h.Position).Magnitude>2)end if b2 then break end
-for _,m in ipairs(h.Instance:GetChildren())do if m.Name=="NYDImpact"then assert(m:IsA("BasePart")and m:FindFirstChildOfClass("Decal"))if(m.Position-h.Position).Magnitude<.1 then facing=math.max(facing,m.CFrame.LookVector:Dot(h.Normal))end end end end end
-local broken=0 for _,p in ipairs(a.obj:GetDescendants())do if p:IsA("BasePart")and p:GetAttribute("Alpha0")then broken+=1 end end
-local marks=0 for _,p in ipairs(a.obj:GetDescendants())do if p.Name=="NYDImpact"then marks+=1 end end
-report("BULLETS",kit,"shots",n,"came out",through,"holes",marks,"panes gone",broken,"hole against the panel",string.format("%.2f",facing),"hp",a.guns and a.guns.hp and string.format("%.1f",a.guns.hp),"windscreen",glass~=nil,"side",side~=nil)
-assert(n==0 or marks>0 or broken>0 or a.wreck,"no holes")assert(facing==0 or facing>.97,"hole stands off the panel")
-G.mendTraffic(a.obj)for _,p in ipairs(a.obj:GetDescendants())do assert(p.Name~="NYDImpact","hole left on a mended car")end a.guns=nil
-end
-end
-assert(done>=3,"too few cars")
-local a for _,q in ipairs(flow.cars)do if q.obj and not q.wreck and q.kind~=9 and q.velocity>12 then a=q break end end
-if a then a.guns={hp=16,flat={[0]=true,[2]=true},flatAt=os.clock()}local v0=a.velocity live_(3)report("BULLETS two flat tyres: speed",math.floor(v0),"→",math.floor(a.velocity))assert(a.velocity<=v0)if a.obj then detach_=nil end a.guns=nil end
-for _,k in ipairs({"smg","rifle","ak"})do
-local t=hold_(k)local rate=t:GetAttribute("Rate")local line={}
-for _,fps in ipairs({30,60})do
-local real=os.clock local base_,ahead=real(),0
-local sent=0 local shots0=AR.state.shotCount or 0
-t:SetAttribute("Rounds",30)t:SetAttribute("LoadingUntil",nil)AR.state.raise=0 AR.state.shown=30 AR.state.shownAt=0
-local n,last=0,street.shotAt local t1=os.clock()while os.clock()-t1<1.2 do local f0=os.clock()if AR.fire()then n+=1 end local spend=1/fps-(os.clock()-f0)if spend>0 then task.wait(spend)end if n%20==19 then t:SetAttribute("Rounds",30)AR.state.shownAt=0 end end
-line[#line+1]=string.format("%d fps %.1f a second",fps,n/(os.clock()-t1))
-end
-report("BULLETS",k,"rate",string.format("%.1f a second wanted |",1/rate),table.concat(line,", "))
-end
-player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)frames(4)report("BULLETS PASS")
-end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
@@ -4764,32 +4745,6 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
-guard("cops",function()
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})player:SetAttribute("Wanted",4)
-local most,kit=0,""local shown=0
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)
-most=math.max(most,#street.cops)if street.cops[1]then kit=street.cops[1].model:GetAttribute("Kit")or "?"shown=0 for _,l in ipairs(street.cops[1].lights)do if l.part.Transparency<.5 then shown+=1 end end end end
-report("police cars chasing: most",most,"body",kit,"lights on",shown)player:SetAttribute("Wanted",0)frames(60)report("after the chase",#street.cops)
-end)
-guard("corner",function()
-player:SetAttribute("Wanted",0)index=1 spawn()place({x=R.origin+810+13,y=0,z=1912,yaw=0})v.speed=0 wait_(2)
-local honks=0 local old=G.honk G.honk=function(a)honks+=1 if old then old(a)end end
-local walked,wrong,hit,most,seen=0,0,0,0,{}local cars,wait=0,0 local lag=0
-local function scan()local n=#(G.people or{})most=math.max(most,n)
-for _,p in ipairs(G.people or{})do local e,d=R.near(p.X,p.Z)if e and d<e.curb-1.5 then walked+=1
-local best,bd for _,c in ipairs(G.crossings)do local q=(c.x-p.X)^2+(c.z-p.Z)^2 if not bd or q<bd then best,bd=c,q end end
-local ph=(os.clock()+best.phase+(math.abs(e.dx)>.7 and 0 or 12))%24 if ph<10 then wrong+=1 end
-for _,a in ipairs(flow.cars)do if a.obj and a.velocity>6 and(a.x-p.X)^2+(a.z-p.Z)^2<5^2 then hit+=1 end end end end
-for _,a in ipairs(flow.cars)do if a.obj then cars+=1 if a.velocity<2 then wait+=1 end end end end
-for q=1,300 do frames(2,1/20)task.wait(.1)scan()end
-report("on the zebras: most at once",most,"samples",walked,"while cars had green",wrong,"next to a moving car",hit,"| street cars waiting",string.format("%.0f%%",wait/math.max(1,cars)*100))
-local mid,md for _,m in ipairs(ny:GetDescendants())do if m:IsA("Model")and m:GetAttribute("Pedestrian")then local d=(m:GetPivot().Position-Vector3.new(v.x,0,v.z)).Magnitude if not md or d<md then mid,md=m,d end end end report("nearest pedestrian",md and math.floor(md))
-v.serial+=1 v.hit={force=.8,power=80,x=0,f=1,kind="object"}rig.serial=v.serial frames(3)
-local function word()local g=ny:FindFirstChild("NYDWord",true)return g and g.Enabled and g:FindFirstChild("Text")and g["Text"].Text or nil end
-local w for q=1,12 do frames(2,1/20)task.wait(.1)w=w or word()end report("after a crash: watching",G.people.watching,"somebody says",w)
-place({x=R.origin+810-6,y=0,z=1700,yaw=math.pi/2})v.speed=0 cars,wait,walked,wrong,hit=0,0,0,0,0 for q=1,260 do frames(2,1/20)task.wait(.1)scan()end
-report("standing across the avenue: cars waiting",string.format("%.0f%%",wait/math.max(1,cars)*100),"horns",honks,"touched",v.serial)G.honk=old
-end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
