@@ -1,4 +1,4 @@
-local PART={start=true,boutiqueclothes=true}
+local PART={start=true,boutiquepreview64=true,boutiqueconfirm64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4572,133 +4572,144 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("boutiqueclothes",function()
-local B=module("Boutique")
-local pr=H.profile[me]assert(pr and not pr.readOnly,"profile unavailable")
-assert(#R.boutiques==2 and#R.stores==11,"boutique accidentally registered as robbery target")
-local folder=workspace:FindFirstChild("NYDBoutiques")assert(folder,"missing boutiques")
-local relic=R.boutiques[1]
-local function pos(s)return(s.room*CFrame.new(0,3.2,-5)).Position end
-local ch=onFoot(pos(relic))player:SetAttribute("Room","relic")player:SetAttribute("InStore",true)player:SetAttribute("Wanted",0)
-local f=invokes.BoutiqueNet assert(f,"remote not bridged")
-assert(f(me,"catalog","bad")==nil and f(me,"equip","relic","cavalier")==nil,"unvalidated catalogue")
-local cp=REAL:GetService("ContentProvider")
-for _,i in ipairs(B.ITEMS)do if i.slot=="shirt"or i.slot=="pants"then
-local cls=i.slot=="shirt"and "Shirt"or "Pants"local obj=Instance.new(cls)
-obj[cls.."Template"]="rbxassetid://"..B.TEXTURES[i.id]
-local loaded=false local ok,e=pcall(function()
-cp:PreloadAsync({obj},function(_,status)if status==Enum.AssetFetchStatus.Success then loaded=true end end)
-loaded=loaded or cp:GetAssetFetchStatus(obj[cls.."Template"])==Enum.AssetFetchStatus.Success
-end)obj:Destroy()
-assert(ok and loaded,"failed actual clothing texture load "..i.id.." "..tostring(e))
-report("texture",i.id,"loaded")
-end end
-local before=pr.cash local cat
-for _=1,40 do
-cat=f(me,"catalog","relic")
-local ready=type(cat)=="table"and#cat.items==11
-if ready then for _,i in ipairs(cat.items)do if not i.available then ready=false end end end
-if ready then break end task.wait(.3)
+guard("boutiquepreview64",function()
+local B=module("Boutique")local gp=assert(G.boutique)local P=REAL:GetService("Players")
+local folder=assert(workspace:FindFirstChild("NYDBoutiques"))local ch=player.Character
+local function fit(points,cf,aspect)
+assert(#points>0 and cf,"no real preview geometry")
+local ty=math.tan(math.rad(35/2))local tx=ty*aspect local lo,hi=math.huge,-math.huge
+for _,p in ipairs(points)do local q=cf:PointToObjectSpace(p)local d=-q.Z
+assert(d>0 and math.abs(q.X)/(d*tx)<.805 and math.abs(q.Y)/(d*ty)<.805,"camera corner clipped")
+local y=q.Y/(d*ty)lo=math.min(lo,y)hi=math.max(hi,y)
 end
-assert(type(cat)=="table"and#cat.items==11,"the catalogue of the gothic house is incomplete")
-local known={}for _,i in ipairs(cat.items)do known[i.id]=true end
-for _,id in ipairs({"relic_knit","relic_jacket","relic_ivory","relic_jeans","relic_trouser"})do assert(known[id],"clothing SKU missing "..id)end
-local legacy={life={boutique={owned={relic_knit=true,relic_jacket=true,relic_jeans=true,relic_trouser=true},equipped={shirt="relic_knit",pants="relic_trouser"}}}}
-local old=B.state(legacy)
-assert(old.owned.relic_jeans and old.equipped.shirt=="relic_knit"and old.equipped.pants=="relic_trouser"and not old.owned.relic_ivory,"legacy wardrobe compatibility")
-for _,i in ipairs(cat.items)do assert(i.available,"missing verified clothing texture "..i.id)end
-local state=B.state(pr)
-for id in pairs(known)do state.owned[id]=nil end
-state.equipped.shirt=nil state.equipped.pants=nil
-pr.cash=100000
-player:SetAttribute("Wanted",2)assert(f(me,"catalog","relic")==nil,"wanted access")
-player:SetAttribute("Wanted",0)
-local root_=ch.HumanoidRootPart root_.CFrame=CFrame.new(R.origin,4,0)
-assert(f(me,"buy","relic","relic_jacket")==nil,"remote purchase out of range")root_.CFrame=CFrame.new(pos(relic))
-local amount=pr.cash
-pr.readOnly=true assert(f(me,"buy","relic","relic_jacket")=="temporary"and pr.cash==amount,"read-only wallet purchase")pr.readOnly=nil task.wait(.25)
-assert(f(me,"equip","relic","relic_jacket",{owned=true,price=0})=="not_owned","client-supplied ownership accepted")
-task.wait(.25)
-local ask1,token1=f(me,"buy","relic","relic_jacket")assert(ask1=="confirm"and type(token1)=="string","missing confirmation")task.wait(.35)
-assert(type(f(me,"catalog","relic"))=="table","reopen catalog")assert(f(me,"catalog","relic")==nil,"catalogue rate limit")
-local ask2,token2=f(me,"buy","relic","relic_jacket",token1)assert(ask2=="confirm"and token2~=token1 and pr.cash==amount,"stale confirmation after reopen")task.wait(.25)
-assert(f(me,"close","relic")==true,"close confirmation reset")
-local ask3,token3=f(me,"buy","relic","relic_jacket",token2)assert(ask3=="confirm"and token3~=token2 and pr.cash==amount,"stale confirmation after close")task.wait(.25)
-local bought=f(me,"buy","relic","relic_jacket",token3)assert(type(bought)=="table"and pr.cash==amount-B.byID.relic_jacket.price,"wrong charge")task.wait(.25)
-local shirt=ch:FindFirstChildOfClass("Shirt")assert(shirt and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_jacket,"real shirt not applied")
-assert(type(f(me,"buy","relic","relic_jacket"))=="table"and pr.cash==amount-B.byID.relic_jacket.price,"duplicate charge")task.wait(.25)
-assert(type(f(me,"remove","relic","relic_jacket"))=="table"and B.state(pr).equipped.shirt==nil,"remove failed")task.wait(.25)
-assert(type(f(me,"equip","relic","relic_jacket"))=="table"and B.state(pr).equipped.shirt=="relic_jacket","re-equip failed")
-task.wait(.25)
-local pantsPrice=pr.cash
-local askP,tokenP=f(me,"buy","relic","relic_jeans")assert(askP=="confirm"and type(tokenP)=="string","pants confirmation")task.wait(.25)
-assert(type(f(me,"buy","relic","relic_jeans",tokenP))=="table"and pr.cash==pantsPrice-B.byID.relic_jeans.price,"pants charge")
-local pants=ch:FindFirstChildOfClass("Pants")
-assert(pants and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES.relic_jeans,"real pants not applied")
-for _,id in ipairs({"relic_knit","relic_ivory","relic_trouser"})do
-task.wait(.25)
-local item=B.byID[id]local balance=pr.cash
-B.state(pr).owned[id]=nil
-local ask,token=f(me,"buy","relic",id)assert(ask=="confirm"and type(token)=="string","missing confirmation "..id)task.wait(.25)
-assert(type(f(me,"buy","relic",id,token))=="table"and pr.cash==balance-item.price,"wrong charge "..id)
-local cls=item.slot=="shirt"and "Shirt"or "Pants"
-local worn=ch:FindFirstChildOfClass(cls)
-assert(worn and worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"actual garment not applied "..id)
-assert(B.state(pr).owned[id]and B.state(pr).equipped[item.slot]==id,"wardrobe ownership missing "..id)
+return hi-lo
 end
-task.wait(.25)
-local balance=pr.cash assert(type(f(me,"equip","relic","relic_jacket"))=="table"and pr.cash==balance,"previously purchased shirt charged again")
-task.wait(.25)
-assert(type(f(me,"equip","relic","relic_jeans"))=="table"and pr.cash==balance,"previously purchased pants charged again")
-local oldArch=ch.Archivable ch.Archivable=true local dead=ch:Clone()ch.Archivable=oldArch
-for _,obj in ipairs(dead:GetDescendants())do if obj:IsA("Tool")or obj:IsA("LuaSourceContainer")then obj:Destroy()end end
-dead.Parent=workspace dead:PivotTo(CFrame.new(pos(relic)))dead.Humanoid.Health=0
-local living=over.Character over.Character=dead
-assert(f(me,"catalog","relic")==nil and f(me,"buy","relic","relic_ivory")==nil,"dead avatar purchase")
-over.Character=living dead:Destroy()
-H.dirty[me]=true H.saveWallet(me)
-local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-for _,id in ipairs({"relic_jacket","relic_jeans"})do assert(saved.life.boutique.owned[id],"wardrobe item not persisted "..id)end
-assert(saved.life.boutique.equipped.shirt=="relic_jacket"and saved.life.boutique.equipped.pants=="relic_jeans","worn outfit not persisted")
-local showroom=folder:FindFirstChild("Boutique_relic")
-local wait=0
-repeat
-local count=0 for _,w in ipairs(B.LOOKS.relic)do if showroom:FindFirstChild("Lookbook_"..w[1])then count+=1 end end
-if count==3 then break end task.wait(.35)wait+=.35
-until wait>12
-local positions={}
-for _,w in ipairs(B.LOOKS.relic)do local id=w[1]
-local rig=showroom:FindFirstChild("Lookbook_"..id)
-local shirt=rig and rig:FindFirstChildOfClass("Shirt")local pants=rig and rig:FindFirstChildOfClass("Pants")
-assert(shirt and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES[id]and pants and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES[w[2]],"display outfit missing "..id)
-local at=rig:GetPivot().Position
-for _,prior in ipairs(positions)do assert((at-prior).Magnitude>4,"mannequins overlap")end positions[#positions+1]=at
+local dims={Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)}
+local function aspect(vp)
+local portrait=vp.X<vp.Y*1.10 or vp.X<500
+return((portrait and .93*.96 or .545*.82)*vp.X)/math.max(1,(portrait and .52 or .82)*.86*vp.Y-151)
 end
-assert(#positions==3,"wrong mannequin count")
-for _,s in ipairs({Vector2.new(844,390),Vector2.new(390,844),Vector2.new(1280,720)})do
-VIEW=s task.wait(.35)local model=folder:FindFirstChild("Boutique_relic")local prompt=model and model:FindFirstChild("BoutiqueCounter",true)
-assert(prompt and prompts[prompt],"counter interaction missing")prompts[prompt](me)task.wait(.4)frames(2)
-local ui_=pg:FindFirstChild("NYDBoutique")assert(ui_ and ui_:FindFirstChildWhichIsA("ViewportFrame",true),"boutique UI missing")
-local shell=ui_:FindFirstChild("Boutique")local preview=shell:FindFirstChild("Preview")local list=shell:FindFirstChild("Catalogue")local action=shell:FindFirstChild("Action")
-assert(shell and preview and list and action and action.Text~="","missing layout controls")
-local world=preview:FindFirstChildWhichIsA("WorldModel")
-local avatar=world and world:FindFirstChildWhichIsA("Model")
-local shown=avatar and avatar:FindFirstChildOfClass("Shirt")
-assert(shown and shown.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_ivory,"preview does not use the real picture of the first shirt")
-if shell.AbsoluteSize.X>4 and shell.AbsoluteSize.Y>4 then
-local lo=action.AbsolutePosition.Y
-local pb=preview.AbsolutePosition.Y+preview.AbsoluteSize.Y local lb=list.AbsolutePosition.Y+list.AbsoluteSize.Y
-assert(pb<=lo+1 and(lb<=lo+1 or s.X>s.Y),"preview/list overlap buy action: "..tostring(s).." preview="..pb.." list="..lb.." action="..lo)
-local description=shell:FindFirstChild("Description")local status=shell:FindFirstChild("Status")local close=shell:FindFirstChild("Close")
-assert(description and status and close,"missing footer controls")
-assert(pb<=description.AbsolutePosition.Y+1 and description.AbsolutePosition.Y+description.AbsoluteSize.Y<=lo+1,"preview/description/action overlap")
-assert(action.AbsoluteSize.Y>=42 and close.AbsoluteSize.Y>=40,"touch controls too small")
-report("boutiqueclothes layout",tostring(s),tostring(shell.AbsoluteSize),tostring(action.AbsoluteSize),"preview",pb,"list",lb,"action",lo)
-else report("boutiqueclothes layout",tostring(s),"headless AbsoluteSize unavailable; logical layout checked")end
-G.boutique.close()assert(not street.menu,"menu input not restored")
+for _,sc in ipairs({{.9,.75},{1,1},{1.1,1.05}})do
+local d=Instance.new("HumanoidDescription")d.HeightScale=sc[1]d.WidthScale=sc[2]d.DepthScale=sc[2]
+local rig=P:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)d:Destroy()rig:PivotTo(CFrame.new())
+local top=B.previewPoints(rig,"shirt",false)local lower=B.previewPoints(rig,"pants",false)local full=B.previewPoints(rig,"shirt",true)
+assert(#top>=56 and#lower>=48 and#full>#top and#full>#lower,"R15 body regions incomplete")
+local unrelated=rig.Head:Clone()unrelated.Name="UnrelatedPreviewExtent"unrelated:ClearAllChildren()unrelated.CFrame=CFrame.new(0,0,50)unrelated.Parent=rig
+local unaffected=B.previewPoints(rig,"shirt",false)assert(#unaffected==#top,"unrelated extent included")
+for k,p in ipairs(top)do assert((unaffected[k]-p).Magnitude<.001,"unrelated extent changed focus")end
+unrelated:Destroy()
+for _,vp in ipairs(dims)do local a=aspect(vp)
+for step=0,11 do local angle=math.pi+step*math.pi/6
+for _,points in ipairs({top,lower,full})do fit(points,B.previewCamera(points,angle,a),a)end
 end
-player:SetAttribute("OnFoot",false)frames(3)
-report("boutiqueclothes","5 actual textures, ownership/payments, save, 3 real display outfits and 3 measured layouts")
+end
+rig:Destroy()
+end
+local t=os.clock()repeat task.wait(.25)until(B.watchData("cavalier")and B.watchData("vertige")and B.available(B.byID.relic_knit)and B.available(B.byID.relic_jeans))or os.clock()-t>35
+assert(B.watchData("cavalier")and B.watchData("vertige"),"reviewed actual watches unavailable")
+local pr=H.profile[me]local cash=pr.cash local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+local career=pr.life and pr.life.career local oldFinds,oldBeen
+if career then oldFinds,oldBeen=career.finds,career.been local finds,been={},{}for _,w in ipairs(module("Career").places)do finds[w[1]]=1 been[w[1]]=1 end career.finds,career.been=finds,been end
+local count=0
+for _,vp in ipairs(dims)do
+VIEW=vp frames(4)
+for _,site in ipairs(R.boutiques)do
+ch=onFoot((site.room*CFrame.new(0,3.2,-5)).Position)player:SetAttribute("Room",site.boutique)player:SetAttribute("InStore",true)player:SetAttribute("Wanted",0)
+local mdl=assert(folder:FindFirstChild("Boutique_"..site.boutique))local prompt=assert(mdl:FindFirstChild("BoutiqueCounter",true))
+prompts[prompt](me)task.wait(.5)frames(4)
+local ui=assert(pg:FindFirstChild("NYDBoutique"),"real preview screen unavailable")local shell=ui:FindFirstChild("Boutique")
+for _,id in ipairs(site.boutique=="relic"and{"relic_knit","relic_jeans"}or{"cavalier","vertige"})do
+assert(gp.select(id),"actual product not found "..id)task.wait(.12)frames(2)
+shell=assert(ui:FindFirstChild("Boutique"))
+local view=assert(shell:FindFirstChild("Preview"))local ctl=assert(shell:FindFirstChild("PreviewControls"))local a=view.Size.X.Offset/view.Size.Y.Offset
+if view.AbsoluteSize.X>4 and view.AbsoluteSize.Y>4 then
+a=view.AbsoluteSize.X/view.AbsoluteSize.Y
+end
+local l,r=assert(ctl:FindFirstChild("RotateLeft")),assert(ctl:FindFirstChild("RotateRight"))
+assert(l.Size.Y.Offset>=40 and r.Size.Y.Offset>=40,"orbit targets too small")
+local model=assert(view:FindFirstChildWhichIsA("WorldModel"):FindFirstChildWhichIsA("Model"))local cam=assert(view.CurrentCamera)
+local item=B.byID[id]local points=B.previewPoints(model,item.slot,false)
+if item.slot=="watch"then assert(#points==#B.watchData(id)*8,"actual macro source incomplete")
+else local cls=item.slot=="shirt"and "Shirt"or "Pants"local worn=assert(model:FindFirstChildOfClass(cls))assert(worn[cls.."Template"]=="rbxassetid://"..B.TEXTURES[id],"preview substituted garment")end
+local fill=fit(points,cam.CFrame,a)
+for step=1,12 do gp.orbit(math.pi/6)fit(points,cam.CFrame,a)end
+if item.slot~="watch"then
+local toggle=assert(ctl:FindFirstChild("PreviewMode"))assert(toggle.Size.Y.Offset>=40,"full look target too small")
+gp.previewMode()local full=B.previewPoints(model,item.slot,true)fit(full,cam.CFrame,a)
+local distant=fit(points,cam.CFrame,a)assert(fill>distant*1.1,"garment focus did not improve visibility")
+gp.previewMode()fit(points,cam.CFrame,a)
+report("BOUTIQUEPREVIEW64 detail ratio",id,tostring(vp),string.format("%.2f",fill/distant))
+else assert(not ctl:FindFirstChild("PreviewMode"),"unnecessary watch look toggle")end
+count+=1
+end
+gp.close()assert(not street.menu,"preview close did not restore input")
+end
+end
+assert(H.profile[me].cash==cash,"preview charged wallet")
+pr.daily=oldDaily if career then career.finds,career.been=oldFinds,oldBeen end
+VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(4)
+report("BOUTIQUEPREVIEW64 PASS",count,"real catalogue previews; 3 R15 body sizes, 12 orbit angles, 3 layouts, two actual macro watches, product-only framing, full-look switch; no wallet changes")
+end)
+guard("boutiqueconfirm64",function()
+local B=module("Boutique")local gp=assert(G.boutique)local pr=assert(H.profile[me])
+local site=R.boutiques[1]local ch=onFoot((site.room*CFrame.new(0,3.2,-5)).Position)player:SetAttribute("Room",site.boutique)player:SetAttribute("InStore",true)player:SetAttribute("Wanted",0)
+local f=assert(invokes.BoutiqueNet)local folder=assert(workspace:FindFirstChild("NYDBoutiques"))local prompt=assert(folder:FindFirstChild("Boutique_relic"):FindFirstChild("BoutiqueCounter",true))
+local A,BID="relic_knit","relic_jacket"local w=B.state(pr)w.owned[A]=nil w.owned[BID]=nil w.equipped.shirt=nil
+pr.cash=100000 local cash=pr.cash local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
+local career=pr.life and pr.life.career local oldFinds,oldBeen
+if career then oldFinds,oldBeen=career.finds,career.been local finds,been={},{}for _,q in ipairs(module("Career").places)do finds[q[1]]=1 been[q[1]]=1 end career.finds,career.been=finds,been end
+local t=os.clock()repeat local cat=f(me,"catalog","relic")if type(cat)=="table"and#cat.items==11 then break end task.wait(.35)until os.clock()-t>20
+prompts[prompt](me)task.wait(.5)frames(4)assert(pg:FindFirstChild("NYDBoutique"),"real boutique UI not opened")
+assert(gp.select(A),"actual garment A unavailable")
+local first,old=f(me,"buy","relic",A)assert(first=="confirm","first actual confirmation missing")task.wait(.25)
+assert(gp.select(BID)and gp.select(A),"actual catalogue A/B/A selection failed")
+local res,fresh=f(me,"buy","relic",A)
+assert(res=="confirm"and pr.cash==cash and not B.state(pr).owned[A],"A→B→A ordinary Buy used unseen old confirmation and charged")
+assert(type(old)=="string"and type(fresh)=="string"and old~=fresh,"fresh explicit server challenge missing")task.wait(.25)
+local forged,nextToken=f(me,"buy","relic",A,old)assert(forged=="confirm"and nextToken~=fresh and pr.cash==cash,"stale explicit challenge charged")task.wait(.25)
+task.wait(9.15)local expired,renew=f(me,"buy","relic",A,nextToken)
+assert(expired=="confirm"and renew~=nextToken and pr.cash==cash,"expired challenge charged")task.wait(.25)
+assert(gp.select(A)and gp.act,"actual purchase button callback unavailable")
+local function action()local ui=assert(pg:FindFirstChild("NYDBoutique"))return assert(ui:FindFirstChild("Boutique"):FindFirstChild("Action"))end
+local function ordinary()return action().Text:find("^КУПИТЬ")~=nil end
+assert(ordinary(),"ordinary action should start unconfirmed")
+local original=invokes.BoutiqueNet local late=false
+invokes.BoutiqueNet=function(p,op,shop,id,token)
+local a,b=original(p,op,shop,id,token)
+if p==me and op=="buy"and id==A and not late then late=true task.wait(.6)end
+return a,b
+end
+task.spawn(gp.act)task.wait(.1)assert(late,"actual delayed response fixture did not execute")
+assert(gp.select(BID)and gp.select(A),"selection while awaiting confirmation failed")task.wait(.65)frames(3)
+invokes.BoutiqueNet=original
+assert(ordinary()and pr.cash==cash and not B.state(pr).owned[A],"late confirmation armed a different selection epoch")
+gp.act()task.wait(.3)frames(3)
+assert(action().Text:find("ДА, КУПИТЬ",1,true)and pr.cash==cash,"first visible Buy charged or failed explicit confirm label")
+gp.act()task.wait(.35)frames(3)
+local paid=cash-B.byID[A].price
+assert(pr.cash==paid and B.state(pr).owned[A]and B.state(pr).equipped.shirt==A,"fresh explicit second tap failed actual purchase")
+local repeatBuy=f(me,"buy","relic",A,renew)assert(type(repeatBuy)=="table"and pr.cash==paid,"duplicate/replayed buy debited wallet")task.wait(.25)
+assert(gp.select(BID),"actual second garment unavailable")gp.act()task.wait(.3)frames(3)
+assert(action().Text:find("ДА, КУПИТЬ",1,true),"read-only transition confirmation setup failed")
+pr.readOnly=true gp.act()task.wait(.3)frames(3)pr.readOnly=nil
+assert(pr.cash==paid and not B.state(pr).owned[BID]and ordinary(),"read-only explicit confirmation debited or retained stale challenge")
+local askRO,tokenRO=f(me,"buy","relic",BID)assert(askRO=="confirm"and tokenRO,"read-only replay setup")task.wait(.25)
+pr.readOnly=true assert(f(me,"buy","relic",BID,tokenRO)=="temporary","read-only replay accepted")pr.readOnly=nil task.wait(.25)
+local retry,tokenRetry=f(me,"buy","relic",BID,tokenRO)
+assert(retry=="confirm"and tokenRetry~=tokenRO and pr.cash==paid,"read-only transition failed to invalidate server challenge")
+task.wait(.25)local low=B.byID[BID].price-1 pr.cash=low
+assert(f(me,"buy","relic",BID,tokenRetry)=="cash"and pr.cash==low and not B.state(pr).owned[BID],"insufficient funds explicit challenge charged")
+pr.cash=paid task.wait(.25)
+local income,tokenIncome=f(me,"buy","relic",BID,tokenRetry)
+assert(income=="confirm"and tokenIncome~=tokenRetry and pr.cash==paid,"income recovered into stale confirmation charge")
+local serverB=assert(H.boutique,"actual server Boutique unavailable")local prior=serverB.loadedTextures[BID]
+task.wait(.25)serverB.loadedTextures[BID]=false local withheld=f(me,"buy","relic",BID,tokenIncome)serverB.loadedTextures[BID]=prior
+assert(withheld=="unavailable"and pr.cash==paid,"unavailable source explicit challenge charged")task.wait(.25)
+local recovered,tokenRecovered=f(me,"buy","relic",BID,tokenIncome)
+assert(recovered=="confirm"and tokenRecovered~=tokenIncome and pr.cash==paid and not B.state(pr).owned[BID],"source recovered into stale confirmation charge")
+pr.daily=oldDaily if career then career.finds,career.been=oldFinds,oldBeen end
+gp.close()assert(not street.menu,"boutique input not restored")player:SetAttribute("OnFoot",false)frames(3)
+report("BOUTIQUECONFIRM64 PASS actual A/B/A, old/expired/replayed challenge, delayed genuine server result, explicit second visible button, exact single purchase, read-only, insufficient funds/source recovery replay")
 end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
