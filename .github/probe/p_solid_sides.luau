@@ -1,4 +1,4 @@
-local PART={allcars=true}
+local PART={solid=true,sides=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4672,7 +4672,45 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
+guard("solid",function() 
+index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+for _,unit in ipairs({"patrol","heavy","swat"})do
+local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
+for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
+assert(k_,"no "..unit)
+for _,sp in ipairs({22,60,110})do for _,dead in ipairs({false,true})do
+flow.enabled=false
+for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
+k_.out=1e9 k_.dead=dead or nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=dead and math.pi/2 or math.pi k_.v.speed=0
+place({x=R.origin-640+13,y=0,z=1455,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi for i=1,6 do v.damage[i]=0 end
+local x0,z0=k_.v.x,k_.v.z local inside,through=0,false
+for q=1,75 do v.yaw=v.yaw if q<30 and v.speed<sp and v.serial==0 then v.speed=sp end rt=1 frames(1,1/30,9e9)
+local nx,nz,pen=D.meet(v,{x=k_.v.x,y=0,z=k_.v.z,yaw=k_.v.yaw,extra=k_.box.extra,half=k_.box.half})inside=math.max(inside,nx and pen or 0)
+local f=-(v.z-k_.v.z)if f<-9 and math.abs(v.x-k_.v.x)<3 then through=true end end
+rt=0
+report(string.format("SOLID %s %s at %d: car now %d km/h, police car moved %.1f, deepest overlap %.2f, health %s",unit,dead and "wreck"or "parked",sp,v.speed,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),inside,tostring(player:GetAttribute("CarHealth"))))
+assert(not through,"drove through a police car")assert(inside<4.2,"sank into a police car")
+end end
+k_.dead=nil k_.out=nil flow.enabled=true
+end
+player:SetAttribute("Wanted",0)chase.clear()
+report("SOLID PASS")
+end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("sides",function()
+player:SetAttribute("InApartment",false)player:SetAttribute("OnFoot",true)G.limbo=false
+local f=R.flatBy.parktower local m=f.mid.Position
+for _,d in ipairs({{"south",2,63},{"north",0,63},{"west",1,66.5},{"east",3,66.5}})do
+local face=CFrame.new(m.X,0,m.Z)*CFrame.Angles(0,d[2]*math.pi/2,0)
+near((face*CFrame.new(0,0,-d[3]-20)).Position)for _=1,30 do frames(3)task.wait(.08)end
+for _,x in ipairs({-40,-20,0,20,40})do
+local cf=face*CFrame.new(x,7,-d[3])local L={}
+for _,p in ipairs(workspace:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 and not p:IsDescendantOf(player.Character)and not p:FindFirstAncestorWhichIsA("Model"):FindFirstChildOfClass("Humanoid")and(p.Position-cf.Position).Magnitude<60+p.Size.Magnitude/2 then
+for _,z in ipairs({2,5,9,14,22,34,50})do local o=p.CFrame:PointToObjectSpace((cf*CFrame.new(0,0,-z)).Position)if math.abs(o.X)<p.Size.X/2+6 and math.abs(o.Y)<p.Size.Y/2+3 and math.abs(o.Z)<p.Size.Z/2 and p.Size.Y>1 or math.abs(o.X)<p.Size.X/2 and math.abs(o.Y)<p.Size.Y/2 and math.abs(o.Z)<p.Size.Z/2 then L[#L+1]=z..":"..p.Parent.Name.." "..p.Material.Name..string.format(" %.0fx%.0fx%.0f",p.Size.X,p.Size.Y,p.Size.Z)break end end end end
+local q=(face*CFrame.new(x,0,-d[3]-20)).Position local e,dist=R.near(q.X,q.Z)table.sort(L)report("SIDE",d[1],x,"road",dist and math.floor(dist),#L,table.concat(L," ; ",1,math.min(5,#L)))
+end
+end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4698,24 +4736,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("allcars",function()
-local miss={}local slow,name=0,""
-for i,m in ipairs(Motors)do index=i local t=os.clock()spawn()local d=os.clock()-t if d>slow then slow,name=d,m.name end place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})flow.protect=flow.time+3 frames(3)
-if not(rig.kit and rig.kit.v3)then miss[#miss+1]=m.name end
-local tips=rig.kit and rig.kit.meta and rig.kit.meta.exhaust
-local authored=tips and#tips>0
-assert(#rig.flames==(authored and#tips or 2),m.id.." wrong exhaust emitter count")
-if authored then for j,tip in ipairs(tips)do
-local f=rig.flames[j]local at=f.fire.Parent
-local expected=Vector3.new(tip[1],tip[2],tip[3]+(tip[4]and 0 or .05))
-assert(at.Parent==rig.body.PrimaryPart and f.glow.Parent==at and(at.Position-expected).Magnitude<.001,m.id.." source outlet location lost")
-end end
-v.speed=140 for q=1,40 do frames(1)end
-if v.x~=v.x then report("NaN",m.name)end
-if i%6==0 then task.wait()end
-end
-report("all cars",#Motors,"without a body",#miss,table.concat(miss," "),string.format("slowest build %.0f ms %s",slow*1000,name))
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
