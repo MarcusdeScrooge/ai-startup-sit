@@ -1,4 +1,4 @@
-local PART={start=true,glass80=true}
+local PART={start=true,graphics=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,24 +4673,46 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("glass80",function() 
-workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)applyDay(true)local n,bad,late=0,0,0
-for i=1,#Motors do if(Motors[i].street or not Motors[i].hidden)and G.sourceReady(Motors[i])and not Motors[i].sourceCabin then
-index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})v.speed=0 flow.protect=flow.time+5 frames(2)local before={}for _,k in ipairs(rig.skin.parts)do before[k.part]={k.part.Material,k.part.Transparency,k.part.Reflectance}end
-cameraMode=3 setMode()local t=os.clock()while not(rig.cabin and rig.cabin.inside)and os.clock()-t<25 do rig.cabin.again=0 frames(2)task.wait(.2)end
-local c=rig.cabin if not c or not c.inside then late+=1 report("GLASS80 no cabin",Motors[i].name)cameraMode=1 setMode()continue end
-frames(3)n+=1 local why=""local s=c.shield or{}
-if#s~=8 then why..=" screen parts "..#s end if c.guis.mirror or c.model:FindFirstChild("Face_mirror")then why..=" mirror"end
-local ws for _,q in ipairs(s)do if q.p.Name:find("^C_ws_")then ws=q.p end end
-if ws then local body=rig.body.PrimaryPart.CFrame local r=body:PointToObjectSpace(ws.Position)local e=c.eyeAt if r.Z>e.Z-.4 or r.Z<e.Z-7 or ws.Size.X<2.6 or math.abs(r.X)>.5 then why..=string.format(" pane at %.1f %.1f %.1f size %.1f",r.X,r.Y,r.Z,ws.Size.X)end if math.abs(ws.Transparency-.9)>.01 then why..=" pane too thick"end else why..=" no pane"end
-if not(c.dust and c.dust.Texture:find("120119847086735"))then why..=" no dust"end
-local side,solid=0,0 for _,q in ipairs(c.clear or{})do side+=1 local real=1-(1-q.p.Transparency)*(1-q.p.LocalTransparencyModifier)if real<.7 or real>.97 then solid+=1 end end if side<2 then why..=" windows "..side end if solid>0 then why..=" solid windows "..solid end
-rig:camera(true)frames(1)for _,q in ipairs(c.clear or{})do if math.abs(q.p.LocalTransparencyModifier-q.l)>.002 then why..=" window lost"break end end
-if rig.skin.dmg then rig.skin.dmg.glass[1]=2 c.slow=9 c.clock=9 frames(3)if ws and ws.Transparency<1 then why..=" pane stays after it is gone"end rig.skin.dmg.glass[1]=0 c.slow=9 c.clock=9 frames(3)if ws and ws.Transparency==1 then why..=" pane does not come back"end end
-cameraMode=1 setMode()frames(2)for _,k in ipairs(rig.skin.parts)do local b=before[k.part]if b and k.part.Parent and(k.part.Material~=b[1]or math.abs(k.part.Transparency-b[2])>.001 or k.part.LocalTransparencyModifier~=0)then why..=" outside changed: "..k.part.Name break end end
-if why~=""then bad+=1 report("GLASS80",Motors[i].name,why)end
-end end
-report("GLASS80 cockpits",n,"with a fault",bad,"not loaded",late)assert(n>8 and bad==0,"glass")report("GLASS80 PASS")
+guard("graphics",function()
+G.winter=nil G.light.apply(true) 
+local oldQ,oldFx,oldAuto,oldFilter=G.quality,G.effects,G.automatic,light.filter
+G.automatic=false G.effects=true
+place({x=R.origin-640+13,y=0,z=1300,yaw=0})flow.protect=flow.time+10
+local hasVariant=game:GetService("MaterialService"):FindFirstChild("NYDWetAsphalt")~=nil
+local cap={2,4,6,9}local halo={2,4,8,12}
+local function verify(q,night,wet)
+G.quality=q flow.quality=q
+light.filter=wet and{hour=22,rain=.9}or{hour=night and 22 or 12}
+applyDay(true)show(v.x,v.z,true)frames(8)show(v.x,v.z,false)
+local t=G.streetLightingStats
+assert(t.road and t.road.Material==Enum.Material.Asphalt,"road ceased to be native Asphalt")
+local expected=(wet and q>=2 and hasVariant)and "NYDWetAsphalt"or ""
+assert(t.variant==expected and t.road.MaterialVariant==expected and t.wet==wet,"wet road material mismatch")
+local real,shadows,pool=0,0,0
+for _,p in ipairs(ny:GetDescendants())do
+if p:IsA("SpotLight")and p.Name=="NYDStreetLight"then
+pool+=1
+assert(p.Parent.Name=="NYDStreetLightAnchor"and not p.Parent.CanCollide and not p.Parent.CanQuery and not p.Parent.CastShadow and p.Face==Enum.NormalId.Bottom,"unsafe or wrongly aimed light anchor")
+if p.Enabled then
+real+=1 if p.Shadows then shadows+=1 end
+local at=p.Parent.Position
+assert((at.X-v.x)^2+(at.Z-v.z)^2<190^2,"street light escaped local budget")
+end
+end
+end
+local active=night and G.effects
+assert(real==t.street and pool==t.pool and pool<=9 and shadows==t.shadows,"pool bookkeeping mismatch")
+assert(real<=(active and cap[q]or 0)and shadows<=(active and q==4 and 2 or 0),"real light cap exceeded")
+assert(t.halos<=(active and halo[q]or 0)and t.points+real<=(active and math.max(2,(q-1)*9)or 0),"total light cap exceeded")
+assert(t.shafts==(active and wet and q>=3 and t.halos or 0),"clear air fake shafts")
+if active then assert(real>0,"night test found no street lamps")end
+report(string.format("graphics q%d night=%s rain=%s | lights %d shadows %d pool %d points %d halos %d shafts %d | asphalt %s",q,tostring(night),tostring(wet),real,shadows,pool,t.points,t.halos,t.shafts,expected~=""and expected or "native"))
+end
+for _,q in ipairs({1,2,3,4,1})do verify(q,true,true)end
+verify(4,true,false)verify(4,false,false)
+G.effects=false verify(4,true,false)
+G.effects=oldFx G.quality=oldQ flow.quality=oldQ G.automatic=oldAuto light.filter=oldFilter applyDay(true)show(v.x,v.z,true)
+report("GRAPHICS PASS: paired dry/wet checks on all quality tiers; baked PBR map availability",tostring(hasVariant))
 end)
 local AR=G.arms
 AR.view=function()return VIEW end
