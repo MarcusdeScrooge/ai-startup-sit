@@ -1743,6 +1743,18 @@
     "assetId": "134132042869070",
     "type": "Model"
   },
+  "models/r89_bastion_t3.glb": {
+    "assetId": "100206898831469",
+    "type": "Model"
+  },
+  "models/r89_bastion_v3.glb": {
+    "assetId": "104429350578300",
+    "type": "Model"
+  },
+  "models/r89_cab_bastion.glb": {
+    "assetId": "100310749874872",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
