@@ -1,4 +1,4 @@
-local PART={save=true}
+local PART={start=true,loose96=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4654,22 +4654,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("save",function()
-local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
-wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
-local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
-report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
-local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
-H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
-local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
-task.wait(2)report("waits while the other server holds it",not done)
-d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
-report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
-H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
-d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
-d:SetAsync(k,{cash=1000,owned={"kanzo","ak","prism","tube","mod_ak_scope","mod_saiga_heavy"},gear={akoptic="mod_ak_scope"},life={guns={ak={on={muz="pbs",opt="nonsense"},own={pbs=true}}}}})H.profile[me]=nil H.loadWallet(me)do local q=H.profile[me]report("old weapons and parts paid back: cash",q.cash,"expected",1000+3200+12500+800+2400,"ak kept",q.owned.ak,"prism",q.owned.prism,"part kept",q.life.guns.ak.own.pbs)H.dirty[me]=true H.saveWallet(me)H.profile[me]=nil H.loadWallet(me)report("second visit: cash",H.profile[me].cash)end
-d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4779,6 +4763,29 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("loose96",function() 
+local X=R.origin local function pick(name)for i,m in ipairs(Motors)do if m.name==name then return i end end end
+local function straight(speed,x,z,yaw)place({x=x,y=0,z=z,yaw=yaw})flow.protect=flow.time+30 v.kx=nil v.kz=nil v.twist=0 v.speed=0 keys={}down={}frames(3)v.speed=speed v.travel=v.yaw v.cool=0 end
+local function count()local n=0 local f=workspace:FindFirstChild("NYDDebris")for _,p in ipairs(f and f:GetChildren()or{})do if p.Name=="NYDThrown"then n+=1 end end return n end
+for _,q in ipairs({{"SOVEREIGN",50,1},{"SOVEREIGN",90,1},{"VETRA",90,-1},{"VETRA",70,0},{"SEK",100,0},{"FORTRESS",110,0}})do
+local i=pick(q[1])if not i then for j,m in ipairs(Motors)do if m.name:find(q[1])or m.id:find(q[1]:lower())then i=j end end end if not i then report("LOOSE96 no",q[1])continue end
+index=i spawn()straight(0,X-640+4.6,2100,0)flow.enabled=false frames(10,1/60)local before=count()local s0=v.serial
+if q[3]==0 then straight(0,X-640+4,1500,math.pi/2)v.speed=q[2]for i=1,120 do frames(1,1/60)if v.serial>s0 then break end end
+else D.impact(v,q[2],q[3],.05,"traffic",true)end
+frames(6,1/60)local sk=rig.skin local h=v.hit
+report("LOOSE96",q[1],q[2],"power",h and math.floor(h.power),"side",h and h.side,"force",h and h.force,"dents",#sk.dents,"deepest",sk.lastDent and string.format("%.2f",sk.lastDent.depth),"thrown",count()-before,"torn L",sk.torn.DL,"R",sk.torn.DR,"hang",sk.hang.L,sk.hang.R)
+assert(#sk.dents>0,"no dent")frames(200,1/60)
+for _,p in ipairs(workspace.NYDDebris:GetChildren())do if p.Name=="NYDThrown"then local g=G.debrisSurface and G.debrisSurface(p.Position.X,p.Position.Z)or 0 assert(p.Position.Y>g-1 and p.Position.Y<g+4,"a piece hangs or sinks "..tostring(p.Position.Y-g))end end
+task.wait(.2)for _,p in ipairs(workspace.NYDDebris:GetChildren())do p:Destroy()end
+end
+index=pick("SOVEREIGN")spawn()straight(0,X-640+4.6,2000,0)flow.enabled=true flow.protect=flow.time+99 frames(20)local a for _=1,80 do for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and G.trafficSkins[c.obj]and not G.trafficSkins[c.obj].meta.doorStatic and#G.trafficSkins[c.obj].doors.L>0 then a=c break end end if a then break end frames(6,1/30)task.wait(.05)end assert(a,"no street car")
+G.lodEye={x=a.x,z=a.z,lx=0,lz=-1,n=0}local rec=G.trafficSkins[a.obj]local d={0,0,.8,0,0,0}G.trafficCrush(a.obj,d,{power=90,x=-1,f=.1,side=true,kind="traffic",vel=V(0,0,-30)})report("LOOSE96 street car lost",rec.lost and rec.lost.L,"thrown",count())assert(rec.lost and rec.lost.L,"the door of the street car held")
+local k=rec.doors.L[1]assert(a.obj:GetPivot():PointToObjectSpace(k.part.Position).Y<-50,"its door is still there")G.trafficReset(a.obj)assert(a.obj:GetPivot():PointToObjectSpace(k.part.Position).Y>-2,"the door did not come back")
+flow.enabled=false cameraMode=1 setMode()local least=99 for _,z in ipairs({1500,1700,1900,2300,2900,3300})do for _,yaw in ipairs({math.pi/2,-math.pi/2})do place({x=X-640+(yaw>0 and 24 or -24),y=0,z=z,yaw=yaw})v.speed=0 frames(120,1/60)local at=camera.CFrame.Position local d=(at-V(v.x,v.y+3.8,v.z)).Magnitude least=math.min(least,d)report("LOOSE96 camera",z,string.format("%.1f",yaw),string.format("from the car %.1f, height %.1f, turned %.2f, lift %.2f",d,at.Y,G.camWay and G.camWay.yaw or 0,G.camWay and G.camWay.lift or 0),"inside a house",R.space.inside(at)~=nil)assert(R.space.inside(at)==nil or d>8,"the camera is in the wall")end end
+local tried=0 for i=1,#R.walls,37 do local w=R.walls[i]if w[5]<2 and w[3]>40 and w[4]>40 and tried<8 then tried+=1 place({x=X+w[1]+w[3]/2+10,y=0,z=w[2],yaw=math.pi/2})v.speed=0 G.camWay=nil frames(120,1/60)local at=camera.CFrame.Position local d=(at-V(v.x,v.y+3.8,v.z)).Magnitude least=math.min(least,d)report("LOOSE96 wall",i,string.format("from the car %.1f, height %.1f, turned %.2f, lift %.2f",d,at.Y,G.camWay and G.camWay.yaw or 0,G.camWay and G.camWay.lift or 0),"inside",R.space.inside(at)~=nil,"car inside",R.space.inside(V(v.x,v.y+3.8,v.z))~=nil)end end
+assert(least>7,"the camera creeps into the car "..least)report("LOOSE96 PASS")
+flow.enabled=true
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
