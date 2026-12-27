@@ -1607,6 +1607,18 @@
     "assetId": "89295980269896",
     "type": "Model"
   },
+  "models/r87_room_relic.glb": {
+    "assetId": "111900708154581",
+    "type": "Model"
+  },
+  "models/r87_room_time.glb": {
+    "assetId": "103826581009789",
+    "type": "Model"
+  },
+  "models/r87_wear.glb": {
+    "assetId": "106568262096221",
+    "type": "Model"
+  },
   "models/rosso_v3.glb": {
     "assetId": "77181162351627",
     "type": "Model"
@@ -1817,6 +1829,34 @@
   },
   "textures/r80_windscreen.png": {
     "assetId": "120119847086735",
+    "type": "Image"
+  },
+  "textures/r87_orv_1_1.png": {
+    "assetId": "112806742188530",
+    "type": "Image"
+  },
+  "textures/r87_orv_1_2.png": {
+    "assetId": "73891006035965",
+    "type": "Image"
+  },
+  "textures/r87_orv_1_3.png": {
+    "assetId": "137474086384031",
+    "type": "Image"
+  },
+  "textures/r87_orv_1_4.png": {
+    "assetId": "93758457312413",
+    "type": "Image"
+  },
+  "textures/r87_orv_2_1.png": {
+    "assetId": "72262319835049",
+    "type": "Image"
+  },
+  "textures/r87_orv_2_2.png": {
+    "assetId": "102427292719195",
+    "type": "Image"
+  },
+  "textures/r87_orv_2_3.png": {
+    "assetId": "102784824275662",
     "type": "Image"
   },
   "textures/road_glow.png": {
