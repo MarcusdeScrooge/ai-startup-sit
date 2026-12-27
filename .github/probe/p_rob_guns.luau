@@ -1,4 +1,4 @@
-local PART={homes92=true}
+local PART={rob=true,guns=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4698,38 +4698,67 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("homes92",function() 
-local V=Vector3.new local X=R.origin local pr=H.profile[me]local Rooms=module("Rooms")local E=H.estate or H.atelier.estate local S=H.atelier.aurora local t0=os.clock()
-while not(workspace:FindFirstChild("NYDHall_house")and G.estate)and os.clock()-t0<60 do wait_(.5)end wait_(1)
-local ids={"brick","kyoto","duplex","cedar","manor"}local function flat(id)return R.flatBy[({brick="lot72",kyoto="lot58",duplex="lot31"})[id]or id]end
-local function solidIn(cf,size,skip)local n=0 local first for _,p in ipairs(workspace:GetPartBoundsInBox(cf,size))do if p.CanCollide and not p:IsDescendantOf(player.Character)and not p:IsA("Seat")then n+=1 first=first or p:GetFullName()end end return n,first end
-for _,id in ipairs(ids)do local f=flat(id)assert(f and f.id==id,"no home "..id)
-player:SetAttribute("OnFoot",true)G.limbo=false player:SetAttribute("InApartment",id)player:SetAttribute("InParking",false)player.Character:PivotTo(CFrame.new(Rooms.mark(f.room,f.base,"in").Position))live_(1.5)
-local model=workspace:FindFirstChild("NYDApartment_"..id)local room=model and model:FindFirstChild("Room_"..f.room)assert(room,"not built "..id)
-local ch=player.Character player:SetAttribute("OnFoot",true)me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)G.limbo=false
-local at=Rooms.mark(f.room,f.base,"in")local hits,what=solidIn(CFrame.new(at.Position),V(2.6,4.6,2.6))assert(hits==0,id..": he arrives inside of "..tostring(what))local hits2,what2=solidIn(CFrame.new(Rooms.mark(f.room,f.base,"bylift").Position),V(2.6,4.6,2.6))assert(hits2==0,id..": from the lift into "..tostring(what2))
-player:SetAttribute("InApartment",id)player:SetAttribute("InParking",false)ch:PivotTo(CFrame.new(at.Position))live_(1.6)local t1=os.clock()while(room:GetAttribute("Baked")or 0)==0 and os.clock()-t1<60 do wait_(.5)end
-local rp=RaycastParams.new()rp.FilterDescendantsInstances={ch}local floor_=workspace:Raycast(ch.HumanoidRootPart.Position,V(0,-8,0),rp)local seats=0 for _,p in ipairs(model:GetDescendants())do if p:IsA("Seat")then seats+=1 end end
-local L=game:GetService("Lighting")report("HOMES92",id,"baked",room:GetAttribute("Baked"),"stands",ch.HumanoidRootPart.Position.Y-f.base.Position.Y,"floor",floor_ and floor_.Instance.Name,"seats",seats,"roof",model:FindFirstChild("ProximityPrompt",true)~=nil,"ambient",math.floor(L.Ambient.R*255+.5),math.floor(L.OutdoorAmbient.R*255+.5),"hour",string.format("%.1f",L.ClockTime))assert((room:GetAttribute("Baked")or 0)>=4 and floor_ and seats>=4)assert(L.Ambient.R>.8,"the room is lit like the street")
-do local w_,d_=(f.wide-2)/2,(f.villa and 16 or 20)local open_,seen,queue={},{},{}local function key(a,b)return a*1000+b end local n,all=0,0
-for a=math.ceil((-w_+1.4)/2),math.floor((w_-1.4)/2)do for b=math.ceil((-d_+1.6)/2),math.floor((d_-1.6)/2)do local hit=solidIn(f.base*CFrame.new(a*2,2.6,b*2),V(1.7,3.4,1.7))if hit==0 then open_[key(a,b)]={a,b}n+=1 end end end
-local q=f.base:PointToObjectSpace(at.Position)local s0=key(math.floor(q.X/2+.5),math.floor(q.Z/2+.5))assert(open_[s0],"the door is shut in")queue={open_[s0]}seen[s0]=true local glass,k=0,1 while queue[k]do local c0=queue[k]k+=1 all+=1 if c0[2]*2<-d_+5 then glass+=1 end for _,o in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local e=key(c0[1]+o[1],c0[2]+o[2])if open_[e]and not seen[e]then seen[e]=true queue[#queue+1]=open_[e]end end end
-local ql=f.base:PointToObjectSpace(Rooms.mark(f.room,f.base,"bylift").Position)local lift=seen[key(math.floor(ql.X/2+.5),math.floor(ql.Z/2+.5))]report("HOMES92",id,"free cells",n,"reached",all,"at the glass",glass,"the lift",lift)assert(all>n*.8 and glass>=6 and lift,"part of the home cannot be reached")end
-player:SetAttribute("InApartment",false)live_(.3)assert(L.Ambient.R<.8 or not(player:GetAttribute("InApartment")),"the light of the room stays outside")
-local out=(f.door*CFrame.new(0,3.6,-7))ch:PivotTo(out)for _=1,20 do frames(3)task.wait(.05)end local n3,w3=solidIn(out,V(2.6,4.6,2.6))assert(n3==0,id..": outside he stands in "..tostring(w3))
-if f.villa then 
-local yard=workspace:FindFirstChild("NYDPortal_"..id)assert(yard and yard:FindFirstChild("Room_"..f.outer),"no house")local t2=os.clock()while(yard["Room_"..f.outer]:GetAttribute("Baked")or 0)==0 and os.clock()-t2<40 do wait_(.5)end live_(1.5)
-local p,yaw=module("Estate").curb(R,f.gate)player:SetAttribute("OnFoot",false)player:SetAttribute("NoCar",false)index=1 spawn()place({x=p.X,y=0,z=p.Z,yaw=yaw})v.speed=0 v.cool=0 flow.enabled=false frames(6)local s0=v.serial down={}down[Enum.KeyCode.W]=true local x0,z0=v.x,v.z local far=0 for i=1,150 do frames(1,1/30)far=math.sqrt((v.x-x0)^2+(v.z-z0)^2)if far>85 then break end end down={}flow.enabled=true
-report("HOMES92",id,"drives out",math.floor(far),"studs, blows",v.serial-s0,"baked outside",yard["Room_"..f.outer]:GetAttribute("Baked"))assert(far>60 and v.serial==s0,"the way out is blocked")
-place({x=(f.base*CFrame.new(0,0,60)).Position.X-12,y=0,z=(f.base*CFrame.new(0,0,60)).Position.Z,yaw=math.atan2(-f.base.ZVector.X,f.base.ZVector.Z)})player:SetAttribute("OnFoot",true)live_(.3)
-end end
-local P=module("Perks")assert(P.byId.duplex and P.byId.duplex.flat=="duplex")local tt=os.clock()while not H.atelier.perks.has(me,"duplex")and os.clock()-tt<20 do pr.boss=true H.atelier.perks.check(me)wait_(.5)end assert(pr.owned.duplex,"the owner does not have it")for _,f in ipairs(module("Rise").ladder(R))do assert(f.id~="duplex","on the ladder")end
-assert(S,"no restaurant")local d=R.aurora local ch=player.Character local function at_(cf)ch:PivotTo(cf)for _=1,10 do frames(2)task.wait(.05)end end local door=S.model:FindFirstChild("AuroraDoor")assert(door)report("HOMES92 aurora seats",S.seats)assert(S.seats>=40)
-player:SetAttribute("InStore",false)player:SetAttribute("OnFoot",true)at_(door.CFrame*CFrame.new(0,0,4))me:SetAttribute("Wanted",2)player:SetAttribute("Wanted",2)assert(not S.enter(me),"with stars into a restaurant")me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)
-assert(S.enter(me))live_(1.6)assert(S.here(me)and ch.HumanoidRootPart.Position.Y>170)local room=S.model:FindFirstChild("Room_room_aurora")or G.aurora.room local t3=os.clock()while(room:GetAttribute("Baked")or 0)==0 and os.clock()-t3<60 do wait_(.5)end report("HOMES92 aurora baked",room:GetAttribute("Baked"),"ambient",math.floor(game:GetService("Lighting").Ambient.R*255+.5),"jazz",game:GetService("SoundService"):FindFirstChild("AuroraJazz")~=nil)assert(room.Parent and game:GetService("Lighting").Ambient.R>.8)
-local c0=pr.cash pr.cash=5000 local bar=Rooms.mark(d.room,d.base,"bar").Position at_(CFrame.new(bar+V(0,0,-6)))local h=ch:FindFirstChildOfClass("Humanoid")h.Health=40 assert(S.dine(me)==true and pr.cash==5000-module("Aurora").DINNER and h.Health==h.MaxHealth)assert(S.dine(me)=="full"and pr.cash==5000-150)h.Health=50 S.tick()S.tick()assert(h.Health>51,"wounds do not heal")assert(S.treat(me)=="alone")
-S.leave(me)live_(.8)assert(not S.here(me)and ch.HumanoidRootPart.Position.Y<12 and not game:GetService("SoundService"):FindFirstChild("AuroraJazz"))local n4,w4=solidIn(CFrame.new(ch.HumanoidRootPart.Position),V(2.4,4.4,2.4))report("HOMES92 aurora out at",ch.HumanoidRootPart.Position.Y,w4)pr.cash=c0
-local shot,pics=shooter()VIEW=Vector2.new(844,390)assert(G.perks.open("duplex"))live_(1)shot("phone_duplex")G.perks.close()_G.DUMP=table.concat(pics,"\n")player:SetAttribute("OnFoot",false)report("HOMES92 PASS")
+guard("rob",function()
+VIEW=Vector2.new(844,390)local S=AR.state player:SetAttribute("Wanted",0)
+local s=R.stores[1]local till=workspace:WaitForChild("MidtownRegisters"):WaitForChild("Till1")local t0=os.clock()while not till:GetAttribute("Staff")and os.clock()-t0<30 do task.wait(.5)end
+local function stand()local ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")local r=H.profile[me].ammo.pistol if r then r.clip=17 AR.held():SetAttribute("Rounds",17)end AR.held():SetAttribute("LoadingUntil",nil)street.shotAt=os.clock()return ch end
+local function face(on)look((s.frame*CFrame.new(on and 0 or 0,4,on and 27 or -20)).Position)end
+local function state()return string.format("stage %d fear %.2f bag %d of %d pause %s | goal line «%s» «%s» %s | stars %d",till:GetAttribute("Stage"),till:GetAttribute("Fear"),till:GetAttribute("Bag"),till:GetAttribute("Total"),tostring(till:GetAttribute("Pause")),AR.goal.title.Text,AR.goal.sub.Text,AR.goal.far.Text,player:GetAttribute("Wanted")or 0)end
+local ch=stand()report("cashier",till:GetAttribute("Staff"),"in the shop with a pistol: started by itself?",till:GetAttribute("Stage"))
+local cash0=player:GetAttribute("Cash")face(true)local t1=os.clock()local first,alarm,done
+while os.clock()-t1<14 do frames(1,1/60)task.wait()if till:GetAttribute("Stage")>0 and not first then first=os.clock()-t1 end if till:GetAttribute("Stage")==2 and not alarm then alarm=os.clock()-t1 report("alarm:",state())assert(H.career.patrol.activeCount()==1,"genuine Teller alarm did not publish private case")end if first and till:GetAttribute("Stage")==0 then done=os.clock()-t1 break end end
+live_(.3)assert(H.career.patrol.activeCount()==0,"completed Teller case still active")report(string.format("aim → fear %.1f s, alarm %.1f s, finished %.1f s",first or -1,alarm or -1,done or -1),"cash +",player:GetAttribute("Cash")-cash0,"clerk hands",workspace.Clerk_1:GetAttribute("Hands"),"way out:",state())
+ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("outside:",state(),"nav",G.life and G.life.nav and G.life.nav.name)
+local spot=AR.job.spot if spot then ch:PivotTo(CFrame.new(spot+Vector3.new(3,3.2,3)))live_(.4)report("at the hiding place, seen:",state())local t2=os.clock()while player:GetAttribute("Getaway")and os.clock()-t2<16 do live_(.2)end report(string.format("clean after %.1f s",os.clock()-t2),"cash +",player:GetAttribute("Cash")-cash0,"stars",player:GetAttribute("Wanted"),"goal line",AR.goal.frame.Visible,"banner",AR.goal.banner.Text,AR.goal.bannerSub.Text)end
+report("second time at once",(function()ch=stand()face(true)live_(1)return till:GetAttribute("Stage")end)())
+s=R.stores[2]till=workspace.MidtownRegisters.Till2 ch=stand()face(true)live_(1.2)local f1=till:GetAttribute("Fear")face(false)live_(1.5)report("turned away in fear:",f1,"→",till:GetAttribute("Fear"),state())live_(3.4)report("given up",till:GetAttribute("Stage"),"cash",player:GetAttribute("Cash"))
+s=R.stores[5]till=workspace.MidtownRegisters.Till5 player:SetAttribute("Wanted",0)ch=stand()cash0=player:GetAttribute("Cash")face(true)live_(5)local b=till:GetAttribute("Bag")ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("walked out with a part of the money: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
+s=R.stores[7]till=workspace.MidtownRegisters.Till7 player:SetAttribute("Wanted",0)player:SetAttribute("Getaway",nil)live_(.3)ch=stand()cash0=player:GetAttribute("Cash")for q,fn in pairs(prompts)do if q.Name=="Robbery"and q.Parent==till then task.spawn(fn,me)end end face(true)live_(4)b=till:GetAttribute("Bag")player:SetAttribute("OnFoot",false)live_(.4)report("started by the button; gone in the middle: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
+player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)frames(4)
+end)
+guard("guns",function()
+local GN=module("Guns")local S=AR.state local shelf=REAL:GetService("ReplicatedStorage").NYDAssets local pr=H.profile[me]
+local base=Vector3.new(R.origin-640+22,3.2,1460)local ch=onFoot(base)local hrp=ch.HumanoidRootPart
+local bad={}for kind,f in pairs(GN.FIT)do local l=GN.pieces(shelf,kind,{})if not l then bad[#bad+1]=kind.." NO MESHES"else
+local lo,hi=1e9,-1e9 for _,q in ipairs(l)do lo=math.min(lo,q.cf.Z-q.size.Z/2)hi=math.max(hi,q.cf.Z+q.size.Z/2)end
+if math.abs(lo-(GN.INFO[kind].muz[3]))>.25 and kind~="grenade"and kind~="rocket"and kind~="taser"then bad[#bad+1]=string.format("%s front %.2f muzzle %.2f",kind,lo,GN.INFO[kind].muz[3])end
+for slot,ids in pairs(f)do for _,id in ipairs(ids)do local n=0 for _,q in ipairs(GN.pieces(shelf,kind,{[slot]=id}))do if q.id==id then n+=1 end end if n==0 and slot~="met"and slot~="fur"and id~="ext"then bad[#bad+1]=kind.." "..id.." EMPTY"end end end end end
+local a=GN.pieces(shelf,"ak",{muz="pbs",opt="pso",mag="drum",und="vgrip",side="light",met="gold",fur="waln"})local h=GN.hand(shelf,"handR",CFrame.new())local h2=GN.hand(shelf,"handL",CFrame.new())
+report("weapons with a problem",#bad,table.concat(bad,", "),"| dressed AK pieces",#a,"hands",#h,#h2)
+for _,q in ipairs({a[1],h[1]})do report("piece",q.src.Name,q.cf.Position,q.size,q.mat.Name,q.src.TextureID)end
+AR.setMode("mouse")if AR.set.fp==0 then AR.view_()end
+for _,k in ipairs(module("Arms").ORDER)do
+local t=hold_(k)if not t then report("no tool",k)continue end
+look(base+Vector3.new(0,2,200))live_(.4)local V0=AR.vmMuzzle and camera.CFrame:PointToObjectSpace(AR.vmMuzzle)local hipz=V0 street.aiming=true live_(.5)V0=AR.vmMuzzle and camera.CFrame:PointToObjectSpace(AR.vmMuzzle)
+local fov=camera.FieldOfView local mk,gl=t:GetAttribute("Mark"),S.scoped street.shotAt=0 street.fire()frames(2)t:SetAttribute("LoadingUntil",nil)street.reloadAt=0 street.aiming=false AR.reload()live_(.5)t:SetAttribute("LoadingUntil",nil)
+report(string.format("%-9s %-16s fit [%s] parts %d hip %s ads %s fov %.0f scope %s hidden %s",k,t:GetAttribute("Title"),t:GetAttribute("Fit")or "",AR.vm and#AR.vm.r.parts or 0,hipz and string.format("%.2f %.2f %.2f",hipz.X,hipz.Y,hipz.Z)or "-",V0 and string.format("%.2f %.2f %.2f",V0.X,V0.Y,V0.Z)or "-",fov,tostring(gl),tostring(S.hid)))
+end
+AR.view_()frames(2)report("back to third person: hands",AR.vmMuzzle,"hidden",ch.Head.LocalTransparencyModifier)
+player:SetAttribute("Wanted",0)
+for _,q in ipairs({{"pistol",20},{"pistol",90},{"pistol",180},{"pistol",260},{"pistol",400},{"rifle",100},{"rifle",600},{"rifle",1300},{"tigr",1500},{"polar",2500},{"shotgun",20},{"shotgun",120}})do
+local t=hold_(q[1])local w=H.WEAPONS[q[1]]local got,shots=0,0
+local at=base+Vector3.new(0,500,q[2])ch:PivotTo(CFrame.new(base+Vector3.new(0,500,0)))hrp.Anchored=true local d=dummy(at,true)d.HumanoidRootPart.Anchored=true d.Humanoid.MaxHealth=1e6 d.Humanoid.Health=1e6
+for n=1,6 do pr.ammo[q[1]].clip=w.mag t:SetAttribute("LoadingUntil",nil)t:SetAttribute("Temp",0)t:SetAttribute("LockUntil",nil)task.wait(w.rate+.05)local o=hrp.Position+Vector3.new(0,1.45,0)local h0=d.Humanoid.Health armsRemote:FireServer("fire",o,(d.HumanoidRootPart.Position-o).Unit,true,t,nil,nil,true)task.wait(.03)got+=h0-d.Humanoid.Health if h0>d.Humanoid.Health then shots+=1 end end
+report(string.format("%-8s at %4d studs (%3d m): hits %d of 6, damage per hit %.1f of %d",q[1],q[2],q[2]*.28,shots,shots>0 and got/shots or 0,w.damage))d:Destroy()end
+ch:PivotTo(CFrame.new(base))hrp.Anchored=false player:SetAttribute("Wanted",0)live_(.3)
+local function kinds()local n=0 for _,a in ipairs(flow.cars)do if a.guns and a.guns.burnt then n+=1 end end return n end
+local target for _=1,200 do frames(2,1/30)for _,a in ipairs(flow.cars)do if a.obj and not a.wreck then local d=(a.obj:GetPivot().Position-hrp.Position)if d.Magnitude>30 and d.Magnitude<130 then local r=RaycastParams.new()r.FilterDescendantsInstances={ch,ny,a.obj}if not workspace:Raycast(hrp.Position+Vector3.new(0,1.5,0),d-Vector3.new(0,0,0),r)then target=a break end end end end if target then break end end
+if target then
+local t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)target.velocity=0 target.cruise=0 target.goal=0 target.desired=target.lane
+live_(1.4)local n0=kinds()look(target.obj:GetPivot().Position+Vector3.new(0,2,0))street.shotAt=0 report("rocket fired",street.fire(),"distance",math.floor((target.obj:GetPivot().Position-hrp.Position).Magnitude))
+local t0=os.clock()local first repeat live_(.05)if kinds()>n0 and not first then first=os.clock()-t0 end until os.clock()-t0>2.5
+local tilt=target.obj:GetPivot().UpVector.Y report("street cars blown up",kinds()-n0,first and string.format("after %.2f s",first)or "NEVER","target burnt",target.guns and target.guns.burnt,"rockets left in the air",next(AR.air)~=nil,"stars",player:GetAttribute("Wanted"),"lies with tilt",string.format("%.2f",tilt))
+else report("NO TARGET CAR")end
+player:SetAttribute("Wanted",0)ch.Humanoid.Health=100
+local P_=module("Peds")local ped for q=0,40 do frames(2,1/30)for _,m in ipairs(P_.near(hrp.Position,150))do ped=m break end if ped then break end end
+if ped then local at=ped.PrimaryPart.Position local n=#P_.near(at,16)AR.landed(me.UserId,at-Vector3.new(0,2,0),20,9001,"rocket")frames(3)report("people near the blast",n,"still standing",#P_.near(at,16))else report("no pedestrian near")end
+local t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("LoadingUntil",nil)player:SetAttribute("CarHealth",100)local hits={}local con=armsRemote.OnClientEvent:Connect(function(op,u,at)if op=="blast"then hits[#hits+1]=at end end)
+armsRemote:FireServer("fire",hrp.Position+Vector3.new(0,1.4,0),Vector3.new(0,1,.2).Unit,true,t)task.wait(.1)local id=0 for q in pairs(AR.air)do id=math.max(id,q)end armsRemote:FireServer("boom",id,hrp.Position+Vector3.new(80,0,0))task.wait(.1)report("report away from the flight accepted",#hits>0)
+live_(1.5)player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 ch:PivotTo(CFrame.new(v.x+45,4,v.z))live_(.3)t=hold_("rocket")pr.ammo.rocket.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)look(Vector3.new(v.x,v.y+2,v.z))street.shotAt=0 report("at the own parked car",street.fire())live_(1.2)report("car health",player:GetAttribute("CarHealth"),"boom thrown",G.boom.tossed[1])live_(2)report("afterwards: NoCar",player:GetAttribute("NoCar"),"health",player:GetAttribute("CarHealth"),"own health",math.floor(ch.Humanoid.Health))
+player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)index=1 spawn()place({x=R.origin-640+13,y=0,z=1500,yaw=math.pi})frames(10)task.wait(.2)report("driving again",street.on==false)
+do local AS=REAL:GetService("AssetService")for n,id in pairs(module("Boom").TEX)do local ok,e=pcall(function()local im=AS:CreateEditableImageAsync(Content.fromUri(id))local z=im.Size im:Destroy()return z end)report("picture",n,ok,tostring(e):sub(1,90))end end
+local B=G.boom player:SetAttribute("OnFoot",false)local t1=os.clock()for q=1,20 do B.fire(Vector3.new(v.x+20,1,v.z),14,{car=true})end local c1=(os.clock()-t1)/20 t1=os.clock()for q=1,200 do B.tick(1/60)end report(string.format("one explosion %.2f ms, a frame with 20 of them %.3f ms",c1*1000,(os.clock()-t1)/200*1000))
+local g1=workspace:Raycast(Vector3.new(v.x,6,v.z),Vector3.new(0,-20,0))report("ground under the scorch",g1 and g1.Instance:GetFullName(),g1 and g1.Position.Y)
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
