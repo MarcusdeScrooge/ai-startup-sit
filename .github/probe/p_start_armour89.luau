@@ -1,4 +1,4 @@
-local PART={start=true,ladder=true,solid=true}
+local PART={start=true,armour89=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4599,58 +4599,6 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("ladder",function() 
-local F=H.force local V=Vector3.new
-local rs=game:GetService("ReplicatedStorage")
-for _,n in ipairs({"r73_swat","r73_cash"})do local a=rs.NYDAssets:FindFirstChild(n)assert(a and a:FindFirstChild("REF",true),n.." not loaded")end
-for n=1,5 do local t={}for i=1,6 do t[i]=tostring(F.pick(n,i))end report("LADDER kit",n,table.concat(t," "),"cars",table.concat(F.tier(n).cars," "))end
-assert(F.pick(1,1)==nil and not F.mayFire(1,true,false,false,true,10,false,nil)and not F.mayFire(1,false,false,false,true,10,false,nil),"a one star cop shoots")
-for i=1,6 do local a,b=F.pick(2,i),F.pick(5,i)assert(a=="shotgun"or a=="pistol")assert(b=="rifle")end
-local sg=F.armed(2,"shotgun")assert(F.power(sg,10)>2.5 and F.power(sg,70)<.4 and not F.mayFire(2,true,false,false,true,70,false,"shotgun")and F.mayFire(2,true,false,false,true,40,false,"shotgun"))
-local s,shots={},0 local r=Random.new(3)for k=0,1200 do for _,g in ipairs({"rifle","shotgun","pistol"})do if F.round(s,F.armed(3,g),k/20,function()return r:NextNumber()end,g)then shots+=1 end end end
-report("LADDER shots of a mixed squad in 60 s",shots)assert(shots>25 and shots<110)
-local src=rs:FindFirstChild("R68Officer")assert(src,"no officer figure")
-for _,look in ipairs({"police","armor","swat","army","guard"})do
-local m=src:Clone()m.Parent=workspace local q=F.outfit(m,look)local a={m=m,vest=q.vest}F.equip(a,"rifle",rs.Apex)
-local vest=m:FindFirstChild("Vest",true)local tag=m:FindFirstChild("Tag")tag=tag and tag:FindFirstChildWhichIsA("TextLabel",true)
-report("LADDER look",look,"health",m.Humanoid.Health,"vest",vest~=nil and tostring(vest.Color)or "none","text",tag and tag.Text,"mask",m:FindFirstChild("Mask")~=nil,"kit",a.kit~=nil,"cap",m:FindFirstChild("Cap")and tostring(m.Cap.Size))
-assert(m.Humanoid.Health==q.health and(vest~=nil)==(q.vest~=nil)and a.kit)m:Destroy()
-end
-index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
-for n=1,5 do
-player:SetAttribute("Wanted",n)local seen,units,most={},{},0
-for q=1,420 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/24,30)
-local live=0 for _,k in ipairs(street.cops)do if not k.leave then live+=1 if not seen[k.unit]then seen[k.unit]=true
-local box,size=k.model:GetBoundingBox()units[#units+1]=string.format("%s=%s %.1fx%.1fx%.1f lamps %d",k.unit,tostring(k.model:GetAttribute("Kit")),size.X,size.Y,size.Z,#k.lights)end end end most=math.max(most,live)end
-report("LADDER cars",n,"most",most,table.concat(units," | "))
-for _,u in ipairs(F.tier(n).cars)do assert(seen[u],"star "..n.." never sent "..u)end
-end
-player:SetAttribute("Wanted",0)chase.clear()report("LADDER PASS")
-end)
-guard("solid",function() 
-index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
-for _,unit in ipairs({"patrol","heavy","swat"})do
-local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
-assert(k_,"no "..unit)
-for _,sp in ipairs({22,60,110})do for _,dead in ipairs({false,true})do
-flow.enabled=false
-for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
-k_.out=1e9 k_.dead=dead or nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=dead and math.pi/2 or math.pi k_.v.speed=0
-place({x=R.origin-640+13,y=0,z=1455,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi for i=1,6 do v.damage[i]=0 end
-local x0,z0=k_.v.x,k_.v.z local inside,through=0,false
-for q=1,75 do v.yaw=v.yaw if q<30 and v.speed<sp and v.serial==0 then v.speed=sp end rt=1 frames(1,1/30,9e9)
-local nx,nz,pen=D.meet(v,{x=k_.v.x,y=0,z=k_.v.z,yaw=k_.v.yaw,extra=k_.box.extra,half=k_.box.half})inside=math.max(inside,nx and pen or 0)
-local f=-(v.z-k_.v.z)if f<-9 and math.abs(v.x-k_.v.x)<3 then through=true end end
-rt=0
-report(string.format("SOLID %s %s at %d: car now %d km/h, police car moved %.1f, deepest overlap %.2f, health %s",unit,dead and "wreck"or "parked",sp,v.speed,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),inside,tostring(player:GetAttribute("CarHealth"))))
-assert(not through,"drove through a police car")assert(inside<4.2,"sank into a police car")
-end end
-k_.dead=nil k_.out=nil flow.enabled=true
-end
-player:SetAttribute("Wanted",0)chase.clear()
-report("SOLID PASS")
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4677,6 +4625,31 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("armour89",function() 
+local V=Vector3.new local F,Ar=H.force,module("Armour")local C5=F.tiers[5].tank local delay0,jit0=C5.delay,C5.arrivalJitter C5.delay,C5.arrivalJitter=.2,0
+local btr for i,m in ipairs(Motors)do if m.id=="street_btr"then btr=i end end assert(btr)local t0=os.clock()while not G.kit3("btr_v3")and os.clock()-t0<60 do wait_(.5)end assert(G.kit3("btr_v3")and G.kit3("btr_t3"),"no body")
+local y,p=Ar.angles(V(0,6.52,-200))assert(math.abs(y)<.01 and math.abs(p)<.01)y=Ar.angles(V(200,6.5,-3))assert(math.abs(y+math.pi/2)<.03)y,p=Ar.angles(V(0,400,-200))assert(p==Ar.HIGH)
+local at0=V(R.origin-640+13,3,1500)onFoot(at0)live_(.5)local u,st local clock_=os.clock()for q=1,1500 do me:SetAttribute("Wanted",5)player:SetAttribute("Wanted",5)clock_+=.1 st=F.step(me,clock_)if q%20==0 then live_(.05)end local h=player.Character and player.Character:FindFirstChildOfClass("Humanoid")if h then h.Health=h.MaxHealth end if st and st.tank and st.tank.pos then st.tank.stop=math.min(st.tank.stop,8)if q>60 then break end end end live_(.3)
+local su=st and st.tank report("ARMOUR89 on the server",su~=nil,su and tostring(su.pos))assert(su and su.pos,"the army does not come")if not(street.force.tank and street.force.tank.frame)then street.force.event("move",{"tank",su.pos,su.axis,su.pos+su.axis*50,true,false})end u=street.force.tank
+report("ARMOUR89 carrier here",u~=nil,u and u.frame and tostring(u.frame.Position))assert(u,"no carrier")
+local function lie(pos,i,how)local before=me:GetAttribute("Stolen")footRemote:FireServer("hijack",pos,i,how)live_(.5)return me:GetAttribute("OnFoot")~=true end
+assert(not lie(player.Character.HumanoidRootPart.Position,btr,"tank"),"a carrier from afar")assert(not lie(player.Character.HumanoidRootPart.Position,btr,nil),"a carrier out of the air")
+local side=u.frame*V(7,3,2)onFoot(side)live_(.4)local hrp=player.Character.HumanoidRootPart hrp.CFrame=CFrame.new(u.frame*V(7,3,2))street.copDoors(hrp.Position.X,hrp.Position.Z)local pr=street.copPrompt
+report("ARMOUR89 prompt",pr and pr.Enabled,pr and pr.ObjectText,pr and pr.HoldDuration)assert(pr and pr.Enabled and pr.ObjectText:find("БТР"),"no prompt")
+C5.delay,C5.arrivalJitter=delay0,jit0 local where=u.frame.Position street.takeCop(street.copBest)live_(1)report("ARMOUR89 taken",Motors[index].id,"foot",street.on,"server foot",me:GetAttribute("OnFoot"),"hot",H.atelier.hustle and H.atelier.hustle.model(me),"their carrier",street.force.tank~=nil,"kit",rig.kit and rig.kit.name)
+assert(index==btr and not street.on and me:GetAttribute("OnFoot")~=true and street.force.tank==nil and rig.kit.name=="btr_v3"and H.atelier.hustle.model(me)=="street_btr"and F.step(me,clock_+.2).tank==nil)assert((V(v.x,0,v.z)-where*V(1,0,1)).Magnitude<12,"thrown away")
+me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)chase.clear()live_(.4)
+local K=G.cannon assert(K and#K.parts==3,"turret "..tostring(K and#K.parts))place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 live_(1.5)local body=rig.body.PrimaryPart.CFrame local gun for _,q in ipairs(K.parts)do if q.gun then gun=q.p end end
+local l=body:PointToObjectSpace(gun.Position)report("ARMOUR89 gun ahead",tostring(l),"yaw",K.yaw,"ready",K.ready(),"button",ui.hopOn)assert(l.Z<-5 and math.abs(l.X)<1.6 and l.Y>5.8 and l.Y<8,"gun off its place")assert(ui.hopOn)
+local dirs=0 local foe=dummy((body*CFrame.new(0,3,-70)).Position,true)local hum=foe:FindFirstChildOfClass("Humanoid")hum.MaxHealth=1000 hum.Health=1000 K.aim=foe.HumanoidRootPart.Position local ok=K.fire()assert(ok and not K.fire(),"fires twice")live_(1.6)
+report("ARMOUR89 shell",hum.Health,"button text while loading",K.ready())assert(hum.Health<900,"the shell did nothing")local h1=hum.Health footRemote:FireServer("cannon",foe.HumanoidRootPart.Position)live_(.2)for _=1,5 do footRemote:FireServer("cannon",foe.HumanoidRootPart.Position)live_(.1)end live_(1.2)local h2=hum.Health report("ARMOUR89 a quick finger",h1,"->",h2)assert(h1-h2<230,"no loading time")foe:Destroy()
+footRemote:FireServer("cannon",V(0/0,1,1))footRemote:FireServer("cannon",V(1e9,1,1))live_(.3)
+me:SetAttribute("CarHealth",100)F.hit(me,V(0,0,1),V(0,0,-1),10)local left=me:GetAttribute("CarHealth")report("ARMOUR89 armour",left)assert(left>97.5 and left<99.5)
+cameraMode=3 setMode()live_(.5)local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)report("ARMOUR89 eye",tostring(eye))assert(eye.Y>7)cameraMode=1 setMode()
+for _=1,240 do v.throttle=1 frames(1,1/60)end report("ARMOUR89 speed",math.floor(v.speed))
+for i,m in ipairs(Motors)do if m.id=="street_corolla"then index=i end end spawn()live_(.4)assert(#K.parts==0 and not K.fire(),"a gun on a saloon")
+me:SetAttribute("CarHealth",100)report("ARMOUR89 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
