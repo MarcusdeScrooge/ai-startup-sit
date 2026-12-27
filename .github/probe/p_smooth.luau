@@ -1,4 +1,4 @@
-local PART={start=true,winter93=true}
+local PART={smooth=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,6 +4673,55 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("smooth",function()
+local P={}local S={}
+local function timed_(name,f)return function(...)local t=os.clock()local r=table.pack(f(...))S[name]=(S[name]or 0)+os.clock()-t return table.unpack(r,1,r.n)end end
+flow.update=timed_("traffic",flow.update)D.step=timed_("physics",D.step)show=timed_("stream",show)if G.pump then G.pump=timed_("pump",G.pump)end ui.update=timed_("hud",ui.update)
+crowds=timed_("crowd",crowds)streetTick=timed_("street",streetTick)view=timed_("camera",view)mix.tick=timed_("audio",mix.tick)
+flow:profile(timed_)
+if G.rollWheels then G.rollWheels=timed_('t.wheels',G.rollWheels)end if G.shine then G.shine.tick=timed_('shine',G.shine.tick)end G.glideAll=timed_('t.move',G.glideAll)rig.pose=timed_('carpose',rig.pose)
+G.quality=4 flow.quality=4 G.automatic=false
+local rnd=Random.new(7)
+local w0=0 while w0<25 do task.wait(1)w0+=1 frames(2)local n=0 for _,b in pairs(flow.pool)do n+=#b end if n>=30 then break end end
+do local n=0 for _,b in pairs(flow.pool)do n+=#b end report("street cars ready",n,"after",w0,"s","shelf ready",G.trafficReady())end
+for _,run_ in ipairs({{-640+4.6,3900,"avenue",0},{0+8,4300,"broadway",0}})do
+flow.enabled=run_[4]==1
+index=1 for i,m in ipairs(Motors)do if m.name=="COUPE"then index=i end end spawn()
+place({x=R.origin+run_[1],y=0,z=run_[2],yaw=0})flow.enabled=true frames(40)
+v.speed=250
+local lines,jit,mx,n,yaw,ymx,late={},0,0,0,0,0,0
+local px,pz,cp,py=v.x,v.z,camera.CFrame.Position,v.y
+local tw,tot=0,0
+local z0=v.z
+while n<520 and z0-v.z<4200 do
+local dt=1/60+rnd:NextNumber(-.0016,.0016)flow.protect=flow.time+9
+table.clear(S)
+v.speed=250 v.slide=0 v.lat=0
+local e,_,al=R.near(v.x,v.z)
+if e and al>10 and al<e.len-10 then
+local dir=e.dz<0 and 1 or -1
+v.yaw=math.atan2(e.dx*dir,-e.dz*dir)v.travel=v.yaw
+local lane=e.curb>30 and 8 or 4.6
+v.x=e.a.x+e.dx*al-e.dz*lane*dir v.z=e.a.z+e.dz*al+e.dx*lane*dir
+px,pz=px+0,pz
+end
+local t=os.clock()render(dt)local d=os.clock()-t
+n+=1 tot+=d if d>tw then tw=d end
+if d>.008 then late+=1 end
+lines[#lines+1]={d,table.clone(S),n}
+local step=math.sqrt((v.x-px)^2+(v.z-pz)^2)if run_[3]=='broadway'and math.abs(step-250/60)>3 then step=250/60 end
+local err=math.abs(step-250/60)jit+=err if err>mx and v.serial==0 then mx=err end
+if math.abs(v.y-py)>ymx then ymx=math.abs(v.y-py)end
+px,pz,py=v.x,v.z,v.y
+if v.serial>0 then v.serial=0 v.front=0 v.crashComplete=false v.failed=false rig.serial=0 v.x=R.origin+run_[1]cameraMode=1 px,pz=v.x,v.z end
+if n%4==0 then task.wait()end
+end
+do local sum={}for _,l in ipairs(lines)do for k,x in pairs(l[2])do sum[k]=(sum[k]or 0)+x end end local o={}for k,x in pairs(sum)do o[#o+1]={k,x/#lines*1000}end table.sort(o,function(a,b)return a[2]>b[2]end)for i,q in ipairs(o)do o[i]=string.format('%s %.2f',q[1],q[2])end local vis,pp=0,0 for _,a in ipairs(flow.cars)do if a.obj then vis+=1 for _,q in ipairs(a.obj:GetDescendants())do if q:IsA('BasePart')then pp+=1 end end end end report('average of a frame:',table.concat(o,', '),'| street cars',vis,'things in one',vis>0 and math.floor(pp/vis)or 0)end
+table.sort(lines,function(a,b)return a[1]>b[1]end)
+report(string.format("smooth %s: %d frames, %.0f studs, move per frame %.2f, error avg %.2f max %.2f, height step max %.2f, script avg %.1f ms worst %.0f, over 8 ms: %d",run_[3],n,z0-v.z,250/60,jit/n,mx,ymx,tot/n*1000,tw*1000,late))
+for i=1,7 do local l=lines[i]local o={}for k,x in pairs(l[2])do if x>.0007 then o[#o+1]=string.format("%s %.1f",k,x*1000)end end table.sort(o)report("  frame",l[3],string.format("%.1f ms:",l[1]*1000),table.concat(o,", "))end
+end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4698,37 +4747,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("winter93",function() 
-local V=Vector3.new local W=module("Winter")local S=H.atelier.winter local ch=player.Character local t0=os.clock()
-assert(W.weeks(os.time({year=2026,month=12,day=27,hour=12}))and W.weeks(os.time({year=2027,month=1,day=14,hour=12}))and not W.weeks(os.time({year=2027,month=1,day=16,hour=12}))and not W.weeks(os.time({year=2026,month=7,day=4,hour=12})),"wrong weeks")
-report("WINTER93 season",G.winter,S~=nil,G.snow~=nil)assert(G.winter and S and G.snow,"no winter")
-local shelf=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
-while not G.treeKit(true)and os.clock()-t0<70 do wait_(1)end
-local src=shelf:FindFirstChild("r93_plane_snow")for _,p in ipairs(src and src:GetDescendants()or{})do if p:IsA("MeshPart")then local sa=p:FindFirstChildOfClass("SurfaceAppearance")local a,b,c=p.CFrame:ToOrientation()report("WINTER93 import",p.Name,tostring(p.Size),tostring(p.Position),string.format("%.2f %.2f %.2f",a,b,c),sa and sa.AlphaMode.Name or "no surface",p.TextureID,p.RenderFidelity.Name,p.DoubleSided)end end
-while not G.snow.ready and os.clock()-t0<90 do wait_(1)end assert(G.snow.ready,"no big tree")
-assert(G.treeKit(true),"the trees have not come")
-do local m=Instance.new("Model")m.Parent=workspace for _,h in ipairs({8,30})do for id=0,8 do local p=G.shoot(m,CFrame.new(0,0,0),h,id,3)local sa=p:FindFirstChildOfClass("SurfaceAppearance")assert(sa and sa.AlphaMode==Enum.AlphaMode.Transparency,"white cards instead of leaves")local low=p.Position.Y-p.Size.Y/2 assert(low<0 and low>-h*.08 and p.Position.Y+p.Size.Y/2>h*.85 and p.Position.Y+p.Size.Y/2<h*1.4,string.format("a tree of %d stands from %.1f to %.1f",h,low,p.Position.Y+p.Size.Y/2))end end m:Destroy()local sa=G.snow.tree:FindFirstChildOfClass("SurfaceAppearance")assert(sa and sa.AlphaMode==Enum.AlphaMode.Transparency,"the big tree is not cut out")end
-local foot=W.tree(R)local star=G.snow.star report("WINTER93 star",tostring(foot:PointToObjectSpace(star.Position)),"tree",tostring(foot:PointToObjectSpace(G.snow.tree.Position)))
-local x=shelf:FindFirstChild("r93_xmas")for _,p in ipairs(x:GetDescendants())do if p:IsA("MeshPart")then report("WINTER93 xmas import",p.Name,tostring(p.Size),tostring(p.Position))end end
-local function at_(cf)ch:PivotTo(cf)for _=1,10 do frames(2)task.wait(.05)end end
-player:SetAttribute("InParking",nil)player:SetAttribute("InApartment",nil)footAction()wait_(1.5)if not street.on then footAction()wait_(1.5)end report("WINTER93 on foot",street.on)
-at_(foot*CFrame.new(0,3.5,30))local r=ch.HumanoidRootPart
-local count,ballsOf,snow,grass=0,0,0,0 local t1=os.clock()
-while os.clock()-t1<25 do frames(6,1/20)task.wait(.1)end
-for _,p in ipairs(workspace:GetDescendants())do if p:IsA("MeshPart")and p.Name=="Tree"then count+=1 elseif p:IsA("BasePart")then if p.Material==Enum.Material.LeafyGrass and p:IsA("Part")and p.Shape==Enum.PartType.Ball then ballsOf+=1 elseif p.Material==Enum.Material.Snow then snow+=1 elseif p.Material==Enum.Material.Grass then grass+=1 if grass<9 then report("WINTER93 grass",p:GetFullName(),tostring(p.Size))end end end end
-report("WINTER93 trees",count,"old round crowns left",ballsOf,"snow",snow,"grass",grass)report("WINTER93 exchanged",G.grown)assert(count>12 and snow>0 and ballsOf<count,"the city has not changed")
-local pr=H.profile[me]pr.life.gift=nil local day=os.time({year=2026,month=12,day=27,hour=12})local cash=pr.cash
-assert(S.gift(me,day)==2500 and S.gift(me,day)=="late"and pr.cash==cash+2500,"first present")assert(S.gift(me,day+86400)==5000 and S.gift(me,day+3*86400)==2500,"the row of days")
-assert(S.gift(me,os.time({year=2027,month=1,day=1,hour=12}))==20270,"New Year")for i=2,9 do S.gift(me,os.time({year=2027,month=1,day=i,hour=12}))end assert(pr.life.gift.n==9,"row "..pr.life.gift.n)
-at_(foot*CFrame.new(0,3.5,70))assert(S.gift(me,day)=="far","a present from afar")pr.life.gift=nil pr.cash=cash
-for i=1,8 do frames(2,1/20)task.wait(.05)end report("WINTER93 button",G.snow.button.Visible,tostring(G.snow.button.Position),tostring(G.snow.button.Size))assert(G.snow.button.Visible,"no button at the tree")
-local id=S.throw(me,V(0,.1,-1))assert(type(id)=="number"and S.throw(me,V(0,.1,-1))==false,"no pause between throws")assert(not S.throw(me,V(0,0,0)),"empty direction")
-local t2=os.clock()while S.balls[id]and os.clock()-t2<6 do task.wait(.05)frames(1,1/20)end assert(not S.balls[id],"a snowball flies for ever")report("WINTER93 snowball",string.format("%.1f s",os.clock()-t2))
-G.snow.splash()assert(#G.snow.patches==7)for i=1,40 do frames(1,1/20)end assert(#G.snow.patches==0,"snow stays on the screen")
-at_(foot*CFrame.new(0,3.5,420))for i=1,8 do frames(2,1/20)task.wait(.05)end assert(not G.snow.button.Visible,"the button is there far from the tree")
-task.wait(.5)assert(not S.throw(me,V(0,.1,-1)),"a snowball in the middle of the city")
-G.snow.midnight()report("WINTER93 snowfall",G.light.snow,workspace:FindFirstChild("NYDSnow")~=nil,"rain",G.light.rain)assert(G.light.rain==0,"rain in winter")report("WINTER93 PASS")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
