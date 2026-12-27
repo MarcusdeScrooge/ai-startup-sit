@@ -7,7 +7,7 @@ class Shell: pass
 EYE=dict(kanzo=(1.05,.235,1.28),ironvale=(1.35,.215,1.33),braunhof=(1.05,.22,1.24),rampart=(1.3,.22,1.38),miravo=(1.05,.215,1.35),zuffen=(1.1,.225,1.24),gelande=(1.85,.235,1.4),sovereign=(1.15,.225,1.4),
  vantor=(1.1,.24,1.42),regent=(1.15,.23,1.36),serafina=(1.1,.215,1.1),valor=(1.05,.21,1.22),torvane=(1.1,.23,1.4),kaveria=(1.1,.22,1.28),aervelto=(1.05,.22,1.3),spectra=(1.0,.215,1.36))
 # outside meshes of the body that would stand inside the cabin (kind+category), on top of the general rule of kept()
-HIDE=dict(miravo=['SP','OP'],ironvale=['OP'],kaveria=['OP'],serafina=['QHDK'],torvane=['QHDK'])
+HIDE=dict(miravo=['SP','OP'],ironvale=['OP'],kaveria=['OP'],serafina=['QHDK'],torvane=['QHDK'],spectra=['QHDK'])
 def kept(car,name):
     """does this mesh of the body stay visible in the cockpit view? painted skin, lamps, and the bumper and bonnet panels"""
     k=name[0]; c=name[{'S':1,'Q':3,'O':2,'W':3,'H':1}.get(k,0)]
@@ -17,6 +17,18 @@ def kept(car,name):
     return c in 'PLJARV' or k=='Q'
 def eye(s):
     O=s.O; a,k,ex=EYE[s.car]; ez=O.z1+a; zc=O.zlo(ex); yc=O.ws(ex,zc); roof=s.roof(np.array(ex),np.array(ez))-.18; ey=yc+(k+.022)*(ez-zc); lim=roof-.36; return np.array([-ex,min(ey,lim),ez]),yc,zc,roof
+HIDE_STREET={}
+def lower(s,xr):
+    """R82: the ceiling must lie under the sheet one would see from below, light bars and gutters do not count"""
+    import rt,bodies
+    P=[p for p in bodies.load(s.car) if p['kind'] not in 'WH' and p['cat'] not in 'INGEUK']; hide=HIDE_STREET.get(s.car,())
+    P=[p for p in P if p['kind']+(p['name'][1:3] if p['kind']=='Q' else '')+p['cat'] not in hide]
+    if not P: return
+    S=rt.Scene(np.concatenate([p['v'][p['f']] for p in P])); O=s.O; y0=float(O.ws(0,O.z1))-.45; z=np.arange(O.z1+.10,O.z1+3.9,.08); x=np.arange(-xr+.15,xr-.14,.08); X,Z=np.meshgrid(x,z)
+    i,t,_=S.trace(np.stack([X.ravel(),np.full(X.size,y0),Z.ravel()],1),np.tile([0,1.,0],(X.size,1))); ok=(i>=0)&(t<4); T=np.where(ok,y0+t,9.); old=s.roof(X.ravel(),Z.ravel()); e=(old-.15)-(T-.035); e=e[ok]
+    if len(e)>50:
+        d=float(np.quantile(e,.985))
+        if d>0: r=s.roof; s.roof=lambda x,z:r(x,z)-min(d,.5); s.lowered=d
 @functools.lru_cache(None)
 def get(car):
     O=outline.get(car); m=O.m; s=Shell(); s.O=O; s.car=car; s.info=O.info; zs,ys,xs=m['zs'],m['ys'],m['xs']; side=m['side']; H=O.info['height']
@@ -40,7 +52,7 @@ def get(car):
     W.sort(key=lambda w:w['z0']); s.wins=W
     allq=np.zeros_like(M)
     for w in W: allq|=w['q']
-    if car=='serafina':   # its door glass is not in the body: the opening itself, found as what one sees through
+    if car=='serafina' and False:   # its door glass was not in the body before R70: the opening itself, found as what one sees through
         q=(np.isin(m['sc'],[0,ord('I'),ord('N')]))&(Ys>2.9)&(Zs>-2.2)&(Zs<1.6); n_,lb=cv2.connectedComponents(q.astype(np.uint8),connectivity=4); q=lb==lb[int(3.6/ST),int((0+6)/ST)]; jz=np.where(q.any(0))[0]; jy=np.where(q.any(1))[0]
         w0=dict(q=q,z=zs[jz],top=np.array([ys[np.where(q[:,i])[0][-1]] for i in jz]),bot=np.array([ys[np.where(q[:,i])[0][0]] for i in jz]),y=ys[jy],fr=np.array([zs[np.where(q[j])[0][0]] for j in jy]),re=np.array([zs[np.where(q[j])[0][-1]] for j in jy]),z0=zs[jz[0]],z1=zs[jz[-1]],area=q.sum()*ST*ST); W=[w0]+[w for w in W if w['z0']>.9]; s.wins=W
     Z,Y,X=Zs[allq],Ys[allq],-side[allq]; ym=np.median(Y); zm=np.median(Z); s.ym,s.zm=ym,zm
@@ -61,6 +73,7 @@ def get(car):
     # roof
     T=m['top']; Zt,Xt=np.meshgrid(zs,xs); xr=np.abs(s.side(O.z1+1.2,yhi_-.1)); q=(Zt>O.z1+.12)&(Zt<4.6)&(np.abs(Xt)<xr-.25)&(T>yhi_-.75); C=lambda x,z:np.stack([np.ones_like(z),z,z*z,z**3,x*x,x**4,x*x*z],-1); k=np.random.default_rng(2).permutation(q.sum())[:9000]; pr=fit(C(Xt[q][k],Zt[q][k]),T[q][k],c=.03); s.roof=lambda x,z:C(np.asarray(x,float),np.asarray(z,float))@pr
     s.yhi=yhi_
+    if car in outline.sect.bodies.STREET or car=='serafina': lower(s,xr)
     # half width of the windscreen glass by z
     e=O.ws_ext; s.wsw=lambda z:np.interp(z,e[:,0],smooth(e[:,1],2)); s.wz0,s.wz1=e[0,0],e[-1,0]
     return s

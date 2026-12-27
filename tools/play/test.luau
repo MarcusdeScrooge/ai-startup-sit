@@ -5149,7 +5149,7 @@ do
   end)
   guard("glass80",function() -- R80: a windscreen one can see, no mirror, windows of the doors; everything as before from outside
     workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60) applyDay(true) local n,bad,late=0,0,0
-    for i=1,#Motors do if not Motors[i].hidden and G.sourceReady(Motors[i]) and not Motors[i].sourceCabin then
+    for i=1,#Motors do if (Motors[i].street or not Motors[i].hidden) and G.sourceReady(Motors[i]) and not Motors[i].sourceCabin then
       index=i spawn() place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi}) v.speed=0 flow.protect=flow.time+5 frames(2) local before={} for _,k in ipairs(rig.skin.parts) do before[k.part]={k.part.Material,k.part.Transparency,k.part.Reflectance} end
       cameraMode=3 setMode() local t=os.clock() while not (rig.cabin and rig.cabin.inside) and os.clock()-t<25 do rig.cabin.again=0 frames(2) task.wait(.2) end
       local c=rig.cabin if not c or not c.inside then late+=1 report("GLASS80 no cabin",Motors[i].name) cameraMode=1 setMode() continue end
@@ -5233,6 +5233,37 @@ do
     assert(s,"no crash voices") local t0=os.clock() pcall(function() REAL:GetService("ContentProvider"):PreloadAsync({s}) end) while not s.IsLoaded and os.clock()-t0<25 do task.wait(.5) end report("SOUND80 bank loaded",s.IsLoaded,string.format("%.1f s long",s.TimeLength))
     mix.testing=true mix.muted=false table.clear(mix.log) for k=1,30 do mix:hit(.1+k%14*.1,{kind=k%5==0 and "pole" or "traffic",side=k%3==0}) end task.wait(1.4) local again,last=0,{} local kinds={} for _,l in ipairs(mix.log) do local a=l:sub(1,1) if last[a]==l then again+=1 end last[a]=l kinds[l]=true end local n=0 for _ in pairs(kinds) do n+=1 end
     report("SOUND80 log",#mix.log,table.concat(mix.log," ")) report("SOUND80 different takes",n,"the same twice running",again) assert(n>=14 and again==0) mix.testing=nil for _,l in ipairs(mix.TAKES.h) do assert(l[1]+l[2]<=(s.TimeLength>1 and s.TimeLength+.05 or 99),"take outside of the bank") end report("SOUND80 PASS")
+  end)
+  guard("inside82",function() -- R82: every car has a finished inside: seen from the street (light pieces in the body) and from the wheel (a cabin of its own)
+    VIEW=Vector2.new(1180,820) local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets") local t=os.clock() local function got() local n=0 for _,c in ipairs(shelf:GetChildren()) do if c.Name:sub(1,4)=="cab_" then n+=1 end end return n end
+    repeat task.wait(1) until got()>=55 or os.clock()-t>50 report("INSIDE82 cabins on the shelf",got(),string.format("after %.0f s",os.clock()-t))
+    local function seen(p) return p:IsDescendantOf(workspace) and p.Transparency<1 and p.LocalTransparencyModifier<1 end
+    local bad,rows,slow,most,lone=0,0,0,0,{} local shared={}
+    for i,m in ipairs(Motors) do if (m.street or not m.hidden) and m.asset and not m.sourceCabin and G.sourceReady(m) then
+      index=i cameraMode=1 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) v.speed=0 flow.protect=flow.time+3 frames(4) task.wait()
+      local why="" local kit=rig.kit if not kit or not kit.v3 then report("INSIDE82 no kit",m.id) continue end rows+=1
+      -- from outside: seats and dash, wheel, two door cards, all with their picture
+      local have,plain_={},0 for _,k in ipairs(rig.skin.parts) do local n=k.e.part.Name local q=n:match("^(SI)6%d_") or n:match("^(HI)%d_") or n:match("^(OLI)%d_") or n:match("^(ORI)%d_") if q and seen(k.part) then local pic="" pcall(function() pic=k.part.TextureID end) if pic~="" then have[q]=(have[q] or 0)+1 else plain_+=1 end end end
+      for _,q in ipairs({"SI","HI"}) do if not have[q] then why..=" no "..q end end if m.asset~="lct" and not (have.OLI and have.ORI) and not (kit.meta.doors==nil) then why..=" door cards "..(have.OLI and 1 or 0).."+"..(have.ORI and 1 or 0) end
+      local st=kit.meta.steer if not st then why..=" no wheel place" end
+      local h=rig.skin.helm and rig.skin.helm[1] if h and st then local at=rig.body.PrimaryPart.CFrame:PointToObjectSpace(h.part.Position) local off=(at-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude if off>.35 then why..=string.format(" wheel %.2f off",off) end else why..=" wheel does not turn" end
+      -- from the wheel
+      cameraMode=3 t=os.clock() setMode() local build=(os.clock()-t)*1000 frames(4) local c=rig.cabin
+      if not c or not c.model or not c.inside then why..=" no cabin" else
+        local want="cab_"..(m.street and m.asset or m.id) if not c.d.kit or (m.street and c.d.kit~=want) then why..=" cabin of "..tostring(c.d.kit) end if m.street then shared[c.d.kit]=(shared[c.d.kit] or 0)+1 end
+        local wheel,parts,own=0,0,0 for _,q in ipairs(c.turning) do if seen(q.p) then wheel+=1 end end for _,q in ipairs(c.model:GetDescendants()) do if q:IsA("BasePart") then parts+=1 end end
+        for _,k in ipairs(rig.skin.parts) do if seen(k.part) and (k.e.cat=="I" or k.e.cat=="N" or k.e.kind=="helm") then own+=1 end end
+        if wheel==0 then why..=" no wheel inside" end if own>0 then why..=" "..own.." pieces of the light inside in the eye" end if parts<18 then why..=" only "..parts.." parts" end if st and (c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude>.6 then why..=string.format(" two places of the wheel %.2f",(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude) end
+        local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position) if (eye-c.eyeAt).Magnitude>.45 then why..=string.format(" eye %.2f off",(eye-c.eyeAt).Magnitude) end most=math.max(most,parts)
+      end
+      slow=math.max(slow,build) cameraMode=1 setMode() frames(2) local lost=0 for _,k in ipairs(rig.skin.parts) do if k.e.part.Name:find("^SI6") and not seen(k.part) then lost+=1 end end if lost>0 then why..=" inside does not come back" end
+      if why~="" then bad+=1 report("INSIDE82",m.id,why) end
+    end end
+    for k,n in pairs(shared) do if n>1 then lone[#lone+1]=k end end report("INSIDE82 cars",rows,"with a fault",bad,"cabins used twice",table.concat(lone," "),"parts at most",most,string.format("built in %.1f ms at most",slow))
+    -- in traffic: the same light pieces, the driver behind the wheel, and the price of it
+    local kits,noin,off,pieces=0,{},0,{} for name,kit in pairs(G.kits or {}) do if name:find("_t3$") or name:find("_v3$") then kits+=1 local n=0 for _,e in ipairs(kit.body or {}) do if e.part and e.part.Name:find("^SI6") then n+=1 end end if n==0 then noin[#noin+1]=name end end end
+    report("INSIDE82 kits",kits,"without an inside",#noin,table.concat(noin," "))
+    assert(rows>40 and bad==0,"inside") report("INSIDE82 PASS")
   end)
   guard("crash81",function() -- R81: weight, no nose stand, posts and parked cars give way, no piece of a body changes its look in the street
     local X=R.origin local function pick(name) for i,m in ipairs(Motors) do if m.name==name then return i end end end
@@ -10407,7 +10438,7 @@ do
       report(m.id,"wheels out",out_,w1,"cockpit",in_,w3,"back",back,"| cabin parts",parts,"body kept",kept,"of",before,"after",after,"| build ms",string.format("%.1f",build),string.format("frame ms chase %.2f cockpit %.2f",chase,cock),"eye off",string.format("%.2f",off),"wheel from hub",string.format("%.2f",place_),"lost",table.concat(lost,","),"hit",v.serial,"| faces",table.concat(texts," ",1,math.min(#texts,14)))
     end end
     report("CABIN cars",rows,"with a problem",#bad,table.concat(bad," "),string.format("cockpit costs %.2f ms more at most",slowest))
-    -- cars from the street borrow a cabin
+    -- R82: cars from the street have cabins of their own (guard inside82 looks at them closely)
     local lone,none,nst={},{},0
     for i,m in ipairs(Motors) do if m.street then nst+=1 index=i cameraMode=3 spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi}) flow.protect=flow.time+3 frames(4) local n,w=wheels() if n~=1 then lone[#lone+1]=m.asset..":"..n end if not rig.cabin and not rig.sourcePanel then none[#none+1]=m.asset end cameraMode=1 setMode() frames(1) if wheels()>1 then lone[#lone+1]=m.asset..":outside" end end end
     report("street cars",nst,"not exactly one wheel inside",#lone,table.concat(lone," "),"no cabin",table.concat(none," "))

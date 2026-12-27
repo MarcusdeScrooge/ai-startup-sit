@@ -1,16 +1,41 @@
 """Outline of a car's cabin out of its body file: depth maps from above and from the side, with the category of the outermost face."""
 import sys, json, numpy as np
 sys.path.insert(0, '/home/claude/tools'); import gltf
-BODY = {'kanzo':'civic','ironvale':'ironvale69','braunhof':'bmw_e46gtr','rampart':'demon','miravo':'sportcoupe','zuffen':'porsche911','gelande':'gclass_c','sovereign':'rr_wraith','vantor':'rrs23','regent':'ghostk','serafina':'six6c','valor':'valore','torvane':'urusk','kaveria':'kaveria','aervelto':'aervelto','spectra':'spectra'}
+OLD={'kanzo':'civic','ironvale':'iron','braunhof':'e46','rampart':'challenger','miravo':'coupe','zuffen':'porsche911','gelande':'gclass','sovereign':'wraith','vantor':'vantor','regent':'regent','serafina':'serafina','valor':'valor','torvane':'torvane','kaveria':'kaveria','aervelto':'aervelto','spectra':'spectra','hai':'hai','kaban':'kaban','maywald':'maywald','sonder':'sonder','suprema':'suprema'}
+STREET='taxi corolla sprinter eurovan gourami police lt80 sw80 urban lb85 cq89 taxi90 alamo carter illinois murphy kiri sialia trinity negot chapman ace ambul travel lct police97 saba phoenix asti tozzo kirir rod canyon zhiga gclass'.split()
+CARS='/home/claude/work/cars/'
+def path(car):
+    import os
+    n=OLD.get(car,car)
+    for e in ('_v3','_t3'):
+        if os.path.exists(CARS+n+e+'.glb') and not (car in STREET and e=='_v3' and os.path.exists(CARS+n+'_t3.glb')): return CARS+n+e+'.glb'
+BODY={c:path(c) for c in list(OLD)+STREET}
+_META=None
+def meta(car):
+    global _META
+    import re
+    if _META is None:
+        t=open('/home/claude/ai-startup-sit/src_r55/Geometry.lua').read(); _META={}
+        for m in re.finditer(r'^ ?(\w+_[tv]3)=\{',t,re.M):
+            d=re.search(r'dims=\{([^}]*)\}',t[m.start():m.start()+6000])
+            if d: _META[m[1]]={k:float(v) for k,v in re.findall(r'(\w+)=(-?[\d.]+)',d[1])}
+    import os
+    return _META[os.path.basename(BODY[car])[:-4]]
+def door(car,side='L'):
+    import re,os
+    t=open('/home/claude/ai-startup-sit/src_r55/Geometry.lua').read(); n=os.path.basename(BODY[car])[:-4]; i=re.search(r'^ ?'+n+r'=\{',t,re.M).start(); d=re.search(r'doors=\{L=\{([^}]*)\},R=\{([^}]*)\}',t[i:i+6000])
+    q={k:float(v) for k,v in re.findall(r'(\w+)=(-?[\d.]+)',d[1 if side=='L' else 2])} if d else None
+    if q: q['z0']=q['z']
+    return q
 POS = {'S':1,'Q':3,'O':2,'W':3,'H':1}
 def load(car):
-    j,b,P = gltf.prims('/home/claude/cars3/%s_v3.glb' % BODY[car]); out=[]
+    j,b,P = gltf.prims(BODY[car]); out=[]
     for p in P:
         n=p['names'][-1]
         if n.startswith('REF') or not len(p['f']): continue
         out.append(dict(name=n,kind=n[0],cat=n[POS[n[0]]],v=p['v'],f=p['f'],p=p['p'],j=j,b=b))
     return out
-def info(car): return json.load(open('/home/claude/cars3/%s_info.json' % BODY[car]))
+def info(car): return meta(car)
 def raster(U, V, D, cat, u0, u1, v0, v1, st, big=True):
     """per-cell nearest (largest D) triangle: slow python loop on boxes, numpy inside"""
     nu, nv = int((u1-u0)/st), int((v1-v0)/st); buf = np.full((nv, nu), -1e9); ci = np.full((nv, nu), -1)

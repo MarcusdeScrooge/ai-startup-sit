@@ -405,7 +405,7 @@ function Works.previewRig(G,rig,motor,old,new)
     local cabin=rig.cabin
     if (changed.upholstery and not covered.upholstery or changed.cabintrim and not covered.cabintrim) then
         -- Legacy dedicated cockpit: build only its real cabin once, not the whole automobile.
-        if not cabin or cabin.d.guest or not cabin:build() or not collect(cabin.workshopRecords) then return false end
+        if not cabin or not cabin:build() or not collect(cabin.workshopRecords) then return false end
     end
     for slot in pairs(changed) do if not covered[slot] then return false end end
     -- No mutations were made until the complete delta was checked. Replay existing dress logic

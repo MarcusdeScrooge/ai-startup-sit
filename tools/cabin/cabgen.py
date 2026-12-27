@@ -390,13 +390,63 @@ class Cabin:
             for q in (1,):
                 r=np.array(c.rail); j=[i for i in range(len(r)) if r[i][2]>float(sh.wz1)+.15][:3]
                 if len(j)>1: a,b=r[j[0]],r[min(j[0]+2,len(r)-1)]; a=a*[-1,1,1]+V(-.10,-.13,0); b=V(-b[0]-.10,b[1]-.13,a[2]+.62); K.tube(cr([a+V(.06,.07,0),a+V(0,.0,.07),(a+b)/2+V(-.01,-.02,0),b+V(0,0,-.07),b+V(.06,.07,0)],10),.030,'leather',c.SOFT,n=8,dens=.4)
+        if not S.get('rearmirror',True): return # R82: it could never show a real picture
         # interior mirror: stalk from the glass, housing, reflecting face turned to the driver
         zt=float(O.zhi(0)); zg=zt-S.get('mirz',.34); yg=float(O.ws(0,zg)); p=V(S.get('mirx',.0),yg-S.get('mirdrop',.27),zg+S.get('miroff',.13)); lim=c.ey+S.get('mirlow',.26)
         p[1]=max(p[1],min(lim,yg-.20)); F=look(p,unit(unit(c.E-p)+unit(V(0,.02,1))*.85)); w,h=S.get('mirror',(.92,.25)); K.tube([V(p[0],yg-.02,zg-.03),V(p[0],yg-.08,zg+.02),p-F.R[:,2]*.05],[.055,.04,.03],'dark',c.DARK,n=8,round=False,caps=False); K.plate(Frame(V(0,yg-.03,zg-.05),RX(.5)),.30,.30,.05,.08,'dark',c.DARK,bevel=.02,dens=.4)
         K.sweep([F([0,0,-.10]),F([0,0,-.085]),F([0,0,-.05]),F([0,0,.0]),F([0,0,.012])],rrect(w+.045,h+.045,.085,4),'dark',c.DARK if not S.get('mirtrim') else S['mirtrim'],up=F.R[:,1],scale=[.72,.88,.98,1.,.985],crease=60); K.plate(F.at(0,0,.012),w,h,.010,.07,'mirror','A9BDCF',bevel=0,dens=.4); c.marks['mirror']=(F.at(0,0,.026),w*.985,h*.96)
     # ------------------------------------------------------------------------------------------------ floor, pedals
+    def shellmap(c):
+        """rays against the outer skin of the body alone"""
+        if not hasattr(c,'_skin'):
+            import bodies,rt
+            T=[]; sh,O=c.sh,c.O; whole=rt.Scene(np.concatenate([p['v'][p['f']] for p in bodies.load(c.car) if p['kind'] not in 'WH' and p['cat'] in 'PGKXC']))
+            for p in bodies.load(c.car):
+                if p['kind'] in 'WH' or p['cat'] not in 'PGKXCLJRVA': continue
+                t=p['v'][p['f']]
+                if p['cat'] in 'KXC': # not the old seats and the old dash
+                    q=t.mean(1); x,y,z=np.abs(q[:,0]),q[:,1],q[:,2]; zz=np.clip(z,sh.wins[0]['z0'],max(w['z1'] for w in sh.wins)); by=sh.belt(zz); wide=np.where(y>by,sh.side(zz,np.maximum(y,by)),sh.side(zz,by))
+                    lid=np.where(z<O.z1+.1,O.ws(np.minimum(x,O.ws_hw),np.clip(z,O.z0,O.z1)),np.where(z<O.z1+3.8,sh.roof(np.minimum(x,O.ws_hw),np.clip(z,O.z1+.1,O.z1+3.8)),by)); m=(x<wide-.24)&(y<lid-.22)&(z>float(O.zlo(0))+.02)&(z<c.ez+6.); i,_,_=whole.trace(q+[.004,.05,.003],np.tile([0,1.,0],(len(q),1))); t=t[~(m&(i>=0))] # nothing above it: it is the skin itself
+                T.append(t)
+            c._skin=rt.Scene(np.concatenate(T))
+        return c._skin
+    def tuck(c,P,up=.10,ahead=.08):
+        """R82: nothing of the inside may come out through the bonnet, the glass, the boot lid or the nose"""
+        P=np.array(P,float); q=P.reshape(-1,3); S=c.shellmap(); y0=c.floor+.6; n=len(q)
+        top=np.full(n,-99.) # two rays side by side: one alone can slip through the seam of the body
+        for dx in (.013,-.021): o=np.stack([q[:,0]+dx,np.full(n,9.),q[:,2]],1); i,t,_=S.trace(o,np.tile([0,-1.,0],(n,1))); top=np.maximum(top,np.where(i>=0,9.-t,-99.))
+        top=np.where(top<-9,99,top); q[:,1]=np.where(top>y0,np.minimum(q[:,1],top-up),q[:,1])
+        for sg in (-1,1): # and not through the sides, at the foot of the pillars
+            m=q[:,0]*sg>1.2
+            if m.any():
+                w=np.full(m.sum(),99.)
+                for dy in (0,-.12): o=np.stack([np.zeros(m.sum()),q[m,1]+dy,q[m,2]],1); i,t,_=S.trace(o,np.tile([sg,0,0.],(m.sum(),1))); w=np.minimum(w,np.where(i>=0,t,99.))
+                x=np.abs(q[m,0]); q[m,0]=sg*np.where(w>x-.9,np.minimum(x,w-.07),x)
+        m=q[:,2]<c.zf+.1
+        if m.any():
+            z=np.full(m.sum(),-99.); st=c.zf+(1.4 if c.car=='lct' else .1) # the truck's nose stands right before the dash
+            for dy in (0,.4,.9,1.5)+((-.3,-.7,-1.2,1.9) if c.car=='lct' else ()): o=np.c_[q[m,0]*.96,np.minimum(q[m,1]+dy,max(c.yd-.2,0)),np.full(m.sum(),st)]; i,t,_=S.trace(o,np.tile([0,0,-1.],(m.sum(),1))); z=np.maximum(z,np.where(i>=0,st-t,-99))
+            q[m,2]=np.maximum(q[m,2],np.minimum(z+ahead,c.zf+.05))
+        return q.reshape(P.shape)
+    def arches(c):
+        '''inner face and rear end of the front wheels: they must not look into the footwell (R82)'''
+        import bodies
+        V_=[p['v'][np.unique(p['f'])] for p in bodies.load(c.car) if p['kind']=='W']
+        if not V_: return None
+        v=np.concatenate(V_); v=v[v[:,2]<0]; return float(np.abs(v[:,0]).min()),float(v[:,2].max()),float(v[:,2].min()),float(v[:,1].max())
     def floorwork(c):
-        K,S=c.K,c.S; K.page=1; f=c.floor; z0=c.zf-1.75; zz=[z0,c.ez,c.zr]; W=lambda z:c.W(z)-.05
+        n0=len(c.K.P); c.floorwork_()
+        import bodies
+        if c.car in bodies.STREET:
+            for p in c.K.P[n0:n0+(5 if c.car=='lct' else 4)]: p['P']=c.tuck(p['P']); p.pop('gt',None)
+    def floorwork_(c):
+        K,S=c.K,c.S; K.page=1; f=c.floor; z0=c.zf-1.75; zz=[z0,c.ez,c.zr]; W=lambda z:c.W(z)-.05; ar=c.arches()
+        if ar:   # side walls of the footwell round the wheel arches, up to the underside of the dash
+            xi=min(ar[0]-.10,W(z0)); zb=ar[1]+.12; top=c.yd-.42; zs=[(W(c.zf+.35)+.02,c.zf+.35)]
+            if zb<c.zf+.2: zs+=[(W(min(zb+.35,c.zf+.2)),min(zb+.35,c.zf+.2))]
+            zs+=[(xi,min(zb,c.zf+.05)),(xi,z0-.55)]
+            K.add(np.array([[V(-x,y,z) for x,z in zs] for y in (f-.02,(f+top)/2,top)]),'fabric',c.CARP,tex='carpet',out='eye',dens=.35,mirror=True)
+            K.add(np.array([[V(-xi-.02,y,z0-.50),V(0,y,z0-.50),V(xi+.02,y,z0-.50)] for y in (f+.2,top)]),'fabric',c.CARP,tex='carpet',out='eye',dens=.25)
         K.add(np.array([[V(-W(z),f,z),V(0,f,z),V(W(z),f,z)] for z in zz]),'fabric',c.CARP,tex='carpet',out='eye',dens=.35); y=c.yd-1.0
         K.add(np.array([[V(-W(z0),f,z0),V(0,f,z0),V(W(z0),f,z0)],[V(-W(z0),f+.35,z0-.35),V(0,f+.35,z0-.35),V(W(z0),f+.35,z0-.35)],[V(-W(z0),y,z0-.45),V(0,y,z0-.45),V(W(z0),y,z0-.45)]]),'fabric',c.CARP,tex='carpet',out='eye',dens=.35)
         for q in (-1,1): m=q*c.ex; K.plate(Frame(V(m,f+.005,c.zf-.5),RX(-pi/2)),1.5,1.7,.035,.12,'fabric',S.get('mat',c.SOFT),tex='carpet',bevel=.015,dens=.4)
@@ -458,10 +508,13 @@ def harness(c):
 Cabin.wipers=wipers; Cabin.veil=veil
 Cabin.grabbar,Cabin.smalldials,Cabin.cage,Cabin.switches,Cabin.harness=grabbar,smalldials,cage,switches,harness
 def dump(c,size=1024,rays=90,quick=False):
-    t=time.time(); K=c.K; print(c.log) if 'log' in sys.argv else 0; print(c.car,'tris',K.tris(),'patches',len(K.P)); K.bake(size,rays=36 if quick else rays,quick=quick); m=K.meshes(size); os.makedirs(OUT,exist_ok=True); k3.write(OUT+'cab_%s.glb'%c.car,m,K.pages); meta=c.meta; meta['tris']=int(sum(len(x[2]) for x in m))
+    t=time.time(); K=c.K; print(c.log) if 'log' in sys.argv else 0; print(c.car,'tris',K.tris(),'patches',len(K.P)); K.bake(size,rays=36 if quick else rays,quick=quick); m=K.meshes(size); os.makedirs(OUT,exist_ok=True); meta=c.meta
     r=lambda a:[round(float(t),4) for t in a]
     for n,(F,w,h) in c.marks.items(): meta.setdefault('faces',{})[n]=dict(p=r(F.p),x=r(F.R[:,0]),y=r(F.R[:,1]),z=r(F.R[:,2]),w=round(float(w),3),h=round(float(h),3))
-    O=c.O; S=c.S; x=O.ws_hw*.98; a=V(0,float(O.ws(0,O.z0)),O.z0); b=V(0,float(O.ws(0,O.z1)),O.z1); up=k3.unit(b-a); F=Frame((a+b)/2+np.cross(V(1,0,0),up)*.10,np.stack([V(1,0,0),up,np.cross(V(1,0,0),up)],1)); meta['ws']=dict(p=r(F.p),x=r(F.R[:,0]),y=r(F.R[:,1]),z=r(F.R[:,2]),w=round(2*x*.94,3),h=round(float(np.linalg.norm(b-a)),3))
+    O=c.O; S=c.S; x=O.ws_hw*.98; a=V(0,float(O.ws(0,O.z0)),O.z0); b=V(0,float(O.ws(0,O.z1)),O.z1)
+    if c.car=='rod': a,b=V(0,3.97,-1.335),V(0,4.80,-1.125)
+    up=k3.unit(b-a); F=Frame((a+b)/2+np.cross(V(1,0,0),up)*.10,np.stack([V(1,0,0),up,np.cross(V(1,0,0),up)],1)); meta['ws']=dict(p=r(F.p),x=r(F.R[:,0]),y=r(F.R[:,1]),z=r(F.R[:,2]),w=round(2*x*.94,3),h=round(float(np.linalg.norm(b-a)),3))
+    import pane; m=m+pane.meshes(c.car,meta['ws']); k3.write(OUT+'cab_%s.glb'%c.car,m,K.pages); meta['tris']=int(sum(len(x[2]) for x in m)) # R82: the windscreen comes with the cabin
     meta['dial']=S.get('dial','sport'); meta['tubes']=[list(t) for t in S.get('tubes',[])]; meta['amb']=int(S['ambient'],16) if S.get('ambient') else None; meta['screen']=S.get('screen','panel')
     json.dump(meta,open(OUT+'cab_%s.json'%c.car,'w'),indent=0); print('   meshes',len(m),'max',max(len(x[2]) for x in m),'tris',meta['tris'],'MB %.2f'%(os.path.getsize(OUT+'cab_%s.glb'%c.car)/1e6),'%.0f s'%(time.time()-t)); return m
 if __name__=='__main__':

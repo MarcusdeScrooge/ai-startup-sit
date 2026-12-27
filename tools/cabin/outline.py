@@ -12,13 +12,17 @@ class Outline: pass
 @functools.lru_cache(None)
 def get(car):
     m=sect.maps(car,ST); xs,ys,zs=m['xs'],m['ys'],m['zs']; O=Outline(); O.info=m['info']; O.car=car
+    if car=='rod':   # R82: the roof hangs over its upright pane: the pane alone, seen from above
+        import rt; T=[p['v'][p['f']] for p in sect.bodies.load(car) if p['name'].startswith('SG27')]; S=rt.Scene(np.concatenate(T)); X_,Z_=np.meshgrid(xs,zs,indexing='ij'); i_,t_,_=S.trace(np.stack([X_.ravel(),np.full(X_.size,9.),Z_.ravel()],1),np.tile([0,-1.,0],(X_.size,1))); ok_=(i_>=0).reshape(X_.shape); m=dict(m); m['top']=np.where(ok_,(9.-t_).reshape(X_.shape),m['top']); m['tc']=np.where(ok_,ord('G'),m['tc'])
     G=(m['tc']==ord('G')).astype(np.uint8); top=m['top']
+    if car=='serafina':   # R82: its side glass touches the windscreen: only the pane itself counts
+        import rt; T=[p['v'][p['f']] for p in sect.bodies.load(car) if p['name'].startswith('SG36')]; S=rt.Scene(np.concatenate(T)); X_,Z_=np.meshgrid(xs,zs,indexing='ij'); i_,t_,_=S.trace(np.stack([X_.ravel(),np.full(X_.size,9.),Z_.ravel()],1),np.tile([0,-1.,0],(X_.size,1))); G&=((i_>=0).reshape(X_.shape)&(np.abs((9.-t_).reshape(X_.shape)-top)<.06)).astype(np.uint8)
     # windscreen: the glass blob crossing x=0 nearest to the front
     c0=np.argmin(np.abs(xs)); n,lab=cv2.connectedComponents(cv2.morphologyEx(G,cv2.MORPH_OPEN,np.ones((3,3),np.uint8)),connectivity=4)
     best=None
     for k in range(1,n):
         q=lab==k
-        if q.sum()*ST*ST<1.2: continue
+        if q.sum()*ST*ST<(1.2 if car!='rod' else .6): continue
         rows=np.where(q.any(1))[0]
         if xs[rows[0]]<-.9 and xs[rows[-1]]>.9:
             z=zs[np.where(q)[1]].min()
@@ -27,7 +31,7 @@ def get(car):
     # wipers and the mirror foot make holes: per column of x take the outer ends of the longest run, bridging short gaps
     for i in range(len(xs)):
         j=np.where(q[i])[0]
-        if len(j)*ST<.35: continue
+        if len(j)*ST<(.35 if car!='rod' else .1): continue
         cut=np.where(np.diff(j)*ST>.5)[0]; seg=np.split(j,cut+1); s=max(seg,key=len); X.append(xs[i]);ZL.append(zs[s[0]]);ZH.append(zs[s[-1]])
     X,ZL,ZH=map(np.array,(X,ZL,ZH)); hw=min(-X.min(),X.max()); O.ws_hw=hw
     # the lower edge falls back towards the sides; symmetric polynomial in x^2

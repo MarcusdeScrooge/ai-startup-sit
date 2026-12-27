@@ -46,54 +46,62 @@ task.spawn(function() require(store:WaitForChild("Midtown")).loadCityKit() end)
 local VXR_ASSET_ID=71720379915026 -- exact c56d9458 reviewed source; moderation Approved
 local CAR_ASSETS={ -- loaded in this order: player cars first, then the light traffic bodies
     -- v3 bodies (tools/skin2.py): skinned lattice shells, skinned bumpers/hood/boot, hinged doors
-    {"civic_v3",108067302126224},{"e46_v3",102816907554672},{"challenger_v3",93279418033653},{"porsche911_v3",116867508052993},
-    {"gclass_v3",87275602483415},{"wraith_v3",82511259282977},
-    {"taxi_t3",76538950066650,88045070792990},{"corolla_t3",109941600903093},{"gourami_t3",129117582132404},{"gclass_t3",134168848665089},
-    {"sprinter_t3",109330901258353},{"eurovan_t3",108860229433865},{"police_t3",124277218124135,134256585218353},
+    {"civic_v3",82862205562321},{"e46_v3",112321609286530},{"challenger_v3",116080640027209},{"porsche911_v3",85252807530005},
+    {"gclass_v3",91623044413628},{"wraith_v3",133667030597481},
+    {"taxi_t3",106885601951009,76538950066650},{"corolla_t3",110781600757080},{"gourami_t3",108773174079810},{"gclass_t3",71737591111715},
+    {"sprinter_t3",89368736876977},{"eurovan_t3",74704063704278},{"police_t3",102330280007088,124277218124135},
     {"r63_sirocco_v3",85508825399474},{"r63_velaro_v3",94910244188112}, -- R64: original geometry, separate brake assemblies
     -- R51: original fictional cars (DanielZhabotinsky, mmcworks, TimBorozdin)
-    {"coupe_v3",100123308534243},{"iron_v3",139216291305706},{"lt80_t3",123862313826403},{"sw80_t3",128949970122245},
-    {"urban_t3",91546253850578},{"lb85_t3",123214896437880},{"cq89_t3",133945940258285},
-    {"asti_v3",124347298193386},
-    {"canyon_v3",104535479637269},
-    {"phoenix_v3",90107403745878},
-    {"rod_v3",78806435945428},
-    {"saba_v3",108127531711031},
-    {"tozzo_v3",85410445063697},
-    {"zhiga_v3",112653094217373},
-    {"carter_t3",126321212374081},
-    {"chapman_t3",113199589103277},
-    {"illinois_t3",81176956403446},
-    {"kiri_t3",72500818533672},
-    {"lct_t3",70862900575147},
-    {"murphy_t3",98150288204941},
-    {"negot_t3",123089142446369},
-    {"police97_t3",130911246146645},
-    {"taxi90_t3",97506667955912},
-    {"travel_t3",129247854113408},
-    {"trinity_t3",117885070398309},
-    {"ace_t3",76101347084373},
-    {"alamo_t3",89842611246571},
-    {"ambul_t3",101591821196135},
-    {"kirir_v3",132338584819260},
-    {"sialia_t3",83074040935416},
-    {"vantor_v3",74693644860948},
-    {"kaveria_v3",84464963170458},
-    {"regent_v3",91009415324376},
-    {"maywald_v3",71556480647717},{"hai_v3",101401201534196},{"sonder_v3",132362021557102},{"kaban_v3",121476607013857},{"suprema_v3",97164704707932}, -- R57
-    {"spectra_v3",105046760736781},
-    {"aervelto_v3",119210341558906},
-    {"serafina_v3",103954240133269},
-    {"valor_v3",114719694815900},
-    {"torvane_v3",118600823452527},
+    {"coupe_v3",116432893882800},{"iron_v3",116642714159329},{"lt80_t3",122388115410516},{"sw80_t3",76960100584512},
+    {"urban_t3",100658772454668},{"lb85_t3",108991830147542},{"cq89_t3",75301856154489},
+    {"asti_v3",131159107768452},
+    {"canyon_v3",108605313459166},
+    {"phoenix_v3",113487691575890},
+    {"rod_v3",117950255861779},
+    {"saba_v3",120765398698151},
+    {"tozzo_v3",92949623586598},
+    {"zhiga_v3",85743566591654},
+    {"carter_t3",116643469162594},
+    {"chapman_t3",70504027396228},
+    {"illinois_t3",101484760155374},
+    {"kiri_t3",102941475789177},
+    {"lct_t3",117777501079158},
+    {"murphy_t3",71843190566749},
+    {"negot_t3",123425639811103},
+    {"police97_t3",121996684561384},
+    {"taxi90_t3",80135179598850},
+    {"travel_t3",138879300286997},
+    {"trinity_t3",115256508783002},
+    {"ace_t3",137199708812648},
+    {"alamo_t3",105975530190104},
+    {"ambul_t3",106487982449059},
+    {"kirir_v3",121849561342820},
+    {"sialia_t3",126072590388824},
+    {"vantor_v3",117793267087778},
+    {"kaveria_v3",77624891592646},
+    {"regent_v3",83704358779874},
+    {"maywald_v3",86630857656368},{"hai_v3",108089482077953},{"sonder_v3",99176009620482},{"kaban_v3",116432433960074},{"suprema_v3",77628996995264}, -- R57
+    {"spectra_v3",132545998687340},
+    {"aervelto_v3",71115197709801},
+    {"serafina_v3",133954658790542},
+    {"valor_v3",95349300600807},
+    {"torvane_v3",81590591234816},
     -- Restore two previously uploaded, genuinely rigid LOW LOD bodies from the local
     -- credited manifest. The existing Traffic.model legacy lookup/fallback is unchanged.
     {"taxi_lod",100653356966329},{"gourami_lod",118850934722749},
     -- baton and chain saw (tools/gunprep.py); the weapons of R59 are in Guns.ASSETS
     {"gun_baton",88602805043043},{"gun_chainsaw",82978143598373}}
 -- R55: interiors for the cockpit camera (tools_cabin/cabgen.py), one model per car; 0 = not uploaded yet
-local CABIN_ASSETS={{"cab_maywald",140693763028005},{"cab_hai",107095390712174},{"cab_sonder",77273146623242},{"cab_kaban",80660952078214},{"cab_suprema",102630712020487},{"cab_kanzo",103850460551305},{"cab_braunhof",129308342037862},{"cab_rampart",97940936982834},{"cab_zuffen",75717786333989},{"cab_gelande",93786606153640},{"cab_sovereign",81933101571267},{"cab_miravo",122681223585082},{"cab_ironvale",79036197554146},
-    {"cab_kaveria",119121786830178},{"cab_vantor",126750034288441},{"cab_aervelto",91034928836118},{"cab_torvane",86340743794456},{"cab_valor",81677122544853},{"cab_serafina",129866782473645},{"cab_spectra",131259769177797},{"cab_regent",129802658257154}}
+local CABIN_ASSETS={
+    {"cab_hai",107095390712174},{"cab_kaban",80660952078214},{"cab_maywald",140693763028005},{"cab_sonder",77273146623242},{"cab_suprema",102630712020487},{"cab_kanzo",92145131054638},{"cab_ironvale",81086833361816},
+    {"cab_braunhof",82132736361804},{"cab_rampart",80099061750257},{"cab_miravo",81852106372965},{"cab_zuffen",134874937682043},{"cab_gelande",79428565087500},{"cab_sovereign",84095264557415},{"cab_vantor",131596442143230},
+    {"cab_regent",71225949679157},{"cab_serafina",136943183396565},{"cab_valor",122011599463660},{"cab_torvane",130920255101757},{"cab_kaveria",118844076051048},{"cab_aervelto",115156774491707},{"cab_spectra",136929408899622},
+    {"cab_taxi",140001348063114},{"cab_corolla",127139580081220},{"cab_sprinter",92896559420833},{"cab_eurovan",83424096442506},{"cab_gourami",129104825674976},{"cab_police",93973725033420},{"cab_lt80",98054237132968},
+    {"cab_sw80",116342543198599},{"cab_urban",117231627414468},{"cab_lb85",139407524184433},{"cab_cq89",96499182587575},{"cab_taxi90",133701872060480},{"cab_alamo",135141247728650},{"cab_carter",122046481481182},
+    {"cab_illinois",134761510307623},{"cab_murphy",113042586063871},{"cab_kiri",122629642785323},{"cab_sialia",110108499624276},{"cab_trinity",98003510568769},{"cab_negot",118311029735678},{"cab_chapman",80091906236598},
+    {"cab_ace",117717188400454},{"cab_ambul",94018149774780},{"cab_travel",97186480276457},{"cab_lct",101085981122711},{"cab_police97",91023901958949},{"cab_saba",132802444043856},{"cab_phoenix",102550042828597},
+    {"cab_asti",82696892522078},{"cab_tozzo",101665744889293},{"cab_kirir",129236999347188},{"cab_rod",129437962338681},{"cab_canyon",112899511802737},{"cab_zhiga",125367391851866},
+}
 if VXR_ASSET_ID>0 then
     for i,a in ipairs(CAR_ASSETS) do if a[1]=="r63_velaro_v3" then
         table.insert(CAR_ASSETS,i+1,{"r64_vxr_v3",VXR_ASSET_ID}) break
@@ -219,24 +227,29 @@ task.spawn(function()
     end
     shelf:SetAttribute("Ready",true)
     -- the cabins come last: nobody waits for them, the cockpit view shows the body's own interior until its cabin is here
-    for _,entry in ipairs(CABIN_ASSETS) do
-        if entry[2]~=0 then
-            local ok,res
-            for try=1,3 do ok,res=pcall(function() return insert:LoadAsset(entry[2]) end) if ok then break end task.wait(try*2) end
-            if ok and res then
-                local model=res
-                local inner=res:GetChildren()
-                if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
-                model.Name=entry[1]
-                model:SetAttribute("Parts",#model:GetDescendants()) -- the device waits until all of them have arrived
-                for _,d in ipairs(model:GetDescendants()) do
-                    if d:IsA("BasePart") then d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false d.CastShadow=false end
-                    if d:IsA("MeshPart") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
-                end
-                model.Parent=shelf
-            else warn("NYD cabin",entry[1],res) end
+    -- R82: four at a time: every car has its cabin now, fifty-five of them
+    local nextCabin=0
+    for _=1,4 do task.spawn(function()
+        while nextCabin<#CABIN_ASSETS do
+            nextCabin+=1 local entry=CABIN_ASSETS[nextCabin]
+            if entry[2]~=0 then
+                local ok,res
+                for try=1,3 do ok,res=pcall(function() return insert:LoadAsset(entry[2]) end) if ok then break end task.wait(try*2) end
+                if ok and res then
+                    local model=res
+                    local inner=res:GetChildren()
+                    if #inner==1 and inner[1]:IsA("Model") then model=inner[1] model.Parent=nil res:Destroy() end
+                    model.Name=entry[1]
+                    model:SetAttribute("Parts",#model:GetDescendants()) -- the device waits until all of them have arrived
+                    for _,d in ipairs(model:GetDescendants()) do
+                        if d:IsA("BasePart") then d.Anchored=true d.CanCollide=false d.CanTouch=false d.CanQuery=false d.CastShadow=false end
+                        if d:IsA("MeshPart") then pcall(function() d.RenderFidelity=Enum.RenderFidelity.Precise end) end
+                    end
+                    model.Parent=shelf
+                else warn("NYD cabin",entry[1],res) end
+            end
         end
-    end
+    end) end
 end)
 -- ===== Economy: wallet and owned cars, saved per player. Server is the only authority on money. =====
 -- Other server scripts: ServerStorage.NYD_Economy:Invoke("add", player, amount, reason) / ("get", player) / ("spend", player, amount, reason)

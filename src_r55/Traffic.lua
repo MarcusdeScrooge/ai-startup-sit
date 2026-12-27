@@ -754,11 +754,11 @@ local obj
 if quality==1 and style==2 and builderThread and coroutine.running()==builderThread and pilotClaim~=generation then
 local kit=G.kit3 and G.kit3("taxi_t3")
 if kit and kit.meta.sourceOptics then
-local optics,cabin,windows=false,false,false
+local optics,windows=false,false
 for _,e in ipairs(kit.body)do
-optics=optics or e.sourceOpticMap==true cabin=cabin or e.sourceCabinMap==true windows=windows or e.sourceWindowMap==true
+optics=optics or e.sourceOpticMap==true windows=windows or e.sourceWindowMap==true
 end
-if optics and cabin and windows then
+if optics and windows then
 local epoch=generation
 pilotClaim=epoch
 local ok,m=pcall(G.trafficModel3,"taxi_t3",0xF2B30C)

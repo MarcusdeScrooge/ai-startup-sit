@@ -602,26 +602,11 @@ end
 -- ================================================================================================ one cabin on one car
 local function frameOf(f) return CFrame.fromMatrix(V(f.p[1],f.p[2],f.p[3]),V(f.x[1],f.x[2],f.x[3]),V(f.y[1],f.y[2],f.y[3]),V(f.z[1],f.z[2],f.z[3])) end
 local function vec(t) return V(t[1],t[2],t[3]) end
--- a car from the street borrows a cabin: every measure of the donor scaled by one factor and moved to its own windscreen
-local function borrow(own,b)
-    local k,o=b.s,b.o
-    local function at(t) return {t[1]*k+o[1],t[2]*k+o[2],t[3]*k+o[3]} end
-    local function face(f) return {p=at(f.p),x=f.x,y=f.y,z=f.z,w=f.w*k,h=f.h*k,cw=f.w,ch=f.h} end
-    local d=table.clone(own)
-    d.eye,d.hub=at(own.eye),at(own.hub) d.k=k d.o=V(o[1],o[2],o[3]) d.hide=b.hide or {"OP"} d.guest=true
-    d.arms={} for i,a in ipairs(own.arms) do d.arms[i]={side=a.side,wrist=at(a.wrist),elbow=at(a.elbow)} end
-    d.faces={} for n,f in pairs(own.faces) do d.faces[n]=face(f) end
-    d.ws=own.ws and face(own.ws)
-    return d
-end
 -- nil where a car has no cabin
 function Cabin.new(G,rig,spec,color)
     local d=Data[spec.id]
-    if not d or not d.kit then
-        local b=spec.asset and Data.street[spec.asset]
-        d=b and Data[b.use] and borrow(Data[b.use],b)
-    end
-    if not d then return nil end
+    if not d or not d.kit then d=spec.asset and Data.cars[spec.asset] end -- R82: every car from the street has its own, no more borrowed ones
+    if not d or not d.kit then return nil end
     local self={G=G,rig=rig,spec=spec,d=d,color=color,mods=G.mods,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}
     self.eyeAt=vec(d.eye) self.hub=vec(d.hub) self.axis=vec(d.axis).Unit
     return setmetatable(self,{__index=Cabin})
@@ -655,11 +640,9 @@ function Cabin:build()
     local list,cf={},{}
     self.static,self.staticCF,self.turning,self.arms={},{},{},{L={},R={}}
     if self.rig.workshopID or G.workshopCapture then self.workshopRecords={} end
-    local k0,o0=d.k or 1,d.o or V()
-    for _,e0 in ipairs(kit.parts) do if not (d.guest and e0.mat=="script") then
-        local e=d.guest and {group=e0.group,mat=e0.mat,color=e0.color,cf=C(e0.cf.Position*k0+o0)*e0.cf.Rotation} or e0
-        local p=e0.p:Clone()
-        plain(p) p.Size=e0.size*k0
+    for _,e in ipairs(kit.parts) do
+        local p=e.p:Clone()
+        plain(p) p.Size=e.size
         local look=LOOK[e.mat] or LOOK.dark
         p.Material=M[look[1]] p.Reflectance=look[2] p.Transparency=look[3] or 0
         local tex="" pcall(function() tex=p.TextureID end)
@@ -673,19 +656,17 @@ function Cabin:build()
             elseif e.mat=="dark" then p.MaterialVariant="NYDTrim" end
         end
         if e.mat=="carbon" and (not self.mods or (self.mods.cabintrim or 1)==1) then trim(G,p,string.gsub(d.kit,"^cab_","")) end
-        if not d.guest then
-            if self.workshopRecords then
-                local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
-            end
-            Works.cabinDress(p,e,self.mods)
+        if self.workshopRecords then
+            local r=Works.captureCabin(p,e) if r then self.workshopRecords[#self.workshopRecords+1]=r end
         end
+        Works.cabinDress(p,e,self.mods)
         if e.mat=="light" then self.glow=self.glow or {} table.insert(self.glow,p) elseif e.mat=="star" then self.stars=p end
         if SCREEN[e.mat] then self.shield=self.shield or {} table.insert(self.shield,{p=p,t=p.Transparency}) end
         if e.group=="C" then table.insert(self.static,p) table.insert(self.staticCF,e.cf)
         elseif e.group=="W" then table.insert(self.turning,{p=p,cf=e.cf})
         else table.insert(self.arms[e.group],{p=p,cf=e.cf}) end
         p.Parent=m
-    end end
+    end
     -- arms: at rest they lie between the wrist on the rim and the elbow; keep every mesh in the arm's own frame
     self.arm={}
     for _,a in ipairs(d.arms or {}) do
@@ -779,7 +760,7 @@ function Cabin:show(inside)
             for p in pairs(self.hidden) do if p.Parent then p.LocalTransparencyModifier=0 end end
             table.clear(self.hidden)
         end
-        if not (skin.meta and skin.meta.glazing) then self:panes(inside) end
+        self:panes(inside)
     end
     if self.model then self.model.Parent=inside and self.rig.body.Parent or nil end
     if inside then self.slow=9 self.clock=9 self:pose(self.rig.body.PrimaryPart.CFrame,self.steer or 0) self.yaw,self.sway,self.nod=0,0,0 end
