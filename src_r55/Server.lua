@@ -138,6 +138,8 @@ for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#C
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
+local Winter=require(store:WaitForChild("Winter")) if workspace:GetAttribute("NYDWinter")==nil then workspace:SetAttribute("NYDWinter",Winter.on()) end -- R93: one season for a server and everybody on it
+for i,a in ipairs(Winter.assets(workspace:GetAttribute("NYDWinter"))) do table.insert(CAR_ASSETS,1+i,a) end
 local fashionN=0
 for _,a in ipairs(Boutique.ASSETS) do if a[2]>0 then fashionN+=1 table.insert(CAR_ASSETS,1+fashionN,a) end end
 local shelf=Instance.new("Folder")
@@ -1734,6 +1736,11 @@ do
     ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
     if not ok then warn("[NYD] aurora: "..tostring(err)) end
+    -- R93: the New Year weeks
+    if workspace:GetAttribute("NYDWinter") then
+        ok,err=pcall(function() Atelier.winter=Winter.server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=function(p) return profile[p] end,pay=function(p,sum) Economy.add(p,sum,"gift") end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
+        if not ok then warn("[NYD] winter: "..tostring(err)) end
+    end
     -- R91: the special collection for Robux
     ok,err=pcall(function() Atelier.perks=require(store:WaitForChild("Perks")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile,publish=publish,
         owner=function(p) return p.UserId==game.CreatorId or profile[p]~=nil and profile[p].boss==true end,note=function(p,text) footRemote:FireClient(p,"note",text) end,

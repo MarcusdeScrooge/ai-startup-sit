@@ -140,6 +140,8 @@ function Skies.new(G,player)
         local h=F and F.hour or hour
         local mist,over,rain,wet=Skies.weather(S.weatherDay or day.number,h)
         if F and F.rain then mist,over,rain,wet=0,1,F.rain,1 elseif F and F.hour then mist,over,rain,wet=0,0,0,0 end
+        -- R93: in the New Year weeks it snows instead: a light snow on most hours, thick where a rain would have been
+        S.snow=0 if G.winter then S.snow=math.max(rain,(F and F.hour and not F.rain) and 0 or clamp(.34+.42*math.sin((S.weatherDay or day.number)*1.7+h*.55),0,.7)) rain=0 end
         S.mist,S.over,S.rain=mist,over,rain
         G.wet=wet>0 or nil
         local t=Skies.at(h)
@@ -205,7 +207,9 @@ function Skies.new(G,player)
         if force or mode~=day.mode then day.mode=mode G.mode=mode end
     end
     -- rain: one emitter over the camera, drops fall through the world and pass by while the car moves
-    local host,drops,rings,ground
+    local host,drops,rings,ground,flakes,sky
+    S.FLAKE="rbxassetid://112322268855262"
+    function S.hour() return day.hour end
     S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
     function S.rainTick(camera,covered,floor_)
         -- its sound: outside full, under a roof far away
@@ -218,6 +222,14 @@ function Skies.new(G,player)
             if loud>0 and not S.sound.IsPlaying then S.sound:Play() elseif loud<=0 and S.sound.IsPlaying and S.sound.Volume<.004 then S.sound:Stop() end
         end
         local n=(S.rain>.02 and not covered and G.effects) and ({0,90,170,260})[G.quality or 2]*S.rain or 0
+        local snow=((S.snow or 0)>.02 and not covered and G.effects) and ({22,70,130,210})[G.quality or 2]*S.snow or 0
+        if snow>0 and not flakes then
+            sky=Instance.new("Part") sky.Name="NYDSnow" sky.Anchored=true sky.CanCollide=false sky.CanQuery=false sky.CanTouch=false sky.CastShadow=false sky.Transparency=1 sky.Size=Vector3.new(96,1,96) sky.Parent=workspace
+            flakes=Instance.new("ParticleEmitter") flakes.Texture=S.FLAKE flakes.EmissionDirection=Enum.NormalId.Bottom flakes.Speed=NumberRange.new(8,12) flakes.Lifetime=NumberRange.new(3,4) flakes.SpreadAngle=Vector2.new(16,16)
+            flakes.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.24,.10),NumberSequenceKeypoint.new(1,.24,.10)}) flakes.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.6),NumberSequenceKeypoint.new(.15,.08),NumberSequenceKeypoint.new(.9,.1),NumberSequenceKeypoint.new(1,1)})
+            flakes.Acceleration=Vector3.new(1.3,0,.8) flakes.LightInfluence=1 flakes.LightEmission=.12 flakes.Color=ColorSequence.new(Color3.fromRGB(248,251,255)) flakes.Parent=sky
+        end
+        if flakes then flakes.Rate=snow local cf=camera.CFrame local lead=(G.wetcab or 0)>0 and 58 or 26 sky.CFrame=CFrame.new(cf.Position+Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)*lead+Vector3.new(0,24,0)) end
         if n<=0 and not host then return end
         if not host then
             host=Instance.new("Part") host.Name="NYDRain" host.Anchored=true host.CanCollide=false host.CanQuery=false host.CanTouch=false host.CastShadow=false

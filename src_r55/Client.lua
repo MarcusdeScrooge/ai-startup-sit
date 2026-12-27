@@ -42,7 +42,9 @@ local function readSettings()
     G.quality=G.automatic and G.auto or digit(100000)
 end
 pcall(readSettings)
+G.winter=workspace:GetAttribute("NYDWinter")==true or workspace:GetAttribute("NYDWinter")==nil and module("Winter").on(workspace:GetServerTimeNow())
 local R=module("Region")
+if G.winter then for _,p in ipairs(R.places) do if p.title=="Rockefeller Center" then p.desc="Новогодняя ёлка   •   подарок каждый день, снежки" end end end
 G.debrisSurface=function(x,z) if R.space then return R.space.sample(x,z) end end
 local D=module("Dynamics")
 local Motors=module("Motors")
@@ -1153,7 +1155,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R92" versionTag.Parent=hud
+versionTag.Text="NYD R93" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1935,6 +1937,7 @@ local function render(delta)
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
+    if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
@@ -2250,6 +2253,8 @@ do local ok,res=pcall(function() local wall return module("Liberty").client({G=G
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Market").client({G=G,R=R,player=player,street=street,Motors=Motors,Estate=module("Estate"),Works=module("Works"),palette=palette,freeze=G.freeze,car=function() return v end,
     garage=function() return G.estate and G.estate.garage() or {} end,look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,chime=function() mix:chime() end}) end) if ok then G.market=res else warn("[NYD] market: "..tostring(res)) end end
+task.spawn(function() for _=1,400 do if G.treeKit(G.winter) then return end task.wait(.6) end end) -- R93
+if G.winter then local ok,res=pcall(function() return module("Winter").client({G=G,R=R,player=player,street=street,store=root,button=function() return exitButton end,say=function(t) ui:message(t,4,now) end,chime=function() mix:chime() end}) end) if ok then G.snow=res else warn("[NYD] winter: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Aurora").client({G=G,player=player,mix=mix}) end) if ok then G.aurora=res else warn("[NYD] aurora: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Perks").client({G=G,player=player,street=street,Motors=Motors,palette=palette,freeze=G.freeze,message=function(t) ui:message(t,4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.perks=res else warn("[NYD] perks: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Gang").client({G=G,R=R,player=player,street=street,chime=function() mix:chime() end,

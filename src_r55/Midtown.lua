@@ -1667,6 +1667,7 @@ function NY.build(G,R,folder,progress)
     P(folder,plaza,377,.62,106,0xBDB4A1,stone)
     P(folder,plaza*C(0,.39,0),138,.3,62,0x64838C,M.Glass,.22)
     for j=-4,4 do
+        if j==0 and G.winter then continue end -- R93: the big tree stands here (module Winter)
         local f=plaza*C(j*37,0,-36)
         G.post(function()
         P(folder,f*C(0,18,0),.74,36,.74,brass,steel)
@@ -2231,6 +2232,10 @@ function NY.build(G,R,folder,progress)
                             P(m,pole*C(0,.8,0),1.3,1.6,1.3,0x50545A,steel)
                             P(m,pole*C(-side*4,26,0),9,.35,.51,charcoal,steel)
                             head(P(m,pole*C(-side*7,25.7,0),3,.25,.86,0xFFE5AD,glow),25.7)
+                            if G.winter and q>=2 and math.floor(along/85+.5)%2==0 then -- R93: a snowflake of light on every other post
+                                P(m,pole*C(side*1.1,18,0),2,.14,.14,charcoal,steel)
+                                for k=0,2 do P(m,pole*C(side*2.3,18,0)*A(0,0,k*pi/3),.17,4,.14,0xCFE8FF,glow) end
+                            end
                             end)
                         end
                     end

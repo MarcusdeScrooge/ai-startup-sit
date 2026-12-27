@@ -135,7 +135,10 @@ def write(path,meshes,png):
         js['accessors'].append(d); return len(js['accessors'])-1
     if png:
         js['images'].append(dict(bufferView=view(open(png,'rb').read()),mimeType='image/png')); js['textures'].append(dict(sampler=0,source=0))
-        js['materials'].append(dict(name='Tree',alphaMode='MASK',alphaCutoff=.4,pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicFactor=0,roughnessFactor=.95)))
+        # a second small picture (roughness) makes the import keep a real SurfaceAppearance, with it the empty pixels stay empty
+        rough=np.zeros((8,8,3),np.uint8); rough[...,1]=242
+        js['images'].append(dict(bufferView=view(cv2.imencode('.png',rough)[1].tobytes()),mimeType='image/png')); js['textures'].append(dict(sampler=0,source=1))
+        js['materials'].append(dict(name='Tree',alphaMode='MASK',alphaCutoff=.4,pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicRoughnessTexture=dict(index=1),metallicFactor=1,roughnessFactor=1)))
     for name,(v,n,u,f),*c in meshes:
         mat=0
         if c:

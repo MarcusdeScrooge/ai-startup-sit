@@ -775,7 +775,7 @@ function Cabin.stroke(t,cycle) -- t: seconds in the cycle; answers the angle of 
 end
 function Cabin:wet(v)
     local G=self.G local now=os.clock() local dt=min(.1,now-(self.wetAt or now)) self.wetAt=now
-    local rain=(G.effects~=false and (G.quality or 2)>=2 and not G.limbo and not G.roofed) and G.light and G.light.rain or 0
+    local rain=(G.effects~=false and (G.quality or 2)>=2 and not G.limbo and not G.roofed) and G.light and max(G.light.rain or 0,(G.light.snow or 0)*.5) or 0
     self.water=(self.water or 0)+(rain-(self.water or 0))*min(1,dt*.7)
     local pane=self.pane if not pane then return end
     if self.water<.03 then if self.drops then self.drops:Destroy() self.runs:Destroy() self.drops,self.runs=nil,nil for _,b in ipairs(self.blades) do b.p.Transparency=1 end end return end

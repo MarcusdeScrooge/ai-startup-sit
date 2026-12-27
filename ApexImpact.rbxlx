@@ -6184,6 +6184,7 @@ local LOOK={leather={"Leather",0},soft={"Fabric",0},fabric={"Fabric",0},glove={"
     -- R80: the windscreen as the driver sees it: a pane, its black border and a sun band that fades out in six steps
     ws={"SmoothPlastic",.1,.90},frit={"SmoothPlastic",0},banda={"SmoothPlastic",.03,.50},bandb={"SmoothPlastic",.03,.60},bandc={"SmoothPlastic",.03,.70},bandd={"SmoothPlastic",.03,.79},bande={"SmoothPlastic",.03,.87},bandf={"SmoothPlastic",.03,.94}}
 local SCREEN={ws=true,frit=true,banda=true,bandb=true,bandc=true,bandd=true,bande=true,bandf=true}
+Cabin.DROPS,Cabin.RUNS="rbxassetid://98819583736633","rbxassetid://79043995369708" -- R93: rain on the windscreen
 Cabin.DUST="rbxassetid://120119847086735" -- faint reflections, dust outside the wipers
 -- ================================================================================================ drawing on the faces
 local PX=460 -- pixels per stud on an instrument face
@@ -6861,7 +6862,7 @@ function Cabin:build()
     -- cracks of the windscreen on a clear plate just inside of it
     if d.ws then
         local p=Instance.new("Part") p.Name="Cracks" plain(p) p.Transparency=1 p.Size=V(d.ws.w,d.ws.h,.01) p.Parent=m
-        table.insert(self.static,p) table.insert(self.staticCF,frameOf(d.ws)*C(0,0,.045)) self.pane=p
+        table.insert(self.static,p) table.insert(self.staticCF,frameOf(d.ws)*C(0,0,.045)) self.pane=p self.paneCF=frameOf(d.ws)*C(0,0,.045)
         do local x=Instance.new("Decal") x.Name="Dust" x.Texture=Cabin.DUST x.Face=Enum.NormalId.Back x.Transparency=0 x.Parent=p self.dust=x end
     end
     -- two weak lamps without shadows: the day through the windscreen, and the glow of the instruments after dark
@@ -6933,6 +6934,37 @@ function Cabin:show(inside)
     if self.model then self.model.Parent=inside and self.rig.body.Parent or nil end
     if inside then self.slow=9 self.clock=9 self:pose(self.rig.body.PrimaryPart.CFrame,self.steer or 0) self.yaw,self.sway,self.nod=0,0,0 end
     return inside
+end
+-- R93: rain seen from the driver's seat. Drops gather on the glass, the wind draws them up, two blades take them away.
+function Cabin.stroke(t,cycle) -- t: seconds in the cycle; answers the angle of the blades (0 at rest .. 1 at the end) and how long ago they passed
+    local there=.42 if t<there then local k=t/there return .5-.5*math.cos(math.pi*k),cycle-there+t end
+    if t<2*there then local k=(t-there)/there return .5+.5*math.cos(math.pi*k),t-there end
+    return 0,t-there
+end
+function Cabin:wet(v)
+    local G=self.G local now=os.clock() local dt=min(.1,now-(self.wetAt or now)) self.wetAt=now
+    local rain=(G.effects~=false and (G.quality or 2)>=2 and not G.limbo and not G.roofed) and G.light and max(G.light.rain or 0,(G.light.snow or 0)*.5) or 0
+    self.water=(self.water or 0)+(rain-(self.water or 0))*min(1,dt*.7)
+    local pane=self.pane if not pane then return end
+    if self.water<.03 then if self.drops then self.drops:Destroy() self.runs:Destroy() self.drops,self.runs=nil,nil for _,b in ipairs(self.blades) do b.p.Transparency=1 end end return end
+    local w,h=pane.Size.X,pane.Size.Y
+    if not self.drops then
+        local function layer(name,id,size) local x=Instance.new("Texture") x.Name=name x.Texture=id x.Face=Enum.NormalId.Back x.StudsPerTileU=size x.StudsPerTileV=size x.Transparency=1 x.Parent=pane return x end
+        self.drops,self.runs=layer("Drops",Cabin.DROPS,1.15),layer("Runs",Cabin.RUNS,1.5)
+        if not self.blades then self.blades={} for i=1,2 do local p=Instance.new("Part") p.Name="Wiper" p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Color=Color3.fromRGB(14,14,15) p.Material=M.SmoothPlastic p.Size=V(i==1 and min(h*.86,w*.60) or min(h*.80,w*.38),.05,.03) p.Parent=pane.Parent table.insert(self.static,p) self.blades[i]={p=p,at=#self.static} self.staticCF[#self.static]=self.paneCF end end -- they ride with the cabin (Cabin:pose)
+        self.wipe=0
+    end
+    local speed=abs(v.speed or 0) local cycle=self.water>.55 and 1.15 or 1.9 local last=self.wipe
+    self.wipe=(self.wipe+dt)%cycle
+    local k,ago=Cabin.stroke(self.wipe,cycle)
+    if self.wipe<last then self.runs.OffsetStudsU=math.random()*3 self.drops.OffsetStudsU=math.random()*3 self.drops.OffsetStudsV=math.random()*3 end
+    local full=clamp(ago/1.25,0,1) local broken=self.cracked and type(self.cracked)=="number" and self.cracked>=2
+    self.drops.Transparency=broken and 1 or 1-min(1,self.water*1.1)*(.10+.80*full) self.runs.Transparency=broken and 1 or 1-min(1,self.water)*min(1,.12+speed/90)*full*.8
+    self.runs.OffsetStudsV+=dt*(-.10+speed*.012) self.drops.OffsetStudsV+=dt*max(0,speed-70)*.0025
+    for i,b in ipairs(self.blades) do
+        b.p.Transparency=broken and 1 or 0 local L=b.p.Size.X
+        self.staticCF[b.at]=self.paneCF*C((i==1 and -.33 or .10)*w,-h/2-.02,-.10)*A(0,0,math.rad(3+(i==1 and 88 or 92)*k))*C(L/2,0,0)
+    end
 end
 function Cabin:pose(frame,steer)
     self.steer=steer
@@ -12341,6 +12373,8 @@ function Skies.new(G,player)
         local h=F and F.hour or hour
         local mist,over,rain,wet=Skies.weather(S.weatherDay or day.number,h)
         if F and F.rain then mist,over,rain,wet=0,1,F.rain,1 elseif F and F.hour then mist,over,rain,wet=0,0,0,0 end
+        -- R93: in the New Year weeks it snows instead: a light snow on most hours, thick where a rain would have been
+        S.snow=0 if G.winter then S.snow=math.max(rain,(F and F.hour and not F.rain) and 0 or clamp(.34+.42*math.sin((S.weatherDay or day.number)*1.7+h*.55),0,.7)) rain=0 end
         S.mist,S.over,S.rain=mist,over,rain
         G.wet=wet>0 or nil
         local t=Skies.at(h)
@@ -12406,8 +12440,11 @@ function Skies.new(G,player)
         if force or mode~=day.mode then day.mode=mode G.mode=mode end
     end
     -- rain: one emitter over the camera, drops fall through the world and pass by while the car moves
-    local host,drops
-    function S.rainTick(camera,covered)
+    local host,drops,rings,ground,flakes,sky
+    S.FLAKE="rbxassetid://112322268855262"
+    function S.hour() return day.hour end
+    S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
+    function S.rainTick(camera,covered,floor_)
         -- its sound: outside full, under a roof far away
         local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3) or 0
         if loud>0 and not S.sound then
@@ -12418,6 +12455,14 @@ function Skies.new(G,player)
             if loud>0 and not S.sound.IsPlaying then S.sound:Play() elseif loud<=0 and S.sound.IsPlaying and S.sound.Volume<.004 then S.sound:Stop() end
         end
         local n=(S.rain>.02 and not covered and G.effects) and ({0,90,170,260})[G.quality or 2]*S.rain or 0
+        local snow=((S.snow or 0)>.02 and not covered and G.effects) and ({22,70,130,210})[G.quality or 2]*S.snow or 0
+        if snow>0 and not flakes then
+            sky=Instance.new("Part") sky.Name="NYDSnow" sky.Anchored=true sky.CanCollide=false sky.CanQuery=false sky.CanTouch=false sky.CastShadow=false sky.Transparency=1 sky.Size=Vector3.new(96,1,96) sky.Parent=workspace
+            flakes=Instance.new("ParticleEmitter") flakes.Texture=S.FLAKE flakes.EmissionDirection=Enum.NormalId.Bottom flakes.Speed=NumberRange.new(8,12) flakes.Lifetime=NumberRange.new(3,4) flakes.SpreadAngle=Vector2.new(16,16)
+            flakes.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.24,.10),NumberSequenceKeypoint.new(1,.24,.10)}) flakes.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.6),NumberSequenceKeypoint.new(.15,.08),NumberSequenceKeypoint.new(.9,.1),NumberSequenceKeypoint.new(1,1)})
+            flakes.Acceleration=Vector3.new(1.3,0,.8) flakes.LightInfluence=1 flakes.LightEmission=.12 flakes.Color=ColorSequence.new(Color3.fromRGB(248,251,255)) flakes.Parent=sky
+        end
+        if flakes then flakes.Rate=snow local cf=camera.CFrame local lead=(G.wetcab or 0)>0 and 58 or 26 sky.CFrame=CFrame.new(cf.Position+Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)*lead+Vector3.new(0,24,0)) end
         if n<=0 and not host then return end
         if not host then
             host=Instance.new("Part") host.Name="NYDRain" host.Anchored=true host.CanCollide=false host.CanQuery=false host.CanTouch=false host.CastShadow=false
@@ -12430,8 +12475,17 @@ function Skies.new(G,player)
         end
         local cf=camera.CFrame
         local ahead=Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)
-        host.CFrame=CFrame.new(cf.Position+ahead*24+Vector3.new(0,22,0))
+        host.CFrame=CFrame.new(cf.Position+ahead*((G.wetcab or 0)>0 and 41 or 24)+Vector3.new(0,22,0))
         drops.Rate=n
+        -- rings on the ground round the player: a flat sheet of water a hand above the road
+        if n>0 and floor_ and (G.quality or 2)>=2 then
+            if not ground then
+                ground=Instance.new("Part") ground.Name="NYDRings" ground.Anchored=true ground.CanCollide=false ground.CanQuery=false ground.CanTouch=false ground.CastShadow=false ground.Transparency=1 ground.Size=Vector3.new(58,.05,58) ground.Parent=workspace
+                rings=Instance.new("ParticleEmitter") rings.Texture=S.RING rings.Orientation=Enum.ParticleOrientation.VelocityPerpendicular rings.EmissionDirection=Enum.NormalId.Top rings.Speed=NumberRange.new(.02,.03) rings.Lifetime=NumberRange.new(.28,.42)
+                rings.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(1,1.15)}) rings.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.45),NumberSequenceKeypoint.new(1,1)}) rings.LightInfluence=1 rings.LightEmission=.15 rings.Color=ColorSequence.new(Color3.fromRGB(226,236,246)) rings.Parent=ground
+            end
+            ground.CFrame=CFrame.new(cf.Position.X+ahead.X*26,floor_+.09,cf.Position.Z+ahead.Z*26) rings.Rate=({0,90,170,260})[G.quality or 2]*S.rain
+        elseif rings then rings.Rate=0 end
     end
     function S.clock()
         local h=day.hour
@@ -23346,6 +23400,227 @@ return Aurora
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Winter">
+        <Properties>
+          <string name="Name">Winter</string>
+          <ProtectedString name="Source"><![CDATA[-- R93. The New Year weeks, by the real date: snow on lawns and branches, the big tree on Rockefeller Plaza with a present for every
+-- day, snowballs for everybody round it, fireworks at midnight. Outside these weeks nothing of it exists (Winter.on).
+local Winter={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local sin,cos,pi=math.sin,math.cos,math.pi
+Winter.GIFT,Winter.MOST=2500,6 -- the present grows with every day in a row, up to six times
+Winter.REACH=230 -- snowballs fly only here
+Winter.TALL,Winter.RISE=72,9 -- the lowest branches hang below the foot of the mesh: the tree stands in a tub
+Winter.SPOTS={{-25,17},{25,17}} -- where the present is opened, on both sides of the golden statue
+function Winter.day(t) return math.floor(((t or os.time())+3*3600)/86400) end -- the day turns at midnight in Moscow
+function Winter.weeks(t)
+    local d=os.date("!*t",math.floor((t or os.time())+3*3600))
+    return d.month==12 and d.day>=20 or d.month==1 and d.day<=14
+end
+function Winter.on(t) -- the server decides once, everybody on it follows
+    local said=workspace:GetAttribute("NYDWinter") if said~=nil then return said==true end
+    return Winter.weeks(t)
+end
+function Winter.sum(n,t) -- what lies in the box: n days in a row; the first of January has a number of its own
+    local d=os.date("!*t",math.floor((t or os.time())+3*3600))
+    if d.month==1 and d.day==1 then return d.year*10 end
+    return Winter.GIFT*math.clamp(n,1,Winter.MOST)
+end
+function Winter.plaza(R) return C(R.origin-205,0,1005) end -- the rink of Rockefeller Plaza, see Midtown
+function Winter.tree(R) return Winter.plaza(R)*C(0,.3,-47) end
+-- c: R,store,profile(p),pay(p,sum),touch(p),note(p,text),players()
+function Winter.server(c)
+    local S={balls={},last=setmetatable({},{__mode="k"})}
+    local foot,plaza=Winter.tree(c.R),Winter.plaza(c.R)
+    local model=Instance.new("Model") model.Name="NYDWinter" model.Parent=workspace S.model=model
+    local function solid(cf,size) local p=Instance.new("Part") p.Name="Solid" p.Anchored=true p.Transparency=1 p.CastShadow=false p.CFrame=cf p.Size=size p.Parent=model return p end
+    solid(foot*C(0,10,0),V(14,20,14))
+    for _,b in ipairs(Winter.BOXES) do solid(foot*C(b[1],b[4]/2,b[2])*A(0,b[6],0),V(b[3],b[4],b[5])) end
+    local spots={}
+    for _,q in ipairs(Winter.SPOTS) do
+        local spot=solid(foot*C(q[1],3.2,q[2]),V(1,1,1)) spot.CanCollide=false spot.CanTouch=false spot.CanQuery=false spots[#spots+1]=spot
+        local prompt=Instance.new("ProximityPrompt") prompt.Name="WinterGift" prompt.ActionText="Открыть подарок" prompt.ObjectText="Ёлка  •  каждый день новый" prompt.HoldDuration=.5 prompt.MaxActivationDistance=13
+        prompt.RequiresLineOfSight=false prompt.Style=Enum.ProximityPromptStyle.Custom prompt.Parent=spot
+    end
+    local function root(p) local ch=p.Character local r,h=ch and ch:FindFirstChild("HumanoidRootPart"),ch and ch:FindFirstChildOfClass("Humanoid") if r and h and h.Health>0 then return r,h end end
+    function S.gift(p,t)
+        local r=root(p) if not r or p:GetAttribute("OnFoot")~=true or math.min((r.Position-spots[1].Position).Magnitude,(r.Position-spots[2].Position).Magnitude)>20 then return "far" end
+        local pr=c.profile(p) if not pr or pr.readOnly then return "none" end
+        pr.life=pr.life or {} local today=Winter.day(t) local g=type(pr.life.gift)=="table" and pr.life.gift or nil
+        if g and g.d==today then c.note(p,"ЭТОТ ПОДАРОК УЖЕ ВАШ  •  НОВЫЙ БУДЕТ ЗАВТРА") return "late" end
+        local n=g and g.d==today-1 and math.min((g.n or 1)+1,99) or 1
+        local sum=Winter.sum(n,t)
+        pr.life.gift={d=today,n=n} c.touch(p) c.pay(p,sum)
+        c.note(p,"В ПОДАРКЕ $"..sum..(n<Winter.MOST and "  •  ЗАВТРА БУДЕТ БОЛЬШЕ" or "  •  "..n.."-Й ДЕНЬ ПОДРЯД"))
+        if S.net then S.net:FireClient(p,"gift",sum) end
+        return sum
+    end
+    for _,q in ipairs(spots) do q.WinterGift.Triggered:Connect(function(p) S.gift(p) end) end
+    local net=Instance.new("RemoteEvent") net.Name="WinterNet" net.Parent=c.store S.net=net
+    local serial=0
+    function S.throw(p,dir)
+        local r=root(p) local now=os.clock()
+        if not r or p:GetAttribute("OnFoot")~=true or typeof(dir)~="Vector3" or dir~=dir or dir.Magnitude<.5 or dir.Magnitude>1.5 then return false end
+        if now-(S.last[p] or -9)<.42 or (r.Position-plaza.Position).Magnitude>Winter.REACH then return false end
+        S.last[p]=now dir=dir.Unit serial+=1
+        local from=r.Position+V(0,1.7,0)+dir*1.6
+        local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={p.Character}
+        S.balls[serial]={p=p,at=from,v=dir*Winter.SPEED+V(0,Winter.LIFT,0),t=0,params=params}
+        net:FireAllClients("throw",serial,p.UserId,from,dir*Winter.SPEED+V(0,Winter.LIFT,0))
+        return serial
+    end
+    net.OnServerEvent:Connect(function(p,what,dir) if what=="throw" then S.throw(p,dir) end end)
+    local function whose(part) for _,q in ipairs(c.players()) do if q.Character and part:IsDescendantOf(q.Character) then return q end end end
+    function S.step(dt)
+        for id,b in pairs(S.balls) do
+            b.t+=dt local to=b.at+b.v*dt b.v-=V(0,Winter.DROP*dt,0)
+            local hit=workspace:Raycast(b.at,to-b.at,b.params)
+            local who=hit and hit.Instance and whose(hit.Instance)
+            if not who then for _,q in ipairs(c.players()) do if q~=b.p then local r=root(q) if r then -- a body is wider than its parts: a near miss counts
+                local d=to-b.at local k=math.clamp((r.Position-b.at):Dot(d)/math.max(d:Dot(d),1e-6),0,1) if (b.at+d*k-r.Position).Magnitude<2.6 then who=q break end end end end end
+            if who or hit or b.t>4 or to.Y<-4 then
+                S.balls[id]=nil
+                if who then b.p:SetAttribute("SnowHits",(b.p:GetAttribute("SnowHits") or 0)+1) end
+                net:FireAllClients("hit",id,hit and hit.Position or to,b.p.UserId,who and who.UserId or 0,b.p:GetAttribute("SnowHits") or 0)
+            else b.at=to end
+        end
+    end
+    game:GetService("RunService").Heartbeat:Connect(function(dt) if next(S.balls) then S.step(math.min(dt,.1)) end end)
+    return S
+end
+Winter.SPEED,Winter.LIFT,Winter.DROP=112,15,78
+-- presents round the tree: x, z, width, height, depth, turn, paper, ribbon
+Winter.BOXES={{-20,11,7,6,7,.3,0xA31D26,0xE8C45A},{-28,8,6,8,6,-.2,0x23406E,0xE3E7EC},{-31,17,5,4,6,-.4,0x1F5A3C,0xF2EFE6},{-20,20,3.6,3,3.6,.9,0xF1ECE2,0x2C5E9E},{20,10,6.5,5,5,.5,0xE9E4D8,0xB3222B},{28,7,5,7,5,.8,0xD8AE4A,0x8E1B24},{31,16,5.5,4,7,.1,0x7E1D3A,0xF0D9A0},{20,19,3.6,3,3.6,.4,0x2E7A55,0xD9483F}}
+-- c: G,R,player,street,button() the button "to the car" to stand next to,say(text),chime()
+function Winter.client(c)
+    local G,R,K=c.G,c.R,{}
+    local M=Enum.Material
+    local foot,plaza=Winter.tree(R),Winter.plaza(R)
+    local model=Instance.new("Model") model.Name="NYDFir"
+    local function part(cf,size,color,material,shape)
+        local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=size.X*size.Y*size.Z>20 p.CFrame=cf p.Size=size p.Color=G.color(color) p.Material=material or M.SmoothPlastic
+        if shape then p.Shape=shape end p.Parent=model return p
+    end
+    local look={ball_r={0xA8141F,M.SmoothPlastic,.28},ball_g={0xD39C32,M.SmoothPlastic,.34},ball_s={0xD8DEE6,M.SmoothPlastic,.36},lamps={0xFFD58A,M.Neon,0},star={0xFFE39A,M.Neon,0}}
+    function K.raise(src) -- the tree from tools/trees; answers false until all of it has arrived
+        local got={} for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") then for k in pairs(Winter.SIZE) do if p.Name==k or p.Name:sub(1,#k+1)==k.."." then got[k]=p end end end end
+        for k in pairs(Winter.SIZE) do if not got[k] then return false end end
+        local h=Winter.TALL
+        for k,q in pairs(Winter.SIZE) do
+            local p=got[k]:Clone() p.Name=k p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=k=="tree"
+            p.Size=V(q[4],q[5],q[6])*h p.CFrame=foot*C(-q[1]*h,q[2]*h+Winter.RISE,-q[3]*h) -- the import turns a model by half a turn
+            local l=look[k]
+            if l then p.Color=G.color(l[1]) p.Material=l[2] p.Reflectance=l[3] else local sa=p:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end end
+            p.Parent=model K[k]=p
+        end
+        local s=K.star local l=Instance.new("PointLight") l.Range=46 l.Brightness=2.2 l.Color=Color3.fromRGB(255,214,140) l.Parent=s
+        for i=0,2 do local a=i*2*pi/3+pi/2 local b=part(foot*C(cos(a)*25,9,sin(a)*25),V(.4,.4,.4),0xFFD58A,M.Neon) b.Transparency=1 local q=Instance.new("PointLight") q.Range=38 q.Brightness=1.7 q.Color=Color3.fromRGB(255,206,132) q.Parent=b end
+        return true
+    end
+    -- presents and the garlands between the flag poles
+    for _,b in ipairs(Winter.BOXES) do
+        local f=foot*C(b[1],0,b[2])*A(0,b[6],0) local w,h,d=b[3],b[4],b[5]
+        part(f*C(0,h*.44,0),V(w,h*.88,d),b[7]) part(f*C(0,h*.92,0),V(w+.35,h*.16,d+.35),b[7])
+        part(f*C(0,h*.505,0),V(w*.13,h+.03,d+.42),b[8]) part(f*C(0,h*.505,0),V(w+.42,h+.03,d*.13),b[8])
+        for _,s in ipairs({-1,1}) do part(f*C(s*w*.13,h+.42,0)*A(0,0,s*.55),V(w*.30,.16,w*.16),b[8]) end part(f*C(0,h+.32,0),V(w*.10,.42,w*.12),b[8])
+    end
+    -- the tub
+    part(foot*C(0,4.2,0),V(13,8.4,13),0x2B3A30,M.Wood) for _,y in ipairs({.5,8.1}) do part(foot*C(0,y,0),V(13.7,.9,13.7),0xB88B45,M.Metal) end
+    for _,q in ipairs({{-1,-1},{1,-1},{-1,1},{1,1}}) do part(foot*C(q[1]*6.5,4.2,q[2]*6.5),V(.9,8.4,.9),0xB88B45,M.Metal) end
+    K.bulbs={}
+    for _,row in ipairs({{-148,-36},{-111,-36},{-74,-36},{37,-36},{74,-36},{111,-36}}) do
+        local a,b=plaza*V(row[1],33,row[2]),plaza*V(row[1]+37,33,row[2]) local was=a
+        for i=1,9 do local t=i/9 local q=a:Lerp(b,t)-V(0,sin(pi*t)*5.4,0)
+            G.line(model,was,q,.14,0x1B2420,M.SmoothPlastic) was=q
+            if i<9 then K.bulbs[#K.bulbs+1]=part(C(q-V(0,.45,0)),V(.75,.75,.75),({0xFFD58A,0xFF5C4D,0x7FD8A0,0x86B8FF})[i%4+1],M.Neon,Enum.PartType.Ball) end end
+    end
+    task.spawn(function()
+        local shelf=game:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60) if not shelf then return end
+        local src=shelf:WaitForChild("r93_xmas",240) if not src then return end
+        for _=1,60 do if K.raise(src) then K.ready=true return end task.wait(.5) end
+    end)
+    -- ---------------------------------------------------------------- snowballs
+    local net=c.store:WaitForChild("WinterNet",60)
+    local gui=Instance.new("ScreenGui") gui.Name="NYDSnow" gui.ResetOnSpawn=false gui.DisplayOrder=6 gui.Parent=c.player:WaitForChild("PlayerGui")
+    local b=Instance.new("TextButton") b.Name="Snowball" b.Visible=false b.AutoButtonColor=true b.BackgroundColor3=Color3.fromRGB(233,240,248) b.TextColor3=Color3.fromRGB(28,38,54) b.Font=Enum.Font.GothamBold b.Text="СНЕЖОК" b.BorderSizePixel=0
+    local r_=Instance.new("UICorner") r_.CornerRadius=UDim.new(0,10) r_.Parent=b b.Parent=gui K.button=b
+    local balls,free={},{}
+    local function ball()
+        local p=table.remove(free) if p then return p end
+        p=Instance.new("Part") p.Name="Snowball" p.Shape=Enum.PartType.Ball p.Size=V(.85,.85,.85) p.Color=Color3.fromRGB(244,248,252) p.Material=M.Snow p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Parent=model
+        return p
+    end
+    function K.throw()
+        local now=os.clock() if now-(K.at or -9)<.45 then return false end K.at=now
+        net:FireServer("throw",(workspace.CurrentCamera.CFrame.LookVector+V(0,.05,0)).Unit) return true
+    end
+    b.Activated:Connect(function() K.throw() end)
+    game:GetService("UserInputService").InputBegan:Connect(function(i,busy) if not busy and b.Visible and i.KeyCode==Enum.KeyCode.T then K.throw() end end)
+    local function puff(at)
+        if G.effects==false then return end
+        local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Transparency=1 p.Size=V(.2,.2,.2) p.CFrame=C(at) p.Parent=workspace
+        local e=Instance.new("ParticleEmitter") e.Enabled=false e.Texture="rbxasset://textures/particles/smoke_main.dds" e.Color=ColorSequence.new(Color3.fromRGB(244,248,252)) e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.5),NumberSequenceKeypoint.new(1,1.5)})
+        e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.15),NumberSequenceKeypoint.new(1,1)}) e.Lifetime=NumberRange.new(.3,.6) e.Speed=NumberRange.new(4,11) e.SpreadAngle=Vector2.new(180,180) e.Acceleration=V(0,-22,0) e.LightInfluence=1 e.Parent=p e:Emit((G.quality or 2)*7)
+        local s=Instance.new("Sound") s.SoundId="rbxasset://sounds/action_footsteps_plastic.mp3" s.Volume=.7 s.PlaybackSpeed=1.5 s.RollOffMaxDistance=120 s.Parent=p if not G.muted then s:Play() end
+        task.delay(1.2,function() p:Destroy() end)
+    end
+    -- snow in the face: a few white patches that melt within a second and a half
+    function K.splash()
+        for i=1,7 do
+            local s=math.random(9,24)/100 local f=Instance.new("Frame") f.BackgroundColor3=Color3.fromRGB(246,250,254) f.BackgroundTransparency=.12 f.BorderSizePixel=0 f.AnchorPoint=Vector2.new(.5,.5) f.Position=UDim2.fromScale(.12+.76*math.random(),.10+.8*math.random()) f.Size=UDim2.fromScale(0,s) f.ZIndex=0
+            local q=Instance.new("UIAspectRatioConstraint") q.AspectRatio=1+math.random()*.4 q.DominantAxis=Enum.DominantAxis.Height q.Parent=f local u=Instance.new("UICorner") u.CornerRadius=UDim.new(.5,0) u.Parent=f f.Parent=gui
+            K.patches=K.patches or {} K.patches[#K.patches+1]={f=f,t=0,s=s}
+        end
+    end
+    if net then net.OnClientEvent:Connect(function(what,id,x,y,z,n)
+        if what=="throw" then local p=ball() p.CFrame=C(y) balls[id]={p=p,at=y,v=z,t=0}
+        elseif what=="hit" then
+            local f=balls[id] if f then balls[id]=nil f.p.CFrame=C(0,-500,0) free[#free+1]=f.p end
+            local at,from,to=x,y,z if typeof(at)=="Vector3" then puff(at) end
+            if to==c.player.UserId then K.splash() elseif from==c.player.UserId and to~=0 then c.say("ПОПАЛ!  СНЕЖКОВ В ЦЕЛЬ: "..tostring(n)) end
+        elseif what=="gift" then c.chime() if G.rise and G.rise.salute then G.rise.salute({mid=foot,y=0}) end end
+    end) end
+    -- ---------------------------------------------------------------- every frame
+    local shown,hour,last,clock_=false,nil,nil,0
+    function K.tick(dt)
+        local at=workspace.CurrentCamera.CFrame.Position local d=(at-foot.Position).Magnitude
+        local near=d<(({620,900,1300,1700})[G.quality or 2]) and not G.limbo
+        if near~=shown then shown=near model.Parent=near and workspace or nil end
+        for id,f in pairs(balls) do f.t+=dt f.at+=f.v*dt f.v-=V(0,Winter.DROP*dt,0) f.p.CFrame=C(f.at) if f.t>4.4 then balls[id]=nil f.p.CFrame=C(0,-500,0) free[#free+1]=f.p end end
+        if K.patches then for i=#K.patches,1,-1 do local q=K.patches[i] q.t+=dt q.f.BackgroundTransparency=.12+.88*math.clamp((q.t-.35)/1.1,0,1) q.f.Position+=UDim2.fromScale(0,dt*.05) if q.t>1.5 then q.f:Destroy() table.remove(K.patches,i) end end end
+        clock_+=dt if clock_<.25 then return end clock_=0
+        local ch=c.player.Character local r=ch and ch:FindFirstChild("HumanoidRootPart")
+        local on=r~=nil and c.street.on==true and not c.street.menu and not c.street.ride and not c.player:GetAttribute("InStore") and not c.player:GetAttribute("InApartment") and (r.Position-plaza.Position).Magnitude<Winter.REACH-20
+        if on then local e=c.button() b.Size=e.Size b.AnchorPoint=e.AnchorPoint b.Position=UDim2.new(e.Position.X.Scale,e.Position.X.Offset-e.Size.X.Offset-8,e.Position.Y.Scale,e.Position.Y.Offset) b.TextSize=e.TextSize end
+        b.Visible=on
+        if shown and K.ready then -- the garlands breathe
+            K.beat=(K.beat or 0)+1 local k=K.beat%6<3 K.lamps.Color=k and Color3.fromRGB(255,214,142) or Color3.fromRGB(255,190,104)
+            for i,p in ipairs(K.bulbs) do p.Transparency=(i+(K.beat//2))%3==0 and .55 or 0 end
+        end
+        -- fireworks: at midnight of the city, and when a New Year begins somewhere on the Earth
+        local h=G.light and G.light.hour and G.light.hour() if h then if hour and hour>23 and h<1 then K.midnight() end hour=h end
+        local t=workspace:GetServerTimeNow() local q=os.date("!*t",math.floor(t+3*3600)) local full=q.hour
+        if last and full~=last and (q.month==12 and q.day==31 or q.month==1 and q.day==1) then c.say("ГДЕ-ТО НА ЗЕМЛЕ СЕЙЧАС НОВЫЙ ГОД") if q.month==1 and full==0 then c.say("С НОВЫМ "..q.year.." ГОДОМ!") K.year=true end K.midnight(K.year and 3 or 1) K.year=nil end
+        last=full
+    end
+    function K.midnight(n)
+        K.shows=(K.shows or 0)+1
+        if not (G.rise and G.rise.salute) then return end
+        task.spawn(function() for i=1,n or 1 do G.rise.salute({mid=foot*C((i-2)*60,0,0),y=0}) task.wait(3) end end)
+    end
+    return K
+end
+Winter.SIZE={tree={.0070,.4485,.0071,.5771,1.1030,.5791},ball_r={-.0386,.4352,.0076,.4243,.9971,.4904},ball_g={.0227,.4308,-.0013,.4620,1.0025,.4758},ball_s={-.0057,.4312,.0122,.4062,1.0036,.4452},lamps={-.0017,.4618,.0031,.4524,.9882,.4616},star={0,1.0258,0,.0761,.0724,.0220}}
+Winter.TREES={plane={127630508431033,98911516348377},linden={99197996634894,115720425977686},ash={90001667206781,73384354582099},fir={133182759998046,131240150777619},xmas=71878504788030}
+function Winter.assets(on) -- only the trees of the season are loaded
+    local t={} for _,k in ipairs({"plane","linden","ash","fir"}) do t[#t+1]={"r93_"..k..(on and "_snow" or ""),Winter.TREES[k][on and 2 or 1]} end
+    if on then t[#t+1]={"r93_xmas",Winter.TREES.xmas} end
+    return t
+end
+return Winter
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -25044,13 +25319,22 @@ function G.autoQualityStep(s,quality,active,dt)
     if s.grace>0 then s.grace=math.max(0,s.grace-dt) return quality end
     s.elapsed+=dt s.frames+=1
     if dt>.05 then s.slow+=1 end
+    -- R93: a phone that crawls is not asked to wait: one short bad window is enough, and the next step may come soon
+    if quality>1 and s.elapsed>=3 and s.elapsed<6 and s.frames>=12 and s.frames<s.elapsed*17 and (s.cooldown<=0 or s.hurry) then
+        s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0
+        s.quality=quality-1 s.cooldown=30 s.hurry=true s.grace=3
+        return quality-1
+    end
     if s.elapsed<6 then return quality end
+    s.hurry=nil
     local fps,slow=s.frames/s.elapsed,s.slow/s.frames
     local direction=(fps<29 or slow>.10) and -1 or (fps>55 and slow<=.01) and 1 or 0
     if direction==0 then s.trend,s.streak=0,0
     elseif direction==s.trend then s.streak+=1
     else s.trend,s.streak=direction,1 end
     s.elapsed,s.frames,s.slow=0,0,0
+    -- still too slow on the lowest level: a third of the view goes as well; it comes back with the level
+    if quality==1 and direction<0 and s.streak>=2 then G.slim=.68 elseif quality>1 then G.slim=nil end
     if direction~=0 and s.streak>=(direction<0 and 2 or 4) and s.cooldown<=0 then
         s.streak=0
         local q=math.clamp(quality+direction,1,4)
@@ -25108,6 +25392,9 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     if shape and shape~="W" then p.Shape=shape end
     p.Size=size
     p.CFrame=cf
+    if G.winter then -- R93: snow lies on the lawns and the hedges (the wheels feel the ground as before: capture took the real one)
+        if material==M.Grass then color,material=0xD6DEE6,M.Snow elseif material==M.LeafyGrass then color=col(color):Lerp(Color3.fromRGB(232,239,246),.55) end
+    end
     p.Color=col(color)
     p.Material=material or smooth
     p.CastShadow=not (p.Material==M.Neon or trans or size.X*size.Y*size.Z<.14)
@@ -25255,7 +25542,45 @@ local cultivars={
  {.31,.52,0x4C623B,0x788749},{.23,.56,0x384E33,0x516844},
  {.39,.59,0x476039,0x758151},{.25,.78,0x455933,0x62743D},
  {.30,.61,0x485F4A,0x778958},{.38,.49,0x50592F,0x899656}}
+-- R93: trees with branches and leaves (tools/trees), one mesh each with one picture: lighter than the ten balls before and a real
+-- crown. In the New Year weeks the same trees come bare, with snow on the twigs. Until they have arrived the balls stand in.
+local TREES={plane={{-.0337,.5699,.0145,1.0093,1.1928,.9047},{-.0103,.5739,.0320,.9724,1.1965,.9994}},linden={{.0250,.5428,.0038,.8305,1.1357,.7426},{.0380,.5332,-.0276,.9647,1.1122,.8706}},
+    ash={{.0004,.5409,-.0235,.7867,1.1285,.8779},{.0404,.5560,.0467,.8862,1.1546,.8270}},fir={{.0034,.4767,.0036,.5203,1.0465,.5018},{-.0169,.4691,.0030,.5272,1.0618,.5682}}}
+local LEAFY={"plane","linden","ash","linden","plane"}
+local shoots local waiting={}
+function G.treeKit(winter) -- answers true when all of them are here
+    if shoots then return true end
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") if not shelf then return false end
+    local t={}
+    for k in pairs(TREES) do
+        local src=shelf:FindFirstChild("r93_"..k..(winter and "_snow" or "")) if not src then return false end
+        t[k]={}
+        for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") then
+            local far=p.Name:find("far",1,true) and 2 or 1
+            local sa=p:FindFirstChildOfClass("SurfaceAppearance") if not sa and p.TextureID=="" then return false end
+            local c=p:Clone() c.Name="Tree" c.Anchored=true c.CanCollide=false c.CanTouch=false c.CanQuery=false c.Material=M.SmoothPlastic c.Color=Color3.new(1,1,1)
+            sa=c:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end
+            t[k][far]=c
+        end end
+        if not t[k][1] or not t[k][2] then return false end
+    end
+    shoots=t
+    -- what stands already is exchanged in place, a dozen a frame; the streets themselves are not built again
+    task.spawn(function() local n=0 for _,w in ipairs(waiting) do if w[1].Parent then local m=w[1].Parent w[1]:Destroy() G.shoot(m,w[2],w[3],w[4],w[5]) n+=1 if n%12==0 then task.wait() end end end table.clear(waiting) G.grown=n end)
+    return true
+end
+function G.shoot(m,t,h,id,q)
+    local k=h<14 and (G.winter and "fir" or "linden") or (id%7==3 or G.winter and id%5==1) and "fir" or LEAFY[1+id%#LEAFY]
+    local lod=(q or 1)>=2 and 1 or 2 local s=TREES[k][lod]
+    h*=k=="fir" and (h<14 and 1.05 or .98) or h<14 and 1.12 or .92+.08*math.sin(id*7)
+    local p=shoots[k][lod]:Clone()
+    p.Size=V(s[4],s[5],s[6])*h p.CFrame=t*CFrame.Angles(0,id*2.39,0)*C(-s[1]*h,s[2]*h,-s[3]*h) -- the import turns a model by half a turn
+    p.CastShadow=(G.quality or 2)>=2 and h>10 p.Parent=m G.count+=1
+    return p
+end
 function G.tree(m,t,h,id,q)
+    if shoots then return G.shoot(m,t,h,id,q) end
+    do local old=Instance.new("Model") old.Name="Crown" old.Parent=m waiting[#waiting+1]={old,t,h,id,q} m=old end
     local A,s,c=CFrame.Angles,math.sin,math.cos
     local sp=cultivars[1+id%#cultivars]
     local spread=sp[1]*(1+.17*s(19*id))
@@ -33569,6 +33894,7 @@ function NY.build(G,R,folder,progress)
     P(folder,plaza,377,.62,106,0xBDB4A1,stone)
     P(folder,plaza*C(0,.39,0),138,.3,62,0x64838C,M.Glass,.22)
     for j=-4,4 do
+        if j==0 and G.winter then continue end -- R93: the big tree stands here (module Winter)
         local f=plaza*C(j*37,0,-36)
         G.post(function()
         P(folder,f*C(0,18,0),.74,36,.74,brass,steel)
@@ -34133,6 +34459,10 @@ function NY.build(G,R,folder,progress)
                             P(m,pole*C(0,.8,0),1.3,1.6,1.3,0x50545A,steel)
                             P(m,pole*C(-side*4,26,0),9,.35,.51,charcoal,steel)
                             head(P(m,pole*C(-side*7,25.7,0),3,.25,.86,0xFFE5AD,glow),25.7)
+                            if G.winter and q>=2 and math.floor(along/85+.5)%2==0 then -- R93: a snowflake of light on every other post
+                                P(m,pole*C(side*1.1,18,0),2,.14,.14,charcoal,steel)
+                                for k=0,2 do P(m,pole*C(side*2.3,18,0)*A(0,0,k*pi/3),.17,4,.14,0xCFE8FF,glow) end
+                            end
                             end)
                         end
                     end
@@ -34608,7 +34938,7 @@ function NY.build(G,R,folder,progress)
         streetStats.wet=wet streetStats.variant=variant streetStats.road=roads[1]
         if G.night then G.night.update(x,z) end
         local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
-        local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))
+        local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))*(G.slim or 1)
         local candidates,newRevisions={},{}
         local spray=G.leafMesh~=nil
         -- An explicit new location/initial build still gets its full original synchronous setup.
@@ -36804,7 +37134,7 @@ a.driverVisualObj=obj a.driverVisualFlow=flow
         -- or a newly drawable outer band; never scan all distant traffic after a teleport.
         local radius=800
         local q=G.quality or 2
-        local seen=(215+q*109)*(.7+.15*math.clamp(G.range or 3,1,5))
+        local seen=(215+q*109)*(.7+.15*math.clamp(G.range or 3,1,5))*(G.slim or 1)
         local cap=seen*1.12+16
         if cap+150>radius then
             local spawn=seen*math.clamp(flow.reach or 1,.62,1)+16
@@ -37556,7 +37886,7 @@ pilotX,pilotZ=v.x,v.z
                 if d<1000^2 then n+=1 elseif not a.obj and d>1250^2 then far=far or a end
             end end
             if far and n<32+G.quality*10 then
-                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.quality*109)*(.7+.15*(G.range or 3)),1000)
+                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.quality*109)*(.7+.15*(G.range or 3))*(G.slim or 1),1000)
                 for i,a in ipairs(self.cars) do if a==far then table.remove(self.cars,i) self.cars[#self.cars+1]=a break end end -- another one next time
             end
         end
@@ -37634,7 +37964,7 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
             end
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
             if a.hidden and self.time<a.hidden or self.closed and a.kind~=9 then dist=1e12 end -- streets are closed for a race
-            local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))
+            local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))*(G.slim or 1)
             if a.obj then
                 local near=self.footMode==true and dist<170^2
                 if near~=(a.solid==a.obj) then a.solid=near and a.obj or nil solid(a.obj,near) end
@@ -40279,6 +40609,8 @@ for _,a in ipairs(require(store:WaitForChild("Copter")).assets) do CAR_ASSETS[#C
 for _,a in ipairs(require(store:WaitForChild("Guns")).ASSETS) do CAR_ASSETS[#CAR_ASSETS+1]=a end
 -- Keep the starting car first; the three small fashion models must not queue behind dozens of vehicles.
 -- The catalogue fails closed until the real source meshes arrive, independently of the general Ready flag.
+local Winter=require(store:WaitForChild("Winter")) if workspace:GetAttribute("NYDWinter")==nil then workspace:SetAttribute("NYDWinter",Winter.on()) end -- R93: one season for a server and everybody on it
+for i,a in ipairs(Winter.assets(workspace:GetAttribute("NYDWinter"))) do table.insert(CAR_ASSETS,1+i,a) end
 local fashionN=0
 for _,a in ipairs(Boutique.ASSETS) do if a[2]>0 then fashionN+=1 table.insert(CAR_ASSETS,1+fashionN,a) end end
 local shelf=Instance.new("Folder")
@@ -40820,7 +41152,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,n=#Players:GetPlayers()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,n=#Players:GetPlayers(),part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end
@@ -41875,6 +42207,11 @@ do
     ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
         seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
     if not ok then warn("[NYD] aurora: "..tostring(err)) end
+    -- R93: the New Year weeks
+    if workspace:GetAttribute("NYDWinter") then
+        ok,err=pcall(function() Atelier.winter=Winter.server({R=R,store=store,players=function() return Players:GetPlayers() end,profile=function(p) return profile[p] end,pay=function(p,sum) Economy.add(p,sum,"gift") end,touch=function(p) local pr=profile[p] if pr then pr.rev=(pr.rev or 0)+1 dirty[p]=true end end,note=function(p,text) footRemote:FireClient(p,"note",text) end}) end)
+        if not ok then warn("[NYD] winter: "..tostring(err)) end
+    end
     -- R91: the special collection for Robux
     ok,err=pcall(function() Atelier.perks=require(store:WaitForChild("Perks")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile,publish=publish,
         owner=function(p) return p.UserId==game.CreatorId or profile[p]~=nil and profile[p].boss==true end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
@@ -42225,7 +42562,7 @@ G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
 G.automatic=true
-G.autoBudget={}
+G.autoBudget,G.autoFoot={},{}
 local channel=root:WaitForChild("Drivers")
 -- Report script errors to the server's error log (R45); a few per session, duplicates once.
 do
@@ -42253,7 +42590,9 @@ local function readSettings()
     G.quality=G.automatic and G.auto or digit(100000)
 end
 pcall(readSettings)
+G.winter=workspace:GetAttribute("NYDWinter")==true or workspace:GetAttribute("NYDWinter")==nil and module("Winter").on(workspace:GetServerTimeNow())
 local R=module("Region")
+if G.winter then for _,p in ipairs(R.places) do if p.title=="Rockefeller Center" then p.desc="Новогодняя ёлка   •   подарок каждый день, снежки" end end end
 G.debrisSurface=function(x,z) if R.space then return R.space.sample(x,z) end end
 local D=module("Dynamics")
 local Motors=module("Motors")
@@ -43364,7 +43703,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R92" versionTag.Parent=hud
+versionTag.Text="NYD R93" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -44146,6 +44485,7 @@ local function render(delta)
     if G.gangs then G.safe("gangs",G.gangs.tick,math.min(delta,.1)) end
     if G.market then G.safe("market",G.market.tick,math.min(delta,.1)) end
     if G.cannon then G.safe("cannon",G.cannon.tick,math.min(delta,.1)) end
+    if G.snow then G.safe("winter",G.snow.tick,math.min(delta,.1)) end
     if G.yard then G.safe("yard",G.yard.frame,os.clock(),camera.CFrame.Position) end
     if G.convoy then G.safe("convoy",G.convoy.tick,math.min(delta,.12),walker,garage or trial.active or G.story and G.story.on) end
     if walker.x>R.origin+2750 or G.airport.active then G.safe("airport",G.airport.tick,walker,math.min(delta,.12)) if G.liberty then G.safe("airport gates",G.liberty.tick,walker.x-R.origin,walker.z,math.min(delta,.1)) end end
@@ -44154,6 +44494,12 @@ local function render(delta)
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
         G.autoQualityStep(G.autoBudget,G.quality,false,delta)
+        -- R93: who walks through the streets on a weak phone gets a lighter picture too (only downwards; up goes by driving)
+        do
+            local free=G.automatic and not G.limbo and not street.menu and not G.purchase and not G.opening and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") and not (G.photo and G.photo.active) and not (G.life and G.life.isOpen())
+            local q=G.autoQualityStep(G.autoFoot,G.quality,free==true,delta)
+            if q<G.quality then G.quality=q flow.quality=q prefs() elseif q>G.quality then G.autoFoot.quality=G.quality G.autoFoot.cooldown=0 end
+        end
         local _,hrp=character()
         now=now+math.min(.102,delta)
         v.speed=0
@@ -44176,7 +44522,7 @@ local function render(delta)
         pcall(mix.tick,mix,s_ or spec,v_ or v,delta,cameraMode==3 and not s_,s_==nil)
         mix.away=nil
         motion.tick(math.min(delta,.06),false,v,rig,nil)
-        light.rainTick(camera,G.limbo and player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach")
+        light.rainTick(camera,G.limbo and player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach",hrp and not G.limbo and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") and hrp.Position.Y<40 and hrp.Position.Y-3 or nil)
         return
     end
     if visiting then
@@ -44218,6 +44564,7 @@ local function render(delta)
     if camera~=workspace.CurrentCamera or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
+    if rig.cabin and rig.cabin.inside then G.wetcab=1 G.roofed=adaptation>.36 G.safe("wet",rig.cabin.wet,rig.cabin,v) else G.wetcab=0 end
     if G.hold then gas,turn,lock=0,0,true end
     v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
     v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
@@ -44355,7 +44702,7 @@ local function render(delta)
     if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
     motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf)
     G.muted=mix.muted
-    light.rainTick(camera,garage and G.studio or adaptation>.36)
+    light.rainTick(camera,garage and G.studio or adaptation>.36,not garage and v.y or nil)
     v.scrape=math.max((v.scrape or 0)-dt*1.6,(contact or v.obstacle and math.abs(v.speed)>14) and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
     if rig and rig.skin and rig.skin.bay then
         G.bayUpdate(rig.skin.bay,v)
@@ -44454,6 +44801,8 @@ do local ok,res=pcall(function() local wall return module("Liberty").client({G=G
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Market").client({G=G,R=R,player=player,street=street,Motors=Motors,Estate=module("Estate"),Works=module("Works"),palette=palette,freeze=G.freeze,car=function() return v end,
     garage=function() return G.estate and G.estate.garage() or {} end,look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,chime=function() mix:chime() end}) end) if ok then G.market=res else warn("[NYD] market: "..tostring(res)) end end
+task.spawn(function() for _=1,400 do if G.treeKit(G.winter) then return end task.wait(.6) end end) -- R93
+if G.winter then local ok,res=pcall(function() return module("Winter").client({G=G,R=R,player=player,street=street,store=root,button=function() return exitButton end,say=function(t) ui:message(t,4,now) end,chime=function() mix:chime() end}) end) if ok then G.snow=res else warn("[NYD] winter: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Aurora").client({G=G,player=player,mix=mix}) end) if ok then G.aurora=res else warn("[NYD] aurora: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Perks").client({G=G,player=player,street=street,Motors=Motors,palette=palette,freeze=G.freeze,message=function(t) ui:message(t,4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.perks=res else warn("[NYD] perks: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Gang").client({G=G,R=R,player=player,street=street,chime=function() mix:chime() end,
@@ -44624,11 +44973,14 @@ task.spawn(function()
             table.sort(frames)
             local slow=frames[math.max(1,math.floor(n*.95))]
             local mem=0 pcall(function() mem=game:GetService("Stats"):GetTotalMemoryUsageMb() end)
+            local part={} for k,tag in pairs({tex="GraphicsTexture",mesh="GraphicsMeshParts",inst="Instances",lua="LuaHeap",snd="Sounds",phy="PhysicsParts",script="Script",gui="Gui"}) do -- R93: what the memory of a device is spent on
+                pcall(function() part[k]=math.floor(game:GetService("Stats"):GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag[tag])) end)
+            end
             local cam=workspace.CurrentCamera
             pcall(function()
                 channel:FireServer("perf",{fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
                     q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
-                    foot=player:GetAttribute("OnFoot")==true})
+                    foot=player:GetAttribute("OnFoot")==true,part=part})
             end)
         end
         frames={}
@@ -44667,6 +45019,11 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
 
 
 

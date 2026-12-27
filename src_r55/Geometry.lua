@@ -99,6 +99,9 @@ function G.part(parent,cf,size,color,material,shape,trans,reflect)
     if shape and shape~="W" then p.Shape=shape end
     p.Size=size
     p.CFrame=cf
+    if G.winter then -- R93: snow lies on the lawns and the hedges (the wheels feel the ground as before: capture took the real one)
+        if material==M.Grass then color,material=0xD6DEE6,M.Snow elseif material==M.LeafyGrass then color=col(color):Lerp(Color3.fromRGB(232,239,246),.55) end
+    end
     p.Color=col(color)
     p.Material=material or smooth
     p.CastShadow=not (p.Material==M.Neon or trans or size.X*size.Y*size.Z<.14)
@@ -246,7 +249,45 @@ local cultivars={
  {.31,.52,0x4C623B,0x788749},{.23,.56,0x384E33,0x516844},
  {.39,.59,0x476039,0x758151},{.25,.78,0x455933,0x62743D},
  {.30,.61,0x485F4A,0x778958},{.38,.49,0x50592F,0x899656}}
+-- R93: trees with branches and leaves (tools/trees), one mesh each with one picture: lighter than the ten balls before and a real
+-- crown. In the New Year weeks the same trees come bare, with snow on the twigs. Until they have arrived the balls stand in.
+local TREES={plane={{-.0337,.5699,.0145,1.0093,1.1928,.9047},{-.0103,.5739,.0320,.9724,1.1965,.9994}},linden={{.0250,.5428,.0038,.8305,1.1357,.7426},{.0380,.5332,-.0276,.9647,1.1122,.8706}},
+    ash={{.0004,.5409,-.0235,.7867,1.1285,.8779},{.0404,.5560,.0467,.8862,1.1546,.8270}},fir={{.0034,.4767,.0036,.5203,1.0465,.5018},{-.0169,.4691,.0030,.5272,1.0618,.5682}}}
+local LEAFY={"plane","linden","ash","linden","plane"}
+local shoots local waiting={}
+function G.treeKit(winter) -- answers true when all of them are here
+    if shoots then return true end
+    local shelf=game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") if not shelf then return false end
+    local t={}
+    for k in pairs(TREES) do
+        local src=shelf:FindFirstChild("r93_"..k..(winter and "_snow" or "")) if not src then return false end
+        t[k]={}
+        for _,p in ipairs(src:GetDescendants()) do if p:IsA("MeshPart") then
+            local far=p.Name:find("far",1,true) and 2 or 1
+            local sa=p:FindFirstChildOfClass("SurfaceAppearance") if not sa and p.TextureID=="" then return false end
+            local c=p:Clone() c.Name="Tree" c.Anchored=true c.CanCollide=false c.CanTouch=false c.CanQuery=false c.Material=M.SmoothPlastic c.Color=Color3.new(1,1,1)
+            sa=c:FindFirstChildOfClass("SurfaceAppearance") if sa then pcall(function() sa.AlphaMode=Enum.AlphaMode.Transparency end) end
+            t[k][far]=c
+        end end
+        if not t[k][1] or not t[k][2] then return false end
+    end
+    shoots=t
+    -- what stands already is exchanged in place, a dozen a frame; the streets themselves are not built again
+    task.spawn(function() local n=0 for _,w in ipairs(waiting) do if w[1].Parent then local m=w[1].Parent w[1]:Destroy() G.shoot(m,w[2],w[3],w[4],w[5]) n+=1 if n%12==0 then task.wait() end end end table.clear(waiting) G.grown=n end)
+    return true
+end
+function G.shoot(m,t,h,id,q)
+    local k=h<14 and (G.winter and "fir" or "linden") or (id%7==3 or G.winter and id%5==1) and "fir" or LEAFY[1+id%#LEAFY]
+    local lod=(q or 1)>=2 and 1 or 2 local s=TREES[k][lod]
+    h*=k=="fir" and (h<14 and 1.05 or .98) or h<14 and 1.12 or .92+.08*math.sin(id*7)
+    local p=shoots[k][lod]:Clone()
+    p.Size=V(s[4],s[5],s[6])*h p.CFrame=t*CFrame.Angles(0,id*2.39,0)*C(-s[1]*h,s[2]*h,-s[3]*h) -- the import turns a model by half a turn
+    p.CastShadow=(G.quality or 2)>=2 and h>10 p.Parent=m G.count+=1
+    return p
+end
 function G.tree(m,t,h,id,q)
+    if shoots then return G.shoot(m,t,h,id,q) end
+    do local old=Instance.new("Model") old.Name="Crown" old.Parent=m waiting[#waiting+1]={old,t,h,id,q} m=old end
     local A,s,c=CFrame.Angles,math.sin,math.cos
     local sp=cultivars[1+id%#cultivars]
     local spread=sp[1]*(1+.17*s(19*id))
