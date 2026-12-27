@@ -136,7 +136,7 @@ for _,c in ipairs(street) do
     local top=c[9]
     local gears={}
     for j,f in ipairs({.2,.36,.52,.68,.84,1}) do gears[j]=math.floor(top*f) end
-    table.insert(M,like(2,{name=c[1],title=c[2],series=c[3],mass=c[12] or ({VAN=2600,BOX=2300,LB85=1900,CQ89=1850,SW80=1650})[c[1]] or 1600,kind="МАШИНА С УЛИЦЫ",
+    table.insert(M,like(2,{name=c[1],title=c[2],series=c[3],mass=c[12] or ({VAN=2600,BOX=2300,LB85=1900,CQ89=1850,SW80=1650,CAB=1840,PATROL=1900,SALOON=1760,SEDAN=1240,LT80=1480,URBAN=1190})[c[1]] or 1600,kind="МАШИНА С УЛИЦЫ",
         street=true,steal=true,fence=c[11] or ({CAB=2300,SEDAN=2600,VAN=3800,BOX=3600,SALOON=6200,PATROL=8800,LT80=3300,SW80=3900,URBAN=3500,LB85=4900,CQ89=4100})[c[1]],color=1,paint=c[4],asset=c[5],id="street_"..c[5],price=9000,hidden=true,
         top=top,accel=c[10],grip=.95,slide=1.05,red=6000,tone=.9,gears=gears,rad=c[8],track=c[6],axle=c[7],belly=.6,eye=4.1,seat=.9}))
 end

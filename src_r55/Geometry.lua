@@ -2261,7 +2261,7 @@ function G.importSkin3(rig,s,color,kit)
         end
         if G.mods and G.dressMods then G.dressMods(p,e,G.mods,s.asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil -- R81: doors never had a skeleton in any of the files
         -- A skinned source surface still needs its true named rest lattice in rigid mode.
         -- Retain the renderer's skeleton, not a deformation record. Never expand this to the legacy fleet.
 local rest=rigid and p.HasSkinnedMesh
@@ -2513,7 +2513,7 @@ function G.trafficModel3(name,paint,driver,mods,buildSlice)
         dress3(p,e,color)
         if mods and G.dressMods then G.dressMods(p,e,mods,asset) end
         p.CFrame=origin*e.cf
-        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.caliperCorner~=nil
+        local rigid=kit.rigid or G.softBody==false or e.kind=="helm" or e.kind=="door" or e.caliperCorner~=nil -- R81: doors never had a skeleton in any of the files
 local rest=rigid and p.HasSkinnedMesh
         local list,canceled
         if not rigid or rest then list,canceled=partBones(p,e,origin,kit.meta.grid,cell,kit.scale,buildSlice) else list={} end
