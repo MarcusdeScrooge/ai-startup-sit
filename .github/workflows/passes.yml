@@ -1,0 +1,26 @@
+name: Game passes
+
+on:
+  push:
+    branches: ['nyd/assets']
+    paths: ['assets/passes.json', '.github/passes.py', '.github/workflows/passes.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyd-passes
+  cancel-in-progress: false
+
+jobs:
+  passes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: List and create
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 -u .github/passes.py
