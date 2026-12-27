@@ -1,4 +1,4 @@
-local PART={start=true,crash81=true}
+local PART={start=true,softlock=true,mapfilter64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4391,6 +4391,24 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("softlock",function()
+local function cab()return rig and rig.cabin and rig.cabin.inside==true end
+local function hid()local n=0 for _,k in ipairs(rig.skin and rig.skin.parts or{})do if k.part.LocalTransparencyModifier>.9 then n+=1 end end return n end
+wait_(1)player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")G.estateNet:FireServer("drive","kanzo")wait_(2)
+place({x=R.origin-640+4.6,y=0,z=2400,yaw=0})v.speed=0 wait_(1)
+cameraMode=3 setMode()local t=os.clock()while not cab()and os.clock()-t<30 do wait_(1)end
+report("cockpit: cabin",cab(),"body parts hidden",hid())
+G.photo.open()frames(4)report("photo from the cockpit: open",G.photo.active,"cabin",cab(),"hidden",hid())G.photo.close()frames(3)report("  back: cabin",cab())
+footAction()wait_(1.5)report("got out of the cockpit view: foot",street.on,"cabin",cab(),"hidden",hid())
+G.photo.open()frames(4)report("photo on foot",G.photo.active,"menu",street.menu)
+player:SetAttribute("OnFoot",false)task.wait(.1)frames(3)report("taken away meanwhile: photo",G.photo.active,"menu",street.menu,"screen",pg.NYDPhoto.Enabled,"cabin again",cab())
+cameraMode=1 setMode()
+local pr=H.profile[me]H.profile[me]=nil H.career.leave(me)H.career.join(me)me:SetAttribute("Level",nil)
+root:WaitForChild("CareerNet"):FireServer("hello")task.wait(1.2)local before=me:GetAttribute("Level")H.profile[me]=pr task.wait(1.6)
+report("early hello: level before the save",before,"after",me:GetAttribute("Level"))
+local d=dataStore("NYD_Wallet_1")d:SetAsync("u424242",{cash=5150,owned={"kanzo"},life={}})
+local ok,e=pcall(H.loadWallet,{UserId=424242})local x=d:GetAsync("u424242")report("left while loading:",ok,e,"cash",x and x.cash,"lock",x and x.lock~=nil)
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4475,62 +4493,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("crash81",function() 
-local X=R.origin local function pick(name)for i,m in ipairs(Motors)do if m.name==name then return i end end end
-local PROPS={"Color","Material","MaterialVariant","Transparency","Reflectance","DoubleSided","Size","CastShadow","LocalTransparencyModifier"}
-local function watch(list) 
-local w={n=0,what={},c={}}
-local function note(p,k)w.n+=1 w.what[k]=(w.what[k]or 0)+1 w.first=w.first or(p.Name.." "..k)end
-for _,p in ipairs(list)do if p:IsA("MeshPart")then for _,k in ipairs(PROPS)do w.c[#w.c+1]=p:GetPropertyChangedSignal(k):Connect(function()note(p,k)end)end
-w.c[#w.c+1]=p.ChildAdded:Connect(function(c)note(p,"+"..c.ClassName)end)w.c[#w.c+1]=p.AncestryChanged:Connect(function()note(p,"parent")end)end end
-function w.stop()task.wait()for _,c in ipairs(w.c)do c:Disconnect()end local o={}for k,n in pairs(w.what)do o[#o+1]=k.." "..n end return w.n,table.concat(o,", ").." "..(w.first or "")end
-return w end
-local function straight(speed,x,z,yaw)place({x=x,y=0,z=z,yaw=yaw})flow.protect=flow.time+30 v.kx=nil v.kz=nil v.twist=0 v.speed=0 keys={}down={}frames(3)v.speed=speed v.travel=v.yaw v.cool=0 end
-for _,name in ipairs({"SOVEREIGN","VETRA","GELANDE","ORBIT"})do for _,speed in ipairs({50,100,190})do
-index=pick(name)spawn()straight(0,X-640+4,1500,math.pi/2)local w=watch(rig.body:GetDescendants())local bones=0
-v.speed=speed local tilt,high,hop,s0,t,gone=0,0,0,v.serial,0,nil
-for i=1,150 do frames(1,1/60)if v.serial>s0 then t+=1 local b=rig.bodyCF tilt=math.max(tilt,math.abs(b.LookVector.Y))high=math.max(high,b.Position.Y)hop=math.max(hop,v.hop and v.hop.a or 0)end if v.tumble then gone=true end end
-local n,what=w.stop()
-report("CRASH81 wall",name,speed,"force",v.hit and math.floor(v.hit.power),v.hit and v.hit.kind,string.format("nose down %.1f deg, body up to %.2f, tail jumped %.1f deg, shorter by %.2f, wheels lost %d, failed %s, left speed %.0f, dents %d, looks changed %d %s",math.deg(math.asin(math.min(1,tilt))),high,math.deg(hop),v.cutF or 0,v.limp,tostring(v.failed),v.speed,#rig.skin.dents,n,what))
-assert(v.serial>s0,"no crash")assert(not gone and tilt<.26,"it stood on its nose")assert(n==0,"a piece of the body changed its look: "..what)
-local moved=0 for _,b in ipairs(rig.skin.bones)do if b.bone.Transform.Position.Magnitude>.2 then moved+=1 end end do local g=rig.skin.meta.grid local F=rig.skin.field local off=0 for k=1,#rig.skin.bones,37 do local b=rig.skin.bones[k]local rest=Vector3.new(g.x[b.ix],g.y[b.iy],g.z[b.iz])local at=rig.body:GetPivot():PointToObjectSpace(b.bone.TransformedWorldCFrame.Position)if at.Y>-40 then off=math.max(off,(at-rest-F[b.ix][b.iy][b.iz].d).Magnitude)end end assert(off<.03,"a joint stands beside its place by "..off)end assert(speed<60 or moved>20,"the sheet did not bend")
-end end
-index=pick("SOVEREIGN")spawn()straight(80,X-640+4.6,2300,0)local w=watch(rig.body:GetDescendants())light.filter={hour=22}applyDay(true)local seen={}for i=1,200 do keys={}down={}if i%40<15 then down[Enum.KeyCode.S]=true else down[Enum.KeyCode.W]=true end flow.protect=flow.time+9 frames(1,1/60)for _,q in ipairs(rig.skin.sets)do if q.kind=="lamp"then seen[q.cur]=true end end if i==100 then light.filter={hour=12}applyDay(true)end end down={}
-local n,what=w.stop()report("CRASH81 lamps shown",seen.off,seen.on,seen.brake,"looks changed",n,what)assert(seen.off and seen.on and seen.brake and n==0,"lamps")
-for _,q in ipairs(rig.skin.sets)do local p=q.parts[q.cur]local at=rig.body:GetPivot():ToObjectSpace(p.CFrame).Position assert((at-q.cf.Position).Magnitude<.05,"a lamp lies beside its place "..p.Name)for s,o in pairs(q.parts)do if s~=q.cur then assert((o.Position-p.Position).Magnitude>50,"a spare lamp is in the picture")end end end
-light.filter=nil applyDay(true)
-for _,q in ipairs({{"SOVEREIGN","taxi_t3",1840},{"VETRA","ambul_t3",2600},{"SOVEREIGN","corolla_t3",1240},{"VETRA","corolla_t3",1240},{"MAYWALD","kiri_t3",1250}})do
-index=pick(q[1])spawn()straight(0,X-640+4.6,2000,0)flow.enabled=true flow.protect=flow.time+99 frames(20)
-local a for _=1,80 do for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and not c.free and c.kind~=9 then a=c break end end if a then break end frames(6,1/30)task.wait(.05)end assert(a,"no street car")
-for _,c in ipairs(flow.cars)do if c~=a and c.obj then c.hidden=flow.time+60 end end
-local dims=a.dims assert(dims,"no measures of the street car")a.mass=q[3]a.wreck=nil a.hits=nil a.free={x=v.x,z=v.z-40,yaw=0,vx=0,vz=0,w=0,rest=0,t=0}a.x,a.z,a.yaw=v.x,v.z-40,0
-local w=watch(a.obj:GetDescendants())flow.protect=0 v.cool=0 v.speed=100 local s0=v.serial local mine,his
-for i=1,60 do local was=v.speed frames(1,1/60)if v.serial>s0 and not mine then mine=v.speed his=a.free and math.sqrt(a.free.vx^2+a.free.vz^2)or 0 break end end
-local before,after=100*spec.mass,(mine or 0)*spec.mass+(his or 0)*q[3]local nose=(-rig.skin.meta.dims.front)+(dims.rear)local z0=a.z frames(150,1/60)local n,what=w.stop()
-report("CRASH81 weight",q[1],spec.mass,"into",q[2],q[3],string.format("at 100: goes on with %.0f, the other gets %.0f, momentum kept %.2f, pushed %.0f studs, looks changed %d %s",mine or -1,his or -1,after/before,math.abs(a.z-z0),n,what))
-assert(mine and math.abs(after/before-1)<.09,"momentum")assert(n==0,"looks of the street car changed "..what)a.free=nil a.wreck=nil a.hidden=flow.time+9 frames(3)
-end
-report("CRASH81 heavy goes on, light stops: see above")
-index=pick("SOVEREIGN")spawn()local post,heads=nil,0 straight(0,X-640+4.6,1500,0)frames(20)
-R.space.each(function(o)if o.post and not o.off and o.a<1 and o.b<1 then heads+=1 local d=(o.x-v.x)^2+(o.z-v.z)^2 if not post or d<post.d then post={o=o,d=d}end end end)assert(post,"no posts")report("CRASH81 posts that can fall",heads)
-do local o=post.o local best for _,yaw in ipairs({0,math.pi/2,math.pi,-math.pi/2})do local free=true for k=1,9 do local px,pz=o.x-math.sin(yaw)*k*7,o.z+math.cos(yaw)*k*7 if R.space.push(px,pz,0,yaw,7.7)>0 and k>1 then free=false end end if free then best=yaw break end end assert(best,"no way to the post")
-local top=o.post[1]local up0=top.CFrame straight(0,o.x-math.sin(best)*50,o.z+math.cos(best)*50,best)local s0=v.serial v.speed=95 v.travel=v.yaw local tilt=0 for i=1,100 do frames(1,1/60)tilt=math.max(tilt,math.abs(rig.bodyCF.LookVector.Y))end
-report("CRASH81 post",#o.post,"parts, speed after",math.floor(v.speed),"hit",v.serial>s0 and math.floor(v.hit.power),v.hit and v.hit.kind,"down",G.postsDown(),string.format("post up vector %.2f, car nose %.2f",top.CFrame.UpVector.Y,tilt))assert(o.off and G.postsDown()>=1 and v.speed>40 and v.speed<95 and tilt<.2,"post")
-frames(60,1/30)assert(math.abs(top.CFrame.UpVector.Y)<.5,"the post did not fall")frames(420,1/30)report("CRASH81 post later","there",top.Parent~=nil,"seen through",top.Transparency,"down",G.postsDown())assert(top.Parent==nil or top.Transparency>.9 or not o.off,"it still lies there")place({x=X-640+4.6,y=0,z=2900,yaw=0})flow.protect=flow.time+9 frames(20,1/30)
-report("CRASH81 post stands again",not o.off or top.Parent==nil,(top.CFrame.Position-up0.Position).Magnitude,G.postsDown())assert(G.postsDown()==0)end
-do local g for i,q in ipairs(R.greens)do if R.greenUse(i)=="parking"then g=q break end end assert(g,"no car park")index=pick("SOVEREIGN")spawn()local cx,cz=X+(g[1]+g[3])/2,(g[2]+g[4])/2 straight(0,cx,cz,0)flow.protect=flow.time+99 local box for _=1,60 do frames(20,1/30)task.wait(.05)box=nil R.space.each(function(o)if o.parked and not o.off and(o.x-cx)^2+(o.z-cz)^2<160^2 and(not box or(o.x-cx)^2+(o.z-cz)^2<(box.x-cx)^2+(box.z-cz)^2)then box=o end end)if box then break end end assert(box,"no parked car stands there")
-local yaw=math.atan2(box.v,box.u)local bx,bz=box.x,box.z local best for _,y in ipairs({yaw,yaw+math.pi,yaw+math.pi/2,yaw-math.pi/2})do local free=true for k=3,6 do if R.space.push(bx-math.sin(y)*k*7,bz+math.cos(y)*k*7,0,y,7.7)>0 then free=false end end if free then best=y break end end assert(best,"no way to the parked car")
-straight(0,bx-math.sin(best)*34,bz+math.cos(best)*34,best)flow.protect=0 local s0=v.serial v.speed=80 v.travel=v.yaw local after for i=1,150 do frames(1,1/60)if v.serial>s0 and not after then after=v.speed end end local k=flow.loose and flow.loose[#flow.loose]
-report("CRASH81 parked car",k and k.parked and "gave way"or "stood like a wall","my speed after",after and math.floor(after),"it moved",k and string.format("%.1f studs, mass %d, rests %.1f s",math.sqrt((k.x-bx)^2+(k.z-bz)^2),k.mass,k.free and k.free.rest or 0),"old place free",box.off==true)assert(k and k.parked and after and after>25 and(k.x-bx)^2+(k.z-bz)^2>9 and box.off,"parked car")
-local at=k.obj:GetPivot().Position assert(math.abs(at.X-k.x)+math.abs(at.Z-k.z)<1.5,"the model is somewhere else")place({x=X-640+4.6,y=0,z=2900,yaw=0})flow.protect=flow.time+9 frames(60,1/30)task.wait(.2)frames(20,1/30)assert(k.gone and not k.parked.body,"the pushed car was not put away")end
-for _,name in ipairs({"SOVEREIGN","VETRA","GELANDE"})do for _,s in ipairs({84,110,140})do index=pick(name)spawn()local e do for _,q in ipairs(R.edges)do if q.k==4 and q.len>500 and(not e or q.curb>e.curb)then e=q end end end local yaw=math.atan2(e.dx,-e.dz)place({x=e.a.x+e.dx*250,y=0,z=e.a.z+e.dz*250,yaw=yaw})flow.protect=flow.time+9 flow.enabled=false frames(3)v.speed=0 v.cool=0 D.impact(v,80,-1,.1,"traffic")D.setVelocity(v,math.cos(yaw)*s,math.sin(yaw)*s)local x0,z0=v.x,v.z local rolls,high,nose,t=false,0,0,0
-for k=1,300 do frames(1,1/60)if v.tumble then rolls=true local f=v.tumble.frame high=math.max(high,v.tumble.b.p.Y)nose=math.max(nose,math.abs(f.LookVector.Y))t=k/60 elseif rolls then break end end
-report("CRASH81 roll",name,s,"rolled",rolls,string.format("middle up to %.1f (rest %.1f), nose %.2f, %.1f s, moved %.0f",high,rig.skin.meta.dims.height*.4,nose,t,math.sqrt((v.x-x0)^2+(v.z-z0)^2)))assert(high<6.5 and nose<.2,"it flies")end end flow.enabled=true
-do index=1 spawn()straight(0,X-640+13,1450,math.pi)local net=remote("Drivers")local x,z=X-640+40,1440 local function send(d)net.OnClientEvent:Fire(777002,x,0,z,.4,0,3,0x9A1C1C,d)end for _=1,40 do send(0)frames(1)task.wait(.03)if flow.remote[777002]and flow.remote[777002].obj then break end end local a=flow.remote[777002]assert(a and a.obj,"no car of the other player")local obj=a.obj local w=watch(obj:GetDescendants())for _=1,8 do send(3*4^5+2*4^4)frames(1)task.wait(.05)end local n,what=w.stop()local rec=G.trafficSkins[obj]
-report("CRASH81 other player",a.obj==obj and "same car"or "built anew","dents",rec and#rec.dents,"looks changed",n,what)assert(a.obj==obj and rec and#rec.dents>=1 and n==0,"other player's car")end
-do local list={}R.space.each(function(o)if not o.kind and not o.post and o.a<1.1 and o.b<1.1 and o.top-o.base>6 and not o.wood and not o.parked then local k=string.format("%.2f x %.2f x %.1f",o.a*2,o.b*2,o.top-o.base)local q=list[k]or{n=0,x=o.x-X,z=o.z}list[k]=q q.n+=1 end end)local out={}for k,q in pairs(list)do out[#out+1]={k=k,q=q}end table.sort(out,function(a,b)return a.q.n>b.q.n end)for i=1,math.min(24,#out)do report("CRASH81 thin",out[i].k,out[i].q.n,"at",math.floor(out[i].q.x),math.floor(out[i].q.z))end end
-report("CRASH81 PASS")
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4556,6 +4518,105 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("mapfilter64",function()
+local L=assert(G.life)local pr=assert(H.profile[me])
+local oldDaily,oldQuality=pr.daily,G.quality pr.daily=math.floor(os.time()/86400)
+index=1 spawn()G.placeExit()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})wait_(1.5)
+local priorNav,priorManual=L.nav,L.manual local beforeFilter=L.mapFilter local before=pr.cash
+local points={}for _,s in ipairs(R.extra)do if not module("Atlas").QUIET[s.kind]then points[#points+1]=s end end local count=#points assert(count>45,"expected real city places")
+local groupCounts={}local by={}
+for _,s in ipairs(points)do by[s.id]=s groupCounts[s.group]=(groupCounts[s.group]or 0)+1 end
+local function rect(f)
+local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
+local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
+for _,n in ipairs(chain)do
+local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
+local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
+if ns then fw*=ns.Scale fh*=ns.Scale end
+x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
+if ns then ss*=ns.Scale end w,h=fw,fh
+end return{x,y,x+w,y+h}
+end
+local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
+local function bounded(a,why)
+local ok=a[1]>=-.5 and a[2]>=-.5 and a[3]<=VIEW.X+.5 and a[4]<=VIEW.Y+.5
+if not ok then report("MAPFILTER64 bounds diagnostic",why or "element",table.concat(a,","),"viewport",VIEW.X,VIEW.Y)end
+assert(ok,"map element outside screen "..tostring(why))
+end
+local shot,pics=shooter()
+local g=assert(pg:FindFirstChild("NYDLife"))
+for _,q in ipairs({{"phone",Vector2.new(844,390),1},{"tablet",Vector2.new(1180,820),4},{"portrait",Vector2.new(390,844),1}})do
+VIEW=q[2]G.quality=q[3]frames(4)if L.isOpen()then L.close()end L.go(nil)L.mapFilter="all"
+local t=os.clock()L.open()local build=os.clock()-t frames(3)
+local root=assert(g:FindFirstChild("CityMap",true),"city map not open")
+local function ui_(n)local f=assert(root:FindFirstChild(n,true),"missing "..n)return f end
+local At=module("Atlas")local list=ui_("MapPlaces")
+local M_=L.mapObject()assert(M_,"no map object")
+local function visible()local set={}for _,s in ipairs(points)do set[s.id]=ui_("MapIcon_"..s.id).Visible end return set end
+local all=visible()for _,s in ipairs(points)do assert(all[s.id],"hidden at the start "..s.id)local pin=ui_("MapIcon_"..s.id)assert(pin.Text==""and pin:FindFirstChild("Drawing"),"a sign with letters "..s.id)end
+local buttons={ui_("MapClose"),ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
+for i=1,3 do buttons[#buttons+1]=ui_("MapZoom_"..i)end
+for i,b in ipairs(buttons)do
+local a=rect(b)bounded(a,b.Name)assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
+for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"map controls overlap "..b.Name.." "..buttons[j].Name)end
+end
+local kinds={}for _,s in ipairs(points)do local k=At.kind(s)assert(At.BY[k],"no sign for "..s.kind)kinds[k]=(kinds[k]or 0)+1 end
+for k in pairs(kinds)do local a=rect(ui_("MapKind_"..k))assert(a[4]-a[2]>=39.9,"small line "..k)end
+shot(q[1]=="phone"and "phone_map"or q[1]=="tablet"and "land_map"or "port_map")
+if q[1]=="tablet"then
+L.pick(by.bank)M_.glide(by.bank.p.X,by.bank.p.Z,1.7)local t2=os.clock()while os.clock()-t2<1.6 do frames(1)task.wait()end shot("land_mapbank")L.pick(nil)
+end
+L.filterMap("near")local near_=visible()local n=0 for _,on in pairs(near_)do if on then n+=1 end end assert(n==12,"nearest "..n)
+local rows={}for _,r in ipairs(list:GetChildren())do local id=r.Name:match("^MapRow_(.+)$")if id then rows[#rows+1]={r=r,s=by[id]}end end
+table.sort(rows,function(a_,b_)return a_.r.Position.Y.Offset<b_.r.Position.Y.Offset end)
+local x,z=v.x,v.z local expected=table.clone(points)local function distance(s)return(s.p.X-x)^2+(s.p.Z-z)^2 end
+table.sort(expected,function(a,b)local da,db=distance(a),distance(b)return da==db and a.id<b.id or da<db end)
+assert(#rows==12)for i,r in ipairs(rows)do assert(r.s==expected[i],"nearest list order")assert(near_[r.s.id])end
+for _,group in ipairs({"ПОДРАБОТКИ","АКТИВНОСТИ"})do L.filterMap(group)local vis=visible()for _,s in ipairs(points)do assert(vis[s.id]==(At.BY[At.kind(s)].group==group),"wrong sign in "..group.." "..s.id)end end
+L.filterMap("invalid")assert(L.mapFilter=="АКТИВНОСТИ","invalid filter accepted")
+local target=assert(by.bank)L.go(target,true)L.pick(target)frames(2)
+assert(ui_("MapIcon_bank").Visible and ui_("MapPlaceCard").Visible and L.nav==target,"destination lost")
+local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute"))bounded(card,"MapPlaceCard")bounded(go,"MapRoute")
+assert(go[4]-go[2]>=39.9 and go[3]-go[1]>=39.9 and go[1]>=card[1]and go[2]>=card[2]and go[3]<=card[3]+.5 and go[4]<=card[4]+.5,"route target outside card/small")
+for _,b2 in ipairs(buttons)do assert(not overlap(card,rect(b2)),"card covers "..b2.Name)end
+local parts=0 for _,f in ipairs(ui_("MapSheet"):GetChildren())do if f.Name=="MapWayPart"then parts+=1 end end assert(parts>=1,"no line to the goal")
+if q[1]~="tablet"then shot(q[1]=="phone"and "phone_mapcard"or "port_mapcard")end
+L.go(nil)M_.mark(R.origin+500,2000)frames(3)assert(L.nav and L.nav.kind=="mark"and ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="mark","mark not set")M_.mark(R.origin-500,2900)frames(2)assert(math.abs(L.nav.p.X-(R.origin-500))<.1)L.go(nil)frames(3)assert(not ui_("MapRoutePin").Visible,"mark not removed")
+local custom={kind="frame",name="ГОРОДСКОЙ КАДР",icon="📷",p=Vector3.new(R.origin+2930,0,365)}L.go(custom,true)L.pick(custom)frames(3)assert(ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="frame","custom map endpoint hidden")L.go(nil)
+local homeGate=G.estate.homeGate()local homeRoute={kind="home",icon="🏠",name=homeGate.f.title,p=homeGate.p}L.go(homeRoute,true)L.pick(homeRoute)assert(ui_("MapRoutePin").Visible,"home route without a flat")L.go(nil)frames(3)
+M_.zoomBy(.1)local far=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then far+=1 end end
+M_.zoomBy(20)local close_=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then close_+=1 end end
+report("MAPFILTER64 tiles from afar",far,"near by",close_)assert(close_>=1 and close_<=6)
+L.filterMap("all")for _=1,3 do L.filterMap("near")L.filterMap("ПОДРАБОТКИ")end
+L.close()assert(not root.Parent and not L.isOpen(),"map close leaked root")
+L.open()local again=assert(g:FindFirstChild("CityMap",true))assert(L.mapFilter=="ПОДРАБОТКИ"and again:FindFirstChild("MapKind_taxi",true),"session filter not retained")L.close()
+report("MAPFILTER64",q[1],"points",count,string.format("build %.1fms",build*1000))
+end
+do 
+ui.radar.noPlan=true place({x=R.origin-640+13,y=0,z=1500,yaw=2.4})L.go(by.store5 or by.bank,true)player:SetAttribute("Wanted",2)for q=1,260 do v.speed=40 flow.protect=flow.time+3 frames(1,1/30,20)end
+report("MAPFILTER64 police dots on the small map",#street.cops)
+for _,q in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)}})do VIEW=q[2]frames(8)shot(q[1].."_minimap")end L.go(nil)player:SetAttribute("Wanted",0)frames(3)
+end
+VIEW=Vector2.new(844,390)frames(3)player:SetAttribute("Wanted",0)
+G.estateNet:FireServer("home")wait_(1.5)
+local room=player:GetAttribute("InApartment")assert(type(room)=="string","home arrival missing")
+local gate for _,g_ in ipairs(G.estate.gates)do if g_.f.id==room then gate=g_ break end end assert(gate,"actual home gate absent")
+L.mapFilter="near"L.open()frames(3)local mapRoot=assert(g:FindFirstChild("CityMap",true),"map at home missing")
+assert(mapRoot:FindFirstChild("MapExitHint",true).Visible,"indoor map exit hint absent")
+local list=assert(mapRoot:FindFirstChild("MapPlaces",true))local actual={}
+for _,r in ipairs(list:GetChildren())do if r:IsA("TextButton")and r.Name:find("^MapRow_")then actual[#actual+1]=r end end
+table.sort(actual,function(a,b)return a.Position.Y.Offset<b.Position.Y.Offset end)
+local expected=table.clone(points)
+local function d2(s)return(s.p.X-gate.p.X)^2+(s.p.Z-gate.p.Z)^2 end
+table.sort(expected,function(a,b)local da,db=d2(a),d2(b)return da==db and a.id<b.id or da<db end)
+assert(#actual==12,"home nearest count")
+for i,r in ipairs(actual)do assert(r.Name=="MapRow_"..expected[i].id,"indoor nearest from wrong coordinate")end
+report("MAPFILTER64 home exit anchor",room,expected[1].id)
+L.close()L.mapFilter=beforeFilter L.go(priorNav,priorManual)G.quality=oldQuality
+assert(pr.cash==before,"map modified wallet")pr.daily=oldDaily
+_G.DUMP=table.concat(pics,"\n")
+report("MAPFILTER64 PASS all groups, sorted nearest, pin visibility, active route, three sizes and cleanup")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)

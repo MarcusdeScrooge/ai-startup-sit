@@ -1,4 +1,4 @@
-local PART={start=true,rob=true,solid=true,save=true}
+local PART={start=true,night80=true,text80=true,sound80=true,villa80=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4391,22 +4391,6 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
-guard("save",function()
-local d=dataStore("NYD_Wallet_1")local k="u"..me.UserId
-wait_(1)report("save on arrival",d["GetAsync"](d,k)~=nil and(d:GetAsync(k).fresh and "new player"or "written"),"lock",d:GetAsync(k).lock~=nil)
-local pr=H.profile[me]pr.cash=777777 pr.owned.braunhof=true H.dirty[me]=true H.saveWallet(me)
-report("saved cash",d:GetAsync(k).cash,"locked",d:GetAsync(k).lock~=nil)
-local other={cash=5000,owned={"kanzo"},life={},lock={id="another",t=os.time()}}d:SetAsync(k,other)
-H.dirty[me]=true pr.cash=999 H.saveWallet(me)report("no writing over another server's save",d:GetAsync(k).cash==5000,"wallet is temporary",me:GetAttribute("WalletTemporary"))
-local done=false H.profile[me]=nil task.spawn(function()H.loadWallet(me)done=true end)
-task.wait(2)report("waits while the other server holds it",not done)
-d:SetAsync(k,{cash=6400,owned={"kanzo","miravo"},life={home="studio"}})local t=os.clock()while not done and os.clock()-t<20 do task.wait(.2)end
-report("then loads its last word",done,H.profile[me]and H.profile[me].cash,H.profile[me]and H.profile[me].owned.miravo,"temporary",me:GetAttribute("WalletTemporary"))
-H.saveWallet(me,true)report("lock given back on leaving",d:GetAsync(k).lock==nil,"cash",d:GetAsync(k).cash)
-d:SetAsync(k,{cash=6400,owned={},lock={id="dead",t=os.time()-400}})done=false H.profile[me]=nil t=os.clock()H.loadWallet(me)report("a crashed server's lock is ignored after",string.format("%.1f s",os.clock()-t))
-d:SetAsync(k,{cash=1000,owned={"kanzo","ak","prism","tube","mod_ak_scope","mod_saiga_heavy"},gear={akoptic="mod_ak_scope"},life={guns={ak={on={muz="pbs",opt="nonsense"},own={pbs=true}}}}})H.profile[me]=nil H.loadWallet(me)do local q=H.profile[me]report("old weapons and parts paid back: cash",q.cash,"expected",1000+3200+12500+800+2400,"ak kept",q.owned.ak,"prism",q.owned.prism,"part kept",q.life.guns.ak.own.pbs)H.dirty[me]=true H.saveWallet(me)H.profile[me]=nil H.loadWallet(me)report("second visit: cash",H.profile[me].cash)end
-d:SetAsync(k,"rubbish")H.profile[me]=nil H.loadWallet(me)report("a broken save is not written over",d:GetAsync(k)=="rubbish","temporary",me:GetAttribute("WalletTemporary"))H.dirty[me]=true H.saveWallet(me,true)report("still",d:GetAsync(k)=="rubbish")
-end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4490,31 +4474,67 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("solid",function() 
-index=1 for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
-for _,unit in ipairs({"patrol","heavy","swat"})do
-local n=({patrol=3,heavy=3,swat=4})[unit]chase.clear()player:SetAttribute("Wanted",n)local k_
-for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
-assert(k_,"no "..unit)
-for _,sp in ipairs({22,60,110})do for _,dead in ipairs({false,true})do
-flow.enabled=false
-for _,k in ipairs(street.cops)do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
-k_.out=1e9 k_.dead=dead or nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=dead and math.pi/2 or math.pi k_.v.speed=0
-place({x=R.origin-640+13,y=0,z=1455,yaw=math.pi})v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi for i=1,6 do v.damage[i]=0 end
-local x0,z0=k_.v.x,k_.v.z local inside,through=0,false
-for q=1,75 do v.yaw=v.yaw if q<30 and v.speed<sp and v.serial==0 then v.speed=sp end rt=1 frames(1,1/30,9e9)
-local nx,nz,pen=D.meet(v,{x=k_.v.x,y=0,z=k_.v.z,yaw=k_.v.yaw,extra=k_.box.extra,half=k_.box.half})inside=math.max(inside,nx and pen or 0)
-local f=-(v.z-k_.v.z)if f<-9 and math.abs(v.x-k_.v.x)<3 then through=true end end
-rt=0
-report(string.format("SOLID %s %s at %d: car now %d km/h, police car moved %.1f, deepest overlap %.2f, health %s",unit,dead and "wreck"or "parked",sp,v.speed,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),inside,tostring(player:GetAttribute("CarHealth"))))
-assert(not through,"drove through a police car")assert(inside<4.2,"sank into a police car")
-end end
-k_.dead=nil k_.out=nil flow.enabled=true
-end
-player:SetAttribute("Wanted",0)chase.clear()
-report("SOLID PASS")
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("night80",function() 
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-23*60)applyDay(true)flow.protect=flow.time+9 local bad=0
+G.quality=3 flow.quality=3
+for i=1,#Motors do if not Motors[i].hidden and G.sourceReady(Motors[i])then
+index=i spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})v.speed=0 cameraMode=1 setMode()flow.protect=flow.time+5 frames(4)
+local host,list=G.roadLight.parts()local on=0 local why=""
+if not host then why="no light"else
+for _,l in ipairs(list)do for _,s in ipairs({l.near,l.far})do if s.q.Enabled then on+=1 end
+local a,b=s.a.WorldCFrame,s.b.WorldCFrame local dir=(b.Position-a.Position).Unit
+if math.abs(a.UpVector.Y)>.02 or math.abs(a.UpVector:Dot(dir))>.12 then why..=" not flat"end
+if a.Position.Y<.03 or a.Position.Y>1 or b.Position.Y<.03 or b.Position.Y>1.3 then why..=string.format(" height %.2f %.2f",a.Position.Y,b.Position.Y)end
+local rel=host.CFrame:PointToObjectSpace(a.Position)if rel.X*l.side<.8 or rel.Z>rig.skin.meta.dims.front-.2 then why..=string.format(" at %.1f %.1f",rel.X,rel.Z)end
+end end
+end
+local spots=0 for _,l in ipairs(rig.lamps)do if l.Parent and l.Enabled then local r=rig.body.PrimaryPart.CFrame:PointToObjectSpace(l.Parent.Position)spots+=1 if r.Z>rig.skin.meta.dims.front-.3 then why..=" lamp inside the nose"end end end
+if on~=4 or spots~=2 or why~=""then bad+=1 report("LIGHT80",Motors[i].name,"patches",on,"lamps",spots,why)end
+if i%6==0 then task.wait()end
+end end
+report("LIGHT80 cars with a fault",bad)assert(bad==0,"lights")
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})frames(3)local _,list=G.roadLight.parts()local function n()local k=0 for _,l in ipairs(list)do if l.near.q.Enabled then k+=1 end if l.far.q.Enabled then k+=1 end end return k end
+v.damage[1]=.8 frames(3)assert(n()==2 and not list[1].near.q.Enabled,"a broken lamp still shines")v.damage[1]=0 frames(2)command("lamps")frames(3)assert(n()==0,"off")command("lamps")frames(3)assert(n()==4)G.lampChoice=nil
+v.tumble=nil D.tumble(v,spec,{vx=70,vz=0,trip=.9,roll=1.5,vy=4})frames(3)assert(n()==0,"light of a rolling car")place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})frames(3)assert(n()==4)
+local t0=os.clock()for _=1,400 do G.roadLight.tick(1/60,CFrame.new(v.x,.03,v.z)*CFrame.Angles(0,-v.yaw,0),true,true,true,true)end report("LIGHT80 one frame of light costs",string.format("%.3f ms",(os.clock()-t0)/400*1000))
+wait_(4)local cars,pools,glow,wrong=0,0,0,0 for _,a in ipairs(flow.cars)do local rec=a.obj and G.trafficSkins[a.obj]if rec then cars+=1 if rec.pool and rec.pool.q.Enabled then pools+=1 local w=rec.pool.a.WorldCFrame if math.abs(w.UpVector.Y)>.1 or w.Position.Y>a.y+1.2 or a.obj:GetPivot():PointToObjectSpace(rec.pool.b.WorldPosition).Z>-40 then wrong+=1 end end if rec.glow and rec.glow.head[1].gui.Enabled then glow+=1 end end end
+report("LIGHT80 street cars",cars,"with light on the road",pools,"with glare",glow,"wrong",wrong)assert(cars>4 and pools>cars*.6 and wrong==0,"street lights")
+local g=rig.glow if g then local eye=rig.body.PrimaryPart.CFrame*Vector3.new(0,2,-40)g.h=nil G.lampLight.tick(G,1,eye)local f=g.head[1].img.ImageTransparency g.h=nil G.lampLight.tick(G,1,rig.body.PrimaryPart.CFrame*Vector3.new(0,6,30))local b=g.head[1].img.ImageTransparency report("LIGHT80 glare from the front",string.format("%.2f",f),"from behind",string.format("%.2f",b))assert(f<.3 and b>.97)end
+G.quality=1 frames(3)wait_(1)G.quality=2 frames(3)
+workspace:SetAttribute("DayEpoch",workspace:GetServerTimeNow()-12*60)applyDay(true)frames(4)assert(n()==0,"light at noon")report("LIGHT80 PASS")
+end)
+guard("text80",function() 
+local TS=game:GetService("TextService")local shot,pics=shooter()
+for _,vp in ipairs({Vector2.new(1180,820),Vector2.new(844,390),Vector2.new(390,844)})do VIEW=vp ui:layout(vp.X,vp.Y)index=3 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})v.speed=0
+for _,m in ipairs({"УДАР","СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ, ПОТОМ ВОЗВРАЩАЙТЕСЬ ЗА ДЕНЬГАМИ: ХРАНИЛИЩЕ ЗАКРОЕТСЯ ЧЕРЕЗ МИНУТУ","ПЕРЕВЕРНУЛИСЬ   •   ГАЗ ИЛИ РУЛЬ: ВСТАТЬ НА КОЛЁСА"})do
+ui:message(m,9,now)local b=nil for _,q in ipairs(ui.gui:GetDescendants())do if q:IsA("TextLabel")and q.Text==m then b=q end end assert(b,"no message")local size=TS:GetTextSize(m,18,b.Font,Vector2.new(b.Size.X.Offset,900))assert(size.Y<=b.Size.Y.Offset and b.Parent.Size.X.Offset<=ui.width,"text runs out: "..m)end
+v.front=.9 v.rear=.7 v.radiator=.9 v.engine=.6 v.corners={.95,.7,.97,.4}v.damage={.9,.8,.7,.7,.6,.6}v.jam={true,true}rig.skin.dmg.glass={2,2,1,1}rig.skin.dmg.airbag=true frames(20)
+local dg=pg:FindFirstChild("NYDDamage")local over=0 local rows=0 for _,r in ipairs(dg:GetDescendants())do if r.Name:find("^Row%d")and r.Visible then rows+=1 local a,b=r.Part,r.State local wa=TS:GetTextSize(a.Text,a.TextSize,a.Font,Vector2.new(900,40)).X local wb=TS:GetTextSize(b.Text,b.TextSize,b.Font,Vector2.new(900,40)).X if a.Position.X.Offset+wa>r.Size.X.Offset-6-wb+1 then over+=1 report("TEXT80 overlap",a.Text,b.Text,math.floor(wa),math.floor(wb))end end end
+report("TEXT80",vp.X,vp.Y,"rows",rows,"overlapping",over)assert(over==0,"overlap")shot((vp.X>1000 and "land"or vp.X>vp.Y and "phone"or "port").."_damage80")end
+VIEW=Vector2.new(1180,820)ui:layout(1180,820)index=1 spawn()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})frames(4)
+local quiet=0 for _,p in ipairs(ui.pins)do if p.kind=="radar"or p.kind=="drift"or p.kind=="fish"then quiet+=1 end end report("MAPS80 dots on the small map",#ui.pins,"quiet ones",quiet)assert(quiet==0)
+local far,worst_,n=0,0,0 local list=R.extra for i=1,#list do local a,b=list[i],list[(i*17)%#list+1]if a~=b then local w=G.life.trace(a.p.X,a.p.Z,b.p.X,b.p.Z)n+=1 for k=1,#w-1 do local p,q=w[k],w[k+1]local len=math.sqrt((p[1]-q[1])^2+(p[2]-q[2])^2)local last=k==1 or k==#w-1 for t=0,8 do local x,z=p[1]+(q[1]-p[1])*t/8,p[2]+(q[2]-p[2])*t/8 local e,gap=R.near(x,z)if(not e or gap>40)and not last then far+=1 worst_=math.max(worst_,len)break end end end end end
+report("MAPS80 ways",n,"pieces across houses",far,string.format("longest %.0f",worst_))
+G.openMap()frames(10)task.wait(.3)frames(4)local names={}for _,q in ipairs(pg:GetDescendants())do if q.Name:find("^MapIcon_radar")or q.Name:find("^MapIcon_drift")or q.Name=="MapKind_radar"or q.Name=="MapKind_drift"then names[#names+1]=q.Name end end assert(#names==0,"still there: "..table.concat(names," "))
+for _,s in ipairs(R.extra)do if s.kind=="bank"then G.life.go(s,true)break end end frames(6)shot("land_map80")if G.life.close then G.life.close()end frames(4)_G.DUMP=table.concat(pics,"\n")report("TEXT80 PASS")
+end)
+guard("villa80",function() 
+local Co=module("Copter")local S=H.copter local d=Co.decks.beach local site=workspace:FindFirstChild("NYDHelidecks")local sea,post=0,0 for _,p in ipairs(site:GetDescendants())do if p:IsA("BasePart")then local x,z=p.Position.X-R.origin,p.Position.Z if(x-3384)^2+(z-1240)^2<60^2 then sea+=1 end if(x-d[1])^2+(z-d[3])^2<50^2 then post+=1 end end end
+report("VILLA80 parts left in the sea",sea,"post in the garden",post)assert(sea==0 and post>=3)
+local pr=H.profile[me]pr.life=pr.life or{}local keep=pr.life.heli pr.life.heli={own={sparrow=2},on="sparrow",at={3384,8.05,1244,0}}S.show(me)local q=Co.read(player:GetAttribute("Copter"))assert(math.abs(q.x-R.origin-d[1])<1 and math.abs(q.z-d[3])<1 and q.y<2,"the machine still hangs over the sea")
+player:SetAttribute("OnFoot",true)frames(3)player.Character:PivotTo(CFrame.new(R.origin+d[1]-40,4,d[3]))player.Character.HumanoidRootPart.Anchored=true frames(3)for _=1,50 do task.wait(.05)frames(1)end
+local rp=OverlapParams.new()rp.RespectCanCollide=false local things={}for _,p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(R.origin+d[1],8,d[3]),Vector3.new(44,12,44),rp))do if p.Transparency<.9 and not p:FindFirstAncestor("NYDCopters")and p.Position.Y+p.Size.Y/2>3 then things[#things+1]=p.Name..":"..(p.Parent and p.Parent.Name or "?")end end
+report("VILLA80 things over the pad",#things,table.concat(things," "):sub(1,300))
+local hit=workspace:Raycast(Vector3.new(R.origin+d[1]+12,20,d[3]+12),Vector3.new(0,-40,0))report("VILLA80 ground under it",hit and hit.Instance.Name,hit and string.format("%.2f",hit.Position.Y))
+pr.life.heli=keep S.show(me)player.Character.HumanoidRootPart.Anchored=false player:SetAttribute("OnFoot",false)frames(3)report("VILLA80 PASS")
+end)
+guard("sound80",function() 
+local s for _,q in ipairs(game:GetService("SoundService"):GetDescendants())do if q:IsA("Sound")and q.Name:find("^Crash ")then s=q end end if not s then for _,q in ipairs(REAL:GetDescendants())do if q:IsA("Sound")and q.Name=="Crash 1"then s=q end end end
+assert(s,"no crash voices")local t0=os.clock()pcall(function()REAL:GetService("ContentProvider"):PreloadAsync({s})end)while not s.IsLoaded and os.clock()-t0<25 do task.wait(.5)end report("SOUND80 bank loaded",s.IsLoaded,string.format("%.1f s long",s.TimeLength))
+mix.testing=true mix.muted=false table.clear(mix.log)for k=1,30 do mix:hit(.1+k%14*.1,{kind=k%5==0 and "pole"or "traffic",side=k%3==0})end task.wait(1.4)local again,last=0,{}local kinds={}for _,l in ipairs(mix.log)do local a=l:sub(1,1)if last[a]==l then again+=1 end last[a]=l kinds[l]=true end local n=0 for _ in pairs(kinds)do n+=1 end
+report("SOUND80 log",#mix.log,table.concat(mix.log," "))report("SOUND80 different takes",n,"the same twice running",again)assert(n>=14 and again==0)mix.testing=nil for _,l in ipairs(mix.TAKES.h)do assert(l[1]+l[2]<=(s.TimeLength>1 and s.TimeLength+.05 or 99),"take outside of the bank")end report("SOUND80 PASS")
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4540,24 +4560,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("rob",function()
-VIEW=Vector2.new(844,390)local S=AR.state player:SetAttribute("Wanted",0)
-local s=R.stores[1]local till=workspace:WaitForChild("MidtownRegisters"):WaitForChild("Till1")local t0=os.clock()while not till:GetAttribute("Staff")and os.clock()-t0<30 do task.wait(.5)end
-local function stand()local ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")local r=H.profile[me].ammo.pistol if r then r.clip=17 AR.held():SetAttribute("Rounds",17)end AR.held():SetAttribute("LoadingUntil",nil)street.shotAt=os.clock()return ch end
-local function face(on)look((s.frame*CFrame.new(on and 0 or 0,4,on and 27 or -20)).Position)end
-local function state()return string.format("stage %d fear %.2f bag %d of %d pause %s | goal line «%s» «%s» %s | stars %d",till:GetAttribute("Stage"),till:GetAttribute("Fear"),till:GetAttribute("Bag"),till:GetAttribute("Total"),tostring(till:GetAttribute("Pause")),AR.goal.title.Text,AR.goal.sub.Text,AR.goal.far.Text,player:GetAttribute("Wanted")or 0)end
-local ch=stand()report("cashier",till:GetAttribute("Staff"),"in the shop with a pistol: started by itself?",till:GetAttribute("Stage"))
-local cash0=player:GetAttribute("Cash")face(true)local t1=os.clock()local first,alarm,done
-while os.clock()-t1<14 do frames(1,1/60)task.wait()if till:GetAttribute("Stage")>0 and not first then first=os.clock()-t1 end if till:GetAttribute("Stage")==2 and not alarm then alarm=os.clock()-t1 report("alarm:",state())assert(H.career.patrol.activeCount()==1,"genuine Teller alarm did not publish private case")end if first and till:GetAttribute("Stage")==0 then done=os.clock()-t1 break end end
-live_(.3)assert(H.career.patrol.activeCount()==0,"completed Teller case still active")report(string.format("aim → fear %.1f s, alarm %.1f s, finished %.1f s",first or -1,alarm or -1,done or -1),"cash +",player:GetAttribute("Cash")-cash0,"clerk hands",workspace.Clerk_1:GetAttribute("Hands"),"way out:",state())
-ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("outside:",state(),"nav",G.life and G.life.nav and G.life.nav.name)
-local spot=AR.job.spot if spot then ch:PivotTo(CFrame.new(spot+Vector3.new(3,3.2,3)))live_(.4)report("at the hiding place, seen:",state())local t2=os.clock()while player:GetAttribute("Getaway")and os.clock()-t2<16 do live_(.2)end report(string.format("clean after %.1f s",os.clock()-t2),"cash +",player:GetAttribute("Cash")-cash0,"stars",player:GetAttribute("Wanted"),"goal line",AR.goal.frame.Visible,"banner",AR.goal.banner.Text,AR.goal.bannerSub.Text)end
-report("second time at once",(function()ch=stand()face(true)live_(1)return till:GetAttribute("Stage")end)())
-s=R.stores[2]till=workspace.MidtownRegisters.Till2 ch=stand()face(true)live_(1.2)local f1=till:GetAttribute("Fear")face(false)live_(1.5)report("turned away in fear:",f1,"→",till:GetAttribute("Fear"),state())live_(3.4)report("given up",till:GetAttribute("Stage"),"cash",player:GetAttribute("Cash"))
-s=R.stores[5]till=workspace.MidtownRegisters.Till5 player:SetAttribute("Wanted",0)ch=stand()cash0=player:GetAttribute("Cash")face(true)live_(5)local b=till:GetAttribute("Bag")ch:PivotTo(CFrame.new((s.frame*CFrame.new(0,3.6,-8)).Position))live_(.4)report("walked out with a part of the money: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
-s=R.stores[7]till=workspace.MidtownRegisters.Till7 player:SetAttribute("Wanted",0)player:SetAttribute("Getaway",nil)live_(.3)ch=stand()cash0=player:GetAttribute("Cash")for q,fn in pairs(prompts)do if q.Name=="Robbery"and q.Parent==till then task.spawn(fn,me)end end face(true)live_(4)b=till:GetAttribute("Bag")player:SetAttribute("OnFoot",false)live_(.4)report("started by the button; gone in the middle: bag",b,"cash +",player:GetAttribute("Cash")-cash0,"stage",till:GetAttribute("Stage"))
-player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)frames(4)
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
