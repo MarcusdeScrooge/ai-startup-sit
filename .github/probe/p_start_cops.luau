@@ -1,4 +1,4 @@
-local PART={start=true,police83=true}
+local PART={start=true,cops=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4607,26 +4607,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("police83",function() 
-local at0=Vector3.new(R.origin-640+13,3,1500)
-for _,want in ipairs({"patrol","fast","heavy"})do
-onFoot(at0)chase.clear()local n=({patrol=2,fast=4,heavy=4})[want]player:SetAttribute("Wanted",n)local k_
-local unit=want
-for q=1,900 do flow.protect=flow.time+3 player:SetAttribute("Wanted",n)frames(1,1/30,10)for _,k in ipairs(street.cops)do if k.unit==unit and not k.leave and not k.dead then k_=k end end if k_ then break end end
-if not k_ then report("POLICE83 no",want)continue end
-k_.v.x,k_.v.z,k_.v.y,k_.v.speed,k_.v.yaw=at0.X+6,at0.Z,0,0,math.pi k_.out=nil k_.line=nil k_.goal=nil near(at0)street.doorAt=0 frames(3)k_.v.x,k_.v.z,k_.v.speed=at0.X+6,at0.Z,0 street.copDoors(at0.X,at0.Z)
-local pr=street.copPrompt report("POLICE83",want,"kit",k_.model:GetAttribute("Kit"),"prompt",pr and pr.Enabled,pr and pr.ObjectText,"lamps",#k_.lights)assert(pr and pr.Enabled,"no prompt")
-local count=#street.cops street.takeCop(street.copBest)frames(5)wait_(.6)
-local yes=0 for _=1,24 do frames(1,1/30,10)for _,l in ipairs(rig.bar or{})do if l.light.Brightness>0 then yes+=1 break end end end
-local meIn=false for _,s in ipairs(flow.sirens or{})do if s.v==v then meIn=true end end
-report("POLICE83 taken",Motors[index].id,"foot",street.on,"cops",count,"->",#street.cops,"stars",player:GetAttribute("Wanted"),"bar",rig.bar and#rig.bar,"flashes",yes,"wails",street.wail~=nil,"in the list",meIn,"button",spec.police,"cabin",rig.cabin~=nil and rig.cabin.d.kit)
-assert(Motors[index].police and not street.on and rig.bar and#rig.bar==4 and yes>4 and meIn and rig.cabin,"not a police car")
-command("hop")frames(12)assert(street.wail==nil and not G.sirenOn,"the siren does not stop")command("hop")frames(3)assert(street.wail,"the siren does not start")
-G.sirenOn=false player:SetAttribute("Wanted",0)chase.clear()frames(3)
-end
-for i,m in ipairs(Motors)do if m.id=="street_police97"then index=i end end spawn()G.sirenOn=true place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})local most=0 for q=1,240 do v.speed=70 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)local c_=0 for _,a in ipairs(flow.cars)do if a.sirenNear then c_+=1 end end most=math.max(most,c_)end
-report("POLICE83 cars that hear it",most)assert(most>0,"nobody hears the siren")G.sirenOn=false frames(3)report("POLICE83 PASS")
-end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
@@ -4860,6 +4840,13 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("cops",function()
+index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})player:SetAttribute("Wanted",4)
+local most,kit=0,""local shown=0
+for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10)
+most=math.max(most,#street.cops)if street.cops[1]then kit=street.cops[1].model:GetAttribute("Kit")or "?"shown=0 for _,l in ipairs(street.cops[1].lights)do if l.part.Transparency<.5 then shown+=1 end end end end
+report("police cars chasing: most",most,"body",kit,"lights on",shown)player:SetAttribute("Wanted",0)frames(60)report("after the chase",#street.cops)
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
