@@ -7511,6 +7511,31 @@ do
     K.asked={id="x",n=2,c=1,who="Соперник",till=os.clock()+9} for _,q in ipairs({{"phone",844,390},{"port",390,844}}) do VIEW=Vector2.new(q[2],q[3]) K.card() live_(.2) shot(q[1].."_gang_ask") end K.asked=nil K.card() VIEW=Vector2.new(844,390)
     S_.call(me,"leave") S_.free(z,"test") S_.gone(mate) table.remove(guestTestPlayers,table.find(guestTestPlayers,mate)) guestTestOutbox[mate]=nil H.profile[mate]=nil bag2:Destroy() gch:Destroy() pr.cash=cash0 pr.life.gang=life0 player:SetAttribute("OnFoot",false) frames(4) _G.DUMP=table.concat(pics,"\n") report("GANG90 PASS")
   end)
+  guard("rain93",function() -- R93: rain on the windscreen, the wipers, rings on the road, the level of a weak phone
+    wait_(1) player:SetAttribute("InParking","studio") player:SetAttribute("InApartment","studio") G.estateNet:FireServer("drive","kanzo") wait_(2)
+    place({x=R.origin-640+4.6,y=0,z=2400,yaw=0}) v.speed=0 wait_(1)
+    local q0,a0=G.quality,G.automatic G.automatic=false G.quality=4 flow.quality=4
+    cameraMode=3 setMode() local t=os.clock() while not (rig.cabin and rig.cabin.inside) and os.clock()-t<30 do wait_(1) end
+    assert(rig.cabin and rig.cabin.inside,"no cabin")
+    local cabin=rig.cabin
+    frames(4) assert(not cabin.drops,"drops on a dry day")
+    G.light.filter={hour=13,rain=1} G.light.apply(true) assert(G.light.rain==1,"no rain")
+    local low,high,lo,hi=9,-9,9,-9
+    for i=1,130 do v.speed=60 frames(1,1/30) task.wait(1/30)
+      if cabin.drops then local a=cabin.blades[1].p local r=cabin.pane.CFrame:ToObjectSpace(a.CFrame) local _,_,z=r:ToOrientation() z=math.deg(z) low,high=math.min(low,z),math.max(high,z) if i>60 then lo,hi=math.min(lo,cabin.drops.Transparency),math.max(hi,cabin.drops.Transparency) end
+        local w=cabin.pane.Size.X for _,k in ipairs(cabin.blades) do local b=k.p for _,e in ipairs({-1,1}) do local p=cabin.pane.CFrame:PointToObjectSpace((b.CFrame*CFrame.new(e*b.Size.X/2,0,0)).Position) assert(math.abs(p.X)<w*.56 and p.Y>-cabin.pane.Size.Y*.56 and p.Y<cabin.pane.Size.Y*.5,string.format("a blade leaves the glass %.2f %.2f",p.X/w,p.Y/cabin.pane.Size.Y)) end end end end
+    assert(cabin.drops,"no drops in the rain") report("RAIN93 blades from",string.format("%.0f to %.0f",low,high),"drops transparency",string.format("%.2f..%.2f",lo,hi))
+    assert(low<8 and high>80,"the wipers do not sweep") assert(lo<.4 and hi>.7,"drops are not wiped")
+    local host,rings=workspace:FindFirstChild("NYDRain"),workspace:FindFirstChild("NYDRings") assert(host and rings,"no rain outside") report("RAIN93 rings",rings.Position.Y-v.y,"rain ahead",math.floor((host.Position-camera.CFrame.Position).Magnitude))
+    G.light.filter={hour=13} G.light.apply(true) for i=1,200 do frames(1,1/30) if not cabin.drops then break end task.wait(1/30) end assert(not cabin.drops,"drops stay on a dry day")
+    G.light.filter=nil G.light.apply(true) cameraMode=1 setMode() frames(3)
+    -- a phone with ten frames a second
+    local s,q,at={},4,{} local clock=0 for i=1,900 do clock+=.1 local n=G.autoQualityStep(s,q,true,.1) if n~=q then at[#at+1]=string.format("%.0f",clock) q=n end end
+    report("RAIN93 weak phone",table.concat(at," "),"slim",G.slim) assert(q==1 and tonumber(at[#at])<25 and G.slim,"a weak phone waits too long") G.slim=nil
+    -- the same on foot, through the real frame
+    footAction() wait_(2) if street.on then G.automatic=true G.quality=3 G.autoFoot={} for i=1,90 do frames(1,.1) end report("RAIN93 on foot",G.quality) assert(G.quality<3,"who walks never gets a lighter picture") end
+    G.automatic,G.quality=a0,q0 flow.quality=q0 G.slim=nil report("RAIN93 PASS")
+  end)
   guard("homes92",function() -- R92: homes from tools/rooms, two houses with gardens, the restaurant in the tower
     local V=Vector3.new local X=R.origin local pr=H.profile[me] local Rooms=module("Rooms") local E=H.estate or H.atelier.estate local S=H.atelier.aurora local t0=os.clock()
     while not (workspace:FindFirstChild("NYDHall_house") and G.estate) and os.clock()-t0<60 do wait_(.5) end wait_(1)

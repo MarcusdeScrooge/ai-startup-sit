@@ -26,13 +26,22 @@ function G.autoQualityStep(s,quality,active,dt)
     if s.grace>0 then s.grace=math.max(0,s.grace-dt) return quality end
     s.elapsed+=dt s.frames+=1
     if dt>.05 then s.slow+=1 end
+    -- R93: a phone that crawls is not asked to wait: one short bad window is enough, and the next step may come soon
+    if quality>1 and s.elapsed>=3 and s.elapsed<6 and s.frames>=12 and s.frames<s.elapsed*17 and (s.cooldown<=0 or s.hurry) then
+        s.elapsed,s.frames,s.slow,s.trend,s.streak=0,0,0,0,0
+        s.quality=quality-1 s.cooldown=30 s.hurry=true s.grace=3
+        return quality-1
+    end
     if s.elapsed<6 then return quality end
+    s.hurry=nil
     local fps,slow=s.frames/s.elapsed,s.slow/s.frames
     local direction=(fps<29 or slow>.10) and -1 or (fps>55 and slow<=.01) and 1 or 0
     if direction==0 then s.trend,s.streak=0,0
     elseif direction==s.trend then s.streak+=1
     else s.trend,s.streak=direction,1 end
     s.elapsed,s.frames,s.slow=0,0,0
+    -- still too slow on the lowest level: a third of the view goes as well; it comes back with the level
+    if quality==1 and direction<0 and s.streak>=2 then G.slim=.68 elseif quality>1 then G.slim=nil end
     if direction~=0 and s.streak>=(direction<0 and 2 or 4) and s.cooldown<=0 then
         s.streak=0
         local q=math.clamp(quality+direction,1,4)

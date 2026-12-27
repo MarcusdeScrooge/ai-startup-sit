@@ -16,6 +16,7 @@ local LOOK={leather={"Leather",0},soft={"Fabric",0},fabric={"Fabric",0},glove={"
     -- R80: the windscreen as the driver sees it: a pane, its black border and a sun band that fades out in six steps
     ws={"SmoothPlastic",.1,.90},frit={"SmoothPlastic",0},banda={"SmoothPlastic",.03,.50},bandb={"SmoothPlastic",.03,.60},bandc={"SmoothPlastic",.03,.70},bandd={"SmoothPlastic",.03,.79},bande={"SmoothPlastic",.03,.87},bandf={"SmoothPlastic",.03,.94}}
 local SCREEN={ws=true,frit=true,banda=true,bandb=true,bandc=true,bandd=true,bande=true,bandf=true}
+Cabin.DROPS,Cabin.RUNS="rbxassetid://98819583736633","rbxassetid://79043995369708" -- R93: rain on the windscreen
 Cabin.DUST="rbxassetid://120119847086735" -- faint reflections, dust outside the wipers
 -- ================================================================================================ drawing on the faces
 local PX=460 -- pixels per stud on an instrument face
@@ -693,7 +694,7 @@ function Cabin:build()
     -- cracks of the windscreen on a clear plate just inside of it
     if d.ws then
         local p=Instance.new("Part") p.Name="Cracks" plain(p) p.Transparency=1 p.Size=V(d.ws.w,d.ws.h,.01) p.Parent=m
-        table.insert(self.static,p) table.insert(self.staticCF,frameOf(d.ws)*C(0,0,.045)) self.pane=p
+        table.insert(self.static,p) table.insert(self.staticCF,frameOf(d.ws)*C(0,0,.045)) self.pane=p self.paneCF=frameOf(d.ws)*C(0,0,.045)
         do local x=Instance.new("Decal") x.Name="Dust" x.Texture=Cabin.DUST x.Face=Enum.NormalId.Back x.Transparency=0 x.Parent=p self.dust=x end
     end
     -- two weak lamps without shadows: the day through the windscreen, and the glow of the instruments after dark
@@ -765,6 +766,37 @@ function Cabin:show(inside)
     if self.model then self.model.Parent=inside and self.rig.body.Parent or nil end
     if inside then self.slow=9 self.clock=9 self:pose(self.rig.body.PrimaryPart.CFrame,self.steer or 0) self.yaw,self.sway,self.nod=0,0,0 end
     return inside
+end
+-- R93: rain seen from the driver's seat. Drops gather on the glass, the wind draws them up, two blades take them away.
+function Cabin.stroke(t,cycle) -- t: seconds in the cycle; answers the angle of the blades (0 at rest .. 1 at the end) and how long ago they passed
+    local there=.42 if t<there then local k=t/there return .5-.5*math.cos(math.pi*k),cycle-there+t end
+    if t<2*there then local k=(t-there)/there return .5+.5*math.cos(math.pi*k),t-there end
+    return 0,t-there
+end
+function Cabin:wet(v)
+    local G=self.G local now=os.clock() local dt=min(.1,now-(self.wetAt or now)) self.wetAt=now
+    local rain=(G.effects~=false and (G.quality or 2)>=2 and not G.limbo and not G.roofed) and G.light and G.light.rain or 0
+    self.water=(self.water or 0)+(rain-(self.water or 0))*min(1,dt*.7)
+    local pane=self.pane if not pane then return end
+    if self.water<.03 then if self.drops then self.drops:Destroy() self.runs:Destroy() self.drops,self.runs=nil,nil for _,b in ipairs(self.blades) do b.p.Transparency=1 end end return end
+    local w,h=pane.Size.X,pane.Size.Y
+    if not self.drops then
+        local function layer(name,id,size) local x=Instance.new("Texture") x.Name=name x.Texture=id x.Face=Enum.NormalId.Back x.StudsPerTileU=size x.StudsPerTileV=size x.Transparency=1 x.Parent=pane return x end
+        self.drops,self.runs=layer("Drops",Cabin.DROPS,1.15),layer("Runs",Cabin.RUNS,1.5)
+        if not self.blades then self.blades={} for i=1,2 do local p=Instance.new("Part") p.Name="Wiper" p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Color=Color3.fromRGB(14,14,15) p.Material=M.SmoothPlastic p.Size=V(i==1 and min(h*.86,w*.60) or min(h*.80,w*.38),.05,.03) p.Parent=pane.Parent table.insert(self.static,p) self.blades[i]={p=p,at=#self.static} self.staticCF[#self.static]=self.paneCF end end -- they ride with the cabin (Cabin:pose)
+        self.wipe=0
+    end
+    local speed=abs(v.speed or 0) local cycle=self.water>.55 and 1.15 or 1.9 local last=self.wipe
+    self.wipe=(self.wipe+dt)%cycle
+    local k,ago=Cabin.stroke(self.wipe,cycle)
+    if self.wipe<last then self.runs.OffsetStudsU=math.random()*3 self.drops.OffsetStudsU=math.random()*3 self.drops.OffsetStudsV=math.random()*3 end
+    local full=clamp(ago/1.25,0,1) local broken=self.cracked and type(self.cracked)=="number" and self.cracked>=2
+    self.drops.Transparency=broken and 1 or 1-min(1,self.water*1.1)*(.10+.80*full) self.runs.Transparency=broken and 1 or 1-min(1,self.water)*min(1,.12+speed/90)*full*.8
+    self.runs.OffsetStudsV+=dt*(-.10+speed*.012) self.drops.OffsetStudsV+=dt*max(0,speed-70)*.0025
+    for i,b in ipairs(self.blades) do
+        b.p.Transparency=broken and 1 or 0 local L=b.p.Size.X
+        self.staticCF[b.at]=self.paneCF*C((i==1 and -.33 or .10)*w,-h/2-.02,-.10)*A(0,0,math.rad(3+(i==1 and 88 or 92)*k))*C(L/2,0,0)
+    end
 end
 function Cabin:pose(frame,steer)
     self.steer=steer

@@ -679,7 +679,7 @@ net.OnServerEvent:Connect(function(p,x,y,z,b,g,index,paint,damage,tilt)
         if type(y)=="table" and #perfQueue<200 then
             local function num(k) return type(y[k])=="number" and math.clamp(y[k],0,100000) or 0 end
             table.insert(perfQueue,{t=os.time(),v=game.PlaceVersion,fps=num("fps"),low=num("low"),mem=num("mem"),q=num("q"),
-                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,n=#Players:GetPlayers()})
+                touch=y.touch==true,h=num("h"),car=type(y.car)=="string" and y.car:sub(1,20) or "",foot=y.foot==true,n=#Players:GetPlayers(),part=(function() local o={} if type(y.part)=="table" then for _,k in ipairs({"tex","mesh","inst","lua","snd","phy","script","gui"}) do local w=y.part[k] if type(w)=="number" and w==w then o[k]=math.floor(math.clamp(w,0,100000)) end end end return o end)()})
         end
         return
     end

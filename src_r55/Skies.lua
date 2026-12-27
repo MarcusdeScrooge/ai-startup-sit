@@ -205,8 +205,9 @@ function Skies.new(G,player)
         if force or mode~=day.mode then day.mode=mode G.mode=mode end
     end
     -- rain: one emitter over the camera, drops fall through the world and pass by while the car moves
-    local host,drops
-    function S.rainTick(camera,covered)
+    local host,drops,rings,ground
+    S.RING="rbxassetid://80530253580792" -- R93: drops that hit the road leave rings
+    function S.rainTick(camera,covered,floor_)
         -- its sound: outside full, under a roof far away
         local loud=S.rain>.02 and not G.muted and S.rain*(covered and .07 or .3) or 0
         if loud>0 and not S.sound then
@@ -229,8 +230,17 @@ function Skies.new(G,player)
         end
         local cf=camera.CFrame
         local ahead=Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)
-        host.CFrame=CFrame.new(cf.Position+ahead*24+Vector3.new(0,22,0))
+        host.CFrame=CFrame.new(cf.Position+ahead*((G.wetcab or 0)>0 and 41 or 24)+Vector3.new(0,22,0))
         drops.Rate=n
+        -- rings on the ground round the player: a flat sheet of water a hand above the road
+        if n>0 and floor_ and (G.quality or 2)>=2 then
+            if not ground then
+                ground=Instance.new("Part") ground.Name="NYDRings" ground.Anchored=true ground.CanCollide=false ground.CanQuery=false ground.CanTouch=false ground.CastShadow=false ground.Transparency=1 ground.Size=Vector3.new(58,.05,58) ground.Parent=workspace
+                rings=Instance.new("ParticleEmitter") rings.Texture=S.RING rings.Orientation=Enum.ParticleOrientation.VelocityPerpendicular rings.EmissionDirection=Enum.NormalId.Top rings.Speed=NumberRange.new(.02,.03) rings.Lifetime=NumberRange.new(.28,.42)
+                rings.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(1,1.15)}) rings.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.45),NumberSequenceKeypoint.new(1,1)}) rings.LightInfluence=1 rings.LightEmission=.15 rings.Color=ColorSequence.new(Color3.fromRGB(226,236,246)) rings.Parent=ground
+            end
+            ground.CFrame=CFrame.new(cf.Position.X+ahead.X*26,floor_+.09,cf.Position.Z+ahead.Z*26) rings.Rate=({0,90,170,260})[G.quality or 2]*S.rain
+        elseif rings then rings.Rate=0 end
     end
     function S.clock()
         local h=day.hour

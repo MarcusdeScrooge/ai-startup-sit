@@ -14,7 +14,7 @@ G.quality=G.auto
 G.effects,G.shake,G.distance,G.density,G.range=true,true,2,3,3
 G.motion=1 -- R55: movement of the camera, 0 calm, 1 normal, 2 vivid (G.shake = not calm)
 G.automatic=true
-G.autoBudget={}
+G.autoBudget,G.autoFoot={},{}
 local channel=root:WaitForChild("Drivers")
 -- Report script errors to the server's error log (R45); a few per session, duplicates once.
 do
@@ -1943,6 +1943,12 @@ local function render(delta)
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
         G.autoQualityStep(G.autoBudget,G.quality,false,delta)
+        -- R93: who walks through the streets on a weak phone gets a lighter picture too (only downwards; up goes by driving)
+        do
+            local free=G.automatic and not G.limbo and not street.menu and not G.purchase and not G.opening and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") and not (G.photo and G.photo.active) and not (G.life and G.life.isOpen())
+            local q=G.autoQualityStep(G.autoFoot,G.quality,free==true,delta)
+            if q<G.quality then G.quality=q flow.quality=q prefs() elseif q>G.quality then G.autoFoot.quality=G.quality G.autoFoot.cooldown=0 end
+        end
         local _,hrp=character()
         now=now+math.min(.102,delta)
         v.speed=0
@@ -1965,7 +1971,7 @@ local function render(delta)
         pcall(mix.tick,mix,s_ or spec,v_ or v,delta,cameraMode==3 and not s_,s_==nil)
         mix.away=nil
         motion.tick(math.min(delta,.06),false,v,rig,nil)
-        light.rainTick(camera,G.limbo and player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach")
+        light.rainTick(camera,G.limbo and player:GetAttribute("InParking") or player:GetAttribute("InApartment") and player:GetAttribute("InApartment")~="beach",hrp and not G.limbo and not player:GetAttribute("InApartment") and not player:GetAttribute("InStore") and hrp.Position.Y<40 and hrp.Position.Y-3 or nil)
         return
     end
     if visiting then
@@ -2007,6 +2013,7 @@ local function render(delta)
     if camera~=workspace.CurrentCamera or camera.CameraType~=Enum.CameraType.Scriptable then takeCamera() end
     ui:layout(camera.ViewportSize.X,camera.ViewportSize.Y)
     local gas,turn,lock=inputs()
+    if rig.cabin and rig.cabin.inside then G.wetcab=1 G.roofed=adaptation>.36 G.safe("wet",rig.cabin.wet,rig.cabin,v) else G.wetcab=0 end
     if G.hold then gas,turn,lock=0,0,true end
     v.mass=spec.mass or 1550 v.ramp=spec.ramp==true
     v.dims=rig.skin and rig.skin.meta and rig.skin.meta.dims or nil
@@ -2144,7 +2151,7 @@ local function render(delta)
     if G.shine and rig.skin then G.shine.tick(dt,body or cf,rig.skin.meta and rig.skin.meta.dims,flow.cars,not (garage and G.studio) and cameraMode~=3) end
     motion.tick(dt,not garage and cameraMode<=2,v,rig,body or cf)
     G.muted=mix.muted
-    light.rainTick(camera,garage and G.studio or adaptation>.36)
+    light.rainTick(camera,garage and G.studio or adaptation>.36,not garage and v.y or nil)
     v.scrape=math.max((v.scrape or 0)-dt*1.6,(contact or v.obstacle and math.abs(v.speed)>14) and math.clamp(math.abs(v.speed)/110,0,.8) or 0)
     if rig and rig.skin and rig.skin.bay then
         G.bayUpdate(rig.skin.bay,v)
@@ -2413,11 +2420,14 @@ task.spawn(function()
             table.sort(frames)
             local slow=frames[math.max(1,math.floor(n*.95))]
             local mem=0 pcall(function() mem=game:GetService("Stats"):GetTotalMemoryUsageMb() end)
+            local part={} for k,tag in pairs({tex="GraphicsTexture",mesh="GraphicsMeshParts",inst="Instances",lua="LuaHeap",snd="Sounds",phy="PhysicsParts",script="Script",gui="Gui"}) do -- R93: what the memory of a device is spent on
+                pcall(function() part[k]=math.floor(game:GetService("Stats"):GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag[tag])) end)
+            end
             local cam=workspace.CurrentCamera
             pcall(function()
                 channel:FireServer("perf",{fps=math.floor(n/sum+.5),low=math.floor(1/math.max(slow,1e-3)+.5),mem=math.floor(mem),
                     q=G.quality,touch=input.TouchEnabled,h=cam and math.floor(cam.ViewportSize.Y) or 0,car=spec and spec.asset or "",
-                    foot=player:GetAttribute("OnFoot")==true})
+                    foot=player:GetAttribute("OnFoot")==true,part=part})
             end)
         end
         frames={}

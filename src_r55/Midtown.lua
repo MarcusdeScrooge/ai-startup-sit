@@ -2706,7 +2706,7 @@ function NY.build(G,R,folder,progress)
         streetStats.wet=wet streetStats.variant=variant streetStats.road=roads[1]
         if G.night then G.night.update(x,z) end
         local level=math.clamp(q+(G.density or 3)-3,1,q<3 and 2 or 4)
-        local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))
+        local range=({.55,.72,.95,1.19})[q]*(.25+.25*(G.range or 3))*(G.slim or 1)
         local candidates,newRevisions={},{}
         local spray=G.leafMesh~=nil
         -- An explicit new location/initial build still gets its full original synchronous setup.

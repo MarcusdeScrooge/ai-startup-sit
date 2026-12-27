@@ -1202,7 +1202,7 @@ a.driverVisualObj=obj a.driverVisualFlow=flow
         -- or a newly drawable outer band; never scan all distant traffic after a teleport.
         local radius=800
         local q=G.quality or 2
-        local seen=(215+q*109)*(.7+.15*math.clamp(G.range or 3,1,5))
+        local seen=(215+q*109)*(.7+.15*math.clamp(G.range or 3,1,5))*(G.slim or 1)
         local cap=seen*1.12+16
         if cap+150>radius then
             local spawn=seen*math.clamp(flow.reach or 1,.62,1)+16
@@ -1954,7 +1954,7 @@ pilotX,pilotZ=v.x,v.z
                 if d<1000^2 then n+=1 elseif not a.obj and d>1250^2 then far=far or a end
             end end
             if far and n<32+G.quality*10 then
-                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.quality*109)*(.7+.15*(G.range or 3)),1000)
+                move(self,far,v,self.time<(self.fill or 0) and 40 or (215+G.quality*109)*(.7+.15*(G.range or 3))*(G.slim or 1),1000)
                 for i,a in ipairs(self.cars) do if a==far then table.remove(self.cars,i) self.cars[#self.cars+1]=a break end end -- another one next time
             end
         end
@@ -2032,7 +2032,7 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
             end
             local dist=(a.x-v.x)^2+(a.z-v.z)^2
             if a.hidden and self.time<a.hidden or self.closed and a.kind~=9 then dist=1e12 end -- streets are closed for a race
-            local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))
+            local seen=(215+G.quality*109)*(.7+.15*(G.range or 3))*(G.slim or 1)
             if a.obj then
                 local near=self.footMode==true and dist<170^2
                 if near~=(a.solid==a.obj) then a.solid=near and a.obj or nil solid(a.obj,near) end
