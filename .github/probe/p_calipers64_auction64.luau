@@ -1,4 +1,4 @@
-local PART={map=true,mapfilter64=true}
+local PART={calipers64=true,auction64=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4698,127 +4698,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("mapfilter64",function()
-local L=assert(G.life)local pr=assert(H.profile[me])
-local oldDaily,oldQuality=pr.daily,G.quality pr.daily=math.floor(os.time()/86400)
-index=1 spawn()G.placeExit()place({x=R.origin-640+13,y=0,z=1450,yaw=math.pi})wait_(1.5)
-local priorNav,priorManual=L.nav,L.manual local beforeFilter=L.mapFilter local before=pr.cash
-local points={}for _,s in ipairs(R.extra)do if not module("Atlas").QUIET[s.kind]then points[#points+1]=s end end local count=#points assert(count>45,"expected real city places")
-local groupCounts={}local by={}
-for _,s in ipairs(points)do by[s.id]=s groupCounts[s.group]=(groupCounts[s.group]or 0)+1 end
-local function rect(f)
-local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
-local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
-for _,n in ipairs(chain)do
-local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
-local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss
-if ns then fw*=ns.Scale fh*=ns.Scale end
-x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
-if ns then ss*=ns.Scale end w,h=fw,fh
-end return{x,y,x+w,y+h}
-end
-local function overlap(a,b)return math.min(a[3],b[3])-math.max(a[1],b[1])>1 and math.min(a[4],b[4])-math.max(a[2],b[2])>1 end
-local function bounded(a,why)
-local ok=a[1]>=-.5 and a[2]>=-.5 and a[3]<=VIEW.X+.5 and a[4]<=VIEW.Y+.5
-if not ok then report("MAPFILTER64 bounds diagnostic",why or "element",table.concat(a,","),"viewport",VIEW.X,VIEW.Y)end
-assert(ok,"map element outside screen "..tostring(why))
-end
-local shot,pics=shooter()
-local g=assert(pg:FindFirstChild("NYDLife"))
-for _,q in ipairs({{"phone",Vector2.new(844,390),1},{"tablet",Vector2.new(1180,820),4},{"portrait",Vector2.new(390,844),1}})do
-VIEW=q[2]G.quality=q[3]frames(4)if L.isOpen()then L.close()end L.go(nil)L.mapFilter="all"
-local t=os.clock()L.open()local build=os.clock()-t frames(3)
-local root=assert(g:FindFirstChild("CityMap",true),"city map not open")
-local function ui_(n)local f=assert(root:FindFirstChild(n,true),"missing "..n)return f end
-local At=module("Atlas")local list=ui_("MapPlaces")
-local M_=L.mapObject()assert(M_,"no map object")
-local function visible()local set={}for _,s in ipairs(points)do set[s.id]=ui_("MapIcon_"..s.id).Visible end return set end
-local all=visible()for _,s in ipairs(points)do assert(all[s.id],"hidden at the start "..s.id)local pin=ui_("MapIcon_"..s.id)assert(pin.Text==""and pin:FindFirstChild("Drawing"),"a sign with letters "..s.id)end
-local buttons={ui_("MapClose"),ui_("MapSettings"),ui_("MapCategory"),ui_("MapNearby")}
-for i=1,3 do buttons[#buttons+1]=ui_("MapZoom_"..i)end
-for i,b in ipairs(buttons)do
-local a=rect(b)bounded(a,b.Name)assert(a[4]-a[2]>=39.9 and a[3]-a[1]>=39.9,"small map tap target "..b.Name)
-for j=i+1,#buttons do assert(not overlap(a,rect(buttons[j])),"map controls overlap "..b.Name.." "..buttons[j].Name)end
-end
-local kinds={}for _,s in ipairs(points)do local k=At.kind(s)assert(At.BY[k],"no sign for "..s.kind)kinds[k]=(kinds[k]or 0)+1 end
-for k in pairs(kinds)do local a=rect(ui_("MapKind_"..k))assert(a[4]-a[2]>=39.9,"small line "..k)end
-shot(q[1]=="phone"and "phone_map"or q[1]=="tablet"and "land_map"or "port_map")
-if q[1]=="tablet"then
-L.pick(by.bank)M_.glide(by.bank.p.X,by.bank.p.Z,1.7)local t2=os.clock()while os.clock()-t2<1.6 do frames(1)task.wait()end shot("land_mapbank")L.pick(nil)
-end
-L.filterMap("near")local near_=visible()local n=0 for _,on in pairs(near_)do if on then n+=1 end end assert(n==12,"nearest "..n)
-local rows={}for _,r in ipairs(list:GetChildren())do local id=r.Name:match("^MapRow_(.+)$")if id then rows[#rows+1]={r=r,s=by[id]}end end
-table.sort(rows,function(a_,b_)return a_.r.Position.Y.Offset<b_.r.Position.Y.Offset end)
-local x,z=v.x,v.z local expected=table.clone(points)local function distance(s)return(s.p.X-x)^2+(s.p.Z-z)^2 end
-table.sort(expected,function(a,b)local da,db=distance(a),distance(b)return da==db and a.id<b.id or da<db end)
-assert(#rows==12)for i,r in ipairs(rows)do assert(r.s==expected[i],"nearest list order")assert(near_[r.s.id])end
-for _,group in ipairs({"ПОДРАБОТКИ","АКТИВНОСТИ"})do L.filterMap(group)local vis=visible()for _,s in ipairs(points)do assert(vis[s.id]==(At.BY[At.kind(s)].group==group),"wrong sign in "..group.." "..s.id)end end
-L.filterMap("invalid")assert(L.mapFilter=="АКТИВНОСТИ","invalid filter accepted")
-local target=assert(by.bank)L.go(target,true)L.pick(target)frames(2)
-assert(ui_("MapIcon_bank").Visible and ui_("MapPlaceCard").Visible and L.nav==target,"destination lost")
-local card,go=rect(ui_("MapPlaceCard")),rect(ui_("MapRoute"))bounded(card,"MapPlaceCard")bounded(go,"MapRoute")
-assert(go[4]-go[2]>=39.9 and go[3]-go[1]>=39.9 and go[1]>=card[1]and go[2]>=card[2]and go[3]<=card[3]+.5 and go[4]<=card[4]+.5,"route target outside card/small")
-for _,b2 in ipairs(buttons)do assert(not overlap(card,rect(b2)),"card covers "..b2.Name)end
-local parts=0 for _,f in ipairs(ui_("MapSheet"):GetChildren())do if f.Name=="MapWayPart"then parts+=1 end end assert(parts>=1,"no line to the goal")
-if q[1]~="tablet"then shot(q[1]=="phone"and "phone_mapcard"or "port_mapcard")end
-L.go(nil)M_.mark(R.origin+500,2000)frames(3)assert(L.nav and L.nav.kind=="mark"and ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="mark","mark not set")M_.mark(R.origin-500,2900)frames(2)assert(math.abs(L.nav.p.X-(R.origin-500))<.1)L.go(nil)frames(3)assert(not ui_("MapRoutePin").Visible,"mark not removed")
-local custom={kind="frame",name="ГОРОДСКОЙ КАДР",icon="📷",p=Vector3.new(R.origin+2930,0,365)}L.go(custom,true)L.pick(custom)frames(3)assert(ui_("MapRoutePin").Visible and ui_("MapRoutePin"):GetAttribute("Icon")=="frame","custom map endpoint hidden")L.go(nil)
-local homeGate=G.estate.homeGate()local homeRoute={kind="home",icon="🏠",name=homeGate.f.title,p=homeGate.p}L.go(homeRoute,true)L.pick(homeRoute)assert(ui_("MapRoutePin").Visible,"home route without a flat")L.go(nil)frames(3)
-M_.zoomBy(.1)local far=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then far+=1 end end
-M_.zoomBy(20)local close_=0 for _,i in ipairs(ui_("MapSheet"):GetChildren())do if i:IsA("ImageLabel")and i.Visible and i.Name~="CityPicture"then close_+=1 end end
-report("MAPFILTER64 tiles from afar",far,"near by",close_)assert(close_>=1 and close_<=6)
-L.filterMap("all")for _=1,3 do L.filterMap("near")L.filterMap("ПОДРАБОТКИ")end
-L.close()assert(not root.Parent and not L.isOpen(),"map close leaked root")
-L.open()local again=assert(g:FindFirstChild("CityMap",true))assert(L.mapFilter=="ПОДРАБОТКИ"and again:FindFirstChild("MapKind_taxi",true),"session filter not retained")L.close()
-report("MAPFILTER64",q[1],"points",count,string.format("build %.1fms",build*1000))
-end
-do 
-ui.radar.noPlan=true place({x=R.origin-640+13,y=0,z=1500,yaw=2.4})L.go(by.store5 or by.bank,true)player:SetAttribute("Wanted",2)for q=1,260 do v.speed=40 flow.protect=flow.time+3 frames(1,1/30,20)end
-report("MAPFILTER64 police dots on the small map",#street.cops)
-for _,q in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)}})do VIEW=q[2]frames(8)shot(q[1].."_minimap")end L.go(nil)player:SetAttribute("Wanted",0)frames(3)
-end
-VIEW=Vector2.new(844,390)frames(3)player:SetAttribute("Wanted",0)
-G.estateNet:FireServer("home")wait_(1.5)
-local room=player:GetAttribute("InApartment")assert(type(room)=="string","home arrival missing")
-local gate for _,g_ in ipairs(G.estate.gates)do if g_.f.id==room then gate=g_ break end end assert(gate,"actual home gate absent")
-L.mapFilter="near"L.open()frames(3)local mapRoot=assert(g:FindFirstChild("CityMap",true),"map at home missing")
-assert(mapRoot:FindFirstChild("MapExitHint",true).Visible,"indoor map exit hint absent")
-local list=assert(mapRoot:FindFirstChild("MapPlaces",true))local actual={}
-for _,r in ipairs(list:GetChildren())do if r:IsA("TextButton")and r.Name:find("^MapRow_")then actual[#actual+1]=r end end
-table.sort(actual,function(a,b)return a.Position.Y.Offset<b.Position.Y.Offset end)
-local expected=table.clone(points)
-local function d2(s)return(s.p.X-gate.p.X)^2+(s.p.Z-gate.p.Z)^2 end
-table.sort(expected,function(a,b)local da,db=d2(a),d2(b)return da==db and a.id<b.id or da<db end)
-assert(#actual==12,"home nearest count")
-for i,r in ipairs(actual)do assert(r.Name=="MapRow_"..expected[i].id,"indoor nearest from wrong coordinate")end
-report("MAPFILTER64 home exit anchor",room,expected[1].id)
-L.close()L.mapFilter=beforeFilter L.go(priorNav,priorManual)G.quality=oldQuality
-assert(pr.cash==before,"map modified wallet")pr.daily=oldDaily
-_G.DUMP=table.concat(pics,"\n")
-report("MAPFILTER64 PASS all groups, sorted nearest, pin visibility, active route, three sizes and cleanup")
-end)
-guard("map",function()
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(1)
-local L=G.life if not L then report("no city life")return end
-local n=0 for _,s in ipairs(R.extra)do n+=1 end
-local function frameCount()local g=pg:FindFirstChild("NYDLife")return g and#g:GetDescendants()or -1 end
-for _,view_ in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do
-VIEW=view_ frames(3)local t=os.clock()L.open()local d=os.clock()-t frames(3)
-local worst_=0
-for _,s in ipairs(R.extra)do if not s.desc then report('NO DESC',s.kind,s.name)end local a=os.clock()L.pick(s)worst_=math.max(worst_,os.clock()-a)end
-L.go(R.extra[1],true)L.pick(R.extra[1])frames(4)L.go(R.extra[12],true)frames(4)
-report("map",view_,"opened in",string.format("%.0f ms, %d objects, pick %.1f ms",d*1000,frameCount(),worst_*1000))L.close()frames(2)L.go(nil)
-end
-VIEW=Vector2.new(844,390)frames(3)
-report("places",n,"orders",#L.orders())
-local bad={}for _,s in ipairs(R.extra)do if s.kind=="shop"or s.kind=="fence"or s.kind=="race"then
-place({x=s.p.X,y=0,z=s.p.Z,yaw=0})flow.protect=flow.time+5 frames(8)local d=math.sqrt((v.x-s.p.X)^2+(v.z-s.p.Z)^2)if d>4 or math.abs(v.y)>1.5 then bad[#bad+1]=string.format("%s moved %.1f y %.1f",s.id,d,v.y)end end end
-report("drive-in places blocked",#bad,table.concat(bad," ; "))
-local s for _,q in ipairs(R.extra)do if q.id=="fence1"then s=q end end
-place({x=R.origin+2775,y=0,z=1990,yaw=math.pi/2})flow.protect=flow.time+9 local serial=v.serial
-for q=1,140 do flow.protect=flow.time+9 if v.speed<60 then v.speed=60 end frames(1,1/30,10)if v.x>s.p.X then break end end
-report("onto the pier: reached x",math.floor(v.x-R.origin),"target",math.floor(s.p.X-R.origin),"crashes",v.serial-serial,"y",string.format("%.1f",v.y))
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
@@ -5044,6 +4923,259 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("calipers64",function()
+local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets",60)
+local function close(a,b,tol)
+local d=a:ToObjectSpace(b)
+local _,ang=d.Rotation:ToAxisAngle()
+return d.Position.Magnitude<(tol or .01)and math.abs(ang)<(tol or .01)
+end
+local function partRotationChanged(a,b)
+local _,ang=a.Rotation:ToObjectSpace(b.Rotation):ToAxisAngle()
+return math.abs(ang)>.08
+end
+for _,id in ipairs({"r63_sirocco","r63_velaro","r64_vxr"})do
+local m,i for j,q in ipairs(Motors)do if q.id==id then m,i=q,j break end end
+assert(m and i and shelf:WaitForChild(m.asset.."_v3",60),id.." missing real source asset")
+local kit=assert(G.kit3(m.asset.."_v3"))
+local by,n,red={},0,0
+for _,e in ipairs(kit.body)do if e.caliperCorner then
+assert(e.kind=="shell"and e.cat=="C"and e.part:IsA("MeshPart")and e.part.MeshId~="",id.." not a real caliper")
+local name=e.part.Name assert(not by[name],"duplicate caliper")by[name]=e n+=1
+if name:match("_caliper$")then red+=1 end
+for _,d in ipairs(e.part:GetDescendants())do assert(not d:IsA("Bone"),"caliper must not be a body skin")end
+end end
+assert(red==4 and n==(id=="r63_velaro"and 4 or 8),id..": split source calipers/backings required")
+for _,corner in ipairs({"FL","FR","RL","RR"})do
+local found=false for _,e in pairs(by)do if e.caliperCorner==corner and e.part.Name:match("_caliper$")then found=true end end
+assert(found,id.." missing caliper "..corner)
+local rotor=false for _,e in ipairs(kit.wheels[corner])do
+if(e.cat=="C"and e.part.Name:match("_rotor$")or e.cat=="M"and e.part.Name:match("M_ffffff$"))and e.part.MeshId~=""then rotor=true end
+end assert(rotor,id.." missing metallic rotating source rotor "..corner)
+if id=="r63_velaro"then
+local ring=false for _,e in ipairs(kit.wheels[corner])do if e.cat=="C"and e.part.Name:match("_hubring$")and e.part.MeshId~=""then ring=true end end
+assert(ring,id.." missing original chrome hub ring "..corner)
+end
+end
+index=i cameraMode=1 G.softBody=true spawn()
+local prevState,prevAir,prevRide,prevFast=rig.state,rig.air,rig.ride,rig.fast
+rig.state=nil rig.air=nil rig.ride=nil rig.fast=false
+local base=CFrame.new(R.origin-640,130,1300)
+local function snapshot()
+local rims,stoppers={},{}
+for k,r in ipairs(rig.wheels)do
+assert(r.calipers and#r.calipers==(id=="r63_velaro"and 1 or 2),"caliper/backing not in actual player rig")
+local rotor for _,p in ipairs(r.model:GetDescendants())do
+if p:IsA("MeshPart")and(p.Name:match("_rotor$")or p.Name:match("M_ffffff$"))then rotor=p break end
+end assert(rotor,"no actual rotating source rotor")
+rims[k]=base:ToObjectSpace(rotor.CFrame)stoppers[k]={}
+for j,q in ipairs(r.calipers)do
+assert(q.part.Parent==rig.body and#q.rec.bones==0,"caliper has body bones")
+stoppers[k][j]=base:ToObjectSpace(q.part.CFrame)
+end
+end
+return rims,stoppers
+end
+rig:pose(base,0,0,0,0,0)local w0,c0=snapshot()
+rig:pose(base,0,0,0,1.3,0)local w1,c1=snapshot()
+for k,r in ipairs(rig.wheels)do
+for j=1,#c0[k]do assert(close(c0[k][j],c1[k][j]),id.." caliper/backing spun with wheel")end
+assert(partRotationChanged(w0[k],w1[k]),id.." wheel did not roll")
+end
+rig:pose(base,0,0,.32,1.3,0)local w2,c2=snapshot()
+for k,r in ipairs(rig.wheels)do
+for j=1,#c1[k]do
+if r.z<0 then assert(partRotationChanged(c1[k][j],c2[k][j]),id.." front caliper/backing did not steer")
+else assert(close(c1[k][j],c2[k][j]),id.." rear caliper/backing steered")end
+end
+end
+rig.ride={.16,-.08,.12,-.06}
+rig:pose(base,0,0,.32,1.3,0)local w3,c3=snapshot()
+for k,r in ipairs(rig.wheels)do
+local wdelta=w3[k].Position-w2[k].Position
+for j=1,#c2[k]do
+local cdelta=c3[k][j].Position-c2[k][j].Position
+assert((wdelta-cdelta).Magnitude<.01 and cdelta.Magnitude>.04,id.." wheel suspension did not carry caliper/backing")
+end
+end
+rig.state=prevState rig.air=prevAir rig.ride=prevRide rig.fast=prevFast
+local obj=assert(G.trafficModel3(m.asset.."_v3",0x8e3030,false))obj.Parent=workspace
+local trafficBase=CFrame.new(R.origin+6000,120,6000)
+local function tc(cf)
+local res={}
+for name,e in pairs(by)do
+local p=obj:FindFirstChild(name,true)
+assert(p and p:IsA("MeshPart"),"missing street caliper/backing")res[name]=cf:ToObjectSpace(p.CFrame)
+end
+return res
+end
+local function rotor(cf)
+local p for _,q in ipairs(obj:GetDescendants())do if q:IsA("MeshPart")and q.Name:match("^WFL[CM]_ffffff")and(q.Name:match("_rotor$")or q.Name:match("M_ffffff$"))then p=q break end end
+assert(p,"no street rotor mesh")return cf:ToObjectSpace(p.CFrame)
+end
+obj:PivotTo(trafficBase)local a0=tc(trafficBase)local rot0=rotor(trafficBase)
+G.rollWheels(trafficBase.X,trafficBase.Z,1/30)
+local b=trafficBase*CFrame.new(0,0,-2)obj:PivotTo(b)
+G.rollWheels(b.X,b.Z,1/30)local a1=tc(b)assert(partRotationChanged(rot0,rotor(b)),id.." street rotor did not roll")
+for c,q in pairs(a0)do assert(close(q,a1[c]),id.." street caliper spun")end
+local turn=b*CFrame.new(0,0,-2)*CFrame.Angles(0,.15,0)obj:PivotTo(turn)
+G.rollWheels(turn.X,turn.Z,1/15)local a2=tc(turn)
+for name,e in pairs(by)do
+if e.caliperCorner:sub(1,1)=="F"then assert(partRotationChanged(a1[name],a2[name]),id.." street front failed to steer")
+else assert(close(a1[name],a2[name]),id.." street rear moved with steering")end
+end
+obj:Destroy()
+report("calipers64",id,n,"real non-spinning caliper/backing parts; player roll/steer/suspension and street roll/steer PASS")
+end
+end)
+guard("auction64",function()
+local A=module("Auction")local E=H.auction local pr=H.profile[me]
+assert(A and E and pr and not pr.readOnly,"auction/wallet unavailable")
+local t0=os.clock()
+repeat task.wait(.25)until E.board and E.prompt and G.auction and G.estate and os.clock()-t0<60 or os.clock()-t0>=60
+assert(E.board and E.prompt and G.auction and G.estate,"real auction board/client not built")
+local edition,i,base
+for k,m in ipairs(Motors)do if m.id==A.ID then edition,i=m,k elseif m.id=="r63_velaro"then base=m end end
+assert(edition and base and i==58 and Motors[59].id=="r64_vxr"and edition.auctionOnly and not edition.steal and edition.asset==base.asset and edition.sourceCabin and edition.price==A.RESERVE and edition.color==11,"edition source/identity mismatch")
+assert(Motors.sourceReady(edition),"actual approved source missing")
+for class=1,3 do for _,k in ipairs(module("Estate").stock(Motors,class))do assert(k~=i,"auction edition sold as ordinary dealer stock")end end
+pr.owned[A.ID]=nil pr.cash=500000 H.economy.add(me,0,"auction-test")frames(4)
+assert(edition.hidden and edition.owned==false,"unowned auction edition leaked into garage")
+assert(INVOKE("Shop","buy",A.ID)=="auction"and H.economy.buy(me,A.ID)=="auction"and pr.cash==500000 and not pr.owned[A.ID],"ordinary sale bypass")
+local l=A.newLot("test-lot",0,10,20)
+assert(not A.openLot(l,9)and A.openLot(l,10),"early state")
+assert(not A.accept(l,11,7,"one","bad",0,A.RESERVE),"wrong lot")
+assert(not A.accept(l,11,7,"one","test-lot",0,0/0)and not A.accept(l,11,7,"one","test-lot",0,A.RESERVE+.5),"nonfinite/fraction")
+assert(A.accept(l,11,7,"one","test-lot",0,A.RESERVE),"first bid")
+assert(not A.accept(l,12,7,"one","test-lot",1,A.RESERVE+A.STEP)and not A.accept(l,12,8,"two","test-lot",0,A.RESERVE+A.STEP),"self/stale bids")
+assert(A.accept(l,25,8,"two","test-lot",1,A.RESERVE+A.STEP)and l.ends==38,"second bid/extension")
+assert(A.accept(l,33,7,"one","test-lot",2,A.RESERVE+2*A.STEP)and l.ends==46,"second extension")
+assert(A.accept(l,41,8,"two","test-lot",3,A.RESERVE+3*A.STEP)and l.ends==46,"extension cap")
+assert(A.beginClose(l,46)and not A.accept(l,47,7,"one","test-lot",l.seq,A.nextPrice(l)),"late bid")
+assert(A.finish(l,"sold","sold",47)and not A.finish(l,"sold","sold",48),"duplicate finish")
+local function clone(t)if type(t)~="table"then return t end local q={}for k,v in pairs(t)do q[k]=clone(v)end return q end
+local function own(t,id)for _,v in ipairs(t.owned or{})do if v==id then return true end end return false end
+local function txn(mode,expected,stored,live,temporary)
+local p={UserId=7,Parent=true}
+local z={cash=400000,owned={kanzo=true},life={old={note="KEEP"}},gear={slot="KEEP"},ammo={pistol={clip=8,stock=20}},rev=3}
+local saved={cash=z.cash,owned={"kanzo"},life=clone(z.life),gear=clone(z.gear),ammo=clone(z.ammo),lock={id="job",t=1}}
+local writes,calls,readonly=0,0,false local wallets={}
+function wallets:UpdateAsync(_,fn)
+calls+=1
+if mode=="before"or mode=="unknown_before"then error("before")end
+if mode=="lost"then saved.lock.id="other"end
+if mode=="earned"and calls==1 then z.cash+=5000 z.rev+=1 end
+if mode=="conflict"then saved.owned[#saved.owned+1]=A.ID saved.life.auctionReceipts={[A.ID]={lot="other",amount=A.RESERVE}}end
+local next_=fn(clone(saved))
+if mode=="callback"then next_=fn(clone(saved))end
+if next_ then saved=clone(next_)writes+=1 end
+if mode=="after"and calls==1 or mode=="read_after"or mode=="unknown_after"then error("after")end
+return next_ and clone(saved)or nil
+end
+local ctx={profile={[p]=z},active=function(q)return q.Parent end,wallets=wallets,ready=function()return true end,
+sleep=function()end,now=function()return 100 end,jobId="job",dirty={},temporary=function()readonly=true end,publish=function()end,
+readLatest=function()if mode=="unknown_before"or mode=="unknown_after"then error("read failed")end return clone(saved)end}
+local result,granted=A.commitWallet(ctx,p,"test-token",A.RESERVE)
+assert(result==expected and saved.cash==stored and z.cash==live and readonly==temporary and(z.readOnly==true)==temporary,mode.." result/cash/readOnly")
+assert(not z.saving and not z.auctionTxn,mode.." stuck transaction lock")
+if expected=="ok"then
+assert(granted and z.owned[A.ID]and own(saved,A.ID)and saved.life.auctionReceipts[A.ID].lot=="test-token"and saved.life.auctionReceipts[A.ID].amount==A.RESERVE,mode.." missing receipt/owned")
+assert(saved.life.old.note=="KEEP"and saved.gear.slot=="KEEP"and saved.ammo.pistol.clip==8,mode.." damaged older wallet fields")
+local w,c=writes,calls local res,new=A.commitWallet(ctx,p,"test-token",A.RESERVE)
+assert(res=="ok"and not new and z.cash==live and writes==w and calls==c,"duplicate receipt charged")
+elseif saved.cash==110000 then assert(own(saved,A.ID)and saved.life.auctionReceipts[A.ID],"debit without ownership")end
+end
+txn("normal","ok",110000,110000,false)txn("earned","ok",110000,115000,false)
+txn("callback","ok",110000,110000,false)txn("before","save",400000,400000,false)
+txn("after","ok",110000,110000,false)txn("read_after","ok",110000,110000,false)
+txn("unknown_before","unknown",400000,400000,true)txn("unknown_after","unknown",110000,400000,true)
+txn("lost","ineligible",400000,400000,true)txn("conflict","ineligible",400000,400000,true)
+local d=dataStore("NYD_Wallet_1")local fake={UserId=7654321,Parent=false}
+local k="u"..fake.UserId local stored={cash=110000,owned={"kanzo",A.ID},life={auctionReceipts={[A.ID]={lot="committed",amount=A.RESERVE}}},lock={id=game.JobId,t=os.time()}}
+d:SetAsync(k,stored)
+local stale={cash=400000,owned={kanzo=true},life={},gear={},ammo={},saving=true,auctionTxn=true,rev=0}
+H.profile[fake]=stale H.dirty[fake]=true local done=false
+task.spawn(function()H.saveWallet(fake,true)done=true end)task.wait(.25)
+assert(not done,"queued save did not wait")stale.readOnly=true stale.saving=false stale.auctionTxn=nil
+t0=os.clock()repeat task.wait(.05)until done or os.clock()-t0>2
+local kept=d:GetAsync(k)assert(done and kept.cash==110000 and own(kept,A.ID)and kept.life.auctionReceipts[A.ID].lot=="committed","queued stale save overwrote committed auction")
+H.profile[fake]=nil H.dirty[fake]=nil d:RemoveAsync(k)
+pr.auctionTxn=true local before=pr.cash
+assert(H.economy.spend(me,1,"test")==false and H.economy.add(me,-1,"test")==false and H.economy.buy(me,"braunhof")=="busy","ordinary debit bypass during settlement")
+assert(H.economy.add(me,100,"test")==before+100,"positive earning blocked by auction")pr.auctionTxn=nil
+player:SetAttribute("OnFoot",true)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("InStore",false)player:SetAttribute("Wanted",0)
+near(E.board.Position)wait_(1)assert(street.on,"not actually on foot")
+remote("Foot"):FireServer("hijack",player.Character.HumanoidRootPart.Position,i)frames(4)
+assert(player:GetAttribute("OnFoot")==true and not pr.owned[A.ID],"forged edition hijack bypassed ownership")
+local q0=G.quality G.quality=1 local showcased
+t0=os.clock()
+repeat
+frames(3)task.wait(.2)
+for _,x in pairs(G.estate.shown)do if x.i==i and x.m and x.m.Parent then showcased=x.m end end
+until showcased or os.clock()-t0>=12
+assert(showcased and showcased:FindFirstChildWhichIsA("MeshPart",true),"auction source car not visible within low quality budget")G.quality=q0
+local oldClock=E.clock local t=workspace:GetServerTimeNow()+5 E.clock=function()return t end
+E.lot=nil E.step()assert(E.lot and E.lot.phase=="waiting","lot did not start")
+t=E.lot.opens+.01 E.step()assert(E.lot.phase=="open","lot did not open")
+local prompt=prompts[E.prompt]assert(prompt,"actual auction proximity prompt not wired")prompt(me)frames(4)task.wait(.2)
+assert(G.auction.isOpen()and street.menu,"explicit prompt did not open modal")
+for _,v2 in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844),Vector2.new(568,320)})do
+VIEW=v2 G.auction.layout()frames(3)
+local n=G.auction.nodes()
+assert(n.bid.Size.Y.Offset>=44 and n.close.Size.X.Offset>=44 and n.close.Size.Y.Offset>=44,"auction touch target too small")
+assert(n.card.Size.X.Offset<=v2.X and n.card.Size.Y.Offset<=v2.Y and n.card.AnchorPoint==Vector2.new(.5,.5)and n.card.Position==UDim2.fromScale(.5,.5),"auction modal offscreen")
+assert(n.status.Position.Y.Offset+n.status.Size.Y.Offset<=n.bid.Position.Y.Offset,"auction status overlaps bid")
+assert(n.price.Position.X.Offset+n.price.Size.X.Offset<=n.timer.Position.X.Offset-5 and n.priceHead.Position.X.Offset+n.priceHead.Size.X.Offset<=n.timerHead.Position.X.Offset-5,"price and countdown overlap")
+end
+VIEW=Vector2.new(844,390)G.auction.layout()frames(3)
+local lot=E.lot
+local function bad(token,seq,amount)
+t+=1 local seq0=lot.seq local c0=pr.cash
+remote("AuctionNet"):FireServer("bid",token,seq,amount)frames(2)task.wait(.05)
+assert(lot.seq==seq0 and pr.cash==c0,"forged bid changed lot/wallet")
+end
+bad("forged",0,A.RESERVE)bad(lot.token,99,A.RESERVE)bad(lot.token,0,0/0)bad(lot.token,0,A.RESERVE+.1)bad(lot.token,0,A.RESERVE+A.STEP)bad(lot.token,0,A.CAP+A.STEP)
+local original=pr.cash pr.cash=A.RESERVE-1 H.economy.add(me,0,"test")bad(lot.token,0,A.RESERVE)
+pr.cash=original H.economy.add(me,0,"test")pr.readOnly=true player:SetAttribute("WalletTemporary",true)bad(lot.token,0,A.RESERVE)pr.readOnly=nil player:SetAttribute("WalletTemporary",false)
+local asset=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"):FindFirstChild(edition.asset.."_v3")
+assert(asset,"no actual source asset to fail readiness test")local assetParent=asset.Parent asset.Parent=nil t+=1
+local okMissing,whyMissing=E.bid(me,lot.token,lot.seq,A.RESERVE)asset.Parent=assetParent
+assert(not okMissing and whyMissing=="loading"and pr.cash==original and not pr.owned[A.ID],"missing source accepted a bid")
+near(E.board.Position+Vector3.new(80,0,0))t+=1 local far=E.bid(me,lot.token,lot.seq,A.RESERVE)
+assert(not far and lot.leader==nil and pr.cash==original,"remote auction bid accepted out of range")
+near(E.board.Position)wait_(.2)
+t+=1 local c0=pr.cash
+E.open(me)frames(2)task.wait(.05)
+G.auction.bidTap()frames(2)assert(lot.leader==nil and pr.cash==c0,"first tap was a binding bid")
+G.auction.bidTap()frames(3)task.wait(.1)
+assert(lot.leader==me.UserId and lot.price==A.RESERVE and pr.cash==c0 and not pr.owned[A.ID],"valid bid/zero debit")
+pr.cash=A.RESERVE-1 H.economy.add(me,0,"test")t=lot.ends+1 E.step()
+assert(lot.phase=="unsold"and pr.cash==A.RESERVE-1 and not pr.owned[A.ID],"invalid leader was charged")
+t=lot.nextAt+1 E.step()lot=E.lot t=lot.opens+.01 E.step()
+pr.cash=500000 H.economy.add(me,0,"test")E.open(me)frames(2)task.wait(.05)t+=1
+assert(E.bid(me,lot.token,lot.seq,A.RESERVE))assert(pr.cash==500000,"departure bid debit")E.leave(me)
+assert(lot.phase=="unsold"and lot.reason=="left"and pr.cash==500000 and not pr.owned[A.ID],"leaving lost cash")
+t=lot.nextAt+1 E.step()lot=E.lot t=lot.opens+.01 E.step()E.open(me)t+=1
+assert(E.bid(me,lot.token,lot.seq,A.RESERVE))assert(pr.cash==500000 and not pr.owned[A.ID],"bid debit")
+t=lot.ends+1 E.step()
+assert(lot.phase=="sold"and pr.cash==500000-A.RESERVE and pr.owned[A.ID],"winner exact debit+owned")
+local saved=d:GetAsync("u"..me.UserId)
+assert(saved.cash==pr.cash and own(saved,A.ID)and saved.life.auctionReceipts[A.ID].lot==lot.token and saved.life.auctionReceipts[A.ID].amount==A.RESERVE,"durable exact winner receipt")
+local c1=pr.cash E.step()t+=1 bad(lot.token,lot.seq,A.nextPrice(lot))assert(pr.cash==c1 and H.economy.buy(me,A.ID)=="auction","late or direct purchase charged twice")
+G.auction.close()assert(not G.auction.isOpen()and not street.menu,"auction leaked modal freeze")E.clock=oldClock
+H.saveWallet(me,true)H.profile[me]=nil H.loadWallet(me)pr=H.profile[me]frames(5)
+assert(pr and pr.owned[A.ID]and pr.cash==c1 and pr.life.auctionReceipts[A.ID].lot==lot.token,"reload lost awarded edition/payment")
+assert(not edition.hidden and edition.owned,"owned edition not in normal garage")
+local garageList=G.estate.garage()assert(table.find(garageList,i),"owned auction car missing parking list")
+player:SetAttribute("InParking","studio")player:SetAttribute("InApartment","studio")player:SetAttribute("OnFoot",true)player:SetAttribute("Studio",false)
+G.estateNet:FireServer("tune",A.ID)wait_(1.5)
+assert(spec.id==A.ID and rig.kit and rig.kit.name==base.asset.."_v3"and rig.skin.v3 and G.works,"auction garage used fallback/wrong asset")
+local Works=module("Works")assert(Works.fits(spec,"cal")and Works.fits(spec,"upholstery"),"auction edition lost source workshop roles")
+local c2=pr.cash G.estateNet:FireServer("mod",A.ID,"cal",2)wait_(.8)
+assert(pr.cash==c2-Works.price(spec,"cal",2)and G.works.mine(A.ID).cal==2 and(not G.works.mine(base.id)or G.works.mine(base.id).cal~=2),"edition workshop touched base model mods")
+H.dirty[me]=true H.saveWallet(me)
+report("AUCTION64","2 bidder state machine, 10 wallet fault modes, queued-save unknown-race, direct sale rejection, 4 layouts, stale/late/invalid bids, no escrow, cancelled insufficient/left, durable one winner+reload and real edition tuning PASS")
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
