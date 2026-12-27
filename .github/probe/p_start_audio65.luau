@@ -1,4 +1,4 @@
-local PART={rooms86=true}
+local PART={start=true,audio65=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,6 +4673,191 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("audio65",function()
+local Mix=G.testMix
+local ids={"r63_sirocco","r63_velaro","r64_velaro_notte","r64_vxr"}
+local kinds={"v12","race8","race8","de8"}
+local cyl={10,8,8,8}
+local bankIDs={v12=78601633196685,race8=88944425700616,de8=138042907194021}
+local knownRows={}
+for i,id in ipairs(ids)do
+for _,m in ipairs(Motors)do if m.id==id then knownRows[i]=m break end end
+local m=assert(knownRows[i],"missing actual motor "..id)local voice=Mix.voice(m)
+assert(voice[1]==kinds[i]and voice.cyl==cyl[i],"AUDIO65 family "..id)
+assert(Mix.BANK[kinds[i]].id==bankIDs[kinds[i]],"unexpected new source audio asset")
+local expected=m.red*cyl[i]/120
+assert(math.abs(Mix.fallbackFrequency(m,voice,1)-expected)<1e-6,"wrong full-load firing-frequency target")
+assert(math.abs(voice.loopRatio-(i==1 and 5/6 or 1))<1e-6,"wrong source loop pitch correction")
+assert((voice.openRoof==true)==(i==2 or i==3),"open-top acoustic identity")
+assert((voice.turbo~=nil)==(i==4),"mistaken induction")
+report("AUDIO65 source",m.id,voice[1],voice.cyl,voice.loopRatio,expected,voice.openRoof or false,voice.turbo or 0)
+end
+assert(Mix.voice(knownRows[2])==Mix.voice(knownRows[3]),"auction paint must not change motor")
+for _,m in ipairs(Motors)do if m.street and m.kind~="МАШИНА С УЛИЦЫ"then
+assert(Mix.voice(m)==Mix.VOICE[string.sub(m.id,8)],"documented renamed street motor lost its engine family")
+end end
+local blendChecks=0
+for _,kind in ipairs({"v12","race8","de8"})do
+local rows=Mix.BANK[kind]
+for i=1,#rows do
+local low,hi,b=Mix.bandBlend(rows,rows[i][3])
+local at=low==i and math.cos(b*math.pi/2)or hi==i and math.sin(b*math.pi/2)or 0
+assert(math.abs(at-1)<1e-5,"anchor silent")
+end
+for j=0,1200 do
+local r=850+(9500-850)*j/1200 local lo,hi,b=Mix.bandBlend(rows,r)
+assert(lo>=1 and hi<=#rows and hi-lo<=1 and b>=0 and b<=1)
+if lo~=hi then assert(r>=rows[lo][3]and r<=rows[hi][3],"not nearest source loops")end
+local a,d=math.cos(b*math.pi/2),math.sin(b*math.pi/2)
+assert(math.abs(a*a+d*d-1)<1e-6,"RPM blend energy hole")
+blendChecks+=1
+end
+end
+local ss=REAL:GetService("SoundService")
+local folder=Instance.new("Folder")folder.Name="R65AudioProbe"folder.Parent=ss
+local oldQuality=G.quality
+local function run()
+local probe=Mix.create(folder)
+local sets={}
+for _,kind in ipairs({"v12","race8","de8"})do sets[kind]=assert(probe.setOf(kind))end
+local generic={}for _,name in ipairs({"idle","low","mid","high","top"})do generic[#generic+1]=assert(folder:FindFirstChild("Engine "..name))end
+local preload={}
+for _,s in ipairs(generic)do preload[#preload+1]=s end
+for _,set in pairs(sets)do for _,c in ipairs(set)do preload[#preload+1]=c.src end end
+local preloadDone=false task.spawn(function()pcall(function()REAL:GetService("ContentProvider"):PreloadAsync(preload)end)preloadDone=true end)
+for _=1,80 do if preloadDone then break end task.wait(.1)end
+task.wait()
+for _,kind in ipairs({"v12","race8","de8"})do
+local count,regions=0,0
+for i,c in ipairs(sets[kind])do
+assert(c.src.SoundId=="rbxassetid://"..string.format("%.0f",bankIDs[kind]),"bank ID")
+if c.src.IsLoaded then count+=1 end
+if c.regionReady then
+local r=Mix.BANK[kind][i]
+assert(c.src.PlaybackRegionsEnabled and math.abs(c.src.PlaybackRegion.Min-r[1])<.03 and math.abs(c.src.PlaybackRegion.Max-r[1]-r[2])<.035,"actual source clip region")
+assert(c.src.Looped and math.abs(c.src.LoopRegion.Min-r[1])<.03 and math.abs(c.src.LoopRegion.Max-r[1]-r[2])<.035,"actual loop range")
+regions+=1
+end
+assert(c.src.Volume==0 and not c.src.IsPlaying,"an unselected engine was started by loading")
+end
+report("AUDIO65 native bank",kind,"loaded",count,"valid regions",regions,"of",#sets[kind])
+end
+local genericLoaded=0
+for _,s in ipairs(generic)do if s.IsLoaded then genericLoaded+=1 end end
+report("AUDIO65 native fallback loaded",genericLoaded,"of",#generic)
+local state={rpm=.70,throttle=1,shift=0,speed=0,slide=0,failed=false,scrape=0}
+local function tick(m,inside,dt)
+probe.master=.9 probe.turn=nil
+probe:tick(m,state,dt or 0,inside,false)
+end
+local function sounding()
+local sounds={}
+if probe.mode=="fallback"then for _,s in ipairs(generic)do sounds[#sounds+1]=s end
+else for _,c in ipairs(assert(sets[probe.mode],"unexpected bank "..tostring(probe.mode)))do sounds[#sounds+1]=c.src end end
+local power,count,best=0,0,nil
+for _,s in ipairs(sounds)do
+power+=s.Volume^2
+if s.Volume>.002 then count+=1 if not best or s.Volume>best.Volume then best=s end end
+end
+assert(best and count<=2 and power>0,"audible source control missing or more than two RPM loops")
+for kind,set in pairs(sets)do if kind~=probe.mode then
+for _,c in ipairs(set)do assert(c.src.Volume==0 and not c.src.IsPlaying,"stale prior vehicle bank "..kind)end
+end end
+if probe.mode~="fallback"then for _,s in ipairs(generic)do assert(s.Volume==0 and not s.IsPlaying,"fallback overlaps primary bank")end end
+return math.sqrt(power),best
+end
+local steps,modes,switches=0,{},0
+local function sweep(m,q)
+local voice=Mix.voice(m)
+G.quality=q
+local beforeMode=probe.mode
+local low=math.huge local high=0
+for j=0,50 do
+state.rpm=.11+.89*j/50 tick(m,false,0)
+local level,sound=sounding()
+assert(level>.4 and level<5,"unexpected null/oversized engine control energy")
+low=math.min(low,level)high=math.max(high,level)
+if probe.mode~="fallback"then
+for _,c in ipairs(sets[probe.mode])do if c.src.Volume>.002 then
+local want=math.clamp(math.max(850,state.rpm*m.red)/c.rpm*voice.loopRatio,.5,2.6)
+assert(math.abs(c.src.PlaybackSpeed-want)<.0002,"actual loaded sound pitch mismatch")
+end end
+else
+local bandF={48,95,135,185,232}
+for k,s in ipairs(generic)do if s.Volume>.002 then
+local want=math.clamp(Mix.fallbackFrequency(m,voice,state.rpm)/bandF[k],.55,3.2)
+assert(math.abs(s.PlaybackSpeed-want)<.0002,"actual fallback source pitch mismatch")
+end end
+end
+steps+=1
+end
+state.rpm=.75 tick(m,false,0)
+local stock,sound=sounding()local exterior=sound:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
+tick(m,true,0)local _,inside=sounding()local interior=inside:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
+assert(math.abs(exterior-interior-(voice.openRoof and 2.5 or 9))<.001,"closed cabin and open roof acoustic distinction")
+tick(G.tune(m,{exhaust=3}),false,0)
+local tuned,exhaust=sounding()local tunedHigh=exhaust:FindFirstChildOfClass("EqualizerSoundEffect").HighGain
+tick(m,false,0)
+assert(math.abs(tuned/stock-1.42)<.01 and math.abs(tunedHigh-exterior-2.1)<.01,"paid exhaust did not raise actual engine volume/presence")
+switches+=1 modes[probe.mode]=(modes[probe.mode]or 0)+1
+report("AUDIO65 sweep",m.id,"Q"..q,probe.mode,string.format("power %.3f..%.3f high db %.1f->%.1f tune x%.3f +%.1f dB",low,high,exterior,interior,tuned/stock,tunedHigh-exterior))
+end
+for q=1,4 do for _,m in ipairs(knownRows)do sweep(m,q)end end
+local boost={}
+state.rpm=.8
+for _,fps in ipairs({30,60,120})do
+tick(knownRows[4],false,0)probe.boost=0
+for _=1,fps do tick(knownRows[4],false,1/fps)end
+local turbine=assert(folder:FindFirstChild("Turbine"))
+assert(turbine.Volume>.05 and turbine.PlaybackSpeed>1,"real twin turbo controls")
+boost[#boost+1]=probe.boost
+end
+assert(math.max(table.unpack(boost))-math.min(table.unpack(boost))<1e-6,"frame-rate dependent turbo response")
+local turbine=folder:FindFirstChild("Turbine")
+tick(knownRows[2],false,0)
+assert(turbine.Volume==0 and not turbine.IsPlaying and probe.boost==0,"old turbo retained by NA motor")
+for _,set in pairs(sets)do for _,c in ipairs(set)do c.src.SoundId=""c.regionReady=false end end
+for q=1,4 do for _,m in ipairs(knownRows)do
+sweep(m,q)assert(probe.mode=="fallback","forced missing source failed to choose fallback")
+end end
+tick(knownRows[4],false,0)
+local n=probe.pops probe:pop(4,"deep",.7,true)
+tick(knownRows[2],false,0)task.wait(.7)
+assert(probe.pops==n,"delayed shots from another vehicle survived switch")
+tick(knownRows[4],false,0)n=probe.pops probe:pop(4,"deep",.7,true)
+state=table.clone(state)tick(knownRows[4],false,0)task.wait(.7)
+assert(probe.pops==n,"delayed shots survived same-model state replacement")
+tick(knownRows[4],false,0)n=probe.pops probe:pop(4,"deep",.7,true)
+state.failed=true tick(knownRows[4],false,1)
+task.wait(.7)
+assert(probe.pops==n and probe.master==0 and turbine.Volume==0,"failed engine kept sending exhaust/boost")
+state.failed=false tick(knownRows[2],false,0)
+probe.muted=true probe:pop(1,"hard",.5)tick(knownRows[2],false,1)task.wait(.15)
+assert(probe.master==0,"mute didn't silence engine")
+for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")and s.Name:find("Exhaust ",1,true)then assert(not s.IsPlaying,"mute leaked an exhaust clip")end end
+local beforeClips=0
+for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")and s.Name:find("Exhaust ",1,true)then beforeClips+=1 end end
+probe:pop(4,"deep",.5,true)probe.muted=false tick(knownRows[2],false,0)task.wait(.7)
+local afterClips=0
+for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")and s.Name:find("Exhaust ",1,true)then
+afterClips+=1 assert(not s.IsPlaying,"queued muted crackle audible after unmute")
+end end
+assert(beforeClips==afterClips,"queued muted crackle created extra sounds")
+probe.muted=false
+local nSound=0 for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")then nSound+=1 end end
+local begin=os.clock()
+for _=1,60 do for _,m in ipairs(knownRows)do tick(m,false,0)sounding()end end
+local cost=(os.clock()-begin)*1000/240
+local after=0 for _,s in ipairs(folder:GetChildren())do if s:IsA("Sound")then after+=1 end end
+assert(nSound==after,"new Sound leak during repeats")
+report("AUDIO65 PASS loops and controls",blendChecks,"RPM blend checks",steps,"native sample-property sweep steps",switches,"model+quality runs",string.format("boost30,60,120 %.6f %.6f %.6f",boost[1],boost[2],boost[3]),"sounds",nSound,after,string.format("isolated repeat w checks %.3f ms",cost))
+for kind,num in pairs(modes)do report("AUDIO65 seen mode",kind,num)end
+report("AUDIO65 NOTE actual audio output/sound fidelity not measured by this headless probe")
+end
+local ok,err=xpcall(run,debug.traceback)
+folder:Destroy()G.quality=oldQuality
+assert(ok,err)
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4698,21 +4883,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("rooms86",function() 
-local V=Vector3.new local Ro=module("Rooms")local L=REAL:GetService("Lighting")local X=V(R.origin,0,0)
-local t0=os.clock()local function baked(n)for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Room_"..n then return m,m:GetAttribute("Baked")end end end
-for _,a in ipairs(Ro.ASSETS)do if a[1]=="room_aurora"then continue end local m,n while os.clock()-t0<150 do m,n=baked(a[1])if n then break end task.wait(1)end assert(m,"room not raised "..a[1])report("ROOMS86",a[1],"meshes",n,"after",math.floor(os.clock()-t0),"s")assert(n,"picture did not come "..a[1])
-local lo,hi=V(1e9,1e9,1e9),V(-1e9,-1e9,-1e9)local tex=0 for _,p in ipairs(m:GetChildren())do if p.Name=="Baked"then for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do local q=p.CFrame*(p.Size/2*V(sx,sy,sz))lo=lo:Min(q)hi=hi:Max(q)end end end if p.TextureID~=""then tex+=1 end end if p.Name=="Solid"then assert(p.Transparency==1)end end
-report("ROOMS86",a[1],"from",tostring(lo-X),"to",tostring(hi-X),"textures",tex)assert(tex==n,"a mesh without its picture")end
-player:SetAttribute("Wanted",0)local store=workspace.NYDGunStore local door=store:FindFirstChild("ArmsDoor")local ch=onFoot(door.Position+V(0,-1.6,-3))live_(1)
-local function go(name)local q=store:FindFirstChild(name):FindFirstChildOfClass("ProximityPrompt")assert((q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude<=q.MaxActivationDistance,name.." too far: "..(q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude)for p,fn in pairs(prompts)do if p==q then task.spawn(fn,me)end end live_(.6)end
-local amb,sun=L.Ambient,L.Brightness go("ArmsDoor")assert(player:GetAttribute("InStore")==true and player:GetAttribute("Room")=="arms","the door does not open")
-local at=ch.HumanoidRootPart.Position local rp=RaycastParams.new()rp.FilterDescendantsInstances={ch}rp.RespectCanCollide=true local floor=workspace:Raycast(at,V(0,-8,0),rp)report("ROOMS86 inside",tostring(at-X),"floor",floor and floor.Distance,"ambient",tostring(L.Ambient),"sun",L.Brightness)assert(floor and floor.Distance<4,"no floor")assert(L.Brightness==0 and L.Ambient.R>.8,"the room has the light of the street")
-for _,q in ipairs({V(0,3.2,8.6),V(0,3.2,-2.2),V(-14,3.2,3),V(-15.5,3.2,-3),V(15,3.2,-6),V(8,3.2,2)})do local c=CFrame.new(-10287,40,1164)*q local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(c),V(1.6,4.6,1.6),o)==0,"something solid at "..tostring(q))end
-ch:PivotTo(CFrame.new(-10287+3,43.2,1164-2.4))live_(.4)go("ArmsTerminal")live_(.4)assert(G.bench.on,"no catalogue")G.bench.close()live_(.2)
-ch:PivotTo(CFrame.new(-10287,43.2,1164+9.5))live_(.3)go("ArmsOut")assert(not player:GetAttribute("InStore"))live_(.4)report("ROOMS86 street again: sun",L.Brightness,"was",sun)assert(L.Brightness>0 or sun==0)
-local p=ch.HumanoidRootPart.Position local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck in the shop front")report("ROOMS86 PASS")
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
