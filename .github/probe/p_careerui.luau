@@ -1,4 +1,4 @@
-local PART={bullets=true}
+local PART={careerui=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4585,6 +4585,25 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
+guard("careerui",function()
+wait_(2)local Q=soulKit()local K,Car=Q.K,Q.Car local s=Q.book()local L=G.life L.taught=true
+local shot,pics=shooter()
+s.welcome=nil 
+s.xp=2210 s.days=3 s.stats={km=148,races=9,wins=4,chain=8640,radar=231}s.goal=nil H.profile[me].cash=93503 player:SetAttribute("Cash",93503)player:SetAttribute("Owned",'["kanzo","miravo","studio","loft"]')player:SetAttribute("Home","loft")
+for i,w in ipairs(Car.places)do if i%3==1 then s.finds[w[1]]=1 end end for i=1,7 do s.cards["c"..i]=1 end s.prog={7,1,2}s.paid={0,0,0}s.day=Car.day()
+s.log={"first:4:1","first:5:1","first:5:ok","first:6:1","first:6:late","first:7:1","first:8:1:dusk","first:8:2","r:cards5","r:jump"}Q.S.poke(me,true)wait_(1.2)
+local T=K.test local function calm()for i=#T.queue,1,-1 do T.queue[i]=nil end for q=1,400 do if not T.note()and not T.glory()then break end K.tick(.1,v)end end
+for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(390,844)}})do if not(PART and(PART.land or PART.phone or PART.port))or PART[vw[1]]then
+VIEW=vw[2]G.arms.view=function()return VIEW end s.step=11 s.run=nil s.skip=nil s.side={medal=1,cake=1}Q.S.poke(me,true)
+Q.car(Vector3.new(R.origin-640+4.6,0,1700))frames(5)G.placeExit()G.placeCash()wait_(.8)calm()
+K.tell({kind="find",title="ОТКРЫТО: "..Car.places[1][2],text=Car.places[1][6],cash=250,mark="◆",color=0xFFAE54})remote("CareerNet").OnClientEvent:Fire("xp",60,s.xp+60)for q=1,4 do K.near()end K.near()for q=1,4 do K.tick(.1,v)end ui:update(v,spec,trial,score,now,1/30)G.life.tick(.1)K.tick(.1,v)shot(vw[1].."_chain")
+calm()K.tell({kind="msg",who="rita",title="РИТА  •  NIGHT OWL",text=(select(2,Car.line("first:7:1"))),color=Car.who.rita.color})for q=1,6 do K.tick(.1,v)end shot(vw[1].."_letter")calm()remote("CareerNet").OnClientEvent:Fire("level",8,2500,7)wait_(.1)remote("CareerNet").OnClientEvent:Fire("xp",250,2600)for q=1,9 do K.tick(.1,v)end shot(vw[1].."_level")calm()
+K.unread=0 for _,pn in ipairs({{"today"},{"wish"},{"stories","letters"},{"stories","city"},{"album","places"},{"album","cards"},{"people"},{"levels","homes"},{"levels","titles"}})do if not T.view()then K.open(pn[1])end T.page(pn[1],pn[2])frames(1)shot(vw[1].."_"..pn[1]..(pn[2]and "_"..pn[2]or ""),true)end K.close()
+s.step=5 Q.S.poke(me,true)wait_(.8)K.open("stories")frames(1)shot(vw[1].."_story",true)K.close()calm()
+Q.foot(Vector3.new(R.origin-640+24,0,1700))wait_(.8)calm()s.step=9 K.unread=2 Q.S.poke(me,true)wait_(.8)G.placeCash()K.tell({kind="msg",who="theo",title="ТЕО  •  гонщик",text=(select(2,Car.line("first:9:1"))),color=Car.who.theo.color})for q=1,6 do K.tick(.1,v)end wait_(.3)shot(vw[1].."_foot")calm()
+end end
+_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
+end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4648,45 +4667,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("bullets",function() 
-local V=Vector3.new local shelf={}player:SetAttribute("Wanted",0)
-local ch=onFoot(V(R.origin-640+22,3.2,1460))live_(1)
-local seen={}local done=0 local t0=os.clock()
-while done<5 and os.clock()-t0<40 do
-local a for _,q in ipairs(flow.cars)do if q.obj and not q.wreck and q.kind~=9 and q.obj:GetAttribute("Kit")and not seen[q.obj:GetAttribute("Kit")]and G.rolling[q.obj]then a=q break end end
-if not a then live_(.4)else
-local kit=a.obj:GetAttribute("Kit")seen[kit]=true done+=1
-for _,p in ipairs(a.obj:GetDescendants())do if p:IsA("BasePart")and p.Transparency<.95 then p.CanQuery=true end end
-local wheel=G.rolling[a.obj].list[1].part local glass,side,body for _,p in ipairs(a.obj:GetChildren())do if p:IsA("BasePart")then local q=a.obj:GetPivot():PointToObjectSpace(p.Position)if p:GetAttribute("Glass")and p.Transparency<1 then if math.abs(q.X)<1.2 then glass=glass or p else side=side or p end elseif p:IsA("MeshPart")and p.Transparency<.5 and not G.tyreOf(a.obj,p)and p.Size.Magnitude>6 then body=p end end end
-local cf=a.obj:GetPivot()local right=cf.RightVector
-local _,boom,_,what=flow:shot(wheel,wheel.Position,1,-right,right)assert(what=="tyre"and a.guns.flat and not boom,"tyre of "..kit)local hp=a.guns.hp
-frames(2)local p_,r_,y_=G.flatPose(a.guns.flat)local lean=a.obj:GetPivot()assert(y_<0 and(p_~=0 and r_~=0))
-local out_ local rp=RaycastParams.new()rp.FilterType=Enum.RaycastFilterType.Include rp.FilterDescendantsInstances={a.obj}cf=a.obj:GetPivot()
-local n,through,facing=0,0,0 for k=1,14 do local z=-3+k*.45 local from=cf*V(9,3.4+(k%3)*.35,z)local h=workspace:Raycast(from,-cf.RightVector*18,rp)if h and h.Instance.Transparency<1 then n+=1 local _,b2,_,w2,o2=flow:shot(h.Instance,h.Position,1.1,-cf.RightVector,h.Normal)if o2 then through+=1 assert((o2-h.Position).Magnitude>2)end if b2 then break end
-for _,m in ipairs(h.Instance:GetChildren())do if m.Name=="NYDImpact"then assert(m:IsA("BasePart")and m:FindFirstChildOfClass("Decal"))if(m.Position-h.Position).Magnitude<.1 then facing=math.max(facing,m.CFrame.LookVector:Dot(h.Normal))end end end end end
-local broken=0 for _,p in ipairs(a.obj:GetDescendants())do if p:IsA("BasePart")and p:GetAttribute("Alpha0")then broken+=1 end end
-local marks=0 for _,p in ipairs(a.obj:GetDescendants())do if p.Name=="NYDImpact"then marks+=1 end end
-report("BULLETS",kit,"shots",n,"came out",through,"holes",marks,"panes gone",broken,"hole against the panel",string.format("%.2f",facing),"hp",a.guns and a.guns.hp and string.format("%.1f",a.guns.hp),"windscreen",glass~=nil,"side",side~=nil)
-assert(n==0 or marks>0 or broken>0 or a.wreck,"no holes")assert(facing==0 or facing>.97,"hole stands off the panel")
-G.mendTraffic(a.obj)for _,p in ipairs(a.obj:GetDescendants())do assert(p.Name~="NYDImpact","hole left on a mended car")end a.guns=nil
-end
-end
-assert(done>=3,"too few cars")
-local a for _,q in ipairs(flow.cars)do if q.obj and not q.wreck and q.kind~=9 and q.velocity>12 then a=q break end end
-if a then a.guns={hp=16,flat={[0]=true,[2]=true},flatAt=os.clock()}local v0=a.velocity live_(3)report("BULLETS two flat tyres: speed",math.floor(v0),"→",math.floor(a.velocity))assert(a.velocity<=v0)if a.obj then detach_=nil end a.guns=nil end
-for _,k in ipairs({"smg","rifle","ak"})do
-local t=hold_(k)local rate=t:GetAttribute("Rate")local line={}
-for _,fps in ipairs({30,60})do
-local real=os.clock local base_,ahead=real(),0
-local sent=0 local shots0=AR.state.shotCount or 0
-t:SetAttribute("Rounds",30)t:SetAttribute("LoadingUntil",nil)AR.state.raise=0 AR.state.shown=30 AR.state.shownAt=0
-local n,last=0,street.shotAt local t1=os.clock()while os.clock()-t1<1.2 do local f0=os.clock()if AR.fire()then n+=1 end local spend=1/fps-(os.clock()-f0)if spend>0 then task.wait(spend)end if n%20==19 then t:SetAttribute("Rounds",30)AR.state.shownAt=0 end end
-line[#line+1]=string.format("%d fps %.1f a second",fps,n/(os.clock()-t1))
-end
-report("BULLETS",k,"rate",string.format("%.1f a second wanted |",1/rate),table.concat(line,", "))
-end
-player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)frames(4)report("BULLETS PASS")
-end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
