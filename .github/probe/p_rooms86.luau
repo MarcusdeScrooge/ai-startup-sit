@@ -1,4 +1,4 @@
-local PART={start=true,graphics=true}
+local PART={rooms86=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4673,47 +4673,6 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("graphics",function()
-G.winter=nil G.light.apply(true) 
-local oldQ,oldFx,oldAuto,oldFilter=G.quality,G.effects,G.automatic,light.filter
-G.automatic=false G.effects=true
-place({x=R.origin-640+13,y=0,z=1300,yaw=0})flow.protect=flow.time+10
-local hasVariant=game:GetService("MaterialService"):FindFirstChild("NYDWetAsphalt")~=nil
-local cap={2,4,6,9}local halo={2,4,8,12}
-local function verify(q,night,wet)
-G.quality=q flow.quality=q
-light.filter=wet and{hour=22,rain=.9}or{hour=night and 22 or 12}
-applyDay(true)show(v.x,v.z,true)frames(8)show(v.x,v.z,false)
-local t=G.streetLightingStats
-assert(t.road and t.road.Material==Enum.Material.Asphalt,"road ceased to be native Asphalt")
-local expected=(wet and q>=2 and hasVariant)and "NYDWetAsphalt"or ""
-assert(t.variant==expected and t.road.MaterialVariant==expected and t.wet==wet,"wet road material mismatch")
-local real,shadows,pool=0,0,0
-for _,p in ipairs(ny:GetDescendants())do
-if p:IsA("SpotLight")and p.Name=="NYDStreetLight"then
-pool+=1
-assert(p.Parent.Name=="NYDStreetLightAnchor"and not p.Parent.CanCollide and not p.Parent.CanQuery and not p.Parent.CastShadow and p.Face==Enum.NormalId.Bottom,"unsafe or wrongly aimed light anchor")
-if p.Enabled then
-real+=1 if p.Shadows then shadows+=1 end
-local at=p.Parent.Position
-assert((at.X-v.x)^2+(at.Z-v.z)^2<190^2,"street light escaped local budget")
-end
-end
-end
-local active=night and G.effects
-assert(real==t.street and pool==t.pool and pool<=9 and shadows==t.shadows,"pool bookkeeping mismatch")
-assert(real<=(active and cap[q]or 0)and shadows<=(active and q==4 and 2 or 0),"real light cap exceeded")
-assert(t.halos<=(active and halo[q]or 0)and t.points+real<=(active and math.max(2,(q-1)*9)or 0),"total light cap exceeded")
-assert(t.shafts==(active and wet and q>=3 and t.halos or 0),"clear air fake shafts")
-if active then assert(real>0,"night test found no street lamps")end
-report(string.format("graphics q%d night=%s rain=%s | lights %d shadows %d pool %d points %d halos %d shafts %d | asphalt %s",q,tostring(night),tostring(wet),real,shadows,pool,t.points,t.halos,t.shafts,expected~=""and expected or "native"))
-end
-for _,q in ipairs({1,2,3,4,1})do verify(q,true,true)end
-verify(4,true,false)verify(4,false,false)
-G.effects=false verify(4,true,false)
-G.effects=oldFx G.quality=oldQ flow.quality=oldQ G.automatic=oldAuto light.filter=oldFilter applyDay(true)show(v.x,v.z,true)
-report("GRAPHICS PASS: paired dry/wet checks on all quality tiers; baked PBR map availability",tostring(hasVariant))
-end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -4739,6 +4698,21 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("rooms86",function() 
+local V=Vector3.new local Ro=module("Rooms")local L=REAL:GetService("Lighting")local X=V(R.origin,0,0)
+local t0=os.clock()local function baked(n)for _,m in ipairs(workspace:GetDescendants())do if m:IsA("Model")and m.Name=="Room_"..n then return m,m:GetAttribute("Baked")end end end
+for _,a in ipairs(Ro.ASSETS)do if a[1]=="room_aurora"then continue end local m,n while os.clock()-t0<150 do m,n=baked(a[1])if n then break end task.wait(1)end assert(m,"room not raised "..a[1])report("ROOMS86",a[1],"meshes",n,"after",math.floor(os.clock()-t0),"s")assert(n,"picture did not come "..a[1])
+local lo,hi=V(1e9,1e9,1e9),V(-1e9,-1e9,-1e9)local tex=0 for _,p in ipairs(m:GetChildren())do if p.Name=="Baked"then for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do local q=p.CFrame*(p.Size/2*V(sx,sy,sz))lo=lo:Min(q)hi=hi:Max(q)end end end if p.TextureID~=""then tex+=1 end end if p.Name=="Solid"then assert(p.Transparency==1)end end
+report("ROOMS86",a[1],"from",tostring(lo-X),"to",tostring(hi-X),"textures",tex)assert(tex==n,"a mesh without its picture")end
+player:SetAttribute("Wanted",0)local store=workspace.NYDGunStore local door=store:FindFirstChild("ArmsDoor")local ch=onFoot(door.Position+V(0,-1.6,-3))live_(1)
+local function go(name)local q=store:FindFirstChild(name):FindFirstChildOfClass("ProximityPrompt")assert((q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude<=q.MaxActivationDistance,name.." too far: "..(q.Parent.Position-ch.HumanoidRootPart.Position).Magnitude)for p,fn in pairs(prompts)do if p==q then task.spawn(fn,me)end end live_(.6)end
+local amb,sun=L.Ambient,L.Brightness go("ArmsDoor")assert(player:GetAttribute("InStore")==true and player:GetAttribute("Room")=="arms","the door does not open")
+local at=ch.HumanoidRootPart.Position local rp=RaycastParams.new()rp.FilterDescendantsInstances={ch}rp.RespectCanCollide=true local floor=workspace:Raycast(at,V(0,-8,0),rp)report("ROOMS86 inside",tostring(at-X),"floor",floor and floor.Distance,"ambient",tostring(L.Ambient),"sun",L.Brightness)assert(floor and floor.Distance<4,"no floor")assert(L.Brightness==0 and L.Ambient.R>.8,"the room has the light of the street")
+for _,q in ipairs({V(0,3.2,8.6),V(0,3.2,-2.2),V(-14,3.2,3),V(-15.5,3.2,-3),V(15,3.2,-6),V(8,3.2,2)})do local c=CFrame.new(-10287,40,1164)*q local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(c),V(1.6,4.6,1.6),o)==0,"something solid at "..tostring(q))end
+ch:PivotTo(CFrame.new(-10287+3,43.2,1164-2.4))live_(.4)go("ArmsTerminal")live_(.4)assert(G.bench.on,"no catalogue")G.bench.close()live_(.2)
+ch:PivotTo(CFrame.new(-10287,43.2,1164+9.5))live_(.3)go("ArmsOut")assert(not player:GetAttribute("InStore"))live_(.4)report("ROOMS86 street again: sun",L.Brightness,"was",sun)assert(L.Brightness>0 or sun==0)
+local p=ch.HumanoidRootPart.Position local o=OverlapParams.new()o.FilterDescendantsInstances={ch}o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck in the shop front")report("ROOMS86 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)

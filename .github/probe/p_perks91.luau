@@ -1,4 +1,4 @@
-local PART={start=true,guests64=true}
+local PART={perks91=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4690,203 +4690,6 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
-guard("guests64",function()
-local Estate=module("Estate")local server=H.estate local pr=H.profile[me]
-local t0=os.clock()repeat task.wait(.2)until server and server.guests and G.estate and G.career or os.clock()-t0>20
-assert(server and server.guests and G.estate and G.career and pr,"actual Estate/client unavailable")
-local auction=H.auction local startAuction=os.clock()
-repeat task.wait(.25)until auction and auction.board and auction.lot or os.clock()-startAuction>60
-assert(auction and auction.board and auction.lot,"actual auction board unavailable for guest bypass guard")
-local f=server.flats.loft local ctl=server.guests assert(f and f.portal and f.room,"actual loft unavailable")
-local function promptFor(part,action)
-for q,fn in pairs(prompts)do if q.Parent==part and q.ActionText:find(action,1,true)then return q,fn end end
-end
-local outPrompt,out=promptFor(f.portal.door,"Войти")assert(outPrompt and out,"actual public door prompt not wired")
-local leave=prompts[f.room.leave]local down=prompts[f.room.down]assert(leave and down,"actual inside prompts not wired")
-local attrs={"Home","InApartment","InParking","Studio","NoCar","Wanted","OnFoot","InStore","ShopVisit","GuestVisit","NYDOwnDriving"}
-local savedAttrs={}for _,k in ipairs(attrs)do savedAttrs[k]=me:GetAttribute(k)end
-local savedCF=me.Character:GetPivot()local savedAnchor=me.Character.HumanoidRootPart.Anchored local savedLimbo=G.limbo
-local savedNav,savedManual=G.life.nav,G.life.manual
-local oldCash,oldRev,oldDirty,oldLoft=pr.cash,pr.rev,H.dirty[me],pr.owned.loft
-pr.life=pr.life or{}local oldHome=pr.life.home local marker=pr.life.guestGuardMarker pr.life.guestGuardMarker="KEEP"
-local career=pr.life.career local oldFinds,oldBeen
-if career then oldFinds,oldBeen=career.finds,career.been local all,been={},{}for _,w in ipairs(module("Career").places)do all[w[1]]=1 been[w[1]]=1 end career.finds,career.been=all,been end
-pr.owned.loft=true H.economy.add(me,0,"guest-test-setup")
-local bag2=Instance.new("Folder")bag2.Name="GuestTestPlayer"bag2.Parent=workspace
-local Players=REAL:GetService("Players")
-local ch=Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15)ch.Name="GuestTestR15"ch.Parent=workspace
-local fakeOver={UserId=7654323,Name="GuestTest",DisplayName="Guest Test",Character=ch,Parent=Players,IsA=function(_,c)return c=="Player"or c=="Instance"end}
-local fake=proxy(bag2,fakeOver)guestTestPlayers[#guestTestPlayers+1]=fake guestTestOutbox[fake]={}
-local fp={cash=420000,owned={studio=true,loft=true,kanzo=true},life={home="studio",guestGuardMarker="OLD_SAVE"},gear={},ammo={},rev=0,daily=math.floor(os.time()/86400)}H.profile[fake]=fp
-local function streetAt(p,cf)
-p:SetAttribute("OnFoot",true)p:SetAttribute("InApartment",false)p:SetAttribute("InParking",false)p:SetAttribute("Studio",false)p:SetAttribute("InStore",false)p:SetAttribute("Wanted",0)p:SetAttribute("ShopVisit",0)p:SetAttribute("GuestVisit",false)p:SetAttribute("NoCar",true)
-p.Character:PivotTo(cf)local r=p.Character.HumanoidRootPart r.Anchored=false r.AssemblyLinearVelocity=Vector3.zero
-end
-local doorstep=f.data.door*CFrame.new(0,3.4,-5)
-streetAt(me,doorstep)G.limbo=false streetAt(fake,f.data.door*CFrame.new(0,3.4,-90))fake:SetAttribute("Home","studio")
-out(me)task.wait(.6)frames(4)
-assert(me:GetAttribute("InApartment")=="loft"and me:GetAttribute("Home")=="loft"and not me:GetAttribute("GuestVisit"),"real owner entry failed")
-local before,guestCash=pr.cash,fp.cash local hostLife=pr.life.home local fakeLife=fp.life.home
-assert(G.estate.guestCanInvite(),"actual owner phone eligibility missing")
-local K=G.career
-local function rect(f)
-local chain={}local o=f while o and o:IsA("GuiObject")do table.insert(chain,1,o)o=o.Parent end
-local x,y,w,h,ss=0,0,VIEW.X,VIEW.Y,1
-for _,n in ipairs(chain)do local p,z=n.Position,n.Size local ns=n:FindFirstChildOfClass("UIScale")
-local fw,fh=w*z.X.Scale+z.X.Offset*ss,h*z.Y.Scale+z.Y.Offset*ss if ns then fw*=ns.Scale fh*=ns.Scale end
-x+=w*p.X.Scale+p.X.Offset*ss-fw*n.AnchorPoint.X y+=h*p.Y.Scale+p.Y.Offset*ss-fh*n.AnchorPoint.Y
-if ns then ss*=ns.Scale end w,h=fw,fh
-end return{x,y,x+w,y+h}
-end
-for _,q in ipairs({{"phone",Vector2.new(844,390)},{"tablet",Vector2.new(1180,820)},{"portrait",Vector2.new(390,844)}})do
-VIEW=q[2]frames(5)task.wait(.15)if K.isOpen()then K.close()end K.open("people")K.test.page("people","guests")task.wait(.15)
-local view=K.test.view()local box=view and view.box assert(box,"actual guest phone view unavailable "..q[1])
-local card=box:FindFirstChild("GuestPhoneCard",true)local invite=box:FindFirstChild("GuestInvite_"..fake.UserId,true)local finish=box:FindFirstChild("GuestEndHost",true)
-assert(card and invite and finish,"guest invite page controls missing "..q[1])
-for _,o in ipairs({card,invite,finish})do local z=rect(o)assert(z[1]>=-1 and z[2]>=-1 and z[3]<=VIEW.X+1 and z[4]<=VIEW.Y+1,"guest control outside viewport "..q[1])end
-local a,b=rect(invite),rect(finish)assert(a[4]-a[2]>=36-.2 and b[4]-b[2]>=36-.2,"guest touch target too small")
-end
-K.close()VIEW=Vector2.new(844,390)frames(4)
-local function event(p,op,...) 
-for _,fn in ipairs(handlers.EstateNet or{})do fn(p,op,...)end task.wait(.45)
-end
-local function message(p,op)
-local t=guestTestOutbox[p]or{}for i=#t,1,-1 do if t[i].remote=="EstateNet"and t[i][1]==op then return t[i][2]end end
-end
-G.estate.guestInvite(fake.UserId)task.wait(.5)local inv=message(fake,"guestInvitation")
-assert(inv and inv.home=="loft"and inv.token and inv.expires and inv.name and not fake:GetAttribute("GuestVisit"),"actual addressed invitation missing")
-local pos=ch.HumanoidRootPart.Position
-event(fake,"guestAccept","forged-token")assert(not message(fake,"guestPermit"),"wrong consent token accepted")
-event(fake,"guestAccept",inv.token)local permit=message(fake,"guestPermit")
-assert(permit and permit.token==inv.token and not fake:GetAttribute("GuestVisit")and not fake:GetAttribute("InApartment"),"consent forcibly entered guest")
-local after=ch.HumanoidRootPart.Position assert((Vector3.new(after.X,0,after.Z)-Vector3.new(pos.X,0,pos.Z)).Magnitude<4,"accept teleported guest")
-out(fake)task.wait(.15)assert(not fake:GetAttribute("GuestVisit"),"far portal request entered guest")
-streetAt(fake,doorstep)out(fake)task.wait(.6)
-assert(fake:GetAttribute("GuestVisit")=="loft"and fake:GetAttribute("InApartment")=="loft"and fake:GetAttribute("Home")=="studio"and fp.life.home==fakeLife,"real accepted door entry changed home")
-assert(fp.cash==guestCash and pr.cash==before and pr.life.home==hostLife and fp.owned.loft and not fp.life.guest and not fp.life.GuestVisit,"invitation touched wallet/old ownership")
-local seats={}for _,o in ipairs(f.room.model:GetDescendants())do if o:IsA("Seat")then seats[#seats+1]=o end end
-assert(#seats>=2,"real loft seating group unavailable")
-local hostSeat,guestSeat=seats[1],seats[2]
-for _,o in ipairs(seats)do if(o.Position-hostSeat.Position).Magnitude>(guestSeat.Position-hostSeat.Position).Magnitude then guestSeat=o end end
-local function seatedActual(character,where,who)
-local h=character:FindFirstChildOfClass("Humanoid")local root=character.HumanoidRootPart
-assert(h and h.Health>0 and not root.Anchored and not where.Disabled,"real seat fixture not ready "..who)
-local deadline=os.clock()+4
-repeat
-if h.SeatPart==where and where.Occupant==h then break end
-if not where.Occupant then h.Sit=false character:PivotTo(where.CFrame*CFrame.new(0,2.4,0))
-root.AssemblyLinearVelocity=Vector3.zero where:Sit(h)end
-task.wait(.35)
-until os.clock()>deadline
-assert(h.SeatPart==where and where.Occupant==h,"actual seated "..who.." fixture did not sit: occupant="..tostring(where.Occupant).." seatPart="..tostring(h.SeatPart).." state="..tostring(h:GetState()).." rootAnchored="..tostring(root.Anchored).." distance="..tostring((root.Position-where.Position).Magnitude))
-return h
-end
-local hostHum=seatedActual(me.Character,hostSeat,"host")task.wait(.65)
-assert(fake:GetAttribute("GuestVisit")=="loft","seated host incorrectly revoked guest")
-local hostSeatCF=hostSeat.CFrame local guestSeatCF=guestSeat.CFrame
-ch:PivotTo(CFrame.new(f.room.down.Parent.Position+Vector3.new(0,0,-2)))down(fake)task.wait(.15)
-assert(not fake:GetAttribute("InParking")and fake:GetAttribute("GuestVisit")=="loft","guest reached private lift")
-for _,op in ipairs({"drive","tune","back","out","look","mod","modlist","hop","park","home"})do event(fake,op,"kanzo","rim",2)end
-assert(not fake:GetAttribute("InParking")and not fake:GetAttribute("Studio")and not fake:GetAttribute("WorkshopCar")and fp.cash==guestCash and not fp.life.paint,"guest private remote mutated state")
-assert(invokes.Shop(fake,"buy","braunhof")=="guest"and H.economy.buy(fake,"braunhof")=="guest"and fp.cash==guestCash and not fp.owned.braunhof,"guest direct purchase bypass")
-local restoreCF=ch:GetPivot()ch:PivotTo(CFrame.new(auction.board.Position+Vector3.new(0,3,0)))
-local lot=auction.lot local seq=lot.seq local A=module("Auction")
-assert(not auction.open(fake),"guest spoofed root opened actual auction board")
-assert(not auction.bid(fake,lot.token,lot.seq,A.nextPrice(lot))and lot.seq==seq and fp.cash==guestCash,"guest direct auction bid bypass")
-ch:PivotTo(restoreCF)
-ch:PivotTo(f.data.base*CFrame.new(200,3,0))task.wait(.65)
-assert(not fake:GetAttribute("GuestVisit")and not fake:GetAttribute("InApartment")and(ch.HumanoidRootPart.Position-(f.data.door*CFrame.new(0,3.6,-7)).Position).Magnitude<5,"displaced living guest stranded")
-task.wait(10.1)streetAt(fake,doorstep)
-G.estate.guestInvite(fake.UserId)task.wait(.5)local inv2=message(fake,"guestInvitation")
-assert(inv2 and inv2.token~=inv.token,"new invite after cooldown failed")event(fake,"guestAccept",inv2.token)out(fake)task.wait(.6)
-assert(fake:GetAttribute("GuestVisit")=="loft","second accepted door entry failed")
-local guestHum=seatedActual(ch,guestSeat,"guest")
-task.wait(.65)assert(fake:GetAttribute("GuestVisit")=="loft"and hostSeat.Occupant==hostHum,"seated host or guest visit was cancelled")
-local guestWeld=guestSeat:FindFirstChild("SeatWeld")local hostWeld=hostSeat:FindFirstChild("SeatWeld")
-assert(guestWeld and guestWeld:IsA("Weld")and guestWeld.Part0==guestSeat and guestWeld.Part1==ch.HumanoidRootPart,"actual guest weld fixture invalid")
-assert(hostWeld and hostWeld:IsA("Weld")and hostWeld.Part0==hostSeat and hostWeld.Part1==me.Character.HumanoidRootPart,"actual host weld fixture invalid")
-hostWeld:Destroy()hostHum.Sit=false
-local function detached(h,seat,weld,who)
-assert(not weld.Parent and not seat.Occupant and not seat:FindFirstChild("SeatWeld")and not h.Sit and h:GetState()~=Enum.HumanoidStateType.Seated,"physical seat release failed: "..who)
-if h.SeatPart then
-assert(h.SeatPart==seat and h:GetState()==Enum.HumanoidStateType.Running,"unproven stale SeatPart: "..who.." "..tostring(h:GetState()))
-report("GUESTS64 detached native SeatPart stale",who,tostring(h:GetState()))
-end
-end
-local standDeadline=os.clock()+3 repeat task.wait(.1)until not hostSeat.Occupant and not hostHum.Sit and hostHum:GetState()==Enum.HumanoidStateType.Running or os.clock()>standDeadline
-detached(hostHum,hostSeat,hostWeld,"host")
-local exitAt=f.room.leave.Parent.Position+Vector3.new(0,2,0)
-me.Character:PivotTo(CFrame.new(exitAt))me.Character.HumanoidRootPart.AssemblyLinearVelocity=Vector3.zero
-task.wait(.35)assert((me.Character.HumanoidRootPart.Position-exitAt).Magnitude<5,"detached host could not reach real exit")
-leave(me)task.wait(.65)frames(4)
-local public=(f.data.door*CFrame.new(0,3.6,-7)).Position
-detached(guestHum,guestSeat,guestWeld,"guest")
-assert(not fake:GetAttribute("GuestVisit")and not fake:GetAttribute("InApartment")and(ch.HumanoidRootPart.Position-public).Magnitude<5,"host departure stranded seated guest: state="..tostring(guestHum:GetState()).." seat="..tostring(guestHum.SeatPart).." occupant="..tostring(guestSeat.Occupant).." weld="..tostring(guestWeld.Parent).." distance="..tostring((ch.HumanoidRootPart.Position-public).Magnitude))
-assert((hostSeat.Position-hostSeatCF.Position).Magnitude<.01 and(guestSeat.Position-guestSeatCF.Position).Magnitude<.01,"guest cleanup moved furniture")
-assert((me.Character.HumanoidRootPart.Position-public).Magnitude<5,"host did not exit to public door")
-task.wait(.8)frames(4)
-detached(guestHum,guestSeat,guestWeld,"guest after movement")
-local drift=ch.HumanoidRootPart.Position-public
-assert(Vector3.new(drift.X,0,drift.Z).Magnitude<5 and math.abs(drift.Y)<7 and not ch.HumanoidRootPart.Anchored and(guestSeat.Position-guestSeatCF.Position).Magnitude<.01,"guest reattached or stranded after unanchor")
-assert(fp.cash==guestCash and fp.life.guestGuardMarker=="OLD_SAVE"and fp.life.home=="studio"and pr.cash==before and pr.life.guestGuardMarker=="KEEP","visit changed old save or money")
-streetAt(fake,doorstep)out(fake)task.wait(.6)assert(fake:GetAttribute("Home")=="loft"and fake:GetAttribute("InApartment")=="loft"and not fake:GetAttribute("GuestVisit"),"second stand-in owner entry failed")
-streetAt(me,doorstep)frames(4)local oldNav={kind="story",name="PRIOR",p=Vector3.new(1,0,2)}G.life.go(oldNav,true)
-event(fake,"guestInvite",me.UserId)frames(3)
-local n=G.estate.guestNodes()assert(n.gui.Enabled and n.accept.Size.Y.Offset>=44 and n.decline.Size.Y.Offset>=44,"actual incoming consent controls missing")
-for _,vp in ipairs({Vector2.new(844,390),Vector2.new(1180,820),Vector2.new(390,844)})do VIEW=vp frames(3)assert(n.gui.Enabled and n.card.Size.X.Scale<=1 and n.card.Size.Y.Offset<vp.Y,"incoming consent offscreen")end
-local here=me.Character.HumanoidRootPart.Position
-for _,fn in ipairs(handlers.EstateNet or{})do fn(me,"home")end 
-G.estate.guestAcceptTap()
-assert(n.gui.Enabled,"consent disappeared before actual server acknowledgement")
-task.wait(.5)frames(4)
-assert(not n.gui.Enabled and G.estate.guestPermit()and G.estate.guestPermit().home=="loft"and not me:GetAttribute("GuestVisit")and not me:GetAttribute("InApartment"),"actual consent auto entered or failed")
-assert((me.Character.HumanoidRootPart.Position-here).Magnitude<5 and G.life.nav and G.life.nav.p==f.data.door.Position,"consent did not route to fixed door")
-local visitRoute=G.life.nav
-me.Character:PivotTo(doorstep)me.Character.HumanoidRootPart.AssemblyLinearVelocity=Vector3.zero
-assert(not garage,"actual public door route fixture still in garage UI")
-task.wait(.15)G.life.tick(.1)task.wait(.15)G.life.tick(.1)
-assert(G.life.nav==visitRoute and G.estate.guestPermit()and not me:GetAttribute("GuestVisit"),"guest route auto-cleared before physical door entry")
-assert(visitRoute.kind=="guest","guest route misclassified as home")
-G.life.open()frames(3)
-local map=assert(pg:FindFirstChild("NYDLife"):FindFirstChild("MapPlaceCard",true),"actual guest route map details missing")local labelled=false
-for _,q in ipairs(map:GetDescendants())do if q:IsA("TextLabel")and q.Text:find("В ГОСТИ",1,true)and not q.Text:find("ДОМОЙ",1,true)then labelled=true end end
-assert(labelled,"actual guest map details mislabeled")G.life.close()
-out(me)task.wait(.6)frames(4)assert(me:GetAttribute("GuestVisit")=="loft"and not G.estate.guestPermit(),"actual client guest mode missing")
-assert(G.life.nav==oldNav and G.life.manual,"actual previous manual route lost on physical guest entry")
-for _,fn in ipairs(handlers.EstateNet or{})do fn(me,"guestEndHost")end
-G.estate.guestLeave()task.wait(.6)frames(4)
-assert(not me:GetAttribute("GuestVisit")and not me:GetAttribute("InApartment")and(me.Character.HumanoidRootPart.Position-(f.data.door*CFrame.new(0,3.6,-7)).Position).Magnitude<5,"voluntary client leave failed")
-assert(pr.cash==before and pr.life.home==hostLife and fp.cash==guestCash,"reverse visit touched wallet/home")
-task.wait(10.1)streetAt(me,doorstep)frames(4)event(fake,"guestInvite",me.UserId)frames(3)
-assert(n.gui.Enabled,"second actual consent unavailable")G.estate.guestAcceptTap()task.wait(.5)frames(3)
-assert(G.estate.guestPermit()and G.life.nav and G.life.nav.kind=="guest","second actual guest route missing")
-local newer={kind="story",icon="◆",name="OWN CHOICE",p=Vector3.new(12,0,34)}G.life.go(newer,true)
-G.estate.guestLeave()task.wait(.5)frames(3)
-assert(not G.estate.guestPermit()and not me:GetAttribute("GuestVisit")and G.life.nav==newer and G.life.manual,"guest cancellation overwrote newer manual route")
-local now=0 local hs={UserId=11,Parent=true,Character={}}local a={UserId=12,Parent=true,Character={}}local b={UserId=13,Parent=true,Character={}}local c_={UserId=14,Parent=true,Character={}}
-local hosts={[hs]="loft"}local messages={}local moves,entered=0,0 local token=0 local visits={}
-local core=Estate.guestController({players=function()return{hs,a,b,c_}end,clock=function()return now end,token=function()token+=1 return tostring(token)end,
-hostHome=function(p)return hosts[p]end,recipientOK=function(p)return p.Parent and not p.dead end,doorOK=function(p)return p.atDoor==true end,title=function()return "LOFT"end,
-send=function(p,op,data)messages[p]=messages[p]or{}messages[p][op]=data end,
-enter=function(p)entered+=1 visits[p]=true return true end,clear=function(p)visits[p]=nil end,visitOK=function(p)return not p.dead end,exit=function(p)if not p.dead then moves+=1 end end})
-assert(not core.invite(hs,hs.UserId)and not core.invite(hs,999)and core.invite(hs,a.UserId),"self/offline/valid invite policy")
-local ta=messages[a].guestInvitation.token assert(not core.invite(hs,b.UserId),"invite cooldown missing")
-now+=11 assert(core.invite(hs,b.UserId))now+=11 assert(not core.invite(hs,c_.UserId),"outgoing invite cap missing")
-assert(not core.accept(a,"wrong")and not core.accept(c_,ta)and core.accept(a,ta)and entered==0,"forged/forced acceptance")
-assert(not core.decline(b,"wrong")and core.decline(b,messages[b].guestInvitation.token),"explicit decline")
-now+=Estate.GUEST_PERMIT+1 core.tick()assert(not core.isGuest(a)and not core.enter(a,"loft")and entered==0,"expired permit entered")
-assert(core.invite(hs,a.UserId))now+=Estate.GUEST_INVITE+1 core.tick()assert(not core.accept(a,messages[a].guestInvitation.token),"expired invitation accepted")
-now+=Estate.GUEST_COOLDOWN+1 assert(core.invite(hs,a.UserId))assert(core.accept(a,messages[a].guestInvitation.token))a.atDoor=true
-assert(core.enter(a,"loft")and core.isGuest(a))local replacement={}a.Character=replacement core.tick()
-assert(not core.isGuest(a)and moves==0 and a.Character==replacement,"guest respawn teleported new character")
-now+=Estate.GUEST_COOLDOWN+1 assert(core.invite(hs,b.UserId))assert(core.accept(b,messages[b].guestInvitation.token))b.atDoor=true assert(core.enter(b,"loft"))
-hosts[hs]=nil core.tick()assert(not core.isGuest(b)and moves==1,"owner departure failed safe return")
-ctl.reset(fake)ctl.reset(me)guestTestOutbox[fake]=nil table.clear(guestTestPlayers)H.profile[fake]=nil H.dirty[fake]=nil ch:Destroy()bag2:Destroy()
-pr.cash=oldCash pr.owned.loft=oldLoft pr.life.home=oldHome pr.life.guestGuardMarker=marker if career then career.finds,career.been=oldFinds,oldBeen end H.economy.add(me,0,"guest-test-restore")pr.rev=oldRev H.dirty[me]=oldDirty
-for _,k in ipairs(attrs)do me:SetAttribute(k,savedAttrs[k])end me.Character:PivotTo(savedCF)me.Character.HumanoidRootPart.Anchored=savedAnchor G.limbo=savedLimbo
-G.life.go(savedNav,savedManual)VIEW=Vector2.new(844,390)frames(4)
-report("GUESTS64 PASS: two stand-in actual R15, owner+consent+public door, guest garage/Shop blocked, host leave+voluntary exit, no Home/Owned/wallet mutation, three phone layouts, independent consent/exit under remote busy, guest route persists at public door and restores prior/manual choice, expiry/rate/cap/respawn")
-end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
@@ -4895,6 +4698,60 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("perks91",function() 
+local V=Vector3.new local X=R.origin local P=module("Perks")local pr=H.profile[me]local Co=module("Copter")
+local has,dead_={},false local Fake={UserOwnsGamePassAsync=function(_,id,pass)if dead_ then error("no answer")end return has[id..":"..pass]==true end}
+local profile,notes,guns,called={},{},{},{}local function person(id)local at={}local p={UserId=id,Parent=true}function p:GetAttribute(k)return at[k]end function p:SetAttribute(k,x)at[k]=x end profile[p]={owned={},life={}}return p end
+for i,q in ipairs(P.ITEMS)do P.PASS[q.id]=900+i end
+local S=P.server({players=function()return{}end,profile=profile,publish=function()end,owner=function(p)return p.UserId==1 end,service=Fake,note=function(p,t)notes[#notes+1]=t end,gun=function(p,k,on)profile[p].owned[k]=on or nil end,calls={scooter=function(p)called[#called+1]=p end}})
+local boss,a=person(1),person(2)S.check(boss)for _,q in ipairs(P.ITEMS)do assert(S.has(boss,q.id),"the owner lacks "..q.id)end assert(profile[boss].owned.r91_bolide and profile[boss].owned.minigun)
+S.check(a)assert(a:GetAttribute("Perks")==""and not profile[a].owned.r91_ramp)S.call(a,"scooter")assert(#called==0 and#notes==1,"called without paying")
+S.bought(a,P.PASS.ramp,false)assert(not S.has(a,"ramp"))S.bought(a,P.PASS.ramp,true)assert(S.has(a,"ramp")and profile[a].owned.r91_ramp and not profile[a].owned.r91_bolide)
+has["2:"..P.PASS.ramp]=true has["2:"..P.PASS.scooter]=true S.own[a]=nil S.check(a)assert(S.has(a,"scooter")and S.has(a,"ramp"))wait_(1.6)S.call(a,"scooter")assert(#called==1)S.call(a,"nonsense")S.call(a,5)
+dead_=true S.own[a]=nil S.check(a)assert(profile[a].owned.r91_ramp and S.has(a,"ramp"),"Roblox did not answer and his car is gone")dead_=false has["2:"..P.PASS.ramp]=nil S.own[a]=nil S.check(a)assert(not profile[a].owned.r91_ramp,"a pass he does not have")
+for _,q in ipairs(P.ITEMS)do P.PASS[q.id]=0 end report("PERKS91 rules fine")
+local K=G.perks assert(K and H.atelier.perks,"not connected")local t0=os.clock()while not H.atelier.perks.has(me,"guard")and os.clock()-t0<30 do pr.boss=true H.atelier.perks.check(me)wait_(.5)end live_(.6)
+report("PERKS91 mine",player:GetAttribute("Perks"))for _,q in ipairs(P.ITEMS)do assert(K.has(q.id),q.id)if q.car then assert(pr.owned[q.car],"not in the garage "..q.car)end end
+for _,m in ipairs(Motors)do if m.robux then assert(P.byId[m.robux]and P.byId[m.robux].car==m.id,"wrong name "..m.id)assert(m.auctionOnly and not m.street)end end
+local shot,pics=shooter()VIEW=Vector2.new(844,390)onFoot(V(X+0,4,1500))live_(.5)
+for _,q in ipairs({{"phone",844,390},{"land",1180,820},{"port",390,844}})do
+VIEW=Vector2.new(q[2],q[3])live_(.3)assert(K.open(q[1]=="phone"and "minigun"or nil))live_(3)shot(q[1].."_perks")
+local gui=player.PlayerGui.NYDPerks local empty={}for _,it in ipairs(P.ITEMS)do local c=gui:FindFirstChild("Card_"..it.id,true)assert(c,"no card "..it.id)if it.id~="guard"and not c.Preview:FindFirstChildOfClass("Model")then empty[#empty+1]=it.id end
+for _,t in ipairs(c:GetDescendants())do if t:IsA("TextLabel")and t.Visible and t.Text~=""and not t.TextFits then error("text does not fit: "..t.Text.." "..tostring(t.AbsoluteSize).." "..tostring(t.TextBounds).." "..t.TextSize)end end end
+report("PERKS91 shop",q[1],"without a picture",table.concat(empty," "))assert(#empty==0,"empty pictures")K.close()assert(not street.menu and not player.PlayerGui:FindFirstChild("NYDPerks"))live_(.2)
+end
+_G.DUMP=table.concat(pics,"\n")local keep=player:GetAttribute("Perks")player:SetAttribute("Perks","")VIEW=Vector2.new(844,390)K.open("bolide")live_(1)shot("phone_perks_new")K.acts.bolide()live_(.3)assert(K.note=="Скоро в продаже")K.close()player:SetAttribute("Perks",keep)
+do local st=G.career.state if st then st.welcome=nil end end
+for _,q in ipairs({{"phone",844,390},{"port",390,844}})do VIEW=Vector2.new(q[2],q[3])live_(.2)G.career.open("today")live_(.8)shot(q[1].."_today91")local v_=G.career.test.view().root local a1,b1=v_:FindFirstChild("CarMarket",true),v_:FindFirstChild("Collection",true)if not(a1 and b1)then local names={}for _,x in ipairs(v_:GetDescendants())do if x:IsA("TextButton")then names[#names+1]=x.Name end end _G.DUMP=table.concat(pics,"\n")error("no buttons: "..table.concat(names," "))end local p1,s1,p2,s2=a1.AbsolutePosition,a1.AbsoluteSize,b1.AbsolutePosition,b1.AbsoluteSize assert(p1.X+s1.X<=p2.X or p2.X+s2.X<=p1.X,"on top of each other")assert(a1.TextFits and b1.TextFits,"text too long")G.career.close()end VIEW=Vector2.new(844,390)
+local n=0 for _,d in ipairs(workspace:GetDescendants())do if d.Name=="NYDPerkBoard"then n+=1 assert(P.byId[d:GetAttribute("Perk")]and d:FindFirstChildOfClass("ProximityPrompt"))end end
+for _,h in ipairs(G.estate and G.estate.halls or{})do for _,c in ipairs(h.cars)do if Motors[c.i].robux then n+=10 assert(not c.auction)end end end report("PERKS91 boards and cars outside",n)
+do local at=H.heist.at onFoot(at+V(4,4,16))for _=1,60 do live_(.2)if G.heist.crate then break end end assert(G.heist.crate,"no case at the black market")local w=G.heist.crate:FindFirstChild("Weapon",true)local cf,s=G.heist.crate:GetBoundingBox()report("PERKS91 case",#G.heist.crate:GetDescendants(),"gun",w~=nil,string.format("%.1f %.1f %.1f",s.X,s.Y,s.Z))assert(w)end
+onFoot(V(X-640+30,4,1500))local tool=hold_("minigun")live_(1)assert(tool and tool:FindFirstChild("Handle"),"no weapon in the hand")report("PERKS91 minigun parts",#tool:GetChildren(),"rounds",tool:GetAttribute("Rounds"),"rate",tool:GetAttribute("Rate"))
+if not AR.state.fp then AR.view_()live_(.6)end assert(AR.state.fp,"no first person")local r0=pr.ammo.minigun.clip local t1=os.clock()street.firing=true local turned=0 while os.clock()-t1<2 do frames(1,1/60)AR.pull()turned=math.max(turned,AR.state.turn or 0)task.wait()end street.firing=false live_(.4)local shots=r0-pr.ammo.minigun.clip report("PERKS91 minigun fired",shots,"in two seconds, barrels turn",string.format("%.0f rad/s",turned),"stars",player:GetAttribute("Wanted"))assert(shots>=18 and turned>12)
+live_(1.5)assert((AR.state.turn or 0)<turned*.5,"the barrels never stop")AR.view_()live_(.3)player:SetAttribute("Wanted",0)me:SetAttribute("Wanted",0)
+local Gu=H.atelier.guards onFoot(V(X-640+30,4,1500))live_(.5)local note0 K.press(P.byId.guard)for _=1,40 do live_(.2)local g=Gu.escorted(me)if g and#g.men==2 then break end end local g=Gu.escorted(me)assert(g and#g.men==2,"nobody came")
+local function far()local d=0 for _,m in ipairs(g.men)do d=math.max(d,(m.r.Position-player.Character.HumanoidRootPart.Position).Magnitude)end return d end live_(1)report("PERKS91 bodyguards at",string.format("%.1f",far()),"health",g.men[1].h.Health)assert(far()<12)
+player.Character:PivotTo(player.Character:GetPivot()+V(0,0,90))live_(1.5)report("PERKS91 after 90 studs",string.format("%.1f",far()))assert(far()<20,"they stay behind")
+local free_ for k=0,15 do local c0=player.Character:GetPivot().Position local d_=CFrame.Angles(0,k*math.pi/8,0).LookVector*30 local ray=RaycastParams.new()ray.FilterDescendantsInstances={player.Character,workspace:FindFirstChild("MidtownPatrol")}ray.RespectCanCollide=true local ok_=true for _,o_ in ipairs({V(0,1.5,0),V(5,1.5,0),V(-5,1.5,0),V(0,1.5,5),V(0,1.5,-5)})do if workspace:Raycast(c0+o_,d_-o_,ray)then ok_=false end end if ok_ then free_=c0+d_ break end end report("PERKS91 free line",free_~=nil)local cop=dummy(free_ or player.Character:GetPivot().Position+V(0,0,34),true)cop.Parent=workspace:FindFirstChild("MidtownPatrol")or workspace local ch_=cop:FindFirstChildOfClass("Humanoid")ch_.MaxHealth=100 ch_.Health=100 live_(2)report("PERKS91 a policeman, no stars: health",ch_.Health)assert(ch_.Health==100,"they fire at anybody")
+me:SetAttribute("Wanted",2)player:SetAttribute("Wanted",2)local t2=os.clock()while ch_.Health>=100 and os.clock()-t2<12 do me:SetAttribute("Wanted",2)player:SetAttribute("Wanted",2)live_(.3)end report("PERKS91 with stars: health",ch_.Health,"guards see",g.men[1].sight,g.men[1].aimAt,"fired",g.men[1].fired,g.men[2].fired,"cop in",cop.Parent and cop.Parent.Name,cop:GetAttribute("Police"),me:GetAttribute("Wanted"),"after",string.format("%.1f s",os.clock()-t2))assert(ch_.Health<100,"they only look on")cop:Destroy()me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)
+player:SetAttribute("OnFoot",false)live_(1.5)assert(#g.men==0,"they run beside the car")player:SetAttribute("OnFoot",true)for _=1,20 do live_(.2)if#g.men==2 then break end end assert(#g.men==2,"they did not come back")
+for _,m in ipairs(g.men)do m.h.Health=0 end for _=1,20 do live_(.2)if not Gu.escorted(me)then break end end assert(not Gu.escorted(me),"dead men on duty")
+local Sc=H.copter local Kc=G.copter onFoot(V(X-640+30,4,1500))live_(1.6)K.press(P.byId.scooter)for _=1,40 do live_(.2)if(player:GetAttribute("Copter")or ""):find("skybee")then break end end local q=Co.read(player:GetAttribute("Copter"))assert(q and q.id=="skybee","the scooter did not come")local o for _=1,40 do live_(.2)o=Kc.shown[player]if o and o.u then break end end assert(o and o.u,"not drawn")
+local body=player.Character.HumanoidRootPart.Position report("PERKS91 scooter at",string.format("%.1f studs, y %.1f",(V(q.x,body.Y,q.z)-body).Magnitude,q.y),"parts",#o.u.parts)assert((V(q.x,body.Y,q.z)-body).Magnitude<22)
+me:SetAttribute("Wanted",2)player:SetAttribute("Wanted",2)player.Character:PivotTo(CFrame.new(q.x-5,4,q.z))live_(.3)Sc.board(me)live_(.6)assert(Kc.flying and player:GetAttribute("Flying")=="skybee","cannot flee on it")local s=Kc.flying.s
+local function fly(sec,x,y,l)Kc.press(x,y,l)for i=1,sec*30 do frames(1,1/30)if not Kc.flying then break end if i%3==0 then Sc.move(me,s.x,s.y,s.z,s.yaw,s.pitch or 0,s.roll or 0)task.wait(.045)end end end
+fly(4,0,0,1)report("PERKS91 scooter up",math.floor(s.y),"rider",o.man~=nil)assert(s.y>40,"slow to rise")assert(o.man)do local rp=o.u.cf:ToObjectSpace(o.man.HumanoidRootPart.CFrame).Position report("PERKS91 rider sits at",string.format("%.2f %.2f %.2f",rp.X,rp.Y,rp.Z))assert((rp-V(0,4.55,.55)).Magnitude<.2)end shot("phone_scooter")
+fly(3,0,1,0)report("PERKS91 scooter speed",math.floor(math.sqrt(s.vx^2+s.vz^2)))me:SetAttribute("Wanted",0)player:SetAttribute("Wanted",0)
+for _=1,40 do fly(.7,0,0,-1)if s.ground then break end end assert(s.ground,"no landing")Kc.press(0,0,0)fly(.5,0,0,0)Sc.move(me,s.x,s.y,s.z,s.yaw,0,0)Sc.land(me,s.x,s.y,s.z,s.yaw)live_(.6)assert(not Kc.flying)
+player:SetAttribute("OnFoot",false)local function pick(id)for i,m in ipairs(Motors)do if m.id==id then return i end end end
+local function straight(speed,x,z,yaw)place({x=x,y=0,z=z,yaw=yaw})flow.protect=flow.time+30 v.kx=nil v.kz=nil v.twist=0 v.speed=0 keys={}down={}frames(3)v.speed=speed v.travel=v.yaw v.cool=0 end
+index=pick("r91_ramp")spawn()straight(0,X-640+4.6,2000,0)assert(v.ramp,"no ramp on the car")flow.enabled=true flow.protect=flow.time+99 frames(20)local car for _=1,80 do for _,c in ipairs(flow.cars)do if c.obj and c.extra==0 and not c.wreck and not c.free and c.kind~=9 then car=c break end end if car then break end frames(6,1/30)task.wait(.05)end assert(car,"no street car")
+for _,c in ipairs(flow.cars)do if c~=car and c.obj then c.hidden=flow.time+60 end end car.wreck=nil car.hits=nil car.free={x=v.x,z=v.z-40,yaw=0,vx=0,vz=0,w=0,rest=0,t=0}car.x,car.z,car.yaw=v.x,v.z-40,0 flow.protect=0 v.cool=0 v.speed=110 local hp=v.damage local high,least,upside=0,110,0
+for i=1,240 do frames(1,1/60)if i<60 then least=math.min(least,v.speed)end if car.obj then local cf=car.obj:GetPivot()high=math.max(high,cf.Position.Y)upside=math.max(upside,1-cf.UpVector.Y)end end report("PERKS91 ramp: the other car up to",string.format("%.1f studs, turned %.2f, my least speed %.0f, blows %d",high,upside,least,v.serial))assert(high>7 and least>90,"it does not throw")car.free=nil car.wreck=nil car.hidden=flow.time+9 frames(3)
+index=pick("r91_bolide")spawn()straight(0,X-640+4.6,2000,0)flow.protect=flow.time+99 flow.enabled=false report("PERKS91 state","street",street.on,"menu",street.menu,"limbo",G.limbo,"failed",v.failed,"NoCar",player:GetAttribute("NoCar"),"OnFoot",player:GetAttribute("OnFoot"),"flying",player:GetAttribute("Flying"),"park",player:GetAttribute("InParking"),"copter",G.copter.flying~=nil)street.menu=false G.limbo=false down[Enum.KeyCode.W]=true local x0=v.x local best=0 for i=1,900 do v.x=x0 v.yaw=0 v.travel=0 if v.z<-1500 then v.z=2600 end frames(1,1/60)best=math.max(best,v.speed)end down={}report("PERKS91 hypercar after 15 s",string.format("%.0f studs/s, top %s",best,tostring(spec.top)))assert(best>150)flow.enabled=true
+index=pick("r91_fortress")spawn()report("PERKS91 fortress armour",spec.armour)assert(spec.armour and spec.armour<.5)
+_G.DUMP=table.concat(pics,"\n")report("PERKS91 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
