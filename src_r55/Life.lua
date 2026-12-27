@@ -76,6 +76,7 @@ function Life.value(m)
     return math.clamp(math.floor(m.price*.11/100+.5)*100,3000,26000)
 end
 local KIND={ -- icon, colour, group
+    food={"🍽",0xFFD479,"ГОРОД"},
     airport={"✈",0x6CE1E6,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
     black={"◆",0xC9A2FF,"УГОН"},home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
@@ -100,6 +101,7 @@ function Life.spots(R)
         elseif poi.icon=="Т" and poi.name:find("PALISADE",1,true) then add("style","style","PALISADE","Уличная одежда, кепки, очки. Вход пешком",poi.p+V(0,0,-6))
         elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Дело для двоих. Начните у Тени на чёрном рынке",poi.p) end
     end
+    add("aurora","food","AURORA","Ресторан в башне: столики у окна, аквариум, рояль. Место, где собираются. Вход пешком",R.aurora.door*V(0,0,-6))
     for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6),{shop=site.kind}) end

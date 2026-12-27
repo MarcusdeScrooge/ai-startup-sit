@@ -82,6 +82,12 @@ function Aurora.client(c)
         e.Color=ColorSequence.new(Color3.fromRGB(255,214,120),Color3.fromRGB(255,240,210)) e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.5),NumberSequenceKeypoint.new(1,.12)}) e.Parent=at e:Emit(90) game:GetService("Debris"):AddItem(at,4) if c.mix and c.mix.chime then pcall(function() c.mix:chime() end) end
     end
     task.spawn(function() local net=game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("AuroraNet",120) if net then net.OnClientEvent:Connect(function(op,a) if op=="cheers" then K.cheers(a) end end) end end)
+    -- the room is not drawn for those who are far from it
+    task.spawn(function()
+        local model=workspace:WaitForChild("NYDAurora",120) local room=model and model:WaitForChild("Room_room_aurora",60) if not room then return end local at=room:GetPivot().Position K.room=room
+        local function see() local cam=workspace.CurrentCamera local near=here() or cam and (cam.CFrame.Position-at).Magnitude<260 local to=near and model or nil if room.Parent~=to then room.Parent=to end end
+        K.see=see player:GetAttributeChangedSignal("InStore"):Connect(see) player:GetAttributeChangedSignal("Room"):Connect(see) while true do task.wait(1) pcall(see) end
+    end)
     play() return K
 end
 return Aurora

@@ -184,9 +184,11 @@ R.dealers={
     -- R88: an open yard with old cheap cars, the nearest one to the first flat (module Yard)
     {id="yard",lot=67,name="UNCLE MO",tag="ДЁШЕВО И НА ХОДУ",desc="Площадка старых машин: от $9,000. Вход пешком",class=4,tier=4,open=true},
 }
+R.plots={} -- R92: lawns with a house of its own, filled below
 function R.greenUse(i)
     local g=R.greens[i]
     for _,d in ipairs(R.dealers) do if d.lot==i then return "dealer" end end
+    if R.plots[i] then return "home" end
     local w,d=g[3]-g[1],g[4]-g[2]
     if i%3==2 and math.max(w,d)>=70 then return "parking" end
     if i%6==4 and math.min(w,d)>=66 then return "court" end
@@ -320,6 +322,15 @@ flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,
 flat("lot72","brick","BRICK & BEAM",75000,885,813,1,126,94,104,at(836.4,813,1),{room="room_brick",look="concrete"})
 flat("lot58","kyoto","KYOTO RESIDENCE",220000,250,2128,1,142,104,186,at(196.4,2128,1),{room="room_kyoto",look="oak"})
 flat("lot31","duplex","ZENITH DUPLEX",0,-715,1978,-1,142,94,230,at(-666.4,1978,-1),{room="room_duplex",tall=31,wide=62,look="oak",perk="duplex"})
+-- R92: houses with gardens (tools/rooms/houses.py). turn: where the front door looks (0 south, 1 east, 2 north, 3 west); ox, oz: from the middle of the lawn
+local function villa(lot,id,title,price,turn,ox,oz,gate,look)
+    local g=R.greens[lot] local base=at((g[1]+g[3])/2+(ox or 0),(g[2]+g[4])/2+(oz or 0),turn)*CFrame.new(0,1.0,0) R.plots[lot]=id
+    local TURN_=CFrame.Angles(0,math.pi,0)
+    R.flats[#R.flats+1]={key=id,id=id,title=title,price=price,villa=true,base=base,mid=base,bw=50,bd=34,y=1,wide=50,tall=13,room="room_"..id,outer="house_"..id,look=look,lot=lot,desc="Дом с садом за живой изгородью и своим гаражом, на тихой улице у южной набережной",
+        door=base*CFrame.new(0,-.9,18.4)*TURN_,gate=base*CFrame.new(gate[1],-.9,gate[2])*TURN_} R.flatBy[id]=R.flats[#R.flats]
+end
+villa(31,"cedar","CEDAR HOUSE",520000,2,0,-24,{34.5,-5.2},"oak")
+villa(30,"manor","WHITE MANOR",1150000,2,0,-24,{35.4,11.3},"white")
 -- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
 R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}
 R.flatBy.lot148=R.aurora
@@ -354,7 +365,6 @@ do
 end
 pinNY("AURORA","МИДТАУН   /   ВСТРЕЧИ","Ресторан в башне   •   столики у окна, аквариум, рояль",593,1108,180) -- R92
 for _,f in ipairs(R.flats) do poi(0,f.door.Position,"Д",0x71DAEF,f.title) end
-poi(148,R.aurora.door.Position,"К",0xFFD479,"AURORA • Ресторан")
 poi(145,Vector3.new(R.origin-887,0,1127.4),"О",0xFF956F,"LIBERTY ARMS")
 poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"PALISADE • Одежда")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")

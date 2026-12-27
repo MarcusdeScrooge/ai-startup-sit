@@ -7,7 +7,7 @@ Perks.PASS={bolide=0,fortress=0,ramp=0,scooter=0,minigun=0,guard=0,duplex=0}
 Perks.ITEMS={
     {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
     {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД",text="Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
-    {id="duplex",price=200,flat="duplex",title="ZENITH",kind="ДВУХЭТАЖНЫЕ АПАРТАМЕНТЫ",text="Зал высотой в два этажа, камин до потолка, спальня с ванной над городом, площадка для вертолёта",color=0x7FD0B0},
+    {id="duplex",price=200,flat="duplex",title="ZENITH",kind="ДВУХЭТАЖНЫЕ АПАРТАМЕНТЫ",text="Зал высотой в два этажа, камин до потолка, спальня с ванной над городом, площадка для вертолёта",color=0x7FD0B0,image=101467157605354},
     {id="fortress",price=150,car="r91_fortress",title="FORTRESS",kind="БРОНИРОВАННЫЙ ВНЕДОРОЖНИК",text="Весит почти пять тонн. Две трети любого удара и выстрела остаются в броне",color=0x8E938A},
     {id="ramp",price=150,car="r91_ramp",title="KICKER",kind="МАШИНА-ТРАМПЛИН",text="Встречные машины и полиция взлетают по ней в воздух",color=0xE8493F},
     {id="minigun",price=150,gun="minigun",title="МИНИГАН",kind="ОРУЖИЕ",text="Шесть стволов, 1200 выстрелов в минуту. Не изымают после гибели",color=0x7C93B8},
@@ -93,6 +93,7 @@ function Perks.client(c)
     local function show(p,x,y,w,h,q)
         local f=box(p,"Preview",x,y,w,h,0x222A34,"ViewportFrame",12) f.Ambient=rgb(0xB8BEC6) f.LightColor=rgb(0xFFF4E4) f.LightDirection=V(-.5,-1,-.7)
         local g=Instance.new("UIGradient") g.Rotation=90 g.Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(.45,.48,.52)) g.Parent=f
+        if q.image and q.image>0 then local i=box(f,"Photo",0,0,w,h,nil,"ImageLabel",12) i.Image="rbxassetid://"..string.format("%d",q.image) i.ScaleType=Enum.ScaleType.Crop i.Parent=p i.Position=UDim2.fromOffset(x,y) f.Visible=false return end
         local cam=Instance.new("Camera") cam.FieldOfView=26 cam.Parent=f f.CurrentCamera=cam
         local o={f=f,cam=cam,a=-.8+#shows*.5,k=w/h} shows[#shows+1]=o
         task.spawn(function()

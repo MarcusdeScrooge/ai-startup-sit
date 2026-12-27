@@ -14,7 +14,7 @@ local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
 local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 Estate.hex=hex
-Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6}
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5}
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
 local W,D=156,76 -- car park, studs
 Estate.size={W=W,D=D}
@@ -576,18 +576,31 @@ local function buildSuite(f,tier)
     local model=Instance.new("Model") model.Name="NYDApartment_"..f.id model.Parent=workspace local T=tools(model)
     local room=Rooms.raise(f.room,base,{parent=model}) room:SetAttribute("Suite",true)
     -- behind the painted walls stand real ones: they keep the sun and the sky out
-    for _,q in ipairs({{0,H+.9,0,W0+3,1,43},{0,-.95,0,W0+3,.9,43},{0,H/2,21.4,W0+3,H+2,.8},{-W0/2-1.4,H/2,0,.8,H+2,43},{W0/2+1.4,H/2,0,.8,H+2,43}}) do local p=T.part(base*C(q[1],q[2],q[3]),q[4],q[5],q[6],0x2A2826,M.Concrete) p.CastShadow=true end
+    for _,q in ipairs(f.villa and {{0,H+.55,0,W0+2,.4,34},{0,-.4,0,W0+2,.5,34},{0,H/2,16.5,W0+1,H+1,.4},{-W0/2-.5,H/2,0,.4,H+1,33},{W0/2+.5,H/2,0,.4,H+1,33}}
+        or {{0,H+.9,0,W0+3,1,43},{0,-.95,0,W0+3,.9,43},{0,H/2,21.4,W0+3,H+2,.8},{-W0/2-1.4,H/2,0,.8,H+2,43},{W0/2+1.4,H/2,0,.8,H+2,43}}) do local p=T.part(base*C(q[1],q[2],q[3]),q[4],q[5],q[6],0x2A2826,M.Concrete) p.CastShadow=true end
     local function at(key,dx) local cf=Rooms.mark(f.room,base,key) assert(cf,"no place "..key) return cf*C(dx or 0,0,0) end
     local function spot(key,dx) return T.part(at(key,dx),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) end
     local lift,door=spot("lift"),spot("out")
     local down=T.prompt(lift,"Спуститься в паркинг","Ваши машины",{key=Enum.KeyCode.E,dist=9})
-    local roof=T.prompt(spot("lift",.6),"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)})
+    local decks=require(script.Parent:WaitForChild("Copter")).decks
+    local roof=decks[f.id] and T.prompt(spot("lift",.6),"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)}) or nil
     local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
     for i=1,16 do for _,k in ipairs({"seat","stool"}) do local cf=Rooms.mark(f.room,base,k..i) if cf then seat(T,cf) end end end
     local function eye(key) local cf=Rooms.mark(f.room,base,key) return cf and C(cf.Position)*(base-base.Position) end
     return {model=model,door=door,leave=leave,down=down,roof=roof,inside=eye("in"),byLift=eye("bylift"),furnish=function() end}
 end
 Estate.suite=buildSuite
+-- the outside of a house with a garden: the model from tools/rooms/houses.py, its door, the board with the price
+local function buildYard(f,tier,price)
+    local Rooms=require(script.Parent:WaitForChild("Rooms")) local model=Instance.new("Model") model.Name="NYDPortal_"..f.id model.Parent=workspace local T=tools(model).outside()
+    Rooms.raise(f.outer,f.base,{parent=model})
+    for _,q in ipairs({{0,6.4,0xB7B2A8},{34.8,16.4,0x9D9A92}}) do T.part(f.base*C(q[1],-.86,56),q[2],.5,24,q[3],M.Concrete,{soft=true}) end -- from the gate to the pavement
+    local door=T.part(Rooms.mark(f.outer,f.base,"door"),4,6,.6,0,nil,{alpha=1,ghost=true,soft=true})
+    local s=Rooms.mark(f.outer,f.base,"sign") T.part(s*C(0,2.4,0),.35,4.8,.35,0x2A2320,M.Wood) T.part(s*C(2.2,4.5,0),4.8,.3,.3,0x2A2320,M.Wood)
+    for _,q in ipairs({-1,1}) do T.part(s*C(2.4+q*1.6,4.1,0),.08,.6,.08,0x1A1A1A,M.Metal,{ghost=true}) end
+    local board=T.part(s*C(2.4,2.9,0),4.2,2.1,.22,0xF4EFE4,M.Wood) for _,n in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do T.sign(board,n,f.title..(price>0 and "\n"..money(price) or ""),0x27433C,Enum.Font.GothamBold) end
+    return {door=door,gate=f.gate}
+end
 local function buildFlat(f,tier)
     local S=HOME[tier]
     local rich=tier>=4
@@ -1457,7 +1470,7 @@ function Estate.server(c)
             local rec={id=f.id,data=f,tier=tier}
             rec.park=buildParking(f,tier)
             if f.house then rec.room=Villa.build({tools=tools,put=put,seat=seat,money=money},f) rec.portal={door=rec.room.door,gate=f.gate}
-            else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=buildPortal(f,tier,f.price) end
+            else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=f.villa and buildYard(f,tier,f.price) or buildPortal(f,tier,f.price) end
             rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate)
             flats[f.id]=rec
             local title=f.title..(f.price>0 and "  •  "..money(f.price) or "")
@@ -1501,6 +1514,7 @@ function Estate.server(c)
                 if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
                 away(p) walk(p,spot)
             end
+            if f.room and not rec.room.roof and rec.park.toRoof then rec.park.toRoof:Destroy() rec.park.toRoof=nil end
             if rec.room.roof then rec.room.roof.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then up(p) end end) end
             if f.house then for _,q in ipairs({rec.room.roof or false,rec.park.toRoof or false}) do if q then q.ActionText="Выйти к вертолёту" q.ObjectText="Площадка в саду" end end end
             if rec.park.toRoof then rec.park.toRoof.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then up(p) end end) end
@@ -1909,13 +1923,18 @@ function Estate.client(c)
         gateState()
     end)
     E.villa=villa
+    task.spawn(function() -- R92: cars do not drive through the houses with gardens, nor through the camps of the districts
+        local function solid(m) if m then for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p.Name=="Solid" and p.CanCollide and R.space then local top=p.Position.Y+p.Size.Y/2 if top>1.6 and p.Position.Y-p.Size.Y/2<9 then R.space.add(p.CFrame,p.Size,M.Concrete) end end end end end
+        for _,f in ipairs(R.flats) do if f.villa then local m=workspace:WaitForChild("NYDPortal_"..f.id,60) local r=m and m:WaitForChild("Room_"..f.outer,30) if r then task.wait(1) solid(r) end end end
+        local turf=workspace:WaitForChild("NYDTurf",60) if turf then task.wait(2) for _,m in ipairs(turf:GetDescendants()) do if m:IsA("Model") and m.Name=="Room_camp" then solid(m) end end end
+    end)
     task.spawn(function()
         for _,f in ipairs(R.flats) do
             local room=workspace:WaitForChild("NYDApartment_"..f.id,60)
             local t0=os.clock()
             while room and not room:GetAttribute("Furnished") and os.clock()-t0<40 do task.wait(.5) end
             task.wait(1)
-            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=f.house and 500 or 0,on=true} end
+            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=(f.house or f.villa) and 500 or 0,on=true} end
             local park=workspace:WaitForChild("NYDParking_"..f.id,20)
             if park then big[#big+1]={m=park,kind="park",id=f.id,at=Estate.room(f).Position,on=true} end
         end

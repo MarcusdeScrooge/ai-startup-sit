@@ -177,6 +177,7 @@ function Life.value(m)
     return math.clamp(math.floor(m.price*.11/100+.5)*100,3000,26000)
 end
 local KIND={ -- icon, colour, group
+    food={"🍽",0xFFD479,"ГОРОД"},
     airport={"✈",0x6CE1E6,"ГОРОД"},heli={"🚁",0x9FE0FF,"ГОРОД"},
     black={"◆",0xC9A2FF,"УГОН"},home={"🏠",0x7CF0A8,"ДОМА"},dealer={"🚗",0xFFD696,"ГОРОД"},arms={"🔫",0xFF956F,"ГОРОД"},style={"👕",0xC6A7FE,"ГОРОД"},bank={"🏦",0xFFD476,"ГОРОД"},store={"🛒",0x79DDA9,"МАГАЗИНЫ"},
     shop={"🔧",0x6FD0FF,"УГОН"},fence={"⚓",0xFF7D6B,"УГОН"},race={"🏁",0xFFFFFF,"АКТИВНОСТИ"},radar={"📷",0xFFE46B,"АКТИВНОСТИ"},drift={"🌀",0xD59BFF,"АКТИВНОСТИ"},
@@ -201,6 +202,7 @@ function Life.spots(R)
         elseif poi.icon=="Т" and poi.name:find("PALISADE",1,true) then add("style","style","PALISADE","Уличная одежда, кепки, очки. Вход пешком",poi.p+V(0,0,-6))
         elseif poi.icon=="Б" then add("bank","bank","TIDE BANK","Дело для двоих. Начните у Тени на чёрном рынке",poi.p) end
     end
+    add("aurora","food","AURORA","Ресторан в башне: столики у окна, аквариум, рояль. Место, где собираются. Вход пешком",R.aurora.door*V(0,0,-6))
     for _,site in ipairs(R.boutiques) do add("boutique_"..site.boutique,"style",site.name,site.boutique=="relic" and "Готика, кожа и серебро. Вход пешком" or "Часы: от стальных до золотых. Вход пешком",site.frame*V(0,0,-6)) end
     for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] add("dealer_"..d.id,"dealer",d.name,d.desc,V(X+g[1]+34,0,(g[2]+g[4])/2),{dealer=d}) end
     for _,site in ipairs(R.stores) do add("store"..site.id,"store",site.name,(site.kind=="credit" or site.kind=="trust") and (site.kind=="trust" and "Крупный банк: четыре охранника" or "Небольшой банк: двое охранников") or site.label..". Касса, перекус",site.frame*V(0,0,-6),{shop=site.kind}) end
@@ -1765,7 +1767,7 @@ local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
 local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 Estate.hex=hex
-Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7}
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5}
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
 local W,D=156,76 -- car park, studs
 Estate.size={W=W,D=D}
@@ -2321,6 +2323,37 @@ CAR_SPOTS.park432={{x=21,z=-4}}
 CAR_SPOTS.chrysler={{x=21,z=-4}}
 Estate.TERRACE=30
 -- The shell stands from the first second (players start inside); furniture follows when the kit has arrived.
+-- R92: a home that comes whole from tools/rooms, light and all. Same answer as buildFlat: doors, lift, places to sit
+local function buildSuite(f,tier)
+    local Rooms=require(script.Parent:WaitForChild("Rooms")) local base,H=f.base,f.tall or 15 local W0=f.wide-2
+    local model=Instance.new("Model") model.Name="NYDApartment_"..f.id model.Parent=workspace local T=tools(model)
+    local room=Rooms.raise(f.room,base,{parent=model}) room:SetAttribute("Suite",true)
+    -- behind the painted walls stand real ones: they keep the sun and the sky out
+    for _,q in ipairs(f.villa and {{0,H+.55,0,W0+2,.4,34},{0,-.4,0,W0+2,.5,34},{0,H/2,16.5,W0+1,H+1,.4},{-W0/2-.5,H/2,0,.4,H+1,33},{W0/2+.5,H/2,0,.4,H+1,33}}
+        or {{0,H+.9,0,W0+3,1,43},{0,-.95,0,W0+3,.9,43},{0,H/2,21.4,W0+3,H+2,.8},{-W0/2-1.4,H/2,0,.8,H+2,43},{W0/2+1.4,H/2,0,.8,H+2,43}}) do local p=T.part(base*C(q[1],q[2],q[3]),q[4],q[5],q[6],0x2A2826,M.Concrete) p.CastShadow=true end
+    local function at(key,dx) local cf=Rooms.mark(f.room,base,key) assert(cf,"no place "..key) return cf*C(dx or 0,0,0) end
+    local function spot(key,dx) return T.part(at(key,dx),1,1,1,0,nil,{alpha=1,ghost=true,soft=true}) end
+    local lift,door=spot("lift"),spot("out")
+    local down=T.prompt(lift,"Спуститься в паркинг","Ваши машины",{key=Enum.KeyCode.E,dist=9})
+    local decks=require(script.Parent:WaitForChild("Copter")).decks
+    local roof=decks[f.id] and T.prompt(spot("lift",.6),"Подняться на крышу","Вертолётная площадка",{key=Enum.KeyCode.R,dist=9,offset=Vector2.new(0,76)}) or nil
+    local leave=T.prompt(door,"Выйти на улицу",f.title,{key=Enum.KeyCode.E,dist=8})
+    for i=1,16 do for _,k in ipairs({"seat","stool"}) do local cf=Rooms.mark(f.room,base,k..i) if cf then seat(T,cf) end end end
+    local function eye(key) local cf=Rooms.mark(f.room,base,key) return cf and C(cf.Position)*(base-base.Position) end
+    return {model=model,door=door,leave=leave,down=down,roof=roof,inside=eye("in"),byLift=eye("bylift"),furnish=function() end}
+end
+Estate.suite=buildSuite
+-- the outside of a house with a garden: the model from tools/rooms/houses.py, its door, the board with the price
+local function buildYard(f,tier,price)
+    local Rooms=require(script.Parent:WaitForChild("Rooms")) local model=Instance.new("Model") model.Name="NYDPortal_"..f.id model.Parent=workspace local T=tools(model).outside()
+    Rooms.raise(f.outer,f.base,{parent=model})
+    for _,q in ipairs({{0,6.4,0xB7B2A8},{34.8,16.4,0x9D9A92}}) do T.part(f.base*C(q[1],-.86,56),q[2],.5,24,q[3],M.Concrete,{soft=true}) end -- from the gate to the pavement
+    local door=T.part(Rooms.mark(f.outer,f.base,"door"),4,6,.6,0,nil,{alpha=1,ghost=true,soft=true})
+    local s=Rooms.mark(f.outer,f.base,"sign") T.part(s*C(0,2.4,0),.35,4.8,.35,0x2A2320,M.Wood) T.part(s*C(2.2,4.5,0),4.8,.3,.3,0x2A2320,M.Wood)
+    for _,q in ipairs({-1,1}) do T.part(s*C(2.4+q*1.6,4.1,0),.08,.6,.08,0x1A1A1A,M.Metal,{ghost=true}) end
+    local board=T.part(s*C(2.4,2.9,0),4.2,2.1,.22,0xF4EFE4,M.Wood) for _,n in ipairs({Enum.NormalId.Front,Enum.NormalId.Back}) do T.sign(board,n,f.title..(price>0 and "\n"..money(price) or ""),0x27433C,Enum.Font.GothamBold) end
+    return {door=door,gate=f.gate}
+end
 local function buildFlat(f,tier)
     local S=HOME[tier]
     local rich=tier>=4
@@ -2882,8 +2915,8 @@ function Estate.server(c)
         local rec=flats[id] local root,h=living(p,true) -- sitting on the actual living-room furniture is a valid visit
         if not rec or rec.data.house or not root then return end
         local f=rec.data local q=f.base:PointToObjectSpace(root.Position)
-        local zmin=rec.tier>=3 and -21-Estate.TERRACE or -21
-        if q.X>=-33 and q.X<=(f.wing and 81 or 33) and q.Y>=-1 and q.Y<=16 and q.Z>=zmin and q.Z<=21 then return root,h end
+        local zmin=rec.tier>=3 and not f.room and -21-Estate.TERRACE or -21
+        if q.X>=-33 and q.X<=(f.wing and 81 or 33) and q.Y>=-1 and q.Y<=(f.tall or 15)+1 and q.Z>=zmin and q.Z<=21 then return root,h end
     end
     local function hostHome(p)
         local id=p:GetAttribute("Home") local root,h=inRoom(p,id)
@@ -3190,7 +3223,7 @@ function Estate.server(c)
             local rec={id=f.id,data=f,tier=tier}
             rec.park=buildParking(f,tier)
             if f.house then rec.room=Villa.build({tools=tools,put=put,seat=seat,money=money},f) rec.portal={door=rec.room.door,gate=f.gate}
-            else rec.room=buildFlat(f,tier) rec.portal=buildPortal(f,tier,f.price) end
+            else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=f.villa and buildYard(f,tier,f.price) or buildPortal(f,tier,f.price) end
             rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate)
             flats[f.id]=rec
             local title=f.title..(f.price>0 and "  •  "..money(f.price) or "")
@@ -3202,10 +3235,11 @@ function Estate.server(c)
                 local handled=guests.enter(p,f.id) if handled then return end
                 if guests.isGuest(p) then note(p,"СНАЧАЛА ЗАВЕРШИТЕ ВИЗИТ") return end
                 if owns(p,f.id) then life(p).home=f.id c.touch(p) share(p)
-                else note(p,"ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
+                else note(p,f.perk and "ПРОСМОТР  •  "..f.title.."  •  ОСОБАЯ КОЛЛЕКЦИЯ" or "ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
                 if f.house then walk(p,rec.room.porch) return end
                 p:SetAttribute("InApartment",f.id) p:SetAttribute("InParking",false) walk(p,rec.room.inside)
             end)
+            if f.perk then local buy=c.prompt(rec.portal.door,"Особая коллекция",f.title,Enum.KeyCode.F,.2,Vector2.new(0,76)) buy:SetAttribute("Perk",f.perk) end
             if f.price>0 then
                 local buy=c.prompt(rec.portal.door,"Купить",title,Enum.KeyCode.F,1,Vector2.new(0,76))
                 buy.Triggered:Connect(function(p)
@@ -3233,6 +3267,7 @@ function Estate.server(c)
                 if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
                 away(p) walk(p,spot)
             end
+            if f.room and not rec.room.roof and rec.park.toRoof then rec.park.toRoof:Destroy() rec.park.toRoof=nil end
             if rec.room.roof then rec.room.roof.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then up(p) end end) end
             if f.house then for _,q in ipairs({rec.room.roof or false,rec.park.toRoof or false}) do if q then q.ActionText="Выйти к вертолёту" q.ObjectText="Площадка в саду" end end end
             if rec.park.toRoof then rec.park.toRoof.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then up(p) end end) end
@@ -3641,13 +3676,18 @@ function Estate.client(c)
         gateState()
     end)
     E.villa=villa
+    task.spawn(function() -- R92: cars do not drive through the houses with gardens, nor through the camps of the districts
+        local function solid(m) if m then for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and p.Name=="Solid" and p.CanCollide and R.space then local top=p.Position.Y+p.Size.Y/2 if top>1.6 and p.Position.Y-p.Size.Y/2<9 then R.space.add(p.CFrame,p.Size,M.Concrete) end end end end end
+        for _,f in ipairs(R.flats) do if f.villa then local m=workspace:WaitForChild("NYDPortal_"..f.id,60) local r=m and m:WaitForChild("Room_"..f.outer,30) if r then task.wait(1) solid(r) end end end
+        local turf=workspace:WaitForChild("NYDTurf",60) if turf then task.wait(2) for _,m in ipairs(turf:GetDescendants()) do if m:IsA("Model") and m.Name=="Room_camp" then solid(m) end end end
+    end)
     task.spawn(function()
         for _,f in ipairs(R.flats) do
             local room=workspace:WaitForChild("NYDApartment_"..f.id,60)
             local t0=os.clock()
             while room and not room:GetAttribute("Furnished") and os.clock()-t0<40 do task.wait(.5) end
             task.wait(1)
-            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=f.house and 500 or 0,on=true} end
+            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=(f.house or f.villa) and 500 or 0,on=true} end
             local park=workspace:WaitForChild("NYDParking_"..f.id,20)
             if park then big[#big+1]={m=park,kind="park",id=f.id,at=Estate.room(f).Position,on=true} end
         end
@@ -8357,7 +8397,7 @@ function Chase.graph(R)
             local x,z=net.at(p.road,p.s0+b) put(x,z)
         end
         local sx,sz,_,_,half=net.at(e.road,e.s0+s)
-        if (sx-px)^2+(sz-pz)^2>((half or 22)+8)^2 then put(px,pz) end -- from a house or a park: the way to the street first
+        if (sx-px)^2+(sz-pz)^2>((half or 22)+8)^2 then put(px,pz) out.lead=true end -- from a house or a park: the way to the street first
         put(sx,sz)
         if e==g then along(e,s,t) else
             local dist=net.tree(g,t)
@@ -8373,7 +8413,7 @@ function Chase.graph(R)
             end
         end
         local ex,ez=out[#out][1],out[#out][2]
-        if (ex-tx)^2+(ez-tz)^2>12^2 then put(tx,tz) end
+        if (ex-tx)^2+(ez-tz)^2>12^2 then local n=#out put(tx,tz) out.tail=#out>n and (ex-tx)^2+(ez-tz)^2>34^2 or nil end
         if #out<2 then out={{px,pz},{tx,tz}} end
         return out
     end
@@ -11971,6 +12011,7 @@ function Radar.new(G,R,map,pins)
         local pts=nav and G.life and G.life.trace and G.life.trace(x,z,nav.X,nav.Z) or {}
         for i,f in ipairs(way) do
             local p,q=pts[i],pts[i+1]
+            if q and (i==1 and pts.lead or i==#pts-1 and pts.tail) then q=nil end -- R92: no line through houses
             f.Visible=q~=nil
             if q then
                 local a,b=px(p[1],p[2]) local c,d=px(q[1],q[2])
@@ -12252,7 +12293,7 @@ function Skies.new(G,player)
     end
     function S.adapt(k) -- the eye in a tunnel
         adapted=k
-        if S.presentation or S.roomOn then return end
+        if S.presentation or S.roomOn or S.viewOn then return end
         lighting.ExposureCompensation=day.exposure+.33*k
         rays.Intensity=day.rays*(1-k)
     end
@@ -12284,7 +12325,7 @@ function Skies.new(G,player)
         glow.Intensity=.35 glow.Threshold=1.5 glow.Size=20 rays.Intensity=0
         if clouds then clouds.Cover=0 clouds.Density=0 end
     end
-    if player then player:GetAttributeChangedSignal("InStore"):Connect(function() S.apply(true) end) end
+    if player then for _,k in ipairs({"InStore","InApartment","InParking"}) do player:GetAttributeChangedSignal(k):Connect(function() S.apply(true) end) end end
     function S.setStudio(on)
         on=on==true
         if S.presentation==on then return end
@@ -12328,6 +12369,9 @@ function Skies.new(G,player)
         end
         day.exposure=t.exp day.rays=t.rays
         local room=not S.presentation and player and player:GetAttribute("InStore") and player:GetAttribute("Room") or nil
+        -- R92: a painted room with the living city behind its glass: the city keeps its hour, only what lies under a roof is lit evenly
+        local home=player and player:GetAttribute("InApartment") local view=not S.presentation and (room and S.views and S.views[room] or home and not player:GetAttribute("InParking") and not player:GetAttribute("InStore") and S.views and S.views[home]) or nil
+        if view then room=nil end
         if S.presentation then
             if not S.studioApplied then studioLook() S.studioApplied=true end
         elseif room then -- R86
@@ -12343,6 +12387,12 @@ function Skies.new(G,player)
             air.Color=t.air air.Decay=t.dec air.Density=t.den air.Glare=t.glare air.Haze=t.haze air.Offset=max(0,t.off)
             glow.Intensity=t.bloom glow.Threshold=t.thr glow.Size=t.size
             if clouds then clouds.Cover=t.cov clouds.Density=t.cden clouds.Color=t.ccol end
+            S.viewOn=view and true or nil
+            if view then
+                lighting.Ambient=Color3.fromRGB(222,222,224) lighting.OutdoorAmbient=Color3.new(max(t.out.R*1.2,.42),max(t.out.G*1.2,.42),max(t.out.B*1.2,.44)) lighting.EnvironmentDiffuseScale=0 lighting.EnvironmentSpecularScale=.35
+                lighting.Brightness=t.bri*.6 lighting.ColorShift_Top=Color3.new() lighting.ExposureCompensation=0
+                grade.TintColor=Color3.new(1,1,1) grade.Contrast=0 grade.Saturation=0 grade.Brightness=0 glow.Intensity=min(t.bloom,.35) glow.Threshold=1.5
+            end
         end
         -- R58: no neon night any more: lamps, warm windows and head lamps make the evening; streets shine only after rain.
         local lamps=h>=18.55 or h<6.15
@@ -12564,7 +12614,7 @@ local function money(n) return "$"..(tostring(math.floor(n)):reverse():gsub("(%d
 Rise.money=money
 function Rise.ladder(R) -- the homes from the cheapest to the dearest
     if Rise.list then return Rise.list end
-    local t={} for _,f in ipairs(R.flats) do t[#t+1]=f end
+    local t={} for _,f in ipairs(R.flats) do if not f.perk then t[#t+1]=f end end
     table.sort(t,function(a,b) return a.price<b.price end)
     for i,f in ipairs(t) do t[f.id]=i end
     Rise.list=t
@@ -12582,7 +12632,7 @@ end
 Rise.special={hudson={gap=18,pan=-pi/2}} -- a twin tower stands opposite: closer to the wall, and the view goes to the river
 -- Camera of the flight: k runs 0..1. Up along the facade, then a turn to the view that now belongs to him.
 function Rise.path(f,k)
-    if f.house then
+    if f.house or f.villa then
         local d=f.door
         local s=k*k*(3-2*k)
         local at=(d*C(18*sin(s*pi),9+66*s,-42+34*s)).Position
@@ -16744,7 +16794,8 @@ Copter.CEILING=1500
 Copter.decks={
     studio={-427,203,1181,foot=188},loft={-1025,172,1184,foot=158},penthouse={-110,298,1178,foot=284},hudson={-2370,870,4064,foot=776},
     park432={1420,1060,663,foot=1045},chrysler={1640,632,3102,side={1640,3066}},empire={-71,680,4100,side={-71,4066}},
-    parktower={-1015,1205,245,foot=1190},beach={3150,.42,1409,garden=true}, -- R80: the pad in the garden; the platform in the sea is gone
+    parktower={-1015,1205,245,foot=1190},beach={3150,.42,1409,garden=true},
+    brick={885,162,813,foot=146},kyoto={250,246,2128,foot=230},duplex={-715,302,1978,foot=286}, -- R92 -- R80: the pad in the garden; the platform in the sea is gone
 }
 Copter.DECK=66
 Copter.REPAIR=5000
@@ -18478,7 +18529,7 @@ Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
     {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
-    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
+    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
     {"taxi","Такси","taxi",0xFFD04A,"ПОДРАБОТКИ",true},{"parcel","Посылки","parcel",0x5FD3C6,"ПОДРАБОТКИ",true},
     {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},{"fish","Рыбалка","fish",0x8CC4FF,"АКТИВНОСТИ",true},
@@ -18658,7 +18709,10 @@ function Atlas.open(c)
         for layer=1,2 do for i=1,#pts-1 do
             local x0,y0=px(pts[i][1],pts[i][2]) local x1,y1=px(pts[i+1][1],pts[i+1][2])
             local len=sqrt((x1-x0)^2+(y1-y0)^2)
-            if layer==2 then
+            -- R92: off the road (a yard, a park) only dots show where the street is: a solid line went straight through the houses
+            local off=i==1 and pts.lead or i==#pts-1 and pts.tail
+            if off then if layer==2 then local step=13/zoom for k=1,floor(len/step) do local t=k*step/len local f=box(sheet,x0+(x1-x0)*t,y0+(y1-y0)*t,5/zoom,5/zoom,n.kind=="mark" and 0xF06BFF or amber,.15,99) f.AnchorPoint=V2(.5,.5) f.ZIndex=4 f.Name="MapWayDot" wayLines[#wayLines+1]=f end end
+            elseif layer==2 then
                 local f=box(sheet,(x0+x1)/2,(y0+y1)/2,len+3,6/zoom,n.kind=="mark" and 0xF06BFF or amber,0,4) f.AnchorPoint=V2(.5,.5) f.ZIndex=4 f.Name="MapWayPart"
                 f.Rotation=math.deg(math.atan2(y1-y0,x1-x0)) wayLines[#wayLines+1]=f
                 local k=Instance.new("UIStroke") k.Color=rgb(0x2A1D08) k.Thickness=1.5 k.Transparency=.35 k.Parent=f
@@ -18692,7 +18746,7 @@ function Atlas.open(c)
         cs.BackgroundColor3=rgb(color) Atlas.setIcon(cface,name) bar.BackgroundColor3=rgb(color)
         nameT.Text=s.name or "МАРШРУТ"
         local extra=kind and kind.title or s.kind=="mark" and "Ваша метка" or "Цель"
-        if s.kind=="home" and s.flat then extra=c.owned(s.flat.id) and "Ваш дом" or s.price>0 and "Дом  •  "..c.cash(s.price) or "Дом  •  бесплатно"
+        if s.kind=="home" and s.flat then extra=c.owned(s.flat.id) and "Ваш дом" or s.price>0 and "Дом  •  "..c.cash(s.price) or s.flat.perk and "Дом  •  особая коллекция" or "Дом  •  бесплатно"
         elseif L.saved[s.kind] then extra..="  "..c.starsOf(s) end
         kindT.Text=string.format("%s  •  %s",extra,d>=1000 and string.format("%.1f км",d/1000) or math.floor(d+.5).." м") kindT.TextColor3=rgb(color)
         infoT.Text=s.desc or ""
@@ -18723,7 +18777,7 @@ function Atlas.open(c)
         local name,color=Atlas.look(s)
         local d=ceil(touch*.52) local g=Atlas.sign(r,name,color,d) g.Position=U(12+d/2,touch/2)
         local dw=max(54,ceil(46/q))
-        local note=s.kind=="home" and s.flat and (c.owned(s.flat.id) and "ваш" or s.price>0 and c.cash(s.price) or "бесплатно") or L.saved[s.kind] and c.starsOf(s) or nil
+        local note=s.kind=="home" and s.flat and (c.owned(s.flat.id) and "ваш" or s.price>0 and c.cash(s.price) or s.flat.perk and "коллекция" or "бесплатно") or L.saved[s.kind] and c.starsOf(s) or nil
         local nw=listW-14-d-24-dw-6
         text(r,22+d,note and 2 or 0,nw,note and touch/2 or touch,s.name,small,paper)
         if note then text(r,22+d,touch/2-1,nw,touch/2-2,note,small-1,s.kind=="home" and c.owned(s.flat.id) and 0xFFD24A or dim) end
@@ -21784,6 +21838,12 @@ return {
         neon={},
         live={{p={-9.35,8.6,0.3},c="ffd9a8",r=13,b=1.1,night=true},{p={9.35,8.6,0.3},c="ffd9a8",r=13,b=1.1,night=true},{p={0,8.2,0.8},c="ffd9a8",r=14,b=1.2,night=true},{p={-8.6,13.6,4.4},c="ffd9a8",r=11,b=1.3,night=true},{p={0,13.6,4.4},c="ffd9a8",r=11,b=1.3,night=true},{p={8.6,13.6,4.4},c="ffd9a8",r=11,b=1.3,night=true}},
         marks={["door"]={0,5,-0.4,0},["out"]={0,3.4,5.5,0}}},
+    front_aurora={asset=128378510647933,
+        solids={{p={-6.6,2,1.9},r={1,0,0,0,1,0,0,0,1},s={2.4,4,2.4}},{p={6.6,2,1.9},r={1,0,0,0,1,0,0,0,1},s={2.4,4,2.4}},{p={0,7,-1.4},r={1,0,0,0,1,0,0,0,1},s={7.4,14,0.5}},{p={-6.6,6.6,-0.4},r={1,0,0,0,1,0,0,0,1},s={6,13.2,2.4}},{p={6.6,6.6,-0.4},r={1,0,0,0,1,0,0,0,1},s={6,13.2,2.4}},{p={0,11.4,2.7},r={1,0,0,0,1,0,0,0,1},s={9.4,1.5,6.4}}},
+        glass={},
+        neon={},
+        live={{p={-3.35,9.2,1.8},c="ffd9a0",r=14,b=1.1,night=true},{p={3.35,9.2,1.8},c="ffd9a0",r=14,b=1.1,night=true},{p={0,9.4,3.2},c="ffd49a",r=20,b=1.6,night=true}},
+        marks={["door"]={0,5,0.2,0},["out"]={0,3.4,9,0}}},
     front_palisade={asset=85531981426739,
         solids={{p={0,7,-1.4},r={1,0,0,0,1,0,0,0,1},s={6.2,14,0.5}},{p={0,12.75,-0.05},r={1,0,0,0,1,0,0,0,1},s={25,3.1,3.1}},{p={-7.8,7,-0.1},r={1,0,0,0,1,0,0,0,1},s={9.4,14,3}},{p={7.8,7,-0.1},r={1,0,0,0,1,0,0,0,1},s={9.4,14,3}}},
         glass={{p={-7.65,6.2,1.18},r={1,0,0,0,1,0,0,0,1},s={6.8,9.4,0.06},c="d2dfe4",a=0.86},{p={7.65,6.2,1.18},r={1,0,0,0,1,0,0,0,1},s={6.8,9.4,0.06},c="d2dfe4",a=0.86}},
@@ -21802,12 +21862,60 @@ return {
         neon={},
         live={{p={-49.6,8,1.36},c="ffe6c4",r=9,b=0.9,night=true},{p={-39.15,8,1.36},c="ffe6c4",r=9,b=0.9,night=true},{p={-28.65,8,1.36},c="ffe6c4",r=9,b=0.9,night=true},{p={28.65,8,1.36},c="ffe6c4",r=9,b=0.9,night=true},{p={39.15,8,1.36},c="ffe6c4",r=9,b=0.9,night=true},{p={49.6,8,1.36},c="ffe6c4",r=9,b=0.9,night=true},{p={-14.85,9,0.2},c="ffe6c4",r=13,b=1,night=true},{p={14.85,9,0.2},c="ffe6c4",r=13,b=1,night=true},{p={0,8.6,1},c="ffe6c4",r=15,b=1.2,night=true},{p={-6.4,7.4,2.8},c="ffe0b4",r=13,b=1.2,night=true},{p={6.4,7.4,2.8},c="ffe0b4",r=13,b=1.2,night=true}},
         marks={["door"]={0,5,-0.2,0},["out"]={0,3.4,5.5,0}}},
+    house_cedar={asset=82329294883390,
+        solids={{p={-25.5,1,46},r={1,0,0,0,1,0,0,0,1},s={41,3.4,2.4}},{p={15.5,1,46},r={1,0,0,0,1,0,0,0,1},s={21,3.4,2.4}},{p={0,1,-58},r={1,0,0,0,1,0,0,0,1},s={92,3.4,2.4}},{p={-46,1,-6},r={0,0,1,0,1,0,-1,0,0},s={102,3.4,2.4}},{p={46,1,-6},r={0,0,1,0,1,0,-1,0,0},s={102,3.4,2.4}},{p={0,13.9,-1.5},r={1,0,0,0,1,0,0,0,1},s={57,1,43}},{p={-7,20.4,-2.4},r={1,0,0,0,1,0,0,0,1},s={30,11.6,26}},{p={18.4,17.4,4},r={1,0,0,0,1,0,0,0,1},s={5.2,9,4.2}},{p={0,-0.5,-24.6},r={1,0,0,0,1,0,0,0,1},s={50,1,15.4}},{p={2,-0.6,-43.4},r={1,0,0,0,1,0,0,0,1},s={42.8,0.6,12.8}},{p={-16,0.7,-28.2},r={-1,0,0,0,1,0,0,0,-1},s={2.6,1.4,6.4}},{p={-11.5,0.7,-28.2},r={-1,0,0,0,1,0,0,0,-1},s={2.6,1.4,6.4}},{p={11.5,0.7,-28.2},r={-1,0,0,0,1,0,0,0,-1},s={2.6,1.4,6.4}},{p={16,0.7,-28.2},r={-1,0,0,0,1,0,0,0,-1},s={2.6,1.4,6.4}},{p={0,0.6,-27.4},r={1,0,0,0,1,0,0,0,1},s={4.2,1.2,4.2}},{p={34.5,4.3,-5.7},r={1,0,0,0,1,0,0,0,1},s={16.6,10,0.8}},{p={0,6.5,16.7},r={1,0,0,0,1,0,0,0,1},s={50,15,0.8}},{p={0,6.5,-16.5},r={1,0,0,0,1,0,0,0,1},s={50,15,0.8}},{p={-24.7,6.5,0},r={1,0,0,0,1,0,0,0,1},s={0.8,15,34}},{p={24.7,6.5,0},r={1,0,0,0,1,0,0,0,1},s={0.8,15,34}}},
+        glass={{p={-16,6.2,17.18},r={1,0,0,0,1,0,0,0,1},s={13,4.2,0.06},c="bcd6e6",a=0.8},{p={-25.18,7,5},r={0,0,-1,0,1,0,1,0,0},s={7,5.6,0.06},c="bcd6e6",a=0.8},{p={25.18,7,4},r={0,0,1,0,1,0,-1,0,0},s={7,5.6,0.06},c="bcd6e6",a=0.8},{p={-7,20.2,10.86},r={1,0,0,0,1,0,0,0,1},s={18,8.6,0.06},c="bcd6e6",a=0.8},{p={-7,20.2,-15.66},r={-1,0,0,0,1,0,0,0,-1},s={18,8.6,0.06},c="bcd6e6",a=0.8},{p={2,-0.46,-43.4},r={1,0,0,0,0,1,0,-1,0},s={40,10,0.1},c="8fd6e2",a=0.55}},
+        neon={},
+        live={{p={-16,12.2,-20},c="ffd9a0",r=20,b=1.1,night=true},{p={-16,12.2,19},c="ffd9a0",r=18,b=1,night=true},{p={0,12.2,-20},c="ffd9a0",r=20,b=1.1,night=true},{p={0,12.2,19},c="ffd9a0",r=18,b=1,night=true},{p={16,12.2,-20},c="ffd9a0",r=20,b=1.1,night=true},{p={16,12.2,19},c="ffd9a0",r=18,b=1,night=true},{p={0,2.2,-27.4},c="ff9a4a",r=18,b=1.4,night=true},{p={-4.4,1.2,22},c="ffd9a0",r=11,b=0.9,night=true},{p={-4.4,1.2,32},c="ffd9a0",r=11,b=0.9,night=true},{p={-4.4,1.2,42},c="ffd9a0",r=11,b=0.9,night=true},{p={4.4,1.2,22},c="ffd9a0",r=11,b=0.9,night=true},{p={4.4,1.2,32},c="ffd9a0",r=11,b=0.9,night=true},{p={4.4,1.2,42},c="ffd9a0",r=11,b=0.9,night=true},{p={34.5,8.2,-3},c="ffd9a0",r=16,b=1,night=true}},
+        marks={["gate"]={34.5,0.7,-5.4,0},["door"]={0,4.6,18.2,0},["sign"]={-8.6,-0.7,43.6,0}}},
+    house_manor={asset=78842234234742,
+        solids={{p={-25.5,1,46},r={1,0,0,0,1,0,0,0,1},s={41,3.4,2.4}},{p={15.5,1,46},r={1,0,0,0,1,0,0,0,1},s={21,3.4,2.4}},{p={0,1,-58},r={1,0,0,0,1,0,0,0,1},s={92,3.4,2.4}},{p={-46,1,-6},r={0,0,1,0,1,0,-1,0,0},s={102,3.4,2.4}},{p={46,1,-6},r={0,0,1,0,1,0,-1,0,0},s={102,3.4,2.4}},{p={0,-0.36,21.4},r={1,0,0,0,1,0,0,0,1},s={19,0.72,8.8}},{p={-8.2,6,24.6},r={1,0,0,0,1,0,0,0,1},s={1.6,12,1.6}},{p={-3.6,6,24.6},r={1,0,0,0,1,0,0,0,1},s={1.6,12,1.6}},{p={3.6,6,24.6},r={1,0,0,0,1,0,0,0,1},s={1.6,12,1.6}},{p={8.2,6,24.6},r={1,0,0,0,1,0,0,0,1},s={1.6,12,1.6}},{p={0,13.6,21.4},r={1,0,0,0,1,0,0,0,1},s={19.6,1.5,9.2}},{p={26.6,17.6,4},r={1,0,0,0,1,0,0,0,1},s={3.4,37,6}},{p={-26.6,17.6,-5},r={1,0,0,0,1,0,0,0,1},s={3.4,37,6}},{p={0,-0.5,-24.4},r={1,0,0,0,1,0,0,0,1},s={50,1,15}},{p={0,0.3,-43},r={1,0,0,0,1,0,0,0,1},s={12,2,9}},{p={0,0.3,-43},r={1,0,0,0,1,0,0,0,1},s={9,2,12}},{p={-15,0.7,-27.4},r={-1,0,0,0,1,0,0,0,-1},s={2.6,1.4,6.4}},{p={-19,0.7,-27.4},r={-1,0,0,0,1,0,0,0,-1},s={2.6,1.4,6.4}},{p={15,0.7,-27.4},r={-1,0,0,0,1,0,0,0,-1},s={2.6,1.4,6.4}},{p={19,0.7,-27.4},r={-1,0,0,0,1,0,0,0,-1},s={2.6,1.4,6.4}},{p={35.4,5,2},r={1,0,0,0,1,0,0,0,1},s={17,11.4,18}},{p={0,19.4,0},r={1,0,0,0,1,0,0,0,1},s={50,11.4,34}},{p={0,28.4,0},r={1,0,0,0,1,0,0,0,1},s={50,8,20}},{p={0,6.5,16.7},r={1,0,0,0,1,0,0,0,1},s={50,15,0.8}},{p={0,6.5,-16.5},r={1,0,0,0,1,0,0,0,1},s={50,15,0.8}},{p={-24.7,6.5,0},r={1,0,0,0,1,0,0,0,1},s={0.8,15,34}},{p={24.7,6.5,0},r={1,0,0,0,1,0,0,0,1},s={0.8,15,34}}},
+        glass={{p={-25.26,28.8,0},r={0,0,-1,0,1,0,1,0,0},s={3.4,3.8,0.06},c="bcd6e6",a=0.8},{p={25.26,28.8,0},r={0,0,1,0,1,0,-1,0,0},s={3.4,3.8,0.06},c="bcd6e6",a=0.8},{p={-15,29.1,14.08},r={1,0,0,0,1,0,0,0,1},s={3.2,3.6,0.06},c="bcd6e6",a=0.8},{p={0,29.1,14.08},r={1,0,0,0,1,0,0,0,1},s={3.2,3.6,0.06},c="bcd6e6",a=0.8},{p={15,29.1,14.08},r={1,0,0,0,1,0,0,0,1},s={3.2,3.6,0.06},c="bcd6e6",a=0.8},{p={-19,6.4,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-11.4,6.4,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={11.4,6.4,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={19,6.4,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-19,18.6,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-11.4,18.6,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={11.4,18.6,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={19,18.6,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={0,18.6,17.22},r={1,0,0,0,1,0,0,0,1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-25.22,6.4,-9},r={0,0,-1,0,1,0,1,0,0},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-25.22,6.4,9},r={0,0,-1,0,1,0,1,0,0},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-25.22,18.6,-9},r={0,0,-1,0,1,0,1,0,0},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-25.22,18.6,9},r={0,0,-1,0,1,0,1,0,0},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={25.22,6.4,9},r={0,0,1,0,1,0,-1,0,0},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={25.22,18.6,-9},r={0,0,1,0,1,0,-1,0,0},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={25.22,18.6,9},r={0,0,1,0,1,0,-1,0,0},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-18,18.8,-17.22},r={-1,0,0,0,1,0,0,0,-1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={-6,18.8,-17.22},r={-1,0,0,0,1,0,0,0,-1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={6,18.8,-17.22},r={-1,0,0,0,1,0,0,0,-1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8},{p={18,18.8,-17.22},r={-1,0,0,0,1,0,0,0,-1},s={3.8,5.6,0.06},c="bcd6e6",a=0.8}},
+        neon={},
+        live={{p={0,9.7,22.8},c="ffd9a0",r=20,b=1.3,night=true},{p={-4.6,1.2,30},c="ffd9a0",r=11,b=0.9,night=true},{p={-4.6,1.2,42},c="ffd9a0",r=11,b=0.9,night=true},{p={4.6,1.2,30},c="ffd9a0",r=11,b=0.9,night=true},{p={4.6,1.2,42},c="ffd9a0",r=11,b=0.9,night=true},{p={35.4,8.6,13.5},c="ffd9a0",r=16,b=1,night=true}},
+        marks={["gate"]={35.4,0.7,11.3,0},["door"]={0,4.6,18.2,0},["sign"]={-8.6,-0.7,43.6,0}}},
     room_arms={asset=89295980269896,
         solids={{p={0,1.6,-11.85},r={1,0,0,0,1,0,0,0,1},s={40,3.2,2.3}},{p={0,1.87,-5.2},r={1,0,0,0,1,0,0,0,1},s={25,3.74,3.1}},{p={-19.2,4.8,-5.5},r={0,0,1,0,1,0,-1,0,0},s={13.8,9.6,1.6}},{p={-19.1,1.4,4.2},r={0,0,1,0,1,0,-1,0,0},s={3.9,2.8,1.8}},{p={-19.1,1.4,8.6},r={0,0,1,0,1,0,-1,0,0},s={3.9,2.8,1.8}},{p={20.3,6.5,0},r={0,0,-1,0,1,0,1,0,0},s={26,13,0.6}},{p={12.8,1.1,10.6},r={-1,0,0,0,1,0,0,0,-1},s={8.4,2.2,3.4}},{p={12.4,0.725,6.2},r={1,0,0,0,1,0,0,0,1},s={4.2,1.45,2.1}},{p={18.2,0.7,11.2},r={1,0,0,0,1,0,0,0,1},s={1.5,1.4,1.5}},{p={-5.6,0.7,11.7},r={1,0,0,0,1,0,0,0,1},s={1.5,1.4,1.5}},{p={-17.2,3.1,10.9},r={-1,0,0,0,1,0,0,0,-1},s={3.7,6.2,3}},{p={-13.6,0.75,11.2},r={-0.9928,0,0.1197,0,1,0,-0.1197,0,-0.9928},s={2.9,1.5,1.9}},{p={-13.5,2.1,11.25},r={-0.9872,0,-0.1593,0,1,0,0.1593,0,-0.9872},s={2.5,1.2,1.7}},{p={0,6.5,13.4},r={1,0,0,0,1,0,0,0,1},s={40,13,0.8}},{p={0,6.5,-13.4},r={1,0,0,0,1,0,0,0,1},s={40,13,0.8}},{p={-20.4,6.5,0},r={1,0,0,0,1,0,0,0,1},s={0.8,13,26}},{p={0,-0.5,0},r={1,0,0,0,1,0,0,0,1},s={42,1,28}},{p={0,13.5,0},r={1,0,0,0,1,0,0,0,1},s={42,1,28}}},
         glass={{p={0,3.7,-5.2},r={1,0,0,0,1,0,0,0,1},s={24.98,0.08,3.05},c="cfe0e6",a=0.86},{p={0,2.76,-3.73},r={1,0,0,0,1,0,0,0,1},s={24.9,1.62,0.05},c="cfe0e6",a=0.9},{p={20.05,6.3,-2},r={0,0,-1,0,1,0,1,0,0},s={15,6.6,0.08},c="bcd4dc",a=0.88}},
         neon={},
         live={{p={0,8.2,-3.2},c="ffe0b8",r=18,b=0.55,night=false},{p={0,9.5,5.5},c="ffe6cc",r=20,b=0.45,night=false},{p={13,9,6},c="ffdcae",r=14,b=0.35,night=false},{p={-14,9,2},c="ffe0b8",r=15,b=0.35,night=false}},
         marks={["out"]={0,4,12.4,0},["in"]={0,3.2,8.6,0},["terminal"]={5.2,4.4,-4.8,0},["clerk"]={1.2,3.2,-8.7,3.1416}}},
+    room_aurora={asset=127012903868987,
+        solids={{p={-16,1.7,13.3},r={-1,0,0,0,1,0,0,0,-1},s={25.6,3.4,2.5}},{p={-16,6,19.2},r={-1,0,0,0,1,0,0,0,-1},s={25,12,1.8}},{p={-5.8,1.4,10.9},r={-1,0,0,0,1,0,0,0,-1},s={1.3,2.8,1.3}},{p={-8.75,1.4,10.9},r={-1,0,0,0,1,0,0,0,-1},s={1.3,2.8,1.3}},{p={-11.7,1.4,10.9},r={-1,0,0,0,1,0,0,0,-1},s={1.3,2.8,1.3}},{p={-14.65,1.4,10.9},r={-1,0,0,0,1,0,0,0,-1},s={1.3,2.8,1.3}},{p={-17.6,1.4,10.9},r={-1,0,0,0,1,0,0,0,-1},s={1.3,2.8,1.3}},{p={-20.55,1.4,10.9},r={-1,0,0,0,1,0,0,0,-1},s={1.3,2.8,1.3}},{p={-23.5,1.4,10.9},r={-1,0,0,0,1,0,0,0,-1},s={1.3,2.8,1.3}},{p={-26.45,1.4,10.9},r={-1,0,0,0,1,0,0,0,-1},s={1.3,2.8,1.3}},{p={14.6,2,14.6},r={-0.8776,0,-0.4794,0,1,0,0.4794,0,-0.8776},s={2.6,4,1.6}},{p={31.2,6,6.5},r={0,0,-1,0,1,0,1,0,0},s={21,12,1.8}},{p={27.4,1.9,-5.55},r={0,0,-1,0,1,0,1,0,0},s={0.5,3.8,4.6}},{p={27.4,1.9,1.95},r={0,0,-1,0,1,0,1,0,0},s={0.5,3.8,4.6}},{p={28.5,0.85,-1.8},r={0,0,-1,0,1,0,1,0,0},s={7,1.7,1.9}},{p={29.4,2.6,-1.8},r={0,0,-1,0,1,0,1,0,0},s={7,4,0.7}},{p={25.8,1.3,-1.8},r={0,0,-1,0,1,0,1,0,0},s={4.6,2.6,2.4}},{p={23.6,0.85,-3.24},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={23.6,0.85,-0.36},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={27.4,1.9,2.65},r={0,0,-1,0,1,0,1,0,0},s={0.5,3.8,4.6}},{p={27.4,1.9,10.15},r={0,0,-1,0,1,0,1,0,0},s={0.5,3.8,4.6}},{p={28.5,0.85,6.4},r={0,0,-1,0,1,0,1,0,0},s={7,1.7,1.9}},{p={29.4,2.6,6.4},r={0,0,-1,0,1,0,1,0,0},s={7,4,0.7}},{p={25.8,1.3,6.4},r={0,0,-1,0,1,0,1,0,0},s={4.6,2.6,2.4}},{p={23.6,0.85,4.96},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={23.6,0.85,7.84},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={27.4,1.9,10.85},r={0,0,-1,0,1,0,1,0,0},s={0.5,3.8,4.6}},{p={27.4,1.9,18.35},r={0,0,-1,0,1,0,1,0,0},s={0.5,3.8,4.6}},{p={28.5,0.85,14.6},r={0,0,-1,0,1,0,1,0,0},s={7,1.7,1.9}},{p={29.4,2.6,14.6},r={0,0,-1,0,1,0,1,0,0},s={7,4,0.7}},{p={25.8,1.3,14.6},r={0,0,-1,0,1,0,1,0,0},s={4.6,2.6,2.4}},{p={23.6,0.85,13.16},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={23.6,0.85,16.04},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={-26.5,1.275,-14.2},r={1,0,0,0,1,0,0,0,1},s={2.55,2.55,2.55}},{p={-24.05,0.85,-14.2},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.7}},{p={-28.95,0.85,-14.2},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={-18,1.275,-14.4},r={1,0,0,0,1,0,0,0,1},s={2.55,2.55,2.55}},{p={-15.55,0.85,-14.4},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.7}},{p={-20.45,0.85,-14.4},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={-9.6,1.275,-14.2},r={1,0,0,0,1,0,0,0,1},s={2.55,2.55,2.55}},{p={-7.15,0.85,-14.2},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.7}},{p={-12.05,0.85,-14.2},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={-1.2,1.275,-14.4},r={1,0,0,0,1,0,0,0,1},s={2.55,2.55,2.55}},{p={1.25,0.85,-14.4},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.7}},{p={-3.65,0.85,-14.4},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={7.2,1.275,-14.2},r={1,0,0,0,1,0,0,0,1},s={2.55,2.55,2.55}},{p={9.65,0.85,-14.2},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.7}},{p={4.75,0.85,-14.2},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={15.6,1.275,-14.4},r={1,0,0,0,1,0,0,0,1},s={2.55,2.55,2.55}},{p={18.05,0.85,-14.4},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.7}},{p={13.15,0.85,-14.4},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.7}},{p={-22.4,1.275,-5.4},r={1,0,0,0,1,0,0,0,1},s={3.4,2.55,3.4}},{p={-20.314,0.85,-3.314},r={-0.7071,0,-0.7071,0,1,0,0.7071,0,-0.7071},s={1.7,1.7,1.7}},{p={-20.314,0.85,-7.486},r={0.7071,0,-0.7071,0,1,0,0.7071,0,0.7071},s={1.7,1.7,1.7}},{p={-24.486,0.85,-7.486},r={0.7071,0,0.7071,0,1,0,-0.7071,0,0.7071},s={1.7,1.7,1.7}},{p={-24.486,0.85,-3.314},r={-0.7071,0,0.7071,0,1,0,-0.7071,0,-0.7071},s={1.7,1.7,1.7}},{p={-12.6,1.275,-4.6},r={1,0,0,0,1,0,0,0,1},s={3.4,2.55,3.4}},{p={-10.514,0.85,-2.514},r={-0.7071,0,-0.7071,0,1,0,0.7071,0,-0.7071},s={1.7,1.7,1.7}},{p={-10.514,0.85,-6.686},r={0.7071,0,-0.7071,0,1,0,0.7071,0,0.7071},s={1.7,1.7,1.7}},{p={-14.686,0.85,-6.686},r={0.7071,0,0.7071,0,1,0,-0.7071,0,0.7071},s={1.7,1.7,1.7}},{p={-14.686,0.85,-2.514},r={-0.7071,0,0.7071,0,1,0,-0.7071,0,-0.7071},s={1.7,1.7,1.7}},{p={-2.6,1.275,-5.4},r={1,0,0,0,1,0,0,0,1},s={3.4,2.55,3.4}},{p={-0.514,0.85,-3.314},r={-0.7071,0,-0.7071,0,1,0,0.7071,0,-0.7071},s={1.7,1.7,1.7}},{p={-0.514,0.85,-7.486},r={0.7071,0,-0.7071,0,1,0,0.7071,0,0.7071},s={1.7,1.7,1.7}},{p={-4.686,0.85,-7.486},r={0.7071,0,0.7071,0,1,0,-0.7071,0,0.7071},s={1.7,1.7,1.7}},{p={-4.686,0.85,-3.314},r={-0.7071,0,0.7071,0,1,0,-0.7071,0,-0.7071},s={1.7,1.7,1.7}},{p={10.4,0.31,-4.2},r={1,0,0,0,1,0,0,0,1},s={10.2,0.62,8.2}},{p={10.4,0.31,-4.2},r={1,0,0,0,1,0,0,0,1},s={7.6,0.62,10.6}},{p={10.8,3,-4.6},r={-0.8569,0,0.5155,0,1,0,-0.5155,0,-0.8569},s={5.4,5,9}},{p={-29.6,1.4,4.6},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={30,1.4,-17.4},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={18.4,1.4,17.4},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={-29.6,1.4,-17.4},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={0,7.5,-20.1},r={1,0,0,0,1,0,0,0,1},s={64,15,0.8}},{p={0,-0.5,0},r={1,0,0,0,1,0,0,0,1},s={66,1,42}},{p={0,15.5,0},r={1,0,0,0,1,0,0,0,1},s={66,1,42}},{p={0,7.5,20.5},r={1,0,0,0,1,0,0,0,1},s={66,15,1}},{p={-32.5,7.5,0},r={1,0,0,0,1,0,0,0,1},s={1,15,40}},{p={32.5,7.5,0},r={1,0,0,0,1,0,0,0,1},s={1,15,40}}},
+        glass={{p={30.8,6.4,6.5},r={0,0,-1,0,1,0,1,0,0},s={19.4,10,0.08},c="bfeaf4",a=0.86},{p={0,7.5,-19.8},r={1,0,0,0,1,0,0,0,1},s={64,13.6,0.16},c="c4d8e4",a=0.86}},
+        neon={},
+        live={{p={-20,9,-8},c="ffd6a0",r=26,b=0.55,night=false},{p={0,9,-8},c="ffd6a0",r=26,b=0.55,night=false},{p={20,9,-6},c="ffd6a0",r=26,b=0.55,night=false},{p={-14,9,10},c="ffd6a0",r=26,b=0.55,night=false},{p={12,9,11},c="ffd6a0",r=24,b=0.55,night=false}},
+        marks={["stool1"]={-5.8,3,10.9,0},["stool2"]={-8.75,3,10.9,0},["stool3"]={-11.7,3,10.9,0},["stool4"]={-14.65,3,10.9,0},["stool5"]={-17.6,3,10.9,0},["stool6"]={-20.55,3,10.9,0},["stool7"]={-23.5,3,10.9,0},["stool8"]={-26.45,3,10.9,0},["bar"]={-16,4.2,13.6,0},["clerk"]={-16,3,16.4,3.1416},["out"]={8,4.4,19.4,0},["in"]={8,3.2,12.6,0},["seat1"]={28.2,1.75,-3.48,1.5708},["seat2"]={28.2,1.75,-0.12,1.5708},["seat3"]={23.6,1.75,-3.24,-1.5708},["seat4"]={23.6,1.75,-0.36,-1.5708},["seat5"]={28.2,1.75,4.72,1.5708},["seat6"]={28.2,1.75,8.08,1.5708},["seat7"]={23.6,1.75,4.96,-1.5708},["seat8"]={23.6,1.75,7.84,-1.5708},["seat9"]={28.2,1.75,12.92,1.5708},["seat10"]={28.2,1.75,16.28,1.5708},["seat11"]={23.6,1.75,13.16,-1.5708},["seat12"]={23.6,1.75,16.04,-1.5708},["seat13"]={-24.05,1.75,-14.2,7.854},["seat14"]={-28.95,1.75,-14.2,4.7124},["seat15"]={-15.55,1.75,-14.4,7.854},["seat16"]={-20.45,1.75,-14.4,4.7124},["seat17"]={-7.15,1.75,-14.2,7.854},["seat18"]={-12.05,1.75,-14.2,4.7124},["seat19"]={1.25,1.75,-14.4,7.854},["seat20"]={-3.65,1.75,-14.4,4.7124},["seat21"]={9.65,1.75,-14.2,7.854},["seat22"]={4.75,1.75,-14.2,4.7124},["seat23"]={18.05,1.75,-14.4,7.854},["seat24"]={13.15,1.75,-14.4,4.7124},["seat25"]={-20.314,1.75,-3.314,7.0686},["seat26"]={-20.314,1.75,-7.486,8.6394},["seat27"]={-24.486,1.75,-7.486,10.2102},["seat28"]={-24.486,1.75,-3.314,11.781},["seat29"]={-10.514,1.75,-2.514,7.0686},["seat30"]={-10.514,1.75,-6.686,8.6394},["seat31"]={-14.686,1.75,-6.686,10.2102},["seat32"]={-14.686,1.75,-2.514,11.781},["seat33"]={-0.514,1.75,-3.314,7.0686},["seat34"]={-0.514,1.75,-7.486,8.6394},["seat35"]={-4.686,1.75,-7.486,10.2102},["seat36"]={-4.686,1.75,-3.314,11.781},["piano"]={13.9961,4.02,-9.9127,5.7416}}},
+    room_brick={asset=131549973204569,
+        solids={{p={-10.6,7.5,0},r={1,0,0,0,1,0,0,0,1},s={1,15,1}},{p={11.6,7.5,0},r={1,0,0,0,1,0,0,0,1},s={1,15,1}},{p={-13,1.1,-7.6},r={0,0,-1,0,1,0,1,0,0},s={10,2.2,3.4}},{p={-20.4,1.1,-14.4},r={1,0,0,0,1,0,0,0,1},s={8,2.2,3.4}},{p={-20.8,0.8,-7.4},r={1,0,0,0,1,0,0,0,1},s={3.2,1.6,5}},{p={-30.9,1,-7.6},r={0,0,1,0,1,0,-1,0,0},s={13,2,2}},{p={-30.9,2.1,0.3},r={0,0,1,0,1,0,-1,0,0},s={1.7,4.2,1.6}},{p={-30.9,2.1,-15.5},r={0,0,1,0,1,0,-1,0,0},s={1.7,4.2,1.6}},{p={1,1.5,-9.4},r={1,0,0,0,1,0,0,0,1},s={9.6,3,5.4}},{p={-30.8,1.4,7.6},r={0,0,1,0,1,0,-1,0,0},s={3.4,2.8,1.4}},{p={30.3,3.4,-15.6},r={0,0,-1,0,1,0,1,0,0},s={2.4,6.8,2.6}},{p={30.3,3.4,-12.2},r={0,0,-1,0,1,0,1,0,0},s={2.4,6.8,2.6}},{p={24.4,0.3,9.4},r={1,0,0,0,1,0,0,0,1},s={15,0.6,20}},{p={25.8,1.7,11},r={0,0,-1,0,1,0,1,0,0},s={7.5,2.2,8.2}},{p={29.9,2.4,11},r={0,0,-1,0,1,0,1,0,0},s={9.4,3.6,0.6}},{p={29.2,1.45,5.9},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.5}},{p={29.2,1.45,16.1},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.5}},{p={17,6,6.2},r={1,0,0,0,1,0,0,0,1},s={0.3,11,12.8}},{p={20.4,3.3,18.8},r={-1,0,0,0,1,0,0,0,-1},s={7.2,5.4,1.5}},{p={-19,1.7,18.8},r={-1,0,0,0,1,0,0,0,-1},s={17.4,3.4,2.4}},{p={-25.6,4.4,18.8},r={-1,0,0,0,1,0,0,0,-1},s={3.2,8.8,2.3}},{p={-19,1.7,10.2},r={1,0,0,0,1,0,0,0,1},s={11,3.4,3.6}},{p={-22.9,1.4,7.2},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-20.3,1.4,7.2},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-17.7,1.4,7.2},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-15.1,1.4,7.2},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-29.4,1.4,-17.2},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={12.4,1.4,-17},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={14.6,1.4,16.8},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={-29.2,1.4,17},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={14.8,1.275,-13},r={1,0,0,0,1,0,0,0,1},s={2.89,2.55,2.89}},{p={16.7092,0.85,-11.0908},r={-0.7071,0,-0.7071,0,1,0,0.7071,0,-0.7071},s={1.7,1.7,1.7}},{p={16.7092,0.85,-14.9092},r={0.7071,0,-0.7071,0,1,0,0.7071,0,0.7071},s={1.7,1.7,1.7}},{p={12.8908,0.85,-14.9092},r={0.7071,0,0.7071,0,1,0,-0.7071,0,0.7071},s={1.7,1.7,1.7}},{p={12.8908,0.85,-11.0908},r={-0.7071,0,0.7071,0,1,0,-0.7071,0,-0.7071},s={1.7,1.7,1.7}},{p={0,7.5,-20.1},r={1,0,0,0,1,0,0,0,1},s={64,15,0.8}},{p={0,-0.5,0},r={1,0,0,0,1,0,0,0,1},s={66,1,42}},{p={0,15.5,0},r={1,0,0,0,1,0,0,0,1},s={66,1,42}},{p={0,7.5,20.5},r={1,0,0,0,1,0,0,0,1},s={66,15,1}},{p={-32.5,7.5,0},r={1,0,0,0,1,0,0,0,1},s={1,15,40}},{p={32.5,7.5,0},r={1,0,0,0,1,0,0,0,1},s={1,15,40}}},
+        glass={{p={17,6,6.2},r={1,0,0,0,1,0,0,0,1},s={0.1,10.2,12.6},c="b8c8cc",a=0.72},{p={0,7.5,-19.8},r={1,0,0,0,1,0,0,0,1},s={64,13.6,0.16},c="c4d8e4",a=0.86}},
+        neon={},
+        live={{p={-20,9,-7},c="ffe2c0",r=26,b=0.5,night=false},{p={2,10,-8},c="ffe2c0",r=26,b=0.5,night=false},{p={24,9,-8},c="ffe2c0",r=24,b=0.5,night=false},{p={24,9,9},c="ffe2c0",r=24,b=0.5,night=false},{p={-14,9,12},c="ffe2c0",r=26,b=0.5,night=false}},
+        marks={["pool"]={1,3.4,-6.4,3.1416},["wardrobe"]={20.4,3.8,16.6,0},["stool1"]={-22.9,3,7.2,3.1416},["stool2"]={-20.3,3,7.2,3.1416},["stool3"]={-17.7,3,7.2,3.1416},["stool4"]={-15.1,3,7.2,3.1416},["lift"]={4.6,4.4,19.4,0},["bylift"]={4.6,3.2,13,0},["out"]={-4.8,4.4,19.3,0},["in"]={-0.6,3.2,12.4,0},["seat1"]={16.7092,1.75,-11.0908,7.0686},["seat2"]={16.7092,1.75,-14.9092,8.6394},["seat3"]={12.8908,1.75,-14.9092,10.2102},["seat4"]={12.8908,1.75,-11.0908,11.781}}},
+    room_cedar={asset=79201459385087,
+        solids={{p={4.6,6.5,-4.2},r={1,0,0,0,1,0,0,0,1},s={3.4,13,10}},{p={-15.4,1,-5.4},r={0,0,1,0,1,0,-1,0,0},s={11.5,2,4}},{p={-17,1.6,-5.4},r={0,0,1,0,1,0,-1,0,0},s={11.5,3,0.8}},{p={-7.6,1,2.2},r={-1,0,0,0,1,0,0,0,-1},s={9,2,3.8}},{p={-7.6,1.6,3.7},r={-1,0,0,0,1,0,0,0,-1},s={9,3,0.8}},{p={-7.4,0.65,-5.8},r={1,0,0,0,1,0,0,0,1},s={4.2,1.3,4.2}},{p={-3.4,0.9,-11.4},r={0.8253,0,-0.5646,0,1,0,0.5646,0,0.8253},s={3.4,1.8,3.4}},{p={-10.5,1.7,14.8},r={-1,0,0,0,1,0,0,0,-1},s={22.3,3.4,2.5}},{p={-19.7,4.7,14.8},r={-1,0,0,0,1,0,0,0,-1},s={3.6,9.4,2.4}},{p={-10.5,1.7,8.2},r={1,0,0,0,1,0,0,0,1},s={12,3.4,3.6}},{p={-14.5,1.4,5.3},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-11.8,1.4,5.3},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-9.1,1.4,5.3},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-6.4,1.4,5.3},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={13.8,1.3,-10.6},r={1,0,0,0,1,0,0,0,1},s={8,2.6,3.8}},{p={11.5,0.85,-13.4},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={11.5,0.85,-7.8},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={13.8,0.85,-13.4},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={13.8,0.85,-7.8},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={16.1,0.85,-13.4},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={16.1,0.85,-7.8},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={9.6,6.5,9.2},r={1,0,0,0,1,0,0,0,1},s={0.9,13,13}},{p={18.4,1.1,9},r={0,0,-1,0,1,0,1,0,0},s={7.5,2.2,8}},{p={22.4,2.1,9},r={0,0,-1,0,1,0,1,0,0},s={9.4,4.2,0.6}},{p={21.7,0.85,4.1},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.5}},{p={21.7,0.85,13.9},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.5}},{p={14.6,4.9,15},r={1,0,0,0,1,0,0,0,1},s={8.6,9.8,1.9}},{p={-21.8,1.4,-13},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={21.8,1.4,-14.2},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={-21.6,1.4,6.6},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={0,6.5,-16.2},r={1,0,0,0,1,0,0,0,1},s={48,13,0.8}},{p={0,-0.5,0},r={1,0,0,0,1,0,0,0,1},s={50,1,34}},{p={0,13.5,0},r={1,0,0,0,1,0,0,0,1},s={50,1,34}},{p={0,6.5,16.5},r={1,0,0,0,1,0,0,0,1},s={50,13,1}},{p={-24.5,6.5,0},r={1,0,0,0,1,0,0,0,1},s={1,13,32}},{p={24.5,6.5,0},r={1,0,0,0,1,0,0,0,1},s={1,13,32}}},
+        glass={{p={0,6.5,-15.9},r={1,0,0,0,1,0,0,0,1},s={48,11.6,0.16},c="c4d8e4",a=0.86}},
+        neon={},
+        live={{p={-9,8,-6},c="ffe6c4",r=24,b=0.55,night=false},{p={13,8,-9},c="ffe6c4",r=22,b=0.55,night=false},{p={-10,8,9},c="ffe6c4",r=22,b=0.55,night=false},{p={17,8,9},c="ffe6c4",r=20,b=0.55,night=false}},
+        marks={["seat1"]={-14.8,2,-8.6,-1.5708},["seat2"]={-14.8,2,-5.4,-1.5708},["seat3"]={-14.8,2,-2.2,-1.5708},["stool1"]={-14.5,3,5.3,3.1416},["stool2"]={-11.8,3,5.3,3.1416},["stool3"]={-9.1,3,5.3,3.1416},["stool4"]={-6.4,3,5.3,3.1416},["seat4"]={11.5,1.75,-13.4,3.1416},["seat5"]={11.5,1.75,-7.8,6.2832},["seat6"]={13.8,1.75,-13.4,3.1416},["seat7"]={13.8,1.75,-7.8,6.2832},["seat8"]={16.1,1.75,-13.4,3.1416},["seat9"]={16.1,1.75,-7.8,6.2832},["wardrobe"]={13,3.2,13.6,0},["out"]={4,4.4,15.3,0},["in"]={3.4,3.2,9.6,0},["lift"]={23.4,4.4,-8.6,0},["bylift"]={19.6,3.2,-8.6,1.5708}}},
+    room_duplex={asset=131671444460966,
+        solids={{p={2.9,15.1,11},r={1,0,0,0,1,0,0,0,1},s={54.2,1,18}},{p={-26.6,15.1,18.4},r={1,0,0,0,1,0,0,0,1},s={5.2,1,3.21}},{p={-26.6,7.58,6.6},r={-1,0,0,0,0.7944,-0.6075,0,-0.6075,-0.7944},s={4.6,0.3,26.0811}},{p={-24.1,18.2,9.45},r={0,0,-1,0,1,0,1,0,0},s={14.5,5.2,0.3}},{p={2.85,18.2,2.2},r={1,0,0,0,1,0,0,0,1},s={53.9,5.2,0.3}},{p={29.3,15.5,-8.6},r={0,0,-1,0,1,0,1,0,0},s={11,31,1.4}},{p={8.4,1,-8.6},r={0,0,1,0,1,0,-1,0,0},s={11.4,2,3.9}},{p={6.85,1.6,-8.6},r={0,0,1,0,1,0,-1,0,0},s={11.4,3,0.8}},{p={16.6,1,-15.2},r={1,0,0,0,1,0,0,0,1},s={8.6,2,3.6}},{p={16.6,1.6,-16.6},r={1,0,0,0,1,0,0,0,1},s={8.6,3,0.8}},{p={13.4,0.9,-1.7},r={1,0,0,0,1,0,0,0,1},s={3.4,1.8,3}},{p={19.8,0.9,-1.7},r={1,0,0,0,1,0,0,0,1},s={3.4,1.8,3}},{p={14.4,0.575,-8.9},r={1,0,0,0,1,0,0,0,1},s={3.84,1.15,3.84}},{p={17.6,0.775,-7.4},r={1,0,0,0,1,0,0,0,1},s={2.4,1.55,2.4}},{p={-9.5,1.3,-11.6},r={1,0,0,0,1,0,0,0,1},s={11.5,2.6,4.2}},{p={-13.5,0.85,-14.6},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={-13.5,0.85,-8.6},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={-10.85,0.85,-14.6},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={-10.85,0.85,-8.6},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={-8.15,0.85,-14.6},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={-8.15,0.85,-8.6},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={-5.5,0.85,-14.6},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={-5.5,0.85,-8.6},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={-2,5,18.9},r={-1,0,0,0,1,0,0,0,-1},s={27,10,2.2}},{p={-2,1.7,9.2},r={1,0,0,0,1,0,0,0,1},s={13.6,3.4,3.8}},{p={-6.5,1.4,5.8},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-3.5,1.4,5.8},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-0.5,1.4,5.8},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={2.5,1.4,5.8},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-20.2,2.8,7.4},r={-0.8253,0,0.5646,0,1,0,-0.5646,0,-0.8253},s={5.2,5,8.6}},{p={13.4,16.7,14.6},r={-1,0,0,0,1,0,0,0,-1},s={7.9,2.2,8.8}},{p={13.4,18.2,19},r={-1,0,0,0,1,0,0,0,-1},s={9.8,5.2,0.6}},{p={18.8,16.45,18},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.5}},{p={8,16.45,18},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.5}},{p={13.4,16.4,9.2},r={-1,0,0,0,1,0,0,0,-1},s={6,1.6,1.8}},{p={-9.4,16.7,8.4},r={1,0,0,0,1,0,0,0,1},s={6.4,2.2,3.8}},{p={-10,17.1,18.9},r={-1,0,0,0,1,0,0,0,-1},s={9.2,3,2.4}},{p={28.8,21.2,11},r={1,0,0,0,1,0,0,0,1},s={2.2,11.2,14}},{p={27.4,1.4,-17.2},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={-27.4,1.4,-17.2},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={-1.4,17,17.4},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={26.8,1.4,4},r={1,0,0,0,1,0,0,0,1},s={2.4,2.8,2.4}},{p={0,15.5,-20.1},r={1,0,0,0,1,0,0,0,1},s={60,31,0.8}},{p={0,-0.5,0},r={1,0,0,0,1,0,0,0,1},s={62,1,42}},{p={0,31.5,0},r={1,0,0,0,1,0,0,0,1},s={62,1,42}},{p={0,15.5,20.5},r={1,0,0,0,1,0,0,0,1},s={62,31,1}},{p={-30.5,15.5,0},r={1,0,0,0,1,0,0,0,1},s={1,31,40}},{p={30.5,15.5,0},r={1,0,0,0,1,0,0,0,1},s={1,31,40}}},
+        glass={{p={-24.1,17.2,9.45},r={0,0,-1,0,1,0,1,0,0},s={14.5,3,0.1},c="cfe0e8",a=0.82},{p={2.85,17.2,2.2},r={1,0,0,0,1,0,0,0,1},s={53.9,3,0.1},c="cfe0e8",a=0.82},{p={0,15.5,-19.8},r={1,0,0,0,1,0,0,0,1},s={60,29.6,0.16},c="c4d8e4",a=0.86}},
+        neon={},
+        live={{p={15,11,-8},c="ffe0b8",r=30,b=0.5,night=false},{p={-9,11,-10},c="ffe0b8",r=28,b=0.5,night=false},{p={-2,10,9},c="ffe0b8",r=26,b=0.5,night=false},{p={13,24.6,13},c="ffe0b8",r=28,b=0.5,night=false},{p={-10,24.6,10},c="ffe0b8",r=26,b=0.5,night=false}},
+        marks={["seat1"]={-13.5,1.75,-14.6,3.1416},["seat2"]={-13.5,1.75,-8.6,6.2832},["seat3"]={-10.85,1.75,-14.6,3.1416},["seat4"]={-10.85,1.75,-8.6,6.2832},["seat5"]={-8.15,1.75,-14.6,3.1416},["seat6"]={-8.15,1.75,-8.6,6.2832},["seat7"]={-5.5,1.75,-14.6,3.1416},["seat8"]={-5.5,1.75,-8.6,6.2832},["stool1"]={-6.5,3,5.8,3.1416},["stool2"]={-3.5,3,5.8,3.1416},["stool3"]={-0.5,3,5.8,3.1416},["stool4"]={2.5,3,5.8,3.1416},["lift"]={17.4,4.4,19.4,0},["bylift"]={17.4,3.2,12.6,0},["out"]={25.6,4.4,19.3,0},["in"]={21.6,3.2,11.6,0},["piano"]={-16.8121,1.9,2.448,2.5416},["wardrobe"]={26.6,18.8,10.8,1.5708}}},
+    room_kyoto={asset=106733982928037,
+        solids={{p={-20.5,0.5,-7},r={1,0,0,0,1,0,0,0,1},s={22,1,25}},{p={-8.5,0.25,-7},r={1,0,0,0,1,0,0,0,1},s={2,0.5,8}},{p={-9.7,5.7,-16.1},r={0,0,1,0,1,0,-1,0,0},s={6.2,9.4,0.4}},{p={-9.7,5.7,2.1},r={0,0,1,0,1,0,-1,0,0},s={6.2,9.4,0.4}},{p={-27.8,5.7,5.3},r={1,0,0,0,1,0,0,0,1},s={7,9.4,0.4}},{p={-13.2,5.7,5.3},r={1,0,0,0,1,0,0,0,1},s={7,9.4,0.4}},{p={-20.5,1.7,-9.4},r={1,0,0,0,1,0,0,0,1},s={7.4,1.4,4.2}},{p={1.5,0.2,-9.6},r={1,0,0,0,1,0,0,0,1},s={15.6,0.5,13.6}},{p={-1.9,0.625,-11.2},r={1,0,0,0,1,0,0,0,1},s={1.875,1.25,1.625}},{p={-3.5,0.35,-10.2},r={1,0,0,0,1,0,0,0,1},s={1.05,0.7,0.91}},{p={5.1,0.85,-7.2},r={1,0,0,0,1,0,0,0,1},s={2.55,1.7,2.21}},{p={7,0.4,-6.2},r={1,0,0,0,1,0,0,0,1},s={1.2,0.8,1.04}},{p={3.4,0.275,-6},r={1,0,0,0,1,0,0,0,1},s={0.825,0.55,0.715}},{p={1.9,2,-12.2},r={1,0,0,0,1,0,0,0,1},s={1,4,1}},{p={24.4,1.1,8.6},r={0,0,-1,0,1,0,1,0,0},s={7.7,2.2,8.2}},{p={28.5,1.3,8.6},r={0,0,-1,0,1,0,1,0,0},s={9.6,2.6,0.6}},{p={27.6,0.85,3.4},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.5}},{p={27.6,0.85,13.8},r={0,0,-1,0,1,0,1,0,0},s={1.7,1.7,1.5}},{p={26.6,4.9,0.4},r={1,0,0,0,1,0,0,0,1},s={10.4,9.8,0.4}},{p={26.6,4.9,16.8},r={1,0,0,0,1,0,0,0,1},s={10.4,9.8,0.4}},{p={24.4,1.5,-11.4},r={1,0,0,0,1,0,0,0,1},s={9.8,3,5.8}},{p={18.4,0.7,-10.8},r={1,0,0,0,1,0,0,0,1},s={2.2,1.4,3.4}},{p={-17,5,18.9},r={-1,0,0,0,1,0,0,0,-1},s={22,10,2.1}},{p={-17,1.7,11.6},r={1,0,0,0,1,0,0,0,1},s={12,3.4,3.2}},{p={-21.2,1.3,8.9},r={1,0,0,0,1,0,0,0,1},s={1.5,2.6,1.4}},{p={-18.4,1.3,8.9},r={1,0,0,0,1,0,0,0,1},s={1.5,2.6,1.4}},{p={-15.6,1.3,8.9},r={1,0,0,0,1,0,0,0,1},s={1.5,2.6,1.4}},{p={-12.8,1.3,8.9},r={1,0,0,0,1,0,0,0,1},s={1.5,2.6,1.4}},{p={13.4,4.9,19.1},r={-1,0,0,0,1,0,0,0,-1},s={8.6,9.8,1.7}},{p={0,7.5,-20.1},r={1,0,0,0,1,0,0,0,1},s={64,15,0.8}},{p={0,-0.5,0},r={1,0,0,0,1,0,0,0,1},s={66,1,42}},{p={0,15.5,0},r={1,0,0,0,1,0,0,0,1},s={66,1,42}},{p={0,7.5,20.5},r={1,0,0,0,1,0,0,0,1},s={66,15,1}},{p={-32.5,7.5,0},r={1,0,0,0,1,0,0,0,1},s={1,15,40}},{p={32.5,7.5,0},r={1,0,0,0,1,0,0,0,1},s={1,15,40}}},
+        glass={{p={0,7.5,-19.8},r={1,0,0,0,1,0,0,0,1},s={64,13.6,0.16},c="c4d8e4",a=0.86}},
+        neon={},
+        live={{p={-20,9,-7},c="ffe6c4",r=26,b=0.5,night=false},{p={2,9,-8},c="ffe6c4",r=26,b=0.5,night=false},{p={24,9,-6},c="ffe6c4",r=24,b=0.5,night=false},{p={22,9,9},c="ffe6c4",r=24,b=0.5,night=false},{p={-10,9,13},c="ffe6c4",r=26,b=0.5,night=false}},
+        marks={["seat1"]={-22.5,1.73,-6.3,6.2832},["seat2"]={-18.5,1.73,-6.3,6.2832},["seat3"]={-22.5,1.73,-12.5,3.1416},["seat4"]={-18.5,1.73,-12.5,3.1416},["seat5"]={-25.5,1.73,-9.4,4.7124},["seat6"]={-15.5,1.73,-9.4,1.5708},["stool1"]={-21.2,2.9,8.9,3.1416},["stool2"]={-18.4,2.9,8.9,3.1416},["stool3"]={-15.6,2.9,8.9,3.1416},["stool4"]={-12.8,2.9,8.9,3.1416},["lift"]={4.6,4.4,19.4,0},["bylift"]={4.6,3.2,13,0},["out"]={-3.6,4.4,19.3,0},["in"]={0.4,3.2,12.4,0},["wardrobe"]={13.4,3.2,18.4,3.1416}}},
+    room_manor={asset=87929719958154,
+        solids={{p={-23.2,6.5,-3.4},r={0,0,1,0,1,0,-1,0,0},s={7.6,13,2}},{p={-23.3,6.5,4},r={0,0,1,0,1,0,-1,0,0},s={7.2,13,1.5}},{p={-23.3,6.5,-10.8},r={0,0,1,0,1,0,-1,0,0},s={7.2,13,1.5}},{p={-7.6,1.1,-4.4},r={0,0,-1,0,1,0,1,0,0},s={9.6,2.2,3.4}},{p={-15.6,0.9,-10.4},r={1,0,0,0,1,0,0,0,1},s={3.4,1.8,3.4}},{p={-15.6,0.9,1.6},r={1,0,0,0,1,0,0,0,1},s={3.4,1.8,3.4}},{p={-13.2,0.7,-4.4},r={1,0,0,0,1,0,0,0,1},s={3.6,1.4,3.6}},{p={9.6,1.3,-8.6},r={1,0,0,0,1,0,0,0,1},s={11,2.6,4.2}},{p={5.7,0.85,-11.6},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={5.7,0.85,-5.6},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={8.3,0.85,-11.6},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={8.3,0.85,-5.6},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={10.9,0.85,-11.6},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={10.9,0.85,-5.6},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={13.5,0.85,-11.6},r={1,0,0,0,1,0,0,0,1},s={1.7,1.7,1.7}},{p={13.5,0.85,-5.6},r={-1,0,0,0,1,0,0,0,-1},s={1.7,1.7,1.7}},{p={14.5,1.7,14.8},r={-1,0,0,0,1,0,0,0,-1},s={17.3,3.4,2.5}},{p={14.5,1.7,6.5},r={1,0,0,0,1,0,0,0,1},s={10.4,3.4,3.8}},{p={11.3,1.4,3.6},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={14.5,1.4,3.6},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={17.7,1.4,3.6},r={1,0,0,0,1,0,0,0,1},s={1.3,2.8,1.3}},{p={-18.6,1.1,9.4},r={0,0,1,0,1,0,-1,0,0},s={7.5,2.2,7.8}},{p={-22.5,2.3,9.4},r={0,0,1,0,1,0,-1,0,0},s={9.4,4.6,0.6}},{p={-21.6,0.85,14.4},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.5}},{p={-21.6,0.85,4.4},r={0,0,1,0,1,0,-1,0,0},s={1.7,1.7,1.5}},{p={-7.4,6.5,9.4},r={1,0,0,0,1,0,0,0,1},s={0.6,13,13}},{p={-11.6,4.8,15},r={1,0,0,0,1,0,0,0,1},s={7,9.6,1.9}},{p={-5.6,4.4,14.6},r={1,0,0,0,1,0,0,0,1},s={1.9,8.8,1.4}},{p={-21.8,1.4,-14},r={1,0,0,0,1,0,0,0,1},s={2.2,2.8,2.2}},{p={21.8,1.4,-14.2},r={1,0,0,0,1,0,0,0,1},s={2.2,2.8,2.2}},{p={6.2,1.4,14.4},r={1,0,0,0,1,0,0,0,1},s={2.2,2.8,2.2}},{p={0,6.5,-16.2},r={1,0,0,0,1,0,0,0,1},s={48,13,0.8}},{p={0,-0.5,0},r={1,0,0,0,1,0,0,0,1},s={50,1,34}},{p={0,13.5,0},r={1,0,0,0,1,0,0,0,1},s={50,1,34}},{p={0,6.5,16.5},r={1,0,0,0,1,0,0,0,1},s={50,13,1}},{p={-24.5,6.5,0},r={1,0,0,0,1,0,0,0,1},s={1,13,32}},{p={24.5,6.5,0},r={1,0,0,0,1,0,0,0,1},s={1,13,32}}},
+        glass={{p={0,6.5,-15.9},r={1,0,0,0,1,0,0,0,1},s={48,11.6,0.16},c="c4d8e4",a=0.86}},
+        neon={},
+        live={{p={-13,8,-5},c="ffe6c4",r=24,b=0.55,night=false},{p={10,8,-8},c="ffe6c4",r=24,b=0.55,night=false},{p={15,8,8},c="ffe6c4",r=22,b=0.55,night=false},{p={-16,8,9},c="ffe6c4",r=20,b=0.55,night=false},{p={0,8,10},c="ffe6c4",r=18,b=0.55,night=false}},
+        marks={["seat1"]={-7.9,2,-7,1.5708},["seat2"]={-7.9,2,-4.4,1.5708},["seat3"]={-7.9,2,-1.8,1.5708},["seat4"]={5.7,1.75,-11.6,3.1416},["seat5"]={5.7,1.75,-5.6,6.2832},["seat6"]={8.3,1.75,-11.6,3.1416},["seat7"]={8.3,1.75,-5.6,6.2832},["seat8"]={10.9,1.75,-11.6,3.1416},["seat9"]={10.9,1.75,-5.6,6.2832},["seat10"]={13.5,1.75,-11.6,3.1416},["seat11"]={13.5,1.75,-5.6,6.2832},["stool1"]={11.3,3,3.6,3.1416},["stool2"]={14.5,3,3.6,3.1416},["stool3"]={17.7,3,3.6,3.1416},["wardrobe"]={-10.4,3.2,12.6,0},["out"]={0,4.4,15.3,0},["in"]={0,3.2,9.4,0},["lift"]={23.4,4.4,-8.6,0},["bylift"]={19.6,3.2,-8.6,1.5708}}},
     room_palisade={asset=126012732236761,
         solids={{p={0,1.88,-8.6},r={1,0,0,0,1,0,0,0,1},s={10.9,3.76,2.9}},{p={-17.8,1.2,8.2},r={0,0,1,0,1,0,-1,0,0},s={7.2,2.4,2.5}},{p={-17.8,1.2,0},r={0,0,1,0,1,0,-1,0,0},s={7.2,2.4,2.5}},{p={-17.8,1.2,-8.2},r={0,0,1,0,1,0,-1,0,0},s={7.2,2.4,2.5}},{p={18.3,4.8,-3.6},r={0,0,-1,0,1,0,1,0,0},s={14.4,9.6,1.5}},{p={18.6,4.8,8.2},r={0,0,-1,0,1,0,1,0,0},s={6.8,9.6,1}},{p={13.2,4.5,11.9},r={-1,0,0,0,1,0,0,0,-1},s={6.4,9,3.4}},{p={-13.2,4.5,11.9},r={-1,0,0,0,1,0,0,0,-1},s={6.4,9,3.4}},{p={-6.4,1.27,3.4},r={1,0,0,0,1,0,0,0,1},s={5.6,2.54,3.4}},{p={6.4,1.27,3.4},r={1,0,0,0,1,0,0,0,1},s={5.6,2.54,3.4}},{p={-11.2,0.36,-8.4},r={1,0,0,0,1,0,0,0,1},s={3.2,0.72,3.2}},{p={11.2,0.36,-8.4},r={1,0,0,0,1,0,0,0,1},s={3.2,0.72,3.2}},{p={0,0.36,4},r={1,0,0,0,1,0,0,0,1},s={3.2,0.72,3.2}},{p={16.9,0.7,-11.2},r={1,0,0,0,1,0,0,0,1},s={1.5,1.4,1.5}},{p={-16.9,0.7,-11.4},r={1,0,0,0,1,0,0,0,1},s={1.5,1.4,1.5}},{p={0,-0.5,0},r={1,0,0,0,1,0,0,0,1},s={40,1,29}},{p={0,13.5,0},r={1,0,0,0,1,0,0,0,1},s={40,1,29}},{p={0,6.5,13.9},r={1,0,0,0,1,0,0,0,1},s={38,13,0.8}},{p={0,6.5,-13.5},r={1,0,0,0,1,0,0,0,1},s={38,13,1.6}},{p={-19.4,6.5,0},r={1,0,0,0,1,0,0,0,1},s={0.8,13,27}},{p={19.4,6.5,0},r={1,0,0,0,1,0,0,0,1},s={0.8,13,27}}},
         glass={},
@@ -22987,10 +23095,11 @@ return Gang
 local Perks={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local floor,min,max,clamp=math.floor,math.min,math.max,math.clamp
-Perks.PASS={bolide=0,fortress=0,ramp=0,scooter=0,minigun=0,guard=0}
+Perks.PASS={bolide=0,fortress=0,ramp=0,scooter=0,minigun=0,guard=0,duplex=0}
 Perks.ITEMS={
     {id="bolide",price=200,car="r91_bolide",title="ZEPHYR X1",kind="ГИПЕРКАР",text="Самая быстрая машина города: 468 км/ч и полный привод. Цвет выбираете сами",color=0xC9A24A},
     {id="scooter",price=200,title="SKYBEE",kind="ЛЕТАЮЩИЙ МОПЕД",text="Вызывается по телефону куда угодно, взлетает с места и садится на любую крышу",color=0xF5B800},
+    {id="duplex",price=200,flat="duplex",title="ZENITH",kind="ДВУХЭТАЖНЫЕ АПАРТАМЕНТЫ",text="Зал высотой в два этажа, камин до потолка, спальня с ванной над городом, площадка для вертолёта",color=0x7FD0B0,image=101467157605354},
     {id="fortress",price=150,car="r91_fortress",title="FORTRESS",kind="БРОНИРОВАННЫЙ ВНЕДОРОЖНИК",text="Весит почти пять тонн. Две трети любого удара и выстрела остаются в броне",color=0x8E938A},
     {id="ramp",price=150,car="r91_ramp",title="KICKER",kind="МАШИНА-ТРАМПЛИН",text="Встречные машины и полиция взлетают по ней в воздух",color=0xE8493F},
     {id="minigun",price=150,gun="minigun",title="МИНИГАН",kind="ОРУЖИЕ",text="Шесть стволов, 1200 выстрелов в минуту. Не изымают после гибели",color=0x7C93B8},
@@ -23006,9 +23115,10 @@ function Perks.server(c)
     function S.has(p,id) return S.own[p]~=nil and S.own[p][id]==true end
     local function show(p) local t={} for _,q in ipairs(Perks.ITEMS) do if S.has(p,q.id) then t[#t+1]=q.id end end p:SetAttribute("Perks",table.concat(t,",")) end
     -- cars of the collection stand in the garage as long as the pass is his; a car somebody no longer owns is not left there
+    local function want_(p,q) return S.has(p,q.id) or nil end
     local function apply(p)
         local pr=c.profile[p] if not pr then return false end
-        for _,q in ipairs(Perks.ITEMS) do if q.car then local want=S.has(p,q.id) or nil if (pr.owned[q.car]==true or nil)~=want then pr.owned[q.car]=want end end if q.gun and c.gun then c.gun(p,q.gun,S.has(p,q.id)) end end
+        for _,q in ipairs(Perks.ITEMS) do if q.car then local want=S.has(p,q.id) or nil if (pr.owned[q.car]==true or nil)~=want then pr.owned[q.car]=want end end if q.flat and (pr.owned[q.flat]==true or nil)~=want_(p,q) then pr.owned[q.flat]=want_(p,q) end if q.gun and c.gun then c.gun(p,q.gun,S.has(p,q.id)) end end
         c.publish(p) return true
     end
     S.apply=apply
@@ -23017,7 +23127,7 @@ function Perks.server(c)
         for _,q in ipairs(Perks.ITEMS) do
             if c.owner(p) then own[q.id]=true
             elseif Perks.PASS[q.id]>0 and not own[q.id] then local known=false for _=1,3 do local ok,yes=pcall(Market.UserOwnsGamePassAsync,Market,p.UserId,Perks.PASS[q.id]) if ok then own[q.id]=yes==true or nil known=true break end task.wait(1.5) end
-                if not known then local pr=c.profile[p] if pr and pr.owned[q.car or q.gun or ""] then own[q.id]=true end end end -- Roblox does not answer: he keeps what he had
+                if not known then local pr=c.profile[p] if pr and pr.owned[q.car or q.gun or q.flat or ""] then own[q.id]=true end end end -- Roblox does not answer: he keeps what he had
         end
         show(p) S.ready[p]=apply(p)
     end
@@ -23075,6 +23185,7 @@ function Perks.client(c)
     local function show(p,x,y,w,h,q)
         local f=box(p,"Preview",x,y,w,h,0x222A34,"ViewportFrame",12) f.Ambient=rgb(0xB8BEC6) f.LightColor=rgb(0xFFF4E4) f.LightDirection=V(-.5,-1,-.7)
         local g=Instance.new("UIGradient") g.Rotation=90 g.Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(.45,.48,.52)) g.Parent=f
+        if q.image and q.image>0 then local i=box(f,"Photo",0,0,w,h,nil,"ImageLabel",12) i.Image="rbxassetid://"..string.format("%d",q.image) i.ScaleType=Enum.ScaleType.Crop i.Parent=p i.Position=UDim2.fromOffset(x,y) f.Visible=false return end
         local cam=Instance.new("Camera") cam.FieldOfView=26 cam.Parent=f f.CurrentCamera=cam
         local o={f=f,cam=cam,a=-.8+#shows*.5,k=w/h} shows[#shows+1]=o
         task.spawn(function()
@@ -23088,7 +23199,7 @@ function Perks.client(c)
     local function press(q)
         local pass=Perks.PASS[q.id]
         if K.has(q.id) then
-            if q.car then K.note="Машина в вашем гараже. Выберите её в паркинге" elseif q.gun then K.note="Миниган у вас. Возьмите его в списке оружия"
+            if q.car then K.note="Машина в вашем гараже. Выберите её в паркинге" elseif q.gun then K.note="Миниган у вас. Возьмите его в списке оружия" elseif q.flat then K.note="Это ваш дом. Вход с Шестой авеню, знак «Д» на карте"
             else K.close() if net then net:FireServer("call",q.id) end return end
             K.draw() return
         end
@@ -23112,7 +23223,7 @@ function Perks.client(c)
             local a=box(list,"Card_"..q.id,tall and 2 or (i-1)*(cw+10)+2,(tall and (i-1)*(ch+10) or 0)+2,cw-4,ch-(tall and 0 or 8)-4,0x161D26,nil,16) local e=Instance.new("UIStroke") e.Color=rgb(q.color) e.Transparency=K.focus==q.id and 0 or .55 e.Thickness=K.focus==q.id and 2.5 or 1.4 e.Parent=a
             local cw=cw-4 local ph=ch-(tall and 0 or 8)-150 show(a,8,8,cw-16,ph,q)
             write(a,"Kind",q.kind,14,ph+10,cw-28,18,q.color,11,heavy) write(a,"Name",q.title,14,ph+26,cw-28,26,0xF3F6F9,18,heavy) write(a,"Text",q.text,14,ph+51,cw-28,46,0xA9B4BF,12,plain,true)
-            local mine=K.has(q.id) local pass=Perks.PASS[q.id] local label=mine and (q.car and "В ГАРАЖЕ" or q.gun and "У ВАС" or q.id=="scooter" and "ВЫЗВАТЬ СЮДА" or "ВЫЗВАТЬ ОХРАНУ") or pass==0 and "СКОРО  •  "..q.price.." R$" or "КУПИТЬ ЗА "..q.price.." R$"
+            local mine=K.has(q.id) local pass=Perks.PASS[q.id] local label=mine and (q.car and "В ГАРАЖЕ" or (q.gun or q.flat) and "У ВАС" or q.id=="scooter" and "ВЫЗВАТЬ СЮДА" or "ВЫЗВАТЬ ОХРАНУ") or pass==0 and "СКОРО  •  "..q.price.." R$" or "КУПИТЬ ЗА "..q.price.." R$"
             local b=box(a,"Buy_"..q.id,10,ph+98,cw-20,40,mine and 0x2C3742 or pass==0 and 0x2C3742 or 0xFFC94A,"TextButton",12) b.Text=label b.TextSize=14 b.Font=heavy b.TextColor3=rgb((mine or pass==0) and 0xF3F6F9 or 0x14171B)
             local fn=function() press(q) end K.acts[q.id]=fn b.Activated:Connect(fn)
         end
@@ -23125,7 +23236,7 @@ function Perks.client(c)
         for _,o in ipairs(shows) do if o.m and o.f.Parent then if not o.still then o.a+=dt*.4 end local r=o.far*(o.k<1.3 and 1.18 or 1) o.cam.CFrame=CFrame.lookAt(V(math.sin(o.a)*r,r*.24+o.mid,-math.cos(o.a)*r),V(0,o.mid,0)) end end
     end
     player:GetAttributeChangedSignal("Perks"):Connect(function() if K.on then K.draw() end end)
-    game:GetService("ProximityPromptService").PromptTriggered:Connect(function(q) local h=q.Parent local id=h and h:GetAttribute("Perk") if id and Perks.byId[id] then K.open(id) end end)
+    game:GetService("ProximityPromptService").PromptTriggered:Connect(function(q) local h=q.Parent local id=q:GetAttribute("Perk") or h and h:GetAttribute("Perk") if id and Perks.byId[id] then K.open(id) end end)
     task.spawn(function()
         net=store:WaitForChild("PerksNet",90) if not net then return end K.net=net net:FireServer("ready")
         net.OnClientEvent:Connect(function(op,id) if op=="bought" then local q=Perks.byId[id] K.note=q.title.." теперь ваш!" if K.on then K.draw() else c.message(q.title.."  •  ТЕПЕРЬ ВАШ") end if c.chime then c.chime() end end end)
@@ -23133,6 +23244,105 @@ function Perks.client(c)
     return K
 end
 return Perks
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="NYD_Aurora">
+        <Properties>
+          <string name="Name">Aurora</string>
+          <ProtectedString name="Source"><![CDATA[-- R92. AURORA: a restaurant in the tower at the street of the first homes, a place to meet. Nobody shoots here, the bar gives dinner and
+-- drinks, whoever feels rich treats everybody. The room and its light come from tools/rooms/aurora.py, the open storey from Region.
+local Aurora={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+Aurora.DINNER=150
+Aurora.ROUND=60 -- for every guest
+Aurora.FED=600 -- seconds in which wounds heal by themselves
+Aurora.MUSIC={135242814447458,105647451905847,112264709514001,1845341094,140349625136896} -- the jazz station of the car radio
+-- c: R,store,players,spend(p,sum),earned(p,sum),note(p,text),say(p,text),drop() clears weapons, seat(cf,parent)
+function Aurora.server(c)
+    local S={inside={},fed=setmetatable({},{__mode="k"}),asked=setmetatable({},{__mode="k"})}
+    local d=c.R.aurora local Rooms=require(c.store:WaitForChild("Rooms"))
+    local model=Instance.new("Model") model.Name="NYDAurora" model.Parent=workspace S.model=model
+    local street=d.door*C(0,0,1.6)*A(0,math.pi,0) -- the front looks to the street
+    Rooms.raise("front_aurora",street,{parent=model}) Rooms.raise(d.room,d.base,{parent=model}):SetAttribute("Suite",true)
+    for _,q in ipairs({{0,15.9,0,67,1,43},{0,-.95,0,67,.9,43},{0,7.5,21.4,67,17,.8},{-33.4,7.5,0,.8,17,43},{33.4,7.5,0,.8,17,43}}) do local p=Instance.new("Part") p.Name="Wall" p.Anchored=true p.Size=V(q[4],q[5],q[6]) p.CFrame=d.base*C(q[1],q[2],q[3]) p.Color=Color3.fromRGB(40,38,36) p.Material=Enum.Material.Concrete p.Parent=model end
+    local function root(p) local ch=p.Character local r,h=ch and ch:FindFirstChild("HumanoidRootPart"),ch and ch:FindFirstChildOfClass("Humanoid") if r and h and h.Health>0 then return r,h end end
+    local function here(p) return p:GetAttribute("InStore")==true and p:GetAttribute("Room")=="aurora" end
+    S.here=here
+    local function spot(cf,name,action,object,o)
+        local p=Instance.new("Part") p.Name=name p.Size=V(1,1,1) p.CFrame=cf p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Parent=model
+        local q=Instance.new("ProximityPrompt") q.Name=name q.ActionText=action q.ObjectText=object q.MaxActivationDistance=o.reach or 8 q.HoldDuration=o.hold or .2 q.RequiresLineOfSight=false q.Style=Enum.ProximityPromptStyle.Custom q.KeyboardKeyCode=o.key or Enum.KeyCode.E if o.offset then q.UIOffset=o.offset end q.Parent=o.on or p
+        return q,p
+    end
+    local function mark(key) return Rooms.mark(d.room,d.base,key) end
+    local function move(p,cf) local r=root(p) if r and not r.Anchored then r.AssemblyLinearVelocity=Vector3.zero r.Anchored=true r.CFrame=cf task.delay(.4,function() if r.Parent and p:GetAttribute("OnFoot") then r.Anchored=false end end) end end
+    local enter,door=spot(Rooms.mark("front_aurora",street,"door"),"AuroraDoor","Подняться","AURORA  •  ресторан, 14 этаж",{reach=9,hold=.3})
+    enter.Triggered:Connect(function(p) S.enter(p) end)
+    function S.enter(p)
+        local r,h=root(p) if not r or p:GetAttribute("OnFoot")~=true or p:GetAttribute("InStore") or p:GetAttribute("InApartment") or (r.Position-door.Position).Magnitude>16 then return false end
+        if (p:GetAttribute("Wanted") or 0)>0 then c.note(p,"С РОЗЫСКОМ НЕ ПУСКАЮТ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return false end
+        h:UnequipTools() p:SetAttribute("Room","aurora") p:SetAttribute("InStore",true) local cf=mark("in") move(p,C(cf.Position)*(d.base-d.base.Position)*C(math.random()*4-2,0,0)) return true
+    end
+    function S.leave(p) if not here(p) then return end local _,h=root(p) if h then h.Sit=false end p:SetAttribute("InStore",false) p:SetAttribute("Room",nil) move(p,Rooms.mark("front_aurora",street,"out")*A(0,math.pi,0)) end
+    spot(mark("out"),"AuroraOut","Спуститься на улицу","AURORA",{reach=8,hold=.3}).Triggered:Connect(function(p) S.leave(p) end)
+    local function guests() local t={} for _,p in ipairs(c.players()) do if here(p) and root(p) then t[#t+1]=p end end return t end
+    S.guests=guests
+    local function feed(p) S.fed[p]=os.clock()+Aurora.FED p:SetAttribute("Fed",workspace:GetServerTimeNow()+Aurora.FED) local _,h=root(p) if h then h.Health=h.MaxHealth end end
+    local function near(p,at,far) local r=root(p) return r and here(p) and (r.Position-at).Magnitude<far end
+    local bar=mark("bar").Position
+    function S.dine(p)
+        if not near(p,bar,16) then return "far" end if (S.fed[p] or 0)-os.clock()>Aurora.FED-20 then c.note(p,"ВЫ ТОЛЬКО ЧТО ПОУЖИНАЛИ") return "full" end
+        if not c.spend(p,Aurora.DINNER) then c.note(p,"УЖИН СТОИТ $"..Aurora.DINNER) return "cash" end feed(p) c.note(p,"ПРИЯТНОГО АППЕТИТА  •  10 МИНУТ РАНЫ ЗАЖИВАЮТ САМИ") return true
+    end
+    function S.treat(p) -- a round for everybody who is here; the second press pays
+        if not near(p,bar,16) then return "far" end local t=guests() local sum=Aurora.ROUND*#t local a=S.asked[p]
+        if #t<2 then c.note(p,"ВЫ ЗДЕСЬ ОДИН  •  ПОЗОВИТЕ ДРУЗЕЙ") return "alone" end
+        if not a or a.n~=#t or os.clock()-a.t>9 then S.asked[p]={n=#t,t=os.clock()} c.note(p,"УГОСТИТЬ "..#t.." ГОСТЕЙ ЗА $"..sum.."?  НАЖМИТЕ ЕЩЁ РАЗ") return "ask" end
+        S.asked[p]=nil if not c.spend(p,sum) then c.note(p,"НЕ ХВАТАЕТ ДЕНЕГ") return "cash" end
+        for _,q in ipairs(t) do feed(q) c.note(q,string.upper(p.DisplayName or p.Name).." УГОЩАЕТ ВСЕХ!") end if S.net then for _,q in ipairs(t) do S.net:FireClient(q,"cheers",p.UserId) end end return true
+    end
+    local dine,barPart=spot(mark("bar"),"AuroraDine","Поужинать  •  $"..Aurora.DINNER,"Стойка AURORA",{reach=11}) dine.Triggered:Connect(function(p) S.dine(p) end)
+    spot(mark("bar"),"AuroraTreat","Угостить всех  •  $"..Aurora.ROUND.." за гостя","Стойка AURORA",{reach=11,key=Enum.KeyCode.F,offset=Vector2.new(0,76),on=barPart}).Triggered:Connect(function(p) S.treat(p) end)
+    S.seats=0 for i=1,60 do for _,k in ipairs({"seat","stool"}) do local cf=Rooms.mark(d.room,d.base,k..i) if cf then S.seats+=1 c.seat(cf,model) end end end
+    do local cf=mark("piano") if cf then c.seat(cf,model) end end
+    local n=Instance.new("RemoteEvent") n.Name="AuroraNet" n.Parent=c.store S.net=n
+    task.spawn(function() -- the man behind the bar
+        local cast=game:GetService("ReplicatedStorage"):WaitForChild("NYDSellerCast",120) local src=cast and cast:WaitForChild("Seller2",60) if not src then return end
+        local b=src:Clone() b.Name="Официант" local h=b:FindFirstChildOfClass("Humanoid") if not h then return end h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.MaxHealth=1e9 h.Health=1e9 b.HumanoidRootPart.Anchored=true b:PivotTo(mark("clerk")) b.Parent=model
+        local idle=Instance.new("Animation") idle.AnimationId="rbxassetid://507766666" local an=h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h) local ok,tr=pcall(an.LoadAnimation,an,idle) if ok then tr.Looped=true tr:Play() end
+    end)
+    -- wounds of the well-fed heal
+    function S.tick() local t=os.clock() for p,till in pairs(S.fed) do if t>till or not p.Parent then S.fed[p]=nil if p.Parent then p:SetAttribute("Fed",nil) end else local _,h=root(p) if h and h.Health<h.MaxHealth then h.Health=math.min(h.MaxHealth,h.Health+1.2) end end end end
+    if not c.still then task.spawn(function() while true do task.wait(1) S.tick() end end) end
+    return S
+end
+-- client: the music of the room, the glasses in the air. c: G,player,mix,message(text)
+function Aurora.client(c)
+    local K={} local player=c.player local sound
+    local function here() return player:GetAttribute("InStore")==true and player:GetAttribute("Room")=="aurora" end
+    local function play()
+        if here() and not sound then
+            sound=Instance.new("Sound") sound.Name="AuroraJazz" sound.Volume=0 local i=math.random(#Aurora.MUSIC) sound.SoundId="rbxassetid://"..string.format("%d",Aurora.MUSIC[i]) sound.Parent=game:GetService("SoundService") sound:Play()
+            sound.Ended:Connect(function() i=i%#Aurora.MUSIC+1 if sound then sound.SoundId="rbxassetid://"..string.format("%d",Aurora.MUSIC[i]) sound:Play() end end)
+            game:GetService("TweenService"):Create(sound,TweenInfo.new(1.6),{Volume=c.G.muted and 0 or .22}):Play()
+        elseif not here() and sound then local s=sound sound=nil s:Destroy() end
+    end
+    K.play=play for _,k in ipairs({"InStore","Room"}) do player:GetAttributeChangedSignal(k):Connect(play) end
+    function K.cheers(id) -- gold paper over the room
+        local who for _,p in ipairs(game:GetService("Players"):GetPlayers()) do if p.UserId==id then who=p end end local ch=(who or player).Character local r=ch and ch:FindFirstChild("HumanoidRootPart") if not r then return end
+        local at=Instance.new("Attachment") at.Position=V(0,4,0) at.Parent=r local e=Instance.new("ParticleEmitter") e.Texture="rbxasset://textures/particles/sparkles_main.dds" e.Rate=0 e.Lifetime=NumberRange.new(1.6,2.8) e.Speed=NumberRange.new(9,18) e.SpreadAngle=Vector2.new(70,70) e.Acceleration=V(0,-11,0) e.Drag=1.4 e.RotSpeed=NumberRange.new(-200,200) e.LightEmission=.6
+        e.Color=ColorSequence.new(Color3.fromRGB(255,214,120),Color3.fromRGB(255,240,210)) e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.5),NumberSequenceKeypoint.new(1,.12)}) e.Parent=at e:Emit(90) game:GetService("Debris"):AddItem(at,4) if c.mix and c.mix.chime then pcall(function() c.mix:chime() end) end
+    end
+    task.spawn(function() local net=game:GetService("ReplicatedStorage"):WaitForChild("Apex"):WaitForChild("AuroraNet",120) if net then net.OnClientEvent:Connect(function(op,a) if op=="cheers" then K.cheers(a) end end) end end)
+    -- the room is not drawn for those who are far from it
+    task.spawn(function()
+        local model=workspace:WaitForChild("NYDAurora",120) local room=model and model:WaitForChild("Room_room_aurora",60) if not room then return end local at=room:GetPivot().Position K.room=room
+        local function see() local cam=workspace.CurrentCamera local near=here() or cam and (cam.CFrame.Position-at).Magnitude<260 local to=near and model or nil if room.Parent~=to then room.Parent=to end end
+        K.see=see player:GetAttributeChangedSignal("InStore"):Connect(see) player:GetAttributeChangedSignal("Room"):Connect(see) while true do task.wait(1) pcall(see) end
+    end)
+    play() return K
+end
+return Aurora
 ]]></ProtectedString>
         </Properties>
       </Item>
@@ -23581,9 +23791,11 @@ R.dealers={
     -- R88: an open yard with old cheap cars, the nearest one to the first flat (module Yard)
     {id="yard",lot=67,name="UNCLE MO",tag="ДЁШЕВО И НА ХОДУ",desc="Площадка старых машин: от $9,000. Вход пешком",class=4,tier=4,open=true},
 }
+R.plots={} -- R92: lawns with a house of its own, filled below
 function R.greenUse(i)
     local g=R.greens[i]
     for _,d in ipairs(R.dealers) do if d.lot==i then return "dealer" end end
+    if R.plots[i] then return "home" end
     local w,d=g[3]-g[1],g[4]-g[2]
     if i%3==2 and math.max(w,d)>=70 then return "parking" end
     if i%6==4 and math.min(w,d)>=66 then return "court" end
@@ -23698,10 +23910,10 @@ R.flats={}
 R.flatBy={}
 local function flat(key,id,title,price,x,z,turn,bw,bd,y,door,o)
     local mid=CFrame.new(R.origin+x,y,z)*CFrame.Angles(0,turn*math.pi/2,0)
-    local wide=o and o.wing and 113.5 or 66
+    local wide=o and (o.wide or o.wing and 113.5) or 66
     local shift=o and o.wing and -24 or 0
     local f={key=key,id=id,title=title,price=price,bw=bw,bd=bd,y=y,wide=wide,mid=mid,
-        base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate} -- gate: the car park, where the road is near
+        base=mid*CFrame.new(shift,0,-bd/2+21.4),door=door,wing=o and o.wing,look=o and o.look,gate=o and o.gate,room=o and o.room,tall=o and o.tall or 15,perk=o and o.perk} -- gate: the car park, where the road is near
     R.flats[#R.flats+1]=f R.flatBy[key]=f
 end
 local function at(x,z,turn) return CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,turn*math.pi/2,0) end
@@ -23713,14 +23925,31 @@ flat("park432","park432","PARK 432",350000,1420,663,0,98,98,914,at(1420,611.6,0)
 flat("chrysler","chrysler","CHROME SPIRE",420000,1640,3024,0,92.36,74.8,450,at(1640,2960,0),{gate=at(1719.6,3024,3),look="dark"})
 flat("empire","empire","EMPIRE RESIDENCE",600000,-71,4010,0,135,109,596,at(-71,3918.8,0),{wing=true,gate=at(41.6,4010,3),look="oak"})
 flat("parktower","parktower","CENTRAL PARK TOWER",900000,-985,253,0,133,126,985,at(-1016,320,2),{wing=true,gate=at(-950,320,2),look="white"})
+-- R92: homes whose light is computed beforehand (tools/rooms, module Rooms): room = the name of the room, tall = its height, perk = of the special collection
+flat("lot72","brick","BRICK & BEAM",75000,885,813,1,126,94,104,at(836.4,813,1),{room="room_brick",look="concrete"})
+flat("lot58","kyoto","KYOTO RESIDENCE",220000,250,2128,1,142,104,186,at(196.4,2128,1),{room="room_kyoto",look="oak"})
+flat("lot31","duplex","ZENITH DUPLEX",0,-715,1978,-1,142,94,230,at(-666.4,1978,-1),{room="room_duplex",tall=31,wide=62,look="oak",perk="duplex"})
+-- R92: houses with gardens (tools/rooms/houses.py). turn: where the front door looks (0 south, 1 east, 2 north, 3 west); ox, oz: from the middle of the lawn
+local function villa(lot,id,title,price,turn,ox,oz,gate,look)
+    local g=R.greens[lot] local base=at((g[1]+g[3])/2+(ox or 0),(g[2]+g[4])/2+(oz or 0),turn)*CFrame.new(0,1.0,0) R.plots[lot]=id
+    local TURN_=CFrame.Angles(0,math.pi,0)
+    R.flats[#R.flats+1]={key=id,id=id,title=title,price=price,villa=true,base=base,mid=base,bw=50,bd=34,y=1,wide=50,tall=13,room="room_"..id,outer="house_"..id,look=look,lot=lot,desc="Дом с садом за живой изгородью и своим гаражом, на тихой улице у южной набережной",
+        door=base*CFrame.new(0,-.9,18.4)*TURN_,gate=base*CFrame.new(gate[1],-.9,gate[2])*TURN_} R.flatBy[id]=R.flats[#R.flats]
+end
+villa(31,"cedar","CEDAR HOUSE",520000,2,0,-24,{34.5,-5.2},"oak")
+villa(30,"manor","WHITE MANOR",1150000,2,0,-24,{35.4,11.3},"white")
+-- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
+R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}
+R.flatBy.lot148=R.aurora
 -- Rooms that live inside other buildings: x0,y0,z0,x1,y1,z1. Walls (server) and towers (client) leave them open.
 R.hollows={{-10287-23,38,1164-15,-10287+23,55,1164+15}}
-for _,f in ipairs(R.flats) do
+local open_=table.clone(R.flats) open_[#open_+1]=R.aurora
+for _,f in ipairs(open_) do
     local half=f.mid.LookVector
     local cx,cz=f.mid.Position.X,f.mid.Position.Z
     local w,d=f.bw/2,f.bd/2
     if math.abs(half.X)>.5 then w,d=d,w end
-    R.hollows[#R.hollows+1]={cx-w-2,f.y-1.6,cz-d-2,cx+w+2,f.y+16.6,cz+d+2}
+    R.hollows[#R.hollows+1]={cx-w-2,f.y-1.6,cz-d-2,cx+w+2,f.y+f.tall+1.6,cz+d+2}
 end
 for _,site in ipairs(R.salons) do
     local p,q=site.room.Position,site.inner local w,d=q[1]/2+2,q[3]/2+2
@@ -23741,6 +23970,7 @@ do
         desc="Дом на берегу за своим забором: бассейн, пляж, гараж под домом. Калитка на набережной"}
     R.flatBy.beach=R.flats[#R.flats]
 end
+pinNY("AURORA","МИДТАУН   /   ВСТРЕЧИ","Ресторан в башне   •   столики у окна, аквариум, рояль",593,1108,180) -- R92
 for _,f in ipairs(R.flats) do poi(0,f.door.Position,"Д",0x71DAEF,f.title) end
 poi(145,Vector3.new(R.origin-887,0,1127.4),"О",0xFF956F,"LIBERTY ARMS")
 poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"PALISADE • Одежда")
@@ -31993,7 +32223,7 @@ function NY.build(G,R,folder,progress)
         local f=R.flatBy[key]
         local foot=cf.Position.Y
         if not f or f.y<foot+4 or f.y>foot+h-20 then return P(folder,cf*C(0,h/2,0),w,h,d,paint,mat,refl) end
-        local y0,y1=f.y-foot-1.1,f.y-foot+16.2
+        local y0,y1=f.y-foot-1.1,f.y-foot+(f.tall or 15)+1.2
         local low=P(folder,cf*C(0,y0/2,0),w,y0,d,paint,mat,refl)
         local top=P(folder,cf*C(0,(y1+h)/2,0),w,h-y1,d,paint,mat,refl)
         local side=(f.bw-f.wide)/2
@@ -32015,7 +32245,7 @@ function NY.build(G,R,folder,progress)
     end
     local function openBand(key,foot)
         local f=R.flatBy[key]
-        return f and {f.y-foot-1.1,f.y-foot+16.2}
+        return f and {f.y-foot-1.1,f.y-foot+(f.tall or 15)+1.2}
     end
     local function panel(m,t,w,h,txt,bg,fg)
         local p=P(m,t,w,h,.26,bg or 0x132A31,steel)
@@ -32624,7 +32854,7 @@ function NY.build(G,R,folder,progress)
     local function terrace(t,id,w,h,d,style,color)
         if accessible[id] then return h,0 end
         local k=math.floor(noise(id,h,68)*7)
-        if k==0 or h<98 or id>=144 and id<=147 then return h,0 end
+        if k==0 or h<98 or id>=144 and id<=147 or R.flatBy["lot"..id] then return h,0 end
         local floors=math.floor(h/14)
         local podium=h-14*math.min(floors-5,k==1 and 2 or k==2 and 3 or math.floor(floors*.48))
         local flip=id%2==0 and 1 or -1
@@ -32810,7 +33040,7 @@ function NY.build(G,R,folder,progress)
             -- Cap the podium; a genuine overhang and a sill still read on mobile.
             local fasciaColors={0x442A26,0x283532,0x172636,0x2E2A3A,0x3A2F22,0x1E3A34,0x4A1F24,0x222428}
             local fascia=P(folder,t*C(0,16.9,-1.7),w,4.7,4,fasciaColors[1+math.floor(noise(x,z,14)*#fasciaColors)],steel)
-            local doorName=({[144]="NYD LOFTS",[145]="LIBERTY ARMS",[146]="NYD STUDIO",[147]="SKYLINE PENTHOUSE"})[id]
+            local doorName=({[144]="NYD LOFTS",[145]="LIBERTY ARMS",[146]="NYD STUDIO",[147]="SKYLINE PENTHOUSE"})[id] or home and home.title
             local label=G.sign(fascia,doorName or bank and "T I D E   /   M I D T O W N" or site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
             label.Font=style==2 and Enum.Font.Garamond or Enum.Font.GothamBold
             label.Size=UDim2.fromScale(.58,.78) label.Position=UDim2.fromScale(.21,.11)
@@ -32848,7 +33078,7 @@ function NY.build(G,R,folder,progress)
                 if not dist or score<dist then best=b dist=score end
             end
             local lot={t=t,w=w,h=h,d=d,id=id,style=style,shape=shape}
-            if best and not site and not bank and (id<144 or id>147) then
+            if best and not site and not bank and not home and (id<144 or id>147) then
                 best.lots=best.lots or {}
                 table.insert(best.lots,lot)
             end
@@ -34106,6 +34336,10 @@ function NY.build(G,R,folder,progress)
                     end
                 end
             end)
+        elseif use=="home" then -- R92: a lawn; house, hedge and paths are one model (module Estate)
+            P(folder,mid*C(0,-.1,0),w,.5,d,0x55703F,grass).CastShadow=false
+            for _,q in ipairs({-1,1}) do P(folder,mid*C(0,.12,q*(d/2+.4)),w+1.6,.7,.8,0xB9B2A6,stone) P(folder,mid*C(q*(w/2+.4),.12,0),.8,.7,d,0xB9B2A6,stone) end
+            local f=R.flatBy[R.plots[i]] for k,c in ipairs({{-52,-64},{-20,-66},{22,-66},{52,-64},{-53,-30},{53,-32},{-53,16}}) do local q=f.base*C(c[1],-.9,c[2]) local l=mid:PointToObjectSpace(q.Position) if math.abs(l.X)<w/2-3 and math.abs(l.Z)<d/2-3 then tree(C(q.X,.3,q.Z),22+(i*5+k*7)%9,i*13+k) end end
         elseif use=="dealer" then -- the dealership itself is built by module Estate: here only its square
             P(folder,mid*C(0,-.15,0),w,.6,d,0x8C8A86,M.Slate).CastShadow=false
         elseif use=="parking" then
@@ -41637,6 +41871,10 @@ do
             end})
     end)
     if not ok then warn("[NYD] estate: "..tostring(err)) end
+    -- R92: AURORA, the restaurant in the tower
+    ok,err=pcall(function() Atelier.aurora=require(store:WaitForChild("Aurora")).server({R=R,store=store,players=function() return Players:GetPlayers() end,spend=function(p,sum) return Economy.spend(p,sum,"aurora") end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
+        seat=function(cf,parent) local q=Instance.new("Seat") q.Name="AuroraSeat" q.Anchored=true q.CanCollide=false q.Transparency=1 q.Size=Vector3.new(2.4,.3,2.2) q.CFrame=cf q.Parent=parent end}) end)
+    if not ok then warn("[NYD] aurora: "..tostring(err)) end
     -- R91: the special collection for Robux
     ok,err=pcall(function() Atelier.perks=require(store:WaitForChild("Perks")).server({store=store,players=function() return Players:GetPlayers() end,profile=profile,publish=publish,
         owner=function(p) return p.UserId==game.CreatorId or profile[p]~=nil and profile[p].boss==true end,note=function(p,text) footRemote:FireClient(p,"note",text) end,
@@ -42052,7 +42290,7 @@ pcall(function()
 end)
 task.wait()
 -- R55: light, air, clouds and weather live in the module Skies (looks by the hour, all tuned together)
-local light=module("Skies").new(G,player)
+local light=module("Skies").new(G,player) light.views={aurora=true} for _,f in ipairs(R.flats) do if f.room then light.views[f.id]=true end end -- R92: painted rooms over the living city
 local glow,rays,blur=light.glow,light.rays,light.blur
 G.light=light
 -- Car materials (PBR): glossy clear coat, mirror chrome, brushed rims, matte rubber and trim, carbon for the workshop. The white
@@ -43126,7 +43364,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R91" versionTag.Parent=hud
+versionTag.Text="NYD R92" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -44216,6 +44454,7 @@ do local ok,res=pcall(function() local wall return module("Liberty").client({G=G
     gateWall=function() wall=wall or workspace:FindFirstChild("LibertyGate") return wall end}) end) if ok then G.liberty=res else warn("[NYD] airport gates: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Market").client({G=G,R=R,player=player,street=street,Motors=Motors,Estate=module("Estate"),Works=module("Works"),palette=palette,freeze=G.freeze,car=function() return v end,
     garage=function() return G.estate and G.estate.garage() or {} end,look=function(id) return G.estate and (G.estate.look(id)) or 1 end,mods=function(id) return G.works and G.works.mine(id) or nil end,chime=function() mix:chime() end}) end) if ok then G.market=res else warn("[NYD] market: "..tostring(res)) end end
+do local ok,res=pcall(function() return module("Aurora").client({G=G,player=player,mix=mix}) end) if ok then G.aurora=res else warn("[NYD] aurora: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Perks").client({G=G,player=player,street=street,Motors=Motors,palette=palette,freeze=G.freeze,message=function(t) ui:message(t,4,os.clock()) end,chime=function() mix:chime() end}) end) if ok then G.perks=res else warn("[NYD] perks: "..tostring(res)) end end
 do local ok,res=pcall(function() return module("Gang").client({G=G,R=R,player=player,street=street,chime=function() mix:chime() end,
     say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,os.clock()) end end}) end) if ok then G.gangs=res else warn("[NYD] gangs: "..tostring(res)) end end
@@ -44428,6 +44667,13 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
 
 
 

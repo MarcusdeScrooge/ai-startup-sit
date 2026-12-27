@@ -202,7 +202,7 @@ function Chase.graph(R)
             local x,z=net.at(p.road,p.s0+b) put(x,z)
         end
         local sx,sz,_,_,half=net.at(e.road,e.s0+s)
-        if (sx-px)^2+(sz-pz)^2>((half or 22)+8)^2 then put(px,pz) end -- from a house or a park: the way to the street first
+        if (sx-px)^2+(sz-pz)^2>((half or 22)+8)^2 then put(px,pz) out.lead=true end -- from a house or a park: the way to the street first
         put(sx,sz)
         if e==g then along(e,s,t) else
             local dist=net.tree(g,t)
@@ -218,7 +218,7 @@ function Chase.graph(R)
             end
         end
         local ex,ez=out[#out][1],out[#out][2]
-        if (ex-tx)^2+(ez-tz)^2>12^2 then put(tx,tz) end
+        if (ex-tx)^2+(ez-tz)^2>12^2 then local n=#out put(tx,tz) out.tail=#out>n and (ex-tx)^2+(ez-tz)^2>34^2 or nil end
         if #out<2 then out={{px,pz},{tx,tz}} end
         return out
     end

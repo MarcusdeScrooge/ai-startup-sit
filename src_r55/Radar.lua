@@ -128,6 +128,7 @@ function Radar.new(G,R,map,pins)
         local pts=nav and G.life and G.life.trace and G.life.trace(x,z,nav.X,nav.Z) or {}
         for i,f in ipairs(way) do
             local p,q=pts[i],pts[i+1]
+            if q and (i==1 and pts.lead or i==#pts-1 and pts.tail) then q=nil end -- R92: no line through houses
             f.Visible=q~=nil
             if q then
                 local a,b=px(p[1],p[2]) local c,d=px(q[1],q[2])

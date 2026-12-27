@@ -952,7 +952,7 @@ function NY.build(G,R,folder,progress)
     local function terrace(t,id,w,h,d,style,color)
         if accessible[id] then return h,0 end
         local k=math.floor(noise(id,h,68)*7)
-        if k==0 or h<98 or id>=144 and id<=147 then return h,0 end
+        if k==0 or h<98 or id>=144 and id<=147 or R.flatBy["lot"..id] then return h,0 end
         local floors=math.floor(h/14)
         local podium=h-14*math.min(floors-5,k==1 and 2 or k==2 and 3 or math.floor(floors*.48))
         local flip=id%2==0 and 1 or -1
@@ -1138,7 +1138,7 @@ function NY.build(G,R,folder,progress)
             -- Cap the podium; a genuine overhang and a sill still read on mobile.
             local fasciaColors={0x442A26,0x283532,0x172636,0x2E2A3A,0x3A2F22,0x1E3A34,0x4A1F24,0x222428}
             local fascia=P(folder,t*C(0,16.9,-1.7),w,4.7,4,fasciaColors[1+math.floor(noise(x,z,14)*#fasciaColors)],steel)
-            local doorName=({[144]="NYD LOFTS",[145]="LIBERTY ARMS",[146]="NYD STUDIO",[147]="SKYLINE PENTHOUSE"})[id]
+            local doorName=({[144]="NYD LOFTS",[145]="LIBERTY ARMS",[146]="NYD STUDIO",[147]="SKYLINE PENTHOUSE"})[id] or home and home.title
             local label=G.sign(fascia,doorName or bank and "T I D E   /   M I D T O W N" or site and site.name or shops[(id*7+style)%#shops+1],style==3 and white or amber,nil,math.floor(w*28))
             label.Font=style==2 and Enum.Font.Garamond or Enum.Font.GothamBold
             label.Size=UDim2.fromScale(.58,.78) label.Position=UDim2.fromScale(.21,.11)
@@ -1176,7 +1176,7 @@ function NY.build(G,R,folder,progress)
                 if not dist or score<dist then best=b dist=score end
             end
             local lot={t=t,w=w,h=h,d=d,id=id,style=style,shape=shape}
-            if best and not site and not bank and (id<144 or id>147) then
+            if best and not site and not bank and not home and (id<144 or id>147) then
                 best.lots=best.lots or {}
                 table.insert(best.lots,lot)
             end
@@ -2434,6 +2434,10 @@ function NY.build(G,R,folder,progress)
                     end
                 end
             end)
+        elseif use=="home" then -- R92: a lawn; house, hedge and paths are one model (module Estate)
+            P(folder,mid*C(0,-.1,0),w,.5,d,0x55703F,grass).CastShadow=false
+            for _,q in ipairs({-1,1}) do P(folder,mid*C(0,.12,q*(d/2+.4)),w+1.6,.7,.8,0xB9B2A6,stone) P(folder,mid*C(q*(w/2+.4),.12,0),.8,.7,d,0xB9B2A6,stone) end
+            local f=R.flatBy[R.plots[i]] for k,c in ipairs({{-52,-64},{-20,-66},{22,-66},{52,-64},{-53,-30},{53,-32},{-53,16}}) do local q=f.base*C(c[1],-.9,c[2]) local l=mid:PointToObjectSpace(q.Position) if math.abs(l.X)<w/2-3 and math.abs(l.Z)<d/2-3 then tree(C(q.X,.3,q.Z),22+(i*5+k*7)%9,i*13+k) end end
         elseif use=="dealer" then -- the dealership itself is built by module Estate: here only its square
             P(folder,mid*C(0,-.15,0),w,.6,d,0x8C8A86,M.Slate).CastShadow=false
         elseif use=="parking" then

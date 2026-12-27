@@ -27,7 +27,7 @@ end
 Rise.special={hudson={gap=18,pan=-pi/2}} -- a twin tower stands opposite: closer to the wall, and the view goes to the river
 -- Camera of the flight: k runs 0..1. Up along the facade, then a turn to the view that now belongs to him.
 function Rise.path(f,k)
-    if f.house then
+    if f.house or f.villa then
         local d=f.door
         local s=k*k*(3-2*k)
         local at=(d*C(18*sin(s*pi),9+66*s,-42+34*s)).Position

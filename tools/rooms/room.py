@@ -340,13 +340,13 @@ class Inv: # from the room back into the frame a thing stands in
     def turn(s, n): return np.asarray(n) @ s.R
 class Skin:
     """a glb with its pictures: triangles for the room (made fewer) and the colour of any point of its surface"""
-    def __init__(s, path, turn=None, height=None, length=None, drop=(), toward=None):
+    def __init__(s, path, turn=None, height=None, length=None, drop=(), toward=None, only=None):
         sys.path[:0] = [q for q in ('/home/claude/ai-startup-sit/tools/cars', '/home/claude/tools') if q not in sys.path]
         import gltf, texbake; j, b, P = gltf.prims(path); T, U, M = [], [], []; s.mats = {}
         for p in P:
             nm = '/'.join(str(x) for x in p['names'])
             m = p['mat']; nm += '/'+str(j['materials'][m].get('name')) if m is not None else ''
-            if any(d in nm for d in drop): continue
+            if any(d in nm for d in drop) or only and only not in nm: continue
             k = -1 if m is None else m
             if k not in s.mats:
                 fac, im, tc = np.array([.6, .6, .6]), None, 0

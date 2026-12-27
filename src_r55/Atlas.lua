@@ -18,7 +18,7 @@ Atlas.KINDS={
     {"home","Дома","home",0x62DC92,"ДОМА"},
     {"heist","Дела","heist",0xFF5E7A,"УГОН"},{"black","Чёрный рынок","market2",0xC9A2FF,"УГОН"},
     {"bank","Банки","bank",0xF7CB52,"ГОРОД"},{"arms","Оружие","arms",0xFF7A5C,"ГОРОД"},{"dealer","Автосалоны","dealer",0xFFB03A,"ГОРОД"},{"heli","Вертолёты","heli",0x7FDDEC,"ГОРОД"},
-    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
+    {"airport","Аэропорт","airport",0x7FDDEC,"ГОРОД"},{"food","Рестораны","coffee",0xFFD479,"ГОРОД"},{"style","Одежда и часы","style",0xBE97FF,"ГОРОД"},{"store","Магазины","market",0x57D0A8,"МАГАЗИНЫ"},
     {"shop","Мастерские","shop",0x66B8FF,"УГОН"},{"fence","Скупка машин","fence",0xFF8E62,"УГОН"},
     {"taxi","Такси","taxi",0xFFD04A,"ПОДРАБОТКИ",true},{"parcel","Посылки","parcel",0x5FD3C6,"ПОДРАБОТКИ",true},
     {"race","Гонки","race",0xF2F6FA,"АКТИВНОСТИ"},{"jump","Прыжки с парашютом","jump",0x74DAFF,"АКТИВНОСТИ"},{"drift","Дрифт","drift",0xD998FF,"АКТИВНОСТИ",true},{"radar","Радары","radar",0xFFE06A,"АКТИВНОСТИ",true},{"fish","Рыбалка","fish",0x8CC4FF,"АКТИВНОСТИ",true},
@@ -198,7 +198,10 @@ function Atlas.open(c)
         for layer=1,2 do for i=1,#pts-1 do
             local x0,y0=px(pts[i][1],pts[i][2]) local x1,y1=px(pts[i+1][1],pts[i+1][2])
             local len=sqrt((x1-x0)^2+(y1-y0)^2)
-            if layer==2 then
+            -- R92: off the road (a yard, a park) only dots show where the street is: a solid line went straight through the houses
+            local off=i==1 and pts.lead or i==#pts-1 and pts.tail
+            if off then if layer==2 then local step=13/zoom for k=1,floor(len/step) do local t=k*step/len local f=box(sheet,x0+(x1-x0)*t,y0+(y1-y0)*t,5/zoom,5/zoom,n.kind=="mark" and 0xF06BFF or amber,.15,99) f.AnchorPoint=V2(.5,.5) f.ZIndex=4 f.Name="MapWayDot" wayLines[#wayLines+1]=f end end
+            elseif layer==2 then
                 local f=box(sheet,(x0+x1)/2,(y0+y1)/2,len+3,6/zoom,n.kind=="mark" and 0xF06BFF or amber,0,4) f.AnchorPoint=V2(.5,.5) f.ZIndex=4 f.Name="MapWayPart"
                 f.Rotation=math.deg(math.atan2(y1-y0,x1-x0)) wayLines[#wayLines+1]=f
                 local k=Instance.new("UIStroke") k.Color=rgb(0x2A1D08) k.Thickness=1.5 k.Transparency=.35 k.Parent=f
@@ -232,7 +235,7 @@ function Atlas.open(c)
         cs.BackgroundColor3=rgb(color) Atlas.setIcon(cface,name) bar.BackgroundColor3=rgb(color)
         nameT.Text=s.name or "МАРШРУТ"
         local extra=kind and kind.title or s.kind=="mark" and "Ваша метка" or "Цель"
-        if s.kind=="home" and s.flat then extra=c.owned(s.flat.id) and "Ваш дом" or s.price>0 and "Дом  •  "..c.cash(s.price) or "Дом  •  бесплатно"
+        if s.kind=="home" and s.flat then extra=c.owned(s.flat.id) and "Ваш дом" or s.price>0 and "Дом  •  "..c.cash(s.price) or s.flat.perk and "Дом  •  особая коллекция" or "Дом  •  бесплатно"
         elseif L.saved[s.kind] then extra..="  "..c.starsOf(s) end
         kindT.Text=string.format("%s  •  %s",extra,d>=1000 and string.format("%.1f км",d/1000) or math.floor(d+.5).." м") kindT.TextColor3=rgb(color)
         infoT.Text=s.desc or ""
@@ -263,7 +266,7 @@ function Atlas.open(c)
         local name,color=Atlas.look(s)
         local d=ceil(touch*.52) local g=Atlas.sign(r,name,color,d) g.Position=U(12+d/2,touch/2)
         local dw=max(54,ceil(46/q))
-        local note=s.kind=="home" and s.flat and (c.owned(s.flat.id) and "ваш" or s.price>0 and c.cash(s.price) or "бесплатно") or L.saved[s.kind] and c.starsOf(s) or nil
+        local note=s.kind=="home" and s.flat and (c.owned(s.flat.id) and "ваш" or s.price>0 and c.cash(s.price) or s.flat.perk and "коллекция" or "бесплатно") or L.saved[s.kind] and c.starsOf(s) or nil
         local nw=listW-14-d-24-dw-6
         text(r,22+d,note and 2 or 0,nw,note and touch/2 or touch,s.name,small,paper)
         if note then text(r,22+d,touch/2-1,nw,touch/2-2,note,small-1,s.kind=="home" and c.owned(s.flat.id) and 0xFFD24A or dim) end

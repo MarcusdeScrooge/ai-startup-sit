@@ -146,4 +146,30 @@ def palisade():
     r.mark('door', O([0, 5, ZW+1.4])); r.mark('out', O([0, 3.4, 5.5])); r.solid(O.at(0, 7, ZW+.2), 6.2, 14, .5); r.solid(O.at(0, 12.75, -.05), W, 3.1, 3.1)
     for sx in (-1, 1): r.solid(O.at(sx*7.8, 7, -.1), 9.4, 14, 3.0)
     finish(r, 'front_palisade', [((0, 6, 24), (0, 7, 0), 62), ((-7, 5.6, 11), (-7.4, 5.8, 0), 70), ((7, 5.6, 11), (7.4, 5.8, 0), 70), ((3, 5.5, 11), (0, 5.8, 0), 70)], dens=24, pages=3)
+# =================================================================================================================== AURORA
+def aurora():
+    r = Room('front_aurora', eye=(0, 6, 26)); r.sky = (1.12, 1.12, 1.12); BR, BLK = 'c9a052', '17181c'; mar = 'ph:Marble006:6:0:.5'; W = 19.
+    for sx in (-1, 1):
+        r.box(O.at(sx*6.6, 6.6, -.5), 6., 13.2, 2.2, .12, 'poly', '22252b', tex=mar, skip='bk', dens=1.1); [r.block(O.at(sx*6.6+x, 6.6, .63), .1, 12.4, .1, 'steel', BR, skip='ktb', dens=.7) for x in (-2.5, 2.5)]
+        a = np.linspace(pi, 0, 15); g_ = O.at(sx*6.6, 0, .62) # a tall niche with a fan of brass
+        for k, t in enumerate(np.linspace(.25, pi-.25, 9)): r.tube(g_(np.array([[0, 4.2, .05], [2.1*math.cos(t), 4.2+4.6*math.sin(t)**.7+1.2, .05]])), .06, 'steel', BR, n=6, round=False, dens=.8)
+        r.lathe(g_.at(0, 4.2, 0), [(0, .16), (.55, .14), (.6, 0)], 'steel', BR, n=22); r.box(O.at(sx*6.6, 1., 1.9), 2.4, 2., 2.4, .1, 'poly', '1d1f24', tex=mar, skip='b'); r.solid(O.at(sx*6.6, 2, 1.9), 2.4, 4, 2.4)
+        g = np.random.default_rng(4+sx)
+        for ring in range(9): # clipped box in the pot
+            y = 2.+ring*.42; rad = 1.25*(1-ring/9.5)+.1; th = np.linspace(0, 2*pi, 21); q = [O(np.stack([sx*6.6+np.cos(th)*rr*(1+.06*np.sin(7*th+ring)), np.full(21, yy), 1.9+np.sin(th)*rr*(1+.06*np.sin(7*th+ring))], 1)) for rr, yy in ((rad*.9, y), (rad, y+.18), (rad*.82, y+.42))]; r.add(np.array(q), 'poly', '2f4f2a', out=O([sx*6.6, y+30, 1.9]), tex='ph:Carpet012:1.4:0:.0', dens=1.1, crease=70)
+        r.lathe(UPZ(O.at(sx*3.35, 8.2, .75)), [(.0, 0), (.3, .1), (.34, .5), (.34, 1.7), (.2, 2.), (0, 2.1)], 'poly', 'fff0d2', n=14, dens=1.1); r.P[-1]['em'] = np.array([.75, .56, .34]); r.block(O.at(sx*3.35, 9.2, .5), .3, 2.6, .3, 'steel', BR, skip='k'); r.bulb(O([sx*3.35, 9.2, 1.8]), 'ffd9a0', 14, 1.1, night=True)
+    r.block(O.at(0, 13.6, -.3), W+.6, 1., 2.6, 'steel', BLK, skip='k'); r.block(O.at(0, 13.05, .95), W+.6, .16, .16, 'steel', BR, skip='k')
+    # the canopy with bulbs, the name on its edge
+    r.box(O.at(0, 11.4, 2.7), 9.4, 1.5, 6.4, .16, 'steel', BLK, skip='k', dens=1.); r.block(O.at(0, 10.72, 2.7), 9.5, .14, 6.5, 'steel', BR, skip='k'); r.block(O.at(0, 12.12, 2.7), 9.5, .1, 6.5, 'steel', BR, skip='k')
+    wd = r.letters(O.at(0, 11.02, 5.92), 'AURORA', 'Cinzel', .86, .1, 'steel', 'e6c37a', track=.32, dens=2.4); r.P[-1]['em'] = np.array([.22, .17, .09])
+    for sx in (-1, 1): r.letters(Frame(O([sx*4.72, 11.06, 2.8]), RY(sx*pi/2)), 'AURORA', 'Cinzel', .7, .08, 'steel', 'e6c37a', track=.26, dens=2.2)
+    for x in np.arange(-4, 4.1, 1.):
+        for z in np.arange(.4, 5.7, 1.05): r.lathe(Frame(O([x, 10.6, z]), RX(pi/2)), [(0, .0), (.13, .03), (.15, .14), (0, .28)], 'poly', 'fff0d0', n=8, dens=.8); r.P[-1]['em'] = np.array([.95, .74, .46])
+    r.panel(Frame(O([0, 10.5, 2.8]), RX(pi/2)), 8.4, 5.4, 'ffdba4', 2.2, show=False); r.bulb(O([0, 9.4, 3.2]), 'ffd49a', 20, 1.6, night=True)
+    for sx in (-1, 1): r.tube(np.array([O([sx*4.3, 12.1, 5.4]), O([sx*4.3, 16.2, .1])]), .07, 'steel', BR, n=7, round=False, dens=.6); r.lathe(UPZ(O.at(sx*4.2, 0, 5.3)), [(.42, 0), (.42, .1), (.14, .2)], 'steel', BR, n=14); r.lathe(UPZ(O.at(sx*4.2, .2, 5.3)), [(.13, 0), (.13, 3.)], 'steel', BR, n=12); r.lathe(UPZ(O.at(sx*4.2, 3.2, 5.3)), [(.13, 0), (.22, .1), (.16, .24), (0, .3)], 'steel', BR, n=12)
+    # carpet, two leaves of glass and brass, the glow of the bar behind them
+    r.flat(UP(O.at(0, .06, 3.6)), 6., 10.4, 'poly', '6b1626', tex='ph:Carpet012:2:0:.0', dens=1.4); [r.flat(UP(O.at(sx*2.85, .07, 3.6)), .14, 10.4, 'steel', BR) for sx in (-1, 1)]; r.flat(O.at(0, 5.3, ZW+.25), 7.4, 10.6, 'poly', '14151a', dens=1.); w = 6.4
+    doors(r, O.at(0, .05, ZW+.1), 6.2, 9.4, seen(OUT+'aurora.png', (1100, 100, 1560, 560)), 'steel', BR, BR, bars=2)
+    r.mark('door', O([0, 5, ZW+1.8])); r.mark('out', O([0, 3.4, 9.])); r.solid(O.at(0, 7, ZW+.2), 7.4, 14, .5); [r.solid(O.at(sx*6.6, 6.6, -.4), 6., 13.2, 2.4) for sx in (-1, 1)]; r.solid(O.at(0, 11.4, 2.7), 9.4, 1.5, 6.4)
+    finish(r, 'front_aurora', [((0, 6, 26), (0, 7, 0), 62), ((-9, 5.6, 15), (0, 6.4, 0), 66), ((5, 5.5, 13), (0, 7, 0), 66), ((0, 5, 9), (0, 7.6, 0), 80)], dens=24, pages=3)
 globals()[sys.argv[1]]()
