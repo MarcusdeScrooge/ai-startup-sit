@@ -1,4 +1,4 @@
-local PART={start=true,estatebuild64=true}
+local PART={start=true,engines=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4627,138 +4627,6 @@ function Q.race(id,place_,len)player:SetAttribute("Wanted",0)G.lifeNet:FireServe
 function Q.log()local n=#Q.book().log return Q.book().log[n]end
 return Q
 end
-guard("estatebuild64",function()
-VIEW=Vector2.new(844,390)wait_(2)
-local E=G.estate local W=G.works local pr=H.profile[me]
-assert(E and W and pr,"estate unavailable")
-local async=E.previewStats~=nil
-local ids={"kanzo","hai","maywald","r63_sirocco","r63_velaro"}local set={"studio"}local count=0
-local kits={}
-for _,id in ipairs(ids)do
-local m
-for _,x in ipairs(Motors)do if x.id==id then m=x break end end
-assert(m and Motors.sourceReady(m),"real catalogue source unavailable "..id)
-kits[m.asset.."_v3"]=true pr.owned[id]=true set[#set+1]=id count+=1
-end
-local previousDaily=pr.daily pr.daily=math.floor(os.time()/86400)
-local career=H.career if career then career.leave(me)end
-local economy=_G.NYDEconomy assert(economy and economy.add,"economy instrumentation unavailable")
-local originalAdd=economy.add local mutations={}
-economy.add=function(p,amount,reason)
-if p==me or p and p.UserId==me.UserId then mutations[#mutations+1]=tostring(reason)..":"..tostring(amount)end
-return originalAdd(p,amount,reason)
-end
-local function copy(t)
-if type(t)~="table"then return t end local out={}for k,v in pairs(t)do out[k]=copy(v)end return out
-end
-local function equal(a,b)
-if type(a)~=type(b)then return false end
-if type(a)~="table"then return a==b end
-for k,v in pairs(a)do if not equal(v,b[k])then return false end end
-for k in pairs(b)do if a[k]==nil then return false end end return true
-end
-local originalMods=player:GetAttribute("Mods")local cash=pr.cash local oldLifeMods=pr.life and pr.life.mods
-local savedMods=copy(oldLifeMods)
-player:SetAttribute("Owned",REAL:GetService("HttpService"):JSONEncode(set))
-G.quality=1 flow.quality=1 G.automatic=false
-local oldTick,oldBuild=E.tick,G.trafficModel3
-local tickThread=nil local times={}local builds,synchronous,background=0,0,0
-local paused,armPause=false,false
-E.tick=function(dt)
-tickThread=coroutine.running()local t=os.clock()local n=async and E.previewStats.promoted or 0
-oldTick(dt)times[#times+1]=(os.clock()-t)*1000 tickThread=nil
-if async then assert(E.previewStats.promoted-n<=1,"more than one parking promotion per tick")end
-end
-G.trafficModel3=function(name,paint,driver,mods,slice)
-if driver==false and kits[name]then
-builds+=1 if coroutine.running()==tickThread then synchronous+=1 else background+=1 end
-if async and armPause and slice then
-armPause=false local n=0 local original=slice
-slice=function()
-n+=1
-if n==3 then paused=true task.wait(.6)end 
-return original()
-end
-end
-end
-return oldBuild(name,paint,driver,mods,slice)
-end
-local function bays()
-local found={}local n=0 local holders={}
-for key,s in pairs(E.shown)do if key:sub(1,3)=="bay"then
-local id=Motors[s.i].id
-assert(not found[id]and s.m.Parent==workspace,"duplicate or hidden parking model "..id)
-assert(s.holder and s.holder.Parent==workspace and not holders[s.holder],"missing/duplicate parking holder "..id)
-local p=0 for _,q in ipairs(s.holder:GetChildren())do if q:IsA("ProximityPrompt")then p+=1 end end
-assert(p==2,"parking actions missing "..id)
-found[id]=s holders[s.holder]=true n+=1
-end end
-local h=0 for _,p in ipairs(workspace:GetChildren())do if p.Name=="NYDMyCar"then h+=1 end end
-assert(h==n,"stale visible parking holder "..h.."/"..n)
-return found,n
-end
-local function waitFor(fn,timeout,label)
-local t=os.clock()repeat if fn()then return end wait_(.2)until os.clock()-t>timeout
-assert(fn(),label)
-end
-local function tint(s)
-for _,p in ipairs(s.m:GetDescendants())do if p:IsA("MeshPart")and p.Name:match("_upholstery$")then
-local a=p:FindFirstChildOfClass("SurfaceAppearance")return a and a.Color or p.Color
-end end
-error("actual upholstery source missing")
-end
-local ok,err=xpcall(function()
-local go=press("паркинг")or press("Паркинг")assert(go,"no real parking prompt")local fillAt=os.clock()go()
-waitFor(function()local _,n=bays()return n==count end,18,"parking did not fill five real cars")
-report("ESTATE64 first fill wall seconds",string.format("%.3f",os.clock()-fillAt))
-local initial=bays()local beforeBuild=builds local oldTint=tint(initial.r63_sirocco)
-local Http=REAL:GetService("HttpService")
-local function dress(opt)
-player:SetAttribute("Mods",Http:JSONEncode({r63_sirocco={upholstery=opt}}))
-end
-local swapAt=os.clock()dress(4)
-waitFor(function()local s=bays()return s.r63_sirocco and s.r63_sirocco.m~=initial.r63_sirocco.m and tint(s.r63_sirocco)~=oldTint end,10,"actual modified car not refreshed")
-report("ESTATE64 target swap wall seconds",string.format("%.3f",os.clock()-swapAt))
-wait_(2.4)local changed=bays()local changedTint=tint(changed.r63_sirocco)local retained=0
-for _,id in ipairs(ids)do if id~="r63_sirocco"and initial[id].m==changed[id].m then retained+=1 end end
-if async then assert(retained==4 and builds-beforeBuild==1,"unrelated parked models rebuilt")end
-report("ESTATE64 one changed car","unrelated retained",retained,"new model builds",builds-beforeBuild)
-local room,park=player:GetAttribute("InApartment"),player:GetAttribute("InParking")
-local root=player.Character.HumanoidRootPart local cf=root.CFrame
-local c0=async and E.previewStats.canceled or 0
-armPause=async dress(3)
-if async then
-waitFor(function()return paused end,5,"background build did not reach actual slice")
-local mid=bays()
-assert(mid.r63_sirocco.m==changed.r63_sirocco.m and mid.r63_sirocco.holder==changed.r63_sirocco.holder,"old visible car/holder lost before swap")
-end
-player:SetAttribute("InParking",false)player:SetAttribute("InApartment",false)
-near(Vector3.new(R.origin-4200,0,-1700))
-wait_(1.5)
-local _,n=bays()assert(n==0,"teleport left stale parking preview")
-if async then assert(E.previewStats.canceled>c0,"outdated actual build was not canceled")end
-local reenterAt=os.clock()root.CFrame=cf player:SetAttribute("InApartment",room)player:SetAttribute("InParking",park)
-waitFor(function()local _,q=bays()return q==count end,18,"return did not fill parking")
-report("ESTATE64 reenter wall seconds",string.format("%.3f",os.clock()-reenterAt))
-local final=bays()
-assert(tint(final.r63_sirocco)~=changedTint,"stale car returned")
-local tune=press("Тюнинг","SIROCCO")assert(tune,"actual source tuning prompt lost")tune()
-wait_(1.5)assert(player:GetAttribute("WorkshopCar")=="r63_sirocco"and garage,"parking action targeted wrong car")
-command("park")wait_(1)
-assert(pr.cash==cash and#mutations==0,"preview changed wallet: "..cash.." -> "..pr.cash.." mutations "..table.concat(mutations,","))
-assert((pr.life and pr.life.mods)==oldLifeMods and equal(pr.life and pr.life.mods,savedMods),"preview changed persistent modification data")
-end,function(e)return debug.traceback(tostring(e),2)end)
-E.tick=oldTick G.trafficModel3=oldBuild player:SetAttribute("Mods",originalMods)
-economy.add=originalAdd pr.daily=previousDaily if career then career.join(me)end
-assert(ok,err)
-local sum,slow=0,0 for _,t in ipairs(times)do sum+=t if t>8 then slow+=1 end end table.sort(times)
-report("ESTATE64",async,"builds",builds,"synchronous",synchronous,"background",background,"ticks",#times,
-string.format("mean %.3f ms p95 %.3f peak %.3f | >8ms %d",sum/#times,times[math.max(1,math.ceil(#times*.95))],times[#times],slow))
-if async then
-local s=E.previewStats assert(synchronous==0 and s.maxPromotions<=1 and s.canceled>0,"build was not isolated from frame")
-report("ESTATE64 async workload","started",s.started,"completed",s.completed,"promoted",s.promoted,"canceled",s.canceled,"slice yields",s.slices,"failed",s.failed)
-end
-end)
 if not PART or not(PART.home or PART.halls or PART.dump or PART.music or PART.villa or PART.water or PART.doors or PART.walk or PART.save or PART.careerA or PART.careerB or PART.careerC or PART.careerui or PART.works or PART.worksui or PART.works63)then 
 wait_(1)player:SetAttribute("InApartment",false)player:SetAttribute("InParking",false)player:SetAttribute("NoCar",false)player:SetAttribute("OnFoot",false)G.limbo=false wait_(.3)launch(false)frames(3)
 end
@@ -4805,6 +4673,34 @@ for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
+guard("engines",function()
+local Mix=G.testMix
+local kinds={}
+for i,m in ipairs(Motors)do if not m.hidden and not m.street then
+index=i spawn()place({x=R.origin-640+4.6,y=0,z=3000,yaw=0})flow.protect=flow.time+99 frames(6)
+kinds[Mix.voice(spec)[1]]=true
+end end
+local list={}for k in pairs(kinds)do list[#list+1]=k end table.sort(list)report("voices in use:",table.concat(list," "))
+task.wait(8)
+for k in pairs(kinds)do local t=mix.setOf(k)if t then local n,l=0,""for _,c in ipairs(t)do if c.src.IsLoaded then n+=1 end l=string.format("%.2f",c.src.TimeLength)end report("voice",k,"loops loaded",n,"of 5, bank",l,"s")end end
+local worst=9 for i,m in ipairs(Motors)do if m.id=="serafina"or m.id=="rampart"or m.id=="kiri"then
+index=i spawn()frames(3)
+local t=mix.setOf(Mix.voice(spec)[1])local low,at=9,0
+for q=0,100 do v.rpm=.11+.89*q/100 v.throttle=1 mix:tick(spec,v,1/60,false,false)mix.turn=nil mix.master=.9 mix:tick(spec,v,1/60,false,false)
+local sum=0 for _,c in ipairs(t)do sum+=c.src.Volume^2 end sum=math.sqrt(sum)if sum<low then low=sum at=v.rpm end end
+report(m.id,string.format("quietest point of the range %.2f at %.2f",low,at))
+local p0=mix.pops v.rpm=.95 v.throttle=1 mix:tick(spec,v,1/60,false,false)v.throttle=0 for _=1,30 do mix:tick(spec,v,1/60,false,false)end task.wait(.7)report("  shots after lifting the foot",mix.pops-p0)
+end end
+local Works=G.testWorks
+for _,id in ipairs({"kanzo","rampart","serafina"})do for _,step in ipairs({1,2,3,4,5})do
+for i,m in ipairs(Motors)do if m.id==id then index=i end end
+spawn()spec=G.tune(Motors[index],{engine=step,gear=step>3 and 3 or 1,exhaust=step>2 and 3 or 1,brake=step>2 and 3 or 1,tyre=step>2 and 3 or 1})
+local q=D.start({x=0,y=0,z=0,yaw=0})local flat={near=function()return nil end}
+local t,h100,h200=0,nil,nil while t<60 do D.step(flat,spec,q,1,0,false,1/120)t+=1/120 if q.speed>=100 and not h100 then h100=t end if q.speed>=200 and not h200 then h200=t end end
+local top=q.speed local z0=q.z q.speed=200 local b0=0 while q.speed>1 and b0<20 do D.step(flat,spec,q,-1,0,false,1/120)b0+=1/120 end
+report(string.format("%s step %d: 0-100 %.1f s, 0-200 %s, top %.0f, 200-0 in %.1f s, price %d",id,step,h100 or -1,h200 and string.format("%.1f s",h200)or "-",top,b0,Works.price(Motors[index],"engine",step)))
+end end
+end)
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
