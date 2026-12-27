@@ -1,4 +1,4 @@
-local PART={start=true,inside82=true}
+local PART={start=true,fix69=true,stolen=true,theft=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4737,35 +4737,44 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
-guard("inside82",function() 
-VIEW=Vector2.new(1180,820)local shelf=REAL:GetService("ReplicatedStorage"):WaitForChild("NYDAssets")local t=os.clock()local function got()local n=0 for _,c in ipairs(shelf:GetChildren())do if c.Name:sub(1,4)=="cab_"then n+=1 end end return n end
-repeat task.wait(1)until got()>=55 or os.clock()-t>50 report("INSIDE82 cabins on the shelf",got(),string.format("after %.0f s",os.clock()-t))
-local function seen(p)return p:IsDescendantOf(workspace)and p.Transparency<1 and p.LocalTransparencyModifier<1 end
-local bad,rows,slow,most,lone=0,0,0,0,{}local shared={}
-for i,m in ipairs(Motors)do if(m.street or not m.hidden)and m.asset and not m.sourceCabin and not m.hatch and G.sourceReady(m)then 
-index=i cameraMode=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 flow.protect=flow.time+3 frames(4)task.wait()
-local why=""local kit=rig.kit if not kit or not kit.v3 then report("INSIDE82 no kit",m.id)continue end rows+=1
-local have,plain_={},0 for _,k in ipairs(rig.skin.parts)do local n=k.e.part.Name local q=n:match("^(SI)6%d_")or n:match("^(HI)%d_")or n:match("^(OLI)%d_")or n:match("^(ORI)%d_")if q and seen(k.part)then local pic=""pcall(function()pic=k.part.TextureID end)if pic~=""then have[q]=(have[q]or 0)+1 else plain_+=1 end end end
-for _,q in ipairs({"SI","HI"})do if not have[q]then why..=" no "..q end end if m.asset~="lct"and not(have.OLI and have.ORI)and not(kit.meta.doors==nil)then why..=" door cards "..(have.OLI and 1 or 0).."+"..(have.ORI and 1 or 0)end
-local st=kit.meta.steer if not st then why..=" no wheel place"end
-local h=rig.skin.helm and rig.skin.helm[1]if h and st then local at=rig.body.PrimaryPart.CFrame:PointToObjectSpace(h.part.Position)local off=(at-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude if off>.35 then why..=string.format(" wheel %.2f off",off)end else why..=" wheel does not turn"end
-cameraMode=3 t=os.clock()setMode()local build=(os.clock()-t)*1000 frames(4)local c=rig.cabin
-if not c or not c.model or not c.inside then why..=" no cabin"else
-local want="cab_"..(m.cabin or m.street and m.asset or m.id)if not c.d.kit or(m.street and c.d.kit~=want)then why..=" cabin of "..tostring(c.d.kit)end if m.street and not m.cabin then shared[c.d.kit]=(shared[c.d.kit]or 0)+1 end
-local wheel,parts,own=0,0,0 for _,q in ipairs(c.turning)do if seen(q.p)then wheel+=1 end end for _,q in ipairs(c.model:GetDescendants())do if q:IsA("BasePart")then parts+=1 end end
-for _,k in ipairs(rig.skin.parts)do if seen(k.part)and(k.e.cat=="I"or k.e.cat=="N"or k.e.kind=="helm")then own+=1 end end
-if wheel==0 then why..=" no wheel inside"end if own>0 then why..=" "..own.." pieces of the light inside in the eye"end if parts<18 then why..=" only "..parts.." parts"end if st and(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude>.6 then why..=string.format(" two places of the wheel %.2f",(c.hub-Vector3.new(st.c[1],st.c[2],st.c[3])).Magnitude)end
-local eye=rig.body.PrimaryPart.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)if(eye-c.eyeAt).Magnitude>.45 then why..=string.format(" eye %.2f off",(eye-c.eyeAt).Magnitude)end most=math.max(most,parts)
+guard("fix69",function() 
+local V=Vector3.new
+local a_ for _=1,40 do for _,a in ipairs(flow.cars)do if a.obj and not a.wreck then a_=a break end end if a_ then break end frames(5)task.wait(.05)end
+assert(a_,"no street car")local obj=a_.obj a_.wreck=true a_.wreckUntil=flow.time+60 a_.velocity=0
+local y0=obj:GetPivot().Position.Y local top=0
+G.explodeCar(obj,{power=1.1})
+for i=1,150 do G.boom.tick(1/30)task.wait(.03)top=math.max(top,obj:GetPivot().Position.Y-y0)if i==9 or i==20 then G.boom.throw(obj,{power=1,seed=.4})end end
+local rest=obj:GetPivot().Position.Y-y0
+report("FIX69 blast: flew",string.format("%.1f",top),"rests at",string.format("%.2f",rest))assert(top>2 and math.abs(rest)<.6,"wreck hangs in the air")
+for _=1,3 do G.boom.throw(obj,{power=.7,seed=.7})for i=1,60 do G.boom.tick(1/30)task.wait(.03)end end
+assert(math.abs(obj:GetPivot().Position.Y-y0)<.6,"wreck climbs or sinks")
+local at for i,m in ipairs(Motors)do if m.id=="sovereign"then at=i end end index=at spawn()place({x=R.origin-635,y=0,z=1300,yaw=0})frames(5)
+local function gap(i)local w=rig.wheels[i]local b=rig.body.PrimaryPart.CFrame return b:PointToObjectSpace(w.model:GetPivot().Position)end
+local clean={}for i=1,4 do clean[i]=gap(i)end
+v.damage[3]=.9 v.damage[1]=.7 v.serial+=1 rig:crush(v,D)frames(2)
+local moved=0 for i=1,4 do moved=math.max(moved,(gap(i)-clean[i]).Magnitude)end
+report("FIX69 wheels follow the body by up to",string.format("%.2f",moved),"field",rig.skin.field~=nil)assert(rig.skin.field or moved>.25 and moved<2.6)
+for i,w in ipairs(rig.wheels)do local hub=V(w.side*spec.track,spec.rad,w.z)local to=V(D.shape(v,hub.X,hub.Y,hub.Z))assert(math.abs((hub.X+w.push.X)-to.X)<.9,"wheel "..i.." beside the arch")end
+v.corners[1]=1 v.serial+=1 rig:crush(v,D,function(m)m:Destroy()end)frames(2)assert(rig.lost and rig.lost[1]>.3,"corner without wheel stays up")
+local old=player:GetAttribute("Mods")player:SetAttribute("Mods",'{"kaban":{"trim":3,"rims":2,"low":3}}')
+for i,m in ipairs(Motors)do if m.id=="kaban"then index=i end end
+local t0=os.clock()while not G.works and os.clock()-t0<30 do wait_(.5)end
+G.stolen=nil spawn()local own=G.mods G.stolen=true spawn()local loot=G.mods report("FIX69 own mods",own~=nil,"stolen mods",loot~=nil)assert(own and not loot)
+G.stolen=nil player:SetAttribute("Mods",old)spawn()
+G.quality=2 flow.quality=2 place({x=R.origin-635,y=0,z=1300,yaw=0})flow.enabled=true
+local turns,worst,fast,sides=0,0,0,{}local last,nose={},0
+for i=1,30*70 do frames(1,1/30)if i%30==0 then task.wait()end
+for _,a in ipairs(flow.cars)do if a.obj and a.e and not a.curve and not a.free and a.kind~=9 then
+local l=last[a]if l and l.e==a.e then local side=math.abs(a.lane-l.lane)*30 if side>.05 then
+if not sides[a]then sides[a]=true turns+=1 end
+fast=math.max(fast,side)worst=math.max(worst,side/math.max(a.velocity,4))if side>2.5 then assert(math.abs(a.slant)>.3*math.atan2(side,math.max(a.velocity,5))and a.slant*(a.lane-l.lane)>0,"slides sideways without turning")nose=math.max(nose or 0,math.abs(a.slant))end
+else sides[a]=nil end end last[a]={lane=a.lane,e=a.e}
+else last[a]=nil end end
 end
-slow=math.max(slow,build)cameraMode=1 setMode()frames(2)local lost=0 for _,k in ipairs(rig.skin.parts)do if k.e.part.Name:find("^SI6")and not seen(k.part)then lost+=1 end end if lost>0 then why..=" inside does not come back"end
-if why~=""then bad+=1 report("INSIDE82",m.id,why)end
-end end
-for k,n in pairs(shared)do if n>1 then lone[#lone+1]=k end end report("INSIDE82 cars",rows,"with a fault",bad,"cabins used twice",table.concat(lone," "),"parts at most",most,string.format("built in %.1f ms at most",slow))
-local kits,noin,off,pieces=0,{},0,{}for name,kit in pairs(G.kits or{})do if name:find("_t3$")or name:find("_v3$")then kits+=1 local n=0 for _,e in ipairs(kit.body or{})do if e.part and e.part.Name:find("^SI6")then n+=1 end end if n==0 then noin[#noin+1]=name end end end
-report("INSIDE82 kits",kits,"without an inside",#noin,table.concat(noin," "))
-assert(rows>40 and bad==0,"inside")report("INSIDE82 PASS")
+report("FIX69 lane changes",turns,"most sideways",string.format("%.1f",fast),"share of the speed",string.format("%.2f",worst),"nose turns up to",string.format("%.1f deg",math.deg(nose)))assert(turns>0 and worst<.45)
+report("FIX69 PASS")
 end)
+report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
 local function onFoot(at)
@@ -5016,6 +5025,45 @@ guard("qa65matrixq1",function()qa65matrix(1)end)
 guard("qa65matrixq2",function()qa65matrix(2)end)
 guard("qa65matrixq3",function()qa65matrix(3)end)
 guard("qa65matrixq4",function()qa65matrix(4)end)
+guard("theft",function()
+local L=G.life if not L then report("no city life")return end
+index=1 G.homeIndex=1 spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})wait_(3)L.taught=true
+local before=player:GetAttribute("Cash")
+local stolen=0
+for round_=1,3 do
+exitAction=footAction v.speed=0 footAction()wait_(1)
+report("on foot",street.on)
+local a for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a or(c.x-v.x)^2+(c.z-v.z)^2<(a.x-v.x)^2+(a.z-v.z)^2)then a=c end end
+if not a then report("no street car near")return end
+a.velocity=0 a.cruise=0 near(Vector3.new(a.x+4,a.y,a.z))wait_(.2)
+for _,c in ipairs(flow.cars)do if c.obj and not c.wreck and(not a.obj or(c.x-a.x)^2+(c.z-a.z)^2<1)then a=c end end
+near(Vector3.new(a.x+4,a.y,a.z))flow.onHijack(a,a.obj)wait_(1.2)
+report("stolen",index,Motors[index].name,"hot",L.hot~=nil,L.hot and L.hot.plate,"price",L.hot and L.hot.price,"stars",player:GetAttribute("Wanted"),"panel",pg.NYDLife.Frame~=nil)
+player:SetAttribute("Wanted",0)wait_(1)
+report("route to",L.nav and L.nav.name or "none")
+for q=1,6 do place({x=R.origin-640+13,y=0,z=1200+q*200,yaw=math.pi})flow.protect=flow.time+3 wait_(.9)end
+local shop,fence for _,s in ipairs(R.extra)do if s.id=="shop"..round_ then shop=s elseif s.id==(round_==2 and "fence2"or "fence1")then fence=s end end
+place({x=shop.p.X,y=0,z=shop.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(1.2)
+report("at",shop.name,"action",L.action~=nil)if L.action then L.action()end wait_(3)
+report("plates",L.hot and L.hot.clean,"price now",L.hot and L.hot.price,"papers",L.hot and L.hot.legal,"route",L.nav and L.nav.name)
+if round_==3 and L.action2 then
+H.profile[me].cash=90000 L.action2()wait_(.3)L.action2()wait_(1)
+report("papers: owned",string.find(player:GetAttribute("Owned"),Motors[index].id,1,true)~=nil,"hidden",Motors[index].hidden,"garage",G.garageCount,"hot",L.hot~=nil)
+else
+place({x=fence.p.X,y=0,z=fence.p.Z,yaw=0})v.speed=0 player:SetAttribute("Wanted",0)wait_(12)
+report("at",fence.name,"action",L.action~=nil,"stars",player:GetAttribute("Wanted"),"off",string.format("%.1f",math.sqrt((v.x-fence.p.X)^2+(v.z-fence.p.Z)^2)),"speed",math.floor(v.speed),"y",string.format("%.2f",v.y),"serial",v.serial,"visiting",visiting,"foot",street.on,"button",pg.NYDLife:FindFirstChildWhichIsA("Frame"):FindFirstChildWhichIsA("TextButton").Text)if L.action then L.action()end wait_(1.5)
+report("sold: cash",before,"->",player:GetAttribute("Cash"),"car now",Motors[index].name,"hot",L.hot~=nil)
+end
+end
+end)
+guard("stolen",function()
+for i,m in ipairs(Motors)do
+index=i spawn()place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})v.speed=0 wait_(.5)
+footAction()wait_(.5)local out=street.on player:GetAttribute("OnFoot")
+if out then near(Vector3.new(v.x+6,v.y,v.z))wait_(.2)footAction()wait_(.4)end
+report("car",i,m.name,m.title,"kit",rig.kit and rig.kit.name or "NONE","got out",out,"back",not street.on)
+end
+end)
 guard("timed",function()toGarage()frames(4)command("test")frames(20)command("load")frames(20)command("garage")frames(5)end)
 report(string.format("done %.0fs, last part avg %.1f ms worst %.0f ms",os.clock()-T0,total/math.max(count,1)*1000,worst*1000))
 end
