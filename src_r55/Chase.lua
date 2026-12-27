@@ -967,6 +967,31 @@ function Chase.new(c)
     end
     M.log=function() return M.stats end
 
+    -- ---------- somebody on foot takes one of their cars (R83) ----------
+    -- which of them can be taken: it stands or crawls, is no wreck and there is a car of that body to drive
+    function M.takable(k,x,z)
+        local cv=k.v
+        if k.dead or not k.model or k.guns and k.guns.burnt or not cv or abs(cv.speed)>14 or cv.tumble then return false end
+        local far=(cv.x-x)^2+(cv.z-z)^2
+        return far<30^2,far
+    end
+    function M.steal(k)
+        for i,q in ipairs(cops) do if q==k then
+            if not k.out then c.say("deploy",Vector3.new(k.v.x,k.v.y,k.v.z),k.v.yaw) end -- the crew jumps out
+            local at={x=k.v.x,y=k.v.y,z=k.v.z,yaw=k.v.yaw}
+            drop(i) spawnAt=max(spawnAt,now+4) orderAt=0
+            M.stats.stolen=(M.stats.stolen or 0)+1
+            return at
+        end end
+        local b=M.block
+        for i,q in ipairs(b and b.cars or {}) do if q.cop==k then
+            local at={x=q.x,y=q.y or 0,z=q.z,yaw=q.yaw}
+            q.gone=true table.remove(b.cars,i) release(k)
+            M.stats.stolen=(M.stats.stolen or 0)+1
+            return at
+        end end
+    end
+
     -- ---------- the road block ----------
     local blockAt=0
     function M.unblock()
@@ -1220,6 +1245,40 @@ function Chase.new(c)
     return M
 end
 
+-- R83: the working light bar, right where the body has its own; the same for theirs and for one that was stolen
+local BAR={police97_t3={w=3.4,y=5.12,z=1.15,h=.36,d=1.05},police_t3={w=4.15,y=5.34,z=1.40,h=.42,d=1.15},gclass_t3={w=4.7,y=6.99,z=.82,h=.34,d=1.05}}
+BAR.gclass_v3=BAR.gclass_t3
+function Chase.bar(m,kit,frame)
+    local b=BAR[kit] if not b then return nil end
+    local C,V=CFrame.new,Vector3.new
+    local function put(size,cf,color,material,name)
+        local p=Instance.new("Part") p.Name=name or "Bar"
+        p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+        p.Size=size p.CFrame=cf p.Color=color p.Material=material p.Parent=m
+        return p
+    end
+    local at=frame*C(0,b.y,b.z)
+    put(V(b.w+.24,.14,b.d+.14),at*C(0,-b.h/2-.05,0),Color3.fromRGB(18,18,20),Enum.Material.Metal)
+    put(V(b.w+.1,.07,b.d+.04),at*C(0,b.h/2+.03,0),Color3.fromRGB(24,25,28),Enum.Material.SmoothPlastic)
+    local lights={}
+    for i=1,4 do
+        local col=i<=2 and Color3.fromRGB(255,36,36) or Color3.fromRGB(40,90,255)
+        local p=put(V(b.w/4-.1,b.h,b.d),at*C((i-2.5)*b.w/4,0,0),col,Enum.Material.Neon,"Lens"..i)
+        local l=Instance.new("PointLight") l.Color=col l.Range=24 l.Brightness=0 l.Parent=p
+        p.Transparency=.72
+        lights[i]={part=p,light=l,red=i<=2}
+    end
+    put(V(.5,.2,.08),at*C(0,0,-b.d/2-.03),Color3.fromRGB(255,255,240),Enum.Material.Neon)
+    return lights
+end
+-- the rhythm of the lamps: 1 red, 2 blue, 0 dark
+function Chase.beat(now) local b=floor(now*10)%8 return (b==0 or b==2) and 1 or (b==4 or b==6) and 2 or 0 end
+function Chase.flash(lights,p)
+    for _,l in ipairs(lights) do
+        local on=p==(l.red and 1 or 2)
+        l.part.Transparency=on and 0 or p==-1 and .8 or .72 l.light.Brightness=on and 3.4 or 0
+    end
+end
 -- ===================================================================== on the player's device: bodies, lamps, sound
 -- c: G,R,D,Motors,flow,street,player,ui,scene,ny,sound,foot (remote),label,character,look
 function Chase.client(c)
@@ -1273,6 +1332,9 @@ function Chase.client(c)
             local panel=p:IsA("BasePart") and p:GetAttribute("Panel")
             if (panel=="DL" or panel=="DR") and (kit=="police_t3" or heavy) then p.Color=Color3.fromRGB(236,238,240) end
         end
+        m.Name="PoliceCar"
+        local bar=Chase.bar(m,kit,m:GetPivot())
+        if bar then return {model=m,lights=bar,serial=0} end
         local box,size=m:GetBoundingBox()
         local roof=m:GetPivot()*m:GetPivot():ToObjectSpace(box)*C(0,size.Y/2+.05,.6)
         local bar=part(m,V(min(5.4,size.X*.72),.32,1.1),roof,Color3.fromRGB(18,18,20),Enum.Material.Metal)
@@ -1285,7 +1347,6 @@ function Chase.client(c)
             lights[i]={part=p,light=l,red=i<=2}
         end
         part(m,V(.5,.2,.08),roof*C(0,.02,-.56),Color3.fromRGB(255,255,240),Enum.Material.Neon)
-        m.Name="PoliceCar"
         return {model=m,lights=lights,serial=0}
     end
     local params=RaycastParams.new()
@@ -1350,15 +1411,10 @@ function Chase.client(c)
             end)
         end,
         pose=function(cops,block,now)
-            local beat=floor(now*10)%8
-            local phase=(beat==0 or beat==2) and 1 or (beat==4 or beat==6) and 2 or 0
+            local phase=Chase.beat(now)
             local function lamps(k,p)
                 if k.lit==p then return end
-                k.lit=p
-                for _,l in ipairs(k.lights) do
-                    local on=p==(l.red and 1 or 2)
-                    l.part.Transparency=on and 0 or p==-1 and .8 or .72 l.light.Brightness=on and 3.4 or 0
-                end
+                k.lit=p Chase.flash(k.lights,p)
             end
             for _,k in ipairs(cops) do
                 local v=k.v

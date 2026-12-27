@@ -46,12 +46,15 @@ def render(pic,guis):
         if rot%360: c,s=math.cos(-R),math.sin(-R); X,Y=X*c-Y*s,X*s+Y*c
         r=min(r,w/2,h/2); qx,qy=np.abs(X)-w/2+r,np.abs(Y)-h/2+r
         dist=np.minimum(np.maximum(qx,qy),0)+np.hypot(np.maximum(qx,0),np.maximum(qy,0))-r
-        def put(mask,c):
-            a=np.zeros(mask.shape+(4,),'uint8'); a[...,:3]=c; a[...,3]=np.clip(mask*255,0,255); paste(a,cx0,cy0,clip)
+        def put(mask,c,tint=None):
+            a=np.zeros(mask.shape+(4,),'uint8'); a[...,:3]=c if tint is None else np.clip(np.array(c)[None,None,:]*tint,0,255); a[...,3]=np.clip(mask*255,0,255); paste(a,cx0,cy0,clip)
         if alpha>.004:
             m=np.clip(.5-dist,0,1)*alpha
             if grad: m=m*(1-ramp(grad,X+w/2,Y+h/2,w,h))
-            put(m,col(fill))
+            tint=None
+            if grad and len(grad)>2 and grad[2]: # colours of a UIGradient multiply the colour of the frame
+                tint=np.stack([ramp((grad[0],[(t_,col(h_)[i]/255) for t_,h_ in grad[2]]),X+w/2,Y+h/2,w,h) for i in range(3)],-1)
+            put(m,col(fill),tint)
         if stroke and stroke[2]<.995:
             t=stroke[1]*sc; m=np.clip(.5+dist,0,1)*np.clip(t+.5-dist,0,1)*(1-stroke[2])
             if len(stroke)>3 and stroke[3]: m=m*(1-ramp(stroke[3],X+w/2,Y+h/2,w,h))
@@ -74,9 +77,10 @@ def render(pic,guis):
             k=IMG.get((f,int(z*4))) or IMG.setdefault((f,int(z*4)),q.resize((max(1,int(q.width/z)),max(1,int(q.height/z))),Image.BOX)); src=k; b=tuple(v*(k.width/q.width) for v in b)
         t=np.array(src.transform((iw,ih),Image.EXTENT,b,Image.BILINEAR)).astype(float); c=col(m[5]); t[...,0]*=c[0]/255; t[...,1]*=c[1]/255; t[...,2]*=c[2]/255; t[...,3]*=1-m[6]
         paste(t.astype('uint8'),int(math.floor(cx0)),int(math.floor(cy0)),clip)
-    def draw(n,ox,oy,pw,ph,sc,clip,fade=0):
+    def draw(n,ox,oy,pw,ph,sc,clip,fade=0,A=(1.,0.,0.,1.,0.,0.),acc=0.): # A, acc: what turned parents do to the children
         k=sc*n['k']; p,s,a=n['p'],n['s'],n['a']; w=(s[0]*pw+s[1]*sc)*n['k']; h=(s[2]*ph+s[3]*sc)*n['k']
         x=ox+p[0]*pw+p[1]*sc-a[0]*w; y=oy+p[2]*ph+p[3]*sc-a[1]*h
+        ux,uy=x,y; cx_,cy_=x+w/2,y+h/2; x=A[0]*cx_+A[1]*cy_+A[4]-w/2; y=A[2]*cx_+A[3]*cy_+A[5]-h/2; own=n['r']; n=dict(n,r=own+acc)
         c=n.get('c'); r=(c[0]*min(w,h)+c[1]*k) if c else 0
         if w>.3 and h>.3 and (n['t']<.996 or n.get('e')): shape(w,h,r,x,y,n['b'],1-n['t'],n.get('e'),n.get('g'),n['r'],clip,k)
         if n.get('v'): gun(x,y,w,h,clip)
@@ -100,7 +104,11 @@ def render(pic,guis):
         if n.get('q'):
             b=[x,y,x+w,y+h]; clip=b if not clip else [max(clip[0],b[0]),max(clip[1],b[1]),min(clip[2],b[2]),min(clip[3],b[3])]
             if clip[2]<=clip[0] or clip[3]<=clip[1]: return
-        for q in sorted(n.get('h',[]),key=lambda q:q['z']): draw(q,x,y,w,h,k,clip)
+        B=A
+        if own%360:
+            co,si=math.cos(math.radians(own)),math.sin(math.radians(own)); tx,ty=cx_-co*cx_+si*cy_,cy_-si*cx_-co*cy_
+            B=(A[0]*co+A[1]*si,-A[0]*si+A[1]*co,A[2]*co+A[3]*si,-A[2]*si+A[3]*co,A[0]*tx+A[1]*ty+A[4],A[2]*tx+A[3]*ty+A[5])
+        for q in sorted(n.get('h',[]),key=lambda q:q['z']): draw(q,ux,uy,w,h,k,clip,0,B,acc+own)
     parsed=[]
     for g,parts in guis.items():
         try: parsed.append(json.loads(''.join(parts)))

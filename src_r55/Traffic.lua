@@ -252,6 +252,63 @@ end
         if #parkingCandidates>1 then table.sort(parkingCandidates) end -- preserve original pool/style/ray decisions
         return parkingCandidates,false
     end
+    -- On foot you can pull the driver out of a slow or stopped car, or pick the lock of a parked one (R83)
+    local function grab(obj)
+        local root=obj.PrimaryPart
+        if not root then return end
+        local pr=root:FindFirstChild("Hijack")
+        if pr then return pr end
+        pr=Instance.new("ProximityPrompt")
+        pr.Name="Hijack" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Угнать" pr.ObjectText="Машина" pr.HoldDuration=.5
+        pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
+        pr.Triggered:Connect(function()
+            for _,b in ipairs(flow.cars) do
+                if b.obj==obj and b.cash then b.cash.hit=true return end
+                if b.obj==obj and not b.wreck and math.abs(b.velocity)<30 and flow.onHijack then flow.onHijack(b,obj) return end
+            end
+            for i in pairs(activeParking) do
+                local p=parked[i]
+                if p.car==obj and flow.onPick then flow.onPick(p,obj) return end
+            end
+        end)
+        pr.Parent=root
+        return pr
+    end
+    local function offer(obj,on,action,name)
+        local pr=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("Hijack") or on and grab(obj)
+        if not pr then return end
+        if on and pr.ActionText~=action then pr.ActionText=action pr.ObjectText=name end
+        if pr.Enabled~=on then pr.Enabled=on end
+    end
+    -- the bay is empty for a while: its car has been stolen
+    function flow:emptied(p)
+        if not p.car then return end
+        p.away=self.time+420
+        p.hoot=nil
+        if p.solid then p.solid=nil solid(p.car,false) end
+        offer(p.car,false)
+        G.shelve(p.car,parent)
+        if p.body then p.body.gone=true p.body=nil if p.temp then R.space.clear(p.temp) p.temp=nil end mendCar(p.car,true) end
+        if p.box then p.box.off=true end
+        local key=p.car:GetAttribute("TrafficStyle") or 0
+        local bin=self.pool[key] or {} self.pool[key]=bin bin[#bin+1]=p.car
+        p.car=nil p.jammed=nil
+        for i in pairs(activeParking) do if parked[i]==p then activeParking[i]=nil end end
+        parkingRevision+=1
+    end
+    function flow:pickFor(obj) for i in pairs(activeParking) do if parked[i].car==obj and self.onPick then self.onPick(parked[i],obj) return true end end end
+    -- where a parked car stands now (it may have been pushed)
+    function flow:bay(p) local k=p.body return k and k.x or p.x,k and k.y or p.y or .08,k and k.z or p.z,k and k.yaw or p.yaw end
+    -- the alarm of a car: horn and blinkers, twelve seconds
+    function flow:hoot(p) p.hoot=self.time+12 p.hootAt=0 p.jammed=self.time+90 end
+    local function hooting(p,time)
+        if time<(p.hootAt or 0) then return end
+        p.hootAt=time+.42 p.blink=not p.blink
+        local over=time>p.hoot
+        if over then p.blink=false p.hoot=nil end
+        G.blinker(p.car,"Left",p.blink) G.blinker(p.car,"Right",p.blink)
+        if p.blink and G.honk then G.honk({obj=p.car,id=3}) end
+    end
     local function parking(v)
         -- parked cars use the same pool of finished bodies as the street
         local radius=150+G.quality*50 local range=radius^2
@@ -263,7 +320,7 @@ end
             local p=parked[i]
             local b=p.body
             local dist=(v.x-(b and b.x or p.x))^2+(v.z-(b and b.z or p.z))^2
-            if dist<range and not p.car and made<1 and (flow.time<(flow.fill or 0) or dist>range*.8 or looking(flow,p,dist)==false) then
+            if dist<range and not p.car and made<1 and flow.time>(p.away or 0) and (flow.time<(flow.fill or 0) or dist>range*.8 or looking(flow,p,dist)==false) then
                 local n,most=0,nil
                 for style,bin in pairs(flow.pool) do
                     n+=#bin
@@ -289,6 +346,8 @@ end
             elseif p.car then -- somebody on foot cannot walk through it
                 local near=flow.footMode==true and dist<90^2
                 if near~=(p.solid==true) then p.solid=near or nil solid(p.car,near) end
+                if p.hoot then hooting(p,flow.time) end
+                offer(p.car,flow.footMode==true and dist<30^2 and not (p.jammed and flow.time<p.jammed) and not (p.body and (p.body.roll or p.body.guns and p.body.guns.burnt)),"Вскрыть замок","Закрытая машина")
 end
         end
     end
@@ -326,6 +385,7 @@ end
         local bin=column[iz] or {} column[iz]=bin bin[#bin+1]=i
     end
     -- Test/profile hooks are read-only; validate the exact relevant sequence against the old full scan.
+    function flow:bays() return parked end
     function flow:parkingVisits() return #parked,lastParkingVisits,parkingHits,parkingMisses end
     function flow:parkingIndexCheck(v,q)
         local radius=150+q*50 local range=radius^2
@@ -841,19 +901,7 @@ for key,list in pairs(flow.pool)do if#list>0 and key~=40 then obj=take(list,fals
         if not a.cash and a.kind~=9 then a.mass=weigh(obj) or a.mass end
         G.fetch(obj,parent)
 a.driverVisualObj=obj a.driverVisualFlow=flow
-        if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack") then
-            -- On foot you can pull the driver out: hold the prompt next to a slow or stopped car.
-            local pr=Instance.new("ProximityPrompt")
-            pr.Name="Hijack" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Угнать" pr.ObjectText="Машина" pr.HoldDuration=.5
-            pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
-            pr.Triggered:Connect(function()
-                for _,b in ipairs(flow.cars) do
-                    if b.obj==obj and b.cash then b.cash.hit=true return end
-                    if b.obj==obj and not b.wreck and math.abs(b.velocity)<30 and flow.onHijack then flow.onHijack(b,obj) return end
-                end
-            end)
-            pr.Parent=obj.PrimaryPart
-        end
+        grab(obj)
         return true
     end
     -- Plan in lane space at 10 Hz. Rendering distance never gates the right of way.
@@ -1980,8 +2028,7 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
                 if near~=(a.solid==a.obj) then a.solid=near and a.obj or nil solid(a.obj,near) end
             end
             if a.obj and a.obj.PrimaryPart then
-                local pr=a.obj.PrimaryPart:FindFirstChild("Hijack")
-                if pr then pr.Enabled=self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck end
+                offer(a.obj,self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck,"Угнать","Машина")
             end
             if a.kind==9 then dist=math.min(dist,(seen-1)^2) if a.wreck and self.time>(a.wreckUntil or 0)-19 then a.wreck=nil end end
             seen*=self.reach

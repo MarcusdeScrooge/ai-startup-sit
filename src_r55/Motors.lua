@@ -157,6 +157,14 @@ end
 table.insert(M,like(4,{name="VXR",title="VALLSTEN",series="VXR",kind="5.0 V8 BITURBO   /   RWD   /   7 DCT",color=5,asset="r64_vxr",id="r64_vxr",price=820000,mass=1360,class=2,sourceCabin=true,fixedLivery=true,sourceMeshes=53,steal=false,
     workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=false,hood=false,boot=false},
     top=380,accel=76,grip=1.20,slide=.97,red=8250,tone=1.13,gears={65,112,166,220,272,326,380},rad=1.196,track=3.054,axle=4.758,belly=.35,eye=3.34,seat=.25,spokes=5,accent=0xE2B02B}))
+-- R83: what the police drive and one can take from them. Append only. police: light bar, siren, white doors where the body has paint.
+for _,m in ipairs(M) do if m.id=="street_police" or m.id=="street_police97" then m.police=true end end
+for _,q in ipairs({{id="street_gpolice",title="MERZEN",series="POLICE 63",paint=0x15181F,fence=16500,doors=true},{id="street_garmy",title="MERZEN",series="ARMY 63",paint=0x4B5238,fence=18000,army=true}}) do
+    q.name="GELANDE" q.kind="МАШИНА С УЛИЦЫ" q.cabin="gelande" q.police=true q.street=true q.hidden=true q.steal=false q.price=0 q.color=1 q.asset="gclass"
+    for i,m in ipairs(M) do if m.id=="gelande" then for k,v in pairs(m) do if q[k]==nil then q[k]=v end end end end
+    q.class=nil
+    table.insert(M,q)
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.

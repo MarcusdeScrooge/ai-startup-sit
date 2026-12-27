@@ -604,7 +604,7 @@ local function frameOf(f) return CFrame.fromMatrix(V(f.p[1],f.p[2],f.p[3]),V(f.x
 local function vec(t) return V(t[1],t[2],t[3]) end
 -- nil where a car has no cabin
 function Cabin.new(G,rig,spec,color)
-    local d=Data[spec.id]
+    local d=Data[spec.cabin or spec.id]
     if not d or not d.kit then d=spec.asset and Data.cars[spec.asset] end -- R82: every car from the street has its own, no more borrowed ones
     if not d or not d.kit then return nil end
     local self={G=G,rig=rig,spec=spec,d=d,color=color,mods=G.mods,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}

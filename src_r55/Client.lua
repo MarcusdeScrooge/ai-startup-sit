@@ -235,7 +235,8 @@ local function spawn()
     car=G.group(nil,"Driver")
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
-    rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"),garage)
+    rig=Cars.build(G,spec,spec.police and spec.paint or palette[paint],Shell,module("CoachMesh"),garage)
+    if spec.police and G.badge then G.safe("police rig",G.badge) end -- R83: light bar, white doors
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
@@ -843,7 +844,7 @@ command=function(key)
     elseif key=="garage" then if trial.bench or not G.estate then toGarage() else G.estate.home() end
     elseif key=="music" then if G.radio then G.radio.toggle() end
     elseif key=="settings" then if G.estate then G.estate.settings() end
-    elseif key=="hop" then if G.works then G.works.cycle(spec,v.speed) end
+    elseif key=="hop" then if spec.police then G.sirenOn=not G.sirenOn elseif G.works then G.works.cycle(spec,v.speed) end
     elseif key=="map" then if G.openMap then G.openMap() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
@@ -1152,7 +1153,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R82" versionTag.Parent=hud
+versionTag.Text="NYD R83" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1399,7 +1400,7 @@ street.force=module("Force").client(G,street,chase,scene)
 G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
-for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
+for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly and not s.cabin then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 -- R80: crashes of others (street cars, patrol cars, a wreck that rolls over the road) are heard and seen where they happen
 flow.onKnock=function(at,power,kind,slip)
     local d=(at-camera.CFrame.Position).Magnitude
@@ -1413,9 +1414,18 @@ flow.onHijack=function(a,obj)
     if not street.on then return end
     local _,hrp=character()
     if street.menu or not hrp or (hrp.Position-Vector3.new(a.x,a.y,a.z)).Magnitude>16 then return end
-    local kind=obj:GetAttribute("Kit") or ""
-    local pick=hijackMap[kind] or hijackMap[kind:gsub("_lod$","")] or ((a.id or 1)%4+1)
+    local pick=G.kindOf(obj,a.id)
     local at={x=a.x,y=a.y,z=a.z,yaw=a.yaw}
+    flow:take(a)
+    street.seize(at,obj,pick)
+end
+-- which car of the list a body in the street is
+function G.kindOf(obj,id)
+    local kind=obj:GetAttribute("Kit") or ""
+    return hijackMap[kind] or hijackMap[kind:gsub("_lod$","")] or ((id or 1)%4+1)
+end
+-- how: nil = out of the traffic, "quiet" = a lock picked without noise, "police" = one of theirs (R83)
+function street.seize(at,obj,pick,how)
     index=pick
     G.stolen=true G.rims=1
     local nearest=math.huge
@@ -1426,14 +1436,103 @@ flow.onHijack=function(a,obj)
         local d=(col.R-actual.R)^2+(col.G-actual.G)^2+(col.B-actual.B)^2
         if d<nearest then nearest=d paint=i end
     end
-    flow:take(a)
     G.limbo=false
     spawn()
     place(at)
     flow.protect=flow.time+1.5
-    footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z),pick)
-    ui:message("УГНАНО  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
+    footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z),pick,how)
+    ui:message((how=="quiet" and "УГНАНО ТИХО" or "УГНАНО").."  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
 end
+-- R83: one of theirs. The bar on the roof works, the siren is a button; the traffic gives way to it like to any other
+function G.badge()
+    local kit=rig.kit if not kit or not kit.name then return end
+    for _,k in ipairs(rig.skin and rig.skin.parts or {}) do
+        if spec.doors and k.e.side and k.e.cat=="P" then k.part.Color=Color3.fromRGB(236,238,240)
+        elseif spec.army and k.e.cat=="C" then k.part.Color=Color3.fromRGB(52,56,42) k.part.Reflectance=.02 end
+    end
+    rig.bar=module("Chase").bar(rig.body,kit.name,rig.body.PrimaryPart.CFrame)
+    rig.barLit=nil
+    if G.glideForget then G.glideForget(rig.body) end
+end
+function street.sirenTick()
+    local on=G.sirenOn==true and rig~=nil and rig.bar~=nil and not street.on and not garage
+    if rig and rig.bar then
+        local Chase=module("Chase") local p=on and Chase.beat(now) or 0
+        if rig.barLit~=p then rig.barLit=p Chase.flash(rig.bar,p) end
+    end
+    local s=street.wail
+    if on then
+        if not s or not s.Parent then s=sound(1,8,.75,rig.body.PrimaryPart,true) s.Name="Siren" street.wail=s end
+        local me=street.me or {} street.me=me me.v=v
+        local list=flow.sirens if not list then list=street.alone or {} street.alone=list table.clear(list) flow.sirens=list end
+        list[#list+1]=me
+    elseif s then s:Destroy() street.wail=nil end
+end
+-- the prompts at their cars, five times a second
+function street.copDoors(x,z)
+    local best,bd
+    local lists={street.cops,chase.block and chase.block.cars or nil}
+    for n,list in pairs(lists) do for _,q in ipairs(list) do
+        local k=n==1 and q or q.cop
+        local ok,far=chase.takable(k,x,z)
+        if ok and street.copCar(k) and (not bd or far<bd) then best,bd=k,far end
+    end end
+    local pr=street.copPrompt
+    if not best then if pr and pr.Enabled then pr.Enabled=false end street.copBest=nil return end
+    if not pr or not pr.Parent then
+        pr=Instance.new("ProximityPrompt") pr.Name="HijackPolice" pr.Style=Enum.ProximityPromptStyle.Custom pr.HoldDuration=.8
+        pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.ActionText="Угнать" pr.Enabled=false
+        pr.Triggered:Connect(function() if street.copBest then street.takeCop(street.copBest) end end)
+        street.copPrompt=pr
+    end
+    if pr.Parent~=best.model.PrimaryPart then pr.Parent=best.model.PrimaryPart end
+    pr.ObjectText=best.unit=="army" and "Машина армии" or "Полицейская машина"
+    street.copBest=best
+    if not pr.Enabled then pr.Enabled=true end
+end
+-- which car of the list it is
+function street.copCar(k)
+    local kit=k.model:GetAttribute("Kit") or ""
+    local want=k.unit=="army" and "street_garmy" or kit:find("^gclass") and "street_gpolice" or kit=="police97_t3" and "street_police97" or kit=="police_t3" and "street_police" or nil
+    if not want then return end
+    for i,m in ipairs(Motors) do if m.id==want then return i end end
+end
+function street.takeCop(k)
+    local _,hrp=character()
+    if not street.on or street.menu or not hrp then return end
+    local ok,far=chase.takable(k,hrp.Position.X,hrp.Position.Z)
+    local pick=ok and far<16^2 and street.copCar(k)
+    if not pick then return end
+    local model=k.model
+    if street.copPrompt then street.copPrompt.Enabled=false street.copPrompt.Parent=nil end street.copBest=nil
+    local at=chase.steal(k) if not at then return end
+    G.sirenOn=true
+    street.seize(at,model,pick,"police")
+    ui:message((input.TouchEnabled and "УГНАНО  •  СИРЕНА: КНОПКА СПРАВА" or "УГНАНО  •  СИРЕНА: КЛАВИША H").."  •  ВСЕ УСТУПАЮТ",4,now)
+end
+-- R83: a parked car is locked. Its lock is picked by hand (module Lock)
+flow.onPick=function(p,obj)
+    local _,hrp=character()
+    if not street.on or street.menu or not hrp or not G.lock then return end
+    local pick=G.kindOf(obj,1) local m=Motors[pick]
+    local x,y,z=flow:bay(p)
+    if (hrp.Position-Vector3.new(x,y,z)).Magnitude>16 then return end
+    G.lock.open({level=G.lockOf(module("Life").value(m)),title=(m.title or m.name).." "..(m.series or ""),
+        there=function()
+            local _,r=character() local bx,by,bz=flow:bay(p)
+            return street.on and p.car==obj and r~=nil and (r.Position-Vector3.new(bx,by,bz)).Magnitude<20
+        end,
+        done=function(what)
+            if p.car~=obj then return end
+            local bx,by,bz,yaw=flow:bay(p)
+            if what=="open" then
+                street.seize({x=bx,y=by,z=bz,yaw=yaw},obj,pick,"quiet") flow:emptied(p)
+            elseif what=="lost" then
+                flow:hoot(p) footRemote:FireServer("alarm",Vector3.new(bx,by,bz)) ui:message("СРАБОТАЛА СИГНАЛИЗАЦИЯ  •  УХОДИТЕ",3,now)
+            end
+        end})
+end
+do local Lock=module("Lock") G.lock=Lock.client({G=G,player=player,street=street,input=input,run=run}) G.lockOf=Lock.of end
 local runAt=0
 local function runOver(hrp,x,z,yaw,speed,y)
     if y and math.abs(hrp.Position.Y-(y+3))>7 then return end -- e.g. you are upstairs in an apartment
@@ -1685,6 +1784,9 @@ local function streetTick(dt)
     if onFoot then local _,hrp=character() if hrp then tx,tz=hrp.Position.X,hrp.Position.Z end end
     street.top=spec and spec.top
     if not garage then chase.tick(dt,v,tx,tz,onFoot,clamp(player:GetAttribute("Wanted") or 0,0,5),now) elseif #street.cops>0 then chase.clear() end
+    street.sirenTick()
+    if outside then if now>(street.doorAt or 0) then street.doorAt=now+.2 street.copDoors(tx,tz) end
+    elseif street.copPrompt and street.copPrompt.Enabled then street.copPrompt.Enabled=false end
     G.safe("force",street.force.tick,dt,tx,tz,street.stars or 0)
 end
 -- Headlights: automatic (dusk to dawn) until the driver presses the button; then on or off as chosen (R49).
@@ -1891,7 +1993,7 @@ local function render(delta)
         end
         if G.career then score=score+G.career.chain(v,dt,contact,trial.active or trial.bench) end -- R55: the chain of good driving
         ui:update(v,spec,trial,score,now,dt)
-        ui:hopButton(G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0)
+        ui:hopButton(spec.police or G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
         if damageUi then damageUi(v,rig.skin,now) end
     end
     effects:tick(dt)

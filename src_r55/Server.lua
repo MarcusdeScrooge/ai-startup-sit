@@ -1235,7 +1235,7 @@ function Atelier.exitPoint(car,yaw,clear)
         if floor then return CFrame.new(pos.X,floor+3.45,pos.Z)*frame.Rotation end
     end
 end
-footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
+footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
     local root,h=rootOf(p)
     if op=="exit" then
         if not profile[p] then footRemote:FireClient(p,"note","ЗАГРУЖАЕМ ПРОФИЛЬ") return end
@@ -1284,7 +1284,14 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         p:SetAttribute("Stolen",type(car0)=="number" or nil)
         toCar(p)
         Wanted.changed(p,.5)
-        if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0) else Atelier.hustle.drop(p) end end
+        if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0,how) else Atelier.hustle.drop(p) end end
+        if how=="police" then Wanted.add(p,1,"police_car") end
+    elseif op=="alarm" and typeof(arg)=="Vector3" then -- R83: the last pick broke in the lock of a parked car
+        if not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>30 then return end
+        Atelier.alarmAt=Atelier.alarmAt or setmetatable({},{__mode="k"})
+        if os.clock()-(Atelier.alarmAt[p] or -99)<20 then return end
+        Atelier.alarmAt[p]=os.clock()
+        if stars(p)==0 then setStars(p,1) end
     elseif op=="hitbycar" and type(arg)=="number" and arg==arg then
         if not p:GetAttribute("OnFoot") or not h or os.clock()-(collisionAt[p] or 0)<1 then return end
         collisionAt[p]=os.clock()

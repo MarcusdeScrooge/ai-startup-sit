@@ -1149,13 +1149,15 @@ function Hustle.start(c)
         if not h then net:FireClient(p,"hot",nil) return end
         net:FireClient(p,"hot",{i=h.i,plate=h.plate,clean=h.clean,price=price(p),order=table.find(orders,h.i)~=nil})
     end
-    function Hustle.stolen(p,i)
+    local still=setmetatable({},{__mode="k"}) -- when somebody last took a car without a sound
+    function Hustle.stolen(p,i,how)
         local m=type(i)=="number" and Motors[i]
         if not m or m.auctionOnly then return end
         hot[p]={i=i,t=os.clock(),at=c.carAt[p],from=c.carAt[p],far=0,quiet=os.clock(),plate=string.format("%s%s%s %04d",
             string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),rnd:NextInteger(0,9999))}
-        -- the owner calls the police: a dear car brings two stars
-        c.setStars(p,math.max(c.stars(p),Life.value(m)>7000 and 2 or 1))
+        -- the owner calls the police: a dear car brings two stars. A lock picked quietly calls nobody (R83)
+        if how=="quiet" and os.clock()-(still[p] or -99)>8 then still[p]=os.clock()
+        else c.setStars(p,math.max(c.stars(p),Life.value(m)>7000 and 2 or 1)) end
         push(p)
     end
     function Hustle.isHot(p) return hot[p]~=nil end
@@ -6682,7 +6684,7 @@ local function frameOf(f) return CFrame.fromMatrix(V(f.p[1],f.p[2],f.p[3]),V(f.x
 local function vec(t) return V(t[1],t[2],t[3]) end
 -- nil where a car has no cabin
 function Cabin.new(G,rig,spec,color)
-    local d=Data[spec.id]
+    local d=Data[spec.cabin or spec.id]
     if not d or not d.kit then d=spec.asset and Data.cars[spec.asset] end -- R82: every car from the street has its own, no more borrowed ones
     if not d or not d.kit then return nil end
     local self={G=G,rig=rig,spec=spec,d=d,color=color,mods=G.mods,inside=false,age=0,clock=0,slow=9,night=0,yaw=0,sway=0,nod=0,hidden={}}
@@ -9062,6 +9064,31 @@ function Chase.new(c)
     end
     M.log=function() return M.stats end
 
+    -- ---------- somebody on foot takes one of their cars (R83) ----------
+    -- which of them can be taken: it stands or crawls, is no wreck and there is a car of that body to drive
+    function M.takable(k,x,z)
+        local cv=k.v
+        if k.dead or not k.model or k.guns and k.guns.burnt or not cv or abs(cv.speed)>14 or cv.tumble then return false end
+        local far=(cv.x-x)^2+(cv.z-z)^2
+        return far<30^2,far
+    end
+    function M.steal(k)
+        for i,q in ipairs(cops) do if q==k then
+            if not k.out then c.say("deploy",Vector3.new(k.v.x,k.v.y,k.v.z),k.v.yaw) end -- the crew jumps out
+            local at={x=k.v.x,y=k.v.y,z=k.v.z,yaw=k.v.yaw}
+            drop(i) spawnAt=max(spawnAt,now+4) orderAt=0
+            M.stats.stolen=(M.stats.stolen or 0)+1
+            return at
+        end end
+        local b=M.block
+        for i,q in ipairs(b and b.cars or {}) do if q.cop==k then
+            local at={x=q.x,y=q.y or 0,z=q.z,yaw=q.yaw}
+            q.gone=true table.remove(b.cars,i) release(k)
+            M.stats.stolen=(M.stats.stolen or 0)+1
+            return at
+        end end
+    end
+
     -- ---------- the road block ----------
     local blockAt=0
     function M.unblock()
@@ -9315,6 +9342,40 @@ function Chase.new(c)
     return M
 end
 
+-- R83: the working light bar, right where the body has its own; the same for theirs and for one that was stolen
+local BAR={police97_t3={w=3.4,y=5.12,z=1.15,h=.36,d=1.05},police_t3={w=4.15,y=5.34,z=1.40,h=.42,d=1.15},gclass_t3={w=4.7,y=6.99,z=.82,h=.34,d=1.05}}
+BAR.gclass_v3=BAR.gclass_t3
+function Chase.bar(m,kit,frame)
+    local b=BAR[kit] if not b then return nil end
+    local C,V=CFrame.new,Vector3.new
+    local function put(size,cf,color,material,name)
+        local p=Instance.new("Part") p.Name=name or "Bar"
+        p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false
+        p.Size=size p.CFrame=cf p.Color=color p.Material=material p.Parent=m
+        return p
+    end
+    local at=frame*C(0,b.y,b.z)
+    put(V(b.w+.24,.14,b.d+.14),at*C(0,-b.h/2-.05,0),Color3.fromRGB(18,18,20),Enum.Material.Metal)
+    put(V(b.w+.1,.07,b.d+.04),at*C(0,b.h/2+.03,0),Color3.fromRGB(24,25,28),Enum.Material.SmoothPlastic)
+    local lights={}
+    for i=1,4 do
+        local col=i<=2 and Color3.fromRGB(255,36,36) or Color3.fromRGB(40,90,255)
+        local p=put(V(b.w/4-.1,b.h,b.d),at*C((i-2.5)*b.w/4,0,0),col,Enum.Material.Neon,"Lens"..i)
+        local l=Instance.new("PointLight") l.Color=col l.Range=24 l.Brightness=0 l.Parent=p
+        p.Transparency=.72
+        lights[i]={part=p,light=l,red=i<=2}
+    end
+    put(V(.5,.2,.08),at*C(0,0,-b.d/2-.03),Color3.fromRGB(255,255,240),Enum.Material.Neon)
+    return lights
+end
+-- the rhythm of the lamps: 1 red, 2 blue, 0 dark
+function Chase.beat(now) local b=floor(now*10)%8 return (b==0 or b==2) and 1 or (b==4 or b==6) and 2 or 0 end
+function Chase.flash(lights,p)
+    for _,l in ipairs(lights) do
+        local on=p==(l.red and 1 or 2)
+        l.part.Transparency=on and 0 or p==-1 and .8 or .72 l.light.Brightness=on and 3.4 or 0
+    end
+end
 -- ===================================================================== on the player's device: bodies, lamps, sound
 -- c: G,R,D,Motors,flow,street,player,ui,scene,ny,sound,foot (remote),label,character,look
 function Chase.client(c)
@@ -9368,6 +9429,9 @@ function Chase.client(c)
             local panel=p:IsA("BasePart") and p:GetAttribute("Panel")
             if (panel=="DL" or panel=="DR") and (kit=="police_t3" or heavy) then p.Color=Color3.fromRGB(236,238,240) end
         end
+        m.Name="PoliceCar"
+        local bar=Chase.bar(m,kit,m:GetPivot())
+        if bar then return {model=m,lights=bar,serial=0} end
         local box,size=m:GetBoundingBox()
         local roof=m:GetPivot()*m:GetPivot():ToObjectSpace(box)*C(0,size.Y/2+.05,.6)
         local bar=part(m,V(min(5.4,size.X*.72),.32,1.1),roof,Color3.fromRGB(18,18,20),Enum.Material.Metal)
@@ -9380,7 +9444,6 @@ function Chase.client(c)
             lights[i]={part=p,light=l,red=i<=2}
         end
         part(m,V(.5,.2,.08),roof*C(0,.02,-.56),Color3.fromRGB(255,255,240),Enum.Material.Neon)
-        m.Name="PoliceCar"
         return {model=m,lights=lights,serial=0}
     end
     local params=RaycastParams.new()
@@ -9445,15 +9508,10 @@ function Chase.client(c)
             end)
         end,
         pose=function(cops,block,now)
-            local beat=floor(now*10)%8
-            local phase=(beat==0 or beat==2) and 1 or (beat==4 or beat==6) and 2 or 0
+            local phase=Chase.beat(now)
             local function lamps(k,p)
                 if k.lit==p then return end
-                k.lit=p
-                for _,l in ipairs(k.lights) do
-                    local on=p==(l.red and 1 or 2)
-                    l.part.Transparency=on and 0 or p==-1 and .8 or .72 l.light.Brightness=on and 3.4 or 0
-                end
+                k.lit=p Chase.flash(k.lights,p)
             end
             for _,k in ipairs(cops) do
                 local v=k.v
@@ -20807,6 +20865,223 @@ return Dents
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="NYD_Lock">
+        <Properties>
+          <string name="Name">Lock</string>
+          <ProtectedString name="Source"><![CDATA[-- R83: the lock of a parked car. A pick that is turned to and fro, a wrench that turns the cylinder. The cylinder gives way only as
+-- far as the pick is right; force it and the pick breaks. Quietly done nobody calls the police; with the last pick gone the alarm goes off.
+-- Lock.open{level=1..3,title=,done=function(ok)} ; the rules (Lock.new, L.step) know nothing of the screen and are tested without it.
+local Lock={PICKS=3}
+local min,max,abs,clamp,floor,pi=math.min,math.max,math.abs,math.clamp,math.floor,math.pi
+-- w: how exact the pick has to be (degrees, half), soft: how far away the cylinder still moves a little, stages: how many pins, life: seconds under force
+Lock.level={
+    {w=8,soft=44,stages=1,life=1.4,name="ПРОСТОЙ ЗАМОК"},
+    {w=6.5,soft=36,stages=2,life=1.2,name="ХОРОШИЙ ЗАМОК"},
+    {w=5,soft=30,stages=3,life=1.0,name="СЛОЖНЫЙ ЗАМОК"},
+}
+function Lock.new(level,random)
+    local q=Lock.level[clamp(floor(level or 1),1,3)]
+    local rnd=random or math.random
+    local L={q=q,stage=1,pick=0,turn=0,base=0,picks=Lock.PICKS,wear=0,time=0,broken=0}
+    local function pin(old) local a repeat a=-78+rnd()*156 until not old or abs(a-old)>30 return a end
+    L.goal=pin(0)
+    -- how far the cylinder can go with the pick where it is (0..1 of this stage)
+    function L.free() return clamp(1-(abs(L.pick-L.goal)-q.w)/q.soft,0,1) end
+    -- one frame: want = angle of the pick, force = the wrench is being turned. Returns what happened: "pin","open","break","lost"
+    function L.step(dt,want,force)
+        if L.over then return end
+        L.time+=dt
+        local span=90/q.stages
+        local rest=(L.stage-1)*span
+        if want and not (force and L.turn>rest+2) then L.pick=clamp(want,-90,90) end
+        L.strain=false
+        if force then
+            local stop=rest+span*L.free()
+            L.turn=min(stop,L.turn+dt*(L.turn<rest+4 and 150 or 95))
+            if L.turn>=rest+span-.01 then
+                L.wear=max(0,L.wear-.35)
+                if L.stage>=q.stages then L.over="open" L.turn=90 return "open" end
+                L.stage+=1 L.goal=pin(L.goal) return "pin"
+            elseif L.turn>=stop-.01 then
+                L.strain=true L.wear+=dt/q.life
+                if L.wear>=1 then
+                    L.wear=0 L.picks-=1 L.broken+=1 L.turn=rest
+                    if L.picks<=0 then L.over="lost" return "lost" end
+                    return "break"
+                end
+            end
+        else
+            L.turn=max(rest,L.turn-dt*260) L.wear=max(0,L.wear-dt*.12)
+        end
+    end
+    return L
+end
+-- which lock a car has: by what the fence pays for it
+function Lock.of(value) return value<5200 and 1 or value<9500 and 2 or 3 end
+
+-- ===================================================================== on the screen
+-- c: G,player,street,input,run
+function Lock.client(c)
+    local street,player,input=c.street,c.player,c.input
+    local K={}
+    local U,V2=UDim2.fromOffset,Vector2.new
+    local function rgb(h) return Color3.fromRGB(floor(h/65536)%256,floor(h/256)%256,h%256) end
+    local ink,line,paper,dim,amber,green,red=0x0C1118,0x2B3645,0xF4F8FC,0x9DB0C2,0xFFB03A,0x86E58C,0xFF5A4A
+    local mid,black=Enum.TextXAlignment.Center,Enum.Font.GothamBlack
+    local function box(parent,x,y,w,h,color,alpha,round,class)
+        local q=Instance.new(class or "Frame") q.BorderSizePixel=0 q.Position=U(x,y) q.Size=U(w,h) q.BackgroundColor3=rgb(color or ink) q.BackgroundTransparency=alpha or 0
+        if round then local u=Instance.new("UICorner") u.CornerRadius=round>=1 and round<2 and UDim.new(.5,0) or UDim.new(0,round) u.Parent=q end q.Parent=parent return q
+    end
+    local function disc(parent,x,y,r,color,alpha) local q=box(parent,x,y,2*r,2*r,color,alpha,1) q.AnchorPoint=V2(.5,.5) return q end
+    local function shade(q,a,b,rot) local g=Instance.new("UIGradient") g.Rotation=rot or 90 g.Color=ColorSequence.new(rgb(a),rgb(b)) g.Parent=q return g end
+    local function edge(q,color,t,alpha) local s=Instance.new("UIStroke") s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Color=rgb(color) s.Thickness=t s.Transparency=alpha or 0 s.Parent=q return s end
+    local function text(parent,x,y,w,h,msg,size,color,align,font)
+        local t=box(parent,x,y,w,h,ink,1,nil,"TextLabel") t.Font=font or Enum.Font.GothamBold t.Text=msg t.TextSize=size t.TextColor3=rgb(color or paper) t.TextXAlignment=align or Enum.TextXAlignment.Left return t
+    end
+    local function sound(id,vol,speed)
+        local s=Instance.new("Sound") s.SoundId=id s.Volume=vol s.PlaybackSpeed=speed or 1 s.Parent=game:GetService("SoundService") s:Play() game:GetService("Debris"):AddItem(s,3)
+    end
+    local CLICK,PING,SNAP="rbxasset://sounds/clickfast.wav","rbxasset://sounds/electronicpingshort.wav","rbxasset://sounds/snap.mp3"
+    local function buzz(power,time) pcall(function() local H=game:GetService("HapticService") H:SetMotor(Enum.UserInputType.Gamepad1,Enum.VibrationMotor.Small,power) task.delay(time,function() pcall(function() H:SetMotor(Enum.UserInputType.Gamepad1,Enum.VibrationMotor.Small,0) end) end) end) end
+    function K.close(why)
+        local g=K.game if not g then return end
+        K.game=nil for _,l in ipairs(g.links) do l:Disconnect() end
+        g.gui:Destroy() street.menu=false
+        if g.o.done then g.o.done(why or "left") end
+    end
+    -- o: level, title, done(result) with "open","lost","left"; there() false = the car is out of reach
+    function K.open(o)
+        if K.game then K.close("left") end
+        local L=Lock.new(o.level)
+        local g={o=o,L=L,links={},want=0,force=false,keys={},ticked=0} K.game=g
+        street.menu=true if street.clearInput then street.clearInput() end
+        local gui=Instance.new("ScreenGui") gui.Name="NYDLock" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=62 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=player:WaitForChild("PlayerGui") g.gui=gui
+        local back=box(gui,0,0,0,0,0x05070A,.13,nil,"TextButton") back.Text="" back.AutoButtonColor=false back.Size=UDim2.fromScale(1,1) back.Active=true back.Modal=true back.Selectable=false
+        local base=box(back,0,0,0,0,ink,1) base.AnchorPoint=V2(.5,.5) base.Position=UDim2.fromScale(.5,.5)
+        local scale=Instance.new("UIScale") scale.Parent=base
+        -- ---------- the plate round the lock
+        local lock=box(base,0,0,460,460,ink,1) lock.AnchorPoint=V2(.5,.5) g.lock=lock
+        local plate=disc(lock,230,230,196,0xFFFFFF) shade(plate,0x59626E,0x262C35,72) edge(plate,0x0A0D12,5)
+        local rim=disc(lock,230,230,182,0xFFFFFF) shade(rim,0x2A313B,0x6B7684,72)
+        local face=disc(lock,230,230,172,0xFFFFFF) shade(face,0x4A535F,0x1E242C,72) edge(face,0x0A0D12,2,.3)
+        for i=0,3 do local a=pi/4+i*pi/2 local s=disc(lock,230+math.cos(a)*184,230+math.sin(a)*184,0,0x000000) s.Visible=false end
+        -- marks where the pick can stand
+        g.marks={}
+        for i=-9,9 do
+            local a=math.rad(i*10) local long=i%3==0
+            local m=box(lock,230+math.sin(a)*(long and 156 or 160),230-math.cos(a)*(long and 156 or 160),long and 4 or 3,long and 18 or 10,0xC7D2DE,long and .35 or .6,2) m.AnchorPoint=V2(.5,.5) m.Rotation=i*10 g.marks[#g.marks+1]=m
+        end
+        -- ---------- the cylinder with the keyway; everything on it turns
+        local well=disc(lock,230,230,112,0x080A0E) edge(well,0x7F8B99,2,.55)
+        local cyl=box(lock,230,230,208,208,ink,1) cyl.AnchorPoint=V2(.5,.5) g.cyl=cyl
+        local brass=disc(cyl,104,104,102,0xFFFFFF) shade(brass,0xD9C08A,0x7A6234,60) edge(brass,0x3E3017,3)
+        local inner=disc(cyl,104,104,88,0xFFFFFF) shade(inner,0xB89B62,0xE2CB97,60) edge(inner,0x5D4A26,1.5,.4)
+        for i=0,5 do local a=i*pi/3+.26 local s=disc(cyl,104+math.cos(a)*74,104+math.sin(a)*74,4,0x5D4A26,.25) s.ZIndex=2 end
+        local slot=box(cyl,104,104,26,118,0x0A0806,0,9) slot.AnchorPoint=V2(.5,.5) edge(slot,0x3E3017,3)
+        local notch=box(cyl,104-22,84,20,20,0x0A0806,0,5) notch.AnchorPoint=V2(0,.5)
+        local notch2=box(cyl,104+2,122,20,16,0x0A0806,0,5) notch2.AnchorPoint=V2(0,.5)
+        -- the wrench sits in the lower end of the keyway and turns with it
+        local wrench=box(cyl,104,152,14,150,0xFFFFFF,0,5) wrench.AnchorPoint=V2(.5,0) shade(wrench,0xE7EDF4,0x7D8896,0) edge(wrench,0x1C222A,2,.2)
+        local bend=box(cyl,104,296,86,14,0xFFFFFF,0,5) bend.AnchorPoint=V2(0,.5) bend.Position=U(97,298) shade(bend,0xE7EDF4,0x7D8896,90) edge(bend,0x1C222A,2,.2)
+        -- ---------- the pick: turns about the middle of the lock
+        local arm=box(lock,230,230,40,470,ink,1) arm.AnchorPoint=V2(.5,.5) g.arm=arm arm.ZIndex=5
+        local steel=box(arm,20,20,9,214,0xFFFFFF,0,4) steel.AnchorPoint=V2(.5,0) shade(steel,0xF4F8FC,0x8693A3,0) edge(steel,0x141A22,1.5,.1) steel.ZIndex=5
+        local tip=disc(arm,20,234,7,0xF4F8FC) edge(tip,0x141A22,1.5,.1) tip.ZIndex=5
+        local grip=box(arm,20,-46,26,92,0xFFFFFF,0,9) grip.AnchorPoint=V2(.5,0) shade(grip,0x8A2F2A,0x4C1614,0) edge(grip,0x1A0807,2) grip.ZIndex=5
+        for i=0,4 do local r=box(grip,3,18+i*13,20,4,0x2A0C0B,.2,2) r.ZIndex=6 end
+        g.grip=grip g.steel=steel
+        -- ---------- words, picks left, buttons
+        local head=box(base,0,0,460,112,ink,1) g.head=head
+        local title=text(head,0,0,460,30,o.title or "МАШИНА",24,paper,mid,black) title.TextTruncate=Enum.TextTruncate.AtEnd
+        local kind=text(head,0,31,460,20,L.q.name,15,dim,mid) g.kind=kind
+        g.left={} for i=1,Lock.PICKS do
+            local p=box(head,230-(Lock.PICKS*46)/2+(i-1)*46+4,62,38,10,0xFFFFFF,0,4) shade(p,0xF4F8FC,0x8693A3,90) local h=box(p,0,0,14,10,0x8A2F2A,0,4) g.left[i]={p=p,h=h}
+        end
+        g.pins={} for i=1,L.q.stages do local d=disc(head,230-(L.q.stages-1)*13+(i-1)*26,96,7,line) edge(d,dim,1.5,.3) g.pins[i]=d end
+        local tell=text(base,0,0,460,22,"",16,amber,mid) g.tell=tell
+        local turn=box(base,0,0,210,210,amber,.04,1,"TextButton") turn.Text="ПОВЕРНУТЬ" turn.Font=black turn.TextSize=24 turn.TextColor3=rgb(0x14181F) turn.AutoButtonColor=false turn.Selectable=false turn.Name="Turn" g.turnButton=turn edge(turn,0xFFE0A8,4,.35)
+        local quit=box(base,0,0,132,46,line,.1,14,"TextButton") quit.Text="УЙТИ" quit.Font=black quit.TextSize=17 quit.TextColor3=rgb(paper) quit.Name="Leave" quit.Selectable=false quit.Activated:Connect(function() K.close("left") end)
+        local hint=text(base,0,0,460,40,"",15,dim,mid) hint.TextWrapped=true g.hint=hint
+        function g.place()
+            local s=workspace.CurrentCamera.ViewportSize if s.X<2 then return end
+            g.size=s local vert=s.X<s.Y*1.05
+            local k=vert and min(s.X/560,s.Y/940) or min(s.X/1080,s.Y/640) scale.Scale=k
+            base.Size=vert and U(560,940) or U(1080,640)
+            local lx,ly=vert and 280 or 540,vert and 410 or 352
+            lock.Position=U(lx,ly) head.Position=U(lx-230,vert and 40 or 14) tell.Position=U(lx-230,ly+(vert and 246 or 252))
+            turn.Position=vert and U(175,712) or U(830,300) quit.Position=vert and U(414,0) or U(24,24)
+            hint.Position=vert and U(50,664) or U(30,500) hint.Size=vert and U(460,40) or U(270,90)
+            hint.Text=input.TouchEnabled and "Ведите пальцем вокруг замка: отмычка ищет место. Потом держите «ПОВЕРНУТЬ»." or "Мышь или A и D: отмычка ищет место. Пробел или кнопка: повернуть."
+        end
+        g.place()
+        -- ---------- hands
+        local function aim(p)
+            local at,sz=lock.AbsolutePosition,lock.AbsoluteSize local x,y=p.X-(at.X+sz.X/2),p.Y-(at.Y+sz.Y/2)
+            if x*x+y*y<(sz.X*.06)^2 then return end
+            if y>0 then y=-y*.15 end -- below the lock the finger still moves it from side to side
+            g.want=clamp(math.deg(math.atan2(x,-y)),-90,90)
+        end
+        local function link(s,f) g.links[#g.links+1]=s:Connect(f) end
+        link(turn.InputBegan,function(io) local t=io.UserInputType if t==Enum.UserInputType.Touch or t==Enum.UserInputType.MouseButton1 then g.hold=io g.force=true end end)
+        link(input.InputEnded,function(io)
+            if io==g.hold or g.hold and io.UserInputType==Enum.UserInputType.MouseButton1 then g.hold=nil g.force=false end
+            if io==g.drag then g.drag=nil end
+            g.keys[io.KeyCode]=nil if io.KeyCode==Enum.KeyCode.Space or io.KeyCode==Enum.KeyCode.E or io.KeyCode==Enum.KeyCode.ButtonA or io.KeyCode==Enum.KeyCode.ButtonR2 then g.force=false end
+        end)
+        link(back.InputBegan,function(io) if io.UserInputType==Enum.UserInputType.Touch and io~=g.hold and not g.drag then g.drag=io aim(io.Position) end end)
+        link(input.InputChanged,function(io)
+            if io==g.drag then aim(io.Position)
+            elseif io.UserInputType==Enum.UserInputType.MouseMovement and not g.force then aim(io.Position)
+            elseif io.KeyCode==Enum.KeyCode.Thumbstick1 and not g.force then if abs(io.Position.X)>.25 then g.stick=io.Position.X else g.stick=nil end end
+        end)
+        link(input.InputBegan,function(io)
+            local k=io.KeyCode g.keys[k]=true
+            if k==Enum.KeyCode.Space or k==Enum.KeyCode.E or k==Enum.KeyCode.ButtonA or k==Enum.KeyCode.ButtonR2 then g.force=true
+            elseif k==Enum.KeyCode.Escape or k==Enum.KeyCode.ButtonB or k==Enum.KeyCode.Q then K.close("left") end
+        end)
+        K.tick(0)
+        return g
+    end
+    function K.tick(dt)
+        local g=K.game if not g then return end
+        local L=g.L
+        if g.o.there and not g.o.there() then K.close("left") return end
+        if workspace.CurrentCamera.ViewportSize~=g.size then g.place() end
+        if g.finish then
+            g.finish-=dt if g.finish<=0 then K.close(L.over) end
+        else
+            local side=((g.keys[Enum.KeyCode.D] or g.keys[Enum.KeyCode.Right]) and 1 or 0)-((g.keys[Enum.KeyCode.A] or g.keys[Enum.KeyCode.Left]) and 1 or 0)+(g.stick or 0)
+            if side~=0 then g.want=clamp(g.want+side*dt*70,-90,90) end
+            local old=L.pick
+            local what=L.step(dt,L.pick+clamp(g.want-L.pick,-420*dt,420*dt),g.force)
+            -- the pins are heard: the nearer the pick to its place, the lower and louder they click
+            g.ticked+=abs(L.pick-old)
+            if g.ticked>5 then g.ticked=0 local near=clamp(1-(abs(L.pick-L.goal)-L.q.w)/40,0,1) sound(CLICK,.12+.5*near^3,1.75-.8*near) end
+            if what=="pin" then sound(CLICK,.9,.7) sound(PING,.22,1.2) g.force=g.hold~=nil g.say,g.sayTill="ШТИФТ ВСТАЛ, ЕЩЁ "..(L.q.stages-L.stage+1),L.time+1.4
+            elseif what=="break" then sound(SNAP,.9,1.25) buzz(1,.2) g.snap=.45 g.force=false g.hold=nil g.say,g.sayTill="ОТМЫЧКА СЛОМАНА  •  ОСТАЛОСЬ "..L.picks,L.time+1.8
+            elseif what=="lost" then sound(SNAP,.9,1.1) buzz(1,.4) g.snap=.45 g.finish=.75 g.say,g.sayTill="ОТМЫЧКИ КОНЧИЛИСЬ  •  СИГНАЛИЗАЦИЯ",1e9
+            elseif what=="open" then sound(CLICK,1,.55) sound(PING,.4,1.5) g.finish=.6 g.say,g.sayTill="ОТКРЫТО",1e9 end
+            if L.strain and L.time>(g.creak or 0) then g.creak=L.time+.09 sound(CLICK,.25+.3*L.wear,.45+.25*L.wear) buzz(.35+.5*L.wear,.08) end
+        end
+        g.snap=g.snap and g.snap-dt>0 and g.snap-dt or nil
+        local shake=L.strain and math.sin(os.clock()*85)*(1.2+3*L.wear) or 0
+        local gone=g.snap~=nil or L.over=="lost"
+        g.arm.Rotation=L.pick+shake+(gone and 26 or 0)
+        g.steel.BackgroundTransparency=gone and .55 or 0
+        g.steel.BackgroundColor3=rgb(0xFFFFFF):Lerp(rgb(red),L.strain and clamp(L.wear*1.1,0,1) or L.wear*.55)
+        g.cyl.Rotation=L.turn+(L.strain and math.sin(os.clock()*70)*.8 or 0)
+        for i,p in ipairs(g.left) do local on=i<=L.picks p.p.BackgroundTransparency=on and 0 or .82 p.h.BackgroundTransparency=on and 0 or .82 end
+        for i,p in ipairs(g.pins) do p.BackgroundColor3=rgb((i<L.stage or L.over=="open") and green or i==L.stage and amber or line) end
+        g.turnButton.BackgroundTransparency=g.force and 0 or .1 g.turnButton.TextSize=g.force and 22 or 24
+        g.tell.Text=L.time<(g.sayTill or 0) and g.say or "" g.hint.Visible=g.tell.Text=="" g.tell.TextColor3=rgb(L.over=="open" and green or (L.over=="lost" or gone) and red or amber)
+    end
+    c.run.RenderStepped:Connect(function(dt) if K.game then c.G.safe("lock",K.tick,min(dt,.1)) end end)
+    return K
+end
+return Lock
+]]></ProtectedString>
+        </Properties>
+      </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Motors</string>
@@ -20969,6 +21244,14 @@ end
 table.insert(M,like(4,{name="VXR",title="VALLSTEN",series="VXR",kind="5.0 V8 BITURBO   /   RWD   /   7 DCT",color=5,asset="r64_vxr",id="r64_vxr",price=820000,mass=1360,class=2,sourceCabin=true,fixedLivery=true,sourceMeshes=53,steal=false,
     workshop={upholstery=true,cabintrim=true,rim=true,caliper=true,aerotrim=false,hood=false,boot=false},
     top=380,accel=76,grip=1.20,slide=.97,red=8250,tone=1.13,gears={65,112,166,220,272,326,380},rad=1.196,track=3.054,axle=4.758,belly=.35,eye=3.34,seat=.25,spokes=5,accent=0xE2B02B}))
+-- R83: what the police drive and one can take from them. Append only. police: light bar, siren, white doors where the body has paint.
+for _,m in ipairs(M) do if m.id=="street_police" or m.id=="street_police97" then m.police=true end end
+for _,q in ipairs({{id="street_gpolice",title="MERZEN",series="POLICE 63",paint=0x15181F,fence=16500,doors=true},{id="street_garmy",title="MERZEN",series="ARMY 63",paint=0x4B5238,fence=18000,army=true}}) do
+    q.name="GELANDE" q.kind="МАШИНА С УЛИЦЫ" q.cabin="gelande" q.police=true q.street=true q.hidden=true q.steal=false q.price=0 q.color=1 q.asset="gclass"
+    for i,m in ipairs(M) do if m.id=="gelande" then for k,v in pairs(m) do if q[k]==nil then q[k]=v end end end end
+    q.class=nil
+    table.insert(M,q)
+end
 -- R63: source-only imports must never be sold or presented using the procedural fallback.
 -- Same readiness rule on the server and client; does not change hidden/owned or persisted car IDs.
 -- Modern Content properties are readable at runtime; legacy Map strings are Plugin Security.
@@ -33200,6 +33483,63 @@ end
         if #parkingCandidates>1 then table.sort(parkingCandidates) end -- preserve original pool/style/ray decisions
         return parkingCandidates,false
     end
+    -- On foot you can pull the driver out of a slow or stopped car, or pick the lock of a parked one (R83)
+    local function grab(obj)
+        local root=obj.PrimaryPart
+        if not root then return end
+        local pr=root:FindFirstChild("Hijack")
+        if pr then return pr end
+        pr=Instance.new("ProximityPrompt")
+        pr.Name="Hijack" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Угнать" pr.ObjectText="Машина" pr.HoldDuration=.5
+        pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
+        pr.Triggered:Connect(function()
+            for _,b in ipairs(flow.cars) do
+                if b.obj==obj and b.cash then b.cash.hit=true return end
+                if b.obj==obj and not b.wreck and math.abs(b.velocity)<30 and flow.onHijack then flow.onHijack(b,obj) return end
+            end
+            for i in pairs(activeParking) do
+                local p=parked[i]
+                if p.car==obj and flow.onPick then flow.onPick(p,obj) return end
+            end
+        end)
+        pr.Parent=root
+        return pr
+    end
+    local function offer(obj,on,action,name)
+        local pr=obj.PrimaryPart and obj.PrimaryPart:FindFirstChild("Hijack") or on and grab(obj)
+        if not pr then return end
+        if on and pr.ActionText~=action then pr.ActionText=action pr.ObjectText=name end
+        if pr.Enabled~=on then pr.Enabled=on end
+    end
+    -- the bay is empty for a while: its car has been stolen
+    function flow:emptied(p)
+        if not p.car then return end
+        p.away=self.time+420
+        p.hoot=nil
+        if p.solid then p.solid=nil solid(p.car,false) end
+        offer(p.car,false)
+        G.shelve(p.car,parent)
+        if p.body then p.body.gone=true p.body=nil if p.temp then R.space.clear(p.temp) p.temp=nil end mendCar(p.car,true) end
+        if p.box then p.box.off=true end
+        local key=p.car:GetAttribute("TrafficStyle") or 0
+        local bin=self.pool[key] or {} self.pool[key]=bin bin[#bin+1]=p.car
+        p.car=nil p.jammed=nil
+        for i in pairs(activeParking) do if parked[i]==p then activeParking[i]=nil end end
+        parkingRevision+=1
+    end
+    function flow:pickFor(obj) for i in pairs(activeParking) do if parked[i].car==obj and self.onPick then self.onPick(parked[i],obj) return true end end end
+    -- where a parked car stands now (it may have been pushed)
+    function flow:bay(p) local k=p.body return k and k.x or p.x,k and k.y or p.y or .08,k and k.z or p.z,k and k.yaw or p.yaw end
+    -- the alarm of a car: horn and blinkers, twelve seconds
+    function flow:hoot(p) p.hoot=self.time+12 p.hootAt=0 p.jammed=self.time+90 end
+    local function hooting(p,time)
+        if time<(p.hootAt or 0) then return end
+        p.hootAt=time+.42 p.blink=not p.blink
+        local over=time>p.hoot
+        if over then p.blink=false p.hoot=nil end
+        G.blinker(p.car,"Left",p.blink) G.blinker(p.car,"Right",p.blink)
+        if p.blink and G.honk then G.honk({obj=p.car,id=3}) end
+    end
     local function parking(v)
         -- parked cars use the same pool of finished bodies as the street
         local radius=150+G.quality*50 local range=radius^2
@@ -33211,7 +33551,7 @@ end
             local p=parked[i]
             local b=p.body
             local dist=(v.x-(b and b.x or p.x))^2+(v.z-(b and b.z or p.z))^2
-            if dist<range and not p.car and made<1 and (flow.time<(flow.fill or 0) or dist>range*.8 or looking(flow,p,dist)==false) then
+            if dist<range and not p.car and made<1 and flow.time>(p.away or 0) and (flow.time<(flow.fill or 0) or dist>range*.8 or looking(flow,p,dist)==false) then
                 local n,most=0,nil
                 for style,bin in pairs(flow.pool) do
                     n+=#bin
@@ -33237,6 +33577,8 @@ end
             elseif p.car then -- somebody on foot cannot walk through it
                 local near=flow.footMode==true and dist<90^2
                 if near~=(p.solid==true) then p.solid=near or nil solid(p.car,near) end
+                if p.hoot then hooting(p,flow.time) end
+                offer(p.car,flow.footMode==true and dist<30^2 and not (p.jammed and flow.time<p.jammed) and not (p.body and (p.body.roll or p.body.guns and p.body.guns.burnt)),"Вскрыть замок","Закрытая машина")
 end
         end
     end
@@ -33274,6 +33616,7 @@ end
         local bin=column[iz] or {} column[iz]=bin bin[#bin+1]=i
     end
     -- Test/profile hooks are read-only; validate the exact relevant sequence against the old full scan.
+    function flow:bays() return parked end
     function flow:parkingVisits() return #parked,lastParkingVisits,parkingHits,parkingMisses end
     function flow:parkingIndexCheck(v,q)
         local radius=150+q*50 local range=radius^2
@@ -33789,19 +34132,7 @@ for key,list in pairs(flow.pool)do if#list>0 and key~=40 then obj=take(list,fals
         if not a.cash and a.kind~=9 then a.mass=weigh(obj) or a.mass end
         G.fetch(obj,parent)
 a.driverVisualObj=obj a.driverVisualFlow=flow
-        if obj.PrimaryPart and not obj.PrimaryPart:FindFirstChild("Hijack") then
-            -- On foot you can pull the driver out: hold the prompt next to a slow or stopped car.
-            local pr=Instance.new("ProximityPrompt")
-            pr.Name="Hijack" pr.Style=Enum.ProximityPromptStyle.Custom pr.ActionText="Угнать" pr.ObjectText="Машина" pr.HoldDuration=.5
-            pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.Enabled=false
-            pr.Triggered:Connect(function()
-                for _,b in ipairs(flow.cars) do
-                    if b.obj==obj and b.cash then b.cash.hit=true return end
-                    if b.obj==obj and not b.wreck and math.abs(b.velocity)<30 and flow.onHijack then flow.onHijack(b,obj) return end
-                end
-            end)
-            pr.Parent=obj.PrimaryPart
-        end
+        grab(obj)
         return true
     end
     -- Plan in lane space at 10 Hz. Rendering distance never gates the right of way.
@@ -34928,8 +35259,7 @@ local roll=unavailable(a)and 0 or math.min(1,a.velocity/22)*(a.kind==9 and 2.4 o
                 if near~=(a.solid==a.obj) then a.solid=near and a.obj or nil solid(a.obj,near) end
             end
             if a.obj and a.obj.PrimaryPart then
-                local pr=a.obj.PrimaryPart:FindFirstChild("Hijack")
-                if pr then pr.Enabled=self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck end
+                offer(a.obj,self.footMode==true and dist<30^2 and math.abs(a.velocity)<30 and not a.wreck,"Угнать","Машина")
             end
             if a.kind==9 then dist=math.min(dist,(seen-1)^2) if a.wreck and self.time>(a.wreckUntil or 0)-19 then a.wreck=nil end end
             seen*=self.reach
@@ -35148,6 +35478,8 @@ local VOICE={
 }
 -- Auction finish is the same open-top car and has the same engine, not another voice.
 VOICE.r64_velaro_notte=VOICE.r63_velaro
+VOICE.street_gpolice=VOICE.gelande VOICE.street_garmy=VOICE.gelande -- R83
+VOICE.street_police={"us8",.96,.9,2,0,-2,"deep",.2} VOICE.street_police97={"us8",.99,.92,2,1,-1,"deep",.2}
 Mixer.VOICE=VOICE
 local STREET={{"i4",.95,.7,1,0,-4,"hard",.05},{"i4",.88,.72,2,0,-5,"hard",.05},{"six",.85,.7,1,-1,-5,"hard",.05},{"us8",.95,.8,2,0,-4,"deep",.1}}
 function Mixer.voice(s)
@@ -35912,7 +36244,7 @@ function UI.create(G,player,input,R,palette,action)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
-    function ui:hopButton(on,mode) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on if ui.onHop then ui.onHop() end end local t=mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    function ui:hopButton(on,mode,text) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on if ui.onHop then ui.onHop() end end local t=text or mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
     ui.menuFrame=menu
     ui.clock=time
     ui.mapClock=mapClock
@@ -38660,7 +38992,7 @@ function Atelier.exitPoint(car,yaw,clear)
         if floor then return CFrame.new(pos.X,floor+3.45,pos.Z)*frame.Rotation end
     end
 end
-footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
+footRemote.OnServerEvent:Connect(function(p,op,arg,car0,how)
     local root,h=rootOf(p)
     if op=="exit" then
         if not profile[p] then footRemote:FireClient(p,"note","ЗАГРУЖАЕМ ПРОФИЛЬ") return end
@@ -38709,7 +39041,14 @@ footRemote.OnServerEvent:Connect(function(p,op,arg,car0)
         p:SetAttribute("Stolen",type(car0)=="number" or nil)
         toCar(p)
         Wanted.changed(p,.5)
-        if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0) else Atelier.hustle.drop(p) end end
+        if Atelier.hustle then if type(car0)=="number" then Atelier.hustle.stolen(p,car0,how) else Atelier.hustle.drop(p) end end
+        if how=="police" then Wanted.add(p,1,"police_car") end
+    elseif op=="alarm" and typeof(arg)=="Vector3" then -- R83: the last pick broke in the lock of a parked car
+        if not p:GetAttribute("OnFoot") or not root or (root.Position-arg).Magnitude>30 then return end
+        Atelier.alarmAt=Atelier.alarmAt or setmetatable({},{__mode="k"})
+        if os.clock()-(Atelier.alarmAt[p] or -99)<20 then return end
+        Atelier.alarmAt[p]=os.clock()
+        if stars(p)==0 then setStars(p,1) end
     elseif op=="hitbycar" and type(arg)=="number" and arg==arg then
         if not p:GetAttribute("OnFoot") or not h or os.clock()-(collisionAt[p] or 0)<1 then return end
         collisionAt[p]=os.clock()
@@ -39712,7 +40051,8 @@ local function spawn()
     car=G.group(nil,"Driver")
     if not (G.works and G.works.open) then G.mods=G.works and G.works.mine(spec.id) or nil end
     spec=G.tune(spec,G.mods) -- R58: engine, gearbox, brakes, tyres, exhaust
-    rig=Cars.build(G,spec,palette[paint],Shell,module("CoachMesh"),garage)
+    rig=Cars.build(G,spec,spec.police and spec.paint or palette[paint],Shell,module("CoachMesh"),garage)
+    if spec.police and G.badge then G.safe("police rig",G.badge) end -- R83: light bar, white doors
     if G.workshopCapture and G.workshopCaptureThread==coroutine.running() then rig.workshopRecords=G.workshopCapture rig.workshopID=spec.id end
     rig.low=G.lowerBy(G.mods)
     rig:place(car)
@@ -40320,7 +40660,7 @@ command=function(key)
     elseif key=="garage" then if trial.bench or not G.estate then toGarage() else G.estate.home() end
     elseif key=="music" then if G.radio then G.radio.toggle() end
     elseif key=="settings" then if G.estate then G.estate.settings() end
-    elseif key=="hop" then if G.works then G.works.cycle(spec,v.speed) end
+    elseif key=="hop" then if spec.police then G.sirenOn=not G.sirenOn elseif G.works then G.works.cycle(spec,v.speed) end
     elseif key=="map" then if G.openMap then G.openMap() end
     elseif key=="lamps" then
         G.lampChoice=not headlamps()
@@ -40629,7 +40969,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R82" versionTag.Parent=hud
+versionTag.Text="NYD R83" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -40876,7 +41216,7 @@ street.force=module("Force").client(G,street,chase,scene)
 G.onEnterCar=function() if street.on and footRemote then footRemote:FireServer("enter") end end
 -- Hijack: the traffic car becomes your car (closest model of your garage), the traffic actor leaves the street.
 local hijackMap={}
-for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
+for i,s in ipairs(Motors) do if s.asset and not s.auctionOnly and not s.cabin then hijackMap[s.asset.."_t3"]=i hijackMap[s.asset.."_v3"]=i end end
 -- R80: crashes of others (street cars, patrol cars, a wreck that rolls over the road) are heard and seen where they happen
 flow.onKnock=function(at,power,kind,slip)
     local d=(at-camera.CFrame.Position).Magnitude
@@ -40890,9 +41230,18 @@ flow.onHijack=function(a,obj)
     if not street.on then return end
     local _,hrp=character()
     if street.menu or not hrp or (hrp.Position-Vector3.new(a.x,a.y,a.z)).Magnitude>16 then return end
-    local kind=obj:GetAttribute("Kit") or ""
-    local pick=hijackMap[kind] or hijackMap[kind:gsub("_lod$","")] or ((a.id or 1)%4+1)
+    local pick=G.kindOf(obj,a.id)
     local at={x=a.x,y=a.y,z=a.z,yaw=a.yaw}
+    flow:take(a)
+    street.seize(at,obj,pick)
+end
+-- which car of the list a body in the street is
+function G.kindOf(obj,id)
+    local kind=obj:GetAttribute("Kit") or ""
+    return hijackMap[kind] or hijackMap[kind:gsub("_lod$","")] or ((id or 1)%4+1)
+end
+-- how: nil = out of the traffic, "quiet" = a lock picked without noise, "police" = one of theirs (R83)
+function street.seize(at,obj,pick,how)
     index=pick
     G.stolen=true G.rims=1
     local nearest=math.huge
@@ -40903,14 +41252,103 @@ flow.onHijack=function(a,obj)
         local d=(col.R-actual.R)^2+(col.G-actual.G)^2+(col.B-actual.B)^2
         if d<nearest then nearest=d paint=i end
     end
-    flow:take(a)
     G.limbo=false
     spawn()
     place(at)
     flow.protect=flow.time+1.5
-    footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z),pick)
-    ui:message("УГНАНО  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
+    footRemote:FireServer("hijack",Vector3.new(at.x,at.y,at.z),pick,how)
+    ui:message((how=="quiet" and "УГНАНО ТИХО" or "УГНАНО").."  •  "..((Motors[pick].title or Motors[pick].name).." "..Motors[pick].series),2.6,now)
 end
+-- R83: one of theirs. The bar on the roof works, the siren is a button; the traffic gives way to it like to any other
+function G.badge()
+    local kit=rig.kit if not kit or not kit.name then return end
+    for _,k in ipairs(rig.skin and rig.skin.parts or {}) do
+        if spec.doors and k.e.side and k.e.cat=="P" then k.part.Color=Color3.fromRGB(236,238,240)
+        elseif spec.army and k.e.cat=="C" then k.part.Color=Color3.fromRGB(52,56,42) k.part.Reflectance=.02 end
+    end
+    rig.bar=module("Chase").bar(rig.body,kit.name,rig.body.PrimaryPart.CFrame)
+    rig.barLit=nil
+    if G.glideForget then G.glideForget(rig.body) end
+end
+function street.sirenTick()
+    local on=G.sirenOn==true and rig~=nil and rig.bar~=nil and not street.on and not garage
+    if rig and rig.bar then
+        local Chase=module("Chase") local p=on and Chase.beat(now) or 0
+        if rig.barLit~=p then rig.barLit=p Chase.flash(rig.bar,p) end
+    end
+    local s=street.wail
+    if on then
+        if not s or not s.Parent then s=sound(1,8,.75,rig.body.PrimaryPart,true) s.Name="Siren" street.wail=s end
+        local me=street.me or {} street.me=me me.v=v
+        local list=flow.sirens if not list then list=street.alone or {} street.alone=list table.clear(list) flow.sirens=list end
+        list[#list+1]=me
+    elseif s then s:Destroy() street.wail=nil end
+end
+-- the prompts at their cars, five times a second
+function street.copDoors(x,z)
+    local best,bd
+    local lists={street.cops,chase.block and chase.block.cars or nil}
+    for n,list in pairs(lists) do for _,q in ipairs(list) do
+        local k=n==1 and q or q.cop
+        local ok,far=chase.takable(k,x,z)
+        if ok and street.copCar(k) and (not bd or far<bd) then best,bd=k,far end
+    end end
+    local pr=street.copPrompt
+    if not best then if pr and pr.Enabled then pr.Enabled=false end street.copBest=nil return end
+    if not pr or not pr.Parent then
+        pr=Instance.new("ProximityPrompt") pr.Name="HijackPolice" pr.Style=Enum.ProximityPromptStyle.Custom pr.HoldDuration=.8
+        pr.MaxActivationDistance=11 pr.RequiresLineOfSight=false pr.ActionText="Угнать" pr.Enabled=false
+        pr.Triggered:Connect(function() if street.copBest then street.takeCop(street.copBest) end end)
+        street.copPrompt=pr
+    end
+    if pr.Parent~=best.model.PrimaryPart then pr.Parent=best.model.PrimaryPart end
+    pr.ObjectText=best.unit=="army" and "Машина армии" or "Полицейская машина"
+    street.copBest=best
+    if not pr.Enabled then pr.Enabled=true end
+end
+-- which car of the list it is
+function street.copCar(k)
+    local kit=k.model:GetAttribute("Kit") or ""
+    local want=k.unit=="army" and "street_garmy" or kit:find("^gclass") and "street_gpolice" or kit=="police97_t3" and "street_police97" or kit=="police_t3" and "street_police" or nil
+    if not want then return end
+    for i,m in ipairs(Motors) do if m.id==want then return i end end
+end
+function street.takeCop(k)
+    local _,hrp=character()
+    if not street.on or street.menu or not hrp then return end
+    local ok,far=chase.takable(k,hrp.Position.X,hrp.Position.Z)
+    local pick=ok and far<16^2 and street.copCar(k)
+    if not pick then return end
+    local model=k.model
+    if street.copPrompt then street.copPrompt.Enabled=false street.copPrompt.Parent=nil end street.copBest=nil
+    local at=chase.steal(k) if not at then return end
+    G.sirenOn=true
+    street.seize(at,model,pick,"police")
+    ui:message((input.TouchEnabled and "УГНАНО  •  СИРЕНА: КНОПКА СПРАВА" or "УГНАНО  •  СИРЕНА: КЛАВИША H").."  •  ВСЕ УСТУПАЮТ",4,now)
+end
+-- R83: a parked car is locked. Its lock is picked by hand (module Lock)
+flow.onPick=function(p,obj)
+    local _,hrp=character()
+    if not street.on or street.menu or not hrp or not G.lock then return end
+    local pick=G.kindOf(obj,1) local m=Motors[pick]
+    local x,y,z=flow:bay(p)
+    if (hrp.Position-Vector3.new(x,y,z)).Magnitude>16 then return end
+    G.lock.open({level=G.lockOf(module("Life").value(m)),title=(m.title or m.name).." "..(m.series or ""),
+        there=function()
+            local _,r=character() local bx,by,bz=flow:bay(p)
+            return street.on and p.car==obj and r~=nil and (r.Position-Vector3.new(bx,by,bz)).Magnitude<20
+        end,
+        done=function(what)
+            if p.car~=obj then return end
+            local bx,by,bz,yaw=flow:bay(p)
+            if what=="open" then
+                street.seize({x=bx,y=by,z=bz,yaw=yaw},obj,pick,"quiet") flow:emptied(p)
+            elseif what=="lost" then
+                flow:hoot(p) footRemote:FireServer("alarm",Vector3.new(bx,by,bz)) ui:message("СРАБОТАЛА СИГНАЛИЗАЦИЯ  •  УХОДИТЕ",3,now)
+            end
+        end})
+end
+do local Lock=module("Lock") G.lock=Lock.client({G=G,player=player,street=street,input=input,run=run}) G.lockOf=Lock.of end
 local runAt=0
 local function runOver(hrp,x,z,yaw,speed,y)
     if y and math.abs(hrp.Position.Y-(y+3))>7 then return end -- e.g. you are upstairs in an apartment
@@ -41162,6 +41600,9 @@ local function streetTick(dt)
     if onFoot then local _,hrp=character() if hrp then tx,tz=hrp.Position.X,hrp.Position.Z end end
     street.top=spec and spec.top
     if not garage then chase.tick(dt,v,tx,tz,onFoot,clamp(player:GetAttribute("Wanted") or 0,0,5),now) elseif #street.cops>0 then chase.clear() end
+    street.sirenTick()
+    if outside then if now>(street.doorAt or 0) then street.doorAt=now+.2 street.copDoors(tx,tz) end
+    elseif street.copPrompt and street.copPrompt.Enabled then street.copPrompt.Enabled=false end
     G.safe("force",street.force.tick,dt,tx,tz,street.stars or 0)
 end
 -- Headlights: automatic (dusk to dawn) until the driver presses the button; then on or off as chosen (R49).
@@ -41368,7 +41809,7 @@ local function render(delta)
         end
         if G.career then score=score+G.career.chain(v,dt,contact,trial.active or trial.bench) end -- R55: the chain of good driving
         ui:update(v,spec,trial,score,now,dt)
-        ui:hopButton(G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0)
+        ui:hopButton(spec.police or G.works~=nil and G.works.can(spec),G.works and G.works.hop.mode or 0,spec.police and (G.sirenOn and "СИРЕНА: ВКЛЮЧЕНА" or "СИРЕНА") or nil)
         if damageUi then damageUi(v,rig.skin,now) end
     end
     effects:tick(dt)
@@ -41765,6 +42206,15 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
+
+
+
+
+
+
+
+
 
 
 

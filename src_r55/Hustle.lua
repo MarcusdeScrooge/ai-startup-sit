@@ -64,13 +64,15 @@ function Hustle.start(c)
         if not h then net:FireClient(p,"hot",nil) return end
         net:FireClient(p,"hot",{i=h.i,plate=h.plate,clean=h.clean,price=price(p),order=table.find(orders,h.i)~=nil})
     end
-    function Hustle.stolen(p,i)
+    local still=setmetatable({},{__mode="k"}) -- when somebody last took a car without a sound
+    function Hustle.stolen(p,i,how)
         local m=type(i)=="number" and Motors[i]
         if not m or m.auctionOnly then return end
         hot[p]={i=i,t=os.clock(),at=c.carAt[p],from=c.carAt[p],far=0,quiet=os.clock(),plate=string.format("%s%s%s %04d",
             string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),string.char(rnd:NextInteger(65,90)),rnd:NextInteger(0,9999))}
-        -- the owner calls the police: a dear car brings two stars
-        c.setStars(p,math.max(c.stars(p),Life.value(m)>7000 and 2 or 1))
+        -- the owner calls the police: a dear car brings two stars. A lock picked quietly calls nobody (R83)
+        if how=="quiet" and os.clock()-(still[p] or -99)>8 then still[p]=os.clock()
+        else c.setStars(p,math.max(c.stars(p),Life.value(m)>7000 and 2 or 1)) end
         push(p)
     end
     function Hustle.isHot(p) return hot[p]~=nil end

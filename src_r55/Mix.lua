@@ -37,6 +37,8 @@ local VOICE={
 }
 -- Auction finish is the same open-top car and has the same engine, not another voice.
 VOICE.r64_velaro_notte=VOICE.r63_velaro
+VOICE.street_gpolice=VOICE.gelande VOICE.street_garmy=VOICE.gelande -- R83
+VOICE.street_police={"us8",.96,.9,2,0,-2,"deep",.2} VOICE.street_police97={"us8",.99,.92,2,1,-1,"deep",.2}
 Mixer.VOICE=VOICE
 local STREET={{"i4",.95,.7,1,0,-4,"hard",.05},{"i4",.88,.72,2,0,-5,"hard",.05},{"six",.85,.7,1,-1,-5,"hard",.05},{"us8",.95,.8,2,0,-4,"deep",.1}}
 function Mixer.voice(s)
