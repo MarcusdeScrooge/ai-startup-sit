@@ -4496,7 +4496,7 @@ local function shown_()local n,l=0,{}if G.estate then for k,s in pairs(G.estate.
 local function shooter()
 local HS=REAL:GetService("HttpService")_G.NYDINSET=58 local pics={}
 local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end return{g.Rotation,k}end
+local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end local q,any={},false for _,p in ipairs(g.Color.Keypoints)do q[#q+1]={math.floor(p.Time*1000)/1000,hx(p.Value)}any=any or hx(p.Value)~="ffffff"end return{g.Rotation,k,any and q or nil}end
 local function node(c,dy)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
 n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset-(dy or 0)}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
 if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
@@ -4607,6 +4607,14 @@ local function live_(s)local t=os.clock()while os.clock()-t<s do frames(1,1/60)t
 local function finger(x,y,processed)local o={Position=Vector3.new(x,y,0),UserInputType=Enum.UserInputType.Touch,UserInputState=Enum.UserInputState.Begin,KeyCode=Enum.KeyCode.Unknown}Input.TouchStarted:Fire(o,processed==true)return o end
 local function slide(o,x,y)o.Position=Vector3.new(x,y,0)o.UserInputState=Enum.UserInputState.Change Input.TouchMoved:Fire(o)end
 local function up(o,silent)o.UserInputState=Enum.UserInputState.End if not silent then Input.TouchEnded:Fire(o)Input.InputEnded:Fire(o)end end
+guard("lockui",function() 
+local shot,pics=shooter()onFoot(Vector3.new(R.origin-640+30,3,1500))
+for _,q in ipairs({{"land",1180,820},{"phone",844,390},{"port",390,844}})do VIEW=Vector2.new(q[2],q[3])
+G.lock.open({level=3,title="SOLENNE SHADOW",done=function()end})local g=G.lock.game frames(2)g.want=-38 for _=1,20 do G.lock.tick(1/30)end shot(q[1].."_lock_a")
+g.want=g.L.goal+14 for _=1,20 do G.lock.tick(1/30)end g.force=true for _=1,9 do G.lock.tick(1/30)end shot(q[1].."_lock_b")g.force=false
+for _=1,400 do if g.L.stage>2 or g.L.over then break end g.want=g.L.goal g.force=math.abs(g.L.pick-g.L.goal)<2 G.lock.tick(1/30)end g.force=false G.lock.tick(1/30)shot(q[1].."_lock_c")G.lock.close("left")frames(2)end
+_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
+end)
 local function marcher(ch)
 local group=workspace:FindFirstChild("MidtownPatrol")local rp=RaycastParams.new()rp.RespectCanCollide=true rp.FilterDescendantsInstances={group,ch}rp.FilterType=Enum.RaycastFilterType.Exclude
 return function(dt)for _,m in ipairs(group:GetChildren())do local h,r=m:FindFirstChildOfClass("Humanoid"),m:FindFirstChild("HumanoidRootPart")if h and r and h.Health>0 then
