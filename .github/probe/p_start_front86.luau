@@ -1,4 +1,4 @@
-local PART={start=true,career=true}
+local PART={start=true,front86=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4729,6 +4729,12 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("front86",function() 
+local V=Vector3.new for _,q in ipairs({{"arms",V(-10287,0,1127.4),V(0,0,-1)},{"orvelle",V(-10256,0,1126),V(0,0,-1)}})do local at,out=q[2],q[3]local side=out:Cross(V(0,1,0))onFoot(at+out*14+V(0,3.4,0))live_(4)
+for y=1,25,3 do local l={}for x=-16,16,2 do local o=at+out*22+side*x+V(0,y,0)local h=workspace:Raycast(o,-out*30)l[#l+1]=h and string.format("%.1f:%s",(h.Position-at):Dot(out),h.Instance.Name:sub(1,9))or "-"end report("FRONT",q[1],"y"..y,table.concat(l," "))end
+local g={}for z=-2,24,2 do local h=workspace:Raycast(at+out*z+V(5,30,0),V(0,-40,0))g[#g+1]=h and string.format("%d:%.2f %s",z,h.Position.Y,h.Instance.Name:sub(1,8))or "-"end report("FRONT",q[1],"ground",table.concat(g," "))end
+for _,b in ipairs(module("Boutique").SITES or{})do report("FRONT boutique",b.boutique or b.id,tostring(b.p or b.at or b.cf))end
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
