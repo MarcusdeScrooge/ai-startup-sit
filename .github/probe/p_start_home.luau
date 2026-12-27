@@ -1,4 +1,4 @@
-local PART={start=true,ui=true}
+local PART={start=true,home=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4506,6 +4506,42 @@ if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.Tex
 local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q,c:IsA("ScrollingFrame")and c.CanvasPosition.Y or 0)end end if#ch_>0 then n.h=ch_ end return n end
 local function shot(name,only_)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled and(not only_ or g.Name=="NYDPhone")then local l={}for _,q in ipairs(g:GetChildren())do if q:IsA("GuiObject")and q.Visible then l[#l+1]=node(q)end end if#l>0 then local js=HS:JSONEncode({o=g.DisplayOrder,l=l,i=g.IgnoreGuiInset and 0 or 58})pics[#pics+1]="LOG GUI|"..name.."|"..g.Name.."|"..js end end end report("picture",name)task.wait(.1)end
 return shot,pics end
+guard("home",function()
+VIEW=Vector2.new(844,390)wait_(2)
+local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end
+report("city built in",string.format("%.1f",os.clock()-t0))status("arrival")
+local rs=RaycastParams.new()rs.FilterDescendantsInstances={player.Character}
+for _,f in ipairs(R.flats)do
+local m=workspace:FindFirstChild("NYDApartment_"..f.id)
+report("flat",f.id,m and#m:GetDescendants()or "NONE")
+end
+local p=player.Character.HumanoidRootPart.Position
+local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)report("floor under the player",hit and hit.Instance.Name,hit and hit.Distance)
+local go=press("паркинг")or press("Паркинг")report("lift",go~=nil)if go then go()end wait_(2)status("car park")report("cars",shown_())
+H.profile[me].owned.gelande=true H.profile[me].owned.spectra=true player:SetAttribute("Owned",'["kanzo","gelande","spectra"]')wait_(2)report("three cars",shown_())
+G.estateNet:FireServer("tune","spectra")wait_(1.5)status("studio")command("paint12")frames(3)command("rims")frames(3)command("paint10")frames(3)
+command("park")wait_(1.5)status("back in the car park")report("paints",player:GetAttribute("Paints"))
+G.estateNet:FireServer("drive","spectra")wait_(1.5)status("drive out")report("hit",v.serial,"speed",math.floor(v.speed),"paint",paint)
+down[Enum.KeyCode.W]=true frames(120)down[Enum.KeyCode.W]=nil status("after 4 s of gas")report("crash serial",v.serial)
+command("garage")frames(5)report("nav",G.life and G.life.nav and G.life.nav.name)command("garage")wait_(1.5)status("home at once")
+G.estateNet:FireServer("drive","kanzo")wait_(1.5)local g=G.estate.homeGate()place({x=g.p.X,y=0,z=g.p.Z,yaw=g.yaw})v.speed=0 wait_(1)
+local text,fn=G.estate.offer(v.x,v.z)report("gate offer",text,fn~=nil,"action",G.life.action~=nil)if G.life.action then G.life.action()end wait_(1.5)status("driven in")
+local up=press("квартир")or press("Квартир")report("lift up",up~=nil)if up then up()end wait_(1)status("flat")
+local out=press("Выйти",nil,60)or press("улиц",nil,60)report("door",out~=nil)if out then out()end wait_(1)status("street")
+H.profile[me].cash=9e7 for i,m in ipairs(Motors)do if not m.street then H.profile[me].owned[m.id]=true end end
+player:SetAttribute("Owned","["..(function()local t={}for i,m in ipairs(Motors)do if not m.street then t[#t+1]='"'..m.id..'"'end end return table.concat(t,",")end)().."]")
+for _,f in ipairs(R.flats)do if f.price>0 and not f.house then
+near(f.door.Position)wait_(.3)
+local q,d=press("Купить",f.title)if q then q()wait_(.3)q()wait_(.3)end
+local e=press("Войти",f.title)if e then e()end wait_(1.6)
+local p=player.Character.HumanoidRootPart.Position local hit=workspace:Raycast(p,Vector3.new(0,-12,0),rs)
+report(f.id,"bought",H.profile[me].owned[f.id],"home",player:GetAttribute("Home"),"room",player:GetAttribute("InApartment"),"floor",hit and string.format("%.1f",hit.Distance),"cars",shown_())
+local dn=press("паркинг",nil,200)or press("Паркинг",nil,200)if dn then dn()end wait_(2)
+report("   park",player:GetAttribute("InParking"),"cars",(shown_()))G.estateNet:FireServer("drive","regent")wait_(1.2)status("   out")local s0=v.serial local x0,z0=v.x,v.z flow.enabled=false down[Enum.KeyCode.W]=true frames(110)down[Enum.KeyCode.W]=nil flow.enabled=true report("   crash",v.serial-s0,"speed",math.floor(v.speed),"driven",math.floor(math.sqrt((v.x-x0)^2+(v.z-z0)^2)),"last wall hit",v.hit and v.hit.kind)v.speed=0 wait_(.3)footAction()wait_(1)
+end end
+for _,vv in ipairs({{0,1500},{-1000,300},{1200,3500}})do player:SetAttribute("OnFoot",false)wait_(.5)place({x=R.origin+vv[1],y=0,z=vv[2],yaw=0})wait_(1.5)local on,off,parts=0,0,0 for _,f in ipairs(R.flats)do for _,k in ipairs({"NYDApartment_","NYDParking_"})do local m=workspace:FindFirstChild(k..f.id)if m then on+=1 parts+=#m:GetDescendants()else off+=1 end end end report("drawn at",vv[1],vv[2],"on",on,"off",off,"objects",parts)end
+status("end")
+end)
 if PART and PART.dump then guard("dump",function()
 local t0=os.clock()while not workspace:FindFirstChild("NYDHall_house")and os.clock()-t0<40 do wait_(.5)end wait_(1)
 local o={}local E_=module("Estate")
@@ -4615,40 +4651,6 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("ui",function()
-local L=G.life
-local function hex(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local buf={}
-local function flush(name)for i=1,#buf,24 do print("UI|"..name.."|"..table.concat(buf,"\30",i,math.min(#buf,i+23)))if i%240==1 then task.wait(.15)end end buf={}end
-local function walk(o,d)
-for _,c in ipairs(o:GetChildren())do if c:IsA("GuiObject")and c.Visible then
-local sc=c:FindFirstChildOfClass("UIScale")local cr=c:FindFirstChildOfClass("UICorner")local st=c:FindFirstChildOfClass("UIStroke")
-local isT=c:IsA("TextLabel")or c:IsA("TextButton")
-local p,s=c.Position,c.Size
-buf[#buf+1]=table.concat({d,string.format("%.3f,%.1f,%.3f,%.1f,%.3f,%.1f,%.3f,%.1f",p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset,s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset),string.format("%.1f,%.1f",c.AnchorPoint.X,c.AnchorPoint.Y),string.format("%.0f",c.Rotation),
-hex(c.BackgroundColor3),string.format("%.2f",c.BackgroundTransparency),c.ZIndex,sc and string.format("%.3f",sc.Scale)or "1",cr and(cr.CornerRadius.Offset+cr.CornerRadius.Scale*1000)or 0,st and hex(st.Color)or "-",
-c.ClipsDescendants and 1 or 0,isT and hex(c.TextColor3)or "-",isT and(c.TextScaled and 0 or c.TextSize)or "-",isT and c.TextXAlignment.Name or "-",isT and(c.TextYAlignment.Name)or "-",isT and string.format("%.2f",c.TextTransparency)or "-",isT and(c.Text:gsub("\n","\29"))or "-"},"\31")
-walk(c,d+1)end end
-end
-index=1 spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})H.profile[me].cash=23503 player:SetAttribute("Cash",23503)L.taught=true
-local function shot(name)frames(4)wait_(.4)for _,g in ipairs(pg:GetChildren())do if g:IsA("ScreenGui")and g.Enabled then walk(g,g.DisplayOrder*100)end end flush(name)end
-for _,vw in ipairs({{"land",Vector2.new(1180,820)},{"phone",Vector2.new(844,390)},{"port",Vector2.new(430,932)}})do if not PART or not(PART.land or PART.phone or PART.port)or PART[vw[1]]then
-VIEW=vw[2]frames(5)G.placeExit()
-do local O=module("Opening").new(G,player)O.progress(.62)frames(2)walk(O.gui,300)flush(vw[1].."_opening")O.gui:Destroy()G.opening=nil end
-if G.radio then G.radio.tune(module("Radio").stations[2])wait_(.8)end
-L.go(R.extra[3],true)shot(vw[1].."_drive")
-if G.radio then command("music")wait_(.3)shot(vw[1].."_music")G.radio.setTab("aux")G.radio.find("neon drive")wait_(3)shot(vw[1].."_aux")command("music")end
-G.estate.settings()shot(vw[1].."_settings")G.estate.settings()
-H.profile[me].owned.spectra=true toGarage()for i,m in ipairs(Motors)do if m.id=="spectra"then index=i end end paint=12 spawn()refresh()shot(vw[1].."_studio")
-index=1 paint=1 garage=false atelier(false)ui:showMenu(false)spawn()place({x=R.origin-640+13,y=0,z=1700,yaw=math.pi})wait_(.4)
-L.open()L.pick(R.extra[1])shot(vw[1].."_map")L.close()L.go(nil)
-v.speed=0 wait_(.5)footAction()wait_(1)near(Vector3.new(v.x+5,v.y,v.z))wait_(.2)index=35 spawn()place({x=v.x,y=0,z=v.z,yaw=v.yaw})footRemote:FireServer("hijack",Vector3.new(v.x,v.y,v.z),35)
-wait_(1.5)report("hot",L.hot~=nil,"on foot",street.on)shot(vw[1].."_hot")L.rules()shot(vw[1].."_rules")L.rules()player:SetAttribute("Wanted",0)
-local s for _,q in ipairs(R.extra)do if q.id=="shop1"then s=q end end place({x=s.p.X,y=0,z=s.p.Z,yaw=0})v.speed=0 wait_(1.4)if L.action then L.action()end wait_(3)shot(vw[1].."_shop")
-footAction()wait_(1)shot(vw[1].."_foot")footAction()wait_(1)
-v.speed=0 wait_(.4)shot(vw[1].."_stand")G.photo.open()frames(30)shot(vw[1].."_photo")G.photo.state.frame=1 G.photo.layout()G.photo.bare(true)shot(vw[1].."_photobare")G.photo.close()frames(3)
-end end
-end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
