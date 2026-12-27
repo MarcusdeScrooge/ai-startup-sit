@@ -208,3 +208,9 @@ R73, по [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Измен�
 - [Lenco Bearcat](https://sketchfab.com/3d-models/7bdbd0c9cdee45f7abbff2094d9049e6) — aeroux. Фургон SWAT.
 
 R76, значки карты: [Font Awesome Free](https://fontawesome.com/license/free) (CC BY 4.0) и [Game-icons.net](https://game-icons.net), авторы Delapouite, Lorc, Skoll и другие (CC BY 3.0). Перекрашены в белый и собраны на один лист. Картинка города нарисована своим скриптом по плану игры (`tools/map/draw.py`).
+
+R85, оружие чёрного рынка, по [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Изменены размер, цвета и деление на детали.
+
+- [Low-Poly Micro Uzi](https://sketchfab.com/3d-models/833e1c5fb1c4414c83c531bacfa1cffb) и [Low-Poly M134 Minigun](https://sketchfab.com/3d-models/eed0c95de51b4895a48c5729582732cc) — TastyTony.
+- [Sawed-Off Dirty / Double Barrel](https://sketchfab.com/3d-models/907aa49d5ae94bfc952d37f686f26ad1) — HenR1.
+- [Molotov Cocktail](https://sketchfab.com/3d-models/d78c0bfaf7e2448cbd98a485ab079ad2) — thisisruslan.

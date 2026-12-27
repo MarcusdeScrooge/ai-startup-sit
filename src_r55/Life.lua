@@ -343,6 +343,7 @@ function Life.client(c)
         if G.prompts then G.prompts.target(s and s.p,s and rgb((s.kind=="home" or s.kind=="guest") and 0xBFE8CC or s.kind=="fence" and 0xFFB4A4 or s.kind=="shop" and 0xB6DFF5 or 0xFFD79A)) end
         if not s then chip.Visible=false end
     end
+    function L.black() L.go(byId.black,true) L.say("ЧЁРНЫЙ РЫНОК ОТМЕЧЕН НА КАРТЕ",3) end -- R85
     -- The order belongs to the server; navigation and the one already existing pedestrian are presentation only.
     function L.cancelJob()
         if L.job then net:FireServer(L.job.kind.."Cancel",L.job.id) end

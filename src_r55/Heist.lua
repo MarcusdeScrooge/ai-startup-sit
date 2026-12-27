@@ -48,7 +48,7 @@ function Heist.server(c)
     local M={crews={},of={},asked={},busy={}}
     local f=R.bank.frame
     local function world(v) return V(X+v.X,v.Y,v.Z) end
-    local market=world(Heist.MARKET)
+    local market=world(Heist.MARKET) M.at=market
     local function now() return os.clock() end
     local function body(p) local ch=p.Character local h=ch and ch:FindFirstChildOfClass("Humanoid") return ch and ch:FindFirstChild("HumanoidRootPart"),h end
     local function place(p) -- on foot or in the car
@@ -416,7 +416,15 @@ function Heist.client(c)
         end
         -- the goods
         local gx=vert and 12 or 12+left+12 local gy=vert and jh+14 or 2 local gw=vert and w-24 or w-left-36
-        local rh=vert and 84 or floor((h-66-14-4*8)/5)
+        local rh=vert and 84 or floor((h-66-14-5*8)/6)
+        do -- R85: the weapons no shop may sell
+            local r=box(list,gx,gy,gw,rh,0x2A1D22,0,14) r.Name="Weapons"
+            local q=Atlas.sign(r,"arms",0xFF7A66,46) q.Position=U(38,rh/2)
+            text(r,72,rh/2-29,gw-72-150,24,"Оружие",17,paper,nil,black)
+            local d=wrap(text(r,72,rh/2-4,gw-72-148,38,"Автоматы, гранаты, РПГ. Погибнете: изымут",13,dim)) d.TextSize=13
+            button(r,gw-142,rh/2-20,130,40,"ВЫБРАТЬ",16,0xFF7A66,0x14181F,function() close(shop) if G.openCatalog then G.openCatalog() end end).Name="Guns"
+            gy+=rh+8
+        end
         for _,i in ipairs(Heist.ITEMS) do
             local r=box(list,gx,gy,gw,rh,panel,0,14) r.Name="Item_"..i.id
             local q=Atlas.sign(r,i.icon,i.need and amber or 0x8FA3B8,46) q.Position=U(38,rh/2)

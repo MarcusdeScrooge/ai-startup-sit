@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/gun2'); sys.path.insert(0,'/home/claude/tools')
+import sys; sys.path.insert(0,'/home/claude/ai-startup-sit/tools/cars'); sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); sys.path.insert(0,'/home/claude/tools')
 import forge,gv,numpy as np,cv2,json,struct,cmesh,normals,colorsys,os
 from forge import comps,S,G,X,Y,Z
 GUN=forge.GUN
@@ -27,7 +27,14 @@ CFG={
  'six':dict(grip=(.55,-.08),muz=(-1.375,.15),fore=(-.76,-.18),opt=(-.10,.405),side=(-.80,.18),sight=.45,target=12000),
  'rocket':dict(grip=(-.95,-.42),muz=(-1.67,.0),fore=(-.43,-.30),opt=(-.60,.17),sight=.27),
  'grenade':dict(grip=(.0,-.02),muz=(0,.2),target=5000),
+ # R85: the black market
+ 'uzi':dict(grip=(.24,-.06),muz=(-.78,.30),opt=(.15,.505),mag=(.17,-.55),Mt=(.0,.36,-.7,-.476),sight=.555),
+ 'obrez':dict(grip=(.72,-.02),muz=(-1.07,.155),fore=(-.35,.0),sight=.235),
+ 'minigun':dict(grip=(1.93,-.28),muz=(-2.14,.065),fore=(.44,-.33),sight=.62,target=9500),
+ 'molotov':dict(grip=(.05,-.16),muz=(0,.3),target=3000),
 }
+D85='/home/claude/work/cand85/cand/r85_'
+GUN.update({'uzi':(D85+'uzi.glb',X,Y,1.55),'obrez':(D85+'obrez.glb',X,Y,2.15),'minigun':(D85+'minigun.glb',-Y,Z,4.3),'molotov':(D85+'molotov.glb',X,Y,1.05)})
 def tone(c):
     c=np.clip(np.asarray(c,float)*1.22+.045,0,1); g=c.mean(); m=c.max()
     if m>.70: c=c*(.70/m)
@@ -107,11 +114,15 @@ def make(name):
     if name=='pistol': C[cls!='poly']=[.20,.205,.215]
     if name=='rocket': C[cls=='wood']=C[cls=='wood']*np.array([.62,.62,.62])
     if name=='grenade': cls[cls=='wood']='steel'
+    if name=='obrez':
+        m_=T.mean(1); w_=(m_[:,2]>.375)&((m_[:,1]>-.045)|(m_[:,2]>.66))&(m_[:,1]<.215-(m_[:,2]-.375)*.36)|(m_[:,2]<-.16)&(m_[:,1]<.093); cls[:]=np.where(w_,'wood','steel'); C[w_]=np.array([.36,.20,.10])*(.85+.3*C[w_].mean(1,keepdims=True)); C[~w_]=[.23,.235,.245]
+    if name in('uzi','minigun'): cls[:]=np.where(C.mean(1)>.16 if name=='uzi' else C.mean(1)>.13,'steel','poly')
+    if name=='molotov': cls[:]='poly'
     if name=='taser' : mk=2
-    lab=palette(T,C,cls,group,2 if name in('taser','rocket','six','snub','polar','grenade') else 1)
+    lab=palette(T,C,cls,group,2 if name in('taser','rocket','six','snub','polar','grenade','molotov','minigun') else 1)
     u,li=np.unique(lab.astype(str),return_inverse=True); T,li=simplify(T,li.astype(np.int32),K.get('target',14000))
     g=K['grip']; T=T-np.array([0,g[1],g[0]])
-    if name!='grenade': # x = 0 is the bore; bolts and ammunition boxes make the outline lopsided
+    if name not in('grenade','molotov'): # x = 0 is the bore; bolts and ammunition boxes make the outline lopsided
         q=T.reshape(-1,3); z=K['muz'][0]-g[0]; y=K['muz'][1]-g[1]; m=(q[:,2]>z-.02)&(q[:,2]<z+.45)&(abs(q[:,1]-y)<.12); T[:,:,0]-=(q[m][:,0].min()+q[m][:,0].max())/2
     out=[]
     for i,n in enumerate(u):
@@ -158,9 +169,9 @@ def soup(meshes,skip=('REF',)):
 if __name__=='__main__':
     os.makedirs('glb',exist_ok=True); info={}; ims=[]
     for n in (sys.argv[1:] or list(CFG)):
-        out,A=make(n); info[n]=A; write(f'glb/g59_{n}.glb',out+[ref()])
+        out,A=make(n); info[n]=A; write(f'glb/{"r85" if n in("uzi","obrez","minigun","molotov") else "g59"}_{n}.glb',out+[ref()])
         T,C=soup(out); im=forge.side(T,C/1.7,None,f'{n} {len(T)}  '+' '.join(sorted({m[0] for m,_ in out}))+f' parts {len(out)}')
         ims.append(cv2.resize(im,(1000,507),interpolation=cv2.INTER_AREA)); print(n,len(T),[(m,len(t)) for m,t in out],A)
-    json.dump(info,open('info.json','w'))
+    old=json.load(open('info.json')) if os.path.exists('info.json') else {}; old.update(info); json.dump(old,open('info.json','w'))
     while len(ims)%6: ims.append(np.full_like(ims[0],220))
     for i in range(0,len(ims),6): cv2.imwrite(f'out/b{i//6+1}.jpg',np.vstack([np.hstack(ims[i+j:i+j+2]) for j in(0,2,4)]))

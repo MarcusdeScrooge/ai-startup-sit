@@ -4,9 +4,11 @@
 local Arms={}
 local V3,V2,CF,CA=Vector3.new,Vector2.new,CFrame.new,CFrame.Angles
 local clamp,floor,abs,min,max,sin,cos,exp,pi=math.clamp,math.floor,math.abs,math.min,math.max,math.sin,math.cos,math.exp,math.pi
-Arms.ORDER={"pistol","makarov","m1911","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","six","rocket","baton","chainsaw"}
+Arms.ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","molotov","grenade","six","rocket","baton","chainsaw"}
+Arms.THROWN={grenade=true,molotov=true}
+Arms.PITCH={uzi=1.16,obrez=.84,ar15=1.05}
 -- keys 1..6: sidearms, automatics, shotguns, long range and heavy, explosives, melee
-Arms.SLOT={pistol=1,makarov=1,m1911=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,grenade=5,six=5,rocket=5,baton=6,chainsaw=6}
+Arms.SLOT={uzi=2,ar15=2,obrez=3,molotov=5,pistol=1,makarov=1,m1911=1,snub=1,taser=1,smg=2,thompson=2,rifle=2,ak=2,shotgun=3,saiga=3,tigr=4,polar=4,belt=4,grenade=5,six=5,rocket=5,baton=6,chainsaw=6}
 Arms.WALK,Arms.RUN,Arms.SPRINT,Arms.AIM,Arms.CROUCH=16,15,23,9,8
 -- Half angle (radians, as a ratio) of the cone a shot can leave in. bloom 0..1 grows with every shot in a row.
 -- sharp: what is left of the cone behind the sight, rest: on a bipod while crouching, hipk: with a laser from the hip.
@@ -20,7 +22,7 @@ end
 function Arms.bloom(b,dt,shots) return clamp((b or 0)*exp(-(dt or 0)*5.5)+(shots or 0)*.15,0,1) end
 -- R59: real distances (1 stud = 28 cm). Full damage to the first number, the share of the third number at the second one,
 -- and nothing at the end of the range: a pistol is dangerous to about 25 m, a scratch at 50 m, harmless at 75 m.
-Arms.FADE={pistol={88,180,.35},makarov={70,150,.32},m1911={88,180,.36},snub={110,230,.4},smg={130,290,.42},thompson={115,260,.4},shotgun={36,105,.26},saiga={32,95,.25},
+Arms.FADE={uzi={80,185,.36},obrez={17,62,.2},ar15={320,900,.6},pistol={88,180,.35},makarov={70,150,.32},m1911={88,180,.36},snub={110,230,.4},smg={130,290,.42},thompson={115,260,.4},shotgun={36,105,.26},saiga={32,95,.25},
     rifle={320,900,.6},ak={300,850,.6},tigr={900,2000,.72},polar={1300,2700,.78},belt={420,1200,.6}}
 function Arms.fade(kind,range,d)
     local f=Arms.FADE[kind]
@@ -140,7 +142,7 @@ function A.slot(n)
     if #own>0 then A.equip(own[at%#own+1]) end
 end
 -- ===================================================================== sounds: a few voices per clip are kept and used again
-local SHOT={pistol=131047803039358,m1911=3102797479,makarov=800000246,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
+local SHOT={uzi=98923718149875,obrez=115097223835358,ar15=9113180776,molotov=132176641904643,pistol=131047803039358,m1911=3102797479,makarov=800000246,smg=98923718149875,thompson=109578422982479,shotgun=115097223835358,
     saiga=113543931016554,rifle=9113180776,ak=1069677239,tigr=98063753863205,polar=628756229,belt=104304755498180,taser=9114277338,snub=120771468205926,
     six=86519281078679,rocket=2853035419,grenade=132176641904643}
 local BOOM={134825578212679,139210252225248,97393808540165,81147616496078,140615626179933}
@@ -214,7 +216,7 @@ local function streak(from,to,done)
     o.from,o.dir,o.len,o.at,o.done=from,d.Unit,len,0,done
     live[o]=true
 end
-local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,.96+math.random()*.08,(kind=="tigr" or kind=="polar") and 1400 or 800) end
+local function report(kind,at,quiet) oneShot(SHOT[kind or "pistol"] or SHOT.pistol,at,quiet and .35 or 1.6,(.96+math.random()*.08)*(Arms.PITCH[kind] or 1),(kind=="tigr" or kind=="polar") and 1400 or 800) end
 local function muzzleFlash(at,big)
     local f=flashes.take() local s=(big and .85 or .5)*(.8+math.random()*.5)
     f.p.Size=V3(s,s,s) f.p.CFrame=CF(at) f.p.Transparency=.1 f.l.Brightness=big and 7 or 4.5 f.t=os.clock()+.045
@@ -608,7 +610,7 @@ function A.fire()
         local n=t:GetAttribute("Pellets") or 1
         if n>1 and G.quality>1 then for i=1,4 do local k=t:GetAttribute("Spread") or .05 streak(shown,origin+(dir+V3(math.random()-.5,math.random()-.5,math.random()-.5)*k*2)*min(60,range)) end end
     end
-    if kind~="grenade" and not t:GetAttribute("Dark") and not S.scoped then muzzleFlash(shown,arc or (t:GetAttribute("Pellets") or 1)>1 or range>800) end
+    if not Arms.THROWN[kind] and not t:GetAttribute("Dark") and not S.scoped then muzzleFlash(shown,arc or (t:GetAttribute("Pellets") or 1)>1 or range>800) end
     if G.effects and G.quality>1 and not arc and kind~="taser" and kind~="snub" and not S.scoped and kind~="polar" then
         local s=shells.take() local right=camera().CFrame.RightVector
         s.t=now+1.3 s.hop=nil s.floor=hrp.Position.Y-(hum.HipHeight+hrp.Size.Y/2)+.05 s.v=right*(7+math.random()*4)+V3(0,9+math.random()*4,0) s.p.CFrame=CF((t:FindFirstChild("Handle") or hrp).Position+right*.2)
@@ -702,7 +704,7 @@ end
 -- R59: street cars, police cars and pedestrians live on this device only, so every device lets a blast act on its own ones.
 -- A car that blows up sets off its neighbours a moment later.
 function A.killCop(cop) cop.dead=true cop.parked=true if cop.v then cop.v.speed=0 end if cop.siren then cop.siren:Stop() end end
-local function wave(origin,radius,force,mine,depth)
+local function wave(origin,radius,force,mine,depth,soft)
     local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Exclude params.FilterDescendantsInstances={player.Character or bag,ny,bag,workspace:FindFirstChild("NYDBoom") or bag}
     local kills=0
     local function hit(obj,state,kill,push)
@@ -719,7 +721,7 @@ local function wave(origin,radius,force,mine,depth)
             G.explodeCar(obj,{power=.8+.45*near,quiet=depth>0})
             local at=obj:GetPivot().Position+V3(0,2,0)
             if depth<4 then task.delay(.3+math.random()*.35,wave,at,9,15,mine,depth+1) end
-        elseif near>.2 then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
+        elseif near>.2 and not soft then pcall(G.wreckTraffic,obj,{near*.6,near*.6,near*.5,near*.5,near*.6,near*.6},delta.Unit*18*near,near*.8,origin) end
     end
     for _,a in ipairs(flow.cars) do if a.obj and not a.racer then a.guns=a.guns or {hp=a.cash and 160 or nil} if a.cash and (a.obj:GetPivot().Position-origin).Magnitude<radius+8 then a.cash.hit=true end hit(a.obj,a.guns,function() a.wreck=true a.wreckUntil=flow.time+40 a.velocity=0 a.free=nil end) end end
     for _,cop in ipairs(A.patrols()) do if cop.model and cop.model.Parent then cop.guns=cop.guns or {hp=20} hit(cop.model,cop.guns,function() A.killCop(cop) if mine then remote:FireServer("copcar") end end) end end
@@ -746,6 +748,12 @@ function A.landed(uid,origin,radius,id,kind)
     if id and gone[id] then return end
     if id then gone[id]=true task.delay(8,function() gone[id]=nil end) end
     if (camera().CFrame.Position-origin).Magnitude>900 then return end
+    if kind=="molotov" then -- R85: a bottle breaks and the street burns for eight seconds; a car that stands in it goes up after a while
+        oneShot(STRIKE.glass[1],origin,1.8,.85,420) if G.boom then G.boom.pool(origin,radius or 9.5,8) end
+        for i=0,4 do task.delay(.1+i*1.5,wave,origin,radius or 9.5,i==0 and 8 or 5,uid==player.UserId,1,true) end
+        pcall(Peds.panic,"blast",origin,clockS()+9)
+        return
+    end
     if G.boom then G.boom.fire(origin,radius or 14) end
     wave(origin,radius or 14,kind=="rocket" and 70 or 36,uid==player.UserId,0)
     if G.shake then S.fovKick=min(5,S.fovKick+5*clamp(1-(camera().CFrame.Position-origin).Magnitude/90,0,1)) end
@@ -762,10 +770,10 @@ function A.fly(uid,id,kind,origin,v,drop)
     local tail,stop=G.boom.trail(kind)
     local body
     if Guns then
-        local list=Guns.pieces(game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"),kind=="grenade" and "grenade" or "rocket",{})
+        local list=Guns.pieces(game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets"),Arms.THROWN[kind] and kind or "rocket",{})
         if list and kind~="six" then
-            local only={} local z=0 for _,q in ipairs(list) do if kind=="grenade" or q.group=="R" then only[#only+1]=q end end
-            if kind~="grenade" then for _,q in ipairs(only) do z=min(z,q.cf.Z) end for _,q in ipairs(only) do q.cf=CF(0,-.42,1.4)*q.cf end end
+            local only={} local z=0 for _,q in ipairs(list) do if Arms.THROWN[kind] or q.group=="R" then only[#only+1]=q end end
+            if not Arms.THROWN[kind] then for _,q in ipairs(only) do z=min(z,q.cf.Z) end for _,q in ipairs(only) do q.cf=CF(0,-.42,1.4)*q.cf end end
             body=Guns.spawn(only,bag)
         end
     end
@@ -786,10 +794,10 @@ function A.fly(uid,id,kind,origin,v,drop)
                 if hit then
                     local at=hit.Position-d.Unit*.4
                     remote:FireServer("boom",id,at)
-                    A.landed(uid,at,kind=="rocket" and 20 or kind=="six" and 13 or 15,id,kind) f.stop() A.air[id]=nil return
+                    A.landed(uid,at,kind=="rocket" and 20 or kind=="six" and 13 or kind=="molotov" and 9.5 or 15,id,kind) f.stop() A.air[id]=nil return
                 end
             end
-            local cf=CFrame.lookAt(to,to+d) if kind=="grenade" then cf=CF(to)*CA(f.t*11,f.t*7,0) end
+            local cf=CFrame.lookAt(to,to+d) if Arms.THROWN[kind] then cf=CF(to)*CA(f.t*11,f.t*7,0) end
             tail.CFrame=cf Guns.put(body,cf*(kind=="rocket" and CA(0,0,f.t*9) or CF()))
         end
         f.at=to
@@ -860,7 +868,7 @@ local function build1(t)
     end
     local long=t:GetAttribute("Long")
     local v={t=t,kind=kind,fit=t:GetAttribute("Fit"),info=info,long=long,born=os.clock(),sight=info and Guns.sight(kind,on) or .4,muz=V3(Guns.muzzle(kind,on))}
-    if kind=="grenade" then Guns.hand(shelf_,"handR",CF(0,.02,.09)*CA(.2,0,0),1,list)
+    if Arms.THROWN[kind] then Guns.hand(shelf_,"handR",CF(0,.02,.09)*CA(.2,0,0),1,list)
     elseif not info then Guns.hand(shelf_,"handR",CF(0,-.03,.02)*CA(.2,0,0),1,list)
     else
         Guns.hand(shelf_,"handR",CF(0,-.085,.045)*CA(.28,0,0),1,list)
@@ -923,7 +931,7 @@ function A.hands(t,view,dt)
         if kind=="chainsaw" then pos=V3(.42,-.62,-1.05)+V3(sin(now*70)*.006,sin(now*83)*.006,0)+(q<1 and V3(-.05,.08,-.22)*sin(q*pi) or V3()) rot=CA(.08,.10,0)
         else pos=V3(.52,-.42,-.95) rot=CA(.9,0,-.2) if q<1 then local w=q<.35 and q/.35 or 1-(q-.35)/.65 pos+=V3(-.55*w,.15*w,-.35*w) rot=CA(.9-1.9*w,.5*w,-.2+.5*w) end end
         pos+=bob
-    elseif kind=="grenade" then
+    elseif Arms.THROWN[kind] then
         local q=now-street.shotAt pos=V3(.45,-.48,-1.05)+bob rot=CA(.1,0,0)
         if q<.3 then pos+=V3(-.1,.35*sin(q/.3*pi),-.5*q/.3) rot=CA(-.8*q/.3,0,0) elseif q<.75 then pos+=V3(0,-.8*(1-(q-.3)/.45),0) end
     elseif part then
@@ -942,7 +950,7 @@ function A.hands(t,view,dt)
         end
     end
     if kind=="rocket" and not part and magOf(t)<=0 then by={R=CF(0,-40,0)} end
-    if kind=="grenade" and magOf(t)<=0 then pos+=V3(0,-1.4,0) end
+    if Arms.THROWN[kind] and magOf(t)<=0 then pos+=V3(0,-1.4,0) end
     local base_=view*CF(pos)*rot
     Guns.put(v.r,base_,by)
     if v.watchCF then

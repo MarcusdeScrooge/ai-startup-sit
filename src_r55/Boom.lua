@@ -151,6 +151,20 @@ function B.burn(part,offset,time)
     local l=Instance.new("PointLight") l.Name="Burn" l.Color=rgb(0xFF8C3C) l.Range=26 l.Brightness=3 l.Shadows=false l.Parent=a
     B.embers[#B.embers+1]={a=a,f=f,s=s,l=l,t=os.clock()+(time or 16)}
 end
+-- ---------- R85: a burning puddle on the road
+function B.pool(pos,radius,time)
+    if (c.camera().CFrame.Position-pos).Magnitude>700 then return end
+    local rp=RaycastParams.new() rp.FilterDescendantsInstances={bag} rp.RespectCanCollide=true
+    local hit=workspace:Raycast(pos+V(0,2,0),V(0,-14,0),rp) local at=hit and hit.Position or pos
+    local p=ghost(V(radius*1.5,.3,radius*1.5)) p.Transparency=1 p.CFrame=C(at+V(0,.25,0)) p.Name="Pool"
+    local q=G.quality or 3 local rate=G.effects==false and 9 or ({12,24,40,56})[clamp(q,1,4)]
+    local f=emit(p,"Fire",Boom.TEX.fire) flames(f,3.4,.95) f.Speed=NumberRange.new(2,6) f.SpreadAngle=Vector2.new(16,16) f.Acceleration=V(0,7,0) f.Rate=rate f:Emit(q>=3 and 26 or 10)
+    local s=emit(p,"Smoke",Boom.TEX.smoke) clouds(s,0x1F1D1C,0x5E5B59) s.Lifetime=NumberRange.new(2,4) s.Size=N({0,2.5},{1,9}) s.Transparency=N({0,1},{.15,.5},{1,1}) s.Speed=NumberRange.new(5,9) s.SpreadAngle=Vector2.new(14,14) s.Acceleration=V(1.4,2.6,0) s.Rate=q>=3 and 7 or 3
+    local l=Instance.new("PointLight") l.Name="Burn" l.Color=rgb(0xFF8C3C) l.Range=30 l.Brightness=4 l.Shadows=false l.Parent=p
+    scorch(at,radius*1.2,hit)
+    B.embers[#B.embers+1]={a=p,f=f,s=s,l=l,t=os.clock()+time} game:GetService("Debris"):AddItem(p,time+14)
+    return p
+end
 -- ---------- the car leaves the ground, turns and falls back; two smaller bangs follow
 function B.throw(obj,o)
     -- R69: the next blast found the car in the air and took that place for the ground: it hung there. While it flies it is
@@ -180,6 +194,10 @@ function B.trail(kind)
     if kind=="rocket" then
         local f=emit(a,"Jet",Boom.TEX.fire) flames(f,2.2,.28) f.EmissionDirection=Enum.NormalId.Back f.Speed=NumberRange.new(10,18) f.Rate=60
         local l=Instance.new("PointLight") l.Color=rgb(0xFFA455) l.Range=22 l.Brightness=5 l.Parent=p
+    end
+    if kind=="molotov" then
+        local f=emit(a,"Rag",Boom.TEX.fire) flames(f,.8,.3) f.Speed=NumberRange.new(0,2) f.SpreadAngle=Vector2.new(60,60) f.Rate=40
+        local l=Instance.new("PointLight") l.Color=rgb(0xFFA455) l.Range=12 l.Brightness=2.4 l.Parent=p
     end
     local s=emit(a,"Smoke",Boom.TEX.smoke) clouds(s,0xCFCAC4,0x9A9692) s.Lifetime=NumberRange.new(kind=="rocket" and 1.3 or .5,kind=="rocket" and 2.4 or .9) s.Size=N({0,kind=="rocket" and .8 or .3},{1,kind=="rocket" and 4.2 or 1.4}) s.Transparency=N({0,.25},{1,1}) s.Speed=NumberRange.new(0,2) s.SpreadAngle=Vector2.new(180,180)
     s.Rate=kind=="rocket" and ((G.quality or 3)>=3 and 110 or 50) or 24

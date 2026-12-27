@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/gun2'); sys.path.insert(0,'/home/claude/tools')
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); sys.path.insert(0,'/home/claude/tools')
 import gv,numpy as np,cv2,json,zrender
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -28,7 +28,7 @@ def oriented(name):
     T=T@R.T
     ok=np.ones(len(T),bool)
     lo,hi=T.reshape(-1,3).min(0),T.reshape(-1,3).max(0)
-    T=(T-(lo+hi)/2)*L/(hi-lo)[2 if name!='grenade' else 1]
+    T=(T-(lo+hi)/2)*L/(hi-lo)[2 if name not in('grenade','molotov') else 1]
     return T,C,part
 def side(T,C,path,title='',scale=None,hl=None):
     W,H=1500,760

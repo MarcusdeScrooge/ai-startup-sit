@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/gun2'); import gv,forge,numpy as np,cv2,json
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); import gv,forge,numpy as np,cv2,json
 def nodes(path):
     j,b,P=gv.gltf.prims(path); out=[]
     for p in P:

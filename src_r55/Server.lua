@@ -261,26 +261,32 @@ local PRICES={kanzo=0,braunhof=45000,rampart=65000,zuffen=140000,loft=25000,stud
 -- damage on the way is Arms.FADE), speed is the real muzzle velocity in studs, zero the distance the sight is set to.
 local WEAPONS={
     pistol={title="Glock 17",damage=30,rate=.15,mag=17,reserve=68,reload=1.6,spread=.011,range=270,speed=1340,zero=90,kick=.018},
-    makarov={title="ПМ",damage=28,rate=.17,mag=8,reserve=56,reload=1.6,spread=.013,range=230,speed=1130,zero=90,kick=.020,price=1500},
-    m1911={title="Colt M1911",damage=46,rate=.2,mag=7,reserve=49,reload=1.7,spread=.012,range=260,speed=900,zero=90,kick=.030,price=2500},
+    makarov={title="ПМ",damage=28,rate=.17,mag=8,reserve=56,reload=1.6,spread=.013,range=230,speed=1130,zero=90,kick=.020,price=900},
+    m1911={title="Colt M1911",damage=46,rate=.2,mag=7,reserve=49,reload=1.7,spread=.012,range=260,speed=900,zero=90,kick=.030,price=2200},
     snub={title="Colt Python .357",damage=82,rate=.42,mag=6,reserve=24,reload=2.45,spread=.010,range=340,speed=1580,zero=90,kick=.052,price=4200},
     taser={title="Taser X26",taser=true,damage=0,rate=1.6,mag=1,reserve=20,reload=1.9,spread=.002,range=38,kick=.01,price=1200},
-    smg={title="H&K MP5",damage=22,rate=.062,mag=30,reserve=120,reload=2.1,spread=.013,auto=true,range=430,speed=1440,zero=120,kick=.007,price=3500},
-    thompson={title="Thompson M1A1",damage=27,rate=.07,mag=30,reserve=120,reload=2.6,spread=.016,auto=true,range=380,speed=1010,zero=120,kick=.012,price=6500},
-    shotgun={title="Remington 870",damage=13,rate=.85,mag=7,reserve=35,reload=.55,shells=true,pellets=9,spread=.055,range=165,speed=1450,kick=.05,price=5000},
+    smg={title="H&K MP5",damage=22,rate=.062,mag=30,reserve=120,reload=2.1,spread=.013,auto=true,range=430,speed=1440,zero=120,kick=.007,price=4500,black=true},
+    thompson={title="Thompson M1A1",damage=27,rate=.07,mag=30,reserve=120,reload=2.6,spread=.016,auto=true,range=380,speed=1010,zero=120,kick=.012,price=7900,black=true},
+    shotgun={title="Remington 870",damage=13,rate=.85,mag=7,reserve=35,reload=.55,shells=true,pellets=9,spread=.055,range=165,speed=1450,kick=.05,price=4800},
     saiga={title="Сайга-12",damage=12,rate=.28,mag=5,reserve=40,reload=2.5,pellets=9,spread=.06,range=155,speed=1450,kick=.045,price=8000},
-    rifle={title="M4A1",damage=33,rate=.066,mag=30,reserve=120,reload=2.3,spread=.0048,auto=true,range=1500,speed=3240,zero=360,kick=.010,price=9000},
-    ak={title="АК-74",damage=37,rate=.078,mag=30,reserve=120,reload=2.6,spread=.0066,auto=true,range=1400,speed=3240,zero=360,kick=.0135,price=11000},
-    tigr={title="СВД",damage=78,rate=.42,mag=10,reserve=40,reload=2.8,spread=.0016,range=2600,speed=2990,zero=900,kick=.034,price=15000,hip=.035},
-    polar={title="AWM",damage=165,rate=1.25,mag=5,reserve=25,reload=2.6,spread=.0008,range=3400,speed=3290,zero=1500,kick=.048,price=17800,hip=.045},
-    belt={title="ПКМ",damage=44,rate=.076,mag=100,reserve=200,reload=6.9,spread=.0095,auto=true,range=1900,speed=2970,zero=360,kick=.017,price=22000},
-    grenade={title="Граната Ф-1",damage=125,rate=.9,mag=1,reserve=3,reload=1.05,spread=.02,range=150,kick=.006,price=650,arc=68,radius=15,drop=71},
-    six={title="Milkor MGL",damage=115,rate=.5,mag=6,reserve=12,reload=5.8,spread=.012,range=700,kick=.044,price=34000,arc=230,radius=13,drop=36,zero=100},
-    rocket={title="РПГ-7",damage=260,rate=1,mag=1,reserve=3,reload=4.2,spread=.007,range=1700,kick=.075,price=26500,arc=430,radius=20,drop=12,zero=150},
+    rifle={title="M4A1",damage=33,rate=.066,mag=30,reserve=120,reload=2.3,spread=.0048,auto=true,range=1500,speed=3240,zero=360,kick=.010,price=11500,black=true},
+    ak={title="АК-74",damage=37,rate=.078,mag=30,reserve=120,reload=2.6,spread=.0066,auto=true,range=1400,speed=3240,zero=360,kick=.0135,price=12500,black=true},
+    tigr={title="СВД",damage=78,rate=.42,mag=10,reserve=40,reload=2.8,spread=.0016,range=2600,speed=2990,zero=900,kick=.034,price=16000,hip=.035},
+    polar={title="AWM",damage=165,rate=1.25,mag=5,reserve=25,reload=2.6,spread=.0008,range=3400,speed=3290,zero=1500,kick=.048,price=24000,hip=.045},
+    belt={title="ПКМ",damage=44,rate=.076,mag=100,reserve=200,reload=6.9,spread=.0095,auto=true,range=1900,speed=2970,zero=360,kick=.017,price=26000,black=true},
+    grenade={title="Граната Ф-1",damage=125,rate=.9,mag=1,reserve=3,reload=1.05,spread=.02,range=150,kick=.006,price=800,arc=68,radius=15,drop=71,black=true},
+    six={title="Milkor MGL",damage=115,rate=.5,mag=6,reserve=12,reload=5.8,spread=.012,range=700,kick=.044,price=39000,arc=230,radius=13,drop=36,zero=100,black=true},
+    rocket={title="РПГ-7",damage=260,rate=1,mag=1,reserve=3,reload=4.2,spread=.007,range=1700,kick=.075,price=31000,arc=430,radius=20,drop=12,zero=150,black=true},
+    -- R85: what a shop in the city may sell is semi-automatic; everything that fires bursts or explodes (black) is sold by the
+    -- man at the van only, and is taken away with the life.
+    ar15={title="AR-15",damage=33,rate=.13,mag=20,reserve=80,reload=2.2,spread=.0048,range=1500,speed=3240,zero=360,kick=.012,price=7500},
+    uzi={title="Micro Uzi",damage=18,rate=.052,mag=32,reserve=128,reload=1.8,spread=.02,auto=true,range=320,speed=1250,zero=90,kick=.009,price=3200,black=true},
+    obrez={title="Обрез",damage=14,rate=.3,mag=2,reserve=30,reload=1.9,pellets=11,spread=.095,range=95,speed=1350,kick=.075,price=2400,black=true},
+    molotov={title="Коктейль Молотова",damage=30,rate=.9,mag=1,reserve=4,reload=1,spread=.02,range=140,kick=.006,price=350,arc=60,radius=9.5,drop=71,fire=8,black=true},
     baton={title="Дубинка",asset="gun_baton",melee=true,damage=40,rate=.55,range=7.5,price=300},
     chainsaw={title="Бензопила",asset="gun_chainsaw",melee=true,damage=20,rate=.12,auto=true,range=7,price=4000},
 }
-local ORDER={"pistol","makarov","m1911","snub","taser","smg","thompson","shotgun","saiga","rifle","ak","tigr","polar","belt","grenade","six","rocket","baton","chainsaw"}
+local ORDER={"pistol","makarov","m1911","snub","taser","uzi","smg","thompson","shotgun","saiga","obrez","ar15","rifle","ak","tigr","polar","belt","molotov","grenade","six","rocket","baton","chainsaw"}
 local Atelier={}
 Atelier.showcaseParking=setmetatable({},{__mode="k"})
 Atelier.showcaseIndex=setmetatable({},{__mode="k"})
@@ -301,8 +307,8 @@ for slot,items in ipairs({
         table.insert(A.styles,{id=id,slot="style"..slot,title=r[1],price=r[2],color=r[3],group=({"Куртки","Брюки","Кепки","Очки"})[slot]})
     end
 end
-A.limits={grenade=12,rocket=8,six=24,belt=400}
-A.cost={grenade=110,rocket=430,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3}
+A.limits={molotov=12,grenade=12,rocket=8,six=24,belt=400}
+A.cost={molotov=60,obrez=8,grenade=110,rocket=430,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3}
 A.ext={}
 for kind,w in pairs(WEAPONS) do
     if w.price then PRICES[kind]=w.price end
@@ -318,7 +324,7 @@ function A.fitOf(pr,k)
     pr.life=type(pr.life)=="table" and pr.life or {}
     local all=type(pr.life.guns)=="table" and pr.life.guns or {} pr.life.guns=all
     local f=all[k]
-    if type(f)~="table" then f={on=k=="tigr" and {opt="pso"} or {},own=k=="tigr" and {pso=true} or {}} all[k]=f end
+    if type(f)~="table" then f={on=k=="tigr" and {opt="pso"} or k=="ar15" and {fur="fsan"} or {},own=k=="tigr" and {pso=true} or k=="ar15" and {fsan=true} or {}} all[k]=f end
     if type(f.on)~="table" then f.on={} end if type(f.own)~="table" then f.own={} end
     return f
 end
@@ -326,7 +332,7 @@ function A.tune(pr,k)
     local w=table.clone(WEAPONS[k])
     if w.melee then return w end
     Guns.tune(w,k,Guns.clean(k,A.fitOf(pr,k).on))
-    w.heat=({ak=.047,belt=.032,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
+    w.heat=({uzi=.032,ar15=.03,ak=.047,belt=.032,saiga=.1,smg=.041,thompson=.042,rifle=.046})[k] or .05 -- R55: a full standard magazine never overheats, only drums and belts do
     w.cool=.24
     return w
 end
@@ -423,6 +429,10 @@ local function loadWallet(p)
     if loaded and data==nil and not pr.readOnly and not owner then
         pr.life={career={welcome="pending",skip=true}} dirty[p]=true
     end
+    if not pr.readOnly and not owner then
+        pr.life=type(pr.life)=="table" and pr.life or {}
+        if pr.life.help==nil then local n=0 for _ in pairs(pr.owned) do n+=1 end pr.life.help=n<=2 and pr.cash<20000 and Atelier.FIRST or 0 end
+    end
     if not p.Parent then profile[p]=pr saveWallet(p,true) profile[p]=nil return end -- left while loading: free the save
     profile[p]=pr
     p:SetAttribute("WalletTemporary",pr.readOnly==true)
@@ -515,10 +525,18 @@ function saveWallet(p,last)
     else dirty[p]=true end
 end
 local Economy={}
+Atelier.HELP={taxi=true,parcel=true,race=true,fence=true,robbery=true,jump=true,radar=true,drift=true,fishing=true,cash_truck=true}
+Atelier.FIRST=15000
 function Economy.get(p) return profile[p] and profile[p].cash or 0 end
 function Economy.add(p,amount,reason)
     local pr=profile[p]
     if not pr or type(amount)~="number" or amount~=amount or pr.auctionTxn and amount<0 then return false end
+    -- R85: whoever is new earns double until fifteen thousand have been added: the first car and the first flat within half an hour
+    local left=amount>0 and Atelier.HELP[reason] and type(pr.life)=="table" and tonumber(pr.life.help) or 0
+    if left>0 then
+        local more=math.min(math.floor(amount),left) pr.life.help=left-more amount+=more
+        if p.Parent then Atelier.foot:FireClient(p,"note","НОВИЧОК: ОПЛАТА ВДВОЕ, +$"..more..(pr.life.help>0 and "  •  ОСТАЛОСЬ $"..pr.life.help or "  •  ДАЛЬШЕ САМИ")) end
+    end
     pr.cash=math.clamp(math.floor(pr.cash+amount),0,1e9)
     pr.rev=(pr.rev or 0)+1
     dirty[p]=true publish(p)
@@ -725,7 +743,7 @@ local function setStars(p,n)
     if n>old then seenAt[p]=math.max(seenAt[p] or 0,os.clock()+SEARCH_GRACE) elseif n==0 then seenAt[p]=os.clock() end
 end
 local function rootOf(p) local c=p.Character return c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid") end
-local footRemote=Instance.new("RemoteEvent") footRemote.Name="Foot" footRemote.Parent=store
+local footRemote=Instance.new("RemoteEvent") footRemote.Name="Foot" footRemote.Parent=store Atelier.foot=footRemote
 local armsRemote=Instance.new("RemoteEvent") armsRemote.Name="ArmsNet" armsRemote.Parent=store
 local shotEvent=Instance.new("BindableEvent") shotEvent.Name="NYD_Shot" shotEvent.Parent=SS
 local function toCar(p)
@@ -734,6 +752,15 @@ local function toCar(p)
     local root,h=rootOf(p)
     if h then pcall(function() h:UnequipTools() end) end
     if root then root.Anchored=true root.CFrame=CFrame.new(0,-121,0) end
+end
+function Atelier.seize(p) -- R85: the forbidden weapons go, their parts stay paid for the next one
+    local pr,gone=profile[p],{}
+    if not pr then return gone end
+    for _,k in ipairs(ORDER) do if WEAPONS[k].black and not WEAPONS[k].pass and (pr.owned[k] or pr.found and pr.found[k]) then
+        gone[#gone+1]=WEAPONS[k].title pr.owned[k]=nil pr.ammo[k]=nil if pr.found then pr.found[k]=nil end
+    end end
+    if #gone>0 then pr.rev=(pr.rev or 0)+1 dirty[p]=true publish(p) end
+    return gone
 end
 local function bust(p,kind,who)
     if bustAt[p] and os.clock()-bustAt[p]<6 then return end
@@ -747,7 +774,7 @@ local function bust(p,kind,who)
     if Atelier.career and kind~="blown" then Atelier.career.event(p,"bust") end
     p:SetAttribute("OnFoot",false)
     p:SetAttribute("CarHealth",100)
-    footRemote:FireClient(p,"busted",kind,fine,who)
+    footRemote:FireClient(p,"busted",kind,fine,who,Atelier.seize(p))
     task.delay(.2,function() if p.Parent then pcall(function() p:LoadCharacter() end) end end)
 end
 local function pistol()
@@ -911,7 +938,7 @@ function Atelier.bind(t,p,k)
     for _,a in ipairs({"Damage","Reload","Mag","Spread","Rate","Range","Kick","Scope","Heat","Cool","Hip","Aim","Sharp","Zoom","Mark","Glass","Rest","Hipk","Laser","Lamp","Dark"}) do t:SetAttribute(a,w[string.lower(a)]) end
     t:SetAttribute("Arc",w.arc) t:SetAttribute("Suppressed",w.quiet==true)
     t:SetAttribute("Fit",Atelier.Guns.pack(Atelier.Guns.clean(k,Atelier.fitOf(pr,k).on)))
-    t:SetAttribute("Long",not ({makarov=1,taser=1,pistol=1,m1911=1,snub=1,grenade=1})[k])
+    t:SetAttribute("Long",not ({makarov=1,taser=1,pistol=1,m1911=1,snub=1,uzi=1,molotov=1,grenade=1})[k])
     local fore=Atelier.Guns.INFO[k] and Atelier.Guns.INFO[k].fore if fore then t:SetAttribute("Fore",Vector3.new(fore[1],fore[2]-.08,fore[3])) end
     local h=t:FindFirstChild("Handle")
     if h and w.lamp then
@@ -1085,7 +1112,13 @@ local function arm(p,character)
     local h=character:WaitForChild("Humanoid",10)
     if h then
         h.BreakJointsOnDeath=false
-        h.Died:Connect(function() if p:GetAttribute("OnFoot") then bust(p,"wasted") end end)
+        h.Died:Connect(function()
+            if not p:GetAttribute("OnFoot") then return end
+            -- R85: what was in his hand lies where he fell, and somebody else may take it
+            local t=character:FindFirstChildWhichIsA("Tool") local k=t and t:GetAttribute("Kind") local r=character:FindFirstChild("HumanoidRootPart")
+            if r and k and k~="pistol" and WEAPONS[k] and not WEAPONS[k].melee and not WEAPONS[k].pass and Atelier.guards and not p:GetAttribute("Ride") then pcall(Atelier.guards.drop,k,r.Position) end
+            bust(p,"wasted")
+        end)
     end
     if Atelier.estate then task.spawn(function() task.wait(.25) if p.Character==character then Atelier.estate.arrive(p) end end) end
 end
@@ -1389,6 +1422,33 @@ Force.spread=function(v,q,dir,by)
         end
     end
 end
+-- R85: a burning puddle. Whoever stands in it is hurt twice a second; a car over it loses its health slowly.
+function Atelier.blaze(p,pos,w,params)
+    task.spawn(function()
+        for i=1,w.fire*2 do
+            if not p.Parent then return end
+            local seen={}
+            for _,b in ipairs(workspace:GetPartBoundsInRadius(pos,w.radius)) do
+                local m=b:FindFirstAncestorOfClass("Model") local h=m and m:FindFirstChildOfClass("Humanoid") local r=h and m:FindFirstChild("HumanoidRootPart")
+                if r and h.Health>0 and not seen[m] and math.abs(r.Position.Y-pos.Y)<7 then
+                    seen[m]=true
+                    local who=Players:GetPlayerFromCharacter(m) local d=Vector3.new(r.Position.X-pos.X,0,r.Position.Z-pos.Z)
+                    local block=workspace:Raycast(pos+Vector3.new(0,2,0),r.Position-pos-Vector3.new(0,2,0),params)
+                    if d.Magnitude<=w.radius*.85 and (who==p or not block or block.Instance:IsDescendantOf(m)) then
+                        if who==p then R.damagePlayer(p,h,5,pos)
+                        elseif not who then
+                            m:SetAttribute("LastHit",d.Magnitude>.1 and d.Unit*.4 or Vector3.new(0,0,.4))
+                            h:TakeDamage(i==1 and w.damage or 11) if i==1 or h.Health<=0 then armsRemote:FireClient(p,"mark",h.Health<=0 and 3 or 1) end
+                            if h.Health<=0 then Wanted.fallen(p,m) end
+                        end
+                    end
+                end
+            end
+            for _,v in ipairs(Players:GetPlayers()) do if not parked(v) and (carAt[v]-pos).Magnitude<w.radius+2 then Atelier.hurtCar(v,3.2,p) end end
+            task.wait(.5)
+        end
+    end)
+end
 function Atelier.detonate(f,pos)
     if f.done then return end
     if f.force then f.done=true Force.detonate(f,pos) return end
@@ -1396,6 +1456,7 @@ function Atelier.detonate(f,pos)
     local p,w=f.p,f.w
     if not p.Parent then return end
     armsRemote:FireAllClients("blast",p.UserId,pos,w.radius,f.id,f.k)
+    if w.fire then Atelier.blaze(p,pos,w,f.params) return end
     local seen={}
     for _,b in ipairs(workspace:GetPartBoundsInRadius(pos,w.radius)) do
         local m=b:FindFirstAncestorOfClass("Model")
@@ -1434,10 +1495,10 @@ function Atelier.report(p,id,pos)
 end
 function Atelier.launch(p,c,k,w,origin,dir,params)
     Atelier.serial+=1
-    local f={id=Atelier.serial,p=p,k=k,w=w,origin=origin,v=dir*w.arc+Vector3.new(0,k=="grenade" and 20 or w.drop*(w.zero or 0)/w.arc/2,0),params=params,t0=os.clock()}
+    local f={id=Atelier.serial,p=p,k=k,w=w,origin=origin,v=dir*w.arc+Vector3.new(0,(k=="grenade" or k=="molotov") and 20 or w.drop*(w.zero or 0)/w.arc/2,0),params=params,t0=os.clock()}
     Atelier.air[f.id]=f
     armsRemote:FireAllClients("fly",p.UserId,f.id,k,origin,f.v,w.drop)
-    Wanted.add(p,1,"rocket")
+    Wanted.add(p,k=="molotov" and .7 or 1,"rocket")
     shotEvent:Fire(p,origin,nil,origin+dir*6)
     task.spawn(function()
         local at,way,t=origin,0,0
@@ -1461,6 +1522,7 @@ Force.start(store,R,footRemote,bust,Atelier.detonate,require(script.Parent:WaitF
 Force.downed=function(p,kind) Wanted.add(p,1,kind=="air" and "heli" or "armour") end
 do
     local ok,err=pcall(function()
+        for k,w in pairs(WEAPONS) do if not w.melee and not w.pass then require(store:WaitForChild("Guards")).TITLE[k]=w.title end end
         Atelier.guards=require(store:WaitForChild("Guards")).start({R=R,store=store,cops=require(script.Parent:WaitForChild("Cops")),players=Players,give=Atelier.pick})
         Atelier.convoy=require(store:WaitForChild("Convoy")).server({R=R,store=store,players=Players,Guards=Atelier.guards,teller=require(script.Parent:WaitForChild("Teller")),
             wallet=function(p,sum,why) return Economy.add(p,sum,why) end,wanted=function(op,...) local f=Wanted[op] return f and f(...) end})
@@ -1948,6 +2010,7 @@ local function location(p)
     if not r or not h or h.Health<=0 or not p:GetAttribute("OnFoot") then return end
     if p:GetAttribute("InStore") and (r.Position-Vector3.new(-10287,44,1159.8)).Magnitude<=13 then return "arms",h end
     if (r.Position-Vector3.new(-10256,4,1126)).Magnitude<=11 then return "look",h end
+    local dark=A.heist and A.heist.at if dark and (r.Position-dark).Magnitude<=26 then return "black",h end -- R85: the man at the van
 end
 local function pack(pr,k,w,full)
     local r=A.rounds(pr,k,w)
@@ -1955,6 +2018,7 @@ local function pack(pr,k,w,full)
     return n,n*w.cost
 end
 local function owns(pr,k) return k=="pistol" or pr.owned[k]==true end
+local function sells(mode,k) return (mode=="black")==(WEAPONS[k].black==true) and not WEAPONS[k].pass end
 function _G.NYDCatalog(p)
     local pr=profile[p] local mode=location(p)
     if not mode or not pr then return end
@@ -1967,10 +2031,11 @@ function _G.NYDCatalog(p)
         end
         return out
     end
-    for _,a in ipairs(aid) do
+    for _,a in ipairs(mode=="black" and {} or aid) do
         table.insert(out.items,{id=a.id,title=a.title,price=a.price,group="Снаряжение",supply=true,armor=a.armor})
     end
     for _,k in ipairs(ORDER) do
+        if not sells(mode,k) then continue end
         local w=A.tune(pr,k)
         local e={id=k,title=w.title,price=w.price or 0,owned=owns(pr,k),mods={},damage=w.damage,mag=w.mag,rate=w.rate,reload=w.reload,
             range=w.range,kick=w.kick,spread=w.spread,pellets=w.pellets,shells=w.shells,group=w.arc and "Спецсерия" or w.melee and "Ближний бой" or w.auto and "Автоматическое" or "Оружие"}
@@ -2014,7 +2079,7 @@ function _G.NYDArmsBuy(p,id)
         end
         return "error"
     end
-    for _,a in ipairs(aid) do
+    for _,a in ipairs(mode=="black" and {} or aid) do
         if id==a.id then
             local current=p:GetAttribute("Armor") or 0
             if (a.armor and current>=a.armor) or (not a.armor and h.Health>=100) then return "full" end
@@ -2025,7 +2090,7 @@ function _G.NYDArmsBuy(p,id)
         end
     end
     local op,k=id:match("^(%a+)_(%w+)$")
-    if (op=="pack" or op=="fill") and WEAPONS[k] and not WEAPONS[k].melee and owns(pr,k) then
+    if (op=="pack" or op=="fill") and WEAPONS[k] and not WEAPONS[k].melee and owns(pr,k) and sells(mode,k) then
         local w=A.tune(pr,k) local n,cost=pack(pr,k,w,op=="fill")
         if n<1 then return "full" end
         if not Economy.spend(p,cost,id) then return "cash" end
@@ -2035,7 +2100,7 @@ function _G.NYDArmsBuy(p,id)
     end
     local kind,slot,part=id:match("^fit_(%w+)_(%w+)_(%w+)$")
     if kind then -- R59: buys a part once, mounts it, takes it off ("none")
-        if not WEAPONS[kind] or WEAPONS[kind].melee then return "error" end
+        if not WEAPONS[kind] or WEAPONS[kind].melee or not sells(mode,kind) then return "error" end
         if not owns(pr,kind) then return "gun" end
         local f=A.fitOf(pr,kind)
         if part=="none" then f.on[slot]=nil
@@ -2053,7 +2118,7 @@ function _G.NYDArmsBuy(p,id)
         A.rounds(pr,kind,A.tune(pr,kind))
         giveWeapon(p,kind)
         return true
-    elseif WEAPONS[id] then
+    elseif WEAPONS[id] and sells(mode,id) then
         if not owns(pr,id) and not buy(p,pr,id) then return "cash" end
         giveWeapon(p,id) return true
     end

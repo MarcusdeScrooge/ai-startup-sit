@@ -1512,7 +1512,7 @@ function Estate.client(c)
     local gui=Instance.new("ScreenGui") gui.Name="NYDEstate" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=90
     gui.Parent=player:WaitForChild("PlayerGui")
     local veil=Instance.new("Frame") veil.Size=UDim2.fromScale(1,1) veil.BackgroundColor3=Color3.fromRGB(6,8,11) veil.BorderSizePixel=0 veil.BackgroundTransparency=1 veil.Parent=gui
-    local veilText=Instance.new("TextLabel") veilText.AnchorPoint=Vector2.new(.5,.5) veilText.Position=UDim2.fromScale(.5,.5) veilText.Size=UDim2.new(.9,0,0,40) veilText.BackgroundTransparency=1
+    local veilText=Instance.new("TextLabel") veilText.AnchorPoint=Vector2.new(.5,.5) veilText.Position=UDim2.fromScale(.5,.5) veilText.Size=UDim2.new(.9,0,0,110) veilText.TextWrapped=true veilText.LineHeight=1.5 veilText.BackgroundTransparency=1
     veilText.Font=Enum.Font.GothamBold veilText.TextSize=20 veilText.TextColor3=Color3.fromRGB(225,232,240) veilText.TextTransparency=1 veilText.Text="" veilText.Parent=veil
     local veilTo,veilNow=0,0
     function E.veil(on,text) veilTo=on and 1 or 0 if on then veilNow=1 veilText.Text=text or "" veil.BackgroundTransparency=0 veilText.TextTransparency=0 end end

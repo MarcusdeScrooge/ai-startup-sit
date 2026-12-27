@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/gun2'); from build import *
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); from build import *
 import build
 def src(f,nodes=None):
     T,C,N=gv.load(f'/home/claude/gsrc/{f}.glb'); k=np.zeros(len(T),bool); i=0

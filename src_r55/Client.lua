@@ -1153,7 +1153,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R84" versionTag.Parent=hud
+versionTag.Text="NYD R85" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1306,7 +1306,7 @@ input.InputBegan:Connect(function(io,processed)
     if io.KeyCode==Enum.KeyCode.H or io.KeyCode==Enum.KeyCode.DPadDown then footAction() end
 end)
 if footRemote then
-    footRemote.OnClientEvent:Connect(function(op,kind,fine,turn)
+    footRemote.OnClientEvent:Connect(function(op,kind,fine,turn,gone)
         if op=="force" then if street.force then G.safe("forceEvent",street.force.event,kind,fine) end return end
         if op=="patrolImpact" then
             if not garage and rig and v and typeof(kind)=="Vector3" and typeof(fine)=="Vector3" and type(turn)=="table" then
@@ -1355,9 +1355,13 @@ if footRemote then
         if op=="busted" then
             setFoot(false)
             street.clearCops()
-            if G.estate then G.estate.veil(true,kind=="blown" and G.blownText(turn) or (kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0)) task.delay(9,function() G.estate.veil(false) end)
+            -- R85: what happened, what it cost, what was taken away
+            local text=kind=="blown" and G.blownText(turn) or (kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0)
+            local lost=type(gone)=="table" and #gone>0 and "ЗАПРЕЩЁННОЕ ОРУЖИЕ ИЗЪЯТО: "..(#gone>3 and #gone.." ШТ." or table.concat(gone,", ")) or nil
+            if lost then task.delay(4.4,function() ui:message(lost,5,now) end) end
+            if G.estate then G.estate.veil(true,lost and text.."\n"..lost or text) task.delay(9,function() G.estate.veil(false) end)
             else G.homeCar() spawn() launch(false) end
-            ui:message(kind=="blown" and G.blownText(turn) or (kind=="wasted" and "ВЫ ПОГИБЛИ" or "ВАС ПОЙМАЛИ").."   •   ШТРАФ $"..tostring(fine or 0),4,now)
+            ui:message(text,4,now)
         end
     end)
 end
@@ -1575,7 +1579,7 @@ local function runOver(hrp,x,z,yaw,speed,y)
 end
 task.spawn(function() module("Boutique").client({G=G,R=R,store=root,player=player,street=street,input=input,camera=function() return camera end}) end)
 local shopRemote=root:WaitForChild("Shop",30)
-if shopRemote then Guns.bench({G=G,player=player,run=run,input=input,street=street,shop=shopRemote,Shoot=module("Arms"),camera=function() return camera end,view=function() return camera.ViewportSize end,chime=function() if not mix.muted then mix:chime() end end}) end -- R59: the bench of the gun store
+if shopRemote then Guns.bench({black=function() if G.life and G.life.black then G.life.black() end end,G=G,player=player,run=run,input=input,street=street,shop=shopRemote,Shoot=module("Arms"),camera=function() return camera end,view=function() return camera.ViewportSize end,chime=function() if not mix.muted then mix:chime() end end}) end -- R59: the bench of the gun store
 do
 local screen,draw,sel,scrollY,busy,notice,detailsY,link,currentData
 local ink=Color3.fromRGB(17,22,32)
@@ -1712,7 +1716,7 @@ function G.openCatalog()
     local ok,data=pcall(function() return shopRemote:InvokeServer("catalog") end)
     busy=false
     if not ok or not data or not street.on then return end
-    if data.mode=="arms" and G.bench then G.bench.open(data) return end
+    if (data.mode=="arms" or data.mode=="black") and G.bench then G.bench.open(data) return end
     if data.mode=="look" and player:GetAttribute("InStore") then return end
     sel=data.mode=="arms" and 4 or 1 scrollY=0 detailsY=0 notice=nil
     street.menu=true street.clearInput()

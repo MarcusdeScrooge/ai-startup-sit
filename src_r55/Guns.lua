@@ -22,8 +22,13 @@ Guns.INFO={
  six={muz={0,0.23,-1.925},fore={0,-0.1,-1.31},opt={0,0.485,-0.65},side={0.082,0.26,-1.35},sight=0.53},
  rocket={muz={0,0.42,-0.72},fore={0,0.12,0.52},opt={0,0.59,0.35},sight=0.69},
  grenade={muz={0,0.22,0},sight=0.02},
+ uzi={muz={0,0.36,-1.02},opt={0,0.565,-0.09},mag={0,-0.49,-0.07},sight=0.615,magbox={-0.109,-0.534,-0.209,0.099,-0.419,0.142}},
+ obrez={muz={0,0.175,-1.79},fore={0,0.02,-1.07},sight=0.255},
+ molotov={muz={0,0.46,-0.05},sight=0.16},
 }
-Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_taser",136732321044504},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405}}
+Guns.INFO.ar15=Guns.INFO.rifle
+Guns.MODEL={ar15="rifle"} -- R85: sold under another name, the same meshes
+Guns.ASSETS={{"g59_kit",104469545583084},{"g59_pistol",94256934041290},{"g59_makarov",81762421308928},{"g59_m1911",93416583105201},{"g59_snub",87713140686596},{"g59_taser",136732321044504},{"g59_smg",90613192722419},{"g59_thompson",111752600305041},{"g59_shotgun",94063799842018},{"g59_saiga",94923003744050},{"g59_rifle",124898991152297},{"g59_ak",134656642570836},{"g59_tigr",82089523963224},{"g59_polar",72234521941550},{"g59_belt",106718291601478},{"g59_six",108926625316967},{"g59_rocket",89311005809840},{"g59_grenade",72368204821405},{"g59_uzi",111263971210473},{"g59_obrez",86101219918633},{"g59_molotov",89326820264720}}
 -- ===================================================================== sections and what fits where
 Guns.SLOTS={{"muz","ДУЛО"},{"opt","ПРИЦЕЛ"},{"mag","МАГАЗИН"},{"und","РУКОЯТЬ"},{"side","ЛАЗЕР И ФОНАРЬ"},{"met","МЕТАЛЛ"},{"fur","НАКЛАДКИ"}}
 Guns.STOCK={muz="Без насадки",opt="Открытый прицел",mag="Штатный магазин",und="Без рукояти",side="Ничего",met="Заводское покрытие",fur="Заводские накладки"}
@@ -81,18 +86,20 @@ Guns.FIT={
  belt={muz={"silA","dtk","fh"},opt={"reflex","dot","holo","acog","pso"},mag={"ext"},und={"bipod","vgrip","stub"},side={"peq","light"}},
  six={opt={"reflex","dot","holo"},side={"peq","light"}},
  rocket={opt={"pso"}},
- taser={},grenade={},
+ taser={},grenade={},molotov={},
+ uzi={muz={"silP","silS","comp"},opt={"rmr"},mag={"pext"}},obrez={},
 }
+Guns.FIT.ar15=table.clone(Guns.FIT.rifle)
 -- rounds of the bigger magazines
-Guns.ROUNDS={pistol={pext=33},makarov={pext=12},m1911={pext=11},smg={ext=40},thompson={ext=40,drumR=50},shotgun={tube=9},saiga={ext=8,drum=20},rifle={ext=40,drum=60},ak={ext=45,drum=75},tigr={ext=15},polar={ext=8},belt={ext=200}}
+Guns.ROUNDS={pistol={pext=33},makarov={pext=12},m1911={pext=11},smg={ext=40},thompson={ext=40,drumR=50},shotgun={tube=9},saiga={ext=8,drum=20},rifle={ext=40,drum=60},ak={ext=45,drum=75},tigr={ext=15},polar={ext=8},belt={ext=200},uzi={pext=50},ar15={ext=30,drum=60}}
 Guns.STOCKSIGHT={polar={glass="mil",zoom=10,sharp=.44,aim=1.25}}
 for kind,f in pairs(Guns.FIT) do
-    if kind~="taser" and kind~="grenade" then
+    if kind~="taser" and kind~="grenade" and kind~="molotov" then
         local m={} for i,r in ipairs(MET) do m[i]=r[1] end f.met=m
         if kind~="snub" then local q={} for i,r in ipairs(FUR) do q[i]=r[1] end f.fur=q end
     end
 end
-Guns.WEIGHT={pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,six=1.5,rocket=1.5}
+Guns.WEIGHT={uzi=.8,obrez=.7,ar15=1,pistol=.8,makarov=.8,m1911=.9,snub=1,smg=.9,thompson=1,shotgun=.9,saiga=1.1,rifle=1.1,ak=1.1,tigr=1.3,polar=1.4,belt=1.5,six=1.5,rocket=1.5}
 function Guns.price(kind,id) local p=P[id] return p and floor(p.p*(Guns.WEIGHT[kind] or 1)/50+.5)*50 or 0 end
 function Guns.fits(kind,slot,id) local f=Guns.FIT[kind] f=f and f[slot] return f~=nil and table.find(f,id)~=nil end
 function Guns.slotOf(kind,id) for slot,list in pairs(Guns.FIT[kind] or {}) do if table.find(list,id) then return slot end end end
@@ -123,9 +130,9 @@ function Guns.tune(w,kind,on)
     return w
 end
 -- ===================================================================== where the pieces go: name, x, y, z, turn about the bore, or the group to stretch
-local BACK={rifle=.17,ak=.2,tigr=.2,belt=.1,saiga=.0,smg=.02,pistol=.03,m1911=.03,makarov=.03}
+local BACK={ar15=.17,uzi=.05,rifle=.17,ak=.2,tigr=.2,belt=.1,saiga=.0,smg=.02,pistol=.03,m1911=.03,makarov=.03}
 local LOW={ak={pso=-.1},tigr={pso=-.06},saiga={pso=-.05}}
-Guns.NECK={ak={0,.25,-.585},rifle={0,.03,-.475},saiga={0,.13,-.5},thompson={0,.17,-.39}}
+Guns.NECK={ak={0,.25,-.585},rifle={0,.03,-.475},ar15={0,.03,-.475},saiga={0,.13,-.5},thompson={0,.17,-.39}}
 function Guns.back(kind,id) return kind=="tigr" and (id=="dtk" or id=="fh") and 0 or BACK[kind] or 0 end
 function Guns.place(kind,on)
     local i=Guns.INFO[kind] local o={} if not i then return o end
@@ -176,7 +183,7 @@ local function lum(n) return (floor(n/65536)*.3+floor(n/256)%256*.59+n%256*.11)/
 -- every piece of the weapon with its parts: {src,cf,size,color,mat,alpha,shine,group}
 function Guns.pieces(shelf,kind,on)
     on=on or {}
-    local base=read(shelf,"g59_"..kind) if not base then return nil end
+    local base=read(shelf,"g59_"..(Guns.MODEL[kind] or kind)) if not base then return nil end
     local kit=read(shelf,"g59_kit")
     local put=Guns.place(kind,on) local out={}
     local met,fur=Guns.PAINT[on.met or ""],Guns.PAINT[on.fur or ""]
@@ -251,7 +258,7 @@ function Guns.put(r,cf,by) -- by: extra movement of a group (magazine, hands)
 end
 function Guns.drop(r) if r then for _,p in ipairs(r.parts) do p:Destroy() end end end
 -- ===================================================================== the bench of the gun store: the weapon lies in front of the player
-local GROUP={pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Шокер",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
+local GROUP={uzi="Пистолет-пулемёт",obrez="Дробовик",ar15="Полуавтомат",molotov="Зажигательная смесь",pistol="Пистолет",makarov="Пистолет",m1911="Пистолет",snub="Револьвер",taser="Шокер",smg="Пистолет-пулемёт",thompson="Пистолет-пулемёт",shotgun="Дробовик",saiga="Дробовик",rifle="Автомат",ak="Автомат",tigr="Снайперская винтовка",polar="Снайперская винтовка",belt="Пулемёт",grenade="Граната",six="Гранатомёт",rocket="Гранатомёт",baton="Ближний бой",chainsaw="Ближний бой"}
 function Guns.bench(c)
 local G,player,camera,shop=c.G,c.player,c.camera,c.shop
 local Text=c.Shoot -- module Arms: fall of the damage
@@ -334,9 +341,9 @@ local function ask(id)
     local got,new=pcall(function() return shop:InvokeServer("catalog") end)
     wait_=false
     if not B.on then return end
-    if got and type(new)=="table" and new.mode=="arms" then data=new end
+    if got and type(new)=="table" and new.mode==data.mode then data=new end
     if ok and res==true then say("ГОТОВО") if c.chime then c.chime() end
-    else say(({cash="НЕ ХВАТАЕТ ДЕНЕГ",away="ПОДОЙДИТЕ К КАССЕ",full="УЖЕ МАКСИМУМ",wait="ЕЩЁ РАЗ ЧЕРЕЗ СЕКУНДУ",gun="СНАЧАЛА КУПИТЕ ОРУЖИЕ"})[res] or "НЕТ СВЯЗИ",true) end
+    else say(({cash="НЕ ХВАТАЕТ ДЕНЕГ",away=data.mode=="black" and "ПОДОЙДИТЕ К ТЕНИ" or "ПОДОЙДИТЕ К КАССЕ",full="УЖЕ МАКСИМУМ",wait="ЕЩЁ РАЗ ЧЕРЕЗ СЕКУНДУ",gun="СНАЧАЛА КУПИТЕ ОРУЖИЕ"})[res] or "НЕТ СВЯЗИ",true) end
     draw()
 end
 B.ask=ask
@@ -366,10 +373,10 @@ draw=function()
     local lx,ly,lw,lh=10,10,272,H-20
     if tall then lx,ly,lw,lh=8,H*.52,W-16,H*.48-8 end
     local L=frame(base,lx,ly,lw,lh,P.ink,.12,12) edge(L,P.line,1.5,.2)
-    local title=page==1 and "LIBERTY ARMS" or it.title
+    local dark=data.mode=="black" local title=page==1 and (dark and "ЧЁРНЫЙ РЫНОК" or "LIBERTY ARMS") or it.title
     if page>1 then local b=frame(L,8,8,34,34,P.panel,0,9,"TextButton") b.Name="Back" b.Text="‹" b.TextColor3=rgb(P.fg) b.TextSize=26 b.Font=Enum.Font.GothamBold b.Activated:Connect(function() go(page-1) end) end
     label(L,page>1 and 50 or 14,6,lw-130,22,title,15,P.fg,nil,true)
-    label(L,page>1 and 50 or 14,25,lw-130,16,page==1 and "ОРУЖИЕ И СНАРЯЖЕНИЕ" or page==2 and "ЧТО МЕНЯЕМ" or Guns.TITLE[slot],10,P.amber)
+    label(L,page>1 and 50 or 14,25,lw-130,16,page==1 and (dark and "ИЗЫМУТ, ЕСЛИ ПОГИБНЕТЕ" or "ОРУЖИЕ И СНАРЯЖЕНИЕ") or page==2 and "ЧТО МЕНЯЕМ" or Guns.TITLE[slot],10,P.amber)
     label(L,lw-116,8,106,32,money(cash()),15,P.green,RIGHT,true)
     local rows={}
     if page==1 then
@@ -378,6 +385,8 @@ draw=function()
             rows[i]={t=a.title,s=a.supply and (a.armor and "Защита "..a.armor or "Здоровье до 100") or GROUP[a.id] or a.group,r=owned and "ЕСТЬ" or money(a.price),rc=owned and P.green or a.price>cash() and P.red or P.amber,on=i==sel,
                 act=function() if sel==i and owned and a.fit and Guns.FIT[a.kind] and next(Guns.FIT[a.kind]) then go(2) return end sel=i B.scroll=B.list and B.list.CanvasPosition.Y or 0 spin,tilt=0,0 draw() end}
         end
+        -- R85: a shop has no bursts and nothing that explodes; who looks for it here learns where it is
+        if not dark and c.black then rows[#rows+1]={t="Автоматы и взрывчатка",s="В магазине запрещено. Чёрный рынок",r="НА КАРТЕ ›",rc=P.sub,act=function() c.black() B.close() end} end
     elseif page==2 then
         for _,s in ipairs(Guns.SLOTS) do local f=Guns.FIT[it.kind][s[1]] if f then
             rows[#rows+1]={t=s[2],s=now[s[1]] and P_(now[s[1]]) or (s[1]=="opt" and it.kind=="polar" and "Штатный ×8" or Guns.STOCK[s[1]]),r=#f.." ›",rc=P.sub,lit=now[s[1]]~=nil,act=function() slot=s[1] look=now[slot] or "none" go(3) end}
@@ -487,7 +496,10 @@ function B.frame(dt)
     if B.cash~=player:GetAttribute("Cash") then B.cash=player:GetAttribute("Cash") draw() end
 end
 P_=function(id) return Guns.PARTS[id] and Guns.PARTS[id].t or "" end
+local from=nil -- at the van there is no room to leave: one simply walks away
+local function away() local r=player.Character and player.Character:FindFirstChild("HumanoidRootPart") return not r or not player:GetAttribute("OnFoot") or from and (r.Position-from).Magnitude>14 end
 function B.open(d)
+    from=player.Character and player.Character:FindFirstChild("HumanoidRootPart") from=from and from.Position
     if B.on then B.close() return end
     data=d sel,page,slot,look,note,wait_,drag,spin,tilt=1,1,nil,nil,nil,false,nil,0,0 eye,at_,laid=nil,nil,nil B.scroll=0
     for i,a in ipairs(d.items) do if a.kind and a.owned and a.kind~="pistol" and (Guns.FIT[a.kind] and Guns.FIT[a.kind].opt) then sel=i break end end
@@ -500,7 +512,7 @@ function B.open(d)
     -- nothing else on the screen while the weapon lies on the bench
     B.hidden={} for _,g in ipairs(gui.Parent:GetChildren()) do if g:IsA("ScreenGui") and g~=gui and g.Enabled and g.Name~="TouchGui" then g.Enabled=false B.hidden[#B.hidden+1]=g end end
     draw()
-    conn=c.run.RenderStepped:Connect(function(dt) B.frame(min(dt,.1)) if B.on and not player:GetAttribute("InStore") then B.close() end end)
+    conn=c.run.RenderStepped:Connect(function(dt) B.frame(min(dt,.1)) if B.on and (data.mode=="black" and away() or data.mode~="black" and not player:GetAttribute("InStore")) then B.close() end end)
 end
 function B.state() return {page=page,slot=slot,look=look,sel=sel,item=item(),rig=rig,data=data} end
 B.go=go function B.pick(i) sel=i draw() end function B.choose(s,id) slot=s page=3 look=id draw() end

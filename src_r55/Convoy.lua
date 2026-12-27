@@ -4,7 +4,7 @@
 local Convoy={}
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 Convoy.LOW,Convoy.HIGH=9000,18000 -- what one truck carries, in three bags
-Convoy.FIRST,Convoy.NEXT={25,50},{95,165} -- seconds until a truck is on the road: after arriving in the city, after the last one
+Convoy.FIRST,Convoy.NEXT={25,50},{130,220} -- seconds until a truck is on the road: after arriving in the city, after the last one
 Convoy.PAINT=0x27463F
 Convoy.LINES={{text="IRONSIDE",y=0,h=.6,color=Color3.fromRGB(240,226,188)},{text="ИНКАССАЦИЯ",y=.66,h=.3,font=Enum.Font.GothamBold,color=Color3.fromRGB(205,214,206)}}
 Convoy.POSTS={{-7,-3,"rifle"},{7,-2,"rifle"},{3.4,14.5,"pistol"}} -- three guards: three pistols, three vests, two M4A1 (a rifleman has his pistol on the belt)
