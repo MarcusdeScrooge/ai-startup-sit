@@ -1,4 +1,4 @@
-local PART={heist=true}
+local PART={rockets=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4698,56 +4698,19 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("heist",function() 
-local V=Vector3.new local S,K=H.heist,G.heist local He=module("Heist")assert(S and K,"module missing")local pr=H.profile[me]
-VIEW=Vector2.new(844,390)K_view=true
-local s0={hack=0,drill=0,heat=0}for _=1,200 do He.step(s0,.1,true)end assert(s0.drill==0,"drill moves with the grid shut")assert(He.next(0,0)and not He.next(1,0)and He.next(1,.334))
-s0.hack=3 local jams,t_=0,0 while s0.drill<1 and t_<200 do t_+=.1 if He.step(s0,.1,true)=="jam"then jams+=1 end end assert(jams>=3 and t_>40,"holding without a pause costs nothing")local all=t_
-s0={hack=3,drill=0,heat=0}t_=0 local on=true while s0.drill<1 and t_<200 do t_+=.1 if s0.heat>.85 then on=false elseif s0.heat<.15 then on=true end He.step(s0,.1,on)end assert(t_<all,"care is not rewarded")report("HEIST door melts: careless",math.floor(all),"careful",math.floor(t_),"s")
-for _=1,40 do local b=He.split(130000)local n=0 for _,q in ipairs(b)do n+=q assert(q>15000)end assert(#b==6 and n==130000)end
-local bag2=Instance.new("Folder")bag2.Name="HeistMate"bag2.Parent=workspace
-local Players=REAL:GetService("Players")local gch=Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"),Enum.HumanoidRigType.R15)gch.Name="HeistMateR15"gch.Parent=workspace
-local mate=proxy(bag2,{UserId=7654324,Name="Mate",DisplayName="Напарник",Character=gch,Parent=Players,IsA=function(_,c)return c=="Player"or c=="Instance"end})guestTestPlayers[#guestTestPlayers+1]=mate guestTestOutbox[mate]={}
-H.profile[mate]={cash=5000,owned={studio=true},life={},gear={},ammo={},rev=0}
-local X=R.origin local market=V(X,0,0)+He.MARKET
-local function put(p,at)p:SetAttribute("OnFoot",true)for _,k in ipairs({"InApartment","InParking","Studio","InStore"})do p:SetAttribute(k,false)end p.Character.HumanoidRootPart.Anchored=false p.Character:PivotTo(CFrame.new(at))end
-local cash0=pr.cash pr.cash=100000 local life0=pr.life and pr.life.heist if pr.life then pr.life.heist=nil end
-local ch=onFoot(market+V(-4,3.4,2))put(mate,market+V(-5,3.4,-3))player:SetAttribute("Wanted",0)mate:SetAttribute("Wanted",0)live_(1.5)
-local rp=OverlapParams.new()rp.FilterDescendantsInstances={ch,gch,workspace.NYDHeist}local hits={}for _,p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(market+V(4,5,-2)),V(26,8,24),rp))do if p.CanCollide and p.Transparency<.9 and p.Size.Y>.8 and p.Position.Y>1.2 then hits[#hits+1]=p.Name.."@"..math.floor(p.Position.X-X)..","..math.floor(p.Position.Z).." "..tostring(p.Size)end end report("HEIST in the way of the seller",#hits,table.concat(hits," | "):sub(1,300))
-local function solid_(at,size)local n,names=0,{}for _,p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(at+V(0,5,0)),size,rp))do if p.CanCollide and p.Transparency<.9 and p.Size.Y>.8 and p.Position.Y>1.2 and not p:FindFirstAncestor("ShadowVan")then n+=1 names[n]=p.Name.." "..tostring(p.Position-V(X,0,0)).." "..tostring(p.Size)end end return n,table.concat(names," | "):sub(1,400)end
-report("HEIST solid at the seller",solid_(market+V(3,0,-1),V(22,8,18)))for _,h_ in ipairs(He.HIDE)do report("HEIST solid at",h_[2],solid_(V(X,0,0)+h_[1],V(34,8,30)))end
-local t0=os.clock()while not workspace.NYDHeist:FindFirstChild("Shadow")and os.clock()-t0<30 do live_(.5)end assert(workspace.NYDHeist:FindFirstChild("Shadow"),"no seller")
-assert(S.missing(me)=="НУЖЕН НАПАРНИК"and not S.start(me))
-for q,fn in pairs(prompts)do if q.Name=="Market"then task.spawn(fn,me)end end live_(.6)
-local shot,pics=shooter()local function gui_()return pg:FindFirstChild("NYDHeist")end assert(gui_():FindFirstChild("Job",true),"market does not open")shot("phone_market_alone")
-assert(gui_():FindFirstChild("Ask_7654324",true)or true)
-assert(S.buy(me,"hack")and S.buy(me,"drill")and S.buy(me,"mask")and S.buy(me,"bag")and not S.buy(me,"nonsense"))live_(.5)assert(pr.cash==100000-9000-12000-2500-6000 and pr.life.heist.hack==1,"wrong price")put(me,market+V(200,3.4,0))assert(not S.buy(me,"jam"),"bought from afar")put(me,market+V(-4,3.4,2))
-assert(S.ask(me,mate.UserId))S.answer(mate,me.UserId,false)assert(not S.of[me])S.busy[me]=nil assert(S.ask(me,mate.UserId)and S.answer(mate,me.UserId,true))local s=S.of[me]assert(s and S.of[mate]==s and s.stage=="lobby")live_(.6)
-K.market()live_(.2)shot("phone_market")VIEW=Vector2.new(1180,820)frames(4)K.close()K.market()live_(.2)shot("land_market")VIEW=Vector2.new(390,844)frames(4)K.close()K.market()live_(.2)shot("port_market")VIEW=Vector2.new(844,390)frames(4)
-put(mate,market+V(300,3.4,0))assert(S.missing(me)=="НАПАРНИК ДОЛЖЕН БЫТЬ ЗДЕСЬ")put(mate,market+V(-5,3.4,-3))assert((S.missing(me))==nil,tostring((S.missing(me))))
-assert(S.start(me)and s.stage=="ride"and pr.life.heist.hack==nil and s.kit.mask and s.kit.bag)live_(.4)assert(G.story.playing,"no briefing")report("HEIST briefing plays, gui open",K.state.stage)
-local seen=0 local t1=os.clock()while G.story.playing and os.clock()-t1<60 do frames(1,1/20)task.wait()seen+=1 end report("HEIST briefing over after frames",seen,G.story.over)assert(G.story.over=="end","briefing "..tostring(G.story.over))live_(.4)
-assert(G.life.nav and G.life.nav.name=="TIDE BANK","no way on the map")
-local f=R.bank.frame ch:PivotTo(f*CFrame.new(0,3.6,4))live_(.4)assert(not S.enter(me)and s.stage=="ride","one alone went in")put(mate,f*V(3,3.6,6))S.enter(me)assert(s.stage=="work")live_(.3)assert(G.story.playing,"no scene at the door")
-local mask=ch:FindFirstChild("HeistMask")assert(mask and me:GetAttribute("Masked"),"no mask")t1=os.clock()while G.story.playing and os.clock()-t1<30 do frames(1,1/20)task.wait()end live_(.3)report("HEIST scene at the door",G.story.over)
-local gd=module("Teller").door local g for _,q in ipairs(H.guards.groups)do if(q.at-f*V(0,3,24)).Magnitude<2 then g=q end end
-local t2=os.clock()while(me:GetAttribute("Wanted")or 0)<3 and os.clock()-t2<12 do ch.Humanoid.Health=100 gch.Humanoid.Health=100 live_(.2)end assert(me:GetAttribute("Wanted")>=3 and mate:GetAttribute("Wanted")>=3,"no alarm")report("HEIST guards against both",(g.foes[me]or 0)>0,(g.foes[mate]or 0)>0)
-for _,m in ipairs(g.men)do m.h:TakeDamage(999)end
-ch:PivotTo(f*CFrame.new(7.4,3.6,52))put(mate,f*V(0,3.6,52))assert(not S.hack(me,2),"skips a lock")S.hold(mate,true)live_(1)assert(s.drill==0)
-K.hack(1)live_(.3)shot("phone_hack")assert(K.game and K.game.n==4)local gm=K.game local press=0 local t3=os.clock()while K.game==gm and not gm.over and os.clock()-t3<40 do frames(1,1/60)task.wait()if gm.offset(gm.cols[gm.at])==2 then gm.press()press+=1 end end assert(gm.over,"lock cannot be opened")report("HEIST lock opened with",press,"presses in",string.format("%.1f s",os.clock()-t3))live_(4.5)assert(s.hack==1,"server did not take the lock "..s.hack)assert(not S.hack(me,2),"second lock without the drill")
-ch.Humanoid.Health=100 local t4=os.clock()local jam=false while not He.next(s.hack,s.drill)and os.clock()-t4<40 do if s.heat<.8 then S.hold(mate,true)else S.hold(mate,false)end jam=jam or s.jam~=nil ch.Humanoid.Health=100 gch.Humanoid.Health=100 live_(.15)end assert(He.next(s.hack,s.drill)and not jam,"drill "..s.drill)K.drill()live_(.4)shot("phone_drill")K.close()
-assert((S.hack(me,2)),"second lock")s.drill=2/3 live_(6.6)ch.Humanoid.Health=100 assert((S.hack(me,3)),"third lock")s.drill=.97 t4=os.clock()while s.stage=="work"and os.clock()-t4<14 do S.hold(mate,s.heat<.8)ch.Humanoid.Health=100 gch.Humanoid.Health=100 live_(.15)end assert(s.stage=="vault","vault stays shut")live_(2)
-local t5=os.clock()while s.left>0 and os.clock()-t5<20 do ch:PivotTo(f*CFrame.new(0,3.6,66))put(mate,f*V(4,3.6,66))ch.Humanoid.Health=100 gch.Humanoid.Health=100 live_(.2)end assert(s.left==0 and#s.held[me]==3 and#s.held[mate]==3,"bags "..s.left)live_(.3)assert(s.stage=="run")report("HEIST bags carried after",string.format("%.1f s",os.clock()-t5),"stars",me:GetAttribute("Wanted"))
-local spot=V(X,0,0)+He.HIDE[s.hide][1]ch:PivotTo(CFrame.new(spot+V(4,3.6,4)))live_(.3)report("HEIST line",AR.goal.title.Text,AR.goal.sub.Text)local before,mb=pr.cash,H.profile[mate].cash local sum=0 for _,p in ipairs({me,mate})do for _,n in ipairs(s.held[p])do sum+=n end end
-for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")then m:Destroy()end end live_(4)assert(s.home[me]and not s.over,"alone it is already over")put(mate,spot+V(-5,3.6,2))local t6=os.clock()while not s.over and os.clock()-t6<12 do for _,m in ipairs(workspace.MidtownPatrol:GetChildren())do if m:IsA("Model")then m:Destroy()end end live_(.3)end
-assert(s.over and pr.cash-before>=math.floor(sum/2)and pr.cash-before<math.floor(sum/2)+6000 and H.profile[mate].cash-mb==math.floor(sum/2),"halves "..(pr.cash-before).." "..(H.profile[mate].cash-mb).." of "..sum)report("HEIST halves",pr.cash-before,"of",sum,"stars",me:GetAttribute("Wanted"))
-live_(.4)assert(G.story.playing,"no last scene")t1=os.clock()while G.story.playing and os.clock()-t1<30 do frames(1,1/20)task.wait()end assert(not ch:FindFirstChild("HeistMask")and not me:GetAttribute("Masked")and S.of[me]==nil)
-do local bad={}local function clear_(name,list)for i,sh in ipairs(list)do for _,k in ipairs({0,.25,.5,.75,1})do local cf=sh.cam(k)local rp2=RaycastParams.new()rp2.FilterDescendantsInstances={ch,gch,workspace.NYDHeist}rp2.FilterType=Enum.RaycastFilterType.Exclude
-local in_=0 for _,p in ipairs(workspace:GetPartBoundsInRadius(cf.Position,.6))do if p.Transparency<.8 and not p:IsDescendantOf(ch)then in_+=1 bad[#bad+1]=name..i.." k"..k.." inside "..p.Name end end local hit=workspace:Raycast(cf.Position,cf.LookVector*400,rp2)if hit and hit.Distance<6 and hit.Instance.Transparency<.8 then bad[#bad+1]=name..i.." k"..k.." wall "..hit.Instance.Name.." "..math.floor(hit.Distance)end end end end
-for i=1,#He.HIDE do clear_("brief"..i.."/",K.FILM.brief(i))clear_("split"..i.."/",K.FILM.split(i,1,2))end clear_("enter/",K.FILM.enter())report("HEIST blocked shots",#bad,table.concat(bad," | "):sub(1,700))end
-pr.life.heist={hack=1,drill=1}put(me,market+V(-4,3.4,2))put(mate,market+V(-5,3.4,-3))me:SetAttribute("Wanted",0)mate:SetAttribute("Wanted",0)S.form(me,mate)report("HEIST again at once",(S.missing(me)))assert(S.missing(me)and not S.start(me))S.finish(S.of[me])
-table.remove(guestTestPlayers,table.find(guestTestPlayers,mate))guestTestOutbox[mate]=nil H.profile[mate]=nil bag2:Destroy()gch:Destroy()pr.cash=cash0 pr.life.heist=life0 player:SetAttribute("OnFoot",false)frames(4)
-_G.DUMP=table.concat(pics,"\n")report("HEIST PASS")
+guard("rockets",function()
+local S=AR.state local pr=H.profile[me]local base=Vector3.new(R.origin-640+22,3.2,1460)local ch=onFoot(base)local hrp=ch.HumanoidRootPart local ok_=0
+local at_ local con=armsRemote.OnClientEvent:Connect(function(op,u,at)if op=="blast"then at_=at end end)local L0=AR.landed AR.landed=function(u,at,...)at_=at return L0(u,at,...)end
+for n=1,12 do
+player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 local kind=n%3==0 and "six"or "rocket"local target
+for _=1,260 do frames(2,1/30)if _%20==0 then task.wait()end for _,a in ipairs(flow.cars)do if a.obj and not a.wreck and not(a.guns and a.guns.burnt)then local d=a.obj:GetPivot().Position+Vector3.new(0,2,0)-hrp.Position-Vector3.new(0,1.5,0)if d.Magnitude>28 and d.Magnitude<110 then local q=RaycastParams.new()q.FilterDescendantsInstances={ch,ny}local h=workspace:Raycast(hrp.Position+Vector3.new(0,1.5,0),d,q)if h and h.Instance:IsDescendantOf(a.obj)then target=a break end end end end if target then break end end
+if not target then report("no target",n)continue end
+local t=hold_(kind)pr.ammo[kind].clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)t:SetAttribute("Temp",0)live_(1.2)at_=nil
+look(target.obj:GetPivot().Position+Vector3.new(0,2,0))street.shotAt=0 local p0=target.obj:GetPivot().Position local f=street.fire()local t0=os.clock()repeat live_(.03)until at_ or os.clock()-t0>3 live_(.2)
+local burnt=target.guns and target.guns.burnt or false if burnt then ok_+=1 end
+report(string.format("%d %s fired %s: car %.0f studs away at %.0f, moved %.0f, blast %s from the car after %.2f s, burnt %s hp %s met %s",n,kind,tostring(f),(p0-hrp.Position).Magnitude,target.velocity or 0,(target.obj and target.obj:GetPivot().Position-p0 or Vector3.zero).Magnitude,at_ and string.format("%.0f studs",((target.obj and target.obj:GetPivot().Position or p0)-at_).Magnitude)or "NONE",os.clock()-t0,tostring(burnt),tostring(target.guns and target.guns.hp),AR.metBy and AR.metBy:GetFullName():sub(-60)or "-"))AR.metBy=nil if n%2==0 then for _,a in ipairs(flow.cars)do a.wreckUntil=0 end ch:PivotTo(CFrame.new(base+Vector3.new(0,0,n*70)))live_(.5)end
+end
+AR.landed=L0 report("cars blown up",ok_,"of 12")player:SetAttribute("Wanted",0)player:SetAttribute("OnFoot",false)frames(4)
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
