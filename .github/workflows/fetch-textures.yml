@@ -1,0 +1,22 @@
+name: Fetch photo materials
+on:
+  push:
+    branches: ['nyd/assets']
+    paths: ['assets/textures.json', '.github/fetch_textures.py', '.github/workflows/fetch-textures.yml']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/fetch_textures.py
+      - run: |
+          mkdir -p /tmp/keep && cp tex/* /tmp/keep/
+          git config user.name "nyd-asset-bot"
+          git config user.email "nyd-asset-bot@users.noreply.github.com"
+          git checkout --orphan nyd/tex
+          git rm -rq --cached . && rm -rf ./* .github
+          mkdir tex && cp /tmp/keep/* tex/
+          git add tex && git commit -qm "Photo materials" && git push -f origin nyd/tex
