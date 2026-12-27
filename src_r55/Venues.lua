@@ -355,7 +355,11 @@ function Venues.connect(G,R,player,folder,store,ui)
         end
         if os.clock()<expiry and amount==0 then status=notice end
         info.Visible=(driving or external) and status~=nil and not (external and G.arms and G.arms.goal.frame.Visible) -- one line at a time
-        info.Text=status or ""
+        if info.Text~=(status or "") then -- the plate is as wide as its line
+            info.Text=status or ""
+            local vp=math.max(260,workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X or 800)
+            info.Size=UDim2.fromOffset(math.clamp((utf8.len(info.Text) or 0)*8.6+34,200,vp-24),32) info.TextScaled=info.Size.X.Offset>=vp-25
+        end
         local screen_=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize info.Position=UDim2.new(.5,0,0,screen_ and (screen_.Y>screen_.X*1.15 and 178 or screen_.Y>600 and 112) or 83) -- upright: under the map
         gauge.Size=UDim2.new(amount,0,0,3)
         return false

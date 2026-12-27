@@ -216,3 +216,16 @@ R85, оружие чёрного рынка, по [CC BY 4.0](https://creativeco
 - [Molotov Cocktail](https://sketchfab.com/3d-models/d78c0bfaf7e2448cbd98a485ab079ad2) — thisisruslan.
 
 R86, материалы залов: [ambientCG](https://ambientcg.com) (CC0). Шрифты вывесок: Google Fonts (OFL).
+
+R87, вещи в залах бутиков (модели с Sketchfab, CC BY 4.0, упрощены, перекрашены, без чужих знаков):
+- «Gothic chandelier», choppar, https://sketchfab.com/3d-models/692b0d034ccc4322ac41714dca4901df
+- «Candelabra», AndreiVNK, https://sketchfab.com/3d-models/f00558f1fba44a9698a2df0d9feb0d59
+- «Stack of Folded Clothes | Crafted by jerovdl», Jerovdl, https://sketchfab.com/3d-models/ac31c5ae6eb0449091c371556bb63e00
+- «Rock Jacket (mid-poly)», Teliri, https://sketchfab.com/3d-models/25711a832a344c2dbe0b592c9d98707b
+- «Stylish Hat (Dark)», shimtimultimedia, https://sketchfab.com/3d-models/d31ab63dbbe54c49a4c698605c23681b
+- «Beanie», oluwaphemi, https://sketchfab.com/3d-models/ff6dc83c818c4e2aa722cb89e6ada577
+- «ATOM Shopping Handbag», Muntasir-Tusher, https://sketchfab.com/3d-models/4bedaea868b84e33a8b6b7ddecfbb51d
+- «Handbag», thesidekick, https://sketchfab.com/3d-models/3c225122b8124e578f92acbce5cddba3
+- «Free Sunglasses Set (LowPoly)», berkgedik, https://sketchfab.com/3d-models/2fd738be560d4d07b83bc4a3ab97c0c9
+- «Black Metal Vintage Restaurant Chair», artsandmaterials, https://sketchfab.com/3d-models/e2184c439089442c89788390446e8584
+- «Midcentury Harvey Probber Armchair», eireni, https://sketchfab.com/3d-models/e54f711755a54b119b364fe6fcbfd821

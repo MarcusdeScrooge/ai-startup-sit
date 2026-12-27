@@ -77,8 +77,32 @@ SH = '/home/claude/work/shop/cand/m_'
 _s = {}
 def skin(name, **k):
     q = (name, str(sorted(k.items(), key=str)))
-    if q not in _s: _s[q] = Skin(name if '/' in name else SH+name+'.glb', **k)
+    if q not in _s:
+        _s[q] = Skin(name if '/' in name else SH+name+'.glb', **k)
+        if name == 'rock': clean(_s[q])
     return _s[q]
+def clean(q):
+    """the rocker jacket of the file carries badges of real bands: the pins go, the patches become plain leather"""
+    k = q.M != 2; q.T, q.U, q.M = q.T[k], q.U[k], q.M[k]; q.t32 = c32(q.T.reshape(-1, 9)); q.h = L_.rt_new(q.t32.ctypes.data, len(q.t32), None); q.low = {}
+    im, fac, tc = q.mats[0]; g = im.max(2); m = cv2.dilate(((g > .17) | (im.max(2)-im.min(2) > .13)).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0; low = np.array([.085, .078, .074], F32); n = cv2.resize(np.random.default_rng(4).normal(0, 1, (256, 256)).astype(F32), im.shape[1::-1], interpolation=cv2.INTER_CUBIC); im = np.where(m[..., None], low*(1+.22*n[..., None]), im).astype(F32); q.mats[0] = (im, fac, tc)
+def sneaker(r, F, L, col, acc='f1efe9', sole='f1efe9', lace='f6f4ee', dens=1.6, side=1):
+    """our own plain running shoe, toe towards +x of F, about 700 triangles"""
+    k = L; u = np.linspace(0, 1, 15); hw = np.interp(u, [0, .06, .2, .45, .7, .88, .97, 1], [.05, .115, .14, .125, .165, .15, .09, .02])*k; cz = side*np.interp(u, [0, .5, 1], [0, .012, -.02])*k; x = (u-.5)*k
+    def shell(hs, y0, grow, col, tex, cap): # rings round the plan of the sole
+        o = np.concatenate([np.stack([x, cz+hw*grow], 1), np.stack([x[::-1], cz[::-1]-hw[::-1]*grow], 1)]); o = np.concatenate([o, o[:1]]); c = o.mean(0); lift = .05*k*np.clip((np.abs((o[:, 0]/k)+.02)-.33)/.17, 0, 1)**2; o = o[::-1]; lift = lift[::-1]; rows = [F(np.stack([c[0]+(o[:, 0]-c[0])*q, y0+h*k+lift*(1 if h < .1 else 1), c[1]+(o[:, 1]-c[1])*q], 1)) for h, q in hs]
+        r.add(np.array(rows), 'poly', col, tex=tex, dens=dens, crease=48)
+    shell([(.0, .0), (.0, .93), (.02, 1.02), (.055, 1.04), (.085, 1.0), (.085, .9)], 0, 1.05, sole, None, 1); shell([(.035, 1.052), (.05, 1.056), (.06, 1.052)], 0, 1.05, acc, None, 0)
+    ht = np.interp(u, [0, .05, .16, .3, .42, .52, .68, .85, .95, 1], [.20, .34, .335, .29, .315, .30, .205, .145, .11, .05])*k; rows = []
+    for i in range(15):
+        a = np.linspace(-math.pi/2, math.pi/2, 13); op = np.interp(u[i], [.02, .08, .36, .42], [0, 1, 1, 0]); zz = np.sin(a)*hw[i]*.97; yy = .07*k+(ht[i]-.07*k)*np.cos(a)**np.interp(u[i], [0, .5, 1], [.35, .55, .8]); zz = np.where(np.cos(a) > .5, zz*(1-.25*op), zz); dip = op*np.clip((np.cos(a)-.80)/.12, 0, 1); yy = yy*(1-dip)+.11*k*dip; rows.append(F(np.stack([np.full(13, x[i]), yy, cz[i]+zz], 1)))
+    rows = [np.repeat(F([[x[0]-.012*k, .07*k, cz[0]]]), 13, 0)]+rows+[np.repeat(F([[x[-1]+.004*k, .06*k, cz[-1]]]), 13, 0)]
+    r.add(np.array(rows), 'poly', col, tex='ph:Fabric066:1.1:0:0', dens=dens, crease=55, out=F([0, 90, 0]))
+    for j, (a0, a1, uu0, uu1) in enumerate(((-1.45, -.35, .50, .66), (.35, 1.45, .50, .66), (-1.5, 1.5, .84, 1.), (-1.5, 1.5, 0., .07))): # side bands, toe cap, heel tab
+        R_ = []
+        for t in np.linspace(uu0, uu1, 5):
+            a = np.linspace(a0, a1, 9); sh = (.10*(a/1.5)*np.sign(a0+a1) if j < 2 else 0*a); tt = np.clip(t-sh*.8 if j < 2 else np.full(9, t), 0, 1); H_ = np.interp(tt, u, ht); W_ = np.interp(tt, u, hw); C_ = np.interp(tt, u, cz); R_.append(F(np.stack([(tt-.5)*k+(.014*k*np.sign(t-.5) if j > 1 else 0), .07*k+(H_-.07*k)*np.cos(a)**np.interp(tt, [0, .5, 1], [.35, .55, .8])+.008*k*np.cos(a), C_+np.sin(a)*W_*1.0+.006*k*np.sin(a)], 1)))
+        r.add(np.array(R_), 'poly', acc, dens=dens, crease=60, out=F([0, 90*k, 0]))
+    for t in np.linspace(.44, .62, 5): H_ = np.interp(t, u, ht)+.012*k; r.tube(F(np.array([[(t-.5)*k, H_-.03*k, -.06*k], [(t-.49)*k, H_+.004*k, 0], [(t-.5)*k, H_-.03*k, .06*k]])), .011*k, 'poly', lace, n=5, dens=.8)
 # ---- clothes on hangers -------------------------------------------------------------------------------------------------
 def garment(r, F, kind, col, tex='ph:Fabric066:1.4:0:0', seed=0, dens=1.1, L=None, trim=None):
     """hangs from the rail at y=0 of F, its width along x of F"""
@@ -109,7 +133,7 @@ def rail(r, F, w, h, items, metal='1b1c1f', legs=True, gap=None, d=1.5, seed=0):
     for i, (k, c, *t) in enumerate(items): garment(r, Frame(F([(i-(n-1)/2)*gap+g.uniform(-.04, .04), h-.07, 0]), F.R @ RY(math.pi/2+g.uniform(-.13, .13))), k, c, *(t or ['ph:Fabric066:1.4:0:0']), seed=seed*31+i)
 def folded(r, F, cols, w=1.15, d=.95, h=.13, seed=0):
     g = np.random.default_rng(seed)
-    for i, c in enumerate(cols): r.box(F.at(g.uniform(-.02, .02), h*(i+.5), g.uniform(-.02, .02), RY(g.uniform(-.03, .03))), w, h-.01, d, .055, 'poly', c, q=2, tex='ph:Fabric066:1.1:0:0', dens=.8, skip='b')
+    for i, c in enumerate(cols): r.box(F.at(g.uniform(-.02, .02), h*(i+.5), g.uniform(-.02, .02), RY(g.uniform(-.03, .03))), w, h-.01, d, .055, 'poly', c, q=1, tex='ph:Fabric066:1.1:0:0', dens=.8, skip='b')
 def lancet(w, h, spring, n=9):
     """outline of a pointed arch, from the left foot over the point to the right foot"""
     a = w/2; e = h-spring; R_ = (a*a+e*e)/(2*a); t1 = math.asin(min(1, e/R_)); t = np.linspace(0, t1, n); left = np.stack([-a+R_-R_*np.cos(t), spring+R_*np.sin(t)], 1); return np.concatenate([[[-a, 0]], left, (left*[-1, 1])[::-1][1:], [[a, 0]]])
@@ -124,3 +148,14 @@ def crossfleur(s=1.):
         P += [(x*c+y*s_, -x*s_+y*c) for x, y in seg]
     return np.array(P)*s
 def emblem(r, F, s, depth, mat, col, **k): p = crossfleur(s); r.solidpoly(F, earcut([tuple(q) for q in p]), [p if .5*np.sum(p[:, 0]*np.roll(p[:, 1], -1)-np.roll(p[:, 0], -1)*p[:, 1]) > 0 else p[::-1]], depth, mat, col, **k)
+_gl = {}
+def stained(seed=12, em=True):
+    """a window of coloured glass 4.4 by 10 with the cross of the house, 264 x 600"""
+    if (seed, em) in _gl: return _gl[(seed, em)]
+    X, Y = np.meshgrid((np.arange(264)+.5)/264, (np.arange(600)+.5)/600); w, h = 264, 600; x, y = (X-.5)*4.4, Y*10.; k = np.random.default_rng(seed); P = np.stack([k.uniform(-2.2, 2.2, 150), k.uniform(0, 10, 150)], 1); P = np.concatenate([P, P*[-1, 1]]); d = np.hypot(x[..., None]-P[:, 0], (y[..., None]-P[:, 1])*.8); i = np.argsort(d, -1)[..., :2]; d1, d2 = np.take_along_axis(d, i, -1)[..., 0], np.take_along_axis(d, i, -1)[..., 1]
+    pal = np.array([hexc(q) for q in ('f2d9a6', 'e9b45a', 'd9c9a8', '8a1f22', 'c98a3a', '6b7f95', 'f6ead0', '4a5a70')]); im = pal[(i[..., 0] % 150*7) % 8]*(1.05-.35*d1/.5)[..., None]; im[(d2-d1) < .05] = .02
+    if em: P_ = crossfleur(1.7); m = np.zeros((h, w), np.uint8); q = np.stack([(P_[:, 0]/4.4+.5)*w, (6.4+P_[:, 1])/10*h], 1); cv2.fillPoly(m, [np.round(q*8).astype(np.int32)], 255, cv2.LINE_AA, 3); im = im*(1-(m/255.)[..., None])+hexc('fbf4e2')*(m/255.)[..., None]; e = cv2.morphologyEx(m, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)); im[e > 120] = .02
+    _gl[(seed, em)] = np.clip(im, 0, 1); return _gl[(seed, em)]
+def glasslancet(r, G, w, h, spring, emt=1., seed=12, em=True, dens=1.6, sc=None):
+    line = lancet(w, h, spring, 9); r.solidpoly(G, np.array(earcut([tuple(q) for q in line])), [], 0, 'poly', 'ffffff', dens=dens); q = r.P[-1]; q['tex'] = None; im = stained(seed, em); s_ = sc or w/4.4
+    q['skin'] = (type('G', (), dict(color=lambda _, P, N: im[np.clip((P[:, 1]/s_/10.*600).astype(int), 0, 599), np.clip(((P[:, 0]/s_/4.4+.5)*264).astype(int), 0, 263)]))(), Inv(G), 1.); q['emt'] = emt; return line

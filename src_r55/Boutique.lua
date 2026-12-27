@@ -1,4 +1,5 @@
--- R63: walk-in boutiques. All inventory is a server-owned, persistent subset of the wallet.
+-- R63, R87: three shops: STERLING SAINTS (gothic clothes and silver), CORONEX (watches), PALISADE (street clothes). Each has a front on the street
+-- and a room behind its door with light painted in (module Rooms, tools/rooms). All inventory is a server-owned, persistent subset of the wallet.
 -- Clothing is classic avatar UV artwork; wristwear is a licensed imported mesh, never a substitute made of parts.
 local B={}
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
@@ -6,35 +7,50 @@ local M=Enum.Material
 local function rgb(h) return Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 -- Reviewed Marine and Meridian replacements only; OLD rejected watch assets are never loaded.
 -- Each new macro/world pair stays unavailable until both model IDs are moderated.
-B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178}}
-B.WATCH_APPROVED={cavalier=true,vertige=true}
--- Stable item IDs retain any wardrobe state. The refused draft textures are not in the catalogue.
--- Only this final five-piece capsule may be uploaded; no previous draft image IDs are accepted.
-B.TEXTURES={relic_jacket=128313699630863,relic_knit=132212882548797,relic_ivory=136615313636708,relic_jeans=140524182360922,relic_trouser=111795488327643}
--- Upload is not approval. Release only entries confirmed approved in Creator Hub and actually preloaded.
-B.APPROVED={relic_jacket=true,relic_knit=true,relic_ivory=true,relic_jeans=true,relic_trouser=true}
+B.ASSETS={{"fashion_watch_marine",87686666163449},{"fashion_watch_marine_world",99108649850205},{"fashion_watch_meridian",104899584219549},{"fashion_watch_meridian_world",85385592071178},{"r87_wear",95197593769464}}
+-- pictures: clothes drawn by tools/fashion/clothes.py, dials and bezels by tools/fashion/dials.py
+B.TEXTURES={relic_knit=80787026568986,relic_jacket=86727358786661,relic_ivory=71235982658522,relic_scarlet=75600946098564,relic_jeans=101724284126310,relic_trouser=74875885529885,relic_wash=126356621415932,look_1_1=121830025860509,look_1_2=128130907731187,look_1_3=103431012643364,look_1_4=81936460414274,look_1_5=109036623625898,look_1_6=71208045949174,look_1_7=138806520710593,look_2_1=85766668678142,look_2_2=93480787744183,look_2_3=70660813461126,look_2_4=81569455896405}
+B.DIALS={marine_black={77714604925699},cavalier={136902492867534},marine_royal={121603986141102},marine_gold={125700739898036},vertige={130235215828532,107975349724357},gmt_night={120777828050409,71147630363330},gmt_gold={92006763104019,75894704947135},frost={118828190536495,125125762945695}}
 B.loadedTextures={}
 B.texturesPending=0
-B.WATCH={
-    cavalier={asset="fashion_watch_marine",world="fashion_watch_marine_world",x=1.015398234889674,z=.9539634250910003},
-    vertige={asset="fashion_watch_meridian",world="fashion_watch_meridian_world",x=1.4254534294640964,z=.8715694546699524},
-} -- stable historic IDs, only reviewed replacement sources
-B.ITEMS={
-    {id="relic_knit",shop="relic",slot="shirt",title="ONYXRITE / Nocturne",desc="Чёрное худи, серебряные кресты и круглый медальон",price=4200},
-    {id="relic_jacket",shop="relic",slot="shirt",title="ONYXRITE / Reliquary",desc="Кожаная куртка с серебряной фурнитурой и готической вышивкой",price=6200},
-    {id="relic_ivory",shop="relic",slot="shirt",title="ONYXRITE / Ivory Chapel",desc="Кремовый лонгслив с крупным готическим крестом",price=2800},
-    {id="relic_jeans",shop="relic",slot="pants",title="ONYXRITE / Cathedral Denim",desc="Графитовый деним с вышитыми крестами и контрастными швами",price=3500},
-    {id="relic_trouser",shop="relic",slot="pants",title="ONYXRITE / Night Cargo",desc="Тёмные карго с медальонами и серебряными молниями",price=3900},
-    {id="cavalier",shop="time",slot="watch",title="VORSAINE / Marine 01",desc="Стальной дайвер, глубокий циферблат и точная отделка браслета",price=18500},
-    {id="vertige",shop="time",slot="watch",title="VORSAINE / Meridian 24",desc="Хронометр GMT с контрастным безелем и дополнительной стрелкой времени",price=34500},
-}
+-- Two licensed bodies, eight references: every one has its own dial, bezel and metals.
+local MARINE={asset="fashion_watch_marine",world="fashion_watch_marine_world",x=1.015398234889674,z=.9539634250910003}
+local MERIDIAN={asset="fashion_watch_meridian",world="fashion_watch_meridian_world",x=1.4254534294640964,z=.8715694546699524}
+local STEEL={polished=0xA7B0B8,brushed=0x7D8792,case=0x8F99A3,centerlinks=0xA7B0B8}
+local GOLD={polished=0xE2B65A,brushed=0xC0913D,case=0xD2A34C,centerlinks=0xEEC571}
+local TWO={polished=0xE2B65A,brushed=0x848E98,case=0x9AA3AC,centerlinks=0xE2B65A}
+local WHITE={polished=0xDFE6EC,brushed=0xB4BDC6,case=0xCCD4DB,centerlinks=0xEEF3F7}
+B.WATCH={}
+for id,q in pairs({marine_black={MARINE,STEEL,0xDFE5D6},cavalier={MARINE,STEEL,0xDFE5D6},marine_royal={MARINE,TWO,0xF3E9CF},marine_gold={MARINE,GOLD,0xF6E6BD},
+    vertige={MERIDIAN,STEEL,0xE8ECEF},gmt_night={MERIDIAN,STEEL,0xE8ECEF},gmt_gold={MERIDIAN,GOLD,0x4A2F16},frost={MERIDIAN,WHITE,0x22303E}}) do
+    B.WATCH[id]={asset=q[1].asset,world=q[1].world,x=q[1].x,z=q[1].z,metal=q[2],ink=q[3]}
+end
+-- gear: the place in the wardrobe where the save keeps the things of PALISADE (pr.owned, pr.gear). Sold since R31: ids and prices stay.
+B.ITEMS={}
+local function add(shop,house,slot,list)
+    for _,q in ipairs(list) do B.ITEMS[#B.ITEMS+1]={id=q[1],shop=shop,slot=slot,title=house.." / "..q[2],desc=q[3],price=q[4],color=q[5],sign=q[6],frame=q[7],gear=shop=="palisade" and ({shirt="style1",pants="style2",cap="style3",glasses="style4"})[slot] or nil} end
+end
+local SAINTS,PALISADE,CORONEX="STERLING SAINTS","PALISADE","CORONEX"
+add("relic",SAINTS,"shirt",{{"relic_ivory","Лонгслив Chapel","Кремовый лонгслив: старые буквы, круг из крестов, кресты по рукавам",2800},{"relic_knit","Худи Nocturne","Чёрное худи, большой крест на спине, серебряные кресты по рукавам",4200},
+    {"relic_scarlet","Худи Scarlet","Багровое худи на молнии с чёрной готикой",4900},{"relic_jacket","Косуха Rider","Чёрная кожа, косая молния, заклёпки и крест на спине",6200}})
+add("relic",SAINTS,"pants",{{"relic_jeans","Деним Reliquary","Чёрный деним с нашитыми кожаными крестами",3500},{"relic_trouser","Карго Night","Чёрные карго с серебряными молниями",3900},{"relic_wash","Деним Washed","Голубой деним, чёрные кожаные кресты",5400}})
+add("relic",SAINTS,"chain",{{"relic_chain","Цепь с крестом","Крупное серебро, крест на груди",2400,0xD6D9DE},{"relic_gold","Цепь с крестом, золото","Жёлтое золото, крест на груди",9800,0xE2B65A}})
+add("relic",SAINTS,"cap",{{"relic_cap","Кепка Cross","Чёрная кепка с серебряным крестом",900,0x1B1C20,0xD6D9DE}})
+add("relic",SAINTS,"glasses",{{"relic_glasses","Очки Vesper","Серебряная оправа, чёрные стёкла",1600,0x101114,nil,0xC4C8CF}})
+add("time",CORONEX,"watch",{{"marine_black","Marine 200, чёрные","Стальной дайвер. С него начинают",9500},{"cavalier","Marine 200, зелёный безель","Чёрный циферблат, зелёная керамика",18500},{"marine_royal","Marine 200 Royal","Сталь с золотом, синий солнечный циферблат",28500},
+    {"vertige","GMT Meridian, чёрно-красные","Второй часовой пояс, двухцветный безель",34500},{"gmt_night","GMT Meridian Midnight","Синий циферблат, безель «день и ночь»",39000},{"marine_gold","Marine 200, золото","Корпус и браслет целиком из золота",85000},
+    {"gmt_gold","GMT Meridian, золото","Золотой циферблат, коричневый безель",125000},{"frost","GMT Meridian Frost","Белое золото, безель и циферблат в камнях",250000}})
+add("palisade",PALISADE,"shirt",{{"look_1_6","Футболка Cliffs","Белая футболка: закат над рекой и мост",180},{"look_1_5","Худи Меланж","Серое худи с надписью дугой",320},{"look_1_1","Штормовка Арктика","Тёмная кокетка, карманы, яркая полоса",650},{"look_1_3","Бомбер Varsity","Хвойный, со светлыми рукавами и буквой P",750},
+    {"look_1_2","Куртка Шеврон","Бордовая спортивная куртка с шевроном",850},{"look_1_7","Пуховик Block","Чёрный пуховик с оранжевой молнией",950},{"look_1_4","Бомбер After Dark","Чёрный бомбер с закатом над городом на спине",1150}})
+add("palisade",PALISADE,"pants",{{"look_2_2","Брюки Графит","Тонкая полоска, чёрные туфли",350},{"look_2_4","Спортивные Side","Чёрные с лампасом",380},{"look_2_1","Карго Песок","Накладные карманы, белые кроссовки",450},{"look_2_3","Деним Индиго","Джинсы с подворотом, коралловые кроссовки",550}})
+add("palisade",PALISADE,"cap",{{"look_3_1","Кепка Коралл","Шесть клиньев, буква P",240,0xE36151,0xF5EFE2},{"look_3_2","Кепка Молоко","Шесть клиньев, буква P",240,0xECE7DA,0xE36151},{"look_3_3","Кепка Тень","Чёрная, знак в тон",300,0x191C24,0x4A505E}})
+add("palisade",PALISADE,"glasses",{{"look_4_1","Очки Дым","Чёрная оправа, дымчатые стёкла",320,0x3A4252},{"look_4_2","Очки Янтарь","Чёрная оправа, янтарные стёкла",420,0x9B5736}})
 B.byID={}
 for _,i in ipairs(B.ITEMS) do B.byID[i.id]=i end
--- Independent outfit/position mapping: three tops, two bottoms, no implicit catalogue-index pairing.
+-- the figures on the plinths of the rooms (marks look1..3 of the room): real avatars in real clothes
 B.LOOKS={
-    relic_knit={pants="relic_jeans",x=-14,y=6,z=4.7,turn=0},
-    relic_jacket={pants="relic_trouser",x=14,y=6,z=4.7,turn=0},
-    relic_ivory={pants="relic_jeans",x=17,y=6.7,z=20,turn=math.pi/2},
+    relic={{"relic_knit","relic_jeans","relic_chain"},{"relic_jacket","relic_wash","relic_glasses"},{"relic_ivory","relic_trouser","relic_cap"}},
+    palisade={{"look_1_5","look_2_4","look_3_3"},{"look_1_4","look_2_3","look_4_2"},{"look_1_3","look_2_1","look_3_2"}},
 }
 local cached=setmetatable({},{__mode="k"})
 local function shelf() return game:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets") end
@@ -61,8 +77,36 @@ function B.watchData(id,world)
     end
     if #out>0 and #out<=64 then cached[model]=out return out,meta end
 end
+-- cap and glasses round a head, a chain round a chest: plain meshes for a box of 1 x 1 x 1 (tools/fashion/wear.py), coloured here
+local PIECES={cap="CV",glasses="FL",chain="NK"}
+function B.wearSource()
+    local s=shelf() local src=s and s:FindFirstChild("r87_wear") local ref=src and src:FindFirstChild("REF",true)
+    return ref and ref.Size.X>0 and src or nil,ref
+end
+function B.accessory(parent,body,item,attach)
+    local src,ref=B.wearSource() local base=body and (item.slot=="chain" and (body:FindFirstChild("UpperTorso") or body:FindFirstChild("Torso")) or item.slot~="chain" and body:FindFirstChild("Head"))
+    if not src or not base then return end
+    local k,turn,cap=.2/ref.Size.X,A(0,math.pi,0),item.slot=="cap"
+    local hair=false for _,a in ipairs(body:GetChildren()) do if a:IsA("Accessory") and a.AccessoryType==Enum.AccessoryType.Hair then hair=true end end
+    local f=base.Size*(cap and (hair and 1.13 or 1.03) or item.slot=="chain" and 1.03 or 1.02)
+    local paint={C=item.color,V=item.color,B=item.sign,X=item.sign,F=item.frame or 0x15171C,L=item.color,N=item.color,K=item.color}
+    local set=PIECES[item.slot]..(cap and (item.shop=="relic" and "X" or "B") or "")
+    for _,q in ipairs(src:GetDescendants()) do
+        local kind=q:IsA("MeshPart") and q~=ref and q.Name:sub(1,1) or "?"
+        if set:find(kind,1,true) then
+            local r=turn*ref.CFrame:ToObjectSpace(q.CFrame) local p=q:Clone()
+            p.Size=q.Size*k*f p.CFrame=base.CFrame*C(r.Position*k*f)*r.Rotation p.Name="Atelier" p.Color=rgb(paint[kind] or 0xFFFFFF)
+            p.Material=kind=="L" and M.Glass or (kind=="N" or kind=="K" or kind=="X" or kind=="F" and item.frame) and M.Metal or cap and M.Fabric or M.SmoothPlastic p.Transparency=kind=="L" and .2 or 0
+            p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false p.Anchored=not attach
+            if attach then local w=Instance.new("WeldConstraint") w.Part0=base w.Part1=p w.Parent=p end
+            p.Parent=parent
+        end
+    end
+end
 function B.available(i)
-    return i.slot=="watch" and B.WATCH_APPROVED[i.id]==true and B.watchData(i.id)~=nil and B.watchData(i.id,true)~=nil or i.slot~="watch" and B.APPROVED[i.id]==true and B.loadedTextures[i.id]==true
+    if PIECES[i.slot] then return B.wearSource()~=nil end
+    if i.slot=="watch" then return B.watchData(i.id)~=nil and B.watchData(i.id,true)~=nil end
+    return B.loadedTextures[i.id]==true
 end
 -- Explicit asset check: the actual ShirtTemplate/PantsTemplate (not just a positive numeric ID).
 -- Run only on the four owned texture images, in parallel, outside joining/remote invocations.
@@ -81,7 +125,7 @@ local function probeTexture(i)
 end
 function B.checkTextures(refresh)
     for _,i in ipairs(B.ITEMS) do
-        if B.APPROVED[i.id] and (B.TEXTURES[i.id] or 0)>0 then
+        if (B.TEXTURES[i.id] or 0)>0 then
             B.texturesPending+=1
             task.spawn(function()
                 for attempt=1,2 do
@@ -90,6 +134,11 @@ function B.checkTextures(refresh)
                 end
                 B.texturesPending-=1
                 if B.loadedTextures[i.id] and refresh then refresh() end
+                -- a new picture may still be under review when the server starts: ask again, quietly
+                for _=1,20 do
+                    if B.loadedTextures[i.id] then break end
+                    task.wait(45) if probeTexture(i) then B.loadedTextures[i.id]=true if refresh then refresh() end end
+                end
                 if not B.loadedTextures[i.id] then warn("[NYD] fashion texture unavailable",i.id) end
             end)
         end
@@ -122,11 +171,34 @@ function B.watch(parent,id,base,width,depth,attach,world)
         local p=q.src:Clone()
         for _,d in ipairs(p:GetDescendants()) do if not d:IsA("SurfaceAppearance") and not d:IsA("Decal") and not d:IsA("Texture") then d:Destroy() end end
         p.Size=q.size*scale p.CFrame=base*C(q.cf.Position*scale)*q.cf.Rotation
+        local name,pic,tone=q.src.Name,nil,nil
+        if name:find("dial_05_bezel",1,true) or name:find("dial_12_bezel",1,true) or name:find("dial_06_dial",1,true) then pic=B.DIALS[id][1] elseif name:find("dial_11_dial",1,true) then pic=B.DIALS[id][2] end
+        for key,c in pairs(meta.metal) do if name:find("metal",1,true) and name:find(key,1,true) then tone=c end end
+        if name:find("markers",1,true) or name:find("dial_08_hands",1,true) or name:find("handlume",1,true) then tone=meta.ink end
+        if pic and pic>0 or tone then
+            local look=p:FindFirstChildOfClass("SurfaceAppearance") if look then look:Destroy() end
+            p.TextureID=pic and "rbxassetid://"..pic or ""
+            if pic then p.Color=Color3.new(1,1,1) p.Material=M.SmoothPlastic else p.Color=rgb(tone) if name:find("metal",1,true) then p.Material=M.Metal p.Reflectance=.12 end end
+        end
         p.Anchored=not attach p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true p.CastShadow=false
         if attach then local w=Instance.new("WeldConstraint") w.Part0=attach w.Part1=p w.Parent=p end
         p.Parent=group
     end
     group.WorldPivot=base group.Parent=parent return group
+end
+-- what is worn on the body: the gothic house keeps its things in pr.life.boutique, PALISADE in pr.gear
+B.GEAR={shirt="style1",pants="style2",cap="style3",glasses="style4"}
+function B.has(pr,i) if i.gear then return pr.owned[i.id]==true end return B.state(pr).owned[i.id]==true end
+function B.worn(pr,i) if i.gear then return pr.gear[i.gear]==i.id end return B.state(pr).equipped[i.slot]==i.id end
+function B.put(pr,i,on)
+    local s=B.state(pr)
+    if i.gear then pr.gear[i.gear]=on and i.id or nil if on and s.equipped[i.slot] then s.equipped[i.slot]=nil end
+    else s.equipped[i.slot]=on and i.id or nil if on and B.GEAR[i.slot] then pr.gear[B.GEAR[i.slot]]=nil end end
+end
+function B.dressed(pr,slot)
+    local id=B.equipped(pr,slot) if id then return id end
+    local g=pr.gear and B.GEAR[slot] and pr.gear[B.GEAR[slot]] local i=g and B.byID[g]
+    return i and i.gear and pr.owned and pr.owned[g] and B.available(i) and g or nil
 end
 local originals=setmetatable({},{__mode="k"})
 local function occludes(a,shirt,pants)
@@ -159,7 +231,7 @@ local function textile(character,slot,id)
     local property=class.."Template"
     local obj=character:FindFirstChildOfClass(class)
     local tex=id and B.TEXTURES[id]
-    if not tex or tex<=0 or not B.APPROVED[id] then return end
+    if not tex or tex<=0 then return end
     if not obj then obj=Instance.new(class) obj.Name="NYD_"..class obj.Parent=character end
     local uri="rbxassetid://"..tex
     if obj[property]~=uri then obj[property]=uri end
@@ -175,11 +247,11 @@ function B.apply(pr,c,p,appearance)
     for _,slot in ipairs({"shirt","pants"}) do
         local class=slot=="shirt" and "Shirt" or "Pants" local prop=class.."Template"
         local obj=c:FindFirstChildOfClass(class)
-        local id=s.equipped[slot] local tex=id and B.TEXTURES[id]
+        local id=B.dressed(pr,slot) local tex=id and B.TEXTURES[id]
         if not old[slot] or appearance and obj and obj[prop]~=(tex and "rbxassetid://"..tex) then
             old[slot]={template=obj and obj[prop] or nil,color=obj and obj.Color3 or nil,had=obj~=nil}
         end
-        if tex and tex>0 and B.available(B.byID[id]) then textile(c,slot,id)
+        if tex and tex>0 then textile(c,slot,id)
         elseif old[slot].had then
             if not obj then obj=Instance.new(class) obj.Parent=c end
             local uri,color=old[slot].template or "",old[slot].color or Color3.new(1,1,1)
@@ -187,7 +259,7 @@ function B.apply(pr,c,p,appearance)
             if obj.Color3~=color then obj.Color3=color end
         elseif obj and obj.Name=="NYD_"..class then obj:Destroy() end
     end
-    layers(c,old,B.equipped(pr,"shirt"),B.equipped(pr,"pants"))
+    layers(c,old,B.dressed(pr,"shirt"),B.dressed(pr,"pants"))
     end
     -- Reuse the exact existing real wrist model for unchanged equipment. Refreshes from
     -- clothing purchases, texture readiness or appearance load must not churn 10–16 MeshParts.
@@ -224,209 +296,30 @@ function B.apply(pr,c,p,appearance)
     if p and p:GetAttribute("BoutiqueWatch")~=(watch or "") then p:SetAttribute("BoutiqueWatch",watch or "") end
 end
 
--- R64: two bespoke architecture plans. Geometry is shared by the runtime and honest offline preview.
--- All architectural dimensions are in the same site-local coordinates as the existing walk-in shell.
--- No merchandise is drawn with architecture primitives: real avatars and reviewed watch meshes are placed separately.
-local function plan(emit)
-    local function b(name,x,y,z,w,h,d,col,mat,opt)
-        opt=opt or {}
-        emit({name=name,cf=C(x,y,z)*(opt.rot or C()),size=V(w,h,d),color=col,mat=mat or M.SmoothPlastic,
-            alpha=opt.alpha,solid=opt.solid==true,shadow=opt.shadow==true,reflect=opt.reflect or 0,
-            text=opt.text,textColor=opt.textColor,font=opt.font,light=opt.light})
-    end
-    return b
-end
-local PALETTE={
-    relic={stone=0x25262D,stoneLight=0x383941,metal=0xB8B8BD,dark=0x121318,wood=0x272327,frame=0x202126,
-        floor=0x4C4D53,wall=0x35363E,ceil=0x34343C,cloth=0x25252D,ink=0xF0ECE3,warm=0xFFF1D5,light=0xFFF2DB},
-    time={stone=0xDDD8CD,stoneLight=0xF0EBE1,metal=0xB99B66,dark=0x2F2923,wood=0x654734,frame=0x41332B,
-        floor=0xE2DAD0,wall=0xD4C9B9,ceil=0xF0E7D7,cloth=0xC9BBA7,ink=0xF7E5BC,warm=0xFFEAC3,light=0xFFEBCB},
-}
-function B.frontPlan(s,w,d,color,emit)
-    local dark=s.boutique=="relic" local P=PALETTE[s.boutique]
-    local b=plan(emit)
-    -- Same solid shell and 48 x 35 walk-in volume. The central 9-stud entrance remains unobstructed.
-    b("ShellRear",0,7.5,(d+35)/2,w,15,d-35,color,M.Concrete,{shadow=true})
-    for _,q in ipairs({-1,1}) do
-        local t=q<0 and "L" or "R"
-        b("ShellSide_"..t,q*(w+48)/4,7.5,17.5,(w-48)/2,15,35,color,M.Concrete,{shadow=true})
-        b("StoneFacade_"..t,q*(w+48)/4,7.5,-.35,(w-48)/2,15,.8,P.stone,M.Marble,{shadow=true})
-        b("FacadePilaster_"..t,q*23.4,7.5,-.64,1.3,15,1.3,P.stoneLight,M.Marble,{shadow=true})
-        b("FacadeSilverVein_"..t,q*23.38,7.5,-1.34,.15,13.8,.15,P.metal,M.Metal,{reflect=.17})
-        b("FacadeWindow_"..t,q*14,5.55,-.08,19,10.6,.18,0xC8D1D1,M.Glass,{alpha=.63,reflect=.12})
-        b("FacadeSill_"..t,q*14,.58,-.32,19,1.12,.84,P.stone,M.Marble,{shadow=true})
-        b("FacadeSillLip_"..t,q*14,1.13,-.48,19.1,.12,.98,P.metal,M.Metal,{reflect=.16})
-        b("FacadeWindowPostInner_"..t,q*5.15,5.72,-.44,.50,11.1,.8,P.metal,M.Metal,{reflect=.18})
-        b("FacadeWindowPostOuter_"..t,q*22.65,5.7,-.44,.48,11,.8,P.frame,M.Metal)
-        b("FacadeHeader_"..t,q*14,10.72,-.4,18.5,.44,.8,P.frame,M.Metal)
-        b("FacadeHeaderEdge_"..t,q*14,10.5,-.84,18.6,.09,.13,P.metal,M.Metal)
-        -- Slim asymmetrical mullions leave the real merchandise unobstructed in each window.
-        b("WindowMullion_"..t,q*19.85,5.63,-.23,.20,9.3,.24,P.metal,M.Metal,{reflect=.12})
-        b("FacadeFinial_"..t,q*5.0,9.75,-1.03,.22,1.8,.18,P.warm,M.Neon)
-        b("FacadeFinialOuter_"..t,q*22.95,6,-1.18,.11,8.5,.14,P.warm,M.Neon)
-        -- Incised side-panel trim, not a copied proprietary relief.
-        local sideX=q*(w+48)/4
-        local width=(w-48)/2
-        if width>8 then
-            b("StonePanelRailLow_"..t,sideX,2.1,-.81,width-3,.12,.17,P.metal,M.Metal,{reflect=.1})
-            b("StonePanelRailHigh_"..t,sideX,12.85,-.81,width-3,.12,.17,P.metal,M.Metal,{reflect=.1})
-            b("StonePanelInset_"..t,sideX,7.48,-.80,width-4,9.8,.11,P.frame,dark and M.Slate or M.Marble)
-            for _,r in ipairs({-1,1}) do b("StonePanelEdge_"..t..r,sideX+r*(width-5)/2,7.48,-.9,.12,9.9,.13,P.metal,M.Metal) end
-        end
-    end
-    b("BrandFascia",0,13,-.52,48,3.8,1.45,P.dark,M.Metal,{shadow=true})
-    b("BrandFasciaInset",0,13,-1.28,37,2.42,.16,P.dark,M.Metal,{text=s.name,textColor=P.ink,font=dark and Enum.Font.Garamond or Enum.Font.GothamMedium})
-    b("BrandUpperRail",0,14.85,-1.34,48,.15,.25,P.metal,M.Metal,{reflect=.17})
-    b("BrandLowerRail",0,11.2,-1.36,48,.15,.25,P.metal,M.Metal,{reflect=.17})
-    if dark then
-        -- Original pointed architectural entry: two restrained lancet profiles, clear passage beneath.
-        for _,q in ipairs({-1,1}) do
-            local x1,y1=q*4.85,9.65 local x2,y2=0,11.15
-            local dx,dy=x2-x1,y2-y1
-            local rot=A(0,0,math.atan2(dy,dx))
-            b("LancetShoulder"..q,(x1+x2)/2,(y1+y2)/2,-1.02,math.sqrt(dx*dx+dy*dy),.43,.55,P.frame,M.Slate,{rot=rot,shadow=true})
-            b("LancetInlay"..q,(x1+x2)/2,(y1+y2)/2,-1.34,math.sqrt(dx*dx+dy*dy),.08,.12,P.metal,M.Metal,{rot=rot,reflect=.2})
-            b("LancetJamb"..q,q*4.95,4.76,-.8,.32,9.4,.72,P.frame,M.Slate,{shadow=true})
-            b("LancetJambFillet"..q,q*4.90,4.77,-1.18,.08,9.2,.12,P.metal,M.Metal)
-        end
-    else
-        -- Watch salon: restrained linear brushed-bronze portal, no decorative cross.
-        b("SalonEntryHead",0,10.72,-.77,9.8,.28,.8,P.metal,M.Metal,{reflect=.17})
-        b("SalonEntryLight",0,10.51,-.98,9.3,.10,.14,P.warm,M.Neon)
-    end
-end
+-- The house behind the front is solid (R87): the front itself is a model that the server raises, the shop is a room above the street.
 function B.front(G,parent,s,w,d,color)
-    B.frontPlan(s,w,d,color,function(q)
-        local p=G.part(parent,s.frame*q.cf,q.size,q.color,q.mat,nil,q.alpha,q.reflect)
-        p.Name=q.name p.CastShadow=q.shadow
-        if q.text then
-            local label=G.sign(p,q.text,q.textColor,nil,950)
-            label.Font=q.font label.Parent.MaxDistance=420 label.Parent.LightInfluence=.24
-        end
-    end)
+    local p=G.part(parent,s.frame*C(0,7.5,d/2),V(w,15,d),color,M.Concrete) p.Name="BoutiqueShell_"..s.lot
 end
-
-B.WATCH_PLACES={
-    -- Stable item IDs; actual GLB vertex bounds after runtime scaling/tilt set the heights
-    -- (rest on pad at y3.51/4.36 and clear the inner glass lids at y5.425/6.28).
-    cavalier={{x=14,y=4.060,z=4.7,tilt=.32,aperture=1.32},{x=17,y=4.800,z=18,tilt=.30,aperture=1.08}},
-    vertige={{x=-14,y=4.115,z=4.7,tilt=.32,aperture=1.32},{x=17,y=4.846,z=22,tilt=.30,aperture=1.08}},
-}
-function B.roomPlan(site,emit)
-    local noir=site.boutique=="relic" local P=PALETTE[site.boutique]
-    local b=plan(emit)
-    b("BoutiqueFloor",0,.1,17.5,47.8,.24,35,P.floor,M.Marble,{solid=true,shadow=true,reflect=.10})
-    b("BoutiqueCeiling",0,14.7,17.5,47.9,.55,35,P.ceil,M.SmoothPlastic,{shadow=true})
-    b("BoutiqueBackWall",0,7.5,34.6,47.8,15,.65,P.wood,noir and M.Wood or M.Wood,{shadow=true})
-    for _,q in ipairs({-1,1}) do
-        local s=q<0 and "L" or "R"
-        b("BoutiqueSideWall_"..s,q*23.6,7.5,17.5,.6,15,35,P.wall,noir and M.Slate or M.Marble,{shadow=true})
-        -- Actual server physical glazing exactly matches the client storefront, while the central entrance stays open.
-        b("WindowCollision_"..s,q*14,5.4,0,19,10.8,.22,P.wall,M.Glass,{alpha=1,solid=true})
-        b("Skirting_"..s,q*23.08,.49,17.5,.32,.50,34.3,P.metal,M.Metal)
-        b("Cornice_"..s,q*23.02,14.04,17.5,.38,.20,34.3,P.metal,M.Metal)
-        -- Four real inset architectural bays per wall, with a warm ceiling wash (emissive, not extra lights).
-        for k=1,4 do
-            local z=4.8+(k-1)*8.25
-            b("WalnutWallBay_"..s..k,q*23.16,7.4,z,.15,12.2,7.85,P.wood,M.Wood)
-            b("WallBayTrim_"..s..k,q*23.06,7.4,z-4.04,.18,12.4,.12,P.metal,M.Metal,{reflect=.12})
-        end
-        b("WallBayTrimEnd_"..s,q*23.06,7.4,33.6,.18,12.4,.12,P.metal,M.Metal)
-        b("CoveWarmBand_"..s,q*22.9,13.77,17.5,.12,.10,32,P.warm,M.Neon)
-        -- Well-lit real window plinths, with a stone cap and subtle luminous toe reveal.
-        b("WindowPlinth_"..s,q*14,1.55,4.7,11,3.1,5,P.dark,M.Marble,{solid=true,shadow=true,reflect=.07})
-        b("WindowPlinthCap_"..s,q*14,3.18,4.7,11.2,.16,5.2,P.stoneLight,M.Marble,{reflect=.12})
-        b("WindowPlinthMetalLip_"..s,q*14,3.27,4.7,11.25,.04,5.24,P.metal,M.Metal,{reflect=.16})
-        b("WindowPlinthToe_"..s,q*14,.36,2.17,10.7,.11,.08,P.warm,M.Neon)
-    end
-    -- A framed carpeted side lounge, with real licensed furniture supplied by Estate after its existing kit loads.
-    b("LoungeRug",-16.6,.245,20.2,10.8,.045,12.4,P.cloth,M.Carpet)
-    for _,q in ipairs({-1,1}) do
-        b("LoungeRugInsetX"..q,-16.6+q*5.1,.274,20.2,.08,.025,11.8,P.metal,M.Metal)
-        b("LoungeRugInsetZ"..q,-16.6,.274,20.2+q*5.9,10.25,.025,.08,P.metal,M.Metal)
-    end
-    -- The right side gallery supports the third real mannequin or actual reviewed timepiece display-copies.
-    b("GalleryPlinth",17,1.95,20,8,3.9,11,P.dark,noir and M.Slate or M.Wood,{solid=true,shadow=true})
-    b("GalleryCap",17,4.02,20,8.2,.17,11.2,P.stoneLight,M.Marble,{reflect=.09})
-    b("GalleryMetalLip",17,4.12,20,8.25,.04,11.25,P.metal,M.Metal,{reflect=.18})
-    b("GalleryToe",12.94,.37,20,.08,.095,10.6,P.warm,M.Neon)
-    if noir then
-        -- Architectural silver trim squares behind the third ivory outfit; no dummy clothing racks.
-        b("GalleryInset",22.87,8.8,20,.14,9.1,12.4,P.frame,M.Slate)
-        for _,q in ipairs({-1,1}) do b("GalleryInsetRail"..q,22.72,8.8,20+q*6.2,.12,9.2,.14,P.metal,M.Metal,{reflect=.2}) end
-        b("GalleryInsetUpper",22.72,13.38,20,.14,.12,12.5,P.metal,M.Metal)
-        b("GalleryInsetLight",22.59,13.24,20,.12,.10,11.8,P.warm,M.Neon)
-    else
-        -- Real glass display cases, never false rendered merchandise.
-        local function case(name,x,y,z,w,h,d)
-            b(name.."Front",x,y,z-d/2,w,h,.10,0xD4E1E4,M.Glass,{alpha=.77,solid=true,reflect=.14})
-            b(name.."Rear",x,y,z+d/2,w,h,.10,0xD4E1E4,M.Glass,{alpha=.77,solid=true,reflect=.14})
-            for _,q in ipairs({-1,1}) do
-                b(name.."Side"..q,x+q*w/2,y,z,.10,h,d,0xD4E1E4,M.Glass,{alpha=.77,solid=true,reflect=.14})
-            end
-            b(name.."Lid",x,y+h/2,z,w,.10,d,0xD4E1E4,M.Glass,{alpha=.84,solid=true,reflect=.12})
-            for _,q in ipairs({-1,1}) do
-                for _,r in ipairs({-1,1}) do b(name.."Corner"..q..r,x+q*w/2,y,z+r*d/2,.095,h,.095,P.metal,M.Metal,{reflect=.20}) end
-            end
-        end
-        -- Both glass windows remain empty until their reviewed actual products are available.
-        -- A single glazed interior gallery contains two separate real low-detail display pads.
-        case("MarineWindowCase",14,4.35,4.7,7.2,2.25,4.65)
-        case("MeridianWindowCase",-14,4.35,4.7,7.2,2.25,4.65)
-        case("TimeGalleryCase",17,5.23,20,7.5,2.2,8.4)
-        for _,q in ipairs({-1,1}) do
-            b("TimeWindowPedestal"..q,q*14,3.41,4.7,4.2,.20,3.0,P.wood,M.Wood)
-            b("TimeGalleryPedestal"..q,17,4.25,20+q*2,4.5,.22,3.2,P.wood,M.Wood)
-        end
-    end
-    -- Subtle marble runway inlay: two narrow polished lines, not a pathfinding/physical obstacle.
-    for _,q in ipairs({-1,1}) do
-        b("RunwayInlay"..q,q*8.6,.235,17.0,.085,.025,30.5,P.metal,M.Metal,{reflect=.12})
-    end
-    -- Feature wall, a crisp independent wordmark, and an illuminated counter below.
-    b("BackFeature",0,9.3,33.95,28,8.8,.35,P.dark,noir and M.Wood or M.Wood)
-    for _,q in ipairs({-1,1}) do
-        b("BackFeatureFrame"..q,q*14,9.3,33.69,.13,8.9,.14,P.metal,M.Metal,{reflect=.15})
-        b("BackFeaturePilaster"..q,q*18.6,8.8,33.82,2.2,11.2,.52,P.stone,M.Marble)
-        b("BackFeatureLight"..q,q*17.27,8.7,33.38,.10,9.5,.12,P.warm,M.Neon)
-    end
-    b("BackFeatureRailHigh",0,13.74,33.72,28,.12,.14,P.metal,M.Metal)
-    b("BackFeatureRailLow",0,4.9,33.72,28,.12,.14,P.metal,M.Metal)
-    b("BrandInside",0,10.52,33.71,23,2.4,.12,P.dark,M.Wood,{text=site.name,textColor=P.ink,font=noir and Enum.Font.Garamond or Enum.Font.GothamMedium})
-    b("BrandSubtitle",0,8.8,33.69,23,.72,.10,P.dark,M.Wood,{text=noir and "NOCTURNE  /  ATELIER" or "TIMEPIECES  /  MANHATTAN",textColor=P.metal,font=Enum.Font.GothamMedium})
-    b("CounterBody",0,2.45,27.5,11,4.8,3.6,P.dark,noir and M.Wood or M.Wood,{solid=true,shadow=true})
-    b("CounterFrontInset",0,2.68,25.66,9.9,3.75,.15,P.stone,M.Marble)
-    b("CounterFrontRail",0,4.61,25.53,10.15,.095,.15,P.metal,M.Metal,{reflect=.16})
-    b("CounterToeLight",0,.33,25.51,10.3,.115,.07,P.warm,M.Neon)
-    b("BoutiqueCounterTop",0,4.95,27.5,11.2,.22,3.8,P.stoneLight,M.Marble,{reflect=.12})
-    -- The only two actual light objects per boutique; both shadowless. The other bands are emissive trim.
-    for _,q in ipairs({-1,1}) do
-        b("CeilingLightRail"..q,q*10.2,14.36,16.9,.28,.10,27.5,P.warm,M.Neon)
-        b("BoutiqueLamp"..q,q*10.2,13.35,16.9,.32,.18,.32,P.warm,M.Neon,{light={color=P.light,range=25,brightness=noir and 1.65 or 1.45}})
-    end
+function B.inside(p,site)
+    if not p:GetAttribute("InStore") or p:GetAttribute("Room")~=site.boutique then return false end
+    local c=p.Character local root=c and c:FindFirstChild("HumanoidRootPart") if not root then return false end
+    local v,q=site.room:PointToObjectSpace(root.Position),site.inner
+    return math.abs(v.X)<=q[1]/2 and v.Y>=0 and v.Y<=q[2] and math.abs(v.Z)<=q[3]/2
 end
-local function interior(site,parent)
-    local model=Instance.new("Model") model.Name="Boutique_"..site.boutique model.Parent=parent
-    local counter
-    B.roomPlan(site,function(q)
-        local p=Instance.new("Part") p.Name=q.name p.Size=q.size p.CFrame=site.frame*q.cf
-        p.Color=rgb(q.color) p.Material=q.mat p.Anchored=true p.CanTouch=false
-        p.CanCollide=q.solid p.CanQuery=q.solid p.Transparency=q.alpha or 0
-        p.CastShadow=q.shadow p.Reflectance=q.reflect p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
-        p:SetAttribute("BoutiqueArchitecture",true) p.Parent=model
-        if q.text then
-            local sg=Instance.new("SurfaceGui") sg.Face=Enum.NormalId.Front sg.LightInfluence=.24 sg.MaxDistance=80 sg.Parent=p
-            local text=Instance.new("TextLabel") text.BackgroundTransparency=1 text.Size=UDim2.fromScale(1,1)
-            text.Font=q.font text.TextColor3=rgb(q.textColor) text.TextScaled=true text.Text=q.text text.Parent=sg
-        end
-        if q.light then
-            local l=Instance.new("PointLight") l.Color=rgb(q.light.color) l.Brightness=q.light.brightness l.Range=q.light.range l.Shadows=false l.Parent=p
-        end
-        if q.name=="BoutiqueCounterTop" then counter=p end
-    end)
-    assert(counter,"boutique counter geometry missing")
-    local pr=Instance.new("ProximityPrompt") pr.Name="BoutiqueCounter" pr.ActionText="Открыть каталог" pr.ObjectText=site.name pr.MaxActivationDistance=10 pr.RequiresLineOfSight=false pr.HoldDuration=.2 pr.Style=Enum.ProximityPromptStyle.Custom pr.Parent=counter
-    return model,pr
+-- a figure for a plinth: Roblox's own avatar, never a homemade dummy
+local function figure(parent,name,cf,wear)
+    local desc=Instance.new("HumanoidDescription")
+    local ok,rig=pcall(function() return game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15) end)
+    desc:Destroy()
+    if not ok or not rig or not rig:IsA("Model") then return end
+    for _,p in ipairs(rig:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Color=rgb(0xB4B1AD) elseif p:IsA("LuaSourceContainer") then p:Destroy() end end
+    local face=rig:FindFirstChild("face",true) if face and face:IsA("Decal") then face:Destroy() end
+    local human=rig:FindFirstChildOfClass("Humanoid") if human then human.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None end
+    rig.Name="Lookbook_"..name rig:PivotTo(cf)
+    for _,id in ipairs(wear) do local i=B.byID[id]
+        if i.slot=="shirt" or i.slot=="pants" then textile(rig,i.slot,id) else B.accessory(rig,rig,i) end
+    end
+    rig.Parent=parent return rig
 end
 function B.server(ctx)
     local folder=Instance.new("Folder") folder.Name="NYDBoutiques" folder.Parent=workspace
@@ -436,21 +329,20 @@ function B.server(ctx)
     local asked,last,catalogAt=setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"}),setmetatable({},{__mode="k"})
     local Http=game:GetService("HttpService")
     local function allowed(p,site)
-        if not ctx.profile[p] or p:GetAttribute("OnFoot")~=true or (p:GetAttribute("Wanted") or 0)>0 or p:GetAttribute("InApartment") or p:GetAttribute("InStore") then return false end
+        if not ctx.profile[p] or p:GetAttribute("OnFoot")~=true or (p:GetAttribute("Wanted") or 0)>0 or p:GetAttribute("InApartment") then return false end
         local c=p.Character local root=c and c:FindFirstChild("HumanoidRootPart") local h=c and c:FindFirstChildOfClass("Humanoid")
         if not root or root.Anchored or not h or h.Health<=0 then return false end
-        local v=site.frame:PointToObjectSpace(root.Position)
-        return math.abs(v.X)<=11 and v.Y>=0 and v.Y<=12 and v.Z>=17 and v.Z<=34
+        return B.inside(p,site)
     end
-    local function siteFor(id) for _,s in ipairs(ctx.R.boutiques) do if s.boutique==id then return s end end end
+    local function siteFor(id) for _,s in ipairs(ctx.R.salons) do if s.boutique==id then return s end end end
     local function catalogue(pr,site)
-        local state=B.state(pr) local items={} local moreSoon=false
+        local items={} local moreSoon=false
         for _,i in ipairs(B.ITEMS) do if i.shop==site.boutique then
-            local available=B.available(i)
+            local available,owned=B.available(i),B.has(pr,i)
             -- A wristwatch never appears here until BOTH reviewed sources are approved and loaded.
             -- Historic ownership/equip metadata remains in the save, but no rejected label leaks.
-            if available or i.slot~="watch" and state.owned[i.id] then
-                items[#items+1]={id=i.id,slot=i.slot,title=i.title,desc=i.desc,price=i.price,owned=state.owned[i.id]==true,active=state.equipped[i.slot]==i.id,available=available}
+            if available or i.slot~="watch" and owned then
+                items[#items+1]={id=i.id,slot=i.slot,title=i.title,desc=i.desc,price=i.price,color=i.color,owned=owned,active=B.worn(pr,i),available=available}
             elseif i.slot=="watch" then moreSoon=true end
         end end
         return {items=items,title=site.name,shop=site.boutique,cash=pr.cash,temporary=pr.readOnly==true,moreSoon=moreSoon}
@@ -472,13 +364,13 @@ function B.server(ctx)
         if op~="buy" and op~="equip" and op~="remove" then return nil end
         local now=os.clock() if now-(last[p] or -10)<.2 then return "wait" end last[p]=now
         if pr.readOnly then asked[p]=nil return "temporary" end
-        local s=B.state(pr)
-        if op~="buy" or s.owned[id] then asked[p]=nil end
+        local owned=B.has(pr,item)
+        if op~="buy" or owned then asked[p]=nil end
         if op=="remove" then
-            if s.equipped[item.slot]~=id then return "not_worn" end
-            s.equipped[item.slot]=nil
+            if not B.worn(pr,item) then return "not_worn" end
+            B.put(pr,item,false)
         elseif not B.available(item) then asked[p]=nil return "unavailable"
-        elseif not s.owned[id] then
+        elseif not owned then
             if op~="buy" then return "not_owned" end
             if pr.cash<item.price then asked[p]=nil return "cash" end
             local a=asked[p]
@@ -489,57 +381,64 @@ function B.server(ctx)
             end
             asked[p]=nil
             if not ctx.spend(p,item.price,"boutique:"..id) then return "cash" end
-            s.owned[id]=true s.equipped[item.slot]=id
+            if item.gear then pr.owned[id]=true else B.state(pr).owned[id]=true end
+            B.put(pr,item,true)
         else
-            s.equipped[item.slot]=id
+            B.put(pr,item,true)
         end
         ctx.mark(p,pr)
         ctx.refresh(p)
         task.spawn(ctx.save,p)
         return catalogue(pr,site)
     end
-    for _,site in ipairs(ctx.R.boutiques) do
-        local model,prompt=interior(site,folder)
-        -- Wait for the existing apartment furniture kit rather than download another copy.
-        task.spawn(function()
-            local Estate=require(ctx.store:WaitForChild("Estate"))
-            local chair=site.boutique=="relic" and "armR" or "lounge"
-            for _,z in ipairs({17.5,23.5}) do Estate.boutiqueFurniture(model,chair,site.frame*C(-18,.23,z)*A(0,-math.pi/2,0),V(4,4.5,4)) end
-            Estate.boutiqueFurniture(model,"tableW",site.frame*C(-14.65,.23,20.5),V(2.7,2.1,3.4))
+    local Rooms=require(ctx.store:WaitForChild("Rooms"))
+    local function rootOf(p) local c=p.Character local r,h=c and c:FindFirstChild("HumanoidRootPart"),c and c:FindFirstChildOfClass("Humanoid") if r and h and h.Health>0 then return r,h end end
+    local function move(p,cf) local r=rootOf(p) if r and not r.Anchored then r.AssemblyLinearVelocity=Vector3.zero r.CFrame=cf end end
+    for _,site in ipairs(ctx.R.salons) do
+        local key=site.boutique
+        local model=Instance.new("Model") model.Name="Boutique_"..key model.Parent=folder
+        Rooms.raise("front_"..key,site.front,{parent=model}) Rooms.raise("room_"..key,site.room,{parent=model})
+        local function spot(room,cf,mark,name,action,reach,hold)
+            local p=Instance.new("Part") p.Name=name.."Spot" p.Size=V(1,1,1) p.CFrame=Rooms.mark(room,cf,mark) p.Transparency=1 p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Parent=model
+            local pr=Instance.new("ProximityPrompt") pr.Name=name pr.ActionText=action pr.ObjectText=site.name pr.MaxActivationDistance=reach pr.RequiresLineOfSight=false pr.HoldDuration=hold pr.Style=Enum.ProximityPromptStyle.Custom pr.Parent=p
+            return pr,p
+        end
+        local enter,door=spot("front_"..key,site.front,"door","BoutiqueDoor","Войти",8,.3)
+        local leave=spot("room_"..key,site.room,"out","BoutiqueOut","Выйти на улицу",7,.3)
+        local counter=spot("room_"..key,site.room,"terminal","BoutiqueCounter","Открыть каталог",16,0)
+        enter.Triggered:Connect(function(p)
+            local r,h=rootOf(p)
+            if not r or p:GetAttribute("OnFoot")~=true or p:GetAttribute("InStore") or (r.Position-door.Position).Magnitude>14 then return end
+            if (p:GetAttribute("Wanted") or 0)>0 then ctx.note(p,"С РОЗЫСКОМ НЕ ОБСЛУЖИВАЕМ  •  ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+            h:UnequipTools() p:SetAttribute("Room",key) p:SetAttribute("InStore",true)
+            move(p,Rooms.mark("room_"..key,site.room,"in"))
         end)
-        prompt.Triggered:Connect(function(p) if allowed(p,site) then asked[p]=nil catalogAt[p]=nil open:FireClient(p,site.boutique) end end)
+        leave.Triggered:Connect(function(p)
+            if not p:GetAttribute("InStore") or p:GetAttribute("Room")~=key then return end
+            p:SetAttribute("InStore",false) move(p,Rooms.mark("front_"..key,site.front,"out")*A(0,math.pi,0))
+        end)
+        counter.Triggered:Connect(function(p) if allowed(p,site) then asked[p]=nil catalogAt[p]=nil open:FireClient(p,key) end end)
+        task.spawn(function() -- somebody behind the counter: one of the dressed figures of module Peds
+            local cast=game:GetService("ReplicatedStorage"):WaitForChild("NYDSellerCast",120) local src=cast and cast:WaitForChild("Seller"..(key=="time" and 2 or 1),60)
+            if not src then return end
+            local t=os.clock() while key~="time" and (B.texturesPending>0 or not B.wearSource()) and os.clock()-t<95 do task.wait(.5) end
+            local clerk=src:Clone() clerk.Name="Продавец" local h=clerk:FindFirstChildOfClass("Humanoid") if not h then return end
+            h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None h.MaxHealth=1e9 h.Health=1e9 clerk.HumanoidRootPart.Anchored=true
+            clerk:PivotTo(Rooms.mark("room_"..key,site.room,"clerk"))
+            for _,id in ipairs(key=="relic" and {"relic_scarlet","relic_trouser","relic_chain"} or key=="palisade" and {"look_1_6","look_2_3","look_3_1"} or {}) do local i=B.byID[id]
+                if PIECES[i.slot] then B.accessory(clerk,clerk,i,true) else textile(clerk,i.slot,id) end
+            end
+            clerk.Parent=model
+            local idle=Instance.new("Animation") idle.AnimationId="rbxassetid://507766666" local an=h:FindFirstChildOfClass("Animator") or Instance.new("Animator",h)
+            local ok,tr=pcall(an.LoadAnimation,an,idle) if ok then tr.Looped=true tr:Play() end
+        end)
         task.spawn(function()
             local s=shelf() local t=os.clock()
-            while (site.boutique=="time" and (not s or not s:GetAttribute("FashionReady")) or site.boutique=="relic" and B.texturesPending>0) and os.clock()-t<95 do
+            while (key=="time" and (not s or not s:GetAttribute("FashionReady")) or key~="time" and (B.texturesPending>0 or not B.wearSource())) and os.clock()-t<95 do
                 task.wait(.5) s=shelf()
             end
-            if site.boutique=="time" then for p,pr in pairs(ctx.profile) do if p.Character and B.state(pr).equipped.watch then ctx.refresh(p) end end end
-            for k,item in ipairs(B.ITEMS) do
-                if item.shop==site.boutique and B.available(item) then
-                    if item.slot=="watch" then
-                        for _,at in ipairs(B.WATCH_PLACES[item.id] or {}) do
-                            B.watch(model,item.id,site.frame*C(at.x,at.y,at.z)*A(at.tilt,0,0),at.aperture,at.aperture,nil,true)
-                        end
-                    elseif item.slot=="shirt" then
-                        -- Roblox's own avatar rig, never a homemade fashion dummy.
-                        local desc=Instance.new("HumanoidDescription")
-                        local ok,rig=pcall(function() return game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15) end)
-                        desc:Destroy()
-                        if ok and rig and rig:IsA("Model") then
-                            textile(rig,"shirt",item.id)
-                            local look=B.LOOKS[item.id]
-                            local pants=look and B.byID[look.pants]
-                            if pants and pants.slot=="pants" and B.available(pants) then textile(rig,"pants",pants.id) end
-                            for _,p in ipairs(rig:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Color=rgb(0xB4B1AD) end end
-                            local human=rig:FindFirstChildOfClass("Humanoid") if human then human.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None end
-                            if look then
-                                rig.Name="Lookbook_"..item.id
-                                rig:PivotTo(site.frame*C(look.x,look.y,look.z)*A(0,look.turn,0)) rig.Parent=model
-                            else rig:Destroy() end
-                        end
-                    end
-                end
-            end
+            if key~="palisade" then for p,pr in pairs(ctx.profile) do if p.Character and (B.dressed(pr,"watch") or B.dressed(pr,"cap") or B.dressed(pr,"glasses") or B.dressed(pr,"chain")) then ctx.refresh(p) end end end
+            for k,wear in ipairs(B.LOOKS[key] or {}) do figure(model,wear[1],Rooms.mark("room_"..key,site.room,"look"..k),wear) end
         end)
     end
 end
@@ -637,8 +536,9 @@ end
 -- Frame actual displayed body/mesh bounds, not unrelated oversized accessories.
 local TOP={UpperTorso=true,LowerTorso=true,LeftUpperArm=true,RightUpperArm=true,LeftLowerArm=true,RightLowerArm=true,LeftHand=true,RightHand=true,Torso=true,["Left Arm"]=true,["Right Arm"]=true}
 local BOTTOM={LowerTorso=true,LeftUpperLeg=true,RightUpperLeg=true,LeftLowerLeg=true,RightLowerLeg=true,LeftFoot=true,RightFoot=true,["Left Leg"]=true,["Right Leg"]=true}
+local HEAD={Head=true}
 function B.previewPoints(model,slot,full)
-    local points={} local select=slot=="shirt" and TOP or BOTTOM
+    local points={} local select=(slot=="shirt" or slot=="chain") and TOP or slot=="pants" and BOTTOM or HEAD
     for _,p in ipairs(model:GetChildren()) do
         local body=p:IsA("BasePart") and (TOP[p.Name] or BOTTOM[p.Name] or p.Name=="Head")
         if slot=="watch" and p:IsA("MeshPart") or slot~="watch" and body and (full or select[p.Name]) then
@@ -673,65 +573,87 @@ function B.client(ctx)
     local active,orbit,modeToggle,actionTap,confirmation
     local selectionEpoch=0
     local function clearConfirmation() confirmation=nil selectionEpoch+=1 end
-    local PA={base=0x141519,panel=0x24262A,ink=0xF2EDE4,sub=0xA9A49D,accent=0xDFC59A}
     local function close()
         if gui then gui:Destroy() gui=nil street.menu=false street.clearInput() end
         local shop=active active=nil orbit=nil modeToggle=nil actionTap=nil clearConfirmation()
         if shop then task.spawn(function() pcall(function() net:InvokeServer("close",shop) end) end) end
     end
+    -- R87: every house has its own colours and letters; one layout for a phone, a tablet and a wide screen, all in points of one scale
+    local LOOK={
+        relic={base=0x111216,panel=0x1C1D23,on=0x33353F,ink=0xF1F2F5,sub=0x9A9DA8,accent=0xD3D6DC,press=0x15161B,view=0x2A2B33,font=Enum.Font.GrenzeGotisch,size=31,name="Sterling Saints"},
+        time={base=0x10211B,panel=0x19312A,on=0x2A4B40,ink=0xF7F0E1,sub=0xA6B5A9,accent=0xE0BB74,press=0x14211B,view=0x24332D,font=Enum.Font.Bodoni,size=29},
+        palisade={base=0xF5EDE0,panel=0xE8DDCB,on=0xF6B69F,ink=0x24262A,sub=0x73695D,accent=0xDF5B39,press=0xFFF6E9,view=0xD5CCBD,font=Enum.Font.GothamBlack,size=24},
+    }
+    local TABS={shirt="Верх",pants="Низ",cap="Кепки",glasses="Очки",chain="Цепи",watch="Часы"}
+    local tab
+    local function dollars(n) local t=tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") return "$"..t end
     local function draw()
         if not gui or not data then return end
-        orbit=nil modeToggle=nil actionTap=nil gui:ClearAllChildren()
-        local function panel(parent,name,x,y,w,h,color,class)
-            local p=Instance.new(class or "Frame") p.Name=name p.BackgroundColor3=rgb(color) p.BorderSizePixel=0
-            p.Position=UDim2.fromScale(x,y) p.Size=UDim2.fromScale(w,h) p.Parent=parent return p
+        orbit=nil modeToggle=nil actionTap=nil
+        local before=gui:FindFirstChild("Boutique") local kept=before and before:FindFirstChild("Catalogue") local scroll,keptTab=kept and kept.CanvasPosition,before and before:GetAttribute("Tab")
+        gui:ClearAllChildren()
+        local T=LOOK[data.shop] or LOOK.relic
+        local vp=ctx.camera().ViewportSize local portrait=vp.X<vp.Y*1.10 or vp.X<500
+        local top=game:GetService("GuiService"):GetGuiInset().Y vp=Vector2.new(vp.X,math.max(200,vp.Y-top)) -- the bar of the app stays free
+        local k=portrait and math.clamp(math.min(vp.X/390,vp.Y/730),.7,1.7) or math.clamp(math.min(vp.X/800,vp.Y/334),.7,1.7)
+        local W,H=portrait and vp.X/k-16 or math.min(vp.X/k-28,900),portrait and math.min(vp.Y/k-14,860) or math.min(vp.Y/k-12,470)
+        local function box(parent,name,x,y,w,h,color,class,round)
+            local f=Instance.new(class or "Frame") f.Name=name f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x*k,y*k) f.Size=UDim2.fromOffset(w*k,h*k)
+            if color then f.BackgroundColor3=rgb(color) else f.BackgroundTransparency=1 end
+            if round then local c=Instance.new("UICorner") c.CornerRadius=UDim.new(0,round*k) c.Parent=f end
+            f.Parent=parent return f
         end
-        local function label(parent,text,x,y,w,h,color,font,button)
-            local p=panel(parent,"Text",x,y,w,h,button and PA.panel or PA.base,button and "TextButton" or "TextLabel")
-            p.BackgroundTransparency=button and 0 or 1 p.Font=font or Enum.Font.GothamMedium p.TextColor3=rgb(color)
-            p.Text=text p.TextScaled=true p.TextWrapped=true
-            local limit=Instance.new("UITextSizeConstraint") limit.MinTextSize=10 limit.MaxTextSize=button and 19 or 27 limit.Parent=p
-            return p
+        local function write(parent,name,text,x,y,w,h,color,size,font,align)
+            local t=box(parent,name,x,y,w,h,nil,"TextLabel") t.Text=text t.TextColor3=rgb(color) t.TextSize=size*k t.Font=font or Enum.Font.GothamMedium
+            t.TextXAlignment=align or Enum.TextXAlignment.Left t.TextTruncate=Enum.TextTruncate.AtEnd return t
         end
-        local viewport=ctx.camera().ViewportSize local portrait=viewport.X<viewport.Y*1.10 or viewport.X<500
-        local frame=panel(gui,"Boutique",portrait and .02 or .09,.07,portrait and .96 or .82,.86,PA.base)
-        label(frame,data.title,.035,.02,.78,.08,PA.ink,Enum.Font.GothamBold)
-        local closeButton=label(frame,"×",.89,.025,.08,.07,PA.accent,nil,true)
-        closeButton.Name="Close" closeButton.Position=UDim2.new(1,-50,0,8) closeButton.Size=UDim2.fromOffset(42,42)
-        closeButton.Activated:Connect(close)
-        label(frame,"$"..data.cash,.035,.10,.9,.055,PA.accent)
+        local function button(parent,name,text,x,y,w,h,bg,fg,size,round)
+            local b=box(parent,name,x,y,w,h,bg,"TextButton",round or 9) b.Text=text b.TextColor3=rgb(fg) b.TextSize=size*k b.Font=Enum.Font.GothamBold b.Selectable=false return b
+        end
+        local shade=box(gui,"Shade",0,0,0,0,0x05070A) shade.Position=UDim2.fromOffset(0,-top) shade.Size=UDim2.new(1,0,1,top) shade.BackgroundTransparency=.45 shade.Active=true
+        local frame=box(gui,"Boutique",0,0,W,H,T.base,nil,14) frame.AnchorPoint=Vector2.new(.5,.5) frame.Position=UDim2.fromScale(.5,.5) frame.Active=true
+        local lw=portrait and W or 316 -- the column of the list
+        write(frame,"House",T.name or data.title,18,8,lw-(portrait and 70 or 30),38,T.ink,T.size,T.font)
+        write(frame,"Cash",dollars(data.cash),18,44,lw-36,18,T.accent,15,Enum.Font.GothamBold)
+        local close_=button(frame,"Close","×",W-52,8,44,44,T.panel,T.ink,26) close_.ZIndex=5 close_.Activated:Connect(close)
         if #data.items==0 then
-            local coming=panel(frame,"ComingSoon",.035,.20,.93,.69,PA.panel)
-            label(coming,"НОВАЯ КОЛЛЕКЦИЯ",.05,.20,.90,.18,PA.accent,Enum.Font.GothamBold)
-            label(coming,"Скоро в продаже",.05,.40,.90,.18,PA.ink,Enum.Font.GothamBold)
-            label(coming,"Загляните чуть позже.",.05,.63,.90,.14,PA.sub)
+            local coming=box(frame,"ComingSoon",18,80,W-36,H-98,T.panel,nil,12)
+            write(coming,"A","СКОРО В ПРОДАЖЕ",0,20,W-36,30,T.ink,19,Enum.Font.GothamBold,Enum.TextXAlignment.Center) write(coming,"B","Загляните чуть позже",0,54,W-36,22,T.sub,14,nil,Enum.TextXAlignment.Center)
             return
         end
-        selected=math.clamp(selected,1,#data.items)
-        local list=panel(frame,"Catalogue",.035,.18,portrait and .93 or .36,portrait and .28 or .66,PA.panel,"ScrollingFrame")
-        list.CanvasSize=UDim2.fromOffset(0,#data.items*48+(data.moreSoon and 46 or 0)) list.ScrollBarThickness=4
-        for k,i in ipairs(data.items) do
-            local row=Instance.new("TextButton") row.BackgroundColor3=rgb(k==selected and 0x504539 or 0x25272B) row.BorderSizePixel=0
-            row.Size=UDim2.new(1,-6,0,44) row.Position=UDim2.fromOffset(0,(k-1)*48)
-            row.Text=i.title.."  •  "..(i.active and "Надето" or not i.available and "Недоступно" or i.owned and "В коллекции" or "$"..i.price)
-            row.TextColor3=rgb(PA.ink) row.Font=Enum.Font.GothamMedium row.TextSize=portrait and 12 or 14 row.TextWrapped=true row.Parent=list
-            row.Activated:Connect(function() selected=k clearConfirmation() notice="" draw() end)
+        selected=math.clamp(selected,1,#data.items) local item=data.items[selected]
+        local slots,seen={},{} for _,i in ipairs(data.items) do if not seen[i.slot] then seen[i.slot]=true slots[#slots+1]=i.slot end end
+        if not tab or not seen[tab] then tab=item.slot end
+        frame:SetAttribute("Tab",tab)
+        -- where the parts stand
+        local vx,vy,vw,vh,ty,ly,lh,by if portrait then
+            vh=math.floor(H*.40) vx,vy,vw=12,70,W-24 ty=vy+vh+76 ly=#slots>1 and ty+42 or ty by=H-58 lh=by-ly-10
+        else
+            vx,vy,vw,vh=lw+6,10,W-lw-18,H-134 ty,ly=70,#slots>1 and 110 or 74 lh=H-ly-12 by=H-56
         end
-        if data.moreSoon then
-            local hint=Instance.new("TextLabel") hint.Name="MoreSoon" hint.Position=UDim2.fromOffset(0,#data.items*48)
-            hint.Size=UDim2.new(1,-6,0,42) hint.BackgroundTransparency=1 hint.TextColor3=rgb(PA.sub)
-            hint.Font=Enum.Font.GothamMedium hint.TextSize=12 hint.TextWrapped=true hint.Text="Новые модели коллекции скоро" hint.Parent=list
-        end
-        local item=data.items[selected] if not item then return end
-        local view=panel(frame,"Preview",portrait and .035 or .42,portrait and .48 or .18,portrait and .93 or .545,portrait and .29 or .56,0x202327,"ViewportFrame")
-        view.Ambient=rgb(0xD5D0C7) view.LightColor=rgb(0xFFF6E5) view.LightDirection=V(-1,-1,-1)
+        local rx,rw=portrait and 16 or vx+2,portrait and W-32 or vw-4 local ny=vy+vh+6 -- the thing itself: name, price, words
+        if #slots>1 then local w=(lw-30-(#slots-1)*5)/#slots for n,slot in ipairs(slots) do
+            local b=button(frame,"Tab_"..slot,TABS[slot] or slot,12+(n-1)*(w+5),ty,w,34,slot==tab and T.accent or T.panel,slot==tab and T.press or T.ink,13)
+            b.Activated:Connect(function() if tab==slot then return end tab=slot for q,i in ipairs(data.items) do if i.slot==slot then selected=q break end end clearConfirmation() notice="" draw() end)
+        end end
+        local list=box(frame,"Catalogue",12,ly,lw-24,lh,nil,"ScrollingFrame") list.ScrollBarThickness=3 list.ScrollBarImageColor3=rgb(T.sub) list.ScrollingDirection=Enum.ScrollingDirection.Y list.Active=true
+        local n=0 for q,i in ipairs(data.items) do if i.slot==tab then
+            local row=box(list,"Row_"..i.id,0,n*50,lw-30,45,q==selected and T.on or T.panel,"TextButton",9) row.Text="" row.AutoButtonColor=true row.Selectable=false
+            local dot=0 if i.color then dot=22 local d=box(row,"Dot",11,15,15,15,i.color,nil,8) local e=Instance.new("UIStroke") e.Color=rgb(T.sub) e.Thickness=1 e.Transparency=.4 e.Parent=d end
+            write(row,"Name",i.title:match("/ (.+)$") or i.title,12+dot,0,lw-30-24-dot-92,45,T.ink,14,Enum.Font.GothamBold)
+            write(row,"State",i.active and "Надето" or not i.available and "Нет" or i.owned and "Куплено" or dollars(i.price),lw-30-104,0,94,45,(i.active or i.owned) and T.sub or T.accent,14,Enum.Font.GothamBold,Enum.TextXAlignment.Right)
+            row.Activated:Connect(function() if busy then return end selected=q clearConfirmation() notice="" draw() end) n+=1
+        end end
+        if data.moreSoon then write(list,"MoreSoon","Новые модели скоро",0,n*50,lw-30,34,T.sub,13,nil,Enum.TextXAlignment.Center) n+=.7 end
+        list.CanvasSize=UDim2.fromOffset(0,n*50*k) if scroll and keptTab==tab then list.CanvasPosition=scroll end
+        -- the picture: the visitor himself in the thing
+        local view=box(frame,"Preview",vx,vy,vw,vh,T.view,"ViewportFrame",12) view.ClipsDescendants=true
+        view.Ambient=rgb(0xC9C6C0) view.LightColor=rgb(0xFFF6E5) view.LightDirection=V(-.6,-1,-.8)
         local cam=Instance.new("Camera") cam.FieldOfView=35 cam.Parent=view view.CurrentCamera=cam
         local model,full,angle=nil,false,math.pi-.1
         local function rotate(delta)
             if not model then return end angle+=delta
-            local size=view.AbsoluteSize
-            local ar=size.X>4 and size.Y>4 and size.X/size.Y or ((portrait and .93*.96 or .545*.82)*viewport.X)/math.max(1,(portrait and .52 or .82)*.86*viewport.Y-151)
-            local cf=B.previewCamera(B.previewPoints(model,item.slot,full),angle,ar)
+            local size=view.AbsoluteSize local cf=B.previewCamera(B.previewPoints(model,item.slot,full),angle,size.X>4 and size.Y>4 and size.X/size.Y or vw/vh)
             if cf then cam.CFrame=cf end
         end
         local world=Instance.new("WorldModel") world.Parent=view
@@ -745,45 +667,33 @@ function B.client(ctx)
                     elseif obj:IsA("BasePart") then obj.Anchored=true obj.CanCollide=false end
                 end
                 for _,obj in ipairs(rig:GetChildren()) do if obj:IsA("Accessory") and occludes(obj,item.slot=="shirt",item.slot=="pants") then obj:Destroy() end end
-                textile(rig,item.slot,item.id)
                 rig:PivotTo(C()) rig.Parent=world model=rig
+                if item.slot=="shirt" or item.slot=="pants" then textile(rig,item.slot,item.id) else B.accessory(rig,rig,item) end
             end
         end
-        if not model then label(view,"Модель пока недоступна",.05,.35,.9,.3,PA.sub)
+        if not model then write(view,"Empty","Модель ещё загружается",0,vh/2-14,vw,28,T.ink,15,nil,Enum.TextXAlignment.Center)
         else
-            local controls=panel(frame,"PreviewControls",portrait and .035 or .42,0,portrait and .93 or .545,0,0x202327)
-            controls.Position=UDim2.new(portrait and .035 or .42,0,1,-151) controls.Size=UDim2.new(portrait and .93 or .545,0,0,47)
-            local left=label(controls,"‹",.025,.76,.13,.2,PA.accent,nil,true)
-            local right=label(controls,"›",.845,.76,.13,.2,PA.accent,nil,true)
-            left.Name="RotateLeft" left.Position=UDim2.new(0,7,1,-43) left.Size=UDim2.fromOffset(40,40)
-            right.Name="RotateRight" right.Position=UDim2.new(1,-47,1,-43) right.Size=UDim2.fromOffset(40,40)
-            view.ClipsDescendants=true
+            local controls=box(frame,"PreviewControls",vx,vy+vh-52,vw,48) controls.ZIndex=4
+            local left=button(controls,"RotateLeft","‹",8,2,44,44,T.base,T.ink,24) local right=button(controls,"RotateRight","›",vw-52,2,44,44,T.base,T.ink,24) left.BackgroundTransparency=.25 right.BackgroundTransparency=.25
             orbit=rotate
             left.Activated:Connect(function() rotate(-.5) end)
             right.Activated:Connect(function() rotate(.5) end)
             if item.slot~="watch" then
-                local mode=label(controls,"ОБРАЗ",.5,.75,.3,.2,PA.accent,nil,true)
-                mode.Name="PreviewMode" mode.AnchorPoint=Vector2.new(.5,0) mode.Position=UDim2.new(.5,0,1,-43) mode.Size=UDim2.fromOffset(88,40)
+                local mode=button(controls,"PreviewMode","ОБРАЗ",vw/2-52,2,104,44,T.base,T.ink,13) mode.BackgroundTransparency=.25
                 modeToggle=function() full=not full mode.Text=full and "ДЕТАЛИ" or "ОБРАЗ" rotate(0) end
                 mode.Activated:Connect(modeToggle)
             end
         end
-        local description=label(frame,item.desc,portrait and .035 or .42,portrait and .78 or .75,portrait and .93 or .545,.06,PA.sub) description.Name="Description"
+        write(frame,"Title",item.title:match("/ (.+)$") or item.title,rx,ny,rw-(item.owned and 0 or 100),24,T.ink,17,Enum.Font.GothamBold)
+        if not item.owned then write(frame,"Price",dollars(item.price),rx+rw-110,ny,110,24,item.price>data.cash and 0xE5484D or T.accent,17,Enum.Font.GothamBlack,Enum.TextXAlignment.Right) end
+        local description=write(frame,"Description",item.desc,rx,ny+25,rw,34,T.sub,13) description.TextWrapped=true description.TextYAlignment=Enum.TextYAlignment.Top description.Visible=notice==""
+        local status=write(frame,"Status",notice,rx,ny+25,rw,34,T.accent,14,Enum.Font.GothamBold) status.TextWrapped=true status.TextYAlignment=Enum.TextYAlignment.Top
         local pending=confirmation and confirmation.id==item.id and os.clock()<confirmation.untilAt
-        local action=item.active and "Снять" or not item.available and "Недоступно" or item.owned and "Надеть" or (pending and "Подтвердить  $" or "Купить  $")..item.price
-        local btn=label(frame,action,.035,.86,.93,.075,PA.accent,nil,true) btn.Name="Action"
-        if not item.available and not item.active then btn.Active=false btn.Selectable=false btn.AutoButtonColor=false btn.TextColor3=rgb(PA.sub) end
-        -- Every lower edge is anchored to the real safe-area frame, not an assumed display height.
-        -- Reserve a constant 44px action and separate description/status; scales are only used above these.
-        btn.Position=UDim2.new(.035,0,1,-66) btn.Size=UDim2.new(.93,0,0,44)
-        description.Position=UDim2.new(portrait and .035 or .42,0,1,-99)
-        description.Size=UDim2.new(portrait and .93 or .545,0,0,29)
-        if portrait then
-            view.Size=UDim2.new(.93,0,.52,-151)
-        else
-            list.Size=UDim2.new(.36,0,.82,-74)
-            view.Size=UDim2.new(.545,0,.82,-151)
-        end
+        local ready=item.available or item.active
+        local action=item.active and "СНЯТЬ" or not item.available and "СКОРО" or item.owned and "НАДЕТЬ" or (pending and "ДА, КУПИТЬ ЗА " or "КУПИТЬ ЗА ")..dollars(item.price)
+        local plain=item.active or not ready
+        local btn=button(frame,"Action",action,portrait and 12 or vx,by,portrait and W-24 or vw,46,plain and T.panel or T.accent,plain and T.ink or T.press,16,11) btn.Font=Enum.Font.GothamBlack
+        if not ready then btn.Active=false btn.AutoButtonColor=false btn.TextColor3=rgb(T.sub) end
         rotate(0)
         -- AbsoluteSize may settle after the first frame; recalculating only on a real size change.
         local resize=view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if view.Parent then rotate(0) end end)
@@ -800,30 +710,23 @@ function B.client(ctx)
             -- waiting. Only an unchanged selection may show the reply or arm its confirmation.
             if ok and type(response)=="table" then
                 data=response
-                if epoch==selectionEpoch then confirmation=nil notice="Коллекция обновлена" end
+                if epoch==selectionEpoch then confirmation=nil notice="Готово" end
             elseif epoch==selectionEpoch then
                 if ok and response=="confirm" and type(challenge)=="string" and #challenge<=64 then
                     confirmation={id=item.id,token=challenge,untilAt=os.clock()+9}
-                    notice="Нажмите ещё раз для подтверждения"
+                    notice="Нажмите ещё раз, чтобы купить"
                 else
                     if response~="wait" then confirmation=nil end
-                    notice=({cash="Недостаточно средств",unavailable="Модель недоступна",temporary="Сохранение недоступно",wait="Подождите секунду"})[tostring(response)] or "Операция недоступна"
+                    notice=({cash="Не хватает денег",unavailable="Модель ещё не готова",temporary="Сохранение недоступно",wait="Подождите секунду"})[tostring(response)] or "Операция недоступна"
                 end
             end
             draw()
         end
         btn.Activated:Connect(actionTap)
-        local status=label(frame,notice,.035,.94,.93,.048,PA.accent) status.Name="Status"
-        status.Position=UDim2.new(.035,0,1,-20) status.Size=UDim2.new(.93,0,0,19)
     end
     local function inShop()
         if not street.on or (player:GetAttribute("Wanted") or 0)>0 then return false end
-        local c=player.Character local r=c and c:FindFirstChild("HumanoidRootPart")
-        if not r then return false end
-        for _,s in ipairs(ctx.R.boutiques) do if s.boutique==active then
-            local v=s.frame:PointToObjectSpace(r.Position)
-            return math.abs(v.X)<=11 and v.Y>=0 and v.Y<=12 and v.Z>=17 and v.Z<=34
-        end end
+        for _,s in ipairs(ctx.R.salons) do if s.boutique==active then return B.inside(player,s) end end
         return false
     end
     open.OnClientEvent:Connect(function(shop)
@@ -832,7 +735,7 @@ function B.client(ctx)
         if not ok or type(response)~="table" or street.menu then return end
         active=shop if not inShop() then active=nil return end
         street.hidePicker() street.menu=true street.clearInput()
-        data=response selected=1 clearConfirmation() notice=""
+        data=response selected=1 tab=nil clearConfirmation() notice=""
         gui=Instance.new("ScreenGui") gui.Name="NYDBoutique" gui.DisplayOrder=121 gui.ResetOnSpawn=false gui.Parent=player:WaitForChild("PlayerGui")
         draw()
         local original=gui
@@ -859,7 +762,7 @@ function B.client(ctx)
     end)
     ctx.G.boutique={close=close,visibility=visibility,orbit=function(delta) if orbit then orbit(delta) end end,previewMode=function() if modeToggle then modeToggle() end end,act=function() if actionTap then actionTap() end end,select=function(id)
         -- Local catalogue navigation only; no ownership, price or server state is changed.
-        if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k clearConfirmation() notice="" draw() return true end end end
+        if gui and data then for k,i in ipairs(data.items) do if i.id==id then selected=k tab=i.slot clearConfirmation() notice="" draw() return true end end end
         return false
     end}
 end

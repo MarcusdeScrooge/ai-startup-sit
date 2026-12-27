@@ -385,13 +385,13 @@ do
     local rows={}
     for i=1,8 do
         local r=Instance.new("Frame")
-        r.Name="Row"..i r.LayoutOrder=i r.Size=UDim2.fromOffset(300,19) r.BackgroundColor3=Color3.fromRGB(16,20,27) r.BackgroundTransparency=.18 r.BorderSizePixel=0 r.Visible=false
+        r.Name="Row"..i r.LayoutOrder=i r.Size=UDim2.fromOffset(332,19) r.BackgroundColor3=Color3.fromRGB(16,20,27) r.BackgroundTransparency=.18 r.BorderSizePixel=0 r.Visible=false
         local bar=Instance.new("Frame") bar.Name="Bar" bar.Size=UDim2.fromOffset(3,19) bar.BorderSizePixel=0 bar.Parent=r
         local a=Instance.new("TextLabel")
         a.Name="Part" a.BackgroundTransparency=1 a.Position=UDim2.fromOffset(9,0) a.Size=UDim2.fromOffset(172,19) a.TextTruncate=Enum.TextTruncate.AtEnd
         a.Font=Enum.Font.GothamMedium a.TextSize=13 a.TextXAlignment=Enum.TextXAlignment.Left a.TextColor3=Color3.fromRGB(236,240,245) a.Parent=r
         local b=Instance.new("TextLabel")
-        b.Name="State" b.BackgroundTransparency=1 b.Position=UDim2.fromOffset(182,0) b.Size=UDim2.fromOffset(112,19)
+        b.Name="State" b.BackgroundTransparency=1 b.Position=UDim2.fromOffset(190,0) b.Size=UDim2.fromOffset(136,19)
         b.Font=Enum.Font.GothamBold b.TextSize=12 b.TextXAlignment=Enum.TextXAlignment.Right b.Parent=r
         r.Parent=list rows[i]={frame=r,bar=bar,a=a,b=b}
     end
@@ -1153,7 +1153,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R86" versionTag.Parent=hud
+versionTag.Text="NYD R87" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1625,7 +1625,6 @@ local function request(id)
 end
 draw=function(data)
     currentData=data
-    local style=data.mode=="look"
     local portrait=camera.ViewportSize.X<camera.ViewportSize.Y
     local w,h=portrait and 412 or 754,portrait and 675 or 435
     screen:ClearAllChildren()
@@ -1642,7 +1641,7 @@ draw=function(data)
         if not screen or not frame.Parent then return end
         if (camera.ViewportSize.X<camera.ViewportSize.Y)~=portrait then draw(data) else resize() end
     end)
-    label(frame,18,8,w-200,32,style and "ORVELLE   /   СТИЛЬ" or "LIBERTY   /   АРСЕНАЛ",mint,18)
+    label(frame,18,8,w-200,32,"LIBERTY   /   АРСЕНАЛ",mint,18)
     label(frame,w-172,10,120,28,"$ "..data.cash,paper,17)
     local x=rect(frame,"TextButton",w-43,6,36,35,panel) x.Text="×" x.TextColor3=paper x.TextSize=23 x.Activated:Connect(close)
     local lw=portrait and w-32 or 305
@@ -1674,7 +1673,6 @@ draw=function(data)
         stats=item.armor and ("Защита "..math.floor(data.armor).." → "..item.armor.."   •   без лечения") or "Здоровье до 100   •   броня сохраняется"
         if item.armor and data.armor>=item.armor then stats="Уже надета такая же или более прочная броня" end
     end
-    if style then stats=item.group.."   /   Сохраняется в гардеробе" end
     label(frame,dx,dy+27,dw,24,stats,stone,14)
     local a=item.mag and string.format("Темп %d/мин  •  Разброс %.2f  •  Отдача %.1f",60/item.rate,item.spread*1000,item.kick*1000) or ""
     if item.clip then
@@ -1682,14 +1680,13 @@ draw=function(data)
     end
     label(frame,dx,dy+50,dw,21,a,mint,13)
     local entries=item.mods or {}
-    if style or not item.owned then entries={item} end
+    if not item.owned then entries={item} end
     local right=list(frame,dx,dy+80,dw,h-dy-114,#entries*62+2)
     if #entries==0 then label(right,0,2,dw,42,"Куплено  •  дополнительных модулей нет",stone,14) end
     for j,b in ipairs(entries) do
         local row=rect(right,"TextButton",0,(j-1)*62,dw-9,56,panel) row.Text=""
         local cost,col=price(b)
-        if style and b.owned and not b.active then cost="Надеть" end
-        local title=b==item and (style and "Примерочная" or "Купить") or b.title
+        local title=b==item and "Купить" or b.title
         label(row,11,4,dw-150,24,title,paper,15)
         local sub=b.desc or (b.active and "Уже надето" or b.owned and "Из гардероба" or "Сразу после оплаты")
         label(row,11,28,dw-138,22,sub,stone,13)
@@ -1706,7 +1703,7 @@ draw=function(data)
         end)
     end
     right.CanvasPosition=Vector2.new(0,detailsY)
-    label(frame,15,h-30,w-30,26,data.temporary and "Временная сессия • сохранения отключены" or notice or (style and "Выберите вещь, затем купите или снимите её" or "Выбор слева   /   Модули одного типа заменяют друг друга"),gold,13)
+    label(frame,15,h-30,w-30,26,data.temporary and "Временная сессия • сохранения отключены" or notice or ("Выбор слева   /   Модули одного типа заменяют друг друга"),gold,13)
 end
 function G.openCatalog()
     street.hidePicker()
@@ -1717,7 +1714,6 @@ function G.openCatalog()
     busy=false
     if not ok or not data or not street.on then return end
     if (data.mode=="arms" or data.mode=="black") and G.bench then G.bench.open(data) return end
-    if data.mode=="look" and player:GetAttribute("InStore") then return end
     sel=data.mode=="arms" and 4 or 1 scrollY=0 detailsY=0 notice=nil
     street.menu=true street.clearInput()
     screen=Instance.new("ScreenGui") screen.Name="NYDAtelier" screen.ResetOnSpawn=false screen.DisplayOrder=120
@@ -1728,8 +1724,7 @@ function G.openCatalog()
         while token==screen do
             local data=currentData
             local _,r=character()
-            if not r or not street.on or (data.mode=="arms" and not player:GetAttribute("InStore")) or
-                (data.mode=="look" and (r.Position-Vector3.new(-10256,4,1126)).Magnitude>11) then close() break end
+            if not r or not street.on or (data.mode=="arms" and not player:GetAttribute("InStore")) then close() break end
             local cash=player:GetAttribute("Cash")
             if not busy and cash and data.cash~=cash then
                 data.cash=cash

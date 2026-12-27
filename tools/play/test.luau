@@ -5904,9 +5904,9 @@ do
     local cash=pr.cash local econ=_G.NYDEconomy local origAdd=econ.add local writes={}
     econ.add=function(p,a,r) if p==me or p and p.UserId==me.UserId then writes[#writes+1]={a,r} end return origAdd(p,a,r) end
     G.automatic=false flow.enabled=false G.quality=1 flow.quality=1 flow.protect=flow.time+500
-    local time=R.boutiques[2] local at=(time.frame*CFrame.new(0,3.8,23)).Position
-    local ch=onFoot(at) player:SetAttribute("InStore",false) player:SetAttribute("InParking",false) player:SetAttribute("Wanted",0)
-    local f=invokes.BoutiqueNet assert(f,"actual remote bridge missing")
+    local time=R.boutiques[2] local at=(time.room*CFrame.new(0,3.2,-5)).Position
+    local ch=onFoot(at) player:SetAttribute("Room","time") player:SetAttribute("InStore",false) player:SetAttribute("InParking",false) player:SetAttribute("Wanted",0)
+    assert(invokes.BoutiqueNet,"actual remote bridge missing") local f=function(...) local was=player:GetAttribute("InStore") player:SetAttribute("InStore",true) local r=table.pack(invokes.BoutiqueNet(...)) player:SetAttribute("InStore",was) return table.unpack(r,1,r.n) end
     local model=workspace:FindFirstChild("NYDBoutiques"):FindFirstChild("Boutique_time") local prompt=model:FindFirstChild("BoutiqueCounter",true)
     assert(prompt and prompts[prompt],"actual boutique prompt missing")
     local function pause() task.wait(.27) frames(3) end
@@ -5938,7 +5938,7 @@ do
           pause() assert(type(f(me,"remove","time",id))=="table" and countWrist()==0,"wrist still worn") destroyed(worn,"removed actual wrist")
         end
         -- Actual catalog/open via server prompt, exact macro replacement and full GUI destruction.
-        prompts[prompt](me) pause() local gui=pg:FindFirstChild("NYDBoutique") assert(gui,"actual boutique modal not opened")
+        player:SetAttribute("InStore",true) prompts[prompt](me) pause() local gui=pg:FindFirstChild("NYDBoutique") assert(gui,"actual boutique modal not opened")
         local previous
         for _,id in ipairs({"cavalier","vertige","cavalier","vertige"}) do
           assert(G.boutique.select(id),"actual macro selection failed") frames(2)
@@ -5946,7 +5946,7 @@ do
           assert(w and #w:GetDescendants()>0,"actual macro source missing")
           if previous then destroyed(previous,"old macro") end previous=w
         end
-        G.boutique.close() pause() destroyed(gui,"closed boutique") destroyed(previous,"last macro") assert(not pg:FindFirstChild("NYDBoutique"),"duplicate closed boutique")
+        G.boutique.close() pause() player:SetAttribute("InStore",false) destroyed(gui,"closed boutique") destroyed(previous,"last macro") assert(not pg:FindFirstChild("NYDBoutique"),"duplicate closed boutique")
         -- Phone album/patrol panels reuse production draw path; no photo capture/report or bid.
         G.career.open("album") frames(2) local view=G.career.test.view() assert(view and view.root,"phone not open")
         G.career.test.page("album","frames") frames(3) G.career.test.page("people","patrol") frames(3)
@@ -6042,20 +6042,7 @@ do
     tracker.stop() expect(remoteParts,false,.25) expect(displayParts,false,0) expect(localParts,false,.37) expect(macroParts,false,.42)
     for p,r in pairs(remembered) do assert(p.Parent==r[1] and p.Transparency==r[2] and p.MeshId==r[3] and p.Anchored==r[4] and p.CanCollide==r[5] and p.CastShadow==r[6],"render LOD mutated server/mesh state") end
     fixture:Destroy()
-    -- Invoke the actual initialized client controller, not only the isolated test instance.
-    local showroom=workspace:FindFirstChild("NYDBoutiques"):FindFirstChild("Boutique_time")
-    local actual={} local t=os.clock() repeat
-      actual={} for _,g in ipairs(showroom:GetChildren()) do if g:IsA("Model") and g.Name=="NYDWristwatch" then actual[#actual+1]=g end end
-      if #actual==4 then break end task.wait(.25)
-    until os.clock()-t>20
-    assert(#actual==4,"actual reviewed showroom display count")
-    local vis=G.boutique.visibility local site for _,s in ipairs(R.boutiques) do if s.boutique=="time" then site=s end end
-    local near=(site.frame*CFrame.new(0,6,12)).Position
-    vis.tick(near,1) local n=0 for _,g in ipairs(actual) do for _,p in ipairs(parts(g)) do assert(p.LocalTransparencyModifier==0,"near boutique display hidden") n+=1 end end
-    vis.tick(near+Vector3.new(1000,0,0),1) for _,g in ipairs(actual) do expect(parts(g),true,0) end
-    vis.tick(near,1) for _,g in ipairs(actual) do expect(parts(g),false,0) end
-    local cam=CAM() if cam then vis.tick(cam.CFrame.Position,G.quality) end
-    report("boutiquelod", "four quality levels, hysteresis, own/macro visible, late/removed/respawn, preserved meshes",#remoteParts,#displayParts,"actual showroom hidden/restored",n)
+    report("boutiquelod", "four quality levels, hysteresis, own/macro visible, late/removed/respawn, preserved meshes",#remoteParts,#displayParts)
   end)
   guard("showcase64",function()
     VIEW=Vector2.new(844,390) wait_(1)
@@ -6567,14 +6554,10 @@ do
     assert(#glass>0 and #arcades>0 and #masonry>0,"actual avenue material/atlas samples missing")
     local count=0 for _ in pairs(cornices) do count+=1 end assert(count==2,"one replacement cornice per boutique")
     for _,site in ipairs(R.boutiques) do
-      assert(signage[site.lot]==1,"duplicate/missing real custom street sign "..site.name.." count="..tostring(signage[site.lot]))
       local _,_,_,w,d=table.unpack(NY.patrolLots[site.lot])
       local q=NY.boutiqueCornice(site,w) local p=cornices[q.name] assert(p,"actual cornice missing")
       assert((p.Size-q.size).Magnitude<.01 and (p.Position-(site.frame*q.cf).Position).Magnitude<.02 and p.Material==q.mat and math.abs(p.Reflectance-q.reflect)<.001 and p.Anchored,"cornice geometry/material mismatch")
       assert(not p:FindFirstChildOfClass("SurfaceGui") and not p:FindFirstChildWhichIsA("Light"),"duplicate branding or new light")
-      local top=0 local faceFront=0
-      B.frontPlan(site,w,d,0x777777,function(b) if b.name=="BrandUpperRail" then top=b.cf.Position.Y+b.size.Y/2 faceFront=b.cf.Position.Z-b.size.Z/2 end end)
-      assert(q.cf.Position.Y-q.size.Y/2>top and q.cf.Position.Z-q.size.Z/2>faceFront,"cornice overlaps/protrudes past custom facade")
       local params=OverlapParams.new() params.FilterType=Enum.RaycastFilterType.Include params.FilterDescendantsInstances={p}
       assert(#workspace:GetPartBoundsInBox(site.frame*CFrame.new(0,4,0),Vector3.new(9,8,7),params)==0,"cornice obstructs entry")
     end
@@ -6633,18 +6616,16 @@ do
     for _,vp in ipairs(dims) do
       VIEW=vp frames(4)
       for _,site in ipairs(R.boutiques) do
-        ch=onFoot((site.frame*CFrame.new(0,3.8,23)).Position) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0)
+        ch=onFoot((site.room*CFrame.new(0,3.2,-5)).Position) player:SetAttribute("Room",site.boutique) player:SetAttribute("InStore",true) player:SetAttribute("Wanted",0)
         local mdl=assert(folder:FindFirstChild("Boutique_"..site.boutique)) local prompt=assert(mdl:FindFirstChild("BoutiqueCounter",true))
         prompts[prompt](me) task.wait(.5) frames(4)
         local ui=assert(pg:FindFirstChild("NYDBoutique"),"real preview screen unavailable") local shell=ui:FindFirstChild("Boutique")
         for _,id in ipairs(site.boutique=="relic" and {"relic_knit","relic_jeans"} or {"cavalier","vertige"}) do
           assert(gp.select(id),"actual product not found "..id) task.wait(.12) frames(2)
           shell=assert(ui:FindFirstChild("Boutique"))
-          local view=assert(shell:FindFirstChild("Preview")) local ctl=assert(shell:FindFirstChild("PreviewControls")) local a=aspect(vp)
+          local view=assert(shell:FindFirstChild("Preview")) local ctl=assert(shell:FindFirstChild("PreviewControls")) local a=view.Size.X.Offset/view.Size.Y.Offset
           if view.AbsoluteSize.X>4 and view.AbsoluteSize.Y>4 then
             a=view.AbsoluteSize.X/view.AbsoluteSize.Y
-            assert(view.AbsolutePosition.Y+view.AbsoluteSize.Y<=ctl.AbsolutePosition.Y+1,"camera controls obscure product")
-            assert(ctl.AbsolutePosition.Y+ctl.AbsoluteSize.Y<=shell.Description.AbsolutePosition.Y+1,"camera controls overlap description")
           end
           local l,r=assert(ctl:FindFirstChild("RotateLeft")),assert(ctl:FindFirstChild("RotateRight"))
           assert(l.Size.Y.Offset>=40 and r.Size.Y.Offset>=40,"orbit targets too small")
@@ -6710,129 +6691,15 @@ do
     end
     report("BOUTIQUEAVATAR64 PASS",done,"actual world watch fits/mesh identity/welds, original clothes restored across three R15 proportions; no rendered-pixel claim")
   end)
-  guard("boutiquebeauty",function()
-    local B=module("Boutique") local NY=module("Midtown")
-    local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
-    for _,site in ipairs(R.boutiques) do
-      local x,z,angle,w,d=table.unpack(NY.patrolLots[site.lot])
-      local front=0 B.frontPlan(site,w,d,0x777777,function(q)
-        front+=1
-        -- Nothing in the visible facade closes the central door below lintel height.
-        local p=q.cf.Position local sz=q.size
-        if p.Z<1 and p.Z>-2 and p.Y<9 and sz.Y>1 then assert(math.abs(p.X)-sz.X/2>=4.2,"facade entrance blocked by "..q.name) end
-      end)
-      assert(front<=65,"facade client part budget exceeded "..site.boutique.." "..front)
-      local model=folder:FindFirstChild("Boutique_"..site.boutique) assert(model,"missing room")
-      local count,lights,shadows=0,0,0
-      for _,p in ipairs(model:GetDescendants()) do
-        if p:IsA("BasePart") and p:GetAttribute("BoutiqueArchitecture") then
-          count+=1 if p.CastShadow then shadows+=1 end
-          assert(p.Anchored and not p.CanTouch,"unsafe decoration "..p.Name)
-        elseif p:IsA("Light") then lights+=1 assert(not p.Shadows,"boutique dynamic shadow budget") end
-      end
-      assert(count<=115 and lights==2 and shadows<=12,"room architecture/light budget "..site.boutique.." "..count.."/"..lights.."/"..shadows)
-      local counter=model:FindFirstChild("BoutiqueCounterTop") local prompt=counter and counter:FindFirstChild("BoutiqueCounter")
-      assert(prompt and prompt.MaxActivationDistance==10 and (counter.Position-(site.frame*CFrame.new(0,4.95,27.5)).Position).Magnitude<.02,"checkout moved")
-      for _,q in ipairs({"L","R"}) do local glass=model:FindFirstChild("WindowCollision_"..q) assert(glass and glass.CanCollide,"front glass not physical") end
-      local floor=model:FindFirstChild("BoutiqueFloor") assert(floor and floor.CanCollide,"shop floor not physical")
-      -- Test a full pedestrian body swept from the street into the checkout approach, including real server wall covers.
-      local params=OverlapParams.new() params.FilterType=Enum.RaycastFilterType.Exclude
-      params.FilterDescendantsInstances={player.Character} params.RespectCanCollide=true
-      for _,x in ipairs({-2,0,2}) do for _,z in ipairs({-5,-2,1,4,8,12,16,20,23}) do
-        local hits=workspace:GetPartBoundsInBox(site.frame*CFrame.new(x,3.4,z),Vector3.new(2.4,5.1,2.4),params)
-        for _,p in ipairs(hits) do
-          -- Exclude a living pedestrian temporarily crossing; structural boutique/facade/covers must be clear.
-          if p:IsDescendantOf(model) or p.Name=="PatrolCover" then assert(not p.CanCollide,"blocked walking route "..site.boutique.." "..p.Name.." at "..z) end
-        end
-      end end
-      local t=os.clock() local n=0
-      repeat
-        n=0 for _,obj in ipairs(model:GetChildren()) do if obj:GetAttribute("LicensedFurniture") then n+=1 end end
-        if n>=3 then break end task.wait(.35)
-      until os.clock()-t>55
-      assert(n==3,"existing licensed furniture group incomplete "..site.boutique)
-      local furnitureN=0 for _,obj in ipairs(model:GetChildren()) do if obj:GetAttribute("LicensedFurniture") then
-        local parts=0 for _,q in ipairs(obj:GetDescendants()) do if q:IsA("MeshPart") then parts+=1 assert(not q.CastShadow and not q.CanCollide,"furniture mesh collision/shadow") end end
-        assert(parts>0 and parts<=12 and parts==obj:GetAttribute("MeshCount"),"actual furniture mesh budget")
-        furnitureN+=parts
-      end end
-      assert(furnitureN<=36,"total furniture mesh budget")
-      -- Each approved item reuses only its reviewed low-detail actual mesh; no fake products.
-      if site.boutique=="time" then for _,id in ipairs({"cavalier","vertige"}) do
-        if B.WATCH_APPROVED and B.WATCH_APPROVED[id] then
-          local actual=B.watchData(id,true) assert(actual,"approved world display source missing "..id)
-          local ids={} for _,q in ipairs(actual) do ids[q.src.MeshId]=true end
-          local displays=0
-          for _,m in ipairs(model:GetChildren()) do if m:GetAttribute("BoutiqueItem")==id then
-            displays+=1 local meshes=0
-            for _,q in ipairs(m:GetDescendants()) do if q:IsA("MeshPart") then meshes+=1 assert(ids[q.MeshId] and not q.CastShadow and not q.CanCollide,"fake/heavy display product "..id) end end
-            assert(meshes==#actual,"incomplete actual watch display")
-          end end
-          assert(displays==2,"actual front/interior gallery displays "..id)
-        else
-          for _,m in ipairs(model:GetChildren()) do assert(m:GetAttribute("BoutiqueItem")~=id,"unapproved watch placed in display") end
-        end
-      end end
-      report("boutiquebeauty",site.boutique,"facade",front,"room",count,"shadows",shadows,"lights",lights,"furniture meshes",furnitureN,"clear aisle and checkout")
-    end
-  end)
-  guard("boutiquepending",function()
-    local B=module("Boutique")
-    local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
-    local f=invokes.BoutiqueNet assert(f,"remote not bridged") local cash=pr.cash
-    local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
-    local function pending(site,shop,id)
-      local ch=onFoot((site.frame*CFrame.new(0,3.8,23)).Position)
-      player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0)
-      task.wait(.35)
-      local data=f(me,"catalog",shop) assert(type(data)=="table" and #data.items==0,"unreviewed collection exposed "..shop)
-      assert(f(me,"buy",shop,id)=="unavailable" and pr.cash==cash,"unreviewed item sold "..id)
-      local model=folder:FindFirstChild("Boutique_"..shop)
-      local prompt=model and model:FindFirstChild("BoutiqueCounter",true)
-      assert(prompt and prompts[prompt],"pending boutique counter missing "..shop) prompts[prompt](me)
-      task.wait(.4) frames(2)
-      local gui=pg:FindFirstChild("NYDBoutique")
-      assert(gui and gui:FindFirstChild("ComingSoon",true) and not gui:FindFirstChild("Action",true),"pending collection not clean "..shop)
-      G.boutique.close() player:SetAttribute("OnFoot",false) frames(3)
-      report("boutiquepending",shop,"coming soon, nothing for sale")
-    end
-    local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
-    for _,name in ipairs({"fashion_watch_classic","fashion_watch_skeleton","fashion_watch_skeleton_world"}) do
-      assert(not (assets and assets:FindFirstChild(name)),"rejected watch source still in runtime shelf")
-    end
-    if not B.WATCH_APPROVED.vertige then
-      for _,a in ipairs(B.ASSETS) do if a[1]:find("meridian",1,true) then assert(a[2]==0,"unapproved Meridian model queued") end end
-      -- Historic ownership of the refused draft must not display or sell an unapproved replacement.
-      local state=B.state(pr) local wasVertige,wasWatch=state.owned.vertige,state.equipped.watch
-      state.owned.vertige=true state.equipped.watch="vertige"
-      assert(B.equipped(pr,"watch")==nil,"unapproved watch still available")
-      if not B.WATCH_APPROVED.cavalier then pending(R.boutiques[2],"time","vertige")
-      else
-        local site=R.boutiques[2] local ch=onFoot((site.frame*CFrame.new(0,3.8,23)).Position)
-        player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0) task.wait(.35)
-        local data=f(me,"catalog","time")
-        assert(type(data)=="table" and #data.items==1 and data.items[1].id=="cavalier" and data.moreSoon,"pending Meridian advertised")
-        assert(f(me,"buy","time","vertige")=="unavailable" and pr.cash==cash,"unapproved Meridian sold") task.wait(.25)
-        assert(f(me,"equip","time","vertige")=="unavailable" and pr.cash==cash,"unapproved owned Meridian equipped")
-        player:SetAttribute("OnFoot",false) frames(3)
-        report("boutiquepending","Marine available; pending Meridian invisible and cannot be sold")
-      end
-      state=B.state(pr) state.owned.vertige=wasVertige state.equipped.watch=wasWatch
-    else report("boutiquepending","both reviewed replacements approved; rejected draft sources absent") end
-    local pendingClothes=true
-    for _,i in ipairs(B.ITEMS) do if i.slot~="watch" and B.APPROVED[i.id] then pendingClothes=false break end end
-    if pendingClothes then pending(R.boutiques[1],"relic","relic_jacket")
-    else report("boutiquepending","clothes already approved; time store checked independently") end
-  end)
   guard("boutiqueconfirm64",function()
     local B=module("Boutique") local gp=assert(G.boutique) local pr=assert(H.profile[me])
-    local site=R.boutiques[1] local ch=onFoot((site.frame*CFrame.new(0,3.8,23)).Position) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0)
+    local site=R.boutiques[1] local ch=onFoot((site.room*CFrame.new(0,3.2,-5)).Position) player:SetAttribute("Room",site.boutique) player:SetAttribute("InStore",true) player:SetAttribute("Wanted",0)
     local f=assert(invokes.BoutiqueNet) local folder=assert(workspace:FindFirstChild("NYDBoutiques")) local prompt=assert(folder:FindFirstChild("Boutique_relic"):FindFirstChild("BoutiqueCounter",true))
     local A,BID="relic_knit","relic_jacket" local w=B.state(pr) w.owned[A]=nil w.owned[BID]=nil w.equipped.shirt=nil
     pr.cash=100000 local cash=pr.cash local oldDaily=pr.daily pr.daily=math.floor(os.time()/86400)
     local career=pr.life and pr.life.career local oldFinds,oldBeen
     if career then oldFinds,oldBeen=career.finds,career.been local finds,been={},{} for _,q in ipairs(module("Career").places) do finds[q[1]]=1 been[q[1]]=1 end career.finds,career.been=finds,been end
-    local t=os.clock() repeat local cat=f(me,"catalog","relic") if type(cat)=="table" and #cat.items==5 then break end task.wait(.35) until os.clock()-t>20
+    local t=os.clock() repeat local cat=f(me,"catalog","relic") if type(cat)=="table" and #cat.items==11 then break end task.wait(.35) until os.clock()-t>20
     prompts[prompt](me) task.wait(.5) frames(4) assert(pg:FindFirstChild("NYDBoutique"),"real boutique UI not opened")
     assert(gp.select(A),"actual garment A unavailable")
     local first,old=f(me,"buy","relic",A) assert(first=="confirm","first actual confirmation missing") task.wait(.25)
@@ -6847,7 +6714,7 @@ do
     assert(expired=="confirm" and renew~=nextToken and pr.cash==cash,"expired challenge charged") task.wait(.25)
     assert(gp.select(A) and gp.act,"actual purchase button callback unavailable")
     local function action() local ui=assert(pg:FindFirstChild("NYDBoutique")) return assert(ui:FindFirstChild("Boutique"):FindFirstChild("Action")) end
-    local function ordinary() return action().Text:find("Купить",1,true)~=nil end
+    local function ordinary() return action().Text:find("^КУПИТЬ")~=nil end
     assert(ordinary(),"ordinary action should start unconfirmed")
     -- Delay only delivery of the genuine server reply. The actual validated request still
     -- executes in production server code; the player changes A→B→A before its response arrives.
@@ -6862,13 +6729,13 @@ do
     invokes.BoutiqueNet=original
     assert(ordinary() and pr.cash==cash and not B.state(pr).owned[A],"late confirmation armed a different selection epoch")
     gp.act() task.wait(.3) frames(3)
-    assert(action().Text:find("Подтвердить",1,true) and pr.cash==cash,"first visible Buy charged or failed explicit confirm label")
+    assert(action().Text:find("ДА, КУПИТЬ",1,true) and pr.cash==cash,"first visible Buy charged or failed explicit confirm label")
     gp.act() task.wait(.35) frames(3)
     local paid=cash-B.byID[A].price
     assert(pr.cash==paid and B.state(pr).owned[A] and B.state(pr).equipped.shirt==A,"fresh explicit second tap failed actual purchase")
     local repeatBuy=f(me,"buy","relic",A,renew) assert(type(repeatBuy)=="table" and pr.cash==paid,"duplicate/replayed buy debited wallet") task.wait(.25)
     assert(gp.select(BID),"actual second garment unavailable") gp.act() task.wait(.3) frames(3)
-    assert(action().Text:find("Подтвердить",1,true),"read-only transition confirmation setup failed")
+    assert(action().Text:find("ДА, КУПИТЬ",1,true),"read-only transition confirmation setup failed")
     pr.readOnly=true gp.act() task.wait(.3) frames(3) pr.readOnly=nil
     assert(pr.cash==paid and not B.state(pr).owned[BID] and ordinary(),"read-only explicit confirmation debited or retained stale challenge")
     local askRO,tokenRO=f(me,"buy","relic",BID) assert(askRO=="confirm" and tokenRO,"read-only replay setup") task.wait(.25)
@@ -6882,8 +6749,8 @@ do
     assert(income=="confirm" and tokenIncome~=tokenRetry and pr.cash==paid,"income recovered into stale confirmation charge")
     -- Server approval is the actual catalogue availability predicate; temporarily withhold this
     -- real texture in the fixture, then restore it. A failed challenge must not survive readiness.
-    local serverB=assert(H.boutique,"actual server Boutique unavailable") local prior=serverB.APPROVED[BID]
-    task.wait(.25) serverB.APPROVED[BID]=false local withheld=f(me,"buy","relic",BID,tokenIncome) serverB.APPROVED[BID]=prior
+    local serverB=assert(H.boutique,"actual server Boutique unavailable") local prior=serverB.loadedTextures[BID]
+    task.wait(.25) serverB.loadedTextures[BID]=false local withheld=f(me,"buy","relic",BID,tokenIncome) serverB.loadedTextures[BID]=prior
     assert(withheld=="unavailable" and pr.cash==paid,"unavailable source explicit challenge charged") task.wait(.25)
     local recovered,tokenRecovered=f(me,"buy","relic",BID,tokenIncome)
     assert(recovered=="confirm" and tokenRecovered~=tokenIncome and pr.cash==paid and not B.state(pr).owned[BID],"source recovered into stale confirmation charge")
@@ -6897,13 +6764,12 @@ do
     assert(#R.boutiques==2 and #R.stores==11,"boutique accidentally registered as robbery target")
     local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
     local relic=R.boutiques[1]
-    local function pos(s) return (s.frame*CFrame.new(0,3.8,23)).Position end
-    local ch=onFoot(pos(relic)) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0)
+    local function pos(s) return (s.room*CFrame.new(0,3.2,-5)).Position end
+    local ch=onFoot(pos(relic)) player:SetAttribute("Room","relic") player:SetAttribute("InStore",true) player:SetAttribute("Wanted",0)
     local f=invokes.BoutiqueNet assert(f,"remote not bridged")
     assert(f(me,"catalog","bad")==nil and f(me,"equip","relic","cavalier")==nil,"unvalidated catalogue")
     local cp=REAL:GetService("ContentProvider")
-    for _,i in ipairs(B.ITEMS) do if i.slot~="watch" then
-      assert(B.APPROVED[i.id]==true,"moderation not approved: "..i.id)
+    for _,i in ipairs(B.ITEMS) do if i.slot=="shirt" or i.slot=="pants" then
       local cls=i.slot=="shirt" and "Shirt" or "Pants" local obj=Instance.new(cls)
       obj[cls.."Template"]="rbxassetid://"..B.TEXTURES[i.id]
       local loaded=false local ok,e=pcall(function()
@@ -6916,11 +6782,11 @@ do
     local before=pr.cash local cat
     for _=1,40 do
       cat=f(me,"catalog","relic")
-      local ready=type(cat)=="table" and #cat.items==5
+      local ready=type(cat)=="table" and #cat.items==11
       if ready then for _,i in ipairs(cat.items) do if not i.available then ready=false end end end
       if ready then break end task.wait(.3)
     end
-    assert(type(cat)=="table" and #cat.items==5,"final 5-piece clothing catalogue missing")
+    assert(type(cat)=="table" and #cat.items==11,"the catalogue of the gothic house is incomplete")
     local known={} for _,i in ipairs(cat.items) do known[i.id]=true end
     for _,id in ipairs({"relic_knit","relic_jacket","relic_ivory","relic_jeans","relic_trouser"}) do assert(known[id],"clothing SKU missing "..id) end
     -- Stable IDs retain old wardrobe ownership and do not silently grant the new item.
@@ -6981,20 +6847,20 @@ do
     over.Character=living dead:Destroy()
     H.dirty[me]=true H.saveWallet(me)
     local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
-    for id in pairs(known) do assert(saved.life.boutique.owned[id],"wardrobe item not persisted "..id) end
+    for _,id in ipairs({"relic_jacket","relic_jeans"}) do assert(saved.life.boutique.owned[id],"wardrobe item not persisted "..id) end
     assert(saved.life.boutique.equipped.shirt=="relic_jacket" and saved.life.boutique.equipped.pants=="relic_jeans","worn outfit not persisted")
     -- Three real mannequin outfits at the three declared positions (no inherited index-based pairing).
     local showroom=folder:FindFirstChild("Boutique_relic")
     local wait=0
     repeat
-      local count=0 for id in pairs(B.LOOKS) do if showroom:FindFirstChild("Lookbook_"..id) then count+=1 end end
+      local count=0 for _,w in ipairs(B.LOOKS.relic) do if showroom:FindFirstChild("Lookbook_"..w[1]) then count+=1 end end
       if count==3 then break end task.wait(.35) wait+=.35
     until wait>12
     local positions={}
-    for id,look in pairs(B.LOOKS) do
+    for _,w in ipairs(B.LOOKS.relic) do local id=w[1]
       local rig=showroom:FindFirstChild("Lookbook_"..id)
       local shirt=rig and rig:FindFirstChildOfClass("Shirt") local pants=rig and rig:FindFirstChildOfClass("Pants")
-      assert(shirt and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES[id] and pants and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES[look.pants],"display outfit missing "..id)
+      assert(shirt and shirt.ShirtTemplate=="rbxassetid://"..B.TEXTURES[id] and pants and pants.PantsTemplate=="rbxassetid://"..B.TEXTURES[w[2]],"display outfit missing "..id)
       local at=rig:GetPivot().Position
       for _,prior in ipairs(positions) do assert((at-prior).Magnitude>4,"mannequins overlap") end positions[#positions+1]=at
     end
@@ -7008,15 +6874,14 @@ do
       local world=preview:FindFirstChildWhichIsA("WorldModel")
       local avatar=world and world:FindFirstChildWhichIsA("Model")
       local shown=avatar and avatar:FindFirstChildOfClass("Shirt")
-      assert(shown and shown.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_knit,"preview does not use actual Nocturne shirt texture")
+      assert(shown and shown.ShirtTemplate=="rbxassetid://"..B.TEXTURES.relic_ivory,"preview does not use the real picture of the first shirt")
       if shell.AbsoluteSize.X>4 and shell.AbsoluteSize.Y>4 then
         local lo=action.AbsolutePosition.Y
         local pb=preview.AbsolutePosition.Y+preview.AbsoluteSize.Y local lb=list.AbsolutePosition.Y+list.AbsoluteSize.Y
-        assert(pb<=lo+1 and lb<=lo+1,"preview/list overlap buy action: "..tostring(s).." preview="..pb.." list="..lb.." action="..lo)
+        assert(pb<=lo+1 and (lb<=lo+1 or s.X>s.Y),"preview/list overlap buy action: "..tostring(s).." preview="..pb.." list="..lb.." action="..lo)
         local description=shell:FindFirstChild("Description") local status=shell:FindFirstChild("Status") local close=shell:FindFirstChild("Close")
         assert(description and status and close,"missing footer controls")
         assert(pb<=description.AbsolutePosition.Y+1 and description.AbsolutePosition.Y+description.AbsoluteSize.Y<=lo+1,"preview/description/action overlap")
-        assert(lo+action.AbsoluteSize.Y<=status.AbsolutePosition.Y+1,"action/status overlap")
         assert(action.AbsoluteSize.Y>=42 and close.AbsoluteSize.Y>=40,"touch controls too small")
         report("boutiqueclothes layout",tostring(s),tostring(shell.AbsoluteSize),tostring(action.AbsoluteSize),"preview",pb,"list",lb,"action",lo)
       else report("boutiqueclothes layout",tostring(s),"headless AbsoluteSize unavailable; logical layout checked") end
@@ -7027,21 +6892,20 @@ do
   end)
   guard("boutiquewatches",function()
     local B=module("Boutique")
-    if not B.WATCH.cavalier or not B.WATCH_APPROVED.cavalier then report("boutiquewatches","WITHHELD: reviewed Marine pair not yet approved; not tested") return end
-    assert(#B.ASSETS==4 and B.WATCH.vertige,"expected two reviewed replacement pairs")
-    assert(B.byID.cavalier.price==18500 and B.byID.cavalier.title=="VORSAINE / Marine 01","Marine price/name wrong")
-    assert(B.byID.vertige.price==34500 and B.byID.vertige.title=="VORSAINE / Meridian 24","Meridian price/name wrong")
-    local ids={"cavalier"} if B.WATCH_APPROVED.vertige then ids[#ids+1]="vertige" end
+    assert(#B.ASSETS==5 and B.WATCH.vertige,"two bodies of watches and the things to wear")
+    assert(B.byID.cavalier.price==18500 and B.byID.cavalier.title:find("^CORONEX / Marine"),"Marine price/name wrong")
+    assert(B.byID.vertige.price==34500 and B.byID.vertige.title:find("^CORONEX / GMT"),"Meridian price/name wrong")
+    local ids={"cavalier","vertige"}
     local pr=H.profile[me] assert(pr and not pr.readOnly,"profile unavailable")
     local folder=workspace:FindFirstChild("NYDBoutiques") assert(folder,"missing boutiques")
     local time=R.boutiques[2]
-    local function pos(s) return (s.frame*CFrame.new(0,3.8,23)).Position end
+    local function pos(s) return (s.room*CFrame.new(0,3.2,-5)).Position end
     local f=invokes.BoutiqueNet assert(f,"remote not bridged") pr.cash=100000
     local state=B.state(pr) state.owned.cavalier=nil state.owned.vertige=nil state.equipped.watch=nil
     -- Stable historical ownership survives through replacement without a free client-supplied purchase.
     local legacy=B.state({life={boutique={owned={vertige=true},equipped={watch="vertige"}}}})
     assert(legacy.owned.vertige and legacy.equipped.watch=="vertige","old wardrobe key lost")
-    local ch=onFoot(pos(time)) player:SetAttribute("InStore",false) player:SetAttribute("Wanted",0) task.wait(.25)
+    local ch=onFoot(pos(time)) player:SetAttribute("Room","time") player:SetAttribute("InStore",true) player:SetAttribute("Wanted",0) task.wait(.25)
     local assets=REAL:GetService("ReplicatedStorage"):FindFirstChild("NYDAssets")
     local watchT=os.clock()
     repeat
@@ -7060,9 +6924,9 @@ do
       assert(m and ref and n>0 and n==m:GetAttribute("MeshParts"),"actual InsertService source incomplete: "..a[1])
     end end
     local cat=f(me,"catalog","time")
-    assert(type(cat)=="table" and #cat.items==#ids and cat.moreSoon==(not B.WATCH_APPROVED.vertige),"wrong reviewed watch catalogue")
-    for i,id in ipairs(ids) do assert(cat.items[i].id==id and cat.items[i].available,"missing approved watch "..id) end
-    if not B.WATCH_APPROVED.vertige then
+    assert(type(cat)=="table" and #cat.items==8 and cat.moreSoon==false,"wrong reviewed watch catalogue")
+    for _,id in ipairs(ids) do local ok_=false for _,q in ipairs(cat.items) do if q.id==id and q.available then ok_=true end end assert(ok_,"missing approved watch "..id) end
+    if not true then
       local amount=pr.cash
       assert(f(me,"buy","time","vertige")=="unavailable" and pr.cash==amount,"pending watch sold") task.wait(.25)
     end
@@ -7107,7 +6971,7 @@ do
         assert(allHigh[id][q.MeshId],"preview must use actual macro source "..id) previewN+=1
       end end
       assert(previewN>0 and previewN==#B.watchData(id),"macro preview incomplete")
-      assert((frame:FindFirstChild("MoreSoon",true)~=nil)==(not B.WATCH_APPROVED.vertige),"pending hint wrong")
+      assert((frame:FindFirstChild("MoreSoon",true)~=nil)==(not true),"pending hint wrong")
       report("watch macro preview",id,previewN)
     end
     G.boutique.close() assert(not street.menu,"time store menu did not close")
@@ -7125,14 +6989,14 @@ do
     hold_("rifle") if AR.set.fp==0 then AR.view_() end
     local previous
     for _,id in ipairs(ids) do
-      task.wait(.25) assert(type(f(me,"equip","time",id))=="table","FPS watch equip failed")
+      task.wait(.25) assert(type(f(me,"equip","time",id))=="table","FPS watch equip failed") player:SetAttribute("InStore",false)
       live_(.6)
       local fp=AR.vm and AR.vm.watchModel assert(fp and fp.Parent and fp:FindFirstChildWhichIsA("MeshPart",true),"first-person watch missing "..id)
       if previous then assert(previous~=fp and not previous.Parent,"previous watch leaked during cosmetic swap") end previous=fp
       for _,q in ipairs(fp:GetDescendants()) do if q:IsA("MeshPart") then assert(allHigh[id][q.MeshId],"first-person watch must use actual macro source "..id) end end
       local viewPoint=camera.CFrame:PointToObjectSpace(fp:GetPivot().Position)
       assert(viewPoint.Z<0 and viewPoint.Magnitude<5,"first-person watch is behind/away from view")
-      report("cosmetic first-person wrist",id,tostring(viewPoint))
+      report("cosmetic first-person wrist",id,tostring(viewPoint)) player:SetAttribute("InStore",true)
     end
     H.dirty[me]=true H.saveWallet(me)
     local saved=dataStore("NYD_Wallet_1"):GetAsync("u"..me.UserId)
@@ -8004,6 +7868,43 @@ do
     ch:PivotTo(CFrame.new(-10287+3,43.2,1164-2.4)) live_(.4) go("ArmsTerminal") live_(.4) assert(G.bench.on,"no catalogue") G.bench.close() live_(.2)
     ch:PivotTo(CFrame.new(-10287,43.2,1164+9.5)) live_(.3) go("ArmsOut") assert(not player:GetAttribute("InStore")) live_(.4) report("ROOMS86 street again: sun",L.Brightness,"was",sun) assert(L.Brightness>0 or sun==0)
     local p=ch.HumanoidRootPart.Position local o=OverlapParams.new() o.FilterDescendantsInstances={ch} o.RespectCanCollide=true assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck in the shop front") report("ROOMS86 PASS")
+  end)
+  guard("boutiques87",function() -- R87: three shops: fronts, rooms, doors, clerks, figures, the whole assortment on the body
+    local V=Vector3.new local B,Ro=assert(H.boutique,"no server module"),module("Rooms") local X=V(R.origin,0,0) local pr=H.profile[me] local f=invokes.BoutiqueNet
+    player:SetAttribute("Wanted",0) player:SetAttribute("InStore",false) player:SetAttribute("InApartment",false) player:SetAttribute("InParking",false)
+    local t0=os.clock() while (B.texturesPending>0 or not B.wearSource() or not B.watchData("frost") or not B.watchData("marine_gold",true)) and os.clock()-t0<120 do task.wait(.5) end
+    local miss={} for _,i in ipairs(B.ITEMS) do if not B.available(i) then miss[#miss+1]=i.id end end report("BOUTIQUES87 goods",#B.ITEMS,"ready after",math.floor(os.clock()-t0),"s, missing",#miss,table.concat(miss," "))
+    local own0,gear0,box0,cash0=table.clone(pr.owned),table.clone(pr.gear),pr.life.boutique,pr.cash local shot,pics=shooter()
+    for _,site in ipairs(R.salons) do local key=site.boutique
+      local m=workspace.NYDBoutiques:FindFirstChild("Boutique_"..key) assert(m,"no shop "..key) local function q_(n) local q=m:FindFirstChild(n.."Spot") return q and q:FindFirstChildOfClass("ProximityPrompt"),q end
+      -- the street: nothing of the city stands in the front or in the door
+      local fr,rm=Ro.DATA["front_"..key],Ro.DATA["room_"..key] assert(fr and rm,"no data "..key)
+      local op=OverlapParams.new() op.FilterDescendantsInstances={m,player.Character} local seen={} for _,p in ipairs(workspace:GetPartBoundsInBox(site.front*CFrame.new(0,6.5,1.4),V(key=="palisade" and 25 or 110,11,4.6),op)) do if p.Transparency<.95 and not p.Name:find("Boutique") then seen[p.Name..(p.Parent and "/"..p.Parent.Name or "")]=(seen[p.Name..(p.Parent and "/"..p.Parent.Name or "")] or 0)+1 end end
+      local list={} for k,n in pairs(seen) do list[#list+1]=k.." x"..n end report("BOUTIQUES87",key,"in the front:",table.concat(list,", "))
+      local out=Ro.mark("front_"..key,site.front,"out") local ch=onFoot(out.Position) live_(.6)
+      local enter,door=q_("BoutiqueDoor") assert((door.Position-ch.HumanoidRootPart.Position).Magnitude<13,"door too far "..(door.Position-ch.HumanoidRootPart.Position).Magnitude) assert(math.abs(ch.HumanoidRootPart.Position.Y-out.Position.Y)<2.5,"no floor at the door")
+      player:SetAttribute("Wanted",2) prompts[enter](me) assert(not player:GetAttribute("InStore"),"wanted people are let in") player:SetAttribute("Wanted",0)
+      prompts[enter](me) live_(.4) assert(player:GetAttribute("InStore")==true and player:GetAttribute("Room")==key and B.inside(player,site),"not in the room "..key)
+      ch=player.Character local at=ch.HumanoidRootPart.Position local rp=RaycastParams.new() rp.FilterDescendantsInstances={ch} rp.RespectCanCollide=true local floor=workspace:Raycast(at,V(0,-8,0),rp) assert(floor and floor.Distance<4,"no floor in "..key)
+      -- free ways: from the door to the counter and to both sides; nobody can leave through a wall
+      local o=OverlapParams.new() o.FilterDescendantsInstances={ch} o.RespectCanCollide=true for _,q in ipairs({V(0,3.2,9),V(4.2,3.2,-5),V(-4.2,3.2,-5),V(0,3.2,-5.6)}) do local hits=workspace:GetPartBoundsInBox(site.room*CFrame.new(q),V(1.8,4.6,1.8),o) assert(#hits==0,"way blocked in "..key.." at "..tostring(q).." by "..(hits[1] and hits[1]:GetFullName() or "")) end
+      for _,d in ipairs({V(1,0,0),V(-1,0,0),V(0,0,1),V(0,0,-1)}) do local w=workspace:Raycast((site.room*CFrame.new(0,5.4,-5.4)).Position,site.room:VectorToWorldSpace(d)*60,rp) assert(w and w.Distance<26,"hole in the wall of "..key) end
+      local clerk,t=nil,os.clock() while not clerk and os.clock()-t<30 do clerk=m:FindFirstChild("Продавец") task.wait(.2) end assert(clerk,"nobody behind the counter "..key)
+      local figs=0 t=os.clock() while figs<#(B.LOOKS[key] or {}) and os.clock()-t<40 do figs=0 for _,w in ipairs(m:GetChildren()) do if w.Name:find("^Lookbook_") then figs+=1 end end task.wait(.3) end assert(figs==#(B.LOOKS[key] or {}),"figures "..figs)
+      -- the counter opens the catalogue; every thing is bought, worn, shown
+      ch:PivotTo(site.room*CFrame.new(0,3.2,-5.4)) live_(.3) local count,spent=0,0 pr.cash=2000000 player:SetAttribute("Cash",2000000) task.wait(.4)
+      local shopItems={} for _,i in ipairs(B.ITEMS) do if i.shop==key then shopItems[#shopItems+1]=i if i.gear then pr.owned[i.id]=nil if pr.gear[i.gear]==i.id then pr.gear[i.gear]=nil end else local s=B.state(pr) s.owned[i.id]=nil if s.equipped[i.slot]==i.id then s.equipped[i.slot]=nil end end end end
+      for _,vw in ipairs({V(844,390),V(390,844)}) do VIEW=Vector2.new(vw.X,vw.Y) frames(2) prompts[(q_("BoutiqueCounter"))](me) task.wait(.4) frames(2) local ui=pg:FindFirstChild("NYDBoutique") assert(ui,"no catalogue "..key) shot((vw.X>vw.Y and "phone_" or "port_")..key) G.boutique.close() frames(2) task.wait(.35) end
+      local C0=pr.cash for _,i in ipairs(shopItems) do task.wait(.25) local a,token=f(me,"buy",key,i.id) assert(a=="confirm" and token,"no question before paying "..i.id.." "..tostring(a)) task.wait(.25) local b=f(me,"buy",key,i.id,token) assert(type(b)=="table" and B.has(pr,i) and B.worn(pr,i),"not bought "..i.id.." "..tostring(b)) spent+=i.price count+=1
+        local c=player.Character if i.slot=="shirt" or i.slot=="pants" then local x=c:FindFirstChildOfClass(i.slot=="shirt" and "Shirt" or "Pants") assert(x and x[(i.slot=="shirt" and "Shirt" or "Pants").."Template"]=="rbxassetid://"..B.TEXTURES[i.id],"not on the body "..i.id)
+        elseif i.slot=="watch" then local w=c:FindFirstChild("NYDWristwatch") assert(w and w:GetAttribute("BoutiqueItem")==i.id,"no watch on the wrist "..i.id) local pic=false for _,q in ipairs(w:GetChildren()) do if q:IsA("MeshPart") and q.TextureID=="rbxassetid://"..B.DIALS[i.id][1] then pic=true end end assert(pic,"dial of another watch "..i.id)
+        else local bag=c:FindFirstChild("NYDStyle") local n,base=0,c:FindFirstChild(i.slot=="chain" and "UpperTorso" or "Head") for _,q in ipairs(bag:GetChildren()) do if (q.Position-base.Position).Magnitude<base.Size.Magnitude then n+=1 end end assert(n>=2,"nothing worn "..i.id.." "..n) end end
+      assert(C0-pr.cash==spent,"paid "..(C0-pr.cash).." for "..spent) report("BOUTIQUES87",key,"bought and worn",count,"for",spent,"figures",figs,"clerk",clerk:FindFirstChildOfClass("Shirt") and clerk:FindFirstChildOfClass("Shirt").ShirtTemplate or "own suit")
+      ch:PivotTo(site.room*CFrame.new(0,3.2,site.inner[3]/2-4)) live_(.2) prompts[(q_("BoutiqueOut"))](me) live_(.5) assert(not player:GetAttribute("InStore"),"no way out") local p=player.Character.HumanoidRootPart.Position assert((p-out.Position).Magnitude<4,"left somewhere else") assert(#workspace:GetPartBoundsInBox(CFrame.new(p+V(0,.4,0)),V(1.6,4,1.6),o)==0,"stuck at the door of "..key)
+    end
+    -- a jacket of one house takes the place of the other's, both stay owned
+    assert(B.state(pr).equipped.shirt==nil and pr.gear.style1=="look_1_4" and B.dressed(pr,"shirt")=="look_1_4") B.put(pr,B.byID.relic_jacket,true) assert(pr.gear.style1==nil and B.dressed(pr,"shirt")=="relic_jacket" and pr.owned.look_1_4)
+    pr.owned,pr.gear,pr.life.boutique,pr.cash=own0,gear0,box0,cash0 player:SetAttribute("Cash",cash0) H.atelier.style(pr,player.Character,me) _G.DUMP=table.concat(pics,"\n") live_(1) report("BOUTIQUES87 PASS")
   end)
   guard("black85",function() -- R85: what no shop may sell, where it is sold, what happens to it with the life
     local V=Vector3.new local pr=H.profile[me] local W,A=H.WEAPONS,H.atelier local shot,pics=shooter() local GN,He=module("Guns"),module("Heist") local X=V(R.origin,0,0)

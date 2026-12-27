@@ -277,16 +277,20 @@ store(39,-668,2713,-1,-640,"GARMENT SAVINGS","Банк",0x3A4A7A,"credit")
 store(106,1172,1963,-1,1200,"EASTSIDE CREDIT","Банк",0x2C5C4E,"credit")
 store(54,142,1970,-1,170,"FIFTH TRUST","Банк",0x5A3B2C,"trust")
 R.places[11].desc="Маркет 24/7   •   TIDE BANK в 82 м к северу"
--- R63: walk-in boutiques are explicitly not robbery targets.
+-- R63, R87: boutiques, never a target of robberies. The front is a model against the wall of the house, the shop is a room inside
+-- the house above the street (module Boutique). inner: width, height, depth of the room.
 R.boutiques={}
-local function boutique(lot,x,z,side,key,name)
+R.salons={}
+local TURN=CFrame.Angles(0,math.pi,0)
+local function boutique(lot,x,z,side,key,name,deep,inner)
     local f=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,side*math.pi/2,0)
-    local site={lot=lot,frame=f,boutique=key,name=name}
-    R.boutiques[#R.boutiques+1]=site R.byLot[lot]=site
+    local site={lot=lot,frame=f,boutique=key,name=name,front=f*CFrame.new(0,0,-1.6)*TURN,room=f*CFrame.new(0,40,deep/2)*TURN,inner=inner}
+    R.boutiques[#R.boutiques+1]=site R.salons[#R.salons+1]=site R.byLot[lot]=site
     pinNY(name,"FIFTH AVENUE","Бутик   •   вход пешком",170+side*12,z+side*25,side==1 and 0 or 180)
 end
-boutique(47,198,814,1,"relic","ONYXRITE ATELIER")
-boutique(48,198,950,1,"time","VORSAINE")
+boutique(47,198,814,1,"relic","STERLING SAINTS",104,{44,17.5,30})
+boutique(48,198,950,1,"time","CORONEX",76,{42,13.5,28})
+R.salons[3]={lot=145,boutique="palisade",name="PALISADE",front=CFrame.new(-10256,0,1127.4)*TURN,room=CFrame.new(-10287,63,1172)*TURN,inner={38,13,27}}
 
 -- R49 apartments. Every flat is a real storey of a real building: Midtown leaves that storey of the tower open and the
 -- server builds the flat into it (nothing floats above a roof any more). turn: which side of the tower the panorama
@@ -319,11 +323,10 @@ for _,f in ipairs(R.flats) do
     if math.abs(half.X)>.5 then w,d=d,w end
     R.hollows[#R.hollows+1]={cx-w-2,f.y-1.6,cz-d-2,cx+w+2,f.y+16.6,cz+d+2}
 end
--- The existing wall cover is sliced at these two ground floors; MidtownService adds the open shop shell.
-for _,site in ipairs(R.boutiques) do
-    local center=site.frame*CFrame.new(0,0,17)
-    local x,z=center.Position.X,center.Position.Z
-    R.hollows[#R.hollows+1]={x-15,-1,z-20,x+15,15.1,z+20}
+for _,site in ipairs(R.salons) do
+    local p,q=site.room.Position,site.inner local w,d=q[1]/2+2,q[3]/2+2
+    if math.abs(site.room.LookVector.X)>.5 then w,d=d,w end
+    R.hollows[#R.hollows+1]={p.X-w,p.Y-2,p.Z-d,p.X+w,p.Y+q[2]+2,p.Z+d}
 end
 -- Keep marker positions at street entrances, never at interior teleports.
 R.points={}
@@ -341,7 +344,7 @@ do
 end
 for _,f in ipairs(R.flats) do poi(0,f.door.Position,"Д",0x71DAEF,f.title) end
 poi(145,Vector3.new(R.origin-887,0,1127.4),"О",0xFF956F,"LIBERTY ARMS")
-poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"ORVELLE • Одежда")
+poi(145,Vector3.new(-10256,0,1126),"Т",0xC6A7FE,"PALISADE • Одежда")
 poi(R.bank.lot,R.bank.frame.Position,"Б",0xFFD476,"TIDE BANK")
 for _,d in ipairs(R.dealers) do local g=R.greens[d.lot] poi(0,Vector3.new(R.origin+g[1]+14,0,(g[2]+g[4])/2),"А",0xFFD696,d.name) end
 for _,site in ipairs(R.stores) do poi(site.lot,site.frame.Position,"$",0x79DDA9,site.name) end

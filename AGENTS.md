@@ -70,6 +70,7 @@ python3 tools/nyd/ui_pictures.py /tmp/ui                  # картинки э�
 | Life, Career, Phone, Hustle, Rivals | карта и занятия, задания, телефон, угоны, гонки |
 | Lamps, Roll | свет фар на дороге и блики; тело машины при перевороте (им пользуются Dynamics, Traffic, Chase) |
 | Atlas, Convoy, Guards | карта города и значки; инкассаторы; охрана и оружие с земли |
+| Boutique | три магазина одежды и часов (R87): вещи `B.ITEMS`, залы `R.salons`, рисунки `tools/fashion` |
 | Rooms, RoomsData | залы и витрины с посчитанным светом (R86): `tools/rooms/README.md` |
 | Liberty | аэропорт: пост на въезде, шлагбаумы, ворота, охрана, вид терминала (`Airport` зовёт его) |
 | Showroom | салоны машин и вертолётов: ряд, продавцы, карточка, камера |

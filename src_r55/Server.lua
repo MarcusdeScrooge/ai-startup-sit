@@ -295,19 +295,7 @@ Atelier.Guns=require(store:WaitForChild("Guns"))
 do
 local A=Atelier
 local Guns=A.Guns
-A.styles={}
-for slot,items in ipairs({
-    {{"Штормовка • Арктика",650,0xc0ced9},{"Куртка • Бордо",850,0x842f43},{"Куртка • Хвойная",750,0x26554c},{"Бомбер • Ночь",1150,0x222432}},
-    {{"Карго • Песок",450,0xaf9268},{"Брюки • Графит",350,0x323640},{"Деним • Индиго",550,0x324666}},
-    {{"Кепка • Коралл",240,0xe36151},{"Кепка • Молоко",240,0xece7da},{"Кепка • Тень",300,0x191c24}},
-    {{"Очки • Дым",320,0x272b35},{"Очки • Янтарь",420,0x9b5736}}
-}) do
-    for i,r in ipairs(items) do
-        local id="look_"..slot.."_"..i
-        PRICES[id]=r[2]
-        table.insert(A.styles,{id=id,slot="style"..slot,title=r[1],price=r[2],color=r[3],group=({"Куртки","Брюки","Кепки","Очки"})[slot]})
-    end
-end
+for _,i in ipairs(Boutique.ITEMS) do if i.gear then PRICES[i.id]=i.price end end -- PALISADE: the shop itself is module Boutique
 A.limits={molotov=12,grenade=12,rocket=8,six=24,belt=400}
 A.cost={molotov=60,obrez=8,grenade=110,rocket=430,six=185,tigr=18,polar=20,snub=8,shotgun=6,saiga=7,belt=3}
 A.ext={}
@@ -879,49 +867,12 @@ local function kitGun(kind)
     tool:SetAttribute("Real",true)
     return tag(tool,kind)
 end
-function Atelier.attach(t,b,n,dim,cf,color,shape,mat)
-    local p=Instance.new("Part")
-    p.Name=n p.Size=dim p.Color=Color3.fromHex(string.format("%06x",color)) p.Material=mat or Enum.Material.Metal
-    p.Massless=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
-    p.CFrame=b.CFrame*cf
-    if shape then p.Shape=shape end
-    local weld=Instance.new("WeldConstraint") weld.Part0=b weld.Part1=p weld.Parent=p
-    p.Parent=t return p
-end
 function Atelier.style(pr,c,p,appearance)
     if not c then return end
     local old=c:FindFirstChild("NYDStyle")
     if old then old:Destroy() end
     local bag=Instance.new("Folder") bag.Name="NYDStyle" bag.Parent=c
-    local function wear(b,x,y,z,w,h,d,col,sh)
-        if not b then return end
-        local dim=Vector3.new(w*b.Size.X,h*b.Size.Y,d*b.Size.Z)
-        Atelier.attach(bag,b,"Atelier",dim,CFrame.new(x*b.Size.X,y*b.Size.Y,z*b.Size.Z),col,sh,Enum.Material.Fabric)
-    end
-    for _,r in ipairs(Atelier.styles) do
-        if pr.owned[r.id] and pr.gear[r.slot]==r.id and not (r.slot=="style1" and Boutique.equipped(pr,"shirt")) and not (r.slot=="style2" and Boutique.equipped(pr,"pants")) then
-            local col=r.color local head=c:FindFirstChild("Head")
-            if r.slot=="style1" then
-                local b=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
-                for _,n in ipairs({"UpperTorso","LowerTorso","Torso","LeftUpperArm","RightUpperArm","LeftLowerArm","RightLowerArm","Left Arm","Right Arm"}) do
-                    wear(c:FindFirstChild(n),0,0,0,1.06,1.025,1.09,col)
-                end
-                wear(b,0,0,-.556,.025,1,.028,0xc2b7a3)
-                wear(b,.25,.135,-.557,.235,.145,.035,0x171f2e)
-                wear(b,.25,.16,-.58,.18,.03,.02,0xf5c777)
-            elseif r.slot=="style2" then
-                for _,n in ipairs({"LeftUpperLeg","RightUpperLeg","LeftLowerLeg","RightLowerLeg","Left Leg","Right Leg"}) do
-                    wear(c:FindFirstChild(n),0,0,0,1.055,1.015,1.075,col)
-                end
-            elseif r.slot=="style3" then
-                wear(head,0,.41,0,1.04,.68,1.18,col,Enum.PartType.Ball)
-                wear(head,0,.32,-.48,.89,.075,.68,col)
-            else
-                for _,q in ipairs({-1,1}) do wear(head,q*.19,.035,-.493,.35,.195,.065,col) end
-                wear(head,0,.05,-.51,.13,.035,.038,0xab9a73)
-            end
-        end
-    end
+    for _,slot in ipairs({"cap","glasses","chain"}) do local id=Boutique.dressed(pr,slot) if id then Boutique.accessory(bag,c,Boutique.byID[id],true) end end
     Boutique.apply(pr,c,p,appearance)
 end
 function Atelier.sync(t,r)
@@ -1086,7 +1037,7 @@ function Atelier.pick(p,kind)
     footRemote:FireClient(p,"note","+"..w.mag.." ПАТРОНОВ: "..w.title)
     return true
 end
-Boutique.server({store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
+Boutique.server({note=function(p,text) footRemote:FireClient(p,"note",text) end,store=store,R=R,profile=profile,spend=Economy.spend,mark=Atelier.changed,save=saveWallet,refresh=function(p) Atelier.style(profile[p],p.Character,p) end})
 local function arm(p,character)
     if p.Character~=character then return end
     Atelier.showcaseParking[p]=nil Atelier.showcaseIndex[p]=nil
@@ -1798,39 +1749,6 @@ do
     end
     local function note(p,text) footRemote:FireClient(p,"note",text) end
     local function move(p,cf) local root=rootOf(p) if root and not root.Anchored then root.AssemblyLinearVelocity=Vector3.zero root.CFrame=cf end end
-    -- Outdoor boutique, independent of streamed client facades.
-    do
-        local front=CFrame.new(-10256,0,1126)
-        local function stage(x,y,z,w,h,d,c,mat,ghost)
-            return part(front*CFrame.new(x,y,z),Vector3.new(w,h,d),c,mat,{ghost=ghost})
-        end
-        local ink=rgb(24,28,40) local gold=rgb(244,194,111)
-        stage(0,5,.65,19,10,.4,ink,M.Slate)
-        stage(0,10.6,-1.7,20,.32,5,ink,M.Metal)
-        sign(stage(0,9,.2,18,2,.4,ink,M.Metal),Enum.NormalId.Front,"O R V E L L E   /   О Д Е Ж Д А",gold)
-        local kiosk=stage(0,3.8,0,4.6,7.6,.6,rgb(53,61,73),M.Glass)
-        sign(stage(0,4,-.37,4,1.3,.1,ink,M.Metal),Enum.NormalId.Front,"ПРИМЕРКА",gold)
-        for _,q in ipairs({-1,1}) do
-            stage(q*5.8,1,-.38,6.1,2,2,rgb(184,173,149),M.Marble)
-            stage(q*5.8,7.7,-.6,6,.1,.25,gold,M.Metal,true)
-            for i=-1,1 do
-                local x=q*5.8+i*1.93
-                local col=Color3.fromHex(string.format("%06x",Atelier.styles[i+2+(q==1 and 1 or 0)].color))
-                stage(x,4.85,-.54,1.25,2.1,.69,col,M.Fabric,true)
-                for _,j in ipairs({-1,1}) do
-                    stage(x+j*.78,4.92,-.54,.32,1.8,.51,col,M.Fabric,true)
-                    stage(x+j*.33,3,-.54,.58,1.9,.61,ink,M.Fabric,true)
-                end
-                stage(x,6.39,-.54,.87,1,.85,gold,M.SmoothPlastic,true)
-            end
-        end
-        prompt(kiosk,"Купить или переодеться","ORVELLE • Ателье").Triggered:Connect(function(p)
-            local r,h=rootOf(p)
-            if r and h and h.Health>0 and p:GetAttribute("OnFoot") and (r.Position-kiosk.Position).Magnitude<=10 then
-                h:UnequipTools() armsRemote:FireClient(p,"catalog")
-            end
-        end)
-    end
     -- R86: the front in the street and the shop itself are models with their light painted in (module Rooms, tools/rooms/liberty.py)
     local Rooms=require(store:WaitForChild("Rooms"))
     local frontCF=doorCF*CFrame.Angles(0,math.pi,0)
@@ -1962,7 +1880,6 @@ local function location(p)
     local r,h=rootOf(p)
     if not r or not h or h.Health<=0 or not p:GetAttribute("OnFoot") then return end
     if p:GetAttribute("InStore") and (r.Position-Vector3.new(-10287,43.4,1161)).Magnitude<=18 then return "arms",h end
-    if (r.Position-Vector3.new(-10256,4,1126)).Magnitude<=11 then return "look",h end
     local dark=A.heist and A.heist.at if dark and (r.Position-dark).Magnitude<=26 then return "black",h end -- R85: the man at the van
 end
 local function pack(pr,k,w,full)
@@ -1976,14 +1893,6 @@ function _G.NYDCatalog(p)
     local pr=profile[p] local mode=location(p)
     if not mode or not pr then return end
     local out={mode=mode,cash=pr.cash,items={},temporary=pr.readOnly,armor=p:GetAttribute("Armor") or 0}
-    if mode=="look" then
-        for _,s in ipairs(A.styles) do
-            local item=table.clone(s)
-            item.owned=pr.owned[s.id]==true item.active=pr.gear[s.slot]==s.id
-            table.insert(out.items,item)
-        end
-        return out
-    end
     for _,a in ipairs(mode=="black" and {} or aid) do
         table.insert(out.items,{id=a.id,title=a.title,price=a.price,group="Снаряжение",supply=true,armor=a.armor})
     end
@@ -2022,16 +1931,6 @@ function _G.NYDArmsBuy(p,id)
     if not mode or not pr or #id>48 then return "away" end
     if os.clock()<(pr.debounce or 0) then return "wait" end
     pr.debounce=os.clock()+.18
-    if mode=="look" then
-        for _,s in ipairs(A.styles) do
-            if s.id==id then
-                if not buy(p,pr,id) then return "cash" end
-                if pr.gear[s.slot]==id then pr.gear[s.slot]=nil else pr.gear[s.slot]=id end
-                A.changed(p,pr) A.style(pr,p.Character,p) return true
-            end
-        end
-        return "error"
-    end
     for _,a in ipairs(mode=="black" and {} or aid) do
         if id==a.id then
             local current=p:GetAttribute("Armor") or 0

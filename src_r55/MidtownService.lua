@@ -36,7 +36,6 @@ local function room(f,x0,x1,z0,z1,top)
     rooms[#rooms+1]={math.min(a.X,b.X),math.min(a.Z,b.Z),math.max(a.X,b.X),math.max(a.Z,b.Z),top}
 end
 for _,s in ipairs(R.stores) do room(s.frame,-23.4,23.4,-14,34.4,12.4) end
-for _,s in ipairs(R.boutiques) do room(s.frame,-23.4,23.4,-14,34.4,12.4) end
 local function carve(x0,y0,z0,x1,y1,z1,out,from)
     if x1-x0<.4 or y1-y0<.4 or z1-z0<.4 then return end
     for i=from or 1,#rooms do local r=rooms[i]
@@ -75,7 +74,7 @@ for _,b in ipairs(R.walls) do
 end
 local NY=require(store.Midtown)
 for i,lot in ipairs(NY.patrolLots) do
-    if R.byLot[i] and i~=R.bank.lot then
+    if R.byLot[i] and i~=R.bank.lot and not R.byLot[i].boutique then -- a boutique (R87) is a room above the street: its house is solid
         local x,z,angle,w,d,h=table.unpack(lot)
         local f=CFrame.new(R.origin+x,0,z)*CFrame.Angles(0,angle*math.pi/2,0)
         cover(f*CFrame.new(0,0,35+(d-35)/2),w,h,d-35)
