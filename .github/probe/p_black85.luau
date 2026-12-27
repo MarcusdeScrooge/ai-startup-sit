@@ -1,4 +1,4 @@
-local PART={gunsui=true}
+local PART={black85=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4674,34 +4674,40 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
-guard("gunsui",function()
-local HS=REAL:GetService("HttpService")local S=AR.state _G.NYDINSET=58
-local tg=Instance.new("ScreenGui")tg.IgnoreGuiInset=true tg.Name="TouchGui"local tf=Instance.new("Frame")tf.Name="TouchControlFrame"tf.BackgroundTransparency=1 tf.Size=UDim2.fromScale(1,1)tf.Parent=tg local jb=Instance.new("ImageButton")jb.Name="JumpButton"jb.BackgroundTransparency=1 jb.Size=UDim2.fromOffset(70,70)jb.Parent=tf tg.Parent=pg
-local function hx(c)return string.format("%02x%02x%02x",math.floor(c.R*255+.5),math.floor(c.G*255+.5),math.floor(c.B*255+.5))end
-local function grad(g)if not g then return nil end local k={}for _,p in ipairs(g.Transparency.Keypoints)do k[#k+1]={math.floor(p.Time*1000)/1000,p.Value}end local q,any={},false for _,p in ipairs(g.Color.Keypoints)do q[#q+1]={math.floor(p.Time*1000)/1000,hx(p.Value)}any=any or hx(p.Value)~="ffffff"end return{g.Rotation,k,any and q or nil}end
-local function node(c)local n={}local p,s=c.Position,c.Size local cr,st,sc=c:FindFirstChildOfClass("UICorner"),c:FindFirstChildOfClass("UIStroke"),c:FindFirstChildOfClass("UIScale")
-n.p={p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset}n.s={s.X.Scale,s.X.Offset,s.Y.Scale,s.Y.Offset}n.a={c.AnchorPoint.X,c.AnchorPoint.Y}n.r=c.Rotation n.b=hx(c.BackgroundColor3)n.t=c.BackgroundTransparency n.z=c.ZIndex n.k=sc and sc.Scale or 1
-if cr then n.c={cr.CornerRadius.Scale,cr.CornerRadius.Offset}end if st then if not(st.ApplyStrokeMode==Enum.ApplyStrokeMode.Contextual and(c:IsA("TextLabel")or c:IsA("TextButton")))then n.e={hx(st.Color),st.Thickness,st.Transparency,grad(st:FindFirstChildOfClass("UIGradient"))}end end n.g=grad(c:FindFirstChildOfClass("UIGradient"))if c.ClipsDescendants then n.q=1 end
-if c:IsA("ImageLabel")and c.ImageTransparency<.98 then local ro,rs_=c.ImageRectOffset,c.ImageRectSize n.m={(c.Image:gsub("%D","")),ro.X,ro.Y,rs_.X,rs_.Y,hx(c.ImageColor3),c.ImageTransparency}end
-if c:IsA("ViewportFrame")then n.v=1 n.t=1 local z,y=0,0 for _,q in ipairs(c:GetChildren())do if q:IsA("BasePart")then z=math.max(z,q.Size.Magnitude)end end end
-if(c:IsA("TextLabel")or c:IsA("TextButton"))and c.Text~=""then n.x={c.Text,c.TextScaled and 0 or c.TextSize,hx(c.TextColor3),c.TextTransparency,c.TextXAlignment.Name,c.TextYAlignment.Name}end
-local ch_={}for _,q in ipairs(c:GetChildren())do if q:IsA("GuiObject")and q.Visible then ch_[#ch_+1]=node(q)end end if#ch_>0 then n.h=ch_ end return n end
-local shot,pics=shooter()
-for _,vw in ipairs({{"phone",Vector2.new(844,390)},{"land",Vector2.new(1180,820)},{"port",Vector2.new(390,844)}})do
-ui.toastUntil=0 VIEW=vw[2]player:SetAttribute("OnFoot",false)frames(3)local ch=onFoot(Vector3.new(R.origin-640+22,3.2,1460))AR.setMode("touch")AR.jumpDone=nil G.placeExit()G.placeCash()if G.life then G.life.go(nil)end player:SetAttribute("Armor",60)ch.Humanoid.Health=100
-hold_("pistol")live_(.5)shot(vw[1].."_1pistol")
-local d=dummy(Vector3.new(R.origin-640+22,3.2,1500),true)hold_("rifle")look(d.HumanoidRootPart.Position)street.aiming=true live_(.6)S.bloom=.5 AR.hitMark(2)frames(2)shot(vw[1].."_2aim")street.aiming=false
-local t=AR.held()local r=H.profile[me].ammo.rifle r.clip=6 r.stock=90 t:SetAttribute("Rounds",6)t:SetAttribute("Stock",90)street.reloadAt=0 AR.reload()live_(1.5)shot(vw[1].."_3reload")t:SetAttribute("LoadingUntil",nil)
-ch.Humanoid.Health=24 player:SetAttribute("Armor",0)R.damagePlayer(player,ch.Humanoid,2,ch.HumanoidRootPart.Position+Vector3.new(-30,0,8))live_(.12)shot(vw[1].."_4hurt")ch.Humanoid.Health=100 live_(1.6)
-hold_("shotgun")player:SetAttribute("Wanted",3)live_(.3)shot(vw[1].."_5stars")player:SetAttribute("Wanted",0)d:Destroy()
-for _,k in ipairs(module("Arms").ORDER)do H.profile[me].owned[k]=true H.giveWeapon(me,k)end AR.openStrip()live_(.2)shot(vw[1].."_7strip")AR.closeStrip()
-hold_("polar")look(ch.HumanoidRootPart.Position+Vector3.new(0,2,90))street.aiming=true live_(.8)shot(vw[1].."_8scope")street.aiming=false live_(.3)
-G.estate.settings()frames(2)shot(vw[1].."_9settings")G.estate.settings()
-local id=({phone=3,land=4,port=8})[vw[1]]local s=R.stores[id]local till=workspace.MidtownRegisters["Till"..id]ch=onFoot((s.frame*CFrame.new(0,3.6,14)).Position)hold_("pistol")player:SetAttribute("Wanted",0)look((s.frame*CFrame.new(0,4,27)).Position)local t0=os.clock()while os.clock()-t0<9 and(till:GetAttribute("Bag")or 0)<=0 do live_(.2)end live_(1.2)shot(vw[1].."_6robbery")live_(4)shot(vw[1].."_6way")player:SetAttribute("Getaway",nil)player:SetAttribute("Wanted",0)
-end
-VIEW=Vector2.new(1280,720)_G.NYDINSET=58 onFoot(Vector3.new(R.origin-640+22,3.2,1460))G.placeExit()G.placeCash()hold_("ak")AR.setMode("mouse")player:SetAttribute("Armor",60)player:SetAttribute("Wanted",2)street.aiming=true live_(.6)shot("pc_1")street.aiming=false player:SetAttribute("Wanted",0)AR.setMode("touch")_G.NYDINSET=0
-tg:Destroy()VIEW=Vector2.new(844,390)player:SetAttribute("OnFoot",false)frames(3)
-_G.DUMP=table.concat(pics,"\n")report("pictures",#pics,#_G.DUMP)
+guard("black85",function() 
+local V=Vector3.new local pr=H.profile[me]local W,A=H.WEAPONS,H.atelier local shot,pics=shooter()local GN,He=module("Guns"),module("Heist")local X=V(R.origin,0,0)
+local own0=table.clone(pr.owned)local BLACK,LEGAL={},{}for k,w in pairs(W)do if w.black then BLACK[#BLACK+1]=k else LEGAL[#LEGAL+1]=k end end
+for k,w in pairs(W)do if w.auto and not w.melee or w.arc then assert(w.black,k.." is sold in a shop")end end
+for _,k in ipairs(BLACK)do pr.owned[k]=nil pr.ammo[k]=nil end pr.cash=300000 player:SetAttribute("Cash",300000)
+local ch=onFoot(V(R.origin-640+22,3.2,1460))player:SetAttribute("InStore",true)ch:PivotTo(CFrame.new(-10287,44,1159.8))ch.HumanoidRootPart.Anchored=true frames(3)
+G.openCatalog()frames(2)local B=G.bench assert(B.on,"no bench in the shop")for _,it in ipairs(B.state().data.items)do assert(not it.kind or not W[it.kind].black,"on the shelf: "..tostring(it.kind))end
+local c0=pr.cash B.ask("ak")task.wait(.3)B.ask("rocket")task.wait(.3)assert(pr.cash==c0 and not pr.owned.ak and not pr.owned.rocket,"the shop sold an automatic")pr.owned.ar15=nil c0=pr.cash B.ask("ar15")local c9=pr.cash task.wait(.3)report("BLACK85 AR-15 paid",c0-c9,"owned",pr.owned.ar15)assert(pr.owned.ar15 and c9==c0-W.ar15.price,"AR-15 was not sold")
+VIEW=Vector2.new(844,390)frames(2)B.pick(1)for i,it in ipairs(B.state().data.items)do if it.kind=="ar15"then B.pick(i)end end shot("phone_shop")local hint for _,q in ipairs(pg.NYDBenchUi:GetDescendants())do if q:IsA("TextLabel")and q.Text=="НА КАРТЕ ›"then hint=q.Parent end end assert(hint,"no word about the black market")
+B.close()G.life.black()frames(2)report("BLACK85 way to the market",G.life.nav and G.life.nav.name,"bench",B.on)assert(G.life.nav and G.life.nav.kind=="black"and not B.on)G.life.go(nil)
+player:SetAttribute("InStore",false)ch.HumanoidRootPart.Anchored=false
+local market=X+He.MARKET ch=onFoot(market+V(-4,3.4,2))live_(1)for _,vw in ipairs({{"phone",844,390},{"port",390,844},{"land",1180,820}})do VIEW=Vector2.new(vw[2],vw[3])frames(3)G.heist.market()frames(2)shot(vw[1].."_market")end
+VIEW=Vector2.new(844,390)frames(2)G.heist.market()frames(2)local go for _,q in ipairs(pg:GetDescendants())do if q.Name=="Guns"and q:IsA("TextButton")then go=q end end assert(go,"no button for weapons")G.heist.close()G.openCatalog()frames(3)assert(B.on and B.state().data.mode=="black","market sells no weapons")
+local idx={}for i,it in ipairs(B.state().data.items)do assert(it.kind and W[it.kind].black,"legal at the van "..tostring(it.id))idx[it.kind]=i end for _,k in ipairs(BLACK)do assert(idx[k],k.." missing at the van")end
+local spent=0 for _,k in ipairs({"uzi","obrez","molotov","ak","grenade"})do local c1=pr.cash B.ask(k)task.wait(.25)assert(pr.owned[k]and c1-pr.cash==W[k].price,k)spent+=c1-pr.cash end
+do local c1=pr.cash B.ask("fill_molotov")task.wait(.25)assert(pr.ammo.molotov.stock==W.molotov.limit)B.ask("fit_uzi_muz_silS")task.wait(.25)B.ask("fit_uzi_mag_pext")task.wait(.25)report("BLACK85 paid for five",spent,"bottles and parts",c1-pr.cash,"uzi",B.state().data.items[idx.uzi].fit,B.state().data.items[idx.uzi].mag)assert(B.state().data.items[idx.uzi].mag==50)end
+c0=pr.cash B.ask("polar")task.wait(.25)assert(pr.cash==c0,"legal rifle bought at the van")
+for _,k in ipairs({"uzi","obrez","molotov"})do B.go(1)B.pick(idx[k])for _=1,40 do B.frame(1/30)end assert(B.state().rig and#B.state().rig.parts>=2,"no picture of "..k)shot("phone_"..k)end
+VIEW=Vector2.new(390,844)frames(2)B.pick(idx.belt)shot("port_belt")VIEW=Vector2.new(844,390)frames(2)B.close()
+ch=onFoot(V(R.origin-640+22,3.2,1500))player:SetAttribute("Wanted",0)flow.protect=flow.time+30 for _,k in ipairs({"uzi","obrez","ar15"})do
+local d=dummy(V(R.origin-640+22,3.2,1500+(k=="obrez"and 7 or 24)),false)local t=hold_(k)assert(t and t:FindFirstChild("Muzzle",true),k.." has no model")t:SetAttribute("LoadingUntil",nil)street.aiming=true live_(.5)look(d.HumanoidRootPart.Position)local h=d.Humanoid local n0=h.Health local r0=pr.ammo[k].clip
+for _=1,k=="uzi"and 14 or 2 do street.shotAt=0 AR.state.due=0 look(d.HumanoidRootPart.Position)street.fire()live_((W[k].rate or .1)+.05)end report("BLACK85",k,"damage",math.floor(n0-h.Health),"rounds",r0-pr.ammo[k].clip,"long",t:GetAttribute("Long"))assert(h.Health<n0,k.." does nothing")assert(pr.ammo[k].clip<r0)street.aiming=false d:Destroy()end
+if AR.set.fp==0 then AR.view_()end for _,k in ipairs({"uzi","obrez","molotov"})do hold_(k)live_(.4)assert(AR.vm and AR.vm.kind==k and#AR.vm.r.parts>3,"first person "..k)end if AR.set.fp==1 then AR.view_()end
+player:SetAttribute("Wanted",0)ch.Humanoid.Health=100 local t=hold_("molotov")pr.ammo.molotov.clip=1 t:SetAttribute("Rounds",1)t:SetAttribute("LoadingUntil",nil)live_(.4)
+local d=dummy(ch.HumanoidRootPart.Position+V(0,0,34),false)look(d.HumanoidRootPart.Position-V(0,2,0))local seen local con=armsRemote.OnClientEvent:Connect(function(op,_,at,_,_,kind)if op=="blast"then seen={at,kind,os.clock()}end end)
+street.shotAt=0 AR.state.due=0 assert(street.fire(),"the bottle stays in the hand")local t0=os.clock()while not seen and os.clock()-t0<5 do live_(.1)end assert(seen and seen[2]=="molotov","no fire")live_(.3)local pool=workspace.NYDBoom:FindFirstChild("Pool")assert(pool and pool.Fire.Rate>0,"nothing burns")
+H.atelier.blaze(me,d.HumanoidRootPart.Position-V(0,2.8,0),A.tune(pr,"molotov"),RaycastParams.new())live_(4.2)report("BLACK85 fire after",string.format("%.1f",seen[3]-t0),"s, distance to the man",math.floor((seen[1]-d.HumanoidRootPart.Position).Magnitude),"his health after four seconds",math.floor(d.Humanoid.Health))assert(d.Humanoid.Health<=0,"stands in the fire unhurt")
+d:Destroy()con:Disconnect()local car for _,a in ipairs(flow.cars)do if a.obj and not a.cash and not a.wreck and(not car or(a.obj:GetPivot().Position-ch.HumanoidRootPart.Position).Magnitude<(car.obj:GetPivot().Position-ch.HumanoidRootPart.Position).Magnitude)then car=a end end
+if car then car.guns=nil car.velocity=0 car.cruise=0 local at=car.obj:GetPivot().Position AR.landed(me.UserId,at+V(0,.3,0),9.5,777123,"molotov")local t1=os.clock()while not(car.guns and car.guns.burnt)and os.clock()-t1<9 do car.velocity=0 car.goal=0 live_(.1)end report("BLACK85 a car in the puddle goes up after",string.format("%.1f s",os.clock()-t1),"burnt",car.guns and car.guns.burnt)assert(car.guns and car.guns.burnt and os.clock()-t1>.8)end
+assert(H.pick(me,"rifle")and pr.found.rifle)local n0=#workspace.NYDLoot:GetChildren()H.guards.drop("obrez",ch.HumanoidRootPart.Position)assert(#workspace.NYDLoot:GetChildren()==n0+1,"no obrez on the ground")
+local gone=A.seize(me)table.sort(gone)report("BLACK85 taken",table.concat(gone,", "))assert(#gone==6)for _,k in ipairs(BLACK)do assert(not pr.owned[k]and not pr.ammo[k]and not(pr.found and pr.found[k]),k)end assert(pr.owned.ar15 and pr.life.guns.uzi.own.silS,"more was taken than forbidden")assert(#A.seize(me)==0)
+remote("Foot").OnClientEvent:Fire("busted","wasted",1200,nil,{"АК-74","РПГ-7"})frames(3)local text for _,q in ipairs(pg:GetDescendants())do if q:IsA("TextLabel")and q.Text:find("ИЗЪЯТО",1,true)then text=q.Text end end report("BLACK85 words",text and text:gsub("\n"," / "))assert(text)shot("phone_dead",nil)
+local E=H.economy local life0=pr.life.help pr.life.help=700 local c1=pr.cash E.add(me,500,"taxi")assert(pr.cash==c1+1000 and pr.life.help==200)E.add(me,500,"race")assert(pr.cash==c1+1700 and pr.life.help==0)E.add(me,500,"race")E.add(me,300,"story")assert(pr.cash==c1+2500)pr.life.help=life0
+pr.owned=own0 _G.DUMP=table.concat(pics,"\n")live_(1)report("BLACK85 PASS")
 end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 

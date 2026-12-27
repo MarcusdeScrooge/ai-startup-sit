@@ -1,4 +1,4 @@
-local PART={airport=true}
+local PART={cars88=true}
 
 local REAL=game
 local T0=os.clock()
@@ -4648,75 +4648,6 @@ report(string.format("roads %d: %d streets of %d, drove %.0f studs in %.0f s, ob
 for i=1,math.min(#bad,25)do report("  ",bad[i])end
 flow.enabled=true
 end)end
-guard("airport",function()
-local X=R.origin
-local entry
-for _,q in ipairs(R.extra)do if q.id=="liberty"then entry=q end end
-assert(entry and entry.p.X==X+5600)
-local A=G.airport
-local Ch=module("Chase")
-local net=chase.net
-local e,s=net.locate(X+2400,2600)
-local g,t=net.locate(X+5600,2600)
-local legs,len,_,ok=Ch.route(net,e,s,1,g,t,{reach=4000})
-report("FIELD police route",#legs,len,ok)
-assert(ok and math.abs(len-3200)<5)
-for _,speed in ipairs({60,200})do
-for _,dir in ipairs({1,-1})do
-local x=dir==1 and 2350 or 5600
-local z=2600+dir*9
-local car=D.start({x=X+x,z=z,y=0,yaw=math.pi/2*dir})
-local peak,grade,jump=0,0,0
-for j=1,math.ceil(3260*120/speed)do
-local y,px=car.y,car.x
-car.speed=speed car.travel=car.yaw
-D.step(R,Motors[1],car,0,0,false,1/120)
-peak=math.max(peak,car.y)
-grade=math.max(grade,math.abs(car.grade))
-jump=math.max(jump,math.abs(y-car.y))
-assert((car.x-px)*dir>speed/150 and car.serial==0 and car.y>-.6 and not car.airborne,"bridge contact at "..(car.x-X).." y "..car.y.." z "..car.z.." serial "..car.serial.." air "..tostring(car.airborne).." step "..(car.x-px).." wall "..(car.obstacle and string.format("%.0f %.0f half %.0f %.0f y %.1f..%.1f",car.obstacle.x-X,car.obstacle.z,car.obstacle.a,car.obstacle.b,car.obstacle.base,car.obstacle.top)or"-"))
-if j%240==0 then task.wait()end
-end
-report("FIELD crossing",speed,dir,car.x-X,peak,grade,jump)
-assert(peak>36 and peak<39 and jump<.18)
-end
-end
-local floor=workspace:FindFirstChild("LibertyGround")
-assert(floor,"no pedestrian deck")
-local rp=RaycastParams.new()rp.RespectCanCollide=true
-for x=2830,4500,4 do
-local y=R.viaduct(X+x)
-local ray=workspace:Raycast(Vector3.new(X+x,y+3,2607),Vector3.new(0,-5,0),rp)
-assert(ray and math.abs(ray.Position.Y-y)<.26,"missing server slab "..x)
-end
-for z=2450,2560,2 do
-local ray=workspace:Raycast(Vector3.new(X+5600,6,z),Vector3.new(0,-9,0),rp)
-assert(ray and math.abs(ray.Position.Y)<.3,"entrance "..z)
-end
-assert(not workspace:Raycast(Vector3.new(X+5600,3,2550),Vector3.new(0,0,-94),rp),"closed entrance")
-local v0={x=X+5600,z=2450}
-for i=1,90 do A.tick(v0,.08)if i%6==0 then task.wait()end end
-report("FIELD hall",#A.people,#A.bags,#A.tiles,"planes",A.a~=nil,A.b~=nil,A.fly~=nil,"announcement",A.pa.IsLoaded)
-assert(#A.people>=8 and#A.bags==6 and A.a and A.b and A.fly)
-local seen={}
-place({x=X+3610,z=2609,y=37,yaw=math.pi/2})
-for i=1,360 do
-frames(1,1/30,8)
-for _,a in ipairs(flow.cars)do
-if a.x and a.x>X+2990 and a.x<X+4240 and math.abs(a.z-2600)<28 then
-local y=R.viaduct(a.x)
-assert(math.abs(a.y-y)<.5,"floating traffic")
-seen[a.id]=true
-end
-end
-if i%30==0 then task.wait()end
-end
-report("FIELD traffic",next(seen))
-assert(next(seen),"no bridge traffic")
-A.tick({x=X,z=1100},.1)
-assert(not A.zones.hall and not A.zones.plaza and not A.zones.field)
-report("FIELD PASS")
-end)
 report(string.format("frame time avg %.1f ms worst %.0f ms over %d frames",total/math.max(count,1)*1000,worst*1000,count))worst,total,count=0,0,0
 local AR=G.arms
 AR.view=function()return VIEW end
@@ -4743,6 +4674,28 @@ if way>.02 then local dir=d.Unit local hit=workspace:Blockcast(CFrame.new(at),Ve
 local f=r:FindFirstChildOfClass("AlignOrientation")local look=f and f.Enabled and f.CFrame.LookVector or d.Magnitude>.2 and d.Unit or r.CFrame.LookVector
 m:PivotTo(CFrame.lookAt(at,at+Vector3.new(look.X,0,look.Z)))end end end
 end
+guard("cars88",function() 
+local V=Vector3.new local ids={"puck","kasten","stamm","lord","treff","funfer","sek","evo30"}local d_ for _,d in ipairs(R.dealers)do if d.id=="yard"then d_=d end end assert(d_ and d_.open)
+local E_,Y=module("Estate"),module("Yard")local stock=E_.stock(Motors,d_.class)assert(#stock==8,"stock "..#stock)local last=0 local value=module("Life").value
+for k,i in ipairs(stock)do local m=Motors[i]assert(m.id==ids[k],m.id)assert(m.price>last and m.price<=26000)last=m.price report("CARS88",m.title,m.series,m.price,"stolen",value(m),"top",m.top)assert(value(m)<m.price*.75,"cheaper to steal than sense")end
+local cheap=1e9 for i,m in ipairs(Motors)do if not m.hidden and not m.street and(m.price or 0)>0 then cheap=math.min(cheap,m.price)end end assert(cheap==9000)
+local t0=os.clock()while not(G.kit3("evo30_v3")and G.kit3("evo30_t3"))and os.clock()-t0<60 do wait_(.5)end
+for _,id in ipairs(ids)do
+local a,b=G.kit3(id.."_v3"),G.kit3(id.."_t3")assert(a and b,"no body "..id)local m=G.trafficModel3(id.."_t3",0x1265E0)assert(m,"no street car "..id)local n,paint,glass,tris=0,0,0,0
+for _,p in ipairs(m:GetDescendants())do if p:IsA("BasePart")then n+=1 if p:GetAttribute("Glass")or p.Transparency>.2 and p.Transparency<1 then glass+=1 end end end
+local ext=G.V3[id.."_t3"].dims report("CARS88 street",id,"parts",n,"glass",glass,string.format("%.1f x %.1f x %.1f",ext.width,ext.height,ext.rear-ext.front))assert(n>12 and glass>=1 and ext.rear-ext.front>14 and ext.rear-ext.front<19 and ext.height>4.5 and ext.height<6)m:Destroy()
+end
+local fr=E_.frame(R,d_)local ch=onFoot((fr*CFrame.new(0,4,-60)).Position)live_(2)local rp=OverlapParams.new()rp.FilterDescendantsInstances={ch}rp.FilterType=Enum.RaycastFilterType.Exclude
+local yard=workspace:WaitForChild("NYDHall_yard",30)assert(yard)report("CARS88 parts of the yard",#yard:GetDescendants())
+local function free(a,b,size)local bad local n=math.ceil((b-a).Magnitude/2)for j=0,n do local p=a:Lerp(b,j/n)for _,o in ipairs(workspace:GetPartBoundsInBox(fr*CFrame.new(p),size,rp))do if o.CanCollide and o.Size.Y>.5 and not o:IsA("Terrain")then bad=o.Name.." "..tostring(fr:PointToObjectSpace(o.Position)).." "..tostring(o.Size)end end end return bad end
+for _,q in ipairs({-1,1})do local bad=free(V(q*30,3.2,-116),V(q*30,3.2,-100),V(17,5,2))assert(not bad,"gate shut: "..tostring(bad))bad=free(V(q*30,3.2,-100),V(q*24,3.2,-6),V(3,5,3))assert(not bad,"way shut: "..tostring(bad))end
+local lamps=0 for _,l in ipairs(yard:GetDescendants())do if l:IsA("Light")then lamps+=1 end end assert(lamps<=14,"lamps "..lamps)
+local y=G.yard assert(y)local home=(fr*Y.DANCER).Position local eye=home+V(40,10,0)y.frame(0,eye)local man=workspace:FindFirstChild("NYDTubeMan")assert(man)local top0,top1,wide=1e9,0,0
+for i=0,600 do y.frame(i/20,eye)assert((y.pts[1]-home).Magnitude<2.2)for k=2,10 do assert(y.pts[k].Y>home.Y+.4,"under the ground")wide=math.max(wide,((y.pts[k]-home)*V(1,0,1)).Magnitude)end top0,top1=math.min(top0,y.pts[10].Y-home.Y),math.max(top1,y.pts[10].Y-home.Y)end
+report("CARS88 tube man",string.format("top %.1f..%.1f, leans %.1f",top0,top1,wide),"parts",#man:GetChildren())assert(top1>14 and top0<13 and wide<15)y.frame(31,home+V(600,0,0))assert(not workspace:FindFirstChild("NYDTubeMan"))
+for _,id in ipairs(ids)do local o=Instance.new("Model")o:SetAttribute("Kit",id.."_t3")local i=G.kindOf(o,1)assert(Motors[i].id==id,"stolen "..id.." is "..tostring(Motors[i].id))o:Destroy()end
+player:SetAttribute("OnFoot",false)frames(4)report("CARS88 PASS")
+end)
 local qaEngineRoles={SE11_ffffff_bay=true,SE12_ffffff_rails=true,SE13_ffffff_bankl=true,SE14_ffffff_bankr=true,SE15_ffffff_ducts=true,SE16_ffffff_housing=true,SE17_ffffff_ribs=true,SE18_ffffff_fittings=true}
 local qaEngineID=107009182757896 
 local function qa65matrix(q)
