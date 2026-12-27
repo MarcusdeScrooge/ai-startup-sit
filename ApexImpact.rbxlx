@@ -27387,7 +27387,7 @@ or e.sourceLamp and e.sourceLamp.kind=="lens"or(cat=="J"or cat=="V")and not e.so
                     if n>0 then kit.boned=kit.boned+1 end
                     -- R96: a piece without any thickness that hangs on bones: the engine keeps parts at least .001 thick and stretches such
                     -- a sheet up to a thousand times across; the side panes of the FORTRESS stood out like wings. Its twin is a thin slab.
-                    local flat=n>0 and math.min(p.MeshSize.X,p.MeshSize.Y,p.MeshSize.Z)<.0008
+                    local flat=(n>0 or p.HasSkinnedMesh) and math.min(p.MeshSize.X,p.MeshSize.Y,p.MeshSize.Z)<.0008
                     if flat then
                         local fix=shelf:FindFirstChild("r96_panes") fix=fix and fix:FindFirstChild(name.."__"..p.Name,true)
                         if fix and fix:IsA("MeshPart") then e.part=fix e.size=fix.Size*k e.rigid=true else e=nil end
@@ -44044,7 +44044,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R95" versionTag.Parent=hud
+versionTag.Text="NYD R96" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -45401,6 +45401,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 

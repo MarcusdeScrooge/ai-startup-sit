@@ -253,4 +253,6 @@ R91, особая коллекция (модели с Sketchfab, CC BY 4.0; зн
 - SKYBEE: «flying scooter hoverbike», efforya, https://sketchfab.com/3d-models/6f9b7aa7142f4313b3d863a343040e51
 - FORTRESS: та же модель, что у BASTION (tamminen); миниган: TastyTony (см. раздел R85)
 
+R96: искры, вспышка выстрела, дым: своя работа (`tools/fx`).
+
 R93: деревья, ёлка, капли, снег: своя работа (`tools/trees`), без чужих картинок и моделей.
