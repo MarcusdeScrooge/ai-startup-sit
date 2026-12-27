@@ -889,11 +889,23 @@ function Chase.new(c)
     local function standing(k,v,foot,dt)
         local cv=k.v
         local f=k.slide
-        if f then
+        if f then -- R81: it slides like every other car that was hit: handbrake on, tyres locked, walls stop it
+            local sp=sqrt(f.vx^2+f.vz^2)
+            if sp>.01 then
+                local q=max(0,sp-(42+12*abs(f.vx*cos(cv.yaw)+f.vz*sin(cv.yaw))/sp)*dt)/sp
+                f.vx*=q f.vz*=q sp*=q
+            end
+            f.w-=clamp(f.w,-5.6*dt,5.6*dt)
             cv.x+=f.vx*dt cv.z+=f.vz*dt cv.yaw+=f.w*dt
-            local sp=sqrt(f.vx^2+f.vz^2) local q=max(0,sp-58*dt)/max(sp,.01)
-            f.vx*=q f.vz*=q f.w*=max(0,1-3.4*dt)
-            if sp<1.2 then k.slide=nil end
+            if sp>2 and R.space and R.space.push then
+                local push,nx,nz=R.space.push(cv.x,cv.z,cv.y,cv.yaw,7.7+(k.box.extra or 0),f.vx,f.vz)
+                if push>0 then
+                    cv.x+=nx*push cv.z+=nz*push
+                    local into=f.vx*nx+f.vz*nz
+                    if into<0 then f.vx-=1.15*into*nx f.vz-=1.15*into*nz f.w*=.6 end
+                end
+            end
+            if sp<1 and abs(f.w)<.12 then k.slide=nil end
         end
         if foot or abs(v.y-cv.y)>6 then return end
         local ox,oz=v.x-cv.x,v.z-cv.z
@@ -911,8 +923,7 @@ function Chase.new(c)
                 cv.x+=mx cv.z+=mz v.x,v.z=px,pz v.speed=clamp(ps,-pace,pace)
             end
         elseif o then
-            local heavy_=1750/(k.box.mass or 1750)
-            k.slide={vx=clamp(o.vx,-60,60)*.62*min(1,heavy_+.25),vz=clamp(o.vz,-60,60)*.62*min(1,heavy_+.25),w=clamp(o.w,-1.6,1.6)}
+            k.slide={vx=clamp(o.vx,-120,120),vz=clamp(o.vz,-120,120),w=clamp(o.w,-3,3)} -- the masses are already in it
             cv.x+=o.x cv.z+=o.z
         end
     end

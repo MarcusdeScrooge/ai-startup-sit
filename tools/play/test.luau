@@ -5299,6 +5299,23 @@ do
     do local list={} R.space.each(function(o) if not o.kind and not o.post and o.a<1.1 and o.b<1.1 and o.top-o.base>6 and not o.wood and not o.parked then local k=string.format("%.2f x %.2f x %.1f",o.a*2,o.b*2,o.top-o.base) local q=list[k] or {n=0,x=o.x-X,z=o.z} list[k]=q q.n+=1 end end) local out={} for k,q in pairs(list) do out[#out+1]={k=k,q=q} end table.sort(out,function(a,b) return a.q.n>b.q.n end) for i=1,math.min(24,#out) do report("CRASH81 thin",out[i].k,out[i].q.n,"at",math.floor(out[i].q.x),math.floor(out[i].q.z)) end end
     report("CRASH81 PASS")
   end)
+  guard("cops81",function() -- R81: a standing police car gives way to a blow as much as the weights say
+    for i,m in ipairs(Motors) do if m.name=="SOVEREIGN" then index=i end end spawn() place({x=R.origin-640+13,y=0,z=1300,yaw=math.pi})
+    for _,unit in ipairs({"patrol","heavy","swat"}) do
+      local n=({patrol=3,heavy=3,swat=4})[unit] chase.clear() player:SetAttribute("Wanted",n) local k_
+      for q=1,900 do v.speed=60 v.yaw=math.pi v.travel=math.pi v.x=R.origin-640+13 flow.protect=flow.time+3 if v.z>3900 then v.z=1300 end frames(1,1/30,10) for _,k in ipairs(street.cops) do if k.unit==unit and not k.leave then k_=k end end if k_ then break end end
+      if not k_ then report("COPS81 no",unit) continue end
+      for _,sp in ipairs({40,100}) do
+        for _,k in ipairs(street.cops) do if k~=k_ then k.out=1e9 k.v.x=R.origin-640+13 k.v.z=300 end end
+        k_.out=1e9 k_.dead=nil k_.leave=nil k_.retire=nil k_.slide=nil k_.pushed=nil k_.lost=nil k_.v.x=R.origin-640+13 k_.v.z=1500 k_.v.y=0 k_.v.yaw=math.pi k_.v.speed=0
+        spawn() place({x=R.origin-640+13,y=0,z=1470,yaw=math.pi}) v.failed=false v.crashComplete=false v.speed=sp v.travel=math.pi v.yaw=math.pi flow.protect=flow.time+3
+        local x0,z0=k_.v.x,k_.v.z local least,line=sp,{}
+        for q=1,60 do if v.serial==0 and q<20 then v.speed=sp v.yaw=math.pi v.travel=math.pi end flow.protect=flow.time+3 rt=1 frames(1,1/30,9e9) least=math.min(least,v.speed) if q%6==0 and q<=36 then line[#line+1]=string.format("%d:%.0f/%.0f",q,v.speed,v.z-1470) end end rt=0
+        report(string.format("COPS81 %s mass %d at %d: least speed %.0f, it moved %.1f studs, blows %d, hit %s | %s | failed %s frozen %s",unit,k_.box.mass or 0,sp,least,math.sqrt((k_.v.x-x0)^2+(k_.v.z-z0)^2),v.serial,v.hit and v.hit.kind.." "..math.floor(v.hit.power) or "-",table.concat(line," "),tostring(v.failed),tostring(v.crashComplete)))
+      end
+    end
+    player:SetAttribute("Wanted",0) chase.clear() report("COPS81 PASS")
+  end)
   guard("cost81",function() -- R81: what the new pieces cost: instances, building, a blow, a lamp
     for _,name in ipairs({"taxi_t3","corolla_t3","sprinter_t3","civic_v3","wraith_v3"}) do local t=os.clock() local m=G.trafficModel3(name,0x335577) local made=os.clock()-t local bones,parts=0,0 for _,q in ipairs(m:GetDescendants()) do if q:IsA("Bone") then bones+=1 elseif q:IsA("BasePart") then parts+=1 end end local rec=G.trafficSkins[m] m.Parent=workspace local extra=0 for _,q in ipairs(rec.sets) do for s,_ in pairs(q.parts) do extra+=1 end extra-=1 end
       t=os.clock() for _=1,10 do G.trafficCrush(m,{.9,.6,.3,.2,0,0},{power=120,x=-.4,f=1,side=false,kind="traffic"}) end local crush=(os.clock()-t)/10 t=os.clock() for k=1,20 do G.trafficLamps(m,false,k%2==0) end local lamp=(os.clock()-t)/20 t=os.clock() G.trafficReset(m) local reset=os.clock()-t
