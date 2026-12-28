@@ -140,14 +140,16 @@ function UI.create(G,player,input,R,palette,action)
     best.TextStrokeTransparency=.53
     local hud=frame(root,0,0,1280,720,dark,1)
     hud.Visible=false
+    -- R122: the road first. Thin glass with a white rim; while the car rolls only КАРТА, КАМЕРА and "•••" stay, the other four
+    -- come when it stands or for some seconds after "•••". КАМЕРА keeps its place, nothing appears under a finger that drives.
+    local function rim(o,t) local k=Instance.new("UIStroke") k.ApplyStrokeMode=Enum.ApplyStrokeMode.Border k.Color=Color3.new(1,1,1) k.Transparency=t or .62 k.Thickness=1.2 k.Parent=o return k end
     local controls=frame(hud,0,0,370,45,dark,1)
-    btn(controls,0,0,113,45,"КАМЕРА","view",15)
-    btn(controls,121,0,118,45,"РЕМОНТ","reset",15)
-    btn(controls,247,0,122,45,"ДОМОЙ","garage",15)
-    btn(controls,246,53,123,39,"♪  МУЗЫКА","music",14,ice,dark)
-    local lampBtn=btn(controls,121,53,118,39,"ФАРЫ","lamps",14,glass)
-    btn(controls,0,53,113,39,"КАРТА","map",14,ice,dark)
-    local hopBtn=btn(controls,0,99,239,39,"ПОДВЕСКА","hop",14,glass) hopBtn.Visible=false -- R57: only in a car that can do it
+    local function thin(text,key) local b=btn(controls,0,0,90,38,text,key,13,dark) b.BackgroundTransparency=.58 rim(b) return b end
+    local viewBtn,mapBtn=thin("КАМЕРА","view"),thin("КАРТА","map")
+    local moreBtn=thin("•••","more")
+    local fixBtn,homeBtn,lampBtn,musicBtn=thin("РЕМОНТ","reset"),thin("ДОМОЙ","garage"),thin("ФАРЫ","lamps"),thin("МУЗЫКА","music")
+    local hopBtn=thin("ПОДВЕСКА","hop") hopBtn.Visible=false -- R57: only in a car that can do it
+    local rowOne,rowTwo={viewBtn,mapBtn,moreBtn,hopBtn},{musicBtn,lampBtn,homeBtn,fixBtn}
     local duty={} for i=1,3 do duty[i]=btn(hud,0,0,156,56,"","duty"..i,15,glass) duty[i].Visible=false duty[i].Name="Duty"..i end -- R104: spikes, pulse, orders of the squad
     local map=frame(hud,0,0,200,200,dark,.37,25)
     local mapScale=Instance.new("UIScale") mapScale.Scale=.86 mapScale.Parent=map
@@ -155,28 +157,25 @@ function UI.create(G,player,input,R,palette,action)
     local mapClock=label(map,0,160,200,17,"",13,ice,center)
     mapClock.ZIndex=5
     local radarMap
-    local counter=frame(hud,0,0,206,206,dark,.32,106)
+    local counter=frame(hud,0,0,206,206,dark,.66,106) rim(counter,.7)
+    local counterScale=Instance.new("UIScale") counterScale.Parent=counter
     local revs={}
     for i=0,64 do
         local deg= -124+248*i/64
         local a=math.rad(deg)
         local tick=i%8==0
-        local len=tick and 16 or 9
-        local b=frame(counter,103+math.sin(a)*91,103-math.cos(a)*91,tick and 3.2 or 2,len,i>=55 and 0xFF5639 or fg,0,1)
+        local len=tick and 13 or 7
+        local b=frame(counter,103+math.sin(a)*91,103-math.cos(a)*91,tick and 2.4 or 1.5,len,i>=55 and 0xFF5639 or fg,0,1)
         b.AnchorPoint=xy(.5,.5)
         b.Rotation=deg
         revs[i+1]=b
-        if tick then
-            label(counter,92+math.sin(a)*72,93-math.cos(a)*72,22,20,tostring(i/8),13,i>=55 and amber or sub,center)
-        end
     end
     local needle=frame(counter,103,103,4,22,0xFF813A,0,2)
     needle.AnchorPoint=xy(.5,.5)
-    local speed=label(counter,28,66,150,62,"000",52,fg,center,heavy)
-    label(counter,48,124,110,16,"К М / Ч",12,sub,center)
-    local gear=label(counter,87,145,32,31,"N",26,ice,center,heavy)
-    local tach=label(counter,29,177,148,18,"",12,sub,center)
-    local car=frame(counter,-67,50,53,102,dark,.32,21)
+    local speed=label(counter,18,52,170,70,"0",64,fg,center,heavy)
+    label(counter,48,118,110,18,"КМ/Ч",15,sub,center)
+    local gear=label(counter,83,142,40,36,"N",31,ice,center,heavy)
+    local car=frame(counter,-67,50,53,102,dark,.6,21) car.Visible=false
     local panels,wheels={},{}
     for i=1,6 do
         panels[i]=frame(car,11+(i-1)%2*16,9+math.floor((i-1)/2)*29,14,26,sub,0,5)
@@ -184,11 +183,11 @@ function UI.create(G,player,input,R,palette,action)
     for i=1,4 do wheels[i]=frame(car,i<3 and 3 or 44,i%2==1 and 18 or 64,6,19,fg,0,3) end
     frame(car,14,32,25,11,navy,.1,3)
     frame(car,14,60,25,9,navy,.1,3)
-    local damage=label(counter,-88,154,96,23,"",13,fg,center)
+    local damage=label(counter,-92,154,100,23,"",16,fg,center)
     damage.TextStrokeTransparency=.43
     local assist=label(counter,-82,28,85,19,"",13,ice,center)
     assist.TextStrokeTransparency=.48
-    local head=frame(hud,0,0,324,61,dark,.46,13)
+    local head=frame(hud,0,0,324,61,dark,.62,13)
     local event=label(head,4,2,316,28,"",18,ice,center)
     local goal=label(head,4,29,316,25,"",15,fg,center)
     local fuse=frame(head,12,57,300,3,ice,0,2) fuse.Visible=false -- R55: time left before the chain is counted
@@ -205,44 +204,46 @@ function UI.create(G,player,input,R,palette,action)
     performance.Visible=false
     local hint=label(hud,0,0,700,25,"",15,fg,center)
     hint.TextStrokeTransparency=.43
-    local left=frame(hud,0,0,237,112,dark,1)
-    local pedals=frame(hud,0,0,265,215,dark,1)
+    local left=frame(hud,0,0,230,108,dark,1)
+    local pedals=frame(hud,0,0,265,224,dark,1)
+    local leftScale,pedalScale=Instance.new("UIScale"),Instance.new("UIScale") leftScale.Parent=left pedalScale.Parent=pedals
     local touch=input.TouchEnabled
     left.Visible=touch
     pedals.Visible=touch
     local active={}
-    local function hold(p,x,y,w,h,key,txt,c,ink,size)
-        local b=set(base("TextButton",p,x,y,w,h,c,.24,29),txt,size,ink,center)
+    local REST,PRESS=.68,.45
+    local function free(b,size) b.BackgroundColor3=color(dark) b.BackgroundTransparency=REST b.TextSize=size end
+    local function hold(p,x,y,d,key,txt,size)
+        local b=set(base("TextButton",p,x,y,d,d,dark,REST,d/2),txt,size,fg,center)
         b.Name=key
         b.AutoButtonColor=false
         b.Selectable=false
+        rim(b,.45).Thickness=1.6
         b.InputBegan:Connect(function(io)
             local typ=io.UserInputType
             if typ==Enum.UserInputType.Touch or typ==Enum.UserInputType.MouseButton1 then
                 active[io]={key,b,size}
-                b.BackgroundTransparency=.01
+                b.BackgroundColor3=Color3.new(1,1,1) b.BackgroundTransparency=PRESS
                 b.TextSize=size+2
             end
         end)
         b.InputEnded:Connect(function(io)
-            if active[io] then b.BackgroundTransparency=.24 b.TextSize=size active[io]=nil end
+            if active[io] then free(b,size) active[io]=nil end
         end)
     end
-    hold(left,0,0,108,109,"left","‹",glass,fg,55)
-    hold(left,117,0,108,109,"right","›",glass,fg,55)
-    hold(pedals,20,112,107,100,"brake","ТОРМОЗ",0x6B3844,fg,17)
-    hold(pedals,136,68,124,144,"gas","ГАЗ",ice,dark,24)
-    hold(pedals,0,29,127,73,"lock","РУЧНИК",glass,fg,17)
+    hold(left,0,0,108,"left","‹",55)
+    hold(left,122,0,108,"right","›",55)
+    hold(pedals,20,124,100,"brake","ТОРМОЗ",16)
+    hold(pedals,137,96,128,"gas","ГАЗ",24)
+    hold(pedals,34,28,80,"lock","РУЧНИК",14)
     local function clear(io)
         if active[io] then
-            local b=active[io][2]
-            b.BackgroundTransparency=.24
-            b.TextSize=active[io][3]
+            free(active[io][2],active[io][3])
             active[io]=nil
         end
     end
     input.InputEnded:Connect(clear)
-    input.WindowFocusReleased:Connect(function()table.clear(active)end)
+    input.WindowFocusReleased:Connect(function() for _,a in pairs(active) do free(a[2],a[3]) end table.clear(active)end)
     local overlay=frame(root,0,0,1280,720,dark,0)
     local logo=frame(overlay,0,0,302,100,dark,1)
     brand(logo,26,4)
@@ -250,7 +251,14 @@ function UI.create(G,player,input,R,palette,action)
     local loadbar=frame(logo,0,63,1,4,ice)
     local status=label(logo,0,83,302,22,"ПОДГОТОВКА ТРАССЫ",14,sub,center)
     local ui={toastUntil=0,scale=1,touch=touch,gui=gui,portrait=false,width=1280,height=720,w=1280,h=720}
-    function ui:hopButton(on,mode,text) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on if ui.onHop then ui.onHop() end end local t=text or mode==1 and "ПОДВЕСКА: ПРЫГАЕТ" or mode==2 and "ПОДВЕСКА: ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    function ui:hopButton(on,mode,text) if hopBtn.Visible~=on then hopBtn.Visible=on ui.hopOn=on ui.rowLeft=(on and hopBtn or moreBtn).Position.X.Offset if ui.onHop then ui.onHop() end end local t=text or mode==1 and "ПРЫГАЕТ" or mode==2 and "ТАНЦУЕТ" or "ПОДВЕСКА" if hopBtn.Text~=t then hopBtn.Text=t end end
+    local moreLeft,still_,spread=0,0,nil
+    local function fold(open,still)
+        if moreBtn.Visible==still then moreBtn.Visible=not still end
+        if spread~=open then spread=open ui.spread=open for _,b in ipairs(rowTwo) do b.Visible=open end end
+    end
+    moreBtn.Activated:Connect(function() moreLeft=spread and 0 or 6 end)
+    for _,b in ipairs(rowTwo) do b.Activated:Connect(function() if moreLeft>0 then moreLeft=3 end end) end
     function ui:lean(on) controls.Visible=not on ui.leanOn=on end -- R105: somebody new sees the wheel, the pedals and the way, nothing else
     function ui:plate(on) if head.Visible~=on then head.Visible=on end end -- the score steps aside for a line of the chase
     function ui:dutyRow(on,words) if ui.dutyOn~=on then ui.dutyOn=on for _,b in ipairs(duty) do b.Visible=on end end if on then for i,b in ipairs(duty) do if b.Text~=words[i] then b.Text=words[i] end end end end
@@ -294,7 +302,7 @@ function UI.create(G,player,input,R,palette,action)
         body.Font=Enum.Font.Gotham
     end
     function ui:lamps(on)
-        lampBtn.Text=on and "ФАРЫ  ●" or "ФАРЫ  ○"
+        lampBtn.Text=on and "ФАРЫ ●" or "ФАРЫ ○"
         lampBtn.TextColor3=on and color(0xFFE9B0) or color(0xF1F5FB)
     end
     function ui:inspectionLayout()
@@ -346,18 +354,40 @@ function UI.create(G,player,input,R,palette,action)
         note.Position=U(W-699,H-46)
         note.Visible=not vert and not G.inspectPanels
         best.Position=U(W-602,vert and 219 or H-90)
-        controls.Position=U(W-394,math.max(61/factor,vert and 109 or 77))
-        hopBtn.Position=vert and U(-251,53) or U(0,99) -- upright phones: beside the buttons, the score stands below them
-        for i,b in ipairs(duty) do b.Position=vert and U(W-394+(i-1)*126,H-562) or U(W/2-246+(i-1)*166,H-(touch and 82 or 112)) b.Size=vert and U(120,50) or U(156,56) end -- under the thumbs, between steering and pedals
-        head.Position=U((W-324)*.5,vert and 217 or 71)
+        -- R122: a finger needs 36 pixels whatever the screen is; the words never fall below 11 pixels
+        local bh,ts=math.max(38,(w<640 and 31 or 36)/factor),math.clamp((w<640 and 10 or 11.5)/factor,13,27)
+        local top=math.max(61/factor,vert and 109 or 77)
+        controls.Position,controls.Size=U(0,top),U(W,bh*2+8)
+        for row,list in ipairs({rowOne,rowTwo}) do
+            local x=W-30
+            for _,b in ipairs(list) do
+                local w=b==moreBtn and bh*1.15 or b==hopBtn and ts*7 or b==lampBtn and ts*5.2 or ts*5.5
+                w=math.max(bh*1.15,math.floor(w)) x-=w
+                b.Size=U(w,bh) b.Position=U(x,(row-1)*(bh+8)) b.TextSize=ts x-=8
+            end
+            if row==1 then self.rowLeft=(hopBtn.Visible and hopBtn or moreBtn).Position.X.Offset end
+        end
+        self.below=top+bh*2+16 self.rowTop=top self.rowTall=bh
+        local px=math.clamp(128*factor,76,106)
+        local k=math.min(1.22,px/(128*factor))
+        self.pedal=k leftScale.Scale=k pedalScale.Scale=k
+        left.Position=U(33,H-30-108*k)
+        pedals.Position=U(W-30-265*k,H-26-224*k)
+        local dial=math.clamp(160*factor,92,touch and 150 or 176)/(206*factor)
+        counterScale.Scale=dial
+        local cx,cy
+        if not touch then cx,cy=W-30-206*dial,H-26-206*dial
+        elseif vert then cx,cy=W-30-206*dial,H-26-224*k-14-206*dial
+        else cx,cy=W-30-265*k-2-206*dial,H-26-206*dial end
+        counter.Position=U(cx,cy)
+        self.schematic=h>=600 -- the drawing of the damage (Client, damageUi) stands on these screens; the small one here is for low phones
+        for i,b in ipairs(duty) do b.Position=vert and U(W-394+(i-1)*126,H-562) or U(math.min(W/2-246,cx-502)+(i-1)*166,H-(touch and 82 or 112)) b.Size=vert and U(120,50) or U(156,56) end -- under the thumbs, between steering and pedals
+        head.Position=U((W-324)*.5,vert and self.below+4 or 71)
         if self.fitMessage then self:fitMessage() end
         map.Position=U(27,touch and (vert and H-437 or math.max(93,61/factor)) or H-200)
-        counter.Position=U(W-243,touch and H-451 or H-238)
         performance.Position=U((W-420)*.5,vert and 193 or 44)
         hint.Position=U((W-700)*.5,H-43)
         hint.Visible=not touch and not vert
-        left.Position=U(33,H-155)
-        pedals.Position=U(W-302,H-254)
         if self.onLayout then self.onLayout() end
     end
     function ui:cameraAvailable()
@@ -367,13 +397,15 @@ function UI.create(G,player,input,R,palette,action)
         if not self:cameraAvailable() then return false end
         -- Scaled HUD hit boxes also protect controls during the first layout and in the test player.
         local x,y=pos.X/self.scale,pos.Y/self.scale
-        local function inside(f,parent,h)
+        local function inside(f,parent,h,k)
+            k=k or 1
             if not f.Visible or parent and not parent.Visible then return false end
             local px=f.Position.X.Offset+(parent and parent.Position.X.Offset or 0)
             local py=f.Position.Y.Offset+(parent and parent.Position.Y.Offset or 0)
-            return x>=px and x<px+f.Size.X.Offset and y>=py and y<py+(h or f.Size.Y.Offset)
+            return x>=px and x<px+f.Size.X.Offset*k and y>=py and y<py+(h or f.Size.Y.Offset)*k
         end
-        if inside(left) or inside(pedals) or inside(controls,nil,92) or inside(hopBtn,controls) or inside(duty[1]) or inside(duty[2]) or inside(duty[3]) or inside(map) or inside(bench,head) then return false end
+        for _,list in ipairs({rowOne,rowTwo}) do for _,b in ipairs(list) do if inside(b,controls) then return false end end end
+        if inside(left,nil,nil,self.pedal) or inside(pedals,nil,nil,self.pedal) or inside(duty[1]) or inside(duty[2]) or inside(duty[3]) or inside(map) or inside(bench,head) then return false end
         -- Includes buttons belonging to the other HUD modules (phone, exit, prompts, etc.).
         local ok,hits=pcall(function() return gui.Parent:GetGuiObjectsAtPosition(pos.X,pos.Y) end)
         if ok and type(hits)=="table" then
@@ -469,7 +501,8 @@ function UI.create(G,player,input,R,palette,action)
         local size=words:GetTextSize(toast.Text,18,toast.Font,Vector2.new(room-40,400))
         local w,h=math.clamp(math.ceil(size.X)+44,220,room),math.max(50,math.ceil(size.Y)+26)
         banner.Size=U(w,h) toast.Size=U(w-36,h) toast.Position=U(18,0)
-        banner.Position=U((W-w)/2,self.portrait and 290 or 147)
+        self.toastY=self.portrait and (self.below or 223)+71 or 147
+        banner.Position=U((W-w)/2,math.max(self.toastY,self.toastLow or 0))
     end
     toast.TextWrapped=true
     function ui:message(text,seconds,now)
@@ -534,16 +567,19 @@ function UI.create(G,player,input,R,palette,action)
     end
     function ui:update(v,s,trial,score,now,dt)
         local vel=math.floor(math.abs(v.speed)+.5)
-        speed.Text=string.format("%03d",vel)
+        speed.Text=tostring(vel)
         gear.Text=v.speed<-.6 and "R" or vel<1 and "N" or tostring(v.gear)
-        tach.Text=string.format("%d RPM",math.floor(v.rpm*s.red/50)*50)
         local function tint(x) return color(x>.75 and 0xFF482D or x>.32 and 0xFFA42B or x>.012 and 0xFFDA89 or 0xABD4CB) end
         for i,b in ipairs(panels) do b.BackgroundColor3=tint(v.damage[i]) end
         for i,b in ipairs(wheels) do
             b.BackgroundColor3=tint(v.corners[i])
             b.BackgroundTransparency=v.corners[i]>.919 and .8 or 0
         end
-        damage.Text=v.failed and "ОТКАЗ" or string.format("ДВС  %d%%",math.floor(100*(1-(v.engine or 0))))
+        local hurt=v.failed or (v.engine or 0)>.02
+        damage.Text=v.failed and "ОТКАЗ" or hurt and string.format("ДВС  %d%%",math.floor(100*(1-(v.engine or 0)))) or ""
+        if not self.schematic then for i=1,6 do if v.damage[i]>.012 then hurt=true end end for i=1,4 do if v.corners[i]>.012 then hurt=true end end end
+        local sketch=hurt and not self.schematic if car.Visible~=sketch then car.Visible=sketch end
+        still_=vel<2 and still_+(dt or .03) or 0 moreLeft=math.max(0,moreLeft-(dt or .03)) fold(still_>.4 or moreLeft>0,still_>.4)
         damage.TextColor3=tint(v.failed and 1 or v.engine or 0)
         assist.Text=v.abs and "ABS" or v.tc and "TC" or ""
         local rpm=math.clamp(v.rpm*s.red/8500,0,1)
@@ -552,9 +588,17 @@ function UI.create(G,player,input,R,palette,action)
         needle.Position=U(103+math.sin(math.rad(deg))*90,103-math.cos(math.rad(deg))*90)
         for i,b in ipairs(revs) do b.BackgroundTransparency=i<=rpm*64+1 and 0 or i>55 and .31 or .63 end
         if now>self.toastUntil then banner.Visible=false end
+        if banner.Visible then -- R122: three modules write in the middle of the screen: the lines stand under one another
+            local low,goalLine,shopLine=0,G.arms and G.arms.goal and G.arms.goal.frame,G.shopLine
+            local news=G.arms and G.arms.goal and G.arms.goal.banner and G.arms.goal.banner.Parent
+            for _,line in ipairs({goalLine or false,news or false}) do if line and line.Visible then low=math.max(low,line.Position.Y.Offset+line.Size.Y.Offset+6) end end
+            if shopLine and shopLine.Visible then local inset=game:GetService("GuiService"):GetGuiInset().Y low=math.max(low,(type(inset)=="number" and inset or 58)+shopLine.Position.Y.Offset+shopLine.Size.Y.Offset+6) end
+            low=low/self.scale
+            if self.toastLow~=low then self.toastLow=low banner.Position=U(banner.Position.X.Offset,math.max(self.toastY or 147,low)) end
+        end
         local gate=trial.active and trial.gates[trial.next] or nil
         local dist=gate and math.sqrt((gate.x-v.x)^2+(gate.z-v.z)^2) or 0
-        local shown
+        local shown,bigLine
         bench.Visible=trial.bench==true and math.abs(v.speed)<=.5
         event.Visible=not bench.Visible
         goal.Visible=not bench.Visible
@@ -572,11 +616,16 @@ function UI.create(G,player,input,R,palette,action)
             local arrow=math.abs(angle)>2.24 and "РАЗВОРОТ" or angle<-.38 and "←  ВЛЕВО" or angle>.38 and "ВПРАВО  →" or "↑  ПРЯМО"
             goal.Text=arrow.."     "..math.floor(dist*.28).." М"
         else
-            local big,small,tint,left_ if G.career then big,small,tint,left_=G.career.line() end
+            local big,small,tint,left_ if G.career then big,small,tint,left_=G.career.line() end bigLine=big
             event.Text=big or string.format("%06d   ОЧКОВ",math.floor(score)) event.TextColor3=color(tint or ice)
             goal.Text=small or string.format("%.2f КМ     /     %s",v.distance*.00028,s.series)
             shown=left_
         end
+        -- R122: points and kilometres are no news on a quiet road: the plate comes with a job, a race, or points being made
+        if score~=self.scoreWas then self.scoreAt=self.scoreWas and now or self.scoreAt self.scoreWas=score end
+        local news=trial.bench or gate or bigLine or now-(self.scoreAt or -9)<4
+        if self.news~=(news and true or false) then self.news=news and true or false head.BackgroundTransparency=news and .62 or 1 end
+        if not news then event.Visible=false goal.Visible=false end
         fuse.Visible=shown~=nil if shown then fuse.Size=U(300*shown,3) end
         hint.Text=input.GamepadEnabled and "RT  ГАЗ    LT  ТОРМОЗ    X  РУЧНИК    Y  КАМЕРА    B  ДОМОЙ" or "WASD    /    ПРОБЕЛ   РУЧНИК     C   КАМЕРА     V   ОСМОТР     R   РЕМОНТ     G   ДОМОЙ     J   МУЗЫКА"
         if v.edge then zoneName.Text=R.zone(v.edge,v.at) else zoneName.Text=v.surface=="grass" and "ГАЗОН" or v.surface=="dirt" and "ГРУНТ" or "СВОБОДНАЯ ЕЗДА" end

@@ -8093,6 +8093,25 @@ do
     local net=module("Chase").graph(R) local e,t=net.locate(X-4386,300) assert(e and e.road.zone=="BLACKROCK ROAD" or e,"no road to the prison")
     S.gone(mate) J.gone(mate) table.remove(guestTestPlayers,table.find(guestTestPlayers,mate)) guestTestOutbox[mate]=nil H.profile[mate]=nil bag2:Destroy() gch:Destroy() pr.cash=cash0 pr.life=life0 player:SetAttribute("Wanted",0) report("SWAT104 PASS")
   end)
+  guard("speed122",function() -- R122: wind and tyres grow with the speed, cars of the street are heard as they go by
+    local X=R.origin player:SetAttribute("OnFoot",false) player:SetAttribute("InStore",false) player:SetAttribute("InApartment",false) player:SetAttribute("NoCar",false) index=1 spawn() place({x=X-640+13,y=0,z=1700,yaw=0}) mix.muted=false
+    local SS=REAL:GetService("SoundService") local function find(n) for _,s in ipairs(REAL:GetDescendants()) do if s:IsA("Sound") and s.Name==n then return s end end end
+    local W,T_=find("Wind"),find("Tread") assert(W and T_,"no channels") local t0=os.clock() while not(W.IsLoaded and T_.IsLoaded) and os.clock()-t0<15 do wait_(.3) end report("SPEED122 loaded",W.IsLoaded,T_.IsLoaded,W.TimeLength,W.PlaybackRegionsEnabled)
+    local last=-1 for _,inside in ipairs({false,true}) do for _,k in ipairs({0,40,90,150,220}) do for i=1,14 do v.speed=k mix:tick(spec,v,.05,inside,false) end report("SPEED122",inside and "cabin" or "outside",k,"wind",string.format("%.3f",W.Volume),"tyres",string.format("%.3f",T_.Volume),"old",string.format("%.3f",find("Velocity").Volume)) end end
+    local cars={} for i=1,3 do cars[i]={x=v.x+8,z=v.z-30-40*i,y=0,yaw=math.pi,velocity=60,obj=true} end mix.passed=0 for f=1,90 do v.speed=120 for _,c in ipairs(cars) do c.z+=180*.0333 end mix:traffic(cars,v,.0333) end report("SPEED122 cars heard",mix.passed) assert(mix.passed==3,"a car passed in silence") mix.muted=true mix:traffic(cars,v,.03)
+    v.speed=0 mix.muted=false for i=1,20 do mix:tick(spec,v,.05,false,false) end assert(W.Volume<.01 and T_.Volume<.01,"wind while standing")
+  end)
+  guard("hud122",function() -- R122: the screen while driving, as pictures on five screens: calm, wanted with radio and hopping car, hidden, standing still
+    local shot,pics=shooter() local X=R.origin player:SetAttribute("OnFoot",false) player:SetAttribute("InStore",false) player:SetAttribute("InApartment",false) player:SetAttribute("NoCar",false) player:SetAttribute("Wanted",0)
+    local function drive(k) place({x=X-640+13,y=0,z=1700,yaw=0}) v.speed=k v.gear=3 v.rpm=.6 end
+    index=1 spawn() H.profile[me].cash=1023503 player:SetAttribute("Cash",1023503) if G.life then G.life.taught=true end
+    for _,q in ipairs({{"land",1180,820},{"phone",844,390},{"small",568,320},{"port",390,844},{"pro",1376,1032}}) do VIEW=Vector2.new(q[2],q[3]) ui:layout(q[2],q[3]) frames(3) G.placeExit() G.placeCash()
+      ui:hopButton(false) player:SetAttribute("Wanted",0) drive(120) for i=1,8 do v.speed=120 frames(2) end shot(q[1].."_drive")
+      ui:hopButton(true,0) player:SetAttribute("Wanted",4) if G.radio then G.radio.tune(module("Radio").stations[2]) end ui:message("ПЕРЕВЕРНУЛИСЬ   •   ГАЗ ИЛИ РУЛЬ: ВСТАТЬ НА КОЛЁСА",9,os.clock()+0) for i=1,10 do v.speed=120 frames(3) end shot(q[1].."_wanted")
+      player:SetAttribute("Wanted",0) v.speed=0 for i=1,10 do v.speed=0 frames(3) end ui:hopButton(true,1) report("HUD122 open standing",q[1],ui.spread) assert(ui.spread==true,"the second row stays shut") shot(q[1].."_stand") ui:hopButton(false)
+    end
+    if G.radio then pcall(G.radio.tune,nil) end VIEW=Vector2.new(844,390) _G.DUMP=table.concat(pics,"\n") report("HUD122 pictures",#pics)
+  end)
   guard("swatui104",function() -- pictures: duty in the car, orders, the net, the fear, the panel of a prisoner, the page of the phone
     local shot,pics=shooter() local X=R.origin local pr=H.profile[me] local life0=pr.life pr.life={swat={x=2100,n=7,j=1}} local S=H.atelier.swat local K=G.swat
     index=1 spawn() place({x=X-640+13,y=0,z=1500,yaw=0}) player:SetAttribute("Wanted",0) player:SetAttribute("Peace",nil) player:SetAttribute("OnFoot",false) player:SetAttribute("InApartment",false) player:SetAttribute("InStore",false) player:SetAttribute("NoCar",false) frames(6) S.marked[me]=nil assert(S.start(me)) for i,m in ipairs(Motors) do if m.id=="unit9_pursuit" then index=i end end spawn() place({x=X-640+13,y=0,z=1500,yaw=0}) wait_(.6) S.on[me].payAt=1e9 wait_(1.2)

@@ -276,7 +276,7 @@ function Venues.connect(G,R,player,folder,store,ui)
         Instance.new("UICorner",b).CornerRadius=UDim.new(0,9)
         return b
     end
-    local info=caption("TextLabel",83,272,32)
+    local info=caption("TextLabel",83,272,32) G.shopLine=info -- R122: Display puts its own line below this one
     local gauge=Instance.new("Frame")
     gauge.AnchorPoint=Vector2.new(0,1) gauge.Position=UDim2.fromScale(0,1)
     gauge.BorderSizePixel=0 gauge.BackgroundColor3=G.color(0xFFB05D) gauge.Parent=info

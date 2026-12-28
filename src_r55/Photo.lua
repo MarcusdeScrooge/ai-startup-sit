@@ -70,7 +70,7 @@ function Photo.new(c)
             local h=max(44,e.Size.Y.Offset)
             open.AnchorPoint=Vector2.new(1,0) open.Size=UDim2.fromOffset(small and 84 or 110,h)
             local f=min(ui.w/1240,ui.h/736)
-            open.Position=UDim2.fromOffset(ui.hopOn and not ui.portrait and ui.w-402*f or ex-e.Size.X.Offset-8,ey) -- left of the whole row when the suspension has its button there
+            local x=ex-e.Size.X.Offset-8 if x-open.Size.X.Offset<8 then open.Position=UDim2.fromOffset(ex,ey+e.Size.Y.Offset+8) else open.Position=UDim2.fromOffset(x,ey) end -- R122: no room on the left: below it
         end
         open.TextSize=small and 14 or 16
     end
