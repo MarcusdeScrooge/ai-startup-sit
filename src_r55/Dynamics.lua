@@ -433,6 +433,7 @@ function D.upright(v,b)
     v.dy=0 v.airborne=false v.grade=0 v.obstacle=nil v.gear=1 v.shift=0
     v.tumble=nil v.tipTime=0
 end
+D.WEIGHT=38 -- 3.6 studs are a metre
 function D.step(R,s,v,gas,steering,lock,h)
     v.design=s v.mid=s.name=="VETRA" or s.name=="ORBIT"
     v.temp=clamp((v.temp or 0)+h*((v.radiator or 0)*math.abs(gas)*.047-.009),0,1)
@@ -458,7 +459,7 @@ function D.step(R,s,v,gas,steering,lock,h)
     local slipping=lock and speed>19
     local b=v.ballistic
     local rack=clamp(v.rack+(v.toe+(b and b.bias or 0))*min(1,speed/28),-1,1)
-    local grip=s.grip*(v.surface=="grass" and .56 or v.surface=="dirt" and .71 or v.surface=="paving" and .9 or 1)*max(.52,1-.085*v.limp-.15*v.worst)
+    local grip=s.grip*(v.surface=="grass" and .56 or v.surface=="sea" and .4 or v.surface=="dirt" and .71 or v.surface=="paving" and .9 or 1)*max(.52,1-.085*v.limp-.15*v.worst)
     if v.patch then
         local sum,front,rear=0,0,0
         local transfer=clamp(v.pitch*1.88,-.24,.24)
@@ -506,8 +507,20 @@ function D.step(R,s,v,gas,steering,lock,h)
     local force=gas*push
     if braking then force=gas*(v.abs and 88 or 91)*(s.brake or 1)*(1-(v.brakeLoss or 0))*grip end -- worn brakes hurt at any pedal depth
     local drag=2.65+(v.surface=="grass" and 12 or v.surface=="dirt" and 7 or 0)*min(1,speed/20)+(v.drag+(b and b.drag or 0))*min(1,speed/36)+speed*.017+9.3*(speed/s.top)^2+speed*slip*.37+(lock and 43 or 0)
-    local pull=force-clamp(v.grade,-.21,.21)*34
-    if abs(gas)<.025 and speed<.6 then pull=0 end
+    -- R124: on the hills a car has weight. Uphill it pulls the car back, downhill it pushes; the wheels push no harder than the soil holds
+    -- (about 32 degrees on grass, nothing climbs steeper), soft ground eats the speed of a racing car. It used to climb at 370 km/h.
+    local pull
+    if v.hill then
+        local a=math.atan(v.grade) local mu=v.surface=="grass" and .62 or v.surface=="dirt" and .72 or v.surface=="sea" and .3 or 1.6
+        if not braking and v.surface~="asphalt" and v.surface~="paving" then
+            local hold=58*mu*math.cos(a)*min(1.15,s.grip or 1)
+            if abs(force)>hold then if speed<34 and abs(gas)>.5 then v.slide=max(v.slide,.34) end force=clamp(force,-hold,hold) end
+            drag+=speed*.10+speed*speed*.0011
+        end
+        pull=force-D.WEIGHT*sin(a)
+        if lock and abs(v.speed)<2 and D.WEIGHT*abs(sin(a))<58*mu then pull=0 end -- the hand brake holds a parked car
+    else pull=force-clamp(v.grade,-.21,.21)*34 end
+    if abs(gas)<.025 and speed<.6 and not (v.hill and abs(v.grade)>.16) then pull=0 end
     if v.airborne then pull=0 drag=1+speed*.01 end -- no wheel touches the road
     v.speed=v.speed+pull*h
     if abs(v.speed)<=h*drag or (braking and prev*v.speed<0) then v.speed=0
@@ -529,6 +542,13 @@ function D.step(R,s,v,gas,steering,lock,h)
             v.slide=max(v.slide,clamp(k/40,0,1))
         end
     end
+    if v.hill and not v.airborne then -- R124: across a slope the weight pulls sideways: tyres hold it up to a point, then the car slides down and, steeper still, rolls
+        local c=math.atan(v.camber or 0) local mu=v.surface=="grass" and .50 or v.surface=="dirt" and .58 or v.surface=="sea" and .4 or 1.25
+        local over=D.WEIGHT*abs(sin(c))-46*mu*math.cos(c)*(slipping and .7 or 1)
+        if over>0 then local q=(c>0 and -1 or 1)*(over+48)*h v.kx,v.kz=(v.kx or 0)+cos(v.yaw)*q,(v.kz or 0)+sin(v.yaw)*q end
+        v.lean=abs(c)>.80 and (v.lean or 0)+h or 0
+        if v.lean>.22 then local side=c>0 and -1 or 1 local vx,vz=D.velocity(v) v.lean=0 D.tumble(v,s,{vx=vx+cos(v.yaw)*side*6,vz=vz+sin(v.yaw)*side*6,trip=.5,roll=side*2.4,vy=0}) return true end
+    end
     local slope=0
     if R.space then slope=R.space.resolve(v,D,h,x0,z0,s) end
     local e,gap,t=R.near(v.x,v.z)
@@ -538,13 +558,14 @@ function D.step(R,s,v,gas,steering,lock,h)
         v.y=e.a.y+e.grade*t
     end
     local accel=clamp((v.speed-prev)/h,-110,90)
-    v.grade=mix(v.grade,slope,h*17)
+    v.grade=mix(v.grade,slope,h*(v.hill and v.airborne and 2.4 or 17)) -- R124: in the air the nose sinks slowly
+    local bank=v.hill and math.atan(v.camber or 0) or v.camber or 0
     -- R53: the body hangs on springs: it squats on the gas, dives on the brakes, leans in the corners and settles with one
     -- soft swing instead of sliding into place (the load on the tyres still uses the old, calmer figures).
     v.pitchVel=(v.pitchVel or 0)+((clamp(accel*.00066,-.054,.036)-v.pitch)*88-(v.pitchVel or 0)*11)*h
     v.pitch=v.pitch+v.pitchVel*h
     v.rollRate=v.rollRate*math.exp(-h*9.5)
-    v.rollVel=(v.rollVel or 0)+((clamp(rate*prev*.00076,-.098,.098)+(v.camber or 0)-v.roll)*76-(v.rollVel or 0)*10.5)*h
+    v.rollVel=(v.rollVel or 0)+((clamp(rate*prev*.00076,-.098,.098)+bank-v.roll)*76-(v.rollVel or 0)*10.5)*h
     v.roll=v.roll+(v.rollVel+v.rollRate)*h
     v.distance=v.distance+speed*h
     v.bob=mix(v.bob,(.021*math.sin(v.distance*.151)+.013*math.sin(v.distance*.047+1.3))*min(1,speed/90),h*10.2)
@@ -552,7 +573,7 @@ function D.step(R,s,v,gas,steering,lock,h)
         local rear=i%2==0
         local phase=v.distance+(rear and -s.axle or s.axle)
         local bump=sin(phase*.15+i%3)*.016+sin(phase*.49)*.012
-        local ride=(v.contacts and clamp(v.contacts[i]-v.y,-.16,.16) or 0)+bump*min(1,speed/90)+v.roll*(i<3 and 1 or -1)*.92+v.pitch*(rear and 1 or -1)*1.12
+        local ride=(v.contacts and clamp(v.contacts[i]-v.y,-.16,.16) or 0)+bump*min(1,speed/90)+(v.roll-(v.hill and bank or 0))*(i<3 and 1 or -1)*.92+v.pitch*(rear and 1 or -1)*1.12
         local a=(ride-v.suspension[i])*184-v.damping[i]*21
         v.damping[i]=v.damping[i]+a*h
         v.suspension[i]=clamp(v.suspension[i]+v.damping[i]*h,-.13,.13)

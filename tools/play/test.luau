@@ -5560,7 +5560,7 @@ do
     -- where the sun stands: hour by hour for several latitudes (x = along the cross streets, z = along the avenues)
     local L=game:GetService("Lighting")
     local lat0,clock0=L.GeographicLatitude,L.ClockTime
-    for _,lat in ipairs({0,23.5,35,41,50,58,66,-41}) do
+    for _,lat in ipairs({0,23.5,35,41,50,58,66,74,80,86,90,-41}) do
       L.GeographicLatitude=lat local o={}
       for _,h in ipairs({5,5.5,6,6.5,7,8,9,10,11,12,13,14,15,16,17,17.5,18,18.5,19}) do L.ClockTime=h local d=L:GetSunDirection() o[#o+1]=string.format("%.1f:%.2f,%.2f,%.2f",h,d.X,d.Y,d.Z) end
       report("lat",lat,table.concat(o," "))
@@ -7969,6 +7969,29 @@ do
     local shot,pics=shooter() index=1 spawn() VIEW=Vector2.new(1376,1032) place({x=R.origin-3690,y=0,z=1700,yaw=0}) frames(20) wait_(1) shot("radar_island") G.life.open() frames(10) wait_(1) shot("map_city")
     local M_=G.life.mapObject() if M_ and M_.zoomBy then M_.zoomBy(.1) frames(6) shot("map_far") M_.zoomBy(20) frames(3) if M_.glide then M_.glide(R.origin-3960,1500,.9) local t=os.clock() while os.clock()-t<1.6 do frames(1) task.wait() end end shot("map_island") end
     report("MAPSHOT") _G.DUMP=table.concat(pics,"\n")
+  end)
+  guard("gravity124",function() -- R124: weight on the hills: rolls down, climbs slower, does not climb a wall, slides sideways, jumps over a crest, drives into the sea, hits trees
+    local H_=module("Hills") local X=R.origin index=1 for i,m in ipairs(Motors) do if m.id=="bolide" then index=i end end spawn() player:SetAttribute("OnFoot",false) player:SetAttribute("NoCar",false) flow.enabled=false player:SetAttribute("Wanted",0) G.effects=true
+    local function slope(x,z) return (H_.height(x+4,z)-H_.height(x-4,z))/8,(H_.height(x,z+4)-H_.height(x,z-4))/8 end
+    -- places with an even slope of the wanted steepness round them
+    local function find(want,far) local best,bd for x=-1700,1700,23 do for z=-4100,-2300,23 do local gx,gz=slope(x,z) local g=math.sqrt(gx*gx+gz*gz) if math.abs(g-want)<.05 then local dx,dz=gx/g,gz/g local bad=0 for k=-far,far,8 do local hx,hz=slope(x+dx*k,z+dz*k) bad=math.max(bad,math.abs(hx-gx)+math.abs(hz-gz)) local d=H_.road(x+dx*k,z+dz*k) if d and d<8 or H_.height(x+dx*k,z+dz*k)<4 then bad=9 end end if not bd or bad<bd then best,bd={x=x,z=z,dx=dx,dz=dz,g=g},bad end end end end return best,bd end
+    local function put(x,z,fx,fz,speed) place({x=X+x,y=H_.height(x,z),z=z,yaw=math.atan2(fx,-fz)}) v.y=H_.height(x,z) v.kx=nil v.kz=nil v.twist=0 v.dy=0 v.under=nil v.rise=0 v.tumble=nil v.airborne=false flow.protect=flow.time+60 frames(3) v.speed=speed or 0 v.travel=v.yaw end
+    for _,g in ipairs({.25,.45,.7,.95}) do local q,b=find(g,g>.6 and 18 or 30) if q then
+      put(q.x,q.z,-q.dx,-q.dz,0) local d0=v.speed frames(45,1/60) local roll=v.speed
+      put(q.x-q.dx*24,q.z-q.dz*24,q.dx,q.dz,20) down[Enum.KeyCode.W]=true frames(60,1/60) down[Enum.KeyCode.W]=nil local climb=v.speed
+      put(q.x,q.z,-q.dz,q.dx,30) local x0,z0,y0=v.x,v.z,v.y local worst=0 for i=1,60 do v.speed=math.max(v.speed,25) frames(1,1/60) worst=math.max(worst,math.abs(v.roll)) if v.tumble then break end end local side=((v.x-x0)*q.dx+(v.z-z0)*q.dz)
+      report("GRAVITY slope",string.format("%.2f (even to %.2f): let go, after .75 s %.0f studs a second; with gas from 20 up the hill after 1 s %.0f; along the slope: slid %.1f, body leans %.2f of %.2f, rolls over %s",q.g,b,roll,climb,side,worst,math.atan(q.g),tostring(v.tumble~=nil))) else report("GRAVITY no slope",g) end end
+    -- the top speed on grass, on the flattest long piece
+    local q=find(.06,40) if q then put(q.x,q.z,-q.dz,q.dx,150) local a,air=v.speed,0 down[Enum.KeyCode.W]=true for i=1,240 do frames(1,1/60) if v.airborne then air+=1 end end down[Enum.KeyCode.W]=nil report("GRAVITY grass from 150 after 4 s",string.format("%.0f, in the air %d of 240",v.speed,air)) end
+    -- over the ridge at full speed
+    for _,z in ipairs({-3000,-3300,-3600}) do local bx,bh=0,-9 for x=-1500,1500,10 do local h=H_.height(x,z) if h>bh then bx,bh=x,h end end put(bx-190,z,1,0,130) local top,air,hard,far,s0=0,0,0,0,v.serial for i=1,300 do frames(1,1/60) local g=R.space.sample(v.x,v.z) or 0 top=math.max(top,v.y-g) far=math.max(far,-(v.y-g)) if v.airborne then air+=1 end if v.tumble then break end end
+      report("GRAVITY crest z",z,string.format("top %.0f high; %.1f above the ground at most, %d frames in the air, %.1f under it, blows %d (%s), speed left %.0f, rolls %s",bh,top,air,far,v.serial-s0,v.hit and tostring(v.hit.kind) or "-",v.speed,tostring(v.tumble~=nil))) end
+    -- into the sea
+    put(1700,-3000,1,0,60) local deep=0 for i=1,420 do down[Enum.KeyCode.W]=i<200 or nil frames(1,1/60) deep=math.min(deep,v.y) end down[Enum.KeyCode.W]=nil report("GRAVITY sea",string.format("at %.0f, height %.1f, deepest %.1f, speed %.0f, on %s",v.x-X,v.y,deep,v.speed,tostring(v.surface)))
+    -- a tree
+    put(300,-3100,1,0,0) for i=1,200 do frames(2,1/30) task.wait(.03) if G.hills.wood and #G.hills.wood>10 then break end end local tree for _,e in ipairs(G.hills.wood or {}) do if e.h>14 then local d=(e.x-300)^2+(e.z+3100)^2 local gx,gz=slope(e.x,e.z) if math.abs(gx)+math.abs(gz)<.5 and (not tree or d<tree.d) then tree={x=e.x,z=e.z,d=d} end end end
+    if tree then put(tree.x-26,tree.z,1,0,90) local s0=v.serial for i=1,60 do frames(1,1/60) end report("GRAVITY tree: blows",v.serial-s0,"speed left",math.floor(v.speed),"passed",v.x-X>tree.x+4) assert(v.serial>s0,"through the tree") else report("GRAVITY no tree") end
+    flow.enabled=true report("GRAVITY124 PASS")
   end)
   guard("lap120",function() -- R120: the circuit in place of the rides: the way in, a lap, the clock, the money
     local V=Vector3.new local L,Luna=G.luna,module("Luna") local X=R.origin local S=H.atelier.luna assert(L and S and not Luna.RIDES,"no circuit") local pr=H.profile[me] flow.enabled=false player:SetAttribute("Wanted",0) local P=Luna.LAP

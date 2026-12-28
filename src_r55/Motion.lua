@@ -247,7 +247,7 @@ function Motion.new(c)
     local function wheels(rig,on,v,vel)
         if not rig or not rig.smoke then return end
         local wet=G.wet
-        if not rig.spray and on and (wet or v.surface=="grass" or v.surface=="dirt") then
+        if not rig.spray and on and (wet or v.surface=="sea" or v.surface=="grass" or v.surface=="dirt") then
             rig.spray={}
             for _,s in ipairs(rig.smoke) do
                 if s.Parent then
@@ -260,7 +260,7 @@ function Motion.new(c)
         end
         if rig.spray then
             local loose=v.surface=="grass" or v.surface=="dirt"
-            local rate=on and vel>.12 and (loose and 26 or G.wet and 34 or wet and 9 or 0)*min(1,vel*1.8)*(({0,.6,1,1.3})[G.quality or 2]) or 0
+            local rate=on and vel>.04 and v.surface=="sea" and 60 or on and vel>.12 and not v.airborne and (loose and 26 or G.wet and 34 or wet and 9 or 0)*min(1,vel*1.8)*(({0,.6,1,1.3})[G.quality or 2]) or 0
             rate=math.floor(rate)
             if rig.sprayRate~=rate or rig.sprayLoose~=loose then
                 rig.sprayRate,rig.sprayLoose=rate,loose

@@ -96,7 +96,7 @@ end
 function Hills.inside(x,z) return z<-1570 and z>-4430 and x>-2200 and x<2200 end
 function Hills.ground(x,z) -- what a car stands on: height, kind
     for _,q in ipairs(Hills.DECKS) do local l=q.low if x>l.x0 and x<l.x1 and z>l.z0 and z<l.z1 and Hills.at and Hills.at()<q.y-3 then return l.y,"paving" end if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end
-    local d,y,_,flat=Hills.road(x,z) if d and flat and d>.2 and d<6.6 then return .4,"paving" end if d and d<=1.5 then return y,"asphalt" end if Hills.onView(x,z) then return Hills.VIEW.y+.08,"asphalt" end for _,q in ipairs(Hills.FLOORS) do if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end local h=Hills.height(x,z) if h<-4 then return nil end return h,"grass"
+    local d,y,_,flat=Hills.road(x,z) if d and flat and d>.2 and d<6.6 then return .4,"paving" end if d and d<=1.5 then return y,"asphalt" end if Hills.onView(x,z) then return Hills.VIEW.y+.08,"asphalt" end for _,q in ipairs(Hills.FLOORS) do if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end local h=Hills.height(x,z) if h<-4 then if h>-17 and z<-2160 then return h,"sea" end return nil end return h,"grass"
 end
 -- ------------------------------------------------------------------------------------------------ the server pours the land
 -- One level lawn of plain parts for the suburb, terrain for the hills and the shores. Under the skin the ground is filled with whole blocks,
@@ -111,12 +111,12 @@ function Hills.soil(x,z,h,steep,d) -- what grows there
     local n=noise(x,z)
     if steep>1.05-.25*n then return M.Rock end
     if steep>.72 then return n>.5 and M.Ground or M.Rock end
-    if z<-2300 then if n>.66 then return M.Ground elseif n<.3 then return M.LeafyGrass end end
+    if z<-2300 then if n>.86 then return M.Ground elseif n<.34 then return M.LeafyGrass end -- R124: fewer brown patches end
     return M.Grass
 end
 function Hills.pour(X,breathe)
     local T=workspace.Terrain local Water,Air=M.Water,M.Air local L=Hills.LAND local SIZE=128 local N=SIZE/4 local LOW=-32
-    T:SetMaterialColor(M.Grass,Color3.fromRGB(112,110,70)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(86,94,56)) T:SetMaterialColor(M.Ground,Color3.fromRGB(138,118,86)) T:SetMaterialColor(M.Rock,Color3.fromRGB(128,118,106)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
+    T:SetMaterialColor(M.Grass,Color3.fromRGB(104,102,64)) T:SetMaterialColor(M.LeafyGrass,Color3.fromRGB(88,92,56)) T:SetMaterialColor(M.Ground,Color3.fromRGB(122,106,78)) T:SetMaterialColor(M.Rock,Color3.fromRGB(128,118,106)) T:SetMaterialColor(M.Sand,Color3.fromRGB(204,188,154))
     -- the sea round it, from quay to quay
     for x=-4664,4663,1024 do for z=-4728,-1573,512 do local a,b=min(x+1024,4664),min(z+512,-1572) T:FillBlock(C(X+(x+a)/2,-10,(z+b)/2),V(a-x,8,b-z),Water) end end breathe()
     local lawn=Hills.LAWN local H={}

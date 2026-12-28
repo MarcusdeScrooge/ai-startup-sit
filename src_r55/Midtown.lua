@@ -629,7 +629,7 @@ function NY.build(G,R,folder,progress)
             ground(i*1960,z,1960,1522.5,-.4,0x64666A,stone)
             if i~=0 then
                 -- R55: the river is real water (server, module Water); here only its dark bed and the foot of the quay wall
-                ground(i*3800,z,1720,1522.5,-13.4,0x2C4750,M.SmoothPlastic)
+                ground(i*3800,z,1720,1522.5,-13.4,0x436977,M.SmoothPlastic)
                 P(folder,C(X+i*2938,-9.6,z),4,9,1522.5,0x565A58,stone)
                 ground(i*2890,z,100,1522.5,-.05,0x98958D,stone)
                 if i==1 then continue end
