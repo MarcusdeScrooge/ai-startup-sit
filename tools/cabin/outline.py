@@ -17,7 +17,9 @@ def get(car):
     G=(m['tc']==ord('G')).astype(np.uint8); top=m['top']
     if car=='serafina':   # R82: its side glass touches the windscreen: only the pane itself counts
         import rt; T=[p['v'][p['f']] for p in sect.bodies.load(car) if p['name'].startswith('SG36')]; S=rt.Scene(np.concatenate(T)); X_,Z_=np.meshgrid(xs,zs,indexing='ij'); i_,t_,_=S.trace(np.stack([X_.ravel(),np.full(X_.size,9.),Z_.ravel()],1),np.tile([0,-1.,0],(X_.size,1))); G&=((i_>=0).reshape(X_.shape)&(np.abs((9.-t_).reshape(X_.shape)-top)<.06)).astype(np.uint8)
-    if car=='bastion': G=cv2.morphologyEx(G,cv2.MORPH_CLOSE,np.ones((61,1),np.uint8)) # R89: a screen of two panes
+    if car=='agerra': G=cv2.morphologyEx(G,cv2.MORPH_CLOSE,np.ones((9,1),np.uint8)) # R101: one wiper stands in the middle
+    if car=='kyber': X_,Z_=np.meshgrid(xs,zs,indexing='ij'); G&=((Z_>-5.7)&(Z_<-2.85)&(np.abs(X_)<2.0+(-2.85-Z_)*.17)).astype(np.uint8) # one pane from the nose to the roof: the part in front of the driver
+    if car in ('bastion','bars'): G=cv2.morphologyEx(G,cv2.MORPH_CLOSE,np.ones((61,1),np.uint8)) # R89: a screen of two panes
     # windscreen: the glass blob crossing x=0 nearest to the front
     c0=np.argmin(np.abs(xs)); n,lab=cv2.connectedComponents(cv2.morphologyEx(G,cv2.MORPH_OPEN,np.ones((3,3),np.uint8)),connectivity=4)
     best=None
@@ -53,6 +55,7 @@ def get(car):
     SG=(m['sc']==ord('G')).astype(np.uint8); side=m['side']; Zs,Ys=np.meshgrid(zs,ys)
     SG=cv2.morphologyEx(cv2.morphologyEx(SG,cv2.MORPH_OPEN,np.ones((3,3),np.uint8)),cv2.MORPH_CLOSE,np.ones((5,5),np.uint8))
     SG[(Zs<O.z0-.2)|(Ys<1.8)]=0
+    if car in ('kyber','agerra'): SG[Zs<dict(kyber=-5.,agerra=-1.45)[car]]=0 # R101: the side ends of the windscreen are not windows
     # the windscreen itself is seen from the side as well: glass that is far inside of the body side is not a side window
     n,lab,st,_=cv2.connectedComponentsWithStats(SG,connectivity=4); wins=[]
     for k in range(1,n):

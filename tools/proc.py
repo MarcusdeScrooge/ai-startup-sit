@@ -57,7 +57,7 @@ def build(info,merged,engine='front',exhaust=True):
     xin=max(1.0,min(track-rad*.72,W*.62))
     def bay(z0,z1):
         top=min(top_at(z0,z1,xin),H*.72)-.28
-        ylo=rad*.62
+        ylo=rad*.62+info.get('lift',0)
         span=z1-z0
         # firewall and inner wings carry the (darkened) body colour
         add('N','808080',_box([0,(ylo+top)/2,z1],[W*1.7,top-ylo,.12]))
@@ -102,7 +102,7 @@ def build(info,merged,engine='front',exhaust=True):
     else:
         # rear engine (flat six) under the rear lid, front boot
         z0=axle-rad*.2; z1=rear-.95
-        top,ylo,span=min(top_at(z0,z1,xin),H*.7)-.3,rad*.62,z1-z0
+        top,ylo,span=min(top_at(z0,z1,xin),H*.7)-.3,rad*.62+info.get('lift',0),z1-z0
         add('N','808080',_box([0,(ylo+top)/2,z0],[W*1.7,top-ylo,.12]))
         add('U','16181b',_box([0,ylo-.1,(z0+z1)/2],[xin*2+.4,.1,span*.98]))
         add('E','2b2e33',_box([0,ylo+(top-ylo)*.3,(z0+z1)/2],[xin*1.5,(top-ylo)*.55,span*.6]))
@@ -114,7 +114,7 @@ def build(info,merged,engine='front',exhaust=True):
         add('N','808080',_box([0,(rad*1.0+H*.5)/2,fz1],[W*1.6,H*.5-rad,.12]))
         tunnel_z=(-axle+rad,axle-rad*.4)
     # floor pan, tunnel, sills, fuel tank
-    fy=rad*.55
+    fy=rad*.55+info.get('lift',0) # R101: a lifted car carries its floor higher
     zf0,zf1=-axle+rad*1.15,axle-rad*1.15
     add('U','1c1e22',_box([0,fy,(zf0+zf1)/2],[W*1.7,.12,zf1-zf0]))
     add('U','1c1e22',_box([0,fy+.35,(tunnel_z[0]+tunnel_z[1])/2],[.9,.7,abs(tunnel_z[1]-tunnel_z[0])]))

@@ -59,7 +59,7 @@ def simple(c,car,door):
         P=np.asarray(p['P'],float); s=p['src']; a,d=AREA(P),DIAG(P); z=P[...,2]
         if p['group']=='W':
             if d>.30 and a>.012: put(P,p['flip'],'H',.010 if d>1 else .02,1.5)
-        elif s=='shellwork':
+        elif s=='shellwork' and not c.S.get('open'):
             if p['nr'] in (0,1): # the lining of the pillars from above the dash on: its foot would stand outside of the glass
                 j=[i for i in range(len(P)) if P[i,:,1].min()>c.yd+.30]
                 if len(j)>1: put(P[j[0]:],p['flip'],'I',.03,.5)
@@ -109,7 +109,7 @@ def simple(c,car,door):
                 if h>y0-.012 or h<c.floor+1.: break
                 line.append((z,h,.88)); y0=h; z+=.15
             K2.add(np.array([[V(x*W*(q if i<3 else .80),y-(.16*x*x if i>=3 else 0),z) for x in (-1,-.5,0,.5,1)] for i,(z,y,q) in enumerate(line)]),'soft',c.SOFT,out='eye'); info['shelf']=[float(line[0][0]),float(line[-1][0]),float(ys)]
-        zr=ds['rear']-.75; yf=c.floor+.55 # the floor of the boot, where one looks past the shelf
+        zr=ds['rear']-(2.5 if car=='bars' else .75); yf=c.floor+.55 # the floor of the boot, where one looks past the shelf
         K2.add(np.array([[V(-W*.92,yf,bench+1.9),V(W*.92,yf,bench+1.9)],[V(-W*.86,yf,zr),V(W*.86,yf,zr)]]),'fabric','2A2C30',out='eye')
         f=c.floor+.01; K2.add(np.array([[V(-W,f,c.zr-.1),V(W,f,c.zr-.1)],[V(-W,f,bench+.2),V(W,f,bench+.2)]]),'fabric',c.CARP,out='eye')
     for p in K2.P: keep.append(dict(wall=info.get('wall') and np.ptp(p['P'][...,2])<.01 and p['P'][...,2].min()>c.ez,P=thin(p['P'],.035),flip=p['flip'],what='I',dens=.6 if bench is not None else .4,own=p))
@@ -120,6 +120,7 @@ def simple(c,car,door):
             if k.get('wall'): k['P'][...,1]=np.minimum(k['P'][...,1],k['P'][:,::-1,1])
     for k in keep:
         if k['what']=='D': k['P']=c.tuck(k['P'],.12)
+        if k['what']=='D' and car=='bars': k['P']=k['P']*[.975,1,1] # its door leans in over the belt
     c.K=old; info['bench']=bench
     if car in RACE: info['wall']=min(zb-.4,c.ez+4.6)
     return keep,info

@@ -11,7 +11,7 @@ class Cabin:
     def __init__(c,car):
         c.car=car; c.S=S=STYLE[car]; c.sh=sh=shell.get(car); c.O=O=sh.O; E,yc,zc,roof=shell.eye(sh); c.E=E; c.ex=-E[0]; c.ey,c.ez=E[1],E[2]; c.K=K=k3.Kit(E); c.meta=dict(eye=[round(float(t),3) for t in E]); c.marks={}
         c.tilt=math.radians(S.get('tilt',22)); c.hub=V(E[0],E[1]-S.get('drop',1.24),E[2]-S.get('reach',1.75)); c.n=V(0,math.sin(c.tilt),math.cos(c.tilt)); c.zf=c.hub[2]-S.get('gap',.46); c.yc=lambda x:float(O.ws(x,O.zlo(x)))
-        c.yd=min(c.yc(0)+S.get('rise',0),c.ey-.70); c.yh=c.ey-.585; c.floor=max(O.info.get('rad',1.2)*.62,c.ey-3.75); c.cons=c.ey-S.get('cons',1.93); c.rear=S.get('rear',True)
+        c.yd=min(c.yc(0)+S.get('rise',0),c.ey-.70); c.yh=c.ey-.585; c.floor=max(O.info.get('rad',1.2)*.62,c.ey-3.75,S.get('floor',0)); c.cons=c.ey-S.get('cons',1.93); c.rear=S.get('rear',True)
         c.hwz=lambda z:float(sh.side(np.array(z),sh.belt(np.array(z))))-.06; c.belt=lambda z:float(sh.belt(np.array(float(z))))
     # half width of the cabin at the belt, by z
     def W(c,z): return c.hwz(max(z,c.sh.wins[0]['z0']-.3))
@@ -41,7 +41,7 @@ class Cabin:
             if z<=zt and yl>yu-.05: a=V(xl,yu-.05,z)
             m=(a+b)/2; d=b-a; nn=unit(V(d[1],-d[0],0)); nn=nn if nn[0]>0 else -nn; L=np.linalg.norm(d); bul=min(.085,.03+.14*L)*S.get('pilfat',1.)
             prof=[a-nn*.03,a+nn*.035,a+d*.12+nn*bul*.8,m+nn*bul,b-d*.12+nn*bul*.8,b+nn*.035,b-nn*.03]; rows.append(prof); c.rail.append(prof[5])
-        rows=np.array(rows); K.add(rows,'fabric' if S.get('suedehead') else 'soft',pil,tex='suede' if S.get('suedehead') else 'cloth',out='eye',mirror=True,crease=60,dens=.8,cast=False,ao=.55); c.A_rows=rows
+        rows=np.array(rows); S.get('open') or K.add(rows,'fabric' if S.get('suedehead') else 'soft',pil,tex='suede' if S.get('suedehead') else 'cloth',out='eye',mirror=True,crease=60,dens=.8,cast=False,ao=.55); c.A_rows=rows
         # black edge between glass and trim (seal)
         for col in (0,-1): pass
         # headliner between the rails
@@ -52,6 +52,8 @@ class Cabin:
             q=[]
             for u in us: x=u*abs(rail[i+1][0]); y=float(sh.roof(np.array(x),np.array(z)))-.15; e=smooth01((abs(u)-.72)/.28); q.append(V(x,lerp(y,rail[i+1][1],e),z if i else max(z,O.zhi(x)+.2)))
             R.append(q)
+        if S.get('open'): # R101: no roof: a low wall behind the seats and that is all
+            c.headrow=np.array(R); y0=c.belt(zr)-.15; xw=c.W(zr); K.add(np.array([[V(-xw,y0,zr+.1),V(0,y0+.02,zr+.1),V(xw,y0,zr+.1)],[V(-xw,c.floor,zr),V(0,c.floor,zr),V(xw,c.floor,zr)]]),'soft',c.SOFT,out='eye',dens=.35); return
         K.add(np.array(R),'fabric' if S.get('suedehead') else 'soft',head,tex='suede' if S.get('suedehead') else 'cloth',out='eye',crease=60,dens=.6,ao=.30); c.headrow=np.array(R)
         if S.get('stars'): c.stars(np.array(R))
         # B pillars and what stands behind the side windows
@@ -368,6 +370,7 @@ class Cabin:
         for q in (-1,1): c.seat(q*c.ex,zc,y,w,bucket=b)
         if c.rear and c.zr>c.ez+2.0:
             for q in (-1,1): c.seat(q*c.ex*.92,c.zr-1.75,y-.05,1.5,rear=True)
+        if S.get('open'): return
         # belts on the B pillars
         K=c.K; K.page=1; z=min(c.ez+.95,c.ze+.05)
         for q in (-1,1):
@@ -375,6 +378,7 @@ class Cabin:
     # ------------------------------------------------------------------------------------------------ above the windscreen
     def overhead(c):
         K,S,O,sh=c.K,c.S,c.O,c.sh; K.page=1; hd=c.HEAD
+        if S.get('open'): return
         roofy=lambda x,z:float(sh.roof(np.array(x),np.array(z)))-.15
         if S.get('visors',True):
             for q in (-1,1):

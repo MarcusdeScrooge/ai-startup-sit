@@ -257,6 +257,7 @@ def build(name,lod=False):
         for i,(nm,v,f) in enumerate(emblem.place(X['emblem'],np.concatenate([T[np.isin(D.CAT,list('PXKCMN'))]]+[v[f] for n,(v,f,_,_) in out.items() if n[0]=='C' and n[1:3].isdigit()]),info,cor,lod)): out[nm]=(v,f,None,(.5,.5,.5)); plain.add(nm); (fixed.add(nm) if not nm.startswith('W') else None); wt+=len(f) if nm.startswith('W') else 0
     keep={k:v for k,v in out.items() if k in fixed}; rest={k:v for k,v in out.items() if k not in fixed}
     rest=normals.lamps(rest,info,cfg.get('lampbox') or ()); out={**rest,**keep}
+    if X.get('lift'): info['lift']=X['lift']
     ba=__import__('build_all'); ex=cfg.get('exhaust_src'); pn,tips=proc.build(info,{k:v for k,v in out.items() if k not in fixed},engine=ba.ENGINE.get(name,'front'),exhaust=False if ex else X.get('tips',ba.TIPS.get(name,True))) if not X.get('noproc') else ({},[])
     if ex:
         tips=[]; pts=S.T[np.array([bool(re.search(ex,n)) for n in S.names])[S.NAME]].reshape(-1,3)

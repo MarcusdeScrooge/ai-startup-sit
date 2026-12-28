@@ -62,6 +62,7 @@ def fit(car,verbose=True):
         if car=='bastion' and cat in 'PKNXU': kill=kill|(ins(cen,-.35)&(cen[:,1]<c.yd-.1))|((cen[:,1]>c.ey-.2)&(np.abs(cen[:,0])<2.95)&(cen[:,2]>c.O.z1-.2)&(cen[:,2]<c.ez+4.2)&(cen[:,1]<7.62))
         if car=='puck' and cat=='P' and k=='S': kill=kill|(ins(cen,-.1)&(cen[:,1]<c.yd-.2)) # the painted tunnel
         if car in bodies.R88 and nm.split('_')[-1] in ('1b2f55','cfd4d9','101215','14202e','15181d','121418','55585e'): continue # the marks of the maker stay
+        if car=='carib' and nm.endswith('d9c9a9'): continue # the folded roof behind the rear bench
         if car in ENCLOSED and cat in 'PKXC' and k in 'SQO':
             zone=ENCLOSED[car](c,cen)&~kill
             if zone.any():

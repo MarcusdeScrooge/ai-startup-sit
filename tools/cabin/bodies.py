@@ -3,6 +3,7 @@ import sys, json, numpy as np
 sys.path.insert(0, '/home/claude/tools'); import gltf
 OLD={'kanzo':'civic','ironvale':'iron','braunhof':'e46','rampart':'challenger','miravo':'coupe','zuffen':'porsche911','gelande':'gclass','sovereign':'wraith','vantor':'vantor','regent':'regent','serafina':'serafina','valor':'valor','torvane':'torvane','kaveria':'kaveria','aervelto':'aervelto','spectra':'spectra','hai':'hai','kaban':'kaban','maywald':'maywald','sonder':'sonder','suprema':'suprema'}
 R88=('puck','kasten','stamm','lord','treff','funfer','sek','evo30'); OLD.update({c:c for c in R88+('bastion','bolide')}) # the old cheap ones
+R101=('agerra','skyr','flugel','haul85','bars','kyber','carib'); OLD.update({c:c for c in R101})
 STREET='taxi corolla sprinter eurovan gourami police lt80 sw80 urban lb85 cq89 taxi90 alamo carter illinois murphy kiri sialia trinity negot chapman ace ambul travel lct police97 saba phoenix asti tozzo kirir rod canyon zhiga gclass'.split()
 CARS='/home/claude/work/cars/'
 def path(car):
@@ -29,8 +30,9 @@ def door(car,side='L'):
     if q: q['z0']=q['z']
     return q
 POS = {'S':1,'Q':3,'O':2,'W':3,'H':1}
+SHAPE={'carib':CARS+'caribtop_v3.glb'} # an open car is measured with a roof on (prep88.py: caribtop)
 def load(car):
-    j,b,P = gltf.prims(BODY[car]); out=[]
+    j,b,P = gltf.prims(SHAPE.get(car) or BODY[car]); out=[]
     for p in P:
         n=p['names'][-1]
         if n.startswith('REF') or not len(p['f']): continue

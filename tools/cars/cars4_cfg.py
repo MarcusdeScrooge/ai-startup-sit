@@ -161,5 +161,8 @@ CARS['ramp']['noproc']=True
 # R101: seven cars of different classes (prep88.py cleans the sources)
 for n,L,w,dr,tr in (('haul85',17.4,4.0,2,28000),('carib',19.0,2.75,2,32000),('skyr',16.4,2.75,2,32000),('flugel',16.1,2.7,2,32000),('bars',19.6,5.2,4,28000),('kyber',21.0,3.8,4,26000),('agerra',16.2,2.6,2,34000)):
     cars3_cfg.CARS[n]=dict(length=L,classify=_keep,auto_trim=False,waist=w); CARS[n]=dict(src=OLD%n,tris=tr,wheel=1900,doors=dr,tips='hidden',lod=dict(tris=11000,wheel=640))
-CARS['flugel'].update(emblem=dict(mark='merzen',front=(0,1.57,.76),rear=(0,2.45,.28),caps=.26),exhaust_src=r'Material\.007')
+CARS['flugel'].update(emblem=dict(mark='merzen',front=(0,1.57,.76),rear=(0,2.45,.28),caps=.80),exhaust_src=r'Material\.007')
 CARS['skyr']['exhaust_src']=None
+cars3_cfg.CARS['caribtop']=dict(cars3_cfg.CARS['carib']); CARS['caribtop']=dict(CARS['carib'],src=OLD%'caribtop',tris=20000)
+cars3_cfg.CARS['agerralod']=dict(cars3_cfg.CARS['agerra']); CARS['agerralod']=dict(CARS['agerra'],src=OLD%'agerralod')
+CARS['haul85']['lift']=1.0; CARS['bars']['lift']=.7; CARS['kyber']['lift']=.3
