@@ -2399,6 +2399,162 @@
     "assetId": "86803495322357",
     "type": "Image"
   },
+  "textures/r118_ashlar_c.png": {
+    "assetId": "111282058232353",
+    "type": "Image"
+  },
+  "textures/r118_ashlar_n.png": {
+    "assetId": "131271254870472",
+    "type": "Image"
+  },
+  "textures/r118_ashlar_r.png": {
+    "assetId": "112595318514716",
+    "type": "Image"
+  },
+  "textures/r118_asphalt_c.png": {
+    "assetId": "74960253046209",
+    "type": "Image"
+  },
+  "textures/r118_asphalt_n.png": {
+    "assetId": "109599159012749",
+    "type": "Image"
+  },
+  "textures/r118_asphalt_r.png": {
+    "assetId": "128239477435210",
+    "type": "Image"
+  },
+  "textures/r118_bricks_c.png": {
+    "assetId": "115122874627800",
+    "type": "Image"
+  },
+  "textures/r118_bricks_n.png": {
+    "assetId": "74399487039737",
+    "type": "Image"
+  },
+  "textures/r118_bricks_r.png": {
+    "assetId": "72450308217301",
+    "type": "Image"
+  },
+  "textures/r118_concrete_c.png": {
+    "assetId": "90047612522147",
+    "type": "Image"
+  },
+  "textures/r118_concrete_n.png": {
+    "assetId": "120759534110510",
+    "type": "Image"
+  },
+  "textures/r118_concrete_r.png": {
+    "assetId": "132690188223297",
+    "type": "Image"
+  },
+  "textures/r118_granite_c.png": {
+    "assetId": "81266670149508",
+    "type": "Image"
+  },
+  "textures/r118_granite_n.png": {
+    "assetId": "82205943457113",
+    "type": "Image"
+  },
+  "textures/r118_granite_r.png": {
+    "assetId": "70529278948981",
+    "type": "Image"
+  },
+  "textures/r118_grass_c.png": {
+    "assetId": "135972875032801",
+    "type": "Image"
+  },
+  "textures/r118_grass_n.png": {
+    "assetId": "73532966367672",
+    "type": "Image"
+  },
+  "textures/r118_grass_r.png": {
+    "assetId": "114897039526525",
+    "type": "Image"
+  },
+  "textures/r118_planks_c.png": {
+    "assetId": "108447021231194",
+    "type": "Image"
+  },
+  "textures/r118_planks_n.png": {
+    "assetId": "117802439283747",
+    "type": "Image"
+  },
+  "textures/r118_planks_r.png": {
+    "assetId": "90999021256928",
+    "type": "Image"
+  },
+  "textures/r118_plaster_c.png": {
+    "assetId": "113702173686865",
+    "type": "Image"
+  },
+  "textures/r118_plaster_n.png": {
+    "assetId": "80660247854313",
+    "type": "Image"
+  },
+  "textures/r118_plaster_r.png": {
+    "assetId": "79968897223564",
+    "type": "Image"
+  },
+  "textures/r118_setts_c.png": {
+    "assetId": "78773515031203",
+    "type": "Image"
+  },
+  "textures/r118_setts_n.png": {
+    "assetId": "112832921220324",
+    "type": "Image"
+  },
+  "textures/r118_setts_r.png": {
+    "assetId": "90110847410045",
+    "type": "Image"
+  },
+  "textures/r118_slabs_c.png": {
+    "assetId": "123424131046575",
+    "type": "Image"
+  },
+  "textures/r118_slabs_n.png": {
+    "assetId": "106160093704568",
+    "type": "Image"
+  },
+  "textures/r118_slabs_r.png": {
+    "assetId": "129143888996601",
+    "type": "Image"
+  },
+  "textures/r118_slate_c.png": {
+    "assetId": "129848336042497",
+    "type": "Image"
+  },
+  "textures/r118_slate_n.png": {
+    "assetId": "98844239079607",
+    "type": "Image"
+  },
+  "textures/r118_slate_r.png": {
+    "assetId": "74250666955323",
+    "type": "Image"
+  },
+  "textures/r118_tiles_c.png": {
+    "assetId": "118588005912677",
+    "type": "Image"
+  },
+  "textures/r118_tiles_n.png": {
+    "assetId": "103502011460255",
+    "type": "Image"
+  },
+  "textures/r118_tiles_r.png": {
+    "assetId": "139402144934153",
+    "type": "Image"
+  },
+  "textures/r118_wood_c.png": {
+    "assetId": "134320784998491",
+    "type": "Image"
+  },
+  "textures/r118_wood_n.png": {
+    "assetId": "122494297854879",
+    "type": "Image"
+  },
+  "textures/r118_wood_r.png": {
+    "assetId": "86977906788146",
+    "type": "Image"
+  },
   "textures/r63_gothic_relic_ivory.png": {
     "assetId": "136615313636708",
     "type": "Image"
