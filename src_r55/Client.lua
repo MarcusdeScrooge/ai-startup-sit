@@ -377,7 +377,7 @@ local wallet=Instance.new("ScreenGui")
 wallet.Name="NYDWallet" wallet.ResetOnSpawn=false wallet.IgnoreGuiInset=false
 local cashLabel=Instance.new("TextLabel")
 cashLabel.AnchorPoint=Vector2.new(0,0) cashLabel.Position=UDim2.new(0,24,0,244) cashLabel.Size=UDim2.fromOffset(156,32)
-cashLabel.BackgroundColor3=Color3.fromRGB(18,24,32) cashLabel.BackgroundTransparency=.25
+cashLabel.BackgroundColor3=Color3.fromRGB(9,13,19) cashLabel.BackgroundTransparency=.5
 cashLabel.TextColor3=Color3.fromRGB(120,235,140) cashLabel.Font=Enum.Font.GothamBold cashLabel.TextSize=20 cashLabel.Text="$0"
 local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,10) corner.Parent=cashLabel
 cashLabel.Parent=wallet
@@ -1201,14 +1201,14 @@ local function chip(text,x,y,w,h,color,parent)
     return b
 end
 local function polish(b,round,accent)
-    local s=Instance.new("UIStroke") s.Color=accent or Color3.fromRGB(255,255,255) s.Transparency=.55 s.Thickness=2
+    local s=Instance.new("UIStroke") s.Color=accent or Color3.fromRGB(255,255,255) s.Transparency=.6 s.Thickness=1.3 -- R123: the same thin glass as the buttons of the drive
     s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=b
     local g=Instance.new("UIGradient") g.Rotation=90
     g.Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(170,170,180)) g.Parent=b
     if round then b:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(.5,0) end
     return b
 end
-local exitButton=polish(chip("ВЫЙТИ   H",-18,0,150,46,Color3.fromRGB(24,30,40)))
+local exitButton=polish(chip("ВЫЙТИ   H",-18,0,150,46,Color3.fromRGB(24,30,40))) exitButton.BackgroundTransparency=.4
 exitButton.AnchorPoint=Vector2.new(1,0) exitButton.Position=UDim2.new(1,-18,0,168)
 local carLabel=Instance.new("TextLabel")
 carLabel.AnchorPoint=Vector2.new(1,0) carLabel.Position=UDim2.new(1,-16,0,104) carLabel.Size=UDim2.fromOffset(190,22)
@@ -1219,7 +1219,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R122" versionTag.Parent=hud
+versionTag.Text="NYD R123" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1363,7 +1363,7 @@ local function footAction()
     end
 end
 exitButton.Activated:Connect(footAction)
-street.dropButton=polish(chip("ВЫСАДИТЬ",-180,0,150,46,Color3.fromRGB(24,30,40))) street.dropButton.AnchorPoint=Vector2.new(1,0)
+street.dropButton=polish(chip("ВЫСАДИТЬ",-180,0,150,46,Color3.fromRGB(24,30,40))) street.dropButton.AnchorPoint=Vector2.new(1,0) street.dropButton.BackgroundTransparency=.4
 street.dropButton.Activated:Connect(function() if G.ride then G.ride.drop() end end)
 input.InputBegan:Connect(function(io,processed)
     if processed or not ready or street.menu or player:GetAttribute("InStore") or player:GetAttribute("InApartment") then return end

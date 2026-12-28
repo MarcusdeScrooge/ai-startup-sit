@@ -10514,7 +10514,7 @@ function Phone.client(c)
     local low=Instance.new("ScreenGui") low.Name="NYDPhoneLine" low.IgnoreGuiInset=true low.ResetOnSpawn=false low.DisplayOrder=6 low.ZIndexBehavior=Enum.ZIndexBehavior.Sibling low.Parent=gui.Parent
     local W,H,U,tall=1280,720,1,false -- the screen in pixels, the size of small things on it
     -- the button: a small telephone with the number of unread letters
-    local call=box(low,0,0,44,44,ink,.25,12,"TextButton") call.Name="Phone" call.Text="" call.Selectable=false call.Visible=false
+    local call=box(low,0,0,44,44,ink,.45,12,"TextButton") call.Name="Phone" call.Text="" call.Selectable=false call.Visible=false
     local rim=Instance.new("UIStroke") rim.Color=rgb(0xFFFFFF) rim.Transparency=.72 rim.Thickness=1.5 rim.Parent=call
     local body=box(call,14,8,16,28,paper,0,4) box(body,2,4,12,18,ink,0,2) box(body,6,24,4,2,ink,0,1)
     local dot=box(call,28,-5,20,20,0xFF5A45,0,99) local dotText=text(dot,0,0,20,20,"",12,0xFFFFFF,mid,heavy) dot.Visible=false
@@ -11562,7 +11562,7 @@ function Photo.new(c)
     end
     -- ---------- the way in
     local open=button(door,0,0,110,46,"ФОТО",16,function() P.open() end,rgb(20,26,34)) open.Name="Photo" open.Visible=false
-    do local s=Instance.new("UIStroke") s.Color=paper s.Thickness=1.5 s.Transparency=.35 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=open end
+    do local s=Instance.new("UIStroke") s.Color=paper s.Thickness=1.3 s.Transparency=.6 open.BackgroundTransparency=.4 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=open end
     function P.why() -- nil when a picture may be taken now
         local v,garage,visiting,trial=c.state()
         local street=c.street
@@ -11580,8 +11580,8 @@ function Photo.new(c)
     local nextLook=0
     function P.door() -- the button: beside ВЫЙТИ at a standstill, under the money on foot
         local now=os.clock()
-        if now<nextLook then return end
-        nextLook=now+.2
+        if now<nextLook and P.walked==c.street.on then return end
+        nextLook=now+.2 P.walked=c.street.on -- R123: at once when one gets in or out, or the button stands a moment on the map
         local v=c.state()
         local why=P.why()
         local on=why==nil and (c.street.on or abs(v.speed)<4)
@@ -38196,7 +38196,18 @@ function NY.build(G,R,folder,progress)
         return true
     end
     local function rand(a,b)return seed:NextNumber(a,b) end
+    -- R123: why the day looked like candy: 46 % of all walls were blue with a saturation of .26 to .61, under a blue sky and in blue
+    -- shade; the evening is orange and takes that away. Big walls keep their tone, but as glass and steel have it: grey first, blue second.
+    local quiet={}
+    local function calm(c)
+        local q=quiet[c] if q then return q end
+        local h,s,v=(typeof(c)=="Color3" and c or G.color(c)):ToHSV()
+        if h>.47 and h<.70 and s>.12 then s,h,v=.12+(s-.12)*.3,h+(.585-h)*.5,math.min(1,v*1.03)
+        elseif s>.30 then s=.30+(s-.30)*.55 else quiet[c]=c return c end
+        q=Color3.fromHSV(h,s,v) quiet[c]=q return q
+    end
     local function P(m,t,w,h,d,c,mat,r)
+        if h>6 and math.max(w,d)>10 and mat~=glow and c then c=calm(c) end
         local p=G.part(m,t,V(w,h,d),c,mat,nil,nil,r)
         if mat==glow then local on=p.Color dusk(p,on,on:Lerp(OFF,.55)) end
         return p
@@ -48948,7 +48959,7 @@ local wallet=Instance.new("ScreenGui")
 wallet.Name="NYDWallet" wallet.ResetOnSpawn=false wallet.IgnoreGuiInset=false
 local cashLabel=Instance.new("TextLabel")
 cashLabel.AnchorPoint=Vector2.new(0,0) cashLabel.Position=UDim2.new(0,24,0,244) cashLabel.Size=UDim2.fromOffset(156,32)
-cashLabel.BackgroundColor3=Color3.fromRGB(18,24,32) cashLabel.BackgroundTransparency=.25
+cashLabel.BackgroundColor3=Color3.fromRGB(9,13,19) cashLabel.BackgroundTransparency=.5
 cashLabel.TextColor3=Color3.fromRGB(120,235,140) cashLabel.Font=Enum.Font.GothamBold cashLabel.TextSize=20 cashLabel.Text="$0"
 local corner=Instance.new("UICorner") corner.CornerRadius=UDim.new(0,10) corner.Parent=cashLabel
 cashLabel.Parent=wallet
@@ -49768,14 +49779,14 @@ local function chip(text,x,y,w,h,color,parent)
     return b
 end
 local function polish(b,round,accent)
-    local s=Instance.new("UIStroke") s.Color=accent or Color3.fromRGB(255,255,255) s.Transparency=.55 s.Thickness=2
+    local s=Instance.new("UIStroke") s.Color=accent or Color3.fromRGB(255,255,255) s.Transparency=.6 s.Thickness=1.3 -- R123: the same thin glass as the buttons of the drive
     s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border s.Parent=b
     local g=Instance.new("UIGradient") g.Rotation=90
     g.Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(170,170,180)) g.Parent=b
     if round then b:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(.5,0) end
     return b
 end
-local exitButton=polish(chip("ВЫЙТИ   H",-18,0,150,46,Color3.fromRGB(24,30,40)))
+local exitButton=polish(chip("ВЫЙТИ   H",-18,0,150,46,Color3.fromRGB(24,30,40))) exitButton.BackgroundTransparency=.4
 exitButton.AnchorPoint=Vector2.new(1,0) exitButton.Position=UDim2.new(1,-18,0,168)
 local carLabel=Instance.new("TextLabel")
 carLabel.AnchorPoint=Vector2.new(1,0) carLabel.Position=UDim2.new(1,-16,0,104) carLabel.Size=UDim2.fromOffset(190,22)
@@ -49786,7 +49797,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-18) versionTag.TextSize=9 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R122" versionTag.Parent=hud
+versionTag.Text="NYD R123" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -49930,7 +49941,7 @@ local function footAction()
     end
 end
 exitButton.Activated:Connect(footAction)
-street.dropButton=polish(chip("ВЫСАДИТЬ",-180,0,150,46,Color3.fromRGB(24,30,40))) street.dropButton.AnchorPoint=Vector2.new(1,0)
+street.dropButton=polish(chip("ВЫСАДИТЬ",-180,0,150,46,Color3.fromRGB(24,30,40))) street.dropButton.AnchorPoint=Vector2.new(1,0) street.dropButton.BackgroundTransparency=.4
 street.dropButton.Activated:Connect(function() if G.ride then G.ride.drop() end end)
 input.InputBegan:Connect(function(io,processed)
     if processed or not ready or street.menu or player:GetAttribute("InStore") or player:GetAttribute("InApartment") then return end
@@ -51228,6 +51239,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
