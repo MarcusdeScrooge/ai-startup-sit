@@ -15,7 +15,7 @@ class House:
             if b-a < .02 or hi-lo < .02: return
             for sg, c, r in faces:
                 if c is None: continue
-                col, tex, mat = (tuple(c)+(None, 'poly'))[:3] if len(c) < 3 else c; G = F.at((a+b)/2, (lo+hi)/2, sg*t/2) if sg > 0 else Frame(F([(a+b)/2, (lo+hi)/2, -t/2]), F.R @ RY(pi)); r.flat(G, b-a, hi-lo, mat or 'poly', col, tex=tex, dens=.8 if r is s.i else .7)
+                a_, b_ = (a-t/2 if a < .01 else a, b+t/2 if b > L-.01 else b) if r is s.o else (a+.36 if a < .01 else a, b-.36 if b > L-.01 else b); col, tex, mat = (tuple(c)+(None, 'poly'))[:3] if len(c) < 3 else c; G = F.at((a_+b_)/2, (lo+hi)/2, sg*t/2) if sg > 0 else Frame(F([(a_+b_)/2, (lo+hi)/2, -t/2]), F.R @ RY(pi)); r.flat(G, b_-a_, hi-lo, mat or 'poly', col, tex=tex, dens=.8 if r is s.i else .7)
                 if r is s.i and lo < .01 and base: r.block(F.at((a+b)/2, .28, sg*(t/2+.06)), b-a, .56, .12, 'poly', base, skip='kb' if sg > 0 else 'fb', dens=.4)
             if solid: s.o.solid(F.at((a+b)/2, (lo+hi)/2, 0), b-a, hi-lo, t)
         c = 0.
@@ -60,10 +60,10 @@ class House:
             s.o.solid(O.at((a+c)/2, y-t/2, (b+d)/2), c-a, t, d-b)
     def ceiling(s, x0, z0, x1, z1, y, col='f8f5ee', tex=None, mat='poly'): s.i.flat(DN(O.at((x0+x1)/2, y, (z0+z1)/2)), x1-x0, z1-z0, mat, col, tex=tex, dens=.5)
     def lamp(s, x, y, z, p=46, rad=.9, col='ffe6c4', H=None): # a flat round lamp under a ceiling
-        s.i.lathe(Frame((x, y, z), RX(pi/2)), [(0, .16), (rad, .14), (rad+.06, 0)], 'poly', 'fff2da', n=22, dens=.8); s.i.P[-1]['em'] = lin(hexc('ffe9c8'))*2.6; s.i.panel(DN(O.at(x, y-.22, z)), rad*1.7, rad*1.7, col, p/6., show=False)
+        s.i.lathe(Frame((x, y, z), RX(pi/2)), [(0, .16), (rad, .14), (rad+.06, 0)], 'poly', 'fff2da', n=22, dens=.8); s.i.P[-1]['em'] = lin(hexc('ffe9c8'))*2.6; s.i.panel(DN(O.at(x, y-.22, z)), rad*1.7, rad*1.7, col, p/2.6, show=False)
     def live(s, x, y, z, rng=24, b=.55, col='ffe8cc'): s.i.bulb((x, y, z), col, rng, b)
     def zone(s, x0, z0, x1, z1, y0, y1): s.zones.append((x0, z0, x1, z1, y0, y1))
-    def finish(s, inside, outside, dens=(16, 14), pages=(8, 7), expo=1.4):
+    def finish(s, inside, outside, dens=(16, 14), pages=(8, 7), expo=1.55):
         for n, z in enumerate(s.zones): s.o.marks[f'zone{n+1}'] = [round((z[0]+z[2])/2, 3), round((z[4]+z[5])/2, 3), round((z[1]+z[3])/2, 3), 0]; s.o.marks[f'size{n+1}'] = [round(z[2]-z[0], 3), round(z[5]-z[4], 3), round(z[3]-z[1], 3), 0]
         if 'out' not in ONLY:
             s.i.bake(dens=9 if quick else dens[0], pages=4 if quick else pages[0], rays=26 if quick else 90, bounces=2 if quick else 3, mul=1 if quick else 2, expo=expo); s.i.out(); s.pic(s.i, inside, 'in')

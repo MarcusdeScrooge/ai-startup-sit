@@ -25,7 +25,7 @@ local function verify(data, binary)
             count += 1
         end
     end
-    assert(count == 116, "Incomplete game scripts")
+    assert(count == 118, "Incomplete game scripts")
     -- R57: the car materials must travel in the file: a running game may not write their maps
     local shelf=place:GetService("MaterialService")
     for _,n in ipairs({"NYDCarPaint","NYDChrome","NYDRim","NYDRubber","NYDTrim","NYDForged","NYDTwill"}) do
@@ -50,9 +50,11 @@ local function readModule(name)
     local src=sources[name]:gsub('local Cabin=require%b()',"local Cabin={}") -- the cockpit interiors are tested in the engine
     src=src:gsub('local Force=require%b()',"local Force=R68")
     src=src:gsub('local Roll=require%b()',"local Roll=ROLL")
+    src=src:gsub('local Hills=require%b()',"local Hills=HILLS")
     return luau.load(src, {environment=safe, injectGlobals=false, debugName=name})()
 end
 safe.ROLL=readModule("Roll")
+safe.HILLS=readModule("Hills")
 local R,D,cars = readModule("Region"),readModule("Dynamics"),readModule("Motors")
 assert(#cars >= 6 and #R.routes == 5)
 assert(place.ServerScriptService.Apex.MidtownService.ClassName=="Script")
@@ -62,6 +64,7 @@ assert(#R.stores==11 and #R.places==26 and #R.boutiques==2)
 for _,b in ipairs(R.boutiques) do assert(R.byLot[b.lot]==b and not table.find(R.stores,b)) end
 local function inCity(p)
     local x=p.x-R.origin
+    if p.z<=R.bounds.north then return R.hills.inside(x,p.z) end -- R107: the hills
     return x>R.bounds.west and x<R.bounds.east and p.z>R.bounds.north and p.z<R.bounds.south
 end
 for _,e in ipairs(R.edges) do

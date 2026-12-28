@@ -69,7 +69,8 @@ def cross(a, b): # where street b crosses or meets a, as a position along a
     if va: x, z = ax, cz; ok = min(cx, dx)-1 <= x <= max(cx, dx)+1 and min(az, bz)-1 <= z <= max(az, bz)+1
     else: x, z = cx, az; ok = min(cz, dz)-1 <= z <= max(cz, dz)+1 and min(ax, bx)-1 <= x <= max(ax, bx)+1
     return (x, z) if ok else None
-m = Mesh(); X = {}
+part = [Mesh() for _ in range(4)]; X = {} # an imported mesh may not be longer than 2048 studs
+def at_(x): return part[0 if x < -660 else 1 if x < 110 else 2 if x < 880 else 3]
 for i, a in enumerate(streets):
     for j, b in enumerate(streets):
         if i != j and cross(a, b): X[cross(a, b)] = 1
@@ -84,7 +85,7 @@ for a in streets:
         e = max(e, p+(SW if (a[0]+d[0]*p, a[1]+d[1]*p) not in ((-640, -1290), (900, -1390)) else 30))
     if L-e > 1: seg.append((e, L))
     for u, v in seg:
-        t = np.linspace(u, v, max(2, int((v-u)/300)+2)); q = np.stack([a[0]+d[0]*t, a[1]+d[1]*t, np.zeros_like(t), np.full_like(t, d[0]), np.full_like(t, d[1])], 1)
+        m = at_(a[0]+d[0]*(u+v)/2); t = np.linspace(u, v, max(2, int((v-u)/300)+2)); q = np.stack([a[0]+d[0]*t, a[1]+d[1]*t, np.zeros_like(t), np.full_like(t, d[0]), np.full_like(t, d[1])], 1)
         strip(m, q, [(-17.5, .02, 41.9), (-14.9, .02, 38), (-14.9, .02, .05), (0, .1, 15), (14.9, .02, 29.95), (14.9, .02, 38), (17.5, .02, 41.9)][2:5], u); strip(m, q, [(-17.5, .02, 41.9), (-14.9, .02, 38)], u); strip(m, q, [(14.9, .02, 38), (17.5, .02, 41.9)], u)
         for sd in (-1, 1): pr = [(sd*17.5, 0, 45.9), (sd*17.5, .42, 45.8), (sd*18.2, .42, 45.2), (sd*24, .42, 42.1), (sd*24, -.3, 42.05)]; strip(m, q, pr if sd > 0 else pr[::-1], u); walks.append([round(float(v_), 2) for v_ in ((q[0][0]+q[-1][0])/2-d[1]*sd*20.75, (q[0][1]+q[-1][1])/2+d[0]*sd*20.75, abs(d[0])*(v-u)+abs(d[1])*6.5, abs(d[1])*(v-u)+abs(d[0])*6.5)])
         for w_, sg in ((u, 1), (v, -1)): # a stop line and stripes to walk across
@@ -92,14 +93,14 @@ for a in streets:
                 for o in np.arange(-15.4, 15.5, 2.8): b = w_+sg*3; g_ = np.array([[a[0]+d[0]*(b-1.8)-d[1]*(o-.7), .13, a[1]+d[1]*(b-1.8)+d[0]*(o-.7)], [a[0]+d[0]*(b-1.8)-d[1]*(o+.7), .13, a[1]+d[1]*(b-1.8)+d[0]*(o+.7)], [a[0]+d[0]*(b+1.8)-d[1]*(o-.7), .13, a[1]+d[1]*(b+1.8)+d[0]*(o-.7)], [a[0]+d[0]*(b+1.8)-d[1]*(o+.7), .13, a[1]+d[1]*(b+1.8)+d[0]*(o+.7)]]).reshape(2, 2, 3); m.grid(g_, np.array([[[U(1.72), 0], [U(1.88), 0]], [[U(1.72), .1], [U(1.88), .1]]]))
 for (x, z), kind in X.items():
     if kind == 2: continue
-    g_ = np.array([[x-SW, .02, z+SW], [x+SW, .02, z+SW], [x-SW, .02, z-SW], [x+SW, .02, z-SW]]).reshape(2, 2, 3); m.grid(g_, np.array([[[U(36.1), 0], [U(41.9), 0]], [[U(36.1), 35/W], [U(41.9), 35/W]]]))
+    m = at_(x); g_ = np.array([[x-SW, .02, z+SW], [x+SW, .02, z+SW], [x-SW, .02, z-SW], [x+SW, .02, z-SW]]).reshape(2, 2, 3); m.grid(g_, np.array([[[U(36.1), 0], [U(41.9), 0]], [[U(36.1), 35/W], [U(41.9), 35/W]]]))
     sides = [(1, 0), (-1, 0), (0, 1), (0, -1)]
     for dx, dz in sides: # a side without a street gets a pavement
         if not any(cross((x, z, x+dx*40, z+dz*40), (x+dx*30+dz*2, z+dz*30+dx*2, x+dx*30-dz*2, z+dz*30-dx*2)) and any(abs((x+dx*30-a[0])*(a[3]-a[1])-(z+dz*30-a[1])*(a[2]-a[0])) < 1 and min(a[0], a[2])-1 <= x+dx*30 <= max(a[0], a[2])+1 and min(a[1], a[3])-1 <= z+dz*30 <= max(a[1], a[3])+1 for a in streets) for _ in [0]):
             q = np.array([[x+dx*0-dz*24, z-dx*24, 0, dz, dx], [x+dz*24, z+dx*24, 0, dz, dx]], float); o = 1 if (-dx*dx*1. if False else 1) else 1
             # the pavement lies on the side (dx,dz) of a way that runs along (dz,dx)
             sd = 1 if (-q[0][4]*dx+q[0][3]*dz) > 0 else -1; pr = [(sd*17.5, 0, 45.9), (sd*17.5, .42, 45.8), (sd*18.2, .42, 45.2), (sd*24, .42, 42.1), (sd*24, -.3, 42.05)]; strip(m, q, pr if sd > 0 else pr[::-1], 0); walks.append([x+dx*20.75, z+dz*20.75, 48 if dz else 6.5, 48 if dx else 6.5])
-M.append(m.out('streets'))
+M += [q.out('streets%d' % (i+1)) for i, q in enumerate(part)]
 for i, (h, L) in enumerate(lanes): m = Mesh(); q = np.array(L); strip(m, q, [(-h-3, -1.4, 30.1), (-h, 0, 35.9)], 0); strip(m, q, [(-h, 0, 36.1), (h, 0, 41.9)], 0); strip(m, q, [(h, 0, 35.9), (h+3, -1.4, 30.1)], 0); M.append(m.out('lane%d' % (i+1)))
 K3.write('/home/claude/hills/r107_roads.glb', M, {0: im}, q=90); print(len(M), 'pieces', sum(len(q[2]) for q in M), 'triangles, rails', rails, 'walks', len(walks), 'crossings', len(X))
 open('/home/claude/hills/rails.lua', 'w').write('return {rails={'+','.join('{%g,%g,%g,%g}' % tuple(b) for b in boxes)+'},walks={'+','.join('{%g,%g,%g,%g}' % tuple(b) for b in walks)+'}}\n')

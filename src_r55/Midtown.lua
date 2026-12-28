@@ -650,6 +650,10 @@ function NY.build(G,R,folder,progress)
             end
         end
         for _,z in ipairs({edge.north+4,edge.south-4}) do
+            if z<0 then -- R107: to the north the land goes on (module Hills), a wall stands only where the water begins
+                if i~=0 then local f=C(X+i*2340,0,z) P(folder,f*C(0,1.7,0),1200,4.4,6,0x787571,M.Cobblestone) P(folder,f*C(0,4.35,0),1200,.48,1.4,charcoal,steel) for k=-5,5 do P(folder,f*C(k*118,2,0),5,5,7,0xB6ACA1,stone) end end
+                continue
+            end
             local f=C(X+i*1960,0,z)
             P(folder,f*C(0,1.7,0),1960,4.4,6,0x787571,M.Cobblestone)
             P(folder,f*C(0,4.35,0),1960,.48,1.4,charcoal,steel)

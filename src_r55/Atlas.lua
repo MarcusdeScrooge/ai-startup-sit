@@ -70,6 +70,7 @@ function Atlas.picture(sheet,K,x0,z0,z)
 end
 -- R97: LUNA SHORE lies west of the picture: drawn with frames in the colours of the map
 Atlas.WEST=1650
+Atlas.NORTH=2830 Atlas.HILLS={75601527009654,86803495322357} -- R107: the land north of the park: two pictures (tools/map/hills.py), x -2320..0..2320, z -4460..-1570
 function Atlas.shore(sheet,K,x0,z0,z)
     local layer=Instance.new("Frame") layer.Name="LunaShore" layer.BackgroundTransparency=1 layer.Size=UDim2.fromScale(1,1) layer.ZIndex=z layer.Parent=sheet
     local function f(ax,az,bx,bz,color,round,order,turn)
@@ -89,6 +90,9 @@ function Atlas.shore(sheet,K,x0,z0,z)
     f(4510,720,4850,860,0x5B616A,10,3) f(5322,935,5450,1064,0xA9CE8E,16,2) f(5346,987,5422,1033,0xF4F0E6,12,3) f(5366,1040,5414,1058,0x4FC3D9,8,3) f(5483,976,5541,1034,0x8E98A5,29,3) f(4462,955,4478,1307,0xB98D5E,nil,2) f(4438,1263,4502,1307,0xB98D5E,4,2) for _,x in ipairs({3800,3960,4120}) do f(x-4,442,x+4,545,0xB98D5E,nil,2) f(x+7,470,x+19,516,0xF4F6F8,6,2) end
     -- R104: the bridge and the walls of BLACKROCK
     f(-4399,460,-4373,900,0xF7F8F9,nil,1) f(-4480,40,-3980,470,0xA9AE9C,60) f(-4399,94,-4061,386,0xF7F8F9,16,1) f(-4373,120,-4087,360,0xA9AE9C,8,2) f(-4354,136,-4106,344,0x5B616A,4,3) f(-4346,144,-4114,336,0xB9BDBE,2,4) f(-4272,148,-4188,184,0x6E757E,2,5)
+    -- R107: the hills
+    for i,a in ipairs(Atlas.HILLS) do if a>0 then local p=Instance.new("ImageLabel") p.Name="Hills"..i p.BackgroundTransparency=1 p.BorderSizePixel=0 p.Image=id(a) p.ScaleType=Enum.ScaleType.Stretch p.Position=U((-4640+i*2320-x0)*K,(-4460-z0)*K) p.Size=U(2320*K+.4,2890*K+.4) p.ZIndex=z p.Parent=layer end end
+    f(-657,-1574,-623,-1284,0x93A0AD,nil,1) f(883,-1574,917,-1384,0x93A0AD,nil,1)
     return layer
 end
 -- a round sign with a drawing
@@ -129,7 +133,7 @@ function Atlas.open(c)
     local pic=Atlas.picture(sheet,K,Atlas.X0,Atlas.Z0,1) pic.soft=G.quality<=2 Atlas.shore(sheet,K,Atlas.X0,Atlas.Z0,1)
     -- names of the quarters, the same size at every zoom
     local quarters={}
-    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"LUNA SHORE",-3960,1500},{"BLACKROCK",-4230,560},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
+    for _,n in ipairs({{"ЦЕНТРАЛЬНЫЙ ПАРК",-500,-700},{"МИДТАУН",-240,1480},{"ВЕСТ-САЙД",-2380,1480},{"LUNA SHORE",-3960,1500},{"MAPLE HILLS",380,-1980},{"SKYLINE DRIVE",-1000,-3080},{"BLACKROCK",-4230,560},{"CORAL BAY",4490,800},{"ИСТ-САЙД",2280,2230},{"ТАЙМС-СКВЕР",-1010,2230},{"ПЛЯЖ",3230,1090},{"LIBERTY FIELD",5600,3480},{"ИСТ-РИВЕР",3620,2350}}) do
         local a,b=(n[2]-Atlas.X0)*K,(n[3]-Atlas.Z0)*K
         local t=text(sheet,a,b,260,24,n[1],max(13,ceil(12/q)),0xEAF2F8,mid,black) t.AnchorPoint=V2(.5,.5) t.ZIndex=3 t.TextTransparency=.12 t.TextTruncate=Enum.TextTruncate.None
         local s=Instance.new("UIStroke") s.Color=rgb(0x16202B) s.Thickness=2 s.Transparency=.35 s.Parent=t
@@ -142,15 +146,15 @@ function Atlas.open(c)
     local zoom,ox,oy=1,0,0
     local goal -- {x,y,zoom}: the camera of the map glides there
     local fit=min(seeW/(6150*K),viewH/(6250*K))*.98
-    local west=Atlas.WEST local far=min(seeW/((Atlas.W+west)*K),viewH/(Atlas.H*K))
-    fit=min(fit,far*1.9)
+    local west,north=Atlas.WEST,Atlas.NORTH local far=min(seeW/((Atlas.W+west)*K),viewH/((Atlas.H+north)*K))
+    fit=min(fit,far*2.4)
     local least,most=far*.96,2.7
     local flat,lastZoom=nil,nil
     local function apply()
         zoom=clamp(zoom,least,most)
         local w,h=Atlas.W*K*zoom,Atlas.H*K*zoom
         local m=40 local e=west*K*zoom
-        ox=w+e<=seeW and (seeW-w-e)/2+e or clamp(ox,seeW-w-m,m+e) oy=h<=viewH and (viewH-h)/2 or clamp(oy,viewH-h-m,m)
+        ox=w+e<=seeW and (seeW-w-e)/2+e or clamp(ox,seeW-w-m,m+e) local e2=north*K*zoom oy=h+e2<=viewH and (viewH-h-e2)/2+e2 or clamp(oy,viewH-h-m,m+e2)
         zoomer.Scale=zoom sheet.Position=U(ox,oy)
         local s=zoom*K
         pic.near(s*q,-ox/s+Atlas.X0,-oy/s+Atlas.Z0,(W-ox)/s+Atlas.X0,(viewH-oy)/s+Atlas.Z0)
@@ -418,7 +422,7 @@ function Atlas.open(c)
     function M.tick()
         local now=os.clock() local dt=clamp(now-clock,0,.1) clock=now
         if M.tap and now>M.tap.t then local p=M.tap M.tap=nil
-            local X=p.x-R.origin if X>Atlas.X0-Atlas.WEST and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0 and p.z<Atlas.Z0+Atlas.H then M.mark(p.x,p.z) end
+            local X=p.x-R.origin if X>Atlas.X0-Atlas.WEST and X<Atlas.X0+Atlas.W and p.z>Atlas.Z0-Atlas.NORTH and p.z<Atlas.Z0+Atlas.H then M.mark(p.x,p.z) end
         end
         if L.nav~=M.lastNav then M.lastNav=L.nav route() M.refresh() end
         if goal then

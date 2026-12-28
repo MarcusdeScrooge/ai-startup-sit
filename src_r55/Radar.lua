@@ -45,7 +45,7 @@ function Radar.fan(parent,len,z)
     return f
 end
 local Atlas=require(script.Parent:WaitForChild("Atlas"))
-local X0,Z0,X1,Z1=-3400,-1900,7300,4900
+local X0,Z0,X1,Z1=-3400,-4700,7300,4900
 local K=.2
 local TILE=800
 function Radar.new(G,R,map,pins)

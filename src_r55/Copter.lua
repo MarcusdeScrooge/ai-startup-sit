@@ -206,7 +206,7 @@ function Copter.server(c)
         local t=os.clock() local dt=t-f.t
         if dt<.04 then return end
         local b={x=x,y=y,z=z}
-        if y<-8 or y>Copter.CEILING+25 or x<X-5150 or x>X+8000 or z<-3300 or z>6300 or not Copter.legal(f.m,f,b,min(dt,2)) then
+        if y<-8 or y>Copter.CEILING+25 or x<X-5150 or x>X+8000 or z<-5000 or z>6300 or not Copter.legal(f.m,f,b,min(dt,2)) then
             f.bad+=1
             if f.bad>=6 then f.bad=0 f.t=t tell(p,"back",f.x,f.y,f.z,f.yaw) end
             return

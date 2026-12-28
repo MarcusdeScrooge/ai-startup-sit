@@ -452,7 +452,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
         end
     end
     local function lanesOf(road,s)
-        if road.closed then return {8,19} end
+        if road.closed then return {8,19} end if road.path then return {5.4,9.6} end
         return road.seg[1].half>30 and {8,22} or {4.6,13}
     end
     local chance=Random.new(607)
@@ -476,6 +476,7 @@ table.insert(flow.cars,{id=id,style=style,driver=Flow.driver(id,style),driverSta
                 if avoid and (cos<-.8 or way~=0 and math.abs(a.lane-a.lanes[way>0 and 2 or 1])>1.3) then continue end
                 local w=(way==0 and 3 or cos<-.8 and .02 or way>0 and 1.1 or .9)*math.exp(-1.2*m.e.count[m.out]*260/m.e.len)
                 if (a.extra or 0)>1.9 and way~=0 then w*=.5 end
+                if m.road.path and a.road~=m.road then w*=a.extra>0 and 0 or .22 end -- R107: few go up the hills
                 list[#list+1]={m,way,w} sum+=w
             end
         end
@@ -616,6 +617,7 @@ a.driverState="alive"a.spilled=nil a.driverEpoch=(a.driverEpoch or 0)+1 a.driver
             a.x,a.z,a.yaw,a.y,a.grade=x,z,yaw+(q<0 and pi or 0),0,0
             if x>R.origin+2850 and x<R.origin+4410 and math.abs(z-2600)<36 then -- on the bridge
                 local y,g=R.viaduct(x) a.y=y a.grade=g*math.sin(a.yaw)
+            elseif a.road.path then local _,_,_,_,_,y,g=graph.at(a.road,a.s) a.y=y a.grade=g*q -- R107
             end
             return
         end

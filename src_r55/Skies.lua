@@ -164,6 +164,7 @@ function Skies.new(G,player)
         local quality=clamp(G.quality or 2,1,4)
         t.bloom*=({0,.42,.6,.72})[quality] t.thr+=.12
         t.rays*=({0,.25,.6,.8})[quality] t.glare*=.78
+        do local up=workspace.CurrentCamera and smooth(70,230,workspace.CurrentCamera.CFrame.Position.Y) or 0 if up>0 then t.den*=1-.42*up t.haze*=1-.35*up end end -- R107: from the hills one sees the whole city
         if F then
             t.exp+=F.exp or 0 t.con+=F.con or 0 t.sat+=F.sat or 0
             if F.tint then t.tint=Color3.new(t.tint.R*F.tint.R,t.tint.G*F.tint.G,t.tint.B*F.tint.B) end

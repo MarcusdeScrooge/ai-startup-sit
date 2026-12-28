@@ -22,6 +22,9 @@ function Chase.graph(R)
         owner[e]={ring,ring.len} ring.len+=e.len
     end
     roads[1]=ring
+    if R.skyline then -- R107: SKYLINE DRIVE: open, but not straight
+        local way={path=true,hill=true,len=0,seg={}} for _,e in ipairs(R.skyline.segs) do way.seg[#way.seg+1]={x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=way.len,half=e.curb,y=e.a.y,g=e.grade} owner[e]={way,way.len} way.len+=e.len end roads[#roads+1]=way
+    end
     for _,e in ipairs(R.edges) do if not owner[e] then
         local r={len=e.len,seg={{x=e.a.x,z=e.a.z,dx=e.dx,dz=e.dz,len=e.len,s=0,half=e.curb}},cross=e.cross}
         owner[e]={r,0} roads[#roads+1]=r
@@ -39,12 +42,12 @@ function Chase.graph(R)
         r.marks[#r.marks+1]={s=s,n=n}
     end
     for i,r in ipairs(roads) do for a,p in ipairs(r.seg) do for j=i,#roads do local o=roads[j] for b,q in ipairs(o.seg) do
-        if i~=j or b>a+1 and not (a==1 and b==#o.seg) then
+        if i~=j or r.closed and b>a+1 and not (a==1 and b==#o.seg) then
             local det=p.dx*q.dz-p.dz*q.dx
             if abs(det)>.2 then
                 local ux,uz=q.x-p.x,q.z-p.z
                 local s,t=(ux*q.dz-uz*q.dx)/det,(ux*p.dz-uz*p.dx)/det
-                local ps,qs=i==1 and 1 or 60,j==1 and 1 or 60
+                local ps,qs=(i==1 or r.path and a>1 and a<#r.seg) and 1 or 60,(j==1 or o.path and b>1 and b<#o.seg) and 1 or 60
                 if s>-ps and s<p.len+ps and t>-qs and t<q.len+qs then
                     s,t=clamp(s,0,p.len),clamp(t,0,q.len)
                     local n=node(j==1 and q.x+q.dx*t or p.x+p.dx*s,j==1 and q.z+q.dz*t or p.z+p.dz*s)
@@ -67,7 +70,7 @@ function Chase.graph(R)
         if not r.closed then
             -- a street that ends in nothing still has an end to turn round at
             if #M==0 or M[1].s>60 then local p=r.seg[1] table.insert(M,1,{s=0,n=node(p.x,p.z)}) end
-            if M[#M].s<r.len-60 then local p=r.seg[1] M[#M+1]={s=r.len,n=node(p.x+p.dx*r.len,p.z+p.dz*r.len)} end
+            if M[#M].s<r.len-60 then local p=r.seg[#r.seg] M[#M+1]={s=r.len,n=node(p.x+p.dx*p.len,p.z+p.dz*p.len)} end
         end
         r.marks=M
         for i=1,#M-1 do link(r,M[i],M[i+1],M[i+1].s-M[i].s) end
@@ -78,12 +81,12 @@ function Chase.graph(R)
     -- point of a road: position, direction, half width between the kerbs
     function net.at(r,s)
         local seg=r.seg
-        if r.closed then
-            s=s%r.len
+        if r.closed or r.path then
+            s=r.closed and s%r.len or clamp(s,0,r.len)
             local lo,hi=1,#seg
             while lo<hi do local m=floor((lo+hi+1)/2) if seg[m].s<=s then lo=m else hi=m-1 end end
             local p=seg[lo] local t=s-p.s
-            return p.x+p.dx*t,p.z+p.dz*t,p.dx,p.dz,p.half
+            return p.x+p.dx*t,p.z+p.dz*t,p.dx,p.dz,p.half,(p.y or 0)+(p.g or 0)*t,p.g or 0
         end
         local p=seg[1]
         return p.x+p.dx*s,p.z+p.dz*s,p.dx,p.dz,p.half
@@ -176,7 +179,7 @@ function Chase.graph(R)
             if q.road~=e.road then return n.x,n.z end
             if q==g then return tx,tz end
             e,n=q,q.a==n and q.b or q.a
-            if e.road.closed then return n.x,n.z end
+            if e.road.closed or e.road.path then return n.x,n.z end
         end
         return n.x,n.z
     end
@@ -195,7 +198,7 @@ function Chase.graph(R)
             out[#out+1]={x,z}
         end
         local function along(p,a,b)
-            if p.road.closed then
+            if p.road.closed or p.road.path then
                 local d=b>a and 1 or -1 local k=a+d*45
                 while (b-k)*d>30 do local x,z=net.at(p.road,p.s0+k) put(x,z) k+=d*45 end
             end
@@ -244,7 +247,7 @@ function Chase.lay(net,legs,cap)
         local r,a,b=l.road,l.s0,l.s1
         local x,z,_,_,h=net.at(r,a)
         if i>1 then put(l.x,l.z,h) C[#C+1]=n else put(x,z,h) end
-        if r.closed then
+        if r.closed or r.path then
             local d=b>a and 1 or -1
             local k=a+d*34
             while (b-k)*d>34 do local u,w,_,_,q=net.at(r,k) put(u,w,q) k+=d*34 end
@@ -486,7 +489,7 @@ function Chase.new(c)
         for i,p in ipairs(pool) do if (p.unit or "patrol")==unit then cop=table.remove(pool,i) break end end
         if not cop then cop=c.make(unit) if not cop then return false end end
         cop.unit=unit cop.heavy=heavy cop.retire=nil cop.check=nil
-        cop.v=D.start(at) cop.v.y=R.viaduct(at.x) cop.v.speed=65
+        cop.v=D.start(at) cop.v.y=R.lift(at.x,at.z) cop.v.speed=65
         cop.spec=(unit=="swat" or unit=="army") and c.swatSpec or heavy and c.heavySpec or unit=="fast" and c.fastSpec or c.spec
         cop.serial=0 cop.stuck=0 cop.back=0 cop.lat=0 cop.lane=0 cop.want=60 cop.s=0 cop.fails=0
         cop.thinkAt=0 cop.routeAt=0 cop.line=nil cop.out=nil cop.parked=nil cop.leave=nil cop.role="tail" cop.pit=nil cop.goal=nil cop.lost=nil cop.born=now cop.hitAt=-9
@@ -777,7 +780,7 @@ function Chase.new(c)
         if inView(cop.v.x,cop.v.z,900) then return false end
         local at=spawnSpot()
         if not at then return false end
-        cop.v=D.start(at) cop.v.y=R.viaduct(at.x) cop.v.speed=60 cop.serial=0 cop.line=nil cop.routeAt=0 cop.stuck=0 cop.back=0 cop.fails=0 cop.lat=0
+        cop.v=D.start(at) cop.v.y=R.lift(at.x,at.z) cop.v.speed=60 cop.serial=0 cop.line=nil cop.routeAt=0 cop.stuck=0 cop.back=0 cop.fails=0 cop.lat=0
         M.stats.moved=(M.stats.moved or 0)+1
         return true
     end
@@ -1060,7 +1063,7 @@ function Chase.new(c)
         blockAt=now+1.5
         local e,t,dx,dz=net.locate(v.x,v.z)
         local r=e.road
-        if r.closed or r.cross then return end
+        if r.closed or r.cross or r.path then return end
         local d=(sin(v.yaw)*dx-cos(v.yaw)*dz)
         if abs(d)<.9 then return end
         d=d>0 and 1 or -1

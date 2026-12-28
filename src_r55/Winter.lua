@@ -209,7 +209,7 @@ Winter.SIZE={tree={.0070,.4485,.0071,.5771,1.1030,.5791},ball_r={-.0386,.4352,.0
 Winter.TREES={plane={127630508431033,98911516348377},linden={99197996634894,115720425977686},ash={90001667206781,73384354582099},fir={133182759998046,131240150777619},xmas=71878504788030}
 function Winter.assets(on) -- only the trees of the season are loaded
     local t={} for _,k in ipairs({"plane","linden","ash","fir"}) do t[#t+1]={"r93_"..k..(on and "_snow" or ""),Winter.TREES[k][on and 2 or 1]} end
-    if on then t[#t+1]={"r93_xmas",Winter.TREES.xmas} end
+    if on then t[#t+1]={"r93_xmas",Winter.TREES.xmas} for _,k in ipairs({"linden","fir"}) do t[#t+1]={"r93_"..k,Winter.TREES[k][1]} end end -- R107: on the hills it is always summer
     return t
 end
 return Winter
