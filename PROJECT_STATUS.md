@@ -779,6 +779,28 @@ Peds.route, Peds.crowd и Venues. Обычный шаг 4–6 студов/с, �
 - Проверки: `night80 glass80 truck80 roll80 text80 villa80 sound80 dent80 pvp80 swat hollow`, и прежние `force ladder cops rob banks cash heist liberty copter solid bullets crashes physics corner smooth traffic route theft race home entrances softlock save ui cabin mapfilter64 showroom arrival`. `chase` не уложился в пять минут, его части отработали.
 - Вживую не видели: яркость пятен света, вид стекла, громкость ударов.
 
+## R101 · семь новых машин разных классов, 28.12.2026 (kollega)
+
+Просьба владельца от 28.12 (02:23): «Добавь новые машины для покупки в разных классах».
+
+| Машина | Цена | Зал | Чем отличается |
+|---|---|---|---|
+| TOYAMA HAUL 85 4X4 | $24,000 | BROADWAY AUTO | лифтованный пикап с дугой и люстрой, броня в тюнинге |
+| PALLARD CARIB 55 | $98,000 | BROADWAY AUTO | открытый кабриолет 50-х, четыре места |
+| NISSARO SKYLANE 34 | $125,000 | BROADWAY AUTO | турбо и полный привод, лучшая в зале, броня в тюнинге |
+| БАРС 4X4 | $560,000 | ALDERMONT HOUSE | бронирован с завода (`armour=.45`), 5,3 тонны |
+| MERZEN 300 FLUGEL | $640,000 | APEX MOTORSPORT | классика 1955 года, броня в тюнинге |
+| TESSLER KYBER 6X6 | $1,150,000 | ALDERMONT HOUSE | шесть колёс, электро, стальной кузов (`armour=.7`), броня в тюнинге |
+| KONNIGSBERG AGERRA RS | $1,900,000 | APEX MOTORSPORT | 446 км/ч, самая быстрая машина за доллары |
+
+- **Кузова:** `tools/cars/prep88.py` (раздел R101). Новое: `texcut` режет деталь по границе цветов на рисунке (красная краска и карбон у AGERRA), `sheet` добавляет стекло, `caribtop` временная крыша, по которой меряется салон кабриолета. `cars4_cfg.py`: `lift` поднимает днище у высоких машин.
+- **Салоны:** стили в `tools/cabin/street.py`, `open=True` (без потолка и стоек), `floor`. Порядок прежний: `prep88 → build4 → v3meta → street → lod → bodyfit → загрузка → wire88 → shellmap`.
+- **Третья ось:** поле `twin` в мерах кузова (`Bodies.lua`). `Coachwork` и `Geometry` ставят и крутят вторую пару задних колёс.
+- **Новый модуль `Bodies`:** меры всех кузовов (бывшая таблица `G.V3`) вынесены из `Geometry`, файл вырос до предела размера скрипта.
+- **Залы:** до десяти машин в ряд (`Show.MOST`, `Show.step`).
+- Проверки: новая `cars101`; `showroom crash81 inside82 cars88 allcars worksui workshop64 perks91 pvp98 smooth home save ui`.
+- Вживую не видели: цвета и блеск новых машин на iPad.
+
 ## R100 · свой бизнес, воздушный груз, события города, 28.12.2026 (kollega)
 
 Просьба владельца от 28.12 (02:23): «Также новые возможности заработка денег», «чтоб она не надоедала пользователю». Модуль `Trade` (сервер и клиент).

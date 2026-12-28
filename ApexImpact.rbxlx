@@ -3683,7 +3683,7 @@ function Estate.client(c)
                 local d=V(h.at.X-pos.X,0,h.at.Z-pos.Z).Magnitude
                 if d<(G.quality<=2 and 170 or 300) then -- in the hall: the whole row, the nearest first; from the street what the quality allows
                     local list={} for _,s in ipairs(h.cars) do list[#list+1]={s=s,d=s.auction and 0 or (s.out and d<62) and 1e4 or (s.cf.Position-pos).Magnitude} end table.sort(list,function(a,b) return a.d<b.d end)
-                    local used=0 for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,8) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} used+=1 end end
+                    local used=0 for k,q in ipairs(list) do if k<=(d<62 and math.max(budget,G.quality<=1 and 8 or Show.MOST) or budget) then want[q.s.key]={i=q.s.i,cf=q.s.cf} used+=1 end end
                     -- R90: cars of the players on the yard, nearest first, one or two less on weak devices
                     if h.open and G.market then local own={} for _,s in ipairs(G.market.stands()) do own[#own+1]={s=s,d=(s.cf.Position-pos).Magnitude} end table.sort(own,function(a,b) return a.d<b.d end) for k,q in ipairs(own) do if k<=(G.quality<=1 and 3 or 6) then want[q.s.key]={i=q.s.i,cf=q.s.cf,paint=q.s.paint,mods=q.s.mods} end end end
                 end
@@ -47015,6 +47015,7 @@ print("[NYD] Ready",#R.edges,"road segments",#Motors,"cars")
       </Item>
     </Item>
   </Item>
+
 
 
 
