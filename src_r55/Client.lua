@@ -1204,7 +1204,7 @@ soundLabel.Position=UDim2.new(0,12,1,-30) soundLabel.Size=UDim2.fromOffset(420,2
 soundLabel.Font=Enum.Font.Gotham soundLabel.TextSize=13 soundLabel.TextColor3=Color3.fromRGB(255,170,120)
 soundLabel.TextXAlignment=Enum.TextXAlignment.Left soundLabel.TextStrokeTransparency=.5 soundLabel.Text="" soundLabel.Parent=hud
 local versionTag=soundLabel:Clone() versionTag.Position=UDim2.new(0,8,1,-24) versionTag.TextSize=11 versionTag.TextColor3=Color3.fromRGB(160,170,180)
-versionTag.Text="NYD R108" versionTag.Parent=hud
+versionTag.Text="NYD R109" versionTag.Parent=hud
 hud.Parent=player:WaitForChild("PlayerGui")
 local function sound(start,length,volume,parent,looped)
     local s=Instance.new("Sound")
@@ -1399,7 +1399,7 @@ if footRemote then
                 if G.leaveStudio then G.leaveStudio() end
                 G.limbo=false
                 spawn()
-                place({x=at.X,y=0,z=at.Z,yaw=type(turn)=="number" and turn or math.pi/2})
+                place({x=at.X,y=at.Y>20 and at.Y or 0,z=at.Z,yaw=type(turn)=="number" and turn or math.pi/2})
                 trial={active=false,gates={},next=1,elapsed=0}
                 flow.protect=flow.time+3
                 if type(turn)~="number" then task.delay(.4,function() footRemote:FireServer("hijack",at) end) end
@@ -2034,6 +2034,7 @@ local function render(delta)
     if G.hills then G.safe("hills",G.hills.tick,camera.CFrame.Position,math.min(delta,.1),Vector3.new(walker.x,walker.y or 0,walker.z)) end
     if G.ride and not G.rideDone then G.safe("ride",G.ride.tick,math.min(delta,.1)) end G.rideDone=false
     G.safe("street",streetTick,math.min(delta,.06))
+    if G.walkin then G.safe("walkin",G.walkin.tick,math.min(delta,.1)) end
     hullTick(street.on and not garage and not G.limbo)
     if street.on then
         G.autoQualityStep(G.autoBudget,G.quality,false,delta)
@@ -2378,6 +2379,8 @@ do local say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:messa
 do local ok,res=pcall(function() return module("CoralView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,copter=function() return G.copter end,breathe=function() task.wait() end,ask=G.ask2,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
     row=function(t) if G.gangs then G.gangs.row(t) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,car=function() return not garage and not visiting and not G.limbo and v or nil end}) end) if ok then G.coral=res else warn("[NYD] coral: "..tostring(res)) end end -- R106
 do local ok,res=pcall(function() return module("HillsView").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end}) end) if ok then G.hills=res else warn("[NYD] hills: "..tostring(res)) end end -- R107
+do local ok,res=pcall(function() return module("Walkin").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Motors=Motors,net=function() return G.estateNet end,owned=function(id) return string.find(player:GetAttribute("Owned") or "",'"'..id..'"',1,true)~=nil end,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,
+    car=function() if player:GetAttribute("NoCar") or player:GetAttribute("OnFoot") or G.limbo then return nil end return v end,model=function() return index end}) end) if ok then G.walkin=res else warn("[NYD] walkin: "..tostring(res)) end end -- R109
 do local ok,res=pcall(function() return module("Burglar").client({G=G,R=R,player=player,street=street,Park=module("LunaPark"),Rooms=module("Rooms"),Peds=module("Peds"),store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,
     carPos=function() if player:GetAttribute("NoCar") then return nil end return Vector3.new(v.x,v.y or 0,v.z),v.yaw end,fences=(function() local t={} for _,s in ipairs(module("Life").spots(R)) do if s.kind=="fence" then t[#t+1]=s.p end end return t end)()}) end) if ok then G.burglar=res else warn("[NYD] burglar: "..tostring(res)) end end -- R108
 do local ok,res=pcall(function() return module("Start").client({G=G,R=R,player=player,street=street,ui=ui,store=root,input=input,say=function(a,b,s,k) if street.on then arms.say(a,b,s,k) else ui:message(b and a.."  •  "..b or a,s or 3,now) end end,chime=function() mix:chime() end,go=function(q) if G.life then pcall(G.life.go,q,q~=nil) end end,ask=G.ask2,

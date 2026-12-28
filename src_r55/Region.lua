@@ -377,6 +377,12 @@ do
         desc="CORAL BAY, прямо на пляже: два этажа, ваша машина на подиуме в гостиной, лестница вокруг пальмы, бассейн у моря, гараж ниже уровня моря и своя вертолётная площадка",
         door=base*CFrame.new(21.5,-.9,23.6)*CFrame.Angles(0,math.pi,0),gate=at(5455,942,0),start={5420,888,-math.pi/2}} R.flatBy.azur=R.flats[#R.flats]
 end
+do -- R109: GLASS RIDGE on the slope above SKYLINE DRIVE (tools/rooms/ridge.py, module Walkin): one walks in through the front door, the garage opens to the road
+    local s=Hills.RIDGE local base=CFrame.new(R.origin+s.x,s.y,s.z) local TURN_=CFrame.Angles(0,math.pi,0)
+    R.flats[#R.flats+1]={key="ridge",id="ridge",title="GLASS RIDGE",price=1850000,house=true,walk=true,base=base,mid=base,bw=90,bd=46,y=s.y,wide=88,deep=44,tall=40,room="room_ridge",outer="house_ridge",look="white",leaf=0x7A4A2C,under=CFrame.new(0,-12,0),
+        garage={-44,-22,26,22},plate=CFrame.new(26.6,8.8,22.7),start={s.x-11,s.z+29,math.pi,s.y},door=base*CFrame.new(35,0,23.4)*TURN_,gate=base*CFrame.new(-11,0,23)*TURN_,
+        desc="Холмы над городом, SKYLINE DRIVE: три этажа, двенадцать комнат, вход через настоящую дверь, терраса с бассейном над всем центром и гараж на пять машин с воротами прямо на серпантин"} R.flatBy.ridge=R.flats[#R.flats]
+end
 -- R92: AURORA, the restaurant in a tower of the same street as the first homes: a storey open to the city like a flat, but nobody's
 R.aurora={key="lot148",id="aurora",title="AURORA",bw=106,bd=94,y=180,wide=66,tall=15,mid=at(593,1176,0)+Vector3.new(0,180,0),base=at(593,1176,0)*CFrame.new(0,180,-47+21.4),door=at(593,1127.4,0),room="room_aurora"}
 R.flatBy.lot148=R.aurora

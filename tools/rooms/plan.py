@@ -6,7 +6,7 @@ quick = '--quick' in sys.argv
 class House:
     def __init__(s, name, sky=(.5, .54, .6)):
         s.name = name; s.i = Room('room_'+name, eye=(0, 6, 0)); s.o = Room('house_'+name, eye=(0, 16, 90)); s.i.sky = sky; s.o.sky = (1.12, 1.12, 1.14); s.doors = []; s.zones = []
-    def wall(s, x0, z0, x1, z1, y, h, t, front, back, ops=(), side=0, base='ffffff', solid=True, frame='f4f1ea'):
+    def wall(s, x0, z0, x1, z1, y, h, t, front, back, ops=(), side=0, base='ffffff', solid=True, frame='f4f1ea', up=0.):
         """from (x0,z0) to (x1,z1): front is the face to the left hand of who walks from start to end when z grows to the south... it is +z for a wall drawn towards +x.
         front, back: (colour, texture, material). side: 1 the front is outside, -1 the back is outside, 0 both faces are inside. ops: (a, b, sill, head, kind[, colour]) along the wall;
         kind: win, tall (window to the floor), door, arch, front (the way in: its leaf is moved by the game), open"""
@@ -15,7 +15,7 @@ class House:
             if b-a < .02 or hi-lo < .02: return
             for sg, c, r in faces:
                 if c is None: continue
-                a_, b_ = (a-t/2 if a < .01 else a, b+t/2 if b > L-.01 else b) if r is s.o else (a+.36 if a < .01 else a, b-.36 if b > L-.01 else b); col, tex, mat = (tuple(c)+(None, 'poly'))[:3] if len(c) < 3 else c; G = F.at((a_+b_)/2, (lo+hi)/2, sg*t/2) if sg > 0 else Frame(F([(a_+b_)/2, (lo+hi)/2, -t/2]), F.R @ RY(pi)); r.flat(G, b_-a_, hi-lo, mat or 'poly', col, tex=tex, dens=.8 if r is s.i else .7)
+                hi_ = hi+up if up and r is s.o and hi > h-.01 else hi; a_, b_ = (a-t/2 if a < .01 else a, b+t/2 if b > L-.01 else b) if r is s.o else (a+.36 if a < .01 else a, b-.36 if b > L-.01 else b); col, tex, mat = (tuple(c)+(None, 'poly'))[:3] if len(c) < 3 else c; G = F.at((a_+b_)/2, (lo+hi_)/2, sg*t/2) if sg > 0 else Frame(F([(a_+b_)/2, (lo+hi_)/2, -t/2]), F.R @ RY(pi)); r.flat(G, b_-a_, hi_-lo, mat or 'poly', col, tex=tex, dens=.8 if r is s.i else .7)
                 if r is s.i and lo < .01 and base: r.block(F.at((a+b)/2, .28, sg*(t/2+.06)), b-a, .56, .12, 'poly', base, skip='kb' if sg > 0 else 'fb', dens=.4)
             if solid: s.o.solid(F.at((a+b)/2, (lo+hi)/2, 0), b-a, hi-lo, t)
         c = 0.
@@ -37,7 +37,7 @@ class House:
             D = Frame(F([m-w/2+.12, hi/2-.05, -t/2-.05]), F.R @ RY(1.48)); s.i.box(D.at(w/2-.12, 0, 0), w-.3, hi-.2, .2, .03, 'wood', c_, dens=.9); [s.i.box(D.at(w/2-.12, yy, sg*.11), w-1.3, hh, .04, .02, 'wood', c_, dens=.8) for yy, hh in ((hi*.22, hi*.36), (-hi*.22, hi*.36)) for sg in (-1, 1)]; [s.i.lathe(D.at(w-.75, -.5, sg*.1, RY(0 if sg > 0 else pi)), [(0, .3), (.13, .28), (.15, .16), (.05, .1), (.05, 0)], 'steel', 'c9a052', n=10, dens=.8) for sg in (-1, 1)]
         elif kind == 'arch': [[s.i.block(F.at(m+sg*(w/2+.3), hi/2, q*(t/2+.06)), .6, hi, .16, 'poly', fr, skip='kb' if q > 0 else 'fb', **k) for sg in (-1, 1)] for q in (-1, 1)]; [s.i.block(F.at(m, hi+.3, q*(t/2+.06)), w+1.2, .6, .16, 'poly', fr, skip='k' if q > 0 else 'f', **k) for q in (-1, 1)]
         elif kind == 'front':
-            p = F([m-w/2, lo, 0]); s.o.mark('leaf', p, math.atan2(F.R[0, 2], F.R[2, 2])); s.leaf = dict(w=w, h=h, col=col or '5a3a26'); s.o.mark('door', F([m, 4.4, (t/2+1.6)*(1 if side > 0 else -1)]), math.atan2(F.R[0, 2], F.R[2, 2])+(0 if side > 0 else pi))
+            p = F([m-w/2, lo, 0]); s.o.mark('leaf', p, math.atan2(F.R[0, 2], F.R[2, 2])); s.leaf = dict(w=w, h=h, col=col or '5a3a26'); s.o.mark('leafsize', (w, h, 0)); s.o.mark('door', F([m, 4.4, (t/2+1.6)*(1 if side > 0 else -1)]), math.atan2(F.R[0, 2], F.R[2, 2])+(0 if side > 0 else pi))
             for sg, q in ((side, s.o), (-side, s.i)): [q.block(F.at(m+e*(w/2+.35), hi/2, sg*(t/2+.08)), .7, hi, .2, 'poly', fr, **k) for e in (-1, 1)]; q.block(F.at(m, hi+.4, sg*(t/2+.08)), w+1.4, .8, .24, 'poly', fr, **k)
     def floor(s, x0, z0, x1, z1, y, col, tex=None, mat='wood', holes=(), t=.8, ceil=None, dens=1.):
         """a floor; ceil: the colour of the ceiling under it (its thickness is t)"""

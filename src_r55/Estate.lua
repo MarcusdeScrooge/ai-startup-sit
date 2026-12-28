@@ -7,6 +7,7 @@ local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
 local M=Enum.Material
 local Villa=require(script.Parent:WaitForChild("Villa"))
+local Walk=require(script.Parent:WaitForChild("Walkin")) -- R109: homes one walks into
 local Show=require(script.Parent:WaitForChild("Showroom"))
 local Yard=require(script.Parent:WaitForChild("Yard"))
 Estate.Villa=Villa
@@ -14,7 +15,7 @@ local Water=require(script.Parent:WaitForChild("Water"))
 Estate.Water=Water
 local function hex(h) return typeof(h)=="Color3" and h or Color3.fromRGB(math.floor(h/65536)%256,math.floor(h/256)%256,h%256) end
 Estate.hex=hex
-Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7,pelican=8,azur=8}
+Estate.tier={studio=1,loft=2,penthouse=3,hudson=4,park432=4,chrysler=5,empire=5,parktower=6,beach=7,brick=2,kyoto=4,duplex=6,cedar=4,manor=5,salt=1,carousel=4,horizon=6,isle=7,pelican=8,azur=8,ridge=4}
 Estate.RENT={every=72000,sum=25000} -- R99: the berths of SOLITUDE
 Estate.STOW={x=-13800,y=0,z=14000,yaw=0} -- where the car object waits while the player has no car in the street
 local W,D=156,76 -- car park, studs
@@ -23,7 +24,7 @@ function Estate.gate(f) return f.gate or f.door*C(-27,0,0) end
 function Estate.room(f) local p=f.mid.Position return C(p.X,-48,p.Z)*f.mid.Rotation*(f.under or C()) end
 -- The place in the street in front of the car park gate, in the lane next to the house, facing the way the traffic goes.
 function Estate.curb(R,gate,f)
-    if f and f.start then return V(R.origin+f.start[1],0,f.start[2]),f.start[3] end -- R99: where the gate looks at a road that runs along the wall
+    if f and f.start then return V(R.origin+f.start[1],f.start[4] or 0,f.start[2]),f.start[3] end -- R99: where the gate looks at a road that runs along the wall
     local g=(gate*C(0,0,-12)).Position
     local e,_,t=R.near(g.X,g.Z)
     local cx,cz=e and e.a.x+e.dx*t or 0,e and e.a.z+e.dz*t or 0
@@ -1385,7 +1386,18 @@ function Estate.server(c)
         local i,m=byId(id)
         if not f or not (p:GetAttribute("InParking") or f.data.house) or not i or m.hidden or not owns(p,id) then return end
         if not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  КУПИТЕ КВАРТИРУ") return end
+        if f.data.walk and not p:GetAttribute("InParking") then -- R109: straight out of the bay where it stands
+            local root=c.rootOf(p) local best,bd for _,b in ipairs(Walk.bays(f.data)) do local d=root and (b.p-root.Position).Magnitude or 0 if not bd or d<bd then best,bd=b,d end end
+            if best and bd<60 then dispatch(p,i,best.p,best.yaw) return end
+        end
         dispatch(p,i,f.curb,f.yaw)
+    end
+    function ops.stow(p,id) -- R109: the car stands in the garage of a home one walks into: he gets out, it stays
+        local f=type(id)=="string" and flats[id] local at=c.carAt[p] if not f or not f.data.walk or not at or not owns(p,id) or p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") or not Walk.garage(f.data,at+V(0,1,0)) then return end
+        if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
+        if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ ЗДЕСЬ НЕ ОСТАВИТЬ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
+        local base=f.data.base local q=base:PointToObjectSpace(at) local g=f.data.garage
+        if E.leaveAt(p,base*C(math.clamp(q.X+6,g[1]+3,g[3]-3),3.4,math.clamp(q.Z,g[2]+4,g[4]-4))) and life(p).home~=id then life(p).home=id c.touch(p) share(p) end
     end
     function ops.tune(p,id)
         local f=flats[p:GetAttribute("InParking") or ""] or flats[p:GetAttribute("InApartment") or ""]
@@ -1420,6 +1432,7 @@ function Estate.server(c)
         if p:GetAttribute("OnFoot") or p:GetAttribute("NoCar") then return end
         if c.stars(p)>0 then note(p,"СНАЧАЛА ОТОРВИТЕСЬ ОТ ПОЛИЦИИ") return end
         if c.hustle() and c.hustle().isHot(p) then note(p,"УГНАННУЮ МАШИНУ В ПАРКИНГ НЕ ПУСТЯТ  •  СДАЙТЕ ЕЁ СКУПЩИКУ") return end
+        if flats[id] and flats[id].data.walk then E.leaveAt(p,flats[id].room.byLift) return end
         enter(p,id,"park")
     end
     function ops.mod(p,id,slot,opt) E.works.fit(p,id,slot,opt) end -- R57: the workshop (module Works)
@@ -1428,7 +1441,7 @@ function Estate.server(c)
     function ops.park(p,id)
         local f=flats[id]
         local at=c.carAt[p]
-        if f and at and owns(p,id) and (V(at.X,0,at.Z)-f.curb).Magnitude<40 then garage(p,id) end
+        if f and at and owns(p,id) and (V(at.X-f.curb.X,0,at.Z-f.curb.Z)).Magnitude<40 then garage(p,id) end
     end
     function ops.home(p) garage(p,p:GetAttribute("Home") or "studio") end
     function ops.dealer(p,id,what,motor) -- R78: what the visitor says to a seller of a showroom
@@ -1497,7 +1510,7 @@ function Estate.server(c)
                 if root and p:GetAttribute("OnFoot") and not p:GetAttribute("InParking") then
                     for _,f in ipairs(list) do
                         local now=p:GetAttribute("InApartment")
-                        local is=Villa.inside(f,root.Position)
+                        local is if f.walk then is=Walk.inside(f,root.Position) if is and not now and c.stars(p)>0 then is=false end else is=Villa.inside(f,root.Position) end
                         if is and not now then p:SetAttribute("InApartment",f.id) elseif not is and now==f.id then p:SetAttribute("InApartment",false) end
                     end
                 end
@@ -1511,12 +1524,12 @@ function Estate.server(c)
         local ok,err=pcall(function()
             local rec={id=f.id,data=f,tier=tier}
             rec.park=buildParking(f,tier)
-            if f.house then rec.room=Villa.build({tools=tools,put=put,seat=seat,money=money},f) rec.portal={door=rec.room.door,gate=f.gate}
+            if f.house then rec.room=(f.walk and Walk or Villa).build({tools=tools,put=put,seat=seat,money=money},f) rec.portal={door=rec.room.door,gate=f.gate}
             else rec.room=f.room and buildSuite(f,tier) or buildFlat(f,tier) rec.portal=f.villa and buildYard(f,tier,f.price) or f.outer and buildFront(f,tier,f.price) or buildPortal(f,f.porch or tier,f.price) end
             rec.curb,rec.yaw=Estate.curb(R,rec.portal.gate,f)
             flats[f.id]=rec
             local title=f.title..(f.price>0 and "  •  "..money(f.price) or "")
-            local outside=c.prompt(rec.portal.door,"Войти",title,Enum.KeyCode.E)
+            local outside=c.prompt(rec.portal.door,f.walk and "Осмотреть дом" or "Войти",title,Enum.KeyCode.E)
             local function near(p) local root=c.rootOf(p) return p:GetAttribute("OnFoot") and root and (root.Position-rec.portal.door.Position).Magnitude<15 end
             outside.Triggered:Connect(function(p)
                 if not near(p) or not profile[p] then return end
@@ -1524,7 +1537,8 @@ function Estate.server(c)
                 local handled=guests.enter(p,f.id) if handled then return end
                 if guests.isGuest(p) then note(p,"СНАЧАЛА ЗАВЕРШИТЕ ВИЗИТ") return end
                 if owns(p,f.id) then life(p).home=f.id c.touch(p) share(p)
-                else note(p,f.perk and "ПРОСМОТР  •  "..f.title.."  •  ОСОБАЯ КОЛЛЕКЦИЯ" or "ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
+                else note(p,f.perk and "ПРОСМОТР  •  "..f.title.."  •  ОСОБАЯ КОЛЛЕКЦИЯ" or "ПРОСМОТР  •  "..f.title.."  •  КУПИТЬ "..money(f.price).." — КНОПКА У "..(f.walk and "ВХОДНОЙ ДВЕРИ" or f.house and "КАЛИТКИ" or "ДВЕРИ НА УЛИЦЕ")) end
+                if f.walk then if not owns(p,f.id) then p:SetAttribute("Viewing",f.id) local n=(rec.seen or 0)+1 rec.seen=n task.delay(120,function() if p.Parent and p:GetAttribute("Viewing")==f.id and rec.seen==n then p:SetAttribute("Viewing",nil) end end) end return end -- R109: the door opens, he goes in on his own feet
                 if f.house then walk(p,rec.room.porch) return end
                 p:SetAttribute("InApartment",f.id) p:SetAttribute("InParking",false) walk(p,rec.room.inside)
             end)
@@ -1571,7 +1585,7 @@ function Estate.server(c)
                     lastShow=os.clock() net:FireAllClients("salute",f.id)
                 end)
             end
-            rec.room.leave.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id or f.house and p:GetAttribute("OnFoot") then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
+            rec.room.leave.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id or f.house and not f.walk and p:GetAttribute("OnFoot") then away(p) walk(p,f.door*C(0,3.6,-7)) end end)
             if not f.isle then rec.room.down.Triggered:Connect(function(p)
                 if p:GetAttribute("InApartment")~=f.id then return end
                 if guests.isGuest(p) or not owns(p,f.id) then note(p,"ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ  •  В ГОСТЯХ НЕДОСТУПЕН") return end
@@ -1587,7 +1601,7 @@ function Estate.server(c)
             end
             if f.room and not rec.room.roof and rec.park.toRoof then rec.park.toRoof:Destroy() rec.park.toRoof=nil end
             if rec.room.roof then rec.room.roof.Triggered:Connect(function(p) if p:GetAttribute("InApartment")==f.id then up(p) end end) end
-            if f.house then for _,q in ipairs({rec.room.roof or false,rec.park.toRoof or false}) do if q then q.ActionText="Выйти к вертолёту" q.ObjectText="Площадка в саду" end end end
+            if f.house and not f.walk then for _,q in ipairs({rec.room.roof or false,rec.park.toRoof or false}) do if q then q.ActionText="Выйти к вертолёту" q.ObjectText="Площадка в саду" end end end
             if rec.park.toRoof then rec.park.toRoof.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then up(p) end end) end
             rec.park.toStreet.Triggered:Connect(function(p) if p:GetAttribute("InParking")==f.id then away(p) walk(p,f.isle and f.gate*C(13,3.6,-6) or f.door*C(0,3.6,-7)) end end)
         end)
@@ -1744,10 +1758,11 @@ function Estate.client(c)
         if G.career and G.career.guestRefresh then G.career.guestRefresh() end
     end
     -- ---------- "you may drive in here"
-    function E.offer(x,z)
+    function E.offer(x,z,y)
         if player:GetAttribute("OnFoot") or G.limbo then return end
+        if G.walkin then local text,fn=G.walkin.offer(x,y or 0,z) if text then return text,fn end end -- R109
         for _,g in ipairs(gates) do
-            if (g.p.X-x)^2+(g.p.Z-z)^2<(g.f.house and 17 or 26)^2 then
+            if not g.f.walk and (g.p.X-x)^2+(g.p.Z-z)^2<(g.f.house and 17 or 26)^2 then
                 if owned(g.f.id) or g.f.price==0 then return "🅿  В ПАРКИНГ  •  "..g.f.title,function() E.veil(true,"ПАРКИНГ") task.delay(4,function() E.veil(false) end) net:FireServer("park",g.f.id) end end
                 return "🅿  ПАРКИНГ ТОЛЬКО ДЛЯ ЖИТЕЛЕЙ "..g.f.title
             end
@@ -1956,6 +1971,7 @@ function Estate.client(c)
             if not list then list={} for _,id in ipairs({"spectra","serafina"}) do for i,m in ipairs(Motors) do if m.id==id then list[#list+1]=i end end end villa.demo=list end
             for k,s in ipairs(Villa.spots) do if list[k] then want[(mine and "villa" or "guest")..k]={i=list[k],cf=villa.f.base*C(s.x,s.y+.1,s.z)*A(0,s.a,0),mine=mine} end end
         end
+        if G.walkin and not park then G.walkin.cars(want,pos,E.garage()) end -- R109
         return want
     end
     -- ---------- what nobody can see is not drawn: car parks under the streets, flats and halls far away
@@ -1966,8 +1982,8 @@ function Estate.client(c)
         local far=G.quality<=2 and 620 or 1000
         for _,b in ipairs(big) do
             local must=b.kind=="park" and park==b.id or b.kind=="room" and room==b.id
-            local want=E.keep or must or b.kind~="park" and (b.at-pos).Magnitude<far+(b.far or 0)+(b.on and 60 or 0)
-            if want~=b.on and (must or not only) then b.on=want b.m.Parent=want and (b.home or workspace) or nil end if b.kind=="outer" and G.farHouse then G.farHouse(b.id,not b.on) end
+            local want=E.keep or must or b.kind~="park" and (b.at-pos).Magnitude<(b.most and (G.quality<=2 and .62 or 1)*b.most or far+(b.far or 0))+(b.on and (b.most and 25 or 60) or 0)
+            if want~=b.on and (must or not only) then b.on=want b.m.Parent=want and (b.home or workspace) or nil end if b.kind=="outer" and G.farHouse then G.farHouse(b.id,not b.on) elseif b.most and G.walkin then G.walkin.dim(b.id,not b.on) end
         end
     end
     E.sight=sight
@@ -1981,7 +1997,7 @@ function Estate.client(c)
         if R.space then if mine then R.space.clear(villa.list or {}) villa.list=nil else villa.list={} R.space.add(villa.block.CFrame,villa.block.Size,M.Concrete,nil,villa.list) end end
     end
     task.spawn(function()
-        local f for _,q in ipairs(R.flats) do if q.house then f=q end end
+        local f for _,q in ipairs(R.flats) do if q.house and not q.walk then f=q end end
         local model=f and workspace:WaitForChild("NYDApartment_"..f.id,90)
         if not model then return end
         local t0=os.clock()
@@ -2005,14 +2021,14 @@ function Estate.client(c)
             local t0=os.clock()
             while room and not room:GetAttribute("Furnished") and os.clock()-t0<40 do task.wait(.5) end
             task.wait(1)
-            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=(f.house or f.villa) and 500 or 0,on=true} end
-            if f.outer and (not f.villa or f.isle or f.bay) then local m=workspace:WaitForChild("NYDPortal_"..f.id,20) local h=m and m:WaitForChild("Room_"..f.outer,20) if h then big[#big+1]={m=h,home=m,kind="outer",id=f.id,at=V(f.mid.Position.X,0,f.mid.Position.Z),far=f.isle and 420 or f.bay and 260 or 160,on=true} end end -- R99: from afar a few boxes stand for it (module LunaPark)
+            if room then big[#big+1]={m=room,kind="room",id=f.id,at=(f.house and f.mid or f.base).Position,far=(f.house or f.villa) and 500 or 0,most=f.walk and 330 or nil,on=true} end
+            if f.outer and (not f.villa or f.isle or f.bay) then local m=workspace:WaitForChild("NYDPortal_"..f.id,20) local h=m and m:WaitForChild("Room_"..f.outer,20) if h then big[#big+1]={m=h,home=m,kind="outer",id=f.id,at=V(f.mid.Position.X,f.walk and f.y or 0,f.mid.Position.Z),far=f.isle and 420 or f.bay and 260 or 160,on=true} end end -- R99: from afar a few boxes stand for it (module LunaPark)
             local park=workspace:WaitForChild("NYDParking_"..f.id,20)
             if park then big[#big+1]={m=park,kind="park",id=f.id,at=Estate.room(f).Position,on=true} end
         end
     end)
     local nextLook,refresh=0,true
-    for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
+    for _,name in ipairs({"InParking","InApartment","Owned","Paints","Mods","NYDOwnDriving","NoCar"}) do player:GetAttributeChangedSignal(name):Connect(function() sight(true) refresh=true end) end
     function E.tick(dt)
         if veilNow~=veilTo then
             veilNow=veilTo>veilNow and 1 or math.max(0,veilNow-dt*2.6)
@@ -2066,7 +2082,7 @@ function Estate.client(c)
     local lastRoom=player:GetAttribute("InApartment")
     player:GetAttributeChangedSignal("InApartment"):Connect(function()
         local room=player:GetAttribute("InApartment")
-        local through=(room=="beach" or not room) and (lastRoom=="beach" or not lastRoom) -- through the door of the beach house one simply walks
+        local function open(id) return not id or id=="beach" or R.flatBy[id]~=nil and R.flatBy[id].walk==true end local through=open(room) and open(lastRoom) -- through the door of the beach house one simply walks
         lastRoom=room
         if street.on and not through then E.veil(true,"") E.veil(false) end
     end)

@@ -6,7 +6,8 @@ def grid(name, y0=.6, y1=5.2, r=1.0, cell=.25, box=None):
     for s in S:
         R = np.array(s['r']).reshape(3, 3); h = np.array(s['s'])/2; e = np.abs(R) @ h; lo, hi = s['p'][1]-e[1], s['p'][1]+e[1]
         if hi <= y0 or lo >= y1: continue
-        p = np.stack([X-s['p'][0], np.zeros_like(X), Z-s['p'][2]], -1) @ R; dx = np.maximum(np.abs(p[..., 0])-h[0], 0); dz = np.maximum(np.abs(p[..., 2])-h[2], 0); B |= dx*dx+dz*dz < r*r
+        for y in ([None] if abs(R[1, 1]) > .999 else np.linspace(y0, y1, 9)): # a sloping box is asked at several heights
+            p = np.stack([X-s['p'][0], np.full_like(X, 0. if y is None else y-s['p'][1]), Z-s['p'][2]], -1) @ R; dx = np.maximum(np.abs(p[..., 0])-h[0], 0); dy = np.maximum(np.abs(p[..., 1])-h[1], 0); dz = np.maximum(np.abs(p[..., 2])-h[2], 0); B |= (dx*dx+dz*dz < r*r) & ((dy <= .05) if y is not None else True)
     return d, B, (x0, z0, cell, nx, nz)
 def flood(B, g, start):
     x0, z0, c, nx, nz = g; i, j = int((start[0]-x0)/c), int((start[1]-z0)/c); D = np.full(B.shape, -1); q = deque([(i, j)]); D[i, j] = 0

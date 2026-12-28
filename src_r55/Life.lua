@@ -941,7 +941,7 @@ function Life.client(c)
         end
         -- R53: the gate of the car park at home
         if not label and G.estate and not open() and not r and not visiting then
-            local text,fn=G.estate.offer(x,z)
+            local text,fn=G.estate.offer(x,z,y)
             if text then label=text L.action=fn end
         end
         if not label and G.career and not open() and not r and not visiting then -- R55: the people of the stories

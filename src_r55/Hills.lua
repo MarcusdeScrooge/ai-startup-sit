@@ -60,13 +60,13 @@ function Hills.road(x,z)
     return best,y,half,flat
 end
 function Hills.land(x,z) -- the relief with its level places, before the roads are cut into it
-    local h=z>Hills.FLAT and 0 or Hills.raw(x,z)
+    local h,hard=z>Hills.FLAT and 0 or Hills.raw(x,z),nil
     if z>Hills.FLAT then local e=sm(1720,2130,abs(x+60*sin(z*.004))) h=-26*e end
-    for i=1,#Hills.PADS do local p=Hills.PADS[i] local dx,dz=x-p.x,z-p.z if abs(dx)+abs(dz)<p.hx+p.hz+p.blend*1.5 then local a,b=abs(dx*p.c-dz*p.s)-p.hx,abs(dx*p.s+dz*p.c)-p.hz local d=sqrt(max(a,0)^2+max(b,0)^2) if d<p.blend then h=p.y+(h-p.y)*sm(0,p.blend,d) end end end
-    return h
+    for i=1,#Hills.PADS do local p=Hills.PADS[i] local dx,dz=x-p.x,z-p.z if abs(dx)+abs(dz)<p.hx+p.hz+p.blend*1.5 then local a,b=abs(dx*p.c-dz*p.s)-p.hx,abs(dx*p.s+dz*p.c)-p.hz local d=sqrt(max(a,0)^2+max(b,0)^2) if d<p.blend then h=p.y+(h-p.y)*sm(0,p.blend,d) if p.hard and d<=0 then hard=true end end end end
+    return h,hard
 end
 function Hills.height(x,z) -- the soil: under a road it lies a little lower than the asphalt
-    local h=Hills.land(x,z) local d,y,_,flat=Hills.road(x,z) if d and d<30 and not flat then local k=sm(3,30,d) h=(y-.7)+(h-y+.7)*k end return h,d
+    local h,hard=Hills.land(x,z) local d,y,_,flat=Hills.road(x,z) if d and d<30 and not flat and not (hard and d>.5) then local k=sm(3,30,d) h=(y-.7)+(h-y+.7)*k end return h,d
 end
 -- the houses of MAPLE HILLS: four rows, the fronts look at their street. kind: the model (tools/rooms/suburb.py)
 Hills.KINDS={"ranch","casa2","ranch2","casa"}
@@ -81,9 +81,12 @@ end
 -- CITY VIEW: the terrace beside the road from which one sees the whole city
 Hills.VIEW=Hills.pad(-187,-3290,232,74,36,0,46)
 function Hills.onView(x,z) local p=Hills.VIEW return abs(x-p.x)<p.hx and z-p.z>-p.hz-9 and z-p.z<p.hz end
+-- R109: homes on the slope. The floor of the garage lies level with the road; hard: the soil keeps this level up to the road's edge
+Hills.RIDGE={x=-873,y=210,z=-3437}
+do local s=Hills.RIDGE local p=Hills.pad(s.x,s.z+6,s.y-.45,47,29.5,0,34) p.hard=true Hills.FLOORS={{x0=s.x-46,z0=s.z-22,x1=s.x+46,z1=s.z+36,y=s.y+.03}} end
 function Hills.inside(x,z) return z<-1570 and z>-4430 and x>-2200 and x<2200 end
 function Hills.ground(x,z) -- what a car stands on: height, kind
-    local d,y,_,flat=Hills.road(x,z) if d and flat and d>.2 and d<6.6 then return .4,"paving" end if d and d<=1.5 then return y,"asphalt" end if Hills.onView(x,z) then return Hills.VIEW.y+.08,"asphalt" end local h=Hills.height(x,z) if h<-4 then return nil end return h,"grass"
+    local d,y,_,flat=Hills.road(x,z) if d and flat and d>.2 and d<6.6 then return .4,"paving" end if d and d<=1.5 then return y,"asphalt" end if Hills.onView(x,z) then return Hills.VIEW.y+.08,"asphalt" end for _,q in ipairs(Hills.FLOORS) do if x>q.x0 and x<q.x1 and z>q.z0 and z<q.z1 then return q.y,"paving" end end local h=Hills.height(x,z) if h<-4 then return nil end return h,"grass"
 end
 -- ------------------------------------------------------------------------------------------------ the server pours the land
 -- One level lawn of plain parts for the suburb, terrain for the hills and the shores. Under the skin the ground is filled with whole blocks,
